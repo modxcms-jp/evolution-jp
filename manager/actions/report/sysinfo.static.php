@@ -221,7 +221,7 @@ require_once MODX_CORE_PATH . 'db_tables.class.inc.php';
                                     $content['id'],
                                     hsc($content['pagetitle']),
                                     hsc($user),
-                                    evo()->toDateFormat($content['editedon'] + config('server_offset_time'))
+                                    evo()->toDateFormat($content['editedon'])
                                 );
                             }
                         }
@@ -315,7 +315,7 @@ require_once MODX_CORE_PATH . 'db_tables.class.inc.php';
                 <?php
                 $html = lang('onlineusers_message') . '<b>' . date(
                     'H:i:s',
-                    time() + config('server_offset_time')
+                    time()
                 ) . '</b>):<br /><br />
 				<table class="grid">
 				<thead>
@@ -361,7 +361,7 @@ require_once MODX_CORE_PATH . 'db_tables.class.inc.php';
                             hsc($activeusers['ip']),
                             date(
                                 'H:i:s',
-                                $activeusers['lasthit'] + config('server_offset_time')
+                                $activeusers['lasthit']
                             ),
                             $currentaction,
                             $activeusers['action']

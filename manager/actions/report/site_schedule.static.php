@@ -61,7 +61,7 @@ $accessAnd = $accessCond === '' ? '' : ' AND ' . $accessCond;
                         'key' => 'pub_date',
                         'label' => lang('publish_date'),
                         'format' => function ($value) {
-                            return evo()->toDateFormat($value + config('server_offset_time', 0));
+                            return evo()->toDateFormat($value);
                         },
                     ],
                 ],
@@ -105,7 +105,7 @@ $accessAnd = $accessCond === '' ? '' : ' AND ' . $accessCond;
                         'key' => 'unpub_date',
                         'label' => lang('unpublish_date'),
                         'format' => function ($value) {
-                            return evo()->toDateFormat($value + config('server_offset_time', 0));
+                            return evo()->toDateFormat($value);
                         },
                     ],
                 ],
@@ -152,7 +152,7 @@ $accessAnd = $accessCond === '' ? '' : ' AND ' . $accessCond;
                         'key' => 'pub_date',
                         'label' => '更新予約日時',
                         'format' => function ($value) {
-                            return evo()->toDateFormat($value + config('server_offset_time', 0));
+                            return evo()->toDateFormat($value);
                         },
                     ],
                     [

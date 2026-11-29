@@ -992,7 +992,6 @@ class ditto
                 if (!preg_match('@^[1-9][0-9]*$@', $row[$dateSource])) {
                     $row[$dateSource] = strtotime($row[$dateSource]);
                 }
-                $row[$dateSource] += evo()->config('server_offset_time');
             }
 
             if ($this->sortOrder) {

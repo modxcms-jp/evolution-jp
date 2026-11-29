@@ -255,7 +255,7 @@ if (isset($content['parent']) && $content['parent'] != 0) {
                         <td width="200"><?= lang('page_data_created') ?>:</td>
                         <td><?=
                             evo()->toDateFormat(
-                                entity('createdon') + evo()->config('server_offset_time', 0)
+                                entity('createdon')
                             )
                             ?>
                             (<b><?= hsc($createdbyname) ?></b>)
@@ -265,7 +265,7 @@ if (isset($content['parent']) && $content['parent'] != 0) {
                     <?php if ($editedbyname != '') { ?>
                         <tr>
                             <td><?= lang('page_data_edited') ?>:</td>
-                            <td><?= evo()->toDateFormat(entity('editedon') + evo()->config('server_offset_time', 0)) ?>
+                            <td><?= evo()->toDateFormat(entity('editedon')) ?>
                                 (<b><?= hsc($editedbyname) ?></b>)
                             </td>
                             <td>[*editedon:date*]</td>

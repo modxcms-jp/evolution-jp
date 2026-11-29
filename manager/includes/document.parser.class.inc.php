@@ -1795,7 +1795,7 @@ class DocumentParser
                 $this->cacheRefreshTime = 0;
             }
         }
-        $timeNow = $this->server('REQUEST_TIME', 0) + $this->config('server_offset_time', 0);
+        $timeNow = $this->server('REQUEST_TIME', 0);
 
         if ($timeNow < $this->cacheRefreshTime || $this->cacheRefreshTime == 0) {
             return;
@@ -4836,7 +4836,7 @@ class DocumentParser
             return '';
         }
 
-        $timestamp = (int)$timestamp + $this->config('server_offset_time');
+        $timestamp = (int)$timestamp;
 
         if (empty($mode)) {
             return $this->mb_strftime($dateFormat . " %H:%M:%S", $timestamp);

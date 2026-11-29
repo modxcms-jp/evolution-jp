@@ -54,7 +54,6 @@ $default_config = [
     'rss_url_security' => 'https://feeds2.feedburner.com/modxjpsec',
     'search_default' => '1',
     'send_errormail' => '3',
-    'server_offset_time' => '0',
     'session.cookie.lifetime' => '604800',
     'site_name' => 'My MODX Site',
     'site_timezone' => 'Asia/Tokyo',
