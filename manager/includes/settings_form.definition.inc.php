@@ -578,6 +578,14 @@ return [
                             );
                         },
                     ],
+                    [
+                        'key' => 'system_log_keep_days',
+                        'type' => 'text',
+                        'size' => 5,
+                        'label' => lang('system_log_keep_days_title'),
+                        'desc' => lang('system_log_keep_days_message'),
+                        'after' => lang('system_log_keep_days_unit'),
+                    ],
                 ],
             ],
             [

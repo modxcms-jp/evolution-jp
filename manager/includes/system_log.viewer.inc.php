@@ -195,12 +195,21 @@ class SystemLogViewer
     }
 
     /**
+     * 今日から $days 日より前を消すときの境目の日付(YYYY-MM-DD)。この日より前の日付のファイルが対象。
+     */
+    public static function beforeForKeepDays(int $days): string
+    {
+        return date('Y-m-d', strtotime('-' . max(0, $days) . ' days'));
+    }
+
+    /**
      * ログをすべて消す。$before(YYYY-MM-DD)があれば、ファイル名の日付がその日より前のものだけ。
-     * 終わったあと、システムログに 1 件記録する(画面・CLI 共通。呼び出し側では書かない)。
+     * 消したもの・消せなかったものがあれば、終わったあとシステムログに 1 件記録する(画面・CLI・自動の片付け共通。
+     * 呼び出し側では書かない)。$auto は自動の片付け(EvoLogger)からの呼び出しで、記録の文言と context で区別する。
      *
      * @return array{deleted:int, failed:array<string,string>}
      */
-    public static function clear(string $root, string $before = ''): array
+    public static function clear(string $root, string $before = '', bool $auto = false): array
     {
         $paths = [];
         foreach (self::files($root, $unreadable) as $file) {
@@ -216,10 +225,17 @@ class SystemLogViewer
             $result['failed'][$dir] = 'unreadable directory';
         }
 
+        if ($result['deleted'] === 0 && !$result['failed']) {
+            return $result;
+        }
+
         $context = [
             'deleted' => $result['deleted'],
             'failed' => count($result['failed']),
         ];
+        if ($auto) {
+            $context['auto'] = true;
+        }
         if ($before !== '') {
             $context['before'] = $before;
         }
@@ -230,7 +246,13 @@ class SystemLogViewer
                 return strpos($path, $rootPath) === 0 ? substr($path, strlen($rootPath)) : $path;
             }, array_slice(array_keys($result['failed']), 0, 20));
         }
-        evo()->logEvent(0, count($result['failed']) ? 2 : 1, 'Cleared system logs', 'SystemLogViewer', $context);
+        evo()->logEvent(
+            0,
+            count($result['failed']) ? 2 : 1,
+            $auto ? 'Automatically cleared old system logs' : 'Cleared system logs',
+            'SystemLogViewer',
+            $context
+        );
 
         return $result;
     }
