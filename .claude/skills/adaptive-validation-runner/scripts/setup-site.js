@@ -9,15 +9,22 @@
 //
 // インストール済みかどうかは DB のテーブルで判定する。manager/includes/config.inc.php が残っていて DB が空のとき
 // （down -v で DB だけ消した場合など）は止める。--reinstall を付けると config.inc.php を退避して入れ直す。
-// リポジトリのルートで実行すること（config.inc.php の確認と sample.htaccess の復元のため）
+// config.inc.php の確認と sample.htaccess の書き戻しは、カレントディレクトリでなくスクリプトの場所から決めた
+// 作業ツリー（このスクリプトのあるリポジトリ）に対して行う。どのディレクトリから実行してもよい
+// sample.htaccess は、インストーラーとシステム設定の保存のどちらでも .htaccess へ名前が変わる
+// (EvoHtaccess::ensure())。開始時に中身を控え、終わりに書き戻して git status が空であることを確かめる
 const fs = require('fs');
+const path = require('path');
+const { execFileSync } = require('child_process');
 const { chromium } = require('playwright');
 const { config, sleep, sql, appExec, newPage, login, refreshCache } = require('./lib');
 
 const withSample = process.argv.includes('--sample');
 const withEditor = process.argv.includes('--editor');
 const reinstall = process.argv.includes('--reinstall');
-const CONFIG_INC = 'manager/includes/config.inc.php';
+const ROOT = path.resolve(__dirname, '../../../..');
+const CONFIG_INC = path.join(ROOT, 'manager/includes/config.inc.php');
+const SAMPLE_HTACCESS = path.join(ROOT, 'sample.htaccess');
 
 // DB コンテナは起動直後に接続を受け付けないことがあるため、つながるまで待つ
 async function waitForDb(timeoutMs = 60000) {
@@ -122,12 +129,6 @@ function settingsVersion() {
 }
 
 async function saveSystemSettings(browser) {
-    // システム設定を保存すると、フレンドリーURLのために sample.htaccess が .htaccess へリネームされる
-    // (manager/processors/save_settings.processor.php)。作業ツリーに削除差分を残さないよう、保存前の中身で書き戻す
-    // （git から戻すと、作業中の未コミットの変更が失われる）
-    // 途中で失敗しても必ず書き戻す（書き戻さないまま次に実行すると、保存前の中身を控えられなくなる）
-    const sampleBefore = fs.existsSync('sample.htaccess') ? fs.readFileSync('sample.htaccess') : null;
-
     const page = await login(browser);
     const ctx = page.context();
     try {
@@ -156,11 +157,6 @@ async function saveSystemSettings(browser) {
         await page.close();
         await refreshCache(await ctx.newPage());
     } finally {
-        // 書き戻しを先に行う（コンテキストを閉じる処理が失敗しても、ファイルは必ず戻す）
-        if (sampleBefore !== null && !fs.existsSync('sample.htaccess')) {
-            fs.writeFileSync('sample.htaccess', sampleBefore);
-            console.log('sample.htaccess: 保存前の中身で書き戻した（.htaccess は残す）');
-        }
         await ctx.close();
     }
 }
@@ -177,7 +173,26 @@ function createEditor() {
     console.log('editor: 作成した（ロール3 投稿担当者）');
 }
 
+// sample.htaccess は名前が変わって作業ツリーに削除差分が残るので、開始時の中身で書き戻す
+// （git から戻すと、作業中の未コミットの変更が失われる）
+function restoreSampleHtaccess(before) {
+    if (before === null) {
+        console.warn('警告: 開始時に sample.htaccess が無かったため、書き戻さない');
+        return;
+    }
+    if (!fs.existsSync(SAMPLE_HTACCESS)) {
+        fs.writeFileSync(SAMPLE_HTACCESS, before);
+        console.log('sample.htaccess: 開始時の中身で書き戻した（.htaccess は残す）');
+    }
+    const status = execFileSync('git', ['status', '--porcelain', '--', 'sample.htaccess'], { cwd: ROOT }).toString().trim();
+    if (status !== '') {
+        throw new Error(`sample.htaccess が作業ツリーに差分を残している: ${status}`);
+    }
+}
+
 (async () => {
+    // インストーラーより前に読む（インストーラーが名前を変える）
+    const sampleBefore = fs.existsSync(SAMPLE_HTACCESS) ? fs.readFileSync(SAMPLE_HTACCESS) : null;
     const browser = await chromium.launch({ headless: true });
     try {
         await waitForDb();
@@ -195,7 +210,11 @@ function createEditor() {
         console.log(`\n管理画面: ${config.manager}  ${config.adminUser} / ${config.adminPassword}`);
         console.log(`mailpit: ${config.mailpit}/`);
     } finally {
-        await browser.close();
+        try {
+            await browser.close();
+        } finally {
+            restoreSampleHtaccess(sampleBefore);
+        }
     }
 })().catch(e => {
     console.error('FAIL', e.message);
