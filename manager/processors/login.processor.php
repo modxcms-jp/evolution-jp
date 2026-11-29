@@ -15,7 +15,9 @@ $modx->getSettings();
 include_once(__DIR__ . '/login.processor.functions.php');
 $modx->config['login_by'] = 'username,email';
 
-checkSafedUri();
+if (!checkSafedUri()) {
+    return;
+}
 
 if (!validateLoginInput()) {
     return;

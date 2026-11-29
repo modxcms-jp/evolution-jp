@@ -7,9 +7,10 @@ if (!isset($_SERVER['HTTP_ACCEPT_LANGUAGE'])) {
 function checkSafedUri()
 {
     if (strpos(urldecode(request_uri()), "'") === false) {
-        return;
+        return true;
     }
     jsAlert(lang('login_illegal_uri'));
+    return false;
 }
 
 function jsAlert($msg)
