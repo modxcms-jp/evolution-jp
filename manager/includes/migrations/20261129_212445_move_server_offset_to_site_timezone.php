@@ -14,10 +14,12 @@
  * 段階は、列ごと（site_content.pub_date など）と、下書きの中身（行ごとに site_revision.content@internalKey、全部済むと site_revision.content）。
  * 途中で止まってやり直しても、印にある段階は飛ばして続きから進むので、時差を二重に引かない。
  * 防げないのは、UPDATE と印の保存の間でプロセスが止まる、ごく短い隙間だけ（まれなので受け入れる）。
- * 最後に server_offset_time と印の行を消す。
+ * 最後に server_offset_time の行を消し、そのあとで印の行を消す（印を先に消すと、その間で止まったときに、やり直しで二重に引く）。
+ * server_offset_time を消したあと印を消す前に止まったときは、次の実行で残った印の行を消す。
  */
 return static function (EvoMigrationHelper $m) {
     if (!$m->hasSetting('server_offset_time')) {
+        $m->deleteSetting('server_offset_time_progress');
         return;
     }
     $offset = (int)$m->setting('server_offset_time');
@@ -158,8 +160,8 @@ return static function (EvoMigrationHelper $m) {
             $mark('site_revision.content', $resumeEntry);
             $m->log('Corrected the dates in drafts', ['table' => 'site_revision', 'column' => 'content', 'rows' => $fixed, 'skipped' => $skipped, 'offset' => $offset]);
         }
-        $m->deleteSetting($progressName);
         $m->deleteSetting('server_offset_time');
+        $m->deleteSetting($progressName);
     } catch (Throwable $e) {
         throw new EvoMigrationException(
             sprintf(
