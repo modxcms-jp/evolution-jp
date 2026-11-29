@@ -147,7 +147,7 @@ M5 release/1.3.x
 ## Artifacts and Notes
 
 - Issue: https://github.com/modxcms-jp/evolution-jp/issues/1852 （2026-11-29 の 2 つのコメントが洗い出しと決定）
-- ブランチ（実装の指示のあとで作る）: `fix/1852-site-timezone`（main）、`fix/1852-site-timezone-1.3`（D5 で持っていくとき）
+- ブランチ: `fix/1852-site-timezone`（main。PR #1948）、`fix/1852-site-timezone-1.3`（D5 で持っていくとき）
 - PR: 1 本（type は `fix`、ラベル `仕様変更`）。本文に告知の材料（D3・D4、戻らない値、`Etc/GMT` を選び直す案内）を書く
 - 想定コミット（1 つの PR の中）:
   1. `feat(settings): サイトのタイムゾーンの設定を足し、PHP の時間帯に使う`（M1。default.config・設定の定義・言語・getSettings・config.inc.tpl・sysinfo）
