@@ -40,6 +40,9 @@ function resolveRoot() {
     if (source === '') {
         throw new Error(`${config.appContainer} に /var/www/html のマウントが無い。作業ツリーを決められない`);
     }
+    if (!fs.existsSync(source)) {
+        throw new Error(`マウント元 ${source} がこのホストから見えない（Docker がホストと別のファイルシステムで動いている可能性）`);
+    }
     ROOT = source;
     CONFIG_INC = path.join(ROOT, 'manager/includes/config.inc.php');
     SAMPLE_HTACCESS = path.join(ROOT, 'sample.htaccess');
@@ -214,6 +217,28 @@ function restoreSampleHtaccess(before, statusBefore) {
     }
 }
 
+// 元のエラーがあればそれを投げ、後始末の失敗は見出しを付けて出す。無ければ書き戻し側を優先して投げ、閉じる側は出すだけにする
+function settle(mainError, closeError, restoreError) {
+    if (mainError) {
+        if (restoreError) {
+            console.error('書き戻し側のエラー:', restoreError.message);
+        }
+        if (closeError) {
+            console.error('ブラウザを閉じるときのエラー:', closeError.message);
+        }
+        throw mainError;
+    }
+    if (restoreError) {
+        if (closeError) {
+            console.error('ブラウザを閉じるときのエラー:', closeError.message);
+        }
+        throw restoreError;
+    }
+    if (closeError) {
+        throw closeError;
+    }
+}
+
 (async () => {
     resolveRoot();
     // インストーラーより前に読む（インストーラーが名前を変える）
@@ -239,27 +264,20 @@ function restoreSampleHtaccess(before, statusBefore) {
     } catch (e) {
         mainError = e;
     }
-    // 書き戻しの失敗が元のエラーを隠さないよう、ここで受ける
+    // 後始末の失敗が元のエラーを隠さないよう、ここで受けてから出す
+    let closeError = null;
     let restoreError = null;
     try {
         await browser.close();
     } catch (e) {
-        restoreError = e;
+        closeError = e;
     }
     try {
         restoreSampleHtaccess(sampleBefore, statusBefore);
     } catch (e) {
-        restoreError = restoreError || e;
+        restoreError = e;
     }
-    if (mainError) {
-        if (restoreError) {
-            console.error('書き戻し側のエラー:', restoreError.message);
-        }
-        throw mainError;
-    }
-    if (restoreError) {
-        throw restoreError;
-    }
+    settle(mainError, closeError, restoreError);
 })().catch(e => {
     console.error('FAIL', e.message);
     process.exit(1);
