@@ -3,8 +3,8 @@
 /**
  * 時差の設定 server_offset_time を、サイトのタイムゾーン site_timezone へ移す。
  *
- * 予約の日時（pub_date・unpub_date）は、これまで「時差を引いた値」で保存されていた。
- * 本当の時刻（UNIX 時間）にそろえるため、時差の分だけ戻す。
+ * 予約の日時（pub_date・unpub_date）は、これまで時差を足したサイトの時刻（本当の時刻 + 時差）として比べていた。
+ * 時差を引いて、本当の時刻（UNIX 時間）にそろえる。
  * server_offset_time の行が無ければ何もしない（もう一度流しても何も変わらない）。
  */
 return static function (EvoMigrationHelper $m) {
