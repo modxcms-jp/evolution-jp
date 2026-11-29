@@ -224,10 +224,10 @@ return [
                         },
                         'desc' => static function (array $values) {
                             $name = (string)($values['site_timezone'] ?? '');
-                            if (!in_array($name, DateTimeZone::listIdentifiers(), true)) {
-                                return lang('setting_site_timezone_desc');
-                            }
-                            $now = (new DateTime('now', new DateTimeZone($name)))->format('Y-m-d H:i:s');
+                            $valid = in_array($name, DateTimeZone::listIdentifiers(), true);
+                            $now = $valid
+                                ? (new DateTime('now', new DateTimeZone($name)))->format('Y-m-d H:i:s')
+                                : date('Y-m-d H:i:s');
                             return sprintf(lang('setting_site_timezone_desc'), hsc($now));
                         },
                     ],
