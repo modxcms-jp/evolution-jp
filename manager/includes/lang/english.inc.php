@@ -1169,6 +1169,9 @@ return [
     "suffix_mode_message" => 'If Yes, the suffix is not added when the alias contains a dot. For example, with the suffix ".html", the alias "rss.xml" stays "rss.xml".',
     "send_errormail_title" => 'email notifies system error.',
     "send_errormail_none" => 'not notify',
+    "system_log_keep_days_title" => 'System log retention',
+    "system_log_keep_days_unit" => ' days',
+    "system_log_keep_days_message" => 'System log files older than this many days are deleted automatically (once a day, when the first entry of a new day is written). Set 0 to keep them. You can also delete them manually from the <a href="index.php?a=114">system log</a>.',
     "send_errormail_message" => 'It notifies [(emailsender)]([+emailsender+]) when an error occurs. Check the <a href="index.php?a=114">system log</a> for error details.',
     "save_user_relogin" => 'In order to read an authority setup of the changed role, please relogin.',
 
