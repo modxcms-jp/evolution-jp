@@ -1171,10 +1171,10 @@ return [
     "suffix_mode_message" => '「はい」にすると、エイリアスに「.」（ドット）があるとき、サフィックスを付けません。例えばサフィックスが「.html」でも、エイリアスが「rss.xml」なら「rss.xml」のままです。',
     "send_errormail_title" => 'システムエラーを<br />メールで通知する',
     "send_errormail_none" => '通知しない',
+    "send_errormail_message" => 'エラーが起きたときに[(emailsender)]([+emailsender+])へ通知します。詳細は<a href="index.php?a=114">システムログ</a>で確認できます。',
     "system_log_keep_days_title" => 'システムログの保存日数',
     "system_log_keep_days_unit" => '日',
     "system_log_keep_days_message" => 'この日数より前のシステムログのファイルを自動で消します（日付が変わって最初の記録を書くときに 1 日 1 回）。0 にすると消さずに残します。<a href="index.php?a=114">システムログ</a>から手動で消すこともできます。',
-    "send_errormail_message" => 'エラーが起きたときに[(emailsender)]([+emailsender+])へ通知します。詳細は<a href="index.php?a=114">システムログ</a>で確認できます。',
     "save_user_relogin" => '変更した設定を反映するために、再ログインしてください。',
 
     "disabled" => '無効',

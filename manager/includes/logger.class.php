@@ -130,17 +130,17 @@ class EvoLogger
      */
     private function purgeExpiredLogs(): void
     {
-        if (self::$purging) {
-            return;
-        }
-        $keepDays = $this->getKeepDays();
-        if ($keepDays <= 0) {
+        if (self::$purging || defined('MODX_SETUP_PATH') || !evo()) {
             return;
         }
 
         self::$purging = true;
         try {
-            $root = MODX_BASE_PATH . 'temp/logs/' . self::SYSTEM_TYPE . '/';
+            $keepDays = max(0, (int)config('system_log_keep_days'));
+            if ($keepDays <= 0) {
+                return;
+            }
+            $root = $this->logRoot(self::SYSTEM_TYPE);
             if (!$this->acquirePurgeMarker($root)) {
                 return;
             }
@@ -173,17 +173,6 @@ class EvoLogger
         }
 
         return true;
-    }
-
-    /** 保存日数。0 は消さない。設定がまだ読み込まれていないとき(null)も消さない */
-    private function getKeepDays(): int
-    {
-        $configured = config('system_log_keep_days');
-        if ($configured === null) {
-            return 0;
-        }
-
-        return max(0, (int)$configured);
     }
 
     /** @param mixed $level */
@@ -397,10 +386,15 @@ class EvoLogger
         return date(DATE_ATOM, request_time());
     }
 
+    private function logRoot(string $type): string
+    {
+        return MODX_BASE_PATH . 'temp/logs/' . $type . '/';
+    }
+
     private function getLogFile(string $type): string
     {
         $type = preg_replace('/[^a-z0-9_-]/i', '', $type) ?: self::SYSTEM_TYPE;
-        $dir = MODX_BASE_PATH . 'temp/logs/' . $type . '/' . date('Y/m') . '/';
+        $dir = $this->logRoot($type) . date('Y/m') . '/';
         if (!$this->ensureLogDirectory($dir)) {
             return '';
         }
