@@ -224,7 +224,7 @@ return [
                         },
                         'desc' => static function (array $values) {
                             $name = (string)($values['site_timezone'] ?? '');
-                            $valid = in_array($name, DateTimeZone::listIdentifiers(), true);
+                            $valid = evo()->isTimezoneName($name);
                             $now = $valid
                                 ? (new DateTime('now', new DateTimeZone($name)))->format('Y-m-d H:i:s')
                                 : date('Y-m-d H:i:s');

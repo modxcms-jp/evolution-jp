@@ -1327,6 +1327,12 @@ class DocumentParser
         return $defaults;
     }
 
+    // 互換の名前（Etc/GMT-9・Japan など）も正しい名前として扱う
+    public function isTimezoneName(string $name): bool
+    {
+        return in_array($name, DateTimeZone::listIdentifiers(DateTimeZone::ALL_WITH_BC), true);
+    }
+
     private function applySiteTimezone()
     {
         if ($this->serverTimezone === null) {
@@ -1336,8 +1342,8 @@ class DocumentParser
         if ($name === '') {
             return;
         }
-        if (!in_array($name, DateTimeZone::listIdentifiers(), true)) {
-            $this->logEvent(0, 3, 'Invalid site_timezone: ' . $name, 'Site timezone');
+        if (!$this->isTimezoneName($name)) {
+            $this->logEvent(0, 2, 'Invalid site_timezone: ' . $name, 'Site timezone');
             return;
         }
         date_default_timezone_set($name);

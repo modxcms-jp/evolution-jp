@@ -54,7 +54,12 @@ require_once MODX_CORE_PATH . 'db_tables.class.inc.php';
                             sprintf('<a href="#" onclick="viewPHPInfo();return false;">%s</a>', lang('view'))
                         ],
                         [lang('udperms_title'), config('use_udperms') == 1 ? lang('enabled') : lang('disabled')],
-                        [lang('servertime'), date('H:i:s')],
+                        [
+                            lang('servertime'),
+                            evo()->serverTimezone !== null && evo()->isTimezoneName(evo()->serverTimezone)
+                                ? (new DateTime('now', new DateTimeZone(evo()->serverTimezone)))->format('H:i:s')
+                                : date('H:i:s')
+                        ],
                         [lang('localtime'), date('H:i:s')],
                         [lang('setting_site_timezone'), hsc(config('site_timezone'))],
                         [lang('setting_server_timezone_sysinfo'), hsc(evo()->serverTimezone)],

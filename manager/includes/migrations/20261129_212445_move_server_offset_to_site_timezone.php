@@ -5,14 +5,11 @@
  *
  * 予約の日時（pub_date・unpub_date）は、これまで時差を足したサイトの時刻（本当の時刻 + 時差）として比べていた。
  * 時差を引いて、本当の時刻（UNIX 時間）にそろえる。
- * server_offset_time の行が無ければ何もしない（もう一度流しても何も変わらない）。
+ * server_offset_time の行が無いサイト（設定を一度も保存していない古いサイト）は、時差 0 として扱う（予約の列は触らない）。
+ * site_timezone の行が既にあれば上書きしない。もう一度流しても何も変わらない。
  */
 return static function (EvoMigrationHelper $m) {
-    if (!$m->hasSetting('server_offset_time')) {
-        return;
-    }
-
-    $offset = (int)$m->setting('server_offset_time');
+    $offset = $m->hasSetting('server_offset_time') ? (int)$m->setting('server_offset_time') : 0;
     $tz = date_default_timezone_get();
     if (evo() && evo()->serverTimezone !== null) {
         $tz = evo()->serverTimezone;
@@ -22,6 +19,12 @@ return static function (EvoMigrationHelper $m) {
     if (!$m->hasSetting('site_timezone')) {
         if ($offset === 0) {
             if ($tz !== 'Asia/Tokyo') {
+                if (!evo()->isTimezoneName($tz)) {
+                    throw new EvoMigrationException(
+                        sprintf('Invalid timezone name (%s)', $tz),
+                        ['offset' => $offset, 'timezone' => $tz]
+                    );
+                }
                 $m->saveSetting('site_timezone', $tz);
             }
         } else {
@@ -30,14 +33,20 @@ return static function (EvoMigrationHelper $m) {
                 $name = 'Asia/Tokyo';
             } elseif ($seconds === 0) {
                 $name = 'UTC';
-            } elseif ($seconds % 3600 === 0) {
-                // Etc/GMT の符号は逆（UTC+9 は Etc/GMT-9）
+            } elseif ($seconds % 3600 === 0 && $seconds >= -12 * 3600 && $seconds <= 14 * 3600) {
+                // Etc/GMT の符号は逆（UTC+9 は Etc/GMT-9）。名前は Etc/GMT-14 から Etc/GMT+12 まで
                 $h = intdiv($seconds, 3600);
                 $name = 'Etc/GMT' . ($h > 0 ? '-' : '+') . abs($h);
             } else {
                 throw new EvoMigrationException(
-                    sprintf('Cannot decide site_timezone from the offset (%d seconds)', $seconds),
+                    sprintf('Cannot decide site_timezone from the offset (%d seconds, offset %d, timezone %s)', $seconds, $offset, $tz),
                     ['offset' => $offset, 'timezone' => $tz, 'seconds' => $seconds]
+                );
+            }
+            if (!evo()->isTimezoneName($name)) {
+                throw new EvoMigrationException(
+                    sprintf('Invalid timezone name (%s)', $name),
+                    ['offset' => $offset, 'timezone' => $tz, 'name' => $name]
                 );
             }
             $m->saveSetting('site_timezone', $name);
