@@ -74,6 +74,8 @@ if (postedMode() === 'new') {
 
     if (validated('syncsite')) {
         evo()->clearCache();
+    } else {
+        registerSchedule();
     }
 
     // invoke OnDocFormSave event
@@ -153,6 +155,8 @@ if (postedMode() === 'edit') {
         } else {
             evo()->clearCache(['target' => 'pagecache']);
         }
+    } else {
+        registerSchedule();
     }
 
     // invoke OnDocFormSave event
@@ -518,6 +522,17 @@ function getInputValues($id = 0, $mode = 'new')
         unset($fields['createdon']);
     }
     return $fields;
+}
+
+/**
+ * キャッシュを更新せずに保存したときも、保存した予約が時刻どおりに反映されるようにする。
+ * 予約になるかの判定は synccache（作り直しのときと同じ条件）に任せる
+ */
+function registerSchedule()
+{
+    include_once MODX_CORE_PATH . 'cache_sync.class.php';
+    $cache = new synccache();
+    $cache->publishSoonerRefreshTime();
 }
 
 // サイトの設定で使っているページ（トップページなど）は、非公開にも公開日・公開終了日の設定にもできない

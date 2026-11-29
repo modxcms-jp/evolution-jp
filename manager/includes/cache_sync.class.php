@@ -15,6 +15,7 @@ class synccache
 
     private $current_time;
     private $session_name = '';
+    private $previous_refresh_time = null;
 
     public function __construct()
     {
@@ -100,6 +101,7 @@ class synccache
 
         // sitecache の削除で basicConfig.php も消えるので、書き直すときに引き継ぐ値を先に読んでおく
         $this->session_name = $this->getSessionName();
+        $this->previousRefreshTime();
 
         if (strpos($this->target, 'pagecache') !== false) {
             $result = $this->purgeCacheFiles();
@@ -325,38 +327,109 @@ class synccache
         $this->cacheRefreshTime = $unixtime;
     }
 
+    /**
+     * キャッシュを作り直さずに保存したあと、予約の反映の時刻が今より早くなるときだけ basicConfig.php を書き直す
+     */
+    public function publishSoonerRefreshTime()
+    {
+        $next = $this->getCacheRefreshTime();
+        $current = (int) $this->previousRefreshTime();
+        if (!$next || ($current && $current <= $next)) {
+            return;
+        }
+        $this->publishBasicConfig();
+    }
+
+    /**
+     * 次に予約を反映する時刻。updatePublishStatus() はこの時刻を過ぎた最初のリクエストで反映する。
+     * 時刻の来た予約がまだ反映されていなければ、その時刻（過去）を返し、次のリクエストで反映させる
+     */
     private function getCacheRefreshTime()
     {
-        $conditions = [
-            'pub' => '%s < pub_date AND published=0 AND (unpub_date=0 OR pub_date<=unpub_date)',
-            'unpub' => '%s < unpub_date AND published=1 AND (pub_date=0 OR pub_date<=unpub_date)',
-            'rvPub' => "%s < pub_date and status = 'standby'",
-        ];
-        $pubDateCondition   = sprintf($conditions['pub'],   $this->current_time);
-        $unpubDateCondition = sprintf($conditions['unpub'], $this->current_time);
-        $rvPubDateCondition = sprintf($conditions['rvPub'], $this->current_time);
+        $due = $this->dueRefreshTime();
+        if ($due) {
+            return $due;
+        }
 
-        $time = [
-            $this->cacheRefreshTime,
-            $this->minTime('site_content',      'pub_date',   $pubDateCondition),
-            $this->minTime('site_content',      'unpub_date', $unpubDateCondition),
-            $this->minTime('site_htmlsnippets', 'pub_date',   $pubDateCondition),
-            $this->minTime('site_htmlsnippets', 'unpub_date', $unpubDateCondition),
-            $this->minTime('site_revision',     'pub_date',   $rvPubDateCondition)
-        ];
+        $time = [(int) $this->cacheRefreshTime];
+        foreach ($this->scheduleColumns() as [$table, $field, $where]) {
+            $time[] = (int) $this->minTime(
+                $table,
+                $field,
+                sprintf('%s AND %d < %s', $where, $this->current_time, $field)
+            );
+        }
 
-        $time = array_filter($time, function($v) {
-            return !empty($v);
+        $time = array_filter($time, function ($v) {
+            return $this->current_time < $v;
         });
 
-        if (!$time) {
+        return $time ? min($time) : 0;
+    }
+
+    /**
+     * 前のキャッシュに書いた反映の時刻を過ぎていて、そのあとに時刻が来た予約が反映されていなければ、その時刻を返す。
+     * 前の反映の時刻より前の日付だけが残る文書（非公開にした文書の古い公開日など）は数えない
+     */
+    private function dueRefreshTime()
+    {
+        $previous = (int) $this->previousRefreshTime();
+        if ($previous <= 0 || $this->current_time < $previous) {
             return 0;
         }
 
-        return $this->current_time < min($time)
-            ? min($time)
-            : 0
-        ;
+        foreach ($this->scheduleColumns() as [$table, $field, $where]) {
+            $pending = $this->minTime(
+                $table,
+                $field,
+                sprintf('%s AND %d <= %s AND %s <= %d', $where, $previous, $field, $field, $this->current_time)
+            );
+            if ($pending) {
+                return $previous;
+            }
+        }
+        return 0;
+    }
+
+    /**
+     * 前のキャッシュに書いた反映の時刻。読み込み済みなら DocumentParser の値を使う。
+     * updatePublishStatus() は反映を済ませたあとに 0 にするので、反映の直後の作り直しでは引き継がない
+     */
+    private function previousRefreshTime()
+    {
+        if (isset(evo()->cacheRefreshTime) && evo()->cacheRefreshTime !== '') {
+            return evo()->cacheRefreshTime;
+        }
+        if ($this->previous_refresh_time !== null) {
+            return $this->previous_refresh_time;
+        }
+
+        // include すると、あとの include_once が読み込まなくなるので、該当の行だけを読む
+        $path = $this->cachePath . 'basicConfig.php';
+        $this->previous_refresh_time = 0;
+        if (
+            is_file($path)
+            && preg_match('/^\$cacheRefreshTime = (\d+);/m', (string) file_get_contents($path), $m)
+        ) {
+            $this->previous_refresh_time = (int) $m[1];
+        }
+        return $this->previous_refresh_time;
+    }
+
+    /**
+     * 予約の列と、updatePublishStatus()・updateDraft() が反映の対象にする条件
+     */
+    private function scheduleColumns()
+    {
+        $pub = 'published=0 AND pub_date!=0 AND (unpub_date=0 OR pub_date<=unpub_date)';
+        $unpub = 'published=1 AND unpub_date!=0 AND (pub_date=0 OR pub_date<=unpub_date)';
+        return [
+            ['site_content', 'pub_date', $pub],
+            ['site_content', 'unpub_date', $unpub],
+            ['site_htmlsnippets', 'pub_date', $pub],
+            ['site_htmlsnippets', 'unpub_date', $unpub],
+            ['site_revision', 'pub_date', "pub_date!=0 AND status='standby' AND element='resource'"],
+        ];
     }
 
     private function minTime($table_name, $field_name, $where)
