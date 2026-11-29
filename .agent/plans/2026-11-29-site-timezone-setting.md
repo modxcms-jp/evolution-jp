@@ -7,10 +7,10 @@
 ## Progress
 
 - [x] (2026-11-29) M0: 再現（時差 32400・サーバー UTC で文書もチャンクも保存ごとに pub_date が +32400）と時差 0 の基準の取得（検証の成果物はジョブの一時領域の 1852/。capture.js で再取得できる）
-- [ ] M1: サイトのタイムゾーンの設定を足し、設定を読んだ直後に PHP の時間帯にする
-- [ ] M2: 時差の足し引きをすべて消し、表示・入力・比較を本当の時刻にそろえる
-- [ ] M3: 既存サイトの移し替え（マイグレーション）
-- [ ] M4: 文書（非推奨・告知の材料）と通しの検証（時差 0・+9 時間、PHP 7.4）
+- [x] (2026-11-29) M1: site_timezone の設定・getSettings() での時間帯の設定・config.inc.tpl の固定行の削除（42c4caca3、説明の書式の直し 6db4095da）
+- [x] (2026-11-29) M2: 時差の足し引きをすべて削除（ed45d0307）
+- [x] (2026-11-29) M3: マイグレーション 20261129_212445（39d76e4c5）。CLI とアップデーターの両方で移し替えを確認
+- [ ] M4: 文書（4d85064b6）と通しの検証は V1〜V7 成功。自己レビューの指摘（互換の時間帯名・行の無いサイト）を 06b570e34 で直し、追加の検証中
 - [ ] M5: release/1.3.x への反映（Decision Log の D5 の結論に従う）
 
 ## Surprises & Discoveries
@@ -24,16 +24,19 @@
 
 - 2026-11-29 / M0: `[*pub_date:date=%Y/%m/%d %H:%M*]` は `:` が修飾子の区切りになり、「時」までしか出ない（既存の動き。この計画では扱わない）。予約の一覧（a=70）にチャンクの予約は出ない。`php evo.php db:backup` は mysqldump の無い検証のコンテナでは `--driver=php` が要る。
 
+- 2026-11-29 / 自己レビュー: `DateTimeZone::listIdentifiers()` の既定の一覧には `Etc/GMT-9`・`Etc/UTC`・`Japan` などの互換の名前が入っていない（`ALL_WITH_BC` には入る。PHP 8.4 と 7.4 で確認）。マイグレーションが保存しうる名前なので、判定を `DocumentParser::isTimezoneName()`（`ALL_WITH_BC`）の 1 か所にした。正しくない名前のログは、毎回のエラーメールを避けて警告（type 2）にした。
+- 2026-11-29 / 検証: アップデーターの中でも、既存の `config.inc.php` の固定の Asia/Tokyo が移し替えより先に効いている（php.ini を UTC にしても元の時間帯は Asia/Tokyo と記録された）。
+
 ## Decision Log
 
 - 2026-11-29 / Issue #1852 の 2 つ目のコメント（本人）: 時差の足し引きをやめ、グローバル設定「サイトのタイムゾーン」を PHP の時間帯として使う。DB の日時はすべて本当の時刻。予約の公開・終了日時（`site_content.pub_date`・`unpub_date`、`site_revision.pub_date`、`site_htmlsnippets.pub_date`・`unpub_date`）も本当の時刻に移す。修正は main（1.4）で行う。
-- 2026-11-29 / 計画（内部の判断）: 設定のキーは `site_timezone`。値は PHP の時間帯の名前（`DateTimeZone::listIdentifiers()` の 1 つ）。設定の画面は「サイト」タブの「文字コードと時刻」の小見出しにある `server_offset_time` の行と入れ替え、地域ごとの optgroup の select にする（`EvoSettingsForm` の select の書き方）。説明に今の時刻を、サーバーの時刻と並べず 1 つだけ出す。
+- 2026-11-29 / 計画（内部の判断）: 設定のキーは `site_timezone`。値は PHP の時間帯の名前（`DateTimeZone::listIdentifiers(DateTimeZone::ALL_WITH_BC)` の 1 つ。画面の選択肢は互換の名前を除いた既定の一覧）。設定の画面は「サイト」タブの「文字コードと時刻」の小見出しにある `server_offset_time` の行と入れ替え、地域ごとの optgroup の select にする（`EvoSettingsForm` の select の書き方）。説明に今の時刻を、サーバーの時刻と並べず 1 つだけ出す。
 - 2026-11-29 / 計画（内部の判断）: 時間帯を設定するのは `DocumentParser::getSettings()` の、`$this->config` を作った直後の 1 か所だけにする。管理画面・公開側・CLI（`manager/includes/cli/bootstrap.php`）・ファイルピッカー（`browser.php`・`api.php`）・ログインの処理など、設定を使う入口はすべてここを通る（調査で確認）。通らないのは `index.php` の早い返し（`time()` と比べるだけで、時刻を表示しない）とインストーラーで、どちらも時間帯は要らない。名前が正しくない値（手で DB を書き換えたなど）は、`date_default_timezone_set()` を呼ばずに `evo()->logEvent()` でエラーを残し、PHP の今の時間帯のまま動かす（黙って別の時間帯にしない。設定の画面は select なので画面からは入らない）。上書きする前の PHP の時間帯（php.ini・`config.inc.php`・`extra.config.php` で決まったもの）は、最初の 1 回だけ `DocumentParser` の公開プロパティ `serverTimezone` に控える。システム情報に「サーバーの時間帯」として出し、M3 の移し替えが元の時間帯を知るのにも使う（CLI の `php evo.php migrate` は `getSettings()` のあとにマイグレーションを流すので、控えが無いと元の時間帯が読めない）。
 - 2026-11-29 / 計画（内部の判断）: 時刻の扱いの規則は「DB と比較は本当の時刻（`request_time()`・`time()`）、表示は `toDateFormat()`・`mb_strftime()`・`date()`、入力は `parseDateInput()`・`toTimeStamp()`」の 1 つにする。時間帯は PHP が持つので、どの関数も時差を知らない。新しい関数は足さない。
 - 2026-11-29 / 計画（内部の判断）: 予約公開の `publishedon=pub_date` の写しはそのまま残す（移し替えのあとは `pub_date` が本当の時刻なので、写した値も本当の時刻になる）。既存の `publishedon` は、行ごとに時刻の種類を見分けられないので移し替えない。時差のあるサイトでは、過去に予約公開した文書の公開日時が時差の分ずれたまま残る（告知に書く）。
 - 2026-11-29 / 計画（内部の判断）: 時差を足し引きしていた所を消すだけで、ほかの時刻の不具合（Ditto の Atom の `Z`）は直さない。別の Issue を作って記録する。
 - 2026-11-29 / 本人の決定（連絡役 release-1.3.0-prep 経由、推奨のとおり） D1 既定値: `default.config.php` の既定は `Asia/Tokyo`。`install/tpl/config.inc.tpl` の `date_default_timezone_set('Asia/Tokyo')`（と同じ場所の `setlocale`。後者は残す）の固定行は消し、時間帯の正本を設定の 1 か所にする。今のサイトは `config.inc.php` で JST に固定されているので、既定を JST にすれば何も変わらない。代わりの案は「既定は空（php.ini に従う）」だが、更新で `config.inc.php` の固定行が消えると、php.ini が UTC のサーバーのサイトは表示が 9 時間ずれるので採らない。
-- 2026-11-29 / 本人の決定（推奨のとおり） D2 既存サイトの移し替え: マイグレーションで、移し替えの時点の PHP の時間帯（`config.inc.php` の Asia/Tokyo、`extra.config.php` で変えていればその値）と `server_offset_time` から、今のサイトの時刻と同じになる時間帯を決めて `site_timezone` に保存する。時差 0 で PHP の時間帯が `Asia/Tokyo` のサイトは何もしない（行を足さない）。時差 0 で PHP の時間帯が別のサイトは、その名前を保存する（今の表示を保つ）。時差が 0 以外のサイトは、「今の時間帯のずれ＋時差」が +9 時間なら `Asia/Tokyo`、0 なら `UTC`、それ以外は `Etc/GMT-9` の形（夏時間なし。名前の符号は逆になる PHP の決まり）を保存し、地域の名前に選び直すよう `log()` に残す。あわせて予約の日時の 5 列（`site_content.pub_date`・`unpub_date`、`site_revision.pub_date`、`site_htmlsnippets.pub_date`・`unpub_date`）の 0 でない値から時差を引く。保存のたびにずれてしまった値は、元の値が分からないので戻せない（告知に書く）。
+- 2026-11-29 / 本人の決定（推奨のとおり） D2 既存サイトの移し替え: マイグレーションで、移し替えの時点の PHP の時間帯（`config.inc.php` の Asia/Tokyo、`extra.config.php` で変えていればその値）と `server_offset_time` から、今のサイトの時刻と同じになる時間帯を決めて `site_timezone` に保存する。時差 0 で PHP の時間帯が `Asia/Tokyo` のサイトは何もしない（行を足さない）。`server_offset_time` の行が無いサイト（設定を一度も保存していない古いサイト。アップデーターは `default_settings.sql` を流さない）も時差 0 として扱う（2026-11-29 の自己レビューで足した）。`Etc/GMT` の形は -14〜+12 時間の範囲だけで、外はアップデートを止める。時差 0 で PHP の時間帯が別のサイトは、その名前を保存する（今の表示を保つ）。時差が 0 以外のサイトは、「今の時間帯のずれ＋時差」が +9 時間なら `Asia/Tokyo`、0 なら `UTC`、それ以外は `Etc/GMT-9` の形（夏時間なし。名前の符号は逆になる PHP の決まり）を保存し、地域の名前に選び直すよう `log()` に残す。あわせて予約の日時の 5 列（`site_content.pub_date`・`unpub_date`、`site_revision.pub_date`、`site_htmlsnippets.pub_date`・`unpub_date`）の 0 でない値から時差を引く。保存のたびにずれてしまった値は、元の値が分からないので戻せない（告知に書く）。
 - 2026-11-29 / 本人の決定（推奨のとおり） D3 古い設定 `server_offset_time`: 1.4 で消す。設定の画面の行・既定値・言語キー（`serveroffset*`）を消し、マイグレーションが移し替えたあとに `system_settings` の行も消す。警告の期間は置かない（設定の値を読むだけの使い方には警告を出す場所が無い）。行が無くなると `config('server_offset_time')` は `null` になり、外部の拡張が `time() + config('server_offset_time')` と書いていても 0 を足すことになる。時間帯の側で時刻がすでにサイトの時刻になるので、拡張はそのままで正しい時刻を出す（行を残すと二重に足してずれる）。`[(server_offset_time)]` は空になる。`assets/docs/deprecations.md` に「1.4 で消した・変えたもの」として書く。
 - 2026-11-29 / 本人の決定（推奨のとおり） D4 公開側の表示: 時差 0 のサイトは変わらない。時差のあるサイトは、`[*pub_date:date*]` などの修飾子・日付の TV・Ditto の RSS（`date("r")` の `+0900` の部分）が、これまで時差を入れずに出していたものも正しいサイトの時刻になる。`[*createdon*]` など修飾子なしの表示と Ditto の一覧の日付は今と同じ。これは告知に書くだけで、選択肢は無い（互換の手当ては入れない）。
 - 2026-11-29 / 本人の決定（推奨のとおり） D5 release/1.3.x: 「main と同じ変更（設定の追加・マイグレーション込み）を、main のマージのあとに本人の判断の例外として持っていく」。理由は、1.3 系にもマイグレーションの仕組みがあり cherry-pick で当たること、別の直し方を 1.3 系に作ると時刻の規則が 2 つになり、1.4 へ上げるときの移し替えも 2 通りになること。代わりの案は (b) 持っていかず、1.3 系の告知で「時差は 0 にして使う」と案内する（不具合は 2012 年からで、時差 0 のサイトには関係ない）。(c) 時差の設定を残したまま、保存のたびにずれる所だけを 1.3 系向けに書き直す案は、直し方が main と大きく変わるので採らない（`assets/docs/release-process.md` の「保守ブランチ」の決まり）。
@@ -91,7 +94,7 @@ M0 再現と基準
 
 M1 サイトのタイムゾーンの設定
 
-- 編集: `manager/includes/default.config.php`（`'site_timezone' => 'Asia/Tokyo'`）、`manager/includes/settings_form.definition.inc.php`（`server_offset_time` の行を `site_timezone` の select に置き換え。選択肢は `DateTimeZone::listIdentifiers()` を `/` の前の地域で optgroup にし、`UTC` も入れる。説明は関数で「この時間帯の今の時刻」を `hsc()` して出す）、言語ファイル（`setting_site_timezone`・`setting_site_timezone_desc` を日本語・英語に。文言は `assets/docs/ui-wording.md` に従う）、`document.parser.class.inc.php` の `getSettings()`（`$this->config` を作った直後に時間帯を設定。正しくない名前はログを残して設定しない）、`install/tpl/config.inc.tpl`（`date_default_timezone_set` の 3 行を消す）、`manager/actions/report/sysinfo.static.php` 59（時差の行を「サイトのタイムゾーン」と「サーバーの時間帯」（`serverTimezone`）の 2 行に）、`assets/docs/global-settings.md` は変えない（手順の文書なので）。
+- 編集: `manager/includes/default.config.php`（`'site_timezone' => 'Asia/Tokyo'`）、`manager/includes/settings_form.definition.inc.php`（`server_offset_time` の行を `site_timezone` の select に置き換え。選択肢は `DateTimeZone::listIdentifiers()` を `/` の前の地域で optgroup にし、`UTC` も入れる。説明は関数で「この時間帯の今の時刻」を `hsc()` して出す）、言語ファイル（`setting_site_timezone`・`setting_site_timezone_desc` を日本語・英語に。文言は `assets/docs/ui-wording.md` に従う）、`document.parser.class.inc.php` の `getSettings()`（`$this->config` を作った直後に時間帯を設定。正しくない名前はログを残して設定しない）、`install/tpl/config.inc.tpl`（`date_default_timezone_set` の 3 行を消す）、`manager/actions/report/sysinfo.static.php` 59（時差の行を「サイトのタイムゾーン」と「サーバーの時間帯」（`serverTimezone`）の 2 行に）。
 - 実行: `docker compose ... exec <app> php -l <編集したファイル>`、`php evo.php config:show site_timezone`
 - 期待: `config:show` が `Asia/Tokyo`。設定の画面（`a=17`）の「サイト」タブに「サイトのタイムゾーン」の select が出て、`America/New_York` に保存すると、ダッシュボードの最終ログインの時刻が New York の時刻になる。
 
