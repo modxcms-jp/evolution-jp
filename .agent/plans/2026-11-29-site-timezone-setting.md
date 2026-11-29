@@ -27,6 +27,8 @@
 - 2026-11-29 / 自己レビュー: `DateTimeZone::listIdentifiers()` の既定の一覧には `Etc/GMT-9`・`Etc/UTC`・`Japan` などの互換の名前が入っていない（`ALL_WITH_BC` には入る。PHP 8.4 と 7.4 で確認）。マイグレーションが保存しうる名前なので、判定を `DocumentParser::isTimezoneName()`（`ALL_WITH_BC`）の 1 か所にした。正しくない名前のログは、毎回のエラーメールを避けて警告（type 2）にした。
 - 2026-11-29 / 検証: アップデーターの中でも、既存の `config.inc.php` の固定の Asia/Tokyo が移し替えより先に効いている（php.ini を UTC にしても元の時間帯は Asia/Tokyo と記録された）。
 
+- 2026-11-29 / Codex のレビュー（PR #1948）: 下書きの公開日時は `site_revision.pub_date` の列だけでなく `site_revision.content`（`REVISION::save()` がシリアライズした配列）の `pub_date`・`unpub_date` にも入り、採用で `site_content` に書き戻される。マイグレーションで、全行の中身の日時から時差を引き、チェックサム（crc32b）を計算し直すようにした（3aeeecb3e）。画面の即時採用・予約採用・保存し直し・時差 0 で確認。
+
 ## Decision Log
 
 - 2026-11-29 / Issue #1852 の 2 つ目のコメント（本人）: 時差の足し引きをやめ、グローバル設定「サイトのタイムゾーン」を PHP の時間帯として使う。DB の日時はすべて本当の時刻。予約の公開・終了日時（`site_content.pub_date`・`unpub_date`、`site_revision.pub_date`、`site_htmlsnippets.pub_date`・`unpub_date`）も本当の時刻に移す。修正は main（1.4）で行う。
