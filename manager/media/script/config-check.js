@@ -34,13 +34,13 @@ if (!window.EvoConfigCheck) {
 
         // TemplateSwitcher の警告の「無効にする」「削除」（data-config-check-plugin="disable|delete"）
         document.addEventListener('click', function (e) {
-            const hide = e.target.closest('[data-config-check-hide]');
+            const hide = window.Evo.closest(e, '[data-config-check-hide]');
             if (hide) {
                 e.preventDefault();
                 hideWarning(hide.dataset.configCheckHide);
                 return;
             }
-            const el = e.target.closest('[data-config-check-plugin]');
+            const el = window.Evo.closest(e, '[data-config-check-plugin]');
             if (!el) {
                 return;
             }

@@ -1384,7 +1384,7 @@
 
         // 直前に押したボタンを覚える。見えない要素(document.mutate.save.click()の合成クリック)は無視する
         document.addEventListener('click', function (e) {
-            const el = e.target.closest ? e.target.closest(CLICK_TARGET_SELECTOR) : null;
+            const el = window.Evo.closest(e, CLICK_TARGET_SELECTOR);
             if (el && el.closest('#mainPane, #evoShellModal') && isVisible(el)) {
                 lastClicked = el;
                 setTimeout(function () {
@@ -1400,7 +1400,7 @@
             if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
                 return;
             }
-            const link = e.target.closest('a[href]');
+            const link = window.Evo.closest(e, 'a[href]');
             if (!link || link.hasAttribute('data-no-ajax') || hasOwnTarget(link) || link.hasAttribute('download')) {
                 return;
             }
