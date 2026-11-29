@@ -24,7 +24,7 @@
 - **ドキュメントフィールド / TV**: `mergeDocumentContent()` がフィールド参照やフォールバック（`field|altField`）、親参照（`field@parent`）、モディファイアチェーン、`@` バインディングを処理します。TV の配列値は既定で `tvProcessor()` によって整形されます。
 - **テンプレート変数のファイル・コードに渡す変数**: `@INCLUDE`（`assets/tvs/` のファイルなど）と `@EVAL` には、フォーム部品を作る値が変数として渡されます（`$field_type`・`$field_id`・`$field_name`・`$name`・`$default_text`・`$field_value`・`$value`・`$field_style`。`$field_value`・`$value` は `hsc()` 済み。tpl に差し込む側の値は `hsc_for_tpl()`、上の「差し込む値の中のタグ」参照）。この変数名は、既存のテンプレート変数のファイルとの受け渡しの決まりなので変えません。システム設定の値は上の変数には含まれないので、`evo()->config('キー')` で読みます。このほか、`$modx` と `$_lang`（管理画面の言語配列）もグローバル変数として読めます。
 - **システム設定**: `mergeSettingsContent()` が `[(setting)]` を置換し、モディファイアにより算出値を提供します。
-- **チャンク**: `mergeChunkContent()` がチャンク本文を読み込み、パラメータ付きプレースホルダーや入れ子のタグを再帰的に解析します。リテラルセクションは尊重されます。
+- **チャンク**: `mergeChunkContent()` がチャンク本文を読み込み、パラメータ付きプレースホルダーや入れ子のタグを再帰的に解析します。リテラルセクションは尊重されます。ファイルは `{{@FILE:パス}}`・`{{@FILE パス}}` で読み込めます。`@FILE:` の `:` は修飾子の区切りにせず、修飾子はパスの後ろに書きます（`{{@FILE:assets/templates/parts/head.html:trim}}`）。
 - **プレースホルダー**: `mergePlaceholderContent()` がネストしたタグを先に評価し、その後 `[+placeholder+]` を置換します。スニペットやプラグインが投入した値が対象です。
 - **スニペット**: `evalSnippets()` が `[[Snippet?param=value]]` をトークナイズし、プロパティ読込後に PHP を実行します。`[[!Snippet]]` は非キャッシュとして扱われ、`parseNonCachedSnippets()` によりランタイム評価へ書き換えられます。
 - **リクエストなどの値**: `evalSnippets()` は `[[$_GET['key']]]` のように `$_` で始まるタグを `_getSGVar()` で値に置き換えます（`$_GET`・`$_POST`・`$_REQUEST`・`$_COOKIE`・`$_SERVER`・`$_SESSION`。`[[$_GET['a']['b']]]` で入れ子、`[[$_GET]]` のようにキーを省くと全体を `print_r()` で出します）。
