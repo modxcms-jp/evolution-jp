@@ -41,6 +41,8 @@
 - ファイルブラウザのダイアログ（`manager/media/browser/evo/`。画像の編集など、EvoDialog には載らない中身を持つ）: 外側を `<dialog>` にして `overlay.js` の `openOverlay()` が `showModal()` で開く。ファイルブラウザがシェルのモーダルの中にあっても、ウィンドウ全体に重なる。帯は `BrowserView::titleBar()` で出し、× は Esc と同じ処理につなぐ。
 - 帯をつかむと、帯の親要素（ダイアログの本体）を動かせる。`<dialog>` は画面の中、ほかは入れ物の中まで（`evo-dialog.js`。位置は `style.translate`）。同じ要素を使い回すダイアログは、開くときに `style.translate` を空に戻す。
 
+保存の処理など、サーバー側から次に描く画面へダイアログを出すときは `manager()->noticeDialog()` で積む（`manager-notice.md`）。
+
 ## jquery.alerts の名前
 
 `jAlert`・`jConfirm`・`jPrompt` は、jquery.alerts と同じ名前と引数で `EvoDialog` の `alert`・`confirm`・`prompt` を呼ぶ（外部のアドオンが呼んでいるため残す）。本体の新しいコードは `EvoDialog.*` を呼ぶ。置き換えの表は `jquery-migration.md` の「よく使う呼び出しの置き換え」。

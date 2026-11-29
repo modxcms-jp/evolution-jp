@@ -1619,4 +1619,8 @@ return [
     "notice_saved" => '保存しました。',
     "notice_duplicated" => '複製しました。',
     "notice_moved" => '移動しました。',
+    "notice_url_conflict_title" => 'このリソースのページが開けない URL です',
+    "notice_url_conflict_path" => 'リソース「%s」（ID %d）の URL（%s）が、サイトのフォルダー・ファイル（%s）と同じです。このままでは、このリソースのページが開けません。エイリアスを変えてください。',
+    "notice_url_conflict_prefix" => 'リソース「%s」（ID %d）の URL（%s）は manager/ または assets/ で始まるため、ページとして開けません。エイリアスを変えてください。',
+    "notice_url_conflict_ext" => 'リソース「%s」（ID %d）の URL（%s）は画像の拡張子で終わるため、ページとして開けません。エイリアスを変えてください。',
 ];

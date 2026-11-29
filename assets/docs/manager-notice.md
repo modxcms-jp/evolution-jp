@@ -18,6 +18,8 @@
 
 `$message` は文字として出す（HTML にしない）。文言は言語ファイルに置く（キーは `notice_*`）。シェルの部品（ツリー・メニュー。`a=1`）の再取得の応答でも読まずに残す。
 
+読ませたい警告（保存は通したが、このままでは困ること）は、`manager()->noticeDialog($message, $title)` で積む。同じキュー（`ManagerNoticeQueue`）に「ダイアログ」の種類として入り、次に描く画面で `EvoDialog.alert(message, title, null, {icon: "warning"})` が 1 回出る。トーストと違い `$message` は HTML として出すので、値は積む側が `hsc()` してから文言に差し込む。文言は言語ファイルに置く（キーは `notice_*`）。例は、リソースの URL が実在のファイル・フォルダーとぶつかるときの警告（`save_resource.processor.php` の `noticeUrlPathConflict()`、判定は `EvoUrlPathConflict`）。
+
 保存の処理は、知らせを自分で組み立てない。
 
 - 要素・ユーザーなど、行き先を `EvoFormFlow` の表で決める保存は `EvoFormFlow::redirectAfterSave($kind, $id, $afterSave, $extra)`（「保存しました。」を積んで `afterSaveUrl()` へ移る）
