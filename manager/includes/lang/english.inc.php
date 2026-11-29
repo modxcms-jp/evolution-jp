@@ -1619,6 +1619,7 @@ return [
     "notice_duplicated" => 'Duplicated.',
     "notice_moved" => 'Moved.',
     "notice_url_conflict_title" => 'The URL is the same as a file or folder on the site',
-    "notice_url_conflict_path" => 'The URL of this resource (%s) is the same as a folder or file on the site (%s). As it is, the page of this resource cannot be opened. Please change the alias.',
-    "notice_url_conflict_prefix" => 'A URL that starts with %s cannot be opened as a page. Please change the alias.',
+    "notice_url_conflict_path" => 'The URL (%3$s) of the resource "%1$s" (ID %2$d) is the same as a folder or file on the site (%4$s). As it is, the page of this resource cannot be opened. Please change the alias.',
+    "notice_url_conflict_prefix" => 'The URL (%3$s) of the resource "%1$s" (ID %2$d) starts with manager/ or assets/, so it cannot be opened as a page. Please change the alias.',
+    "notice_url_conflict_ext" => 'The URL (%3$s) of the resource "%1$s" (ID %2$d) ends with an image extension, so it cannot be opened as a page. Please change the alias.',
 ];

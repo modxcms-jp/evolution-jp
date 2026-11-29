@@ -4,6 +4,7 @@
  * リソースの URL が、サイトの実在のファイル・フォルダーとぶつかるかを調べる 1 か所。
  * 公開側の sample.htaccess の動きに合わせる。
  * - manager/ と assets/ で始まる URL は、無条件にページへ回さない
+ * - 拡張子が jpg・jpeg・png・gif・ico の URL は、ページへ回さない
  * - 実在のファイル、または index.php・index.html を持つフォルダーは、ページへ回さない
  * ぶつかると、そのリソースのページは開けない。
  *
@@ -14,13 +15,18 @@ final class EvoUrlPathConflict
     /**
      * @param string $url サイトのルートからの相対 URL（makeUrl($id, '', '', 'rel') の値）
      * @param string $basePath サイトのルートのパス（末尾は /）
-     * @return array|null ぶつかるなら ['kind' => 'prefix'|'path', 'target' => 相対のパス]、ぶつからなければ null
+     * @return array|null ぶつかるなら ['kind' => 'prefix'|'ext'|'path', 'target' => 相対のパス・接頭辞・拡張子]、ぶつからなければ null
      */
     public static function detect(string $url, string $basePath = MODX_BASE_PATH): ?array
     {
         $path = ltrim(rawurldecode($url), '/');
         if (preg_match('@^(manager|assets)/@', $path, $m)) {
             return ['kind' => 'prefix', 'target' => $m[1] . '/'];
+        }
+
+        // sample.htaccess の `RewriteRule \.(jpg|jpeg|png|gif|ico)$ - [L]` に対応する。変えたら両方を直す
+        if (preg_match('/\.(jpg|jpeg|png|gif|ico)$/', $path, $m)) {
+            return ['kind' => 'ext', 'target' => '.' . $m[1]];
         }
 
         $path = rtrim($path, '/');
@@ -43,13 +49,21 @@ final class EvoUrlPathConflict
 
     /**
      * 保存したあとのリソースの URL について調べる。
-     * フレンドリー URL が無効なとき、サイトの開始ページ（URL が空）、URL が作れないときは null
+     * フレンドリー URL が無効なとき、サイトの開始ページ、ウェブリンク（URL がリンク先そのもの）、
+     * URL が作れないときは null
      *
-     * @return array|null detect() の値に 'url'（調べた URL）を足したもの
+     * @return array|null detect() の値に 'url'（調べた URL。デコード済み）・'pagetitle' を足したもの
      */
     public static function detectForDocument(int $id): ?array
     {
         if (!evo()->config('friendly_urls')) {
+            return null;
+        }
+        if ($id === (int)evo()->config('site_start')) {
+            return null;
+        }
+        $row = db()->getRow(db()->select('type, pagetitle', '[+prefix+]site_content', where('id', '=', $id)));
+        if (!$row || $row['type'] === 'reference') {
             return null;
         }
         // 保存の前に読んだ別名の一覧（親の path を含む）を引き継がず、保存した値で組み立てる
@@ -59,6 +73,8 @@ final class EvoUrlPathConflict
             return null;
         }
         $conflict = self::detect($url);
-        return $conflict ? $conflict + ['url' => $url] : null;
+        return $conflict
+            ? $conflict + ['url' => rawurldecode($url), 'pagetitle' => $row['pagetitle']]
+            : null;
     }
 }

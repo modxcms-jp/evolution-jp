@@ -685,9 +685,11 @@ function noticeUrlPathConflict(int $id): void
     if (!$conflict) {
         return;
     }
-    $message = $conflict['kind'] === 'prefix'
-        ? sprintf(lang('notice_url_conflict_prefix'), hsc($conflict['target']))
-        : sprintf(lang('notice_url_conflict_path'), hsc($conflict['url']), hsc($conflict['target']));
+    $args = [hsc($conflict['pagetitle']), $id, hsc($conflict['url'])];
+    if ($conflict['kind'] === 'path') {
+        $args[] = hsc($conflict['target']);
+    }
+    $message = sprintf(lang('notice_url_conflict_' . $conflict['kind']), ...$args);
     manager()->noticeDialog($message, lang('notice_url_conflict_title'));
 }
 
