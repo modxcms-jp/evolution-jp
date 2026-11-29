@@ -681,16 +681,7 @@ function updateParentStatus($parent)
 function noticeUrlPathConflict(int $id): void
 {
     require_once MODX_CORE_PATH . 'url_path_conflict.class.inc.php';
-    $conflict = EvoUrlPathConflict::detectForDocument($id);
-    if (!$conflict) {
-        return;
-    }
-    $args = [hsc($conflict['pagetitle']), $id, hsc($conflict['url'])];
-    if ($conflict['kind'] === 'path') {
-        $args[] = hsc($conflict['target']);
-    }
-    $message = sprintf(lang('notice_url_conflict_' . $conflict['kind']), ...$args);
-    manager()->noticeDialog($message, lang('notice_url_conflict_title'));
+    EvoUrlPathConflict::noticeForDocuments([$id]);
 }
 
 // 保存後の行き先（after_save: new・stay・close）に従って移動し、保存できたことを知らせる（manager()->notice()）。

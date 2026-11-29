@@ -77,4 +77,30 @@ final class EvoUrlPathConflict
             ? $conflict + ['url' => rawurldecode($url), 'pagetitle' => $row['pagetitle']]
             : null;
     }
+
+    /**
+     * 保存・移動・複製のあとに、ぶつかるリソースがあれば、次の画面で警告のダイアログを 1 つ出す（処理は通す）。
+     * 複数のリソースがぶつかるときは、1 つのダイアログに、リソースごとの文言を並べる。
+     *
+     * @param int[] $ids 調べるリソースの ID（子孫は調べない）
+     */
+    public static function noticeForDocuments(array $ids): void
+    {
+        $messages = [];
+        foreach ($ids as $id) {
+            $conflict = self::detectForDocument((int)$id);
+            if (!$conflict) {
+                continue;
+            }
+            $args = [hsc($conflict['pagetitle']), (int)$id, hsc($conflict['url'])];
+            if ($conflict['kind'] === 'path') {
+                $args[] = hsc($conflict['target']);
+            }
+            $messages[] = sprintf(lang('notice_url_conflict_' . $conflict['kind']), ...$args);
+        }
+        if (!$messages) {
+            return;
+        }
+        manager()->noticeDialog(implode('<br><br>', $messages), lang('notice_url_conflict_title'));
+    }
 }
