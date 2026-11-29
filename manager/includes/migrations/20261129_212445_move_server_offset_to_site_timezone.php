@@ -5,6 +5,7 @@
  *
  * 予約の日時（pub_date・unpub_date）は、これまで時差を足したサイトの時刻（本当の時刻 + 時差）として比べていた。
  * 時差を引いて、本当の時刻（UNIX 時間）にそろえる。
+ * 下書きの中身（site_revision.content にシリアライズした pub_date・unpub_date とチェックサム）も直す。採用・復元で site_content に書き戻されるため。
  * server_offset_time の行が無ければ何もしない（流し直しても何も変わらない。行は 1 回目の移し替えで消すので、行の有無で済んだかが分かる）。
  * site_timezone の行が既にあれば上書きしない。
  */
@@ -81,6 +82,43 @@ return static function (EvoMigrationHelper $m) {
                 $done[] = "{$table}.{$column}";
                 $m->log('Corrected the schedule dates', ['table' => $table, 'column' => $column, 'rows' => $rows, 'offset' => $offset]);
             }
+        }
+        if ($m->tableExists('site_revision')) {
+            $rs = db()->select('internalKey, content', $m->table('site_revision'));
+            $fixed = 0;
+            $skipped = 0;
+            while ($row = db()->getRow($rs)) {
+                $data = @unserialize((string)$row['content'], ['allowed_classes' => false]);
+                if (!is_array($data)) {
+                    $skipped++;
+                    continue;
+                }
+                $changed = false;
+                foreach (['pub_date', 'unpub_date'] as $key) {
+                    $v = $data[$key] ?? 0;
+                    if ((is_int($v) || (is_string($v) && preg_match('/^-?[0-9]+$/', $v))) && (int)$v !== 0) {
+                        $data[$key] = (int)$v - $offset;
+                        $changed = true;
+                    }
+                }
+                if (!$changed) {
+                    continue;
+                }
+                $content = serialize($data);
+                $m->exec(
+                    sprintf(
+                        "UPDATE %s SET content='%s', checksum='%s' WHERE internalKey=%d",
+                        $m->table('site_revision'),
+                        db()->escape($content),
+                        db()->escape(hash('crc32b', $content)),
+                        (int)$row['internalKey']
+                    ),
+                    'UPDATE site_revision.content minus offset'
+                );
+                $fixed++;
+            }
+            $done[] = 'site_revision.content';
+            $m->log('Corrected the dates in drafts', ['table' => 'site_revision', 'column' => 'content', 'rows' => $fixed, 'skipped' => $skipped, 'offset' => $offset]);
         }
         $m->deleteSetting('server_offset_time');
         $m->exec('COMMIT', 'COMMIT');
