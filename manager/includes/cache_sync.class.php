@@ -328,6 +328,19 @@ class synccache
     }
 
     /**
+     * キャッシュを作り直さずに保存したあと、予約の反映の時刻が今より早くなるときだけ basicConfig.php を書き直す
+     */
+    public function publishSoonerRefreshTime()
+    {
+        $next = $this->getCacheRefreshTime();
+        $current = (int) $this->previousRefreshTime();
+        if (!$next || ($current && $current <= $next)) {
+            return;
+        }
+        $this->publishBasicConfig();
+    }
+
+    /**
      * 次に予約を反映する時刻。updatePublishStatus() はこの時刻を過ぎた最初のリクエストで反映する。
      * 時刻の来た予約がまだ反映されていなければ、その時刻（過去）を返し、次のリクエストで反映させる
      */

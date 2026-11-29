@@ -534,30 +534,18 @@ function getInputValues($id = 0, $mode = 'new')
     return $fields;
 }
 
-// サイトの設定で使っているページ（トップページなど）は、非公開にも公開日・公開終了日の設定にもできない
 /**
- * キャッシュを更新せずに保存したときも、入れた公開日・公開終了日が来たら反映されるようにする。
- * 未来の時刻だけを、今の予約より早いときに書き直す
+ * キャッシュを更新せずに保存したときも、保存した予約が時刻どおりに反映されるようにする。
+ * 予約になるかの判定は synccache（作り直しのときと同じ条件）に任せる
  */
 function registerSchedule()
 {
-    $times = array_filter(
-        [(int) validated('pub_date'), (int) validated('unpub_date')],
-        function ($time) {
-            return request_time() < $time;
-        }
-    );
-    if (!$times) {
-        return;
-    }
-    $next = min($times);
-    $current = (int) evo()->cacheRefreshTime;
-    if ($current && $current <= $next) {
-        return;
-    }
-    evo()->setCacheRefreshTime($next);
+    include_once MODX_CORE_PATH . 'cache_sync.class.php';
+    $cache = new synccache();
+    $cache->publishSoonerRefreshTime();
 }
 
+// サイトの設定で使っているページ（トップページなど）は、非公開にも公開日・公開終了日の設定にもできない
 function checkProtectedPage($id, $published, $pub_date, $unpub_date)
 {
     $error = evo()->doc->protectedPubError($id, $published, $pub_date, $unpub_date);
