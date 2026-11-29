@@ -56,7 +56,7 @@ include_once(MODX_CORE_PATH . 'controls/data_table.class.php');
                         'key' => 'pub_date',
                         'label' => lang('publish_date'),
                         'format' => function ($value) {
-                            return evo()->toDateFormat($value + config('server_offset_time', 0));
+                            return evo()->toDateFormat($value);
                         },
                     ],
                 ],
@@ -100,7 +100,7 @@ include_once(MODX_CORE_PATH . 'controls/data_table.class.php');
                         'key' => 'unpub_date',
                         'label' => lang('unpublish_date'),
                         'format' => function ($value) {
-                            return evo()->toDateFormat($value + config('server_offset_time', 0));
+                            return evo()->toDateFormat($value);
                         },
                     ],
                 ],
@@ -147,7 +147,7 @@ include_once(MODX_CORE_PATH . 'controls/data_table.class.php');
                         'key' => 'pub_date',
                         'label' => '更新予約日時',
                         'format' => function ($value) {
-                            return evo()->toDateFormat($value + config('server_offset_time', 0));
+                            return evo()->toDateFormat($value);
                         },
                     ],
                     [

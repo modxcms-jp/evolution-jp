@@ -276,9 +276,9 @@ class FileStore
     }
 
     /**
-     * エディタに貼り付けた画像の置き場所(種類 images のルートからの相対パス)。年/月(サイトの時刻)
+     * エディタに貼り付けた画像の置き場所(種類 images のルートからの相対パス)。年/月
      *
-     * @param int $timestamp サイトの時刻(request_time() + server_offset_time)
+     * @param int $timestamp 今の時刻(request_time())
      */
     public static function pastedFolder($timestamp)
     {

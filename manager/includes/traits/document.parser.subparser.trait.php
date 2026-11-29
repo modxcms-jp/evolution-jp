@@ -3130,7 +3130,7 @@ trait DocumentParserSubParserTrait
     {
         global $modx;
 
-        $now = serverv('REQUEST_TIME', 0) + evo()->config('server_offset_time', 0);
+        $now = serverv('REQUEST_TIME', 0);
 
         $rs = db()->select(
             '*',

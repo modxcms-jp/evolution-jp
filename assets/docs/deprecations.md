@@ -17,6 +17,7 @@
 | --- | --- | --- | --- |
 | `Document` クラス（`manager/includes/extenders/ex_documentapi.php`） | 1.3 | 1.4 | `evo()->doc`（`loadExtension('DocAPI')` の DocAPI） |
 | グローバル設定 `server_protocol`（画面の「サーバータイプ」。`[(server_protocol)]`・`config('server_protocol')`） | なし（警告なしで 1.3 で廃止） | 1.3 | `[(site_url)]`（常に https にするなら `fixed_site_url` を `https://` で書く。`site-url.md`） |
+| グローバル設定 `server_offset_time`（画面の「サーバーオフセットタイム」。`[(server_offset_time)]`・`config('server_offset_time')`） | なし（警告なしで 1.4 で廃止） | 1.4 | `site_timezone`（「サイトのタイムゾーン」。下の「1.4 で消した・変えたもの」） |
 
 ### Document クラス
 
@@ -34,6 +35,24 @@
 `server_protocol` の行があるのは、グローバル設定を保存したことがあるサイトだけ。その行は消さずに残すので、`[(server_protocol)]` は今の値のまま出る。新しいサイトや、一度も保存していないサイトは行が無く、`[(server_protocol)]` は空になる（`config('server_protocol')` は null）。
 
 `[(server_protocol)]` を読んでいるときは `[(site_url)]` に書き換える。サイトの URL を常に https にしたいときは `fixed_site_url` を `https://` で書く（リバースプロキシが https を伝えない環境など）。
+
+## 1.4 で消した・変えたもの
+
+非推奨の期間を置かずに、1.4 で消した・動きを変えたもの。「警告」が「なし」のものは、使われても記録を残さない。
+
+### server_offset_time
+
+グローバル設定 `server_offset_time`（画面の「サーバーオフセットタイム」）を消した。警告: なし。代わりは `site_timezone`（「サイトのタイムゾーン」。既定 `Asia/Tokyo`。PHP の時間帯として使う）。
+
+アップデートのマイグレーション（`20261129_212445_move_server_offset_to_site_timezone`）が、時差から時間帯を決めて `site_timezone` に保存し、`server_offset_time` の行を消す。決め方は、PHP の時間帯のずれと時差の和が +9 時間なら `Asia/Tokyo`、0 なら `UTC`、それ以外は `Etc/GMT±N`（`Etc/GMT-14` から `Etc/GMT+12` まで。時差を ±24 時間まで選べたので、表せない範囲ではアップデートが止まる）。時差が 0 のときは、PHP の時間帯（`extra.config.php` など）が `Asia/Tokyo` 以外ならその名前を保存する。`server_offset_time` の行が無いサイト（グローバル設定を一度も保存していないサイト）は移し替えない。`extra.config.php` などで `Asia/Tokyo` 以外の時間帯にしていたなら、アップデートのあとにグローバル設定の「サイトのタイムゾーン」で選び直す。地域の名前（`Asia/Seoul` など）が要るときは、設定画面で選び直す。
+
+- 行が無くなるので `[(server_offset_time)]` は空、`config('server_offset_time')` は null。`time() + config('server_offset_time')` のような足し算は 0 を足すだけで、時間帯の側でサイトの時刻になるので、そのままで正しい時刻になる。拡張で時差を足していたなら外してよい
+- 時差のあったサイトで、`[*pub_date:date*]` などの修飾子、日付の TV、Ditto の RSS の日時が、正しいサイトの時刻で出る。`[*createdon*]` など修飾子なしの表示と Ditto の一覧の日付は今と同じ。時差 0 のサイトは何も変わらない
+- 下書きの中身（`site_revision.content` にシリアライズした `pub_date`・`unpub_date` とチェックサム）も、同じく時差を引く。採用・復元で `site_content` に書き戻されるため
+- 戻せない値: 保存のたびにずれた予約の日時と、過去に予約公開した文書の公開日時（`publishedon`）
+- `install/tpl/config.inc.tpl` の `date_default_timezone_set('Asia/Tokyo')` を外した（アップデーターが `config.inc.php` を書き直すので、既存のサイトからも消える）。`extra.config.php` でタイムゾーンを設定していたサイトは、移し替えのときの値が `site_timezone` に入り、以後は設定が優先する
+
+PR・Issue: #1852
 
 ## 1.3 で消した・変えたもの
 
