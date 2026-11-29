@@ -3416,6 +3416,7 @@ class DocumentParser
         $_tmp = $string;
         $_tmp = ltrim($_tmp, '?&');
         $temp_params = [];
+        $params = [];
         $key = '';
         $value = null;
         while ($_tmp !== '') {
@@ -3522,6 +3523,7 @@ class DocumentParser
 
     private function _getSplitPosition($str)
     {
+        $pos = false;
         $closeOpt = false;
         $maybePos = false;
         $inFilter = false;
