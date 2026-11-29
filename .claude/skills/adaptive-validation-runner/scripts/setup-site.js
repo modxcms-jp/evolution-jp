@@ -9,10 +9,10 @@
 //
 // インストール済みかどうかは DB のテーブルで判定する。manager/includes/config.inc.php が残っていて DB が空のとき
 // （down -v で DB だけ消した場合など）は止める。--reinstall を付けると config.inc.php を退避して入れ直す。
-// config.inc.php の確認と sample.htaccess の書き戻しは、カレントディレクトリでなくスクリプトの場所から決めた
-// 作業ツリー（このスクリプトのあるリポジトリ）に対して行う。どのディレクトリから実行してもよい
+// config.inc.php の確認と sample.htaccess の書き戻しは、カレントディレクトリやスクリプトの場所でなく、
+// app コンテナが /var/www/html にマウントしている作業ツリーに対して行う。どのディレクトリから実行してもよい
 // sample.htaccess は、インストーラーとシステム設定の保存のどちらでも .htaccess へ名前が変わる
-// (EvoHtaccess::ensure())。開始時に中身を控え、終わりに書き戻して git status が空であることを確かめる
+// (EvoHtaccess::ensure())。開始時に中身と git status を控え、終わりに書き戻して、git status が開始時と同じか確かめる
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
@@ -22,9 +22,32 @@ const { config, sleep, sql, appExec, newPage, login, refreshCache } = require('.
 const withSample = process.argv.includes('--sample');
 const withEditor = process.argv.includes('--editor');
 const reinstall = process.argv.includes('--reinstall');
-const ROOT = path.resolve(__dirname, '../../../..');
-const CONFIG_INC = path.join(ROOT, 'manager/includes/config.inc.php');
-const SAMPLE_HTACCESS = path.join(ROOT, 'sample.htaccess');
+// 対象の作業ツリー（app コンテナのマウント元）。main の先頭で resolveRoot() が決める
+let ROOT;
+let CONFIG_INC;
+let SAMPLE_HTACCESS;
+
+function resolveRoot() {
+    let source = '';
+    try {
+        source = execFileSync('docker', [
+            'inspect', '-f', '{{range .Mounts}}{{if eq .Destination "/var/www/html"}}{{.Source}}{{end}}{{end}}',
+            config.appContainer,
+        ], { stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim();
+    } catch (e) {
+        throw new Error(`${config.appContainer} を調べられない（コンテナが起動しているか、EVO_VALIDATE_NAME が合っているか確かめる）`);
+    }
+    if (source === '') {
+        throw new Error(`${config.appContainer} に /var/www/html のマウントが無い。作業ツリーを決められない`);
+    }
+    ROOT = source;
+    CONFIG_INC = path.join(ROOT, 'manager/includes/config.inc.php');
+    SAMPLE_HTACCESS = path.join(ROOT, 'sample.htaccess');
+}
+
+function sampleStatus() {
+    return execFileSync('git', ['status', '--porcelain', '--', 'sample.htaccess'], { cwd: ROOT }).toString().trim();
+}
 
 // DB コンテナは起動直後に接続を受け付けないことがあるため、つながるまで待つ
 async function waitForDb(timeoutMs = 60000) {
@@ -175,25 +198,29 @@ function createEditor() {
 
 // sample.htaccess は名前が変わって作業ツリーに削除差分が残るので、開始時の中身で書き戻す
 // （git から戻すと、作業中の未コミットの変更が失われる）
-function restoreSampleHtaccess(before) {
+// 開始時に手元の変更があっても失敗しないよう、終わりの git status は開始時と同じかで比べる
+function restoreSampleHtaccess(before, statusBefore) {
     if (before === null) {
-        console.warn('警告: 開始時に sample.htaccess が無かったため、書き戻さない');
+        console.warn('警告: 開始時に sample.htaccess が無かったため、書き戻さない（git status で削除になっていれば、git restore sample.htaccess で戻す）');
         return;
     }
     if (!fs.existsSync(SAMPLE_HTACCESS)) {
         fs.writeFileSync(SAMPLE_HTACCESS, before);
         console.log('sample.htaccess: 開始時の中身で書き戻した（.htaccess は残す）');
     }
-    const status = execFileSync('git', ['status', '--porcelain', '--', 'sample.htaccess'], { cwd: ROOT }).toString().trim();
-    if (status !== '') {
-        throw new Error(`sample.htaccess が作業ツリーに差分を残している: ${status}`);
+    const status = sampleStatus();
+    if (status !== statusBefore) {
+        throw new Error(`sample.htaccess の差分が開始時と違う（開始時: '${statusBefore}' / 終了時: '${status}'）`);
     }
 }
 
 (async () => {
+    resolveRoot();
     // インストーラーより前に読む（インストーラーが名前を変える）
     const sampleBefore = fs.existsSync(SAMPLE_HTACCESS) ? fs.readFileSync(SAMPLE_HTACCESS) : null;
+    const statusBefore = sampleStatus();
     const browser = await chromium.launch({ headless: true });
+    let mainError = null;
     try {
         await waitForDb();
         if (checkInstallState()) {
@@ -209,12 +236,29 @@ function restoreSampleHtaccess(before) {
         console.log('front:', front.status);
         console.log(`\n管理画面: ${config.manager}  ${config.adminUser} / ${config.adminPassword}`);
         console.log(`mailpit: ${config.mailpit}/`);
-    } finally {
-        try {
-            await browser.close();
-        } finally {
-            restoreSampleHtaccess(sampleBefore);
+    } catch (e) {
+        mainError = e;
+    }
+    // 書き戻しの失敗が元のエラーを隠さないよう、ここで受ける
+    let restoreError = null;
+    try {
+        await browser.close();
+    } catch (e) {
+        restoreError = e;
+    }
+    try {
+        restoreSampleHtaccess(sampleBefore, statusBefore);
+    } catch (e) {
+        restoreError = restoreError || e;
+    }
+    if (mainError) {
+        if (restoreError) {
+            console.error('書き戻し側のエラー:', restoreError.message);
         }
+        throw mainError;
+    }
+    if (restoreError) {
+        throw restoreError;
     }
 })().catch(e => {
     console.error('FAIL', e.message);
