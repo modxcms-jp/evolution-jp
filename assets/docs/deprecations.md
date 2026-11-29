@@ -49,6 +49,7 @@
 - 行が無くなるので `[(server_offset_time)]` は空、`config('server_offset_time')` は null。`time() + config('server_offset_time')` のような足し算は 0 を足すだけで、時間帯の側でサイトの時刻になるので、そのままで正しい時刻になる。拡張で時差を足していたなら外してよい
 - 時差のあったサイトで、`[*pub_date:date*]` などの修飾子、日付の TV、Ditto の RSS の日時が、正しいサイトの時刻で出る。`[*createdon*]` など修飾子なしの表示と Ditto の一覧の日付は今と同じ。時差 0 のサイトは何も変わらない
 - 下書きの中身（`site_revision.content` にシリアライズした `pub_date`・`unpub_date` とチェックサム）も、同じく時差を引く。採用・復元で `site_content` に書き戻されるため
+- アップデートが途中で止まっても、やり直すと続きから進む（二重に引かない）
 - 戻せない値: 保存のたびにずれた予約の日時と、過去に予約公開した文書の公開日時（`publishedon`）
 - `install/tpl/config.inc.tpl` の `date_default_timezone_set('Asia/Tokyo')` を外した（アップデーターが `config.inc.php` を書き直すので、既存のサイトからも消える）。`extra.config.php` でタイムゾーンを設定していたサイトは、移し替えのときの値が `site_timezone` に入り、以後は設定が優先する
 
