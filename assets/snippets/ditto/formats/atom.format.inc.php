@@ -17,7 +17,7 @@ $atom_placeholders['atom_title'] = ditto::xmlText(evo()->documentObject['pagetit
 $atom_placeholders['atom_site_name'] = ditto::xmlText(evo()->config('site_name'));
 $atom_placeholders['atom_charset'] = isset($charset) ? $charset : config('modx_charset');
 
-$atom_placeholders['atom_lastmodified'] = date('Y-m-d\TH:i:s\Z', (evo()->documentObject['editedon'] ?? null));
+$atom_placeholders['atom_lastmodified'] = date(DATE_ATOM, (evo()->documentObject['editedon'] ?? null));
 $placeholders['*'] = "atom_placeholders";
 $placeholders['atom_createdon'] = ["createdon", "atomCreatedDate"];
 $placeholders['atom_editedon'] = ["editedon", "atomEditedDate"];
@@ -27,13 +27,13 @@ $placeholders['atom_escaped_pagetitle'] = ["pagetitle", "atomEscapedPagetitle"];
 if (!function_exists("atomCreatedDate")) {
     function atomCreatedDate($resource)
     {
-        return date('Y-m-d\TH:i:s\Z', (int)$resource["createdon"]);
+        return date(DATE_ATOM, (int)$resource["createdon"]);
     }
 }
 if (!function_exists("atomEditedDate")) {
     function atomEditedDate($resource)
     {
-        return date('Y-m-d\TH:i:s\Z', (int)$resource["editedon"]);
+        return date(DATE_ATOM, (int)$resource["editedon"]);
     }
 }
 if (!function_exists("atomCreatedBy")) {
