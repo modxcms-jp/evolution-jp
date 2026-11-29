@@ -677,10 +677,25 @@ function updateParentStatus($parent)
     );
 }
 
+// 保存した URL が実在のファイル・フォルダーとぶつかるなら、次の画面で警告のダイアログを出す（保存は通す）
+function noticeUrlPathConflict(int $id): void
+{
+    require_once MODX_CORE_PATH . 'url_path_conflict.class.inc.php';
+    $conflict = EvoUrlPathConflict::detectForDocument($id);
+    if (!$conflict) {
+        return;
+    }
+    $message = $conflict['kind'] === 'prefix'
+        ? sprintf(lang('notice_url_conflict_prefix'), hsc($conflict['target']))
+        : sprintf(lang('notice_url_conflict_path'), hsc($conflict['url']), hsc($conflict['target']));
+    manager()->noticeDialog($message, lang('notice_url_conflict_title'));
+}
+
 // 保存後の行き先（after_save: new・stay・close）に従って移動し、保存できたことを知らせる（manager()->notice()）。
 // $refreshTree が true なら、行き先にリソースツリーを読み直す合図（refresh=tree）を付ける
 function goNextAction($id, $parent, $afterSave, $type, bool $refreshTree)
 {
+    noticeUrlPathConflict((int)$id);
     EvoFormFlow::noticeSaved();
     include_once MODX_CORE_PATH . 'controls/child_document_list_state.class.php';
     $refresh = $refreshTree ? ['refresh' => 'tree'] : [];

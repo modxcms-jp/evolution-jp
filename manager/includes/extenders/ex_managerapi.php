@@ -944,6 +944,23 @@ class ManagerAPI
     }
 
     /**
+     * 次に描く画面で出す警告のダイアログ（EvoDialog。manager/media/script/evo-dialog.js）を積む。
+     * 読ませたい説明に使う（トーストは 3 秒で消える）。出すのは renderNotices()。決まりは assets/docs/manager-notice.md
+     *
+     * @param string $message HTML として出す。値は呼び出し側で hsc() してから渡す
+     * @param string $title 文字として出す
+     */
+    public function noticeDialog(string $message, string $title = ''): void
+    {
+        if ($message === '') {
+            return;
+        }
+        $queue = sessionv('ManagerNoticeQueue', []);
+        $queue[] = ['dialog' => $message, 'title' => $title];
+        sessionv('*ManagerNoticeQueue', $queue);
+    }
+
+    /**
      * 積んだ知らせを出す <script>（無ければ空文字）。出したものはセッションから消す。
      * ページ全体の応答でもシェルの部分の応答でも通る evoRenderPaneFooterExtras()（helpers.php）から呼ぶ
      */
@@ -970,7 +987,13 @@ class ManagerAPI
 
         $calls = [];
         foreach ($queue as $message) {
-            $calls[] = sprintf('EvoNotice.show(%s);', js_literal($message));
+            $calls[] = is_array($message)
+                ? sprintf(
+                    'EvoDialog.alert(%s, %s, null, {icon: "warning"});',
+                    js_literal($message['dialog']),
+                    js_literal($message['title'])
+                )
+                : sprintf('EvoNotice.show(%s);', js_literal($message));
         }
         return "<script type=\"text/javascript\">\n    Evo.ready(function () {\n        "
             . implode("\n        ", $calls)

@@ -1619,4 +1619,7 @@ return [
     "notice_saved" => '保存しました。',
     "notice_duplicated" => '複製しました。',
     "notice_moved" => '移動しました。',
+    "notice_url_conflict_title" => 'URL がサイトのファイル・フォルダーと同じです',
+    "notice_url_conflict_path" => 'このリソースの URL（%s）が、サイトのフォルダー・ファイル（%s）と同じです。このままでは、このリソースのページが開けません。エイリアスを変えてください。',
+    "notice_url_conflict_prefix" => '%s で始まる URL は、ページとして開けません。エイリアスを変えてください。',
 ];

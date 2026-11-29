@@ -30,6 +30,7 @@ $checks[] = info('PHP version', PHP_VERSION);
 // CMS version
 $checks[] = info('CMS version', evo()->getVersionData('version') ?: 'unknown');
 
+$pendingMigrations = [];
 // Database migrations（未適用のマイグレーションが無いこと。アップデート待ちの判定と同じ EvoMigrator）
 if ($dbOk) {
     require_once MODX_CORE_PATH . 'migrator.class.inc.php';
@@ -48,6 +49,11 @@ if ($dbOk) {
     } catch (Throwable $e) {
         $checks[] = check('Database migrations', false, 'could not read the migrations: ' . $e->getMessage());
     }
+}
+
+// install/ が残っている（アップデート待ちのあいだは、アップデーターに使うので出さない）
+if (!$pendingMigrations && is_dir(MODX_BASE_PATH . 'install/')) {
+    $checks[] = info('Install directory', 'exists (can be removed; it may conflict with the URL of a page)');
 }
 
 // Cache directory writable
