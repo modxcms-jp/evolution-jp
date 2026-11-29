@@ -245,7 +245,7 @@
 | メソッド | 返すもの | 使う場所 |
 | --- | --- | --- |
 | `isInAllowedParents($id)` | 1 つの文書が範囲の中か。祖先を `getAncestorIds()` で DB の親からたどる | 文書の編集画面の入口（`documentEditorDenial()` 経由）・`canOpenDocumentEditor()`・`canCreateDocumentUnder()`・文書の情報（`manager/actions/document/document_data.static.php`）・リソース一覧のボタン・戻り先・パンくず（`manager/actions/document/resources_list.static.php`）・文書を変える処理（保存・移動・複製・公開の切り替え・削除・元に戻す・ドラフトの保存と公開など。`manager/processors/document/` 以下）・移動先の親の確認（`parentChangeDeniedMessage()`） |
-| `allowedDocsCondition($alias)` | 範囲の中の文書に絞る SQL の条件式（前に `AND` を付けない。制限なしなら空文字）。許可した親から子孫の ID を集めて `IN` で絞る | ツリーの子の問い合わせ（`manager/frames/nodes.php`）・親の選択 |
+| `allowedDocsCondition($alias)` | 範囲の中の文書に絞る SQL の条件式（前に `AND` を付けない。制限なしなら空文字）。許可した親から子孫の ID を集めて `IN` で絞る | ツリーの子の問い合わせ（`manager/frames/nodes.php`）・親の選択・管理画面の検索（`manager/actions/main/search.static.php`。結果・件数・「文字として含むもの」の件数） |
 | `getUserAllowedDocs()` | 範囲の中の文書の ID の配列。戻り値は 3 通りで、制限なしは `[]`、正しい ID が 1 つも無いときは `''`、それ以外は ID の配列（リクエスト内でキャッシュ） | `allowedDocsCondition()`・`isContainAllowed()` |
 | `isContainAllowed($id)` | ツリー・一覧に出してよいか。範囲の中、または範囲の頂点へたどる途中の祖先なら true。行ごとには問い合わせない（最初の 1 回だけ `getUserAllowedDocs()` と `allowedParentAncestorIds()` が読んでキャッシュする） | ツリーとリソース一覧の行 |
 | `allowedParentAncestorIds()` | 許可した親それぞれの祖先の ID（ツリーに出す・初期に開くために使う） | ツリーの初期表示（`manager/frames/tree.php`）・`isContainAllowed()` |

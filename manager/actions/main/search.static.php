@@ -326,7 +326,7 @@ if (getv('submitok')) {
     $searchTargetInput = $query->target();
 
     // 絞り込み（この問い合わせは表に別名が無い）。
-    // - ドキュメントグループ: ManagerAPI::documentAccessCondition()。検索は開けない文書の題名と、本文に語を含むことを明かしてしまうので、表示だけの設定の tree_show_protected は見ず、常に絞る
+    // - 文書グループ: ManagerAPI::documentAccessCondition()。検索は開けない文書の題名と、本文に語を含むことを明かしてしまうので、表示だけの設定の tree_show_protected は見ず、常に絞る
     // - 許可するリソース（allowed_parents）: ManagerAPI::allowedDocsCondition()
     $accessConds = array_filter([
         manager()->documentAccessCondition(''),
