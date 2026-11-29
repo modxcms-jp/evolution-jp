@@ -25,7 +25,7 @@ class synccache
             $this->cachePath = MODX_CACHE_PATH;
         }
 
-        $this->current_time = request_time() + config('server_offset_time', 0);
+        $this->current_time = request_time();
     }
 
     public function setConfig($config)

@@ -128,7 +128,7 @@ function tabYourInfo()
     $ph = $_lang;
 
     if (sessionv('mgrLastlogin')) {
-        $Lastlogin = $modx->toDateFormat(sessionv('mgrLastlogin', 0) + config('server_offset_time'));
+        $Lastlogin = $modx->toDateFormat(sessionv('mgrLastlogin', 0));
     } else {
         $Lastlogin = '-';
     }
@@ -214,7 +214,7 @@ function tabOnlineUser()
 
     if (!manager_is_dashboard_action()) return;
     $ph = $_lang;
-    $timetocheck = (time() - (60 * 20));//+$server_offset_time;
+    $timetocheck = (time() - (60 * 20));
 
     include_once(config('core_path') . 'actionlist.inc.php');
     $rs = db()->select('*', '[+prefix+]active_users', "lasthit>'{$timetocheck}'", 'username ASC');
@@ -232,12 +232,12 @@ function tabOnlineUser()
                 $webicon,
                 abs($row['internalKey']),
                 $row['ip'],
-                date('H:i:s', $row['lasthit'] + config('server_offset_time')),
+                date('H:i:s', $row['lasthit']),
                 $currentaction
             );
         }
         if (!empty($tr)) $ph['userlist'] = implode("\n", $tr);
-        $ph['now'] = date('H:i:s', time() + config('server_offset_time'));
+        $ph['now'] = date('H:i:s', time());
         $tpl = <<< TPL
 <p>[+onlineusers_message+]<b>[+now+]</b>)</p>
 <table width="100%" class="grid">

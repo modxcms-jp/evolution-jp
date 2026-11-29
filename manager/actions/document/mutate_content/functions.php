@@ -950,7 +950,7 @@ function convertDataUriToFiles($content, $docid)
         evo()->logEvent(0, 3, sprintf('Data URI not converted: the images folder of the file browser cannot be used (%s) (docid: %s)', $store['code'], $docid), 'convertDataUriToFiles');
         return $content;
     }
-    $timestamp = request_time() + (int)evo()->config('server_offset_time', 0);
+    $timestamp = request_time();
     $deniedLogged = false;
 
     return EvoDataUri::replaceImgSrc(

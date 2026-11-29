@@ -284,7 +284,7 @@ $icons_path = manager_style_image_path('icons');
                             'label' => lang('mgrlog_time'),
                             'sort' => 'timestamp',
                             'format' => function ($value) {
-                                return evo()->toDateFormat($value + config('server_offset_time'));
+                                return evo()->toDateFormat($value);
                             },
                         ],
                         [

@@ -347,7 +347,7 @@ function userFormLoginStateRows(array $data): string
     $html .= EvoFieldRow::render([
         'label' => lang('user_prevlogin'),
         'body' => !empty($data['lastlogin'])
-            ? evo()->toDateFormat($data['lastlogin'] + config('server_offset_time'))
+            ? evo()->toDateFormat($data['lastlogin'])
             : '-',
     ]);
 
