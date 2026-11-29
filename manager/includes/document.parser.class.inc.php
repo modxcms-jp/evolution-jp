@@ -6435,10 +6435,10 @@ class DocumentParser
         if (!$this->config) {
             $this->config = $this->defaultSettings();
         }
-        if ($this->config['site_url'] === '[(site_url)]') {
+        if (($this->config['site_url'] ?? '') === '[(site_url)]') {
             $this->config['site_url'] = MODX_SITE_URL;
         }
-        if ($this->config['base_url'] === '[(base_url)]') {
+        if (($this->config['base_url'] ?? '') === '[(base_url)]') {
             $this->config['base_url'] = MODX_BASE_URL;
         }
         if (is_string($key) && (strpos($key, '*') === 0 || strpos($key, '.*') !== false)) {
