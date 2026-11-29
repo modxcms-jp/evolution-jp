@@ -57,6 +57,7 @@ $default_config = [
     'server_offset_time' => '0',
     'session.cookie.lifetime' => '604800',
     'site_name' => 'My MODX Site',
+    'site_timezone' => 'Asia/Tokyo',
     'site_slogan' => 'ここにサイトのスローガン文を表示します。',
     'site_start' => '1',
     'site_status' => "1",
