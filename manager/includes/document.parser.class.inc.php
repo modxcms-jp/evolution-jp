@@ -1914,38 +1914,32 @@ class DocumentParser
                 $piece[] = $rv;
             }
         }
-        $lc = 0;
-        $rc = 0;
-        $fetch = '';
-        $tags = [];
-        foreach ($piece as $v) {
+        // 閉じ記号ごとに直前の未対の開きと組にし、ほかの組に含まれない組だけをタグにする。
+        // 組にならなかった開きは文字として残る。
+        $open = [];
+        $pairs = [];
+        foreach ($piece as $i => $v) {
             if ($v === $left) {
-                if ($lc) {
-                    $fetch .= $left;
-                }
-                $lc++;
+                $open[] = $i;
                 continue;
             }
+            if ($v !== $right || !$open) {
+                continue;
+            }
+            $start = array_pop($open);
+            while ($pairs && end($pairs)[0] > $start) {
+                array_pop($pairs); // 今の組に含まれる
+            }
+            $pairs[] = [$start, $i];
+        }
 
-            if ($v === $right) {
-                if ($lc === 0) {
-                    continue;
-                }
-                $rc++;
-                if ($lc !== $rc) {
-                    $fetch .= $right;
-                    continue;
-                }
-                $tags[] = $fetch; // Fetch and reset
-                $fetch = '';
-                $lc = 0;
-                $rc = 0;
-                continue;
+        $tags = [];
+        foreach ($pairs as $pair) {
+            $tag = '';
+            for ($i = $pair[0] + 1; $i < $pair[1]; $i++) {
+                $tag .= $piece[$i];
             }
-            if (0 < $lc) {
-                $fetch .= $v;
-                continue;
-            }
+            $tags[] = $tag;
         }
 
         if (!$tags) {
