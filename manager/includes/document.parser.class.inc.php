@@ -3896,7 +3896,7 @@ class DocumentParser
             }
             if (
                 strpos($source, '[+') !== false
-                && strpos($source, '[[') === false
+                && !$this->getTagsFromContent($source, '[[', ']]')
             ) {
                 $source = $this->mergePlaceholderContent($source);
             }

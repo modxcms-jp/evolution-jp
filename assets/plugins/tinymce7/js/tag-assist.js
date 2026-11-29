@@ -412,7 +412,12 @@
     }
     const starts = [];
     let text = '';
-    nodes.forEach(function (node) {
+    nodes.forEach(function (node, index) {
+      // 要素の境目（{<b>{</b> や段落ごとの }）に、記号にならない文字を 1 文字挟む。
+      // 本体は {{<b>x</b>}} を組にするが、{ と { を並べて {{ とは読まない
+      if (index > 0 && nodes[index - 1].nextSibling !== node) {
+        text += '\u0000';
+      }
       starts.push(text.length);
       text += node.nodeValue;
     });
