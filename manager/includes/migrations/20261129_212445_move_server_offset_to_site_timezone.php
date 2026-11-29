@@ -9,9 +9,10 @@
  * server_offset_time の行が無ければ何もしない（流し直しても何も変わらない。行は 1 回目の移し替えで消すので、行の有無で済んだかが分かる）。
  * site_timezone の行が既にあれば上書きしない。
  *
- * 表が MyISAM の古いサイトでは ROLLBACK で戻せないので、済んだ段階を system_settings の server_offset_time_progress にカンマ区切りで残す。
+ * 表のエンジンが混ざっていても（MyISAM と InnoDB）全体を戻せるとは限らないので、トランザクションには頼らない。
+ * 直した段階をすぐ system_settings の server_offset_time_progress にカンマ区切りで残す。
  * 段階は、列ごと（site_content.pub_date など）と、下書きの中身（行ごとに site_revision.content@internalKey、全部済むと site_revision.content）。
- * 途中で止まってやり直しても、印にある段階は飛ばして続きから進むので、時差を二重に引かない（InnoDB では印も含めて全部戻る）。
+ * 途中で止まってやり直しても、印にある段階は飛ばして続きから進むので、時差を二重に引かない。
  * 防げないのは、UPDATE と印の保存の間でプロセスが止まる、ごく短い隙間だけ（まれなので受け入れる）。
  * 最後に server_offset_time と印の行を消す。
  */
@@ -89,7 +90,6 @@ return static function (EvoMigrationHelper $m) {
         $m->log('Resuming from an interrupted run', ['done' => array_values($progress), 'offset' => $offset]);
     }
 
-    $m->exec('START TRANSACTION', 'START TRANSACTION');
     try {
         foreach ($targets as $table => $columns) {
             if (!$m->tableExists($table)) {
@@ -160,12 +160,10 @@ return static function (EvoMigrationHelper $m) {
         }
         $m->deleteSetting($progressName);
         $m->deleteSetting('server_offset_time');
-        $m->exec('COMMIT', 'COMMIT');
     } catch (Throwable $e) {
-        db()->query('ROLLBACK', false);
         throw new EvoMigrationException(
             sprintf(
-                '%s (offset %d, done: %s. InnoDB rolls everything back; MyISAM keeps the done steps and a rerun continues after them)',
+                '%s (offset %d, done: %s. A rerun continues after the done steps)',
                 $e->getMessage(),
                 $offset,
                 implode(', ', $progress) ?: 'none'
