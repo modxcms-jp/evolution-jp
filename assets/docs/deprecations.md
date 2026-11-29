@@ -59,7 +59,7 @@
 
 グローバル設定 `server_offset_time`（画面の「サーバーオフセットタイム」）を消した。警告: なし。代わりは `site_timezone`（「サイトのタイムゾーン」。既定 `Asia/Tokyo`。PHP の時間帯として使う）。
 
-アップデートのマイグレーション（`20261129_212445_move_server_offset_to_site_timezone`）が、時差から時間帯を決めて `site_timezone` に保存し、`server_offset_time` の行を消す。決め方は、PHP の時間帯のずれと時差の和が +9 時間なら `Asia/Tokyo`、0 なら `UTC`、それ以外は `Etc/GMT±N`（`Etc/GMT-14` から `Etc/GMT+12` まで。時差を ±24 時間まで選べたので、表せない範囲ではアップデートが止まる）。時差が 0 のときは、PHP の時間帯（`extra.config.php` など）が `Asia/Tokyo` 以外ならその名前を保存する。`server_offset_time` の行が無いサイトも時差 0 として扱う。地域の名前（`Asia/Seoul` など）が要るときは、設定画面で選び直す。
+アップデートのマイグレーション（`20261129_212445_move_server_offset_to_site_timezone`）が、時差から時間帯を決めて `site_timezone` に保存し、`server_offset_time` の行を消す。決め方は、PHP の時間帯のずれと時差の和が +9 時間なら `Asia/Tokyo`、0 なら `UTC`、それ以外は `Etc/GMT±N`（`Etc/GMT-14` から `Etc/GMT+12` まで。時差を ±24 時間まで選べたので、表せない範囲ではアップデートが止まる）。時差が 0 のときは、PHP の時間帯（`extra.config.php` など）が `Asia/Tokyo` 以外ならその名前を保存する。`server_offset_time` の行が無いサイト（グローバル設定を一度も保存していないサイト）は移し替えない。`extra.config.php` などで `Asia/Tokyo` 以外の時間帯にしていたなら、アップデートのあとにグローバル設定の「サイトのタイムゾーン」で選び直す。地域の名前（`Asia/Seoul` など）が要るときは、設定画面で選び直す。
 
 - 行が無くなるので `[(server_offset_time)]` は空、`config('server_offset_time')` は null。`time() + config('server_offset_time')` のような足し算は 0 を足すだけで、時間帯の側でサイトの時刻になるので、そのままで正しい時刻になる。拡張で時差を足していたなら外してよい
 - 時差のあったサイトで、`[*pub_date:date*]` などの修飾子、日付の TV、Ditto の RSS の日時が、正しいサイトの時刻で出る。`[*createdon*]` など修飾子なしの表示と Ditto の一覧の日付は今と同じ。時差 0 のサイトは何も変わらない

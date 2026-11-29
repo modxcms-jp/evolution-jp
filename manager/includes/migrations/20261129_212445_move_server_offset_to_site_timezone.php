@@ -5,11 +5,14 @@
  *
  * 予約の日時（pub_date・unpub_date）は、これまで時差を足したサイトの時刻（本当の時刻 + 時差）として比べていた。
  * 時差を引いて、本当の時刻（UNIX 時間）にそろえる。
- * server_offset_time の行が無いサイト（設定を一度も保存していない古いサイト）は、時差 0 として扱う（予約の列は触らない）。
- * site_timezone の行が既にあれば上書きしない。もう一度流しても何も変わらない。
+ * server_offset_time の行が無ければ何もしない（流し直しても何も変わらない。行は 1 回目の移し替えで消すので、行の有無で済んだかが分かる）。
+ * site_timezone の行が既にあれば上書きしない。
  */
 return static function (EvoMigrationHelper $m) {
-    $offset = $m->hasSetting('server_offset_time') ? (int)$m->setting('server_offset_time') : 0;
+    if (!$m->hasSetting('server_offset_time')) {
+        return;
+    }
+    $offset = (int)$m->setting('server_offset_time');
     $tz = date_default_timezone_get();
     if (evo() && evo()->serverTimezone !== null) {
         $tz = evo()->serverTimezone;
@@ -19,12 +22,6 @@ return static function (EvoMigrationHelper $m) {
     if (!$m->hasSetting('site_timezone')) {
         if ($offset === 0) {
             if ($tz !== 'Asia/Tokyo') {
-                if (!evo()->isTimezoneName($tz)) {
-                    throw new EvoMigrationException(
-                        sprintf('Invalid timezone name (%s)', $tz),
-                        ['offset' => $offset, 'timezone' => $tz]
-                    );
-                }
                 $m->saveSetting('site_timezone', $tz);
             }
         } else {
