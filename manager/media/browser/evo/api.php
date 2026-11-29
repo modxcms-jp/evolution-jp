@@ -474,7 +474,7 @@ function fbPickerUploadPasted(PathResolver $resolver, PickerScope $scope, Docume
     }
 
     $files = fbUploadedFiles();
-    $now = request_time() + (int) $modx->config('server_offset_time', 0);
+    $now = request_time();
     // 名前の無い画像は拡張子(ドットなし)、名前のあるファイルは null
     $placeholderOf = fn($file) => FileStore::pastedPlaceholderExtension($file['name']);
     $firstName = function ($file) use ($kind, $id, $placeholderOf) {

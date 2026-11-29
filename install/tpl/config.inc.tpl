@@ -14,9 +14,6 @@ $https_port                  = [+https_port+];
 $lastInstallTime             = [+lastInstallTime+];
 
 setlocale (LC_TIME, 'ja_JP.UTF-8');
-if(function_exists('date_default_timezone_set')) {
-    date_default_timezone_set('Asia/Tokyo');
-}
 
 if (is_file(__DIR__ . '/extra.config.php')) {
     include __DIR__ . '/extra.config.php';

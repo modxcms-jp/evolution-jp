@@ -236,7 +236,7 @@ class EvoSnapshotStore
         return sprintf(
             '%s%s-%s.sql',
             $prefix,
-            date('Y-m-d-His', request_time() + (int)evo()->config('server_offset_time', 0)),
+            date('Y-m-d-His', request_time()),
             preg_replace('/[^0-9A-Za-z._-]/', '-', (string)(evo()->getVersionData('version') ?: 'unknown'))
         );
     }

@@ -111,6 +111,9 @@ class DocumentParser
     // 権限が無く転送したときの元の文書 id（sendUnauthorizedPage()）。ログインフォームの戻り先に使う
     public $unauthorizedDocumentId = 0;
 
+    // getSettings() が site_timezone で上書きする前の PHP の時間帯（php.ini・config.inc.php・extra.config.php で決まったもの）
+    public $serverTimezone = null;
+
     private $baseTime = ''; //タイムマシン(基本は現在時間)
     private $loggedMagicCalls = []; // __call() で記録済みのメソッド名（1 リクエストで 1 件にまとめる）
     private $settingsLoadStarted = false; // 設定の読み込みを始めたら true（config() からの再入と、失敗後の再試行を防ぐ）
@@ -1324,6 +1327,28 @@ class DocumentParser
         return $defaults;
     }
 
+    // 互換の名前（Etc/GMT-9・Japan など）も正しい名前として扱う
+    public function isTimezoneName(string $name): bool
+    {
+        return in_array($name, DateTimeZone::listIdentifiers(DateTimeZone::ALL_WITH_BC), true);
+    }
+
+    private function applySiteTimezone()
+    {
+        if ($this->serverTimezone === null) {
+            $this->serverTimezone = date_default_timezone_get();
+        }
+        $name = (string)($this->config['site_timezone'] ?? '');
+        if ($name === '') {
+            return;
+        }
+        if (!$this->isTimezoneName($name)) {
+            $this->logEvent(0, 2, 'Invalid site_timezone: ' . $name, 'Site timezone');
+            return;
+        }
+        date_default_timezone_set($name);
+    }
+
     public function getSettings()
     {
         $this->settingsLoadStarted = true;
@@ -1341,6 +1366,7 @@ class DocumentParser
         // DB に無い設定（保存したことの無い設定・新しく増えた設定）を既定値で補う。
         // 行は足さない（既定の変更が届かなくなるため。00000000_baseline.php の方針と同じ）
         $this->config = array_merge($this->defaultSettings(), $config);
+        $this->applySiteTimezone();
 
         $this->config['base_path'] = MODX_BASE_PATH;
         $this->config['core_path'] = MODX_CORE_PATH;
@@ -1775,7 +1801,7 @@ class DocumentParser
                 $this->cacheRefreshTime = 0;
             }
         }
-        $timeNow = $this->server('REQUEST_TIME', 0) + $this->config('server_offset_time', 0);
+        $timeNow = $this->server('REQUEST_TIME', 0);
 
         if ($timeNow < $this->cacheRefreshTime || $this->cacheRefreshTime == 0) {
             return;
@@ -4816,7 +4842,7 @@ class DocumentParser
             return '';
         }
 
-        $timestamp = (int)$timestamp + $this->config('server_offset_time');
+        $timestamp = (int)$timestamp;
 
         if (empty($mode)) {
             return $this->mb_strftime($dateFormat . " %H:%M:%S", $timestamp);
