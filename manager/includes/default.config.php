@@ -63,6 +63,7 @@ $default_config = [
     'site_unavailable_message' => 'サイトは現在メンテナンス中です。しばらくお待ちください。',
     'strip_image_paths' => '0',
     'suffix_mode' => '1',
+    'system_log_keep_days' => '90',
     'top_howmany' => '10',
     'track_visitors' => '0',
     'tree_page_click' => 'auto',

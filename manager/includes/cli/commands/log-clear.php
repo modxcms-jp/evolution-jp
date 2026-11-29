@@ -1,12 +1,17 @@
 <?php
 
-$usage = 'Usage: php evo.php log:clear [--before=YYYY-MM-DD] [--force]';
+$usage = 'Usage: php evo.php log:clear [--before=YYYY-MM-DD | --keep-days=N] [--force]';
 $before = null;
+$keepDays = null;
 $force = false;
 
 foreach ($args as $arg) {
     if (strpos($arg, '--before=') === 0) {
         $before = substr($arg, strlen('--before='));
+        continue;
+    }
+    if (strpos($arg, '--keep-days=') === 0) {
+        $keepDays = substr($arg, strlen('--keep-days='));
         continue;
     }
     if ($arg === '--force') {
@@ -22,7 +27,13 @@ include_once MODX_CORE_PATH . 'system_log.viewer.inc.php';
 if ($before !== null && !SystemLogViewer::isValidDate($before)) {
     cli_usage($usage);
 }
+if ($keepDays !== null && ($before !== null || !preg_match('/^[1-9][0-9]{0,5}$/', $keepDays))) {
+    cli_usage($usage);
+}
 $before = (string)$before;
+if ($keepDays !== null) {
+    $before = SystemLogViewer::beforeForKeepDays((int)$keepDays);
+}
 
 if (!$force) {
     if (!cli_stdin_is_interactive()) {
