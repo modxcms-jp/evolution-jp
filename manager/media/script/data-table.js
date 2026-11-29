@@ -199,7 +199,7 @@ if (!window.EvoDataTable) {
         });
 
         document.addEventListener('click', function (e) {
-            const link = e.target instanceof Element ? e.target.closest('[data-selection-action]') : null;
+            const link = window.Evo.closest(e, '[data-selection-action]');
             const bar = link ? link.closest('[data-selection]') : null;
             if (!bar) {
                 return;

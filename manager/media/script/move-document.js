@@ -75,7 +75,7 @@ if (!window.EvoMoveDocument) {
         };
 
         document.addEventListener('click', function (e) {
-            const el = e.target.closest('[data-move-action]');
+            const el = window.Evo.closest(e, '[data-move-action]');
             const f = form();
             if (!el || !f) {
                 return;

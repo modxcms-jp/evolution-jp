@@ -271,7 +271,7 @@ if (!window.EvoDocumentActions) {
         // 一覧の一括操作のボタン（button[data-batch-op="<operations の名前>"]）。確かめてから、同じボタンで送信し直す。
         // 選んだ ID は、チェックした行と、ほかのページの分の hidden（data-table.js）の batch[]
         document.addEventListener('click', function (e) {
-            const button = e.target.closest('button[data-batch-op]');
+            const button = window.Evo.closest(e, 'button[data-batch-op]');
             if (!button || !button.form) {
                 return;
             }
@@ -299,7 +299,7 @@ if (!window.EvoDocumentActions) {
         });
 
         document.addEventListener('click', function (e) {
-            const el = e.target.closest('[data-doc-action]');
+            const el = window.Evo.closest(e, '[data-doc-action]');
             if (el && buttonActions[el.dataset.docAction]) {
                 e.preventDefault();
                 buttonActions[el.dataset.docAction](Number(el.dataset.docId), el.dataset);
