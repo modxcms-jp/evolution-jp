@@ -17,7 +17,7 @@
 | --- | --- | --- | --- |
 | `Document` クラス（`manager/includes/extenders/ex_documentapi.php`） | 1.3 | 1.4 | `evo()->doc`（`loadExtension('DocAPI')` の DocAPI） |
 | グローバル設定 `server_protocol`（画面の「サーバータイプ」。`[(server_protocol)]`・`config('server_protocol')`） | なし（警告なしで 1.3 で廃止） | 1.3 | `[(site_url)]`（常に https にするなら `fixed_site_url` を `https://` で書く。`site-url.md`） |
-| グローバル設定 `server_offset_time`（画面の「サーバーオフセットタイム」。`[(server_offset_time)]`・`config('server_offset_time')`） | なし（警告なしで 1.4 で廃止） | 1.4 | `site_timezone`（「サイトのタイムゾーン」。下の「1.4 で消した・変えたもの」） |
+| グローバル設定 `server_offset_time`（画面の「サーバーオフセットタイム」。`[(server_offset_time)]`・`config('server_offset_time')`） | なし（警告なしで 1.3.1J で廃止） | 1.3.1J | `site_timezone`（「サイトのタイムゾーン」。下の「1.3.1J で消した・変えたもの」） |
 
 ### Document クラス
 
@@ -36,9 +36,9 @@
 
 `[(server_protocol)]` を読んでいるときは `[(site_url)]` に書き換える。サイトの URL を常に https にしたいときは `fixed_site_url` を `https://` で書く（リバースプロキシが https を伝えない環境など）。
 
-## 1.4 で消した・変えたもの
+## 1.3.1J で消した・変えたもの
 
-非推奨の期間を置かずに、1.4 で消した・動きを変えたもの。「警告」が「なし」のものは、使われても記録を残さない。
+1.3 系の修正版 1.3.1J で、不具合を直すために非推奨の期間を置かずに消した・動きを変えたもの。「警告」が「なし」のものは、使われても記録を残さない。
 
 ### server_offset_time
 
