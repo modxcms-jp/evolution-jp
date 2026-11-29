@@ -4,7 +4,7 @@ if (!window.EvoPublishDraft) {
     window.EvoPublishDraft = {};
     // 「今すぐ」以外を選んだときだけ日時の欄を出す
     document.addEventListener('click', function (e) {
-        if (!e.target.closest("input[name='publishoption']")) {
+        if (!window.Evo.closest(e, "input[name='publishoption']")) {
             return;
         }
         const pubdate = document.getElementById('pubdate');
