@@ -3416,6 +3416,7 @@ class DocumentParser
         $_tmp = $string;
         $_tmp = ltrim($_tmp, '?&');
         $temp_params = [];
+        $params = [];
         $key = '';
         $value = null;
         while ($_tmp !== '') {
