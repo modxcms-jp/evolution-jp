@@ -20,7 +20,7 @@
 - 2026-11-29 / 計画時の調査: `[*pub_date*]`（修飾子なし。`getReadableValue()` → `toDateFormat()`）は時差を足すが、`[*pub_date:date*]`（`ex_modifiers.php` 1100〜1110 → `datetime_format()`）と日付の TV の出力（`docvars/outputfilter/date.inc.php`）は足さない。今は同じ列でも書き方で時差が違う。
 - 2026-11-29 / 計画時の調査: `site_content.publishedon` は、予約公開（`document.parser.class.inc.php` 1802 行の `publishedon=pub_date`）だけがサイトの時刻を写し、ほかの書き込み元（保存・公開の切り替え・DocAPI・docmanager・設定の `fix_pulishedon`）は本当の時刻。行ごとにどちらか見分けられない。
 - 2026-11-29 / 計画時の調査: `index.php` 92 行の早い返し（ページのキャッシュ）は `time()` と比べ、`updatePublishStatus()` は `REQUEST_TIME + 時差` と比べている。時差のあるサイトでは、キャッシュの作り直しの時刻の判断も食い違っている。
-- 2026-11-29 / 計画時の調査: Ditto の Atom（`assets/snippets/ditto/formats/atom.format.inc.php` 30・36 行）は、時間帯の時刻のまま末尾に `Z`（UTC の意味）を付けている。時差 0 の JST のサイトでも 9 時間ずれた値を出す別の不具合。直すと時差 0 のサイトの出力が変わるので、この計画では時差の足し算を消すだけにし、別の Issue にする。
+- 2026-11-29 / 計画時の調査: Ditto の Atom（`assets/snippets/ditto/formats/atom.format.inc.php` 30・36 行）は、時間帯の時刻のまま末尾に `Z`（UTC の意味）を付けている。時差 0 の JST のサイトでも 9 時間ずれた値を出す別の不具合。直すと時差 0 のサイトの出力が変わるので、この計画では時差の足し算を消すだけにし、別の Issue（#1947）にする。
 
 ## Decision Log
 
@@ -30,11 +30,12 @@
 - 2026-11-29 / 計画（内部の判断）: 時刻の扱いの規則は「DB と比較は本当の時刻（`request_time()`・`time()`）、表示は `toDateFormat()`・`mb_strftime()`・`date()`、入力は `parseDateInput()`・`toTimeStamp()`」の 1 つにする。時間帯は PHP が持つので、どの関数も時差を知らない。新しい関数は足さない。
 - 2026-11-29 / 計画（内部の判断）: 予約公開の `publishedon=pub_date` の写しはそのまま残す（移し替えのあとは `pub_date` が本当の時刻なので、写した値も本当の時刻になる）。既存の `publishedon` は、行ごとに時刻の種類を見分けられないので移し替えない。時差のあるサイトでは、過去に予約公開した文書の公開日時が時差の分ずれたまま残る（告知に書く）。
 - 2026-11-29 / 計画（内部の判断）: 時差を足し引きしていた所を消すだけで、ほかの時刻の不具合（Ditto の Atom の `Z`）は直さない。別の Issue を作って記録する。
-- 2026-11-29 / 計画の推奨・**本人の確認待ち（連絡役 release-1.3.0-prep 経由）** D1 既定値: `default.config.php` の既定は `Asia/Tokyo`。`install/tpl/config.inc.tpl` の `date_default_timezone_set('Asia/Tokyo')`（と同じ場所の `setlocale`。後者は残す）の固定行は消し、時間帯の正本を設定の 1 か所にする。今のサイトは `config.inc.php` で JST に固定されているので、既定を JST にすれば何も変わらない。代わりの案は「既定は空（php.ini に従う）」だが、更新で `config.inc.php` の固定行が消えると、php.ini が UTC のサーバーのサイトは表示が 9 時間ずれるので採らない。
-- 2026-11-29 / 計画の推奨・**本人の確認待ち** D2 既存サイトの移し替え: マイグレーションで、移し替えの時点の PHP の時間帯（`config.inc.php` の Asia/Tokyo、`extra.config.php` で変えていればその値）と `server_offset_time` から、今のサイトの時刻と同じになる時間帯を決めて `site_timezone` に保存する。時差 0 で PHP の時間帯が `Asia/Tokyo` のサイトは何もしない（行を足さない）。時差 0 で PHP の時間帯が別のサイトは、その名前を保存する（今の表示を保つ）。時差が 0 以外のサイトは、「今の時間帯のずれ＋時差」が +9 時間なら `Asia/Tokyo`、0 なら `UTC`、それ以外は `Etc/GMT-9` の形（夏時間なし。名前の符号は逆になる PHP の決まり）を保存し、地域の名前に選び直すよう `log()` に残す。あわせて予約の日時の 5 列（`site_content.pub_date`・`unpub_date`、`site_revision.pub_date`、`site_htmlsnippets.pub_date`・`unpub_date`）の 0 でない値から時差を引く。保存のたびにずれてしまった値は、元の値が分からないので戻せない（告知に書く）。
-- 2026-11-29 / 計画の推奨・**本人の確認待ち** D3 古い設定 `server_offset_time`: 1.4 で消す。設定の画面の行・既定値・言語キー（`serveroffset*`）を消し、マイグレーションが移し替えたあとに `system_settings` の行も消す。警告の期間は置かない（設定の値を読むだけの使い方には警告を出す場所が無い）。行が無くなると `config('server_offset_time')` は `null` になり、外部の拡張が `time() + config('server_offset_time')` と書いていても 0 を足すことになる。時間帯の側で時刻がすでにサイトの時刻になるので、拡張はそのままで正しい時刻を出す（行を残すと二重に足してずれる）。`[(server_offset_time)]` は空になる。`assets/docs/deprecations.md` に「1.4 で消した・変えたもの」として書く。
-- 2026-11-29 / 計画の推奨・**本人の確認待ち** D4 公開側の表示: 時差 0 のサイトは変わらない。時差のあるサイトは、`[*pub_date:date*]` などの修飾子・日付の TV・Ditto の RSS（`date("r")` の `+0900` の部分）が、これまで時差を入れずに出していたものも正しいサイトの時刻になる。`[*createdon*]` など修飾子なしの表示と Ditto の一覧の日付は今と同じ。これは告知に書くだけで、選択肢は無い（互換の手当ては入れない）。
-- 2026-11-29 / 計画の推奨・**本人の確認待ち** D5 release/1.3.x: 推奨は「main と同じ変更（設定の追加・マイグレーション込み）を、main のマージのあとに本人の判断の例外として持っていく」。理由は、1.3 系にもマイグレーションの仕組みがあり cherry-pick で当たること、別の直し方を 1.3 系に作ると時刻の規則が 2 つになり、1.4 へ上げるときの移し替えも 2 通りになること。代わりの案は (b) 持っていかず、1.3 系の告知で「時差は 0 にして使う」と案内する（不具合は 2012 年からで、時差 0 のサイトには関係ない）。(c) 時差の設定を残したまま、保存のたびにずれる所だけを 1.3 系向けに書き直す案は、直し方が main と大きく変わるので採らない（`assets/docs/release-process.md` の「保守ブランチ」の決まり）。
+- 2026-11-29 / 本人の決定（連絡役 release-1.3.0-prep 経由、推奨のとおり） D1 既定値: `default.config.php` の既定は `Asia/Tokyo`。`install/tpl/config.inc.tpl` の `date_default_timezone_set('Asia/Tokyo')`（と同じ場所の `setlocale`。後者は残す）の固定行は消し、時間帯の正本を設定の 1 か所にする。今のサイトは `config.inc.php` で JST に固定されているので、既定を JST にすれば何も変わらない。代わりの案は「既定は空（php.ini に従う）」だが、更新で `config.inc.php` の固定行が消えると、php.ini が UTC のサーバーのサイトは表示が 9 時間ずれるので採らない。
+- 2026-11-29 / 本人の決定（推奨のとおり） D2 既存サイトの移し替え: マイグレーションで、移し替えの時点の PHP の時間帯（`config.inc.php` の Asia/Tokyo、`extra.config.php` で変えていればその値）と `server_offset_time` から、今のサイトの時刻と同じになる時間帯を決めて `site_timezone` に保存する。時差 0 で PHP の時間帯が `Asia/Tokyo` のサイトは何もしない（行を足さない）。時差 0 で PHP の時間帯が別のサイトは、その名前を保存する（今の表示を保つ）。時差が 0 以外のサイトは、「今の時間帯のずれ＋時差」が +9 時間なら `Asia/Tokyo`、0 なら `UTC`、それ以外は `Etc/GMT-9` の形（夏時間なし。名前の符号は逆になる PHP の決まり）を保存し、地域の名前に選び直すよう `log()` に残す。あわせて予約の日時の 5 列（`site_content.pub_date`・`unpub_date`、`site_revision.pub_date`、`site_htmlsnippets.pub_date`・`unpub_date`）の 0 でない値から時差を引く。保存のたびにずれてしまった値は、元の値が分からないので戻せない（告知に書く）。
+- 2026-11-29 / 本人の決定（推奨のとおり） D3 古い設定 `server_offset_time`: 1.4 で消す。設定の画面の行・既定値・言語キー（`serveroffset*`）を消し、マイグレーションが移し替えたあとに `system_settings` の行も消す。警告の期間は置かない（設定の値を読むだけの使い方には警告を出す場所が無い）。行が無くなると `config('server_offset_time')` は `null` になり、外部の拡張が `time() + config('server_offset_time')` と書いていても 0 を足すことになる。時間帯の側で時刻がすでにサイトの時刻になるので、拡張はそのままで正しい時刻を出す（行を残すと二重に足してずれる）。`[(server_offset_time)]` は空になる。`assets/docs/deprecations.md` に「1.4 で消した・変えたもの」として書く。
+- 2026-11-29 / 本人の決定（推奨のとおり） D4 公開側の表示: 時差 0 のサイトは変わらない。時差のあるサイトは、`[*pub_date:date*]` などの修飾子・日付の TV・Ditto の RSS（`date("r")` の `+0900` の部分）が、これまで時差を入れずに出していたものも正しいサイトの時刻になる。`[*createdon*]` など修飾子なしの表示と Ditto の一覧の日付は今と同じ。これは告知に書くだけで、選択肢は無い（互換の手当ては入れない）。
+- 2026-11-29 / 本人の決定（推奨のとおり） D5 release/1.3.x: 「main と同じ変更（設定の追加・マイグレーション込み）を、main のマージのあとに本人の判断の例外として持っていく」。理由は、1.3 系にもマイグレーションの仕組みがあり cherry-pick で当たること、別の直し方を 1.3 系に作ると時刻の規則が 2 つになり、1.4 へ上げるときの移し替えも 2 通りになること。代わりの案は (b) 持っていかず、1.3 系の告知で「時差は 0 にして使う」と案内する（不具合は 2012 年からで、時差 0 のサイトには関係ない）。(c) 時差の設定を残したまま、保存のたびにずれる所だけを 1.3 系向けに書き直す案は、直し方が main と大きく変わるので採らない（`assets/docs/release-process.md` の「保守ブランチ」の決まり）。
+- 2026-11-29 / 計画の推奨・**本人の確認待ち（連絡役経由）** D6 1.3.x での `server_offset_time` の行: 推奨は (a) main と同じに消す。cherry-pick するマイグレーションは同じ ID なので、1.3.x で適用したサイトは 1.4 へ上げても流れない。(b) 1.3.x だけ行を `0` にして残すと、1.4 側に残った行を消すマイグレーションを別に足す必要がある。どちらでも画面の行は消す（残すと時差を入れ直せて二重にずれる）。互換の差は、1.3.x の修正版で `[(server_offset_time)]` が `0` から空に、`config('server_offset_time')` が `'0'` から `null` に変わることだけで、時刻の計算に足す使い方の結果は同じ（どちらも 0 を足す）。M5 に入る前に決める。
 
 ## Outcomes & Retrospective
 
@@ -101,7 +102,7 @@ M2 時差の足し引きを消す
 M3 移し替え（マイグレーション）
 
 - 作成: `docker compose ... exec <app> php evo.php make:migration move_server_offset_to_site_timezone` で `manager/includes/migrations/<日時>_move_server_offset_to_site_timezone.php` を作る。
-- 中身（D2・D3 の推奨のとおり。確認の結果で変える）:
+- 中身（D2・D3 の決定のとおり）:
   1. `$m->hasSetting('server_offset_time')` が偽なら何もしない（2 回目以降と新規インストール）
   2. 時差 `$offset = (int)$m->setting('server_offset_time')`。元の PHP の時間帯 `$tz` は、`getSettings()` を通った入口（CLI）では `evo()->serverTimezone`、通らない入口（アップデーター）では `date_default_timezone_get()`。アップデーターで流すとき、同じリクエストの中で既存の `config.inc.php`（固定の Asia/Tokyo と `extra.config.php`）が先に実行されているか（`install/functions.php` の `managerConfigInstalled()` が `include` する）を、M3 の検証で `log()` の `$tz` を見て確かめる。実行されていなければ、`$tz` が php.ini の値になり時差 0 のサイトに `UTC` などを保存してしまうので、マイグレーションを流す前に `config.inc.php` を読む形に直す
   3. `site_timezone` の行がすでにあれば時間帯は決めない（利用者が選んだ値を上書きしない）。無ければ、`$offset === 0` のとき `$tz !== 'Asia/Tokyo'` なら `$tz` を保存。`$offset !== 0` のときは `(new DateTime('now', new DateTimeZone($tz)))->getOffset() + $offset` を求め、`32400` なら `Asia/Tokyo`、`0` なら `UTC`、それ以外は `Etc/GMT` に符号を逆にした時間（`-32400` → `Etc/GMT+9`）。1 時間の倍数でなければ（画面からは入らない）例外で止める
@@ -115,7 +116,7 @@ M3 移し替え（マイグレーション）
 
 M4 文書と通しの検証
 
-- 編集: `assets/docs/deprecations.md`（「1.4 で消した・変えたもの」の節を作り、`server_offset_time` の行と、時差のあるサイトで変わる表示（D4）と、戻らない値を書く）、`assets/docs/file-storage.md` 18 行（「サイトのタイムゾーンの今の時刻」に）、`assets/docs/global-settings.md` に変更なし、`assets/docs/core-issues.md` に時刻の項目があれば直す（`grep -n "時差\|offset" assets/docs/*.md` で探す）。Ditto の Atom の `Z` の Issue を立てる（タイトル例「Ditto の Atom の日時が UTC でない」）。
+- 編集: `assets/docs/deprecations.md`（「1.4 で消した・変えたもの」の節を作り、`server_offset_time` の行と、時差のあるサイトで変わる表示（D4）と、戻らない値を書く）、`assets/docs/file-storage.md` 18 行（「サイトのタイムゾーンの今の時刻」に）、`assets/docs/global-settings.md` に変更なし、`assets/docs/core-issues.md` に時刻の項目があれば直す（`grep -n "時差\|offset" assets/docs/*.md` で探す）。Ditto の Atom の `Z` は #1947 で扱う（立てた）。
 - 検証は Validation and Acceptance のとおり。ドキュメントを変えたので、コミットの前に `/doc-audit` を通す。
 
 M5 release/1.3.x
