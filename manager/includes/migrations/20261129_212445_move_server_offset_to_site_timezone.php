@@ -8,6 +8,12 @@
  * 下書きの中身（site_revision.content にシリアライズした pub_date・unpub_date とチェックサム）も直す。採用・復元で site_content に書き戻されるため。
  * server_offset_time の行が無ければ何もしない（流し直しても何も変わらない。行は 1 回目の移し替えで消すので、行の有無で済んだかが分かる）。
  * site_timezone の行が既にあれば上書きしない。
+ *
+ * 表が MyISAM の古いサイトでは ROLLBACK で戻せないので、済んだ段階を system_settings の server_offset_time_progress にカンマ区切りで残す。
+ * 段階は、列ごと（site_content.pub_date など）と、下書きの中身（行ごとに site_revision.content@internalKey、全部済むと site_revision.content）。
+ * 途中で止まってやり直しても、印にある段階は飛ばして続きから進むので、時差を二重に引かない（InnoDB では印も含めて全部戻る）。
+ * 防げないのは、UPDATE と印の保存の間でプロセスが止まる、ごく短い隙間だけ（まれなので受け入れる）。
+ * 最後に server_offset_time と印の行を消す。
  */
 return static function (EvoMigrationHelper $m) {
     if (!$m->hasSetting('server_offset_time')) {
@@ -61,7 +67,28 @@ return static function (EvoMigrationHelper $m) {
         'site_revision' => ['pub_date'],
         'site_htmlsnippets' => ['pub_date', 'unpub_date'],
     ];
-    $done = [];
+    // 済んだ段階の印（カンマ区切り）。段階は「表.列」と、下書きの中身の site_revision.content（行ごとに site_revision.content@internalKey）
+    $progressName = 'server_offset_time_progress';
+    $progress = array_filter(explode(',', (string)$m->setting($progressName, '')), 'strlen');
+    $mark = static function (string $entry, string $replace = '') use ($m, $progressName, &$progress) {
+        if ($replace !== '') {
+            $progress = array_diff($progress, [$replace]);
+        }
+        $progress[] = $entry;
+        $m->saveSetting($progressName, implode(',', $progress));
+    };
+    $resumeKey = 0;
+    $resumeEntry = '';
+    foreach ($progress as $entry) {
+        if (strpos($entry, 'site_revision.content@') === 0) {
+            $resumeKey = (int)substr($entry, strlen('site_revision.content@'));
+            $resumeEntry = $entry;
+        }
+    }
+    if ($progress) {
+        $m->log('Resuming from an interrupted run', ['done' => array_values($progress), 'offset' => $offset]);
+    }
+
     $m->exec('START TRANSACTION', 'START TRANSACTION');
     try {
         foreach ($targets as $table => $columns) {
@@ -69,22 +96,30 @@ return static function (EvoMigrationHelper $m) {
                 continue;
             }
             foreach ($columns as $column) {
+                if (in_array("{$table}.{$column}", $progress, true)) {
+                    continue;
+                }
                 $m->exec(
                     sprintf(
                         'UPDATE %1$s SET `%2$s` = `%2$s` - %3$d WHERE `%2$s` <> 0',
                         $m->table($table),
                         $column,
-                        $offset
+                        (int)$offset
                     ),
                     "UPDATE {$table}.{$column} minus offset"
                 );
                 $rows = (int)db()->getAffectedRows();
-                $done[] = "{$table}.{$column}";
+                $mark("{$table}.{$column}");
                 $m->log('Corrected the schedule dates', ['table' => $table, 'column' => $column, 'rows' => $rows, 'offset' => $offset]);
             }
         }
-        if ($m->tableExists('site_revision')) {
-            $rs = db()->select('internalKey, content', $m->table('site_revision'));
+        if ($m->tableExists('site_revision') && !in_array('site_revision.content', $progress, true)) {
+            $rs = db()->select(
+                'internalKey, content',
+                $m->table('site_revision'),
+                'internalKey > ' . (int)$resumeKey,
+                'internalKey'
+            );
             $fixed = 0;
             $skipped = 0;
             while ($row = db()->getRow($rs)) {
@@ -115,18 +150,27 @@ return static function (EvoMigrationHelper $m) {
                     ),
                     'UPDATE site_revision.content minus offset'
                 );
+                $entry = 'site_revision.content@' . (int)$row['internalKey'];
+                $mark($entry, $resumeEntry);
+                $resumeEntry = $entry;
                 $fixed++;
             }
-            $done[] = 'site_revision.content';
+            $mark('site_revision.content', $resumeEntry);
             $m->log('Corrected the dates in drafts', ['table' => 'site_revision', 'column' => 'content', 'rows' => $fixed, 'skipped' => $skipped, 'offset' => $offset]);
         }
+        $m->deleteSetting($progressName);
         $m->deleteSetting('server_offset_time');
         $m->exec('COMMIT', 'COMMIT');
     } catch (Throwable $e) {
         db()->query('ROLLBACK', false);
         throw new EvoMigrationException(
-            sprintf('%s (offset %d, done before rollback: %s)', $e->getMessage(), $offset, implode(', ', $done) ?: 'none'),
-            ['offset' => $offset, 'done' => $done],
+            sprintf(
+                '%s (offset %d, done: %s. InnoDB rolls everything back; MyISAM keeps the done steps and a rerun continues after them)',
+                $e->getMessage(),
+                $offset,
+                implode(', ', $progress) ?: 'none'
+            ),
+            ['offset' => $offset, 'done' => array_values($progress)],
             $e
         );
     }
