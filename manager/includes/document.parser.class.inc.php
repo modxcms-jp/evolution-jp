@@ -2300,14 +2300,15 @@ class DocumentParser
 
     private function splitKeyAndFilter($key)
     {
-
-        if (strpos($key, ':') === false) {
+        $key = ltrim($key);
+        // @FILE:パス の : はバインディングの区切りなので、修飾子はパスより後ろの : から取る
+        $offset = strpos($key, '@FILE:') === 0 ? strlen('@FILE:') : 0;
+        $pos = strpos($key, ':', $offset);
+        if ($pos === false) {
             return [trim($key), false];
         }
 
-        [$key, $modifiers] = explode(':', $key, 2);
-
-        return [trim($key), trim($modifiers)];
+        return [trim(substr($key, 0, $pos)), trim(substr($key, $pos + 1))];
     }
 
     private function getReadableValue($key, $value)
