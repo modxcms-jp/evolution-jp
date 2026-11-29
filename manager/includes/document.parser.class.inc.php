@@ -3522,6 +3522,7 @@ class DocumentParser
 
     private function _getSplitPosition($str)
     {
+        $pos = false;
         $closeOpt = false;
         $maybePos = false;
         $inFilter = false;
