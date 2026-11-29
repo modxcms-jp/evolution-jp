@@ -1792,7 +1792,7 @@ class DocumentParser
     public function updatePublishStatus()
     {
         $cache_path = MODX_CACHE_PATH . 'basicConfig.php';
-        if ($this->cacheRefreshTime == '') {
+        if ($this->cacheRefreshTime === null || $this->cacheRefreshTime === '') {
             if (is_file($cache_path)) {
                 global $cacheRefreshTime;
                 include_once($cache_path);
@@ -1872,6 +1872,8 @@ class DocumentParser
             )
         );
 
+        // 時刻の来た予約は反映したので、このあとの作り直しで引き継がせない（反映できない下書きで作り直しを繰り返さない）
+        $this->cacheRefreshTime = 0;
         $this->clearCache();
 
         if ($this->config('legacy_cache')) {

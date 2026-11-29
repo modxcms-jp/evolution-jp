@@ -74,6 +74,8 @@ if (postedMode() === 'new') {
 
     if (validated('syncsite')) {
         evo()->clearCache();
+    } else {
+        registerSchedule();
     }
 
     // invoke OnDocFormSave event
@@ -153,6 +155,8 @@ if (postedMode() === 'edit') {
         } else {
             evo()->clearCache(['target' => 'pagecache']);
         }
+    } else {
+        registerSchedule();
     }
 
     // invoke OnDocFormSave event
@@ -531,6 +535,29 @@ function getInputValues($id = 0, $mode = 'new')
 }
 
 // サイトの設定で使っているページ（トップページなど）は、非公開にも公開日・公開終了日の設定にもできない
+/**
+ * キャッシュを更新せずに保存したときも、入れた公開日・公開終了日が来たら反映されるようにする。
+ * 未来の時刻だけを、今の予約より早いときに書き直す
+ */
+function registerSchedule()
+{
+    $times = array_filter(
+        [(int) validated('pub_date'), (int) validated('unpub_date')],
+        function ($time) {
+            return request_time() < $time;
+        }
+    );
+    if (!$times) {
+        return;
+    }
+    $next = min($times);
+    $current = (int) evo()->cacheRefreshTime;
+    if ($current && $current <= $next) {
+        return;
+    }
+    evo()->setCacheRefreshTime($next);
+}
+
 function checkProtectedPage($id, $published, $pub_date, $unpub_date)
 {
     $error = evo()->doc->protectedPubError($id, $published, $pub_date, $unpub_date);
