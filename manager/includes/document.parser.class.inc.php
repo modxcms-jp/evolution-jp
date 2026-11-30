@@ -81,6 +81,8 @@ class DocumentParser
     public $functionLog = [];
     public $currentSnippetCall;
     public $currentErrorContext;
+    // 実行中のエレメントごとに、入れ子のエレメントの前に出ていたエラーを預かる（beginBufferedErrorScope()）
+    private $bufferedErrorScopes = [];
     /** @var OldFunctions */
     public $old;
     public $forwardedResponse = false; //sendForward() 経由の prepareResponse か（リクエストされた文書ではない）
@@ -2869,19 +2871,20 @@ class DocumentParser
         $resolvedLevel = $this->resolveErrorReportingLevel($errorReporting);
         $contextState = $this->enterErrorContext('Plugin', $this->event->activePlugin ?? '', $resolvedLevel);
 
-        error_clear_last();
+        $this->beginBufferedErrorScope();
 
         ob_start();
         try {
             $return = eval($pluginCode);
         } catch (\Throwable $throwable) {
             ob_end_clean();
+            $this->endBufferedErrorScope();
             $this->handleElementThrowable('Plugin', $this->event->activePlugin ?? '', $throwable);
             return '';
         }
 
         $echo = ob_get_clean();
-        $lastError = error_get_last();
+        $lastError = $this->endBufferedErrorScope();
 
         if ($this->shouldProcessBufferedError($resolvedLevel['level'], $echo, $lastError)) {
             $this->processBufferedError('Plugin', $lastError, $echo);
@@ -2925,10 +2928,12 @@ class DocumentParser
             extract($params, EXTR_SKIP);
         }
 
+        // 中で動いた別のスニペットが currentSnippet を空にするので、エラーの記録の前に戻す
+        $snippetName = $this->currentSnippet ?? '';
         $resolvedLevel = $this->resolveErrorReportingLevel($errorReporting);
-        $contextState = $this->enterErrorContext('Snippet', $this->currentSnippet ?? '', $resolvedLevel);
+        $contextState = $this->enterErrorContext('Snippet', $snippetName, $resolvedLevel);
 
-        error_clear_last();
+        $this->beginBufferedErrorScope();
 
         ob_start();
         try {
@@ -2939,12 +2944,15 @@ class DocumentParser
             }
         } catch (\Throwable $throwable) {
             ob_end_clean();
-            $this->handleElementThrowable('Snippet', $this->currentSnippet ?? '', $throwable);
+            $this->endBufferedErrorScope();
+            $this->currentSnippet = $snippetName;
+            $this->handleElementThrowable('Snippet', $snippetName, $throwable);
             return '';
         }
 
         $echo = ob_get_clean();
-        $lastError = error_get_last();
+        $lastError = $this->endBufferedErrorScope();
+        $this->currentSnippet = $snippetName;
 
         if ($this->shouldProcessBufferedError($resolvedLevel['level'], $echo, $lastError)) {
             $this->processBufferedError('Snippet', $lastError, $echo);
@@ -2967,6 +2975,32 @@ class DocumentParser
         }
 
         return (($echo === false) ? '' : $echo) . ($return ?? '');
+    }
+
+    /**
+     * エレメント（スニペット・プラグイン）の実行の前に呼ぶ。外側のエレメントの実行中に出ていたエラーを、外側の分として預かる。
+     * error_get_last() はエラーを 1 件しか持たないので、入れ子のエレメントの出入りで消す前に外側へ退避しておく。
+     * OPcache が有効だと、include したファイルのコンパイル時の警告は set_error_handler() を通らず、
+     * error_get_last() にだけ残るため、これを消すと記録の手がかりが無くなる
+     */
+    private function beginBufferedErrorScope()
+    {
+        $pending = error_get_last();
+        if ($pending !== null && $this->bufferedErrorScopes) {
+            $this->bufferedErrorScopes[count($this->bufferedErrorScopes) - 1] = $pending;
+        }
+        $this->bufferedErrorScopes[] = null;
+        error_clear_last();
+    }
+
+    /**
+     * エレメントの実行の後に呼ぶ。このエレメントの実行中の最後のエラーを返す。
+     * 入れ子のエレメントが始まる前に預けた分は、そのあとにエラーが無ければそれを返す
+     */
+    private function endBufferedErrorScope()
+    {
+        $carried = array_pop($this->bufferedErrorScopes);
+        return error_get_last() ?? $carried;
     }
 
     private function resolveErrorReportingLevel($requested)
