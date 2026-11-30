@@ -40,7 +40,8 @@ foreach ($raw as $v) {
 }
 
 include_once(MODX_CORE_PATH . 'controls/child_document_list_state.class.php');
-include_once(__DIR__ . '/document_state.functions.php');
+// 状態を変える処理は DocAPI（trashCheck()・trash()・publish()・unpublish()）。ここは、リクエストの受け取り・権限の確かめ・戻り先だけを持つ
+evo()->loadExtension('DocAPI');
 
 $returnUrl = ChildDocumentListState::returnUrl(post_uintvar('parent', 0));
 
@@ -48,19 +49,22 @@ $returnUrl = ChildDocumentListState::returnUrl(post_uintvar('parent', 0));
 $problems = [];
 $children = [];
 foreach ($ids as $docid) {
-    $title = db()->getValue(db()->select('pagetitle', '[+prefix+]site_content', "id='" . $docid . "'"));
+    $title = db()->getValue(db()->select('pagetitle', '[+prefix+]site_content', 'id=' . $docid));
     // 存在しない文書と操作できない文書は、タイトルを示さず ID と権限が無いことだけを示す
-    if ($title === false || $title === null || !docIsAccessible($docid)) {
+    if ($title === false || $title === null || !manager()->isDocumentInScope($docid)) {
         $problems[] = sprintf('ID:%d %s', $docid, lang('access_permission_denied'));
         continue;
     }
+    $reason = '';
     if ($op === 'delete') {
-        $check = docDeleteCheck($docid);
+        $check = evo()->doc->trashCheck($docid);
         $reason = $check['warning'];
         $children[$docid] = $check['children'];
+    } elseif ($op === 'publish') {
+        $reason = manager()->canPublishDocument($docid) ? '' : lang('error_no_privileges');
     } else {
-        $key = docPublishCheck($docid, $op === 'publish');
-        $reason = $key !== '' ? lang($key) : '';
+        $guardKey = evo()->doc->unpublishGuardKey($docid);
+        $reason = $guardKey !== '' ? stripcslashes(lang($guardKey)) : '';
     }
     if ($reason !== '') {
         $problems[] = sprintf('ID:%d (%s) %s', $docid, $title, $reason);
@@ -70,30 +74,24 @@ if ($problems) {
     evo()->webAlertAndQuit(implode("\n", $problems), $returnUrl);
 }
 
-// 確かめたあとは 1 件ずつ更新してイベントを発火し、キャッシュの消去は 1 回だけ行う。
-// 公開は 1 件の操作と同じく「更新 → キャッシュの消去 → イベント」の順にするため、全件を更新してから消去し、イベントは最後に 1 件ずつ発火する
-$done = 0;
-foreach ($ids as $docid) {
-    if ($op === 'delete') {
-        $interrupted = docDeleteExecute($docid, $children[$docid]);
+// 公開・非公開は、DocAPI がまとめて更新し、キャッシュの消去を 1 回だけ行う（イベントの順は 1 件の操作と同じ）
+if ($op === 'publish') {
+    evo()->doc->publish($ids);
+} elseif ($op === 'unpublish') {
+    evo()->doc->unpublish($ids);
+} else {
+    // ゴミ箱へ移すのは 1 件ずつ（プラグインが止めたら、そこまでで止める）。キャッシュの消去は最後に 1 回だけ行う
+    $done = 0;
+    foreach ($ids as $docid) {
+        $interrupted = evo()->doc->trash($docid, $children[$docid]);
         if ($interrupted !== '') {
             if ($done) {
                 evo()->clearCache();
             }
             evo()->webAlertAndQuit(sprintf('ID:%d %s (%d / %d)', $docid, $interrupted, $done, count($ids)), $returnUrl);
         }
-    } elseif ($op === 'publish') {
-        docPublishExecute($docid); // イベントは、キャッシュの消去のあとにまとめて発火する
-    } else {
-        docUnpublishExecute($docid);
+        $done++;
     }
-    $done++;
-}
-
-evo()->clearCache();
-if ($op === 'publish') {
-    foreach ($ids as $docid) {
-        docPublishFireEvent($docid);
-    }
+    evo()->clearCache();
 }
 header('Location: ' . $returnUrl);

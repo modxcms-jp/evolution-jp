@@ -7,22 +7,17 @@ if (!evo()->hasPermission('save_document') || !evo()->hasPermission('publish_doc
     alert()->dumpError();
 }
 
-$id = request_intvar('id'); // 権限の判定と後続の更新で同じ値を使うため、先に整数へ揃える
+$id = request_intvar('id');
 
 if (!$id) {
     alert()->setError(2);
     alert()->dumpError();
 }
 
-include_once(__DIR__ . '/document_state.functions.php');
+// 非公開にする処理は DocAPI の unpublish()。ここは、リクエストの受け取り・権限の確かめ・戻り先だけを持つ
+evo()->loadExtension('DocAPI');
 
-// check permissions on the document
-$denied = docPublishCheck($id, false);
-if ($denied !== '' && $denied !== 'access_permission_denied') {
-    // サイト開始ページは非公開にできない
-    evo()->webAlertAndQuit($denied, 'javascript:history.back();');
-}
-if ($denied !== '') {
+if (!manager()->isDocumentInScope($id)) {
     include(MODX_MANAGER_PATH . 'actions/header.inc.php');
     ?>
     <div class="sectionHeader"><?= lang('access_permissions') ?></div>
@@ -32,12 +27,16 @@ if ($denied !== '') {
     include(MODX_MANAGER_PATH . 'actions/footer.inc.php');
     exit;
 }
+// サイトの設定で使っているページは非公開にできない（画面の警告と同じ文言）
+$guardKey = evo()->doc->unpublishGuardKey($id);
+if ($guardKey !== '') {
+    evo()->webAlertAndQuit(stripcslashes(lang($guardKey)), 'javascript:history.back();');
+}
 
-docUnpublishExecute($id);
+// 更新・OnDocUnPublished の発火・キャッシュの消去まで
+evo()->doc->unpublish([$id]);
 
-evo()->clearCache();
-
-$pid = db()->getValue(db()->select('parent', '[+prefix+]site_content', "id='" . $id . "'"));
+$pid = db()->getValue(db()->select('parent', '[+prefix+]site_content', 'id=' . $id));
 include_once(MODX_CORE_PATH . 'controls/child_document_list_state.class.php');
 if ($pid !== '0') {
     $header = 'Location: ' . ChildDocumentListState::returnUrl((int) $pid);

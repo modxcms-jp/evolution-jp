@@ -2097,6 +2097,35 @@ class ManagerAPI
     }
 
     /**
+     * 文書グループの権限（checkPermissions()）と許可するリソースの範囲（isInAllowedParents()）で、その文書を操作できるか。
+     * 文書の状態を変える処理（ゴミ箱へ移す・戻す・公開・非公開・完全に削除）が、DocAPI を呼ぶ前に確かめる
+     *
+     * @param int|string $docId
+     * @return bool
+     */
+    public function isDocumentInScope($docId)
+    {
+        $docId = (int)$docId;
+        return evo()->checkPermissions($docId) && $this->isInAllowedParents($docId);
+    }
+
+    /**
+     * 文書を公開してよいか（publish_document などの権限は呼ぶ側で確かめる）。
+     * view_unpublished が無い利用者は、自分が公開した文書（publishedby）だけを公開し直せる
+     *
+     * @param int|string $docId
+     * @return bool
+     */
+    public function canPublishDocument($docId)
+    {
+        if (evo()->hasPermission('view_unpublished')) {
+            return true;
+        }
+        $publishedBy = db()->getValue(db()->select('publishedby', '[+prefix+]site_content', 'id=' . (int)$docId));
+        return $publishedBy !== false && $publishedBy !== null && (int)$publishedBy === (int)evo()->getLoginUserID();
+    }
+
+    /**
      * 文書の編集画面（a=27・131・132）を開けない理由を返す。開けるなら空文字。
      * 理由の順は、許可するリソースの範囲（isInAllowedParents()）、view_document の権限、文書グループ（canAccessDocument()）。
      * 入口は理由ごとにエラーの出し方を変える。リクエストの値は読まない

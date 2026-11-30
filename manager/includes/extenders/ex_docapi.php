@@ -119,26 +119,30 @@ class DocAPI
         return $rs;
     }
 
+    /**
+     * @deprecated 1.4 で非推奨、1.5 で消す。trashCheck() と trash() を使う（assets/docs/deprecations.md）。
+     * 中身は trash() に任せるので、子孫もゴミ箱へ移り、OnBeforeDocFormDelete・OnDocFormDelete が出る。
+     * 消せないとき（設定で使っているページ・リンクされている文書など）は移さずに false を返す
+     *
+     * @param int $id 省くと表示中の文書
+     * @return bool ゴミ箱へ移したら true
+     */
     public function delete($id = 0, $where = '')
     {
-        if (!preg_match('@^[0-9]+$@', $id)) {
-            return;
+        logDeprecated('DocAPI::delete()', 'DocAPI::delete() is deprecated. Use DocAPI::trashCheck() and DocAPI::trash() instead.');
+        if (!preg_match('@^[0-9]+$@', (string)$id)) {
+            return false;
         }
-        if (empty($id)) {
-            if (evo()->documentIdentifier) {
-                $id = evo()->documentIdentifier;
-            } else {
-                return;
-            }
+        $id = (int)$id ?: (int)evo()->documentIdentifier;
+        if (!$id) {
+            return false;
         }
-
-        $f['deleted'] = '1';
-        $f['published'] = '0';
-        $f['publishedon'] = 0;
-        $f['pub_date'] = 0;
-        $f['unpub_date'] = 0;
-
-        db()->update($f, '[+prefix+]site_content', "id='" . $id . "'");
+        $check = $this->trashCheck($id);
+        if ($check['warning'] !== '') {
+            evo()->logEvent(0, 2, 'DocAPI::delete(): ' . $check['warning'], 'DocAPI', ['id' => $id]);
+            return false;
+        }
+        return $this->trash($id, $check['children']) === '';
     }
 
     /**
@@ -963,6 +967,260 @@ class DocAPI
         }
         evo()->event->vars = [];
         return $result;
+    }
+
+    /*
+     * 文書の状態を変える操作（ゴミ箱へ移す・ゴミ箱から戻す・公開・非公開）。
+     * 管理画面の 1 件の操作（a=6・63・61・62）と一覧からの一括の操作（a=121）が使う。
+     * 利用者の権限（delete_document などと、文書グループ・許可するリソースの範囲）は見ないので、呼び出し側で確かめる
+     * （管理画面の処理は manager()->isDocumentInScope() など）。確かめる *Check() は更新せず、操作する側は確かめたあとの文書に使う
+     */
+
+    /**
+     * ゴミ箱へ移せるかを確かめ、一緒に移す子孫を集める（設定で使っているページ・リンクされているか・子孫）。何も変えない
+     *
+     * @param int $id
+     * @return array ['warning' => 止める理由（空なら移せる）, 'children' => 一緒に移す子孫の ID（深さ優先の並び）]
+     */
+    public function trashCheck($id)
+    {
+        $id = (int)$id;
+        $guardKey = $this->deleteGuardKey($id);
+        if ($guardKey !== '') {
+            return ['warning' => stripcslashes(lang($guardKey)), 'children' => []];
+        }
+        $linked = $this->linkedBy($id);
+        if ($linked) {
+            return [
+                'warning' => sprintf(stripcslashes(lang('cannot_delete_linked_by')), implode(', ', $linked)),
+                'children' => [],
+            ];
+        }
+        return $this->trashChildren($id);
+    }
+
+    /**
+     * ゴミ箱に無い子孫を集める。設定で使っているページがあれば、移せない理由を返す
+     */
+    private function trashChildren($parent)
+    {
+        $children = [];
+        $rs = db()->select('id', '[+prefix+]site_content', sprintf("parent=%d AND deleted='0'", (int)$parent));
+        while ($row = db()->getRow($rs)) {
+            $guardKey = $this->deleteGuardKey($row['id'], true);
+            if ($guardKey !== '') {
+                return ['warning' => sprintf(stripcslashes(lang($guardKey)), $row['id']), 'children' => []];
+            }
+            $children[] = (int)$row['id'];
+            $sub = $this->trashChildren($row['id']);
+            if ($sub['warning'] !== '') {
+                return $sub;
+            }
+            $children = array_merge($children, $sub['children']);
+        }
+        return ['warning' => '', 'children' => $children];
+    }
+
+    /**
+     * 本文に [~id~] を書いて $id へリンクしている、ゴミ箱に無い文書の ID
+     */
+    private function linkedBy($id)
+    {
+        $rs = db()->select('id', '[+prefix+]site_content', sprintf("content LIKE '%%[~%d~]%%' AND deleted='0'", (int)$id));
+        $ids = [];
+        while ($row = db()->getRow($rs)) {
+            $ids[] = (int)$row['id'];
+        }
+        return $ids;
+    }
+
+    /**
+     * 文書と子孫をゴミ箱へ移し、OnBeforeDocFormDelete・OnDocFormDelete を発火する。キャッシュの消去は呼び出し側が行う
+     *
+     * @param int $id
+     * @param array $children trashCheck() が返した子孫の ID
+     * @return string プラグインに止められたときは理由。移したときは空
+     */
+    public function trash($id, array $children)
+    {
+        $id = (int)$id;
+        $children = array_map('intval', $children);
+        $params = ['id' => $id, 'children' => $children, 'enableProcess' => true];
+        evo()->invokeEvent('OnBeforeDocFormDelete', $params);
+        if ($params['enableProcess'] == false) {
+            return 'The deletion process was interrupted by plugin.';
+        }
+
+        $field = [
+            'deleted' => '1',
+            'deletedby' => (int)evo()->getLoginUserID(),
+            'deletedon' => request_time(),
+        ];
+        if ($children && !db()->update($field, '[+prefix+]site_content', sprintf('id IN (%s)', implode(',', $children)))) {
+            exit("Something went wrong while trying to set the document's children to deleted status...");
+        }
+        if (!db()->update($field, '[+prefix+]site_content', 'id=' . $id)) {
+            exit('Something went wrong while trying to set the document to deleted status...');
+        }
+
+        $params = ['id' => $id, 'children' => $children];
+        evo()->invokeEvent('OnDocFormDelete', $params);
+        return '';
+    }
+
+    /**
+     * ゴミ箱から戻す対象を集める。何も変えない。
+     * 子孫は、$id と一緒にゴミ箱へ移したもの（deletedon が同じもの）。親がゴミ箱にあれば、ゴミ箱にある先祖も戻す
+     * （戻した文書がゴミ箱の文書の下に残らないように。先祖のほかの子はゴミ箱に残す）
+     *
+     * @param int $id
+     * @return array ['warning' => 戻せない理由（ゴミ箱に無いとき。空なら戻せる）, 'children' => 一緒に戻す子孫の ID,
+     *     'ancestors' => 一緒に戻す先祖の ID（近い順）, 'parent' => $id の親]
+     */
+    public function restoreCheck($id)
+    {
+        $id = (int)$id;
+        $doc = db()->getRow(db()->select('parent, deleted, deletedon', '[+prefix+]site_content', 'id=' . $id));
+        if (!$doc || !(int)$doc['deleted']) {
+            return ['warning' => sprintf('ID: %d %s', $id, lang('not_deleted')), 'children' => [], 'ancestors' => [], 'parent' => 0];
+        }
+        return [
+            'warning' => '',
+            'children' => $this->restoreChildren($id, (int)$doc['deletedon']),
+            'ancestors' => $this->trashedAncestors((int)$doc['parent']),
+            'parent' => (int)$doc['parent'],
+        ];
+    }
+
+    private function restoreChildren($parent, $deletedon)
+    {
+        $children = [];
+        $rs = db()->select('id', '[+prefix+]site_content', sprintf('parent=%d AND deleted=1 AND deletedon=%d', $parent, $deletedon));
+        while ($row = db()->getRow($rs)) {
+            $children[] = (int)$row['id'];
+            $children = array_merge($children, $this->restoreChildren((int)$row['id'], $deletedon));
+        }
+        return $children;
+    }
+
+    /**
+     * $parent から上へたどり、ゴミ箱にある先祖の ID を近い順に返す（parent が循環していても止まる）
+     */
+    private function trashedAncestors($parent)
+    {
+        $ancestors = [];
+        while ($parent && !in_array($parent, $ancestors, true)) {
+            $row = db()->getRow(db()->select('parent, deleted', '[+prefix+]site_content', 'id=' . (int)$parent));
+            if (!$row) {
+                break;
+            }
+            if ((int)$row['deleted']) {
+                $ancestors[] = $parent;
+            }
+            $parent = (int)$row['parent'];
+        }
+        return $ancestors;
+    }
+
+    /**
+     * 文書と子孫・先祖をゴミ箱から戻し、OnBeforeDocFormUnDelete・OnDocFormUnDelete を発火する。キャッシュの消去は呼び出し側が行う。
+     * イベントの children は今までどおり子孫、ancestors は一緒に戻す先祖
+     *
+     * @param int $id
+     * @param array $children restoreCheck() の children
+     * @param array $ancestors restoreCheck() の ancestors
+     * @return string プラグインに止められたときは理由。戻したときは空
+     */
+    public function restore($id, array $children, array $ancestors = [])
+    {
+        $id = (int)$id;
+        $children = array_map('intval', $children);
+        $ancestors = array_map('intval', $ancestors);
+        $params = ['id' => $id, 'children' => $children, 'ancestors' => $ancestors, 'enableProcess' => true];
+        evo()->invokeEvent('OnBeforeDocFormUnDelete', $params);
+        if ($params['enableProcess'] == false) {
+            return 'The undeletion process was interrupted by plugin.';
+        }
+
+        $field = ['deleted' => '0', 'deletedby' => '0', 'deletedon' => '0'];
+        $others = array_merge($ancestors, $children);
+        if ($others && !db()->update($field, '[+prefix+]site_content', sprintf('id IN (%s)', implode(',', $others)))) {
+            exit("Something went wrong while trying to set the document's children to undeleted status...");
+        }
+        if (!db()->update($field, '[+prefix+]site_content', 'id=' . $id)) {
+            exit('Something went wrong while trying to set the document to undeleted status...');
+        }
+
+        $params = ['id' => $id, 'children' => $children, 'ancestors' => $ancestors];
+        evo()->invokeEvent('OnDocFormUnDelete', $params);
+        return '';
+    }
+
+    /**
+     * 文書を公開し、キャッシュを消してから、1 件ずつ OnDocPublished（type=manual）を発火する（予約の公開と同じ順）。
+     * 未来の公開日と、過ぎた公開終了日は外す
+     *
+     * @param array $ids 確かめたあとの文書の ID
+     */
+    public function publish(array $ids)
+    {
+        $ids = array_values(array_unique(array_map('intval', $ids)));
+        $now = request_time();
+        foreach ($ids as $id) {
+            $doc = db()->getRow(db()->select('pub_date, unpub_date', '[+prefix+]site_content', 'id=' . $id));
+            $field = [
+                'published' => 1,
+                'publishedby' => (int)evo()->getLoginUserID(),
+                'publishedon' => $now,
+                'editedon' => $now,
+                'editedby' => (int)evo()->getLoginUserID(),
+            ];
+            if ($doc && $now < (int)$doc['pub_date']) {
+                $field['pub_date'] = 0;
+            }
+            if ($doc && (int)$doc['unpub_date'] < $now) {
+                $field['unpub_date'] = 0;
+            }
+            if (!db()->update($field, '[+prefix+]site_content', 'id=' . $id)) {
+                exit('An error occured while attempting to publish the document.');
+            }
+        }
+        evo()->clearCache();
+        foreach ($ids as $id) {
+            $params = ['docid' => $id, 'type' => 'manual'];
+            evo()->invokeEvent('OnDocPublished', $params);
+        }
+    }
+
+    /**
+     * 文書を非公開にし、1 件ずつ OnDocUnPublished（type=manual）を発火してから、キャッシュを消す。
+     * 過ぎた公開日は外す（予約の反映で公開し直さないように）
+     *
+     * @param array $ids 確かめたあとの文書の ID（unpublishGuardKey() に当たるものは渡さない）
+     */
+    public function unpublish(array $ids)
+    {
+        $ids = array_values(array_unique(array_map('intval', $ids)));
+        $now = request_time();
+        foreach ($ids as $id) {
+            $doc = db()->getRow(db()->select('pub_date', '[+prefix+]site_content', 'id=' . $id));
+            $field = [
+                'published' => 0,
+                'publishedby' => 0,
+                'publishedon' => 0,
+                'editedon' => $now,
+                'editedby' => (int)evo()->getLoginUserID(),
+            ];
+            if ($doc && (int)$doc['pub_date'] < $now) {
+                $field['pub_date'] = 0;
+            }
+            if (!db()->update($field, '[+prefix+]site_content', 'id=' . $id)) {
+                exit('An error occured while attempting to unpublish the document.');
+            }
+            $params = ['docid' => $id, 'type' => 'manual'];
+            evo()->invokeEvent('OnDocUnPublished', $params);
+        }
+        evo()->clearCache();
     }
 
     /**
