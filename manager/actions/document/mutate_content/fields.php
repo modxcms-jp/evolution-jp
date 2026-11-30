@@ -65,6 +65,7 @@ function fieldAlias($id)
                 . tooltip(lang('resource_alias_help'))
         );
     }
+    $suffixes = alias_url_suffixes($id);
     return renderFieldTr(
         'alias',
         lang('resource_alias'),
@@ -77,25 +78,14 @@ function fieldAlias($id)
                     'size' => 20,
                     'style' => 'width:120px;',
                     'maxlength' => 50,
-                    'onkeyup' => config('suffix_mode') ? 'change_url_suffix();' : '',
+                    'onkeyup' => $suffixes['plain'] !== $suffixes['dot'] ? 'change_url_suffix();' : '',
                     'placeholder' => hsc(doc('id'))
                 ]
             )
             . html_tag(
                 '<span>',
                 ['id' => "url_suffix"],
-                call_user_func(function () {
-                    if (doc('isfolder')) {
-                        return '/';
-                    }
-                    if (!config('friendly_urls') || !config('suffix_mode')) {
-                        return '';
-                    }
-                    if (!str_contains(doc('alias'), '.')) {
-                        return hsc(config('friendly_url_suffix'));
-                    }
-                    return '';
-                })
+                hsc(str_contains((string)doc('alias'), '.') ? $suffixes['dot'] : $suffixes['plain'])
             )
             . tooltip(lang('resource_alias_help'))
     );
