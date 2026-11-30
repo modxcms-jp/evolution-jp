@@ -541,7 +541,7 @@ class DocManagerBackend
 
         // 設定で使っているページ（トップページ・エラーページなど）を削除・非公開にする、公開日・公開終了日を指定する範囲は、
         // 1 件でもあれば何も変えずに止める（判定は本体の DocAPI）。公開・非公開の操作は、日付を本体の
-        // docPublishExecute()・docUnpublishExecute() と同じに扱う。日付だけの操作では published を変えない
+        // DocAPI の publish()・unpublish() と同じに扱う。日付だけの操作では published を変えない
         $changesPublished = $fieldval === 'published' && $newvalue !== -1;
         $changesDeleted = $fieldval === 'deleted' && $newvalue === 1;
         $changesPubDates = isset($dateval['pub_date']) || isset($dateval['unpub_date']);
@@ -553,13 +553,13 @@ class DocManagerBackend
             $rs = db()->select('id,pagetitle,published,pub_date,unpub_date', $tbl_site_content, $values);
             while ($row = db()->getRow($rs)) {
                 $id = (int)$row['id'];
-                $guardKey = '';
+                $reason = '';
                 if ($changesDeleted) {
                     $guardKey = evo()->doc->deleteGuardKey($id);
+                    $reason = $guardKey !== '' ? stripcslashes(lang($guardKey)) : '';
                 } elseif ($changesPublished && $newvalue === 0) {
-                    $guardKey = evo()->doc->unpublishGuardKey($id);
+                    $reason = evo()->doc->unpublishCheck($id);
                 }
-                $reason = $guardKey !== '' ? stripcslashes(lang($guardKey)) : '';
                 if ($reason === '' && $changesPubDates) {
                     $reason = evo()->doc->protectedPubError(
                         $id,

@@ -17,6 +17,7 @@
 | --- | --- | --- | --- |
 | `Document` クラス（`manager/includes/extenders/ex_documentapi.php`） | 1.3 | 1.4 | `evo()->doc`（`loadExtension('DocAPI')` の DocAPI） |
 | DocAPI の `canMoveDoc()`・`canCopyDoc()`・`canDeleteDoc()`・`canCreateDoc()`・`canEditDoc()`（`evo()->doc`） | 1.4 | 1.5 | `manager()->can('document.move')` など（`permissions.md` の操作の表） |
+| DocAPI の `delete()`（`evo()->doc`） | 1.4 | 1.5 | `evo()->doc->trashCheck()` と `trash()` |
 | TopicPath の `&stopIDs`（`&stopIds` の旧表記） | 1.3.1J | 未定 | `&stopIds` |
 | グローバル設定 `server_protocol`（画面の「サーバータイプ」。`[(server_protocol)]`・`config('server_protocol')`） | なし（警告なしで 1.3 で廃止） | 1.3 | `[(site_url)]`（常に https にするなら `fixed_site_url` を `https://` で書く。`site-url.md`） |
 | グローバル設定 `server_offset_time`（画面の「サーバーオフセットタイム」。`[(server_offset_time)]`・`config('server_offset_time')`） | なし（警告なしで 1.4 で廃止） | 1.4 | `site_timezone`（「サイトのタイムゾーン」。下の「1.4 で消した・変えたもの」） |
@@ -25,9 +26,9 @@
 
 `new Document($id)` は本体から使われていない。`Document` クラスはパーサーの起動時に読み込まれるので、`loadExtension('documentapi')` を呼ばなくても使える。警告は `Document::__construct()` と静的メソッド（`documentExist()`・`chPublish()`・`chDelete()`・`erase()`）の先頭で残すため、`Document` を使ったときだけ出る（`loadExtension('documentapi')` を呼ぶだけでは出ない）。動き（`Document` の中身と戻り値）は 1.4 まで変えない。
 
-1 件の文書を作る・更新する・削除するときは、DocAPI の `create()`・`update()`・`delete()`・`saveTV()` を使う（#1085）。
+1 件の文書を作る・更新するときは DocAPI の `create()`・`update()`・`saveTV()`、ゴミ箱へ移す・戻す・公開・非公開は `trashCheck()`・`trash()`・`restoreCheck()`・`restore()`・`publish()`・`unpublish()` を使う（#1085・#1914）。
 
-- `create()`・`update()` は最後にキャッシュを消す（`evo()->clearCache()`）が、`delete()` は消さない。`delete()` は文書を削除済み・非公開にして（ごみ箱に入れる）値を返さないので、呼んだあとでサイトの表示に反映するには `evo()->clearCache()` を呼ぶ。
+- `create()`・`update()`・`publish()`・`unpublish()` はキャッシュを消す（`evo()->clearCache()`）が、`trash()`・`restore()` は消さない。呼んだあとでサイトの表示に反映するには `evo()->clearCache()` を呼ぶ。
 - `saveTV()` もキャッシュを消さない。複数の TV を続けて保存したあとに、まとめて `evo()->clearCache()` を呼ぶ。
 
 ### DocAPI の can*Doc()
@@ -43,6 +44,14 @@
 | `evo()->doc->canDeleteDoc()` | `manager()->can('document.delete')` |
 | `evo()->doc->canCreateDoc()` | `manager()->can('document.create')`（親を決めて開くなら `manager()->canCreateDocumentUnder($parentId)`） |
 | `evo()->doc->canEditDoc()` | `manager()->can('document.edit')` |
+
+### DocAPI の delete()
+
+文書の状態を変える操作（ゴミ箱へ移す・戻す・公開・非公開）を DocAPI のメソッドにまとめた（#1914）。`delete()` は本体から使われていない。1.4 では、中身を `trashCheck()`・`trash()` に任せ、呼ぶと警告を残す。
+
+動きが変わる。前の `delete()` はその文書だけを、子孫を見ずに削除済み・非公開にして公開日・公開終了日も消し、イベントを出さなかった。今は管理画面の削除と同じく、子孫も一緒にゴミ箱へ移し、`OnBeforeDocFormDelete`・`OnDocFormDelete` を出す。公開の状態と日付は変えない。文書が無い・すでにゴミ箱にある・設定で使っているページ・リンクされている文書・子孫にそれらのページがあるときは移さずに `false` を返し、システムログに理由を残す（前は値を返さなかった）。
+
+置き換え: `$check = evo()->doc->trashCheck($id); if ($check['warning'] === '') { evo()->doc->trash($id, $check['children']); evo()->clearCache(); }`。利用者の権限は見ないので、管理画面から呼ぶなら先に `manager()->isDocumentInScope($id)` などを確かめる。
 
 ### TopicPath の &stopIDs
 

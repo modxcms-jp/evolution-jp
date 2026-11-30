@@ -14,11 +14,10 @@ if (!$id) {
     alert()->dumpError();
 }
 
-include_once(__DIR__ . '/document_state.functions.php');
+// 公開する処理は DocAPI の publish()。ここは、リクエストの受け取り・権限の確かめ・戻り先だけを持つ
+evo()->loadExtension('DocAPI');
 
-// check permissions on the document
-$denied = docPublishCheck($id, true);
-if ($denied === 'access_permission_denied') {
+if (!manager()->isDocumentInScope($id)) {
     include(MODX_MANAGER_PATH . 'actions/header.inc.php');
     ?>
     <div class="sectionHeader"><?= lang('access_permissions') ?></div>
@@ -28,18 +27,15 @@ if ($denied === 'access_permission_denied') {
     include(MODX_MANAGER_PATH . 'actions/footer.inc.php');
     exit;
 }
-if ($denied !== '') {
+if (!manager()->canPublishDocument($id)) {
     alert()->setError(3);
     alert()->dumpError();
 }
 
-docPublishExecute($id);
+// 更新・キャッシュの消去・OnDocPublished の発火まで
+evo()->doc->publish([$id]);
 
-evo()->clearCache();
-
-docPublishFireEvent($id);
-
-$pid = db()->getValue(db()->select('parent', '[+prefix+]site_content', "id='{$id}'"));
+$pid = db()->getValue(db()->select('parent', '[+prefix+]site_content', 'id=' . $id));
 include_once(MODX_CORE_PATH . 'controls/child_document_list_state.class.php');
 if ($pid !== '0') {
     $header = 'Location: ' . ChildDocumentListState::returnUrl((int) $pid);

@@ -15,22 +15,26 @@ if (!$id) {
     alert()->dumpError();
 }
 
-include_once(__DIR__ . '/document_state.functions.php');
+// ゴミ箱へ移す処理は DocAPI の trashCheck()・trash()。ここは、リクエストの受け取り・権限の確かめ・キャッシュの消去・戻り先だけを持つ
+evo()->loadExtension('DocAPI');
+
+if (!manager()->isDocumentInScope($id)) {
+    evo()->webAlertAndQuit(lang('access_permission_denied'), 'javascript:history.back();');
+}
 
 // 文書・リンク・子孫（サイト開始ページ・エラーページ・サイト停止中のページ）を確かめる
-$check = docDeleteCheck($id);
+$check = evo()->doc->trashCheck($id);
 if ($check['warning'] !== '') {
     evo()->webAlertAndQuit($check['warning'], 'javascript:history.back();');
 }
 
-$warning = docDeleteExecute($id, $check['children']);
+$warning = evo()->doc->trash($id, $check['children']);
 if ($warning !== '') {
     evo()->webAlertAndQuit($warning);
 }
 
-// empty cache
 evo()->clearCache();
-$pid = db()->getValue(db()->select('parent', '[+prefix+]site_content', "id='{$id}'"));
+$pid = db()->getValue(db()->select('parent', '[+prefix+]site_content', 'id=' . $id));
 include_once(MODX_CORE_PATH . 'controls/child_document_list_state.class.php');
 if ($pid !== '0') {
     $url = ChildDocumentListState::returnUrl((int) $pid);
