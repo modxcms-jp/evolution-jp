@@ -325,10 +325,9 @@ if (getv('submitok')) {
     $targetError = $built['error'];
     $searchTargetInput = $query->target();
 
-    // ドキュメントグループによる絞り込み（判定は ManagerAPI::documentAccessCondition()。この問い合わせは表に別名が無い）。
+    // 文書グループと許可するリソースの範囲で絞る（判定は ManagerAPI::documentScopeCondition()。この問い合わせは表に別名が無い）。
     // 検索は開けない文書の題名と、本文に語を含むことを明かしてしまうので、表示だけの設定の tree_show_protected は見ず、常に絞る
-    $accessCond = manager()->documentAccessCondition('');
-    $accessWhere = $accessCond === '' ? '' : '(' . $accessCond . ')';
+    $accessWhere = manager()->documentScopeCondition('');
     if ($accessWhere !== '') {
         $where[] = $accessWhere;
     }
@@ -338,7 +337,7 @@ if (getv('submitok')) {
     $asTextCount = 0;
     if ($bareNumber !== '') {
         $asText = new ResourceSearchQuery('"' . $bareNumber . '"', $alsoContent);
-        // リンク先の検索と同じく、文書グループの条件も掛ける（見てはいけないリソースを件数に入れない）
+        // リンク先の検索と同じく、文書グループと許可するリソースの条件も掛ける（見てはいけないリソースを件数に入れない）
         $asTextWhere = $asText->toWhere()['where'];
         if ($accessWhere !== '') {
             $asTextWhere[] = $accessWhere;
