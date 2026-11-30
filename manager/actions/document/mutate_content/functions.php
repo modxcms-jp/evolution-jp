@@ -400,10 +400,14 @@ function get_alias_path($id)
 
 /**
  * エイリアス欄の後ろに出す文字。makeUrl() と同じ規則（evo()->friendlyUrlSuffix()）で、
- * 別名に「.」が無いとき（plain）とあるとき（dot）の 2 つを返す。入力に合わせて change_url_suffix() が選ぶ
+ * 別名に「.」が無いとき（plain）とあるとき（dot）の 2 つを返す。入力に合わせて change_url_suffix() が選ぶ。
+ * friendly_urls が「いいえ」なら URL は index.php?id=… で別名を使わないので、どちらも空
  */
 function alias_url_suffixes($id)
 {
+    if (!config('friendly_urls')) {
+        return ['plain' => '', 'dot' => ''];
+    }
     $isFolder = (bool)doc('isfolder');
     return [
         'plain' => evo()->friendlyUrlSuffix($id, '', $isFolder),
