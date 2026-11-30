@@ -4512,13 +4512,7 @@ class DocumentParser
                 }
             }
 
-            if (strpos($alias, '.') !== false && $this->config('suffix_mode')) {
-                $f_url_suffix = '';
-            } elseif (($al['isfolder'] ?? 0) == 1 && $this->config('make_folders') && $id != $this->config('site_start')) {
-                $f_url_suffix = '/';
-            } else {
-                $f_url_suffix = $this->config('friendly_url_suffix');
-            }
+            $f_url_suffix = $this->friendlyUrlSuffix($id, $alias, ($al['isfolder'] ?? 0) == 1);
             $makeurl = $alPath . $this->config('friendly_url_prefix') . $alias . $f_url_suffix;
         }
 
@@ -4579,6 +4573,22 @@ class DocumentParser
         $cached[$cacheKey] = $url;
 
         return $url;
+    }
+
+    /**
+     * フレンドリー URL の別名の後ろに付ける文字（makeUrl() と、投稿画面のエイリアス欄の表示が使う）。
+     * suffix_mode が「はい」で別名に「.」があれば付けない。フォルダで make_folders が「はい」なら「/」（サイトの開始ページは除く）。
+     * それ以外は friendly_url_suffix
+     */
+    public function friendlyUrlSuffix($id, $alias, $isFolder)
+    {
+        if (strpos((string)$alias, '.') !== false && $this->config('suffix_mode')) {
+            return '';
+        }
+        if ($isFolder && $this->config('make_folders') && $id != $this->config('site_start')) {
+            return '/';
+        }
+        return (string)$this->config('friendly_url_suffix');
     }
 
     public function rewriteUrls($content)

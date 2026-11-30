@@ -590,11 +590,11 @@
         return true;
     }
 
+    // エイリアス欄の後ろの文字。2 つの値はサーバーが makeUrl() と同じ規則で決める（alias_url_suffixes()）
     function change_url_suffix() {
         var a = document.getElementById("field_alias");
         var s = document.getElementById("url_suffix");
-        if (0 < a.value.indexOf('.')) s.textContent = '';
-        else s.textContent = [+suffix+];
+        s.textContent = a.value.indexOf('.') !== -1 ? [+suffix_dot+] : [+suffix+];
     }
 
 </script>
