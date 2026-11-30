@@ -47,7 +47,11 @@
 
 ## @DIRECTORY の場所の判定
 
-`@DIRECTORY`（`@DIR`）は、`@FILE`・`@INCLUDE` と同じ場所の判定（`resolveBindDirPath()`）を通す。サイトのルートの下で、管理画面・`.` で始まる場所・バックアップ置き場の外のフォルダーだけを読み、フォルダーが無い・許されない場所のときは空を返す（パスを出してページを止めない）。
+`@DIRECTORY`（`@DIR`）は、`@FILE`・`@INCLUDE` と同じ場所の判定（`resolveBindDirPath()`）を通す。サイトのルートの下で、管理画面・`.` で始まる場所・バックアップ置き場の外のフォルダーだけを読み、フォルダーが無い・許されない場所のときは空を返す（パスを出してページを止めない）。選択肢の値は、サイトのルートからのパス（`@DIRECTORY assets/images` なら `assets/images/photo.jpg`）。
+
+## ファイル系の修飾子が読む場所
+
+`:imageinfo`・`:is_file`・`:file_exists`・`:is_dir`・`:is_readable`・`:is_writable`・`:is_image`・`:filesize`・`:readfile` は、`ex_modifiers.php` の `resolveFilePath()` の 1 か所で場所を決める。サイトのルートの下（`resolveSitePath()`。`@FILE` と同じ判定）に加え、メディアの置き場（`rb_base_dir`）の実体の下も読む（サイトのルートの外にある実体だけ。サイトの中は管理画面の下・読まない場所を含め、`@FILE` と同じ判定のまま）。`content/` をシンボリックリンクでサイトの外へ出した構成（`file-storage.md` の「外の置き場所」）で、メディアのファイルを読めるようにするため。`rb_base_dir` は利用者ごとの設定で変えられるので、システム設定の値（`evo()->systemConfig()`）だけを使う。`@FILE`・`@INCLUDE`・`@DIRECTORY` は今までどおりサイトのルートの下だけ。
 
 ## 条件タグとコメント
 
