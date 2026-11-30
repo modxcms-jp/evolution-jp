@@ -1546,7 +1546,7 @@ class ManagerAPI
         if ($parentId === 0) {
             return $this->canUseRootAsParent() ? '' : lang('access_permission_parent_denied');
         }
-        if (!evo()->checkPermissions($parentId) || !$this->isInAllowedParents($parentId)) {
+        if (!$this->isDocumentInScope($parentId)) {
             return lang('access_permission_parent_denied');
         }
         return '';

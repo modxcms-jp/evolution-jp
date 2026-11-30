@@ -28,9 +28,9 @@ if (!manager()->isDocumentInScope($id)) {
     exit;
 }
 // サイトの設定で使っているページは非公開にできない（画面の警告と同じ文言）
-$guardKey = evo()->doc->unpublishGuardKey($id);
-if ($guardKey !== '') {
-    evo()->webAlertAndQuit(stripcslashes(lang($guardKey)), 'javascript:history.back();');
+$reason = evo()->doc->unpublishCheck($id);
+if ($reason !== '') {
+    evo()->webAlertAndQuit($reason, 'javascript:history.back();');
 }
 
 // 更新・OnDocUnPublished の発火・キャッシュの消去まで

@@ -553,13 +553,13 @@ class DocManagerBackend
             $rs = db()->select('id,pagetitle,published,pub_date,unpub_date', $tbl_site_content, $values);
             while ($row = db()->getRow($rs)) {
                 $id = (int)$row['id'];
-                $guardKey = '';
+                $reason = '';
                 if ($changesDeleted) {
                     $guardKey = evo()->doc->deleteGuardKey($id);
+                    $reason = $guardKey !== '' ? stripcslashes(lang($guardKey)) : '';
                 } elseif ($changesPublished && $newvalue === 0) {
-                    $guardKey = evo()->doc->unpublishGuardKey($id);
+                    $reason = evo()->doc->unpublishCheck($id);
                 }
-                $reason = $guardKey !== '' ? stripcslashes(lang($guardKey)) : '';
                 if ($reason === '' && $changesPubDates) {
                     $reason = evo()->doc->protectedPubError(
                         $id,

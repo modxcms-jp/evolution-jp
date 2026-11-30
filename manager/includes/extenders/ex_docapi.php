@@ -786,6 +786,18 @@ class DocAPI
     }
 
     /**
+     * 非公開にできるかを確かめる（設定で使っているページは非公開にできない）。利用者の権限は見ない。何も変えない
+     *
+     * @param int $id
+     * @return string 止める理由の文言（画面の警告と同じ）。空なら非公開にできる
+     */
+    public function unpublishCheck($id)
+    {
+        $guardKey = $this->unpublishGuardKey($id);
+        return $guardKey === '' ? '' : stripcslashes(lang($guardKey));
+    }
+
+    /**
      * 文書の操作の確認の文言（document-actions.js の operations の表が言語キーで引く）。警告の文言は EvoSpecialPages::protectedSettings() から組み立てる
      */
     const ACTION_LANG_KEYS = [
@@ -977,7 +989,7 @@ class DocAPI
      */
 
     /**
-     * ゴミ箱へ移せるかを確かめ、一緒に移す子孫を集める（設定で使っているページ・リンクされているか・子孫）。何も変えない
+     * ゴミ箱へ移せるかを確かめ、一緒に移す子孫を集める（文書があってゴミ箱に無いか・設定で使っているページ・リンクされているか・子孫）。何も変えない
      *
      * @param int $id
      * @return array ['warning' => 止める理由（空なら移せる）, 'children' => 一緒に移す子孫の ID（深さ優先の並び）]
@@ -985,6 +997,14 @@ class DocAPI
     public function trashCheck($id)
     {
         $id = (int)$id;
+        $doc = db()->getRow(db()->select('deleted', '[+prefix+]site_content', 'id=' . $id));
+        if (!$doc) {
+            return ['warning' => sprintf('ID: %d %s', $id, lang('error_no_results')), 'children' => []];
+        }
+        // 移し直すと deletedon だけが変わり、一緒に移した子孫と時刻が分かれて、戻すときに子孫が残る
+        if ((int)$doc['deleted']) {
+            return ['warning' => sprintf('ID: %d %s', $id, lang('already_deleted')), 'children' => []];
+        }
         $guardKey = $this->deleteGuardKey($id);
         if ($guardKey !== '') {
             return ['warning' => stripcslashes(lang($guardKey)), 'children' => []];
@@ -996,23 +1016,29 @@ class DocAPI
                 'children' => [],
             ];
         }
-        return $this->trashChildren($id);
+        $visited = [$id => true];
+        return $this->trashChildren($id, $visited);
     }
 
     /**
-     * ゴミ箱に無い子孫を集める。設定で使っているページがあれば、移せない理由を返す
+     * ゴミ箱に無い子孫を集める。設定で使っているページがあれば、移せない理由を返す。
+     * $visited は見た ID（parent が循環していても止まるように。descendants() と同じ）
      */
-    private function trashChildren($parent)
+    private function trashChildren($parent, array &$visited)
     {
         $children = [];
         $rs = db()->select('id', '[+prefix+]site_content', sprintf("parent=%d AND deleted='0'", (int)$parent));
         while ($row = db()->getRow($rs)) {
+            if (isset($visited[(int)$row['id']])) {
+                continue;
+            }
+            $visited[(int)$row['id']] = true;
             $guardKey = $this->deleteGuardKey($row['id'], true);
             if ($guardKey !== '') {
                 return ['warning' => sprintf(stripcslashes(lang($guardKey)), $row['id']), 'children' => []];
             }
             $children[] = (int)$row['id'];
-            $sub = $this->trashChildren($row['id']);
+            $sub = $this->trashChildren($row['id'], $visited);
             if ($sub['warning'] !== '') {
                 return $sub;
             }
@@ -1084,32 +1110,41 @@ class DocAPI
         if (!$doc || !(int)$doc['deleted']) {
             return ['warning' => sprintf('ID: %d %s', $id, lang('not_deleted')), 'children' => [], 'ancestors' => [], 'parent' => 0];
         }
+        $visited = [$id => true];
+        $children = $this->restoreChildren($id, (int)$doc['deletedon'], $visited);
         return [
             'warning' => '',
-            'children' => $this->restoreChildren($id, (int)$doc['deletedon']),
-            'ancestors' => $this->trashedAncestors((int)$doc['parent']),
+            'children' => $children,
+            'ancestors' => $this->trashedAncestors((int)$doc['parent'], [$id => true]),
             'parent' => (int)$doc['parent'],
         ];
     }
 
-    private function restoreChildren($parent, $deletedon)
+    /**
+     * $deletedon に一緒にゴミ箱へ移した子孫。$visited は見た ID（parent が循環していても止まるように）
+     */
+    private function restoreChildren($parent, $deletedon, array &$visited)
     {
         $children = [];
         $rs = db()->select('id', '[+prefix+]site_content', sprintf('parent=%d AND deleted=1 AND deletedon=%d', $parent, $deletedon));
         while ($row = db()->getRow($rs)) {
+            if (isset($visited[(int)$row['id']])) {
+                continue;
+            }
+            $visited[(int)$row['id']] = true;
             $children[] = (int)$row['id'];
-            $children = array_merge($children, $this->restoreChildren((int)$row['id'], $deletedon));
+            $children = array_merge($children, $this->restoreChildren((int)$row['id'], $deletedon, $visited));
         }
         return $children;
     }
 
     /**
-     * $parent から上へたどり、ゴミ箱にある先祖の ID を近い順に返す（parent が循環していても止まる）
+     * $parent から上へたどり、ゴミ箱にある先祖の ID を近い順に返す。
+     * $visited は見た ID（戻す文書自身を入れて渡す。parent が循環していても止まり、自身を先祖に含めない）
      */
-    private function trashedAncestors($parent)
+    private function trashedAncestors($parent, array $visited = [])
     {
         $ancestors = [];
-        $visited = [];
         while ($parent && !isset($visited[$parent])) {
             $visited[$parent] = true;
             $row = db()->getRow(db()->select('parent, deleted', '[+prefix+]site_content', 'id=' . (int)$parent));
@@ -1198,7 +1233,7 @@ class DocAPI
      * 文書を非公開にし、1 件ずつ OnDocUnPublished（type=manual）を発火してから、キャッシュを消す。
      * 過ぎた公開日は外す（予約の反映で公開し直さないように）
      *
-     * @param array $ids 確かめたあとの文書の ID（unpublishGuardKey() に当たるものは渡さない）
+     * @param array $ids 確かめたあとの文書の ID（unpublishCheck() が理由を返すものは渡さない）
      */
     public function unpublish(array $ids)
     {

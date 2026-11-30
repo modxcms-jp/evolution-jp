@@ -63,8 +63,7 @@ foreach ($ids as $docid) {
     } elseif ($op === 'publish') {
         $reason = manager()->canPublishDocument($docid) ? '' : lang('error_no_privileges');
     } else {
-        $guardKey = evo()->doc->unpublishGuardKey($docid);
-        $reason = $guardKey !== '' ? stripcslashes(lang($guardKey)) : '';
+        $reason = evo()->doc->unpublishCheck($docid);
     }
     if ($reason !== '') {
         $problems[] = sprintf('ID:%d (%s) %s', $docid, $title, $reason);

@@ -72,7 +72,7 @@
 - 文書: `assets/docs/file-storage.md` 18 行（「サイトの時刻（`server_offset_time` を足した今の時刻）」）
 - 検証の道具: `.claude/skills/adaptive-validation-runner/scripts/upgrade-fixture-data.sql` 76（古い版の DB の設定の行。古い版の再現なので残す）
 
-本当の時刻と比べている所（変えない。移し替えのあとは予約の列と食い違わなくなる）: `ex_docapi.php` 160・162・173（`setPubStatus()`）、`save_resource.processor.php` 603・604・615・624、`document_state.functions.php` 157・188、`publish_draft_content.processor.php` 66、`site_schedule.static.php` 39・83・131、`refresh_site.dynamic.php` 12〜16、`index.php` 92。
+本当の時刻と比べている所（変えない。移し替えのあとは予約の列と食い違わなくなる）: `ex_docapi.php` 160・162・173（`setPubStatus()`）、`save_resource.processor.php` 603・604・615・624、`ex_docapi.php` の `publish()`・`unpublish()`、`publish_draft_content.processor.php` 66、`site_schedule.static.php` 39・83・131、`refresh_site.dynamic.php` 12〜16、`index.php` 92。
 
 時間帯に従うが時差を足していない所（変えない。時間帯が今と同じなら結果も同じ）: ログのファイル名とフォルダー（`logger.class.php` 162・381〜402 と、それを照合する `eventlog.dynamic.php` 109）、バックアップの名前（`backup_manager.class.inc.php` 110 は `toDateFormat()` 経由なので、時差の足し算が消える分だけ時差のあるサイトで変わる）、`datetime_format()`（`helpers.php` 1213〜1228）、日付の TV（文字列で保存し、表示も同じ時間帯で読み直す）、Ditto の `dateFilter`、eForm、ログイン（`getdate()`）、CLI の `make:migration` の ID。
 
