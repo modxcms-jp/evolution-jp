@@ -200,6 +200,14 @@ class EvoRetiredFiles
                     'seturl_js_tinymce.inc',
                 ],
             ],
+            // Doc Manager の TV の入力欄を返していた、モジュールの実行（a=112）を通らない入口。1.0.0J〜1.3.0J が配布した。
+            // 後継はモジュールの実行の中の読み込み（assets/modules/docmanager/bootstrap.php の dmAction=templatevars）
+            'docmanager_tv_ajax' => [
+                'dir' => 'assets/modules/docmanager/',
+                'files' => [
+                    'tv.ajax.php',
+                ],
+            ],
         ];
     }
 

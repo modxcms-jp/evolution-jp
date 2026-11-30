@@ -180,6 +180,7 @@
 - 管理者（`isAdmin()`）は、すべてのモジュールを実行できる
 - それ以外は、`use_udperms` が有効なときだけ、モジュールのグループ（`site_module_access`）で絞る。グループの指定が無いモジュールは誰でも、指定があれば、どれかのグループの所属者だけ。所属者のいないグループだけで制限したモジュールは、管理者以外は実行できず、メニューにも出ない
 - `use_udperms` が無効のときに絞らないのは、グループを付け外しする欄（`mutate_module.dynamic.php`）と保存（`save_module.processor.php`）が有効なときだけ働くので、有効だった時期の結びつきが、見えないまま効き始めないようにするため
+- モジュールの画面から呼ぶ Ajax も、モジュールの実行（a=112）に POST して、この判定を通す。モジュールのフォルダーに a=112 を通らない入口のファイルを置かない（例: Doc Manager の TV の入力欄の読み込みは、`assets/modules/docmanager/bootstrap.php` の `dmAction=templatevars`）
 
 モジュール管理（a=106）を開く入口（メニュー・ダッシュボードのアイコン）は、作成・編集できる人だけに出す（`canManageElement('module')`。`new_module` か `edit_module`）。a=106 の画面そのものは `exec_module` だけでも開ける（分かっている課題の節）。
 
