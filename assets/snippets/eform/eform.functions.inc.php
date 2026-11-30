@@ -482,7 +482,7 @@ function eForm($modx, $params)
 
                 evo()->loadExtension('MODxMailer');
 
-                // 既定は HTML
+                // &sendAsText が 1（既定）か report を含むならテキスト
                 $isHtml = !($sendAsText == 1 || strpos($sendAsText, 'report') !== false);
 
                 if (!$noemail) {
@@ -524,7 +524,7 @@ function eForm($modx, $params)
                     }
                 }
 
-                // 既定は HTML
+                // &sendAsText が 1（既定）か autotext を含むならテキスト
                 $isHtml = ($sendAsText == 1 || strpos($sendAsText, 'autotext') !== false) ? false : true;
                 if ($autotext && $emailIsValid) {
                     $autotext = formMerge($autotext, $fields);
