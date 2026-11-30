@@ -113,8 +113,10 @@ if (evo()->hasPermission('logs')) {
 if (!isset($_style['icons_search_large'])) {
     $_style['icons_search_large'] = MODX_MANAGER_URL . 'media/style/common/images/icons/32x/search.png';
 }
-$src = get_icon(lang('search_resource'), 71, style('icons_search_large'), lang('search_resource'));
-$modx->setPlaceholder('SearchIcon', $src);
+if (manager()->canOpenRoute(71)) {
+    $src = get_icon(lang('search_resource'), 71, style('icons_search_large'), lang('search_resource'));
+    $modx->setPlaceholder('SearchIcon', $src);
+}
 
 if (evo()->hasPermission('settings')) {
     if (!isset($_style['icons_settings_large'])) {

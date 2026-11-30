@@ -113,6 +113,7 @@ function iconSearch()
     global $modx;
 
     if (!manager_is_dashboard_action()) return;
+    if (!manager()->canOpenRoute(71)) return;
     $ph['imgsrc'] = 'icons/32x/search.png';
     $ph['action'] = 'index.php?a=71';
     $ph['title'] = lang('search_resource');

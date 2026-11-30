@@ -174,7 +174,7 @@
 
 ### 画面の入口（ROUTE_OPERATIONS）
 
-先頭で権限を確かめない画面・断片の入口は、ManagerAPI の定数 `ROUTE_OPERATIONS`（入口 → 要る操作）に書き、`manager/index.php` が振り分けの前に `canOpenRoute($action, $frame)` で 1 回だけ確かめる（通らなければエラー 3）。キーは `a` の値、シェルの部品は `1/<f の値>`（ツリーの断片は `1/nodes`）。表の値は `OPERATION_PERMISSIONS` の操作の名前で、権限の組み合わせはそちらが正。ツリーの断片・検索（a=71）・下書きの削除と採用の結果（a=127）は `document.view`（`view_document`）、エレメントの管理（a=76）は `element.manager.open`。画面の先頭で確かめる入口（エレメントの編集画面の `openElementForm()`、文書の編集画面の `documentEditorDenial()` など）は表に書かない。
+先頭で権限を確かめない画面・断片の入口は、ManagerAPI の定数 `ROUTE_OPERATIONS`（入口 → 要る操作）に書き、`manager/index.php` が振り分けの前に `canOpenRoute($action, $frame)` で 1 回だけ確かめる（通らなければエラー 3）。キーは `a` の値、シェルの部品は `1/<f の値>`（ツリーの断片は `1/nodes`）。表の値は `OPERATION_PERMISSIONS` の操作の名前で、権限の組み合わせはそちらが正。ツリーの断片・検索（a=71）・下書きの削除と採用の結果（a=127）は `document.view`（`view_document`）、エレメントの管理（a=76）は `element.manager.open`。画面の先頭で確かめる入口（エレメントの編集画面の `openElementForm()`、文書の編集画面の `documentEditorDenial()` など）は表に書かない。その入口へ送るメニュー・ダッシュボードの項目も `canOpenRoute()` で出し分ける（検索はメニューとダッシュボードのアイコン、エレメントの管理は `canOpenElementManager()`）。シェルのツリー（`manager/frames/tree.php`）は、`1/nodes` を開けない利用者ではノードを読み込まない。
 
 ### エレメントの保存
 
