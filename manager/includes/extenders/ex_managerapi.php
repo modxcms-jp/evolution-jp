@@ -25,10 +25,14 @@ class ManagerAPI
     /**
      * 操作 → 必要なロールの権限。ロールの権限の組み合わせの正（can() が引く）。
      * 'all' はすべて、'any' はどれか 1 つ（両方あれば、'all' のすべてと 'any' のどれか）。
+     * 'any_operation' は、この表のほかの操作のどれか 1 つが通ること（種類ごとの組み合わせを写さずに束ねる）。
      * 文書の操作の組み合わせは、処理（manager/processors/ と manager/actions/ の先頭の確かめ）が今求めるものに合わせてある。
      * 通る経路が複数ある操作は、すべての経路の条件を合わせたもの
      */
     private const OPERATION_PERMISSIONS = [
+        // 文書を見る（編集画面の入口 documentEditorDenial()、ツリー・検索など文書を並べる画面の入口。ROUTE_OPERATIONS）。
+        // view_document はロールの編集画面でオンに固定されている
+        'document.view' => ['all' => ['view_document']],
         // 文書。編集画面（a=27）を開く入口の edit_document は、処理が見る view_document（ロールの編集画面で外せない）とは別に入口の条件として持つ
         'document.edit' => ['all' => ['edit_document']],
         'document.save' => ['all' => ['save_document']],
@@ -63,12 +67,36 @@ class ManagerAPI
         'element.chunk.manage' => ['any' => ['new_chunk', 'edit_chunk']],
         'element.plugin.manage' => ['any' => ['new_plugin', 'edit_plugin']],
         'element.module.manage' => ['any' => ['new_module', 'edit_module']],
-        // エレメントの保存
+        // エレメントの管理（a=76）を開く。テンプレート・スニペット・チャンク・プラグインのどれかを管理できる（モジュールは a=106）
+        'element.manager.open' => ['any_operation' => [
+            'element.template.manage', 'element.snippet.manage', 'element.chunk.manage', 'element.plugin.manage',
+        ]],
+        // エレメントの保存（既存のものの保存）。TV はテンプレートの権限を使う（EvoElementTypes の tmplvar）
         'element.template.save' => ['all' => ['save_template']],
+        'element.tmplvar.save' => ['all' => ['save_template']],
         'element.snippet.save' => ['all' => ['save_snippet']],
         'element.chunk.save' => ['all' => ['save_chunk']],
         'element.plugin.save' => ['all' => ['save_plugin']],
         'element.module.save' => ['all' => ['save_module']],
+        // エレメントの新規作成の保存。新規の画面と同じ new_*（EvoElementTypes の permissions.new）と、保存の save_*
+        'element.template.create' => ['all' => ['new_template', 'save_template']],
+        'element.tmplvar.create' => ['all' => ['new_template', 'save_template']],
+        'element.snippet.create' => ['all' => ['new_snippet', 'save_snippet']],
+        'element.chunk.create' => ['all' => ['new_chunk', 'save_chunk']],
+        'element.plugin.create' => ['all' => ['new_plugin', 'save_plugin']],
+        'element.module.create' => ['all' => ['new_module', 'save_module']],
+    ];
+
+    /**
+     * 画面・断片の入口 → 開くのに要る操作（OPERATION_PERMISSIONS のキー）。
+     * manager/index.php が振り分けの前に canOpenRoute() で 1 回だけ確かめる。キーは a の値、シェルの部品は「1/<f の値>」。
+     * ここに無い入口は、それぞれの画面・処理の先頭で確かめる（エレメントの編集画面は openElementForm() など）
+     */
+    private const ROUTE_OPERATIONS = [
+        '1/nodes' => 'document.view', // ツリーの断片
+        '71' => 'document.view', // 検索
+        '76' => 'element.manager.open', // エレメントの管理
+        '127' => 'document.view', // 下書きの削除・採用の結果
     ];
 
     /** @var array|null モジュールの ID → その利用者がグループ経由で実行できるか（グループの指定があるモジュールだけ） */
@@ -1040,6 +1068,14 @@ class ManagerAPI
                 return false;
             }
         }
+        if (isset($rule['any_operation'])) {
+            foreach ($rule['any_operation'] as $other) {
+                if ($this->can($other)) {
+                    return true;
+                }
+            }
+            return false;
+        }
         if (!isset($rule['any'])) {
             return true;
         }
@@ -1049,6 +1085,34 @@ class ManagerAPI
             }
         }
         return false;
+    }
+
+    /**
+     * 画面・断片の入口を開けるか（ROUTE_OPERATIONS の表。表に無い入口は true）
+     *
+     * @param int $action a の値
+     * @param string $frame a=1 のときの f の値（シェルの部品）
+     * @return bool
+     */
+    public function canOpenRoute(int $action, string $frame = ''): bool
+    {
+        $key = $action === 1 ? "1/{$frame}" : (string)$action;
+        $operation = self::ROUTE_OPERATIONS[$key] ?? null;
+        return $operation === null || $this->can($operation);
+    }
+
+    /**
+     * エレメントを保存してよいか。既存のものの保存は element.<種類>.save、新規の保存は
+     * 新規の画面と同じ権限も要る element.<種類>.create（表の OPERATION_PERMISSIONS）。
+     * 使う場所: エレメント 6 種の保存の処理（manager/processors/ の save_*.processor.php）
+     *
+     * @param string $type EvoElementTypes の種類（template・tmplvar・snippet・chunk・plugin・module）
+     * @param string $mode EvoFormFlow::postedMode() の値（new・edit）
+     * @return bool
+     */
+    public function canSaveElement(string $type, string $mode): bool
+    {
+        return $this->can($mode === 'new' ? "element.{$type}.create" : "element.{$type}.save");
     }
 
     /**
@@ -1073,18 +1137,13 @@ class ManagerAPI
     /**
      * エレメントの管理（a=76）を開けるか（メニューの項目の出し分け）。
      * テンプレート・スニペット・チャンク・プラグインのどれかを管理できる（モジュールは別の入口 a=106）。
-     * 使う場所: manager/frames/menu.php
+     * 使う場所: manager/frames/menu.php と、a=76 の入口（ROUTE_OPERATIONS）
      *
      * @return bool
      */
     public function canOpenElementManager()
     {
-        foreach (array_diff(self::ELEMENT_TYPES, ['module']) as $type) {
-            if ($this->canManageElement($type)) {
-                return true;
-            }
-        }
-        return false;
+        return $this->can('element.manager.open');
     }
 
     /**
@@ -2160,7 +2219,7 @@ class ManagerAPI
         if (!$this->isInAllowedParents($docId)) {
             return 'out_of_range';
         }
-        if (!evo()->hasPermission('view_document')) {
+        if (!$this->can('document.view')) {
             return 'no_permission';
         }
         if (!$this->canAccessDocument($docId)) {

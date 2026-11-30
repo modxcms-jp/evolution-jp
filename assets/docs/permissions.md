@@ -34,7 +34,7 @@
 
 | 群 | 代表の権限 | 意味 |
 | --- | --- | --- |
-| 文書 | `view_document` | 文書の編集画面（a=27）・ドラフトの画面（a=131・132）・文書の情報・リソース一覧・ツリーのメニューを開く。画面の表記は「リソースデータの表示」で、ロールの編集画面ではオンで固定 |
+| 文書 | `view_document` | 文書の編集画面（a=27）・ドラフトの画面（a=131・132）・文書の情報・リソース一覧・ツリーのメニューとツリーの断片・検索（a=71）・下書きの削除と採用の結果（a=127）を開く。画面の表記は「リソースデータの表示」で、ロールの編集画面ではオンで固定 |
 | | `new_document`・`edit_document`・`save_document` | 文書の作成・編集・保存。ツリーのメニューなどが `edit_document` を、保存の処理が `save_document` を見る |
 | | `move_document`・`publish_document`・`delete_document`・`empty_trash` | 移動・公開の切り替え・削除・ごみ箱を空にする |
 | | `view_unpublished`・`view_schedule` | 未公開の文書を見る・予約の一覧 |
@@ -165,12 +165,20 @@
 ロールの権限の組み合わせは、ManagerAPI の定数 `OPERATION_PERMISSIONS`（操作の名前 → 必要な権限）が 1 か所で持つ。`can($operation)` がこの表を引いて、ログイン中の利用者がその操作をしてよいかを返す。**操作ごとの権限の一覧は、この表が正で、この文書には写さない。** 表を読んで確かめる。
 
 - 名前は `document.move`・`element.template.manage` のような `<対象>.<操作>`。知らない名前は `InvalidArgumentException`
-- 1 つの操作に 2 つの書き方ができる。`all` は列挙した権限のすべて（文書の移動など）、`any` はどれか 1 つ（エレメントの管理を開くには new か edit）。両方あれば、`all` のすべてと `any` のどれか
+- 1 つの操作に 3 つの書き方ができる。`all` は列挙した権限のすべて（文書の移動など）、`any` はどれか 1 つ（エレメントの管理を開くには new か edit）。両方あれば、`all` のすべてと `any` のどれか。`any_operation` は、表のほかの操作のどれか 1 つが通ること（`element.manager.open` は、4 種類の `element.<種類>.manage` のどれか。種類ごとの組み合わせを写さずに束ねる）
 - 表が持つのは権限の組み合わせだけ。範囲（`isInAllowedParents()`）・文書グループ（`canAccessDocument()`）・ルート（`canUseRootAsParent()`）が要る操作は、呼ぶ側が表を引いたうえで合わせる（`canCreateDocumentUnder()` が `document.create` を引いて合わせる形）。エレメントの種類（`canManageElement()` が使う `ELEMENT_TYPES`）は、表のキーの `element.<種類>.manage` と `element.<種類>.save` に対応する
 - 文書の操作の入口（ツリー・文書一覧・文書の情報・編集画面のボタン・メニュー・ダッシュボード・検索結果のリンク先）は、`can()` か `canCreateDocumentUnder()` で出し分ける。ツリーと文書一覧の右クリックメニューは、項目の表 `DocumentMenu::ITEMS`（`manager/includes/controls/document_menu.class.php`）の `operation` から `can()` を引く。QuickManager は、追加ボタンとカスタムの「new」ボタンが `canCreateDocumentUnder()`、編集のボタンが `canOpenDocumentEditor()`。表の組み合わせは、処理（`manager/processors/` と `manager/actions/` の先頭の確かめ）が今求める条件に合わせてあり、通る経路が複数ある操作（移動は a=51 から a=52）は、すべての経路の条件を合わせたもの。つまり、ロールの権限の面では、出た入口は押せば通る。処理の条件に意味の通らない組み合わせが表に残る（`document.move`・`document.delete` の行）のは、権限の意味の決め直しを、依存の表とあわせて後で行うため（#1357 の第 3 段階。分かっている課題の節）
 - 編集画面（a=27）を開く入口は例外。処理は `view_document`（ロールの編集画面でオンに固定）しか見ないので、入口の条件にならない。表の `document.edit`（`edit_document`）で出し分けるのは、ツリー・一覧の右クリック、一覧のボタンと文書の情報の「編集」、検索結果のリンク先。次の入口は `document.edit` を見ずに a=27 を開く（`view_document` で開く）ので、`edit_document` を持たないロールでも編集画面を開け、保存もできる（処理が見るのは `view_document` と `save_document`）: ツリーの文書名のクリック（`tree_page_click` が 27 のとき。`manager/frames/tree.php`・`nodes.php`）、文書一覧のタイトルのリンク（`resources_list.static.php`）、QuickManager の編集ボタン（`canOpenDocumentEditor()`）。出た入口は押せば通る点は保たれている。`edit_document` を編集の基点にするかは第 3 段階で決める（分かっている課題の節）
 - 下書きの画面・ボタン（a=131・132・128、下書きの保存・公開）、QuickManager の TV の編集（`save_document`）、文書の編集画面の中の公開の切り替え（`publish_document`）は、表を引かず権限名を直接見る。操作の入口でなく、画面の中の項目のため
 - 文書以外の入口も、押した先の処理（画面の先頭の確かめを含む）が今求める権限に合わせて、`can()` で出し分ける。ロール・管理ユーザー・Web ユーザーの管理（メニュー・ダッシュボードのアイコン）は、一覧（a=86・75・99）の先頭の確かめと同じ `role.edit`・`user.edit`・`webuser.edit`。一覧の中の「新規」ボタン・右クリックの編集・削除は、それぞれの表の項目（`role.create`・`user.create`・`user.delete`・`webuser.create`・`webuser.edit`・`webuser.delete`）。エレメントの管理（a=76）のダッシュボードのアイコンはメニューと同じ `canOpenElementManager()`。テンプレート・TV の複製ボタンは、複製の処理が求める `template.duplicate`（`new_template`）・`tmplvar.duplicate`（`edit_template`）。モジュールは次の節
+
+### 画面の入口（ROUTE_OPERATIONS）
+
+先頭で権限を確かめない画面・断片の入口は、ManagerAPI の定数 `ROUTE_OPERATIONS`（入口 → 要る操作）に書き、`manager/index.php` が振り分けの前に `canOpenRoute($action, $frame)` で 1 回だけ確かめる（通らなければエラー 3）。キーは `a` の値、シェルの部品は `1/<f の値>`（ツリーの断片は `1/nodes`）。表の値は `OPERATION_PERMISSIONS` の操作の名前で、権限の組み合わせはそちらが正。ツリーの断片・検索（a=71）・下書きの削除と採用の結果（a=127）は `document.view`（`view_document`）、エレメントの管理（a=76）は `element.manager.open`。画面の先頭で確かめる入口（エレメントの編集画面の `openElementForm()`、文書の編集画面の `documentEditorDenial()` など）は表に書かない。
+
+### エレメントの保存
+
+エレメント 6 種（テンプレート・TV・チャンク・スニペット・プラグイン・モジュール）の保存の処理は、`canSaveElement($type, $mode)` で確かめる。既存のものの保存は `element.<種類>.save`（`save_*`）、新規の保存は `element.<種類>.create`（新規の画面と同じ `new_*` と `save_*`）。TV はテンプレートの権限（`new_template`・`save_template`）を使う（`EvoElementTypes` の `tmplvar` と同じ）。新規の画面を開けない人が、保存の処理へ直接送って新規に作ることはできない。
 
 ### モジュールの実行
 
@@ -208,10 +216,12 @@
 | `isAdmin()` | 定義は「管理者」の判定の節。同じ式を書き写さずにこれを呼ぶ |
 | `hasDocumentGroupCollision()` | 文書グループの「衝突」の知らせを出すか（出すグループがあるのに所属が 0 で、管理者でなく、グループの権限のどちらかを持つ）。文書・下書きの編集画面が使う |
 | `canManageElement($type)` | テンプレート・スニペット・チャンク・プラグイン・モジュールの管理を開けるか（`new_X` または `edit_X`。表の `element.<種類>.manage`）。エレメントの管理（a=76）のタブと一覧、メニューとダッシュボードのモジュール管理の入口が使う（知らない種類は `InvalidArgumentException`） |
-| `canOpenElementManager()` | エレメントの管理（a=76）の入口（メニューとダッシュボードのアイコン）を出すか（モジュールを除く 4 種類のどれかを `canManageElement()` で開けられる） |
+| `canOpenElementManager()` | エレメントの管理（a=76）を開けるか（表の `element.manager.open`。モジュールを除く 4 種類のどれかの `element.<種類>.manage`）。メニューとダッシュボードのアイコンが使い、a=76 の入口（`ROUTE_OPERATIONS`）も同じ操作を見る |
 | `canExecuteModule($moduleId)` | そのモジュールを実行してよいか（前の節）。実行の処理・メニュー・ダッシュボード・モジュール管理の一覧が使う |
 | `getExecutableModules()` | 実行してよい（無効でない）モジュールの一覧（`id`・`name`・`icon`）。メニューとダッシュボードが使う |
 | `canSaveAnyElement()` | いずれかのエレメントを保存できるか（表の `element.<種類>.save` のどれか）。カテゴリの削除とエレメントの管理の削除リンクが使う |
+| `canSaveElement($type, $mode)` | そのエレメントを保存してよいか。新規（`$mode` が `new`）は `element.<種類>.create`、それ以外は `element.<種類>.save`（前の節）。エレメント 6 種の保存の処理が使う |
+| `canOpenRoute($action, $frame)` | 画面・断片の入口を開けるか（表の `ROUTE_OPERATIONS`。表に無い入口は true）。`manager/index.php` が振り分けの前に使う |
 
 ### DocumentParser の判定
 
@@ -265,7 +275,6 @@
 | #1394 の続き | 保存の処理（`checkDocPermission()`）の親の切り分けは、範囲の確認の順序と拒否の出し方が `parentChangeDeniedMessage()` と違うため寄せていない |
 | `core-issues.md` | 公開側の文書の取得で、Web 側の非公開の扱いが関数ごとに違う（「公開側の文書の取得で、Web 側の非公開の扱いが関数ごとに違う」の項） |
 | #1357 の続き | モジュール管理（a=106。`manager/actions/element/modules.static.php`）は、`new_module`・`edit_module`・`exec_module` のどれかで開く。メニューとダッシュボードの入口は作成・編集できる人（`new_module`・`edit_module`）だけに出すので、`exec_module` だけのロール（投稿担当者など）は、入口が無くても URL を直接開ける（一覧の右クリックの「実行」は実行できるモジュールだけ有効）。メニューは、`exec_module` が無いとモジュールの群そのものを作らないので、`new_module`・`edit_module` だけのロールにはモジュール管理の項目も出ない。処理側の条件と入口をどうそろえるかは、権限の組み合わせの決め直し（第 3 段階）とあわせて決める |
-| #1357 の続き | エレメントの管理（a=76。`manager/actions/element/resources.static.php`）は、先頭で権限を確かめず、エレメントの権限が無いロールでも URL を直接開ける（タブは権限のあるものだけ出る）。入口（メニュー・ダッシュボード）は処理の今の条件にそろえたので、出た入口は通る。開けること自体を止めるかは、権限の組み合わせの決め直し（第 3 段階）とあわせて決める |
 | #1357 の続き | ダッシュボードのモジュールの一覧（プレースホルダ `Modules`）と、ユーザー・モジュールなどの旧式のアイコンのプレースホルダ（`ModulesIcon`・`SecurityIcon`・`WebUserIcon`・`ResourcesIcon`）は、同梱のテンプレート（`welcome.tpl`）のどれも読まない（`[+Modules+]` はコメントの中）。入口の判定はメニューと同じにそろえてあるが、`manager_welcome_tpl` で独自のテンプレートに差し替えたときだけ画面に出る |
 | #1357 の続き | 文書の操作の入口は処理の今の条件にそろえたが、処理の条件に意味の通らないものが表に残る（`document.move` は、移動の処理 a=52 だけなら `move_document`・`edit_document` で通るのに、画面 a=51 が `publish_document`・`save_document` も求めるため、4 つ要る。`document.delete` は `save_document` を求めない）。権限の意味の決め直しは、権限の依存の表とあわせて第 3 段階で行う |
 | #1357 の続き | 編集画面（a=27）を開く入口が `edit_document` を見ない（ツリーの文書名のクリック・文書一覧のタイトルのリンク・QuickManager の編集ボタンは `view_document` で開く）。`edit_document` を持たないロールでも、文書名のクリックで編集画面を開け、保存もできる。処理が `view_document` と `save_document` しか見ないので、出た入口が通らないことはない。`edit_document` を編集の基点にするかは、権限の依存（第 3 段階）で決める |
