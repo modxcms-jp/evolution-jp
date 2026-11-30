@@ -25,8 +25,8 @@ include_once(MODX_CORE_PATH . 'controls/data_table.class.php');
 </div>
 
 <?php
-// 文書グループによる絞り込み（判定は ManagerAPI::documentAccessCondition()）。空なら絞らない
-$accessCond = manager()->documentAccessCondition('sc');
+// 文書グループと許可するリソースの範囲で絞る（判定は ManagerAPI::documentScopeCondition()）。空なら絞らない
+$accessCond = manager()->documentScopeCondition('sc');
 $accessAnd = $accessCond === '' ? '' : ' AND ' . $accessCond;
 ?>
 <div class="section">
