@@ -1319,10 +1319,12 @@ trait DocumentParserSubParserTrait
                     break;
                 }
 
+                // 値はサイトのルートからのパス（フォルダーとファイル名の間に / を入れる）
+                $prefix = $param === '' ? '' : "{$param}/";
                 $dir = dir($path);
                 while (($file = $dir->read()) !== false) {
                     if (strpos($file, '.') !== 0) {
-                        $files[] = "{$file}=={$param}{$file}";
+                        $files[] = "{$file}=={$prefix}{$file}";
                     }
                 }
                 asort($files);
@@ -2679,8 +2681,10 @@ trait DocumentParserSubParserTrait
      * ファイルブラウザが返す値は名前を URL エンコードしているため、まずそのままの値で探し、
      * 無ければ rawurldecode() した値で探す（% を含む昔の名前を壊さないよう、そのままの値を先にする）。
      * 場所の確かめは resolveBindFilePath() / resolveBindDirPath() と同じ（サイトのルートの下で、管理画面の下・読まない場所ではない）。
+     * $extraRoot（フォルダーのパス）を渡すと、サイトのルートの外にある実パスでも、その実体の下なら返す（メディアの置き場をシンボリックリンクで
+     * サイトの外へ出した構成のため。隠しファイル・隠しフォルダーは除く）。どのフォルダーを許すかは呼び出し側が決める
      */
-    function resolveSitePath($value, $isDir = false)
+    function resolveSitePath($value, $isDir = false, $extraRoot = '')
     {
         $value = str_replace('\\', '/', trim((string) $value));
         if ($value === '' || strpos($value, "\0") !== false) {
@@ -2707,12 +2711,52 @@ trait DocumentParserSubParserTrait
         }
         foreach ($candidates as $candidate) {
             $real = $isDir ? $this->resolveBindDirPath($candidate) : $this->resolveBindFilePath($candidate);
+            if ($real === false && $extraRoot !== '') {
+                $real = $this->resolvePathUnderRoot($candidate, $extraRoot, $isDir);
+            }
             if ($real !== false) {
                 return $real;
             }
         }
 
         return false;
+    }
+
+    /*
+     * $path の実パスが、フォルダー $root の実体の下にあるファイル（$isDir ならフォルダー）なら、その実パスを返す
+     * （フォルダーは末尾に / を付ける）。$root から下の名前に、隠しファイル・隠しフォルダー（. で始まる名前）があれば返さない。
+     * サイトのルートの下の実パスは返さない（サイトの中は resolveBindFilePath() / resolveBindDirPath() の決まりだけで決め、
+     * 管理画面の下・読まない場所をここで通さない）
+     */
+    private function resolvePathUnderRoot($path, $root, $isDir)
+    {
+        $real = realpath($path);
+        $realRoot = realpath($root);
+        $base = realpath(MODX_BASE_PATH);
+        if ($real === false || $realRoot === false || $base === false || !is_dir($realRoot)) {
+            return false;
+        }
+        if ($isDir ? !is_dir($real) : !is_file($real)) {
+            return false;
+        }
+
+        $real = str_replace('\\', '/', $real);
+        $realRoot = rtrim(str_replace('\\', '/', $realRoot), '/') . '/';
+        $base = rtrim(str_replace('\\', '/', $base), '/') . '/';
+        $check = $isDir ? rtrim($real, '/') . '/' : $real;
+        if (strpos(strtolower($check), strtolower($base)) === 0) {
+            return false;
+        }
+        if (strpos($check, $realRoot) !== 0) {
+            return false;
+        }
+        foreach (explode('/', substr($check, strlen($realRoot))) as $segment) {
+            if (strpos($segment, '.') === 0) {
+                return false;
+            }
+        }
+
+        return $isDir ? $check : $real;
     }
 
     /*

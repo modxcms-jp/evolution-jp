@@ -24,6 +24,8 @@ class DocumentParser
     public $pluginEvent = [];
     public $config = [];
     public $userConfig = [];
+    // 利用者ごとの設定を重ねる前のシステム設定（getSettings()。systemConfig() で読む）
+    private $systemConfig = [];
     public $rs;
     public $result;
     public $sql;
@@ -1366,6 +1368,7 @@ class DocumentParser
         // DB に無い設定（保存したことの無い設定・新しく増えた設定）を既定値で補う。
         // 行は足さない（既定の変更が届かなくなるため。00000000_baseline.php の方針と同じ）
         $this->config = array_merge($this->defaultSettings(), $config);
+        $this->systemConfig = $this->config;
         $this->applySiteTimezone();
 
         $this->config['base_path'] = MODX_BASE_PATH;
@@ -6497,6 +6500,18 @@ class DocumentParser
             return $value;
         }
         return array_get($this->config, $key, $default);
+    }
+
+    /**
+     * システム設定の値。config() と違い、利用者ごとの設定（user_settings・web_user_settings）の上書きを重ねる前の値を返す。
+     * 利用者が自分の設定で変えられては困る判定（読んでよい場所など）に使う
+     */
+    public function systemConfig($key, $default = null)
+    {
+        if (!$this->systemConfig) {
+            $this->config();
+        }
+        return array_get($this->systemConfig, $key, $default);
     }
 
     public function setConfig($key, $value)
