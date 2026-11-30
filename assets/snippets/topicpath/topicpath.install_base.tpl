@@ -24,7 +24,7 @@
  * [+position+]（階層の位置。トップが 1。段を省略しても、&order=r でも変わらない）が使える
  *
  * @category	snippet
- * @version 	2.3.1
+ * @version 	2.3.0.1
  * @license 	http://www.gnu.org/copyleft/gpl.html GNU Public License (GPL)
  * @internal	@properties &theme=Theme;list;simple,list,ol,bootstrap,bootstrap5,microdata,raw;simple
  * @internal	@modx_category Navigation
