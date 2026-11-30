@@ -32,6 +32,7 @@ php evo.php log:tail --lines=20
 php evo.php log:search "インストーラー" --level=error --limit=10
 php evo.php log:tail --level=min:error
 php evo.php log:clear --before=2026-01-01
+php evo.php log:clear --keep-days=90
 php evo.php db:console
 php evo.php make:command cache:clear
 php evo.php migrate
@@ -83,7 +84,7 @@ php evo.php skill:sync --skill=issue-resolver
   - 画面は、別の場所でやり直された旨を出して、今の状態の表示に切り替わります。
 - CLI の処理中に画面から「最初からやり直す」を押したときも同じで、CLI は譲ります。CLI は自分が始めたジョブだけを進め、別のジョブに替わったと分かったら終了コード 1 で止まります。
 
-`health:check` はシステム要件と主要設定の簡易健全性チェックを表示します。
+`health:check` はシステム要件と主要設定の簡易健全性チェックを表示します。`install/` が残っていると `[INFO] Install directory` を表示します（終了コードは 0 のまま。ページの URL とぶつかりうるため、不要なら消してください。アップデート待ちのあいだは表示しません）。
 `migrate` は `manager/includes/migrations/` の未適用のマイグレーションをファイル名の順に適用し、記録の表（`{prefix}migrations`）に 1 本ずつ記録します。
 - 適用した ID を `Applied <ID>` と 1 行ずつ表示し、未適用が無ければ `Nothing to migrate.` と表示します。
 - 流す前に `00000000_baseline` が適用済みかを確かめます。baseline のファイルがあるのに記録が無い（記録の表が無い DB を含む）ときは、アップデーターを通していない古い版の DB と見なし、何も流さずに `This database has not been upgraded with the installer yet. ...` を標準エラーに表示して終了コード 1 で終わります。古い版の DB はアップデーター（`install/`）で上げてください（イベント名の同期・utf8mb4 への変換・同梱の要素の入れ直しはアップデーターだけが行うため）。baseline のファイルがまだ無いときは、この確認では止めません。記録を読めないときは `Error: ...` を標準エラーに表示して終了コード 1 で終わります。
@@ -106,7 +107,8 @@ php evo.php skill:sync --skill=issue-resolver
 - 終了時の出力は `Moved N image(s) in M document(s), K left as is, F failed.` です。
 
 `log:tail` / `log:search` は `temp/logs/system/` 配下のJSONLines形式システムログを表示・検索します。`--level=error` はその重さだけ、`--level=min:error` はその重さ以上（error・critical・alert・emergency）を出します。
-`log:clear` は `temp/logs/system/` 配下のシステムログ（`system-日付.log` とローテーション分）を削除し、空になった `YYYY/MM`・`YYYY` のフォルダも消します。実行前に `[y/N]` で確認し、STDIN が対話でないとき（対話かどうかを判定できない環境も含む）は `--force` がなければ終了コード 1 で拒否します。`n` などで取り消したときも終了コード 1 です。`--before=YYYY-MM-DD` はファイル名の日付がその日より前のものだけを消します（値が空・日付の形が不正なら、何も消さず終了コード 1）。`Deleted: N` と `Failed: M` を表示し、消せなかったパス（読めないフォルダを含む。読めるところは消します）は標準エラーへ出して終了コード 1 にします。削除のあと、システムログに「Cleared system logs」を 1 件記録します。ウェブサーバーと同じユーザーで実行してください（別のユーザーで動かすと、作り直されたログのフォルダとファイルの所有者が変わり、ウェブ側から書けなくなることがあります）。
+`log:clear` は `temp/logs/system/` 配下のシステムログ（`system-日付.log` とローテーション分）を削除し、空になった `YYYY/MM`・`YYYY` のフォルダも消します。実行前に `[y/N]` で確認し、STDIN が対話でないとき（対話かどうかを判定できない環境も含む）は `--force` がなければ終了コード 1 で拒否します。`n` などで取り消したときも終了コード 1 です。`--before=YYYY-MM-DD` はファイル名の日付がその日より前のものだけを消します（値が空・日付の形が不正なら、何も消さず終了コード 1）。`Deleted: N` と `Failed: M` を表示し、消せなかったパス（読めないフォルダを含む。読めるところは消します）は標準エラーへ出して終了コード 1 にします。`--keep-days=N` は今日から N 日より前（ファイル名の日付が、N 日前の日付より前のもの）を消します（N は 1〜999999 の整数。0・負の数・数字以外は何も消さず終了コード 1。`--before` とは同時に使えず、使い方のエラーで終了コード 1。「0 ならずっと残す」はグローバル設定 `system_log_keep_days` の意味なので、コマンドでは受けません）。消したもの・消せなかったものが 1 件でもあったときだけ、システムログに「Cleared system logs」を 1 件記録します（0 件のときは書きません）。その日のファイルがまだ無い状態で手動の削除（`log:clear`・画面の「すべて削除」）をすると、その記録が当日最初の書き込みになり、続けて自動の片付けも走ります。保存日数より古いログを残したいときは、保存日数の設定を長くするか 0 にしてください。ウェブサーバーと同じユーザーで実行してください（別のユーザーで動かすと、作り直されたログのフォルダとファイルの所有者が変わり、ウェブ側から書けなくなることがあります）。
+システムログは、グローバル設定「システムログの保存日数」（`system_log_keep_days`。セキュリティタブの「エラー」。既定 90 日、0 で消さない）に従って、本体が自動でも古いファイルを消します。日付が変わって最初のログを書いたあとに 1 日 1 回、`log:clear --keep-days=N` と同じ処理で消します（cron は要りません）。同時の要求で重ならないよう、`temp/logs/system/.purged-YYYY-MM-DD` という目印のファイルを作れた要求だけが片付け、前の日の目印は消します。目印を先に作るので、失敗した日は翌日まで再試行しません（翌日に続きから消します）。アップデーター（`install/`）の中では片付けません。片付けに失敗してもログの書き込みは止めません。ファイル単位の失敗は次の記録に含め、それ以外の例外は PHP のエラーログに出ます。消したもの・失敗があったときだけ、システムログに「Automatically cleared old system logs」（context に `auto: true`）を 1 件残します。
 `db:import` は `EVO_CLI_IMPORT=1` を付けたときだけ実行します。このサイトの接頭辞で始まらない表を含むダンプと、`DELIMITER`（トリガー・ストアドプロシージャー）を含むダンプは、何も変えずに終了コード 1 で断ります（`DELIMITER` を含むダンプは `mysql` コマンドで戻します）。
 - 取り込みの前に、今の DB を `pre-restore-<自動の名前>.sql` として保存先へ保存します（`mysqldump` を使い、`db:backup` と同じくプレフィックスの表だけ、トリガーなし）。保存できなければ、何も取り込まずに終了コード 1 で終わります。プレフィックスの表がまだ無い DB（空の DB への取り込み）では保存するものが無いので、このスナップショットは作りません（`Pre-restore snapshot: skipped (...)` と表示）。
 - 出力は `Pre-restore snapshot: <ファイル名>` と、完了時の `Import completed. Executed: N, Skipped: M` です。

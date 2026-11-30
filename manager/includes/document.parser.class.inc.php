@@ -111,6 +111,9 @@ class DocumentParser
     // 権限が無く転送したときの元の文書 id（sendUnauthorizedPage()）。ログインフォームの戻り先に使う
     public $unauthorizedDocumentId = 0;
 
+    // getSettings() が site_timezone で上書きする前の PHP の時間帯（php.ini・config.inc.php・extra.config.php で決まったもの）
+    public $serverTimezone = null;
+
     private $baseTime = ''; //タイムマシン(基本は現在時間)
     private $loggedMagicCalls = []; // __call() で記録済みのメソッド名（1 リクエストで 1 件にまとめる）
     private $settingsLoadStarted = false; // 設定の読み込みを始めたら true（config() からの再入と、失敗後の再試行を防ぐ）
@@ -1324,6 +1327,28 @@ class DocumentParser
         return $defaults;
     }
 
+    // 互換の名前（Etc/GMT-9・Japan など）も正しい名前として扱う
+    public function isTimezoneName(string $name): bool
+    {
+        return in_array($name, DateTimeZone::listIdentifiers(DateTimeZone::ALL_WITH_BC), true);
+    }
+
+    private function applySiteTimezone()
+    {
+        if ($this->serverTimezone === null) {
+            $this->serverTimezone = date_default_timezone_get();
+        }
+        $name = (string)($this->config['site_timezone'] ?? '');
+        if ($name === '') {
+            return;
+        }
+        if (!$this->isTimezoneName($name)) {
+            $this->logEvent(0, 2, 'Invalid site_timezone: ' . $name, 'Site timezone');
+            return;
+        }
+        date_default_timezone_set($name);
+    }
+
     public function getSettings()
     {
         $this->settingsLoadStarted = true;
@@ -1341,6 +1366,7 @@ class DocumentParser
         // DB に無い設定（保存したことの無い設定・新しく増えた設定）を既定値で補う。
         // 行は足さない（既定の変更が届かなくなるため。00000000_baseline.php の方針と同じ）
         $this->config = array_merge($this->defaultSettings(), $config);
+        $this->applySiteTimezone();
 
         $this->config['base_path'] = MODX_BASE_PATH;
         $this->config['core_path'] = MODX_CORE_PATH;
@@ -1766,7 +1792,7 @@ class DocumentParser
     public function updatePublishStatus()
     {
         $cache_path = MODX_CACHE_PATH . 'basicConfig.php';
-        if ($this->cacheRefreshTime == '') {
+        if ($this->cacheRefreshTime === null || $this->cacheRefreshTime === '') {
             if (is_file($cache_path)) {
                 global $cacheRefreshTime;
                 include_once($cache_path);
@@ -1775,25 +1801,22 @@ class DocumentParser
                 $this->cacheRefreshTime = 0;
             }
         }
-        $timeNow = $this->server('REQUEST_TIME', 0) + $this->config('server_offset_time', 0);
+        $timeNow = (int)$this->server('REQUEST_TIME', 0);
 
         if ($timeNow < $this->cacheRefreshTime || $this->cacheRefreshTime == 0) {
             return;
         }
+
+        require_once MODX_CORE_PATH . 'publish_schedule.class.inc.php';
+        $publishWhere = sprintf('%s AND pub_date<=%d', EvoPublishSchedule::publishWhere($timeNow), $timeNow);
+        $unpublishWhere = sprintf('%s AND unpub_date<=%d', EvoPublishSchedule::unpublishWhere(), $timeNow);
 
         // 時刻が来た下書きの予約を反映する。OnDocPublished は、実際に反映した文書にだけ出す
         $draft_ids = $this->updateDraft();
 
         // now, check for documents that need publishing
         $pub_ids = [];
-        $rs = db()->select(
-            'id',
-            '[+prefix+]site_content',
-            sprintf(
-                'published=0 AND pub_date!=0 AND pub_date<=%s AND (unpub_date=0 OR pub_date<=unpub_date)',
-                $timeNow
-            )
-        );
+        $rs = db()->select('id', '[+prefix+]site_content', $publishWhere);
         while ($row = db()->getRow($rs)) {
             $pub_ids[] = $row['id'];
         }
@@ -1807,14 +1830,7 @@ class DocumentParser
 
         // now, check for documents that need un-publishing
         $unpub_ids = [];
-        $rs = db()->select(
-            'id',
-            '[+prefix+]site_content',
-            sprintf(
-                'published=1 AND unpub_date!=0 AND unpub_date<=%s AND (pub_date=0 OR pub_date<=unpub_date)',
-                $timeNow
-            )
-        );
+        $rs = db()->select('id', '[+prefix+]site_content', $unpublishWhere);
         while ($row = db()->getRow($rs)) {
             $unpub_ids[] = $row['id'];
         }
@@ -1827,25 +1843,13 @@ class DocumentParser
         }
 
         // now, check for chunks that need publishing
-        db()->update(
-            'published=1',
-            '[+prefix+]site_htmlsnippets',
-            sprintf(
-                'published=0 AND pub_date!=0 AND pub_date<=%s AND (unpub_date=0 OR pub_date<=unpub_date)',
-                $timeNow
-            )
-        );
+        db()->update('published=1', '[+prefix+]site_htmlsnippets', $publishWhere);
 
         // now, check for chunks that need un-publishing
-        db()->update(
-            'published=0',
-            '[+prefix+]site_htmlsnippets',
-            sprintf(
-                'published=1 AND unpub_date!=0 AND unpub_date<=%s AND (pub_date=0 OR pub_date<=unpub_date)',
-                $timeNow
-            )
-        );
+        db()->update('published=0', '[+prefix+]site_htmlsnippets', $unpublishWhere);
 
+        // 時刻の来た予約は反映したので、このあとの作り直しで引き継がせない（反映できない下書きで作り直しを繰り返さない）
+        $this->cacheRefreshTime = 0;
         $this->clearCache();
 
         if ($this->config('legacy_cache')) {
@@ -1914,38 +1918,32 @@ class DocumentParser
                 $piece[] = $rv;
             }
         }
-        $lc = 0;
-        $rc = 0;
-        $fetch = '';
-        $tags = [];
-        foreach ($piece as $v) {
+        // 閉じ記号ごとに直前の未対の開きと組にし、ほかの組に含まれない組だけをタグにする。
+        // 組にならなかった開きは文字として残る。
+        $open = [];
+        $pairs = [];
+        foreach ($piece as $i => $v) {
             if ($v === $left) {
-                if ($lc) {
-                    $fetch .= $left;
-                }
-                $lc++;
+                $open[] = $i;
                 continue;
             }
+            if ($v !== $right || !$open) {
+                continue;
+            }
+            $start = array_pop($open);
+            while ($pairs && end($pairs)[0] > $start) {
+                array_pop($pairs); // 今の組に含まれる
+            }
+            $pairs[] = [$start, $i];
+        }
 
-            if ($v === $right) {
-                if ($lc === 0) {
-                    continue;
-                }
-                $rc++;
-                if ($lc !== $rc) {
-                    $fetch .= $right;
-                    continue;
-                }
-                $tags[] = $fetch; // Fetch and reset
-                $fetch = '';
-                $lc = 0;
-                $rc = 0;
-                continue;
+        $tags = [];
+        foreach ($pairs as $pair) {
+            $tag = '';
+            for ($i = $pair[0] + 1; $i < $pair[1]; $i++) {
+                $tag .= $piece[$i];
             }
-            if (0 < $lc) {
-                $fetch .= $v;
-                continue;
-            }
+            $tags[] = $tag;
         }
 
         if (!$tags) {
@@ -2021,12 +2019,7 @@ class DocumentParser
         ];
         $pathInfo['path'] = '';
         if (0 < $pathInfo['parent'] && $this->config('use_alias_path') == '1') {
-            $_ = $this->getAliasListing((int)$row['parent']);
-            if (0 < $_['parent'] && $_['path'] != '') {
-                $pathInfo['path'] = sprintf('%s/%s', $_['path'], $_['alias']);
-            } else {
-                $pathInfo['path'] = $_['alias'];
-            }
+            $pathInfo['path'] = $this->aliasPathUnderParent($pathInfo['parent']);
         }
         if (!isset($this->tmpCache['aliasListingByParent'][$row['parent']])) {
             $this->setAliasListingByParent($row['parent']);
@@ -2037,6 +2030,42 @@ class DocumentParser
             return $pathInfo[$key];
         }
         return $pathInfo;
+    }
+
+    /**
+     * 親の文書の下に置く文書の path（親の path と別名をつないだもの）。
+     * 親が DB に無い（親を消した、孤児の文書）ときは、データの不整合なのでシステムログに残し、
+     * path を空として扱う（親ごとに 1 リクエスト 1 回だけ記録する）
+     */
+    private function aliasPathUnderParent($parentId)
+    {
+        if (isset($this->tmpCache['missingAliasParent'][$parentId])) {
+            return '';
+        }
+        $parent = $this->getAliasListing($parentId);
+        if ($parent === false) {
+            $this->tmpCache['missingAliasParent'][$parentId] = true;
+            $this->logEvent(
+                0,
+                2,
+                '親の文書が見つからない文書があります。親のパスを空として URL を作りました',
+                'Parser',
+                ['parent' => (int)$parentId]
+            );
+            return '';
+        }
+        return $this->aliasPathBelow($parent);
+    }
+
+    /**
+     * 読み込み済みの親の別名の情報から、その下に置く文書の path を作る
+     */
+    private function aliasPathBelow(array $parent)
+    {
+        if (0 < $parent['parent'] && $parent['path'] != '') {
+            return $parent['path'] . '/' . $parent['alias'];
+        }
+        return (string)$parent['alias'];
     }
 
     private function setAliasListingByParent($parent_id)
@@ -2063,12 +2092,7 @@ class DocumentParser
             }
 
             if ((int)$row['parent'] && $this->config('use_alias_path')) {
-                $_ = $this->getAliasListing($row['parent']);
-                if ($_['parent'] && $_['path'] != '') {
-                    $path = $_['path'] . '/' . $_['alias'];
-                } else {
-                    $path = $_['alias'];
-                }
+                $path = $this->aliasPathUnderParent((int)$row['parent']);
             } else {
                 $path = '';
             }
@@ -2280,14 +2304,15 @@ class DocumentParser
 
     private function splitKeyAndFilter($key)
     {
-
-        if (strpos($key, ':') === false) {
+        $key = ltrim($key);
+        // @FILE:パス の : はバインディングの区切りなので、修飾子はパスより後ろの : から取る
+        $offset = strpos($key, '@FILE:') === 0 ? strlen('@FILE:') : 0;
+        $pos = strpos($key, ':', $offset);
+        if ($pos === false) {
             return [trim($key), false];
         }
 
-        [$key, $modifiers] = explode(':', $key, 2);
-
-        return [trim($key), trim($modifiers)];
+        return [trim(substr($key, 0, $pos)), trim(substr($key, $pos + 1))];
     }
 
     private function getReadableValue($key, $value)
@@ -2870,8 +2895,6 @@ class DocumentParser
         $resolvedLevel = $this->resolveErrorReportingLevel($errorReporting);
         $contextState = $this->enterErrorContext('Plugin', $this->event->activePlugin ?? '', $resolvedLevel);
 
-        error_clear_last();
-
         ob_start();
         try {
             $return = eval($pluginCode);
@@ -2882,7 +2905,7 @@ class DocumentParser
         }
 
         $echo = ob_get_clean();
-        $lastError = error_get_last();
+        $lastError = $this->lastElementError();
 
         if ($this->shouldProcessBufferedError($resolvedLevel['level'], $echo, $lastError)) {
             $this->processBufferedError('Plugin', $lastError, $echo);
@@ -2896,12 +2919,15 @@ class DocumentParser
         return (($echo === false) ? '' : $echo) . ($return ?? '');
     }
 
+    /**
+     * スニペットのコードを評価する。今のスニペットの名前・コード（currentSnippet・currentSnippetCall・currentSnippetCode）は、
+     * 呼び出し側が enterSnippet() で設定し、leaveSnippet() で戻す。
+     * ローカル変数は評価するコードから見えるので、ここには変数を増やさない
+     */
     public function evalSnippet($phpcode, $params, $errorReporting = EvoErrorReporting::INHERIT)
     {
-        $this->currentSnippetCode = $phpcode;
         $phpcode = trim($phpcode);
         if (empty($phpcode)) {
-            $this->currentSnippetCode = '';
             return '';
         }
 
@@ -2929,8 +2955,6 @@ class DocumentParser
         $resolvedLevel = $this->resolveErrorReportingLevel($errorReporting);
         $contextState = $this->enterErrorContext('Snippet', $this->currentSnippet ?? '', $resolvedLevel);
 
-        error_clear_last();
-
         ob_start();
         try {
             if (strpos($phpcode, ';') !== false || strpos(trim($phpcode), "\n") !== false) {
@@ -2945,7 +2969,7 @@ class DocumentParser
         }
 
         $echo = ob_get_clean();
-        $lastError = error_get_last();
+        $lastError = $this->lastElementError();
 
         if ($this->shouldProcessBufferedError($resolvedLevel['level'], $echo, $lastError)) {
             $this->processBufferedError('Snippet', $lastError, $echo);
@@ -2958,9 +2982,6 @@ class DocumentParser
             $this->addLogEntry($this->currentSnippetCall, $fstart);
         }
 
-        $this->currentSnippetCall = '';
-        $this->currentSnippet = '';
-
         error_clear_last();
 
         if (is_array($return) || is_object($return)) {
@@ -2968,6 +2989,15 @@ class DocumentParser
         }
 
         return (($echo === false) ? '' : $echo) . ($return ?? '');
+    }
+
+    /**
+     * 今のエレメントの実行中の最後のエラー。入れ子のエレメントが始まる前に外側の文脈へ預けた分
+     * （enterErrorContext()）は、そのあとにエラーが無ければそれを返す
+     */
+    private function lastElementError()
+    {
+        return error_get_last() ?? ($this->currentErrorContext['pendingError'] ?? null);
     }
 
     private function resolveErrorReportingLevel($requested)
@@ -2985,6 +3015,15 @@ class DocumentParser
 
         $this->error_reporting = $resolved['level'];
         $previousContext = $this->currentErrorContext;
+        // error_get_last() はエラーを 1 件しか持たない。外側のエレメントの実行中に出ていたエラーは、
+        // 外側の文脈に預けてから消す（leaveErrorContext() で外側の文脈ごと戻る）。
+        // OPcache が有効だと、include したファイルのコンパイル時の警告は set_error_handler() を通らず
+        // error_get_last() にだけ残るので、消すと記録の手がかりが無くなる
+        $pending = error_get_last();
+        if ($pending !== null && is_array($previousContext)) {
+            $previousContext['pendingError'] = $pending;
+        }
+        error_clear_last();
         $this->currentErrorContext = [
             'type' => $type,
             'name' => $name,
@@ -2993,6 +3032,7 @@ class DocumentParser
             'level' => $resolved['level'],
             'global' => $resolved['global'],
             'compatibility' => $resolved['compatibility'],
+            'pendingError' => null,
         ];
 
         return [
@@ -3126,13 +3166,32 @@ class DocumentParser
         return $content;
     }
 
-    public function runSnippet($snippetName, $params = [])
+    /**
+     * スニペットを動かす前に、今のスニペットの名前を設定し、前の値を返す。
+     * 終わったら leaveSnippet() に渡して戻す（中で別のスニペットが動いても、外側の名前に戻る）
+     */
+    private function enterSnippet($snippetName)
     {
-        $previousSnippet = $this->currentSnippet;
-        $previousSnippetCall = $this->currentSnippetCall;
-
+        $previous = [
+            'snippet' => $this->currentSnippet,
+            'call' => $this->currentSnippetCall,
+            'code' => $this->currentSnippetCode,
+        ];
         $this->currentSnippet = $snippetName;
         $this->currentSnippetCall = $snippetName;
+        return $previous;
+    }
+
+    private function leaveSnippet(array $previous)
+    {
+        $this->currentSnippet = $previous['snippet'];
+        $this->currentSnippetCall = $previous['call'];
+        $this->currentSnippetCode = $previous['code'];
+    }
+
+    public function runSnippet($snippetName, $params = [])
+    {
+        $previous = $this->enterSnippet($snippetName);
 
         if (isset($this->snippetCache[$snippetName])) {
             // load default params/properties
@@ -3144,13 +3203,13 @@ class DocumentParser
             );
             // run snippet
             $errorReporting = $this->snippetCache[$snippetName . 'ErrorReporting'] ?? EvoErrorReporting::INHERIT;
+            $this->currentSnippetCode = $this->snippetCache[$snippetName];
             $result = $this->evalSnippet(
                 $this->snippetCache[$snippetName],
                 $parameters,
                 $errorReporting
             );
-            $this->currentSnippet = $previousSnippet;
-            $this->currentSnippetCall = $previousSnippetCall;
+            $this->leaveSnippet($previous);
 
             return $result;
         }
@@ -3175,10 +3234,10 @@ class DocumentParser
         $parameters = array_merge($parameters, $params);
         // run snippet
         $errorReporting = $this->snippetCache["{$snippetName}ErrorReporting"] ?? EvoErrorReporting::INHERIT;
+        $this->currentSnippetCode = $phpCode;
         $result = $this->evalSnippet($phpCode, $parameters, $errorReporting);
 
-        $this->currentSnippet = $previousSnippet;
-        $this->currentSnippetCall = $previousSnippetCall;
+        $this->leaveSnippet($previous);
 
         return $result;
     }
@@ -3362,7 +3421,7 @@ class DocumentParser
         }
 
         $snip_call['name'] = $key;
-        $this->currentSnippet = $key;
+        $previous = $this->enterSnippet($key);
 
         // current params
         $params = $this->getParamsFromString($snip_call['params']);
@@ -3376,7 +3435,9 @@ class DocumentParser
             $params = array_merge($default_params, $params);
         }
         $errorReporting = $snippetObject['error_reporting'] ?? EvoErrorReporting::INHERIT;
+        $this->currentSnippetCode = $snippetObject['content'];
         $value = $this->evalSnippet($snippetObject['content'], $params, $errorReporting);
+        $this->leaveSnippet($previous);
 
         if ($modifiers !== false) {
             $value = $this->applyFilter($value, $modifiers, $key);
@@ -3422,6 +3483,7 @@ class DocumentParser
         $_tmp = $string;
         $_tmp = ltrim($_tmp, '?&');
         $temp_params = [];
+        $params = [];
         $key = '';
         $value = null;
         while ($_tmp !== '') {
@@ -3528,6 +3590,7 @@ class DocumentParser
 
     private function _getSplitPosition($str)
     {
+        $pos = false;
         $closeOpt = false;
         $maybePos = false;
         $inFilter = false;
@@ -3902,7 +3965,7 @@ class DocumentParser
             }
             if (
                 strpos($source, '[+') !== false
-                && strpos($source, '[[') === false
+                && !$this->getTagsFromContent($source, '[[', ']]')
             ) {
                 $source = $this->mergePlaceholderContent($source);
             }
@@ -4067,8 +4130,7 @@ class DocumentParser
                     if (!isset($this->aliasListing[$parent])) {
                         continue; // 親の別名が分からないときは getAliasListing() に任せる
                     }
-                    $_ = $this->aliasListing[$parent];
-                    $path = (0 < $_['parent'] && $_['path'] != '') ? $_['path'] . '/' . $_['alias'] : $_['alias'];
+                    $path = $this->aliasPathBelow($this->aliasListing[$parent]);
                 }
                 $this->aliasListing[$docid] = [
                     'id' => $docid,
@@ -4468,13 +4530,7 @@ class DocumentParser
                 }
             }
 
-            if (strpos($alias, '.') !== false && $this->config('suffix_mode')) {
-                $f_url_suffix = '';
-            } elseif (($al['isfolder'] ?? 0) == 1 && $this->config('make_folders') && $id != $this->config('site_start')) {
-                $f_url_suffix = '/';
-            } else {
-                $f_url_suffix = $this->config('friendly_url_suffix');
-            }
+            $f_url_suffix = $this->friendlyUrlSuffix($id, $alias, ($al['isfolder'] ?? 0) == 1);
             $makeurl = $alPath . $this->config('friendly_url_prefix') . $alias . $f_url_suffix;
         }
 
@@ -4535,6 +4591,22 @@ class DocumentParser
         $cached[$cacheKey] = $url;
 
         return $url;
+    }
+
+    /**
+     * フレンドリー URL の別名の後ろに付ける文字（makeUrl() と、投稿画面のエイリアス欄の表示が使う）。
+     * suffix_mode が「はい」で別名に「.」があれば付けない。フォルダで make_folders が「はい」なら「/」（サイトの開始ページは除く）。
+     * それ以外は friendly_url_suffix
+     */
+    public function friendlyUrlSuffix($id, $alias, $isFolder)
+    {
+        if (strpos((string)$alias, '.') !== false && $this->config('suffix_mode')) {
+            return '';
+        }
+        if ($isFolder && $this->config('make_folders') && $id != $this->config('site_start')) {
+            return '/';
+        }
+        return (string)$this->config('friendly_url_suffix');
     }
 
     public function rewriteUrls($content)
@@ -4820,7 +4892,7 @@ class DocumentParser
             return '';
         }
 
-        $timestamp = (int)$timestamp + $this->config('server_offset_time');
+        $timestamp = (int)$timestamp;
 
         if (empty($mode)) {
             return $this->mb_strftime($dateFormat . " %H:%M:%S", $timestamp);
@@ -6431,10 +6503,10 @@ class DocumentParser
         if (!$this->config) {
             $this->config = $this->defaultSettings();
         }
-        if ($this->config['site_url'] === '[(site_url)]') {
+        if (($this->config['site_url'] ?? '') === '[(site_url)]') {
             $this->config['site_url'] = MODX_SITE_URL;
         }
-        if ($this->config['base_url'] === '[(base_url)]') {
+        if (($this->config['base_url'] ?? '') === '[(base_url)]') {
             $this->config['base_url'] = MODX_BASE_URL;
         }
         if (is_string($key) && (strpos($key, '*') === 0 || strpos($key, '.*') !== false)) {

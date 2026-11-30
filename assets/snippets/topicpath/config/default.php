@@ -1,5 +1,7 @@
 <?php
-$microdata = '<li itemprop="itemListElement" itemscope itemtype="http://schema.org/ListItem"><a itemprop="item" href="[+url+]"><span itemprop="name">[+title+]</span></a></li>';
+$microdata = '<li itemprop="itemListElement" itemscope itemtype="http://schema.org/ListItem"><a itemprop="item" href="[+url+]"><span itemprop="name">[+title+]</span></a><meta itemprop="position" content="[+position+]"></li>';
+// 今のページの段はリンクを付けない（Google の決まりで、最後の段の item は省ける）
+$microdataCurrent = '<li itemprop="itemListElement" itemscope itemtype="http://schema.org/ListItem"><span itemprop="name">[+title+]</span><meta itemprop="position" content="[+position+]"></li>';
 return [
     'list' => [
         'Outer' => '<ul class="topicpath">[+topics+]</ul>',
@@ -36,7 +38,7 @@ return [
     'microdata' => [
         'Outer' => '<ul itemscope itemtype="http://schema.org/BreadcrumbList">[+topics+]</ul>',
         'HomeTopic' => $microdata,
-        'CurrentTopic' => '<li>[+title+]</li>',
+        'CurrentTopic' => $microdataCurrent,
         'ReferenceTopic' => $microdata,
         'OtherTopic' => $microdata,
         'Separator' => "\n"

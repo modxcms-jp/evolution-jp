@@ -25,8 +25,8 @@ include_once(MODX_CORE_PATH . 'controls/data_table.class.php');
 </div>
 
 <?php
-// 文書グループによる絞り込み（判定は ManagerAPI::documentAccessCondition()）。空なら絞らない
-$accessCond = manager()->documentAccessCondition('sc');
+// 文書グループと許可するリソースの範囲で絞る（判定は ManagerAPI::documentScopeCondition()）。空なら絞らない
+$accessCond = manager()->documentScopeCondition('sc');
 $accessAnd = $accessCond === '' ? '' : ' AND ' . $accessCond;
 ?>
 <div class="section">
@@ -61,7 +61,7 @@ $accessAnd = $accessCond === '' ? '' : ' AND ' . $accessCond;
                         'key' => 'pub_date',
                         'label' => lang('publish_date'),
                         'format' => function ($value) {
-                            return evo()->toDateFormat($value + config('server_offset_time', 0));
+                            return evo()->toDateFormat($value);
                         },
                     ],
                 ],
@@ -105,7 +105,7 @@ $accessAnd = $accessCond === '' ? '' : ' AND ' . $accessCond;
                         'key' => 'unpub_date',
                         'label' => lang('unpublish_date'),
                         'format' => function ($value) {
-                            return evo()->toDateFormat($value + config('server_offset_time', 0));
+                            return evo()->toDateFormat($value);
                         },
                     ],
                 ],
@@ -152,7 +152,7 @@ $accessAnd = $accessCond === '' ? '' : ' AND ' . $accessCond;
                         'key' => 'pub_date',
                         'label' => '更新予約日時',
                         'format' => function ($value) {
-                            return evo()->toDateFormat($value + config('server_offset_time', 0));
+                            return evo()->toDateFormat($value);
                         },
                     ],
                     [

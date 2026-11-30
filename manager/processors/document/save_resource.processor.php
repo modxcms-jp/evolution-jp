@@ -74,6 +74,8 @@ if (postedMode() === 'new') {
 
     if (validated('syncsite')) {
         evo()->clearCache();
+    } else {
+        registerSchedule();
     }
 
     // invoke OnDocFormSave event
@@ -153,6 +155,8 @@ if (postedMode() === 'edit') {
         } else {
             evo()->clearCache(['target' => 'pagecache']);
         }
+    } else {
+        registerSchedule();
     }
 
     // invoke OnDocFormSave event
@@ -530,6 +534,17 @@ function getInputValues($id = 0, $mode = 'new')
     return $fields;
 }
 
+/**
+ * キャッシュを更新せずに保存したときも、保存した予約が時刻どおりに反映されるようにする。
+ * 予約になるかの判定は synccache（作り直しのときと同じ条件）に任せる
+ */
+function registerSchedule()
+{
+    include_once MODX_CORE_PATH . 'cache_sync.class.php';
+    $cache = new synccache();
+    $cache->publishSoonerRefreshTime();
+}
+
 // サイトの設定で使っているページ（トップページなど）は、非公開にも公開日・公開終了日の設定にもできない
 function checkProtectedPage($id, $published, $pub_date, $unpub_date)
 {
@@ -677,10 +692,18 @@ function updateParentStatus($parent)
     );
 }
 
+// 保存した URL が実在のファイル・フォルダーとぶつかるなら、次の画面で警告のダイアログを出す（保存は通す）
+function noticeUrlPathConflict(int $id): void
+{
+    require_once MODX_CORE_PATH . 'url_path_conflict.class.inc.php';
+    EvoUrlPathConflict::noticeForDocuments([$id]);
+}
+
 // 保存後の行き先（after_save: new・stay・close）に従って移動し、保存できたことを知らせる（manager()->notice()）。
 // $refreshTree が true なら、行き先にリソースツリーを読み直す合図（refresh=tree）を付ける
 function goNextAction($id, $parent, $afterSave, $type, bool $refreshTree)
 {
+    noticeUrlPathConflict((int)$id);
     EvoFormFlow::noticeSaved();
     include_once MODX_CORE_PATH . 'controls/child_document_list_state.class.php';
     $refresh = $refreshTree ? ['refresh' => 'tree'] : [];

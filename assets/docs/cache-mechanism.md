@@ -43,3 +43,8 @@
 
 - `config('cache_ttl')` が設定されている場合、`getCache()` がファイルの更新時刻を比較し、期限切れのキャッシュを自動削除します。次のアクセスで再生成が行われます。
 - 公開・非公開の切り替えは `cacheRefreshTime` を更新し、`updatePublishStatus()` によってキャッシュ状態が再確認されます。
+  - `basicConfig.php` の `$cacheRefreshTime` は、次に予約（文書・チャンクの公開日と公開終了日、下書きの予約）を反映する時刻です。この時刻を過ぎた最初のリクエストで `updatePublishStatus()` が時刻の来た予約をまとめて反映し、キャッシュを作り直します。
+  - 反映される前にキャッシュを作り直したとき（管理画面の保存・`cache:clear` など）は、前の `$cacheRefreshTime` を過ぎ、そのあとに時刻が来た予約が残っていれば、その時刻（過去）を書き続けて次のリクエストで反映させます（`synccache::getCacheRefreshTime()`）。前の時刻より前の日付だけが残る文書（非公開にした文書の古い公開日など）は数えません。
+  - `updatePublishStatus()` は反映のあと `cacheRefreshTime` を 0 にしてから作り直すため、採用できない下書きの予約が残っても、リクエストのたびに作り直すことはありません。
+  - どの予約を反映の対象にするかの条件は `EvoPublishSchedule`（`manager/includes/publish_schedule.class.inc.php`）の 1 か所にあり、`updatePublishStatus()`・`updateDraft()` と `synccache` が使います。公開終了日が過ぎた文書・チャンク（予約で公開が終わったもの）は、公開の予約として扱いません（ほかの予約の反映のたびに公開して非公開に戻し、OnDocPublished・OnDocUnPublished を出し直さないため）。
+  - 「キャッシュを更新」を外して保存したときは、作り直しと同じ条件で次の反映の時刻を求め、今の時刻より早くなるときだけ `basicConfig.php` を書き直します（`synccache::publishSoonerRefreshTime()`）。非公開の文書の公開終了日のように、反映の対象にならない日付は数えません。

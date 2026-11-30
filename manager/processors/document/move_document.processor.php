@@ -187,6 +187,9 @@ foreach ($old_parents as $old_parent) {
 evo()->clearCache();
 
 manager()->notice(lang('notice_moved'));
+// 移動後の URL が実在のファイル・フォルダーとぶつかるなら警告する（移動は通す）
+require_once MODX_CORE_PATH . 'url_path_conflict.class.inc.php';
+EvoUrlPathConflict::noticeForDocuments($doc_ids);
 if ($new_parent !== 0) {
     include_once MODX_CORE_PATH . 'controls/child_document_list_state.class.php';
     header('Location: ' . ChildDocumentListState::returnUrl((int) $current_parent));

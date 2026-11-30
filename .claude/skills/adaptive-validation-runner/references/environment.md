@@ -118,7 +118,7 @@ DB の `time_zone` は `+14:00` を受け付けない（MariaDB の上限は `+1
 - **インストール直後は `settings_version` が `0` のまま**: システム設定（`a=17`）を一度保存すると現在の版に更新される。`settings_version` は「システム設定を保存した版、またはアップデーターで上げた版」（アップデーターは更新のときに現在の版へ上げる）で、`0` か空のあいだは、ログインすると管理画面がシステム設定へ案内する（設定画面の案内文もこのときだけ出る）。アップデート待ちの判定には使わない。公開側（503）と管理画面の入口（アップデーターへ送る）の判定は、未適用のマイグレーションがあるか（`EvoMigrator::hasPending()`）の 1 つだけなので、新規インストール直後も、アップデーターで上げた直後も、設定を保存しなくても公開側は 200 になる。`setup-site.js` は保存まで済ませる
 - **新規インストールには `install/install-config.php` が要る**: `setup-site.js` は一時的に置き、終わったら消す
 - **インストールすると作業ツリーに `manager/includes/config.inc.php` ができる**（git の無視対象）。`down -v` で DB だけ消すと、設定ファイルだけが残ってサイトが 500 になる。`setup-site.js` は DB のテーブルでインストール済みかを判定し、この状態なら止まる。開発者自身の設定ファイルを消さないよう、`--reinstall` を付けたときだけ退避（`config.inc.php.bak-<時刻>`）して入れ直す
-- **システム設定を保存すると `sample.htaccess` が `.htaccess` に名前を変える**（`manager/processors/save_settings.processor.php`。フレンドリーURLのため）。作業ツリーに削除差分が残るので戻す。`setup-site.js` は保存前の中身で自動的に書き戻す（`git checkout` で戻すと、作業中の未コミットの変更が失われるため使わない）。`.htaccess` は git の無視対象
+- **インストーラーもシステム設定の保存も、`sample.htaccess` を `.htaccess` に名前を変える**（`EvoHtaccess::ensure()`。フレンドリーURLのため）。作業ツリーに削除差分が残る。`setup-site.js` は開始時（インストーラーより前）に中身と `git status --porcelain -- sample.htaccess` の値を控え、終わり（失敗したときも）に書き戻して、`git status` の値が開始時と同じか確かめる（違えば失敗にする。開始時に手元の変更があっても、それは残る）。対象の作業ツリー（`config.inc.php` の確認も同じ）は、カレントやスクリプトの場所でなく、app コンテナが `/var/www/html` にマウントしている場所（`docker inspect`）から決めるので、どのディレクトリのスクリプトをどこから動かしてもよい。コンテナが立っていなければ止まる。開始時に `sample.htaccess` が無ければ書き戻さず、`git restore` で戻す手を添えて警告する。書き戻しや確認の失敗が、インストールなど元のエラーを隠すことはない（元のエラーを投げ、書き戻し側は別に出す）。`git checkout` で戻すと作業中の未コミットの変更が失われるため使わない。`.htaccess` は git の無視対象
 - **キャッシュは `php evo.php cache:clear` か「サイトをリフレッシュ」（`a=26`）で作り直す**: どちらもその場で作り直す。`temp/cache/*.php` を直接消しても、`siteCache.idx.php`（プラグインのイベント表）が無ければ次のアクセスで作り直す（#501 より前の版は作り直さず、FMP などのプラグインが動かなくなる。表側は 200 のままなので気づきにくい）
 - **ブランチを切り替えた直後は古いコードが動くことがある**: OPcache は `revalidate_freq=2`。切り替えてから数秒待ってから確かめる
 - **管理画面は `Accept-Language` が無いと 404**: curl でも Playwright でも付ける（`lib.js` の `newPage()` は付けている）
@@ -136,7 +136,7 @@ DB の `time_zone` は `+14:00` を受け付けない（MariaDB の上限は `+1
 docker compose -f compose.yml \
   -f .claude/skills/adaptive-validation-runner/scripts/compose.validation.yml down -v --rmi local
 
-# 作業ツリーに残ったものを確かめる（manager/includes/config.inc.php と .htaccess は無視対象で、表示されない）
+# 作業ツリーに残ったものを確かめる（manager/includes/config.inc.php と .htaccess は無視対象で、表示されない。sample.htaccess は setup-site.js が書き戻すので、開始時に存在していれば差分に出ない）
 git status --short
 ```
 

@@ -59,6 +59,9 @@ $pid = db()->getValue(
     )
 );
 manager()->notice(lang('notice_duplicated'));
+// 複製の起点のリソースの URL が実在のファイル・フォルダーとぶつかるなら警告する（子孫は調べない）
+require_once MODX_CORE_PATH . 'url_path_conflict.class.inc.php';
+EvoUrlPathConflict::noticeForDocuments([(int)$newid]);
 if ($pid == 0) {
     header("Location: index.php?refresh=tree&a=3&id=" . $newid);
     return;

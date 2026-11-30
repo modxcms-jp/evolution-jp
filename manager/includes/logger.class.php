@@ -14,10 +14,12 @@ class EvoLogger
     private const SYSTEM_TYPE = 'system';
     private const DEFAULT_MAX_BYTES = 104857600;
     private const RECENT_EVENTS_MAX = 20;
+    private const PURGE_MARKER_PREFIX = '.purged-';
     // 不正な UTF-8（EUC-JP や Shift_JIS のファイル名など）は U+FFFD に置き換えて、記録の中身を残す
     private const JSON_FLAGS = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE;
     private static string $runtimeTraceId = '';
     private static array $recentEvents = [];
+    private static bool $purging = false;
 
     /** 重い順(RFC 5424 / PSR-3) */
     public const LEVELS = [
@@ -113,8 +115,64 @@ class EvoLogger
         if ($logFile === '') {
             return;
         }
+        $isFirstWriteOfDay = !is_file($logFile);
         $this->rotateIfNeeded($logFile);
         $this->writeLog($logFile, $entry);
+        if ($isFirstWriteOfDay) {
+            $this->purgeExpiredLogs();
+        }
+    }
+
+    /**
+     * 保存日数より前のシステムログを消す。日付が変わって最初の書き込みのあとに呼ぶ(1 日 1 回)。
+     * 今日のファイルを書いたあとに動かすので、片付けの結果の記録(logEvent → log)は
+     * 「最初の書き込み」にならず、再帰しない。失敗してもログの書き込みは止めない。
+     */
+    private function purgeExpiredLogs(): void
+    {
+        if (self::$purging || defined('MODX_SETUP_PATH') || !evo()) {
+            return;
+        }
+
+        self::$purging = true;
+        try {
+            $keepDays = max(0, (int)config('system_log_keep_days'));
+            if ($keepDays <= 0) {
+                return;
+            }
+            $root = $this->logRoot(self::SYSTEM_TYPE);
+            if (!$this->acquirePurgeMarker($root)) {
+                return;
+            }
+            require_once __DIR__ . '/system_log.viewer.inc.php';
+            SystemLogViewer::clear($root, SystemLogViewer::beforeForKeepDays($keepDays), true);
+        } catch (Throwable $e) {
+            $this->reportFailure('Failed to purge old system logs: ' . $e->getMessage());
+        } finally {
+            self::$purging = false;
+        }
+    }
+
+    /**
+     * 今日の片付けの目印のファイルを作れた要求だけが true。作れなかった要求は、別の要求が片付けるので何もしない。
+     * 前の日までの目印はここで消す(溜めない)。
+     */
+    private function acquirePurgeMarker(string $root): bool
+    {
+        $name = self::PURGE_MARKER_PREFIX . date('Y-m-d');
+        $handle = @fopen($root . $name, 'x');
+        if ($handle === false) {
+            return false;
+        }
+        fclose($handle);
+
+        foreach (glob($root . self::PURGE_MARKER_PREFIX . '*') ?: [] as $path) {
+            if (basename($path) !== $name) {
+                @unlink($path);
+            }
+        }
+
+        return true;
     }
 
     /** @param mixed $level */
@@ -328,10 +386,15 @@ class EvoLogger
         return date(DATE_ATOM, request_time());
     }
 
+    private function logRoot(string $type): string
+    {
+        return MODX_BASE_PATH . 'temp/logs/' . $type . '/';
+    }
+
     private function getLogFile(string $type): string
     {
         $type = preg_replace('/[^a-z0-9_-]/i', '', $type) ?: self::SYSTEM_TYPE;
-        $dir = MODX_BASE_PATH . 'temp/logs/' . $type . '/' . date('Y/m') . '/';
+        $dir = $this->logRoot($type) . date('Y/m') . '/';
         if (!$this->ensureLogDirectory($dir)) {
             return '';
         }

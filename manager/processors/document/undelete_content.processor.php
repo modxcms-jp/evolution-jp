@@ -14,78 +14,37 @@ if (!$id) {
     alert()->dumpError();
 }
 
-// check permissions on the document
-if (!$modx->checkPermissions($id) || !manager()->isInAllowedParents($id)) {
+// ゴミ箱から戻す処理は DocAPI の restoreCheck()・restore()。ここは、リクエストの受け取り・権限の確かめ・キャッシュの消去・戻り先だけを持つ
+evo()->loadExtension('DocAPI');
+
+if (!manager()->isDocumentInScope($id)) {
     disp_access_permission_denied();
 }
 
-// get the timestamp on which the document was deleted.
-$rs = db()->select('deletedon', '[+prefix+]site_content', "id='{$id}' AND deleted=1");
-if (db()->count($rs) != 1) {
-    exit("Couldn't find document to determine it's date of deletion!");
+$check = evo()->doc->restoreCheck($id);
+if ($check['warning'] !== '') {
+    evo()->webAlertAndQuit($check['warning'], 'javascript:history.back();');
 }
-$deltime = db()->getValue($rs);
-
-$children = getChildren($id, $deltime);
-
-// invoke OnBeforeDocFormUnDelete event
-$params['id'] = $id;
-$params['children'] = $children;
-$params['enableProcess'] = true;
-evo()->invokeEvent("OnBeforeDocFormUnDelete", $params);
-if ($params['enableProcess'] == false) {
-    $modx->webAlertAndQuit("The undeletion process was interrupted by plugin.");
-}
-
-$field = [];
-$field['deleted'] = '0';
-$field['deletedby'] = '0';
-$field['deletedon'] = '0';
-
-if (0 < count($children)) {
-    $docs_to_undelete = implode(' ,', $children);
-    $rs = db()->update($field, '[+prefix+]site_content', "id IN({$docs_to_undelete})");
-    if (!$rs) {
-        exit("Something went wrong while trying to set the document's children to undeleted status...");
+// 親がゴミ箱にあれば先祖も一緒に戻すので、その先祖も操作できるかを確かめる
+foreach ($check['ancestors'] as $ancestorId) {
+    if (!manager()->isDocumentInScope($ancestorId)) {
+        disp_access_permission_denied();
     }
 }
-//'undelete' the document.
-$rs = db()->update($field, '[+prefix+]site_content', "id='{$id}'");
-if (!$rs) {
-    exit("Something went wrong while trying to set the document to undeleted status...");
+
+$warning = evo()->doc->restore($id, $check['children'], $check['ancestors']);
+if ($warning !== '') {
+    evo()->webAlertAndQuit($warning);
 }
 
-// invoke OnDocFormUnDelete event
-$params['id'] = $id;
-$params['children'] = $children;
-evo()->invokeEvent("OnDocFormUnDelete", $params);
-
-// empty cache
-$modx->clearCache();
-// finished emptying cache - redirect
-$pid = db()->getValue(db()->select('parent', '[+prefix+]site_content', "id='{$id}'"));
+evo()->clearCache();
 include_once(MODX_CORE_PATH . 'controls/child_document_list_state.class.php');
-if ($pid !== '0') {
-    $header = 'Location: ' . ChildDocumentListState::returnUrl((int) $pid);
+if ($check['parent']) {
+    $header = 'Location: ' . ChildDocumentListState::returnUrl($check['parent']);
 } else {
     $header = "Location: index.php?a=2&refresh=tree";
 }
 header($header);
-
-
-// 削除時刻が同じ（一緒に削除された）子孫の id を返す
-function getChildren($parent, $deltime)
-{
-    $children = [];
-    $rs = db()->select('id', '[+prefix+]site_content',
-        "parent={$parent} AND deleted=1 AND deletedon='{$deltime}'");
-    while ($row = db()->getRow($rs)) {
-        $children[] = $row['id'];
-        // 子の子も対象にする
-        $children = array_merge($children, getChildren($row['id'], $deltime));
-    }
-    return $children;
-}
 
 function disp_access_permission_denied()
 {

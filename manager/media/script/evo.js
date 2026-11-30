@@ -155,6 +155,11 @@
             });
         },
 
+        // イベントの target から selector に合う要素を探す。target が要素でないとき（document へ送られた click など）は null
+        closest: function (event, selector) {
+            return event.target instanceof Element ? event.target.closest(selector) : null;
+        },
+
         post: function (url, data, options) {
             return window.Evo.fetch(url, Object.assign({}, options, { method: 'POST', body: toBody(data) }));
         },

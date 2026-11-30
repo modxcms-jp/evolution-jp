@@ -944,6 +944,23 @@ class ManagerAPI
     }
 
     /**
+     * 次に描く画面で出す警告のダイアログ（EvoDialog。manager/media/script/evo-dialog.js）を積む。
+     * 読ませたい説明に使う（トーストは 3 秒で消える）。出すのは renderNotices()。決まりは assets/docs/manager-notice.md
+     *
+     * @param string $message HTML として出す。値は呼び出し側で hsc() してから渡す
+     * @param string $title 文字として出す
+     */
+    public function noticeDialog(string $message, string $title = ''): void
+    {
+        if ($message === '') {
+            return;
+        }
+        $queue = sessionv('ManagerNoticeQueue', []);
+        $queue[] = ['dialog' => $message, 'title' => $title];
+        sessionv('*ManagerNoticeQueue', $queue);
+    }
+
+    /**
      * 積んだ知らせを出す <script>（無ければ空文字）。出したものはセッションから消す。
      * ページ全体の応答でもシェルの部分の応答でも通る evoRenderPaneFooterExtras()（helpers.php）から呼ぶ
      */
@@ -970,7 +987,13 @@ class ManagerAPI
 
         $calls = [];
         foreach ($queue as $message) {
-            $calls[] = sprintf('EvoNotice.show(%s);', js_literal($message));
+            $calls[] = is_array($message)
+                ? sprintf(
+                    'EvoDialog.alert(%s, %s, null, {icon: "warning"});',
+                    js_literal($message['dialog']),
+                    js_literal($message['title'])
+                )
+                : sprintf('EvoNotice.show(%s);', js_literal($message));
         }
         return "<script type=\"text/javascript\">\n    Evo.ready(function () {\n        "
             . implode("\n        ", $calls)
@@ -1523,7 +1546,7 @@ class ManagerAPI
         if ($parentId === 0) {
             return $this->canUseRootAsParent() ? '' : lang('access_permission_parent_denied');
         }
-        if (!evo()->checkPermissions($parentId) || !$this->isInAllowedParents($parentId)) {
+        if (!$this->isDocumentInScope($parentId)) {
             return lang('access_permission_parent_denied');
         }
         return '';
@@ -2071,6 +2094,53 @@ class ManagerAPI
             sprintf('sc.id=%d AND %s', (int)$docId, $cond)
         );
         return (int)db()->getValue($rs) === 1;
+    }
+
+    /**
+     * 文書グループの権限（checkPermissions()）と許可するリソースの範囲（isInAllowedParents()）で、その文書を操作できるか。
+     * 文書の状態を変える処理（ゴミ箱へ移す・戻す・公開・非公開・完全に削除）が、DocAPI を呼ぶ前に確かめる
+     *
+     * @param int|string $docId
+     * @return bool
+     */
+    public function isDocumentInScope($docId)
+    {
+        $docId = (int)$docId;
+        return evo()->checkPermissions($docId) && $this->isInAllowedParents($docId);
+    }
+
+    /**
+     * isDocumentInScope() を SQL の条件式にしたもの。文書グループ（documentAccessCondition()）と
+     * 許可するリソースの範囲（allowedDocsCondition()）の両方で絞る（前に AND は付けない。絞らないときは空文字）。
+     * 文書を並べる画面（予約の一覧・システム情報の最近の文書など）が、開けない文書を出さないために使う
+     *
+     * @param string $alias site_content の別名（呼ぶ側の固定の文字列。別名が無い問い合わせは空）
+     * @return string
+     * @throws InvalidArgumentException $alias が識別子でないとき
+     */
+    public function documentScopeCondition($alias = 'sc')
+    {
+        $conds = array_filter([
+            $this->documentAccessCondition($alias),
+            $this->allowedDocsCondition($alias),
+        ], 'strlen');
+        return $conds ? '(' . implode(') AND (', $conds) . ')' : '';
+    }
+
+    /**
+     * 文書を公開してよいか（publish_document などの権限は呼ぶ側で確かめる）。
+     * view_unpublished が無い利用者は、自分が公開した文書（publishedby）だけを公開し直せる
+     *
+     * @param int|string $docId
+     * @return bool
+     */
+    public function canPublishDocument($docId)
+    {
+        if (evo()->hasPermission('view_unpublished')) {
+            return true;
+        }
+        $publishedBy = db()->getValue(db()->select('publishedby', '[+prefix+]site_content', 'id=' . (int)$docId));
+        return $publishedBy !== false && $publishedBy !== null && (int)$publishedBy === (int)evo()->getLoginUserID();
     }
 
     /**

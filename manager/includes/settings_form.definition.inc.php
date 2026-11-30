@@ -201,23 +201,34 @@ return [
                         'desc' => lang('charset_message'),
                     ],
                     [
-                        'key' => 'server_offset_time',
+                        'key' => 'site_timezone',
                         'type' => 'select',
-                        'label' => lang('serveroffset_title'),
-                        // 値は秒、表示は時間（-24〜24）
-                        'options' => static function () {
+                        'label' => lang('setting_site_timezone'),
+                        // 地域（「/」の前）ごとの optgroup。UTC は地域が無いのでそのまま並べる
+                        'options' => static function (array $values) {
                             $options = [];
-                            for ($hours = -24; $hours < 25; $hours++) {
-                                $options[(string)($hours * 3600)] = (string)$hours;
+                            $names = DateTimeZone::listIdentifiers();
+                            $current = (string)($values['site_timezone'] ?? '');
+                            if ($current !== '' && !in_array($current, $names, true)) {
+                                $names[] = $current;
+                            }
+                            foreach ($names as $name) {
+                                if (strpos($name, '/') === false) {
+                                    $options[$name] = $name;
+                                    continue;
+                                }
+                                [$region] = explode('/', $name, 2);
+                                $options[$region][$name] = $name;
                             }
                             return $options;
                         },
                         'desc' => static function (array $values) {
-                            return sprintf(
-                                lang('serveroffset_message'),
-                                evo()->mb_strftime('%H:%M:%S', time()),
-                                evo()->mb_strftime('%H:%M:%S', time() + (int)($values['server_offset_time'] ?? 0))
-                            );
+                            $name = (string)($values['site_timezone'] ?? '');
+                            $valid = evo()->isTimezoneName($name);
+                            $now = $valid
+                                ? (new DateTime('now', new DateTimeZone($name)))->format('Y-m-d H:i:s')
+                                : date('Y-m-d H:i:s');
+                            return sprintf(lang('setting_site_timezone_desc'), hsc($now));
                         },
                     ],
                 ],
@@ -577,6 +588,14 @@ return [
                                 ['emailsender' => hsc($values['emailsender'] ?? '')]
                             );
                         },
+                    ],
+                    [
+                        'key' => 'system_log_keep_days',
+                        'type' => 'text',
+                        'size' => 5,
+                        'label' => lang('system_log_keep_days_title'),
+                        'desc' => lang('system_log_keep_days_message'),
+                        'after' => lang('system_log_keep_days_unit'),
                     ],
                 ],
             ],

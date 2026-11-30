@@ -54,9 +54,15 @@ require_once MODX_CORE_PATH . 'db_tables.class.inc.php';
                             sprintf('<a href="#" onclick="viewPHPInfo();return false;">%s</a>', lang('view'))
                         ],
                         [lang('udperms_title'), config('use_udperms') == 1 ? lang('enabled') : lang('disabled')],
-                        [lang('servertime'), date('H:i:s')],
+                        [
+                            lang('servertime'),
+                            evo()->serverTimezone !== null && evo()->isTimezoneName(evo()->serverTimezone)
+                                ? (new DateTime('now', new DateTimeZone(evo()->serverTimezone)))->format('H:i:s')
+                                : date('H:i:s')
+                        ],
                         [lang('localtime'), date('H:i:s')],
-                        [lang('serveroffset'), hsc((config('server_offset_time') / (60 * 60)) . ' h')],
+                        [lang('setting_site_timezone'), hsc(config('site_timezone'))],
+                        [lang('setting_server_timezone_sysinfo'), hsc(evo()->serverTimezone)],
                         [lang('database_name'), hsc(db()->dbname)],
                         [lang('database_server'), hsc(db()->hostname)],
                         [lang('database_version'), hsc(db()->getVersion())],
@@ -186,8 +192,8 @@ require_once MODX_CORE_PATH . 'db_tables.class.inc.php';
                     </thead>
                     <tbody>
                         <?php
-                        // 文書グループによる絞り込み（判定は ManagerAPI::documentAccessCondition()）
-                        $accessCond = manager()->documentAccessCondition('');
+                        // 文書グループと許可するリソースの範囲で絞る（判定は ManagerAPI::documentScopeCondition()）
+                        $accessCond = manager()->documentScopeCondition('');
                         $rs = db()->select(
                             'id, pagetitle, editedby, editedon',
                             evo()->getFullTableName('site_content'),
@@ -220,7 +226,7 @@ require_once MODX_CORE_PATH . 'db_tables.class.inc.php';
                                     $content['id'],
                                     hsc($content['pagetitle']),
                                     hsc($user),
-                                    evo()->toDateFormat($content['editedon'] + config('server_offset_time'))
+                                    evo()->toDateFormat($content['editedon'])
                                 );
                             }
                         }
@@ -314,7 +320,7 @@ require_once MODX_CORE_PATH . 'db_tables.class.inc.php';
                 <?php
                 $html = lang('onlineusers_message') . '<b>' . date(
                     'H:i:s',
-                    time() + config('server_offset_time')
+                    time()
                 ) . '</b>):<br /><br />
 				<table class="grid">
 				<thead>
@@ -360,7 +366,7 @@ require_once MODX_CORE_PATH . 'db_tables.class.inc.php';
                             hsc($activeusers['ip']),
                             date(
                                 'H:i:s',
-                                $activeusers['lasthit'] + config('server_offset_time')
+                                $activeusers['lasthit']
                             ),
                             $currentaction,
                             $activeusers['action']

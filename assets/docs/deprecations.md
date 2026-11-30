@@ -17,15 +17,18 @@
 | --- | --- | --- | --- |
 | `Document` クラス（`manager/includes/extenders/ex_documentapi.php`） | 1.3 | 1.4 | `evo()->doc`（`loadExtension('DocAPI')` の DocAPI） |
 | DocAPI の `canMoveDoc()`・`canCopyDoc()`・`canDeleteDoc()`・`canCreateDoc()`・`canEditDoc()`（`evo()->doc`） | 1.4 | 1.5 | `manager()->can('document.move')` など（`permissions.md` の操作の表） |
+| DocAPI の `delete()`（`evo()->doc`） | 1.4 | 1.5 | `evo()->doc->trashCheck()` と `trash()` |
+| TopicPath の `&stopIDs`（`&stopIds` の旧表記） | 1.3.1J | 未定 | `&stopIds` |
 | グローバル設定 `server_protocol`（画面の「サーバータイプ」。`[(server_protocol)]`・`config('server_protocol')`） | なし（警告なしで 1.3 で廃止） | 1.3 | `[(site_url)]`（常に https にするなら `fixed_site_url` を `https://` で書く。`site-url.md`） |
+| グローバル設定 `server_offset_time`（画面の「サーバーオフセットタイム」。`[(server_offset_time)]`・`config('server_offset_time')`） | なし（警告なしで 1.4 で廃止） | 1.4 | `site_timezone`（「サイトのタイムゾーン」。下の「1.4 で消した・変えたもの」） |
 
 ### Document クラス
 
 `new Document($id)` は本体から使われていない。`Document` クラスはパーサーの起動時に読み込まれるので、`loadExtension('documentapi')` を呼ばなくても使える。警告は `Document::__construct()` と静的メソッド（`documentExist()`・`chPublish()`・`chDelete()`・`erase()`）の先頭で残すため、`Document` を使ったときだけ出る（`loadExtension('documentapi')` を呼ぶだけでは出ない）。動き（`Document` の中身と戻り値）は 1.4 まで変えない。
 
-1 件の文書を作る・更新する・削除するときは、DocAPI の `create()`・`update()`・`delete()`・`saveTV()` を使う（#1085）。
+1 件の文書を作る・更新するときは DocAPI の `create()`・`update()`・`saveTV()`、ゴミ箱へ移す・戻す・公開・非公開は `trashCheck()`・`trash()`・`restoreCheck()`・`restore()`・`publish()`・`unpublish()` を使う（#1085・#1914）。
 
-- `create()`・`update()` は最後にキャッシュを消す（`evo()->clearCache()`）が、`delete()` は消さない。`delete()` は文書を削除済み・非公開にして（ごみ箱に入れる）値を返さないので、呼んだあとでサイトの表示に反映するには `evo()->clearCache()` を呼ぶ。
+- `create()`・`update()`・`publish()`・`unpublish()` はキャッシュを消す（`evo()->clearCache()`）が、`trash()`・`restore()` は消さない。呼んだあとでサイトの表示に反映するには `evo()->clearCache()` を呼ぶ。
 - `saveTV()` もキャッシュを消さない。複数の TV を続けて保存したあとに、まとめて `evo()->clearCache()` を呼ぶ。
 
 ### DocAPI の can*Doc()
@@ -42,6 +45,18 @@
 | `evo()->doc->canCreateDoc()` | `manager()->can('document.create')`（親を決めて開くなら `manager()->canCreateDocumentUnder($parentId)`） |
 | `evo()->doc->canEditDoc()` | `manager()->can('document.edit')` |
 
+### DocAPI の delete()
+
+文書の状態を変える操作（ゴミ箱へ移す・戻す・公開・非公開）を DocAPI のメソッドにまとめた（#1914）。`delete()` は本体から使われていない。1.4 では、中身を `trashCheck()`・`trash()` に任せ、呼ぶと警告を残す。
+
+動きが変わる。前の `delete()` はその文書だけを、子孫を見ずに削除済み・非公開にして公開日・公開終了日も消し、イベントを出さなかった。今は管理画面の削除と同じく、子孫も一緒にゴミ箱へ移し、`OnBeforeDocFormDelete`・`OnDocFormDelete` を出す。公開の状態と日付は変えない。文書が無い・すでにゴミ箱にある・設定で使っているページ・リンクされている文書・子孫にそれらのページがあるときは移さずに `false` を返し、システムログに理由を残す（前は値を返さなかった）。
+
+置き換え: `$check = evo()->doc->trashCheck($id); if ($check['warning'] === '') { evo()->doc->trash($id, $check['children']); evo()->clearCache(); }`。利用者の権限は見ないので、管理画面から呼ぶなら先に `manager()->isDocumentInScope($id)` などを確かめる。
+
+### TopicPath の &stopIDs
+
+TopicPath 2.0.4（2023-12）で引数の名前を `&stopIds` に変えたあと、旧表記の `&stopIDs` はエラーも出さずに無視されていた。2.3.1 で旧表記も受け付け、使うと警告を残す。両方を書いたときは `&stopIds` を使う。#1964
+
 ### server_protocol
 
 画面の項目・初期値・言語キーを 1.3 で消した。警告は残さない。1.3 の時点で、本体にこの値を読む処理は無く、https かどうかは接続ごとに判定する。
@@ -49,6 +64,25 @@
 `server_protocol` の行があるのは、グローバル設定を保存したことがあるサイトだけ。その行は消さずに残すので、`[(server_protocol)]` は今の値のまま出る。新しいサイトや、一度も保存していないサイトは行が無く、`[(server_protocol)]` は空になる（`config('server_protocol')` は null）。
 
 `[(server_protocol)]` を読んでいるときは `[(site_url)]` に書き換える。サイトの URL を常に https にしたいときは `fixed_site_url` を `https://` で書く（リバースプロキシが https を伝えない環境など）。
+
+## 1.4 で消した・変えたもの
+
+非推奨の期間を置かずに、1.4 で消した・動きを変えたもの。「警告」が「なし」のものは、使われても記録を残さない。
+
+### server_offset_time
+
+グローバル設定 `server_offset_time`（画面の「サーバーオフセットタイム」）を消した。警告: なし。代わりは `site_timezone`（「サイトのタイムゾーン」。既定 `Asia/Tokyo`。PHP の時間帯として使う）。
+
+アップデートのマイグレーション（`20261129_212445_move_server_offset_to_site_timezone`）が、時差から時間帯を決めて `site_timezone` に保存し、`server_offset_time` の行を消す。決め方は、PHP の時間帯のずれと時差の和が +9 時間なら `Asia/Tokyo`、0 なら `UTC`、それ以外は `Etc/GMT±N`（`Etc/GMT-14` から `Etc/GMT+12` まで。時差を ±24 時間まで選べたので、表せない範囲ではアップデートが止まる）。時差が 0 のときは、PHP の時間帯（`extra.config.php` など）が `Asia/Tokyo` 以外ならその名前を保存する。`server_offset_time` の行が無いサイト（グローバル設定を一度も保存していないサイト）は移し替えない。`extra.config.php` などで `Asia/Tokyo` 以外の時間帯にしていたなら、アップデートのあとにグローバル設定の「サイトのタイムゾーン」で選び直す。地域の名前（`Asia/Seoul` など）が要るときは、設定画面で選び直す。
+
+- 行が無くなるので `[(server_offset_time)]` は空、`config('server_offset_time')` は null。`time() + config('server_offset_time')` のような足し算は 0 を足すだけで、時間帯の側でサイトの時刻になるので、そのままで正しい時刻になる。拡張で時差を足していたなら外してよい
+- 時差のあったサイトで、`[*pub_date:date*]` などの修飾子、日付の TV、Ditto の RSS の日時が、正しいサイトの時刻で出る。`[*createdon*]` など修飾子なしの表示と Ditto の一覧の日付は今と同じ。時差 0 のサイトは何も変わらない
+- 下書きの中身（`site_revision.content` にシリアライズした `pub_date`・`unpub_date` とチェックサム）も、同じく時差を引く。採用・復元で `site_content` に書き戻されるため
+- アップデートが途中で止まっても、やり直すと続きから進む（二重に引かない）
+- 戻せない値: 保存のたびにずれた予約の日時と、過去に予約公開した文書の公開日時（`publishedon`）
+- `install/tpl/config.inc.tpl` の `date_default_timezone_set('Asia/Tokyo')` を外した（アップデーターが `config.inc.php` を書き直すので、既存のサイトからも消える）。`extra.config.php` でタイムゾーンを設定していたサイトは、移し替えのときの値が `site_timezone` に入り、以後は設定が優先する
+
+PR・Issue: #1852
 
 ## 1.3 で消した・変えたもの
 

@@ -111,3 +111,8 @@ user・profile の描き方（グローバル設定との違い）:
 - 設定値の取得は `config('setting_name', $default)`（`evo()->config()` と同じ）を正とする。`default.config.php` にあるキーは読み込み時に既定値で補われるので `null` にならない。第 2 引数の既定値が効くのは、`default.config.php` にも無いキーだけ（無ければ `null`）。`evo()->getConfig()` は既定値が `''` の別の読み方で、同じ値を返す
 - 管理画面では、設定値を `extract()` でグローバル変数にしない。`global $site_url`・`$GLOBALS['manager_theme']`・`$modx->event->getGlobalVariable('…')` では読めない。ユーザーごとの設定は重ねた後の値が返る
 - プラグイン・モジュールも `evo()->config('キー')` で読む。消した `settings.inc.php`・`user_settings.inc.php` は include しない。同梱のプラグイン・モジュール（TinyMCE 7 を含む）で、これらの変数に頼るものが無いことは確かめてある
+
+## 日時の扱い
+
+- DB に保存する日時と、日時の比較は、本当の時刻（UNIX 時間）で行う。表示と入力だけ、`site_timezone`（グローバル設定の「サイトのタイムゾーン」）のタイムゾーンで、PHP が変換する
+- 時差を足し引きするコードを書かない（旧 `server_offset_time` は廃止。`deprecations.md`）

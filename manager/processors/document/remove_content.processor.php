@@ -30,7 +30,7 @@ if ($single) {
     }
     // 権限は、リソースの状態（有無・ゴミ箱にあるか・子孫）を知らせる前に確かめる。
     // 許可するリソースの範囲は対象だけを見る（子孫は対象の下にある）
-    if (!evo()->checkPermissions($id) || !manager()->isInAllowedParents($id)) {
+    if (!manager()->isDocumentInScope($id)) {
         $stop(3, lang('access_permission_denied'));
     }
     $check = evo()->doc->purgeCheck($id);
@@ -52,7 +52,7 @@ if ($single) {
     $ids = evo()->doc->trashedIds();
     // 1 件でも通らなければ、何も消さずに全体を止める
     foreach ($ids as $docid) {
-        if (!evo()->checkPermissions($docid) || !manager()->isInAllowedParents($docid)) {
+        if (!manager()->isDocumentInScope($docid)) {
             $stop(3, lang('access_permission_denied'));
         }
     }

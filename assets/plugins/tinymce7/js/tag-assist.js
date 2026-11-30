@@ -2,6 +2,8 @@
  * TinyMCE 7 の本文で、タグ（{{chunk}}・[[snippet]]・[*field*]・[(setting)]）を書くのを助ける（管理画面だけ）。
  * - 補完: 書き始め（{{ など）を打つと名前の候補を出し、選ぶと閉じ記号まで入れる
  * - 色付け: 本文の中のタグに種類ごとの地の色を付け、無い名前・無効のチャンクは別の見せ方にする
+ * - 閉じていない開き: 閉じ記号と組にならない開きの記号（{{ [[ [* [(）に、黄色の波線を付ける
+ *   （本体は組にならない開きを文字として残し、後ろのタグを展開する。書き忘れに気づけるようにする）
  * 名前は tag-names.php から取る（同じ画面のエディターで分け合う。nameStoreFor）。取れなかったときは照らさない。
  * editor-setup.js が window.mceModxTagAssist(editor) を呼ぶ。
  */
@@ -37,10 +39,11 @@
     field: 'background-color:rgba(22, 163, 74, 0.16);color:#166534;',
     setting: 'background-color:rgba(147, 51, 234, 0.14);color:#6b21a8;',
     unknown: 'background-color:rgba(220, 38, 38, 0.14);color:#b91c1c;text-decoration:underline wavy #dc2626;',
-    disabled: 'background-color:rgba(107, 114, 128, 0.16);color:#6b7280;text-decoration:line-through;'
+    disabled: 'background-color:rgba(107, 114, 128, 0.16);color:#6b7280;text-decoration:line-through;',
+    unclosed: 'background-color:rgba(234, 179, 8, 0.3);color:#854d0e;text-decoration:underline wavy #ca8a04;'
   };
-  // 無い名前・無効の見せ方は、種類の色より上に重ねる
-  const STATE_HIGHLIGHTS = ['unknown', 'disabled'];
+  // 無い名前・無効・閉じていない開きの見せ方は、種類の色より上に重ねる
+  const STATE_HIGHLIGHTS = ['unknown', 'disabled', 'unclosed'];
   // 本体が名前の表とは別に値を置くリソース変数（mergeDocumentContent）
   const BUILTIN_FIELDS = ['phx', 'dummy'];
 
@@ -355,6 +358,86 @@
     return item.disabled ? 'disabled' : null;
   }
 
+  // 本体（_getTagsFromContent）と同じ組み方で、組にならない開きの位置を返す。
+  // 閉じ記号ごとに直前の未対の開きと組にし（スタック）、空のスタックで来た閉じは無視する。
+  // 本体は本文を 1 つの文字列として読むので、要素をまたいで組になる（{{<b>x</b>}}）。ここでも文字列は本文の
+  // テキストノードをつないだものを渡す。
+  // チャンクは、本文に「{{ 」（直後が空白）があるとき、本体が先に文字に戻す「{{ 」と「 }}」（直前が空白）を記号として数えない
+  // （mergeChunkContent）。
+  // \{\{ のようにバックスラッシュで書いた記号は、{{ という並びにならないので数えられない
+  function unpairedOpens(text, kind) {
+    const open = [];
+    const spaced = kind.key === 'chunk' && text.indexOf('{{ ') !== -1;
+    let pos = 0;
+    while (pos < text.length) {
+      if (text.startsWith(kind.open, pos)) {
+        if (!(spaced && text.charAt(pos + kind.open.length) === ' ')) {
+          open.push(pos);
+        }
+        pos += kind.open.length;
+      } else if (text.startsWith(kind.close, pos)) {
+        if (!(spaced && pos > 0 && text.charAt(pos - 1) === ' ')) {
+          open.pop();
+        }
+        pos += kind.close.length;
+      } else {
+        pos++;
+      }
+    }
+    return open;
+  }
+
+  // つないだ文字列の offset 番目を、(テキストノード, node 内の offset) に戻す。starts は各ノードの始まりの位置
+  function locate(nodes, starts, offset, isEnd) {
+    let low = 0;
+    let high = nodes.length - 1;
+    while (low < high) {
+      const mid = (low + high + 1) >> 1;
+      if (starts[mid] <= offset) {
+        low = mid;
+      } else {
+        high = mid - 1;
+      }
+    }
+    // 終わりがノードの境目に当たるときは、前のノードの終わりに置く
+    if (isEnd && low > 0 && starts[low] === offset) {
+      low--;
+    }
+    return {node: nodes[low], offset: offset - starts[low]};
+  }
+
+  function unclosedRanges(doc, nodes) {
+    if (!nodes.length) {
+      return [];
+    }
+    const starts = [];
+    let text = '';
+    nodes.forEach(function (node, index) {
+      // 要素の境目（{<b>{</b> や段落ごとの }）に、記号にならない文字を 1 文字挟む。
+      // 本体は {{<b>x</b>}} を組にするが、{ と { を並べて {{ とは読まない
+      if (index > 0 && nodes[index - 1].nextSibling !== node) {
+        text += '\u0000';
+      }
+      starts.push(text.length);
+      text += node.nodeValue;
+    });
+    const ranges = [];
+    TAG_KINDS.forEach(function (kind) {
+      if (text.indexOf(kind.open) === -1) {
+        return;
+      }
+      unpairedOpens(text, kind).forEach(function (pos) {
+        const from = locate(nodes, starts, pos, false);
+        const to = locate(nodes, starts, pos + kind.open.length, true);
+        const range = doc.createRange();
+        range.setStart(from.node, from.offset);
+        range.setEnd(to.node, to.offset);
+        ranges.push(range);
+      });
+    });
+    return ranges;
+  }
+
   // CSS Custom Highlight API で範囲に色を付けるだけなので、本文の HTML は変えない（保存する内容に要素が増えない）。
   // 使えないブラウザーでは色を付けない
   function bindHighlight(editor, store) {
@@ -374,8 +457,10 @@
         ranges[name] = [];
       });
       const walker = doc.createTreeWalker(body, win.NodeFilter.SHOW_TEXT);
+      const textNodes = [];
       let node = walker.nextNode();
       while (node) {
+        textNodes.push(node);
         const text = node.nodeValue;
         if (text.indexOf('{{') !== -1 || text.indexOf('[') !== -1) {
           TAG_PATTERNS.forEach(function (tag) {
@@ -396,6 +481,7 @@
         }
         node = walker.nextNode();
       }
+      ranges.unclosed = unclosedRanges(doc, textNodes);
       names.forEach(function (name) {
         const highlight = new win.Highlight(...ranges[name]);
         highlight.priority = STATE_HIGHLIGHTS.indexOf(name) !== -1 ? 1 : 0;
