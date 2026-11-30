@@ -399,6 +399,19 @@ function get_alias_path($id)
 }
 
 /**
+ * エイリアス欄の後ろに出す文字。makeUrl() と同じ規則（evo()->friendlyUrlSuffix()）で、
+ * 別名に「.」が無いとき（plain）とあるとき（dot）の 2 つを返す。入力に合わせて change_url_suffix() が選ぶ
+ */
+function alias_url_suffixes($id)
+{
+    $isFolder = (bool)doc('isfolder');
+    return [
+        'plain' => evo()->friendlyUrlSuffix($id, '', $isFolder),
+        'dot' => evo()->friendlyUrlSuffix($id, '.', $isFolder),
+    ];
+}
+
+/**
  * 日付の欄を空にするボタン。押したときの動きは datepicker.js（data-clear-date で欄の id を受け取る）
  */
 function clearDateButton($target, $disabled = false)
@@ -731,7 +744,9 @@ function getJScripts($docid)
     $ph['style_tree_folder'] = style('tree_folder');
     $ph['style_icons_set_parent'] = style('icons_set_parent');
     $ph['action'] = manager()->action;
-    $ph['suffix'] = js_literal(config('friendly_url_suffix'));
+    $suffixes = alias_url_suffixes($docid);
+    $ph['suffix'] = js_literal($suffixes['plain']);
+    $ph['suffix_dot'] = js_literal($suffixes['dot']);
 
     return parseText(
         file_get_contents(MODX_MANAGER_PATH . 'media/style/common/jscripts.tpl'),
