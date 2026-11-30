@@ -345,6 +345,18 @@ class MODIFIERS
         return $cmd;
     }
 
+    /**
+     * ファイル系の修飾子が読むファイル（$isDir ならフォルダー）の実パス。読めない・許さない場所なら false。
+     * サイトのルートの下（evo()->resolveSitePath() の決まり）に加え、メディアの置き場（rb_base_dir）の実体の下も読む。
+     * content/ をシンボリックリンクでサイトの外へ出した構成のため（assets/docs/file-storage.md）。
+     * rb_base_dir は利用者ごとの設定で変えられるので、システム設定の値だけを使う。@FILE・@INCLUDE はここを通らない
+     */
+    private function resolveFilePath($value, $isDir = false)
+    {
+        $mediaRoot = str_replace('[(base_path)]', MODX_BASE_PATH, (string)evo()->systemConfig('rb_base_dir', ''));
+        return evo()->resolveSitePath($value, $isDir, $mediaRoot);
+    }
+
     public function snippet_exists($cmd)
     {
         global $modx;
@@ -709,9 +721,9 @@ class MODIFIERS
                     exit('Can not read core path');
                 }
                 // サイトの中のパスだけを見る（ファイルブラウザが返す URL エンコードした値も探せる）
-                $real = $cmd === 'is_dir' ? false : evo()->resolveSitePath($path);
+                $real = $cmd === 'is_dir' ? false : $this->resolveFilePath($path);
                 if ($real === false && $cmd !== 'is_file') {
-                    $real = evo()->resolveSitePath($path, true);
+                    $real = $this->resolveFilePath($path, true);
                 }
                 $this->condition[] = (int)($real !== false && $cmd($real) !== false);
                 break;
@@ -721,7 +733,7 @@ class MODIFIERS
                 } else {
                     $path = $opt;
                 }
-                $path = evo()->resolveSitePath($path);
+                $path = $this->resolveFilePath($path);
                 if ($path === false) {
                     $this->condition[] = '0';
                     break;
@@ -1295,7 +1307,7 @@ class MODIFIERS
             // File system
             case 'getimageinfo':
             case 'imageinfo':
-                $path = evo()->resolveSitePath($value);
+                $path = $this->resolveFilePath($value);
                 if ($path === false) {
                     return '';
                 }
@@ -1343,7 +1355,7 @@ class MODIFIERS
 
             case 'file_get_contents':
             case 'readfile':
-                $path = evo()->resolveSitePath($value);
+                $path = $this->resolveFilePath($value);
                 if ($path === false) {
                     // ファイルでない値はそのまま返す。サイトの外・管理画面の下などのファイルは読まない
                     return is_file($value) ? '' : $value;
@@ -1371,7 +1383,7 @@ class MODIFIERS
                     $filename = $opt . '/' . trim($filename, '/');
                 }
 
-                $filename = evo()->resolveSitePath($filename);
+                $filename = $this->resolveFilePath($filename);
                 if ($filename !== false) {
                     clearstatcache();
                     return filesize($filename);
