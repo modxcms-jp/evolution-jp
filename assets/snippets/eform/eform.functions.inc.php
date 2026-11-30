@@ -952,13 +952,21 @@ function eFormParseTemplate($tpl, $isDebug = false)
                 if (($fieldType == 'checkbox' || $fieldType == 'radio') && !isset($tagAttributes['value'])) {
                     $tagAttributes['value'] = '"on"';
                 }
+                // hidden の値は、出力する値と改ざんの検査に使う値を、ここで決めた 1 つの値にそろえる
+                if ($fieldType == 'hidden' && isset($tagAttributes['value'])) {
+                    $quote = $tagAttributes['value'][0];
+                    $tagAttributes['value'] = $quote . efResolveHiddenValue(stripTagQuotes($tagAttributes['value'])) . $quote;
+                }
                 $newTag = buildTagPlaceholder($type, $tagAttributes, $name);
                 if ($formats[$name] && empty($formats[$name][2])) $formats[$name][2] = ($fieldType == 'text') ? "string" : $fieldType;
                 // hidden・チェックボックス・ラジオの検証値は自動で決める
                 if ($fieldType == 'hidden') {
                     if (!$isDebug) $formats[$name][1] = "[undefined]"; //do not want to disclose hidden field names
                     if (!isset($formats[$name][4])) $formats[$name][4] = $_lang['ef_tamper_attempt'];
-                    if (!isset($formats[$name][5])) $formats[$name][5] = "#VALUE " . stripTagQuotes($tagAttributes['value'] ?? '');
+                    // ブラウザが送るのは文字参照を戻した値なので、検査の値も戻しておく
+                    if (!isset($formats[$name][5])) {
+                        $formats[$name][5] = '#VALUE ' . html_entity_decode(stripTagQuotes($tagAttributes['value'] ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                    }
                 } elseif ($fieldType == 'checkbox' || $fieldType == 'radio') {
                     // 利用者が eform 属性にルールを書いた項目は、ルールもメッセージもそのまま使う
                     $choice = str_replace(',', '&#44;', stripTagQuotes($tagAttributes['value'] ?? ''));
@@ -987,6 +995,31 @@ function eFormParseTemplate($tpl, $isDebug = false)
     }
     if ($isDebug > 2) $debugText .= "<strong>Parsed template</strong><p style=\"border:1px solid black;padding:2px;\">" . str_replace("\n", '<br />', str_replace('+', '&#043;', htmlspecialchars($tpl))) . "</p><hr>";
     return $tpl;
+}
+
+/**
+ * hidden 欄の値。ページの出力で置き換わるタグ（[*…*]・[(…)]・{{…}}）を、ここで先に置き換える。
+ * 置き換えた値をフォームに出力し、改ざんの検査（#VALUE）にも使う。
+ * [+…+] は eForm 自身が formMerge で入れる値なので、ここでは置き換えない
+ */
+function efResolveHiddenValue($value)
+{
+    for ($i = 0; $i < evo()->maxParserPasses; $i++) {
+        $before = $value;
+        if (strpos($value, '[*') !== false) {
+            $value = evo()->mergeDocumentContent($value);
+        }
+        if (strpos($value, '[(') !== false) {
+            $value = evo()->mergeSettingsContent($value);
+        }
+        if (strpos($value, '{{') !== false) {
+            $value = evo()->mergeChunkContent($value);
+        }
+        if ($value === $before) {
+            break;
+        }
+    }
+    return $value;
 }
 
 function stripTagQuotes($value)
