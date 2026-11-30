@@ -1801,25 +1801,22 @@ class DocumentParser
                 $this->cacheRefreshTime = 0;
             }
         }
-        $timeNow = $this->server('REQUEST_TIME', 0);
+        $timeNow = (int)$this->server('REQUEST_TIME', 0);
 
         if ($timeNow < $this->cacheRefreshTime || $this->cacheRefreshTime == 0) {
             return;
         }
+
+        require_once MODX_CORE_PATH . 'publish_schedule.class.inc.php';
+        $publishWhere = sprintf('%s AND pub_date<=%d', EvoPublishSchedule::publishWhere($timeNow), $timeNow);
+        $unpublishWhere = sprintf('%s AND unpub_date<=%d', EvoPublishSchedule::unpublishWhere(), $timeNow);
 
         // 時刻が来た下書きの予約を反映する。OnDocPublished は、実際に反映した文書にだけ出す
         $draft_ids = $this->updateDraft();
 
         // now, check for documents that need publishing
         $pub_ids = [];
-        $rs = db()->select(
-            'id',
-            '[+prefix+]site_content',
-            sprintf(
-                'published=0 AND pub_date!=0 AND pub_date<=%s AND (unpub_date=0 OR pub_date<=unpub_date)',
-                $timeNow
-            )
-        );
+        $rs = db()->select('id', '[+prefix+]site_content', $publishWhere);
         while ($row = db()->getRow($rs)) {
             $pub_ids[] = $row['id'];
         }
@@ -1833,14 +1830,7 @@ class DocumentParser
 
         // now, check for documents that need un-publishing
         $unpub_ids = [];
-        $rs = db()->select(
-            'id',
-            '[+prefix+]site_content',
-            sprintf(
-                'published=1 AND unpub_date!=0 AND unpub_date<=%s AND (pub_date=0 OR pub_date<=unpub_date)',
-                $timeNow
-            )
-        );
+        $rs = db()->select('id', '[+prefix+]site_content', $unpublishWhere);
         while ($row = db()->getRow($rs)) {
             $unpub_ids[] = $row['id'];
         }
@@ -1853,24 +1843,10 @@ class DocumentParser
         }
 
         // now, check for chunks that need publishing
-        db()->update(
-            'published=1',
-            '[+prefix+]site_htmlsnippets',
-            sprintf(
-                'published=0 AND pub_date!=0 AND pub_date<=%s AND (unpub_date=0 OR pub_date<=unpub_date)',
-                $timeNow
-            )
-        );
+        db()->update('published=1', '[+prefix+]site_htmlsnippets', $publishWhere);
 
         // now, check for chunks that need un-publishing
-        db()->update(
-            'published=0',
-            '[+prefix+]site_htmlsnippets',
-            sprintf(
-                'published=1 AND unpub_date!=0 AND unpub_date<=%s AND (pub_date=0 OR pub_date<=unpub_date)',
-                $timeNow
-            )
-        );
+        db()->update('published=0', '[+prefix+]site_htmlsnippets', $unpublishWhere);
 
         // 時刻の来た予約は反映したので、このあとの作り直しで引き継がせない（反映できない下書きで作り直しを繰り返さない）
         $this->cacheRefreshTime = 0;

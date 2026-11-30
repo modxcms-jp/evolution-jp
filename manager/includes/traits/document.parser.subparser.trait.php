@@ -3106,12 +3106,13 @@ trait DocumentParserSubParserTrait
     {
         global $modx;
 
-        $now = serverv('REQUEST_TIME', 0);
+        $now = (int)serverv('REQUEST_TIME', 0);
 
+        require_once MODX_CORE_PATH . 'publish_schedule.class.inc.php';
         $rs = db()->select(
             '*',
             '[+prefix+]site_revision',
-            sprintf("pub_date!=0 AND pub_date<=%s AND status='standby' AND element='resource'", $now)
+            sprintf('%s AND pub_date<=%d', EvoPublishSchedule::draftWhere(), $now)
         );
 
         if (!db()->count($rs)) {
