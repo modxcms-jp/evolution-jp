@@ -16,6 +16,7 @@
 | 機能 | 非推奨にした版 | 消す版 | 代わり |
 | --- | --- | --- | --- |
 | `Document` クラス（`manager/includes/extenders/ex_documentapi.php`） | 1.3 | 1.4 | `evo()->doc`（`loadExtension('DocAPI')` の DocAPI） |
+| TopicPath の `&stopIDs`（`&stopIds` の旧表記） | 1.3.1J | 未定 | `&stopIds` |
 | グローバル設定 `server_protocol`（画面の「サーバータイプ」。`[(server_protocol)]`・`config('server_protocol')`） | なし（警告なしで 1.3 で廃止） | 1.3 | `[(site_url)]`（常に https にするなら `fixed_site_url` を `https://` で書く。`site-url.md`） |
 | グローバル設定 `server_offset_time`（画面の「サーバーオフセットタイム」。`[(server_offset_time)]`・`config('server_offset_time')`） | なし（警告なしで 1.3.1J で廃止） | 1.3.1J | `site_timezone`（「サイトのタイムゾーン」。下の「1.3.1J で消した・変えたもの」） |
 
@@ -27,6 +28,10 @@
 
 - `create()`・`update()` は最後にキャッシュを消す（`evo()->clearCache()`）が、`delete()` は消さない。`delete()` は文書を削除済み・非公開にして（ごみ箱に入れる）値を返さないので、呼んだあとでサイトの表示に反映するには `evo()->clearCache()` を呼ぶ。
 - `saveTV()` もキャッシュを消さない。複数の TV を続けて保存したあとに、まとめて `evo()->clearCache()` を呼ぶ。
+
+### TopicPath の &stopIDs
+
+TopicPath 2.0.4（2023-12）で引数の名前を `&stopIds` に変えたあと、旧表記の `&stopIDs` はエラーも出さずに無視されていた。2.3.1 で旧表記も受け付け、使うと警告を残す。両方を書いたときは `&stopIds` を使う。#1964
 
 ### server_protocol
 
