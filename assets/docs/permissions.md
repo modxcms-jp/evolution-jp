@@ -196,6 +196,7 @@
 | `canAccessTmplvar($tmplvarId)` | 1 つの TV を扱えるか |
 | `canOpenDocumentEditor($docId)` | 文書の編集画面（a=27）を開けるか。許可するリソースの範囲（`isInAllowedParents()`）・`view_document` の権限・文書グループ（`canAccessDocument()`）の順に見る。QuickManager のボタンの表示と TV の保存が使う。開けない理由を返す `documentEditorDenial($docId)`（`invalid_id`・`out_of_range`・`no_permission`・`document_group` のどれか、開けるなら空文字）が正で、編集画面の入口（a=27・131・132。理由ごとにエラーの出し方を変える）も同じ判定を使う |
 | `isDocumentInScope($docId)` | 文書グループの権限（`checkPermissions()`）と許可するリソースの範囲（`isInAllowedParents()`）で、その文書を操作できるか。文書の状態を変える処理（ゴミ箱へ移す・戻す・公開・非公開・完全に削除。a=6・63・61・62・121・64）が、DocAPI を呼ぶ前に確かめる（DocAPI の `trash()`・`restore()`・`publish()`・`unpublish()`・`purge()` は利用者の権限を見ない） |
+| `documentScopeCondition($alias)` | `isDocumentInScope()` を SQL の条件式にしたもの（`documentAccessCondition()` と `allowedDocsCondition()` を AND でつなぐ。前に `AND` を付けない。絞らないなら空文字）。文書を並べる画面が、開けない文書を出さないために使う（予約の一覧 `manager/actions/report/site_schedule.static.php`・システム情報の最近の文書 `sysinfo.static.php`） |
 | `canPublishDocument($docId)` | 文書を公開してよいか。`view_unpublished` が無い利用者は、自分が公開した文書（`publishedby`）だけ。公開の処理（a=61・121）が使う |
 | `can($operation)` | 操作から必要なロールの権限を表（`OPERATION_PERMISSIONS`）から引いて判定する。文書の操作の入口・エレメントの管理・ロールとユーザーの管理の入口・テンプレートと TV の複製などが使う（前の節。知らない操作は `InvalidArgumentException`） |
 | `canCreateDocumentUnder($parentId)` | 親の下に新規作成の画面を開けるか。新規作成の権限（`can('document.create')`）・範囲・親の文書グループを見る。ルート（親が 0 以下）は `canUseRootAsParent()`。メニュー・ダッシュボード・ツリー・文書一覧・QuickManager（追加ボタンとカスタムの「new」ボタン）が使う |

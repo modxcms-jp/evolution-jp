@@ -2110,6 +2110,24 @@ class ManagerAPI
     }
 
     /**
+     * isDocumentInScope() を SQL の条件式にしたもの。文書グループ（documentAccessCondition()）と
+     * 許可するリソースの範囲（allowedDocsCondition()）の両方で絞る（前に AND は付けない。絞らないときは空文字）。
+     * 文書を並べる画面（予約の一覧・システム情報の最近の文書など）が、開けない文書を出さないために使う
+     *
+     * @param string $alias site_content の別名（呼ぶ側の固定の文字列。別名が無い問い合わせは空）
+     * @return string
+     * @throws InvalidArgumentException $alias が識別子でないとき
+     */
+    public function documentScopeCondition($alias = 'sc')
+    {
+        $conds = array_filter([
+            $this->documentAccessCondition($alias),
+            $this->allowedDocsCondition($alias),
+        ], 'strlen');
+        return $conds ? '(' . implode(') AND (', $conds) . ')' : '';
+    }
+
+    /**
      * 文書を公開してよいか（publish_document などの権限は呼ぶ側で確かめる）。
      * view_unpublished が無い利用者は、自分が公開した文書（publishedby）だけを公開し直せる
      *
