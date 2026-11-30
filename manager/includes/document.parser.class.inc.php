@@ -2869,8 +2869,6 @@ class DocumentParser
         $resolvedLevel = $this->resolveErrorReportingLevel($errorReporting);
         $contextState = $this->enterErrorContext('Plugin', $this->event->activePlugin ?? '', $resolvedLevel);
 
-        error_clear_last();
-
         ob_start();
         try {
             $return = eval($pluginCode);
@@ -2881,7 +2879,7 @@ class DocumentParser
         }
 
         $echo = ob_get_clean();
-        $lastError = error_get_last();
+        $lastError = $this->lastElementError();
 
         if ($this->shouldProcessBufferedError($resolvedLevel['level'], $echo, $lastError)) {
             $this->processBufferedError('Plugin', $lastError, $echo);
@@ -2895,12 +2893,15 @@ class DocumentParser
         return (($echo === false) ? '' : $echo) . ($return ?? '');
     }
 
+    /**
+     * スニペットのコードを評価する。今のスニペットの名前・コード（currentSnippet・currentSnippetCall・currentSnippetCode）は、
+     * 呼び出し側が enterSnippet() で設定し、leaveSnippet() で戻す。
+     * ローカル変数は評価するコードから見えるので、ここには変数を増やさない
+     */
     public function evalSnippet($phpcode, $params, $errorReporting = EvoErrorReporting::INHERIT)
     {
-        $this->currentSnippetCode = $phpcode;
         $phpcode = trim($phpcode);
         if (empty($phpcode)) {
-            $this->currentSnippetCode = '';
             return '';
         }
 
@@ -2928,8 +2929,6 @@ class DocumentParser
         $resolvedLevel = $this->resolveErrorReportingLevel($errorReporting);
         $contextState = $this->enterErrorContext('Snippet', $this->currentSnippet ?? '', $resolvedLevel);
 
-        error_clear_last();
-
         ob_start();
         try {
             if (strpos($phpcode, ';') !== false || strpos(trim($phpcode), "\n") !== false) {
@@ -2944,7 +2943,7 @@ class DocumentParser
         }
 
         $echo = ob_get_clean();
-        $lastError = error_get_last();
+        $lastError = $this->lastElementError();
 
         if ($this->shouldProcessBufferedError($resolvedLevel['level'], $echo, $lastError)) {
             $this->processBufferedError('Snippet', $lastError, $echo);
@@ -2957,9 +2956,6 @@ class DocumentParser
             $this->addLogEntry($this->currentSnippetCall, $fstart);
         }
 
-        $this->currentSnippetCall = '';
-        $this->currentSnippet = '';
-
         error_clear_last();
 
         if (is_array($return) || is_object($return)) {
@@ -2967,6 +2963,15 @@ class DocumentParser
         }
 
         return (($echo === false) ? '' : $echo) . ($return ?? '');
+    }
+
+    /**
+     * 今のエレメントの実行中の最後のエラー。入れ子のエレメントが始まる前に外側の文脈へ預けた分
+     * （enterErrorContext()）は、そのあとにエラーが無ければそれを返す
+     */
+    private function lastElementError()
+    {
+        return error_get_last() ?? ($this->currentErrorContext['pendingError'] ?? null);
     }
 
     private function resolveErrorReportingLevel($requested)
@@ -2984,6 +2989,15 @@ class DocumentParser
 
         $this->error_reporting = $resolved['level'];
         $previousContext = $this->currentErrorContext;
+        // error_get_last() はエラーを 1 件しか持たない。外側のエレメントの実行中に出ていたエラーは、
+        // 外側の文脈に預けてから消す（leaveErrorContext() で外側の文脈ごと戻る）。
+        // OPcache が有効だと、include したファイルのコンパイル時の警告は set_error_handler() を通らず
+        // error_get_last() にだけ残るので、消すと記録の手がかりが無くなる
+        $pending = error_get_last();
+        if ($pending !== null && is_array($previousContext)) {
+            $previousContext['pendingError'] = $pending;
+        }
+        error_clear_last();
         $this->currentErrorContext = [
             'type' => $type,
             'name' => $name,
@@ -2992,6 +3006,7 @@ class DocumentParser
             'level' => $resolved['level'],
             'global' => $resolved['global'],
             'compatibility' => $resolved['compatibility'],
+            'pendingError' => null,
         ];
 
         return [
@@ -3125,13 +3140,32 @@ class DocumentParser
         return $content;
     }
 
-    public function runSnippet($snippetName, $params = [])
+    /**
+     * スニペットを動かす前に、今のスニペットの名前を設定し、前の値を返す。
+     * 終わったら leaveSnippet() に渡して戻す（中で別のスニペットが動いても、外側の名前に戻る）
+     */
+    private function enterSnippet($snippetName)
     {
-        $previousSnippet = $this->currentSnippet;
-        $previousSnippetCall = $this->currentSnippetCall;
-
+        $previous = [
+            'snippet' => $this->currentSnippet,
+            'call' => $this->currentSnippetCall,
+            'code' => $this->currentSnippetCode,
+        ];
         $this->currentSnippet = $snippetName;
         $this->currentSnippetCall = $snippetName;
+        return $previous;
+    }
+
+    private function leaveSnippet(array $previous)
+    {
+        $this->currentSnippet = $previous['snippet'];
+        $this->currentSnippetCall = $previous['call'];
+        $this->currentSnippetCode = $previous['code'];
+    }
+
+    public function runSnippet($snippetName, $params = [])
+    {
+        $previous = $this->enterSnippet($snippetName);
 
         if (isset($this->snippetCache[$snippetName])) {
             // load default params/properties
@@ -3143,13 +3177,13 @@ class DocumentParser
             );
             // run snippet
             $errorReporting = $this->snippetCache[$snippetName . 'ErrorReporting'] ?? EvoErrorReporting::INHERIT;
+            $this->currentSnippetCode = $this->snippetCache[$snippetName];
             $result = $this->evalSnippet(
                 $this->snippetCache[$snippetName],
                 $parameters,
                 $errorReporting
             );
-            $this->currentSnippet = $previousSnippet;
-            $this->currentSnippetCall = $previousSnippetCall;
+            $this->leaveSnippet($previous);
 
             return $result;
         }
@@ -3174,10 +3208,10 @@ class DocumentParser
         $parameters = array_merge($parameters, $params);
         // run snippet
         $errorReporting = $this->snippetCache["{$snippetName}ErrorReporting"] ?? EvoErrorReporting::INHERIT;
+        $this->currentSnippetCode = $phpCode;
         $result = $this->evalSnippet($phpCode, $parameters, $errorReporting);
 
-        $this->currentSnippet = $previousSnippet;
-        $this->currentSnippetCall = $previousSnippetCall;
+        $this->leaveSnippet($previous);
 
         return $result;
     }
@@ -3361,7 +3395,7 @@ class DocumentParser
         }
 
         $snip_call['name'] = $key;
-        $this->currentSnippet = $key;
+        $previous = $this->enterSnippet($key);
 
         // current params
         $params = $this->getParamsFromString($snip_call['params']);
@@ -3375,7 +3409,9 @@ class DocumentParser
             $params = array_merge($default_params, $params);
         }
         $errorReporting = $snippetObject['error_reporting'] ?? EvoErrorReporting::INHERIT;
+        $this->currentSnippetCode = $snippetObject['content'];
         $value = $this->evalSnippet($snippetObject['content'], $params, $errorReporting);
+        $this->leaveSnippet($previous);
 
         if ($modifiers !== false) {
             $value = $this->applyFilter($value, $modifiers, $key);
