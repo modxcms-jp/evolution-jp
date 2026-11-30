@@ -2019,12 +2019,7 @@ class DocumentParser
         ];
         $pathInfo['path'] = '';
         if (0 < $pathInfo['parent'] && $this->config('use_alias_path') == '1') {
-            $_ = $this->getAliasListing((int)$row['parent']);
-            if (0 < $_['parent'] && $_['path'] != '') {
-                $pathInfo['path'] = sprintf('%s/%s', $_['path'], $_['alias']);
-            } else {
-                $pathInfo['path'] = $_['alias'];
-            }
+            $pathInfo['path'] = $this->aliasPathUnderParent($pathInfo['parent']);
         }
         if (!isset($this->tmpCache['aliasListingByParent'][$row['parent']])) {
             $this->setAliasListingByParent($row['parent']);
@@ -2035,6 +2030,42 @@ class DocumentParser
             return $pathInfo[$key];
         }
         return $pathInfo;
+    }
+
+    /**
+     * 親の文書の下に置く文書の path（親の path と別名をつないだもの）。
+     * 親が DB に無い（親を消した、孤児の文書）ときは、データの不整合なのでシステムログに残し、
+     * path を空として扱う（親ごとに 1 リクエスト 1 回だけ記録する）
+     */
+    private function aliasPathUnderParent($parentId)
+    {
+        if (isset($this->tmpCache['missingAliasParent'][$parentId])) {
+            return '';
+        }
+        $parent = $this->getAliasListing($parentId);
+        if ($parent === false) {
+            $this->tmpCache['missingAliasParent'][$parentId] = true;
+            $this->logEvent(
+                0,
+                2,
+                '親の文書が見つからない文書があります。親のパスを空として URL を作りました',
+                'Parser',
+                ['parent' => (int)$parentId]
+            );
+            return '';
+        }
+        return $this->aliasPathBelow($parent);
+    }
+
+    /**
+     * 読み込み済みの親の別名の情報から、その下に置く文書の path を作る
+     */
+    private function aliasPathBelow(array $parent)
+    {
+        if (0 < $parent['parent'] && $parent['path'] != '') {
+            return $parent['path'] . '/' . $parent['alias'];
+        }
+        return (string)$parent['alias'];
     }
 
     private function setAliasListingByParent($parent_id)
@@ -2061,12 +2092,7 @@ class DocumentParser
             }
 
             if ((int)$row['parent'] && $this->config('use_alias_path')) {
-                $_ = $this->getAliasListing($row['parent']);
-                if ($_['parent'] && $_['path'] != '') {
-                    $path = $_['path'] . '/' . $_['alias'];
-                } else {
-                    $path = $_['alias'];
-                }
+                $path = $this->aliasPathUnderParent((int)$row['parent']);
             } else {
                 $path = '';
             }
@@ -4068,8 +4094,7 @@ class DocumentParser
                     if (!isset($this->aliasListing[$parent])) {
                         continue; // 親の別名が分からないときは getAliasListing() に任せる
                     }
-                    $_ = $this->aliasListing[$parent];
-                    $path = (0 < $_['parent'] && $_['path'] != '') ? $_['path'] . '/' . $_['alias'] : $_['alias'];
+                    $path = $this->aliasPathBelow($this->aliasListing[$parent]);
                 }
                 $this->aliasListing[$docid] = [
                     'id' => $docid,
