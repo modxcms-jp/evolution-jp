@@ -9,7 +9,7 @@
  *   autotext を含む値は自動返信だけをテキストにし、ほかは HTML で送る
  *
  * @category 	snippet
- * @version 	1.5.1
+ * @version 	1.5.0.1
  * @license 	http://www.gnu.org/copyleft/gpl.html GNU Public License (GPL)
  * @internal	@modx_category Forms
  * @internal    @installset base, sample
