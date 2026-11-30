@@ -2,6 +2,7 @@
 // cache & synchronise class
 
 require_once __DIR__ . '/filesystem.class.inc.php';
+require_once __DIR__ . '/publish_schedule.class.inc.php';
 
 class synccache
 {
@@ -352,7 +353,7 @@ class synccache
         }
 
         $time = [(int) $this->cacheRefreshTime];
-        foreach ($this->scheduleColumns() as [$table, $field, $where]) {
+        foreach (EvoPublishSchedule::columns($this->current_time) as [$table, $field, $where]) {
             $time[] = (int) $this->minTime(
                 $table,
                 $field,
@@ -378,7 +379,7 @@ class synccache
             return 0;
         }
 
-        foreach ($this->scheduleColumns() as [$table, $field, $where]) {
+        foreach (EvoPublishSchedule::columns($this->current_time) as [$table, $field, $where]) {
             $pending = $this->minTime(
                 $table,
                 $field,
@@ -414,22 +415,6 @@ class synccache
             $this->previous_refresh_time = (int) $m[1];
         }
         return $this->previous_refresh_time;
-    }
-
-    /**
-     * 予約の列と、updatePublishStatus()・updateDraft() が反映の対象にする条件
-     */
-    private function scheduleColumns()
-    {
-        $pub = 'published=0 AND pub_date!=0 AND (unpub_date=0 OR pub_date<=unpub_date)';
-        $unpub = 'published=1 AND unpub_date!=0 AND (pub_date=0 OR pub_date<=unpub_date)';
-        return [
-            ['site_content', 'pub_date', $pub],
-            ['site_content', 'unpub_date', $unpub],
-            ['site_htmlsnippets', 'pub_date', $pub],
-            ['site_htmlsnippets', 'unpub_date', $unpub],
-            ['site_revision', 'pub_date', "pub_date!=0 AND status='standby' AND element='resource'"],
-        ];
     }
 
     private function minTime($table_name, $field_name, $where)
