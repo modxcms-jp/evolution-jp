@@ -2928,10 +2928,8 @@ class DocumentParser
             extract($params, EXTR_SKIP);
         }
 
-        // 中で動いた別のスニペットが currentSnippet を空にするので、エラーの記録の前に戻す
-        $snippetName = $this->currentSnippet ?? '';
         $resolvedLevel = $this->resolveErrorReportingLevel($errorReporting);
-        $contextState = $this->enterErrorContext('Snippet', $snippetName, $resolvedLevel);
+        $contextState = $this->enterErrorContext('Snippet', $this->currentSnippet ?? '', $resolvedLevel);
 
         $this->beginBufferedErrorScope();
 
@@ -2945,14 +2943,14 @@ class DocumentParser
         } catch (\Throwable $throwable) {
             ob_end_clean();
             $this->endBufferedErrorScope();
-            $this->currentSnippet = $snippetName;
-            $this->handleElementThrowable('Snippet', $snippetName, $throwable);
+            $this->restoreCurrentSnippet();
+            $this->handleElementThrowable('Snippet', $this->currentSnippet, $throwable);
             return '';
         }
 
         $echo = ob_get_clean();
         $lastError = $this->endBufferedErrorScope();
-        $this->currentSnippet = $snippetName;
+        $this->restoreCurrentSnippet();
 
         if ($this->shouldProcessBufferedError($resolvedLevel['level'], $echo, $lastError)) {
             $this->processBufferedError('Snippet', $lastError, $echo);
@@ -3001,6 +2999,16 @@ class DocumentParser
     {
         $carried = array_pop($this->bufferedErrorScopes);
         return error_get_last() ?? $carried;
+    }
+
+    /**
+     * 中で動いた別のスニペットが currentSnippet を空にするので、エラーを記録する前に、
+     * このスニペットの名前（enterErrorContext() に渡した名前）へ戻す。
+     * evalSnippet() のローカル変数はスニペットのコードから見えるため、名前は変数に退避しない
+     */
+    private function restoreCurrentSnippet()
+    {
+        $this->currentSnippet = $this->currentErrorContext['name'] ?? '';
     }
 
     private function resolveErrorReportingLevel($requested)
