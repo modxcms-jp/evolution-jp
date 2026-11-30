@@ -39,6 +39,12 @@ class TopicPath
         $this->array_set('descField', 'description,longtitle,pagetitle');
         $this->homeId = (int)array_get(event()->params, 'homeId', config('site_start'));
         $this->array_set('stopIds', '');
+        if (array_get(event()->params, 'stopIDs') !== null) {
+            logDeprecated('TopicPath &stopIDs', 'TopicPath の &stopIDs は非推奨です。&stopIds に書き換えてください');
+            if (array_get(event()->params, 'stopIds') === null) {
+                $this->stopIds = explode(',', event()->params['stopIDs']);
+            }
+        }
         $this->set('order', '');
         $this->set('homeTopicTitle');
         $this->set('homeTopicDesc');
@@ -81,8 +87,7 @@ class TopicPath
         $docs = $this->getDocs(docid());
         $topics = $this->setTopics($docs, $tpl);
 
-        $trimmed = $this->limit < count($topics);
-        if ($trimmed) {
+        if ($this->limit < count($topics)) {
             $topics = $this->trimTopics($topics);
         }
 
@@ -90,11 +95,11 @@ class TopicPath
             if (strpos($this->order, 'r') === 0) {
                 $topics = array_reverse($topics);
             }
-            // 段を省略した（topicGap）ときは、段が欠けた BreadcrumbList になるので出さない
+            // JSON-LD は、画面で段を省略した（topicGap）ときも全段で出す
             return evo()->parseText(
                 $tpl['Outer'],
                 ['topics' => implode($tpl['Separator'], $topics)]
-            ) . ($trimmed ? '' : $this->jsonLd());
+            ) . $this->jsonLd($theme);
         }
 
         return '';
@@ -111,9 +116,14 @@ class TopicPath
     }
 
     // パン屑の HTML と同じ段を BreadcrumbList にする。段は 2 つ以上要る（Google の構造化データの決まり）
-    private function jsonLd()
+    private function jsonLd($theme)
     {
         if (!$this->jsonld || count($this->crumbs) < 2) {
+            return '';
+        }
+        // microdata テーマは HTML に BreadcrumbList を書くので、JSON-LD も出すとパン屑が二重になる
+        if ($theme === 'microdata') {
+            evo()->logEvent(0, 2, 'TopicPath: microdata テーマと &jsonld=1 を併用したため、二重にならないよう JSON-LD を出しませんでした', 'TopicPath', ['theme' => $theme]);
             return '';
         }
         $items = [];
@@ -211,6 +221,8 @@ class TopicPath
             }
             $url = (string)$this->url($doc);
             $title = $this->title($doc);
+            // 階層の位置（トップが 1）。段を省略しても、&order=r でも変わらない
+            $ph['position'] = $i + 1;
             $ph['url'] = hsc($url, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401, null, false);
             $ph['href'] = $ph['url'];
             $ph['title'] = hsc($title);

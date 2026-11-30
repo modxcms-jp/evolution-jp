@@ -17,6 +17,7 @@
 | --- | --- | --- | --- |
 | `Document` クラス（`manager/includes/extenders/ex_documentapi.php`） | 1.3 | 1.4 | `evo()->doc`（`loadExtension('DocAPI')` の DocAPI） |
 | DocAPI の `canMoveDoc()`・`canCopyDoc()`・`canDeleteDoc()`・`canCreateDoc()`・`canEditDoc()`（`evo()->doc`） | 1.4 | 1.5 | `manager()->can('document.move')` など（`permissions.md` の操作の表） |
+| TopicPath の `&stopIDs`（`&stopIds` の旧表記） | 1.3.1J | 未定 | `&stopIds` |
 | グローバル設定 `server_protocol`（画面の「サーバータイプ」。`[(server_protocol)]`・`config('server_protocol')`） | なし（警告なしで 1.3 で廃止） | 1.3 | `[(site_url)]`（常に https にするなら `fixed_site_url` を `https://` で書く。`site-url.md`） |
 | グローバル設定 `server_offset_time`（画面の「サーバーオフセットタイム」。`[(server_offset_time)]`・`config('server_offset_time')`） | なし（警告なしで 1.4 で廃止） | 1.4 | `site_timezone`（「サイトのタイムゾーン」。下の「1.4 で消した・変えたもの」） |
 
@@ -42,6 +43,10 @@
 | `evo()->doc->canDeleteDoc()` | `manager()->can('document.delete')` |
 | `evo()->doc->canCreateDoc()` | `manager()->can('document.create')`（親を決めて開くなら `manager()->canCreateDocumentUnder($parentId)`） |
 | `evo()->doc->canEditDoc()` | `manager()->can('document.edit')` |
+
+### TopicPath の &stopIDs
+
+TopicPath 2.0.4（2023-12）で引数の名前を `&stopIds` に変えたあと、旧表記の `&stopIDs` はエラーも出さずに無視されていた。2.3.1 で旧表記も受け付け、使うと警告を残す。両方を書いたときは `&stopIds` を使う。#1964
 
 ### server_protocol
 
