@@ -1109,7 +1109,9 @@ class DocAPI
     private function trashedAncestors($parent)
     {
         $ancestors = [];
-        while ($parent && !in_array($parent, $ancestors, true)) {
+        $visited = [];
+        while ($parent && !isset($visited[$parent])) {
+            $visited[$parent] = true;
             $row = db()->getRow(db()->select('parent, deleted', '[+prefix+]site_content', 'id=' . (int)$parent));
             if (!$row) {
                 break;
