@@ -17,6 +17,14 @@ $this->manager = new ManagerAPI;
 class ManagerAPI
 {
     /**
+     * TV の制限（site_tmplvar_access.documentgroup）で「どの文書グループにも属さない制限」を表す値。
+     * 文書グループの id（AUTO_INCREMENT で 1 から）には使われないので、どの利用者グループからも届かず、管理者だけが使える。
+     * 文書グループを消したとき、そのグループだけに限っていた TV の制限をこの値に移す（deleteDocumentGroup()）。
+     * 消したグループの id のまま残すと、id の再利用で新しいグループに結びつくため
+     */
+    public const TMPLVAR_ACCESS_NO_GROUP = 0;
+
+    /**
      * エレメントの種類。キーは OPERATION_PERMISSIONS の 'element.<種類>.manage'・'element.<種類>.save' に対応する
      * （TV はテンプレートの権限に従う）
      */
@@ -1477,7 +1485,8 @@ class ManagerAPI
      *   ユーザーグループの結びつきがあるか
      * - privateDocs: 消すと非公開でなくなる文書の数。非公開の印（recalcPrivateFlag()）と同じ定義で、
      *   そのグループで非公開になっている側について、同じ側の結びつきのあるほかのグループに入っていない文書
-     * - tmplvars: そのグループに限った TV（site_tmplvar_access）があるか。消しても制限は残る（deleteDocumentGroup()）
+     * - tmplvars: そのグループだけに限った TV があるか。消すと、その TV は管理者だけが使えるようになる
+     *   （制限を TMPLVAR_ACCESS_NO_GROUP に移す。deleteDocumentGroup()）
      *
      * @param int $groupId
      * @return array{manager: bool, web: bool, privateDocs: int, tmplvars: bool}
@@ -1491,7 +1500,7 @@ class ManagerAPI
         }
 
         $impact['tmplvars'] = (bool)db()->getValue(
-            db()->select('id', '[+prefix+]site_tmplvar_access', sprintf('documentgroup=%d', $groupId), '', 1)
+            db()->select('id', '[+prefix+]site_tmplvar_access', $this->tmplvarOnlyRestrictedToCondition($groupId), '', 1)
         );
 
         $sides = [];
@@ -1553,13 +1562,50 @@ class ManagerAPI
     }
 
     /**
+     * site_tmplvar_access の行のうち、そのグループだけに限った TV（ほかの文書グループの制限の行が無い）の行を選ぶ条件。
+     * 消すとき（deleteDocumentGroup()）と、消すと起きること（documentGroupDeletionImpact()）が使う
+     */
+    private function tmplvarOnlyRestrictedToCondition($groupId)
+    {
+        return sprintf(
+            'documentgroup=%1$d AND tmplvarid NOT IN (SELECT tmplvarid FROM (SELECT tmplvarid FROM %2$s WHERE documentgroup NOT IN (%1$d, %3$d)) x)',
+            (int)$groupId,
+            db()->getFullTableName('site_tmplvar_access'),
+            self::TMPLVAR_ACCESS_NO_GROUP
+        );
+    }
+
+    /**
+     * 文書グループの TV の制限を外す。そのグループだけに限っていた TV は、制限を TMPLVAR_ACCESS_NO_GROUP に移し
+     * （管理者だけが使える。全員に開かない）、ほかのグループの制限もある TV は、そのグループの行だけを消す
+     */
+    private function detachTmplvarAccess($groupId)
+    {
+        $table = '[+prefix+]site_tmplvar_access';
+        $ok = db()->update(
+            ['documentgroup' => self::TMPLVAR_ACCESS_NO_GROUP],
+            $table,
+            $this->tmplvarOnlyRestrictedToCondition($groupId)
+        );
+        // 移す前から TMPLVAR_ACCESS_NO_GROUP の行があった TV は、重なった行を 1 つにする
+        $full = db()->getFullTableName('site_tmplvar_access');
+        $ok = db()->query(sprintf(
+            'DELETE t1 FROM %1$s t1 INNER JOIN %1$s t2 ON t1.tmplvarid = t2.tmplvarid AND t1.id > t2.id'
+            . ' WHERE t1.documentgroup = %2$d AND t2.documentgroup = %2$d',
+            $full,
+            self::TMPLVAR_ACCESS_NO_GROUP
+        )) && $ok;
+        return db()->delete($table, sprintf('documentgroup=%d', (int)$groupId)) && $ok;
+    }
+
+    /**
      * 文書グループを削除する
      *
      * 文書グループは管理側・Web 側で共通の表なので、どちらの画面から消しても
      * 文書グループの id を持つ表（install/sql/create_tables.sql）のうち
      * document_groups・documentgroup_names・membergroup_access・webgroup_access の行を消す。
-     * TV の制限（site_tmplvar_access）は消さない。そのグループに限っていた TV は、どの利用者グループからも
-     * 届かない（管理者だけが使える）ままになり、全員に開かない。必要なら TV の編集画面で制限を付け直す。
+     * TV の制限（site_tmplvar_access）は detachTmplvarAccess() で外す。そのグループだけに限っていた TV は
+     * 管理者だけが使える制限（TMPLVAR_ACCESS_NO_GROUP）になり、全員に開かない。必要なら TV の編集画面で制限を付け直す。
      * そのグループに付いていた文書があれば、privatemgr / privateweb を全件で計算し直し、
      * 印ごとキャッシュされたページを消すためページキャッシュも消す。
      * 権限の確かめ（documentGroupDeleteDenial()）は呼び出し側が先に行う
@@ -1596,6 +1642,9 @@ class ManagerAPI
             if (!db()->delete($table, sprintf('%s=%d', $column, $groupId))) {
                 $result = false;
             }
+        }
+        if (!$this->detachTmplvarAccess($groupId)) {
+            $result = false;
         }
 
         if ($hasDocuments) {

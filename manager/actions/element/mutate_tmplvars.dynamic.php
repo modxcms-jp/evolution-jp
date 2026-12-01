@@ -659,6 +659,14 @@ function entity($key, $default = null)
                             $groupsarray = entity('document_groups');
                         }
                         $number_of_g = 0;
+                        // 消したリソースグループだけに限っていた制限（ManagerAPI::TMPLVAR_ACCESS_NO_GROUP。管理者だけが使える）。
+                        // 選んだままにしておけば、ふつうに保存しても制限は残る
+                        $noGroup = (string) ManagerAPI::TMPLVAR_ACCESS_NO_GROUP;
+                        if (in_array($noGroup, array_map('strval', $groupsarray), true)) {
+                            $notPublic = true;
+                            $chks .= '<label><input type="checkbox" name="document_groups[]" value="' . $noGroup . '" checked="checked" onclick="makePublic(false)" />' . lang('tmplvar_access_no_group') . '</label>';
+                            $number_of_g++;
+                        }
                         while ($row = db()->getRow($rs)) {
                             $checked = in_array($row['id'], $groupsarray);
                             if ($checked) {
