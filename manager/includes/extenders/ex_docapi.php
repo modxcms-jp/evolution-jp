@@ -290,12 +290,18 @@ class DocAPI
             }
         }
         foreach ($inTemplate as $key => $row) {
-            // URL 型（接頭辞つき）は、接頭辞をつなぐのが REVISION の保存なので、ここでは比べない
-            if (!array_key_exists($key, $fields) || isset($fields[$key . '_prefix'])) {
+            if (!array_key_exists($key, $fields)) {
                 continue;
             }
-            if ($this->tmplvarValueForSave($row, $fields[$key]) === false) {
+            // URL 型（接頭辞つき）は、通常の保存・REVISION::convertData() と同じく接頭辞をつないだ値で比べる
+            $prefixKey = $key . '_prefix';
+            $value = isset($fields[$prefixKey]) && !is_array($fields[$key])
+                ? normalize_url_tv_value($fields[$key], $fields[$prefixKey])
+                : $fields[$key];
+            if ($this->tmplvarValueForSave($row, $value) === false) {
                 $fields[$key] = '';
+                // 接頭辞が残ると、REVISION の保存で接頭辞だけの値になるので外す
+                unset($fields[$prefixKey]);
             }
         }
         return $fields;
