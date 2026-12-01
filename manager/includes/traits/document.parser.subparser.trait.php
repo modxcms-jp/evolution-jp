@@ -814,6 +814,7 @@ trait DocumentParserSubParserTrait
             $modx->documentIdentifier = $id;
             $modx->forwardedResponse = true;
             $modx->previewObject = '';
+            $modx->resetExpansions();
             if ($responseCode) {
                 header($responseCode);
             }

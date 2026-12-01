@@ -1571,15 +1571,13 @@ class MODIFIERS
 
         // ここは値のタグを展開し切るので、展開の途中で同じ文字列に戻ると限りなく入れ子になる。戻ったら空を返す。
         // どのタグの値かはここでは分からないので、文字列そのもので見分ける
-        $expansionKey = 'text:' . md5($content);
-        if (!evo()->enterExpansion($expansionKey, end($this->filterTrail) ?: '(modifier)')) {
-            return '';
-        }
-        try {
-            return $this->expandTags($content);
-        } finally {
-            evo()->leaveExpansion();
-        }
+        return evo()->withExpansion(
+            'text:' . md5($content),
+            end($this->filterTrail) ?: '(modifier)',
+            function () use ($content) {
+                return $this->expandTags($content);
+            }
+        );
     }
 
     private function expandTags($content)
