@@ -3,8 +3,18 @@
 class DocManagerBackend
 {
     public $dm = null;
-    /** @var int 直前の processRange() で、文書グループの制限により対象から外した文書の数 */
+    /** @var int 直前の processRange() で、開けない文書（文書グループ・許可するリソースの範囲）として対象から外した文書の数 */
     private $skippedCount = 0;
+
+    /**
+     * 文書を書き換える操作 → 要る操作の権限（ManagerAPI::OPERATION_PERMISSIONS のキー）。
+     * 「その他」の変更（changeOther）は、変える項目で要る操作が変わるので changeOther() の中で確かめる
+     */
+    private const TAB_OPERATIONS = [
+        'changeTemplate' => 'document.save',
+        'changeTV' => 'document.save',
+        'sortList' => 'document.save',
+    ];
 
     public function __construct(&$dm)
     {
@@ -14,6 +24,10 @@ class DocManagerBackend
     public function handlePostback()
     {
         $tabAction = post_strvar('tabAction');
+        if (isset(self::TAB_OPERATIONS[$tabAction]) && !manager()->can(self::TAB_OPERATIONS[$tabAction])) {
+            echo $this->deniedMessage();
+            return;
+        }
         switch ($tabAction) {
             case 'changeTemplate':
                 echo $this->changeTemplate(post_strvar('pids'), post_strvar('newvalue'));
@@ -55,7 +69,7 @@ class DocManagerBackend
         $resource = [];
         $parentId = to_uintvar($id);
         if ($parentId !== null) {
-            // 開けない文書（文書グループ）は一覧に出さない
+            // 開けない文書（文書グループ・許可するリソースの範囲）は一覧に出さない
             $accessCondition = $this->accessCondition();
             $rs = db()->select(
                 'sc.id,sc.pagetitle,sc.parent,sc.menuindex,sc.published,sc.hidemenu,sc.deleted,sc.isfolder',
@@ -460,10 +474,6 @@ class DocManagerBackend
         switch (post_choicevar('setoption', [1, 2, 3, 4, 5, 6], 0)) {
             case 1:
                 $fieldval = 'published';
-                $secondaryFields = [
-                    'publishedon' => $newvalue === 1 ? time() : 0,
-                    'publishedby' => $newvalue === 1 ? sessionv('mgrInternalKey') : 0
-                ];
                 $logAction = 'publish';
                 break;
             case 2:
@@ -484,10 +494,6 @@ class DocManagerBackend
                 break;
             case 6:
                 $fieldval = 'deleted';
-                $secondaryFields = [
-                    'deletedon' => $newvalue === 1 ? time() : '0',
-                    'deletedby' => $newvalue === 1 ? sessionv('mgrInternalKey') : '0'
-                ];
                 $logAction = 'delete';
                 break;
             default:
@@ -539,31 +545,46 @@ class DocManagerBackend
             return $this->dm->parseTemplate('update.tpl', $this->dm->ph);
         }
 
-        // 設定で使っているページ（トップページ・エラーページなど）を削除・非公開にする、公開日・公開終了日を指定する範囲は、
-        // 1 件でもあれば何も変えずに止める（判定は本体の DocAPI）。公開・非公開の操作は、日付を本体の
-        // DocAPI の publish()・unpublish() と同じに扱う。日付だけの操作では published を変えない
-        $changesPublished = $fieldval === 'published' && $newvalue !== -1;
-        $changesDeleted = $fieldval === 'deleted' && $newvalue === 1;
+        // 公開・非公開とゴミ箱へ移す・戻すは、本体の DocAPI の確かめと操作に任せる（$state はその項目の列）。
+        // ほかの項目（メニューに表示・検索対象など）は、ここでまとめて書き換える
+        $changesField = $fieldval !== '' && $newvalue !== -1;
+        $state = $changesField && in_array($fieldval, ['published', 'deleted'], true) ? $fieldval : '';
+
+        // 変える項目ごとに要る権限（ManagerAPI::OPERATION_PERMISSIONS）
+        $operations = [];
+        if ($state === 'published') {
+            $operations[] = 'document.publish';
+        } elseif ($state === 'deleted') {
+            $operations[] = 'document.delete';
+        } elseif ($changesField) {
+            $operations[] = 'document.save';
+        }
+        if ($dateval || $authorval) {
+            $operations[] = 'document.save';
+        }
+        foreach ($operations as $operation) {
+            if (!manager()->can($operation)) {
+                return $this->deniedMessage();
+            }
+        }
+
+        // 先に全件を確かめ、1 件でも操作できなければ何も変えずに止める。状態を変えるのは、今の値と違う文書だけ。
+        // 設定で使っているページ（トップページ・エラーページなど）に公開日・公開終了日を指定する範囲も止める（判定は DocAPI）
         $changesPubDates = isset($dateval['pub_date']) || isset($dateval['unpub_date']);
-        $resetDates = [];
+        $targets = [];
+        $plans = [];
         $problems = [];
-        if ($ids && ($changesPublished || $changesDeleted || $changesPubDates)) {
+        if ($ids && ($state !== '' || $changesPubDates)) {
             evo()->loadExtension('DocAPI');
-            $now = request_time();
-            $rs = db()->select('id,pagetitle,published,pub_date,unpub_date', $tbl_site_content, $values);
+            $rs = db()->select('id,pagetitle,published,deleted,pub_date,unpub_date', $tbl_site_content, $values);
             while ($row = db()->getRow($rs)) {
                 $id = (int)$row['id'];
-                $reason = '';
-                if ($changesDeleted) {
-                    $guardKey = evo()->doc->deleteGuardKey($id);
-                    $reason = $guardKey !== '' ? stripcslashes(lang($guardKey)) : '';
-                } elseif ($changesPublished && $newvalue === 0) {
-                    $reason = evo()->doc->unpublishCheck($id);
-                }
+                $changesState = $state !== '' && (int)$row[$state] !== $newvalue;
+                $reason = $changesState ? $this->stateChangeCheck($state, $newvalue, $id, $plans) : '';
                 if ($reason === '' && $changesPubDates) {
                     $reason = evo()->doc->protectedPubError(
                         $id,
-                        $changesPublished ? $newvalue : (int)$row['published'],
+                        $state === 'published' ? $newvalue : (int)$row['published'],
                         $dateval['pub_date'] ?? (int)$row['pub_date'],
                         $dateval['unpub_date'] ?? (int)$row['unpub_date']
                     );
@@ -572,19 +593,8 @@ class DocManagerBackend
                     $problems[] = sprintf('ID:%d (%s) %s', $id, hsc_for_tpl($row['pagetitle']), hsc_for_tpl($reason));
                     continue;
                 }
-                if (!$changesPublished) {
-                    continue;
-                }
-                if ($newvalue === 0 && (int)$row['pub_date'] < $now && !isset($dateval['pub_date'])) {
-                    $resetDates['pub_date'][] = $id;
-                }
-                if ($newvalue === 1) {
-                    if ($now < (int)$row['pub_date'] && !isset($dateval['pub_date'])) {
-                        $resetDates['pub_date'][] = $id;
-                    }
-                    if ((int)$row['unpub_date'] < $now && !isset($dateval['unpub_date'])) {
-                        $resetDates['unpub_date'][] = $id;
-                    }
+                if ($changesState) {
+                    $targets[] = $id;
                 }
             }
         }
@@ -594,14 +604,17 @@ class DocManagerBackend
             return $this->dm->parseTemplate('update.tpl', $this->dm->ph);
         }
 
-        // setoption「-」のときは、公開状態などの項目は変えない
-        if ($ids && $fieldval !== '' && $newvalue !== -1) {
-            $fields = [$fieldval => $newvalue];
-            if (isset($secondaryFields) && is_array($secondaryFields)) {
-                $fields = array_merge($fields, $secondaryFields);
+        if ($targets) {
+            $interrupted = $this->applyStateChange($state, $newvalue, $targets, $plans);
+            if ($interrupted !== '') {
+                $this->dm->ph['update.message'] = '<br />' . $this->dm->lang['DM_process_update_error']
+                    . '<br />' . hsc_for_tpl($interrupted);
+                return $this->dm->parseTemplate('update.tpl', $this->dm->ph);
             }
-
-            db()->update(db()->escape($fields), $tbl_site_content, $values);
+            $new = true;
+            $this->logDocumentChange($logAction);
+        } elseif ($state === '' && $changesField && $ids) {
+            db()->update(db()->escape([$fieldval => $newvalue]), $tbl_site_content, $values);
             $new = true;
             $this->logDocumentChange($logAction);
         }
@@ -610,10 +623,6 @@ class DocManagerBackend
             db()->update(db()->escape($dateval), $tbl_site_content, $values);
             $new = true;
             $this->logDocumentChange('dates');
-        }
-
-        foreach ($resetDates as $column => $resetIds) {
-            db()->update([$column => 0], $tbl_site_content, 'id IN (' . implode(',', array_map('intval', $resetIds)) . ')');
         }
 
         if ($ids && count($authorval) > 0) {
@@ -636,6 +645,78 @@ class DocManagerBackend
         }
         $this->dm->ph['update.message'] .= $this->skippedNotice();
 
+        return $this->dm->parseTemplate('update.tpl', $this->dm->ph);
+    }
+
+    /**
+     * 公開・非公開・ゴミ箱へ移す・戻す前の確かめ（管理画面の一括の操作と、ゴミ箱から戻す操作と同じ。判定は DocAPI と ManagerAPI）。
+     * ゴミ箱の操作は、DocAPI が返した一緒に動かす文書を $plans に入れる
+     *
+     * @return string 止める理由。空なら操作できる
+     */
+    private function stateChangeCheck($state, $newvalue, $id, array &$plans)
+    {
+        if ($state === 'published') {
+            if ($newvalue === 0) {
+                return evo()->doc->unpublishCheck($id);
+            }
+            return manager()->canPublishDocument($id) ? '' : lang('error_no_privileges');
+        }
+        $plans[$id] = $newvalue === 1 ? evo()->doc->trashCheck($id) : evo()->doc->restoreCheck($id);
+        // 戻すときに一緒に戻す先祖（ゴミ箱にある親）も、操作できる範囲の中でなければ止める
+        foreach ($plans[$id]['ancestors'] ?? [] as $ancestorId) {
+            if (!manager()->isDocumentInScope($ancestorId)) {
+                return lang('access_permission_denied');
+            }
+        }
+        return $plans[$id]['warning'];
+    }
+
+    /**
+     * 確かめたあとの文書の状態を、DocAPI で変える（イベントも DocAPI が出す）。
+     * ゴミ箱の操作で、選んだ文書が別の選んだ文書の子孫なら、その文書と一緒に動くので 2 回は操作しない
+     *
+     * @return string プラグインに止められたときの理由（止めた文書と、そこまでの件数つき）。空なら全件を変えた
+     */
+    private function applyStateChange($state, $newvalue, array $targets, array $plans)
+    {
+        if ($state === 'published') {
+            if ($newvalue === 1) {
+                evo()->doc->publish($targets);
+            } else {
+                evo()->doc->unpublish($targets);
+            }
+            return '';
+        }
+
+        $moved = [];
+        foreach ($targets as $id) {
+            $moved = array_merge($moved, $plans[$id]['children']);
+        }
+        $targets = array_values(array_diff($targets, $moved));
+        $done = 0;
+        foreach ($targets as $id) {
+            $interrupted = $newvalue === 1
+                ? evo()->doc->trash($id, $plans[$id]['children'])
+                : evo()->doc->restore($id, $plans[$id]['children'], $plans[$id]['ancestors']);
+            if ($interrupted !== '') {
+                if ($done) {
+                    evo()->clearCache();
+                }
+                return sprintf('ID:%d %s (%d / %d)', $id, $interrupted, $done, count($targets));
+            }
+            $done++;
+        }
+        evo()->clearCache();
+        return '';
+    }
+
+    /**
+     * 操作の権限が無いときの知らせ
+     */
+    private function deniedMessage()
+    {
+        $this->dm->ph['update.message'] = '<br />' . hsc_for_tpl(lang('error_no_privileges'));
         return $this->dm->parseTemplate('update.tpl', $this->dm->ph);
     }
 
@@ -730,7 +811,7 @@ class DocManagerBackend
             }
         }
 
-        // 開けない文書（文書グループ）は対象から外す。判定は splitAccessibleIds() の 1 か所で、
+        // 開けない文書（文書グループ・許可するリソースの範囲）は対象から外す。判定は splitAccessibleIds() の 1 か所で、
         // 範囲の入力を受ける更新はこの関数を通る。外した数は skippedNotice() でお知らせとして出す（エラーにしない）
         [$idarray, $skipped] = $this->splitAccessibleIds($idarray);
         $this->skippedCount = count($skipped);
@@ -747,18 +828,18 @@ class DocManagerBackend
     }
 
     /**
-     * 文書グループで絞る SQL の条件式（site_content の別名 sc）。絞らないときは空文字。判定の入口はここ 1 か所
+     * 開けない文書を除く SQL の条件式（文書グループと許可するリソースの範囲。site_content の別名 sc）。絞らないときは空文字。判定の入口はここ 1 か所
      *
      * @return string
      */
     private function accessCondition()
     {
-        return manager()->documentAccessCondition('sc');
+        return manager()->documentScopeCondition('sc');
     }
 
     /**
-     * 文書の id を、文書グループで開けるものと、存在するが開けないものに分ける（ManagerAPI の判定を使う）。
-     * 絞らないとき（管理者・use_udperms 無効）は何も除かない。存在しない id は除かない（呼び出し側の既存の扱いのまま）
+     * 文書の id を、開けるものと、存在するが開けないもの（文書グループ・許可するリソースの範囲）に分ける（ManagerAPI の判定を使う）。
+     * 絞らないとき（管理者・文書グループが無効で範囲も無いとき）は何も除かない。存在しない id は除かない（呼び出し側の既存の扱いのまま）
      *
      * @param int[] $ids
      * @return array [開けるまたは存在しない id の配列, 開けない id の配列]
