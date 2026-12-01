@@ -22,7 +22,7 @@ return [
     "access_permissions_add_resource_group" => 'Create a new Resource Group',
     "access_permissions_add_user_group" => 'Create a new User Group',
     "access_permissions_delete_group_confirm" => 'Delete the Resource Group "%s".',
-    "access_permissions_delete_group_needs_both" => 'This Resource Group is linked to both Manager and Web User Groups, so deleting it requires both the "Access permissions" and "Web access permissions" role permissions.',
+    "access_permissions_delete_group_needs" => 'This Resource Group cannot be deleted because it is linked to User Groups you do not have permission for (requires the "%s" role permission).',
     "access_permissions_delete_group_private" => '%d Resource(s) that this group made private will no longer be private.',
     "access_permissions_delete_group_tmplvars" => 'The Template Variable restrictions limited to this group remain, and only administrators will be able to use those Template Variables.',
     "access_permissions_docs_collision" =>'Because the Web User Groups and Manager User Groups conflict for your Role, this Resource will be public. Contact a site administrator for further help.',

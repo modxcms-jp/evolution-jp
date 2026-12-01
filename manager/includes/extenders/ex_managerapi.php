@@ -1541,10 +1541,15 @@ class ManagerAPI
     public function documentGroupDeleteDenial($groupId)
     {
         $impact = $this->documentGroupDeletionImpact($groupId);
-        if (($impact['manager'] && !$this->can('access.manager')) || ($impact['web'] && !$this->can('access.web'))) {
-            return lang('access_permissions_delete_group_needs_both');
+        // 結びつきのある側ごとに、足りない権限の名前（ロールの編集画面の表記）を集める
+        $missing = [];
+        if ($impact['manager'] && !$this->can('access.manager')) {
+            $missing[] = lang('role_access_persmissions');
         }
-        return '';
+        if ($impact['web'] && !$this->can('access.web')) {
+            $missing[] = lang('role_web_access_persmissions');
+        }
+        return $missing ? sprintf(lang('access_permissions_delete_group_needs'), implode(' / ', $missing)) : '';
     }
 
     /**

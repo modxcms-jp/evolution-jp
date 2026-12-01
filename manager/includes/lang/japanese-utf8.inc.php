@@ -24,7 +24,7 @@ return [
     "access_permissions_add_resource_group" => 'リソースグループを作成',
     "access_permissions_add_user_group" => 'ユーザーグループを作成',
     "access_permissions_delete_group_confirm" => 'リソースグループ「%s」を削除します。',
-    "access_permissions_delete_group_needs_both" => 'このリソースグループは管理ユーザーとウェブユーザーの両方のグループに関連付けられているため、削除にはロールの「所属グループ」と「ウェブアクセス許可」の両方の権限が必要です。',
+    "access_permissions_delete_group_needs" => 'このリソースグループに関連付けられたユーザーグループの側の権限が足りないため、削除できません（ロールの「%s」の権限が必要です）。',
     "access_permissions_delete_group_private" => 'このグループで非公開にしていたリソース %d 件が、非公開でなくなります。',
     "access_permissions_delete_group_tmplvars" => 'このグループに限っていたテンプレート変数の制限は残り、管理者のほかは使えなくなります。',
     "access_permissions_docs_collision" => '（権限がないため所属グループ設定のタブは表示されません）',
