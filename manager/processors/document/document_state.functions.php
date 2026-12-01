@@ -6,11 +6,10 @@ if (!isset($modx) || !evo()->isLoggedin()) {
 // 削除・公開・非公開の 1 件分の確かめと更新。1 件の操作（a=6・61・62）と、一覧からの一括の操作（a=121）の両方から呼ぶ。
 // 確かめる関数は更新せず、操作できない理由を返す。更新する関数は、確かめたあとの文書に使う。キャッシュの消去は呼び出し側が行う
 
-// 文書グループの権限と許可された親の範囲で、その文書を操作できるか
+// 文書グループの権限と許可された親の範囲で、その文書を操作できるか（判定は ManagerAPI::isDocumentInScope()）
 function docIsAccessible($id)
 {
-    $id = (int)$id;
-    return evo()->checkPermissions($id) && manager()->isInAllowedParents($id);
+    return manager()->isDocumentInScope($id);
 }
 
 /**
@@ -35,7 +34,15 @@ function docDeleteCheck($id)
     if ($warning !== '') {
         return ['warning' => $warning, 'children' => []];
     }
-    return docDeleteChildren($id);
+    $plan = docDeleteChildren($id);
+    // 一緒にゴミ箱へ移す子孫も、操作できる範囲の中でなければ止める（docDeleteExecute() は子孫の権限を見ない）
+    if ($plan['warning'] === '') {
+        $denial = manager()->movedDocumentsDenial($plan);
+        if ($denial !== '') {
+            return ['warning' => $denial, 'children' => []];
+        }
+    }
+    return $plan;
 }
 
 /**
