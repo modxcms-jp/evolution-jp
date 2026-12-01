@@ -3064,7 +3064,7 @@ class DocumentParser
      * （display_errors はログインしているときだけ有効なので、訪問者のリクエストでは出力に出ない）。
      * - phpError() を通ったもの（E_NOTICE・E_DEPRECATED）: 控えた「報告する設定だったか」に従う。@ で抑えたものは扱わない
      * - 通らなかったもの（OPcache がコンパイルしたファイルの警告など、ユーザーのハンドラを通らないもの）: 今の段階で報告する種類なら扱う。
-     *   @include で読んだファイルのコンパイル時の警告は、@ で報告の段階が下がるので出ず、扱わない
+     *   @include で読んだファイルのコンパイル時の警告は、PHP 8.0〜8.4 で OPcache が有効だとハンドラを通らず @ の有無が残らないので扱う
      */
     private function shouldProcessBufferedError($level, $errorInfo)
     {
