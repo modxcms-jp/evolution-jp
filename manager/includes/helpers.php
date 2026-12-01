@@ -24,7 +24,14 @@ function db()
  */
 function manager()
 {
-    return evo()->manager;
+    $modx = evo();
+    if (!$modx) {
+        return null;
+    }
+    if (!isset($modx->manager)) {
+        $modx->loadExtension('ManagerAPI');
+    }
+    return $modx->manager;
 }
 
 function hasPermission($key = null)

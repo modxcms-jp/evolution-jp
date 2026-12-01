@@ -65,11 +65,7 @@ class DocAPI
                     '[+prefix+]document_groups'
                 );
             }
-            // 非公開の印は実際の所属から求める（DocAPI は use_udperms に関係なくグループを書くので、印も関係なく計算する）。
-            // ManagerAPI は公開側・CLI からも呼ばれるので、無ければ読み込む
-            if (!evo()->manager) {
-                evo()->loadExtension('ManagerAPI');
-            }
+            // 非公開の印は実際の所属から求める（DocAPI は use_udperms に関係なくグループを書くので、印も関係なく計算する）
             manager()->refreshDocumentPrivateFlags($id);
         }
         evo()->clearCache();
