@@ -34,7 +34,7 @@
     function loadTemplateVars(tplId) {
         document.getElementById('tvloading').style.display = 'block';
         // X-CSRF-Token は Evo.post が付ける。応答は HTML の文字列。失敗時は今までどおり何もしない
-        Evo.post('[+ajax.endpoint+]', {'tplID': tplId})
+        Evo.post('[+ajax.endpoint+]', {'dmAction': 'templatevars', 'tplID': tplId})
             .then(function (response) {
                 return response.ok ? response.text() : null;
             })
