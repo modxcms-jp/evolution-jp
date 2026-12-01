@@ -665,13 +665,17 @@ class DocManagerBackend
             return manager()->canPublishDocument($id) ? '' : lang('error_no_privileges');
         }
         $plans[$id] = $newvalue === 1 ? evo()->doc->trashCheck($id) : evo()->doc->restoreCheck($id);
-        // 戻すときに一緒に戻す先祖（ゴミ箱にある親）も、操作できる範囲の中でなければ止める
-        foreach ($plans[$id]['ancestors'] ?? [] as $ancestorId) {
-            if (!manager()->isDocumentInScope($ancestorId)) {
-                return lang('access_permission_denied');
+        if ($plans[$id]['warning'] !== '') {
+            return $plans[$id]['warning'];
+        }
+        // 一緒に動く文書（子孫と、戻すときのゴミ箱にある先祖）も、操作できる範囲の中でなければ止める
+        // （DocAPI の trash()・restore() は利用者の権限を見ない）
+        foreach (array_merge($plans[$id]['children'], $plans[$id]['ancestors'] ?? []) as $otherId) {
+            if (!manager()->isDocumentInScope($otherId)) {
+                return sprintf('%s (ID:%d)', lang('access_permission_denied'), $otherId);
             }
         }
-        return $plans[$id]['warning'];
+        return '';
     }
 
     /**
