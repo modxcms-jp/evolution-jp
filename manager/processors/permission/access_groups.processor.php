@@ -78,6 +78,10 @@ switch (request_choicevar('operation', ['add_user_group', 'add_document_group', 
         if (empty($group)) {
             warning("No document group name specified for deletion");
         } else {
+            $denial = manager()->documentGroupDeleteDenial($group);
+            if ($denial !== '') {
+                warning($denial);
+            }
             if (!manager()->deleteDocumentGroup($group)) {
                 warning("Unable to delete document group. SQL failed.");
             }

@@ -76,6 +76,10 @@ switch ($operation) {
         if (empty($group)) {
             exit("No document group name specified for deletion");
         } else {
+            $denial = manager()->documentGroupDeleteDenial($group);
+            if ($denial !== '') {
+                exit($denial);
+            }
             if (!manager()->deleteDocumentGroup($group)) {
                 exit('Unable to delete document group. SQL failed.');
             }
