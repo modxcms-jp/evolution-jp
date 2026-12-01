@@ -113,6 +113,49 @@ class DocManagerFrontend
         $this->dm->ph['view.templatevars'] = $this->dm->parseTemplate('templatevars.tpl', $this->dm->ph);
     }
 
+    /**
+     * テンプレートを選んだときに読み込む、そのテンプレートの TV の入力欄（一括変更する TV のチェックボックスつき）。
+     * モジュールの実行（a=112）の中で呼ぶので、実行してよいか（canExecuteModule()）と CSRF は確かめ済み
+     */
+    function renderTemplateVarFields(int $templateId): string
+    {
+        $rs = db()->select(
+            'tv.*, tvtpl.rank AS template_rank',
+            ['[+prefix+]site_tmplvars tv', 'INNER JOIN [+prefix+]site_tmplvar_templates tvtpl ON tv.id = tvtpl.tmplvarid'],
+            'tvtpl.templateid=' . $templateId,
+            'tvtpl.rank, tv.rank, tv.id'
+        );
+        if (!db()->count($rs)) {
+            return $this->dm->lang['DM_tv_no_tv'];
+        }
+
+        require_once MODX_CORE_PATH . 'tmplvars.inc.php';
+        require_once MODX_CORE_PATH . 'field_row.class.inc.php';
+        $rows = [];
+        while ($row = db()->getRow($rs)) {
+            $defaultText = $row['default_text'] ?? '';
+            $row['form_name'] = 'templatevariables';
+            $rows[] = EvoFieldRow::render([
+                'label' => '<label for="cb_update_tv_' . $row['id'] . '"><input type="checkbox" name="update_tv_' . $row['id'] . '" id="cb_update_tv_' . $row['id'] . '" value="yes" />&nbsp;' . hsc($row['caption']) . '</label>',
+                'body' => renderFormElement(
+                    $row['type'],
+                    $row['id'],
+                    $defaultText,
+                    $row['elements'] ?? '',
+                    $defaultText,
+                    'width:300px;',
+                    $row
+                ),
+                'help' => tv_input_description_html($row['description']),
+                'class' => 'mutate-tv-row',
+            ]);
+        }
+        // 区切り線は行と行の間にだけ入れる
+        return "<table class='mutate-tv-table'>"
+            . implode('<tr><td colspan="2"><div class="split"></div></td></tr>', $rows)
+            . '</table>';
+    }
+
     function renderDocGroups()
     {
         $rows = db()->getRows(
