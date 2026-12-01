@@ -412,6 +412,12 @@ register_shutdown_function('manager_log_shutdown_fatal');
 
 try {
 
+// 画面・断片の入口を開けるか（表は ManagerAPI::ROUTE_OPERATIONS。表に無い入口は、それぞれの画面・処理の先頭で確かめる）
+if (!manager()->canOpenRoute((int)manager()->action, request_strvar('f'))) {
+    alert()->setError(3);
+    alert()->dumpError();
+}
+
 // Now we decide what to do according to the action request. This is a BIG list :)
 
 if (in_array(manager()->action, [

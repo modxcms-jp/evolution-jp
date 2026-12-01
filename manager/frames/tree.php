@@ -626,8 +626,11 @@ if (is_array($evtOut)) {
         updateTree: updateTree,
         reload: function () { EvoShell.reloadTree(); }
     });
-    // ノードを読み込む。全体の読み込みでも、シェルの部分再取得（#treePane内のscriptだけが実行される）でも、ここで1回だけ行う
+    // ノードを読み込む。全体の読み込みでも、シェルの部分再取得（#treePane内のscriptだけが実行される）でも、ここで1回だけ行う。
+    // ツリーの断片を開けない利用者（ManagerAPI::ROUTE_OPERATIONS の 1/nodes）は読み込まない
+<?php if (manager()->canOpenRoute(1, 'nodes')) { ?>
     restoreTree();
+<?php } ?>
 </script>
 </aside>
 <?php

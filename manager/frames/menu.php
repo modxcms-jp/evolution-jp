@@ -269,8 +269,8 @@ if (!isset($modx) || !evo()->isLoggedin()) {
                         'target="_blank"'); // preview
                     $item['refresh_site'] = item(lang('refresh_site'), 26,
                         evo()->hasPermission('empty_cache'), 'data-evo-post');    // clear-cache
-                    $item['search'] = item(lang('search'), 71);          // search
-                    $item['resource_list'] = item(lang('resources_list'), 120, evo()->hasPermission('view_document'));
+                    $item['search'] = item(lang('search'), 71, manager()->canOpenRoute(71));          // search
+                    $item['resource_list'] = item(lang('resources_list'), 120, manager()->can('document.view'));
                     $item['add_resource'] = item(lang('add_resource'), 4,
                         manager()->canCreateDocumentUnder(0)); // new-document
                     $item['add_weblink'] = item(lang('add_weblink'), 72,
