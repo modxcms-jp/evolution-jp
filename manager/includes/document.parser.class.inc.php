@@ -91,6 +91,11 @@ class DocumentParser
     // いま展開している途中の値（enterExpansion() のキー => 警告に出す名前）と、警告を残した循環
     private $expanding = [];
     private $reportedExpansionCycles = [];
+    // タグから動かしたスニペットの呼び出し（名前?引数のハッシュ）を、動いた順に控える。
+    // チャンクの循環を、スニペットの出力を挟まない範囲で見るのに使う（enterChunkExpansion()）
+    private $snippetCalls = [];
+    // 展開している途中のチャンク（名前ごと）の、タグの解析を始めたときの $snippetCalls の数
+    private $chunkExpansionStarts = [];
     public $chunkieCache;
     public $template_path;
     public $lastInstallTime;
@@ -2575,6 +2580,39 @@ class DocumentParser
         array_pop($this->expanding);
     }
 
+    /**
+     * チャンクの中身の展開を始める。展開している途中の同じチャンクに戻ったら循環（false を返す）。
+     * ただし、外側の同じチャンクのタグを解析し始めてからスニペットが動いていれば、その出力から来た呼び出しとして
+     * 別に数える（引数に書いたスニペットの出力に、外側と同じチャンクがある書き方）。同じスニペットを同じ引数で
+     * 挟んで戻るのを繰り返したら循環。$snippetCallsAtStart は、このタグの引数を解析する前の $snippetCalls の数
+     */
+    private function enterChunkExpansion($name, $snippetCallsAtStart)
+    {
+        $outerStarts = $this->chunkExpansionStarts[$name] ?? [];
+        $crossed = $outerStarts ? array_slice($this->snippetCalls, end($outerStarts)) : [];
+        $key = "chunk:{$name}";
+        $label = "{{{$name}}}";
+        if ($crossed) {
+            $key .= '|' . md5(implode("\n", $crossed));
+            $snippets = [];
+            foreach ($crossed as $call) {
+                $snippets['[[' . strstr($call, '?', true) . ']]'] = true;
+            }
+            $label = implode(' → ', array_keys($snippets)) . " → {$label}";
+        }
+        if (!$this->enterExpansion($key, $label)) {
+            return false;
+        }
+        $this->chunkExpansionStarts[$name][] = $snippetCallsAtStart;
+        return true;
+    }
+
+    private function leaveChunkExpansion($name)
+    {
+        array_pop($this->chunkExpansionStarts[$name]);
+        $this->leaveExpansion();
+    }
+
     public function mergeChunkContent($content, $ph = false)
     {
         if (strpos($content, '{{ ') !== false) {
@@ -2601,6 +2639,7 @@ class DocumentParser
         foreach ($matches[1] as $i => $key) {
             $snip_call = $this->_split_snip_call($key);
             $key = $snip_call['name'];
+            $snippetCallsAtStart = count($this->snippetCalls);
             $params = $this->getParamsFromString($snip_call['params']);
 
             [$key, $modifiers] = $this->splitKeyAndFilter($key);
@@ -2614,8 +2653,7 @@ class DocumentParser
             }
 
             // チャンクの中身は、ここで自分を呼んで展開し切る。展開の途中で同じチャンクに戻ったら空にする
-            $expansionKey = "chunk:{$key}";
-            if ($this->enterExpansion($expansionKey, "{{{$key}}}")) {
+            if ($this->enterChunkExpansion($key, $snippetCallsAtStart)) {
                 try {
                     $value = $this->mergePlaceholderContent($value, $params);
                     $value = $this->mergeConditionalTagsContent($value);
@@ -2623,7 +2661,7 @@ class DocumentParser
                     $value = $this->mergeSettingsContent($value);
                     $value = $this->mergeChunkContent($value);
                 } finally {
-                    $this->leaveExpansion();
+                    $this->leaveChunkExpansion($key);
                 }
             } else {
                 $value = '';
@@ -3519,6 +3557,7 @@ class DocumentParser
             }
             $params = array_merge($default_params, $params);
         }
+        $this->snippetCalls[] = $key . '?' . md5(serialize($params));
         $errorReporting = $snippetObject['error_reporting'] ?? EvoErrorReporting::INHERIT;
         $this->currentSnippetCode = $snippetObject['content'];
         $value = $this->evalSnippet($snippetObject['content'], $params, $errorReporting);
