@@ -183,7 +183,8 @@ class DocumentParser
             ini_set('display_errors', 1);
         }
         if (!defined('MODX_SETUP_PATH')) {
-            set_error_handler([&$this, 'phpError'], E_ALL & ~E_NOTICE & ~E_DEPRECATED); //error_reporting(0);
+            // 種類で絞らずに受ける。E_NOTICE・E_DEPRECATED は phpError() が控えて PHP の標準の処理へ渡す
+            set_error_handler([&$this, 'phpError']);
         }
         mb_internal_encoding('utf-8');
         $this->loadExtension('DBAPI'); // load DBAPI class
@@ -2910,7 +2911,7 @@ class DocumentParser
         $echo = ob_get_clean();
         $lastError = $this->lastElementError();
 
-        if ($this->shouldProcessBufferedError($resolvedLevel['level'], $echo, $lastError)) {
+        if ($this->shouldProcessBufferedError($resolvedLevel['level'], $lastError)) {
             $this->processBufferedError('Plugin', $lastError, $echo);
         }
 
@@ -2974,7 +2975,7 @@ class DocumentParser
         $echo = ob_get_clean();
         $lastError = $this->lastElementError();
 
-        if ($this->shouldProcessBufferedError($resolvedLevel['level'], $echo, $lastError)) {
+        if ($this->shouldProcessBufferedError($resolvedLevel['level'], $lastError)) {
             $this->processBufferedError('Snippet', $lastError, $echo);
         }
 
@@ -3036,6 +3037,8 @@ class DocumentParser
             'global' => $resolved['global'],
             'compatibility' => $resolved['compatibility'],
             'pendingError' => null,
+            // phpError() を通った最後の E_NOTICE・E_DEPRECATED と、報告する設定だったか
+            'notedError' => null,
         ];
 
         return [
@@ -3056,15 +3059,29 @@ class DocumentParser
         $this->currentErrorContext = $state['context'];
     }
 
-    private function shouldProcessBufferedError($level, $echo, $errorInfo)
+    /**
+     * エレメントの実行後に残ったエラー（lastElementError()）を記録するか。出力にエラー文が混ざったかでは決めない
+     * （display_errors はログインしているときだけ有効なので、訪問者のリクエストでは出力に出ない）。
+     * - phpError() を通ったもの（E_NOTICE・E_DEPRECATED）: 控えた「報告する設定だったか」に従う。@ で抑えたものは扱わない
+     * - 通らなかったもの（OPcache がコンパイルしたファイルの警告など、ユーザーのハンドラを通らないもの）: 今の段階で報告する種類なら扱う。
+     *   @include で読んだファイルのコンパイル時の警告は、@ で報告の段階が下がるので出ず、扱わない
+     */
+    private function shouldProcessBufferedError($level, $errorInfo)
     {
-        if ($level <= 0) {
+        if ($level <= 0 || empty($errorInfo)) {
             return false;
         }
-        if (!$echo) {
-            return false;
+        $noted = $this->currentErrorContext['notedError'] ?? null;
+        if (
+            $noted !== null
+            && $noted['type'] === $errorInfo['type']
+            && $noted['message'] === $errorInfo['message']
+            && $noted['file'] === $errorInfo['file']
+            && $noted['line'] === $errorInfo['line']
+        ) {
+            return $noted['reported'];
         }
-        return !empty($errorInfo);
+        return (error_reporting() & $errorInfo['type']) !== 0;
     }
 
     private function processBufferedError($type, array $errorInfo, $echo)
@@ -5801,6 +5818,21 @@ class DocumentParser
 
     public function phpError($nr, $text, $file, $line)
     {
+        // E_NOTICE・E_DEPRECATED はここでは扱わず、PHP の標準の処理へ渡す（error_get_last() に残る）。
+        // エレメントの実行中なら、その時点で報告する設定だったか（@ で抑えていれば false）を控え、
+        // 実行後に shouldProcessBufferedError() が記録するかを決める
+        if ($nr === E_NOTICE || $nr === E_DEPRECATED) {
+            if (is_array($this->currentErrorContext)) {
+                $this->currentErrorContext['notedError'] = [
+                    'type' => $nr,
+                    'message' => $text,
+                    'file' => $file,
+                    'line' => $line,
+                    'reported' => (error_reporting() & $nr) !== 0,
+                ];
+            }
+            return false;
+        }
         // CLI環境であれば処理をスキップ
         if (php_sapi_name() == 'cli') {
             return true;
