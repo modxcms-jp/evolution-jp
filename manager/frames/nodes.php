@@ -11,6 +11,11 @@ if (empty($modx) || !evo()->isLoggedin()) {
 if (evo()->getLoginUserType() !== 'manager') {
     exit('Not Logged In!');
 }
+// 文書を見る入口は文書の閲覧の権限（view_document）が要る
+if (!evo()->hasPermission('view_document')) {
+    alert()->setError(3);
+    alert()->dumpError();
+}
 
 include_once MODX_CORE_PATH . 'controls/resource_tree.class.php';
 

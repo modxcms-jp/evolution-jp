@@ -192,10 +192,12 @@ require_once MODX_CORE_PATH . 'db_tables.class.inc.php';
                     </thead>
                     <tbody>
                         <?php
+                        // 文書グループと許可するリソースの範囲で絞る（判定は ManagerAPI::documentScopeCondition()）
+                        $accessCond = manager()->documentScopeCondition('');
                         $rs = db()->select(
                             'id, pagetitle, editedby, editedon',
                             evo()->getFullTableName('site_content'),
-                            'deleted=0',
+                            'deleted=0' . ($accessCond === '' ? '' : ' AND ' . $accessCond),
                             'editedon DESC',
                             20
                         );

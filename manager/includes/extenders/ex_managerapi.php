@@ -1356,6 +1356,110 @@ class ManagerAPI
         );
     }
 
+    /**
+     * 文書グループの制限を受けない利用者か（checkPermissions() と同じ基準。管理者か save_role）
+     *
+     * @return bool
+     */
+    public function bypassesDocumentGroups()
+    {
+        return $this->isAdmin() || evo()->hasPermission('save_role');
+    }
+
+    /**
+     * 管理画面で文書を文書グループで絞るか。use_udperms が 1 で、制限を受けない利用者でないとき
+     *
+     * @return bool
+     */
+    public function restrictsByDocumentGroups()
+    {
+        return evo()->config('use_udperms') == 1 && !$this->bypassesDocumentGroups();
+    }
+
+    /**
+     * 文書グループで絞るときの SQL の条件式（前に AND は付けない）。絞らないときは空文字。
+     * 「届く」文書: privatemgr=0、または所属のグループ（セッション mgrDocgroups）に入っている文書。
+     * 1 件の判定 checkPermissions() と同じ基準。結合に頼らない副問い合わせなので、どの問い合わせにも入れられる
+     *
+     * @param string $alias site_content の別名（呼ぶ側の固定の文字列。別名が無い問い合わせは空）
+     * @return string
+     * @throws InvalidArgumentException $alias が識別子でないとき
+     */
+    public function documentAccessCondition($alias = 'sc')
+    {
+        $alias = (string)$alias;
+        if ($alias !== '' && !preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $alias)) {
+            throw new InvalidArgumentException('Invalid table alias');
+        }
+        if (!$this->restrictsByDocumentGroups()) {
+            return '';
+        }
+        $a = $alias === '' ? '' : $alias . '.';
+        $groupIds = array_values(array_unique(array_filter(
+            array_map('intval', (array)sessionv('mgrDocgroups', [])),
+            function ($id) {
+                return $id > 0;
+            }
+        )));
+        if (!$groupIds) {
+            return "{$a}privatemgr=0";
+        }
+        return sprintf(
+            '(%sprivatemgr=0 OR %sid IN (SELECT document FROM %s WHERE document_group IN (%s)))',
+            $a,
+            $a,
+            db()->getFullTableName('document_groups'),
+            implode(',', $groupIds)
+        );
+    }
+
+    /**
+     * 文書グループの権限（checkPermissions()）と許可するリソースの範囲（isInAllowedParents()）で、その文書を操作できるか
+     *
+     * @param int|string $docId
+     * @return bool
+     */
+    public function isDocumentInScope($docId)
+    {
+        $docId = (int)$docId;
+        return evo()->checkPermissions($docId) && $this->isInAllowedParents($docId);
+    }
+
+    /**
+     * isDocumentInScope() を SQL の条件式にしたもの。文書グループ（documentAccessCondition()）と
+     * 許可するリソースの範囲（allowedDocsCondition()）の両方で絞る（前に AND は付けない。絞らないときは空文字）。
+     * 文書を並べる画面（検索・予約の一覧・システム情報の最近の文書など）が、開けない文書を出さないために使う
+     *
+     * @param string $alias site_content の別名（呼ぶ側の固定の文字列。別名が無い問い合わせは空）
+     * @return string
+     * @throws InvalidArgumentException $alias が識別子でないとき
+     */
+    public function documentScopeCondition($alias = 'sc')
+    {
+        $conds = array_filter([
+            $this->documentAccessCondition($alias),
+            $this->allowedDocsCondition($alias),
+        ], 'strlen');
+        return $conds ? '(' . implode(') AND (', $conds) . ')' : '';
+    }
+
+    /**
+     * エレメントを保存してよいか。既存のものの保存は保存の権限（EvoElementTypes の permissions.save）、
+     * 新規の保存は新規の画面と同じ権限（permissions.new）も要る（新規の画面を開けない人が、保存の処理へ直接送って新規に作れないように）
+     *
+     * @param string $type EvoElementTypes の種類（template・tmplvar・snippet・chunk・plugin・module）
+     * @param string $mode EvoFormFlow::postedMode() の値（new・edit）
+     * @return bool
+     */
+    public function canSaveElement($type, $mode)
+    {
+        $permissions = EvoElementTypes::get($type)['permissions'];
+        if (!evo()->hasPermission($permissions['save'])) {
+            return false;
+        }
+        return $mode !== 'new' || evo()->hasPermission($permissions['new']);
+    }
+
     // ルート直下にリソースを作ってよいか
     public function isAllowroot()
     {

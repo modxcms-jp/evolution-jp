@@ -3,7 +3,8 @@ if (!isset($modx) || !evo()->isLoggedin()) {
     exit;
 }
 
-if (!evo()->hasPermission('save_plugin')) {
+// 新規の保存は新規の画面と同じ権限（new_*）も要る（ManagerAPI::canSaveElement()）
+if (!manager()->canSaveElement('plugin', EvoFormFlow::postedMode('plugin'))) {
     alert()->setError(3);
     alert()->dumpError();
 }
