@@ -340,9 +340,10 @@ function mergeDraft($content, $draft)
             continue;
         }
         $tvid = 'tv' . $v['id'];
-        // 下書きに項目が無い TV は文書の値のまま（採用で変えない TV と同じ読み方）
+        // 下書きに項目が無い TV は文書の値のまま（採用で変えない TV と同じ読み方）。
+        // 空の値は、既定値と同じ値を下書きの保存で空にしたもので、採用すると行が無くなる。文書を開いたときと同じく既定値を出す
         if (isset($draft[$tvid])) {
-            $content[$k]['value'] = $draft[$tvid];
+            $content[$k]['value'] = $draft[$tvid] === '' ? $v['default_text'] : $draft[$tvid];
             unset($draft[$tvid]);
         }
     }
