@@ -88,6 +88,9 @@ class DocumentParser
     public $forwardedResponse = false; //sendForward() 経由の prepareResponse か（リクエストされた文書ではない）
     public $previewObject = ''; //プレビュー用の下書き（a=309 が置いたもの、または revision の内容）を保存
     public $snipLapCount;
+    // いま展開している途中の値（enterExpansion() のキー => 警告に出す名前）と、警告を残した循環
+    private $expanding = [];
+    private $reportedExpansionCycles = [];
     public $chunkieCache;
     public $template_path;
     public $lastInstallTime;
@@ -2520,6 +2523,58 @@ class DocumentParser
         return $content;
     }
 
+    /**
+     * 値の展開（チャンクの中身・修飾子の前の解析）を始める。$key は値を表す名前で、今の文書の中で見分ける。
+     * 同じ値を展開している途中なら循環なので、警告を残して false を返す（呼び出し側はその値を空として扱う）。
+     * true を返したときは、展開のあとで leaveExpansion() を呼ぶ（try / finally で必ず対にする）。
+     * $label は警告の「展開の順」に出す名前
+     */
+    public function enterExpansion($key, $label)
+    {
+        // sendForward() は展開の途中で別の文書を解析するので、文書ごとに分ける
+        $key = "{$this->documentIdentifier}|{$key}";
+        if (!isset($this->expanding[$key])) {
+            $this->expanding[$key] = $label;
+            return true;
+        }
+
+        // 循環は、戻ってきた値から今の位置まで。同じ値の組を巡る循環と、同じ名前の組を巡る循環は 1 件にまとめる
+        // （入り口が違うだけの a → b → a と b → a → b、同じ値を別の修飾子で読むもの、修飾子の引数の切り出し方が違うだけのもの）
+        $cycle = array_slice($this->expanding, array_search($key, array_keys($this->expanding), true));
+        $chain = array_values($cycle);
+        $chain[] = $label;
+        $reported = false;
+        foreach ([array_keys($cycle), $chain] as $members) {
+            $members = array_unique($members);
+            sort($members);
+            $cycleKey = "{$this->documentIdentifier}|" . implode("\n", $members);
+            $reported = $reported || isset($this->reportedExpansionCycles[$cycleKey]);
+            $this->reportedExpansionCycles[$cycleKey] = true;
+        }
+        if ($reported) {
+            return false;
+        }
+
+        $this->logEvent(
+            0,
+            2,
+            sprintf(
+                'タグの展開が循環しているため、その箇所を空にしました。文書ID: %s / 展開の順: %s',
+                $this->documentIdentifier,
+                implode(' → ', $chain)
+            ),
+            'Parser',
+            ['document_identifier' => $this->documentIdentifier, 'chain' => $chain]
+        );
+        return false;
+    }
+
+    // enterExpansion() が true を返した展開を終える。展開は入れ子なので、終えるのはいつも最後に始めたもの
+    public function leaveExpansion()
+    {
+        array_pop($this->expanding);
+    }
+
     public function mergeChunkContent($content, $ph = false)
     {
         if (strpos($content, '{{ ') !== false) {
@@ -2558,11 +2613,21 @@ class DocumentParser
                 continue;
             }
 
-            $value = $this->mergePlaceholderContent($value, $params);
-            $value = $this->mergeConditionalTagsContent($value);
-            $value = $this->mergeDocumentContent($value);
-            $value = $this->mergeSettingsContent($value);
-            $value = $this->mergeChunkContent($value);
+            // チャンクの中身は、ここで自分を呼んで展開し切る。展開の途中で同じチャンクに戻ったら空にする
+            $expansionKey = "chunk:{$key}";
+            if ($this->enterExpansion($expansionKey, "{{{$key}}}")) {
+                try {
+                    $value = $this->mergePlaceholderContent($value, $params);
+                    $value = $this->mergeConditionalTagsContent($value);
+                    $value = $this->mergeDocumentContent($value);
+                    $value = $this->mergeSettingsContent($value);
+                    $value = $this->mergeChunkContent($value);
+                } finally {
+                    $this->leaveExpansion();
+                }
+            } else {
+                $value = '';
+            }
 
             if ($modifiers !== false) {
                 $value = $this->applyFilter($value, $modifiers, $key);
