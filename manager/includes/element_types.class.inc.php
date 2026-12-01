@@ -11,7 +11,7 @@ final class EvoElementTypes
      * - table: 本体のテーブル（接頭辞なし）
      * - name_field: 名前の列
      * - label: エラーメッセージに出す名前
-     * - permissions: new（新規の画面）・edit（編集の画面）・delete（削除）・duplicate（複製）に要る権限
+     * - permissions: new（新規の画面）・edit（編集の画面）・save（保存。ManagerAPI::canSaveElement()）・delete（削除）・duplicate（複製）に要る権限
      * - events: before_delete・after_delete のイベント名
      * - actions: delete・duplicate のアクション番号
      * - refresh: 保存・削除・複製のあとに読み直すもの（EvoFormFlow の refresh の値。モジュールだけ）。
@@ -29,7 +29,7 @@ final class EvoElementTypes
                 'name_field' => 'name',
                 'label' => 'snippet',
                 'permissions' => [
-                    'new' => 'new_snippet', 'edit' => 'edit_snippet',
+                    'new' => 'new_snippet', 'edit' => 'edit_snippet', 'save' => 'save_snippet',
                     'delete' => 'delete_snippet', 'duplicate' => 'new_snippet',
                 ],
                 'events' => [
@@ -45,7 +45,7 @@ final class EvoElementTypes
                 'name_field' => 'name',
                 'label' => 'chunk',
                 'permissions' => [
-                    'new' => 'new_chunk', 'edit' => 'edit_chunk',
+                    'new' => 'new_chunk', 'edit' => 'edit_chunk', 'save' => 'save_chunk',
                     'delete' => 'delete_chunk', 'duplicate' => 'new_chunk',
                 ],
                 'events' => [
@@ -61,7 +61,7 @@ final class EvoElementTypes
                 'name_field' => 'name',
                 'label' => 'plugin',
                 'permissions' => [
-                    'new' => 'new_plugin', 'edit' => 'edit_plugin',
+                    'new' => 'new_plugin', 'edit' => 'edit_plugin', 'save' => 'save_plugin',
                     'delete' => 'delete_plugin', 'duplicate' => 'new_plugin',
                 ],
                 'events' => [
@@ -81,7 +81,7 @@ final class EvoElementTypes
                 'name_field' => 'name',
                 'label' => 'module',
                 'permissions' => [
-                    'new' => 'new_module', 'edit' => 'edit_module',
+                    'new' => 'new_module', 'edit' => 'edit_module', 'save' => 'save_module',
                     'delete' => 'delete_module', 'duplicate' => 'new_module',
                 ],
                 'events' => [
@@ -105,7 +105,7 @@ final class EvoElementTypes
                 'name_field' => 'templatename',
                 'label' => 'template',
                 'permissions' => [
-                    'new' => 'new_template', 'edit' => 'edit_template',
+                    'new' => 'new_template', 'edit' => 'edit_template', 'save' => 'save_template',
                     'delete' => 'delete_template', 'duplicate' => 'new_template',
                 ],
                 'events' => [
@@ -123,7 +123,7 @@ final class EvoElementTypes
                 'name_field' => 'name',
                 'label' => 'template variable',
                 'permissions' => [
-                    'new' => 'new_template', 'edit' => 'edit_template',
+                    'new' => 'new_template', 'edit' => 'edit_template', 'save' => 'save_template',
                     'delete' => 'delete_template', 'duplicate' => 'edit_template',
                 ],
                 'events' => [

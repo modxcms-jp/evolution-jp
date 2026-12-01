@@ -629,7 +629,10 @@ if (is_array($evtOut)) {
         reload: function () { EvoShell.reloadTree(); }
     });
     // ノードを読み込む。全体の読み込みでも、シェルの部分再取得（#treePane内のscriptだけが実行される）でも、ここで1回だけ行う
+    // ツリーの断片（nodes.php）を開けない利用者は読み込まない
+<?php if (evo()->hasPermission('view_document')) { ?>
     restoreTree();
+<?php } ?>
 </script>
 </aside>
 <?php

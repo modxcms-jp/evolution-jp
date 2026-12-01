@@ -2,7 +2,8 @@
 if (!isset($modx) || !evo()->isLoggedin()) {
     exit;
 }
-if (!evo()->hasPermission('save_template')) {
+// 新規の保存は新規の画面と同じ権限（new_*）も要る（ManagerAPI::canSaveElement()）
+if (!manager()->canSaveElement('tmplvar', EvoFormFlow::postedMode('tmplvar'))) {
     alert()->setError(3);
     alert()->dumpError();
 }

@@ -2,6 +2,11 @@
 if (!isset($modx) || !evo()->isLoggedin()) {
     exit;
 }
+// 文書を見る入口は文書の閲覧の権限（view_document）が要る
+if (!evo()->hasPermission('view_document')) {
+    alert()->setError(3);
+    alert()->dumpError();
+}
 unset($_SESSION['itemname']); // clear this, because it's only set for logging purposes
 
 include_once MODX_CORE_PATH . 'resource_search_query.class.inc.php';
@@ -325,23 +330,17 @@ if (getv('submitok')) {
     $targetError = $built['error'];
     $searchTargetInput = $query->target();
 
-    // 閲覧できるリソースの条件（文書グループ。式はここ 1 か所）。checkPermissions() と同じく、use_udperms が無効・管理者なら制限しない。
+    // 閲覧できるリソースの条件。文書グループは ManagerAPI::documentAccessCondition()（この問い合わせは表に別名が無い）。
     // tree_show_protected が無効なら、ツリー（nodes.php の getNodes()）と同じく結果から外す（$accessWhere）。
-    // 有効なら、ツリーと同じくタイトルは出すが、本文の抜粋は閲覧できる行にだけ作る（can_view。document_data.static.php は拒否するため）
-    $accessExpr = '';
-    if (config('use_udperms') && !manager()->isAdmin()) {
-        $mgrDocgroups = array_map('intval', (array) sessionv('mgrDocgroups', []));
-        $access = 'privatemgr=0';
-        if ($mgrDocgroups) {
-            $access .= sprintf(
-                ' OR id IN (SELECT document FROM %s WHERE document_group IN (%s))',
-                db()->getFullTableName('document_groups'),
-                implode(',', $mgrDocgroups)
-            );
-        }
-        $accessExpr = '(' . $access . ')';
-    }
-    $accessWhere = config('tree_show_protected') ? '' : $accessExpr;
+    // 有効なら、ツリーと同じくタイトルは出すが、本文の抜粋は閲覧できる行にだけ作る（can_view。document_data.static.php は拒否するため）。
+    // 許可するリソースの範囲（ManagerAPI::allowedDocsCondition()）の外は、設定によらず結果から外す
+    $accessCond = manager()->documentAccessCondition('');
+    $accessExpr = $accessCond === '' ? '' : '(' . $accessCond . ')';
+    $scopeCond = manager()->allowedDocsCondition('');
+    $accessWhere = implode(' AND ', array_filter([
+        config('tree_show_protected') ? '' : $accessExpr,
+        $scopeCond === '' ? '' : '(' . $scopeCond . ')',
+    ], 'strlen'));
     $canViewColumn = config('tree_show_protected') && $accessExpr !== '' ? $accessExpr : '1';
 
     if ($accessWhere !== '') {
@@ -353,7 +352,7 @@ if (getv('submitok')) {
     $asTextCount = 0;
     if ($bareNumber !== '') {
         $asText = new ResourceSearchQuery('"' . $bareNumber . '"', $alsoContent);
-        // リンク先の検索と同じく、文書グループの条件も掛ける（見てはいけないリソースを件数に入れない）
+        // リンク先の検索と同じく、文書グループと許可するリソースの条件も掛ける（見てはいけないリソースを件数に入れない）
         $asTextWhere = $asText->toWhere()['where'];
         if ($accessWhere !== '') {
             $asTextWhere[] = $accessWhere;
