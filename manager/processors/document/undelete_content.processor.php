@@ -22,14 +22,10 @@ if (!manager()->isDocumentInScope($id)) {
 }
 
 $check = evo()->doc->restoreCheck($id);
-if ($check['warning'] !== '') {
-    evo()->webAlertAndQuit($check['warning'], 'javascript:history.back();');
-}
-// 親がゴミ箱にあれば先祖も一緒に戻すので、その先祖も操作できるかを確かめる
-foreach ($check['ancestors'] as $ancestorId) {
-    if (!manager()->isDocumentInScope($ancestorId)) {
-        disp_access_permission_denied();
-    }
+// 一緒に戻す子孫と、親がゴミ箱にあれば一緒に戻す先祖も、操作できる範囲の中かを確かめる
+$reason = $check['warning'] !== '' ? $check['warning'] : manager()->movedDocumentsDenial($check);
+if ($reason !== '') {
+    evo()->webAlertAndQuit($reason, 'javascript:history.back();');
 }
 
 $warning = evo()->doc->restore($id, $check['children'], $check['ancestors']);
