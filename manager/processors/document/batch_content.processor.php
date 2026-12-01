@@ -58,7 +58,7 @@ foreach ($ids as $docid) {
     $reason = '';
     if ($op === 'delete') {
         $check = evo()->doc->trashCheck($docid);
-        $reason = $check['warning'];
+        $reason = $check['warning'] !== '' ? $check['warning'] : manager()->movedDocumentsDenial($check);
         $children[$docid] = $check['children'];
     } elseif ($op === 'publish') {
         $reason = manager()->canPublishDocument($docid) ? '' : lang('error_no_privileges');

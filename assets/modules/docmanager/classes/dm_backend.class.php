@@ -669,13 +669,7 @@ class DocManagerBackend
             return $plans[$id]['warning'];
         }
         // 一緒に動く文書（子孫と、戻すときのゴミ箱にある先祖）も、操作できる範囲の中でなければ止める
-        // （DocAPI の trash()・restore() は利用者の権限を見ない）
-        foreach (array_merge($plans[$id]['children'], $plans[$id]['ancestors'] ?? []) as $otherId) {
-            if (!manager()->isDocumentInScope($otherId)) {
-                return sprintf('%s (ID:%d)', lang('access_permission_denied'), $otherId);
-            }
-        }
-        return '';
+        return manager()->movedDocumentsDenial($plans[$id]);
     }
 
     /**

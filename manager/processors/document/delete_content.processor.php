@@ -24,8 +24,9 @@ if (!manager()->isDocumentInScope($id)) {
 
 // 文書・リンク・子孫（サイト開始ページ・エラーページ・サイト停止中のページ）を確かめる
 $check = evo()->doc->trashCheck($id);
-if ($check['warning'] !== '') {
-    evo()->webAlertAndQuit($check['warning'], 'javascript:history.back();');
+$reason = $check['warning'] !== '' ? $check['warning'] : manager()->movedDocumentsDenial($check);
+if ($reason !== '') {
+    evo()->webAlertAndQuit($reason, 'javascript:history.back();');
 }
 
 $warning = evo()->doc->trash($id, $check['children']);
