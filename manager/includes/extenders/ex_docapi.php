@@ -259,10 +259,14 @@ class DocAPI
      * 下書きに入れる TV の値を、通常の保存と同じ範囲に絞る。
      * テンプレートに無い TV と、今のユーザーが変えられない TV は落とす。選ばなかった複数選択の TV は、
      * 採用で空にできるよう空文字で残す（下書きの項目が無いことは「変えない」の意味にするため）。
-     * 変えられない TV の下書きの値は、$existing（保存済みの下書き）のものを引き継ぐ
+     * テンプレートにあって今のユーザーが変えられない TV の下書きの値は、$existing（保存済みの下書き）のものを引き継ぐ
      */
     public function limitDraftTmplvars($fields, $existing = [])
     {
+        $inTemplate = [];
+        foreach ($this->templateTmplvars($fields['template'] ?? 0, false) as $row) {
+            $inTemplate['tv' . $row['id']] = true;
+        }
         $allowed = [];
         foreach ($this->templateTmplvars($fields['template'] ?? 0) as $row) {
             $key = 'tv' . $row['id'];
@@ -277,7 +281,7 @@ class DocAPI
             }
         }
         foreach ($existing as $key => $value) {
-            if (preg_match('@^tv[0-9]+$@', (string)$key) && !isset($allowed[$key])) {
+            if (isset($inTemplate[$key]) && !isset($allowed[$key])) {
                 $fields[$key] = $value;
             }
         }
