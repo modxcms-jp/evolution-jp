@@ -1449,6 +1449,24 @@ class ManagerAPI
     }
 
     /**
+     * ゴミ箱へ移す・戻すときに一緒に動く文書（docDeleteCheck() が返す children と、戻すときに一緒に戻す子孫）が、
+     * すべて操作できる範囲（isDocumentInScope()）の中かを確かめる。選んだ文書の確かめとは別に、ここで止める。
+     * 管理画面のゴミ箱の操作（a=6・a=63・a=121）が使う
+     *
+     * @param array $plan ['children' => 一緒に動く子孫の ID, 'ancestors' => 一緒に戻す先祖の ID（1.3 系では使わない）]
+     * @return string 止める理由（範囲の外の文書の ID つき）。空なら操作できる
+     */
+    public function movedDocumentsDenial(array $plan)
+    {
+        foreach (array_merge($plan['children'] ?? [], $plan['ancestors'] ?? []) as $otherId) {
+            if (!$this->isDocumentInScope($otherId)) {
+                return sprintf('%s (ID:%d)', lang('access_permission_denied'), $otherId);
+            }
+        }
+        return '';
+    }
+
+    /**
      * isDocumentInScope() を SQL の条件式にしたもの。文書グループ（documentAccessCondition()）と
      * 許可するリソースの範囲（allowedDocsCondition()）の両方で絞る（前に AND は付けない。絞らないときは空文字）。
      * 文書を並べる画面（検索・予約の一覧・システム情報の最近の文書など）が、開けない文書を出さないために使う

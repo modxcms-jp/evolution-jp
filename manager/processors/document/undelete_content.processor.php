@@ -27,6 +27,11 @@ if (db()->count($rs) != 1) {
 $deltime = db()->getValue($rs);
 
 $children = getChildren($id, $deltime);
+// 一緒に戻す子孫も、操作できる範囲の中でなければ何も変えずに止める
+$denial = manager()->movedDocumentsDenial(['children' => $children]);
+if ($denial !== '') {
+    $modx->webAlertAndQuit($denial, 'javascript:history.back();');
+}
 
 // invoke OnBeforeDocFormUnDelete event
 $params['id'] = $id;
