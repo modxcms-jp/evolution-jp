@@ -154,8 +154,15 @@ function saveDocumentAccessPermissons($id)
             echo 'An error occurred while attempting to delete previous template variable access permission entries.';
             exit;
         }
-        if (is_array($docgroups)) {
-            foreach (to_idsvar($docgroups) as $documentGroupId) {
+        $groupIds = is_array($docgroups) ? to_idsvar($docgroups) : [];
+        // 消したリソースグループだけに限っていた制限（管理者だけが使える）を選んだままなら残す。
+        // ほかのグループを選んだときは、そのグループの制限で足りるので残さない。「グループ制限なし」を選ぶと外れる
+        $noGroup = (string) ManagerAPI::TMPLVAR_ACCESS_NO_GROUP;
+        if (!$groupIds && is_array($docgroups) && in_array($noGroup, array_map('strval', $docgroups), true)) {
+            $groupIds = [ManagerAPI::TMPLVAR_ACCESS_NO_GROUP];
+        }
+        if ($groupIds) {
+            foreach ($groupIds as $documentGroupId) {
                 $field = [
                     'tmplvarid' => $id,
                     'documentgroup' => $documentGroupId

@@ -16,6 +16,13 @@ $this->manager = new ManagerAPI;
 // Content manager wrapper class
 class ManagerAPI
 {
+    /**
+     * TV の制限（site_tmplvar_access.documentgroup）で「どの文書グループにも属さない制限」を表す値。
+     * 文書グループの id（AUTO_INCREMENT で 1 から）には使われないので、どの利用者グループからも届かず、管理者だけが使える。
+     * 文書グループを消したとき、そのグループだけに限っていた TV の制限をこの値に移す（deleteDocumentGroup()）。
+     * 消したグループの id のまま残すと、id の再利用で新しいグループに結びつくため
+     */
+    public const TMPLVAR_ACCESS_NO_GROUP = 0;
 
     public $action; // action directive
 
@@ -1134,6 +1141,185 @@ class ManagerAPI
                 : sprintf('%s = 1', $column)
         );
         return implode(',', db()->getColumn('id', $rs) ?: []);
+    }
+
+    /**
+     * 文書グループを消したときに起きること。削除の確認の表示（access_permissions.inc.php）と、
+     * 削除してよいかの判定（documentGroupDeleteDenial()）が使う。
+     *
+     * - manager・web: そのグループに、管理側（membergroup_access）・Web 側（webgroup_access）の
+     *   ユーザーグループの結びつきがあるか
+     * - privateDocs: 消すと非公開でなくなる文書の数。非公開の印（recalcPrivateFlag()）と同じ定義で、
+     *   そのグループで非公開になっている側について、同じ側の結びつきのあるほかのグループに入っていない文書
+     * - tmplvars: そのグループだけに限った TV があるか。消すと、その TV は管理者だけが使えるようになる
+     *   （制限を TMPLVAR_ACCESS_NO_GROUP に移す。deleteDocumentGroup()）
+     *
+     * @param int $groupId
+     * @return array{manager: bool, web: bool, privateDocs: int, tmplvars: bool}
+     */
+    public function documentGroupDeletionImpact($groupId)
+    {
+        $groupId = (int)$groupId;
+        $impact = ['manager' => false, 'web' => false, 'privateDocs' => 0, 'tmplvars' => false];
+        if ($groupId <= 0) {
+            return $impact;
+        }
+
+        $impact['tmplvars'] = (bool)db()->getValue(
+            db()->select('id', '[+prefix+]site_tmplvar_access', $this->tmplvarOnlyRestrictedToCondition($groupId), '', 1)
+        );
+
+        $sides = [];
+        foreach (['manager' => 'membergroup_access', 'web' => 'webgroup_access'] as $side => $accessTable) {
+            $impact[$side] = (bool)db()->getValue(
+                db()->select('id', "[+prefix+]{$accessTable}", sprintf('documentgroup=%d', $groupId), '', 1)
+            );
+            if ($impact[$side]) {
+                // この側で、ほかのグループの結びつきが無い（消すと非公開でなくなる）
+                $sides[] = sprintf(
+                    'NOT EXISTS (SELECT 1 FROM [+prefix+]document_groups dg2'
+                    . ' INNER JOIN [+prefix+]%s a ON a.documentgroup = dg2.document_group'
+                    . ' WHERE dg2.document = dg.document AND dg2.document_group <> %d)',
+                    $accessTable,
+                    $groupId
+                );
+            }
+        }
+        if (!$sides) {
+            return $impact;
+        }
+
+        $impact['privateDocs'] = (int)db()->getValue(
+            db()->query(
+                db()->replaceFullTableName(
+                    sprintf(
+                        'SELECT COUNT(DISTINCT dg.document) FROM [+prefix+]document_groups dg'
+                        . ' INNER JOIN [+prefix+]site_content sc ON sc.id = dg.document'
+                        . ' WHERE dg.document_group = %d AND (%s)',
+                        $groupId,
+                        implode(' OR ', $sides)
+                    )
+                )
+            )
+        );
+        return $impact;
+    }
+
+    /**
+     * 文書グループを削除してよいか。管理側・Web 側の結びつきのある側の権限（access_permissions・web_access_permissions）が
+     * すべて要る。片方の権限だけの人が、もう片方の制限まで外さないため。どちらの結びつきも無ければ、どちらかの権限でよい
+     * （呼び出し元の画面・処理の先頭が、その画面の側の権限を確かめている）
+     *
+     * @param int $groupId
+     * @return string 止める理由。空なら削除できる
+     */
+    public function documentGroupDeleteDenial($groupId)
+    {
+        $impact = $this->documentGroupDeletionImpact($groupId);
+        // 結びつきのある側ごとに、足りない権限の名前（ロールの編集画面の表記）を集める
+        $missing = [];
+        if ($impact['manager'] && !hasPermission('access_permissions')) {
+            $missing[] = lang('role_access_persmissions');
+        }
+        if ($impact['web'] && !hasPermission('web_access_permissions')) {
+            $missing[] = lang('role_web_access_persmissions');
+        }
+        return $missing ? sprintf(lang('access_permissions_delete_group_needs'), implode(' / ', $missing)) : '';
+    }
+
+    /**
+     * site_tmplvar_access の行のうち、そのグループだけに限った TV（ほかの文書グループの制限の行が無い）の行を選ぶ条件。
+     * 消すとき（deleteDocumentGroup()）と、消すと起きること（documentGroupDeletionImpact()）が使う
+     */
+    private function tmplvarOnlyRestrictedToCondition($groupId)
+    {
+        return sprintf(
+            'documentgroup=%1$d AND tmplvarid NOT IN (SELECT tmplvarid FROM (SELECT tmplvarid FROM %2$s WHERE documentgroup NOT IN (%1$d, %3$d)) x)',
+            (int)$groupId,
+            db()->getFullTableName('site_tmplvar_access'),
+            self::TMPLVAR_ACCESS_NO_GROUP
+        );
+    }
+
+    /**
+     * 文書グループの TV の制限を外す。そのグループだけに限っていた TV は、制限を TMPLVAR_ACCESS_NO_GROUP に移し
+     * （管理者だけが使える。全員に開かない）、ほかのグループの制限もある TV は、そのグループの行だけを消す
+     */
+    private function detachTmplvarAccess($groupId)
+    {
+        $table = '[+prefix+]site_tmplvar_access';
+        $ok = db()->update(
+            ['documentgroup' => self::TMPLVAR_ACCESS_NO_GROUP],
+            $table,
+            $this->tmplvarOnlyRestrictedToCondition($groupId)
+        );
+        // 移す前から TMPLVAR_ACCESS_NO_GROUP の行があった TV は、重なった行を 1 つにする
+        $full = db()->getFullTableName('site_tmplvar_access');
+        $ok = db()->query(sprintf(
+            'DELETE t1 FROM %1$s t1 INNER JOIN %1$s t2 ON t1.tmplvarid = t2.tmplvarid AND t1.id > t2.id'
+            . ' WHERE t1.documentgroup = %2$d AND t2.documentgroup = %2$d',
+            $full,
+            self::TMPLVAR_ACCESS_NO_GROUP
+        )) && $ok;
+        return db()->delete($table, sprintf('documentgroup=%d', (int)$groupId)) && $ok;
+    }
+
+    /**
+     * 文書グループを削除する
+     *
+     * 文書グループは管理側・Web 側で共通の表なので、どちらの画面から消しても
+     * 文書グループの id を持つ表（install/sql/create_tables.sql）のうち
+     * document_groups・documentgroup_names・membergroup_access・webgroup_access の行を消す。
+     * TV の制限（site_tmplvar_access）は detachTmplvarAccess() で外す。そのグループだけに限っていた TV は
+     * 管理者だけが使える制限（TMPLVAR_ACCESS_NO_GROUP）になり、全員に開かない。必要なら TV の編集画面で制限を付け直す。
+     * そのグループに付いていた文書があれば、privatemgr / privateweb を全件で計算し直し、
+     * 印ごとキャッシュされたページを消すためページキャッシュも消す。
+     * 権限の確かめ（documentGroupDeleteDenial()）は呼び出し側が先に行う
+     *
+     * @param int $groupId
+     * @return bool 失敗したら false
+     */
+    public function deleteDocumentGroup($groupId)
+    {
+        $groupId = (int)$groupId;
+        if ($groupId <= 0) {
+            return false;
+        }
+
+        // 削除の後では分からなくなるので、このグループに付いた文書があるかを先に確かめる
+        $hasDocuments = (bool)db()->getValue(
+            db()->select(
+                'document',
+                '[+prefix+]document_groups',
+                sprintf('document_group=%d', $groupId),
+                '',
+                1
+            )
+        );
+
+        $result = true;
+        $targets = [
+            ['[+prefix+]documentgroup_names', 'id'],
+            ['[+prefix+]document_groups', 'document_group'],
+            ['[+prefix+]membergroup_access', 'documentgroup'],
+            ['[+prefix+]webgroup_access', 'documentgroup'],
+        ];
+        foreach ($targets as [$table, $column]) {
+            if (!db()->delete($table, sprintf('%s=%d', $column, $groupId))) {
+                $result = false;
+            }
+        }
+        if (!$this->detachTmplvarAccess($groupId)) {
+            $result = false;
+        }
+
+        if ($hasDocuments) {
+            $this->setMgrDocsAsPrivate();
+            $this->setWebDocsAsPrivate();
+            evo()->clearCache(['target' => 'pagecache']);
+        }
+
+        return $result;
     }
 
     public function getStylePath()
