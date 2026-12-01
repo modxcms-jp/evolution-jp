@@ -69,12 +69,10 @@ class DocManagerBackend
         $resource = [];
         $parentId = to_uintvar($id);
         if ($parentId !== null) {
-            // 開けない文書（文書グループ・許可するリソースの範囲）は一覧に出さない
-            $accessCondition = $this->accessCondition();
             $rs = db()->select(
                 'sc.id,sc.pagetitle,sc.parent,sc.menuindex,sc.published,sc.hidemenu,sc.deleted,sc.isfolder',
                 '[+prefix+]site_content sc',
-                'sc.parent=' . (int)$parentId . ($accessCondition !== '' ? ' AND ' . $accessCondition : ''),
+                'sc.parent=' . (int)$parentId,
                 'sc.menuindex ASC'
             );
             if (!$rs) {
@@ -84,6 +82,11 @@ class DocManagerBackend
             while ($row = db()->getRow($rs)) {
                 $resource[] = $row;
             }
+            // 開けない文書（文書グループ・許可するリソースの範囲）は一覧に出さない（判定は splitAccessibleIds()）
+            [$accessible] = $this->splitAccessibleIds(array_column($resource, 'id'));
+            $resource = array_values(array_filter($resource, function ($row) use ($accessible) {
+                return in_array((int)$row['id'], $accessible, true);
+            }));
         }
 
         if (!$resource) {
@@ -139,7 +142,7 @@ class DocManagerBackend
             }
             [$accessible, $skipped] = $this->splitAccessibleIds(array_keys($order));
             $menuindexes = $order;
-            if ($this->accessCondition() !== '' && $accessible) {
+            if ($this->isRestricted() && $accessible) {
                 // 絞られる利用者は、見えない同じ親の子と menuindex が重ならないよう、
                 // 開ける子が今持つ値を、新しい順番へ割り当て直す（値は必ず増える形に整える）
                 $current = [];
@@ -783,18 +786,20 @@ class DocManagerBackend
 
 
     /**
-     * 開けない文書を除く SQL の条件式（文書グループと許可するリソースの範囲。site_content の別名 sc）。絞らないときは空文字。判定の入口はここ 1 か所
+     * この利用者の対象を絞るか（文書グループか、許可するリソースの範囲で絞られるとき）
      *
-     * @return string
+     * @return bool
      */
-    private function accessCondition()
+    private function isRestricted()
     {
-        return manager()->documentScopeCondition('sc');
+        return manager()->documentScopeCondition('sc') !== '';
     }
 
 
     /**
-     * 文書の id を、開けるものと、存在するが開けないもの（文書グループ・許可するリソースの範囲）に分ける（ManagerAPI の判定を使う）。
+     * 文書の id を、開けるものと、存在するが開けないもの（文書グループ・許可するリソースの範囲）に分ける。
+     * 1 件の判定 ManagerAPI::isDocumentInScope() と同じ範囲にする: 文書グループは documentAccessCondition()、
+     * 範囲は isInAllowedParents()（祖先をたどるので、ゴミ箱の文書とその下も、範囲の中なら開ける）。
      * 絞らないとき（管理者・文書グループが無効で範囲も無いとき）は何も除かない。存在しない id は除かない（呼び出し側の既存の扱いのまま）
      *
      * @param int[] $ids
@@ -803,20 +808,23 @@ class DocManagerBackend
     private function splitAccessibleIds(array $ids)
     {
         $ids = array_values(array_unique(array_map('intval', $ids)));
-        $condition = $this->accessCondition();
-        if ($condition === '' || !$ids) {
+        if (!$this->isRestricted() || !$ids) {
             return [$ids, []];
         }
 
+        $groupCondition = manager()->documentAccessCondition('sc');
         $denied = [];
         foreach (array_chunk($ids, 1000) as $chunk) {
             $rs = db()->select(
-                'sc.id',
+                'sc.id, ' . ($groupCondition !== '' ? "({$groupCondition})" : '1') . ' AS in_group',
                 '[+prefix+]site_content sc',
-                'sc.id IN (' . implode(',', $chunk) . ') AND NOT (' . $condition . ')'
+                'sc.id IN (' . implode(',', $chunk) . ')'
             );
             while ($row = db()->getRow($rs)) {
-                $denied[(int)$row['id']] = true;
+                $id = (int)$row['id'];
+                if (!(int)$row['in_group'] || !manager()->isInAllowedParents($id)) {
+                    $denied[$id] = true;
+                }
             }
         }
         if (!$denied) {
