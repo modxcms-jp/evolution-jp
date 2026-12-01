@@ -631,7 +631,9 @@ class DocManagerBackend
             $this->logDocumentChange('authors');
         }
 
-        if (!$new) {
+        // 公開・ゴミ箱の操作で、選んだ文書がすでにその状態なら、変える文書が無いだけなのでエラーにしない
+        $alreadyInState = $state !== '' && $ids && !$targets;
+        if (!$new && !$alreadyInState) {
             $error .= '<br />' . $this->dm->lang['DM_process_noselection'] . '<br />';
         }
 
