@@ -109,7 +109,7 @@
 | `member_groups` | 管理ユーザー（`member`）とユーザーグループ（`user_group`）の結びつき |
 | `membergroup_access` | 管理側のユーザーグループ（`membergroup`）と文書グループ（`documentgroup`）の結びつき（アクセスを許す） |
 | `webgroup_names`・`web_groups`・`webgroup_access` | 上の 3 つの Web 側。`web_groups` は Web ユーザー（`webuser`）とユーザーグループ（`webgroup`）の結びつき |
-| `site_tmplvar_access` | TV（`tmplvarid`）と文書グループ（`documentgroup`）の結びつき。TV のアクセスを絞る。絞る相手は文書と同じ（`restrictsByDocumentGroups()`）だが、届く条件は「`site_tmplvar_access` に行が無い、または所属のグループの行がある」で、`membergroup_access` の有無は見ない（文書の非公開の規則とは違う） |
+| `site_tmplvar_access` | TV（`tmplvarid`）と文書グループ（`documentgroup`）の結びつき。`documentgroup` が 0（`ManagerAPI::TMPLVAR_ACCESS_NO_GROUP`）の行は、消したグループだけに限っていた制限で、どの利用者グループからも届かない。TV のアクセスを絞る。絞る相手は文書と同じ（`restrictsByDocumentGroups()`）だが、届く条件は「`site_tmplvar_access` に行が無い、または所属のグループの行がある」で、`membergroup_access` の有無は見ない（文書の非公開の規則とは違う） |
 
 アクセスを許す結びつき（`membergroup_access`・`webgroup_access`）が 1 つでもある文書グループは、その側で「非公開」になる。結びつきの無い文書グループは、その側では何も絞らない。
 
@@ -139,7 +139,7 @@
 
 その文書の 2 つの印を 1 度に計算し直すのは `ManagerAPI::refreshDocumentPrivateFlags($docId)`（`DocAPI::create()`・ddAutoFolders・DocManager の文書グループの付け外し（`assets/modules/docmanager/classes/dm_backend.class.php`）が使う。0 以下の id では何もしない）。
 
-`documentgroup_names.private_memgroup`・`private_webgroup` も、同じく結びつきから計算した印で、グループ管理の処理が、結びつきを変えたとき（ユーザーグループと文書グループの結びつきの追加・削除、ユーザーグループの削除）に書き直す。Web 側のグループ管理は、このとき `privateweb` を計算し直したあとページキャッシュも消す（ページキャッシュは文書の `privateweb` ごと残り、公開側の読み込みの確認がそれを使うため）。管理側は `privatemgr` を公開側の判定に使わないので消さない（テンプレートで `[*privatemgr*]` を出す場合は、次にキャッシュが消えるまで古い値が出る）。文書グループを付け外しできるか（`documentGroupAccess()`）が読む。文書グループの削除は、`ManagerAPI::deleteDocumentGroup($groupId)` に 1 か所にある（管理側・Web 側のグループ管理のどちらからも呼ぶ）。文書グループの id を持つ 5 つの表（`document_groups`・`documentgroup_names`・`membergroup_access`・`site_tmplvar_access`・`webgroup_access`）の行を消し、そのグループに文書が付いていたときは、印を全件で計算し直してページキャッシュも消す。以前の版の削除で残った行は、マイグレーション `20261111_120000_delete_orphan_document_group_rows` が消す。
+`documentgroup_names.private_memgroup`・`private_webgroup` も、同じく結びつきから計算した印で、グループ管理の処理が、結びつきを変えたとき（ユーザーグループと文書グループの結びつきの追加・削除、ユーザーグループの削除）に書き直す。Web 側のグループ管理は、このとき `privateweb` を計算し直したあとページキャッシュも消す（ページキャッシュは文書の `privateweb` ごと残り、公開側の読み込みの確認がそれを使うため）。管理側は `privatemgr` を公開側の判定に使わないので消さない（テンプレートで `[*privatemgr*]` を出す場合は、次にキャッシュが消えるまで古い値が出る）。文書グループを付け外しできるか（`documentGroupAccess()`）が読む。文書グループの削除は、`ManagerAPI::deleteDocumentGroup($groupId)` に 1 か所にある（管理側・Web 側のグループ管理のどちらからも呼ぶ）。`document_groups`・`documentgroup_names`・`membergroup_access`・`webgroup_access` の行を消し、そのグループに文書が付いていたときは、印を全件で計算し直してページキャッシュも消す。TV の制限（`site_tmplvar_access`）は、そのグループだけに限っていた TV なら「どの文書グループにも属さない制限」（`documentgroup` が `ManagerAPI::TMPLVAR_ACCESS_NO_GROUP`、つまり 0。文書グループの id には使われない）に移し、どの利用者グループからも届かず管理者だけが使えるようにする（全員に開かない。消したグループの id のまま残すと、id の再利用で新しいグループに結びつくため）。ほかのグループの制限もある TV は、そのグループの行だけを消す。TV の編集画面は、この制限を選んだ状態の項目として出し、ふつうに保存しても残る（「グループ制限なし」を選ぶか項目を外すと外れる）。消すと起きること（非公開でなくなる文書の数・両側の結びつき・TV の制限）は `documentGroupDeletionImpact($groupId)` が返し、画面（`manager/actions/permission/access_permissions.inc.php`）は削除の前に EvoDialog でその件数を出して確かめる。両側に結びつきのあるグループの削除は両方の権限（表の `access.manager`・`access.web`）が要り、判定は `documentGroupDeleteDenial($groupId)`（処理の 2 つと画面の削除のボタンが使う）。以前の版の削除で残った行は、マイグレーション `20261111_120000_delete_orphan_document_group_rows` が消し、残った印はマイグレーション `20261201_180000_recalc_document_private_flags` が全件で求め直す（#1834）。
 
 ### 管理側の所属（mgrDocgroups）
 
@@ -212,6 +212,8 @@
 | `can($operation)` | 操作から必要なロールの権限を表（`OPERATION_PERMISSIONS`）から引いて判定する。文書の操作の入口・エレメントの管理・ロールとユーザーの管理の入口・テンプレートと TV の複製などが使う（前の節。知らない操作は `InvalidArgumentException`） |
 | `canCreateDocumentUnder($parentId)` | 親の下に新規作成の画面を開けるか。新規作成の権限（`can('document.create')`）・範囲・親の文書グループを見る。ルート（親が 0 以下）は `canUseRootAsParent()`。メニュー・ダッシュボード・ツリー・文書一覧・QuickManager（追加ボタンとカスタムの「new」ボタン）が使う |
 | `deleteDocumentGroup($groupId)` | 文書グループの削除（印の節） |
+| `documentGroupDeletionImpact($groupId)` | 文書グループを消すと起きること（非公開でなくなる文書の数・両側の結びつき・TV の制限。印の節） |
+| `documentGroupDeleteDenial($groupId)` | 文書グループを削除してよいか（両側に結びつきがあれば両方の権限が要る。印の節） |
 | `isAllowroot()` | `udperms_allowroot` の設定を管理者の判定込みで返す（`bypassesDocumentGroups()` または `udperms_allowroot`）。`use_udperms` は見ないので、ルートに置けるかの判定には使わず `canPlaceAtRoot()` を使う |
 | `canUseRootAsParent()` | ルートを親にできるか。`canPlaceAtRoot()` と `isInAllowedParents(0)` の両方。新規作成の権限は見ない。`canCreateDocumentUnder()`・`parentChangeDeniedMessage()`・親の選択・移動の画面が使う |
 | `canPlaceAtRoot()` | 文書をルート（親が 0）に置いてよいか（`use_udperms` が無効、または `isAllowroot()`）。許可するリソースの範囲（`isInAllowedParents(0)`）は混ぜない別の判定 |

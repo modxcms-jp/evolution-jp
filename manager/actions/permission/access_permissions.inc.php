@@ -32,16 +32,34 @@ $groupSelector = function (string $table, string $name, string $empty): string {
 $docgroupselector = $groupSelector('documentgroup_names', 'document_group', '[no groups to add]');
 $usrgroupselector = $groupSelector($access['group_names'], 'user_group', '[no user groups]');
 
-// グループの名前を変える・消すフォーム（一覧の 1 行）
-$renameForm = function (string $field, int $id, string $name, string $deleteOperation) use ($action): string {
+// グループの名前を変える・消すフォーム（一覧の 1 行）。
+// $confirm を渡すと、削除の前に EvoDialog で確かめる（HTML の文。data-evo-confirm）。$denial を渡すと、削除のボタンを押せなくして理由を出す
+$renameForm = function (string $field, int $id, string $name, string $deleteOperation, string $confirm = '', string $denial = '') use ($action): string {
+    $deleteButton = $denial !== ''
+        ? '<input type="button" value="' . lang('delete') . '" disabled title="' . hsc($denial) . '" />'
+        : '<input type="button" value="' . lang('delete') . '" data-evo-post data-href="' . hsc("index.php?a={$action}&{$field}={$id}&operation={$deleteOperation}") . '"'
+            . ($confirm !== '' ? ' data-evo-confirm="' . hsc($confirm) . '" data-evo-confirm-title="' . hsc(lang('delete')) . '"' : '') . ' />';
     return '<li><form method="post" action="index.php" name="accesspermissions" enctype="multipart/form-data" class="field-inline">' . "\n" .
         '<input type="hidden" name="a" value="' . $action . '" />' . "\n" .
         '<input type="hidden" name="' . $field . '" value="' . $id . '" />' . "\n" .
         '<input type="hidden" name="operation" value="rename_' . $field . '" />' . "\n" .
         '<input type="text" name="newgroupname" value="' . hsc($name) . '" />' . "\n" .
         '<input type="submit" value="' . lang('rename') . '" />' . "\n" .
-        '<input type="button" value="' . lang('delete') . '" data-evo-post data-href="' . hsc("index.php?a={$action}&{$field}={$id}&operation={$deleteOperation}") . '" />' . "\n" .
+        $deleteButton . "\n" .
         '</form>';
+};
+
+// リソースグループの削除の確認の文（HTML）。消すと起きることは ManagerAPI::documentGroupDeletionImpact()
+$docGroupDeleteConfirm = function (int $id, string $name): string {
+    $impact = manager()->documentGroupDeletionImpact($id);
+    $lines = [sprintf(lang('access_permissions_delete_group_confirm'), hsc($name))];
+    if ($impact['privateDocs'] > 0) {
+        $lines[] = sprintf(lang('access_permissions_delete_group_private'), $impact['privateDocs']);
+    }
+    if ($impact['tmplvars']) {
+        $lines[] = lang('access_permissions_delete_group_tmplvars');
+    }
+    return implode("\n", $lines);
 };
 ?>
 <h1><?= lang($access['title']) ?></h1>
@@ -131,7 +149,14 @@ $renameForm = function (string $field, int $id, string $name, string $deleteOper
                         if ($pid != '') {
                             echo "</li></ul></li>\n";
                         }
-                        echo $renameForm('document_group', (int) $row['id'], $row['name'], 'delete_document_group');
+                        echo $renameForm(
+                            'document_group',
+                            (int) $row['id'],
+                            $row['name'],
+                            'delete_document_group',
+                            $docGroupDeleteConfirm((int) $row['id'], $row['name']),
+                            manager()->documentGroupDeleteDenial((int) $row['id'])
+                        );
                         echo "<ul>\n";
                         echo "\t<li>" . lang('access_permissions_resources_in_group') . ' ';
                     }

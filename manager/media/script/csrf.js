@@ -12,7 +12,8 @@
  * - 状態を変える操作（サーバー側の csrfProtectedActions()）は POST でしか受け付けない（GET・HEAD は 405）。
  *   JS からは EvoCsrf.post(url) で送る。id などのパラメータは url のクエリに残し、本文はトークンだけにする。
  *   PHP が出力するリンク・ボタンは data-evo-post 属性を付ける（クリックで href / data-href へ POST する。
- *   値を "full" にすると、シェルを通さず画面全体を移す。ログアウトなど）
+ *   値を "full" にすると、シェルを通さず画面全体を移す。ログアウトなど）。
+ *   data-evo-confirm 属性に文（HTML。属性の値としてエスケープして出す）を書くと、EvoDialog.confirm() で確かめて OK のときだけ送る（見出しは data-evo-confirm-title）
  * - EvoCsrf.url(url) は URL に csrf_token を付ける。状態を変える操作には使えなくなったため非推奨（外部の拡張のために残す）
  *
  * shell.js が HTMLFormElement.prototype.submit を退避して使うため、shell.js より先に読み込むこと。
@@ -91,7 +92,17 @@
             return;
         }
         e.preventDefault();
-        window.EvoCsrf.post(url, { fullPage: el.getAttribute('data-evo-post') === 'full' });
+        var options = { fullPage: el.getAttribute('data-evo-post') === 'full' };
+        var message = el.getAttribute('data-evo-confirm');
+        if (!message) {
+            window.EvoCsrf.post(url, options);
+            return;
+        }
+        window.EvoDialog.confirm(message, el.getAttribute('data-evo-confirm-title') || '', function (ok) {
+            if (ok) {
+                window.EvoCsrf.post(url, options);
+            }
+        });
     });
 
     function ensureFormToken(form) {
