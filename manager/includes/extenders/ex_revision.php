@@ -69,6 +69,15 @@ class REVISION
         return $obj;
     }
 
+    /**
+     * 下書きの TV の値を、下書きの画面・プレビューに出す値にする。空は既定値（$defaultText）。
+     * 下書きの保存で、既定値と同じ値は空にしてある（DocAPI::limitDraftTmplvars()）。採用すると行が無くなり既定値になるので、それと同じに出す
+     */
+    public function tmplvarDisplayValue($value, $defaultText)
+    {
+        return $value === '' ? $defaultText : $value;
+    }
+
     public function getDraft($elmid)
     {
         $rs = db()->select(

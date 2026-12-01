@@ -340,10 +340,9 @@ function mergeDraft($content, $draft)
             continue;
         }
         $tvid = 'tv' . $v['id'];
-        // 下書きに項目が無い TV は文書の値のまま（採用で変えない TV と同じ読み方）。
-        // 空の値は、既定値と同じ値を下書きの保存で空にしたもので、採用すると行が無くなる。文書を開いたときと同じく既定値を出す
+        // 下書きに項目が無い TV は文書の値のまま（採用で変えない TV と同じ読み方）。空の値は既定値で出す（REVISION::tmplvarDisplayValue()）
         if (isset($draft[$tvid])) {
-            $content[$k]['value'] = $draft[$tvid] === '' ? $v['default_text'] : $draft[$tvid];
+            $content[$k]['value'] = evo()->revision->tmplvarDisplayValue($draft[$tvid], $v['default_text']);
             unset($draft[$tvid]);
         }
     }
