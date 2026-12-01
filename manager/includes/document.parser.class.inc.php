@@ -3787,12 +3787,14 @@ class DocumentParser
                     if (preg_match('/^tv([0-9]+)$/', $k, $mt)) {
                         $row = db()->getRow(
                             db()->select(
-                                'name',
+                                'name, default_text',
                                 '[+prefix+]site_tmplvars',
-                                where('id', '=', $mt[1])
+                                where('id', '=', (int)$mt[1])
                             )
                         );
                         $k = $row['name'];
+                        // 空の値は既定値で出す（採用したあとと同じ内容をプレビューで確かめられるように）
+                        $v = $this->revision->tmplvarDisplayValue($v, $row['default_text']);
                     }
                     $tmp[$k] = $v;
                 }
