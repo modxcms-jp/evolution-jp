@@ -3207,7 +3207,8 @@ trait DocumentParserSubParserTrait
             $draft['editedon'] = $row['editedon'];
             $draft['editedby'] = $row['editedby'];
 
-            if ($modx->doc->updateFromDraft($draft, $row['elmid']) !== false) {
+            // 公開側で動くので、TV の既定値の @@EVAL は評価しない（既定値と同じ値は、下書きの保存で空にしてある）
+            if ($modx->doc->updateFromDraft($draft, $row['elmid'], false) !== false) {
                 db()->delete(
                     '[+prefix+]site_revision',
                     sprintf('internalKey=%d', $row['internalKey'])

@@ -224,9 +224,11 @@ class DocAPI
     /**
      * 下書きを文書へ採用する（今すぐ採用・予約の時刻の採用の共通の入口）。
      * 文書の項目は update() で、TV は下書きの tv<ID> の値を通常の保存と同じ規則（tmplvarValueForSave()）で保存する。
-     * $draft は draftForAdoption() の返り値
+     * $draft は draftForAdoption() の返り値。
+     * $evaluateEvalDefault が偽なら、既定値が @@EVAL の TV は既定値を評価しない（予約の反映は公開側で動くため。
+     * 既定値と同じ値は、下書きを保存するとき limitDraftTmplvars() が空にしてある）
      */
-    public function updateFromDraft($draft, $docid)
+    public function updateFromDraft($draft, $docid, $evaluateEvalDefault = true)
     {
         $rs = $this->update($draft, $docid);
         if ($rs === false) {
@@ -236,7 +238,7 @@ class DocAPI
         foreach ($this->templateTmplvars($draft['template'] ?? 0, false) as $row) {
             $key = 'tv' . $row['id'];
             if (array_key_exists($key, $draft)) {
-                $tmplvars[$row['id']] = $this->tmplvarValueForSave($row, $draft[$key]);
+                $tmplvars[$row['id']] = $this->tmplvarValueForSave($row, $draft[$key], $evaluateEvalDefault);
             }
         }
         if ($tmplvars) {
@@ -250,13 +252,15 @@ class DocAPI
      * 下書きに入れる TV の値を、通常の保存と同じ範囲に絞る。
      * テンプレートに無い TV と、今のユーザーが変えられない TV は落とす。選ばなかった複数選択の TV は、
      * 採用で空にできるよう空文字で残す（下書きの項目が無いことは「変えない」の意味にするため）。
-     * テンプレートにあって今のユーザーが変えられない TV の下書きの値は、$existing（保存済みの下書き）のものを引き継ぐ
+     * テンプレートにあって今のユーザーが変えられない TV の下書きの値は、$existing（保存済みの下書き）のものを引き継ぐ。
+     * 既定値と同じ値は空にしておく（通常の保存で行を作らないのと同じ。既定値が @@EVAL ならここ＝管理画面で評価して比べ、
+     * 予約の反映＝公開側では評価しない。updateFromDraft()）
      */
     public function limitDraftTmplvars($fields, $existing = [])
     {
         $inTemplate = [];
         foreach ($this->templateTmplvars($fields['template'] ?? 0, false) as $row) {
-            $inTemplate['tv' . $row['id']] = true;
+            $inTemplate['tv' . $row['id']] = $row;
         }
         $allowed = [];
         foreach ($this->templateTmplvars($fields['template'] ?? 0) as $row) {
@@ -274,6 +278,15 @@ class DocAPI
         foreach ($existing as $key => $value) {
             if (isset($inTemplate[$key]) && !isset($allowed[$key])) {
                 $fields[$key] = $value;
+            }
+        }
+        foreach ($inTemplate as $key => $row) {
+            // URL 型（接頭辞つき）は、接頭辞をつなぐのが REVISION の保存なので、ここでは比べない
+            if (!array_key_exists($key, $fields) || isset($fields[$key . '_prefix'])) {
+                continue;
+            }
+            if ($this->tmplvarValueForSave($row, $fields[$key]) === false) {
+                $fields[$key] = '';
             }
         }
         return $fields;
@@ -319,20 +332,27 @@ class DocAPI
 
     /**
      * TV の値を保存する形にする。配列は '||' でつなぐ。空か既定値と同じなら false（保存せず、あれば行を消す）。
-     * リソースの保存と下書きの採用の共通の規則。URL 型の接頭辞は呼び出し側で整えてから渡す
+     * リソースの保存と下書きの採用の共通の規則。URL 型の接頭辞は呼び出し側で整えてから渡す。
+     * $evaluateEvalDefault が偽なら、既定値が @@EVAL の TV は既定値を評価せず、比べない（空でなければ値を返す）
      */
-    public function tmplvarValueForSave($row, $value)
+    public function tmplvarValueForSave($row, $value, $evaluateEvalDefault = true)
     {
         if (is_array($value)) {
             $value = implode('||', $value);
         }
         $value = (string)$value;
+        if (strlen($value) === 0) {
+            return false;
+        }
         // @@EVAL の既定値は $row を読めるので、変数名は通常の保存のときと同じにしておく
         $default = $row['default_text'];
         if (substr($default, 0, 6) === '@@EVAL') {
+            if (!$evaluateEvalDefault) {
+                return $value;
+            }
             $default = eval(trim(substr($default, 7)));
         }
-        return strlen($value) > 0 && $value != $default ? $value : false;
+        return $value != $default ? $value : false;
     }
 
     /**

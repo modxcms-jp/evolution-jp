@@ -347,9 +347,9 @@ function mergeDraft($content, $draft)
             continue;
         }
         $tvid = 'tv' . $v['id'];
-        // 下書きに項目が無い TV は文書の値のまま（採用で変えない TV と同じ読み方）
+        // 下書きに項目が無い TV は文書の値のまま（採用で変えない TV と同じ読み方）。空の値は既定値で出す（REVISION::tmplvarDisplayValue()）
         if (isset($draft[$tvid])) {
-            $content[$k]['value'] = $draft[$tvid];
+            $content[$k]['value'] = evo()->revision->tmplvarDisplayValue($draft[$tvid], $v['default_text']);
             unset($draft[$tvid]);
         }
     }
