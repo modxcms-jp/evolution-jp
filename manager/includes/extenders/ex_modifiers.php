@@ -554,7 +554,6 @@ class MODIFIERS
         $_ = [
             sprintf('%sassets/modifiers/mdf_%s.inc.php', MODX_BASE_PATH, $cmd),
             sprintf('%sassets/modifiers/%s.php', MODX_BASE_PATH, $cmd),
-            sprintf('%sassets/plugins/phx/modifiers%s.phx.php', MODX_BASE_PATH, $cmd),
         ];
         // 条件系のモディファイアは getValueFromPreset() で $this->condition に積む。
         // コアの同名ファイル（mdf_memberof.inc.php など）は真偽を返す部品なので、
