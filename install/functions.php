@@ -1008,7 +1008,7 @@ function installerSessionKeys()
         'database_collation', 'database_charset', 'database_connection_method',
         'adminname', 'adminemail', 'adminpass', 'adminpassconfirm', 'adminpass_hash', 'managerlanguage',
         'chkagree', 'installdata', 'template', 'tv', 'chunk', 'snippet', 'plugin', 'module',
-        'convert_to_utf8mb4', 'install_log_path', 'installer_cleanup',
+        'convert_to_utf8mb4', 'offset_timezone_choice', 'install_log_path', 'installer_cleanup',
     ];
 }
 

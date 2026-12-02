@@ -11,6 +11,12 @@ if (sessionv('prevAction') === 'options') {
     saveInstallSelection();
     if (sessionv('is_upgradeable')) {
         sessionv('*convert_to_utf8mb4', post_strvar('convert_to_utf8mb4', '1') === '0' ? 0 : 1);
+        require_once MODX_CORE_PATH . 'offset_timezone.class.inc.php';
+        sessionv('*offset_timezone_choice', post_choicevar(
+            'offset_timezone_choice',
+            [EvoOffsetTimezone::KEEP, EvoOffsetTimezone::SHIFT],
+            EvoOffsetTimezone::KEEP
+        ));
     }
 }
 
@@ -183,6 +189,16 @@ echo sprintf(
     lang('sql_version_is'),
     $modx->db->getVersion()
 );
+
+// 時差の移し替えで直し方を選んだとき（オプションの画面）は、選んだものを示す
+if ($isUpgrade) {
+    require_once MODX_CORE_PATH . 'offset_timezone.class.inc.php';
+    if (EvoOffsetTimezone::pendingChoice() !== null) {
+        echo p(echo_ok() . hsc(lang('offset_timezone_title')) . ': ' . hsc(lang(
+            sessionv('offset_timezone_choice') === EvoOffsetTimezone::SHIFT ? 'offset_timezone_shift' : 'offset_timezone_keep'
+        )));
+    }
+}
 
 // Version and strict mode check end
 

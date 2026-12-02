@@ -64,6 +64,16 @@ if (sessionv('is_upgradeable')) {
         $ph['has_utf8mb4_conversion_option'] = 1;
     }
 }
+$ph['offset_timezone_option'] = '';
+$ph['has_offset_timezone_option'] = 0;
+if (sessionv('is_upgradeable')) {
+    require_once MODX_CORE_PATH . 'offset_timezone.class.inc.php';
+    $offsetPending = EvoOffsetTimezone::pendingChoice();
+    if ($offsetPending !== null) {
+        $ph['offset_timezone_option'] = block_offset_timezone_option($ph, $offsetPending) . "\n";
+        $ph['has_offset_timezone_option'] = 1;
+    }
+}
 $ph['object_list'] = show_object_list($ph) . "\n";
 
 echo evo()->parseText(
@@ -79,6 +89,10 @@ function show_object_list($ph)
         [$ph['block_templates'], $ph['block_tvs'], $ph['block_chunks'], $ph['block_modules'], $ph['block_plugins'], $ph['block_snippets']]
     );
     if (trim($objects) === '') {
+        // 「$lastInstallTime だけを更新する」の文は、下に選ぶ欄があるときは出さない（選ぶ欄と食い違う）
+        if (empty($ph['has_utf8mb4_conversion_option']) && !empty($ph['has_offset_timezone_option'])) {
+            return '';
+        }
         $langKey = !empty($ph['has_utf8mb4_conversion_option']) ? 'no_update_options_with_utf8mb4' : 'no_update_options';
         return evo()->parseText(sprintf('<strong>[+%s+]</strong>', $langKey), $ph);
     }
@@ -183,6 +197,56 @@ TPL;
     $ph['convert_checked'] = $convert ? 'checked' : '';
     $ph['skip_checked'] = $convert ? '' : 'checked';
     $ph['utf8mb4_conversion_table_list'] = $utf8mb4Details['table_list_html'];
+    return evo()->parseText($tpl, $ph);
+}
+
+// 時差の移し替え（#2025）で、時差と PHP の時間帯から時間帯を決められない組み合わせのときだけ、直し方を選ばせる
+function block_offset_timezone_option($ph, array $pending)
+{
+    $offset = (int)$pending['offset'];
+    $tz = (string)$pending['timezone'];
+    $phpOffset = EvoOffsetTimezone::phpOffsetSeconds($tz);
+    $choice = sessionv('offset_timezone_choice', EvoOffsetTimezone::KEEP);
+
+    $tpl = <<< TPL
+<h3>[+offset_timezone_title+]</h3>
+<p>[+offset_timezone_explain+]</p>
+<p>
+    <label><input type="radio" name="offset_timezone_choice" value="[+keep_value+]" [+keep_checked+] />&nbsp;[+offset_timezone_keep+]</label><br />
+    <label><input type="radio" name="offset_timezone_choice" value="[+shift_value+]" [+shift_checked+] />&nbsp;[+offset_timezone_shift+]</label>
+</p>
+<p>[+offset_timezone_example+]</p>
+TPL;
+    // 値はこのあと parseText() を通るので hsc_for_tpl()
+    $ph['offset_timezone_explain'] = hsc_for_tpl(sprintf(
+        lang('offset_timezone_explain'),
+        EvoOffsetTimezone::formatOffset($offset),
+        $tz,
+        EvoOffsetTimezone::formatOffset($phpOffset),
+        EvoOffsetTimezone::formatOffset($phpOffset + $offset)
+    ));
+    $ph['keep_value'] = EvoOffsetTimezone::KEEP;
+    $ph['shift_value'] = EvoOffsetTimezone::SHIFT;
+    $ph['keep_checked'] = $choice === EvoOffsetTimezone::SHIFT ? '' : 'checked';
+    $ph['shift_checked'] = $choice === EvoOffsetTimezone::SHIFT ? 'checked' : '';
+
+    $nearest = EvoOffsetTimezone::nearestSchedule($offset);
+    if ($nearest === null) {
+        $ph['offset_timezone_example'] = hsc_for_tpl(lang('offset_timezone_no_schedule'));
+    } else {
+        // それぞれの直し方で今より前になる予約は、アップデートのあと最初のアクセスで動く
+        $format = static function ($time) use ($tz) {
+            if ($time <= time()) {
+                return lang('offset_timezone_right_after');
+            }
+            return (new DateTime('@' . $time))->setTimezone(new DateTimeZone($tz))->format('Y/m/d H:i');
+        };
+        $ph['offset_timezone_example'] = hsc_for_tpl(sprintf(
+            lang('offset_timezone_example'),
+            $format($nearest),
+            $format($nearest - $offset)
+        ));
+    }
     return evo()->parseText($tpl, $ph);
 }
 
