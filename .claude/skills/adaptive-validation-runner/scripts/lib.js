@@ -1,6 +1,7 @@
 // 動作確認スクリプトの共通ヘルパー（CommonJS）。
 // playwright はリポジトリに含めない。作業用ディレクトリへ入れ、NODE_PATH で解決させる:
 //   NODE_PATH=<作業用>/node_modules node .claude/skills/adaptive-validation-runner/scripts/<script>.js
+const fs = require('fs');
 const { execFileSync } = require('child_process');
 
 // 並走時は公開先のアドレスを分ける（127.0.0.2 など）。127.0.0.1 のときは従来どおり localhost で開く
@@ -97,6 +98,27 @@ async function refreshCache(page) {
     await page.waitForTimeout(1000);
 }
 
+// app コンテナが /var/www/html にマウントしている作業ツリー（ホストのパス）。
+// カレントやスクリプトの場所でなく、動いているコンテナから決める（setup-site.js・upgrade-fixture.js の overlay が使う）
+function mountedRoot() {
+    let source = '';
+    try {
+        source = execFileSync('docker', [
+            'inspect', '-f', '{{range .Mounts}}{{if eq .Destination "/var/www/html"}}{{.Source}}{{end}}{{end}}',
+            config.appContainer,
+        ], { stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim();
+    } catch (e) {
+        throw new Error(`${config.appContainer} を調べられない（コンテナが起動しているか、EVO_VALIDATE_NAME が合っているか確かめる）`);
+    }
+    if (source === '') {
+        throw new Error(`${config.appContainer} に /var/www/html のマウントが無い。作業ツリーを決められない`);
+    }
+    if (!fs.existsSync(source)) {
+        throw new Error(`マウント元 ${source} がこのホストから見えない（Docker がホストと別のファイルシステムで動いている可能性）`);
+    }
+    return source;
+}
+
 // ブランチ切り替え直後は OPcache（revalidate_freq=2）が古いコードを返すことがある
 async function waitForCodeReload(ms = 3000) {
     await sleep(ms);
@@ -172,6 +194,6 @@ async function latestMail(timeoutMs = 10000) {
 }
 
 module.exports = {
-    config, sleep, sql, dbClient, appExec, newPage, login, refreshCache, waitForCodeReload,
+    config, sleep, sql, dbClient, appExec, mountedRoot, newPage, login, refreshCache, waitForCodeReload,
     watchFetch, clickAlertOk, shellState, isSafeModeLogin, clearMail, latestMail,
 };
