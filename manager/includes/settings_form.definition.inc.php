@@ -228,7 +228,18 @@ return [
                             $now = $valid
                                 ? (new DateTime('now', new DateTimeZone($name)))->format('Y-m-d H:i:s')
                                 : date('Y-m-d H:i:s');
-                            return sprintf(lang('setting_site_timezone_desc'), hsc($now));
+                            $desc = sprintf(lang('setting_site_timezone_desc'), hsc($now));
+                            // ふだんの PHP の時間帯（サイトのタイムゾーンに切り替える前のもの）と違えば、続けて知らせる。
+                            // 意図しない時間帯（PHP の既定の UTC など）が保存されたサイトが気づけるようにする（#2048）
+                            $php = (string)evo()->serverTimezone;
+                            if (!$valid || $php === '' || $php === $name || !evo()->isTimezoneName($php)) {
+                                return $desc;
+                            }
+                            return $desc . ' ' . sprintf(
+                                lang('setting_site_timezone_php_differs'),
+                                hsc($php),
+                                hsc((new DateTime('now', new DateTimeZone($php)))->format('Y-m-d H:i:s'))
+                            );
                         },
                     ],
                 ],
