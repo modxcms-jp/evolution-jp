@@ -1,20 +1,26 @@
 <?php
 
 /**
- * 時差の設定 server_offset_time から、サイトのタイムゾーン site_timezone を決める（#1852・#2025）。
+ * 時差の設定 server_offset_time から、サイトのタイムゾーン site_timezone を決める（#1852・#2025・#2048）。
  * 移し替えのマイグレーション（MIGRATION_ID）と、アップデーターのオプションの画面（install/actions/options.php）が使う。
- *
- * PHP の時間帯のずれと時差の和が時間帯として表せない組み合わせ（PHP が Asia/Tokyo のまま時差 +9 で UTC+18 になる、など）では、
- * マイグレーションは止まる。アップデーターでは、その組み合わせのときだけ直し方を選ばせ、マイグレーションの前に当てる。
- * - KEEP: 予約の日時は動かさない。時差は二重に足されていたとみなし、時差を 0 にしてから移す（site_timezone は PHP の時間帯）
- * - SHIFT: 予約の日時から時差を引く。site_timezone を PHP の時間帯で先に入れてから移す
- * どちらも DB の 1 行を変えるだけで、あとはマイグレーションの既存の流れで進む（時差 0 なら列を直さない、site_timezone の行があれば上書きしない）。
+ * 名前を決められるかの判定は resolve() の 1 か所。決められない組み合わせでは、マイグレーションは止まり、
+ * アップデーターではその組み合わせのときだけ直し方を選ばせ、マイグレーションの前に当てる（choiceTable()）。
+ * - 時差が時間帯として表せない（PHP が Asia/Tokyo のまま時差 +9 で UTC+18 になる、など）
+ *   - KEEP: 予約の日時は動かさない。時差は二重に足されていたとみなし、時差を 0 にする（site_timezone は PHP の時間帯）
+ *   - SHIFT: 予約の日時から時差を引く（site_timezone は PHP の時間帯）
+ * - 時差 0 で、PHP の時間帯が Asia/Tokyo でない
+ *   - TOKYO: site_timezone を Asia/Tokyo にする
+ *   - PHP: site_timezone を PHP の時間帯にする
+ * どれも DB の行を変えるだけで、あとはマイグレーションの既存の流れで進む（時差 0 なら列を直さない、site_timezone の行があれば上書きしない）。
  */
 final class EvoOffsetTimezone
 {
     const MIGRATION_ID = '20261129_212445_move_server_offset_to_site_timezone';
     const KEEP = 'keep';
     const SHIFT = 'shift';
+    const TOKYO = 'tokyo';
+    const PHP = 'php';
+    const DEFAULT_TIMEZONE = 'Asia/Tokyo';
 
     /**
      * 移し替えの基準にする PHP の時間帯。DocumentParser がサイトのタイムゾーンに切り替えたあとなら、切り替える前のもの
@@ -57,22 +63,75 @@ final class EvoOffsetTimezone
     }
 
     /**
+     * 時差と PHP の時間帯から、site_timezone に入れる名前を決める。決められなければ null（アップデーターで選ばせ、マイグレーションは止まる）。
+     * 時差 0 で PHP の時間帯が Asia/Tokyo でないときは決めない。PHP の時間帯は php.ini の置き方や SAPI（CGI・モジュール・CLI）で
+     * たやすく変わり、UTC は date.timezone が無いときの PHP の既定値なので、サイトがその時間帯で動いていた証拠にならない（#2048）。
+     * 時差があるときは、時差を入れたこと自体がサイトの時刻を合わせた跡なので、PHP の時間帯と時差の和で決める（nameFor()）
+     */
+    public static function resolve(int $offset, string $tz): ?string
+    {
+        if ($offset === 0) {
+            return $tz === self::DEFAULT_TIMEZONE ? $tz : null;
+        }
+        return self::nameFor($offset, $tz);
+    }
+
+    /**
      * アップデーターで直し方を選ばせる状況なら、その材料を返す。選ばせないなら null。
-     * 時差が 0 でなく、site_timezone の行が無く、時差と PHP の時間帯から名前を決められないとき
+     * server_offset_time の行があり、site_timezone の行が無く、resolve() が名前を決められないとき
      *
      * @return array{offset: int, timezone: string}|null
      */
     public static function pendingChoice(): ?array
     {
         $offset = self::settingValue('server_offset_time');
-        if ($offset === null || (int)$offset === 0 || self::settingValue('site_timezone') !== null) {
+        if ($offset === null || self::settingValue('site_timezone') !== null) {
             return null;
         }
         $tz = self::phpTimezone();
-        if (self::nameFor((int)$offset, $tz) !== null) {
+        if (self::resolve((int)$offset, $tz) !== null) {
             return null;
         }
         return ['offset' => (int)$offset, 'timezone' => $tz];
+    }
+
+    /**
+     * 選べる直し方（先頭が既定）
+     *
+     * @return string[]
+     */
+    public static function choices(array $pending): array
+    {
+        return array_keys(self::choiceTable($pending));
+    }
+
+    /**
+     * 選んだ直し方。選べないもの（別の組み合わせのときの値など）なら既定
+     */
+    public static function chosen(array $pending, string $choice): string
+    {
+        $choices = self::choices($pending);
+        return in_array($choice, $choices, true) ? $choice : $choices[0];
+    }
+
+    /**
+     * 直し方ごとに当てる DB の変更。zero_offset は server_offset_time を 0 にするか、site_timezone は入れる名前
+     *
+     * @return array<string, array{zero_offset: bool, site_timezone: string}>
+     */
+    private static function choiceTable(array $pending): array
+    {
+        $tz = (string)$pending['timezone'];
+        if ((int)$pending['offset'] === 0) {
+            return [
+                self::TOKYO => ['zero_offset' => false, 'site_timezone' => self::DEFAULT_TIMEZONE],
+                self::PHP => ['zero_offset' => false, 'site_timezone' => $tz],
+            ];
+        }
+        return [
+            self::KEEP => ['zero_offset' => true, 'site_timezone' => $tz],
+            self::SHIFT => ['zero_offset' => false, 'site_timezone' => $tz],
+        ];
     }
 
     /**
@@ -80,21 +139,26 @@ final class EvoOffsetTimezone
      */
     public static function applyChoice(string $choice, array $pending): bool
     {
-        if ($choice === self::KEEP) {
-            return (bool)db()->update(
+        $table = self::choiceTable($pending);
+        if (!isset($table[$choice])) {
+            return false;
+        }
+        $change = $table[$choice];
+        if ($change['zero_offset']) {
+            $updated = db()->update(
                 db()->escape(['setting_value' => '0']),
                 '[+prefix+]system_settings',
                 "setting_name='server_offset_time'"
             );
+            if (!$updated) {
+                return false;
+            }
         }
-        if ($choice === self::SHIFT) {
-            // system_settings は AUTO_INCREMENT が無く、insert() は成功しても 0 を返すので、false かどうかで見る
-            return db()->insert(
-                db()->escape(['setting_name' => 'site_timezone', 'setting_value' => (string)$pending['timezone']]),
-                '[+prefix+]system_settings'
-            ) !== false;
-        }
-        return false;
+        // system_settings は AUTO_INCREMENT が無く、insert() は成功しても 0 を返すので、false かどうかで見る
+        return db()->insert(
+            db()->escape(['setting_name' => 'site_timezone', 'setting_value' => $change['site_timezone']]),
+            '[+prefix+]system_settings'
+        ) !== false;
     }
 
     /**
@@ -156,13 +220,28 @@ final class EvoOffsetTimezone
      */
     public static function failureMessage(int $offset, string $tz, string $settingsTable): string
     {
+        $insert = 'php evo.php db:query "INSERT INTO ' . $settingsTable
+            . ' (setting_name, setting_value) VALUES (\'site_timezone\', \'%s\')"';
+        if ($offset === 0) {
+            return sprintf(
+                'Cannot decide site_timezone: the time offset is 0 and the PHP timezone is %s, '
+                . 'which may only be the PHP default (date.timezone is not set). '
+                . 'Choose one of the following and run "php evo.php migrate" again (in the updater, choose it on the options screen): '
+                . '(a) use %s: ' . $insert . ' (b) use %s: ' . $insert,
+                $tz,
+                self::DEFAULT_TIMEZONE,
+                self::DEFAULT_TIMEZONE,
+                $tz,
+                $tz
+            );
+        }
         $phpOffset = self::phpOffsetSeconds($tz);
         return sprintf(
             'Cannot decide site_timezone from the offset (%d seconds, offset %d, timezone %s). '
             . 'The offset %s hours added to the PHP timezone %s (UTC%s) gives UTC%s, which is not a timezone. '
             . 'Choose one of the following and run "php evo.php migrate" again (in the updater, choose it on the options screen): '
-            . '(a) keep the schedule dates as they are: php evo.php db:query "UPDATE %s SET setting_value=\'0\' WHERE setting_name=\'server_offset_time\'" '
-            . '(b) subtract the offset from the schedule dates: php evo.php db:query "INSERT INTO %s (setting_name, setting_value) VALUES (\'site_timezone\', \'%s\')"',
+            . '(a) keep the schedule dates as they are: php evo.php db:query "UPDATE %s SET setting_value=\'0\' WHERE setting_name=\'server_offset_time\'" and ' . $insert . ' '
+            . '(b) subtract the offset from the schedule dates: ' . $insert,
             $phpOffset + $offset,
             $offset,
             $tz,
@@ -171,7 +250,7 @@ final class EvoOffsetTimezone
             self::formatOffset($phpOffset),
             self::formatOffset($phpOffset + $offset),
             $settingsTable,
-            $settingsTable,
+            $tz,
             $tz
         );
     }

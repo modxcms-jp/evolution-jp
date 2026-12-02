@@ -1112,6 +1112,7 @@ return [
     'setting_resource_tree_node_name_desc' => '管理画面のリソースツリー上のノード表示に使用するリソースフィールドを指定します。デフォルトは pagetitle ですが、menutitle・alias など任意のリソースフィールドを使用できます。',
     'setting_site_timezone' => 'サイトのタイムゾーン',
     'setting_site_timezone_desc' => '日時の表示と入力に使うタイムゾーンです。このタイムゾーンの今の時刻は<strong>[%s]</strong>です。',
+    'setting_site_timezone_php_differs' => 'PHP の時間帯は %1$s で、今の時刻は<strong>[%2$s]</strong>です。サイトのタイムゾーンと違うので、意図した値か確かめてください。',
     'setting_server_timezone_sysinfo' => 'サーバーのタイムゾーン',
     'setting_resource_tree_show_deleted_default' => '削除済みリソースの表示',
     'setting_resource_tree_show_deleted_default_desc' => 'ログインしたときに、リソースツリーに削除済みのリソースを表示するかどうかを指定します。ツリーの上のボタンで切り替えた表示は、ログアウトするまで続きます。',

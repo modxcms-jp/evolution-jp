@@ -17,8 +17,9 @@
  * 最後に server_offset_time の行を消し、そのあとで印の行を消す（印を先に消すと、その間で止まったときに、やり直しで二重に引く）。
  * server_offset_time を消したあと印を消す前に止まったときは、次の実行で残った印の行を消す。
  *
- * 名前の決め方は EvoOffsetTimezone::nameFor()（アップデーターのオプションの画面も同じ判定を使う）。
- * 決められない組み合わせでは止まる。アップデーターでは、その前に直し方を選ばせて DB の 1 行を変えてある。
+ * 名前の決め方は EvoOffsetTimezone::resolve()（アップデーターのオプションの画面も同じ判定を使う）。
+ * 決められない組み合わせ（表せない時差、時差 0 で PHP の時間帯が Asia/Tokyo でない）では止まる。
+ * アップデーターでは、その前に直し方を選ばせて DB の行を変えてある。
  */
 return static function (EvoMigrationHelper $m) {
     if (!$m->hasSetting('server_offset_time')) {
@@ -31,27 +32,22 @@ return static function (EvoMigrationHelper $m) {
     $m->log('Moving server_offset_time to site_timezone', ['offset' => $offset, 'timezone' => $tz]);
 
     if (!$m->hasSetting('site_timezone')) {
-        if ($offset === 0) {
-            if ($tz !== 'Asia/Tokyo') {
-                $m->saveSetting('site_timezone', $tz);
-            }
-        } else {
-            $name = EvoOffsetTimezone::nameFor($offset, $tz);
-            if ($name === null) {
-                throw new EvoMigrationException(
-                    // 案内のシェルの 1 行に入れるので、バッククォートで囲まない名前を渡す
-                    EvoOffsetTimezone::failureMessage($offset, $tz, db()->table_prefix . 'system_settings'),
-                    ['offset' => $offset, 'timezone' => $tz, 'seconds' => EvoOffsetTimezone::phpOffsetSeconds($tz) + $offset]
-                );
-            }
-            if (!evo()->isTimezoneName($name)) {
-                throw new EvoMigrationException(
-                    sprintf('Invalid timezone name (%s)', $name),
-                    ['offset' => $offset, 'timezone' => $tz, 'name' => $name]
-                );
-            }
-            $m->saveSetting('site_timezone', $name);
+        $name = EvoOffsetTimezone::resolve($offset, $tz);
+        if ($name === null) {
+            throw new EvoMigrationException(
+                // 案内のシェルの 1 行に入れるので、バッククォートで囲まない名前を渡す
+                EvoOffsetTimezone::failureMessage($offset, $tz, db()->table_prefix . 'system_settings'),
+                ['offset' => $offset, 'timezone' => $tz, 'seconds' => EvoOffsetTimezone::phpOffsetSeconds($tz) + $offset]
+            );
         }
+        if (!evo()->isTimezoneName($name)) {
+            throw new EvoMigrationException(
+                sprintf('Invalid timezone name (%s)', $name),
+                ['offset' => $offset, 'timezone' => $tz, 'name' => $name]
+            );
+        }
+        // 既定と同じ Asia/Tokyo でも保存する。どの時間帯で動くかを DB の行で決め、PHP の環境が変わっても揺れないようにする（#2048）
+        $m->saveSetting('site_timezone', $name);
     }
 
     if ($offset === 0) {

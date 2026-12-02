@@ -12,11 +12,11 @@ if (sessionv('prevAction') === 'options') {
     if (sessionv('is_upgradeable')) {
         sessionv('*convert_to_utf8mb4', post_strvar('convert_to_utf8mb4', '1') === '0' ? 0 : 1);
         require_once MODX_CORE_PATH . 'offset_timezone.class.inc.php';
-        sessionv('*offset_timezone_choice', post_choicevar(
-            'offset_timezone_choice',
-            [EvoOffsetTimezone::KEEP, EvoOffsetTimezone::SHIFT],
-            EvoOffsetTimezone::KEEP
-        ));
+        $offsetPending = EvoOffsetTimezone::pendingChoice();
+        if ($offsetPending !== null) {
+            $offsetChoices = EvoOffsetTimezone::choices($offsetPending);
+            sessionv('*offset_timezone_choice', post_choicevar('offset_timezone_choice', $offsetChoices, $offsetChoices[0]));
+        }
     }
 }
 
@@ -193,9 +193,12 @@ echo sprintf(
 // 時差の移し替えで直し方を選んだとき（オプションの画面）は、選んだものを示す
 if ($isUpgrade) {
     require_once MODX_CORE_PATH . 'offset_timezone.class.inc.php';
-    if (EvoOffsetTimezone::pendingChoice() !== null) {
-        echo p(echo_ok() . hsc(lang('offset_timezone_title')) . ': ' . hsc(lang(
-            sessionv('offset_timezone_choice') === EvoOffsetTimezone::SHIFT ? 'offset_timezone_shift' : 'offset_timezone_keep'
+    $offsetPending = EvoOffsetTimezone::pendingChoice();
+    if ($offsetPending !== null) {
+        $offsetChoice = EvoOffsetTimezone::chosen($offsetPending, (string)sessionv('offset_timezone_choice', ''));
+        echo p(echo_ok() . hsc(lang('offset_timezone_title')) . ': ' . hsc(sprintf(
+            lang('offset_timezone_' . $offsetChoice),
+            $offsetPending['timezone']
         )));
     }
 }

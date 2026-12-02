@@ -1110,6 +1110,7 @@ return [
     'setting_resource_tree_node_name_desc' => 'Specify the Resource field to use when rendering the nodes in the Resource Tree. Defaults to pagetitle, although any Resource field can be used, such as menutitle, alias.',
     'setting_site_timezone' => 'Site timezone',
     'setting_site_timezone_desc' => 'The timezone used to display and enter dates and times. The current time in this timezone is <strong>[%s]</strong>.',
+    'setting_site_timezone_php_differs' => 'The PHP timezone is %1$s, and the current time in it is <strong>[%2$s]</strong>. It differs from the site timezone, so check that the value is what you intend.',
     'setting_server_timezone_sysinfo' => 'Server timezone',
     'setting_resource_tree_show_deleted_default' => 'Show deleted resources',
     'setting_resource_tree_show_deleted_default_desc' => 'Whether to show deleted resources in the Resource Tree after logging in. When toggled with the button above the tree, the choice lasts until you log out.',
