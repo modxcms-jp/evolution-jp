@@ -98,21 +98,25 @@ final class EvoOffsetTimezone
     }
 
     /**
-     * 今より後の予約のうち、いちばん近い日時（DB に入っている値）。無ければ null。
+     * 直し方で動く時刻が変わる予約のうち、いちばん近いものの日時（DB に入っている値）。無ければ null。
+     * 動かさない（KEEP）なら列の値のとおり、時差を引く（SHIFT）なら「列 − 時差」に動くので、
+     * そのどちらかが今より後の予約を候補にする（列 > 今 + min(0, 時差)。負の時差では、今より前の値も引くと未来になる）。
+     * 時差はどの行にも同じだけ効くので、列の値が最も小さい行が、どちらの直し方でもいちばん近い。
      * 予約の条件は反映と同じ EvoPublishSchedule::columns() を使う（文書・チャンクの公開と公開終了、下書きの予約）。
      * アップデーターはマイグレーションの前に呼ぶので、古い DB に無い表・列（1.0 系の site_revision、チャンクの pub_date など）は飛ばす
      */
-    public static function nearestSchedule(): ?int
+    public static function nearestSchedule(int $offset): ?int
     {
         require_once __DIR__ . '/publish_schedule.class.inc.php';
         $now = time();
+        $threshold = $now + min(0, $offset);
         $values = [];
         foreach (EvoPublishSchedule::columns($now) as [$table, $column, $where]) {
             $fullName = '[+prefix+]' . $table;
             if (!self::columnsExist($fullName, $column, $where)) {
                 continue;
             }
-            $rs = db()->select("MIN({$column})", $fullName, "{$where} AND {$column} > {$now}");
+            $rs = db()->select("MIN({$column})", $fullName, "{$where} AND {$column} > {$threshold}");
             $value = $rs ? (int)db()->getValue($rs) : 0;
             if ($value > 0) {
                 $values[] = $value;

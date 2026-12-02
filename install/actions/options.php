@@ -230,11 +230,11 @@ TPL;
     $ph['keep_checked'] = $choice === EvoOffsetTimezone::SHIFT ? '' : 'checked';
     $ph['shift_checked'] = $choice === EvoOffsetTimezone::SHIFT ? 'checked' : '';
 
-    $nearest = EvoOffsetTimezone::nearestSchedule();
+    $nearest = EvoOffsetTimezone::nearestSchedule($offset);
     if ($nearest === null) {
         $ph['offset_timezone_example'] = hsc_for_tpl(lang('offset_timezone_no_schedule'));
     } else {
-        // 時差を引くと今より前になる予約は、アップデートのあと最初のアクセスで動く
+        // それぞれの直し方で今より前になる予約は、アップデートのあと最初のアクセスで動く
         $format = static function ($time) use ($tz) {
             if ($time <= time()) {
                 return lang('offset_timezone_right_after');
