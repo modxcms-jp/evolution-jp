@@ -200,24 +200,49 @@ TPL;
     return evo()->parseText($tpl, $ph);
 }
 
-// 時差の移し替え（#2025）で、時差と PHP の時間帯から時間帯を決められない組み合わせのときだけ、直し方を選ばせる
+// 時差の移し替え（#2025・#2048）で、時差と PHP の時間帯から時間帯を決められない組み合わせのときだけ、直し方を選ばせる。
+// 選ぶものは EvoOffsetTimezone::choices()（先頭が既定）。説明と例の文は、時差 0 かどうかで違う
 function block_offset_timezone_option($ph, array $pending)
 {
     $offset = (int)$pending['offset'];
     $tz = (string)$pending['timezone'];
-    $phpOffset = EvoOffsetTimezone::phpOffsetSeconds($tz);
-    $choice = sessionv('offset_timezone_choice', EvoOffsetTimezone::KEEP);
+    $choice = EvoOffsetTimezone::chosen($pending, (string)sessionv('offset_timezone_choice', ''));
 
+    $radios = [];
+    foreach (EvoOffsetTimezone::choices($pending) as $value) {
+        $radios[] = sprintf(
+            '<label><input type="radio" name="offset_timezone_choice" value="%s" %s />&nbsp;%s</label>',
+            hsc_for_tpl($value),
+            $value === $choice ? 'checked' : '',
+            hsc_for_tpl(sprintf(lang('offset_timezone_' . $value), $tz))
+        );
+    }
     $tpl = <<< TPL
 <h3>[+offset_timezone_title+]</h3>
 <p>[+offset_timezone_explain+]</p>
 <p>
-    <label><input type="radio" name="offset_timezone_choice" value="[+keep_value+]" [+keep_checked+] />&nbsp;[+offset_timezone_keep+]</label><br />
-    <label><input type="radio" name="offset_timezone_choice" value="[+shift_value+]" [+shift_checked+] />&nbsp;[+offset_timezone_shift+]</label>
+    [+offset_timezone_radios+]
 </p>
 <p>[+offset_timezone_example+]</p>
 TPL;
+    $ph['offset_timezone_radios'] = implode("<br />\n    ", $radios);
     // 値はこのあと parseText() を通るので hsc_for_tpl()
+    if ($offset === 0) {
+        $now = static function ($name) {
+            return (new DateTime('now', new DateTimeZone($name)))->format('Y/m/d H:i');
+        };
+        $ph['offset_timezone_explain'] = hsc_for_tpl(sprintf(lang('offset_timezone_zero_explain'), $tz));
+        $ph['offset_timezone_example'] = hsc_for_tpl(sprintf(
+            lang('offset_timezone_zero_example'),
+            EvoOffsetTimezone::DEFAULT_TIMEZONE,
+            $now(EvoOffsetTimezone::DEFAULT_TIMEZONE),
+            $tz,
+            $now($tz)
+        ));
+        return evo()->parseText($tpl, $ph);
+    }
+
+    $phpOffset = EvoOffsetTimezone::phpOffsetSeconds($tz);
     $ph['offset_timezone_explain'] = hsc_for_tpl(sprintf(
         lang('offset_timezone_explain'),
         EvoOffsetTimezone::formatOffset($offset),
@@ -225,11 +250,6 @@ TPL;
         EvoOffsetTimezone::formatOffset($phpOffset),
         EvoOffsetTimezone::formatOffset($phpOffset + $offset)
     ));
-    $ph['keep_value'] = EvoOffsetTimezone::KEEP;
-    $ph['shift_value'] = EvoOffsetTimezone::SHIFT;
-    $ph['keep_checked'] = $choice === EvoOffsetTimezone::SHIFT ? '' : 'checked';
-    $ph['shift_checked'] = $choice === EvoOffsetTimezone::SHIFT ? 'checked' : '';
-
     $nearest = EvoOffsetTimezone::nearestSchedules($offset);
     if ($nearest[EvoOffsetTimezone::KEEP] === null && $nearest[EvoOffsetTimezone::SHIFT] === null) {
         $ph['offset_timezone_example'] = hsc_for_tpl(lang('offset_timezone_no_schedule'));
