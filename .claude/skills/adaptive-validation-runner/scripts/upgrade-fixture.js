@@ -7,6 +7,7 @@
 //   load <file>                 検証用 DB の接頭辞つきの表をすべて消してから、フィクスチャを流し込む
 //                               （EVO_VALIDATE_NAME か EVO_DB_CONTAINER が必須）
 //   migrate                     CLI のガード（requiresInstaller）を通さずに、作業ツリーのランナーを流す
+//   overlay <ref>               app コンテナがマウントしている作業ツリー（古い版）に、<ref> を配布 zip と同じ形で上書きする
 //   create-tables               install/sql/create_tables.sql を、インストーラと同じ置き換えで流す
 //   snapshot <out>              列と索引の定義を TSV に書く
 //   diff <ref> <target>         2 つの snapshot を比べる（違いがあれば終了コード 1）
@@ -16,7 +17,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync, spawnSync } = require('child_process');
-const { config, sql, dbClient } = require('./lib');
+const { config, sql, dbClient, mountedRoot, waitForCodeReload } = require('./lib');
 
 const PREFIX = config.tablePrefix;
 const DATA_FILE = path.join(__dirname, 'upgrade-fixture-data.sql');
@@ -107,10 +108,115 @@ function createTables(text, tableOption) {
     return out;
 }
 
+// CREATE TABLE の文から { 表名: Set(列名) } を作る（列の行は「`名前` 型 ...」で始まる）
+function tableColumns(statements) {
+    const columns = new Map();
+    for (const ddl of statements) {
+        const m = /^CREATE TABLE\s+(?:IF NOT EXISTS\s+)?`([^`]+)`/i.exec(ddl);
+        const names = new Set();
+        for (const line of ddl.split(/\r?\n/).slice(1)) {
+            const c = /^\s*`([^`]+)`\s+\w/.exec(line);
+            if (c) {
+                names.add(c[1]);
+            }
+        }
+        columns.set(m[1], names);
+    }
+    return columns;
+}
+
+// VALUES のあとの (…), (…) を、値の並びの配列にする。値は数・NULL・'…'（'' は ' の書き方）だけを想定する
+function splitTuples(text) {
+    const tuples = [];
+    let depth = 0;
+    let quoted = false;
+    let current = [];
+    let token = '';
+    for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (quoted) {
+            token += ch;
+            if (ch === "'") {
+                if (text[i + 1] === "'") {
+                    token += text[++i];
+                } else {
+                    quoted = false;
+                }
+            }
+            continue;
+        }
+        if (ch === "'") {
+            quoted = true;
+            token += ch;
+        } else if (ch === '(') {
+            depth++;
+            if (depth === 1) {
+                current = [];
+                token = '';
+                continue;
+            }
+            token += ch;
+        } else if (ch === ')') {
+            depth--;
+            if (depth === 0) {
+                current.push(token.trim());
+                tuples.push(current);
+                continue;
+            }
+            token += ch;
+        } else if (ch === ',' && depth === 1) {
+            current.push(token.trim());
+            token = '';
+        } else if (depth >= 1) {
+            token += ch;
+        }
+    }
+    if (quoted || depth !== 0) {
+        fail('フィクスチャのデータの VALUES を読めない（引用符か括弧が閉じていない）');
+    }
+    return tuples;
+}
+
+// フィクスチャのデータを、そのタグの表の形に合わせる。正本はそのタグの CREATE TABLE で、
+// INSERT の列のうち、その表に無い列（後の版で足された列・消された列）を値ごと外す。版ごとのデータの写しは作らない。
+// 外した列は返して表示する（黙って捨てない）。表そのものが無ければ止める
+function adaptData(data, columns) {
+    const dropped = [];
+    const re = /INSERT( IGNORE)? INTO `([^`]+)`\s*\(([^)]*)\)\s*VALUES\s*([\s\S]*?);/g;
+    const adapted = data.replace(re, (whole, ignore, table, colText, valuesText) => {
+        const known = columns.get(table);
+        if (!known) {
+            fail(`フィクスチャのデータが、このタグに無い表へ入れている: ${table}`);
+        }
+        const cols = colText.split(',').map(c => c.trim().replace(/^`|`$/g, ''));
+        const keep = cols.map(c => known.has(c));
+        if (keep.every(Boolean)) {
+            return whole;
+        }
+        cols.forEach((c, i) => {
+            if (!keep[i]) {
+                dropped.push(`${table}.${c}`);
+            }
+        });
+        const tuples = splitTuples(valuesText);
+        for (const t of tuples) {
+            if (t.length !== cols.length) {
+                fail(`フィクスチャのデータの ${table} の値の数が列の数と合わない`);
+            }
+        }
+        const pick = list => list.filter((_, i) => keep[i]);
+        return `INSERT${ignore || ''} INTO \`${table}\` (${pick(cols).map(c => `\`${c}\``).join(', ')}) VALUES\n    `
+            + tuples.map(t => `(${pick(t).join(', ')})`).join(',\n    ') + ';';
+    });
+    return { data: adapted, dropped: [...new Set(dropped)] };
+}
+
 // 文字セット。utf8mb3 は古いサイトのまま、utf8mb4 は installer の convert2utf8mb4 で変換済みのサイト
-// （照合順序は install/functions.php の convert2utf8mb4() と同じ utf8mb4_general_ci）
+// （照合順序は install/functions.php の convert2utf8mb4() と同じ utf8mb4_general_ci）。
+// 照合順序は両方とも書く。古いサイトは MySQL 5.x の utf8 の既定 utf8_general_ci で作られている。
+// 書かないと DB の既定になり、MariaDB 11 では utf8mb3_uca1400_ai_ci という古いサイトに無い形になる
 const CHARSET_OPTIONS = {
-    utf8mb3: 'DEFAULT CHARSET=utf8mb3',
+    utf8mb3: 'DEFAULT CHARSET=utf8mb3 COLLATE utf8mb3_general_ci',
     utf8mb4: 'DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_general_ci',
 };
 
@@ -159,11 +265,17 @@ function cmdBuild(args) {
         fail(`${ref}:${file} から CREATE TABLE を取り出せなかった`);
     }
 
-    const data = fs.readFileSync(DATA_FILE, 'utf8')
-        .split('{PREFIX}').join(PREFIX)
-        .split('{SETTINGS_VERSION}').join(tag)
-        .split('{ADMIN_USER}').join(config.adminUser)
-        .split('{ADMIN_EMAIL}').join(config.adminEmail);
+    const { data, dropped } = adaptData(
+        fs.readFileSync(DATA_FILE, 'utf8')
+            .split('{PREFIX}').join(PREFIX)
+            .split('{SETTINGS_VERSION}').join(tag)
+            .split('{ADMIN_USER}').join(config.adminUser)
+            .split('{ADMIN_EMAIL}').join(config.adminEmail),
+        tableColumns(tables)
+    );
+    if (dropped.length) {
+        console.log(`build: ${tag} の表に無い列を、データから外した: ${dropped.join(', ')}`);
+    }
 
     const header = [
         `-- ${ref}:${file} の CREATE TABLE (${tables.length} 表) と ${path.basename(DATA_FILE)} から作ったフィクスチャ`,
@@ -301,6 +413,50 @@ function cmdMigrate() {
     process.exit(res.status === null ? 1 : res.status);
 }
 
+// --- overlay ---
+
+// app コンテナがマウントしている作業ツリー（古い版を入れたもの）に、新しい版のファイルを上書きする。
+// 利用者が配布 zip（release.yml と同じ git archive。export-ignore のものは入らない）を上書きで展開するのと同じ。
+// 新しい版に無いファイルは消さない（利用者の上書きと同じく残る）。
+// rsync -a のように「大きさと更新時刻が同じなら飛ばす」比べ方をしない（2 つの作業ツリーを同じ秒に作ると、
+// version.inc.php のように大きさが変わらないファイルが飛ばされる）。tar は必ず書き、更新時刻はその版のコミットの時刻になる。
+// 時刻が前のファイルと変わるので、OPcache（revalidate_freq=2）は数秒後に読み直す
+async function cmdOverlay(args) {
+    const ref = args[0];
+    if (!ref) {
+        fail('使い方: overlay <ref>（例: overlay origin/release/1.3.x。リポジトリのルートで実行する）');
+    }
+    let root;
+    try {
+        root = mountedRoot();
+    } catch (e) {
+        fail(e.message);
+    }
+    const top = execFileSync('git', ['rev-parse', '--show-toplevel']).toString().trim();
+    if (fs.realpathSync(root) === fs.realpathSync(top)) {
+        fail('マウントしている作業ツリーが、今いる作業ツリーと同じ。上書きすると作業中の変更が消える。'
+            + 'git worktree add --detach <path> <古い版のタグ> で別の作業ツリーを作り、それをマウントした環境で行う');
+    }
+    let archive;
+    try {
+        archive = execFileSync('git', ['archive', '--format=tar', ref], {
+            stdio: ['ignore', 'pipe', 'pipe'],
+            maxBuffer: 512 * 1024 * 1024,
+        });
+    } catch (e) {
+        fail(`git archive ${ref} に失敗した（ref があるか、リポジトリのルートで実行しているか確かめる）`);
+    }
+    const res = spawnSync('tar', ['-x', '-f', '-', '-C', root], { input: archive, maxBuffer: 64 * 1024 * 1024 });
+    if (res.status !== 0) {
+        process.stderr.write(res.stderr || '');
+        fail(`${root} への展開に失敗した（tar の終了コード ${res.status}）`);
+    }
+    const versionFile = path.join(root, 'manager/includes/version.inc.php');
+    const m = fs.existsSync(versionFile) ? /\$modx_version\s*=\s*'([^']*)'/.exec(fs.readFileSync(versionFile, 'utf8')) : null;
+    await waitForCodeReload();
+    console.log(`overlay: ${ref} を ${root} に上書きした（版 ${m ? m[1] : '不明'}。OPcache が読み直すのを待った）`);
+}
+
 // --- create-tables ---
 
 function cmdCreateTables() {
@@ -430,11 +586,12 @@ const commands = {
     build: cmdBuild,
     load: cmdLoad,
     migrate: cmdMigrate,
+    overlay: cmdOverlay,
     'create-tables': cmdCreateTables,
     snapshot: cmdSnapshot,
     diff: cmdDiff,
 };
 if (!commands[command]) {
-    fail('使い方: upgrade-fixture.js <build|load|migrate|create-tables|snapshot|diff> ...（冒頭のコメントを見る）');
+    fail('使い方: upgrade-fixture.js <build|load|migrate|overlay|create-tables|snapshot|diff> ...（冒頭のコメントを見る）');
 }
-commands[command](rest);
+Promise.resolve(commands[command](rest)).catch(e => fail(e.message));

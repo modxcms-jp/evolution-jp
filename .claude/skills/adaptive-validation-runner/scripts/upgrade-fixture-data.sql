@@ -1,5 +1,6 @@
 -- 古い版の DB を再現するフィクスチャの最小のデータ（upgrade-fixture.js build が、そのタグの CREATE TABLE のあとに足す）。
--- 1.0.0J から今まである列だけを使う（どのタグの定義にも同じ INSERT が通る）。
+-- 版によって無い列（例: 1.3.0J で消えた user_roles.messages）は、build がそのタグの CREATE TABLE と照らして値ごと外す
+-- （upgrade-fixture.js の adaptData()）。版ごとの写しは作らない。値は数・NULL・'…' だけで書く（build が読む形）。
 -- プレースホルダー: {PREFIX} 表の接頭辞 / {SETTINGS_VERSION} そのタグの版 / {ADMIN_USER} {ADMIN_EMAIL} 管理者
 -- 管理者のパスワードは入れない（load が、流し込む前の DB の値に置き換える）。
 --
