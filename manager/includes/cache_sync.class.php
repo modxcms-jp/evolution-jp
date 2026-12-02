@@ -18,6 +18,9 @@ class synccache
     private $session_name = '';
     private $previous_refresh_time = null;
 
+    // 前の反映の時刻として使う、いちばん古い時刻。これより前の予約の日時は無いので、時刻の来た予約をすべて数える
+    const REFLECT_ALL_DUE = 1;
+
     public function __construct()
     {
         if (!$this->target) {
@@ -329,6 +332,15 @@ class synccache
     }
 
     /**
+     * 前の反映の時刻を当てにできないとき（アップデート・マイグレーションのあと）に、作り直しの前に呼ぶ。
+     * 時刻の来た予約はどれも反映されていないものとして数え、残っていれば次のリクエストで反映させる
+     */
+    public function reflectDueSchedules()
+    {
+        $this->previous_refresh_time = self::REFLECT_ALL_DUE;
+    }
+
+    /**
      * キャッシュを作り直さずに保存したあと、予約の反映の時刻が今より早くなるときだけ basicConfig.php を書き直す
      */
     public function publishSoonerRefreshTime()
@@ -393,16 +405,16 @@ class synccache
     }
 
     /**
-     * 前のキャッシュに書いた反映の時刻。読み込み済みなら DocumentParser の値を使う。
+     * 前のキャッシュに書いた反映の時刻。reflectDueSchedules() を呼んであれば、その値。読み込み済みなら DocumentParser の値を使う。
      * updatePublishStatus() は反映を済ませたあとに 0 にするので、反映の直後の作り直しでは引き継がない
      */
     private function previousRefreshTime()
     {
-        if (isset(evo()->cacheRefreshTime) && evo()->cacheRefreshTime !== '') {
-            return evo()->cacheRefreshTime;
-        }
         if ($this->previous_refresh_time !== null) {
             return $this->previous_refresh_time;
+        }
+        if (isset(evo()->cacheRefreshTime) && evo()->cacheRefreshTime !== '') {
+            return evo()->cacheRefreshTime;
         }
 
         // include すると、あとの include_once が読み込まなくなるので、該当の行だけを読む
