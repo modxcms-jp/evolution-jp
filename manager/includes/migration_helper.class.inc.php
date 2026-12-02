@@ -270,7 +270,11 @@ class EvoMigrationHelper
     }
 
     /**
-     * 表の文字セットと照合順序。表が無ければ null
+     * 表の文字セットと照合順序。表が無ければ null。表があるのに文字セットを求められなければ例外
+     *
+     * 文字セットは、照合順序の名前の最初の「_」までを INFORMATION_SCHEMA.CHARACTER_SETS で引いて求める。
+     * COLLATIONS や COLLATION_CHARACTER_SET_APPLICABILITY の COLLATION_NAME と突き合わせる形は、
+     * MariaDB 10.10 以降の文字セットに依らない照合順序（utf8mb4_uca1400_ai_ci は uca1400_ai_ci として載る）で行を返さない
      *
      * @return array|null ['charset' => 文字セット, 'collation' => 照合順序]
      */
@@ -278,8 +282,9 @@ class EvoMigrationHelper
     {
         $this->assertName($table);
         $rows = $this->rows(sprintf(
-            'SELECT c.CHARACTER_SET_NAME, t.TABLE_COLLATION FROM INFORMATION_SCHEMA.TABLES t'
-            . ' JOIN INFORMATION_SCHEMA.COLLATIONS c ON c.COLLATION_NAME = t.TABLE_COLLATION'
+            'SELECT t.TABLE_COLLATION, cs.CHARACTER_SET_NAME FROM INFORMATION_SCHEMA.TABLES t'
+            . ' LEFT JOIN INFORMATION_SCHEMA.CHARACTER_SETS cs'
+            . " ON cs.CHARACTER_SET_NAME = SUBSTRING_INDEX(t.TABLE_COLLATION, '_', 1)"
             . " WHERE t.TABLE_SCHEMA='%s' AND t.TABLE_NAME='%s'",
             db()->escape(db()->config['dbase']),
             db()->escape(db()->config['table_prefix'] . $table)
@@ -287,9 +292,17 @@ class EvoMigrationHelper
         if (!$rows) {
             return null;
         }
+        $collation = (string)$rows[0]['TABLE_COLLATION'];
+        $charset = (string)$rows[0]['CHARACTER_SET_NAME'];
+        if ($collation === '' || $charset === '') {
+            throw new EvoMigrationException(
+                sprintf('Failed to determine the character set of table %s (collation: %s).', $table, $collation ?: 'none'),
+                ['table' => $table, 'collation' => $collation]
+            );
+        }
         return [
-            'charset' => $this->assertName($rows[0]['CHARACTER_SET_NAME']),
-            'collation' => $this->assertName($rows[0]['TABLE_COLLATION']),
+            'charset' => $this->assertName($charset),
+            'collation' => $this->assertName($collation),
         ];
     }
 
