@@ -275,7 +275,7 @@ if (sessionv('is_upgradeable')) {
                 : lang('migration_runner_failed')
         ));
         printf('<p class="mono">%s</p>', nl2br(hsc($migration['error'])));
-        if ($migration['failed'] === EvoOffsetTimezone::MIGRATION_ID) {
+        if ($migration['failed'] === EvoOffsetTimezone::MIGRATION_ID && EvoOffsetTimezone::pendingChoice() !== null) {
             printf('<p>%s</p>', hsc(lang('offset_timezone_retry')));
         }
         printf('<p>%s</p>', lang('some_tables_not_updated'));

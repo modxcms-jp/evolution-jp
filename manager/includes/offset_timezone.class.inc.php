@@ -88,28 +88,31 @@ final class EvoOffsetTimezone
             );
         }
         if ($choice === self::SHIFT) {
-            return (bool)db()->insert(
+            // system_settings は AUTO_INCREMENT が無く、insert() は成功しても 0 を返すので、false かどうかで見る
+            return db()->insert(
                 db()->escape(['setting_name' => 'site_timezone', 'setting_value' => (string)$pending['timezone']]),
                 '[+prefix+]system_settings'
-            );
+            ) !== false;
         }
         return false;
     }
 
     /**
-     * 今より後の予約（文書の公開日・公開終了日、下書きの予約）のうち、いちばん近い日時。無ければ null
+     * 今より後の予約のうち、いちばん近い日時（DB に入っている値）。無ければ null。
+     * 予約の条件は反映と同じ EvoPublishSchedule::columns() を使う（文書・チャンクの公開と公開終了、下書きの予約）。
+     * アップデーターはマイグレーションの前に呼ぶので、古い DB に無い表・列（1.0 系の site_revision、チャンクの pub_date など）は飛ばす
      */
     public static function nearestSchedule(): ?int
     {
+        require_once __DIR__ . '/publish_schedule.class.inc.php';
         $now = time();
         $values = [];
-        $queries = [
-            ['pub_date', '[+prefix+]site_content', "published=0 AND pub_date > {$now}"],
-            ['unpub_date', '[+prefix+]site_content', "published=1 AND unpub_date > {$now}"],
-            ['pub_date', '[+prefix+]site_revision', "status='standby' AND pub_date > {$now}"],
-        ];
-        foreach ($queries as [$column, $table, $where]) {
-            $rs = db()->select("MIN({$column})", $table, $where);
+        foreach (EvoPublishSchedule::columns($now) as [$table, $column, $where]) {
+            $fullName = '[+prefix+]' . $table;
+            if (!self::columnsExist($fullName, $column, $where)) {
+                continue;
+            }
+            $rs = db()->select("MIN({$column})", $fullName, "{$where} AND {$column} > {$now}");
             $value = $rs ? (int)db()->getValue($rs) : 0;
             if ($value > 0) {
                 $values[] = $value;
@@ -153,6 +156,23 @@ final class EvoOffsetTimezone
             $settingsTable,
             $tz
         );
+    }
+
+    /**
+     * 表と、列・条件に出てくる列（引用符の中を除いた小文字の名前）が、すべてあるか
+     */
+    private static function columnsExist(string $fullName, string $column, string $where): bool
+    {
+        if (!db()->tableExists($fullName)) {
+            return false;
+        }
+        preg_match_all('/\b[a-z][a-z_]*\b/', preg_replace("/'[^']*'/", '', $where), $m);
+        foreach (array_unique(array_merge([$column], $m[0])) as $name) {
+            if (!db()->fieldExists($name, $fullName)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static function settingValue(string $name): ?string

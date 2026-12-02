@@ -65,11 +65,13 @@ if (sessionv('is_upgradeable')) {
     }
 }
 $ph['offset_timezone_option'] = '';
+$ph['has_offset_timezone_option'] = 0;
 if (sessionv('is_upgradeable')) {
     require_once MODX_CORE_PATH . 'offset_timezone.class.inc.php';
     $offsetPending = EvoOffsetTimezone::pendingChoice();
     if ($offsetPending !== null) {
         $ph['offset_timezone_option'] = block_offset_timezone_option($ph, $offsetPending) . "\n";
+        $ph['has_offset_timezone_option'] = 1;
     }
 }
 $ph['object_list'] = show_object_list($ph) . "\n";
@@ -87,6 +89,10 @@ function show_object_list($ph)
         [$ph['block_templates'], $ph['block_tvs'], $ph['block_chunks'], $ph['block_modules'], $ph['block_plugins'], $ph['block_snippets']]
     );
     if (trim($objects) === '') {
+        // 「$lastInstallTime だけを更新する」の文は、下に選ぶ欄があるときは出さない（選ぶ欄と食い違う）
+        if (empty($ph['has_utf8mb4_conversion_option']) && !empty($ph['has_offset_timezone_option'])) {
+            return '';
+        }
         $langKey = !empty($ph['has_utf8mb4_conversion_option']) ? 'no_update_options_with_utf8mb4' : 'no_update_options';
         return evo()->parseText(sprintf('<strong>[+%s+]</strong>', $langKey), $ph);
     }
@@ -211,7 +217,8 @@ function block_offset_timezone_option($ph, array $pending)
 </p>
 <p>[+offset_timezone_example+]</p>
 TPL;
-    $ph['offset_timezone_explain'] = hsc(sprintf(
+    // 値はこのあと parseText() を通るので hsc_for_tpl()
+    $ph['offset_timezone_explain'] = hsc_for_tpl(sprintf(
         lang('offset_timezone_explain'),
         EvoOffsetTimezone::formatOffset($offset),
         $tz,
@@ -225,12 +232,16 @@ TPL;
 
     $nearest = EvoOffsetTimezone::nearestSchedule();
     if ($nearest === null) {
-        $ph['offset_timezone_example'] = hsc(lang('offset_timezone_no_schedule'));
+        $ph['offset_timezone_example'] = hsc_for_tpl(lang('offset_timezone_no_schedule'));
     } else {
+        // 時差を引くと今より前になる予約は、アップデートのあと最初のアクセスで動く
         $format = static function ($time) use ($tz) {
+            if ($time <= time()) {
+                return lang('offset_timezone_right_after');
+            }
             return (new DateTime('@' . $time))->setTimezone(new DateTimeZone($tz))->format('Y/m/d H:i');
         };
-        $ph['offset_timezone_example'] = hsc(sprintf(
+        $ph['offset_timezone_example'] = hsc_for_tpl(sprintf(
             lang('offset_timezone_example'),
             $format($nearest),
             $format($nearest - $offset)

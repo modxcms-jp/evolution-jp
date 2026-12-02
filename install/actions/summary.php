@@ -194,7 +194,7 @@ echo sprintf(
 if ($isUpgrade) {
     require_once MODX_CORE_PATH . 'offset_timezone.class.inc.php';
     if (EvoOffsetTimezone::pendingChoice() !== null) {
-        echo p(echo_ok() . hsc(lang(
+        echo p(echo_ok() . hsc(lang('offset_timezone_title')) . ': ' . hsc(lang(
             sessionv('offset_timezone_choice') === EvoOffsetTimezone::SHIFT ? 'offset_timezone_shift' : 'offset_timezone_keep'
         )));
     }

@@ -83,7 +83,7 @@ TopicPath 2.0.4（2023-12）で引数の名前を `&stopIds` に変えたあと�
 - 戻せない値: 保存のたびにずれた予約の日時と、過去に予約公開した文書の公開日時（`publishedon`）。「公開日を自動で入れる」（`auto_pub_date`）で入った過去の公開日（`pub_date`。公開した本当の時刻が入っていた）も、時差を引くので、その分早く表示される（予約の動きには影響しない。`publishedon` はそのまま）
 - `install/tpl/config.inc.tpl` の `date_default_timezone_set('Asia/Tokyo')` を外した（アップデーターが `config.inc.php` を書き直すので、既存のサイトからも消える）。`extra.config.php` でタイムゾーンを設定していたサイトは、移し替えのときの値が `site_timezone` に入り、以後は設定が優先する
 
-PR・Issue: #1852
+PR・Issue: #1852・#2025
 
 ### @DIRECTORY・@DIR の値
 
