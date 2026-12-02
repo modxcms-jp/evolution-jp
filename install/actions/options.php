@@ -230,12 +230,15 @@ TPL;
     $ph['keep_checked'] = $choice === EvoOffsetTimezone::SHIFT ? '' : 'checked';
     $ph['shift_checked'] = $choice === EvoOffsetTimezone::SHIFT ? 'checked' : '';
 
-    $nearest = EvoOffsetTimezone::nearestSchedule($offset);
-    if ($nearest === null) {
+    $nearest = EvoOffsetTimezone::nearestSchedules($offset);
+    if ($nearest[EvoOffsetTimezone::KEEP] === null && $nearest[EvoOffsetTimezone::SHIFT] === null) {
         $ph['offset_timezone_example'] = hsc_for_tpl(lang('offset_timezone_no_schedule'));
     } else {
-        // それぞれの直し方で今より前になる予約は、アップデートのあと最初のアクセスで動く
+        // 今以前になる予約は、アップデートのあと最初のアクセスで動く
         $format = static function ($time) use ($tz) {
+            if ($time === null) {
+                return lang('offset_timezone_none');
+            }
             if ($time <= time()) {
                 return lang('offset_timezone_right_after');
             }
@@ -243,8 +246,8 @@ TPL;
         };
         $ph['offset_timezone_example'] = hsc_for_tpl(sprintf(
             lang('offset_timezone_example'),
-            $format($nearest),
-            $format($nearest - $offset)
+            $format($nearest[EvoOffsetTimezone::KEEP]),
+            $format($nearest[EvoOffsetTimezone::SHIFT])
         ));
     }
     return evo()->parseText($tpl, $ph);
