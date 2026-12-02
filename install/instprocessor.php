@@ -361,7 +361,6 @@ $ph['database_server'] = sessionv('database_server');
 $ph['database_user'] = sessionv('database_user');
 $ph['database_password'] = sessionv('database_password');
 $ph['database_connection_charset'] = sessionv('database_charset');
-$ph['database_connection_method'] = sessionv('database_connection_method');
 $ph['dbase'] = trim(sessionv('dbase', ''), '`');
 $ph['table_prefix'] = sessionv('table_prefix');
 $ph['lastInstallTime'] = time();

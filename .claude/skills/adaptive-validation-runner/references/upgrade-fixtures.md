@@ -23,9 +23,10 @@
 
 | 副コマンド | 役割 |
 | --- | --- |
-| `build <tag> [--out <file>] [--charset utf8mb3\|utf8mb4]` | `git show release-<tag>:<path>` で CREATE TABLE を取り出し、`upgrade-fixture-data.sql` を足して SQL を作る。出力先は `$EVO_WORK_DIR/fixture-<tag>.sql`（`--charset utf8mb4` は `fixture-<tag>-utf8mb4.sql`。作業用ディレクトリはリポジトリの外に置く）。元の文にある CREATE TABLE を 1 つでも取り出せなければ止まる。文字セットは「タグと CREATE TABLE の元」を見る |
+| `build <tag> [--out <file>] [--charset utf8mb3\|utf8mb4]` | `git show release-<tag>:<path>` で CREATE TABLE を取り出し、`upgrade-fixture-data.sql` を足して SQL を作る。出力先は `$EVO_WORK_DIR/fixture-<tag>.sql`（`--charset utf8mb4` は `fixture-<tag>-utf8mb4.sql`。作業用ディレクトリはリポジトリの外に置く）。元の文にある CREATE TABLE を 1 つでも取り出せなければ止まる。データの列は、そのタグの CREATE TABLE に合わせて外す（「フィクスチャのデータ」）。文字セットは「タグと CREATE TABLE の元」を見る |
 | `load <file>` | 接頭辞（`EVO_TABLE_PREFIX`、既定 `modx_`）の表をすべて消してから、ファイルを流し込む。`EVO_VALIDATE_NAME`（か `EVO_DB_CONTAINER`）が無いと止まる（既定のコンテナ名で別のセッションの表を消さないため）。消す前に、対象のコンテナ名と表の数を出す。管理者（ID 1）のパスワードは、流し込む前の DB の値を引き継ぐので、`admin` / `Passw0rd!2026` でログインできる |
 | `migrate` | アップデーターと同じく、CLI のガード（`EvoMigrator::requiresInstaller()`）を通さずに、作業ツリーのランナーを流す。アプリのコンテナで `manager/includes/cli/bootstrap.php` を読み込んでから `(new EvoMigrator())->run()` を呼ぶ。適用した ID を `Applied <ID>` で 1 行ずつ出し、失敗は ID とエラーを出して終了コード 1。キャッシュは消さない（`system_cache` の無い古い DB では `clearCache()` が処理ごと止めるため） |
+| `overlay <ref>` | app コンテナがマウントしている作業ツリー（古い版を入れたもの）に、`<ref>` を配布 zip と同じ形（`git archive`）で上書きする。新しい版に無いファイルは消さない（利用者が zip を上書きで展開するのと同じ）。今いる作業ツリーがマウントされていれば止まる（作業中の変更を消さないため）。上書きしたあと、OPcache が読み直すのを待つ。古い版のコードから上げるとき（「古い版のコードから上げる」）に使う |
 | `create-tables` | `install/sql/create_tables.sql` を、インストーラ（`install/sqlParser.class.php`）と同じ置き換え（`{PREFIX}`、`{TABLE_OPTION}` を `CHARSET=utf8mb4 COLLATE utf8mb4_general_ci`）で流す。アップデーターの順（ランナー → `create_tables.sql`）を手で再現するときに使う |
 | `snapshot <out>` | 列と索引の定義を、1 行 1 項目の TSV に書く |
 | `diff <ref> <target>` | 2 つの `snapshot` を比べる。違いがあれば終了コード 1、無ければ 0。`<ref>` に無い表は「残す表」として別に数え、違いには入れない |
@@ -109,7 +110,7 @@ rm -rf temp/logs/system/*
 
 - `{PREFIX}` を接頭辞に、`TYPE=MyISAM` を `ENGINE=MyISAM` に（今の MariaDB は `TYPE=` を受け付けない）
 - `{TABLE_OPTION}` を文字セットの指定に。1.0.16J までは文字セットを書かないので、`ENGINE=` のあとに同じものを足す。`--charset` で選ぶ。
-  - `utf8mb3`（既定）: `DEFAULT CHARSET=utf8mb3`。インストーラの utf8mb4 への変換より前の、古いサイトの状態を再現する
+  - `utf8mb3`（既定）: `DEFAULT CHARSET=utf8mb3 COLLATE utf8mb3_general_ci`。インストーラの utf8mb4 への変換より前の、古いサイトの状態を再現する。照合順序は、古いサイトを作った MySQL 5.x の utf8 の既定。書かないと DB の既定になり、MariaDB 11 では古いサイトに無い `utf8mb3_uca1400_ai_ci` になる（1.3 系のアップデーターはこの名前の表の照合順序を読めず、マイグレーションの記録の表を作れずに止まる）
   - `utf8mb4`: `DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_general_ci`。1.1.0J 以降のサイトの多くは、インストーラの `convert2utf8mb4()`（`install/functions.php`。照合順序は `utf8mb4_general_ci`）で変換済みなので、その状態を再現する
 
   1.0.0J を utf8mb4 のまま作ると、MyISAM の索引の長さの上限（1000 バイト）で `aliasidx` が `alias(250)` に切られ、`name` の長い UNIQUE が内部で HASH になって、本物の古いサイトと違う形になる（`snapshot` は前置き長を比べるので `aliasidx` の違いとして出る。HASH は種類を FULLTEXT かどうかだけで比べるので出ない）。1.1.0J と 1.2.3J は列がすでに 245・191 なので、utf8mb3 と utf8mb4 のフィクスチャの `snapshot` に違いは無い（`diff` で 0 件。確かめた）
@@ -117,15 +118,19 @@ rm -rf temp/logs/system/*
 
 ### 動作確認済みのタグ
 
-`build` と `load` は、次の 15 個のすべてでエラー無しで終わる（Docker の mariadb:11）。
+`build` と `load` は、次の 19 個のすべてで、`--charset` の両方ともエラー無しで終わる（Docker の mariadb:11）。
 
-1.0.0J・1.0.5J・1.0.6J・1.0.7J・1.0.10J・1.0.14J.r9・1.0.16J・1.0.17J・1.0.20J・1.0.26J・1.1.0J・1.2.0J・1.2.1J・1.2.2J・1.2.3J
+1.0.0J・1.0.5J・1.0.6J・1.0.7J・1.0.10J・1.0.14J.r9・1.0.16J・1.0.17J・1.0.20J・1.0.26J・1.1.0J・1.2.0J・1.2.1J・1.2.2J・1.2.3J・1.2.4J・1.2.5J・1.2.6J・1.3.0J
+
+1.3.0J は、release/1.3.x へ `overlay` してアップデーターで 1.3.1J まで上がることも確かめた（PHP 8.4）
 
 1.0.0J のフィクスチャと今の新規インストールの差は、ExecPlan `.agent/plans/archive/2026-10-30-migration-mechanism-modernization.md` の Context「1.0.0J と今の最終形の差」の表と同じ項目になる。
 
 ## フィクスチャのデータ
 
-`scripts/upgrade-fixture-data.sql`。1.0.0J から今まである列だけを使い、アップグレードの処理が読む古い値を入れる。
+`scripts/upgrade-fixture-data.sql`。アップグレードの処理が読む古い値を入れる。データは 1 つで、版ごとの写しは作らない。
+`build` は、INSERT の列をそのタグの CREATE TABLE と照らし、その表に無い列（例: 1.3.0J で消えた `user_roles.messages`）を値ごと外して、外した列を表示する。表そのものが無いときは止まる。
+値は数・`NULL`・`'…'` だけで書く（`build` が値を列ごとに分けるときに読む形）。
 
 - システム設定: `settings_version`（そのタグの版）・`install_version`（main を入れたサイトにある行の再現。どのリリースのタグのインストーラも書かず、main の d98d88609 から。値は便宜上そのタグの版）・`manager_theme`（`MODxCarbon`）・`which_editor`（`TinyMCE7`）・`site_id`（配布の既定値）・`site_url`・`emailsender`（`you@example.com`）・`custom_contenttype`・`topmenu_site`（古い既定）・`validate_referer`・`upload_maxsize`（`1048576`）・`use_udperms`・`csrf_token`
 - 管理者（ID 1）と、ロール 1（`empty_trash=0`。利用者が外した権限）、ロール 2（`save_role=1` で一部の権限が 0）
@@ -175,6 +180,21 @@ rm -rf temp/logs/system/*
 - ストレージエンジン: 古いサイトの MyISAM を変える処理がもともと無く、この計画の非対象
 
 `diff` の出力は、`なし`（`<ref>` にあって `<target>` に無い列・索引）、`余分`（`<ref>` に無い列・索引）、`相違`（定義が違う）、`表なし`（`<ref>` にあって `<target>` に無い表）の 4 種類。`<ref>` に無い表は「残す表」（消えた表 `event_log`・`keyword_xref`・`site_content_metatags`・`site_keywords`・`site_metatags` のうち行が入っているもの（空なら `20261118_130000_drop_empty_retired_tables` が消す）や、サンプルの `jot_*`。利用者のデータが入っているので消さない）として別に出す。
+
+## 古い版のコードから上げる
+
+1.3.0J 以降のように今の検証環境（PHP 8.4）で動く版は、DB だけでなくコードも古い版にして、新しい版を上書きしてからアップデーターで上げられる。
+
+```bash
+git worktree add --detach <work>/old release-1.3.0J      # 古い版の作業ツリー（今の作業ツリーとは別に作る）
+docker compose -f <work>/old/compose.yml -f .claude/skills/adaptive-validation-runner/scripts/compose.validation.yml up -d --build
+NODE_PATH=<work>/pw/node_modules node .claude/skills/adaptive-validation-runner/scripts/setup-site.js --sample --editor
+<uf> build 1.3.0J && <uf> load <work>/fixture-1.3.0J.sql   # 要るときだけ。入れた直後の DB で足りるなら省く
+<uf> overlay origin/release/1.3.x                         # 新しい版を上書きする
+# このあと /install/ のアップデーターを最後まで進める
+```
+
+- **版の差し替えは `overlay` で行い、`rsync -a` や `cp -u` で作業ツリーどうしを写さない**: 大きさと更新時刻が同じファイルを飛ばすため、作業ツリーを同じ秒に作ると `version.inc.php` のような大きさの変わらないファイルが古いまま残る。`overlay` は `git archive` を展開するので、必ず書き、更新時刻はその版のコミットの時刻になる（前のファイルと時刻が変わるので、OPcache（`revalidate_freq=2`）は数秒で読み直す。`overlay` はその分を待つ）
 
 ## 古い版のコードを動かさない理由
 

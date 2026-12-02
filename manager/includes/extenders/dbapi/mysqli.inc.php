@@ -16,14 +16,12 @@ class DBAPI
     public $password;
     public $table_prefix;
     public $charset;
-    public $connection_method;
     /**
      * connect() が接続のあとで止めた理由。設定を読む前は messageQuit() が何も出さないので、呼び出し側が出す
      */
     public $connectError = '';
     private $rs;
     private $rawQuery = false;
-    private $dbconnectionmethod;
 
     /**
      * @name:  DBAPI
@@ -35,8 +33,7 @@ class DBAPI
         $user = '',
         $pwd = '',
         $prefix = null,
-        $charset = 'utf8',
-        $connection_method = 'SET CHARACTER SET'
+        $charset = 'utf8'
     )
     {
         $this->config['host'] = $host ?: globalv('database_server', '');
@@ -45,7 +42,6 @@ class DBAPI
         $this->config['pass'] = $pwd ?: globalv('database_password', '');
         $this->config['table_prefix'] = $prefix!==null ? $prefix : globalv('table_prefix');
         $this->config['charset'] = $charset ?: globalv('database_connection_charset');
-        $this->config['connection_method'] = globalv('database_connection_method', $connection_method);
         $this->hostname = &$this->config['host'];
         $this->dbase = &$this->config['dbase'];
         $this->dbname = &$this->dbase;
@@ -53,8 +49,6 @@ class DBAPI
         $this->password = &$this->config['pass'];
         $this->table_prefix = &$this->config['table_prefix'];
         $this->charset = &$this->config['charset'];
-        $this->connection_method = &$this->config['connection_method'];
-        $this->dbconnectionmethod = &$this->config['connection_method'];
     }
 
     public function set($prop_name, $value = null)
@@ -184,14 +178,12 @@ class DBAPI
             // 指定があって設定できなければ、違う文字セットのまま続けないよう止める
             if (!$this->applyConnectionCharset()) {
                 $this->connectError = sprintf(
-                    'Failed to set the connection charset (%s %s). Check $database_connection_charset (DB_CHARSET) in manager/includes/config.inc.php',
-                    $this->connection_method,
+                    'Failed to set the connection charset (SET CHARACTER SET %s). Check $database_connection_charset (DB_CHARSET) in manager/includes/config.inc.php',
                     $this->charset
                 );
                 evo()->messageQuit(
                     sprintf(
-                        "Failed to set the connection charset '%s %s' - %s",
-                        $this->connection_method,
+                        "Failed to set the connection charset 'SET CHARACTER SET %s' - %s",
                         $this->charset,
                         $this->conn->error
                     )
@@ -222,7 +214,7 @@ class DBAPI
         if (!$this->charset) {
             return true;
         }
-        return (bool) $this->conn->query(sprintf('%s %s', $this->connection_method, $this->charset));
+        return (bool) $this->conn->query(sprintf('SET CHARACTER SET %s', $this->charset));
     }
 
     public function select_db($dbase = '')

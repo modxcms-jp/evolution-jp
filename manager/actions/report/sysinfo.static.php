@@ -6,7 +6,6 @@ if (!evo()->hasPermission('logs')) {
     alert()->setError(3);
     alert()->dumpError();
 }
-global $database_connection_method;
 require_once MODX_CORE_PATH . 'db_tables.class.inc.php';
 ?>
 <h1><?= lang('view_sysinfo') ?></h1>
@@ -142,7 +141,6 @@ require_once MODX_CORE_PATH . 'db_tables.class.inc.php';
                 $res = db()->query("SHOW VARIABLES LIKE 'collation_database';");
                 $collation = db()->getRow($res, 'num');
 
-                echo EvoFieldRow::render(['label' => '接続メソッド', 'body' => $database_connection_method]);
                 echo EvoFieldRow::render(['label' => '文字セット照合順序', 'body' => $collation[1]]);
                 $rs = db()->query("SHOW VARIABLES LIKE 'char%';");
                 while ($row = db()->getRow($rs)) {

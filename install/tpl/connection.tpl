@@ -37,12 +37,6 @@
             <p class="labelHolder"><label for="table_prefix">[+connection_screen_table_prefix+]</label>
                 <input id="table_prefix" type="text" value="[+table_prefix+]" name="table_prefix"/>
             </p>
-            <p class="labelHolder">
-            <div id="connection_method" name="connection_method">
-                <input type="hidden" value="SET CHARACTER SET" id="database_connection_method"
-                       name="database_connection_method"/>
-            </div>
-            </p>
             <div class="clickHere" id="databasetestRow">
                 &rarr; <a id="databasetest" href="javascript:void(0)">[+connection_screen_database_test_connection+]</a>
             </div>
@@ -168,7 +162,6 @@
             'dbase': document.getElementById('dbase').value,
             'table_prefix': document.getElementById('table_prefix').value,
             'database_collation': document.getElementById('collation').value,
-            'database_connection_method': 'SET CHARACTER SET',
             'language': language,
             'is_upgradeable': is_upgradeable
         };

@@ -17,7 +17,7 @@ const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const { chromium } = require('playwright');
-const { config, sleep, sql, appExec, newPage, login, refreshCache } = require('./lib');
+const { config, sleep, sql, appExec, mountedRoot, newPage, login, refreshCache } = require('./lib');
 
 const withSample = process.argv.includes('--sample');
 const withEditor = process.argv.includes('--editor');
@@ -28,22 +28,7 @@ let CONFIG_INC;
 let SAMPLE_HTACCESS;
 
 function resolveRoot() {
-    let source = '';
-    try {
-        source = execFileSync('docker', [
-            'inspect', '-f', '{{range .Mounts}}{{if eq .Destination "/var/www/html"}}{{.Source}}{{end}}{{end}}',
-            config.appContainer,
-        ], { stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim();
-    } catch (e) {
-        throw new Error(`${config.appContainer} を調べられない（コンテナが起動しているか、EVO_VALIDATE_NAME が合っているか確かめる）`);
-    }
-    if (source === '') {
-        throw new Error(`${config.appContainer} に /var/www/html のマウントが無い。作業ツリーを決められない`);
-    }
-    if (!fs.existsSync(source)) {
-        throw new Error(`マウント元 ${source} がこのホストから見えない（Docker がホストと別のファイルシステムで動いている可能性）`);
-    }
-    ROOT = source;
+    ROOT = mountedRoot();
     CONFIG_INC = path.join(ROOT, 'manager/includes/config.inc.php');
     SAMPLE_HTACCESS = path.join(ROOT, 'sample.htaccess');
 }

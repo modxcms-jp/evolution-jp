@@ -550,7 +550,6 @@ function isUpGradeable()
     $underscorePos = strpos($collation, '_');
     sessionv('*database_charset', $underscorePos !== false ? substr($collation, 0, $underscorePos) : $collation);
     sessionv('*database_collation', $collation);
-    sessionv('*database_connection_method', 'SET CHARACTER SET');
 
     return 1;
 }
@@ -1005,7 +1004,7 @@ function installerSessionKeys()
     return [
         'test', 'currentAction', 'prevAction', 'install_language', 'is_upgradeable',
         'database_server', 'database_user', 'database_password', 'dbase', 'table_prefix',
-        'database_collation', 'database_charset', 'database_connection_method',
+        'database_collation', 'database_charset',
         'adminname', 'adminemail', 'adminpass', 'adminpassconfirm', 'adminpass_hash', 'managerlanguage',
         'chkagree', 'installdata', 'template', 'tv', 'chunk', 'snippet', 'plugin', 'module',
         'convert_to_utf8mb4', 'offset_timezone_choice', 'install_log_path', 'installer_cleanup',
