@@ -52,8 +52,8 @@ function sampleStatus() {
     return execFileSync('git', ['status', '--porcelain', '--', 'sample.htaccess'], { cwd: ROOT }).toString().trim();
 }
 
-// DB コンテナは起動直後に接続を受け付けないことがあるため、つながるまで待つ
-async function waitForDb(timeoutMs = 60000) {
+// DB コンテナは起動直後に接続を受け付けないことがあるため、つながるまで待つ（MySQL 5.7 は最初の初期化に 1 分ほどかかることがある）
+async function waitForDb(timeoutMs = 120000) {
     const until = Date.now() + timeoutMs;
     for (;;) {
         try {

@@ -25,12 +25,25 @@ config.manager = config.base + '/manager/';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
+// DB コンテナのクライアントのコマンド。MariaDB のイメージは mariadb、MySQL のイメージ（EVO_DB_IMAGE=mysql:5.7 など）は mysql。
+// DB のイメージの違いは、ここで 1 回だけ調べて吸収する（DB が起きる前に呼ばれたら例外にし、覚えない）
+let dbClientName = null;
+function dbClient() {
+    if (dbClientName === null) {
+        dbClientName = execFileSync('docker', [
+            'exec', config.dbContainer, 'sh', '-c',
+            'if command -v mariadb >/dev/null 2>&1; then echo mariadb; else echo mysql; fi',
+        ], { stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim();
+    }
+    return dbClientName;
+}
+
 // DB へ SQL を流す（-N: 列名なし）。結果はタブ区切りの文字列。
-// 失敗時は例外になり、mariadb のエラー出力は例外の stderr に入る（画面には出さない）
+// 失敗時は例外になり、クライアントのエラー出力は例外の stderr に入る（画面には出さない）
 function sql(query) {
     return execFileSync('docker', [
         'exec', config.dbContainer,
-        'mariadb', '-uuser', '-ppassword', 'evodb', '-N', '-e', query,
+        dbClient(), '-uuser', '-ppassword', 'evodb', '-N', '-e', query,
     ], { stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim();
 }
 
@@ -159,6 +172,6 @@ async function latestMail(timeoutMs = 10000) {
 }
 
 module.exports = {
-    config, sleep, sql, appExec, newPage, login, refreshCache, waitForCodeReload,
+    config, sleep, sql, dbClient, appExec, newPage, login, refreshCache, waitForCodeReload,
     watchFetch, clickAlertOk, shellState, isSafeModeLogin, clearMail, latestMail,
 };
