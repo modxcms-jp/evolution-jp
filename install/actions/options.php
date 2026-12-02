@@ -64,6 +64,14 @@ if (sessionv('is_upgradeable')) {
         $ph['has_utf8mb4_conversion_option'] = 1;
     }
 }
+$ph['offset_timezone_option'] = '';
+if (sessionv('is_upgradeable')) {
+    require_once MODX_CORE_PATH . 'offset_timezone.class.inc.php';
+    $offsetPending = EvoOffsetTimezone::pendingChoice();
+    if ($offsetPending !== null) {
+        $ph['offset_timezone_option'] = block_offset_timezone_option($ph, $offsetPending) . "\n";
+    }
+}
 $ph['object_list'] = show_object_list($ph) . "\n";
 
 echo evo()->parseText(
@@ -183,6 +191,51 @@ TPL;
     $ph['convert_checked'] = $convert ? 'checked' : '';
     $ph['skip_checked'] = $convert ? '' : 'checked';
     $ph['utf8mb4_conversion_table_list'] = $utf8mb4Details['table_list_html'];
+    return evo()->parseText($tpl, $ph);
+}
+
+// 時差の移し替え（#2025）で、時差と PHP の時間帯から時間帯を決められない組み合わせのときだけ、直し方を選ばせる
+function block_offset_timezone_option($ph, array $pending)
+{
+    $offset = (int)$pending['offset'];
+    $tz = (string)$pending['timezone'];
+    $phpOffset = EvoOffsetTimezone::phpOffsetSeconds($tz);
+    $choice = sessionv('offset_timezone_choice', EvoOffsetTimezone::KEEP);
+
+    $tpl = <<< TPL
+<h3>[+offset_timezone_title+]</h3>
+<p>[+offset_timezone_explain+]</p>
+<p>
+    <label><input type="radio" name="offset_timezone_choice" value="[+keep_value+]" [+keep_checked+] />&nbsp;[+offset_timezone_keep+]</label><br />
+    <label><input type="radio" name="offset_timezone_choice" value="[+shift_value+]" [+shift_checked+] />&nbsp;[+offset_timezone_shift+]</label>
+</p>
+<p>[+offset_timezone_example+]</p>
+TPL;
+    $ph['offset_timezone_explain'] = hsc(sprintf(
+        lang('offset_timezone_explain'),
+        EvoOffsetTimezone::formatOffset($offset),
+        $tz,
+        EvoOffsetTimezone::formatOffset($phpOffset),
+        EvoOffsetTimezone::formatOffset($phpOffset + $offset)
+    ));
+    $ph['keep_value'] = EvoOffsetTimezone::KEEP;
+    $ph['shift_value'] = EvoOffsetTimezone::SHIFT;
+    $ph['keep_checked'] = $choice === EvoOffsetTimezone::SHIFT ? '' : 'checked';
+    $ph['shift_checked'] = $choice === EvoOffsetTimezone::SHIFT ? 'checked' : '';
+
+    $nearest = EvoOffsetTimezone::nearestSchedule();
+    if ($nearest === null) {
+        $ph['offset_timezone_example'] = hsc(lang('offset_timezone_no_schedule'));
+    } else {
+        $format = static function ($time) use ($tz) {
+            return (new DateTime('@' . $time))->setTimezone(new DateTimeZone($tz))->format('Y/m/d H:i');
+        };
+        $ph['offset_timezone_example'] = hsc(sprintf(
+            lang('offset_timezone_example'),
+            $format($nearest),
+            $format($nearest - $offset)
+        ));
+    }
     return evo()->parseText($tpl, $ph);
 }
 

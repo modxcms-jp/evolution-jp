@@ -16,17 +16,18 @@
  * 防げないのは、UPDATE と印の保存の間でプロセスが止まる、ごく短い隙間だけ（まれなので受け入れる）。
  * 最後に server_offset_time の行を消し、そのあとで印の行を消す（印を先に消すと、その間で止まったときに、やり直しで二重に引く）。
  * server_offset_time を消したあと印を消す前に止まったときは、次の実行で残った印の行を消す。
+ *
+ * 名前の決め方は EvoOffsetTimezone::nameFor()（アップデーターのオプションの画面も同じ判定を使う）。
+ * 決められない組み合わせでは止まる。アップデーターでは、その前に直し方を選ばせて DB の 1 行を変えてある。
  */
 return static function (EvoMigrationHelper $m) {
     if (!$m->hasSetting('server_offset_time')) {
         $m->deleteSetting('server_offset_time_progress');
         return;
     }
+    require_once MODX_CORE_PATH . 'offset_timezone.class.inc.php';
     $offset = (int)$m->setting('server_offset_time');
-    $tz = date_default_timezone_get();
-    if (evo() && evo()->serverTimezone !== null) {
-        $tz = evo()->serverTimezone;
-    }
+    $tz = EvoOffsetTimezone::phpTimezone();
     $m->log('Moving server_offset_time to site_timezone', ['offset' => $offset, 'timezone' => $tz]);
 
     if (!$m->hasSetting('site_timezone')) {
@@ -35,19 +36,12 @@ return static function (EvoMigrationHelper $m) {
                 $m->saveSetting('site_timezone', $tz);
             }
         } else {
-            $seconds = (new DateTime('now', new DateTimeZone($tz)))->getOffset() + $offset;
-            if ($seconds === 32400) {
-                $name = 'Asia/Tokyo';
-            } elseif ($seconds === 0) {
-                $name = 'UTC';
-            } elseif ($seconds % 3600 === 0 && $seconds >= -12 * 3600 && $seconds <= 14 * 3600) {
-                // Etc/GMT の符号は逆（UTC+9 は Etc/GMT-9）。名前は Etc/GMT-14 から Etc/GMT+12 まで
-                $h = intdiv($seconds, 3600);
-                $name = 'Etc/GMT' . ($h > 0 ? '-' : '+') . abs($h);
-            } else {
+            $name = EvoOffsetTimezone::nameFor($offset, $tz);
+            if ($name === null) {
                 throw new EvoMigrationException(
-                    sprintf('Cannot decide site_timezone from the offset (%d seconds, offset %d, timezone %s)', $seconds, $offset, $tz),
-                    ['offset' => $offset, 'timezone' => $tz, 'seconds' => $seconds]
+                    // 案内のシェルの 1 行に入れるので、バッククォートで囲まない名前を渡す
+                    EvoOffsetTimezone::failureMessage($offset, $tz, db()->table_prefix . 'system_settings'),
+                    ['offset' => $offset, 'timezone' => $tz, 'seconds' => EvoOffsetTimezone::phpOffsetSeconds($tz) + $offset]
                 );
             }
             if (!evo()->isTimezoneName($name)) {
