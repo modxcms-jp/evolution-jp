@@ -241,6 +241,20 @@ if (sessionv('is_upgradeable')) {
     ignore_user_abort(true);
     set_time_limit(0);
 
+    // 時差と PHP の時間帯から時間帯を決められないサイトは、オプションの画面で選んだ直し方を、移し替えの前に当てる（#2025）
+    require_once MODX_CORE_PATH . 'offset_timezone.class.inc.php';
+    $offsetPending = EvoOffsetTimezone::pendingChoice();
+    if ($offsetPending !== null) {
+        $offsetChoice = (string) sessionv('offset_timezone_choice', EvoOffsetTimezone::KEEP);
+        if (EvoOffsetTimezone::applyChoice($offsetChoice, $offsetPending)) {
+            log_install_event('Applied the chosen fix for server_offset_time', [
+                'offset' => $offsetPending['offset'],
+                'timezone' => $offsetPending['timezone'],
+                'choice' => $offsetChoice,
+            ]);
+        }
+    }
+
     log_install_event('Running migrations');
     // 記録は、create_tables.sql 以降の必須の処理がすべて済んでからまとめて行う（途中で失敗したら、次のアップデーターで流し直す）
     $migration = (new EvoMigrator())->run(false);
@@ -261,6 +275,9 @@ if (sessionv('is_upgradeable')) {
                 : lang('migration_runner_failed')
         ));
         printf('<p class="mono">%s</p>', nl2br(hsc($migration['error'])));
+        if ($migration['failed'] === EvoOffsetTimezone::MIGRATION_ID && EvoOffsetTimezone::pendingChoice() !== null) {
+            printf('<p>%s</p>', hsc(lang('offset_timezone_retry')));
+        }
         printf('<p>%s</p>', lang('some_tables_not_updated'));
         return;
     }
@@ -544,7 +561,8 @@ foreach ($files as $file) {
 @chmod(MODX_CACHE_PATH . "siteCache.idx.php", 0644);
 @chmod(MODX_CACHE_PATH . "basicConfig.php", 0644);
 
-evo()->clearCache(); // always empty cache after install
+// 予約の日時や時刻の比べ方が変わっていることがあるので、時刻を過ぎた予約は、アップデートのあと最初のアクセスで反映させる
+evo()->clearCache(['reflectDueSchedules' => true]); // always empty cache after install
 log_install_event('Cache cleared');
 
 // remove any locks on the manager functions so initial manager login is not blocked

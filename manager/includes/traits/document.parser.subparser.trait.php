@@ -237,6 +237,9 @@ trait DocumentParserSubParserTrait
         $sync->setCachepath(MODX_CACHE_PATH);
         $sync->setReport($showReport);
         $sync->setTarget($target);
+        if (!empty($params['reflectDueSchedules'])) {
+            $sync->reflectDueSchedules();
+        }
         $sync->emptyCache(); // first empty the cache
 
         return true;

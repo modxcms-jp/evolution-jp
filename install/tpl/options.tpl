@@ -7,6 +7,7 @@
 
     <hr/>
     [+convert_utf8mb4_option+]
+    [+offset_timezone_option+]
     [+install_sample_site+]
 
     <p class="buttonlinks">
