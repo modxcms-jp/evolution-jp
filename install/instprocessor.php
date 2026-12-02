@@ -241,11 +241,11 @@ if (sessionv('is_upgradeable')) {
     ignore_user_abort(true);
     set_time_limit(0);
 
-    // 時差と PHP の時間帯から時間帯を決められないサイトは、オプションの画面で選んだ直し方を、移し替えの前に当てる（#2025）
+    // 時差と PHP の時間帯から時間帯を決められないサイトは、オプションの画面で選んだ直し方を、移し替えの前に当てる（#2025・#2048）
     require_once MODX_CORE_PATH . 'offset_timezone.class.inc.php';
     $offsetPending = EvoOffsetTimezone::pendingChoice();
     if ($offsetPending !== null) {
-        $offsetChoice = (string) sessionv('offset_timezone_choice', EvoOffsetTimezone::KEEP);
+        $offsetChoice = EvoOffsetTimezone::chosen($offsetPending, (string) sessionv('offset_timezone_choice', ''));
         if (EvoOffsetTimezone::applyChoice($offsetChoice, $offsetPending)) {
             log_install_event('Applied the chosen fix for server_offset_time', [
                 'offset' => $offsetPending['offset'],
