@@ -1416,6 +1416,7 @@ return [
     "parent_not_found" => '指定した親リソース（ID: %s）が見つかりません。',
     "update_in_progress_title" => 'メンテナンス中です',
     "update_in_progress_message" => 'システムのアップデート中です。しばらくしてからもう一度お試しいただくか、管理者にお問い合わせください。',
+    "update_in_progress_site_message" => 'アップデートのため、サイトを一時的に停止しています。しばらくしてからもう一度お越しください。',
     "update_upload_installer_message" => 'データベースの更新が必要です。アップデーター（install/ フォルダー）をサイトに置いて実行してください。',
     "remove_installer_manual" => 'install フォルダーを自動で削除できませんでした。FTP などで、install フォルダーを手で削除してください。',
     "go_back" => '戻る',

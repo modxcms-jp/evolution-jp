@@ -7,12 +7,24 @@ if (!function_exists('evo_render_update_pending_page')) {
         header('Content-Type: text/html; charset=utf-8');
         header('Retry-After: 600');
 
+        // 文言と言語は、管理画面のアップデート待ちの表示（manager/index.php）と同じく、
+        // 管理画面の言語の設定（manager_language）の言語ファイルから引く。
+        // 設定を読めないとき（アップデート待ちの DB で読み込みが失敗したときなど）も表示は出すため、英語の言語ファイルを使う
+        try {
+            $lexicon = evo()->getLexicon();
+        } catch (Throwable $e) {
+            $lexicon = evo()->getLexicon('english');
+        }
+        $title = hsc(array_get($lexicon, 'update_in_progress_title', ''));
+        $message = hsc(array_get($lexicon, 'update_in_progress_site_message', ''));
+        $langAttribute = hsc(array_get($lexicon, 'lang_attribute', 'en'));
+
         echo '<!DOCTYPE html>'
-            . '<html lang="en">'
+            . '<html lang="' . $langAttribute . '">'
             . '<head>'
             . '<meta charset="utf-8">'
             . '<meta name="viewport" content="width=device-width, initial-scale=1">'
-            . '<title>Maintenance</title>'
+            . '<title>' . $title . '</title>'
             . '<style>'
             . 'body{margin:0;font-family:-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;background:#ffffff;color:#1f1f1f;'
             . 'display:flex;align-items:center;justify-content:center;min-height:100vh;padding:2rem;box-sizing:border-box;}'
@@ -23,8 +35,8 @@ if (!function_exists('evo_render_update_pending_page')) {
             . '</head>'
             . '<body>'
             . '<main>'
-            . '<h1>We&#8217;re performing maintenance</h1>'
-            . '<p>The site is temporarily unavailable while we complete an update. Please check back soon.</p>'
+            . '<h1>' . $title . '</h1>'
+            . '<p>' . $message . '</p>'
             . '</main>'
             . '</body>'
             . '</html>';
