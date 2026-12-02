@@ -99,28 +99,29 @@ final class EvoOffsetTimezone
 
     /**
      * 直し方ごとに、いちばん近い予約がアップデートのあとに動く日時。その直し方で動く予約が無ければ null。
-     * 予約の条件は、その直し方で動いたあとの値で評価する（反映と同じ EvoPublishSchedule::columns()）。
-     * - SHIFT: 列は「列 − 時差」に動くので、columns(今 + 時差) の条件で「列 > 今 + 時差」を見る。動いたあとの値で評価したのと同じになる
-     * - KEEP: columns(今) の条件で「列 > 今」を見る。負の時差では、移し替える前はまだ先だった予約（列 > 今 + 時差）が今以前になり、
-     *   アップデートのあと最初のアクセスで動くので、それも含める（返す日時が今以前になる）
-     * アップデーターはマイグレーションの前に呼ぶので、古い DB に無い表・列（1.0 系の site_revision、チャンクの pub_date など）は飛ばす
+     * 直し方は、予約の列からずらす量で決まる（KEEP は 0、SHIFT は時差）。列は「列 − ずらす量」になり、本当の今と比べられる。
+     * 動いたあとの値で今の予約の条件を見るのは、元の値で「今 + ずらす量」の条件（反映と同じ EvoPublishSchedule::columns()）を見るのと同じ。
+     * その条件を満たす列のうち、いちばん小さい値からずらす量を引いたものを返す。
+     * 今以前の日時は、時刻を過ぎた予約があるということ。アップデートのあと最初のアクセスで反映される（synccache::reflectDueSchedules()）
      *
      * @return array<string, ?int> KEEP・SHIFT をキーにした日時
      */
     public static function nearestSchedules(int $offset): array
     {
         $now = time();
-        $shift = self::earliestSchedule($now + $offset, $now + $offset);
-        return [
-            self::KEEP => self::earliestSchedule($now, $now + min(0, $offset)),
-            self::SHIFT => $shift === null ? null : $shift - $offset,
-        ];
+        $nearest = [];
+        foreach ([self::KEEP => 0, self::SHIFT => $offset] as $choice => $shift) {
+            $earliest = self::earliestSchedule($now + $shift);
+            $nearest[$choice] = $earliest === null ? null : $earliest - $shift;
+        }
+        return $nearest;
     }
 
     /**
-     * 時刻 $at で予約の条件を満たし、列の値が $after より後のもののうち、いちばん小さい列の値（DB に入っている値）。無ければ null
+     * 時刻 $at で予約の条件を満たすもののうち、いちばん小さい列の値（DB に入っている値）。無ければ null。
+     * アップデーターはマイグレーションの前に呼ぶので、古い DB に無い表・列（1.0 系の site_revision、チャンクの pub_date など）は飛ばす
      */
-    private static function earliestSchedule(int $at, int $after): ?int
+    private static function earliestSchedule(int $at): ?int
     {
         require_once __DIR__ . '/publish_schedule.class.inc.php';
         $values = [];
@@ -129,10 +130,10 @@ final class EvoOffsetTimezone
             if (!self::columnsExist($fullName, $column, $where)) {
                 continue;
             }
-            $rs = db()->select("MIN({$column})", $fullName, "{$where} AND {$column} > {$after}");
-            $value = $rs ? (int)db()->getValue($rs) : 0;
-            if ($value > 0) {
-                $values[] = $value;
+            $rs = db()->select("MIN({$column})", $fullName, $where);
+            $value = $rs ? db()->getValue($rs) : null;
+            if (is_numeric($value)) {
+                $values[] = (int)$value;
             }
         }
         return $values ? min($values) : null;
