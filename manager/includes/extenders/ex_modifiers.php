@@ -33,6 +33,9 @@ class MODIFIERS
     // getSnippetFromFile() がコアの部品（extenders/modifiers/）から読んだ修飾子の名前。parsePhx() が覚えてよいかの判定に使う
     private $coreModifierFiles = [];
 
+    // いま当てている修飾子のタグ（名前:修飾子）。入れ子の分を積み、展開の循環の警告に出す
+    private $filterTrail = [];
+
     public $key;
     public $value;
     public $opt;
@@ -51,27 +54,48 @@ class MODIFIERS
         // 修飾子は文字列の値を受ける前提で、配列は下の strpos() などで止まる（PHP 8 は TypeError、7.4 は警告から 500）。
         // 配列（?b[]=x のようなリクエストの値、配列を入れたプレースホルダー、配列を返すスニペット）は、
         // 修飾子を当てずに空にする。修飾子の無いタグも配列は差し込まず空になるので、それとそろえる。
-        // id( で始まる列は値を使わずに文書の項目を読むので、配列のまま当てる。
+        // id( と id の省略形（:362）で始まる列は値を使わずに文書の項目を読むので、配列のまま当て、値も先に解析しない。
         // 括弧の中が空と評価されたときは、id 修飾子（getValueFromPreset()）が配列なら空を返す
-        if (strpos($modifiers, 'id(') !== 0) {
-            if (is_array($value)) {
-                return '';
+        $this->filterTrail[] = mb_strimwidth("{$key}:{$modifiers}", 0, 100, '…');
+        try {
+            if (!$this->startsWithIdModifier($modifiers)) {
+                if (is_array($value)) {
+                    return '';
+                }
+                $value = $this->parseDocumentSource($value);
             }
-            $value = $this->parseDocumentSource($value);
-        }
-        $this->srcValue = $value;
-        $modifiers = trim($modifiers);
-        $modifiers = ':' . trim($modifiers, ':');
-        $modifiers = str_replace(["\r\n", "\r"], "\n", $modifiers);
-        $modifiers = $this->splitEachModifiers($modifiers);
+            $this->srcValue = $value;
+            $modifiers = trim($modifiers);
+            $modifiers = ':' . trim($modifiers, ':');
+            $modifiers = str_replace(["\r\n", "\r"], "\n", $modifiers);
+            $modifiers = $this->splitEachModifiers($modifiers);
 
-        $this->placeholders = ['phx' => '', 'dummy' => ''];
-        $this->condition = [];
-        $this->vars = [];
-        $this->vars['name'] = &$key;
-        $value = $this->parsePhx($key, $value, $modifiers, $breakTags);
-        $this->vars = [];
-        return $value;
+            $this->placeholders = ['phx' => '', 'dummy' => ''];
+            $this->condition = [];
+            $this->vars = [];
+            $this->vars['name'] = &$key;
+            $value = $this->parsePhx($key, $value, $modifiers, $breakTags);
+            $this->vars = [];
+            return $value;
+        } finally {
+            array_pop($this->filterTrail);
+        }
+    }
+
+    private function startsWithIdModifier($modifiers)
+    {
+        if (strpos($modifiers, 'id(') === 0) {
+            return true;
+        }
+        // 先頭の修飾子の名前。/ の後ろが数字のもの（:1/5）は splitEachModifiers() が割り算として切り出すので、省略形にならない
+        $cmd = trim(substr($modifiers, 0, strcspn($modifiers, ':(=')));
+        return strpos($cmd, '/') === false && $this->isIdShorthand($cmd);
+    }
+
+    // 数字だけの修飾子の名前（:5 や :1/5）。id で文書を指す id 修飾子の省略形
+    private function isIdShorthand($cmd)
+    {
+        return (bool) preg_match('@^[1-9][/0-9]*$@', $cmd);
     }
 
     public function _getDelim($mode, $modifiers)
@@ -330,7 +354,7 @@ class MODIFIERS
     // 修飾子の名前を Filter() で振り分ける形にそろえる。数字だけの名前（:5 や :1/5）は、id で文書を指す id 修飾子になる
     private function normalizeCmd($cmd, &$opt)
     {
-        if (preg_match('@^[1-9][/0-9]*$@', $cmd)) {
+        if ($this->isIdShorthand($cmd)) {
             if (strpos($cmd, '/') !== false) {
                 $cmd = $this->substr($cmd, strrpos($cmd, '/') + 1);
             }
@@ -1541,11 +1565,24 @@ class MODIFIERS
 
     public function parseDocumentSource($content = '')
     {
-        global $modx;
-
         if (strpos($content, '[') === false && strpos($content, '{') === false) {
             return $content;
         }
+
+        // ここは値のタグを展開し切るので、展開の途中で同じ文字列に戻ると限りなく入れ子になる。戻ったら空を返す。
+        // どのタグの値かはここでは分からないので、文字列そのもので見分ける
+        return evo()->withExpansion(
+            'text:' . md5($content),
+            end($this->filterTrail) ?: '(modifier)',
+            function () use ($content) {
+                return $this->expandTags($content);
+            }
+        );
+    }
+
+    private function expandTags($content)
+    {
+        global $modx;
 
         if (!$modx->maxParserPasses) {
             $modx->maxParserPasses = 10;
