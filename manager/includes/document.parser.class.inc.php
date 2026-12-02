@@ -2627,8 +2627,11 @@ class DocumentParser
     // $content に書かれている、解析されるタグ（引数の中に書かれたものを含む。タグの全体の並び）
     private function parsableTags($content)
     {
-        // <@LITERAL> の中は解析されない
-        $content = $this->withCachedSnippetTags($this->escapeLiteralTagsContent($content));
+        // <@LITERAL> の中は解析されず、<!--@IGNORE--> の中は次の周回で消える
+        $content = $this->escapeLiteralTagsContent($content);
+        $content = $this->ignoreCommentedTagsContent($content);
+        $content = $this->ignoreCommentedTagsContent($content, '<!--@IGNORE-->', '<!--@ENDIGNORE-->');
+        $content = $this->withCachedSnippetTags($content);
         $tags = [];
         foreach ([['[*', '*]'], ['[(', ')]'], ['{{', '}}'], ['[[', ']]'], ['[+', '+]']] as [$left, $right]) {
             $matches = $this->getTagsFromContent($content, $left, $right);
