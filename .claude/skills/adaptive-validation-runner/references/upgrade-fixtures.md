@@ -184,17 +184,4 @@ rm -rf temp/logs/system/*
 
 ## DB の版
 
-標準は mariadb:11。古い DB の版で試すときは、`EVO_DB_IMAGE` で変えて環境を作り直す。ボリュームごと作り直すので、`down -v` するだけでなく、インストールで作られた `manager/includes/config.inc.php` も消す（残すと、空の DB に対してサイトが動いてしまい、`setup-site.js` が止まる）。そのあと `up` して `setup-site.js` を流す。
-
-```bash
-# down のときも、起動時と同じ EVO_VALIDATE_NAME を付ける
-EVO_VALIDATE_NAME=<名前> EVO_BIND_IP=<アドレス> docker compose -f compose.yml \
-  -f .claude/skills/adaptive-validation-runner/scripts/compose.validation.yml down -v
-rm -f manager/includes/config.inc.php   # 開発者自身の設定ファイルを使っている作業ツリーでは消さない
-EVO_DB_IMAGE=mariadb:10.4 EVO_VALIDATE_NAME=<名前> EVO_BIND_IP=<アドレス> docker compose -f compose.yml \
-  -f .claude/skills/adaptive-validation-runner/scripts/compose.validation.yml up -d --build
-EVO_VALIDATE_NAME=<名前> EVO_BIND_IP=<アドレス> NODE_PATH=<work>/pw/node_modules \
-  node .claude/skills/adaptive-validation-runner/scripts/setup-site.js --sample --editor
-```
-
-MySQL 公式イメージ（5.7・8.0 など）は、Docker Engine 29 系ではレイヤーを展開できず取得できない（`environment.md` の「既知の落とし穴」）。MySQL の版で確かめられない部分は、取れない理由を検証の記録に書く。
+標準は mariadb:11。古い DB の版（`mariadb:10.4` など）や MySQL 5.7 で試すときは、`EVO_DB_IMAGE` で変えて環境を作り直す。手順は `environment.md` の「DB の版を変える」。

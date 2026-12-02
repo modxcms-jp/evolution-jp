@@ -10,7 +10,7 @@
 | サービス | コンテナ名 | 公開ポート | 備考 |
 | --- | --- | --- | --- |
 | app | `<名前>-app` | `<アドレス>:80` → 8080 | php:8.4-apache（標準の版。ほかの版は「ほかの PHP の版で検証するとき」）。作業ツリーを `/var/www/html` にマウント |
-| db | `<名前>-db` | なし | mariadb:11（DB `evodb`、ユーザー `user` / `password`） |
+| db | `<名前>-db` | なし | mariadb:11（DB `evodb`、ユーザー `user` / `password`。ほかの版は「DB の版を変える」） |
 | mailpit | `<名前>-mailpit` | `<アドレス>:8025` → 8025 | app の mail() は msmtp 経由で mailpit へ届く |
 
 `<アドレス>` は `EVO_BIND_IP`（既定 `127.0.0.1`）。既定の管理者パスワードを使うため、公開先はループバックアドレスに限定している。同じネットワーク上のほかの端末からはつながらない。
@@ -109,7 +109,8 @@ DB の `time_zone` は `+14:00` を受け付けない（MariaDB の上限は `+1
   MySQL 公式イメージ（8.3 / 8.4 とも）は Oracle Linux が土台で、最初のレイヤーにキャラクタデバイス `dev/ptmx`（5,2）を含む。
   ptmx のデバイスファイルを普通に開くと、カーネルは同じディレクトリの `pts`（devpts）を探して端末を割り当てようとし、見つからなければ ENOENT を返す。
   Docker が展開時に、作ったデバイスファイルを開き直しているためと見られる（`docker import` で、置き場所に関係なく 5,2 のデバイスだけが失敗し、`dev/null` などほかのデバイスや FIFO は成功することを確かめた）。
-  MariaDB 公式イメージは Ubuntu が土台で、このデバイスを含まないため問題ない
+  MariaDB 公式イメージは Ubuntu が土台で、このデバイスを含まないため問題ない。
+  `mysql:5.7`・`mysql:8.0` は、Docker Engine 29.8.1 で取得でき、検証環境（「DB の版を変える」）も動いた
 - **Chromium が `libnss3.so: cannot open shared object file` で起動しない**: ホストに Chromium の動作に要る OS のライブラリが無い。ヘッドレスでも同じで、`npx playwright install chromium` はブラウザ本体しか入れない。
   `<work>/pw` で `sudo env "PATH=$PATH" npx playwright install-deps chromium` を一度実行する（apt でホストに入れる）。`env "PATH=$PATH"` が無いと、sudo が PATH を初期化し、ユーザーの環境に入れた `npx` が見つからない（`sudo: 'npx': command not found`）。
   sudo はユーザーが実行する。Playwright のイメージの中で動かして避ける方法は、`lib.js` の `docker exec` のために `docker.sock` を渡すことになる（ホストの Docker を何でも操作できる）ので使わない
@@ -145,6 +146,27 @@ git status --short
 - 確認のために止めたほかのコンテナは、ユーザーの指示に従って戻すか止めたままにする
 - 作業用ディレクトリ（Playwright・確認スクリプト）は、リポジトリの外なので PR には入らない。不要なら消す
 - ユーザーが目視で確かめたい場合は、`down` せずにログイン情報と URL を伝える
+
+## DB の版を変える
+
+標準は mariadb:11。DB の版の互換に関わる変更（SQL の書き方・索引・文字セット・マイグレーション）や、アップデートの通し確認では、動作要件（`README.md`）の下限の MySQL 5.7 でも確かめる。古い MariaDB（`mariadb:10.4` など）も同じ手順で使える。`EVO_DB_IMAGE` に公式イメージを渡し、ボリュームごと作り直す。
+
+```bash
+# down のときも、起動時と同じ EVO_VALIDATE_NAME を付ける
+EVO_VALIDATE_NAME=<名前> EVO_BIND_IP=<アドレス> docker compose -f compose.yml \
+  -f .claude/skills/adaptive-validation-runner/scripts/compose.validation.yml down -v
+rm -f manager/includes/config.inc.php   # 開発者自身の設定ファイルを使っている作業ツリーでは消さない
+EVO_DB_IMAGE=mysql:5.7 EVO_VALIDATE_NAME=<名前> EVO_BIND_IP=<アドレス> docker compose -f compose.yml \
+  -f .claude/skills/adaptive-validation-runner/scripts/compose.validation.yml up -d --build
+EVO_VALIDATE_NAME=<名前> EVO_BIND_IP=<アドレス> NODE_PATH=<work>/pw/node_modules \
+  node .claude/skills/adaptive-validation-runner/scripts/setup-site.js --sample --editor
+```
+
+- `down -v` に加えて `config.inc.php` を消すのは、残すと空の DB に対してサイトが動いてしまい、`setup-site.js` が止まるため
+- DB の環境変数は、MariaDB のイメージが読む `MARIADB_*` と MySQL のイメージが読む `MYSQL_*` を、`compose.validation.yml` が同じ値で並べて渡す。イメージを変えるだけでよい
+- 同梱のスクリプト（`lib.js` の `sql()`、`upgrade-fixture.js`）が使うクライアントのコマンドは、`lib.js` の `dbClient()` が DB コンテナを見て決める（`mariadb` が無ければ `mysql`）。DB を直接叩くときも、MySQL のイメージでは `mariadb` の代わりに `mysql` を使う（`docker exec <名前>-db mysql -uuser -ppassword evodb -e "…"`）
+- MySQL 5.7 は最初の起動で DB の初期化に 1 分ほどかかる。`setup-site.js` はつながるまで待つ（2 分まで）
+- MySQL の公式イメージは、Docker Engine 29 系では取得できないことがある（「既知の落とし穴」）。取れなかったときは、MySQL で確かめられない部分と理由を検証の記録に書く
 
 ## ほかの PHP の版で検証するとき
 

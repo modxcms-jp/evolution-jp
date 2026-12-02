@@ -16,7 +16,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync, spawnSync } = require('child_process');
-const { config, sql } = require('./lib');
+const { config, sql, dbClient } = require('./lib');
 
 const PREFIX = config.tablePrefix;
 const DATA_FILE = path.join(__dirname, 'upgrade-fixture-data.sql');
@@ -181,13 +181,13 @@ function cmdBuild(args) {
 
 // SQL のファイル（または文字列）を DB へ流す。失敗したら標準エラーを出して終了する
 function runSql(input, label) {
-    const res = spawnSync('docker', ['exec', '-i', config.dbContainer, 'mariadb', ...DB_ARGS], {
+    const res = spawnSync('docker', ['exec', '-i', config.dbContainer, dbClient(), ...DB_ARGS], {
         input,
         maxBuffer: 64 * 1024 * 1024,
     });
     if (res.status !== 0) {
         process.stderr.write(res.stderr);
-        fail(`${label} に失敗した（mariadb の終了コード ${res.status}）`);
+        fail(`${label} に失敗した（${dbClient()} の終了コード ${res.status}）`);
     }
 }
 
