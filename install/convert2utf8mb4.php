@@ -67,7 +67,7 @@ class convert2utf8mb4 {
         $rs = db()->select(
             $column,
             'INFORMATION_SCHEMA.SCHEMATA',
-            sprintf("SCHEMA_NAME = '%s'", db()->dbase)
+            sprintf("SCHEMA_NAME = '%s'", db()->escape(db()->dbase))
         );
         return db()->getValue($rs);
     }
