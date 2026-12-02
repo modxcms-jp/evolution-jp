@@ -88,6 +88,43 @@ class DocumentParser
     public $forwardedResponse = false; //sendForward() 経由の prepareResponse か（リクエストされた文書ではない）
     public $previewObject = ''; //プレビュー用の下書き（a=309 が置いたもの、または revision の内容）を保存
     public $snipLapCount;
+    // parseDocumentSource() が周回ごとに、タグの解析の前にかける処理（preprocessPass() が上から順にかける）。
+    // 'marker' が書かれているときだけ、'args' を付けて次のどちらかを呼ぶ
+    // - 'apply': 周回でかける処理
+    // - 'forecast': 差し込む値に次の周回で起きることを、parsableTags() が予想するときの処理。副作用が無いものだけを書く。
+    //   条件分岐は、条件の評価でスニペットなどが動くので評価しない。どの枝が残るか分からないので、中のタグは数えない
+    private const PASS_PREPROCESSES = [
+        [
+            'marker' => '<@IF',
+            'apply' => 'mergeConditionalTagsContent',
+            'forecast' => 'withoutConditionalTagsContent',
+            'args' => [],
+        ],
+        [
+            'marker' => '<!--@IF',
+            'apply' => 'mergeConditionalTagsContent',
+            'forecast' => 'withoutConditionalTagsContent',
+            'args' => [],
+        ],
+        [
+            'marker' => '<!--@IGNORE:BEGIN-->',
+            'apply' => 'ignoreCommentedTagsContent',
+            'forecast' => 'ignoreCommentedTagsContent',
+            'args' => [],
+        ],
+        [
+            'marker' => '<!--@IGNORE-->',
+            'apply' => 'ignoreCommentedTagsContent',
+            'forecast' => 'ignoreCommentedTagsContent',
+            'args' => ['<!--@IGNORE-->', '<!--@ENDIGNORE-->'],
+        ],
+        [
+            'marker' => '<!--@MODX:',
+            'apply' => 'mergeCommentedTagsContent',
+            'forecast' => 'mergeCommentedTagsContent',
+            'args' => [],
+        ],
+    ];
     // いま展開している途中の値（withExpansion() のキー => 警告に出す名前）と、警告を残した循環
     private $expanding = [];
     private $reportedExpansionCycles = [];
@@ -96,6 +133,11 @@ class DocumentParser
     private $expansionCrossings = [];
     // 展開している途中のチャンク（名前ごと）の、タグの解析を始めたときの $expansionCrossings の数
     private $chunkExpansionStarts = [];
+    // 中のタグを解析せずに差し込んだ値（insertedValue()）。「タグ|値のハッシュ」=> ['label' => 警告に出す名前,
+    // 'tags' => 値に書かれているタグ]
+    private $insertedValues = [];
+    // タグ => そのタグに差し込んだ値（$insertedValues のキーの並び）
+    private $insertedKeys = [];
     public $chunkieCache;
     public $template_path;
     public $lastInstallTime;
@@ -2231,6 +2273,7 @@ class DocumentParser
 
         $fstart = $this->getMicroTime();
 
+        $ownValues = !$ph;
         if (!$ph) {
             $ph = $this->documentObject;
             // dummy phx
@@ -2303,6 +2346,9 @@ class DocumentParser
             // 配列は str_replace の置換値に使用不可（PHP 8.1+ TypeError）。整数・ブール等のスカラーは文字列化して通す
             if (is_array($value)) {
                 continue;
+            }
+            if ($ownValues) {
+                $value = $this->insertedValue($matches[0][$i], $value);
             }
             $content = str_replace($matches[0][$i], (string) $value, $content);
         }
@@ -2493,6 +2539,7 @@ class DocumentParser
 
         $fstart = $this->getMicroTime();
 
+        $ownValues = !$ph;
         if (!$ph) {
             $ph = $this->config;
         }
@@ -2518,6 +2565,9 @@ class DocumentParser
             if (is_array($value)) {
                 continue;
             }
+            if ($ownValues) {
+                $value = $this->insertedValue($matches[0][$i], $value);
+            }
             $content = str_replace($matches[0][$i], (string) $value, $content);
         }
 
@@ -2536,7 +2586,7 @@ class DocumentParser
     public function withExpansion($key, $label, callable $expand)
     {
         if (isset($this->expanding[$key])) {
-            $this->reportExpansionCycle($key, $label);
+            $this->reportExpansionCycle($key, $label, $this->expanding);
             return '';
         }
         $this->expanding[$key] = $label;
@@ -2547,11 +2597,119 @@ class DocumentParser
         }
     }
 
-    private function reportExpansionCycle($key, $label)
+    /**
+     * 中のタグを解析せずに差し込む値 $value を、タグ $tag（`[*content*]` などタグの全体）の値として控えて返す。
+     * 差し込んだ値の中のタグは、あとの周回（parseDocumentSource() などの繰り返し）で読まれるので、展開の途中かどうかを
+     * 呼び出しの入れ子（withExpansion()）では見られない。代わりに、控えた値に書かれているタグを、その値の展開の続きとして扱う。
+     * 前に差し込んだのと同じ値で、その値の続きをたどると同じタグに戻るなら循環なので、警告を残して空を返す（その箇所は空になる）
+     */
+    private function insertedValue($tag, $value)
+    {
+        $value = (string) $value;
+        if (!preg_match('/\[[*(\[!+]|\{\{/', $value)) {
+            return $value;
+        }
+        // 値がタグそのもの（あとの周回で読み直すように、自分の呼び出しだけを返すスニペットなど）なら、何も差し込まれないので数えない
+        if ($this->withCachedSnippetTags($value) === $tag) {
+            return $value;
+        }
+
+        $key = "{$tag}|" . md5($value);
+        if (!isset($this->insertedValues[$key])) {
+            $this->insertedValues[$key] = [
+                'label' => mb_strimwidth($tag, 0, 80, '…', 'UTF-8'),
+                'tags' => $this->parsableTags($value),
+            ];
+            $this->insertedKeys[$tag][] = $key;
+            return $value;
+        }
+
+        $visited = [];
+        $trail = $this->insertedTrailTo($tag, $key, $visited);
+        if ($trail === null) {
+            return $value;
+        }
+        $this->reportExpansionCycle($key, $this->insertedValues[$key]['label'], $trail);
+        return '';
+    }
+
+    // 控えた値 $key から、書かれているタグの値をたどって、タグ $tag に戻るまでの道（キー => 警告に出す名前）。戻らなければ null
+    private function insertedTrailTo($tag, $key, array &$visited)
+    {
+        $visited[$key] = true;
+        $trail = [$key => $this->insertedValues[$key]['label']];
+        foreach ($this->insertedValues[$key]['tags'] as $child) {
+            if ($child === $tag) {
+                return $trail;
+            }
+            foreach ($this->insertedKeys[$child] ?? [] as $childKey) {
+                if (isset($visited[$childKey])) {
+                    continue;
+                }
+                $rest = $this->insertedTrailTo($tag, $childKey, $visited);
+                if ($rest !== null) {
+                    return $trail + $rest;
+                }
+            }
+        }
+        return null;
+    }
+
+    // [!snippet!] は、解析の前に [[snippet]] に書き換えられる。タグを見比べるときは、書き換えたあとの形にそろえる
+    private function withCachedSnippetTags($content)
+    {
+        return str_replace(['[!', '!]'], ['[[', ']]'], $content);
+    }
+
+    /**
+     * 周回の前処理を、PASS_PREPROCESSES の上から順に $content にかける。
+     * $use は 'apply'（parseDocumentSource() の周回）か 'forecast'（parsableTags() の予想）
+     */
+    private function preprocessPass($content, $use)
+    {
+        foreach (self::PASS_PREPROCESSES as $step) {
+            if (strpos($content, $step['marker']) !== false) {
+                $content = $this->{$step[$use]}($content, ...$step['args']);
+            }
+        }
+        return $content;
+    }
+
+    // 条件分岐（<@IF:…> から <@ENDIF> まで。<!--@IF の書き方を含む）を、条件を評価せずに、中身ごと除く
+    private function withoutConditionalTagsContent($content)
+    {
+        $content = $this->_prepareCTag($content);
+        $matches = $this->getTagsFromContent($content, '<@IF:', '<@ENDIF>');
+        return $matches ? str_replace($matches[0], '', $content) : $content;
+    }
+
+    // $content に書かれている、解析されるタグ（引数の中に書かれたものを含む。タグの全体の並び）
+    private function parsableTags($content)
+    {
+        // <@LITERAL> の中は解析されない。ほかは、次の周回の前処理で起きることを予想する
+        $content = $this->escapeLiteralTagsContent($content);
+        $content = $this->preprocessPass($content, 'forecast');
+        $content = $this->withCachedSnippetTags($content);
+        $tags = [];
+        foreach ([['[*', '*]'], ['[(', ')]'], ['{{', '}}'], ['[[', ']]'], ['[+', '+]']] as [$left, $right]) {
+            $matches = $this->getTagsFromContent($content, $left, $right);
+            foreach ($matches[0] ?? [] as $i => $tag) {
+                $tags[] = $tag;
+                // 違う種類のタグは、入れ子の中でも上の切り出しで見つかる。同じ種類の入れ子だけ、中をもう一度見る
+                if (strpos($matches[1][$i], $left) !== false) {
+                    $tags = array_merge($tags, $this->parsableTags($matches[1][$i]));
+                }
+            }
+        }
+        return array_values(array_unique($tags));
+    }
+
+    // $expanding は、展開している途中の値（キー => 警告に出す名前）を、たどった順に並べたもの
+    private function reportExpansionCycle($key, $label, array $expanding)
     {
         // 循環は、戻ってきた値から今の位置まで。同じ値の組を巡る循環と、同じ名前の組を巡る循環は 1 件にまとめる
         // （入り口が違うだけの a → b → a と b → a → b、同じ値を別の修飾子で読むもの、修飾子の引数の切り出し方が違うだけのもの）
-        $cycle = array_slice($this->expanding, array_search($key, array_keys($this->expanding), true));
+        $cycle = array_slice($expanding, array_search($key, array_keys($expanding), true));
         $chain = array_values($cycle);
         $chain[] = $label;
         $reported = false;
@@ -2584,6 +2742,8 @@ class DocumentParser
     {
         $this->expanding = [];
         $this->chunkExpansionStarts = [];
+        $this->insertedValues = [];
+        $this->insertedKeys = [];
     }
 
     // 解析の途中で外から値を持ち込んだもの（スニペットの呼び出し、チャンクのタグを含むプレースホルダーの値）を控える。
@@ -2635,6 +2795,7 @@ class DocumentParser
 
         $fstart = $this->getMicroTime();
 
+        $ownValues = !$ph;
         if (!$ph) {
             $ph = $this->chunkCache;
         }
@@ -2677,6 +2838,9 @@ class DocumentParser
             if (is_array($value)) {
                 continue;
             }
+            if ($ownValues) {
+                $value = $this->insertedValue($matches[0][$i], $value);
+            }
             $content = str_replace($matches[0][$i], (string) $value, $content);
         }
 
@@ -2701,6 +2865,7 @@ class DocumentParser
 
         $fstart = $this->getMicroTime();
 
+        $ownValues = !$ph;
         if (!$ph) {
             $ph = $this->placeholders;
         }
@@ -2734,6 +2899,9 @@ class DocumentParser
             }
             if (is_string($value) && strpos($value, '{{') !== false) {
                 $this->noteExpansionCrossing("[+{$key}+]", $value);
+            }
+            if ($ownValues) {
+                $value = $this->insertedValue($matches[0][$i], $value);
             }
             $content = str_replace($matches[0][$i], (string) $value, $content);
         }
@@ -3283,8 +3451,8 @@ class DocumentParser
                 $content = str_replace($matches[0][$i], is_scalar($value) ? (string) $value : '', $content);
                 continue;
             }
-            $value = $this->_get_snip_result($call);
-            $content = str_replace($matches[0][$i], (string) $value, $content);
+            $value = $this->insertedValue($matches[0][$i], $this->_get_snip_result($call));
+            $content = str_replace($matches[0][$i], $value, $content);
         }
 
         if ($this->dumpSnippets) {
@@ -4062,21 +4230,7 @@ class DocumentParser
             $this->invokeEvent('OnParseDocument'); // work on it via $modx->documentOutput
             $source = $this->documentOutput;
 
-            if (strpos($source, '<@IF') !== false) {
-                $source = $this->mergeConditionalTagsContent($source);
-            }
-            if (strpos($source, '<!--@IF') !== false) {
-                $source = $this->mergeConditionalTagsContent($source);
-            }
-            if (strpos($source, '<!--@IGNORE:BEGIN-->') !== false) {
-                $source = $this->ignoreCommentedTagsContent($source);
-            }
-            if (strpos($source, '<!--@IGNORE-->') !== false) {
-                $source = $this->ignoreCommentedTagsContent($source, '<!--@IGNORE-->', '<!--@ENDIGNORE-->');
-            }
-            if (strpos($source, '<!--@MODX:') !== false) {
-                $source = $this->mergeCommentedTagsContent($source);
-            }
+            $source = $this->preprocessPass($source, 'apply');
 
             if (strpos($source, '[+@') !== false) {
                 $source = $this->mergeInlineFilter($source);
