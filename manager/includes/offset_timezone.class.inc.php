@@ -98,28 +98,42 @@ final class EvoOffsetTimezone
     }
 
     /**
-     * 直し方で動く時刻が変わる予約のうち、いちばん近いものの日時（DB に入っている値）。無ければ null。
-     * 動かさない（KEEP）なら列の値のとおり、時差を引く（SHIFT）なら「列 − 時差」に動くので、
-     * そのどちらかが今より後の予約を候補にする（列 > 今 + min(0, 時差)。負の時差では、今より前の値も引くと未来になる）。
-     * 時差はどの行にも同じだけ効くので、列の値が最も小さい行が、どちらの直し方でもいちばん近い。
-     * 予約の条件は反映と同じ EvoPublishSchedule::columns() を使う（文書・チャンクの公開と公開終了、下書きの予約）。
+     * 直し方ごとに、いちばん近い予約がアップデートのあとに動く日時。その直し方で動く予約が無ければ null。
+     * 直し方は、予約の列からずらす量で決まる（KEEP は 0、SHIFT は時差）。列は「列 − ずらす量」になり、本当の今と比べられる。
+     * 動いたあとの値で今の予約の条件を見るのは、元の値で「今 + ずらす量」の条件（反映と同じ EvoPublishSchedule::columns()）を見るのと同じ。
+     * その条件を満たす列のうち、いちばん小さい値からずらす量を引いたものを返す。
+     * 今以前の日時は、時刻を過ぎた予約があるということ。アップデートのあと最初のアクセスで反映される（synccache::reflectDueSchedules()）
+     *
+     * @return array<string, ?int> KEEP・SHIFT をキーにした日時
+     */
+    public static function nearestSchedules(int $offset): array
+    {
+        $now = time();
+        $nearest = [];
+        foreach ([self::KEEP => 0, self::SHIFT => $offset] as $choice => $shift) {
+            $earliest = self::earliestSchedule($now + $shift);
+            $nearest[$choice] = $earliest === null ? null : $earliest - $shift;
+        }
+        return $nearest;
+    }
+
+    /**
+     * 時刻 $at で予約の条件を満たすもののうち、いちばん小さい列の値（DB に入っている値）。無ければ null。
      * アップデーターはマイグレーションの前に呼ぶので、古い DB に無い表・列（1.0 系の site_revision、チャンクの pub_date など）は飛ばす
      */
-    public static function nearestSchedule(int $offset): ?int
+    private static function earliestSchedule(int $at): ?int
     {
         require_once __DIR__ . '/publish_schedule.class.inc.php';
-        $now = time();
-        $threshold = $now + min(0, $offset);
         $values = [];
-        foreach (EvoPublishSchedule::columns($now) as [$table, $column, $where]) {
+        foreach (EvoPublishSchedule::columns($at) as [$table, $column, $where]) {
             $fullName = '[+prefix+]' . $table;
             if (!self::columnsExist($fullName, $column, $where)) {
                 continue;
             }
-            $rs = db()->select("MIN({$column})", $fullName, "{$where} AND {$column} > {$threshold}");
-            $value = $rs ? (int)db()->getValue($rs) : 0;
-            if ($value > 0) {
-                $values[] = $value;
+            $rs = db()->select("MIN({$column})", $fullName, $where);
+            $value = $rs ? db()->getValue($rs) : null;
+            if (is_numeric($value)) {
+                $values[] = (int)$value;
             }
         }
         return $values ? min($values) : null;

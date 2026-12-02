@@ -560,7 +560,8 @@ foreach ($files as $file) {
 @chmod(MODX_CACHE_PATH . "siteCache.idx.php", 0644);
 @chmod(MODX_CACHE_PATH . "basicConfig.php", 0644);
 
-evo()->clearCache(); // always empty cache after install
+// 予約の日時や時刻の比べ方が変わっていることがあるので、時刻を過ぎた予約は、アップデートのあと最初のアクセスで反映させる
+evo()->clearCache(['reflectDueSchedules' => true]); // always empty cache after install
 log_install_event('Cache cleared');
 
 // remove any locks on the manager functions so initial manager login is not blocked

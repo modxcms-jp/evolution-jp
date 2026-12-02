@@ -34,9 +34,10 @@ if ($result['error'] !== null) {
     cli_err("{$target}: {$result['error']}");
 }
 
-// 適用の途中で止まった場合も、済んだ分は反映されているのでキャッシュを消す
+// 適用の途中で止まった場合も、済んだ分は反映されているのでキャッシュを消す。
+// 時刻を過ぎた予約は、アップデーターと同じく、次のアクセスで反映させる
 if ($result['applied'] || $result['failed'] !== null) {
-    evo()->clearCache();
+    evo()->clearCache(['reflectDueSchedules' => true]);
 }
 
 if ($result['error'] !== null) {
