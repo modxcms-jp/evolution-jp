@@ -106,7 +106,7 @@ SQL の値は、実行の直前に `db()->escape()` か `(int)` で安全化す�
 | 実行 | `exec($sql, $summary = null)`（失敗で例外。`$summary` を渡すと SQL の代わりにそれをログと例外に出す。値を含む SQL に使う）、`rows($sql, $summary = null)`、`table($name)`（接頭辞つきの表名） |
 | 存在確認 | `tableExists`・`columnExists`・`column`・`index`・`indexExists`・`indexColumns`・`primaryKey` |
 | 列・索引 | `addColumn`（足したら true）、`modifyColumn`（最終形と違うときだけ変える）、`syncPrimaryKey`、`addIndex`、`dropIndexIfExists`・`dropColumnIfExists`・`dropTableIfExists` |
-| 文字セット | `tableCollation`（表の文字セットと照合順序）、`matchTableCollation($table, $source)`（`$source` の表にそろえる。変えたら true） |
+| 文字セット | `tableCollation`（表の文字セットと照合順序。表が無ければ null、表があるのに文字セットを求められなければ例外）、`matchTableCollation($table, $source)`（`$source` の表にそろえる。変えたら true） |
 | データ | `removeDuplicates($table, $keyColumns, $keepRule)`（主キー・UNIQUE を付ける前に重複行を消す） |
 | ファイル | `removeRetiredFiles($group)`（配布から外したファイルを消す。一覧は `EvoRetiredFiles::groups()`。消せなければ警告のログを残し、残っているあいだは設定の確認の画面も知らせる） |
 | 設定 | `setting`・`hasSetting`・`saveSetting`・`deleteSetting` |
