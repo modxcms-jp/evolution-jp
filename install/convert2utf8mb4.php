@@ -67,7 +67,7 @@ class convert2utf8mb4 {
         $rs = db()->select(
             $column,
             'INFORMATION_SCHEMA.SCHEMATA',
-            sprintf("SCHEMA_NAME = '%s'", db()->dbase)
+            sprintf("SCHEMA_NAME = '%s'", db()->escape(db()->dbase))
         );
         return db()->getValue($rs);
     }
@@ -120,18 +120,15 @@ class convert2utf8mb4 {
         $tables = [];
 
         $rs = db()->select(
-            'TABLE_NAME, CCSA.CHARACTER_SET_NAME, T.TABLE_COLLATION',
-            [
-                'INFORMATION_SCHEMA.TABLES AS T',
-                'JOIN INFORMATION_SCHEMA.COLLATION_CHARACTER_SET_APPLICABILITY AS CCSA ON T.TABLE_COLLATION = CCSA.COLLATION_NAME'
-            ],
+            'TABLE_NAME',
+            'INFORMATION_SCHEMA.TABLES',
             [
                 sprintf(
                     "TABLE_SCHEMA = '%s' AND TABLE_NAME LIKE '%s%%'",
-                    db()->dbase,
-                    $prefix
+                    db()->escape(db()->dbase),
+                    db()->escape($prefix)
                 ),
-                "AND CCSA.COLLATION_NAME != 'utf8mb4_general_ci'"
+                "AND TABLE_COLLATION != 'utf8mb4_general_ci'"
             ]
         );
 
