@@ -88,6 +88,43 @@ class DocumentParser
     public $forwardedResponse = false; //sendForward() 経由の prepareResponse か（リクエストされた文書ではない）
     public $previewObject = ''; //プレビュー用の下書き（a=309 が置いたもの、または revision の内容）を保存
     public $snipLapCount;
+    // parseDocumentSource() が周回ごとに、タグの解析の前にかける処理（preprocessPass() が上から順にかける）。
+    // 'marker' が書かれているときだけ、'args' を付けて次のどちらかを呼ぶ
+    // - 'apply': 周回でかける処理
+    // - 'forecast': 差し込む値に次の周回で起きることを、parsableTags() が予想するときの処理。副作用が無いものだけを書く。
+    //   条件分岐は、条件の評価でスニペットなどが動くので評価しない。どの枝が残るか分からないので、中のタグは数えない
+    private const PASS_PREPROCESSES = [
+        [
+            'marker' => '<@IF',
+            'apply' => 'mergeConditionalTagsContent',
+            'forecast' => 'withoutConditionalTagsContent',
+            'args' => [],
+        ],
+        [
+            'marker' => '<!--@IF',
+            'apply' => 'mergeConditionalTagsContent',
+            'forecast' => 'withoutConditionalTagsContent',
+            'args' => [],
+        ],
+        [
+            'marker' => '<!--@IGNORE:BEGIN-->',
+            'apply' => 'ignoreCommentedTagsContent',
+            'forecast' => 'ignoreCommentedTagsContent',
+            'args' => [],
+        ],
+        [
+            'marker' => '<!--@IGNORE-->',
+            'apply' => 'ignoreCommentedTagsContent',
+            'forecast' => 'ignoreCommentedTagsContent',
+            'args' => ['<!--@IGNORE-->', '<!--@ENDIGNORE-->'],
+        ],
+        [
+            'marker' => '<!--@MODX:',
+            'apply' => 'mergeCommentedTagsContent',
+            'forecast' => 'mergeCommentedTagsContent',
+            'args' => [],
+        ],
+    ];
     // いま展開している途中の値（withExpansion() のキー => 警告に出す名前）と、警告を残した循環
     private $expanding = [];
     private $reportedExpansionCycles = [];
@@ -2624,13 +2661,34 @@ class DocumentParser
         return str_replace(['[!', '!]'], ['[[', ']]'], $content);
     }
 
+    /**
+     * 周回の前処理を、PASS_PREPROCESSES の上から順に $content にかける。
+     * $use は 'apply'（parseDocumentSource() の周回）か 'forecast'（parsableTags() の予想）
+     */
+    private function preprocessPass($content, $use)
+    {
+        foreach (self::PASS_PREPROCESSES as $step) {
+            if (strpos($content, $step['marker']) !== false) {
+                $content = $this->{$step[$use]}($content, ...$step['args']);
+            }
+        }
+        return $content;
+    }
+
+    // 条件分岐（<@IF:…> から <@ENDIF> まで。<!--@IF の書き方を含む）を、条件を評価せずに、中身ごと除く
+    private function withoutConditionalTagsContent($content)
+    {
+        $content = $this->_prepareCTag($content);
+        $matches = $this->getTagsFromContent($content, '<@IF:', '<@ENDIF>');
+        return $matches ? str_replace($matches[0], '', $content) : $content;
+    }
+
     // $content に書かれている、解析されるタグ（引数の中に書かれたものを含む。タグの全体の並び）
     private function parsableTags($content)
     {
-        // <@LITERAL> の中は解析されず、<!--@IGNORE--> の中は次の周回で消える
+        // <@LITERAL> の中は解析されない。ほかは、次の周回の前処理で起きることを予想する
         $content = $this->escapeLiteralTagsContent($content);
-        $content = $this->ignoreCommentedTagsContent($content);
-        $content = $this->ignoreCommentedTagsContent($content, '<!--@IGNORE-->', '<!--@ENDIGNORE-->');
+        $content = $this->preprocessPass($content, 'forecast');
         $content = $this->withCachedSnippetTags($content);
         $tags = [];
         foreach ([['[*', '*]'], ['[(', ')]'], ['{{', '}}'], ['[[', ']]'], ['[+', '+]']] as [$left, $right]) {
@@ -4173,21 +4231,7 @@ class DocumentParser
             $this->invokeEvent('OnParseDocument'); // work on it via $modx->documentOutput
             $source = $this->documentOutput;
 
-            if (strpos($source, '<@IF') !== false) {
-                $source = $this->mergeConditionalTagsContent($source);
-            }
-            if (strpos($source, '<!--@IF') !== false) {
-                $source = $this->mergeConditionalTagsContent($source);
-            }
-            if (strpos($source, '<!--@IGNORE:BEGIN-->') !== false) {
-                $source = $this->ignoreCommentedTagsContent($source);
-            }
-            if (strpos($source, '<!--@IGNORE-->') !== false) {
-                $source = $this->ignoreCommentedTagsContent($source, '<!--@IGNORE-->', '<!--@ENDIGNORE-->');
-            }
-            if (strpos($source, '<!--@MODX:') !== false) {
-                $source = $this->mergeCommentedTagsContent($source);
-            }
+            $source = $this->preprocessPass($source, 'apply');
 
             if (strpos($source, '[+@') !== false) {
                 $source = $this->mergeInlineFilter($source);
