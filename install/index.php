@@ -59,7 +59,6 @@ sessionv('*currentAction', $action);
 if (sessionv('database_server')) {
     db()->prop('*dbname', sessionv('dbase'));
     db()->prop('*table_prefix', sessionv('table_prefix', 'modx_'));
-    db()->prop('*connection_method', sessionv('database_connection_method'));
     db()->prop('*charset', sessionv('database_charset', 'utf8'));
     db()->connect(
         sessionv('database_server'),

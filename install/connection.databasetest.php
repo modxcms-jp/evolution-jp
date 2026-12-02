@@ -58,7 +58,6 @@ if ($table_prefix) {
     $table_prefix = rtrim($table_prefix, '_') . '_';
 }
 $db_collation         = trim(post_textvar('database_collation', ''));
-$db_connection_method = trim(post_textvar('database_connection_method', ''));
 $underscorePos        = strpos($db_collation, '_');
 $db_charset           = $underscorePos !== false ? substr($db_collation, 0, $underscorePos) : $db_collation;
 
@@ -87,7 +86,6 @@ if (@db()->select_db($db_name)) {
 sessionv('*dbase', $db_name);
 sessionv('*table_prefix', $table_prefix);
 sessionv('*database_collation', $db_collation);
-sessionv('*database_connection_method', $db_connection_method);
 sessionv('*database_charset', $db_charset);
 
 echo databaseTestResult(true, $msg);
