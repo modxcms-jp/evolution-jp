@@ -274,6 +274,8 @@ function revealPaneDocument() {
         var cur = paneDocument();
         return cur !== null && cur.id === doc.id;
     }
+    // この処理が開いたフォルダ（もとから開いていたものは入れない）。打ち切ったときに閉じ戻す
+    var opened = [];
     doc.parents.reduce(function (chain, pid) {
         return chain.then(function (ok) {
             var box = document.getElementById('c' + pid);
@@ -284,6 +286,7 @@ function revealPaneDocument() {
             if (isTreeBoxOpen(box)) {
                 return true;
             }
+            opened.push(pid);
             return toggleNode(sign, treeNodeIndent(box), pid, 0, 0);
         });
     }, Promise.resolve(true)).then(function (ok) {
@@ -294,6 +297,7 @@ function revealPaneDocument() {
             selectPaneDocument();
             return;
         }
+        closeAbandonedFolders(opened);
         // 移った先の文書の処理は、ここで読み込んでいた親（読み込み中）で止まっていることがある。
         // 読み込みが済んだので、移った先の文書についてやり直す（文書の画面でなければ何もしない）
         revealPaneDocument();
@@ -363,23 +367,48 @@ function collapseTreeToDocument(doc) {
     if (!pathOpen) {
         return;
     }
-    var outer = [];
-    var inner = [];
-    root.querySelectorAll('.tree-children').forEach(function (box) {
-        var id = parseInt(box.id.slice(1), 10);
-        if (keep[id] || !isTreeBoxOpen(box)) {
-            return;
-        }
-        var parentBox = box.parentNode.closest('.tree-children');
-        if (!parentBox || keep[parseInt(parentBox.id.slice(1), 10)]) {
-            outer.push(box);
-        } else {
-            inner.push(box);
-        }
+    var boxes = Array.prototype.filter.call(root.querySelectorAll('.tree-children'), function (box) {
+        return !keep[parseInt(box.id.slice(1), 10)] && isTreeBoxOpen(box);
     });
-    if (!outer.length && !inner.length) {
+    closeTreeBoxes(boxes);
+}
+
+// 親を開く途中で別の文書へ移ったときに、その処理が開いたフォルダを閉じ戻す（revealPaneDocument()）。
+// 移った先の文書とその親は残す（移った先の処理がそのまま使う）。もう閉じられたものは触らない
+function closeAbandonedFolders(ids) {
+    if (!ids.length) {
         return;
     }
+    var keep = {};
+    var cur = paneDocument();
+    if (cur) {
+        keep[cur.id] = true;
+        cur.parents.forEach(function (pid) {
+            keep[pid] = true;
+        });
+    }
+    var boxes = ids.map(function (id) {
+        return keep[id] ? null : document.getElementById('c' + id);
+    }).filter(function (box) {
+        return box && isTreeBoxOpen(box);
+    });
+    closeTreeBoxes(boxes);
+}
+
+// 開いているフォルダの箱をまとめて閉じる。ほかの閉じる箱の中にある箱は動かさずに閉じた状態にし、
+// いちばん外側の箱だけを動かして閉じる。開閉の状態は 1 回だけ保存する
+function closeTreeBoxes(boxes) {
+    if (!boxes.length) {
+        return;
+    }
+    var outer = [];
+    var inner = [];
+    boxes.forEach(function (box) {
+        var nested = boxes.some(function (other) {
+            return other !== box && other.contains(box);
+        });
+        (nested ? inner : outer).push(box);
+    });
     inner.forEach(function (box) {
         var id = parseInt(box.id.slice(1), 10);
         box.style.display = 'none';
