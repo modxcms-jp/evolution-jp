@@ -4653,11 +4653,7 @@ class DocumentParser
                         $alPath = '';
                     }
 
-                    if ($this->config('xhtml_urls')) {
-                        $alias = urlencode($al['alias']);
-                    } else {
-                        $alias = $al['alias'];
-                    }
+                    $alias = urlencode($al['alias']);
                 }
             }
 
@@ -4697,9 +4693,6 @@ class DocumentParser
             );
         }
 
-        if ($this->config('xhtml_urls')) {
-            $url = preg_replace('/&(?!amp;)/', '&amp;', $url);
-        }
         $params = [
             'id' => $id,
             'alias' => $alias,
@@ -4789,7 +4782,8 @@ class DocumentParser
                     $docid = $key;
                 }
 
-                $value = $this->makeUrl($docid, '', $args, 'rel');
+                // makeUrl() は生の URL を返す。[~ ~] は HTML に出すので & を &amp; にする
+                $value = preg_replace('/&(?!amp;)/', '&amp;', (string)$this->makeUrl($docid, '', $args, 'rel'));
                 if (!$value) {
                     $this->logEvent(
                         0,

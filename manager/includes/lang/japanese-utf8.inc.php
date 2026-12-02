@@ -1095,8 +1095,6 @@ return [
     "which_editor_title" => '使用エディター',
     "working" => '処理中',
     "wrap_lines" => '行の折り返し',
-    "xhtml_urls_message" => '「はい」にすると、URLのアンパーサンド (&amp;) を文字実体参照 (&amp;<!-- -->amp;) に置き換えます。',
-    "xhtml_urls_title" => 'XHTML形式のURL',
     "yes" => 'はい',
     "yourinfo_message" => '自分の情報を表示しています',
     "yourinfo_previous_login" => '前回のログイン日時',

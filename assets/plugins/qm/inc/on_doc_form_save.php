@@ -12,6 +12,4 @@ secureMgrDocument($id);
 
 evo()->clearCache();
 
-global $modx;
-$modx->config['xhtml_urls'] = 0;
 exit(sprintf('<script>parent.location.href=%s;</script>', js_literal(evo()->makeUrl(post_intvar('qmrefresh') ?: (int)$id))));

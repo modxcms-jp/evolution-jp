@@ -137,19 +137,13 @@ class TopicPath
         $data = [
             '@context' => 'https://schema.org',
             '@type' => 'BreadcrumbList',
-            '@id' => $this->rawUrl(['id' => docid()]) . '#breadcrumb',
+            '@id' => $this->url(['id' => docid()]) . '#breadcrumb',
             'itemListElement' => $items,
         ];
         // 出力はこのあとページのタグの解析を通るので、JSON の文字列の中にタグの書き始めを残さない
         // （\u005B・\u007B は JSON として読むと [ { と同じ。JSON の構造からはこの並びはできない）
         $json = preg_replace(['/\[(?=[\[!*(+~^])/', '/\{(?=\{)/'], ['\\u005B', '\\u007B'], js_value($data));
         return "\n<script type=\"application/ld+json\">{$json}</script>";
-    }
-
-    // makeUrl() が xhtml_urls のときに書く &amp; を、HTML の外（JSON）に入れる URL では & に戻す
-    private function rawUrl($doc)
-    {
-        return str_replace('&amp;', '&', (string)$this->url($doc));
     }
 
     private function trimTopics($topics)
