@@ -1415,6 +1415,7 @@ return [
     "parent_not_found" => 'The selected parent resource (ID: %s) does not exist.',
     "update_in_progress_title" => 'We are performing maintenance',
     "update_in_progress_message" => 'The system is being updated. Please try again later, or ask an administrator.',
+    "update_in_progress_site_message" => 'The site is temporarily unavailable while we complete an update. Please check back soon.',
     "update_upload_installer_message" => 'The database needs to be updated. Upload the updater (the install/ folder) to the site and run it.',
     "remove_installer_manual" => 'The install folder could not be removed automatically. Delete the install folder manually, for example over FTP.',
     "go_back" => 'Back',

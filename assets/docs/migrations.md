@@ -116,7 +116,7 @@ SQL の値は、実行の直前に `db()->escape()` か `(int)` で安全化す�
 
 「アップデートが済んでいないか」の判定は、未適用のマイグレーションがあるか（`EvoMigrator::hasPending()`）の 1 つだけ。次の場所が同じ判定を使う。
 
-- 公開側（`manager/includes/update_guard.php`）: 未適用があればメンテナンスの表示（HTTP 503）を返す。呼ぶ位置は `index.php` の `executeParser()` より前。
+- 公開側（`manager/includes/update_guard.php`）: 未適用があればメンテナンスの表示（HTTP 503）を返す。呼ぶ位置は `index.php` の `executeParser()` より前。表示の文言は、管理画面の表示と同じく管理画面の言語の設定（`manager_language`）の言語ファイルから引く（`update_in_progress_title`・`update_in_progress_site_message`）。設定を読めないときは英語
 - 管理画面の入口（`manager()->isUpdatePending()`）: 未適用があればアップデーター（`install/`）へ送る。settings 権限のある人は、`install/` があればアップデーターへ送られ、無ければアップデーターを置いて実行するよう案内される。ほかの人には、`install/` の有無に関わらずメンテナンスの表示を出す。
 - 管理画面のプラグイン: 未適用があっても自動では止めない。ログイン画面とログインの処理で動かすのは、画面に欄を足してログインの処理で確かめるプラグイン（2 段階認証・パスワードの再設定など）を、待ちの間も通すため。旧版のプラグインが壊れていてアップデーターへ進めないときの抜け方は、`events-and-plugins.md` の「プラグインが失敗したとき」を参照する（ログイン後はセーフモード、ログインする前に止まるときは DB でそのプラグインを無効にしてからアップデーターを流す）。
 - `php evo.php health:check`: 未適用の件数を表示する。
