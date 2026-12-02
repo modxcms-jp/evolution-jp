@@ -5,6 +5,7 @@
  * 範囲の違いは JS の設定の値(apiParams など)と入口の JS(entry)だけで表し、管理モードにだけあるダイアログは外側で足す。
  */
 require_once __DIR__ . '/ThumbnailService.php';
+require_once __DIR__ . '/BrowserModules.php';
 
 class BrowserView
 {
@@ -307,12 +308,13 @@ class BrowserView
     /**
      * 入口の JS(モジュール)と、その入口を呼び直すインラインの script。shell.js の executeScripts は同一 src を再実行しないため、
      * 2 回目以降に断片を差し込んだときはインラインの script が初期化を担う(全体の読み込みでは、モジュールが自分で初期化する)。
+     * 入口の先の import の版は、シェルの文書の import map(BrowserModules::importMap())が付ける
      */
     private static function entryScripts(array $jsConfig)
     {
         $entry = js_literal($jsConfig['entry']);
 
-        return '<script type="module" src="media/browser/evo/js/' . hsc($jsConfig['entry']) . '.js?' . self::jsVersion($jsConfig['entry']) . '"></script>'
+        return '<script type="module" src="' . hsc(BrowserModules::url('js/' . $jsConfig['entry'] . '.js')) . '"></script>'
             . '<script>(function (entries) { if (entries && entries[' . $entry . ']) { entries[' . $entry . '](); } })(window.EvoFileBrowserEntries);</script>';
     }
 
@@ -326,6 +328,7 @@ class BrowserView
 <html lang="<?= hsc(lang('lang_attribute', 'en')) ?>">
 <head>
     <meta charset="<?= $modx->config('modx_charset') ?>">
+    <?= BrowserModules::importMap() ?>
     <title><?= hsc($title) ?></title>
     <?= manager_theme_stylesheets() ?>
     <link rel="stylesheet" href="../../style/common/selection-dock.css?<?= asset_version(MODX_MANAGER_PATH . 'media/style/common/selection-dock.css') ?>">
@@ -334,18 +337,9 @@ class BrowserView
 </head>
 <body class="evo-fb-standalone">
 <?= self::markup($jsConfig, $extras) ?>
-<script type="module" src="js/<?= hsc($jsConfig['entry']) ?>.js?<?= self::jsVersion($jsConfig['entry']) ?>"></script>
+<script type="module" src="<?= hsc(BrowserModules::url('js/' . $jsConfig['entry'] . '.js')) ?>"></script>
 </body>
 </html>
 <?php
-    }
-
-    // 入口の JS(js/<entry>.js)か、それが読み込む filebrowser.js のどちらかが更新されたら変わる
-    private static function jsVersion($entry)
-    {
-        return max(
-            asset_version(MODX_MANAGER_PATH . 'media/browser/evo/filebrowser.js'),
-            asset_version(MODX_MANAGER_PATH . 'media/browser/evo/js/' . $entry . '.js')
-        );
     }
 }

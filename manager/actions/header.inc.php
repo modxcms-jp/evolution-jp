@@ -27,6 +27,7 @@ if ($modx->config('remember_last_tab') != 2) {
 
 // invoke OnManagerRegClientStartupHTMLBlock event
 $evtOut = evo()->invokeEvent('OnManagerMainFrameHeaderHTMLBlock');
+require_once MODX_MANAGER_PATH . 'media/browser/evo/lib/BrowserModules.php';
 ?>
 <!DOCTYPE html>
 <html lang="<?= globalv('modx_lang_attribute', 'en') ?>" dir="<?= globalv('modx_textdir', 'ltr') ?>">
@@ -34,6 +35,8 @@ $evtOut = evo()->invokeEvent('OnManagerMainFrameHeaderHTMLBlock');
 <head>
     <title data-format="<?= hsc(manager_title('{screen}')) ?>" data-site-only="<?= hsc(manager_title()) ?>"><?= hsc(manager_title()) ?></title>
     <meta charset="<?= hsc(evo()->config('modx_charset')) ?>">
+    <!-- ファイルブラウザ（断片として差し込む ES モジュール）の import に版を付ける。どのモジュールよりも前に置く -->
+    <?= BrowserModules::importMap() ?>
     <?= csrfTokenMeta() ?>
     <?= manager_theme_stylesheets() ?>
     <link rel="stylesheet" type="text/css" href="<?= manager_asset('media/style/common/shell.css') ?>" />
