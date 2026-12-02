@@ -717,10 +717,6 @@ trait DocumentParserSubParserTrait
             register_shutdown_function([& $modx, 'recDebugInfo']);
         }
 
-        if ($type === 'REDIRECT_HEADER') {
-            $modx->config['xhtml_urls'] = 0;
-        }
-
         if (empty($url)) {
             $url = $modx->makeUrl($modx->documentIdentifier, '', '', 'full');
         } elseif (preg_match('@^[1-9][0-9]*$@', $url)) {
@@ -742,7 +738,8 @@ trait DocumentParserSubParserTrait
             if (strpos($url, '[~') !== false) {
                 $url = $modx->rewriteUrls($url);
             }
-
+            // [~ ~] は HTML 用に & を &amp; にして返すので、転送先の URL では & に戻す
+            $url = str_replace('&amp;', '&', $url);
         }
 
         if ($count_attempts == 1) {
@@ -780,7 +777,7 @@ trait DocumentParserSubParserTrait
                 $modx->messageQuit('No newline allowed in redirect url.');
             }
         } else {
-            echo '<META HTTP-EQUIV="Refresh" CONTENT="0; URL=' . $url . '" />';
+            echo '<META HTTP-EQUIV="Refresh" CONTENT="0; URL=' . hsc($url) . '" />';
             exit;
         }
 

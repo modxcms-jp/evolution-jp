@@ -72,11 +72,10 @@ $mc = new Mcc();
 $doc_id = request_intvar('id') ?: request_intvar('pid');
 
 // 本体の操作ボタンの帯（#actions）の中身を、QuickManager の保存・キャンセルに入れ替える（assets/plugins/qm/js/qm-edit.js）。
-// makeUrl() は設定（xhtml_urls）で & を &amp; にして返すので、JS の値にする前に元へ戻す
 $mc->controls = [
     'save' => lang('save'),
     'cancel' => lang('cancel'),
-    'cancelUrl' => html_entity_decode(evo()->makeUrl($doc_id, '', '', 'full'), ENT_QUOTES | ENT_HTML401, 'UTF-8'),
+    'cancelUrl' => evo()->makeUrl($doc_id, '', '', 'full'),
 ];
 
 // Modify head

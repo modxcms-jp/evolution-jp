@@ -81,7 +81,6 @@ $default_config = [
     'use_udperms' => '0',
     'warning_visibility' => '2',
     'which_editor' => 'TinyMCE7',
-    'xhtml_urls' => '1',
     'error_reporting' => '1',
     'filemanager_path' => defined('MODX_BASE_PATH') ? MODX_BASE_PATH : '',
     'rb_base_dir' => defined('MODX_BASE_PATH') ? MODX_BASE_PATH . 'content/' : '',

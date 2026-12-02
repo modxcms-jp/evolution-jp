@@ -130,10 +130,7 @@ if ($isPWDReminder == 1) {
         $f['cachepwd'] = "{$newpwd}|{$token}|{$requestedon}";
         db()->update($f, $tbl_web_users, "id='{$uid}'");
         // built activation url
-        $xhtmlUrlSetting = $modx->config('xhtml_urls', false);
-        $modx->config['xhtml_urls'] = false;
         $url = $modx->makeURL($modx->documentIdentifier, '', "webloginmode=actp&uid={$uid}&token={$token}", 'full');
-        $modx->config['xhtml_urls'] = $xhtmlUrlSetting;
         // replace placeholders and send email
         $ph = [];
         $ph['uid'] = $uid;
@@ -222,7 +219,6 @@ if ($isLogOut == 1) {
     evo()->invokeEvent('OnWebLogout', $v);
 
     // redirect to first authorized logout page
-    $modx->config['xhtml_urls'] = '0';
     $url = preserveUrl($loHomeId);
     $modx->sendRedirect($url, 0, 'REDIRECT_REFRESH');
     return;
@@ -499,7 +495,6 @@ if (!empty($refUrl)) {
         $alias = substr($alias, 0, $aliasLength);
         $url = $modx->config('base_url') . $alias;
     } elseif (ctype_digit((string)$targetPageId)) {
-        $modx->config['xhtml_urls'] = '0';
         $url = preserveUrl($targetPageId);
     } else {
         $url = $refUrl;
@@ -511,7 +506,6 @@ if (!empty($refUrl)) {
     }
 }
 // login home page
-$modx->config['xhtml_urls'] = '0';
 $url = preserveUrl($id);
 $modx->sendRedirect($url);
 return;

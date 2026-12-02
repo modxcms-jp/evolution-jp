@@ -116,3 +116,7 @@ user・profile の描き方（グローバル設定との違い）:
 
 - DB に保存する日時と、日時の比較は、本当の時刻（UNIX 時間）で行う。表示と入力だけ、`site_timezone`（グローバル設定の「サイトのタイムゾーン」）のタイムゾーンで、PHP が変換する
 - 時差を足し引きするコードを書かない（旧 `server_offset_time` は廃止。`deprecations.md`）
+
+## URL の扱い
+
+- `makeUrl()` は、設定に関わらず生の URL（`&` のまま。エイリアスは `urlencode()` する）を返す。HTML に出すときは、出力の直前で `hsc()` を通す。`[~ ~]` の置き換えは本体が `&` を `&amp;` にする（旧 `xhtml_urls`「XHTML形式のURL」は廃止。`deprecations.md`）

@@ -45,7 +45,7 @@ if (sessionv('webValidated') === null) {
     $form .= '<div id="WebLoginLayer2" style="position:relative;display:none">' . $tplReminder . '</div>';
     $refurl = webLoginRefUrl();
     $ref = $refurl !== '' ? ['refurl' => urlencode($refurl)] : [];
-    $form = str_replace("[+action+]", preserveUrl($modx->documentIdentifier, '', $ref), $form);
+    $form = str_replace("[+action+]", hsc(preserveUrl($modx->documentIdentifier, '', $ref)), $form);
     $form = str_replace("[+rememberme+]", (isset($cookieSet) ? 1 : 0), $form);
     $form = str_replace("[+username+]", (isset($username) ? $username : ''), $form);
     $form = str_replace("[+checkbox+]", (isset($cookieSet) ? 'checked' : ''), $form);
@@ -77,8 +77,8 @@ EOT;
     } else {
         // display logout
         $url = preserveUrl($modx->documentObject['id'] ?? 0);
-        $url = $url . ((strpos($url, '?') === false) ? '?' : '&amp;') . 'webloginmode=lo';
-        $tplLogout = str_replace('[+action+]', $url, $tplLogout);
+        $url = $url . ((strpos($url, '?') === false) ? '?' : '&') . 'webloginmode=lo';
+        $tplLogout = str_replace('[+action+]', hsc($url), $tplLogout);
         $tplLogout = str_replace('[+logouttext+]', $logoutText, $tplLogout);
         $output .= $tplLogout;
     }

@@ -138,12 +138,6 @@ return [
                             return evo()->parseText(lang('base_url_message'), ['MODX_BASE_URL' => MODX_BASE_URL]);
                         },
                     ],
-                    [
-                        'key' => 'xhtml_urls',
-                        'type' => 'yesno',
-                        'label' => lang('xhtml_urls_title'),
-                        'desc' => lang('xhtml_urls_message'),
-                    ],
                 ],
             ],
             [
