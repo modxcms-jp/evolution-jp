@@ -76,12 +76,12 @@ git push origin "release-${VERSION}"
 **処理内容:**
 
 1. リポジトリをチェックアウト
-2. `git archive` でタグのコミットから zip ファイルを作成
+2. `.github/scripts/build-release-zip.sh` で、タグのコミットから zip ファイルを作成（`git archive` をいちばん強い圧縮で作り、フォルダーの項目を外す）
 3. `.gitattributes` の `export-ignore` に従って、配布対象外のファイルを除外
 4. `evo-release-1.3.0J.zip` を作成し、必須ファイル（`.github/scripts/release-required-files.txt`）が入っているかを確認（欠けていればここで止まる）
 5. GitHub Release を**ドラフト状態**で自動作成し、zip ファイルを添付（リリースノートは手順4で明示した比較範囲から生成して適用）
 
-リリースパッケージの生成方式は `git archive` です。配布対象外のパスは `.github/workflows/release.yml` ではなく、リポジトリルートの `.gitattributes` に `export-ignore` を追加して管理します。
+リリースパッケージの生成方式は `git archive` です。作り方（圧縮の強さ・フォルダーの項目を外す）は `.github/scripts/build-release-zip.sh` だけに書き、`release.yml` と `release-archive-check.sh` が使います。配布対象外のパスは `.github/workflows/release.yml` ではなく、リポジトリルートの `.gitattributes` に `export-ignore` を追加して管理します。
 
 ### 4. リリースノートの生成と適用
 
@@ -370,8 +370,11 @@ GitHub の Actions タブから失敗したワークフローを開き、「Re-r
 ローカルでリリースパッケージの内容を事前確認する場合:
 
 ```bash
-# 現在のコミットから、Actions と同じ方式で zip を作成
-git archive --format=zip HEAD -o evo-test.zip
+# 現在のコミットから、Actions と同じ方式で zip を作成（zip コマンドが要る）
+bash .github/scripts/build-release-zip.sh HEAD evo-test.zip
+
+# 大きさをバイトで確かめる（基準は下の「zip の大きさの基準」）
+stat -c %s evo-test.zip
 
 # zip の内容を確認
 unzip -l evo-test.zip
@@ -403,6 +406,8 @@ ls -la .github/workflows/release.yml
 ```
 
 #### Q. zip ファイルが想定より大きい
+
+**zip の大きさの基準:** 1.7 MiB（1,782,579 バイト）。小さくまとまっていることを CMS の長所として保つための目安で、超えてもリリースは止めない。上の「リリースパッケージの内容確認」の手順（`build-release-zip.sh` で作って `stat -c %s`）でバイト数を測って比べる。1 MiB は 1,048,576 バイトで、Actions の概要の「MiB」の列と同じ単位。大きく増える変更は、PR を作る前に main との差を測っておく。
 
 **原因:**
 
