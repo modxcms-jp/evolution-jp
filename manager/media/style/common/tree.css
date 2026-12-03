@@ -111,4 +111,28 @@
         cursor: default;
         opacity: .5;
     }
+
+    /* ゴミ箱を開いている間、ツリーの上のボタンの下に出す帯（tree.php の #treeTrashPanel）。
+       ボタンの並びと一緒に上端に貼り付くので、ツリーをスクロールしても見え続ける */
+    .tree-trash-panel {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-top: 6px;
+        padding: 6px 8px;
+        border: 1px solid color-mix(in srgb, var(--color-error, #c0392b) 40%, transparent);
+        border-radius: 4px;
+        background: color-mix(in srgb, var(--color-error, #c0392b) 8%, var(--color-surface, #fff));
+        color: var(--color-text-primary, #333);
+    }
+
+    .tree-trash-panel[hidden] {
+        display: none;
+    }
+
+    .tree-trash-panel .tree-trash-empty {
+        color: var(--color-error, #c0392b);
+        white-space: nowrap;
+    }
 }
