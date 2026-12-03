@@ -28,7 +28,8 @@
 ロールの編集画面（`manager/actions/permission/mutate_role.dynamic.php`）は、権限を機能ごとの群に分けて並べる。保存（`manager/processors/permission/save_role.processor.php`）は、送られた値が 1 のものだけを 1、それ以外を 0 にして書く。完全な一覧の正は、この編集画面とテーブルの定義で、この文書には全部を列挙しない。
 
 - 画面では、`frames`・`home`・`logout`・`action_ok`・`error_dialog`・`about`・`credits`・`view_document` の 8 個は、オンで固定されている（外せない）
-- `edit_parser`・`save_parser`・`manage_metatags`・`edit_doc_metatags` の 4 個は、編集画面に出ない。どのコードも値を読まない（`edit_parser`・`save_parser` は、ロールの保存が送られない値として 0 に書き直す）
+- `edit_parser`・`save_parser` の 2 個は、編集画面に出ない。どのコードも値を読まず、ロールの保存が送られない値として 0 に書き直す
+- `manage_metatags`・`edit_doc_metatags` は、1.4 の新規インストールでは作らない。1.3 以前から上げたサイトには列が残るが、どのコードも読み書きしない（`deprecations.md` の「メタタグ・キーワードの列」）
 
 ### 主な権限の意味
 

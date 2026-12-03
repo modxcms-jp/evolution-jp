@@ -19,6 +19,7 @@
 | DocAPI の `canMoveDoc()`・`canCopyDoc()`・`canDeleteDoc()`・`canCreateDoc()`・`canEditDoc()`（`evo()->doc`） | 1.4 | 1.5 | `manager()->can('document.move')` など（`permissions.md` の操作の表） |
 | DocAPI の `delete()`（`evo()->doc`） | 1.4 | 1.5 | `evo()->doc->trashCheck()` と `trash()` |
 | TopicPath の `&stopIDs`（`&stopIds` の旧表記） | 1.3.1J | 未定 | `&stopIds` |
+| 文書の列 `haskeywords`・`hasmetatags` とロールの列 `manage_metatags`・`edit_doc_metatags`（1.3 以前から上げたサイトに残る列。`[*haskeywords*]` など） | なし（警告なしで 1.4 の新規インストールから外した） | 1.5 | なし（値を使う処理は無い。下の「1.4 で消した・変えたもの」） |
 | グローバル設定 `server_protocol`（画面の「サーバータイプ」。`[(server_protocol)]`・`config('server_protocol')`） | なし（警告なしで 1.3 で廃止） | 1.3 | `[(site_url)]`（常に https にするなら `fixed_site_url` を `https://` で書く。`site-url.md`） |
 | グローバル設定 `server_offset_time`（画面の「サーバーオフセットタイム」。`[(server_offset_time)]`・`config('server_offset_time')`） | なし（警告なしで 1.4 で廃止） | 1.4 | `site_timezone`（「サイトのタイムゾーン」。下の「1.4 で消した・変えたもの」） |
 
@@ -170,6 +171,17 @@ CLI の `db:backup` を `db:snapshot` に改名した。警告: なし。別名�
 - 管理画面のバックアップ管理（a=93）のタブ「バックアップ」は「ダウンロード」に、ボタン「選択したテーブルをバックアップ・ダウンロード」は「選択したテーブルをダウンロード」になった。「スナップショット」のタブはそのまま。言葉の決まりは `backup.md` の「言葉」
 
 PR・Issue: #1584
+
+### メタタグ・キーワードの列
+
+廃止したメタタグ・キーワード管理の列を、1.4 の新規インストールで作らないようにした。警告: なし。文書（`site_content`）の `haskeywords`・`hasmetatags` と、ロール（`user_roles`）の `manage_metatags`・`edit_doc_metatags` の 4 列で、1.3 までどの処理も値を読み書きしていなかった。
+
+- 1.3 以前から上げたサイトは、列も値もそのまま残る。アップデートでは列を消さない。消すのは次の版（1.5）で、そのときに改めてここで告知する
+- 1.4 で新しく入れたサイトでは、`SELECT haskeywords …` のように列を名指しする独自のスニペット・プラグインは SQL のエラーになり、`[*haskeywords*]`・`[*hasmetatags*]` は空になる。上げたサイトでは今までどおり `0` が出るが、1.5 で同じく空になるので、今のうちに外す
+- `evo()->doc` の作成・更新（DocAPI）は、`haskeywords`・`hasmetatags` を渡されても項目として扱わず、書かない（上げたサイトでも書かない）
+- Ditto の `[+haskeywords+]`・`[+hasmetatags+]` は、同名の TV が無ければ空になる（上げたサイトでも同じ）
+
+PR・Issue: #1248
 
 ## 1.3 で消した・変えたもの
 

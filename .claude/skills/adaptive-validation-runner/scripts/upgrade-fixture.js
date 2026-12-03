@@ -530,6 +530,12 @@ function label(key) {
     return kind === 'column' ? `${table}.${name}` : `${table} 索引 ${name}`;
 }
 
+// 新規インストールでは作らないが、上げたサイトには残す列（表.列）。消すのは次の版（assets/docs/deprecations.md）
+const KEEP_COLUMNS = [
+    'site_content.haskeywords', 'site_content.hasmetatags',
+    'user_roles.manage_metatags', 'user_roles.edit_doc_metatags',
+];
+
 function cmdDiff(args) {
     const [refFile, targetFile] = args;
     if (!refFile || !targetFile) {
@@ -538,6 +544,7 @@ function cmdDiff(args) {
     const ref = readSnapshot(refFile);
     const target = readSnapshot(targetFile);
     const diffs = [];
+    const keepColumns = [];
 
     // 表の単位で「ref にあって target に無い」は表ごと 1 行にまとめる
     const missingTables = [...ref.tables].filter(t => !target.tables.has(t)).sort();
@@ -561,7 +568,9 @@ function cmdDiff(args) {
         if (keepTables.includes(table)) {
             continue;
         }
-        if (!ref.items.has(key)) {
+        if (!ref.items.has(key) && key.startsWith('column\t') && KEEP_COLUMNS.includes(label(key))) {
+            keepColumns.push(label(key));
+        } else if (!ref.items.has(key)) {
             diffs.push(`余分    ${label(key)}（target: ${value}）`);
         }
     }
@@ -575,6 +584,10 @@ function cmdDiff(args) {
     console.log(`残す表（ref に無い表）: ${keepTables.length} 件`);
     for (const t of keepTables) {
         console.log('  ' + t);
+    }
+    console.log(`残す列（ref に無い列のうち KEEP_COLUMNS）: ${keepColumns.length} 件`);
+    for (const c of keepColumns.sort()) {
+        console.log('  ' + c);
     }
     process.exit(diffs.length ? 1 : 0);
 }

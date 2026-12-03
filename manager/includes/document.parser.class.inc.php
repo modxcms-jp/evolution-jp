@@ -6878,7 +6878,6 @@ class DocumentParser
         $type['navi'] = 'alias,menuindex,hidemenu,link_attributes,alias_visible';
         $type['document'] = 'id,parent,isfolder,template,type,contentType,content_dispo';
         $type['status'] = 'richtext,searchable,cacheable,deleted,donthit';
-        $type['deprecated'] = 'haskeywords,hasmetatags';
 
         if (in_array($field_name, explode(',', $type['datetime']), true)) {
             return 'datetime';
@@ -6910,10 +6909,6 @@ class DocumentParser
 
         if (in_array($field_name, explode(',', $type['status']), true)) {
             return 'status';
-        }
-
-        if (in_array($field_name, explode(',', $type['deprecated']), true)) {
-            return 'deprecated';
         }
 
         return false;
