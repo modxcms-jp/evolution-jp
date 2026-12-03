@@ -898,7 +898,8 @@ class DocAPI
     /**
      * リソース $id の子孫すべて（ゴミ箱のものも含む）を「ID => ゴミ箱にあるか」で返す。$id 自身は含まない
      * （parent が循環していても含まない）。$id が 0 ならサイトの全リソース。
-     * evo()->getChildIds() はゴミ箱のリソースを含まないので、DB を 1 段ずつたどる
+     * evo()->getChildIds() はゴミ箱のリソースを含まないので、DB を 1 段ずつたどる。
+     * 使い分けは assets/docs/method-index.md の「文書の木をたどる」
      */
     public function descendants($id)
     {
