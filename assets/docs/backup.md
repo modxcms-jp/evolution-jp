@@ -1,12 +1,14 @@
 # データベースのバックアップ（ダウンロード・スナップショット・復元）
 
 データベースの控えを作る・戻す処理の受け持ちと、ダンプの約束をまとめる。
-管理画面のバックアップ管理（a=93）、CLI の `db:backup`・`db:export`・`db:import`、公開の API の `$modx->snapshot()` がここに書いた部品を使う。
+管理画面のバックアップ管理（a=93）、CLI の `db:snapshot`・`db:export`・`db:import`、公開の API の `$modx->snapshot()` がここに書いた部品を使う。
 
 ## 言葉
 
+- バックアップ: DB の控え全体の呼び名。手元へ持ち帰るもの（ダウンロード）と、サーバーに置くもの（スナップショット）がある。画面や CLI では、どちらかを指すときに「バックアップ」と書かず、ダウンロード・スナップショットと書く
 - ダンプ: DB の表の構造（`CREATE TABLE`）と中身（`INSERT INTO`）を SQL の文として並べたテキストファイル（`.sql`）
-- スナップショット: サーバーの保存先に置いたダンプ。管理画面の「スナップショット」タブ、CLI の `db:backup`、`$modx->snapshot()` が作る
+- ダウンロード: 管理画面の「ダウンロード」タブで、選んだ表のダンプを手元へ持ち帰ること
+- スナップショット: サーバーの保存先に置いたダンプ。管理画面の「スナップショット」タブ、CLI の `db:snapshot`、`$modx->snapshot()` が作る
 - 復元: ダンプの文を順に実行して、DB をダンプの状態に戻すこと。管理画面のアップロードとスナップショットの一覧、CLI の `db:import` が行う
 - 復元の前の控え: 復元で書き換える前に、今の DB を `pre-restore-<自動の名前>.sql` として保存したスナップショット
 
@@ -32,8 +34,8 @@
 - 読む側は CRLF と単独の CR を LF にそろえてから分け、文の先頭のコメント（`--`・`#`・`/* */`。`/*! */` は残す）を除く
 
 `mysqldump` の出力（`--skip-triggers` を付けた、`DELIMITER` を含まないもの）も、この約束で読める。
-書き手は 2 つある。管理画面はいつも PHP の書き手を使う。CLI の `db:backup`・`db:export` は既定で `mysqldump`、`--driver=php` で PHP の書き手を使い、`db:import` の復元の前の控えはいつも `mysqldump` で書く。復元はどちらの出力も読む。
-`db:backup` は、管理画面のスナップショットと同じ中身にする（ログの表は構造だけ）。`mysqldump` では、ログの表を外した 1 回目と、ログの表だけを `--no-data --skip-add-drop-table` で書く 2 回目を続け、2 回目の `CREATE TABLE` を `CREATE TABLE IF NOT EXISTS` にする（`--ignore-table-data` は MariaDB と新しい MySQL にしか無いので使わない）。
+書き手は 2 つある。管理画面はいつも PHP の書き手を使う。CLI の `db:snapshot`・`db:export` は既定で `mysqldump`、`--driver=php` で PHP の書き手を使い、`db:import` の復元の前の控えはいつも `mysqldump` で書く。復元はどちらの出力も読む。
+`db:snapshot` は、管理画面のスナップショットと同じ中身にする（ログの表は構造だけ）。`mysqldump` では、ログの表を外した 1 回目と、ログの表だけを `--no-data --skip-add-drop-table` で書く 2 回目を続け、2 回目の `CREATE TABLE` を `CREATE TABLE IF NOT EXISTS` にする（`--ignore-table-data` は MariaDB と新しい MySQL にしか無いので使わない）。
 
 復元はダンプのファイルを 1 行ずつ読み、文ごとに実行する（ファイル全体をメモリに読まない）。
 

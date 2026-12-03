@@ -20,9 +20,9 @@ php evo.php db:export --output=/tmp/backup.sql
 php evo.php db:export --tables=site_content,site_templates --output=/tmp/content.sql
 php evo.php db:export --driver=php --output=/tmp/backup.sql
 EVO_CLI_IMPORT=1 php evo.php db:import /tmp/backup.sql
-php evo.php db:backup
-php evo.php db:backup --max=20
-php evo.php db:backup --driver=php
+php evo.php db:snapshot
+php evo.php db:snapshot --max=20
+php evo.php db:snapshot --driver=php
 php evo.php export:site
 php evo.php export:site --target=allow --ids=1,2,3 --site-url=http://localhost:8080/
 php evo.php content:extract-datauri --dry-run
@@ -52,7 +52,7 @@ php evo.php skill:sync --skill=issue-resolver
 
 `db:tables --pattern=` は `LIKE` で評価されます。`db:count --where=` は生 SQL をそのまま渡すため、条件に空白がある場合は引用符で囲んでください。
 `db:export` はデフォルトで `mysqldump` を使用します。`mysqldump` が利用できない環境では `--driver=php` で組み込みの PHP ダンパーに切り替えられます。`--output` なしで実行すると SQL が標準出力へ流れるため、必要に応じてリダイレクトしてください。標準出力へは書きながら流すので、途中で失敗したときは途中までの SQL が出たあと、終了コード 1 で終わります（`mysqldump` と同じ）。
-`db:backup` は管理画面のバックアップ管理と同じ保存先へ SQL スナップショットを保存します。中身は管理画面のスナップショットと同じです（ログの表は構造だけ）。保存先はグローバル設定の「ファイル」タブの「スナップショットの保存先」（`snapshot_path`。既定は `temp/backup/`、相対パスはサイトのフォルダから）です。サイトのフォルダの外を指しているときや、作れない・書き込めないときは、別の場所に切り替えずにエラーで終わります（`db:import` も、復元の前の控えを取れないので何もしません）。
+`db:snapshot` は管理画面のバックアップ管理と同じ保存先へ SQL スナップショットを保存します。中身は管理画面のスナップショットと同じです（ログの表は構造だけ）。保存先はグローバル設定の「ファイル」タブの「スナップショットの保存先」（`snapshot_path`。既定は `temp/backup/`、相対パスはサイトのフォルダから）です。サイトのフォルダの外を指しているときや、作れない・書き込めないときは、別の場所に切り替えずにエラーで終わります（`db:import` も、復元の前の控えを取れないので何もしません）。
 - ファイル名は `YYYY-MM-DD-HHMMSS-<バージョン>.sql` の自動の名前になります。
 - 書き出すのは、設定したプレフィックスの付いた表だけです。トリガーとストアドルーチンは含めません（管理画面から復元できる形にするため）。
 - `--max`（既定は 10）を超えた世代は、自動の名前のファイルだけを古い順に削除します。利用者が名前を付けたファイルは消さず、`--max` の数え方にも含めません（`pre-restore-` は別に新しい 3 件だけ残します）。古い世代を消したときは、1 件ごとに `Removed old backup: <名前>` の行を表示します。
@@ -110,7 +110,7 @@ php evo.php skill:sync --skill=issue-resolver
 `log:clear` は `temp/logs/system/` 配下のシステムログ（`system-日付.log` とローテーション分）を削除し、空になった `YYYY/MM`・`YYYY` のフォルダも消します。実行前に `[y/N]` で確認し、STDIN が対話でないとき（対話かどうかを判定できない環境も含む）は `--force` がなければ終了コード 1 で拒否します。`n` などで取り消したときも終了コード 1 です。`--before=YYYY-MM-DD` はファイル名の日付がその日より前のものだけを消します（値が空・日付の形が不正なら、何も消さず終了コード 1）。`Deleted: N` と `Failed: M` を表示し、消せなかったパス（読めないフォルダを含む。読めるところは消します）は標準エラーへ出して終了コード 1 にします。`--keep-days=N` は今日から N 日より前（ファイル名の日付が、N 日前の日付より前のもの）を消します（N は 1〜999999 の整数。0・負の数・数字以外は何も消さず終了コード 1。`--before` とは同時に使えず、使い方のエラーで終了コード 1。「0 ならずっと残す」はグローバル設定 `system_log_keep_days` の意味なので、コマンドでは受けません）。消したもの・消せなかったものが 1 件でもあったときだけ、システムログに「Cleared system logs」を 1 件記録します（0 件のときは書きません）。その日のファイルがまだ無い状態で手動の削除（`log:clear`・画面の「すべて削除」）をすると、その記録が当日最初の書き込みになり、続けて自動の片付けも走ります。保存日数より古いログを残したいときは、保存日数の設定を長くするか 0 にしてください。ウェブサーバーと同じユーザーで実行してください（別のユーザーで動かすと、作り直されたログのフォルダとファイルの所有者が変わり、ウェブ側から書けなくなることがあります）。
 システムログは、グローバル設定「システムログの保存日数」（`system_log_keep_days`。セキュリティタブの「エラー」。既定 90 日、0 で消さない）に従って、本体が自動でも古いファイルを消します。日付が変わって最初のログを書いたあとに 1 日 1 回、`log:clear --keep-days=N` と同じ処理で消します（cron は要りません）。同時の要求で重ならないよう、`temp/logs/system/.purged-YYYY-MM-DD` という目印のファイルを作れた要求だけが片付け、前の日の目印は消します。目印を先に作るので、失敗した日は翌日まで再試行しません（翌日に続きから消します）。アップデーター（`install/`）の中では片付けません。片付けに失敗してもログの書き込みは止めません。ファイル単位の失敗は次の記録に含め、それ以外の例外は PHP のエラーログに出ます。消したもの・失敗があったときだけ、システムログに「Automatically cleared old system logs」（context に `auto: true`）を 1 件残します。
 `db:import` は `EVO_CLI_IMPORT=1` を付けたときだけ実行します。このサイトの接頭辞で始まらない表を含むダンプと、`DELIMITER`（トリガー・ストアドプロシージャー）を含むダンプは、何も変えずに終了コード 1 で断ります（`DELIMITER` を含むダンプは `mysql` コマンドで戻します）。
-- 取り込みの前に、今の DB を `pre-restore-<自動の名前>.sql` として保存先へ保存します（`mysqldump` を使い、`db:backup` と同じくプレフィックスの表だけ、トリガーなし）。保存できなければ、何も取り込まずに終了コード 1 で終わります。プレフィックスの表がまだ無い DB（空の DB への取り込み）では保存するものが無いので、このスナップショットは作りません（`Pre-restore snapshot: skipped (...)` と表示）。
+- 取り込みの前に、今の DB を `pre-restore-<自動の名前>.sql` として保存先へ保存します（`mysqldump` を使い、`db:snapshot` と同じくプレフィックスの表だけ、トリガーなし）。保存できなければ、何も取り込まずに終了コード 1 で終わります。プレフィックスの表がまだ無い DB（空の DB への取り込み）では保存するものが無いので、このスナップショットは作りません（`Pre-restore snapshot: skipped (...)` と表示）。
 - 出力は `Pre-restore snapshot: <ファイル名>` と、完了時の `Import completed. Executed: N, Skipped: M` です。
 - 途中の文が失敗したら、`Error: statement N failed: ...` と実行した文の数を表示して終了コード 1 で終わり、復元前のスナップショットから戻すよう案内します。
 - `system_cache` は取り込み対象から除外し（Skipped に数えます）、事前に `TRUNCATE` します。

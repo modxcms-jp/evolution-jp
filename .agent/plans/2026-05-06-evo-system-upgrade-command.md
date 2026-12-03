@@ -20,7 +20,7 @@
 - 2026-10-31: 配布 zip の直下にあるのは `assets/ content/ install/ manager/ temp/ index.php define-path.php evo sample.htaccess` である（`git archive origin/main | tar -t` で確認）。旧計画は `install/` を差し替えず、`content/` と `temp/` の扱いも決めていなかった。
 - 2026-10-31: #933 のマージにより、未適用のマイグレーションがある間は、公開側が `manager/includes/update_guard.php` で HTTP 503 のメンテナンス表示を返す。管理画面も、settings 権限のある人をアップデーターへ案内する（`assets/docs/migrations.md`「アップデート待ちの判定」）。旧計画の「`.htaccess` を書き換えてメンテナンス化する」は、この仕組みと役割が重なる。
 - 2026-10-31: `$modx_version` の書き方は系列で違う。1.2.4J では `1.2.4J`、main では `1.3.0rc2` である。PHP 7.4 の `version_compare('1.3.0J', '1.3.0rc2')` は `-1` を返すので、末尾の `J` を外さないと正しく比べられない。`version_compare('1.3.0', '1.3.0rc2')` と `version_compare('1.3.0rc2', '1.3.0rc1')` は、どちらも `1` を返す（`php:7.4-cli` で確認）。
-- 2026-10-31: 旧計画のコード例にある `str_starts_with()` は PHP 8 の関数である。`manager/includes/helpers.php` に代わりの実装はあるが、既存のコマンド（`manager/includes/cli/commands/db-backup.php` など）にそろえて `strpos(...) === 0` を使う。
+- 2026-10-31: 旧計画のコード例にある `str_starts_with()` は PHP 8 の関数である。`manager/includes/helpers.php` に代わりの実装はあるが、既存のコマンド（`manager/includes/cli/commands/db-snapshot.php` など）にそろえて `strpos(...) === 0` を使う。
 - 2026-10-31: CLI のコマンド名は、ファイル名の `-` を `:` に読み替えて一覧に出る（`manager/includes/cli/commands/help.php`）。`manager/includes/cli/commands/system-upgrade.php` は `system:upgrade` になる。既存のコマンドは、表示をすべて英語で出す。
 - 2026-10-31: このコマンドを動かすのは、サイトに今入っている版のコードである。そのため、使えるのはこのコマンドを含む版（1.3.0 以降）からの更新に限られる。1.2 系のサイトは、今までどおり手で 1.3 へ上げる。
 - 2026-10-31: 配布 zip の `manager/` には `.htaccess` の見本を置かない（2026-11-17 に古い `ht.access` を削除）。利用者は自分で `manager/.htaccess` を置いて、管理画面を保護することがある（Basic 認証や IP の制限）。テーマには `manager/media/style/common/config.php.sample` があり、テーマのフォルダに `config.php` を置いて使う。`manager/` を丸ごと入れ替えると、これらが知らせなく消える。
@@ -46,7 +46,7 @@
 - 2026-10-31 / yamamoto（Claude が起案）: 新しい `manager/`・`install/` へ引き継ぐサイト固有のファイルは、決まった一覧で持つ。一覧は `manager/includes/config.inc.php`、`manager/includes/extra.config.php`、`manager/.htaccess`、`manager/.user.ini`、`manager/media/style/*/config.php`、`install/install-config.php` で、あるものだけをコピーする。一覧に無く、新しい版にも無い古い `manager/`・`install/` のファイルは引き継がない。かわりに、確認の画面と完了の表示で一覧にして、バックアップの場所を示す。代替案の「新しい版に無いファイルをすべて引き継ぐ」は、古い版のコアのファイルが残り、丸ごと入れ替える意味が無くなるので採らない。
 - 2026-10-31 / yamamoto（Claude が起案）: 引き継ぐファイルは、サイトへ移す前に、展開先（`package/manager/`・`package/install/`）へコピーしておく。サイトに `config.inc.php` の無い `manager/` が置かれる時間を作らないためである。展開先での準備はサイトを変えないので、ジャーナルにも記録しない。入れ替えは `manager/` を先に、`install/` を後に行う。
 - 2026-10-31 / yamamoto（Claude が起案）: ディレクトリの入れ替えは、コピーではなく同じファイルシステム内の `rename()` で行う。入れ替えが一瞬で済み、戻すときも `rename()` を逆にたどるだけで済む。作業用の領域（`temp/upgrade/`）がサイトと別のファイルシステムにあると `rename()` が失敗するので、事前の確認で `stat()` の `dev` を比べて止める。
-- 2026-10-31 / yamamoto（Claude が起案）: DB のバックアップは、`EvoSnapshotStore` の保存先（#1561 で `EvoBackupManager` から分けた）へ `pre-upgrade-<自動の名前>.sql` として書く。管理画面のバックアップ管理からそのまま戻せ、`prune()` の対象（自動の名前と `pre-restore-`）にも入らない。書き出しは `cli_export_database_file()`（mysqldump。ログの表のデータも含む。`db:backup` は #1561 で管理画面のスナップショットと同じ中身の `cli_export_snapshot_mysqldump()` に変わった）を使う。失敗すると `exit` するが、下の終了時の処理で後片付けする。旧計画の「`temp/backup/migrate/` に SQL も置く」は取り消す。
+- 2026-10-31 / yamamoto（Claude が起案）: DB のバックアップは、`EvoSnapshotStore` の保存先（#1561 で `EvoBackupManager` から分けた）へ `pre-upgrade-<自動の名前>.sql` として書く。管理画面のバックアップ管理からそのまま戻せ、`prune()` の対象（自動の名前と `pre-restore-`）にも入らない。書き出しは `cli_export_database_file()`（mysqldump。ログの表のデータも含む。`db:backup`（#1584 で `db:snapshot` に改名）は #1561 で管理画面のスナップショットと同じ中身の `cli_export_snapshot_mysqldump()` に変わった）を使う。失敗すると `exit` するが、下の終了時の処理で後片付けする。旧計画の「`temp/backup/migrate/` に SQL も置く」は取り消す。
 - 2026-10-31 / yamamoto（Claude が起案）: ファイルのバックアップ・ダウンロードした zip・展開先は、すべて `temp/upgrade/<YYYYmmdd-HHMMSS>-<ランダムな 8 文字>/` の下に置く。`temp/upgrade/.htaccess` には `EvoSnapshotStore::HTACCESS` と同じ内容を書く（`EvoSnapshotStore::protect()` が使える）。`temp/.htaccess` とあわせて二重に守り、名前を推測しにくくする。`assets/` のバックアップは、上書きするファイルだけを取る。旧計画の「`assets/images/`・`assets/files/` を除いて丸ごと複写」は取り消す。
 - 2026-10-31 / yamamoto（Claude が起案）: ロールバックはジャーナル方式とする。操作は `dir_moved`・`file_overwritten`・`file_created`・`dir_created` の 4 種で、戻し方は各操作の逆に限る。記録する時点は次のとおり。DB は自動では戻さない（ファイルを戻せば、古いコードは古い DB でそのまま動くため）。
   - `rename()` は一度で終わるので、成功したあとに記録する。
@@ -84,7 +84,7 @@
 - `evo.php`: CLI の入口。`php evo.php system:upgrade` は `manager/includes/cli/commands/system-upgrade.php` を読み込む（`:` を `-` に読み替える）。コマンドのファイルでは `$args`（コマンド名より後の引数の配列）が使える。
 - `manager/includes/cli/bootstrap.php`: `define-path.php` で `MODX_BASE_PATH`（サイトのルート、末尾 `/` 付き）を定義し、`DocumentParser` を作って設定を読む。`MODX_CORE_PATH` は、その中で `manager/includes/initialize.inc.php` が定義する。
 - `manager/includes/cli/cli-helpers.php`: `cli_out()`・`cli_err()`・`cli_usage($message, $code = 1)`（表示して `exit`）・`cli_export_database_file($driver, $path, $fullTables, $options)`。
-- `manager/includes/cli/commands/db-backup.php`: DB のバックアップの既存の作り。
+- `manager/includes/cli/commands/db-snapshot.php`: DB のスナップショットの既存の作り。
 - `manager/includes/snapshot_store.class.inc.php`: `EvoSnapshotStore`。`ensureDir()`、`dir()`、`autoFilename($prefix)`（`<prefix><日時>-<版>.sql`）、`static protect($dir)`、定数 `HTACCESS`（#1561 で `EvoBackupManager` から移した。`EvoBackupManager` は作成と復元の手順で、`store()` で `EvoSnapshotStore` を返す）。
 - `manager/includes/migrator.class.inc.php`: `EvoMigrator`（`hasPending()`）。
 - `manager/includes/version.inc.php`: 版。
@@ -115,7 +115,7 @@ CLI だけの変更で、`executeParser()`・`prepareResponse()`・`parseDocumen
    - `--tag=<tag>`: 値は `^release-[0-9A-Za-z.]+$` に合わなければ止める（URL に埋め込むため）。
    - `--zip=<パス>`: `--tag` と同時には使えない。
    - `--yes`
-   - `--driver=mysqldump|php`: `db:backup` と同じ。
+   - `--driver=mysqldump|php`: `db:snapshot` と同じ。
    - `--help`: 使い方、差し替えの対象、戻し方を表示する。README は配布 zip に入らないので、ここで戻し方まで分かるようにする。
 2. **終了時の処理を登録する。** `register_shutdown_function()` に、このファイルで定義した関数を渡す。状態の変数（`prepare`・`swapping`・`done`）で、作業用のディレクトリを消すか、ジャーナルで戻すかを分ける。
 3. **事前に確かめる。** どれか 1 つでも満たさなければ止める。

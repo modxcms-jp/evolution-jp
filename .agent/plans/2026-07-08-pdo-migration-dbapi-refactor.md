@@ -246,7 +246,7 @@ Step 1〜4の動作確認が完了してから削除する（Idempotence and Rec
 - Step 3（インストーラの `$conn` 直接アクセス解消）はStep 4より前に完了させる。Step 3のみを先行して個別にコミットしても、`isConnected()`/`disconnect()`/`query()` は現行の `mysqli.inc.php` にも存在するため単独で動作し、後方互換を壊さない
 - Step 4（`ex_dbapi.php` の読み込み先変更）は1行の変更のみのため、途中で中断しても `mysqli.inc.php` が残っていれば元に戻すだけで旧実装に復帰できる
 - Step 5（旧ファイル削除）はStep 1〜4の動作確認が完了するまで実行しない
-- 本番相当の検証は必ずDBのバックアップ（`php evo.php db:backup` 等の既存コマンド）を取得してから行う
+- 本番相当の検証は必ずDBのバックアップ（`php evo.php db:snapshot` 等の既存コマンド）を取得してから行う
 
 ## Artifacts and Notes
 
