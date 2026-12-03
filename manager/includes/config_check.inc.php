@@ -294,13 +294,18 @@ class ConfigCheck {
         }
 
         // 配布から外したファイルが残っている
-        $retiredDirs = EvoRetiredFiles::remainingDirs();
-        if ($retiredDirs) {
+        // 多いとき（旧ファイルブラウザの 179 件など）は先頭だけ出して件数を添える
+        $retiredFiles = EvoRetiredFiles::remainingFiles();
+        if ($retiredFiles) {
+            $shown = implode(', ', array_slice($retiredFiles, 0, 10));
+            if (count($retiredFiles) > 10) {
+                $shown .= ' ' . sprintf($this->_lang['configcheck_retired_files_more'], count($retiredFiles) - 10);
+            }
             $warnings[] = [
                 'title' => 'configcheck_retired_files',
                 'message' => evo()->parseText(
                     $this->_lang['configcheck_retired_files_msg'],
-                    ['folders' => hsc_for_tpl(implode(', ', $retiredDirs))]
+                    ['files' => hsc_for_tpl($shown)]
                 )
             ];
         }

@@ -3,7 +3,7 @@
 # zip に入っているかを確かめる（Issue #1811）。
 #
 # 実行: bash .github/scripts/release-archive-check.sh [zip のパス]
-# zip を省くと、現在の HEAD から git archive で作って確かめる。
+# zip を省くと、現在の HEAD から配布 zip と同じ作り方（build-release-zip.sh）で作って確かめる。
 # 欠けがなければ "0 violations" と出して終了コード 0、あれば 1 で終わる。
 set -euo pipefail
 
@@ -15,7 +15,7 @@ if [ -z "$zip" ]; then
     tmp="$(mktemp -d)"
     trap 'rm -rf "$tmp"' EXIT
     zip="${tmp}/evo.zip"
-    git -C "$root" archive --format=zip HEAD -o "$zip"
+    bash "${root}/.github/scripts/build-release-zip.sh" HEAD "$zip"
 fi
 
 entries="$(zipinfo -1 "$zip")"

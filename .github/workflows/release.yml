@@ -13,9 +13,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # 作業ツリーの HEAD ではなく、push されたタグを指定して固める（checkout はタグの参照を作る）
+      # 作業ツリーの HEAD ではなく、push されたタグを指定して固める（checkout はタグの参照を作る）。
+      # 作り方（圧縮の強さ・フォルダーの項目を外す）は build-release-zip.sh だけに書く（#1675）
       - name: Create zip archive
-        run: git archive --format=zip "refs/tags/${GITHUB_REF_NAME}" -o "evo-${GITHUB_REF_NAME}.zip"
+        run: bash .github/scripts/build-release-zip.sh "refs/tags/${GITHUB_REF_NAME}" "evo-${GITHUB_REF_NAME}.zip"
 
       # 必須ファイルが欠けた zip は、リリースを作る前に止める（#1811）
       - name: Check required files in zip
