@@ -55,6 +55,8 @@ description: ExecPlan（実行計画）の作成・検証・更新を支援す�
 
 移行タスクでは追加で: 旧API使用箇所のGrep棚卸し、旧→新の置換パターン表、モジュール単位の分割
 
+スキルの手順が読み取る欄（ExecPlan の `Issue:`、frontmatter の項目など）を足したり意味を変えたりするタスクでは追加で: その欄の書式の正本（例: `.agent/PLANS.md`）と、読む側の判定（例: `/next-task`・`/finish-task`）を同じマイルストーンで直す計画にする。書く側と読む側を別々に決めると、書かれる値と判定の前提がずれやすい（例: `Issue:` に親や依存先まで書くと、`/finish-task` が計画を一意に引けない）
+
 ### 補助ツール（CLI導入済みの場合）
 `php evo.php config:show [key]` / `db:tables [--pattern]` / `db:describe <table>` / `db:count <table> [--where]`
 
@@ -72,7 +74,7 @@ description: ExecPlan（実行計画）の作成・検証・更新を支援す�
 7. 当該ExecPlanが完了条件を満たした場合は、実装と検証の完了を明示し、「完了処理を進めてよいか」を必ず確認する
 8. ユーザー確認後にのみ、`.agent/PLANS.md` の「完了処理プロトコル」に従って完了処理を行う
 9. 完了処理が終わったら、アーカイブの完了を明示して完了を告げる
-10. スキル自己成長対象タスクでは、アーカイブ後に `.agent/PLANS.md` の「完了処理プロトコル」の手順 4 に従う。`skill:complete` 実行後は `learning.json` / `proposal.json` の内容を要約し、`この学びをスキルへ反映しますか？ はい・いいえ` と確認してから次へ進む
+10. スキル自己成長対象タスクでは、アーカイブ後に `.agent/PLANS.md` の「完了処理プロトコル」のスキル成長ループに従う。`skill:complete` 実行後は `learning.json` / `proposal.json` の内容を要約し、`この学びをスキルへ反映しますか？ はい・いいえ` と確認してから次へ進む
 
 ## 意思決定の閾値
 
