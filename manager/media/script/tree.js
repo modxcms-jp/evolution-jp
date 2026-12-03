@@ -116,13 +116,8 @@ function rpcLoadData(response, node) {
         elm.innerHTML = '';
         elm.style.display = 'none';
     }
-    // check if bin is full
     if (target.id === 'treeRoot') {
-        if (document.getElementById('binFull')) {
-            showBinFull();
-        } else {
-            showBinEmpty();
-        }
+        syncTrash();
     }
 
     // check if our payload contains the login form :)
@@ -534,14 +529,39 @@ function updateTree() {
     });
 }
 
-function toggleDeletedNodes() {
-    var button = document.getElementById('treeToggleDeleted');
-    if (!button) {
+// ゴミ箱のボタンと帯を、根の印（nodes.php の #binFull と件数）とボタンの aria-pressed にそろえる。
+// 空のときは押せなくし、帯も閉じる（開いていた状態は nodes.php がセッションから外す）
+function syncTrash() {
+    var button = document.getElementById('treeTrash');
+    var panel = document.getElementById('treeTrashPanel');
+    if (!button || !panel) {
         return;
     }
-    var show = button.getAttribute('aria-pressed') !== 'true';
-    button.setAttribute('aria-pressed', show ? 'true' : 'false');
-    button.classList.toggle('is-active', show);
+    var bin = document.getElementById('binFull');
+    var count = bin ? parseInt(bin.getAttribute('data-count'), 10) || 0 : 0;
+    var text = tree.trashText;
+    var open = count > 0 && button.getAttribute('aria-pressed') === 'true';
+
+    button.className = count > 0 ? 'treeButton' : 'treeButtonDisabled';
+    button.classList.toggle('is-active', open);
+    button.setAttribute('aria-pressed', open ? 'true' : 'false');
+    button.setAttribute('aria-disabled', count > 0 ? 'false' : 'true');
+    button.title = count > 0 ? text.full : text.empty;
+    button.innerHTML = count > 0 ? text.iconFull : text.iconEmpty;
+
+    panel.hidden = !open;
+    panel.querySelector('.tree-trash-count').textContent = text.count.replace('%s', String(count));
+}
+
+// ゴミ箱を開け閉めする。開いている間は削除済みもツリーに出し、空にする帯を出す（ログアウトまで覚える）
+function toggleTrash() {
+    var button = document.getElementById('treeTrash');
+    if (!button || button.getAttribute('aria-disabled') === 'true') {
+        return;
+    }
+    var open = button.getAttribute('aria-pressed') !== 'true';
+    button.setAttribute('aria-pressed', open ? 'true' : 'false');
+    syncTrash();
 
     rpcNode = document.getElementById('treeRoot');
     loadTreeRequest({
@@ -550,7 +570,7 @@ function toggleDeletedNodes() {
         "indent": "1",
         "parent": "0",
         "expandAll": "2",
-        "tree_show_deleted": show ? "1" : "0"
+        "tree_trash_open": open ? "1" : "0"
     }, function (response) {
         rpcLoadData(response);
         selectPaneDocument();

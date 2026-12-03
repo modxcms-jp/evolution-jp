@@ -42,9 +42,10 @@ if (request_strvar('tree_sortdir')) {
     sessionv('*tree_sortdir', request_strvar('tree_sortdir'));
 }
 
-$showDeleted = request_boolvar('tree_show_deleted', null);
-if ($showDeleted !== null) {
-    sessionv('*tree_show_deleted', $showDeleted ? 1 : 0);
+// ゴミ箱のボタンで開け閉めした状態（tree.js の toggleTrash()）。ログアウトまで覚える
+$trashOpen = request_boolvar('tree_trash_open', null);
+if ($trashOpen !== null) {
+    sessionv('*tree_trash_open', $trashOpen ? 1 : 0);
 }
 
 global $opened, $opened2;
@@ -78,12 +79,15 @@ if ($expandAll == 1) {
     );
 }
 
-// ツリーの根を描くときは、ゴミ箱に中身があるかの印を付ける。tree.js の rpcLoadData() が根を描き直すたびに
-// この印でゴミ箱のボタンの表示を決めるので、すべて展開・折りたたむ・読み直しのどれでも付ける
+// ツリーの根を描くときは、ゴミ箱の件数の印を付ける。tree.js の rpcLoadData() が根を描き直すたびに
+// この印でゴミ箱のボタンと帯を決めるので、すべて展開・折りたたむ・読み直しのどれでも付ける。
+// 空になったら、開いていたゴミ箱も閉じる
 if (get_intvar('parent') === 0) {
-    $rs = db()->select('COUNT(id)', '[+prefix+]site_content', 'deleted=1');
-    if (db()->getValue($rs) > 0) {
-        $output .= '<span id="binFull"></span>';
+    $trashCount = ResourceTree::trashCount();
+    if ($trashCount > 0) {
+        $output .= sprintf('<span id="binFull" hidden data-count="%d"></span>', $trashCount);
+    } elseif (sessionv('tree_trash_open')) {
+        sessionv('*tree_trash_open', 0);
     }
 }
 
@@ -629,7 +633,7 @@ function parseNode($tpl, $param, $id)
 
 /**
  * ツリーに表示するリソースだけに絞る条件（getNodes() と hasChildren() で共通）
- * 管理者と tree_show_protected が有効なときは権限では絞らない。削除済みはセッション tree_show_deleted が 1 のときだけ含める（初期値は tree.php が resource_tree_show_deleted_default で入れる）
+ * 管理者と tree_show_protected が有効なときは権限では絞らない。削除済みは ResourceTree::showsDeleted() のときだけ含める
  */
 function tree_visibility_condition()
 {
@@ -645,7 +649,7 @@ function tree_visibility_condition()
             implode(',', $groups)
         );
     }
-    if (!sessionv('tree_show_deleted')) {
+    if (!ResourceTree::showsDeleted()) {
         $condition .= ' AND sc.deleted=0';
     }
     return $condition;

@@ -1,8 +1,8 @@
 <?php
 
 /**
- * リソースツリー（manager/frames/nodes.php）の見え方の知識: 並べ方と、文書の行の見た目・位置を決める値。
- * ツリーの描画（nodes.php）と、保存のあとにツリーを読み直すかの判定（save_resource.processor.php）が使う。
+ * リソースツリー（manager/frames/nodes.php）の見え方の知識: 並べ方、文書の行の見た目・位置を決める値、ゴミ箱。
+ * ツリーの描画（tree.php・nodes.php）と、保存のあとにツリーを読み直すかの判定（save_resource.processor.php）が使う。
  */
 final class ResourceTree
 {
@@ -39,6 +39,21 @@ final class ResourceTree
         }
         // 続きの読み込み（LIMIT）で順序が揺れないよう、一意なキーで並びを確定させる
         return $orderby . ', sc.editedon DESC, sc.id ASC';
+    }
+
+    /** ゴミ箱の件数（削除済みのリソースの数） */
+    public static function trashCount(): int
+    {
+        return (int)db()->getValue(db()->select('COUNT(id)', '[+prefix+]site_content', 'deleted=1'));
+    }
+
+    /**
+     * 削除済みのリソースをツリーに出すか。設定 resource_tree_show_deleted_default が有効ならいつも、
+     * そうでなければゴミ箱のボタンで開いている間（セッション tree_trash_open。ログアウトまで覚える）だけ
+     */
+    public static function showsDeleted(): bool
+    {
+        return config('resource_tree_show_deleted_default') || sessionv('tree_trash_open');
     }
 
     /**
