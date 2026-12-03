@@ -29,7 +29,7 @@ class ditto
             'menuindex', 'searchable', 'cacheable', 'createdby',
             'createdon', 'editedby', 'editedon', 'deleted',
             'deletedon', 'deletedby', 'publishedon', 'publishedby',
-            'menutitle', 'donthit', 'haskeywords', 'hasmetatags',
+            'menutitle', 'donthit',
             'privateweb', 'privatemgr', 'content_dispo', 'hidemenu'
         ];
         $this->constantFields['tv'] = $this->getTVList();

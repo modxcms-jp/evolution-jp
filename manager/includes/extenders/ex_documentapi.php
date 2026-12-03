@@ -60,8 +60,6 @@ class Document
             'publishedby' => null,
             'menutitle' => '',
             'donthit' => null,
-            'haskeywords' => null,
-            'hasmetatags' => null,
             'privateweb' => null,
             'privatemgr' => null,
             'content_dispo' => null,
