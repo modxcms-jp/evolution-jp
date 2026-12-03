@@ -216,6 +216,17 @@ class EvoRetiredFiles
                     'db-backup.php',
                 ],
             ],
+            // 管理画面のテーマの、使わなくなった画像。1.2.0J〜1.3.x が配布した。配布 zip を小さくするために外した（#1675）。
+            // headers.jpg は common/images/misc/ の同じ画像を使う。ajax-loader.gif は CSS の輪（shell.css の .evo-loading-spinner）にした
+            'manager_style_unused_images' => [
+                'dir' => 'manager/media/style/',
+                'files' => [
+                    'RevoStyle/headers.jpg',
+                    'common/images/icons/delete.gif',
+                    'common/images/icons/logging.gif',
+                    'common/images/misc/ajax-loader.gif',
+                ],
+            ],
         ];
     }
 
@@ -267,23 +278,24 @@ class EvoRetiredFiles
     }
 
     /**
-     * 配布していたファイルが今も残っているグループのフォルダー（MODX_BASE_PATH からの相対）の一覧
+     * 配布していたファイルのうち、今も残っているもの（MODX_BASE_PATH からの相対のパス）の一覧。
+     * フォルダーでなくファイルを返す。グループのフォルダーには、今の版が使うファイルもある（manager/media/style/ など）ため
      *
      * @return string[]
      */
-    public static function remainingDirs(): array
+    public static function remainingFiles(): array
     {
-        $dirs = [];
+        $files = [];
         foreach (self::groups() as $def) {
-            if (self::existing($def)) {
-                $dirs[] = $def['dir'];
+            foreach (self::existing($def) as $file) {
+                $files[] = $def['dir'] . $file;
             }
         }
-        return $dirs;
+        return $files;
     }
 
     /**
-     * グループのうち、今あるファイル（グループのフォルダーの下の相対パス）。remove() と remainingDirs() が同じ対象を数える。
+     * グループのうち、今あるファイル（グループのフォルダーの下の相対パス）。remove() と remainingFiles() が同じ対象を数える。
      * フォルダーやファイルがシンボリックリンクのものは含めない（リンク先は利用者が選んだ置き場所なので、触らない）
      *
      * @return string[]

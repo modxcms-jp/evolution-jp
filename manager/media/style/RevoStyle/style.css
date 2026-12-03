@@ -371,7 +371,7 @@ form textarea {
    Used in: Top navigation bar, menu system
    ============================================================================ */
 #topMenu {
-    background: url("headers.jpg") repeat scroll 0 0 #23393C;
+    background: url("../common/images/misc/headers.jpg") repeat scroll 0 0 #23393C;
     /* 上のメニュー（common/topmenu.css） */
     --topnav-padding-top: 6px;
     --topnav-item-height: 25px;

@@ -175,7 +175,7 @@ if (!function_exists('apply_manager_style_defaults')) {
         $_style['icons_help_large'] = $icon_path . '32x/help.png';
 
         // Miscellaneous
-        $_style['ajax_loader'] = '<p>' . lang('loading_page') . '</p><p><img src="' . $misc_path . 'ajax-loader.gif" alt="Please wait" /></p>';
+        $_style['ajax_loader'] = '<p>' . lang('loading_page') . '</p><p><span class="evo-loading-spinner" aria-hidden="true"></span></p>';
         $_style['tx'] = $misc_path . '_tx_.gif';
     }
 }
