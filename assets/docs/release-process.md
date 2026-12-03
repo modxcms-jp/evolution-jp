@@ -160,7 +160,7 @@ fi
 ```
 
 **注意事項:**
-- `(skill)` / `(agent)` / `(roadmap)` スコープのコミットや `.agent/`、`.claude/`、`.codex/` 配下のみを変更するコミットはリリースノートに記載しない（開発者向け内部変更のため）
+- `(skill)` / `(agent)` スコープのコミットや `.agent/`、`.claude/`、`.codex/` 配下のみを変更するコミットはリリースノートに記載しない（開発者向け内部変更のため）
 - `chore`、`docs` プレフィックスのコミットは除外する
 - 読者は、CMS の運用者・Web 制作者・システム管理者・開発者。技術文書として簡潔で落ち着いた日本語で書き、一般的な IT・Web の用語を平易な言葉に置き換えない（例: 「jQuery への依存を廃止」「折りたたみ式のセクション」「マイグレーション方式」「ログレベル」）
 - 前の版（比較の起点のタグ）と比べて、新機能・既存機能の改善・不具合の修正・内部の刷新・互換に影響する変更を区別する。今のコードにあることだけを根拠に新機能と書かない（前からある機能を新しいものとして書かない）。別の系で先に出した変更は、その旨が分かるようにする
@@ -209,7 +209,7 @@ NR == 1 {
     if (subject ~ /^(chore|docs)(\(|:)/) {
         next
     }
-    if (subject ~ /^(feat|fix|refactor|perf|style|test|ci|chore|docs)\((skill|skills|agent|agents|roadmap|claude|codex)\):/) {
+    if (subject ~ /^(feat|fix|refactor|perf|style|test|ci|chore|docs)\((skill|skills|agent|agents|claude|codex)\):/) {
         next
     }
     if (internalOnly) {
@@ -436,7 +436,8 @@ GitHub の Releases ページから該当リリースを開き、「Edit release
 - [ ] テストケースの実行
 - [ ] 新しいマイグレーションを、古い版の DB から確かめた（[`upgrade-fixtures.md`](../../.claude/skills/adaptive-validation-runner/references/upgrade-fixtures.md) の道具で）
 - [ ] 前の版の DB から `/install/` でアップデートし、同梱の要素の DB のコードが新しくなることを確かめた（新規インストールではなくアップデートで。決まりは [`migrations.md`](migrations.md) の「同梱の要素の雛形」）
-- [ ] ドキュメントの更新（`.agent/roadmap.md` など）
+- [ ] そのリリースのマイルストーン（`1.3.x` など）に、開いた Issue・PR が残っていない（残っていれば、入れるか次へ回すかを決める。下の「マイルストーン」）
+- [ ] ドキュメントの更新
 - [ ] リリースノートの準備（GitHub Release の説明文）。「アップグレード時の注意」は手順を書かずに modx.jp の[アップデート方法](https://modx.jp/docs/update.html)へ案内する。そのページが新しい版の動き（アップデーターの画面の流れ・メンテナンス表示の解ける時点・要る権限など）と合っているかをコードで照合し、食い違えば公開の前に modx.jp 側で直す
 
 ## 保守ブランチ（1.3 系・1.2 系）
@@ -469,7 +470,20 @@ main は次の版（1.4）の開発に使う。公開した版の修正版は、
 
 1. `release/1.3.x` 宛てに、`manager/includes/version.inc.php` の版を上げる PR（例: `1.3.1J`）を作ってマージする
 2. 上の「基本手順」の 2 以降を、`main` を `release/1.3.x` と読み替えて行う（タグは `release/1.3.x` の先端に `release-1.3.1J` のように打つ。リリースノートの比較の起点は、前の 1.3 系のタグ）
-3. ロードマップの整理（「リリース後の対応」の 4）は main で行う
+3. 系列のマイルストーンの期日を動かす（「リリース後の対応」の 4）
+
+## マイルストーン
+
+タスクの状態・時期・依存は GitHub の Issue で表す。リポジトリの中に、タスクの一覧や状態を書いたファイルは置かない。
+
+- マイルストーンは系列ごとに 1 つ置く（`1.3.x`・`1.4`。次の系列は `1.5`）。版ごとには作らない
+- 期日は、その系列の次のリリースの予定日にする（例: `1.3.x` は 1.3.1J の予定日）。予定が決まっていなければ期日を付けない
+- 時期の決まった Issue と、保守ブランチへ持っていく PR（`[1.3]` の PR）にだけ、マイルストーンを付ける。時期の決まっていない Issue には付けない（「いつか」の扱い）
+- リリースの前に、そのマイルストーンの開いた Issue・PR を見る。残っていれば、入れるのを待つか、マイルストーンを外して次へ回すかを決める
+- リリースのあとは、マイルストーンを閉じずに期日を次の予定日へ動かす（「リリース後の対応」の 4）。閉じるのは、その系列の保守を終えるとき（例: 1.2 系のサポート終了）だけ
+- 長い計画のまとまり（例: ルーティング計画 #2060）は、親の Issue の sub-issue にし、順は依存（blocked by）で表す。依存先が閉じれば、止まっている扱いは自動で外れる
+- 進行中かどうかは、Issue に紐づくブランチ（`gh issue develop --list <番号>`）か PR があるかで見る。状態のラベルは使わない
+- 非公開で扱うセキュリティ修正（GitHub の非公開アドバイザリ）は、ほかの Issue より先に直す。公開の Issue やマイルストーンには載せない（下の「セキュリティ修正のリリース」）
 
 ## セキュリティ修正のリリース
 
@@ -487,29 +501,12 @@ main は次の版（1.4）の開発に使う。公開した版の修正版は、
 1. リリース告知（modx.jp、フォーラム、SNS など）。modx.jp のダウンロードページやお知らせ記事の更新は、公式サイトのリポジトリ（`modxcms-jp/modxjp`）の手順に従う
 2. 公開した版の保守ブランチ（`release/<版>.x`）を作り、上の「保守ブランチ」の表を直す
 3. サポートする版が変わったら（1.3.0J の公開など）、`SECURITY.md` の「サポートする版」を直す。前の系のサポート終了日を決めている（#856 など）ときは、その日付をリリースノートの「前の系から上げる場合」と `SECURITY.md` に書き、modx.jp の告知・ダウンロードページにも入れる
-4. ロードマップの整理（下記手順。保護された `main` へ直接コミットせず、整理ブランチからPRを作成する）
-
-   `Status: DONE` のタスクを `.agent/roadmap.md` から `.agent/roadmap-archive.md` へ移動する。
-
-   1. `origin/main` から整理用ブランチ（例: `docs/archive-roadmap-release-1.3.0J`）を作成して切り替える
-   2. `.agent/roadmap.md` から `Status: DONE` のタスクをすべて抽出する
-   3. `.agent/roadmap-archive.md` の対応セクションに追記する（セクションがない場合は新設）
-   4. `.agent/roadmap.md` から抽出したタスクを削除する
-   5. `.agent/roadmap.md` の `最終更新` を更新する
-   6. コミットする（例: `docs(roadmap): release-1.3.0J リリースに伴い完了タスクをアーカイブ`）
-   7. ユーザー確認後、整理用ブランチを `origin` へ push する
-   8. push 後、`main` 宛てのPRを作成する
+4. 出した版の系列のマイルストーン（例: `1.3.x`）の期日を、次のリリースの予定日へ動かす。予定が決まっていなければ期日を外す。マイルストーンは閉じない（閉じるのは、その系列の保守を終えるときだけ。下の「マイルストーン」）
 
    ```bash
-   BRANCH="docs/archive-roadmap-release-1.3.0J"
-   git fetch origin main
-   git switch -c "${BRANCH}" origin/main
-   # 手順1〜5の編集と確認、コミット後に実行
-   git push -u origin "${BRANCH}"
-   gh pr create --base main --head "${BRANCH}"
+   gh api -X PATCH repos/modxcms-jp/evolution-jp/milestones/<番号> -f due_on=<YYYY-MM-DD>T00:00:00Z
    ```
 
 ## 参考リンク
 
 - GitHub Actions ワークフロー: [.github/workflows/release.yml](../../.github/workflows/release.yml)
-- ロードマップ: [`../../.agent/roadmap.md`](../../.agent/roadmap.md)
