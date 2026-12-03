@@ -502,8 +502,9 @@ if (!function_exists('getDefaultTemplate')) {
     }
 }
 
-// check permissions
-function checkPermissions($id)
+// 文書の編集・下書き・新規作成の画面（a=27・131・132・4・72）を開けなければ、エラーを出して止める（ほかの画面から呼ばれても止める）。
+// 文書グループの面で扱ってよいかを bool で返すのは DocumentParser::checkPermissions()（evo()->checkPermissions()）
+function abort_if_document_form_denied($id)
 {
     global $modx;
 

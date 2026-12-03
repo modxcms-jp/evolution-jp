@@ -13,7 +13,7 @@ evo()->loadExtension('DocAPI');
 
 $modx->doc->mode = 'draft';
 
-checkPermissions(request_intvar('id'));
+abort_if_document_form_denied(request_intvar('id'));
 if (request_intvar('id')) {
     checkDocLock(request_intvar('id'));
 }
