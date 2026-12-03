@@ -12,6 +12,7 @@
 - [x] (2026-12-03) M2: マイルストーンの使い方を release-process.md へ、ExecPlan の目安を exec-plan スキルへ、セキュリティ修正の優先を AGENTS.md へ移し、core-issues.md を「関連 Issue」にした
 - [x] (2026-12-03) M3: `/next-task` を exec-plan-runner へ移し、`/finish-task`・完了処理プロトコル・release スキルほかを Issue を見る形に書き換えた
 - [x] (2026-12-03) M4: ロードマップのファイル・roadmap-manager・roadmap-curator・`assets/docs/roadmap.md` を消した。`git grep` で残る参照はこの ExecPlan だけ
+- [x] (2026-12-03) 完了処理: `/finish-task 2052` で Outcomes を書き、アーカイブとスキル成長ループを行った
 
 ## Surprises & Discoveries
 
@@ -48,6 +49,10 @@
 ## Outcomes & Retrospective
 
 - 2026-12-03: M1〜M4 を終えた。タスクの状態は Issue の開閉と紐づくブランチ・PR、時期はマイルストーン、順は依存で表し、リポジトリにタスクの一覧は無い。`/next-task` は GitHub から候補を出す。リリースノートの絞り込みから `(roadmap)` のスコープを外したが、ロードマップのコミットは `.agent/` だけを変えるので、パスの絞り込みで引き続き除かれる。
+- 2026-12-03: PR #2055（計画）と #2061（実装）が main にマージされ、#2052 を閉じた。完了処理はこの計画自身で新しい `/finish-task` を通した（ロードマップを書き換えず、アーカイブとスキル成長ループだけ）。アーカイブ後、`git grep -n -e roadmap -e ロードマップ` の残りは `.agent/plans/archive/` と `.agent/runs/` だけになる。
+- 振り返り: 状態を Issue とファイルの両方に持つと、ファイル側は同期されずに正本でなくなる（閉じた 43 件が載っていなかった）。正本は、人が日々触る道具（GitHub）の側に 1 つだけ置く。
+- 振り返り: 自動の手順が読む欄（ExecPlan の `Issue:`）を、書く側の書式と読む側の判定で別々に決めていたため、親や依存先まで書かれて `/finish-task` が計画を一意に引けない形になっていた。自己レビューで見つけ、書式を `.agent/PLANS.md` に足した。手順が読む欄を足すときは、書式を正本に書くのを同じ変更で行う。
+- 振り返り: 完了処理プロトコルの手順を番号で参照していたスキル・写しが 4 か所あり、手順の数が変わると全部を直すことになった。
 
 ## Context and Orientation
 

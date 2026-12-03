@@ -1,0 +1,12 @@
+{
+    "version": 1,
+    "plan_id": "2026-12-03-retire-roadmap",
+    "run_id": "2026-12-03-retire-roadmap-002",
+    "skill": "exec-plan-runner",
+    "generated_at": "2026-12-03T20:35:08+09:00",
+    "budget": {
+        "skill_md_max_lines": 200,
+        "max_loaded_references": 3
+    },
+    "items": []
+}

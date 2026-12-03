@@ -1,0 +1,44 @@
+{
+    "version": 1,
+    "plan_id": "2026-12-03-retire-roadmap",
+    "run_id": "2026-12-03-retire-roadmap-001",
+    "skill": "exec-plan-runner",
+    "generated_at": "2026-12-03T20:40:00+09:00",
+    "request_ref": "learning-request.json",
+    "outcome": "success_with_rework",
+    "findings": [
+        {
+            "id": "finding-001",
+            "kind": "missing_instruction",
+            "summary": "自動の手順が読む欄（ExecPlan の Issue:）の書式と、それを読む判定（/next-task・/finish-task）を別々に決めていたため、計画に親や依存先まで書かれ、/finish-task が計画を一意に引けない形になった。手順が読む欄を足したり意味を変えたりするときは、書式の正本（.agent/PLANS.md など）を同じ変更で直す",
+            "evidence": [
+                "trace.jsonl"
+            ],
+            "suggested_action": "update_skill",
+            "target": ".claude/skills/exec-plan/SKILL.md",
+            "confidence": "medium"
+        },
+        {
+            "id": "finding-002",
+            "kind": "repeated_manual_work",
+            "summary": "完了処理プロトコルの手順を番号（手順 4・4-5 など）で参照していたスキルと写しが 4 か所あり、手順の数が変わるたびに全部を直すことになった。ほかの文書から手順を指すときは、番号でなく名前（「スキル成長ループ」など）で指す",
+            "evidence": [
+                "trace.jsonl"
+            ],
+            "suggested_action": "update_reference",
+            "target": ".claude/skills/doc-maintainer/SKILL.md",
+            "confidence": "medium"
+        },
+        {
+            "id": "finding-003",
+            "kind": "tool_gap",
+            "summary": "ホストに 0.0.0.0 で待ち受ける別のコンテナ（mailpit の 8025 など）があると、EVO_BIND_IP を変えても同じポートは使えず起動に失敗する。並走の手順に、0.0.0.0 で埋まっているポートは EVO_HTTP_PORT・EVO_MAILPIT_PORT で変えることを書く",
+            "evidence": [
+                "trace.jsonl"
+            ],
+            "suggested_action": "update_reference",
+            "target": ".claude/skills/adaptive-validation-runner/references/environment.md",
+            "confidence": "high"
+        }
+    ]
+}

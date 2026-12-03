@@ -495,6 +495,30 @@
             "added_at": "2026-11-22T21:45:00+09:00",
             "last_used_at": "2026-11-22T21:45:00+09:00",
             "source": "2026-11-22-manager-form-rows-001"
+        },
+        {
+            "id": "change-063",
+            "location": ".claude/skills/exec-plan/SKILL.md（計画の書式）",
+            "status": "adopted",
+            "added_at": "2026-12-03T20:40:00+09:00",
+            "last_used_at": "2026-12-03T20:40:00+09:00",
+            "source": "2026-12-03-retire-roadmap-001"
+        },
+        {
+            "id": "change-064",
+            "location": ".claude/skills/doc-maintainer/SKILL.md（構造の確認）",
+            "status": "adopted",
+            "added_at": "2026-12-03T20:40:00+09:00",
+            "last_used_at": "2026-12-03T20:40:00+09:00",
+            "source": "2026-12-03-retire-roadmap-001"
+        },
+        {
+            "id": "change-065",
+            "location": ".claude/skills/adaptive-validation-runner/references/environment.md（並走するとき）",
+            "status": "adopted",
+            "added_at": "2026-12-03T20:40:00+09:00",
+            "last_used_at": "2026-12-03T20:40:00+09:00",
+            "source": "2026-12-03-retire-roadmap-001"
         }
     ]
 }
