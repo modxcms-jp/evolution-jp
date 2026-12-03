@@ -7,15 +7,14 @@ description: AI向けマークダウンドキュメント（SKILL.md、AGENTS.md
 
 AI向けドキュメントの SSOT 違反・表記ゆれ・構造問題を検出・修正する。PR概要とコミット差分の乖離チェックも行う。
 
-`exec-plan-runner` から呼ばれたときは、このスキルの確認と `Status` の扱いより、`.claude/skills/exec-plan-runner/SKILL.md` の「確認を省く範囲」を優先する（「スキップ禁止」と書かれた確認も、表にあれば省く。runner の「省かないもの」は省かない）。
+`exec-plan-runner` から呼ばれたときは、このスキルの確認より、`.claude/skills/exec-plan-runner/SKILL.md` の「確認を省く範囲」を優先する（「スキップ禁止」と書かれた確認も、表にあれば省く。runner の「省かないもの」は省かない）。
 
 ## 参照順
 
 1. `AGENTS.md`
 2. `.agent/PLANS.md`
-3. `.agent/roadmap.md`
-4. 関連する `SKILL.md` / `AGENTS.md` / `.agent/*.md`
-5. PR 関連作業では `.github/codex-pr-rules.md`
+3. 関連する `SKILL.md` / `AGENTS.md` / `.agent/*.md`
+4. PR 関連作業では `.github/codex-pr-rules.md`
 
 ## 実行ルール
 
@@ -34,7 +33,7 @@ AI向けドキュメントの SSOT 違反・表記ゆれ・構造問題を検出
 | **構造問題** | 番号付きリストの途中に見出しが入る | 手順3の補足として H3 を置いてリストが途切れる |
 | **無効参照** | 記述されたファイルパスや見出し名が存在しない | ExecPlan パスが archive 前のまま、削除した見出しへの参照が残る |
 | **バージョン表記ゆれ** | 同一ドキュメント内でバージョン形式が混在 | `vX.X.X` と `release-1.3.0J` が同じファイルに混在 |
-| **フォーマット違反** | ロードマップ項目の必須フィールド欠落 | `完了日:` 行がないタスク |
+| **フォーマット違反** | ExecPlan の必須セクションの欠落 | `.agent/PLANS.md` の 12 セクションの見出しが欠けた ExecPlan |
 | **言語一貫性** | LLM制約ファイル内で記述言語が混在する | `codex-pr-rules.md` が英語ベースで日本語箇条書きが混在 |
 | **Decision Log 齟齬** | ExecPlan の Decision Log が実装済み内容と矛盾する | 「PRマージ後に対応」と記載されているが既に実装済み |
 
@@ -44,7 +43,7 @@ AI向けドキュメントの SSOT 違反・表記ゆれ・構造問題を検出
 
 対象ディレクトリ・ファイルを走査してチェック項目を検査し、問題を一覧表示する。
 
-対象省略時は `.claude/skills/`、`AGENTS.md`、`CLAUDE.md`、`.agent/roadmap.md`、`.agent/PLANS.md` を対象とする。
+対象省略時は `.claude/skills/`、`AGENTS.md`、`CLAUDE.md`、`.agent/PLANS.md` を対象とする。
 
 **推奨タイミング:** ドキュメントファイルを変更したコミット前に実行し、Copilot レビューで指摘される前に問題を解消する。
 

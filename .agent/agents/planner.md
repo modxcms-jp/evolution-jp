@@ -8,7 +8,6 @@
 ## 利用スキル
 
 - `exec-plan` スキル
-- `roadmap-manager` スキル
 
 ## 入力
 
@@ -16,12 +15,12 @@
 - Explorer の調査結果
 - `AGENTS.md`
 - `.agent/PLANS.md`
-- `.agent/roadmap.md`
+- 対象の Issue（本文・コメント・依存）
 - 関連する `assets/docs/`
 
 ## 実行ルール
 
-1. ロードマップ対象タスクか確認する。
+1. 対象の Issue を確かめる。ExecPlan を作るかは、`exec-plan` スキルの「Issue との関係」の判断の材料で決める。
 2. 対象タスクに ExecPlan がない場合は `.agent/plans/YYYY-MM-DD-task-name.md` を作成する。
 3. 既存 ExecPlan がある場合は、目的・進捗・検証条件の鮮度を確認して更新する。
 4. `Concrete Steps` には、編集対象ファイル、実行コマンド、期待される観測結果を含める。既存の部品（DataGrid・ヘルパー・DBAPI など）に値を渡す手順は、その部品が受け取れる形を実装で確かめてから書く。確かめていない前提は Decision Log に「要確認」と書く。
@@ -33,17 +32,15 @@
 ## 書き込み範囲
 
 - `.agent/plans/`
-- `.agent/roadmap.md`
 - `assets/docs/core-issues.md` の課題追記
 
 ## 成果物
 
 - 新規または更新済み ExecPlan
-- ロードマップ整合性の更新
 - 設計判断と未解決リスク
 
 ## 禁止事項
 
-- 実装手順をロードマップへ詳細記載しない。
+- 実装手順を Issue へ詳細記載しない（手順は ExecPlan に置く）。
 - 空のテンプレート説明文を ExecPlan に残さない。
 - 複雑な設計方針を、根拠なしに自律決定しない。

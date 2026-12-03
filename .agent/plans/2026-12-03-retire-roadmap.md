@@ -8,16 +8,22 @@
 
 - [x] (2026-12-03) ExecPlan を作る（このファイル）
 - [x] (2026-12-03) M0: 順番・まとまり・マイルストーン・アーカイブ・時期の 5 点を決めてもらい、Decision Log に書いた
-- [ ] M1: ロードマップの項目を GitHub へ移す（Issue の無い項目の起票、項目にしか無い情報を Issue へ、依存とまとまり、マイルストーン）
-- [ ] M2: ロードマップにしか無い決まりを、ドキュメントとスキルへ移す
-- [ ] M3: スキル・エージェント定義・AGENTS.md・コードを、GitHub を見る形に書き換える
-- [ ] M4: ロードマップのファイルと roadmap-manager を消し、参照が残っていないことを確かめる
+- [x] (2026-12-03) M1: 9 件の Issue に項目にしか無かった記録をコメントで足し、#2059（DocumentParser の分割）と親 #2060（ルーティング計画。sub-issue 6 件）を起票、依存 7 本を付けた。`1.3.x` に期日 2026-12-07 を付けて #2056 を入れ、`1.3` を閉じ、#2020 を `1.4` に入れた
+- [x] (2026-12-03) M2: マイルストーンの使い方を release-process.md へ、ExecPlan の目安を exec-plan スキルへ、セキュリティ修正の優先を AGENTS.md へ移し、core-issues.md を「関連 Issue」にした
+- [x] (2026-12-03) M3: `/next-task` を exec-plan-runner へ移し、`/finish-task`・完了処理プロトコル・release スキルほかを Issue を見る形に書き換えた
+- [x] (2026-12-03) M4: ロードマップのファイル・roadmap-manager・roadmap-curator・`assets/docs/roadmap.md` を消した。`git grep` で残る参照はこの ExecPlan だけ
 
 ## Surprises & Discoveries
 
 - 2026-12-03: 本体のコードにも参照がある。`manager/includes/cli/skill-lib.php` の `SKILL_TRACE_AGENTS` に `roadmap-curator` が入っている（スキル成長ループの trace の担当名の一覧）。過去の `.agent/runs/` の trace に、この名前が残っているかを M3 で確かめる。
 - 2026-12-03: GitHub のマイルストーンはすでに使われている（`1.4` 開 8・閉 47、`1.3` 開 0・閉 80、`1.3.x` 閉 2）。sub-issue（`/issues/{n}/sub_issues`）と依存（`/issues/{n}/dependencies/blocked_by`）の API は、このリポジトリで使える（どちらも今は 0 件）。Issue の種類（Task・Bug・Feature）も使える。
 - 2026-12-03: `assets/docs/roadmap.md` は「正本は `.agent/roadmap.md` に移した」という案内だけのファイル。
+- 2026-12-03: 過去の `.agent/runs/` の trace に `roadmap-curator` を使ったものは 0 件だったので、`SKILL_TRACE_AGENTS` から外しても既存の記録の検証は崩れない。
+- 2026-12-03: 進行中の ExecPlan のうち 5 件（ルーティング計画の Phase 0・1・2・3 と DocumentParser の分割）は、Artifacts に `Issue:` が無く、Issue とのつながりはロードマップにしか無かった。`/finish-task` が `Issue:` で ExecPlan を引くので、5 件に書き足した。
+- 2026-12-03: Issue の REST API は、開いた依存先の数（`issue_dependencies_summary.blocked_by`）と子の数（`sub_issues_summary.total`）を返す。`/next-task` の候補の条件は、Issue の一覧 1 回と、候補ごとの `gh issue develop --list` で判定できる。
+- 2026-12-03: 自己レビューで、ルーティング計画の `Issue:` に親と依存先まで書いたため、`/run-plan` が親まで閉じ、`/finish-task` が計画を一意に引けない形になっていると分かった。`Issue:` はその計画で閉じる Issue だけにし（親は別の行、依存は GitHub）、書式を `.agent/PLANS.md` に足した。#2020・#677・#670 の計画にも `Issue:` を書いた。
+- 2026-12-03: 依存先が Issue でない理由で止まっている Issue は、コメントの `止まっている理由:` で始まる行で表すことにした（#670 に付けた）。`/next-task` の条件を読み取りだけで試すと、親 #2060 と依存先が開いた #668・#669・#672〜#676 が除かれ、`1.4` の #2020・#1844・#1810・#1809 が候補に出た（#668 は前から #485 に依存している）。
+- 2026-12-03: 完了処理プロトコルの手順は 8 から 4 に減った。番号で参照していた runner・exec-plan・project-worker と Codex の写しを合わせた。
 
 ## Decision Log
 
@@ -40,6 +46,8 @@
   5. 時期の決まっていない Issue には、マイルストーンを付けない。マイルストーンの無い開いた Issue を「いつか」とみなし、`/next-task` は時期の付いたものを先に出す
 
 ## Outcomes & Retrospective
+
+- 2026-12-03: M1〜M4 を終えた。タスクの状態は Issue の開閉と紐づくブランチ・PR、時期はマイルストーン、順は依存で表し、リポジトリにタスクの一覧は無い。`/next-task` は GitHub から候補を出す。リリースノートの絞り込みから `(roadmap)` のスコープを外したが、ロードマップのコミットは `.agent/` だけを変えるので、パスの絞り込みで引き続き除かれる。
 
 ## Context and Orientation
 
@@ -117,7 +125,8 @@ M1 は GitHub への書き込みで、コメントの追加と依存・マイル
 ## Artifacts and Notes
 
 - Issue: #2052
-- ブランチ: `plan/2052-retire-roadmap`（この ExecPlan だけ。実装は着手の指示のあとで、`gh issue develop` で Issue に紐づけたブランチを切る）
+- ブランチ: `plan/2052-retire-roadmap`（この ExecPlan だけ。PR #2055 でマージ済み）、実装は `chore/2052-retire-roadmap`（PR の `Closes #2052` で Issue に結ぶ）
+- GitHub の変更（M1）: コメント #485・#535・#560・#586・#668・#670・#1070・#1347・#1357、起票 #2059・#2060、sub-issue #671〜#676（親 #2060）、依存 #669←#668・#672←#671・#673←#672・#674←#671・#675←#674・#676←#674・#675、マイルストーン `1.3.x`（期日 2026-12-07、#2056）・`1.4`（#2020 を追加）、`1.3` を閉じた
 - 関連して閉じた PR: #2051（ロードマップの同期。廃止が決まったので閉じた）
 
 ## Interfaces and Dependencies

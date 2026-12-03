@@ -159,6 +159,7 @@ M6 で Docker で確かめる。
 
 ## Artifacts and Notes
 
+- Issue: #2020
 - ブランチ（実装の指示のあと）: `gh issue develop 2020` で Issue に紐づけて作る
 - 想定のコミット:
   - `feat(install): 新規インストールの表を InnoDB で作る`（M1）

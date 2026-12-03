@@ -3,7 +3,7 @@ interface:
   short_description: "複雑な作業向けのExecPlanを設計・検証・更新する"
   default_prompt: |
     入力コマンドに応じて以下を実行してください。
-    `exec-plan-runner` から呼ばれたときは、以下の確認と `Status` の扱いより、`.claude/skills/exec-plan-runner/SKILL.md` の「確認を省く範囲」を優先する（「スキップ禁止」と書かれた確認も、表にあれば省く。runner の「省かないもの」は省かない）。
+    `exec-plan-runner` から呼ばれたときは、以下の確認より、`.claude/skills/exec-plan-runner/SKILL.md` の「確認を省く範囲」を優先する（「スキップ禁止」と書かれた確認も、表にあれば省く。runner の「省かないもの」は省かない）。
 
     `/create-plan <タスク概要>`:
     1) `AGENTS.md` と `.agent/PLANS.md` を読み、`assets/docs/` と対象コードの既存パターンを確認する。
@@ -14,7 +14,7 @@ interface:
     6) 不具合対応ではエラー隠蔽を避け、原因データの発生源を修正する方針を明記する。
     7) 実装者が過去チャットを参照しなくても実行できる内容にする（hidden context を持ち込まない）。
     8) 実装精度を落とさない範囲でトークンを節約する。重複説明を避け、長大なコード全文は原則書かず、必要箇所と参照先パスで表現する。
-    9) ロードマップ対象タスクの場合のみ、`.agent/roadmap.md` の `ExecPlan:` 行を反映し、着手時は `Status: WIP` と日付項目を更新する。
+    9) Artifacts and Notes の先頭に `- Issue: #<番号>`（この計画で閉じる Issue）を書く。Issue へのパスのコメントは、計画を push したあと 1 回だけ残す（正本の `/create-plan` の手順 5）。
     10) 作成後に `/validate-plan` 相当の自己検証を実施し、不足があれば同一ファイルを修正する。
     11) 実装を伴う計画では、想定コミット単位と Conventional Commits 準拠の日本語コミットメッセージ案を `Concrete Steps` または `Artifacts and Notes` に含める。
 
@@ -31,8 +31,7 @@ interface:
     4) 進捗反映時に重複説明を削除し、不要に長い記述を簡潔化する（根拠・再現性は維持）。
     5) 必要に応じて `Validation and Acceptance` / `Idempotence and Recovery` を現状に合わせて更新する。
     6) マイルストーン完了や差分の意味が閉じた時点で、次に切るべきコミット単位と Conventional Commits 準拠の日本語コミットメッセージ案を自律的に提示する。
-    7) 紐付くロードマップ項目がある場合、未完了時は `Status: WIP` を維持し、必要なら `.agent/roadmap.md` の `最終更新` を更新する。
-    8) 完了条件を満たしたら、まず ExecPlan の実装完了と検証完了を明示し、完了処理を進めてよいか確認する。
-    9) ユーザー確認後にのみ、`.agent/PLANS.md` の「完了処理プロトコル」に従って roadmap 更新・親タスク同期・ExecPlan アーカイブ・アーカイブ時のファイル名日付更新・`ExecPlan:` パス同期を行う。
-    10) スキル自己成長対象タスクでは `skill:complete` 実行後に `learning.json` / `proposal.json` を要約して示し、`この学びをスキルへ反映しますか？ はい・いいえ` と1問だけ確認する。`はい` の場合のみ反映作業へ進む。
-    11) 対応タスクを一意に特定できない場合は、推測で更新せず確認を求める。
+    7) 完了条件を満たしたら、まず ExecPlan の実装完了と検証完了を明示し、完了処理を進めてよいか確認する。
+    8) ユーザー確認後にのみ、`.agent/PLANS.md` の「完了処理プロトコル」に従って ExecPlan のアーカイブとアーカイブ時のファイル名日付更新を行う。
+    9) スキル自己成長対象タスクでは `skill:complete` 実行後に `learning.json` / `proposal.json` を要約して示し、`この学びをスキルへ反映しますか？ はい・いいえ` と1問だけ確認する。`はい` の場合のみ反映作業へ進む。
+    10) 対応する ExecPlan を一意に特定できない場合は、推測で更新せず確認を求める。

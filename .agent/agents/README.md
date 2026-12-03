@@ -33,7 +33,6 @@
 - `worker.md`: 実装
 - `reviewer.md`: 差分レビュー
 - `tester.md`: 検証、再現、テスト失敗分析
-- `roadmap-curator.md`: ロードマップ整合性管理
 
 ## 共通成果物
 

@@ -43,7 +43,7 @@ ExecPlan の仕様書。複雑なタスクはこの仕様に従い `.agent/plans
 - **Concrete Steps**: 手順ごとに「編集対象ファイル」「実行コマンド」「期待される観測結果」を含む具体手順
 - **Validation and Acceptance**: 内部実装の説明ではなく、ユーザーが観察可能な動作で定義した完了条件
 - **Idempotence and Recovery**: 中断時の復帰手順
-- **Artifacts and Notes**: 関連ファイル・URL
+- **Artifacts and Notes**: 先頭に `- Issue: #<番号>`（この計画で閉じる Issue。親や依存先は書かない。親は別の行に、依存は GitHub の blocked by に置く）。続けて関連ファイル・URL・ブランチ・PR
 - **Interfaces and Dependencies**: 外部依存・他モジュールとのインターフェース
 
 空セクションは見出しのみ残す（プレースホルダ説明は書かない）。
@@ -62,28 +62,24 @@ ExecPlan の仕様書。複雑なタスクはこの仕様に従い `.agent/plans
 
 ## 完了処理プロトコル
 
-ExecPlan に紐づくタスクの完了処理は、次の順序を正本とする。
-ExecPlan を作らなかったタスク（`ExecPlan: 不要`）は、`Issue:` の Issue がすべて閉じたことを確かめ、手順 1〜3 と 7 だけを行う。
+ExecPlan に紐づくタスクの完了処理は、次の順序を正本とする。タスクの状態は GitHub の Issue の開閉で表すので、完了処理で状態を書き換える場所は無い。
+ExecPlan を作らなかったタスクは、Issue が閉じれば完了処理は無い（ワークツリーなどの片付けだけ）。
 
-1. 実装と検証の完了を明示し、完了処理を進める前にユーザー確認を取る
-2. ユーザー確認後にのみ、対象タスクの `.agent/roadmap.md` の `Status: DONE` と `完了日` を更新する
-3. 親子タスク構造がある場合は、必要に応じて親タスクの `Status` も同期する
-4. ユーザー確認後にのみ、完了した ExecPlan を `.agent/plans/archive/` へ移動する
-5. アーカイブ時はファイル名先頭の日付を完了日（`YYYY-MM-DD`）へ更新する
-6. ロードマップに `ExecPlan:` を記載している場合は、移動後のパスへ更新する
-7. `DONE` にした項目を `.agent/roadmap-archive.md` へ移し、`.agent/roadmap.md` の `最終更新` を同期する。ほかの項目の `依存関係:` に名前が出ていれば `なし（〇〇は完了済み）` と書き換える
-8. **スキル成長ループ**（アプリコンテナに対してホストから実行する）:
-   - 8-1. `skill:init` が未実行の場合は先に実行する:
+1. ExecPlan の `Issue:` の Issue がすべて閉じたことを確かめ、実装と検証の完了を明示し、完了処理を進める前にユーザー確認を取る
+2. ユーザー確認後にのみ、完了した ExecPlan を `.agent/plans/archive/` へ移動する
+3. アーカイブ時はファイル名先頭の日付を完了日（`YYYY-MM-DD`）へ更新する
+4. **スキル成長ループ**（アプリコンテナに対してホストから実行する）:
+   - 4-1. `skill:init` が未実行の場合は先に実行する:
      `docker compose exec <app-service> php evo.php skill:init --plan=<plan_id> --skill=<skill-name>`
      （`<skill-name>` は例: `project-worker`）
-   - 8-2. `<run_id>` を確認する（`--skill` で絞り込み、先頭の未アーカイブ run を採用する）:
+   - 4-2. `<run_id>` を確認する（`--skill` で絞り込み、先頭の未アーカイブ run を採用する）:
      `docker compose exec <app-service> php evo.php skill:status --plan=<plan_id> --skill=<skill-name>`
-   - 8-3. 完了処理を実行する（整合検証・次 run 雛形作成・現 run の完了マーク）:
+   - 4-3. 完了処理を実行する（整合検証・次 run 雛形作成・現 run の完了マーク）:
      `docker compose exec <app-service> php evo.php skill:complete --plan=<plan_id> --run-id=<run_id> --strict`
-   - 8-4. `learning.json` と `proposal.json` を読み、得られた学びと反映候補を簡潔に提示する
-   - 8-5. 提示後に、`この学びをスキルへ反映しますか？ はい・いいえ` と 1 問だけ確認する
-   - 8-6. `はい` の場合のみ、`proposal-first` を維持したまま対象 skill / references / scripts への反映作業を進める
-   - 8-7. `いいえ` の場合は run artifact を保存したまま終了し、自動反映は行わない
+   - 4-4. `learning.json` と `proposal.json` を読み、得られた学びと反映候補を簡潔に提示する
+   - 4-5. 提示後に、`この学びをスキルへ反映しますか？ はい・いいえ` と 1 問だけ確認する
+   - 4-6. `はい` の場合のみ、`proposal-first` を維持したまま対象 skill / references / scripts への反映作業を進める
+   - 4-7. `いいえ` の場合は run artifact を保存したまま終了し、自動反映は行わない
 
 ## 成功基準
 
@@ -93,4 +89,4 @@ ExecPlan を作らなかったタスク（`ExecPlan: 不要`）は、`Issue:` �
 ## 関連
 
 - `AGENTS.md` — 開発ルール
-- `.agent/roadmap.md` — ロードマップ
+- `assets/docs/release-process.md` の「マイルストーン」 — Issue とマイルストーンでのタスクの管理

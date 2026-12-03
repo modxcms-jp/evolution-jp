@@ -38,7 +38,7 @@
 - `index.php`
 - `manager/index.php`
 - Webサーバー設定（Apache/Nginx ルールは運用手順として記録）
-- `.agent/roadmap.md`
+- Issue #673（コメント）
 
 前提依存:
 
@@ -64,8 +64,8 @@
    実行コマンド: `rg -n "logEvent|manager|redirect|deprecated" manager/index.php`  
    期待される観測結果: 旧URLアクセスが観測可能になる。
 4. 物理整理のチェックリストを作る。  
-   編集対象ファイル: `.agent/roadmap.md`  
-   実行コマンド: `rg -n "manager|単一フロントコントローラ|Phase 0.8" .agent/roadmap.md`  
+   編集対象: Issue #673 のコメント  
+   実行コマンド: `gh issue view 673 --comments`  
    期待される観測結果: 段階削除の条件が追記される。
 
 ## Validation and Acceptance
@@ -82,7 +82,8 @@
 
 ## Artifacts and Notes
 
-- `.agent/roadmap.md`
+- Issue: #673
+- 親の Issue: #2060（順は GitHub の依存が正）
 - `.agent/plans/2026-02-14-api-router-foundation.md`
 - `.agent/plans/2026-02-14-manager-url-routing-migration.md`
 

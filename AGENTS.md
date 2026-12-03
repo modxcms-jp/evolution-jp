@@ -14,6 +14,8 @@ SOLID / KISS / YAGNI / DRY / PIE（自己検証可能な実装） / SSOT（真�
 4. **キャッシュ整合性を維持**
 5. 局所最適よりも「システム全体の進化」を優先
 
+非公開で扱うセキュリティ修正（GitHub の非公開アドバイザリ）は、ほかの Issue より先に直す。公開の Issue・マイルストーン・計画には載せず、着手は本人の指示があったときだけにする（進め方は advisory-runner スキル）。
+
 ---
 
 ## 補助ルール
@@ -145,7 +147,7 @@ fix(db): 実行直前でエスケープ処理を統一
 | `cache-mechanism.md`    | キャッシュ  |
 | `ai-runtime-governance.md` | AIランタイム運用 |
 | `jquery-migration.md`   | jQuery 置き換え・編集画面の行の data-field 属性 |
-| `.agent/roadmap.md`     | ロードマップ |
+| `release-process.md`    | リリース・保守ブランチ・マイルストーン |
 | `global-settings.md`    | 設定追加   |
 | `site-url.md`           | サイトのURL |
 | `theme-variables.md`    | テーマの色の変数 |
@@ -191,7 +193,7 @@ fix(db): 実行直前でエスケープ処理を統一
 
 * AGENTS.md は **判断基準・ワークフローを記載（詳細手順は docs へ、スキルの詳細は各 SKILL.md へ分離）**
 * ExecPlan は `.agent/plans/` に格納
-* ロードマップは `.agent/roadmap.md`
+* タスクの状態・時期・依存は GitHub の Issue とマイルストーンで表す（`assets/docs/release-process.md` の「マイルストーン」）。リポジトリにタスクの一覧を置かない
 * ExecPlan 完了処理プロトコル（skill:complete 含む）は `.agent/PLANS.md` を正本とする
 * AIランタイム分担と共有スキル本文の位置づけは `assets/docs/ai-runtime-governance.md` を正本とする
 
@@ -207,8 +209,8 @@ fix(db): 実行直前でエスケープ処理を統一
 
 ### 実行前の確認
 
-1. **roadmapを確認**: `.agent/roadmap.md` でステータス（NEXT/WIP/DONE/BLOCKED）と依存関係を確認
-2. **ExecPlan・Issue の確認**: 着手予定タスクの `Issue:` と `ExecPlan:` を確認する
+1. **Issue を確認**: 着手する Issue の本文・コメント・マイルストーン・依存（blocked by）を確かめる。依存先が開いていれば着手しない
+2. **ExecPlan の確認**: Issue のコメントか `.agent/plans/` に ExecPlan があれば読む
 3. **AGENTS.mdの遵守**: コーディング規約と判断基準に従う
 
 ### コミット前（ドキュメント変更時）
@@ -220,18 +222,17 @@ fix(db): 実行直前でエスケープ処理を統一
 
 ### 新タスク着手時
 
-**ショートカット**: `roadmap-manager` スキルの `/next-task` で次タスクを選び（`--run` を付けると、そのまま実行に渡す）、`exec-plan-runner` スキル（`/run-plan`・`/run-issue`）で実装から PR までを進める。PR のマージ後は `exec-plan-runner` スキルの `/finish-task <Issue 番号 | ExecPlan のパス>` で完了処理・ロードマップ同期を行う。これらはスキルの中の手順の名前で、入力欄からの呼び方は `.claude/skills/exec-plan-runner/SKILL.md` の「コマンド」を参照する。
+**ショートカット**: `exec-plan-runner` スキルの `/next-task` で次タスクを選び（`--run` を付けると、そのまま実行に渡す）、`/run-plan`・`/run-issue` で実装から PR までを進める。PR のマージ後は `/finish-task <Issue 番号 | ExecPlan のパス>` で完了処理を行う。これらはスキルの中の手順の名前で、入力欄からの呼び方は `.claude/skills/exec-plan-runner/SKILL.md` の「コマンド」を参照する。
 
 **手動手順**:
 
-1. **roadmap確認**: `.agent/roadmap.md` で次タスクを特定（roadmap-manager スキルの `/next-task`）
-2. **依存関係チェック**: 依存タスクがすべて `DONE` か確認
-3. **ExecPlan確認**:
+1. **次のタスクを選ぶ**: `exec-plan-runner` スキルの `/next-task` で、GitHub の開いた Issue から候補を出す
+2. **ExecPlan確認**:
    - ExecPlanあり → 内容を読んで `/work` で実装開始（project-worker スキル）
-   - `着手時に判断` → `.agent/roadmap.md` の目安で要否を決める。要るなら `/create-plan <タスク概要>` で計画作成（exec-plan スキル）、要らないなら `不要` にして Issue を正に実装（issue-resolver スキル）
-4. **roadmap更新**: 実装開始前に、ステータスを `NEXT` → `WIP` へ更新する（`exec-plan-runner` で進めるときは変えず、`/finish-task` でまとめて同期する）
-5. **実装**: AGENTS.md の規約に従って実装
-6. **完了処理**: `exec-plan-runner` スキルの `/finish-task <Issue 番号 | ExecPlan のパス>` で完了宣言・ユーザー確認・同期を行う
+   - ExecPlanなし → exec-plan スキルの「Issue との関係」の判断の材料で要否を決める。要るなら `/create-plan <タスク概要>` で計画作成（exec-plan スキル）、要らないなら Issue を正に実装（issue-resolver スキル）
+3. **ブランチ**: `gh issue develop` で Issue に紐づけたブランチを切る（紐づくブランチが「進行中」の印になる）
+4. **実装**: AGENTS.md の規約に従って実装
+5. **完了処理**: `exec-plan-runner` スキルの `/finish-task <Issue 番号 | ExecPlan のパス>` で完了宣言・ユーザー確認・アーカイブを行う
 
 ### レビュー時
 
@@ -247,7 +248,7 @@ fix(db): 実行直前でエスケープ処理を統一
 ### 不具合対応時
 
 1. issue-resolver スキルを使って調査・再現・修正を実行（`analyze-issue <URL|テキスト>` から開始）
-2. 必要に応じてroadmapへ反映（roadmap-manager スキルを使用）
+2. 別の課題が見つかったら Issue を起票し、時期が決まっていればマイルストーンを付ける
 
 ### マルチエージェント分担時
 

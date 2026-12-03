@@ -67,8 +67,8 @@
    実行コマンド: `php -l manager/processors/login.processor.php manager/index.php`  
    期待される観測結果: ログイン/ログアウト/遷移が壊れていない。
 5. 運用ドキュメントを更新する。  
-   編集対象ファイル: `.agent/roadmap.md`, `AGENTS.md`（必要時）  
-   実行コマンド: `rg -n "manager_prefix|管理画面URL変更機能" .agent/roadmap.md AGENTS.md`  
+   編集対象ファイル: `assets/docs/` の運用ドキュメント, `AGENTS.md`（必要時）  
+   実行コマンド: `rg -n "manager_prefix|管理画面URL変更機能" assets/docs AGENTS.md`  
    期待される観測結果: 設定方法と移行順序が参照可能になる。
 
 ## Validation and Acceptance
@@ -86,7 +86,8 @@
 
 ## Artifacts and Notes
 
-- `.agent/roadmap.md`
+- Issue: #672
+- 親の Issue: #2060（順は GitHub の依存が正）
 - `.agent/plans/2026-02-14-api-router-foundation.md`
 - `assets/docs/architecture.md`
 

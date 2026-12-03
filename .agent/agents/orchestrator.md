@@ -9,7 +9,6 @@
 
 - `issue-resolver` スキル
 - `exec-plan` スキル
-- `roadmap-manager` スキル
 - `exec-plan-runner` スキル
 
 ## 入力
@@ -17,7 +16,6 @@
 - ユーザー要求
 - `AGENTS.md`
 - `assets/docs/ai-runtime-governance.md`
-- `.agent/roadmap.md`
 - `.agent/PLANS.md`
 - 関連する `assets/docs/`
 - 既存の差分と実行結果

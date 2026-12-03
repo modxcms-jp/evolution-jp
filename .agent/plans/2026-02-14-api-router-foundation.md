@@ -86,6 +86,8 @@ Router層の追加に限定し、認証や業務ロジックを混ぜない。�
 
 ## Artifacts and Notes
 
+- Issue: #671
+- 親の Issue: #2060（順は GitHub の依存が正）
 - `.agent/plans/2026-02-14-rest-api-foundation-security.md`
 - `.agent/plans/2026-02-14-headless-read-api.md`
 - `.agent/plans/2026-02-14-manager-write-api.md`
