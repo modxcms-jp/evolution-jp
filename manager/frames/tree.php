@@ -9,10 +9,11 @@ $resourceTreeNodeName = config('resource_tree_node_name', '');
 $fieldtype = is_string($resourceTreeNodeName) && strpos($resourceTreeNodeName, 'edon') !== false
     ? 'date'
     : 'str';
-if (sessionv('tree_show_deleted') === null) {
-    sessionv('*tree_show_deleted', config('resource_tree_show_deleted_default') ? 1 : 0);
-}
-$showDeleted = (bool)sessionv('tree_show_deleted');
+// ゴミ箱。開いているか（セッション tree_trash_open）はログアウトまで覚え、空なら閉じる。
+// 描き直したあとの見た目は tree.js の syncTrash() が根の印（nodes.php）にそろえる
+include_once MODX_CORE_PATH . 'controls/resource_tree.class.php';
+$trashCount = ResourceTree::trashCount();
+$trashOpen = $trashCount > 0 && sessionv('tree_trash_open');
 if (!sessionv('tree_sortby')) {
     sessionv('*tree_sortby', tree_sortby_default(
         config('resource_tree_sortby_default','menuindex')
@@ -259,10 +260,21 @@ if (!sessionv('tree_sortdir')) {
         }
 
         function emptyTrash() {
-            if (confirm(<?= js_literal(stripcslashes(lang('confirm_empty_trash'))) ?>) == true) {
-                EvoCsrf.post("index.php?a=64");
-            }
+            EvoDialog.confirm(<?= js_literal(stripcslashes(lang('confirm_empty_trash'))) ?>, '', function (ok) {
+                if (ok) {
+                    EvoCsrf.post("index.php?a=64");
+                }
+            });
         }
+
+        // ゴミ箱のボタンの文言とアイコン（tree.js の syncTrash() が使う）
+        tree.trashText = {
+            full: <?= js_literal(lang('tree_show_deleted')) ?>,
+            empty: <?= js_literal(lang('empty_recycle_bin_empty')) ?>,
+            count: <?= js_literal(lang('tree_trash_count')) ?>,
+            iconFull: <?= js_literal(style('empty_recycle_bin')) ?>,
+            iconEmpty: <?= js_literal(style('empty_recycle_bin_empty')) ?>
+        };
 
         currSorterState = "none";
 
@@ -299,31 +311,6 @@ if (!sessionv('tree_sortdir')) {
                 } catch (oException) {
                     alert(<?= js_literal(stripcslashes(lang('unable_set_link'))) ?>);
                 }
-            }
-        }
-
-        // show state of recycle bin
-        function showBinFull() {
-            var a = document.getElementById('treeEmptyTrash');
-            var title = <?= js_literal(stripcslashes(lang('empty_recycle_bin'))) ?>;
-            if (a) {
-                if (!a.setAttribute) a.title = title;
-                else a.setAttribute('title', title);
-                a.innerHTML = <?= js_literal(style('empty_recycle_bin')) ?>;
-                a.className = 'treeButton';
-                a.onclick = emptyTrash;
-            }
-        }
-
-        function showBinEmpty() {
-            var a = document.getElementById('treeEmptyTrash');
-            var title = <?= js_literal(stripcslashes(lang('empty_recycle_bin_empty'))) ?>;
-            if (a) {
-                if (!a.setAttribute) a.title = title;
-                else a.setAttribute('title', title);
-                a.innerHTML = <?= js_literal(style('empty_recycle_bin_empty')) ?>;
-                a.className = 'treeButtonDisabled';
-                a.onclick = '';
             }
         }
 
@@ -377,15 +364,13 @@ if (is_array($evtOut)) {
                             </td>
                             <td><a href="#" class="treeButton" id="treeSort" onclick="showSorter(event);return false;"
                                     title="<?= lang('sort_tree') ?>"><?= style('sort_tree') ?></a></td>
-                            <td><a href="#" role="button" class="treeButton<?= $showDeleted ? ' is-active' : '' ?>" id="treeToggleDeleted"
-                                    aria-pressed="<?= $showDeleted ? 'true' : 'false' ?>"
-                                    onclick="toggleDeletedNodes();return false;"
-                                    title="<?= lang('tree_show_deleted') ?>"><?= style('show_deleted_tree') ?></a></td>
-                            <?php if (evo()->hasPermission('empty_trash')) { ?>
-                                <td><a href="#" id="treeEmptyTrash" class="treeButtonDisabled"
-                                        title="<?= lang('empty_recycle_bin_empty') ?>"><?= style('empty_recycle_bin_empty') ?></a>
-                                </td>
-                            <?php } ?>
+                            <td><a href="#" role="button" id="treeTrash"
+                                    class="<?= $trashCount ? 'treeButton' : 'treeButtonDisabled' ?><?= $trashOpen ? ' is-active' : '' ?>"
+                                    aria-pressed="<?= $trashOpen ? 'true' : 'false' ?>"
+                                    aria-disabled="<?= $trashCount ? 'false' : 'true' ?>" aria-controls="treeTrashPanel"
+                                    onclick="toggleTrash();return false;"
+                                    title="<?= lang($trashCount ? 'tree_show_deleted' : 'empty_recycle_bin_empty') ?>"><?= style($trashCount ? 'empty_recycle_bin' : 'empty_recycle_bin_empty') ?></a>
+                            </td>
                         </tr>
                     </table>
                 </td>
@@ -406,6 +391,13 @@ if (is_array($evtOut)) {
                 </td>
             </tr>
         </table>
+
+        <div id="treeTrashPanel" class="tree-trash-panel"<?= $trashOpen ? '' : ' hidden' ?>>
+            <span class="tree-trash-count" role="status"><?= hsc(sprintf(lang('tree_trash_count'), $trashCount)) ?></span>
+            <?php if (evo()->hasPermission('empty_trash')) { ?>
+                <button type="button" class="button tree-trash-empty" onclick="emptyTrash();"><?= lang('empty_recycle_bin') ?></button>
+            <?php } ?>
+        </div>
 
         <div id="floater">
             <button
