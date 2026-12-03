@@ -176,7 +176,7 @@ Codex のレビューは、PR を開いたときと「@codex review」のコメ�
 
 省かないもの:
 
-- `.agent/PLANS.md` の完了処理プロトコルの手順 1（完了処理の前のユーザー確認）と、手順 4-5（学びをスキルへ反映するかの確認）
+- `.agent/PLANS.md` の完了処理プロトコルの、完了処理の前のユーザー確認と、スキル成長ループの中の学びをスキルへ反映するかの確認
 - 不変条件
 - 止まる条件
 
@@ -240,12 +240,12 @@ PR がマージされたあとの片付けと完了処理を行う。完了処�
    git fetch origin
    ROOT=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)") && git worktree add --no-track -b docs/finish-<YYYY-MM-DD>-<短い名前> "$ROOT/.claude/worktrees/finish-<短い名前>" origin/main
    ```
-6. そのワークツリーで、ExecPlan のアーカイブとスキル成長ループを `.agent/PLANS.md` のとおりに行う。スキル成長ループ（`.agent/PLANS.md` の手順 4）は省かない。次の順に行う。
+6. そのワークツリーで、ExecPlan のアーカイブとスキル成長ループを `.agent/PLANS.md` のとおりに行う。スキル成長ループは省かない。次の順に行う。
    - 完了処理用のワークツリーをマウントした検証環境を、ほかと重ならない `EVO_VALIDATE_NAME`・`EVO_BIND_IP` で立てる（`EVO_VALIDATE_NAME=<名前> EVO_BIND_IP=<アドレス> docker compose --project-directory <完了処理用のワークツリー> -f <完了処理用のワークツリー>/compose.yml -f <完了処理用のワークツリー>/.claude/skills/adaptive-validation-runner/scripts/compose.validation.yml up -d --build`）。シェルの状態はコマンドをまたいで残らないので、`setup-site.js` と片付け（`down -v --rmi local`）のコマンドにも、同じ値を毎回先頭に付ける。起動の前に、`.claude/skills/adaptive-validation-runner/references/environment.md` の「並走するとき」の確認を行う。
    - その環境に `setup-site.js` でインストールする。インストールしていないと、`php evo.php` は何も出さずに終わる。`setup-site.js` はコンテナがマウントしているワークツリー（完了処理用のワークツリー）の `sample.htaccess` を書き戻すので、カレントやスクリプトの場所は問わない。
    - アプリのコンテナで `php evo.php skill:init` → `skill:status` → `skill:complete --strict` を行う（`docker exec -w /var/www/html <名前>-app php evo.php …`）。`learning.json`・`proposal.json`・`trace.jsonl` は、`skill:complete` の前にメインが書く（書式は `.agent/runs/README.md` とテンプレート）。
    - 前例どおり、次の run の雛形（`skill:complete` が作る）と `.agent/skill-metadata/<スキル名>/` も残す（`skill:sync` で更新する）。
-   - 手順 4-5（反映するかの確認）は省かない。反映すると決まったものは、完了処理とは別の PR で入れる。
+   - 学びをスキルへ反映するかの確認は省かない。反映すると決まったものは、完了処理とは別の PR で入れる。
    - 終わったら検証環境を片付け、追跡外の `manager/includes/config.inc.php` を消す。
 7. コミットしてブランチを push し、PR を作る（不変条件 1 の例外。マージは本人の指示で行う）。PR がマージされたら、完了処理用のワークツリーを `git worktree remove` で片付ける。
 8. 完了処理まで終えたことを告げ、`/next-task` の候補を挙げて終える。
