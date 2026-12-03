@@ -4676,8 +4676,9 @@ class DocumentParser
             );
         }
 
+        // 文書が無い・取れないときは、親が無いときと同じく false
         $child = $this->getPageInfo($pid, $activeOnly, 'parent');
-        if (!$child['parent']) {
+        if (!$child || empty($child['parent'])) {
             return false;
         }
         return $this->getPageInfo($child['parent'], $activeOnly, $fields);
