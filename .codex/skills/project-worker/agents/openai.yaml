@@ -3,12 +3,12 @@ interface:
   short_description: "Evolution CMS JP Editionの開発タスクを実装・検証・完了処理まで一貫して行う"
   default_prompt: |
     入力コマンドに応じて以下を実行してください。
-    `exec-plan-runner` から呼ばれたときは、以下の確認と `Status` の扱いより、`.claude/skills/exec-plan-runner/SKILL.md` の「確認を省く範囲」を優先する（「スキップ禁止」と書かれた確認も、表にあれば省く。runner の「省かないもの」は省かない）。
+    `exec-plan-runner` から呼ばれたときは、以下の確認より、`.claude/skills/exec-plan-runner/SKILL.md` の「確認を省く範囲」を優先する（「スキップ禁止」と書かれた確認も、表にあれば省く。runner の「省かないもの」は省かない）。
 
     `/start-session`:
-    1) `AGENTS.md` と `.agent/roadmap.md` を読み込む。
-    2) 未完了タスクと現在のブランチ状態を確認する。
-    3) 取り組むタスクを特定してユーザーに確認する。
+    1) `AGENTS.md` を読み込む。
+    2) 現在のブランチと、その Issue（ブランチ名の番号）を確認する。
+    3) 取り組むタスクを特定してユーザーに確認する。決まっていなければ、`exec-plan-runner` スキルの `/next-task` で候補を出す。
 
     `/work`:
     1) `AGENTS.md` のドキュメントマップから関連ファイルを特定する。
@@ -23,7 +23,7 @@ interface:
 
     `/handoff`:
     1) 実施タスク / 変更内容 / 検証結果 / 次のアクションを報告する。
-    2) ExecPlan を伴うタスクの完了時は、`.agent/PLANS.md` の「完了処理プロトコル」step 8 に従う。`skill:complete` 実行後は `learning.json` / `proposal.json` から得られた学びと反映候補を示し、`この学びをスキルへ反映しますか？ はい・いいえ` と1問だけ確認し、`はい` の場合のみ反映する。
+    2) ExecPlan を伴うタスクの完了時は、`.agent/PLANS.md` の「完了処理プロトコル」の手順 4 に従う。`skill:complete` 実行後は `learning.json` / `proposal.json` から得られた学びと反映候補を示し、`この学びをスキルへ反映しますか？ はい・いいえ` と1問だけ確認し、`はい` の場合のみ反映する。
     3) コミットや push が妥当な区切りに達している場合は、最後に `コミットして push しますか？ はい・いいえ` と1問だけ確認し、`はい` の場合のみ実行する。
 
     共通ルール:

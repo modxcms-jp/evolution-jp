@@ -247,6 +247,7 @@
 
 ## Artifacts and Notes
 
+- Issue: #2059
 - 対象: `manager/includes/document.parser.class.inc.php`, `manager/includes/traits/document.parser.subparser.trait.php`（廃止）
 - 検証補助: `manager/includes/cli/bootstrap.php`（69–70行で `new DocumentParser`）, `compose.yml`（appサービス）
 - 関連ドキュメント: `AGENTS.md`（コミット規約・docker実行）, `assets/docs/architecture.md`

@@ -98,6 +98,7 @@
 
 ## Artifacts and Notes
 
+- Issue: #674（親: #2060。依存: #671）
 - `assets/docs/architecture.md`
 - `assets/docs/events-and-plugins.md`
 - `manager/session_keepalive.php`

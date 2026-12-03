@@ -1,6 +1,6 @@
 ---
 name: exec-plan-runner
-description: Issue または ExecPlan を、人の確認を待たずに「準備 → 実装 → 範囲の照合 → 検証 → 自己レビュー → push → PR」まで役割を分けて進めるスキル。`/run-issue <番号>`・`/run-plan <ExecPlan のパス>`・`/finish-task` を提供する。ユーザーが「/run-issue」「/run-plan」「Issue を自走で直して」「ExecPlan を最後まで進めて」「0 節の Issue を順に片付けて」と依頼したときに使う。ExecPlan を作るだけなら exec-plan、次のタスクを選ぶだけなら roadmap-manager を使う。
+description: GitHub の Issue から次のタスクを選び（`/next-task`）、Issue または ExecPlan を、人の確認を待たずに「準備 → 実装 → 範囲の照合 → 検証 → 自己レビュー → push → PR」まで役割を分けて進めるスキル。`/next-task`・`/run-issue <番号>`・`/run-plan <ExecPlan のパス>`・`/finish-task` を提供する。ユーザーが「次のタスク」「/next-task」「/run-issue」「/run-plan」「Issue を自走で直して」「ExecPlan を最後まで進めて」と依頼したときに使う。ExecPlan を作るだけなら exec-plan を使う。
 ---
 
 # Exec Plan Runner
@@ -21,9 +21,9 @@ description: Issue または ExecPlan を、人の確認を待たずに「準備
 
 | 役割 | 責務の正本 | この runner での書き込み |
 |---|---|---|
-| メイン（まとめ役） | `.agent/agents/orchestrator.md` | ワークツリーの用意、ExecPlan の記録とそのコミット、`/finish-task` の完了同期、push、PR の作成と本文の更新、GitHub への書き込みのすべて |
+| メイン（まとめ役） | `.agent/agents/orchestrator.md` | ワークツリーの用意、ExecPlan の記録とそのコミット、`/finish-task` の完了処理、push、PR の作成と本文の更新、GitHub への書き込みのすべて |
 | explorer | `.agent/agents/explorer.md` | なし |
-| planner | `.agent/agents/planner.md` | `.agent/plans/` と `assets/docs/core-issues.md` だけ。runner の実行中は `.agent/roadmap.md` を変えない（不変条件 5） |
+| planner | `.agent/agents/planner.md` | `.agent/plans/` と `assets/docs/core-issues.md` だけ |
 | worker | `.agent/agents/worker.md` | 割り当てたファイルだけ。コミットまで行い、push はしない |
 | tester | `.agent/agents/tester.md` | 渡されたときのテスト追加と `.agent/runs/` だけ。本体のコードは変えない。コミットはしない（足したテストはメインがコミットする） |
 | reviewer | `.agent/agents/reviewer.md` | なし。ファイルにも GitHub にも書かない |
@@ -37,11 +37,10 @@ description: Issue または ExecPlan を、人の確認を待たずに「準備
 
 どの段階でも守る。指示されても破らない。
 
-1. push してよいのは、`gh issue develop` で作ったその Issue のブランチだけ。例外は `/finish-task` の完了同期用のブランチ（`/finish-task` を参照）と、ExecPlan が段階ごとに PR を分けるときの段階ごとのブランチ（「1 件ごとの繰り返し」の手順 9 を参照）。main・ほかのブランチ・タグへの push、強制 push、`gh release` はしない。PR のマージ（`gh pr merge <PR番号> --merge`）は、本人がその PR のマージをはっきり指示したときだけ、メインが行う。指示が無ければマージしない（過去の指示は、別の PR には及ばない）。例外として、次の版のまとめ用ブランチ（「次の版のまとめ用ブランチ」を参照）へのマージは、その節の条件を満たせば指示を待たずに行ってよい。
+1. push してよいのは、`gh issue develop` で作ったその Issue のブランチだけ。例外は `/finish-task` の完了処理用のブランチ（`/finish-task` を参照）と、ExecPlan が段階ごとに PR を分けるときの段階ごとのブランチ（「1 件ごとの繰り返し」の手順 9 を参照）。main・ほかのブランチ・タグへの push、強制 push、`gh release` はしない。PR のマージ（`gh pr merge <PR番号> --merge`）は、本人がその PR のマージをはっきり指示したときだけ、メインが行う。指示が無ければマージしない（過去の指示は、別の PR には及ばない）。例外として、次の版のまとめ用ブランチ（「次の版のまとめ用ブランチ」を参照）へのマージは、その節の条件を満たせば指示を待たずに行ってよい。
 2. 非公開アドバイザリに関わる修正は扱わない。指示されたとき、またはログイン不要で外部から狙える深刻なアドバイザリ（`advisory-runner` の対象）と重なると分かったときは、止まって本人に返す。ログインが要るものと重なるときは止まらず、公開の Issue に中立的に書いて main で直す。公開の場（PR・Issue・コミット）に、アドバイザリの存在も内容も書かない。非公開アドバイザリの修正は、兄弟スキル `advisory-runner` で進める。
 3. `security` ラベル付きの Issue では、PR 本文・コミット・自己レビューの要約に悪用の手順を書かない。「エスケープをそろえる」「権限を確かめる」のような中立的な書き方にする。
 4. 顧客名・社名・個人名を書かない。
-5. `.agent/roadmap.md` の Status は、Issue ごとの PR では変えない（`/finish-task` でまとめて行う）。
 
 複数の Issue を同時に進めるかは、不変条件ではなく判断に任せる（「並走するとき」を参照）。
 
@@ -137,13 +136,13 @@ Codex のレビューは、PR を開いたときと「@codex review」のコメ�
 
 - 「要相談」に当たる判断が出た（DB スキーマの変更、互換性を損なう変更、Issue で決まっていない挙動の選択、Issue の「直し方の案」と違う直し方が要る など）。互換性に関わるのは、外から使われうるもの（public の API、tpl、イベント、設定キー、DB の列）を変える・消すときだけ。1 つのファイルの中だけで使う定数や private の関数を消すのは内部の判断なので、止まらずに決め、`breaking change` のラベルも付けない
 - Issue が閉じている。自分以外の担当者、紐づくブランチ、PR のどれかが既にある（`/run-plan` で ExecPlan に記録されたブランチと PR、および手順 1 の本人が中断した run の引き継ぎは除く）
-- 対象のロードマップ項目が一意に決まらない（`/finish-task`）
+- 対象の ExecPlan が一意に決まらない（`/finish-task`）
 - 割り当てた範囲の外を直す必要が出た。または差分が想定より大きい（目安: 変更ファイルが Issue の「場所」に挙がったファイル数の 2 倍を超える）
-- Issue 1 件のつもりが、ExecPlan を作るべき規模だと分かった（`.agent/roadmap.md` の目安による）
+- Issue 1 件のつもりが、ExecPlan を作るべき規模だと分かった（`.claude/skills/exec-plan/SKILL.md` の「Issue との関係」の判断の材料による）
 - `php -l` などの静的な確認が通らない。または検証できない（環境が立たない、再現しない）
 - 自己レビューで、格上げのあとも高・中の指摘が残る
 - reviewer の前後で、作業ディレクトリの状態か HEAD が変わった
-- push 後に CI が失敗した。または main との衝突で rebase が要る（衝突が `.agent/roadmap.md` の `最終更新` の行だけのときは止まらず、`origin/main` をブランチに merge し、両方の内容をまとめた 1 行にして解消する。強制 push はしない。報告に書く）
+- push 後に CI が失敗した。または main との衝突で rebase が要る
 - ExecPlan に「本人の確認を得てから行う」と書かれた手順に来た
 - ログイン不要で外部から狙える深刻な非公開アドバイザリと重なると分かった
 - 許可確認が出て、先に進めない
@@ -159,7 +158,7 @@ Codex のレビューは、PR を開いたときと「@codex review」のコメ�
 
 ## 確認を省く範囲
 
-この runner の実行中は、ほかのスキルやエージェント定義にある次の確認を省いて先へ進む。runner を呼んだこと自体（roadmap-manager の `/next-task --run` から渡された場合を含む）を、その Issue または ExecPlan についての実装・ブランチ作成・コミット・push・PR 作成の明示指示とみなす。`--run` の無い `/next-task` は、明示指示にならない。
+この runner の実行中は、ほかのスキルやエージェント定義にある次の確認を省いて先へ進む。runner を呼んだこと自体（`/next-task --run` から渡された場合を含む）を、その Issue または ExecPlan についての実装・ブランチ作成・コミット・push・PR 作成の明示指示とみなす。`--run` の無い `/next-task` は、明示指示にならない。
 
 各スキルにある「`exec-plan-runner` から呼ばれたとき」と「`exec-plan-runner` の実行中」は同じ意味で、同じセッションで `/run-issue`・`/run-plan`・`/finish-task`（`/next-task --run` から渡されたものを含む）、または兄弟スキル `advisory-runner` の `/run-advisory` を実行している間に限る。人が runner とは別に頼んだ作業（単独の `/resolve-review`・`/handoff`・`/create-plan` など）は、各スキルの確認に従う。「スキップ禁止」などと書かれた確認も、下の表にあれば省く。
 
@@ -174,31 +173,51 @@ Codex のレビューは、PR を開いたときと「@codex review」のコメ�
 | `AGENTS.md` の「レビュー時」手順 1 の resolved 化 | push 後の resolved 化のユーザー確認 | 確認せずに進める（review-agent の行と同じ） |
 | `AGENTS.md` の「レビュー時」手順 2・3 と `.claude/skills/doc-maintainer/SKILL.md` の `/pr-sync` 手順 1・5 | 追加コミット後の `/pr-sync` 実行と、乖離の一覧への確認 | メインが確認せずに PR 本文を更新する |
 | `AGENTS.md` の「コミット前（ドキュメント変更時）」と `.claude/skills/doc-maintainer/SKILL.md` の `/doc-audit` 手順 4・`/doc-fix` 手順 4 | ドキュメントの問題の修正方針とコミットの確認 | worker が確認せずに直してコミットする。直せない問題は、自己レビューの指摘として扱う |
-| `AGENTS.md` の「新タスク着手時」手順 4、`.claude/skills/exec-plan/SKILL.md` の「ロードマップ連携」4 と `/update-plan` 手順 7、`.claude/skills/project-worker/SKILL.md` の `/sync-status` | 着手時に `Status` を `WIP` にする規則 | runner の実行中は `Status` を変えない（不変条件 5）。`/finish-task` でまとめて同期する |
 
 省かないもの:
 
-- `.agent/PLANS.md` の完了処理プロトコルの手順 1（完了処理の前のユーザー確認）と、手順 8-5（学びをスキルへ反映するかの確認）
+- `.agent/PLANS.md` の完了処理プロトコルの手順 1（完了処理の前のユーザー確認）と、手順 4-5（学びをスキルへ反映するかの確認）
 - 不変条件
 - 止まる条件
 
 ## コマンド
 
-ここに挙げたコマンドは、このスキルの中の手順の名前で、Claude Code の入力欄からは直接呼べない（`Unknown command` になる）。入力欄では `/exec-plan-runner finish-task 667` のようにスキル名に続けて書くか、「#667 の完了処理をして」と言葉で頼む。ほかのスキルの手順（roadmap-manager の `/next-task` など）も同じ。人に案内するときも、この呼び方で書く。
+ここに挙げたコマンドは、このスキルの中の手順の名前で、Claude Code の入力欄からは直接呼べない（`Unknown command` になる）。入力欄では `/exec-plan-runner finish-task 667` のようにスキル名に続けて書くか、「#667 の完了処理をして」と言葉で頼む。ほかのスキルの手順も同じ。人に案内するときも、この呼び方で書く。
+
+### /next-task [--run]
+
+GitHub の開いた Issue から、次に着手する候補を出す。候補の条件は、ここを正本とする（ほかのスキルからは参照するだけにし、写さない）。タスクの管理の決まりは `assets/docs/release-process.md` の「マイルストーン」。
+
+1. `.agent/plans/` 直下の ExecPlan のうち、Artifacts and Notes の `Issue:` がすべて閉じたものがあれば、先に `/finish-task` を提案する（完了処理はユーザー確認のあとにだけ行う）。
+2. 開いた Issue を集め（`gh api --paginate "repos/modxcms-jp/evolution-jp/issues?state=open&per_page=100"`。`pull_request` を持つものは PR なので除く）、次のすべてに当てはまるものを候補にする。
+   - 依存先がすべて閉じている（`issue_dependencies_summary.blocked_by` が 0）
+   - 子を持つ親の Issue ではない（`sub_issues_summary.total` が 0。親は、子を候補にする）
+   - 進行中でない: 紐づくブランチ（`gh issue develop --list <番号>`）も、その Issue を `Closes`・`Refs` で挙げた開いた PR も無い
+   - 自分以外の担当者がいない
+   - 依存先が Issue でない理由で止まっているとコメントに書かれていない（例: 方針の検討中）
+3. 候補を、マイルストーンの期日の早い順に並べる。期日の無いマイルストーンはその後、マイルストーンの無い Issue（時期の決まっていないもの）は最後にする。同じマイルストーンの中の順は決めない。
+4. 先頭から 3〜4 件を選択肢で示し、選んでもらう。各候補には、マイルストーン、ExecPlan の有無（Issue のコメントか `.agent/plans/` にあるか）、無ければ作るべきかの見立て（`.claude/skills/exec-plan/SKILL.md` の「Issue との関係」の判断の材料による）を添える。この時点ではファイルも GitHub も書き換えない。
+5. `--run` が無ければ、選ばれた Issue と次に実行するコマンドを示して止まる。
+6. `--run` があれば、選ばれた Issue を次のように進める。`--run` は、下の「作ると決めた」場合の `/create-plan` によるブランチ作成とコミットの明示指示も兼ねる（`exec-plan` の「明示指示が必要」の規則）。
+   - ExecPlan がある: `/run-plan <ExecPlan のパス>`
+   - 作らない: `/run-issue <番号>`
+   - 作ると決めた: 「作業場所」の手順でその Issue のブランチとワークツリーを作り、`exec-plan` スキルの `/create-plan` を行う。ブランチを ExecPlan の Artifacts and Notes に記録してコミットし、Issue に ExecPlan のパスをコメントで残し、push せずに作成を告げて止まる（本人が計画を確かめてから `/run-plan` で進める）
+
+非公開で扱うセキュリティ修正は公開の Issue にならないので、候補に出ない（着手は本人の指示で、advisory-runner で行う）。
 
 ### /run-issue <番号>
 
 ExecPlan の無い Issue を 1 件直す。
 
-1. 「1 件ごとの繰り返し」を手順 1 から 9 まで行う。ExecPlan が無いので、手順 8 では ExecPlan の代わりに次を行う: 対象のロードマップ項目の `ExecPlan:` 行が `着手時に判断` のままで、その項目の Issue の PR がまだどれも無ければ、`不要` に書き換えてコミットする（`Status` は変えない。ほかの PR と衝突させないため、最初の PR でだけ行う）。
+1. 「1 件ごとの繰り返し」を手順 1 から 9 まで行う。ExecPlan が無いので、手順 8 の記録は無い。
 2. CI が通ったら、PR の URL、自己レビューの結果、検証の結果を短く報告して終える。マージは、本人が指示したときだけ行う（不変条件 1）。
 
 ### /run-plan <ExecPlan のパス>
 
 ExecPlan をマイルストーンごとに進める。
 
-1. ExecPlan を読み、Progress の最初の未完了のマイルストーンを特定する。対象の Issue は、ExecPlan の Artifacts and Notes に挙がった Issue（無ければ、その ExecPlan を指すロードマップ項目の `Issue:`）のすべてとする。事前確認は、対象の Issue すべてに対して行う。
-2. ExecPlan の Artifacts and Notes にブランチ（と PR）が記録されていれば、それとそのワークツリーを使う（ワークツリーが無ければ、そのブランチで `git worktree add` する）。roadmap-manager の `/next-task --run` で作った ExecPlan は、この形でブランチが記録されている。記録が無ければ、「作業場所」の手順で新しく用意する。`gh issue develop` で紐づけるのは、対象の Issue のうち先頭に書かれたもの 1 件にする（ロードマップの `Issue:` は優先順に並んでいる）。
+1. ExecPlan を読み、Progress の最初の未完了のマイルストーンを特定する。対象の Issue は、ExecPlan の Artifacts and Notes に挙がった Issue のすべてとする（無ければ止まる）。事前確認は、対象の Issue すべてに対して行う。
+2. ExecPlan の Artifacts and Notes にブランチ（と PR）が記録されていれば、それとそのワークツリーを使う（ワークツリーが無ければ、そのブランチで `git worktree add` する）。`/next-task --run` で作った ExecPlan は、この形でブランチが記録されている。記録が無ければ、「作業場所」の手順で新しく用意する。`gh issue develop` で紐づけるのは、対象の Issue のうち先頭に書かれたもの 1 件にする。
 3. マイルストーンごとに「1 件ごとの繰り返し」を行う。worker に渡す書き込み範囲は、そのマイルストーンの Plan of Work と Concrete Steps に挙がったファイルにする（ExecPlan の記録はメインが行う）。
 4. マイルストーンが終わるたびに同じ PR へ push し、次のマイルストーンへ進む。ExecPlan が段階ごとの PR の分け方を決めているときは、「1 件ごとの繰り返し」の手順 9 のとおり段階ごとに PR を分け、前の PR のマージを人に任せて止まる（マージ後に `/run-plan` を呼び直すと、次の段階から続ける）。本人に続けるよう頼まれていて止まれないときは、前の段階のブランチから次の段階のブランチを作って検証と自己レビューまで進め、push して、前の段階のブランチを base にした PR を作ってよい（手元のコミットだけで残すと、進み具合が PR の一覧から見えない）。作ったブランチと PR は ExecPlan の Artifacts and Notes に記録する。積んだ PR は base が main でないので、main との衝突が CI にも mergeable にも出ない。PR を作る前と、前の段階の PR をマージする前に、`git merge-tree --write-tree <段階のブランチ> origin/main` で main との衝突を確かめ、衝突したら前の段階のブランチに `origin/main` を取り込んでから次の段階に取り込んで解く。前の PR がマージされたら、次の PR の base を main（次の版のまとめ用ブランチに向けた ExecPlan では `develop/<版>`）に切り替える。切り替える前にそのブランチへ `origin/main`（同じく `origin/develop/<版>`）を取り込み、その段階で消した・移したファイルに main 側で入った変更が、新しい実装にも要るかを確かめる。
    - 画面の使い勝手が変わる段階では、PR を出したら、本人が触れるお試し環境を渡して、マージの前に使ってもらう。計画の段階では出なかった問題（決めた動きが実際には使いにくい など）が、上の段階を積む前に見つかる。環境は作業ツリーとは別の場所に、その段階のブランチを `git archive` で取り出し（`compose.yml` と `manager/docker/` は写す）、`EVO_BIND_IP=127.0.0.1` で立てる（Windows 側のブラウザから開けるように）。立て方は `.claude/skills/adaptive-validation-runner/references/environment.md` に従い、片付けは本人に聞いてから行う。
@@ -206,24 +225,24 @@ ExecPlan をマイルストーンごとに進める。
 
 ### /finish-task <Issue 番号 | ExecPlan のパス>
 
-PR がマージされたあとの片付けと完了処理を行う。完了処理の中身は `.agent/PLANS.md` の「完了処理プロトコル」を正本とする。
+PR がマージされたあとの片付けと完了処理を行う。完了処理の中身は `.agent/PLANS.md` の「完了処理プロトコル」を正本とする。タスクの状態は Issue の開閉で表すので、状態を書き換える手順は無い。
 
-1. 対象のロードマップ項目を特定する。ExecPlan のパスなら、その ExecPlan を `ExecPlan:` に持つ項目。Issue 番号なら、その番号を `Issue:` に含む項目。一意に決まらなければ、推測で進めずに止まる。
-2. その項目の Issue のうち、PR が MERGED のもの（`gh pr view <PR番号> --json state`）について、ワークツリーを片付ける（runner を使わずに進めたなどで、ワークツリーが無ければ飛ばす）。
+1. 対象の ExecPlan を特定する。ExecPlan のパスならそれ。Issue 番号なら、`.agent/plans/` 直下で Artifacts and Notes の `Issue:` にその番号を含む ExecPlan。一意に決まらなければ、推測で進めずに止まる。ExecPlan が無ければ、手順 2 の片付けだけを行い、手順 8 へ進む。
+2. 対象の Issue のうち、PR が MERGED のもの（`gh pr view <PR番号> --json state`）について、ワークツリーを片付ける（runner を使わずに進めたなどで、ワークツリーが無ければ飛ばす）。
    `git worktree remove "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.claude/worktrees/issue-<番号>"`
-3. 項目の `Issue:` に挙がった Issue が、すべて閉じたことを確かめる。まだ開いているものがあれば、ここで終える（項目は未完了のまま）。ExecPlan がある場合は、Progress と Validation and Acceptance が完了の状態かも確かめる。
+3. ExecPlan の `Issue:` の Issue が、すべて閉じたことを確かめる。まだ開いているものがあれば、ここで終える。Progress と Validation and Acceptance が完了の状態かも確かめる。
 4. 実装と検証の完了を告げ、完了処理へ進む前にユーザー確認を取る（省かない）。
-5. 確認が取れたら、メインが完了同期用のブランチとワークツリーを main から作る。ブランチ名には項目の短い名前を入れ、同じ日の同期と重ならないようにする。
+5. 確認が取れたら、メインが完了処理用のブランチとワークツリーを main から作る。ブランチ名には ExecPlan の短い名前を入れ、同じ日の完了処理と重ならないようにする。
    ```bash
    git fetch origin
-   ROOT=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)") && git worktree add --no-track -b docs/roadmap-sync-<YYYY-MM-DD>-<短い名前> "$ROOT/.claude/worktrees/roadmap-sync-<短い名前>" origin/main
+   ROOT=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)") && git worktree add --no-track -b docs/finish-<YYYY-MM-DD>-<短い名前> "$ROOT/.claude/worktrees/finish-<短い名前>" origin/main
    ```
-6. そのワークツリーで、ロードマップの更新を roadmap-manager の `/roadmap-sync` で、ExecPlan のアーカイブを `.agent/PLANS.md` のとおりに行う。スキル成長ループ（`.agent/PLANS.md` の手順 8）は省かない。次の順に行う。
-   - 同期用のワークツリーをマウントした検証環境を、ほかと重ならない `EVO_VALIDATE_NAME`・`EVO_BIND_IP` で立てる（`EVO_VALIDATE_NAME=<名前> EVO_BIND_IP=<アドレス> docker compose --project-directory <同期用のワークツリー> -f <同期用のワークツリー>/compose.yml -f <同期用のワークツリー>/.claude/skills/adaptive-validation-runner/scripts/compose.validation.yml up -d --build`）。シェルの状態はコマンドをまたいで残らないので、`setup-site.js` と片付け（`down -v --rmi local`）のコマンドにも、同じ値を毎回先頭に付ける。起動の前に、`.claude/skills/adaptive-validation-runner/references/environment.md` の「並走するとき」の確認を行う。
-   - その環境に `setup-site.js` でインストールする。インストールしていないと、`php evo.php` は何も出さずに終わる。`setup-site.js` はコンテナがマウントしているワークツリー（同期用のワークツリー）の `sample.htaccess` を書き戻すので、カレントやスクリプトの場所は問わない。
+6. そのワークツリーで、ExecPlan のアーカイブとスキル成長ループを `.agent/PLANS.md` のとおりに行う。スキル成長ループ（`.agent/PLANS.md` の手順 4）は省かない。次の順に行う。
+   - 完了処理用のワークツリーをマウントした検証環境を、ほかと重ならない `EVO_VALIDATE_NAME`・`EVO_BIND_IP` で立てる（`EVO_VALIDATE_NAME=<名前> EVO_BIND_IP=<アドレス> docker compose --project-directory <完了処理用のワークツリー> -f <完了処理用のワークツリー>/compose.yml -f <完了処理用のワークツリー>/.claude/skills/adaptive-validation-runner/scripts/compose.validation.yml up -d --build`）。シェルの状態はコマンドをまたいで残らないので、`setup-site.js` と片付け（`down -v --rmi local`）のコマンドにも、同じ値を毎回先頭に付ける。起動の前に、`.claude/skills/adaptive-validation-runner/references/environment.md` の「並走するとき」の確認を行う。
+   - その環境に `setup-site.js` でインストールする。インストールしていないと、`php evo.php` は何も出さずに終わる。`setup-site.js` はコンテナがマウントしているワークツリー（完了処理用のワークツリー）の `sample.htaccess` を書き戻すので、カレントやスクリプトの場所は問わない。
    - アプリのコンテナで `php evo.php skill:init` → `skill:status` → `skill:complete --strict` を行う（`docker exec -w /var/www/html <名前>-app php evo.php …`）。`learning.json`・`proposal.json`・`trace.jsonl` は、`skill:complete` の前にメインが書く（書式は `.agent/runs/README.md` とテンプレート）。
    - 前例どおり、次の run の雛形（`skill:complete` が作る）と `.agent/skill-metadata/<スキル名>/` も残す（`skill:sync` で更新する）。
-   - 手順 8-5（反映するかの確認）は省かない。反映すると決まったものは、完了同期とは別の PR で入れる。
+   - 手順 4-5（反映するかの確認）は省かない。反映すると決まったものは、完了処理とは別の PR で入れる。
    - 終わったら検証環境を片付け、追跡外の `manager/includes/config.inc.php` を消す。
-7. コミットしてブランチを push し、PR を作る（不変条件 1 の例外。マージは本人の指示で行う）。PR がマージされたら、同期用のワークツリーを `git worktree remove` で片付ける。
-8. 完了処理まで終えたことを告げ、次のタスクの候補を 1 件挙げて終える。
+7. コミットしてブランチを push し、PR を作る（不変条件 1 の例外。マージは本人の指示で行う）。PR がマージされたら、完了処理用のワークツリーを `git worktree remove` で片付ける。
+8. 完了処理まで終えたことを告げ、`/next-task` の候補の先頭を 1 件挙げて終える。

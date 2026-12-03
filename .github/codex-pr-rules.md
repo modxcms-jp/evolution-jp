@@ -62,7 +62,6 @@
 - `.github/agents/`
 - `.agent/agents/`
 - `.agent/plans/`
-- `.agent/roadmap.md`
 
 次の項目だけを確認する:
 

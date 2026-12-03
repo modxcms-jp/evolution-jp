@@ -95,6 +95,7 @@ URLは `/api/v1/...` を第一選択にし、rewrite不能環境向けに `/api.
 
 ## Artifacts and Notes
 
+- Issue: #675（親: #2060。依存: #674）
 - `assets/docs/template-system.md`
 - `assets/docs/cache-mechanism.md`
 - `.agent/plans/2026-02-14-rest-api-foundation-security.md`

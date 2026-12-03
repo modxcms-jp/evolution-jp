@@ -8,7 +8,7 @@ description: ExecPlan（実行計画）の作成・検証・更新を支援す�
 `.agent/PLANS.md` の仕様に準拠した ExecPlan を作成・管理するワークフロー。
 コーディング規約・ドキュメントマップは `AGENTS.md` を参照。
 
-`exec-plan-runner` から呼ばれたときは、このスキルの確認と `Status` の扱いより、`.claude/skills/exec-plan-runner/SKILL.md` の「確認を省く範囲」を優先する（「スキップ禁止」と書かれた確認も、表にあれば省く。runner の「省かないもの」は省かない）。
+`exec-plan-runner` から呼ばれたときは、このスキルの確認より、`.claude/skills/exec-plan-runner/SKILL.md` の「確認を省く範囲」を優先する（「スキップ禁止」と書かれた確認も、表にあれば省く。runner の「省かないもの」は省かない）。
 
 ## Issue との関係
 
@@ -72,7 +72,7 @@ description: ExecPlan（実行計画）の作成・検証・更新を支援す�
 7. 当該ExecPlanが完了条件を満たした場合は、実装と検証の完了を明示し、「完了処理を進めてよいか」を必ず確認する
 8. ユーザー確認後にのみ、`.agent/PLANS.md` の「完了処理プロトコル」に従って完了処理を行う
 9. 完了処理が終わったら、アーカイブの完了を明示して完了を告げる
-10. スキル自己成長対象タスクでは、完了同期後に `.agent/PLANS.md` の「完了処理プロトコル」step 8 に従う。`skill:complete` 実行後は `learning.json` / `proposal.json` の内容を要約し、`この学びをスキルへ反映しますか？ はい・いいえ` と確認してから次へ進む
+10. スキル自己成長対象タスクでは、アーカイブ後に `.agent/PLANS.md` の「完了処理プロトコル」の手順 4 に従う。`skill:complete` 実行後は `learning.json` / `proposal.json` の内容を要約し、`この学びをスキルへ反映しますか？ はい・いいえ` と確認してから次へ進む
 
 ## 意思決定の閾値
 

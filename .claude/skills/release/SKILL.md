@@ -40,12 +40,12 @@ git tag --list 'release-*' --sort=-v:refname
 
 1. `git fetch origin main` 後の `origin/main` をリリース準備の基準にする。現在のブランチが `main` であること自体は問題にしないが、`git log --oneline origin/main..main` で未 push コミットが見つかれば、失われないよう処理方針を確認して停止する
 2. `git status` — 未コミット変更があれば保留する。既存ブランチを勝手に切り替えたり、変更をstash・破棄したりしない
-3. `git show origin/main:.agent/roadmap.md` で `Status: WIP` / `Status: BLOCKED` タスクを実体のあるタスクブロックとして確認する。未対応のものがあれば、原則としてリリースを保留し、対象タスクと保留理由を提示する。ユーザーが明示的に進行を許可した場合だけ例外扱いにする
+3. そのリリースの系列のマイルストーン（`1.3.x` など。`assets/docs/release-process.md` の「マイルストーン」）に、開いた Issue・PR が残っていないかを `gh issue list --milestone <名前> --state open` と `gh pr list --search "milestone:<名前>" --state open` で確認する。残っていれば、原則としてリリースを保留し、対象と保留理由を提示する。入れるのを待つか、マイルストーンを外して次へ回すかは、ユーザーが決める
 4. `git show origin/main:manager/includes/version.inc.php` で現在のバージョン（`$modx_version`）とリリースタグ候補を確認する
 5. `origin/main` の対象コミットから `.github/workflows/release.yml` を読み、`release-*` タグトリガー、`git archive --format=zip`、ドラフトRelease、想定したZIP添付を設定していることを確認する
 6. 対象バージョンのローカル・リモートタグが存在しないことを確認する
 
-保留条件が1つでもある場合は、バージョンファイル更新、リリース準備ブランチ作成、コミット、タグ作成、push、Release編集を開始しない。保留後に再開する場合は、改めて `origin/main` と作業ツリー、`WIP` / `BLOCKED`、タグを確認する。
+保留条件が1つでもある場合は、バージョンファイル更新、リリース準備ブランチ作成、コミット、タグ作成、push、Release編集を開始しない。保留後に再開する場合は、改めて `origin/main` と作業ツリー、マイルストーンの開いた Issue・PR、タグを確認する。
 
 問題がなければ `assets/docs/release-process.md` の手順に従いリリースを進める。
 
@@ -113,9 +113,9 @@ modx.jp（公式サイト）側の作業（ダウンロードページの反映�
 
 ---
 
-## リリース後のロードマップ整理
+## リリース後のマイルストーン
 
-「Publish release」完了後、`assets/docs/release-process.md` の「リリース後の対応」手順 4 に従い、`Status: DONE` のタスクを別の整理ブランチで `.agent/roadmap-archive.md` へ移動し、PR経由で `main` に反映する。保護された `main` へ直接コミットしない。
+「Publish release」完了後、`assets/docs/release-process.md` の「リリース後の対応」手順 4 に従い、出した版の系列のマイルストーンの期日を次のリリースの予定日へ動かす（予定が決まっていなければ期日を外す）。マイルストーンは閉じない。次の予定日はユーザーに確かめる。
 
 ---
 
