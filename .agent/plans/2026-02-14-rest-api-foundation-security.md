@@ -98,7 +98,8 @@
 
 ## Artifacts and Notes
 
-- Issue: #674（親: #2060。依存: #671）
+- Issue: #674
+- 親の Issue: #2060（順は GitHub の依存が正）
 - `assets/docs/architecture.md`
 - `assets/docs/events-and-plugins.md`
 - `manager/session_keepalive.php`

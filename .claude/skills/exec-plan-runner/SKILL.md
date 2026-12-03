@@ -188,20 +188,23 @@ Codex のレビューは、PR を開いたときと「@codex review」のコメ�
 
 GitHub の開いた Issue から、次に着手する候補を出す。候補の条件は、ここを正本とする（ほかのスキルからは参照するだけにし、写さない）。タスクの管理の決まりは `assets/docs/release-process.md` の「マイルストーン」。
 
-1. `.agent/plans/` 直下の ExecPlan のうち、Artifacts and Notes の `Issue:` がすべて閉じたものがあれば、先に `/finish-task` を提案する（完了処理はユーザー確認のあとにだけ行う）。
-2. 開いた Issue を集め（`gh api --paginate "repos/modxcms-jp/evolution-jp/issues?state=open&per_page=100"`。`pull_request` を持つものは PR なので除く）、次のすべてに当てはまるものを候補にする。
+1. 先に片付けるものを示す（完了処理はユーザー確認のあとにだけ行う）。
+   - `.agent/plans/` 直下の ExecPlan のうち、Artifacts and Notes の `Issue:` がすべて閉じたもの: `/finish-task` を提案する
+   - 子がすべて閉じた親の Issue（`sub_issues_summary.completed` が `total` と同じで 0 でない）: 閉じてよいことを示す
+2. 開いた Issue を集め（`gh api --paginate "repos/modxcms-jp/evolution-jp/issues?state=open&per_page=100"`。`pull_request` を持つものは PR なので除く）、一覧の値だけで決まる次の条件で絞る。
    - 依存先がすべて閉じている（`issue_dependencies_summary.blocked_by` が 0）
    - 子を持つ親の Issue ではない（`sub_issues_summary.total` が 0。親は、子を候補にする）
-   - 進行中でない: 紐づくブランチ（`gh issue develop --list <番号>`）も、その Issue を `Closes`・`Refs` で挙げた開いた PR も無い
    - 自分以外の担当者がいない
-   - 依存先が Issue でない理由で止まっているとコメントに書かれていない（例: 方針の検討中）
-3. 候補を、マイルストーンの期日の早い順に並べる。期日の無いマイルストーンはその後、マイルストーンの無い Issue（時期の決まっていないもの）は最後にする。同じマイルストーンの中の順は決めない。
-4. 先頭から 3〜4 件を選択肢で示し、選んでもらう。各候補には、マイルストーン、ExecPlan の有無（Issue のコメントか `.agent/plans/` にあるか）、無ければ作るべきかの見立て（`.claude/skills/exec-plan/SKILL.md` の「Issue との関係」の判断の材料による）を添える。この時点ではファイルも GitHub も書き換えない。
-5. `--run` が無ければ、選ばれた Issue と次に実行するコマンドを示して止まる。
-6. `--run` があれば、選ばれた Issue を次のように進める。`--run` は、下の「作ると決めた」場合の `/create-plan` によるブランチ作成とコミットの明示指示も兼ねる（`exec-plan` の「明示指示が必要」の規則）。
+3. 残りを、マイルストーンの期日の早い順に並べる。期日の無いマイルストーンはその後、マイルストーンの無い Issue（時期の決まっていないもの）は最後にする。同じマイルストーンの中の順は決めない。
+4. 並べた順に 1 件ずつ次を確かめ、当てはまるものを候補にする。3〜4 件そろったら打ち切る。
+   - 進行中でない: 紐づくブランチ（`gh issue develop --list <番号>`）が無く、開いた PR の本文（`gh pr list --state open --json number,body` を 1 回だけ取る）に `#<番号>` が無い（`Refs` は GitHub の紐づけにならないので、本文で探す）
+   - 止まっていない: コメントに `止まっている理由:` で始まる行が無い（依存先が Issue でない理由で止まっているときは、Issue のコメントにこの書き出しで理由を書き、止まる理由が無くなったらそのコメントを消す）
+5. 候補を選択肢で示し、選んでもらう。各候補には、マイルストーン、ExecPlan の有無（Issue のコメントか `.agent/plans/` にあるか）、無ければ作るべきかの見立て（`.claude/skills/exec-plan/SKILL.md` の「Issue との関係」の判断の材料による）を添える。この時点ではファイルも GitHub も書き換えない。
+6. `--run` が無ければ、選ばれた Issue と次に実行するコマンドを示して止まる。
+7. `--run` があれば、選ばれた Issue を次のように進める。`--run` は、下の「作ると決めた」場合の `/create-plan` によるブランチ作成とコミットの明示指示も兼ねる（`exec-plan` の「明示指示が必要」の規則）。
    - ExecPlan がある: `/run-plan <ExecPlan のパス>`
    - 作らない: `/run-issue <番号>`
-   - 作ると決めた: 「作業場所」の手順でその Issue のブランチとワークツリーを作り、`exec-plan` スキルの `/create-plan` を行う。ブランチを ExecPlan の Artifacts and Notes に記録してコミットし、Issue に ExecPlan のパスをコメントで残し、push せずに作成を告げて止まる（本人が計画を確かめてから `/run-plan` で進める）
+   - 作ると決めた: 「作業場所」の手順でその Issue のブランチとワークツリーを作り、`exec-plan` スキルの `/create-plan` を行う。ブランチを ExecPlan の Artifacts and Notes に記録してコミットし、push せずに作成を告げて止まる（本人が計画を確かめてから `/run-plan` で進める）
 
 非公開で扱うセキュリティ修正は公開の Issue にならないので、候補に出ない（着手は本人の指示で、advisory-runner で行う）。
 
@@ -227,7 +230,7 @@ ExecPlan をマイルストーンごとに進める。
 
 PR がマージされたあとの片付けと完了処理を行う。完了処理の中身は `.agent/PLANS.md` の「完了処理プロトコル」を正本とする。タスクの状態は Issue の開閉で表すので、状態を書き換える手順は無い。
 
-1. 対象の ExecPlan を特定する。ExecPlan のパスならそれ。Issue 番号なら、`.agent/plans/` 直下で Artifacts and Notes の `Issue:` にその番号を含む ExecPlan。一意に決まらなければ、推測で進めずに止まる。ExecPlan が無ければ、手順 2 の片付けだけを行い、手順 8 へ進む。
+1. 対象の ExecPlan を特定する。ExecPlan のパスならそれ。Issue 番号なら、`.agent/plans/` 直下で Artifacts and Notes の `Issue:` にその番号を含む ExecPlan。`Issue:` で見つからなければ、`.agent/plans/` 直下を `#<番号>` で検索し、当たる ExecPlan があれば止まって本人に確かめる（`Issue:` の書き漏れの見込みがあるため）。一意に決まらなければ、推測で進めずに止まる。ExecPlan が無ければ、手順 2 の片付けだけを行い、手順 8 へ進む。
 2. 対象の Issue のうち、PR が MERGED のもの（`gh pr view <PR番号> --json state`）について、ワークツリーを片付ける（runner を使わずに進めたなどで、ワークツリーが無ければ飛ばす）。
    `git worktree remove "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.claude/worktrees/issue-<番号>"`
 3. ExecPlan の `Issue:` の Issue が、すべて閉じたことを確かめる。まだ開いているものがあれば、ここで終える。Progress と Validation and Acceptance が完了の状態かも確かめる。
@@ -245,4 +248,4 @@ PR がマージされたあとの片付けと完了処理を行う。完了処�
    - 手順 4-5（反映するかの確認）は省かない。反映すると決まったものは、完了処理とは別の PR で入れる。
    - 終わったら検証環境を片付け、追跡外の `manager/includes/config.inc.php` を消す。
 7. コミットしてブランチを push し、PR を作る（不変条件 1 の例外。マージは本人の指示で行う）。PR がマージされたら、完了処理用のワークツリーを `git worktree remove` で片付ける。
-8. 完了処理まで終えたことを告げ、`/next-task` の候補の先頭を 1 件挙げて終える。
+8. 完了処理まで終えたことを告げ、`/next-task` の候補を挙げて終える。

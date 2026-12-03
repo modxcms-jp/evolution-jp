@@ -250,6 +250,7 @@ Step 1〜4の動作確認が完了してから削除する（Idempotence and Rec
 
 ## Artifacts and Notes
 
+- Issue: #677
 - `manager/includes/extenders/ex_dbapi.php` — DBAPIのロード・グローバル設定箇所
 - `manager/includes/controls/data_table.class.php` — `getHTMLGrid` の表を描く `DataTableSettings`（`getRow()` を使う。旧 `datagrid.class.php` は #1087 で削除）
 - `manager/includes/traits/document.parser.subparser.trait.php` — `numFields` の利用箇所

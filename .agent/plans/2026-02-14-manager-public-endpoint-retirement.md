@@ -82,7 +82,8 @@
 
 ## Artifacts and Notes
 
-- Issue: #673（親: #2060。依存: #672）
+- Issue: #673
+- 親の Issue: #2060（順は GitHub の依存が正）
 - `.agent/plans/2026-02-14-api-router-foundation.md`
 - `.agent/plans/2026-02-14-manager-url-routing-migration.md`
 

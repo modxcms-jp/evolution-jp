@@ -21,6 +21,8 @@
 - 2026-12-03: 過去の `.agent/runs/` の trace に `roadmap-curator` を使ったものは 0 件だったので、`SKILL_TRACE_AGENTS` から外しても既存の記録の検証は崩れない。
 - 2026-12-03: 進行中の ExecPlan のうち 5 件（ルーティング計画の Phase 0・1・2・3 と DocumentParser の分割）は、Artifacts に `Issue:` が無く、Issue とのつながりはロードマップにしか無かった。`/finish-task` が `Issue:` で ExecPlan を引くので、5 件に書き足した。
 - 2026-12-03: Issue の REST API は、開いた依存先の数（`issue_dependencies_summary.blocked_by`）と子の数（`sub_issues_summary.total`）を返す。`/next-task` の候補の条件は、Issue の一覧 1 回と、候補ごとの `gh issue develop --list` で判定できる。
+- 2026-12-03: 自己レビューで、ルーティング計画の `Issue:` に親と依存先まで書いたため、`/run-plan` が親まで閉じ、`/finish-task` が計画を一意に引けない形になっていると分かった。`Issue:` はその計画で閉じる Issue だけにし（親は別の行、依存は GitHub）、書式を `.agent/PLANS.md` に足した。#2020・#677・#670 の計画にも `Issue:` を書いた。
+- 2026-12-03: 依存先が Issue でない理由で止まっている Issue は、コメントの `止まっている理由:` で始まる行で表すことにした（#670 に付けた）。`/next-task` の条件を読み取りだけで試すと、親 #2060 と依存先が開いた #668・#669・#672〜#676 が除かれ、`1.4` の #2020・#1844・#1810・#1809 が候補に出た（#668 は前から #485 に依存している）。
 - 2026-12-03: 完了処理プロトコルの手順は 8 から 4 に減った。番号で参照していた runner・exec-plan・project-worker と Codex の写しを合わせた。
 
 ## Decision Log

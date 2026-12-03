@@ -43,7 +43,7 @@ ExecPlan の仕様書。複雑なタスクはこの仕様に従い `.agent/plans
 - **Concrete Steps**: 手順ごとに「編集対象ファイル」「実行コマンド」「期待される観測結果」を含む具体手順
 - **Validation and Acceptance**: 内部実装の説明ではなく、ユーザーが観察可能な動作で定義した完了条件
 - **Idempotence and Recovery**: 中断時の復帰手順
-- **Artifacts and Notes**: 関連ファイル・URL
+- **Artifacts and Notes**: 先頭に `- Issue: #<番号>`（この計画で閉じる Issue。親や依存先は書かない。親は別の行に、依存は GitHub の blocked by に置く）。続けて関連ファイル・URL・ブランチ・PR
 - **Interfaces and Dependencies**: 外部依存・他モジュールとのインターフェース
 
 空セクションは見出しのみ残す（プレースホルダ説明は書かない）。
