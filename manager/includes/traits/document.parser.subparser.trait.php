@@ -2181,6 +2181,11 @@ trait DocumentParserSubParserTrait
         return $result;
     }
 
+    /**
+     * 直下の子の行。文書グループの権限で絞る（表側は privateweb、管理画面は documentAccessCondition()）。
+     * 公開・非公開でも削除済みでも絞らない。$where を渡すと、その条件だけを使う。
+     * 公開中で削除されていない子だけなら getActiveChildren()。使い分けは assets/docs/method-index.md の「文書の木をたどる」
+     */
     function getAllChildren(
         $id = 0,
         $sort = 'menuindex',
@@ -2220,7 +2225,7 @@ trait DocumentParserSubParserTrait
             } else {
                 $access = manager()->documentAccessCondition('sc');
             }
-            $where = sprintf("sc.parent = '%s'", $id);
+            $where = sprintf('sc.parent=%d', $id);
             if ($access !== '') {
                 $where .= " AND ({$access})";
             }
@@ -2238,6 +2243,10 @@ trait DocumentParserSubParserTrait
         return $resourceArray;
     }
 
+    /**
+     * 直下の子の行のうち、公開中で削除されていないもの。文書グループの権限で絞る。
+     * 公開・削除の状態を引数で選ぶなら getDocumentChildren()。使い分けは assets/docs/method-index.md の「文書の木をたどる」
+     */
     function getActiveChildren(
         $id = 0,
         $sort = 'menuindex',
@@ -2254,7 +2263,7 @@ trait DocumentParserSubParserTrait
             return $cache[$cacheKey];
         }
         $where = [
-            sprintf("sc.parent = '%s'", $id),
+            sprintf('sc.parent=%d', $id),
             'AND sc.published=1',
             'AND sc.deleted=0'
         ];
@@ -2282,6 +2291,10 @@ trait DocumentParserSubParserTrait
         return $resourceArray;
     }
 
+    /**
+     * 直下の子の行。公開・削除の状態を $published・$deleted で選び、文書グループの権限で絞る。
+     * $customWhere は SQL にそのまま入るので、呼び出し側で値を安全にしてから渡す。使い分けは assets/docs/method-index.md の「文書の木をたどる」
+     */
     function getDocumentChildren(
         $parentid = 0,
         $published = 1,
@@ -2311,9 +2324,9 @@ trait DocumentParserSubParserTrait
         }
 
         $_ = [];
-        $_[] = "sc.parent='{$parentid}'";
-        $_[] = "sc.published={$published}";
-        $_[] = "sc.deleted={$deleted}";
+        $_[] = sprintf('sc.parent=%d', $parentid);
+        $_[] = sprintf('sc.published=%d', $published);
+        $_[] = sprintf('sc.deleted=%d', $deleted);
         if ($customWhere != '') {
             $_[] = $customWhere;
         }

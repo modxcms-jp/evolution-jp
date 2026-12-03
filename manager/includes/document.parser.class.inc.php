@@ -2163,6 +2163,11 @@ class DocumentParser
         return true;
     }
 
+    /**
+     * 文書の親の ID。根の直下の文書は 0。削除済みの文書は親をたどらない（deleted=0 で読む）。
+     * 同じ親の兄弟もまとめて読み、リクエストの中でキャッシュする。
+     * 削除済みも含めて祖先をたどるなら ManagerAPI::getAncestorIds()。使い分けは assets/docs/method-index.md の「文書の木をたどる」
+     */
     public function getParentID($docid)
     {
 
@@ -2226,6 +2231,11 @@ class DocumentParser
         return;
     }
 
+    /**
+     * $docid から親をたどり、$top の直下にある祖先の ID（$top が 0 なら根の直下の文書）。
+     * $docid が $top の直下なら $docid 自身を返す。getParentID() でたどるので削除済みはたどらない。20 段で打ち切る。
+     * 使い分けは assets/docs/method-index.md の「文書の木をたどる」
+     */
     public function getUltimateParentId($docid = null, $top = 0)
     {
         if ($docid === null) {
@@ -4273,6 +4283,11 @@ class DocumentParser
     /* API functions                                                                /
     /***************************************************************************************/
 
+    /**
+     * 祖先の ID を、近い順に [子の ID => 親の ID] の形で返す。$height 段まで（既定 10）。
+     * getParentID() でたどるので削除済みはたどらず、削除済みの文書を渡すと空になる。キャッシュを使い、表側でも使える。
+     * 削除済みも含めて根までたどるなら ManagerAPI::getAncestorIds()。使い分けは assets/docs/method-index.md の「文書の木をたどる」
+     */
     public function getParentIds($id = null, $height = 10)
     {
         if ($id === null) {
@@ -4304,7 +4319,7 @@ class DocumentParser
                 'count(id) as count',
                 '[+prefix+]site_content',
                 [
-                    'parent = ' . $docid,
+                    'parent = ' . (int)$docid,
                     $extraWhere
                 ]
             )
@@ -4313,6 +4328,9 @@ class DocumentParser
         return $cache[$docid];
     }
 
+    /**
+     * 同じ親を持つ文書の ID（自分を含む）。削除済みは除く。使い分けは assets/docs/method-index.md の「文書の木をたどる」
+     */
     public function getSiblingIds($docid)
     {
         static $cache = [];
@@ -4338,6 +4356,12 @@ class DocumentParser
         return $this->getSiblingIds($docid);
     }
 
+    /**
+     * 子孫の ID を、キーが「パス/別名」の配列で返す。$depth 段まで（既定 10、null は 1 段、0 以下は制限なし）。
+     * 削除済みは除き、公開・非公開では絞らない。並びは親ごとに menuindex の順で深さ優先。
+     * 削除済みも含めて子孫を集めるなら DocAPI::descendants()。直下の子の行（列の値）が要るなら
+     * getActiveChildren()・getDocumentChildren()。使い分けは assets/docs/method-index.md の「文書の木をたどる」
+     */
     public function getChildIds($id, $depth = 10, $children = [])
     {
         static $cached = [];
