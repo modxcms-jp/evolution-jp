@@ -1,0 +1,38 @@
+{
+    "version": 1,
+    "plan_id": "2026-12-03-retire-roadmap",
+    "run_id": "2026-12-03-retire-roadmap-001",
+    "skill": "exec-plan-runner",
+    "generated_at": "2026-12-03T20:40:00+09:00",
+    "status": "proposed",
+    "source_files": [
+        "learning.json",
+        "pruning.json"
+    ],
+    "changes": [
+        {
+            "id": "change-063",
+            "action": "add",
+            "target": ".claude/skills/exec-plan/SKILL.md（計画の書式）",
+            "summary": "スキルの手順が読み取る欄（Issue: など）を足したり意味を変えたりするときは、書式の正本と読む側の判定を同じ変更で直す",
+            "source_ref": "finding-001",
+            "confidence": "medium"
+        },
+        {
+            "id": "change-064",
+            "action": "add",
+            "target": ".claude/skills/doc-maintainer/SKILL.md（構造の確認）",
+            "summary": "ほかの文書の手順を番号で参照している箇所を、手順の名前での参照に直す候補として挙げる",
+            "source_ref": "finding-002",
+            "confidence": "medium"
+        },
+        {
+            "id": "change-065",
+            "action": "add",
+            "target": ".claude/skills/adaptive-validation-runner/references/environment.md（並走するとき）",
+            "summary": "起動前に docker ps で 0.0.0.0 に 80・8025 を出しているコンテナを確かめ、あれば EVO_HTTP_PORT・EVO_MAILPIT_PORT を変える（EVO_BIND_IP だけでは分けられない）",
+            "source_ref": "finding-003",
+            "confidence": "high"
+        }
+    ]
+}
