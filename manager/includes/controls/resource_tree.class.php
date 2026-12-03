@@ -41,6 +41,23 @@ final class ResourceTree
         return $orderby . ', sc.editedon DESC, sc.id ASC';
     }
 
+    /**
+     * 文書 $id の親の ID を、根の側から順に並べたもの（編集画面から開いた文書をツリーで選ぶため。tree.js の revealPaneDocument()）。
+     * ゴミ箱を開くと削除済みの文書もツリーに出るので、DocumentParser::getParentIds()（削除済みをたどらない）は使わず、削除済みでもたどる
+     */
+    public static function ancestorIds(int $id): array
+    {
+        $parents = [];
+        for ($i = 0; $id > 0 && $i < 100; $i++) {
+            $id = (int)db()->getValue(db()->select('parent', '[+prefix+]site_content', 'id=' . $id));
+            if ($id <= 0 || in_array($id, $parents, true)) {
+                break;
+            }
+            array_unshift($parents, $id);
+        }
+        return $parents;
+    }
+
     /** ゴミ箱の件数（削除済みのリソースの数） */
     public static function trashCount(): int
     {
