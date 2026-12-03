@@ -6,8 +6,8 @@
 
 ## Progress
 
-- [ ] (2026-12-03) ExecPlan を作る（このファイル）
-- [ ] M0: 「ユーザーに聞く点」を決めてもらい、Decision Log に書く
+- [x] (2026-12-03) ExecPlan を作る（このファイル）
+- [x] (2026-12-03) M0: 順番・まとまり・マイルストーン・アーカイブ・時期の 5 点を決めてもらい、Decision Log に書いた
 - [ ] M1: ロードマップの項目を GitHub へ移す（Issue の無い項目の起票、項目にしか無い情報を Issue へ、依存とまとまり、マイルストーン）
 - [ ] M2: ロードマップにしか無い決まりを、ドキュメントとスキルへ移す
 - [ ] M3: スキル・エージェント定義・AGENTS.md・コードを、GitHub を見る形に書き換える
@@ -25,32 +25,19 @@
 - 2026-12-03 / Claude: 状態は Issue の開閉と、紐づいたブランチ・PR で表す。「進行中」は今の `/next-task` と同じく「開いている Issue に、紐づくブランチ（`gh issue develop --list`）か PR がある」で判定する。状態のラベル（`status:wip` など）は足さない。ラベルは人が付け外しを忘れると、また二重管理になるため。
 - 2026-12-03 / Claude: 「止まっている（BLOCKED）」は GitHub の依存（blocked by）で表す。依存先の Issue が閉じれば自動で外れるので、今の「依存関係の行を書き換える」手順が要らなくなる。依存先が Issue でない理由で止まっているもの（今は #670 だけ）は、Issue のコメントに理由を書き、ラベル等は足さない。
 - 2026-12-03 / Claude: ExecPlan とのつながりは、ExecPlan の Artifacts and Notes の `Issue:` を正本にし、Issue には ExecPlan のパスをコメントで 1 回だけ残す（Issue の本文は書き換えない）。ExecPlan が要るかの目安は、ロードマップの「記述フォーマット」から exec-plan スキルへ移す（判断の材料として書く）。
-- 2026-12-03 / Claude: `/next-task` は roadmap-manager から exec-plan-runner へ移し、roadmap-manager は消す。runner はもう Issue を起点に動いており、「選ぶ」と「進める」が同じスキルにあるほうが、渡す情報が少なくて済む。選び方は「開いている Issue のうち、進行中でなく、依存先がすべて閉じているもの」を候補にし、マイルストーン（時期の早いもの）→ 下の「ユーザーに聞く点」1 の決め方、の順で並べて、選択肢で示す。
+- 2026-12-03 / Claude: `/next-task` は roadmap-manager から exec-plan-runner へ移し、roadmap-manager は消す。runner はもう Issue を起点に動いており、「選ぶ」と「進める」が同じスキルにあるほうが、渡す情報が少なくて済む。選び方は「開いている Issue のうち、進行中でなく、依存先がすべて閉じているもの」を候補にし、マイルストーンの期日の早い順に並べて、選択肢で示す（同じマイルストーンの中の順は、下のユーザーの決定 1 のとおり決めない）。
 - 2026-12-03 / Claude: `/finish-task` の完了処理は、「Issue がすべて閉じた」ことを確かめたら、ExecPlan のアーカイブとスキル成長ループだけを行う形にする。ロードマップの同期（Status・完了日・アーカイブへの移動・依存の書き換え）は無くなる。ExecPlan を作らなかったタスクは、Issue が閉じれば完了処理は無い（片付けだけ）。
 - 2026-12-03 / Claude: ロードマップの「現在地」は、内容ごとに移す。ブランチの形とサポート期間は `assets/docs/release-process.md`（すでに保守ブランチの節がある）、リリースの予定日はマイルストーンの期日、非公開のセキュリティ修正を先に直す決まりは AGENTS.md の判断優先順位と advisory-runner へ。「節は版でなく性質で分ける」は、マイルストーンを使うので要らなくなる。
 - 2026-12-03 / Claude: release スキルの「WIP・BLOCKED のタスクが残っていればリリースを保留」は、「そのリリースのマイルストーンに開いた Issue が残っていれば保留」に置き換える。リリース後の「ロードマップの整理」は、「マイルストーンを閉じ、次のマイルストーンを作る」に置き換える。
 - 2026-12-03 / Claude: `assets/docs/core-issues.md` の「関連ロードマップ」の欄は「関連 Issue」に改名し、優先度は Issue 側で決めると書く。既存の値（項目名）は、対応する Issue 番号があれば番号に直し、無ければ「なし」にする。
 - 2026-12-03 / Claude: 進行中の ExecPlan（`.agent/plans/` 直下）にある「ロードマップ」への言及は、Issue への言及に直す。アーカイブ済みの ExecPlan（`.agent/plans/archive/`、23 件）と `.agent/runs/` は過去の記録なので触らない。
 
-### ユーザーに聞く点
-
-1. **同じマイルストーンの中の順番をどう表すか**
-   - (a) 表さない。`/next-task` は候補を 3〜4 件まで選択肢で出し、その場で選んでもらう（今のやり方に近い。並べ替えの手間がゼロ）。おすすめ
-   - (b) 優先度のラベルを足す（例: `優先度:高`・`優先度:低`。付いていなければ普通）。`/next-task` は高 → 普通 → 低の順に出す
-   - (c) GitHub Projects のボードを 1 つ作り、列の中の並び順で表す（ドラッグで並べ替えられるが、Issue と別にボードの手入れが要る）
-2. **長期の計画のまとまり（例: ルーティング計画の Phase 0〜3、#671〜#676）をどう表すか**
-   - (a) 親の Issue（例:「ルーティング計画」）を 1 つ作り、各 Phase を sub-issue にする。Phase どうしの順は依存（blocked by）で表す。親の Issue の画面で進み具合（3/6 完了など）が見える。おすすめ
-   - (b) ラベル（例: `ルーティング計画`）でまとめ、順は各 Issue の本文に書くだけにする
-3. **マイルストーンの切り方**
-   - (a) 系列ごと（今の `1.3.x`・`1.4` のまま。次は `1.5`）。期日は次のリリースの予定日にし、出したら期日を次の版へ動かす。おすすめ
-   - (b) 版ごと（`1.3.1J`・`1.3.2J`・`1.4.0J`）。リリースノートの範囲がマイルストーンと一致するが、まだ版が決まらない Issue の置き場が要る
-   - 使われていない `1.3`（開いた Issue 0 件）は、どちらでも閉じる
-4. **`.agent/roadmap-archive.md`（完了した項目の記録、557 行）をどうするか**
-   - (a) 消す。中身は git の履歴と、各 Issue・PR・アーカイブ済みの ExecPlan に残っている。おすすめ
-   - (b) 読み取り専用の記録として残す（ファイルの先頭に「2026-12 で更新をやめた」と書く）
-5. **時期の決まっていない Issue（今のロードマップの「大規模改修」の多く）にマイルストーンを付けるか**
-   - (a) 付けない。マイルストーンの無い開いた Issue を「いつか」とみなし、`/next-task` は時期の付いたものを先に出す。おすすめ
-   - (b) `いつか` のマイルストーンを作って付ける
+- 2026-12-03 / ユーザーの決定（計画で挙げた 5 点。どれも挙げた案のうちのおすすめ）:
+  1. 同じマイルストーンの中の順番は表さない。`/next-task` は候補を 3〜4 件まで選択肢で出し、その場で選んでもらう。採らなかった案: 優先度のラベル（付け外しの手間）、GitHub Projects のボード（Issue と別の手入れが要る）
+  2. 長期の計画のまとまり（例: ルーティング計画の Phase 0〜3、#671〜#676）は、親の Issue を作って各 Phase を sub-issue にし、順は依存（blocked by）で表す。採らなかった案: ラベルでまとめるだけ（順が表せない）
+  3. マイルストーンは系列ごと（`1.3.x`・`1.4`。次は `1.5`）。期日は次のリリースの予定日にし（`1.3.x` は 2026-12-07）、出したら次の版の予定日へ動かす。使われていない `1.3` は閉じる。採らなかった案: 版ごと（版の決まらない Issue の置き場が要る）
+  4. `.agent/roadmap-archive.md` は消す。中身は git の履歴と、各 Issue・PR・アーカイブ済みの ExecPlan に残っている
+  5. 時期の決まっていない Issue には、マイルストーンを付けない。マイルストーンの無い開いた Issue を「いつか」とみなし、`/next-task` は時期の付いたものを先に出す
 
 ## Outcomes & Retrospective
 
@@ -72,29 +59,29 @@
 - ドキュメント: `assets/docs/release-process.md`・`core-issues.md`・`roadmap.md`（移設の案内だけ）
 - コード: `manager/includes/cli/skill-lib.php`（`SKILL_TRACE_AGENTS` の `roadmap-curator`）
 - 進行中の ExecPlan: `.agent/plans/2026-02-07-manager-log-refactor.md`・`2026-02-14-manager-public-endpoint-retirement.md`・`2026-02-14-manager-url-routing-migration.md`・`2026-05-06-evo-system-upgrade-command.md`・`2026-07-08-pdo-migration-dbapi-refactor.md`・`2026-11-10-request-source-narrowing.md`
-- 消すファイル: `.agent/roadmap.md`、（ユーザーに聞く点 4 次第で）`.agent/roadmap-archive.md`
+- 消すファイル: `.agent/roadmap.md`、`.agent/roadmap-archive.md`
 
 ## Plan of Work
 
-M1 では、ロードマップを消す前に、そこにしか無い情報を GitHub へ移す。各項目の「非対象」「依存関係」「メモ/判断ログ」のうち、Issue の本文・コメントに無いものを、Issue にコメントで足す（本文は書き換えない）。Issue の無い 1 項目は起票する。依存は blocked by、まとまりとマイルストーンは「ユーザーに聞く点」2・3・5 の決定で付ける。
+M1 では、ロードマップを消す前に、そこにしか無い情報を GitHub へ移す。各項目の「非対象」「依存関係」「メモ/判断ログ」のうち、Issue の本文・コメントに無いものを、Issue にコメントで足す（本文は書き換えない）。Issue の無い 1 項目は起票する。ルーティング計画（#671〜#676）は親の Issue を作って sub-issue にし、Phase の順を依存（blocked by）で付ける。ほかの項目の依存も blocked by にする。マイルストーンは時期の決まったものにだけ付け（今は `1.4` に入れると決まっているもの）、時期の決まらないものには付けない。`1.3.x` に期日 2026-12-07 を付け、`1.3` を閉じる。
 
 M2 では、ロードマップの「現在地」と「記述フォーマット」にある決まりを、Decision Log の移し先へ移す。ExecPlan が要るかの目安は exec-plan スキルに「判断の材料」として書き、一律の規則にしない。
 
 M3 では、スキル・エージェント定義・AGENTS.md を書き換える。`/next-task` は exec-plan-runner へ移し、GitHub から候補を出す。候補の条件は 1 か所（runner の `/next-task` の節）に書き、ほかのスキルからは参照するだけにする（写さない）。`/finish-task` と完了処理プロトコルから、ロードマップの手順を消す。種類ごとの違いを分岐で書かず、「Issue が閉じたら終わり、ExecPlan があればアーカイブとスキル成長ループ」の 1 本の流れにする。Codex の入口（`.codex/skills/`）は正本への案内だけなので、名前とパスを合わせる。`skill-lib.php` の `roadmap-curator` は、過去の trace を読む処理が名前の一覧で弾くかどうかを確かめてから扱いを決める。
 
-M4 で、ロードマップのファイルと roadmap-manager・roadmap-curator を消し、参照が残っていないことを `git grep` で確かめる。
+`/next-task` は、マイルストーンの期日の早い順（マイルストーンの無いものは最後）に候補を 3〜4 件まで出し、選択肢で選んでもらう。同じマイルストーンの中の順は決めない。
+
+M4 で、ロードマップのファイル（`.agent/roadmap.md`・`.agent/roadmap-archive.md`）と roadmap-manager・roadmap-curator を消し、参照が残っていないことを `git grep` で確かめる。
 
 ## Concrete Steps
-
-M0（決定）:
-- 編集対象: このファイルの Decision Log（ユーザーに聞く点の答え）
-- 観測: 5 点の答えがそろう
 
 M1（GitHub へ移す）:
 - 実行: 項目ごとに `gh issue view <n> --comments` と `.agent/roadmap.md` の項目を見比べ、Issue に無い情報だけを `gh issue comment <n> --body-file <file>` で足す
 - 実行: Issue の無い項目を `gh issue create` で起票し、ExecPlan のパスをコメントに書く
-- 実行: 依存を `gh api -X POST repos/modxcms-jp/evolution-jp/issues/<n>/dependencies/blocked_by -f issue_id=<依存先の Issue の id>`、まとまりを `.../issues/<親>/sub_issues -f sub_issue_id=<id>`（聞く点 2 が (a) のとき）、マイルストーンを `gh issue edit <n> --milestone <名前>` で付ける
-- 観測: ロードマップの 18 項目のすべてに Issue があり、依存（Phase 0.5 → Phase 0 など 6 本）が GitHub の Issue の画面に出る
+- 実行: ルーティング計画の親の Issue を `gh issue create` で作り、#671〜#676 を `gh api -X POST repos/modxcms-jp/evolution-jp/issues/<親>/sub_issues -F sub_issue_id=<Issue の id>` で sub-issue にする（id は `gh api repos/modxcms-jp/evolution-jp/issues/<n> -q .id`）
+- 実行: 依存を `gh api -X POST repos/modxcms-jp/evolution-jp/issues/<n>/dependencies/blocked_by -F issue_id=<依存先の Issue の id>` で付ける
+- 実行: `gh api -X PATCH repos/modxcms-jp/evolution-jp/milestones/3 -f due_on=2026-12-07T00:00:00Z`（`1.3.x`）、`gh api -X PATCH repos/modxcms-jp/evolution-jp/milestones/2 -f state=closed`（`1.3`）。マイルストーンは時期の決まった Issue にだけ `gh issue edit <n> --milestone <名前>` で付ける
+- 観測: ロードマップの 18 項目のすべてに Issue があり、ルーティング計画の親の Issue に sub-issue が 6 件並び、依存（Phase 0.5 → Phase 0 など 6 本）が Issue の画面に出る。`1.3` のマイルストーンが閉じている
 
 M2（決まりを移す）:
 - 編集対象: `assets/docs/release-process.md`（ブランチの形・サポート期間・マイルストーンの使い方・リリースの前後のマイルストーンの扱い）、`.claude/skills/exec-plan/SKILL.md`（ExecPlan が要るかの目安）、`AGENTS.md`（非公開のセキュリティ修正を先に）、`assets/docs/core-issues.md`（欄の改名と値）
@@ -106,7 +93,7 @@ M3（書き換え）:
 - 観測: `/next-task` の手順が exec-plan-runner にあり、`/finish-task`・完了処理プロトコルにロードマップの手順が無い
 
 M4（消す）:
-- 編集対象: `.agent/roadmap.md`・`assets/docs/roadmap.md`・`.claude/skills/roadmap-manager/`・`.codex/skills/roadmap-manager/`・`.agent/agents/roadmap-curator.md`（聞く点 4 が (a) なら `.agent/roadmap-archive.md` も）
+- 編集対象: `.agent/roadmap.md`・`.agent/roadmap-archive.md`・`assets/docs/roadmap.md`・`.claude/skills/roadmap-manager/`・`.codex/skills/roadmap-manager/`・`.agent/agents/roadmap-curator.md`
 - 実行: `git grep -n -e roadmap -e ロードマップ -- . ':!.agent/plans/archive/*' ':!.agent/runs/*'`
 - 観測: 0 件（または、ロードマップをやめた経緯を書いた Decision Log・release-process.md の 1 行など、意図した言及だけ）
 
