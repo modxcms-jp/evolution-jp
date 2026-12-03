@@ -2225,7 +2225,7 @@ trait DocumentParserSubParserTrait
             } else {
                 $access = manager()->documentAccessCondition('sc');
             }
-            $where = sprintf("sc.parent = '%s'", $id);
+            $where = sprintf('sc.parent=%d', $id);
             if ($access !== '') {
                 $where .= " AND ({$access})";
             }
@@ -2263,7 +2263,7 @@ trait DocumentParserSubParserTrait
             return $cache[$cacheKey];
         }
         $where = [
-            sprintf("sc.parent = '%s'", $id),
+            sprintf('sc.parent=%d', $id),
             'AND sc.published=1',
             'AND sc.deleted=0'
         ];
@@ -2324,9 +2324,9 @@ trait DocumentParserSubParserTrait
         }
 
         $_ = [];
-        $_[] = "sc.parent='{$parentid}'";
-        $_[] = "sc.published={$published}";
-        $_[] = "sc.deleted={$deleted}";
+        $_[] = sprintf('sc.parent=%d', $parentid);
+        $_[] = sprintf('sc.published=%d', $published);
+        $_[] = sprintf('sc.deleted=%d', $deleted);
         if ($customWhere != '') {
             $_[] = $customWhere;
         }

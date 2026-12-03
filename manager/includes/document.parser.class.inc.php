@@ -4319,7 +4319,7 @@ class DocumentParser
                 'count(id) as count',
                 '[+prefix+]site_content',
                 [
-                    'parent = ' . $docid,
+                    'parent = ' . (int)$docid,
                     $extraWhere
                 ]
             )
