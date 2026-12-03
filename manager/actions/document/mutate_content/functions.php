@@ -776,11 +776,11 @@ function file_get_tpl($path)
 // ツリーでこの文書を選ぶための、文書の ID と根から順の親の ID。manager/media/script/tree.js の revealPaneDocument() が読む
 function tree_document_attr($id)
 {
-    $parents = array_reverse(array_values(evo()->getParentIds($id, 100)));
+    include_once MODX_CORE_PATH . 'controls/resource_tree.class.php';
     return sprintf(
         ' data-tree-document="%d" data-tree-parents="%s"',
         $id,
-        implode(',', array_map('intval', $parents))
+        implode(',', ResourceTree::ancestorIds((int)$id))
     );
 }
 
