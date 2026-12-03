@@ -17,7 +17,7 @@ foreach ($args as $arg) {
 }
 
 if ($driver !== 'mysqldump' && $driver !== 'php') {
-    cli_usage('Usage: php evo.php db:backup [--max=N] [--driver=mysqldump|php]');
+    cli_usage('Usage: php evo.php db:snapshot [--max=N] [--driver=mysqldump|php]');
 }
 
 if (!$store->ensureDir()) {

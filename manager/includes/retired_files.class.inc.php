@@ -208,6 +208,14 @@ class EvoRetiredFiles
                     'tv.ajax.php',
                 ],
             ],
+            // CLI の db:backup。1.2.1J〜1.3.x が配布した。後継は db:snapshot（db-snapshot.php）。
+            // 残ると、上書きで更新したサイトで db:backup が動き続け、改名に気づけない
+            'cli_db_backup' => [
+                'dir' => 'manager/includes/cli/commands/',
+                'files' => [
+                    'db-backup.php',
+                ],
+            ],
         ];
     }
 

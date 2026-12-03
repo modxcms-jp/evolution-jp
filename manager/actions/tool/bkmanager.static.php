@@ -215,7 +215,7 @@ if (sessionv('result_msg')) {
 <div class="sectionBody">
     <div class="tab-pane" id="dbmPane">
         <div class="tab-page" id="tabBackup">
-            <h2 class="tab"><?= lang('backup') ?></h2>
+            <h2 class="tab"><?= lang('bkmgr_download_title') ?></h2>
             <form name="frmdb" method="post" action="index.php">
                 <input type="hidden" name="a" value="306" />
                 <p><?= lang('table_hoverinfo') ?></p>
