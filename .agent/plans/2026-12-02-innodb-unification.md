@@ -11,13 +11,13 @@
 用語:
 
 - エンジン: MySQL・MariaDB が表のデータを持つ方式。MyISAM はトランザクションが無く、InnoDB はある。`INFORMATION_SCHEMA.TABLES.ENGINE` で表ごとに分かる。
-- 本体の表: `install/convert2utf8mb4.php` の `convert2utf8mb4::getTargetTables()` に並ぶ、接頭辞つきの表（`site_content`・`migrations` など 36 個）。拡張が自分で作った表は含まない。
+- 本体の表: `EvoMigrator::coreTables()`（`convert2utf8mb4::getTargetTables()` はこれを返す）に並ぶ、接頭辞つきの表（`site_content`・`migrations` など 36 個）。拡張が自分で作った表は含まない。
 - アップデーター: `install/` の画面で、既存のサイトを上げる経路（`sessionv('is_upgradeable')` が真）。流れは「モード → オプション → 状態確認（summary） → 実行（`install/instprocessor.php`）」。この計画で、状態確認と実行のあいだに変換の段（`action=convert`）を足す。
 
 ## Progress
 
 - [x] (2026-12-02) ExecPlan を作る（このファイル）
-- [ ] M1: 新規インストールと記録の表を InnoDB で作る
+- [x] (2026-12-06) M1: 新規インストールと記録の表を InnoDB で作る
 - [ ] M2: 変換の処理と JSON の入口（1 表ずつの変換・進みの読み取り）を足す。失敗したら止め、原因ごとの直し方を返す
 - [ ] M3: 状態確認と実行のあいだに変換の画面（プログレスバー）を足す。実行（instprocessor）は MyISAM の本体の表が残っていたらマイグレーションの前で止める
 - [ ] M4: オプションの画面に変換する表と大きさ・時間の目安を出す。InnoDB が使えない DB では状態確認で止める
@@ -48,7 +48,7 @@
 - 2026-12-02 / Claude: マイグレーションのファイルにはしない。理由: `php evo.php migrate` は baseline が記録済みのサイト向けで、版を上げるときは必ずアップデーターを通す決まり（`migrations.md`）。マイグレーションの中で変換すると、それより前に並ぶマイグレーションは MyISAM の上で流れる。
 - 2026-12-02 / Claude: 変換は選べるオプションにしない（utf8mb4 への変換と違い、チェックボックスを付けない）。理由: MyISAM の考慮をやめるので、変換しないまま 1.4 を使う道を残さない。オプションの画面には、変換する表と大きさを知らせとして出す。
 - 2026-12-02 / Claude: 変換の文は `ALTER TABLE <表> ENGINE=InnoDB ROW_FORMAT=DYNAMIC`。理由: MyISAM で作れていた長い索引（`alias` 245 文字 × 4 バイト = 980 バイト）は、InnoDB の COMPACT（上限 767 バイト）では作れず、変換が止まる。DYNAMIC なら上限は 3072 バイト。ALTER のあとに `INFORMATION_SCHEMA.TABLES.ENGINE` を読み直し、InnoDB になっていなければ失敗とする（`NO_ENGINE_SUBSTITUTION` が無いサーバーで黙って残るのを防ぐ）。
-- 2026-12-02 / Claude: 対象の表は `convert2utf8mb4::getTargetTables()` を正本として使う（同じ一覧を写さない）。拡張の表は変換しない（下の「ユーザーの決定」）。
+- 2026-12-02 / Claude: 対象の表は `convert2utf8mb4::getTargetTables()` を正本として使う（正本の置き場所は 2026-12-06 の決定で `EvoMigrator::coreTables()` に移る）（同じ一覧を写さない）。拡張の表は変換しない（下の「ユーザーの決定」）。
 - 2026-12-06 / Claude: 対象の表の取り出しは、`LIKE 'prefix%'` と `str_replace` で本体の表を判定せず、`getTargetTables()` の各名前に接頭辞を付けた完全一致（`TABLE_NAME IN ('prefix' . 名前 …)`、値は `db()->escape()`）で取る。`convert2innodb::getTablesToConvert()` はこの形で書く。`convert2utf8mb4::getTablesToConvert()` も、結果の表の集合が変わらない（`_` が任意の 1 文字に当たるのをやめるだけ）ので、M2 で同じ形にそろえる。「本体の表か」の判定を `getTargetTables()` だけに寄せるため。
 - 2026-12-02 / Claude: 失敗したら、その場でアップデーターを止める（マイグレーションに進まない。どの段で止めるかは、下のプログレスバーの判断を参照）。画面には、失敗した表・DB のエラー・変換済みの表・残りの表と、原因ごとの直し方（空き容量・権限・行の大きさ。`migrations.md` の「止まったとき」へ足す節と同じ中身）を出し、インストールのログにも残す。直してアップデーターをやり直すと、MyISAM のまま残っている表だけを変換する。表を飛ばして続ける道は作らない。
 - 2026-12-02 / Claude: 新規インストールは `sqlParser` の `$tableOption` に `ENGINE=InnoDB` を足して、全部の表に効かせる（`create_tables.sql` の 35 か所に書かない）。マイグレーションの記録の表（`EvoMigrator::ensureTable()`）にも `ENGINE=InnoDB` を付ける。
@@ -73,7 +73,9 @@
   - バーには HTML の `<progress>` を使い、割合の数字と、今の表の名前を文字でも出す。
   - 管理画面の部品の一覧（`manager-components.md`）はインストーラを対象にしていないので、部品は足さない。インストーラの中で 1 か所だけ使う。
 - 2026-12-02 / Claude: 変換の段で失敗したら、その表で止める。失敗した表・DB のエラー・原因ごとの直し方を出し、実行の段へは進まない（次の表にも進まない）。「やり直す」のボタンは、変換の段を開き直すだけ（MyISAM のまま残っている表から続く）。
-- 2026-12-06 / Claude: CLI の `php evo.php migrate` にも、アップデーターと同じ「MyISAM の本体の表が残っていないか」の確かめを入れる。残っていたらマイグレーションの前に止め、アップデーター（`install/`）で変換する案内を出す。確かめの関数は 1 つにして、アップデーター（`instprocessor.php`）と CLI で同じものを使う（置き場所は M3 で決める。`install/` を CLI が読まない形にするなら `EvoMigrator` 側）。理由: MyISAM のまま CLI からマイグレーションが流れると、「変換のあとはトランザクションを使ってよい」が成り立たない。「CLI は足さない」（下の「ユーザーの決定」）は、変換を CLI で行う道を作らないという意味で、変換を促して止める確かめとはぶつからない。
+- 2026-12-06 / Claude: CLI の `php evo.php migrate` にも、アップデーターと同じ「MyISAM の本体の表が残っていないか」の確かめを入れる。残っていたらマイグレーションの前に止め、アップデーター（`install/`）で変換する案内を出す。確かめの関数は 1 つにして、アップデーター（`instprocessor.php`）と CLI で同じものを使う（置き場所は下の 2026-12-06 の決定のとおり `EvoMigrator`）。理由: MyISAM のまま CLI からマイグレーションが流れると、「変換のあとはトランザクションを使ってよい」が成り立たない。「CLI は足さない」（下の「ユーザーの決定」）は、変換を CLI で行う道を作らないという意味で、変換を促して止める確かめとはぶつからない。
+- 2026-12-06 / Claude: 本体の表の一覧と `hasMyisamCoreTables(string $prefix)` は `manager/includes/migrator.class.inc.php` の `EvoMigrator` に置く（`EvoMigrator::coreTables()`・`EvoMigrator::hasMyisamCoreTables()`。静的）。`convert2utf8mb4::getTargetTables()` は `EvoMigrator::coreTables()` を返すだけにして、正本を 1 つに保つ。理由: `install/` は管理画面から消せる（`manager/processors/remove_installer.processor.php`）。一覧が `install/` にあると、インストーラを消したサイトの `php evo.php migrate` で確かめが動かない。CLI・アップデーターの両方が `manager/includes/` の同じ関数を呼ぶ。
+- 2026-12-06 / Claude: 新規インストールの表も `ROW_FORMAT=DYNAMIC` で作る（`sqlParser` の `$tableOption` と `EvoMigrator::ensureTable()`）。理由: 変換の文（`ENGINE=InnoDB ROW_FORMAT=DYNAMIC`）と行の形式をそろえる。`innodb_default_row_format=compact` のサーバーでは、`alias` の索引（980 バイト）が COMPACT の上限 767 バイトを超えて、新規インストールが止まる。
 - 2026-12-02 / Claude: InnoDB が使えない DB（`INFORMATION_SCHEMA.ENGINES` で InnoDB の `SUPPORT` が `YES`・`DEFAULT` でない）は、状態確認で止める（新規インストールもアップデートも）。
 
 2026-12-02 ユーザーの決定:
@@ -107,7 +109,7 @@ DocumentParser の `executeParser()` / `prepareResponse()` / `parseDocumentSourc
 
 ## Plan of Work
 
-M1 で新規インストールの表を InnoDB にする。`sqlParser::intoDB()` の `$tableOption` を `ENGINE=InnoDB CHARSET=%s COLLATE %s` にし、`EvoMigrator::ensureTable()` の `CREATE TABLE` にも `ENGINE=InnoDB` を足す。
+M1 で新規インストールの表を InnoDB にする。`sqlParser::intoDB()` の `$tableOption` を `ENGINE=InnoDB ROW_FORMAT=DYNAMIC CHARSET=%s COLLATE %s` にし、`EvoMigrator::ensureTable()` の `CREATE TABLE` にも `ENGINE=InnoDB ROW_FORMAT=DYNAMIC` を足す。
 
 M2 で変換の処理と入口を足す。新しいファイル `install/convert2innodb.php` に `convert2innodb` クラスを置き、`convert2utf8mb4.php` と同じ作りにする。本体の表のうち MyISAM のものを大きさつきで一覧にする処理、InnoDB が使えるかの判定、1 つの表を変換して読み直す処理、変換中の表の中の進みを読む処理（読めないときは理由を返す）、失敗の DB のエラーから原因（空き容量・権限・行の大きさ・そのほか）を見分けて直し方の文言のキーを返す処理を持つ。JSON の入口 `install/convert.innodb.php` を足し、`op=convert`（POST・1 表）と `op=status`（GET）を受ける。変換の秒数と失敗はインストールのログに残す。ログの関数（`log_install_event()`・`install_log_path()`・`install_rotate_log_if_needed()`）は `instprocessor.php` の中にあり JSON の入口から使えないので、`install/functions.php` へ移す。対象の表の取り出しは `getTargetTables()` の完全一致にそろえ、`convert2utf8mb4::getTablesToConvert()` も同じ形にする（結果は変わらない）。
 
@@ -126,13 +128,14 @@ M6 で Docker で確かめる。
    - 実行: 新規インストールのあと `SELECT TABLE_NAME, ENGINE FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA=DATABASE()`
    - 期待: 全部の表が `InnoDB`
 2. M2
-   - 編集: `install/convert2innodb.php`（新規）、`install/convert.innodb.php`（新規）、`install/functions.php`・`install/instprocessor.php`（ログの関数を移す）、`install/convert2utf8mb4.php`（表の取り出しを完全一致にそろえる）、`install/langs/*.inc.php`
+   - 編集: `install/convert2innodb.php`（新規）、`install/convert.innodb.php`（新規）、`install/functions.php`・`install/instprocessor.php`（ログの関数を移す）、`manager/includes/migrator.class.inc.php`（`coreTables()`・`hasMyisamCoreTables()` を足す）、`install/convert2utf8mb4.php`（`getTargetTables()` を `EvoMigrator::coreTables()` を返すだけにし、表の取り出しを完全一致にそろえる）、`install/langs/*.inc.php`
    - 実行: ログインした状態で `curl` から `op=status` と `op=convert` を呼ぶ。変換中に別の端末から `op=status` を呼ぶ。同時に 2 本の `op=convert` を送る
-   - 期待: ログの関数を移したあとも、インストールのログが従来どおり出る。utf8mb4 の対象の表が変わらない。`status` が残りの表と大きさを返す。変換中の `status` は待たされずに返り、MariaDB では表の中の進みが増えていく。2 本目の `convert` は `busy`。ログインしていない要求は通らない
+   - 期待: ログの関数を移したあとも、インストールのログが従来どおり出る。utf8mb4 の対象の表が変わらない。`install/` を消したサイトでも `EvoMigrator::hasMyisamCoreTables()` が動く。`status` が残りの表と大きさを返す。変換中の `status` は待たされずに返り、MariaDB では表の中の進みが増えていく。2 本目の `convert` は `busy`。ログインしていない要求は通らない
 3. M3
    - 編集: `install/index.php`（`action` の許可リストに `convert`）、`install/actions/convert.php`（新規）、`install/tpl/convert.tpl`（新規）、`install/style.css`、`install/actions/summary.php`、`install/instprocessor.php`、`manager/includes/cli/commands/migrate.php`、`install/langs/*.inc.php`
+   - 実行（CLI）: baseline 適用済み（1.3 相当。新規インストールしたサイトでよい）のサイトの本体の表を `ALTER TABLE … ENGINE=MyISAM` にして `php evo.php migrate` を流す（1.0.x のフィクスチャは `requiresInstaller()` が先に止めるので、この確かめに届かない）。`install/` を消したサイト（管理画面の「インストーラの削除」、または `install/` を退避）でも同じに流す
    - 実行: MyISAM にした古いサイトでアップデーターを通す（Playwright。変換を遅らせるため、`site_content` に行を増やしておく）。途中でタブを閉じ、開き直す。インストールのログ（`temp/logs/install/YYYY/MM/`）を読む
-   - 期待: ログインが切れた状態や権限なしの状態では、変換の段が止まって案内が出る（JSON のエラーで固まらない）。`php evo.php migrate` は MyISAM の本体の表が残るサイトで止まり、変換の案内が出る。バーが表の大きさの割合で進み、済んだ表と残りの表が出る。開き直すと残りの表から続く。本体の表が全部 InnoDB になってから実行の段へ進む。表ごとの秒数がログに残る。もう一度アップデーターを通すと変換の段は出ない
+   - 期待: ログインが切れた状態や権限なしの状態では、変換の段が止まって案内が出る（JSON のエラーで固まらない）。`php evo.php migrate` は MyISAM の本体の表が残るサイトで（`install/` が無くても）止まり、変換の案内が出る。全部 InnoDB に戻すと流れる。バーが表の大きさの割合で進み、済んだ表と残りの表が出る。開き直すと残りの表から続く。本体の表が全部 InnoDB になってから実行の段へ進む。表ごとの秒数がログに残る。もう一度アップデーターを通すと変換の段は出ない
 4. M3（失敗）
    - 実行: 1 つの表だけ変換できない状態を作る（例: DB ユーザーから ALTER の権限を外す、行の大きさの上限に当たる試しの列を一時的に足す）。変換の段を飛ばして `action=install` を直接開く
    - 期待: 変換の段がその表で止まり、表・エラー・原因ごとの直し方が出る（手で変換する SQL は出ない）。`action=install` を直接開いても、マイグレーションの前で止まる。直してやり直すと残りだけ変換して最後まで進む
@@ -148,7 +151,7 @@ M6 で Docker で確かめる。
 
 `adaptive-validation-runner` スキルに従い、`EVO_VALIDATE_NAME=evo-2020` で、ほかの作業と重ならない IP と mailpit のポートを使う。DB は `EVO_DB_IMAGE` で `mariadb:11` と `mysql:5.7` の両方、PHP は 8.4 と 7.4。
 
-- 古いサイト: `upgrade-fixture.js`（#2036）で 1.0.x のフィクスチャを流し、本体の表を `ALTER TABLE … ENGINE=MyISAM` にし、`value_ft_idx`（FULLTEXT）を足した状態から上げる。
+- 古いサイト: `upgrade-fixture.js`（#2036）で 1.0.x のフィクスチャを流し、変換の前に `INFORMATION_SCHEMA.TABLES` のエンジン・行の形式の一覧を記録してから、本体の表を `ALTER TABLE … ENGINE=MyISAM` にし、`value_ft_idx`（FULLTEXT）を足した状態から上げる。
 - 受け入れの条件:
   - 本体の表が全部 InnoDB になる（`INFORMATION_SCHEMA.TABLES.ENGINE`）
   - 表ごとの行数と、`site_content`・`site_tmplvar_contentvalues` の中身のチェックサム（`CHECKSUM TABLE` ではなく、列を連結した `MD5` の集計。エンジンで値が変わらない形）が、変換の前後で同じ
@@ -182,8 +185,10 @@ M6 で Docker で確かめる。
 
 - `convert2innodb`（`install/convert2innodb.php`。インストーラだけで使う）
   - `isAvailable(): bool` — InnoDB が使えるか
-  - `getTablesToConvert(string $prefix): array` — 本体の表のうち MyISAM のもの。`[['name' => 接頭辞つきの表名, 'bytes' => DATA_LENGTH + INDEX_LENGTH], ...]`。対象は `convert2utf8mb4::getTargetTables()` の各名前に接頭辞を付けた `TABLE_NAME IN (…)` の完全一致で取る（`LIKE` と `str_replace` で判定しない）
-  - `hasMyisamCoreTables(string $prefix): bool` — 本体の MyISAM の表が残っているか。アップデーターの実行の段と `php evo.php migrate` が同じ関数を使う
+  - `getTablesToConvert(string $prefix): array` — 本体の表のうち MyISAM のもの。`[['name' => 接頭辞つきの表名, 'bytes' => DATA_LENGTH + INDEX_LENGTH], ...]`。対象は `EvoMigrator::coreTables()` の各名前に接頭辞を付けた `TABLE_NAME IN (…)` の完全一致で取る（`LIKE` と `str_replace` で判定しない）
+- `EvoMigrator`（`manager/includes/migrator.class.inc.php`）
+  - `coreTables(): array` — 本体の表の名前（接頭辞なし）の正本。`convert2utf8mb4::getTargetTables()` はこれを返す
+  - `hasMyisamCoreTables(string $prefix): bool` — 本体の MyISAM の表が残っているか。アップデーターの実行の段と `php evo.php migrate` が同じ関数を使う（`install/` が無くても動く）
   - `convertTable(string $table): array` — `['ok' => bool, 'seconds' => float, 'error' => string, 'cause' => 'disk'|'privilege'|'row_size'|'other']`。ALTER のあとにエンジンを読み直して判定する
   - `tableProgress(string $table): array` — `['percent' => float|null, 'unavailable_reason' => string]`。MariaDB は `INFORMATION_SCHEMA.PROCESSLIST.PROGRESS`、MySQL は `performance_schema.events_stages_current`
 - `install/convert.innodb.php`（JSON。`guardInstallerRequest()` を通す）
