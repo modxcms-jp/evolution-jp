@@ -46,7 +46,7 @@ class SqlParser
         }
 
         $tableOption = vsprintf(
-            'ENGINE=InnoDB CHARSET=%s COLLATE %s',
+            'ENGINE=InnoDB ROW_FORMAT=DYNAMIC CHARSET=%s COLLATE %s',
             [$this->connection_charset, $this->connection_collation]
         );
         $sql_array = preg_split(

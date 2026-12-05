@@ -136,7 +136,7 @@ class EvoMigrator
             . 'id varchar(' . self::MAX_ID_LENGTH . ') NOT NULL, '
             . "applied_at int(20) NOT NULL DEFAULT '0', "
             . 'PRIMARY KEY (id)) '
-            . "ENGINE=InnoDB DEFAULT CHARSET={$collation['charset']} COLLATE={$collation['collation']}",
+            . "ENGINE=InnoDB ROW_FORMAT=DYNAMIC DEFAULT CHARSET={$collation['charset']} COLLATE={$collation['collation']}",
             false
         );
         if ($rs === false) {
