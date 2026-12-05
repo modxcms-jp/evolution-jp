@@ -9,13 +9,14 @@ Issue: #1070
 ## Progress
 
 - [ ] (2026-11-10) M0: 全呼び出しの判定表を作り、修正前（main）の動きを記録する（コードは変えない）
+  - (2026-12-06) 判定表まで済（基準 750453613。呼び出しのある 64 ファイル・213 か所と `helpers.php` の中の 2 か所で、計 215 か所・127 行）。判定は get 54 / post 38 / any 105 / `manager()->action` 17 / 呼び出し側へ移す 1。仕様変更の印は 35 行（M2 1・M5 30・M6 3・M7 1）。要相談 3 件はメインが決めた（Decision Log）。修正前の動きの記録（Concrete Steps 5・6）はまだ
 - [ ] M1: `any_*var()` を足し、`abort_if_invalid_id()` が値を受け取る形にし、決まり（`assets/docs/request-input.md`・AGENTS.md）と security-lint をそろえる（動きは変えない）
-- [ ] M2: 入口と共通の処理（`manager/index.php`・`manager/ajax.php`・`manager/includes/`・`manager/frames/`・`manager/actions/header.inc.php`。15 ファイル・30 か所）
-- [ ] M3: 文書の画面（`manager/actions/document/`。7 ファイル・67 か所）
-- [ ] M4: エレメントとユーザー・権限の画面（`manager/actions/element/`・`manager/actions/permission/`。14 ファイル・61 か所）
+- [ ] M2: 入口と共通の処理（`manager/index.php`・`manager/ajax.php`・`manager/includes/`・`manager/frames/`・`manager/actions/header.inc.php`。16 ファイル・37 か所。コメントだけの `export-site.php` と、`helpers.php` の 2 か所を含む）
+- [ ] M3: 文書の画面（`manager/actions/document/`。7 ファイル・66 か所）
+- [ ] M4: エレメントとユーザー・権限の画面（`manager/actions/element/`・`manager/actions/permission/`。14 ファイル・33 か所）
 - [ ] M5: 処理（`manager/processors/`。13 ファイル・40 か所）
 - [ ] M6: ファイルブラウザ（`manager/media/`。3 ファイル・15 か所）
-- [ ] M7: 同梱のプラグイン・スニペットとインストーラ（`assets/`・`install/`。12 ファイル・24 か所）
+- [ ] M7: 同梱のプラグイン・スニペットとインストーラ（`assets/`・`install/`。13 ファイル・24 か所）
 - [ ] M8: `request_*var()` を消し、文書・lint を仕上げ、PHP 7.4 を含めて横断で確かめる
 
 ## Surprises & Discoveries
@@ -35,6 +36,23 @@ Issue: #1070
 - `ManagerAPI::isAllowed($id)`（`manager/includes/extenders/ex_managerapi.php:1007`）は、`$id` が 0 のとき中でリクエストの `pid` を読む。汎用の API がリクエストを読む形で、#1059 で DocAPI について決めた「汎用の API はリクエストを読まない」（#1059 の Decision Log、2026-11-06 の M5a の自己レビュー）に合わない。
 - 今の main で、状態を変える操作を GET で受けているものは、調べた範囲では、一覧から意図して外したもの（モジュールの実行 `a=112`、ツリーの開閉・並び順をセッションに覚えること）だけだった。保存・削除などは `csrfProtectedActions()` で GET を 405 にしている。TV の並び順（`a=117`）・プラグインの優先順位（`a=100`）・設定の ajax（`a=118`）の更新も `postv()` で POST のときだけ動く。そのため、この計画で「GET で動いていた操作が受け付けられなくなる」ことは、画面の操作では起きない見込み。利用者から見て変わりうるのは「本来と違う場所に置いた値が読まれなくなる」ことで、外部の拡張がそう送っている場合に限られる。
 - `request_intvar()` は 1.2.0J から配布している（`git grep "function request_intvar" release-1.2.0J -- manager/includes/helpers.php`）。ほかの `request_*var()` は #1059 で足したもので、まだ配布していない（1.2.4J に無い）。
+
+着手時（2026-12-06、main 750453613 で判定表を作ったとき）に分かったこと:
+
+- 呼び出しは 213 か所に減っていた（計画時は 237 か所）。呼び出しのあるファイルは 63→64（計画時の「64 ファイル」は、コメントだけの `manager/includes/cli/commands/export-site.php` を含む数。同じ数え方なら今は 65）。関数ごとには `anyv(` 39、`request_intvar(` 128（−21）、`request_strvar(` 27（＋1）、`request_choicevar(` 10、`request_idsvar(` 3、`request_uintvar(` 2、`request_textvar(` 1、`request_boolvar(` 1（＋1）、`abort_if_invalid_id(` 2（−5）。段階ごとには M2 30→35、M3 67→66、M4 61→33、M5 40→40、M6 15→15、M7 24→24（ファイルは 12→13）。
+- 減ったのはエレメントの編集画面。6 つの画面（`mutate_{module,htmlsnippet,templates,plugin,snippet,tmplvars}.dynamic.php`）にあった `abort_if_invalid_id('id', …)` と `request_intvar('id')` は、`ManagerAPI::openElementForm()`（`manager/includes/extenders/ex_managerapi.php:745`）の 1 か所にまとまった。画面に残るのは `request_intvar('a')` の読み直し（10 か所）だけ。新規か編集かは `EvoFormFlow::mode()` が `manager()->action` から決める。
+- 増えたもの: `manager/index.php:416` の `request_strvar('f')`（`canOpenRoute()` へ渡す）、`manager/frames/nodes.php:41` の `request_boolvar('tree_trash_open')`（ゴミ箱の開閉）、`assets/plugins/tinymce7/src/TinyMCE7/Editor/EditorInitializer.php:240` の `request_intvar('id')`。WebLogin の呼び出しは `weblogin.install_base.tpl` から `snippet.weblogin.php` へ移った（インストール時に DB へ入る本文ではなくなった）。Ditto の `dbg` は機能ごと無くなった。
+- Concrete Steps 2 の grep は `manager/includes/helpers.php` をファイルごと除くので、定義でない呼び出しが 2 か所漏れていた（計画時からあった）。`manager_is_safe_mode_request()`（:285-286）が `anyv('a')`・`anyv('f')` を読む。判定表に M2-26 として足した。
+- チャンクの編集画面は、画面自身へフォームを送る。エディターを切り替えると `changeRTE()`（`manager/actions/element/mutate_htmlsnippet.dynamic.php:53-69`）が hidden の `a` を今の画面の番号（78・77）にして `index.php` へ POST するので、`id` は本文で届く。ほかの 5 種類のエレメントの画面には無い。`openElementForm()` は 6 種類で共通なので、`id` は K2 になる（見込みは get だった）。この画面で動く TinyMCE7 の `EditorInitializer` の `id` も同じ。
+- ユーザー・Web ユーザー・ロールの編集画面には、画面自身へ送るフォームが無い（フォームの `action` は保存の処理 `index.php?a=32`・`a=89`・`a=36`）。`id` はクエリだけ（見込みどおり get）。
+- `ManagerAPI::isAllowed()` は、本体に呼び出し元が無くなっていた（`grep -rn "isAllowed(" manager assets install` は定義の 1 行だけ。`assets/docs/permissions.md` の表は「外部のコードが使うことがあるので残している。新しいコードは `isInAllowedParents()`」）。Decision Log の「呼び出し側へ移す」は、移す先が無い（要相談 1）。
+- 移動の画面（`a=51`）の `batch` は、本文だけではなかった。一覧のフォームは本文で送るが、移動を断ったあとの戻り（`manager/processors/document/move_document.processor.php:217-229` の `alertAndQuit()`）は `index.php?a=51&batch[]=…` のクエリで戻す。K2 になる（見込みは post だった）。
+- 値が無いときの動きが「対象が広がる」になる行が 2 つある。完全な削除（`a=64`。`manager/processors/document/remove_content.processor.php:20`）は `id` が無ければゴミ箱の全件を消す。ファイルブラウザの書く操作は `folder` が無ければルートのフォルダを対象にする。絞ると、本来と違う場所に値を置いた要求がこの動きに進む（要相談 2・3）。M0 の V2 の記録でも、この 2 つは対象が広がる前提で DB・ファイルを用意する。
+- ファイルブラウザの `type` は、URL に付かない送り手がある。TinyMCE7 の貼り付けのアップロード（`assets/plugins/tinymce7/js/mcpuk-picker.js:606-607`）は `action`・`type` を本文だけで送る。`scope` は、本体の JS がすべての要求の URL に付ける（書く操作は本文にも）。
+- `ManageActions::dirOrFail()`（`manager/media/browser/evo/lib/ManageActions.php:212`）は、読む操作（readText。クエリ）と書く操作（saveText・newfile・unzip。本文）の 4 つが通る。操作ごとに絞るには、`folder` を引数で受ける形にする。
+- 公開側で post に絞る行は無かった（公開側で絞るのは get だけ）。Decision Log の「無害化が外れても困らない理由を書く」に当たる行は無い。
+- QuickManager の `on_doc_form_prerender.php:10` は、すでに `get_intvar('a') === 4` で読んでいる（リンクで開いた新規のときだけ既定のテンプレートを決め、テンプレートの切り替えの再表示では決め直さない動きになっている）。この計画の対象の外（`get_` の呼び出し）なので変えない。
+- `assets/docs/deprecations.md:200` が、`input_*()` の置き換え先として `request_` のヘルパーの名前を挙げている。M1 で `any_` を足すとき・M8 で `request_` を消すときに、ここも直す。
 
 ## Decision Log
 
@@ -74,6 +92,24 @@ Issue: #1070
   代わりの案: API の作りとして、`folder` も K5 で any に残す。書く操作にクエリで `folder` を送っても今までどおり動くが、「この値はどこから来るか」がコードから読めないまま残る。
 - 2026-11-10 / Claude（メイン）: 着手は 1.3 のリリース後にする（ユーザーさんの判断）。全体で 30〜40 時間ほどの見込みで、M8 で古い名前を消すのは外部の拡張に関わる変更なので、1.4 に向けて入れるほうがリリースノートで案内しやすい。調べた範囲では、GET のまま状態を変える操作や cookie が混ざる問題は無く、急ぐ理由が薄い。この計画は着手まで `.agent/plans/` に置いておき、着手時に main の変化（呼び出しの数・行番号）を確かめ直してから M0 に入る。
 - 2026-11-10 / Claude（メイン）: 判定表は、planner の案どおり別ファイル（`.agent/plans/2026-11-10-request-source-narrowing-inventory.md`）に置く。段階ごとのブランチ名も Artifacts の案どおり。
+- 2026-12-06 / Claude（planner）: 判定表を正にする。Context の「見込み」の表は計画時の記録として残し、食い違う行は判定表に従う。見込みから変わったのは次の 4 つ（根拠は Surprises の着手時の項と、判定表の「送り手」）。
+  - エレメントの編集画面の `id`（`openElementForm()`。判定表の M2-13）: get → any（K2）。チャンクの画面が、エディターの切り替えで `id` を本文で送る。
+  - 移動の画面の `batch`（M3-11）: post → any（K2）。断ったあとの戻りがクエリで戻す。
+  - `ManagerAPI::isAllowed()` の `pid`（M2-14）: 呼び出し側へ移す → any（本体に呼び出し元が無い。下のメインの決定）。
+  - Ditto の `dbg`・`weblogin.install_base.tpl`: 呼び出しが無くなったので行が無い。
+  代わりの案: チャンクの `changeRTE()` の送り先を `index.php?a=78&id=…` に変えて `id` を get にそろえる案は、送る側（JS）を変えることになり、この Issue の範囲（受け取り元を合わせる）を超えるので採らない。
+- 2026-12-06 / Claude（planner）: `manager/includes/helpers.php` の `manager_is_safe_mode_request()` の `a`・`f`（M2-26）を判定表に足し、post にする。完了の確認の grep（Validation and Acceptance）は `helpers.php` の定義だけを除くので、この 2 か所も any の行と照合する対象に入る。
+  理由: セーフモードのフォームが 3 つの値（`a`・`f`・`manager_safe_mode`）を同じ本文で送り、同じ判定がすでに `postv('manager_safe_mode')` を読んでいる。自分のフォームかどうかを見る判定で、振り分けの `a`（K1）とは役目が違う。絞ると切り替えが起きにくくなる側にしか変わらない。
+- 2026-12-06 / Claude（planner）: 同じ画面の同じ値は、読む場所が分かれていても同じ受け取り元にそろえる。文書の編集画面の `id`・`pid` を読む QuickManager（M7-04・M7-05）・ManagerManager の `pid`（M7-01）・TV の `@INHERIT`（M2-19）・TinyMCE7（M7-10）は、画面と同じ any（K2）にする。QuickManager の `pid` の 2 か所（`on_doc_form_prerender.php:20, 35`）はリンクで開いたときだけ通る分岐だが、分けない。
+  理由: `abort_if_invalid_id()` の決定と同じ考え（確かめる値と使う値の受け取り元をそろえる）。同じ要求の同じ値を、場所によって違う読み方にしない。
+- 2026-12-06 / Claude（planner）: `ManageActions::dirOrFail()` の `folder`（M6-06）は「呼び出し側へ移す」にする。`dirOrFail(PathResolver $resolver, $folder)` にし、readText は `getv('folder', '')`、saveText・newfile・unzip は `postv('folder', '')` を渡す。
+  理由: メインの決定（`folder` は操作ごとに絞る）を、4 つの操作が通る共通の関数でも守るため。関数の中で操作を見て分ける書き方は、受け取り元がコードから読めないので採らない。
+- 2026-12-06 / Claude（planner）: 送り手が本体・同梱のコードに無い行のうち、入口が URL に限られると言える 3 行は get にする: 自動ログインの `rememberme`（M2-15。同じ関数が `auth_token` を `get_strvar()` で読む）、ツリーの `dt`（M2-21。ツリーの入口は `fetch` の GET だけ）、Ditto の `jsonp`（M7-13。JSONP は `<script src>` の GET）。言えないもの（QuickManager の `qmrefresh`＝M7-06）は any に残した。判定表の先頭に一覧があり、メインで any に戻してよい。
+- 2026-12-06 / Claude（planner）: 仕様変更の印（●）は、絞る行のうち、処理（M5）とファイルブラウザの API（M6）のすべてと、外部が URL を作る 2 行（M2-15・M7-13）に付ける。画面（M3・M4）と、送り手が同梱の画面だけの行（QuickManager のログアウト、WebLogin の有効化のリンクなど）には付けない。
+  理由: Plan of Work の「外部の拡張が処理・ファイルブラウザの API・同梱のスニペットへ値を送っているとき」に合わせた。画面は、リンクで開くもので、外部のコードが本文で値を送る入口ではない。
+- 2026-12-06 / Claude（planner）: 要相談（決めていない。メインの判断待ち。選択肢は判定表の「要相談」）: (1) 呼び出し元の無い `isAllowed()` の `pid` をどうするか、(2) 完全な削除（`a=64`）の `id` を get に絞るか（絞ると、本文に `id` を置いた要求は全件の削除に進む）、(3) ファイルブラウザの書く操作の `folder` を決定どおり post に絞るか（絞ると、クエリで `folder` を送る要求はルートのフォルダが対象になる）。
+- 2026-12-06 / Claude（メイン）: 要相談の 3 件を、どれも今の動きを変えない側で決めた。(1) `isAllowed()` の `pid` は a（`any_intvar` に改名するだけ）。b は外部の `isAllowed(0)` の呼び出しを黙って「許可」に変え、c は Fatal error になるので、外部に影響する変更をこの Issue で入れない。(2) `a=64` の `id` は b（K3 に準じて any）。`id` が無いと全件の削除に進む処理なので、処理が読む場所を狭めない（M5-04 の get 3 か所を any にし、● を外した）。(3) ファイルブラウザの書く操作の `folder` は、2026-11-10 の決定どおり post（今の JS は必ず本文で送り、API は本体の画面専用）。送り手が本体に無いまま get とした 3 行（M2-15・M2-21・M7-13）は、planner の根拠（入口が URL に限られる）のとおり get のままにする
+  planner の推奨: (1) は a（`any_intvar('pid')` に改名するだけ。消すなら別の Issue で、外部への影響として扱う）。(2) は b（K3 に準じて any に残す。値が無いと対象が広がる判定は、狭く読まない）。(3) は決定どおり post（今の JS は必ず本文で送り、API は本体の画面専用。V2 の記録ではルートに同じ名前のファイルを置かない）。
 
 ## Outcomes & Retrospective
 
@@ -90,28 +126,30 @@ Issue: #1070
 - **状態を変える操作**: `csrfProtectedActions()`（`manager/includes/csrf_token.php`）に載った操作。POST でしか受けず（GET は `manager/includes/accesscontrol.inc.php` で 405）、POST はすべて CSRF トークンを確かめる。
 - **シェル**: 管理画面の `#mainPane` だけを入れ替える仕組み（`manager/media/script/shell.js`）。リンクは `fetch` の GET、フォームは `method` のとおりに `fetch` で送る。`action` の無いフォームは今の画面の URL（モーダルならモーダルの URL）へ送る。
 
-関係するファイル（行は 2026-11-10 の main）:
+関係するファイル（行は 2026-12-06 の main 750453613）:
 
-- `manager/includes/helpers.php`: 型つきヘルパー（535〜766 行）、`abort_if_invalid_id()`（576）、`getv()` / `postv()`（800〜808）、`anyv()`（841〜851）、`is_post()` / `is_get()`。
-- `manager/index.php`: `a` を読んで `manager()->action` を決める（59〜68、152〜159）。振り分けの `switch`（478〜834）。
+- `manager/includes/helpers.php`: 型つきヘルパー（685〜912 行）、`abort_if_invalid_id()`（722）、`getv()` / `postv()`（946〜954）、`anyv()`（990〜997）、`is_post()` / `is_get()`（1032・1042）、セーフモードの判定 `manager_is_safe_mode_request()`（281〜287）。
+- `manager/index.php`: `a` を読んで `manager()->action` を決める（63〜72）。振り分けの `switch`（487〜）。
 - `manager/includes/csrf_token.php`: `csrfProtectedActions()`（201〜265）と `isCsrfProtectedAction()`（273〜290、`a=113` の `op` を `anyv()` で読む）。
-- `manager/media/script/csrf.js`（`EvoCsrf.post()`）、`manager/media/script/shell.js`（`EvoShell.submit()`、645〜686）。
+- `manager/media/script/csrf.js`（`EvoCsrf.post()`）、`manager/media/script/shell.js`（`EvoShell.submit()`、883〜930）。
+- `manager/includes/extenders/ex_managerapi.php`: エレメントの編集画面を開く前の確かめ `openElementForm()`（745〜776。`id` を読む）、`isAllowed()`（1760〜1773。`pid` を読む）。
+- `manager/includes/form_flow.class.inc.php`: 編集画面の戻り先を決める `EvoFormFlow`（`mode()` は `manager()->action` から新規・編集を決める。`afterSaveUrl()`・`formUrl()` は戻り先の URL＝クエリを作る）。
 - `.github/scripts/security-lint.php`: `REQUEST_FUNCS`（237。SQL への埋め込みを見張る関数）と、型が決まっていて安全とみなす関数の一覧（244）に `request_*` の名前が入っている。
 - 文書: `assets/docs/request-input.md`（「受け取り元の選び方」の節）、AGENTS.md（「スーパーグローバル変数の禁止」の `$_REQUEST → anyv()` と `request_boolvar()` の例）、`assets/docs/template-system.md`（`[[$_REQUEST]]` のタグは `anyv()` から読む。変えない）。
 
-呼び出しの棚卸し（2026-11-10、`helpers.php` の定義とコメントの行を除く）:
+呼び出しの棚卸し（2026-12-06 の main 750453613。コメントの行を除く。計画時の数との差は Surprises）:
 
 | 段階 | 範囲 | ファイル | 呼び出し |
 | --- | --- | --- | --- |
-| M2 | `manager/index.php`・`manager/ajax.php`・`manager/includes/`（10）・`manager/frames/`（2）・`manager/actions/header.inc.php` | 15 | 30 |
-| M3 | `manager/actions/document/` | 7 | 67 |
-| M4 | `manager/actions/element/`（10）・`manager/actions/permission/`（4） | 14 | 61 |
+| M2 | `manager/index.php`・`manager/ajax.php`・`manager/includes/`（11。コメントだけの `cli/commands/export-site.php` と、`helpers.php` の定義でない 2 か所を含む）・`manager/frames/`（2）・`manager/actions/header.inc.php` | 16 | 37 |
+| M3 | `manager/actions/document/` | 7 | 66 |
+| M4 | `manager/actions/element/`（10）・`manager/actions/permission/`（4） | 14 | 33 |
 | M5 | `manager/processors/`（document 8・permission 2・db 1・module 1・login 1） | 13 | 40 |
 | M6 | `manager/media/browser/evo/` | 3 | 15 |
-| M7 | `assets/plugins/`（4）・`assets/snippets/`（7）・`install/`（1） | 12 | 24 |
-| 計 | | 64 | 237 |
+| M7 | `assets/plugins/`（5）・`assets/snippets/`（7）・`install/`（1） | 13 | 24 |
+| 計 | | 66 | 215 |
 
-計画時に送り手を調べた範囲での見込み（M0 で全行を確かめて判定表に移す。「要確認」は送り手を全部は見ていないもの）:
+計画時（2026-11-10）に送り手を調べた範囲での見込み（「要確認」は送り手を全部は見ていないもの）。M0 で全行を確かめて判定表（`.agent/plans/2026-11-10-request-source-narrowing-inventory.md`）に移したので、判定は判定表が正。下の表と食い違う行（エレメントの画面の `id`、移動の画面の `batch`、`isAllowed()` の `pid`、Ditto の `dbg`）は Decision Log の 2026-12-06 の項を参照:
 
 | ファイル | キー | 送り手 | 見込み |
 | --- | --- | --- | --- |
@@ -166,11 +204,11 @@ DocumentParser への影響: `executeParser()` の中の `setBaseTime()`（`base
 
 ## Plan of Work
 
-M0 で、64 ファイル・237 か所を 1 行ずつ判定する。判定は「値の置き場所」（Decision Log）で行い、`any` に残すものには K1〜K5 のどれかを書く。あわせて、各画面・各操作を、今の画面が送るのと同じ形のリクエストで main に送った結果を記録する。以後の段階は、この記録と比べて「画面からの操作の結果が変わらない」ことを確かめる。コードは変えない。
+M0 で、全呼び出し（着手時は 215 か所。Context の表）を 1 行ずつ判定する。判定は「値の置き場所」（Decision Log）で行い、`any` に残すものには K1〜K5 のどれかを書く。あわせて、各画面・各操作を、今の画面が送るのと同じ形のリクエストで main に送った結果を記録する。以後の段階は、この記録と比べて「画面からの操作の結果が変わらない」ことを確かめる。コードは変えない。
 
 M1 で、名前の変更と決まりの土台を作る。`any_*var()` を足し（中身は `request_*var()` と同じ）、`request_*var()` は M8 で消すまで `any_*var()` を呼ぶだけにする。`abort_if_invalid_id()` を値を受け取る形にする。`assets/docs/request-input.md` と AGENTS.md に、受け取り元の選び方（値の置き場所で選ぶ、`any_` を残す 5 つの理由）と名前の対応（`getv`/`get_*`・`postv`/`post_*`・`anyv`/`any_*`、`$_REQUEST` を読みたいときは `anyv()`）を書く。security-lint の関数の一覧に `any_*` を足す（`any_strvar()` を足さないと、SQL への埋め込みが検出から外れる）。動きは変えない。
 
-M2〜M7 で、判定表のとおりにディレクトリごとに書き換える。絞るものは `get_*` / `post_*` / `getv()` / `postv()` に、残すものは `any_*` / `anyv()` に、画面で `a` を読み直しているものは `manager()->action` にする。確かめることは各段階で同じで、画面からの操作（V1）は M0 と同じ結果、値を本来と違う場所に置いた要求（V2）は判定表どおり「無いもの」として扱われ、同じ名前の cookie（V3）は結果を変えない。ついでに直すもの（ログインの `rememberme`、`isAllowed()` の `pid`）は、該当する段階で同じ形にそろえる。
+M2〜M7 で、判定表のとおりにディレクトリごとに書き換える。絞るものは `get_*` / `post_*` / `getv()` / `postv()` に、残すものは `any_*` / `anyv()` に、画面で `a` を読み直しているものは `manager()->action` にする。確かめることは各段階で同じで、画面からの操作（V1）は M0 と同じ結果、値を本来と違う場所に置いた要求（V2）は判定表どおり「無いもの」として扱われ、同じ名前の cookie（V3）は結果を変えない。ついでに直すもの（ログインの `rememberme`。`isAllowed()` の `pid` は要相談 1 の結論による）は、該当する段階で同じ形にそろえる。
 
 M8 で、呼び出しが 0 件になった `request_*var()` を `helpers.php` から消し、security-lint の一覧からも消す。文書の経過の記述を仕上げ、標準の PHP と PHP 7.4 で全段階を積んだ状態を横断で確かめる。
 
@@ -187,7 +225,7 @@ M0 判定表と修正前の記録
 
        grep -rnE '\banyv\(|\brequest_[a-z]+var\(|\babort_if_invalid_id\(' --include=*.php --include=*.tpl --include=*.inc manager assets install | grep -v '/tinymce/' | grep -v '^manager/includes/helpers.php:'
 
-   期待: 2026-11-10 の時点で 64 ファイル・237 か所（コメントの行を除く。Context の表）。数が違えば、main で増減した行を判定表の対象に足す。
+   期待: 2026-12-06 の main（750453613）で 209 行・65 ファイル。コメントの 4 行を除くと 64 ファイル・213 か所（1 行に 2 回の呼び出しがあるので、行の数より多い）。数が違えば、main で増減した行を判定表の対象に足す。この grep は `helpers.php` をファイルごと除くので、定義でない呼び出しは別に確かめる（`grep -nE '\banyv\(' manager/includes/helpers.php` のうち、`request_*var()`・`abort_if_invalid_id()`・`anyv()` の定義の中でない行。着手時は 285・286 行の 2 か所）。
 3. 送り手を調べる。1 行ごとに、次を grep して、値がクエリと本文のどちらに載るかを決める。
    - 画面の番号（`a=<番号>` と `name="a" value="<番号>"`）と、キーの名前（`name="<キー>"`・`<キー>=`・JS のオブジェクトの `<キー>:`）を `manager assets install` の `*.php`・`*.tpl`・`*.js`・`*.html` で探す。
    - フォームは `method` と `action`（クエリがあればその値は GET）、ボタンの `formaction`、`action` が無ければ今の画面の URL（`shell.js` の `EvoShell.submit()`）を見る。
@@ -203,6 +241,7 @@ M0 判定表と修正前の記録
    - V3: V1 に、シナリオのすべてのキーと同じ名前で別の値の cookie を足した形。
    記録するもの: HTTP の状態・`Location`・本文を正規化したもの（`csrf_token` などの値、時刻、セッション名を伏せる）と、`<form>` の欄の一覧（`.claude/skills/adaptive-validation-runner/scripts/form-snapshot.js` と同じ形）、状態を変える操作は対象の表の行（`<dc> exec app php evo.php db:query "SELECT …"`）。スクリプトは `<work>/1070-scenarios.js`（`scripts/lib.js` の `login()` を使い、`page.request` で送る。リダイレクトは追わずに `Location` を控える）。結果は `<work>/1070-m0.tsv`（シナリオ・型・状態・Location・本文の要約のハッシュ・DB の行のハッシュ）。
    期待: main では V3 が V1 と同じ結果（`anyv()` が cookie を読まないため）。V3 が違えば Surprises に書く。V2 の記録は、後の段階で「値が無いときの動き」に変わったことを確かめるための比較の元にする。あわせて、絞る値を除いた要求（値が無いとき）も 1 回送って記録し、後の段階の V2 の期待値にする。
+   注意: 値が無いと対象が広がる操作が 2 つある（Surprises の着手時の項）。完全な削除（`a=64`）は `id` が無いとゴミ箱の全件を消すので、ゴミ箱に対象のほかの文書も入れた状態で送り、消えた行をすべて控える。ファイルブラウザの書く操作は `folder` が無いとルートのフォルダが対象になるので、対象のフォルダとルートの両方のファイルの一覧を控える（ルートに同じ名前のファイルを置く場合と置かない場合を分ける）。
 7. 判定表の件数（get / post / any / `manager()->action` / 呼び出し側へ移す）と、仕様変更の印の付いた行を、Progress の M0 の行に書く。基準のコミットとシナリオの数を Artifacts and Notes に書く。
 
 M1 `any_*var()` と決まりの土台（動きは変えない）
@@ -211,7 +250,7 @@ M1 `any_*var()` と決まりの土台（動きは変えない）
    - `any_intvar` / `any_uintvar` / `any_strvar` / `any_textvar` / `any_boolvar` / `any_choicevar` / `any_idsvar` を足す（`to_*(anyv($key), …)` を呼ぶ形。既定値と引数の並びは `request_*` と同じ）。コメントは「GET と POST の両方から届く値だけに使う（理由は request-input.md の K1〜K5）」。
    - `request_*var()` の中身を、対応する `any_*var()` を呼ぶだけにし、「#1070 の M8 で消す」とコメントを書く。
    - `abort_if_invalid_id($value, $required = false)` にする（`$value === null || '' || '0'` で `$required` が false なら通す、`to_intvar($value)` が 0 ならエラー。今の判定と同じ）。コメントに「受け取り元は呼び出し側で選ぶ」と書く。
-9. 呼び出しを書き換える（動きは変えない）: `manager/actions/document/mutate_content/functions.php:490` と `manager/actions/element/mutate_{module,htmlsnippet,templates,plugin,snippet,tmplvars}.dynamic.php` の `abort_if_invalid_id('id', …)` を `abort_if_invalid_id(anyv('id'), …)` にする。
+9. 呼び出しを書き換える（動きは変えない）: `manager/actions/document/mutate_content/functions.php:514` と `manager/includes/extenders/ex_managerapi.php:762`（`openElementForm()`。エレメントの 6 つの画面の確かめは、ここにまとまっている）の `abort_if_invalid_id('id', true)` を `abort_if_invalid_id(anyv('id'), true)` にする。呼び出しはこの 2 か所だけで、判定表ではどちらも any（K2）なので、M2・M3 でも `anyv('id')` のまま残る。
 10. `.github/scripts/security-lint.php`: `REQUEST_FUNCS`（237 行）に `any_strvar`・`any_textvar` を、244 行の一覧に `any_intvar`・`any_uintvar` を足す。先頭のコメントの関数の名前もそろえる。
 11. `assets/docs/request-input.md`:
     - 「2 種類のヘルパー」と「受け取り元の選び方」の表の `request_` を `any_` にし、「`request_*var()` は #1070 で `any_*var()` に改めた（M8 で消す）」と書く。
@@ -219,6 +258,7 @@ M1 `any_*var()` と決まりの土台（動きは変えない）
     - 名前の対応の表: `$_GET`→`getv()`/`get_*`、`$_POST`→`postv()`/`post_*`、`$_REQUEST`→`anyv()`/`any_*`（GET と POST だけ、cookie は読まない。cookie は `cookiev()`）。
     - 「置き換えの表」の `request_idsvar('depid')` の例を、判定どおりの名前（`post_idsvar('depid')`）に直す。
     - 「関連」に、この ExecPlan のパスを足す。
+    - `assets/docs/deprecations.md` の `input_*()` の行（200 行）が置き換え先に挙げている `request_` のヘルパーの名前を、`any_` にする。
 12. AGENTS.md の「スーパーグローバル変数の禁止」: `$_REQUEST` の行を「`anyv()`（GET と POST の両方から届く値だけ。多くは `getv()` / `postv()` を選ぶ。cookie は含まない）」にし、型つきの例を `get_intvar()` / `post_strvar()` / `any_boolvar()` にする。選び方の詳細は `assets/docs/request-input.md` を参照、と書く（詳細は書き写さない）。
 13. 確かめる。
     - `docker run --rm -v "$PWD":/app -w /app php:7.4-cli php <work>/1070-m1-helpers.php` と、標準の版の `<dc> exec app php <work の写し>` で、`any_*var()` と `request_*var()` が同じ入力（`null`・`''`・`'0'`・`'abc'`・配列・正常な値・GET だけ・POST だけ・両方）で同じ値を返し、`abort_if_invalid_id()` が今と同じ値で止まる・通ることを確かめる（`error_reporting(E_ALL)` で警告も FAIL）。期待: すべて PASS。
@@ -232,15 +272,15 @@ M2〜M7 ディレクトリごとの書き換え（各段階で同じ手順）
     - get / post: `request_intvar('x')` → `get_intvar('x')` など、`anyv('x')` → `getv('x')` / `postv('x')`。
     - any: `request_*` → `any_*`。`anyv()` はそのまま。
     - `manager()->action`: `request_intvar('a')` → `(int) manager()->action`（`switch` や `===` で比べている箇所。hidden の値に出すものも同じ）。
-    - 呼び出し側へ移す: `ManagerAPI::isAllowed()`（M3）。
+    - 呼び出し側へ移す: `ManageActions::dirOrFail()`（M6。判定表の M6-06）。`ManagerAPI::isAllowed()` は要相談 1 の結論による。
     書き換えた行の「済」に段階の名前を書き、PR の本文に、その段階で any に残した行と理由（K1〜K5）、仕様変更の印の付いた行を表で写す。
 15. 段階ごとの注意（判定表に無い作業）:
-    - M2: `manager/includes/cli/commands/export-site.php:86` のコメントの `request_intvar('a')` を `manager()->action` に直す。`log.class.inc.php` は、引数で `$action` が渡らないときに `manager()->action` を使う。
-    - M3: `ManagerAPI::isAllowed($id, $pid = 0)` にし、`$id` が 0 のときは引数の `$pid` を見る（「pid が送られたかどうか」は `$pid` が 0 でないかで見る。今の `!anyv('pid')` と同じく `'0'`・空は送られなかった扱い）。呼び出し元は判定表のとおりに渡す。文書の編集画面の 4 ファイルは `any_intvar()` への改名が大半なので、grep で 1 行も取りこぼしていないことを確かめる。
-    - M4: エレメントの画面の `abort_if_invalid_id(anyv('id'), …)` を判定どおり `getv('id')` にし、同じ画面の `$id` を読む行と同じ受け取り元にそろえる。
-    - M5: `login.processor.functions.php:553` を `input('rememberme')` にする（`input()` と同じく本文から読む）。アクセス権の 2 つの処理は、`operation` を `any_choicevar()` で読み、各 `case` の中の値を判定表のとおり get / post で読む。
-    - M6: `PickerScope.php` の `type` と `api.php` の `scope`・`action` は K5 で残す。`folder`・`foldersOnly` は操作ごとに、今の JS が送る場所に合わせて get か post に絞る（Decision Log）。本文が `post_max_size` を超えたとき（`api.php` の `too_large` の分岐）に、管理モードの要求がピッカーとして扱われないこと（`scope` を URL から読めること）も V1 に入れる。
-    - M7: 公開側の行を post に絞るときは、判定表の「無害化が外れても困らない理由」を確かめてから書き換える。`assets/snippets/weblogin/weblogin.install_base.tpl` はインストール時に DB へ入るスニペットの本文なので、既存のサイトには反映されないことを PR に書く。
+    - M2: `manager/includes/cli/commands/export-site.php:97` のコメントの `request_intvar('a')` を `manager()->action` に直す。`log.class.inc.php` は、引数で `$action` が渡らないときに `manager()->action` を使う。`manager/includes/helpers.php:285-286`（`manager_is_safe_mode_request()`。Concrete Steps 2 の grep の外）を `postv()` にする。`ManagerAPI::openElementForm()` の `id`（`ex_managerapi.php:762-763`）は any（K2）で、`request_intvar('id')` を `any_intvar('id')` に改めるだけ。`ManagerAPI::isAllowed()` の `pid`（`ex_managerapi.php:1764, 1769`）は、要相談 1 の結論のとおりにする。
+    - M3: 文書の編集画面の 4 ファイルは `any_intvar()` への改名が大半なので、grep で 1 行も取りこぼしていないことを確かめる。`fields.php:315` のコメントの中の名前もそろえる。移動の画面は、`id` を get に、`batch` を any（`anyv('batch')` のまま）にする。
+    - M4: エレメントの 6 つの画面は、`request_intvar('a')` を `(int) manager()->action` にするだけ（`id` は M2 の `openElementForm()` が読む）。モジュールの依存関係の画面（`a=113`）は `id` を any に残し、`op`・`type`・`newids`・`depid` を post にする。守りの判定（`isCsrfProtectedAction()` の `op`）は any のままで、処理より広い。
+    - M5: `login.processor.functions.php:586` を `input('rememberme')` にする（`input()` と同じく本文から読む）。アクセス権の 2 つの処理は、`operation` を `any_choicevar()` で読み、各 `case` の中の値を判定表のとおり get / post で読む。完全な削除（`remove_content.processor.php`）の `id` は、要相談 2 の結論のとおりにする。
+    - M6: `PickerScope.php` の `type` と `api.php` の `scope`・`action` は K5 で残す。`folder`・`foldersOnly` は操作ごとに、今の JS が送る場所に合わせて get か post に絞る（Decision Log。書く操作の `folder` は要相談 3 の結論のとおり）。`ManageActions::dirOrFail()` は `folder` を引数で受ける形にし、readText は `getv('folder', '')`、saveText・newfile・unzip は `postv('folder', '')` を渡す。本文が `post_max_size` を超えたとき（`api.php` の `too_large` の分岐）に、管理モードの要求がピッカーとして扱われないこと（`scope` を URL から読めること）も V1 に入れる。TinyMCE7 の貼り付けのアップロード（`type` を本文だけで送る）も V1 に入れる。
+    - M7: 公開側で post に絞る行は無い（判定表）。公開側で絞るのは get だけなので、無害化の有無は変わらない。WebLogin の呼び出しは `assets/snippets/weblogin/snippet.weblogin.php` ほかのファイルにあり、既存のサイトにもそのまま反映される。
 16. 確かめる（各段階）。
     - M0 のシナリオのうち、その段階で触れた画面・操作のものを V1・V2・V3 で流し、`<work>/1070-<段階>.tsv` に書く。期待は Validation and Acceptance の表のとおり。前の段階で触れたシナリオも V1 だけ流し直し、変わっていないことを確かめる。
     - 変えたファイルを `docker run --rm -v "$PWD":/app -w /app php:7.4-cli php -l <ファイル>` で構文チェックする。
@@ -292,17 +332,18 @@ M0 の記録（`<work>/1070-*.json`・`*.tsv`・`*.sql`・`*.js`）はジョブ�
 ## Artifacts and Notes
 
 - Issue: #1070（ラベル `refactor`・`仕様変更`）
-- 判定表: `.agent/plans/2026-11-10-request-source-narrowing-inventory.md`（M0 で作る）
+- 判定表: `.agent/plans/2026-11-10-request-source-narrowing-inventory.md`（2026-12-06 に作った。先頭に件数・要相談・送り手が本体に無い行の一覧）
 - 前段: #1059（`.agent/plans/archive/2026-11-07-typed-request-helpers.md`）、#1073（`anyv()` が cookie を読まないようにした。08bf5f763）
 - 参考にした進め方: `.agent/plans/archive/2026-11-09-user-settings-allowlist.md`（M0 で修正前の結果を記録して完全一致で比べる）
-- 基準のコミット（計画時）: 6ef1f76d3（origin/main、2026-11-10）。M0 で着手時のコミットに書き換える
+- 基準のコミット: 7504536139d06465ea9a2a3eabe81e468363525a（origin/main、2026-12-05 のコミット。2026-12-06 に判定表を作った）。計画時は 6ef1f76d3（2026-11-10）。#1059 は CLOSED（2026-11-06）
+- シナリオの数: まだ決めていない（Concrete Steps 5 で決めて、ここに書く）
 - 計画を置いた PR のブランチ: `docs/plan-1070-request-source-narrowing`（Issue に紐づけない。計画だけを置くもの）
 - ブランチ: M0・M1 は、着手時に `gh issue develop 1070 --name refactor/1070-request-source-narrowing` で作る（計画時に一度作ったが、着手を 1.3 リリース後に回したので消した）。M2 以降は `refactor/1070-m<番号>-<範囲>`（例: `refactor/1070-m2-entry`）を前の段階のブランチから作り、PR の base も前の段階のブランチにする
 
 ## Interfaces and Dependencies
 
 - 足す関数（`manager/includes/helpers.php`）: `any_intvar($key)`・`any_uintvar($key, $default = null)`・`any_strvar($key, $default = '')`・`any_textvar($key, $default = null)`・`any_boolvar($key, $default = false)`・`any_choicevar($key, array $choices, $default)`・`any_idsvar($key)`。戻り値は今の `request_*var()` と同じ。
-- 変える関数: `abort_if_invalid_id($value, $required = false)`（キーではなく値を受け取る。1.2 系には無い）、`ManagerAPI::isAllowed($id, $pid = 0)`（M3。`$pid` を引数で受け取り、リクエストを読まない）。
+- 変える関数: `abort_if_invalid_id($value, $required = false)`（キーではなく値を受け取る。1.2 系には無い）、`ManageActions::dirOrFail(PathResolver $resolver, $folder)`（M6。private。`folder` を引数で受け取る）。`ManagerAPI::isAllowed()` は、本体に呼び出し元が無いので、形を変えるか・残すか・消すかを要相談 1 で決める（計画時の案は `isAllowed($id, $pid = 0)`）。
 - 消す関数（M8）: `request_intvar`・`request_uintvar`・`request_strvar`・`request_textvar`・`request_boolvar`・`request_choicevar`・`request_idsvar`。`request_intvar()` は 1.2.0J から配布しているので、外部の拡張が呼んでいると Fatal error になる（`仕様変更`。7 つとも消すと決めた。Decision Log）。
 - 変えないもの: `anyv()` の中身（GET と POST をまとめ、cookie を読まない。公開側では無害化する）、`getv()` / `postv()`、テンプレートの `[[$_REQUEST]]` のタグ、`csrfProtectedActions()` の一覧。
 - 外部の拡張への影響: 処理（`manager/processors/`）・ファイルブラウザの API・同梱のスニペットに、本来と違う場所（クエリのはずを本文、本文のはずをクエリ）で値を送っている外部のコードは、その値が読まれなくなる。各段階の PR の `仕様変更` の欄に、送り方を書く。
