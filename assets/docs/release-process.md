@@ -492,7 +492,7 @@ main は次の版（1.4）の開発に使う。公開した版の修正版は、
 
 ### Project の Status
 
-Project 7「evolution-jp 開発」（org `modxcms-jp`）の Status は、Issue の進み具合を表す。
+Project 7「evolution-jp 開発」（org `modxcms-jp`）の Status は、Issue の進み具合を表す。Issue は、作ったときに Project の自動化（Auto-add to project）で Project に入る。
 
 - 未対応: 着手すると決めていない（既定）
 - 対応中: 着手すると決めた。決めた時点で付け、PR の前の実装・検証の間も付けておく。PR を Issue に紐づけたときも、Project の自動化で付く
