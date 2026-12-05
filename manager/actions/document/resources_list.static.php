@@ -132,8 +132,9 @@ if (!$numRecords) {
     if ($accessCond !== '') {
         $f['has_access'] = sprintf('MAX(IF(%s, 1, 0))', $accessCond);
     }
-    // 予約の採用に失敗した下書きは failed として返す（ツリー manager/frames/nodes.php と同じ）
-    $f[] = sprintf("IF(%s, 'failed', rev.status) AS status", REVISION::adoptFailedWhere('rev'));
+    $f[] = 'rev.status';
+    // 予約の採用に失敗した下書きかどうか（ツリー manager/frames/nodes.php と同じ。status は素の列のまま）
+    $f[] = REVISION::failedSelectExpr('sc');
     $where = [];
     $where[] = "sc.parent='" . $id . "'";
     if ($accessCond !== '' && !config('tree_show_protected')) {
@@ -142,7 +143,7 @@ if (!$numRecords) {
     if ($keywordCondition !== null) {
         $where[] = $keywordCondition;
     }
-    $where[] = 'GROUP BY sc.id,rev.status,rev.description';
+    $where[] = 'GROUP BY sc.id,rev.status';
     $perPage = (int) evo()->config('number_of_results') ?: 20;
     $pager = new DataTablePager($numRecords, $perPage, $links->page());
     $orderBy = ChildDocumentListState::orderBy($links) ?? transformOrderBy(
@@ -163,6 +164,9 @@ if (!$numRecords) {
     );
     $docs = [];
     while ($row = db()->getRow($rs)) {
+        if ($row['adopt_failed']) {
+            $row['status'] = 'failed';
+        }
         $docs[$row['id']] = $row;
     }
 

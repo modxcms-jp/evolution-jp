@@ -193,6 +193,23 @@ class REVISION
     }
 
     /**
+     * ツリー・子リソースの一覧の問い合わせに足す列。文書（$docAlias）の下書きが予約の採用に失敗した行なら 1、ほかは 0（別名 adopt_failed）。
+     * 呼び出し側は、列 $alias.status（rev.status）を式にせず今までどおり素の列で選び、この列を足して、
+     * adopt_failed が 1 なら状態を 'failed' として扱う。status を式に置き換えたり、description を GROUP BY に入れたり、
+     * 集約（MAX）にしたりすると、ONLY_FULL_GROUP_BY の MySQL で DISTINCT の ORDER BY（sc.editedon など）が通らなくなるため。
+     * GROUP BY sc.id,rev.status のままでよい
+     */
+    public static function failedSelectExpr($docAlias)
+    {
+        return sprintf(
+            'EXISTS(SELECT 1 FROM %s AS rf WHERE rf.elmid=%s.id AND %s) AS adopt_failed',
+            db()->getFullTableName('site_revision'),
+            $docAlias,
+            self::adoptFailedWhere('rf')
+        );
+    }
+
+    /**
      * 行から失敗の理由を読む。失敗の行でなければ []
      * @return array{code?: string, detail?: string}
      */

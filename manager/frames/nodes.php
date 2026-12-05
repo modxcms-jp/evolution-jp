@@ -107,9 +107,10 @@ function getNodes($indent, $parent = 0, $expandAll=null, $output = '', $offset =
     $field[] = $cond === ''
         ? '1 AS has_access'
         : sprintf('MAX(IF(%s, 1, 0)) AS has_access', $cond);
-    // 予約の採用に失敗した下書きは failed として返す（列の位置は変えない）
+    $field[] = 'rev.status AS status';
+    // 予約の採用に失敗した下書きかどうか（status は素の列のまま。式にすると ONLY_FULL_GROUP_BY で DISTINCT の ORDER BY が通らない）
     evo()->loadExtension('REVISION');
-    $field[] = sprintf("IF(%s, 'failed', rev.status) AS status", REVISION::adoptFailedWhere('rev'));
+    $field[] = REVISION::failedSelectExpr('sc');
     // 右クリックメニューの確認に出す、操作に巻き込まれる子の有無を行ごとに 1 回の問い合わせで取る。
     // 条件の正本は DocAPI: 削除（ゴミ箱に無いリソース）では削除していない子（idsWithLiveChildren()）、
     // 完全に削除（ゴミ箱のリソース）ではすべての子（idsWithChildren()）
@@ -122,7 +123,7 @@ function getNodes($indent, $parent = 0, $expandAll=null, $output = '', $offset =
     $from = '[+prefix+]site_content AS sc';
     $from .= ' LEFT JOIN [+prefix+]document_groups dg on dg.document = sc.id';
     $from .= " LEFT JOIN [+prefix+]site_revision rev on rev.elmid = sc.id AND (rev.status='draft' OR rev.status='standby') AND rev.element='resource'";
-    $where = sprintf("parent='%d' %s GROUP BY sc.id,rev.status,rev.description", $parent, $access);
+    $where = sprintf("parent='%d' %s GROUP BY sc.id,rev.status", $parent, $access);
 
     if ($offset !== null) {
         // 省略した非コンテナを limit_by_container 件ずつ返す
@@ -187,7 +188,10 @@ function getNodes($indent, $parent = 0, $expandAll=null, $output = '', $offset =
     $node_name_source = evo()->config('resource_tree_node_name');
     global $privateweb, $privatemgr;
     while ($row = db()->getRow($result, 'num')):
-        [$id, $pagetitle, $menutitle, $parent, $isfolder, $published, $deleted, $type, $menuindex, $hidemenu, $alias, $contenttype, $privateweb, $privatemgr, $hasAccess, $hasDraft, $hasAffectedChildren, $nodeDate] = array_pad($row, 18, null);
+        [$id, $pagetitle, $menutitle, $parent, $isfolder, $published, $deleted, $type, $menuindex, $hidemenu, $alias, $contenttype, $privateweb, $privatemgr, $hasAccess, $hasDraft, $adoptFailed, $hasAffectedChildren, $nodeDate] = array_pad($row, 19, null);
+        if ($adoptFailed) {
+            $hasDraft = 'failed';
+        }
         $nodetitle = getNodeTitle($node_name_source, $id, $pagetitle, $menutitle, $alias, $isfolder, $nodeDate);
 
         $class = getClassName($published, $deleted, $hidemenu, $hasAccess);
@@ -278,7 +282,7 @@ function getNodes($indent, $parent = 0, $expandAll=null, $output = '', $offset =
                 $childFolderCount = db()->count(db()->select(
                     'sc.id',
                     $from,
-                    "parent='{$id}' AND isfolder=1 {$access} GROUP BY sc.id,rev.status,rev.description"
+                    "parent='{$id}' AND isfolder=1 {$access} GROUP BY sc.id,rev.status"
                 ));
             }
 
