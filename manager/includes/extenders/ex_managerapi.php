@@ -897,8 +897,9 @@ class ManagerAPI
     {
         // 知らせを読まずに残す応答（出しても、読み直しや移動、別の部分の応答で消える）:
         // - 管理画面ごと読み直す画面（refresh=page。グローバル設定の保存のあとの待ちの画面など）
+        // - 断片を差し込まずに、その画面を管理画面ごと読み直す応答（refresh=reload。プラグインの保存のあとなど）。読み直した画面で出す
         // - シェルの部品（ツリーなど）の再取得（a=1）。本文ではないので、読むと知らせが消える
-        if (get_choicevar('refresh', ['page'], '') === 'page' || (int)$this->action === 1) {
+        if (get_choicevar('refresh', ['page', 'reload'], '') !== '' || (int)$this->action === 1) {
             return '';
         }
         // 移動の応答（保存の processor が Location を付けたあと、index.php の後処理がここへ来る）では出さない。

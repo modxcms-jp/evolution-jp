@@ -69,6 +69,8 @@ final class EvoElementTypes
                     'after_delete' => 'OnPluginFormDelete',
                 ],
                 'actions' => ['delete' => 104, 'duplicate' => 105],
+                // プラグインは管理画面の <head> にも出力する（OnManagerMainFrameHeaderHTMLBlock）。シェルの断片の移動では作り直されないので、管理画面ごと読み直す
+                'refresh' => 'reload',
                 'copy_fields' => [
                     'name', 'description', 'disabled', 'moduleguid', 'plugincode', 'properties', 'category',
                 ],
