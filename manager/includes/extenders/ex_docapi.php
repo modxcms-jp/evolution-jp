@@ -810,17 +810,26 @@ class DocAPI
      */
     public function tooLongReason($values)
     {
-        foreach (self::FIELD_LENGTH_LIMITS as $field => [$labelKey, $max]) {
+        foreach (self::FIELD_LENGTH_LIMITS as $field => [, $max]) {
             if (!isset($values[$field]) || mb_strlen((string)$values[$field], 'UTF-8') <= $max) {
                 continue;
             }
             return [
                 'code' => 'too_long',
                 'field' => $field,
-                'message' => sprintf(lang('field_too_long'), lang($labelKey), $max),
+                'message' => $this->tooLongMessage($field),
             ];
         }
         return [];
+    }
+
+    /**
+     * 長さの上限を超えた項目の警告の文（「"%s" is too long…」）。項目名は FIELD_LENGTH_LIMITS のキー
+     */
+    public function tooLongMessage($field)
+    {
+        [$labelKey, $max] = self::FIELD_LENGTH_LIMITS[$field];
+        return sprintf(lang('field_too_long'), lang($labelKey), $max);
     }
 
     /**

@@ -235,10 +235,9 @@ class REVISION
         $code = array_get($failure, 'code');
         if ($code === 'too_long') {
             evo()->loadExtension('DocAPI');
-            $limits = DocAPI::FIELD_LENGTH_LIMITS;
             $field = array_get($failure, 'detail');
-            if (isset($limits[$field])) {
-                return sprintf(lang('field_too_long'), lang($limits[$field][0]), $limits[$field][1]);
+            if (isset(DocAPI::FIELD_LENGTH_LIMITS[$field])) {
+                return evo()->doc->tooLongMessage($field);
             }
         }
         if (in_array($code, ['deleted', 'unreadable'], true)) {

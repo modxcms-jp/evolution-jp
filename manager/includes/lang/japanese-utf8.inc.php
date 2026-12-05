@@ -1381,7 +1381,7 @@ return [
     "draft_adopt_failed_pub_date" => '予約していた日時',
     "draft_adopt_failed_reason" => '理由',
     "draft_adopt_failed_notice" => '%s に予約していた下書きを採用できませんでした。%s 原因を直してから、採用の日時を指定し直してください。',
-    "draft_adopt_failed_deleted" => '文書がごみ箱にあります。復元してください。',
+    "draft_adopt_failed_deleted" => '文書がゴミ箱にあります。復元してください。',
     "draft_adopt_failed_interrupted" => '採用の処理が途中で止まりました。システムログを確かめてください。文書の一部だけが更新されていることがあります。',
     "draft_adopt_failed_unreadable" => '下書きの内容を読めませんでした。下書きを保存し直してください。',
     "tree_draft_adopt_failed" => '予約の採用に失敗した下書き',

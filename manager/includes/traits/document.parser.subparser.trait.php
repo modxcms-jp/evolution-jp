@@ -212,9 +212,19 @@ trait DocumentParserSubParserTrait
 
             require_once MODX_CORE_PATH . 'filesystem.class.inc.php';
             $_ = ['pages', 'pc', 'smartphone', 'tablet', 'mobile'];
+            $failedPaths = [];
             foreach ($_ as $uaType) {
                 $page_cache_path = MODX_CACHE_PATH . "{$uaType}/{$filename}.pageCache.php";
-                Filesystem::unlinkIfExists($page_cache_path);
+                if (!Filesystem::unlinkIfExists($page_cache_path)) {
+                    $failedPaths[] = $page_cache_path;
+                }
+            }
+            // 消せなかったときは、消去を止めずに 1 件だけログに残す
+            if ($failedPaths) {
+                $this->logEvent(0, 2, 'Some cache files could not be deleted.', 'Cache clear', [
+                    'count' => count($failedPaths),
+                    'paths' => $failedPaths,
+                ]);
             }
         }
 
@@ -3164,8 +3174,6 @@ trait DocumentParserSubParserTrait
      */
     function updateDraft()
     {
-        global $modx;
-
         $now = (int)serverv('REQUEST_TIME', 0);
 
         require_once MODX_CORE_PATH . 'publish_schedule.class.inc.php';
@@ -3187,15 +3195,20 @@ trait DocumentParserSubParserTrait
             $draftid = (int)$row['internalKey'];
             // 先に行を失敗の状態（理由 interrupted）にしてから採用する。切り替えられなければ、ほかの要求が先に取ったので飛ばす。
             // 採用の途中で SQL のエラーなどで止まっても、行は予約でないので次の要求は試さず、理由が残る
-            if (!$modx->revision->claimForAdoption($draftid)) {
+            if (!evo()->revision->claimForAdoption($draftid)) {
+                continue;
+            }
+            // 最初の SELECT と取るまでのあいだに下書きが保存し直されていても、取った時点の中身で採用する
+            $row = db()->getRow(db()->select('*', '[+prefix+]site_revision', sprintf('internalKey=%d', $draftid)));
+            if (!$row) {
                 continue;
             }
             $log = ['docid' => $docid, 'draftid' => $draftid];
 
             // 中身が空の下書きは、今すぐ採用と同じく、文書を更新せずイベントも出さずに行を消す
-            $draftValues = $modx->revision->draftFromRow($row);
+            $draftValues = evo()->revision->draftFromRow($row);
             if ($draftValues === false) {
-                $modx->revision->markAdoptFailed($draftid, 'unreadable');
+                evo()->revision->markAdoptFailed($draftid, 'unreadable');
                 evo()->logEvent(0, 3, 'The draft could not be read.', 'Draft update failed', $log + ['reason' => 'unreadable']);
                 continue;
             }
@@ -3208,7 +3221,7 @@ trait DocumentParserSubParserTrait
                 db()->select('deleted', '[+prefix+]site_content', where('id', '=', $docid))
             );
             if ((string)$deleted === '1') {
-                $modx->revision->markAdoptFailed($draftid, 'deleted');
+                evo()->revision->markAdoptFailed($draftid, 'deleted');
                 evo()->logEvent(0, 2, 'The document is in the trash.', 'Draft update skipped', $log + ['reason' => 'deleted']);
                 continue;
             }
@@ -3221,7 +3234,7 @@ trait DocumentParserSubParserTrait
                     evo()->logEvent(0, 2, 'The document of the draft does not exist.', 'Draft update skipped', $log + ['reason' => 'doc_missing']);
                     continue;
                 }
-                $modx->revision->markAdoptFailed($draftid, $reason['code'], (string)array_get($reason, 'field', ''));
+                evo()->revision->markAdoptFailed($draftid, $reason['code'], (string)array_get($reason, 'field', ''));
                 evo()->logEvent(0, 3, $reason['message'], 'Draft update failed', $log + ['reason' => $reason['code']]);
                 continue;
             }
@@ -3229,7 +3242,7 @@ trait DocumentParserSubParserTrait
             $draft['editedby'] = (int)$row['editedby'];
 
             // 公開側で動くので、TV の既定値の @@EVAL は評価しない（既定値と同じ値は、下書きの保存で空にしてある）
-            if ($modx->doc->updateFromDraft($draft, $docid, false, false) !== false) {
+            if (evo()->doc->updateFromDraft($draft, $docid, false, false) !== false) {
                 db()->delete('[+prefix+]site_revision', sprintf('internalKey=%d', $draftid));
                 $updated[] = $docid;
             } else {
