@@ -203,7 +203,7 @@ function block_convert_innodb_notice($ph)
     $items = [];
     foreach ($tables as $table) {
         $total += $table['bytes'];
-        $items[] = sprintf('<li>%s (%s)</li>', hsc($table['name']), hsc(format_table_bytes($table['bytes'])));
+        $items[] = sprintf('<li>%s (%s)</li>', hsc_for_tpl($table['name']), hsc_for_tpl(evo()->nicesize($table['bytes'])));
     }
 
     if ($total < 100 * 1024 * 1024) {
@@ -214,15 +214,15 @@ function block_convert_innodb_notice($ph)
         $estimateKey = 'innodb_conversion_estimate_long';
     }
 
-    $ph['innodb_conversion_summary'] = hsc(sprintf(
+    $ph['innodb_conversion_summary'] = hsc_for_tpl(sprintf(
         lang('innodb_conversion_summary'),
         count($tables),
-        format_table_bytes($total)
+        evo()->nicesize($total)
     ));
-    $ph['innodb_conversion_estimate'] = hsc(lang($estimateKey));
+    $ph['innodb_conversion_estimate'] = hsc_for_tpl(lang($estimateKey));
     $ph['innodb_conversion_table_list'] = implode('', $items);
     $tpl = <<< TPL
-<h3>[+innodb_conversion_title+]</h3>
+<h3>[+convert_title+]</h3>
 <p>[+innodb_conversion_intro+]</p>
 <p>[+innodb_conversion_summary+]</p>
 <ul class="innodb-table-list">[+innodb_conversion_table_list+]</ul>
@@ -230,17 +230,6 @@ function block_convert_innodb_notice($ph)
 
 TPL;
     return evo()->parseText($tpl, $ph);
-}
-
-function format_table_bytes($bytes)
-{
-    if ($bytes >= 1024 * 1024 * 1024) {
-        return sprintf('%.1f GB', $bytes / (1024 * 1024 * 1024));
-    }
-    if ($bytes >= 1024 * 1024) {
-        return sprintf('%.1f MB', $bytes / (1024 * 1024));
-    }
-    return sprintf('%.1f KB', $bytes / 1024);
 }
 
 function block_convert_utf8mb4_option($ph, array $utf8mb4Details)
