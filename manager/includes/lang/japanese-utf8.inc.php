@@ -1384,6 +1384,7 @@ return [
     "draft_adopt_failed_deleted" => '文書がごみ箱にあります。復元してください。',
     "draft_adopt_failed_interrupted" => '採用の処理が途中で止まりました。システムログを確かめてください。文書の一部だけが更新されていることがあります。',
     "draft_adopt_failed_unreadable" => '下書きの内容を読めませんでした。下書きを保存し直してください。',
+    "tree_draft_adopt_failed" => '予約の採用に失敗した下書き',
 
     "bkmgr_content_only" => 'コンテンツデータのみ',
     "bkmgr_file_name" => 'ファイル名',

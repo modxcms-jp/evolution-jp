@@ -1383,6 +1383,7 @@ return [
     "draft_adopt_failed_deleted" => 'The document is in the trash. Restore it first.',
     "draft_adopt_failed_interrupted" => 'The adoption stopped partway. Check the system log. Only part of the document may have been updated.',
     "draft_adopt_failed_unreadable" => 'The content of the draft could not be read. Save the draft again.',
+    "tree_draft_adopt_failed" => 'Draft whose reserved adoption failed',
 
     "bkmgr_content_only" => 'Contents only',
     "bkmgr_file_name" => 'File name',

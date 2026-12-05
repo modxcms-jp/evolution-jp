@@ -107,7 +107,9 @@ function getNodes($indent, $parent = 0, $expandAll=null, $output = '', $offset =
     $field[] = $cond === ''
         ? '1 AS has_access'
         : sprintf('MAX(IF(%s, 1, 0)) AS has_access', $cond);
-    $field[] = 'rev.status AS status';
+    // 予約の採用に失敗した下書きは failed として返す（列の位置は変えない）
+    evo()->loadExtension('REVISION');
+    $field[] = sprintf("IF(%s, 'failed', rev.status) AS status", REVISION::adoptFailedWhere('rev'));
     // 右クリックメニューの確認に出す、操作に巻き込まれる子の有無を行ごとに 1 回の問い合わせで取る。
     // 条件の正本は DocAPI: 削除（ゴミ箱に無いリソース）では削除していない子（idsWithLiveChildren()）、
     // 完全に削除（ゴミ箱のリソース）ではすべての子（idsWithChildren()）
@@ -120,7 +122,7 @@ function getNodes($indent, $parent = 0, $expandAll=null, $output = '', $offset =
     $from = '[+prefix+]site_content AS sc';
     $from .= ' LEFT JOIN [+prefix+]document_groups dg on dg.document = sc.id';
     $from .= " LEFT JOIN [+prefix+]site_revision rev on rev.elmid = sc.id AND (rev.status='draft' OR rev.status='standby') AND rev.element='resource'";
-    $where = sprintf("parent='%d' %s GROUP BY sc.id,rev.status", $parent, $access);
+    $where = sprintf("parent='%d' %s GROUP BY sc.id,rev.status,rev.description", $parent, $access);
 
     if ($offset !== null) {
         // 省略した非コンテナを limit_by_container 件ずつ返す
@@ -201,6 +203,12 @@ function getNodes($indent, $parent = 0, $expandAll=null, $output = '', $offset =
                 $draftDisplay = sprintf($tpl, style('tree_draft'));
             } elseif ($hasDraft === 'standby') {
                 $draftDisplay = sprintf($tpl, style('icons_date'));
+            } elseif ($hasDraft === 'failed') {
+                $draftDisplay = sprintf(
+                    '&nbsp;<img src="%s" title="%s">&nbsp;',
+                    style('tree_draft_failed'),
+                    hsc(lang('tree_draft_adopt_failed'))
+                );
             }
         }
 
@@ -270,7 +278,7 @@ function getNodes($indent, $parent = 0, $expandAll=null, $output = '', $offset =
                 $childFolderCount = db()->count(db()->select(
                     'sc.id',
                     $from,
-                    "parent='{$id}' AND isfolder=1 {$access} GROUP BY sc.id,rev.status"
+                    "parent='{$id}' AND isfolder=1 {$access} GROUP BY sc.id,rev.status,rev.description"
                 ));
             }
 
