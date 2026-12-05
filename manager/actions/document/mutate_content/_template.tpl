@@ -23,6 +23,8 @@
 
         [+actionButtons+]
 
+        [+draftAdoptFailedNotice+]
+
         <div class="sectionBody">
             <div class="tab-pane" id="documentPane">
                 [+content+]

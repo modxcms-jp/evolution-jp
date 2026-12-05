@@ -7,6 +7,7 @@ if (!evo()->hasPermission('view_schedule')) {
     alert()->dumpError();
 }
 include_once(MODX_CORE_PATH . 'controls/data_table.class.php');
+evo()->loadExtension('REVISION');
 ?>
 <h1><?= lang('site_schedule') ?></h1>
 <div id="actions">
@@ -189,3 +190,57 @@ $accessAnd = $accessCond === '' ? '' : ' AND ' . $accessCond;
         ?>
     </div>
 </div>
+
+<?php
+$rs = db()->select(
+    'rv.elmid, rv.description, rv.status, rv.pub_date, sc.pagetitle',
+    [
+        '[+prefix+]site_revision rv',
+        'INNER JOIN [+prefix+]site_content sc ON rv.elmid=sc.id'
+    ],
+    REVISION::adoptFailedWhere('rv') . $accessAnd,
+    'rv.pub_date ASC'
+);
+$rows = [];
+while ($row = db()->getRow($rs)) {
+    $rows[] = $row;
+}
+if ($rows) :
+    ?>
+<div class="section">
+    <div class="sectionHeader"><?= lang('draft_adopt_failed_events') ?></div>
+    <div class="sectionBody" id="lyr4">
+        <?php
+        $table = new DataTable(
+            [
+                ['key' => 'elmid', 'label' => lang('id')],
+                [
+                    'key' => 'pagetitle',
+                    'label' => lang('resource'),
+                    'html' => true,
+                    'format' => function ($value, array $row) {
+                        return sprintf('<a href="index.php?a=131&amp;id=%d">%s</a>', (int)$row['elmid'], hsc($value));
+                    },
+                ],
+                [
+                    'key' => 'pub_date',
+                    'label' => lang('draft_adopt_failed_pub_date'),
+                    'format' => function ($value) {
+                        return evo()->toDateFormat($value);
+                    },
+                ],
+                [
+                    'key' => 'description',
+                    'label' => lang('draft_adopt_failed_reason'),
+                    'format' => function ($value, array $row) {
+                        return REVISION::adoptFailureMessage(REVISION::adoptFailure($row));
+                    },
+                ],
+            ],
+            ['id' => 'schedule-draft-failed']
+        );
+        echo $table->render($rows);
+        ?>
+    </div>
+</div>
+<?php endif; ?>

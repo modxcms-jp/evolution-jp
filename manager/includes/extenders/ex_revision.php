@@ -16,6 +16,10 @@ class REVISION
         'link_attributes',
     ];
 
+    // 予約の採用に失敗した下書きは、status='draft' に戻し、description にこの接頭辞と理由のコードを入れて表す。
+    // 理由のコード: too_long（詳細は項目名）・deleted（文書がごみ箱にある）・interrupted（途中で止まった）・unreadable（下書きを読めない）
+    const ADOPT_FAILED_PREFIX = 'adopt_failed:';
+
     public $hasDraft;
     public $hasInherit;
     public $hasPending;
@@ -100,13 +104,131 @@ class REVISION
         );
         $row = db()->getRow($rs);
 
-        $draft = array_get($row, 'content') ? unserialize($row['content'])
-            : [];
-        if (!$draft) {
+        return $this->draftFromRow($row ?: []) ?: [];
+    }
+
+    /**
+     * 下書きの行から、下書きの中身（DRAFT_FIELDS と tv<数字> のキーだけ）を取り出す。
+     * 中身が空なら []。シリアライズが壊れていて読めなければ false（通知や例外にしない。公開側の要求からも呼ばれる）。
+     * クラスのオブジェクトは復元しない
+     */
+    public function draftFromRow($row)
+    {
+        $content = array_get($row, 'content');
+        if (!$content) {
             return [];
+        }
+        $draft = @unserialize($content, ['allowed_classes' => false]);
+        if ($draft === false || !is_array($draft)) {
+            return false;
         }
 
         return $this->narrowDraft($draft);
+    }
+
+    /**
+     * 下書きを予約する（status='standby'・採用の日時・失敗の理由を消す）
+     */
+    public function reserve($elmid, $pub_date)
+    {
+        return db()->update(
+            [
+                'pub_date' => (int)$pub_date,
+                'status' => 'standby',
+                'description' => '',
+            ],
+            '[+prefix+]site_revision',
+            sprintf("elmid='%d' AND element='resource'", (int)$elmid)
+        );
+    }
+
+    /**
+     * 予約の採用のために行を取る。予約（standby）の行だけを、失敗の状態（理由 interrupted＝途中で止まった）にする。
+     * 1 文の UPDATE で切り替え、変わった行が 1 のときだけ真を返す。同時に来たほかの要求が先に取った行は偽になる（ロック）。
+     * 採用が途中で止まっても行は予約でなくなっているので、次の要求は試さず、理由が残る。成功したら呼び出し側が行を消す
+     */
+    public function claimForAdoption($internalKey)
+    {
+        db()->update(
+            [
+                'status' => 'draft',
+                'description' => db()->escape(self::ADOPT_FAILED_PREFIX . 'interrupted'),
+            ],
+            '[+prefix+]site_revision',
+            sprintf("internalKey=%d AND status='standby'", (int)$internalKey)
+        );
+
+        return db()->getAffectedRows() === 1;
+    }
+
+    /**
+     * 失敗の理由を書く（description を adopt_failed:<コード> か adopt_failed:<コード>:<詳細> にする）
+     */
+    public function markAdoptFailed($internalKey, $code, $detail = '')
+    {
+        $reason = self::ADOPT_FAILED_PREFIX . $code . ($detail !== '' ? ':' . $detail : '');
+
+        return db()->update(
+            ['description' => db()->escape($reason)],
+            '[+prefix+]site_revision',
+            sprintf('internalKey=%d', (int)$internalKey)
+        );
+    }
+
+    /**
+     * 予約の採用に失敗した下書きの行の条件。$alias は表の別名（無ければ空）
+     */
+    public static function adoptFailedWhere($alias = '')
+    {
+        $p = $alias === '' ? '' : $alias . '.';
+
+        return sprintf(
+            "%sstatus='draft' AND %selement='resource' AND LEFT(%sdescription, %d)='%s'",
+            $p,
+            $p,
+            $p,
+            strlen(self::ADOPT_FAILED_PREFIX),
+            self::ADOPT_FAILED_PREFIX
+        );
+    }
+
+    /**
+     * 行から失敗の理由を読む。失敗の行でなければ []
+     * @return array{code?: string, detail?: string}
+     */
+    public static function adoptFailure($row)
+    {
+        $description = (string)array_get($row, 'description');
+        if (
+            array_get($row, 'status') !== 'draft'
+            || strpos($description, self::ADOPT_FAILED_PREFIX) !== 0
+        ) {
+            return [];
+        }
+        $parts = explode(':', substr($description, strlen(self::ADOPT_FAILED_PREFIX)), 2);
+
+        return ['code' => $parts[0], 'detail' => $parts[1] ?? ''];
+    }
+
+    /**
+     * 失敗の理由を、画面に出す文にする。知らないコードは interrupted と同じ文
+     */
+    public static function adoptFailureMessage($failure)
+    {
+        $code = array_get($failure, 'code');
+        if ($code === 'too_long') {
+            evo()->loadExtension('DocAPI');
+            $limits = DocAPI::FIELD_LENGTH_LIMITS;
+            $field = array_get($failure, 'detail');
+            if (isset($limits[$field])) {
+                return sprintf(lang('field_too_long'), lang($limits[$field][0]), $limits[$field][1]);
+            }
+        }
+        if (in_array($code, ['deleted', 'unreadable'], true)) {
+            return lang('draft_adopt_failed_' . $code);
+        }
+
+        return lang('draft_adopt_failed_interrupted');
     }
 
     public function save($elmid = '', $resource = [], $status = 'inherit')

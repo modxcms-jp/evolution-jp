@@ -782,6 +782,27 @@ function tree_document_attr($id)
     );
 }
 
+// 予約の採用に失敗した下書きの画面（a=131）のタブの上に出す、予約していた日時と理由。失敗でなければ空文字
+// （あとで parseText() を通るので hsc_for_tpl() で出す。見た目は theme-base.css の .warning）
+function draftAdoptFailedNotice()
+{
+    if (evo()->doc->mode !== 'draft') {
+        return '';
+    }
+    $failure = REVISION::adoptFailure(evo()->revisionObject ?: []);
+    if (!$failure) {
+        return '';
+    }
+    return sprintf(
+        '<p class="warning">%s</p>',
+        hsc_for_tpl(sprintf(
+            lang('draft_adopt_failed_notice'),
+            evo()->toDateFormat((int) array_get(evo()->revisionObject, 'pub_date')),
+            REVISION::adoptFailureMessage($failure)
+        ))
+    );
+}
+
 function collect_template_ph($id, $OnDocFormPrerender, $OnDocFormRender, $OnRichTextEditorInit)
 {
     return [
@@ -799,6 +820,7 @@ function collect_template_ph($id, $OnDocFormPrerender, $OnDocFormRender, $OnRich
         'page_title_attr' => ($id && doc('pagetitle') !== '') ? ' data-page-title="' . hsc_for_tpl(doc('pagetitle')) . '"' : '',
         'tree_document_attr' => $id ? tree_document_attr($id) : '',
         'actionButtons' => getActionButtons($id),
+        'draftAdoptFailedNotice' => draftAdoptFailedNotice(),
         'OnDocFormRender' => is_array($OnDocFormRender) ? implode("\n", $OnDocFormRender) : '',
         'OnRichTextEditorInit' => $OnRichTextEditorInit,
         'remember_last_tab' => EvoFormFlow::rememberTab() ? 'true' : 'false'
