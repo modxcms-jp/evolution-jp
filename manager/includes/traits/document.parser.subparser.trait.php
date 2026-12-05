@@ -3181,11 +3181,17 @@ trait DocumentParserSubParserTrait
         evo()->loadExtension('DocAPI');
         $updated = [];
         while ($row = db()->getRow($rs)) {
+            // 中身が空の下書きは、今すぐ採用と同じく、文書を更新せずイベントも出さずに行を消す
+            $draftValues = $modx->revision->getDraft($row['elmid']);
+            if (!$draftValues) {
+                db()->delete(
+                    '[+prefix+]site_revision',
+                    sprintf('internalKey=%d', $row['internalKey'])
+                );
+                continue;
+            }
             // 今すぐ採用と同じく、下書きの中身の項目だけを採用する値にする
-            [$draft, $reason] = evo()->doc->draftForAdoption(
-                $row['elmid'],
-                $modx->revision->getDraft($row['elmid'])
-            );
+            [$draft, $reason] = evo()->doc->draftForAdoption($row['elmid'], $draftValues);
             // 採用できないときは、文書を変えずにログを残して飛ばす（予約は残る）
             if ($reason) {
                 evo()->logEvent(0, 2, $reason['message'], 'Draft update skipped', [

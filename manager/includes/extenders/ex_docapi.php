@@ -692,15 +692,15 @@ class DocAPI
     }
 
     /**
-     * 保存する値を決める（通常の保存の整形。下書きの保存・採用と共通の入口）。
+     * 保存する値を決める（通常の保存の整形。下書きは中身の項目だけなので draftFieldsForSave() を通す）。
      * 入力は initValue() を通したフォームの値。エイリアスの整形・自動の付与と重複の確かめ、richtext、
      * 拡張子から contentType、ウェブリンクの本文と空の題名、末尾が / のエイリアスでフォルダにする、
-     * 日付の解釈と published（setPubStatus()）を行う。$mode が 'new' なら、続けて公開の権限・
+     * 列の長さの確かめ（tooLongReason()）、日付の解釈と published（setPubStatus()）を行う。$mode が 'new' なら、続けて公開の権限・
      * publishedon・publishedby・createdby・createdon も決める。'edit' は決めない（今の文書の値を使う項目は publishFieldsForUpdate()）。
      * 公開の権限（$canPublish）と利用者の ID（$userId）は引数で渡す。null なら、ログイン中の利用者の値で補う
      * （公開側から呼ぶときは、閲覧者でなく操作する利用者の値を渡す）。
-     * 止めずに [値, 理由] を返す（draftForAdoption() と同じく、理由を値と分けて返す形）。ただし理由は文字列でなく配列で、
-     * 問題が無ければ [] 、あれば ['code' => 'duplicate_alias' か 'invalid_date', 'message' => 警告の文]。差し戻しは呼び出し側で行う。
+     * 止めずに [値, 理由] を返す（draftFieldsForSave()・draftForAdoption() と同じく、理由を値と分けて返す配列の形）。
+     * 問題が無ければ [] 、あれば ['code' => 'duplicate_alias'・'invalid_date'・'too_long' のどれか, 'message' => 警告の文]。差し戻しは呼び出し側で行う。
      * 理由があるときの値は途中まで。DB は書かない。管理画面だけの関数は呼ばない（公開側からも呼べる）
      *
      * @param array $form_v initValue() を通した値

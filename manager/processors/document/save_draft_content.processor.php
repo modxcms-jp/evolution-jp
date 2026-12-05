@@ -51,13 +51,8 @@ if (!$doc) {
     return;
 }
 
-$post = evo()->doc->fixTvNest(postv());
-$fields = [];
-foreach ($post as $key => $value) {
-    if (in_array($key, REVISION::DRAFT_FIELDS, true) || preg_match('/^tv[0-9]+(_prefix)?$/', (string)$key)) {
-        $fields[$key] = $value;
-    }
-}
+// fixTvNest() が本文の ta を content に移す。中身の項目と TV だけに絞るのは draftFieldsForSave()
+$fields = evo()->doc->fixTvNest(postv());
 // 通常の保存と同じ整形（前後の空白・空の題名・ウェブリンクの本文）と、列の長さの確かめ。
 // 長すぎる値は DB に渡す前に拒否して、入力を残したまま下書きの画面へ戻す
 [$fields, $reason] = evo()->doc->draftFieldsForSave($doc, $fields);

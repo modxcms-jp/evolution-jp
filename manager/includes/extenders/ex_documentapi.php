@@ -432,7 +432,6 @@ SQL_QUERY;
                                 $this->content[$k] = $v;
                             }
                         }
-                        evo()->logEvent(1, 1, print_r($this->content, true), 'debug3');
                     } else {
                         $this->logWarn('下書きが存在しません。');
                         return false;
