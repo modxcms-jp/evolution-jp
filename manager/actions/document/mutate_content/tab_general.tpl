@@ -19,6 +19,7 @@
         <table class="mutate-fields">
             [+fieldTemplate+]
             [+fieldMenutitle+]
+            [+fieldLink_attributes+]
             [+fieldMenuindex+]
             [+fieldParent+]
         </table>

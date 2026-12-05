@@ -32,18 +32,10 @@ evo()->loadExtension('REVISION');
 if (request_intvar('id') && config('enable_draft')) {
     $modx->revisionObject = evo()->revision->getRevisionObject(
         request_intvar('id'),
-        'resource',
-        'template'
+        'resource'
     );
-    if (manager()->action == 131 && isset(evo()->revisionObject['template'])) {
-        $docObject['template'] = evo()->revisionObject['template'];
-    }
 } else {
     $modx->revisionObject = [];
-}
-
-if (preg_match('/[1-9][0-9]*/', request_intvar('newtemplate'))) {
-    $docObject['template'] = request_intvar('newtemplate');
 }
 
 $tmplVars = getTmplvars(request_intvar('id'), doc('template'));
@@ -88,26 +80,6 @@ if (!tvsBelowContent() && $tmplVars) {
         file_get_tpl('tab_tv.tpl'),
         collect_tab_tv_ph()
     );
-}
-
-$body[] = parseText(
-    file_get_tpl('tab_settings.tpl'),
-    collect_tab_settings_ph(request_intvar('id'))
-);
-
-if (config('use_udperms') == 1) {
-    $permissions = getUDGroups(request_intvar('id'));
-
-    // See if the Access Permissions section is worth displaying...
-    if ($permissions) {
-        $ph = [];
-        $ph['_lang_access_permissions'] = lang('access_permissions');
-        $ph['_lang_access_permissions_docs_message'] = lang('access_permissions_docs_message');
-        $ph['UDGroups'] = implode("\n", $permissions);
-        $body[] = parseText(file_get_tpl('tab_access.tpl'), $ph);
-    } elseif (manager()->hasDocumentGroupCollision()) {
-        $body[] = '<p>' . lang('access_permissions_docs_collision') . '</p>';
-    }
 }
 
 // invoke OnDocFormRender event

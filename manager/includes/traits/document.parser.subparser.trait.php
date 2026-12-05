@@ -2394,9 +2394,12 @@ trait DocumentParserSubParserTrait
             }
         }
 
-        $input['pub_date']    = evo()->toTimeStamp($input['pub_date'] ?? 0);
-        $input['unpub_date']  = evo()->toTimeStamp($input['unpub_date'] ?? 0);
-        $input['publishedon'] = evo()->toTimeStamp($input['publishedon'] ?? 0);
+        // フォームに無い日付（下書きの画面など）は足さず、文書の値のままにする
+        foreach (['pub_date', 'unpub_date', 'publishedon'] as $dateKey) {
+            if (array_key_exists($dateKey, $input)) {
+                $input[$dateKey] = evo()->toTimeStamp($input[$dateKey]);
+            }
+        }
 
         $modx->previewObject = $input;
 

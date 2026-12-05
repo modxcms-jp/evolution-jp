@@ -220,7 +220,7 @@
 | `canPlaceAtRoot()` | 文書をルート（親が 0）に置いてよいか（`use_udperms` が無効、または `isAllowroot()`）。許可するリソースの範囲（`isInAllowedParents(0)`）は混ぜない別の判定 |
 | `isInAllowedParents($id)` ほか | 許可するリソースの範囲の判定（次の節） |
 | `isAdmin()` | 定義は「管理者」の判定の節。同じ式を書き写さずにこれを呼ぶ |
-| `hasDocumentGroupCollision()` | 文書グループの「衝突」の知らせを出すか（出すグループがあるのに所属が 0 で、管理者でなく、グループの権限のどちらかを持つ）。文書・下書きの編集画面が使う |
+| `hasDocumentGroupCollision()` | 文書グループの「衝突」の知らせを出すか（出すグループがあるのに所属が 0 で、管理者でなく、グループの権限のどちらかを持つ）。文書の編集画面が使う |
 | `canManageElement($type)` | テンプレート・スニペット・チャンク・プラグイン・モジュールの管理を開けるか（`new_X` または `edit_X`。表の `element.<種類>.manage`）。エレメントの管理（a=76）のタブと一覧、メニューとダッシュボードのモジュール管理の入口が使う（知らない種類は `InvalidArgumentException`） |
 | `canOpenElementManager()` | エレメントの管理（a=76）を開けるか（表の `element.manager.open`。モジュールを除く 4 種類のどれかの `element.<種類>.manage`）。メニューとダッシュボードのアイコンが使い、a=76 の入口（`ROUTE_OPERATIONS`）も同じ操作を見る |
 | `canExecuteModule($moduleId)` | そのモジュールを実行してよいか（前の節）。実行の処理・メニュー・ダッシュボード・モジュール管理の一覧が使う |
