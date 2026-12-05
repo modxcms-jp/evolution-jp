@@ -23,6 +23,7 @@ $canBatchPublish = manager()->can('document.publish');
 $canBatch = $canBatchMove || $canBatchDelete || $canBatchPublish;
 
 evo()->loadExtension('DocAPI');
+evo()->loadExtension('REVISION');
 evo()->updatePublishStatus();
 
 if (!$id) {
@@ -131,7 +132,8 @@ if (!$numRecords) {
     if ($accessCond !== '') {
         $f['has_access'] = sprintf('MAX(IF(%s, 1, 0))', $accessCond);
     }
-    $f[] = 'rev.status';
+    // 予約の採用に失敗した下書きは failed として返す（ツリー manager/frames/nodes.php と同じ）
+    $f[] = sprintf("IF(%s, 'failed', rev.status) AS status", REVISION::adoptFailedWhere('rev'));
     $where = [];
     $where[] = "sc.parent='" . $id . "'";
     if ($accessCond !== '' && !config('tree_show_protected')) {
@@ -140,7 +142,7 @@ if (!$numRecords) {
     if ($keywordCondition !== null) {
         $where[] = $keywordCondition;
     }
-    $where[] = 'GROUP BY sc.id,rev.status';
+    $where[] = 'GROUP BY sc.id,rev.status,rev.description';
     $perPage = (int) evo()->config('number_of_results') ?: 20;
     $pager = new DataTablePager($numRecords, $perPage, $links->page());
     $orderBy = ChildDocumentListState::orderBy($links) ?? transformOrderBy(
@@ -185,7 +187,7 @@ if (!$numRecords) {
         $menuState = [
             'data-published' => (int) $doc['published'],
             'data-deleted' => (int) $doc['deleted'],
-            'data-draft' => in_array($doc['status'], ['draft', 'standby'], true) ? 1 : 0,
+            'data-draft' => in_array($doc['status'], ['draft', 'standby', 'failed'], true) ? 1 : 0,
             'data-title' => $doc['pagetitle'],
             'data-preview-url' => evo()->makeUrl($docid, '', '', 'full'),
             'data-has-children' => in_array((int) $docid, (int) $doc['deleted'] ? $withAnyChildren : $withLiveChildren, true) ? 1 : 0,
@@ -484,6 +486,12 @@ function getStatusIcon($status)
             return sprintf($tpl, style('tree_draft'));
         case 'standby' :
             return sprintf($tpl, style('icons_date'));
+        case 'failed'  :
+            return sprintf(
+                '&nbsp;<img src="%s" title="%s">&nbsp;',
+                style('tree_draft_failed'),
+                hsc(lang('tree_draft_adopt_failed'))
+            );
         default        :
             return '';
     }
