@@ -231,7 +231,7 @@ fix(db): 実行直前でエスケープ処理を統一
 2. **ExecPlan確認**:
    - ExecPlanあり → 内容を読んで `/work` で実装開始（project-worker スキル）
    - ExecPlanなし → exec-plan スキルの「Issue との関係」の判断の材料で要否を決める。要るなら `/create-plan <タスク概要>` で計画作成（exec-plan スキル）、要らないなら Issue を正に実装（issue-resolver スキル）
-3. **ブランチ**: `gh issue develop` で Issue に紐づけたブランチを切る（紐づくブランチが「進行中」の印になる）
+3. **着手の宣言とブランチ**: 着手すると決めたら Project の Status を「対応中」にする（手順は `assets/docs/release-process.md` の「マイルストーン」の「Project の Status」。進行中かどうかの正本）。そのうえで `gh issue develop` で Issue に紐づけたブランチを切る
 4. **実装**: AGENTS.md の規約に従って実装
 5. **完了処理**: `exec-plan-runner` スキルの `/finish-task <Issue 番号 | ExecPlan のパス>` で完了宣言・ユーザー確認・アーカイブを行う
 
