@@ -661,7 +661,8 @@ class DocAPI
             array_get($form_v, 'id'),
             array_get($form_v, 'alias'),
             array_get($form_v, 'parent'),
-            array_get($form_v, 'pagetitle')
+            array_get($form_v, 'pagetitle'),
+            $mode
         );
         $form_v['alias'] = $alias;
         if ($duplicateId) {
@@ -703,9 +704,8 @@ class DocAPI
         }
 
         if (substr($form_v['alias'], -1) === '/') {
-            $form_v['alias'] = trim($form_v['alias'], '/');
+            $form_v['alias'] = $this->stripFolderSlash($form_v['alias']);
             $form_v['isfolder'] = 1;
-            $form_v['alias'] = evo()->stripAlias($form_v['alias']);
         }
 
         foreach (['pub_date', 'unpub_date'] as $dateField) {
@@ -768,7 +768,7 @@ class DocAPI
      * friendly_urls が無効なら整形だけ。automatic_alias が 1 なら題名から、2 ならフォルダ内の連番を付ける。
      * 返り値は [エイリアス, 重複した文書の ID（無ければ 0）]
      */
-    public function aliasForSave($id, $alias, $parent, $pagetitle)
+    public function aliasForSave($id, $alias, $parent, $pagetitle, $mode = 'new')
     {
         if ($alias) {
             $alias = evo()->stripAlias($alias);
@@ -781,7 +781,9 @@ class DocAPI
             $parent = '0';
         }
         if ($alias && !evo()->config('allow_duplicate_alias')) {
-            return [$alias, $this->findDuplicateAlias($id, $alias, $parent)];
+            // 保存する形（末尾の / と、更新では friendly_url_suffix を外した値）で重複を確かめる。返すのは整形後のまま
+            $saved = $this->aliasAsSaved($alias, $mode);
+            return [$alias, $saved === '' ? 0 : $this->findDuplicateAlias($id, $saved, $parent)];
         }
 
         if ($alias || !evo()->config('automatic_alias')) {
@@ -795,6 +797,21 @@ class DocAPI
             return [manager()->get_alias_num_in_folder($id, $parent), 0];
         }
         return [$alias, 0];
+    }
+
+    // 保存されるときの形のエイリアス（末尾が / なら外す。更新では friendly_url_suffix も外す）
+    private function aliasAsSaved($alias, $mode)
+    {
+        if (substr($alias, -1) === '/') {
+            $alias = $this->stripFolderSlash($alias);
+        }
+        return $mode === 'edit' ? $this->stripFriendlyUrlSuffix($alias) : $alias;
+    }
+
+    // 末尾が / のエイリアス（フォルダーにする指定）から / を外して整形し直す
+    private function stripFolderSlash($alias)
+    {
+        return evo()->stripAlias(trim($alias, '/'));
     }
 
     /**

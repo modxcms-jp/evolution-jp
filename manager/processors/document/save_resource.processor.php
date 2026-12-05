@@ -423,10 +423,7 @@ function getInputValues($id = 0, $mode = 'new')
     }
 
     $fields['editedby'] = evo()->getLoginUserID();
-    if ($mode === 'new') {
-        $fields['createdon'] = request_time();
-        $fields['createdby'] = evo()->getLoginUserID();
-    } elseif ($mode === 'edit') {
+    if ($mode === 'edit') {
         unset($fields['createdby']);
         unset($fields['createdon']);
     }
