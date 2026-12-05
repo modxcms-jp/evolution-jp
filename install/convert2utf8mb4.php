@@ -81,11 +81,6 @@ class convert2utf8mb4 {
 
     public function getTablesToConvert($prefix)
     {
-        $names = [];
-        foreach (self::getTargetTables() as $table) {
-            $names[] = sprintf("'%s'", db()->escape($prefix . $table));
-        }
-
         $rs = db()->select(
             'TABLE_NAME',
             'INFORMATION_SCHEMA.TABLES',
@@ -93,7 +88,7 @@ class convert2utf8mb4 {
                 sprintf(
                     "TABLE_SCHEMA = '%s' AND TABLE_NAME IN (%s)",
                     db()->escape(db()->dbase),
-                    implode(',', $names)
+                    EvoMigrator::coreTableNamesIn($prefix)
                 ),
                 "AND TABLE_COLLATION != 'utf8mb4_general_ci'"
             ]

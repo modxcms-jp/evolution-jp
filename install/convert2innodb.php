@@ -10,6 +10,7 @@ class convert2innodb {
     const CAUSE_DISK = 'disk';
     const CAUSE_PRIVILEGE = 'privilege';
     const CAUSE_ROW_SIZE = 'row_size';
+    const CAUSE_CRASHED = 'crashed';
     const CAUSE_OTHER = 'other';
 
     // 表ごとの変換を 1 本に限る名前付きロック。ALTER の実行中に別の接続からも見える
@@ -110,15 +111,23 @@ class convert2innodb {
     {
         $errno = (int) $errno;
         // 1021 ディスクの空き容量不足 / 1114 表がいっぱい / 28 OS のエラー（空き容量なし） / 3 ファイルの書き込みエラー
-        if (in_array($errno, [1021, 1114, 28, 3], true) || stripos($message, 'no space left') !== false) {
+        // 1030 は「Got error 28 from storage engine」のとき空き容量不足
+        if (in_array($errno, [1021, 1114, 28, 3], true)
+            || stripos($message, 'no space left') !== false
+            || ($errno === 1030 && preg_match('/\\berror 28\\b/i', $message))) {
             return self::CAUSE_DISK;
+        }
+        // 145 表が壊れている（crashed） / 1194 表が壊れていて修復が要る / 1195 自動修復に失敗 / 126 索引ファイルが壊れている
+        if (in_array($errno, [145, 1194, 1195, 126], true) || stripos($message, 'crashed') !== false) {
+            return self::CAUSE_CRASHED;
         }
         // 1044 DB へのアクセス拒否 / 1142 表への権限なし / 1227 権限不足 / 1045 ログイン拒否
         if (in_array($errno, [1044, 1142, 1227, 1045], true)) {
             return self::CAUSE_PRIVILEGE;
         }
         // 1118 行が大きすぎる / 1071 索引のキーが長すぎる / 1074 列が大きすぎる / 1069 索引が多すぎる / 1070 索引の列が多すぎる
-        if (in_array($errno, [1118, 1071, 1074, 1069, 1070], true)) {
+        // 1709 索引の列が大きすぎる / 1478 この行の形式では使えない（索引の長さ）
+        if (in_array($errno, [1118, 1071, 1074, 1069, 1070, 1709, 1478], true)) {
             return self::CAUSE_ROW_SIZE;
         }
         return self::CAUSE_OTHER;
@@ -132,10 +141,13 @@ class convert2innodb {
     public function findRunning($prefix)
     {
         $isMariaDb = $this->isMariaDb();
+        // 同じサーバーの別の DB（別のサイト）の ALTER を拾わないよう、DB で絞る
         $rs = db()->query(
             sprintf(
-                "SELECT ID, INFO%s FROM INFORMATION_SCHEMA.PROCESSLIST WHERE INFO LIKE 'ALTER TABLE %%ENGINE=InnoDB%%'",
-                $isMariaDb ? ', PROGRESS' : ''
+                "SELECT ID, INFO%s FROM INFORMATION_SCHEMA.PROCESSLIST "
+                . "WHERE DB = '%s' AND INFO LIKE 'ALTER TABLE %%ENGINE=InnoDB%%'",
+                $isMariaDb ? ', PROGRESS' : '',
+                db()->escape(db()->dbase)
             ),
             false
         );
@@ -162,13 +174,12 @@ class convert2innodb {
     /**
      * 変換中の表の中の進み。読めないときは percent が null で、理由の文を unavailable_reason に入れる
      *
+     * @param array|null $running findRunning() の結果
      * @return array ['percent' => float|null, 'unavailable_reason' => string]
      */
-    public function tableProgress($table, $prefix = null)
+    public function tableProgress($running)
     {
-        $prefix = $prefix ?? db()->table_prefix;
-        $running = $this->findRunning($prefix);
-        if (!$running || $running['table'] !== $table) {
+        if (!$running) {
             return ['percent' => null, 'unavailable_reason' => ''];
         }
         if ($this->isMariaDb()) {
@@ -195,8 +206,8 @@ class convert2innodb {
             sprintf(
                 "SELECT e.WORK_COMPLETED, e.WORK_ESTIMATED FROM performance_schema.events_stages_current e "
                 . "JOIN performance_schema.threads t ON t.THREAD_ID = e.THREAD_ID "
-                . "WHERE t.PROCESSLIST_ID = %d AND (e.EVENT_NAME LIKE 'stage/innodb/alter%%' "
-                . "OR e.EVENT_NAME = 'stage/sql/copy to tmp table') AND e.WORK_ESTIMATED > 0",
+                . "WHERE t.PROCESSLIST_ID = %d AND e.EVENT_NAME = 'stage/sql/copy to tmp table' "
+                . "AND e.WORK_ESTIMATED > 0",
                 (int) $processId
             ),
             false
@@ -212,13 +223,16 @@ class convert2innodb {
             ];
         }
 
-        // 段階の記録が有効でないと、行が出ない
+        // 段階の記録が有効でないと、行が出ない（MyISAM から InnoDB への変換は、表を写す stage/sql/copy to tmp table で進む）
         $rs = db()->query(
             "SELECT COUNT(*) FROM performance_schema.setup_instruments "
-            . "WHERE NAME LIKE 'stage/innodb/alter%' AND ENABLED = 'YES'",
+            . "WHERE NAME = 'stage/sql/copy to tmp table' AND ENABLED = 'YES'",
             false
         );
-        if (!$rs || !(int) db()->getValue($rs)) {
+        if (!$rs) {
+            return $unavailable('innodb_progress_unavailable_privilege');
+        }
+        if (!(int) db()->getValue($rs)) {
             return $unavailable('innodb_progress_unavailable_stages');
         }
         $rs = db()->query(
@@ -226,7 +240,10 @@ class convert2innodb {
             . "WHERE NAME = 'events_stages_current' AND ENABLED = 'YES'",
             false
         );
-        if (!$rs || !(int) db()->getValue($rs)) {
+        if (!$rs) {
+            return $unavailable('innodb_progress_unavailable_privilege');
+        }
+        if (!(int) db()->getValue($rs)) {
             return $unavailable('innodb_progress_unavailable_stages');
         }
         // 記録は有効だが、まだ見積もりが出ていない

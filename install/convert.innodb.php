@@ -71,10 +71,28 @@ function convertInnodbConvert(convert2innodb $converter, $prefix)
 
     // 変換を 1 本に限る。取れなければ、ほかの変換が動いている
     $lockName = db()->escape(convert2innodb::lockName());
+    // 1 = 取れた / 0 = ほかが持っている / NULL・問い合わせの失敗 = 判定できない（busy にせず失敗として返す）
     $locked = db()->query("SELECT GET_LOCK('{$lockName}', 0)", false);
-    if (!$locked || (int) db()->getValue($locked) !== 1) {
+    $got = $locked ? db()->getValue($locked) : null;
+    if ($got === null || $got === false) {
+        convertInnodbRespond([
+            'status' => 'failed',
+            'table' => $table,
+            'error' => db()->getLastError() ?: 'GET_LOCK returned NULL.',
+            'cause' => 'other',
+            'hint' => lang('innodb_cause_other'),
+        ]);
+    }
+    if ((int) $got !== 1) {
         $running = $converter->findRunning($prefix);
         convertInnodbRespond(['status' => 'busy', 'table' => $table, 'converting' => $running ? $running['table'] : null]);
+    }
+
+    // ロックを待つあいだに、ほかの変換が済ませていることがある
+    $current = $converter->getTablesToConvert($prefix);
+    if ($current !== null && !in_array($table, array_column($current, 'name'), true)) {
+        db()->query("SELECT RELEASE_LOCK('{$lockName}')", false);
+        convertInnodbRespond(['status' => 'converted', 'table' => $table, 'seconds' => 0, 'already' => true]);
     }
 
     // ログの場所を決めてから、セッションを放す（放さないと、同じセッションの status が変換の終わりまで待たされる）
@@ -120,7 +138,7 @@ function convertInnodbStatus(convert2innodb $converter, $prefix)
     $running = $converter->findRunning($prefix);
     $progress = ['percent' => null, 'unavailable_reason' => ''];
     if ($running) {
-        $progress = $converter->tableProgress($running['table'], $prefix);
+        $progress = $converter->tableProgress($running);
     }
 
     convertInnodbRespond([
@@ -133,6 +151,11 @@ function convertInnodbStatus(convert2innodb $converter, $prefix)
 function convertInnodbRespond(array $data, $httpCode = 200)
 {
     http_response_code($httpCode);
-    echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    // DB のエラーの文に不正な UTF-8 が混ざっても、json_encode が false を返して空の応答にならないようにする
+    $flags = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
+    if (defined('JSON_INVALID_UTF8_SUBSTITUTE')) {
+        $flags |= JSON_INVALID_UTF8_SUBSTITUTE;
+    }
+    echo json_encode($data, $flags);
     exit;
 }

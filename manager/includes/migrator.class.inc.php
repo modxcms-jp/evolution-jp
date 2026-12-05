@@ -168,6 +168,18 @@ class EvoMigrator
     }
 
     /**
+     * coreTables() の各名前に接頭辞を付け、エスケープして引用符で囲み、コンマでつないだもの（`IN (…)` の中身）
+     */
+    public static function coreTableNamesIn(string $prefix): string
+    {
+        $names = [];
+        foreach (self::coreTables() as $table) {
+            $names[] = "'" . db()->escape($prefix . $table) . "'";
+        }
+        return implode(',', $names);
+    }
+
+    /**
      * 本体の表のうち、エンジンが InnoDB でないもの（表名は接頭辞つき、bytes は DATA_LENGTH + INDEX_LENGTH）。
      * 本体の表は coreTables() の各名前に接頭辞を付けた完全一致で選ぶ（LIKE では接頭辞の「_」が任意の 1 文字に当たる）
      *
@@ -175,16 +187,14 @@ class EvoMigrator
      */
     public static function nonInnodbCoreTables(string $prefix): ?array
     {
-        $names = [];
-        foreach (self::coreTables() as $table) {
-            $names[] = "'" . db()->escape($prefix . $table) . "'";
-        }
+        // 開けない表（crashed など）は ENGINE が NULL になるので、InnoDB でないものとして含める
         $rs = db()->query(
             sprintf(
                 "SELECT TABLE_NAME, DATA_LENGTH + INDEX_LENGTH AS BYTES FROM INFORMATION_SCHEMA.TABLES "
-                . "WHERE TABLE_SCHEMA = '%s' AND TABLE_NAME IN (%s) AND ENGINE <> 'InnoDB' ORDER BY TABLE_NAME",
+                . "WHERE TABLE_SCHEMA = '%s' AND TABLE_NAME IN (%s) AND (ENGINE IS NULL OR ENGINE <> 'InnoDB') "
+                . "ORDER BY TABLE_NAME",
                 db()->escape(db()->dbase),
-                implode(',', $names)
+                self::coreTableNamesIn($prefix)
             ),
             false
         );
