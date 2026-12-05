@@ -147,6 +147,19 @@ if (sessionv('is_upgradeable')) {
     ignore_user_abort(true);
     set_time_limit(0);
 
+    // 変換の段を通らずに来ても、InnoDB でない本体の表が残っているうちは、マイグレーションを流さない
+    // （マイグレーションがトランザクションを使えるのは、本体の表が InnoDB になってから）
+    $remainingTables = EvoMigrator::nonInnodbCoreTables((string) sessionv('table_prefix'));
+    if ($remainingTables) {
+        $install_aborted = true;
+        log_install_event('Upgrade aborted: core tables that are not InnoDB remain', [
+            'tables' => array_column($remainingTables, 'name')
+        ]);
+        printf('<p><span class="notok"><b>%s</b></span></p>', lang('innodb_conversion_required'));
+        printf('<p class="mono">%s</p>', hsc(implode(', ', array_column($remainingTables, 'name'))));
+        return;
+    }
+
     // 時差と PHP の時間帯から時間帯を決められないサイトは、オプションの画面で選んだ直し方を、移し替えの前に当てる（#2025・#2048）
     require_once MODX_CORE_PATH . 'offset_timezone.class.inc.php';
     $offsetPending = EvoOffsetTimezone::pendingChoice();
@@ -159,19 +172,6 @@ if (sessionv('is_upgradeable')) {
                 'choice' => $offsetChoice,
             ]);
         }
-    }
-
-    // 変換の段を通らずに来ても、InnoDB でない本体の表が残っているうちは、マイグレーションを流さない
-    // （マイグレーションがトランザクションを使えるのは、本体の表が InnoDB になってから）
-    $remainingTables = EvoMigrator::nonInnodbCoreTables((string) sessionv('table_prefix'));
-    if ($remainingTables) {
-        $install_aborted = true;
-        log_install_event('Upgrade aborted: core tables that are not InnoDB remain', [
-            'tables' => array_column($remainingTables, 'name')
-        ]);
-        printf('<p><span class="notok"><b>%s</b></span></p>', lang('innodb_conversion_required'));
-        printf('<p class="mono">%s</p>', hsc(implode(', ', array_column($remainingTables, 'name'))));
-        return;
     }
 
     log_install_event('Running migrations');

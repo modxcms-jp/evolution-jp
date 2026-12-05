@@ -884,3 +884,25 @@ input#adminemail {
         animation: none;
     }
 }
+
+.buttonlinks a[hidden] {
+    display: none;
+}
+
+.conv-bar {
+    width: 70%;
+    max-width: 480px;
+    height: 1.2em;
+    vertical-align: middle;
+}
+
+.conv-inner-bar {
+    width: 40%;
+    height: .9em;
+}
+
+#conv-done,
+#conv-remaining {
+    margin: 0 0 1em 1.5em;
+    padding: 0;
+}

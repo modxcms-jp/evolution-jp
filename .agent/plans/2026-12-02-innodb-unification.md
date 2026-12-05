@@ -81,6 +81,10 @@
   - `convertTable()`・`tableProgress()` は `EvoMigrator` でなく、インストーラだけで使う `convert2innodb` に置いた（Plan of Work のとおり）。
 - 2026-12-06 / Claude: 開けない（crashed など）MyISAM の表は、`INFORMATION_SCHEMA.TABLES.ENGINE` が NULL になる。`ENGINE IS NULL OR ENGINE <> 'InnoDB'` で変換の対象に含め、ALTER が 145・1194・1195・126 で失敗したら原因を `crashed`（REPAIR TABLE の案内）にする。MySQL 5.7 での出方は M6 で確かめる。
 - 2026-12-06 / Claude: MySQL の表の中の進みは、MyISAM から InnoDB への変換で出る `stage/sql/copy to tmp table` を読む。`setup_instruments`・`setup_consumers` を読めないときは、権限の理由を返す。`findRunning()` は PROCESSLIST を `DB` で絞り、同じサーバーの別の DB の ALTER を拾わない。
+- 2026-12-06 / Claude（M3 の実装で計画と違えた点）:
+  - 実行の段（`instprocessor.php`）で MyISAM の本体の表が残っていたときは、マイグレーション失敗と同じ形ではなく、`$install_aborted = true` の「中断」で止める。理由: 実行の段の失敗ではセッションが消えて変換の段へ戻れず、「最初からやり直す」のリンクが使えるため。確かめは、時差の直し（`applyChoice()`）より前に置く（何も変更せずに止めるため）。
+  - 変換の段の CSS は、tpl の `<style>` でなく `install/style.css` に置く（`.buttonlinks a[hidden]` は汎用の規則）。
+  - 未ログインの見分けは、`upgrade_auth.tpl` の `data-installer-auth` 属性で行う。200 で JSON でない応答に目印が無ければ想定外の応答として数え、10 回続いたら止める。
 - 2026-12-02 / Claude: InnoDB が使えない DB（`INFORMATION_SCHEMA.ENGINES` で InnoDB の `SUPPORT` が `YES`・`DEFAULT` でない）は、状態確認で止める（新規インストールもアップデートも）。
 
 2026-12-02 ユーザーの決定:

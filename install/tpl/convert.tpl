@@ -17,6 +17,7 @@
         <span id="conv-inner-text"></span>
     </p>
     <p id="conv-note"></p>
+    <p id="conv-reason"></p>
 
     <div id="conv-failed" hidden>
         <h3><span class="notok">[+failed_title+]</span></h3>
@@ -36,13 +37,6 @@
         <a href="javascript:void(0);" class="next" id="conv-retry" title="[+retry+]" hidden><span>[+retry+]</span></a>
     </p>
 </form>
-
-<style>
-    .conv-bar { width: 70%; max-width: 480px; height: 1.2em; vertical-align: middle; }
-    .conv-inner-bar { width: 40%; height: .9em; }
-    .buttonlinks a[hidden] { display: none; }
-    #conv-done, #conv-remaining { margin: 0 0 1em 1.5em; padding: 0; }
-</style>
 
 <script>
     (function () {
@@ -89,19 +83,18 @@
             fillList('conv-remaining', queue.filter(function (t) { return t !== current; }).map(function (t) { return t.name; }));
         }
 
+        // 表の中の進み。読めないときは、その理由（読めるが、まだ見積もりが出ていないときは空）を別の要素に出す
         function showInner(progress) {
             var box = el('conv-inner');
             if (progress && progress.percent !== null && progress.percent !== undefined) {
                 box.hidden = false;
                 el('conv-inner-bar').value = progress.percent;
                 el('conv-inner-text').textContent = format(labels.tableProgress, progress.percent);
+                el('conv-reason').textContent = '';
                 return;
             }
             box.hidden = true;
-            // 表の中の進みを読めない理由（読めるが、まだ見積もりが出ていないときは空）
-            if (progress && progress.unavailable_reason) {
-                el('conv-note').textContent = progress.unavailable_reason;
-            }
+            el('conv-reason').textContent = progress && progress.unavailable_reason ? progress.unavailable_reason : '';
         }
 
         // 応答を 3 つに分ける。json: JSON の応答（失敗の応答も含む） / auth: 未ログイン（HTML）・権限なし（403） / lost: 時間切れや接続断
@@ -119,7 +112,12 @@
                     return { kind: 'auth', forbidden: true };
                 }
                 if (response.status === 200) {
-                    return { kind: 'auth', forbidden: false };
+                    // 未ログインの画面（upgrade_auth.tpl）だけが持つ目印で見分ける。無ければ、PHP の Notice などの混ざった想定外の応答
+                    return response.text().then(function (text) {
+                        return text.indexOf('data-installer-auth') !== -1
+                            ? { kind: 'auth', forbidden: false }
+                            : { kind: 'lost' };
+                    }, function () { return { kind: 'lost' }; });
                 }
                 return { kind: 'lost' };
             }, function () { return { kind: 'lost' }; });
@@ -151,6 +149,7 @@
             el('conv-retry').hidden = false;
             el('conv-inner').hidden = true;
             el('conv-note').textContent = '';
+            el('conv-reason').textContent = '';
             current = null;
             render();
         }
@@ -172,7 +171,8 @@
                 if (result.kind === 'auth') {
                     stopAuth(result);
                 } else if (result.kind === 'json' && result.body.table_progress) {
-                    showInner(result.body.converting ? result.body.table_progress : null);
+                    // 今の表を変換している ALTER の進みだけを出す（別のタブの変換の進みと取り違えない）
+                    showInner(current && result.body.converting === current.name ? result.body.table_progress : null);
                 }
             });
         }
@@ -181,17 +181,26 @@
         // 変換が動いていないのに残っているときは、3 回まで送り直す
         async function waitForTable(table, note) {
             var idle = 0;
+            var unreadable = 0;
             el('conv-note').textContent = note;
             while (!stopped) {
                 await sleep(2000);
                 var result = await readStatus();
+                if (stopped) {
+                    return 'stopped';
+                }
                 if (result.kind === 'auth') {
                     stopAuth(result);
                     return 'stopped';
                 }
                 if (result.kind !== 'json' || !result.body.remaining) {
+                    // 読めない応答が続くときは止める（時間ではなく回数で数える。時間のかかる変換では待ち続ける）
+                    if (++unreadable >= 10) {
+                        return 'unexpected';
+                    }
                     continue;
                 }
+                unreadable = 0;
                 var names = result.body.remaining.map(function (t) { return t.name; });
                 if (names.indexOf(table.name) === -1) {
                     return 'converted';
@@ -241,6 +250,10 @@
                 if (outcome === 'stopped') {
                     return null;
                 }
+                if (outcome === 'unexpected') {
+                    stopWithError(labels.unexpected, { table: table.name });
+                    return null;
+                }
                 if (++attempts >= 3) {
                     stopWithError(labels.unexpected, { table: table.name });
                     return null;
@@ -257,19 +270,23 @@
             render();
             pollTimer = setInterval(poll, 1500);
             while (queue.length && !stopped) {
-                current = queue[0];
+                var table = queue[0];
+                current = table;
                 render();
-                var result = await convertOne(current);
+                var result = await convertOne(table);
                 if (!result) {
                     return;
                 }
-                doneBytes += current.bytes;
+                doneBytes += table.bytes;
                 done.push(result);
                 queue.shift();
                 current = null;
                 showInner(null);
                 el('conv-note').textContent = '';
                 render();
+            }
+            if (stopped || queue.length) {
+                return;
             }
             clearInterval(pollTimer);
             el('conv-note').textContent = labels.finished;
