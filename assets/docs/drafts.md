@@ -28,9 +28,11 @@
 | `standby` | 空 | 予約中。`pub_date` の時刻に採用する |
 | `draft` | `adopt_failed:<理由のコード>`（詳細があれば `adopt_failed:<理由のコード>:<詳細>`） | 予約の採用に失敗した下書き |
 
+予約の取り消し（予定の一覧の「公開取り消し」。a=134 の `unpublish_draft_content.processor.php`）は、`REVISION::chStandbytoDraft()` が `standby` の行を `draft` に戻す。`pub_date` と `description` は触らない（予約中の行の `description` は空）。
+
 `status` を読む所（一覧・ボタン・`DocumentAPI`）は、失敗の行をふつうの下書きとして扱う。予約の対象は `status='standby'` の行だけ（`EvoPublishSchedule::draftWhere()`）なので、失敗の行は試し直さない。
 
-状態の切り替えは `REVISION` のメソッドで行う（`method-index.md` の「下書きの状態」）。`status`・`description` を直接書かない。
+状態の切り替えは `REVISION` のメソッドで行う（`method-index.md` の「下書きを扱う」）。`status`・`description` を直接書かない。
 
 ### 失敗の理由のコード
 

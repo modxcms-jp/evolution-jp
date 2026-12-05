@@ -70,7 +70,7 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 
 ## 下書きを扱う
 
-下書きの項目・状態・採用の流れは `assets/docs/drafts.md` を正本とする。`REVISION`（`evo()->revision`）は下書きの行、`evo()->doc`（DocAPI）は文書への採用を受け持つ。状態（`status`・`description`）は、`REVISION` のメソッドで切り替え、直接書かない。
+下書きの項目・状態・採用の流れは `assets/docs/drafts.md` を正本とする。`REVISION`（`evo()->revision`）は下書きの行、`evo()->doc`（DocAPI）は文書への採用を受け持つ。状態の切り替えは `REVISION` のメソッドで行う（行の状態は `drafts.md`）。
 
 | やりたいこと | 使うもの | 違い・注意 |
 | --- | --- | --- |
@@ -79,11 +79,12 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | 下書きに入れる値を整える（保存・採用が共通） | `evo()->doc->draftFieldsForSave($doc, $fields)` | `[値, 理由]`。DB は書かない。公開側から呼べる |
 | 採用する値を決める | `evo()->doc->draftForAdoption($docid, $draft)` | 文書の行を読んで `draftFieldsForSave()` を通す。`[値, 理由]` |
 | 文書へ採用する | `evo()->doc->updateFromDraft($draft, $docid, $evaluateEvalDefault, $clearCache)` | 中身の項目と TV だけを書く。公開側からは `$evaluateEvalDefault` と `$clearCache` を偽にする |
-| 下書きの TV の値を保存と同じ範囲に絞る | `evo()->doc->limitDraftTmplvars($fields, $existing)` | テンプレートに無い TV・変えられない TV を落とす |
+| 下書きの TV の値を保存と同じ範囲に絞る | `evo()->doc->limitDraftTmplvars($fields, $existing)` | テンプレートに無い TV を落とす。変えられない TV は、送られた値を捨てて保存済みの下書き（`$existing`）の値を引き継ぐ。既定値と同じ値は空にする |
 | 予約する | `evo()->revision->reserve($elmid, $pub_date)` | `status='standby'`。失敗の理由も消える |
+| 予約を取り消す（`standby` を `draft` に戻す） | `evo()->revision->chStandbytoDraft($elmid)` | `pub_date` は残る |
 | 予約の採用のために行を取る（ロック） | `evo()->revision->claimForAdoption($internalKey)` | 予約の行だけを失敗の状態にする。変わった行が 1 のときだけ true |
 | 失敗の理由を書く・読む | `markAdoptFailed()`・`REVISION::adoptFailure($row)`・`REVISION::adoptFailureMessage($failure)` | コードで持ち、出すときに言語ファイルの文にする |
-| 失敗の行を SQL で絞る・ツリーや一覧の問い合わせに足す | `REVISION::adoptFailedWhere($alias)`・`REVISION::failedSelectExpr($docAlias)` | 後者は列を足す。`rev.status` を式に置き換えない（`ONLY_FULL_GROUP_BY` の MySQL で `DISTINCT` の `ORDER BY` が通らない） |
+| 失敗の行を SQL で絞る・ツリーや一覧の問い合わせに足す | `REVISION::adoptFailedWhere($alias)`・`REVISION::failedSelectExpr($docAlias)` | 後者は列を足す（注意は docblock と `drafts.md`） |
 
 ## ファイルを消す
 
