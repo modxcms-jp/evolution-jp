@@ -141,6 +141,12 @@ PR・Issue: #2013
 
 PR・Issue: #2017
 
+### DocAPI の setValue()
+
+DocAPI の `setValue()`（`evo()->doc`）を消した。警告: なし。文書の保存の処理（`save_resource.processor.php`）の中にだけある関数を呼んでいたので、保存の画面の外からは動かず、本体にも呼び出しが無かった。保存する値を決める整形は `normalizeForSave($form_v, $mode)` に移した（戻り値は `[値, 理由]`。`method-index.md`）。
+
+PR・Issue: #1844
+
 ### DBAPI の接続メソッド
 
 DBAPI の `connection_method` プロパティと、コンストラクターの 7 番目の引数（`$connection_method`）を消した。警告: なし。`config.inc.php` に書かれる項目が無く、どのサイトでも `SET CHARACTER SET` のまま変えられなかった。接続の文字セットは、これまでどおり `SET CHARACTER SET <$database_connection_charset>` で設定する。
