@@ -10,6 +10,16 @@ class DocAPI
     // 値が複数になる TV の型。選ばなかったときは、項目が送られないので空として扱う
     const MULTI_VALUE_TV_TYPES = ['checkbox', 'listbox-multiple', 'custom_tv'];
 
+    // 文字数に上限のある列（install/sql/create_tables.sql の定義と同じ）。値は [警告に出す項目名の言語キー, 上限の文字数]
+    const FIELD_LENGTH_LIMITS = [
+        'pagetitle' => ['resource_title', 255],
+        'longtitle' => ['long_title', 255],
+        'description' => ['resource_description', 255],
+        'menutitle' => ['resource_opt_menu_title', 255],
+        'link_attributes' => ['link_attributes', 255],
+        'alias' => ['resource_alias', 245],
+    ];
+
     public $mode;
 
     public function __construct()
@@ -708,6 +718,11 @@ class DocAPI
             $form_v['isfolder'] = 1;
         }
 
+        $tooLong = $this->tooLongReason($form_v);
+        if ($tooLong) {
+            return [$form_v, $tooLong];
+        }
+
         foreach (['pub_date', 'unpub_date'] as $dateField) {
             $timestamp = evo()->parseDateInput(array_get($form_v, $dateField, ''));
             // 解釈できない日付と 1970 年より前の日付は、DB に渡さず差し戻す
@@ -736,6 +751,27 @@ class DocAPI
         $form_v['createdby'] = $userId;
         $form_v['createdon'] = request_time();
         return [$form_v, []];
+    }
+
+    /**
+     * 列の長さを超えた入力の理由を返す（無ければ []）。通常の保存と下書きの保存・採用の共通の確かめ。
+     * 渡された値のうち、FIELD_LENGTH_LIMITS にある項目を文字数（mb_strlen）で確かめ、最初に超えた項目を
+     * ['code' => 'too_long', 'field' => 項目名, 'message' => 警告の文] で返す。DB に渡す前に差し戻すための確かめで、
+     * 厳格な SQL モードでは長すぎる値が SQL のエラー（500）になる。DB は書かない
+     */
+    public function tooLongReason($values)
+    {
+        foreach (self::FIELD_LENGTH_LIMITS as $field => [$labelKey, $max]) {
+            if (!isset($values[$field]) || mb_strlen((string)$values[$field], 'UTF-8') <= $max) {
+                continue;
+            }
+            return [
+                'code' => 'too_long',
+                'field' => $field,
+                'message' => sprintf(lang('field_too_long'), lang($labelKey), $max),
+            ];
+        }
+        return [];
     }
 
     /**

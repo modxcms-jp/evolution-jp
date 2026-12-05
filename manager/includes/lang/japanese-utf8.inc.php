@@ -237,6 +237,7 @@ return [
     "disabled" => '停止',
     "doc_data_title" => 'リソースの詳細情報',
     "duplicate" => '複製',
+    "field_too_long" => '「%s」が長すぎます。%d 文字以内で入力してください。',
     "duplicate_alias_found" => 'リソース「%s」が「%s」というエイリアスをすでに使用しています。エイリアスを変更してください。',
     "duplicate_alias_message" => '同じ階層でのエイリアスの重複を許可します。フレンドリーURLでは、同じURLのページができてしまうおそれがあります。',
     "duplicate_alias_title" => '重複エイリアスを許可',

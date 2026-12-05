@@ -235,6 +235,7 @@ return [
     "disabled" => 'Disabled',
     "doc_data_title" => 'View Resource data',
     "duplicate" => 'Duplicate',
+    "field_too_long" => '"%s" is too long. Please enter %d characters or fewer.',
     "duplicate_alias_found" => 'Resource \'%s\' is already using the URL alias \'%s\'. Please enter a unique URL alias.',
     "duplicate_alias_message" => 'Select \'yes\' to allow duplicate URL aliases to be saved. <b>NOTE: This option should be used with \'Friendly URL alias path\' option set to \'Yes\' in order to avoid problems when referencing a Resource.</b>',
     "duplicate_alias_title" => 'Allow duplicate URL aliases',

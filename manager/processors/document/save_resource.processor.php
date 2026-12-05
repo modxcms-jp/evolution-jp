@@ -255,7 +255,7 @@ function get_tmplvars()
     return $tmplvars;
 }
 
-// DocAPI::normalizeForSave() の理由（重複したエイリアス・不正な日付）で、保存の画面へ入力を戻す
+// DocAPI::normalizeForSave() の理由（重複したエイリアス・不正な日付・列の長さの超過）で、保存の画面へ入力を戻す
 function rejectSave($reason)
 {
     evo()->manager->saveFormValues(postedScreen());
