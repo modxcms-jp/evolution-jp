@@ -56,7 +56,7 @@ class convert2innodb {
     /**
      * 1 つの表を変換し、エンジンを読み直して確かめる
      *
-     * @return array ['ok' => bool, 'seconds' => float, 'error' => string, 'cause' => 'disk'|'privilege'|'row_size'|'other']
+     * @return array ['ok' => bool, 'seconds' => float, 'error' => string, 'cause' => 'disk'|'privilege'|'row_size'|'crashed'|'other']
      */
     public function convertTable($table)
     {
@@ -117,8 +117,13 @@ class convert2innodb {
             || ($errno === 1030 && preg_match('/\\berror 28\\b/i', $message))) {
             return self::CAUSE_DISK;
         }
-        // 145 表が壊れている（crashed） / 1194 表が壊れていて修復が要る / 1195 自動修復に失敗 / 126 索引ファイルが壊れている
-        if (in_array($errno, [145, 1194, 1195, 126], true) || stripos($message, 'crashed') !== false) {
+        // 壊れた MyISAM の表。ストレージエンジンのエラー番号（126 索引ファイルが壊れている / 127 データファイルが壊れている /
+        // 130 索引ファイルのヘッダーが壊れている / 144・145 壊れている印が付いている）は、そのままの番号か、
+        // 1030「Got error N from storage engine」の N で届く。1034・1035 は索引ファイルが壊れている・古い形式で、修復を求められる。
+        // 1194・1195 は壊れていて修復が要る・自動修復に失敗
+        if (in_array($errno, [126, 127, 130, 144, 145, 1034, 1035, 1194, 1195], true)
+            || ($errno === 1030 && preg_match('/\\berror (126|127|130|144|145)\\b/i', $message))
+            || stripos($message, 'crashed') !== false) {
             return self::CAUSE_CRASHED;
         }
         // 1044 DB へのアクセス拒否 / 1142 表への権限なし / 1227 権限不足 / 1045 ログイン拒否
