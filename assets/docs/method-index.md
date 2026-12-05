@@ -52,3 +52,7 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | ゴミ箱へ移す・戻す | `trashCheck()` → `trash()`、`restoreCheck()` → `restore()` | `assets/docs/deprecations.md` の「DocAPI の delete()」 |
 | 完全に削除する | `purgeCheck()` → `purge()`（全件は `trashedIds()` を渡す） | `assets/docs/manager-shell.md` の「リソースの右クリックメニュー」 |
 | 公開・非公開にする | `publish()`・`unpublish()`（公開し直してよいかは `manager()->canPublishDocument()`） | 各 docblock |
+| 編集画面の保存と同じ整形をかける（エイリアス・contentType・日付・published など） | `normalizeForSave($form_v, $mode)`（`[値, 理由]` を返す。止めず、DB も書かない） | 各 docblock |
+| 更新の保存で、公開の権限と今の値から公開の項目を決める | `publishFieldsForUpdate($f, $existing)`・`publishedonForSave()` | 各 docblock |
+| エイリアスの自動の付与・重複の確かめ | `aliasForSave()`・`findDuplicateAlias()`（見つかった文書の ID を返すだけ） | 各 docblock |
+| 保存のあとの isfolder（子があれば 1・親を 1・子が無くなった前の親を 0） | `isfolderForSave()`・`markAsFolder()`・`unmarkEmptyFolder()` | 各 docblock |
