@@ -55,6 +55,13 @@ $ph['block_modules']   = block_modules($tplModules,   $ph);
 $ph['block_plugins']   = block_plugins($tplPlugins,   $ph);
 $ph['block_snippets']  = block_snippets($tplSnippets, $ph);
 
+// InnoDB への変換は選べない（必ず行う）ので、変換するテーブルと時間の目安を知らせるだけにする
+$ph['convert_innodb_notice'] = '';
+if (sessionv('is_upgradeable')) {
+    $ph['convert_innodb_notice'] = block_convert_innodb_notice($ph);
+}
+$ph['has_innodb_notice'] = $ph['convert_innodb_notice'] !== '' ? 1 : 0;
+
 $ph['convert_utf8mb4_option'] = '';
 $ph['has_utf8mb4_conversion_option'] = 0;
 if (sessionv('is_upgradeable')) {
@@ -90,7 +97,9 @@ function show_object_list($ph)
     );
     if (trim($objects) === '') {
         // 「$lastInstallTime だけを更新する」の文は、下に選ぶ欄があるときは出さない（選ぶ欄と食い違う）
-        if (empty($ph['has_utf8mb4_conversion_option']) && !empty($ph['has_offset_timezone_option'])) {
+        // InnoDB への変換の知らせが出るときも、同じ（実際には変換するので、「だけを更新する」とは言えない）
+        if (empty($ph['has_utf8mb4_conversion_option'])
+            && (!empty($ph['has_offset_timezone_option']) || !empty($ph['has_innodb_notice']))) {
             return '';
         }
         $langKey = !empty($ph['has_utf8mb4_conversion_option']) ? 'no_update_options_with_utf8mb4' : 'no_update_options';
@@ -180,6 +189,58 @@ function get_utf8mb4_conversion_details()
     }
 
     return $details;
+}
+
+function block_convert_innodb_notice($ph)
+{
+    require_once MODX_SETUP_PATH . 'convert2innodb.php';
+    $tables = (new convert2innodb())->getTablesToConvert((string) sessionv('table_prefix', ''));
+    if (!$tables) {
+        return '';
+    }
+
+    $total = 0;
+    $items = [];
+    foreach ($tables as $table) {
+        $total += $table['bytes'];
+        $items[] = sprintf('<li>%s (%s)</li>', hsc($table['name']), hsc(format_table_bytes($table['bytes'])));
+    }
+
+    if ($total < 100 * 1024 * 1024) {
+        $estimateKey = 'innodb_conversion_estimate_short';
+    } elseif ($total < 1024 * 1024 * 1024) {
+        $estimateKey = 'innodb_conversion_estimate_middle';
+    } else {
+        $estimateKey = 'innodb_conversion_estimate_long';
+    }
+
+    $ph['innodb_conversion_summary'] = hsc(sprintf(
+        lang('innodb_conversion_summary'),
+        count($tables),
+        format_table_bytes($total)
+    ));
+    $ph['innodb_conversion_estimate'] = hsc(lang($estimateKey));
+    $ph['innodb_conversion_table_list'] = implode('', $items);
+    $tpl = <<< TPL
+<h3>[+innodb_conversion_title+]</h3>
+<p>[+innodb_conversion_intro+]</p>
+<p>[+innodb_conversion_summary+]</p>
+<ul class="innodb-table-list">[+innodb_conversion_table_list+]</ul>
+<p>[+innodb_conversion_estimate+]</p>
+
+TPL;
+    return evo()->parseText($tpl, $ph);
+}
+
+function format_table_bytes($bytes)
+{
+    if ($bytes >= 1024 * 1024 * 1024) {
+        return sprintf('%.1f GB', $bytes / (1024 * 1024 * 1024));
+    }
+    if ($bytes >= 1024 * 1024) {
+        return sprintf('%.1f MB', $bytes / (1024 * 1024));
+    }
+    return sprintf('%.1f KB', $bytes / 1024);
 }
 
 function block_convert_utf8mb4_option($ph, array $utf8mb4Details)
