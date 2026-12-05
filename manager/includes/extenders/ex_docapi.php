@@ -66,7 +66,6 @@ class DocAPI
                 );
             }
             // DocAPI は use_udperms に関係なくグループを書くので、印も関係なく計算する
-            $this->loadManagerApi();
             manager()->refreshDocumentPrivateFlags($id);
         }
         evo()->clearCache();
@@ -602,7 +601,7 @@ class DocAPI
                     break;
                 case 'pub_date':
                 case 'unpub_date':
-                    // 空は 0。解釈できない日付は元の入力を残し、setValue() で拒否させる
+                    // 空は 0。解釈できない日付は元の入力を残し、normalizeForSave() で拒否させる
                     $ts = evo()->parseDateInput($value);
                     $value = $ts === null ? $value : $ts;
                     break;
@@ -645,14 +644,18 @@ class DocAPI
      * 拡張子から contentType、ウェブリンクの本文と空の題名、末尾が / のエイリアスでフォルダにする、
      * 日付の解釈と published（setPubStatus()）を行う。$mode が 'new' なら、続けて公開の権限・
      * publishedon・publishedby・createdby・createdon も決める。'edit' は決めない（今の文書の値を使う項目は publishFieldsForUpdate()）。
-     * 止めずに [値, 理由] を返す（draftForAdoption() と同じ形）。理由は、問題が無ければ空配列、あれば
-     * ['code' => 'duplicate_alias' か 'invalid_date', 'message' => 警告の文]。差し戻しは呼び出し側で行う。
+     * 公開の権限（$canPublish）と利用者の ID（$userId）は引数で渡す。null なら、ログイン中の利用者の値で補う
+     * （公開側から呼ぶときは、閲覧者でなく操作する利用者の値を渡す）。
+     * 止めずに [値, 理由] を返す（draftForAdoption() と同じく、理由を値と分けて返す形）。ただし理由は文字列でなく配列で、
+     * 問題が無ければ [] 、あれば ['code' => 'duplicate_alias' か 'invalid_date', 'message' => 警告の文]。差し戻しは呼び出し側で行う。
      * 理由があるときの値は途中まで。DB は書かない。管理画面だけの関数は呼ばない（公開側からも呼べる）
      *
      * @param array $form_v initValue() を通した値
      * @param string $mode 'new' か 'edit'
+     * @param bool|null $canPublish 公開の権限（publish_document）。null なら hasPermission() で補う
+     * @param int|null $userId 利用者の ID。null なら getLoginUserID() で補う
      */
-    public function normalizeForSave($form_v, $mode)
+    public function normalizeForSave($form_v, $mode, $canPublish = null, $userId = null)
     {
         [$alias, $duplicateId] = $this->aliasForSave(
             array_get($form_v, 'id'),
@@ -722,15 +725,17 @@ class DocAPI
             return [$form_v, []];
         }
 
-        if (!evo()->hasPermission('publish_document')) {
+        $canPublish = $canPublish ?? evo()->hasPermission('publish_document');
+        $userId = $userId ?? evo()->getLoginUserID();
+        if (!$canPublish) {
             $form_v['pub_date'] = 0;
             $form_v['unpub_date'] = 0;
             $form_v['published'] = 0;
         }
         $form_v['publishedon'] = $form_v['published'] ? request_time() : 0;
-        $form_v['publishedby'] = $form_v['published'] ? evo()->getLoginUserID() : 0;
+        $form_v['publishedby'] = $form_v['published'] ? $userId : 0;
 
-        $form_v['createdby'] = evo()->getLoginUserID();
+        $form_v['createdby'] = $userId;
         $form_v['createdon'] = request_time();
         return [$form_v, []];
     }
@@ -759,7 +764,6 @@ class DocAPI
         if ($alias || !evo()->config('automatic_alias')) {
             return [$alias, 0];
         }
-        $this->loadManagerApi();
         $i = evo()->config('automatic_alias');
         if ($i == 1) {
             return [manager()->get_alias_from_title($id, $pagetitle), 0];
@@ -832,26 +836,29 @@ class DocAPI
     /**
      * 更新の保存で、公開の権限と今の文書の値から決める項目（published・unpub_date・publishedon・publishedby・pub_date）を返す。
      * 公開の権限が無い利用者は、今の値のまま。$f は normalizeForSave() の値、$existing は今の文書の行。
-     * 項目は順に決め、あとの項目は先に決めた値を使う
+     * 項目は順に決め、あとの項目は先に決めた値を使う。
+     * $canPublish・$userId は引数で渡す。null なら hasPermission('publish_document')・getLoginUserID() で補う
      */
-    public function publishFieldsForUpdate($f, $existing)
+    public function publishFieldsForUpdate($f, $existing, $canPublish = null, $userId = null)
     {
-        $canPublish = evo()->hasPermission('publish_document');
+        $canPublish = $canPublish ?? evo()->hasPermission('publish_document');
+        $userId = $userId ?? evo()->getLoginUserID();
         $f['published'] = $canPublish ? $f['published'] : $existing['published'];
         $f['unpub_date'] = $canPublish ? $f['unpub_date'] : $existing['unpub_date'];
-        $f['publishedon'] = $this->publishedonForSave($f, $existing['publishedon']);
-        $f['publishedby'] = $this->publishedbyForSave($f, $existing);
-        $f['pub_date'] = $this->pubDateForSave($f, $existing);
+        $f['publishedon'] = $this->publishedonForSave($f, $existing['publishedon'], $canPublish);
+        $f['publishedby'] = $this->publishedbyForSave($f, $existing, $canPublish, $userId);
+        $f['pub_date'] = $this->pubDateForSave($f, $existing, $canPublish);
         return $f;
     }
 
     /**
      * 保存する publishedon。公開の権限が無ければ $timestamp（今の値）のまま。過去の公開日があればその日、
-     * 公開のままなら今の値、非公開なら 0、新たに公開するなら今の時刻
+     * 公開のままなら今の値、非公開なら 0、新たに公開するなら今の時刻。$canPublish が null なら hasPermission() で補う
      */
-    public function publishedonForSave($f, $timestamp)
+    public function publishedonForSave($f, $timestamp, $canPublish = null)
     {
-        if (!evo()->hasPermission('publish_document')) {
+        $canPublish = $canPublish ?? evo()->hasPermission('publish_document');
+        if (!$canPublish) {
             return $timestamp;
         }
 
@@ -870,9 +877,9 @@ class DocAPI
         return request_time();
     }
 
-    private function publishedbyForSave($f, $existing)
+    private function publishedbyForSave($f, $existing, $canPublish, $userId)
     {
-        if (!evo()->hasPermission('publish_document')) {
+        if (!$canPublish) {
             return $existing['publishedby'];
         }
 
@@ -888,12 +895,12 @@ class DocAPI
             return 0;
         }
 
-        return evo()->getLoginUserID();
+        return $userId;
     }
 
-    private function pubDateForSave($f, $existing)
+    private function pubDateForSave($f, $existing, $canPublish)
     {
-        if (!evo()->hasPermission('publish_document')) {
+        if (!$canPublish) {
             return $existing['pub_date'];
         }
         if (!evo()->config('auto_pub_date')) {
@@ -968,15 +975,6 @@ class DocAPI
             where('id', '=', $parent)
         );
         return $rs ? '' : 'An error occured while attempting to change the old parent to a regular document.';
-    }
-
-    // ManagerAPI は公開側・CLI からも呼ばれるので、無ければ読み込む
-    // （#1338 の PR-A（#1361）で manager() が自分で読み込むようになったら不要）
-    private function loadManagerApi()
-    {
-        if (!evo()->manager) {
-            evo()->loadExtension('ManagerAPI');
-        }
     }
 
     public function getNewDocID()

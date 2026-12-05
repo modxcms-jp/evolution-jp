@@ -52,7 +52,15 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | ゴミ箱へ移す・戻す | `trashCheck()` → `trash()`、`restoreCheck()` → `restore()` | `assets/docs/deprecations.md` の「DocAPI の delete()」 |
 | 完全に削除する | `purgeCheck()` → `purge()`（全件は `trashedIds()` を渡す） | `assets/docs/manager-shell.md` の「リソースの右クリックメニュー」 |
 | 公開・非公開にする | `publish()`・`unpublish()`（公開し直してよいかは `manager()->canPublishDocument()`） | 各 docblock |
-| 編集画面の保存と同じ整形をかける（エイリアス・contentType・日付・published など） | `normalizeForSave($form_v, $mode)`（`[値, 理由]` を返す。止めず、DB も書かない） | 各 docblock |
-| 更新の保存で、公開の権限と今の値から公開の項目を決める | `publishFieldsForUpdate($f, $existing)`・`publishedonForSave()` | 各 docblock |
+
+## 保存する値を整える
+
+`evo()->doc`（DocAPI）を使う。どれも DB は書かない（保存は `create()`・`update()`）。公開の項目を決めるもの（`normalizeForSave()` の `new`・`publishFieldsForUpdate()`・`publishedonForSave()`）は `publish_document` の権限を見る。権限と利用者の ID は引数で渡せる（渡さなければログイン中の利用者の値）。公開側から呼ぶときは引数で渡す。
+
+| やりたいこと | 使うもの | 詳しくは |
+| --- | --- | --- |
+| 編集画面の保存と同じ整形をかける（エイリアス・contentType・日付・published など） | `normalizeForSave($form_v, $mode, $canPublish, $userId)`（`[値, 理由]` を返す。止めない） | 各 docblock |
+| 更新の保存で、公開の権限と今の値から公開の項目を決める | `publishFieldsForUpdate($f, $existing, $canPublish, $userId)`・`publishedonForSave($f, $timestamp, $canPublish)` | 各 docblock |
 | エイリアスの自動の付与・重複の確かめ | `aliasForSave()`・`findDuplicateAlias()`（見つかった文書の ID を返すだけ） | 各 docblock |
-| 保存のあとの isfolder（子があれば 1・親を 1・子が無くなった前の親を 0） | `isfolderForSave()`・`markAsFolder()`・`unmarkEmptyFolder()` | 各 docblock |
+| 子があれば isfolder を 1 にする値（保存の前に使う） | `isfolderForSave()` | 各 docblock |
+| 親を isfolder=1 にする・子が無くなった前の親を 0 にする（保存のあとに DB を更新する） | `markAsFolder()`・`unmarkEmptyFolder()` | 各 docblock |
