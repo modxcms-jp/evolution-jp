@@ -161,6 +161,19 @@ if (sessionv('is_upgradeable')) {
         }
     }
 
+    // 変換の段を通らずに来ても、InnoDB でない本体の表が残っているうちは、マイグレーションを流さない
+    // （マイグレーションがトランザクションを使えるのは、本体の表が InnoDB になってから）
+    $remainingTables = EvoMigrator::nonInnodbCoreTables((string) sessionv('table_prefix'));
+    if ($remainingTables) {
+        $install_aborted = true;
+        log_install_event('Upgrade aborted: core tables that are not InnoDB remain', [
+            'tables' => array_column($remainingTables, 'name')
+        ]);
+        printf('<p><span class="notok"><b>%s</b></span></p>', lang('innodb_conversion_required'));
+        printf('<p class="mono">%s</p>', hsc(implode(', ', array_column($remainingTables, 'name'))));
+        return;
+    }
+
     log_install_event('Running migrations');
     // 記録は、create_tables.sql 以降の必須の処理がすべて済んでからまとめて行う（途中で失敗したら、次のアップデーターで流し直す）
     $migration = (new EvoMigrator())->run(false);
