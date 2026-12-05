@@ -691,9 +691,7 @@ class DocAPI
         }
 
         if ($form_v['type'] === 'reference') {
-            if (strpos($form_v['content'], "\n") !== false || strpos($form_v['content'], '<') !== false) {
-                $form_v['content'] = '';
-            }
+            $form_v['content'] = $this->referenceContentForSave($form_v['content']);
         }
 
         if ($form_v['pagetitle'] === '') {
@@ -732,12 +730,37 @@ class DocAPI
             $form_v['unpub_date'] = 0;
             $form_v['published'] = 0;
         }
-        $form_v['publishedon'] = $form_v['published'] ? request_time() : 0;
+        $form_v['publishedon'] = $this->publishedonForSave($form_v, 0, $canPublish);
         $form_v['publishedby'] = $form_v['published'] ? $userId : 0;
 
         $form_v['createdby'] = $userId;
         $form_v['createdon'] = request_time();
         return [$form_v, []];
+    }
+
+    /**
+     * 本文の Data URI の画像をファイルにするか（通常の保存・下書きの保存の共通の条件）
+     */
+    public function shouldConvertDataUri($fields)
+    {
+        return $fields['type'] !== 'reference'
+            && !empty($fields['content'])
+            && evo()->getConfig('convert_datauri_to_file', 1);
+    }
+
+    /**
+     * ウェブリンクの本文を保存する形にする。改行・< を含むなら空、URL なら文書の ID、それ以外はタグを除く
+     */
+    public function referenceContentForSave($content)
+    {
+        $content = (string)$content;
+        if (strpos($content, "\n") !== false || strpos($content, '<') !== false) {
+            return '';
+        }
+        if (!empty($content) && !preg_match('{^[1-9][0-9]+$}', $content)) {
+            return evo()->getIdFromUrl($content) ?: strip_tags($content);
+        }
+        return $content;
     }
 
     /**

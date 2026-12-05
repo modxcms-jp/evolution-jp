@@ -382,17 +382,10 @@ function checkAllowedParents($id)
     }
 }
 
-function shouldConvertDataUri($fields)
-{
-    return $fields['type'] !== 'reference'
-        && !empty($fields['content'])
-        && evo()->getConfig('convert_datauri_to_file', 1);
-}
-
 // 新規の文書は、INSERT で ID が決まってから本文の Data URI をファイルにして、本文を書き直す
 function convertDataUriAfterInsert($doc_vars, $newId)
 {
-    if (!shouldConvertDataUri($doc_vars)) {
+    if (!evo()->doc->shouldConvertDataUri($doc_vars)) {
         return;
     }
     $converted = convertDataUriToFiles($doc_vars['content'], $newId);
@@ -425,26 +418,14 @@ function getInputValues($id = 0, $mode = 'new')
     }
 
     // 本文に貼り付けた画像（img の src の Data URI）をファイルに書き出す。新規の文書は ID が決まる INSERT のあとに行う
-    if ($mode === 'edit' && shouldConvertDataUri($fields)) {
+    if ($mode === 'edit' && evo()->doc->shouldConvertDataUri($fields)) {
         $fields['content'] = convertDataUriToFiles($fields['content'], $id);
-    }
-
-    if ($fields['type'] === 'reference') {
-        if (!empty($fields['content']) && !preg_match('{^[1-9][0-9]+$}', $fields['content'])) {
-            $fetch_id = evo()->getIdFromUrl($fields['content']);
-            if ($fetch_id) {
-                $fields['content'] = $fetch_id;
-            } else {
-                $fields['content'] = strip_tags($fields['content']);
-            }
-        }
     }
 
     $fields['editedby'] = evo()->getLoginUserID();
     if ($mode === 'new') {
         $fields['createdon'] = request_time();
         $fields['createdby'] = evo()->getLoginUserID();
-        $fields['publishedon'] = evo()->doc->publishedonForSave(validated(), 0);
     } elseif ($mode === 'edit') {
         unset($fields['createdby']);
         unset($fields['createdon']);
