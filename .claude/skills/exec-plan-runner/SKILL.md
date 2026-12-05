@@ -46,7 +46,7 @@ description: GitHub の Issue から次のタスクを選び（`/next-task`）�
 
 ## 作業場所
 
-Issue ごとに、メインが次の順でワークツリーを用意する。既にあるブランチは後から Issue に紐づけられないので、`gh issue develop` を必ず最初に行う。
+Issue ごとに、メインが次の順でワークツリーを用意する。最初に、Project の Status を「対応中」にする（手順は `assets/docs/release-process.md` の「Project の Status」。すでに「対応中」なら何もしない）。`/run-plan` では、ExecPlan の Artifacts and Notes に挙がった対象の Issue すべてを「対応中」にする（`gh issue develop` で紐づけるのは先頭の 1 件だけのため）。次に、既にあるブランチは後から Issue に紐づけられないので、`gh issue develop` をブランチを作るより前に行う。
 
 ```bash
 gh issue develop <番号> -R modxcms-jp/evolution-jp --name <種別>/<番号>-<短い名前> --base main
@@ -95,7 +95,6 @@ git worktree add "$ROOT/.claude/worktrees/issue-<番号>" <種別>/<番号>-<短
 1. **事前確認**: Issue が開いていること、自分以外の担当者がいないこと、Issue に紐づくブランチと PR が無いことを確かめる。例外として、`/run-plan` で ExecPlan の Artifacts and Notes にブランチ（と PR）が記録されている場合は、それがあるのは正しい（そのブランチと PR を使う）。もう 1 つの例外は、本人が中断した run の続き。紐づくブランチがあっても、リモートに main にない変更が無く（PR も無い）、ローカルのワークツリーにだけ未 push のコミットがあるなら、引き継いでよい（止まらず、報告に書く）。引き継ぐ前に、そのコミットの後で main に同じ役割の正本（処理・文書）が入っていないかを確かめ、入っていればそちらにそろえて作り直す。
    - 非公開アドバイザリとの重なり（不変条件 2）: 次のどちらかに当たる Issue だけを確かめる。`security` ラベルが付いている。または、認証・権限の確かめ、出力のエスケープ、リクエストの値の受け取り方（DB に渡す前の安全化を含む）を変える。当たらない Issue は確かめずに進める（重なっても起きるのはマージ時の衝突だけで、非公開側が合わせる）。確かめるときは、メイン自身が、アドバイザリの一覧（`gh api repos/modxcms-jp/evolution-jp/security-advisories` の下書き・審査中の題名）と各非公開フォークの PR の変更ファイルを調べ、Issue の対象と突き合わせる。人には聞かず、題名以外の中身は読まない。ログイン不要で外部から狙える深刻なものと重なるときだけ、その番号を飛ばして止まる（照らした結果も公開の場に書かない）。ログインが要るものと重なるときは、そのまま進める。一覧を調べられないときは止まる。照合済みの番号は、照合したときから増えた分だけ確かめればよい。
 2. **準備**: 「作業場所」の手順でワークツリーを用意し（既にあれば使う）、Issue の初期設定をそろえる。続けて、このあとの範囲の照合のために、開始時の HEAD を `git -C <パス> rev-parse HEAD` で控える。
-   - Project の Status: 「対応中」にする（`gh issue develop` でブランチを作る前に行う。手順は `assets/docs/release-process.md` の「Project の Status」）。すでに「対応中」なら何もしない（本人が決めて付けてから runner を呼ぶため）
    - アサイニー: `gh issue edit <番号> --add-assignee @me`
    - Issue タイプ: `gh issue edit <番号> --type <Bug・Feature・Task>`
    - ラベル: 不具合なら `fix`、必要なら `security`
@@ -200,7 +199,7 @@ GitHub の開いた Issue から、次に着手する候補を出す。候補の
    - 自分以外の担当者がいない
 3. 残りを、マイルストーンの期日の早い順に並べる。期日の無いマイルストーンはその後、マイルストーンの無い Issue（時期の決まっていないもの）は最後にする。同じマイルストーンの中の順は決めない。
 4. 並べた順に 1 件ずつ次を確かめ、当てはまるものを候補にする。3〜4 件そろったら打ち切る。
-   - 進行中でない: Project の Status が「対応中」でない（`gh project item-list 7 --owner modxcms-jp --format json --limit 1000` を 1 回だけ取り、`content.number` で引く。「Project の Status」を参照）。加えて、開いた PR の本文（`gh pr list --state open --json number,body` を 1 回だけ取る）に `#<番号>` が無い（Status の付け忘れの保険。`Refs` は GitHub の紐づけにならないので、本文で探す）
+   - 進行中でない: Project の Status が「対応中」でない（`gh project item-list 7 --owner modxcms-jp --format json --limit 200 --query 'status:対応中' --jq '[.items[].content.number]'` を 1 回だけ取り、その番号に含まれない。対応中の項目だけを取るので、項目が増えても漏れない。`assets/docs/release-process.md` の「Project の Status」を参照）。加えて、開いた PR の本文（`gh pr list --state open --json number,body` を 1 回だけ取る）に `#<番号>` が無い（Status の付け忘れの保険。`Refs` は GitHub の紐づけにならないので、本文で探す）
    - 止まっていない: コメントに `止まっている理由:` で始まる行が無い（依存先が Issue でない理由で止まっているときは、Issue のコメントにこの書き出しで理由を書き、止まる理由が無くなったらそのコメントを消す）
 5. 候補を選択肢で示し、選んでもらう。各候補には、マイルストーン、ExecPlan の有無（Issue のコメントか `.agent/plans/` にあるか）、無ければ作るべきかの見立て（`.claude/skills/exec-plan/SKILL.md` の「Issue との関係」の判断の材料による）を添える。この時点ではファイルも GitHub も書き換えない。
 6. `--run` が無ければ、選ばれた Issue と次に実行するコマンドを示して止まる。

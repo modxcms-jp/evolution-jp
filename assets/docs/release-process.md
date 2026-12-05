@@ -513,7 +513,7 @@ gh api graphql -f query='{repository(owner:"modxcms-jp",name:"evolution-jp"){iss
 gh project item-edit --id <項目ID> --project-id "$project_id" --field-id <Status の欄の ID> --single-select-option-id <選択肢の ID>
 ```
 
-全項目の Status は `gh project item-list 7 --owner modxcms-jp --format json --limit 1000` で一度に取れる（各項目の `status` と `content.number`）。
+対応中の Issue の番号は、`gh project item-list 7 --owner modxcms-jp --format json --limit 200 --query 'status:対応中' --jq '[.items[].content.number]'` で一度に取れる。
 
 ## セキュリティ修正のリリース
 
