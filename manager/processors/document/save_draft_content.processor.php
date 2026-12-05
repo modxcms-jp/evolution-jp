@@ -27,6 +27,12 @@ if (!manager()->isInAllowedParents($id)) {
 }
 
 $afterSave = EvoFormFlow::postedAfterSave(['save_draft', 'save_standby']);
+// 予約は公開の予定を決める操作なので、公開の権限を求める（採用の処理 a=129 と同じ）
+if ($afterSave === 'save_standby' && !hasPermission('publish_document')) {
+    alert()->setError(3);
+    alert()->dumpError();
+    return;
+}
 // 日付の誤りなどで差し戻されても選択が残るよう、先頭で覚える。次に文書の画面を開いたときの既定として覚える（下書きの採用は覚えても、文書の画面ではグローバル設定の既定になる）
 EvoFormFlow::rememberDocumentAfterSave($afterSave);
 
