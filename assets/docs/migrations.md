@@ -47,7 +47,9 @@ CLI の使い方の詳細は [`manager/includes/cli/README.md`](../../manager/in
 本体のテーブル（`EvoMigrator::coreTables()` の 36 個。接頭辞つき）は InnoDB（`ROW_FORMAT=DYNAMIC`）にそろえる。新規インストールは、`create_tables.sql` の各表を `sqlParser` が InnoDB で作り、記録の表（`ensureTable()`）も InnoDB で作る。MyISAM の表が残る古いサイトは、アップデーターが、マイグレーションを流す前に InnoDB に変換する。そのため、マイグレーションは必ず InnoDB の本体の表の上で流れる。
 
 - **変換の段**: アップデーターの状態確認（summary）と実行（install）のあいだに、InnoDB でない本体の表があるときだけ入る専用の段（`action=convert`）。オプションの画面には、変換する表の数・表ごとの大きさと合計・時間の目安が知らせとして出る（選ぶ欄は無い。変換は省けない）。画面は表を 1 つずつ `install/convert.innodb.php`（JSON の入口。`op=convert` で 1 表を変換、`op=status` で残りと進みを読む）に送り、プログレスバー（済んだ表の大きさの割合）と、済んだ表・残りの表を出す。全部済むと実行の段へ自動で進む。ブラウザを閉じても、アップデーターを開き直せば残りの表から続く。
-- **表の中の進み**: 変換中の表の進みは、読める DB だけ出る。MariaDB は `INFORMATION_SCHEMA.PROCESSLIST` の `PROGRESS`、MySQL は `performance_schema` の `stage/sql/copy to tmp table`。MySQL で `performance_schema` が無効、段階の記録が有効でない、読む権限が無いときは、表の中の進みの代わりに、出ない理由を 1 行出す（表ごとの進みは出る）。サーバーの設定は変えない。
+- **表の中の進み**: 変換中の表の進みは、読める DB だけ出る。全体のバーは済んだ表の大きさの割合なので、大きな表を変換しているあいだは止まって見える。その間の進みは、別の「このテーブルの中の進み」で出る（MariaDB は段階が変わると 0% に戻ることがある）。
+  - MariaDB は `INFORMATION_SCHEMA.PROCESSLIST` の `PROGRESS` を読む。
+  - MySQL は `performance_schema` の `stage/sql/copy to tmp table` を読む。出すには、DB のユーザーが `performance_schema` を読めること（`GRANT SELECT ON performance_schema.*`）と、段階の記録が有効なこと（`setup_instruments` の `stage/sql/copy to tmp table` と、`setup_consumers` の `events_stages_current`）が要る。MySQL 5.7 の既定では有効でないので、表の中の進みの代わりに、出ない理由を 1 行出す（表ごとの進みは出る）。サーバーの設定は変えない。
 - **変換の中身**: `ALTER TABLE <表> ENGINE=InnoDB ROW_FORMAT=DYNAMIC`。ALTER のあとにエンジンを読み直し、InnoDB になっていなければ失敗とする（`sql_mode` に `NO_ENGINE_SUBSTITUTION` が無いサーバーは、使えないエンジンを指定しても警告だけで進むため）。変換は `GET_LOCK()` で 1 本に限り、取れなければ `busy` を返す（別のタブや、時間切れのあとのやり直しで ALTER を重ねない）。ほかが変換している表は、画面がその表が済むまで待つ。
 - **変換の段を通らずに実行の段へ来たとき**: 実行の段は、InnoDB でない本体の表が残っていると、何も変更せずに中断し、表名を出す（マイグレーションにも、時差の直しにも進まない）。アップデーターを最初からやり直す。
 - **InnoDB が使えない DB**: 状態確認の点検（「InnoDB が使えるか」）で止まる。新規インストールも同じ。

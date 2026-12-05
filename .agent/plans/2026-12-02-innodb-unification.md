@@ -22,7 +22,7 @@
 - [x] (2026-12-06) M3: 状態確認と実行のあいだに変換の画面（プログレスバー）を足す。実行（instprocessor）は MyISAM の本体の表が残っていたらマイグレーションの前で止める
 - [x] (2026-12-06) M4: オプションの画面に変換する表と大きさ・時間の目安を出す。InnoDB が使えない DB では状態確認で止める
 - [x] (2026-12-06) M5: 文書（`migrations.md`・`deprecations.md`・`README.md`）
-- [ ] M6: Docker（MariaDB 11・MySQL 5.7 × PHP 8.4・7.4）で、MyISAM の古いサイトを上げて確かめる
+- [x] (2026-12-06) M6: Docker（MariaDB 11・MySQL 5.7 × PHP 8.4・7.4）で、MyISAM の古いサイトを上げて確かめる
 
 ## Surprises & Discoveries
 
@@ -41,6 +41,11 @@
   - #2037 は 2026-12-02 に閉じた（PR #2040・#2045）。`migration_helper.class.inc.php` は今は誰も直していない。変換の処理をインストーラ側に置くので、触らない方針は変わらない。
   - `convert2utf8mb4::getTablesToConvert()` は `TABLE_NAME LIKE 'prefix%'`（`_` が未エスケープで任意の 1 文字に当たる）で取り、`str_replace` で接頭辞を外して `getTargetTables()` と照らして本体の表かを決めている。同じ「本体の表か」の判定を InnoDB の側にも別に作ると 2 つになる。
   - `php evo.php migrate`（`manager/includes/cli/commands/migrate.php`）は `requiresInstaller()` の確かめだけで、表のエンジンを見ない。MyISAM の本体の表が残るサイトでも、そのままマイグレーションが流れる。
+
+- 2026-12-06（M6 の検証で分かったこと。資材は検証用の作業ディレクトリに残した）:
+  - crashed の表の `INFORMATION_SCHEMA.TABLES.ENGINE` の出方は、壊れ方で違う。エラー 130（`.MYI` のヘッダーが壊れた「Incorrect file format」）は MySQL 5.7 で ENGINE が NULL になる。144 型（壊れた印が付いた表）は MyISAM のまま残る。そのため、取り出しは `ENGINE IS NULL OR ENGINE <> 'InnoDB'` とし、`classifyError()` は 130 を含む壊れ方の番号を crashed にする。
+  - MySQL 5.7 の既定では、`performance_schema` の段階の記録（`stage/sql/copy to tmp table`・`events_stages_current`）が有効でなく、表の中の進みは出ず、理由の 1 行が出る。読める権限と有効な設定があれば出る。
+  - MariaDB の表の中の進みは、段階が変わると 0% に戻ることがある。
 
 ## Decision Log
 
@@ -95,6 +100,13 @@
 - 変換に失敗したサイトへの案内は、画面とインストールのログに、原因ごとの直し方（空き容量・権限・行の大きさ）を出す。`migrations.md` の「止まったとき」に節を足す。手で変換する SQL は画面に出さない。
 
 ## Outcomes & Retrospective
+
+- M1〜M6 を実装し、検証した（2026-12-06）。MariaDB 11.8・MySQL 5.7.44 × PHP 8.4・7.4 の 4 つの組み合わせで、1.3 系の MyISAM のサイトと、1.0.20J のフィクスチャのサイトから上げ、Validation and Acceptance の条件は全部通った。本体の表は全部 InnoDB になり、行数・中身のチェックサム・索引の一覧は変換の前後で同じ。
+- 確認できなかったこと:
+  - MariaDB での crashed の表（MySQL 5.7 で 130 型と 144 型を確かめた。MariaDB は壊し方によらず ENGINE が MyISAM のまま出ることを、M2 の確認で見ただけ）。
+  - 行や索引の大きさ（row_size）の実際の失敗。errno と原因の対応は単体で確かめたのみ。
+  - InnoDB が使えない DB。MariaDB 11・MySQL 5.7 とも InnoDB を外すと起動しないため、判定の関数を単体で確かめたのみ。
+  - 数十分かかる実運用の時間（数 GB の表）。検証した最大は約 1GB。
 
 ## Context and Orientation
 
@@ -174,6 +186,8 @@ M6 で Docker で確かめる。
   - 接頭辞つきの拡張の表（試しに作った MyISAM の表）は MyISAM のまま残る
   - ブラウザのコンソールに JS のエラーが無い
   - smoke（管理画面のログイン・文書の保存・公開側の表示）が通る
+
+検証の結果（2026-12-06。M6）: 上の受け入れの条件は、MariaDB 11.8・MySQL 5.7.44 × PHP 8.4・7.4 の全部で通った。表の中の進みは、MariaDB では出て、MySQL 5.7（既定の設定）では出ない理由の 1 行が出た。crashed の表は、130 型（MySQL 5.7 で ENGINE が NULL）と 144 型（MyISAM のまま）の両方で止まり、REPAIR TABLE の案内が出た（130 型は、この確認のあとで `classifyError()` に足した）。確認できなかったことは、Outcomes & Retrospective に書いた。
 
 ## Idempotence and Recovery
 
