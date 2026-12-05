@@ -82,7 +82,8 @@ class DocAPI
         return $id;
     }
 
-    public function update($f = [], $docid = 0, $where = '')
+    // $clearCache が偽なら、キャッシュを消さない（まとめて何件も更新する呼び出し側が、最後に 1 回だけ消すため）
+    public function update($f = [], $docid = 0, $where = '', $clearCache = true)
     {
         if (!preg_match('@^[1-9][0-9]*$@', $docid)) {
             return false;
@@ -120,7 +121,9 @@ class DocAPI
                 $this->saveTV($docid, $k, $v);
             }
         }
-        evo()->clearCache();
+        if ($clearCache) {
+            evo()->clearCache();
+        }
         return $rs;
     }
 
@@ -269,10 +272,11 @@ class DocAPI
      * 文書の項目は update() で、TV は下書きの tv<ID> の値を通常の保存と同じ規則（tmplvarValueForSave()）で保存する。
      * TV は、文書の今のテンプレートにあるものだけを書く（無い TV の値は捨てる）。
      * $draft は draftForAdoption() の返り値。
+     * $clearCache が偽なら、キャッシュを消さない（呼び出し側が、行を消したあとに 1 回だけ消す。予約の反映）。
      * $evaluateEvalDefault が偽なら、既定値が @@EVAL の TV は既定値を評価しない（予約の反映は公開側で動くため。
      * 既定値と同じ値は、下書きを保存するとき limitDraftTmplvars() が空にしてある）
      */
-    public function updateFromDraft($draft, $docid, $evaluateEvalDefault = true)
+    public function updateFromDraft($draft, $docid, $evaluateEvalDefault = true, $clearCache = true)
     {
         evo()->loadExtension('REVISION');
         $fields = [];
@@ -284,7 +288,7 @@ class DocAPI
         if (!empty($draft['editedby'])) {
             $fields['editedby'] = (int)$draft['editedby'];
         }
-        $rs = $this->update($fields, $docid);
+        $rs = $this->update($fields, $docid, '', $clearCache);
         if ($rs === false) {
             return false;
         }
@@ -300,7 +304,9 @@ class DocAPI
         }
         if ($tmplvars) {
             $this->saveTmplvars($docid, $tmplvars);
-            evo()->clearCache();
+            if ($clearCache) {
+                evo()->clearCache();
+            }
         }
         return $rs;
     }

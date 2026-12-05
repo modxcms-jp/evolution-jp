@@ -210,12 +210,11 @@ trait DocumentParserSubParserTrait
                 $filename = "docid_{$docid}";
             }
 
+            require_once MODX_CORE_PATH . 'filesystem.class.inc.php';
             $_ = ['pages', 'pc', 'smartphone', 'tablet', 'mobile'];
             foreach ($_ as $uaType) {
                 $page_cache_path = MODX_CACHE_PATH . "{$uaType}/{$filename}.pageCache.php";
-                if (is_file($page_cache_path)) {
-                    unlink($page_cache_path);
-                }
+                Filesystem::unlinkIfExists($page_cache_path);
             }
         }
 
@@ -3230,7 +3229,7 @@ trait DocumentParserSubParserTrait
             $draft['editedby'] = (int)$row['editedby'];
 
             // 公開側で動くので、TV の既定値の @@EVAL は評価しない（既定値と同じ値は、下書きの保存で空にしてある）
-            if ($modx->doc->updateFromDraft($draft, $docid, false) !== false) {
+            if ($modx->doc->updateFromDraft($draft, $docid, false, false) !== false) {
                 db()->delete('[+prefix+]site_revision', sprintf('internalKey=%d', $draftid));
                 $updated[] = $docid;
             } else {

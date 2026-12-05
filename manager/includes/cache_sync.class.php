@@ -159,7 +159,7 @@ class synccache
             if (is_dir($file_path)) {
                 $rs = Filesystem::deleteTree($file_path, $failures);
             } elseif (is_file($file_path)) {
-                $rs = unlink($file_path);
+                $rs = Filesystem::unlinkIfExists($file_path);
             }
             if ($rs) {
                 $deletedfiles[] = $name;
