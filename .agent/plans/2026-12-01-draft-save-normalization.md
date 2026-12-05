@@ -30,12 +30,12 @@
 - 2026-12-05（Claude）: 共通のメソッドは、エラーで止めず理由を返す（`draftForAdoption()` と同じ `[値, 理由]` の形）。差し戻し（`saveFormValues()`・`webAlertAndQuit()`）は呼ぶ側の処理のファイルで行う。予約の採用が公開側で動くため
 - 2026-12-05（Claude）: 下書きの保存の時点で決められる整形（型と既定値、エイリアスの整形と自動の付与、末尾 `/`、拡張子から contentType、`richtext`、ウェブリンクの本文と空の題名）は下書きの保存でかけ、下書きの画面にも整えた値が出るようにする。DB の今の状態で決まるもの（エイリアスの重複、子があれば `isfolder`、親・前の親の `isfolder`）は採用のときに通常の保存と同じメソッドで決める
 - 2026-12-05（Claude）: M2 は通常の保存の動きを変えない。`friendly_url_suffix` を外す順（重複の確かめのあと・更新だけ）も今のまま移す
-- 2026-12-05（Claude、未決）: 採用のときにエイリアスの重複が見つかったら。選択肢: (1) 採用しない。今すぐ採用は警告を出して下書きの画面へ戻し、予約は反映せずにログを残して予約を残す（今の、設定で使っているページの `protectedPubError()` と同じ扱い） (2) 連番（`_2` など）を付けて採用する (3) エイリアスだけ今の文書の値のままにして採用する。推奨は (1)（通常の保存も重複なら保存しない）
-- 2026-12-05（Claude、未決）: 下書きの保存・採用で `OnBeforeDocFormSave`・`OnDocFormSave` を出すか。選択肢: (1) 今のまま出さない（採用は `OnDocPublished` の `draftManual`・`draftScheduled` だけ） (2) 今すぐ採用だけで出す (3) 予約の採用も含めて出す。推奨は (1)（予約の採用は公開側で動き、管理画面を前提にしたプラグインが壊れうる。イベントの引数を変えない Interfaces の決まりにも合う）
-- 2026-12-05（Claude、未決）: 採用のときの `publishedon`・`publishedby`。選択肢: (1) 通常の保存と同じ（公開のままなら今の値を保ち、過去の公開日ならその日、非公開になれば 0） (2) 今のまま（公開なら採用のたびに今の時刻、非公開でも残す）。(1) にすると、`publishedon` の新しい順で並べる一覧（新着など）で、採用した文書が先頭に来なくなる。実装は `updateFromDraft()` で値を決めて渡し、`DocAPI::update()` の `fieldsForUpdate()` は渡された `publishedon` を上書きしない形にする（外部のコードが `update()` に `publishedon` を渡したときの動きも変わる）
-- 2026-12-05（Claude、未決）: 下書きの画面の文書グループ。選択肢: (1) 下書きの画面にアクセス権のタブを出さない (2) 下書きに入れて、採用で文書グループに反映する（下書きの形が変わる） (3) この計画では扱わず、別の Issue にする。推奨は (1)（画面で変えたのに消える状態をなくし、下書きの形も変えない）
-- 2026-12-05（Claude、未決）: `donthit` を下書きに入れるか。選択肢: (1) 入れる（`convertData()` で、項目があるときだけ足す。古い下書きは項目が無いので、採用で変えない） (2) 今のまま。推奨は (1)
-- 2026-12-05（Claude、未決）: 下書きの本文の Data URI の画像。選択肢: (1) 下書きの保存で通常の保存と同じくファイルにする（下書きを捨ててもファイルは残る） (2) 今すぐ採用のときだけファイルにし、予約の採用は CLI の移行に任せる (3) この計画では扱わない。推奨は (1)（`convertDataUriToFiles()` は管理画面の関数で、下書きの保存は管理画面で動く）
+- 2026-12-05（ユーザー決定）: 採用のときにエイリアスの重複が見つかったら。選択肢: (1) 採用しない。今すぐ採用は警告を出して下書きの画面へ戻し、予約は反映せずにログを残して予約を残す（今の、設定で使っているページの `protectedPubError()` と同じ扱い） (2) 連番（`_2` など）を付けて採用する (3) エイリアスだけ今の文書の値のままにして採用する。推奨は (1)（通常の保存も重複なら保存しない） → 決定: (1)
+- 2026-12-05（ユーザー決定）: 下書きの保存・採用で `OnBeforeDocFormSave`・`OnDocFormSave` を出すか。選択肢: (1) 今のまま出さない（採用は `OnDocPublished` の `draftManual`・`draftScheduled` だけ） (2) 今すぐ採用だけで出す (3) 予約の採用も含めて出す。推奨は (1)（予約の採用は公開側で動き、管理画面を前提にしたプラグインが壊れうる。イベントの引数を変えない Interfaces の決まりにも合う） → 決定: (1)
+- 2026-12-05（ユーザー決定）: 採用のときの `publishedon`・`publishedby`。選択肢: (1) 通常の保存と同じ（公開のままなら今の値を保ち、過去の公開日ならその日、非公開になれば 0） (2) 今のまま（公開なら採用のたびに今の時刻、非公開でも残す）。(1) にすると、`publishedon` の新しい順で並べる一覧（新着など）で、採用した文書が先頭に来なくなる。実装は `updateFromDraft()` で値を決めて渡し、`DocAPI::update()` の `fieldsForUpdate()` は渡された `publishedon` を上書きしない形にする（外部のコードが `update()` に `publishedon` を渡したときの動きも変わる） → 決定: (1)
+- 2026-12-05（ユーザー決定）: 下書きの画面の文書グループ。選択肢: (1) 下書きの画面にアクセス権のタブを出さない (2) 下書きに入れて、採用で文書グループに反映する（下書きの形が変わる） (3) この計画では扱わず、別の Issue にする。推奨は (1)（画面で変えたのに消える状態をなくし、下書きの形も変えない） → 決定: (1)
+- 2026-12-05（Claude 決定）: `donthit` を下書きに入れるか。選択肢: (1) 入れる（`convertData()` で、項目があるときだけ足す。古い下書きは項目が無いので、採用で変えない） (2) 今のまま。推奨は (1) → 決定: (1)
+- 2026-12-05（Claude 決定）: 下書きの本文の Data URI の画像。選択肢: (1) 下書きの保存で通常の保存と同じくファイルにする（下書きを捨ててもファイルは残る） (2) 今すぐ採用のときだけファイルにし、予約の採用は CLI の移行に任せる (3) この計画では扱わない。推奨は (1)（`convertDataUriToFiles()` は管理画面の関数で、下書きの保存は管理画面で動く） → 決定: (1)
 
 ## Outcomes & Retrospective
 
@@ -99,7 +99,7 @@
 
 `DocAPI::setValue()` が処理のファイルの `get_alias()` に頼っている形をやめ、エイリアスの整形・自動の付与・重複の確かめを DocAPI のメソッドにする。重複は、見つかった文書の ID を返すだけにする。自動の付与に使う `get_alias_from_title()`・`get_alias_num_in_folder()` は ManagerAPI にあり、予約の採用（公開側）では読み込まれていないことがあるので、DocAPI から呼ぶときは ManagerAPI を読み込む（`DocAPI::create()` と同じ）か、DocAPI へ移して ManagerAPI は委ねるだけにする。どちらにするかは M2 で外部の呼び出しを `grep` してから決める。
 
-下書きでは、保存の時点で整形を通した値を下書きに入れる（型と既定値、エイリアスの整形と自動の付与、末尾 `/`、拡張子から contentType、`richtext`、ウェブリンクの本文と空の題名、`menuindex` などの整数化）。採用のとき（`updateFromDraft()`）に、DB の今の状態で決まるもの（エイリアスの重複、子があれば `isfolder`、親の `isfolder=1`、前の親の `isfolder=0`）を通常の保存と同じメソッドで決めて書く。エイリアスの重複は、採用のときの状態で確かめ直す（下書きの保存のあとにほかの文書が同じエイリアスを使った場合に備える）。見つかったときの扱い、`publishedon`、イベント、文書グループ、`donthit`、Data URI は Decision Log の未決に従う。
+下書きでは、保存の時点で整形を通した値を下書きに入れる（型と既定値、エイリアスの整形と自動の付与、末尾 `/`、拡張子から contentType、`richtext`、ウェブリンクの本文と空の題名、`menuindex` などの整数化）。採用のとき（`updateFromDraft()`）に、DB の今の状態で決まるもの（エイリアスの重複、子があれば `isfolder`、親の `isfolder=1`、前の親の `isfolder=0`）を通常の保存と同じメソッドで決めて書く。エイリアスの重複は、採用のときの状態で確かめ直す（下書きの保存のあとにほかの文書が同じエイリアスを使った場合に備える）。見つかったときの扱い、`publishedon`、イベント、文書グループ、`donthit`、Data URI は Decision Log の決定に従う。
 
 `save_resource.processor.php` の関数は、整形の部分をメソッドへ移したあと、メソッドを呼ぶだけにするか消す。処理のファイルには、権限の確かめ・リクエストの受け取り・戻り先・イベントだけを残す（#1914 の作りと同じ考え方）。共通化で複雑な分岐を書かない（新規・更新・下書きの違いは引数の `$mode` と小さな表で表す）。
 
@@ -115,9 +115,9 @@ M2（DocAPI へ寄せる）:
 - 観測: 保存された `site_content` の値と、重複のときの警告と戻り先が修正前後で同じ
 
 M3（下書きの保存と採用）:
-- 編集対象: `manager/processors/document/save_draft_content.processor.php`、`manager/processors/document/publish_draft_content.processor.php`（採用で理由が返ったときの警告と戻り先）、`DocAPI::updateFromDraft()`・`update()`（`publishedon` の未決の結果による）、`manager/includes/traits/document.parser.subparser.trait.php` の `updateDraft()`（理由が返ったときはログを残して予約を残す）、未決の結果によって `manager/includes/extenders/ex_revision.php`（`donthit`）・`manager/actions/document/mutate_draft.dynamic.php`（アクセス権のタブ）・言語ファイル（`manager/includes/lang/english.inc.php`・`japanese-utf8.inc.php`。採用での重複の文が `duplicate_alias_found` で足りないとき）
+- 編集対象: `manager/processors/document/save_draft_content.processor.php`、`manager/processors/document/publish_draft_content.processor.php`（採用で理由が返ったときの警告と戻り先）、`DocAPI::updateFromDraft()`・`update()`（`publishedon` を通常の保存と同じにする）、`manager/includes/traits/document.parser.subparser.trait.php` の `updateDraft()`（理由が返ったときはログを残して予約を残す）、`manager/includes/extenders/ex_revision.php`（`donthit`）・`manager/actions/document/mutate_draft.dynamic.php`（アクセス権のタブ）・言語ファイル（`manager/includes/lang/english.inc.php`・`japanese-utf8.inc.php`。採用での重複の文が `duplicate_alias_found` で足りないとき）
 - 実行: 下書きの保存（エイリアス空・重複・末尾 `/`・`foo.xml`・URL 型の TV・親の変更・子のある文書の `isfolder` を外す・ウェブリンク・`menuindex` に文字）→ 今すぐ採用・予約の採用。予約は、下書きの保存のあとにほかの文書へ同じエイリアスを付けてから時刻を迎える場合も試す
-- 観測: 採用後の `site_content` が、同じ入力を通常の保存でしたときと同じ。親の `isfolder` が 1、前の親は子が無ければ 0。ウェブリンクの下書きの採用が失敗しない（`content_dispo` が 0 で入る）。予約の採用で重複が見つかったら、未決の結果どおり（推奨の (1) なら、文書は変わらず予約が残り、システムログに残る）
+- 観測: 採用後の `site_content` が、同じ入力を通常の保存でしたときと同じ。親の `isfolder` が 1、前の親は子が無ければ 0。ウェブリンクの下書きの採用が失敗しない（`content_dispo` が 0 で入る）。予約の採用で重複が見つかったら、決定どおり（(1) なら、文書は変わらず予約が残り、システムログに残る）
 
 M4（検証）:
 - 実行: PHP 8.4・7.4 の Docker で M2・M3 の比較と smoke
@@ -125,7 +125,7 @@ M4（検証）:
 
 ## Validation and Acceptance
 
-- 同じ入力（エイリアス空、重複するエイリアス、末尾 `/`、拡張子つきのエイリアス、URL 型の TV、親の変更、子のある文書、ウェブリンク、公開の権限の無い利用者）を、通常の保存と「下書きの保存 → 今すぐ採用」「下書きの保存 → 予約の採用」で入れ、`site_content`（`alias`・`menuindex`・`isfolder`・`published`・`publishedon`・`contentType`・`richtext`・`pagetitle`・`content_dispo`）と親・前の親の `isfolder`、TV の行が同じになる（`publishedon` は未決の結果による）
+- 同じ入力（エイリアス空、重複するエイリアス、末尾 `/`、拡張子つきのエイリアス、URL 型の TV、親の変更、子のある文書、ウェブリンク、公開の権限の無い利用者）を、通常の保存と「下書きの保存 → 今すぐ採用」「下書きの保存 → 予約の採用」で入れ、`site_content`（`alias`・`menuindex`・`isfolder`・`published`・`publishedon`・`contentType`・`richtext`・`pagetitle`・`content_dispo`）と親・前の親の `isfolder`、TV の行が同じになる（`publishedon` も、通常の保存と同じ値になる）
 - 通常の保存の結果は、修正前後で変わらない（重複の警告と戻り先を含む）
 - 予約の採用は公開側のリクエストで動き、エラーの画面を出さない（理由はシステムログへ）
 - smoke が PHP 8.4・7.4 とも全 PASS
@@ -144,6 +144,6 @@ M2 は通常の保存の動きを変えない置き換えなので、途中で�
 
 - `get_alias()` などを直接呼ぶ外部のコードがあれば影響する（処理のファイルの中の関数なので、外から読み込む作りはまれ。消す前に `grep` で確かめ、`assets/docs/deprecations.md` の決まりで扱う）
 - `OnBeforeDocFormSave`・`OnDocFormSave` のイベントの引数（`doc_vars` など）の中身が変わらないこと。`OnStripAlias` は下書きの保存でも出るようになる（エイリアスの整形を通すため）
-- 下書きの中身の形（`site_revision.content`）は変えない（`donthit` を足すかは未決）
+- 下書きの中身の形（`site_revision.content`）は変えない（`donthit` は、項目があるときだけ足す）
 - `DocAPI::update()` は外部のコードも使う。`publishedon` の扱いを変えるなら `deprecations.md` か告知で知らせる
 - 予約の採用は公開側で動くので、整形のメソッドは管理画面だけの関数（`webAlertAndQuit()`・`saveFormValues()`・`convertDataUriToFiles()`）を呼ばない
