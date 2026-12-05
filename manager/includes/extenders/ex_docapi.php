@@ -217,9 +217,12 @@ class DocAPI
         ]));
         $draft = array_merge($draft, array_intersect_key($this->initValue($typed), $typed));
 
+        // 通常の保存と同じく、stripAlias() の結果を重複の確認にも保存にも使う
+        if (!empty($draft['alias'])) {
+            $draft['alias'] = evo()->stripAlias($draft['alias']);
+        }
         $alias = (string)array_get($draft, 'alias', '');
         if ($alias !== '' && evo()->config('friendly_urls') && !evo()->config('allow_duplicate_alias')) {
-            $alias = evo()->stripAlias($alias);
             $duplicateId = $this->findDuplicateAlias(
                 $docid,
                 $alias,
@@ -228,6 +231,12 @@ class DocAPI
             if ($duplicateId) {
                 return [$draft, sprintf(lang('duplicate_alias_found'), $duplicateId, $alias)];
             }
+        }
+        // 子のある文書は、通常の保存（checkFolderStatus()）と同じく、下書きの値によらずフォルダーのままにする
+        if (array_key_exists('isfolder', $draft)
+            && db()->getValue(db()->select('COUNT(id)', '[+prefix+]site_content', where('parent', '=', (int)$docid)))
+        ) {
+            $draft['isfolder'] = 1;
         }
         $draft['published'] = $published;
         if ($canPublish) {
