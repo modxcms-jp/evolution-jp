@@ -14,7 +14,7 @@ final class EvoElementTypes
      * - permissions: new（新規の画面）・edit（編集の画面）・save（保存。ManagerAPI::canSaveElement()）・delete（削除）・duplicate（複製）に要る権限
      * - events: before_delete・after_delete のイベント名
      * - actions: delete・duplicate のアクション番号
-     * - refresh: 保存・削除・複製のあとに読み直すもの（EvoFormFlow の refresh の値。モジュールだけ）。
+     * - refresh: 保存・削除・複製のあとに読み直すもの（EvoFormFlow の refresh の値。モジュールとプラグインだけ）。
      *   移動先の画面の番号は EvoFormFlow が持つ（種類のキーは同じ）
      * - copy_fields: 複製で写す列（名前の列を含む）
      * - guid_field: 複製のたびに作り直す GUID の列（モジュールだけ）

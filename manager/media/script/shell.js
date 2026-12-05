@@ -508,11 +508,22 @@
         return new URL(url, window.location.href).searchParams.get('refresh');
     }
 
-    // 読み直した画面の URL に refresh を残さない（残すと、読み直した先で知らせが読まれない）
+    // 読み直す画面の URL から refresh と # を落とす（refresh を残すと、読み直した先で知らせが読まれない。
+    // # が付いたままだと、今と同じ URL への代入がページ内の移動になり、読み直されない）
     function withoutRefreshParam(url) {
         const resolved = new URL(url, window.location.href);
         resolved.searchParams.delete('refresh');
+        resolved.hash = '';
         return resolved.href;
+    }
+
+    // refresh=reload の読み直し。url が無ければ今のページ。未保存の確認は出さない（保存の応答を受けた読み直し）
+    function reloadWhole(url, keepDirty) {
+        stopWork();
+        if (!keepDirty) {
+            window.documentDirty = false;
+        }
+        fullReload(withoutRefreshParam(url || window.location.href));
     }
 
     // Content-Disposition: attachment の応答をファイル保存として処理する
@@ -766,8 +777,7 @@
                         // refresh=reload（プラグインの保存のあとなど）は、断片を差し込まずに管理画面ごと読み直す。
                         // <head> に出る部品（OnManagerMainFrameHeaderHTMLBlock の出力など）は、全体の読み込みでしか作り直されない
                         if (response.headers.get('X-Evo-Pane') === '1' && refreshTargetOf(screenUrl) === 'reload') {
-                            stopWork();
-                            fullReload(isModalTarget ? window.location.href : withoutRefreshParam(finalUrl));
+                            reloadWhole(isModalTarget ? window.location.href : finalUrl, isModalTarget);
                             return;
                         }
                         if (response.headers.get('X-Evo-Pane') === '1') {
@@ -994,7 +1004,7 @@
             reloadPartial('index.php?a=1&f=menu', 'topMenu');
         },
 
-        // 再読み込みの受け口。target は tree / menu / all(ツリーとメニュー) / page(管理画面ごと)。
+        // 再読み込みの受け口。target は tree / menu / all(ツリーとメニュー) / page(管理画面ごと) / reload(今のページを管理画面ごと)。reload は応答を受けた request() が差し込みの前に見るので、ここに来るのは応答が届く前に別の画面へ移っていたとき。
         // シェルの画面でなければ(QuickManager などのクロームレス)何もしない
         refresh: function (target) {
             if (!document.body.classList.contains('evo-shell')) {
@@ -1008,6 +1018,9 @@
             }
             if (target === 'page') {
                 window.location.href = 'index.php';
+            }
+            if (target === 'reload') {
+                reloadWhole();
             }
         }
     };
