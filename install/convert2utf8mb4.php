@@ -1,4 +1,6 @@
 <?php
+require_once MODX_CORE_PATH . 'migrator.class.inc.php';
+
 class convert2utf8mb4 {
     private $config_path;
 
@@ -74,59 +76,24 @@ class convert2utf8mb4 {
 
     public static function getTargetTables()
     {
-        return [
-            'active_users',
-            'categories',
-            'document_groups',
-            'documentgroup_names',
-            'manager_log',
-            'manager_users',
-            'member_groups',
-            'membergroup_access',
-            'membergroup_names',
-            'site_content',
-            'site_htmlsnippets',
-            'site_module_access',
-            'site_module_depobj',
-            'site_modules',
-            'site_plugin_events',
-            'site_plugins',
-            'site_revision',
-            'site_snippets',
-            'site_templates',
-            'site_tmplvar_access',
-            'site_tmplvar_contentvalues',
-            'site_tmplvar_templates',
-            'site_tmplvars',
-            'system_cache',
-            'system_eventnames',
-            'system_settings',
-            'user_attributes',
-            'user_roles',
-            'user_settings',
-            'web_groups',
-            'web_user_attributes',
-            'web_user_settings',
-            'web_users',
-            'webgroup_access',
-            'webgroup_names',
-            'migrations'
-        ];
+        return EvoMigrator::coreTables();
     }
 
     public function getTablesToConvert($prefix)
     {
-        $targetTables = self::getTargetTables();
-        $tables = [];
+        $names = [];
+        foreach (self::getTargetTables() as $table) {
+            $names[] = sprintf("'%s'", db()->escape($prefix . $table));
+        }
 
         $rs = db()->select(
             'TABLE_NAME',
             'INFORMATION_SCHEMA.TABLES',
             [
                 sprintf(
-                    "TABLE_SCHEMA = '%s' AND TABLE_NAME LIKE '%s%%'",
+                    "TABLE_SCHEMA = '%s' AND TABLE_NAME IN (%s)",
                     db()->escape(db()->dbase),
-                    db()->escape($prefix)
+                    implode(',', $names)
                 ),
                 "AND TABLE_COLLATION != 'utf8mb4_general_ci'"
             ]
@@ -136,11 +103,9 @@ class convert2utf8mb4 {
             return null;
         }
 
+        $tables = [];
         while ($row = db()->getRow($rs)) {
-            $tableNameWithoutPrefix = str_replace($prefix, '', $row['TABLE_NAME']);
-            if (in_array($tableNameWithoutPrefix, $targetTables)) {
-                $tables[] = $row['TABLE_NAME'];
-            }
+            $tables[] = $row['TABLE_NAME'];
         }
 
         return $tables;
