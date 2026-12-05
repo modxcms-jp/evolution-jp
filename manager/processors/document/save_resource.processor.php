@@ -65,7 +65,7 @@ if (postedMode() === 'new') {
     }
 
     setDocPermissionsNew($newid);
-    updateParentStatus(validated('parent'));
+    markParentAsFolder(validated('parent'));
 
     if (evo()->config('use_udperms')) {
         evo()->manager->setWebDocsAsPrivate($newid);
@@ -89,21 +89,17 @@ if (postedMode() === 'new') {
 
 if (postedMode() === 'edit') {
     checkProtectedPage(validated('id'), validated('published'), validated('pub_date'), validated('unpub_date'));
-    validated('*isfolder', checkFolderStatus(validated('id')));
+    validated('*isfolder', isfolderFromChildren(validated('id')));
 
     $db_v = getExistsValues(validated('id'));
     include_once MODX_CORE_PATH . 'controls/resource_tree.class.php';
     $treeBefore = ResourceTree::nodeState((int)validated('id'));
     // set publishedon and publishedby
-    validated('*published', checkPublished($db_v));
-    validated('*unpub_date', checkUnpub_date($db_v));
-    validated('*publishedon', checkPublishedon($db_v['publishedon']));
-    validated('*publishedby', checkPublishedby($db_v));
-    validated('*pub_date', checkPub_date($db_v));
-    $len = strlen(evo()->conf_var('friendly_url_suffix'));
-    if (substr(validated('alias'), -$len) === evo()->conf_var('friendly_url_suffix')) {
-        validated('*alias', substr(validated('alias'), 0, -$len));
+    $publishFields = evo()->doc->publishFieldsForUpdate(validated(), $db_v);
+    foreach (['published', 'unpub_date', 'publishedon', 'publishedby', 'pub_date'] as $key) {
+        validated('*' . $key, $publishFields[$key]);
     }
+    validated('*alias', evo()->doc->stripFriendlyUrlSuffix(validated('alias')));
     // invoke OnBeforeDocFormSave event
     $param = [
         'mode' => 'upd',
@@ -136,10 +132,10 @@ if (postedMode() === 'edit') {
     }
 
     setDocPermissionsEdit(validated('id'));
-    updateParentStatus(validated('parent'));
+    markParentAsFolder(validated('parent'));
 
     if ($db_v['parent'] != 0) {
-        folder2doc($db_v['parent']);
+        unmarkEmptyFolder($db_v['parent']);
     }
 
     if (evo()->config('use_udperms') == 1) {
@@ -204,7 +200,7 @@ function renumberAliasAfterParentChange($param)
         && trim(post_strvar('alias')) === '';
 }
 
-// 親が変わったあとの別名の重複を確かめ直す（get_alias() の重複確認と同じ条件）
+// 親が変わったあとの別名の重複を確かめ直す（DocAPI::aliasForSave() の重複確認と同じ条件）
 // use_alias_path が無効なら重複の確認は親に依らないので、確かめ直さない
 function recheckAliasAfterParentChange($param, $parent)
 {
@@ -215,7 +211,13 @@ function recheckAliasAfterParentChange($param, $parent)
     if (evo()->config('allow_duplicate_alias')) {
         return;
     }
-    _check_duplicate_alias((int)validated('id'), $alias, (string)$parent);
+    $duplicateId = evo()->doc->findDuplicateAlias((int)validated('id'), $alias, (string)$parent);
+    if ($duplicateId) {
+        rejectSave([
+            'code' => 'duplicate_alias',
+            'message' => evo()->doc->duplicateAliasMessage($duplicateId, $alias),
+        ]);
+    }
 }
 
 // OnBeforeDocFormSave のプラグインが同じ保存の中で文書を作ると、事前に決めた ID がぶつかる
@@ -253,100 +255,16 @@ function get_tmplvars()
     return $tmplvars;
 }
 
-function get_alias($id, $alias, $parent, $pagetitle)
+// DocAPI::normalizeForSave() の理由（重複したエイリアス・不正な日付）で、保存の画面へ入力を戻す
+function rejectSave($reason)
 {
-    if ($alias) {
-        $alias = evo()->stripAlias($alias);
-    }
-    // friendly url alias checks
-    if (!evo()->config('friendly_urls')) {
-        return $alias;
-    }
-
-    if (!$parent) {
-        $parent = '0';
-    }
-    if ($alias && !evo()->config('allow_duplicate_alias')) {
-        return _check_duplicate_alias($id, $alias, $parent);
-    }
-
-    if ($alias || !evo()->config('automatic_alias')) {
-        return $alias;
-    }
-    $i = evo()->config('automatic_alias');
-    if ($i == 1) {
-        return evo()->manager->get_alias_from_title($id, $pagetitle);
-    }
-    if ($i == 2) {
-        return evo()->manager->get_alias_num_in_folder($id, $parent);
-    }
-    return $alias;
-}
-
-function _check_duplicate_alias($id, $alias, $parent)
-{
-    if (evo()->config('use_alias_path')) {
-        $docid = db()->getValue(
-            'id',
-            '[+prefix+]site_content',
-            sprintf(
-                "id!='%s' AND alias='%s' AND parent=%s LIMIT 1",
-                (int) $id,
-                db()->escape($alias),
-                (int) $parent
-            )
-        );
-        if ($docid < 1) {
-            $docid = db()->getValue(
-                'id',
-                '[+prefix+]site_content',
-                sprintf(
-                    "id='%s' AND alias='' AND parent='%s'",
-                    db()->escape($alias),
-                    (int) $parent
-                )
-            );
-        }
-    } else {
-        $rs = db()->select(
-            'id',
-            '[+prefix+]site_content',
-            sprintf(
-                "id!='%s' AND alias='%s' LIMIT 1",
-                (int) $id,
-                db()->escape($alias)
-            )
-        );
-        $docid = db()->getValue($rs);
-        if ($docid < 1) {
-            $docid = db()->getValue(
-                db()->select(
-                    'id',
-                    '[+prefix+]site_content',
-                    sprintf("id='%s' AND alias=''", db()->escape($alias))
-                )
-            );
-        }
-    }
-
-    if (!$docid) {
-        return $alias;
-    }
     evo()->manager->saveFormValues(postedScreen());
     $url = formReturnUrl();
-
-    // 戻った画面の選択欄の既定は直前の保存の選択（セッション）とは限らないので、close も含めて引き継ぐ
-    $url .= '&after_save=' . EvoFormFlow::postedAfterSave();
-
-    evo()->webAlertAndQuit(
-        sprintf(
-            lang('duplicate_alias_found'),
-            $docid,
-            $alias
-        ),
-        $url
-    );
-    return $alias;
+    if ($reason['code'] === 'duplicate_alias') {
+        // 戻った画面の選択欄の既定は直前の保存の選択（セッション）とは限らないので、close も含めて引き継ぐ
+        $url .= '&after_save=' . EvoFormFlow::postedAfterSave();
+    }
+    evo()->webAlertAndQuit($reason['message'], $url);
 }
 
 // 自分自身・子孫・存在しないリソースを親にしていないか
@@ -526,7 +444,7 @@ function getInputValues($id = 0, $mode = 'new')
     if ($mode === 'new') {
         $fields['createdon'] = request_time();
         $fields['createdby'] = evo()->getLoginUserID();
-        $fields['publishedon'] = checkPublishedon(0);
+        $fields['publishedon'] = evo()->doc->publishedonForSave(validated(), 0);
     } elseif ($mode === 'edit') {
         unset($fields['createdby']);
         unset($fields['createdon']);
@@ -557,98 +475,13 @@ function checkProtectedPage($id, $published, $pub_date, $unpub_date)
     exit;
 }
 
-function checkFolderStatus($id)
+function isfolderFromChildren($id)
 {
-    $isfolder = validated('isfolder');
-    // check to see document is a folder
-    $rs = db()->select('COUNT(id) AS count', '[+prefix+]site_content', "parent='{$id}'");
-    if ($rs) {
-        $row = db()->getRow($rs);
-        if ($row['count'] > 0) {
-            $isfolder = '1';
-        }
-    } else {
+    $isfolder = evo()->doc->isfolderForSave($id, validated('isfolder'));
+    if ($isfolder === false) {
         evo()->webAlertAndQuit("An error occured while attempting to find the document's children.");
     }
     return $isfolder;
-}
-
-// keep original publish state, if change is not permitted
-function getPublishPermission($field_name, $db_v)
-{
-    if (!evo()->hasPermission('publish_document')) {
-        return $db_v[$field_name];
-    }
-    return validated($field_name);
-}
-
-function checkPublished($db_v)
-{
-    return getPublishPermission('published', $db_v);
-}
-
-function checkPub_date($db_v)
-{
-    if (!evo()->hasPermission('publish_document')) {
-        return $db_v['pub_date'];
-    }
-    if (!evo()->config('auto_pub_date')) {
-        return validated('pub_date');
-    }
-    if (validated('pub_date')) {
-        return validated('pub_date');
-    }
-    if (!validated('published')) {
-        return 0;
-    }
-    return validated('publishedon');
-}
-
-function checkUnpub_date($db_v)
-{
-    return getPublishPermission('unpub_date', $db_v);
-}
-
-function checkPublishedon($timestamp)
-{
-    if (!evo()->hasPermission('publish_document')) {
-        return $timestamp;
-    }
-
-    if (validated('published') && validated('pub_date') && validated('pub_date') <= request_time()) {
-        return validated('pub_date');
-    }
-
-    if (0 < $timestamp && validated('published')) {
-        return $timestamp;
-    }
-
-    if (!validated('published')) {
-        return 0;
-    }
-
-    return request_time();
-}
-
-function checkPublishedby($db_v)
-{
-    if (!evo()->hasPermission('publish_document')) {
-        return $db_v['publishedby'];
-    }
-
-    if (validated('published') && validated('pub_date') && validated('pub_date') <= request_time()) {
-        return $db_v['publishedby'];
-    }
-
-    if (0 < $db_v['publishedon'] && validated('published')) {
-        return $db_v['publishedby'];
-    }
-
-    if (!validated('published')) {
-        return 0;
-    }
-
-    return evo()->getLoginUserID();
 }
 
 function getExistsValues($id)
@@ -673,18 +506,9 @@ function setDocPermissionsNew($newid)
 }
 
 // update parent folder status
-function updateParentStatus($parent)
+function markParentAsFolder($parent)
 {
-    if (!$parent) {
-        return;
-    }
-
-    $rs = db()->update(
-        'isfolder=1',
-        '[+prefix+]site_content',
-        sprintf("id='%s'", $parent)
-    );
-    if ($rs) {
+    if (evo()->doc->markAsFolder($parent)) {
         return;
     }
     evo()->webAlertAndQuit(
@@ -779,29 +603,12 @@ function setDocPermissionsEdit($id)
     evo()->webAlertAndQuit('An error occured while saving document groups.');
 }
 
-function folder2doc($parent)
+function unmarkEmptyFolder($parent)
 {
-    $rs = db()->select(
-        'COUNT(id) as total',
-        '[+prefix+]site_content',
-        "parent=" . $parent
-    );
-    if (!$rs) {
-        echo "An error occured while attempting to find the old parents' children.";
+    $error = evo()->doc->unmarkEmptyFolder($parent);
+    if ($error !== '') {
+        echo $error;
     }
-    $row = db()->getRow($rs);
-    if ($row['total']) {
-        return;
-    }
-    $rs = db()->update(
-        'isfolder = 0',
-        '[+prefix+]site_content',
-        sprintf("id='%s'", $parent)
-    );
-    if ($rs) {
-        return;
-    }
-    echo 'An error occured while attempting to change the old parent to a regular document.';
 }
 
 // 保存の画面の mode（new: 新規、edit: 更新）。それ以外は空文字
@@ -833,15 +640,18 @@ function validated($key = null, $default = null)
 
     if (!$form_v) {
         evo()->loadExtension('DocAPI');
-        $form_v = evo()->doc->setValue(
+        [$form_v, $reason] = evo()->doc->normalizeForSave(
             evo()->doc->initValue(
                 evo()->doc->fixTvNest(postv())
             ),
-            postedScreen()
+            postedMode()
         );
+        if ($reason) {
+            rejectSave($reason);
+        }
     }
 
-    if (strpos($key, '*') === 0) {
+    if ($key !== null && strpos($key, '*') === 0) {
         $form_v[substr($key, 1)] = $default;
         return;
     }

@@ -66,11 +66,6 @@ class DocAPI
                 );
             }
             // DocAPI は use_udperms に関係なくグループを書くので、印も関係なく計算する
-            // ManagerAPI は公開側・CLI からも呼ばれるので、無ければ読み込む
-            // （#1338 の PR-A（#1361）で manager() が自分で読み込むようになったら不要）
-            if (!evo()->manager) {
-                evo()->loadExtension('ManagerAPI');
-            }
             manager()->refreshDocumentPrivateFlags($id);
         }
         evo()->clearCache();
@@ -606,7 +601,7 @@ class DocAPI
                     break;
                 case 'pub_date':
                 case 'unpub_date':
-                    // 空は 0。解釈できない日付は元の入力を残し、setValue() で拒否させる
+                    // 空は 0。解釈できない日付は元の入力を残し、normalizeForSave() で拒否させる
                     $ts = evo()->parseDateInput($value);
                     $value = $ts === null ? $value : $ts;
                     break;
@@ -644,17 +639,37 @@ class DocAPI
     }
 
     /**
-     * @param array $form_v
-     * @param int $action 保存の画面の操作の番号（4: 新規、72: ウェブリンク、27: 更新）。呼び出し元が決める
+     * 保存する値を決める（通常の保存の整形。下書きの保存・採用と共通の入口）。
+     * 入力は initValue() を通したフォームの値。エイリアスの整形・自動の付与と重複の確かめ、richtext、
+     * 拡張子から contentType、ウェブリンクの本文と空の題名、末尾が / のエイリアスでフォルダにする、
+     * 日付の解釈と published（setPubStatus()）を行う。$mode が 'new' なら、続けて公開の権限・
+     * publishedon・publishedby・createdby・createdon も決める。'edit' は決めない（今の文書の値を使う項目は publishFieldsForUpdate()）。
+     * 公開の権限（$canPublish）と利用者の ID（$userId）は引数で渡す。null なら、ログイン中の利用者の値で補う
+     * （公開側から呼ぶときは、閲覧者でなく操作する利用者の値を渡す）。
+     * 止めずに [値, 理由] を返す（draftForAdoption() と同じく、理由を値と分けて返す形）。ただし理由は文字列でなく配列で、
+     * 問題が無ければ [] 、あれば ['code' => 'duplicate_alias' か 'invalid_date', 'message' => 警告の文]。差し戻しは呼び出し側で行う。
+     * 理由があるときの値は途中まで。DB は書かない。管理画面だけの関数は呼ばない（公開側からも呼べる）
+     *
+     * @param array $form_v initValue() を通した値
+     * @param string $mode 'new' か 'edit'
+     * @param bool|null $canPublish 公開の権限（publish_document）。null なら hasPermission() で補う
+     * @param int|null $userId 利用者の ID。null なら getLoginUserID() で補う
      */
-    public function setValue($form_v, $action = 0)
+    public function normalizeForSave($form_v, $mode, $canPublish = null, $userId = null)
     {
-        $form_v['alias'] = get_alias(
+        [$alias, $duplicateId] = $this->aliasForSave(
             array_get($form_v, 'id'),
             array_get($form_v, 'alias'),
             array_get($form_v, 'parent'),
             array_get($form_v, 'pagetitle')
         );
+        $form_v['alias'] = $alias;
+        if ($duplicateId) {
+            return [$form_v, [
+                'code' => 'duplicate_alias',
+                'message' => $this->duplicateAliasMessage($duplicateId, $alias),
+            ]];
+        }
         if ($form_v['type'] !== 'reference' && $form_v['contentType'] !== 'text/html') {
             $form_v['richtext'] = 0;
         }
@@ -697,36 +712,269 @@ class DocAPI
 
         foreach (['pub_date', 'unpub_date'] as $dateField) {
             $timestamp = evo()->parseDateInput(array_get($form_v, $dateField, ''));
-            // 解釈できない日付と 1970 年より前の日付は、DB に渡さず編集画面へ戻す
+            // 解釈できない日付と 1970 年より前の日付は、DB に渡さず差し戻す
             if ($timestamp === null || $timestamp < 0) {
-                evo()->manager->saveFormValues($action);
-                evo()->webAlertAndQuit(
-                    lang('mgrlog_dateinvalid'),
-                    evo()->manager->formReturnUrl($action, array_get($form_v, 'id'), array_get($form_v, 'template'))
-                );
-                exit;
+                return [$form_v, ['code' => 'invalid_date', 'message' => lang('mgrlog_dateinvalid')]];
             }
             $form_v[$dateField] = $timestamp;
         }
         // 公開日・公開終了日による published の決め方は setPubStatus() に一本化している
         $form_v = $this->setPubStatus($form_v);
 
-        // deny publishing if not permitted
-        if ($action === 27) {
-            return $form_v;
+        if ($mode !== 'new') {
+            return [$form_v, []];
         }
 
-        if (!evo()->hasPermission('publish_document')) {
+        $canPublish = $canPublish ?? evo()->hasPermission('publish_document');
+        $userId = $userId ?? evo()->getLoginUserID();
+        if (!$canPublish) {
             $form_v['pub_date'] = 0;
             $form_v['unpub_date'] = 0;
             $form_v['published'] = 0;
         }
         $form_v['publishedon'] = $form_v['published'] ? request_time() : 0;
-        $form_v['publishedby'] = $form_v['published'] ? evo()->getLoginUserID() : 0;
+        $form_v['publishedby'] = $form_v['published'] ? $userId : 0;
 
-        $form_v['createdby'] = evo()->getLoginUserID();
+        $form_v['createdby'] = $userId;
         $form_v['createdon'] = request_time();
-        return $form_v;
+        return [$form_v, []];
+    }
+
+    /**
+     * エイリアスを保存する形にする（整形・自動の付与）。重複は、見つかった文書の ID を返すだけで、止めない。
+     * friendly_urls が無効なら整形だけ。automatic_alias が 1 なら題名から、2 ならフォルダ内の連番を付ける。
+     * 返り値は [エイリアス, 重複した文書の ID（無ければ 0）]
+     */
+    public function aliasForSave($id, $alias, $parent, $pagetitle)
+    {
+        if ($alias) {
+            $alias = evo()->stripAlias($alias);
+        }
+        if (!evo()->config('friendly_urls')) {
+            return [$alias, 0];
+        }
+
+        if (!$parent) {
+            $parent = '0';
+        }
+        if ($alias && !evo()->config('allow_duplicate_alias')) {
+            return [$alias, $this->findDuplicateAlias($id, $alias, $parent)];
+        }
+
+        if ($alias || !evo()->config('automatic_alias')) {
+            return [$alias, 0];
+        }
+        $i = evo()->config('automatic_alias');
+        if ($i == 1) {
+            return [manager()->get_alias_from_title($id, $pagetitle), 0];
+        }
+        if ($i == 2) {
+            return [manager()->get_alias_num_in_folder($id, $parent), 0];
+        }
+        return [$alias, 0];
+    }
+
+    /**
+     * 同じエイリアスの別の文書の ID を返す（無ければ 0）。use_alias_path が有効なら同じ親の中、無効なら全体で探す。
+     * ID がこのエイリアスと同じで、エイリアスが空の文書も重複とみなす。
+     * allow_duplicate_alias の設定はここでは見ない（呼ぶ側で確かめる）
+     */
+    public function findDuplicateAlias($id, $alias, $parent)
+    {
+        if (evo()->config('use_alias_path')) {
+            $docid = db()->getValue(
+                'id',
+                '[+prefix+]site_content',
+                sprintf(
+                    "id!='%s' AND alias='%s' AND parent=%s LIMIT 1",
+                    (int) $id,
+                    db()->escape($alias),
+                    (int) $parent
+                )
+            );
+            if ($docid < 1) {
+                $docid = db()->getValue(
+                    'id',
+                    '[+prefix+]site_content',
+                    sprintf(
+                        "id='%s' AND alias='' AND parent='%s'",
+                        db()->escape($alias),
+                        (int) $parent
+                    )
+                );
+            }
+            return (int)$docid;
+        }
+        $rs = db()->select(
+            'id',
+            '[+prefix+]site_content',
+            sprintf(
+                "id!='%s' AND alias='%s' LIMIT 1",
+                (int) $id,
+                db()->escape($alias)
+            )
+        );
+        $docid = db()->getValue($rs);
+        if ($docid < 1) {
+            $docid = db()->getValue(
+                db()->select(
+                    'id',
+                    '[+prefix+]site_content',
+                    sprintf("id='%s' AND alias=''", db()->escape($alias))
+                )
+            );
+        }
+        return (int)$docid;
+    }
+
+    // エイリアスの重複の警告の文（findDuplicateAlias() が見つけた文書の ID と、重複したエイリアス）
+    public function duplicateAliasMessage($docid, $alias)
+    {
+        return sprintf(lang('duplicate_alias_found'), $docid, $alias);
+    }
+
+    /**
+     * 更新の保存で、公開の権限と今の文書の値から決める項目（published・unpub_date・publishedon・publishedby・pub_date）を返す。
+     * 公開の権限が無い利用者は、今の値のまま。$f は normalizeForSave() の値、$existing は今の文書の行。
+     * 項目は順に決め、あとの項目は先に決めた値を使う。
+     * $canPublish・$userId は引数で渡す。null なら hasPermission('publish_document')・getLoginUserID() で補う
+     */
+    public function publishFieldsForUpdate($f, $existing, $canPublish = null, $userId = null)
+    {
+        $canPublish = $canPublish ?? evo()->hasPermission('publish_document');
+        $userId = $userId ?? evo()->getLoginUserID();
+        $f['published'] = $canPublish ? $f['published'] : $existing['published'];
+        $f['unpub_date'] = $canPublish ? $f['unpub_date'] : $existing['unpub_date'];
+        $f['publishedon'] = $this->publishedonForSave($f, $existing['publishedon'], $canPublish);
+        $f['publishedby'] = $this->publishedbyForSave($f, $existing, $canPublish, $userId);
+        $f['pub_date'] = $this->pubDateForSave($f, $existing, $canPublish);
+        return $f;
+    }
+
+    /**
+     * 保存する publishedon。公開の権限が無ければ $timestamp（今の値）のまま。過去の公開日があればその日、
+     * 公開のままなら今の値、非公開なら 0、新たに公開するなら今の時刻。$canPublish が null なら hasPermission() で補う
+     */
+    public function publishedonForSave($f, $timestamp, $canPublish = null)
+    {
+        $canPublish = $canPublish ?? evo()->hasPermission('publish_document');
+        if (!$canPublish) {
+            return $timestamp;
+        }
+
+        if ($f['published'] && $f['pub_date'] && $f['pub_date'] <= request_time()) {
+            return $f['pub_date'];
+        }
+
+        if (0 < $timestamp && $f['published']) {
+            return $timestamp;
+        }
+
+        if (!$f['published']) {
+            return 0;
+        }
+
+        return request_time();
+    }
+
+    private function publishedbyForSave($f, $existing, $canPublish, $userId)
+    {
+        if (!$canPublish) {
+            return $existing['publishedby'];
+        }
+
+        if ($f['published'] && $f['pub_date'] && $f['pub_date'] <= request_time()) {
+            return $existing['publishedby'];
+        }
+
+        if (0 < $existing['publishedon'] && $f['published']) {
+            return $existing['publishedby'];
+        }
+
+        if (!$f['published']) {
+            return 0;
+        }
+
+        return $userId;
+    }
+
+    private function pubDateForSave($f, $existing, $canPublish)
+    {
+        if (!$canPublish) {
+            return $existing['pub_date'];
+        }
+        if (!evo()->config('auto_pub_date')) {
+            return $f['pub_date'];
+        }
+        if ($f['pub_date']) {
+            return $f['pub_date'];
+        }
+        if (!$f['published']) {
+            return 0;
+        }
+        return $f['publishedon'];
+    }
+
+    // 更新の保存で、エイリアスの末尾の friendly_url_suffix を外す（重複の確かめのあとに行う）
+    public function stripFriendlyUrlSuffix($alias)
+    {
+        $suffix = evo()->conf_var('friendly_url_suffix');
+        $len = strlen($suffix);
+        if (substr($alias, -$len) === $suffix) {
+            return substr($alias, 0, -$len);
+        }
+        return $alias;
+    }
+
+    /**
+     * 文書の isfolder を決める。子が 1 つでもあれば '1'、なければ $isfolder のまま。
+     * 子を数えられなかったとき（クエリの失敗）は false を返す
+     */
+    public function isfolderForSave($id, $isfolder)
+    {
+        $rs = db()->select('COUNT(id) AS count', '[+prefix+]site_content', where('parent', '=', (int)$id));
+        if (!$rs) {
+            return false;
+        }
+        $row = db()->getRow($rs);
+        return $row['count'] > 0 ? '1' : $isfolder;
+    }
+
+    // 親を isfolder=1 にする（親が無ければ何もしない）。更新に失敗したら false
+    public function markAsFolder($parent)
+    {
+        $parent = (int)$parent;
+        if (!$parent) {
+            return true;
+        }
+        return (bool)db()->update(
+            'isfolder=1',
+            '[+prefix+]site_content',
+            where('id', '=', $parent)
+        );
+    }
+
+    /**
+     * 子が無くなった前の親を isfolder=0 にする。子が残っていれば何もしない。
+     * 失敗したときは理由の文、成功したか何もしなかったときは空文字を返す
+     */
+    public function unmarkEmptyFolder($parent)
+    {
+        $parent = (int)$parent;
+        $rs = db()->select('COUNT(id) as total', '[+prefix+]site_content', where('parent', '=', $parent));
+        if (!$rs) {
+            return "An error occured while attempting to find the old parents' children.";
+        }
+        $row = db()->getRow($rs);
+        if ($row['total']) {
+            return '';
+        }
+        $rs = db()->update(
+            'isfolder = 0',
+            '[+prefix+]site_content',
+            where('id', '=', $parent)
+        );
+        return $rs ? '' : 'An error occured while attempting to change the old parent to a regular document.';
     }
 
     public function getNewDocID()
