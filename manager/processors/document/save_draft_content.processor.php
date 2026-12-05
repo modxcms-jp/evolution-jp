@@ -60,7 +60,7 @@ if ($reason) {
     manager()->saveFormValues(131);
     evo()->webAlertAndQuit(
         $reason['message'],
-        manager()->formReturnUrl(131, $id, $doc['template'])
+        manager()->formReturnUrl(131, $id)
     );
     exit;
 }
