@@ -28,6 +28,7 @@ evo()->loadExtension('DocAPI');
 $id = validated('id');
 
 checkDocPermission(validated('id'));
+checkFieldLengths();
 
 checkParent();
 checkAllowedParents(validated('id'));
@@ -347,6 +348,26 @@ function _check_duplicate_alias($id, $alias, $parent)
         $url
     );
     return $alias;
+}
+
+// 列の長さを超える入力は、DB に渡さず（500 にせず）入力を残して編集画面へ戻す
+function checkFieldLengths()
+{
+    $limits = [
+        'pagetitle' => ['resource_title', 255],
+        'longtitle' => ['long_title', 255],
+        'description' => ['resource_description', 255],
+        'menutitle' => ['resource_opt_menu_title', 255],
+        'link_attributes' => ['link_attributes', 255],
+        'alias' => ['resource_alias', 245],
+    ];
+    foreach ($limits as $field => [$labelKey, $max]) {
+        if (mb_strlen((string)validated($field), 'UTF-8') <= $max) {
+            continue;
+        }
+        evo()->manager->saveFormValues(postedScreen());
+        evo()->webAlertAndQuit(sprintf(lang('field_too_long'), lang($labelKey), $max), formReturnUrl());
+    }
 }
 
 // 自分自身・子孫・存在しないリソースを親にしていないか
