@@ -517,7 +517,7 @@
         return resolved.href;
     }
 
-    // refresh=reload の読み直し。url が無ければ今のページ。未保存の確認は出さない（保存の応答を受けた読み直し）
+    // refresh=reload の読み直し。url が無ければ今のページ。keepDirty が偽なら未保存の印を消して確認なしで読み直す（保存した画面の応答を受けたとき）。真なら印を残し、入力中なら beforeunload の確認が出る（モーダルの保存、応答が届く前に移った別の画面）
     function reloadWhole(url, keepDirty) {
         stopWork();
         if (!keepDirty) {
@@ -1020,7 +1020,7 @@
                 window.location.href = 'index.php';
             }
             if (target === 'reload') {
-                reloadWhole();
+                reloadWhole(undefined, true);
             }
         }
     };
