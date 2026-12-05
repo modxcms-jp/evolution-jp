@@ -136,7 +136,7 @@ class DocumentParser
     // 中のタグを解析せずに差し込んだ値（insertedValue()）。「タグ|値のハッシュ」=> ['label' => 警告に出す名前,
     // 'tags' => 値に書かれているタグ]
     private $insertedValues = [];
-    // タグ => そのタグに差し込んだ値（$insertedValues のキーの並び）
+    // タグ => そのタグに今差し込んでいる値（$insertedValues のキー。タグの値が入れ替わると、前の値の分は外す）
     private $insertedKeys = [];
     public $chunkieCache;
     public $template_path;
@@ -2601,12 +2601,14 @@ class DocumentParser
      * 中のタグを解析せずに差し込む値 $value を、タグ $tag（`[*content*]` などタグの全体）の値として控えて返す。
      * 差し込んだ値の中のタグは、あとの周回（parseDocumentSource() などの繰り返し）で読まれるので、展開の途中かどうかを
      * 呼び出しの入れ子（withExpansion()）では見られない。代わりに、控えた値に書かれているタグを、その値の展開の続きとして扱う。
-     * 前に差し込んだのと同じ値で、その値の続きをたどると同じタグに戻るなら循環なので、警告を残して空を返す（その箇所は空になる）
+     * 最後に差し込んだのと同じ値で、その値の続きをたどると同じタグに戻るなら循環なので、警告を残して空を返す（その箇所は空になる）。
+     * 同じタグに前と違う値を差し込んだら、前の値の控えは外す（今の値の続きだけをたどる）
      */
     private function insertedValue($tag, $value)
     {
         $value = (string) $value;
         if (!preg_match('/\[[*(\[!+]|\{\{/', $value)) {
+            $this->forgetInsertedValues($tag);
             return $value;
         }
         // 値がタグそのもの（あとの周回で読み直すように、自分の呼び出しだけを返すスニペットなど）なら、何も差し込まれないので数えない
@@ -2615,12 +2617,13 @@ class DocumentParser
         }
 
         $key = "{$tag}|" . md5($value);
+        $this->forgetInsertedValues($tag, $key);
         if (!isset($this->insertedValues[$key])) {
             $this->insertedValues[$key] = [
                 'label' => mb_strimwidth($tag, 0, 80, '…', 'UTF-8'),
                 'tags' => $this->parsableTags($value),
             ];
-            $this->insertedKeys[$tag][] = $key;
+            $this->insertedKeys[$tag] = $key;
             return $value;
         }
 
@@ -2633,6 +2636,16 @@ class DocumentParser
         return '';
     }
 
+    // タグ $tag の控えのうち、$keepKey 以外を外す
+    private function forgetInsertedValues($tag, $keepKey = null)
+    {
+        $oldKey = $this->insertedKeys[$tag] ?? null;
+        if ($oldKey === null || $oldKey === $keepKey) {
+            return;
+        }
+        unset($this->insertedValues[$oldKey], $this->insertedKeys[$tag]);
+    }
+
     // 控えた値 $key から、書かれているタグの値をたどって、タグ $tag に戻るまでの道（キー => 警告に出す名前）。戻らなければ null
     private function insertedTrailTo($tag, $key, array &$visited)
     {
@@ -2642,14 +2655,13 @@ class DocumentParser
             if ($child === $tag) {
                 return $trail;
             }
-            foreach ($this->insertedKeys[$child] ?? [] as $childKey) {
-                if (isset($visited[$childKey])) {
-                    continue;
-                }
-                $rest = $this->insertedTrailTo($tag, $childKey, $visited);
-                if ($rest !== null) {
-                    return $trail + $rest;
-                }
+            $childKey = $this->insertedKeys[$child] ?? null;
+            if ($childKey === null || isset($visited[$childKey])) {
+                continue;
+            }
+            $rest = $this->insertedTrailTo($tag, $childKey, $visited);
+            if ($rest !== null) {
+                return $trail + $rest;
             }
         }
         return null;
