@@ -332,9 +332,6 @@ function getUDGroups($id)
 
 function mergeDraft($content, $draft)
 {
-    if (!hasPermission('publish_document')) {
-        $draft['published'] = '0';
-    }
     foreach ($content as $k => $v) {
         if (!is_array($v)) {
             continue;

@@ -206,50 +206,93 @@ class DocAPI
     }
 
     /**
-     * 下書きを文書へ採用するときの値を決める（今すぐ採用・予約の受け付け・予約の時刻の採用の共通の規則）。
-     * 今の文書の公開の状態を起点に、リソースの保存と同じ規則（setPubStatus()）で published と日付を決める。
-     * $canPublish が偽（公開の権限が無い）なら、published・pub_date・unpub_date を今の値のままにする。
-     * 設定で使っているページに許さない状態なら、その理由の文も返す（protectedPubError()。無ければ空文字）。
-     * 下書きが空なら、日付を 0 で上書きしないよう規則をかけず、published だけ今の値を返す。
-     * 返り値は [採用する値, 理由]。警告と差し戻し・ログは呼び出し側で行う
+     * 下書きに入れる値を決める（下書きの保存と採用の共通の規則）。
+     * $doc は今の文書の行（type を読む）、$fields は下書きの値。REVISION::DRAFT_FIELDS の項目（前後の空白を除く。
+     * 配列は捨てる）と、TV（tv<数字>・tv<数字>_prefix）のキーだけを残す。ほかの項目（エイリアス・親・テンプレートなど）は
+     * 下書きで変えられないので捨てる。種類は下書きでなく今の文書の行から取る。
+     * 題名が空なら、ウェブリンクは untitled_weblink、ほかは untitled_resource にする。
+     * ウェブリンクの本文は referenceContentForSave() で保存の形にする。列の長さを超えた項目があれば理由を返す（tooLongReason()）。
+     * 止めずに [値, 理由] を返す（理由は normalizeForSave() と同じ配列の形。無ければ [] ）。
+     * DB は書かない（読むのは、ウェブリンクの本文の URL から文書の ID を引くときだけ）。
+     * 管理画面だけの関数は呼ばない（予約の採用は公開側で動く）
      */
-    public function draftForAdoption($docid, $draft, $canPublish = true)
+    public function draftFieldsForSave($doc, $fields)
     {
-        $current = db()->getRow(
-            db()->select('published,pub_date,unpub_date', '[+prefix+]site_content', where('id', '=', (int)$docid))
-        ) ?: [];
-        $published = (int)array_get($current, 'published', 0);
+        evo()->loadExtension('REVISION');
+        $values = [];
+        foreach ($fields as $key => $value) {
+            $key = (string)$key;
+            if (in_array($key, REVISION::DRAFT_FIELDS, true)) {
+                if (!is_array($value)) {
+                    $values[$key] = trim((string)$value);
+                }
+            } elseif (preg_match('/^tv[0-9]+(_prefix)?$/', $key)) {
+                $values[$key] = $value;
+            }
+        }
+
+        $isReference = array_get($doc, 'type') === 'reference';
+        if (isset($values['pagetitle']) && $values['pagetitle'] === '') {
+            $values['pagetitle'] = lang($isReference ? 'untitled_weblink' : 'untitled_resource');
+        }
+        if ($isReference && isset($values['content'])) {
+            $values['content'] = $this->referenceContentForSave($values['content']);
+        }
+
+        return [$values, $this->tooLongReason($values)];
+    }
+
+    /**
+     * 下書きを文書へ採用するときの値を決める（今すぐ採用・予約の受け付け・予約の時刻の採用の共通の規則）。
+     * 今の文書の行を読み、draftFieldsForSave() で中身の項目だけにする。下書きが空なら [[], []]。
+     * 文書の行が無ければ理由 doc_missing を返す。
+     * 返り値は [採用する値, 理由]（理由は normalizeForSave() と同じ配列の形。無ければ []）。
+     * 警告と差し戻し・ログは呼び出し側で行う
+     */
+    public function draftForAdoption($docid, $draft)
+    {
+        $doc = db()->getRow(
+            db()->select('type,template', '[+prefix+]site_content', where('id', '=', (int)$docid))
+        );
+        if (!$doc) {
+            return [[], ['code' => 'doc_missing', 'message' => lang('error_no_results')]];
+        }
         if (!$draft) {
-            return [['published' => $published], ''];
+            return [[], []];
         }
-        $draft['published'] = $published;
-        if ($canPublish) {
-            $draft = $this->setPubStatus($draft);
-        } else {
-            $draft['pub_date'] = (int)array_get($current, 'pub_date', 0);
-            $draft['unpub_date'] = (int)array_get($current, 'unpub_date', 0);
-        }
-        return [
-            $draft,
-            $this->protectedPubError($docid, $draft['published'], $draft['pub_date'], $draft['unpub_date'])
-        ];
+        return $this->draftFieldsForSave($doc, $draft);
     }
 
     /**
      * 下書きを文書へ採用する（今すぐ採用・予約の時刻の採用の共通の入口）。
+     * 書くのは、文書の中身の項目（REVISION::DRAFT_FIELDS）と、呼び出し側が足した editedby、TV だけ。
      * 文書の項目は update() で、TV は下書きの tv<ID> の値を通常の保存と同じ規則（tmplvarValueForSave()）で保存する。
+     * TV は、文書の今のテンプレートにあるものだけを書く（無い TV の値は捨てる）。
      * $draft は draftForAdoption() の返り値。
      * $evaluateEvalDefault が偽なら、既定値が @@EVAL の TV は既定値を評価しない（予約の反映は公開側で動くため。
      * 既定値と同じ値は、下書きを保存するとき limitDraftTmplvars() が空にしてある）
      */
     public function updateFromDraft($draft, $docid, $evaluateEvalDefault = true)
     {
-        $rs = $this->update($draft, $docid);
+        evo()->loadExtension('REVISION');
+        $fields = [];
+        foreach (REVISION::DRAFT_FIELDS as $key) {
+            if (array_key_exists($key, $draft)) {
+                $fields[$key] = $draft[$key];
+            }
+        }
+        if (!empty($draft['editedby'])) {
+            $fields['editedby'] = (int)$draft['editedby'];
+        }
+        $rs = $this->update($fields, $docid);
         if ($rs === false) {
             return false;
         }
+        $template = (int)db()->getValue(
+            db()->select('template', '[+prefix+]site_content', where('id', '=', (int)$docid))
+        );
         $tmplvars = [];
-        foreach ($this->templateTmplvars($draft['template'] ?? 0, false) as $row) {
+        foreach ($this->templateTmplvars($template, false) as $row) {
             $key = 'tv' . $row['id'];
             if (array_key_exists($key, $draft)) {
                 $tmplvars[$row['id']] = $this->tmplvarValueForSave($row, $draft[$key], $evaluateEvalDefault);
