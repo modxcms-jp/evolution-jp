@@ -487,8 +487,33 @@ main は次の版（1.4）の開発に使う。公開した版の修正版は、
 - リリースの前に、そのマイルストーンの開いた Issue・PR を見る。残っていれば、入れるのを待つか、マイルストーンを外して次へ回すかを決める
 - リリースのあとは、マイルストーンを閉じずに期日を次の予定日へ動かす（「リリース後の対応」の 4）。閉じるのは、その系列の保守を終えるとき（例: 1.4 の公開で `1.3.x` の保守を終えたとき）だけ
 - 長い計画のまとまり（例: ルーティング計画 #2060）は、親の Issue の sub-issue にし、順は依存（blocked by）で表す。依存先が閉じれば、止まっている扱いは自動で外れる
-- 状態のラベルは使わない。進行中かどうかと次に着手する候補の判定は、exec-plan-runner スキルの `/next-task` を正本とする
+- 状態のラベルは使わない。進行中かどうかは Project 7「evolution-jp 開発」の Status（下の「Project の Status」）を正本とし、次に着手する候補の条件は exec-plan-runner スキルの `/next-task` を正本とする
 - 非公開で扱うセキュリティ修正は公開の Issue やマイルストーンに載せない（先に直す決まりは `AGENTS.md` の判断優先順位、進め方は下の「セキュリティ修正のリリース」）
+
+### Project の Status
+
+Project 7「evolution-jp 開発」（org `modxcms-jp`）の Status は、Issue の進み具合を表す。Issue は、作ったときに Project の自動化（Auto-add to project）で Project に入る。
+
+- 未対応: 着手すると決めていない（既定）
+- 対応中: 着手すると決めた。決めた時点で付け、PR の前の実装・検証の間も付けておく。PR を Issue に紐づけたときも、Project の自動化で付く
+- 完了: Issue を閉じたときに、Project の自動化で付く
+
+途中でやめて手を離すときは、未対応に戻す。止まって人に返すだけのときは、対応中のままにする。
+
+Status は `gh project item-edit` で変える。ID は引いて使う。
+
+```bash
+project_id=$(gh project view 7 --owner modxcms-jp --format json --jq .id)
+# Status の欄の ID と、選択肢（未対応・対応中・完了）の ID
+gh project field-list 7 --owner modxcms-jp --format json \
+  --jq '.fields[] | select(.name == "Status") | {id, options}'
+# Issue の項目 ID
+gh api graphql -f query='{repository(owner:"modxcms-jp",name:"evolution-jp"){issue(number:<番号>){projectItems(first:10){nodes{id project{number}}}}}}' \
+  --jq '.data.repository.issue.projectItems.nodes[] | select(.project.number == 7) | .id'
+gh project item-edit --id <項目ID> --project-id "$project_id" --field-id <Status の欄の ID> --single-select-option-id <選択肢の ID>
+```
+
+対応中の Issue の番号は、`gh project item-list 7 --owner modxcms-jp --format json --limit 200 --query 'status:対応中' --jq '[.items[].content.number]'` で一度に取れる。
 
 ## セキュリティ修正のリリース
 

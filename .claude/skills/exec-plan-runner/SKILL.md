@@ -46,7 +46,7 @@ description: GitHub の Issue から次のタスクを選び（`/next-task`）�
 
 ## 作業場所
 
-Issue ごとに、メインが次の順でワークツリーを用意する。既にあるブランチは後から Issue に紐づけられないので、`gh issue develop` を必ず最初に行う。
+Issue ごとに、メインが次の順でワークツリーを用意する。最初に、Project の Status を「対応中」にする（手順は `assets/docs/release-process.md` の「Project の Status」。すでに「対応中」なら何もしない）。`/run-plan` では、ExecPlan の Artifacts and Notes に挙がった対象の Issue すべてを「対応中」にする（`gh issue develop` で紐づけるのは先頭の 1 件だけのため）。次に、既にあるブランチは後から Issue に紐づけられないので、`gh issue develop` をブランチを作るより前に行う。
 
 ```bash
 gh issue develop <番号> -R modxcms-jp/evolution-jp --name <種別>/<番号>-<短い名前> --base main
@@ -147,6 +147,8 @@ Codex のレビューは、PR を開いたときと「@codex review」のコメ�
 - ログイン不要で外部から狙える深刻な非公開アドバイザリと重なると分かった
 - 許可確認が出て、先に進めない
 
+止まったときの Project の Status は「対応中」のまま残す（本人が続きを決める）。本人がやめると決めたときだけ「未対応」に戻す。止まる理由に「Status が対応中」は含めない（紐づくブランチ・PR の確認は、重複作業を防ぐためのもの）。
+
 止まったら、次の 4 つを 1 か所にまとめて人に返す。
 
 ```text
@@ -197,7 +199,7 @@ GitHub の開いた Issue から、次に着手する候補を出す。候補の
    - 自分以外の担当者がいない
 3. 残りを、マイルストーンの期日の早い順に並べる。期日の無いマイルストーンはその後、マイルストーンの無い Issue（時期の決まっていないもの）は最後にする。同じマイルストーンの中の順は決めない。
 4. 並べた順に 1 件ずつ次を確かめ、当てはまるものを候補にする。3〜4 件そろったら打ち切る。
-   - 進行中でない: 紐づくブランチ（`gh issue develop --list <番号>`）が無く、開いた PR の本文（`gh pr list --state open --json number,body` を 1 回だけ取る）に `#<番号>` が無い（`Refs` は GitHub の紐づけにならないので、本文で探す）
+   - 進行中でない: Project の Status が「対応中」でない（`gh project item-list 7 --owner modxcms-jp --format json --limit 200 --query 'status:対応中' --jq '[.items[].content.number]'` を 1 回だけ取り、その番号に含まれない。対応中の項目だけを取るので、項目が増えても漏れない。`assets/docs/release-process.md` の「Project の Status」を参照）。加えて、開いた PR の本文（`gh pr list --state open --json number,body` を 1 回だけ取る）に `#<番号>` が無い（Status の付け忘れの保険。`Refs` は GitHub の紐づけにならないので、本文で探す）
    - 止まっていない: コメントに `止まっている理由:` で始まる行が無い（依存先が Issue でない理由で止まっているときは、Issue のコメントにこの書き出しで理由を書き、止まる理由が無くなったらそのコメントを消す）
 5. 候補を選択肢で示し、選んでもらう。各候補には、マイルストーン、ExecPlan の有無（Issue のコメントか `.agent/plans/` にあるか）、無ければ作るべきかの見立て（`.claude/skills/exec-plan/SKILL.md` の「Issue との関係」の判断の材料による）を添える。この時点ではファイルも GitHub も書き換えない。
 6. `--run` が無ければ、選ばれた Issue と次に実行するコマンドを示して止まる。
@@ -220,7 +222,7 @@ ExecPlan の無い Issue を 1 件直す。
 ExecPlan をマイルストーンごとに進める。
 
 1. ExecPlan を読み、Progress の最初の未完了のマイルストーンを特定する。対象の Issue は、ExecPlan の Artifacts and Notes に挙がった Issue のすべてとする（無ければ止まる）。事前確認は、対象の Issue すべてに対して行う。
-2. ExecPlan の Artifacts and Notes にブランチ（と PR）が記録されていれば、それとそのワークツリーを使う（ワークツリーが無ければ、そのブランチで `git worktree add` する）。`/next-task --run` で作った ExecPlan は、この形でブランチが記録されている。記録が無ければ、「作業場所」の手順で新しく用意する。`gh issue develop` で紐づけるのは、対象の Issue のうち先頭に書かれたもの 1 件にする。
+2. ExecPlan の Artifacts and Notes にブランチ（と PR）が記録されていれば、それとそのワークツリーを使う（ワークツリーが無ければ、そのブランチで `git worktree add` する）。`/next-task --run` で作った ExecPlan は、この形でブランチが記録されている。記録があるときも、対象の Issue すべての Status を「対応中」にそろえる（計画を作ったあとで対象に足した Issue があるため。手順は「作業場所」と同じ）。記録が無ければ、「作業場所」の手順で新しく用意する。`gh issue develop` で紐づけるのは、対象の Issue のうち先頭に書かれたもの 1 件にする。
 3. マイルストーンごとに「1 件ごとの繰り返し」を行う。worker に渡す書き込み範囲は、そのマイルストーンの Plan of Work と Concrete Steps に挙がったファイルにする（ExecPlan の記録はメインが行う）。
 4. マイルストーンが終わるたびに同じ PR へ push し、次のマイルストーンへ進む。ExecPlan が段階ごとの PR の分け方を決めているときは、「1 件ごとの繰り返し」の手順 9 のとおり段階ごとに PR を分け、前の PR のマージを人に任せて止まる（マージ後に `/run-plan` を呼び直すと、次の段階から続ける）。本人に続けるよう頼まれていて止まれないときは、前の段階のブランチから次の段階のブランチを作って検証と自己レビューまで進め、push して、前の段階のブランチを base にした PR を作ってよい（手元のコミットだけで残すと、進み具合が PR の一覧から見えない）。作ったブランチと PR は ExecPlan の Artifacts and Notes に記録する。積んだ PR は base が main でないので、main との衝突が CI にも mergeable にも出ない。PR を作る前と、前の段階の PR をマージする前に、`git merge-tree --write-tree <段階のブランチ> origin/main` で main との衝突を確かめ、衝突したら前の段階のブランチに `origin/main` を取り込んでから次の段階に取り込んで解く。前の PR がマージされたら、次の PR の base を main（次の版のまとめ用ブランチに向けた ExecPlan では `develop/<版>`）に切り替える。切り替える前にそのブランチへ `origin/main`（同じく `origin/develop/<版>`）を取り込み、その段階で消した・移したファイルに main 側で入った変更が、新しい実装にも要るかを確かめる。
    - 画面の使い勝手が変わる段階では、PR を出したら、本人が触れるお試し環境を渡して、マージの前に使ってもらう。計画の段階では出なかった問題（決めた動きが実際には使いにくい など）が、上の段階を積む前に見つかる。環境は作業ツリーとは別の場所に、その段階のブランチを `git archive` で取り出し（`compose.yml` と `manager/docker/` は写す）、`EVO_BIND_IP=127.0.0.1` で立てる（Windows 側のブラウザから開けるように）。立て方は `.claude/skills/adaptive-validation-runner/references/environment.md` に従い、片付けは本人に聞いてから行う。
