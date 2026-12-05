@@ -15,13 +15,16 @@
 - [x] (2026-12-06) 本人の決定（2026-12-05）に合わせて、この計画を書き直した
 - [x] (2026-12-06) 書き直しのあとの本人の答え 5 点（古い下書きをログで知らせる・#2085 は 1.3 だけの直しで進める・リンク属性を下書きに残す・ごみ箱の文書の予約は失敗にする・失敗をリソースツリーにも出す）を反映した
 - [x] (2026-12-06) M3: 最初の M3 から、生かす部分だけを積み直した（5fece5099・93feac420）。自己レビューの低 1 と #2082 の main 側を 9c79de440 で足した。記録用スクリプト（M2 の 188 手順にケース 13・14 を足した 231 手順）で main と突き合わせ、違いは #2082 による 5 手順だけ（PHP 8.4・7.4）
-- [ ] M4: 下書きの中身を中身の項目だけにする（保存・読み込み・今すぐ採用・予約の採用）
+- [x] (2026-12-06) M4: 下書きの中身を中身の項目だけにした（8ad17cd4f・871d9a01f・2dda1e9cf）。自己レビューの中 1（長い題名で差し戻した画面の管理操作ログが SQL のエラーになる）を be23980c5 で、低 1・2・3・6 を 259bb3c8f で直した。PHP 8.4・7.4 で検証し、通常の保存の 231 手順で main との違いは #2082・#2084 だけ
 - [ ] M5: 下書きの画面から、中身でない欄を外す（ManagerManager の必須の確かめの直しを含む）
 - [ ] M6: 予約の採用の失敗の状態（先に印を付けてから採用する・理由を予定の一覧と下書きの画面に出す・リソースツリーにアイコンを出す・予約し直しで消す）
 - [ ] M7: アップグレードの知らせ（中身以外の変更を持つ古い下書きをログに残すマイグレーション）と資料（`deprecations.md`・`method-index.md`・`drafts.md`）
 - [ ] M8: Docker（PHP 8.4・7.4）で Validation の表を通し、PR を作る
 
 ## Surprises & Discoveries
+
+- 2026-12-06: 予約の下書きの行のシリアライズが壊れていると、PHP 8.4 では `unserialize()` の通知が 500 に上がり、公開側の要求が毎回 500 になる（行が消えないので続く。7.4 では空として扱われ、行が消えた）。正常な保存ではできず、DB を手で触ったときくらいだが、起きると公開側の全部に響くので、M6 の失敗の理由に `unreadable` を足して扱う
+- 2026-12-06: 長い題名で差し戻した画面（a=27・a=131）は、管理操作ログの項目名に題名を入れて、厳格な SQL モードで SQL のエラーになっていた（main では 500 の画面の続きで出ていたので目立たなかった）。`logHandler::writeToLog()` で列の長さに切り詰めた（be23980c5。1.3.x 向けの #2095 にも同じ直しを入れた）
 
 - 2026-12-06: #2082 の直しで、main と違うのは計画の 3 手順のほかに 2 手順（05/upd-bar-html・05/upd-to-existing-baz-html）あった。新規では suffix を外さないので、DB に `bar.html` のようなエイリアスがそのまま入っていることがある。main は更新で `bar.html` を付けると、外す前の値でそれと衝突させて差し戻していた。修正後は外した `bar` で確かめるので保存される。URL は `bar.html` と `bar.html.html` で、実際には衝突しない（正しい側の違い）。記録は `rec-m3b.js`（#2082 で変わる手順を末尾に移したもの）で取ると、新しい文書の ID のずれの連鎖が消える
 - 2026-12-06: a=133（下書きの表示）は、公開の権限の無い利用者にも権限のダイアログを出す（main でも同じ。M3 とは関係しない。M5 で下書きの画面を触るときに確かめる）
@@ -309,7 +312,7 @@ DocumentParser への影響: `executeParser()` の始めの `updatePublishStatus
   - 失敗の理由を書く（`internalKey`・コード・詳細を受け、`description` を `adopt_failed:<コード>` か `adopt_failed:<コード>:<詳細>` にする。値は `db()->escape()` を通す）
   - 失敗の行の条件（`status='draft' AND element='resource' AND description LIKE 'adopt_failed:%'`。表の別名を受ける）
   - 行から失敗の理由を読む（`description` を分けて `['code' => …, 'detail' => …]` を返す。失敗でなければ `[]`）と、理由を出す文にする（言語ファイルのキーで作る。知らないコードは `interrupted` と同じ文）
-  - 理由のコードは `too_long`（詳細は項目名）・`deleted`（文書がごみ箱にある）・`interrupted`（途中で止まった）の 3 つ
+  - 理由のコードは `too_long`（詳細は項目名）・`deleted`（文書がごみ箱にある）・`interrupted`（途中で止まった）・`unreadable`（下書きの行を読めない。シリアライズが壊れている）の 4 つ。`REVISION::getDraft()` の `unserialize()` は `['allowed_classes' => false]` を付け、失敗（`false`）を例外や通知にせず呼ぶ側へ返せる形にする。予約の採用は `unreadable` で失敗の印を付け、行は消さない
 - 編集対象 `manager/includes/traits/document.parser.subparser.trait.php` の `updateDraft()`: 行ごとに、(1) 採用のために取る。偽なら飛ばす (2) 文書の `deleted` を読む（`db()->getValue(db()->select('deleted', '[+prefix+]site_content', where('id', '=', (int)$row['elmid'])))`）。1 なら失敗の理由 `deleted` を書いて `logEvent()`（レベル 2）して次の行へ。行が無いときは次の `doc_missing` に任せる (3) `draftForAdoption()`。理由が `doc_missing` なら行を消して `logEvent()`（レベル 2。文書の ID と行の `internalKey`）、ほかの理由なら失敗の理由を書いて `logEvent()`（レベル 3）して次の行へ (4) `updateFromDraft()`。偽が返ったら、失敗のまま（`interrupted`）にして `logEvent()`（レベル 3） (5) 成功したら行を `internalKey` で消し、文書の ID を返り値に足す。ログは `evo()->logEvent()` のコンテキスト配列の形にする
 - 編集対象 `manager/processors/document/publish_draft_content.processor.php`: `setStandBy()` の関数を消し、`REVISION` の予約するメソッドを呼ぶ
 - 編集対象 `manager/actions/report/site_schedule.static.php`: 予約の一覧の下に、失敗の行の一覧を足す（行があるときだけ見出しごと出す）。既存の 3 つの一覧と同じ `DataTable` で、列は ID・リソース（下書きの画面 a=131 へのリンク）・予約していた日時（`rv.pub_date`）・理由。絞り込みは既存の `$accessAnd` と、`REVISION` の失敗の行の条件
