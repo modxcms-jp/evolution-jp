@@ -88,6 +88,18 @@ TopicPath 2.0.4（2023-12）で引数の名前を `&stopIds` に変えたあと�
 
 PR・Issue: #1852・#2025・#2048
 
+### MyISAM のテーブル
+
+本体のテーブルを InnoDB にそろえ、MyISAM を考慮した扱いをやめた。警告: なし。新規インストールは全部の表を InnoDB（`ROW_FORMAT=DYNAMIC`）で作る。MyISAM の本体の表が残る古いサイトは、アップデーターが、マイグレーションの前に 1 表ずつ InnoDB に変換する（変換の段。プログレスバーが出る）。
+
+- 変換するのは本体のテーブル（`EvoMigrator::coreTables()`）だけ。拡張が作ったテーブルは MyISAM のまま残る。手で変換する SQL は `migrations.md` の「テーブルのエンジン（InnoDB）」
+- InnoDB が使えない DB は、アップデーターの状態確認で止まる
+- 変換の段を通らずに実行の段を開いても、InnoDB でない本体のテーブルが残っていれば、何も変更せずに中断する
+- `php evo.php migrate` は、InnoDB でない本体のテーブルが残っていると、マイグレーションを流さずに止まる（変換はアップデーターで行う）
+- マイグレーションは、InnoDB のテーブルの上で流れるので、DML をトランザクションでまとめてよい（DDL は暗黙のコミットで戻せない）。「MyISAM の表の変更は途中で戻せない」ことを考えた書き方は要らない
+
+Issue: #2020
+
 ### @DIRECTORY・@DIR の値
 
 テンプレート変数の選択肢を作る `@DIRECTORY`・`@DIR` の値に、フォルダーとファイル名の間の `/` が入るようにした。`@DIRECTORY assets/images` の選択肢の値は `assets/imagesphoto.jpg` から `assets/images/photo.jpg` になる（表示の名前 `photo.jpg` は同じ）。警告: なし。

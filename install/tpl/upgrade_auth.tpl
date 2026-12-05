@@ -1,4 +1,4 @@
-<div class="sectionBody upgrade-auth-guard">
+<div class="sectionBody upgrade-auth-guard" data-installer-auth="login">
     <h2>[+install_config_title+]</h2>
     <div class="upgrade-auth-instructions">
         [+install_config_message+]
