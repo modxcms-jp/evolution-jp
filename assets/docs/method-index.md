@@ -64,3 +64,30 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | エイリアスの自動の付与・重複の確かめ | `aliasForSave()`・`findDuplicateAlias()`（見つかった文書の ID を返すだけ） | 各 docblock |
 | 子があれば isfolder を 1 にする値（保存の前に使う） | `isfolderForSave()` | 各 docblock |
 | 親を isfolder=1 にする・子が無くなった前の親を 0 にする（保存のあとに DB を更新する） | `markAsFolder()`・`unmarkEmptyFolder()` | 各 docblock |
+| 題名などが列の長さを超えていないか（通常の保存・下書きの保存と採用が共通） | `tooLongReason($values)`（最初に超えた項目の理由を返す）・`tooLongMessage($field)`（警告の文） | 各 docblock |
+| ウェブリンクの本文（リンク先）を保存の形にする（URL は文書の ID、タグは除く） | `referenceContentForSave($content)` | 各 docblock |
+| 本文の Data URI の画像をファイルにするか | `shouldConvertDataUri($fields)` | `assets/docs/datauri-conversion.md` |
+
+## 下書きを扱う
+
+下書きの項目・状態・採用の流れは `assets/docs/drafts.md` を正本とする。`REVISION`（`evo()->revision`）は下書きの行、`evo()->doc`（DocAPI）は文書への採用を受け持つ。状態（`status`・`description`）は、`REVISION` のメソッドで切り替え、直接書かない。
+
+| やりたいこと | 使うもの | 違い・注意 |
+| --- | --- | --- |
+| 下書きの中身を読む | `evo()->revision->getDraft($elmid)` | 中身の項目（`REVISION::DRAFT_FIELDS`）と `tv<数字>` だけ。壊れていれば空 |
+| 取った行から中身を取り出す | `evo()->revision->draftFromRow($row)` | 壊れていれば false、空なら `[]`。通知を出さない |
+| 下書きに入れる値を整える（保存・採用が共通） | `evo()->doc->draftFieldsForSave($doc, $fields)` | `[値, 理由]`。DB は書かない。公開側から呼べる |
+| 採用する値を決める | `evo()->doc->draftForAdoption($docid, $draft)` | 文書の行を読んで `draftFieldsForSave()` を通す。`[値, 理由]` |
+| 文書へ採用する | `evo()->doc->updateFromDraft($draft, $docid, $evaluateEvalDefault, $clearCache)` | 中身の項目と TV だけを書く。公開側からは `$evaluateEvalDefault` と `$clearCache` を偽にする |
+| 下書きの TV の値を保存と同じ範囲に絞る | `evo()->doc->limitDraftTmplvars($fields, $existing)` | テンプレートに無い TV・変えられない TV を落とす |
+| 予約する | `evo()->revision->reserve($elmid, $pub_date)` | `status='standby'`。失敗の理由も消える |
+| 予約の採用のために行を取る（ロック） | `evo()->revision->claimForAdoption($internalKey)` | 予約の行だけを失敗の状態にする。変わった行が 1 のときだけ true |
+| 失敗の理由を書く・読む | `markAdoptFailed()`・`REVISION::adoptFailure($row)`・`REVISION::adoptFailureMessage($failure)` | コードで持ち、出すときに言語ファイルの文にする |
+| 失敗の行を SQL で絞る・ツリーや一覧の問い合わせに足す | `REVISION::adoptFailedWhere($alias)`・`REVISION::failedSelectExpr($docAlias)` | 後者は列を足す。`rev.status` を式に置き換えない（`ONLY_FULL_GROUP_BY` の MySQL で `DISTINCT` の `ORDER BY` が通らない） |
+
+## ファイルを消す
+
+| やりたいこと | 使うもの | 違い・注意 |
+| --- | --- | --- |
+| ファイルを消す（既に無ければ成功。並行の要求とぶつかっても止めない） | `Filesystem::unlinkIfExists($path, &$reason)` | まだあるのに消せなければ false で、警告の文を `$reason` に入れる。警告は外へ出さない。ログは呼び出し側で残す（キャッシュの消去は 1 回につき 1 件） |
+| フォルダーを中身ごと消す | `Filesystem::deleteTree($path, &$failures)` | シンボリックリンクはリンクだけ消す（`assets/docs/file-storage.md`）。失敗したパスは `$failures` に集める |
