@@ -196,17 +196,38 @@ class DocAPI
      * 今の文書の公開の状態を起点に、リソースの保存と同じ規則（setPubStatus()）で published と日付を決める。
      * $canPublish が偽（公開の権限が無い）なら、published・pub_date・unpub_date を今の値のままにする。
      * 設定で使っているページに許さない状態なら、その理由の文も返す（protectedPubError()。無ければ空文字）。
+     * 下書きの整数の列（空文字など）は、通常の保存と同じ型の整形（initValue()）で整える（下書きに無い列は足さない）。
+     * エイリアスが重複するなら（通常の保存と同じ条件。findDuplicateAlias()）、その理由を返して採用しない。
      * 下書きが空なら、日付を 0 で上書きしないよう規則をかけず、published だけ今の値を返す。
      * 返り値は [採用する値, 理由]。警告と差し戻し・ログは呼び出し側で行う
      */
     public function draftForAdoption($docid, $draft, $canPublish = true)
     {
         $current = db()->getRow(
-            db()->select('published,pub_date,unpub_date', '[+prefix+]site_content', where('id', '=', (int)$docid))
+            db()->select('parent,published,pub_date,unpub_date', '[+prefix+]site_content', where('id', '=', (int)$docid))
         ) ?: [];
         $published = (int)array_get($current, 'published', 0);
         if (!$draft) {
             return [['published' => $published], ''];
+        }
+
+        $typed = array_intersect_key($draft, array_flip([
+            'parent', 'template', 'menuindex', 'publishedon', 'publishedby', 'content_dispo',
+            'published', 'isfolder', 'donthit', 'hidemenu', 'richtext', 'searchable', 'cacheable'
+        ]));
+        $draft = array_merge($draft, array_intersect_key($this->initValue($typed), $typed));
+
+        $alias = (string)array_get($draft, 'alias', '');
+        if ($alias !== '' && evo()->config('friendly_urls') && !evo()->config('allow_duplicate_alias')) {
+            $alias = evo()->stripAlias($alias);
+            $duplicateId = $this->findDuplicateAlias(
+                $docid,
+                $alias,
+                array_key_exists('parent', $draft) ? (int)$draft['parent'] : (int)array_get($current, 'parent', 0)
+            );
+            if ($duplicateId) {
+                return [$draft, sprintf(lang('duplicate_alias_found'), $duplicateId, $alias)];
+            }
         }
         $draft['published'] = $published;
         if ($canPublish) {
@@ -222,6 +243,51 @@ class DocAPI
     }
 
     /**
+     * 同じエイリアスを使う別の文書の ID を返す（無ければ 0）。保存の処理（save_resource.processor.php の
+     * _check_duplicate_alias()）と同じ条件で、use_alias_path が有効なら同じ親の下だけ確かめる
+     */
+    public function findDuplicateAlias($id, $alias, $parent)
+    {
+        if (evo()->config('use_alias_path')) {
+            $docid = db()->getValue(
+                'id',
+                '[+prefix+]site_content',
+                sprintf(
+                    "id!='%s' AND alias='%s' AND parent=%s LIMIT 1",
+                    (int)$id,
+                    db()->escape($alias),
+                    (int)$parent
+                )
+            );
+            if ($docid < 1) {
+                $docid = db()->getValue(
+                    'id',
+                    '[+prefix+]site_content',
+                    sprintf(
+                        "id='%s' AND alias='' AND parent='%s'",
+                        db()->escape($alias),
+                        (int)$parent
+                    )
+                );
+            }
+            return (int)$docid;
+        }
+        $docid = db()->getValue(db()->select(
+            'id',
+            '[+prefix+]site_content',
+            sprintf("id!='%s' AND alias='%s' LIMIT 1", (int)$id, db()->escape($alias))
+        ));
+        if ($docid < 1) {
+            $docid = db()->getValue(db()->select(
+                'id',
+                '[+prefix+]site_content',
+                sprintf("id='%s' AND alias=''", db()->escape($alias))
+            ));
+        }
+        return (int)$docid;
+    }
+
+    /**
      * 下書きを文書へ採用する（今すぐ採用・予約の時刻の採用の共通の入口）。
      * 文書の項目は update() で、TV は下書きの tv<ID> の値を通常の保存と同じ規則（tmplvarValueForSave()）で保存する。
      * $draft は draftForAdoption() の返り値。
@@ -230,9 +296,16 @@ class DocAPI
      */
     public function updateFromDraft($draft, $docid, $evaluateEvalDefault = true)
     {
+        $previousParent = (int)db()->getValue(
+            db()->select('parent', '[+prefix+]site_content', where('id', '=', (int)$docid))
+        );
         $rs = $this->update($draft, $docid);
         if ($rs === false) {
             return false;
+        }
+        // 親を変えたときは、通常の保存と同じく新しい親を isfolder=1、子が無くなった前の親を isfolder=0 にする
+        if (array_key_exists('parent', $draft) && (int)$draft['parent'] !== $previousParent) {
+            $this->syncFolderFlags((int)$draft['parent'], $previousParent);
         }
         $tmplvars = [];
         foreach ($this->templateTmplvars($draft['template'] ?? 0, false) as $row) {
@@ -246,6 +319,25 @@ class DocAPI
             evo()->clearCache();
         }
         return $rs;
+    }
+
+    private function syncFolderFlags($parent, $previousParent)
+    {
+        if ($parent && !db()->update(['isfolder' => 1], '[+prefix+]site_content', where('id', '=', $parent))) {
+            evo()->logEvent(0, 3, "An error occured while attempting to change the document's parent to a folder.", 'Draft update error');
+        }
+        if (!$previousParent) {
+            return;
+        }
+        $total = (int)db()->getValue(
+            db()->select('COUNT(id)', '[+prefix+]site_content', where('parent', '=', $previousParent))
+        );
+        if ($total) {
+            return;
+        }
+        if (!db()->update(['isfolder' => 0], '[+prefix+]site_content', where('id', '=', $previousParent))) {
+            evo()->logEvent(0, 3, 'An error occured while attempting to change the old parent to a regular document.', 'Draft update error');
+        }
     }
 
     /**
