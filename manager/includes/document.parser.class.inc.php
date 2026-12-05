@@ -136,7 +136,7 @@ class DocumentParser
     // 中のタグを解析せずに差し込んだ値（insertedValue()）。「タグ|値のハッシュ」=> ['label' => 警告に出す名前,
     // 'tags' => 値に書かれているタグ]
     private $insertedValues = [];
-    // タグ => そのタグに今差し込んでいる値（$insertedValues のキーの並び。タグの値が入れ替わると、前の値の分は外す）
+    // タグ => そのタグに今差し込んでいる値（$insertedValues のキー。タグの値が入れ替わると、前の値の分は外す）
     private $insertedKeys = [];
     public $chunkieCache;
     public $template_path;
@@ -2633,7 +2633,7 @@ class DocumentParser
                 'label' => mb_strimwidth($tag, 0, 80, '…', 'UTF-8'),
                 'tags' => $this->parsableTags($value),
             ];
-            $this->insertedKeys[$tag][] = $key;
+            $this->insertedKeys[$tag] = $key;
             return $value;
         }
 
@@ -2649,19 +2649,11 @@ class DocumentParser
     // タグ $tag の控えのうち、$keepKey 以外を外す
     private function forgetInsertedValues($tag, $keepKey = null)
     {
-        $kept = [];
-        foreach ($this->insertedKeys[$tag] ?? [] as $oldKey) {
-            if ($oldKey === $keepKey) {
-                $kept[] = $oldKey;
-                continue;
-            }
-            unset($this->insertedValues[$oldKey]);
+        $oldKey = $this->insertedKeys[$tag] ?? null;
+        if ($oldKey === null || $oldKey === $keepKey) {
+            return;
         }
-        if ($kept) {
-            $this->insertedKeys[$tag] = $kept;
-        } else {
-            unset($this->insertedKeys[$tag]);
-        }
+        unset($this->insertedValues[$oldKey], $this->insertedKeys[$tag]);
     }
 
     // 控えた値 $key から、書かれているタグの値をたどって、タグ $tag に戻るまでの道（キー => 警告に出す名前）。戻らなければ null
@@ -2673,14 +2665,13 @@ class DocumentParser
             if ($child === $tag) {
                 return $trail;
             }
-            foreach ($this->insertedKeys[$child] ?? [] as $childKey) {
-                if (isset($visited[$childKey])) {
-                    continue;
-                }
-                $rest = $this->insertedTrailTo($tag, $childKey, $visited);
-                if ($rest !== null) {
-                    return $trail + $rest;
-                }
+            $childKey = $this->insertedKeys[$child] ?? null;
+            if ($childKey === null || isset($visited[$childKey])) {
+                continue;
+            }
+            $rest = $this->insertedTrailTo($tag, $childKey, $visited);
+            if ($rest !== null) {
+                return $trail + $rest;
             }
         }
         return null;
