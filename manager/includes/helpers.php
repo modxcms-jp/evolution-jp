@@ -963,6 +963,11 @@ function normalize_url_tv_value($value, $prefix = '--')
     $value = (string)($value ?? '');
     $prefix = in_array($prefix, tv_url_prefixes(), true) ? $prefix : '--';
 
+    // 文字の欄が空なら、接頭辞だけの値にせず空にする（保存側でほかの型と同じく空として扱う）
+    if (trim($value) === '') {
+        return '';
+    }
+
     if ($prefix === 'DocID') {
         return preg_match('/\A[0-9]+\z/', $value) ? '[~' . $value . '~]' : $value;
     }
@@ -981,7 +986,8 @@ function normalize_url_tv_value($value, $prefix = '--')
         }
     }
 
-    return $prefix . $value;
+    // 入力が接頭辞だけ（https:// など）のときも空にする
+    return trim($value) === '' ? '' : $prefix . $value;
 }
 
 // GET と POST の両方から読む。$_REQUEST は php.ini の設定次第で cookie を含むので読まない。
