@@ -90,7 +90,17 @@
         return meta ? meta.getAttribute('content') : '';
     }
 
+    // フォーカス中の入力欄の変更は、blur するまで change が出ず、未保存の印にまだ反映されない。
+    // 先に blur して change を出させる（印を見る前・画面を差し替える前に呼ぶ）
+    function commitFocusedField(pane) {
+        const el = document.activeElement;
+        if (pane && el && el !== document.body && pane.contains(el) && typeof el.blur === 'function') {
+            el.blur();
+        }
+    }
+
     function confirmIfDirty() {
+        commitFocusedField(document.getElementById('mainPane'));
         if (!window.documentDirty) {
             return true;
         }
@@ -264,6 +274,7 @@
     // document.writeはアドレスバーを更新しないため、応答先URLをhistoryへ反映する。
     // 画面を移るとき(push)は、直前の画面の項目を残して積む（戻るで管理画面へ戻れる）
     function replaceDocument(html, finalUrl, push) {
+        commitFocusedField(document.body);
         window.documentDirty = false;
         if (finalUrl && finalUrl !== window.location.href) {
             if (push) {
@@ -334,6 +345,7 @@
         }
 
         teardownPane(pane);
+        commitFocusedField(pane);
         // 未保存の印は、画面を実際に差し替えるここで消す（送信を始めた時点では消さない）
         window.documentDirty = false;
         pane.classList.add('evo-pane-pending');
