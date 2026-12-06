@@ -58,31 +58,76 @@ function role($key, $default = null)
 ?>
 <script type="text/javascript">
     Evo.ready(function() {
-        // 「すべて」のチェックに合わせて、操作できる権限のチェックと値をそろえる
-        const allcheck = document.getElementById('allcheck');
-        if (!allcheck) {
+        const form = document.querySelector('.role-form');
+        if (!form) {
             return;
         }
-        allcheck.addEventListener('click', function() {
-            const checked = this.checked;
-            document.querySelectorAll('input.click:not(:disabled)').forEach(function(el) {
-                el.checked = checked;
+        const requiresTitle = <?= js_literal(lang('role_permission_requires_title')) ?>;
+        // 操作できる権限のチェック（隠し欄が set のもの。固定の権限は fix で、触らない）
+        const boxes = Array.from(form.querySelectorAll('input.click')).filter(function(box) {
+            return box.closest('label').querySelector('input.set');
+        });
+        const byPermission = {};
+        form.querySelectorAll('input.click[data-permission]').forEach(function(box) {
+            byPermission[box.dataset.permission] = box;
+        });
+
+        function labelOf(box) {
+            return box.closest('label').textContent.replace(/\s+/g, ' ').trim();
+        }
+
+        // 要る権限（data-requires。PHP が ManagerAPI の表から出す）のチェックが外れている権限は、外して押せなくする。
+        // 付けると押せるようになるが、自動では付けない。変わらなくなるまで繰り返し、隠し欄の値をチェックに合わせる
+        function sync() {
+            let changed;
+            do {
+                changed = false;
+                boxes.forEach(function(box) {
+                    const unmet = (box.dataset.requires || '').split(' ').filter(function(name) {
+                        return name !== '' && byPermission[name] && !byPermission[name].checked;
+                    });
+                    if (unmet.length) {
+                        if (box.checked || !box.disabled) {
+                            box.checked = false;
+                            box.disabled = true;
+                            changed = true;
+                        }
+                        box.title = requiresTitle.replace('%s', unmet.map(function(name) {
+                            return labelOf(byPermission[name]);
+                        }).join('、'));
+                    } else {
+                        if (box.disabled) {
+                            box.disabled = false;
+                            changed = true;
+                        }
+                        box.removeAttribute('title');
+                    }
+                });
+            } while (changed);
+            boxes.forEach(function(box) {
+                box.closest('label').querySelector('input.set').value = box.checked ? '1' : '0';
             });
-            document.querySelectorAll('input.set').forEach(function(el) {
-                el.value = checked ? '1' : '0';
+        }
+
+        boxes.forEach(function(box) {
+            box.addEventListener('change', function() {
+                documentDirty = true;
+                sync();
             });
         });
-    });
-
-    function changestate(element) {
-        documentDirty = true;
-        currval = eval(element).value;
-        if (currval == 1) {
-            eval(element).value = 0;
-        } else {
-            eval(element).value = 1;
+        // 「すべて」のチェックは、固定の権限のほかをすべて付ける・外す（依存で押せない権限も含める）
+        const allcheck = document.getElementById('allcheck');
+        if (allcheck) {
+            allcheck.addEventListener('click', function() {
+                const checked = this.checked;
+                boxes.forEach(function(box) {
+                    box.checked = checked;
+                });
+                sync();
+            });
         }
-    }
+        sync();
+    });
 
     function deletedocument() {
         jConfirm(<?= js_literal(lang('confirm_delete_role')) ?>, <?= js_literal(lang('confirm')) ?>,
@@ -140,6 +185,7 @@ function role($key, $default = null)
                 </table>
             </fieldset>
             <label><input type="checkbox" id="allcheck" /> Select all</label>
+            <p class="comment"><?= hsc(lang('role_permission_requires_note')) ?></p>
             <style type="text/css">
                 .role-form label {
                     display: block;
@@ -335,7 +381,7 @@ function render_form($name, $label, $status = '', $defaultOn = false, $descripti
 {
     $tpl = <<< EOT
 <label>
-	<input name="[+name+]check" class="click" type="checkbox" onchange="changestate(document.userform.[+name+])" [+checked+] [+status+][+describedby+]>
+	<input name="[+name+]check" class="click" type="checkbox" data-permission="[+name+]"[+requires+] [+checked+] [+status+][+describedby+]>
 	<input type="hidden" class="[+set+]" name="[+name+]" value="[+value+]">
 	[+label+]
 </label>
@@ -361,6 +407,9 @@ EOT;
     $output = str_replace('[+value+]', $value, $output);
     $output = str_replace('[+label+]', $label, $output);
     $output = str_replace('[+set+]', $set, $output);
+    // 要る権限（ManagerAPI の PERMISSION_DEPENDENCIES）。画面の JS が data-requires を読んで連動させる
+    $requires = manager()->permissionDependencies()[$name] ?? [];
+    $output = str_replace('[+requires+]', $requires ? sprintf(' data-requires="%s"', hsc(implode(' ', $requires))) : '', $output);
     // 説明は <label> の外に置き、チェックボックスから aria-describedby でつなぐ。空のときは何も出さない
     $describedby = $description === '' ? '' : sprintf(' aria-describedby="%s_desc"', $name);
     $descriptionHtml = $description === '' ? '' : sprintf('<span class="comment" id="%s_desc">%s</span>', $name, hsc($description));
