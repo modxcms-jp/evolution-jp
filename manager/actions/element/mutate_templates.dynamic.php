@@ -40,7 +40,7 @@ template('id');
         <h1><?= lang('template_title') ?></h1>
         <div id="actions">
             <ul class="actionButtons">
-                <?php if (evo()->hasPermission('save_template')) : ?>
+                <?php if (!manager()->isElementFormReadOnly('template')) : ?>
                     <li id="Button1" class="mutate">
                         <a href="#"
                             onclick="documentDirty=false;var f=document.getElementById('mutate');f.noValidate=true;f.requestSubmit();"><?= lang('update') ?>

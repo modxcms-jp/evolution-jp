@@ -179,7 +179,7 @@
 
 ### エレメントの保存
 
-エレメント 6 種（テンプレート・TV・チャンク・スニペット・プラグイン・モジュール）の保存の処理は、`canSaveElement($type, $mode)` で確かめる。既存のものの保存は `element.<種類>.save`（`save_*`）、新規の保存は `element.<種類>.create`（新規の画面と同じ `new_*` と `save_*`）。TV はテンプレートの権限（`new_template`・`save_template`）を使う（`EvoElementTypes` の `tmplvar` と同じ）。新規の画面を開けない人が、保存の処理へ直接送って新規に作ることはできない。
+エレメント 6 種（テンプレート・TV・チャンク・スニペット・プラグイン・モジュール）の保存の処理は、`canSaveElement($type, $mode)` で確かめる。既存のものの保存は `element.<種類>.save`（`save_*`）、新規の保存は `element.<種類>.create`（新規の画面と同じ `new_*` と `save_*`）。TV はテンプレートの権限（`new_template`・`save_template`）を使う（`EvoElementTypes` の `tmplvar` と同じ）。新規の画面を開けない人が、保存の処理へ直接送って新規に作ることはできない。編集の画面は、同じ判定（`isElementFormReadOnly($type)`。画面の `mode` に合わせて create か save）で、保存ボタンを出すかと、読み取り専用（`element-readonly.js`）にするかを 1 つに決める。モジュールの依存の管理（a=113）は `element.module.dependencies`（`edit_module` と `save_module`）で、入口とモジュール編集画面のリンク・説明文が同じ判定を使う。
 
 ### モジュールの実行
 
@@ -227,6 +227,7 @@
 | `getExecutableModules()` | 実行してよい（無効でない）モジュールの一覧（`id`・`name`・`icon`）。メニューとダッシュボードが使う |
 | `canSaveAnyElement()` | いずれかのエレメントを保存できるか（表の `element.<種類>.save` のどれか）。カテゴリの削除とエレメントの管理の削除リンクが使う |
 | `canSaveElement($type, $mode)` | そのエレメントを保存してよいか。新規（`$mode` が `new`）は `element.<種類>.create`、それ以外は `element.<種類>.save`（前の節）。エレメント 6 種の保存の処理が使う |
+| `isElementFormReadOnly($type)` | エレメントの編集画面を読み取り専用で出すか（`canSaveElement()` を画面の `mode` で引いた結果の否定）。保存ボタンを出す条件と読み取り専用にする条件が使う |
 | `canOpenRoute($action, $frame)` | 画面・断片の入口を開けるか（表の `ROUTE_OPERATIONS`。表に無い入口は true）。`manager/index.php` が振り分けの前に使う |
 
 ### DocumentParser の判定

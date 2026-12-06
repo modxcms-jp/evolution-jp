@@ -216,7 +216,7 @@ class EvoRetiredFiles
                     'db-backup.php',
                 ],
             ],
-            // エレメントの編集画面の、ロックの JS。1.3.0J が配布した。エレメントのロックをやめ、element-readonly.js に変えた（#1743）
+            // エレメントの編集画面の、ロックの JS。1.3.0J〜1.3.x が配布した。エレメントのロックをやめ、element-readonly.js に変えた（#1743）
             'element_lock_js' => [
                 'dir' => 'manager/media/script/',
                 'files' => [

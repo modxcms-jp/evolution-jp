@@ -247,7 +247,7 @@ PR・Issue: #1070
 - アップデートのマイグレーション（`20261207_130000_drop_element_locked_column`）が、6 つのテーブル（`site_snippets`・`site_htmlsnippets`・`site_modules`・`site_plugins`・`site_templates`・`site_tmplvars`）の `locked` 列を、値を問わず消す。上げたサイトでは、ロックしていたエレメントも、保存の権限がある人は編集できる。消す前に、`locked` が 1 だったエレメントの名前を種類ごとに、システムログ（`php evo.php log:search "Elements that were locked"`）へ 1 回だけ残す
 - `locked` 列を名指しする独自のスニペット・プラグイン・モジュール（`SELECT locked …` など）は、1.4 では SQL のエラーになる。外す
 - 編集画面の JS `element-lock.js`（`EvoElementLock`）は `element-readonly.js`（`EvoElementReadonly.apply(form)`）に変わった。呼ぶコードは、`init()` の `locked` の指定をやめ、読み取り専用にしたいときに `apply()` を呼ぶ。マイグレーションが、上書きで残った `element-lock.js` を消す
-- モジュールの依存（リソース）の管理（a=113）は、「ロック済みなら管理者だけ」をやめ、モジュールの保存の権限（`save_module`）がある人だけが開ける（以前は `edit_module` だけで、ロックされていなければ変えられた）
+- モジュールの依存（リソース）の管理（a=113）は、「ロック済みなら管理者だけ」をやめ、`edit_module` と `save_module` の両方がある人だけが開ける（以前は `edit_module` だけで、ロックされていなければ変えられた）
 
 PR・Issue: #1743
 

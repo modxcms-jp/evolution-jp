@@ -6,11 +6,12 @@
  * - 選択（select）・チェックボックス・ラジオ・ファイルの選択は readOnly が効かないので disabled にする。
  *   select には readonly の class を付けて、テキスト欄と同じ灰色の地にする
  * - 効く範囲は渡したフォームの中だけ。操作ボタンの領域（.actionButtons。複製・削除・「保存後の動作」の選択など）は除く
- * - あとから作られる欄（パラメーターの表など）には効かない
+ * - あとから作られる欄（パラメーターの表など）と、エディター（TinyMCE など）が置き換えた欄には効かない。
+ *   エディターの欄は readonly を引き継がないが、保存ボタンは出ず、保存の処理も断るので書き換えは保存できない
  *
  * 使い方: 読み取り専用で出すときだけ呼ぶ。
  *   EvoElementReadonly.apply(document.forms['mutate']);
- * 読み取り専用にするかどうかは、画面側が manager()->canSaveElement(種類, EvoFormFlow::mode(種類)) で決める
+ * 読み取り専用にするかどうかは、画面側が manager()->isElementFormReadOnly(種類) で決める（保存ボタンを出す条件も同じ判定）
  * （種類ごとの権限名をこの JS や画面に書かない）
  */
 // var への代入で定義する。シェルの画面遷移で再評価されるため（assets/docs/jquery-migration.md を参照）

@@ -119,7 +119,7 @@ function content($key, $default = null)
 
     <div id="actions">
         <ul class="actionButtons">
-            <?php if (evo()->hasPermission('save_module')) : ?>
+            <?php if (!manager()->isElementFormReadOnly('module')) : ?>
                 <li id="Button1" class="mutate">
                     <a href="#"
                         onclick="documentDirty=false;var f=document.getElementById('mutate');f.noValidate=true;f.requestSubmit();">
@@ -343,8 +343,8 @@ function content($key, $default = null)
                         </table>
                     </div>
                     <div class="sectionBody sharedparams"<?= $sharedHidden ? ' style="display:none;"' : '' ?>>
-                        <p><?= lang('module_viewdepend_msg') ?></p>
-                        <?php if (manager()->can('element.module.save')) : ?>
+                        <?php if (manager()->can('element.module.dependencies')) : ?>
+                            <p><?= lang('module_viewdepend_msg') ?></p>
                             <p class="actionButtons">
                                 <a href="#" onclick="loadDependencies();return false;">
                                     <?= lang('manage_depends') ?>

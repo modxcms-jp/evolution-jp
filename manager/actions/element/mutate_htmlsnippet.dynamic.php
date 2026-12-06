@@ -113,7 +113,7 @@ if (isset($content['which_editor'])) {
 
     <div id="actions">
         <ul class="actionButtons">
-            <?php if (evo()->hasPermission('save_chunk')): ?>
+            <?php if (!manager()->isElementFormReadOnly('chunk')) : ?>
                 <li id="save" class="primary mutate">
                     <a href="#">
                         <?= lang('update') ?>

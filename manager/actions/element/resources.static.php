@@ -321,7 +321,7 @@ function createCategoryList()
             }
             if (array_key_exists('published', $v) && $v['published'] === '0') {
                 $ph['class'] = ' class="unpublished"';
-            } else {
+            } elseif (!isset($ph['class'])) {
                 $ph['class'] = '';
             }
             $ph['id'] = $v['id'];

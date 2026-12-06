@@ -90,6 +90,8 @@ class ManagerAPI
         'element.chunk.save' => ['all' => ['save_chunk']],
         'element.plugin.save' => ['all' => ['save_plugin']],
         'element.module.save' => ['all' => ['save_module']],
+        // モジュールの依存（リソース）の管理（a=113）。編集画面の入口（edit_module）と、依存を書き換える保存の権限（save_module）
+        'element.module.dependencies' => ['all' => ['edit_module', 'save_module']],
         // エレメントの新規作成の保存。新規の画面と同じ new_*（EvoElementTypes の permissions.new）と、保存の save_*
         'element.template.create' => ['all' => ['new_template', 'save_template']],
         'element.tmplvar.create' => ['all' => ['new_template', 'save_template']],
