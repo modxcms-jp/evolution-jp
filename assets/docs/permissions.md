@@ -29,7 +29,7 @@
 
 - 画面では、`frames`・`home`・`logout`・`action_ok`・`error_dialog`・`about`・`credits`・`view_document` の 8 個は、オンで固定されている（外せない）
 - `edit_parser`・`save_parser` の 2 個は、編集画面に出ない。どのコードも値を読まず、ロールの保存が送られない値として 0 に書き直す
-- `manage_metatags`・`edit_doc_metatags` は、1.4 の新規インストールでは作らない。1.3 以前から上げたサイトには列が残るが、どのコードも読み書きしない（`deprecations.md` の「メタタグ・キーワードの列」）
+- `manage_metatags`・`edit_doc_metatags` は、1.4 で消した（新規インストールでは作らず、上げたサイトではマイグレーションが消す。`deprecations.md` の「メタタグ・キーワードの列」）
 
 ### 主な権限の意味
 
