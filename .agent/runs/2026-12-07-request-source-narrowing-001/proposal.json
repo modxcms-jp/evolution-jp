@@ -1,0 +1,46 @@
+{
+    "version": 1,
+    "plan_id": "2026-12-07-request-source-narrowing",
+    "run_id": "2026-12-07-request-source-narrowing-001",
+    "skill": "exec-plan-runner",
+    "generated_at": "2026-12-07T01:30:00+09:00",
+    "status": "proposed",
+    "source_files": [
+        "learning.json",
+        "pruning.json"
+    ],
+    "changes": [
+        {
+            "id": "change-066",
+            "action": "add",
+            "target": ".claude/skills/exec-plan-runner/SKILL.md（手順 5 の「名前・値を広く置き換える整理」の項）",
+            "summary": "段階ごとの確認は、その段階のシナリオだけでなく全シナリオ・全型（V2a を含む）で流す。少なくとも最後の横断で全型を流す。前の段階で絞った値の影響が後の段階のシナリオに出るのを見逃さないため",
+            "source_ref": "finding-001",
+            "confidence": "high"
+        },
+        {
+            "id": "change-067",
+            "action": "add",
+            "target": ".claude/skills/adaptive-validation-runner/references/checklist.md",
+            "summary": "横断の検証で着手前の基準と比べるときは、比べる相手を前の段階の head にするか、その間に main に入った別の修正を打ち消す正規化を用意する",
+            "source_ref": "finding-002",
+            "confidence": "medium"
+        },
+        {
+            "id": "change-068",
+            "action": "add",
+            "target": ".claude/skills/adaptive-validation-runner/references/environment.md",
+            "summary": "PHP 7.4 の検証環境で流すたびに揺れる既知のもの（ログインのたびに書き換わる bcrypt・zip の md5・同じ優先順位のプラグインの出力の順・DB の復元と session_keepalive.php の重なりで出る error）を書く",
+            "source_ref": "finding-003",
+            "confidence": "medium"
+        },
+        {
+            "id": "change-069",
+            "action": "add",
+            "target": ".agent/agents/planner.md",
+            "summary": "判定表を作るとき、送り手が「無い」と書く行には grep の根拠を添え、行の数え方（呼び出し側へ移す行など）を表の先頭に書く",
+            "source_ref": "finding-004",
+            "confidence": "medium"
+        }
+    ]
+}

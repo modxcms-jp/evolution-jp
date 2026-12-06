@@ -28,13 +28,13 @@
             "source": "2026-10-16-orchestration-runner-001"
         },
         "__summary": {
-            "seen_runs": 65,
-            "used_runs": 65,
-            "helped_runs": 65,
+            "seen_runs": 69,
+            "used_runs": 69,
+            "helped_runs": 69,
             "conflicted_runs": 0,
             "stale_runs": 0,
             "archived_runs": 0,
-            "active_runs": 40
+            "active_runs": 42
         },
         "change-004": {
             "seen_runs": 1,
@@ -593,6 +593,42 @@
             "stale_runs": 0,
             "last_used_at": "2026-12-03T20:40:00+09:00",
             "source": "2026-12-03-retire-roadmap-001"
+        },
+        "change-066": {
+            "seen_runs": 1,
+            "used_runs": 1,
+            "helped_runs": 1,
+            "conflicted_runs": 0,
+            "stale_runs": 0,
+            "last_used_at": "2026-12-07T01:30:00+09:00",
+            "source": "2026-12-07-request-source-narrowing-001"
+        },
+        "change-067": {
+            "seen_runs": 1,
+            "used_runs": 1,
+            "helped_runs": 1,
+            "conflicted_runs": 0,
+            "stale_runs": 0,
+            "last_used_at": "2026-12-07T01:30:00+09:00",
+            "source": "2026-12-07-request-source-narrowing-001"
+        },
+        "change-068": {
+            "seen_runs": 1,
+            "used_runs": 1,
+            "helped_runs": 1,
+            "conflicted_runs": 0,
+            "stale_runs": 0,
+            "last_used_at": "2026-12-07T01:30:00+09:00",
+            "source": "2026-12-07-request-source-narrowing-001"
+        },
+        "change-069": {
+            "seen_runs": 1,
+            "used_runs": 1,
+            "helped_runs": 1,
+            "conflicted_runs": 0,
+            "stale_runs": 0,
+            "last_used_at": "2026-12-07T01:30:00+09:00",
+            "source": "2026-12-07-request-source-narrowing-001"
         }
     }
 }

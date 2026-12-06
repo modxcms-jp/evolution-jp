@@ -1,0 +1,12 @@
+{
+    "version": 1,
+    "plan_id": "2026-12-07-request-source-narrowing",
+    "run_id": "2026-12-07-request-source-narrowing-001",
+    "skill": "exec-plan-runner",
+    "generated_at": "2026-12-07T01:12:26+09:00",
+    "budget": {
+        "skill_md_max_lines": 200,
+        "max_loaded_references": 3
+    },
+    "items": []
+}

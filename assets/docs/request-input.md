@@ -147,4 +147,4 @@ JSON は記号のあいだの空白を許すので、構造としての JSON（`
 ## 関連
 
 - SQL に入れる値の無害化は、型つきヘルパーの役目ではない。DB 操作の直前に `db()->escape()` か `(int)` で行う（`AGENTS.md` の「DB操作のセキュリティ」）。
-- 経緯と進め方: `.agent/plans/archive/2026-11-07-typed-request-helpers.md`（Issue #1059）、`.agent/plans/2026-11-10-request-source-narrowing.md`（Issue #1070。受け取り元を値の置き場所に合わせて絞る）
+- 経緯と進め方: `.agent/plans/archive/2026-11-07-typed-request-helpers.md`（Issue #1059）、`.agent/plans/archive/2026-12-07-request-source-narrowing.md`（Issue #1070。受け取り元を値の置き場所に合わせて絞る）

@@ -1,0 +1,55 @@
+{
+    "version": 1,
+    "plan_id": "2026-12-07-request-source-narrowing",
+    "run_id": "2026-12-07-request-source-narrowing-001",
+    "skill": "exec-plan-runner",
+    "generated_at": "2026-12-07T01:30:00+09:00",
+    "request_ref": "learning-request.json",
+    "outcome": "success_with_rework",
+    "findings": [
+        {
+            "id": "finding-001",
+            "kind": "validation_gap",
+            "summary": "段階ごとの確認で、V2a などの型をその段階のシナリオだけで流すと、前の段階で絞った値の影響が後の段階のシナリオに出ても見えない（m2-module-resources-csrf の V2a の変化は、M8 の全段階を積んだ横断の検証で初めて見えた。M4 で処理の op を post にした計画どおりの結果だったが、気づくのが遅れた）。段階ごとに全シナリオを全型で流すか、少なくとも最後の横断で全型を流すことを、名前・値を広く置き換える整理の検証の決まりに書く",
+            "evidence": [
+                "trace.jsonl"
+            ],
+            "suggested_action": "update_skill",
+            "target": ".claude/skills/exec-plan-runner/SKILL.md",
+            "confidence": "high"
+        },
+        {
+            "id": "finding-002",
+            "kind": "validation_gap",
+            "summary": "横断の検証で着手前の基準（main）と比べると、その間に main に入った別の修正が V1 の差として出る（M8 では 4 つの修正を打ち消して比べた）。比べる相手は前の段階の head にするか、別の修正を打ち消す正規化を用意する、と書いておく",
+            "evidence": [
+                "trace.jsonl"
+            ],
+            "suggested_action": "update_reference",
+            "target": ".claude/skills/adaptive-validation-runner/references/checklist.md",
+            "confidence": "medium"
+        },
+        {
+            "id": "finding-003",
+            "kind": "missing_reference",
+            "summary": "PHP 7.4 の検証環境で流すたびに揺れるものがある（ログインのたびに bcrypt が書き換わる db_hash・zip の md5・同じ優先順位のプラグインの出力の順・DB の復元と開いたままのページの session_keepalive.php が重なって出る modx_user_settings が無い error）。毎回調べ直さずに済むよう、既知の揺れとして adaptive-validation-runner の references に書く",
+            "evidence": [
+                "trace.jsonl"
+            ],
+            "suggested_action": "update_reference",
+            "target": ".claude/skills/adaptive-validation-runner/references/environment.md",
+            "confidence": "medium"
+        },
+        {
+            "id": "finding-004",
+            "kind": "missing_instruction",
+            "summary": "判定表の「行」の欄の数え方（呼び出し側へ移す行）や、送り手の記述の誤り（qmrefresh の送り手）は自己レビューで見つかった。判定表の作成時に、送り手が「無い」と書く行は grep の根拠（コマンドと結果）を添える、行の数え方は表の先頭に書く、を planner の手順に足す",
+            "evidence": [
+                "trace.jsonl"
+            ],
+            "suggested_action": "update_skill",
+            "target": ".agent/agents/planner.md",
+            "confidence": "medium"
+        }
+    ]
+}

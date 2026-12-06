@@ -1,6 +1,6 @@
 # 受け取り元の判定表（Issue #1070）
 
-ExecPlan `.agent/plans/2026-11-10-request-source-narrowing.md` の M0 で作った表。GET と POST の両方を読む呼び出し（`anyv()`・`request_*var()`・`abort_if_invalid_id()`）を 1 つずつ、値が実際に届く場所で判定した。各段階（M2〜M7）の PR は、この表の該当の行を写す。
+ExecPlan `.agent/plans/archive/2026-12-07-request-source-narrowing.md` の M0 で作った表。GET と POST の両方を読む呼び出し（`anyv()`・`request_*var()`・`abort_if_invalid_id()`）を 1 つずつ、値が実際に届く場所で判定した。各段階（M2〜M7）の PR は、この表の該当の行を写す。
 
 - 基準のコミット: 7504536139d06465ea9a2a3eabe81e468363525a（origin/main、2026-12-05）。2026-12-06 に #1844（#2099・#2100）などが main に入り、下書きの画面（M3-04・M3-06）の呼び出しが 4 つ減ったので、その行と件数だけ合わせた（インストーラの `action` は選択肢が増えただけで、行は同じ）
 - 対象: 64 ファイル・213 か所（ExecPlan の Concrete Steps 2 の grep。コメントの行を除く）と、grep が除いている `manager/includes/helpers.php` の中の 2 か所（M2-26）。計 211 か所・127 行（2026-12-06 の取り込みのあと）

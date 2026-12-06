@@ -1,6 +1,6 @@
 # #1070 M0 の記録の使い方（修正前の main の動き）
 
-ファイル（すべてこのディレクトリ `.agent/plans/2026-11-10-request-source-narrowing-m0/`。結果の出力（TSV と中身）はリポジトリの外に置く）
+ファイル（すべてこのディレクトリ `.agent/plans/archive/2026-12-07-request-source-narrowing-m0/`。結果の出力（TSV と中身）はリポジトリの外に置く）
 
 | ファイル | 役目 |
 | --- | --- |
@@ -47,7 +47,7 @@
 ## 流し方
 
     EVO_VALIDATE_NAME=v1070m0 EVO_BIND_IP=127.0.0.40 NODE_PATH=<pw>/node_modules \
-      node .agent/plans/2026-11-10-request-source-narrowing-m0/1070-scenarios.js [--stage M2,M3] [--scenario 名前,前方一致*] [--variants V1,V2,V2a,V3,V0] \
+      node .agent/plans/archive/2026-12-07-request-source-narrowing-m0/1070-scenarios.js [--stage M2,M3] [--scenario 名前,前方一致*] [--variants V1,V2,V2a,V3,V0] \
                                     --out <tsv> --detail <dir> [--show] [--list]
 
 - `--stage` 段階で絞る（シナリオの `stage`。判定表の段階）。M2〜M7 の PR の確認は、その段階と、前の段階の V1 を流す
