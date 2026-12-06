@@ -234,14 +234,14 @@ function statements($toks)
 // sql-embed
 // ---------------------------------------------------------------------------
 
-const REQUEST_FUNCS = ['getv', 'anyv', 'postv', 'cookiev', 'get_strvar', 'post_strvar', 'request_strvar', 'get_textvar', 'post_textvar', 'request_textvar'];
+const REQUEST_FUNCS = ['getv', 'anyv', 'postv', 'cookiev', 'get_strvar', 'post_strvar', 'request_strvar', 'any_strvar', 'get_textvar', 'post_textvar', 'request_textvar', 'any_textvar'];
 const REQUEST_VARS = ['$_GET', '$_POST', '$_REQUEST', '$_COOKIE'];
 
 // 引数の値が、そのまま文字列として結果に出てこない関数（判定・整数化・エスケープ・ハッシュなど）
 const SAFE_FUNCS = [
     'isset', 'empty', 'is_numeric', 'is_array', 'is_string', 'is_int', 'is_scalar', 'ctype_digit',
     'in_array', 'array_key_exists', 'array_search', 'count', 'strlen', 'mb_strlen', 'intval', 'floatval', 'boolval', 'abs',
-    'to_intvar', 'get_intvar', 'post_intvar', 'request_intvar', 'to_uintvar', 'get_uintvar', 'post_uintvar', 'request_uintvar', 'escape', 'where_in', 'and_where_in',
+    'to_intvar', 'get_intvar', 'post_intvar', 'request_intvar', 'any_intvar', 'to_uintvar', 'get_uintvar', 'post_uintvar', 'request_uintvar', 'any_uintvar', 'escape', 'where_in', 'and_where_in',
     'md5', 'sha1', 'hash', 'crc32', 'password_hash', 'password_verify', 'preg_match', 'strpos', 'stripos',
     'strcmp', 'strcasecmp', 'hash_equals', 'max', 'min', 'round', 'floor', 'ceil', 'number_format',
     'filter_var', 'checkdate', 'strtotime', 'date', 'gmdate', 'mktime', 'is_file', 'is_dir', 'file_exists',
