@@ -3,7 +3,7 @@ if (!defined('IN_MANAGER_MODE') || IN_MANAGER_MODE != 'true') {
     exit();
 }
 
-if (request_intvar('a') === 8 || !sessionv('mgrValidated')) {
+if ((int) manager()->action === 8 || !sessionv('mgrValidated')) {
     return;
 }
 

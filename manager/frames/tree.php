@@ -3,7 +3,7 @@ if (!isset($modx) || !evo()->isLoggedin()) {
     exit;
 }
 
-$esc_request = anyv() ? db()->escape(anyv()) : [];
+$esc_request = getv() ? db()->escape(getv()) : [];
 
 $resourceTreeNodeName = config('resource_tree_node_name', '');
 $fieldtype = is_string($resourceTreeNodeName) && strpos($resourceTreeNodeName, 'edon') !== false
@@ -449,7 +449,7 @@ if (is_array($evtOut)) {
                                     <?= isSelectedTreeSortDir('ASC') ?>
                                 ><?= lang('sort_asc') ?></option>
                             </select>
-                            <input type="hidden" name="dt" value="<?= hsc(request_strvar('dt')) ?>"/>
+                            <input type="hidden" name="dt" value="<?= hsc(get_strvar('dt')) ?>"/>
                         </td>
                         <td width="1%"><a
                             href="#"

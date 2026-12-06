@@ -753,7 +753,7 @@ trait DocumentParserSubParserTrait
 
         if ($count_attempts == 1) {
             // append the redirect count string to the url
-            $currentNumberOfRedirects = request_uintvar('err', 0);
+            $currentNumberOfRedirects = get_uintvar('err', 0);
             if ($currentNumberOfRedirects > 3) {
                 $modx->messageQuit(
                     "Redirection attempt failed - please ensure the document you're trying to redirect to exists. <p>Redirection URL: <i>{$url}</i></p>"

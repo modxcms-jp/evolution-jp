@@ -36,8 +36,8 @@ class logHandler
         $this->setEntry($msg, $internalKey, $username, $itemname);
         // action・itemid が渡されたらそれを使う。空なら今のリクエストの a・id
         $this->writeToLog(
-            $action !== '' ? $action : request_intvar('a'),
-            $itemid !== '' ? $itemid : request_textvar('id', 'x')
+            $action !== '' ? $action : (int) manager()->action,
+            $itemid !== '' ? $itemid : any_textvar('id', 'x')
         );
     }
 

@@ -1329,7 +1329,7 @@ class DocumentParser
         $_SESSION['modx.session.created.time'] = request_time();
         $_SESSION['mgrDocgroups'] = $this->manager->getMgrDocgroups($userid);
 
-        $_SESSION['modx.mgr.session.cookie.lifetime'] = request_strvar('rememberme')
+        $_SESSION['modx.mgr.session.cookie.lifetime'] = get_strvar('rememberme')
             ? (int)($this->config['session.cookie.lifetime'] ?? 0)
             : 0
         ;
@@ -1337,7 +1337,7 @@ class DocumentParser
             'modx_remember_manager',
             $user['username'],
             [
-                'expires' => request_strvar('rememberme')
+                'expires' => get_strvar('rememberme')
                     ? (int) strtotime('+1 month')
                     : request_time() - 3600,
                 'path' => MODX_BASE_URL,

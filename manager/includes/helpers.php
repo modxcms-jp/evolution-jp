@@ -282,8 +282,8 @@ function manager_is_safe_mode_request()
 {
     return is_post()
         && postv('manager_safe_mode') !== null
-        && anyv('a') === '1'
-        && anyv('f') === 'menu';
+        && postv('a') === '1'
+        && postv('f') === 'menu';
 }
 
 function manager_apply_safe_mode_request()
@@ -304,7 +304,7 @@ function manager_is_logout_without_plugins_request()
 {
     return sessionv('mgrValidated')
         && is_post()
-        && anyv('a') === '8'
+        && postv('a') === '8'
         && postv('manager_logout_without_plugins') === '1';
 }
 

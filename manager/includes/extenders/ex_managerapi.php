@@ -760,7 +760,7 @@ class ManagerAPI
         }
 
         abort_if_invalid_id(anyv('id'), true);
-        $id = request_intvar('id');
+        $id = any_intvar('id');
 
         $username = $this->editLockedBy(EvoFormFlow::screen($type, 'edit'), $id);
         if ($username !== '') {
@@ -1768,7 +1768,7 @@ class ManagerAPI
             }
 
             // 形式違い・配列は 0（ルート）になり、ルートが許可の一覧に無ければ拒否される
-            $id = request_intvar('pid');
+            $id = any_intvar('pid');
         }
 
         return $this->isInAllowedParents($id);

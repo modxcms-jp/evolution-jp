@@ -16,7 +16,7 @@ if (sessionv('mgrValidated') && sessionv('usertype') !== 'manager') {
 // 画面のクエリをログインフォームに持たせる（行き先は login.processor.functions.php の loginRedirectUri()）。
 // POST と状態を変える操作は、開き直しても同じ画面にならないので持たせない
 $loginReturn = '';
-if (is_get() && anyv('a') && !isCsrfProtectedAction(manager()->action)) {
+if (is_get() && getv('a') && !isCsrfProtectedAction(manager()->action)) {
     $loginReturn = serverv('QUERY_STRING', '');
 }
 // 言語は manager/index.php の loadLexicon() で読み込み済み
