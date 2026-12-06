@@ -265,7 +265,12 @@ function get_alias($id, $alias, $parent, $pagetitle)
         $parent = '0';
     }
     if ($alias && !evo()->config('allow_duplicate_alias')) {
-        return _check_duplicate_alias($id, $alias, $parent);
+        // 保存する形（末尾の / と、更新では friendly_url_suffix を外した値）で重複を確かめる
+        $saved = aliasAsSaved($alias);
+        if ($saved !== '') {
+            _check_duplicate_alias($id, $saved, $parent);
+        }
+        return $alias;
     }
 
     if ($alias || !evo()->config('automatic_alias')) {
@@ -279,6 +284,14 @@ function get_alias($id, $alias, $parent, $pagetitle)
         return evo()->manager->get_alias_num_in_folder($id, $parent);
     }
     return $alias;
+}
+
+function aliasAsSaved($alias)
+{
+    if (substr($alias, -1) === '/') {
+        $alias = evo()->stripAlias(DocAPI::stripFolderSlash($alias));
+    }
+    return stripAliasSuffix($alias);
 }
 
 function _check_duplicate_alias($id, $alias, $parent)
