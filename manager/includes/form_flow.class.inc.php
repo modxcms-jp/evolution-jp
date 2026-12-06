@@ -121,7 +121,7 @@ final class EvoFormFlow
      */
     public static function requestedAfterSave(array $extra = []): string
     {
-        return request_choicevar('after_save', array_merge(self::AFTER_SAVE, $extra), '');
+        return any_choicevar('after_save', array_merge(self::AFTER_SAVE, $extra), '');
     }
 
     /**

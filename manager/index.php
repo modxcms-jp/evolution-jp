@@ -60,10 +60,10 @@ $modx->loadLexicon('manager');
 // send the charset header
 header(sprintf('Content-Type: text/html; charset=%s', config('modx_charset', 'utf-8')));
 
-// 画面の振り分けの番号 a は、画面の側と同じ読み方（request_intvar）で 1 回だけ読む。
+// 画面の振り分けの番号 a は、画面の側と同じ読み方（any_intvar）で 1 回だけ読む。
 // 正の整数だけを番号として受け、先頭の 0・数字以外を含む値・配列は、番号として当てはまらない値（0）にする。
 // 当てはまらない値は、下の振り分けで「未実装」の画面に進み、画面の側でも拒否される
-$requestedAction = request_intvar('a');
+$requestedAction = any_intvar('a');
 // a が指定されたか（値は見ない。'0'・空は未指定と同じ扱い）
 $isActionSpecified = (bool) anyv('a');
 manager()->action = anyv('a') === null ? 1 : $requestedAction;
@@ -78,7 +78,7 @@ $managerSafeModeUpdated = manager_apply_safe_mode_request();
 // accesscontrol.inc.php が読み直した権限で、もう一度そろえる
 manager_sync_safe_mode();
 
-if ($managerSafeModeUpdated && anyv('manager_safe_mode_redirect') === '1') {
+if ($managerSafeModeUpdated && postv('manager_safe_mode_redirect') === '1') {
     header('Location: ' . MODX_MANAGER_URL);
     exit;
 }
@@ -413,7 +413,7 @@ register_shutdown_function('manager_log_shutdown_fatal');
 try {
 
 // 画面・断片の入口を開けるか（表は ManagerAPI::ROUTE_OPERATIONS。表に無い入口は、それぞれの画面・処理の先頭で確かめる）
-if (!manager()->canOpenRoute((int)manager()->action, request_strvar('f'))) {
+if (!manager()->canOpenRoute((int)manager()->action, any_strvar('f'))) {
     alert()->setError(3);
     alert()->dumpError();
 }
@@ -498,7 +498,7 @@ switch (manager()->action) {
                 exit;
             }
             include_once MODX_MANAGER_PATH . 'frames/' . $frame . '.php';
-        } elseif (anyv('ajaxa') !== null) {
+        } elseif (getv('ajaxa') !== null) {
             include(MODX_MANAGER_PATH . 'ajax.php');
         } // ajax-action
         break;

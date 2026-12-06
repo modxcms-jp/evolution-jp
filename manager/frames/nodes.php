@@ -29,16 +29,16 @@ if (getv('savestateonly')) {
 }
 
 // setup sorting
-if (request_strvar('tree_sortby')) {
-    sessionv('*tree_sortby', request_strvar('tree_sortby'));
+if (get_strvar('tree_sortby')) {
+    sessionv('*tree_sortby', get_strvar('tree_sortby'));
 }
 
-if (request_strvar('tree_sortdir')) {
-    sessionv('*tree_sortdir', request_strvar('tree_sortdir'));
+if (get_strvar('tree_sortdir')) {
+    sessionv('*tree_sortdir', get_strvar('tree_sortdir'));
 }
 
 // ゴミ箱のボタンで開け閉めした状態（tree.js の toggleTrash()）。ログアウトまで覚える
-$trashOpen = request_boolvar('tree_trash_open', null);
+$trashOpen = get_boolvar('tree_trash_open', null);
 if ($trashOpen !== null) {
     sessionv('*tree_trash_open', $trashOpen ? 1 : 0);
 }

@@ -100,7 +100,7 @@ if (manager()->action != 1) {
         'username'    => (string) sessionv('mgrShortname'),
         'lasthit'     => (int) serverv('REQUEST_TIME', time()),
         'action'      => (int) manager()->action,
-        'id'          => request_intvar('id'),
+        'id'          => any_intvar('id'),
         'ip'          => (string) real_ip()
     ];
 

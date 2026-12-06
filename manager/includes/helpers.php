@@ -282,8 +282,8 @@ function manager_is_safe_mode_request()
 {
     return is_post()
         && postv('manager_safe_mode') !== null
-        && anyv('a') === '1'
-        && anyv('f') === 'menu';
+        && postv('a') === '1'
+        && postv('f') === 'menu';
 }
 
 function manager_apply_safe_mode_request()
