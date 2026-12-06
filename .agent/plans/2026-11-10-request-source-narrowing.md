@@ -22,7 +22,8 @@ Issue: #1070
   - (2026-12-06) 判定表の M5-01〜34 のとおり（get 14 行・post 17 行・any 4 行）と、ついでの修正 2 つ（ログインの成功の処理の `rememberme` を `input()` とそろえる、関連の解除で `coupling` が無いときは止める）。同じ環境で M4 の head（900f13844）を流して比べ、全 149 本の V1 は差 0、V3 は V1 と同じ（`m5-login-remember` の V3 に前のセッションの行が混ざる揺れがあり、流し直して一致）。V2 の 27 行は値が無いときの動きになった。関連の解除は、前は `coupling` が無くても止まらずに末尾の処理（`secureMgrDocument()`・`private_memgroup` の再計算・操作の記録）まで進んでいたので、絞ったあとに外部が本文で送ると気づけないまま成功として戻る。値が無ければ止めるようにした（自己レビューの低 1）。自動ログイン（`token_auth()`）は `rememberme` を自分で `get_strvar()` で読むので、M5-34 の影響を受けない
 - [x] (2026-12-06) M6: ファイルブラウザ（`manager/media/`。3 ファイル・15 か所）
   - (2026-12-06) 判定表の M6-01〜15 のとおり（get 2・post 9・any 3・呼び出し側へ移す 1）。`dirOrFail()` は `folder` を引数で受け、readText は `getv('folder', '')`、saveText・newfile・unzip は `postv('folder', '')` を渡す。同じ環境で M5 の head（f66b3fa70）を流して比べ、全 149 本の V1 は差 0（貼り付けのアップロード `m6-picker-uploadpasted` を含む）。V2 の 17 本は値が無いときの動き（ルートのフォルダが対象）になった。本文が `post_max_size` を超えた管理モードの要求は、シナリオの外で確かめ、修正前と同じくピッカーとして扱われない。自己レビューは高・中なし。低 2 つ（M6-06 の行の欄の数え方、M6-01 の理由）は判定表を直した
-- [ ] M7: 同梱のプラグイン・スニペットとインストーラ（`assets/`・`install/`。13 ファイル・24 か所）
+- [x] (2026-12-06) M7: 同梱のプラグイン・スニペットとインストーラ（`assets/`・`install/`。13 ファイル・24 か所）
+  - (2026-12-06) 判定表の M7-01〜21 のとおり（get 7・post 2・any 15。`anyv()` のままの 3 行はコードを変えない）。同じ環境で M6 の head（823866153）を流して比べ、全 149 本の V1 は差 0、V3 も差 0。V2 で変わった 5 本（Ditto の `jsonp`、mm_inherit の `parent`、QuickManager のログアウトと保存、WebLogin の有効化）は V0 と一致した。`m5-login-noremember` の V0 で `db_hash` が 1 回だけ違ったが、流し直して 2 回とも修正前と同じ（揺れ）。WebLogin の `id`（M7-19・20）は、V2 で `id` を本文へ移すと文書の特定ごと変わるので、読む場所の差（`active_users` の id の列だけ）はシナリオで見分けられない。自己レビューは高・中なし。低 3 つ（M7-06 の送り手の記述、M7-07 が公開側でも通ること、M7-10 の行番号）は判定表と下の記述を直した
 - [ ] M8: `request_*var()` を消し、文書・lint を仕上げ、PHP 7.4 を含めて横断で確かめる
 
 ## Surprises & Discoveries
@@ -56,7 +57,7 @@ Issue: #1070
 - 値が無いときの動きが「対象が広がる」になる行が 2 つある。完全な削除（`a=64`。`manager/processors/document/remove_content.processor.php:20`）は `id` が無ければゴミ箱の全件を消す。ファイルブラウザの書く操作は `folder` が無ければルートのフォルダを対象にする。絞ると、本来と違う場所に値を置いた要求がこの動きに進む（要相談 2・3）。M0 の V2 の記録でも、この 2 つは対象が広がる前提で DB・ファイルを用意する。
 - ファイルブラウザの `type` は、URL に付かない送り手がある。TinyMCE7 の貼り付けのアップロード（`assets/plugins/tinymce7/js/mcpuk-picker.js:606-607`）は `action`・`type` を本文だけで送る。`scope` は、本体の JS がすべての要求の URL に付ける（書く操作は本文にも）。
 - `ManageActions::dirOrFail()`（`manager/media/browser/evo/lib/ManageActions.php:212`）は、読む操作（readText。クエリ）と書く操作（saveText・newfile・unzip。本文）の 4 つが通る。操作ごとに絞るには、`folder` を引数で受ける形にする。
-- 公開側で post に絞る行は無かった（公開側で絞るのは get だけ）。Decision Log の「無害化が外れても困らない理由を書く」に当たる行は無い。
+- 公開側で post に絞る行は無かった（公開側で絞るのは get だけ）。Decision Log の「無害化が外れても困らない理由を書く」に当たる行は無い。（2026-12-06 の M7 の自己レビューで訂正: M7-07 の `quickmanager` は、公開側の QuickManager の TV の保存でも `OnDocFormSave` から通る。int として読み、TV のフォームは送らないので、無害化の有無で結果は変わらない。理由は判定表の M7-07）
 - QuickManager の `on_doc_form_prerender.php:10` は、すでに `get_intvar('a') === 4` で読んでいる（リンクで開いた新規のときだけ既定のテンプレートを決め、テンプレートの切り替えの再表示では決め直さない動きになっている）。この計画の対象の外（`get_` の呼び出し）なので変えない。
 - `assets/docs/deprecations.md:200` が、`input_*()` の置き換え先として `request_` のヘルパーの名前を挙げている。M1 で `any_` を足すとき・M8 で `request_` を消すときに、ここも直す。
 
@@ -115,7 +116,7 @@ Issue: #1070
   理由: `abort_if_invalid_id()` の決定と同じ考え（確かめる値と使う値の受け取り元をそろえる）。同じ要求の同じ値を、場所によって違う読み方にしない。
 - 2026-12-06 / Claude（planner）: `ManageActions::dirOrFail()` の `folder`（M6-06）は「呼び出し側へ移す」にする。`dirOrFail(PathResolver $resolver, $folder)` にし、readText は `getv('folder', '')`、saveText・newfile・unzip は `postv('folder', '')` を渡す。
   理由: メインの決定（`folder` は操作ごとに絞る）を、4 つの操作が通る共通の関数でも守るため。関数の中で操作を見て分ける書き方は、受け取り元がコードから読めないので採らない。
-- 2026-12-06 / Claude（planner）: 送り手が本体・同梱のコードに無い行のうち、入口が URL に限られると言える 3 行は get にする: 自動ログインの `rememberme`（M2-15。同じ関数が `auth_token` を `get_strvar()` で読む）、ツリーの `dt`（M2-21。ツリーの入口は `fetch` の GET だけ）、Ditto の `jsonp`（M7-13。JSONP は `<script src>` の GET）。言えないもの（QuickManager の `qmrefresh`＝M7-06）は any に残した。判定表の先頭に一覧があり、メインで any に戻してよい。
+- 2026-12-06 / Claude（planner）: 送り手が本体・同梱のコードに無い行のうち、入口が URL に限られると言える 3 行は get にする: 自動ログインの `rememberme`（M2-15。同じ関数が `auth_token` を `get_strvar()` で読む）、ツリーの `dt`（M2-21。ツリーの入口は `fetch` の GET だけ）、Ditto の `jsonp`（M7-13。JSONP は `<script src>` の GET）。言えないもの（QuickManager の `qmrefresh`＝M7-06）は any に残した（2026-12-06 の M7 の自己レビューで訂正: `qmrefresh` は同梱の公開側のツールバーの編集リンクがクエリで送り、テンプレートの切り替えで本文でも届く K2。any のまま）。判定表の先頭に一覧があり、メインで any に戻してよい。
 - 2026-12-06 / Claude（planner）: 仕様変更の印（●）は、絞る行のうち、処理（M5）とファイルブラウザの API（M6）のすべてと、外部が URL を作る 2 行（M2-15・M7-13）に付ける。画面（M3・M4）と、送り手が同梱の画面だけの行（QuickManager のログアウト、WebLogin の有効化のリンクなど）には付けない。
   理由: Plan of Work の「外部の拡張が処理・ファイルブラウザの API・同梱のスニペットへ値を送っているとき」に合わせた。画面は、リンクで開くもので、外部のコードが本文で値を送る入口ではない。
 - 2026-12-06 / Claude（planner）: 要相談（決めていない。メインの判断待ち。選択肢は判定表の「要相談」）: (1) 呼び出し元の無い `isAllowed()` の `pid` をどうするか、(2) 完全な削除（`a=64`）の `id` を get に絞るか（絞ると、本文に `id` を置いた要求は全件の削除に進む）、(3) ファイルブラウザの書く操作の `folder` を決定どおり post に絞るか（絞ると、クエリで `folder` を送る要求はルートのフォルダが対象になる）。
@@ -295,7 +296,7 @@ M2〜M7 ディレクトリごとの書き換え（各段階で同じ手順）
     - M4: エレメントの 6 つの画面は、`request_intvar('a')` を `(int) manager()->action` にするだけ（`id` は M2 の `openElementForm()` が読む）。モジュールの依存関係の画面（`a=113`）は `id` を any に残し、`op`・`type`・`newids`・`depid` を post にする。守りの判定（`isCsrfProtectedAction()` の `op`）は any のままで、処理より広い。
     - M5: `login.processor.functions.php:586` を `input('rememberme')` にする（`input()` と同じく本文から読む）。アクセス権の 2 つの処理は、`operation` を `any_choicevar()` で読み、各 `case` の中の値を判定表のとおり get / post で読む。完全な削除（`remove_content.processor.php`）の `id` は、要相談 2 の結論のとおりにする。
     - M6: `PickerScope.php` の `type` と `api.php` の `scope`・`action` は K5 で残す。`folder`・`foldersOnly` は操作ごとに、今の JS が送る場所に合わせて get か post に絞る（Decision Log。書く操作の `folder` は要相談 3 の結論のとおり）。`ManageActions::dirOrFail()` は `folder` を引数で受ける形にし、readText は `getv('folder', '')`、saveText・newfile・unzip は `postv('folder', '')` を渡す。本文が `post_max_size` を超えたとき（`api.php` の `too_large` の分岐）に、管理モードの要求がピッカーとして扱われないこと（`scope` を URL から読めること）も V1 に入れる。TinyMCE7 の貼り付けのアップロード（`type` を本文だけで送る）も V1 に入れる。
-    - M7: 公開側で post に絞る行は無い（判定表）。公開側で絞るのは get だけなので、無害化の有無は変わらない。WebLogin の呼び出しは `assets/snippets/weblogin/snippet.weblogin.php` ほかのファイルにあり、既存のサイトにもそのまま反映される。
+    - M7: 公開側で post に絞る行は、公開側の QuickManager の TV の保存でも通る M7-07 だけ（int として読むので、無害化の有無で結果は変わらない）。ほかに公開側で絞るのは get だけなので、無害化の有無は変わらない。WebLogin の呼び出しは `assets/snippets/weblogin/snippet.weblogin.php` ほかのファイルにあり、既存のサイトにもそのまま反映される。
 16. 確かめる（各段階）。
     - M0 のシナリオのうち、その段階で触れた画面・操作のものを V1・V2・V3 で流し、`<work>/1070-<段階>.tsv` に書く。期待は Validation and Acceptance の表のとおり。前の段階で触れたシナリオも V1 だけ流し直し、変わっていないことを確かめる。
     - 変えたファイルを `docker run --rm -v "$PWD":/app -w /app php:7.4-cli php -l <ファイル>` で構文チェックする。
