@@ -145,3 +145,21 @@
 - **課題**: 公開側（`privateweb`。Web 側で非公開）の絞り込みを、管理画面にログインした管理者に外すかどうかが関数ごとに違う。`getDocumentObject()`・`getDocuments()`・`getAllChildren()`・キャッシュの読み込みの確認は外し（`getAllChildren()` は所属に関係なく外す）、`getPageInfo()`・`getActiveChildren()`・`getDocumentChildren()` は外さない。同じ文書が、ページとしては見えるのにメニューや一覧には出ない、といった食い違いになる。外す関数の結果は、「ログイン時のキャッシュ」（`disable_cache_at_login`）を無効にしたサイトでは、キャッシュする部品の出力ごとページキャッシュに入り、ログインしていない訪問者にも出うる
 - **改善案**: 公開側の取得の条件を、管理画面側と同じく 1 か所（`privateweb` と Web 側の所属と管理者の判定から式を返すメソッド）にまとめ、各関数はそれを使う。外す向きにそろえるなら、外した結果がページキャッシュに入らないようにする（外したリクエストではページキャッシュを書かない、など）。外さない向きにそろえるなら、管理者がログインしたまま非公開のページを確かめる手段（プレビューなど）を別に用意する
 - **関連 Issue**: なし（新規候補。#1338 で、管理者の判定を「ロールの ID が 1」から `ManagerAPI::bypassesDocumentGroups()`（`isAdmin()` または `save_role`）に置き換えた。公開側の扱いをそろえる向きはここで決める）
+
+## ロールの権限の一覧が、何か所にも書き写されている
+
+- **発見日**: 2026-12-07
+- **発見元**: 権限の作りを見直す ExecPlan（`.agent/plans/2026-11-11-permission-model-review.md`、#1357）の M6（権限の依存）の計画
+- **ファイル**: `manager/processors/permission/save_role.processor.php`（保存する列の一覧を 1 行の文字列で持つ）、`manager/actions/permission/mutate_role.dynamic.php`（`render_form()` の呼び出しの並び。群・表示名・オンで固定かを持つ）、`install/sql/create_tables.sql`（`user_roles` の列）、`install/sql/default_settings.sql`・`default_settings_custom.sql`（既定のロールの値）、`manager/includes/migrations/00000000_baseline.php`（足す列の一覧）
+- **課題**: 権限（`user_roles` の列）の一覧の正が無く、権限を足す・消すたびに、保存の処理と編集画面の両方を手で合わせている。保存の一覧から漏れると、画面で付けても保存されない。編集画面から漏れると、保存で 0 に書き直される（`edit_parser`・`save_parser` はこの形で、画面に出ず保存で 0 になる）。権限の表示名を出したい場所（設定の確認でロールの権限を知らせるなど）は、編集画面の中の言語キーを引けないので、列名をそのまま出すしかない
+- **改善案**: 権限の一覧（列名・群・表示名の言語キー・オンで固定か）を ManagerAPI の定数 1 つに置き（#1357 の `OPERATION_PERMISSIONS`・`PERMISSION_DEPENDENCIES` の隣）、保存の処理・編集画面・設定の確認がそれを読む。列の定義（`create_tables.sql`）と既定の値・マイグレーションは別に残る（SQL とマイグレーションの決まり）が、単体確認で定数と `create_tables.sql` の列を突き合わせられる
+- **関連 Issue**: #1357（M6 では一覧を増やさず、依存のある権限だけの表を足す）
+
+## 古いサイトの Editor ロールの、削除とゴミ箱の権限の入れ替わりが直っていない
+
+- **発見日**: 2026-12-07
+- **発見元**: 権限の作りを見直す ExecPlan（`.agent/plans/2026-11-11-permission-model-review.md`、#1357）の M6（権限の依存）の計画で、既定のロールを依存の表に当てたとき
+- **ファイル**: `install/sql/default_settings.sql`（新規インストールの値は d234b721b で直した）、`manager/includes/migrations/20261031_093958_fix_shifted_role3_permissions.php`（ロール 3 だけを直す）
+- **課題**: `install/sql/default_settings.sql` で入れたサイト（`default_settings_custom.sql` を使わなかったもの）の Editor（id 2）は、`move_document` の列が入った版（1.0.22J・1.0.23J・1.2.6J で確かめた。1.0.15J は正しい）から 1.3.x まで、`delete_document` が 0・`empty_trash` が 1 で入った。削除はできないのにゴミ箱は空にできる。d234b721b は新規インストールの値だけを直し、既存の Editor を直すマイグレーションが無い（同じ誤りのロール 3 にはある）
+- **改善案**: ロール 3 と同じく、id 2・名前 `Editor` で、権限の値が配布した値と全部同じ行だけを直すマイグレーションを足す（利用者が値を変えた行は触らない）。権限の依存で `empty_trash` を `delete_document` に依存させるか（#1357 の未決 D10）と一緒に決める
+- **関連 Issue**: #1357（未決 D10）
