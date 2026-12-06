@@ -8,7 +8,7 @@ include_once __DIR__ . '/mutate_user/form_values.php';
 require_once __DIR__ . '/mutate_user/user_form_rows.php';
 require_once MODX_CORE_PATH . 'settings_form.class.inc.php';
 
-$action = request_intvar('a');
+$action = (int) manager()->action;
 
 switch ($action) {
     case 88:
@@ -28,7 +28,7 @@ switch ($action) {
         alert()->dumpError();
 }
 
-$user = request_intvar('id');
+$user = get_intvar('id');
 if ($action === 87) {
     $user = 0; // 新規は id を使わない
 }

@@ -79,7 +79,7 @@ function entity($key, $default = null)
                 </li>
             <?php endif; ?>
             <?php
-            if (request_intvar('a') === 22) {
+            if ((int) manager()->action === 22) {
                 if (evo()->hasPermission('new_snippet')) {
                     echo manager()->ab([
                         'onclick' => 'duplicaterecord();',

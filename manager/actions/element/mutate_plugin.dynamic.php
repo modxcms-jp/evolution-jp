@@ -251,7 +251,7 @@ function entity($key, $default = null)
                 </li>
             <?php endif; ?>
             <?php
-            if (request_intvar('a') === 102) {
+            if ((int) manager()->action === 102) {
                 $params = [
                     'onclick' => 'duplicaterecord();',
                     'label' => lang('duplicate')

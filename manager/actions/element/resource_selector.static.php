@@ -20,19 +20,19 @@ $mxla = globalv('modx_lang_attribute') ?: 'en';
 
 // get name of callback function
 // 文字列かつ JS の識別子の形のときだけ受け付ける
-$callback = request_strvar('callback');
+$callback = get_strvar('callback');
 if (!preg_match('/^[A-Za-z_$][\w$]*$/D', $callback)) {
     $callback = '';
 }
 
 // get resource type
-$type = request_choicevar('type', ['snippet', 'template', 'tv', 'chunk', 'plugin', 'document'], 'document');
+$type = get_choicevar('type', ['snippet', 'template', 'tv', 'chunk', 'plugin', 'document'], 'document');
 
 // get selection mode: single (default) / multiple
-$selectMode = request_choicevar('select', ['single', 'multiple'], 'single');
+$selectMode = get_choicevar('select', ['single', 'multiple'], 'single');
 
 // get search string
-$query = request_strvar('search');
+$query = get_strvar('search');
 
 // select SQL（件数と本体で FROM 以降を共有する。ORDER BY は本体だけ）
 $title = '';
@@ -186,9 +186,9 @@ switch ($type) {
     setTimeout("restoreChkBoxes();", 100);
 </script>
 <form name="selector" method="get">
-    <input type="hidden" name="id" value="<?= request_intvar('id') ?>"/>
-    <input type="hidden" name="a" value="<?= request_intvar('a') ?>"/>
-    <input type="hidden" name="listmode" value="<?= hsc(request_strvar('listmode')) ?>"/>
+    <input type="hidden" name="id" value="<?= get_intvar('id') ?>"/>
+    <input type="hidden" name="a" value="<?= (int) manager()->action ?>"/>
+    <input type="hidden" name="listmode" value="<?= hsc(get_strvar('listmode')) ?>"/>
     <input type="hidden" name="op" value=""/>
     <input type="hidden" name="type" value="<?= hsc($type) ?>"/>
     <input type="hidden" name="select" value="<?= hsc($selectMode) ?>"/>
@@ -242,7 +242,7 @@ switch ($type) {
                         <?php
                         include_once(MODX_CORE_PATH . 'controls/data_table.class.php');
                         $total = (int) db()->getValue(db()->select('COUNT(*)', $from, $where));
-                        $listmode = request_intvar('listmode');
+                        $listmode = get_intvar('listmode');
                         $params = ['a' => 84, 'type' => $type, 'select' => $selectMode, 'callback' => $callback];
                         if ($query !== '') {
                             $params['search'] = $query;

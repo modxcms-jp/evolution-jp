@@ -133,7 +133,7 @@ function content($key, $default = null)
                 </li>
             <?php endif; ?>
             <?php
-            if (request_intvar('a') === 108) {
+            if ((int) manager()->action === 108) {
                 if (evo()->hasPermission('delete_module')) {
                     echo manager()->ab(
                         [
@@ -305,9 +305,9 @@ function content($key, $default = null)
                 </table>
             </div>
 
-            <?php if (request_intvar('a') === 107) { ?>
+            <?php if ((int) manager()->action === 107) { ?>
                 <input name="guid" type="hidden" value="<?= manager()->createGuid() ?>" />
-            <?php } elseif (request_intvar('a') === 108) { ?>
+            <?php } elseif ((int) manager()->action === 108) { ?>
                 <!-- Dependencies -->
                 <div class="tab-page" id="tabDepend">
                     <h2 class="tab"><?= lang('settings_dependencies') ?></h2>

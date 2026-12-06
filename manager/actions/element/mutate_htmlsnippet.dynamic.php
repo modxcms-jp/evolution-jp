@@ -125,7 +125,7 @@ if (isset($content['which_editor'])) {
                 </li>
             <?php endif; ?>
             <?php
-            if (request_intvar('a') === 78) {
+            if ((int) manager()->action === 78) {
                 if (evo()->hasPermission('new_chunk')) {
                     echo manager()->ab(
                         [

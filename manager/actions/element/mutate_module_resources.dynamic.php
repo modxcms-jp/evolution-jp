@@ -8,7 +8,7 @@ if (!evo()->hasPermission('edit_module')) {
     alert()->dumpError();
 }
 
-$id = request_intvar('id');
+$id = any_intvar('id');
 
 // make sure the id's a number（SQL に組み込む前に確かめる）
 if (!$id) {
@@ -32,10 +32,10 @@ if ($username !== '') {
 // take action
 // 対象の ID は先に整数の配列にそろえ、空なら何もしない（count(null) や IN () を作らない）
 $depTypes = ['chunk' => 10, 'document' => 20, 'plugin' => 30, 'snippet' => 40, 'template' => 50, 'tv' => 60];
-switch (request_choicevar('op', ['add', 'del'], '')) {
+switch (post_choicevar('op', ['add', 'del'], '')) {
     case 'add':
-        $opids = request_idsvar('newids');
-        $type = $depTypes[request_choicevar('type', array_keys($depTypes), '')] ?? 0;
+        $opids = post_idsvar('newids');
+        $type = $depTypes[post_choicevar('type', array_keys($depTypes), '')] ?? 0;
         if (!$opids || !$type) {
             break;
         }
@@ -54,7 +54,7 @@ switch (request_choicevar('op', ['add', 'del'], '')) {
         }
         break;
     case 'del':
-        $opids = request_idsvar('depid');
+        $opids = post_idsvar('depid');
         if (!$opids) {
             break;
         }

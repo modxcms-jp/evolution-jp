@@ -112,33 +112,33 @@ any の 101 か所の内訳: K1 5、K2 81（うち文書の編集画面の `id`�
 
 | 番号 | ファイル | 行 | キー | 今の書き方 | 数 | 送り手 | 判定 | 理由 | 外部 | 済 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| M4-01 | `manager/actions/element/mutate_htmlsnippet.dynamic.php` | 128 | `a` | `request_intvar` | 1 | 振り分けと同じ値 | `manager()->action` | | ー | |
-| M4-02 | `manager/actions/element/mutate_module.dynamic.php` | 136, 308, 310 | `a` | `request_intvar` ×3 | 3 | 振り分けと同じ値 | `manager()->action` | | ー | |
-| M4-03 | `manager/actions/element/mutate_plugin.dynamic.php` | 254 | `a` | `request_intvar` | 1 | 振り分けと同じ値 | `manager()->action` | | ー | |
-| M4-04 | `manager/actions/element/mutate_snippet.dynamic.php` | 82 | `a` | `request_intvar` | 1 | 振り分けと同じ値 | `manager()->action` | | ー | |
-| M4-05 | `manager/actions/element/mutate_templates.dynamic.php` | 55, 202 | `a` | `request_intvar` ×2 | 2 | 振り分けと同じ値 | `manager()->action` | | ー | |
-| M4-06 | `manager/actions/element/mutate_tmplvars.dynamic.php` | 300, 530 | `a` | `request_intvar` ×2 | 2 | 振り分けと同じ値 | `manager()->action` | | ー | |
-| M4-07 | `manager/actions/element/mutate_module_resources.dynamic.php` | 11 | `id` | `request_intvar` | 1 | クエリ: `EvoShell.go("index.php?id=…&a=113")`（`manager/actions/element/mutate_module.dynamic.php:61`）。本文: 画面自身へ送るフォーム（同ファイル :173-178）の hidden | any | K2 | ー | |
-| M4-08 | `manager/actions/element/mutate_module_resources.dynamic.php` | 35 | `op` | `request_choicevar` | 1 | 本文: hidden の `op`（:175）に `removeDependencies()`（:117）・`setResource()`（:148）が入れて送る | post | 守りの判定（M2-08）は any のまま、処理より広く読む | ー | |
-| M4-09 | `manager/actions/element/mutate_module_resources.dynamic.php` | 38 | `type` | `request_choicevar` | 1 | 本文: hidden（:176） | post | | ー | |
-| M4-10 | `manager/actions/element/mutate_module_resources.dynamic.php` | 37 | `newids` | `request_idsvar` | 1 | 本文: hidden（:177） | post | | ー | |
-| M4-11 | `manager/actions/element/mutate_module_resources.dynamic.php` | 57 | `depid` | `request_idsvar` | 1 | 本文: チェックボックス `name="depid[]"`（:221） | post | | ー | |
-| M4-12 | `manager/actions/element/mutate_template_tv_rank.dynamic.php` | 10 | `id` | `request_intvar` | 1 | クエリ: リンク（`manager/actions/element/mutate_templates.dynamic.php:260`）と、並べ替えのフォームの `action="index.php?a=117&id=…"`（同ファイル :146。POST でも `id` はクエリ） | get | | ー | |
-| M4-13 | `manager/actions/element/ajax/mutate_templates.php` | 6, 7 | `id` | `request_intvar` ×2 | 2 | クエリ: `Evo.fetch()`（`manager/actions/element/mutate_templates.dynamic.php:298-303`） | get | | ー | |
-| M4-14 | `manager/actions/element/resource_selector.static.php` | 23 | `callback` | `request_strvar` | 1 | クエリ: `window.open("index.php?a=84&select=…&type=…&callback=…")`（`manager/actions/element/mutate_module_resources.dynamic.php:158`）、画面自身への `method="get"` のフォーム（同ファイル :188、hidden :195）、ページ送りのリンク（:246） | get | | ー | |
-| M4-15 | `manager/actions/element/resource_selector.static.php` | 29 | `type` | `request_choicevar` | 1 | M4-14 と同じ（hidden :193） | get | | ー | |
-| M4-16 | `manager/actions/element/resource_selector.static.php` | 32 | `select` | `request_choicevar` | 1 | M4-14 と同じ（hidden :194） | get | | ー | |
-| M4-17 | `manager/actions/element/resource_selector.static.php` | 35 | `search` | `request_strvar` | 1 | クエリ: `method="get"` のフォームの入力欄と、ページ送りのリンク（:248） | get | | ー | |
-| M4-18 | `manager/actions/element/resource_selector.static.php` | 189 | `id` | `request_intvar` | 1 | クエリ: `method="get"` のフォームの hidden に出し直すだけ（開く URL に `id` は無い） | get | | ー | |
-| M4-19 | `manager/actions/element/resource_selector.static.php` | 190 | `a` | `request_intvar` | 1 | 振り分けと同じ値（hidden に出す） | `manager()->action` | | ー | |
-| M4-20 | `manager/actions/element/resource_selector.static.php` | 191, 245 | `listmode` | `request_strvar` ×1、`request_intvar` ×1 | 2 | クエリ: `method="get"` のフォームの hidden（:191。`changeListMode()` :143-148 が切り替える）と、ページ送りのリンク（:251） | get | | ー | |
-| M4-21 | `manager/actions/permission/mutate_user.dynamic.php` | 9 | `a` | `request_intvar` | 1 | 振り分けと同じ値 | `manager()->action` | | ー | |
-| M4-22 | `manager/actions/permission/mutate_user.dynamic.php` | 17 | `id` | `request_intvar` | 1 | クエリ: `EvoShell.go('index.php?a=12&id=…')`（`manager/actions/permission/user_management.static.php:65`）と保存後の戻り（`EvoFormFlow::afterSaveUrl()`・`formUrl()`）。フォーム（`manager/actions/permission/mutate_user/tpl/form.php:11`）は `action="index.php?a=32"` へ送り、画面自身へは送らない | get | | ー | |
-| M4-23 | `manager/actions/permission/mutate_user_pf.dynamic.php` | 5 | `a` | `request_intvar` | 1 | 振り分けと同じ値 | `manager()->action` | | ー | |
-| M4-24 | `manager/actions/permission/mutate_web_user.dynamic.php` | 11 | `a` | `request_intvar` | 1 | 振り分けと同じ値 | `manager()->action` | | ー | |
-| M4-25 | `manager/actions/permission/mutate_web_user.dynamic.php` | 31 | `id` | `request_intvar` | 1 | クエリ: `EvoShell.go('index.php?a=88&id=…')`（`manager/actions/permission/web_user_management.static.php:67`）と保存後の戻り。フォーム（同ファイル :139）は `action="index.php?a=89"` | get | | ー | |
-| M4-26 | `manager/actions/permission/mutate_role.dynamic.php` | 6 | `a` | `request_intvar` | 1 | 振り分けと同じ値 | `manager()->action` | | ー | |
-| M4-27 | `manager/actions/permission/mutate_role.dynamic.php` | 26 | `id` | `request_intvar` | 1 | クエリ: リンク `index.php?id=…&a=35`（`manager/actions/permission/role_management.static.php:54`）と保存後の戻り。フォーム（同ファイル :97）は `action="index.php?a=36"` | get | | ー | |
+| M4-01 | `manager/actions/element/mutate_htmlsnippet.dynamic.php` | 128 | `a` | `request_intvar` | 1 | 振り分けと同じ値 | `manager()->action` | | ー | M4 |
+| M4-02 | `manager/actions/element/mutate_module.dynamic.php` | 136, 308, 310 | `a` | `request_intvar` ×3 | 3 | 振り分けと同じ値 | `manager()->action` | | ー | M4 |
+| M4-03 | `manager/actions/element/mutate_plugin.dynamic.php` | 254 | `a` | `request_intvar` | 1 | 振り分けと同じ値 | `manager()->action` | | ー | M4 |
+| M4-04 | `manager/actions/element/mutate_snippet.dynamic.php` | 82 | `a` | `request_intvar` | 1 | 振り分けと同じ値 | `manager()->action` | | ー | M4 |
+| M4-05 | `manager/actions/element/mutate_templates.dynamic.php` | 55, 202 | `a` | `request_intvar` ×2 | 2 | 振り分けと同じ値 | `manager()->action` | | ー | M4 |
+| M4-06 | `manager/actions/element/mutate_tmplvars.dynamic.php` | 300, 530 | `a` | `request_intvar` ×2 | 2 | 振り分けと同じ値 | `manager()->action` | | ー | M4 |
+| M4-07 | `manager/actions/element/mutate_module_resources.dynamic.php` | 11 | `id` | `request_intvar` | 1 | クエリ: `EvoShell.go("index.php?id=…&a=113")`（`manager/actions/element/mutate_module.dynamic.php:61`）。本文: 画面自身へ送るフォーム（同ファイル :173-178）の hidden | any | K2 | ー | M4 |
+| M4-08 | `manager/actions/element/mutate_module_resources.dynamic.php` | 35 | `op` | `request_choicevar` | 1 | 本文: hidden の `op`（:175）に `removeDependencies()`（:117）・`setResource()`（:148）が入れて送る | post | 守りの判定（M2-08）は any のまま、処理より広く読む | ー | M4 |
+| M4-09 | `manager/actions/element/mutate_module_resources.dynamic.php` | 38 | `type` | `request_choicevar` | 1 | 本文: hidden（:176） | post | | ー | M4 |
+| M4-10 | `manager/actions/element/mutate_module_resources.dynamic.php` | 37 | `newids` | `request_idsvar` | 1 | 本文: hidden（:177） | post | | ー | M4 |
+| M4-11 | `manager/actions/element/mutate_module_resources.dynamic.php` | 57 | `depid` | `request_idsvar` | 1 | 本文: チェックボックス `name="depid[]"`（:221） | post | | ー | M4 |
+| M4-12 | `manager/actions/element/mutate_template_tv_rank.dynamic.php` | 10 | `id` | `request_intvar` | 1 | クエリ: リンク（`manager/actions/element/mutate_templates.dynamic.php:260`）と、並べ替えのフォームの `action="index.php?a=117&id=…"`（同ファイル :146。POST でも `id` はクエリ） | get | | ー | M4 |
+| M4-13 | `manager/actions/element/ajax/mutate_templates.php` | 6, 7 | `id` | `request_intvar` ×2 | 2 | クエリ: `Evo.fetch()`（`manager/actions/element/mutate_templates.dynamic.php:298-303`） | get | | ー | M4 |
+| M4-14 | `manager/actions/element/resource_selector.static.php` | 23 | `callback` | `request_strvar` | 1 | クエリ: `window.open("index.php?a=84&select=…&type=…&callback=…")`（`manager/actions/element/mutate_module_resources.dynamic.php:158`）、画面自身への `method="get"` のフォーム（同ファイル :188、hidden :195）、ページ送りのリンク（:246） | get | | ー | M4 |
+| M4-15 | `manager/actions/element/resource_selector.static.php` | 29 | `type` | `request_choicevar` | 1 | M4-14 と同じ（hidden :193） | get | | ー | M4 |
+| M4-16 | `manager/actions/element/resource_selector.static.php` | 32 | `select` | `request_choicevar` | 1 | M4-14 と同じ（hidden :194） | get | | ー | M4 |
+| M4-17 | `manager/actions/element/resource_selector.static.php` | 35 | `search` | `request_strvar` | 1 | クエリ: `method="get"` のフォームの入力欄と、ページ送りのリンク（:248） | get | | ー | M4 |
+| M4-18 | `manager/actions/element/resource_selector.static.php` | 189 | `id` | `request_intvar` | 1 | クエリ: `method="get"` のフォームの hidden に出し直すだけ（開く URL に `id` は無い） | get | | ー | M4 |
+| M4-19 | `manager/actions/element/resource_selector.static.php` | 190 | `a` | `request_intvar` | 1 | 振り分けと同じ値（hidden に出す） | `manager()->action` | | ー | M4 |
+| M4-20 | `manager/actions/element/resource_selector.static.php` | 191, 245 | `listmode` | `request_strvar` ×1、`request_intvar` ×1 | 2 | クエリ: `method="get"` のフォームの hidden（:191。`changeListMode()` :143-148 が切り替える）と、ページ送りのリンク（:251） | get | | ー | M4 |
+| M4-21 | `manager/actions/permission/mutate_user.dynamic.php` | 9 | `a` | `request_intvar` | 1 | 振り分けと同じ値 | `manager()->action` | | ー | M4 |
+| M4-22 | `manager/actions/permission/mutate_user.dynamic.php` | 17 | `id` | `request_intvar` | 1 | クエリ: `EvoShell.go('index.php?a=12&id=…')`（`manager/actions/permission/user_management.static.php:65`）と保存後の戻り（`EvoFormFlow::afterSaveUrl()`・`formUrl()`）。フォーム（`manager/actions/permission/mutate_user/tpl/form.php:11`）は `action="index.php?a=32"` へ送り、画面自身へは送らない | get | | ー | M4 |
+| M4-23 | `manager/actions/permission/mutate_user_pf.dynamic.php` | 5 | `a` | `request_intvar` | 1 | 振り分けと同じ値 | `manager()->action` | | ー | M4 |
+| M4-24 | `manager/actions/permission/mutate_web_user.dynamic.php` | 11 | `a` | `request_intvar` | 1 | 振り分けと同じ値 | `manager()->action` | | ー | M4 |
+| M4-25 | `manager/actions/permission/mutate_web_user.dynamic.php` | 31 | `id` | `request_intvar` | 1 | クエリ: `EvoShell.go('index.php?a=88&id=…')`（`manager/actions/permission/web_user_management.static.php:67`）と保存後の戻り。フォーム（同ファイル :139）は `action="index.php?a=89"` | get | | ー | M4 |
+| M4-26 | `manager/actions/permission/mutate_role.dynamic.php` | 6 | `a` | `request_intvar` | 1 | 振り分けと同じ値 | `manager()->action` | | ー | M4 |
+| M4-27 | `manager/actions/permission/mutate_role.dynamic.php` | 26 | `id` | `request_intvar` | 1 | クエリ: リンク `index.php?id=…&a=35`（`manager/actions/permission/role_management.static.php:54`）と保存後の戻り。フォーム（同ファイル :97）は `action="index.php?a=36"` | get | | ー | M4 |
 
 ## M5 処理
 
