@@ -219,6 +219,16 @@ PR・Issue: #1584
 
 PR・Issue: #1248
 
+### abort_if_invalid_id()
+
+`abort_if_invalid_id()` の引数を、リクエストのキー名から確かめる値に変えた。警告: なし。1.3.0J までは `abort_if_invalid_id($key = 'id', $required = false)` で、関数の中で `request_intvar($key)` を読んでいた。1.4 は `abort_if_invalid_id($value, $required = false)` で、値の取り出しは呼び出し側が受け取り元を選んで行う（GET と POST のどちらで届く値かは呼び出し側が知っているため。`request-input.md` の「値の置き場所で選ぶ」）。
+
+- 旧形の `abort_if_invalid_id('id', true)` のまま呼ぶと、`'id'` という文字列そのものを id として確かめるので整数として読めず、エラー 2 の画面（`alert()->setError(2)`・`dumpError()`）で止まる。実際の `id` の値が正しくても止まるので、編集の画面が開かなくなる。PHP 7.4・8.4 で同じ
+- 引数なしの `abort_if_invalid_id()` は、PHP 7.4・8.4 とも `ArgumentCountError`（Too few arguments to function abort_if_invalid_id(), 0 passed ... and at least 1 expected）になる
+- 置き換えは、値が届く場所に合わせて `abort_if_invalid_id(getv('id'), true)`（URL のクエリ）・`abort_if_invalid_id(postv('id'), true)`（フォームの本文）のように書く。新規作成の画面など id が無くてよいときは第 2 引数を省く。確かめる値とそのあとで使う値は同じ受け取り元にそろえる
+
+PR・Issue: #1070
+
 ## 1.3 で消した・変えたもの
 
 非推奨の期間を置かずに、1.3 で消した・動きを変えたもの。サイトのスニペット・プラグイン・テンプレート・モジュールが使っていると影響する。「警告」が「なし」のものは、使われても記録を残さない。動きは 1.2 系（1.2.6J）との差で、実装を読んで確かめた。

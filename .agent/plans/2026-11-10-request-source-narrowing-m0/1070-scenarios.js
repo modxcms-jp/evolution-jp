@@ -86,7 +86,7 @@ function filesSnapshot(paths) {
 // 検証環境のアドレス（並走で変わる）
 function normalizeHost(s) {
     return s
-        .replace(/https?:\/\/(127\.0\.0\.\d+|localhost)(:\d+)?/g, 'http://<HOST>')
+        .replace(/(https?):\/\/(127\.0\.0\.\d+|localhost)(:\d+)?/g, '$1://<HOST>')
         .replace(/\b127\.0\.0\.\d+\b/g, '<HOST>');
 }
 function normalize(s) {
