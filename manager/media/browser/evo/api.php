@@ -239,7 +239,7 @@ function fbPickerList(PathResolver $resolver, PickerScope $scope, DocumentParser
 {
     $folder = getv('folder', '');
     // ツリー展開用: ツリーにはフォルダだけを出すので、ファイルは集めない
-    $list = fbReadDir($resolver, $scope, $folder, anyv('foldersOnly') === '1');
+    $list = fbReadDir($resolver, $scope, $folder, getv('foldersOnly') === '1');
 
     $files = [];
     foreach ($list['files'] as $file) {
@@ -292,7 +292,7 @@ function fbPickerList(PathResolver $resolver, PickerScope $scope, DocumentParser
 function fbManageList(PathResolver $resolver, ManageScope $scope, DocumentParser $modx)
 {
     $folder = getv('folder', '');
-    $list = fbReadDir($resolver, $scope, $folder, anyv('foldersOnly') === '1');
+    $list = fbReadDir($resolver, $scope, $folder, getv('foldersOnly') === '1');
 
     $files = [];
     foreach ($list['files'] as $file) {
@@ -444,7 +444,7 @@ function fbPickerSaveFiles(PathResolver $resolver, PickerScope $scope, DocumentP
 
 function fbPickerUpload(PathResolver $resolver, PickerScope $scope, DocumentParser $modx)
 {
-    $dir = $resolver->resolveDir(anyv('folder', ''));
+    $dir = $resolver->resolveDir(postv('folder', ''));
     if ($dir === null) {
         fbError('not_found', lang('fb_err_folder_not_found'), 404);
     }
@@ -512,7 +512,7 @@ function fbPickerUploadPasted(PathResolver $resolver, PickerScope $scope, Docume
 
 function fbManageUpload(PathResolver $resolver, ManageScope $scope, DocumentParser $modx)
 {
-    $folder = anyv('folder', '');
+    $folder = postv('folder', '');
     $dir = $resolver->resolveDir($folder);
     if ($dir === null) {
         fbError('not_found', lang('fb_err_folder_not_found'), 404);
@@ -612,7 +612,7 @@ function fbFolderError($code)
 
 function fbActionMkdir(PathResolver $resolver, BrowserScope $scope, DocumentParser $modx)
 {
-    $folder = anyv('folder', '');
+    $folder = postv('folder', '');
     $dir = $resolver->resolveDir($folder);
     if ($dir === null) {
         fbError('not_found', lang('fb_err_folder_not_found'), 404);
@@ -633,7 +633,7 @@ function fbActionMkdir(PathResolver $resolver, BrowserScope $scope, DocumentPars
 
 function fbActionRename(PathResolver $resolver, BrowserScope $scope, DocumentParser $modx)
 {
-    $folder = anyv('folder', '');
+    $folder = postv('folder', '');
     $dir = $resolver->resolveDir($folder);
     if ($dir === null) {
         fbError('not_found', lang('fb_err_folder_not_found'), 404);
@@ -686,7 +686,7 @@ function fbActionRename(PathResolver $resolver, BrowserScope $scope, DocumentPar
 
 function fbActionDelete(PathResolver $resolver, BrowserScope $scope, DocumentParser $modx)
 {
-    $folder = anyv('folder', '');
+    $folder = postv('folder', '');
     $dir = $resolver->resolveDir($folder);
     if ($dir === null) {
         fbError('not_found', lang('fb_err_folder_not_found'), 404);
@@ -760,7 +760,7 @@ function fbActionDelete(PathResolver $resolver, BrowserScope $scope, DocumentPar
 
 function fbActionMove(PathResolver $resolver, BrowserScope $scope, DocumentParser $modx)
 {
-    $folder = anyv('folder', '');
+    $folder = postv('folder', '');
     $dir = $resolver->resolveDir($folder);
     if ($dir === null) {
         fbError('not_found', lang('fb_err_folder_not_found'), 404);
@@ -826,7 +826,7 @@ function fbActionMove(PathResolver $resolver, BrowserScope $scope, DocumentParse
 
 function fbActionCopy(PathResolver $resolver, BrowserScope $scope, DocumentParser $modx)
 {
-    $dir = $resolver->resolveDir(anyv('folder', ''));
+    $dir = $resolver->resolveDir(postv('folder', ''));
     if ($dir === null) {
         fbError('not_found', lang('fb_err_folder_not_found'), 404);
     }
@@ -918,7 +918,7 @@ function fbActionCopy(PathResolver $resolver, BrowserScope $scope, DocumentParse
  */
 function fbActionSaveImage(PathResolver $resolver, BrowserScope $scope, DocumentParser $modx)
 {
-    $dir = $resolver->resolveDir(anyv('folder', ''));
+    $dir = $resolver->resolveDir(postv('folder', ''));
     if ($dir === null) {
         fbError('not_found', lang('fb_err_folder_not_found'), 404);
     }
@@ -1096,7 +1096,7 @@ function fbActionSaveImage(PathResolver $resolver, BrowserScope $scope, Document
 function fbActionDownload(PathResolver $resolver, BrowserScope $scope, DocumentParser $modx)
 {
     $config = new BrowserConfig($modx);
-    $dir = $resolver->resolveDir(anyv('folder', ''));
+    $dir = $resolver->resolveDir(postv('folder', ''));
     if ($dir === null) {
         fbError('not_found', lang('fb_err_folder_not_found'), 404);
     }

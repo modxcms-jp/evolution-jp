@@ -23,7 +23,7 @@ class ManageActions
      */
     public static function readText(PathResolver $resolver, ManageScope $scope, DocumentParser $modx)
     {
-        $dir = self::dirOrFail($resolver);
+        $dir = self::dirOrFail($resolver, getv('folder', ''));
         $name = self::nameOrFail(get_strvar('file'));
         $realPath = self::textFileOrFail($resolver, $dir, $name);
 
@@ -66,7 +66,7 @@ class ManageActions
      */
     public static function saveText(PathResolver $resolver, ManageScope $scope, DocumentParser $modx)
     {
-        $dir = self::dirOrFail($resolver);
+        $dir = self::dirOrFail($resolver, postv('folder', ''));
         $name = self::nameOrFail(post_strvar('target'));
         $realPath = self::textFileOrFail($resolver, $dir, $name);
         // 一覧に見えているファイルそのものだけを書き換える(リンクの先は、名前・拡張子・置き場所を確かめていない)
@@ -122,7 +122,7 @@ class ManageActions
      */
     public static function newfile(PathResolver $resolver, ManageScope $scope, DocumentParser $modx)
     {
-        $dir = self::dirOrFail($resolver);
+        $dir = self::dirOrFail($resolver, postv('folder', ''));
         if (!is_writable($dir['real'])) {
             fbError('not_writable', lang('fb_err_dir_not_writable'), 403);
         }
@@ -163,7 +163,7 @@ class ManageActions
     /** zip を、同じフォルダへ展開する。確かめと展開の手順は ZipService::extract() にある */
     public static function unzip(PathResolver $resolver, ManageScope $scope, DocumentParser $modx)
     {
-        $dir = self::dirOrFail($resolver);
+        $dir = self::dirOrFail($resolver, postv('folder', ''));
         $name = self::nameOrFail(post_strvar('target'));
         if (BrowserConfig::extensionOf($name) !== 'zip') {
             fbError('not_zip', lang('fb_err_not_zip'), 400);
@@ -209,9 +209,8 @@ class ManageActions
     /**
      * folder の解決。見つからない・ルートの外・守る場所なら 404
      */
-    private static function dirOrFail(PathResolver $resolver)
+    private static function dirOrFail(PathResolver $resolver, $folder)
     {
-        $folder = anyv('folder', '');
         $dir = $resolver->resolveDir($folder);
         if ($dir === null) {
             fbError('not_found', fbNotFoundMessage($folder, lang('fb_err_folder_not_found')), 404);
