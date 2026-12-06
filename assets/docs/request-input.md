@@ -13,19 +13,57 @@
 
 ## 受け取り元の選び方
 
-接頭辞で受け取り元を選ぶ。その処理が実際に呼ばれる方法に合わせる。
+値が届く場所（送り手）で選ぶ。リクエストのメソッドでは選ばない。URL のクエリに載る値は `get_` / `getv()`、フォームや `fetch` の本文に載る値は `post_` / `postv()`。
 
-| 接頭辞 | 受け取り元 | 生の値 |
+| 接頭辞 | 受け取り元 | 生の値 | 対応する `$_` |
+| --- | --- | --- | --- |
+| `get_` | GET（URL のクエリ）だけ | `getv()` | `$_GET` |
+| `post_` | POST（本文）だけ | `postv()` | `$_POST` |
+| `any_` | GET と POST の両方 | `anyv()` | `$_REQUEST`（GET と POST だけ。cookie は読まない。cookie は `cookiev()`） |
+
+`request_*var()` は #1070 で `any_*var()` に改めた（外部のコードが呼んでいるかもしれないので、M8 で消すまでは `any_*var()` を呼ぶ別名として残している）。
+
+### 値の置き場所で選ぶ
+
+POST のリクエストでも、送り先の URL にクエリがあれば、その値は `$_GET` に入る。次の送り方では、状態を変える操作でも `id` などはクエリで届くので `get_` で読む。
+
+- JS の `EvoCsrf.post(url)`（パラメータは `url` のクエリに残し、本文は CSRF トークンだけ）と、`data-evo-post` の `href` / `data-href`
+- ボタンの `formaction="index.php?a=121&op=…"` のクエリ
+- `action` を書かないフォーム（今の画面の URL へ送るので、URL のクエリは GET、欄の値は POST）
+
+送り手を調べるときは、画面の番号（`a=<番号>`）とキーの名前を `manager`・`assets`・`install` の `*.php`・`*.tpl`・`*.js` で探し、リンク・フォーム（`method`・`action`・`formaction`）・JS（`fetch`・`EvoCsrf.post`・`EvoShell.go`）・リダイレクトのどれで届くかを見る。
+
+### `any_` / `anyv()` を残してよいのは次の 5 つだけ
+
+どれにも当てはまらない値は、`get_` か `post_` に絞る。
+
+| 記号 | 値 | 例 |
 | --- | --- | --- |
-| `get_` | GET だけ | `getv()` |
-| `post_` | POST だけ | `postv()` |
-| `request_` | GET と POST の両方 | `anyv()` |
+| K1 | 入口の振り分けと、どの画面でも読む共通の値 | `manager/index.php` の `a`、`manager/includes/accesscontrol.inc.php` の `id` |
+| K2 | 同じ処理が、クエリで届く入口と本文で届く入口の両方を持つもの | 文書の編集画面の `id`・`pid`・`newtemplate`（リンクと、テンプレートの切り替えで自分自身へ送るフォーム）、アクセス権の処理の `operation` |
+| K3 | 守りの判定（この要求は守る対象か）。処理が読む場所を必ず含む広さで読む | `manager/includes/csrf_token.php` の `isCsrfProtectedAction()` |
+| K4 | 入口を本体の外（サイトのテンプレート・モジュール・プラグイン）が決めるもの | テンプレートの `[[$_REQUEST[...]]]` のタグ、Ditto の request extender、公開側のスニペットのフォームの値、モジュールの実行（`a=112`）の `id` |
+| K5 | API の作りとして、読む操作は GET、書く操作は POST で同じ名前を送るもの | ファイルブラウザ（`manager/media/browser/evo/`）の `scope`・`action`・`type` |
 
-`request_` は、GET と POST の両方で呼ばれる処理だけに使う。`anyv()` は `$_GET` と `$_POST` を、php.ini-production（`request_order = "GP"`）の `$_REQUEST` と同じ形にまとめて読む（同じ名前は POST を優先し、配列は入れ子までまとめる）。`$_REQUEST` は php.ini の設定（`request_order` / `variables_order`）次第で cookie を含むので、本体では読まない。cookie は `cookiev()` で明示して読む。フロントで起動時に `$_REQUEST` を無害化した（システム設定 `sanitize_gpc`）リクエストでは、`anyv()` が返す値も同じ処理で無害化する。`$_POST` 自体は無害化しないので、`postv()` と `post_*()` は生の値を返す。変換の本体は受け取り元に依らない `to_*()` にあり、`get_` などは `to_*(getv($key), ...)` のように呼ぶだけ。
+守りの判定（K3）は処理より狭く読まない（処理より狭く読むと守りを抜けられる）。値が無いと対象が広がる処理（`id` が無いとゴミ箱を全件消す完全な削除など）の値も、読む場所を狭めない。
+
+### 画面で振り分けの番号 `a` を読み直さない
+
+画面の側で `a` を読み直さず、`manager/index.php` が決めた `manager()->action`（`a` が正の整数ならその int）を使う。振り分けと画面で値の読み方が食い違うと、権限の判定が働かなくなる。
+
+### 公開側の無害化
+
+公開側では、`sanitize_gpc` が有効なとき起動時に `$_GET`・`$_REQUEST` を無害化するが、`$_POST` は無害化しない。`any_` / `anyv()` は無害化した値を返すので、公開側の値を `any_` から `post_` に絞ると、`[[` や `<script` を含む値が無害化されずに届く。出力やタグの解析に使わない値（int や選択肢として読むもの）だけを `post_` に絞る。管理画面では起動時の無害化が動かないので、絞っても値は変わらない。
+
+### 実装の補足
+
+`anyv()` は `$_GET` と `$_POST` を、php.ini-production（`request_order = "GP"`）の `$_REQUEST` と同じ形にまとめて読む（同じ名前は POST を優先し、配列は入れ子までまとめる）。`$_REQUEST` は php.ini の設定（`request_order` / `variables_order`）次第で cookie を含むので、本体では読まない。フロントで起動時に `$_REQUEST` を無害化した（システム設定 `sanitize_gpc`）リクエストでは、`anyv()` が返す値も同じ処理で無害化する。`$_POST` 自体は無害化しないので、`postv()` と `post_*()` は生の値を返す。変換の本体は受け取り元に依らない `to_*()` にあり、`get_` などは `to_*(getv($key), ...)` のように呼ぶだけ。
+
+`abort_if_invalid_id($value, $required = false)` は確かめる値を受け取る。受け取り元は呼び出し側で選ぶ（`abort_if_invalid_id(getv('id'), true)`）。確かめる値と使う値を同じ受け取り元にそろえる。
 
 ## 型つきヘルパーの戻り値
 
-`*` は `get_` / `post_` / `request_` のいずれか。
+`*` は `get_` / `post_` / `any_` のいずれか。
 
 | 関数 | 戻り値 |
 | --- | --- |
@@ -71,7 +109,7 @@
 | `getv('force', 0)` を真偽として使う | `get_boolvar('force')` |
 | `getv('period', 'latest')` を選択肢として使う | `get_choicevar('period', [...], 'latest')` |
 | `preg_match('/\A[0-9]+\z/', post_strvar('x')) ? (int)… : …`（0 以上の整数） | `post_uintvar('x')`（読めなければ null） |
-| `anyv('depid')` を id の配列として使う | `request_idsvar('depid')` |
+| `anyv('depid')` を id の配列として使う（送り手が本文なら） | `post_idsvar('depid')` |
 | `trim(postv('q'))` / `strtolower(getv('x'))` | `trim(post_strvar('q'))` など |
 
 注意: `getv('force', 0)` のように真偽として使っている値を `*_boolvar()` に置き換える前に、送られる値が `*_boolvar()` の戻り値の欄にある 8 つの語に収まるか確かめる。一覧に無い値（チェックボックスの独自の `value` など）は、今は真になるが、置き換え後は既定値になる。
@@ -111,4 +149,4 @@ JSON は記号のあいだの空白を許すので、構造としての JSON（`
 ## 関連
 
 - SQL に入れる値の無害化は、型つきヘルパーの役目ではない。DB 操作の直前に `db()->escape()` か `(int)` で行う（`AGENTS.md` の「DB操作のセキュリティ」）。
-- 経緯と進め方: `.agent/plans/archive/2026-11-07-typed-request-helpers.md`（Issue #1059）
+- 経緯と進め方: `.agent/plans/archive/2026-11-07-typed-request-helpers.md`（Issue #1059）、`.agent/plans/2026-11-10-request-source-narrowing.md`（Issue #1070。受け取り元を値の置き場所に合わせて絞る）

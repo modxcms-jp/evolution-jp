@@ -227,7 +227,7 @@ PR・Issue: #1248
 
 | もの | 1.3 での動き | 代わり | PR・Issue |
 | --- | --- | --- | --- |
-| `$modx->input_get()`・`input_post()`・`input_any()`・`input_cookie()` | 定義が無いので、呼ぶと空文字を返す。警告: システムログに「Call undefined method」（type 3）を 1 要求に 1 件 | `getv()`・`postv()`・`anyv()`・`cookiev()`、型つきの `get_` / `post_` / `request_` ヘルパー（`request-input.md`） | #1111 |
+| `$modx->input_get()`・`input_post()`・`input_any()`・`input_cookie()` | 定義が無いので、呼ぶと空文字を返す。警告: システムログに「Call undefined method」（type 3）を 1 要求に 1 件 | `getv()`・`postv()`・`anyv()`・`cookiev()`、型つきの `get_` / `post_` / `any_` ヘルパー（`request-input.md`） | #1111 |
 | `loadExtension('MakeTable')`・`$modx->table`（`MakeTable`） | `loadExtension()` が `false` を返し、`$modx->table` は空文字になる（`$modx->table->…()` は PHP のエラー）。警告: `$modx->table` を読んだときのシステムログのみ | 表側は `datagrid`（TV の出力ウィジェット・修飾子）、`db()->getHTMLGrid()`。独自の表は `DataTable`（`data-table.md`） | #1160・#1087 |
 | `DataGrid`・`DataSetPager`（`manager/includes/controls/`） | クラスのファイルを消した。直接使うコードは動かない。警告: なし | 同上。表側の出力の変化（行の class・ページ送りの引数名など）は `data-table.md` の「サイト側の表」 | #1216・#1087 |
 | `loadExtension('EXPORT_SITE')`（クラス `EXPORT_SITE`、`$modx->export`） | `loadExtension()` が `false` を返す。警告: なし | `EvoSiteExporter`・`EvoSiteExportJob`、`php evo.php export:site` | #910 |
