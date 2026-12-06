@@ -153,9 +153,9 @@ final class EditorInitializer
             $config['modx_loss_notice'] = $this->lossNoticeLabels();
         }
         // 編集していない本文は、保存のときも元の欄の値のまま送る（js/editor-setup.js の bindKeepUntouched）。
-        // 管理画面の中のエディター全部が対象（TV の欄は forfrontend 付きで呼ばれるので $isManager では決めない）。
+        // 警告の帯と同じ $isManager の画面（管理画面と、Quick Manager の編集）のエディターが対象。
         // 差し戻された入力は、利用者が先に送った（TinyMCE を通した）値なので、そのまま送っても編集は失われない
-        if (evo()->isBackend()) {
+        if ($isManager) {
             $config['modx_keep_untouched'] = true;
         }
 

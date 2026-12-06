@@ -289,7 +289,7 @@
   // SaveContent の content を変えても書き戻される値は変わらないので、編集するまで save() を何もしない形にする。
   // 判定は isDirty() だけにしない（save() のたびに dirty が戻り、プレビューの後の保存で取りこぼす）ので、
   // 編集を示す通知を 1 度でも受けたら、そのあとは常に書き戻す（取りこぼして編集を失うより、不要に整える側に倒す）。
-  // 編集の経路（入力・ソースコード・ひな形・貼り付け・元に戻す/やり直す・setContent）はどれも、dirty・change・undo・redo・初期化後の SetContent のいずれかを通る
+  // 通知を通らずに本文を変える処理（履歴に入れない DOM の書き換えなど）は、save() のときに getContent() を開いたときの値と比べて拾う
   function bindKeepUntouched(editor) {
     editor.options.register('modx_keep_untouched', {processor: 'boolean', default: false});
     const element = editor.getElement();
@@ -297,6 +297,7 @@
       return;
     }
     let touched = false;
+    let initialContent = null;
 
     function markTouched() {
       touched = true;
@@ -304,14 +305,18 @@
 
     editor.on('dirty change undo redo', markTouched);
     editor.on('init', function () {
+      initialContent = editor.getContent();
       editor.on('SetContent', markTouched);
     });
     const save = editor.save;
     editor.save = function () {
-      if (!touched) {
-        return undefined;
+      if (!touched && initialContent !== null && editor.getContent() !== initialContent) {
+        touched = true;
       }
-      return save.apply(this, arguments);
+      if (!touched) {
+        return element.value || '';
+      }
+      return save.apply(editor, arguments);
     };
   }
 

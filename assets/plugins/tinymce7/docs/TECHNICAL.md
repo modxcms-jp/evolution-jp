@@ -234,12 +234,13 @@ TinyMCE 7 ではオープンソース版の `template` プラグインが廃止�
 ## 保存すると失われるものの通知
 管理画面のエディター（リソースの本文・リッチテキストの TV・チャンク・Quick Manager+）だけが対象で、フロントのエディターには出しません（`EditorInitializer::lossNoticeLabels()` が `modx_loss_notice` を渡したときだけ有効）。
 - 開いた時点で 1 回だけ、元の欄（textarea）の値と、初期化後の `getContent()`（保存するときの値）を、実行も読み込みもされない文書（`DOMParser`）に読み込んで比べます（`js/editor-setup.js` の `bindLossNotice()`）。元の欄の値は、TinyMCE が取り込む前の `setup` の時点で控えます。差し戻し・エディターやテンプレートの切り替えは、編集した欄だと送信のときに欄の値が TinyMCE の値に置き換わるので、そのあとの画面では差が無く、出ません（編集していない欄は元の値のまま送られるので、開き直した画面でもう一度出ます）。
-- 数えるのは、要素（script・style・iframe・object・embed・svg・form・noscript・link・meta・template・math）、`on` で始まる属性、`javascript:` で始まる属性の値、iframe の `sandbox` の値です。独自要素、スキーマに無い属性、`data:` の値などは数えません。減った要素と属性は「失われるもの」、保存後に元の iframe に無い `sandbox` の値が現れたときは「sandbox が付く」として、警告の帯にまとめます。差が無ければ出しません。設定ごとの条件は持たないので、`protect`（`tinymce7_keep_scripts`）や `sandbox_iframes`（`tinymce7_sandbox_iframes`）で残している分は差になりません。
+- 数えるのは、要素（script・style・iframe・object・embed・svg・form・noscript・link・meta・template・math）、`on` で始まる属性、`javascript:` で始まる属性の値、iframe の `sandbox` の値です。独自要素、スキーマに無い属性、`data:` の値などは数えません。減った要素と属性は「失われるもの」、保存後に元の iframe に無い `sandbox` の値が現れたときは「sandbox が付く」として、警告の帯にまとめます。文言は「編集して保存すると…」で、編集せずに保存したときは書き戻さないので（下の「編集していない本文は書き戻さない」）何も失われません。差が無ければ出しません。設定ごとの条件は持たないので、`protect`（`tinymce7_keep_scripts`）や `sandbox_iframes`（`tinymce7_sandbox_iframes`）で残している分は差になりません。
 - 警告は、エディターのすぐ前に置くページの流れの中の帯（`.tinymce7-loss-notice`、`css/loss-notice.css`）です。TinyMCE の通知は位置を計算して重ねるため、本文の枠のスクロールやタブの切り替えに追従しないので使いません。帯は閉じるボタンで消え、エディターの破棄でも消えます。操作は止めず、未保存の印も立てません。文は `textContent` で入れ、本文の断片は混ぜず、件数と言語ファイル（`tinymce7_loss_*`）の言葉だけを出します。
 - 比べるのは `DOMParser` で 2 回の解析と要素の走査で、2MB ほどの本文でも 0.4 秒ほどです（TinyMCE の初期化は数秒）。
 
 ## 編集していない本文は書き戻さない
-管理画面（`evo()->isBackend()`。TV の欄は `forfrontend` 付きで初期化されるので `$isManager` ではなくこちらで決める）のエディターには、`EditorInitializer` が `modx_keep_untouched` を渡します。有効なエディターは、一度も編集していなければ、送信のときに元の欄（textarea）へ値を書き戻さず、開いたときの値のまま送ります（`js/editor-setup.js` の `bindKeepUntouched()`）。TinyMCE の設定（`protect`・`sandbox_iframes`・スキーマなど）は変えません。編集した本文は今までどおり TinyMCE を通した形で保存します。
+警告の帯と同じ `$isManager` の画面（管理画面と Quick Manager の編集。Quick Manager は公開側の `OnWebPagePrerender` で動き `isBackend()` が false になるので、`isBackend()` では決めない）のエディターには、`EditorInitializer` が `modx_keep_untouched` を渡します。有効なエディターは、一度も編集していなければ、送信のときに元の欄（textarea）へ値を書き戻さず、開いたときの値のまま送ります（`js/editor-setup.js` の `bindKeepUntouched()`）。TinyMCE の設定（`protect`・`sandbox_iframes`・スキーマなど）は変えません。編集した本文は今までどおり TinyMCE を通した形で保存します。
+- 触っていないエディターでは `save()` が何もしないので、`SaveContent` と `e.save` 付きの `GetContent` も出ません（これらにプラグインを付けても、触っていない本文では呼ばれません）。
 - 書き戻しは `editor.save()` が行い、フォームの送信前の処理・`tinymce.triggerSave()`・ライブプレビューの送信がすべてここを通ります。7.9.3 では `SaveContent` の `content` を書き換えても書き戻される値は変わらないので、編集するまで `save()` を何もしない形に差し替えます（欄ごとの書き分けは無く、`setup` から全部のエディターに同じ処理を付けます）。
 - 「編集した」は `dirty`・`change`・`undo`・`redo` と、初期化後の `SetContent` の通知を 1 度でも受けたことで決め、そのあとは常に書き戻します。`isDirty()` は使いません（`save()` のたびに戻るので、プレビューの後の保存で取りこぼします）。取りこぼして編集を失うより、不要に整える側に倒しています。ソースコードの編集・ひな形の挿入・貼り付けは、いずれも履歴に入るので `dirty` になります。変えてから元に戻した本文は、編集した扱いのままで、TinyMCE を通した形になります。
 - 差し戻された画面は、先に送った値（編集していれば TinyMCE を通した値）で欄が初期化されるので、編集していなくてもそのまま送れば編集は失われません。
