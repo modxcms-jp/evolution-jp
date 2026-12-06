@@ -21,8 +21,6 @@
 | `post_` | POST（本文）だけ | `postv()` | `$_POST` |
 | `any_` | GET と POST の両方 | `anyv()` | `$_REQUEST`（GET と POST だけ。cookie は読まない。cookie は `cookiev()`） |
 
-`request_*var()` は `any_*var()` の古い名前。本体の書き換えが終わるまで別名として残し、#1070 で消す。
-
 ### 値の置き場所で選ぶ
 
 POST のリクエストでも、送り先の URL にクエリがあれば、その値は `$_GET` に入る。次の送り方では、状態を変える操作でも `id` などはクエリで届くので `get_` で読む。
