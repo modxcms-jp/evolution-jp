@@ -160,6 +160,6 @@
 - **発見日**: 2026-12-07
 - **発見元**: 権限の作りを見直す ExecPlan（`.agent/plans/2026-11-11-permission-model-review.md`、#1357）の M6（権限の依存）の計画で、既定のロールを依存の表に当てたとき
 - **ファイル**: `install/sql/default_settings.sql`（新規インストールの値は d234b721b で直した）、`manager/includes/migrations/20261031_093958_fix_shifted_role3_permissions.php`（ロール 3 だけを直す）
-- **課題**: `install/sql/default_settings.sql` で入れたサイト（`default_settings_custom.sql` を使わなかったもの）の Editor（id 2）は、`move_document` の列が入った版（1.0.22J・1.0.23J・1.2.6J で確かめた。1.0.15J は正しい）から 1.3.x まで、`delete_document` が 0・`empty_trash` が 1 で入った。削除はできないのにゴミ箱は空にできる。d234b721b は新規インストールの値だけを直し、既存の Editor を直すマイグレーションが無い（同じ誤りのロール 3 にはある）
+- **課題**: `install/sql/default_settings.sql` で入れたサイト（`default_settings_custom.sql` を使わなかったもの）の Editor（id 2）は、`move_document` の列が入った 1.0.20J から 1.2.6J まで（1.0.17J 以前と 1.3.0J 以降は正しい。d234b721b は 1.3.0J に入っている）、`delete_document` が 0・`empty_trash` が 1 で入った。削除はできないのにゴミ箱は空にできる。d234b721b は新規インストールの値だけを直し、既存の Editor を直すマイグレーションが無い（同じ誤りのロール 3 にはある）
 - **改善案**: ロール 3 と同じく、id 2・名前 `Editor` で、権限の値が配布した値と全部同じ行だけを直すマイグレーションを足す（利用者が値を変えた行は触らない）。権限の依存で `empty_trash` を `delete_document` に依存させるか（#1357 の未決 D10）と一緒に決める
 - **関連 Issue**: #1357（未決 D10）
