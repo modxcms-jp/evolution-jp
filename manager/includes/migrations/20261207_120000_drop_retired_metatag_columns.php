@@ -38,6 +38,6 @@ return static function (EvoMigrationHelper $m) {
         $m->log('Dropped columns of retired features', ['columns' => $dropped]);
     }
     if ($kept) {
-        $m->log('Kept columns of retired features because they have non-zero values', ['rows' => $kept]);
+        $m->log('Kept columns of retired features because they have non-zero values. No code reads them, so they can be dropped if not needed', ['rows' => $kept]);
     }
 };
