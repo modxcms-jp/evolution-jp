@@ -2,8 +2,8 @@
 
 ExecPlan `.agent/plans/2026-11-10-request-source-narrowing.md` の M0 で作った表。GET と POST の両方を読む呼び出し（`anyv()`・`request_*var()`・`abort_if_invalid_id()`）を 1 つずつ、値が実際に届く場所で判定した。各段階（M2〜M7）の PR は、この表の該当の行を写す。
 
-- 基準のコミット: 7504536139d06465ea9a2a3eabe81e468363525a（origin/main、2026-12-05）
-- 対象: 64 ファイル・213 か所（ExecPlan の Concrete Steps 2 の grep。コメントの行を除く）と、grep が除いている `manager/includes/helpers.php` の中の 2 か所（M2-26）。計 215 か所・127 行
+- 基準のコミット: 7504536139d06465ea9a2a3eabe81e468363525a（origin/main、2026-12-05）。2026-12-06 に #1844（#2099・#2100）などが main に入り、下書きの画面（M3-04・M3-06）の呼び出しが 4 つ減ったので、その行と件数だけ合わせた（インストーラの `action` は選択肢が増えただけで、行は同じ）
+- 対象: 64 ファイル・213 か所（ExecPlan の Concrete Steps 2 の grep。コメントの行を除く）と、grep が除いている `manager/includes/helpers.php` の中の 2 か所（M2-26）。計 211 か所・127 行（2026-12-06 の取り込みのあと）
 
 ## 表の読み方
 
@@ -18,14 +18,14 @@ ExecPlan `.agent/plans/2026-11-10-request-source-narrowing.md` の M0 で作っ�
 | 段階 | ファイル | 行 | 数 | get | post | any | `manager()->action` | 呼び出し側へ移す | ● の行 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | M2 | 14（＋コメントだけの 1、＋helpers.php） | 26 | 37 | 14 | 3 | 18 | 2 | 0 | 1 |
-| M3 | 7 | 13 | 66 | 4 | 0 | 62 | 0 | 0 | 0 |
+| M3 | 7 | 13 | 62 | 4 | 0 | 58 | 0 | 0 | 0 |
 | M4 | 14 | 27 | 33 | 13 | 4 | 1 | 15 | 0 | 0 |
 | M5 | 13 | 34 | 40 | 14 | 20 | 6 | 0 | 0 | 30 |
 | M6 | 3 | 6 | 15 | 2 | 9 | 3 | 0 | 1 | 3 |
 | M7 | 13 | 21 | 24 | 7 | 2 | 15 | 0 | 0 | 1 |
-| 計 | 64（＋2） | 127 | 215 | 54 | 38 | 105 | 17 | 1 | 35 |
+| 計 | 64（＋2） | 127 | 211 | 54 | 38 | 101 | 17 | 1 | 35 |
 
-any の 105 か所の内訳: K1 5、K2 85（うち文書の編集画面の `id`・`pid`・`newtemplate` が 70。M3 の 60 と、同じ値を読む M2 の 4・M7 の 6）、K3 4（M5-04 の 3 を含む）、K4 8、K5 3。
+any の 101 か所の内訳: K1 5、K2 81（うち文書の編集画面の `id`・`pid`・`newtemplate` が 66。M3 の 56 と、同じ値を読む M2 の 4・M7 の 6）、K3 4（M5-04 の 3 を含む）、K4 8、K5 3。
 
 公開側（`DocumentParser::executeParser()` を通り、`sanitize_gpc` が働くリクエスト）で post に絞る行は無い。公開側で絞るのは get だけ（M2-15・M2-18・M7-13・M7-17〜20）で、無害化の有無は変わらない。post に絞る行はすべて管理画面・ログインの処理・ファイルブラウザの API で、どれも `sanitizeVars()` を通らない（`anyv()` も無害化していない）ので、絞っても値は変わらない。
 
@@ -94,9 +94,9 @@ any の 105 か所の内訳: K1 5、K2 85（うち文書の編集画面の `id`�
 | M3-01 | `manager/actions/document/mutate_content.dynamic.php` | 16, 17, 18, 25, 26, 32, 34, 47, 58, 67, 81, 93, 97, 112, 136 | `id` | `request_intvar` ×15 | 15 | 上の `id` | any | K2 | ー | |
 | M3-02 | `manager/actions/document/mutate_content.dynamic.php` | 28, 132 | `pid` | `request_intvar` ×2 | 2 | 上の `pid` | any | K2 | ー | |
 | M3-03 | `manager/actions/document/mutate_content.dynamic.php` | 28, 42, 43 | `newtemplate` | `request_intvar` ×3 | 3 | 上の `newtemplate` | any | K2 | ー | |
-| M3-04 | `manager/actions/document/mutate_draft.dynamic.php` | 16, 17, 18, 25, 26, 32, 34, 49, 51, 54, 69, 83, 95, 99, 114, 138 | `id` | `request_intvar` ×16 | 16 | 上の `id` | any | K2 | ー | |
-| M3-05 | `manager/actions/document/mutate_draft.dynamic.php` | 28, 134 | `pid` | `request_intvar` ×2 | 2 | 上の `pid` | any | K2 | ー | |
-| M3-06 | `manager/actions/document/mutate_draft.dynamic.php` | 28, 45, 46 | `newtemplate` | `request_intvar` ×3 | 3 | 上の `newtemplate` | any | K2 | ー | |
+| M3-04 | `manager/actions/document/mutate_draft.dynamic.php` | 16, 17, 18, 25, 26, 32, 34, 41, 43, 46, 61, 75, 86, 110 | `id` | `request_intvar` ×14 | 14 | 上の `id` | any | K2 | ー | |
+| M3-05 | `manager/actions/document/mutate_draft.dynamic.php` | 28, 106 | `pid` | `request_intvar` ×2 | 2 | 上の `pid` | any | K2 | ー | |
+| M3-06 | `manager/actions/document/mutate_draft.dynamic.php` | 28 | `newtemplate` | `request_intvar` ×1 | 1 | 上の `newtemplate` | any | K2 | ー | |
 | M3-07 | `manager/actions/document/mutate_content/functions.php` | 162, 514, 640, 645 | `id` | `request_intvar` ×3、`abort_if_invalid_id('id', true)` ×1（:514） | 4 | 上の `id` | any | K2 | ー | |
 | M3-08 | `manager/actions/document/mutate_content/functions.php` | 191, 192, 374, 470, 481, 490, 541, 542, 645, 646, 701, 798 | `pid` | `request_intvar` ×12 | 12 | 上の `pid` | any | K2 | ー | |
 | M3-09 | `manager/actions/document/mutate_content/fields.php` | 405, 479×2 | `id` | `request_intvar` ×3 | 3 | 上の `id`（:315 のコメントは数えない。書き換えるときに名前をそろえる） | any | K2 | ー | |

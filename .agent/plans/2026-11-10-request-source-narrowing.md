@@ -9,7 +9,7 @@ Issue: #1070
 ## Progress
 
 - [x] (2026-12-06) M0: 全呼び出しの判定表を作り、修正前（main）の動きを記録する（コードは変えない）
-  - (2026-12-06) 判定表まで済（基準 750453613。呼び出しのある 64 ファイル・213 か所と `helpers.php` の中の 2 か所で、計 215 か所・127 行）。判定は get 54 / post 38 / any 105 / `manager()->action` 17 / 呼び出し側へ移す 1。仕様変更の印は 35 行（M2 1・M5 30・M6 3・M7 1）。要相談 3 件はメインが決めた（Decision Log）。修正前の動きの記録は 149 本のシナリオで済（Artifacts and Notes）
+  - (2026-12-06) 判定表まで済（基準 750453613。呼び出しのある 64 ファイル・213 か所と `helpers.php` の中の 2 か所で、計 215 か所・127 行）。判定は get 54 / post 38 / any 105 / `manager()->action` 17 / 呼び出し側へ移す 1。同じ日に #1844 が main に入り、下書きの画面の呼び出しが 4 つ減って 211 か所・any 101 になった（判定表の先頭）。仕様変更の印は 35 行（M2 1・M5 30・M6 3・M7 1）。要相談 3 件はメインが決めた（Decision Log）。修正前の動きの記録は 149 本のシナリオで済（Artifacts and Notes）
 - [ ] M1: `any_*var()` を足し、`abort_if_invalid_id()` が値を受け取る形にし、決まり（`assets/docs/request-input.md`・AGENTS.md）と security-lint をそろえる（動きは変えない）
 - [ ] M2: 入口と共通の処理（`manager/index.php`・`manager/ajax.php`・`manager/includes/`・`manager/frames/`・`manager/actions/header.inc.php`。16 ファイル・37 か所。コメントだけの `export-site.php` と、`helpers.php` の 2 か所を含む）
 - [ ] M3: 文書の画面（`manager/actions/document/`。7 ファイル・66 か所）
