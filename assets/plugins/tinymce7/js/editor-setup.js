@@ -284,6 +284,37 @@
     });
   }
 
+  // 編集していない本文は、元の欄(textarea)へ書き戻さず、開いたときの値のまま送る。
+  // 書き戻しは editor.save()（フォームの送信前の処理・triggerSave() ・プレビューの送信がすべてここを通る）が行う。
+  // SaveContent の content を変えても書き戻される値は変わらないので、編集するまで save() を何もしない形にする。
+  // 判定は isDirty() だけにしない（save() のたびに dirty が戻り、プレビューの後の保存で取りこぼす）ので、
+  // 編集を示す通知を 1 度でも受けたら、そのあとは常に書き戻す（取りこぼして編集を失うより、不要に整える側に倒す）。
+  // 編集の経路（入力・ソースコード・ひな形・貼り付け・元に戻す/やり直す・setContent）はどれも、dirty・change・undo・redo・初期化後の SetContent のいずれかを通る
+  function bindKeepUntouched(editor) {
+    editor.options.register('modx_keep_untouched', {processor: 'boolean', default: false});
+    const element = editor.getElement();
+    if (!editor.options.get('modx_keep_untouched') || !element || element.tagName !== 'TEXTAREA') {
+      return;
+    }
+    let touched = false;
+
+    function markTouched() {
+      touched = true;
+    }
+
+    editor.on('dirty change undo redo', markTouched);
+    editor.on('init', function () {
+      editor.on('SetContent', markTouched);
+    });
+    const save = editor.save;
+    editor.save = function () {
+      if (!touched) {
+        return undefined;
+      }
+      return save.apply(this, arguments);
+    };
+  }
+
   // リソースの編集画面の本文（#content_body の中の欄）は、内容の量に合わせて高さを変える。
   // 下限は設定の height、上限はエディタ全体が管理画面の本文の枠（#mainPane）の見える高さに収まる高さ
   // （上のタブの行と、下の「使用エディター」の欄の分を空ける）。上限を超える分はエディタの中でスクロールする。
@@ -398,5 +429,6 @@
       global.mceModxLinkOpen(editor);
     }
     bindLossNotice(editor);
+    bindKeepUntouched(editor);
   };
 })(window);
