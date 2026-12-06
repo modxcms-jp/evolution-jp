@@ -28,6 +28,7 @@ evo()->loadExtension('DocAPI');
 $id = validated('id');
 
 checkDocPermission(validated('id'));
+checkFieldLengths();
 
 checkParent();
 checkAllowedParents(validated('id'));
@@ -100,10 +101,7 @@ if (postedMode() === 'edit') {
     validated('*publishedon', checkPublishedon($db_v['publishedon']));
     validated('*publishedby', checkPublishedby($db_v));
     validated('*pub_date', checkPub_date($db_v));
-    $len = strlen(evo()->conf_var('friendly_url_suffix'));
-    if (substr(validated('alias'), -$len) === evo()->conf_var('friendly_url_suffix')) {
-        validated('*alias', substr(validated('alias'), 0, -$len));
-    }
+    validated('*alias', stripAliasSuffix(validated('alias')));
     // invoke OnBeforeDocFormSave event
     $param = [
         'mode' => 'upd',
@@ -347,6 +345,30 @@ function _check_duplicate_alias($id, $alias, $parent)
         $url
     );
     return $alias;
+}
+
+// 列の長さを超える入力は、DB に渡さず（500 にせず）入力を残して編集画面へ戻す
+function checkFieldLengths()
+{
+    $limits = [
+        'pagetitle' => ['resource_title', 255],
+        'longtitle' => ['long_title', 255],
+        'description' => ['resource_description', 255],
+        'menutitle' => ['resource_opt_menu_title', 255],
+        'link_attributes' => ['link_attributes', 255],
+        'alias' => ['resource_alias', 245],
+    ];
+    foreach ($limits as $field => [$labelKey, $max]) {
+        $value = (string)validated($field);
+        if ($field === 'alias') {
+            $value = stripAliasSuffix($value);
+        }
+        if (mb_strlen($value, 'UTF-8') <= $max) {
+            continue;
+        }
+        evo()->manager->saveFormValues(postedScreen());
+        evo()->webAlertAndQuit(sprintf(lang('field_too_long'), lang($labelKey), $max), formReturnUrl());
+    }
 }
 
 // 自分自身・子孫・存在しないリソースを親にしていないか
@@ -829,4 +851,15 @@ function validated($key = null, $default = null)
     }
 
     return $form_v;
+}
+
+// 更新では friendly_url_suffix を外して保存する
+function stripAliasSuffix($alias)
+{
+    $alias = (string)$alias;
+    $suffix = (string)evo()->conf_var('friendly_url_suffix');
+    if (postedMode() !== 'edit' || $suffix === '' || substr($alias, -strlen($suffix)) !== $suffix) {
+        return $alias;
+    }
+    return substr($alias, 0, -strlen($suffix));
 }
