@@ -80,6 +80,7 @@ any の 101 か所の内訳: K1 5、K2 81（うち文書の編集画面の `id`�
 | M2-25 | `manager/actions/header.inc.php` | 187 | `quickmanager` | `anyv` | 1 | クエリ: QuickManager のリンク（`assets/plugins/qm/inc/on_web_page_prerender.php:34, 50, 113`）。本文: 編集フォームの hidden（`assets/plugins/qm/inc/on_doc_form_prerender.php:110`）を、テンプレートの切り替えや保存のエラー表示で POST するとき | any | K2 | ー | M2 |
 | M2-26 | `manager/includes/helpers.php`（grep の外） | 285, 286 | `a`・`f`（`manager_is_safe_mode_request()`） | `anyv` ×2 | 2 | 本文: セーフモードのフォームの hidden（同ファイル :328-329）。同じ判定が `postv('manager_safe_mode')` を読む | post | 自分のフォームかどうかの判定で、3 つの値を同じ本文から読む。絞ると切り替えが起きにくくなる側 | ー | M2 |
 | M2-27 | `manager/includes/cli/commands/export-site.php` | 97 | （コメント） | — | 0 | コメントの中の `request_intvar('a')` | コメントを `manager()->action` に書き直す | | ー | M2 |
+| M2-28 | `manager/includes/helpers.php`（grep の外。#2101 で足された） | 307 | `a`（`manager_is_logout_without_plugins_request()`） | `anyv` | 1 | 本文: エラーの案内のログアウトのボタン（同ファイル `manager_error_guide_html()` が `manager_error_post_button_html()` で、`a=8`・`manager_logout_without_plugins=1` をクエリの無い `index.php` へ本文で POST）。同じ判定が `postv('manager_logout_without_plugins')` を読む | post | 自分のボタンかどうかの判定で、2 つの値を同じ本文から読む（M2-26 と同じ）。絞るとプラグインを止める要求になりにくくなる側 | ー | M2 |
 
 ## M3 文書の画面
 

@@ -304,7 +304,7 @@ function manager_is_logout_without_plugins_request()
 {
     return sessionv('mgrValidated')
         && is_post()
-        && anyv('a') === '8'
+        && postv('a') === '8'
         && postv('manager_logout_without_plugins') === '1';
 }
 
