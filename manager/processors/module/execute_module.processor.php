@@ -7,7 +7,7 @@ if (!manager()->can('module.execute')) {
     alert()->dumpError();
 }
 
-$id = request_intvar('id');
+$id = any_intvar('id');
 
 $tbl_site_modules = evo()->getFullTableName('site_modules');
 

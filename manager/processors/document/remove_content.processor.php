@@ -19,7 +19,7 @@ $stop = function ($code, $message = '') {
 // id があればその 1 件とその子孫、無ければゴミ箱の全件。id が整数として読めないときは、全件の削除に進まないよう止める
 $single = anyv('id') !== null && anyv('id') !== '';
 if ($single) {
-    $id = request_intvar('id');
+    $id = any_intvar('id');
     if (!$id) {
         $stop(2);
     }

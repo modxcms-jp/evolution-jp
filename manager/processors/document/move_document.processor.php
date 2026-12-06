@@ -12,7 +12,7 @@ if (!evo()->hasPermission('edit_document')) {
 }
 
 // 移動するリソース（カンマ区切りで複数可）。一部だけを移動しないよう、1 つでも整数として読めなければ全体を止める
-$rawIds = request_strvar('id');
+$rawIds = post_strvar('id');
 if (trim($rawIds) === '') {
     alert()->setError(601);
     alert()->dumpError();
@@ -31,7 +31,7 @@ foreach (explode(',', $rawIds) as $v) {
 $doc_id = $doc_ids[0];
 
 // 移動先。ルート（0）も正しい値なので "0" は受け付け、整数として読めない値は移動先なしとして扱う
-$new_parent = request_uintvar('new_parent');
+$new_parent = post_uintvar('new_parent');
 if ($new_parent === null) {
     alert()->setError(602);
     alert()->dumpError();

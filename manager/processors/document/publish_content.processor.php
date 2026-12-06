@@ -7,7 +7,7 @@ if (!evo()->hasPermission('save_document') || !evo()->hasPermission('publish_doc
     alert()->dumpError();
 }
 
-$id = request_intvar('id');
+$id = get_intvar('id');
 
 if (!$id) {
     alert()->setError(2);

@@ -146,40 +146,40 @@ any の 101 か所の内訳: K1 5、K2 81（うち文書の編集画面の `id`�
 
 | 番号 | ファイル | 行 | キー | 今の書き方 | 数 | 送り手 | 判定 | 理由 | 外部 | 済 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| M5-01 | `manager/processors/document/publish_content.processor.php` | 10 | `id` | `request_intvar` | 1 | クエリ: `EvoCsrf.post("index.php?a=61&id=…")`（`manager/frames/tree.php:565`、`manager/media/script/document-actions.js:213`） | get | | ● | |
-| M5-02 | `manager/processors/document/unpublish_content.processor.php` | 10 | `id` | `request_intvar` | 1 | クエリ: `EvoCsrf.post()`（`manager/frames/tree.php:571`、`manager/media/script/document-actions.js:213`） | get | | ● | |
-| M5-03 | `manager/processors/document/undelete_content.processor.php` | 10 | `id` | `request_intvar` | 1 | クエリ: `EvoCsrf.post()`（`manager/frames/tree.php:548`、`manager/media/style/common/jscripts.tpl:56`、`manager/media/script/document-actions.js:213`） | get | | ● | |
-| M5-04 | `manager/processors/document/remove_content.processor.php` | 20×2, 22 | `id` | `anyv` ×2、`request_intvar` ×1 | 3 | クエリ: `EvoCsrf.post("index.php?a=64&id=…")`（`manager/frames/tree.php:556`、`manager/media/script/document-actions.js:213`）。`id` なし（ゴミ箱を空にする）は `manager/frames/tree.php:263` | any | K3（要相談 2 は b に決定。`id` が無いと全件の削除に進むので、処理が読む場所を狭めない） | ー | |
-| M5-05 | `manager/processors/document/unpublish_draft_content.processor.php` | 11 | `id` | `request_intvar` | 1 | クエリ: `data-evo-post` のリンク `index.php?a=134&id=…&back=publist`（`manager/actions/report/site_schedule.static.php:165-167`） | get | | ● | |
-| M5-06 | `manager/processors/document/publish_draft_content.processor.php` | 12 | `id` | `request_intvar` | 1 | 本文: フォームの hidden（`manager/actions/document/publish_draft.dynamic.php:76-78`。`action="index.php"`） | post | | ● | |
-| M5-07 | `manager/processors/document/move_document.processor.php` | 15 | `id` | `request_strvar` | 1 | 本文: フォームの hidden（`manager/actions/document/move_document.dynamic.php:63-65`） | post | | ● | |
-| M5-08 | `manager/processors/document/move_document.processor.php` | 34 | `new_parent` | `request_uintvar` | 1 | 本文: 同じフォームの hidden（`manager/actions/document/move_document.dynamic.php:68`） | post | | ● | |
-| M5-09 | `manager/processors/document/batch_content.processor.php` | 9 | `op` | `request_choicevar` | 1 | クエリ: ボタンの `formaction="index.php?a=121&op=…"`（`manager/actions/document/resources_list.static.php:276-279`。POST でも `op` はクエリ） | get | | ● | |
-| M5-10 | `manager/processors/permission/access_groups.processor.php` | 21 | `operation` | `request_choicevar` | 1 | 本文: フォームの hidden（`access_permissions.inc.php:45, 86, 133, 196`）。クエリ: `data-evo-post` の `data-href`・`href`（:40, 218） | any | K2 | ー | |
-| M5-11 | `manager/processors/permission/access_groups.processor.php` | 23 | `newusergroup` | `request_strvar` | 1 | 本文: 入力欄（`access_permissions.inc.php:87`） | post | | ● | |
-| M5-12 | `manager/processors/permission/access_groups.processor.php` | 41 | `newdocgroup` | `request_strvar` | 1 | 本文: 入力欄（:134） | post | | ● | |
-| M5-13 | `manager/processors/permission/access_groups.processor.php` | 61 | `user_group`（`delete_user_group`） | `request_intvar` | 1 | クエリ: 削除のボタンの `data-href`（:40） | get | | ● | |
-| M5-14 | `manager/processors/permission/access_groups.processor.php` | 77 | `document_group`（`delete_document_group`） | `request_intvar` | 1 | クエリ: 削除のボタンの `data-href`（:40） | get | | ● | |
-| M5-15 | `manager/processors/permission/access_groups.processor.php` | 91, 107 | `newgroupname` | `request_strvar` ×2 | 2 | 本文: 名前の変更のフォームの入力欄（:46） | post | | ● | |
-| M5-16 | `manager/processors/permission/access_groups.processor.php` | 96 | `user_group`（`rename_user_group`） | `request_intvar` | 1 | 本文: 名前の変更のフォームの hidden（:44） | post | | ● | |
-| M5-17 | `manager/processors/permission/access_groups.processor.php` | 112 | `document_group`（`rename_document_group`） | `request_intvar` | 1 | 本文: 名前の変更のフォームの hidden（:44） | post | | ● | |
-| M5-18 | `manager/processors/permission/access_groups.processor.php` | 123, 124 | `user_group`・`document_group`（`add_document_group_to_user_group`） | `request_intvar` ×2 | 2 | 本文: 関連づけのフォームの select（:197-198、作るのは :26） | post | | ● | |
-| M5-19 | `manager/processors/permission/access_groups.processor.php` | 143 | `coupling` | `request_intvar` | 1 | クエリ: 関連の解除のリンク（:218） | get | | ● | |
-| M5-20 | `manager/processors/permission/web_access_groups.processor.php` | 18 | `operation` | `request_choicevar` | 1 | M5-10 と同じ | any | K2 | ー | |
-| M5-21 | `manager/processors/permission/web_access_groups.processor.php` | 22 | `newusergroup` | `request_strvar` | 1 | M5-11 と同じ | post | | ● | |
-| M5-22 | `manager/processors/permission/web_access_groups.processor.php` | 40 | `newdocgroup` | `request_strvar` | 1 | M5-12 と同じ | post | | ● | |
-| M5-23 | `manager/processors/permission/web_access_groups.processor.php` | 59 | `user_group`（`delete_user_group`） | `request_intvar` | 1 | M5-13 と同じ | get | | ● | |
-| M5-24 | `manager/processors/permission/web_access_groups.processor.php` | 75 | `document_group`（`delete_document_group`） | `request_intvar` | 1 | M5-14 と同じ | get | | ● | |
-| M5-25 | `manager/processors/permission/web_access_groups.processor.php` | 89, 103 | `newgroupname` | `request_strvar` ×2 | 2 | M5-15 と同じ | post | | ● | |
-| M5-26 | `manager/processors/permission/web_access_groups.processor.php` | 93 | `user_group`（`rename_user_group`） | `request_intvar` | 1 | M5-16 と同じ | post | | ● | |
-| M5-27 | `manager/processors/permission/web_access_groups.processor.php` | 107 | `document_group`（`rename_document_group`） | `request_intvar` | 1 | M5-17 と同じ | post | | ● | |
-| M5-28 | `manager/processors/permission/web_access_groups.processor.php` | 118, 119 | `user_group`・`document_group`（`add_document_group_to_user_group`） | `request_intvar` ×2 | 2 | M5-18 と同じ | post | | ● | |
-| M5-29 | `manager/processors/permission/web_access_groups.processor.php` | 135 | `coupling` | `request_intvar` | 1 | M5-19 と同じ | get | | ● | |
-| M5-30 | `manager/processors/db/optimize_table.processor.php` | 10 | `table` | `request_strvar` | 1 | クエリ: `data-evo-post` のリンク `index.php?a=54&from=…&table=…`（`manager/actions/tool/bkmanager.static.php:282`、`manager/actions/report/sysinfo.static.php:272`） | get | | ● | |
-| M5-31 | `manager/processors/db/optimize_table.processor.php` | 11 | `truncate` | `request_strvar` | 1 | クエリ: `data-evo-post` のリンク（`manager/actions/tool/bkmanager.static.php:267`、`manager/actions/report/logging.static.php:264`） | get | | ● | |
-| M5-32 | `manager/processors/db/optimize_table.processor.php` | 47 | `from` | `request_choicevar` | 1 | クエリ: M5-30・M5-31 と同じリンク | get | | ● | |
-| M5-33 | `manager/processors/module/execute_module.processor.php` | 10 | `id` | `request_intvar` | 1 | クエリ: 本体のリンク `index.php?a=112&id=…`（`manager/actions/element/modules.static.php:83`、`manager/frames/menu.php:297`、`manager/actions/main/welcome.static.php:136`）。モジュールが出すフォームの送り先と値の置き場所は外部が決める（hidden の `a=112`・`id` を本文で送る作りのモジュールがある） | any | K4 | ー | |
-| M5-34 | `manager/processors/login.processor.functions.php` | 586 | `rememberme` | `request_strvar` | 1 | 本文: `manager/media/script/login.js:51-54`（`fetch` の本文）と、ログイン画面のチェックボックス（`manager/media/style/common/login.tpl:79`）。同ファイルの `input()`（:201）は `post_strvar()` で読む | post（`input('rememberme')` にそろえる） | ログインの処理は `executeParser()` を通らないので、無害化は関係ない | ● | |
+| M5-01 | `manager/processors/document/publish_content.processor.php` | 10 | `id` | `request_intvar` | 1 | クエリ: `EvoCsrf.post("index.php?a=61&id=…")`（`manager/frames/tree.php:565`、`manager/media/script/document-actions.js:213`） | get | | ● | M5 |
+| M5-02 | `manager/processors/document/unpublish_content.processor.php` | 10 | `id` | `request_intvar` | 1 | クエリ: `EvoCsrf.post()`（`manager/frames/tree.php:571`、`manager/media/script/document-actions.js:213`） | get | | ● | M5 |
+| M5-03 | `manager/processors/document/undelete_content.processor.php` | 10 | `id` | `request_intvar` | 1 | クエリ: `EvoCsrf.post()`（`manager/frames/tree.php:548`、`manager/media/style/common/jscripts.tpl:56`、`manager/media/script/document-actions.js:213`） | get | | ● | M5 |
+| M5-04 | `manager/processors/document/remove_content.processor.php` | 20×2, 22 | `id` | `anyv` ×2、`request_intvar` ×1 | 3 | クエリ: `EvoCsrf.post("index.php?a=64&id=…")`（`manager/frames/tree.php:556`、`manager/media/script/document-actions.js:213`）。`id` なし（ゴミ箱を空にする）は `manager/frames/tree.php:263` | any | K3（要相談 2 は b に決定。`id` が無いと全件の削除に進むので、処理が読む場所を狭めない） | ー | M5 |
+| M5-05 | `manager/processors/document/unpublish_draft_content.processor.php` | 11 | `id` | `request_intvar` | 1 | クエリ: `data-evo-post` のリンク `index.php?a=134&id=…&back=publist`（`manager/actions/report/site_schedule.static.php:165-167`） | get | | ● | M5 |
+| M5-06 | `manager/processors/document/publish_draft_content.processor.php` | 12 | `id` | `request_intvar` | 1 | 本文: フォームの hidden（`manager/actions/document/publish_draft.dynamic.php:76-78`。`action="index.php"`） | post | | ● | M5 |
+| M5-07 | `manager/processors/document/move_document.processor.php` | 15 | `id` | `request_strvar` | 1 | 本文: フォームの hidden（`manager/actions/document/move_document.dynamic.php:63-65`） | post | | ● | M5 |
+| M5-08 | `manager/processors/document/move_document.processor.php` | 34 | `new_parent` | `request_uintvar` | 1 | 本文: 同じフォームの hidden（`manager/actions/document/move_document.dynamic.php:68`） | post | | ● | M5 |
+| M5-09 | `manager/processors/document/batch_content.processor.php` | 9 | `op` | `request_choicevar` | 1 | クエリ: ボタンの `formaction="index.php?a=121&op=…"`（`manager/actions/document/resources_list.static.php:276-279`。POST でも `op` はクエリ） | get | | ● | M5 |
+| M5-10 | `manager/processors/permission/access_groups.processor.php` | 21 | `operation` | `request_choicevar` | 1 | 本文: フォームの hidden（`access_permissions.inc.php:45, 86, 133, 196`）。クエリ: `data-evo-post` の `data-href`・`href`（:40, 218） | any | K2 | ー | M5 |
+| M5-11 | `manager/processors/permission/access_groups.processor.php` | 23 | `newusergroup` | `request_strvar` | 1 | 本文: 入力欄（`access_permissions.inc.php:87`） | post | | ● | M5 |
+| M5-12 | `manager/processors/permission/access_groups.processor.php` | 41 | `newdocgroup` | `request_strvar` | 1 | 本文: 入力欄（:134） | post | | ● | M5 |
+| M5-13 | `manager/processors/permission/access_groups.processor.php` | 61 | `user_group`（`delete_user_group`） | `request_intvar` | 1 | クエリ: 削除のボタンの `data-href`（:40） | get | | ● | M5 |
+| M5-14 | `manager/processors/permission/access_groups.processor.php` | 77 | `document_group`（`delete_document_group`） | `request_intvar` | 1 | クエリ: 削除のボタンの `data-href`（:40） | get | | ● | M5 |
+| M5-15 | `manager/processors/permission/access_groups.processor.php` | 91, 107 | `newgroupname` | `request_strvar` ×2 | 2 | 本文: 名前の変更のフォームの入力欄（:46） | post | | ● | M5 |
+| M5-16 | `manager/processors/permission/access_groups.processor.php` | 96 | `user_group`（`rename_user_group`） | `request_intvar` | 1 | 本文: 名前の変更のフォームの hidden（:44） | post | | ● | M5 |
+| M5-17 | `manager/processors/permission/access_groups.processor.php` | 112 | `document_group`（`rename_document_group`） | `request_intvar` | 1 | 本文: 名前の変更のフォームの hidden（:44） | post | | ● | M5 |
+| M5-18 | `manager/processors/permission/access_groups.processor.php` | 123, 124 | `user_group`・`document_group`（`add_document_group_to_user_group`） | `request_intvar` ×2 | 2 | 本文: 関連づけのフォームの select（:197-198、作るのは :26） | post | | ● | M5 |
+| M5-19 | `manager/processors/permission/access_groups.processor.php` | 143 | `coupling` | `request_intvar` | 1 | クエリ: 関連の解除のリンク（:218） | get | | ● | M5 |
+| M5-20 | `manager/processors/permission/web_access_groups.processor.php` | 18 | `operation` | `request_choicevar` | 1 | M5-10 と同じ | any | K2 | ー | M5 |
+| M5-21 | `manager/processors/permission/web_access_groups.processor.php` | 22 | `newusergroup` | `request_strvar` | 1 | M5-11 と同じ | post | | ● | M5 |
+| M5-22 | `manager/processors/permission/web_access_groups.processor.php` | 40 | `newdocgroup` | `request_strvar` | 1 | M5-12 と同じ | post | | ● | M5 |
+| M5-23 | `manager/processors/permission/web_access_groups.processor.php` | 59 | `user_group`（`delete_user_group`） | `request_intvar` | 1 | M5-13 と同じ | get | | ● | M5 |
+| M5-24 | `manager/processors/permission/web_access_groups.processor.php` | 75 | `document_group`（`delete_document_group`） | `request_intvar` | 1 | M5-14 と同じ | get | | ● | M5 |
+| M5-25 | `manager/processors/permission/web_access_groups.processor.php` | 89, 103 | `newgroupname` | `request_strvar` ×2 | 2 | M5-15 と同じ | post | | ● | M5 |
+| M5-26 | `manager/processors/permission/web_access_groups.processor.php` | 93 | `user_group`（`rename_user_group`） | `request_intvar` | 1 | M5-16 と同じ | post | | ● | M5 |
+| M5-27 | `manager/processors/permission/web_access_groups.processor.php` | 107 | `document_group`（`rename_document_group`） | `request_intvar` | 1 | M5-17 と同じ | post | | ● | M5 |
+| M5-28 | `manager/processors/permission/web_access_groups.processor.php` | 118, 119 | `user_group`・`document_group`（`add_document_group_to_user_group`） | `request_intvar` ×2 | 2 | M5-18 と同じ | post | | ● | M5 |
+| M5-29 | `manager/processors/permission/web_access_groups.processor.php` | 135 | `coupling` | `request_intvar` | 1 | M5-19 と同じ | get | | ● | M5 |
+| M5-30 | `manager/processors/db/optimize_table.processor.php` | 10 | `table` | `request_strvar` | 1 | クエリ: `data-evo-post` のリンク `index.php?a=54&from=…&table=…`（`manager/actions/tool/bkmanager.static.php:282`、`manager/actions/report/sysinfo.static.php:272`） | get | | ● | M5 |
+| M5-31 | `manager/processors/db/optimize_table.processor.php` | 11 | `truncate` | `request_strvar` | 1 | クエリ: `data-evo-post` のリンク（`manager/actions/tool/bkmanager.static.php:267`、`manager/actions/report/logging.static.php:264`） | get | | ● | M5 |
+| M5-32 | `manager/processors/db/optimize_table.processor.php` | 47 | `from` | `request_choicevar` | 1 | クエリ: M5-30・M5-31 と同じリンク | get | | ● | M5 |
+| M5-33 | `manager/processors/module/execute_module.processor.php` | 10 | `id` | `request_intvar` | 1 | クエリ: 本体のリンク `index.php?a=112&id=…`（`manager/actions/element/modules.static.php:83`、`manager/frames/menu.php:297`、`manager/actions/main/welcome.static.php:136`）。モジュールが出すフォームの送り先と値の置き場所は外部が決める（hidden の `a=112`・`id` を本文で送る作りのモジュールがある） | any | K4 | ー | M5 |
+| M5-34 | `manager/processors/login.processor.functions.php` | 586 | `rememberme` | `request_strvar` | 1 | 本文: `manager/media/script/login.js:51-54`（`fetch` の本文）と、ログイン画面のチェックボックス（`manager/media/style/common/login.tpl:79`）。同ファイルの `input()`（:201）は `post_strvar()` で読む | post（`input('rememberme')` にそろえる） | ログインの処理は `executeParser()` を通らないので、無害化は関係ない | ● | M5 |
 
 ## M6 ファイルブラウザ
 

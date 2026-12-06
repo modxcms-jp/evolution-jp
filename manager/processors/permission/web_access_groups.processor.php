@@ -15,11 +15,11 @@ $tbl_documentgroup_names = evo()->getFullTableName('documentgroup_names');
 $tbl_webgroup_access = evo()->getFullTableName('webgroup_access');
 
 $updategroupaccess = false;
-$operation = request_choicevar('operation', ['add_user_group', 'add_document_group', 'delete_user_group', 'delete_document_group', 'rename_user_group', 'rename_document_group', 'add_document_group_to_user_group', 'remove_document_group_from_user_group'], '');
+$operation = any_choicevar('operation', ['add_user_group', 'add_document_group', 'delete_user_group', 'delete_document_group', 'rename_user_group', 'rename_document_group', 'add_document_group_to_user_group', 'remove_document_group_from_user_group'], '');
 
 switch ($operation) {
     case 'add_user_group' :
-        $newgroup = request_strvar('newusergroup');
+        $newgroup = post_strvar('newusergroup');
         if (empty($newgroup)) {
             exit('no group name specified');
         } else {
@@ -37,7 +37,7 @@ switch ($operation) {
         }
         break;
     case 'add_document_group' :
-        $newgroup = request_strvar('newdocgroup');
+        $newgroup = post_strvar('newdocgroup');
         if (empty($newgroup)) {
             exit('no group name specified');
         } else {
@@ -56,7 +56,7 @@ switch ($operation) {
         break;
     case 'delete_user_group' :
         $updategroupaccess = true;
-        $usergroup = request_intvar('user_group');
+        $usergroup = get_intvar('user_group');
         if (empty($usergroup)) {
             exit("No user group name specified for deletion");
         } else {
@@ -72,7 +72,7 @@ switch ($operation) {
         }
         break;
     case 'delete_document_group' :
-        $group = request_intvar('document_group');
+        $group = get_intvar('document_group');
         if (empty($group)) {
             exit("No document group name specified for deletion");
         } else {
@@ -86,11 +86,11 @@ switch ($operation) {
         }
         break;
     case 'rename_user_group' :
-        $newgroupname = request_strvar('newgroupname');
+        $newgroupname = post_strvar('newgroupname');
         if (empty($newgroupname)) {
             exit("no group name specified");
         }
-        $groupid = request_intvar('user_group');
+        $groupid = post_intvar('user_group');
         if (empty($groupid)) {
             exit("No group id specified");
         }
@@ -100,11 +100,11 @@ switch ($operation) {
         }
         break;
     case 'rename_document_group' :
-        $newgroupname = request_strvar('newgroupname');
+        $newgroupname = post_strvar('newgroupname');
         if (empty($newgroupname)) {
             exit("no group name specified");
         }
-        $groupid = request_intvar('document_group');
+        $groupid = post_intvar('document_group');
         if (empty($groupid)) {
             exit("No group id specified");
         }
@@ -115,8 +115,8 @@ switch ($operation) {
         break;
     case 'add_document_group_to_user_group' :
         $updategroupaccess = true;
-        $usergroup = request_intvar('user_group');
-        $docgroup = request_intvar('document_group');
+        $usergroup = post_intvar('user_group');
+        $docgroup = post_intvar('document_group');
         if (empty($usergroup) || empty($docgroup)) {
             exit("No user group or document group specified for linking");
         }
@@ -132,7 +132,10 @@ switch ($operation) {
         break;
     case 'remove_document_group_from_user_group' :
         $updategroupaccess = true;
-        $coupling = request_intvar('coupling');
+        $coupling = get_intvar('coupling');
+        if (empty($coupling)) {
+            exit("No coupling specified for removal");
+        }
         if (!$rs = db()->delete($tbl_webgroup_access, "id='{$coupling}'")) {
             exit("Failed to remove document group from user group");
         }

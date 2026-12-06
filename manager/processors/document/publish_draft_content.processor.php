@@ -9,7 +9,7 @@ if (!evo()->hasPermission('save_document')) {
     alert()->dumpError();
 }
 
-$docid = request_intvar('id');
+$docid = post_intvar('id');
 if (!$docid) {
     alert()->setError(2);
     alert()->dumpError();
