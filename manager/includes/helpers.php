@@ -297,8 +297,20 @@ function manager_apply_safe_mode_request()
     return true;
 }
 
+// ログアウトを、プラグインを動かさずに行う要求（manager_error_guide_html() のボタンの POST）か。
+// ログイン中の要求に限る（未ログインの人に、プラグインを止めた要求を作らせない）。
+// CSRF はここでは確かめない（a=8 は csrfProtectedActions の対象で、accesscontrol.inc.php が確かめる）
+function manager_is_logout_without_plugins_request()
+{
+    return sessionv('mgrValidated')
+        && is_post()
+        && anyv('a') === '8'
+        && postv('manager_logout_without_plugins') === '1';
+}
+
 // セッションのセーフモードを、この要求に効かせる（invokeEvent() が止める）。
-// セーフモードに入る要求も、その要求のプラグインを止める（OnGetConfig が壊れていても入れるように）。
+// セーフモードに入る要求と、プラグインを動かさずにログアウトする要求は、その要求のプラグインだけを止める
+// （OnGetConfig が壊れていても入れる・抜けられるように）。ログアウトの要求は権限によらず止める。
 // セッションに書くのは manager_apply_safe_mode_request()（CSRF を確かめてから）。
 // プラグインの権限が無い人のセーフモードは消す。権限は accesscontrol.inc.php が読み直すので、その前と後の両方で呼ぶ
 function manager_sync_safe_mode()
@@ -306,14 +318,67 @@ function manager_sync_safe_mode()
     if (sessionv('safeMode') == 1 && !manager_safe_mode_can_toggle()) {
         sessionv('*safeMode', 0);
     }
+    if (manager_is_logout_without_plugins_request()) {
+        evo()->safeMode = 1;
+        return;
+    }
     $entering = manager_is_safe_mode_request() && postv('manager_safe_mode') === '1';
     evo()->safeMode = (sessionv('safeMode') == 1 || $entering) && manager_safe_mode_can_toggle() ? 1 : 0;
+}
+
+// ログイン中の、プラグインの権限が無い人には、PHP の標準のエラー表示（パス入り）を出さない。
+// DocumentParser のコンストラクタはログイン中に display_errors を有効にする。権限は accesscontrol.inc.php が読み直すので、その前と後の両方で呼ぶ
+function manager_sync_error_display()
+{
+    if (!manager_error_guide_applies()) {
+        return;
+    }
+    ini_set('display_errors', '0');
+}
+
+// エラーの表示に出すボタン。押したときに body 直下へフォームを作って送る（<form> は出さない）。
+// エラーの表示は編集画面のフォームの途中に出ることがあり、入れ子のフォームは HTML の決まりで無くなって、
+// ボタンが外側のフォームのものになり保存が動いてしまう。ペインや iframe の中にも出るので target=_top、
+// シェル（shell.js）に横取りさせないため data-no-ajax を付ける。csrf.js が無い画面にも出るので、トークンは $fields に入れる。
+// 送る値は data 属性に JSON で持たせ、onclick の JS は固定の文にする
+function manager_error_post_button_html($label, array $fields, $style = '')
+{
+    $styleAttr = $style !== '' ? ' style="' . hsc($style) . '"' : '';
+    $payload = [
+        'action' => MODX_MANAGER_URL . 'index.php',
+        'fields' => $fields,
+    ];
+    $script = "var d=JSON.parse(this.getAttribute('data-post')),f=document.createElement('form');"
+        . "f.method='post';f.action=d.action;f.target='_top';f.setAttribute('data-no-ajax','');f.style.display='none';"
+        . "Object.keys(d.fields).forEach(function(k){var i=document.createElement('input');"
+        . "i.type='hidden';i.name=k;i.value=d.fields[k];f.appendChild(i);});"
+        . "document.body.appendChild(f);f.submit();";
+
+    return sprintf(
+        '<button type="button"%s data-post="%s" onclick="%s">%s</button>',
+        $styleAttr,
+        hsc(json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE)),
+        hsc($script),
+        hsc($label)
+    );
 }
 
 function manager_safe_mode_toggle_value()
 {
     $isSafeMode = sessionv('safeMode') == 1;
     return $isSafeMode ? '0' : '1';
+}
+
+// セーフモードを切り替える要求の送る値。受け手の判定は manager_is_safe_mode_request()
+function manager_safe_mode_request_fields()
+{
+    return [
+        'a' => '1',
+        'f' => 'menu',
+        'manager_safe_mode' => manager_safe_mode_toggle_value(),
+        'manager_safe_mode_redirect' => '1',
+        'csrf_token' => getCurrentCsrfToken(),
+    ];
 }
 
 // 切り替えたあとは管理画面のトップへ移すので、シェル（shell.js）に横取りさせず画面全体で送る（data-no-ajax）。
@@ -323,18 +388,18 @@ function manager_safe_mode_toggle_form($label, $className = '', $style = '')
     $classAttr = $className !== '' ? ' class="' . hsc($className) . '"' : '';
     $styleAttr = $style !== '' ? ' style="' . hsc($style) . '"' : '';
 
+    $hiddenHtml = '';
+    foreach (manager_safe_mode_request_fields() as $name => $value) {
+        $hiddenHtml .= sprintf('<input type="hidden" name="%s" value="%s">', hsc($name), hsc($value));
+    }
+
     return sprintf(
         '<form method="post" action="%s" style="display:inline;" target="_top" data-no-ajax>'
-        . '<input type="hidden" name="a" value="1">'
-        . '<input type="hidden" name="f" value="menu">'
-        . '<input type="hidden" name="manager_safe_mode" value="%s">'
-        . '<input type="hidden" name="manager_safe_mode_redirect" value="1">'
         . '%s'
         . '<button type="submit"%s%s>%s</button>'
         . '</form>',
         hsc(MODX_MANAGER_URL . 'index.php'),
-        hsc(manager_safe_mode_toggle_value()),
-        csrfTokenField(),
+        $hiddenHtml,
         $classAttr,
         $styleAttr,
         hsc($label)
@@ -373,9 +438,9 @@ function manager_safe_mode_button_html()
     return sprintf(
         '<div style="position:fixed;bottom:12px;right:12px;z-index:2147483647;">'
         . '%s</div>',
-        manager_safe_mode_toggle_form(
+        manager_error_post_button_html(
             $label,
-            '',
+            manager_safe_mode_request_fields(),
             'display:inline-block;padding:9px 14px;border-radius:4px;'
             . 'background:' . $background . ';color:#fff;font:14px/1.2 Arial,sans-serif;text-decoration:none;'
             . 'box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer;border:0;'
@@ -394,7 +459,7 @@ function manager_error_guide_applies()
 }
 
 // 権限の無い人に出すエラーの案内。詳細は出さず、システムログと突き合わせる手がかり（エラーの番号 = trace_id、日時、画面）を添える。
-// 途中まで出した画面（編集画面のフォームの中など）にも出るので、フォーム・ボタンは置かず、通常のリンクだけにする。
+// 途中まで出した画面（編集画面のフォームの中など）にも出るので、ボタンは manager_error_post_button_html()（フォームを出さない）で出す。
 // 言語ファイルが読めないこともあるので、lang() には既定の文を渡す。見た目は sections.css の .evo-error-guide
 function manager_error_guide_html()
 {
@@ -421,11 +486,19 @@ function manager_error_guide_html()
     // ペインや iframe の中にも出るので最上位の画面で開き（target="_top"）、シェルに横取りさせない（data-no-ajax）
     return sprintf(
         '<div class="evo-error-guide" role="alert"><p>%s</p><dl>%s</dl>'
-        . '<p><a href="%s" target="_top" data-no-ajax>%s</a></p></div>',
+        . '<p><a href="%s" target="_top" data-no-ajax>%s</a></p><p>%s</p></div>',
         hsc(lang('manager_error_guide_message', '管理画面でエラーが起きました。サイトの管理者に連絡してください。')),
         $rowsHtml,
         hsc(MODX_MANAGER_URL),
-        hsc(lang('manager_error_guide_home', '管理画面のトップを開く'))
+        hsc(lang('manager_error_guide_home', '管理画面のトップを開く')),
+        manager_error_post_button_html(
+            lang('manager_error_guide_logout', 'ログアウト'),
+            [
+                'a' => '8',
+                'manager_logout_without_plugins' => '1',
+                'csrf_token' => getCurrentCsrfToken(),
+            ]
+        )
     );
 }
 
