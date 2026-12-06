@@ -1,0 +1,3255 @@
+[
+ {
+  "name": "m2-entry-id-query",
+  "stage": "M2",
+  "rows": [
+   "M2-01",
+   "M2-06",
+   "M2-10",
+   "M2-11"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "3",
+   "id": "5"
+  },
+  "body": {},
+  "narrow": {
+   "a": "any",
+   "id": "any"
+  },
+  "note": "a と id がクエリ。manager_log・active_users に a・id が残る"
+ },
+ {
+  "name": "m2-entry-id-body",
+  "stage": "M2",
+  "rows": [
+   "M2-01",
+   "M2-06"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {},
+  "body": {
+   "a": "3",
+   "id": "5"
+  },
+  "narrow": {
+   "a": "any",
+   "id": "any"
+  },
+  "note": "hidden の a・id を本文で送る形"
+ },
+ {
+  "name": "m2-shell-menu",
+  "stage": "M2",
+  "rows": [
+   "M2-03"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "1",
+   "f": "menu"
+  },
+  "body": {},
+  "narrow": {
+   "f": "any"
+  }
+ },
+ {
+  "name": "m2-shell-tree",
+  "stage": "M2",
+  "rows": [
+   "M2-03",
+   "M2-20",
+   "M2-21"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "1",
+   "f": "tree",
+   "dt": "editedon"
+  },
+  "body": {},
+  "narrow": {
+   "f": "any",
+   "dt": "get"
+  },
+  "dirtySession": true,
+  "note": "プローブのプラグインが OnManagerTree* のイベントの配列を HTML コメントで出す（M2-20）"
+ },
+ {
+  "name": "m2-shell-nodes-sort",
+  "stage": "M2",
+  "rows": [
+   "M2-03",
+   "M2-22",
+   "M2-23"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "1",
+   "f": "nodes",
+   "indent": "1",
+   "parent": "0",
+   "expandAll": "2",
+   "dt": "editedon",
+   "tree_sortby": "pagetitle",
+   "tree_sortdir": "DESC"
+  },
+  "body": {},
+  "narrow": {
+   "f": "any",
+   "tree_sortby": "get",
+   "tree_sortdir": "get"
+  },
+  "dirtySession": true
+ },
+ {
+  "name": "m2-shell-nodes-trash",
+  "stage": "M2",
+  "rows": [
+   "M2-24"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "1",
+   "f": "nodes",
+   "indent": "1",
+   "parent": "0",
+   "expandAll": "2",
+   "tree_trash_open": "1"
+  },
+  "body": {},
+  "narrow": {
+   "tree_trash_open": "get"
+  },
+  "dirtySession": true
+ },
+ {
+  "name": "m2-ajax-template-use",
+  "stage": "M2",
+  "rows": [
+   "M2-04",
+   "M2-05",
+   "M4-13"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "1",
+   "ajaxa": "16",
+   "target": "use_resources",
+   "id": "2"
+  },
+  "body": {},
+  "narrow": {
+   "ajaxa": "get",
+   "id": "get"
+  },
+  "pane": true
+ },
+ {
+  "name": "m2-safemode-toggle",
+  "stage": "M2",
+  "rows": [
+   "M2-02",
+   "M2-03",
+   "M2-26"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {},
+  "body": {
+   "a": "1",
+   "f": "menu",
+   "manager_safe_mode": "1",
+   "manager_safe_mode_redirect": "1"
+  },
+  "narrow": {
+   "manager_safe_mode_redirect": "post",
+   "a": "post",
+   "f": "post"
+  },
+  "dirtySession": true,
+  "note": "a・f は M2-26（helpers.php）では post（M2-03 の f の any は m2-shell-menu）。セッションのセーフモードが変わるので、あと始末に入り直す"
+ },
+ {
+  "name": "m2-quickmanager-header",
+  "stage": "M2",
+  "rows": [
+   "M2-25"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "27",
+   "id": "5",
+   "quickmanager": "1"
+  },
+  "body": {},
+  "narrow": {
+   "quickmanager": "any"
+  },
+  "pane": false,
+  "note": "header.inc.php は全画面の要求でだけ動く（断片の要求では読まない）"
+ },
+ {
+  "name": "m2-quickmanager-header-body",
+  "stage": "M2",
+  "rows": [
+   "M2-25"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {},
+  "body": {
+   "a": "27",
+   "id": "5",
+   "quickmanager": "1"
+  },
+  "narrow": {
+   "quickmanager": "any"
+  },
+  "pane": false
+ },
+ {
+  "name": "m2-notmgr-return",
+  "stage": "M2",
+  "rows": [
+   "M2-07"
+  ],
+  "user": "none",
+  "method": "GET",
+  "query": {
+   "a": "27",
+   "id": "5"
+  },
+  "body": {},
+  "narrow": {
+   "a": "get"
+  },
+  "pane": false,
+  "fresh": true,
+  "note": "未ログインで GET。ログイン後に戻る画面をクエリから決める"
+ },
+ {
+  "name": "m2-module-resources-csrf",
+  "stage": "M2",
+  "rows": [
+   "M2-08"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {},
+  "body": {
+   "a": "113",
+   "id": "1",
+   "op": "add",
+   "type": "snippet",
+   "newids": "1"
+  },
+  "narrow": {
+   "op": "any"
+  },
+  "note": "守りの判定（K3）は op を any で読む。V2a で op をクエリへ移しても守られる（トークン無しの要求は 403）"
+ },
+ {
+  "name": "m2-csrf-missing-token",
+  "stage": "M2",
+  "rows": [
+   "M2-08"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {},
+  "body": {
+   "a": "113",
+   "id": "1",
+   "op": "del",
+   "depid": "1"
+  },
+  "narrow": {
+   "op": "any"
+  },
+  "csrf": false,
+  "note": "トークン無し。V1 は 403 を期待。V2a（op をクエリ）でも同じ"
+ },
+ {
+  "name": "m2-element-open-template",
+  "stage": "M2",
+  "rows": [
+   "M2-13",
+   "M4-05"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "16",
+   "id": "2"
+  },
+  "body": {},
+  "narrow": {
+   "id": "any"
+  }
+ },
+ {
+  "name": "m2-element-open-snippet",
+  "stage": "M2",
+  "rows": [
+   "M2-13",
+   "M4-04"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "22",
+   "id": "1"
+  },
+  "body": {},
+  "narrow": {
+   "id": "any"
+  }
+ },
+ {
+  "name": "m2-element-open-plugin",
+  "stage": "M2",
+  "rows": [
+   "M2-13",
+   "M4-03"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "102",
+   "id": "1"
+  },
+  "body": {},
+  "narrow": {
+   "id": "any"
+  }
+ },
+ {
+  "name": "m2-element-open-module",
+  "stage": "M2",
+  "rows": [
+   "M2-13",
+   "M4-02"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "108",
+   "id": "1"
+  },
+  "body": {},
+  "narrow": {
+   "id": "any"
+  }
+ },
+ {
+  "name": "m2-element-open-tv",
+  "stage": "M2",
+  "rows": [
+   "M2-13",
+   "M4-06"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "301",
+   "id": "1"
+  },
+  "body": {},
+  "narrow": {
+   "id": "any"
+  }
+ },
+ {
+  "name": "m2-element-open-chunk",
+  "stage": "M2",
+  "rows": [
+   "M2-13",
+   "M4-01",
+   "M7-10"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "78",
+   "id": "1"
+  },
+  "body": {},
+  "narrow": {
+   "id": "any"
+  }
+ },
+ {
+  "name": "m2-element-open-chunk-rte",
+  "stage": "M2",
+  "rows": [
+   "M2-13",
+   "M4-01",
+   "M7-10"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {},
+  "body": {
+   "a": "78",
+   "id": "1",
+   "mode": "78",
+   "which_editor": "none"
+  },
+  "narrow": {
+   "id": "any"
+  },
+  "note": "チャンクのエディター切り替え（changeRTE）。id は本文で届く（K2）"
+ },
+ {
+  "name": "m2-element-open-noid",
+  "stage": "M2",
+  "rows": [
+   "M2-13"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "16"
+  },
+  "body": {},
+  "narrow": {},
+  "note": "id が無い（abort_if_invalid_id のエラー）"
+ },
+ {
+  "name": "m2-docedit-after-save",
+  "stage": "M2",
+  "rows": [
+   "M2-12"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "27",
+   "id": "5",
+   "after_save": "2"
+  },
+  "body": {},
+  "narrow": {
+   "id": "any",
+   "after_save": "any"
+  }
+ },
+ {
+  "name": "m2-docedit-after-save-body",
+  "stage": "M2",
+  "rows": [
+   "M2-12"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {},
+  "body": {
+   "a": "27",
+   "id": "5",
+   "mode": "27",
+   "after_save": "2"
+  },
+  "narrow": {
+   "id": "any",
+   "after_save": "any"
+  }
+ },
+ {
+  "name": "m2-inherit-newdoc",
+  "stage": "M2",
+  "rows": [
+   "M2-19",
+   "M3-02"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "4",
+   "pid": "2"
+  },
+  "body": {},
+  "narrow": {
+   "pid": "any"
+  },
+  "note": "TV p1070inh（@INHERIT）が親の値を受け継ぐ"
+ },
+ {
+  "name": "m2-inherit-newdoc-body",
+  "stage": "M2",
+  "rows": [
+   "M2-19",
+   "M3-02"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {},
+  "body": {
+   "a": "4",
+   "pid": "2",
+   "mode": "4"
+  },
+  "narrow": {
+   "pid": "any"
+  }
+ },
+ {
+  "name": "m2-lockout-editor",
+  "stage": "M2",
+  "rows": [
+   "M2-09"
+  ],
+  "user": "editor",
+  "method": "GET",
+  "query": {
+   "a": "27",
+   "id": "5"
+  },
+  "body": {},
+  "narrow": {},
+  "pane": false,
+  "setup": [
+   "REPLACE INTO modx_user_settings (user,setting_name,setting_value) VALUES (2,'allow_manager_access','0')"
+  ],
+  "note": "allow_manager_access=0 のユーザー。a=27 は締め出しの画面"
+ },
+ {
+  "name": "m2-lockout-editor-logout",
+  "stage": "M2",
+  "rows": [
+   "M2-09"
+  ],
+  "user": "editor",
+  "method": "POST",
+  "query": {
+   "a": "8"
+  },
+  "body": {},
+  "narrow": {},
+  "dirtySession": true,
+  "pane": false,
+  "setup": [
+   "REPLACE INTO modx_user_settings (user,setting_name,setting_value) VALUES (2,'allow_manager_access','0')"
+  ],
+  "note": "a=8（ログアウト）だけは締め出しを通る"
+ },
+ {
+  "name": "m2-front-request-tag",
+  "stage": "M2",
+  "rows": [
+   "M2-16"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "id": "24",
+   "p1070": "hello"
+  },
+  "body": {},
+  "narrow": {
+   "p1070": "any"
+  },
+  "path": "index.php",
+  "fresh": true
+ },
+ {
+  "name": "m2-front-request-tag-body",
+  "stage": "M2",
+  "rows": [
+   "M2-16"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {
+   "id": "24"
+  },
+  "body": {
+   "p1070": "hello"
+  },
+  "narrow": {
+   "p1070": "any"
+  },
+  "path": "index.php",
+  "csrf": false,
+  "fresh": true
+ },
+ {
+  "name": "m2-front-basetime",
+  "stage": "M2",
+  "rows": [
+   "M2-17"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "id": "26",
+   "baseTime": "1700000050"
+  },
+  "body": {},
+  "narrow": {
+   "baseTime": "any"
+  },
+  "fresh": false,
+  "path": "index.php",
+  "note": "ログイン中（管理者の cookie）だけ baseTime が効く。id=26 は unpub_date=1700000100"
+ },
+ {
+  "name": "m2-front-basetime-body",
+  "stage": "M2",
+  "rows": [
+   "M2-17"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {
+   "id": "26"
+  },
+  "body": {
+   "baseTime": "1700000050"
+  },
+  "narrow": {
+   "baseTime": "any"
+  },
+  "path": "index.php",
+  "csrf": false
+ },
+ {
+  "name": "m2-front-basetime-anon",
+  "stage": "M2",
+  "rows": [
+   "M2-17"
+  ],
+  "user": "none",
+  "method": "GET",
+  "query": {
+   "id": "26",
+   "baseTime": "1700000050"
+  },
+  "body": {},
+  "narrow": {
+   "baseTime": "any"
+  },
+  "fresh": true,
+  "path": "index.php",
+  "note": "未ログインでは baseTime が効かない"
+ },
+ {
+  "name": "m2-front-err-count",
+  "stage": "M2",
+  "rows": [
+   "M2-18"
+  ],
+  "user": "none",
+  "method": "GET",
+  "query": {
+   "id": "29",
+   "err": "2"
+  },
+  "body": {},
+  "narrow": {
+   "err": "get"
+  },
+  "fresh": true,
+  "path": "index.php",
+  "note": "スニペット p1070redir が sendRedirect($url, 1) を呼ぶ（id=29）。転送先の URL に err を数え上げて付ける"
+ },
+ {
+  "name": "m2-front-token-auth",
+  "stage": "M2",
+  "rows": [
+   "M2-15"
+  ],
+  "user": "none",
+  "method": "GET",
+  "query": {
+   "auth_token": "p1070tokenp1070token",
+   "rememberme": "1"
+  },
+  "body": {},
+  "narrow": {
+   "rememberme": "get"
+  },
+  "fresh": true,
+  "path": "index.php",
+  "note": "自動ログイン。Set-Cookie の modx_remember_manager の expires（rememberme の有無）を setcookie 列に残す"
+ },
+ {
+  "name": "m3-doc-edit-link",
+  "stage": "M3",
+  "rows": [
+   "M3-01",
+   "M3-07",
+   "M3-09",
+   "M7-05",
+   "M7-10"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "27",
+   "id": "5"
+  },
+  "body": {},
+  "narrow": {
+   "id": "any"
+  }
+ },
+ {
+  "name": "m3-doc-edit-body",
+  "stage": "M3",
+  "rows": [
+   "M3-01",
+   "M3-07",
+   "M3-09",
+   "M7-05",
+   "M7-10"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {},
+  "body": {
+   "a": "27",
+   "id": "5",
+   "mode": "27"
+  },
+  "narrow": {
+   "id": "any"
+  },
+  "note": "id が本文（hidden）で届く形"
+ },
+ {
+  "name": "m3-doc-new-pid",
+  "stage": "M3",
+  "rows": [
+   "M3-02",
+   "M3-08"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "4",
+   "pid": "2"
+  },
+  "body": {},
+  "narrow": {
+   "pid": "any"
+  }
+ },
+ {
+  "name": "m3-doc-new-newtemplate",
+  "stage": "M3",
+  "rows": [
+   "M3-02",
+   "M3-03",
+   "M3-08"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "4",
+   "pid": "2",
+   "newtemplate": "1"
+  },
+  "body": {},
+  "narrow": {
+   "pid": "any",
+   "newtemplate": "any"
+  }
+ },
+ {
+  "name": "m3-doc-template-switch",
+  "stage": "M3",
+  "rows": [
+   "M3-01",
+   "M3-03",
+   "M3-08"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {},
+  "body": {
+   "a": "27",
+   "id": "5",
+   "mode": "27",
+   "pid": "2",
+   "newtemplate": "1",
+   "pagetitle": "tmp-title"
+  },
+  "narrow": {
+   "id": "any",
+   "pid": "any",
+   "newtemplate": "any"
+  },
+  "note": "テンプレートの切り替えで画面自身へ送るフォーム（setMutateValue + submitMutate）"
+ },
+ {
+  "name": "m3-doc-error-return",
+  "stage": "M3",
+  "rows": [
+   "M3-01",
+   "M3-03"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "27",
+   "id": "5",
+   "newtemplate": "1"
+  },
+  "body": {},
+  "narrow": {
+   "id": "any",
+   "newtemplate": "any"
+  },
+  "note": "保存に失敗して戻る形（formReturnUrl）。差し戻した入力はセッション"
+ },
+ {
+  "name": "m3-weblink-new",
+  "stage": "M3",
+  "rows": [
+   "M3-02",
+   "M3-08"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "72",
+   "pid": "2"
+  },
+  "body": {},
+  "narrow": {
+   "pid": "any"
+  }
+ },
+ {
+  "name": "m3-weblink-edit",
+  "stage": "M3",
+  "rows": [
+   "M3-01",
+   "M3-07"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "27",
+   "id": "25"
+  },
+  "body": {},
+  "narrow": {
+   "id": "any"
+  }
+ },
+ {
+  "name": "m3-draft-edit-131",
+  "stage": "M3",
+  "rows": [
+   "M3-04",
+   "M3-05",
+   "M3-06"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "131",
+   "id": "5"
+  },
+  "body": {},
+  "narrow": {
+   "id": "any"
+  }
+ },
+ {
+  "name": "m3-draft-new-132",
+  "stage": "M3",
+  "rows": [
+   "M3-04",
+   "M3-05",
+   "M3-06"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "132",
+   "id": "5",
+   "pid": "2",
+   "newtemplate": "1"
+  },
+  "body": {},
+  "narrow": {
+   "id": "any",
+   "pid": "any",
+   "newtemplate": "any"
+  }
+ },
+ {
+  "name": "m3-draft-template-switch",
+  "stage": "M3",
+  "rows": [
+   "M3-04",
+   "M3-06"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {},
+  "body": {
+   "a": "131",
+   "id": "5",
+   "mode": "131",
+   "newtemplate": "1",
+   "pid": "2"
+  },
+  "narrow": {
+   "id": "any",
+   "pid": "any",
+   "newtemplate": "any"
+  }
+ },
+ {
+  "name": "m3-move-link",
+  "stage": "M3",
+  "rows": [
+   "M3-10",
+   "M3-11"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "51",
+   "id": "27"
+  },
+  "body": {},
+  "narrow": {
+   "id": "get",
+   "batch": "any"
+  }
+ },
+ {
+  "name": "m3-move-batch",
+  "stage": "M3",
+  "rows": [
+   "M3-10",
+   "M3-11"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {
+   "a": "51"
+  },
+  "body": {
+   "batch[]": [
+    "27",
+    "28"
+   ]
+  },
+  "narrow": {
+   "id": "get",
+   "batch[]": "any"
+  },
+  "note": "一覧のフォームの formaction=\"index.php?a=51\"（本文の batch）"
+ },
+ {
+  "name": "m3-move-return",
+  "stage": "M3",
+  "rows": [
+   "M3-11"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "51",
+   "batch[]": [
+    "27",
+    "28"
+   ]
+  },
+  "body": {},
+  "narrow": {
+   "batch[]": "any"
+  },
+  "note": "移動を断ったあとの戻り（クエリの batch）"
+ },
+ {
+  "name": "m3-parent-picker",
+  "stage": "M3",
+  "rows": [
+   "M3-12"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "135",
+   "id": "27"
+  },
+  "body": {},
+  "narrow": {
+   "id": "get"
+  }
+ },
+ {
+  "name": "m3-doc-data",
+  "stage": "M3",
+  "rows": [
+   "M3-13"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "3",
+   "id": "5"
+  },
+  "body": {},
+  "narrow": {
+   "id": "get"
+  }
+ },
+ {
+  "name": "m2-entry-a-invalid",
+  "stage": "M2",
+  "rows": [
+   "M2-01",
+   "M2-10"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "abc"
+  },
+  "body": {},
+  "narrow": {
+   "a": "any"
+  },
+  "note": "数字でない a（振り分けは未実装の画面へ）"
+ },
+ {
+  "name": "m2-entry-a-leadzero",
+  "stage": "M2",
+  "rows": [
+   "M2-01",
+   "M2-10"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "012"
+  },
+  "body": {},
+  "narrow": {
+   "a": "any"
+  },
+  "note": "先頭が 0 の a（正の整数として読まない）"
+ },
+ {
+  "name": "m4-element-new-template",
+  "stage": "M4",
+  "rows": [
+   "M4-05"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "19"
+  },
+  "body": {},
+  "narrow": {}
+ },
+ {
+  "name": "m4-element-new-snippet",
+  "stage": "M4",
+  "rows": [
+   "M4-04"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "23"
+  },
+  "body": {},
+  "narrow": {}
+ },
+ {
+  "name": "m4-element-new-chunk",
+  "stage": "M4",
+  "rows": [
+   "M4-01"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "77"
+  },
+  "body": {},
+  "narrow": {}
+ },
+ {
+  "name": "m4-element-new-plugin",
+  "stage": "M4",
+  "rows": [
+   "M4-03"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "101"
+  },
+  "body": {},
+  "narrow": {}
+ },
+ {
+  "name": "m4-element-new-module",
+  "stage": "M4",
+  "rows": [
+   "M4-02"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "107"
+  },
+  "body": {},
+  "narrow": {}
+ },
+ {
+  "name": "m4-element-new-tv",
+  "stage": "M4",
+  "rows": [
+   "M4-06"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "300"
+  },
+  "body": {},
+  "narrow": {}
+ },
+ {
+  "name": "m4-module-resources-view",
+  "stage": "M4",
+  "rows": [
+   "M4-07"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "113",
+   "id": "1"
+  },
+  "body": {},
+  "narrow": {
+   "id": "any"
+  }
+ },
+ {
+  "name": "m4-module-resources-view-body",
+  "stage": "M4",
+  "rows": [
+   "M4-07"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {},
+  "body": {
+   "a": "113",
+   "id": "1"
+  },
+  "narrow": {
+   "id": "any"
+  },
+  "note": "画面自身へ送るフォームの hidden id（本文）"
+ },
+ {
+  "name": "m4-module-resources-add",
+  "stage": "M4",
+  "rows": [
+   "M4-07",
+   "M4-08",
+   "M4-09",
+   "M4-10"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {},
+  "body": {
+   "a": "113",
+   "id": "1",
+   "op": "add",
+   "type": "snippet",
+   "newids": "2,3"
+  },
+  "narrow": {
+   "id": "any",
+   "op": "post",
+   "type": "post",
+   "newids": "post"
+  }
+ },
+ {
+  "name": "m4-module-resources-del",
+  "stage": "M4",
+  "rows": [
+   "M4-07",
+   "M4-08",
+   "M4-11"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {},
+  "body": {
+   "a": "113",
+   "id": "1",
+   "op": "del",
+   "depid[]": [
+    "1"
+   ]
+  },
+  "narrow": {
+   "id": "any",
+   "op": "post",
+   "depid[]": "post"
+  }
+ },
+ {
+  "name": "m4-tv-rank-view",
+  "stage": "M4",
+  "rows": [
+   "M4-12"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "117",
+   "id": "2"
+  },
+  "body": {},
+  "narrow": {
+   "id": "get"
+  }
+ },
+ {
+  "name": "m4-tv-rank-save",
+  "stage": "M4",
+  "rows": [
+   "M4-12"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {
+   "a": "117",
+   "id": "2"
+  },
+  "body": {
+   "listSubmitted": "true",
+   "list": "item_2;item_1;"
+  },
+  "narrow": {
+   "id": "get"
+  },
+  "note": "フォームの action=\"index.php?a=117&id=2\"（POST でも id はクエリ）"
+ },
+ {
+  "name": "m4-selector-open",
+  "stage": "M4",
+  "rows": [
+   "M4-14",
+   "M4-15",
+   "M4-16",
+   "M4-19"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "84",
+   "select": "multiple",
+   "type": "snippet",
+   "callback": "setResource"
+  },
+  "body": {},
+  "narrow": {
+   "callback": "get",
+   "type": "get",
+   "select": "get"
+  },
+  "pane": false,
+  "note": "完全な HTML を返す画面（window.open）"
+ },
+ {
+  "name": "m4-selector-search",
+  "stage": "M4",
+  "rows": [
+   "M4-14",
+   "M4-15",
+   "M4-16",
+   "M4-17",
+   "M4-18",
+   "M4-19",
+   "M4-20"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "84",
+   "select": "multiple",
+   "type": "snippet",
+   "callback": "setResource",
+   "id": "1",
+   "search": "Ditto",
+   "listmode": "1"
+  },
+  "body": {},
+  "narrow": {
+   "callback": "get",
+   "type": "get",
+   "select": "get",
+   "search": "get",
+   "id": "get",
+   "listmode": "get"
+  },
+  "pane": false
+ },
+ {
+  "name": "m4-user-edit",
+  "stage": "M4",
+  "rows": [
+   "M4-21",
+   "M4-22"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "12",
+   "id": "2"
+  },
+  "body": {},
+  "narrow": {
+   "id": "get"
+  }
+ },
+ {
+  "name": "m4-user-new",
+  "stage": "M4",
+  "rows": [
+   "M4-21"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "11"
+  },
+  "body": {},
+  "narrow": {}
+ },
+ {
+  "name": "m4-user-profile",
+  "stage": "M4",
+  "rows": [
+   "M4-23"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "74"
+  },
+  "body": {},
+  "narrow": {}
+ },
+ {
+  "name": "m4-webuser-edit",
+  "stage": "M4",
+  "rows": [
+   "M4-24",
+   "M4-25"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "88",
+   "id": "1"
+  },
+  "body": {},
+  "narrow": {
+   "id": "get"
+  }
+ },
+ {
+  "name": "m4-webuser-new",
+  "stage": "M4",
+  "rows": [
+   "M4-24"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "87"
+  },
+  "body": {},
+  "narrow": {}
+ },
+ {
+  "name": "m4-role-edit",
+  "stage": "M4",
+  "rows": [
+   "M4-26",
+   "M4-27"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "35",
+   "id": "2"
+  },
+  "body": {},
+  "narrow": {
+   "id": "get"
+  }
+ },
+ {
+  "name": "m4-role-new",
+  "stage": "M4",
+  "rows": [
+   "M4-26"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "38"
+  },
+  "body": {},
+  "narrow": {}
+ },
+ {
+  "name": "m5-publish",
+  "stage": "M5",
+  "rows": [
+   "M5-01"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {
+   "a": "61",
+   "id": "23"
+  },
+  "body": {},
+  "narrow": {
+   "id": "get"
+  },
+  "note": "EvoCsrf.post(url): id はクエリ、本文はトークンだけ"
+ },
+ {
+  "name": "m5-unpublish",
+  "stage": "M5",
+  "rows": [
+   "M5-02"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {
+   "a": "62",
+   "id": "27"
+  },
+  "body": {},
+  "narrow": {
+   "id": "get"
+  }
+ },
+ {
+  "name": "m5-undelete",
+  "stage": "M5",
+  "rows": [
+   "M5-03"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {
+   "a": "63",
+   "id": "20"
+  },
+  "body": {},
+  "narrow": {
+   "id": "get"
+  }
+ },
+ {
+  "name": "m5-remove-one",
+  "stage": "M5",
+  "rows": [
+   "M5-04"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {
+   "a": "64",
+   "id": "20"
+  },
+  "body": {},
+  "narrow": {
+   "id": "any"
+  },
+  "drop": [
+   "id"
+  ],
+  "note": "ゴミ箱に 3 件（20・21・22）。id を除くと全件の削除（V0）。K3 に決定（any のまま）"
+ },
+ {
+  "name": "m5-remove-all",
+  "stage": "M5",
+  "rows": [
+   "M5-04"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {
+   "a": "64"
+  },
+  "body": {},
+  "narrow": {},
+  "note": "id なし = ゴミ箱を空にする（tree.php のボタン）"
+ },
+ {
+  "name": "m5-unpublish-draft",
+  "stage": "M5",
+  "rows": [
+   "M5-05"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {
+   "a": "134",
+   "id": "7",
+   "back": "publist"
+  },
+  "body": {},
+  "narrow": {
+   "id": "get"
+  },
+  "note": "文書 7 に公開予約中の下書き（standby）"
+ },
+ {
+  "name": "m5-publish-draft",
+  "stage": "M5",
+  "rows": [
+   "M5-06"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {},
+  "body": {
+   "a": "129",
+   "id": "5",
+   "publishoption": "now"
+  },
+  "narrow": {
+   "id": "post"
+  },
+  "note": "文書 5 の下書きを採用する"
+ },
+ {
+  "name": "m5-move",
+  "stage": "M5",
+  "rows": [
+   "M5-07",
+   "M5-08"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {},
+  "body": {
+   "a": "52",
+   "id": "27",
+   "new_parent": "2"
+  },
+  "narrow": {
+   "id": "post",
+   "new_parent": "post"
+  }
+ },
+ {
+  "name": "m5-batch-publish",
+  "stage": "M5",
+  "rows": [
+   "M5-09"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {
+   "a": "121",
+   "op": "publish"
+  },
+  "body": {
+   "batch[]": [
+    "23"
+   ]
+  },
+  "narrow": {
+   "op": "get"
+  },
+  "note": "一覧のボタンの formaction=\"index.php?a=121&op=publish\""
+ },
+ {
+  "name": "m5-batch-unpublish",
+  "stage": "M5",
+  "rows": [
+   "M5-09"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {
+   "a": "121",
+   "op": "unpublish"
+  },
+  "body": {
+   "batch[]": [
+    "27",
+    "28"
+   ]
+  },
+  "narrow": {
+   "op": "get"
+  }
+ },
+ {
+  "name": "m5-optimize-table",
+  "stage": "M5",
+  "rows": [
+   "M5-30",
+   "M5-32"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {
+   "a": "54",
+   "from": "sysinfo",
+   "table": "modx_system_cache"
+  },
+  "body": {},
+  "narrow": {
+   "table": "get",
+   "from": "get"
+  }
+ },
+ {
+  "name": "m5-truncate-managerlog",
+  "stage": "M5",
+  "rows": [
+   "M5-31",
+   "M5-32"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {
+   "a": "54",
+   "from": "bkmanager",
+   "truncate": "modx_manager_log"
+  },
+  "body": {},
+  "narrow": {
+   "truncate": "get",
+   "from": "get"
+  }
+ },
+ {
+  "name": "m5-module-execute",
+  "stage": "M5",
+  "rows": [
+   "M5-33"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "112",
+   "id": "1"
+  },
+  "body": {},
+  "narrow": {
+   "id": "any"
+  }
+ },
+ {
+  "name": "m5-module-execute-body",
+  "stage": "M5",
+  "rows": [
+   "M5-33"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {},
+  "body": {
+   "a": "112",
+   "id": "1"
+  },
+  "narrow": {
+   "id": "any"
+  },
+  "note": "モジュールのフォームが本文で送る形"
+ },
+ {
+  "name": "m5-login-remember",
+  "stage": "M5",
+  "rows": [
+   "M5-34"
+  ],
+  "user": "none",
+  "method": "POST",
+  "query": {},
+  "body": {
+   "username": "editor",
+   "password": "Passw0rd!2026",
+   "rememberme": "1",
+   "ajax": "1",
+   "captcha_code": "",
+   "return": ""
+  },
+  "narrow": {
+   "rememberme": "post"
+  },
+  "fresh": true,
+  "csrf": false,
+  "path": "manager/processors/login.processor.php",
+  "note": "ログインの画面の fetch の本文。Set-Cookie の modx_remember_manager の expires を setcookie 列に残す"
+ },
+ {
+  "name": "m5-login-noremember",
+  "stage": "M5",
+  "rows": [
+   "M5-34"
+  ],
+  "user": "none",
+  "method": "POST",
+  "query": {},
+  "body": {
+   "username": "editor",
+   "password": "Passw0rd!2026",
+   "rememberme": "0",
+   "ajax": "1",
+   "captcha_code": "",
+   "return": ""
+  },
+  "narrow": {
+   "rememberme": "post"
+  },
+  "fresh": true,
+  "csrf": false,
+  "path": "manager/processors/login.processor.php"
+ },
+ {
+  "name": "m5-acc41-add-usergroup",
+  "stage": "M5",
+  "rows": [
+   "M5-10",
+   "M5-11"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {},
+  "body": {
+   "a": "41",
+   "operation": "add_user_group",
+   "newusergroup": "p1070newug"
+  },
+  "narrow": {
+   "operation": "any",
+   "newusergroup": "post"
+  }
+ },
+ {
+  "name": "m5-acc41-add-docgroup",
+  "stage": "M5",
+  "rows": [
+   "M5-10",
+   "M5-12"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {},
+  "body": {
+   "a": "41",
+   "operation": "add_document_group",
+   "newdocgroup": "p1070newdg"
+  },
+  "narrow": {
+   "operation": "any",
+   "newdocgroup": "post"
+  }
+ },
+ {
+  "name": "m5-acc41-delete-usergroup",
+  "stage": "M5",
+  "rows": [
+   "M5-10",
+   "M5-13"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {
+   "a": "41",
+   "user_group": "1",
+   "operation": "delete_user_group"
+  },
+  "body": {},
+  "narrow": {
+   "operation": "any",
+   "user_group": "get"
+  },
+  "note": "data-evo-post のクエリ"
+ },
+ {
+  "name": "m5-acc41-delete-docgroup",
+  "stage": "M5",
+  "rows": [
+   "M5-10",
+   "M5-14"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {
+   "a": "41",
+   "document_group": "1",
+   "operation": "delete_document_group"
+  },
+  "body": {},
+  "narrow": {
+   "operation": "any",
+   "document_group": "get"
+  }
+ },
+ {
+  "name": "m5-acc41-rename-usergroup",
+  "stage": "M5",
+  "rows": [
+   "M5-10",
+   "M5-15",
+   "M5-16"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {},
+  "body": {
+   "a": "41",
+   "user_group": "1",
+   "operation": "rename_user_group",
+   "newgroupname": "p1070renamed"
+  },
+  "narrow": {
+   "operation": "any",
+   "user_group": "post",
+   "newgroupname": "post"
+  }
+ },
+ {
+  "name": "m5-acc41-rename-docgroup",
+  "stage": "M5",
+  "rows": [
+   "M5-10",
+   "M5-15",
+   "M5-17"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {},
+  "body": {
+   "a": "41",
+   "document_group": "1",
+   "operation": "rename_document_group",
+   "newgroupname": "p1070renamed"
+  },
+  "narrow": {
+   "operation": "any",
+   "document_group": "post",
+   "newgroupname": "post"
+  }
+ },
+ {
+  "name": "m5-acc41-link",
+  "stage": "M5",
+  "rows": [
+   "M5-10",
+   "M5-18"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {},
+  "body": {
+   "a": "41",
+   "operation": "add_document_group_to_user_group",
+   "user_group": "1",
+   "document_group": "1"
+  },
+  "narrow": {
+   "operation": "any",
+   "user_group": "post",
+   "document_group": "post"
+  },
+  "setup": [
+   "DELETE FROM modx_membergroup_access"
+  ]
+ },
+ {
+  "name": "m5-acc41-unlink",
+  "stage": "M5",
+  "rows": [
+   "M5-10",
+   "M5-19"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {
+   "a": "41",
+   "coupling": "1",
+   "operation": "remove_document_group_from_user_group"
+  },
+  "body": {},
+  "narrow": {
+   "operation": "any",
+   "coupling": "get"
+  }
+ },
+ {
+  "name": "m5-acc92-add-usergroup",
+  "stage": "M5",
+  "rows": [
+   "M5-20",
+   "M5-21"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {},
+  "body": {
+   "a": "92",
+   "operation": "add_user_group",
+   "newusergroup": "p1070newug"
+  },
+  "narrow": {
+   "operation": "any",
+   "newusergroup": "post"
+  }
+ },
+ {
+  "name": "m5-acc92-add-docgroup",
+  "stage": "M5",
+  "rows": [
+   "M5-20",
+   "M5-22"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {},
+  "body": {
+   "a": "92",
+   "operation": "add_document_group",
+   "newdocgroup": "p1070newdg"
+  },
+  "narrow": {
+   "operation": "any",
+   "newdocgroup": "post"
+  }
+ },
+ {
+  "name": "m5-acc92-delete-usergroup",
+  "stage": "M5",
+  "rows": [
+   "M5-20",
+   "M5-23"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {
+   "a": "92",
+   "user_group": "1",
+   "operation": "delete_user_group"
+  },
+  "body": {},
+  "narrow": {
+   "operation": "any",
+   "user_group": "get"
+  },
+  "note": "data-evo-post のクエリ"
+ },
+ {
+  "name": "m5-acc92-delete-docgroup",
+  "stage": "M5",
+  "rows": [
+   "M5-20",
+   "M5-24"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {
+   "a": "92",
+   "document_group": "1",
+   "operation": "delete_document_group"
+  },
+  "body": {},
+  "narrow": {
+   "operation": "any",
+   "document_group": "get"
+  }
+ },
+ {
+  "name": "m5-acc92-rename-usergroup",
+  "stage": "M5",
+  "rows": [
+   "M5-20",
+   "M5-25",
+   "M5-26"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {},
+  "body": {
+   "a": "92",
+   "user_group": "1",
+   "operation": "rename_user_group",
+   "newgroupname": "p1070renamed"
+  },
+  "narrow": {
+   "operation": "any",
+   "user_group": "post",
+   "newgroupname": "post"
+  }
+ },
+ {
+  "name": "m5-acc92-rename-docgroup",
+  "stage": "M5",
+  "rows": [
+   "M5-20",
+   "M5-25",
+   "M5-27"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {},
+  "body": {
+   "a": "92",
+   "document_group": "1",
+   "operation": "rename_document_group",
+   "newgroupname": "p1070renamed"
+  },
+  "narrow": {
+   "operation": "any",
+   "document_group": "post",
+   "newgroupname": "post"
+  }
+ },
+ {
+  "name": "m5-acc92-link",
+  "stage": "M5",
+  "rows": [
+   "M5-20",
+   "M5-28"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {},
+  "body": {
+   "a": "92",
+   "operation": "add_document_group_to_user_group",
+   "user_group": "1",
+   "document_group": "1"
+  },
+  "narrow": {
+   "operation": "any",
+   "user_group": "post",
+   "document_group": "post"
+  },
+  "setup": [
+   "DELETE FROM modx_webgroup_access"
+  ]
+ },
+ {
+  "name": "m5-acc92-unlink",
+  "stage": "M5",
+  "rows": [
+   "M5-20",
+   "M5-29"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {
+   "a": "92",
+   "coupling": "1",
+   "operation": "remove_document_group_from_user_group"
+  },
+  "body": {},
+  "narrow": {
+   "operation": "any",
+   "coupling": "get"
+  }
+ },
+ {
+  "name": "m5-acc-screen-41",
+  "stage": "M5",
+  "rows": [
+   "M5-10"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "40"
+  },
+  "body": {},
+  "narrow": {},
+  "note": "アクセス権の画面（フォームの形）"
+ },
+ {
+  "name": "m6-picker-list",
+  "stage": "M6",
+  "rows": [
+   "M6-01",
+   "M6-02",
+   "M6-03",
+   "M6-04"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "type": "files",
+   "action": "list",
+   "folder": "sub",
+   "foldersOnly": "1"
+  },
+  "body": {},
+  "narrow": {
+   "foldersOnly": "get",
+   "type": "any",
+   "action": "any"
+  },
+  "path": "manager/media/browser/evo/api.php",
+  "pane": false,
+  "fs": true,
+  "fsPaths": [
+   "content"
+  ]
+ },
+ {
+  "name": "m6-picker-list-files",
+  "stage": "M6",
+  "rows": [
+   "M6-01",
+   "M6-02",
+   "M6-03"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "type": "files",
+   "action": "list",
+   "folder": "sub"
+  },
+  "body": {},
+  "narrow": {
+   "type": "any",
+   "action": "any"
+  },
+  "path": "manager/media/browser/evo/api.php",
+  "pane": false,
+  "fs": true,
+  "fsPaths": [
+   "content"
+  ]
+ },
+ {
+  "name": "m6-manage-list",
+  "stage": "M6",
+  "rows": [
+   "M6-01",
+   "M6-02",
+   "M6-04"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "scope": "manage",
+   "action": "list",
+   "folder": "sub",
+   "foldersOnly": "1"
+  },
+  "body": {},
+  "narrow": {
+   "foldersOnly": "get",
+   "scope": "any",
+   "action": "any"
+  },
+  "path": "manager/media/browser/evo/api.php",
+  "pane": false,
+  "fs": true,
+  "fsPaths": [
+   "content"
+  ]
+ },
+ {
+  "name": "m6-manage-list-files",
+  "stage": "M6",
+  "rows": [
+   "M6-01",
+   "M6-02"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "scope": "manage",
+   "action": "list",
+   "folder": "sub"
+  },
+  "body": {},
+  "narrow": {
+   "scope": "any",
+   "action": "any"
+  },
+  "path": "manager/media/browser/evo/api.php",
+  "pane": false,
+  "fs": true,
+  "fsPaths": [
+   "content"
+  ]
+ },
+ {
+  "name": "m6-manage-mkdir",
+  "stage": "M6",
+  "rows": [
+   "M6-01",
+   "M6-02",
+   "M6-05"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {
+   "scope": "manage"
+  },
+  "body": {
+   "scope": "manage",
+   "action": "mkdir",
+   "folder": "sub",
+   "name": "newdir"
+  },
+  "narrow": {
+   "folder": "post",
+   "action": "any",
+   "scope": "any"
+  },
+  "path": "manager/media/browser/evo/api.php",
+  "pane": false,
+  "fs": true,
+  "fsPaths": [
+   "content"
+  ]
+ },
+ {
+  "name": "m6-manage-rename",
+  "stage": "M6",
+  "rows": [
+   "M6-05"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {
+   "scope": "manage"
+  },
+  "body": {
+   "scope": "manage",
+   "action": "rename",
+   "folder": "sub",
+   "target": "only.txt",
+   "newName": "renamed.txt"
+  },
+  "narrow": {
+   "folder": "post"
+  },
+  "path": "manager/media/browser/evo/api.php",
+  "pane": false,
+  "fs": true,
+  "fsPaths": [
+   "content"
+  ]
+ },
+ {
+  "name": "m6-manage-rename-rootsame",
+  "stage": "M6",
+  "rows": [
+   "M6-05"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {
+   "scope": "manage"
+  },
+  "body": {
+   "scope": "manage",
+   "action": "rename",
+   "folder": "sub",
+   "target": "same.txt",
+   "newName": "renamed.txt"
+  },
+  "narrow": {
+   "folder": "post"
+  },
+  "path": "manager/media/browser/evo/api.php",
+  "pane": false,
+  "fs": true,
+  "fsPaths": [
+   "content"
+  ],
+  "note": "ルートにも same.txt がある"
+ },
+ {
+  "name": "m6-manage-delete",
+  "stage": "M6",
+  "rows": [
+   "M6-05"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {
+   "scope": "manage"
+  },
+  "body": {
+   "scope": "manage",
+   "action": "delete",
+   "folder": "sub",
+   "files[]": [
+    "only.txt"
+   ]
+  },
+  "narrow": {
+   "folder": "post"
+  },
+  "path": "manager/media/browser/evo/api.php",
+  "pane": false,
+  "fs": true,
+  "fsPaths": [
+   "content"
+  ]
+ },
+ {
+  "name": "m6-manage-delete-rootsame",
+  "stage": "M6",
+  "rows": [
+   "M6-05"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {
+   "scope": "manage"
+  },
+  "body": {
+   "scope": "manage",
+   "action": "delete",
+   "folder": "sub",
+   "files[]": [
+    "same.txt"
+   ]
+  },
+  "narrow": {
+   "folder": "post"
+  },
+  "path": "manager/media/browser/evo/api.php",
+  "pane": false,
+  "fs": true,
+  "fsPaths": [
+   "content"
+  ],
+  "note": "ルートにも same.txt がある"
+ },
+ {
+  "name": "m6-manage-move",
+  "stage": "M6",
+  "rows": [
+   "M6-05"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {
+   "scope": "manage"
+  },
+  "body": {
+   "scope": "manage",
+   "action": "move",
+   "folder": "sub",
+   "dest": "dest",
+   "files[]": [
+    "same.txt"
+   ]
+  },
+  "narrow": {
+   "folder": "post"
+  },
+  "path": "manager/media/browser/evo/api.php",
+  "pane": false,
+  "fs": true,
+  "fsPaths": [
+   "content"
+  ]
+ },
+ {
+  "name": "m6-manage-copy",
+  "stage": "M6",
+  "rows": [
+   "M6-05"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {
+   "scope": "manage"
+  },
+  "body": {
+   "scope": "manage",
+   "action": "copy",
+   "folder": "sub",
+   "dest": "dest",
+   "files[]": [
+    "same.txt"
+   ]
+  },
+  "narrow": {
+   "folder": "post"
+  },
+  "path": "manager/media/browser/evo/api.php",
+  "pane": false,
+  "fs": true,
+  "fsPaths": [
+   "content"
+  ]
+ },
+ {
+  "name": "m6-manage-upload",
+  "stage": "M6",
+  "rows": [
+   "M6-05"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {
+   "scope": "manage"
+  },
+  "body": {
+   "scope": "manage",
+   "action": "upload",
+   "folder": "sub",
+   "overwrite": "0",
+   "files[]": {
+    "name": "up.txt",
+    "mime": "text/plain",
+    "text": "uploaded"
+   }
+  },
+  "narrow": {
+   "folder": "post"
+  },
+  "path": "manager/media/browser/evo/api.php",
+  "pane": false,
+  "fs": true,
+  "fsPaths": [
+   "content"
+  ],
+  "multipart": true,
+  "note": "新しい名前。置かれる場所（sub かルート）を見る"
+ },
+ {
+  "name": "m6-picker-upload",
+  "stage": "M6",
+  "rows": [
+   "M6-05",
+   "M6-03"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {
+   "type": "files"
+  },
+  "body": {
+   "type": "files",
+   "action": "upload",
+   "folder": "sub",
+   "files[]": {
+    "name": "up.txt",
+    "mime": "text/plain",
+    "text": "uploaded"
+   }
+  },
+  "narrow": {
+   "folder": "post",
+   "type": "any"
+  },
+  "path": "manager/media/browser/evo/api.php",
+  "pane": false,
+  "fs": true,
+  "fsPaths": [
+   "content"
+  ],
+  "multipart": true
+ },
+ {
+  "name": "m6-picker-uploadpasted",
+  "stage": "M6",
+  "rows": [
+   "M6-02",
+   "M6-03"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {},
+  "body": {
+   "action": "uploadPasted",
+   "type": "images",
+   "kind": "doc",
+   "id": "5",
+   "files[]": {
+    "name": "image.png",
+    "mime": "image/png",
+    "b64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+   }
+  },
+  "narrow": {
+   "type": "any",
+   "action": "any"
+  },
+  "path": "manager/media/browser/evo/api.php",
+  "pane": false,
+  "fs": true,
+  "fsPaths": [
+   "content"
+  ],
+  "multipart": true,
+  "note": "TinyMCE7 の貼り付け。action・type を本文だけで送り、URL に付けない"
+ },
+ {
+  "name": "m6-manage-saveimage",
+  "stage": "M6",
+  "rows": [
+   "M6-05"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {
+   "scope": "manage"
+  },
+  "body": {
+   "scope": "manage",
+   "action": "saveImage",
+   "folder": "sub",
+   "mode": "copy",
+   "target": "q.png",
+   "image": {
+    "name": "q.png",
+    "mime": "image/png",
+    "b64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+   }
+  },
+  "narrow": {
+   "folder": "post"
+  },
+  "path": "manager/media/browser/evo/api.php",
+  "pane": false,
+  "fs": true,
+  "fsPaths": [
+   "content"
+  ],
+  "multipart": true,
+  "fsSetup": [
+   "cp content/images/p.png content/files/sub/q.png"
+  ]
+ },
+ {
+  "name": "m6-manage-download",
+  "stage": "M6",
+  "rows": [
+   "M6-05"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {
+   "scope": "manage"
+  },
+  "body": {
+   "scope": "manage",
+   "action": "download",
+   "folder": "sub",
+   "files[]": [
+    "same.txt"
+   ]
+  },
+  "narrow": {
+   "folder": "post"
+  },
+  "path": "manager/media/browser/evo/api.php",
+  "pane": false,
+  "fs": true,
+  "fsPaths": [
+   "content"
+  ]
+ },
+ {
+  "name": "m6-manage-readtext",
+  "stage": "M6",
+  "rows": [
+   "M6-06"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "scope": "manage",
+   "action": "readText",
+   "folder": "sub",
+   "file": "a.txt"
+  },
+  "body": {},
+  "narrow": {
+   "folder": "get",
+   "scope": "any",
+   "action": "any"
+  },
+  "path": "manager/media/browser/evo/api.php",
+  "pane": false,
+  "fs": true,
+  "fsPaths": [
+   "content"
+  ]
+ },
+ {
+  "name": "m6-manage-savetext",
+  "stage": "M6",
+  "rows": [
+   "M6-06"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {
+   "scope": "manage"
+  },
+  "body": {
+   "scope": "manage",
+   "action": "saveText",
+   "folder": "sub",
+   "target": "same.txt",
+   "content": "edited",
+   "hash": "02c06536d3ce3e7952767b73ab096d260728110d"
+  },
+  "narrow": {
+   "folder": "post"
+  },
+  "path": "manager/media/browser/evo/api.php",
+  "pane": false,
+  "fs": true,
+  "fsPaths": [
+   "content"
+  ],
+  "note": "hash は sub/same.txt（sub-same）の sha1 に合わせる（下で上書き）"
+ },
+ {
+  "name": "m6-manage-newfile-new",
+  "stage": "M6",
+  "rows": [
+   "M6-06"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {
+   "scope": "manage"
+  },
+  "body": {
+   "scope": "manage",
+   "action": "newfile",
+   "folder": "sub",
+   "name": "new.txt"
+  },
+  "narrow": {
+   "folder": "post"
+  },
+  "path": "manager/media/browser/evo/api.php",
+  "pane": false,
+  "fs": true,
+  "fsPaths": [
+   "content"
+  ]
+ },
+ {
+  "name": "m6-manage-unzip",
+  "stage": "M6",
+  "rows": [
+   "M6-06"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {
+   "scope": "manage"
+  },
+  "body": {
+   "scope": "manage",
+   "action": "unzip",
+   "folder": "sub",
+   "target": "z.zip"
+  },
+  "narrow": {
+   "folder": "post"
+  },
+  "path": "manager/media/browser/evo/api.php",
+  "pane": false,
+  "fs": true,
+  "fsPaths": [
+   "content"
+  ],
+  "fsSetup": [
+   "php -r '$z=new ZipArchive();$z->open(\"content/files/sub/z.zip\",ZipArchive::CREATE);$z->addFromString(\"zipped.txt\",\"zz\");$z->setMtimeName(\"zipped.txt\",1700000000);$z->close();'",
+   "cp content/files/sub/z.zip content/files/z.zip"
+  ]
+ },
+ {
+  "name": "m7-mm-inherit-pid",
+  "stage": "M7",
+  "rows": [
+   "M7-01"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "4",
+   "pid": "2"
+  },
+  "body": {},
+  "narrow": {
+   "pid": "any"
+  },
+  "setup": [
+   "UPDATE modx_site_htmlsnippets SET snippet=CONCAT(snippet, '\\nmm_inherit(\\'p1070inh\\');') WHERE name='mm_rules'"
+  ],
+  "note": "ManagerManager のルールに mm_inherit を足す"
+ },
+ {
+  "name": "m7-mm-inherit-parent-body",
+  "stage": "M7",
+  "rows": [
+   "M7-01",
+   "M7-02"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {},
+  "body": {
+   "a": "4",
+   "parent": "2",
+   "mode": "4",
+   "newtemplate": "2"
+  },
+  "narrow": {
+   "parent": "post"
+  },
+  "setup": [
+   "UPDATE modx_site_htmlsnippets SET snippet=CONCAT(snippet, '\\nmm_inherit(\\'p1070inh\\');') WHERE name='mm_rules'"
+  ],
+  "note": "pid が無く、本文の parent（テンプレートの切り替え）"
+ },
+ {
+  "name": "m7-qm-edit",
+  "stage": "M7",
+  "rows": [
+   "M7-03",
+   "M7-05",
+   "M7-06"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "27",
+   "id": "5",
+   "quickmanager": "1",
+   "qmrefresh": "7"
+  },
+  "body": {},
+  "narrow": {
+   "quickmanager": "any",
+   "id": "any",
+   "qmrefresh": "any"
+  },
+  "pane": false
+ },
+ {
+  "name": "m7-qm-edit-body",
+  "stage": "M7",
+  "rows": [
+   "M7-03",
+   "M7-05",
+   "M7-06"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {},
+  "body": {
+   "a": "27",
+   "id": "5",
+   "mode": "27",
+   "quickmanager": "1",
+   "qmrefresh": "7"
+  },
+  "narrow": {
+   "quickmanager": "any",
+   "id": "any",
+   "qmrefresh": "any"
+  },
+  "pane": false,
+  "note": "テンプレートの切り替え・保存エラーの再表示で本文に届く形"
+ },
+ {
+  "name": "m7-qm-new",
+  "stage": "M7",
+  "rows": [
+   "M7-03",
+   "M7-04"
+  ],
+  "user": "admin",
+  "method": "GET",
+  "query": {
+   "a": "4",
+   "pid": "2",
+   "quickmanager": "1"
+  },
+  "body": {},
+  "narrow": {
+   "quickmanager": "any",
+   "pid": "any"
+  },
+  "pane": false
+ },
+ {
+  "name": "m7-qm-new-body",
+  "stage": "M7",
+  "rows": [
+   "M7-03",
+   "M7-04"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {},
+  "body": {
+   "a": "4",
+   "pid": "2",
+   "mode": "4",
+   "quickmanager": "1"
+  },
+  "narrow": {
+   "quickmanager": "any",
+   "pid": "any"
+  },
+  "pane": false
+ },
+ {
+  "name": "m7-qm-save",
+  "stage": "M7",
+  "rows": [
+   "M7-07"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {},
+  "body": {
+   "a": "5",
+   "id": "5",
+   "mode": "edit",
+   "quickmanager": "1",
+   "pagetitle": "qm-saved",
+   "template": "2",
+   "parent": "2",
+   "alias": "qm-saved",
+   "content": "qm body",
+   "published": "1",
+   "richtext": "1",
+   "searchable": "1",
+   "cacheable": "1",
+   "menuindex": "0",
+   "type": "document",
+   "contentType": "text/html",
+   "which_editor": "none"
+  },
+  "narrow": {
+   "quickmanager": "post"
+  },
+  "pane": false
+ },
+ {
+  "name": "m7-qm-logout",
+  "stage": "M7",
+  "rows": [
+   "M7-08",
+   "M7-09"
+  ],
+  "user": "admin",
+  "method": "POST",
+  "query": {
+   "a": "8",
+   "quickmanager": "logout",
+   "logoutid": "5"
+  },
+  "body": {},
+  "narrow": {
+   "quickmanager": "get",
+   "logoutid": "get"
+  },
+  "pane": false,
+  "dirtySession": true,
+  "note": "ログアウトで管理者のセッションが消える。あと始末に入り直す"
+ },
+ {
+  "name": "m7-ditto-request",
+  "stage": "M7",
+  "rows": [
+   "M7-11"
+  ],
+  "user": "none",
+  "method": "GET",
+  "query": {
+   "id": "30",
+   "ditto_display": "1"
+  },
+  "body": {},
+  "narrow": {
+   "ditto_display": "any"
+  },
+  "fresh": true,
+  "path": "index.php"
+ },
+ {
+  "name": "m7-ditto-request-body",
+  "stage": "M7",
+  "rows": [
+   "M7-11"
+  ],
+  "user": "none",
+  "method": "POST",
+  "query": {
+   "id": "30"
+  },
+  "body": {
+   "ditto_display": "1"
+  },
+  "narrow": {
+   "ditto_display": "any"
+  },
+  "fresh": true,
+  "csrf": false,
+  "path": "index.php"
+ },
+ {
+  "name": "m7-ditto-datefilter",
+  "stage": "M7",
+  "rows": [
+   "M7-12"
+  ],
+  "user": "none",
+  "method": "GET",
+  "query": {
+   "id": "31",
+   "dq": "2023-11-15"
+  },
+  "body": {},
+  "narrow": {
+   "dq": "any"
+  },
+  "fresh": true,
+  "path": "index.php",
+  "setup": [
+   "UPDATE modx_site_content SET createdon=1700049600 WHERE id IN (5,7)"
+  ]
+ },
+ {
+  "name": "m7-ditto-datefilter-body",
+  "stage": "M7",
+  "rows": [
+   "M7-12"
+  ],
+  "user": "none",
+  "method": "POST",
+  "query": {
+   "id": "31"
+  },
+  "body": {
+   "dq": "2023-11-15"
+  },
+  "narrow": {
+   "dq": "any"
+  },
+  "fresh": true,
+  "csrf": false,
+  "path": "index.php",
+  "setup": [
+   "UPDATE modx_site_content SET createdon=1700049600 WHERE id IN (5,7)"
+  ]
+ },
+ {
+  "name": "m7-ditto-jsonp",
+  "stage": "M7",
+  "rows": [
+   "M7-13"
+  ],
+  "user": "none",
+  "method": "GET",
+  "query": {
+   "id": "32",
+   "jsonp": "cb"
+  },
+  "body": {},
+  "narrow": {
+   "jsonp": "get"
+  },
+  "fresh": true,
+  "path": "index.php"
+ },
+ {
+  "name": "m7-weblogin-form",
+  "stage": "M7",
+  "rows": [
+   "M7-16",
+   "M7-19",
+   "M7-20"
+  ],
+  "user": "none",
+  "method": "GET",
+  "query": {
+   "id": "33",
+   "refurl": "5"
+  },
+  "body": {},
+  "narrow": {
+   "refurl": "any",
+   "id": "get"
+  },
+  "fresh": true,
+  "path": "index.php"
+ },
+ {
+  "name": "m7-weblogin-form-body",
+  "stage": "M7",
+  "rows": [
+   "M7-16"
+  ],
+  "user": "none",
+  "method": "POST",
+  "query": {
+   "id": "33"
+  },
+  "body": {
+   "refurl": "5"
+  },
+  "narrow": {
+   "refurl": "any"
+  },
+  "fresh": true,
+  "csrf": false,
+  "path": "index.php"
+ },
+ {
+  "name": "m7-weblogin-logout",
+  "stage": "M7",
+  "rows": [
+   "M7-14"
+  ],
+  "user": "none",
+  "method": "GET",
+  "query": {
+   "id": "33",
+   "webloginmode": "lo"
+  },
+  "body": {},
+  "narrow": {
+   "webloginmode": "any"
+  },
+  "fresh": true,
+  "path": "index.php"
+ },
+ {
+  "name": "m7-weblogin-logout-body",
+  "stage": "M7",
+  "rows": [
+   "M7-14"
+  ],
+  "user": "none",
+  "method": "POST",
+  "query": {
+   "id": "33"
+  },
+  "body": {
+   "webloginmode": "lo"
+  },
+  "narrow": {
+   "webloginmode": "any"
+  },
+  "fresh": true,
+  "csrf": false,
+  "path": "index.php"
+ },
+ {
+  "name": "m7-weblogin-activate",
+  "stage": "M7",
+  "rows": [
+   "M7-14",
+   "M7-17",
+   "M7-18"
+  ],
+  "user": "none",
+  "method": "GET",
+  "query": {
+   "id": "33",
+   "webloginmode": "actp",
+   "uid": "1",
+   "token": "p1070webtoken"
+  },
+  "body": {},
+  "narrow": {
+   "webloginmode": "any",
+   "uid": "get",
+   "token": "get"
+  },
+  "fresh": true,
+  "path": "index.php",
+  "setup": [
+   "UPDATE modx_web_users SET cachepwd='newpw|p1070webtoken|9999999999' WHERE id=1"
+  ]
+ },
+ {
+  "name": "m7-weblogin-reminder",
+  "stage": "M7",
+  "rows": [
+   "M7-15"
+  ],
+  "user": "none",
+  "method": "POST",
+  "query": {
+   "id": "33"
+  },
+  "body": {
+   "cmdweblogin": "1",
+   "txtpwdrem": "1",
+   "txtwebemail": "web@example.com"
+  },
+  "narrow": {
+   "txtpwdrem": "any"
+  },
+  "fresh": true,
+  "csrf": false,
+  "path": "index.php",
+  "note": "パスワードの再発行（メールを送る。cachepwd は乱数）"
+ },
+ {
+  "name": "m7-weblogin-login",
+  "stage": "M7",
+  "rows": [
+   "M7-19",
+   "M7-20"
+  ],
+  "user": "none",
+  "method": "POST",
+  "query": {
+   "id": "33"
+  },
+  "body": {
+   "cmdweblogin": "1",
+   "username": "p1070web",
+   "password": "p1070pw",
+   "rememberme": "0"
+  },
+  "narrow": {
+   "id": "get"
+  },
+  "fresh": true,
+  "csrf": false,
+  "path": "index.php",
+  "setup": [
+   "UPDATE modx_web_users SET password=MD5('p1070pw') WHERE id=1"
+  ],
+  "note": "ログイン成功（active_users の itemid は request_intvar(id)）"
+ },
+ {
+  "name": "m7-weblogin-loggedin",
+  "stage": "M7",
+  "rows": [
+   "M7-20"
+  ],
+  "user": "none",
+  "method": "GET",
+  "query": {
+   "id": "33"
+  },
+  "body": {},
+  "narrow": {
+   "id": "get"
+  },
+  "fresh": true,
+  "path": "index.php",
+  "setup": [
+   "UPDATE modx_web_users SET password=MD5('p1070pw') WHERE id=1"
+  ],
+  "pre": [
+   {
+    "method": "POST",
+    "path": "index.php",
+    "query": {
+     "id": "33"
+    },
+    "body": {
+     "cmdweblogin": "1",
+     "username": "p1070web",
+     "password": "p1070pw",
+     "rememberme": "0"
+    }
+   }
+  ],
+  "note": "ログイン済みの Web ユーザーが表示（active_users の itemid）"
+ },
+ {
+  "name": "m7-install-mode-query",
+  "stage": "M7",
+  "rows": [
+   "M7-21"
+  ],
+  "user": "none",
+  "method": "GET",
+  "query": {
+   "action": "mode"
+  },
+  "body": {},
+  "narrow": {
+   "action": "any"
+  },
+  "fresh": true,
+  "path": "install/index.php",
+  "shell": [
+   "cp install/install-config.sample.php install/install-config.php"
+  ],
+  "after": [
+   "rm -f install/install-config.php"
+  ],
+  "note": "「最初からやり直す」のリンク"
+ },
+ {
+  "name": "m7-install-mode-body",
+  "stage": "M7",
+  "rows": [
+   "M7-21"
+  ],
+  "user": "none",
+  "method": "POST",
+  "query": {},
+  "body": {
+   "action": "mode"
+  },
+  "narrow": {
+   "action": "any"
+  },
+  "fresh": true,
+  "csrf": false,
+  "path": "install/index.php",
+  "shell": [
+   "cp install/install-config.sample.php install/install-config.php"
+  ],
+  "after": [
+   "rm -f install/install-config.php"
+  ],
+  "note": "hidden の action"
+ }
+]

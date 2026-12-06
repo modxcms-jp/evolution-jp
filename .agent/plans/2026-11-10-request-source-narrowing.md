@@ -8,8 +8,8 @@ Issue: #1070
 
 ## Progress
 
-- [ ] (2026-11-10) M0: 全呼び出しの判定表を作り、修正前（main）の動きを記録する（コードは変えない）
-  - (2026-12-06) 判定表まで済（基準 750453613。呼び出しのある 64 ファイル・213 か所と `helpers.php` の中の 2 か所で、計 215 か所・127 行）。判定は get 54 / post 38 / any 105 / `manager()->action` 17 / 呼び出し側へ移す 1。仕様変更の印は 35 行（M2 1・M5 30・M6 3・M7 1）。要相談 3 件はメインが決めた（Decision Log）。修正前の動きの記録（Concrete Steps 5・6）はまだ
+- [x] (2026-12-06) M0: 全呼び出しの判定表を作り、修正前（main）の動きを記録する（コードは変えない）
+  - (2026-12-06) 判定表まで済（基準 750453613。呼び出しのある 64 ファイル・213 か所と `helpers.php` の中の 2 か所で、計 215 か所・127 行）。判定は get 54 / post 38 / any 105 / `manager()->action` 17 / 呼び出し側へ移す 1。仕様変更の印は 35 行（M2 1・M5 30・M6 3・M7 1）。要相談 3 件はメインが決めた（Decision Log）。修正前の動きの記録は 149 本のシナリオで済（Artifacts and Notes）
 - [ ] M1: `any_*var()` を足し、`abort_if_invalid_id()` が値を受け取る形にし、決まり（`assets/docs/request-input.md`・AGENTS.md）と security-lint をそろえる（動きは変えない）
 - [ ] M2: 入口と共通の処理（`manager/index.php`・`manager/ajax.php`・`manager/includes/`・`manager/frames/`・`manager/actions/header.inc.php`。16 ファイル・37 か所。コメントだけの `export-site.php` と、`helpers.php` の 2 か所を含む）
 - [ ] M3: 文書の画面（`manager/actions/document/`。7 ファイル・66 か所）
@@ -53,6 +53,8 @@ Issue: #1070
 - 公開側で post に絞る行は無かった（公開側で絞るのは get だけ）。Decision Log の「無害化が外れても困らない理由を書く」に当たる行は無い。
 - QuickManager の `on_doc_form_prerender.php:10` は、すでに `get_intvar('a') === 4` で読んでいる（リンクで開いた新規のときだけ既定のテンプレートを決め、テンプレートの切り替えの再表示では決め直さない動きになっている）。この計画の対象の外（`get_` の呼び出し）なので変えない。
 - `assets/docs/deprecations.md:200` が、`input_*()` の置き換え先として `request_` のヘルパーの名前を挙げている。M1 で `any_` を足すとき・M8 で `request_` を消すときに、ここも直す。
+
+- 2026-12-06（M0 の記録で分かったこと）: シナリオは計画の見込み（60 前後）の倍以上の 149 本になった。型に V2a（any に残す値をもう一方の場所へ移した形。M0 と同じ結果になること）を足した。各型の前に `a=76` を 1 回開く（セッションの `previous_request_uri` が前の要求で変わるため）・ログインし直したあとに DB を戻す（`user_attributes`・`manager_log` が変わるため）と、V3 の違いが 0 になった。管理画面の要求は、断片の要求（`X-Evo-Shell: 1`）と完全な HTML の要求を分ける（`header.inc.php` は完全な HTML のときだけ動く）。`baseTime` は保存されるだけで読まれず、結果に表れない。公開側の `err` は、外部が `sendRedirect($url, 1)` を呼んだときだけ付くので、確かめ用のスニペットと文書を seed に足した。`setup-site.js` は `temp/cache` が root の持ち物だと失敗する（`1070-README.md`）
 
 ## Decision Log
 
@@ -336,7 +338,7 @@ M0 の記録（`<work>/1070-*.json`・`*.tsv`・`*.sql`・`*.js`）はジョブ�
 - 前段: #1059（`.agent/plans/archive/2026-11-07-typed-request-helpers.md`）、#1073（`anyv()` が cookie を読まないようにした。08bf5f763）
 - 参考にした進め方: `.agent/plans/archive/2026-11-09-user-settings-allowlist.md`（M0 で修正前の結果を記録して完全一致で比べる）
 - 基準のコミット: 7504536139d06465ea9a2a3eabe81e468363525a（origin/main、2026-12-05 のコミット。2026-12-06 に判定表を作った）。計画時は 6ef1f76d3（2026-11-10）。#1059 は CLOSED（2026-11-06）
-- シナリオの数: まだ決めていない（Concrete Steps 5 で決めて、ここに書く）
+- シナリオ: 149 本（M2 36・M3 16・M4 21・M5 33・M6 20・M7 23。1 回で 533 要求、約 13 分）。判定表の 128 行のうち 126 行を網羅（外れたのは、本体に呼び出し元の無い M2-14 と、コメントだけの M2-27）。シナリオ・流すスクリプト・DB の控え・M0 の結果は `.agent/plans/2026-11-10-request-source-narrowing-m0/`（使い方は同じ所の `1070-README.md`。結果の中身の出力はリポジトリの外に置く）。M0 は main 750453613 で 2 回流して差 0、V3 は全シナリオで V1 と同じ、V1 がエラーになるのは CSRF のトークンが無いことを確かめるシナリオ（403）だけ
 - 計画を置いた PR のブランチ: `docs/plan-1070-request-source-narrowing`（Issue に紐づけない。計画だけを置くもの）
 - ブランチ: M0・M1 は、着手時に `gh issue develop 1070 --name refactor/1070-request-source-narrowing` で作る（計画時に一度作ったが、着手を 1.3 リリース後に回したので消した）。M2 以降は `refactor/1070-m<番号>-<範囲>`（例: `refactor/1070-m2-entry`）を前の段階のブランチから作り、PR の base も前の段階のブランチにする
 
