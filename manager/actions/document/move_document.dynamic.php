@@ -9,8 +9,8 @@ if (!evo()->hasPermission('move_document') || !evo()->hasPermission('save_docume
 
 // 移動するリソース。1 件なら id、複数なら batch。1 つでも整数として読めなければ止める
 $ids = [];
-if (anyv('id')) {
-    $ids[] = request_intvar('id');
+if (getv('id')) {
+    $ids[] = get_intvar('id');
 } elseif (is_array(anyv('batch'))) {
     foreach (anyv('batch') as $v) {
         $ids[] = to_intvar($v);

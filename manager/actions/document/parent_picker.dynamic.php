@@ -20,7 +20,7 @@ if (!evo()->hasPermission('save_document')) {
 
 const PARENT_PICKER_LIMIT = 50;
 
-$docIds = request_idsvar('id');
+$docIds = get_idsvar('id');
 
 if (getv('ajax') === 'search') {
     header(sprintf('Content-Type: application/json; charset=%s', config('modx_charset', 'utf-8')));

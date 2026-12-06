@@ -11,7 +11,7 @@ if (!evo()->hasPermission('view_document')) {
     alert()->dumpError();
 }
 
-$id = request_intvar('id');
+$id = get_intvar('id');
 if (!$id) {
     alert()->setError(1);
     alert()->dumpError();

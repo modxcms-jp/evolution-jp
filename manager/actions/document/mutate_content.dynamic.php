@@ -13,25 +13,25 @@ evo()->loadExtension('DocAPI');
 
 $modx->doc->mode = 'normal';
 
-abort_if_document_form_denied(request_intvar('id'));
-if (request_intvar('id')) {
-    checkDocLock(request_intvar('id'));
+abort_if_document_form_denied(any_intvar('id'));
+if (any_intvar('id')) {
+    checkDocLock(any_intvar('id'));
 }
 
 global $default_template; // For plugins (ManagerManager etc...)
 $default_template = getDefaultTemplate();
 
 global $docObject;
-if (request_intvar('id')) {
-    $docObject = db_value(request_intvar('id'));
+if (any_intvar('id')) {
+    $docObject = db_value(any_intvar('id'));
 } else {
-    $docObject = default_value(request_intvar('pid'), request_intvar('newtemplate'));
+    $docObject = default_value(any_intvar('pid'), any_intvar('newtemplate'));
 }
 
 evo()->loadExtension('REVISION');
-if (request_intvar('id') && config('enable_draft')) {
+if (any_intvar('id') && config('enable_draft')) {
     $modx->revisionObject = evo()->revision->getRevisionObject(
-        request_intvar('id'),
+        any_intvar('id'),
         'resource',
         'template'
     );
@@ -39,12 +39,12 @@ if (request_intvar('id') && config('enable_draft')) {
     $modx->revisionObject = [];
 }
 
-if (preg_match('/[1-9][0-9]*/', request_intvar('newtemplate'))) {
-    $docObject['template'] = request_intvar('newtemplate');
+if (preg_match('/[1-9][0-9]*/', any_intvar('newtemplate'))) {
+    $docObject['template'] = any_intvar('newtemplate');
 }
 
 $tvTemplate = doc('template');
-$tmplVars = getTmplvars(request_intvar('id'), $tvTemplate);
+$tmplVars = getTmplvars(any_intvar('id'), $tvTemplate);
 $docObject += $tmplVars;
 
 manager()->saveFormValues();
@@ -55,7 +55,7 @@ $modx->documentObject = &$docObject;
 
 $modx->event->vars['documentObject'] = &$docObject;
 // invoke OnDocFormPrerender event
-$tmp = ['id' => request_intvar('id')];
+$tmp = ['id' => any_intvar('id')];
 $OnDocFormPrerender = evo()->invokeEvent('OnDocFormPrerender', $tmp);
 $modx->event->vars = [];
 
@@ -64,7 +64,7 @@ if ((int)doc('template') !== (int)$tvTemplate) {
     foreach (array_keys($tmplVars) as $tvKey) {
         unset($docObject[$tvKey]);
     }
-    $tmplVars = getTmplvars(request_intvar('id'), doc('template'));
+    $tmplVars = getTmplvars(any_intvar('id'), doc('template'));
     $docObject += $tmplVars;
 }
 
@@ -78,7 +78,7 @@ sessionv('*itemname', doc('pagetitle'));
 $body = [];
 $body[] = parseText(
     file_get_tpl('tab_general.tpl'),
-    collect_tab_general_ph(request_intvar('id'))
+    collect_tab_general_ph(any_intvar('id'))
 );
 
 if (!tvsBelowContent() && $tmplVars) {
@@ -90,11 +90,11 @@ if (!tvsBelowContent() && $tmplVars) {
 
 $body[] = parseText(
     file_get_tpl('tab_settings.tpl'),
-    collect_tab_settings_ph(request_intvar('id'))
+    collect_tab_settings_ph(any_intvar('id'))
 );
 
 if (config('use_udperms') == 1) {
-    $permissions = getUDGroups(request_intvar('id'));
+    $permissions = getUDGroups(any_intvar('id'));
 
     // See if the Access Permissions section is worth displaying...
     if ($permissions) {
@@ -109,7 +109,7 @@ if (config('use_udperms') == 1) {
 }
 
 // invoke OnDocFormRender event
-$tmp = ['id' => request_intvar('id')];
+$tmp = ['id' => any_intvar('id')];
 $OnDocFormRender = evo()->invokeEvent('OnDocFormRender', $tmp);
 
 $OnRichTextEditorInit = '';
@@ -129,11 +129,11 @@ if (config('use_editor') === '1') {
 }
 
 $template = file_get_tpl('_template.tpl');
-if (request_intvar('pid')) {
+if (any_intvar('pid')) {
     $template = str_replace('<input type="hidden" name="pid" value="[+pid+]" />', '', $template);
 }
 $ph = collect_template_ph(
-    request_intvar('id'),
+    any_intvar('id'),
     $OnDocFormPrerender,
     $OnDocFormRender,
     $OnRichTextEditorInit

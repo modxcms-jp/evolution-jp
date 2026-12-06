@@ -92,19 +92,19 @@ any の 101 か所の内訳: K1 5、K2 81（うち文書の編集画面の `id`�
 
 | 番号 | ファイル | 行 | キー | 今の書き方 | 数 | 送り手 | 判定 | 理由 | 外部 | 済 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| M3-01 | `manager/actions/document/mutate_content.dynamic.php` | 16, 17, 18, 25, 26, 32, 34, 47, 58, 67, 81, 93, 97, 112, 136 | `id` | `request_intvar` ×15 | 15 | 上の `id` | any | K2 | ー | |
-| M3-02 | `manager/actions/document/mutate_content.dynamic.php` | 28, 132 | `pid` | `request_intvar` ×2 | 2 | 上の `pid` | any | K2 | ー | |
-| M3-03 | `manager/actions/document/mutate_content.dynamic.php` | 28, 42, 43 | `newtemplate` | `request_intvar` ×3 | 3 | 上の `newtemplate` | any | K2 | ー | |
-| M3-04 | `manager/actions/document/mutate_draft.dynamic.php` | 16, 17, 18, 25, 26, 32, 34, 41, 43, 46, 61, 75, 86, 110 | `id` | `request_intvar` ×14 | 14 | 上の `id` | any | K2 | ー | |
-| M3-05 | `manager/actions/document/mutate_draft.dynamic.php` | 28, 106 | `pid` | `request_intvar` ×2 | 2 | 上の `pid` | any | K2 | ー | |
-| M3-06 | `manager/actions/document/mutate_draft.dynamic.php` | 28 | `newtemplate` | `request_intvar` ×1 | 1 | 上の `newtemplate` | any | K2 | ー | |
-| M3-07 | `manager/actions/document/mutate_content/functions.php` | 162, 514, 640, 645 | `id` | `request_intvar` ×3、`abort_if_invalid_id('id', true)` ×1（:514） | 4 | 上の `id` | any | K2 | ー | |
-| M3-08 | `manager/actions/document/mutate_content/functions.php` | 191, 192, 374, 470, 481, 490, 541, 542, 645, 646, 701, 798 | `pid` | `request_intvar` ×12 | 12 | 上の `pid` | any | K2 | ー | |
-| M3-09 | `manager/actions/document/mutate_content/fields.php` | 405, 479×2 | `id` | `request_intvar` ×3 | 3 | 上の `id`（:315 のコメントは数えない。書き換えるときに名前をそろえる） | any | K2 | ー | |
-| M3-10 | `manager/actions/document/move_document.dynamic.php` | 12, 13 | `id` | `anyv` ×1、`request_intvar` ×1 | 2 | クエリ: リンク `index.php?a=51&id=…`（`manager/frames/tree.php:522`、`manager/media/style/common/jscripts.tpl:67`、`manager/media/script/document-actions.js:177, 226`）と、移動を断ったあとの戻り（`manager/processors/document/move_document.processor.php:222, 228`） | get | 絞ったあと、本文の `id` は無いものとして `batch` を見る（無ければエラー 2） | ー | |
-| M3-11 | `manager/actions/document/move_document.dynamic.php` | 14, 15 | `batch` | `anyv` ×2 | 2 | 本文: 一覧のフォーム（`manager/actions/document/resources_list.static.php:379`。`method="post"`）のチェックボックス（:203）を、ボタンの `formaction="index.php?a=51"`（:279, 289）で送る。クエリ: 移動を断ったあとの戻り `index.php?a=51&batch[]=…`（`manager/processors/document/move_document.processor.php:224-228`） | any | K2 | ー | |
-| M3-12 | `manager/actions/document/parent_picker.dynamic.php` | 23 | `id` | `request_idsvar` | 1 | クエリ: `EvoShell.openPicker('index.php?a=135&id=…')`（`manager/media/style/common/jscripts.tpl:558`、`manager/media/script/move-document.js:67`）と、検索の `fetch`（同ファイル :34, 174） | get | | ー | |
-| M3-13 | `manager/actions/document/document_data.static.php` | 14 | `id` | `request_intvar` | 1 | クエリ: リンク `index.php?a=3&id=…`（`manager/frames/tree.php:292, 502` ほか）と、保存・公開のあとの転送（`manager/processors/document/save_draft_content.processor.php:113` ほか）。この画面へ送るフォームは無い | get | | ー | |
+| M3-01 | `manager/actions/document/mutate_content.dynamic.php` | 16, 17, 18, 25, 26, 32, 34, 47, 58, 67, 81, 93, 97, 112, 136 | `id` | `request_intvar` ×15 | 15 | 上の `id` | any | K2 | ー | M3 |
+| M3-02 | `manager/actions/document/mutate_content.dynamic.php` | 28, 132 | `pid` | `request_intvar` ×2 | 2 | 上の `pid` | any | K2 | ー | M3 |
+| M3-03 | `manager/actions/document/mutate_content.dynamic.php` | 28, 42, 43 | `newtemplate` | `request_intvar` ×3 | 3 | 上の `newtemplate` | any | K2 | ー | M3 |
+| M3-04 | `manager/actions/document/mutate_draft.dynamic.php` | 16, 17, 18, 25, 26, 32, 34, 41, 43, 46, 61, 75, 86, 110 | `id` | `request_intvar` ×14 | 14 | 上の `id` | any | K2 | ー | M3 |
+| M3-05 | `manager/actions/document/mutate_draft.dynamic.php` | 28, 106 | `pid` | `request_intvar` ×2 | 2 | 上の `pid` | any | K2 | ー | M3 |
+| M3-06 | `manager/actions/document/mutate_draft.dynamic.php` | 28 | `newtemplate` | `request_intvar` ×1 | 1 | 上の `newtemplate` | any | K2 | ー | M3 |
+| M3-07 | `manager/actions/document/mutate_content/functions.php` | 162, 514, 640, 645 | `id` | `request_intvar` ×3、`abort_if_invalid_id('id', true)` ×1（:514） | 4 | 上の `id` | any | K2 | ー | M3 |
+| M3-08 | `manager/actions/document/mutate_content/functions.php` | 191, 192, 374, 470, 481, 490, 541, 542, 645, 646, 701, 798 | `pid` | `request_intvar` ×12 | 12 | 上の `pid` | any | K2 | ー | M3 |
+| M3-09 | `manager/actions/document/mutate_content/fields.php` | 405, 479×2 | `id` | `request_intvar` ×3 | 3 | 上の `id`（:315 のコメントは数えない。書き換えるときに名前をそろえる） | any | K2 | ー | M3 |
+| M3-10 | `manager/actions/document/move_document.dynamic.php` | 12, 13 | `id` | `anyv` ×1、`request_intvar` ×1 | 2 | クエリ: リンク `index.php?a=51&id=…`（`manager/frames/tree.php:522`、`manager/media/style/common/jscripts.tpl:67`、`manager/media/script/document-actions.js:177, 226`）と、移動を断ったあとの戻り（`manager/processors/document/move_document.processor.php:222, 228`） | get | 絞ったあと、本文の `id` は無いものとして `batch` を見る（無ければエラー 2） | ー | M3 |
+| M3-11 | `manager/actions/document/move_document.dynamic.php` | 14, 15 | `batch` | `anyv` ×2 | 2 | 本文: 一覧のフォーム（`manager/actions/document/resources_list.static.php:379`。`method="post"`）のチェックボックス（:203）を、ボタンの `formaction="index.php?a=51"`（:279, 289）で送る。クエリ: 移動を断ったあとの戻り `index.php?a=51&batch[]=…`（`manager/processors/document/move_document.processor.php:224-228`） | any | K2 | ー | M3 |
+| M3-12 | `manager/actions/document/parent_picker.dynamic.php` | 23 | `id` | `request_idsvar` | 1 | クエリ: `EvoShell.openPicker('index.php?a=135&id=…')`（`manager/media/style/common/jscripts.tpl:558`、`manager/media/script/move-document.js:67`）と、検索の `fetch`（同ファイル :34, 174） | get | | ー | M3 |
+| M3-13 | `manager/actions/document/document_data.static.php` | 14 | `id` | `request_intvar` | 1 | クエリ: リンク `index.php?a=3&id=…`（`manager/frames/tree.php:292, 502` ほか）と、保存・公開のあとの転送（`manager/processors/document/save_draft_content.processor.php:113` ほか）。この画面へ送るフォームは無い | get | | ー | M3 |
 
 ## M4 エレメントとユーザー・権限の画面
 
