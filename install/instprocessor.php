@@ -1,99 +1,5 @@
 <?php
 
-if (!function_exists('install_log_path')) {
-    function install_log_path()
-    {
-        static $path = null;
-
-        if ($path) {
-            return $path;
-        }
-
-        $path = sessionv('install_log_path');
-        if ($path) {
-            return $path;
-        }
-
-        $directory = rtrim(MODX_BASE_PATH, '/') . '/temp/logs/install/' . date('Y/m') . '/';
-        if (!is_dir($directory)) {
-            @mkdir($directory, 0775, true);
-        }
-        install_ensure_logs_htaccess();
-
-        $path = $directory . 'install-' . date('Y-m-d') . '.log';
-        sessionv('*install_log_path', $path);
-
-        return $path;
-    }
-}
-
-if (!function_exists('install_ensure_logs_htaccess')) {
-    function install_ensure_logs_htaccess()
-    {
-        $root = rtrim(MODX_BASE_PATH, '/') . '/temp/logs/';
-        if (!is_dir($root) || !is_writable($root)) {
-            return;
-        }
-
-        $htaccess = $root . '.htaccess';
-        if (!is_file($htaccess)) {
-            @file_put_contents($htaccess, "Require all denied\nDeny from all\n", LOCK_EX);
-        }
-    }
-}
-
-if (!function_exists('install_log_max_bytes')) {
-    function install_log_max_bytes()
-    {
-        return 104857600;
-    }
-}
-
-if (!function_exists('install_rotate_log_if_needed')) {
-    function install_rotate_log_if_needed($logPath)
-    {
-        if (!is_file($logPath) || @filesize($logPath) < install_log_max_bytes()) {
-            return;
-        }
-
-        $dir = dirname($logPath);
-        if (!is_writable($dir)) {
-            return;
-        }
-
-        for ($i = 9; $i >= 1; $i--) {
-            $source = "{$logPath}.{$i}";
-            $target = $logPath . '.' . ($i + 1);
-            if (is_file($source)) {
-                @rename($source, $target);
-            }
-        }
-
-        @rename($logPath, "{$logPath}.1");
-    }
-}
-
-if (!function_exists('log_install_event')) {
-    function log_install_event($message, array $context = [])
-    {
-        $logPath = install_log_path();
-        install_rotate_log_if_needed($logPath);
-        $timestamp = date('Y-m-d H:i:s');
-        $entry = "[{$timestamp}] {$message}";
-
-        if ($context) {
-            $encoded = json_encode($context, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-            $entry .= $encoded !== false ? " {$encoded}" : ' ' . var_export($context, true);
-        }
-
-        $entry .= PHP_EOL;
-
-        if (@file_put_contents($logPath, $entry, FILE_APPEND) === false) {
-            error_log($entry);
-        }
-    }
-}
-
 if (!function_exists('install_error_level_name')) {
     function install_error_level_name($severity)
     {
@@ -240,6 +146,19 @@ if (sessionv('is_upgradeable')) {
     // 大きなサイトでは表の作り直しに数分かかるので、要求が切られても、時間切れにならずに最後まで進める
     ignore_user_abort(true);
     set_time_limit(0);
+
+    // 変換の段を通らずに来ても、InnoDB でない本体の表が残っているうちは、マイグレーションを流さない
+    // （マイグレーションがトランザクションを使えるのは、本体の表が InnoDB になってから）
+    $remainingTables = EvoMigrator::nonInnodbCoreTables((string) sessionv('table_prefix'));
+    if ($remainingTables) {
+        $install_aborted = true;
+        log_install_event('Upgrade aborted: core tables that are not InnoDB remain', [
+            'tables' => array_column($remainingTables, 'name')
+        ]);
+        printf('<p><span class="notok"><b>%s</b></span></p>', lang('innodb_conversion_required'));
+        printf('<p class="mono">%s</p>', hsc(implode(', ', array_column($remainingTables, 'name'))));
+        return;
+    }
 
     // 時差と PHP の時間帯から時間帯を決められないサイトは、オプションの画面で選んだ直し方を、移し替えの前に当てる（#2025・#2048）
     require_once MODX_CORE_PATH . 'offset_timezone.class.inc.php';

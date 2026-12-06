@@ -190,6 +190,15 @@ echo sprintf(
     $modx->db->getVersion()
 );
 
+// 本体の表は InnoDB で作る・InnoDB に変換するので、InnoDB が使えない DB は、ここで止める（新規インストールもアップデートも）
+require_once MODX_SETUP_PATH . 'convert2innodb.php';
+if (!(new convert2innodb())->isAvailable()) {
+    echo p(echo_failed() . ' ' . lang('checking_innodb') . '</p><p><strong>' . lang('innodb_unavailable_note') . '</strong>');
+    $errors += 1;
+} else {
+    echo p(echo_ok() . ' ' . lang('checking_innodb'));
+}
+
 // 時差の移し替えで直し方を選んだとき（オプションの画面）は、選んだものを示す
 if ($isUpgrade) {
     require_once MODX_CORE_PATH . 'offset_timezone.class.inc.php';
@@ -235,11 +244,14 @@ if ($errors > 0) {
 
 echo p('&nbsp;');
 
-$nextAction = $errors ? 'summary' : 'install';
+// アップデートで InnoDB でない本体の表が残っていれば、実行の前に変換の段を通す
+require_once MODX_CORE_PATH . 'migrator.class.inc.php';
+$needsConvert = $isUpgrade && !$errors && EvoMigrator::hasMyisamCoreTables((string) db()->table_prefix);
+$nextAction = $errors ? 'summary' : ($needsConvert ? 'convert' : 'install');
 $nextButton = $errors ? lang('retry') : ($isUpgrade ? lang('upgrade') : lang('install'));
 $nextVisibility = $errors > 0 || $chkagree ? 'visible' : 'hidden';
 $agreeToggle = $errors > 0 ? '' : " onclick=\"if(document.getElementById('chkagree').checked){document.getElementById('nextbutton').style.visibility='visible';}else{document.getElementById('nextbutton').style.visibility='hidden';}\"";
-$nextButtonProgress = $nextAction === 'install'
+$nextButtonProgress = $nextAction !== 'summary'
     ? ($isUpgrade ? lang('upgrade_in_progress') : lang('install_in_progress'))
     : '';
 ?>

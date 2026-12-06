@@ -6,6 +6,7 @@
     [+object_list+]
 
     <hr/>
+    [+convert_innodb_notice+]
     [+convert_utf8mb4_option+]
     [+offset_timezone_option+]
     [+install_sample_site+]
