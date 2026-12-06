@@ -48,9 +48,13 @@ $modx->error_reporting = $error_reporting ?? 1;
 
 evo()->loadExtension('ManagerAPI');
 
+// 以降の Fatal（OnGetConfig・accesscontrol 内を含む）でも、ログと案内を出す
+register_shutdown_function('manager_log_shutdown_fatal');
+
 // セーフモードは OnGetConfig（getSettings() の最後）より前に効かせる。
 // OnGetConfig のプラグインが壊れていても、エラーの画面のボタンでセーフモードに入れば、管理画面（アップデート待ちならアップデーター）へ進めるように
 manager_sync_safe_mode();
+manager_sync_error_display();
 
 $modx->getSettings();
 
@@ -77,6 +81,7 @@ include_once(MODX_CORE_PATH . 'accesscontrol.inc.php');
 $managerSafeModeUpdated = manager_apply_safe_mode_request();
 // accesscontrol.inc.php が読み直した権限で、もう一度そろえる
 manager_sync_safe_mode();
+manager_sync_error_display();
 
 if ($managerSafeModeUpdated && anyv('manager_safe_mode_redirect') === '1') {
     header('Location: ' . MODX_MANAGER_URL);
@@ -217,7 +222,7 @@ function manager_system_log_manager_action(): array
         }
     }
 
-    $action = (int)manager()->action;
+    $action = (int)(manager()->action ?? 0);
 
     return [
         'id' => $action,
@@ -281,6 +286,10 @@ function manager_log_shutdown_fatal(): void
         return;
     }
 
+    // メモリ不足の Fatal でも案内を出せるよう、ログの値は上げる前に取り、使用量に余裕を足す
+    $memoryLimitBefore = ini_get('memory_limit');
+    manager_extend_memory_limit_for_shutdown();
+
     try {
         $file = (string)($error['file'] ?? '');
         $line = (int)($error['line'] ?? 0);
@@ -298,13 +307,42 @@ function manager_log_shutdown_fatal(): void
                 'source' => $source,
             ],
             'manager_action' => manager_system_log_manager_action(),
-            'memory_limit' => ini_get('memory_limit'),
+            'memory_limit' => $memoryLimitBefore,
             'memory_usage' => memory_get_usage(),
             'memory_peak_usage' => memory_get_peak_usage(),
             'cache_status' => 'n/a',
         ]);
     } catch (Throwable $loggingException) {
         error_log('Failed to write fatal error to system log: ' . $loggingException->getMessage());
+    }
+
+    manager_render_shutdown_fatal();
+}
+
+function manager_extend_memory_limit_for_shutdown(): void
+{
+    if (ini_get('memory_limit') === '-1') {
+        return;
+    }
+    $target = memory_get_usage(true) + 32 * 1024 * 1024;
+    if ($target > ini_size_to_bytes(ini_get('memory_limit'))) {
+        ini_set('memory_limit', (string)$target);
+    }
+}
+
+// Fatal のときの画面。権限のある人には PHP の標準の表示が詳細として出ているので、セーフモードのボタンだけ足す
+function manager_render_shutdown_fatal(): void
+{
+    try {
+        if (globalv('isRawSystemLogRequest') || !evo() || !evo()->isLoggedin()) {
+            return;
+        }
+        if (!headers_sent()) {
+            http_response_code(500);
+        }
+        echo manager_error_guide_applies() ? manager_error_guide_html() : manager_safe_mode_button_html();
+    } catch (Throwable $e) {
+        error_log('Failed to render fatal error guide: ' . $e->getMessage());
     }
 }
 
@@ -407,8 +445,6 @@ function manager_render_uncaught_error(Throwable $exception, bool $isRawSystemLo
     echo '</table>';
     echo '</div>';
 }
-
-register_shutdown_function('manager_log_shutdown_fatal');
 
 try {
 
