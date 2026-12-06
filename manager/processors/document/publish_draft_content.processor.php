@@ -49,7 +49,7 @@ if (postv('publishoption') === 'reserve' && $reserveDate !== '') {
     if (request_time() < $pub_date) {
         // 採用できない下書き（列の長さを超える古い下書きなど）は、予約も受け付けない（今すぐ採用と同じ警告で戻す）
         adoptableDraft($docid, $draft);
-        setStandBy($docid, $pub_date);
+        evo()->revision->reserve($docid, $pub_date);
         evo()->setCacheRefreshTime($pub_date);
     } else {
         publishDraft($docid);
@@ -62,19 +62,6 @@ evo()->clearCache();
 $header = sprintf('Location: index.php?a=3&id=%s&refresh=tree', $docid);
 header($header);
 
-
-function setStandBy($docid, $pub_date)
-{
-    db()->update(
-        [
-            'pub_date' => $pub_date,
-            'status' => 'standby'
-        ],
-        '[+prefix+]site_revision',
-        sprintf("elmid='%s'", $docid)
-    );
-    return 'set_standby';
-}
 
 /**
  * 下書きを採用する値（中身の項目と TV）に整える（DocAPI::draftForAdoption()）。

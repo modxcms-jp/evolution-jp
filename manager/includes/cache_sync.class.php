@@ -16,6 +16,7 @@ class synccache
 
     private $current_time;
     private $session_name = '';
+    private $purgeFailures = [];
     private $previous_refresh_time = null;
 
     // 前の反映の時刻として使う、いちばん古い時刻。これより前の予約の日時は無いので、時刻の来た予約をすべて数える
@@ -116,6 +117,15 @@ class synccache
         }
         $this->publishBasicConfig();
 
+        // 消せなかったファイルは、消去 1 回につき 1 件だけログに残す（消去は止めない）
+        if ($this->purgeFailures) {
+            evo()->logEvent(0, 2, 'Some cache files could not be deleted.', 'Cache clear', [
+                'count' => count($this->purgeFailures),
+                'paths' => array_slice($this->purgeFailures, 0, 5),
+            ]);
+            $this->purgeFailures = [];
+        }
+
         evo()->purgeDBCache();
 
         if (!isset($result) || $this->showReport != true) {
@@ -159,12 +169,16 @@ class synccache
             if (is_dir($file_path)) {
                 $rs = Filesystem::deleteTree($file_path, $failures);
             } elseif (is_file($file_path)) {
-                $rs = unlink($file_path);
+                $rs = Filesystem::unlinkIfExists($file_path, $reason);
+                if (!$rs) {
+                    $failures[$file_path] = $reason;
+                }
             }
             if ($rs) {
                 $deletedfiles[] = $name;
             }
         }
+        $this->purgeFailures = array_merge($this->purgeFailures, array_keys($failures));
         return [$filesincache, count($deletedfiles), $deletedfiles];
     }
 

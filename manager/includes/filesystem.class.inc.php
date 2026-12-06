@@ -32,6 +32,31 @@ class Filesystem
     }
 
     /**
+     * ファイルを消す。消そうとしたときに、ほかの要求が先に消していた（もう無い）なら、目的の状態なので true。
+     * まだあるのに消せなかったとき（権限・ロックなど）だけ false を返し、警告の文を $reason に入れる（警告は外へ出さない）。
+     * 呼び出し側が失敗を集めてログに残す。キャッシュの消去が並行の要求とぶつかっても止まらないための処理
+     */
+    public static function unlinkIfExists($path, &$reason = null)
+    {
+        $reason = '';
+        if (!file_exists($path) && !is_link($path)) {
+            return true;
+        }
+        if (self::attempt(function () use ($path) {
+            return unlink($path);
+        }, $reason)) {
+            $reason = '';
+            return true;
+        }
+        clearstatcache(true, $path);
+        if (!file_exists($path) && !is_link($path)) {
+            $reason = '';
+            return true;
+        }
+        return false;
+    }
+
+    /**
      * ディレクトリを中身ごと消す。最後まで消して、消せないものがあれば false を返し、
      * 失敗したパスを $failures に(パス => 理由 で)集める。
      *

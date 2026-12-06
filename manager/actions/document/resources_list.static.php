@@ -23,6 +23,7 @@ $canBatchPublish = manager()->can('document.publish');
 $canBatch = $canBatchMove || $canBatchDelete || $canBatchPublish;
 
 evo()->loadExtension('DocAPI');
+evo()->loadExtension('REVISION');
 evo()->updatePublishStatus();
 
 if (!$id) {
@@ -132,6 +133,8 @@ if (!$numRecords) {
         $f['has_access'] = sprintf('MAX(IF(%s, 1, 0))', $accessCond);
     }
     $f[] = 'rev.status';
+    // 予約の採用に失敗した下書きかどうか（ツリー manager/frames/nodes.php と同じ。status は素の列のまま）
+    $f[] = REVISION::failedSelectExpr('sc');
     $where = [];
     $where[] = "sc.parent='" . $id . "'";
     if ($accessCond !== '' && !config('tree_show_protected')) {
@@ -161,6 +164,9 @@ if (!$numRecords) {
     );
     $docs = [];
     while ($row = db()->getRow($rs)) {
+        if ($row['adopt_failed']) {
+            $row['status'] = 'failed';
+        }
         $docs[$row['id']] = $row;
     }
 
@@ -185,7 +191,7 @@ if (!$numRecords) {
         $menuState = [
             'data-published' => (int) $doc['published'],
             'data-deleted' => (int) $doc['deleted'],
-            'data-draft' => in_array($doc['status'], ['draft', 'standby'], true) ? 1 : 0,
+            'data-draft' => in_array($doc['status'], ['draft', 'standby', 'failed'], true) ? 1 : 0,
             'data-title' => $doc['pagetitle'],
             'data-preview-url' => evo()->makeUrl($docid, '', '', 'full'),
             'data-has-children' => in_array((int) $docid, (int) $doc['deleted'] ? $withAnyChildren : $withLiveChildren, true) ? 1 : 0,
@@ -484,6 +490,12 @@ function getStatusIcon($status)
             return sprintf($tpl, style('tree_draft'));
         case 'standby' :
             return sprintf($tpl, style('icons_date'));
+        case 'failed'  :
+            return sprintf(
+                '&nbsp;<img src="%s" title="%s">&nbsp;',
+                style('tree_draft_failed'),
+                hsc(lang('tree_draft_adopt_failed'))
+            );
         default        :
             return '';
     }

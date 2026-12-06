@@ -17,11 +17,14 @@
 - [x] (2026-12-06) M3: 最初の M3 から、生かす部分だけを積み直した（5fece5099・93feac420）。自己レビューの低 1 と #2082 の main 側を 9c79de440 で足した。記録用スクリプト（M2 の 188 手順にケース 13・14 を足した 231 手順）で main と突き合わせ、違いは #2082 による 5 手順だけ（PHP 8.4・7.4）
 - [x] (2026-12-06) M4: 下書きの中身を中身の項目だけにした（8ad17cd4f・871d9a01f・2dda1e9cf）。自己レビューの中 1（長い題名で差し戻した画面の管理操作ログが SQL のエラーになる）を be23980c5 で、低 1・2・3・6 を 259bb3c8f で直した。PHP 8.4・7.4 で検証し、通常の保存の 231 手順で main との違いは #2082・#2084 だけ
 - [x] (2026-12-06) M5: 下書きの画面から中身でない欄を外した（2ad62fa92・cc25f44c1）。下書きの画面は今の文書のテンプレートだけを使う（M4 の自己レビューの低 4）。PHP 8.4・7.4 で検証し、a=27・a=4・a=72 は main と同じ。自己レビューは高・中なし
-- [ ] M6: 予約の採用の失敗の状態（先に印を付けてから採用する・理由を予定の一覧と下書きの画面に出す・リソースツリーにアイコンを出す・予約し直しで消す）
-- [ ] M7: アップグレードの知らせ（中身以外の変更を持つ古い下書きをログに残すマイグレーション）と資料（`deprecations.md`・`method-index.md`・`drafts.md`）
-- [ ] M8: Docker（PHP 8.4・7.4）で Validation の表を通し、PR を作る
+- [x] (2026-12-06) M6: 予約の採用の失敗の状態を実装した（d29476558・aaaacb1ee・34e76a6e2）。検証で見つかった MySQL の ONLY_FULL_GROUP_BY でツリーが落ちる点を e9c322cb8、並行の要求でキャッシュの消去がぶつかる点を a93101047 で直した。自己レビューは高なし。中 1（まだあるのに消せないキャッシュのファイルがどこにも残らない）と低 2・5・6 を 6b15a5193 で直し、低 3・4（計画と実装のずれ）は c6ef5dfd7 で計画を合わせた。MySQL 5.7・8.0 と PHP 8.4 で、ツリー・子リソースの一覧・予定の一覧、消せないファイルのログ、SQL のエラーのあとの作り直し、壊れた行の予約し直し、管理画面側の要求、前の版の `_template.tpl`、並行 10 本（500 なし・二重採用なし）を確かめた。PHP 7.4 は `php -l` だけで、画面は M8 で確かめる
+- [x] (2026-12-06) M7: 中身以外の変更を持つ古い下書きをログに残すマイグレーション（821a56575）と資料（72b807a93。`drafts.md` を新設）。自己レビューは高なし。中 1（`permissions.md` に下書きが親を変える前提が残っていた）を 1f4d49eec、低 2〜6（無効な参照・予約の取り消しの記載・マイグレーションを 200 行ずつ読む・ログの読み方と文書ごとの状態・資料の細かい食い違い）を 93736b1dc で直した。PHP 7.4・8.4 で 255 行の下書きを 2 回流し、ログ 1 件・チェックサム不変・2 回目は流れない
+- [x] (2026-12-06) M8: Validation の表を PHP 8.4・7.4（M6 の行は MySQL 5.7 も）で全行 PASS。smoke 6/6（8.4・7.4・MySQL 5.7）、JS のエラー 0、`php -l` 21 ファイル、配布 zip は main より +8,146 バイト。PR を #2099（M3〜M5）と #2100（M6・M7）に分けて作った
 
 ## Surprises & Discoveries
+
+- 2026-12-06: M6 の最初の形（ツリーの `status` を式にし、`GROUP BY` に `rev.description` を足す）は、MySQL 8.0・5.7 の既定の `ONLY_FULL_GROUP_BY` でツリーが全部 500 になった（DISTINCT と ORDER BY の `sc.editedon`）。素の `rev.status` を残して別の列を足す形にした
+- 2026-12-06: 並行の要求で `clearCache()` のファイルを消す処理どうしがぶつかり（main からある）、予約の採用の途中で 500 になって、採用済みの文書の行が `interrupted` のまま残ることがあった。既に無いファイルは失敗にせず、予約の採用ではキャッシュを最後に 1 回だけ消すようにした
 
 - 2026-12-06: 予約の下書きの行のシリアライズが壊れていると、PHP 8.4 では `unserialize()` の通知が 500 に上がり、公開側の要求が毎回 500 になる（行が消えないので続く。7.4 では空として扱われ、行が消えた）。正常な保存ではできず、DB を手で触ったときくらいだが、起きると公開側の全部に響くので、M6 の失敗の理由に `unreadable` を足して扱う
 - 2026-12-06: 長い題名で差し戻した画面（a=27・a=131）は、管理操作ログの項目名に題名を入れて、厳格な SQL モードで SQL のエラーになっていた（main では 500 の画面の続きで出ていたので目立たなかった）。`logHandler::writeToLog()` で列の長さに切り詰めた（be23980c5。1.3.x 向けの #2095 にも同じ直しを入れた）
@@ -87,11 +90,11 @@ Claude の決定（2026-12-06。新しい仕様の中の作り）:
 - 2026-12-06（Claude）: 理由は文でなくコードで持つ（`interrupted`・`too_long`）。公開側の要求で書くので、文にすると閲覧者の言語で決まってしまう。出すときに言語ファイルの文にする
 - 2026-12-06（Claude）: 予約の採用は、先に行を失敗の状態（理由は `interrupted`＝途中で止まった）にしてから採用し、成功したら行を消す。1 文の `UPDATE … WHERE internalKey=… AND status='standby'` で切り替え、変わった行が 1 でなければ、ほかの要求が先に取ったものとして飛ばす。SQL のエラーで要求が `exit` しても、行はもう予約でないので次の要求は試さず、理由が残る。この切り替えが、同時に来た 2 つの要求が同じ下書きを 2 回採用するのを防ぐロックにもなるので、「予約の採用にロックが無い」はこの計画で一緒に直す（別々に作ると、同じ行の状態の切り替えを 2 度設計することになる）
 - 2026-12-06（Claude）: 失敗の状態を消すのは、予約し直したとき（`description` を空にする）と、今すぐ採用・下書きの削除で行が消えるとき。下書きを保存し直しただけでは消さない。予定していた更新がまだ行われていないことを、予約し直すか採用か削除で片付くまで見せ続けるため
-- 2026-12-06（Claude）: 失敗を出す場所は、予定の一覧・下書きの画面・システムログの 3 つにする。ツリーのアイコンやダッシュボードは変えない（本人の決定の範囲。足すなら別の Issue） → 同じ日の本人の決定で、リソースツリーにも出すことになった。ダッシュボードと子リソースの一覧（`resources_list.static.php`）は変えないまま（別の Issue の候補）
+- 2026-12-06（Claude）: 失敗を出す場所は、予定の一覧・下書きの画面・システムログの 3 つにする。ツリーのアイコンやダッシュボードは変えない（本人の決定の範囲。足すなら別の Issue） → 同じ日の本人の決定で、リソースツリーにも出すことになった。ダッシュボードは変えないまま（別の Issue の候補）。子リソースの一覧（`resources_list.static.php`）は、ツリーと同じ見方をすると書かれているので、M6 でツリーとそろえる（2026-12-06、Claude）
 - 2026-12-06（Claude）: 予約の時刻に文書がごみ箱にあっても、採用する（今と同じ）。中身だけの更新はごみ箱の文書に害が無く、文書の公開の予約（`pub_date`）もごみ箱かどうかを見ずに反映している。失敗にすると、復元のあとに予約し直す手間が増える。代替案: 失敗にして理由「ごみ箱にある」を出す → 同じ日の本人の決定で、代替案（失敗にする）になった
 - 2026-12-06（Claude）: ごみ箱の文書を失敗にするのは、予約の採用だけにする。確かめる場所は `updateDraft()`（予約の採用の入口）で、`draftForAdoption()` には入れない。今すぐ採用と予約の受け付け（a=129）は、今までどおりごみ箱の文書でも通す（通常の保存も、ごみ箱の文書を保存できる。`save_resource.processor.php` と `ManagerAPI::documentEditorDenial()` に `deleted` の確かめが無い）。予約を受け付けたあと、時刻までに復元すれば採用される
 - 2026-12-06（Claude）: リンク属性の欄は、下書きの画面では「一般」のタブの「メニュー」のまとまり（メニューの名前の下）に出す。`tab_general.tpl` に `[+fieldLink_attributes+]` を 1 つ足し、`collect_tab_general_ph()` が下書きの画面のときだけ `fieldLink_attributes()` を入れる（通常の編集画面では空文字で、今までどおり「設定」のタブに出る）。出す条件は今と同じ（種類によらずいつも出す）。代替案: 下書きの画面にも「設定」のタブを出し、リンク属性以外の 12 の欄を空にする → 見出しだけの空のまとまり（公開設定・種類）が残り、欄が 1 つだけのタブになるので採らない
-- 2026-12-06（Claude）: リソースツリーの失敗のアイコンは、既存の Silk の画像 `manager/media/style/common/images/icons/error.png` を使い、新しい画像は足さない（`style.defaults.php` に `tree_draft_failed` のキーを足す）。ツリーの問い合わせは、列の位置を変えないよう、`rev.status AS status` の式だけを「失敗の行なら `failed`、ほかは `rev.status`」に変える（行を列の順番で受けているため）
+- 2026-12-06（Claude）: リソースツリーの失敗のアイコンは、既存の Silk の画像 `manager/media/style/common/images/icons/error.png` を使い、新しい画像は足さない（`style.defaults.php` に `tree_draft_failed` のキーを足す）。ツリーの問い合わせは、`rev.status AS status` を main のまま素の列で残し、失敗かどうかを別の列（`REVISION::failedSelectExpr()` の `EXISTS(…) AS adopt_failed`）で足す。`GROUP BY` は main の `sc.id,rev.status` のまま。列の順番で受けているのは `nodes.php` の 1 か所だけで、`status` の直後の列を受ける（M6 の検証で、`status` を式に変える形や `GROUP BY` に `rev.description` を足す形は、MySQL の ONLY_FULL_GROUP_BY で DISTINCT と ORDER BY の `sc.editedon` の判定に通らず、ツリーが 500 になった）
 - 2026-12-06（Claude）: 予約の時刻に文書の行が無いとき（外から消されたとき）は、予約の行を消してシステムログに残す（完全な削除とマイグレーション `20261201_180000` が孤立した行を消すのと同じ扱い）。どの画面からも開けない行を失敗の状態で残しても、理由を出す場所が無い
 - 2026-12-06（Claude）: 採用するとき、下書きの TV が今の文書のテンプレートに無ければ、その値は捨てる（失敗にしない）。種類が変わっていれば、今の種類で整える。下書きを作ったあとの文書の変更は巻き戻さない、という本人の決定に合わせる
 - 2026-12-06（Claude）: 下書きが無いのに採用の処理（a=129）が呼ばれたときは、文書を更新せず、イベントも出さずに文書の画面へ戻す。main は `published` だけを渡して `update()` を呼ぶので、`editedon` と `publishedon` が今の時刻になり、`OnDocPublished` が出ていた
@@ -105,10 +108,10 @@ Claude の決定（2026-12-06。新しい仕様の中の作り）:
 
 要確認（実装のときに Docker で確かめる前提）:
 
-- 要確認: `db()->update()` のあとの `db()->getAffectedRows()` が、変わった行の数を返すこと（M6 の切り替えの判定に使う）
+- 確認済み（M6）: `db()->update()` のあとの `db()->getAffectedRows()` は、変わった行の数を返す（MariaDB 11・MySQL 8.0。`claimForAdoption()` の 2 回目は false）
 - 要確認: 公開側の要求で `lang()` が言語ファイルを読めること（`draftFieldsForSave()` の空の題名。main の `fieldsForUpdate()` も公開側で `lang('untitled_resource')` を呼んでいる）
 - 要確認: `save_resource.processor.php` が `normalizeForSave()` の理由を `code` ごとにどう戻しているか（`too_long` を `invalid_date` と同じ戻り方にする）
-- 要確認: リソースツリーの問い合わせ（`nodes.php`）の `GROUP BY` に `rev.description` を足した形が、MySQL 5.7・MariaDB の `ONLY_FULL_GROUP_BY` で通り、行が増えないこと（下書きの行は文書ごとに 1 つ。一意のキーが `element`・`elmid`・`version`）
+- 確認済み（M6）: リソースツリーの問い合わせの `GROUP BY` に `rev.description` を足す形は、MySQL の `ONLY_FULL_GROUP_BY` で通らなかった（上の Decision Log の別の列の形にした）。MariaDB は `ONLY_FULL_GROUP_BY` を足すと main でもツリーが落ちる（主キーからの関数従属を見ない）ので、この計画の対象外
 - 要確認: テーマごとの `style.php` が `style.defaults.php` のキーを上書きする作りで、`tree_draft_failed` を既定に足すだけで全テーマに出ること（`assets/docs/theme-variables.md`）
 - 確認済み（M5）: `getPreviewObject()` で、フォームに無い `pub_date`・`unpub_date`・`publishedon` を埋めないようにしたので、通常の編集画面からのプレビューの `[*publishedon*]` が、0 で上書きされた 1970 年のような値ではなく文書の値になる。公開の権限の無い利用者の `pub_date`（disabled で送られない）も同じく文書の値になる（改善。PR の本文に書く）
 
@@ -174,7 +177,7 @@ Claude の決定（2026-12-06。新しい仕様の中の作り）:
 | 読む所 | 見る値 | 失敗の行の見え方 | 直すか |
 | --- | --- | --- | --- |
 | リソースツリー（`manager/frames/nodes.php` の 110・122・200・273 行付近） | `draft`・`standby` | 失敗のアイコン（下書きの鉛筆・予約の時計と別のもの）。右クリックのメニューは下書きあり | 直す（M6。問い合わせで失敗の行を `failed` として返し、アイコンを出し分ける） |
-| 子リソースの一覧（`manager/actions/document/resources_list.static.php` の 156・188・485 行付近） | `draft`・`pending`・`standby` | 下書きのアイコン（予約の時計でない）。行のメニューは下書きあり | 直さない（失敗のアイコンは出ない。別の Issue の候補） |
+| 子リソースの一覧（`manager/actions/document/resources_list.static.php` の 156・188・485 行付近） | `draft`・`pending`・`standby` | 下書きのアイコン（予約の時計でない）。行のメニューは下書きあり | ツリーと同じく失敗のアイコンを出す（M6。`getStatusIcon()` に「下書きの有無はツリーと同じ見方」とあるので、ツリーとそろえる） |
 | 編集画面のボタン（`mutate_content/action_buttons.php`。`REVISION::_setStatus()` の `hasDraft`・`hasStandby`） | `draft`・`standby` | 「下書きを開く」「下書きを削除」と、保存の選択肢の「下書きを採用」が出る。「下書採用日時を再指定」（予約中だけ）は出ない | 直さない |
 | 予定の一覧（`site_schedule.static.php` の 130 行付近） | `standby` で `pub_date` が 0 より大きい | 予約の一覧からは消える | 「採用できなかった予約」の一覧を足す（M6） |
 | 予約の対象（`EvoPublishSchedule::draftWhere()`。`updateDraft()` と、次に反映する時刻を求める `manager/includes/cache_sync.class.php` が使う） | `standby` | 対象から外れる（試さない。次に反映する時刻にも数えない） | 直さない |
@@ -238,7 +241,7 @@ Claude の決定（2026-12-06。新しい仕様の中の作り）:
 
 DocumentParser への影響: `executeParser()` の始めの `updatePublishStatus()` → `updateDraft()` の中身が変わる（`updatePublishStatus()` 自体は変えない）。`prepareResponse()` では、プレビュー（`getDocumentObject()` が `?revision=` で `REVISION::getDraft()` を読む所と、`getPreviewObject()`）の値が、中身の項目だけになる。`parseDocumentSource()`・`postProcess()` には触れない。
 
-キャッシュへの影響: 採用は今と同じく `DocAPI::update()` の `clearCache()` で全体を消す。失敗の状態への切り替えは `site_revision` の行だけを変え、キャッシュは消さない。失敗の行は予約の対象から外れるので、`cache_sync.class.php` の次に反映する時刻（`getCacheRefreshTime()`）に数えられず、失敗した予約のために反映を繰り返すことは無い。
+キャッシュへの影響: 今すぐ採用は今と同じく `DocAPI::update()` の `clearCache()` で全体を消す。予約の採用は、行ごとには消さず（`updateFromDraft(…, $clearCache = false)`）、`updatePublishStatus()` の最後に 1 回だけ消す（並行の要求でキャッシュのファイルを消す処理どうしがぶつかり、採用の途中で 500 になって行が `interrupted` のまま残ったため。消そうとしたファイルが既に無いのは失敗にしない `Filesystem::unlinkIfExists()`）。失敗の状態への切り替えは `site_revision` の行だけを変え、キャッシュは消さない。失敗の行は予約の対象から外れるので、`cache_sync.class.php` の次に反映する時刻（`getCacheRefreshTime()`）に数えられず、失敗した予約のために反映を繰り返すことは無い。
 
 ## Concrete Steps
 
@@ -310,13 +313,13 @@ DocumentParser への影響: `executeParser()` の始めの `updatePublishStatus
   - 予約する（文書の ID と日時を受け、`status='standby'`・`pub_date`＝日時・`description=''` にする。`publish_draft_content.processor.php` の関数 `setStandBy()` を置き換える）
   - 採用のために取る（`internalKey` を受け、`status='standby'` の行だけを `status='draft'`・`description='adopt_failed:interrupted'` にする 1 文の UPDATE。`db()->getAffectedRows()` が 1 なら真）
   - 失敗の理由を書く（`internalKey`・コード・詳細を受け、`description` を `adopt_failed:<コード>` か `adopt_failed:<コード>:<詳細>` にする。値は `db()->escape()` を通す）
-  - 失敗の行の条件（`status='draft' AND element='resource' AND description LIKE 'adopt_failed:%'`。表の別名を受ける）
+  - 失敗の行の条件（`status='draft' AND element='resource' AND LEFT(description, 13) = 'adopt_failed:'`。LIKE の `_` を避ける。表の別名を受ける）
   - 行から失敗の理由を読む（`description` を分けて `['code' => …, 'detail' => …]` を返す。失敗でなければ `[]`）と、理由を出す文にする（言語ファイルのキーで作る。知らないコードは `interrupted` と同じ文）
   - 理由のコードは `too_long`（詳細は項目名）・`deleted`（文書がごみ箱にある）・`interrupted`（途中で止まった）・`unreadable`（下書きの行を読めない。シリアライズが壊れている）の 4 つ。`REVISION::getDraft()` の `unserialize()` は `['allowed_classes' => false]` を付け、失敗（`false`）を例外や通知にせず呼ぶ側へ返せる形にする。予約の採用は `unreadable` で失敗の印を付け、行は消さない
 - 編集対象 `manager/includes/traits/document.parser.subparser.trait.php` の `updateDraft()`: 行ごとに、(1) 採用のために取る。偽なら飛ばす (2) 文書の `deleted` を読む（`db()->getValue(db()->select('deleted', '[+prefix+]site_content', where('id', '=', (int)$row['elmid'])))`）。1 なら失敗の理由 `deleted` を書いて `logEvent()`（レベル 2）して次の行へ。行が無いときは次の `doc_missing` に任せる (3) `draftForAdoption()`。理由が `doc_missing` なら行を消して `logEvent()`（レベル 2。文書の ID と行の `internalKey`）、ほかの理由なら失敗の理由を書いて `logEvent()`（レベル 3）して次の行へ (4) `updateFromDraft()`。偽が返ったら、失敗のまま（`interrupted`）にして `logEvent()`（レベル 3） (5) 成功したら行を `internalKey` で消し、文書の ID を返り値に足す。ログは `evo()->logEvent()` のコンテキスト配列の形にする
 - 編集対象 `manager/processors/document/publish_draft_content.processor.php`: `setStandBy()` の関数を消し、`REVISION` の予約するメソッドを呼ぶ
 - 編集対象 `manager/actions/report/site_schedule.static.php`: 予約の一覧の下に、失敗の行の一覧を足す（行があるときだけ見出しごと出す）。既存の 3 つの一覧と同じ `DataTable` で、列は ID・リソース（下書きの画面 a=131 へのリンク）・予約していた日時（`rv.pub_date`）・理由。絞り込みは既存の `$accessAnd` と、`REVISION` の失敗の行の条件
-- 編集対象 `manager/frames/nodes.php`: `evo()->loadExtension('REVISION')` で読み込み、110 行付近の `rev.status AS status` を、`REVISION` の失敗の行の条件（別名 `rev`）を使った `IF(<条件>, 'failed', rev.status) AS status` にする（列の数と順番は変えない。行を `[$id, …, $hasDraft, …]` の順番で受けているため）。2 か所の `GROUP BY sc.id,rev.status`（123・273 行付近）に `rev.description` を足す。200 行付近のアイコンの出し分けに `$hasDraft === 'failed'` の枝を足し、`style('tree_draft_failed')` の画像に `title`（言語ファイルの文。`hsc()` で出す）を付けて出す。`$ph['hasdraft']` は `!empty($hasDraft)` のままで、下書きありになる
+- 編集対象 `manager/frames/nodes.php`: `evo()->loadExtension('REVISION')` で読み込み、110 行付近の `rev.status AS status` を、`REVISION` の失敗の行の条件（別名 `rev`）を使った別の列 `REVISION::failedSelectExpr('sc')`（`adopt_failed`）を `status` の直後に足し、受ける配列にも足す（`status` は素の列のまま、`GROUP BY` は main のまま。Decision Log を参照）。200 行付近のアイコンの出し分けに `$hasDraft === 'failed'` の枝を足し、`style('tree_draft_failed')` の画像に `title`（言語ファイルの文。`hsc()` で出す）を付けて出す。`$ph['hasdraft']` は `!empty($hasDraft)` のままで、下書きありになる
 - 編集対象 `manager/media/style/common/style.defaults.php`: `$_style['tree_draft_failed'] = $icon_path . 'error.png';` を足す（`icons_date` などと同じ並び。画像は既にある）
 - 編集対象 `manager/actions/document/mutate_draft.dynamic.php`: 開いた下書きの行が失敗の状態なら、タブの上に理由を出す（予約していた日時・理由の文・「直してから、採用の日時を指定し直してください」）。行の値は、既に読んでいる `evo()->revisionObject`（`getRevisionObject()` が `description`・`pub_date` を含む行の列を返す）から取る。見た目は `manager/media/style/common/theme-base.css` の既存のクラス（`.warning` など）を使い、新しい部品は作らない（`assets/docs/manager-components.md`）。あとで `parseText()` を通るので、値は `hsc_for_tpl()` で出す
 - 編集対象 言語ファイル（`manager/includes/lang/english.inc.php`・`japanese-utf8.inc.php`。ほかの言語ファイルの扱いと表記は `assets/docs/ui-wording.md` に従う）: 失敗の一覧の見出し、列の見出し（予約していた日時・理由）、下書きの画面の文、理由の文（`too_long`: 「%s」が長すぎます（%d 文字まで）／`deleted`: 文書がごみ箱にあるため、採用しませんでした。復元してから、採用の日時を指定し直してください／`interrupted`: 採用の処理が途中で止まりました。システムログを確かめてください。文書の一部だけが更新されていることがあります）、リソースツリーのアイコンの `title`（予約の採用に失敗した下書き）、長さの警告の文（M4 で足したものがあれば共用）
@@ -327,7 +330,7 @@ DocumentParser への影響: `executeParser()` の始めの `updatePublishStatus
 ### M7: アップグレードの知らせと資料
 
 - 編集対象: `manager/includes/migrations/` に、時刻つきの名前（`assets/docs/migrations.md` の決まり）のマイグレーションを足す。`site_revision` の `element='resource'`・`version=0` の行の `content` を `unserialize()` し、`alias`・`parent`・`template`・`menuindex`・`pub_date`・`unpub_date`・`type`・`contentType`・`content_dispo`・`isfolder`・`richtext`・`searchable`・`cacheable`・`hidemenu` のうち、キーがあって今の文書の値と違うもの（整数の列は整数にして比べる）を集め、1 件でもあれば `$m->log()` で文書の ID と項目名の一覧を残す。行も文書も書き換えない。表が無ければ何もしない。書き方は `20261201_180000_remove_orphan_resource_drafts.php` にそろえる
-- 編集対象 `assets/docs/deprecations.md` の「1.4 で消した・変えたもの」: 項「下書きで変えられる項目」を足す。書くこと: 下書きで変えられるのは題名・長い題名・説明・要約・本文・メニューの名前・リンク属性・TV だけになったこと。下書きの画面では、リンク属性の欄が「一般」のタブに出ること。エイリアス・親・テンプレート・メニューの並び順・公開日などは通常の保存で変えること。1.3 以前に保存した下書きを採用すると、中身の項目だけが反映されること（予約の下書きも同じ）。採用しても `publishedon` が変わらなくなったこと（新着の一覧で先頭に来ない）。下書きの画面に「設定」と「アクセス権」のタブが無くなったこと（`OnDocFormRender` でこれらのタブに欄を足すプラグインは、下書きの画面では足す先が無い）。`custom_tpl_dir` に前の版の `tab_general.tpl` を置いたサイトでは、下書きの画面にリンク属性の欄が出ない（`[+fieldLink_attributes+]` を足す。値は消えない）。下書きの画面で、ManagerManager の規則が外した欄に当たっても何も起きないこと（`mm_requireFields` は画面に無い欄を確かめない。これは通常の編集画面でも同じで、公開の権限の無い利用者に出ない `unpub_date` や今のテンプレートに無い TV を必須にした規則で、名前の空のダイアログで保存が止まっていたのが止まらなくなる、`mm_moveFieldsToTab` で「設定」のタブへ移す規則は下書きの画面では元の位置のまま）。予約の採用が失敗したときの扱い（ごみ箱の文書の予約は採用されず、失敗になること、リソースツリーにアイコンが出ることを含む）。`REVISION::getDraft()` が中身の項目だけを返すこと。`DocAPI::draftForAdoption()` の引数と理由の形が変わったこと
+- 編集対象 `assets/docs/deprecations.md` の「1.4 で消した・変えたもの」: 項「下書きで変えられる項目」を足す。書くこと: 下書きで変えられるのは題名・長い題名・説明・要約・本文・メニューの名前・リンク属性・TV だけになったこと。下書きの画面では、リンク属性の欄が「一般」のタブに出ること。エイリアス・親・テンプレート・メニューの並び順・公開日などは通常の保存で変えること。1.3 以前に保存した下書きを採用すると、中身の項目だけが反映されること（予約の下書きも同じ）。採用しても `publishedon` が変わらなくなったこと（新着の一覧で先頭に来ない）。下書きの画面に「設定」と「アクセス権」のタブが無くなったこと（`OnDocFormRender` でこれらのタブに欄を足すプラグインは、下書きの画面では足す先が無い）。`custom_tpl_dir` に前の版の `tab_general.tpl` を置いたサイトでは、下書きの画面にリンク属性の欄が出ない（`[+fieldLink_attributes+]` を足す。値は消えない）。下書きの画面で、ManagerManager の規則が外した欄に当たっても何も起きないこと（`mm_requireFields` は画面に無い欄を確かめない。これは通常の編集画面でも同じで、公開の権限の無い利用者に出ない `unpub_date` や今のテンプレートに無い TV を必須にした規則で、名前の空のダイアログで保存が止まっていたのが止まらなくなる、`mm_moveFieldsToTab` で「設定」のタブへ移す規則は下書きの画面では元の位置のまま）。予約の採用が失敗したときの扱い（ごみ箱の文書の予約は採用されず、失敗になること、リソースツリーにアイコンが出ることを含む）。`REVISION::getDraft()` が中身の項目だけを返すこと。`DocAPI::update()`・`updateFromDraft()` の末尾の `$clearCache`。`custom_tpl_dir` に前の版の `_template.tpl` を置いたサイトでは、下書きの画面に採用の失敗の知らせが出ない（`[+draftAdoptFailedNotice+]` を足す）。既知の制限: 予約の採用で、先に採用した行のあとで SQL のエラーで止まる行があると、先の分の `OnDocPublished` が出ず、並行の要求が重なると先に採用した文書のページのキャッシュが次の消去まで古いことがある。`DocAPI::draftForAdoption()` の引数と理由の形が変わったこと
 - 編集対象 `assets/docs/method-index.md`: 「保存する値を整える」に、`draftFieldsForSave()`・`draftForAdoption()`・`updateFromDraft()`・長さの確かめのメソッドと、`REVISION` の状態のメソッドを載せる。M3 で足した `referenceContentForSave()`（ウェブリンクの本文を保存の形にする）・`shouldConvertDataUri()`（本文の Data URI をファイルにするか）も 1 行で載せる（同じ判定をもう一度書かせないため）
 - 編集対象 `assets/docs/drafts.md`（新規）と `AGENTS.md` のドキュメントマップ: 下書きが持つ項目（`REVISION::DRAFT_FIELDS`）、行の状態（`draft`・`standby`・失敗）と切り替えるメソッド、採用の流れ（今すぐ・予約）、失敗の理由のコード、古い形の下書きの読み方を書く
 - 実行: `/doc-audit` で変えた資料を確かめる。マイグレーションのひな形は `docker compose exec app php evo.php make:migration <名前>` で作る。古い形の下書き（M4 の検証用のスクリプト）がある DB で `docker compose exec app php evo.php migrate` を 2 回行う
@@ -377,7 +380,7 @@ DocumentParser への影響: `executeParser()` の始めの `updatePublishStatus
 ## Artifacts and Notes
 
 - Issue: #1844（4。1・2・3・5 は #2003・#2004・#2008・#2010 で扱った）、#2082（M3。エイリアスの重複の確かめの順）、#2084（M4。長さの確かめ。通常の保存も同じメソッドで確かめる）。どれも `ex_docapi.php` の同じ整形を触るので、別の PR にせずこの PR で閉じる（1.3.x 向けは #2096・#2095）
-- ブランチ: `fix/1844-draft-save-normalization`（Issue に紐づけたもの。M3〜M7 の PR に使う）。M2 は `refactor/1844-m2-docapi-normalize`（PR #2081。マージ済み）。最初の M3 の退避は `backup/1844-m3-first-attempt`（ローカルだけ）
+- ブランチ: 差分が計画を除いて約 1,170 行になったので（Decision Log の 800 行の目安）、PR を 2 本に分けた。M3〜M5 は `fix/1844-draft-content-only`（Issue に紐づけない。main 宛て。544fcdea4 に 1f4d49eec を cherry-pick）、M6・M7 は `fix/1844-draft-save-normalization`（Issue に紐づけたもの。1 本目のブランチ宛て。PR は #2099（1 本目）と #2100（2 本目。#2099 のマージ後に base を main に切り替える）。紐づいたブランチはマージで Issue を閉じるので、最後の PR に使う）。M2 は `refactor/1844-m2-docapi-normalize`（PR #2081。マージ済み）。最初の M3 の退避は `backup/1844-m3-first-attempt`（ローカルだけ）
 - 想定のコミット: Concrete Steps の各段の「コミット案」。順は、計画（このファイル）→ M3 の 2 つ → M4 の 3 つ → M5 の 2 つ → M6 の 2 つ → M7 の 2 つ
 - 1.3.x への持ち込み（#2085）: 1.3.x は保守ブランチで、仕様の変更は持っていかない（`assets/docs/release-process.md` の「1.3 系へ持っていく範囲」）。下書きを中身だけにすること・画面から欄を外すこと・失敗の状態は、1.3.x へ持っていかない。1.3.x の下書きは全項目のままなので、#2085 の 4 点（採用でのエイリアスの重複、親のフォルダーの状態、整数の列、予約の権限）は、1.3.x だけの修正として要る。main はこの 4 点のうち前の 3 つを、直すのでなく、下書きが項目を持たないことで無くすので、main の PR を cherry-pick する形にはならない（予約の権限の 6 行だけが main と同じ）。元にするのは、退避した最初の M3 の実装（`draftForAdoption()` のエイリアスの重複と整数の列の整形、`updateFromDraft()` の親の `isfolder`）。#2085 の本文の「main では #1844 で、下書きの保存と採用を DocAPI の整形に通して直した」「決まりは main と同じにする」は、新しい仕様と合わなくなったので、Issue に経緯をコメントで残す（メインのセッションが行う）。直し方が main と大きく違う持ち込みは本人に返す決まりで、本人の決定（2026-12-06）は「1.3 だけの直しで進める」。1.3 の作り（全項目の下書き）のまま 4 点を直し、main と直し方が違うこと（main は下書きを中身だけにして、4 点のうち 3 点を無くした）を #2085 に書く。この計画の作り直しを待たずに進められる（1.3.1J は 2026-12-07）。#2085 はこの計画の `Issue:` に入れない（1.3.x 宛ての別の PR で閉じる）
 - 別の Issue にする候補（設計の見直しで見つかり、この計画では扱わないもの）:
@@ -387,7 +390,7 @@ DocumentParser への影響: `executeParser()` の始めの `updatePublishStatus
   - 通常の編集画面の `donthit` の hidden の値（`fieldDonthit()` の `!doc('donthit') ? 1 : 0`）が、保存のたびに反転する
   - 通常の保存の癖（Surprises の M2 の項。末尾 `/` のエイリアスの重複、`bar.html` の suffix を外す順、URL 型の TV の接頭辞だけの値）
   - `site_schedule.static.php`・`publish_draft.dynamic.php`・`action_buttons.php`・`unpublish_draft_content.processor.php` の、言語ファイルを通していない日本語の文
-  - 失敗した予約を、ダッシュボードと子リソースの一覧（`resources_list.static.php` の `getStatusIcon()`。「下書きの有無はツリーと同じ見方」というコメントがある）でも知らせるか（リソースツリーは、この計画の M6 で出す）
+  - 失敗した予約を、ダッシュボードでも知らせるか（リソースツリーと子リソースの一覧は、この計画の M6 で出す）
   - 予定の一覧の「プレビュー」のリンク（`?revision=0`）は、`getDocumentObject()` が `get_strvar('revision')` を真偽で見ているので、値が `0` だと下書きのプレビューにならない見込み（コードを読んだだけで、動かして確かめていない）
 - この計画に取り込んだもの（別の Issue の候補だったが、一緒に直すほうが筋がよいもの）: 予約の採用にロックが無い（失敗の状態への切り替えがそのままロックになる。M6）、`DocumentAPI` の下書きの読み込みが TV を接頭辞で上書きする（下書きを読む所を `getDraft()` の 1 つにする直しで消える。M4）
 - リリースの告知に書くこと（1.4 のリリースノート。`deprecations.md` の項と同じ内容）: 下書きで変えられる項目が中身だけになったこと、予約の採用が失敗したときに理由が出るようになったこと
@@ -395,8 +398,8 @@ DocumentParser への影響: `executeParser()` の始めの `updatePublishStatus
 ## Interfaces and Dependencies
 
 - `REVISION`（`evo()->revision`）: `DRAFT_FIELDS` を足す。`getDraft($elmid)` は、中身の項目と `tv<数字>` だけを返す（前は 22 項目。`getDraft()` の `alias`・`template` などを読む外部のコードは、値を得られなくなる）。状態のメソッド（予約する・採用のために取る・失敗の理由を書く・失敗の行の条件・理由を読む）を足す。`save()`・`delete()`・`chStandbytoDraft()`・`getRevisionStatus()`・`getRevisionObject()` の引数は変えない
-- `DocAPI`（`evo()->doc`）: `draftFieldsForSave($doc, $fields)` と長さの確かめのメソッドを足す。`draftForAdoption($docid, $draft)` は、3 つ目の引数 `$canPublish` を消し、理由を文字列から配列（`[]` か `['code' => …, 'message' => …]`）に変える（#2003 で足した public のメソッド。`deprecations.md` に書く）。`updateFromDraft()` は引数を変えないが、書くのは中身の項目と TV だけになる。`normalizeForSave()` は理由に `too_long` が増える。`update()`・`initValue()` は main のまま。`aliasForSave()` は引数と返り値を変えず、重複を確かめる前に保存する形にそろえる（M3、#2082）
-- リソースツリー: `style.defaults.php` に `tree_draft_failed` のキーが増える。`nodes.php` の問い合わせの `status` の列は、失敗の行で `failed` を返す（`site_revision.status` の値そのものは `draft` のまま）
+- `DocAPI`（`evo()->doc`）: `draftFieldsForSave($doc, $fields)` と長さの確かめのメソッドを足す。`draftForAdoption($docid, $draft)` は、3 つ目の引数 `$canPublish` を消し、理由を文字列から配列（`[]` か `['code' => …, 'message' => …]`）に変える（#2003 で足した public のメソッド。`deprecations.md` に書く）。`updateFromDraft()` は書くのが中身の項目と TV だけになり、末尾に `$clearCache = true` が増える。`normalizeForSave()` は理由に `too_long` が増える。`update()` は末尾に `$clearCache = true` が増える（既定は今までどおり）。`initValue()` は main のまま。`aliasForSave()` は引数と返り値を変えず、重複を確かめる前に保存する形にそろえる（M3、#2082）
+- リソースツリー: `style.defaults.php` に `tree_draft_failed` のキーが増える。`nodes.php` と子リソースの一覧の問い合わせに、失敗の行かどうかの列 `adopt_failed` が増える（`site_revision.status` の値そのものは `draft` のまま）。`Filesystem::unlinkIfExists()` が増える
 - `site_revision` の表は変えない。`description` の列に `adopt_failed:` で始まる値を入れる（この接頭辞で始まらない値は、失敗として扱わない）。`status` の値は増やさない
 - イベント: 下書きの保存・採用で `OnBeforeDocFormSave`・`OnDocFormSave` は出さない（今と同じ）。採用の `OnDocPublished`（`type` は `draftManual`・`draftScheduled`）は今と同じ。失敗した予約では出ない。下書きの画面の `OnDocFormPrerender`・`OnDocFormRender`・`OnRichTextEditorInit` は今と同じ（画面に無い欄を JS で探すプラグインは、欄が無い場合を扱う必要がある）
 - ManagerManager: `mm_requirefields.js` だけを直す。ほかの部品は変えない
