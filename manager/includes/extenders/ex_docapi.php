@@ -645,6 +645,12 @@ class DocAPI
      * @param array $form_v
      * @param int $action 保存の画面の操作の番号（4: 新規、72: ウェブリンク、27: 更新）。呼び出し元が決める
      */
+    // 末尾が / のエイリアスはフォルダーを表す。その / を外した値を返す
+    public static function stripFolderSlash($alias)
+    {
+        return substr($alias, -1) === '/' ? trim($alias, '/') : $alias;
+    }
+
     public function setValue($form_v, $action = 0)
     {
         $form_v['alias'] = get_alias(
@@ -688,7 +694,7 @@ class DocAPI
         }
 
         if (substr($form_v['alias'], -1) === '/') {
-            $form_v['alias'] = trim($form_v['alias'], '/');
+            $form_v['alias'] = self::stripFolderSlash($form_v['alias']);
             $form_v['isfolder'] = 1;
             $form_v['alias'] = evo()->stripAlias($form_v['alias']);
         }

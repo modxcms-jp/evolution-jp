@@ -100,10 +100,7 @@ if (postedMode() === 'edit') {
     validated('*publishedon', checkPublishedon($db_v['publishedon']));
     validated('*publishedby', checkPublishedby($db_v));
     validated('*pub_date', checkPub_date($db_v));
-    $len = strlen(evo()->conf_var('friendly_url_suffix'));
-    if (substr(validated('alias'), -$len) === evo()->conf_var('friendly_url_suffix')) {
-        validated('*alias', substr(validated('alias'), 0, -$len));
-    }
+    validated('*alias', stripAliasSuffix(validated('alias')));
     // invoke OnBeforeDocFormSave event
     $param = [
         'mode' => 'upd',
@@ -291,12 +288,18 @@ function get_alias($id, $alias, $parent, $pagetitle)
 function aliasAsSaved($alias)
 {
     if (substr($alias, -1) === '/') {
-        $alias = evo()->stripAlias(trim($alias, '/'));
+        $alias = evo()->stripAlias(DocAPI::stripFolderSlash($alias));
     }
+    return stripAliasSuffix($alias);
+}
+
+// 更新では friendly_url_suffix を外して保存する
+function stripAliasSuffix($alias)
+{
     $suffix = (string)evo()->conf_var('friendly_url_suffix');
     $len = strlen($suffix);
     if (postedMode() === 'edit' && $len && substr($alias, -$len) === $suffix) {
-        $alias = substr($alias, 0, -$len);
+        return substr($alias, 0, -$len);
     }
     return $alias;
 }
