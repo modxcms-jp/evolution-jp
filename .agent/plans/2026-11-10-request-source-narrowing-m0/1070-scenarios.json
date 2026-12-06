@@ -17,9 +17,9 @@
   "body": {},
   "narrow": {
    "a": "any",
-   "id": "any"
+   "id": "get"
   },
-  "note": "a と id がクエリ。manager_log・active_users に a・id が残る"
+  "note": "a と id がクエリ。manager_log・active_users に a・id が残る。a は M2-01（any）、id は a=3 の画面（M3-13）が get。accesscontrol の id（M2-06）は any"
  },
  {
   "name": "m2-entry-id-body",
@@ -30,16 +30,17 @@
   ],
   "user": "admin",
   "method": "POST",
-  "query": {},
-  "body": {
-   "a": "3",
+  "query": {
    "id": "5"
+  },
+  "body": {
+   "a": "3"
   },
   "narrow": {
    "a": "any",
-   "id": "any"
+   "id": "get"
   },
-  "note": "hidden の a・id を本文で送る形"
+  "note": "a を本文、id をクエリで送る形（EvoCsrf.post やフォームの action のクエリと同じ。a=3 の画面は id をクエリで読む）"
  },
  {
   "name": "m2-shell-menu",

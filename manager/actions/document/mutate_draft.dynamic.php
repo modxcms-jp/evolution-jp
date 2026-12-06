@@ -13,37 +13,37 @@ evo()->loadExtension('DocAPI');
 
 $modx->doc->mode = 'draft';
 
-abort_if_document_form_denied(request_intvar('id'));
-if (request_intvar('id')) {
-    checkDocLock(request_intvar('id'));
+abort_if_document_form_denied(any_intvar('id'));
+if (any_intvar('id')) {
+    checkDocLock(any_intvar('id'));
 }
 
 global $default_template; // For plugins (ManagerManager etc...)
 $default_template = getDefaultTemplate();
 
 global $docObject;
-if (request_intvar('id')) {
-    $docObject = db_value(request_intvar('id'));
+if (any_intvar('id')) {
+    $docObject = db_value(any_intvar('id'));
 } else {
-    $docObject = default_value(request_intvar('pid'), request_intvar('newtemplate'));
+    $docObject = default_value(any_intvar('pid'), any_intvar('newtemplate'));
 }
 
 evo()->loadExtension('REVISION');
-if (request_intvar('id') && config('enable_draft')) {
+if (any_intvar('id') && config('enable_draft')) {
     $modx->revisionObject = evo()->revision->getRevisionObject(
-        request_intvar('id'),
+        any_intvar('id'),
         'resource'
     );
 } else {
     $modx->revisionObject = [];
 }
 
-$tmplVars = getTmplvars(request_intvar('id'), doc('template'));
+$tmplVars = getTmplvars(any_intvar('id'), doc('template'));
 $docObject += $tmplVars;
-if (manager()->action == 131 && request_intvar('id')) {
+if (manager()->action == 131 && any_intvar('id')) {
     $docObject = mergeDraft(
         $docObject,
-        evo()->revision->getDraft(request_intvar('id'))
+        evo()->revision->getDraft(any_intvar('id'))
     );
     foreach ($tmplVars as $k => $v) {
         $tmplVars[$k] = $docObject[$k];
@@ -58,7 +58,7 @@ $modx->documentObject = &$docObject;
 
 $modx->event->vars['documentObject'] = &$docObject;
 // invoke OnDocFormPrerender event
-$tmp = ['id' => request_intvar('id')];
+$tmp = ['id' => any_intvar('id')];
 $OnDocFormPrerender = evo()->invokeEvent('OnDocFormPrerender', $tmp);
 $modx->event->vars = [];
 
@@ -72,7 +72,7 @@ sessionv('*itemname', doc('pagetitle'));
 $body = [];
 $body[] = parseText(
     file_get_tpl('tab_general.tpl'),
-    collect_tab_general_ph(request_intvar('id'))
+    collect_tab_general_ph(any_intvar('id'))
 );
 
 if (!tvsBelowContent() && $tmplVars) {
@@ -83,7 +83,7 @@ if (!tvsBelowContent() && $tmplVars) {
 }
 
 // invoke OnDocFormRender event
-$tmp = ['id' => request_intvar('id')];
+$tmp = ['id' => any_intvar('id')];
 $OnDocFormRender = evo()->invokeEvent('OnDocFormRender', $tmp);
 
 $OnRichTextEditorInit = '';
@@ -103,11 +103,11 @@ if (config('use_editor') === '1') {
 }
 
 $template = file_get_tpl('_template.tpl');
-if (request_intvar('pid')) {
+if (any_intvar('pid')) {
     $template = str_replace('<input type="hidden" name="pid" value="[+pid+]" />', '', $template);
 }
 $ph = collect_template_ph(
-    request_intvar('id'),
+    any_intvar('id'),
     $OnDocFormPrerender,
     $OnDocFormRender,
     $OnRichTextEditorInit

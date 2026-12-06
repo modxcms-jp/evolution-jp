@@ -159,7 +159,7 @@ function rte_fields()
     if (config('use_editor') == 1 && doc('richtext') == 1) {
         $rte_fields[] = 'ta';
     }
-    $tmplVars = getTmplvars(request_intvar('id'), doc('template'));
+    $tmplVars = getTmplvars(any_intvar('id'), doc('template'));
     foreach ($tmplVars as $tv) {
         // Go through and display all Template Variables
         if ($tv['type'] === 'richtext' || $tv['type'] === 'htmlarea') {
@@ -188,8 +188,8 @@ function getUDGroups($id)
 {
     if (manager()->action == 27 && $id) {
         $docid = $id;
-    } elseif (request_intvar('pid')) {
-        $docid = request_intvar('pid');
+    } elseif (any_intvar('pid')) {
+        $docid = any_intvar('pid');
     } else {
         $docid = (int)doc('parent');
     }
@@ -368,7 +368,7 @@ function get_alias_path($id)
     }
 
     // 新規で URL に pid が無いときは、差し戻しの親のパスを出す
-    $pid = request_intvar('pid') ?: (!$id ? (int)doc('parent') : 0);
+    $pid = any_intvar('pid') ?: (!$id ? (int)doc('parent') : 0);
 
     if (!$id && !$pid) {
         return MODX_BASE_URL;
@@ -464,7 +464,7 @@ if (!function_exists('getDefaultTemplate')) {
 
         $default_template = config('default_template');
 
-        if (!request_intvar('pid')) {
+        if (!any_intvar('pid')) {
             return $default_template;
         }
 
@@ -475,7 +475,7 @@ if (!function_exists('getDefaultTemplate')) {
                 sprintf(
                     'id!=%d AND isfolder=0 AND parent=%d',
                     (int)config('site_start'),
-                    request_intvar('pid')
+                    any_intvar('pid')
                 ),
                 'published DESC,menuindex ASC',
                 1
@@ -484,7 +484,7 @@ if (!function_exists('getDefaultTemplate')) {
             $rs = db()->select(
                 'template',
                 '[+prefix+]site_content',
-                sprintf('id=%d', request_intvar('pid'))
+                sprintf('id=%d', any_intvar('pid'))
             );
         } else {
             $default_template = config('default_template');
@@ -535,8 +535,8 @@ function abort_if_document_form_denied($id)
             alert()->setError(3);
             alert()->dumpError();
         }
-        if (request_intvar('pid')) {
-            if (!evo()->checkPermissions(request_intvar('pid'))) {
+        if (any_intvar('pid')) {
+            if (!evo()->checkPermissions(any_intvar('pid'))) {
                 alert()->setError(3);
                 alert()->dumpError();
             }
@@ -634,13 +634,13 @@ function mergeReloadValues($docObject)
     }
     $populate = manager()->loadFormValues();
     // 別のリソース（新規か id が違う）向けの入力は混ぜない
-    if (!$populate || (int)array_get($populate, 'id', 0) !== request_intvar('id')) {
+    if (!$populate || (int)array_get($populate, 'id', 0) !== any_intvar('id')) {
         return $docObject;
     }
     // GET で戻った新規で URL に pid があり、差し戻しの親と違えば、別の新規作成の画面なので重ねない
     // （差し戻しの戻り先の URL には pid を付けない）
-    if (!postv() && !request_intvar('id') && request_intvar('pid')
-        && request_intvar('pid') !== (int)array_get($populate, 'parent', 0)) {
+    if (!postv() && !any_intvar('id') && any_intvar('pid')
+        && any_intvar('pid') !== (int)array_get($populate, 'parent', 0)) {
         return $docObject;
     }
     reloadFormValues($populate);
@@ -695,7 +695,7 @@ function getAliasAtNew()
     if (config('automatic_alias') === '2') {
         return manager()->get_alias_num_in_folder(
             0,
-            request_intvar('pid')
+            any_intvar('pid')
         );
     }
     return '';
@@ -813,7 +813,7 @@ function collect_template_ph($id, $OnDocFormPrerender, $OnDocFormRender, $OnRich
         'upload_maxsize' => max(0, (int) size_to_bytes(config('upload_maxsize'))),
         'mode' => EvoFormFlow::mode('document') ?: EvoFormFlow::mode('weblink'),
         'a' => (evo()->doc->mode === 'normal' && hasPermission('save_document')) ? 5 : 128,
-        'pid' => request_intvar('pid'),
+        'pid' => any_intvar('pid'),
         'title' => (evo()->doc->mode === 'normal') ? lang('create_resource_title') : lang('create_draft_title'),
         'class' => (evo()->doc->mode === 'normal') ? '' : 'draft',
         '(ID:%s)' => $id ? sprintf('(ID:%s)', $id) : '',

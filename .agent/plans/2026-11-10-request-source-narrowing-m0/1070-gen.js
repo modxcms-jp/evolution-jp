@@ -10,9 +10,9 @@ const post = (name, stage, rows, o) => add(name, stage, rows, Object.assign({ me
 
 // ================= M2 入口と共通の処理 =================
 add('m2-entry-id-query', 'M2', ['M2-01', 'M2-06', 'M2-10', 'M2-11'], {
-    query: { a: '3', id: '5' }, narrow: { a: 'any', id: 'any' }, note: 'a と id がクエリ。manager_log・active_users に a・id が残る' });
+    query: { a: '3', id: '5' }, narrow: { a: 'any', id: 'get' }, note: 'a と id がクエリ。manager_log・active_users に a・id が残る。a は M2-01（any）、id は a=3 の画面（M3-13）が get。accesscontrol の id（M2-06）は any' });
 post('m2-entry-id-body', 'M2', ['M2-01', 'M2-06'], {
-    body: { a: '3', id: '5' }, narrow: { a: 'any', id: 'any' }, note: 'hidden の a・id を本文で送る形' });
+    query: { id: '5' }, body: { a: '3' }, narrow: { a: 'any', id: 'get' }, note: 'a を本文、id をクエリで送る形（EvoCsrf.post やフォームの action のクエリと同じ。a=3 の画面は id をクエリで読む）' });
 add('m2-shell-menu', 'M2', ['M2-03'], { query: { a: '1', f: 'menu' }, narrow: { f: 'any' } });
 add('m2-shell-tree', 'M2', ['M2-03', 'M2-20', 'M2-21'], { dirtySession: true,
     query: { a: '1', f: 'tree', dt: 'editedon' }, narrow: { f: 'any', dt: 'get' }, note: 'プローブのプラグインが OnManagerTree* のイベントの配列を HTML コメントで出す（M2-20）' });
