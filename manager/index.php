@@ -48,6 +48,9 @@ $modx->error_reporting = $error_reporting ?? 1;
 
 evo()->loadExtension('ManagerAPI');
 
+// 以降の Fatal（OnGetConfig・accesscontrol 内を含む）でも、ログと案内を出す
+register_shutdown_function('manager_log_shutdown_fatal');
+
 // セーフモードは OnGetConfig（getSettings() の最後）より前に効かせる。
 // OnGetConfig のプラグインが壊れていても、エラーの画面のボタンでセーフモードに入れば、管理画面（アップデート待ちならアップデーター）へ進めるように
 manager_sync_safe_mode();
@@ -219,7 +222,7 @@ function manager_system_log_manager_action(): array
         }
     }
 
-    $action = (int)manager()->action;
+    $action = (int)(manager()->action ?? 0);
 
     return [
         'id' => $action,
@@ -321,7 +324,10 @@ function manager_extend_memory_limit_for_shutdown(): void
     if (ini_get('memory_limit') === '-1') {
         return;
     }
-    ini_set('memory_limit', (string)(memory_get_usage() + 32 * 1024 * 1024));
+    $target = memory_get_usage(true) + 32 * 1024 * 1024;
+    if ($target > ini_size_to_bytes(ini_get('memory_limit'))) {
+        ini_set('memory_limit', (string)$target);
+    }
 }
 
 // Fatal のときの画面。権限のある人には PHP の標準の表示が詳細として出ているので、セーフモードのボタンだけ足す
@@ -439,8 +445,6 @@ function manager_render_uncaught_error(Throwable $exception, bool $isRawSystemLo
     echo '</table>';
     echo '</div>';
 }
-
-register_shutdown_function('manager_log_shutdown_fatal');
 
 try {
 

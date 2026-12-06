@@ -298,10 +298,12 @@ function manager_apply_safe_mode_request()
 }
 
 // ログアウトを、プラグインを動かさずに行う要求（manager_error_guide_html() のボタンの POST）か。
+// ログイン中の要求に限る（未ログインの人に、プラグインを止めた要求を作らせない）。
 // CSRF はここでは確かめない（a=8 は csrfProtectedActions の対象で、accesscontrol.inc.php が確かめる）
 function manager_is_logout_without_plugins_request()
 {
-    return is_post()
+    return sessionv('mgrValidated')
+        && is_post()
         && anyv('a') === '8'
         && postv('manager_logout_without_plugins') === '1';
 }
@@ -325,7 +327,7 @@ function manager_sync_safe_mode()
 }
 
 // ログイン中の、プラグインの権限が無い人には、PHP の標準のエラー表示（パス入り）を出さない。
-// DocumentParser のコンストラクタはログイン中に display_errors を有効にするので、権限を読み直した後に呼ぶ
+// DocumentParser のコンストラクタはログイン中に display_errors を有効にする。権限は accesscontrol.inc.php が読み直すので、その前と後の両方で呼ぶ
 function manager_sync_error_display()
 {
     if (!manager_error_guide_applies()) {
@@ -367,6 +369,18 @@ function manager_safe_mode_toggle_value()
     return $isSafeMode ? '0' : '1';
 }
 
+// セーフモードを切り替える要求の送る値。受け手の判定は manager_is_safe_mode_request()
+function manager_safe_mode_request_fields()
+{
+    return [
+        'a' => '1',
+        'f' => 'menu',
+        'manager_safe_mode' => manager_safe_mode_toggle_value(),
+        'manager_safe_mode_redirect' => '1',
+        'csrf_token' => getCurrentCsrfToken(),
+    ];
+}
+
 // 切り替えたあとは管理画面のトップへ移すので、シェル（shell.js）に横取りさせず画面全体で送る（data-no-ajax）。
 // エラーの表示は #mainPane の断片や、ファイルブラウザなどの iframe の中に出ることがあるため、送り先は最上位の画面にする（target="_top"）
 function manager_safe_mode_toggle_form($label, $className = '', $style = '')
@@ -374,18 +388,18 @@ function manager_safe_mode_toggle_form($label, $className = '', $style = '')
     $classAttr = $className !== '' ? ' class="' . hsc($className) . '"' : '';
     $styleAttr = $style !== '' ? ' style="' . hsc($style) . '"' : '';
 
+    $hiddenHtml = '';
+    foreach (manager_safe_mode_request_fields() as $name => $value) {
+        $hiddenHtml .= sprintf('<input type="hidden" name="%s" value="%s">', hsc($name), hsc($value));
+    }
+
     return sprintf(
         '<form method="post" action="%s" style="display:inline;" target="_top" data-no-ajax>'
-        . '<input type="hidden" name="a" value="1">'
-        . '<input type="hidden" name="f" value="menu">'
-        . '<input type="hidden" name="manager_safe_mode" value="%s">'
-        . '<input type="hidden" name="manager_safe_mode_redirect" value="1">'
         . '%s'
         . '<button type="submit"%s%s>%s</button>'
         . '</form>',
         hsc(MODX_MANAGER_URL . 'index.php'),
-        hsc(manager_safe_mode_toggle_value()),
-        csrfTokenField(),
+        $hiddenHtml,
         $classAttr,
         $styleAttr,
         hsc($label)
@@ -426,13 +440,7 @@ function manager_safe_mode_button_html()
         . '%s</div>',
         manager_error_post_button_html(
             $label,
-            [
-                'a' => '1',
-                'f' => 'menu',
-                'manager_safe_mode' => manager_safe_mode_toggle_value(),
-                'manager_safe_mode_redirect' => '1',
-                'csrf_token' => getCurrentCsrfToken(),
-            ],
+            manager_safe_mode_request_fields(),
             'display:inline-block;padding:9px 14px;border-radius:4px;'
             . 'background:' . $background . ';color:#fff;font:14px/1.2 Arial,sans-serif;text-decoration:none;'
             . 'box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer;border:0;'
