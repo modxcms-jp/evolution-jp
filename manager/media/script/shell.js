@@ -745,10 +745,16 @@
         return fetch(url, Object.assign({}, options, { headers: headers, credentials: 'same-origin' }))
             .then(function (response) {
                 // 先に届いた保存の応答が「読み直したい」と言っていたら、この最後の要求の移動先を読み直す
-                const mustReload = isLatest() && pendingReload[slot];
-                if (mustReload) {
-                    pendingReload[slot] = false;
-                }
+                let mustReload = false;
+                // 本文を適用する直前にも呼ぶ（ヘッダーのあとに、古い保存の本文が届いて印を立てることがある）
+                const takePendingReload = function () {
+                    if (!mustReload && isLatest() && pendingReload[slot]) {
+                        pendingReload[slot] = false;
+                        mustReload = true;
+                    }
+                    return mustReload;
+                };
+                takePendingReload();
                 const isReloadResponse = response.headers.get('X-Evo-Pane') === '1' && refreshTargetOf(response.url) === 'reload';
                 if (response.headers.get('X-Evo-Login') === 'required') {
                     if (isPost) {
@@ -768,7 +774,7 @@
                 if (/attachment/i.test(response.headers.get('Content-Disposition') || '')) {
                     return downloadResponse(response).then(function () {
                         stopWork();
-                        if (mustReload) {
+                        if (takePendingReload()) {
                             reloadWhole(undefined, true);
                         }
                     }, onNetworkFailure);
@@ -801,7 +807,7 @@
                             }
                             return;
                         }
-                        if (mustReload) {
+                        if (takePendingReload()) {
                             stopWork();
                             reloadWhole(isModalTarget ? window.location.href : finalUrl, true);
                             return;
