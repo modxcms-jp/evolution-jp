@@ -139,6 +139,10 @@ action="[+site_url+]index.php?id=[+docid+]&amp;quickmanagertv=1&amp;tvname=[+tvn
         'img_preview' => $imagePreview,
         'editor_html' => isset($editorHtml) ? $editorHtml : ''
     ]);
+    if (in_array(tv('type'), ['date', 'dateonly'], true)) {
+        include_once MODX_MANAGER_PATH . 'media/script/datepicker/datepicker.inc.php';
+        $output = str_replace('</body>', (new DATEPICKER())->getDP() . '</body>', $output);
+    }
 }
 
 return $output;
