@@ -22,6 +22,10 @@
     // 画面を差し替える要求（request()）を始めた順の番号。本体(#mainPane)とモーダルは別に数える。
     // 応答が届いたとき、番号が最後でなければ、その後に別の画面を始めている（または閉じた）ので画面を差し替えない
     const generations = { main: 0, modal: 0 };
+    // 最後に始めた要求が終わったか（モーダルを閉じたときは、最後の要求が無いので終わった扱い）
+    const latestDone = { main: true, modal: true };
+    // 保存の応答（refresh=reload）が、あとから始めた要求より遅れて届いたときの印。最後の要求の応答が届いたところで、その移動先を読み直す
+    const pendingReload = { main: false, modal: false };
 
     function resolveUrl(url) {
         return new URL(url, window.location.href).href;
@@ -429,6 +433,7 @@
         pickerCallback = null;
         // 閉じたあとに届く、モーダルの応答では開き直さない
         generations.modal++;
+        latestDone.modal = true;
         overlay.classList.add('hidden');
         if (modalDirty) {
             // モーダルで保存された変更を背後の画面へ反映する(#mainPaneを黙って再取得)。
@@ -501,7 +506,29 @@
 
     // processorのリダイレクトURLに付くrefreshは、ツリー・メニュー・管理画面の読み直しの合図（受け口はEvoShell.refresh）
     function handleRefreshParam(url) {
-        EvoShell.refresh(new URL(url, window.location.href).searchParams.get('refresh'));
+        EvoShell.refresh(refreshTargetOf(url));
+    }
+
+    function refreshTargetOf(url) {
+        return new URL(url, window.location.href).searchParams.get('refresh');
+    }
+
+    // 読み直す画面の URL から refresh と # を落とす（refresh を残すと、読み直した先で知らせが読まれない。
+    // # が付いたままだと、今と同じ URL への代入がページ内の移動になり、読み直されない）
+    function withoutRefreshParam(url) {
+        const resolved = new URL(url, window.location.href);
+        resolved.searchParams.delete('refresh');
+        resolved.hash = '';
+        return resolved.href;
+    }
+
+    // refresh=reload の読み直し。url が無ければ今のページ。keepDirty が偽なら未保存の印を消して確認なしで読み直す（保存した画面の応答を受けたとき）。真なら印を残し、入力中なら beforeunload の確認が出る（モーダルの保存、応答が届く前に移った別の画面）
+    // 処理中の数（startWork/stopWork）は呼び出し側が合わせる
+    function reloadWhole(url, keepDirty) {
+        if (!keepDirty) {
+            window.documentDirty = false;
+        }
+        fullReload(withoutRefreshParam(url || window.location.href));
     }
 
     // Content-Disposition: attachment の応答をファイル保存として処理する
@@ -696,6 +723,7 @@
         const isPost = options.method === 'POST';
         const slot = isModalTarget ? 'modal' : 'main';
         const generation = ++generations[slot];
+        latestDone[slot] = false;
         // モーダルの保存を始めたときの本体の番号。応答が古くなったとき、その間に本体で何も始めていないかを見る
         const mainAtStart = generations.main;
         const isLatest = function () {
@@ -716,6 +744,18 @@
         };
         return fetch(url, Object.assign({}, options, { headers: headers, credentials: 'same-origin' }))
             .then(function (response) {
+                // 先に届いた保存の応答が「読み直したい」と言っていたら、この最後の要求の移動先を読み直す
+                let mustReload = false;
+                // 本文を適用する直前にも呼ぶ（ヘッダーのあとに、古い保存の本文が届いて印を立てることがある）
+                const takePendingReload = function () {
+                    if (!mustReload && isLatest() && pendingReload[slot]) {
+                        pendingReload[slot] = false;
+                        mustReload = true;
+                    }
+                    return mustReload;
+                };
+                takePendingReload();
+                const isReloadResponse = response.headers.get('X-Evo-Pane') === '1' && refreshTargetOf(response.url) === 'reload';
                 if (response.headers.get('X-Evo-Login') === 'required') {
                     if (isPost) {
                         // セッション切れ。画面を変えずに入力を残し、コピーしてログインし直し、画面を開き直すよう知らせる
@@ -732,7 +772,12 @@
                     return null;
                 }
                 if (/attachment/i.test(response.headers.get('Content-Disposition') || '')) {
-                    return downloadResponse(response).then(stopWork, onNetworkFailure);
+                    return downloadResponse(response).then(function () {
+                        stopWork();
+                        if (takePendingReload()) {
+                            reloadWhole(undefined, true);
+                        }
+                    }, onNetworkFailure);
                 }
                 // POSTがリダイレクトせずに結果を返したときは、アドレスバーと履歴を操作のURLにしない。
                 // 状態を変える操作のURLはGETで開けない(405)ため、再読み込みや戻るで失敗しないよう、元の画面のURLのままにする
@@ -743,6 +788,16 @@
                     stopWorkOnThrow(function () {
                         if (!isLatest()) {
                             stopWork();
+                            if (isPost && isReloadResponse) {
+                                // 管理画面ごと読み直したい。あとから始めた移動がまだ届いていなければ、その応答のときに行う。
+                                // 届いたあとなら、今の画面を読み直す
+                                if (latestDone[slot]) {
+                                    reloadWhole(undefined, true);
+                                } else {
+                                    pendingReload[slot] = true;
+                                }
+                                return;
+                            }
                             if (isPost) {
                                 // 保存の結果が求めるツリー・メニューの読み直しだけは行う
                                 handleRefreshParam(screenUrl);
@@ -750,6 +805,18 @@
                             if (isPost && isModalTarget) {
                                 refreshAfterStaleModalSave(mainAtStart);
                             }
+                            return;
+                        }
+                        if (takePendingReload()) {
+                            stopWork();
+                            reloadWhole(isModalTarget ? window.location.href : finalUrl, true);
+                            return;
+                        }
+                        // refresh=reload（プラグインの保存のあとなど）は、断片を差し込まずに管理画面ごと読み直す。
+                        // <head> に出る部品（OnManagerMainFrameHeaderHTMLBlock の出力など）は、全体の読み込みでしか作り直されない
+                        if (isReloadResponse) {
+                            stopWork();
+                            reloadWhole(isModalTarget ? window.location.href : finalUrl, isModalTarget);
                             return;
                         }
                         if (response.headers.get('X-Evo-Pane') === '1') {
@@ -776,7 +843,13 @@
                     });
                     return null;
                 }, onNetworkFailure);
-            }, onNetworkFailure);
+            }, onNetworkFailure)
+            .finally(function () {
+                if (isLatest()) {
+                    latestDone[slot] = true;
+                    pendingReload[slot] = false;
+                }
+            });
     }
 
     // 結果の適用中に例外が出ても「処理中」の数が合うよう、数えてから投げ直す
@@ -976,7 +1049,7 @@
             reloadPartial('index.php?a=1&f=menu', 'topMenu');
         },
 
-        // 再読み込みの受け口。target は tree / menu / all(ツリーとメニュー) / page(管理画面ごと)。
+        // 再読み込みの受け口。target は tree / menu / all(ツリーとメニュー) / page(管理画面ごと) / reload(今のページを管理画面ごと)。reload は応答を受けた request() が差し込みの前に見るので、ここに来るのは画面の script からの直接の呼び出しだけ（今の画面を読み直す）。
         // シェルの画面でなければ(QuickManager などのクロームレス)何もしない
         refresh: function (target) {
             if (!document.body.classList.contains('evo-shell')) {
@@ -990,6 +1063,9 @@
             }
             if (target === 'page') {
                 window.location.href = 'index.php';
+            }
+            if (target === 'reload') {
+                reloadWhole(undefined, true);
             }
         }
     };

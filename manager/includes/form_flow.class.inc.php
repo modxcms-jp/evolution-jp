@@ -9,8 +9,8 @@
  * - after_save: 保存後の行き先。new（続けて新規作成）/ stay（この画面＝続けて編集）/ close（閉じる）。
  *   文書の下書きだけは save_draft / save_standby も受ける（呼び出し側が $extra で渡す）
  * - mode: 新規か更新か。new / edit（ユーザーのプロフィールだけ profile）
- * - refresh: 保存後に読み直すもの。tree（ツリー）/ menu（メニュー）/ all（ツリーとメニュー）/ page（管理画面ごと）。
- *   受け口は shell.js の EvoShell.refresh()
+ * - refresh: 保存後に読み直すもの。tree（ツリー）/ menu（メニュー）/ all（ツリーとメニュー）/ page（管理画面ごと。トップへ移る）/ reload（戻り先の画面を管理画面ごと読み直す。<head> に出るプラグインの出力を反映するため）。
+ *   受け口は shell.js の EvoShell.refresh()。ただし reload だけは、応答の差し込みの前に request() が見る（あとから別の画面へ移っていれば、その移動先の応答のときに読み直す）。refresh() に来たとき（画面の script からの直接の呼び出し）は今のページを読み直す
  *
  * refresh は呼び出し側が $extra で渡す。
  *
