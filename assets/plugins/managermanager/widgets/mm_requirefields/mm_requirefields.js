@@ -52,6 +52,8 @@ var mmRequire = {
             var errors = [];
             settings.selectors.forEach(function (selector) {
                 var els = MM.all(selector);
+                // 画面に無い欄（下書きの画面で外した欄など）は確かめない
+                if (els.length === 0) { return; }
                 if (String(self.fieldValue(els[0])).trim() === "") {
                     errors.push(self.titles(els).map(function (span) { return span.textContent; }).join("").replace("*", ""));
                     els.forEach(function (el) {

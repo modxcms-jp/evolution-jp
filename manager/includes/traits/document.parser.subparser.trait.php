@@ -2394,9 +2394,12 @@ trait DocumentParserSubParserTrait
             }
         }
 
-        $input['pub_date']    = evo()->toTimeStamp($input['pub_date'] ?? 0);
-        $input['unpub_date']  = evo()->toTimeStamp($input['unpub_date'] ?? 0);
-        $input['publishedon'] = evo()->toTimeStamp($input['publishedon'] ?? 0);
+        // フォームに無い日付（下書きの画面など）は足さず、文書の値のままにする
+        foreach (['pub_date', 'unpub_date', 'publishedon'] as $dateKey) {
+            if (array_key_exists($dateKey, $input)) {
+                $input[$dateKey] = evo()->toTimeStamp($input[$dateKey]);
+            }
+        }
 
         $modx->previewObject = $input;
 
@@ -3181,21 +3184,28 @@ trait DocumentParserSubParserTrait
         evo()->loadExtension('DocAPI');
         $updated = [];
         while ($row = db()->getRow($rs)) {
-            // 今すぐ採用と同じく、今の文書の公開の状態を起点にリソースの保存と同じ規則で決める
-            [$draft, $error] = evo()->doc->draftForAdoption(
-                $row['elmid'],
-                $modx->revision->getDraft($row['elmid'])
-            );
-            // 予約の後にトップページになった文書などで、許さない公開の状態になるときは反映せず、予約を残す
-            if ($error !== '') {
-                evo()->logEvent(0, 2, $error, 'Draft update skipped', [
+            // 中身が空の下書きは、今すぐ採用と同じく、文書を更新せずイベントも出さずに行を消す
+            $draftValues = $modx->revision->getDraft($row['elmid']);
+            if (!$draftValues) {
+                db()->delete(
+                    '[+prefix+]site_revision',
+                    sprintf('internalKey=%d', $row['internalKey'])
+                );
+                continue;
+            }
+            // 今すぐ採用と同じく、下書きの中身の項目だけを採用する値にする
+            [$draft, $reason] = evo()->doc->draftForAdoption($row['elmid'], $draftValues);
+            // 採用できないときは、文書を変えずにログを残して飛ばす（予約は残る）
+            if ($reason) {
+                evo()->logEvent(0, 2, $reason['message'], 'Draft update skipped', [
                     'docid' => (int)$row['elmid'],
                     'draftid' => (int)$row['internalKey'],
+                    'reason' => $reason['code'],
                 ]);
                 continue;
             }
-            $draft['editedon'] = $row['editedon'];
-            $draft['editedby'] = $row['editedby'];
+            // 予約の採用には操作する人がいないので、下書きを最後に保存した利用者にする（editedon は採用の時刻になる）
+            $draft['editedby'] = (int)$row['editedby'];
 
             // 公開側で動くので、TV の既定値の @@EVAL は評価しない（既定値と同じ値は、下書きの保存で空にしてある）
             if ($modx->doc->updateFromDraft($draft, $row['elmid'], false) !== false) {

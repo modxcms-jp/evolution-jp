@@ -332,9 +332,6 @@ function getUDGroups($id)
 
 function mergeDraft($content, $draft)
 {
-    if (!hasPermission('publish_document')) {
-        $draft['published'] = '0';
-    }
     foreach ($content as $k => $v) {
         if (!is_array($v)) {
             continue;
@@ -811,6 +808,8 @@ function collect_template_ph($id, $OnDocFormPrerender, $OnDocFormRender, $OnRich
 if (!function_exists('collect_tab_general_ph')) {
     function collect_tab_general_ph($docid)
     {
+        // 下書きが持つのは中身の項目だけ（REVISION::DRAFT_FIELDS）。それ以外の欄は出さない
+        $isDraft = evo()->doc->mode === 'draft';
         return [
             '_lang_settings_general' => lang('settings_general'),
             '_lang_group_basic' => lang('mutate_group_basic'),
@@ -818,14 +817,15 @@ if (!function_exists('collect_tab_general_ph')) {
             'fieldPagetitle' => fieldPagetitle(),
             'fieldLongtitle' => fieldLongtitle(),
             'fieldDescription' => fieldDescription(),
-            'fieldAlias' => fieldAlias($docid),
+            'fieldAlias' => $isDraft ? '' : fieldAlias($docid),
             'fieldWeblink' => doc('type') === 'reference' ? fieldWeblink() : '',
             'fieldIntrotext' => fieldIntrotext(),
-            'fieldTemplate' => fieldTemplate(),
+            'fieldTemplate' => $isDraft ? '' : fieldTemplate(),
             'fieldMenutitle' => fieldMenutitle(),
-            'fieldMenuindex' => fieldMenuindex(),
+            'fieldLink_attributes' => $isDraft ? fieldLink_attributes() : '',
+            'fieldMenuindex' => $isDraft ? '' : fieldMenuindex(),
             'renderSplit' => renderSplit(),
-            'fieldParent' => fieldParent(),
+            'fieldParent' => $isDraft ? '' : fieldParent(),
             'sectionContent' => sectionContent(),
             'sectionTV' => tvsBelowContent()
                 ? sectionTV(file_get_tpl('section_tv.tpl'), fieldsTV()) : ''
@@ -849,7 +849,7 @@ if (!function_exists('collect_tab_settings_ph')) {
         $ph['_lang_group_publish'] = lang('mutate_group_publish');
         $ph['_lang_group_type'] = lang('mutate_group_type');
         $ph['_lang_group_behavior'] = lang('mutate_group_behavior');
-        $ph['fieldPublished'] = evo()->doc->mode === 'normal' ? fieldPublished() : '';
+        $ph['fieldPublished'] = fieldPublished();
         $ph['fieldPub_date'] = fieldPub_date($docid);
         $ph['fieldUnpub_date'] = fieldUnpub_date($docid);
 

@@ -26,23 +26,6 @@ if (!manager()->isInAllowedParents($docid)) {
 evo()->loadExtension('REVISION');
 
 $draft = evo()->revision->getDraft($docid);
-if ($draft) {
-    $currentParent = (int)db()->getValue(
-        db()->select('parent', '[+prefix+]site_content', where('id', '=', (int)$docid))
-    );
-    $draftParent = array_get($draft, 'parent', 0);
-    if (!preg_match('@^[0-9]+$@', (string)$draftParent)) {
-        alert()->setError(3, lang('access_permission_parent_denied'));
-        alert()->dumpError();
-    }
-    if ((int)$draftParent !== $currentParent) {
-        $message = manager()->parentChangeDeniedMessage([$docid], $draftParent);
-        if ($message) {
-            alert()->setError(3, $message);
-            alert()->dumpError();
-        }
-    }
-}
 
 // 予約は公開の予定を決める操作なので、公開の権限を求める（採用の画面 a=133 と同じ）
 if (postv('publishoption') === 'reserve' && !evo()->hasPermission('publish_document')) {
@@ -64,7 +47,7 @@ if (postv('publishoption') === 'reserve' && $reserveDate !== '') {
         exit;
     }
     if (request_time() < $pub_date) {
-        // トップページで採用できない下書きは、予約も受け付けない（今すぐ採用と同じ警告で戻す）
+        // 採用できない下書き（列の長さを超える古い下書きなど）は、予約も受け付けない（今すぐ採用と同じ警告で戻す）
         adoptableDraft($docid, $draft);
         setStandBy($docid, $pub_date);
         evo()->setCacheRefreshTime($pub_date);
@@ -94,20 +77,15 @@ function setStandBy($docid, $pub_date)
 }
 
 /**
- * 下書きを採用するときの値を、今の文書の公開の状態を起点にリソースの保存と同じ規則で決める
- * （DocAPI::draftForAdoption()。公開の権限が無いときは published・日付を今の値のままにする）。
- * トップページで許さない公開の状態になるなら、文書も下書きも変えずに警告を出して下書きの編集画面へ戻す
+ * 下書きを採用する値（中身の項目と TV）に整える（DocAPI::draftForAdoption()）。
+ * 採用できない理由があるときは、文書も下書きも変えずに警告を出して下書きの編集画面へ戻す
  */
 function adoptableDraft($docid, $draft)
 {
     evo()->loadExtension('DocAPI');
-    [$draft, $error] = evo()->doc->draftForAdoption(
-        $docid,
-        $draft,
-        evo()->hasPermission('publish_document')
-    );
-    if ($error !== '') {
-        evo()->webAlertAndQuit($error, sprintf('index.php?a=131&id=%s', $docid));
+    [$draft, $reason] = evo()->doc->draftForAdoption($docid, $draft);
+    if ($reason) {
+        evo()->webAlertAndQuit($reason['message'], sprintf('index.php?a=131&id=%s', $docid));
         exit;
     }
     return $draft;
@@ -116,8 +94,13 @@ function adoptableDraft($docid, $draft)
 function publishDraft($docid)
 {
     evo()->loadExtension('DocAPI');
-    // 下書きが無いときは、日付に規則をかけず published だけ今の値を渡す（DocAPI::draftForAdoption()）
-    $draft = adoptableDraft($docid, evo()->revision->getDraft($docid));
+    $draft = evo()->revision->getDraft($docid);
+    // 下書きが無いときは、文書を更新せず、イベントも出さずに文書の画面へ戻す
+    if (!$draft) {
+        header(sprintf('Location: index.php?a=3&id=%s&refresh=tree', $docid));
+        exit;
+    }
+    $draft = adoptableDraft($docid, $draft);
     evo()->doc->updateFromDraft($draft, $docid);
     db()->delete(
         '[+prefix+]site_revision',

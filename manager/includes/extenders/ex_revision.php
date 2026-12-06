@@ -3,6 +3,19 @@ $this->revision = new REVISION;
 
 class REVISION
 {
+    // 下書きが持つ文書の項目（中身だけ）。ほかに TV（tv<TV の ID>）を持つ。
+    // 保存（convertData()）も読み込み（getDraft()）も、この一覧と tv<数字> のキーだけを通す。
+    // エイリアス・親・テンプレート・公開の欄などは通常の保存で変える
+    const DRAFT_FIELDS = [
+        'pagetitle',
+        'longtitle',
+        'description',
+        'introtext',
+        'content',
+        'menutitle',
+        'link_attributes',
+    ];
+
     public $hasDraft;
     public $hasInherit;
     public $hasPending;
@@ -93,7 +106,7 @@ class REVISION
             return [];
         }
 
-        return $this->convertData($draft);
+        return $this->narrowDraft($draft);
     }
 
     public function save($elmid = '', $resource = [], $status = 'inherit')
@@ -160,45 +173,26 @@ class REVISION
         );
     }
 
+    /**
+     * フォームの値から、下書きに入れる値を作る。DRAFT_FIELDS と tv<数字> のキーだけを残す。
+     * 本文は ta（編集画面の本文の欄）か content。送られなかった項目は入れない（既定値で埋めない）。
+     * TV は配列なら '||' でつなぎ、接頭辞（tv<数字>_prefix）があれば通常の保存と同じ値（URL 型）にする
+     */
     private function convertData($doc = [])
     {
-        $input = [
-            'content' => array_get(
-                $doc,
-                'content',
-                array_get($doc, 'ta', '')
-            ),
-            'pagetitle' => array_get($doc, 'pagetitle', ''),
-            'longtitle' => array_get($doc, 'longtitle', ''),
-            'menutitle' => array_get($doc, 'menutitle', ''),
-            'description' => array_get($doc, 'description', ''),
-            'introtext' => array_get($doc, 'introtext', ''),
-            'type' => array_get($doc, 'type', 'document'),
-            'alias' => array_get($doc, 'alias', ''),
-            'link_attributes' => array_get($doc, 'link_attributes', ''),
-            'isfolder' => array_get($doc, 'isfolder', 0),
-            'richtext' => array_get($doc, 'richtext', 1),
-            'parent' => array_get($doc, 'parent', 0),
-            'template' => array_get($doc, 'template', 0),
-            'menuindex' => array_get($doc, 'menuindex', 0),
-            'searchable' => array_get($doc, 'searchable', 1),
-            'cacheable' => array_get($doc, 'cacheable', 1),
-            'contentType' => array_get($doc, 'contentType', 'text/html'),
-            'content_dispo' => array_get($doc, 'content_dispo', ''),
-            'hidemenu' => array_get($doc, 'hidemenu', ''),
-            'pub_date' => array_get($doc, 'pub_date', 0),
-            'unpub_date' => array_get($doc, 'unpub_date', 0),
-            'published' => array_get(
-                $doc,
-                'published',
-                evo()->config(
-                    'publish_default',
-                    0
-                )
-            ),
-        ];
+        $input = [];
+        foreach (self::DRAFT_FIELDS as $key) {
+            if ($key === 'content') {
+                $value = array_get($doc, 'content', array_get($doc, 'ta'));
+            } else {
+                $value = array_get($doc, $key);
+            }
+            if ($value !== null) {
+                $input[$key] = $value;
+            }
+        }
         foreach ($doc as $k => $v) {
-            if (strpos($k, 'tv') !== 0) {
+            if (!preg_match('/^tv[0-9]+$/', (string)$k)) {
                 continue;
             }
             if (array_get($doc, $k . '_prefix') === null) {
@@ -209,6 +203,21 @@ class REVISION
             $input[$k] = normalize_url_tv_value($v, $doc[$k . '_prefix']);
         }
 
+        return $input;
+    }
+
+    /**
+     * 保存済みの下書きを、DRAFT_FIELDS と tv<数字> のキーだけにする（読み込み用。値は変えない）。
+     * 古い下書き（文書の 22 項目を持つ）も、中身の項目だけになる
+     */
+    private function narrowDraft($draft)
+    {
+        $input = [];
+        foreach ($draft as $k => $v) {
+            if (in_array($k, self::DRAFT_FIELDS, true) || preg_match('/^tv[0-9]+$/', (string)$k)) {
+                $input[$k] = $v;
+            }
+        }
         return $input;
     }
 
