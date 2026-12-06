@@ -8,7 +8,7 @@ template('id');
 
 ?>
     <script src="<?= manager_asset('media/script/element-category.js') ?>" type="text/javascript"></script>
-    <script src="<?= manager_asset('media/script/element-lock.js') ?>" type="text/javascript"></script>
+    <script src="<?= manager_asset('media/script/element-readonly.js') ?>" type="text/javascript"></script>
     <script type="text/javascript">
         function duplicaterecord() {
             if (confirm(<?= js_literal(stripcslashes(lang('confirm_duplicate_record'))) ?>)) {
@@ -142,21 +142,6 @@ template('id');
                     <h2 class="tab"><?= lang('settings_properties') ?></h2>
                     <table>
                         <?php
-                        if (evo()->hasPermission('save_template') == 1) {
-                            ob_start();
-                            ?>
-                            <input
-                                id="locked" name="locked"
-                                type="checkbox" class="inputBox"
-                                <?= checked(template('locked') == 1) ?>
-                            >
-                            <?php
-                            echo EvoFieldRow::render([
-                                'label' => lang('lock_template'),
-                                'body' => ob_get_clean(),
-                                'help' => lang('lock_template_msg'),
-                            ]);
-                        }
 
                         ob_start();
                         ?>
@@ -290,10 +275,9 @@ template('id');
         tpTemplates = new WebFXTabPane(document.getElementById("templatesPane"), tpstatus);
         // EvoShell は再表示時にこの script を同じ window で再実行するため、変数は関数の中に置く
         (function () {
-            EvoElementLock.init(document.forms['mutate'], {
-                locked: <?= template('locked') == 1 ? 'true' : 'false' ?>,
-                saveButton: '#Button1'
-            });
+            <?php if (manager()->isElementFormReadOnly('template')) : ?>
+            EvoElementReadonly.apply(document.forms['mutate']);
+            <?php endif; ?>
             // このテンプレートを使うリソースの一覧（HTML の断片）を取得する
             Evo.fetch('index.php?' + new URLSearchParams({
                 a: '1',

@@ -8,7 +8,7 @@ $id = (int) ($content['id'] ?? 0);
 sessionv('*itemname', $content ? $content['caption'] : 'New Template Variable');
 
 // 入力エラーの差し戻しでは、テンプレートの割り当てと文書グループも入力のままにする（未選択は空配列）
-$content = manager()->restoreElementFormValues($content, '', ['locked'], ['template', 'document_groups']);
+$content = manager()->restoreElementFormValues($content, '', [], ['template', 'document_groups']);
 // 表示パラメーターの入力欄（hidden の params）は、DB の列 display_params と名前が違う
 if (isset($content['params'])) {
     $content['display_params'] = $content['params'];
@@ -47,7 +47,7 @@ function entity($key, $default = null)
 
 ?>
 <script src="<?= manager_asset('media/script/element-category.js') ?>" type="text/javascript"></script>
-<script src="<?= manager_asset('media/script/element-lock.js') ?>" type="text/javascript"></script>
+<script src="<?= manager_asset('media/script/element-readonly.js') ?>" type="text/javascript"></script>
 <script language="JavaScript">
     function duplicaterecord() {
         if (confirm(<?= js_literal(stripcslashes(lang('confirm_duplicate_record'))) ?>) == true) {
@@ -554,19 +554,6 @@ function entity($key, $default = null)
                 <h2 class="tab"><?= lang('settings_properties') ?></h2>
                 <table>
                     <?php
-                    if (evo()->hasPermission('save_template') == 1) {
-                        ob_start();
-                        ?>
-                        <input name="locked" value="on"
-                                type="checkbox" <?= entity('locked') == 1 ? "checked='checked'" : "" ?>
-                                class="inputBox" />
-                        <?php
-                        echo EvoFieldRow::render([
-                            'label' => lang('lock_tmplvars'),
-                            'body' => ob_get_clean(),
-                            'help' => lang('lock_tmplvars_msg'),
-                        ]);
-                    }
 
                     ob_start();
                     ?>
@@ -703,10 +690,9 @@ function entity($key, $default = null)
     tpTmplvars = new WebFXTabPane(document.getElementById("tmplvarsPane"), <?= EvoFormFlow::rememberTab() ? 'true' : 'false' ?>);
     // EvoShell は再表示時にこの script を同じ window で再実行するため、変数は関数の中に置く
     (function() {
-        EvoElementLock.init(document.forms['mutate'], {
-            locked: <?= entity('locked') == 1 ? 'true' : 'false' ?>,
-            saveButton: '#Button1'
-        });
+        <?php if (manager()->isElementFormReadOnly('tmplvar')) : ?>
+        EvoElementReadonly.apply(document.forms['mutate']);
+        <?php endif; ?>
         EvoElementCategory.init(document.forms['mutate']);
     })();
     var itype = document.getElementById('type');

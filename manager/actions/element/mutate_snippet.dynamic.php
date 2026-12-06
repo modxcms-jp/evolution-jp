@@ -19,7 +19,7 @@ function entity($key, $default = null)
 ?>
 <script src="<?= manager_asset('media/script/element-properties.js') ?>" type="text/javascript"></script>
 <script src="<?= manager_asset('media/script/element-category.js') ?>" type="text/javascript"></script>
-<script src="<?= manager_asset('media/script/element-lock.js') ?>" type="text/javascript"></script>
+<script src="<?= manager_asset('media/script/element-readonly.js') ?>" type="text/javascript"></script>
 <script type="text/javascript">
     function duplicaterecord() {
         if (confirm(<?= js_literal(stripcslashes(lang('confirm_duplicate_record'))) ?>)) {
@@ -140,19 +140,6 @@ function entity($key, $default = null)
                 <h2 class="tab"><?= lang('settings_properties') ?></h2>
                 <table>
                     <?php
-                    if (evo()->hasPermission('save_snippet') == 1) {
-                        ob_start();
-                        ?>
-                        <input name="locked"
-                                type="checkbox" <?= entity('locked') == 1 ? "checked='checked'" : '' ?>
-                                class="inputBox">
-                        <?php
-                        echo EvoFieldRow::render([
-                            'label' => lang('lock_snippet'),
-                            'body' => ob_get_clean(),
-                            'help' => lang('lock_snippet_msg'),
-                        ]);
-                    }
 
                     ob_start();
                     ?>
@@ -260,10 +247,9 @@ function entity($key, $default = null)
     tpSnippet = new WebFXTabPane(document.getElementById("snipetPane"), tpstatus);
     // EvoShell は再表示時にこの script を同じ window で再実行するため、変数は関数の中に置く
     (function() {
-        EvoElementLock.init(document.forms['mutate'], {
-            locked: <?= entity('locked') == 1 ? 'true' : 'false' ?>,
-            saveButton: '#Button1'
-        });
+        <?php if (manager()->isElementFormReadOnly('snippet')) : ?>
+        EvoElementReadonly.apply(document.forms['mutate']);
+        <?php endif; ?>
         EvoElementCategory.init(document.forms['mutate']);
     })();
 </script>

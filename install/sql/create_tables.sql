@@ -142,7 +142,6 @@ CREATE TABLE IF NOT EXISTS `{PREFIX}site_htmlsnippets`
     `category`    int(11)      NOT NULL DEFAULT '0' COMMENT 'category id',
     `cache_type`  tinyint(1)   NOT NULL DEFAULT '0' COMMENT 'Cache option',
     `snippet`     mediumtext,
-    `locked`      tinyint(4)   NOT NULL DEFAULT '0',
     PRIMARY KEY (`id`)
 ) {TABLE_OPTION} COMMENT ='Contains the site chunks.';
 
@@ -155,7 +154,6 @@ CREATE TABLE IF NOT EXISTS `{PREFIX}site_modules`
     `disabled`            tinyint(4)   NOT NULL DEFAULT '0',
     `category`            int(11)      NOT NULL DEFAULT '0' COMMENT 'category id',
     `wrap`                tinyint(4)   NOT NULL DEFAULT '0',
-    `locked`              tinyint(4)   NOT NULL DEFAULT '0',
     `icon`                varchar(255) NOT NULL DEFAULT '' COMMENT 'url to module icon',
     `enable_resource`     tinyint(4)   NOT NULL DEFAULT '0' COMMENT 'enables the resource file feature',
     `resourcefile`        varchar(255) NOT NULL DEFAULT '' COMMENT 'a physical link to a resource file',
@@ -194,7 +192,6 @@ CREATE TABLE IF NOT EXISTS `{PREFIX}site_plugins`
     `category`    int(11)      NOT NULL DEFAULT '0' COMMENT 'category id',
     `cache_type`  tinyint(1)   NOT NULL DEFAULT '0' COMMENT 'Cache option',
     `plugincode`  mediumtext,
-    `locked`      tinyint(4)   NOT NULL DEFAULT '0',
     `properties`  text COMMENT 'Default Properties',
     `error_reporting` varchar(8) NOT NULL DEFAULT 'inherit' COMMENT 'PHP error level override',
     `disabled`    tinyint(4)   NOT NULL DEFAULT '0' COMMENT 'Disables the plugin',
@@ -219,7 +216,6 @@ CREATE TABLE IF NOT EXISTS `{PREFIX}site_snippets`
     `category`    int(11)      NOT NULL DEFAULT '0' COMMENT 'category id',
     `cache_type`  tinyint(1)   NOT NULL DEFAULT '0' COMMENT 'Cache option',
     `snippet`     mediumtext,
-    `locked`      tinyint(4)   NOT NULL DEFAULT '0',
     `properties`  text COMMENT 'Default Properties',
     `error_reporting` varchar(8) NOT NULL DEFAULT 'inherit' COMMENT 'PHP error level override',
     `moduleguid`  varchar(32)  NOT NULL DEFAULT '' COMMENT 'GUID of module from which to import shared parameters',
@@ -237,7 +233,6 @@ CREATE TABLE IF NOT EXISTS `{PREFIX}site_templates`
     `template_type` int(11)      NOT NULL DEFAULT '0' COMMENT '0-page,1-content',
     `content`       mediumtext   NOT NULL,
     `parent`        int(10)      NOT NULL DEFAULT '0',
-    `locked`        tinyint(4)   NOT NULL DEFAULT '0',
     PRIMARY KEY (`id`)
 ) {TABLE_OPTION} COMMENT ='Contains the site templates.';
 
@@ -293,7 +288,6 @@ CREATE TABLE IF NOT EXISTS `{PREFIX}site_tmplvars`
     `description`    varchar(255) NOT NULL DEFAULT '',
     `editor_type`    int(11)      NOT NULL DEFAULT '0' COMMENT '0-plain text,1-rich text,2-code editor',
     `category`       int(11)      NOT NULL DEFAULT '0' COMMENT 'category id',
-    `locked`         tinyint(4)   NOT NULL DEFAULT '0',
     `elements`       text,
     `rank`           int(11)      NOT NULL DEFAULT '0',
     `display`        varchar(20)  NOT NULL DEFAULT '' COMMENT 'Display Control',

@@ -14,7 +14,7 @@ sessionv('*itemname', $content ? $content['name'] : 'New Chunk');
 
 // restore saved form
 $formRestored = manager()->hasFormValues();
-$content = manager()->restoreElementFormValues($content, 'snippet', ['published', 'editor_type', 'locked']);
+$content = manager()->restoreElementFormValues($content, 'snippet', ['published', 'editor_type']);
 if (!$formRestored && postv('changeMode')) {
     $content = array_merge($content, array_filter(postv(), 'is_string'));
 }
@@ -47,7 +47,7 @@ if (isset($content['which_editor'])) {
 // Print RTE Javascript function
 ?>
 <script src="<?= manager_asset('media/script/element-category.js') ?>" type="text/javascript"></script>
-<script src="<?= manager_asset('media/script/element-lock.js') ?>" type="text/javascript"></script>
+<script src="<?= manager_asset('media/script/element-readonly.js') ?>" type="text/javascript"></script>
 <script>
     // Added for RTE selection
     function changeRTE() {
@@ -235,21 +235,6 @@ if (isset($content['which_editor'])) {
                         ]);
                     }
 
-                    if (evo()->hasPermission('save_chunk') == 1) {
-                        ob_start();
-                        ?>
-                        <input
-                                name="locked"
-                                type="checkbox"
-                                <?= entity('locked') == 1 || entity('locked') === 'on' ? ' checked="checked"' : '' ?>
-                                class="inputBox" value="on" />
-                        <?php
-                        echo EvoFieldRow::render([
-                            'label' => lang('lock_htmlsnippet'),
-                            'body' => ob_get_clean(),
-                            'help' => lang('lock_htmlsnippet_msg'),
-                        ]);
-                    }
 
                     ob_start();
                     ?>
@@ -320,10 +305,9 @@ if (isset($content['which_editor'])) {
 <script>
     // EvoShell は再表示時にこの script を同じ window で再実行するため、変数は関数の中に置く
     (function() {
-        EvoElementLock.init(document.forms['mutate'], {
-            locked: <?= entity('locked') == 1 ? 'true' : 'false' ?>,
-            saveButton: '#save'
-        });
+        <?php if (manager()->isElementFormReadOnly('chunk')) : ?>
+        EvoElementReadonly.apply(document.forms['mutate']);
+        <?php endif; ?>
         EvoElementCategory.init(document.forms['mutate']);
     })();
     // EvoShellは画面の再表示時にこのscriptを同じwindowで再実行するため、

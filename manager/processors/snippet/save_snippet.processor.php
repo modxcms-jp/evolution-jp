@@ -26,7 +26,6 @@ $snippet = trim($snippet);
 
 $rawName = manager()->requireElementName(post_strvar('name'), lang('snippet'), 'snippet', $mode === 'edit' ? $id : 0);
 $description = post_strvar('description');
-$locked = postv('locked') === 'on' ? 1 : 0;
 $tbl_site_snippets = evo()->getFullTableName('site_snippets');
 
 $errorReporting = post_choicevar('error_reporting', EvoErrorReporting::elementValues(), EvoErrorReporting::INHERIT);
@@ -67,7 +66,6 @@ $field = [
     'description' => $description,
     'snippet' => $snippet,
     'moduleguid' => $moduleguid,
-    'locked' => $locked,
     'properties' => $properties,
     'category' => manager()->resolveElementCategory(post_intvar('categoryid'), post_strvar('newcategory')),
     'error_reporting' => $errorReporting,

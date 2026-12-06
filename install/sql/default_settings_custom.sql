@@ -1,7 +1,7 @@
 -- MODX Database Script for Override Installations
 
 REPLACE INTO `{PREFIX}site_templates` 
-(id, templatename, description, editor_type, category, icon, template_type, content, locked) VALUES ('1','Minimal Template','Default minimal empty template','0','0','','0','<!DOCTYPE html>\n<html lang=\"ja\">\n<head>\n    <meta charset=\"[(modx_charset)]\">                <!--コンフィグ変数modx_charset-->\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n    <title>[*pagetitle*] | [(site_name)]</title> <!--リソース変数pagetitleとコンフィグ変数site_name-->\n    <base href=\"[(site_url)]\">                      <!--コンフィグ変数site_url-->\n</head>\n<body>\n    <h1>[*pagetitle*]</h1>                       <!--リソース変数pagetitle-->\n    [*content*]                                  <!--リソース変数content-->\n</body>\n</html>\n','0');
+(id, templatename, description, editor_type, category, icon, template_type, content) VALUES ('1','Minimal Template','Default minimal empty template','0','0','','0','<!DOCTYPE html>\n<html lang=\"ja\">\n<head>\n    <meta charset=\"[(modx_charset)]\">                <!--コンフィグ変数modx_charset-->\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n    <title>[*pagetitle*] | [(site_name)]</title> <!--リソース変数pagetitleとコンフィグ変数site_name-->\n    <base href=\"[(site_url)]\">                      <!--コンフィグ変数site_url-->\n</head>\n<body>\n    <h1>[*pagetitle*]</h1>                       <!--リソース変数pagetitle-->\n    [*content*]                                  <!--リソース変数content-->\n</body>\n</html>\n');
 
 TRUNCATE TABLE `{PREFIX}site_content`;
 

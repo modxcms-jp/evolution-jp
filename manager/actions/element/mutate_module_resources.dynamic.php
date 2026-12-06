@@ -3,7 +3,8 @@ if (!isset($modx) || !evo()->isLoggedin()) {
     exit;
 }
 
-if (!evo()->hasPermission('edit_module')) {
+// 依存を変える画面なので、モジュールの編集画面と同じ edit_module に加えて、保存の権限（save_module）も要る
+if (!evo()->hasPermission('edit_module') || !manager()->can('element.module.save')) {
     alert()->setError(3);
     alert()->dumpError();
 }
@@ -104,10 +105,6 @@ if (db()->count($rs) < 1) {
 
 $content = db()->getRow($rs);
 $_SESSION['itemname'] = $content['name'];
-if ($content['locked'] == 1 && !manager()->isAdmin()) {
-    alert()->setError(3);
-    alert()->dumpError();
-}
 
 ?>
 <script type="text/javascript">

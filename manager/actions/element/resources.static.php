@@ -139,7 +139,6 @@ function createResourceList($element_name, $action, $nameField = 'name')
             $ph['class'] = addclass($element_name, $row);
             $ph['name'] = hsc($row['name']);
             $ph['description'] = element_description_html($row['description']);
-            $ph['locked'] = $row['locked'] ? ' <em>(' . lang('locked') . ')</em>' : '';
             $src = title($element_name);
             foreach ($ph as $k => $v) {
                 $k = "[+{$k}+]";
@@ -158,7 +157,7 @@ function createResourceList($element_name, $action, $nameField = 'name')
 function title($element_name)
 {
     return sprintf(
-        '<li><span [+class+]><a href="index.php?id=[+id+]&amp;a=[+action+]">%s</a>[+rlm+]</span> [+description+][+locked+]</li>',
+        '<li><span [+class+]><a href="index.php?id=[+id+]&amp;a=[+action+]">%s</a>[+rlm+]</span> [+description+]</li>',
         in_array($element_name, ['site_templates', 'site_tmplvars']) ? '[[+id+]] [+name+]' : '[+name+]'
     );
 }
@@ -196,7 +195,6 @@ function getArray($element_name, $action, $nameField = 'name')
     $f[] = "{$tbl_element_name}.{$nameField} as name";
     $f[] = "{$tbl_element_name}.id";
     $f[] = "{$tbl_element_name}.description";
-    $f[] = "{$tbl_element_name}.locked";
     $f[] = "if(isnull({$tbl_categories}.category),'{$no_category}',{$tbl_categories}.category) as category";
     $fields = implode(',', $f);
     $from = "{$tbl_element_name} left join {$tbl_categories} on {$tbl_element_name}.category = {$tbl_categories}.id";
@@ -277,10 +275,13 @@ function createCategoryList()
             } else {
                 $fields = 'name, ';
             }
-            $fields .= "{$tbl_elm}.id, description, locked, {$tbl_categories}.category, {$tbl_categories}.id as catid";
+            $fields .= "{$tbl_elm}.id, description, {$tbl_categories}.category, {$tbl_categories}.id as catid";
 
             $from = "{$tbl_elm} left join {$tbl_categories} on {$tbl_elm}.category = {$tbl_categories}.id";
-            $orderby = ($v['table'] == 'site_plugins') ? "{$tbl_elm}.disabled ASC,6,2" : '5,1';
+            $orderby = "{$tbl_categories}.category ASC, name ASC";
+            if ($v['table'] == 'site_plugins') {
+                $orderby = "{$tbl_elm}.disabled ASC, {$orderby}";
+            }
             $rs = db()->select($fields, $from, '', $orderby);
             $limit = db()->count($rs);
             if ($limit > 0) {
@@ -328,8 +329,7 @@ function createCategoryList()
             $ph['name'] = hsc($v['name']);
             $ph['type'] = $v['type'];
             $ph['description'] = (!empty($v['description'])) ? ' - ' . element_description_html($v['description']) : '';
-            $ph['locked'] = ($v['locked']) ? ' <em>(' . lang('locked') . ')</em>' : '';
-            $tpl = '<li><span [+class+]><a href="index.php?id=[+id+]&amp;a=[+action+]">[+name+]</a></span> ([+type+])[+description+][+locked+]</li>';
+            $tpl = '<li><span [+class+]><a href="index.php?id=[+id+]&amp;a=[+action+]">[+name+]</a></span> ([+type+])[+description+]</li>';
             foreach ($ph as $k => $value) {
                 $k = '[+' . $k . '+]';
                 $tpl = str_replace($k, $value, $tpl);

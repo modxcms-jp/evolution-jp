@@ -8,7 +8,7 @@ $id = (int) ($content['id'] ?? 0);
 sessionv('*itemname', $content ? $content['name'] : 'New Plugin');
 
 // 名前の検証で差し戻されたときは、送信した入力を重ねる
-$content = manager()->restoreElementFormValues($content, 'plugincode', ['disabled', 'locked'], ['sysevents']);
+$content = manager()->restoreElementFormValues($content, 'plugincode', ['disabled'], ['sysevents']);
 
 function entity($key, $default = null)
 {
@@ -19,13 +19,12 @@ function entity($key, $default = null)
 ?>
 <script src="<?= manager_asset('media/script/element-properties.js') ?>" type="text/javascript"></script>
 <script src="<?= manager_asset('media/script/element-category.js') ?>" type="text/javascript"></script>
-<script src="<?= manager_asset('media/script/element-lock.js') ?>" type="text/javascript"></script>
+<script src="<?= manager_asset('media/script/element-readonly.js') ?>" type="text/javascript"></script>
 <script language="JavaScript">
     Evo.ready(function() {
-        EvoElementLock.init(document.forms['mutate'], {
-            locked: <?= entity('locked') == 1 ? 'true' : 'false' ?>,
-            saveButton: '#Button1'
-        });
+        <?php if (manager()->isElementFormReadOnly('plugin')) : ?>
+        EvoElementReadonly.apply(document.forms['mutate']);
+        <?php endif; ?>
         setTimeout('showParameters()', 10);
         EvoElementCategory.init(document.forms['mutate']);
     });
@@ -463,19 +462,6 @@ function entity($key, $default = null)
                         'body' => ob_get_clean(),
                     ]);
 
-                    if (evo()->hasPermission('save_plugin') == 1) {
-                        ob_start();
-                        ?>
-                        <input name="locked"
-                                type="checkbox" <?= entity('locked') == 1 ? "checked='checked'" : "" ?>
-                                value="on" class="inputBox">
-                        <?php
-                        echo EvoFieldRow::render([
-                            'label' => lang('lock_plugin'),
-                            'body' => ob_get_clean(),
-                            'help' => lang('lock_plugin_msg'),
-                        ]);
-                    }
 
                     ob_start();
                     ?>

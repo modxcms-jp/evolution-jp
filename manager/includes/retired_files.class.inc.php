@@ -216,6 +216,13 @@ class EvoRetiredFiles
                     'db-backup.php',
                 ],
             ],
+            // エレメントの編集画面の、ロックの JS。1.3.0J が配布した。エレメントのロックをやめ、element-readonly.js に変えた（#1743）
+            'element_lock_js' => [
+                'dir' => 'manager/media/script/',
+                'files' => [
+                    'element-lock.js',
+                ],
+            ],
             // 管理画面のテーマの、使わなくなった画像。1.2.0J〜1.3.x が配布した。配布 zip を小さくするために外した（#1675）。
             // headers.jpg は common/images/misc/ の同じ画像を使う。ajax-loader.gif は CSS の輪（shell.css の .evo-loading-spinner）にした
             'manager_style_unused_images' => [
