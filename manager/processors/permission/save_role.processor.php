@@ -28,6 +28,11 @@ foreach (explode(',',
     $fields[$key] = post_intvar($key) === 1 ? 1 : 0;
 }
 
+// 要る権限の無い権限は足さずに外す（画面の値を信じない。表は ManagerAPI の PERMISSION_DEPENDENCIES）
+$normalized = manager()->normalizeRolePermissions($fields);
+$fields = $normalized['permissions'];
+$removedPermissions = $normalized['removed'];
+
 $search_name = null;
 if ($mode === 'new') {
     $search_name = $name;
@@ -75,5 +80,11 @@ switch ($mode) {
     default :
         echo "Erm... You supposed to be here now?";
         exit;
+}
+if ($removedPermissions) {
+    manager()->noticeDialog(
+        sprintf(lang('notice_role_permissions_removed'), hsc(implode(', ', $removedPermissions))),
+        lang('notice_role_permissions_removed_title')
+    );
 }
 EvoFormFlow::redirectAfterSave('role', (int)$id, 'close');

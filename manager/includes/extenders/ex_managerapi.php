@@ -100,6 +100,48 @@ class ManagerAPI
     ];
 
     /**
+     * ロールの権限の依存の表。権限 => 直接要る権限（どれも 1 でなければ、その権限は 1 にできない）。
+     * 先の先は引く側がたどる（publish_document は save_document を、save_document は edit_document を要るので 3 つ要る）。
+     * ロールの値の正（正規化は normalizeRolePermissions()）。ロールの保存の処理・ロールの編集画面（data-requires）・
+     * マイグレーションの 3 か所が同じ表を読む。向きは「足さずに外す」。要る権限が無ければ、依存する権限を 0 にする。
+     * 辺を足したら、既存のロールをそろえるマイグレーションをもう 1 本足す。
+     * 処理の条件（OPERATION_PERMISSIONS と各処理の先頭の確かめ）は、この表とは別に明示のまま持つ
+     */
+    private const PERMISSION_DEPENDENCIES = [
+        'save_document' => ['edit_document'],
+        'publish_document' => ['save_document'],
+        'move_document' => ['save_document'],
+        'delete_document' => ['edit_document'],
+        'new_document' => ['edit_document'],
+        'new_template' => ['edit_template'],
+        'save_template' => ['edit_template'],
+        'delete_template' => ['edit_template'],
+        'new_snippet' => ['edit_snippet'],
+        'save_snippet' => ['edit_snippet'],
+        'delete_snippet' => ['edit_snippet'],
+        'new_chunk' => ['edit_chunk'],
+        'save_chunk' => ['edit_chunk'],
+        'delete_chunk' => ['edit_chunk'],
+        'new_plugin' => ['edit_plugin'],
+        'save_plugin' => ['edit_plugin'],
+        'delete_plugin' => ['edit_plugin'],
+        'new_module' => ['edit_module'],
+        'save_module' => ['edit_module'],
+        'delete_module' => ['edit_module'],
+        'new_user' => ['edit_user'],
+        'save_user' => ['edit_user'],
+        'delete_user' => ['edit_user'],
+        'new_web_user' => ['edit_web_user'],
+        'save_web_user' => ['edit_web_user'],
+        'delete_web_user' => ['edit_web_user'],
+        'new_role' => ['edit_role'],
+        'save_role' => ['edit_role'],
+        'delete_role' => ['edit_role'],
+        'delete_eventlog' => ['view_eventlog'],
+        'save_password' => ['change_password'],
+    ];
+
+    /**
      * 画面・断片の入口 → 開くのに要る操作（OPERATION_PERMISSIONS のキー）。
      * manager/index.php が振り分けの前に canOpenRoute() で 1 回だけ確かめる。キーは a の値、シェルの部品は「1/<f の値>」。
      * ここに無い入口は、それぞれの画面・処理の先頭で確かめる（エレメントの編集画面は openElementForm() など）
@@ -1060,6 +1102,55 @@ class ManagerAPI
         }
 
         return true;
+    }
+
+    /**
+     * ロールの権限の依存の表（権限 => 直接要る権限の配列）。ロールの編集画面が data-requires 属性を作るのに使う
+     *
+     * @return array<string, string[]>
+     */
+    public function permissionDependencies(): array
+    {
+        return self::PERMISSION_DEPENDENCIES;
+    }
+
+    /**
+     * ロールの権限を依存の表に合わせる（足さずに外す）。
+     * 表にある権限で、値が 1 なのに要る権限のどれかが 1 でない（無いキーも 1 でないとみなす）ものを 0 にし、
+     * 変わらなくなるまで繰り返す。表に無いキー（name・description など）は触らない。DB には触れない。
+     * 使う場所は、ロールの保存の処理・マイグレーション。ロールの編集画面は同じ表を data-requires で JS に渡す
+     *
+     * @param array $permissions 権限名 => 値（1 か 0）。ほかのキーを含んでよい
+     * @return array{permissions: array, removed: string[]} そろえた配列と、外した権限名（表の順）
+     */
+    public function normalizeRolePermissions(array $permissions): array
+    {
+        $removed = [];
+        do {
+            $changed = false;
+            foreach (self::PERMISSION_DEPENDENCIES as $permission => $requires) {
+                if ((int)($permissions[$permission] ?? 0) !== 1) {
+                    continue;
+                }
+                foreach ($requires as $required) {
+                    if ((int)($permissions[$required] ?? 0) !== 1) {
+                        $permissions[$permission] = 0;
+                        $removed[$permission] = true;
+                        $changed = true;
+                        break;
+                    }
+                }
+            }
+        } while ($changed);
+        return [
+            'permissions' => $permissions,
+            'removed' => array_values(array_filter(
+                array_keys(self::PERMISSION_DEPENDENCIES),
+                static function ($permission) use ($removed) {
+                    return isset($removed[$permission]);
+                }
+            )),
+        ];
     }
 
     /**
