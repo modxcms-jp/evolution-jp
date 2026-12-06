@@ -446,7 +446,6 @@ function fieldUnpub_date($id)
             'name' => 'unpub_date',
             'class' => 'DatePicker imeoff',
             'value' => manager()->dateInputValue(doc('unpub_date')),
-            'onblur' => 'documentDirty=true;',
             'disabled' => $disabled ? null : ''
         ]
     )
