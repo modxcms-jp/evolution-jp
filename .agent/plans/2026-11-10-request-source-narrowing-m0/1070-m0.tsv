@@ -1,10 +1,14 @@
 scenario	variant	status	location	body_hash	body_len	forms_hash	db_hash	files_hash	setcookie	note
 m2-entry-id-query	V1	200		6710007ff7be	5958	da39a3ee5e6b	b841be6b6979	da39a3ee5e6b		
+m2-entry-id-query	V2	200		6710007ff7be	5958	da39a3ee5e6b	b841be6b6979	da39a3ee5e6b		
 m2-entry-id-query	V2a	200		6710007ff7be	5958	da39a3ee5e6b	b841be6b6979	da39a3ee5e6b		
 m2-entry-id-query	V3	200		6710007ff7be	5958	da39a3ee5e6b	b841be6b6979	da39a3ee5e6b		
+m2-entry-id-query	V0	200		6bcf5db99281	777	da39a3ee5e6b	fa9a69927dac	da39a3ee5e6b		
 m2-entry-id-body	V1	200		6710007ff7be	5958	da39a3ee5e6b	b841be6b6979	da39a3ee5e6b		
+m2-entry-id-body	V2	200		6710007ff7be	5958	da39a3ee5e6b	b841be6b6979	da39a3ee5e6b		
 m2-entry-id-body	V2a	200		6710007ff7be	5958	da39a3ee5e6b	b841be6b6979	da39a3ee5e6b		
 m2-entry-id-body	V3	200		6710007ff7be	5958	da39a3ee5e6b	b841be6b6979	da39a3ee5e6b		
+m2-entry-id-body	V0	200		6bcf5db99281	777	da39a3ee5e6b	fa9a69927dac	da39a3ee5e6b		
 m2-shell-menu	V1	200		c8058666e5c1	13119	7422136532f8	83319916ffdb	da39a3ee5e6b		
 m2-shell-menu	V2a	200		c8058666e5c1	13119	7422136532f8	83319916ffdb	da39a3ee5e6b		
 m2-shell-menu	V3	200		c8058666e5c1	13119	7422136532f8	83319916ffdb	da39a3ee5e6b		

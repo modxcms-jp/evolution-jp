@@ -312,7 +312,6 @@ function fieldParent()
 function fieldsTV()
 {
     global $tmplVars;
-    // $tmplVars = getTmplvars(any_intvar('id'), doc('template'));
     $total = count($tmplVars);
     if (!$total) {
         return '';
