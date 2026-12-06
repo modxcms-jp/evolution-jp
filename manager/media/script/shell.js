@@ -956,6 +956,7 @@
         // opts.discard === true なら、未保存の確認を出さずに移る(キャンセル用)
         go: function (url, opts) {
             if (opts && opts.discard) {
+                commitFocusedField(document.getElementById('mainPane'));
                 window.documentDirty = false;
             }
             if (document.body.classList.contains('evo-shell') && isManagerUrl(url)) {
