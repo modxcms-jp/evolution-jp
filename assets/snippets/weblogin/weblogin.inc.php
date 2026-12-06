@@ -61,7 +61,7 @@ EOT;
 } else {
     $_SESSION['ip'] = real_ip();
 
-    $itemid = request_intvar('id');
+    $itemid = get_intvar('id');
     $sql = sprintf(
         "REPLACE INTO %s (internalKey, username, lasthit, action, id, ip) values(-%s, '%s', '%s', '998', %s, '%s')",
         evo()->getFullTableName('active_users'),

@@ -1,5 +1,5 @@
 <?php
-if (request_intvar('quickmanager') !== 1) {
+if (post_intvar('quickmanager') !== 1) {
     return;
 }
 

@@ -76,7 +76,7 @@ if ($source === 'get') {
     $day = isset($day) ? (int)$day : 0;
 } else {
     $year = $month = $day = 0;
-    $sourceValue = request_strvar($dittoID . $source);
+    $sourceValue = any_strvar($dittoID . $source);
     $timestamp = $sourceValue ? strtotime($sourceValue) : false;
     if ($timestamp !== false) {
         $date = getdate($timestamp);

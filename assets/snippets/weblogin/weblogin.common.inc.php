@@ -69,7 +69,7 @@ function webLoginRefUrl()
     if (evo()->unauthorizedDocumentId) {
         return (string) evo()->unauthorizedDocumentId;
     }
-    return request_strvar('refurl');
+    return any_strvar('refurl');
 }
 
 function preserveUrl($docid = '', $alias = '', $array_values = [], $suffix = false)
