@@ -7,7 +7,7 @@ if (!evo()->hasPermission('delete_document')) {
     alert()->dumpError();
 }
 
-$id = request_intvar('id');
+$id = get_intvar('id');
 
 if (!$id) {
     alert()->setError(2);

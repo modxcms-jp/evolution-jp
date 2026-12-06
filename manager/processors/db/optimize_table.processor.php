@@ -7,8 +7,8 @@ if (!hasPermission('settings') || (!hasPermission('logs') && !hasPermission('bk_
     alert()->dumpError();
 }
 
-$table = request_strvar('table');
-$truncateTarget = request_strvar('truncate');
+$table = get_strvar('table');
+$truncateTarget = get_strvar('truncate');
 if (!$table && !$truncateTarget) {
     alert()->setError(10);
     alert()->dumpError();
@@ -44,5 +44,5 @@ $returnScreens = [
     'sysinfo' => 53,
     'bkmanager' => 93,
 ];
-$from = request_choicevar('from', array_keys($returnScreens), '');
+$from = get_choicevar('from', array_keys($returnScreens), '');
 header('Location: index.php?a=' . ($returnScreens[$from] ?? 2));

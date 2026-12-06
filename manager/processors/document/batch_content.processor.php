@@ -6,7 +6,7 @@ if (!isset($modx) || !evo()->isLoggedin()) {
     exit;
 }
 
-$op = request_choicevar('op', ['delete', 'publish', 'unpublish'], '');
+$op = get_choicevar('op', ['delete', 'publish', 'unpublish'], '');
 if ($op === '') {
     alert()->setError(2);
     alert()->dumpError();
