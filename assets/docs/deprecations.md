@@ -231,10 +231,12 @@ PR・Issue: #1070
 
 ### request_*var()
 
-リクエスト値の型つきヘルパー `request_intvar()`・`request_uintvar()`・`request_strvar()`・`request_textvar()`・`request_boolvar()`・`request_choicevar()`・`request_idsvar()` の 7 つを消した。警告: なし。別名は残していない。`request_intvar()` は 1.2.0J から、ほかの 6 つは 1.3.0J から配布していた。1.3.0J までは GET と POST の両方（`anyv()`）から読んでいた。1.4 で呼ぶと PHP の `Call to undefined function`（Fatal error。PHP 7.4・8.4 とも）で止まる。
+リクエスト値の型つきヘルパー `request_intvar()`・`request_uintvar()`・`request_strvar()`・`request_textvar()`・`request_boolvar()`・`request_choicevar()`・`request_idsvar()` の 7 つを消した。警告: なし。別名は残していない。`request_intvar()` は 1.2.0J から、ほかの 6 つは 1.3.0J から配布していた。1.3.0J では GET と POST の両方（`anyv()`）から読んでいた（1.2 系の `anyv()` は `$_REQUEST` から読み、`request_intvar()` は数字の文字列を int にせずに返していた）。
 
+- 1.4 で呼ぶと、関数が無いので止まる。スニペット・プラグインから呼んだときは、システムログに「Uncaught Throwable」（本文は `Error: Call to undefined function request_intvar()` など）を残してページが止まる。探すときは `php evo.php log:search "Call to undefined function"`
 - 置き換えは、GET と POST の両方から届く値なら同じ型の `any_*var()`（`any_intvar()` など。引数・戻り値は同じ）。値が届く場所が決まっているなら、`get_*var()`（URL のクエリ）・`post_*var()`（フォームの本文）に書き換える（`request-input.md` の「値の置き場所で選ぶ」）
 - 同梱のコードは 1.4 で、実際に値が届く場所に合わせて `get_` / `post_` / `any_` に書き換え済み
+- あわせて、自動ログインの「ログイン状態を保持」（`rememberme`）・管理画面の処理（`manager/processors/`）・ファイルブラウザの API・Ditto の JSONP のコールバック名は、同梱の画面や URL が送る場所（URL のクエリか、フォームの本文か）からだけ値を読むようにした。外部のコードが本来と違う場所に値を置いて送っていると、値が無いときの動きになる。値ごとの送る場所は PR #2106（自動ログイン）・#2109（処理）・#2110（ファイルブラウザ）・#2111（Ditto）の本文
 
 PR・Issue: #1070
 
