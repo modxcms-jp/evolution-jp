@@ -772,12 +772,6 @@ function any_intvar($key)
     return to_intvar(anyv($key, 0));
 }
 
-// #1070 の M8 で消す。any_intvar() を使う
-function request_intvar($key)
-{
-    return any_intvar($key);
-}
-
 // 0 以上の整数として読む（GET / POST / 両方）。読めないときは $default（既定は null。0 と区別できる）。
 // 先頭のゼロは受ける（'02' は 2）。*_intvar()（正の整数だけ、読めなければ 0）と違い、0 も値になる
 function get_uintvar($key, $default = null)
@@ -793,12 +787,6 @@ function post_uintvar($key, $default = null)
 function any_uintvar($key, $default = null)
 {
     return to_uintvar(anyv($key), $default);
-}
-
-// #1070 の M8 で消す。any_uintvar() を使う
-function request_uintvar($key, $default = null)
-{
-    return any_uintvar($key, $default);
 }
 
 // id が整数として読めないときは、エラーで止める（新規作成など別の処理として続けない）。
@@ -933,12 +921,6 @@ function any_strvar($key, $default = '')
     return to_strvar(anyv($key), $default);
 }
 
-// #1070 の M8 で消す。any_strvar() を使う
-function request_strvar($key, $default = '')
-{
-    return any_strvar($key, $default);
-}
-
 // 文字列として読む。空や空白もそのまま（GET / POST / 両方）
 function get_textvar($key, $default = null)
 {
@@ -953,12 +935,6 @@ function post_textvar($key, $default = null)
 function any_textvar($key, $default = null)
 {
     return to_textvar(anyv($key), $default);
-}
-
-// #1070 の M8 で消す。any_textvar() を使う
-function request_textvar($key, $default = null)
-{
-    return any_textvar($key, $default);
 }
 
 // 真偽値として読む（GET / POST / 両方）
@@ -977,12 +953,6 @@ function any_boolvar($key, $default = false)
     return to_boolvar(anyv($key), $default);
 }
 
-// #1070 の M8 で消す。any_boolvar() を使う
-function request_boolvar($key, $default = false)
-{
-    return any_boolvar($key, $default);
-}
-
 // 選択肢の中の値として読む（GET / POST / 両方）
 function get_choicevar($key, array $choices, $default)
 {
@@ -999,12 +969,6 @@ function any_choicevar($key, array $choices, $default)
     return to_choicevar(anyv($key), $choices, $default);
 }
 
-// #1070 の M8 で消す。any_choicevar() を使う
-function request_choicevar($key, array $choices, $default)
-{
-    return any_choicevar($key, $choices, $default);
-}
-
 // id の配列として読む（GET / POST / 両方）
 function get_idsvar($key)
 {
@@ -1019,12 +983,6 @@ function post_idsvar($key)
 function any_idsvar($key)
 {
     return to_idsvar(anyv($key));
-}
-
-// #1070 の M8 で消す。any_idsvar() を使う
-function request_idsvar($key)
-{
-    return any_idsvar($key);
 }
 
 /**
