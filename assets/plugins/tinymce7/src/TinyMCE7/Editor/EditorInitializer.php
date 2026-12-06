@@ -243,7 +243,7 @@ final class EditorInitializer
             return ['target' => null, 'newDocument' => false];
         }
         $action = (int) manager()->action;
-        $id = request_intvar('id');
+        $id = any_intvar('id');
 
         if (in_array($action, [27, 131, 132], true) && $id > 0) {
             return ['target' => ['kind' => 'doc', 'id' => $id], 'newDocument' => false];

@@ -11,7 +11,7 @@ $tbl_web_user_settings = evo()->getFullTableName('web_user_settings');
 
 # process password activation
 if ($isPWDActivate == 1) {
-    $uid = request_intvar('uid');
+    $uid = get_intvar('uid');
 
     $rs = db()->select('*', $tbl_web_users, "id={$uid}");
     $limit = db()->count($rs);
@@ -36,7 +36,7 @@ if ($isPWDActivate == 1) {
         )
     );
     // 管理者がブロックしたユーザーの再設定は、キーが無効なときと同じ応答で受け付けない
-    if ($token === '' || !hash_equals($token, request_strvar('token')) || isUserBlockedByAdmin($attributes)) {
+    if ($token === '' || !hash_equals($token, get_strvar('token')) || isUserBlockedByAdmin($attributes)) {
         if (empty($actInvalidKey))
             $output = webLoginAlert("Invalid password activation key. Your password was NOT activated.");
         else $modx->sendRedirect($actInvalidKey);
@@ -448,7 +448,7 @@ if (!$ok) // check if a login home id page was set
 // update active users list if redirectinq to another page
 if ($id != $modx->documentIdentifier) {
     sessionv('*ip', real_ip());
-    $itemid = request_intvar('id');
+    $itemid = get_intvar('id');
     $lasthittime = time();
     $a = 998;
     if ($a != 1) {

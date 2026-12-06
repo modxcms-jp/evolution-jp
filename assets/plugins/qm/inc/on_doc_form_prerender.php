@@ -1,6 +1,6 @@
 <?php
 // If there is Qm call, add control buttons and modify to edit document page
-if (request_intvar('quickmanager') !== 1) {
+if (any_intvar('quickmanager') !== 1) {
     return;
 }
 
@@ -17,7 +17,7 @@ if (get_intvar('a') === 4) {
         switch ($this->tpltype) {
             case 'parent': // Template type is parent
                 // Get parent document id
-                $pid = $docObject['parent'] ? $docObject['parent'] : request_intvar('pid');
+                $pid = $docObject['parent'] ? $docObject['parent'] : any_intvar('pid');
 
                 // Get parent document (unpublished parents too)
                 $parent = evo()->getDocument($pid, 'template', null);
@@ -32,7 +32,7 @@ if (get_intvar('a') === 4) {
             case 'selected': // Template is inherited by Inherit Selected Template plugin
             case 'sibling':
                 // Get parent document id
-                $pid = $docObject['parent'] ? $docObject['parent'] : request_intvar('pid');
+                $pid = $docObject['parent'] ? $docObject['parent'] : any_intvar('pid');
 
                 if (config('auto_template_logic') === 'sibling') {
                     // Eoler: template_autologic in Evolution 1.0.5+
@@ -69,7 +69,7 @@ if (get_intvar('a') === 4) {
 $mc = new Mcc();
 
 // Get doc id
-$doc_id = request_intvar('id') ?: request_intvar('pid');
+$doc_id = any_intvar('id') ?: any_intvar('pid');
 
 // 本体の操作ボタンの帯（#actions）の中身を、QuickManager の保存・キャンセルに入れ替える（assets/plugins/qm/js/qm-edit.js）。
 $mc->controls = [
@@ -110,8 +110,8 @@ if ($this->hidesections != '') {
 $hiddenFields = '<input type="hidden" name="quickmanager" value="1" />';
 
 // Different doc to be refreshed?
-if (request_intvar('qmrefresh')) {
-    $hiddenFields .= '<input type="hidden" name="qmrefresh" value="' . request_intvar('qmrefresh') . '" />';
+if (any_intvar('qmrefresh')) {
+    $hiddenFields .= '<input type="hidden" name="qmrefresh" value="' . any_intvar('qmrefresh') . '" />';
 }
 
 // Output

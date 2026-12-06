@@ -27,7 +27,7 @@ function mm_inherit($fields, $roles = '', $templates = '')
     }
 
     // Get the parent info
-    $parentID = request_intvar('pid') ?: request_intvar('parent');
+    $parentID = any_intvar('pid') ?: post_intvar('parent');
 
     if (!$parentID) {
         return;
