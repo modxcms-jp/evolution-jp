@@ -759,7 +759,7 @@ class ManagerAPI
             return [];
         }
 
-        abort_if_invalid_id('id', true);
+        abort_if_invalid_id(anyv('id'), true);
         $id = request_intvar('id');
 
         $username = $this->editLockedBy(EvoFormFlow::screen($type, 'edit'), $id);

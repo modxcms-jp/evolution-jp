@@ -729,11 +729,12 @@ function request_uintvar($key, $default = null)
 }
 
 // id が整数として読めないときは、エラーで止める（新規作成など別の処理として続けない）。
-// $required が false（新規作成の画面など）なら、id が無いときと 0 のときは通す。
+// $value は確かめる値。取り出すのは呼び出し側で、受け取り元は呼び出し側が選ぶ（abort_if_invalid_id(getv('id'), true)）。
+// 確かめる値と、そのあとで使う値は同じ受け取り元にそろえる。
+// $required が false（新規作成の画面など）なら、値が無いとき（null・空文字）と 0 のときは通す。
 // 編集の画面のように id が必ず要るときは $required を true にする
-function abort_if_invalid_id($key = 'id', $required = false)
+function abort_if_invalid_id($value, $required = false)
 {
-    $value = anyv($key);
     if (!$required && ($value === null || $value === '' || $value === '0')) {
         return;
     }
