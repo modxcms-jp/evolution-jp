@@ -530,10 +530,10 @@ function label(key) {
     return kind === 'column' ? `${table}.${name}` : `${table} 索引 ${name}`;
 }
 
-// 新規インストールでは作らないが、上げたサイトには残す列（表.列）。消すのは次の版（assets/docs/deprecations.md）
+// 新規インストールでは作らないが、上げたサイトでは 0 以外の値が入っていると残す列（表.列）。
+// 20261207_120000_drop_retired_metatag_columns が、0 だけの列は消す（assets/docs/deprecations.md）
 const KEEP_COLUMNS = [
     'site_content.haskeywords', 'site_content.hasmetatags',
-    'user_roles.manage_metatags', 'user_roles.edit_doc_metatags',
 ];
 
 function cmdDiff(args) {
