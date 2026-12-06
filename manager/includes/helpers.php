@@ -766,10 +766,16 @@ function post_intvar($key)
     return to_intvar(postv($key, 0));
 }
 
-// GET と POST の両方（anyv()）から id として読む。両方で呼ばれる処理だけに使う
-function request_intvar($key)
+// GET と POST の両方（anyv()）から id として読む。本当に両方から届く値だけに使う（理由は assets/docs/request-input.md の K1〜K5）
+function any_intvar($key)
 {
     return to_intvar(anyv($key, 0));
+}
+
+// #1070 の M8 で消す。any_intvar() を使う
+function request_intvar($key)
+{
+    return any_intvar($key);
 }
 
 // 0 以上の整数として読む（GET / POST / 両方）。読めないときは $default（既定は null。0 と区別できる）。
@@ -784,17 +790,24 @@ function post_uintvar($key, $default = null)
     return to_uintvar(postv($key), $default);
 }
 
-function request_uintvar($key, $default = null)
+function any_uintvar($key, $default = null)
 {
     return to_uintvar(anyv($key), $default);
 }
 
-// id が整数として読めないときは、エラーで止める（新規作成など別の処理として続けない）。
-// $required が false（新規作成の画面など）なら、id が無いときと 0 のときは通す。
-// 編集の画面のように id が必ず要るときは $required を true にする
-function abort_if_invalid_id($key = 'id', $required = false)
+// #1070 の M8 で消す。any_uintvar() を使う
+function request_uintvar($key, $default = null)
 {
-    $value = anyv($key);
+    return any_uintvar($key, $default);
+}
+
+// id が整数として読めないときは、エラーで止める（新規作成など別の処理として続けない）。
+// $value は確かめる値。取り出すのは呼び出し側で、受け取り元は呼び出し側が選ぶ（abort_if_invalid_id(getv('id'), true)）。
+// 確かめる値と、そのあとで使う値は同じ受け取り元にそろえる。
+// $required が false（新規作成の画面など）なら、値が無いとき（null・空文字）と 0 のときは通す。
+// 編集の画面のように id が必ず要るときは $required を true にする
+function abort_if_invalid_id($value, $required = false)
+{
     if (!$required && ($value === null || $value === '' || $value === '0')) {
         return;
     }
@@ -915,9 +928,15 @@ function post_strvar($key, $default = '')
     return to_strvar(postv($key), $default);
 }
 
-function request_strvar($key, $default = '')
+function any_strvar($key, $default = '')
 {
     return to_strvar(anyv($key), $default);
+}
+
+// #1070 の M8 で消す。any_strvar() を使う
+function request_strvar($key, $default = '')
+{
+    return any_strvar($key, $default);
 }
 
 // 文字列として読む。空や空白もそのまま（GET / POST / 両方）
@@ -931,9 +950,15 @@ function post_textvar($key, $default = null)
     return to_textvar(postv($key), $default);
 }
 
-function request_textvar($key, $default = null)
+function any_textvar($key, $default = null)
 {
     return to_textvar(anyv($key), $default);
+}
+
+// #1070 の M8 で消す。any_textvar() を使う
+function request_textvar($key, $default = null)
+{
+    return any_textvar($key, $default);
 }
 
 // 真偽値として読む（GET / POST / 両方）
@@ -947,9 +972,15 @@ function post_boolvar($key, $default = false)
     return to_boolvar(postv($key), $default);
 }
 
-function request_boolvar($key, $default = false)
+function any_boolvar($key, $default = false)
 {
     return to_boolvar(anyv($key), $default);
+}
+
+// #1070 の M8 で消す。any_boolvar() を使う
+function request_boolvar($key, $default = false)
+{
+    return any_boolvar($key, $default);
 }
 
 // 選択肢の中の値として読む（GET / POST / 両方）
@@ -963,9 +994,15 @@ function post_choicevar($key, array $choices, $default)
     return to_choicevar(postv($key), $choices, $default);
 }
 
-function request_choicevar($key, array $choices, $default)
+function any_choicevar($key, array $choices, $default)
 {
     return to_choicevar(anyv($key), $choices, $default);
+}
+
+// #1070 の M8 で消す。any_choicevar() を使う
+function request_choicevar($key, array $choices, $default)
+{
+    return any_choicevar($key, $choices, $default);
 }
 
 // id の配列として読む（GET / POST / 両方）
@@ -979,9 +1016,15 @@ function post_idsvar($key)
     return to_idsvar(postv($key));
 }
 
-function request_idsvar($key)
+function any_idsvar($key)
 {
     return to_idsvar(anyv($key));
+}
+
+// #1070 の M8 で消す。any_idsvar() を使う
+function request_idsvar($key)
+{
+    return any_idsvar($key);
 }
 
 /**

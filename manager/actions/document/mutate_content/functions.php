@@ -508,7 +508,7 @@ function abort_if_document_form_denied($id)
     $i = manager()->action;
     if (in_array($i, [27, 131, 132])) {
         // 編集・下書きの画面は文書の ID が必須
-        abort_if_invalid_id('id', true);
+        abort_if_invalid_id(anyv('id'), true);
         // 開けない理由の判定は ManagerAPI の documentEditorDenial()（QuickManager と同じ）。理由ごとに出し分ける
         $denial = manager()->documentEditorDenial($id);
         if ($denial === 'no_permission' && $i == 27) {
