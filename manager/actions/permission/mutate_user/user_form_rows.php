@@ -58,8 +58,8 @@ function userFormProfileRows(array $data, array $countries): string
     ob_start();
     ?>
     <input type="text" id="dob" name="dob" class="DatePicker"
-        value="<?= manager()->dateInputValue($data['dob'] ?? null, 'dateOnly') ?>" onblur="documentDirty=true;">
-    <a class="clickable-label" onclick="document.userform.dob.value=''; return true;"><img
+        value="<?= manager()->dateInputValue($data['dob'] ?? null, 'dateOnly') ?>">
+    <a class="clickable-label" data-clear-date="dob"><img
             src="<?= manager_style_image_path('icons') ?>cal_nodate.gif"
             alt="<?= lang('remove_date') ?>"></a>
     <?php
@@ -384,8 +384,8 @@ function userFormLoginStateRows(array $data): string
         ?>
         <input type="text" id="<?= $name ?>" name="<?= $name ?>" class="DatePicker"
             value="<?= manager()->dateInputValue($data[$name] ?? null) ?>"
-            onblur="documentDirty=true;" readonly="readonly">
-        <a class="clickable-label" onclick="document.userform.<?= $name ?>.value=''; return true;"><img
+            readonly="readonly">
+        <a class="clickable-label" data-clear-date="<?= $name ?>"><img
                 src="<?= manager_style_image_path('icons') ?>cal_nodate.gif"
                 alt="<?= lang('remove_date') ?>" /></a>
         <?php
