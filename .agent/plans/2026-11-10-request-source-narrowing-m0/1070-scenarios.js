@@ -40,7 +40,10 @@ function dbRun(sqlText, input) {
     if (r.status !== 0) throw new Error('DB: ' + r.stderr.toString().slice(0, 500));
     return r.stdout.toString();
 }
-function restoreFixture() { dbRun(null, fs.readFileSync(opts.fixture)); }
+// fixture の固定の URL（fixed_site_url など）は、記録したときのアドレスのまま。今の検証環境のアドレスに合わせて流し込む
+function restoreFixture() {
+    dbRun(null, fs.readFileSync(opts.fixture, 'utf8').replace(/http:\/\/(127\.0\.0\.\d+|localhost)(:\d+)?\//g, config.base + '/'));
+}
 function runSetupSql(list) {
     if (!list || !list.length) return;
     dbRun(null, "SET sql_mode='';\n" + list.join(';\n') + ';\n');
@@ -80,8 +83,14 @@ function filesSnapshot(paths) {
 }
 
 // ---- 正規化 ----
-function normalize(s) {
+// 検証環境のアドレス（並走で変わる）
+function normalizeHost(s) {
     return s
+        .replace(/https?:\/\/(127\.0\.0\.\d+|localhost)(:\d+)?/g, 'http://<HOST>')
+        .replace(/\b127\.0\.0\.\d+\b/g, '<HOST>');
+}
+function normalize(s) {
+    return normalizeHost(s)
         .replace(/[0-9a-f]{32,64}/g, '<HEX>')                                         // csrf_token・hash 類
         .replace(/\b20\d\d[-/]\d\d[-/]\d\d[ T]\d\d:\d\d:\d\d(\.\d+)?/g, '<DT>')           // 日時
         .replace(/'(?=[a-z0-9]*[0-9])(?=[a-z0-9]*[a-z])[a-z0-9]{26,40}'/g, "'<SID>'")
@@ -277,7 +286,7 @@ async function main() {
                 const buf = bodyBuf;
                 const text = buf.toString('utf8');
                 const normBody = normalize(text);
-                const forms = /html/.test(ctype) ? formSnapshot(text) : '';
+                const forms = /html/.test(ctype) ? normalizeHost(formSnapshot(text)) : '';
                 const tables = dumpDb();
                 const dbLines = Object.keys(tables).sort().map(t => `## ${t}\n${tables[t].join('\n')}`).join('\n');
                 const files = sc.fs ? filesSnapshot(sc.fsPaths) : '';

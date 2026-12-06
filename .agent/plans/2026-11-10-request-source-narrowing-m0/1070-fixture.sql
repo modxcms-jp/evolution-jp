@@ -31,7 +31,7 @@ CREATE TABLE `modx_active_users` (
   `action` varchar(10) NOT NULL DEFAULT '',
   `ip` varchar(50) NOT NULL DEFAULT '',
   PRIMARY KEY (`internalKey`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Contains data about active users.';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC COMMENT='Contains data about active users.';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -41,6 +41,8 @@ CREATE TABLE `modx_active_users` (
 SET @OLD_AUTOCOMMIT=@@AUTOCOMMIT, @@AUTOCOMMIT=0;
 LOCK TABLES `modx_active_users` WRITE;
 /*!40000 ALTER TABLE `modx_active_users` DISABLE KEYS */;
+INSERT INTO `modx_active_users` VALUES
+(1,'admin',1796530195,0,'28','172.28.0.1');
 /*!40000 ALTER TABLE `modx_active_users` ENABLE KEYS */;
 UNLOCK TABLES;
 COMMIT;
@@ -57,7 +59,7 @@ CREATE TABLE `modx_categories` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `category` varchar(45) NOT NULL DEFAULT '',
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=7 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Categories to be used snippets,tv,chunks, etc';
+) ENGINE=InnoDB AUTO_INCREMENT=7 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC COMMENT='Categories to be used snippets,tv,chunks, etc';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -93,7 +95,7 @@ CREATE TABLE `modx_document_groups` (
   PRIMARY KEY (`id`),
   KEY `document` (`document`),
   KEY `document_group` (`document_group`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Contains data used for access permissions.';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC COMMENT='Contains data used for access permissions.';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -122,7 +124,7 @@ CREATE TABLE `modx_documentgroup_names` (
   `private_webgroup` tinyint(4) NOT NULL DEFAULT 0 COMMENT 'determines whether the document is private to web users',
   PRIMARY KEY (`id`),
   UNIQUE KEY `name` (`name`)
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Contains data used for access permissions.';
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC COMMENT='Contains data used for access permissions.';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -156,7 +158,7 @@ CREATE TABLE `modx_manager_log` (
   `itemname` varchar(255) DEFAULT NULL,
   `message` varchar(255) NOT NULL DEFAULT '',
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=13 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Contains a record of user interaction.';
+) ENGINE=InnoDB AUTO_INCREMENT=10 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC COMMENT='Contains a record of user interaction.';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -167,18 +169,15 @@ SET @OLD_AUTOCOMMIT=@@AUTOCOMMIT, @@AUTOCOMMIT=0;
 LOCK TABLES `modx_manager_log` WRITE;
 /*!40000 ALTER TABLE `modx_manager_log` DISABLE KEYS */;
 INSERT INTO `modx_manager_log` VALUES
-(1,1796524413,1,'admin',58,'-','MODX','Logged in'),
-(2,1796524413,1,'admin',17,'x','-','Editing settings'),
-(3,1796524414,1,'admin',17,'x','-','Editing settings'),
-(4,1796524414,1,'admin',30,'x','-','Saving settings'),
-(5,1796524415,1,'admin',26,'x','-','Refreshing site'),
-(6,1796524426,1,'admin',58,'-','MODX','Logged in'),
-(7,1796524427,1,'admin',27,'1','Home','Editing resource'),
-(8,1796524427,1,'admin',58,'-','MODX','Logged in'),
-(9,1796524427,1,'admin',28,'x','-','Changing password'),
-(10,1796524707,2,'editor',58,'-','MODX','Logged in'),
-(11,1796524718,2,'editor',58,'-','MODX','Logged in'),
-(12,1796524719,2,'editor',27,'5','新サービスのお知らせ','Editing resource');
+(1,1796530188,1,'admin',58,'-','MODX','Logged in'),
+(2,1796530189,1,'admin',17,'x','-','Editing settings'),
+(3,1796530189,1,'admin',17,'x','-','Editing settings'),
+(4,1796530190,1,'admin',30,'x','-','Saving settings'),
+(5,1796530190,1,'admin',26,'x','-','Refreshing site'),
+(6,1796530194,1,'admin',58,'-','MODX','Logged in'),
+(7,1796530195,1,'admin',27,'1','Home','Editing resource'),
+(8,1796530195,1,'admin',58,'-','MODX','Logged in'),
+(9,1796530195,1,'admin',28,'x','-','Changing password');
 /*!40000 ALTER TABLE `modx_manager_log` ENABLE KEYS */;
 UNLOCK TABLES;
 COMMIT;
@@ -197,7 +196,7 @@ CREATE TABLE `modx_manager_users` (
   `password` varchar(100) NOT NULL DEFAULT '',
   PRIMARY KEY (`id`),
   UNIQUE KEY `username` (`username`)
-) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Contains login information for backend users.';
+) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC COMMENT='Contains login information for backend users.';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -208,7 +207,7 @@ SET @OLD_AUTOCOMMIT=@@AUTOCOMMIT, @@AUTOCOMMIT=0;
 LOCK TABLES `modx_manager_users` WRITE;
 /*!40000 ALTER TABLE `modx_manager_users` DISABLE KEYS */;
 INSERT INTO `modx_manager_users` VALUES
-(1,'admin','$2y$12$LYXGMOJqmD//dQQzXOjZ6u0H9nq3NIxIfHHtYx.6CjywPylos6olK'),
+(1,'admin','$2y$12$qsoiVbgro3QN3vWuiYgVq.StrI5lFy5URPBvAaKwNKwyD8w5pAvQW'),
 (2,'editor','$2y$12$IuBw3PxBkDOHC598jL5eqeVzIzg9n1owFT.a2WihBv5.B1pEbImcq');
 /*!40000 ALTER TABLE `modx_manager_users` ENABLE KEYS */;
 UNLOCK TABLES;
@@ -228,7 +227,7 @@ CREATE TABLE `modx_member_groups` (
   `member` int(10) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   UNIQUE KEY `ix_group_member` (`user_group`,`member`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Contains data used for access permissions.';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC COMMENT='Contains data used for access permissions.';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -255,7 +254,7 @@ CREATE TABLE `modx_membergroup_access` (
   `membergroup` int(10) NOT NULL DEFAULT 0,
   `documentgroup` int(10) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Contains data used for access permissions.';
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC COMMENT='Contains data used for access permissions.';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -284,7 +283,7 @@ CREATE TABLE `modx_membergroup_names` (
   `name` varchar(191) NOT NULL DEFAULT '',
   PRIMARY KEY (`id`),
   UNIQUE KEY `name` (`name`)
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Contains data used for access permissions.';
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC COMMENT='Contains data used for access permissions.';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -312,7 +311,7 @@ CREATE TABLE `modx_migrations` (
   `id` varchar(100) NOT NULL,
   `applied_at` int(20) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -323,28 +322,29 @@ SET @OLD_AUTOCOMMIT=@@AUTOCOMMIT, @@AUTOCOMMIT=0;
 LOCK TABLES `modx_migrations` WRITE;
 /*!40000 ALTER TABLE `modx_migrations` DISABLE KEYS */;
 INSERT INTO `modx_migrations` VALUES
-('00000000_baseline',1796524411),
-('20261031_093958_fix_shifted_role3_permissions',1796524411),
-('20261107_112600_retire_manager_messages',1796524411),
-('20261107_120000_carry_over_tinymce_body_attributes',1796524411),
-('20261107_130000_rename_tinymce_editor_setting',1796524411),
-('20261107_180000_unblock_legacy_temporary_login_locks',1796524411),
-('20261111_120000_delete_orphan_document_group_rows',1796524411),
-('20261114_113541_retire_manager_inline_style',1796524411),
-('20261114_230000_remove_theme_welcome_copies',1796524411),
-('20261117_200000_remove_old_cli_entry',1796524411),
-('20261118_120000_align_migrations_table_collation',1796524411),
-('20261118_130000_drop_empty_retired_tables',1796524411),
-('20261118_180538_retire_html_import',1796524411),
-('20261121_180000_add_file_upload_permission',1796524411),
-('20261126_120000_remove_old_file_browser',1796524411),
-('20261129_212445_move_server_offset_to_site_timezone',1796524411),
-('20261201_120000_remove_docmanager_tv_ajax',1796524411),
-('20261201_180000_recalc_document_private_flags',1796524411),
-('20261201_180000_remove_orphan_resource_drafts',1796524411),
-('20261202_180000_remove_xhtml_urls_setting',1796524411),
-('20261203_120000_remove_cli_db_backup',1796524411),
-('20261203_180000_remove_unused_manager_style_images',1796524411);
+('00000000_baseline',1796530186),
+('20261031_093958_fix_shifted_role3_permissions',1796530186),
+('20261107_112600_retire_manager_messages',1796530186),
+('20261107_120000_carry_over_tinymce_body_attributes',1796530186),
+('20261107_130000_rename_tinymce_editor_setting',1796530186),
+('20261107_180000_unblock_legacy_temporary_login_locks',1796530186),
+('20261111_120000_delete_orphan_document_group_rows',1796530186),
+('20261114_113541_retire_manager_inline_style',1796530186),
+('20261114_230000_remove_theme_welcome_copies',1796530186),
+('20261117_200000_remove_old_cli_entry',1796530186),
+('20261118_120000_align_migrations_table_collation',1796530186),
+('20261118_130000_drop_empty_retired_tables',1796530186),
+('20261118_180538_retire_html_import',1796530186),
+('20261121_180000_add_file_upload_permission',1796530186),
+('20261126_120000_remove_old_file_browser',1796530186),
+('20261129_212445_move_server_offset_to_site_timezone',1796530186),
+('20261201_120000_remove_docmanager_tv_ajax',1796530186),
+('20261201_180000_recalc_document_private_flags',1796530186),
+('20261201_180000_remove_orphan_resource_drafts',1796530186),
+('20261202_180000_remove_xhtml_urls_setting',1796530186),
+('20261203_120000_remove_cli_db_backup',1796530186),
+('20261203_180000_remove_unused_manager_style_images',1796530186),
+('20261206_120000_log_drafts_with_non_content_changes',1796530186);
 /*!40000 ALTER TABLE `modx_migrations` ENABLE KEYS */;
 UNLOCK TABLES;
 COMMIT;
@@ -398,7 +398,7 @@ CREATE TABLE `modx_site_content` (
   KEY `parent` (`parent`),
   KEY `aliasidx` (`alias`),
   KEY `typeidx` (`type`)
-) ENGINE=InnoDB AUTO_INCREMENT=34 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Contains the site document tree.';
+) ENGINE=InnoDB AUTO_INCREMENT=34 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC COMMENT='Contains the site document tree.';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -462,7 +462,7 @@ CREATE TABLE `modx_site_htmlsnippets` (
   `snippet` mediumtext DEFAULT NULL,
   `locked` tinyint(4) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Contains the site chunks.';
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC COMMENT='Contains the site chunks.';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -491,7 +491,7 @@ CREATE TABLE `modx_site_module_access` (
   `module` int(11) NOT NULL DEFAULT 0,
   `usergroup` int(11) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Module users group access permission';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC COMMENT='Module users group access permission';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -519,7 +519,7 @@ CREATE TABLE `modx_site_module_depobj` (
   `resource` int(11) NOT NULL DEFAULT 0,
   `type` int(2) NOT NULL DEFAULT 0 COMMENT '10-chunks, 20-docs, 30-plugins, 40-snips, 50-tpls, 60-tvs',
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Module Dependencies';
+) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC COMMENT='Module Dependencies';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -563,7 +563,7 @@ CREATE TABLE `modx_site_modules` (
   `properties` text DEFAULT NULL,
   `modulecode` mediumtext DEFAULT NULL COMMENT 'module boot up code',
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Site Modules';
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC COMMENT='Site Modules';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -592,7 +592,7 @@ CREATE TABLE `modx_site_plugin_events` (
   `evtid` int(10) NOT NULL DEFAULT 0,
   `priority` int(10) NOT NULL DEFAULT 0 COMMENT 'determines plugin run order',
   PRIMARY KEY (`pluginid`,`evtid`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Links to system events';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC COMMENT='Links to system events';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -650,7 +650,7 @@ CREATE TABLE `modx_site_plugins` (
   `disabled` tinyint(4) NOT NULL DEFAULT 0 COMMENT 'Disables the plugin',
   `moduleguid` varchar(32) NOT NULL DEFAULT '' COMMENT 'GUID of module from which to import shared parameters',
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Contains the site plugins.';
+) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC COMMENT='Contains the site plugins.';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -697,7 +697,7 @@ CREATE TABLE `modx_site_revision` (
   PRIMARY KEY (`internalKey`),
   UNIQUE KEY `idx_revision` (`element`,`elmid`,`version`),
   KEY `status` (`status`)
-) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Contains revision data.';
+) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC COMMENT='Contains revision data.';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -735,7 +735,7 @@ CREATE TABLE `modx_site_snippets` (
   `error_reporting` varchar(8) NOT NULL DEFAULT 'inherit' COMMENT 'PHP error level override',
   `moduleguid` varchar(32) NOT NULL DEFAULT '' COMMENT 'GUID of module from which to import shared parameters',
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=7 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Contains the site snippets.';
+) ENGINE=InnoDB AUTO_INCREMENT=7 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC COMMENT='Contains the site snippets.';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -776,7 +776,7 @@ CREATE TABLE `modx_site_templates` (
   `parent` int(10) NOT NULL DEFAULT 0,
   `locked` tinyint(4) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Contains the site templates.';
+) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC COMMENT='Contains the site templates.';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -806,7 +806,7 @@ CREATE TABLE `modx_site_tmplvar_access` (
   `tmplvarid` int(10) NOT NULL DEFAULT 0,
   `documentgroup` int(10) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Contains data used for template variable access permissions.';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC COMMENT='Contains data used for template variable access permissions.';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -836,7 +836,7 @@ CREATE TABLE `modx_site_tmplvar_contentvalues` (
   PRIMARY KEY (`id`),
   KEY `idx_tmplvarid` (`tmplvarid`),
   KEY `idx_id` (`contentid`)
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Site Template Variables Content Values Link Table';
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC COMMENT='Site Template Variables Content Values Link Table';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -865,7 +865,7 @@ CREATE TABLE `modx_site_tmplvar_templates` (
   `templateid` int(11) NOT NULL DEFAULT 0,
   `rank` int(11) NOT NULL DEFAULT 0,
   PRIMARY KEY (`tmplvarid`,`templateid`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Site Template Variables Templates Link Table';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC COMMENT='Site Template Variables Templates Link Table';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -905,7 +905,7 @@ CREATE TABLE `modx_site_tmplvars` (
   `default_text` text DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `indx_rank` (`rank`)
-) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Site Template Variables';
+) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC COMMENT='Site Template Variables';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -939,7 +939,7 @@ CREATE TABLE `modx_system_cache` (
   PRIMARY KEY (`cache_id`),
   KEY `cache_section` (`cache_section`),
   KEY `cache_key` (`cache_key`)
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -949,8 +949,6 @@ CREATE TABLE `modx_system_cache` (
 SET @OLD_AUTOCOMMIT=@@AUTOCOMMIT, @@AUTOCOMMIT=0;
 LOCK TABLES `modx_system_cache` WRITE;
 /*!40000 ALTER TABLE `modx_system_cache` DISABLE KEYS */;
-INSERT INTO `modx_system_cache` VALUES
-(1,'docid_by_uri','/','1',1796525039);
 /*!40000 ALTER TABLE `modx_system_cache` ENABLE KEYS */;
 UNLOCK TABLES;
 COMMIT;
@@ -969,7 +967,7 @@ CREATE TABLE `modx_system_eventnames` (
   `service` tinyint(4) NOT NULL DEFAULT 0 COMMENT 'System Service number',
   `groupname` varchar(20) NOT NULL DEFAULT '',
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=1001 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='System Event Names.';
+) ENGINE=InnoDB AUTO_INCREMENT=1001 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC COMMENT='System Event Names.';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -1125,7 +1123,7 @@ CREATE TABLE `modx_system_settings` (
   `setting_name` varchar(50) NOT NULL DEFAULT '',
   `setting_value` text DEFAULT NULL,
   PRIMARY KEY (`setting_name`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Contains Content Manager settings.';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC COMMENT='Contains Content Manager settings.';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -1174,7 +1172,7 @@ INSERT INTO `modx_system_settings` VALUES
 ('failed_login_attempts','5'),
 ('fe_editor_lang','japanese-utf8'),
 ('filemanager_path','/var/www/html/content/files/'),
-('fixed_site_url','http://127.0.0.40/'),
+('fixed_site_url','http://127.0.0.44/'),
 ('friendly_alias_urls','1'),
 ('friendly_urls','1'),
 ('friendly_url_prefix',''),
@@ -1202,7 +1200,7 @@ INSERT INTO `modx_system_settings` VALUES
 ('rb_base_dir','[(base_path)]content/'),
 ('rb_base_url','content/'),
 ('rb_webuser','0'),
-('recent_update','1796524415'),
+('recent_update','1796530190'),
 ('remember_last_tab','1'),
 ('resource_tree_node_name','pagetitle'),
 ('resource_tree_show_deleted_default','0'),
@@ -1214,7 +1212,7 @@ INSERT INTO `modx_system_settings` VALUES
 ('send_errormail','3'),
 ('session.cookie.lifetime','604800'),
 ('settings_version','1.3.0J'),
-('site_id','6b14c97b15f58'),
+('site_id','6b14e00a9d92f'),
 ('site_name','My MODX Site'),
 ('site_slogan','ここにサイトのスローガン文を表示します。'),
 ('site_start','1'),
@@ -1312,7 +1310,7 @@ CREATE TABLE `modx_user_attributes` (
   `comment` text DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `userid` (`internalKey`)
-) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Contains information about the backend users.';
+) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC COMMENT='Contains information about the backend users.';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -1323,8 +1321,8 @@ SET @OLD_AUTOCOMMIT=@@AUTOCOMMIT, @@AUTOCOMMIT=0;
 LOCK TABLES `modx_user_attributes` WRITE;
 /*!40000 ALTER TABLE `modx_user_attributes` DISABLE KEYS */;
 INSERT INTO `modx_user_attributes` VALUES
-(1,1,'admin',2,'admin@example.com','','',0,0,0,4,1796524427,1796525039,0,'74724a0ad53762fe84ad77dee95b9dda',0,0,'','','','','','','',''),
-(2,2,'Editor',3,'editor@example.com','','',0,0,0,2,1796524707,1796524718,0,'8f7147395ba048910f5057c41a9cc76d',0,0,'','','','','','','',NULL);
+(1,1,'admin',2,'admin@example.com','','',0,0,0,3,1796530193,1796530195,0,'dcd84bf3869e552623e22b915f59c726',0,0,'','','','','','','',''),
+(2,2,'Editor',3,'editor@example.com','','',0,0,0,0,0,0,0,'',0,0,'','','','','','','',NULL);
 /*!40000 ALTER TABLE `modx_user_attributes` ENABLE KEYS */;
 UNLOCK TABLES;
 COMMIT;
@@ -1409,7 +1407,7 @@ CREATE TABLE `modx_user_roles` (
   `remove_locks` int(1) NOT NULL DEFAULT 0,
   `view_schedule` int(1) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Contains information describing the user roles.';
+) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC COMMENT='Contains information describing the user roles.';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -1442,7 +1440,7 @@ CREATE TABLE `modx_user_settings` (
   PRIMARY KEY (`user`,`setting_name`),
   KEY `setting_name` (`setting_name`),
   KEY `user` (`user`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Contains backend user settings.';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC COMMENT='Contains backend user settings.';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -1472,7 +1470,7 @@ CREATE TABLE `modx_web_groups` (
   `webuser` int(10) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   UNIQUE KEY `ix_group_user` (`webgroup`,`webuser`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Contains data used for web access permissions.';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC COMMENT='Contains data used for web access permissions.';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -1522,7 +1520,7 @@ CREATE TABLE `modx_web_user_attributes` (
   `comment` text DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `userid` (`internalKey`)
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Contains information for web users.';
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC COMMENT='Contains information for web users.';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -1553,7 +1551,7 @@ CREATE TABLE `modx_web_user_settings` (
   PRIMARY KEY (`webuser`,`setting_name`),
   KEY `setting_name` (`setting_name`),
   KEY `webuserid` (`webuser`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Contains web user settings.';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC COMMENT='Contains web user settings.';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -1582,7 +1580,7 @@ CREATE TABLE `modx_web_users` (
   `cachepwd` varchar(100) NOT NULL DEFAULT '' COMMENT 'Store new unconfirmed password',
   PRIMARY KEY (`id`),
   UNIQUE KEY `username` (`username`)
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -1611,7 +1609,7 @@ CREATE TABLE `modx_webgroup_access` (
   `webgroup` int(10) NOT NULL DEFAULT 0,
   `documentgroup` int(10) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Contains data used for web access permissions.';
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC COMMENT='Contains data used for web access permissions.';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -1640,7 +1638,7 @@ CREATE TABLE `modx_webgroup_names` (
   `name` varchar(191) NOT NULL DEFAULT '',
   PRIMARY KEY (`id`),
   UNIQUE KEY `name` (`name`)
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Contains data used for web access permissions.';
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC COMMENT='Contains data used for web access permissions.';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -1666,4 +1664,4 @@ SET AUTOCOMMIT=@OLD_AUTOCOMMIT;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*M!100616 SET NOTE_VERBOSITY=@OLD_NOTE_VERBOSITY */;
 
--- Dump completed on 2026-12-06  2:55:24
+-- Dump completed on 2026-12-06  4:29:44

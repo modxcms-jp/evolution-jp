@@ -48,3 +48,5 @@ INSERT INTO modx_site_content (id,type,contentType,pagetitle,alias,published,par
 (33,'document','text/html','p1070 weblogin','p1070-weblogin',1,0,0,'[[WebLogin?]]',0,33,1,0,1,1700000000,1,1700000000,0,0,0,1700000000,0,0);
 -- ファイル管理（管理モード）のルートを content/files にする（ファイルピッカーの files と同じ場所で操作の違いだけを見る）
 REPLACE INTO modx_system_settings (setting_name,setting_value) VALUES ('filemanager_path','/var/www/html/content/files/');
+-- editor のパスワードを bcrypt（cost 12）にする。setup-site.js が入れる MD5 のままだと、ログインのたびに（ランダムな salt で）ハッシュが書き換わり、DB の控えが毎回違ってしまう。パスワードは Passw0rd!2026
+UPDATE modx_manager_users SET password='$2y$12$IuBw3PxBkDOHC598jL5eqeVzIzg9n1owFT.a2WihBv5.B1pEbImcq' WHERE username='editor';

@@ -9,19 +9,33 @@
 | `1070-scenarios.js` | 流すスクリプト（Playwright。`scripts/lib.js` の `login()`、`page.request`、リダイレクトは追わない） |
 | `1070-seed.sql` | シナリオの前提のデータ（ゴミ箱の文書・下書き・グループ・Web ユーザーなど）。`setup-site.js --sample --editor` の直後に流す |
 | `1070-fixture.sql` | seed を流したあとの DB の控え。各シナリオ（各型）の前に流し込む |
-| `1070-m0.tsv` | M0（main 750453613）の結果。中身（正規化した本文・フォームの欄・ファイル・テーブルごとのハッシュ・DB のダンプ。約 50MB）は置いていないので、差が出たシナリオは main で `--scenario` を付けて流し直し、`--detail` の中身を `diff` で見る |
+| `1070-m0.tsv` | M0 の結果（基準は下の「基準のコミット」。2026-12-06 に、#1844 などを取り込んだ f6499c503529f53b405506a114bef5835de9d8fb で取り直した）。中身（正規化した本文・フォームの欄・ファイル・テーブルごとのハッシュ・DB のダンプ。約 50MB）は置いていないので、差が出たシナリオは main で `--scenario` を付けて流し直し、`--detail` の中身を `diff` で見る |
 | `runall.sh`・`rerun-some.sh` | 全部を 2 回流す・一部を流し直して差し替える（`OUT=<出力先>` を渡す） |
 | `cmp.py`・`cover.py`・`splice.py` | 2 つの TSV の比較・判定表の行の網羅の確認・流し直した行の差し替え |
 
+## 基準のコミット
+
+- `f6499c503529f53b405506a114bef5835de9d8fb`（M1 を書く前の HEAD。main 750453613 に #1844 などが入ったあと）。名前 `v1070m1`・アドレス `127.0.0.44` で、全 149 本・533 要求を 2 回流して差 0、V3 は全シナリオで V1 と同じ、V1 がエラーになるのは `m2-csrf-missing-token`（403）だけ
+- 750453613 の記録（アドレス 127.0.0.40）との違い: 状態・`Location`・ファイルの一覧・Set-Cookie は 533 要求すべて同じ。本文とフォームの欄が変わったのは次のとおり。
+  - 文書の編集画面の前後の空白行（文書の編集・新規・テンプレートの切り替え・保存後の戻り・ウェブリンク・QuickManager・ManagerManager のシナリオ）と、下書きの編集画面（`m3-draft-*`。別名・テンプレート・メニューオーダーなどの欄が出なくなった）: #1844 で下書きの編集が中身だけになったため
+  - `m7-install-mode-*`: インストーラの `upgrade-auth-guard` に `data-installer-auth` 属性が付いた（main の変更）
+  - `m4-user-edit`・`m2-safemode-toggle` の V0: 合計ログイン回数・前回のログイン日時（環境を作り直したときの DB の履歴。コードの変更ではない）
+
+## 記録の揺れ・環境による違い
+
+- 検証環境のアドレス（`127.0.0.N` と `localhost`）は、本文・`Location`・フォームの欄・DB の行のどれでも `<HOST>` に置き換えて記録する。並走するほかの検証とアドレスが違っても、同じ結果になる。DB の控え（`1070-fixture.sql`）の `fixed_site_url` などは、流し込むときに今の環境のアドレスへ書き換える。
+- `setup-site.js --editor` は editor のパスワードを MD5 で入れる。そのままだと、ログインのたびに（ランダムな salt で）bcrypt に書き換わり、DB の行が毎回変わる。`1070-seed.sql` の最後で bcrypt（cost 12）にしている。
+- `m2-quickmanager-header`・`m2-quickmanager-header-body` は、QuickManager と ManagerManager の出力の順が、まれに入れ替わることがあった（取り直しの 2 回目に 1 度だけ。同じシナリオを単独で 3 回流すと毎回同じ。流し直して差 0）。優先順位が同じプラグインの実行順が決まっていない可能性がある。差が出たら、そのシナリオだけ `rerun-some.sh` で流し直す。
+
 ## 環境の立て方（M0 と同じ。`adaptive-validation-runner` の手順）
 
-リポジトリのルート（作業ツリー）で。名前とアドレスは並走するほかの検証と重ならないものにする（M0 は `v1070m0` / `127.0.0.40`）。
+リポジトリのルート（作業ツリー）で。名前とアドレスは並走するほかの検証と重ならないものにする（M0 は `v1070m0` / `127.0.0.40`、取り直しは `v1070m1` / `127.0.0.44`）。
 
     EVO_VALIDATE_NAME=v1070m0 EVO_BIND_IP=127.0.0.40 docker compose -f compose.yml -f .claude/skills/adaptive-validation-runner/scripts/compose.validation.yml up -d --build
     EVO_VALIDATE_NAME=v1070m0 EVO_BIND_IP=127.0.0.40 NODE_PATH=<pw>/node_modules node .claude/skills/adaptive-validation-runner/scripts/setup-site.js --sample --editor
     EVO_VALIDATE_NAME=v1070m0 EVO_BIND_IP=127.0.0.40 NODE_PATH=<pw>/node_modules node .claude/skills/adaptive-validation-runner/scripts/smoke.js
 
-`temp/cache` が root 所有で作られていると、インストーラの確認が通らない。そのときは `docker exec -u root <名前>-app chown -R www-data:www-data /var/www/html/temp/cache` で直してから `setup-site.js` をやり直す。
+`config.inc.php` が残っていて DB が空のときは `setup-site.js` に `--reinstall` を付ける（退避してから入れ直す）。`temp/cache` が root 所有で作られていると、インストーラの確認が通らない。そのときは `docker exec -u root <名前>-app chown -R www-data:www-data /var/www/html/temp/cache` で直してから `setup-site.js` をやり直す。
 
 ## 作り直し（fixture が無いとき）
 
