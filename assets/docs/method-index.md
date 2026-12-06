@@ -39,6 +39,7 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | 管理者（絞り込みを受けない）か | `manager()->isAdmin()`・`bypassesDocumentGroups()` | `assets/docs/permissions.md` の「「管理者」の判定」 |
 | 文書の状態を変えてよいか（ゴミ箱・公開・完全削除の前） | `manager()->isDocumentInScope($id)` | `assets/docs/permissions.md` の「ManagerAPI の判定」 |
 | 編集画面・新規作成の画面を開けるか | `manager()->documentEditorDenial($id)`・`canCreateDocumentUnder($parent)` | `assets/docs/permissions.md` の「ManagerAPI の判定」 |
+| ロールの権限を、権限の依存の表に合わせる（足さずに外す。DB には触れない） | `manager()->normalizeRolePermissions($permissions)`（外した権限名は `removed`）。表そのものは `permissionDependencies()` | `assets/docs/permissions.md` の「権限の依存（PERMISSION_DEPENDENCIES）」 |
 | 一覧の SQL を、開ける文書に絞る | `manager()->documentScopeCondition($alias)`・`documentAccessCondition($alias)` | `assets/docs/permissions.md` の「ManagerAPI の判定」 |
 | 許可するリソースの範囲の中か | `manager()->isInAllowedParents($id)`（保存の判定）・`isContainAllowed($id)`（表示だけ） | `assets/docs/permissions.md` の「許可するリソース（allowed_parents）」 |
 
