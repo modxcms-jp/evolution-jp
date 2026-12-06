@@ -293,17 +293,6 @@ function aliasAsSaved($alias)
     return stripAliasSuffix($alias);
 }
 
-// 更新では friendly_url_suffix を外して保存する
-function stripAliasSuffix($alias)
-{
-    $suffix = (string)evo()->conf_var('friendly_url_suffix');
-    $len = strlen($suffix);
-    if (postedMode() === 'edit' && $len && substr($alias, -$len) === $suffix) {
-        return substr($alias, 0, -$len);
-    }
-    return $alias;
-}
-
 function _check_duplicate_alias($id, $alias, $parent)
 {
     if (evo()->config('use_alias_path')) {
@@ -850,4 +839,15 @@ function validated($key = null, $default = null)
     }
 
     return $form_v;
+}
+
+// 更新では friendly_url_suffix を外して保存する
+function stripAliasSuffix($alias)
+{
+    $alias = (string)$alias;
+    $suffix = (string)evo()->conf_var('friendly_url_suffix');
+    if (postedMode() !== 'edit' || $suffix === '' || substr($alias, -strlen($suffix)) !== $suffix) {
+        return $alias;
+    }
+    return substr($alias, 0, -strlen($suffix));
 }
