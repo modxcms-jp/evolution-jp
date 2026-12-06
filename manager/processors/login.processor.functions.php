@@ -583,7 +583,7 @@ function managerLogin()
     $_SESSION['modx.session.created.time'] = request_time();
     $_SESSION['mgrDocgroups'] = manager()->getMgrDocgroups(user('internalKey'));
 
-    if (request_strvar('rememberme')) {
+    if (input('rememberme')) {
         $_SESSION['modx.mgr.session.cookie.lifetime'] = (int)evo()->config('session.cookie.lifetime', 0);
         setcookie(
             'modx_remember_manager',
