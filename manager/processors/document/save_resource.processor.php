@@ -347,17 +347,6 @@ function _check_duplicate_alias($id, $alias, $parent)
     return $alias;
 }
 
-// 更新では friendly_url_suffix を外して保存する
-function stripAliasSuffix($alias)
-{
-    $alias = (string)$alias;
-    $suffix = (string)evo()->conf_var('friendly_url_suffix');
-    if (postedMode() !== 'edit' || $suffix === '' || substr($alias, -strlen($suffix)) !== $suffix) {
-        return $alias;
-    }
-    return substr($alias, 0, -strlen($suffix));
-}
-
 // 列の長さを超える入力は、DB に渡さず（500 にせず）入力を残して編集画面へ戻す
 function checkFieldLengths()
 {
@@ -862,4 +851,15 @@ function validated($key = null, $default = null)
     }
 
     return $form_v;
+}
+
+// 更新では friendly_url_suffix を外して保存する
+function stripAliasSuffix($alias)
+{
+    $alias = (string)$alias;
+    $suffix = (string)evo()->conf_var('friendly_url_suffix');
+    if (postedMode() !== 'edit' || $suffix === '' || substr($alias, -strlen($suffix)) !== $suffix) {
+        return $alias;
+    }
+    return substr($alias, 0, -strlen($suffix));
 }
