@@ -91,7 +91,12 @@ $tmp = [
 evo()->invokeEvent('OnPluginFormSave', $tmp);
 
 evo()->clearCache();
-EvoFormFlow::redirectAfterSave('plugin', $savedId, EvoFormFlow::postedAfterSave());
+EvoFormFlow::redirectAfterSave(
+    'plugin',
+    $savedId,
+    EvoFormFlow::postedAfterSave(),
+    EvoElementTypes::refreshQuery('plugin')
+);
 
 
 # Save Plugin Event Listeners

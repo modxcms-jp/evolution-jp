@@ -22,6 +22,16 @@ if ($requiresInstaller) {
     );
 }
 
+// InnoDB でない本体の表が残っているうちは流さない（マイグレーションがトランザクションを使える前提のため）。
+// 変換はアップデーター（install/）だけが行う
+$nonInnodb = EvoMigrator::nonInnodbCoreTables((string) db()->table_prefix);
+if ($nonInnodb) {
+    cli_usage(
+        'These core tables are not InnoDB: ' . implode(', ', array_column($nonInnodb, 'name')) . '. '
+        . 'Convert them to InnoDB with the installer (install/) before running php evo.php migrate.'
+    );
+}
+
 $result = $migrator->run();
 
 foreach ($result['applied'] as $id) {

@@ -122,6 +122,102 @@ class EvoMigrator
     }
 
     /**
+     * 本体の表の名前（接頭辞なし）。本体の表かどうかの判定の正本（拡張が作った表は含まない）。
+     * アップデーターの utf8mb4・InnoDB への変換と、MyISAM の確かめが、この一覧を使う
+     */
+    public static function coreTables(): array
+    {
+        return [
+            'active_users',
+            'categories',
+            'document_groups',
+            'documentgroup_names',
+            'manager_log',
+            'manager_users',
+            'member_groups',
+            'membergroup_access',
+            'membergroup_names',
+            'site_content',
+            'site_htmlsnippets',
+            'site_module_access',
+            'site_module_depobj',
+            'site_modules',
+            'site_plugin_events',
+            'site_plugins',
+            'site_revision',
+            'site_snippets',
+            'site_templates',
+            'site_tmplvar_access',
+            'site_tmplvar_contentvalues',
+            'site_tmplvar_templates',
+            'site_tmplvars',
+            'system_cache',
+            'system_eventnames',
+            'system_settings',
+            'user_attributes',
+            'user_roles',
+            'user_settings',
+            'web_groups',
+            'web_user_attributes',
+            'web_user_settings',
+            'web_users',
+            'webgroup_access',
+            'webgroup_names',
+            'migrations',
+        ];
+    }
+
+    /**
+     * coreTables() の各名前に接頭辞を付け、エスケープして引用符で囲み、コンマでつないだもの（`IN (…)` の中身）
+     */
+    public static function coreTableNamesIn(string $prefix): string
+    {
+        $names = [];
+        foreach (self::coreTables() as $table) {
+            $names[] = "'" . db()->escape($prefix . $table) . "'";
+        }
+        return implode(',', $names);
+    }
+
+    /**
+     * 本体の表のうち、エンジンが InnoDB でないもの（表名は接頭辞つき、bytes は DATA_LENGTH + INDEX_LENGTH）。
+     * 本体の表は coreTables() の各名前に接頭辞を付けた完全一致で選ぶ（LIKE では接頭辞の「_」が任意の 1 文字に当たる）
+     *
+     * @return array|null [['name' => 表名, 'bytes' => int], ...]。読めなければ null
+     */
+    public static function nonInnodbCoreTables(string $prefix): ?array
+    {
+        // 開けない表（crashed など）は ENGINE が NULL になるので、InnoDB でないものとして含める
+        $rs = db()->query(
+            sprintf(
+                "SELECT TABLE_NAME, DATA_LENGTH + INDEX_LENGTH AS BYTES FROM INFORMATION_SCHEMA.TABLES "
+                . "WHERE TABLE_SCHEMA = '%s' AND TABLE_NAME IN (%s) AND (ENGINE IS NULL OR ENGINE <> 'InnoDB') "
+                . "ORDER BY TABLE_NAME",
+                db()->escape(db()->dbase),
+                self::coreTableNamesIn($prefix)
+            ),
+            false
+        );
+        if (!$rs) {
+            return null;
+        }
+        $tables = [];
+        while ($row = db()->getRow($rs)) {
+            $tables[] = ['name' => $row['TABLE_NAME'], 'bytes' => (int)$row['BYTES']];
+        }
+        return $tables;
+    }
+
+    /**
+     * InnoDB でない本体の表が残っているか。アップデーターの実行と php evo.php migrate が、マイグレーションの前に確かめる。
+     * 読めないときは、止めない側（false）に倒す
+     */
+    public static function hasMyisamCoreTables(string $prefix): bool
+    {
+        return (bool)self::nonInnodbCoreTables($prefix);
+    }
+
+    /**
      * 記録の表が無ければ作る。文字セットと照合順序は system_settings にそろえる
      * （ほかの表はインストール時に選んだ照合順序で作られる。指定しないと DB の既定になり、MySQL 8 では utf8mb4_0900_ai_ci になる）
      */
@@ -136,7 +232,7 @@ class EvoMigrator
             . 'id varchar(' . self::MAX_ID_LENGTH . ') NOT NULL, '
             . "applied_at int(20) NOT NULL DEFAULT '0', "
             . 'PRIMARY KEY (id)) '
-            . "DEFAULT CHARSET={$collation['charset']} COLLATE={$collation['collation']}",
+            . "ENGINE=InnoDB ROW_FORMAT=DYNAMIC DEFAULT CHARSET={$collation['charset']} COLLATE={$collation['collation']}",
             false
         );
         if ($rs === false) {
