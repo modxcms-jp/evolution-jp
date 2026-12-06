@@ -416,14 +416,13 @@ SQL_QUERY;
             switch ($status) {
                 case self::ST_DRAFT:
 
-                    $rs = db()->select('content', '[+prefix+]site_revision', "elmid=$id AND status='draft'");
-                    if ($row = db()->getRow($rs)) {
-                        $row = unserialize($row['content']);
-                        foreach ($row as $k => $v) {
-                            if (preg_match('/^tv([0-9]+)(.*)$/', $k, $mt)) {
-
+                    $rs = db()->select('internalKey', '[+prefix+]site_revision', "elmid=$id AND status='draft'");
+                    if (db()->getRow($rs)) {
+                        // 下書きの中身は REVISION::getDraft() で読む（中身の項目と tv<数字> のキーだけ）
+                        evo()->loadExtension('REVISION');
+                        foreach (evo()->revision->getDraft($id) as $k => $v) {
+                            if (preg_match('/^tv([0-9]+)$/', $k, $mt)) {
                                 if (is_array($v)) {
-                                    //rivisionテーブルに保存されているデータは一部リソース編集画面のPOSTフォーマットに合わせているのでその調整
                                     //チェックボックス
                                     $this->tv[$mt[1]]['value'] = implode('||', $v);
                                 } else {
@@ -433,7 +432,6 @@ SQL_QUERY;
                                 $this->content[$k] = $v;
                             }
                         }
-                        evo()->logEvent(1, 1, print_r($this->content, true), 'debug3');
                     } else {
                         $this->logWarn('下書きが存在しません。');
                         return false;

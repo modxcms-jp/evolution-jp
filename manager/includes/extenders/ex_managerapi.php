@@ -231,7 +231,7 @@ class ManagerAPI
 
     /**
      * 入力エラーで編集画面（4: 新規、72: ウェブリンク、27・131: 更新）へ戻すときの URL。
-     * 差し戻した入力（saveFormValues）の template を newtemplate で渡し、
+     * 差し戻した入力（saveFormValues）の template を newtemplate で渡し（131 は今の文書のテンプレートを使うので渡さない）、
      * 戻った画面がそのテンプレートの TV を読めるようにする。親（parent）は差し戻した入力で上書きされる
      */
     public function formReturnUrl($action, $id = 0, $template = 0): string
@@ -1008,8 +1008,10 @@ class ManagerAPI
     {
         // 知らせを読まずに残す応答（出しても、読み直しや移動、別の部分の応答で消える）:
         // - 管理画面ごと読み直す画面（refresh=page。グローバル設定の保存のあとの待ちの画面など）
+        // - 断片を差し込まずに、その画面を管理画面ごと読み直す応答（シェルの断片で refresh=reload。プラグインの保存のあとなど）。読み直した画面で出す。全体の読み込みならその場で出す
         // - シェルの部品（ツリーなど）の再取得（a=1）。本文ではないので、読むと知らせが消える
-        if (get_choicevar('refresh', ['page'], '') === 'page' || (int)$this->action === 1) {
+        $refresh = get_choicevar('refresh', ['page', 'reload'], '');
+        if ($refresh === 'page' || ($refresh === 'reload' && evoIsPaneResponse()) || (int)$this->action === 1) {
             return '';
         }
         // 移動の応答（保存の processor が Location を付けたあと、index.php の後処理がここへ来る）では出さない。
@@ -1253,7 +1255,7 @@ class ManagerAPI
      * 出すグループがあるのに、利用者がどれにも所属していない（そのため選べるグループが無い）。
      * 管理者（isAdmin()）は対象外で、グループの権限（access_permissions・web_access_permissions）の
      * どちらかを持つときだけ。
-     * 使う場所: 文書の編集・下書きの編集画面（mutate_content.dynamic.php・mutate_draft.dynamic.php）。
+     * 使う場所: 文書の編集画面（mutate_content.dynamic.php）。
      * use_udperms が有効なときだけ呼ぶ前提（ここでは use_udperms を見ない）
      *
      * @return bool

@@ -88,6 +88,18 @@ TopicPath 2.0.4（2023-12）で引数の名前を `&stopIds` に変えたあと�
 
 PR・Issue: #1852・#2025・#2048
 
+### MyISAM のテーブル
+
+本体のテーブルを InnoDB にそろえ、MyISAM を考慮した扱いをやめた。警告: なし。新規インストールは全部の表を InnoDB（`ROW_FORMAT=DYNAMIC`）で作る。MyISAM の本体の表が残る古いサイトは、アップデーターが、マイグレーションの前に 1 表ずつ InnoDB に変換する（変換の段。プログレスバーが出る）。
+
+- 変換するのは本体のテーブル（`EvoMigrator::coreTables()`）だけ。拡張が作ったテーブルは MyISAM のまま残る。手で変換する SQL は `migrations.md` の「テーブルのエンジン（InnoDB）」
+- InnoDB が使えない DB は、アップデーターの状態確認で止まる
+- 変換の段を通らずに実行の段を開いても、InnoDB でない本体のテーブルが残っていれば、何も変更せずに中断する
+- `php evo.php migrate` は、InnoDB でない本体のテーブルが残っていると、マイグレーションを流さずに止まる（変換はアップデーターで行う）
+- マイグレーションは、InnoDB のテーブルの上で流れるので、DML をトランザクションでまとめてよい（DDL は暗黙のコミットで戻せない）。「MyISAM の表の変更は途中で戻せない」ことを考えた書き方は要らない
+
+Issue: #2020
+
 ### @DIRECTORY・@DIR の値
 
 テンプレート変数の選択肢を作る `@DIRECTORY`・`@DIR` の値に、フォルダーとファイル名の間の `/` が入るようにした。`@DIRECTORY assets/images` の選択肢の値は `assets/imagesphoto.jpg` から `assets/images/photo.jpg` になる（表示の名前 `photo.jpg` は同じ）。警告: なし。
@@ -146,6 +158,24 @@ PR・Issue: #2017
 DocAPI の `setValue()`（`evo()->doc`）を消した。警告: なし。文書の保存の処理（`save_resource.processor.php`）の中にだけある関数を呼んでいたので、保存の画面の外からは動かず、本体にも呼び出しが無かった。保存する値を決める整形は `normalizeForSave($form_v, $mode, $canPublish, $userId)` に移した（戻り値は `[値, 理由]`。`method-index.md`）。文書の保存の処理のファイルの中の関数（`get_alias()`・`_check_duplicate_alias()`・`checkPublished()`・`checkPub_date()`・`checkUnpub_date()`・`checkPublishedon()`・`checkPublishedby()`・`getPublishPermission()`・`checkFolderStatus()`・`updateParentStatus()`・`folder2doc()`）も同じ理由で消した。保存のイベント（`OnBeforeDocFormSave`・`OnDocFormSave`）のプラグインからなら呼べたが、本体・同梱には呼び出しが無い。代わりは DocAPI のメソッド（`method-index.md` の「保存する値を整える」）。
 
 PR・Issue: #1844
+
+### 下書きで変えられる項目
+
+下書きが持つ項目を、文書の中身だけにした。警告: なし。下書きで変えられるのは、題名・長い題名・説明・要約・本文・メニューの名前・リンク属性・TV だけで、エイリアス・親・テンプレート・メニューの並び順・公開日などは通常の保存で変える。下書きの持つ項目と採用の流れは `drafts.md`。
+
+- 1.3 以前に保存した下書きを採用すると、中身の項目だけが反映される（予約の下書きも同じ）。1.3 では、下書きに入れたエイリアス・親なども採用で文書へ書いていたので、「来月 1 日にエイリアスを変える」ような予約は、本文や題名だけが変わり、エイリアスは変わらない。アップデートのマイグレーション（`20261206_120000_log_drafts_with_non_content_changes`）が、中身以外の項目が今の文書と違う下書きを探し、文書の ID・下書きの状態（`standby`・`draft`。予約を先に見られるように）・項目名をシステムログに 1 回残す（下書きも文書も書き換えない）。ログは `php evo.php log:search "Drafts with changes" --level=warning` で読める
+  - 下書きを作ったあとの文書の変更（並べ替えで変わった `menuindex`、子ができた `isfolder` など）や、1.3 の画面の既定値（ウェブリンクの `cacheable` など）も、違いとして出る。出た項目が予約したかった変更とは限らない
+  - 下書きを保存し直すと、古い値は消える。必要な値は、先にログで確かめて、通常の保存で反映する
+  - ログに載るのは、文書の ID の順で先頭 50 文書まで（件数は `count`）
+- 採用しても `publishedon` が変わらなくなった（新着の一覧の先頭に来ない）。`published`・`publishedby` も変えない
+- 下書きの画面（a=131）に「設定」のタブと「アクセス権」のタブが無くなった。`OnDocFormRender` でこれらのタブに欄を足すプラグインは、下書きの画面では足す先が無い。リンク属性の欄は「一般」のタブの「メニュー」のまとまりに出る。`custom_tpl_dir` に前の版の `tab_general.tpl` を置いたサイトでは、下書きの画面にリンク属性の欄が出ない（`[+fieldLink_attributes+]` を足す。値は消えない）。同じく前の版の `_template.tpl` では、予約の採用に失敗した下書きの理由が出ない（`[+draftAdoptFailedNotice+]` を足す）
+- 下書きの画面で、ManagerManager の規則が外した欄に当たっても何も起きない。`mm_requireFields` は、画面に無い欄を確かめない。これは通常の編集画面でも同じで、公開の権限の無い利用者に出ない `unpub_date` や、今のテンプレートに無い TV を必須にした規則で、名前の空のダイアログのまま保存が止まっていたのが止まらなくなる。`mm_moveFieldsToTab` で「設定」のタブへ移す規則は、下書きの画面では欄が元の位置のままになる
+- 予約の採用に失敗したとき（長さの超過・ゴミ箱の文書・読めない下書き・途中で止まった）は、試し直さずに下書きへ戻し、理由を残す。ゴミ箱の文書の予約は採用しない（今すぐ採用は今までどおり通る）。予定の一覧（a=70）・下書きの画面・リソースツリーと子リソースの一覧のアイコン・システムログに出る。同時に来た要求が同じ予約を 2 回採用することもなくなった
+- `REVISION::getDraft()` は、中身の項目（`REVISION::DRAFT_FIELDS`）と `tv<数字>` のキーだけを返す。下書きの行が壊れていても通知や例外にならず、空として返す。`Document` クラス（`ex_documentapi.php`）の下書きの読み込みも `getDraft()` を通るようにし、TV の値を接頭辞つきの値で上書きしていた不具合が消えた
+- `DocAPI::draftForAdoption($docid, $draft)` の第 3 引数（`$canPublish`）を消した。戻り値は `[採用する値, 理由]` で、理由は `['code' => …, 'message' => …]`（`normalizeForSave()` と同じ形。長さの超過は `'code' => 'too_long'` と、超えた項目名の `'field'` を持つ）。`DocAPI::update()` と `updateFromDraft()` に、最後の引数 `$clearCache = true` を足した。偽にするとキャッシュを消さない（まとめて何件も更新する呼び出し側が、最後に 1 回だけ消すため。既定のままなら今までと同じ）
+- キャッシュのファイルを消す処理（`synccache::emptyCache()`・`clearCache($docid)`）は、消そうとしたファイルが既に無ければ成功として扱う（`Filesystem::unlinkIfExists()`）。並行の要求がぶつかっても 500 にならない。まだあるのに消せなかったとき（権限・ロックなど）は、消去を止めず、システムログに警告を 1 件残す（消去 1 回につき 1 件。件数と先頭 5 件のパス）
+
+PR・Issue: #1844・#2082・#2084
 
 ### DBAPI の接続メソッド
 

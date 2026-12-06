@@ -27,65 +27,64 @@ if (!manager()->isInAllowedParents($id)) {
 }
 
 $afterSave = EvoFormFlow::postedAfterSave(['save_draft', 'save_standby']);
+// 予約は公開の予定を決める操作なので、公開の権限を求める（採用の処理 a=129 と同じ）
+if ($afterSave === 'save_standby' && !hasPermission('publish_document')) {
+    alert()->setError(3);
+    alert()->dumpError();
+    return;
+}
 // 日付の誤りなどで差し戻されても選択が残るよう、先頭で覚える。次に文書の画面を開いたときの既定として覚える（下書きの採用は覚えても、文書の画面ではグローバル設定の既定になる）
 EvoFormFlow::rememberDocumentAfterSave($afterSave);
 
 evo()->loadExtension('REVISION');
 evo()->loadExtension('DocAPI');
+include_once MODX_BASE_PATH . 'manager/actions/document/mutate_content/functions.php';
 
-// 解釈できない日付は DB に渡す前に拒否して、編集画面へ戻す（通常の保存と同じ規則）
-$post = postv();
-foreach (['pub_date', 'unpub_date'] as $dateField) {
-    // 空白だけは空の日付（通常の保存の initValue() と同じ）
-    $dateValue = trim((string)array_get($post, $dateField, ''));
-    if (isset($post[$dateField])) {
-        $post[$dateField] = $dateValue;
-    }
-    if (evo()->parseDateInput($dateValue) === null) {
-        manager()->saveFormValues(131);
-        evo()->webAlertAndQuit(
-            lang('mgrlog_dateinvalid'),
-            manager()->formReturnUrl(131, $id, array_get($post, 'template'))
-        );
-        exit;
-    }
+// 下書きが持つのは中身の項目（REVISION::DRAFT_FIELDS）と TV だけ。ほかの項目が送られても読まない。
+// 種類とテンプレートは、送られた値でなく今の文書の行から取る
+$doc = db()->getRow(
+    db()->select('type,template', '[+prefix+]site_content', where('id', '=', (int)$id))
+);
+if (!$doc) {
+    alert()->setError(2);
+    alert()->dumpError();
+    return;
 }
 
-// 公開日・公開終了日による published の決め方は、リソースの保存と同じ DocAPI::setPubStatus() を使う
-$fields = evo()->doc->setPubStatus(
-    evo()->doc->fixTvNest($post)
-);
-
-// 公開の権限が無いときは、通常の保存と同じく、文書の今の公開の状態と日付を保つ（採用で 0 にしない）
-if (!hasPermission('publish_document')) {
-    $fields = array_merge($fields, db()->getRow(
-        db()->select('published,pub_date,unpub_date', '[+prefix+]site_content', where('id', '=', (int)$id))
-    ) ?: []);
+// fixTvNest() が本文の ta を content に移す。中身の項目と TV だけに絞るのは draftFieldsForSave()
+$fields = evo()->doc->fixTvNest(postv());
+// 通常の保存と同じ整形（前後の空白・空の題名・ウェブリンクの本文）と、列の長さの確かめ。
+// 長すぎる値は DB に渡す前に拒否して、入力を残したまま下書きの画面へ戻す
+[$fields, $reason] = evo()->doc->draftFieldsForSave($doc, $fields);
+if ($reason) {
+    manager()->saveFormValues(131);
+    evo()->webAlertAndQuit(
+        $reason['message'],
+        manager()->formReturnUrl(131, $id)
+    );
+    exit;
 }
 
-// 採用で保存する TV の範囲は、通常の保存と同じにそろえる
-$fields = evo()->doc->limitDraftTmplvars($fields, $modx->revision->getDraft($id));
-
-// 通常の保存（DocAPI::initValue()）と同じ規則で親を整える（数字だけなら整数、そうでなければ 0）
-$parent = trim((string)array_get($fields, 'parent', 0));
-$parent = preg_match('@^[0-9]+$@', $parent) ? (int)$parent : 0;
-$fields['parent'] = $parent;
-$currentParent = (int)db()->getValue(
-    db()->select('parent', '[+prefix+]site_content', where('id', '=', (int)$id))
+// 採用で保存する TV の範囲は、通常の保存と同じにそろえる（今の文書のテンプレートの TV）
+$fields = evo()->doc->limitDraftTmplvars(
+    $fields + ['template' => $doc['template']],
+    $modx->revision->getDraft($id)
 );
-if ($parent !== $currentParent) {
-    $message = manager()->parentChangeDeniedMessage([$id], $parent);
-    if ($message) {
-        alert()->setError(3, $message);
-        alert()->dumpError();
-        return;
-    }
+
+// 本文に貼り付けた画像（img の src の Data URI）は、通常の保存と同じくファイルにする
+$convertDataUri = isset($fields['content'])
+    && evo()->doc->shouldConvertDataUri(['type' => $doc['type'], 'content' => $fields['content']]);
+if ($convertDataUri) {
+    $fields['content'] = convertDataUriToFiles($fields['content'], $id);
 }
 
 if ($afterSave === 'save_standby') {
     $rs = $modx->revision->save($id, $fields, 'standby');
 } else {
     $rs = $modx->revision->save($id, $fields, 'draft');
+}
+if ($convertDataUri) {
+    finishDataUriFiles((bool)$rs);
 }
 if ($rs) {
     EvoFormFlow::noticeSaved();

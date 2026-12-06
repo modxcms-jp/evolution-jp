@@ -210,12 +210,21 @@ trait DocumentParserSubParserTrait
                 $filename = "docid_{$docid}";
             }
 
+            require_once MODX_CORE_PATH . 'filesystem.class.inc.php';
             $_ = ['pages', 'pc', 'smartphone', 'tablet', 'mobile'];
+            $failedPaths = [];
             foreach ($_ as $uaType) {
                 $page_cache_path = MODX_CACHE_PATH . "{$uaType}/{$filename}.pageCache.php";
-                if (is_file($page_cache_path)) {
-                    unlink($page_cache_path);
+                if (!Filesystem::unlinkIfExists($page_cache_path)) {
+                    $failedPaths[] = $page_cache_path;
                 }
+            }
+            // 消せなかったときは、消去を止めずに 1 件だけログに残す
+            if ($failedPaths) {
+                $this->logEvent(0, 2, 'Some cache files could not be deleted.', 'Cache clear', [
+                    'count' => count($failedPaths),
+                    'paths' => $failedPaths,
+                ]);
             }
         }
 
@@ -2394,9 +2403,12 @@ trait DocumentParserSubParserTrait
             }
         }
 
-        $input['pub_date']    = evo()->toTimeStamp($input['pub_date'] ?? 0);
-        $input['unpub_date']  = evo()->toTimeStamp($input['unpub_date'] ?? 0);
-        $input['publishedon'] = evo()->toTimeStamp($input['publishedon'] ?? 0);
+        // フォームに無い日付（下書きの画面など）は足さず、文書の値のままにする
+        foreach (['pub_date', 'unpub_date', 'publishedon'] as $dateKey) {
+            if (array_key_exists($dateKey, $input)) {
+                $input[$dateKey] = evo()->toTimeStamp($input[$dateKey]);
+            }
+        }
 
         $modx->previewObject = $input;
 
@@ -3162,8 +3174,6 @@ trait DocumentParserSubParserTrait
      */
     function updateDraft()
     {
-        global $modx;
-
         $now = (int)serverv('REQUEST_TIME', 0);
 
         require_once MODX_CORE_PATH . 'publish_schedule.class.inc.php';
@@ -3181,34 +3191,62 @@ trait DocumentParserSubParserTrait
         evo()->loadExtension('DocAPI');
         $updated = [];
         while ($row = db()->getRow($rs)) {
-            // 今すぐ採用と同じく、今の文書の公開の状態を起点にリソースの保存と同じ規則で決める
-            [$draft, $error] = evo()->doc->draftForAdoption(
-                $row['elmid'],
-                $modx->revision->getDraft($row['elmid'])
-            );
-            // 予約の後にトップページになった文書などで、許さない公開の状態になるときは反映せず、予約を残す
-            if ($error !== '') {
-                evo()->logEvent(0, 2, $error, 'Draft update skipped', [
-                    'docid' => (int)$row['elmid'],
-                    'draftid' => (int)$row['internalKey'],
-                ]);
+            $docid = (int)$row['elmid'];
+            $draftid = (int)$row['internalKey'];
+            // 先に行を失敗の状態（理由 interrupted）にしてから採用する。切り替えられなければ、ほかの要求が先に取ったので飛ばす。
+            // 採用の途中で SQL のエラーなどで止まっても、行は予約でないので次の要求は試さず、理由が残る
+            if (!evo()->revision->claimForAdoption($draftid)) {
                 continue;
             }
-            $draft['editedon'] = $row['editedon'];
-            $draft['editedby'] = $row['editedby'];
+            // 最初の SELECT と取るまでのあいだに下書きが保存し直されていても、取った時点の中身で採用する
+            $row = db()->getRow(db()->select('*', '[+prefix+]site_revision', sprintf('internalKey=%d', $draftid)));
+            if (!$row) {
+                continue;
+            }
+            $log = ['docid' => $docid, 'draftid' => $draftid];
+
+            // 中身が空の下書きは、今すぐ採用と同じく、文書を更新せずイベントも出さずに行を消す
+            $draftValues = evo()->revision->draftFromRow($row);
+            if ($draftValues === false) {
+                evo()->revision->markAdoptFailed($draftid, 'unreadable');
+                evo()->logEvent(0, 3, 'The draft could not be read.', 'Draft update failed', $log + ['reason' => 'unreadable']);
+                continue;
+            }
+            if (!$draftValues) {
+                db()->delete('[+prefix+]site_revision', sprintf('internalKey=%d', $draftid));
+                continue;
+            }
+            // ごみ箱に入った文書の予約は採用しない（行が無いときは、次の draftForAdoption() の doc_missing に任せる）
+            $deleted = db()->getValue(
+                db()->select('deleted', '[+prefix+]site_content', where('id', '=', $docid))
+            );
+            if ((string)$deleted === '1') {
+                evo()->revision->markAdoptFailed($draftid, 'deleted');
+                evo()->logEvent(0, 2, 'The document is in the trash.', 'Draft update skipped', $log + ['reason' => 'deleted']);
+                continue;
+            }
+            // 今すぐ採用と同じく、下書きの中身の項目だけを採用する値にする
+            [$draft, $reason] = evo()->doc->draftForAdoption($docid, $draftValues);
+            if ($reason) {
+                if ($reason['code'] === 'doc_missing') {
+                    // 文書が外から消されていた。どの画面からも開けない行なので消す
+                    db()->delete('[+prefix+]site_revision', sprintf('internalKey=%d', $draftid));
+                    evo()->logEvent(0, 2, 'The document of the draft does not exist.', 'Draft update skipped', $log + ['reason' => 'doc_missing']);
+                    continue;
+                }
+                evo()->revision->markAdoptFailed($draftid, $reason['code'], (string)array_get($reason, 'field', ''));
+                evo()->logEvent(0, 3, $reason['message'], 'Draft update failed', $log + ['reason' => $reason['code']]);
+                continue;
+            }
+            // 予約の採用には操作する人がいないので、下書きを最後に保存した利用者にする（editedon は採用の時刻になる）
+            $draft['editedby'] = (int)$row['editedby'];
 
             // 公開側で動くので、TV の既定値の @@EVAL は評価しない（既定値と同じ値は、下書きの保存で空にしてある）
-            if ($modx->doc->updateFromDraft($draft, $row['elmid'], false) !== false) {
-                db()->delete(
-                    '[+prefix+]site_revision',
-                    sprintf('internalKey=%d', $row['internalKey'])
-                );
-                $updated[] = (int)$row['elmid'];
-            }else{
-                $modx->logEvent(0,
-                                3,
-                                'Update failed.<br />docid='.$row['elmid'].'<br />draftid='.$row['internalKey'],
-                                'Draft update error');
+            if (evo()->doc->updateFromDraft($draft, $docid, false, false) !== false) {
+                db()->delete('[+prefix+]site_revision', sprintf('internalKey=%d', $draftid));
+                $updated[] = $docid;
+            } else {
+                evo()->logEvent(0, 3, 'Update failed.', 'Draft update error', $log + ['reason' => 'interrupted']);
             }
         }
 

@@ -12,6 +12,7 @@ TinyMCE 7 では、貼り付け・ドロップした画像はエディター側�
 
 - 対象フィールド: `content`（本文）だけ。`introtext`（要約）は対象にしない。ウェブリンク（`type` が `reference`）の本文も対象にしない
 - 対象の位置: `<img>` 要素の `src` 属性の値になっている Data URI だけ（`isImgSrcValue()`）。属性を 1 つずつ読むので、`data-src` やほかの属性の値の中の `src=` は対象にならない。本文の文章、`<script>`・`<style>`・`<textarea>` の中、HTML コメントの中の `data:` は書き換えない。本文を頭からタグ単位でたどり、引用符で囲んだ属性の値は読み飛ばすので、属性の値の中に `<textarea>` などの文字があっても要素とは見なさない（`openTagStartAtEnd()`）
+- 下書きの保存（a=128）も、通常の保存と同じく本文を変換して下書きに入れる。変換するかの条件は通常の保存と共通の `DocAPI::shouldConvertDataUri()`（ウェブリンク・本文が空・設定が無効なら変換しない）。下書きを捨てても、書いたファイルは残る
 - 新規のリソースは、INSERT で ID が決まったあとに変換し、本文だけを UPDATE し直す（`convertDataUriAfterInsert()`）。既存のリソースは保存の前に変換する。どちらも同じ `convertDataUriToFiles()` を通る
 - 保存先: ファイルピッカーの画像の置き場所 `{rb_base_dir}/images/年/月/`（年月は保存のときのサイトの時刻）。名前は `pasted-doc-{リソースID}-{連番}.拡張子`（例 `pasted-doc-12-1.png`）。連番は、そのフォルダで同じ ID の画像の最大の番号 + 1（1 から。消えた番号は使い回さない。ブラウザーや CDN が古い画像を出し続けないため）。置き場所・名前の確保・拡張子（`upload_images`）・大きさ（`upload_maxsize`）・`OnFileBrowserUpload`・管理操作ログ（`Uploaded File`）は、エディターに貼り付けた画像と同じ `FileStore` を通る（`assets/docs/file-storage.md`）。拡張子や大きさの決まりに合わない Data URI（既定では webp など）は、置き換えずに本文に残し、システムログに残す
 - ロールにファイルのアップロードの権限（`file_upload`）が無いときは、変換せずに Data URI のまま残し、システムログに残す（ソースコードの画面で `data:` を書いて保存しても、ピッカーの置き場所にファイルができない抜け道を作らないため。CLI は管理者の操作なので見ない）
@@ -37,13 +38,15 @@ TinyMCE 7 では、貼り付け・ドロップした画像はエディター側�
 - `manager/includes/datauri_store.class.inc.php`（`EvoDataUriStore`）— ファイルピッカーの置き場所へ書く（`FileStore` を通す）
 - `manager/actions/document/mutate_content/functions.php` — `convertDataUriToFiles()`（保存時の変換の入口）
 - `manager/processors/document/save_resource.processor.php` — リソース保存時の呼び出し
+- `manager/processors/document/save_draft_content.processor.php` — 下書きの保存時の呼び出し
+- `manager/includes/extenders/ex_docapi.php` — `DocAPI::shouldConvertDataUri()`（変換するかの条件。通常の保存と下書きの保存が使う）
 - `manager/includes/cli/commands/content-extract-datauri.php` — 既存のリソースをまとめて移す CLI
 - `manager/includes/default.config.php` — デフォルト設定
 - `manager/includes/lang/japanese-utf8.inc.php` / `english.inc.php` — 言語ファイル
 
 ## 動作フロー
 
-リソース保存 → 既存のリソースは `getInputValues()`、新規のリソースは INSERT のあと → 設定チェック → `convertDataUriToFiles()` で `<img>` の `src` の Data URI を検出（`EvoDataUri::replaceImgSrc()`）→ `<img>` タグから寸法抽出 → 復号・必要に応じリサイズ・拡張子と大きさの確かめ（`EvoDataUriStore::prepare()`）→ `images/年/月/` に保存（`EvoDataUriStore::place()`）→ パスに置換 → 管理操作ログ（`record()`）
+リソース保存（下書きの保存も同じ） → 既存のリソースは `getInputValues()`、新規のリソースは INSERT のあと、下書きは保存の前 → 設定チェック（`shouldConvertDataUri()`） → `convertDataUriToFiles()` で `<img>` の `src` の Data URI を検出（`EvoDataUri::replaceImgSrc()`）→ `<img>` タグから寸法抽出 → 復号・必要に応じリサイズ・拡張子と大きさの確かめ（`EvoDataUriStore::prepare()`）→ `images/年/月/` に保存（`EvoDataUriStore::place()`）→ パスに置換 → 管理操作ログ（`record()`）
 
 ## 既存のリソースをまとめて移す（CLI）
 

@@ -2,6 +2,13 @@
 
 class logHandler
 {
+    // manager_log の列の長さ（文字数。install/sql/create_tables.sql の定義と同じ）。
+    // 厳格な SQL モードでは長すぎる値の INSERT が SQL のエラー（500）になるので、書く前に切り詰める
+    const USERNAME_MAX = 255;
+    const ITEMID_MAX = 10;
+    const ITEMNAME_MAX = 255;
+    const MESSAGE_MAX = 255;
+
     // Single variable for a log entry
     public $entry = [];
 
@@ -55,11 +62,11 @@ class logHandler
             db()->escape([
                 'timestamp' => time(),
                 'internalKey' => $this->entry['internalKey'],
-                'username' => $this->entry['username'],
+                'username' => $this->fitColumn($this->entry['username'], self::USERNAME_MAX),
                 'action' => (int)$action_id,
-                'itemid' => $item_id,
-                'itemname' => $this->entry['itemName'],
-                'message' => $this->entry['msg']
+                'itemid' => $this->fitColumn($item_id, self::ITEMID_MAX),
+                'itemname' => $this->fitColumn($this->entry['itemName'], self::ITEMNAME_MAX),
+                'message' => $this->fitColumn($this->entry['msg'], self::MESSAGE_MAX)
             ]),
             '[+prefix+]manager_log'
         );
@@ -77,6 +84,19 @@ class logHandler
             (int)$modx->conf_var('manager_log_limit', 2000),
             (int)$modx->conf_var('manager_log_trim', 100)
         );
+    }
+
+    /**
+     * 列の長さ（文字数）に収める。不正な UTF-8 は置き換え、超えるときは末尾を省いて … を付ける。
+     * db()->escape() に渡す前の生の値で行う（エスケープしたあとで切ると、バックスラッシュの途中で切れる）
+     */
+    private function fitColumn($value, $max)
+    {
+        $value = mb_scrub((string)$value, 'UTF-8');
+        if (mb_strlen($value, 'UTF-8') <= $max) {
+            return $value;
+        }
+        return mb_substr($value, 0, $max - 1, 'UTF-8') . '…';
     }
 
     private function setEntry($msg = '', $internalKey = '', $username = '', $itemname = '')

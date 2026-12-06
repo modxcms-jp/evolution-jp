@@ -108,6 +108,7 @@ if (!function_exists('apply_manager_style_defaults')) {
         $_style['tree_showtree'] = '<img src="' . $tree_path . 'sitemap.png" align="absmiddle" />';
         $_style['tree_weblink'] = $tree_path . 'link_go.png';
         $_style['tree_draft'] = $tree_path . 'pencil.png';
+        $_style['tree_draft_failed'] = $icon_path . 'error.png';
 
         $_style['tree_page_secure'] = $tree_path . 'application_key.png';
         $_style['tree_page_blank_secure'] = $tree_path . 'application_html_secure.png';

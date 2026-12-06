@@ -10,6 +10,16 @@ class DocAPI
     // 値が複数になる TV の型。選ばなかったときは、項目が送られないので空として扱う
     const MULTI_VALUE_TV_TYPES = ['checkbox', 'listbox-multiple', 'custom_tv'];
 
+    // 文字数に上限のある列（install/sql/create_tables.sql の定義と同じ）。値は [警告に出す項目名の言語キー, 上限の文字数]
+    const FIELD_LENGTH_LIMITS = [
+        'pagetitle' => ['resource_title', 255],
+        'longtitle' => ['long_title', 255],
+        'description' => ['resource_description', 255],
+        'menutitle' => ['resource_opt_menu_title', 255],
+        'link_attributes' => ['link_attributes', 255],
+        'alias' => ['resource_alias', 245],
+    ];
+
     public $mode;
 
     public function __construct()
@@ -72,7 +82,8 @@ class DocAPI
         return $id;
     }
 
-    public function update($f = [], $docid = 0, $where = '')
+    // $clearCache が偽なら、キャッシュを消さない（まとめて何件も更新する呼び出し側が、最後に 1 回だけ消すため）
+    public function update($f = [], $docid = 0, $where = '', $clearCache = true)
     {
         if (!preg_match('@^[1-9][0-9]*$@', $docid)) {
             return false;
@@ -110,7 +121,9 @@ class DocAPI
                 $this->saveTV($docid, $k, $v);
             }
         }
-        evo()->clearCache();
+        if ($clearCache) {
+            evo()->clearCache();
+        }
         return $rs;
     }
 
@@ -196,50 +209,94 @@ class DocAPI
     }
 
     /**
-     * 下書きを文書へ採用するときの値を決める（今すぐ採用・予約の受け付け・予約の時刻の採用の共通の規則）。
-     * 今の文書の公開の状態を起点に、リソースの保存と同じ規則（setPubStatus()）で published と日付を決める。
-     * $canPublish が偽（公開の権限が無い）なら、published・pub_date・unpub_date を今の値のままにする。
-     * 設定で使っているページに許さない状態なら、その理由の文も返す（protectedPubError()。無ければ空文字）。
-     * 下書きが空なら、日付を 0 で上書きしないよう規則をかけず、published だけ今の値を返す。
-     * 返り値は [採用する値, 理由]。警告と差し戻し・ログは呼び出し側で行う
+     * 下書きに入れる値を決める（下書きの保存と採用の共通の規則）。
+     * $doc は今の文書の行（type を読む）、$fields は下書きの値。REVISION::DRAFT_FIELDS の項目（前後の空白を除く。
+     * 配列は捨てる）と、TV（tv<数字>・tv<数字>_prefix）のキーだけを残す。ほかの項目（エイリアス・親・テンプレートなど）は
+     * 下書きで変えられないので捨てる。種類は下書きでなく今の文書の行から取る。
+     * 題名が空なら、ウェブリンクは untitled_weblink、ほかは untitled_resource にする。
+     * ウェブリンクの本文は referenceContentForSave() で保存の形にする。列の長さを超えた項目があれば理由を返す（tooLongReason()）。
+     * 止めずに [値, 理由] を返す（理由は normalizeForSave() と同じ配列の形。無ければ [] ）。
+     * DB は書かない（読むのは、ウェブリンクの本文の URL から文書の ID を引くときだけ）。
+     * 管理画面だけの関数は呼ばない（予約の採用は公開側で動く）
      */
-    public function draftForAdoption($docid, $draft, $canPublish = true)
+    public function draftFieldsForSave($doc, $fields)
     {
-        $current = db()->getRow(
-            db()->select('published,pub_date,unpub_date', '[+prefix+]site_content', where('id', '=', (int)$docid))
-        ) ?: [];
-        $published = (int)array_get($current, 'published', 0);
+        evo()->loadExtension('REVISION');
+        $values = [];
+        foreach ($fields as $key => $value) {
+            $key = (string)$key;
+            if (in_array($key, REVISION::DRAFT_FIELDS, true)) {
+                if (!is_array($value)) {
+                    $values[$key] = trim((string)$value);
+                }
+            } elseif (preg_match('/^tv[0-9]+(_prefix)?$/', $key)) {
+                $values[$key] = $value;
+            }
+        }
+
+        $isReference = array_get($doc, 'type') === 'reference';
+        if (isset($values['pagetitle']) && $values['pagetitle'] === '') {
+            $values['pagetitle'] = lang($isReference ? 'untitled_weblink' : 'untitled_resource');
+        }
+        if ($isReference && isset($values['content'])) {
+            $values['content'] = $this->referenceContentForSave($values['content']);
+        }
+
+        return [$values, $this->tooLongReason($values)];
+    }
+
+    /**
+     * 下書きを文書へ採用するときの値を決める（今すぐ採用・予約の受け付け・予約の時刻の採用の共通の規則）。
+     * 今の文書の行を読み、draftFieldsForSave() で中身の項目だけにする。下書きが空なら [[], []]。
+     * 文書の行が無ければ理由 doc_missing を返す。
+     * 返り値は [採用する値, 理由]（理由は normalizeForSave() と同じ配列の形。無ければ []）。
+     * 警告と差し戻し・ログは呼び出し側で行う
+     */
+    public function draftForAdoption($docid, $draft)
+    {
+        $doc = db()->getRow(
+            db()->select('type,template', '[+prefix+]site_content', where('id', '=', (int)$docid))
+        );
+        if (!$doc) {
+            return [[], ['code' => 'doc_missing', 'message' => lang('error_no_results')]];
+        }
         if (!$draft) {
-            return [['published' => $published], ''];
+            return [[], []];
         }
-        $draft['published'] = $published;
-        if ($canPublish) {
-            $draft = $this->setPubStatus($draft);
-        } else {
-            $draft['pub_date'] = (int)array_get($current, 'pub_date', 0);
-            $draft['unpub_date'] = (int)array_get($current, 'unpub_date', 0);
-        }
-        return [
-            $draft,
-            $this->protectedPubError($docid, $draft['published'], $draft['pub_date'], $draft['unpub_date'])
-        ];
+        return $this->draftFieldsForSave($doc, $draft);
     }
 
     /**
      * 下書きを文書へ採用する（今すぐ採用・予約の時刻の採用の共通の入口）。
+     * 書くのは、文書の中身の項目（REVISION::DRAFT_FIELDS）と、呼び出し側が足した editedby、TV だけ。
      * 文書の項目は update() で、TV は下書きの tv<ID> の値を通常の保存と同じ規則（tmplvarValueForSave()）で保存する。
+     * TV は、文書の今のテンプレートにあるものだけを書く（無い TV の値は捨てる）。
      * $draft は draftForAdoption() の返り値。
+     * $clearCache が偽なら、キャッシュを消さない（呼び出し側が、行を消したあとに 1 回だけ消す。予約の反映）。
      * $evaluateEvalDefault が偽なら、既定値が @@EVAL の TV は既定値を評価しない（予約の反映は公開側で動くため。
      * 既定値と同じ値は、下書きを保存するとき limitDraftTmplvars() が空にしてある）
      */
-    public function updateFromDraft($draft, $docid, $evaluateEvalDefault = true)
+    public function updateFromDraft($draft, $docid, $evaluateEvalDefault = true, $clearCache = true)
     {
-        $rs = $this->update($draft, $docid);
+        evo()->loadExtension('REVISION');
+        $fields = [];
+        foreach (REVISION::DRAFT_FIELDS as $key) {
+            if (array_key_exists($key, $draft)) {
+                $fields[$key] = $draft[$key];
+            }
+        }
+        if (!empty($draft['editedby'])) {
+            $fields['editedby'] = (int)$draft['editedby'];
+        }
+        $rs = $this->update($fields, $docid, '', $clearCache);
         if ($rs === false) {
             return false;
         }
+        $template = (int)db()->getValue(
+            db()->select('template', '[+prefix+]site_content', where('id', '=', (int)$docid))
+        );
         $tmplvars = [];
-        foreach ($this->templateTmplvars($draft['template'] ?? 0, false) as $row) {
+        foreach ($this->templateTmplvars($template, false) as $row) {
             $key = 'tv' . $row['id'];
             if (array_key_exists($key, $draft)) {
                 $tmplvars[$row['id']] = $this->tmplvarValueForSave($row, $draft[$key], $evaluateEvalDefault);
@@ -247,7 +304,9 @@ class DocAPI
         }
         if ($tmplvars) {
             $this->saveTmplvars($docid, $tmplvars);
-            evo()->clearCache();
+            if ($clearCache) {
+                evo()->clearCache();
+            }
         }
         return $rs;
     }
@@ -639,15 +698,15 @@ class DocAPI
     }
 
     /**
-     * 保存する値を決める（通常の保存の整形。下書きの保存・採用と共通の入口）。
+     * 保存する値を決める（通常の保存の整形。下書きは中身の項目だけなので draftFieldsForSave() を通す）。
      * 入力は initValue() を通したフォームの値。エイリアスの整形・自動の付与と重複の確かめ、richtext、
      * 拡張子から contentType、ウェブリンクの本文と空の題名、末尾が / のエイリアスでフォルダにする、
-     * 日付の解釈と published（setPubStatus()）を行う。$mode が 'new' なら、続けて公開の権限・
+     * 列の長さの確かめ（tooLongReason()）、日付の解釈と published（setPubStatus()）を行う。$mode が 'new' なら、続けて公開の権限・
      * publishedon・publishedby・createdby・createdon も決める。'edit' は決めない（今の文書の値を使う項目は publishFieldsForUpdate()）。
      * 公開の権限（$canPublish）と利用者の ID（$userId）は引数で渡す。null なら、ログイン中の利用者の値で補う
      * （公開側から呼ぶときは、閲覧者でなく操作する利用者の値を渡す）。
-     * 止めずに [値, 理由] を返す（draftForAdoption() と同じく、理由を値と分けて返す形）。ただし理由は文字列でなく配列で、
-     * 問題が無ければ [] 、あれば ['code' => 'duplicate_alias' か 'invalid_date', 'message' => 警告の文]。差し戻しは呼び出し側で行う。
+     * 止めずに [値, 理由] を返す（draftFieldsForSave()・draftForAdoption() と同じく、理由を値と分けて返す配列の形）。
+     * 問題が無ければ [] 、あれば ['code' => 'duplicate_alias'・'invalid_date'・'too_long' のどれか, 'message' => 警告の文]。差し戻しは呼び出し側で行う。
      * 理由があるときの値は途中まで。DB は書かない。管理画面だけの関数は呼ばない（公開側からも呼べる）
      *
      * @param array $form_v initValue() を通した値
@@ -661,7 +720,8 @@ class DocAPI
             array_get($form_v, 'id'),
             array_get($form_v, 'alias'),
             array_get($form_v, 'parent'),
-            array_get($form_v, 'pagetitle')
+            array_get($form_v, 'pagetitle'),
+            $mode
         );
         $form_v['alias'] = $alias;
         if ($duplicateId) {
@@ -691,9 +751,7 @@ class DocAPI
         }
 
         if ($form_v['type'] === 'reference') {
-            if (strpos($form_v['content'], "\n") !== false || strpos($form_v['content'], '<') !== false) {
-                $form_v['content'] = '';
-            }
+            $form_v['content'] = $this->referenceContentForSave($form_v['content']);
         }
 
         if ($form_v['pagetitle'] === '') {
@@ -705,9 +763,13 @@ class DocAPI
         }
 
         if (substr($form_v['alias'], -1) === '/') {
-            $form_v['alias'] = trim($form_v['alias'], '/');
+            $form_v['alias'] = $this->stripFolderSlash($form_v['alias']);
             $form_v['isfolder'] = 1;
-            $form_v['alias'] = evo()->stripAlias($form_v['alias']);
+        }
+
+        $tooLong = $this->tooLongReason($form_v);
+        if ($tooLong) {
+            return [$form_v, $tooLong];
         }
 
         foreach (['pub_date', 'unpub_date'] as $dateField) {
@@ -732,7 +794,7 @@ class DocAPI
             $form_v['unpub_date'] = 0;
             $form_v['published'] = 0;
         }
-        $form_v['publishedon'] = $form_v['published'] ? request_time() : 0;
+        $form_v['publishedon'] = $this->publishedonForSave($form_v, 0, $canPublish);
         $form_v['publishedby'] = $form_v['published'] ? $userId : 0;
 
         $form_v['createdby'] = $userId;
@@ -741,11 +803,66 @@ class DocAPI
     }
 
     /**
+     * 列の長さを超えた入力の理由を返す（無ければ []）。通常の保存と下書きの保存・採用の共通の確かめ。
+     * 渡された値のうち、FIELD_LENGTH_LIMITS にある項目を文字数（mb_strlen）で確かめ、最初に超えた項目を
+     * ['code' => 'too_long', 'field' => 項目名, 'message' => 警告の文] で返す。DB に渡す前に差し戻すための確かめで、
+     * 厳格な SQL モードでは長すぎる値が SQL のエラー（500）になる。DB は書かない
+     */
+    public function tooLongReason($values)
+    {
+        foreach (self::FIELD_LENGTH_LIMITS as $field => [, $max]) {
+            if (!isset($values[$field]) || mb_strlen((string)$values[$field], 'UTF-8') <= $max) {
+                continue;
+            }
+            return [
+                'code' => 'too_long',
+                'field' => $field,
+                'message' => $this->tooLongMessage($field),
+            ];
+        }
+        return [];
+    }
+
+    /**
+     * 長さの上限を超えた項目の警告の文（「"%s" is too long…」）。項目名は FIELD_LENGTH_LIMITS のキー
+     */
+    public function tooLongMessage($field)
+    {
+        [$labelKey, $max] = self::FIELD_LENGTH_LIMITS[$field];
+        return sprintf(lang('field_too_long'), lang($labelKey), $max);
+    }
+
+    /**
+     * 本文の Data URI の画像をファイルにするか（通常の保存・下書きの保存の共通の条件）
+     */
+    public function shouldConvertDataUri($fields)
+    {
+        return $fields['type'] !== 'reference'
+            && !empty($fields['content'])
+            && evo()->getConfig('convert_datauri_to_file', 1);
+    }
+
+    /**
+     * ウェブリンクの本文を保存する形にする。改行・< を含むなら空、URL なら文書の ID、それ以外はタグを除く
+     */
+    public function referenceContentForSave($content)
+    {
+        $content = (string)$content;
+        if (strpos($content, "\n") !== false || strpos($content, '<') !== false) {
+            return '';
+        }
+        if (!empty($content) && !preg_match('{^[1-9][0-9]+$}', $content)) {
+            return evo()->getIdFromUrl($content) ?: strip_tags($content);
+        }
+        return $content;
+    }
+
+    /**
      * エイリアスを保存する形にする（整形・自動の付与）。重複は、見つかった文書の ID を返すだけで、止めない。
      * friendly_urls が無効なら整形だけ。automatic_alias が 1 なら題名から、2 ならフォルダ内の連番を付ける。
      * 返り値は [エイリアス, 重複した文書の ID（無ければ 0）]
      */
-    public function aliasForSave($id, $alias, $parent, $pagetitle)
+    public function aliasForSave($id, $alias, $parent, $pagetitle, $mode = 'new')
     {
         if ($alias) {
             $alias = evo()->stripAlias($alias);
@@ -758,7 +875,9 @@ class DocAPI
             $parent = '0';
         }
         if ($alias && !evo()->config('allow_duplicate_alias')) {
-            return [$alias, $this->findDuplicateAlias($id, $alias, $parent)];
+            // 保存する形（末尾の / と、更新では friendly_url_suffix を外した値）で重複を確かめる。返すのは整形後のまま
+            $saved = $this->aliasAsSaved($alias, $mode);
+            return [$alias, $saved === '' ? 0 : $this->findDuplicateAlias($id, $saved, $parent)];
         }
 
         if ($alias || !evo()->config('automatic_alias')) {
@@ -772,6 +891,21 @@ class DocAPI
             return [manager()->get_alias_num_in_folder($id, $parent), 0];
         }
         return [$alias, 0];
+    }
+
+    // 保存されるときの形のエイリアス（末尾が / なら外す。更新では friendly_url_suffix も外す）
+    private function aliasAsSaved($alias, $mode)
+    {
+        if (substr($alias, -1) === '/') {
+            $alias = $this->stripFolderSlash($alias);
+        }
+        return $mode === 'edit' ? $this->stripFriendlyUrlSuffix($alias) : $alias;
+    }
+
+    // 末尾が / のエイリアス（フォルダーにする指定）から / を外して整形し直す
+    private function stripFolderSlash($alias)
+    {
+        return evo()->stripAlias(trim($alias, '/'));
     }
 
     /**
