@@ -60,7 +60,7 @@ $modx->loadLexicon('manager');
 // send the charset header
 header(sprintf('Content-Type: text/html; charset=%s', config('modx_charset', 'utf-8')));
 
-// 画面の振り分けの番号 a は、画面の側と同じ読み方（any_intvar）で 1 回だけ読む。
+// 画面の振り分けの番号 a は、リンクのクエリとフォームの hidden の両方から届くので、any_intvar で 1 回だけ読む。
 // 正の整数だけを番号として受け、先頭の 0・数字以外を含む値・配列は、番号として当てはまらない値（0）にする。
 // 当てはまらない値は、下の振り分けで「未実装」の画面に進み、画面の側でも拒否される
 $requestedAction = any_intvar('a');
