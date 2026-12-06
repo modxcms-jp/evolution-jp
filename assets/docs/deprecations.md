@@ -221,7 +221,7 @@ PR・Issue: #1248
 
 ### abort_if_invalid_id()
 
-`abort_if_invalid_id()` の引数を、リクエストのキー名から確かめる値に変えた。警告: なし。1.3.0J までは `abort_if_invalid_id($key = 'id', $required = false)` で、関数の中で `request_intvar($key)` を読んでいた。1.4 は `abort_if_invalid_id($value, $required = false)` で、値の取り出しは呼び出し側が受け取り元を選んで行う（GET と POST のどちらで届く値かは呼び出し側が知っているため。`request-input.md` の「値の置き場所で選ぶ」）。
+`abort_if_invalid_id()` の引数を、リクエストのキー名から確かめる値に変えた。警告: なし。1.3.0J までは `abort_if_invalid_id($key = 'id', $required = false)` で、関数の中で `anyv($key)` を読んでいた。1.4 は `abort_if_invalid_id($value, $required = false)` で、値の取り出しは呼び出し側が受け取り元を選んで行う（GET と POST のどちらで届く値かは呼び出し側が知っているため。`request-input.md` の「値の置き場所で選ぶ」）。
 
 - 旧形の `abort_if_invalid_id('id', true)` のまま呼ぶと、`'id'` という文字列そのものを id として確かめるので整数として読めず、エラー 2 の画面（`alert()->setError(2)`・`dumpError()`）で止まる。実際の `id` の値が正しくても止まるので、編集の画面が開かなくなる。PHP 7.4・8.4 で同じ
 - 引数なしの `abort_if_invalid_id()` は、PHP 7.4・8.4 とも `ArgumentCountError`（Too few arguments to function abort_if_invalid_id(), 0 passed ... and at least 1 expected）になる
