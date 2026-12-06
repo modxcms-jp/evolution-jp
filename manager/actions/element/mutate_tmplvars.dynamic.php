@@ -297,7 +297,7 @@ function entity($key, $default = null)
                 </li>
             <?php endif; ?>
             <?php
-            if (request_intvar('a') === 301) {
+            if ((int) manager()->action === 301) {
                 $params = [
                     'onclick' => 'duplicaterecord();',
                     'label' => lang('duplicate')
@@ -527,7 +527,7 @@ function entity($key, $default = null)
                                 while ($row = db()->getRow($rs)) :
                                     if (is_array(entity('template'))) {
                                         $checked = in_array($row['id'], entity('template'));
-                                    } elseif (request_intvar('a') === 300 && config('default_template') == $row['id']) {
+                                    } elseif ((int) manager()->action === 300 && config('default_template') == $row['id']) {
                                         $checked = true;
                                     } elseif (get_intvar('tpl') && (int)$row['id'] === get_intvar('tpl')) {
                                         $checked = true;

@@ -52,7 +52,7 @@ template('id');
                     </li>
                 <?php endif; ?>
                 <?php
-                if (request_intvar('a') === 16) {
+                if ((int) manager()->action === 16) {
                     if (manager()->can('template.duplicate')) {
                         echo manager()->ab([
                             'onclick' => 'duplicaterecord();',
@@ -199,7 +199,7 @@ template('id');
                 </div>
 
                 <?php
-                if (request_intvar('a') === 16) {
+                if ((int) manager()->action === 16) {
                     $rs = db()->select(
                         [
                             'name' => 'tv.name',

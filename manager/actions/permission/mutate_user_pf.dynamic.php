@@ -2,7 +2,7 @@
 if (!isset($modx) || !evo()->isLoggedin()) {
     exit;
 }
-$action = request_intvar('a');
+$action = (int) manager()->action;
 if ($action !== 74 || !evo()->hasPermission('change_password')) {
     alert()->setError(3);
     alert()->dumpError();

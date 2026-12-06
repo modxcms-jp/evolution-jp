@@ -6,7 +6,7 @@ if (!isset($modx) || !evo()->isLoggedin()) {
 include_once __DIR__ . '/mutate_user/form_values.php';
 include_once __DIR__ . '/mutate_user/functions.php';
 
-$action = request_intvar('a');
+$action = (int) manager()->action;
 
 if (!hasUserPermission($action)) {
     alert()->setError(3);
@@ -14,7 +14,7 @@ if (!hasUserPermission($action)) {
     return;
 }
 
-$userid = request_intvar('id');
+$userid = get_intvar('id');
 if ($action === 11) {
     $userid = 0; // 新規は id を使わない
 }

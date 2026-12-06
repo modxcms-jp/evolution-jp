@@ -3,7 +3,7 @@ if (!isset($modx) || !evo()->isLoggedin()) {
     exit;
 }
 
-$action = request_intvar('a');
+$action = (int) manager()->action;
 
 switch ($action) {
     case 35:
@@ -23,7 +23,7 @@ switch ($action) {
         alert()->dumpError();
 }
 
-$role = request_intvar('id');
+$role = get_intvar('id');
 if ($action === 38) {
     $role = 0; // 新規は id を使わない
 }

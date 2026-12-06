@@ -3,8 +3,8 @@ if (!isset($modx) || !evo()->isLoggedin()) {
     exit;
 }
 
-if (request_intvar('id')) {
-    return get_resources_byajax(request_intvar('id'));
+if (get_intvar('id')) {
+    return get_resources_byajax(get_intvar('id'));
 }
 
 function get_resources_byajax($id)

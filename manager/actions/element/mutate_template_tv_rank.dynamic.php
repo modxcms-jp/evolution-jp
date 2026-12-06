@@ -7,7 +7,7 @@ if (!evo()->hasPermission('save_template')) {
     alert()->dumpError();
 }
 
-$id = request_intvar('id');
+$id = get_intvar('id');
 if (!$id) {
     echo 'Template ID is NaN';
     exit;
