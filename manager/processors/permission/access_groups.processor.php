@@ -141,7 +141,9 @@ switch (any_choicevar('operation', ['add_user_group', 'add_document_group', 'del
     case "remove_document_group_from_user_group" :
         $updategroupaccess = true;
         $coupling = get_intvar('coupling');
-        if (!db()->delete($tbl_membergroup_access, "id='{$coupling}'")) {
+        if (empty($coupling)) {
+            warning("No coupling specified for removal");
+        } elseif (!db()->delete($tbl_membergroup_access, "id='{$coupling}'")) {
             warning("Failed to remove document group from user group");
         }
         break;

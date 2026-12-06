@@ -133,6 +133,9 @@ switch ($operation) {
     case 'remove_document_group_from_user_group' :
         $updategroupaccess = true;
         $coupling = get_intvar('coupling');
+        if (empty($coupling)) {
+            exit("No coupling specified for removal");
+        }
         if (!$rs = db()->delete($tbl_webgroup_access, "id='{$coupling}'")) {
             exit("Failed to remove document group from user group");
         }
