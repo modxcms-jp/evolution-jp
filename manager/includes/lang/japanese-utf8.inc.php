@@ -759,7 +759,7 @@ return [
     "role_publish_doc" => 'リソースの公開',
     "role_move_doc" => 'リソースの移動',
     "role_remove_locks" => 'ロックの解除',
-    "role_permission_requires_note" => '別の権限が要る権限は、その権限のチェックが外れていると押せません。押せない権限にマウスを乗せると、先に要る権限が分かります。',
+    "role_permission_requires_note" => '先に要る権限のチェックが外れている権限は、押せません。押せない権限にマウスを乗せると、先に要る権限が分かります。',
     "role_permission_requires_title" => '先に「%s」が要ります',
     "role_role_management" => 'ロール管理',
     "role_run_module" => 'モジュールの実行',

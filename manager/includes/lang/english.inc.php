@@ -757,7 +757,7 @@ return [
     "role_publish_doc" => 'Publish Resources',
     "role_move_doc" => 'Move Resources',
     "role_remove_locks" => 'Remove Locks',
-    "role_permission_requires_note" => 'A permission that needs another permission cannot be checked while that permission is unchecked. Hover over a disabled permission to see which one it needs.',
+    "role_permission_requires_note" => 'A permission whose required permission is unchecked cannot be checked. Hover over a disabled permission to see which one it needs first.',
     "role_permission_requires_title" => 'Requires "%s" first',
     "role_role_management" => 'Roles',
     "role_run_module" => 'Run Module',

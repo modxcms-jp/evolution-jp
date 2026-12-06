@@ -92,15 +92,19 @@ function role($key, $default = null)
                             box.disabled = true;
                             changed = true;
                         }
-                        box.title = requiresTitle.replace('%s', unmet.map(function(name) {
+                        // チェックボックスだけでなく、ラベルの文字の上でも出す
+                        const reason = requiresTitle.replace('%s', unmet.map(function(name) {
                             return labelOf(byPermission[name]);
                         }).join('、'));
+                        box.title = reason;
+                        box.closest('label').title = reason;
                     } else {
                         if (box.disabled) {
                             box.disabled = false;
                             changed = true;
                         }
                         box.removeAttribute('title');
+                        box.closest('label').removeAttribute('title');
                     }
                 });
             } while (changed);
