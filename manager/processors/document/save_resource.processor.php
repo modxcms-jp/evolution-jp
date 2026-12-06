@@ -296,50 +296,7 @@ function aliasAsSaved($alias)
 
 function _check_duplicate_alias($id, $alias, $parent)
 {
-    if (evo()->config('use_alias_path')) {
-        $docid = db()->getValue(
-            'id',
-            '[+prefix+]site_content',
-            sprintf(
-                "id!='%s' AND alias='%s' AND parent=%s LIMIT 1",
-                (int) $id,
-                db()->escape($alias),
-                (int) $parent
-            )
-        );
-        if ($docid < 1) {
-            $docid = db()->getValue(
-                'id',
-                '[+prefix+]site_content',
-                sprintf(
-                    "id='%s' AND alias='' AND parent='%s'",
-                    db()->escape($alias),
-                    (int) $parent
-                )
-            );
-        }
-    } else {
-        $rs = db()->select(
-            'id',
-            '[+prefix+]site_content',
-            sprintf(
-                "id!='%s' AND alias='%s' LIMIT 1",
-                (int) $id,
-                db()->escape($alias)
-            )
-        );
-        $docid = db()->getValue($rs);
-        if ($docid < 1) {
-            $docid = db()->getValue(
-                db()->select(
-                    'id',
-                    '[+prefix+]site_content',
-                    sprintf("id='%s' AND alias=''", db()->escape($alias))
-                )
-            );
-        }
-    }
-
+    $docid = evo()->doc->findDuplicateAlias($id, $alias, $parent);
     if (!$docid) {
         return $alias;
     }
