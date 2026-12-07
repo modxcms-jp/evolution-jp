@@ -24,7 +24,7 @@
 - [x] (2026-11-12) M5: サイトのインポートの取り込み先と初期化を確かめる（#1404）。ブランチ `fix/1404-import-parent-check`。D8 のとおり、取り込み先は (a)（`importParentDeniedMessage()`。存在・文書グループ・範囲。ルートは `canUseRootAsParent()`）、初期化は (a)（`canResetSiteContent()`）。表に `site.import` を足した。確認は単体（権限・設定をスタブにして php:7.4-cli）と `php -l`。tester の結果: M4 の記録との差は a=95 の行だけで、すべて「M5 の変わる行」。直接 POST で、範囲の外・存在しない親・文書グループの届かない親が止まり、文書グループで絞られた利用者の初期化が止まり、管理者・ウェブマスターは変わらない。JS エラー 0。自己レビューの指摘で、メニューの入口を `can('site.import')` にし、親が整数として読めない POST（負の数・文字列・配列）はルートに読み替えず断るようにした
 - [x] (2026-11-29) main の取り込み（1.3.0J の公開後。ブランチ `chore/merge-main-into-develop-1.4`）。main の #1590 で HTML インポート（a=95）を画面ごと廃止していたので、M5 の判定（`importParentDeniedMessage()`・`canResetSiteContent()`・表の `site.import`）は消した（#1417 も対象が無くなった）。main で右クリックメニューを `DocumentMenu::ITEMS` の表に寄せていたので、M3 の入口の判定は表の `operation`（`can()` に渡す名前）に移した。`DocAPI::can*Doc()` は main の新しい関数を残して消した。ログインの「ユーザー名:roleid=N」は main の #1821 で廃止したので、差し替えを保つ修正（`resolveMgrRole()`・`mgrForceRole`）は消した
 - [x] (2026-12-07) M6: 権限の依存。ブランチ `refactor/1357-m6-permission-dependencies`（origin/main 2614cb348 から）。依存の表 `PERMISSION_DEPENDENCIES` と `permissionDependencies()`・`normalizeRolePermissions()` を ManagerAPI に置き、ロールの保存（処理でそろえ、外したものを `noticeDialog()` で知らせる）・ロールの編集画面（`data-requires` を読む JS。要る権限が外れると依存する権限を外して押せなくする。自動では付けない）・マイグレーション `20261207_140000_normalize_role_permission_dependencies`（外したロールと権限をシステムログと設定 `role_permission_removals` に残し、設定の確認で `role.edit` を持つ人に知らせる）の 3 か所を同じ表で「足さずに外す」にそろえた。確認: php:7.4-cli で単体確認 (a)〜(g)、検証環境で SQL のロールにマイグレーション（変わる 7 ロールが表のとおり、変わらないロールは同じ、再実行で不変）、新規インストールの既定のロールが不変、Playwright で画面の連動・保存・直接の POST・設定の確認の警告、1.0.0J・1.3.0J のフィクスチャからアップデーターで上げる（フィクスチャのロール 2 から `save_document`・`new_document`・`save_role` が外れる）。自己レビュー（高なし、中 2・低 9 を直した）。未決 D9・D10 と、画面で依存を自動で付けない向き・`new_*` → `edit_*` の辺は、PR（下書き）で本人に確かめる
-- [ ] M6b: 権限の意味の決め直し（2026-12-07 に本人が決めた D9 の (1)・(4) と D10 の (c)。Decision Log の「本人 / 決定（D9・D10 と M6 の確かめ）」）
+- [x] (2026-12-07) M6b: 権限の意味の決め直し（本人の決定の D9 の (1)・(4) と D10 の (c)）。ブランチ `refactor/1357-m6b-permission-meaning`（M6 のブランチの上に積んだ）。移動を `move_document`・`save_document`（依存で `edit_document`）にし（a=51 と表の `document.move`）、モジュール管理（a=106）を `canManageElement('module')` にそろえた（実行の失敗の戻り先も、開けない人はダッシュボードへ）。古い Editor の入れ替わりを直すマイグレーション `20261207_135900`（M6 の正規化より前）と、`empty_trash` → `delete_document` の辺、辺を足した表で正規化する `20261207_150000` を足した。共通の処理は `EvoMigrationHelper::removeUnmetRolePermissions()`。確認: php:7.4-cli で単体確認、1.0.17J〜1.3.1J の既定のロール、検証環境で入れ替わりの Editor（配布の値のまま・変えたもの・M6 の正規化を記録済みのあと）、Playwright で移動・a=106・ロールの編集画面の連動・実行の失敗の戻り先、1.0.0J・1.3.0J のフィクスチャからアップデーター。自己レビュー（高なし、中 1・低 5 を直した）
 - [ ] M7: `save_role` などアクセスの規則を変えられる権限の扱い
 - [ ] M8: ロール ID 1 の特別扱い
 - [ ] M9: 管理側と Web 側の利用者・グループ
@@ -245,7 +245,7 @@ DocumentParser への影響: M1 は `privateweb` の値を書く処理だけで�
 第 3 段階:
 
 - M6（D3・D6）: 依存の表、ロールの保存での正規化、ロールの編集画面での連動、既存のロールのマイグレーション（D6 の方法）。中身は下の「M6 の進め方」。
-- M6b（D9・D10）: 処理の条件の決め直し。本人の判断が出たら手順を書く。
+- M6b（D9・D10。2026-12-07 に本人が決めた D9 の (1)・(4) と D10 の (c)）: 移動から `publish_document` を外す（`document.move` と a=51 の先頭の確かめを、`move_document`・`save_document`、依存で `edit_document` にそろえる）、モジュール管理（a=106）を `canManageElement('module')` にそろえる、古い Editor の入れ替わりを直すマイグレーション（`20261207_135900_fix_shifted_editor_role_permissions`。`20261207_140000` より前に流れる名前にした。依存の表に `empty_trash` → `delete_document` を足すと、`20261207_140000` が表の全体で正規化するので、入れ替わった Editor の `empty_trash` が先に外れて直せなくなるため）、依存の表への `empty_trash` → `delete_document` の追加、辺を足した表で正規化し直すマイグレーション（`20261207_150000_normalize_role_permission_dependencies_empty_trash`。M6 の `20261207_140000` は記録済みのサイトでは流れ直さない）。全ロールを回してログへ書く処理は `EvoMigrationHelper::removeUnmetRolePermissions()` に寄せ、2 本のマイグレーションが呼ぶ（設定への書き方は各マイグレーションが決める。`20261207_140000` は置き換え、`20261207_150000` は前の回の一覧に足して、隠す印を消す）。D9 の (2)・(3) は今のまま（変えない）。中身は下の「M6b の進め方」。
 - M7（D4・D6）: 権限を渡す操作の制限（ロールの保存・利用者の保存）、`bypassesDocumentGroups()` の定義の見直し、`settings` での `use_udperms` の切り替えの扱い、マイグレーション。
 - M8（D7）: ロール ID 1 の扱いを 1 つのメソッド（または列）に集める。
 - M9（D5）: (a) なら `permissions.md` の Web 側の節と `allow_mgr2web` の説明を整えるだけ。(b)・(c) なら別の ExecPlan に分ける旨を記録して閉じる。
@@ -279,7 +279,7 @@ M6 は「権限 A を持つには権限 B が要る」という依存の表を 1
 | `delete_eventlog` | `view_eventlog` | 削除はイベントログの画面の中だけ（`eventlog.dynamic.php:5` で `view_eventlog` を確かめたあとの `:13`・`:76`）。減ることは無い |
 | `save_password` | `change_password` | パスワードの変更の画面（`mutate_password.dynamic.php:6`）とプロフィール（`mutate_user_pf.dynamic.php:6`、保存は `save_user.functions.php:17-19`）が `change_password` を求める。減るのは保存の処理（`save_password.processor.php:5`）への直接の POST だけ |
 
-依存させない権限: `frames`・`home`・`logout`・`action_ok`・`error_dialog`・`about`・`credits`・`view_document`（画面でオンに固定）、`edit_*`（開く権限そのもの）、`empty_trash`（未決 D10）、`view_unpublished`・`view_schedule`・`empty_cache`（見る・キャッシュの更新で、書き換える対象を持たない）、`exec_module`（実行は編集と別の操作）、`access_permissions`・`web_access_permissions`（開くのと書き換えるのが同じ 1 つの権限）、`settings`・`logs`・`bk_manager`・`export_static`・`remove_locks`・`help`（それぞれ 1 つで完結する画面）、`file_manager`・`file_upload`（別の場所の権限。Surprises の M6 の項）、`edit_parser`・`save_parser`（どのコードも読まず、保存で 0）、`manage_metatags`・`edit_doc_metatags`（上げたサイトにだけ残る列。どのコードも読まない）。
+依存させない権限: `frames`・`home`・`logout`・`action_ok`・`error_dialog`・`about`・`credits`・`view_document`（画面でオンに固定）、`edit_*`（開く権限そのもの）、`empty_trash`（未決 D10 は M6b で依存させた。`delete_document` を要る）、`view_unpublished`・`view_schedule`・`empty_cache`（見る・キャッシュの更新で、書き換える対象を持たない）、`exec_module`（実行は編集と別の操作）、`access_permissions`・`web_access_permissions`（開くのと書き換えるのが同じ 1 つの権限）、`settings`・`logs`・`bk_manager`・`export_static`・`remove_locks`・`help`（それぞれ 1 つで完結する画面）、`file_manager`・`file_upload`（別の場所の権限。Surprises の M6 の項）、`edit_parser`・`save_parser`（どのコードも読まず、保存で 0）、`manage_metatags`・`edit_doc_metatags`（上げたサイトにだけ残る列。どのコードも読まない）。
 
 #### 既定のロールへの当て込み
 
@@ -293,7 +293,7 @@ M6 は「権限 A を持つには権限 B が要る」という依存の表を 1
 | アップグレードのフィクスチャのロール 1 | なし |
 | アップグレードのフィクスチャのロール 2（Editor） | `new_document`・`save_document`・`save_role` |
 
-表に `empty_trash` → `delete_document` を入れると、入れ替わりのある古い Editor から `empty_trash` が外れる（既定のロールが変わる）ので入れていない（未決 D10）。
+表に `empty_trash` → `delete_document` を入れると、入れ替わりのある古い Editor から `empty_trash` が外れる（既定のロールが変わる）ので入れていない（未決 D10。M6b で足した）。
 
 #### 作りの要点
 
@@ -370,6 +370,15 @@ M0 の記録は残っていない（Surprises）ので、M6 の確かめは、�
 
 推奨のコミット単位（M6）: `feat(permission): 権限の依存の表を ManagerAPI に置き、ロールの保存でそろえる`（手順 2・4）、`feat(permission): ロールの編集画面で権限の依存を連動させる`（手順 5）、`feat(migration): 依存に合わないロールの権限を外し、ログと設定の確認で知らせる`（手順 7 と設定の確認・言語ファイル）、`docs(permissions): 権限の依存とアップグレードで外す決まりを書く`（手順 10）。
 
+M6b: 権限の意味の決め直し（Plan of Work の M6b が中身の正。ここは手順と確かめ方。ブランチ `refactor/1357-m6b-permission-meaning`。M6 のブランチ `refactor/1357-m6-permission-dependencies`（PR #2117）の上に積む）
+
+1. 移動: `manager/actions/document/move_document.dynamic.php` の先頭の確かめから `publish_document` を外す。`ex_managerapi.php` の `OPERATION_PERMISSIONS` の `document.move` を `move_document`・`save_document`・`edit_document` にする。入口（ツリー・文書一覧・文書の情報・編集画面のボタン・右クリック）は表（`can('document.move')`・`DocumentMenu::ITEMS`）を引くので追随する。ツリーの JS に `permpub` を見て移動を隠す処理が残っていないことを `grep -rn "permpub" manager assets` で確かめる（無い）。
+2. モジュール管理: `modules.static.php` の先頭の確かめを `manager()->canManageElement('module')` にする。`canManageElement()` の docblock と `permissions.md` の該当の節・「分かっている課題」の行を直す。
+3. 依存の表: `PERMISSION_DEPENDENCIES` に `empty_trash` → `delete_document` を足す。
+4. マイグレーション 3 本（流れる順）: `20261207_135900_fix_shifted_editor_role_permissions`（id 2・名前 `Editor` で、1.0.20J〜1.2.6J の `default_settings.sql` の Editor の値と、今ある列の全部が同じ行だけ、`delete_document` を 1・`empty_trash` を 0 にする。20 の版（1.0.17J〜1.3.1J）の Editor の値を `git show release-<版>:install/sql/default_settings.sql` から列名ごとに読んで照合し、1.0.20J〜1.2.6J の 15 版が同じ値であることを確かめた）、`20261207_140000`（中身は `removeUnmetRolePermissions()` を呼ぶ形に寄せた。動きは同じ）、`20261207_150000_normalize_role_permission_dependencies_empty_trash`。
+5. 確かめ（作業用ディレクトリ `/home/yamamoto/.claude/jobs/032251a2/tmp/m6b`。M6 のスクリプトを写して使った）: (a) php:7.4-cli で `php -l` と M6 の単体確認 (a)〜(g) を新しい表で流し直す。(b) 1.0.17J〜1.3.1J の既定のロールの値を新しい表に通すと、1.0.20J〜1.2.6J の Editor だけ `empty_trash` が外れ、入れ替わりを直したあとは全部が空。(c) 検証環境で SQL の Editor（配布の値のまま、値を 1 つ変えたもの）にマイグレーションを流し、ログ・設定・隠す印・流し直しを確かめる。(d) `publish_document` の無いロールで移動の入口と a=51 → a=52、`exec_module` だけのロールで a=106 とメニューからの実行、`new_module`・`edit_module` のロールで a=106。(e) 1.0.0J と 1.3.0J のフィクスチャをアップデーターで上げ、1.3.0J にはロール 2 を入れ替わりの Editor にしたものも。
+6. 文書: `permissions.md`・`deprecations.md`・`migrations.md`・`core-issues.md`（入れ替わりの課題の項を、解消したので消した）。
+
 M7〜M9: 決定が出たら同じ形で書き足す。マイグレーションを作るときは `docker compose -p evo-validate exec app php evo make:migration <名前>` で作り、`php evo migrate` と `php evo migrate:status` で 1 回だけ当たること、もう一度実行しても何も変えないことを確かめる。アップグレードは `scripts/upgrade-fixture.js` で、古いサイトのロール（Editor・Publisher）を含むデータから上げて確かめる。
 
 M10: PHP 7.4（`references/environment.md` の PHP 7.4 の節）と、DB を `mysql:5.7` の公式イメージにした環境で、M0 の記録の V0・V1 を admin・webmaster・editor・editor0・`R_mv`・`R_saverole` について取り直し、PHP 8 側の最後の記録と一致すること。M1 の UPDATE（結びつきへの JOIN）が MySQL 5.7 で通ること（M1 で 5.7・8.0 は確認済み）。
@@ -404,6 +413,9 @@ M0 の記録と比べる。「同じ」は M0 と一致すること。各マイ�
 | M6（同） | 「M6 の変わる行」の上の表のロールの値 | マイグレーションのあと、表の権限だけが 0。ほかの列と、変わらないロールは同じ。ログに 1 件、設定の確認に一覧 |
 | M6（同） | ロールの編集画面の連動と保存 | 要る権限が外れた権限は押せず、送られても保存されない（ダイアログで知らせる） |
 | M6（同） | マイグレーションの流し直し | 値・設定・ログが変わらない |
+| M6b（下の「M6b の変わる行」が正） | `publish_document` が無く `move_document`・`save_document`・`edit_document` があるロールの移動 | 入口（ツリー・一覧・文書の情報・編集画面・右クリック）が出て、a=51 → a=52 で移動できる |
+| M6b（同） | `exec_module` だけのロールのモジュール管理 | a=106 はエラー 3。メニューの一覧からの実行（a=112）はできる。`new_module` か `edit_module` のロールは a=106 を開ける |
+| M6b（同） | 古い Editor（配布の値のまま）・値を変えた Editor・unshifted の Editor | 配布の値のままは `delete_document` 1・`empty_trash` 0 で何も外れない。変えたものは `empty_trash` が外れて警告に出る。1.3.0J の値は変わらない。流し直しで不変 |
 | M7〜M9 | 決定後に書き足す | 既定のロールの行は M0 と同じ。マイグレーションで変えたロールは、ログと設定の確認に一覧が出る |
 | M10 | PHP 7.4・MySQL 5.7 での取り直し | PHP 8 側の最後の記録と同じ、エラー 0 |
 
@@ -498,6 +510,19 @@ M0 の記録と比べる。「同じ」は M0 と一致すること。各マイ�
 | 同 | 要る権限の無い組み合わせを直接 POST | そのまま保存される | 依存する権限は 0 で保存され、次の画面のダイアログで外した権限を知らせる |
 
 上の行のほかは変わらない（`OPERATION_PERMISSIONS`・`can()`・処理の先頭の確かめは変えないので、表に合うロールの入口と処理は同じ）。
+
+### M6b の変わる行
+
+| 利用者・ロール | 操作 | M6b の前 | M6b |
+| --- | --- | --- | --- |
+| `publish_document` が無く、`move_document`・`save_document`・`edit_document` があるロール | 移動（ツリー・文書一覧・文書の情報・編集画面・右クリック、a=51・52） | 入口が出ず、a=51 はエラー 3 | 出て、移動できる（できることが増える） |
+| `exec_module` だけを持つロール（既定の投稿担当者など） | モジュール管理（a=106）を URL で開く | 開ける | エラー 3。メニューの一覧からの実行（a=112）は今のまま |
+| `new_module`・`edit_module` のどちらかを持つロール | a=106 | 開ける | 同じ |
+| `empty_trash` が 1・`delete_document` が 0 のロール（利用者が作った・変えたもの） | ごみ箱を空にする | できる | `empty_trash` が外れ、できない。ログ（警告）と設定の確認に出る |
+| 1.0.20J〜1.2.6J の配布の値のままの Editor（id 2） | 削除・ごみ箱を空にする | 削除できず、ごみ箱は空にできる | `delete_document` が 1・`empty_trash` が 0 になり、削除できて、ごみ箱は空にできない（配布の意図）。外れるものは無い |
+| 上の Editor で、利用者が値を 1 つでも変えたもの | 同上 | 同上 | 直されず、`empty_trash` が外れる |
+
+上の行のほかは変わらない。1.3.0J 以降の配布の Editor（`delete_document` 1・`empty_trash` 0）、Publisher、ウェブマスター、新規インストールのロールは変わらない。
 
 ## Idempotence and Recovery
 

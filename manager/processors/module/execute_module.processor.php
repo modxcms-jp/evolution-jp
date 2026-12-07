@@ -24,7 +24,12 @@ if (!manager()->canExecuteModule($id)) {
     alert()->dumpError();
 }
 
-$moduleListUrl = js_literal(EvoFormFlow::url(['a' => EvoFormFlow::screen('module', 'close')]));
+// 戻り先。モジュール管理（a=106）は new_module・edit_module のロールだけが開ける。実行だけのロールはダッシュボードへ戻す
+$moduleListUrl = js_literal(
+    manager()->canManageElement('module')
+        ? EvoFormFlow::url(['a' => EvoFormFlow::screen('module', 'close')])
+        : 'index.php?a=2'
+);
 $rs = db()->select('*', $tbl_site_modules, "id='" . $id . "'");
 $limit = db()->count($rs);
 if ($limit > 1) {

@@ -695,6 +695,43 @@ class EvoMigrationHelper
     }
 
     /**
+     * 全ロールの権限を、権限の依存の表（ManagerAPI の PERMISSION_DEPENDENCIES）に合わせる（足さずに外す。#1357）。
+     * ロールごとに UPDATE の直後にシステムログ（警告）へ残し（途中で失敗して流し直しても、先に外したロールの知らせが残る）、
+     * 外したロールの一覧を返す。設定 role_permission_removals への書き方は、呼ぶマイグレーションが決める。
+     * 列の無い権限は 0 とみなされるだけなので、外す対象にしない
+     *
+     * @return array<int, array{id: int, name: string, removed: string[]}>
+     */
+    public function removeUnmetRolePermissions(): array
+    {
+        if (!$this->tableExists('user_roles')) {
+            return [];
+        }
+        $removals = [];
+        foreach ($this->rows(sprintf('SELECT * FROM %s ORDER BY id', $this->table('user_roles'))) as $row) {
+            $result = manager()->normalizeRolePermissions($row);
+            $removed = array_values(array_filter($result['removed'], static function ($permission) use ($row) {
+                return array_key_exists($permission, $row);
+            }));
+            if (!$removed) {
+                continue;
+            }
+            $set = [];
+            foreach ($removed as $permission) {
+                $set[] = sprintf('`%s`=0', $this->assertName($permission));
+            }
+            $this->exec(
+                sprintf('UPDATE %s SET %s WHERE id=%d', $this->table('user_roles'), implode(', ', $set), (int)$row['id']),
+                'UPDATE the role permissions that lack the permissions they need'
+            );
+            $removal = ['id' => (int)$row['id'], 'name' => (string)$row['name'], 'removed' => $removed];
+            $removals[] = $removal;
+            $this->log('Removed role permissions that lack the permissions they need', ['roles' => [$removal]], 2);
+        }
+        return $removals;
+    }
+
+    /**
      * 配布から外したファイル（EvoRetiredFiles の一覧）を消し、結果をログに残す。消せなかったファイルは警告で知らせる
      * （残っているあいだは、設定の確認の画面も知らせる）。2 回目は何もしない。消したファイルがあれば true
      */

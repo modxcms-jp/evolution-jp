@@ -48,8 +48,8 @@ class ManagerAPI
         'document.create' => ['all' => ['new_document', 'save_document']],
         // 複製（a=94）
         'document.duplicate' => ['all' => ['new_document', 'save_document']],
-        // 移動。画面 a=51 は move・save・publish、処理 a=52 は move・edit を求め、a=51 から a=52 へ続けて通る
-        'document.move' => ['all' => ['move_document', 'save_document', 'publish_document', 'edit_document']],
+        // 移動。画面 a=51 は move・save、処理 a=52 は move・edit を求め、a=51 から a=52 へ続けて通る（公開の権限は要らない）
+        'document.move' => ['all' => ['move_document', 'save_document', 'edit_document']],
         // 公開・非公開（a=61・62、一括の a=121 の publish・unpublish）
         'document.publish' => ['all' => ['save_document', 'publish_document']],
         // 削除・元に戻す（a=6・63、一括の a=121 の delete）
@@ -114,6 +114,7 @@ class ManagerAPI
         'publish_document' => ['save_document'],
         'move_document' => ['save_document'],
         'delete_document' => ['edit_document'],
+        'empty_trash' => ['delete_document'],
         'new_document' => ['edit_document'],
         'new_template' => ['edit_template'],
         'save_template' => ['edit_template'],
@@ -1239,8 +1240,8 @@ class ManagerAPI
      * その種類のエレメントの管理を開けるか（新規作成か編集のどちらかの権限がある）。
      * 使う場所: エレメントの管理（a=76。element/resources.static.php）のタブと一覧、
      * メニューのモジュールの管理（frames/menu.php）、ダッシュボードのモジュールのアイコン
-     * （main/welcome.static.php）。作成・編集できる人だけに出す入口で、モジュール管理（a=106）の画面は
-     * exec_module だけでも開ける（permissions.md の分かっている課題を参照）
+     * （main/welcome.static.php）、モジュール管理（a=106。element/modules.static.php）の画面。
+     * exec_module だけのロールは a=106 を開けず、メニューのモジュールの一覧から実行する
      *
      * @param string $type ELEMENT_TYPES の値（template・snippet・chunk・plugin・module）
      * @return bool
