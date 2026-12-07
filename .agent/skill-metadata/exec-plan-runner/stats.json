@@ -28,13 +28,13 @@
             "source": "2026-10-16-orchestration-runner-001"
         },
         "__summary": {
-            "seen_runs": 69,
-            "used_runs": 69,
-            "helped_runs": 69,
+            "seen_runs": 73,
+            "used_runs": 73,
+            "helped_runs": 73,
             "conflicted_runs": 0,
             "stale_runs": 0,
             "archived_runs": 0,
-            "active_runs": 42
+            "active_runs": 46
         },
         "change-004": {
             "seen_runs": 1,
@@ -629,6 +629,42 @@
             "stale_runs": 0,
             "last_used_at": "2026-12-07T01:30:00+09:00",
             "source": "2026-12-07-request-source-narrowing-001"
+        },
+        "change-070": {
+            "seen_runs": 1,
+            "used_runs": 1,
+            "helped_runs": 1,
+            "conflicted_runs": 0,
+            "stale_runs": 0,
+            "last_used_at": "2026-12-07T21:30:00+09:00",
+            "source": "2026-12-07-draft-save-normalization-001"
+        },
+        "change-071": {
+            "seen_runs": 1,
+            "used_runs": 1,
+            "helped_runs": 1,
+            "conflicted_runs": 0,
+            "stale_runs": 0,
+            "last_used_at": "2026-12-07T21:30:00+09:00",
+            "source": "2026-12-07-draft-save-normalization-001"
+        },
+        "change-072": {
+            "seen_runs": 1,
+            "used_runs": 1,
+            "helped_runs": 1,
+            "conflicted_runs": 0,
+            "stale_runs": 0,
+            "last_used_at": "2026-12-07T21:30:00+09:00",
+            "source": "2026-12-07-draft-save-normalization-001"
+        },
+        "change-073": {
+            "seen_runs": 1,
+            "used_runs": 1,
+            "helped_runs": 1,
+            "conflicted_runs": 0,
+            "stale_runs": 0,
+            "last_used_at": "2026-12-07T21:30:00+09:00",
+            "source": "2026-12-07-innodb-unification-001"
         }
     }
 }
