@@ -30,7 +30,6 @@ $field = [];
 $field['templatename'] = $rawName;
 $field['description'] = post_strvar('description');
 $field['content'] = $content;
-$field['locked'] = postv('locked') === 'on' ? 1 : 0;
 $field['parent'] = post_intvar('parent');
 
 $isNew = $mode === 'new';

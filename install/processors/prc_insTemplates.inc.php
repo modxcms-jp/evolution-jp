@@ -31,7 +31,6 @@ foreach ($tplTemplates as $i => $tplInfo) {
         'content'     => preg_replace("@^.*?/\*\*.*?\*/\s+@s", '', $content, 1),
         'description' => $tplInfo['description'],
         'category'    => getCreateDbCategory($tplInfo['category']),
-        'locked'      => (int)$tplInfo['locked']
     ];
     if ($f['category'] === false) {
         $errors += 1;

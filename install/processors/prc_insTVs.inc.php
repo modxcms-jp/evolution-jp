@@ -27,7 +27,6 @@ foreach ($tplTVs as $i => $tplInfo) {
         showError();
         return;
     }
-    $f['locked'] = $tplInfo['locked'];
     $f['elements'] = $tplInfo['elements'];
     $f['default_text'] = $tplInfo['default_text'];
     $f['display'] = $tplInfo['display'];

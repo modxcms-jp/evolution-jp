@@ -31,7 +31,6 @@ $type = post_strvar('type');
 $rank = post_strvar('rank', 0);
 $display = post_strvar('display');
 $display_params = post_strvar('params');
-$locked = postv('locked') === 'on' ? 1 : 0;
 
 $isNew = $mode === 'new';
 // 差し戻し先と、名前の重複から除く id（新規は 0）
@@ -73,7 +72,6 @@ $field = [
     'display' => $display,
     'display_params' => $display_params,
     'rank' => $rank,
-    'locked' => $locked,
     'category' => $category
 ];
 if ($isNew) {

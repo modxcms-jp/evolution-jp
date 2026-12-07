@@ -34,7 +34,6 @@ if ($icon !== '' && preg_match('@^(' . config('rb_base_url') . ')@', $icon) == 1
 }
 $disabled = postv('disabled') === 'on' ? 1 : 0;
 $wrap = postv('wrap') === 'on' ? 1 : 0;
-$locked = postv('locked') === 'on' ? 1 : 0;
 $enable_sharedparams = postv('enable_sharedparams') === 'on' ? 1 : 0;
 $createdon = $editedon = time();
 
@@ -64,7 +63,6 @@ $f = [
     'resourcefile' => post_strvar('resourcefile'),
     'disabled' => $disabled,
     'wrap' => $wrap,
-    'locked' => $locked,
     'category' => manager()->resolveElementCategory(post_intvar('categoryid'), post_strvar('newcategory')),
     'enable_sharedparams' => $enable_sharedparams,
     'guid' => post_strvar('guid'),

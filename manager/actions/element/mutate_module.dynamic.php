@@ -16,7 +16,7 @@ if ($content) {
 $content = manager()->restoreElementFormValues(
     $content,
     'modulecode',
-    ['disabled', 'wrap', 'locked', 'enable_resource', 'enable_sharedparams'],
+    ['disabled', 'wrap', 'enable_resource', 'enable_sharedparams'],
     ['user_groups']
 );
 $modx->moduleObject = $content;
@@ -29,14 +29,13 @@ function content($key, $default = null)
 ?>
 <script src="<?= manager_asset('media/script/element-properties.js') ?>" type="text/javascript"></script>
 <script src="<?= manager_asset('media/script/element-category.js') ?>" type="text/javascript"></script>
-<script src="<?= manager_asset('media/script/element-lock.js') ?>" type="text/javascript"></script>
+<script src="<?= manager_asset('media/script/element-readonly.js') ?>" type="text/javascript"></script>
 <script type="text/javascript">
     var docid = <?= $id ?>;
     Evo.ready(function() {
-        EvoElementLock.init(document.forms['mutate'], {
-            locked: <?= content('locked') == 1 ? 'true' : 'false' ?>,
-            saveButton: '#Button1'
-        });
+        <?php if (manager()->isElementFormReadOnly('module')) : ?>
+        EvoElementReadonly.apply(document.forms['mutate']);
+        <?php endif; ?>
         EvoElementCategory.init(document.forms['mutate']);
         const sharedInputs = document.querySelectorAll('input[name="enable_sharedparams"]');
         sharedInputs.forEach(function(el) {
@@ -120,7 +119,7 @@ function content($key, $default = null)
 
     <div id="actions">
         <ul class="actionButtons">
-            <?php if (evo()->hasPermission('save_module')) : ?>
+            <?php if (!manager()->isElementFormReadOnly('module')) : ?>
                 <li id="Button1" class="mutate">
                     <a href="#"
                         onclick="documentDirty=false;var f=document.getElementById('mutate');f.noValidate=true;f.requestSubmit();">
@@ -202,19 +201,6 @@ function content($key, $default = null)
                         'body' => ob_get_clean(),
                     ]);
 
-                    if (evo()->hasPermission('save_module') == 1) {
-                        ob_start();
-                        ?>
-                        <input name="locked"
-                            type="checkbox" <?= content('locked') == 1 ? ' checked="checked"' : '' ?>
-                            class="inputBox" />
-                        <?php
-                        echo EvoFieldRow::render([
-                            'label' => lang('lock_module'),
-                            'body' => ob_get_clean(),
-                            'help' => lang('lock_module_msg'),
-                        ]);
-                    }
 
                     ob_start();
                     ?>
@@ -357,12 +343,14 @@ function content($key, $default = null)
                         </table>
                     </div>
                     <div class="sectionBody sharedparams"<?= $sharedHidden ? ' style="display:none;"' : '' ?>>
-                        <p><?= lang('module_viewdepend_msg') ?></p>
-                        <p class="actionButtons">
-                            <a href="#" onclick="loadDependencies();return false;">
-                                <?= lang('manage_depends') ?>
-                            </a>
-                        </p>
+                        <?php if (manager()->can('element.module.dependencies')) : ?>
+                            <p><?= lang('module_viewdepend_msg') ?></p>
+                            <p class="actionButtons">
+                                <a href="#" onclick="loadDependencies();return false;">
+                                    <?= lang('manage_depends') ?>
+                                </a>
+                            </p>
+                        <?php endif; ?>
                         <?php
                         $field = 'smd.id, COALESCE(ss.name,st.templatename,sv.name,sc.name,sp.name,sd.pagetitle) AS `name`, ' .
                             'CASE smd.type' .
