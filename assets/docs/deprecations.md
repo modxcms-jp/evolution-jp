@@ -19,7 +19,7 @@
 | DocAPI の `canMoveDoc()`・`canCopyDoc()`・`canDeleteDoc()`・`canCreateDoc()`・`canEditDoc()`（`evo()->doc`） | 1.4 | 1.5 | `manager()->can('document.move')` など（`permissions.md` の操作の表） |
 | DocAPI の `delete()`（`evo()->doc`） | 1.4 | 1.5 | `evo()->doc->trashCheck()` と `trash()` |
 | TopicPath の `&stopIDs`（`&stopIds` の旧表記） | 1.3.1J | 未定 | `&stopIds` |
-| 文書の列 `haskeywords`・`hasmetatags` とロールの列 `manage_metatags`・`edit_doc_metatags`（1.3 以前から上げたサイトに残る列。`[*haskeywords*]` など） | なし（警告なしで 1.4 の新規インストールから外した） | 1.5 | なし（値を使う処理は無い。下の「1.4 で消した・変えたもの」） |
+| 文書の列 `haskeywords`・`hasmetatags` とロールの列 `manage_metatags`・`edit_doc_metatags`（1.3 以前から上げたサイトに残る列。`[*haskeywords*]` など） | なし（警告なしで 1.4 で廃止） | 1.4 | なし（値を使う処理は無い。上げたサイトでは、ロールの列は消え、文書の列は 0 だけなら消える。下の「1.4 で消した・変えたもの」） |
 | グローバル設定 `server_protocol`（画面の「サーバータイプ」。`[(server_protocol)]`・`config('server_protocol')`） | なし（警告なしで 1.3 で廃止） | 1.3 | `[(site_url)]`（常に https にするなら `fixed_site_url` を `https://` で書く。`site-url.md`） |
 | グローバル設定 `server_offset_time`（画面の「サーバーオフセットタイム」。`[(server_offset_time)]`・`config('server_offset_time')`） | なし（警告なしで 1.4 で廃止） | 1.4 | `site_timezone`（「サイトのタイムゾーン」。下の「1.4 で消した・変えたもの」） |
 
@@ -210,12 +210,15 @@ PR・Issue: #1584
 
 ### メタタグ・キーワードの列
 
-廃止したメタタグ・キーワード管理の列を、1.4 の新規インストールで作らないようにした。警告: なし。文書（`site_content`）の `haskeywords`・`hasmetatags` と、ロール（`user_roles`）の `manage_metatags`・`edit_doc_metatags` の 4 列で、1.3 までどの処理も値を読み書きしていなかった。
+廃止したメタタグ・キーワード管理の列を、1.4 で消した。警告: なし。文書（`site_content`）の `haskeywords`・`hasmetatags` と、ロール（`user_roles`）の `manage_metatags`・`edit_doc_metatags` の 4 列で、1.3 までどの処理も値を読み書きしていなかった。
 
-- 1.3 以前から上げたサイトは、列も値もそのまま残る。アップデートでは列を消さない。消すのは次の版（1.5）で、そのときに改めてここで告知する
-- 1.4 で新しく入れたサイトでは、`SELECT haskeywords …` のように列を名指しする独自のスニペット・プラグインは SQL のエラーになり、`[*haskeywords*]`・`[*hasmetatags*]` は空になる。上げたサイトでは今までどおり `0` が出るが、1.5 で同じく空になるので、今のうちに外す
-- `evo()->doc` の作成・更新（DocAPI）は、`haskeywords`・`hasmetatags` を渡されても項目として扱わず、書かない（上げたサイトでも書かない）
-- Ditto の `[+haskeywords+]`・`[+hasmetatags+]` は、同名の TV が無ければ空になる（上げたサイトでも同じ）
+- 1.4 の新規インストールでは、4 列を作らない
+- 1.3 以前から上げたサイトでは、アップデートのマイグレーションが列を消す。ロールの 2 列は、値を問わず消す
+- 文書の 2 列は、列ごとに 0 以外の値が入った行が 1 つでもあれば、消さずに残す。残した列と件数はシステムログに書く（`php evo.php log:search "Kept columns"`）。0 だけの列は消える。残った列はどのコードも読まないので、要らなければ消してよい
+- モディファイアー `:haskeywords` は、文書の項目として扱わなくなった（値をそのまま返し、警告のログが残る）。TV の予約名は、そのサイトの文書の列で決める（列が消えたサイトでは `haskeywords`・`hasmetatags` を TV の名前に使える。列が残ったサイトでは使えない）
+- 列が消えたサイトでは、`SELECT haskeywords …` のように列を名指しする独自のスニペット・プラグインは SQL のエラーになり、`[*haskeywords*]`・`[*hasmetatags*]` は空になる。使っているなら外す
+- `evo()->doc` の作成・更新（DocAPI）は、`haskeywords`・`hasmetatags` を渡されても項目として扱わず、書かない（列が残ったサイトでも書かない）
+- Ditto の `[+haskeywords+]`・`[+hasmetatags+]` は、同名の TV が無ければ空になる
 
 PR・Issue: #1248
 
@@ -239,6 +242,17 @@ PR・Issue: #1070
 - あわせて、自動ログインの「ログイン状態を保持」（`rememberme`）・管理画面の処理（`manager/processors/`）・ファイルブラウザの API・Ditto の JSONP のコールバック名は、同梱の画面や URL が送る場所（URL のクエリか、フォームの本文か）からだけ値を読むようにした。外部のコードが本来と違う場所に値を置いて送っていると、値が無いときの動きになる。値ごとの送る場所は PR #2106（自動ログイン）・#2109（処理）・#2110（ファイルブラウザ）・#2111（Ditto）の本文
 
 PR・Issue: #1070
+
+### エレメントのロック
+
+エレメント（スニペット・チャンク・プラグイン・モジュール・テンプレート・テンプレート変数）の「ロック」をやめた。警告: なし。編集画面の「ロック」のチェックと、一覧の「(ロック中)」・モジュール一覧の「ロック中」の列が無くなり、編集の可否はロックでなく権限で決まる。今は、保存の権限（`save_snippet` など。`permissions.md`）がある人は、どのエレメントも編集でき、保存の権限が無い人には、編集画面が読み取り専用で出る。
+
+- アップデートのマイグレーション（`20261207_130000_drop_element_locked_column`）が、6 つのテーブル（`site_snippets`・`site_htmlsnippets`・`site_modules`・`site_plugins`・`site_templates`・`site_tmplvars`）の `locked` 列を、値を問わず消す。上げたサイトでは、ロックしていたエレメントも、保存の権限がある人は編集できる。消す前に、`locked` が 1 だったエレメントの名前を種類ごとに、システムログ（`php evo.php log:search "Elements that were locked"`）へ 1 回だけ残す
+- `locked` 列を名指しする独自のスニペット・プラグイン・モジュール（`SELECT locked …` など）は、1.4 では SQL のエラーになる。外す
+- 編集画面の JS `element-lock.js`（`EvoElementLock`）は `element-readonly.js`（`EvoElementReadonly.apply(form)`）に変わった。呼ぶコードは、`init()` の `locked` の指定をやめ、読み取り専用にしたいときに `apply()` を呼ぶ。マイグレーションが、上書きで残った `element-lock.js` を消す
+- モジュールの依存（リソース）の管理（a=113）は、「ロック済みなら管理者だけ」をやめ、`edit_module` と `save_module` の両方がある人だけが開ける（以前は `edit_module` だけで、ロックされていなければ変えられた）
+
+PR・Issue: #1743
 
 ### ロールの権限の依存
 

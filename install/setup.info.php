@@ -19,7 +19,6 @@ if (!sessionv('is_upgradeable') && is_dir($templatePath) && is_readable($templat
             'type'          => $params['type'] ?? null,
             'tpl_file_path' => $tplfile,
             'category'      => $params['modx_category'] ?? null,
-            'locked'        => $params['lock_template'] ?? null,
             'installset'    => get_installset($params)
         ];
     }
@@ -49,7 +48,6 @@ if (!sessionv('is_upgradeable') && is_dir($tvPath) && is_readable($tvPath)) {
             'display_params'       => $params['output_widget_params'] ?? null,
             'tpl_file_path'        => $tplfile /* not currently used */,
             'category'             => $params['modx_category'] ?? null,
-            'locked'               => $params['lock_tv'] ?? null  /* value should be 1 or 0 */,
             'installset'           => get_installset($params),
             'template_assignments' => $params['template_assignments'] ?? null
         ];

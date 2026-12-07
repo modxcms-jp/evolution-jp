@@ -27,7 +27,6 @@ if (!is_string($plugincode) || !is_string($properties)) {
 
 $rawName = manager()->requireElementName(post_strvar('name'), lang('plugin'), 'plugin', $mode === 'edit' ? $id : 0);
 $description = post_strvar('description');
-$locked = postv('locked') === 'on' ? '1' : '0';
 $disabled = postv('disabled') === 'on' ? '1' : '0';
 $moduleguid = post_strvar('moduleguid');
 // 不正な値は読み捨てる。選ばれていなければ OnWebPageInit（90）にする
@@ -60,7 +59,6 @@ $f = [
     'plugincode' => $plugincode,
     'disabled' => $disabled,
     'moduleguid' => $moduleguid,
-    'locked' => $locked,
     'properties' => $properties,
     'category' => manager()->resolveElementCategory(post_intvar('categoryid'), post_strvar('newcategory')),
     'error_reporting' => $pluginErrorReporting
