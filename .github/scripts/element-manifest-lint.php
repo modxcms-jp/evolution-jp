@@ -479,19 +479,40 @@ TPL;
         expect(
             $violations,
             'docblock-odd-names-legacy',
-            EvoElementProperties::toLegacyString($manifest->properties()) === '&1st=First;text;a &my param=Param;text;b &日本語=Name;text;c'
+            array_keys($manifest->properties()) === ['1st', 'my param', '日本語']
         );
     } catch (EvoElementManifestException $e) {
         expect($violations, 'docblock-odd-names-legacy', false, $e->getMessage());
     }
 
-    // 定義を旧形式の文字列に戻す（M3 で消すつなぎ）。読み直すと同じ定義になる
-    $legacy = '&a=A;text;x &b=B;int; &c=C;list;p,q;q &d=D;list-multi;u,v,w;u,w &e=E;textarea; &f=F%3DG;text;1%3D2%261';
-    $definitions = EvoElementProperties::definitionsFromLegacy($legacy);
-    $back = EvoElementProperties::toLegacyString($definitions);
-    expect($violations, 'to-legacy-string', $back === $legacy, $back);
-    expect($violations, 'to-legacy-roundtrip', EvoElementProperties::definitionsFromLegacy($back) === $definitions);
-    expect($violations, 'to-legacy-empty', EvoElementProperties::toLegacyString([]) === '');
+    // DB の properties 列の JSON は、書いて読み直すと同じになる（空は空文字）
+    $definitions = EvoElementProperties::definitionsFromLegacy('&a=A;text;x &b=B;int; &c=C;list;p,q;q &d=D;list-multi;u,v,w;u,w &e=E;textarea; &f=F%3DG;text;1%3D2%261');
+    $stored = EvoElementProperties::encode(['z' => '', 'n' => 0], $definitions);
+    $decoded = EvoElementProperties::decode($stored);
+    expect($violations, 'properties-json-roundtrip', $decoded['values'] === ['z' => '', 'n' => 0] && $decoded['definitions'] === array_map(['EvoElementManifest', 'normalizeProperty'], $definitions) && !$decoded['legacy'], $stored);
+    expect($violations, 'properties-json-empty', EvoElementProperties::encode([], null) === '' && EvoElementProperties::decode('')['values'] === []);
+
+    // 旧形式の空の値: 既定値のあるプロパティは空のまま残し、既定値が無い・空のものは未設定にする
+    $manifestDefs = ['p' => ['type' => 'string', 'default' => 'abc'], 'q' => ['type' => 'string', 'default' => ''], 'r' => ['type' => 'string']];
+    $legacyEmpty = EvoElementProperties::fromLegacy('&p=P;text; &q=Q;text; &r=R;text; &s=S;text;x', $manifestDefs);
+    expect($violations, 'legacy-empty-with-default', $legacyEmpty['values'] === ['p' => '', 's' => 'x'], json_encode($legacyEmpty['values']));
+    expect($violations, 'legacy-empty-runtime', EvoElementProperties::effective($manifestDefs, $legacyEmpty['values'])['p'] === '');
+
+    // 入れ直し: 旧い雛形の設定値は、新しい定義の既定値と違うものだけ残す。空にしていたものは空のまま残す
+    $oldStored = EvoElementProperties::encode(['b' => 'changed', 'c' => ''], EvoElementProperties::definitionsFromLegacy('&a=A;text;x &b=B;text;y &c=C;text;z &d=D;text;w'));
+    $newDefs = EvoElementProperties::definitionsFromLegacy('&a=A;text;x &b=B;text;y2 &c=C;text;z &d=D;text;');
+    $carried = EvoElementProperties::carryOverValues($oldStored, $newDefs);
+    expect($violations, 'carry-over-json', $carried === ['b' => 'changed', 'c' => '', 'd' => 'w'], json_encode($carried));
+    expect($violations, 'carry-over-values-only', EvoElementProperties::carryOverValues(EvoElementProperties::encode(['a' => '1'], null), $newDefs) === ['a' => '1']);
+    expect($violations, 'carry-over-legacy-string', EvoElementProperties::carryOverValues('&a=A;text;x &b=B;text;', $newDefs) === ['b' => '']);
+
+    // 説明文の先頭の版（version の列ができる前の書き方）を、版と説明に分ける
+    $split = EvoElementManifest::splitDescriptionVersion('<strong>2.1.4r2</strong> 説明');
+    expect($violations, 'description-version-split', $split === ['version' => '2.1.4+r2', 'description' => '説明'], json_encode($split));
+    $split = EvoElementManifest::splitDescriptionVersion('<strong>1.5.0.1</strong>説明');
+    expect($violations, 'description-version-unfixable', $split === ['version' => '1.5.0.1', 'description' => '説明'], json_encode($split));
+    $split = EvoElementManifest::splitDescriptionVersion('<strong>注意</strong> 説明');
+    expect($violations, 'description-version-none', $split === ['version' => '', 'description' => '<strong>注意</strong> 説明'], json_encode($split));
 }
 
 $manifestFiles = [];

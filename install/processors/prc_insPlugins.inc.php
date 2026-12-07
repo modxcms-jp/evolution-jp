@@ -40,17 +40,15 @@ foreach ($tplPlugins as $i => $tplInfo) {
         }
     }
 
+    $entry = $tplInfo['entry'];
     $f = [];
     $f['name'] = $name;
-    $f['description'] = $tplInfo['description'];
-    $f['plugincode'] = element_body($tplInfo['entry']);
+    $f['description'] = $entry['manifest']->description();
+    $f['plugincode'] = element_body($entry);
     $enabledWhere = sprintf("name='%s' AND disabled='0'", db()->escape($name));
     $dbv_plugin = db()->getObject('site_plugins', $enabledWhere, 'id DESC');
-    if ($dbv_plugin && $dbv_plugin->properties) {
-        $f['properties'] = propUpdate($tplInfo['properties'], $dbv_plugin->properties);
-    } else {
-        $f['properties'] = $tplInfo['properties'];
-    }
+    // 設定値は、入れ直す前の有効な行から引き継ぐ
+    $f['properties'] = element_properties_json($entry, $dbv_plugin ? $dbv_plugin->properties : null);
 
     $f['disabled'] = $tplInfo['disabled'];
     $f['moduleguid'] = $tplInfo['guid'];
@@ -71,7 +69,7 @@ foreach ($tplPlugins as $i => $tplInfo) {
             return;
         }
         $pluginId = db()->insert(
-            db()->escape(nullToEmpty($f)),
+            db()->escape(array_merge(nullToEmpty($f), element_meta_fields($entry))),
             '[+prefix+]site_plugins'
         );
         if (dbWriteFailed($pluginId)) {
@@ -86,7 +84,7 @@ foreach ($tplPlugins as $i => $tplInfo) {
         if (!dbWriteFailed($rs)) {
             $f['category'] = $dbv_plugin->category;
             $pluginId = db()->insert(
-                db()->escape(nullToEmpty($f)),
+                db()->escape(array_merge(nullToEmpty($f), element_meta_fields($entry))),
                 '[+prefix+]site_plugins'
             );
         }

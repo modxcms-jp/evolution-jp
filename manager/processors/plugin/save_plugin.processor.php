@@ -17,10 +17,9 @@ if (!$mode || ($mode === 'edit' && !$id)) {
     alert()->dumpError();
 }
 
-// 本文と設定は文字列だけを受ける。配列で送られたときは、空で上書きせず保存しない
+// 本文は文字列だけを受ける。配列で送られたときは、空で上書きせず保存しない
 $plugincode = postv('post', '');
-$properties = postv('properties', '');
-if (!is_string($plugincode) || !is_string($properties)) {
+if (!is_string($plugincode)) {
     alert()->setError(2);
     alert()->dumpError();
 }
@@ -59,7 +58,6 @@ $f = [
     'plugincode' => $plugincode,
     'disabled' => $disabled,
     'moduleguid' => $moduleguid,
-    'properties' => $properties,
     'category' => manager()->resolveElementCategory(post_intvar('categoryid'), post_strvar('newcategory')),
     'error_reporting' => $pluginErrorReporting
 ];

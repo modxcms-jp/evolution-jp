@@ -189,6 +189,24 @@ final class EvoElementManifest
     }
 
     /**
+     * 説明文の先頭の `<strong>版</strong> ` を、版と残りの説明に分ける（version の列ができる前の書き方）。
+     * 版は数字で始まるものだけ。normalizeVersion() で直せれば直し、直せなければ元の文字列のまま返す。
+     * 先頭にそれが無ければ、版は空文字で、説明はそのまま
+     *
+     * @return array{version: string, description: string}
+     */
+    public static function splitDescriptionVersion(string $description): array
+    {
+        if (!preg_match('~^<strong>(\d[0-9A-Za-z.+-]{0,62})</strong>\s*~', $description, $m)) {
+            return ['version' => '', 'description' => $description];
+        }
+        return [
+            'version' => self::normalizeVersion($m[1]) ?: $m[1],
+            'description' => (string) substr($description, strlen($m[0])),
+        ];
+    }
+
+    /**
      * プロパティの定義 1 つを、スキーマと項目どうしの決まりで確かめる（manifest.json の properties と DB の definitions の両方で使う）
      *
      * @return array<int, array{path: string, message: string}>

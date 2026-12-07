@@ -2,7 +2,7 @@
 
 要素（スニペット・プラグイン・モジュール・チャンク・テンプレート・TV）の名前・説明・版・プロパティの定義を書く JSON のファイル `manifest.json` の決まり。DB にはサイトごとの状態（設定値・有効か無効か・イベントの紐付け）だけを残し、定義は manifest.json から読む。経緯と段階（M1〜M5）は ExecPlan `.agent/plans/2026-12-07-element-manifest.md`（Issue #2075）。
 
-この文書は仕様と、読み込み・検証のクラスの決まり。同梱の要素の登録（インストーラー）は manifest.json を読む。実行時（DocumentParser）・管理画面が manifest.json を読む部分は、段階ごとに移している途中で、そのたびにこの文書へ足す。
+この文書は仕様と、読み込み・検証のクラスの決まり。同梱の要素の登録（インストーラー）と実行時（DocumentParser・キャッシュ・モジュールの実行）は manifest.json を読む。管理画面が manifest.json を読む部分は、段階ごとに移している途中で、そのたびにこの文書へ足す（今は、スニペット・プラグイン・モジュールの編集画面は、プロパティの今の値を読むだけの表で出し、保存で `properties` を書き換えない）。
 
 用語は `EvoElementTypes`（`manager/includes/element_types.class.inc.php`）のキーにそろえる。種類は `template`・`chunk`・`snippet`・`plugin`・`module`・`tmplvar`（インストーラーの `tv` は `tmplvar`）。
 
@@ -116,7 +116,7 @@
 - 切り方は `DocumentParser::parseProperties()` と同じ（`&` で分け、最初の `=` で名前と残りに分け、`;` で 4 つに分ける。`%3D`・`%26` を `=`・`&` に戻す）。値の中の `;` は守られず、その手前で切れる。型は大文字小文字を変えずに比べる。同じ名前が重なったときは、値のある後ろのものが勝つ
 - 型の対応: `text`・`string` → `string`、`int`・`integer` → `integer`、`menu`・`list` → `list`、`list-multi` → `list-multi`、`textarea` → `textarea`。知らない型（大文字小文字違いを含む）は `string`（`notes` の `unknown_type`）。選択肢が空の `list` 系も `string`（`list_without_options`）
 - 値は、`list`・`menu`・`list-multi` は 4 番目の欄、ほかは 3 番目の欄。`parseProperties()` は `menu`・`list-multi` に 3 番目の欄（選択肢の並び）を渡していたが、管理画面で選んだ値（4 番目の欄）にそろえる（`notes` の `menu_value` に名前を残す）。`menu` で 4 番目の欄が無いときは、画面が選んでいるように見せる先頭の選択肢にする。`list` の値は空白を除かず、選択肢とそのまま比べる（`light, dark; dark` のように空白つきの値は選択肢に合わず `string` になる）。`list-multi` の値はカンマで分けた項目ごとに空白を除く
-- 空の値は未設定。`integer` は、`(string)(int) $値 === $値`（`+5`・`1.0`・`007` は不可）のときだけ整数にし、読めなければ文字列のまま残す
+- 空の値は未設定。ただし manifest.json のある要素で、`default` が空でないプロパティの空の値は、空にしていた設定なので `""` を設定値にする（既定値に戻さない。移行のログに要素とプロパティの名前を残し、値は残さない）。`integer` は、`(string)(int) $値 === $値`（`+5`・`1.0`・`007` は不可）のときだけ整数にし、読めなければ文字列のまま残す
 - manifest.json の無い要素の定義は、`EvoElementManifest::propertyErrors()` を通る形にする。そのため、整数として読めない `int`（`int_not_integer`）と、選択肢に無い値を持つ `list` 系（`value_not_in_options`）は `string` にする（実行時に渡る値は変わらない）。名前の形（`[A-Za-z_][A-Za-z0-9_.-]*`）に合わないものは直さず、そのまま残る
 - manifest.json のある要素: manifest.json の定義にあるプロパティで、値が `default` と同じ（文字列にそろえて比べる）なら未設定、違えば設定値。定義に無い名前の値も捨てずに `values` に残す。旧形式の定義（ラベル・型・選択肢）は捨てる
 - manifest.json の無い要素: 旧形式の定義を `definitions` へ移し、旧形式の値をその `default` にする。`values` は空
@@ -146,11 +146,11 @@
 
 ## 版
 
-要素の版は `version`（DB には専用の列を持つ）。説明文の先頭の `<strong>版</strong>` では持たない。
+要素の版は `version`。DB には 6 つの要素の表に専用の列 `version`（登録したときの定義の版。`varchar(64)`）を持ち、説明文の先頭の `<strong>版</strong>` では持たない。マイグレーションが、既存の行の説明文の先頭にある版（数字で始まるものだけ）を `version` の列へ移し、説明から外す。直せる版は `normalizeVersion()` で直し、直せない版（`1.2b`・`1.5.0.1`）は元の文字列のまま入れる（列は SemVer に限らない）。
 
 - 書き方は SemVer（`1.2.3`、`1.0.0-beta.1`、`2.1.4+r2`）
 - 旧い版の文字列は `EvoElementManifest::normalizeVersion()` で直す。`1.2` → `1.2.0`（足りない桁を 0 で埋める）、`2.1.4r2` → `2.1.4+r2`（`r` 以降をビルドの印にする）。直せない文字列（`beta`、`1.2.3.4`）は空文字で、新しい版を作らない（旧 DocBlock の読み取りは `version` を書かず、元の文字列を `notes` の `legacy_version`（`value`。`type` は null）に残す。`notes` の各項目は `name`・`kind`・`type`・`value` のキーを持つ）
-- アップデーターは、両方が空でなく文字列が同じなら同じ要素とみなし、それ以外は入れ直しの候補にする。大小では比べない。保守ブランチ（release/1.3.x）と main で版の大小が逆になっても入れ直しが起きるようにするため。保守ブランチで直すときは main と同じ文字列を使わない決まりは変わらない（`migrations.md` の「同梱の要素の manifest.json」）
+- アップデーターは、DB の `version` の列と、manifest.json の `version`（旧い雛形で直せない版は元の文字列）の文字列が、両方空でなく同じなら同じ要素とみなし、それ以外は入れ直しの候補にする（`install/functions.php` の `compare_check()`。マイグレーションより先に比べるため、`version` の列が空の行は説明文の先頭から読む）。大小では比べない。保守ブランチ（release/1.3.x）と main で版の大小が逆になっても入れ直しが起きるようにするため。保守ブランチで直すときは main と同じ文字列を使わない決まりは変わらない（`migrations.md` の「同梱の要素の manifest.json」）
 - 要素の版は manifest.json の `version` で、`schemaVersion`（この定義の仕様の版）とは別
 
 ## upgrade
@@ -170,12 +170,13 @@
 
 - `assets/<種類のディレクトリ>/*/manifest.json` を `EvoElementManifest::fromFile()` で読む。`type` が置き場所の種類と違うもの、読めないものは、その要素だけ一覧から外し、インストールのログ（`temp/logs/install/`）に場所とエラーを残す
 - 外から入れた旧い雛形（`*.install_base.tpl`）は `EvoLegacyDocblock::parseFile($path, $種類)` で読む。種類は置き場所から渡す（TV は `tmplvar`）。同じ種類・同じ `elementName` の manifest.json があるときと、manifest.json のあるディレクトリの雛形は使わない（上書きで上げたサイトには旧い雛形が残る）
-- アップデートでは、テンプレート・TV は集めない（M5 まで。`upgrade: true` でも入れ直さない）。ほかの種類は `upgrade` が偽の要素を一覧に出さない。スニペット・プラグイン・モジュールは `compare_check()` が `same` なら外す。DB の版は説明文の先頭の `<strong>版</strong>` から読み、旧い書き方（`2.1.4r2`）なら `normalizeVersion()` で直してから manifest.json の `version` と比べる。manifest.json の版が無い要素（旧い雛形の直せない版 `1.2b` など）は、`notes` の `legacy_version`（元の文字列）で比べる。どちらも無いときは入れ直しの候補にする
+- アップデートでは、テンプレート・TV は集めない（M5 まで。`upgrade: true` でも入れ直さない）。ほかの種類は `upgrade` が偽の要素を一覧に出さない。スニペット・プラグイン・モジュール・`upgrade: true` のチャンクは、`compare_check()` が `same`（`version` の列と manifest.json の版が同じ）なら外す。どちらかの版が無いときは入れ直しの候補にする
 - 本体のある種類（スニペット・プラグイン・モジュール・チャンク・テンプレート）で `file` の無い manifest.json は、空の本体で上書きしないよう、ログに残してその要素だけ外す
 - 旧い雛形の読み替え（`notes`）はインストールのログに残す
 - DB に入れる本体は `EvoElementManifest::body()`（先頭の `<?php` の行を外したもの）。旧い雛形は今までと同じ読み方（`element_body()`）
-- DB の `properties` 列は、版の列を足す段階（M3）までは旧形式の文字列のまま。定義は `EvoElementProperties::toLegacyString()` で旧形式にして入れる（型は `string` → `text`、`integer` → `int`。既定値が値の欄に入る）。M3 でこの変換を消す
-- 説明文の版は、manifest.json の `version`（旧い雛形で直せない版は元の文字列）を先頭に付ける。SemVer に直した版が入るので、同梱の要素の説明は `2.1.4r2` から `2.1.4+r2`、`1.3` から `1.3.0` のように書き換わる
+- DB に書くのは `manifest_path`（manifest.json から読んだ要素だけ。旧い雛形は NULL）・`version`（manifest.json の `version`、無ければ旧い雛形の元の版）・`properties`（スニペット・プラグイン・モジュール）。説明文には版を付けない。オプション画面の説明にだけ、版を付けて出す
+- `properties` 列は JSON（`EvoElementProperties::encode()`）。DB の今の設定値（`values`）を残し、manifest.json のある要素は `definitions` を書かない。旧い雛形から入れる要素だけが、旧い雛形の定義を `definitions` に持つ（`install/functions.php` の `element_properties_json()`）。残す設定値は `EvoElementProperties::carryOverValues()` が決める: 今の行が旧形式の文字列なら、移行と同じ読み方（`fromLegacy()`）。今の行が `definitions` を持つ JSON（旧い雛形から入れた行）なら、今の実効値（既定値と設定値を合わせたもの）のうち、新しい定義の既定値と違うものだけを残し、実効値が空で新しい既定値が空でないものは空文字で残す。旧い雛形から manifest.json に替えて入れ直しても同じ。`definitions` の無い JSON は設定値をそのまま残す
+- プラグインを入れ直すときは、これまでどおり同名の有効な行を無効にして新しい行を入れ、新しい行に設定値・`manifest_path`・`version` を引き継ぐ
 
 ## 検証とクラス
 
@@ -196,4 +197,4 @@ CI の `Element manifest lint`（`.github/scripts/element-manifest-lint.php`）�
 
 ## キャッシュとの関係
 
-スニペット・プラグインのキャッシュ（`temp/cache/snippet.siteCache.idx.php`・`plugin.siteCache.idx.php`）には、既定値と設定値を合わせた値を入れる予定で、実行時に manifest.json を毎回読まない。manifest.json を直したら、キャッシュを消すまで実行時の既定値は変わらない（アップデーター・`php evo.php migrate`・管理画面の保存はキャッシュを消す）。実行時への組み込みは段階 M3（`cache-mechanism.md` に、そのときに足す）。
+スニペット・プラグインのキャッシュ（`temp/cache/snippet.siteCache.idx.php`・`plugin.siteCache.idx.php`）の `名前Props` には、既定値と設定値を合わせた配列を入れ、実行時に manifest.json を毎回読まない。manifest.json を直したら、キャッシュを消すまで実行時の既定値は変わらない（アップデーター・`php evo.php migrate`・管理画面の保存はキャッシュを消す）。詳しくは `cache-mechanism.md` の「要素のプロパティ」。

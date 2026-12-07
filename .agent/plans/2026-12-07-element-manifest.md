@@ -32,7 +32,7 @@
 - [x] (2026-12-07) ExecPlan を作る（このファイル）
 - [x] (2026-12-07) M1: manifest.json の仕様（JSON Schema と文書）、検証のクラス、読み込みのクラス、旧 DocBlock の読み取り、プロパティの値のモデル、CI の検査。今の処理からは呼ばない。同梱 13 件の旧 DocBlock は `parse_docblock()` と、プロパティは `parseProperties()` と、20,000 件の組み合わせで結果が一致した
 - [x] (2026-12-07) M2: 同梱の 13 件を manifest.json と本体のファイルへ分け、インストーラーが manifest.json を読む。版の検査（CI）を新しい形にする。古い `*.install_base.tpl` を消すマイグレーション。新規インストール（サンプルあり・なし）は main と比べて計画どおりの違いだけ、1.3.1J からのアップデートで同梱の要素が 1 回ずつ並び 13 件の雛形が消えることを確かめた
-- [ ] M3: DB に `manifest_path`・`version` の列を足し、`properties` を JSON へ移すマイグレーション。実行時（DocumentParser・キャッシュ・モジュールの実行）とインストーラーの書き込みを新しい形にする
+- [x] (2026-12-07) M3: DB に `manifest_path`・`version` の列を足し、`properties` を JSON へ移すマイグレーション。実行時（DocumentParser・キャッシュ・モジュールの実行）とインストーラーの書き込みを新しい形にする。1.3.1J からのアップデートで、渡る値は決めた `menu`・`list-multi` の差だけ、ページの HTML とプラグインの実行順は同じ、再実行と途中の失敗からの再開で同じ結果、MySQL 5.7 でも通ることを確かめた
 - [ ] M4: 管理画面（プロパティの表示・編集・保存、manifest.json の生成、異常時の警告、プラグインの貼り付け、版の表示）
 - [ ] M5: 要素の登録・更新の共通の処理（Web・CLI 共通）。インストーラーの選択を添字でなく名前にする。`prc_ins*.inc.php` と古い関数を消す
 - [ ] 検証（Validation and Acceptance の表）と文書の仕上げ
@@ -83,6 +83,15 @@ M2 の実装（2026-12-07）で分かったこと:
 34. `assets/*/<名前>/manifest.json` は URL から直に開ける。中身は版・名前・プロパティの定義だけで、旧い `*.install_base.tpl` も同じく開けた。
 35. 本体を直に開くと、PHP の本体は 500 か空の 200 で止まり、副作用は無い（`chunk.html`・`template.html` は静的な 200）。
 36. 検証の環境: `build-release-zip.sh` は `zip` コマンドを使うが、ホストにも検証環境にも無い。PHP のコンテナに git が無く、`php:7.4-cli` は古い Debian で apt から git も入らない（版の検査は `php:8.4-cli` に git を入れて走らせる）。
+
+M3 の実装（2026-12-07）で分かったこと:
+
+37. `setup.info.php`（`compare_check()` を含む）はマイグレーションより先に読まれるので、旧い DB には `version` の列がまだ無い。そのときは説明文の先頭から版を読む（`installed_element_version()`・`EvoElementManifest::splitDescriptionVersion()`）。
+38. 失敗したアップデーターは、マイグレーションを 1 本も記録しない（`instprocessor.php` が最後にまとめて記録する）。止まっている間、公開側は 503 のまま。
+39. 旧形式で値が空のプロパティは、今は実行時に渡らない。同梱の要素で、manifest.json に既定値があるもの（ManagerManager の `config_chunk`、QM の `hidefields` など）を空にしていたサイトがあり、未設定に移すと既定値が渡って動きが変わる（Decision Log の M3 の決定で、空文字を残す）。
+40. 前のインストーラー（`propUpdate()`）は DB の値が勝つ作りだった。JSON に移したあとに外部の雛形の要素を入れ直すと、`definitions` が雛形のもので置き換わり、旧形式から移した値（`definitions` の既定値に入っている）が消えていた。
+41. 4 番目の欄の無い `list`（QM の `&loadtb=…;list;true,false;`）は、M3 の決定で `""` が残る。選択肢に無い値なので、M4 の表で扱いが要る。
+42. `setup-site.js` のサンプルなしは、オプションの画面の選択を変えないので、要素はサンプルあり・なしで同じになる。要素の違いを比べるならサンプルありだけでよい。
 
 ## Decision Log
 
@@ -178,6 +187,17 @@ M2 の実装（2026-12-07）で分かったこと:
   - 本体のある種類で `file` の無い manifest は、ログに残して一覧から外す（空の本体で上書きしない）。旧雛形の読み替えの `notes` はインストールのログに残す（オプションの画面とインストールで 2 回出るが、直さない）。
   - 旧雛形の、使わない項目の違反（名前に `/`・長すぎる `@author`・`On` で始まらないイベント名など）で要素ごと外れる件は、ログに残るので、実害が出てから直す。
   - 同梱 13 件の `license` は `GPL` にそろえた。`compare_check()` の名前は SQL の直前でエスケープする。
+
+- 2026-12-07 / 本人 / 決定: 同梱の要素で、manifest.json に空でない既定値のあるプロパティを旧形式で空にしていた行は、既定値に戻さず、空文字を設定値として残す（`values` に `""`）。既定値が無い・空のプロパティは今どおり未設定（渡らない）。該当した要素とプロパティの名前はマイグレーションのログに残す（Surprises の 39）。外部の雛形の入れ直しでも同じ決まりを通す。
+- 2026-12-07 / Claude / M3 の実装で決めたこと:
+  - 入れ直しで設定値を残す処理は `EvoElementProperties::carryOverValues($stored, $newDefs)` の 1 つにする。旧形式は `fromLegacy()` で読み、`definitions` を持つ JSON は今の実効値を新しい定義の既定値と比べて違う値だけを残す（実効値が空で新しい既定値が空でなければ `""`）。新しい定義に無い名前も残す。`definitions` の無い JSON は値をそのまま残す（Surprises の 40）。
+  - 明示の `""` が、新しい定義に `default` が無いと残らない（`carryOverValues()` の比べ方）。M3 ではそこに至る経路がほぼ無いので、M4 で `values` にキーがあるものは `default` があるときだけ比べる形にする。
+  - 複製の項目（`EvoElementTypes` の `copy_fields`）に `manifest_path`・`version` を、計画の M4 から前倒しで足す（複製で manifest.json とのつながりが切れ、既定値が消えるのを防ぐ）。
+  - 3 つの編集画面の読むだけの表は、新しいファイル `manager/actions/element/properties_readonly.inc.php` に置く（M4 で置き換える）。保存に失敗して戻したフォームの値が表に混ざる件は、M4 で `manifest_path` をフォームから受けない形にするときに消す。
+  - オプションの画面（`setup.info.php` の `description`）は、版を見せるために版つきの説明を残す（DB には使わない）。M5 の `options.php` の置き換えで消える。
+  - プラグインの DocBlock の貼り付けは、M4 まで `@properties` と版を取り込まない（名前・説明・イベント・カテゴリーは今のまま）。要素の一覧から版が見えないのも、M4 の版の表示まで。
+  - `manifest.json` を読めない行は、値を設定値としてそのまま残し、`definitions` は書かず、警告のログに残す。
+  - `toLegacyString()`・`mode()`・`propUpdate()`・説明文での版の比べ方は消す。`manager/media/script/element-properties.js` は M4 で置き換えるまで、どこからも読まれないまま残す。
 
 計画の分け方（提案）: 1 つの ExecPlan で、1 マイルストーン = 1 PR にする（5 本）。M1 → M2 → M3 の順に積み、M4 と M5 は M3 のあとならどちらが先でもよい（並べて進めてもよい）。M4 が大きくなりそうなら、M4a（プロパティの表示・編集・保存・版の表示）と M4b（生成・警告・貼り付け）に分ける。どれも 1.4 のリリースの前にそろえる（途中の main は、各 PR が単独で壊れない形にする。M3 の「管理画面の一時の扱い」を参照）。
 
@@ -423,7 +443,7 @@ Issue の完了条件との対応: 仕様・スキーマ・共通の読み込み
 
 ## Idempotence and Recovery
 
-- マイグレーションは、列の追加は `addColumn()`（あれば何もしない）、版の移し替えは `version` が空の行だけ、つなぎは `manifest_path` が空の行だけ、`properties` はまだ JSON でない行だけを対象にするので、何度流しても 1 回目のあとは変わらない。1 行ずつ書き換えるので、途中で止まっても次に流せば残りから続く。止まっている間も、`parseProperties()` と `runtimeValues()` が旧形式と JSON の両方を読むので公開側は動く。
+- マイグレーションは、列の追加は `addColumn()`（あれば何もしない）、版の移し替えは `version` が空の行だけ、つなぎは `manifest_path` が空の行だけ、`properties` はまだ JSON でない行だけを対象にするので、何度流しても 1 回目のあとは変わらない。1 行ずつ書き換えるので、途中で止まっても次に流せば残りから続く。止まっている間は、未適用のマイグレーションがあるので公開側は `update_guard` の 503 になる（前からの作り）。マイグレーションの記録が済んだあとは、`parseProperties()` と `runtimeValues()` が旧形式と JSON の両方を読むので、行が混ざっていても動く。
 - 古い雛形の削除は `removeRetiredFiles()` で、消せなければ設定の確認の画面が知らせ続ける。
 - manifest.json の生成は、書いてから DB を変える順で、DB の書き換えに失敗してももう一度押せば「つなぐ」になる。ファイルは一時ファイルから `rename()` で置き換えるので、半端な manifest.json は残らない。既にあるファイルは上書きしない。
 - インストーラーは、`plan()` が `same` を返す要素を入れ直さないので、何度通しても同じ。
@@ -435,7 +455,8 @@ Issue の完了条件との対応: 仕様・スキーマ・共通の読み込み
 - 親: #2076
 - ブランチ: `docs/2075-element-manifest-plan`（`gh issue develop 2075` で作った。計画だけをコミット。実装の段階ごとのブランチは、計画の確認後に main から作る）
 - M1: ブランチ `refactor/2075-m1-element-manifest`（2026-12-07、origin/main から。Issue に紐づけない。計画のコミットを持ってきて、M1 の PR に含める。PR の本文は `Refs #2075`）。PR #2121（マージ済み）
-- M2: ブランチ `refactor/2075-m2-element-manifest`（2026-12-07、M1 のマージ後の origin/main から。Issue に紐づけない。PR の本文は `Refs #2075`）。PR #2122
+- M2: ブランチ `refactor/2075-m2-element-manifest`（2026-12-07、M1 のマージ後の origin/main から。Issue に紐づけない。PR の本文は `Refs #2075`）。PR #2122（マージ済み）
+- M3: ブランチ `refactor/2075-m3-element-manifest`（2026-12-07、M2 のマージ後の origin/main から。Issue に紐づけない。PR の本文は `Refs #2075`）。PR #2131
 - 関係する Issue・PR: #586（要素の正本をファイルへ。この計画は規約とメタ情報の先行）、#485（CLI のインストーラー。M5 の `EvoElementInstaller` を呼ぶ側）、#668（system:upgrade。同じく呼ぶ側）、#1881（スニペットの引数の宣言。manifest.json の `properties` の上に作る）、#2065（同梱の要素の同期のコマンド。対応しないで閉じた）、#1743・PR #2116（`locked` 列の削除。先に取り込む）、#1357（ManagerAPI の権限の表。M4 の入口の権限の表への追加はこの取り込みのあと）
 - 別の Issue の候補（この計画では直さない）: documentTags の紐付け先 `xRay` が無い（Surprises の 16）、モジュールの設定の共有が働いていない（Surprises の 18）、同名の有効なプラグインが 2 行あるときに経路で動きが違う（Surprises の 7）
 - 想定のコミットの分け方は Concrete Steps の各マイルストーンの「コミットの案」。PR は 1 マイルストーンにつき 1 本

@@ -3539,7 +3539,7 @@ class DocumentParser
         if (db()->count($result) == 1) {
             $row = db()->getRow($result);
             $phpCode = $this->snippetCache[$snippetName] = $row['snippet'];
-            $properties = $this->snippetCache["{$snippetName}Props"] = $row['properties'];
+            $properties = $this->snippetCache["{$snippetName}Props"] = $this->runtimeProperties($row);
             $this->snippetCache["{$snippetName}ErrorReporting"] = $row['error_reporting'] ?? EvoErrorReporting::INHERIT;
         } else {
             $phpCode = $this->snippetCache[$snippetName] = "return false;";
@@ -4020,7 +4020,7 @@ class DocumentParser
         while ($row = db()->getRow($rs)) {
             $name = $row['name'];
             $this->snippetCache[$name] = $row['snippet'];
-            $this->snippetCache["{$name}Props"] = $row['properties'];
+            $this->snippetCache["{$name}Props"] = $this->runtimeProperties($row);
             $this->snippetCache["{$name}ErrorReporting"] = $row['error_reporting'] ?? EvoErrorReporting::INHERIT;
         }
     }
@@ -5853,7 +5853,7 @@ class DocumentParser
         if (db()->count($result) == 1) {
             $row = db()->getRow($result);
             $code = $row['plugincode'];
-            $properties = $row['properties'];
+            $properties = $this->runtimeProperties($row);
             $errorReporting = $row['error_reporting'] ?? EvoErrorReporting::INHERIT;
         } else {
             $code = 'return false;';
@@ -5865,11 +5865,35 @@ class DocumentParser
         $this->pluginCache["{$pluginName}ErrorReporting"] = $errorReporting;
     }
 
-    # parses a resource property string and returns the result as an array
+    /**
+     * DB の行（properties・manifest_path）から、実行時に渡す既定の引数の配列を作る。
+     * manifest.json の既定値と設定値を合わせたもので、キャッシュ（snippet・plugin の siteCache）にもこの配列を入れる
+     */
+    private function runtimeProperties(array $row)
+    {
+        require_once MODX_CORE_PATH . 'element_properties.class.inc.php';
+        return EvoElementProperties::runtimeValues($row);
+    }
+
+    /**
+     * プロパティを、実行時に渡す引数の配列にする。
+     * 配列ならそのまま、JSON の文字列（DB の properties 列の形）なら定義の既定値と設定値を合わせたもの、
+     * 旧形式の文字列（`&名前=ラベル;型;値`）なら今までの読み方で返す
+     */
     public function parseProperties($propertyString)
     {
+        if (is_array($propertyString)) {
+            return $propertyString;
+        }
         if (!$propertyString) {
             return [];
+        }
+        if (strpos(ltrim($propertyString), '{') === 0) {
+            require_once MODX_CORE_PATH . 'element_properties.class.inc.php';
+            $decoded = EvoElementProperties::decode($propertyString);
+            if (!$decoded['legacy']) {
+                return EvoElementProperties::effective($decoded['definitions'] ?? [], $decoded['values']);
+            }
         }
 
         $parameter = [];

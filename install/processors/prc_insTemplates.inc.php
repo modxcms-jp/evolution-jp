@@ -26,9 +26,10 @@ foreach ($tplTemplates as $i => $tplInfo) {
         continue;
     }
 
+    $entry = $tplInfo['entry'];
     $f = [
-        'content'     => element_body($tplInfo['entry']),
-        'description' => $tplInfo['description'],
+        'content'     => element_body($entry),
+        'description' => $entry['manifest']->description(),
         'category'    => getCreateDbCategory($tplInfo['category']),
     ];
     if ($f['category'] === false) {
@@ -42,7 +43,7 @@ foreach ($tplTemplates as $i => $tplInfo) {
     if (!$dbv_template) {
         $f['templatename'] = $tplInfo['templatename'];
         $rs = db()->insert(
-            db()->escape(nullToEmpty($f)),
+            db()->escape(array_merge(nullToEmpty($f), element_meta_fields($entry))),
             '[+prefix+]site_templates'
         );
         if (dbWriteFailed($rs)) {
@@ -53,7 +54,7 @@ foreach ($tplTemplates as $i => $tplInfo) {
         echo ok($tplInfo['templatename'], lang('installed'));
         continue;
     }
-    if (dbWriteFailed(db()->update(db()->escape(nullToEmpty($f)), '[+prefix+]site_templates', "templatename='" . db()->escape($tplInfo['templatename']) . "'"))) {
+    if (dbWriteFailed(db()->update(db()->escape(array_merge(nullToEmpty($f), element_meta_fields($entry))), '[+prefix+]site_templates', "templatename='" . db()->escape($tplInfo['templatename']) . "'"))) {
         $errors += 1;
         showError();
         return;

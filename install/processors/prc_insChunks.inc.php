@@ -23,10 +23,11 @@ foreach ($tplChunks as $i => $tplInfo) {
         );
         continue;
     }
+    $entry = $tplInfo['entry'];
     $field = [
         'name' => $tplInfo['name'],
-        'description' => $tplInfo['description'],
-        'snippet' => element_body($tplInfo['entry']),
+        'description' => $entry['manifest']->description(),
+        'snippet' => element_body($entry),
         'category' => getCreateDbCategory($tplInfo['category'])
     ];
     if ($field['category'] === false) {
@@ -44,7 +45,7 @@ foreach ($tplChunks as $i => $tplInfo) {
         )
     );
     if (!db()->count($rs)) {
-        $rs = db()->insert(db()->escape(nullToEmpty($field)), '[+prefix+]site_htmlsnippets');
+        $rs = db()->insert(db()->escape(array_merge(nullToEmpty($field), element_meta_fields($entry))), '[+prefix+]site_htmlsnippets');
         if (dbWriteFailed($rs)) {
             $errors++;
             showError();
@@ -55,7 +56,7 @@ foreach ($tplChunks as $i => $tplInfo) {
     }
     if ($tplInfo['overwrite'] !== 'false') {
         $updated = db()->update(
-            db()->escape(nullToEmpty($field)),
+            db()->escape(array_merge(nullToEmpty($field), element_meta_fields($entry))),
             '[+prefix+]site_htmlsnippets',
             sprintf("name='%s'", db()->escape($tplInfo['name']))
         );
@@ -84,7 +85,7 @@ foreach ($tplChunks as $i => $tplInfo) {
         }
         $i++;
     }
-    $rs = db()->insert(db()->escape(nullToEmpty($field)), '[+prefix+]site_htmlsnippets');
+    $rs = db()->insert(db()->escape(array_merge(nullToEmpty($field), element_meta_fields($entry))), '[+prefix+]site_htmlsnippets');
     if (dbWriteFailed($rs)) {
         $errors++;
         showError();

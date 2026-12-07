@@ -46,7 +46,7 @@ final class EvoElementTypes
                     'body_field' => 'snippet', 'body_php' => true,
                     'keys' => ['properties'],
                 ],
-                'copy_fields' => ['name', 'description', 'snippet', 'properties', 'category'],
+                'copy_fields' => ['name', 'description', 'snippet', 'properties', 'category', 'manifest_path', 'version'],
                 'relations' => [],
             ],
             'chunk' => [
@@ -67,7 +67,7 @@ final class EvoElementTypes
                     'body_field' => 'snippet', 'body_php' => false,
                     'keys' => [],
                 ],
-                'copy_fields' => ['name', 'description', 'snippet', 'category', 'editor_type'],
+                'copy_fields' => ['name', 'description', 'snippet', 'category', 'editor_type', 'manifest_path', 'version'],
                 'relations' => [],
             ],
             'plugin' => [
@@ -92,6 +92,7 @@ final class EvoElementTypes
                 'refresh' => 'reload',
                 'copy_fields' => [
                     'name', 'description', 'disabled', 'moduleguid', 'plugincode', 'properties', 'category',
+                    'manifest_path', 'version',
                 ],
                 'relations' => [
                     ['table' => 'site_plugin_events', 'key' => 'pluginid', 'copy' => ['evtid', 'priority']],
@@ -119,6 +120,7 @@ final class EvoElementTypes
                 'copy_fields' => [
                     'name', 'description', 'disabled', 'category', 'wrap', 'icon', 'enable_resource',
                     'resourcefile', 'createdon', 'editedon', 'enable_sharedparams', 'properties', 'modulecode',
+                    'manifest_path', 'version',
                 ],
                 'guid_field' => 'guid',
                 'relations' => [
@@ -144,7 +146,7 @@ final class EvoElementTypes
                     'body_field' => 'content', 'body_php' => false,
                     'keys' => [],
                 ],
-                'copy_fields' => ['templatename', 'description', 'content', 'category', 'parent'],
+                'copy_fields' => ['templatename', 'description', 'content', 'category', 'parent', 'manifest_path', 'version'],
                 'relations' => [
                     ['table' => 'site_tmplvar_templates', 'key' => 'templateid', 'copy' => ['tmplvarid', 'rank']],
                 ],
@@ -169,7 +171,7 @@ final class EvoElementTypes
                 ],
                 'copy_fields' => [
                     'type', 'name', 'caption', 'description', 'default_text', 'elements', 'rank',
-                    'display', 'display_params', 'category',
+                    'display', 'display_params', 'category', 'manifest_path', 'version',
                 ],
                 'relations' => [
                     ['table' => 'site_tmplvar_contentvalues', 'key' => 'tmplvarid', 'copy' => null],

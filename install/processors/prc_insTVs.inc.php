@@ -20,7 +20,8 @@ foreach ($tplTVs as $i => $tplInfo) {
     $f = [];
     $f['type'] = $tplInfo['input_type'];
     $f['caption'] = $tplInfo['caption'];
-    $f['description'] = $tplInfo['description'];
+    $entry = $tplInfo['entry'];
+    $f['description'] = $entry['manifest']->description();
     $f['category'] = getCreateDbCategory($tplInfo['category']);
     if ($f['category'] === false) {
         $errors += 1;
@@ -36,7 +37,7 @@ foreach ($tplTVs as $i => $tplInfo) {
     if (!$dbv_tmplvar) {
         $f['name'] = $name;
         $tmplvarid = db()->insert(
-            db()->escape(nullToEmpty($f)),
+            db()->escape(array_merge(nullToEmpty($f), element_meta_fields($entry))),
             '[+prefix+]site_tmplvars'
         );
         if (dbWriteFailed($tmplvarid)) {
@@ -48,7 +49,7 @@ foreach ($tplTVs as $i => $tplInfo) {
     } else {
         $tmplvarid = $dbv_tmplvar->id;
         $rs = db()->update(
-            db()->escape(nullToEmpty($f)),
+            db()->escape(array_merge(nullToEmpty($f), element_meta_fields($entry))),
             '[+prefix+]site_tmplvars',
             "id='" . $tmplvarid . "'"
         );

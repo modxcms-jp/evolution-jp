@@ -16,8 +16,9 @@ function entity($key, $default = null)
 
     return $content[$key] ?? $default;
 }
+
+include_once __DIR__ . '/properties_readonly.inc.php';
 ?>
-<script src="<?= manager_asset('media/script/element-properties.js') ?>" type="text/javascript"></script>
 <script src="<?= manager_asset('media/script/element-category.js') ?>" type="text/javascript"></script>
 <script src="<?= manager_asset('media/script/element-readonly.js') ?>" type="text/javascript"></script>
 <script language="JavaScript">
@@ -25,7 +26,6 @@ function entity($key, $default = null)
         <?php if (manager()->isElementFormReadOnly('plugin')) : ?>
         EvoElementReadonly.apply(document.forms['mutate']);
         <?php endif; ?>
-        setTimeout('showParameters()', 10);
         EvoElementCategory.init(document.forms['mutate']);
     });
 
@@ -48,16 +48,6 @@ function entity($key, $default = null)
         ctrl.wrap = (b) ? "soft" : "off";
     }
 
-    EvoElementProperties.configure({
-        table: {style: 'width:300px;margin-top:20px;margin-bottom:20px;'},
-        stacked: true,
-        rowStyle: 'padding-bottom:10px;'
-    });
-
-    function showParameters(ctrl) {
-        EvoElementProperties.show(ctrl);
-    }
-
     Evo.ready(function() {
 
         // Try and populate config fields from the text that is pasted in the PHP box
@@ -74,14 +64,13 @@ function entity($key, $default = null)
                 document.querySelectorAll('input[name="sysevents[]"]').forEach(function(el) {
                     el.checked = false;
                 });
-                ['pluginName', 'pluginDescription', 'propertiesBox'].forEach(function(id) {
+                ['pluginName', 'pluginDescription'].forEach(function(id) {
                     const el = document.getElementById(id);
                     if (el) el.value = '';
                 });
                 const categorySelect = document.getElementById('categoryid');
                 if (categorySelect) categorySelect.value = '0';
                 EvoElementCategory.sync(document.forms['mutate']);
-                showParameters(document.getElementById('propertiesBox'));
                 return;
             }
 
@@ -151,52 +140,8 @@ function entity($key, $default = null)
             if (theParams.name && nameEl) nameEl.value = theParams.name;
 
             // Populate the description
-            var version = (theParams.version) ? '<strong>' + theParams.version + '</strong> ' : '';
             const descEl = document.getElementById('pluginDescription');
-            if (theParams.description && descEl) descEl.value = version + theParams.description;
-
-            // If old param values are set, keep a record of them
-            var oldParams = EvoElementProperties.params;
-
-            // Set new default params
-            if (theParams.properties) {
-                const propertiesBox = document.getElementById('propertiesBox');
-                propertiesBox.value = theParams.properties;
-                showParameters(propertiesBox);
-            }
-
-
-            // Populate the properties from any old existing values
-            if (oldParams) {
-
-                // Go through each old param, and set its value if it exists
-                Object.keys(oldParams).forEach(function(oldName) {
-                    var oldParam = oldParams[oldName];
-                    var theField = document.getElementById('prop_' + oldName);
-
-                    if (!theField) return;
-
-                    switch (oldParam[1]) {
-                        case 'list':
-                        case 'menu':
-                            var oldValue = oldParam[3];
-                            theField.value = oldValue;
-                            EvoElementProperties.set(oldName, oldParam[1], theField);
-                            break;
-
-                        case 'list-multi':
-                            // Not supporting list-multi yet, as it is broken anyway
-                            break;
-
-                        default:
-                            var oldValue = oldParam[2];
-                            theField.value = oldValue;
-                            EvoElementProperties.set(oldName, oldParam[1], theField);
-                            break;
-                    }
-
-                });
-            }
+            if (theParams.description && descEl) descEl.value = theParams.description;
 
             // Select the correct dropdown value
             // @modx_category が無いときは、選択にも新しいカテゴリの欄にも触れない
@@ -337,26 +282,7 @@ function entity($key, $default = null)
                         ]);
                     }
 
-                    ob_start();
-                    ?>
-                    <textarea class="phptextarea inputBox" name="properties" id="propertiesBox"
-                        onblur='showParameters(this);'
-                        onChange="showParameters(this);"><?= hsc(entity('properties')) ?></textarea><br />
-                    <input
-                        type="button" value="<?= lang('update_params') ?>"
-                        onclick="showParameters(this);" />
-                    <?php
-                    echo EvoFieldRow::render([
-                        'label' => lang('plugin_config'),
-                        'body' => ob_get_clean(),
-                    ]);
-
-                    // パラメーターの表は element-properties.js が #displayparams の中身を置き換え、行ごと表示を切り替える
-                    echo EvoFieldRow::render([
-                        'label' => '',
-                        'body' => '<div id="displayparams">&nbsp;</div>',
-                        'attr' => ['id' => 'displayparamrow'],
-                    ]);
+                    echo element_properties_readonly_row(lang('plugin_config'), $content);
                     ?>
                 </table>
             </div>

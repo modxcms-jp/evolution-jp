@@ -90,9 +90,10 @@ final class EvoElementProperties
      * - $manifestDefinitions が null（manifest.json が無い要素）: 旧形式の定義を definitions に移し、旧形式の値をその default にする。values は空。
      *   整数として読めない int、選択肢に無い値を持つ list 系は、定義の形に合わないので string にする
      * - $manifestDefinitions がある: 旧形式の定義は捨てる。値が default と同じなら未設定、違えば values に入れる。
+     *   値が空で default が空でないプロパティは、空にしていた設定なので values に空文字を入れる（default が無い・空なら未設定）。
      *   manifest.json に無い名前の値も values に残す。definitions は null
      *
-     * notes は移行のログ用（kind: menu_value・unknown_type・list_without_options・int_not_integer・value_not_in_options）
+     * notes は移行のログ用（kind: menu_value・unknown_type・list_without_options・int_not_integer・value_not_in_options・empty_value）
      *
      * @param array<string, array>|null $manifestDefinitions
      * @return array{values: array, definitions: array|null, notes: array<int, array{name: string, kind: string, type: ?string, value: ?string}>}
@@ -131,6 +132,14 @@ final class EvoElementProperties
 
             if ($manifestDefinitions !== null) {
                 if ($raw === '') {
+                    // 既定値のあるプロパティを空にしていた設定は、既定値に戻さず空のまま残す
+                    $default = isset($manifestDefinitions[$name]) && array_key_exists('default', $manifestDefinitions[$name])
+                        ? self::stringify($manifestDefinitions[$name]['default'])
+                        : null;
+                    if ($default !== null && $default !== '') {
+                        $values[$name] = '';
+                        $notes[] = $note('empty_value');
+                    }
                     continue;
                 }
                 if (isset($manifestDefinitions[$name])) {
@@ -180,6 +189,54 @@ final class EvoElementProperties
     }
 
     /**
+     * 入れ直す要素の今の properties 列から、新しい定義のもとで残す設定値を作る。
+     *
+     * - 旧形式の文字列: fromLegacy() と同じ読み方
+     * - definitions を持つ JSON（manifest.json の無い要素）: 今の実効値（既定値と設定値を合わせたもの）のうち、
+     *   新しい定義の既定値と違うものを残す。実効値が空で新しい既定値が空でないものは、空のまま残す
+     * - definitions の無い JSON（manifest.json と結びついた行）: 設定値をそのまま残す
+     *
+     * @param array<string, array> $newDefinitions
+     * @return array<string, mixed>
+     */
+    public static function carryOverValues(string $stored, array $newDefinitions): array
+    {
+        $current = self::decode($stored);
+        if ($current['legacy']) {
+            return self::fromLegacy($stored, $newDefinitions)['values'];
+        }
+        $oldDefinitions = $current['definitions'];
+        if ($oldDefinitions === null) {
+            return $current['values'];
+        }
+
+        $effective = self::effective($oldDefinitions, $current['values']);
+        $values = [];
+        foreach (array_keys($oldDefinitions + $current['values']) as $name) {
+            $name = (string) $name;
+            $text = $effective[$name] ?? '';
+            if (isset($newDefinitions[$name])) {
+                $default = array_key_exists('default', $newDefinitions[$name])
+                    ? self::stringify($newDefinitions[$name]['default'])
+                    : null;
+                if ($text === ($default ?? '')) {
+                    continue;
+                }
+            } elseif (!isset($effective[$name])) {
+                continue;
+            }
+            if (array_key_exists($name, $current['values'])) {
+                $values[$name] = $current['values'][$name];
+            } elseif (isset($effective[$name])) {
+                $values[$name] = $oldDefinitions[$name]['default'];
+            } else {
+                $values[$name] = '';
+            }
+        }
+        return $values;
+    }
+
+    /**
      * 旧形式の @properties から定義を取り出す（旧形式の値は default になる）
      *
      * @return array<string, array>
@@ -187,31 +244,6 @@ final class EvoElementProperties
     public static function definitionsFromLegacy(string $legacy): array
     {
         return self::fromLegacy($legacy, null)['definitions'];
-    }
-
-    /**
-     * 定義を旧形式の文字列（`&名前=ラベル;型;値 …`、list 系は `&名前=ラベル;型;選択肢;値`）にする。
-     * DB の properties 列が旧形式のあいだのつなぎで、列を JSON に移す段で消す。値は既定値。
-     * 型は string → text、integer → int、list・list-multi・textarea はそのまま。= と & は %3D・%26 にする
-     *
-     * @param array<string, array> $definitions
-     */
-    public static function toLegacyString(array $definitions): string
-    {
-        $legacyTypes = ['string' => 'text', 'integer' => 'int'];
-        $parts = [];
-        foreach ($definitions as $name => $definition) {
-            $definition = EvoElementManifest::normalizeProperty($definition);
-            $type = $definition['type'];
-            $default = array_key_exists('default', $definition) ? (self::stringify($definition['default']) ?? '') : '';
-            $fields = [self::encodeText($definition['label']), $legacyTypes[$type] ?? $type];
-            if (in_array($type, ['list', 'list-multi'], true)) {
-                $fields[] = self::encodeText(implode(',', $definition['options']));
-            }
-            $fields[] = self::encodeText($default);
-            $parts[] = '&' . $name . '=' . implode(';', $fields);
-        }
-        return implode(' ', $parts);
     }
 
     /**
@@ -423,11 +455,6 @@ final class EvoElementProperties
     private static function decodeText(string $text): string
     {
         return str_replace(['%3D', '%26'], ['=', '&'], $text);
-    }
-
-    private static function encodeText(string $text): string
-    {
-        return str_replace(['=', '&'], ['%3D', '%26'], $text);
     }
 
     /** 文字列の値を型に合わせる。integer は往復しても変わらない整数のときだけ整数、list-multi はカンマで分けた配列 */

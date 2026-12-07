@@ -75,20 +75,6 @@ function table_name($category = '')
     return $table_names[$category] ?? '';
 }
 
-function mode($category)
-{
-    if ($category === 'template') {
-        return 'desc_compare';
-    }
-    if ($category === 'tv') {
-        return 'desc_compare';
-    }
-    if ($category === 'chunk') {
-        return 'name_compare';
-    }
-    return 'version_compare';
-}
-
 function compare_check($params)
 {
     $category = $params['category'] ?? '';
@@ -144,38 +130,27 @@ function compare_check($params)
         return 'no exists';
     }
 
-    if (mode($category) === 'name_compare') {
-        return 'same';
+    // 版は、登録したときの定義の版（version の列）の文字列が同じなら同じとみなす。大小では比べない
+    // （保守ブランチで上げた版と main の版の大小が逆になっても、入れ直しが起きるようにするため）
+    $new_version = (string)($params['version'] ?? '');
+    if ($new_version === '') {
+        return 'diff';
     }
+    return $new_version === installed_element_version($row) ? 'same' : 'diff';
+}
 
-    if (mode($category) === 'version_compare') {
-        $strongPos = strpos($row['description'], '</strong>');
-        $old_version = strip_tags(
-            $strongPos !== false ? substr($row['description'], 0, $strongPos) : $row['description']
-        );
-        $new_version = (string)($params['version'] ?? '');
-        if ($new_version === '') {
-            return 'diff';
-        }
-        if ($new_version === $old_version) {
-            return 'same';
-        }
-        // DB の版が旧い書き方（2.1.4r2・1.3）でも、同じ版を SemVer に直したもの（2.1.4+r2・1.3.0）と同じとみなす
-        $normalized = EvoElementManifest::normalizeVersion($old_version);
-        return $normalized !== '' && $normalized === $new_version ? 'same' : 'diff';
+/**
+ * DB の行に登録されている定義の版。version の列の値を使う。
+ * アップデーターはマイグレーションより先に setup.info.php で比べるので、version の列が無い・空の行は、
+ * 説明文の先頭の <strong>版</strong>（マイグレーションが version の列へ移す前の書き方）から読む
+ */
+function installed_element_version(array $row)
+{
+    $version = (string)($row['version'] ?? '');
+    if ($version !== '') {
+        return $version;
     }
-
-    if ($params['version']) {
-        $new_desc = sprintf('<strong>%s</strong> ', $params['version']) . $params['description'];
-    } else {
-        $new_desc = $params['description'];
-    }
-
-    if ($row['description'] === $new_desc) {
-        return 'same';
-    }
-
-    return 'diff';
+    return EvoElementManifest::splitDescriptionVersion((string)($row['description'] ?? ''))['version'];
 }
 
 /**
@@ -288,28 +263,33 @@ function nullToEmpty(array $fields)
     return $fields;
 }
 
-function propUpdate($new, $old)
+/**
+ * DB に書く properties 列の JSON（JSON の形は EvoElementProperties）。
+ * サイトの利用者が選んだ設定値は、DB の今の値を残す（残し方は EvoElementProperties::carryOverValues()）。定義は manifest.json にあるので書かない。
+ * manifest.json の無い要素（外から入れた旧い雛形）だけが、定義を持つ
+ *
+ * @param string|null $currentStored 今の行の properties 列（新規なら null）
+ */
+function element_properties_json(array $entry, $currentStored)
 {
-    // 本体の DocumentParser::parseProperties() と同じく、最初の = で名前と値に分ける（値の中の = は残す）。
-    // 値の中の & は %26 で表す前提なので、& での分割は変えない。後に渡した定義（$old）が優先される
-    $returnArr = [];
-    foreach ([$new, $old] as $properties) {
-        foreach (explode('&', (string)$properties) as $v) {
-            $v = trim($v);
-            if (strpos($v, '=') === false) {
-                continue;
-            }
-            [$name, $value] = explode('=', $v, 2);
-            $returnArr[$name] = $value;
-        }
-    }
+    $manifest = $entry['manifest'];
+    $definitions = $manifest->properties();
+    $values = EvoElementProperties::carryOverValues((string)$currentStored, $definitions);
+    return EvoElementProperties::encode($values, $entry['source'] === 'manifest' ? null : ($definitions ?: null));
+}
 
-    // Build new string for new properties value
-    $return = '';
-    foreach ($returnArr as $k => $v) {
-        $return .= sprintf('&%s=%s ', $k, $v);
-    }
-    return $return;
+/**
+ * 要素の行に書く manifest_path と version。
+ * manifest_path はサイトのルートからの相対パスで、外から入れた旧い雛形は manifest.json が無いので null（NULL のまま書く）
+ *
+ * @return array{manifest_path: ?string, version: string}
+ */
+function element_meta_fields(array $entry)
+{
+    return [
+        'manifest_path' => $entry['source'] === 'manifest' ? $entry['manifest']->relativePath() : null,
+        'version' => element_display_version($entry),
+    ];
 }
 
 // 書き込みの成否を確かめる。#585 より前の DBAPI の exec() は一部のエラー（1054 Unknown column など）を
@@ -782,7 +762,7 @@ function element_display_version(array $entry)
 }
 
 /**
- * 版つきの説明（<strong>版</strong> 説明）
+ * オプション画面に出す版つきの説明（<strong>版</strong> 説明）。DB の説明には版を付けない（版は version の列）
  */
 function element_description_with_version(array $entry)
 {

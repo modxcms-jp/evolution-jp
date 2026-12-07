@@ -3,6 +3,7 @@
 
 require_once __DIR__ . '/filesystem.class.inc.php';
 require_once __DIR__ . '/publish_schedule.class.inc.php';
+require_once __DIR__ . '/element_properties.class.inc.php';
 
 class synccache
 {
@@ -622,7 +623,7 @@ class synccache
         while ($row = db()->getRow($rs)) {
             $name = $row['name'];
             $modx->snippetCache[$name] = $row['snippet'];
-            $modx->snippetCache[$name . 'Props'] = $row['properties'];
+            $modx->snippetCache[$name . 'Props'] = EvoElementProperties::runtimeValues($row);
             $modx->snippetCache[$name . 'ErrorReporting'] = $row['error_reporting'] ?? EvoErrorReporting::INHERIT;
         }
         return $modx->snippetCache;
@@ -642,7 +643,7 @@ class synccache
         while ($row = db()->getRow($rs)) {
             $name = db()->escape($row['name']);
             $modx->pluginCache[$name] = $row['plugincode'];
-            $modx->pluginCache[$name . 'Props'] = $row['properties'];
+            $modx->pluginCache[$name . 'Props'] = EvoElementProperties::runtimeValues($row);
             $modx->pluginCache[$name . 'ErrorReporting'] = $row['error_reporting'] ?? EvoErrorReporting::INHERIT;
         }
         return $modx->pluginCache;

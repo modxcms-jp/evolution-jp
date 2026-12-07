@@ -15,6 +15,10 @@
 
 - `synccache::buildCache()` が設定・コンテンツマップ・要素キャッシュを再生成し、`config.siteCache.idx.php` やエイリアスマップ、ドキュメントマップ、要素別キャッシュをまとめて書き出します。`OnBeforeCacheUpdate` / `OnCacheUpdate` イベントでプラグインフックが提供されます。
 
+### 要素のプロパティ
+
+スニペット・プラグインのキャッシュ（`temp/cache/snippet.siteCache.idx.php`・`plugin.siteCache.idx.php`）の `名前Props` は、既定値と設定値を合わせた配列（名前 => 文字列）で、`synccache` が `EvoElementProperties::runtimeValues($row)` で作る。実行時に manifest.json を読まないためで、manifest.json（要素の既定値）を直したら、サイトのキャッシュを消すまで反映されない。管理画面の保存・アップデーター・`php evo.php migrate`・`cache:clear` はキャッシュを消す。以前のキャッシュにある文字列（旧形式・JSON）も `DocumentParser::parseProperties()` が読むので、消す前でも動く。キャッシュに無い要素（`runSnippet()` の DB 読みなど）も、同じ関数で配列にする。
+
 ## キャッシュクリア
 
 - `DocumentParser::clearCache()` はドキュメント ID や `full`、`['target' => 'pagecache']` のようなオプションを受け取り、対象ページのキャッシュをユーザーエージェントバケット横断で削除します。その後 `synccache::emptyCache()` を呼び出してサイトキャッシュを再生成します。
