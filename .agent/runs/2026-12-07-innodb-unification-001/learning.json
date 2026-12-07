@@ -1,0 +1,22 @@
+{
+    "version": 1,
+    "plan_id": "2026-12-07-innodb-unification",
+    "run_id": "2026-12-07-innodb-unification-001",
+    "skill": "exec-plan-runner",
+    "generated_at": "2026-12-07T21:30:00+09:00",
+    "request_ref": "learning-request.json",
+    "outcome": "success",
+    "findings": [
+        {
+            "id": "finding-001",
+            "kind": "missing_reference",
+            "summary": "DB 固有の失敗の再現は、壊し方で結果が違う。crashed の MyISAM の表は、.MYI のヘッダーを壊すとエラー 130 で MySQL 5.7 の ENGINE が NULL になり、壊れた印が付く型は MyISAM のまま残る（M6 で変換の対象の取り出しと原因の分類を直した）。InnoDB を外すと MariaDB 11・MySQL 5.7 とも起動しないので、InnoDB が使えない DB の判定は単体でしか確かめられない。これらを、検証の手引きに DB の版ごとの注意として書く",
+            "evidence": [
+                "trace.jsonl"
+            ],
+            "suggested_action": "update_reference",
+            "target": ".claude/skills/adaptive-validation-runner/references/environment.md",
+            "confidence": "low"
+        }
+    ]
+}

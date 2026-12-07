@@ -1,0 +1,44 @@
+{
+    "version": 1,
+    "plan_id": "2026-12-07-draft-save-normalization",
+    "run_id": "2026-12-07-draft-save-normalization-001",
+    "skill": "exec-plan-runner",
+    "generated_at": "2026-12-07T21:30:00+09:00",
+    "request_ref": "learning-request.json",
+    "outcome": "success_with_rework",
+    "findings": [
+        {
+            "id": "finding-001",
+            "kind": "missing_instruction",
+            "summary": "最初の M3 は、検証と自己レビューのたびに採用の側へ手当てを足し続け、設計の見直しで作り直した（根は、下書きが文書の全項目を持つこと）。指摘が同じ場所に続いたときは、手当てを重ねる前に「その処理が持つ範囲が広すぎないか」へ戻り、範囲を絞るか、計画の仕様を決め直すかを選ぶ、という決まりを worker の実行ルールに書く",
+            "evidence": [
+                "trace.jsonl"
+            ],
+            "suggested_action": "update_skill",
+            "target": ".agent/agents/worker.md",
+            "confidence": "high"
+        },
+        {
+            "id": "finding-002",
+            "kind": "validation_gap",
+            "summary": "公開側の要求で動く副作用のある処理（予約の採用など）は、1 本ずつの確認では見えない。同時の要求を複数本送り、500 が出ないこと・二重に実行されないこと・途中で止まった状態の行が残らないことを確かめる項目を、検証の手引きに書く（M6 の並行 10 本で、キャッシュのファイルを消す処理どうしのぶつかりが見つかった）",
+            "evidence": [
+                "trace.jsonl"
+            ],
+            "suggested_action": "update_reference",
+            "target": ".claude/skills/adaptive-validation-runner/references/checklist.md",
+            "confidence": "medium"
+        },
+        {
+            "id": "finding-003",
+            "kind": "missing_reference",
+            "summary": "管理画面の応答の本文には、ツリー用の JS の alert( の文言が含まれる。スクリプトで本文から alert( を拾って「権限のダイアログが出た」と判定すると読み違える（M3・M5 で 2 回起きた）。ダイアログの判定は jAlert の dialog 要素で行う、と環境の手引きの既知の落とし穴に書く",
+            "evidence": [
+                "trace.jsonl"
+            ],
+            "suggested_action": "update_reference",
+            "target": ".claude/skills/adaptive-validation-runner/references/environment.md",
+            "confidence": "medium"
+        }
+    ]
+}

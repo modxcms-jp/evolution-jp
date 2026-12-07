@@ -551,6 +551,38 @@
             "added_at": "2026-12-07T01:30:00+09:00",
             "last_used_at": "2026-12-07T01:30:00+09:00",
             "source": "2026-12-07-request-source-narrowing-001"
+        },
+        {
+            "id": "change-070",
+            "location": ".agent/agents/worker.md（実行ルール）",
+            "status": "adopted",
+            "added_at": "2026-12-07T21:30:00+09:00",
+            "last_used_at": "2026-12-07T21:30:00+09:00",
+            "source": "2026-12-07-draft-save-normalization-001"
+        },
+        {
+            "id": "change-071",
+            "location": ".claude/skills/adaptive-validation-runner/references/checklist.md",
+            "status": "adopted",
+            "added_at": "2026-12-07T21:30:00+09:00",
+            "last_used_at": "2026-12-07T21:30:00+09:00",
+            "source": "2026-12-07-draft-save-normalization-001"
+        },
+        {
+            "id": "change-072",
+            "location": ".claude/skills/adaptive-validation-runner/references/environment.md（既知の落とし穴）",
+            "status": "adopted",
+            "added_at": "2026-12-07T21:30:00+09:00",
+            "last_used_at": "2026-12-07T21:30:00+09:00",
+            "source": "2026-12-07-draft-save-normalization-001"
+        },
+        {
+            "id": "change-073",
+            "location": ".claude/skills/adaptive-validation-runner/references/environment.md（DB の版を変える）",
+            "status": "adopted",
+            "added_at": "2026-12-07T21:30:00+09:00",
+            "last_used_at": "2026-12-07T21:30:00+09:00",
+            "source": "2026-12-07-innodb-unification-001"
         }
     ]
 }
