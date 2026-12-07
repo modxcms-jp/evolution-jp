@@ -395,15 +395,15 @@ function selfCheckProperties(array &$violations): void
         $formDefs,
         ['w' => '80%', 'gone' => 'v', 'keep' => 'k'],
         ['w' => '', 'n' => ' 12 ', 'l' => 'y', 'm' => ['x', 'z'], 'unknown' => 'v'],
-        [],
         ['gone' => '1']
     );
     expect($violations, 'form-ok', $form['errors'] === [] && $form['values'] === [
         'w' => '', 'keep' => 'k', 'n' => 12, 'l' => 'y', 'm' => ['x', 'z'],
     ], json_encode($form));
-    $form = EvoElementProperties::valuesFromForm($formDefs, ['w' => '80%'], ['w' => 'ignored'], ['w' => '1'], []);
-    expect($violations, 'form-use-default', $form['values'] === [] && $form['errors'] === []);
-    $form = EvoElementProperties::valuesFromForm($formDefs, ['n' => 3], ['n' => 'abc', 'l' => 'q', 'm' => ['x', 'q']], [], []);
+    // 既定値と同じ値は未設定にする
+    $form = EvoElementProperties::valuesFromForm($formDefs, ['w' => '80%'], ['w' => '90%'], []);
+    expect($violations, 'form-same-as-default', $form['values'] === [] && $form['errors'] === [], json_encode($form));
+    $form = EvoElementProperties::valuesFromForm($formDefs, ['n' => 3], ['n' => 'abc', 'l' => 'q', 'm' => ['x', 'q']], []);
     expect($violations, 'form-errors', count($form['errors']) === 3 && $form['values'] === ['n' => 3], json_encode($form));
     $codes = array_column($form['errors'], 'code');
     expect($violations, 'form-error-codes', $codes === ['not_integer', 'not_option', 'not_option'], json_encode($codes));
@@ -418,7 +418,6 @@ function selfCheckProperties(array &$violations): void
         $emptyDefs,
         ['n' => 7, 'o' => ['x']],
         ['n' => '', 'm' => [], 'o' => [], 's' => ''],
-        [],
         []
     );
     expect($violations, 'form-empty', $form['errors'] === [] && $form['values'] === ['m' => [], 's' => ''], json_encode($form));
@@ -427,13 +426,32 @@ function selfCheckProperties(array &$violations): void
         $formDefs,
         ['n' => 'abc', 'l' => '', 'm' => ['x', 'gone']],
         ['n' => 'abc', 'l' => '', 'm' => ['x', 'gone']],
-        [],
         []
     );
     expect($violations, 'form-unchanged-off-options', $form['errors'] === []
         && $form['values'] === ['n' => 'abc', 'l' => '', 'm' => ['x', 'gone']], json_encode($form));
-    $form = EvoElementProperties::valuesFromForm($formDefs, ['m' => ['x', 'gone']], ['m' => ['gone']], [], []);
+    $form = EvoElementProperties::valuesFromForm($formDefs, ['m' => ['x', 'gone']], ['m' => ['gone']], []);
     expect($violations, 'form-off-options-removable', $form['errors'] === [] && $form['values'] === ['m' => ['gone']], json_encode($form));
+
+    // 比べ方: list-multi は並びを問わず集合で、選択肢の順に保存する。textarea は改行を LF にそろえる
+    $compareDefs = [
+        'm' => ['label' => 'M', 'type' => 'list-multi', 'options' => ['x', 'y', 'z'], 'default' => ['x', 'y']],
+        't' => ['label' => 'T', 'type' => 'textarea', 'default' => "a\nb"],
+        'e' => ['label' => 'E', 'type' => 'string', 'default' => ''],
+        'u' => ['label' => 'U', 'type' => 'string'],
+        'l' => ['label' => 'L', 'type' => 'list', 'options' => ['p', 'q']],
+        'i' => ['label' => 'I', 'type' => 'integer', 'default' => 5],
+    ];
+    $form = EvoElementProperties::valuesFromForm($compareDefs, [], ['m' => ['y', 'x'], 't' => "a\r\nb", 'e' => '', 'u' => '', 'l' => '', 'i' => '05'], []);
+    expect($violations, 'form-compare-same', $form['errors'] === [] && $form['values'] === [], json_encode($form));
+    $form = EvoElementProperties::valuesFromForm($compareDefs, [], ['m' => ['z', 'x'], 't' => "a\r\nc", 'i' => '6'], []);
+    expect($violations, 'form-compare-differ', $form['errors'] === []
+        && $form['values'] === ['m' => ['x', 'z'], 't' => "a\nc", 'i' => 6], json_encode($form));
+    // 触らずに保存すると、設定値は変わらない（今の値の並びと形を残す）。既定値の無い項目を空に戻すと未設定
+    $form = EvoElementProperties::valuesFromForm($compareDefs, ['m' => ['y', 'z'], 'l' => 'p'], ['m' => ['y', 'z'], 'l' => 'p'], []);
+    expect($violations, 'form-untouched', $form['values'] === ['m' => ['y', 'z'], 'l' => 'p'], json_encode($form));
+    $form = EvoElementProperties::valuesFromForm($compareDefs, ['m' => ['z', 'y'], 'l' => 'p'], ['m' => ['y', 'z'], 'l' => ''], []);
+    expect($violations, 'form-untouched-order', $form['errors'] === [] && $form['values'] === ['m' => ['z', 'y']], json_encode($form));
 }
 
 function selfCheckDocblock(array &$violations): void

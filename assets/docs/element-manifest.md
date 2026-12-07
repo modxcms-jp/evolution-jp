@@ -112,36 +112,40 @@
 
 ## 管理画面
 
-スニペット・プラグイン・モジュールの編集画面は、プロパティの表を PHP が組む（`EvoElementPropertiesForm::render()`。行は `EvoFieldRow`。行の `data-field` は `prop-<名前>`）。定義は manifest.json、manifest.json が無い要素は DB の `definitions`。
+スニペット・プラグイン・モジュールの編集画面は、専用の「プロパティ」タブを持つ。タブは PHP が組む（`EvoElementPropertiesForm::tab()`。行は `EvoFieldRow`。行の `data-field` は `prop-<名前>`）。カテゴリー・説明・PHP エラーの検出レベルなどの既存の欄は、もう 1 つのタブ（「設定」。モジュールは今の「設定」、スニペットとプラグインは名前を変えた）に残る。定義は manifest.json、manifest.json が無い要素は DB の `definitions`。
 
-1 行に、ラベル・説明（`hsc()` を通す）・型に合った入力欄・「既定値を使う」を置く。`required` は `*` の印だけ。
+タブの中身は、先頭に状態の知らせ（表の外の段落。下の表の「画面」）、そのあとに表（識別子・バージョン・パス・プロパティの行・定義に無い設定）。スニペットとプラグインは、表の先頭に「パラメーターの取り込み」の行（`import_params`）を置く。知らせも行も無いとき（`none` でバージョンも無く、取り込みの行も無い）は、タブを出さない。`none` でも `version` の列があれば、タブを出してバージョンの行だけを置く。画面の文言は「バージョン」（言語ファイルの `element_manifest_version`）。
+
+1 行に、ラベル・説明（`hsc()` を通す）・型に合った入力欄を置く。`required` は `*` の印だけ。入力欄はいつも触れる（「既定値を使う」のチェックは無い）。
 
 | 型 | 入力欄 |
 | --- | --- |
 | `string` | 1 行のテキスト欄 |
-| `textarea` | 複数行のテキスト欄 |
+| `textarea` | 複数行のテキスト欄（開始タグの直後に改行を 1 つ足し、先頭の改行が消えないようにする） |
 | `integer` | テキスト欄（数字だけ受ける。サーバーが確かめる） |
-| `list` | ドロップダウン。既定値が無いときは、未設定を表す空の選択肢を先頭に置く |
+| `list` | ドロップダウン。既定値が無いときは、未設定に戻せるように空の選択肢を先頭に置く（選択肢に空があるときは置かない） |
 | `list-multi` | チェックボックス |
 
-- 「既定値を使う」がチェックされている行は、入力欄に既定値を出して触れなくする（`disabled`）。保存すると未設定になる。外すと触れて、保存すると設定値（`values`）に入る。値を変えていない行は、設定値のまま変わらない。切り替えの JS は `manager/media/script/element-properties.js`（`EvoPropertyDefaults.init(form)`）だけ。画面を開いた時点の状態は PHP が出す
+- 既定値と違う値の行だけ、ラベルの横に「既定値に戻す」ボタン（`↺` の形のアイコン。`title` と `aria-label` は言語ファイルの `element_prop_reset`）と、欄の下に灰色の「既定値: …」（`.form-text`。説明と同じ大きさ）を出す。押すと入力欄を既定値（無ければ空）に戻し、ボタンと既定値の表示が消える。入力して既定値と違えば出し、同じに戻れば消す。比べ方は list-multi を並びを問わず集合で、ほかは改行を LF にそろえた文字列で（integer は前後の空白を除く）。切り替えの JS は `manager/media/script/element-properties.js`（`EvoPropertyDefaults.init(form)`）。画面を開いた時点の出し分けは PHP が決める。アイコンは `manager/media/style/common/images/icons/undo.svg` を CSS の mask で塗る（`forms.css` の `.evo-prop-reset`）。読み取り専用の画面（`EvoElementReadonly`）では、ボタンも押せない
 - 今の設定値が、選択肢に無い値のとき（QM の `loadtb` のように、旧形式の値が空だったものや、manifest.json の選択肢を変えたあと）は、その値を「（選択肢にありません）」の付いた選択肢として足して選んだままにする。保存しても値は変わらない。別の選択肢に変えると、そのあとは元の値を選べない
-- 定義に無い名前の設定値は「定義に無い設定」の欄に、名前と値と「消す」のチェックで出す。消すにチェックして保存すると `values` から消える
-- 空の扱い: `string`・`textarea` を空にして「既定値を使う」を外すと、空文字を設定値にする（空文字を渡す）。`integer` を空にすると未設定（既定値を使う）。`list-multi` を何も選ばないと、既定値が空でなければ空の配列（何も選ばない設定。空文字を渡す）、既定値が空か無ければ未設定。整数にできない文字、選択肢に無い値（今の設定値と同じものは除く）は保存せず、編集画面へ戻して理由を知らせる（入力は残る）
+- 定義に無い名前の設定値は、名前と値と「消す」のチェックの行で出す（説明は「定義に無い設定値です」）。消すにチェックして保存すると `values` から消える
+- 保存の決まり: 送られた値が既定値と同じなら未設定、違えば設定値にする。今の設定値と同じ値が送られたら、今の値（形も）をそのまま残す（触らずに保存しても設定値は変わらない。ただし既定値と同じ値は未設定になる）。`list-multi` は選択肢の順にそろえて保存する。`textarea` は改行を LF にそろえて保存する。空の扱い: 既定値の無い項目で、設定値も無いものが空で送られたときは未設定のまま。`string`・`textarea` を空にして既定値が空でなければ、空文字を設定値にする（空文字を渡す）。`integer` を空にすると未設定。`list-multi` を何も選ばないと、既定値が空でなければ空の配列（何も選ばない設定。空文字を渡す）、既定値が空か無ければ未設定。既定値の無い `list` を空の選択肢にすると未設定。整数にできない文字、選択肢に無い値（今の設定値と同じものは除く）は保存せず、編集画面へ戻して理由を知らせる（送った入力が残る）
 
-保存は `prop_value[名前]`（`list-multi` は `prop_value[名前][]`。何も選ばなかったことを送るため空の hidden が先に付き、保存の処理が取り除く）・`prop_default[名前]`・`prop_remove[名前]`・`prop_form`（表を出した印）を `postv()` で配列として受け、`EvoElementProperties::valuesFromForm()` で設定値を作る（`EvoElementPropertiesForm::fromPost()`）。`prop_form` が無い送信は `properties` を変えない。`manifest_path` はフォームから受けず、DB の値を使う。
+保存は `prop_value[名前]`（`list-multi` は `prop_value[名前][]`。何も選ばなかったことを送るため空の hidden が先に付き、`EvoElementPropertiesForm::cleanPosted()` が取り除く。差し戻しの表示も同じ関数を通す）・`prop_remove[名前]`・`prop_form`（表を出した印）を `postv()` で配列として受け、`EvoElementProperties::valuesFromForm()` で設定値を作る（`EvoElementPropertiesForm::fromPost()`）。`prop_form` が無い送信は `properties` を変えない。`manifest_path` はフォームから受けず、DB の値を使う。
 
 状態は `EvoElementProperties::inspect()` が決める。
 
 | 状態 | 条件 | 画面 | 保存 |
 | --- | --- | --- | --- |
-| `none` | `manifest_path` も `properties` も空 | 何も出さない | 変えない |
-| `manifest` | `manifest_path` があり、読めて正しい | 識別子・版・パス（読むだけ）と表 | 設定値を書く（`definitions` は書かない） |
+| `none` | `manifest_path` も `properties` も空 | 何も出さない（バージョンがあれば、バージョンの行だけ） | 変えない |
+| `manifest` | `manifest_path` があり、読めて正しい | 識別子・バージョン・パス（読むだけ）と表 | 設定値を書く（`definitions` は書かない） |
 | `manifest_error` | `manifest_path` があるが、ファイルが無い・読めない・空・JSON として壊れている・スキーマに合わない | 警告（理由）とパス。設定値を名前と値で出す | 変えない |
 | `definitions` | `manifest_path` が空で、DB の `definitions`（または旧形式）がある | 「manifest.json はありません」の知らせと、`definitions` からの表 | 設定値と `definitions` を書く（旧形式は JSON になる） |
 | `values_only` | `manifest_path` が空で、設定値だけがある | 警告。設定値を名前と値、「消す」のチェックで出す | 「消す」だけ受ける |
 
-チャンク・テンプレート・TV の編集画面は、`manifest_path` か `version` があるとき、識別子・版・パスを読むだけの行で出す。manifest.json の生成ボタンは次の段階で足す。
+知らせは、manifest.json が読めない・manifest.json が無い・定義が無い（`values_only`）の 3 つで、タブの先頭に `role="status"` の段落で出す（画面の中の知らせの共通の部品は無いので、`.warning` の段落）。
+
+チャンク・テンプレート・TV の編集画面は、`manifest_path` か `version` があるとき、識別子・バージョン・パスを読むだけの行で出す（`EvoElementPropertiesForm::render()`）。manifest.json の生成ボタンは次の段階で足す。
 
 一覧（要素の管理 a=76・モジュールの管理 a=106）は、`version` の列を、説明の前に `<strong>` で出す（`element_version_html()`）。
 
@@ -222,7 +226,7 @@
 | `EvoElementManifest` | `manager/includes/element_manifest.class.inc.php` | `fromFile($relativePath)`・`fromArray($data)`。スキーマと項目どうしの決まりで確かめ、正規化した値を返す。失敗は `EvoElementManifestException`（`errors()` に場所と文の配列） |
 | `EvoElementProperties` | `manager/includes/element_properties.class.inc.php` | プロパティの設定値のモデル |
 | `EvoLegacyDocblock` | `manager/includes/element_legacy_docblock.class.inc.php` | 旧 DocBlock の読み取り |
-| `EvoElementPropertiesForm` | `manager/includes/element_properties_form.class.inc.php` | 編集画面のプロパティの表（`render()`）と保存のフォームの読み取り（`fromPost()`）。「管理画面」の節 |
+| `EvoElementPropertiesForm` | `manager/includes/element_properties_form.class.inc.php` | 編集画面の「プロパティ」タブ（`tab()`）・チャンクなどの識別子とバージョンの行（`render()`）・保存のフォームの読み取り（`fromPost()`）。「管理画面」の節 |
 
 `EvoJsonSchemaLite` が読むキーワードは `type`・`required`・`properties`・`additionalProperties`・`propertyNames`・`enum`・`pattern`・`minLength`・`maxLength`・`items`・`minItems`・`uniqueItems`・`$ref`（同じファイルの `#/$defs/名前` だけ）・`$defs`・`description`・`title`（`$schema`・`$comment` はメモとして許す）。スキーマに知らないキーワードがあれば、黙って飛ばさず `InvalidArgumentException` にする。スキーマにキーワードを足すときは、先にここへ足す。
 

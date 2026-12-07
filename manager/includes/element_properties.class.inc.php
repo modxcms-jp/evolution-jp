@@ -25,7 +25,7 @@ final class EvoElementProperties
         'textarea' => 'textarea',
     ];
 
-    /** @var array<string, EvoElementManifest|false> 1 回の処理で同じ manifest.json を 1 度だけ読む */
+    /** @var array<string, EvoElementManifest|EvoElementManifestException> 1 回の処理で同じ manifest.json を 1 度だけ読む */
     private static $manifests = [];
 
     /**
@@ -285,24 +285,10 @@ final class EvoElementProperties
      */
     public static function runtimeValues(array $row, ?string $basePath = null): array
     {
-        $stored = (string) ($row['properties'] ?? '');
-        $path = (string) ($row['manifest_path'] ?? '');
-        $decoded = self::decode($stored);
-        $definitions = $decoded['definitions'] ?? [];
-        $values = $decoded['values'];
-
-        if ($path !== '') {
-            $manifest = self::manifest($path, $basePath);
-            if ($manifest !== null) {
-                $definitions = $manifest->properties();
-                if ($decoded['legacy']) {
-                    $values = self::fromLegacy($stored, $definitions)['values'];
-                }
-            } elseif (!$decoded['legacy']) {
-                $definitions = [];
-            }
-        }
-        return self::effective($definitions, $values);
+        $info = self::resolve($row, static function (string $path) use ($basePath): EvoElementManifest {
+            return self::manifest($path, $basePath);
+        });
+        return self::effective($info['definitions'], $info['values']);
     }
 
     /**
@@ -323,6 +309,19 @@ final class EvoElementProperties
      */
     public static function inspect(array $row, ?string $basePath = null): array
     {
+        return self::resolve($row, static function (string $path) use ($basePath): EvoElementManifest {
+            return EvoElementManifest::fromFile($path, $basePath);
+        });
+    }
+
+    /**
+     * 行の状態・定義・設定値を決める（inspect() の戻り値の形）。runtimeValues() と inspect() の共通の読み方。
+     * manifest.json の読み方は $load が決める（読めなければ EvoElementManifestException を投げる）
+     *
+     * @param callable(string): EvoElementManifest $load
+     */
+    private static function resolve(array $row, callable $load): array
+    {
         $stored = (string) ($row['properties'] ?? '');
         $path = (string) ($row['manifest_path'] ?? '');
         $decoded = self::decode($stored);
@@ -339,7 +338,7 @@ final class EvoElementProperties
 
         if ($path !== '') {
             try {
-                $manifest = EvoElementManifest::fromFile($path, $basePath);
+                $manifest = $load($path);
                 $info['state'] = 'manifest';
                 $info['manifest'] = $manifest;
                 $info['definitions'] = $manifest->properties();
@@ -371,16 +370,17 @@ final class EvoElementProperties
     /**
      * 管理画面のフォームの値から、新しい設定値を作る。
      *
-     * $posted は名前 => 入力値（list-multi は選んだ項目の配列、ほかは文字列）、$useDefault は「既定値を使う」を選んだ名前（名前 => 真）、
-     * $remove は消す名前（名前 => 真）。定義にある名前だけを受ける（定義に無い名前は $remove でのみ消せる）。
-     * 送られていない名前は今の値のまま。
+     * $posted は名前 => 入力値（list-multi は選んだ項目の配列、ほかは文字列）、$remove は消す名前（名前 => 真）。
+     * 定義にある名前だけを受ける（定義に無い名前は $remove でのみ消せる）。送られていない名前は今の値のまま。
      *
-     * - 今の設定値と同じ文字列で送られた値は、型に直さずそのまま残す（選択肢から外れた値や整数として読めない値を、勝手に変えない）。
+     * - 既定値と同じ値は、設定値にせず未設定にする（list-multi は並びを問わず集合で比べる。文字列は改行を LF にそろえて比べる）
+     * - 今の設定値と同じ値で送られたものは、型に直さずそのまま残す（選択肢から外れた値や整数として読めない値を、勝手に変えない）。
      *   list・list-multi は、今の設定値にある項目も選択肢として受ける
-     * - integer を空にすると未設定（既定値を使う）にする。整数にできない文字は errors
+     * - 既定値が無く、設定値も無い項目が空で送られたものは、未設定のまま（触っていない）
+     * - integer を空にすると未設定にする。整数にできない文字は errors。既定値が無い list を空の選択肢にしたときも未設定にする
      * - list-multi を何も選ばないと、既定値が空でないときは空の配列（「何も選ばない」という設定として残る。実行時は空文字を渡す）、
-     *   既定値が空か無いときは未設定にする
-     * - string・textarea を空にして「既定値を使う」を外したときは、空文字の設定値にする（空文字を渡す）
+     *   既定値が空か無いときは未設定にする。選んだ項目は、選択肢の順に並べて保存する
+     * - string・textarea を空にして既定値が空でないときは、空文字の設定値にする（空文字を渡す）。textarea の改行は LF にそろえる
      * - 型や選択肢に合わない値は保存せず errors に入れる（values は、その値だけ今のまま）。code は not_integer・not_option・not_text
      *
      * @param array<string, array> $definitions
@@ -391,7 +391,6 @@ final class EvoElementProperties
         array $definitions,
         array $current,
         array $posted,
-        array $useDefault,
         array $remove
     ): array {
         $values = $current;
@@ -399,23 +398,30 @@ final class EvoElementProperties
 
         foreach ($definitions as $name => $definition) {
             $name = (string) $name;
-            if (!empty($useDefault[$name])) {
-                unset($values[$name]);
-                continue;
-            }
             if (!array_key_exists($name, $posted)) {
                 continue;
             }
+            $type = $definition['type'] ?? 'string';
             $input = $posted[$name];
-            if (array_key_exists($name, $current) && self::stringify($input) === self::stringify($current[$name])) {
-                continue;
+            if (is_string($input) && $type !== 'list-multi') {
+                $input = self::lineFeeds($input);
             }
-            $code = self::postedValue($definition, $input, $current[$name] ?? null, $value);
-            if ($code !== null) {
-                $errors[] = ['name' => $name, 'path' => "/values/{$name}", 'code' => $code];
-                continue;
+            $default = array_key_exists('default', $definition) ? $definition['default'] : null;
+            $hasValue = array_key_exists($name, $current);
+
+            if ($hasValue && self::sameValue($type, $input, $current[$name])) {
+                $value = $current[$name];
+            } else {
+                if (!$hasValue && $default === null && ($input === '' || $input === [])) {
+                    continue;
+                }
+                $code = self::postedValue($definition, $input, $current[$name] ?? null, $value);
+                if ($code !== null) {
+                    $errors[] = ['name' => $name, 'path' => "/values/{$name}", 'code' => $code];
+                    continue;
+                }
             }
-            if ($value === null) {
+            if ($value === null || ($default !== null && self::sameValue($type, $value, $default))) {
                 unset($values[$name]);
             } else {
                 $values[$name] = $value;
@@ -458,6 +464,11 @@ final class EvoElementProperties
                 $value = (int) $text;
                 return null;
             case 'list':
+                if ($input === '' && !array_key_exists('default', $definition) && !in_array('', $allowed, true)) {
+                    // 既定値が無い項目を空の選択肢に戻したら、未設定にする
+                    $value = null;
+                    return null;
+                }
                 if (!is_string($input) || !in_array($input, $allowed, true)) {
                     return 'not_option';
                 }
@@ -472,14 +483,17 @@ final class EvoElementProperties
                     if (!is_string($item) || !in_array($item, $allowed, true)) {
                         return 'not_option';
                     }
-                    $selected[$item] = $item;
+                    $selected[$item] = true;
                 }
                 if (!$selected) {
                     $default = array_key_exists('default', $definition) ? self::stringify($definition['default']) : null;
                     $value = ($default ?? '') !== '' ? [] : null;
                     return null;
                 }
-                $value = array_values($selected);
+                // 選択肢の順にそろえる
+                $value = array_values(array_filter(array_unique($allowed), static function ($item) use ($selected) {
+                    return isset($selected[$item]);
+                }));
                 return null;
             default:
                 if (!is_string($input)) {
@@ -488,6 +502,34 @@ final class EvoElementProperties
                 $value = $input;
                 return null;
         }
+    }
+
+    /**
+     * 2 つの値が同じか。list-multi は並びを問わず集合で、ほかは実行時に渡す文字列で比べる（改行は LF にそろえる）
+     *
+     * @param mixed $a
+     * @param mixed $b
+     */
+    private static function sameValue(string $type, $a, $b): bool
+    {
+        if ($type === 'list-multi') {
+            $set = static function ($value): array {
+                $items = is_array($value) ? $value : self::splitOptions((string) $value);
+                $items = array_values(array_unique(array_map('strval', $items)));
+                sort($items);
+                return $items;
+            };
+            return $set($a) === $set($b);
+        }
+        $a = self::stringify($a);
+        $b = self::stringify($b);
+        return $a !== null && $b !== null && self::lineFeeds($a) === self::lineFeeds($b);
+    }
+
+    /** 改行を LF にそろえる（ブラウザは textarea を CRLF で送る） */
+    private static function lineFeeds(string $text): string
+    {
+        return str_replace(["\r\n", "\r"], "\n", $text);
     }
 
     /**
@@ -638,14 +680,19 @@ final class EvoElementProperties
         return $out;
     }
 
-    private static function manifest(string $path, ?string $basePath): ?EvoElementManifest
+    /**
+     * 1 回の処理で同じ manifest.json を 1 度だけ読む。読めなければ警告のログを 1 度だけ残し、毎回同じ例外を投げる
+     *
+     * @throws EvoElementManifestException
+     */
+    private static function manifest(string $path, ?string $basePath): EvoElementManifest
     {
         $key = ($basePath ?? '') . "\0" . $path;
         if (!array_key_exists($key, self::$manifests)) {
             try {
                 self::$manifests[$key] = EvoElementManifest::fromFile($path, $basePath);
             } catch (EvoElementManifestException $e) {
-                self::$manifests[$key] = false;
+                self::$manifests[$key] = $e;
                 if (function_exists('evo')) {
                     evo()->logEvent(0, 2, 'manifest.json を読めません', 'Element manifest', [
                         'path' => $path,
@@ -654,6 +701,9 @@ final class EvoElementProperties
                 }
             }
         }
-        return self::$manifests[$key] ?: null;
+        if (self::$manifests[$key] instanceof EvoElementManifestException) {
+            throw self::$manifests[$key];
+        }
+        return self::$manifests[$key];
     }
 }

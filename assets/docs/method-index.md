@@ -78,7 +78,7 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | 実行時に渡す値（既定値と設定値を合わせたもの）を DB の行から作る | `EvoElementProperties::runtimeValues($row)`（`parseProperties()` は旧形式の文字列を読むためのもの） | `element-manifest.md` |
 | 画面のために、行の状態（manifest.json が読める・読めない・定義だけ・値だけ）と定義・設定値を調べる | `EvoElementProperties::inspect($row)`（`runtimeValues()` と違い、読めない理由を返し、警告のログは残さない） | 各 docblock |
 | 管理画面のフォームの値から設定値を作る（型・選択肢を確かめる） | `EvoElementProperties::valuesFromForm()`。保存の処理は `EvoElementPropertiesForm::fromPost($type, $id)` | 各 docblock |
-| 編集画面にプロパティの表・パス・版の行を出す | `EvoElementPropertiesForm::render($type, $row, $input, $heading)` | `element-manifest.md` の「管理画面」 |
+| 編集画面に「プロパティ」タブ（表・パス・バージョンの行・状態の知らせ）を出す | `EvoElementPropertiesForm::tab($type, $row, $input, $leadingRows)`。チャンク・テンプレート・TV の識別子・バージョンの行は `render($type, $row)` | `element-manifest.md` の「管理画面」 |
 | 一覧の説明の前に版を置く | `element_version_html($version)`（`helpers.php`。説明は `element_description_html()`） | 各 docblock |
 
 ## 下書きを扱う

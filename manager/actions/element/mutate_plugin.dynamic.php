@@ -258,38 +258,91 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                 <!-- PHP text editor end -->
             </div>
 
-            <!-- Configuration/Properties -->
-            <div class="tab-page" id="tabProps">
-                <h2 class="tab"><?= lang("settings_config") ?></h2>
-                <?php
-                $field = 'sm.id,sm.name,sm.guid';
-                $from = '[+prefix+]site_modules sm ' .
-                    'INNER JOIN [+prefix+]site_module_depobj smd ON smd.module=sm.id AND smd.type=30 ' .
-                    'INNER JOIN [+prefix+]site_plugins sp ON sp.id=smd.resource';
-                $where = sprintf("smd.resource='%d' AND sm.enable_sharedparams='1'", $id);
-                $ds = db()->select($field, $from, $where, 'sm.name');
-                $guid_total = db()->count($ds);
-                if ($guid_total > 0) {
-                    $options = '';
-                    while ($row = db()->getRow($ds)) {
-                        $options .= '<option value="' . hsc($row['guid']) . '"' . selected(entity('moduleguid') == $row["guid"]) . ">" . hsc($row["name"]) . "</option>";
-                    }
-                }
-                ?>
+            <div class="tab-page" id="tabInfo">
+                <h2 class="tab"><?= lang('settings_config') ?></h2>
                 <table>
                     <?php
-                    if ($guid_total > 0) {
-                        echo EvoFieldRow::render([
-                            'label' => lang('import_params'),
-                            'body' => '<select name="moduleguid" style="width:300px;"><option>&nbsp;</option>' . $options . '</select>',
-                            'help' => lang('import_params_msg'),
-                        ]);
-                    }
+                    ob_start();
+                    ?>
+                    <input name="disabled"
+                            type="checkbox" <?= entity('disabled') == 1 ? "checked='checked'" : "" ?>
+                            value="on"
+                            class="inputBox">
+                    <?php
+                    echo EvoFieldRow::render([
+                        'label' => entity('disabled') == 1 ? "<span class='warning'>" . lang('plugin_disabled') . "</span>" : lang('plugin_disabled'),
+                        'body' => ob_get_clean(),
+                    ]);
 
-                    echo EvoElementPropertiesForm::render('plugin', $storedRow, $content, lang('plugin_config'));
+
+                    ob_start();
+                    ?>
+                    <select name="categoryid" id="categoryid" style="width:300px;">
+                        <?= manager()->elementCategoryOptions(entity('category')) ?>
+                    </select>
+                    <?php
+                    echo EvoFieldRow::render([
+                        'label' => lang('existing_category'),
+                        'body' => ob_get_clean(),
+                    ]);
+
+                    // 新しいカテゴリの行は、element-category.js が表示を切り替える
+                    ob_start();
+                    ?>
+                    <input name="newcategory"
+                        id="newcategory" type="text"
+                        maxlength="45" value="<?= hsc(entity('newcategory', '')) ?>"
+                        class="inputBox"
+                        style="width:300px;">
+                    <?php
+                    echo EvoFieldRow::render([
+                        'field' => 'newcategory',
+                        'label' => lang('new_category'),
+                        'body' => ob_get_clean(),
+                        'attr' => ['id' => 'newcategry', 'style' => 'display:none;'],
+                    ]);
+
+                    ob_start();
+                    ?>
+                    <textarea id="pluginDescription" name="description"
+                        style="height:4em;"><?= hsc(entity('description')) ?></textarea>
+                    <?php
+                    echo EvoFieldRow::render([
+                        'label' => lang('plugin_desc'),
+                        'body' => ob_get_clean(),
+                    ]);
+
+                    $pluginErrorReporting = entity('error_reporting', EvoErrorReporting::INHERIT);
+                    echo EvoFieldRow::render([
+                        'label' => lang('a17_error_reporting_title'),
+                        'body' => EvoErrorReporting::radios((string)$pluginErrorReporting),
+                        'help' => lang('a17_error_reporting_msg'),
+                    ]);
                     ?>
                 </table>
             </div>
+            <!-- Properties -->
+            <?php
+            $field = 'sm.id,sm.name,sm.guid';
+            $from = '[+prefix+]site_modules sm ' .
+                'INNER JOIN [+prefix+]site_module_depobj smd ON smd.module=sm.id AND smd.type=30 ' .
+                'INNER JOIN [+prefix+]site_plugins sp ON sp.id=smd.resource';
+            $where = sprintf("smd.resource='%d' AND sm.enable_sharedparams='1'", $id);
+            $ds = db()->select($field, $from, $where, 'sm.name');
+            $importRow = '';
+            if (db()->count($ds) > 0) {
+                $options = '';
+                while ($row = db()->getRow($ds)) {
+                    $options .= '<option value="' . hsc($row['guid']) . '"' . selected(entity('moduleguid') == $row["guid"]) . ">" . hsc($row["name"]) . "</option>";
+                }
+                $importRow = EvoFieldRow::render([
+                    'label' => lang('import_params'),
+                    'body' => '<select name="moduleguid" style="width:300px;"><option>&nbsp;</option>' . $options . '</select>',
+                    'help' => lang('import_params_msg'),
+                ]);
+            }
+            echo EvoElementPropertiesForm::tab('plugin', $storedRow, $content, $importRow);
+            ?>
 
             <!-- System Events -->
             <div class="tab-page" id="tabEvents">
@@ -373,69 +426,6 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                         $evtnames = [];
                     }
 
-                    ?>
-                </table>
-            </div>
-            <div class="tab-page" id="tabInfo">
-                <h2 class="tab"><?= lang('settings_properties') ?></h2>
-                <table>
-                    <?php
-                    ob_start();
-                    ?>
-                    <input name="disabled"
-                            type="checkbox" <?= entity('disabled') == 1 ? "checked='checked'" : "" ?>
-                            value="on"
-                            class="inputBox">
-                    <?php
-                    echo EvoFieldRow::render([
-                        'label' => entity('disabled') == 1 ? "<span class='warning'>" . lang('plugin_disabled') . "</span>" : lang('plugin_disabled'),
-                        'body' => ob_get_clean(),
-                    ]);
-
-
-                    ob_start();
-                    ?>
-                    <select name="categoryid" id="categoryid" style="width:300px;">
-                        <?= manager()->elementCategoryOptions(entity('category')) ?>
-                    </select>
-                    <?php
-                    echo EvoFieldRow::render([
-                        'label' => lang('existing_category'),
-                        'body' => ob_get_clean(),
-                    ]);
-
-                    // 新しいカテゴリの行は、element-category.js が表示を切り替える
-                    ob_start();
-                    ?>
-                    <input name="newcategory"
-                        id="newcategory" type="text"
-                        maxlength="45" value="<?= hsc(entity('newcategory', '')) ?>"
-                        class="inputBox"
-                        style="width:300px;">
-                    <?php
-                    echo EvoFieldRow::render([
-                        'field' => 'newcategory',
-                        'label' => lang('new_category'),
-                        'body' => ob_get_clean(),
-                        'attr' => ['id' => 'newcategry', 'style' => 'display:none;'],
-                    ]);
-
-                    ob_start();
-                    ?>
-                    <textarea id="pluginDescription" name="description"
-                        style="height:4em;"><?= hsc(entity('description')) ?></textarea>
-                    <?php
-                    echo EvoFieldRow::render([
-                        'label' => lang('plugin_desc'),
-                        'body' => ob_get_clean(),
-                    ]);
-
-                    $pluginErrorReporting = entity('error_reporting', EvoErrorReporting::INHERIT);
-                    echo EvoFieldRow::render([
-                        'label' => lang('a17_error_reporting_title'),
-                        'body' => EvoErrorReporting::radios((string)$pluginErrorReporting),
-                        'help' => lang('a17_error_reporting_msg'),
-                    ]);
                     ?>
                 </table>
             </div>

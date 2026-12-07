@@ -131,9 +131,9 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                 <!-- PHP text editor end -->
             </div>
 
-            <!-- Properties -->
-            <div class="tab-page" id="tabProps">
-                <h2 class="tab"><?= lang('settings_properties') ?></h2>
+            <!-- Settings -->
+            <div class="tab-page" id="tabConfig">
+                <h2 class="tab"><?= lang('settings_config') ?></h2>
                 <table>
                     <?php
 
@@ -180,31 +180,35 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                         'help' => lang('a17_error_reporting_msg'),
                     ]);
 
-                    $from = "[+prefix+]site_modules AS sm " .
-                        "INNER JOIN [+prefix+]site_module_depobj AS smd ON smd.module=sm.id AND smd.type=40 " .
-                        "INNER JOIN [+prefix+]site_snippets AS ss ON ss.id=smd.resource ";
-                    $ds = db()->select(
-                        'sm.id,sm.name,sm.guid',
-                        $from,
-                        "smd.resource='{$id}' AND sm.enable_sharedparams='1'",
-                        'sm.name'
-                    );
-                    if (db()->count($ds) > 0) {
-                        $options = '';
-                        while ($row = db()->getRow($ds)) {
-                            $options .= '<option value="' . hsc($row['guid']) . '"' . (entity('moduleguid') == $row['guid'] ? " selected='selected'" : "") . ">" . hsc($row['name']) . "</option>";
-                        }
-                        echo EvoFieldRow::render([
-                            'label' => lang('import_params'),
-                            'body' => '<select name="moduleguid" style="width:300px;">' . $options . '</select>',
-                            'help' => lang('import_params_msg'),
-                        ]);
-                    }
-
-                    echo EvoElementPropertiesForm::render('snippet', $storedRow, $content, lang('snippet_properties'));
                     ?>
                 </table>
             </div>
+
+            <!-- Properties -->
+            <?php
+            $from = "[+prefix+]site_modules AS sm " .
+                "INNER JOIN [+prefix+]site_module_depobj AS smd ON smd.module=sm.id AND smd.type=40 " .
+                "INNER JOIN [+prefix+]site_snippets AS ss ON ss.id=smd.resource ";
+            $ds = db()->select(
+                'sm.id,sm.name,sm.guid',
+                $from,
+                "smd.resource='{$id}' AND sm.enable_sharedparams='1'",
+                'sm.name'
+            );
+            $importRow = '';
+            if (db()->count($ds) > 0) {
+                $options = '';
+                while ($row = db()->getRow($ds)) {
+                    $options .= '<option value="' . hsc($row['guid']) . '"' . (entity('moduleguid') == $row['guid'] ? " selected='selected'" : "") . ">" . hsc($row['name']) . "</option>";
+                }
+                $importRow = EvoFieldRow::render([
+                    'label' => lang('import_params'),
+                    'body' => '<select name="moduleguid" style="width:300px;">' . $options . '</select>',
+                    'help' => lang('import_params_msg'),
+                ]);
+            }
+            echo EvoElementPropertiesForm::tab('snippet', $storedRow, $content, $importRow);
+            ?>
             <div class="tab-page" id="tabHelp">
                 <h2 class="tab">ヘルプ</h2>
                 <?= lang('snippet_msg') ?>

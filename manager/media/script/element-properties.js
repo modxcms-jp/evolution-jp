@@ -1,10 +1,12 @@
 /**
- * 要素（スニペット・プラグイン・モジュール）の編集画面のプロパティの表で、「既定値を使う」の切り替えをする。
+ * 要素（スニペット・プラグイン・モジュール）の編集画面のプロパティの表で、「既定値に戻す」ボタンを動かす。
  *
- * 表の行は PHP（EvoElementPropertiesForm）が組む。行の入れ物 [data-prop] の data-default に既定値（JSON）、
- * 入力欄の入れ物 [data-prop-controls] に入力欄、チェックボックス [data-prop-use-default] が「既定値を使う」。
- * チェックすると、入力欄に既定値を戻して触れなく（disabled）し、外すと触れるようにする。
- * 画面を開いた時点の状態は PHP が disabled を付けて出すので、この JS は切り替えのときだけ動く。
+ * 表の行は PHP（EvoElementPropertiesForm）が組む。行（tr）の中に、入力欄の入れ物 [data-prop]（data-type に型、
+ * data-default に既定値の JSON。既定値が無ければ null）、見出しのセルの「既定値に戻す」ボタン [data-prop-reset]、
+ * 入れ物の中の既定値の知らせ [data-prop-default-hint] がある。
+ * 入力欄はいつも触れる。値が既定値と違うあいだだけ、ボタンと既定値の知らせを出す（hidden を外す）。
+ * ボタンを押すと、入力欄を既定値に戻す（既定値が無ければ空にする）。読み取り専用の欄では動かさない。
+ * 比べ方は PHP の EvoElementPropertiesForm::sameAsDefault() と同じ（list-multi は集合、ほかは改行を LF にそろえた文字列）。
  *
  * 使い方: EvoPropertyDefaults.init(document.forms['mutate']);
  */
@@ -12,47 +14,96 @@
 var EvoPropertyDefaults = (function () {
     'use strict';
 
-    function controls(row) {
-        return row.querySelectorAll('[data-prop-controls] input, [data-prop-controls] select, [data-prop-controls] textarea');
+    function controls(box) {
+        return Array.prototype.slice.call(box.querySelectorAll('[data-prop-controls] input, [data-prop-controls] select, [data-prop-controls] textarea'))
+            .filter(function (el) {
+                return el.type !== 'hidden';
+            });
     }
 
-    function defaultValue(row) {
+    function defaultValue(box) {
         try {
-            return JSON.parse(row.getAttribute('data-default'));
+            return JSON.parse(box.getAttribute('data-default'));
         } catch (e) {
             return null;
         }
     }
 
-    // 入力欄を既定値に戻す。既定値が無いときは空にする
-    function reset(row) {
-        const value = defaultValue(row);
-        controls(row).forEach(function (el) {
-            if (el.type === 'hidden') return;
-            if (el.type === 'checkbox') {
-                el.checked = Array.isArray(value) && value.indexOf(el.value) !== -1;
-                return;
-            }
-            el.value = typeof value === 'string' ? value : '';
-        });
+    function lineFeeds(text) {
+        return String(text).replace(/\r\n?/g, '\n');
     }
 
-    function lock(row, locked) {
-        controls(row).forEach(function (el) {
-            el.disabled = locked;
+    function currentValue(box) {
+        const list = controls(box);
+        if (box.getAttribute('data-type') === 'list-multi') {
+            return list.filter(function (el) {
+                return el.checked;
+            }).map(function (el) {
+                return el.value;
+            });
+        }
+        return list.length ? list[0].value : '';
+    }
+
+    function set(items) {
+        return Array.from(new Set(items.map(String))).sort().join('\n');
+    }
+
+    function isDefault(box) {
+        const value = currentValue(box);
+        const def = defaultValue(box);
+        if (box.getAttribute('data-type') === 'list-multi') {
+            return set(value) === set(Array.isArray(def) ? def : []);
+        }
+        const text = lineFeeds(value);
+        return (box.getAttribute('data-type') === 'integer' ? text.trim() : text) === lineFeeds(def === null ? '' : def);
+    }
+
+    function update(box) {
+        const row = box.closest('tr');
+        if (!row) return;
+        const same = isDefault(box);
+        const button = row.querySelector('[data-prop-reset]');
+        const hint = box.querySelector('[data-prop-default-hint]');
+        if (button) button.hidden = same;
+        if (hint) hint.hidden = same;
+    }
+
+    function reset(box) {
+        const def = defaultValue(box);
+        controls(box).forEach(function (el) {
+            if (el.type === 'checkbox') {
+                el.checked = Array.isArray(def) && def.indexOf(el.value) !== -1;
+            } else {
+                el.value = typeof def === 'string' ? def : '';
+            }
+        });
+        update(box);
+    }
+
+    function locked(box) {
+        return controls(box).some(function (el) {
+            return el.disabled || el.readOnly;
         });
     }
 
     function init(form) {
         if (!form || !form.addEventListener || form.getAttribute('data-prop-defaults-bound')) return;
         form.setAttribute('data-prop-defaults-bound', '1');
-        form.addEventListener('change', function (event) {
-            const target = event.target;
-            if (!target || !target.matches || !target.matches('input[data-prop-use-default]')) return;
-            const row = target.closest('[data-prop]');
-            if (!row) return;
-            if (target.checked) reset(row);
-            lock(row, target.checked);
+        const onEdit = function (event) {
+            const box = event.target && event.target.closest ? event.target.closest('[data-prop]') : null;
+            if (box) update(box);
+        };
+        form.addEventListener('input', onEdit);
+        form.addEventListener('change', onEdit);
+        form.addEventListener('click', function (event) {
+            const button = event.target && event.target.closest ? event.target.closest('[data-prop-reset]') : null;
+            const row = button ? button.closest('tr') : null;
+            const box = row ? row.querySelector('[data-prop]') : null;
+            if (!box || button.disabled || locked(box)) return;
+            reset(box);
+            const first = controls(box)[0];
+            if (first) first.focus();
         });
     }
 

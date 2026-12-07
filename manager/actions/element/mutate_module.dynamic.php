@@ -255,10 +255,12 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                         'attr' => ['style' => 'display:none;'],
                     ]);
 
-                    echo EvoElementPropertiesForm::render('module', $storedRow, $content, lang('module_config'));
                     ?>
                 </table>
             </div>
+
+            <!-- Properties -->
+            <?= EvoElementPropertiesForm::tab('module', $storedRow, $content) ?>
 
             <?php if ((int) manager()->action === 107) { ?>
                 <input name="guid" type="hidden" value="<?= manager()->createGuid() ?>" />
