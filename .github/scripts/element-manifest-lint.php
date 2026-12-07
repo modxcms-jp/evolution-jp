@@ -248,6 +248,7 @@ function selfCheckFiles(array &$violations): void
     $linked = @symlink($outside . '/x.php', "{$snippets}/escape/link.php")
         && @symlink($outside . '/dir', "{$snippets}/linkdir");
     file_put_contents($outside . '/dir/manifest.json', $manifest('snippet.php'));
+    file_put_contents($outside . '/dir/snippet.php', '<?php echo 1;');
 
     $fails = static function (string $path) use ($base): bool {
         try {
@@ -321,7 +322,7 @@ function selfCheckProperties(array &$violations): void
 
     // 定義の形に合わせる読み替え（渡る値は変えない）と、旧 parseProperties() と同じ読み方
     $edge = EvoElementProperties::fromLegacy(
-        '&p=P;int;+5 &q=Q;int;1.0 &r=R;int;007 &s=S;int;-5 &t=T;list;p, q; q &u=U;list;p,q;z &v=V;list-multi;a,b;a,c'
+        '&p=P;int;+5 &q=Q;int;1.0 &r=R;int;007 &s=S;int;-5 &t=T;list;p, q; q &u=U;list;p,q;z &v=V;list-multi;a,b;a,c &sp=SP;list;light, dark; dark'
         . ' &w=W;menu;r,s &x=X;List;p,q;q &y=Y;text;1 &y=Y;text; &z=Z;text; &z=Z;text;2',
         null
     );
@@ -332,21 +333,22 @@ function selfCheckProperties(array &$violations): void
     expect($violations, 'legacy-edge-integer', $e['p']['type'] === 'string' && $e['p']['default'] === '+5'
         && $e['q']['type'] === 'string' && $e['r']['type'] === 'string' && $e['r']['default'] === '007'
         && $e['s']['type'] === 'integer' && $e['s']['default'] === -5);
-    expect($violations, 'legacy-edge-list', $e['t']['type'] === 'list' && $e['t']['options'] === ['p', 'q'] && $e['t']['default'] === 'q'
+    expect($violations, 'legacy-edge-list', $e['t']['type'] === 'string' && $e['t']['default'] === ' q' && !isset($e['t']['options'])
+        && $e['sp']['type'] === 'string' && $e['sp']['default'] === ' dark'
         && $e['u']['type'] === 'string' && $e['u']['default'] === 'z' && !isset($e['u']['options'])
         && $e['v']['type'] === 'string' && $e['v']['default'] === 'a,c');
     expect($violations, 'legacy-edge-menu-first-option', $e['w']['type'] === 'list' && $e['w']['default'] === 'r');
     expect($violations, 'legacy-edge-type-exact', $e['x']['type'] === 'string' && $e['x']['default'] === 'p,q');
     expect($violations, 'legacy-edge-duplicates', $e['y']['default'] === '1' && $e['z']['default'] === '2');
     expect($violations, 'legacy-edge-notes', $kinds === [
-        'int_not_integer:p', 'int_not_integer:q', 'int_not_integer:r', 'value_not_in_options:u', 'menu_value:v', 'value_not_in_options:v',
-        'menu_value:w', 'unknown_type:x',
+        'int_not_integer:p', 'int_not_integer:q', 'int_not_integer:r', 'value_not_in_options:t', 'value_not_in_options:u',
+        'menu_value:v', 'value_not_in_options:v', 'value_not_in_options:sp', 'menu_value:w', 'unknown_type:x',
     ], implode(',', $kinds));
     foreach ($e as $name => $definition) {
         expect($violations, "legacy-edge-valid-{$name}", EvoElementManifest::propertyErrors($definition, "/{$name}") === []);
     }
     $same = EvoElementProperties::effective($e, []);
-    expect($violations, 'legacy-edge-effective', $same['p'] === '+5' && $same['t'] === 'q' && $same['u'] === 'z'
+    expect($violations, 'legacy-edge-effective', $same['p'] === '+5' && $same['t'] === ' q' && $same['u'] === 'z' && $same['sp'] === ' dark'
         && $same['x'] === 'p,q' && $same['y'] === '1' && $same['z'] === '2');
 
     // manifest.json のある要素: 既定値と同じ値は未設定、違う値は設定値、定義に無い名前も残す
@@ -446,9 +448,12 @@ TPL;
     expect($violations, 'docblock-given-type', $data['type'] === 'plugin' && $data['events'] === ['OnA', 'OnB']
         && $data['properties']['a']['type'] === 'string' && !isset($data['version']), json_encode($data));
     expect($violations, 'docblock-notes', $notes === [
-        ['name' => 'Plugin', 'kind' => 'legacy_version', 'value' => '1.2b'],
-        ['name' => 'a', 'kind' => 'int_not_integer', 'type' => 'int'],
+        ['name' => 'Plugin', 'kind' => 'legacy_version', 'type' => null, 'value' => '1.2b'],
+        ['name' => 'a', 'kind' => 'int_not_integer', 'type' => 'int', 'value' => null],
     ], json_encode($notes));
+    expect($violations, 'docblock-unknown-type', throwsInvalidArgument(static function () use ($source) {
+        EvoLegacyDocblock::parseSource($source, 'tv');
+    }));
     expect($violations, 'docblock-type-wins', EvoLegacyDocblock::parseSource($source, 'plugin')['type'] === 'plugin');
     expect($violations, 'docblock-none', EvoLegacyDocblock::parseSource("<?php\nreturn 1;") === null);
     $chunk = EvoLegacyDocblock::parseSource("/**\n * Chunk\n *\n * dd\n *\n * @category chunk\n */");

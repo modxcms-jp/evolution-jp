@@ -40,10 +40,12 @@ final class EvoLegacyDocblock
      * ファイルの DocBlock を読む。ファイルを読めないとき、DocBlock が無いときは null
      *
      * $type は種類（EvoElementTypes のキー）。置き場所で種類が決まる呼び出し側は渡す（@category より優先する）。
-     * $notes には、読み替えたものを移行のログ用に足す（fromLegacy の notes と同じ形。kind が legacy_version のものは
-     * 直せなかった版の文字列を value に持つ）
+     * $type が EvoElementTypes のキーでなければ InvalidArgumentException（黙って @category に戻らない）。
+     * $notes には、読み替えたものを移行のログ用に足す（fromLegacy の notes と同じキー name・kind・type・value。
+     * kind が legacy_version のものは type が null で、直せなかった版の文字列を value に持つ）
      *
-     * @param array<int, array<string, string>>|null $notes
+     * @param array<int, array{name: string, kind: string, type: ?string, value: ?string}>|null $notes
+     * @throws InvalidArgumentException
      */
     public static function parseFile(string $path, ?string $type = null, ?array &$notes = null): ?array
     {
@@ -57,10 +59,14 @@ final class EvoLegacyDocblock
     /**
      * ソースの最初の DocBlock を読む。DocBlock が無ければ null。$type・$notes は parseFile と同じ
      *
-     * @param array<int, array<string, string>>|null $notes
+     * @param array<int, array{name: string, kind: string, type: ?string, value: ?string}>|null $notes
+     * @throws InvalidArgumentException
      */
     public static function parseSource(string $source, ?string $type = null, ?array &$notes = null): ?array
     {
+        if ($type !== null && !in_array($type, self::TYPES, true)) {
+            throw new InvalidArgumentException("知らない種類です: {$type}");
+        }
         $lines = self::docblockLines($source);
         if ($lines === null) {
             return null;
@@ -127,7 +133,7 @@ final class EvoLegacyDocblock
 
     /**
      * @param array<string, string[]> $tags タグ => 値（出てきた順。同じタグを重ねて書いたとき用）
-     * @param array<int, array<string, string>> $notes
+     * @param array<int, array{name: string, kind: string, type: ?string, value: ?string}> $notes
      */
     private static function toManifest(string $name, string $description, array $tags, ?string $type, array &$notes): array
     {
@@ -136,7 +142,7 @@ final class EvoLegacyDocblock
         };
 
         $elementName = $last('name') !== '' ? $last('name') : $name;
-        if ($type === null || EvoElementTypes::manifest($type) === null) {
+        if ($type === null) {
             $type = self::TYPES[strtolower($last('category'))] ?? null;
         }
 
@@ -159,7 +165,7 @@ final class EvoLegacyDocblock
         if ($version !== '') {
             $data['version'] = $version;
         } elseif ($last('version') !== '') {
-            $notes[] = ['name' => $elementName, 'kind' => 'legacy_version', 'value' => $last('version')];
+            $notes[] = ['name' => $elementName, 'kind' => 'legacy_version', 'type' => null, 'value' => $last('version')];
         }
         if ($last('license') !== '') {
             $data['license'] = $last('license');

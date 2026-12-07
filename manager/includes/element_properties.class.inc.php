@@ -85,7 +85,7 @@ final class EvoElementProperties
      * 値の取り出し方は DocumentParser::parseProperties() と同じ（; の手前で切る・%3D と %26 を戻す・空は未設定。
      * 型は大文字小文字を変えずに比べる。同じ名前が重なったときは、値のある後ろのものが勝つ）。
      * ただし menu と list-multi は、管理画面で選んだ値（4 番目の欄）にする。menu で 4 番目の欄が無ければ、
-     * 画面が選んでいるように見せる先頭の選択肢にする。list・list-multi の値は、選択肢と同じく trim して選択肢と比べる。
+     * 画面が選んでいるように見せる先頭の選択肢にする。list の値は trim せず、選択肢とそのまま比べる（合わなければ string にして、旧 parseProperties() と同じ値を渡す）。
      *
      * - $manifestDefinitions が null（manifest.json が無い要素）: 旧形式の定義を definitions に移し、旧形式の値をその default にする。values は空。
      *   整数として読めない int、選択肢に無い値を持つ list 系は、定義の形に合わないので string にする
@@ -95,7 +95,7 @@ final class EvoElementProperties
      * notes は移行のログ用（kind: menu_value・unknown_type・list_without_options・int_not_integer・value_not_in_options）
      *
      * @param array<string, array>|null $manifestDefinitions
-     * @return array{values: array, definitions: array|null, notes: array<int, array{name: string, kind: string, type: string}>}
+     * @return array{values: array, definitions: array|null, notes: array<int, array{name: string, kind: string, type: ?string, value: ?string}>}
      */
     public static function fromLegacy(string $legacy, ?array $manifestDefinitions): array
     {
@@ -107,7 +107,7 @@ final class EvoElementProperties
             $legacyType = $entry['type'];
             $type = self::LEGACY_TYPES[$legacyType] ?? 'string';
             $note = static function (string $kind) use ($name, $legacyType): array {
-                return ['name' => $name, 'kind' => $kind, 'type' => $legacyType];
+                return ['name' => $name, 'kind' => $kind, 'type' => $legacyType, 'value' => null];
             };
             if (!isset(self::LEGACY_TYPES[$legacyType])) {
                 $notes[] = $note('unknown_type');
@@ -156,7 +156,7 @@ final class EvoElementProperties
                 $kind = null;
                 if ($type === 'integer' && !is_int($typed)) {
                     $kind = 'int_not_integer';
-                } elseif ($type === 'list' && !in_array(trim($raw), $options, true)) {
+                } elseif ($type === 'list' && !in_array($raw, $options, true)) {
                     $kind = 'value_not_in_options';
                 } elseif ($type === 'list-multi' && array_diff($typed, $options)) {
                     $kind = 'value_not_in_options';
@@ -166,8 +166,6 @@ final class EvoElementProperties
                     $definition['type'] = 'string';
                     unset($definition['options']);
                     $typed = $raw;
-                } elseif ($type === 'list') {
-                    $typed = trim($raw);
                 }
                 $definition['default'] = $typed;
             }

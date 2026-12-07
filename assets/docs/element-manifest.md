@@ -16,7 +16,7 @@
 | `assets/elements/<種類>/<ディレクトリ名>/manifest.json` | 管理画面で作った要素に生成するもの。配布 zip に `assets/elements/` は入れないので、上書きのアップデートで消えない |
 
 - 生成するときの `<ディレクトリ名>` は、要素の名前が `[A-Za-z0-9][A-Za-z0-9_.-]{0,63}` に合えば名前そのまま。合わなければ（日本語など）`id-<id>`（例 `assets/elements/tmplvar/id-3/`）。`assets/<種類のディレクトリ>/<名前>/` のほうは、配る人が決める
-- DB の `manifest_path` は、サイトのルートからの相対パス。`assets/` で始まり `/manifest.json` で終わり、`..`・`\`・`//`・先頭の `/`・制御文字を含まないものだけを受ける（`EvoElementManifest::isValidPath()`）
+- DB の `manifest_path` は、サイトのルートからの相対パス。`assets/` で始まり `/manifest.json` で終わり、区切り（`/`）ごとに空・`.`・`..` が無く、`\` と制御文字を含まないものだけを受ける（`EvoElementManifest::isValidPath()`）
 - 読むときは実体のパス（`realpath()`）が `MODX_BASE_PATH . 'assets/'` の実体の中にあることも確かめる。リンクで外を指すものは読まない（`file-storage.md` の決まり 2）
 - 大きさは 1 MiB まで
 
@@ -115,7 +115,7 @@
 
 - 切り方は `DocumentParser::parseProperties()` と同じ（`&` で分け、最初の `=` で名前と残りに分け、`;` で 4 つに分ける。`%3D`・`%26` を `=`・`&` に戻す）。値の中の `;` は守られず、その手前で切れる。型は大文字小文字を変えずに比べる。同じ名前が重なったときは、値のある後ろのものが勝つ
 - 型の対応: `text`・`string` → `string`、`int`・`integer` → `integer`、`menu`・`list` → `list`、`list-multi` → `list-multi`、`textarea` → `textarea`。知らない型（大文字小文字違いを含む）は `string`（`notes` の `unknown_type`）。選択肢が空の `list` 系も `string`（`list_without_options`）
-- 値は、`list`・`menu`・`list-multi` は 4 番目の欄、ほかは 3 番目の欄。`parseProperties()` は `menu`・`list-multi` に 3 番目の欄（選択肢の並び）を渡していたが、管理画面で選んだ値（4 番目の欄）にそろえる（`notes` の `menu_value` に名前を残す）。`menu` で 4 番目の欄が無いときは、画面が選んでいるように見せる先頭の選択肢にする。`list`・`list-multi` の値は、選択肢と同じく前後の空白を除いてから選択肢と比べる
+- 値は、`list`・`menu`・`list-multi` は 4 番目の欄、ほかは 3 番目の欄。`parseProperties()` は `menu`・`list-multi` に 3 番目の欄（選択肢の並び）を渡していたが、管理画面で選んだ値（4 番目の欄）にそろえる（`notes` の `menu_value` に名前を残す）。`menu` で 4 番目の欄が無いときは、画面が選んでいるように見せる先頭の選択肢にする。`list` の値は空白を除かず、選択肢とそのまま比べる（`light, dark; dark` のように空白つきの値は選択肢に合わず `string` になる）。`list-multi` の値はカンマで分けた項目ごとに空白を除く
 - 空の値は未設定。`integer` は、`(string)(int) $値 === $値`（`+5`・`1.0`・`007` は不可）のときだけ整数にし、読めなければ文字列のまま残す
 - manifest.json の無い要素の定義は、`EvoElementManifest::propertyErrors()` を通る形にする。そのため、整数として読めない `int`（`int_not_integer`）と、選択肢に無い値を持つ `list` 系（`value_not_in_options`）は `string` にする（実行時に渡る値は変わらない）。名前の形（`[A-Za-z_][A-Za-z0-9_.-]*`）に合わないものは直さず、そのまま残る
 - manifest.json のある要素: manifest.json の定義にあるプロパティで、値が `default` と同じ（文字列にそろえて比べる）なら未設定、違えば設定値。定義に無い名前の値も捨てずに `values` に残す。旧形式の定義（ラベル・型・選択肢）は捨てる
@@ -136,7 +136,7 @@
 | `@license`・`@link` | `license`・`homepage`（URL のとき） |
 | `@author` | `authors`（名前のあとの URL は `homepage`） |
 | `@internal @installset` | `installSet`（`base`・`sample` だけ） |
-| `@internal @properties` | `properties`（`definitionsFromLegacy()`。旧形式の値が `default` になる） |
+| `@internal @properties` | `properties`（`fromLegacy($旧形式, null)` の定義。旧形式の値が `default` になり、定義の形に合わない `int`・`list` 系は `string` に読み替える） |
 | `@internal @events`・`@legacy_names` | `events`・`legacyNames`（プラグイン） |
 | `@internal @guid`・`@shareparams` | `guid`・`sharedParams`（モジュール。`@shareparams 1` が真） |
 | `@internal @overwrite false` | チャンクだけ `upgrade: false`。書かなければ `upgrade: true`（旧い雛形のチャンクは、書かなければアップデートで上書きする） |
@@ -149,7 +149,7 @@
 要素の版は `version`（DB には専用の列を持つ）。説明文の先頭の `<strong>版</strong>` では持たない。
 
 - 書き方は SemVer（`1.2.3`、`1.0.0-beta.1`、`2.1.4+r2`）
-- 旧い版の文字列は `EvoElementManifest::normalizeVersion()` で直す。`1.2` → `1.2.0`（足りない桁を 0 で埋める）、`2.1.4r2` → `2.1.4+r2`（`r` 以降をビルドの印にする）。直せない文字列（`beta`、`1.2.3.4`）は空文字で、新しい版を作らない（旧 DocBlock の読み取りは `version` を書かず、元の文字列を `notes` の `legacy_version`（`value`）に残す）
+- 旧い版の文字列は `EvoElementManifest::normalizeVersion()` で直す。`1.2` → `1.2.0`（足りない桁を 0 で埋める）、`2.1.4r2` → `2.1.4+r2`（`r` 以降をビルドの印にする）。直せない文字列（`beta`、`1.2.3.4`）は空文字で、新しい版を作らない（旧 DocBlock の読み取りは `version` を書かず、元の文字列を `notes` の `legacy_version`（`value`。`type` は null）に残す。`notes` の各項目は `name`・`kind`・`type`・`value` のキーを持つ）
 - アップデーターは、両方が空でなく文字列が同じなら同じ要素とみなし、それ以外は入れ直しの候補にする。大小では比べない。保守ブランチ（release/1.3.x）と main で版の大小が逆になっても入れ直しが起きるようにするため。保守ブランチで直すときは main と同じ文字列を使わない決まりは変わらない（`migrations.md` の「同梱の要素の雛形」）
 - 要素の版は manifest.json の `version` で、`schemaVersion`（この定義の仕様の版）とは別
 
