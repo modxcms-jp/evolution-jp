@@ -26,12 +26,7 @@ foreach ($tplChunks as $i => $tplInfo) {
     $field = [
         'name' => $tplInfo['name'],
         'description' => $tplInfo['description'],
-        'snippet' => preg_replace(
-            "@^.*?/\*\*.*?\*/\s+@s",
-            '',
-            file_get_contents($tplInfo['tpl_file_path']),
-            1
-        ),
+        'snippet' => element_body($tplInfo['entry']),
         'category' => getCreateDbCategory($tplInfo['category'])
     ];
     if ($field['category'] === false) {

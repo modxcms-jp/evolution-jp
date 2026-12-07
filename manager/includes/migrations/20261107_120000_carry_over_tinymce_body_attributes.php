@@ -20,7 +20,7 @@ return static function (EvoMigrationHelper $m) {
         }
     }
 
-    // assets/plugins/tinymce7/tinymce.install_base.tpl の @legacy_names と同じ
+    // assets/plugins/tinymce7/manifest.json の legacyNames と同じ
     $legacyNames = ['TinyMCE Rich Text Editor', 'TinyMCE'];
     $plugins = $m->rows(
         sprintf(

@@ -31,7 +31,7 @@
 
 - [x] (2026-12-07) ExecPlan を作る（このファイル）
 - [x] (2026-12-07) M1: manifest.json の仕様（JSON Schema と文書）、検証のクラス、読み込みのクラス、旧 DocBlock の読み取り、プロパティの値のモデル、CI の検査。今の処理からは呼ばない。同梱 13 件の旧 DocBlock は `parse_docblock()` と、プロパティは `parseProperties()` と、20,000 件の組み合わせで結果が一致した
-- [ ] M2: 同梱の 13 件を manifest.json と本体のファイルへ分け、インストーラーが manifest.json を読む。版の検査（CI）を新しい形にする。古い `*.install_base.tpl` を消すマイグレーション
+- [x] (2026-12-07) M2: 同梱の 13 件を manifest.json と本体のファイルへ分け、インストーラーが manifest.json を読む。版の検査（CI）を新しい形にする。古い `*.install_base.tpl` を消すマイグレーション。新規インストール（サンプルあり・なし）は main と比べて計画どおりの違いだけ、1.3.1J からのアップデートで同梱の要素が 1 回ずつ並び 13 件の雛形が消えることを確かめた
 - [ ] M3: DB に `manifest_path`・`version` の列を足し、`properties` を JSON へ移すマイグレーション。実行時（DocumentParser・キャッシュ・モジュールの実行）とインストーラーの書き込みを新しい形にする
 - [ ] M4: 管理画面（プロパティの表示・編集・保存、manifest.json の生成、異常時の警告、プラグインの貼り付け、版の表示）
 - [ ] M5: 要素の登録・更新の共通の処理（Web・CLI 共通）。インストーラーの選択を添字でなく名前にする。`prc_ins*.inc.php` と古い関数を消す
@@ -74,6 +74,16 @@ M1 の実装（2026-12-07）で分かったこと:
 28. 管理画面の JS のグローバル `EvoElementProperties`（`manager/media/script/element-properties.js`）と、PHP のクラス `EvoElementProperties` は別物。M4 で JS を置き換えるときに名前を見直す。
 29. 名前と説明の行の判定（`parse_docblock()` の `[^@].+`）は 1 文字だけの行を読めない。`EvoLegacyDocblock` も同じ癖を保っている。
 
+M2 の実装（2026-12-07）で分かったこと:
+
+30. release-1.3.1J の eForm・TopicPath の版は `1.5.0.1`・`2.3.0.1`（4 桁）で、`normalizeVersion()` では直せない。今の `1.5.1`・`2.3.1` と違うので、1.3.1J から上げると一度入れ直しの候補に出る（意図どおり）。
+31. D2 で「使われていない」とした `@disabled` は、プラグインでは使われていた（`prc_insPlugins.inc.php` が `disabled` に書く）。外部の雛形のために、旧 DocBlock の経路では `notes` の `legacy_disabled` で今どおり渡す。
+32. 版の検査（`element-version-lint.php`）は、タグに manifest.json が無いと比べる相手が無い。1.4.0J のタグができるまでの間は、manifest.json が main に入った時点（`git log --first-parent -m --diff-filter=A`）の中身と比べる。
+33. テンプレート・TV の処理（`prc_insTemplates`・`prc_insTVs`）はアップデートでは何もしない。`upgrade: true` を書いても入らないので、M5 までは集める側でも外す。
+34. `assets/*/<名前>/manifest.json` は URL から直に開ける。中身は版・名前・プロパティの定義だけで、旧い `*.install_base.tpl` も同じく開けた。
+35. 本体を直に開くと、PHP の本体は 500 か空の 200 で止まり、副作用は無い（`chunk.html`・`template.html` は静的な 200）。
+36. 検証の環境: `build-release-zip.sh` は `zip` コマンドを使うが、ホストにも検証環境にも無い。PHP のコンテナに git が無く、`php:7.4-cli` は古い Debian で apt から git も入らない（版の検査は `php:8.4-cli` に git を入れて走らせる）。
+
 ## Decision Log
 
 - 2026-12-07 / ユーザー: 既存の DB のプロパティを移すとき、同梱の要素の既定値と同じ値は「未設定」として移す。既定値と違う値は設定値として残す。今の表示は変わらず、あとで同梱の既定値を変えたときにそのサイトにも届く。
@@ -91,7 +101,7 @@ M1 の実装（2026-12-07）で分かったこと:
   - `type` は `EvoElementTypes` のキー（`snippet`・`plugin`・`module`・`chunk`・`template`・`tmplvar`）。インストーラーの `tv` は M5 で `tmplvar` にそろえる。
   - `schemaVersion`（定義の仕様の版。今は 1）と `version`（要素の版。任意。書くなら SemVer）は別。知らない `schemaVersion` は読まずにエラーにする。
   - そのほかのキー: `description`・`category`（カテゴリーの名前）・`file`（本体のファイル。manifest.json のあるディレクトリからの相対パス。`..` と絶対パスは不可）・`installSet`（`base`・`sample` の配列）・`upgrade`（アップデートで入れ直すか。省くと種類ごとの既定）・`license`・`authors`（`name`・`homepage` の配列）・`homepage`・`properties`。プラグインは `events`（イベント名の配列）・`legacyNames`。モジュールは `guid`・`sharedParams`。TV は `caption`・`inputType`・`inputOptions`・`default`・`outputWidget`・`outputWidgetParams`・`templateAssignments`。ほかのキーは不可（打ち間違いに気づけるように）。`$schema` だけは書いてよい（エディターの補完のため。読むときは使わない）。
-  - 旧 DocBlock のタグの行き先: `@category` → `type`、`@internal @modx_category` → `category`、`@version` → `version`（次の D9 で直す）、`@license` → `license`、`@author` → `authors`、`@link` → `homepage`、`@installset` → `installSet`、`@properties` → `properties`、`@events` → `events`、`@legacy_names` → `legacyNames`、`@guid` → `guid`、`@shareparams` → `sharedParams`、`@overwrite false` → `upgrade: false`、TV のタグ → 上の TV のキー。`@lock_template`・`@lock_tv`（#1743・PR #2116 で `locked` 列ごと消す）、`@dependencies`・`@copyright`・`@type`・`@disabled`（読まれているが使われていない）は移さない。
+  - 旧 DocBlock のタグの行き先: `@category` → `type`、`@internal @modx_category` → `category`、`@version` → `version`（次の D9 で直す）、`@license` → `license`、`@author` → `authors`、`@link` → `homepage`、`@installset` → `installSet`、`@properties` → `properties`、`@events` → `events`、`@legacy_names` → `legacyNames`、`@guid` → `guid`、`@shareparams` → `sharedParams`、`@overwrite false` → `upgrade: false`、TV のタグ → 上の TV のキー。`@lock_template`・`@lock_tv`（#1743・PR #2116 で `locked` 列ごと消す）、`@dependencies`・`@copyright`・`@type`（読まれているが使われていない）は移さない。`@disabled` は manifest.json には移さず、旧 DocBlock の経路でだけ今どおり効かせる（Surprises の 31）。
 - D3 置き場所:
   - 同梱は各要素のディレクトリに置く（`assets/snippets/ditto/manifest.json` など）。いま 1 つのディレクトリに直に置かれている 2 件は、自分のディレクトリへ移す: `assets/chunks/mm_rules/manifest.json`、`assets/tvs/documentTags/manifest.json`。
   - 本体のファイル名は種類で決める: `snippet.php`・`plugin.php`・`module.php`（先頭に `<?php` の行。DB に入れるときに外す）、`chunk.html`、`template.html`。TV は本体が無いので `file` を書かない。直に開かれても、どの本体も `MODX_BASE_PATH` などが無くてエラーで止まるだけで、副作用は無い（M2 で curl で確かめる）。
@@ -157,6 +167,17 @@ M1 の実装（2026-12-07）で分かったこと:
   - 名前が D4 の形に合わない旧形式のプロパティ（`1st`・`my param`・`日本語`）は、M1 では `propertyErrors()` で落ちる。D4 の「捨てない」を守るため、M2 で旧 DocBlock の経路の定義の名前の検査をゆるめるか、`values` にだけ残すかを決める。
   - `EvoElementProperties::toLegacyString()` は M2 で足す（M3 で消すつなぎのため）。`EvoElementTypes` の `body_file` は読む所ができる段階で足す。
   - 管理画面の `valuesFromForm()` で `list-multi` と `integer` を空にする扱いは M4 で決める。
+
+- 2026-12-07 / Claude / M2 の実装で決めたこと:
+  - アップデーターの版の比べ方（`compare_check()`）: DB の版（説明文の先頭）に `normalizeVersion()` を当ててから manifest の版と比べる。manifest の版が無い旧雛形は `notes` の `legacy_version`（元の文字列）と比べる。どちらも無ければ入れ直しの候補（今と同じ）。説明文に付ける版も同じ順で選ぶ。
+  - 名前が D4 の形に合わない旧形式のプロパティ: `EvoElementManifest::fromArray($data, $relativePath, $fromLegacy = true)` のときだけスキーマの `propertyNames` を外して検証し、インストーラーは旧 DocBlock の経路でだけ使う。manifest.json を書くときの決まりは変えない。
+  - `toLegacyString()` は `string` → `text`、`integer` → `int` に写す（WebLogin の DB の型が `string` から `text` になるが、渡る値は同じ）。
+  - D10 のチャンクの版比較は、版の列が入る M3 に回す。M2 のチャンクは今と同じ（`upgrade: true` は毎回入れ直し、`false` は一覧に出さない）。
+  - テンプレート・TV は、M5 まで `upgrade: true` でもアップデートで集めない（Surprises の 33）。
+  - 旧雛形の本体は、今の種類ごとの読み方（DocBlock を外す）のまま。manifest の要素は `body()`（先頭の `<?php` の行を外す）。
+  - 本体のある種類で `file` の無い manifest は、ログに残して一覧から外す（空の本体で上書きしない）。旧雛形の読み替えの `notes` はインストールのログに残す（オプションの画面とインストールで 2 回出るが、直さない）。
+  - 旧雛形の、使わない項目の違反（名前に `/`・長すぎる `@author`・`On` で始まらないイベント名など）で要素ごと外れる件は、ログに残るので、実害が出てから直す。
+  - 同梱 13 件の `license` は `GPL` にそろえた。`compare_check()` の名前は SQL の直前でエスケープする。
 
 計画の分け方（提案）: 1 つの ExecPlan で、1 マイルストーン = 1 PR にする（5 本）。M1 → M2 → M3 の順に積み、M4 と M5 は M3 のあとならどちらが先でもよい（並べて進めてもよい）。M4 が大きくなりそうなら、M4a（プロパティの表示・編集・保存・版の表示）と M4b（生成・警告・貼り付け）に分ける。どれも 1.4 のリリースの前にそろえる（途中の main は、各 PR が単独で壊れない形にする。M3 の「管理画面の一時の扱い」を参照）。
 
@@ -413,7 +434,8 @@ Issue の完了条件との対応: 仕様・スキーマ・共通の読み込み
 - Issue: #2075
 - 親: #2076
 - ブランチ: `docs/2075-element-manifest-plan`（`gh issue develop 2075` で作った。計画だけをコミット。実装の段階ごとのブランチは、計画の確認後に main から作る）
-- M1: ブランチ `refactor/2075-m1-element-manifest`（2026-12-07、origin/main から。Issue に紐づけない。計画のコミットを持ってきて、M1 の PR に含める。PR の本文は `Refs #2075`）。PR #2121
+- M1: ブランチ `refactor/2075-m1-element-manifest`（2026-12-07、origin/main から。Issue に紐づけない。計画のコミットを持ってきて、M1 の PR に含める。PR の本文は `Refs #2075`）。PR #2121（マージ済み）
+- M2: ブランチ `refactor/2075-m2-element-manifest`（2026-12-07、M1 のマージ後の origin/main から。Issue に紐づけない。PR の本文は `Refs #2075`）。PR #2122
 - 関係する Issue・PR: #586（要素の正本をファイルへ。この計画は規約とメタ情報の先行）、#485（CLI のインストーラー。M5 の `EvoElementInstaller` を呼ぶ側）、#668（system:upgrade。同じく呼ぶ側）、#1881（スニペットの引数の宣言。manifest.json の `properties` の上に作る）、#2065（同梱の要素の同期のコマンド。対応しないで閉じた）、#1743・PR #2116（`locked` 列の削除。先に取り込む）、#1357（ManagerAPI の権限の表。M4 の入口の権限の表への追加はこの取り込みのあと）
 - 別の Issue の候補（この計画では直さない）: documentTags の紐付け先 `xRay` が無い（Surprises の 16）、モジュールの設定の共有が働いていない（Surprises の 18）、同名の有効なプラグインが 2 行あるときに経路で動きが違う（Surprises の 7）
 - 想定のコミットの分け方は Concrete Steps の各マイルストーンの「コミットの案」。PR は 1 マイルストーンにつき 1 本

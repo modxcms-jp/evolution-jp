@@ -23,7 +23,7 @@ MODX Evolution で最新の TinyMCE エディターを利用できるように�
 2. FTP で MODX Evolution の設置ディレクトリに接続し、`assets/plugins/tinymce7/` フォルダーを作成します。
 3. ダウンロードしたファイルをすべて `assets/plugins/tinymce7/` にアップロードします。
 4. 管理画面にログインし、**エレメント → プラグイン** を開きます。
-5. 「新規プラグイン作成」をクリックし、ソースコード欄に `tinymce.install_base.tpl` の内容を貼り付けるか、該当ファイルを指定します。
+5. 「新規プラグイン作成」をクリックし、ソースコード欄に `plugin.php` の内容を貼り付けるか、該当ファイルを指定します。
 6. プラグイン名を「TinyMCE7」など任意に設定し、以下のイベントを関連付けます。
 
    * `OnRichTextEditorRegister`

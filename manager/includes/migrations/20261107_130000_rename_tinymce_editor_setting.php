@@ -32,7 +32,7 @@ return static function (EvoMigrationHelper $m) {
     }
 
     if ($m->tableExists('site_plugins')) {
-        // assets/plugins/tinymce7/tinymce.install_base.tpl の名前と @legacy_names と同じ（小文字で比べる）
+        // assets/plugins/tinymce7/manifest.json の名前と legacyNames と同じ（小文字で比べる）
         $newPlugin = 'tinymce 7 rich text editor';
         $legacyPlugins = ['tinymce rich text editor', 'tinymce'];
         $plugins = $m->rows(

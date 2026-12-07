@@ -1,209 +1,167 @@
 <?php
 
+// 同梱の要素（assets/ の manifest.json と、外から入れた旧い雛形）を集める（collect_elements() は install/functions.php）。
+// 作る配列の形は、DB に入れる処理（install/processors/prc_ins*.inc.php）とオプション画面（install/actions/options.php）が読む。
+// アップデートでは、テンプレート・TV は集めない（upgrade が真でも入れ直さない。M5 で upgrade に従う形にする）。
+// ほかの種類は、upgrade が偽の要素（既定はチャンク）を集めない
+
+$isUpgrade = (bool)sessionv('is_upgradeable');
+$blankToNull = static function ($value) {
+    return $value === '' ? null : $value;
+};
+
 // setup Template template files - array : name, description, type - 0:file or 1:content, parameters, category
 $tplTemplates = [];
-$templatePath = MODX_BASE_PATH . 'assets/templates/';
-if (!sessionv('is_upgradeable') && is_dir($templatePath) && is_readable($templatePath)) {
-    $files = collectTpls($templatePath);
-    foreach ($files as $tplfile) {
-        $params = parse_docblock($tplfile);
-        if (!is_array($params) || !$params) {
-            continue;
-        }
-        if (!empty($params['version'])) {
-            $params['description'] = add_version_strings($params);
-        }
-        $tplTemplates[] = [
-            'templatename'  => $params['name'],
-            'description'   => $params['description'],
-            'type'          => $params['type'] ?? null,
-            'tpl_file_path' => $tplfile,
-            'category'      => $params['modx_category'] ?? null,
-            'installset'    => get_installset($params)
-        ];
-    }
+foreach ($isUpgrade ? [] : collect_elements('template') as $entry) {
+    $manifest = $entry['manifest'];
+    $tplTemplates[] = [
+        'templatename'  => $manifest->elementName(),
+        'description'   => element_description_with_version($entry),
+        'type'          => null,
+        'tpl_file_path' => $entry['tpl_file_path'],
+        'entry'         => $entry,
+        'category'      => $manifest->category() ?: null,
+        'installset'    => $manifest->installSet()
+    ];
 }
 
 // setup Template Variable template files
 $tplTVs = [];
-$tvPath = MODX_BASE_PATH . 'assets/tvs/';
-if (!sessionv('is_upgradeable') && is_dir($tvPath) && is_readable($tvPath)) {
-    $files = collectTpls($tvPath);
-    foreach ($files as $tplfile) {
-        $params = parse_docblock($tplfile);
-        if (!is_array($params) || !$params) {
-            continue;
-        }
-        if (!empty($params['version'])) {
-            $params['description'] = add_version_strings($params);
-        }
-        $tplTVs[] = [
-            'name'                 => $params['name'],
-            'caption'              => $params['caption'] ?? null,
-            'description'          => $params['description'],
-            'input_type'           => $params['input_type'] ?? null,
-            'elements'             => $params['input_options'] ?? null,
-            'default_text'         => $params['input_default'] ?? null,
-            'display'              => $params['output_widget'] ?? null,
-            'display_params'       => $params['output_widget_params'] ?? null,
-            'tpl_file_path'        => $tplfile /* not currently used */,
-            'category'             => $params['modx_category'] ?? null,
-            'installset'           => get_installset($params),
-            'template_assignments' => $params['template_assignments'] ?? null
-        ];
-    }
+foreach ($isUpgrade ? [] : collect_elements('tv') as $entry) {
+    $manifest = $entry['manifest'];
+    $tv = $manifest->tv();
+    $tplTVs[] = [
+        'name'                 => $manifest->elementName(),
+        'caption'              => $blankToNull($tv['caption']),
+        'description'          => element_description_with_version($entry),
+        'input_type'           => $blankToNull($tv['inputType']),
+        'elements'             => $blankToNull($tv['inputOptions']),
+        'default_text'         => $blankToNull($tv['default']),
+        'display'              => $blankToNull($tv['outputWidget']),
+        'display_params'       => $blankToNull($tv['outputWidgetParams']),
+        'tpl_file_path'        => $entry['tpl_file_path'] /* not currently used */,
+        'entry'                => $entry,
+        'category'             => $manifest->category() ?: null,
+        'installset'           => $manifest->installSet(),
+        'template_assignments' => implode(',', $tv['templateAssignments'])
+    ];
 }
 
 // setup chunks template files - array : name, description, type - 0:file or 1:content, file or content
 $tplChunks = [];
-$chunkPath = MODX_BASE_PATH . 'assets/chunks/';
-if (is_dir($chunkPath) && is_readable($chunkPath)) {
-    $files = collectTpls($chunkPath);
-    foreach ($files as $tpl_file_path) {
-        $params = parse_docblock($tpl_file_path);
-        if (!is_array($params) || !$params) {
-            continue;
-        }
-        if (sessionv('is_upgradeable') && array_get($params, 'overwrite') === 'false') {
-            continue;
-        }
-        $tplChunks[] = [
-            'name'          => $params['name'],
-            'description'   => $params['description'],
-            'tpl_file_path' => $tpl_file_path,
-            'category'      => $params['modx_category'] ?? null,
-            'overwrite'     => ($params['overwrite'] ?? '') ?: 'true',
-            'installset'    => get_installset($params)
-            ];
+foreach (collect_elements('chunk') as $entry) {
+    $manifest = $entry['manifest'];
+    if ($isUpgrade && !$manifest->upgrade()) {
+        continue;
     }
+    $tplChunks[] = [
+        'name'          => $manifest->elementName(),
+        'description'   => $manifest->description(),
+        'tpl_file_path' => $entry['tpl_file_path'],
+        'entry'         => $entry,
+        'category'      => $manifest->category() ?: null,
+        'overwrite'     => $manifest->upgrade() ? 'true' : 'false',
+        'installset'    => $manifest->installSet()
+    ];
 }
 
 // setup snippets template files - array : name, description, type - 0:file or 1:content, file or content,properties
 $tplSnippets = [];
-$snippetPath = MODX_BASE_PATH . 'assets/snippets/';
-if (is_dir($snippetPath) && is_readable($snippetPath)) {
-    $files = collectTpls($snippetPath);
-    foreach ($files as $tplfile) {
-        $params = parse_docblock($tplfile);
-        if (!is_array($params) || !$params) {
-            continue;
-        }
-        $params['category'] = $params['category'] ?? 'snippet';
-        if (sessionv('is_upgradeable') && compare_check($params) === 'same') {
-            continue;
-        }
-        if (!empty($params['version'])) {
-            $params['description'] = add_version_strings($params);
-        }
-        $tplSnippets[] = [
-            'name'          => $params['name'],
-            'description'   => $params['description'],
-            'tpl_file_path' => $tplfile,
-            'properties'    => $params['properties'] ?? null,
-            'category'      => $params['modx_category'] ?? null,
-            'installset'    => get_installset($params)
-        ];
+foreach (collect_elements('snippet') as $entry) {
+    $manifest = $entry['manifest'];
+    if ($isUpgrade && !$manifest->upgrade()) {
+        continue;
     }
+    $compareParams = [
+        'name'     => $manifest->elementName(),
+        'category' => 'snippet',
+        'version'  => element_display_version($entry),
+    ];
+    if ($isUpgrade && compare_check($compareParams) === 'same') {
+        continue;
+    }
+    $tplSnippets[] = [
+        'name'          => $manifest->elementName(),
+        'description'   => element_description_with_version($entry),
+        'tpl_file_path' => $entry['tpl_file_path'],
+        'entry'         => $entry,
+        'properties'    => EvoElementProperties::toLegacyString($manifest->properties()) ?: null,
+        'category'      => $manifest->category() ?: null,
+        'installset'    => $manifest->installSet()
+    ];
 }
 
 // setup plugins template files - array : name, description, type - 0:file or 1:content, file or content,properties
 $tplPlugins = [];
-$pluginPath = MODX_BASE_PATH . 'assets/plugins/';
-if (is_dir($pluginPath) && is_readable($pluginPath)) {
-    $pluginParams = [];
-    foreach (collectTpls($pluginPath) as $tplfile) {
-        if (strpos($tplfile, '/mgr_custom/') !== false) {
-            continue;
-        } //Ignore
+$pluginEntries = collect_elements('plugin');
 
-        $params = parse_docblock($tplfile);
-        if (!is_array($params) || !$params) {
-            continue;
-        }
-        $pluginParams[$tplfile] = $params;
+// 後継のプラグインが旧名（legacyNames）として持つプラグインは候補に出さない。
+// 古いファイルが残っていると、後継が止めるはずの旧プラグインを入れ直してしまう。
+// 後継が「同じ版」で候補に出ない場合も含めるため、版の比較より前に集める
+// （管理画面で旧プラグインを有効にするのは利用者の自由なので、インストーラーが入れないだけにする）
+$supersededNames = [];
+foreach ($pluginEntries as $entry) {
+    foreach ($entry['manifest']->legacyNames() as $legacyName) {
+        $supersededNames[$legacyName] = true;
     }
+}
 
-    // 後継のプラグインが旧名（@legacy_names）として持つプラグインは候補に出さない。
-    // 古いファイルが残っていると、後継が止めるはずの旧プラグインを入れ直してしまう。
-    // 後継が「同じ版」で候補に出ない場合も含めるため、版の比較より前に集める
-    // （管理画面で旧プラグインを有効にするのは利用者の自由なので、インストーラーが入れないだけにする）
-    $supersededNames = [];
-    foreach ($pluginParams as $params) {
-        foreach (legacy_names($params['legacy_names'] ?? '') as $legacyName) {
-            $supersededNames[$legacyName] = true;
-        }
+foreach ($pluginEntries as $entry) {
+    $manifest = $entry['manifest'];
+    if (isset($supersededNames[$manifest->elementName()])) {
+        continue;
     }
-
-    foreach ($pluginParams as $tplfile => $params) {
-        if (isset($supersededNames[$params['name']])) {
-            continue;
-        }
-        $params['category'] = $params['category'] ?? 'plugin';
-        $compare = sessionv('is_upgradeable') ? compare_check($params) : '';
-        if ($compare === 'same') {
-            continue;
-        }
-        if (!empty($params['version'])) {
-            $params['description'] = add_version_strings($params);
-        }
-        $tplPlugins[] = [
-            'name'          => $params['name'],
-            'description'   => $params['description'],
-            'tpl_file_path' => $tplfile,
-            'properties'    => $params['properties'] ?? null,
-            'events'        => $params['events'] ?? null,
-            'guid'          => $params['guid'] ?? null,
-            'category'      => $params['modx_category'] ?? null,
-            'legacy_names'  => $params['legacy_names'] ?? null,
-            'user_disabled' => $compare === 'disabled',
-            'disabled'      => isset($params['disabled'])
-                ? $params['disabled']
-                : '0', 'installset' => get_installset($params)
-        ];
+    if ($isUpgrade && !$manifest->upgrade()) {
+        continue;
     }
+    $compare = $isUpgrade ? compare_check([
+        'name'         => $manifest->elementName(),
+        'category'     => 'plugin',
+        'version'      => element_display_version($entry),
+        'legacy_names' => implode(',', $manifest->legacyNames()),
+    ]) : '';
+    if ($compare === 'same') {
+        continue;
+    }
+    $tplPlugins[] = [
+        'name'          => $manifest->elementName(),
+        'description'   => element_description_with_version($entry),
+        'tpl_file_path' => $entry['tpl_file_path'],
+        'entry'         => $entry,
+        'properties'    => EvoElementProperties::toLegacyString($manifest->properties()) ?: null,
+        'events'        => implode(',', $manifest->events()),
+        'guid'          => $manifest->guid() ?: null,
+        'category'      => $manifest->category() ?: null,
+        'legacy_names'  => implode(',', $manifest->legacyNames()),
+        'user_disabled' => $compare === 'disabled',
+        'disabled'      => $entry['disabled'],
+        'installset'    => $manifest->installSet()
+    ];
 }
 
 // setup modules - array : name, description, type - 0:file or 1:content, file or content,properties, guid,enable_sharedparams
 $tplModules = [];
-$modulePath = MODX_BASE_PATH . 'assets/modules/';
-if (is_dir($modulePath) && is_readable($modulePath)) {
-    $files = collectTpls($modulePath);
-    foreach ($files as $tplfile) {
-        $params = parse_docblock($tplfile);
-        if (!is_array($params) || !$params) {
-            continue;
-        }
-        $params['category'] = $params['category'] ?? 'module';
-        if (sessionv('is_upgradeable') && compare_check($params) === 'same') {
-            continue;
-        }
-        if (!empty($params['version'])) {
-            $params['description'] = add_version_strings($params);
-        }
-        $tplModules[] = [
-            'name'          => $params['name'],
-            'description'   => $params['description'],
-            'tpl_file_path' => $tplfile,
-            'properties'    => $params['properties'] ?? null,
-            'guid'          => $params['guid'] ?? null,
-            'shareparams'   => (int)($params['shareparams'] ?? 0),
-            'category'      => $params['modx_category'] ?? null,
-            'installset'    => get_installset($params)
-        ];
+foreach (collect_elements('module') as $entry) {
+    $manifest = $entry['manifest'];
+    if ($isUpgrade && !$manifest->upgrade()) {
+        continue;
     }
-}
-
-function get_installset($params)
-{
-    if (array_key_exists('installset', $params)) {
-        return preg_split("/\s*,\s*/", $params['installset']);
+    if ($isUpgrade && compare_check([
+        'name'     => $manifest->elementName(),
+        'category' => 'module',
+        'version'  => element_display_version($entry),
+    ]) === 'same') {
+        continue;
     }
-    return [];
-}
-
-function add_version_strings($params)
-{
-    return sprintf(
-        '<strong>%s</strong> %s', $params['version'], $params['description']
-    );
+    $tplModules[] = [
+        'name'          => $manifest->elementName(),
+        'description'   => element_description_with_version($entry),
+        'tpl_file_path' => $entry['tpl_file_path'],
+        'entry'         => $entry,
+        'properties'    => EvoElementProperties::toLegacyString($manifest->properties()) ?: null,
+        'guid'          => $manifest->guid() ?: null,
+        'shareparams'   => (int)$manifest->sharedParams(),
+        'category'      => $manifest->category() ?: null,
+        'installset'    => $manifest->installSet()
+    ];
 }

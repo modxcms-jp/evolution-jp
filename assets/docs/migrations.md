@@ -112,7 +112,7 @@ return static function (EvoMigrationHelper $m) {
 - **配布から外したファイルは、一覧に足して消す**: 上書きで更新したサイトには、配布から外したファイルが残る。`EvoRetiredFiles::groups()` に、過去の版が配布していたファイルを足し、新しいマイグレーションから `removeRetiredFiles()` を呼ぶ。消すのは一覧のファイルと空になったフォルダーだけで、利用者が足したファイルは消さない（その場合フォルダーは残る）。フォルダーやファイルがシンボリックリンクなら触らない（`file-storage.md`）。一覧のファイルが残っていれば、設定の確認の画面（`config_check.inc.php`）が同じ一覧で知らせる。既に配った一覧の中身は変えない（例: `20261126_120000_remove_old_file_browser.php` の `mcpuk`）。
 - **ログは補助の `log()` で**: 値に秘密（パスワード、SMTP の設定など）や利用者のデータを入れない。
 - **失敗は `EvoMigrationException` で投げる**: ログは取らず投げるだけ。ランナーが ID を足して 1 回だけ記録し、そのマイグレーションを記録せずに止める。補助の `exec()` は、エラーがあれば例外を投げる。
-- **DB にある同梱物の入れ替えが要る版**: 同梱プラグインのコードなど、DB に入っている同梱物を入れ替える必要がある版は、その版のマイグレーションに入れ替えを書く。マイグレーションがあれば未適用として数えられ、アップデーターへ送られる。書き方は `install/processors/prc_insPlugins.inc.php` の作りに合わせる（同名の有効な行を無効にして控えとして残し、新しい行を入れる）。入れ替えの元は `assets/` の下の `.tpl` の docblock で、読み取りの関数 `parse_docblock()` は今は `install/functions.php` にある。初めて入れ替えのマイグレーションを書くときに、この関数を `manager/includes/` へ移し、インストーラとマイグレーションの両方から使う。`@version` を上げるだけの入れ替えは任意の更新で、この決まりの代わりにはならない（[同梱の要素の雛形](#同梱の要素の雛形)を見る）。
+- **DB にある同梱物の入れ替えが要る版**: 同梱プラグインのコードなど、DB に入っている同梱物を入れ替える必要がある版は、その版のマイグレーションに入れ替えを書く。マイグレーションがあれば未適用として数えられ、アップデーターへ送られる。書き方は `install/processors/prc_insPlugins.inc.php` の作りに合わせる（同名の有効な行を無効にして控えとして残し、新しい行を入れる）。入れ替えの元は各要素のディレクトリの `manifest.json` と本体のファイルで、`EvoElementManifest::fromFile()` で読む（`assets/docs/element-manifest.md`）。`version` を上げるだけの入れ替えは任意の更新で、この決まりの代わりにはならない（[同梱の要素の manifest.json](#同梱の要素の-manifestjson)を見る）。
 - **大きな表の `ALTER` は時間がかかる**: 列の型の変更や索引の追加は、行の多い表で時間がかかる。時間のかかる処理は、かかった秒数を `log()` に残す。
 
 SQL の値は、実行の直前に `db()->escape()` か `(int)` で安全化する（AGENTS.md の DB 操作の決まり）。補助の中で値を無害化しているのは `setting()` などの設定の読み書きで、それ以外の `exec()` に渡す SQL は呼ぶ側が安全化する。
@@ -147,18 +147,19 @@ SQL の値は、実行の直前に `db()->escape()` か `(int)` で安全化す�
 
 `settings_version`（システム設定）は、「システム設定を保存した版、またはアップデーターで上げた版」として残す。アップデートの判定には使わず、新規インストール後にまだ保存していない（`'0'` か空）サイトの初回に設定画面へ案内する判定にだけ使う。版の表示（メニュー・システム情報・バックアップの名前・`health:check`）はコードの版（`$modx_version`）を使う。アップデーター（`install/instprocessor.php`）は、アップグレードのときに `settings_version` をコードの版へ上げる。新規インストールは `'0'` のまま残す。
 
-## 同梱の要素の雛形
+## 同梱の要素の manifest.json
 
-同梱のスニペット・プラグイン・モジュールは、`assets/{snippets,plugins,modules}/` の `*.install_base.tpl`（雛形）から DB に入る。アップデーターは、雛形の `@version` が DB の description 先頭の版と同じなら、その要素を入れ直さない。違えば入れ直す（スニペット・モジュールは同名の行を上書きし、プラグインは有効な同名の行を無効にして控えとして残し、新しい行を入れる）。
+同梱のスニペット・プラグイン・モジュール・チャンク・テンプレート・TV は、`assets/<種類のディレクトリ>/<名前>/manifest.json`（`assets/snippets/ditto/manifest.json` など）と、その `file` の本体（`snippet.php`・`plugin.php`・`module.php`・`chunk.html`・`template.html`。TV は本体なし）から DB に入る。書き方は `element-manifest.md`。アップデーターは、manifest.json の `version` が DB の版と同じなら、その要素を入れ直さない。違えば入れ直す（スニペット・モジュールは同名の行を上書きし、プラグインは有効な同名の行を無効にして控えとして残し、新しい行を入れる）。
 
-- DB に入る雛形は、ファイルを読み込む 1 行（`return include MODX_BASE_PATH . 'assets/snippets/<名前>/snippet.<名前>.php';`）だけにし、処理はファイル側に置く。直しがファイルの置き換えで届き、DB の入れ直しを待たない（例: `assets/snippets/eform/`、`assets/snippets/weblogin/`）
-- `@version` は要素自身の版にする。雛形を変えたら要素の版を上げる（アップデーターに DB を作り直させる印にもなる）。処理をファイルに置いた要素は、ファイルだけの直しでは雛形を変えなくてよい。そのため雛形の版はファイルの版より古いことがある。要素の今の版はファイル側で分かる
-- アップデーターは文字列が同じかだけを見る。保守ブランチ（1.2 系など）で雛形を変えるときは、`main` と同じ文字列を使わない（同じだと、どちらかで入れ直しが起きない）。例: `main` の eForm が `1.4.5` なら、1.2 系で直した版に `1.4.5` を使わず、`main` が次に使う版（`1.4.6` など）とも重ならない版にする
-- 雛形を変えたのに `@version` が同じだと、`.github/scripts/element-version-lint.php`（CI の Element version lint）が、`release-*` タグのうち今の版以下で一番新しいものと比べて落とす
-- サイトで手を入れた要素を黙って上書きしないため、アップデーターで中身の違いを見ることはしない（見るのは `@version` だけ）
-- `@version` での入れ替えは、利用者が `/install/` を通したときにだけ起きる任意の更新で、未適用のマイグレーションが無ければアップデーターへ送られない。通さないサイトでは、古い DB のコードが動き続ける。そのため `snippet.*.php` などが読むファイルの入口（関数の名前と引数、前提にする変数）は保つ。保てない変更は、上の「DB にある同梱物の入れ替えが要る版」の決まりに従い、マイグレーションで入れ替える
-- テンプレート・TV・チャンクの雛形は、この検査の対象外（アップデートでの扱いが違う）。テンプレート・TV はアップデートでは入れ直さず（新規インストールだけ）、チャンクは版を見ずに、`@overwrite false` でなければアップデートのたびに上書きする（`install/setup.info.php`・`install/processors/prc_insTemplates.inc.php`・`prc_insChunks.inc.php`）
-- アップグレードで要素を入れ直すかどうかは、インストーラーのオプション画面のチェックでも決まる（既定はチェックあり。`install/actions/options.php`、`install/functions.php` の `shouldInstallElement()`）。チェックを外した要素は、上の「`@version` が違う」「上書きする」場合でも入れ直さない
+- 本体のファイルは、処理をファイルに置いてよい。スニペットなら `snippet.php` に `return include MODX_BASE_PATH . 'assets/snippets/<名前>/snippet.<名前>.php';` の 1 行だけを書き、処理は別のファイルに置く。直しがファイルの置き換えで届き、DB の入れ直しを待たない（例: `assets/snippets/eform/`、`assets/snippets/weblogin/`）
+- `version` は要素自身の版（SemVer）にする。本体のファイルか manifest.json（`version` と `properties` を除く）を変えたら上げる（アップデーターに DB を作り直させる印にもなる）。処理を別のファイルに置いた要素は、そのファイルだけの直しでは本体のファイルを変えなくてよい。そのため `version` はファイルの版より古いことがある。要素の今の版はファイル側で分かる。`properties`（プロパティの定義）は、実行時に manifest.json から読む段階（M3）からは、変えても入れ直しは要らない。それまでは DB の `properties` が定義を持つので、`properties` だけを変えても既存のサイトの DB には届かない
+- アップデーターは、DB の版（今は説明文の先頭の `<strong>版</strong>`）と `version` の文字列が同じかだけを見る。DB の版が旧い書き方（`2.1.4r2`・`1.3`）でも、`EvoElementManifest::normalizeVersion()` で直した版（`2.1.4+r2`・`1.3.0`）と同じなら同じとみなす。大小では比べない。保守ブランチ（1.2 系など）で manifest.json を変えるときは、`main` と同じ文字列を使わない（同じだと、どちらかで入れ直しが起きない）。例: `main` の eForm が `1.4.5` なら、1.2 系で直した版に `1.4.5` を使わず、`main` が次に使う版（`1.4.6` など）とも重ならない版にする
+- 本体のファイルや manifest.json を変えたのに `version` が同じだと、`.github/scripts/element-version-lint.php`（CI の Element version lint）が、`release-*` タグのうち今の版以下で一番新しいものと比べて落とす。タグに manifest.json が無い要素は、manifest.json が main に入った時点（マージコミット）の中身と比べ、まだコミットしていない要素だけ飛ばす
+- サイトで手を入れた要素を黙って上書きしないため、アップデーターで中身の違いを見ることはしない（見るのは `version` だけ）
+- `version` での入れ替えは、利用者が `/install/` を通したときにだけ起きる任意の更新で、未適用のマイグレーションが無ければアップデーターへ送られない。通さないサイトでは、古い DB のコードが動き続ける。そのため `snippet.*.php` などが読むファイルの入口（関数の名前と引数、前提にする変数）は保つ。保てない変更は、上の「DB にある同梱物の入れ替えが要る版」の決まりに従い、マイグレーションで入れ替える
+- テンプレート・TV・チャンクは、既定ではアップデートで入れ直さない（`upgrade` が `false`。新規インストールだけ入れる）。要素ごとに manifest.json の `upgrade` で変えられる。`upgrade: false` の要素は、アップデーターのオプション画面にも出さない。チャンクで `upgrade: true` のものは、今は版を見ずにアップデートのたびに上書きする（版で比べる形は、版の列を足す段階で入れる）。ただしテンプレート・TV は、M5 までは `upgrade: true` でもアップデートで入れ直さない（アップデーターが集めない）。
+- アップグレードで要素を入れ直すかどうかは、インストーラーのオプション画面のチェックでも決まる（既定はチェックあり。`install/actions/options.php`、`install/functions.php` の `shouldInstallElement()`）。チェックを外した要素は、上の「`version` が違う」「上書きする」場合でも入れ直さない
+- 外から入れた旧い雛形（`assets/<種類のディレクトリ>/` の `*.install_base.tpl`。先頭の DocBlock に定義を書いたもの）も、インストーラーは `EvoLegacyDocblock` で読んで入れる。同じ種類・同じ `elementName` の manifest.json があるとき、manifest.json のあるディレクトリにあるときは、雛形のほうを使わない。同梱の旧い雛形 13 件は配布から外したので、上書きで更新したサイトからは `manager/includes/migrations/20261207_160000_remove_element_install_base_files.php` が消す
 
 ## 利用者がアップデートするとき
 

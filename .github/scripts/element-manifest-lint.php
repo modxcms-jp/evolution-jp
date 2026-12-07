@@ -458,6 +458,40 @@ TPL;
     expect($violations, 'docblock-none', EvoLegacyDocblock::parseSource("<?php\nreturn 1;") === null);
     $chunk = EvoLegacyDocblock::parseSource("/**\n * Chunk\n *\n * dd\n *\n * @category chunk\n */");
     expect($violations, 'docblock-chunk-upgrade', $chunk['upgrade'] === true);
+
+    // プラグインの @disabled は manifest.json に項目が無く、notes の legacy_disabled で渡す（旧い雛形の経路で今どおり効く）
+    $notes = null;
+    $data = EvoLegacyDocblock::parseSource("/**\n * Off\n *\n * dd\n *\n * @internal @disabled 1\n * @internal @events OnA\n */", 'plugin', $notes);
+    expect($violations, 'docblock-disabled', is_array($data) && !isset($data['disabled']) && $notes === [
+        ['name' => 'Off', 'kind' => 'legacy_disabled', 'type' => null, 'value' => '1'],
+    ], json_encode([$data, $notes]));
+    $notes = null;
+    EvoLegacyDocblock::parseSource("/**\n * Off\n *\n * dd\n *\n * @internal @disabled 1\n */", 'snippet', $notes);
+    expect($violations, 'docblock-disabled-plugin-only', $notes === [], json_encode($notes));
+
+    // 旧形式から移したプロパティの名前は、名前の形に合わなくても捨てない（fromArray の第 3 引数）
+    $oddNames = "/**\n * Odd\n *\n * dd\n *\n * @internal @properties &1st=First;text;a &my param=Param;text;b &日本語=Name;text;c\n */";
+    $data = EvoLegacyDocblock::parseSource($oddNames, 'snippet');
+    expect($violations, 'docblock-odd-names-read', is_array($data) && array_keys($data['properties']) === ['1st', 'my param', '日本語'], json_encode($data));
+    expect($violations, 'docblock-odd-names-strict', failsAt($data, '/properties'));
+    try {
+        $manifest = EvoElementManifest::fromArray($data, '', true);
+        expect(
+            $violations,
+            'docblock-odd-names-legacy',
+            EvoElementProperties::toLegacyString($manifest->properties()) === '&1st=First;text;a &my param=Param;text;b &日本語=Name;text;c'
+        );
+    } catch (EvoElementManifestException $e) {
+        expect($violations, 'docblock-odd-names-legacy', false, $e->getMessage());
+    }
+
+    // 定義を旧形式の文字列に戻す（M3 で消すつなぎ）。読み直すと同じ定義になる
+    $legacy = '&a=A;text;x &b=B;int; &c=C;list;p,q;q &d=D;list-multi;u,v,w;u,w &e=E;textarea; &f=F%3DG;text;1%3D2%261';
+    $definitions = EvoElementProperties::definitionsFromLegacy($legacy);
+    $back = EvoElementProperties::toLegacyString($definitions);
+    expect($violations, 'to-legacy-string', $back === $legacy, $back);
+    expect($violations, 'to-legacy-roundtrip', EvoElementProperties::definitionsFromLegacy($back) === $definitions);
+    expect($violations, 'to-legacy-empty', EvoElementProperties::toLegacyString([]) === '');
 }
 
 $manifestFiles = [];

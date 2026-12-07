@@ -1,0 +1,19 @@
+{
+    "schemaVersion": 1,
+    "name": "modxcms-jp/weblogin",
+    "type": "snippet",
+    "elementName": "WebLogin",
+    "version": "1.3.0",
+    "description": "ウェブユーザーのログインフォームスニペット",
+    "category": "Login",
+    "file": "snippet.php",
+    "installSet": ["base"],
+    "license": "GPL",
+    "properties": {
+        "loginhomeid": {"label": "Login Home Id"},
+        "logouthomeid": {"label": "Logout Home Id"},
+        "logintext": {"label": "Login Button Text"},
+        "logouttext": {"label": "Logout Button Text"},
+        "tpl": {"label": "Template"}
+    }
+}

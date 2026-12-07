@@ -2,7 +2,7 @@
 
 要素（スニペット・プラグイン・モジュール・チャンク・テンプレート・TV）の名前・説明・版・プロパティの定義を書く JSON のファイル `manifest.json` の決まり。DB にはサイトごとの状態（設定値・有効か無効か・イベントの紐付け）だけを残し、定義は manifest.json から読む。経緯と段階（M1〜M5）は ExecPlan `.agent/plans/2026-12-07-element-manifest.md`（Issue #2075）。
 
-この文書は仕様と、読み込み・検証のクラスの決まり。インストーラー・実行時（DocumentParser）・管理画面が manifest.json を読む部分は、段階ごとに移している途中で、そのたびにこの文書へ足す。
+この文書は仕様と、読み込み・検証のクラスの決まり。同梱の要素の登録（インストーラー）は manifest.json を読む。実行時（DocumentParser）・管理画面が manifest.json を読む部分は、段階ごとに移している途中で、そのたびにこの文書へ足す。
 
 用語は `EvoElementTypes`（`manager/includes/element_types.class.inc.php`）のキーにそろえる。種類は `template`・`chunk`・`snippet`・`plugin`・`module`・`tmplvar`（インストーラーの `tv` は `tmplvar`）。
 
@@ -123,7 +123,7 @@
 
 ## 旧 DocBlock の読み取り
 
-外から入れる要素の旧い雛形（`*.install_base.tpl` の先頭の DocBlock）は、`EvoLegacyDocblock::parseFile()`・`parseSource()`（`manager/includes/element_legacy_docblock.class.inc.php`）が読む。読むだけで、DB にもファイルにも書かない。manifest.json と同じ形の配列を返し、`EvoElementManifest::fromArray()` に渡せば manifest.json から読んだ要素と同じに扱える。DocBlock が無ければ `null`。第 2 引数に種類（置き場所で決まるとき）を渡すと `@category` より優先する（`@category` の無い雛形でも、その種類のキー（`properties`・`events` など）を読む）。第 3 引数（参照渡し）に、読み替えたものを移行のログ用の `notes` として受け取れる（`fromLegacy()` の `notes` と同じ形）。
+外から入れる要素の旧い雛形（`*.install_base.tpl` の先頭の DocBlock）は、`EvoLegacyDocblock::parseFile()`・`parseSource()`（`manager/includes/element_legacy_docblock.class.inc.php`）が読む。読むだけで、DB にもファイルにも書かない。manifest.json と同じ形の配列を返し、`EvoElementManifest::fromArray()` に渡せば manifest.json から読んだ要素と同じに扱える。DocBlock が無ければ `null`。第 2 引数に種類（置き場所で決まるとき）を渡すと `@category` より優先する（`@category` の無い雛形でも、その種類のキー（`properties`・`events` など）を読む）。第 3 引数（参照渡し）に、読み替えたものを移行のログ用の `notes` として受け取れる（`fromLegacy()` の `notes` と同じ形）。返した配列を `EvoElementManifest::fromArray($data, '', true)` に渡すと（第 3 引数 `$fromLegacy`）、旧形式から移したプロパティの名前の形（`[A-Za-z_][A-Za-z0-9_.-]*`）を確かめない（`1st`・`my param`・`日本語` のような名前も捨てない）。manifest.json を書くときの名前の決まりは変わらない。
 
 読み方は `install/functions.php` の `parse_docblock()` と同じ（`/**` の次の `@` で始まらない行が名前、その次が説明、`@internal @タグ 値` は `@タグ 値`）。値の無いタグは無いものとして読む。
 
@@ -142,7 +142,7 @@
 | `@internal @overwrite false` | チャンクだけ `upgrade: false`。書かなければ `upgrade: true`（旧い雛形のチャンクは、書かなければアップデートで上書きする） |
 | TV の `@caption`・`@input_type`・`@input_options`・`@input_default`・`@output_widget`・`@output_widget_params`・`@template_assignments` | TV のキー |
 
-`@dependencies`・`@copyright`・`@type`・`@disabled`・`@lock_template`・`@lock_tv` は読まれているが使われていないので移さない。
+`@dependencies`・`@copyright`・`@type`・`@lock_template`・`@lock_tv` は読まれているが使われていないので移さない。プラグインの `@disabled` は manifest.json に項目が無く、旧い雛形の経路でだけ、読み替えの記録（`notes` の `legacy_disabled`。`value` が `@disabled` の値）としてインストーラーに渡り、そのとき入るプラグインの `disabled` になる（今どおり）。
 
 ## 版
 
@@ -150,7 +150,7 @@
 
 - 書き方は SemVer（`1.2.3`、`1.0.0-beta.1`、`2.1.4+r2`）
 - 旧い版の文字列は `EvoElementManifest::normalizeVersion()` で直す。`1.2` → `1.2.0`（足りない桁を 0 で埋める）、`2.1.4r2` → `2.1.4+r2`（`r` 以降をビルドの印にする）。直せない文字列（`beta`、`1.2.3.4`）は空文字で、新しい版を作らない（旧 DocBlock の読み取りは `version` を書かず、元の文字列を `notes` の `legacy_version`（`value`。`type` は null）に残す。`notes` の各項目は `name`・`kind`・`type`・`value` のキーを持つ）
-- アップデーターは、両方が空でなく文字列が同じなら同じ要素とみなし、それ以外は入れ直しの候補にする。大小では比べない。保守ブランチ（release/1.3.x）と main で版の大小が逆になっても入れ直しが起きるようにするため。保守ブランチで直すときは main と同じ文字列を使わない決まりは変わらない（`migrations.md` の「同梱の要素の雛形」）
+- アップデーターは、両方が空でなく文字列が同じなら同じ要素とみなし、それ以外は入れ直しの候補にする。大小では比べない。保守ブランチ（release/1.3.x）と main で版の大小が逆になっても入れ直しが起きるようにするため。保守ブランチで直すときは main と同じ文字列を使わない決まりは変わらない（`migrations.md` の「同梱の要素の manifest.json」）
 - 要素の版は manifest.json の `version` で、`schemaVersion`（この定義の仕様の版）とは別
 
 ## upgrade
@@ -162,7 +162,20 @@
 | スニペット・プラグイン・モジュール | `true`（版が違えば入れ直す） |
 | チャンク・テンプレート・TV | `false` |
 
-`upgrade: false` の要素は、アップデートでは一覧にも出さない。新規インストールでは入れる。
+`upgrade: false` の要素は、アップデートでは一覧にも出さない。新規インストールでは入れる。テンプレート・TV は M5 までは、`upgrade: true` でもアップデートで集めず、入れ直さない（`install/setup.info.php`。今と同じ動き）。
+
+## インストーラー
+
+アップデーター・新規インストールは、`install/setup.info.php` が `install/functions.php` の `collect_elements($種類)` で要素を集める。
+
+- `assets/<種類のディレクトリ>/*/manifest.json` を `EvoElementManifest::fromFile()` で読む。`type` が置き場所の種類と違うもの、読めないものは、その要素だけ一覧から外し、インストールのログ（`temp/logs/install/`）に場所とエラーを残す
+- 外から入れた旧い雛形（`*.install_base.tpl`）は `EvoLegacyDocblock::parseFile($path, $種類)` で読む。種類は置き場所から渡す（TV は `tmplvar`）。同じ種類・同じ `elementName` の manifest.json があるときと、manifest.json のあるディレクトリの雛形は使わない（上書きで上げたサイトには旧い雛形が残る）
+- アップデートでは、テンプレート・TV は集めない（M5 まで。`upgrade: true` でも入れ直さない）。ほかの種類は `upgrade` が偽の要素を一覧に出さない。スニペット・プラグイン・モジュールは `compare_check()` が `same` なら外す。DB の版は説明文の先頭の `<strong>版</strong>` から読み、旧い書き方（`2.1.4r2`）なら `normalizeVersion()` で直してから manifest.json の `version` と比べる。manifest.json の版が無い要素（旧い雛形の直せない版 `1.2b` など）は、`notes` の `legacy_version`（元の文字列）で比べる。どちらも無いときは入れ直しの候補にする
+- 本体のある種類（スニペット・プラグイン・モジュール・チャンク・テンプレート）で `file` の無い manifest.json は、空の本体で上書きしないよう、ログに残してその要素だけ外す
+- 旧い雛形の読み替え（`notes`）はインストールのログに残す
+- DB に入れる本体は `EvoElementManifest::body()`（先頭の `<?php` の行を外したもの）。旧い雛形は今までと同じ読み方（`element_body()`）
+- DB の `properties` 列は、版の列を足す段階（M3）までは旧形式の文字列のまま。定義は `EvoElementProperties::toLegacyString()` で旧形式にして入れる（型は `string` → `text`、`integer` → `int`。既定値が値の欄に入る）。M3 でこの変換を消す
+- 説明文の版は、manifest.json の `version`（旧い雛形で直せない版は元の文字列）を先頭に付ける。SemVer に直した版が入るので、同梱の要素の説明は `2.1.4r2` から `2.1.4+r2`、`1.3` から `1.3.0` のように書き換わる
 
 ## 検証とクラス
 

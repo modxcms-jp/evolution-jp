@@ -26,9 +26,8 @@ foreach ($tplTemplates as $i => $tplInfo) {
         continue;
     }
 
-    $content = file_get_contents($tplInfo['tpl_file_path']);
     $f = [
-        'content'     => preg_replace("@^.*?/\*\*.*?\*/\s+@s", '', $content, 1),
+        'content'     => element_body($tplInfo['entry']),
         'description' => $tplInfo['description'],
         'category'    => getCreateDbCategory($tplInfo['category']),
     ];

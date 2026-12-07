@@ -1,9 +1,5 @@
-//<?php
-/**
- * TopicPath
- *
- * カスタマイズの自由度が高いパン屑リスト
- *
+<?php
+/*
  * &showUnpublished=1（既定）: 非公開の文書を表示しているとき（view_unpublished 権限での確認時）は、
  *   非公開の文書もパン屑に含める。0 で常に非公開の文書を除外する
  *
@@ -22,14 +18,6 @@
  *
  * 書式（&tpl…）の中では [+url+]・[+title+]・[+desc+] と文書のフィールドのほか、
  * [+position+]（階層の位置。トップが 1。段を省略しても、&order=r でも変わらない）が使える
- *
- * @category	snippet
- * @version 	2.3.1
- * @license 	http://www.gnu.org/copyleft/gpl.html GNU Public License (GPL)
- * @internal	@properties &theme=Theme;list;simple,list,ol,bootstrap,bootstrap5,microdata,raw;simple
- * @internal	@modx_category Navigation
- * @internal    @installset base, sample
- * @author  	yamamoto https://kyms.jp
  */
 
 include_once MODX_BASE_PATH . 'assets/snippets/topicpath/topicpath.class.inc.php';

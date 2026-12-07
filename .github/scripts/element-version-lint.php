@@ -1,19 +1,22 @@
 <?php
 /**
- * 同梱の要素（snippet / plugin / module）の雛形で、@version の上げ忘れを検出する（Issue #1442）。
+ * 同梱の要素（snippet / plugin / module）の manifest.json で、version の上げ忘れを検出する（Issue #1442・#2075）。
  *
- * アップデーター（install/）は、雛形 *.install_base.tpl の @version が DB の description 先頭の版と
- * 同じなら、その要素を入れ直さない。雛形を変えたのに @version が同じだと、DB のコードが古いまま残る。
- * @version は要素自身の版で、雛形を変えたら上げる。決まりは assets/docs/migrations.md。
+ * アップデーター（install/）は、manifest.json の version が DB の版と同じなら、その要素を入れ直さない。
+ * 本体のファイルや manifest.json を変えたのに version が同じだと、DB のコードが古いまま残る。
+ * version は要素自身の版で、変えたら上げる。決まりは assets/docs/migrations.md の「同梱の要素の manifest.json」。
  *
  * 比べる相手: release-* のタグのうち、版（release- と末尾の J を除いたもの）が
  *   manager/includes/version.inc.php の $modx_version（末尾の J を除く）以下で、version_compare で一番新しいもの。
  *   main の祖先でなくてもよい。release-* が 1 つも読めなければ（git fetch --tags が要る）終了コード 2、
  *   タグはあるが今の版以下のものが無ければ、その旨を出して成功で終える。
- * 対象: install/functions.php の collectTpls() と同じ範囲
- *   （assets/{snippets,plugins,modules}/ の直下と 1 階層下にある *.install_base.tpl）。plugins の /mgr_custom/ は除く。
- *   タグに無い（新しい）ファイルは飛ばす。
- * 判定: タグの中身と今の中身が違うのに、@version の値が同じなら違反。
+ * 対象: assets/{snippets,plugins,modules}/<名前>/manifest.json と、その file の本体。
+ *   タグに manifest.json が無い要素は、その manifest.json を足した一番古いコミットの中身と比べる（タグより新しい要素の検査を、
+ *   次のリリースまで空けないため）。足したコミットも無い（まだコミットしていない）要素は飛ばす。
+ * 判定: タグの中身と今の中身が違うのに、version が同じなら違反。比べるのは本体のファイルと、
+ *   manifest.json の version と properties 以外の項目。properties（プロパティの定義）は実行時に
+ *   manifest.json から読む（M3 から）ので、変えても DB の入れ直しは要らない（設定値は DB に残る）。M2 までは DB の
+ *   properties が定義を持つので、properties だけを変えても既存のサイトの DB には届かない。
  *
  * 実行: php .github/scripts/element-version-lint.php [比べるタグ]
  * 違反がなければ "0 violations" と出して終了コード 0、あれば 1 で終わる（タグや版を読めないときは 2）。
@@ -82,31 +85,42 @@ function baseTag($root, $arg)
     return $best;
 }
 
-function targetFiles($root)
+function targetManifests($root)
 {
     $files = [];
     foreach (['snippets', 'plugins', 'modules'] as $dir) {
-        $base = $root . '/assets/' . $dir . '/';
-        $found = array_merge(
-            (array)glob($base . '*/*.install_base.tpl'),
-            (array)glob($base . '*.install_base.tpl')
-        );
-        foreach ($found as $f) {
-            $rel = substr($f, strlen($root) + 1);
-            if ($dir === 'plugins' && strpos($rel, '/mgr_custom/') !== false) {
-                continue;
-            }
-            $files[] = $rel;
+        foreach ((array)glob($root . '/assets/' . $dir . '/*/manifest.json') as $f) {
+            $files[] = substr($f, strlen($root) + 1);
         }
     }
     sort($files);
     return $files;
 }
 
-function docVersion($content)
+/** 比べるための形: version と properties を除き、キーの順を問わない（JSON を読めなければ null） */
+function comparableManifest($json)
 {
-    // install/functions.php の parse_docblock() と同じく、行の残り全体を trim する
-    return preg_match('/^\s+\*\s+(?:@internal\s+)?@version[ \t]+(.+)/m', $content, $m) ? trim($m[1]) : null;
+    $data = json_decode((string)$json, true);
+    if (!is_array($data)) {
+        return null;
+    }
+    unset($data['version'], $data['properties']);
+    $sort = static function (&$value) use (&$sort) {
+        if (is_array($value)) {
+            array_walk($value, $sort);
+            if ($value && array_keys($value) !== range(0, count($value) - 1)) {
+                ksort($value);
+            }
+        }
+    };
+    $sort($data);
+    return json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+}
+
+function manifestString($json, $key)
+{
+    $data = json_decode((string)$json, true);
+    return is_array($data) && isset($data[$key]) && is_string($data[$key]) ? $data[$key] : null;
 }
 
 $tag = baseTag($root, $argv[1] ?? null);
@@ -123,21 +137,42 @@ if ($code !== 0) {
 echo "比べるタグ: {$tag}\n";
 
 $violations = [];
-foreach (targetFiles($root) as $rel) {
-    [$code, $old] = git($root, ['show', $tag . ':' . $rel]);
+foreach (targetManifests($root) as $rel) {
+    $ref = $tag;
+    [$code, $oldManifest] = git($root, ['show', $ref . ':' . $rel]);
     if ($code !== 0) {
-        continue; // タグに無い（新しい）ファイル
+        // タグに無い要素は、manifest.json が main に入った時点（マージコミット）の中身と比べる
+        [$code, $added] = git($root, ['log', '--first-parent', '-m', '--diff-filter=A', '--format=%H', '--', $rel]);
+        $commits = array_filter(explode("\n", $added));
+        if ($code !== 0 || !$commits) {
+            continue; // まだコミットしていない要素
+        }
+        $ref = end($commits);
+        [$code, $oldManifest] = git($root, ['show', $ref . ':' . $rel]);
+        if ($code !== 0) {
+            continue;
+        }
     }
-    if ($old === file_get_contents($root . '/' . $rel)) {
+    $newManifest = file_get_contents($root . '/' . $rel);
+
+    $changed = comparableManifest($oldManifest) !== comparableManifest($newManifest);
+    $dir = dirname($rel);
+    $newFile = manifestString($newManifest, 'file');
+    if (!$changed && $newFile !== null) {
+        [$code, $oldBody] = git($root, ['show', $ref . ':' . $dir . '/' . $newFile]);
+        $changed = $code !== 0 || $oldBody !== @file_get_contents($root . '/' . $dir . '/' . $newFile);
+    }
+    if (!$changed) {
         continue;
     }
-    $oldVer = docVersion($old);
-    if ($oldVer !== null && $oldVer === docVersion(file_get_contents($root . '/' . $rel))) {
+    $oldVer = manifestString($oldManifest, 'version');
+    if ($oldVer !== null && $oldVer === manifestString($newManifest, 'version')) {
+        $base = $ref === $tag ? $tag : substr($ref, 0, 9);
         $violations[] = sprintf(
-            '%s  @version %s が %s から変わっていません。雛形を変えたので、@version（要素の版）を上げてください',
+            '%s  version %s が %s から変わっていません。本体か manifest.json を変えたので、version（要素の版）を上げてください',
             $rel,
             $oldVer,
-            $tag
+            $base
         );
     }
 }

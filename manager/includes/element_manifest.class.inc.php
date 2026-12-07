@@ -124,11 +124,14 @@ final class EvoElementManifest
     }
 
     /**
-     * 配列から作る。$relativePath は fromFile と同じ形。空ならファイルに結び付かない要素になる
+     * 配列から作る。$relativePath は fromFile と同じ形。空ならファイルに結び付かない要素になる。
+     *
+     * $fromLegacy は、EvoLegacyDocblock が旧 DocBlock から読んだ配列を渡すときに真にする。旧形式から移したプロパティの名前は、
+     * 名前の形（[A-Za-z_][A-Za-z0-9_.-]*）に合わなくても捨てないため、名前の形だけを確かめない
      *
      * @throws EvoElementManifestException
      */
-    public static function fromArray(array $data, string $relativePath = ''): self
+    public static function fromArray(array $data, string $relativePath = '', bool $fromLegacy = false): self
     {
         if ($relativePath !== '' && !self::isValidPath($relativePath)) {
             throw new EvoElementManifestException(
@@ -136,7 +139,7 @@ final class EvoElementManifest
                 $relativePath
             );
         }
-        return self::build($data, $data, $relativePath, null);
+        return self::build($data, $data, $relativePath, null, $fromLegacy);
     }
 
     /**
@@ -425,9 +428,13 @@ final class EvoElementManifest
      * @param object|array $forSchema 検証に渡すもの（{} と [] を区別できるように、ファイルからは stdClass で読む）
      * @throws EvoElementManifestException
      */
-    private static function build($forSchema, array $data, string $relativePath, ?string $directory): self
+    private static function build($forSchema, array $data, string $relativePath, ?string $directory, bool $fromLegacy = false): self
     {
-        $errors = EvoJsonSchemaLite::validate($forSchema, self::schema());
+        $schema = self::schema();
+        if ($fromLegacy) {
+            unset($schema['properties']['properties']['propertyNames']);
+        }
+        $errors = EvoJsonSchemaLite::validate($forSchema, $schema);
         if (!$errors) {
             $errors = self::checkRules($data, $directory);
         }

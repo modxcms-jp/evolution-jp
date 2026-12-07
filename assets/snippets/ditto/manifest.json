@@ -1,0 +1,12 @@
+{
+    "schemaVersion": 1,
+    "name": "modxcms-jp/ditto",
+    "type": "snippet",
+    "elementName": "Ditto",
+    "version": "2.1.4+r2",
+    "description": "リソースの一覧を出力。ブログ・索引・目録・新着情報一覧・履歴一覧など",
+    "category": "Content",
+    "file": "snippet.php",
+    "installSet": ["base", "sample"],
+    "license": "GPL"
+}
