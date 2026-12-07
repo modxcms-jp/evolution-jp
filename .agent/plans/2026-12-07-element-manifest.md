@@ -30,7 +30,7 @@
 ## Progress
 
 - [x] (2026-12-07) ExecPlan を作る（このファイル）
-- [ ] M1: manifest.json の仕様（JSON Schema と文書）、検証のクラス、読み込みのクラス、旧 DocBlock の読み取り、プロパティの値のモデル、CI の検査
+- [x] (2026-12-07) M1: manifest.json の仕様（JSON Schema と文書）、検証のクラス、読み込みのクラス、旧 DocBlock の読み取り、プロパティの値のモデル、CI の検査。今の処理からは呼ばない。同梱 13 件の旧 DocBlock は `parse_docblock()` と、プロパティは `parseProperties()` と、20,000 件の組み合わせで結果が一致した
 - [ ] M2: 同梱の 13 件を manifest.json と本体のファイルへ分け、インストーラーが manifest.json を読む。版の検査（CI）を新しい形にする。古い `*.install_base.tpl` を消すマイグレーション
 - [ ] M3: DB に `manifest_path`・`version` の列を足し、`properties` を JSON へ移すマイグレーション。実行時（DocumentParser・キャッシュ・モジュールの実行）とインストーラーの書き込みを新しい形にする
 - [ ] M4: 管理画面（プロパティの表示・編集・保存、manifest.json の生成、異常時の警告、プラグインの貼り付け、版の表示）
@@ -64,6 +64,15 @@
 21. 要素の名前は `varchar(50)` で、日本語も入る（同梱の TV の名前は「キーワード」）。そのままディレクトリ名にはできないことがある。
 22. インストーラーは TV を `tv` と呼び、`EvoElementTypes` は `tmplvar` と呼ぶ。
 23. PHP の `json_encode()` は空の配列を `[]` にする。値の入れ物は `(object)` にしてから書かないと、`{}` と `[]` が混ざる。
+
+M1 の実装（2026-12-07）で分かったこと:
+
+24. u フラグの無い PCRE では `\R` が 0x85 のバイトにも合い、UTF-8 の日本語（「歴」など）の途中で行が切れる。DocBlock の読み取りで Ditto と DocManager の説明が欠けて見つかった。`\r\n|\r|\n` と書く。M2 以降も `preg_split` に `\R` を使わない。
+25. Surprises の 4 の「`menu` の選択は 4 番目の欄に書く」は、選んだその回だけ成り立つ。編集画面を開いたとき `element-properties.js`（187-188）は 4 番目の欄を `list`・`list-multi` だけ覚え、保存で textarea を書き直すので、選び直さずに保存すると `menu` の 4 番目の欄は消える。4 番目の欄の無い `menu` が多いはず。そのとき画面は先頭の選択肢を選んだように見える。
+26. 今の画面は選択肢を trim せずに分けるので、選択肢を `light, dark` と書いた `list` で 2 番目を選ぶと、値は ` dark`（先頭に空白）で保存され、そのまま渡っている。
+27. 旧 DocBlock の型は `@category` ではなく置き場所で決まる（`install/setup.info.php` 84-93）。チャンク・テンプレート・TV は `@category` を書かない。
+28. 管理画面の JS のグローバル `EvoElementProperties`（`manager/media/script/element-properties.js`）と、PHP のクラス `EvoElementProperties` は別物。M4 で JS を置き換えるときに名前を見直す。
+29. 名前と説明の行の判定（`parse_docblock()` の `[^@].+`）は 1 文字だけの行を読めない。`EvoLegacyDocblock` も同じ癖を保っている。
 
 ## Decision Log
 
@@ -136,6 +145,18 @@
 - 未決 3: 説明文の先頭の版（`<strong>1.5.7</strong> 管理画面へのアクセス不要…`）を版の列へ移すと、編集画面の「説明」欄から版が消える。一覧（要素の管理・モジュールの管理）では、版の列の値を説明の前に今と同じ見た目で出す。対象は同梱に限らず、この書き方の行すべて（外部の雛形やプラグインの貼り付けで入ったものも同じ書き方）。
   - (a) 推奨: 移す（D1）。版が 1 か所になり、説明の書き換えで版の比べ方が狂わなくなる。
   - (b) 説明文はそのまま残し、版の列にも写す。見た目は変わらないが、版が 2 か所になり、説明を直すとずれる。
+
+- 2026-12-07 / Claude / M1 の実装で決めたこと（自己レビューの指摘を受けたものを含む）:
+  - D7 の読めるキーワードに `$schema`・`$comment` を足す（メモとして読み飛ばす）。`type` は配列でも書ける。SemVer の正規表現とプロパティの型の一覧はスキーマから取り、コードに写さない。`pattern` は `~uD` で読む（末尾の改行を通さない）。
+  - `EvoElementManifest::fromFile()`・`EvoElementProperties::runtimeValues()` に、テストのための基準のパスの引数を足す。`propertyErrors()`・`normalizeProperty()` は公開し、DB の `definitions` も同じ決まりで確かめる。
+  - `manifest_path` は区切りごとに空・`.`・`..` を断る（`//` と `./` も不可）。
+  - `EvoLegacyDocblock::parseFile()`・`parseSource()` は種類を引数で受け、`@category` より優先する（Surprises の 27）。知らない種類は例外にする。M2 のインストーラーは置き場所から種類を渡す（`tv` ではなく `tmplvar`）。
+  - 旧形式の定義が D4 の決まりに合わないときは `string` に読み替え、渡る値は変えない: 整数として往復できない `int`（`+5`・`007`・`abc`）は `int_not_integer`、選択肢に無い値の `list` 系は `value_not_in_options` を `notes` に残す。`list` の値は trim せずに比べる（Surprises の 26 の ` dark` は `string` になり、今と同じく ` dark` が渡る）。代わりに M4 の表では、その項目はドロップダウンでなくテキスト欄になる。
+  - 4 番目の欄の無い `menu` は、画面が見せている先頭の選択肢を値にする（Surprises の 25。未決 2 の「管理画面で選んだ値」をこの場合に当てたもの。M3 のマイグレーションのログに `menu_value` で残る）。互換に関わるので、M1 の PR で本人に確かめる。
+  - 直せない版（`1.2b`・`1.0 RC`・`1.2.3.4` など）は `version` に書かず、`notes` に `legacy_version` として元の文字列を残す。M2・M3 の扱い: アップデーターの比べ方（D1）は、manifest の版が無いとき `notes` の元の文字列で比べる（毎回入れ直しの候補にしない）。M3 の版の移し替えでは、直せない版も元の文字列のまま `version` の列へ移す（列は SemVer に限らない）。
+  - 名前が D4 の形に合わない旧形式のプロパティ（`1st`・`my param`・`日本語`）は、M1 では `propertyErrors()` で落ちる。D4 の「捨てない」を守るため、M2 で旧 DocBlock の経路の定義の名前の検査をゆるめるか、`values` にだけ残すかを決める。
+  - `EvoElementProperties::toLegacyString()` は M2 で足す（M3 で消すつなぎのため）。`EvoElementTypes` の `body_file` は読む所ができる段階で足す。
+  - 管理画面の `valuesFromForm()` で `list-multi` と `integer` を空にする扱いは M4 で決める。
 
 計画の分け方（提案）: 1 つの ExecPlan で、1 マイルストーン = 1 PR にする（5 本）。M1 → M2 → M3 の順に積み、M4 と M5 は M3 のあとならどちらが先でもよい（並べて進めてもよい）。M4 が大きくなりそうなら、M4a（プロパティの表示・編集・保存・版の表示）と M4b（生成・警告・貼り付け）に分ける。どれも 1.4 のリリースの前にそろえる（途中の main は、各 PR が単独で壊れない形にする。M3 の「管理画面の一時の扱い」を参照）。
 
