@@ -123,7 +123,9 @@
 - D18 PR #2116（#1743。要素の `locked` 列を消す）を先に取り込んでから M2・M3 に入る。manifest.json にロックの項目は作らない。
 - D19 `assets/elements/` の生成の処理の権限は、その種類の要素の保存と同じ（`manager()->canSaveElement($type, 'edit')`）。新しいアクションの番号は `manager/index.php` の switch と CSRF の一覧（`manager/includes/csrf_token.php` の `csrfProtectedActions()`）に足す。ManagerAPI の `ROUTE_OPERATIONS`（入口の権限の表）は別の作業（#1357）が直している最中なので、その取り込みのあとに足す（表に無い入口は通るので、処理の中で必ず `canSaveElement()` を確かめる）。
 
-未決（本人の判断が要るもの。推奨を先に書く）:
+- 2026-12-07 / 本人 / 決定: 下の未決 1〜3 は、どれも (a)。管理画面ではプロパティの定義を書かず、manifest.json に書く（未決 1）。`menu`・`list-multi` の値は、移すときに管理画面で選んだ値に直し、直した要素の名前をログに残す（未決 2）。説明文の先頭の版は版の列へ移す（未決 3）。
+
+決めたときの選択肢（本人が (a) を選んだ）:
 
 - 未決 1: 管理画面でプロパティの定義を書けなくなる。今はスニペット・プラグイン・モジュールの編集画面に「プロパティ」の欄（`&limit=表示件数;int;10` を書く textarea）があり、自分で作ったスニペットに定義を足せる。Issue は「定義そのものは管理画面から編集不可」としている。
   - (a) 推奨: Issue どおり。欄をなくし、値の表だけにする。自作のスニペット MyList に `&limit` を足したいときは、「manifest.json を生成する」で `assets/elements/snippet/MyList/manifest.json` を作り、そのファイル（FTP かファイルブラウザ）に定義を書く。定義の正本が 1 か所になり、この計画の範囲に収まる。
