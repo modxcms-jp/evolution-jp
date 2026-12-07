@@ -519,6 +519,32 @@ function selfCheckProperties(array &$violations): void
     expect($violations, 'added-value', $form['values'] === ['cur' => 'v', 'dateFormat' => "a\nb"], json_encode($form));
     expect($violations, 'property-name-rule', EvoElementManifest::isPropertyName('a.b-c_1') && !EvoElementManifest::isPropertyName('1a')
         && !EvoElementManifest::isPropertyName(str_repeat('a', 65)) && !EvoElementManifest::isPropertyName("a\n"));
+    // placeholder: string・textarea・integer だけに置け、default とは一緒に置けない。DB の定義にも通る
+    foreach (['string', 'textarea', 'integer'] as $t) {
+        expect($violations, "placeholder-ok-{$t}", EvoElementManifest::propertyErrors(['label' => 'P', 'type' => $t, 'placeholder' => '今のリソース']) === []);
+    }
+    foreach (['list', 'list-multi'] as $t) {
+        $errors = EvoElementManifest::propertyErrors(['label' => 'P', 'type' => $t, 'options' => ['a'], 'placeholder' => 'x'], '/p');
+        expect($violations, "placeholder-bad-{$t}", array_column($errors, 'path') === ['/p/placeholder'], json_encode($errors));
+    }
+    $errors = EvoElementManifest::propertyErrors(['label' => 'P', 'default' => 'x', 'placeholder' => 'y'], '/p');
+    expect($violations, 'placeholder-with-default', array_column($errors, 'path') === ['/p/placeholder'], json_encode($errors));
+    expect($violations, 'placeholder-empty', EvoElementManifest::propertyErrors(['label' => 'P', 'placeholder' => '']) !== []);
+    $normal = EvoElementManifest::normalizeProperty(['label' => 'P', 'placeholder' => 'ph']);
+    expect($violations, 'placeholder-normalized', ($normal['placeholder'] ?? null) === 'ph');
+    $stored = EvoElementProperties::encode([], ['p' => $normal]);
+    $decoded = EvoElementProperties::decode($stored);
+    expect($violations, 'placeholder-in-definitions', ($decoded['definitions']['p']['placeholder'] ?? null) === 'ph', $stored);
+    expect($violations, 'placeholder-not-effective', EvoElementProperties::effective(['p' => $normal], []) === []);
+    // 画面: 既定値の無い欄は placeholder を出し、無ければ「未設定」。触らずに送る値は空で、設定値にならない
+    $control = new ReflectionMethod('EvoElementPropertiesForm', 'control');
+    $control->setAccessible(true);
+    $html = $control->invoke(null, 'p', $normal, null, null, 'prop-value-1', false);
+    expect($violations, 'placeholder-rendered', strpos($html, 'placeholder="ph"') !== false && strpos($html, 'value=""') !== false, $html);
+    $html = $control->invoke(null, 'p', ['label' => 'P'], null, null, 'prop-value-1', false);
+    expect($violations, 'placeholder-fallback', strpos($html, 'placeholder="element_prop_unset"') !== false, $html);
+    $form = EvoElementProperties::valuesFromForm(['p' => $normal], [], ['p' => ''], []);
+    expect($violations, 'placeholder-untouched-save', $form['values'] === [] && $form['errors'] === [], json_encode($form));
     // 「消す」と同じ名前の「足す」は重なりとして断る
     $form = EvoElementProperties::valuesFromForm(
         [],

@@ -96,6 +96,7 @@
                     "uniqueItems": true
                 },
                 "default": {"type": ["string", "integer", "array"], "items": {"type": "string"}},
+                "placeholder": {"type": "string", "minLength": 1, "maxLength": 200},
                 "required": {"type": "boolean"}
             }
         }

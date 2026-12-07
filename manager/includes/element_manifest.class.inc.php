@@ -225,7 +225,7 @@ final class EvoElementManifest
     /**
      * プロパティの定義を、省いた項目を補った形にする。default は書かれているときだけ入れる
      *
-     * @return array{label: string, description: string, type: string, options: array, required: bool, default?: mixed}
+     * @return array{label: string, description: string, type: string, options: array, required: bool, default?: mixed, placeholder?: string}
      */
     public static function normalizeProperty(array $definition): array
     {
@@ -239,6 +239,10 @@ final class EvoElementManifest
         ];
         if (array_key_exists('default', $definition)) {
             $out['default'] = $definition['default'];
+        }
+        if (isset($definition['placeholder']) && is_string($definition['placeholder']) && $definition['placeholder'] !== ''
+            && !in_array($type, self::LIST_TYPES, true) && !array_key_exists('default', $definition)) {
+            $out['placeholder'] = $definition['placeholder'];
         }
         return $out;
     }
@@ -556,6 +560,14 @@ final class EvoElementManifest
             }
         } elseif ($options !== null) {
             $errors[] = ['path' => "{$path}/options", 'message' => "type {$type} には options を置けません"];
+        }
+
+        if (array_key_exists('placeholder', $definition)) {
+            if (in_array($type, self::LIST_TYPES, true)) {
+                $errors[] = ['path' => "{$path}/placeholder", 'message' => "type {$type} には placeholder を置けません"];
+            } elseif (array_key_exists('default', $definition)) {
+                $errors[] = ['path' => "{$path}/placeholder", 'message' => 'default があるときは placeholder を置けません（placeholder は既定値を書けない引数のため）'];
+            }
         }
 
         if (array_key_exists('default', $definition)) {

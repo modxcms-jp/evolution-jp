@@ -310,7 +310,10 @@ final class EvoElementPropertiesForm
         $field = 'prop_value[' . hsc($name) . ']';
         $text = is_array($current) ? implode(',', $current) : (string) ($current ?? '');
         // 既定値が無い欄を空にしておくと、何も渡さない（未設定）ことが分かるように「未設定」と薄く出す
-        $placeholder = $default === null ? ' placeholder="' . hsc(lang('element_prop_unset')) . '"' : '';
+        // 定義に placeholder があれば、それを出す（何が使われるかを示す。実行時には渡さない）
+        $placeholder = $default === null
+            ? ' placeholder="' . hsc((string) ($definition['placeholder'] ?? '') !== '' ? $definition['placeholder'] : lang('element_prop_unset')) . '"'
+            : '';
         // string は 1 行の入力欄。値か既定値に改行があるときだけ、改行が壊れないように textarea にする
         if ($type === 'string' && (strpos($text, "\n") !== false || strpos((string) (is_array($default) ? '' : $default), "\n") !== false)) {
             $type = 'textarea';

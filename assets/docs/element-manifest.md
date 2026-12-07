@@ -80,10 +80,12 @@
 | `type` | `string`（省くとこれ）・`textarea`・`integer`・`list`（1 つ選ぶ）・`list-multi`（いくつか選ぶ） |
 | `options` | 選択肢の文字列の配列。`list`・`list-multi` には必須、ほかには置けない |
 | `default` | 既定値。`string`・`textarea` は文字列、`integer` は整数、`list` は `options` のどれか、`list-multi` は `options` から選んだ文字列の配列 |
+| `placeholder` | 管理画面の空の入力欄に薄く出す文字列。表示だけで、実行時には何も渡さない。`string`・`textarea`・`integer` だけに置け、`list`・`list-multi` と、`default` があるプロパティには置けない（誤り）。DB の `definitions` にも同じ項目を書ける |
 | `required` | 管理画面で印を出すだけ。実行時は見ない |
 
 - 名前は `[A-Za-z_][A-Za-z0-9_.-]*`
 - `default` を書かないプロパティは、未設定のとき実行時に渡さない（スニペットの中の `isset($tpl)` が偽になる）
+- 既定値を書けない引数（値がページや言語で変わるもの。例: Ditto の `parents` は今のリソース、`dateFormat` は言語ごとの書式）には、`default` の代わりに `placeholder` で、空のときに何が使われるかを書く（「今のリソース」など）。`default` を書くと実行時に値が渡って挙動が変わるため、書けない引数だけに使う。欄は空のままで、触らずに保存しても値は入らない。`placeholder` が無い既定値の無い欄は、「未設定」と出る
 - 真偽の型は無い。2 択は `list` の `true,false` で書く
 - 多言語のラベルは今は無い
 
