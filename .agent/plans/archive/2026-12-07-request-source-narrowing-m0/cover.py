@@ -1,6 +1,6 @@
 import re, json, collections, os
 HERE = os.path.dirname(os.path.abspath(__file__))
-inv = open(os.path.join(HERE, '..', '2026-11-10-request-source-narrowing-inventory.md'), encoding='utf8').read()
+inv = open(os.path.join(HERE, '..', '2026-12-07-request-source-narrowing-inventory.md'), encoding='utf8').read()
 ids = re.findall(r'^\| (M\d-\d\d) \|', inv, re.M)
 sc = json.load(open(os.path.join(HERE, '1070-scenarios.json'), encoding='utf8'))
 cov = collections.defaultdict(list)

@@ -26,6 +26,7 @@ Issue: #1070
   - (2026-12-06) 判定表の M7-01〜21 のとおり（get 7・post 2・any 15。`anyv()` のままの 3 行はコードを変えない）。同じ環境で M6 の head（823866153）を流して比べ、全 149 本の V1 は差 0、V3 も差 0。V2 で変わった 5 本（Ditto の `jsonp`、mm_inherit の `parent`、QuickManager のログアウトと保存、WebLogin の有効化）は V0 と一致した。`m5-login-noremember` の V0 で `db_hash` が 1 回だけ違ったが、流し直して 2 回とも修正前と同じ（揺れ）。WebLogin の `id`（M7-19・20）は、V2 で `id` を本文へ移すと文書の特定ごと変わるので、読む場所の差（`active_users` の id の列だけ）はシナリオで見分けられない。自己レビューは高・中なし。低 3 つ（M7-06 の送り手の記述、M7-07 が公開側でも通ること、M7-10 の行番号）は判定表と下の記述を直した
 - [x] (2026-12-07) M8: `request_*var()` を消し、文書・lint を仕上げ、PHP 7.4 を含めて横断で確かめる
   - (2026-12-07) `helpers.php` から 7 つを消し、security-lint の一覧から `request_*` を消した。`request-input.md` の経過の記述を消し、`deprecations.md` の 1.4 の節に置き換え先・ログでの見え方・M2〜M7 で狭めた読み方の一覧の置き場所（各段階の PR）を書いた（配布した版は release-1.2.0J・1.3.0J のタグで確かめた）。`request_[a-z]+var(` は manager・assets・install・.github で 0 件、`anyv(`・`any_*var(` の呼び出しは判定表の any の 101 か所と一致（ほかに `document.parser.class.inc.php` のコメント 2 行）。横断の検証は、着手前の f6499c503 と全段階を積んだ HEAD を PHP 8.4 と 7.4（php:7.4-apache）の同じ環境で全 149 本・537 要求流して比べた。不具合 0。V1 の差は #1070 と別に main に入った修正（日付欄の `data-clear-date`・datepicker の URL・TinyMCE7 の `modx_keep_untouched` と文言）だけで、それを打ち消すと差 0。V2 の違い 70 行は M2〜M7 の計画どおりの変化の和（M2 は `m2-entry-id-*` の 2 本を足して取り直した分で 9 行）。smoke 6/6、security-lint 0 violations（7.4・8.4）。自己レビューは高・中なし、低 3 つ（`deprecations.md` の止まり方の書き方・1.2 系の読み方・狭めた読み方の一覧）は直した
+- [x] (2026-12-07) 完了処理: archive へ移した
 
 ## Surprises & Discoveries
 
@@ -92,7 +93,7 @@ Issue: #1070
   理由: 受け取り元はすでに 1 つ（両方）にそろっていて、食い違いは起きない。組み替えは関数の引数を変える広い変更になり、この Issue の目的（受け取り元を絞る）から外れる。
 - 2026-11-10 / Claude（planner）: 公開側の値は、`get_` に絞るのはよいが、`post_` に絞るのは、無害化が外れても困らないこと（出力やタグの解析に使わない、int や選択肢として読む）を判定表に書けたものだけにする。書けないものは K4 として `any_` に残す。
   理由: 公開側の `$_POST` は `sanitize_gpc` で無害化されない（Surprises）。受け取り元を絞る作業で、無害化の有無まで変えない。
-- 2026-11-10 / Claude（planner）: M0 で全呼び出しの判定表を作る。置き場所は `.agent/plans/2026-11-10-request-source-narrowing-inventory.md`（この ExecPlan と同じ所。完了したら一緒に archive へ移す）。1 行は「ファイル・キー・今の書き方」の組（同じファイルの同じキーの呼び出しはまとめ、行番号を並べる）。
+- 2026-11-10 / Claude（planner）: M0 で全呼び出しの判定表を作る。置き場所は `.agent/plans/archive/2026-12-07-request-source-narrowing-inventory.md`（この ExecPlan と同じ所。完了したら一緒に archive へ移す）。1 行は「ファイル・キー・今の書き方」の組（同じファイルの同じキーの呼び出しはまとめ、行番号を並べる）。
   理由: Issue の完了条件「残したものは理由を PR に書く」の根拠を 1 か所に置き、各段階の PR はその表の該当の行を写す。ジョブの一時領域は消えることがあり、レビューする人からも見えない。
   代わりの案: ExecPlan の中に表を置く案は、表が 100 行を超え ExecPlan が読みにくくなるので採らない。（置き場所はメインの判断で変えてよい）
 - 2026-11-10 / Claude（planner）: マイルストーンは、#1059 と同じくディレクトリで分ける（M2〜M7）。M2 を最初にするのは、振り分けの `a` と共通の処理の判断が、後の画面の段階の前提になるため。1 つのマイルストーンを 1 つの PR にし、後の段階は前の段階のブランチの上に積む（#1059 と、夜間は未レビューのマージができない運用に合わせる）。
@@ -105,7 +106,7 @@ Issue: #1070
   planner の推奨と理由: 操作ごとに、今の JS（`manager/media/browser/evo/js/api.js`）が送る場所に合わせる（読む操作の `apiUrl()` はクエリなので get、書く操作の `postForm()` は本文なので post）。`scope`・`action`・`type` は K5 で any に残す。今の画面からの操作（V1）は変わらない。ファイルブラウザの API は本体の画面専用で、外部から呼ぶ作りではない。
   代わりの案: API の作りとして、`folder` も K5 で any に残す。書く操作にクエリで `folder` を送っても今までどおり動くが、「この値はどこから来るか」がコードから読めないまま残る。
 - 2026-11-10 / Claude（メイン）: 着手は 1.3 のリリース後にする（ユーザーさんの判断）。全体で 30〜40 時間ほどの見込みで、M8 で古い名前を消すのは外部の拡張に関わる変更なので、1.4 に向けて入れるほうがリリースノートで案内しやすい。調べた範囲では、GET のまま状態を変える操作や cookie が混ざる問題は無く、急ぐ理由が薄い。この計画は着手まで `.agent/plans/` に置いておき、着手時に main の変化（呼び出しの数・行番号）を確かめ直してから M0 に入る。
-- 2026-11-10 / Claude（メイン）: 判定表は、planner の案どおり別ファイル（`.agent/plans/2026-11-10-request-source-narrowing-inventory.md`）に置く。段階ごとのブランチ名も Artifacts の案どおり。
+- 2026-11-10 / Claude（メイン）: 判定表は、planner の案どおり別ファイル（`.agent/plans/archive/2026-12-07-request-source-narrowing-inventory.md`）に置く。段階ごとのブランチ名も Artifacts の案どおり。
 - 2026-12-06 / Claude（planner）: 判定表を正にする。Context の「見込み」の表は計画時の記録として残し、食い違う行は判定表に従う。見込みから変わったのは次の 4 つ（根拠は Surprises の着手時の項と、判定表の「送り手」）。
   - エレメントの編集画面の `id`（`openElementForm()`。判定表の M2-13）: get → any（K2）。チャンクの画面が、エディターの切り替えで `id` を本文で送る。
   - 移動の画面の `batch`（M3-11）: post → any（K2）。断ったあとの戻りがクエリで戻す。
@@ -167,7 +168,7 @@ Issue: #1070
 | M7 | `assets/plugins/`（5）・`assets/snippets/`（7）・`install/`（1） | 13 | 24 |
 | 計 | | 66 | 215 |
 
-計画時（2026-11-10）に送り手を調べた範囲での見込み（「要確認」は送り手を全部は見ていないもの）。M0 で全行を確かめて判定表（`.agent/plans/2026-11-10-request-source-narrowing-inventory.md`）に移したので、判定は判定表が正。下の表と食い違う行（エレメントの画面の `id`、移動の画面の `batch`、`isAllowed()` の `pid`、Ditto の `dbg`）は Decision Log の 2026-12-06 の項を参照:
+計画時（2026-11-10）に送り手を調べた範囲での見込み（「要確認」は送り手を全部は見ていないもの）。M0 で全行を確かめて判定表（`.agent/plans/archive/2026-12-07-request-source-narrowing-inventory.md`）に移したので、判定は判定表が正。下の表と食い違う行（エレメントの画面の `id`、移動の画面の `batch`、`isAllowed()` の `pid`、Ditto の `dbg`）は Decision Log の 2026-12-06 の項を参照:
 
 | ファイル | キー | 送り手 | 見込み |
 | --- | --- | --- | --- |
@@ -251,7 +252,7 @@ M0 判定表と修正前の記録
    - リダイレクトは `header('Location:` と `EvoFormFlow::afterSaveUrl(` / `formUrl(`、`webAlertAndQuit(` の戻り先。
    - ほかの処理からの `include`（保存の処理が `actions/header.inc.php` を読む、`header.inc.php` は POST のリクエストでも動く）。
    - CLI（`manager/includes/cli/commands/`）から通る経路が無いこと。
-4. 判定表を書く。`.agent/plans/2026-11-10-request-source-narrowing-inventory.md` に、次の列の表を段階ごとに作る: 番号・ファイル・行・キー・今の書き方・送り手（ファイル:行と、クエリか本文か）・判定（get / post / any / `manager()->action` / 呼び出し側へ移す）・理由（any なら K1〜K5、ほかは空）・外部から呼ばれうるか（仕様変更の印）・済（段階の PR 番号）。Context の「見込み」の表から始め、「要確認」をすべて解く。公開側の行で post に絞るものは、無害化が外れても困らない理由を書く（Decision Log）。
+4. 判定表を書く。`.agent/plans/archive/2026-12-07-request-source-narrowing-inventory.md` に、次の列の表を段階ごとに作る: 番号・ファイル・行・キー・今の書き方・送り手（ファイル:行と、クエリか本文か）・判定（get / post / any / `manager()->action` / 呼び出し側へ移す）・理由（any なら K1〜K5、ほかは空）・外部から呼ばれうるか（仕様変更の印）・済（段階の PR 番号）。Context の「見込み」の表から始め、「要確認」をすべて解く。公開側の行で post に絞るものは、無害化が外れても困らない理由を書く（Decision Log）。
 5. シナリオを決める。判定表の行を「画面・操作」でまとめ、1 つの画面・操作を 1 つのシナリオにする（見込みは 60 前後）。シナリオごとに、今の画面が送るのと同じ形のリクエスト（メソッド・クエリ・本文。状態を変える操作は CSRF トークン付き）と、ログインするユーザー（`admin`、権限で分かれる画面は `editor` も）を JSON に書く。置き場所は `<work>/1070-scenarios.json`。
 6. 修正前の動きを記録する。main の検証環境で、DB をシナリオの前の状態に戻してから（セットアップ直後に `<dc> exec db mariadb-dump -uuser -ppassword evodb > <work>/1070-fixture.sql` で控え、各シナリオの前に流し込む）、各シナリオを 3 通りで送る。
    - V1: 画面と同じ形。
@@ -350,11 +351,11 @@ M0 の記録（`<work>/1070-*.json`・`*.tsv`・`*.sql`・`*.js`）はジョブ�
 ## Artifacts and Notes
 
 - Issue: #1070（ラベル `refactor`・`仕様変更`）
-- 判定表: `.agent/plans/2026-11-10-request-source-narrowing-inventory.md`（2026-12-06 に作った。先頭に件数・要相談・送り手が本体に無い行の一覧）
+- 判定表: `.agent/plans/archive/2026-12-07-request-source-narrowing-inventory.md`（2026-12-06 に作った。先頭に件数・要相談・送り手が本体に無い行の一覧）
 - 前段: #1059（`.agent/plans/archive/2026-11-07-typed-request-helpers.md`）、#1073（`anyv()` が cookie を読まないようにした。08bf5f763）
 - 参考にした進め方: `.agent/plans/archive/2026-11-09-user-settings-allowlist.md`（M0 で修正前の結果を記録して完全一致で比べる）
 - 基準のコミット: f6499c503（main の取り込みのあと、判定表を合わせたコミット。M1 の前に修正前の記録をここで取り直した。詳しくは `1070-README.md`）。判定表を作ったときは 7504536139d06465ea9a2a3eabe81e468363525a（origin/main、2026-12-05 のコミット）。計画時は 6ef1f76d3（2026-11-10）。#1059 は CLOSED（2026-11-06）
-- シナリオ: 149 本（M2 36・M3 16・M4 21・M5 33・M6 20・M7 23。1 回で 533 要求、約 13 分）。判定表の 128 行のうち 126 行を網羅（外れたのは、本体に呼び出し元の無い M2-14 と、コメントだけの M2-27）。シナリオ・流すスクリプト・DB の控え・M0 の結果は `.agent/plans/2026-11-10-request-source-narrowing-m0/`（使い方は同じ所の `1070-README.md`。結果の中身の出力はリポジトリの外に置く）。M0 は main 750453613 で 2 回流して差 0（f6499c503 で取り直したときも 2 回流して差 0）、V3 は全シナリオで V1 と同じ、V1 がエラーになるのは CSRF のトークンが無いことを確かめるシナリオ（403）だけ
+- シナリオ: 149 本（M2 36・M3 16・M4 21・M5 33・M6 20・M7 23。1 回で 533 要求、約 13 分）。判定表の 128 行のうち 126 行を網羅（外れたのは、本体に呼び出し元の無い M2-14 と、コメントだけの M2-27）。シナリオ・流すスクリプト・DB の控え・M0 の結果は `.agent/plans/archive/2026-12-07-request-source-narrowing-m0/`（使い方は同じ所の `1070-README.md`。結果の中身の出力はリポジトリの外に置く）。M0 は main 750453613 で 2 回流して差 0（f6499c503 で取り直したときも 2 回流して差 0）、V3 は全シナリオで V1 と同じ、V1 がエラーになるのは CSRF のトークンが無いことを確かめるシナリオ（403）だけ
 - 計画を置いた PR のブランチ: `docs/plan-1070-request-source-narrowing`（Issue に紐づけない。計画だけを置くもの）
 - ブランチ: M0・M1 は、着手時に `gh issue develop 1070 --name refactor/1070-request-source-narrowing` で作る（計画時に一度作ったが、着手を 1.3 リリース後に回したので消した）。M0・M1 の PR は、紐づいたブランチの PR がマージで Issue を閉じるのを避けるため、同じコミットを紐づけないブランチ `refactor/1070-m1-helpers` に push して出す（2026-12-06）。M2 以降は `refactor/1070-m<番号>-<範囲>`（例: `refactor/1070-m2-entry`）を前の段階のブランチから作り、PR の base も前の段階のブランチにする
 
