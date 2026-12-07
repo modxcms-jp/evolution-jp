@@ -5371,7 +5371,8 @@ class DocumentParser
             $docid = $this->documentIdentifier;
         }
 
-        if (array_get($this->previewObject, 'template')) {
+        // プレビューのテンプレートを当てるのは、プレビュー中の文書だけ（ほかの文書は自分のテンプレートの TV を引く）
+        if (array_get($this->previewObject, 'template') && $docid == $this->documentIdentifier) {
             $resource = $this->getDocument($docid, '*', null); //Ignore published when the preview.
             $resource['template'] = $this->previewObject['template'];
         } elseif ($docid == $this->documentIdentifier) {
