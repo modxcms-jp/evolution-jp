@@ -17,7 +17,7 @@ final class ResourceTree
      */
     private const UNSHOWN_COLUMNS = [
         'longtitle', 'description', 'link_attributes', 'introtext', 'content',
-        'richtext', 'template', 'searchable', 'cacheable', 'donthit', 'haskeywords', 'hasmetatags', 'content_dispo',
+        'richtext', 'template', 'searchable', 'cacheable', 'donthit', 'content_dispo',
         'createdby', 'editedby', 'deletedby', 'publishedby',
         'editedon',
     ];

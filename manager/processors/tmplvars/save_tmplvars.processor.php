@@ -178,12 +178,12 @@ function saveDocumentAccessPermissons($id)
     }
 }
 
+/**
+ * 文書の列（site_content）と同じ名前は TV に使えない。
+ * getDocumentObject() は文書の列と同じ名前の TV を読み飛ばすので、このサイトの実際の列で判定する。
+ */
 function check_reserved_names($name)
 {
-    // disallow reserved names
-    $reserved_names = explode(
-        ',',
-        'id,type,contentType,pagetitle,longtitle,description,alias,link_attributes,published,pub_date,unpub_date,parent,isfolder,introtext,content,richtext,template,menuindex,searchable,cacheable,createdby,createdon,editedby,editedon,deleted,deletedon,deletedby,publishedon,publishedby,menutitle,donthit,haskeywords,hasmetatags,privateweb,privatemgr,content_dispo,hidemenu'
-    );
-    return in_array($name, $reserved_names);
+    $columns = db()->getTableMetaData(evo()->getFullTableName('site_content'));
+    return is_array($columns) && array_key_exists($name, $columns);
 }

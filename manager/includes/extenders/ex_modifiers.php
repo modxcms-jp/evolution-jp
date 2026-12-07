@@ -1242,7 +1242,6 @@ class MODIFIERS
             case 'publishedby':
             case 'menutitle':
             case 'donthit':
-            case 'haskeywords':
             case 'privateweb':
             case 'privatemgr':
             case 'content_dispo':
