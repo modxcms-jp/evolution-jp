@@ -726,6 +726,9 @@ final class EvoElementProperties
         } elseif (($definition['placeholder'] ?? '') !== '' && !in_array($type, ['list', 'list-multi'], true)) {
             $out['placeholder'] = $definition['placeholder'];
         }
+        if (($definition['group'] ?? '') !== '') {
+            $out['group'] = $definition['group'];
+        }
         if (!empty($definition['required'])) {
             $out['required'] = true;
         }

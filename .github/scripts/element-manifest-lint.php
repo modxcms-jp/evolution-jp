@@ -24,6 +24,15 @@ if (!function_exists('hsc')) {
         return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
     }
 }
+if (!defined('MODX_MANAGER_PATH')) {
+    define('MODX_MANAGER_PATH', MODX_BASE_PATH . 'manager/');
+}
+if (!function_exists('tpl_read')) {
+    function tpl_read($file, $defaultDir): string
+    {
+        return (string) file_get_contents($defaultDir . $file);
+    }
+}
 if (!function_exists('lang')) {
     function lang($key): string
     {
@@ -545,6 +554,27 @@ function selfCheckProperties(array &$violations): void
     expect($violations, 'placeholder-fallback', strpos($html, 'placeholder="element_prop_unset"') !== false, $html);
     $form = EvoElementProperties::valuesFromForm(['p' => $normal], [], ['p' => ''], []);
     expect($violations, 'placeholder-untouched-save', $form['values'] === [] && $form['errors'] === [], json_encode($form));
+    // group: 空文字は誤り。normalize と DB の定義に残る。list にも置ける
+    expect($violations, 'group-ok', EvoElementManifest::propertyErrors(['label' => 'G', 'group' => '表示']) === []
+        && EvoElementManifest::propertyErrors(['label' => 'G', 'type' => 'list', 'options' => ['a'], 'group' => '表示']) === []);
+    expect($violations, 'group-empty', EvoElementManifest::propertyErrors(['label' => 'G', 'group' => '']) !== []);
+    $grouped = EvoElementManifest::normalizeProperty(['label' => 'G', 'group' => '表示']);
+    $decoded = EvoElementProperties::decode(EvoElementProperties::encode([], ['g' => $grouped]));
+    expect($violations, 'group-in-definitions', ($grouped['group'] ?? null) === '表示' && ($decoded['definitions']['g']['group'] ?? null) === '表示');
+    expect($violations, 'group-absent', !array_key_exists('group', EvoElementManifest::normalizeProperty(['label' => 'G'])));
+    // 画面: group が変わるところで小見出し（h3.settings-section）と表を分ける。group の無い行は小見出しなし
+    $sections = new ReflectionMethod('EvoElementPropertiesForm', 'definitionSections');
+    $sections->setAccessible(true);
+    $info = ['state' => 'definitions', 'values' => [], 'definitions' => [
+        'a' => ['label' => 'A'],
+        'b' => ['label' => 'B', 'group' => '表示'],
+        'c' => ['label' => 'C', 'group' => '表示'],
+        'd' => ['label' => 'D', 'group' => '動き'],
+        'e' => ['label' => 'E'],
+    ]];
+    $parts = $sections->invoke(null, $info, [], '');
+    expect($violations, 'group-sections', array_column($parts, 'title') === ['', '表示', '動き', ''], json_encode(array_column($parts, 'title'), JSON_UNESCAPED_UNICODE));
+    expect($violations, 'group-rows', substr_count($parts[1]['rows'], 'prop-value-') >= 2 && strpos($parts[1]['rows'], 'name="prop_value[c]"') !== false);
     // 「消す」と同じ名前の「足す」は重なりとして断る
     $form = EvoElementProperties::valuesFromForm(
         [],
@@ -586,6 +616,12 @@ function selfCheckFormRoundTrip(array &$violations): void
         'list-no-default-unset' => [['label' => 'L', 'type' => 'list', 'options' => ['p', 'q']], null, false],
         'list-default-not-listed' => [['label' => 'L', 'type' => 'list', 'options' => ['p', 'q'], 'default' => 'p'], 'gone', true],
         'list-default-empty-value' => [['label' => 'L', 'type' => 'list', 'options' => ['p', 'q'], 'default' => 'p'], '', true],
+        'radio-no-default-unset' => [['label' => 'R', 'type' => 'list', 'options' => ['true', 'false']], null, false],
+        'radio-no-default-value' => [['label' => 'R', 'type' => 'list', 'options' => ['true', 'false']], 'false', true],
+        'radio-no-default-not-listed' => [['label' => 'R', 'type' => 'list', 'options' => ['true', 'false']], 'maybe', true],
+        'radio-default-empty-value' => [['label' => 'R', 'type' => 'list', 'options' => ['a', 'b', 'c'], 'default' => 'a'], '', true],
+        'radio-default-same' => [['label' => 'R', 'type' => 'list', 'options' => ['a', 'b', 'c'], 'default' => 'a'], null, false],
+        'select-four-options' => [['label' => 'S4', 'type' => 'list', 'options' => ['a', 'b', 'c', 'd']], 'c', true],
         'list-multi-not-listed' => [['label' => 'M', 'type' => 'list-multi', 'options' => ['a', 'b'], 'default' => ['a']], ['b', 'gone'], true],
         'string-newline' => [['label' => 'S', 'type' => 'string'], "a\nb", true],
         'string-plain' => [['label' => 'S', 'type' => 'string', 'default' => 'x'], 'y', true],
@@ -620,6 +656,10 @@ function selfCheckFormRoundTrip(array &$violations): void
                 $text = $el->textContent;
                 // ブラウザは、開始タグの直後の改行を 1 つ読み飛ばす
                 $posted[$key] = $text !== '' && $text[0] === "\n" ? substr($text, 1) : $text;
+            } elseif ($el->getAttribute('type') === 'radio') {
+                if ($el->hasAttribute('checked')) {
+                    $posted[$key] = $el->getAttribute('value');
+                }
             } elseif ($el->getAttribute('type') === 'checkbox') {
                 if ($el->hasAttribute('checked')) {
                     $posted[$key][] = $el->getAttribute('value');

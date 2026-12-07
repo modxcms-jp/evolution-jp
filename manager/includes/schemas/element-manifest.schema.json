@@ -97,6 +97,7 @@
                 },
                 "default": {"type": ["string", "integer", "array"], "items": {"type": "string"}},
                 "placeholder": {"type": "string", "minLength": 1, "maxLength": 200},
+                "group": {"type": "string", "minLength": 1, "maxLength": 100},
                 "required": {"type": "boolean"}
             }
         }

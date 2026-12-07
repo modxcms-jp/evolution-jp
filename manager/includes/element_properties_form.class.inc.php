@@ -14,6 +14,9 @@ require_once __DIR__ . '/field_row.class.inc.php';
  */
 final class EvoElementPropertiesForm
 {
+    /** list の選択肢がこの数以下なら、セレクトでなくラジオボタンにする */
+    private const RADIO_MAX_OPTIONS = 3;
+
     /** プロパティの表を持つ種類か（manifest.json に properties を書ける種類） */
     public static function hasProperties(string $type): bool
     {
@@ -56,14 +59,27 @@ final class EvoElementPropertiesForm
         }
         $info = EvoElementProperties::inspect($row);
         $editable = $info['state'] !== 'manifest_error';
-        $rows = $leadingRows . ($editable
-            ? self::definitionRows($info, $input) . self::extraRows($type, $info, $input)
-            : self::readOnlyRows($info));
+        if ($editable) {
+            $sections = self::definitionSections($info, $input, $leadingRows);
+            $sections[] = self::extraSection($type, $info, $input);
+        } else {
+            $sections = [['title' => '', 'intro' => '', 'rows' => $leadingRows . self::readOnlyRows($info)]];
+        }
+        // グローバル設定と同じ組み方: 小見出し（h3.settings-section）ごとに表（table.settings）を分ける。小見出しの無い行は見出しを出さない
+        $body = '';
+        foreach ($sections as $section) {
+            if ($section['rows'] === '') {
+                continue;
+            }
+            $body .= ($section['title'] !== '' ? '<h3 class="settings-section">' . hsc($section['title']) . "</h3>\n" : '')
+                . ($section['intro'] !== '' ? '<p class="form-text">' . hsc($section['intro']) . "</p>\n" : '')
+                . '<table class="settings">' . $section['rows'] . "</table>\n";
+        }
         // 表を出した印（prop_form）。印が無い送信は、保存でプロパティを変えない
         return '<div class="tab-page" id="tabProps"><h2 class="tab">' . hsc(lang('settings_properties')) . '</h2>'
             . self::notice($info)
             . ($editable ? '<input type="hidden" name="prop_form" value="1">' : '')
-            . '<table>' . $rows . '</table>'
+            . $body
             . '</div>';
     }
 
@@ -158,7 +174,7 @@ final class EvoElementPropertiesForm
 
     /**
      * 送られた prop_value から、list-multi の空の項目を除く。list-multi は何も選ばなくても送られるように、
-     * 空の hidden を先に付けている（choicesControl()）。保存（fromPost()）と、差し戻しの表示（definitionRows()）の両方で通す
+     * 空の hidden を先に付けている（choicesControl()）。保存（fromPost()）と、差し戻しの表示（definitionSections()）の両方で通す
      *
      * @param array<string, mixed> $values 名前 => 文字列か、list-multi の文字列の配列
      */
@@ -229,10 +245,15 @@ final class EvoElementPropertiesForm
             . hsc(sprintf(lang('element_manifest_error'), $info['path'], implode(' / ', $reasons))) . '</p>';
     }
 
-    /** 定義ごとの行 */
-    private static function definitionRows(array $info, array $input): string
+    /**
+     * 定義ごとの行を、小見出し（定義の group）ごとのまとまりにして返す。プロパティの並び順のまま、group が前の行と変わったところで分ける。
+     * group の無い行は小見出しを出さない。$leadingRows は先頭のまとまり（小見出しなし）に入れる
+     *
+     * @return array<int, array{title: string, intro: string, rows: string}>
+     */
+    private static function definitionSections(array $info, array $input, string $leadingRows): array
     {
-        $html = '';
+        $sections = $leadingRows !== '' ? [['title' => '', 'intro' => '', 'rows' => $leadingRows]] : [];
         $returned = !empty($input['prop_form']);
         $inputValues = $returned && is_array($input['prop_value'] ?? null) ? self::cleanPosted($input['prop_value']) : [];
         $i = 0;
@@ -261,7 +282,11 @@ final class EvoElementPropertiesForm
                 $label .= ' <code class="evo-prop-name">' . hsc($name) . '</code>';
             }
             $changed = self::differsFromDefault($type, $current, $default);
-            $html .= EvoFieldRow::render([
+            $title = (string) ($definition['group'] ?? '');
+            if (!$sections || $sections[count($sections) - 1]['title'] !== $title) {
+                $sections[] = ['title' => $title, 'intro' => '', 'rows' => ''];
+            }
+            $sections[count($sections) - 1]['rows'] .= EvoFieldRow::render([
                 'field' => 'prop-' . $name,
                 'label' => $label,
                 'label_extra' => self::resetButton($changed),
@@ -270,7 +295,7 @@ final class EvoElementPropertiesForm
                 'help' => hsc((string) ($definition['description'] ?? '')),
             ]);
         }
-        return $html;
+        return $sections;
     }
 
     /**
@@ -327,17 +352,20 @@ final class EvoElementPropertiesForm
                 break;
             case 'integer':
                 $control = '<input id="' . $controlId . '" type="text" inputmode="numeric" name="' . $field . '"' . $placeholder
-                    . ' value="' . hsc($text) . '" class="inputBox" style="width:100px;">';
+                    . ' value="' . hsc($text) . '" class="inputBox">';
                 break;
             case 'list':
-                $control = self::selectControl($controlId, $field, $options, $text, $default !== null);
+                // 選択肢が少ないとき（はい・いいえなど）は、グローバル設定と同じラジオボタンにする
+                $control = count($options) <= self::RADIO_MAX_OPTIONS
+                    ? self::radioControl($field, $options, $text, $default !== null)
+                    : self::selectControl($controlId, $field, $options, $text, $default !== null);
                 break;
             case 'list-multi':
                 $control = self::choicesControl($field, $options, is_array($current) ? $current : self::splitChoices($text));
                 break;
             default:
                 $control = '<input id="' . $controlId . '" type="text" name="' . $field . '"' . $placeholder
-                    . ' value="' . hsc($text) . '" class="inputBox" style="width:300px;">';
+                    . ' value="' . hsc($text) . '" class="inputBox">';
         }
 
         $defaultJson = json_encode(
@@ -354,10 +382,34 @@ final class EvoElementPropertiesForm
             . '<div data-prop-controls>' . $control . '</div>' . $hint . '</div>';
     }
 
-    /** 1 つ選ぶ。今の値が選択肢に無いときは、その値を選択肢に足して選んだままにする（保存しても変わらない） */
+    /**
+     * 1 つ選ぶ（ラジオボタン。EvoSettingsForm::radio() と同じ形）。既定値が無いときは、先頭に「未設定」（空の値）を置く。
+     * 今の値が選択肢に無いときは、その値を「選択肢にありません」の付いたラジオにして選んだままにする（保存しても変わらない）
+     */
+    private static function radioControl(string $field, array $options, string $value, bool $hasDefault): string
+    {
+        $listed = array_map('strval', $options);
+        $items = [];
+        $item = static function (string $optionValue, string $label) use ($field, $value): string {
+            return '<label><input type="radio" name="' . $field . '" value="' . hsc($optionValue) . '"'
+                . ($optionValue === $value ? ' checked' : '') . '> ' . hsc($label) . '</label>';
+        };
+        if (!$hasDefault && !in_array('', $listed, true)) {
+            $items[] = $item('', lang('element_prop_unset'));
+        }
+        if (!in_array($value, $listed, true) && !($value === '' && !$hasDefault)) {
+            $items[] = $item($value, sprintf(lang('element_prop_not_listed'), $value === '' ? lang('element_prop_empty') : $value));
+        }
+        foreach ($listed as $option) {
+            $items[] = $item($option, $option);
+        }
+        return implode("\n", $items) . "\n";
+    }
+
+    /** 1 つ選ぶ（セレクト）。今の値が選択肢に無いときは、その値を選択肢に足して選んだままにする（保存しても変わらない） */
     private static function selectControl(string $controlId, string $field, array $options, string $value, bool $hasDefault): string
     {
-        $html = '<select id="' . $controlId . '" name="' . $field . '" style="width:300px;">';
+        $html = '<select id="' . $controlId . '" name="' . $field . '" class="inputBox">';
         $listed = array_map('strval', $options);
         if (!$hasDefault && !in_array('', $listed, true)) {
             // 既定値が無いときは、未設定に戻せるように空の選択肢を置く（未設定のとき、先頭の選択肢を選んでいるように見せない）
@@ -406,19 +458,16 @@ final class EvoElementPropertiesForm
     }
 
     /**
-     * 「追加のパラメーター」: 見出しと説明、定義の無い設定値（名前は読むだけ。値は小さな textarea）、名前と値を足す行。
-     * 値を空にして保存すると消える。「行を足す」の動きは element-properties.js
+     * 「追加のパラメーター」のまとまり: 小見出しと説明（小見出しの下）、定義の無い設定値（名前は読むだけ。値は小さな textarea）、
+     * 名前と値を足す行。値を空にして保存すると消える。「行を足す」の動きは element-properties.js
+     *
+     * @return array{title: string, intro: string, rows: string}
      */
-    private static function extraRows(string $type, array $info, array $input): string
+    private static function extraSection(string $type, array $info, array $input): array
     {
         $returned = !empty($input['prop_form']);
         $inputValues = $returned && is_array($input['prop_value'] ?? null) ? $input['prop_value'] : [];
-        $html = EvoFieldRow::render([
-            'field' => 'prop-extra',
-            'label' => hsc(lang('element_prop_extra')),
-            'body' => '',
-            'help' => hsc(lang('element_prop_extra_help_' . $type)),
-        ]);
+        $html = '';
         foreach ($info['unknown'] as $name => $value) {
             $name = (string) $name;
             $text = isset($inputValues[$name]) && is_string($inputValues[$name]) ? $inputValues[$name] : self::display($value);
@@ -444,12 +493,13 @@ final class EvoElementPropertiesForm
                 . '" placeholder="' . hsc(lang('element_prop_add_name')) . '" maxlength="' . EvoElementManifest::propertyNameMaxLength() . '" class="inputBox" style="width:150px;"> '
                 . self::smallTextarea('prop_new_value[]', $newText, hsc(lang('element_prop_add_value'))) . '</div>';
         }
-        return $html . EvoFieldRow::render([
+        $html .= EvoFieldRow::render([
             'field' => 'prop-add',
             'label' => hsc(lang('element_prop_add_label')),
             'body' => '<div data-prop-add-list>' . $pairs . '</div>'
                 . '<button type="button" class="button" data-prop-add-button>' . hsc(lang('element_prop_add_row')) . '</button>',
         ]);
+        return ['title' => lang('element_prop_extra'), 'intro' => lang('element_prop_extra_help_' . $type), 'rows' => $html];
     }
 
     /** 値の欄（小さな textarea。改行を含む値が、触らずに保存しても壊れないようにする） */

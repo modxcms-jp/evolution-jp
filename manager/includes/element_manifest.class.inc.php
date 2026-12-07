@@ -225,7 +225,7 @@ final class EvoElementManifest
     /**
      * プロパティの定義を、省いた項目を補った形にする。default は書かれているときだけ入れる
      *
-     * @return array{label: string, description: string, type: string, options: array, required: bool, default?: mixed, placeholder?: string}
+     * @return array{label: string, description: string, type: string, options: array, required: bool, default?: mixed, placeholder?: string, group?: string}
      */
     public static function normalizeProperty(array $definition): array
     {
@@ -239,6 +239,9 @@ final class EvoElementManifest
         ];
         if (array_key_exists('default', $definition)) {
             $out['default'] = $definition['default'];
+        }
+        if (isset($definition['group']) && is_string($definition['group']) && $definition['group'] !== '') {
+            $out['group'] = $definition['group'];
         }
         if (isset($definition['placeholder']) && is_string($definition['placeholder']) && $definition['placeholder'] !== ''
             && !in_array($type, self::LIST_TYPES, true) && !array_key_exists('default', $definition)) {

@@ -6,7 +6,7 @@
  * 表の行は PHP（EvoElementPropertiesForm）が組む。行（tr）の中に、入力欄の入れ物 [data-prop]（data-type に型、
  * data-default に既定値の JSON。既定値が無ければ null）、見出しのセルの「既定値に戻す」ボタン [data-prop-reset]、
  * 入れ物の中の既定値の知らせ [data-prop-default-hint] がある。
- * 入力欄はいつも触れる。値が既定値と違うあいだだけ、ボタンと既定値の知らせを出す（hidden を外す）。
+ * 入力欄（テキスト・textarea・セレクト・ラジオボタン・チェックボックス）はいつも触れる。値が既定値と違うあいだだけ、ボタンと既定値の知らせを出す（hidden を外す）。
  * ボタンを押すと、入力欄を既定値に戻す（既定値が無ければ空にする）。読み取り専用の欄では動かさない。
  * 比べ方は PHP の EvoElementProperties::sameValue()（保存の比べ方）と同じ（list-multi は集合、integer は整数にそろえた文字列、
  * ほかは改行を LF にそろえた文字列）。
@@ -44,6 +44,12 @@ var EvoPropertyDefaults = (function () {
             }).map(function (el) {
                 return el.value;
             });
+        }
+        if (list.length && list[0].type === 'radio') {
+            const checked = list.filter(function (el) {
+                return el.checked;
+            })[0];
+            return checked ? checked.value : '';
         }
         return list.length ? list[0].value : '';
     }
@@ -86,6 +92,8 @@ var EvoPropertyDefaults = (function () {
         controls(box).forEach(function (el) {
             if (el.type === 'checkbox') {
                 el.checked = Array.isArray(def) && def.indexOf(el.value) !== -1;
+            } else if (el.type === 'radio') {
+                el.checked = el.value === (typeof def === 'string' ? def : '');
             } else {
                 el.value = typeof def === 'string' ? def : '';
             }

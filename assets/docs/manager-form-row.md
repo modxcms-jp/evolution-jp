@@ -49,6 +49,7 @@ echo EvoFieldRow::render([
 
 - 見出しの 1 行目の文字は、値の 1 行目の文字に共通の CSS（`theme-base.css`）でそろえる。値が文字・チェックボックス・ラジオの行は基準線でそろえる。文字を入れる欄（入力欄・セレクト・textarea）のある行は上揃えにし、見出しの上の余白を欄の中の文字の高さに合わせる（textarea の基準線は下端なので、基準線ではそろわない）。複数行の欄でも見出しは上に来る。画面ごとに `padding-top`・`valign` を直書きしない。「文字を入れる欄」は `forms.css` の欄の高さの規則と同じ一覧にする。
 - 設定の表（`class="settings"`）は、全幅・見出しは本文と同じ大きさ（列の幅は `--form-label-width` を 200px に上書きする）・行の間に点線で、`theme-base.css` の `.settings` が決める。セルの余白は 1px に変数 `--field-row-gap`（設定の表は 4px）を足した値。ただし見出しの右は `.field-label` の `--space-3`、文字を入れる欄のある行の見出しの上は揃えの規則が決め、そこにも同じ変数が足されるので、上の揃えは崩れない。設定の表の説明（`EvoSettingsForm` の `desc`）は `help` に入る。
+- 要素の「プロパティ」タブ（`EvoElementPropertiesForm::tab()`）も、グローバル設定と同じ組み方（小見出し `h3.settings-section` ごとに `table.settings`）で、行は `EvoFieldRow`。文字の入力欄とセレクトの幅は設定の表の規則（`.settings td input[type=text]`）に任せ、画面ごとの幅は足さない。
 - 見出しの無い行（スニペットのパラメーターの表の行など）は、`label` を空にして渡し、値を入力欄の列にそろえる。部品に「見出しの無い行」の形は足さない。
 - 見出しにコロンは付けない。
 
