@@ -244,7 +244,7 @@ PR・Issue: #1070
 
 ロールの権限に依存（「権限 A を持つには権限 B が要る」）を入れ、要る権限の無い権限を、ロールの保存とアップデートで外すようにした。警告: なし。依存の表は ManagerAPI の `PERMISSION_DEPENDENCIES`（`permissions.md` の「権限の依存」）。
 
-- アップデートのマイグレーション（`20261207_140000_normalize_role_permission_dependencies`）が、全ロールを表に合わせる。要る権限が 1 でない権限を 0 にし、外すだけで足さない。配布した既定のロール（新規インストールの 1・2・3 と、古い Editor・Publisher・ウェブマスター・投稿担当者）は表に合うので変わらない。外れるのは、利用者が作った・変えたロールの組み合わせだけ（例: `edit_document` が無いのに `save_document`・`delete_document` が 1 のロール）。ただし 1.0.23J〜1.2.6J のずれた投稿担当者（`default_settings_custom.sql` の値がずれていた版）で、利用者が値を 1 つでも変えた行は、ずれで付いた `delete_snippet`・`new_chunk`・`delete_chunk`・`save_module`・`delete_user` が外れる（ずれた値のままの行は、先に `20261031_093958_fix_shifted_role3_permissions` が直す）
+- アップデートのマイグレーション（`20261207_140000_normalize_role_permission_dependencies`）が、全ロールを表に合わせる。要る権限が 1 でない権限を 0 にし、外すだけで足さない。配布した既定のロール（新規インストールの 1・2・3 と、古い Editor・Publisher・ウェブマスター・投稿担当者）は表に合うので変わらない（1.0.20J〜1.2.6J の入れ替わった Editor は、表に `empty_trash` の依存を足したあと「ロールの権限の意味の決め直し」で先に直す）。外れるのは、利用者が作った・変えたロールの組み合わせだけ（例: `edit_document` が無いのに `save_document`・`delete_document` が 1 のロール）。ただし 1.0.23J〜1.2.6J のずれた投稿担当者（`default_settings_custom.sql` の値がずれていた版）で、利用者が値を 1 つでも変えた行は、ずれで付いた `delete_snippet`・`new_chunk`・`delete_chunk`・`save_module`・`delete_user` が外れる（ずれた値のままの行は、先に `20261031_093958_fix_shifted_role3_permissions` が直す）
 - 外れた権限の分だけ、そのロールの利用者ができることが減る。実際に減るのは次の利用者
   - `edit_document` が 0 で `save_document` が 1 のロール: 保存・新規作成・公開・移動・削除が外れ、文書名のクリックから編集画面を開けるが読むだけになる
   - `delete_document` だけを持つロール（`edit_document` が 0）: 削除・元に戻すができなくなる
@@ -253,7 +253,18 @@ PR・Issue: #1070
   - `save_role` が 1 で `edit_role` が 0 のロール: `use_udperms` が有効なサイトで、文書グループに絞られるようになる（`bypassesDocumentGroups()`）。公開側でログイン中の非公開ページの見え方と、利用者の編集画面で選べるロールの一覧も変わる
 - 外したロール名と権限は、システムログ（警告。メッセージ「Removed role permissions that lack the permissions they need」）とシステム設定 `role_permission_removals`（JSON）に残る。ダッシュボードの設定の確認が、ロールを開ける人（`edit_role`）に一覧を出す。必要ならロールの編集画面で権限を付け直す（要る権限を先に付ける）。「次からこの警告を表示しない」で消せる
 - ロールの保存は、要る権限の無い権限を 0 にして保存し、次の画面のダイアログで外した権限を知らせる。ロールの編集画面は、要る権限が外れていると依存する権限のチェックを外して押せなくする
-- 処理の条件（どの処理がどの権限を見るか）は変えていない
+- 処理の条件（どの処理がどの権限を見るか）は変えていない（このあとの「ロールの権限の意味の決め直し」で、移動の画面とモジュール管理は変えた）
+
+PR・Issue: #1357
+
+### ロールの権限の意味の決め直し（移動・モジュール管理・ごみ箱）
+
+権限の依存のあと、権限の意味が食い違っていた 3 か所を決め直した。警告: ごみ箱の依存で外れたロールだけ、依存のときと同じ警告（システムログと設定の確認）。
+
+- 移動の画面（a=51。`move_document.dynamic.php`）が、公開の権限（`publish_document`）を求めなくなった。画面は `move_document`・`save_document`、処理（a=52）は `move_document`・`edit_document`（依存で `save_document` も要る）。公開の権限が無く移動の権限があるロールは、これまでは入口が出ず（a=51 がエラー 3）、今はツリー・文書一覧・文書の情報・編集画面・右クリックから移動できる（できることが増える）。`manager()->can('document.move')` を使うコードの結果も同じに変わる
+- モジュール管理（a=106。`modules.static.php`）は、`new_module` か `edit_module` を持つロールだけが開ける（`manager()->canManageElement('module')`）。これまでは `exec_module` だけでも URL で開けた。`exec_module` だけのロール（既定の投稿担当者など）は、a=106 を開くとエラー 3 になる。モジュールの実行はメニューの一覧から（実行の処理 a=112 とメニューは変わらない）
+- ごみ箱を空にする権限（`empty_trash`）が `delete_document` に依存するようになった。`empty_trash` が 1 で `delete_document` が 0 のロールは、`empty_trash` が外れ、ごみ箱を空にできなくなる。ただし 1.0.20J〜1.2.6J の `install/sql/default_settings.sql` で入れた Editor（id 2。`delete_document` 0・`empty_trash` 1 の入れ替わりで入っていた）は、配布の値と全部同じ行だけ、先にマイグレーション `20261207_135900_fix_shifted_editor_role_permissions` が `delete_document` 1・`empty_trash` 0 に直す（情報のログ「Fixed the shifted permissions of role 2」）ので、変わらない。利用者が値を変えた Editor は直さず、`empty_trash` が外れる
+- 辺を足したので、マイグレーション `20261207_150000_normalize_role_permission_dependencies_empty_trash` が全ロールを表に合わせ直す（前の回に記録済みのサイトでは、`20261207_140000` は流れ直さないため）。外したものがあれば、前の回の `role_permission_removals` の一覧に足し、「次からこの警告を表示しない」を押していても警告を出し直す（`_hide_configcheck_role_permission_removals` を消す）
 
 PR・Issue: #1357
 

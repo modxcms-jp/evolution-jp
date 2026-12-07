@@ -7,7 +7,7 @@ if (!isset($modx) || !evo()->isLoggedin()) {
     exit;
 }
 
-if (!(evo()->hasPermission('new_module') || evo()->hasPermission('edit_module') || evo()->hasPermission('exec_module'))) {
+if (!manager()->canManageElement('module')) {
     alert()->setError(3);
     alert()->dumpError();
 }

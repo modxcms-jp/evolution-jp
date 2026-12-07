@@ -2,7 +2,7 @@
 if (!isset($modx) || !evo()->isLoggedin()) {
     exit;
 }
-if (!evo()->hasPermission('move_document') || !evo()->hasPermission('save_document') || !evo()->hasPermission('publish_document')) {
+if (!evo()->hasPermission('move_document') || !evo()->hasPermission('save_document')) {
     alert()->setError(3);
     alert()->dumpError();
 }
