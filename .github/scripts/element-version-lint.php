@@ -141,8 +141,8 @@ foreach (targetManifests($root) as $rel) {
     $ref = $tag;
     [$code, $oldManifest] = git($root, ['show', $ref . ':' . $rel]);
     if ($code !== 0) {
-        // タグに無い要素は、manifest.json を足した一番古いコミットと比べる
-        [$code, $added] = git($root, ['log', '--diff-filter=A', '--format=%H', '--', $rel]);
+        // タグに無い要素は、manifest.json が main に入った時点（マージコミット）の中身と比べる
+        [$code, $added] = git($root, ['log', '--first-parent', '-m', '--diff-filter=A', '--format=%H', '--', $rel]);
         $commits = array_filter(explode("\n", $added));
         if ($code !== 0 || !$commits) {
             continue; // まだコミットしていない要素
