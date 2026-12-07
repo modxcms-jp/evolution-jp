@@ -21,8 +21,9 @@ final class EvoElementPropertiesForm
     }
 
     /**
-     * プロパティを持たない種類（チャンク・テンプレート・TV）の編集画面の表（table）の中に置く行の HTML を返す。
-     * manifest.json と結びついているときだけ、識別子・バージョン・パスの行を出す。無ければ空文字。
+     * 要素そのものの情報（識別子・バージョン・manifest.json の場所）の行の HTML を返す。編集画面の表（table）の中の
+     * カテゴリー・説明の近くに置く（スニペット・プラグイン・モジュールは「設定」タブ。プロパティの表には含めない）。
+     * manifest.json と結びついているか、バージョンがあるときだけ出す。無ければ空文字。
      *
      * @param string $type EvoElementTypes の種類
      * @param array $row DB から読んだ要素の行（properties・manifest_path・version）
@@ -36,9 +37,9 @@ final class EvoElementPropertiesForm
     /**
      * プロパティを持つ種類（スニペット・プラグイン・モジュール）の「プロパティ」タブ（tab-page）を返す。出す物が無ければ空文字。
      *
-     * 中身は、先頭に状態の知らせ（manifest.json が無い・壊れている・設定値だけ）、表に識別子・バージョン・パス・
-     * プロパティの行・定義に無い設定。$leadingRows は表の先頭に置く行（プラグインとスニペットの「パラメーターの取り込み」）。
-     * 知らせ・行・$leadingRows のどれも無ければタブを出さない
+     * 中身は、先頭に状態の知らせ（manifest.json を読めない・設定値だけが残っている）、表にプロパティの行・定義に無い設定。
+     * $leadingRows は表の先頭に置く行（プラグインとスニペットの「パラメーターの取り込み」）。
+     * 識別子・バージョン・パスは含めない（render()）。知らせ・行・$leadingRows のどれも無ければタブを出さない
      *
      * @param string $type EvoElementTypes の種類
      * @param array $row DB から読んだ要素の行（properties・manifest_path・version）。差し戻された入力を重ねたものを渡さない
@@ -49,7 +50,7 @@ final class EvoElementPropertiesForm
     {
         $info = EvoElementProperties::inspect($row);
         $editable = self::hasProperties($type) && in_array($info['state'], ['manifest', 'definitions', 'values_only'], true);
-        $rows = $leadingRows . self::metaRows($info, self::versionOf($info, $row));
+        $rows = $leadingRows;
         if (self::hasProperties($type)) {
             $rows .= $info['state'] === 'manifest_error'
                 ? self::readOnlyRows($info)
@@ -181,8 +182,9 @@ final class EvoElementPropertiesForm
     }
 
     /**
-     * 状態の知らせ（manifest.json が読めない・manifest.json が無い・定義が無い）を、タブの先頭に出す。
-     * 正しい状態と何も無い状態は出さない。表の外の段落で、バージョンの行の説明に見えないようにする
+     * 状態の知らせを、タブの先頭に出す。manifest.json を読めないとき（manifest_error）と、定義が失われて設定値だけが残っているとき
+     * （values_only）だけ。manifest.json が無く DB に定義がある状態（definitions）は、利用者にできることが無いので出さない。
+     * 表の外の段落で、バージョンの行の説明に見えないようにする
      */
     private static function notice(array $info): string
     {
@@ -192,9 +194,8 @@ final class EvoElementPropertiesForm
                 foreach ($info['errors'] as $error) {
                     $reasons[] = ($error['path'] !== '' ? $error['path'] . ' ' : '') . $error['message'];
                 }
-                return '<p class="warning" role="status">' . hsc(sprintf(lang('element_manifest_error'), implode(' / ', $reasons))) . '</p>';
-            case 'definitions':
-                return '<p role="status">' . hsc(lang('element_manifest_missing')) . '</p>';
+                return '<p class="warning" role="status">'
+                    . hsc(sprintf(lang('element_manifest_error'), $info['path'], implode(' / ', $reasons))) . '</p>';
             case 'values_only':
                 return '<p class="warning" role="status">' . hsc(lang('element_prop_definitions_lost')) . '</p>';
         }

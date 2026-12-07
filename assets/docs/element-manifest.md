@@ -114,7 +114,9 @@
 
 スニペット・プラグイン・モジュールの編集画面は、専用の「プロパティ」タブを持つ。タブは PHP が組む（`EvoElementPropertiesForm::tab()`。行は `EvoFieldRow`。行の `data-field` は `prop-<名前>`）。カテゴリー・説明・PHP エラーの検出レベルなどの既存の欄は、もう 1 つのタブ（「設定」。モジュールは今の「設定」、スニペットとプラグインは名前を変えた）に残る。定義は manifest.json、manifest.json が無い要素は DB の `definitions`。
 
-タブの中身は、先頭に状態の知らせ（表の外の段落。下の表の「画面」）、そのあとに表（識別子・バージョン・パス・プロパティの行・定義に無い設定）。スニペットとプラグインは、表の先頭に「パラメーターの取り込み」の行（`import_params`）を置く。知らせも行も無いとき（`none` でバージョンも無く、取り込みの行も無い）は、タブを出さない。`none` でも `version` の列があれば、タブを出してバージョンの行だけを置く。画面の文言は「バージョン」（言語ファイルの `element_manifest_version`）。
+識別子・バージョン・manifest.json の場所は、要素そのものの情報なので、「プロパティ」タブではなく「設定」タブの説明の下に、読むだけの行で出す（`EvoElementPropertiesForm::render()`。manifest.json と結びついているか、バージョンがあるときだけ。画面の文言は「バージョン」＝言語ファイルの `element_manifest_version`）。
+
+「プロパティ」タブの中身は、先頭に状態の知らせ（表の外の段落。下の表の「画面」）、そのあとに表（プロパティの行・定義に無い設定）。スニペットとプラグインは、表の先頭に「パラメーターの取り込み」の行（`import_params`）を置く。知らせも行も無いとき（`none` で取り込みの行も無い）は、タブを出さない。バージョンがあっても、それだけではタブを出さない。
 
 1 行に、ラベル・説明（`hsc()` を通す）・型に合った入力欄を置く。`required` は `*` の印だけ。入力欄はいつも触れる（「既定値を使う」のチェックは無い）。
 
@@ -137,15 +139,15 @@
 
 | 状態 | 条件 | 画面 | 保存 |
 | --- | --- | --- | --- |
-| `none` | `manifest_path` も `properties` も空 | 何も出さない（バージョンがあれば、バージョンの行だけ） | 変えない |
-| `manifest` | `manifest_path` があり、読めて正しい | 識別子・バージョン・パス（読むだけ）と表 | 設定値を書く（`definitions` は書かない） |
-| `manifest_error` | `manifest_path` があるが、ファイルが無い・読めない・空・JSON として壊れている・スキーマに合わない | 警告（理由）とパス。設定値を名前と値で出す | 変えない |
-| `definitions` | `manifest_path` が空で、DB の `definitions`（または旧形式）がある | 「manifest.json はありません」の知らせと、`definitions` からの表 | 設定値と `definitions` を書く（旧形式は JSON になる） |
-| `values_only` | `manifest_path` が空で、設定値だけがある | 警告。設定値を名前と値、「消す」のチェックで出す | 「消す」だけ受ける |
+| `none` | `manifest_path` も `properties` も空 | 何も出さない | 変えない |
+| `manifest` | `manifest_path` があり、読めて正しい | 表（識別子・バージョン・パスは「設定」タブ） | 設定値を書く（`definitions` は書かない） |
+| `manifest_error` | `manifest_path` があるが、ファイルが無い・読めない・空・JSON として壊れている・スキーマに合わない | 警告（場所と理由、設定値は保存しても消えないこと）。設定値を名前と値で出す | 変えない |
+| `definitions` | `manifest_path` が空で、DB の `definitions`（または旧形式）がある | 知らせは出さない（利用者にできることが無いため。M4b で生成ボタンを足すときに、近くに説明を置く）。`definitions` からの表 | 設定値と `definitions` を書く（旧形式は JSON になる） |
+| `values_only` | `manifest_path` が空で、設定値だけがある | 警告（設定値は使われ、保存しても消えないこと、「消す」で取り除けること）。設定値を名前と値、「消す」のチェックで出す | 「消す」だけ受ける |
 
-知らせは、manifest.json が読めない・manifest.json が無い・定義が無い（`values_only`）の 3 つで、タブの先頭に `role="status"` の段落で出す（画面の中の知らせの共通の部品は無いので、`.warning` の段落）。
+知らせは、manifest.json を読めない（`manifest_error`）・定義が失われて設定値だけが残っている（`values_only`）の 2 つで、タブの先頭に `role="status"` の段落で出す（画面の中の知らせの共通の部品は無いので、`.warning` の段落）。
 
-チャンク・テンプレート・TV の編集画面は、`manifest_path` か `version` があるとき、識別子・バージョン・パスを読むだけの行で出す（`EvoElementPropertiesForm::render()`）。manifest.json の生成ボタンは次の段階で足す。
+チャンク・テンプレート・TV の編集画面も、`manifest_path` か `version` があるとき、同じ行を今の場所に出す（`EvoElementPropertiesForm::render()`）。manifest.json の生成ボタンは次の段階で足す。
 
 一覧（要素の管理 a=76・モジュールの管理 a=106）は、`version` の列を、説明の前に `<strong>` で出す（`element_version_html()`）。
 

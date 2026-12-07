@@ -227,6 +227,9 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                         'body' => ob_get_clean(),
                     ]);
 
+                    // 識別子・バージョン・manifest.json の場所（要素そのものの情報）
+                    echo EvoElementPropertiesForm::render('module', $storedRow);
+
                     ob_start();
                     ?>
                     <input type="text" maxlength="255" style="width: 235px;" name="icon"
