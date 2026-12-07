@@ -492,6 +492,20 @@ TPL;
     expect($violations, 'properties-json-roundtrip', $decoded['values'] === ['z' => '', 'n' => 0] && $decoded['definitions'] === array_map(['EvoElementManifest', 'normalizeProperty'], $definitions) && !$decoded['legacy'], $stored);
     expect($violations, 'properties-json-empty', EvoElementProperties::encode([], null) === '' && EvoElementProperties::decode('')['values'] === []);
 
+    // 旧形式の空の値: 既定値のあるプロパティは空のまま残し、既定値が無い・空のものは未設定にする
+    $manifestDefs = ['p' => ['type' => 'string', 'default' => 'abc'], 'q' => ['type' => 'string', 'default' => ''], 'r' => ['type' => 'string']];
+    $legacyEmpty = EvoElementProperties::fromLegacy('&p=P;text; &q=Q;text; &r=R;text; &s=S;text;x', $manifestDefs);
+    expect($violations, 'legacy-empty-with-default', $legacyEmpty['values'] === ['p' => '', 's' => 'x'], json_encode($legacyEmpty['values']));
+    expect($violations, 'legacy-empty-runtime', EvoElementProperties::effective($manifestDefs, $legacyEmpty['values'])['p'] === '');
+
+    // 入れ直し: 旧い雛形の設定値は、新しい定義の既定値と違うものだけ残す。空にしていたものは空のまま残す
+    $oldStored = EvoElementProperties::encode(['b' => 'changed', 'c' => ''], EvoElementProperties::definitionsFromLegacy('&a=A;text;x &b=B;text;y &c=C;text;z &d=D;text;w'));
+    $newDefs = EvoElementProperties::definitionsFromLegacy('&a=A;text;x &b=B;text;y2 &c=C;text;z &d=D;text;');
+    $carried = EvoElementProperties::carryOverValues($oldStored, $newDefs);
+    expect($violations, 'carry-over-json', $carried === ['b' => 'changed', 'c' => '', 'd' => 'w'], json_encode($carried));
+    expect($violations, 'carry-over-values-only', EvoElementProperties::carryOverValues(EvoElementProperties::encode(['a' => '1'], null), $newDefs) === ['a' => '1']);
+    expect($violations, 'carry-over-legacy-string', EvoElementProperties::carryOverValues('&a=A;text;x &b=B;text;', $newDefs) === ['b' => '']);
+
     // 説明文の先頭の版（version の列ができる前の書き方）を、版と説明に分ける
     $split = EvoElementManifest::splitDescriptionVersion('<strong>2.1.4r2</strong> 説明');
     expect($violations, 'description-version-split', $split === ['version' => '2.1.4+r2', 'description' => '説明'], json_encode($split));

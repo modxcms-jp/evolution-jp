@@ -265,7 +265,7 @@ function nullToEmpty(array $fields)
 
 /**
  * DB に書く properties 列の JSON（JSON の形は EvoElementProperties）。
- * サイトの利用者が選んだ設定値は、DB の今の値を残す。定義は manifest.json にあるので書かない。
+ * サイトの利用者が選んだ設定値は、DB の今の値を残す（残し方は EvoElementProperties::carryOverValues()）。定義は manifest.json にあるので書かない。
  * manifest.json の無い要素（外から入れた旧い雛形）だけが、定義を持つ
  *
  * @param string|null $currentStored 今の行の properties 列（新規なら null）
@@ -274,12 +274,7 @@ function element_properties_json(array $entry, $currentStored)
 {
     $manifest = $entry['manifest'];
     $definitions = $manifest->properties();
-    $current = EvoElementProperties::decode((string)$currentStored);
-    $values = $current['values'];
-    if ($current['legacy']) {
-        // マイグレーションで JSON になっているはずの列が旧形式のまま残っていたときの備え。定義と同じ値は未設定にする
-        $values = EvoElementProperties::fromLegacy((string)$currentStored, $definitions)['values'];
-    }
+    $values = EvoElementProperties::carryOverValues((string)$currentStored, $definitions);
     return EvoElementProperties::encode($values, $entry['source'] === 'manifest' ? null : ($definitions ?: null));
 }
 

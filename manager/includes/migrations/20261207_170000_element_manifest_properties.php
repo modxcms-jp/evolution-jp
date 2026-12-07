@@ -175,6 +175,13 @@ return static function (EvoMigrationHelper $m) {
             2
         );
     }
+    if (!empty($notes['empty_value'])) {
+        $m->log(
+            'Properties emptied by the site now stay empty instead of returning to the bundled default (values are not logged)',
+            ['properties' => $notes['empty_value']],
+            2
+        );
+    }
     foreach (['unknown_type', 'list_without_options', 'int_not_integer', 'value_not_in_options'] as $kind) {
         if (!empty($notes[$kind])) {
             $m->log("Properties moved as plain text ({$kind})", ['properties' => $notes[$kind]], 2);

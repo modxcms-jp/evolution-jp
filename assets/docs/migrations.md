@@ -157,7 +157,7 @@ SQL の値は、実行の直前に `db()->escape()` か `(int)` で安全化す�
 - 本体のファイルや manifest.json を変えたのに `version` が同じだと、`.github/scripts/element-version-lint.php`（CI の Element version lint）が、`release-*` タグのうち今の版以下で一番新しいものと比べて落とす。タグに manifest.json が無い要素は、manifest.json が main に入った時点（マージコミット）の中身と比べ、まだコミットしていない要素だけ飛ばす
 - サイトで手を入れた要素を黙って上書きしないため、アップデーターで中身の違いを見ることはしない（見るのは `version` だけ）
 - `version` での入れ替えは、利用者が `/install/` を通したときにだけ起きる任意の更新で、未適用のマイグレーションが無ければアップデーターへ送られない。通さないサイトでは、古い DB のコードが動き続ける。そのため `snippet.*.php` などが読むファイルの入口（関数の名前と引数、前提にする変数）は保つ。保てない変更は、上の「DB にある同梱物の入れ替えが要る版」の決まりに従い、マイグレーションで入れ替える
-- テンプレート・TV・チャンクは、既定ではアップデートで入れ直さない（`upgrade` が `false`。新規インストールだけ入れる）。要素ごとに manifest.json の `upgrade` で変えられる。`upgrade: false` の要素は、アップデーターのオプション画面にも出さない。チャンクで `upgrade: true` のものは、今は版を見ずにアップデートのたびに上書きする（版で比べる形は、版の列を足す段階で入れる）。ただしテンプレート・TV は、M5 までは `upgrade: true` でもアップデートで入れ直さない（アップデーターが集めない）。
+- テンプレート・TV・チャンクは、既定ではアップデートで入れ直さない（`upgrade` が `false`。新規インストールだけ入れる）。要素ごとに manifest.json の `upgrade` で変えられる。`upgrade: false` の要素は、アップデーターのオプション画面にも出さない。チャンクで `upgrade: true` のものは、スニペットなどと同じく `version` の列と manifest.json の版を比べ、同じなら入れ直さない。ただしテンプレート・TV は、M5 までは `upgrade: true` でもアップデートで入れ直さない（アップデーターが集めない）。
 - アップグレードで要素を入れ直すかどうかは、インストーラーのオプション画面のチェックでも決まる（既定はチェックあり。`install/actions/options.php`、`install/functions.php` の `shouldInstallElement()`）。チェックを外した要素は、上の「`version` が違う」「上書きする」場合でも入れ直さない
 - 外から入れた旧い雛形（`assets/<種類のディレクトリ>/` の `*.install_base.tpl`。先頭の DocBlock に定義を書いたもの）も、インストーラーは `EvoLegacyDocblock` で読んで入れる。同じ種類・同じ `elementName` の manifest.json があるとき、manifest.json のあるディレクトリにあるときは、雛形のほうを使わない。同梱の旧い雛形 13 件は配布から外したので、上書きで更新したサイトからは `manager/includes/migrations/20261207_160000_remove_element_install_base_files.php` が消す
 

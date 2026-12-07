@@ -116,7 +116,7 @@
 - 切り方は `DocumentParser::parseProperties()` と同じ（`&` で分け、最初の `=` で名前と残りに分け、`;` で 4 つに分ける。`%3D`・`%26` を `=`・`&` に戻す）。値の中の `;` は守られず、その手前で切れる。型は大文字小文字を変えずに比べる。同じ名前が重なったときは、値のある後ろのものが勝つ
 - 型の対応: `text`・`string` → `string`、`int`・`integer` → `integer`、`menu`・`list` → `list`、`list-multi` → `list-multi`、`textarea` → `textarea`。知らない型（大文字小文字違いを含む）は `string`（`notes` の `unknown_type`）。選択肢が空の `list` 系も `string`（`list_without_options`）
 - 値は、`list`・`menu`・`list-multi` は 4 番目の欄、ほかは 3 番目の欄。`parseProperties()` は `menu`・`list-multi` に 3 番目の欄（選択肢の並び）を渡していたが、管理画面で選んだ値（4 番目の欄）にそろえる（`notes` の `menu_value` に名前を残す）。`menu` で 4 番目の欄が無いときは、画面が選んでいるように見せる先頭の選択肢にする。`list` の値は空白を除かず、選択肢とそのまま比べる（`light, dark; dark` のように空白つきの値は選択肢に合わず `string` になる）。`list-multi` の値はカンマで分けた項目ごとに空白を除く
-- 空の値は未設定。`integer` は、`(string)(int) $値 === $値`（`+5`・`1.0`・`007` は不可）のときだけ整数にし、読めなければ文字列のまま残す
+- 空の値は未設定。ただし manifest.json のある要素で、`default` が空でないプロパティの空の値は、空にしていた設定なので `""` を設定値にする（既定値に戻さない。移行のログに要素とプロパティの名前を残し、値は残さない）。`integer` は、`(string)(int) $値 === $値`（`+5`・`1.0`・`007` は不可）のときだけ整数にし、読めなければ文字列のまま残す
 - manifest.json の無い要素の定義は、`EvoElementManifest::propertyErrors()` を通る形にする。そのため、整数として読めない `int`（`int_not_integer`）と、選択肢に無い値を持つ `list` 系（`value_not_in_options`）は `string` にする（実行時に渡る値は変わらない）。名前の形（`[A-Za-z_][A-Za-z0-9_.-]*`）に合わないものは直さず、そのまま残る
 - manifest.json のある要素: manifest.json の定義にあるプロパティで、値が `default` と同じ（文字列にそろえて比べる）なら未設定、違えば設定値。定義に無い名前の値も捨てずに `values` に残す。旧形式の定義（ラベル・型・選択肢）は捨てる
 - manifest.json の無い要素: 旧形式の定義を `definitions` へ移し、旧形式の値をその `default` にする。`values` は空
@@ -175,7 +175,7 @@
 - 旧い雛形の読み替え（`notes`）はインストールのログに残す
 - DB に入れる本体は `EvoElementManifest::body()`（先頭の `<?php` の行を外したもの）。旧い雛形は今までと同じ読み方（`element_body()`）
 - DB に書くのは `manifest_path`（manifest.json から読んだ要素だけ。旧い雛形は NULL）・`version`（manifest.json の `version`、無ければ旧い雛形の元の版）・`properties`（スニペット・プラグイン・モジュール）。説明文には版を付けない。オプション画面の説明にだけ、版を付けて出す
-- `properties` 列は JSON（`EvoElementProperties::encode()`）。DB の今の設定値（`values`）を残し、manifest.json のある要素は `definitions` を書かない。旧い雛形から入れる要素だけが、旧い雛形の定義を `definitions` に持つ（`install/functions.php` の `element_properties_json()`）
+- `properties` 列は JSON（`EvoElementProperties::encode()`）。DB の今の設定値（`values`）を残し、manifest.json のある要素は `definitions` を書かない。旧い雛形から入れる要素だけが、旧い雛形の定義を `definitions` に持つ（`install/functions.php` の `element_properties_json()`）。残す設定値は `EvoElementProperties::carryOverValues()` が決める: 今の行が旧形式の文字列なら、移行と同じ読み方（`fromLegacy()`）。今の行が `definitions` を持つ JSON（旧い雛形から入れた行）なら、今の実効値（既定値と設定値を合わせたもの）のうち、新しい定義の既定値と違うものだけを残し、実効値が空で新しい既定値が空でないものは空文字で残す。旧い雛形から manifest.json に替えて入れ直しても同じ。`definitions` の無い JSON は設定値をそのまま残す
 - プラグインを入れ直すときは、これまでどおり同名の有効な行を無効にして新しい行を入れ、新しい行に設定値・`manifest_path`・`version` を引き継ぐ
 
 ## 検証とクラス
