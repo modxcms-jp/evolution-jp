@@ -1644,7 +1644,8 @@ class MODIFIERS
         if (isset($this->documentObject[$target][$field])) {
             if (is_array($this->documentObject[$target][$field])) {
                 $a = evo()->getTemplateVarOutput($field, $target);
-                $this->documentObject[$target][$field] = $a[$field];
+                // TV を引けない（テンプレートに付いていない など）ときは空にする
+                $this->documentObject[$target][$field] = is_array($a) ? ($a[$field] ?? '') : '';
             }
         } else {
             $this->documentObject[$target][$field] = false;
