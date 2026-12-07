@@ -11,10 +11,12 @@
  *   main の祖先でなくてもよい。release-* が 1 つも読めなければ（git fetch --tags が要る）終了コード 2、
  *   タグはあるが今の版以下のものが無ければ、その旨を出して成功で終える。
  * 対象: assets/{snippets,plugins,modules}/<名前>/manifest.json と、その file の本体。
- *   タグに manifest.json が無い（新しい）要素は飛ばす。
+ *   タグに manifest.json が無い要素は、その manifest.json を足した一番古いコミットの中身と比べる（タグより新しい要素の検査を、
+ *   次のリリースまで空けないため）。足したコミットも無い（まだコミットしていない）要素は飛ばす。
  * 判定: タグの中身と今の中身が違うのに、version が同じなら違反。比べるのは本体のファイルと、
  *   manifest.json の version と properties 以外の項目。properties（プロパティの定義）は実行時に
- *   manifest.json から読むので、変えても DB の入れ直しは要らない（設定値は DB に残る）。
+ *   manifest.json から読む（M3 から）ので、変えても DB の入れ直しは要らない（設定値は DB に残る）。M2 までは DB の
+ *   properties が定義を持つので、properties だけを変えても既存のサイトの DB には届かない。
  *
  * 実行: php .github/scripts/element-version-lint.php [比べるタグ]
  * 違反がなければ "0 violations" と出して終了コード 0、あれば 1 で終わる（タグや版を読めないときは 2）。
@@ -136,9 +138,20 @@ echo "比べるタグ: {$tag}\n";
 
 $violations = [];
 foreach (targetManifests($root) as $rel) {
-    [$code, $oldManifest] = git($root, ['show', $tag . ':' . $rel]);
+    $ref = $tag;
+    [$code, $oldManifest] = git($root, ['show', $ref . ':' . $rel]);
     if ($code !== 0) {
-        continue; // タグに無い（新しい）要素
+        // タグに無い要素は、manifest.json を足した一番古いコミットと比べる
+        [$code, $added] = git($root, ['log', '--diff-filter=A', '--format=%H', '--', $rel]);
+        $commits = array_filter(explode("\n", $added));
+        if ($code !== 0 || !$commits) {
+            continue; // まだコミットしていない要素
+        }
+        $ref = end($commits);
+        [$code, $oldManifest] = git($root, ['show', $ref . ':' . $rel]);
+        if ($code !== 0) {
+            continue;
+        }
     }
     $newManifest = file_get_contents($root . '/' . $rel);
 
@@ -146,7 +159,7 @@ foreach (targetManifests($root) as $rel) {
     $dir = dirname($rel);
     $newFile = manifestString($newManifest, 'file');
     if (!$changed && $newFile !== null) {
-        [$code, $oldBody] = git($root, ['show', $tag . ':' . $dir . '/' . $newFile]);
+        [$code, $oldBody] = git($root, ['show', $ref . ':' . $dir . '/' . $newFile]);
         $changed = $code !== 0 || $oldBody !== @file_get_contents($root . '/' . $dir . '/' . $newFile);
     }
     if (!$changed) {
@@ -154,11 +167,12 @@ foreach (targetManifests($root) as $rel) {
     }
     $oldVer = manifestString($oldManifest, 'version');
     if ($oldVer !== null && $oldVer === manifestString($newManifest, 'version')) {
+        $base = $ref === $tag ? $tag : substr($ref, 0, 9);
         $violations[] = sprintf(
             '%s  version %s が %s から変わっていません。本体か manifest.json を変えたので、version（要素の版）を上げてください',
             $rel,
             $oldVer,
-            $tag
+            $base
         );
     }
 }

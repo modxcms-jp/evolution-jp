@@ -459,6 +459,16 @@ TPL;
     $chunk = EvoLegacyDocblock::parseSource("/**\n * Chunk\n *\n * dd\n *\n * @category chunk\n */");
     expect($violations, 'docblock-chunk-upgrade', $chunk['upgrade'] === true);
 
+    // プラグインの @disabled は manifest.json に項目が無く、notes の legacy_disabled で渡す（旧い雛形の経路で今どおり効く）
+    $notes = null;
+    $data = EvoLegacyDocblock::parseSource("/**\n * Off\n *\n * dd\n *\n * @internal @disabled 1\n * @internal @events OnA\n */", 'plugin', $notes);
+    expect($violations, 'docblock-disabled', is_array($data) && !isset($data['disabled']) && $notes === [
+        ['name' => 'Off', 'kind' => 'legacy_disabled', 'type' => null, 'value' => '1'],
+    ], json_encode([$data, $notes]));
+    $notes = null;
+    EvoLegacyDocblock::parseSource("/**\n * Off\n *\n * dd\n *\n * @internal @disabled 1\n */", 'snippet', $notes);
+    expect($violations, 'docblock-disabled-plugin-only', $notes === [], json_encode($notes));
+
     // 旧形式から移したプロパティの名前は、名前の形に合わなくても捨てない（fromArray の第 3 引数）
     $oddNames = "/**\n * Odd\n *\n * dd\n *\n * @internal @properties &1st=First;text;a &my param=Param;text;b &日本語=Name;text;c\n */";
     $data = EvoLegacyDocblock::parseSource($oddNames, 'snippet');

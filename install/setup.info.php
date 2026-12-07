@@ -2,7 +2,8 @@
 
 // 同梱の要素（assets/ の manifest.json と、外から入れた旧い雛形）を集める（collect_elements() は install/functions.php）。
 // 作る配列の形は、DB に入れる処理（install/processors/prc_ins*.inc.php）とオプション画面（install/actions/options.php）が読む。
-// アップデートでは、upgrade が偽の要素（既定はテンプレート・TV・チャンク）は集めない
+// アップデートでは、テンプレート・TV は集めない（upgrade が真でも入れ直さない。M5 で upgrade に従う形にする）。
+// ほかの種類は、upgrade が偽の要素（既定はチャンク）を集めない
 
 $isUpgrade = (bool)sessionv('is_upgradeable');
 $blankToNull = static function ($value) {
@@ -11,11 +12,8 @@ $blankToNull = static function ($value) {
 
 // setup Template template files - array : name, description, type - 0:file or 1:content, parameters, category
 $tplTemplates = [];
-foreach (collect_elements('template') as $entry) {
+foreach ($isUpgrade ? [] : collect_elements('template') as $entry) {
     $manifest = $entry['manifest'];
-    if ($isUpgrade && !$manifest->upgrade()) {
-        continue;
-    }
     $tplTemplates[] = [
         'templatename'  => $manifest->elementName(),
         'description'   => element_description_with_version($entry),
@@ -29,11 +27,8 @@ foreach (collect_elements('template') as $entry) {
 
 // setup Template Variable template files
 $tplTVs = [];
-foreach (collect_elements('tv') as $entry) {
+foreach ($isUpgrade ? [] : collect_elements('tv') as $entry) {
     $manifest = $entry['manifest'];
-    if ($isUpgrade && !$manifest->upgrade()) {
-        continue;
-    }
     $tv = $manifest->tv();
     $tplTVs[] = [
         'name'                 => $manifest->elementName(),
@@ -139,7 +134,7 @@ foreach ($pluginEntries as $entry) {
         'category'      => $manifest->category() ?: null,
         'legacy_names'  => implode(',', $manifest->legacyNames()),
         'user_disabled' => $compare === 'disabled',
-        'disabled'      => '0',
+        'disabled'      => $entry['disabled'],
         'installset'    => $manifest->installSet()
     ];
 }

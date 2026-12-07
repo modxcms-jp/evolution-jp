@@ -672,7 +672,7 @@ function element_type($installerType)
  * （上書きで上げたサイトには、古い雛形と新しい manifest.json の両方が見える）。
  * 読めない manifest.json は、その要素だけ外し、インストールのログに場所とエラーを残す。
  *
- * @return array<int, array{manifest: EvoElementManifest, source: string, tpl_file_path: string, version: string, legacy_version: string}>
+ * @return array<int, array{manifest: EvoElementManifest, source: string, tpl_file_path: string, version: string, legacy_version: string, disabled: string}>
  */
 function collect_elements($installerType)
 {
@@ -706,6 +706,10 @@ function collect_elements($installerType)
             continue;
         }
         $names[$manifest->elementName()] = true;
+        if (EvoElementTypes::manifest($type)['body_field'] !== null && $manifest->file() === '') {
+            log_install_event('manifest.json に file が無いので、この要素は入れません', ['path' => $relative]);
+            continue;
+        }
         $entries[] = [
             'manifest' => $manifest,
             'source' => 'manifest',
@@ -714,6 +718,7 @@ function collect_elements($installerType)
                 : MODX_BASE_PATH . $manifest->directoryPath() . '/' . $manifest->file(),
             'version' => $manifest->version(),
             'legacy_version' => '',
+            'disabled' => '0',
         ];
     }
 
@@ -742,10 +747,19 @@ function collect_elements($installerType)
             continue;
         }
         $legacyVersion = '';
+        $disabled = '0';
         foreach ($notes as $note) {
             if ($note['kind'] === 'legacy_version') {
                 $legacyVersion = (string)$note['value'];
+            } elseif ($note['kind'] === 'legacy_disabled') {
+                $disabled = (string)$note['value'];
             }
+        }
+        if ($notes) {
+            log_install_event('旧い雛形を読み替えました', [
+                'path' => substr($tplfile, strlen(MODX_BASE_PATH)),
+                'notes' => $notes,
+            ]);
         }
         $entries[] = [
             'manifest' => $manifest,
@@ -753,6 +767,7 @@ function collect_elements($installerType)
             'tpl_file_path' => $tplfile,
             'version' => $manifest->version(),
             'legacy_version' => $legacyVersion,
+            'disabled' => $disabled,
         ];
     }
     return $entries;
@@ -779,7 +794,7 @@ function element_description_with_version(array $entry)
 /**
  * DB に入れる本体。manifest.json の file は先頭の <?php の行を外したもの（本体のファイルに旧 DocBlock は無い）。
  * 旧い雛形は、スニペットだけ DocBlock ごと、ほかは最初の DocBlock を外す。
- * 読めなければ例外（EvoElementManifestException。呼び出し元が ng を出す）
+ * 読めなければ例外（EvoElementManifestException）。インストーラーのエラーハンドラーがログに残して止まる
  */
 function element_body(array $entry)
 {

@@ -42,7 +42,8 @@ final class EvoLegacyDocblock
      * $type は種類（EvoElementTypes のキー）。置き場所で種類が決まる呼び出し側は渡す（@category より優先する）。
      * $type が EvoElementTypes のキーでなければ InvalidArgumentException（黙って @category に戻らない）。
      * $notes には、読み替えたものを移行のログ用に足す（fromLegacy の notes と同じキー name・kind・type・value。
-     * kind が legacy_version のものは type が null で、直せなかった版の文字列を value に持つ）
+     * kind が legacy_version のものは type が null で、直せなかった版の文字列を value に持つ。
+     * kind が legacy_disabled のものは、プラグインの @disabled の値を value に持つ）
      *
      * @param array<int, array{name: string, kind: string, type: ?string, value: ?string}>|null $notes
      * @throws InvalidArgumentException
@@ -196,6 +197,10 @@ final class EvoLegacyDocblock
         }
         if (in_array('events', $keys, true) && self::split($last('events'))) {
             $data['events'] = self::split($last('events'));
+        }
+        if ($type === 'plugin' && $last('disabled') !== '') {
+            // manifest.json に無い項目。旧い雛形の経路だけ、インストーラーが無効で入れるために読む
+            $notes[] = ['name' => $elementName, 'kind' => 'legacy_disabled', 'type' => null, 'value' => $last('disabled')];
         }
         if (in_array('legacyNames', $keys, true) && self::split($last('legacy_names'))) {
             $data['legacyNames'] = self::split($last('legacy_names'));
