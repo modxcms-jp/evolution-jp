@@ -1,0 +1,20 @@
+name: Element manifest lint
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  element_manifest_lint:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # ubuntu-latest に入っている PHP をそのまま使う（JSON とファイルを読むだけで DB は要らない）
+      - name: Run element manifest lint
+        run: php .github/scripts/element-manifest-lint.php
