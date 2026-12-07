@@ -24,7 +24,7 @@
 - [x] (2026-11-12) M5: サイトのインポートの取り込み先と初期化を確かめる（#1404）。ブランチ `fix/1404-import-parent-check`。D8 のとおり、取り込み先は (a)（`importParentDeniedMessage()`。存在・文書グループ・範囲。ルートは `canUseRootAsParent()`）、初期化は (a)（`canResetSiteContent()`）。表に `site.import` を足した。確認は単体（権限・設定をスタブにして php:7.4-cli）と `php -l`。tester の結果: M4 の記録との差は a=95 の行だけで、すべて「M5 の変わる行」。直接 POST で、範囲の外・存在しない親・文書グループの届かない親が止まり、文書グループで絞られた利用者の初期化が止まり、管理者・ウェブマスターは変わらない。JS エラー 0。自己レビューの指摘で、メニューの入口を `can('site.import')` にし、親が整数として読めない POST（負の数・文字列・配列）はルートに読み替えず断るようにした
 - [x] (2026-11-29) main の取り込み（1.3.0J の公開後。ブランチ `chore/merge-main-into-develop-1.4`）。main の #1590 で HTML インポート（a=95）を画面ごと廃止していたので、M5 の判定（`importParentDeniedMessage()`・`canResetSiteContent()`・表の `site.import`）は消した（#1417 も対象が無くなった）。main で右クリックメニューを `DocumentMenu::ITEMS` の表に寄せていたので、M3 の入口の判定は表の `operation`（`can()` に渡す名前）に移した。`DocAPI::can*Doc()` は main の新しい関数を残して消した。ログインの「ユーザー名:roleid=N」は main の #1821 で廃止したので、差し替えを保つ修正（`resolveMgrRole()`・`mgrForceRole`）は消した
 - [x] (2026-12-07) M6: 権限の依存。ブランチ `refactor/1357-m6-permission-dependencies`（origin/main 2614cb348 から）。依存の表 `PERMISSION_DEPENDENCIES` と `permissionDependencies()`・`normalizeRolePermissions()` を ManagerAPI に置き、ロールの保存（処理でそろえ、外したものを `noticeDialog()` で知らせる）・ロールの編集画面（`data-requires` を読む JS。要る権限が外れると依存する権限を外して押せなくする。自動では付けない）・マイグレーション `20261207_140000_normalize_role_permission_dependencies`（外したロールと権限をシステムログと設定 `role_permission_removals` に残し、設定の確認で `role.edit` を持つ人に知らせる）の 3 か所を同じ表で「足さずに外す」にそろえた。確認: php:7.4-cli で単体確認 (a)〜(g)、検証環境で SQL のロールにマイグレーション（変わる 7 ロールが表のとおり、変わらないロールは同じ、再実行で不変）、新規インストールの既定のロールが不変、Playwright で画面の連動・保存・直接の POST・設定の確認の警告、1.0.0J・1.3.0J のフィクスチャからアップデーターで上げる（フィクスチャのロール 2 から `save_document`・`new_document`・`save_role` が外れる）。自己レビュー（高なし、中 2・低 9 を直した）。未決 D9・D10 と、画面で依存を自動で付けない向き・`new_*` → `edit_*` の辺は、PR（下書き）で本人に確かめる
-- [ ] M6b: 権限の意味の決め直し（処理の条件。Decision Log の未決 D9。本人の判断が出たら手順を書く。判断が「変えない」なら閉じる）
+- [ ] M6b: 権限の意味の決め直し（2026-12-07 に本人が決めた D9 の (1)・(4) と D10 の (c)。Decision Log の「本人 / 決定（D9・D10 と M6 の確かめ）」）
 - [ ] M7: `save_role` などアクセスの規則を変えられる権限の扱い
 - [ ] M8: ロール ID 1 の特別扱い
 - [ ] M9: 管理側と Web 側の利用者・グループ
@@ -192,6 +192,12 @@ M6 の計画でコードを読んで分かったこと（2026-12-07、origin/mai
   - (b) 依存させる。Editor から `empty_trash` が外れ、削除もゴミ箱を空にすることもできなくなる
   - (c) 先に、古い Editor の入れ替わりを直すマイグレーション（ロール 3 の `20261031_093958_fix_shifted_role3_permissions` と同じく、id 2・名前 `Editor` で、権限の値が配布の値と全部同じ行だけ、`delete_document` を 1・`empty_trash` を 0 にする）を足し、そのあと依存させる。利用者が値を変えた Editor は (b) と同じ
   - 推奨: (c)。完全に消す操作が削除の権限を要るのは、D3 の基本の向きと同じ考え。(c) は `delete_document` を付ける（足す向き）が、配布の誤りを直すもので、利用者の選んだ値には触れない。(b)・(c) が M6 の着手の前に決まれば M6 に入れる（(c) は、入れ替わりの直し → 正規化の順に流れる名前（時刻）で 2 本）。M6 のあとに決まれば M6b で行い、入れ替わりの直しと、辺を足した表での正規化をもう 1 本足す（M6 の正規化のマイグレーションは記録済みのサイトでは流れ直さないため）
+
+- 2026-12-07 / 本人 / 決定（D9・D10 と M6 の確かめ）:
+  - M6 の画面の連動は、依存する権限を付けたときに要る権限を自動で付けず、要る権限を先に付けるまで押せなくする（今の実装のまま）。D3 (a) の例（「`save_document` を付けると `edit_document` も付く」）は、この向きに読み替える
+  - `new_*` → `edit_*` の辺（文書とエレメント）はこのまま
+  - D9: (1) は (b)。移動から `publish_document` を外し、`move_document`・`save_document`（依存で `edit_document`）にする。(4) は (b)。モジュール管理（a=106）を `canManageElement('module')` にそろえ、実行だけのロールは開けなくする。(2)・(3) は (a)（今のまま）
+  - D10: (c)。古い Editor の入れ替わりを直すマイグレーションを足し、そのあと `empty_trash` を `delete_document` に依存させる。どちらも M6b で行う
 
 ## Outcomes & Retrospective
 
