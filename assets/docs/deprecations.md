@@ -282,6 +282,20 @@ PR・Issue: #1357
 
 PR・Issue: #1357
 
+### 要素の properties 列と版
+
+スニペット・プラグイン・モジュールの `properties` 列を、旧形式の文字列（`&名前=ラベル;型;値 …`）から JSON に変えた。警告: なし。要素の定義（ラベル・型・選択肢・既定値）は同梱の要素の `manifest.json` に移り、DB には設定値だけが入る（仕様は `element-manifest.md`）。6 つの要素の表には `manifest_path`（manifest.json のパス）と `version`（登録したときの定義の版）の列が増え、説明文の先頭の `<strong>版</strong>` は `version` の列に移る。
+
+- 列の形は `{"values": {名前: 値}, "definitions": {名前: 定義}}`。`values` は設定値で、キーが無ければ未設定（実行時は既定値）。`definitions` は manifest.json の無い要素だけが持つ。値が空のプロパティは今も実行時に渡らない（移すときに未設定にする）
+- `properties` 列を SQL で直接読んで旧形式の文字列として解釈している拡張は、JSON を読む。同じ要素の実行時の値は `evo()->parseProperties($row['properties'])` ではなく、manifest.json の既定値を合わせた `EvoElementProperties::runtimeValues($row)`（行に `manifest_path` を含める）で取る。`evo()->parseProperties()` は、配列ならそのまま、JSON の文字列なら行の中の定義の既定値と設定値を合わせたもの、旧形式の文字列なら今までの読み方で返すので、旧形式を渡す呼び出しは動き続ける（manifest.json の既定値は、行を渡さない `parseProperties()` からは見えない）
+- 管理画面でプロパティを書き換える欄（textarea）は無くなった。今は今の値を読むだけの表で、編集は次の段階で manifest.json の既定値を元にした表に変わる。それまでは、保存しても `properties` は書き換わらない
+- アップデートのマイグレーション（`20261207_170000_element_manifest_properties`）が列を足し、版を移し、manifest.json につなぎ、`properties` を移す。同梱の要素の既定値と同じ値は未設定、違う値は設定値として残る。移すときの変更点:
+  - `menu` と `list-multi` は、管理画面で選んだ値（4 番目の欄）になる。今は選択肢の全部（`red,blue`）がスニペットに渡っていたので、`menu`・`list-multi` を持つ要素は渡る値が変わる。4 番目の欄の無い `menu` は先頭の選択肢になる。該当する要素とプロパティの名前をシステムログ（`php evo.php log:search "menu or list-multi"`）に警告で残す。同梱の要素には無い
+  - 直せない版（`1.2b`・`1.5.0.1`）は元の文字列のまま `version` に入る。同梱の eForm・TopicPath は版が変わったので、1.3.1J から上げると一度入れ直される
+- 同梱の要素の既定値を manifest.json で直すと、キャッシュ（`temp/cache/snippet.siteCache.idx.php`・`plugin.siteCache.idx.php`）を消すまで反映されない（`cache-mechanism.md`）
+
+PR・Issue: #2075
+
 ## 1.3 で消した・変えたもの
 
 非推奨の期間を置かずに、1.3 で消した・動きを変えたもの。サイトのスニペット・プラグイン・テンプレート・モジュールが使っていると影響する。「警告」が「なし」のものは、使われても記録を残さない。動きは 1.2 系（1.2.6J）との差で、実装を読んで確かめた。
