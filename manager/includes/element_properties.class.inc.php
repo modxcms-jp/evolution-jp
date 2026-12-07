@@ -296,12 +296,11 @@ final class EvoElementProperties
      * （runtimeValues() と違い、警告のログは残さない。画面が理由を出す）。
      *
      * state:
-     * - none: manifest_path も properties も空。何も出さない
+     * - none: manifest_path が空で、DB の definitions（または旧形式）も無い。設定値があっても同じ（定義の無い設定値は「追加のパラメーター」として扱う）
      * - manifest: manifest_path があり、読めて正しい。definitions は manifest.json の定義
      * - manifest_error: manifest_path があるが、ファイルが無い・読めない・壊れている。definitions は空（旧形式の行だけ旧形式の定義）。
      *   画面は設定値を名前と値で出し、保存では変えない
      * - definitions: manifest_path が空で、DB の definitions（または旧形式）がある。definitions はそれ
-     * - values_only: manifest_path が空で、設定値だけがある（定義が失われている）。definitions は空
      *
      * values は今の設定値（旧形式の行は、manifest.json があればそれと比べた設定値）。unknown は、定義に無い名前の設定値
      *
@@ -353,8 +352,6 @@ final class EvoElementProperties
         } elseif ($decoded['definitions']) {
             $info['state'] = 'definitions';
             $info['definitions'] = $decoded['definitions'];
-        } elseif ($decoded['values']) {
-            $info['state'] = 'values_only';
         }
 
         $info['unknown'] = array_diff_key($info['values'], $info['definitions']);
@@ -383,18 +380,51 @@ final class EvoElementProperties
      * - string・textarea を空にして既定値が空でないときは、空文字の設定値にする（空文字を渡す）。textarea の改行は LF にそろえる
      * - 型や選択肢に合わない値は保存せず errors に入れる（values は、その値だけ今のまま）。code は not_integer・not_option・not_text
      *
+     * - 既定値の無い string・textarea を空にして送ると、未設定に戻す（今の値と同じ空文字で送られたものは、触っていないので残す）
+     * - $added は、足す名前と値の組 [['name' => …, 'value' => …], …]。名前も値も空の組は無視する。名前が空で値がある（empty_name）、
+     *   名前の形が合わない（bad_name。EvoElementManifest::isPropertyName()）、定義・今の設定値・ほかの組と重なる（duplicate）ときは
+     *   足さず errors に入れる。足す組は、既定値の無い textarea の定義（ラベルは名前）とみなし、定義の行と同じ経路で扱う
+     *
+     * 定義に無い今の設定値（追加のパラメーター）も、呼び出し側が同じ定義（既定値の無い textarea）を $definitions に足して渡す
+     *
      * @param array<string, array> $definitions
      * @param array<string, mixed> $current 今の設定値
+     * @param array<int, array{name: string, value: string}> $added
      * @return array{values: array, errors: array<int, array{name: string, path: string, code: string}>}
      */
     public static function valuesFromForm(
         array $definitions,
         array $current,
         array $posted,
-        array $remove
+        array $remove,
+        array $added = []
     ): array {
         $values = $current;
         $errors = [];
+
+        $taken = [];
+        foreach ($added as $pair) {
+            $name = trim((string) ($pair['name'] ?? ''));
+            $text = (string) ($pair['value'] ?? '');
+            if ($name === '' && $text === '') {
+                continue;
+            }
+            $code = null;
+            if ($name === '') {
+                $code = 'empty_name';
+            } elseif (!EvoElementManifest::isPropertyName($name)) {
+                $code = 'bad_name';
+            } elseif (isset($definitions[$name]) || array_key_exists($name, $current) || isset($taken[$name])) {
+                $code = 'duplicate';
+            }
+            if ($code !== null) {
+                $errors[] = ['name' => $name, 'path' => "/values/{$name}", 'code' => $code];
+                continue;
+            }
+            $taken[$name] = true;
+            $definitions[$name] = ['label' => $name, 'type' => 'textarea'];
+            $posted[$name] = $text;
+        }
 
         foreach ($definitions as $name => $definition) {
             $name = (string) $name;
@@ -499,7 +529,8 @@ final class EvoElementProperties
                 if (!is_string($input)) {
                     return 'not_text';
                 }
-                $value = $input;
+                // 既定値の無い欄を空にしたら、未設定に戻す
+                $value = $input === '' && !array_key_exists('default', $definition) ? null : $input;
                 return null;
         }
     }

@@ -1,5 +1,7 @@
 /**
  * 要素（スニペット・プラグイン・モジュール）の編集画面のプロパティの表で、「既定値に戻す」ボタンを動かす。
+ * 「追加のパラメーター」の足す行（[data-prop-add-button]）では、最後の名前と値の組 [data-prop-add-pair] を空にして複製し、
+ * [data-prop-add-list] に足す。
  *
  * 表の行は PHP（EvoElementPropertiesForm）が組む。行（tr）の中に、入力欄の入れ物 [data-prop]（data-type に型、
  * data-default に既定値の JSON。既定値が無ければ null）、見出しのセルの「既定値に戻す」ボタン [data-prop-reset]、
@@ -87,6 +89,21 @@ var EvoPropertyDefaults = (function () {
         });
     }
 
+    // 「追加のパラメーター」の足す行: 最後の組を空にして複製し、並べる。読み取り専用（ボタンが disabled）のときは何もしない
+    function addPair(button) {
+        const cell = button.closest('td');
+        const list = cell ? cell.querySelector('[data-prop-add-list]') : null;
+        const last = list ? list.lastElementChild : null;
+        if (!last || button.disabled) return;
+        const pair = last.cloneNode(true);
+        pair.querySelectorAll('input, textarea').forEach(function (el) {
+            el.value = '';
+        });
+        list.appendChild(pair);
+        const first = pair.querySelector('input, textarea');
+        if (first) first.focus();
+    }
+
     function init(form) {
         if (!form || !form.addEventListener || form.getAttribute('data-prop-defaults-bound')) return;
         form.setAttribute('data-prop-defaults-bound', '1');
@@ -97,6 +114,11 @@ var EvoPropertyDefaults = (function () {
         form.addEventListener('input', onEdit);
         form.addEventListener('change', onEdit);
         form.addEventListener('click', function (event) {
+            const adder = event.target && event.target.closest ? event.target.closest('[data-prop-add-button]') : null;
+            if (adder) {
+                addPair(adder);
+                return;
+            }
             const button = event.target && event.target.closest ? event.target.closest('[data-prop-reset]') : null;
             const row = button ? button.closest('tr') : null;
             const box = row ? row.querySelector('[data-prop]') : null;

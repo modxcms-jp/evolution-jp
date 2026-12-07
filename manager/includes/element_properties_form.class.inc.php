@@ -8,7 +8,8 @@ require_once __DIR__ . '/field_row.class.inc.php';
  * 要素の編集画面のプロパティの表（設定値の表示・編集）と、保存のときのフォームの読み取り。
  * 定義と設定値の扱いは EvoElementProperties、仕様は assets/docs/element-manifest.md
  *
- * フォームの名前: prop_value[名前]（list-multi は prop_value[名前][]）・prop_remove[名前]（定義に無い設定を消す）・
+ * フォームの名前: prop_value[名前]（list-multi は prop_value[名前][]。定義の無い設定値＝追加のパラメーターも同じ）・
+ * prop_remove[名前]（manifest.json の無い要素の、DB の定義の行を消す）・prop_new_name[]・prop_new_value[]（足す名前と値の組）・
  * prop_form（この表を出した印）。manifest_path はフォームから受けない（DB の値を読む）
  */
 final class EvoElementPropertiesForm
@@ -35,36 +36,34 @@ final class EvoElementPropertiesForm
     }
 
     /**
-     * プロパティを持つ種類（スニペット・プラグイン・モジュール）の「プロパティ」タブ（tab-page）を返す。出す物が無ければ空文字。
+     * プロパティを持つ種類（スニペット・プラグイン・モジュール）の「プロパティ」タブ（tab-page）を返す。新規作成の画面でも出す。
      *
-     * 中身は、先頭に状態の知らせ（manifest.json を読めない・設定値だけが残っている）、表にプロパティの行・定義に無い設定。
+     * 中身は、manifest.json を読めないとき（manifest_error）だけ、先頭の知らせと、設定値を名前と値で出す読むだけの行。
+     * それ以外は、表にプロパティの行（定義のある行。manifest.json の無い要素の定義の行には「消す」を付ける）と、
+     * 「追加のパラメーター」（定義の無い設定値の編集と、名前と値を足す行）を置く。
      * $leadingRows は表の先頭に置く行（プラグインとスニペットの「パラメーターの取り込み」）。
-     * 識別子・バージョン・パスは含めない（render()）。知らせ・行・$leadingRows のどれも無ければタブを出さない
+     * 識別子・バージョン・パスは含めない（render()）
      *
      * @param string $type EvoElementTypes の種類
-     * @param array $row DB から読んだ要素の行（properties・manifest_path・version）。差し戻された入力を重ねたものを渡さない
+     * @param array $row DB から読んだ要素の行（properties・manifest_path・version）。新規は空の配列。差し戻された入力を重ねたものを渡さない
      * @param array $input 差し戻された入力（prop_value など。画面の $content）。無ければ空
      * @param string $leadingRows 表の先頭に置く行の HTML
      */
     public static function tab(string $type, array $row, array $input = [], string $leadingRows = ''): string
     {
-        $info = EvoElementProperties::inspect($row);
-        $editable = self::hasProperties($type) && in_array($info['state'], ['manifest', 'definitions', 'values_only'], true);
-        $rows = $leadingRows;
-        if (self::hasProperties($type)) {
-            $rows .= $info['state'] === 'manifest_error'
-                ? self::readOnlyRows($info)
-                : self::definitionRows($info, $input) . self::unknownRows($info, $input);
-        }
-        $notice = self::hasProperties($type) ? self::notice($info) : '';
-        if ($rows === '' && $notice === '') {
+        if (!self::hasProperties($type)) {
             return '';
         }
+        $info = EvoElementProperties::inspect($row);
+        $editable = $info['state'] !== 'manifest_error';
+        $rows = $leadingRows . ($editable
+            ? self::definitionRows($info, $input) . self::extraRows($type, $info, $input)
+            : self::readOnlyRows($info));
         // 表を出した印（prop_form）。印が無い送信は、保存でプロパティを変えない
         return '<div class="tab-page" id="tabProps"><h2 class="tab">' . hsc(lang('settings_properties')) . '</h2>'
-            . $notice
+            . self::notice($info)
             . ($editable ? '<input type="hidden" name="prop_form" value="1">' : '')
-            . ($rows !== '' ? '<table>' . $rows . '</table>' : '')
+            . '<table>' . $rows . '</table>'
             . '</div>';
     }
 
@@ -72,7 +71,8 @@ final class EvoElementPropertiesForm
      * 保存のとき、フォームから新しい properties 列の文字列を作る。
      *
      * $id の行（DB）の properties・manifest_path を読み、定義と今の設定値を決める。manifest_path は POST を見ない。
-     * properties が null なら、列を書き換えない（表を出していない・新規・manifest.json を読めない状態・書き換える物が無い）。
+     * $id が 0 なら新規で、定義も設定値も空として扱う。
+     * properties が null なら、列を書き換えない（表を出していない・manifest.json を読めない状態）。
      * errors は画面へ戻すときの文（空なら保存してよい）
      *
      * @return array{properties: ?string, errors: string[]}
@@ -81,23 +81,48 @@ final class EvoElementPropertiesForm
     {
         $none = ['properties' => null, 'errors' => []];
         $definition = EvoElementTypes::get($type);
-        if (!self::hasProperties($type) || !$definition || $id <= 0 || !postv('prop_form')) {
+        if (!self::hasProperties($type) || !$definition || $id < 0 || !postv('prop_form')) {
             return $none;
         }
-        $row = db()->getRow(db()->select('properties,manifest_path', "[+prefix+]{$definition['table']}", where('id', '=', (int) $id)));
-        if (!$row) {
-            return $none;
+        $row = [];
+        if ($id > 0) {
+            $row = db()->getRow(db()->select('properties,manifest_path', "[+prefix+]{$definition['table']}", where('id', '=', (int) $id)));
+            if (!$row) {
+                return $none;
+            }
         }
         $info = EvoElementProperties::inspect($row);
-        if ($info['state'] === 'none' || $info['state'] === 'manifest_error') {
+        if ($info['state'] === 'manifest_error') {
             return $none;
         }
 
+        // manifest.json の無い要素は、「消す」を付けた定義の行を、定義ごと（値も）消す
+        $definitions = $info['definitions'];
+        $remove = self::postedArray('prop_remove');
+        if ($info['state'] === 'definitions') {
+            foreach ($remove as $name => $flag) {
+                if (!empty($flag)) {
+                    unset($definitions[$name]);
+                }
+            }
+        }
+        // 定義の無い設定値は、既定値の無い textarea の定義（ラベルは名前）として、定義の行と同じ経路で保存する
+        $withExtra = $definitions;
+        foreach (array_keys($info['unknown']) as $name) {
+            $withExtra[$name] = ['label' => (string) $name, 'type' => 'textarea'];
+        }
+        $added = [];
+        $newValues = self::postedList('prop_new_value');
+        foreach (self::postedList('prop_new_name') as $i => $newName) {
+            $added[] = ['name' => $newName, 'value' => $newValues[$i] ?? ''];
+        }
+
         $result = EvoElementProperties::valuesFromForm(
-            $info['definitions'],
+            $withExtra,
             $info['values'],
             self::cleanPosted(self::postedArray('prop_value')),
-            self::postedArray('prop_remove')
+            $remove,
+            $added
         );
         if ($result['errors']) {
             $messages = [lang('element_prop_error_head')];
@@ -107,8 +132,10 @@ final class EvoElementPropertiesForm
             }
             return ['properties' => null, 'errors' => $messages];
         }
-        $definitions = $info['state'] === 'definitions' ? $info['definitions'] : null;
-        return ['properties' => EvoElementProperties::encode($result['values'], $definitions), 'errors' => []];
+        return [
+            'properties' => EvoElementProperties::encode($result['values'], $info['state'] === 'definitions' ? $definitions : null),
+            'errors' => [],
+        ];
     }
 
     /** POST の配列の欄を、名前（文字列）をキーにして返す。配列でなければ空 */
@@ -123,6 +150,15 @@ final class EvoElementPropertiesForm
             $result[(string) $name] = $value;
         }
         return $result;
+    }
+
+    /** POST の配列の欄を、文字列の並びにして返す（足す行の名前と値）。配列でなければ空 */
+    private static function postedList(string $key): array
+    {
+        $posted = postv($key, []);
+        return is_array($posted) ? array_map(static function ($value) {
+            return is_string($value) ? $value : '';
+        }, array_values($posted)) : [];
     }
 
     /**
@@ -182,24 +218,20 @@ final class EvoElementPropertiesForm
     }
 
     /**
-     * 状態の知らせを、タブの先頭に出す。manifest.json を読めないとき（manifest_error）と、定義が失われて設定値だけが残っているとき
-     * （values_only）だけ。manifest.json が無く DB に定義がある状態（definitions）は、利用者にできることが無いので出さない。
+     * 状態の知らせを、タブの先頭に出す。manifest.json を読めないとき（manifest_error）だけ。
      * 表の外の段落で、バージョンの行の説明に見えないようにする
      */
     private static function notice(array $info): string
     {
-        switch ($info['state']) {
-            case 'manifest_error':
-                $reasons = [];
-                foreach ($info['errors'] as $error) {
-                    $reasons[] = ($error['path'] !== '' ? $error['path'] . ' ' : '') . $error['message'];
-                }
-                return '<p class="warning" role="status">'
-                    . hsc(sprintf(lang('element_manifest_error'), $info['path'], implode(' / ', $reasons))) . '</p>';
-            case 'values_only':
-                return '<p class="warning" role="status">' . hsc(lang('element_prop_definitions_lost')) . '</p>';
+        if ($info['state'] !== 'manifest_error') {
+            return '';
         }
-        return '';
+        $reasons = [];
+        foreach ($info['errors'] as $error) {
+            $reasons[] = ($error['path'] !== '' ? $error['path'] . ' ' : '') . $error['message'];
+        }
+        return '<p class="warning" role="status">'
+            . hsc(sprintf(lang('element_manifest_error'), $info['path'], implode(' / ', $reasons))) . '</p>';
     }
 
     /** 定義ごとの行 */
@@ -235,7 +267,8 @@ final class EvoElementPropertiesForm
                 'field' => 'prop-' . $name,
                 'label' => $label,
                 'label_extra' => self::resetButton($changed),
-                'body' => self::control($name, $definition, $current, $default, $controlId, $changed),
+                'body' => self::control($name, $definition, $current, $default, $controlId, $changed)
+                    . ($info['state'] === 'definitions' ? self::removeCheckbox($name, !empty($input['prop_remove'][$name])) : ''),
                 'help' => hsc((string) ($definition['description'] ?? '')),
             ]);
         }
@@ -361,26 +394,62 @@ final class EvoElementPropertiesForm
         }));
     }
 
-    /** 定義に無い設定の行（名前と値と、消すチェック） */
-    private static function unknownRows(array $info, array $input): string
+    /** 「消す」のチェック（manifest.json の無い要素の、DB の定義の行） */
+    private static function removeCheckbox(string $name, bool $checked): string
     {
-        if (!$info['unknown'] || $info['state'] === 'manifest_error') {
-            return '';
-        }
-        $html = '';
+        return '<div><label class="clickable-label"><input type="checkbox" name="prop_remove[' . hsc($name) . ']" value="1"'
+            . ($checked ? ' checked' : '') . '> ' . hsc(lang('element_prop_remove')) . '</label></div>';
+    }
+
+    /**
+     * 「追加のパラメーター」: 見出しと説明、定義の無い設定値（名前は読むだけ。値は小さな textarea）、名前と値を足す行。
+     * 値を空にして保存すると消える。「行を足す」の動きは element-properties.js
+     */
+    private static function extraRows(string $type, array $info, array $input): string
+    {
+        $returned = !empty($input['prop_form']);
+        $inputValues = $returned && is_array($input['prop_value'] ?? null) ? $input['prop_value'] : [];
+        $html = EvoFieldRow::render([
+            'field' => 'prop-extra',
+            'label' => hsc(lang('element_prop_extra')),
+            'body' => '',
+            'help' => hsc(lang('element_prop_extra_help_' . $type)),
+        ]);
         foreach ($info['unknown'] as $name => $value) {
             $name = (string) $name;
-            $checked = !empty($input['prop_remove'][$name]);
+            $text = isset($inputValues[$name]) && is_string($inputValues[$name]) ? $inputValues[$name] : self::display($value);
             $html .= EvoFieldRow::render([
-                'field' => 'prop-unknown-' . $name,
+                'field' => 'prop-extra-' . $name,
                 'label' => hsc($name),
-                'body' => '<code>' . hsc(self::display($value)) . '</code> '
-                    . '<label class="clickable-label"><input type="checkbox" name="prop_remove[' . hsc($name) . ']" value="1"'
-                    . ($checked ? ' checked' : '') . '> ' . hsc(lang('element_prop_remove')) . '</label>',
-                'help' => hsc(lang('element_prop_unknown_help')),
+                'body' => self::smallTextarea('prop_value[' . hsc($name) . ']', $text),
             ]);
         }
-        return $html;
+
+        $names = $returned && is_array($input['prop_new_name'] ?? null) ? array_values($input['prop_new_name']) : [];
+        $texts = $returned && is_array($input['prop_new_value'] ?? null) ? array_values($input['prop_new_value']) : [];
+        $pairs = '';
+        $count = max(1, count($names), count($texts));
+        for ($i = 0; $i < $count; $i++) {
+            $newName = is_string($names[$i] ?? null) ? $names[$i] : '';
+            $newText = is_string($texts[$i] ?? null) ? $texts[$i] : '';
+            $pairs .= '<div data-prop-add-pair><input type="text" name="prop_new_name[]" value="' . hsc($newName)
+                . '" placeholder="' . hsc(lang('element_prop_add_name')) . '" maxlength="64" class="inputBox" style="width:150px;"> '
+                . self::smallTextarea('prop_new_value[]', $newText, hsc(lang('element_prop_add_value'))) . '</div>';
+        }
+        return $html . EvoFieldRow::render([
+            'field' => 'prop-add',
+            'label' => hsc(lang('element_prop_add_label')),
+            'body' => '<div data-prop-add-list>' . $pairs . '</div>'
+                . '<button type="button" class="button" data-prop-add-button>' . hsc(lang('element_prop_add_row')) . '</button>',
+        ]);
+    }
+
+    /** 値の欄（小さな textarea。改行を含む値が、触らずに保存しても壊れないようにする） */
+    private static function smallTextarea(string $field, string $text, string $placeholder = ''): string
+    {
+        // 開始タグの直後の改行は読み飛ばされるので、先頭の改行が消えないように 1 つ足す
+        return '<textarea name="' . $field . '"' . ($placeholder !== '' ? ' placeholder="' . $placeholder . '"' : '')
+            . ' rows="1" style="width:300px;height:2.5em;vertical-align:top;">' . "\n" . hsc($text) . '</textarea>';
     }
 
     /** manifest.json を読めないとき: 今の設定値を名前と値で出す（保存しても変えない） */

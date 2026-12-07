@@ -452,6 +452,67 @@ function selfCheckProperties(array &$violations): void
     expect($violations, 'form-untouched', $form['values'] === ['m' => ['y', 'z'], 'l' => 'p'], json_encode($form));
     $form = EvoElementProperties::valuesFromForm($compareDefs, ['m' => ['z', 'y'], 'l' => 'p'], ['m' => ['y', 'z'], 'l' => ''], []);
     expect($violations, 'form-untouched-order', $form['errors'] === [] && $form['values'] === ['m' => ['z', 'y']], json_encode($form));
+
+    // 追加のパラメーター（定義の無い設定値）は、既定値の無い textarea の定義（ラベルは名前）として通す。
+    // 触らずに保存すると、改行・整数・配列は同じ形で残る。空にすると消える
+    $extraDefs = [
+        'nl' => ['label' => 'nl', 'type' => 'textarea'],
+        'n' => ['label' => 'n', 'type' => 'textarea'],
+        'a' => ['label' => 'a', 'type' => 'textarea'],
+        'z' => ['label' => 'z', 'type' => 'textarea'],
+    ];
+    $extraCurrent = ['nl' => "x\ny", 'n' => 5, 'a' => ['p', 'q'], 'z' => 'old'];
+    $form = EvoElementProperties::valuesFromForm(
+        $extraDefs,
+        $extraCurrent,
+        ['nl' => "x\r\ny", 'n' => '5', 'a' => 'p,q', 'z' => 'old'],
+        []
+    );
+    expect($violations, 'extra-untouched', $form['errors'] === [] && $form['values'] === $extraCurrent, json_encode($form));
+    $form = EvoElementProperties::valuesFromForm($extraDefs, $extraCurrent, ['z' => '', 'n' => '6'], []);
+    expect($violations, 'extra-empty-removes', $form['errors'] === []
+        && $form['values'] === ['nl' => "x\ny", 'n' => '6', 'a' => ['p', 'q']], json_encode($form));
+    // 既定値の無い定義の行を空にすると、未設定に戻る。空文字のままの設定値は触っていなければ残る。既定値のある行を空にすると空文字
+    $noDefDefs = [
+        'u' => ['label' => 'U', 'type' => 'string'],
+        'e' => ['label' => 'E', 'type' => 'string'],
+        's' => ['label' => 'S', 'type' => 'string', 'default' => 'd'],
+    ];
+    $form = EvoElementProperties::valuesFromForm($noDefDefs, ['u' => 'v', 'e' => '', 's' => 'x'], ['u' => '', 'e' => '', 's' => ''], []);
+    expect($violations, 'form-no-default-empty', $form['values'] === ['e' => '', 's' => ''], json_encode($form));
+    // 足す組: 空の組は無視、名前の形・重なり・名前が空で値がある組は差し戻し
+    $form = EvoElementProperties::valuesFromForm(
+        ['d' => ['label' => 'D', 'type' => 'string', 'default' => 'x']],
+        ['cur' => 'v'],
+        [],
+        [],
+        [
+            ['name' => '', 'value' => ''],
+            ['name' => 'dateFormat', 'value' => "a\r\nb"],
+            ['name' => 'bad name', 'value' => '1'],
+            ['name' => '日本語', 'value' => '1'],
+            ['name' => 'd', 'value' => '1'],
+            ['name' => 'cur', 'value' => '1'],
+            ['name' => 'dateFormat', 'value' => '2'],
+            ['name' => '', 'value' => 'v'],
+            ['name' => 'emptyVal', 'value' => ''],
+        ]
+    );
+    $codes = array_column($form['errors'], 'code');
+    expect($violations, 'added-errors', $codes === ['bad_name', 'bad_name', 'duplicate', 'duplicate', 'duplicate', 'empty_name'], json_encode($form));
+    expect($violations, 'added-value', $form['values'] === ['cur' => 'v', 'dateFormat' => "a\nb"], json_encode($form));
+    expect($violations, 'property-name-rule', EvoElementManifest::isPropertyName('a.b-c_1') && !EvoElementManifest::isPropertyName('1a')
+        && !EvoElementManifest::isPropertyName(str_repeat('a', 65)) && !EvoElementManifest::isPropertyName("a\n"));
+    // 定義の行を消す（DB の definitions）。定義ごと値も消える
+    $stored = EvoElementProperties::encode(['k' => 'v', 'j' => 'w'], ['k' => ['label' => 'K', 'default' => 'x'], 'j' => ['label' => 'J']]);
+    $info = EvoElementProperties::inspect(['properties' => $stored, 'manifest_path' => '']);
+    // 保存の処理（EvoElementPropertiesForm::fromPost()）は、消す行を定義から外して渡し、値は prop_remove で消す
+    $kept = array_diff_key($info['definitions'], ['k' => 1]);
+    $form = EvoElementProperties::valuesFromForm($kept, $info['values'], ['k' => 'v', 'j' => 'w'], ['k' => '1']);
+    expect($violations, 'definition-removed', $form['values'] === ['j' => 'w'], json_encode($form));
+    expect($violations, 'inspect-definitions-state', $info['state'] === 'definitions' && $info['unknown'] === []);
+    $info = EvoElementProperties::inspect(['properties' => EvoElementProperties::encode(['k' => 'v'], null), 'manifest_path' => '']);
+    expect($violations, 'inspect-values-only-is-none', $info['state'] === 'none' && array_keys($info['unknown']) === ['k']);
 }
 
 function selfCheckDocblock(array &$violations): void

@@ -253,6 +253,13 @@ final class EvoElementManifest
         return self::schema()['$defs']['property']['properties']['type']['enum'];
     }
 
+    /** プロパティの名前として使える形か（スキーマの properties の propertyNames が正本。管理画面の足す行が使う） */
+    public static function isPropertyName(string $name): bool
+    {
+        $rule = self::schema()['properties']['properties']['propertyNames'];
+        return strlen($name) <= $rule['maxLength'] && preg_match('/' . str_replace('/', '\\/', $rule['pattern']) . '/D', $name) === 1;
+    }
+
     /** 読み込んだ JSON Schema（1 回の処理で 1 度だけ読み、未対応のキーワードがないかも確かめる） */
     public static function schema(): array
     {

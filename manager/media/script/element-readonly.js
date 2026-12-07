@@ -23,8 +23,8 @@ var EvoElementReadonly = (function () {
 
     function apply(form) {
         if (!form || !form.querySelectorAll) return;
-        // プロパティの表の「既定値に戻す」ボタン（element-properties.js）も押せなくする
-        form.querySelectorAll('[data-prop-reset]').forEach(function (el) {
+        // プロパティの表の「既定値に戻す」「行を足す」ボタン（element-properties.js）も押せなくする
+        form.querySelectorAll('[data-prop-reset], [data-prop-add-button]').forEach(function (el) {
             el.disabled = true;
         });
         form.querySelectorAll('textarea, select, input').forEach(function (el) {
