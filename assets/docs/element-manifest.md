@@ -1,0 +1,185 @@
+# 要素の manifest.json
+
+要素（スニペット・プラグイン・モジュール・チャンク・テンプレート・TV）の名前・説明・版・プロパティの定義を書く JSON のファイル `manifest.json` の決まり。DB にはサイトごとの状態（設定値・有効か無効か・イベントの紐付け）だけを残し、定義は manifest.json から読む。経緯と段階（M1〜M5）は ExecPlan `.agent/plans/2026-12-07-element-manifest.md`（Issue #2075）。
+
+この文書は仕様と、読み込み・検証のクラスの決まり。インストーラー・実行時（DocumentParser）・管理画面が manifest.json を読む部分は、段階ごとに移している途中で、そのたびにこの文書へ足す。
+
+用語は `EvoElementTypes`（`manager/includes/element_types.class.inc.php`）のキーにそろえる。種類は `template`・`chunk`・`snippet`・`plugin`・`module`・`tmplvar`（インストーラーの `tv` は `tmplvar`）。
+
+## 置き場所
+
+1 つのディレクトリに 1 つの要素、ファイル名は `manifest.json` に固定する。
+
+| 置き場所 | 用途 |
+| --- | --- |
+| `assets/<種類のディレクトリ>/<名前>/manifest.json` | 同梱・外から入れた要素。種類のディレクトリは `snippets`・`plugins`・`modules`・`chunks`・`templates`・`tvs`（`EvoElementTypes::manifest($type)['dir']`） |
+| `assets/elements/<種類>/<ディレクトリ名>/manifest.json` | 管理画面で作った要素に生成するもの。配布 zip に `assets/elements/` は入れないので、上書きのアップデートで消えない |
+
+- `<名前>` は、要素の名前が `[A-Za-z0-9][A-Za-z0-9_.-]{0,63}` に合えば名前そのまま。合わなければ（日本語など）`id-<id>`
+- DB の `manifest_path` は、サイトのルートからの相対パス。`assets/` で始まり `/manifest.json` で終わり、`..`・`\`・`//`・先頭の `/`・制御文字を含まないものだけを受ける（`EvoElementManifest::isValidPath()`）
+- 読むときは実体のパス（`realpath()`）が `MODX_BASE_PATH . 'assets/'` の実体の中にあることも確かめる。リンクで外を指すものは読まない（`file-storage.md` の決まり 2）
+- 大きさは 1 MiB まで
+
+本体のファイルは、同じディレクトリに `snippet.php`・`plugin.php`・`module.php`（先頭に `<?php` の行を書く。DB に入れるときに外す）、`chunk.html`、`template.html` の名前で置く（`EvoElementTypes::manifest($type)['body_file']`）。TV には本体が無い。
+
+## 書き方
+
+キーの名前は camelCase。JSON Schema `manager/includes/schemas/element-manifest.schema.json` が形の正本で、ここにないキーは書けない（打ち間違いに気づけるように）。`$schema` だけは書いてよい（エディターの補完のため。読むときは使わない）。
+
+    {
+        "schemaVersion": 1,
+        "name": "modxcms-jp/qm",
+        "type": "plugin",
+        "elementName": "Quick Manager+",
+        "version": "1.5.7",
+        "description": "管理画面へのアクセス不要。今開いているページから編集ウィンドウを開きます",
+        "category": "Manager and Admin",
+        "file": "plugin.php",
+        "installSet": ["base"],
+        "license": "GPL",
+        "events": ["OnParseDocument", "OnWebPagePrerender"],
+        "legacyNames": ["QM+", "QuickEdit"],
+        "properties": {
+            "loadtb": {"label": "Load modal box in front-end", "type": "list", "options": ["true", "false"], "default": "true"},
+            "tbwidth": {"label": "Modal box window width", "type": "string", "default": "90%"},
+            "tplid": {"label": "New document template id", "type": "integer"}
+        }
+    }
+
+| キー | 必須 | 内容 |
+| --- | --- | --- |
+| `schemaVersion` | 必須 | この定義の仕様の版。今は `1`。知らない値は読まずにエラー |
+| `name` | 必須 | 識別子。`vendor/name` の形（`vendor` は `[a-z0-9][a-z0-9_.-]*`、`/` のあとは空でなく `/` と制御文字を含まない文字列）。MODX の中の呼び出し名（`elementName`）とは別。将来のパッケージ配布のためのもので、今は検証と表示にだけ使う。同梱は `modxcms-jp/<ディレクトリ名を小文字にして _ を - にしたもの>`、管理画面で作ったものは `local/<名前>` |
+| `type` | 必須 | 種類（上の 6 つ） |
+| `elementName` | 必須 | MODX の中の名前（DB の `name`・`templatename` に入る値）。50 文字まで |
+| `version` | 任意 | 要素の版。書くなら SemVer（下の「版」） |
+| `description` | 任意 | 説明。255 文字まで |
+| `category` | 任意 | カテゴリーの名前。45 文字まで |
+| `file` | 任意 | 本体のファイル。manifest.json のあるディレクトリからの相対パスで、`..` と絶対パスは不可。そのディレクトリの外を指すリンクも不可。TV には書けない |
+| `installSet` | 任意 | `base`・`sample` の配列。書かなければどのインストールにも入れない |
+| `upgrade` | 任意 | アップデートで入れ直すか。省くと種類ごとの既定（下の「`upgrade`」） |
+| `license`・`authors`・`homepage` | 任意 | 配布の情報。`authors` は `name`（必須）と `homepage` の配列。`homepage` は `http://` か `https://` の URL |
+| `properties` | 任意 | プロパティの定義（スニペット・プラグイン・モジュール）。下の「プロパティ」 |
+
+種類ごとに書けるキー（`EvoElementTypes::manifest($type)['keys']`。それ以外の種類で書くとエラー）:
+
+- プラグイン: `events`（イベント名の配列。`On` で始まる）・`legacyNames`（置き換える旧い名前の配列）
+- モジュール: `guid`・`sharedParams`（設定の共有）
+- TV: `caption`・`inputType`・`inputOptions`・`default`・`outputWidget`・`outputWidgetParams`・`templateAssignments`（テンプレート名の配列）
+
+ロック（`locked`）の項目は無い。ロック自体が廃止された（#1743）。
+
+## プロパティ
+
+スニペット・プラグイン・モジュールに渡る既定の引数の定義。`[[Ditto? &tpl=...]]` の呼び出しで渡した引数がこれより優先される。1 項目は次のキー。
+
+| キー | 内容 |
+| --- | --- |
+| `label` | 必須。管理画面に出す名前 |
+| `description` | 説明 |
+| `type` | `string`（省くとこれ）・`textarea`・`integer`・`list`（1 つ選ぶ）・`list-multi`（いくつか選ぶ） |
+| `options` | 選択肢の文字列の配列。`list`・`list-multi` には必須、ほかには置けない |
+| `default` | 既定値。`string`・`textarea` は文字列、`integer` は整数、`list` は `options` のどれか、`list-multi` は `options` から選んだ文字列の配列 |
+| `required` | 管理画面で印を出すだけ。実行時は見ない |
+
+- 名前は `[A-Za-z_][A-Za-z0-9_.-]*`
+- `default` を書かないプロパティは、未設定のとき実行時に渡さない（スニペットの中の `isset($tpl)` が偽になる）
+- 真偽の型は無い。2 択は `list` の `true,false` で書く
+- 多言語のラベルは今は無い
+
+## プロパティの設定値（DB の properties 列）
+
+サイトの利用者が管理画面の表で選んだ値は、定義とは別に DB の `properties` 列へ JSON で入れる。
+
+    {"values": {"tbwidth": "80%"}}
+    {"values": {}, "definitions": {"a": {"label": "A", "type": "string", "default": "x"}}}
+
+- `values`: 設定値。キーがあれば設定済み（`""`・`0`・`"0"` も設定値）、無ければ未設定。実行時は既定値の代わりに設定値を使う。`list-multi` は文字列の配列、`integer` は整数、ほかは文字列
+- `definitions`: manifest.json の無い要素の定義（上のプロパティと同じ形）。旧形式から移した要素や、旧 DocBlock から取り込んだ要素だけが持つ。`manifest_path` があるときは書かず、あっても読まない（定義の正本は要素ごとに 1 つ）
+- 両方が空なら、列は空文字。`NULL` と空文字は同じに扱う
+- 実行時に渡す値は文字列にそろえる（`integer` は 10 進、`list-multi` はカンマでつなぐ）。スニペットの中の `=== '1'` のような比べ方を壊さないため
+
+読み書きは `EvoElementProperties`（`manager/includes/element_properties.class.inc.php`）。
+
+| メソッド | 役目 |
+| --- | --- |
+| `decode($stored)` / `encode($values, $definitions)` | 列の文字列と配列の変換。`decode` は旧形式の文字列も読む |
+| `effective($definitions, $values)` | 既定値と設定値を合わせた、実行時に渡す文字列の配列 |
+| `runtimeValues($row)` | DB の行（`properties`・`manifest_path`）から実行時の値を作る。manifest.json は 1 回の処理で 1 度だけ読み、読めなければ設定値だけで動かして `evo()->logEvent()` で警告する |
+| `valuesFromForm(...)` | 管理画面のフォームから設定値を作る。型や選択肢に合わない値はエラーにする |
+| `fromLegacy($legacy, $manifestDefinitions)` / `definitionsFromLegacy($legacy)` | 旧形式から読む（次の節） |
+
+## 旧形式からの読み方
+
+旧形式は、今の `properties` 列の文字列 `&名前=ラベル;型;値 &名前2=…`（`list` 系は `&名前=ラベル;list;選択肢1,選択肢2;値`）。`EvoElementProperties::fromLegacy()` が、マイグレーション・旧 DocBlock の取り込み・実行時の旧形式の読み取りで同じ読み方をする。
+
+- 切り方は今の `DocumentParser::parseProperties()` と同じ（`&` で分け、最初の `=` で名前と残りに分け、`;` で 4 つに分ける。`%3D`・`%26` を `=`・`&` に戻す）。値の中の `;` は守られず、その手前で切れる
+- 型の対応: `text`・`string` → `string`、`int` → `integer`、`menu`・`list` → `list`、`list-multi` → `list-multi`、`textarea` → `textarea`。知らない型は `string`（`notes` に残す）。選択肢が空の `list` 系も `string`
+- 値は、`list`・`menu`・`list-multi` は 4 番目の欄、ほかは 3 番目の欄。今の実行時は `menu`・`list-multi` に 3 番目の欄（選択肢の並び）を渡しているが、管理画面で選んだ値（4 番目の欄）にそろえる（`notes` の `menu_value` に名前を残す）
+- 空の値は未設定。`integer` は整数として読めるときだけ整数にし、読めなければ文字列のまま残す
+- manifest.json のある要素: manifest.json の定義にあるプロパティで、値が `default` と同じ（文字列にそろえて比べる）なら未設定、違えば設定値。定義に無い名前の値も捨てずに `values` に残す。旧形式の定義（ラベル・型・選択肢）は捨てる
+- manifest.json の無い要素: 旧形式の定義を `definitions` へ移し、旧形式の値をその `default` にする。`values` は空
+
+## 旧 DocBlock の読み取り
+
+外から入れる要素の旧い雛形（`*.install_base.tpl` の先頭の DocBlock）は、`EvoLegacyDocblock::parseFile()`・`parseSource()`（`manager/includes/element_legacy_docblock.class.inc.php`）が読む。読むだけで、DB にもファイルにも書かない。manifest.json と同じ形の配列を返し、`EvoElementManifest::fromArray()` に渡せば manifest.json から読んだ要素と同じに扱える。DocBlock が無ければ `null`。
+
+読み方は `install/functions.php` の `parse_docblock()` と同じ（`/**` の次の `@` で始まらない行が名前、その次が説明、`@internal @タグ 値` は `@タグ 値`）。値の無いタグは無いものとして読む。
+
+| タグ | 行き先 |
+| --- | --- |
+| 最初の行（`@name` があればそれ） | `elementName`。識別子 `name` は `local/<名前>` |
+| `@category` | `type`（`tv` は `tmplvar`） |
+| `@internal @modx_category` | `category` |
+| `@version` | `version`（下の「版」の直し方） |
+| `@license`・`@link` | `license`・`homepage`（URL のとき） |
+| `@author` | `authors`（名前のあとの URL は `homepage`） |
+| `@internal @installset` | `installSet`（`base`・`sample` だけ） |
+| `@internal @properties` | `properties`（`definitionsFromLegacy()`。旧形式の値が `default` になる） |
+| `@internal @events`・`@legacy_names` | `events`・`legacyNames`（プラグイン） |
+| `@internal @guid`・`@shareparams` | `guid`・`sharedParams`（モジュール。`@shareparams 1` が真） |
+| `@internal @overwrite false` | チャンクだけ `upgrade: false`。書かなければ `upgrade: true`（今のチャンクは、書かなければアップデートで上書きする） |
+| TV の `@caption`・`@input_type`・`@input_options`・`@input_default`・`@output_widget`・`@output_widget_params`・`@template_assignments` | TV のキー |
+
+`@dependencies`・`@copyright`・`@type`・`@disabled`・`@lock_template`・`@lock_tv` は読まれているが使われていないので移さない。
+
+## 版
+
+要素の版は `version`（DB には専用の列を持つ）。説明文の先頭の `<strong>版</strong>` では持たない。
+
+- 書き方は SemVer（`1.2.3`、`1.0.0-beta.1`、`2.1.4+r2`）
+- 旧い版の文字列は `EvoElementManifest::normalizeVersion()` で直す。`1.2` → `1.2.0`（足りない桁を 0 で埋める）、`2.1.4r2` → `2.1.4+r2`（`r` 以降をビルドの印にする）。直せない文字列（`beta`、`1.2.3.4`）は空文字で、新しい版を作らない（旧 DocBlock の読み取りは `version` を書かない）
+- アップデーターは、両方が空でなく文字列が同じなら同じ要素とみなし、それ以外は入れ直しの候補にする。大小では比べない。保守ブランチ（release/1.3.x）と main で版の大小が逆になっても入れ直しが起きるようにするため。保守ブランチで直すときは main と同じ文字列を使わない決まりは変わらない（`migrations.md` の「同梱の要素の雛形」）
+- 要素の版は manifest.json の `version` で、`schemaVersion`（この定義の仕様の版）とは別
+
+## upgrade
+
+アップデートで入れ直すかどうか。manifest.json の `upgrade` に書き、省くと種類ごとの既定（`EvoElementTypes::manifest($type)['upgrade_default']`）を使う。
+
+| 種類 | 既定 |
+| --- | --- |
+| スニペット・プラグイン・モジュール | `true`（版が違えば入れ直す） |
+| チャンク・テンプレート・TV | `false` |
+
+`upgrade: false` の要素は、アップデートでは一覧にも出さない。新規インストールでは入れる。
+
+## 検証とクラス
+
+| クラス | ファイル | 役目 |
+| --- | --- | --- |
+| `EvoJsonSchemaLite` | `manager/includes/json_schema_lite.class.inc.php` | JSON Schema の最小の検証。ライブラリは入れない（配布 zip の大きさを保つ） |
+| `EvoElementManifest` | `manager/includes/element_manifest.class.inc.php` | `fromFile($relativePath)`・`fromArray($data)`。スキーマと項目どうしの決まりで確かめ、正規化した値を返す。失敗は `EvoElementManifestException`（`errors()` に場所と文の配列） |
+| `EvoElementProperties` | `manager/includes/element_properties.class.inc.php` | プロパティの設定値のモデル |
+| `EvoLegacyDocblock` | `manager/includes/element_legacy_docblock.class.inc.php` | 旧 DocBlock の読み取り |
+
+`EvoJsonSchemaLite` が読むキーワードは `type`・`required`・`properties`・`additionalProperties`・`propertyNames`・`enum`・`pattern`・`minLength`・`maxLength`・`items`・`minItems`・`uniqueItems`・`$ref`（同じファイルの `#/$defs/名前` だけ）・`$defs`・`description`・`title`（`$schema`・`$comment` はメモとして許す）。スキーマに知らないキーワードがあれば、黙って飛ばさず `InvalidArgumentException` にする。スキーマにキーワードを足すときは、先にここへ足す。
+
+項目どうしの決まり（スキーマでは書けないもの）は `EvoElementManifest` が確かめる: 種類ごとに書けるキー、`list`・`list-multi` の `options` と `default`、`file` が manifest.json のあるディレクトリの中の実在するファイルであること。`EvoElementManifest::propertyErrors()` は、DB の `definitions` の 1 項目も同じ決まりで確かめる。
+
+CI の `Element manifest lint`（`.github/scripts/element-manifest-lint.php`）が、`assets/` の下の manifest.json を全部読んで確かめる（種類のディレクトリと `type` が合うか、識別子と `elementName` が重ならないか）。あわせて、検証のクラスの自己確認（正しい例が通り、壊れた例が落ちること）を走らせる。
+
+    php .github/scripts/element-manifest-lint.php
+
+## キャッシュとの関係
+
+スニペット・プラグインのキャッシュ（`temp/cache/snippet.siteCache.idx.php`・`plugin.siteCache.idx.php`）には、既定値と設定値を合わせた値を入れる予定で、実行時に manifest.json を毎回読まない。manifest.json を直したら、キャッシュを消すまで実行時の既定値は変わらない（アップデーター・`php evo.php migrate`・管理画面の保存はキャッシュを消す）。実行時への組み込みは段階 M3（`cache-mechanism.md` に、そのときに足す）。

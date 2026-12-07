@@ -1,0 +1,470 @@
+<?php
+
+require_once __DIR__ . '/element_manifest.class.inc.php';
+
+/**
+ * 要素のプロパティの設定値のモデル（仕様は assets/docs/element-manifest.md）
+ *
+ * - 定義: プロパティの名前・ラベル・型・選択肢・既定値。manifest.json の properties か、DB の definitions
+ * - 設定値: サイトの利用者が選んだ値（DB の properties 列の values）。キーがあれば設定済み、無ければ未設定
+ * - 旧形式: 今の properties 列の文字列 `&名前=ラベル;型;値 &名前2=…`
+ *
+ * DB の properties 列は JSON のオブジェクト {"values": {...}, "definitions": {...}}（両方が空なら空文字）。
+ * 今の処理（インストーラー・DocumentParser・管理画面）からはまだ呼ばない。
+ */
+final class EvoElementProperties
+{
+    private const TYPES = ['string', 'textarea', 'integer', 'list', 'list-multi'];
+
+    /** 旧形式の型 => 新しい型。ここに無い型は string にする（notes に残す） */
+    private const LEGACY_TYPES = [
+        'text' => 'string',
+        'string' => 'string',
+        'int' => 'integer',
+        'integer' => 'integer',
+        'menu' => 'list',
+        'list' => 'list',
+        'list-multi' => 'list-multi',
+        'textarea' => 'textarea',
+    ];
+
+    /** @var array<string, EvoElementManifest|false> 1 回の処理で同じ manifest.json を 1 度だけ読む */
+    private static $manifests = [];
+
+    /**
+     * DB の properties 列の文字列を読む。旧形式の文字列は fromLegacy() で読み、legacy を true にする
+     * （旧形式の値は definitions の default として返し、values は空にする。manifest.json が無い要素の読み方）
+     *
+     * @return array{values: array, definitions: array|null, legacy: bool}
+     */
+    public static function decode(?string $stored): array
+    {
+        $stored = trim((string) $stored);
+        if ($stored === '') {
+            return ['values' => [], 'definitions' => null, 'legacy' => false];
+        }
+
+        if ($stored[0] === '{') {
+            $json = json_decode($stored, true);
+            if (is_array($json) && (isset($json['values']) || isset($json['definitions']))) {
+                return [
+                    'values' => self::cleanValues($json['values'] ?? []),
+                    'definitions' => self::cleanDefinitions($json['definitions'] ?? []) ?: null,
+                    'legacy' => false,
+                ];
+            }
+        }
+
+        $parsed = self::fromLegacy($stored, null);
+        return ['values' => [], 'definitions' => $parsed['definitions'] ?: null, 'legacy' => true];
+    }
+
+    /**
+     * DB に書く properties 列の文字列にする。両方が空なら空文字
+     *
+     * @param array<string, mixed> $values
+     * @param array<string, array>|null $definitions
+     */
+    public static function encode(array $values, ?array $definitions): string
+    {
+        if (!$values && !$definitions) {
+            return '';
+        }
+        // 空の配列は {} でなく [] で書かれるので、入れ物は object にしてから書く
+        $payload = ['values' => (object) $values];
+        if ($definitions) {
+            $compact = [];
+            foreach ($definitions as $name => $definition) {
+                $compact[(string) $name] = self::compactDefinition($definition);
+            }
+            $payload['definitions'] = (object) $compact;
+        }
+        return (string) json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    }
+
+    /**
+     * 旧形式の文字列を、設定値と定義に分けて読む。
+     *
+     * 値の取り出し方は今の実行時（DocumentParser::parseProperties()）と同じ（; の手前で切る・%3D と %26 を戻す・空は未設定）。
+     * ただし menu と list-multi は、管理画面で選んだ値（4 番目の欄）にする。
+     *
+     * - $manifestDefinitions が null（manifest.json が無い要素）: 旧形式の定義を definitions に移し、旧形式の値をその default にする。values は空
+     * - $manifestDefinitions がある: 旧形式の定義は捨てる。値が default と同じなら未設定、違えば values に入れる。
+     *   manifest.json に無い名前の値も values に残す。definitions は null
+     *
+     * notes は移行のログ用（kind: menu_value・unknown_type・list_without_options）
+     *
+     * @param array<string, array>|null $manifestDefinitions
+     * @return array{values: array, definitions: array|null, notes: array}
+     */
+    public static function fromLegacy(string $legacy, ?array $manifestDefinitions): array
+    {
+        $values = [];
+        $definitions = [];
+        $notes = [];
+
+        foreach (self::splitLegacy($legacy) as $name => $entry) {
+            $type = self::LEGACY_TYPES[$entry['type']] ?? 'string';
+            if (!isset(self::LEGACY_TYPES[$entry['type']])) {
+                $notes[] = ['name' => $name, 'kind' => 'unknown_type', 'type' => $entry['type']];
+            }
+            if ($entry['type'] === 'menu' || $entry['type'] === 'list-multi') {
+                $notes[] = ['name' => $name, 'kind' => 'menu_value', 'type' => $entry['type']];
+            }
+
+            $options = [];
+            if (in_array($type, ['list', 'list-multi'], true)) {
+                $options = self::splitOptions($entry['options']);
+                if (!$options) {
+                    $notes[] = ['name' => $name, 'kind' => 'list_without_options', 'type' => $entry['type']];
+                    $type = 'string';
+                }
+            }
+            $raw = $entry['value'];
+
+            if ($manifestDefinitions !== null) {
+                if ($raw === '') {
+                    continue;
+                }
+                if (isset($manifestDefinitions[$name])) {
+                    $definition = $manifestDefinitions[$name];
+                    $typed = self::typedValue($definition['type'] ?? 'string', $raw);
+                    if (array_key_exists('default', $definition)
+                        && self::stringify($definition['default']) === self::stringify($typed)) {
+                        continue;
+                    }
+                } else {
+                    $typed = self::typedValue($type, $raw);
+                }
+                $values[$name] = $typed;
+                continue;
+            }
+
+            $definition = ['label' => $entry['label'] !== '' ? $entry['label'] : $name, 'type' => $type];
+            if ($options) {
+                $definition['options'] = $options;
+            }
+            if ($raw !== '') {
+                $definition['default'] = self::typedValue($type, $raw);
+            }
+            $definitions[$name] = $definition;
+        }
+
+        return [
+            'values' => $values,
+            'definitions' => $manifestDefinitions === null ? $definitions : null,
+            'notes' => $notes,
+        ];
+    }
+
+    /**
+     * 旧形式の @properties から定義を取り出す（旧形式の値は default になる）
+     *
+     * @return array<string, array>
+     */
+    public static function definitionsFromLegacy(string $legacy): array
+    {
+        return self::fromLegacy($legacy, null)['definitions'];
+    }
+
+    /**
+     * 既定値と設定値を合わせて、実行時に渡す文字列の配列にする。
+     * integer は 10 進の文字列、list-multi はカンマでつないだ文字列。既定値も設定値も無いプロパティは入れない。
+     * 設定値が空文字でも、設定したものとして渡す
+     *
+     * @param array<string, array> $definitions
+     * @param array<string, mixed> $values
+     * @return array<string, string>
+     */
+    public static function effective(array $definitions, array $values): array
+    {
+        $result = [];
+        foreach ($definitions as $name => $definition) {
+            if (array_key_exists('default', $definition) && ($text = self::stringify($definition['default'])) !== null) {
+                $result[(string) $name] = $text;
+            }
+        }
+        foreach ($values as $name => $value) {
+            if (($text = self::stringify($value)) !== null) {
+                $result[(string) $name] = $text;
+            }
+        }
+        return $result;
+    }
+
+    /**
+     * DB の行（properties・manifest_path）から、実行時に渡す文字列の配列を作る。
+     * manifest.json は 1 回の処理で 1 度だけ読む。読めなければ設定値だけを返し、evo()->logEvent() で警告を残す
+     *
+     * @return array<string, string>
+     */
+    public static function runtimeValues(array $row): array
+    {
+        $stored = (string) ($row['properties'] ?? '');
+        $path = (string) ($row['manifest_path'] ?? '');
+        $decoded = self::decode($stored);
+        $definitions = $decoded['definitions'] ?? [];
+        $values = $decoded['values'];
+
+        if ($path !== '') {
+            $manifest = self::manifest($path);
+            if ($manifest !== null) {
+                $definitions = $manifest->properties();
+                if ($decoded['legacy']) {
+                    $values = self::fromLegacy($stored, $definitions)['values'];
+                }
+            } elseif (!$decoded['legacy']) {
+                $definitions = [];
+            }
+        }
+        return self::effective($definitions, $values);
+    }
+
+    /** 読んで持っている manifest.json を忘れる（同じ処理の中で manifest.json を書き換えたあとに使う） */
+    public static function forgetManifests(): void
+    {
+        self::$manifests = [];
+    }
+
+    /**
+     * 管理画面のフォームの値から、新しい設定値を作る。
+     *
+     * $posted は名前 => 入力値、$useDefault は「既定値を使う」を選んだ名前（名前 => 真）、$remove は消す名前（名前 => 真）。
+     * 定義にある名前だけを受ける（定義に無い名前は $remove でのみ消せる）。送られていない名前は今の値のまま。
+     * 型や選択肢に合わない値は保存せず errors に入れる（values は、その値だけ今のまま）。
+     *
+     * @param array<string, array> $definitions
+     * @param array<string, mixed> $current 今の設定値
+     * @return array{values: array, errors: array<int, array{name: string, path: string, message: string}>}
+     */
+    public static function valuesFromForm(
+        array $definitions,
+        array $current,
+        array $posted,
+        array $useDefault,
+        array $remove
+    ): array {
+        $values = $current;
+        $errors = [];
+
+        foreach ($definitions as $name => $definition) {
+            $name = (string) $name;
+            if (!empty($useDefault[$name])) {
+                unset($values[$name]);
+                continue;
+            }
+            if (!array_key_exists($name, $posted)) {
+                continue;
+            }
+            $message = self::postedValue($definition, $posted[$name], $value);
+            if ($message !== null) {
+                $errors[] = ['name' => $name, 'path' => "/values/{$name}", 'message' => $message];
+                continue;
+            }
+            $values[$name] = $value;
+        }
+
+        foreach ($remove as $name => $flag) {
+            if (!empty($flag)) {
+                unset($values[(string) $name]);
+            }
+        }
+        return ['values' => $values, 'errors' => $errors];
+    }
+
+    /**
+     * 入力値を型に合わせて取り出す。合わなければ文を返す（成功は null。値は $value）
+     *
+     * @param mixed $input
+     * @param mixed $value
+     */
+    private static function postedValue(array $definition, $input, &$value): ?string
+    {
+        $type = $definition['type'] ?? 'string';
+        $options = array_map('strval', (array) ($definition['options'] ?? []));
+
+        switch ($type) {
+            case 'integer':
+                $text = is_int($input) ? (string) $input : (is_string($input) ? trim($input) : '');
+                if (!preg_match('/^-?[0-9]{1,18}$/', $text)) {
+                    return '整数にしてください';
+                }
+                $value = (int) $text;
+                return null;
+            case 'list':
+                if (!is_string($input) || !in_array($input, $options, true)) {
+                    return '選択肢から選んでください';
+                }
+                $value = $input;
+                return null;
+            case 'list-multi':
+                $items = is_string($input) ? explode(',', $input) : $input;
+                if (!is_array($items)) {
+                    return '選択肢から選んでください';
+                }
+                $selected = [];
+                foreach ($items as $item) {
+                    if (!is_string($item) || !in_array($item, $options, true)) {
+                        return '選択肢から選んでください';
+                    }
+                    $selected[$item] = $item;
+                }
+                $value = array_values($selected);
+                return null;
+            default:
+                if (!is_string($input)) {
+                    return '文字列にしてください';
+                }
+                $value = $input;
+                return null;
+        }
+    }
+
+    /**
+     * 旧形式の文字列を、名前 => [label, type, options, value] に分ける。
+     * 切り方は DocumentParser::parseProperties() と同じ（& で分け、最初の = で名前と残りに分け、; で 4 つに分ける）
+     *
+     * @return array<string, array{label: string, type: string, options: string, value: string}>
+     */
+    private static function splitLegacy(string $legacy): array
+    {
+        $entries = [];
+        foreach (explode('&', $legacy) as $part) {
+            $pair = explode('=', $part, 2);
+            if (count($pair) < 2) {
+                continue;
+            }
+            $name = trim($pair[0]);
+            $rest = trim($pair[1]);
+            if ($name === '' || $rest === '') {
+                continue;
+            }
+            $fields = array_pad(explode(';', $rest), 4, '');
+            $type = strtolower(trim($fields[1]));
+            // 取り出す欄: list・menu・list-multi は管理画面で選んだ値の欄（4 番目）、ほかは 3 番目
+            $isChoice = in_array($type, ['list', 'menu', 'list-multi'], true);
+            $entries[$name] = [
+                'label' => self::decodeText($fields[0]),
+                'type' => $type,
+                'options' => self::decodeText($fields[2]),
+                'value' => self::decodeText($isChoice ? $fields[3] : $fields[2]),
+            ];
+        }
+        return $entries;
+    }
+
+    /** 選択肢の文字列（カンマ区切り）を、空と重複を除いた配列にする */
+    private static function splitOptions(string $options): array
+    {
+        $list = [];
+        foreach (explode(',', $options) as $option) {
+            $option = trim($option);
+            if ($option !== '') {
+                $list[$option] = $option;
+            }
+        }
+        return array_values($list);
+    }
+
+    private static function decodeText(string $text): string
+    {
+        return str_replace(['%3D', '%26'], ['=', '&'], $text);
+    }
+
+    /** 文字列の値を型に合わせる。integer は整数として読めるときだけ整数、list-multi はカンマで分けた配列 */
+    private static function typedValue(string $type, string $raw)
+    {
+        if ($type === 'integer') {
+            return preg_match('/^-?[0-9]{1,18}$/', trim($raw)) ? (int) trim($raw) : $raw;
+        }
+        if ($type === 'list-multi') {
+            return self::splitOptions($raw);
+        }
+        return $raw;
+    }
+
+    /** 値を実行時に渡す文字列にする。渡せない値（null など）は null */
+    private static function stringify($value): ?string
+    {
+        if (is_array($value)) {
+            return implode(',', array_map('strval', $value));
+        }
+        if (is_bool($value)) {
+            return $value ? '1' : '0';
+        }
+        if (is_int($value) || is_string($value)) {
+            return (string) $value;
+        }
+        return null;
+    }
+
+    /** DB の values を読むときの整え方。文字列・整数・文字列の配列だけを残す */
+    private static function cleanValues($values): array
+    {
+        $clean = [];
+        foreach (is_array($values) ? $values : [] as $name => $value) {
+            if (is_string($value) || is_int($value)) {
+                $clean[(string) $name] = $value;
+            } elseif (is_array($value)) {
+                $clean[(string) $name] = array_values(array_filter($value, 'is_string'));
+            }
+        }
+        return $clean;
+    }
+
+    /** DB の definitions を読むときの整え方。ラベルが無ければ名前、知らない型は string にする */
+    private static function cleanDefinitions($definitions): array
+    {
+        $clean = [];
+        foreach (is_array($definitions) ? $definitions : [] as $name => $definition) {
+            if (!is_array($definition)) {
+                continue;
+            }
+            $name = (string) $name;
+            $type = $definition['type'] ?? 'string';
+            $definition['type'] = in_array($type, self::TYPES, true) ? $type : 'string';
+            $label = $definition['label'] ?? '';
+            $definition['label'] = is_string($label) && $label !== '' ? $label : $name;
+            $clean[$name] = $definition;
+        }
+        return $clean;
+    }
+
+    /** 保存するときに、既定のままの項目（空の説明・要らない options・required の偽）を外す */
+    private static function compactDefinition(array $definition): array
+    {
+        $out = ['label' => (string) ($definition['label'] ?? '')];
+        if (($definition['description'] ?? '') !== '') {
+            $out['description'] = $definition['description'];
+        }
+        $type = $definition['type'] ?? 'string';
+        if ($type !== 'string') {
+            $out['type'] = $type;
+        }
+        if (!empty($definition['options'])) {
+            $out['options'] = array_values($definition['options']);
+        }
+        if (array_key_exists('default', $definition)) {
+            $out['default'] = $definition['default'];
+        }
+        if (!empty($definition['required'])) {
+            $out['required'] = true;
+        }
+        return $out;
+    }
+
+    private static function manifest(string $path): ?EvoElementManifest
+    {
+        if (!array_key_exists($path, self::$manifests)) {
+            try {
+                self::$manifests[$path] = EvoElementManifest::fromFile($path);
+            } catch (EvoElementManifestException $e) {
+                self::$manifests[$path] = false;
+                if (function_exists('evo')) {
+                    evo()->logEvent(0, 2, 'manifest.json を読めません: ' . $e->getMessage(), 'Element manifest');
+                }
+            }
+        }
+        return self::$manifests[$path] ?: null;
+    }
+}

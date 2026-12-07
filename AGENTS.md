@@ -155,6 +155,7 @@ fix(db): 実行直前でエスケープ処理を統一
 | `core-issues.md`        | コア課題   |
 | `data-table.md`         | 表の部品   |
 | `migrations.md`         | マイグレーション・アップグレード |
+| `element-manifest.md`   | 要素の manifest.json・プロパティの定義と設定値 |
 | `request-input.md`      | リクエスト値 |
 | `deprecations.md`       | 非推奨の機能・警告の残し方 |
 | `file-storage.md`       | ファイルの置き場所・シンボリックリンクの決まり |
