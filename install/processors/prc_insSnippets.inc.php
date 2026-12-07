@@ -24,7 +24,7 @@ foreach ($tplSnippets as $k => $tplInfo) {
     }
 
     $f = [
-        'snippet' => getLast(preg_split("@(//)?\s*<\?php@", file_get_contents($tplInfo['tpl_file_path']))),
+        'snippet' => element_body($tplInfo['entry']),
         'description' => $tplInfo['description'],
         'properties' => $tplInfo['properties']
     ];

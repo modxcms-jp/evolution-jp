@@ -1,0 +1,13 @@
+{
+    "schemaVersion": 1,
+    "name": "modxcms-jp/mm-rules",
+    "type": "chunk",
+    "elementName": "mm_rules",
+    "version": "1.0.5+r2",
+    "description": "ManagerManager用のカスタマイズルール(サンプル)",
+    "category": "Manager and Admin",
+    "file": "chunk.html",
+    "installSet": ["base", "sample"],
+    "upgrade": false,
+    "license": "GPL"
+}

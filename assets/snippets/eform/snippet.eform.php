@@ -1,6 +1,6 @@
 <?php
 /**
- * eForm スニペットの処理（雛形 eform.install_base.tpl から読み込まれる）
+ * eForm スニペットの処理（snippet.php から読み込まれる）
  */
 
 # Set Snippet Paths
@@ -9,7 +9,7 @@ $snipPath = base_path() . "assets/snippets/{$snip_dir}/";
 
 if (evo()->isBackend()) return ''; // don't go any further when inside manager
 
-// eform.install_base.tpl の @version とそろえる
+// manifest.json の version とそろえる
 $version = '1.5.1';
 include("{$snipPath}eform.inc.php");
 

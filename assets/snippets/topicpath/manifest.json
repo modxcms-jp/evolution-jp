@@ -1,0 +1,16 @@
+{
+    "schemaVersion": 1,
+    "name": "modxcms-jp/topicpath",
+    "type": "snippet",
+    "elementName": "TopicPath",
+    "version": "2.3.1",
+    "description": "カスタマイズの自由度が高いパン屑リスト",
+    "category": "Navigation",
+    "file": "snippet.php",
+    "installSet": ["base", "sample"],
+    "license": "GPL",
+    "authors": [{"name": "yamamoto", "homepage": "https://kyms.jp"}],
+    "properties": {
+        "theme": {"label": "Theme", "type": "list", "options": ["simple", "list", "ol", "bootstrap", "bootstrap5", "microdata", "raw"], "default": "simple"}
+    }
+}

@@ -1,0 +1,14 @@
+{
+    "schemaVersion": 1,
+    "name": "modxcms-jp/tinymce7",
+    "type": "plugin",
+    "elementName": "TinyMCE 7 Rich Text Editor",
+    "version": "1.0.1",
+    "description": "Modern TinyMCE 7 integration for Evolution CMS.",
+    "category": "Manager and Admin",
+    "file": "plugin.php",
+    "installSet": ["base"],
+    "license": "GPL",
+    "events": ["OnRichTextEditorRegister", "OnRichTextEditorInit", "OnInterfaceSettingsRender"],
+    "legacyNames": ["TinyMCE Rich Text Editor", "TinyMCE"]
+}

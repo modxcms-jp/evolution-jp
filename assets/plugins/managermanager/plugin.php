@@ -1,23 +1,4 @@
-//<?php
-/**
- * ManagerManager
- *
- * 投稿画面を自由自在にカスタマイズ。
- *
- * @category     plugin
- * @version     0.4.1
- * @license     http://www.gnu.org/copyleft/gpl.html GNU Public License (GPL)
- * 
- * @internal    @properties &config_chunk=Configuration Chunk;text;mm_rules;
- * @internal    @events OnDocFormRender,OnDocFormPrerender,OnBeforeDocFormSave,OnPluginFormRender,OnManagerMainFrameHeaderHTMLBlock
- * @internal    @modx_category Manager and Admin
- * @internal    @legacy_names Image TV Preview, Show Image TVs
- * @internal    @installset base
- * @link http://code.divandesign.biz/modx/managermanager/0.4
- * 
- * @copyright 2012
- */
-
+<?php
 // You can put your ManagerManager rules EITHER in a chunk OR in an external file - whichever suits your development style the best
 
 // To use an external file, put your rules in /assets/plugins/managermanager/mm_rules.inc.php

@@ -43,8 +43,7 @@ foreach ($tplPlugins as $i => $tplInfo) {
     $f = [];
     $f['name'] = $name;
     $f['description'] = $tplInfo['description'];
-    $plugincode = getLast(preg_split("@(//)?\s*<\?php@", file_get_contents($tpl_file_path), 2));
-    $f['plugincode'] = preg_replace("@^.*?/\*\*.*?\*/\s+@s", '', $plugincode, 1);
+    $f['plugincode'] = element_body($tplInfo['entry']);
     $enabledWhere = sprintf("name='%s' AND disabled='0'", db()->escape($name));
     $dbv_plugin = db()->getObject('site_plugins', $enabledWhere, 'id DESC');
     if ($dbv_plugin && $dbv_plugin->properties) {

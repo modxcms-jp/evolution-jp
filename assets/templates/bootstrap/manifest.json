@@ -1,0 +1,12 @@
+{
+    "schemaVersion": 1,
+    "name": "modxcms-jp/bootstrap",
+    "type": "template",
+    "elementName": "Bootstrap",
+    "version": "1.0.0",
+    "description": "学習用途向きのシンプルなテンプレート",
+    "category": "Demo Content",
+    "file": "template.html",
+    "installSet": ["sample"],
+    "license": "GPL"
+}

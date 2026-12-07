@@ -1,0 +1,12 @@
+{
+    "schemaVersion": 1,
+    "name": "modxcms-jp/wayfinder",
+    "type": "snippet",
+    "elementName": "Wayfinder",
+    "version": "2.1.0",
+    "description": "シンプルかつカスタマイズの自由度が高いメニュービルダー",
+    "category": "Navigation",
+    "file": "snippet.php",
+    "installSet": ["base", "sample"],
+    "license": "GPL"
+}

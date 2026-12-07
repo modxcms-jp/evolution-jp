@@ -1,0 +1,13 @@
+{
+    "schemaVersion": 1,
+    "name": "modxcms-jp/document-tags",
+    "type": "tmplvar",
+    "elementName": "キーワード",
+    "description": "キーワードの管理などに。",
+    "category": "Demo Content",
+    "installSet": ["sample"],
+    "caption": "キーワード",
+    "inputType": "text",
+    "default": "MODX",
+    "templateAssignments": ["xRay"]
+}

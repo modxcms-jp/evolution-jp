@@ -100,7 +100,7 @@ function compare_check($params)
     }
 
     $where = [
-        sprintf("`%s`='%s'", key_field($category), $params['name'])
+        sprintf("`%s`='%s'", key_field($category), db()->escape($params['name']))
     ];
     if ($category === 'plugin') {
         $where[] = " AND `disabled`='0'";
@@ -153,10 +153,16 @@ function compare_check($params)
         $old_version = strip_tags(
             $strongPos !== false ? substr($row['description'], 0, $strongPos) : $row['description']
         );
-        if ($params['version'] === $old_version) {
+        $new_version = (string)($params['version'] ?? '');
+        if ($new_version === '') {
+            return 'diff';
+        }
+        if ($new_version === $old_version) {
             return 'same';
         }
-        return 'diff';
+        // DB の版が旧い書き方（2.1.4r2・1.3）でも、同じ版を SemVer に直したもの（2.1.4+r2・1.3.0）と同じとみなす
+        $normalized = EvoElementManifest::normalizeVersion($old_version);
+        return $normalized !== '' && $normalized === $new_version ? 'same' : 'diff';
     }
 
     if ($params['version']) {
@@ -649,6 +655,146 @@ function collectTpls($path)
     natcasesort($files);
 
     return $files;
+}
+
+/**
+ * インストーラーが扱う種類（tv・template など）を EvoElementTypes のキーにする
+ */
+function element_type($installerType)
+{
+    return $installerType === 'tv' ? 'tmplvar' : $installerType;
+}
+
+/**
+ * 同梱の要素を種類ごとに集める。assets/<種類のディレクトリ>/<名前>/manifest.json を EvoElementManifest で読み、
+ * 外から入れた旧い雛形（*.install_base.tpl）も EvoLegacyDocblock で読む。
+ * 旧い雛形は、同じ種類・同じ elementName の manifest.json があるとき、manifest.json のあるディレクトリにあるときは使わない
+ * （上書きで上げたサイトには、古い雛形と新しい manifest.json の両方が見える）。
+ * 読めない manifest.json は、その要素だけ外し、インストールのログに場所とエラーを残す。
+ *
+ * @return array<int, array{manifest: EvoElementManifest, source: string, tpl_file_path: string, version: string, legacy_version: string}>
+ */
+function collect_elements($installerType)
+{
+    require_once MODX_BASE_PATH . 'manager/includes/element_manifest.class.inc.php';
+    require_once MODX_BASE_PATH . 'manager/includes/element_legacy_docblock.class.inc.php';
+
+    $type = element_type($installerType);
+    $base = MODX_BASE_PATH . 'assets/' . EvoElementTypes::manifest($type)['dir'] . '/';
+    $entries = [];
+    $names = [];
+    $manifestDirs = [];
+
+    $files = glob($base . '*/manifest.json') ?: [];
+    natcasesort($files);
+    foreach ($files as $file) {
+        $relative = substr($file, strlen(MODX_BASE_PATH));
+        $manifestDirs[dirname($file)] = true;
+        try {
+            $manifest = EvoElementManifest::fromFile($relative);
+            if ($manifest->type() !== $type) {
+                throw new EvoElementManifestException(
+                    [['path' => '/type', 'message' => "置き場所の種類 {$type} と違います: " . $manifest->type()]],
+                    $relative
+                );
+            }
+        } catch (EvoElementManifestException $e) {
+            log_install_event('manifest.json を読めないので、この要素は入れません', [
+                'path' => $relative,
+                'errors' => $e->errors(),
+            ]);
+            continue;
+        }
+        $names[$manifest->elementName()] = true;
+        $entries[] = [
+            'manifest' => $manifest,
+            'source' => 'manifest',
+            'tpl_file_path' => $manifest->file() === ''
+                ? $file
+                : MODX_BASE_PATH . $manifest->directoryPath() . '/' . $manifest->file(),
+            'version' => $manifest->version(),
+            'legacy_version' => '',
+        ];
+    }
+
+    foreach (collectTpls($base) as $tplfile) {
+        if ($type === 'plugin' && strpos($tplfile, '/mgr_custom/') !== false) {
+            continue;
+        }
+        if (isset($manifestDirs[dirname($tplfile)])) {
+            continue;
+        }
+        $notes = [];
+        try {
+            $data = EvoLegacyDocblock::parseFile($tplfile, $type, $notes);
+            if (!$data) {
+                continue;
+            }
+            $manifest = EvoElementManifest::fromArray($data, '', true);
+        } catch (EvoElementManifestException $e) {
+            log_install_event('旧い雛形を読めないので、この要素は入れません', [
+                'path' => substr($tplfile, strlen(MODX_BASE_PATH)),
+                'errors' => $e->errors(),
+            ]);
+            continue;
+        }
+        if (isset($names[$manifest->elementName()])) {
+            continue;
+        }
+        $legacyVersion = '';
+        foreach ($notes as $note) {
+            if ($note['kind'] === 'legacy_version') {
+                $legacyVersion = (string)$note['value'];
+            }
+        }
+        $entries[] = [
+            'manifest' => $manifest,
+            'source' => 'legacy',
+            'tpl_file_path' => $tplfile,
+            'version' => $manifest->version(),
+            'legacy_version' => $legacyVersion,
+        ];
+    }
+    return $entries;
+}
+
+/**
+ * 画面・DB の説明に出す版。SemVer に直せない旧い版は、元の文字列を使う
+ */
+function element_display_version(array $entry)
+{
+    return $entry['version'] !== '' ? $entry['version'] : $entry['legacy_version'];
+}
+
+/**
+ * 版つきの説明（<strong>版</strong> 説明）
+ */
+function element_description_with_version(array $entry)
+{
+    $version = element_display_version($entry);
+    $description = $entry['manifest']->description();
+    return $version === '' ? $description : sprintf('<strong>%s</strong> %s', $version, $description);
+}
+
+/**
+ * DB に入れる本体。manifest.json の file は先頭の <?php の行を外したもの（本体のファイルに旧 DocBlock は無い）。
+ * 旧い雛形は、スニペットだけ DocBlock ごと、ほかは最初の DocBlock を外す。
+ * 読めなければ例外（EvoElementManifestException。呼び出し元が ng を出す）
+ */
+function element_body(array $entry)
+{
+    if ($entry['source'] === 'manifest') {
+        return (string)$entry['manifest']->body();
+    }
+    $source = file_get_contents($entry['tpl_file_path']);
+    $type = $entry['manifest']->type();
+    if ($type === 'snippet') {
+        return getLast(preg_split("@(//)?\s*<\?php@", $source));
+    }
+    if ($type === 'plugin' || $type === 'module') {
+        $source = getLast(preg_split("@(//)?\s*<\?php@", $source, 2));
+    }
+    return preg_replace("@^.*?/\*\*.*?\*/\s+@s", '', $source, 1);
 }
 
 // 画面のテンプレートに渡す値。template.tpl の language_code・encoding・help などは言語配列から入る

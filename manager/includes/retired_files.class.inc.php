@@ -234,6 +234,26 @@ class EvoRetiredFiles
                     'common/images/misc/ajax-loader.gif',
                 ],
             ],
+            // 同梱の要素の旧い雛形（先頭の DocBlock に定義を書いたもの）。1.0.0J〜1.3.x が配布した。定義は各要素のディレクトリの
+            // manifest.json に移した（#2075）。残ると、アップデーターが旧い雛形を外から入れた要素として二重に読む
+            'element_install_base' => [
+                'dir' => 'assets/',
+                'files' => [
+                    'chunks/mm_rules.install_base.tpl',
+                    'modules/docmanager/docmanager.install_base.tpl',
+                    'plugins/fmp/fmp.install_base.tpl',
+                    'plugins/managermanager/mm.install_base.tpl',
+                    'plugins/qm/qm.install_base.tpl',
+                    'plugins/tinymce7/tinymce.install_base.tpl',
+                    'snippets/ditto/ditto.install_base.tpl',
+                    'snippets/eform/eform.install_base.tpl',
+                    'snippets/topicpath/topicpath.install_base.tpl',
+                    'snippets/wayfinder/wayfinder.install_base.tpl',
+                    'snippets/weblogin/weblogin.install_base.tpl',
+                    'templates/bootstrap/bootstrap.install_base.tpl',
+                    'tvs/documentTags.install_base.tpl',
+                ],
+            ],
         ];
     }
 

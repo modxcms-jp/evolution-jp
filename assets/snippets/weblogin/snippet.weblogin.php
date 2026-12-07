@@ -1,8 +1,8 @@
 <?php
 /**
- * WebLogin スニペットの処理（雛形 weblogin.install_base.tpl から読み込まれる）
+ * WebLogin スニペットの処理（snippet.php から読み込まれる）
  *
- * 雛形の @version は、WebLogin の版（1.3）。
+ * manifest.json の version は、WebLogin の版（1.3.0）。
  */
 
 /* --------------------------------

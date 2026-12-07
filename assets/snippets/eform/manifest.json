@@ -1,0 +1,12 @@
+{
+    "schemaVersion": 1,
+    "name": "modxcms-jp/eform",
+    "type": "snippet",
+    "elementName": "eForm",
+    "version": "1.5.1",
+    "description": "メール送信フォームなどに使える多機能フォームプロセッサー",
+    "category": "Forms",
+    "file": "snippet.php",
+    "installSet": ["base", "sample"],
+    "license": "GPL"
+}

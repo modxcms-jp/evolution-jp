@@ -23,9 +23,8 @@ foreach ($tplModules as $k => $tplInfo) {
         continue;
     }
 
-    $modulecode = getLast(preg_split("@(//)?\s*<\?php@", file_get_contents($tplInfo['tpl_file_path']), 2));
     $f = [
-        'modulecode' => preg_replace("@^.*?/\*\*.*?\*/\s+@s", '', $modulecode, 1),
+        'modulecode' => element_body($tplInfo['entry']),
         'description' => $tplInfo['description'],
         'properties' => $tplInfo['properties'],
         'enable_sharedparams' => $tplInfo['shareparams'],
