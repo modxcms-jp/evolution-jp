@@ -41,8 +41,8 @@ $_lang["checking_if_export_writable"] = '<span class="mono">/temp/export</span>�
 $_lang["checking_if_images_exist"] = '<span class="mono">/content/images</span>,<span class="mono">/content/files</span>,<span class="mono">/content/media</span>ディレクトリの存在（なければ転送に失敗しています）: ';
 $_lang["checking_if_images_writable"] = '<span class="mono">/content/images</span>,<span class="mono">/content/files</span>,<span class="mono">/content/media</span>ディレクトリの書き込み属性: ';
 $_lang["checking_sql_version"] = 'SQLのバージョン: ';
-$_lang["upgrade_old_db_title"] = 'この版からはアップデートできません';
-$_lang["upgrade_old_db_not_supported"] = 'このデータベースは 1.0.0J より古い版のもので、この版から直接アップデートすることはできません。データベースはまだ変更していません。サイトのファイルを元に戻してください。';
+$_lang["upgrade_old_db_title"] = 'このバージョンからはアップデートできません';
+$_lang["upgrade_old_db_not_supported"] = 'このデータベースは 1.0.0J より古いバージョンのもので、このバージョンから直接アップデートすることはできません。データベースはまだ変更していません。サイトのファイルを元に戻してください。';
 $_lang["checking_sessions"] = 'セッションの動作: ';
 $_lang["chunks"] = 'チャンク';
 $_lang["config_permissions_note"] = '<span class="mono">/manager/includes/</span>に<span class="mono">config.inc.php</span>という空のファイルを置き（同じ場所のconfig.inc.php.blankの名前を変えてもかまいません）、パーミッションを606などにしてください。';
