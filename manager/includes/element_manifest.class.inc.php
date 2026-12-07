@@ -253,11 +253,22 @@ final class EvoElementManifest
         return self::schema()['$defs']['property']['properties']['type']['enum'];
     }
 
-    /** プロパティの名前として使える形か（スキーマの properties の propertyNames が正本。管理画面の足す行が使う） */
+    /** プロパティの名前の決まり（スキーマの properties の propertyNames が正本） */
+    private static function propertyNameRule(): array
+    {
+        return self::schema()['properties']['properties']['propertyNames'];
+    }
+
+    /** プロパティの名前として使える形か（スキーマの propertyNames を当てる。管理画面の足す行が使う） */
     public static function isPropertyName(string $name): bool
     {
-        $rule = self::schema()['properties']['properties']['propertyNames'];
-        return strlen($name) <= $rule['maxLength'] && preg_match('/' . str_replace('/', '\\/', $rule['pattern']) . '/D', $name) === 1;
+        return !EvoJsonSchemaLite::validate([$name => true], ['type' => 'object', 'propertyNames' => self::propertyNameRule()]);
+    }
+
+    /** プロパティの名前の最大の長さ（スキーマの propertyNames の maxLength） */
+    public static function propertyNameMaxLength(): int
+    {
+        return (int) self::propertyNameRule()['maxLength'];
     }
 
     /** 読み込んだ JSON Schema（1 回の処理で 1 度だけ読み、未対応のキーワードがないかも確かめる） */

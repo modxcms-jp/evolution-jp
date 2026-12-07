@@ -8,7 +8,8 @@
  * 入れ物の中の既定値の知らせ [data-prop-default-hint] がある。
  * 入力欄はいつも触れる。値が既定値と違うあいだだけ、ボタンと既定値の知らせを出す（hidden を外す）。
  * ボタンを押すと、入力欄を既定値に戻す（既定値が無ければ空にする）。読み取り専用の欄では動かさない。
- * 比べ方は PHP の EvoElementPropertiesForm::sameAsDefault() と同じ（list-multi は集合、ほかは改行を LF にそろえた文字列）。
+ * 比べ方は PHP の EvoElementProperties::sameValue()（保存の比べ方）と同じ（list-multi は集合、integer は整数にそろえた文字列、
+ * ほかは改行を LF にそろえた文字列）。
  *
  * 使い方: EvoPropertyDefaults.init(document.forms['mutate']);
  */
@@ -57,8 +58,17 @@ var EvoPropertyDefaults = (function () {
         if (box.getAttribute('data-type') === 'list-multi') {
             return set(value) === set(Array.isArray(def) ? def : []);
         }
-        const text = lineFeeds(value);
-        return (box.getAttribute('data-type') === 'integer' ? text.trim() : text) === lineFeeds(def === null ? '' : def);
+        const other = lineFeeds(def === null ? '' : def);
+        if (box.getAttribute('data-type') === 'integer') {
+            return integerText(value) === integerText(other);
+        }
+        return lineFeeds(value) === other;
+    }
+
+    // 前後の空白を除き、整数として読める文字列は先頭の 0 を落とす（`05` と `5` は同じ。PHP の sameValue() と同じ）
+    function integerText(text) {
+        const trimmed = String(text).trim();
+        return /^-?[0-9]{1,18}$/.test(trimmed) ? String(parseInt(trimmed, 10)) : trimmed;
     }
 
     function update(box) {
@@ -81,6 +91,9 @@ var EvoPropertyDefaults = (function () {
             }
         });
         update(box);
+        // 値が変わったことを、フォームの変更を見張る処理（change）にも伝える
+        const first = controls(box)[0];
+        if (first) first.dispatchEvent(new Event('change', {bubbles: true}));
     }
 
     function locked(box) {

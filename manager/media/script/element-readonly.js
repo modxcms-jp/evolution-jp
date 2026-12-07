@@ -6,7 +6,7 @@
  * - 選択（select）・チェックボックス・ラジオ・ファイルの選択は readOnly が効かないので disabled にする。
  *   select には readonly の class を付けて、テキスト欄と同じ灰色の地にする
  * - 効く範囲は渡したフォームの中だけ。操作ボタンの領域（.actionButtons。複製・削除・「保存後の動作」の選択など）は除く
- * - あとから作られる欄（パラメーターの表など）と、エディター（TinyMCE など）が置き換えた欄には効かない。
+ * - あとから JS が作る欄と、エディター（TinyMCE など）が置き換えた欄には効かない。
  *   エディターの欄は readonly を引き継がないが、保存ボタンは出ず、保存の処理も断るので書き換えは保存できない
  *
  * 使い方: 読み取り専用で出すときだけ呼ぶ。
@@ -23,7 +23,7 @@ var EvoElementReadonly = (function () {
 
     function apply(form) {
         if (!form || !form.querySelectorAll) return;
-        // プロパティの表の「既定値に戻す」「行を足す」ボタン（element-properties.js）も押せなくする
+        // プロパティの表の「既定値に戻す」「行を足す」ボタン（element-properties.js）。入力欄と同じく、押せなくする
         form.querySelectorAll('[data-prop-reset], [data-prop-add-button]').forEach(function (el) {
             el.disabled = true;
         });

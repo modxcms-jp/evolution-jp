@@ -368,27 +368,28 @@ final class EvoElementProperties
      * 管理画面のフォームの値から、新しい設定値を作る。
      *
      * $posted は名前 => 入力値（list-multi は選んだ項目の配列、ほかは文字列）、$remove は消す名前（名前 => 真）。
-     * 定義にある名前だけを受ける（定義に無い名前は $remove でのみ消せる）。送られていない名前は今の値のまま。
+     * 送られていない名前は今の値のまま。
      *
-     * - 既定値と同じ値は、設定値にせず未設定にする（list-multi は並びを問わず集合で比べる。文字列は改行を LF にそろえて比べる）
+     * 定義の無い今の設定値（追加のパラメーター）と、足す組（$added）は、既定値の無い textarea の定義（ラベルは名前）とみなし、
+     * この関数の中で定義に足して、定義の行と同じ経路で扱う（呼び出し側は足さない）。
+     *
+     * - 既定値と同じ値は、設定値にせず未設定にする（比べ方は sameValue()）
+     * - 既定値の無い欄（定義の行と追加のパラメーター）は、空（空文字・何も選ばない・空の選択肢）で送られたら、今の値が空文字でも未設定にする
      * - 今の設定値と同じ値で送られたものは、型に直さずそのまま残す（選択肢から外れた値や整数として読めない値を、勝手に変えない）。
      *   list・list-multi は、今の設定値にある項目も選択肢として受ける
-     * - 既定値が無く、設定値も無い項目が空で送られたものは、未設定のまま（触っていない）
-     * - integer を空にすると未設定にする。整数にできない文字は errors。既定値が無い list を空の選択肢にしたときも未設定にする
+     * - integer を空にすると未設定にする。整数にできない文字は errors
      * - list-multi を何も選ばないと、既定値が空でないときは空の配列（「何も選ばない」という設定として残る。実行時は空文字を渡す）、
      *   既定値が空か無いときは未設定にする。選んだ項目は、選択肢の順に並べて保存する
-     * - string・textarea を空にして既定値が空でないときは、空文字の設定値にする（空文字を渡す）。textarea の改行は LF にそろえる
+     * - 既定値のある string・textarea を空にして既定値が空でないときは、空文字の設定値にする（空文字を渡す）。textarea の改行は LF にそろえる
      * - 型や選択肢に合わない値は保存せず errors に入れる（values は、その値だけ今のまま）。code は not_integer・not_option・not_text
-     *
-     * - 既定値の無い string・textarea を空にして送ると、未設定に戻す（今の値と同じ空文字で送られたものは、触っていないので残す）
      * - $added は、足す名前と値の組 [['name' => …, 'value' => …], …]。名前も値も空の組は無視する。名前が空で値がある（empty_name）、
-     *   名前の形が合わない（bad_name。EvoElementManifest::isPropertyName()）、定義・今の設定値・ほかの組と重なる（duplicate）ときは
-     *   足さず errors に入れる。足す組は、既定値の無い textarea の定義（ラベルは名前）とみなし、定義の行と同じ経路で扱う
-     *
-     * 定義に無い今の設定値（追加のパラメーター）も、呼び出し側が同じ定義（既定値の無い textarea）を $definitions に足して渡す
+     *   名前の形が合わない（bad_name。EvoElementManifest::isPropertyName()）、定義・今の設定値・消す名前（$remove）・ほかの組と重なる
+     *   （duplicate）ときは、足さず errors に入れる
      *
      * @param array<string, array> $definitions
      * @param array<string, mixed> $current 今の設定値
+     * @param array<string, mixed> $posted
+     * @param array<string, mixed> $remove
      * @param array<int, array{name: string, value: string}> $added
      * @return array{values: array, errors: array<int, array{name: string, path: string, code: string}>}
      */
@@ -402,6 +403,10 @@ final class EvoElementProperties
         $values = $current;
         $errors = [];
 
+        foreach (array_diff_key($current, $definitions) as $name => $unused) {
+            $definitions[(string) $name] = ['label' => (string) $name, 'type' => 'textarea'];
+        }
+
         $taken = [];
         foreach ($added as $pair) {
             $name = trim((string) ($pair['name'] ?? ''));
@@ -414,7 +419,7 @@ final class EvoElementProperties
                 $code = 'empty_name';
             } elseif (!EvoElementManifest::isPropertyName($name)) {
                 $code = 'bad_name';
-            } elseif (isset($definitions[$name]) || array_key_exists($name, $current) || isset($taken[$name])) {
+            } elseif (isset($definitions[$name]) || !empty($remove[$name]) || isset($taken[$name])) {
                 $code = 'duplicate';
             }
             if ($code !== null) {
@@ -439,12 +444,14 @@ final class EvoElementProperties
             $default = array_key_exists('default', $definition) ? $definition['default'] : null;
             $hasValue = array_key_exists($name, $current);
 
+            if ($default === null && ($input === '' || $input === [])) {
+                // 既定値の無い欄は、空なら未設定（今の値が空文字でも）
+                unset($values[$name]);
+                continue;
+            }
             if ($hasValue && self::sameValue($type, $input, $current[$name])) {
                 $value = $current[$name];
             } else {
-                if (!$hasValue && $default === null && ($input === '' || $input === [])) {
-                    continue;
-                }
                 $code = self::postedValue($definition, $input, $current[$name] ?? null, $value);
                 if ($code !== null) {
                     $errors[] = ['name' => $name, 'path' => "/values/{$name}", 'code' => $code];
@@ -536,25 +543,37 @@ final class EvoElementProperties
     }
 
     /**
-     * 2 つの値が同じか。list-multi は並びを問わず集合で、ほかは実行時に渡す文字列で比べる（改行は LF にそろえる）
+     * 2 つの値が同じか（保存の比べ方。管理画面の表の「既定値と違う行」の出し分けも、これで比べる）。
+     * list-multi は並びを問わず集合で、integer は整数として読める文字列を整数にそろえて（`05` と `5`、前後の空白は同じ）、
+     * ほかは実行時に渡す文字列で比べる。文字列は改行を LF にそろえる
      *
      * @param mixed $a
      * @param mixed $b
      */
-    private static function sameValue(string $type, $a, $b): bool
+    public static function sameValue(string $type, $a, $b): bool
     {
         if ($type === 'list-multi') {
             $set = static function ($value): array {
                 $items = is_array($value) ? $value : self::splitOptions((string) $value);
                 $items = array_values(array_unique(array_map('strval', $items)));
-                sort($items);
+                sort($items, SORT_STRING);
                 return $items;
             };
             return $set($a) === $set($b);
         }
         $a = self::stringify($a);
         $b = self::stringify($b);
-        return $a !== null && $b !== null && self::lineFeeds($a) === self::lineFeeds($b);
+        if ($a === null || $b === null) {
+            return false;
+        }
+        if ($type === 'integer') {
+            $integer = static function (string $text): string {
+                $text = trim($text);
+                return preg_match('/^-?[0-9]{1,18}$/', $text) ? (string) (int) $text : $text;
+            };
+            return $integer($a) === $integer($b);
+        }
+        return self::lineFeeds($a) === self::lineFeeds($b);
     }
 
     /** 改行を LF にそろえる（ブラウザは textarea を CRLF で送る） */

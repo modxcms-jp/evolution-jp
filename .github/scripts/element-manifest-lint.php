@@ -18,7 +18,20 @@ $root = dirname(__DIR__, 2);
 define('MODX_BASE_PATH', $root . '/');
 define('MODX_CORE_PATH', $root . '/manager/includes/');
 
-foreach (['element_manifest', 'element_legacy_docblock', 'element_properties'] as $file) {
+if (!function_exists('hsc')) {
+    function hsc($value): string
+    {
+        return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+    }
+}
+if (!function_exists('lang')) {
+    function lang($key): string
+    {
+        return (string) $key;
+    }
+}
+
+foreach (['element_manifest', 'element_legacy_docblock', 'element_properties', 'element_properties_form'] as $file) {
     $path = MODX_CORE_PATH . $file . '.class.inc.php';
     if (!is_file($path)) {
         fwrite(STDERR, "ファイルがありません: {$path}\n");
@@ -429,7 +442,7 @@ function selfCheckProperties(array &$violations): void
         []
     );
     expect($violations, 'form-unchanged-off-options', $form['errors'] === []
-        && $form['values'] === ['n' => 'abc', 'l' => '', 'm' => ['x', 'gone']], json_encode($form));
+        && $form['values'] === ['n' => 'abc', 'm' => ['x', 'gone']], json_encode($form));
     $form = EvoElementProperties::valuesFromForm($formDefs, ['m' => ['x', 'gone']], ['m' => ['gone']], []);
     expect($violations, 'form-off-options-removable', $form['errors'] === [] && $form['values'] === ['m' => ['gone']], json_encode($form));
 
@@ -479,7 +492,10 @@ function selfCheckProperties(array &$violations): void
         's' => ['label' => 'S', 'type' => 'string', 'default' => 'd'],
     ];
     $form = EvoElementProperties::valuesFromForm($noDefDefs, ['u' => 'v', 'e' => '', 's' => 'x'], ['u' => '', 'e' => '', 's' => ''], []);
-    expect($violations, 'form-no-default-empty', $form['values'] === ['e' => '', 's' => ''], json_encode($form));
+    expect($violations, 'form-no-default-empty', $form['values'] === ['s' => ''], json_encode($form));
+    // 既定値の無い欄は、今の値が空文字でも、空で送れば未設定にする（触っていなくても。空は渡さない）
+    $form = EvoElementProperties::valuesFromForm($noDefDefs, ['e' => ''], ['e' => ''], []);
+    expect($violations, 'form-no-default-empty-current', $form['values'] === [], json_encode($form));
     // 足す組: 空の組は無視、名前の形・重なり・名前が空で値がある組は差し戻し
     $form = EvoElementProperties::valuesFromForm(
         ['d' => ['label' => 'D', 'type' => 'string', 'default' => 'x']],
@@ -503,6 +519,22 @@ function selfCheckProperties(array &$violations): void
     expect($violations, 'added-value', $form['values'] === ['cur' => 'v', 'dateFormat' => "a\nb"], json_encode($form));
     expect($violations, 'property-name-rule', EvoElementManifest::isPropertyName('a.b-c_1') && !EvoElementManifest::isPropertyName('1a')
         && !EvoElementManifest::isPropertyName(str_repeat('a', 65)) && !EvoElementManifest::isPropertyName("a\n"));
+    // 「消す」と同じ名前の「足す」は重なりとして断る
+    $form = EvoElementProperties::valuesFromForm(
+        [],
+        [],
+        [],
+        ['gone' => '1'],
+        [['name' => 'gone', 'value' => '1']]
+    );
+    expect($violations, 'added-duplicates-removed', array_column($form['errors'], 'code') === ['duplicate'], json_encode($form));
+    // 比べ方（保存と、表の「既定値と違う行」の出し分けが同じ）: integer は整数にそろえ、list-multi は並びを問わない
+    expect($violations, 'same-integer', EvoElementProperties::sameValue('integer', '05', '5')
+        && EvoElementProperties::sameValue('integer', ' 5 ', 5) && !EvoElementProperties::sameValue('integer', '6', '5')
+        && !EvoElementProperties::sameValue('integer', 'a', '5'));
+    expect($violations, 'same-list-multi', EvoElementProperties::sameValue('list-multi', ['b', 'a', '10'], ['10', 'a', 'b'])
+        && !EvoElementProperties::sameValue('list-multi', ['a'], ['a', 'b']));
+    selfCheckFormRoundTrip($violations);
     // 定義の行を消す（DB の definitions）。定義ごと値も消える
     $stored = EvoElementProperties::encode(['k' => 'v', 'j' => 'w'], ['k' => ['label' => 'K', 'default' => 'x'], 'j' => ['label' => 'J']]);
     $info = EvoElementProperties::inspect(['properties' => $stored, 'manifest_path' => '']);
@@ -513,6 +545,81 @@ function selfCheckProperties(array &$violations): void
     expect($violations, 'inspect-definitions-state', $info['state'] === 'definitions' && $info['unknown'] === []);
     $info = EvoElementProperties::inspect(['properties' => EvoElementProperties::encode(['k' => 'v'], null), 'manifest_path' => '']);
     expect($violations, 'inspect-values-only-is-none', $info['state'] === 'none' && array_keys($info['unknown']) === ['k']);
+}
+
+/**
+ * 画面の入力欄（EvoElementPropertiesForm::control()）の HTML を出し、ブラウザが送る値を取り出して valuesFromForm() に通す。
+ * 触らずに保存して、設定値が変わらないこと（今の値が選択肢に無い list・改行を含む string など）を確かめる
+ */
+function selfCheckFormRoundTrip(array &$violations): void
+{
+    $control = new ReflectionMethod('EvoElementPropertiesForm', 'control');
+    $control->setAccessible(true);
+    $cases = [
+        'list-no-default-not-listed' => [['label' => 'L', 'type' => 'list', 'options' => ['p', 'q']], 'z', true],
+        'list-no-default-unset' => [['label' => 'L', 'type' => 'list', 'options' => ['p', 'q']], null, false],
+        'list-default-not-listed' => [['label' => 'L', 'type' => 'list', 'options' => ['p', 'q'], 'default' => 'p'], 'gone', true],
+        'list-default-empty-value' => [['label' => 'L', 'type' => 'list', 'options' => ['p', 'q'], 'default' => 'p'], '', true],
+        'list-multi-not-listed' => [['label' => 'M', 'type' => 'list-multi', 'options' => ['a', 'b'], 'default' => ['a']], ['b', 'gone'], true],
+        'string-newline' => [['label' => 'S', 'type' => 'string'], "a\nb", true],
+        'string-plain' => [['label' => 'S', 'type' => 'string', 'default' => 'x'], 'y', true],
+        'textarea-leading-newline' => [['label' => 'T', 'type' => 'textarea'], "\nabc", true],
+        'integer-zero-padded' => [['label' => 'I', 'type' => 'integer'], '05', true],
+    ];
+    foreach ($cases as $label => [$definition, $current, $has]) {
+        $default = array_key_exists('default', $definition) ? $definition['default'] : null;
+        $html = $control->invoke(null, 'p', $definition, $current ?? $default, $default, 'prop-value-1', false);
+        $dom = new DOMDocument();
+        @$dom->loadHTML('<?xml encoding="UTF-8"><body>' . $html . '</body>');
+        $posted = [];
+        $xpath = new DOMXPath($dom);
+        foreach ($xpath->query('//select|//textarea|//input[@name]') as $el) {
+            $name = $el->getAttribute('name');
+            $multi = substr($name, -2) === '[]';
+            $key = $multi ? substr($name, 11, -3) : substr($name, 11, -1);
+            if ($el->nodeName === 'select') {
+                $value = '';
+                $first = true;
+                foreach ($el->getElementsByTagName('option') as $option) {
+                    if ($first || $option->hasAttribute('selected')) {
+                        $value = $option->getAttribute('value');
+                    }
+                    $first = false;
+                    if ($option->hasAttribute('selected')) {
+                        break;
+                    }
+                }
+                $posted[$key] = $value;
+            } elseif ($el->nodeName === 'textarea') {
+                $text = $el->textContent;
+                // ブラウザは、開始タグの直後の改行を 1 つ読み飛ばす
+                $posted[$key] = $text !== '' && $text[0] === "\n" ? substr($text, 1) : $text;
+            } elseif ($el->getAttribute('type') === 'checkbox') {
+                if ($el->hasAttribute('checked')) {
+                    $posted[$key][] = $el->getAttribute('value');
+                }
+            } elseif ($multi) {
+                $posted[$key][] = $el->getAttribute('value');
+            } else {
+                $posted[$key] = $el->getAttribute('value');
+            }
+        }
+        // 保存の処理（EvoElementPropertiesForm::cleanPosted()）と同じく、list-multi の空の項目を除く
+        foreach ($posted as $key => $value) {
+            if (is_array($value)) {
+                $posted[$key] = array_values(array_filter($value, static function ($item) {
+                    return $item !== '';
+                }));
+            }
+        }
+        $form = EvoElementProperties::valuesFromForm(['p' => $definition], $has ? ['p' => $current] : [], $posted, []);
+        expect(
+            $violations,
+            "roundtrip-{$label}",
+            $form['errors'] === [] && $form['values'] === ($has ? ['p' => $current] : []),
+            json_encode([$posted, $form], JSON_UNESCAPED_UNICODE)
+        );
+    }
 }
 
 function selfCheckDocblock(array &$violations): void

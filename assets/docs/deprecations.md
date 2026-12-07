@@ -284,7 +284,7 @@ PR・Issue: #1357
 
 ### 要素の properties 列と版
 
-スニペット・プラグイン・モジュールの `properties` 列を、旧形式の文字列（`&名前=ラベル;型;値 …`）から JSON に変えた。警告: なし。要素の定義（ラベル・型・選択肢・既定値）は同梱の要素の `manifest.json` に移り、DB には設定値だけが入る（仕様は `element-manifest.md`）。6 つの要素の表には `manifest_path`（manifest.json のパス）と `version`（登録したときの定義の版）の列が増え、説明文の先頭の `<strong>版</strong>` は `version` の列に移る。
+スニペット・プラグイン・モジュールの `properties` 列を、旧形式の文字列（`&名前=ラベル;型;値 …`）から JSON に変えた。警告: なし。要素の定義（ラベル・型・選択肢・既定値）は同梱の要素の `manifest.json` に移り、DB には設定値だけが入る（仕様は `element-manifest.md`）。6 つの要素の表には `manifest_path`（manifest.json のパス）と `version`（登録したときの定義のバージョン）の列が増え、説明文の先頭の `<strong>版</strong>` は `version` の列に移る。
 
 - 列の形は `{"values": {名前: 値}, "definitions": {名前: 定義}}`。`values` は設定値で、キーが無ければ未設定（実行時は既定値）。`definitions` は manifest.json の無い要素だけが持つ。値が空のプロパティは、既定値が無ければ今も実行時に渡らない（移すときに未設定にする）
 - `properties` 列を SQL で直接読んで旧形式の文字列として解釈している拡張は、JSON を読む。同じ要素の実行時の値は `evo()->parseProperties($row['properties'])` ではなく、manifest.json の既定値を合わせた `EvoElementProperties::runtimeValues($row)`（行に `manifest_path` を含める）で取る。`evo()->parseProperties()` は、配列ならそのまま、JSON の文字列なら行の中の定義の既定値と設定値を合わせたもの、旧形式の文字列なら今までの読み方で返すので、旧形式を渡す呼び出しは動き続ける（manifest.json の既定値は、行を渡さない `parseProperties()` からは見えない）

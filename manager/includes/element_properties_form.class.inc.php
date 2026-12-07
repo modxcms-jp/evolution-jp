@@ -106,11 +106,6 @@ final class EvoElementPropertiesForm
                 }
             }
         }
-        // 定義の無い設定値は、既定値の無い textarea の定義（ラベルは名前）として、定義の行と同じ経路で保存する
-        $withExtra = $definitions;
-        foreach (array_keys($info['unknown']) as $name) {
-            $withExtra[$name] = ['label' => (string) $name, 'type' => 'textarea'];
-        }
         $added = [];
         $newValues = self::postedList('prop_new_value');
         foreach (self::postedList('prop_new_name') as $i => $newName) {
@@ -118,7 +113,7 @@ final class EvoElementPropertiesForm
         }
 
         $result = EvoElementProperties::valuesFromForm(
-            $withExtra,
+            $definitions,
             $info['values'],
             self::cleanPosted(self::postedArray('prop_value')),
             $remove,
@@ -128,7 +123,7 @@ final class EvoElementPropertiesForm
             $messages = [lang('element_prop_error_head')];
             foreach ($result['errors'] as $error) {
                 $label = $info['definitions'][$error['name']]['label'] ?? $error['name'];
-                $messages[] = sprintf(lang('element_prop_error_' . $error['code']), $label);
+                $messages[] = sprintf(lang('element_prop_error_' . $error['code']), $label, EvoElementManifest::propertyNameMaxLength());
             }
             return ['properties' => null, 'errors' => $messages];
         }
@@ -262,7 +257,10 @@ final class EvoElementPropertiesForm
             if ($type !== 'list-multi') {
                 $label = '<label for="' . $controlId . '">' . $label . '</label>';
             }
-            $changed = !self::sameAsDefault($type, $current, $default);
+            if ($definition['label'] !== $name) {
+                $label .= ' <code class="evo-prop-name">' . hsc($name) . '</code>';
+            }
+            $changed = self::differsFromDefault($type, $current, $default);
             $html .= EvoFieldRow::render([
                 'field' => 'prop-' . $name,
                 'label' => $label,
@@ -276,31 +274,25 @@ final class EvoElementPropertiesForm
     }
 
     /**
-     * 値が既定値と同じか（element-properties.js の比べ方と同じ。保存の比べ方は EvoElementProperties::valuesFromForm()）。
-     * list-multi は並びを問わず集合で、ほかは改行を LF にそろえて比べる。既定値が無いときは、空を同じとする
+     * 値が既定値と違うか（既定値に戻すボタンと「既定値: …」を出す条件）。比べ方は保存と同じ EvoElementProperties::sameValue()
+     * （element-properties.js も同じ比べ方）。既定値が無いときは、空でなければ違う
      *
      * @param mixed $value
      * @param mixed $default
      */
-    private static function sameAsDefault(string $type, $value, $default): bool
+    private static function differsFromDefault(string $type, $value, $default): bool
     {
-        $normalize = static function ($v) use ($type): string {
-            if ($type === 'list-multi') {
-                $items = is_array($v) ? $v : explode(',', (string) $v);
-                $items = array_unique(array_filter(array_map('trim', array_map('strval', $items)), 'strlen'));
-                sort($items);
-                return implode("\n", $items);
-            }
-            return str_replace(["\r\n", "\r"], "\n", is_array($v) ? implode(',', $v) : (string) ($v ?? ''));
-        };
-        return $normalize($value) === $normalize($default);
+        if ($default === null) {
+            return !($value === null || $value === '' || $value === []);
+        }
+        return !EvoElementProperties::sameValue($type, $value, $default);
     }
 
-    /** 既定値に戻すボタン。既定値と違うときだけ出す（element-properties.js が切り替える）。アイコンは CSS（forms.css の .evo-prop-reset） */
+    /** 既定値に戻すボタン。既定値と違うときだけ出す（element-properties.js が切り替える）。アイコンは CSS（.icon-button に forms.css の .evo-prop-reset を重ねる） */
     private static function resetButton(bool $changed): string
     {
         $label = hsc(lang('element_prop_reset'));
-        return ' <button type="button" class="evo-prop-reset" data-prop-reset title="' . $label . '" aria-label="' . $label . '"'
+        return ' <button type="button" class="icon-button evo-prop-reset" data-prop-reset title="' . $label . '" aria-label="' . $label . '"'
             . ($changed ? '' : ' hidden') . '></button>';
     }
 
@@ -317,16 +309,22 @@ final class EvoElementPropertiesForm
         $options = (array) ($definition['options'] ?? []);
         $field = 'prop_value[' . hsc($name) . ']';
         $text = is_array($current) ? implode(',', $current) : (string) ($current ?? '');
+        // 既定値が無い欄を空にしておくと、何も渡さない（未設定）ことが分かるように「未設定」と薄く出す
+        $placeholder = $default === null ? ' placeholder="' . hsc(lang('element_prop_unset')) . '"' : '';
+        // string は 1 行の入力欄。値か既定値に改行があるときだけ、改行が壊れないように textarea にする
+        if ($type === 'string' && (strpos($text, "\n") !== false || strpos((string) (is_array($default) ? '' : $default), "\n") !== false)) {
+            $type = 'textarea';
+        }
 
         switch ($type) {
             case 'textarea':
                 // 開始タグの直後の改行は読み飛ばされるので、先頭の改行が消えないように 1 つ足す
-                $control = '<textarea id="' . $controlId . '" name="' . $field . '" style="width:300px;height:4em;">' . "\n"
+                $control = '<textarea id="' . $controlId . '" name="' . $field . '"' . $placeholder . ' style="width:300px;height:4em;">' . "\n"
                     . hsc($text) . '</textarea>';
                 break;
             case 'integer':
-                $control = '<input id="' . $controlId . '" type="text" inputmode="numeric" name="' . $field . '" value="' . hsc($text)
-                    . '" class="inputBox" style="width:100px;">';
+                $control = '<input id="' . $controlId . '" type="text" inputmode="numeric" name="' . $field . '"' . $placeholder
+                    . ' value="' . hsc($text) . '" class="inputBox" style="width:100px;">';
                 break;
             case 'list':
                 $control = self::selectControl($controlId, $field, $options, $text, $default !== null);
@@ -335,8 +333,8 @@ final class EvoElementPropertiesForm
                 $control = self::choicesControl($field, $options, is_array($current) ? $current : self::splitChoices($text));
                 break;
             default:
-                $control = '<input id="' . $controlId . '" type="text" name="' . $field . '" value="' . hsc($text)
-                    . '" class="inputBox" style="width:300px;">';
+                $control = '<input id="' . $controlId . '" type="text" name="' . $field . '"' . $placeholder
+                    . ' value="' . hsc($text) . '" class="inputBox" style="width:300px;">';
         }
 
         $defaultJson = json_encode(
@@ -357,10 +355,13 @@ final class EvoElementPropertiesForm
     private static function selectControl(string $controlId, string $field, array $options, string $value, bool $hasDefault): string
     {
         $html = '<select id="' . $controlId . '" name="' . $field . '" style="width:300px;">';
-        if (!$hasDefault && !in_array('', $options, true)) {
+        $listed = array_map('strval', $options);
+        if (!$hasDefault && !in_array('', $listed, true)) {
             // 既定値が無いときは、未設定に戻せるように空の選択肢を置く（未設定のとき、先頭の選択肢を選んでいるように見せない）
-            $html .= '<option value=""' . ($value === '' ? ' selected' : '') . '></option>';
-        } elseif (!in_array($value, array_map('strval', $options), true)) {
+            $html .= '<option value=""' . ($value === '' ? ' selected' : '') . '>' . hsc(lang('element_prop_unset')) . '</option>';
+        }
+        if (!in_array($value, $listed, true) && !($value === '' && !$hasDefault)) {
+            // 今の値が選択肢に無いときは、その値を選択肢に足す（空の選択肢とは別。どちらも要る場合がある）
             $shown = $value === '' ? lang('element_prop_empty') : $value;
             $html .= '<option value="' . hsc($value) . '" selected>' . hsc(sprintf(lang('element_prop_not_listed'), $shown)) . '</option>';
         }
@@ -418,10 +419,14 @@ final class EvoElementPropertiesForm
         foreach ($info['unknown'] as $name => $value) {
             $name = (string) $name;
             $text = isset($inputValues[$name]) && is_string($inputValues[$name]) ? $inputValues[$name] : self::display($value);
+            // 名前に ] を含むものは、prop_value[名前] の形で送れないので、読むだけにする（送らない。保存しても値は残る）
+            $body = strpos($name, ']') === false
+                ? self::smallTextarea('prop_value[' . hsc($name) . ']', $text)
+                : '<pre class="evo-prop-readonly">' . hsc($text) . '</pre>';
             $html .= EvoFieldRow::render([
                 'field' => 'prop-extra-' . $name,
                 'label' => hsc($name),
-                'body' => self::smallTextarea('prop_value[' . hsc($name) . ']', $text),
+                'body' => $body,
             ]);
         }
 
@@ -433,7 +438,7 @@ final class EvoElementPropertiesForm
             $newName = is_string($names[$i] ?? null) ? $names[$i] : '';
             $newText = is_string($texts[$i] ?? null) ? $texts[$i] : '';
             $pairs .= '<div data-prop-add-pair><input type="text" name="prop_new_name[]" value="' . hsc($newName)
-                . '" placeholder="' . hsc(lang('element_prop_add_name')) . '" maxlength="64" class="inputBox" style="width:150px;"> '
+                . '" placeholder="' . hsc(lang('element_prop_add_name')) . '" maxlength="' . EvoElementManifest::propertyNameMaxLength() . '" class="inputBox" style="width:150px;"> '
                 . self::smallTextarea('prop_new_value[]', $newText, hsc(lang('element_prop_add_value'))) . '</div>';
         }
         return $html . EvoFieldRow::render([
