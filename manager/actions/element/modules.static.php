@@ -161,7 +161,7 @@ echo $cm->render();
         $links = new DataTableLinks('index.php', $params, $pager->page());
 
         $ds = db()->select(
-            'id,name,description,locked,disabled,icon',
+            'id,name,description,disabled,icon',
             $from,
             $where,
             'editedon DESC, name ASC',
@@ -209,7 +209,6 @@ echo $cm->render();
                     return element_description_html((string) $value);
                 },
             ],
-            ['key' => 'locked', 'label' => lang('locked'), 'class' => 'is-shrink is-center', 'format' => $yesOrDash],
             ['key' => 'disabled', 'label' => lang('disabled'), 'class' => 'is-shrink is-center', 'format' => $yesOrDash],
         ];
         $table = new DataTable($columns, [

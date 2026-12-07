@@ -90,6 +90,8 @@ class ManagerAPI
         'element.chunk.save' => ['all' => ['save_chunk']],
         'element.plugin.save' => ['all' => ['save_plugin']],
         'element.module.save' => ['all' => ['save_module']],
+        // モジュールの依存（リソース）の管理（a=113）。編集画面の入口（edit_module）と、依存を書き換える保存の権限（save_module）
+        'element.module.dependencies' => ['all' => ['edit_module', 'save_module']],
         // エレメントの新規作成の保存。新規の画面と同じ new_*（EvoElementTypes の permissions.new）と、保存の save_*
         'element.template.create' => ['all' => ['new_template', 'save_template']],
         'element.tmplvar.create' => ['all' => ['new_template', 'save_template']],
@@ -331,12 +333,12 @@ class ManagerAPI
      *
      * @param array $content DB から読んだ値
      * @param string $codeKey コードの項目名（plugincode など）。フォームの post をここへ写す。無ければ空文字
-     * @param string[] $checkboxes チェックボックスの項目名（locked など）
+     * @param string[] $checkboxes チェックボックスの項目名（disabled など）
      * @param string[] $lists チェックボックスの複数選択の項目名（sysevents・user_groups など）。
      *                        未選択だと送信されないので、差し戻しのときは空配列にして DB の値と区別する
      * @return array
      */
-    public function restoreElementFormValues(array $content, string $codeKey = '', array $checkboxes = ['locked'], array $lists = []): array
+    public function restoreElementFormValues(array $content, string $codeKey = '', array $checkboxes = [], array $lists = []): array
     {
         if (!$this->hasFormValues()) {
             return $content;
@@ -1210,7 +1212,7 @@ class ManagerAPI
     /**
      * エレメントを保存してよいか。既存のものの保存は element.<種類>.save、新規の保存は
      * 新規の画面と同じ権限も要る element.<種類>.create（表の OPERATION_PERMISSIONS）。
-     * 使う場所: エレメント 6 種の保存の処理（manager/processors/ の save_*.processor.php）
+     * 使う場所: エレメント 6 種の保存の処理（manager/processors/ の save_*.processor.php）。画面の読み取り専用の判定は isElementFormReadOnly()
      *
      * @param string $type EvoElementTypes の種類（template・tmplvar・snippet・chunk・plugin・module）
      * @param string $mode EvoFormFlow::postedMode() の値（new・edit）
@@ -1219,6 +1221,19 @@ class ManagerAPI
     public function canSaveElement(string $type, string $mode): bool
     {
         return $this->can($mode === 'new' ? "element.{$type}.create" : "element.{$type}.save");
+    }
+
+    /**
+     * エレメントの編集画面を、読み取り専用で出すか（今の画面の mode で、保存の処理が断る権限のとき）。
+     * 使う場所: エレメント 6 種の編集画面（manager/actions/element/mutate_*.dynamic.php）の
+     * EvoElementReadonly.apply() を呼ぶかの判定。新規の画面は element.<種類>.create、編集の画面は element.<種類>.save
+     *
+     * @param string $type EvoElementTypes の種類（template・tmplvar・snippet・chunk・plugin・module）
+     * @return bool
+     */
+    public function isElementFormReadOnly(string $type): bool
+    {
+        return !$this->canSaveElement($type, EvoFormFlow::mode($type));
     }
 
     /**

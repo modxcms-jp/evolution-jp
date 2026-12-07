@@ -33,9 +33,6 @@ function entity($key)
     if ($key === 'post') {
         return post_textvar('post', '');
     }
-    if ($key === 'locked') {
-        return postv('locked') === 'on' ? 1 : 0;
-    }
     if ($key === 'editor_type') {
         return post_intvar('editor_type') === 1 ? 1 : 0;
     }
@@ -107,7 +104,6 @@ $field = [
     'pub_date' => $publish['pub_date'],
     'unpub_date' => $publish['unpub_date'],
     'snippet' => entity('post'),
-    'locked' => entity('locked'),
     'editor_type' => entity('editor_type'),
     'category' => entity('category')
 ];

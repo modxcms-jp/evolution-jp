@@ -29,7 +29,7 @@
 
 - 画面では、`frames`・`home`・`logout`・`action_ok`・`error_dialog`・`about`・`credits`・`view_document` の 8 個は、オンで固定されている（外せない）
 - `edit_parser`・`save_parser` の 2 個は、編集画面に出ない。どのコードも値を読まず、ロールの保存が送られない値として 0 に書き直す
-- `manage_metatags`・`edit_doc_metatags` は、1.4 の新規インストールでは作らない。1.3 以前から上げたサイトには列が残るが、どのコードも読み書きしない（`deprecations.md` の「メタタグ・キーワードの列」）
+- `manage_metatags`・`edit_doc_metatags` は、1.4 で消した（新規インストールでは作らず、上げたサイトではマイグレーションが消す。`deprecations.md` の「メタタグ・キーワードの列」）
 
 ### 主な権限の意味
 
@@ -79,7 +79,7 @@
 
 | 判定 | 定義 | 使う場所 |
 | --- | --- | --- |
-| `ManagerAPI::isAdmin()` | `access_permissions` と `web_access_permissions` の両方を持つ | バックアップの復元・ファイルブラウザの保護する場所（`PathGuard`）・モジュールの実行・ユーザーの削除・ロック済みモジュールの編集・ユーザー保存の確認・文書グループを付け外しできる範囲（`documentGroupAccess()`）・文書の編集画面の「すべての文書グループ」の欄・DocManager の文書グループの付け外しなど。アクセスの規則（ユーザーグループ）を扱える人 |
+| `ManagerAPI::isAdmin()` | `access_permissions` と `web_access_permissions` の両方を持つ | バックアップの復元・ファイルブラウザの保護する場所（`PathGuard`）・モジュールの実行・ユーザーの削除・ユーザー保存の確認・文書グループを付け外しできる範囲（`documentGroupAccess()`）・文書の編集画面の「すべての文書グループ」の欄・DocManager の文書グループの付け外しなど。アクセスの規則（ユーザーグループ）を扱える人 |
 | `ManagerAPI::bypassesDocumentGroups()` | `isAdmin()` または `save_role` | 文書グループの絞り込みを受けない人。本体（DocumentParser・ManagerAPI）の文書グループの判定が使う |
 
 `save_role` を入れる理由は docblock にある（自分のロールに 2 つの権限を付けて `isAdmin()` になれるため、`save_role` だけのロールを絞っても守りにならず、実質の最上位の権限になる）。
@@ -191,7 +191,7 @@
 
 ### エレメントの保存
 
-エレメント 6 種（テンプレート・TV・チャンク・スニペット・プラグイン・モジュール）の保存の処理は、`canSaveElement($type, $mode)` で確かめる。既存のものの保存は `element.<種類>.save`（`save_*`）、新規の保存は `element.<種類>.create`（新規の画面と同じ `new_*` と `save_*`）。TV はテンプレートの権限（`new_template`・`save_template`）を使う（`EvoElementTypes` の `tmplvar` と同じ）。新規の画面を開けない人が、保存の処理へ直接送って新規に作ることはできない。
+エレメント 6 種（テンプレート・TV・チャンク・スニペット・プラグイン・モジュール）の保存の処理は、`canSaveElement($type, $mode)` で確かめる。既存のものの保存は `element.<種類>.save`（`save_*`）、新規の保存は `element.<種類>.create`（新規の画面と同じ `new_*` と `save_*`）。TV はテンプレートの権限（`new_template`・`save_template`）を使う（`EvoElementTypes` の `tmplvar` と同じ）。新規の画面を開けない人が、保存の処理へ直接送って新規に作ることはできない。編集の画面は、同じ判定（`isElementFormReadOnly($type)`。画面の `mode` に合わせて create か save）で、保存ボタンを出すかと、読み取り専用（`element-readonly.js`）にするかを 1 つに決める。モジュールの依存の管理（a=113）は `element.module.dependencies`（`edit_module` と `save_module`）で、入口とモジュール編集画面のリンク・説明文が同じ判定を使う。
 
 ### モジュールの実行
 
@@ -239,6 +239,7 @@
 | `getExecutableModules()` | 実行してよい（無効でない）モジュールの一覧（`id`・`name`・`icon`）。メニューとダッシュボードが使う |
 | `canSaveAnyElement()` | いずれかのエレメントを保存できるか（表の `element.<種類>.save` のどれか）。カテゴリの削除とエレメントの管理の削除リンクが使う |
 | `canSaveElement($type, $mode)` | そのエレメントを保存してよいか。新規（`$mode` が `new`）は `element.<種類>.create`、それ以外は `element.<種類>.save`（前の節）。エレメント 6 種の保存の処理が使う |
+| `isElementFormReadOnly($type)` | エレメントの編集画面を読み取り専用で出すか（`canSaveElement()` を画面の `mode` で引いた結果の否定）。保存ボタンを出す条件と読み取り専用にする条件が使う |
 | `canOpenRoute($action, $frame)` | 画面・断片の入口を開けるか（表の `ROUTE_OPERATIONS`。表に無い入口は true）。`manager/index.php` が振り分けの前に使う |
 
 ### DocumentParser の判定
