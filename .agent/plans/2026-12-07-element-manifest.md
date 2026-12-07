@@ -435,7 +435,7 @@ Issue の完了条件との対応: 仕様・スキーマ・共通の読み込み
 - 親: #2076
 - ブランチ: `docs/2075-element-manifest-plan`（`gh issue develop 2075` で作った。計画だけをコミット。実装の段階ごとのブランチは、計画の確認後に main から作る）
 - M1: ブランチ `refactor/2075-m1-element-manifest`（2026-12-07、origin/main から。Issue に紐づけない。計画のコミットを持ってきて、M1 の PR に含める。PR の本文は `Refs #2075`）。PR #2121（マージ済み）
-- M2: ブランチ `refactor/2075-m2-element-manifest`（2026-12-07、M1 のマージ後の origin/main から。Issue に紐づけない。PR の本文は `Refs #2075`）
+- M2: ブランチ `refactor/2075-m2-element-manifest`（2026-12-07、M1 のマージ後の origin/main から。Issue に紐づけない。PR の本文は `Refs #2075`）。PR #2122
 - 関係する Issue・PR: #586（要素の正本をファイルへ。この計画は規約とメタ情報の先行）、#485（CLI のインストーラー。M5 の `EvoElementInstaller` を呼ぶ側）、#668（system:upgrade。同じく呼ぶ側）、#1881（スニペットの引数の宣言。manifest.json の `properties` の上に作る）、#2065（同梱の要素の同期のコマンド。対応しないで閉じた）、#1743・PR #2116（`locked` 列の削除。先に取り込む）、#1357（ManagerAPI の権限の表。M4 の入口の権限の表への追加はこの取り込みのあと）
 - 別の Issue の候補（この計画では直さない）: documentTags の紐付け先 `xRay` が無い（Surprises の 16）、モジュールの設定の共有が働いていない（Surprises の 18）、同名の有効なプラグインが 2 行あるときに経路で動きが違う（Surprises の 7）
 - 想定のコミットの分け方は Concrete Steps の各マイルストーンの「コミットの案」。PR は 1 マイルストーンにつき 1 本
