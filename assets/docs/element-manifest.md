@@ -15,12 +15,12 @@
 | `assets/<種類のディレクトリ>/<名前>/manifest.json` | 同梱・外から入れた要素。種類のディレクトリは `snippets`・`plugins`・`modules`・`chunks`・`templates`・`tvs`（`EvoElementTypes::manifest($type)['dir']`） |
 | `assets/elements/<種類>/<ディレクトリ名>/manifest.json` | 管理画面で作った要素に生成するもの。配布 zip に `assets/elements/` は入れないので、上書きのアップデートで消えない |
 
-- `<名前>` は、要素の名前が `[A-Za-z0-9][A-Za-z0-9_.-]{0,63}` に合えば名前そのまま。合わなければ（日本語など）`id-<id>`
+- 生成するときの `<ディレクトリ名>` は、要素の名前が `[A-Za-z0-9][A-Za-z0-9_.-]{0,63}` に合えば名前そのまま。合わなければ（日本語など）`id-<id>`（例 `assets/elements/tmplvar/id-3/`）。`assets/<種類のディレクトリ>/<名前>/` のほうは、配る人が決める
 - DB の `manifest_path` は、サイトのルートからの相対パス。`assets/` で始まり `/manifest.json` で終わり、`..`・`\`・`//`・先頭の `/`・制御文字を含まないものだけを受ける（`EvoElementManifest::isValidPath()`）
 - 読むときは実体のパス（`realpath()`）が `MODX_BASE_PATH . 'assets/'` の実体の中にあることも確かめる。リンクで外を指すものは読まない（`file-storage.md` の決まり 2）
 - 大きさは 1 MiB まで
 
-本体のファイルは、同じディレクトリに `snippet.php`・`plugin.php`・`module.php`（先頭に `<?php` の行を書く。DB に入れるときに外す）、`chunk.html`、`template.html` の名前で置く（`EvoElementTypes::manifest($type)['body_file']`）。TV には本体が無い。
+本体のファイルは、同じディレクトリに `snippet.php`・`plugin.php`・`module.php`（先頭に `<?php` の行を書く。DB に入れるときに外す）、`chunk.html`、`template.html` の名前で置く。TV には本体が無い。
 
 ## 書き方
 
@@ -49,7 +49,7 @@
 | キー | 必須 | 内容 |
 | --- | --- | --- |
 | `schemaVersion` | 必須 | この定義の仕様の版。今は `1`。知らない値は読まずにエラー |
-| `name` | 必須 | 識別子。`vendor/name` の形（`vendor` は `[a-z0-9][a-z0-9_.-]*`、`/` のあとは空でなく `/` と制御文字を含まない文字列）。MODX の中の呼び出し名（`elementName`）とは別。将来のパッケージ配布のためのもので、今は検証と表示にだけ使う。同梱は `modxcms-jp/<ディレクトリ名を小文字にして _ を - にしたもの>`、管理画面で作ったものは `local/<名前>` |
+| `name` | 必須 | 識別子。`vendor/name` の形（`vendor` は `[a-z0-9][a-z0-9_.-]*`、`/` のあとは空でなく `/` と制御文字を含まない文字列）。MODX の中の呼び出し名（`elementName`）とは別。将来のパッケージ配布のためのもので、検証と表示にだけ使う。同梱は `modxcms-jp/<ディレクトリ名を小文字にして _ を - にしたもの>`、管理画面で作ったものは `local/<名前>` |
 | `type` | 必須 | 種類（上の 6 つ） |
 | `elementName` | 必須 | MODX の中の名前（DB の `name`・`templatename` に入る値）。50 文字まで |
 | `version` | 任意 | 要素の版。書くなら SemVer（下の「版」） |
@@ -111,18 +111,19 @@
 
 ## 旧形式からの読み方
 
-旧形式は、今の `properties` 列の文字列 `&名前=ラベル;型;値 &名前2=…`（`list` 系は `&名前=ラベル;list;選択肢1,選択肢2;値`）。`EvoElementProperties::fromLegacy()` が、マイグレーション・旧 DocBlock の取り込み・実行時の旧形式の読み取りで同じ読み方をする。
+旧形式は、`properties` 列に入っていた文字列 `&名前=ラベル;型;値 &名前2=…`（`list` 系は `&名前=ラベル;list;選択肢1,選択肢2;値`）。`EvoElementProperties::fromLegacy()` が、マイグレーション・旧 DocBlock の取り込み・実行時の旧形式の読み取りで同じ読み方をする。
 
-- 切り方は今の `DocumentParser::parseProperties()` と同じ（`&` で分け、最初の `=` で名前と残りに分け、`;` で 4 つに分ける。`%3D`・`%26` を `=`・`&` に戻す）。値の中の `;` は守られず、その手前で切れる
-- 型の対応: `text`・`string` → `string`、`int` → `integer`、`menu`・`list` → `list`、`list-multi` → `list-multi`、`textarea` → `textarea`。知らない型は `string`（`notes` に残す）。選択肢が空の `list` 系も `string`
-- 値は、`list`・`menu`・`list-multi` は 4 番目の欄、ほかは 3 番目の欄。今の実行時は `menu`・`list-multi` に 3 番目の欄（選択肢の並び）を渡しているが、管理画面で選んだ値（4 番目の欄）にそろえる（`notes` の `menu_value` に名前を残す）
-- 空の値は未設定。`integer` は整数として読めるときだけ整数にし、読めなければ文字列のまま残す
+- 切り方は `DocumentParser::parseProperties()` と同じ（`&` で分け、最初の `=` で名前と残りに分け、`;` で 4 つに分ける。`%3D`・`%26` を `=`・`&` に戻す）。値の中の `;` は守られず、その手前で切れる。型は大文字小文字を変えずに比べる。同じ名前が重なったときは、値のある後ろのものが勝つ
+- 型の対応: `text`・`string` → `string`、`int`・`integer` → `integer`、`menu`・`list` → `list`、`list-multi` → `list-multi`、`textarea` → `textarea`。知らない型（大文字小文字違いを含む）は `string`（`notes` の `unknown_type`）。選択肢が空の `list` 系も `string`（`list_without_options`）
+- 値は、`list`・`menu`・`list-multi` は 4 番目の欄、ほかは 3 番目の欄。`parseProperties()` は `menu`・`list-multi` に 3 番目の欄（選択肢の並び）を渡していたが、管理画面で選んだ値（4 番目の欄）にそろえる（`notes` の `menu_value` に名前を残す）。`menu` で 4 番目の欄が無いときは、画面が選んでいるように見せる先頭の選択肢にする。`list`・`list-multi` の値は、選択肢と同じく前後の空白を除いてから選択肢と比べる
+- 空の値は未設定。`integer` は、`(string)(int) $値 === $値`（`+5`・`1.0`・`007` は不可）のときだけ整数にし、読めなければ文字列のまま残す
+- manifest.json の無い要素の定義は、`EvoElementManifest::propertyErrors()` を通る形にする。そのため、整数として読めない `int`（`int_not_integer`）と、選択肢に無い値を持つ `list` 系（`value_not_in_options`）は `string` にする（実行時に渡る値は変わらない）。名前の形（`[A-Za-z_][A-Za-z0-9_.-]*`）に合わないものは直さず、そのまま残る
 - manifest.json のある要素: manifest.json の定義にあるプロパティで、値が `default` と同じ（文字列にそろえて比べる）なら未設定、違えば設定値。定義に無い名前の値も捨てずに `values` に残す。旧形式の定義（ラベル・型・選択肢）は捨てる
 - manifest.json の無い要素: 旧形式の定義を `definitions` へ移し、旧形式の値をその `default` にする。`values` は空
 
 ## 旧 DocBlock の読み取り
 
-外から入れる要素の旧い雛形（`*.install_base.tpl` の先頭の DocBlock）は、`EvoLegacyDocblock::parseFile()`・`parseSource()`（`manager/includes/element_legacy_docblock.class.inc.php`）が読む。読むだけで、DB にもファイルにも書かない。manifest.json と同じ形の配列を返し、`EvoElementManifest::fromArray()` に渡せば manifest.json から読んだ要素と同じに扱える。DocBlock が無ければ `null`。
+外から入れる要素の旧い雛形（`*.install_base.tpl` の先頭の DocBlock）は、`EvoLegacyDocblock::parseFile()`・`parseSource()`（`manager/includes/element_legacy_docblock.class.inc.php`）が読む。読むだけで、DB にもファイルにも書かない。manifest.json と同じ形の配列を返し、`EvoElementManifest::fromArray()` に渡せば manifest.json から読んだ要素と同じに扱える。DocBlock が無ければ `null`。第 2 引数に種類（置き場所で決まるとき）を渡すと `@category` より優先する（`@category` の無い雛形でも、その種類のキー（`properties`・`events` など）を読む）。第 3 引数（参照渡し）に、読み替えたものを移行のログ用の `notes` として受け取れる（`fromLegacy()` の `notes` と同じ形）。
 
 読み方は `install/functions.php` の `parse_docblock()` と同じ（`/**` の次の `@` で始まらない行が名前、その次が説明、`@internal @タグ 値` は `@タグ 値`）。値の無いタグは無いものとして読む。
 
@@ -138,7 +139,7 @@
 | `@internal @properties` | `properties`（`definitionsFromLegacy()`。旧形式の値が `default` になる） |
 | `@internal @events`・`@legacy_names` | `events`・`legacyNames`（プラグイン） |
 | `@internal @guid`・`@shareparams` | `guid`・`sharedParams`（モジュール。`@shareparams 1` が真） |
-| `@internal @overwrite false` | チャンクだけ `upgrade: false`。書かなければ `upgrade: true`（今のチャンクは、書かなければアップデートで上書きする） |
+| `@internal @overwrite false` | チャンクだけ `upgrade: false`。書かなければ `upgrade: true`（旧い雛形のチャンクは、書かなければアップデートで上書きする） |
 | TV の `@caption`・`@input_type`・`@input_options`・`@input_default`・`@output_widget`・`@output_widget_params`・`@template_assignments` | TV のキー |
 
 `@dependencies`・`@copyright`・`@type`・`@disabled`・`@lock_template`・`@lock_tv` は読まれているが使われていないので移さない。
@@ -148,7 +149,7 @@
 要素の版は `version`（DB には専用の列を持つ）。説明文の先頭の `<strong>版</strong>` では持たない。
 
 - 書き方は SemVer（`1.2.3`、`1.0.0-beta.1`、`2.1.4+r2`）
-- 旧い版の文字列は `EvoElementManifest::normalizeVersion()` で直す。`1.2` → `1.2.0`（足りない桁を 0 で埋める）、`2.1.4r2` → `2.1.4+r2`（`r` 以降をビルドの印にする）。直せない文字列（`beta`、`1.2.3.4`）は空文字で、新しい版を作らない（旧 DocBlock の読み取りは `version` を書かない）
+- 旧い版の文字列は `EvoElementManifest::normalizeVersion()` で直す。`1.2` → `1.2.0`（足りない桁を 0 で埋める）、`2.1.4r2` → `2.1.4+r2`（`r` 以降をビルドの印にする）。直せない文字列（`beta`、`1.2.3.4`）は空文字で、新しい版を作らない（旧 DocBlock の読み取りは `version` を書かず、元の文字列を `notes` の `legacy_version`（`value`）に残す）
 - アップデーターは、両方が空でなく文字列が同じなら同じ要素とみなし、それ以外は入れ直しの候補にする。大小では比べない。保守ブランチ（release/1.3.x）と main で版の大小が逆になっても入れ直しが起きるようにするため。保守ブランチで直すときは main と同じ文字列を使わない決まりは変わらない（`migrations.md` の「同梱の要素の雛形」）
 - 要素の版は manifest.json の `version` で、`schemaVersion`（この定義の仕様の版）とは別
 

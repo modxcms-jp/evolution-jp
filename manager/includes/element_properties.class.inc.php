@@ -7,16 +7,13 @@ require_once __DIR__ . '/element_manifest.class.inc.php';
  *
  * - 定義: プロパティの名前・ラベル・型・選択肢・既定値。manifest.json の properties か、DB の definitions
  * - 設定値: サイトの利用者が選んだ値（DB の properties 列の values）。キーがあれば設定済み、無ければ未設定
- * - 旧形式: 今の properties 列の文字列 `&名前=ラベル;型;値 &名前2=…`
+ * - 旧形式: properties 列に入っていた文字列 `&名前=ラベル;型;値 &名前2=…`
  *
  * DB の properties 列は JSON のオブジェクト {"values": {...}, "definitions": {...}}（両方が空なら空文字）。
- * 今の処理（インストーラー・DocumentParser・管理画面）からはまだ呼ばない。
  */
 final class EvoElementProperties
 {
-    private const TYPES = ['string', 'textarea', 'integer', 'list', 'list-multi'];
-
-    /** 旧形式の型 => 新しい型。ここに無い型は string にする（notes に残す） */
+    /** 旧形式の型 => 新しい型。ここに無い型（大文字小文字違いを含む）は string にする（notes に残す） */
     private const LEGACY_TYPES = [
         'text' => 'string',
         'string' => 'string',
@@ -49,14 +46,14 @@ final class EvoElementProperties
             if (is_array($json) && (isset($json['values']) || isset($json['definitions']))) {
                 return [
                     'values' => self::cleanValues($json['values'] ?? []),
-                    'definitions' => self::cleanDefinitions($json['definitions'] ?? []) ?: null,
+                    'definitions' => self::normalizeDefinitions(self::cleanDefinitions($json['definitions'] ?? [])) ?: null,
                     'legacy' => false,
                 ];
             }
         }
 
         $parsed = self::fromLegacy($stored, null);
-        return ['values' => [], 'definitions' => $parsed['definitions'] ?: null, 'legacy' => true];
+        return ['values' => [], 'definitions' => self::normalizeDefinitions($parsed['definitions']) ?: null, 'legacy' => true];
     }
 
     /**
@@ -85,17 +82,20 @@ final class EvoElementProperties
     /**
      * 旧形式の文字列を、設定値と定義に分けて読む。
      *
-     * 値の取り出し方は今の実行時（DocumentParser::parseProperties()）と同じ（; の手前で切る・%3D と %26 を戻す・空は未設定）。
-     * ただし menu と list-multi は、管理画面で選んだ値（4 番目の欄）にする。
+     * 値の取り出し方は DocumentParser::parseProperties() と同じ（; の手前で切る・%3D と %26 を戻す・空は未設定。
+     * 型は大文字小文字を変えずに比べる。同じ名前が重なったときは、値のある後ろのものが勝つ）。
+     * ただし menu と list-multi は、管理画面で選んだ値（4 番目の欄）にする。menu で 4 番目の欄が無ければ、
+     * 画面が選んでいるように見せる先頭の選択肢にする。list・list-multi の値は、選択肢と同じく trim して選択肢と比べる。
      *
-     * - $manifestDefinitions が null（manifest.json が無い要素）: 旧形式の定義を definitions に移し、旧形式の値をその default にする。values は空
+     * - $manifestDefinitions が null（manifest.json が無い要素）: 旧形式の定義を definitions に移し、旧形式の値をその default にする。values は空。
+     *   整数として読めない int、選択肢に無い値を持つ list 系は、定義の形に合わないので string にする
      * - $manifestDefinitions がある: 旧形式の定義は捨てる。値が default と同じなら未設定、違えば values に入れる。
      *   manifest.json に無い名前の値も values に残す。definitions は null
      *
-     * notes は移行のログ用（kind: menu_value・unknown_type・list_without_options）
+     * notes は移行のログ用（kind: menu_value・unknown_type・list_without_options・int_not_integer・value_not_in_options）
      *
      * @param array<string, array>|null $manifestDefinitions
-     * @return array{values: array, definitions: array|null, notes: array}
+     * @return array{values: array, definitions: array|null, notes: array<int, array{name: string, kind: string, type: string}>}
      */
     public static function fromLegacy(string $legacy, ?array $manifestDefinitions): array
     {
@@ -104,23 +104,30 @@ final class EvoElementProperties
         $notes = [];
 
         foreach (self::splitLegacy($legacy) as $name => $entry) {
-            $type = self::LEGACY_TYPES[$entry['type']] ?? 'string';
-            if (!isset(self::LEGACY_TYPES[$entry['type']])) {
-                $notes[] = ['name' => $name, 'kind' => 'unknown_type', 'type' => $entry['type']];
+            $legacyType = $entry['type'];
+            $type = self::LEGACY_TYPES[$legacyType] ?? 'string';
+            $note = static function (string $kind) use ($name, $legacyType): array {
+                return ['name' => $name, 'kind' => $kind, 'type' => $legacyType];
+            };
+            if (!isset(self::LEGACY_TYPES[$legacyType])) {
+                $notes[] = $note('unknown_type');
             }
-            if ($entry['type'] === 'menu' || $entry['type'] === 'list-multi') {
-                $notes[] = ['name' => $name, 'kind' => 'menu_value', 'type' => $entry['type']];
+            if ($legacyType === 'menu' || $legacyType === 'list-multi') {
+                $notes[] = $note('menu_value');
             }
 
             $options = [];
             if (in_array($type, ['list', 'list-multi'], true)) {
                 $options = self::splitOptions($entry['options']);
                 if (!$options) {
-                    $notes[] = ['name' => $name, 'kind' => 'list_without_options', 'type' => $entry['type']];
+                    $notes[] = $note('list_without_options');
                     $type = 'string';
                 }
             }
             $raw = $entry['value'];
+            if ($legacyType === 'menu' && $raw === '' && $options) {
+                $raw = $options[0];
+            }
 
             if ($manifestDefinitions !== null) {
                 if ($raw === '') {
@@ -145,7 +152,24 @@ final class EvoElementProperties
                 $definition['options'] = $options;
             }
             if ($raw !== '') {
-                $definition['default'] = self::typedValue($type, $raw);
+                $typed = self::typedValue($type, $raw);
+                $kind = null;
+                if ($type === 'integer' && !is_int($typed)) {
+                    $kind = 'int_not_integer';
+                } elseif ($type === 'list' && !in_array(trim($raw), $options, true)) {
+                    $kind = 'value_not_in_options';
+                } elseif ($type === 'list-multi' && array_diff($typed, $options)) {
+                    $kind = 'value_not_in_options';
+                }
+                if ($kind !== null) {
+                    $notes[] = $note($kind);
+                    $definition['type'] = 'string';
+                    unset($definition['options']);
+                    $typed = $raw;
+                } elseif ($type === 'list') {
+                    $typed = trim($raw);
+                }
+                $definition['default'] = $typed;
             }
             $definitions[$name] = $definition;
         }
@@ -196,9 +220,11 @@ final class EvoElementProperties
      * DB の行（properties・manifest_path）から、実行時に渡す文字列の配列を作る。
      * manifest.json は 1 回の処理で 1 度だけ読む。読めなければ設定値だけを返し、evo()->logEvent() で警告を残す
      *
+     * $basePath はサイトのルート（省くと MODX_BASE_PATH）
+     *
      * @return array<string, string>
      */
-    public static function runtimeValues(array $row): array
+    public static function runtimeValues(array $row, ?string $basePath = null): array
     {
         $stored = (string) ($row['properties'] ?? '');
         $path = (string) ($row['manifest_path'] ?? '');
@@ -207,7 +233,7 @@ final class EvoElementProperties
         $values = $decoded['values'];
 
         if ($path !== '') {
-            $manifest = self::manifest($path);
+            $manifest = self::manifest($path, $basePath);
             if ($manifest !== null) {
                 $definitions = $manifest->properties();
                 if ($decoded['legacy']) {
@@ -340,15 +366,20 @@ final class EvoElementProperties
                 continue;
             }
             $fields = array_pad(explode(';', $rest), 4, '');
-            $type = strtolower(trim($fields[1]));
+            $type = $fields[1];
             // 取り出す欄: list・menu・list-multi は管理画面で選んだ値の欄（4 番目）、ほかは 3 番目
             $isChoice = in_array($type, ['list', 'menu', 'list-multi'], true);
-            $entries[$name] = [
+            $entry = [
                 'label' => self::decodeText($fields[0]),
                 'type' => $type,
                 'options' => self::decodeText($fields[2]),
                 'value' => self::decodeText($isChoice ? $fields[3] : $fields[2]),
             ];
+            // 同じ名前が重なったとき、値の無い後ろのものは、値のある前のものを消さない
+            if (isset($entries[$name]) && $entry['value'] === '' && $entries[$name]['value'] !== '') {
+                continue;
+            }
+            $entries[$name] = $entry;
         }
         return $entries;
     }
@@ -371,11 +402,11 @@ final class EvoElementProperties
         return str_replace(['%3D', '%26'], ['=', '&'], $text);
     }
 
-    /** 文字列の値を型に合わせる。integer は整数として読めるときだけ整数、list-multi はカンマで分けた配列 */
+    /** 文字列の値を型に合わせる。integer は往復しても変わらない整数のときだけ整数、list-multi はカンマで分けた配列 */
     private static function typedValue(string $type, string $raw)
     {
         if ($type === 'integer') {
-            return preg_match('/^-?[0-9]{1,18}$/', trim($raw)) ? (int) trim($raw) : $raw;
+            return (string) (int) $raw === $raw ? (int) $raw : $raw;
         }
         if ($type === 'list-multi') {
             return self::splitOptions($raw);
@@ -422,12 +453,22 @@ final class EvoElementProperties
             }
             $name = (string) $name;
             $type = $definition['type'] ?? 'string';
-            $definition['type'] = in_array($type, self::TYPES, true) ? $type : 'string';
+            $definition['type'] = in_array($type, EvoElementManifest::propertyTypes(), true) ? $type : 'string';
             $label = $definition['label'] ?? '';
             $definition['label'] = is_string($label) && $label !== '' ? $label : $name;
             $clean[$name] = $definition;
         }
         return $clean;
+    }
+
+    /** EvoElementManifest::properties() と同じ形（省いた項目を補った形）にそろえる */
+    private static function normalizeDefinitions(array $definitions): array
+    {
+        $normalized = [];
+        foreach ($definitions as $name => $definition) {
+            $normalized[(string) $name] = EvoElementManifest::normalizeProperty($definition);
+        }
+        return $normalized;
     }
 
     /** 保存するときに、既定のままの項目（空の説明・要らない options・required の偽）を外す */
@@ -453,18 +494,22 @@ final class EvoElementProperties
         return $out;
     }
 
-    private static function manifest(string $path): ?EvoElementManifest
+    private static function manifest(string $path, ?string $basePath): ?EvoElementManifest
     {
-        if (!array_key_exists($path, self::$manifests)) {
+        $key = ($basePath ?? '') . "\0" . $path;
+        if (!array_key_exists($key, self::$manifests)) {
             try {
-                self::$manifests[$path] = EvoElementManifest::fromFile($path);
+                self::$manifests[$key] = EvoElementManifest::fromFile($path, $basePath);
             } catch (EvoElementManifestException $e) {
-                self::$manifests[$path] = false;
+                self::$manifests[$key] = false;
                 if (function_exists('evo')) {
-                    evo()->logEvent(0, 2, 'manifest.json を読めません: ' . $e->getMessage(), 'Element manifest');
+                    evo()->logEvent(0, 2, 'manifest.json を読めません', 'Element manifest', [
+                        'path' => $path,
+                        'errors' => $e->errors(),
+                    ]);
                 }
             }
         }
-        return self::$manifests[$path] ?: null;
+        return self::$manifests[$key] ?: null;
     }
 }

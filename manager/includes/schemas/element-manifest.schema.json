@@ -53,10 +53,10 @@
         "guid": {"type": "string", "pattern": "^[A-Za-z0-9_.-]{1,32}$"},
         "sharedParams": {"type": "boolean"},
         "caption": {"type": "string", "maxLength": 80},
-        "inputType": {"type": "string", "maxLength": 50},
+        "inputType": {"type": "string", "maxLength": 20},
         "inputOptions": {"type": "string"},
         "default": {"type": "string"},
-        "outputWidget": {"type": "string", "maxLength": 50},
+        "outputWidget": {"type": "string", "maxLength": 20},
         "outputWidgetParams": {"type": "string"},
         "templateAssignments": {
             "type": "array",

@@ -38,20 +38,28 @@ final class EvoLegacyDocblock
 
     /**
      * ファイルの DocBlock を読む。ファイルを読めないとき、DocBlock が無いときは null
+     *
+     * $type は種類（EvoElementTypes のキー）。置き場所で種類が決まる呼び出し側は渡す（@category より優先する）。
+     * $notes には、読み替えたものを移行のログ用に足す（fromLegacy の notes と同じ形。kind が legacy_version のものは
+     * 直せなかった版の文字列を value に持つ）
+     *
+     * @param array<int, array<string, string>>|null $notes
      */
-    public static function parseFile(string $path): ?array
+    public static function parseFile(string $path, ?string $type = null, ?array &$notes = null): ?array
     {
         if (!is_file($path) || !is_readable($path)) {
             return null;
         }
         $source = file_get_contents($path);
-        return $source === false ? null : self::parseSource($source);
+        return $source === false ? null : self::parseSource($source, $type, $notes);
     }
 
     /**
-     * ソースの最初の DocBlock を読む。DocBlock が無ければ null
+     * ソースの最初の DocBlock を読む。DocBlock が無ければ null。$type・$notes は parseFile と同じ
+     *
+     * @param array<int, array<string, string>>|null $notes
      */
-    public static function parseSource(string $source): ?array
+    public static function parseSource(string $source, ?string $type = null, ?array &$notes = null): ?array
     {
         $lines = self::docblockLines($source);
         if ($lines === null) {
@@ -95,7 +103,8 @@ final class EvoLegacyDocblock
             return null;
         }
 
-        return self::toManifest($name, $description ?? '', $tags);
+        $notes = [];
+        return self::toManifest($name, $description ?? '', $tags, $type, $notes);
     }
 
     /** 最初の /** から次の * / の手前までの行。無ければ null */
@@ -118,15 +127,18 @@ final class EvoLegacyDocblock
 
     /**
      * @param array<string, string[]> $tags タグ => 値（出てきた順。同じタグを重ねて書いたとき用）
+     * @param array<int, array<string, string>> $notes
      */
-    private static function toManifest(string $name, string $description, array $tags): array
+    private static function toManifest(string $name, string $description, array $tags, ?string $type, array &$notes): array
     {
         $last = static function (string $tag) use ($tags): string {
             return isset($tags[$tag]) ? end($tags[$tag]) : '';
         };
 
         $elementName = $last('name') !== '' ? $last('name') : $name;
-        $type = self::TYPES[strtolower($last('category'))] ?? null;
+        if ($type === null || EvoElementTypes::manifest($type) === null) {
+            $type = self::TYPES[strtolower($last('category'))] ?? null;
+        }
 
         $data = [
             'schemaVersion' => EvoElementManifest::SCHEMA_VERSION,
@@ -146,6 +158,8 @@ final class EvoLegacyDocblock
         $version = EvoElementManifest::normalizeVersion($last('version'));
         if ($version !== '') {
             $data['version'] = $version;
+        } elseif ($last('version') !== '') {
+            $notes[] = ['name' => $elementName, 'kind' => 'legacy_version', 'value' => $last('version')];
         }
         if ($last('license') !== '') {
             $data['license'] = $last('license');
@@ -162,15 +176,16 @@ final class EvoLegacyDocblock
             $data['installSet'] = $installSet;
         }
         if ($type === 'chunk') {
-            // 今のチャンクは @overwrite false でなければ、アップデートで上書きする
+            // チャンクは @overwrite false でなければ、アップデートで上書きする雛形として読む
             $data['upgrade'] = $last('overwrite') !== 'false';
         }
 
         $keys = $type === null ? [] : EvoElementTypes::manifest($type)['keys'];
         if (in_array('properties', $keys, true) && $last('properties') !== '') {
-            $properties = EvoElementProperties::definitionsFromLegacy($last('properties'));
-            if ($properties) {
-                $data['properties'] = $properties;
+            $parsed = EvoElementProperties::fromLegacy($last('properties'), null);
+            $notes = array_merge($notes, $parsed['notes']);
+            if ($parsed['definitions']) {
+                $data['properties'] = $parsed['definitions'];
             }
         }
         if (in_array('events', $keys, true) && self::split($last('events'))) {

@@ -38,15 +38,12 @@ class EvoElementManifestException extends RuntimeException
  *
  * JSON Schema で形を確かめたあと、項目どうしの決まり（種類ごとに書けるキー・list の options と default・
  * file の置き場所）をここで確かめる。通ったものだけが EvoElementManifest になる。
- * 今の処理（インストーラー・DocumentParser・管理画面）からはまだ呼ばない。
  */
 final class EvoElementManifest
 {
     public const SCHEMA_VERSION = 1;
 
     private const MAX_BYTES = 1048576;
-
-    private const SEMVER = '/^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$/';
 
     private const LIST_TYPES = ['list', 'list-multi'];
 
@@ -143,7 +140,7 @@ final class EvoElementManifest
     }
 
     /**
-     * manifest_path として受けてよい形か（assets/ で始まり /manifest.json で終わる。.. ・\ ・先頭の / ・制御文字を含まない）。
+     * manifest_path として受けてよい形か（assets/ で始まり /manifest.json で終わる。区切りごとに空・.・.. が無く、\ と制御文字を含まない）。
      * 実体が assets/ の中にあることは fromFile が確かめる
      */
     public static function isValidPath(string $path): bool
@@ -151,13 +148,16 @@ final class EvoElementManifest
         if (strlen($path) > 255 || strpos($path, 'assets/') !== 0 || substr($path, -14) !== '/manifest.json') {
             return false;
         }
-        if (strpos($path, '..') !== false || strpos($path, '\\') !== false || strpos($path, '//') !== false) {
+        if (strpos($path, '\\') !== false || preg_match('/[\x00-\x1f\x7f]/', $path)) {
             return false;
         }
-        if (preg_match('/[\x00-\x1f\x7f]/', $path)) {
-            return false;
+        $segments = explode('/', $path);
+        foreach ($segments as $segment) {
+            if ($segment === '' || $segment === '.' || $segment === '..') {
+                return false;
+            }
         }
-        return count(explode('/', $path)) >= 3;
+        return count($segments) >= 3;
     }
 
     /**
@@ -181,7 +181,8 @@ final class EvoElementManifest
             return ltrim((string) $digits, '0') ?: '0';
         };
         $result = $number($m[1]) . '.' . $number($m[2] ?? '0') . '.' . $number($m[3] ?? '0') . $rest;
-        return preg_match(self::SEMVER, $result) ? $result : '';
+        $pattern = self::schema()['$defs']['semver']['pattern'];
+        return preg_match('~' . str_replace('~', '\~', $pattern) . '~uD', $result) ? $result : '';
     }
 
     /**
@@ -219,6 +220,16 @@ final class EvoElementManifest
             $out['default'] = $definition['default'];
         }
         return $out;
+    }
+
+    /**
+     * プロパティの type として書ける値（スキーマの enum が正本）
+     *
+     * @return string[]
+     */
+    public static function propertyTypes(): array
+    {
+        return self::schema()['$defs']['property']['properties']['type']['enum'];
     }
 
     /** 読み込んだ JSON Schema（1 回の処理で 1 度だけ読み、未対応のキーワードがないかも確かめる） */
@@ -309,7 +320,11 @@ final class EvoElementManifest
      */
     public function properties(): array
     {
-        return $this->data['properties'] ?? [];
+        $properties = [];
+        foreach ($this->data['properties'] ?? [] as $name => $definition) {
+            $properties[(string) $name] = self::normalizeProperty($definition);
+        }
+        return $properties;
     }
 
     /** @return string[] プラグインのイベント名 */
@@ -399,7 +414,7 @@ final class EvoElementManifest
     }
 
     /**
-     * 正規化した内容（$schema を除く）。検証ずみ
+     * 検証ずみの内容（$schema を除く。書かれたとおりの形で、fromArray() にそのまま渡せる）
      */
     public function toArray(): array
     {
@@ -421,13 +436,6 @@ final class EvoElementManifest
         }
 
         unset($data['$schema']);
-        if (array_key_exists('properties', $data)) {
-            $properties = [];
-            foreach ($data['properties'] as $name => $definition) {
-                $properties[(string) $name] = self::normalizeProperty($definition);
-            }
-            $data['properties'] = $properties;
-        }
         return new self($data, $relativePath, $directory);
     }
 

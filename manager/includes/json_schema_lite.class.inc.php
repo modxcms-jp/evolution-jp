@@ -109,7 +109,7 @@ final class EvoJsonSchemaLite
             $errors[] = self::error($path, "{$schema['maxLength']} 文字以内にしてください");
         }
         if (isset($schema['pattern'])) {
-            $regex = '~' . str_replace('~', '\~', $schema['pattern']) . '~u';
+            $regex = '~' . str_replace('~', '\~', $schema['pattern']) . '~uD';
             $matched = @preg_match($regex, $data);
             if ($matched === false) {
                 throw new InvalidArgumentException("pattern を読めません: {$schema['pattern']}");

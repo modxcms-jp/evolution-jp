@@ -22,7 +22,7 @@ final class EvoElementTypes
      *   key は本体の id を持つ列、copy は複製で写す列（写さないテーブルは null）
      * - manifest: manifest.json（assets/docs/element-manifest.md）の種類ごとの違い。
      *   dir は assets/ の下の種類のディレクトリ名、upgrade_default は upgrade を省いたときの既定、
-     *   body_field は本体を入れる列（無ければ null）、body_file は本体のファイル名の決まり、
+     *   body_field は本体を入れる列（無ければ null）、
      *   body_php は本体の先頭の <?php の行を DB に入れるときに外すか、keys はその種類だけが書けるキー
      */
     public static function all()
@@ -43,7 +43,7 @@ final class EvoElementTypes
                 'actions' => ['delete' => 25, 'duplicate' => 98],
                 'manifest' => [
                     'dir' => 'snippets', 'upgrade_default' => true,
-                    'body_field' => 'snippet', 'body_file' => 'snippet.php', 'body_php' => true,
+                    'body_field' => 'snippet', 'body_php' => true,
                     'keys' => ['properties'],
                 ],
                 'copy_fields' => ['name', 'description', 'snippet', 'properties', 'category'],
@@ -64,7 +64,7 @@ final class EvoElementTypes
                 'actions' => ['delete' => 80, 'duplicate' => 97],
                 'manifest' => [
                     'dir' => 'chunks', 'upgrade_default' => false,
-                    'body_field' => 'snippet', 'body_file' => 'chunk.html', 'body_php' => false,
+                    'body_field' => 'snippet', 'body_php' => false,
                     'keys' => [],
                 ],
                 'copy_fields' => ['name', 'description', 'snippet', 'category', 'editor_type'],
@@ -85,7 +85,7 @@ final class EvoElementTypes
                 'actions' => ['delete' => 104, 'duplicate' => 105],
                 'manifest' => [
                     'dir' => 'plugins', 'upgrade_default' => true,
-                    'body_field' => 'plugincode', 'body_file' => 'plugin.php', 'body_php' => true,
+                    'body_field' => 'plugincode', 'body_php' => true,
                     'keys' => ['properties', 'events', 'legacyNames'],
                 ],
                 // プラグインは管理画面の <head> にも出力する（OnManagerMainFrameHeaderHTMLBlock）。シェルの断片の移動では作り直されないので、管理画面ごと読み直す
@@ -112,7 +112,7 @@ final class EvoElementTypes
                 'actions' => ['delete' => 110, 'duplicate' => 111],
                 'manifest' => [
                     'dir' => 'modules', 'upgrade_default' => true,
-                    'body_field' => 'modulecode', 'body_file' => 'module.php', 'body_php' => true,
+                    'body_field' => 'modulecode', 'body_php' => true,
                     'keys' => ['properties', 'guid', 'sharedParams'],
                 ],
                 'refresh' => 'menu',
@@ -141,7 +141,7 @@ final class EvoElementTypes
                 'actions' => ['delete' => 21, 'duplicate' => 96],
                 'manifest' => [
                     'dir' => 'templates', 'upgrade_default' => false,
-                    'body_field' => 'content', 'body_file' => 'template.html', 'body_php' => false,
+                    'body_field' => 'content', 'body_php' => false,
                     'keys' => [],
                 ],
                 'copy_fields' => ['templatename', 'description', 'content', 'category', 'parent'],
@@ -164,7 +164,7 @@ final class EvoElementTypes
                 'actions' => ['delete' => 303, 'duplicate' => 304],
                 'manifest' => [
                     'dir' => 'tvs', 'upgrade_default' => false,
-                    'body_field' => null, 'body_file' => null, 'body_php' => false,
+                    'body_field' => null, 'body_php' => false,
                     'keys' => ['caption', 'inputType', 'inputOptions', 'default', 'outputWidget', 'outputWidgetParams', 'templateAssignments'],
                 ],
                 'copy_fields' => [
