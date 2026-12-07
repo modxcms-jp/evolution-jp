@@ -1634,4 +1634,22 @@ return [
     "notice_url_conflict_path" => 'The URL (%3$s) of the resource "%1$s" (ID %2$d) is the same as a folder or file on the site (%4$s). As it is, the page of this resource cannot be opened. Please change the alias.',
     "notice_url_conflict_prefix" => 'The URL (%3$s) of the resource "%1$s" (ID %2$d) starts with manager/ or assets/, so it cannot be opened as a page. Please change the alias.',
     "notice_url_conflict_ext" => 'The URL (%3$s) of the resource "%1$s" (ID %2$d) ends with an image extension, so it cannot be opened as a page. Please change the alias.',
+
+    // Element property table and manifest.json (assets/docs/element-manifest.md)
+    "element_manifest_identifier" => 'Identifier',
+    "element_manifest_version" => 'Version',
+    "element_manifest_path" => 'manifest.json location',
+    "element_manifest_error" => 'Cannot read manifest.json: %s The property values are shown as names and values only, and saving does not change them.',
+    "element_manifest_missing" => 'This element has no manifest.json. The property definitions are stored in the database.',
+    "element_prop_definitions_lost" => 'The property definitions are missing. Only the values remain, so they are shown as names and values.',
+    "element_prop_use_default" => 'Use the default value',
+    "element_prop_unknown" => 'Undefined settings',
+    "element_prop_unknown_help" => 'These values are not in the manifest.json definitions. They are still passed to the snippet or plugin. Check "Remove" for the ones you do not need, then save.',
+    "element_prop_remove" => 'Remove',
+    "element_prop_empty" => 'empty',
+    "element_prop_not_listed" => '%s (not in the options)',
+    "element_prop_error_head" => 'The properties were not saved because some values are not valid.',
+    "element_prop_error_not_integer" => '"%s" must be an integer.',
+    "element_prop_error_not_option" => '"%s" must be chosen from the options.',
+    "element_prop_error_not_text" => '"%s" must be text.',
 ];

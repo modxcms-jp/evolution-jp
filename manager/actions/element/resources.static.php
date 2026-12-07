@@ -138,7 +138,7 @@ function createResourceList($element_name, $action, $nameField = 'name')
             $ph['id'] = $row['id'];
             $ph['class'] = addclass($element_name, $row);
             $ph['name'] = hsc($row['name']);
-            $ph['description'] = element_description_html($row['description']);
+            $ph['description'] = element_version_html($row['version']) . element_description_html($row['description']);
             $src = title($element_name);
             foreach ($ph as $k => $v) {
                 $k = "[+{$k}+]";
@@ -195,6 +195,7 @@ function getArray($element_name, $action, $nameField = 'name')
     $f[] = "{$tbl_element_name}.{$nameField} as name";
     $f[] = "{$tbl_element_name}.id";
     $f[] = "{$tbl_element_name}.description";
+    $f[] = "{$tbl_element_name}.version";
     $f[] = "if(isnull({$tbl_categories}.category),'{$no_category}',{$tbl_categories}.category) as category";
     $fields = implode(',', $f);
     $from = "{$tbl_element_name} left join {$tbl_categories} on {$tbl_element_name}.category = {$tbl_categories}.id";
@@ -275,7 +276,7 @@ function createCategoryList()
             } else {
                 $fields = 'name, ';
             }
-            $fields .= "{$tbl_elm}.id, description, {$tbl_categories}.category, {$tbl_categories}.id as catid";
+            $fields .= "{$tbl_elm}.id, description, {$tbl_elm}.version, {$tbl_categories}.category, {$tbl_categories}.id as catid";
 
             $from = "{$tbl_elm} left join {$tbl_categories} on {$tbl_elm}.category = {$tbl_categories}.id";
             $orderby = "{$tbl_categories}.category ASC, name ASC";
@@ -328,7 +329,8 @@ function createCategoryList()
             $ph['action'] = $v['action'];
             $ph['name'] = hsc($v['name']);
             $ph['type'] = $v['type'];
-            $ph['description'] = (!empty($v['description'])) ? ' - ' . element_description_html($v['description']) : '';
+            $summary = element_version_html($v['version']) . element_description_html($v['description']);
+            $ph['description'] = trim($summary) !== '' ? ' - ' . $summary : '';
             $tpl = '<li><span [+class+]><a href="index.php?id=[+id+]&amp;a=[+action+]">[+name+]</a></span> ([+type+])[+description+]</li>';
             foreach ($ph as $k => $value) {
                 $k = '[+' . $k . '+]';

@@ -7,6 +7,8 @@ $content = manager()->openElementForm('snippet', lang('snippet'));
 $id = (int) ($content['id'] ?? 0);
 sessionv('*itemname', $content ? $content['name'] : 'New snippet');
 
+// プロパティの表は DB の行（manifest_path・properties・version）から出す。差し戻された入力は重ねない
+$storedRow = $content;
 // restore saved form
 $content = manager()->restoreElementFormValues($content, 'snippet');
 
@@ -16,11 +18,12 @@ function entity($key, $default = null)
     return $content[$key] ?? $default;
 }
 
-include_once __DIR__ . '/properties_readonly.inc.php';
+require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
 
 ?>
 <script src="<?= manager_asset('media/script/element-category.js') ?>" type="text/javascript"></script>
 <script src="<?= manager_asset('media/script/element-readonly.js') ?>" type="text/javascript"></script>
+<script src="<?= manager_asset('media/script/element-properties.js') ?>" type="text/javascript"></script>
 <script type="text/javascript">
     function duplicaterecord() {
         if (confirm(<?= js_literal(stripcslashes(lang('confirm_duplicate_record'))) ?>)) {
@@ -198,7 +201,7 @@ include_once __DIR__ . '/properties_readonly.inc.php';
                         ]);
                     }
 
-                    echo element_properties_readonly_row(lang('snippet_properties'), $content);
+                    echo EvoElementPropertiesForm::render('snippet', $storedRow, $content, lang('snippet_properties'));
                     ?>
                 </table>
             </div>
@@ -227,5 +230,6 @@ include_once __DIR__ . '/properties_readonly.inc.php';
         EvoElementReadonly.apply(document.forms['mutate']);
         <?php endif; ?>
         EvoElementCategory.init(document.forms['mutate']);
+        EvoPropertyDefaults.init(document.forms['mutate']);
     })();
 </script>

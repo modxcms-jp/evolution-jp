@@ -3,6 +3,8 @@ if (!isset($modx) || !evo()->isLoggedin()) {
     exit;
 }
 
+require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
+
 // 出力を始める前に、権限・id・編集ロックを確かめて読み込む
 template('id');
 
@@ -179,6 +181,8 @@ template('id');
                             'label' => lang('template_desc'),
                             'body' => ob_get_clean(),
                         ]);
+
+                        echo EvoElementPropertiesForm::render('template', templateStoredRow());
                         ?>
                     </table>
                 </div>
@@ -340,9 +344,21 @@ function template($key, $default = null)
     $loaded = true;
     $tplObject = manager()->openElementForm('template', lang('template'));
     sessionv('*itemname', $tplObject ? $tplObject['templatename'] : 'New template');
+    // manifest.json のパスと版は DB の行から出す。差し戻された入力は重ねない
+    templateStoredRow($tplObject);
     // 名前の検証で差し戻されたときは、送信した入力を重ねる
     $tplObject = manager()->restoreElementFormValues($tplObject);
     return array_get($tplObject, $key, $default);
+}
+
+// DB から読んだテンプレートの行（差し戻された入力を重ねる前）。引数を渡すと覚える
+function templateStoredRow(?array $row = null)
+{
+    static $stored = [];
+    if ($row !== null) {
+        $stored = $row;
+    }
+    return $stored;
 }
 
 // 編集するテンプレートの id（読み込んだ行の id）。新規作成のときは空文字

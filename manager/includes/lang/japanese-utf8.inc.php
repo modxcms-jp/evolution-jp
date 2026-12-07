@@ -1635,4 +1635,22 @@ return [
     "notice_url_conflict_path" => 'リソース「%s」（ID %d）の URL（%s）が、サイトのフォルダー・ファイル（%s）と同じです。このままでは、このリソースのページが開けません。エイリアスを変えてください。',
     "notice_url_conflict_prefix" => 'リソース「%s」（ID %d）の URL（%s）は manager/ または assets/ で始まるため、ページとして開けません。エイリアスを変えてください。',
     "notice_url_conflict_ext" => 'リソース「%s」（ID %d）の URL（%s）は画像の拡張子で終わるため、ページとして開けません。エイリアスを変えてください。',
+
+    // 要素のプロパティの表と manifest.json（assets/docs/element-manifest.md）
+    "element_manifest_identifier" => '識別子',
+    "element_manifest_version" => '版',
+    "element_manifest_path" => 'manifest.json の場所',
+    "element_manifest_error" => 'manifest.json を読めません: %s プロパティの設定値は名前と値だけを出し、保存しても変えません。',
+    "element_manifest_missing" => 'この要素に manifest.json はありません。プロパティの定義は、データベースに入っています。',
+    "element_prop_definitions_lost" => 'プロパティの定義が見つかりません。設定値だけが残っているので、名前と値を出します。',
+    "element_prop_use_default" => '既定値を使う',
+    "element_prop_unknown" => '定義に無い設定',
+    "element_prop_unknown_help" => 'manifest.json の定義に無い設定値です。今もスニペットなどに渡ります。要らないものは「消す」にチェックして保存してください。',
+    "element_prop_remove" => '消す',
+    "element_prop_empty" => '空',
+    "element_prop_not_listed" => '%s（選択肢にありません）',
+    "element_prop_error_head" => 'プロパティの値が正しくないため、保存しませんでした。',
+    "element_prop_error_not_integer" => '「%s」は整数にしてください。',
+    "element_prop_error_not_option" => '「%s」は選択肢から選んでください。',
+    "element_prop_error_not_text" => '「%s」は文字列にしてください。',
 ];

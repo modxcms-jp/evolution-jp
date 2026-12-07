@@ -2,9 +2,12 @@
 if (!isset($modx) || !evo()->isLoggedin()) {
     exit;
 }
+require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
 global $content;
 $content = manager()->openElementForm('tmplvar', ' template variable');
 $id = (int) ($content['id'] ?? 0);
+// manifest.json のパスと版は DB の行から出す。差し戻された入力は重ねない
+$storedRow = $content;
 sessionv('*itemname', $content ? $content['caption'] : 'New Template Variable');
 
 // 入力エラーの差し戻しでは、テンプレートの割り当てと文書グループも入力のままにする（未選択は空配列）
@@ -595,6 +598,8 @@ function entity($key, $default = null)
                         'label' => lang('tmplvars_rank'),
                         'body' => '<input name="rank" type="text" maxlength="4" value="' . hsc(entity('rank', 0)) . '" class="inputBox" style="width:300px;">',
                     ]);
+
+                    echo EvoElementPropertiesForm::render('tmplvar', $storedRow);
                     ?>
                 </table>
             </div>

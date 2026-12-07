@@ -2,7 +2,7 @@
 
 要素（スニペット・プラグイン・モジュール・チャンク・テンプレート・TV）の名前・説明・版・プロパティの定義を書く JSON のファイル `manifest.json` の決まり。DB にはサイトごとの状態（設定値・有効か無効か・イベントの紐付け）だけを残し、定義は manifest.json から読む。経緯と段階（M1〜M5）は ExecPlan `.agent/plans/2026-12-07-element-manifest.md`（Issue #2075）。
 
-この文書は仕様と、読み込み・検証のクラスの決まり。同梱の要素の登録（インストーラー）と実行時（DocumentParser・キャッシュ・モジュールの実行）は manifest.json を読む。管理画面が manifest.json を読む部分は、段階ごとに移している途中で、そのたびにこの文書へ足す（今は、スニペット・プラグイン・モジュールの編集画面は、プロパティの今の値を読むだけの表で出し、保存で `properties` を書き換えない）。
+この文書は仕様と、読み込み・検証のクラスの決まり。同梱の要素の登録（インストーラー）と実行時（DocumentParser・キャッシュ・モジュールの実行）は manifest.json を読む。管理画面が manifest.json を読む部分は、段階ごとに移している途中で、そのたびにこの文書へ足す（今は、スニペット・プラグイン・モジュールの編集画面がプロパティの表を出して設定値を保存する。manifest.json の生成と、プラグインの DocBlock の貼り付けは次の段階）。
 
 用語は `EvoElementTypes`（`manager/includes/element_types.class.inc.php`）のキーにそろえる。種類は `template`・`chunk`・`snippet`・`plugin`・`module`・`tmplvar`（インストーラーの `tv` は `tmplvar`）。
 
@@ -106,8 +106,44 @@
 | `decode($stored)` / `encode($values, $definitions)` | 列の文字列と配列の変換。`decode` は旧形式の文字列も読む |
 | `effective($definitions, $values)` | 既定値と設定値を合わせた、実行時に渡す文字列の配列 |
 | `runtimeValues($row)` | DB の行（`properties`・`manifest_path`）から実行時の値を作る。manifest.json は 1 回の処理で 1 度だけ読み、読めなければ設定値だけで動かして `evo()->logEvent()` で警告する |
-| `valuesFromForm(...)` | 管理画面のフォームから設定値を作る。型や選択肢に合わない値はエラーにする |
+| `inspect($row)` | 管理画面のために、行の状態（`none`・`manifest`・`manifest_error`・`definitions`・`values_only`）と定義・設定値・読めない理由を返す。ログは残さない |
+| `valuesFromForm(...)` | 管理画面のフォームから設定値を作る。型や選択肢に合わない値は `errors` の `code`（`not_integer`・`not_option`・`not_text`）で返す |
 | `fromLegacy($legacy, $manifestDefinitions)` / `definitionsFromLegacy($legacy)` | 旧形式から読む（次の節） |
+
+## 管理画面
+
+スニペット・プラグイン・モジュールの編集画面は、プロパティの表を PHP が組む（`EvoElementPropertiesForm::render()`。行は `EvoFieldRow`。行の `data-field` は `prop-<名前>`）。定義は manifest.json、manifest.json が無い要素は DB の `definitions`。
+
+1 行に、ラベル・説明（`hsc()` を通す）・型に合った入力欄・「既定値を使う」を置く。`required` は `*` の印だけ。
+
+| 型 | 入力欄 |
+| --- | --- |
+| `string` | 1 行のテキスト欄 |
+| `textarea` | 複数行のテキスト欄 |
+| `integer` | テキスト欄（数字だけ受ける。サーバーが確かめる） |
+| `list` | ドロップダウン。既定値が無いときは、未設定を表す空の選択肢を先頭に置く |
+| `list-multi` | チェックボックス |
+
+- 「既定値を使う」がチェックされている行は、入力欄に既定値を出して触れなくする（`disabled`）。保存すると未設定になる。外すと触れて、保存すると設定値（`values`）に入る。値を変えていない行は、設定値のまま変わらない。切り替えの JS は `manager/media/script/element-properties.js`（`EvoPropertyDefaults.init(form)`）だけ。画面を開いた時点の状態は PHP が出す
+- 今の設定値が、選択肢に無い値のとき（QM の `loadtb` のように、旧形式の値が空だったものや、manifest.json の選択肢を変えたあと）は、その値を「（選択肢にありません）」の付いた選択肢として足して選んだままにする。保存しても値は変わらない。別の選択肢に変えると、そのあとは元の値を選べない
+- 定義に無い名前の設定値は「定義に無い設定」の欄に、名前と値と「消す」のチェックで出す。消すにチェックして保存すると `values` から消える
+- 空の扱い: `string`・`textarea` を空にして「既定値を使う」を外すと、空文字を設定値にする（空文字を渡す）。`integer` を空にすると未設定（既定値を使う）。`list-multi` を何も選ばないと、既定値が空でなければ空の配列（何も選ばない設定。空文字を渡す）、既定値が空か無ければ未設定。整数にできない文字、選択肢に無い値（今の設定値と同じものは除く）は保存せず、編集画面へ戻して理由を知らせる（入力は残る）
+
+保存は `prop_value[名前]`（`list-multi` は `prop_value[名前][]`。何も選ばなかったことを送るため空の hidden が先に付き、保存の処理が取り除く）・`prop_default[名前]`・`prop_remove[名前]`・`prop_form`（表を出した印）を `postv()` で配列として受け、`EvoElementProperties::valuesFromForm()` で設定値を作る（`EvoElementPropertiesForm::fromPost()`）。`prop_form` が無い送信は `properties` を変えない。`manifest_path` はフォームから受けず、DB の値を使う。
+
+状態は `EvoElementProperties::inspect()` が決める。
+
+| 状態 | 条件 | 画面 | 保存 |
+| --- | --- | --- | --- |
+| `none` | `manifest_path` も `properties` も空 | 何も出さない | 変えない |
+| `manifest` | `manifest_path` があり、読めて正しい | 識別子・版・パス（読むだけ）と表 | 設定値を書く（`definitions` は書かない） |
+| `manifest_error` | `manifest_path` があるが、ファイルが無い・読めない・空・JSON として壊れている・スキーマに合わない | 警告（理由）とパス。設定値を名前と値で出す | 変えない |
+| `definitions` | `manifest_path` が空で、DB の `definitions`（または旧形式）がある | 「manifest.json はありません」の知らせと、`definitions` からの表 | 設定値と `definitions` を書く（旧形式は JSON になる） |
+| `values_only` | `manifest_path` が空で、設定値だけがある | 警告。設定値を名前と値、「消す」のチェックで出す | 「消す」だけ受ける |
+
+チャンク・テンプレート・TV の編集画面は、`manifest_path` か `version` があるとき、識別子・版・パスを読むだけの行で出す。manifest.json の生成ボタンは次の段階で足す。
+
+一覧（要素の管理 a=76・モジュールの管理 a=106）は、`version` の列を、説明の前に `<strong>` で出す（`element_version_html()`）。
 
 ## 旧形式からの読み方
 
@@ -175,7 +211,7 @@
 - 旧い雛形の読み替え（`notes`）はインストールのログに残す
 - DB に入れる本体は `EvoElementManifest::body()`（先頭の `<?php` の行を外したもの）。旧い雛形は今までと同じ読み方（`element_body()`）
 - DB に書くのは `manifest_path`（manifest.json から読んだ要素だけ。旧い雛形は NULL）・`version`（manifest.json の `version`、無ければ旧い雛形の元の版）・`properties`（スニペット・プラグイン・モジュール）。説明文には版を付けない。オプション画面の説明にだけ、版を付けて出す
-- `properties` 列は JSON（`EvoElementProperties::encode()`）。DB の今の設定値（`values`）を残し、manifest.json のある要素は `definitions` を書かない。旧い雛形から入れる要素だけが、旧い雛形の定義を `definitions` に持つ（`install/functions.php` の `element_properties_json()`）。残す設定値は `EvoElementProperties::carryOverValues()` が決める: 今の行が旧形式の文字列なら、移行と同じ読み方（`fromLegacy()`）。今の行が `definitions` を持つ JSON（旧い雛形から入れた行）なら、今の実効値（既定値と設定値を合わせたもの）のうち、新しい定義の既定値と違うものだけを残し、実効値が空で新しい既定値が空でないものは空文字で残す。旧い雛形から manifest.json に替えて入れ直しても同じ。`definitions` の無い JSON は設定値をそのまま残す
+- `properties` 列は JSON（`EvoElementProperties::encode()`）。DB の今の設定値（`values`）を残し、manifest.json のある要素は `definitions` を書かない。旧い雛形から入れる要素だけが、旧い雛形の定義を `definitions` に持つ（`install/functions.php` の `element_properties_json()`）。残す設定値は `EvoElementProperties::carryOverValues()` が決める: 今の行が旧形式の文字列なら、移行と同じ読み方（`fromLegacy()`）。今の行が `definitions` を持つ JSON（旧い雛形から入れた行）なら、今の実効値（既定値と設定値を合わせたもの）のうち、新しい定義の既定値と違うものだけを残し、実効値が空で新しい既定値が空でないものは空文字で残す。設定値にキーがある名前（明示の空文字を含む）は、新しい定義に `default` があるときだけ比べ、`default` が無い定義ではそのまま残す（空文字を渡す設定が消えない）。旧い雛形から manifest.json に替えて入れ直しても同じ。`definitions` の無い JSON は設定値をそのまま残す
 - プラグインを入れ直すときは、これまでどおり同名の有効な行を無効にして新しい行を入れ、新しい行に設定値・`manifest_path`・`version` を引き継ぐ
 
 ## 検証とクラス
@@ -186,6 +222,7 @@
 | `EvoElementManifest` | `manager/includes/element_manifest.class.inc.php` | `fromFile($relativePath)`・`fromArray($data)`。スキーマと項目どうしの決まりで確かめ、正規化した値を返す。失敗は `EvoElementManifestException`（`errors()` に場所と文の配列） |
 | `EvoElementProperties` | `manager/includes/element_properties.class.inc.php` | プロパティの設定値のモデル |
 | `EvoLegacyDocblock` | `manager/includes/element_legacy_docblock.class.inc.php` | 旧 DocBlock の読み取り |
+| `EvoElementPropertiesForm` | `manager/includes/element_properties_form.class.inc.php` | 編集画面のプロパティの表（`render()`）と保存のフォームの読み取り（`fromPost()`）。「管理画面」の節 |
 
 `EvoJsonSchemaLite` が読むキーワードは `type`・`required`・`properties`・`additionalProperties`・`propertyNames`・`enum`・`pattern`・`minLength`・`maxLength`・`items`・`minItems`・`uniqueItems`・`$ref`（同じファイルの `#/$defs/名前` だけ）・`$defs`・`description`・`title`（`$schema`・`$comment` はメモとして許す）。スキーマに知らないキーワードがあれば、黙って飛ばさず `InvalidArgumentException` にする。スキーマにキーワードを足すときは、先にここへ足す。
 

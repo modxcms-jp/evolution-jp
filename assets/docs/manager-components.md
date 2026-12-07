@@ -30,7 +30,7 @@
 | POST・AJAX への CSRF トークンの付与（画面で足さない）。リンク・ボタンの POST（`data-evo-post`）と、送る前の確認（`data-evo-confirm`。EvoDialog で確かめる） | `EvoCsrf` | `manager/media/script/csrf.js` | 先頭の docblock |
 | 素の JS の共通の関数（`Evo.ready()`・`Evo.fetch()`・`Evo.escapeHtml()` など） | `Evo` | `manager/media/script/evo.js` | `jquery-migration.md`（`escapeHtml` は `evo.js` を見る） |
 
-画面ごとの JS（`move-document.js`・`publish-draft.js`・`config-check.js` など）は、その画面のためのもので、ここには載せない。要素（テンプレート・チャンク・スニペットなど）の編集画面だけで共有している `element-category.js`・`element-readonly.js`・`element-properties.js`（`EvoElement*`）も同じ扱いで、使い方は各ファイルの先頭の docblock を見る。
+画面ごとの JS（`move-document.js`・`publish-draft.js`・`config-check.js` など）は、その画面のためのもので、ここには載せない。要素（テンプレート・チャンク・スニペットなど）の編集画面だけで共有している `element-category.js`・`element-readonly.js`（`EvoElement*`）と `element-properties.js`（`EvoPropertyDefaults`。プロパティの表の「既定値を使う」の切り替えだけ。表の行は PHP の `EvoElementPropertiesForm` が組む）も同じ扱いで、使い方は各ファイルの先頭の docblock を見る。
 
 ## 新しい部品を足すとき
 

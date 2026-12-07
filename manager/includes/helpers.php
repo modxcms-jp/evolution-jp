@@ -251,6 +251,19 @@ function element_description_html(?string $text): string
 }
 
 /**
+ * 要素の版（version の列）を、一覧の説明の前に置く HTML にする。版が無ければ空文字。
+ * 要素の一覧（要素の管理・モジュールの管理）で element_description_html() の前に付ける。
+ *
+ * @param string|null $version 版（DB の NULL は空文字として扱う）
+ * @return string
+ */
+function element_version_html(?string $version): string
+{
+    $version = trim((string) $version);
+    return $version === '' ? '' : '<strong>' . hsc($version) . '</strong> ';
+}
+
+/**
  * テンプレート変数の入力欄に添える説明を出す（リソースの編集画面・QuickManager・DocManager）。
  * 説明は入力の手引きとして、テンプレート変数の編集者が書いた HTML をそのまま出す。
  * テンプレート変数を編集できる人は @EVAL で PHP をもともと実行できるので、エスケープしない。

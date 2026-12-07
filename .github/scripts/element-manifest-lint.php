@@ -405,6 +405,35 @@ function selfCheckProperties(array &$violations): void
     expect($violations, 'form-use-default', $form['values'] === [] && $form['errors'] === []);
     $form = EvoElementProperties::valuesFromForm($formDefs, ['n' => 3], ['n' => 'abc', 'l' => 'q', 'm' => ['x', 'q']], [], []);
     expect($violations, 'form-errors', count($form['errors']) === 3 && $form['values'] === ['n' => 3], json_encode($form));
+    $codes = array_column($form['errors'], 'code');
+    expect($violations, 'form-error-codes', $codes === ['not_integer', 'not_option', 'not_option'], json_encode($codes));
+    // 空の扱い: integer は未設定、list-multi は既定値が空でなければ空配列・空か無ければ未設定、string は空文字の設定値
+    $emptyDefs = [
+        'n' => ['label' => 'N', 'type' => 'integer', 'default' => 5],
+        'm' => ['label' => 'M', 'type' => 'list-multi', 'options' => ['x', 'y'], 'default' => ['x']],
+        'o' => ['label' => 'O', 'type' => 'list-multi', 'options' => ['x', 'y']],
+        's' => ['label' => 'S', 'type' => 'string', 'default' => 'd'],
+    ];
+    $form = EvoElementProperties::valuesFromForm(
+        $emptyDefs,
+        ['n' => 7, 'o' => ['x']],
+        ['n' => '', 'm' => [], 'o' => [], 's' => ''],
+        [],
+        []
+    );
+    expect($violations, 'form-empty', $form['errors'] === [] && $form['values'] === ['m' => [], 's' => ''], json_encode($form));
+    // 今の設定値と同じ送信は型に直さず残す。選択肢から外れた今の値は、そのまま送り返せる
+    $form = EvoElementProperties::valuesFromForm(
+        $formDefs,
+        ['n' => 'abc', 'l' => '', 'm' => ['x', 'gone']],
+        ['n' => 'abc', 'l' => '', 'm' => ['x', 'gone']],
+        [],
+        []
+    );
+    expect($violations, 'form-unchanged-off-options', $form['errors'] === []
+        && $form['values'] === ['n' => 'abc', 'l' => '', 'm' => ['x', 'gone']], json_encode($form));
+    $form = EvoElementProperties::valuesFromForm($formDefs, ['m' => ['x', 'gone']], ['m' => ['gone']], [], []);
+    expect($violations, 'form-off-options-removable', $form['errors'] === [] && $form['values'] === ['m' => ['gone']], json_encode($form));
 }
 
 function selfCheckDocblock(array &$violations): void
@@ -505,6 +534,11 @@ TPL;
     expect($violations, 'carry-over-json', $carried === ['b' => 'changed', 'c' => '', 'd' => 'w'], json_encode($carried));
     expect($violations, 'carry-over-values-only', EvoElementProperties::carryOverValues(EvoElementProperties::encode(['a' => '1'], null), $newDefs) === ['a' => '1']);
     expect($violations, 'carry-over-legacy-string', EvoElementProperties::carryOverValues('&a=A;text;x &b=B;text;', $newDefs) === ['b' => '']);
+
+    // 明示の空文字は、default の無い新しい定義でも残す（未設定は渡さない、空文字は渡す）
+    $oldStored = EvoElementProperties::encode(['x' => ''], ['x' => ['label' => 'X', 'default' => 'a'], 'y' => ['label' => 'Y']]);
+    $carried = EvoElementProperties::carryOverValues($oldStored, ['x' => ['label' => 'X'], 'y' => ['label' => 'Y']]);
+    expect($violations, 'carry-over-empty-without-default', $carried === ['x' => ''], json_encode($carried));
 
     // 説明文の先頭の版（version の列ができる前の書き方）を、版と説明に分ける
     $split = EvoElementManifest::splitDescriptionVersion('<strong>2.1.4r2</strong> 説明');

@@ -2,6 +2,7 @@
 if (!isset($modx) || !evo()->isLoggedin()) {
     exit;
 }
+require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
 // 新規の保存は新規の画面と同じ権限（new_*）も要る（ManagerAPI::canSaveElement()）
 if (!manager()->canSaveElement('snippet', EvoFormFlow::postedMode('snippet'))) {
     alert()->setError(3);
@@ -53,6 +54,13 @@ if (manager()->elementNameExists('snippet', $rawName, $formId)) {
     );
 }
 
+// プロパティの設定値。型や選択肢に合わない値は、入力を残して編集画面へ戻す。
+// manifest_path はフォームから受けず、DB の値で定義を決める。表を出していない送信・manifest.json を読めない状態は、列を変えない
+$propertiesForm = EvoElementPropertiesForm::fromPost('snippet', $formId);
+if ($propertiesForm['errors']) {
+    manager()->redirectToElementForm(implode("\n", $propertiesForm['errors']), 'snippet', $formId);
+}
+
 // invoke OnBeforeSnipFormSave event
 $tmp = [
     'mode' => $isNew ? 'new' : 'upd',
@@ -68,6 +76,9 @@ $field = [
     'category' => manager()->resolveElementCategory(post_intvar('categoryid'), post_strvar('newcategory')),
     'error_reporting' => $errorReporting,
 ];
+if ($propertiesForm['properties'] !== null) {
+    $field['properties'] = $propertiesForm['properties'];
+}
 if ($isNew) {
     $savedId = db()->insert(db()->escape($field), $tbl_site_snippets);
     if (!$savedId) {

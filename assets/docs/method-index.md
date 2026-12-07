@@ -69,6 +69,18 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | ウェブリンクの本文（リンク先）を保存の形にする（URL は文書の ID、タグは除く） | `referenceContentForSave($content)` | 各 docblock |
 | 本文の Data URI の画像をファイルにするか | `shouldConvertDataUri($fields)` | `assets/docs/datauri-conversion.md` |
 
+## 要素のプロパティを扱う
+
+スニペット・プラグイン・モジュールのプロパティ（既定の引数）。定義は manifest.json か DB の `definitions`、サイトの利用者の設定値は `properties` 列の `values`（`element-manifest.md`）。どれも `EvoElementProperties`（`manager/includes/element_properties.class.inc.php`）。管理画面の表と保存は `EvoElementPropertiesForm`（`manager/includes/element_properties_form.class.inc.php`）。
+
+| やりたいこと | 使うもの | 詳しくは |
+| --- | --- | --- |
+| 実行時に渡す値（既定値と設定値を合わせたもの）を DB の行から作る | `EvoElementProperties::runtimeValues($row)`（`parseProperties()` は旧形式の文字列を読むためのもの） | `element-manifest.md` |
+| 画面のために、行の状態（manifest.json が読める・読めない・定義だけ・値だけ）と定義・設定値を調べる | `EvoElementProperties::inspect($row)`（`runtimeValues()` と違い、読めない理由を返し、警告のログは残さない） | 各 docblock |
+| 管理画面のフォームの値から設定値を作る（型・選択肢を確かめる） | `EvoElementProperties::valuesFromForm()`。保存の処理は `EvoElementPropertiesForm::fromPost($type, $id)` | 各 docblock |
+| 編集画面にプロパティの表・パス・版の行を出す | `EvoElementPropertiesForm::render($type, $row, $input, $heading)` | `element-manifest.md` の「管理画面」 |
+| 一覧の説明の前に版を置く | `element_version_html($version)`（`helpers.php`。説明は `element_description_html()`） | 各 docblock |
+
 ## 下書きを扱う
 
 下書きの項目・状態・採用の流れは `assets/docs/drafts.md` を正本とする。`REVISION`（`evo()->revision`）は下書きの行、`evo()->doc`（DocAPI）は文書への採用を受け持つ。状態の切り替えは `REVISION` のメソッドで行う（行の状態は `drafts.md`）。

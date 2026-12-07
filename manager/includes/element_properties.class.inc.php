@@ -216,11 +216,15 @@ final class EvoElementProperties
             $name = (string) $name;
             $text = $effective[$name] ?? '';
             if (isset($newDefinitions[$name])) {
-                $default = array_key_exists('default', $newDefinitions[$name])
-                    ? self::stringify($newDefinitions[$name]['default'])
-                    : null;
-                if ($text === ($default ?? '')) {
-                    continue;
+                // 設定値のキーがあるもの（明示の "" を含む）は、新しい定義に default があるときだけ比べる。
+                // default の無い定義では、"" は「渡す」設定として残る（未設定は「渡さない」）
+                $hasValue = array_key_exists($name, $current['values']);
+                $hasDefault = array_key_exists('default', $newDefinitions[$name]);
+                if (!$hasValue || $hasDefault) {
+                    $default = $hasDefault ? self::stringify($newDefinitions[$name]['default']) : null;
+                    if ($text === ($default ?? '')) {
+                        continue;
+                    }
                 }
             } elseif (!isset($effective[$name])) {
                 continue;
@@ -301,6 +305,63 @@ final class EvoElementProperties
         return self::effective($definitions, $values);
     }
 
+    /**
+     * 管理画面の表のために、DB の行（properties・manifest_path）の状態を調べる。manifest.json は毎回読み直し、読めない理由を返す
+     * （runtimeValues() と違い、警告のログは残さない。画面が理由を出す）。
+     *
+     * state:
+     * - none: manifest_path も properties も空。何も出さない
+     * - manifest: manifest_path があり、読めて正しい。definitions は manifest.json の定義
+     * - manifest_error: manifest_path があるが、ファイルが無い・読めない・壊れている。definitions は空（旧形式の行だけ旧形式の定義）。
+     *   画面は設定値を名前と値で出し、保存では変えない
+     * - definitions: manifest_path が空で、DB の definitions（または旧形式）がある。definitions はそれ
+     * - values_only: manifest_path が空で、設定値だけがある（定義が失われている）。definitions は空
+     *
+     * values は今の設定値（旧形式の行は、manifest.json があればそれと比べた設定値）。unknown は、定義に無い名前の設定値
+     *
+     * @return array{state: string, definitions: array, values: array, unknown: array, manifest: ?EvoElementManifest, errors: array, legacy: bool, path: string}
+     */
+    public static function inspect(array $row, ?string $basePath = null): array
+    {
+        $stored = (string) ($row['properties'] ?? '');
+        $path = (string) ($row['manifest_path'] ?? '');
+        $decoded = self::decode($stored);
+        $info = [
+            'state' => 'none',
+            'definitions' => [],
+            'values' => $decoded['values'],
+            'unknown' => [],
+            'manifest' => null,
+            'errors' => [],
+            'legacy' => $decoded['legacy'],
+            'path' => $path,
+        ];
+
+        if ($path !== '') {
+            try {
+                $manifest = EvoElementManifest::fromFile($path, $basePath);
+                $info['state'] = 'manifest';
+                $info['manifest'] = $manifest;
+                $info['definitions'] = $manifest->properties();
+                if ($decoded['legacy']) {
+                    $info['values'] = self::fromLegacy($stored, $info['definitions'])['values'];
+                }
+            } catch (EvoElementManifestException $e) {
+                $info['state'] = 'manifest_error';
+                $info['errors'] = $e->errors();
+                $info['definitions'] = $decoded['legacy'] ? ($decoded['definitions'] ?? []) : [];
+            }
+        } elseif ($decoded['definitions']) {
+            $info['state'] = 'definitions';
+            $info['definitions'] = $decoded['definitions'];
+        } elseif ($decoded['values']) {
+            $info['state'] = 'values_only';
+        }
+
+        $info['unknown'] = array_diff_key($info['values'], $info['definitions']);
+        return $info;
+    }
+
     /** 読んで持っている manifest.json を忘れる（同じ処理の中で manifest.json を書き換えたあとに使う） */
     public static function forgetManifests(): void
     {
@@ -310,13 +371,21 @@ final class EvoElementProperties
     /**
      * 管理画面のフォームの値から、新しい設定値を作る。
      *
-     * $posted は名前 => 入力値、$useDefault は「既定値を使う」を選んだ名前（名前 => 真）、$remove は消す名前（名前 => 真）。
-     * 定義にある名前だけを受ける（定義に無い名前は $remove でのみ消せる）。送られていない名前は今の値のまま。
-     * 型や選択肢に合わない値は保存せず errors に入れる（values は、その値だけ今のまま）。
+     * $posted は名前 => 入力値（list-multi は選んだ項目の配列、ほかは文字列）、$useDefault は「既定値を使う」を選んだ名前（名前 => 真）、
+     * $remove は消す名前（名前 => 真）。定義にある名前だけを受ける（定義に無い名前は $remove でのみ消せる）。
+     * 送られていない名前は今の値のまま。
+     *
+     * - 今の設定値と同じ文字列で送られた値は、型に直さずそのまま残す（選択肢から外れた値や整数として読めない値を、勝手に変えない）。
+     *   list・list-multi は、今の設定値にある項目も選択肢として受ける
+     * - integer を空にすると未設定（既定値を使う）にする。整数にできない文字は errors
+     * - list-multi を何も選ばないと、既定値が空でないときは空の配列（「何も選ばない」という設定として残る。実行時は空文字を渡す）、
+     *   既定値が空か無いときは未設定にする
+     * - string・textarea を空にして「既定値を使う」を外したときは、空文字の設定値にする（空文字を渡す）
+     * - 型や選択肢に合わない値は保存せず errors に入れる（values は、その値だけ今のまま）。code は not_integer・not_option・not_text
      *
      * @param array<string, array> $definitions
      * @param array<string, mixed> $current 今の設定値
-     * @return array{values: array, errors: array<int, array{name: string, path: string, message: string}>}
+     * @return array{values: array, errors: array<int, array{name: string, path: string, code: string}>}
      */
     public static function valuesFromForm(
         array $definitions,
@@ -337,12 +406,20 @@ final class EvoElementProperties
             if (!array_key_exists($name, $posted)) {
                 continue;
             }
-            $message = self::postedValue($definition, $posted[$name], $value);
-            if ($message !== null) {
-                $errors[] = ['name' => $name, 'path' => "/values/{$name}", 'message' => $message];
+            $input = $posted[$name];
+            if (array_key_exists($name, $current) && self::stringify($input) === self::stringify($current[$name])) {
                 continue;
             }
-            $values[$name] = $value;
+            $code = self::postedValue($definition, $input, $current[$name] ?? null, $value);
+            if ($code !== null) {
+                $errors[] = ['name' => $name, 'path' => "/values/{$name}", 'code' => $code];
+                continue;
+            }
+            if ($value === null) {
+                unset($values[$name]);
+            } else {
+                $values[$name] = $value;
+            }
         }
 
         foreach ($remove as $name => $flag) {
@@ -354,47 +431,59 @@ final class EvoElementProperties
     }
 
     /**
-     * 入力値を型に合わせて取り出す。合わなければ文を返す（成功は null。値は $value）
+     * 入力値を型に合わせて取り出す。合わなければエラーの code を返す（成功は null。値は $value。$value が null なら未設定にする）
      *
      * @param mixed $input
+     * @param mixed $currentValue 今の設定値（無ければ null）
      * @param mixed $value
      */
-    private static function postedValue(array $definition, $input, &$value): ?string
+    private static function postedValue(array $definition, $input, $currentValue, &$value): ?string
     {
         $type = $definition['type'] ?? 'string';
-        $options = array_map('strval', (array) ($definition['options'] ?? []));
+        $allowed = array_map('strval', (array) ($definition['options'] ?? []));
+        if ($currentValue !== null) {
+            $allowed = array_merge($allowed, array_map('strval', (array) $currentValue));
+        }
 
         switch ($type) {
             case 'integer':
                 $text = is_int($input) ? (string) $input : (is_string($input) ? trim($input) : '');
+                if ($text === '') {
+                    $value = null;
+                    return null;
+                }
                 if (!preg_match('/^-?[0-9]{1,18}$/', $text)) {
-                    return '整数にしてください';
+                    return 'not_integer';
                 }
                 $value = (int) $text;
                 return null;
             case 'list':
-                if (!is_string($input) || !in_array($input, $options, true)) {
-                    return '選択肢から選んでください';
+                if (!is_string($input) || !in_array($input, $allowed, true)) {
+                    return 'not_option';
                 }
                 $value = $input;
                 return null;
             case 'list-multi':
-                $items = is_string($input) ? explode(',', $input) : $input;
-                if (!is_array($items)) {
-                    return '選択肢から選んでください';
+                if (!is_array($input)) {
+                    return 'not_option';
                 }
                 $selected = [];
-                foreach ($items as $item) {
-                    if (!is_string($item) || !in_array($item, $options, true)) {
-                        return '選択肢から選んでください';
+                foreach ($input as $item) {
+                    if (!is_string($item) || !in_array($item, $allowed, true)) {
+                        return 'not_option';
                     }
                     $selected[$item] = $item;
+                }
+                if (!$selected) {
+                    $default = array_key_exists('default', $definition) ? self::stringify($definition['default']) : null;
+                    $value = ($default ?? '') !== '' ? [] : null;
+                    return null;
                 }
                 $value = array_values($selected);
                 return null;
             default:
                 if (!is_string($input)) {
-                    return '文字列にしてください';
+                    return 'not_text';
                 }
                 $value = $input;
                 return null;
