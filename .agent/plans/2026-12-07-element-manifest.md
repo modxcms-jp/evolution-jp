@@ -152,7 +152,7 @@ M1 の実装（2026-12-07）で分かったこと:
   - `manifest_path` は区切りごとに空・`.`・`..` を断る（`//` と `./` も不可）。
   - `EvoLegacyDocblock::parseFile()`・`parseSource()` は種類を引数で受け、`@category` より優先する（Surprises の 27）。知らない種類は例外にする。M2 のインストーラーは置き場所から種類を渡す（`tv` ではなく `tmplvar`）。
   - 旧形式の定義が D4 の決まりに合わないときは `string` に読み替え、渡る値は変えない: 整数として往復できない `int`（`+5`・`007`・`abc`）は `int_not_integer`、選択肢に無い値の `list` 系は `value_not_in_options` を `notes` に残す。`list` の値は trim せずに比べる（Surprises の 26 の ` dark` は `string` になり、今と同じく ` dark` が渡る）。代わりに M4 の表では、その項目はドロップダウンでなくテキスト欄になる。
-  - 4 番目の欄の無い `menu` は、画面が見せている先頭の選択肢を値にする（Surprises の 25。未決 2 の「管理画面で選んだ値」をこの場合に当てたもの。M3 のマイグレーションのログに `menu_value` で残る）。互換に関わるので、M1 の PR で本人に確かめる。
+  - 4 番目の欄の無い `menu` は、画面が見せている先頭の選択肢を値にする（Surprises の 25。未決 2 の「管理画面で選んだ値」をこの場合に当てたもの。M3 のマイグレーションのログに `menu_value` で残る）。2026-12-07 に本人が「先頭の選択肢にする」に決めた。
   - 直せない版（`1.2b`・`1.0 RC`・`1.2.3.4` など）は `version` に書かず、`notes` に `legacy_version` として元の文字列を残す。M2・M3 の扱い: アップデーターの比べ方（D1）は、manifest の版が無いとき `notes` の元の文字列で比べる（毎回入れ直しの候補にしない）。M3 の版の移し替えでは、直せない版も元の文字列のまま `version` の列へ移す（列は SemVer に限らない）。
   - 名前が D4 の形に合わない旧形式のプロパティ（`1st`・`my param`・`日本語`）は、M1 では `propertyErrors()` で落ちる。D4 の「捨てない」を守るため、M2 で旧 DocBlock の経路の定義の名前の検査をゆるめるか、`values` にだけ残すかを決める。
   - `EvoElementProperties::toLegacyString()` は M2 で足す（M3 で消すつなぎのため）。`EvoElementTypes` の `body_file` は読む所ができる段階で足す。
