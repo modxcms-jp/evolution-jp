@@ -4,7 +4,7 @@
  * 古い配布の Editor（ロール 2）の delete_document と empty_trash の入れ替わりを直す。
  *
  * 1.0.20J〜1.2.6J の install/sql/default_settings.sql の Editor の行は、列に move_document を足したとき
- * 値を足し忘れ、move_document より後ろの値が 1 つずつずれていた（delete_document が 0 で empty_trash が 1）。
+ * 値を足す位置がずれ、delete_document が 0・empty_trash が 1 で入っていた（配布の値で違うのはこの 2 列だけ）。
  * 権限の依存（empty_trash は delete_document を要る）で empty_trash が外れて、削除もごみ箱を空にするもできないロールにならないよう、
  * 依存でそろえるマイグレーション（20261207_140000）より前に直す。
  * id 2・名前 Editor で、その配布の値（今ある列だけ）がすべて同じ行だけを直す。1 つでも違えば利用者が変えたものとみなして触らない。

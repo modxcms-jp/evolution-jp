@@ -279,7 +279,7 @@ M6 は「権限 A を持つには権限 B が要る」という依存の表を 1
 | `delete_eventlog` | `view_eventlog` | 削除はイベントログの画面の中だけ（`eventlog.dynamic.php:5` で `view_eventlog` を確かめたあとの `:13`・`:76`）。減ることは無い |
 | `save_password` | `change_password` | パスワードの変更の画面（`mutate_password.dynamic.php:6`）とプロフィール（`mutate_user_pf.dynamic.php:6`、保存は `save_user.functions.php:17-19`）が `change_password` を求める。減るのは保存の処理（`save_password.processor.php:5`）への直接の POST だけ |
 
-依存させない権限: `frames`・`home`・`logout`・`action_ok`・`error_dialog`・`about`・`credits`・`view_document`（画面でオンに固定）、`edit_*`（開く権限そのもの）、`empty_trash`（未決 D10）、`view_unpublished`・`view_schedule`・`empty_cache`（見る・キャッシュの更新で、書き換える対象を持たない）、`exec_module`（実行は編集と別の操作）、`access_permissions`・`web_access_permissions`（開くのと書き換えるのが同じ 1 つの権限）、`settings`・`logs`・`bk_manager`・`export_static`・`remove_locks`・`help`（それぞれ 1 つで完結する画面）、`file_manager`・`file_upload`（別の場所の権限。Surprises の M6 の項）、`edit_parser`・`save_parser`（どのコードも読まず、保存で 0）、`manage_metatags`・`edit_doc_metatags`（上げたサイトにだけ残る列。どのコードも読まない）。
+依存させない権限: `frames`・`home`・`logout`・`action_ok`・`error_dialog`・`about`・`credits`・`view_document`（画面でオンに固定）、`edit_*`（開く権限そのもの）、`empty_trash`（未決 D10 は M6b で依存させた。`delete_document` を要る）、`view_unpublished`・`view_schedule`・`empty_cache`（見る・キャッシュの更新で、書き換える対象を持たない）、`exec_module`（実行は編集と別の操作）、`access_permissions`・`web_access_permissions`（開くのと書き換えるのが同じ 1 つの権限）、`settings`・`logs`・`bk_manager`・`export_static`・`remove_locks`・`help`（それぞれ 1 つで完結する画面）、`file_manager`・`file_upload`（別の場所の権限。Surprises の M6 の項）、`edit_parser`・`save_parser`（どのコードも読まず、保存で 0）、`manage_metatags`・`edit_doc_metatags`（上げたサイトにだけ残る列。どのコードも読まない）。
 
 #### 既定のロールへの当て込み
 
@@ -293,7 +293,7 @@ M6 は「権限 A を持つには権限 B が要る」という依存の表を 1
 | アップグレードのフィクスチャのロール 1 | なし |
 | アップグレードのフィクスチャのロール 2（Editor） | `new_document`・`save_document`・`save_role` |
 
-表に `empty_trash` → `delete_document` を入れると、入れ替わりのある古い Editor から `empty_trash` が外れる（既定のロールが変わる）ので入れていない（未決 D10）。
+表に `empty_trash` → `delete_document` を入れると、入れ替わりのある古い Editor から `empty_trash` が外れる（既定のロールが変わる）ので入れていない（未決 D10。M6b で足した）。
 
 #### 作りの要点
 

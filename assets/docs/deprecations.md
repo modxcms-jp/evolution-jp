@@ -259,11 +259,11 @@ PR・Issue: #1357
 
 ### ロールの権限の意味の決め直し（移動・モジュール管理・ごみ箱）
 
-権限の依存のあと、権限の意味が食い違っていた 3 か所を決め直した。警告: ごみ箱の依存で外れたロールだけ、依存のときと同じ警告（システムログと設定の確認）。
+権限の依存のあと、権限の意味が食い違っていた 3 か所を決め直した。警告: ごみ箱の依存で外れたロールだけ、依存のときと同じ警告（システムログと設定の確認）。Editor の直しは情報のログだけ（外した権限ではないので、設定の確認には出ない）。
 
 - 移動の画面（a=51。`move_document.dynamic.php`）が、公開の権限（`publish_document`）を求めなくなった。画面は `move_document`・`save_document`、処理（a=52）は `move_document`・`edit_document`（依存で `save_document` も要る）。公開の権限が無く移動の権限があるロールは、これまでは入口が出ず（a=51 がエラー 3）、今はツリー・文書一覧・文書の情報・編集画面・右クリックから移動できる（できることが増える）。`manager()->can('document.move')` を使うコードの結果も同じに変わる
 - モジュール管理（a=106。`modules.static.php`）は、`new_module` か `edit_module` を持つロールだけが開ける（`manager()->canManageElement('module')`）。これまでは `exec_module` だけでも URL で開けた。`exec_module` だけのロール（既定の投稿担当者など）は、a=106 を開くとエラー 3 になる。モジュールの実行はメニューの一覧から（実行の処理 a=112 とメニューは変わらない）
-- ごみ箱を空にする権限（`empty_trash`）が `delete_document` に依存するようになった。`empty_trash` が 1 で `delete_document` が 0 のロールは、`empty_trash` が外れ、ごみ箱を空にできなくなる。ただし 1.0.20J〜1.2.6J の `install/sql/default_settings.sql` で入れた Editor（id 2。`delete_document` 0・`empty_trash` 1 の入れ替わりで入っていた）は、配布の値と全部同じ行だけ、先にマイグレーション `20261207_135900_fix_shifted_editor_role_permissions` が `delete_document` 1・`empty_trash` 0 に直す（情報のログ「Fixed the shifted permissions of role 2」）ので、変わらない。利用者が値を変えた Editor は直さず、`empty_trash` が外れる
+- ごみ箱を空にする権限（`empty_trash`）が `delete_document` に依存するようになった。`empty_trash` が 1 で `delete_document` が 0 のロールは、`empty_trash` が外れ、ごみ箱を空にできなくなる。ただし 1.0.20J〜1.2.6J の `install/sql/default_settings.sql` で入れた Editor（id 2。`delete_document` 0・`empty_trash` 1 の入れ替わりで入っていた）は、配布の値と全部同じ行だけ、先にマイグレーション `20261207_135900_fix_shifted_editor_role_permissions` が `delete_document` 1・`empty_trash` 0 に直す（情報のログ「Fixed the shifted permissions of role 2」）ので、外れない。外した権限の警告には出ないが、アップデートのあと、この Editor は文書を削除できるようになり、ごみ箱は空にできなくなる（配布の意図した値）。知らせは情報のログだけ。利用者が値を変えた Editor は直さず、`empty_trash` が外れる
 - 辺を足したので、マイグレーション `20261207_150000_normalize_role_permission_dependencies_empty_trash` が全ロールを表に合わせ直す（前の回に記録済みのサイトでは、`20261207_140000` は流れ直さないため）。外したものがあれば、前の回の `role_permission_removals` の一覧に足し、「次からこの警告を表示しない」を押していても警告を出し直す（`_hide_configcheck_role_permission_removals` を消す）
 
 PR・Issue: #1357
