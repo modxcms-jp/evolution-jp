@@ -16,8 +16,9 @@ function entity($key, $default = null)
     return $content[$key] ?? $default;
 }
 
+include_once __DIR__ . '/properties_readonly.inc.php';
+
 ?>
-<script src="<?= manager_asset('media/script/element-properties.js') ?>" type="text/javascript"></script>
 <script src="<?= manager_asset('media/script/element-category.js') ?>" type="text/javascript"></script>
 <script src="<?= manager_asset('media/script/element-readonly.js') ?>" type="text/javascript"></script>
 <script type="text/javascript">
@@ -40,14 +41,6 @@ function entity($key, $default = null)
         ctrl.wrap = (b) ? "soft" : "off";
     }
 
-    EvoElementProperties.configure({
-        table: {width: '300', style: 'margin-bottom:3px;'},
-        stacked: true
-    });
-
-    function showParameters(ctrl) {
-        EvoElementProperties.show(ctrl);
-    }
 </script>
 
 <form name="mutate" id="mutate" method="post" action="index.php?a=24" enctype="multipart/form-data">
@@ -205,23 +198,7 @@ function entity($key, $default = null)
                         ]);
                     }
 
-                    ob_start();
-                    ?>
-                    <textarea name="properties" maxlength="65535"
-                        class="inputBox phptextarea"
-                        onChange="showParameters(this);"><?= hsc(entity('properties')) ?></textarea>
-                    <?php
-                    echo EvoFieldRow::render([
-                        'label' => lang('snippet_properties'),
-                        'body' => ob_get_clean(),
-                    ]);
-
-                    // パラメーターの表は element-properties.js が #displayparams の中身を置き換え、行ごと表示を切り替える
-                    echo EvoFieldRow::render([
-                        'label' => '',
-                        'body' => '<div id="displayparams">&nbsp;</div>',
-                        'attr' => ['id' => 'displayparamrow'],
-                    ]);
+                    echo element_properties_readonly_row(lang('snippet_properties'), $content);
                     ?>
                 </table>
             </div>
@@ -242,7 +219,6 @@ function entity($key, $default = null)
 </form>
 
 <script type="text/javascript">
-    setTimeout('showParameters();', 10);
     var tpstatus = <?= EvoFormFlow::rememberTab() ? 'true' : 'false' ?>;
     tpSnippet = new WebFXTabPane(document.getElementById("snipetPane"), tpstatus);
     // EvoShell は再表示時にこの script を同じ window で再実行するため、変数は関数の中に置く

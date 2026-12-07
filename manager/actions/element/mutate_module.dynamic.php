@@ -26,8 +26,9 @@ function content($key, $default = null)
     global $content;
     return $content[$key] ?? $default;
 }
+
+include_once __DIR__ . '/properties_readonly.inc.php';
 ?>
-<script src="<?= manager_asset('media/script/element-properties.js') ?>" type="text/javascript"></script>
 <script src="<?= manager_asset('media/script/element-category.js') ?>" type="text/javascript"></script>
 <script src="<?= manager_asset('media/script/element-readonly.js') ?>" type="text/javascript"></script>
 <script type="text/javascript">
@@ -79,21 +80,6 @@ function content($key, $default = null)
         ctrl.wrap = (b) ? "soft" : "off";
     }
 
-
-    EvoElementProperties.configure({
-        table: {
-            style: 'margin-bottom:3px;margin-left:14px;background-color:#EEEEEE',
-            cellpadding: '2',
-            cellspacing: '1'
-        },
-        head: [<?= js_literal(lang('parameter')) ?>, <?= js_literal(lang('value')) ?>],
-        stacked: false,
-        cellStyle: 'background-color:#FFFFFF'
-    });
-
-    function showParameters(ctrl) {
-        EvoElementProperties.show(ctrl);
-    }
 
     function BrowseServer() {
         window.evoOpenFilePicker(<?= js_literal(config('base_url') . 'manager/media/browser/evo/browser.php?type=images') ?>);
@@ -265,28 +251,7 @@ function content($key, $default = null)
                         'attr' => ['style' => 'display:none;'],
                     ]);
 
-                    ob_start();
-                    ?>
-                    <textarea
-                        name="properties"
-                        style="display:block;"
-                        maxlength="65535"
-                        class="inputBox phptextarea"
-                        onchange="showParameters(this);"><?= hsc(content('properties')) ?></textarea>
-                    <input type="button" value="<?= lang('update_params') ?>"
-                        style="width:16px; margin-left:2px;" title="<?= lang('update_params') ?>" />
-                    <?php
-                    echo EvoFieldRow::render([
-                        'label' => lang('module_config'),
-                        'body' => ob_get_clean(),
-                    ]);
-
-                    // パラメーターの表は element-properties.js が #displayparams の中身を置き換え、行ごと表示を切り替える
-                    echo EvoFieldRow::render([
-                        'label' => '',
-                        'body' => '<div id="displayparams">&nbsp;</div>',
-                        'attr' => ['id' => 'displayparamrow'],
-                    ]);
+                    echo element_properties_readonly_row(lang('module_config'), $content);
                     ?>
                 </table>
             </div>
@@ -471,5 +436,4 @@ function content($key, $default = null)
 <script type="text/javascript">
     var tpstatus = <?= EvoFormFlow::rememberTab() ? 'true' : 'false' ?>;
     tpModule = new WebFXTabPane(document.getElementById("modulePane"), tpstatus);
-    setTimeout('showParameters();', 10);
 </script>

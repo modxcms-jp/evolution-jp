@@ -23,13 +23,13 @@ foreach ($tplModules as $k => $tplInfo) {
         continue;
     }
 
+    $entry = $tplInfo['entry'];
     $f = [
-        'modulecode' => element_body($tplInfo['entry']),
-        'description' => $tplInfo['description'],
-        'properties' => $tplInfo['properties'],
+        'modulecode' => element_body($entry),
+        'description' => $entry['manifest']->description(),
         'enable_sharedparams' => $tplInfo['shareparams'],
     ];
-    
+
     $dbv_module = db()->getObject('site_modules', "name='" . db()->escape($tplInfo['name']) . "'");
     if (!$dbv_module) {
         $f['name'] = $tplInfo['name'];
@@ -40,7 +40,10 @@ foreach ($tplModules as $k => $tplInfo) {
             showError();
             return;
         }
-        if (dbWriteFailed(db()->insert(db()->escape(nullToEmpty($f)), '[+prefix+]site_modules'))) {
+        $f = array_merge(nullToEmpty($f), element_meta_fields($entry), [
+            'properties' => element_properties_json($entry, null),
+        ]);
+        if (dbWriteFailed(db()->insert(db()->escape($f), '[+prefix+]site_modules'))) {
             $errors += 1;
             showError();
             return;
@@ -48,9 +51,11 @@ foreach ($tplModules as $k => $tplInfo) {
         echo ok($tplInfo['name'], lang('installed'));
         continue;
     }
-    $f['properties'] = propUpdate($tplInfo['properties'], $dbv_module->properties);
+    $f = array_merge(nullToEmpty($f), element_meta_fields($entry), [
+        'properties' => element_properties_json($entry, $dbv_module->properties),
+    ]);
     $rs = db()->update(
-        db()->escape(nullToEmpty($f)),
+        db()->escape($f),
         '[+prefix+]site_modules',
         "name='" . db()->escape($tplInfo['name']) . "'"
     );

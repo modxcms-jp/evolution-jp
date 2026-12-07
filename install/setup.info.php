@@ -2,6 +2,7 @@
 
 // 同梱の要素（assets/ の manifest.json と、外から入れた旧い雛形）を集める（collect_elements() は install/functions.php）。
 // 作る配列の形は、DB に入れる処理（install/processors/prc_ins*.inc.php）とオプション画面（install/actions/options.php）が読む。
+// 'description' はオプション画面の表示用（版つき）。DB に入れる説明と版は、'entry' から処理が取る
 // アップデートでは、テンプレート・TV は集めない（upgrade が真でも入れ直さない。M5 で upgrade に従う形にする）。
 // ほかの種類は、upgrade が偽の要素（既定はチャンク）を集めない
 
@@ -54,6 +55,13 @@ foreach (collect_elements('chunk') as $entry) {
     if ($isUpgrade && !$manifest->upgrade()) {
         continue;
     }
+    if ($isUpgrade && compare_check([
+        'name'     => $manifest->elementName(),
+        'category' => 'chunk',
+        'version'  => element_display_version($entry),
+    ]) === 'same') {
+        continue;
+    }
     $tplChunks[] = [
         'name'          => $manifest->elementName(),
         'description'   => $manifest->description(),
@@ -85,7 +93,6 @@ foreach (collect_elements('snippet') as $entry) {
         'description'   => element_description_with_version($entry),
         'tpl_file_path' => $entry['tpl_file_path'],
         'entry'         => $entry,
-        'properties'    => EvoElementProperties::toLegacyString($manifest->properties()) ?: null,
         'category'      => $manifest->category() ?: null,
         'installset'    => $manifest->installSet()
     ];
@@ -128,7 +135,6 @@ foreach ($pluginEntries as $entry) {
         'description'   => element_description_with_version($entry),
         'tpl_file_path' => $entry['tpl_file_path'],
         'entry'         => $entry,
-        'properties'    => EvoElementProperties::toLegacyString($manifest->properties()) ?: null,
         'events'        => implode(',', $manifest->events()),
         'guid'          => $manifest->guid() ?: null,
         'category'      => $manifest->category() ?: null,
@@ -158,7 +164,6 @@ foreach (collect_elements('module') as $entry) {
         'description'   => element_description_with_version($entry),
         'tpl_file_path' => $entry['tpl_file_path'],
         'entry'         => $entry,
-        'properties'    => EvoElementProperties::toLegacyString($manifest->properties()) ?: null,
         'guid'          => $manifest->guid() ?: null,
         'shareparams'   => (int)$manifest->sharedParams(),
         'category'      => $manifest->category() ?: null,

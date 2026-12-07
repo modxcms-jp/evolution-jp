@@ -190,31 +190,6 @@ final class EvoElementProperties
     }
 
     /**
-     * 定義を旧形式の文字列（`&名前=ラベル;型;値 …`、list 系は `&名前=ラベル;型;選択肢;値`）にする。
-     * DB の properties 列が旧形式のあいだのつなぎで、列を JSON に移す段で消す。値は既定値。
-     * 型は string → text、integer → int、list・list-multi・textarea はそのまま。= と & は %3D・%26 にする
-     *
-     * @param array<string, array> $definitions
-     */
-    public static function toLegacyString(array $definitions): string
-    {
-        $legacyTypes = ['string' => 'text', 'integer' => 'int'];
-        $parts = [];
-        foreach ($definitions as $name => $definition) {
-            $definition = EvoElementManifest::normalizeProperty($definition);
-            $type = $definition['type'];
-            $default = array_key_exists('default', $definition) ? (self::stringify($definition['default']) ?? '') : '';
-            $fields = [self::encodeText($definition['label']), $legacyTypes[$type] ?? $type];
-            if (in_array($type, ['list', 'list-multi'], true)) {
-                $fields[] = self::encodeText(implode(',', $definition['options']));
-            }
-            $fields[] = self::encodeText($default);
-            $parts[] = '&' . $name . '=' . implode(';', $fields);
-        }
-        return implode(' ', $parts);
-    }
-
-    /**
      * 既定値と設定値を合わせて、実行時に渡す文字列の配列にする。
      * integer は 10 進の文字列、list-multi はカンマでつないだ文字列。既定値も設定値も無いプロパティは入れない。
      * 設定値が空文字でも、設定したものとして渡す
@@ -423,11 +398,6 @@ final class EvoElementProperties
     private static function decodeText(string $text): string
     {
         return str_replace(['%3D', '%26'], ['=', '&'], $text);
-    }
-
-    private static function encodeText(string $text): string
-    {
-        return str_replace(['=', '&'], ['%3D', '%26'], $text);
     }
 
     /** 文字列の値を型に合わせる。integer は往復しても変わらない整数のときだけ整数、list-multi はカンマで分けた配列 */

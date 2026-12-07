@@ -142,6 +142,8 @@ CREATE TABLE IF NOT EXISTS `{PREFIX}site_htmlsnippets`
     `category`    int(11)      NOT NULL DEFAULT '0' COMMENT 'category id',
     `cache_type`  tinyint(1)   NOT NULL DEFAULT '0' COMMENT 'Cache option',
     `snippet`     mediumtext,
+    `manifest_path` varchar(255) NULL DEFAULT NULL COMMENT 'Path of manifest.json from the site root',
+    `version`     varchar(64)  NOT NULL DEFAULT '' COMMENT 'Version of the definition when the row was registered',
     PRIMARY KEY (`id`)
 ) {TABLE_OPTION} COMMENT ='Contains the site chunks.';
 
@@ -163,6 +165,8 @@ CREATE TABLE IF NOT EXISTS `{PREFIX}site_modules`
     `enable_sharedparams` tinyint(4)   NOT NULL DEFAULT '0',
     `properties`          text,
     `modulecode`          mediumtext COMMENT 'module boot up code',
+    `manifest_path` varchar(255) NULL DEFAULT NULL COMMENT 'Path of manifest.json from the site root',
+    `version`     varchar(64)  NOT NULL DEFAULT '' COMMENT 'Version of the definition when the row was registered',
     PRIMARY KEY (`id`)
 ) {TABLE_OPTION} COMMENT ='Site Modules';
 
@@ -196,6 +200,8 @@ CREATE TABLE IF NOT EXISTS `{PREFIX}site_plugins`
     `error_reporting` varchar(8) NOT NULL DEFAULT 'inherit' COMMENT 'PHP error level override',
     `disabled`    tinyint(4)   NOT NULL DEFAULT '0' COMMENT 'Disables the plugin',
     `moduleguid`  varchar(32)  NOT NULL DEFAULT '' COMMENT 'GUID of module from which to import shared parameters',
+    `manifest_path` varchar(255) NULL DEFAULT NULL COMMENT 'Path of manifest.json from the site root',
+    `version`     varchar(64)  NOT NULL DEFAULT '' COMMENT 'Version of the definition when the row was registered',
     PRIMARY KEY (`id`)
 ) {TABLE_OPTION} COMMENT ='Contains the site plugins.';
 
@@ -219,6 +225,8 @@ CREATE TABLE IF NOT EXISTS `{PREFIX}site_snippets`
     `properties`  text COMMENT 'Default Properties',
     `error_reporting` varchar(8) NOT NULL DEFAULT 'inherit' COMMENT 'PHP error level override',
     `moduleguid`  varchar(32)  NOT NULL DEFAULT '' COMMENT 'GUID of module from which to import shared parameters',
+    `manifest_path` varchar(255) NULL DEFAULT NULL COMMENT 'Path of manifest.json from the site root',
+    `version`     varchar(64)  NOT NULL DEFAULT '' COMMENT 'Version of the definition when the row was registered',
     PRIMARY KEY (`id`)
 ) {TABLE_OPTION} COMMENT ='Contains the site snippets.';
 
@@ -233,6 +241,8 @@ CREATE TABLE IF NOT EXISTS `{PREFIX}site_templates`
     `template_type` int(11)      NOT NULL DEFAULT '0' COMMENT '0-page,1-content',
     `content`       mediumtext   NOT NULL,
     `parent`        int(10)      NOT NULL DEFAULT '0',
+    `manifest_path` varchar(255) NULL DEFAULT NULL COMMENT 'Path of manifest.json from the site root',
+    `version`     varchar(64)  NOT NULL DEFAULT '' COMMENT 'Version of the definition when the row was registered',
     PRIMARY KEY (`id`)
 ) {TABLE_OPTION} COMMENT ='Contains the site templates.';
 
@@ -293,6 +303,8 @@ CREATE TABLE IF NOT EXISTS `{PREFIX}site_tmplvars`
     `display`        varchar(20)  NOT NULL DEFAULT '' COMMENT 'Display Control',
     `display_params` text COMMENT 'Display Control Properties',
     `default_text`   text,
+    `manifest_path` varchar(255) NULL DEFAULT NULL COMMENT 'Path of manifest.json from the site root',
+    `version`     varchar(64)  NOT NULL DEFAULT '' COMMENT 'Version of the definition when the row was registered',
     PRIMARY KEY (`id`),
     KEY `indx_rank` (`rank`)
 ) {TABLE_OPTION} COMMENT ='Site Template Variables';

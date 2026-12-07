@@ -23,10 +23,10 @@ foreach ($tplSnippets as $k => $tplInfo) {
         continue;
     }
 
+    $entry = $tplInfo['entry'];
     $f = [
-        'snippet' => element_body($tplInfo['entry']),
-        'description' => $tplInfo['description'],
-        'properties' => $tplInfo['properties']
+        'snippet' => element_body($entry),
+        'description' => $entry['manifest']->description(),
     ];
     $dbv_snippet = db()->getObject('site_snippets', "name='" . db()->escape($tplInfo['name']) . "'");
     if (!$dbv_snippet) {
@@ -37,8 +37,11 @@ foreach ($tplSnippets as $k => $tplInfo) {
             showError();
             return;
         }
+        $f = array_merge(nullToEmpty($f), element_meta_fields($entry), [
+            'properties' => element_properties_json($entry, null),
+        ]);
         $rs = db()->insert(
-            db()->escape(nullToEmpty($f)),
+            db()->escape($f),
             '[+prefix+]site_snippets'
         );
         if (dbWriteFailed($rs)) {
@@ -49,8 +52,10 @@ foreach ($tplSnippets as $k => $tplInfo) {
         echo ok($tplInfo['name'], lang('installed'));
         continue;
     }
-    $f['properties'] = propUpdate($tplInfo['properties'], $dbv_snippet->properties);
-    if (dbWriteFailed(db()->update(db()->escape(nullToEmpty($f)), '[+prefix+]site_snippets', "name='" . db()->escape($tplInfo['name']) . "'"))) {
+    $f = array_merge(nullToEmpty($f), element_meta_fields($entry), [
+        'properties' => element_properties_json($entry, $dbv_snippet->properties),
+    ]);
+    if (dbWriteFailed(db()->update(db()->escape($f), '[+prefix+]site_snippets', "name='" . db()->escape($tplInfo['name']) . "'"))) {
         $errors += 1;
         showError();
         return;
