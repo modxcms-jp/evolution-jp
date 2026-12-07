@@ -185,6 +185,11 @@ docker run --rm --entrypoint php <イメージ名> -m          # 拡張がそろ
   ```dockerfile
   RUN sed -i 's|deb.debian.org|archive.debian.org|' /etc/apt/sources.list
   ```
+- **PHP 7.4 で流すたびに揺れるもの**: 違いが出たら、流し直して揺れかを確かめてから不具合と判断する。
+  - ログインのたびに bcrypt のハッシュが書き換わる（fixture の cost と既定の cost の違いによると推定。未確認）
+  - zip の md5
+  - 同じ優先順位のプラグインの出力の順
+  - シナリオ前の DB の復元と、開いたままのページの `session_keepalive.php` が重なると出る error
 
 ## 1.2 系（保守ブランチ・リリースタグ）で検証するとき
 
