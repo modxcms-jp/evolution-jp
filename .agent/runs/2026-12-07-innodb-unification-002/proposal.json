@@ -1,0 +1,13 @@
+{
+    "version": 1,
+    "plan_id": "2026-12-07-innodb-unification",
+    "run_id": "2026-12-07-innodb-unification-002",
+    "skill": "exec-plan-runner",
+    "generated_at": "2026-12-07T21:01:56+09:00",
+    "status": "proposed",
+    "source_files": [
+        "learning.json",
+        "pruning.json"
+    ],
+    "changes": []
+}

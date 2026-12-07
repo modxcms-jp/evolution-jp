@@ -1,0 +1,38 @@
+{
+    "version": 1,
+    "plan_id": "2026-12-07-draft-save-normalization",
+    "run_id": "2026-12-07-draft-save-normalization-001",
+    "skill": "exec-plan-runner",
+    "generated_at": "2026-12-07T21:30:00+09:00",
+    "status": "proposed",
+    "source_files": [
+        "learning.json",
+        "pruning.json"
+    ],
+    "changes": [
+        {
+            "id": "change-070",
+            "action": "add",
+            "target": ".agent/agents/worker.md（実行ルール）",
+            "summary": "指摘や不具合が同じ場所に続いたら、手当てを重ねる前に、その処理が持つ範囲が広すぎないかに戻る。範囲を絞るか、計画の仕様を決め直すかを選ぶ",
+            "source_ref": "finding-001",
+            "confidence": "high"
+        },
+        {
+            "id": "change-071",
+            "action": "add",
+            "target": ".claude/skills/adaptive-validation-runner/references/checklist.md",
+            "summary": "公開側の要求で動く副作用のある処理は、同時の要求を複数本送り、500・二重実行・途中で止まった行が無いことを確かめる",
+            "source_ref": "finding-002",
+            "confidence": "medium"
+        },
+        {
+            "id": "change-072",
+            "action": "add",
+            "target": ".claude/skills/adaptive-validation-runner/references/environment.md（既知の落とし穴）",
+            "summary": "応答の本文の alert( を拾ってダイアログの有無を判定しない（ツリー用の JS にも含まれる）。判定は jAlert の dialog 要素で行う",
+            "source_ref": "finding-003",
+            "confidence": "medium"
+        }
+    ]
+}

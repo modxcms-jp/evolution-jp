@@ -23,6 +23,7 @@
 - [x] (2026-12-06) M4: オプションの画面に変換する表と大きさ・時間の目安を出す。InnoDB が使えない DB では状態確認で止める
 - [x] (2026-12-06) M5: 文書（`migrations.md`・`deprecations.md`・`README.md`）
 - [x] (2026-12-06) M6: Docker（MariaDB 11・MySQL 5.7 × PHP 8.4・7.4）で、MyISAM の古いサイトを上げて確かめる
+- [x] (2026-12-07) 完了処理: archive へ移した
 
 ## Surprises & Discoveries
 
