@@ -112,6 +112,44 @@ class ConfigCheck {
     }
 
     /**
+     * アップデートが権限を外したロールの警告（マイグレーション normalize_role_permission_dependencies が残した
+     * 設定 role_permission_removals から作る）。ロールを開ける人にだけ出す。出さないときは空文字
+     */
+    private function roleRemovalsWarning() {
+        if (evo()->config('_hide_configcheck_role_permission_removals') || !manager()->can('role.edit')) {
+            return '';
+        }
+        $removals = json_decode((string) evo()->config('role_permission_removals'), true);
+        if (!is_array($removals) || !$removals) {
+            return '';
+        }
+        $lines = [];
+        foreach ($removals as $role) {
+            if (!is_array($role) || !isset($role['id'], $role['name'], $role['removed']) || !is_array($role['removed'])) {
+                continue;
+            }
+            // 名前は利用者の値。このあと parseText() を通るので hsc_for_tpl() で差し込む
+            $lines[] = sprintf(
+                '<a href="index.php?a=35&amp;id=%d">%s</a> (%s)',
+                (int) $role['id'],
+                hsc_for_tpl($role['name']),
+                hsc_for_tpl(implode(', ', $role['removed']))
+            );
+        }
+        if (!$lines) {
+            return '';
+        }
+        $msg = evo()->parseText(
+            $this->_lang['configcheck_role_permission_removals_msg'],
+            ['roles' => implode('<br />', $lines)]
+        );
+        if (evo()->hasPermission('settings')) {
+            $msg .= '<br />' . sprintf($this->_lang['configcheck_hide_warning'], hsc('role_permission_removals'));
+        }
+        return '<span id="role_permission_removals_warning_wrapper">' . $msg . "</span>\n";
+    }
+
+    /**
      * 有効な TemplateSwitcher のプラグイン（名前が一致するもの）の一覧。警告を出さないときは空
      *
      * @return array<int, array{id: string, name: string}>
@@ -307,6 +345,14 @@ class ConfigCheck {
                     $this->_lang['configcheck_retired_files_msg'],
                     ['files' => hsc_for_tpl($shown)]
                 )
+            ];
+        }
+
+        $roleRemovals = $this->roleRemovalsWarning();
+        if ($roleRemovals !== '') {
+            $warnings[] = [
+                'title' => 'configcheck_role_permission_removals',
+                'message' => $roleRemovals
             ];
         }
 

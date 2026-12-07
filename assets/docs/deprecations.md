@@ -254,6 +254,23 @@ PR・Issue: #1070
 
 PR・Issue: #1743
 
+### ロールの権限の依存
+
+ロールの権限に依存（「権限 A を持つには権限 B が要る」）を入れ、要る権限の無い権限を、ロールの保存とアップデートで外すようにした。警告: なし。依存の表は ManagerAPI の `PERMISSION_DEPENDENCIES`（`permissions.md` の「権限の依存」）。
+
+- アップデートのマイグレーション（`20261207_140000_normalize_role_permission_dependencies`）が、全ロールを表に合わせる。要る権限が 1 でない権限を 0 にし、外すだけで足さない。配布した既定のロール（新規インストールの 1・2・3 と、古い Editor・Publisher・ウェブマスター・投稿担当者）は表に合うので変わらない。外れるのは、利用者が作った・変えたロールの組み合わせだけ（例: `edit_document` が無いのに `save_document`・`delete_document` が 1 のロール）。ただし 1.0.23J〜1.2.6J のずれた投稿担当者（`default_settings_custom.sql` の値がずれていた版）で、利用者が値を 1 つでも変えた行は、ずれで付いた `delete_snippet`・`new_chunk`・`delete_chunk`・`save_module`・`delete_user` が外れる（ずれた値のままの行は、先に `20261031_093958_fix_shifted_role3_permissions` が直す）
+- 外れた権限の分だけ、そのロールの利用者ができることが減る。実際に減るのは次の利用者
+  - `edit_document` が 0 で `save_document` が 1 のロール: 保存・新規作成・公開・移動・削除が外れ、文書名のクリックから編集画面を開けるが読むだけになる
+  - `delete_document` だけを持つロール（`edit_document` が 0）: 削除・元に戻すができなくなる
+  - `new_*`・`save_*` があり `edit_*` が無いエレメントのロール: 新規作成と複製ができなくなる。`file_manager` も持つなら、ファイル管理で `assets/templates`・`assets/snippets`・`assets/plugins`・`assets/modules` を書き換えられなくなる（`save_*` が守る場所を決める。`manager/media/browser/evo/lib/PathGuard.php`）
+  - `delete_module` があり `edit_module` が無いロール: モジュール管理（a=106）の右クリックの「削除」ができなくなる
+  - `save_role` が 1 で `edit_role` が 0 のロール: `use_udperms` が有効なサイトで、文書グループに絞られるようになる（`bypassesDocumentGroups()`）。公開側でログイン中の非公開ページの見え方と、利用者の編集画面で選べるロールの一覧も変わる
+- 外したロール名と権限は、システムログ（警告。メッセージ「Removed role permissions that lack the permissions they need」）とシステム設定 `role_permission_removals`（JSON）に残る。ダッシュボードの設定の確認が、ロールを開ける人（`edit_role`）に一覧を出す。必要ならロールの編集画面で権限を付け直す（要る権限を先に付ける）。「次からこの警告を表示しない」で消せる
+- ロールの保存は、要る権限の無い権限を 0 にして保存し、次の画面のダイアログで外した権限を知らせる。ロールの編集画面は、要る権限が外れていると依存する権限のチェックを外して押せなくする
+- 処理の条件（どの処理がどの権限を見るか）は変えていない
+
+PR・Issue: #1357
+
 ## 1.3 で消した・変えたもの
 
 非推奨の期間を置かずに、1.3 で消した・動きを変えたもの。サイトのスニペット・プラグイン・テンプレート・モジュールが使っていると影響する。「警告」が「なし」のものは、使われても記録を残さない。動きは 1.2 系（1.2.6J）との差で、実装を読んで確かめた。

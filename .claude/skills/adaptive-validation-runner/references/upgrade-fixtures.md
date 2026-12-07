@@ -133,7 +133,7 @@ rm -rf temp/logs/system/*
 値は数・`NULL`・`'…'` だけで書く（`build` が値を列ごとに分けるときに読む形）。
 
 - システム設定: `settings_version`（そのタグの版）・`install_version`（main を入れたサイトにある行の再現。どのリリースのタグのインストーラも書かず、main の d98d88609 から。値は便宜上そのタグの版）・`manager_theme`（`MODxCarbon`）・`which_editor`（`TinyMCE7`）・`site_id`（配布の既定値）・`site_url`・`emailsender`（`you@example.com`）・`custom_contenttype`・`topmenu_site`（古い既定）・`validate_referer`・`upload_maxsize`（`1048576`）・`use_udperms`・`csrf_token`
-- 管理者（ID 1）と、ロール 1（`empty_trash=0`。利用者が外した権限）、ロール 2（`save_role=1` で一部の権限が 0）
+- 管理者（ID 1）と、ロール 1（`empty_trash=0`。利用者が外した権限）、ロール 2（`save_role=1` で一部の権限が 0）。このフィクスチャをアップデーターで上げると、権限の依存のマイグレーションがロール 2 から `save_document`・`new_document`・`save_role` を外し、システムログの警告とダッシュボードの設定の確認に出る（不具合ではない）
 - 文書: `type=''` の 5 件（`http://example.com/` の中身、`feed.xml`・`site.js`・`site.css`・どれにも当たらないもの）、alias が文字列 `NULL` の 1 件
 - テンプレート: `content` が NULL の 1 件
 - スニペット: プロパティに `&NULL=undefined;;` を含む 1 件
