@@ -1,0 +1,523 @@
+<?php
+/**
+ * assets/ の下の manifest.json を、EvoElementManifest で全部確かめる（Issue #2075）。
+ *
+ * 対象: assets/<種類のディレクトリ>/<要素のディレクトリ>/manifest.json（種類のディレクトリは
+ * EvoElementTypes の manifest.dir）と、管理画面で生成する assets/elements/<種類>/<要素のディレクトリ>/manifest.json。
+ * 確かめること: スキーマと項目どうしの決まりに合う、置き場所の種類のディレクトリと type が合う、
+ * 識別子（name）と、種類の中の elementName が重ならない。
+ *
+ * あわせて、検証のクラスの自己確認をする（スクリプトの中の小さな例。正しいものが通り、壊れたものが落ち、
+ * スキーマの知らないキーワードが例外になること）。manifest.json が 0 件でも、この確認は走る。
+ *
+ * 実行: php .github/scripts/element-manifest-lint.php
+ * 違反がなければ "N manifests, self-check ok" と出して終了コード 0、あれば 1 で終わる（クラスを読めないときは 2）。
+ */
+
+$root = dirname(__DIR__, 2);
+define('MODX_BASE_PATH', $root . '/');
+define('MODX_CORE_PATH', $root . '/manager/includes/');
+
+foreach (['element_manifest', 'element_legacy_docblock', 'element_properties'] as $file) {
+    $path = MODX_CORE_PATH . $file . '.class.inc.php';
+    if (!is_file($path)) {
+        fwrite(STDERR, "ファイルがありません: {$path}\n");
+        exit(2);
+    }
+    require_once $path;
+}
+
+$violations = [];
+
+/** 期待どおりでなければ違反に足す */
+function expect(array &$violations, string $label, bool $ok, string $detail = ''): void
+{
+    if (!$ok) {
+        $violations[] = "self-check  {$label}" . ($detail === '' ? '' : "  {$detail}");
+    }
+}
+
+/** fromArray が落ちるとき、期待した場所のエラーがあるか。通ってしまえば false */
+function failsAt(array $data, string $path): bool
+{
+    try {
+        EvoElementManifest::fromArray($data);
+    } catch (EvoElementManifestException $e) {
+        foreach ($e->errors() as $error) {
+            if ($error['path'] === $path) {
+                return true;
+            }
+        }
+        fwrite(STDERR, "  期待した場所 {$path} ではなく: " . $e->getMessage() . "\n");
+    }
+    return false;
+}
+
+function throwsInvalidArgument(callable $fn): bool
+{
+    try {
+        $fn();
+    } catch (InvalidArgumentException $e) {
+        return true;
+    }
+    return false;
+}
+
+function selfCheck(array &$violations): void
+{
+    $plugin = [
+        '$schema' => 'https://example.com/schema.json',
+        'schemaVersion' => 1,
+        'name' => 'modxcms-jp/qm',
+        'type' => 'plugin',
+        'elementName' => 'Quick Manager+',
+        'version' => '1.5.7',
+        'description' => '管理画面へのアクセス不要',
+        'category' => 'Manager and Admin',
+        'file' => 'plugin.php',
+        'installSet' => ['base'],
+        'license' => 'GPL',
+        'authors' => [['name' => 'yamamoto', 'homepage' => 'https://kyms.jp']],
+        'events' => ['OnParseDocument', 'OnWebPagePrerender'],
+        'legacyNames' => ['QM+', 'QuickEdit'],
+        'properties' => [
+            'loadtb' => ['label' => 'Load', 'type' => 'list', 'options' => ['true', 'false'], 'default' => 'true'],
+            'tbwidth' => ['label' => 'Width', 'type' => 'string', 'default' => '90%'],
+            'tplid' => ['label' => 'Template id', 'type' => 'integer', 'default' => 0],
+            'custombutton' => ['label' => 'Buttons', 'type' => 'textarea'],
+            'tags' => ['label' => 'Tags', 'type' => 'list-multi', 'options' => ['a', 'b'], 'default' => ['a']],
+        ],
+    ];
+    $tv = [
+        'schemaVersion' => 1, 'name' => 'local/キーワード', 'type' => 'tmplvar', 'elementName' => 'キーワード',
+        'caption' => 'キーワード', 'inputType' => 'text', 'default' => 'MODX', 'templateAssignments' => ['xRay'],
+    ];
+    $chunk = ['schemaVersion' => 1, 'name' => 'modxcms-jp/mm-rules', 'type' => 'chunk', 'elementName' => 'mm_rules', 'upgrade' => false];
+    $module = ['schemaVersion' => 1, 'name' => 'a/b', 'type' => 'module', 'elementName' => 'M', 'guid' => 'abc123', 'sharedParams' => true, 'properties' => []];
+
+    foreach (['plugin' => $plugin, 'tv' => $tv, 'chunk' => $chunk, 'module' => $module] as $label => $data) {
+        try {
+            $manifest = EvoElementManifest::fromArray($data);
+            expect($violations, "valid-{$label}-type", $manifest->type() === $data['type']);
+        } catch (EvoElementManifestException $e) {
+            expect($violations, "valid-{$label}", false, $e->getMessage());
+        }
+    }
+    $m = EvoElementManifest::fromArray($plugin);
+    expect($violations, 'upgrade-default-plugin', $m->upgrade() === true);
+    expect($violations, 'upgrade-default-chunk-explicit', EvoElementManifest::fromArray($chunk)->upgrade() === false);
+    expect($violations, 'upgrade-default-tv', EvoElementManifest::fromArray($tv)->upgrade() === false);
+    expect($violations, 'property-normalized', $m->properties()['custombutton']['type'] === 'textarea'
+        && !array_key_exists('default', $m->properties()['custombutton'])
+        && $m->properties()['tbwidth']['required'] === false);
+    expect($violations, 'schema-key-dropped', !array_key_exists('$schema', $m->toArray()));
+
+    $mutate = static function (array $base, callable $fn): array {
+        $fn($base);
+        return $base;
+    };
+    $broken = [
+        'missing-name' => [$mutate($plugin, static function (&$d) { unset($d['name']); }), ''],
+        'unknown-key' => [$mutate($plugin, static function (&$d) { $d['foo'] = 1; }), '/foo'],
+        'schema-version' => [$mutate($plugin, static function (&$d) { $d['schemaVersion'] = 2; }), '/schemaVersion'],
+        'identifier' => [$mutate($plugin, static function (&$d) { $d['name'] = 'qm'; }), '/name'],
+        'type' => [$mutate($plugin, static function (&$d) { $d['type'] = 'tv'; }), '/type'],
+        'version' => [$mutate($plugin, static function (&$d) { $d['version'] = '1.2'; }), '/version'],
+        'install-set' => [$mutate($plugin, static function (&$d) { $d['installSet'] = ['x']; }), '/installSet/0'],
+        'duplicate-events' => [$mutate($plugin, static function (&$d) { $d['events'] = ['OnA', 'OnA']; }), '/events'],
+        'event-name' => [$mutate($plugin, static function (&$d) { $d['events'] = ['parse']; }), '/events/0'],
+        'events-on-snippet' => [$mutate($plugin, static function (&$d) { $d['type'] = 'snippet'; }), '/events'],
+        'guid-on-plugin' => [$mutate($plugin, static function (&$d) { $d['guid'] = 'x'; }), '/guid'],
+        'properties-on-chunk' => [$mutate($chunk, static function (&$d) { $d['properties'] = ['a' => ['label' => 'A']]; }), '/properties'],
+        'file-on-tv' => [$mutate($tv, static function (&$d) { $d['file'] = 'a.php'; }), '/file'],
+        'file-parent-dir' => [$mutate($plugin, static function (&$d) { $d['file'] = '../x.php'; }), '/file'],
+        'file-absolute' => [$mutate($plugin, static function (&$d) { $d['file'] = '/etc/passwd'; }), '/file'],
+        'file-empty-segment' => [$mutate($plugin, static function (&$d) { $d['file'] = 'a//b.php'; }), '/file'],
+        'upgrade-type' => [$mutate($plugin, static function (&$d) { $d['upgrade'] = 'no'; }), '/upgrade'],
+        'property-name' => [$mutate($plugin, static function (&$d) { $d['properties']['1a'] = ['label' => 'A']; }), '/properties'],
+        'property-no-label' => [$mutate($plugin, static function (&$d) { $d['properties']['a'] = ['type' => 'string']; }), '/properties/a'],
+        'property-unknown-key' => [$mutate($plugin, static function (&$d) { $d['properties']['a'] = ['label' => 'A', 'foo' => 1]; }), '/properties/a/foo'],
+        'property-type' => [$mutate($plugin, static function (&$d) { $d['properties']['a'] = ['label' => 'A', 'type' => 'menu']; }), '/properties/a/type'],
+        'list-no-options' => [$mutate($plugin, static function (&$d) { $d['properties']['a'] = ['label' => 'A', 'type' => 'list']; }), '/properties/a/options'],
+        'string-with-options' => [$mutate($plugin, static function (&$d) { $d['properties']['a'] = ['label' => 'A', 'options' => ['x']]; }), '/properties/a/options'],
+        'list-default-not-in-options' => [$mutate($plugin, static function (&$d) { $d['properties']['loadtb']['default'] = 'maybe'; }), '/properties/loadtb/default'],
+        'multi-default-not-in-options' => [$mutate($plugin, static function (&$d) { $d['properties']['tags']['default'] = ['z']; }), '/properties/tags/default'],
+        'integer-default-string' => [$mutate($plugin, static function (&$d) { $d['properties']['tplid']['default'] = '1'; }), '/properties/tplid/default'],
+        'string-default-int' => [$mutate($plugin, static function (&$d) { $d['properties']['tbwidth']['default'] = 90; }), '/properties/tbwidth/default'],
+        'element-name-empty' => [$mutate($plugin, static function (&$d) { $d['elementName'] = ''; }), '/elementName'],
+        'element-name-long' => [$mutate($plugin, static function (&$d) { $d['elementName'] = str_repeat('a', 51); }), '/elementName'],
+        'homepage' => [$mutate($plugin, static function (&$d) { $d['homepage'] = 'javascript:alert(1)'; }), '/homepage'],
+        'author-no-name' => [$mutate($plugin, static function (&$d) { $d['authors'] = [['homepage' => 'https://a.b']]; }), '/authors/0'],
+    ];
+    foreach ($broken as $label => [$data, $path]) {
+        expect($violations, "broken-{$label}", failsAt($data, $path), "場所 {$path} で落ちるはず");
+    }
+
+    // スキーマの検証（知らないキーワードは黙って飛ばさず、例外にする）
+    $schema = EvoElementManifest::schema();
+    $withUnknown = $schema;
+    $withUnknown['properties']['name']['format'] = 'uri';
+    expect($violations, 'unknown-keyword-validate', throwsInvalidArgument(static function () use ($withUnknown, $plugin) {
+        EvoJsonSchemaLite::validate($plugin, $withUnknown);
+    }));
+    expect($violations, 'unknown-keyword-assert', throwsInvalidArgument(static function () use ($withUnknown) {
+        EvoJsonSchemaLite::assertSupported($withUnknown);
+    }));
+    expect($violations, 'external-ref', throwsInvalidArgument(static function () {
+        EvoJsonSchemaLite::validate('a', ['$ref' => 'https://example.com/x.json']);
+    }));
+    expect($violations, 'lite-empty-array-as-object', EvoJsonSchemaLite::validate([], ['type' => 'object', 'required' => ['a']]) !== []);
+    expect($violations, 'lite-stdclass', EvoJsonSchemaLite::validate(json_decode('{"a":[]}'), [
+        'type' => 'object', 'properties' => ['a' => ['type' => 'array']], 'additionalProperties' => false,
+    ]) === []);
+
+    // 旧い版の文字列
+    foreach ([
+        '1.2' => '1.2.0', '2.1.4r2' => '2.1.4+r2', '1.0.5r2' => '1.0.5+r2', '1.5.7' => '1.5.7', '1.0' => '1.0.0',
+        '0.4.1' => '0.4.1', '1.0.0-beta.1' => '1.0.0-beta.1', 'v2' => '2.0.0', '01.2' => '1.2.0',
+        'beta' => '', '' => '', '1.2.3.4' => '', '1 beta' => '',
+    ] as $legacy => $expected) {
+        $actual = EvoElementManifest::normalizeVersion((string) $legacy);
+        expect($violations, "version-{$legacy}", $actual === $expected, "{$actual} (期待 {$expected})");
+    }
+
+    // manifest_path の形
+    foreach ([
+        'assets/snippets/ditto/manifest.json' => true,
+        'assets/elements/snippet/MyList/manifest.json' => true,
+        'assets/manifest.json' => false,
+        '/assets/snippets/a/manifest.json' => false,
+        'assets/snippets/../a/manifest.json' => false,
+        'assets/snippets/a\\b/manifest.json' => false,
+        'assets/snippets/a/manifest.json.bak' => false,
+        'assets//snippets/a/manifest.json' => false,
+        'assets/snippets//a/manifest.json' => false,
+        'assets/./snippets/a/manifest.json' => false,
+        'assets/snippets/a/./manifest.json' => false,
+        'assets/snippets/a..b/manifest.json' => true,
+        'manager/a/manifest.json' => false,
+        "assets/snippets/a\0/manifest.json" => false,
+    ] as $path => $expected) {
+        expect($violations, 'path-' . str_replace("\0", '\0', $path), EvoElementManifest::isValidPath($path) === $expected);
+    }
+
+    selfCheckProperties($violations);
+    selfCheckDocblock($violations);
+    selfCheckFiles($violations);
+}
+
+function removeTree(string $dir): void
+{
+    foreach (scandir($dir) ?: [] as $entry) {
+        if ($entry === '.' || $entry === '..') {
+            continue;
+        }
+        $path = $dir . '/' . $entry;
+        if (is_link($path) || is_file($path)) {
+            unlink($path);
+        } else {
+            removeTree($path);
+        }
+    }
+    rmdir($dir);
+}
+
+/** 一時ディレクトリに例を置いて、fromFile・body・runtimeValues を確かめる（サイトのルートを basePath で渡す） */
+function selfCheckFiles(array &$violations): void
+{
+    $base = sys_get_temp_dir() . '/evo-manifest-lint-' . bin2hex(random_bytes(6));
+    $outside = $base . '-outside';
+    $snippets = $base . '/assets/snippets';
+    foreach (['ok', 'broken', 'escape', 'nofile'] as $dir) {
+        mkdir("{$snippets}/{$dir}", 0777, true);
+    }
+    mkdir($outside . '/dir', 0777, true);
+
+    $manifest = static function (string $file) {
+        return json_encode([
+            'schemaVersion' => 1, 'name' => 'local/ok', 'type' => 'snippet', 'elementName' => 'Ok', 'file' => $file,
+            'properties' => ['a' => ['label' => 'A', 'default' => 'x'], 'b' => ['label' => 'B']],
+        ]);
+    };
+    file_put_contents("{$snippets}/ok/manifest.json", $manifest('snippet.php'));
+    file_put_contents("{$snippets}/ok/snippet.php", "<?php\nreturn 1;\n");
+    file_put_contents("{$snippets}/broken/manifest.json", '{');
+    file_put_contents("{$snippets}/nofile/manifest.json", $manifest('missing.php'));
+    file_put_contents("{$snippets}/escape/manifest.json", $manifest('link.php'));
+    file_put_contents($outside . '/x.php', '<?php echo 1;');
+    $linked = @symlink($outside . '/x.php', "{$snippets}/escape/link.php")
+        && @symlink($outside . '/dir', "{$snippets}/linkdir");
+    file_put_contents($outside . '/dir/manifest.json', $manifest('snippet.php'));
+    file_put_contents($outside . '/dir/snippet.php', '<?php echo 1;');
+
+    $fails = static function (string $path) use ($base): bool {
+        try {
+            EvoElementManifest::fromFile($path, $base);
+        } catch (EvoElementManifestException $e) {
+            return true;
+        }
+        return false;
+    };
+
+    try {
+        $ok = EvoElementManifest::fromFile('assets/snippets/ok/manifest.json', $base);
+        expect($violations, 'file-ok', $ok->elementName() === 'Ok' && $ok->directoryPath() === 'assets/snippets/ok');
+        expect($violations, 'file-body-strips-php-line', $ok->body() === "return 1;\n", json_encode($ok->body()));
+        expect($violations, 'file-body-null-from-array', EvoElementManifest::fromArray($ok->toArray())->body() === null);
+    } catch (EvoElementManifestException $e) {
+        expect($violations, 'file-ok', false, $e->getMessage());
+    }
+    expect($violations, 'file-broken-json', $fails('assets/snippets/broken/manifest.json'));
+    expect($violations, 'file-missing', $fails('assets/snippets/none/manifest.json'));
+    expect($violations, 'file-body-missing', $fails('assets/snippets/nofile/manifest.json'));
+    expect($violations, 'file-dotdot', $fails('assets/snippets/../snippets/ok/manifest.json'));
+    if ($linked) {
+        expect($violations, 'file-body-link-outside', $fails('assets/snippets/escape/manifest.json'));
+        expect($violations, 'file-dir-link-outside', $fails('assets/snippets/linkdir/manifest.json'));
+    }
+
+    $row = ['properties' => '{"values":{"a":"","b":"v"}}', 'manifest_path' => 'assets/snippets/ok/manifest.json'];
+    expect($violations, 'runtime-values', EvoElementProperties::runtimeValues($row, $base) === ['a' => '', 'b' => 'v']);
+    $row['properties'] = '{"values":{"b":"v"}}';
+    expect($violations, 'runtime-default', EvoElementProperties::runtimeValues($row, $base) === ['a' => 'x', 'b' => 'v']);
+    $row['properties'] = '&a=A;text;x &b=B;text;v';
+    expect($violations, 'runtime-legacy-same-as-default', EvoElementProperties::runtimeValues($row, $base) === ['a' => 'x', 'b' => 'v']);
+    $row['manifest_path'] = 'assets/snippets/broken/manifest.json';
+    $row['properties'] = '{"values":{"b":"v"}}';
+    expect($violations, 'runtime-unreadable-manifest', EvoElementProperties::runtimeValues($row, $base) === ['b' => 'v']);
+
+    removeTree($base);
+    removeTree($outside);
+}
+
+function selfCheckProperties(array &$violations): void
+{
+    $legacy = '&a=A;text;x &b=B;int;0 &c=C;list;p,q;q &d=D;menu;r,s;s &e=E;list-multi;u,v,w;u,w'
+        . ' &f=F;string; &g=G;textarea;1%3D2%261 &h=H;checkbox;on &i=I;int;abc';
+    $parsed = EvoElementProperties::fromLegacy($legacy, null);
+    $defs = $parsed['definitions'];
+    expect($violations, 'legacy-definitions', $defs['a'] === ['label' => 'A', 'type' => 'string', 'default' => 'x']
+        && $defs['b']['default'] === 0 && $defs['b']['type'] === 'integer'
+        && $defs['c'] === ['label' => 'C', 'type' => 'list', 'options' => ['p', 'q'], 'default' => 'q']
+        && $defs['d']['type'] === 'list' && $defs['d']['default'] === 's'
+        && $defs['e']['type'] === 'list-multi' && $defs['e']['default'] === ['u', 'w']
+        && !array_key_exists('default', $defs['f'])
+        && $defs['g']['default'] === '1=2&1'
+        && $defs['h']['type'] === 'string' && $defs['i']['type'] === 'string' && $defs['i']['default'] === 'abc');
+    $kinds = array_map(static function ($n) {
+        return $n['kind'] . ':' . $n['name'];
+    }, $parsed['notes']);
+    expect($violations, 'legacy-notes', $kinds === ['menu_value:d', 'menu_value:e', 'unknown_type:h', 'int_not_integer:i'], implode(',', $kinds));
+
+    foreach ($defs as $name => $definition) {
+        expect($violations, "legacy-definition-valid-{$name}", EvoElementManifest::propertyErrors($definition, "/{$name}") === []);
+    }
+
+    $effective = EvoElementProperties::effective($defs, []);
+    expect($violations, 'effective-defaults', $effective === [
+        'a' => 'x', 'b' => '0', 'c' => 'q', 'd' => 's', 'e' => 'u,w', 'g' => '1=2&1', 'h' => 'on', 'i' => 'abc',
+    ]);
+    expect($violations, 'effective-empty-value-passes', EvoElementProperties::effective($defs, ['a' => ''])['a'] === '');
+    expect($violations, 'effective-int-value', EvoElementProperties::effective($defs, ['b' => 5])['b'] === '5');
+
+    // 定義の形に合わせる読み替え（渡る値は変えない）と、旧 parseProperties() と同じ読み方
+    $edge = EvoElementProperties::fromLegacy(
+        '&p=P;int;+5 &q=Q;int;1.0 &r=R;int;007 &s=S;int;-5 &t=T;list;p, q; q &u=U;list;p,q;z &v=V;list-multi;a,b;a,c &sp=SP;list;light, dark; dark'
+        . ' &w=W;menu;r,s &x=X;List;p,q;q &y=Y;text;1 &y=Y;text; &z=Z;text; &z=Z;text;2',
+        null
+    );
+    $e = $edge['definitions'];
+    $kinds = array_map(static function ($n) {
+        return $n['kind'] . ':' . $n['name'];
+    }, $edge['notes']);
+    expect($violations, 'legacy-edge-integer', $e['p']['type'] === 'string' && $e['p']['default'] === '+5'
+        && $e['q']['type'] === 'string' && $e['r']['type'] === 'string' && $e['r']['default'] === '007'
+        && $e['s']['type'] === 'integer' && $e['s']['default'] === -5);
+    expect($violations, 'legacy-edge-list', $e['t']['type'] === 'string' && $e['t']['default'] === ' q' && !isset($e['t']['options'])
+        && $e['sp']['type'] === 'string' && $e['sp']['default'] === ' dark'
+        && $e['u']['type'] === 'string' && $e['u']['default'] === 'z' && !isset($e['u']['options'])
+        && $e['v']['type'] === 'string' && $e['v']['default'] === 'a,c');
+    expect($violations, 'legacy-edge-menu-first-option', $e['w']['type'] === 'list' && $e['w']['default'] === 'r');
+    expect($violations, 'legacy-edge-type-exact', $e['x']['type'] === 'string' && $e['x']['default'] === 'p,q');
+    expect($violations, 'legacy-edge-duplicates', $e['y']['default'] === '1' && $e['z']['default'] === '2');
+    expect($violations, 'legacy-edge-notes', $kinds === [
+        'int_not_integer:p', 'int_not_integer:q', 'int_not_integer:r', 'value_not_in_options:t', 'value_not_in_options:u',
+        'menu_value:v', 'value_not_in_options:v', 'value_not_in_options:sp', 'menu_value:w', 'unknown_type:x',
+    ], implode(',', $kinds));
+    foreach ($e as $name => $definition) {
+        expect($violations, "legacy-edge-valid-{$name}", EvoElementManifest::propertyErrors($definition, "/{$name}") === []);
+    }
+    $same = EvoElementProperties::effective($e, []);
+    expect($violations, 'legacy-edge-effective', $same['p'] === '+5' && $same['t'] === ' q' && $same['u'] === 'z' && $same['sp'] === ' dark'
+        && $same['x'] === 'p,q' && $same['y'] === '1' && $same['z'] === '2');
+
+    // manifest.json のある要素: 既定値と同じ値は未設定、違う値は設定値、定義に無い名前も残す
+    $manifestDefs = [
+        'a' => ['label' => 'A', 'type' => 'string', 'default' => 'x'],
+        'b' => ['label' => 'B', 'type' => 'integer', 'default' => 1],
+        'e' => ['label' => 'E', 'type' => 'list-multi', 'options' => ['u', 'v', 'w'], 'default' => ['u', 'w']],
+        'f' => ['label' => 'F', 'type' => 'string'],
+    ];
+    $withManifest = EvoElementProperties::fromLegacy($legacy, $manifestDefs);
+    expect($violations, 'legacy-with-manifest', $withManifest['definitions'] === null
+        && $withManifest['values'] === ['b' => 0, 'c' => 'q', 'd' => 's', 'g' => '1=2&1', 'h' => 'on', 'i' => 'abc'],
+        json_encode($withManifest['values']));
+
+    // 保存の形
+    expect($violations, 'encode-empty', EvoElementProperties::encode([], null) === '');
+    expect($violations, 'encode-values', EvoElementProperties::encode(['tbwidth' => '80%'], null) === '{"values":{"tbwidth":"80%"}}');
+    expect($violations, 'encode-definitions-only', EvoElementProperties::encode([], ['a' => ['label' => 'A', 'type' => 'string', 'default' => 'x']])
+        === '{"values":{},"definitions":{"a":{"label":"A","default":"x"}}}');
+    foreach ([
+        ['values' => ['n' => 0, 's' => '', 'z' => '0', 'm' => ['a', 'b'], 'u' => '日本語/'], 'definitions' => $defs],
+        ['values' => [], 'definitions' => null],
+    ] as $i => $case) {
+        $decoded = EvoElementProperties::decode(EvoElementProperties::encode($case['values'], $case['definitions']));
+        expect($violations, "roundtrip-{$i}", $decoded['values'] === $case['values'] && !$decoded['legacy']
+            && ($decoded['definitions'] === null) === ($case['definitions'] === null));
+    }
+    $decoded = EvoElementProperties::decode($legacy);
+    expect($violations, 'decode-legacy', $decoded['legacy'] === true && $decoded['values'] === []
+        && $decoded['definitions']['c']['default'] === 'q');
+    expect($violations, 'decode-normalized', EvoElementProperties::decode('{"definitions":{"a":{"label":"A"}}}')['definitions']['a']
+        === ['label' => 'A', 'description' => '', 'type' => 'string', 'options' => [], 'required' => false]);
+    expect($violations, 'decode-blank', EvoElementProperties::decode(null) === ['values' => [], 'definitions' => null, 'legacy' => false]);
+    expect($violations, 'decode-garbage-json', EvoElementProperties::decode('{"values":')['legacy'] === true);
+
+    // 管理画面のフォーム
+    $formDefs = [
+        'w' => ['label' => 'W', 'type' => 'string', 'default' => '90%'],
+        'n' => ['label' => 'N', 'type' => 'integer'],
+        'l' => ['label' => 'L', 'type' => 'list', 'options' => ['x', 'y']],
+        'm' => ['label' => 'M', 'type' => 'list-multi', 'options' => ['x', 'y', 'z']],
+    ];
+    $form = EvoElementProperties::valuesFromForm(
+        $formDefs,
+        ['w' => '80%', 'gone' => 'v', 'keep' => 'k'],
+        ['w' => '', 'n' => ' 12 ', 'l' => 'y', 'm' => ['x', 'z'], 'unknown' => 'v'],
+        [],
+        ['gone' => '1']
+    );
+    expect($violations, 'form-ok', $form['errors'] === [] && $form['values'] === [
+        'w' => '', 'keep' => 'k', 'n' => 12, 'l' => 'y', 'm' => ['x', 'z'],
+    ], json_encode($form));
+    $form = EvoElementProperties::valuesFromForm($formDefs, ['w' => '80%'], ['w' => 'ignored'], ['w' => '1'], []);
+    expect($violations, 'form-use-default', $form['values'] === [] && $form['errors'] === []);
+    $form = EvoElementProperties::valuesFromForm($formDefs, ['n' => 3], ['n' => 'abc', 'l' => 'q', 'm' => ['x', 'q']], [], []);
+    expect($violations, 'form-errors', count($form['errors']) === 3 && $form['values'] === ['n' => 3], json_encode($form));
+}
+
+function selfCheckDocblock(array &$violations): void
+{
+    $source = <<<'TPL'
+//<?php
+/**
+ * Sample
+ *
+ * 説明の行
+ * 使い方の説明（説明にはしない）
+ *
+ * @category 	snippet
+ * @version 	2.1.4r2
+ * @license 	GPL
+ * @internal	@properties &a=A;text;x &b=B;list;p,q;p
+ * @internal	@modx_category Content
+ * @internal    @installset base, sample
+ * @internal    @guid
+ * @internal    @events OnA
+ * @author  	yamamoto https://kyms.jp
+ * @link        http://example.com/
+ */
+return 1;
+TPL;
+    $data = EvoLegacyDocblock::parseSource($source);
+    expect($violations, 'docblock-parse', is_array($data)
+        && $data['elementName'] === 'Sample' && $data['name'] === 'local/Sample' && $data['type'] === 'snippet'
+        && $data['description'] === '説明の行' && $data['version'] === '2.1.4+r2' && $data['category'] === 'Content'
+        && $data['installSet'] === ['base', 'sample'] && !isset($data['events']) && !isset($data['guid'])
+        && $data['authors'] === [['name' => 'yamamoto', 'homepage' => 'https://kyms.jp']]
+        && $data['homepage'] === 'http://example.com/' && $data['properties']['b']['default'] === 'p');
+    try {
+        EvoElementManifest::fromArray($data);
+    } catch (EvoElementManifestException $e) {
+        expect($violations, 'docblock-valid', false, $e->getMessage());
+    }
+    $noCategory = "/**\n * Plugin\n *\n * dd\n *\n * @version 1.2b\n * @internal @events OnA,OnB\n * @internal @properties &a=A;int;x\n */";
+    $notes = null;
+    $data = EvoLegacyDocblock::parseSource($noCategory, 'plugin', $notes);
+    expect($violations, 'docblock-given-type', $data['type'] === 'plugin' && $data['events'] === ['OnA', 'OnB']
+        && $data['properties']['a']['type'] === 'string' && !isset($data['version']), json_encode($data));
+    expect($violations, 'docblock-notes', $notes === [
+        ['name' => 'Plugin', 'kind' => 'legacy_version', 'type' => null, 'value' => '1.2b'],
+        ['name' => 'a', 'kind' => 'int_not_integer', 'type' => 'int', 'value' => null],
+    ], json_encode($notes));
+    expect($violations, 'docblock-unknown-type', throwsInvalidArgument(static function () use ($source) {
+        EvoLegacyDocblock::parseSource($source, 'tv');
+    }));
+    expect($violations, 'docblock-type-wins', EvoLegacyDocblock::parseSource($source, 'plugin')['type'] === 'plugin');
+    expect($violations, 'docblock-none', EvoLegacyDocblock::parseSource("<?php\nreturn 1;") === null);
+    $chunk = EvoLegacyDocblock::parseSource("/**\n * Chunk\n *\n * dd\n *\n * @category chunk\n */");
+    expect($violations, 'docblock-chunk-upgrade', $chunk['upgrade'] === true);
+}
+
+$manifestFiles = [];
+foreach (glob($root . '/assets/*/*/manifest.json') ?: [] as $file) {
+    $manifestFiles[] = $file;
+}
+foreach (glob($root . '/assets/elements/*/*/manifest.json') ?: [] as $file) {
+    $manifestFiles[] = $file;
+}
+$manifestFiles = array_values(array_unique($manifestFiles));
+sort($manifestFiles);
+
+$directories = [];
+foreach (EvoElementTypes::all() as $type => $definition) {
+    $directories[$definition['manifest']['dir']] = $type;
+}
+
+$identifiers = [];
+$elementNames = [];
+foreach ($manifestFiles as $file) {
+    $relative = substr($file, strlen($root) + 1);
+    try {
+        $manifest = EvoElementManifest::fromFile($relative);
+    } catch (EvoElementManifestException $e) {
+        $violations[] = "{$relative}  invalid  " . $e->getMessage();
+        continue;
+    }
+
+    $parts = explode('/', $relative);
+    $expectedType = $parts[1] === 'elements' ? $parts[2] : ($directories[$parts[1]] ?? null);
+    if ($expectedType !== $manifest->type()) {
+        $violations[] = "{$relative}  type-mismatch  type は " . $manifest->type() . ' だが、置き場所は ' . ($expectedType ?? '(種類の無いディレクトリ)') . ' の場所';
+    }
+    $identifier = $manifest->identifier();
+    if (isset($identifiers[$identifier])) {
+        $violations[] = "{$relative}  duplicate-name  {$identifier} は {$identifiers[$identifier]} と重なっています";
+    }
+    $identifiers[$identifier] = $relative;
+
+    $key = $manifest->type() . ':' . $manifest->elementName();
+    if (isset($elementNames[$key])) {
+        $violations[] = "{$relative}  duplicate-element  {$key} は {$elementNames[$key]} と重なっています";
+    }
+    $elementNames[$key] = $relative;
+}
+
+try {
+    selfCheck($violations);
+} catch (Throwable $e) {
+    fwrite(STDERR, '自己確認が例外で止まりました: ' . get_class($e) . ': ' . $e->getMessage() . "\n");
+    exit(2);
+}
+
+if ($violations) {
+    foreach ($violations as $violation) {
+        echo $violation, "\n";
+    }
+    echo count($violations), " violations\n";
+    exit(1);
+}
+
+echo count($manifestFiles), " manifests, self-check ok\n";
+exit(0);

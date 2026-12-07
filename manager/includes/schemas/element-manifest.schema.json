@@ -1,0 +1,103 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "Evolution CMS element manifest",
+    "description": "要素 1 つの定義。項目どうしの決まりは EvoElementManifest が確かめる（assets/docs/element-manifest.md）",
+    "type": "object",
+    "required": ["schemaVersion", "name", "type", "elementName"],
+    "additionalProperties": false,
+    "properties": {
+        "$schema": {"type": "string", "maxLength": 255},
+        "schemaVersion": {"enum": [1]},
+        "name": {"$ref": "#/$defs/identifier"},
+        "type": {"enum": ["snippet", "plugin", "module", "chunk", "template", "tmplvar"]},
+        "elementName": {"type": "string", "minLength": 1, "maxLength": 50, "pattern": "^[^\\x00-\\x1f\\x7f]+$"},
+        "version": {"$ref": "#/$defs/semver"},
+        "description": {"type": "string", "maxLength": 255},
+        "category": {"type": "string", "minLength": 1, "maxLength": 45, "pattern": "^[^\\x00-\\x1f\\x7f]+$"},
+        "file": {"type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[A-Za-z0-9_][A-Za-z0-9_./-]*$"},
+        "installSet": {
+            "type": "array",
+            "items": {"enum": ["base", "sample"]},
+            "uniqueItems": true
+        },
+        "upgrade": {"type": "boolean"},
+        "license": {"type": "string", "minLength": 1, "maxLength": 200},
+        "authors": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": ["name"],
+                "additionalProperties": false,
+                "properties": {
+                    "name": {"type": "string", "minLength": 1, "maxLength": 100},
+                    "homepage": {"$ref": "#/$defs/url"}
+                }
+            }
+        },
+        "homepage": {"$ref": "#/$defs/url"},
+        "properties": {
+            "type": "object",
+            "propertyNames": {"pattern": "^[A-Za-z_][A-Za-z0-9_.-]*$", "maxLength": 64},
+            "additionalProperties": {"$ref": "#/$defs/property"}
+        },
+        "events": {
+            "type": "array",
+            "items": {"type": "string", "pattern": "^On[A-Za-z0-9]+$", "maxLength": 100},
+            "uniqueItems": true
+        },
+        "legacyNames": {
+            "type": "array",
+            "items": {"type": "string", "minLength": 1, "maxLength": 50},
+            "uniqueItems": true
+        },
+        "guid": {"type": "string", "pattern": "^[A-Za-z0-9_.-]{1,32}$"},
+        "sharedParams": {"type": "boolean"},
+        "caption": {"type": "string", "maxLength": 80},
+        "inputType": {"type": "string", "maxLength": 20},
+        "inputOptions": {"type": "string"},
+        "default": {"type": "string"},
+        "outputWidget": {"type": "string", "maxLength": 20},
+        "outputWidgetParams": {"type": "string"},
+        "templateAssignments": {
+            "type": "array",
+            "items": {"type": "string", "minLength": 1, "maxLength": 50},
+            "uniqueItems": true
+        }
+    },
+    "$defs": {
+        "identifier": {
+            "type": "string",
+            "maxLength": 100,
+            "pattern": "^[a-z0-9][a-z0-9_.-]*/[^/\\x00-\\x1f\\x7f]+$"
+        },
+        "semver": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?(\\+[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?$"
+        },
+        "url": {
+            "type": "string",
+            "maxLength": 255,
+            "pattern": "^https?://[^\\s\\x00-\\x1f\\x7f]+$"
+        },
+        "property": {
+            "description": "プロパティの定義 1 つ。manifest.json の properties と、DB の definitions が同じ形を使う",
+            "type": "object",
+            "required": ["label"],
+            "additionalProperties": false,
+            "properties": {
+                "label": {"type": "string", "minLength": 1, "maxLength": 200},
+                "description": {"type": "string", "maxLength": 1000},
+                "type": {"enum": ["string", "textarea", "integer", "list", "list-multi"]},
+                "options": {
+                    "type": "array",
+                    "items": {"type": "string", "maxLength": 200},
+                    "minItems": 1,
+                    "uniqueItems": true
+                },
+                "default": {"type": ["string", "integer", "array"], "items": {"type": "string"}},
+                "required": {"type": "boolean"}
+            }
+        }
+    }
+}
