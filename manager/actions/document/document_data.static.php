@@ -18,7 +18,6 @@ if (!$id) {
 }
 
 evo()->loadExtension('DocAPI');
-$icons_path = manager_style_image_path('icons');
 
 if (!manager()->isInAllowedParents($id)) {
     alert()->setError(3);
@@ -325,9 +324,9 @@ if (isset($content['parent']) && $content['parent'] != 0) {
                                 echo lang('public');
                             } else {
                                 echo sprintf(
-                                    '<b class="access-private">%s</b> <img src="%ssecured.gif" />',
+                                    '<b class="access-private">%s</b> <img src="%s" />',
                                     lang('private'),
-                                    $icons_path
+                                    manager_style_image('icons/secured.gif')
                                 );
                             } ?>
                         </td>
@@ -340,9 +339,9 @@ if (isset($content['parent']) && $content['parent'] != 0) {
                                 echo lang('public');
                             } else {
                                 echo sprintf(
-                                    '<b class="access-private">%s</b> <img src="%ssecured.gif" />',
+                                    '<b class="access-private">%s</b> <img src="%s" />',
                                     lang('private'),
-                                    $icons_path
+                                    manager_style_image('icons/secured.gif')
                                 );
                             } ?></td>
                         <td>[*privatemgr*]</td>

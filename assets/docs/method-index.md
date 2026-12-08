@@ -93,3 +93,10 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | --- | --- | --- |
 | ファイルを消す（既に無ければ成功。並行の要求とぶつかっても止めない） | `Filesystem::unlinkIfExists($path, &$reason)` | まだあるのに消せなければ false で、警告の文を `$reason` に入れる。警告は外へ出さない。ログは呼び出し側で残す（キャッシュの消去は 1 回につき 1 件） |
 | フォルダーを中身ごと消す | `Filesystem::deleteTree($path, &$failures)` | シンボリックリンクはリンクだけ消す（`assets/docs/file-storage.md`）。失敗したパスは `$failures` に集める |
+
+## 管理画面のテーマの画像
+
+| やりたいこと | 使うもの | 違い・注意 |
+| --- | --- | --- |
+| 画像を 1 つ指す（PHP で src を組み立てる） | `manager_style_image('icons/save.png')` | テーマの `images/` に無ければ `common` の同じ画像。テーマは差し替える画像だけを置けばよい |
+| 画像のフォルダーを指す（tpl のプレースホルダー `[+style_icons_path+]` など） | `manager_style_image_path('icons')` | テーマにそのフォルダーがあれば、中の画像はすべてそこから読む（足りない画像も `common` に戻らない）。PHP ではファイル名をつながず `manager_style_image()` を使う |

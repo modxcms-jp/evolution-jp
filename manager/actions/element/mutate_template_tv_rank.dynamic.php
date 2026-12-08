@@ -74,7 +74,6 @@ if ($limit > 0) {
     }
 }
 
-$misc_path = manager_style_image_path('misc');
 $cancelUrl = 'index.php?a=16&id=' . $id;
 ?>
 <style type="text/css">
@@ -93,7 +92,7 @@ $cancelUrl = 'index.php?a=16&id=' . $id;
         padding: 3px 5px;
         margin: 4px 0;
         border: 1px solid #CCCCCC;
-        background-image: url("<?= $misc_path ?>fade.gif");
+        background-image: url("<?= manager_style_image('misc/fade.gif') ?>");
         background-repeat: repeat-x;
         -webkit-user-select: none;
         -moz-user-select: none;

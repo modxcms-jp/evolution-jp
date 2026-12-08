@@ -1,16 +1,13 @@
 <?php
 if (!isset($modx) || !evo()->isLoggedin()) exit;
 
-$GLOBALS['style_images_path'] = manager_style_image_path();
-$GLOBALS['style_tree_path'] = manager_style_image_path('tree');
-
 function iconElements()
 {
     global $modx;
 
     if (!manager_is_dashboard_action()) return;
     if (manager()->canOpenElementManager()) {
-        $ph['imgsrc'] = 'icons/32x/elements.png';
+        $ph['imgsrc'] = manager_style_image('icons/32x/elements.png');
         $ph['action'] = 'index.php?a=76';
         $ph['title'] = lang('element_management');
         $modx->setPlaceholder('iconElements', $modx->parseText(icontpl(), $ph));
@@ -23,7 +20,7 @@ function iconNewDoc()
 
     if (!manager_is_dashboard_action()) return;
     if (manager()->canCreateDocumentUnder(0)) {
-        $ph['imgsrc'] = 'icons/32x/newdoc.png';
+        $ph['imgsrc'] = manager_style_image('icons/32x/newdoc.png');
         $ph['action'] = 'index.php?a=4';
         $ph['title'] = lang('add_resource');
         $modx->setPlaceholder('iconNewDoc', $modx->parseText(icontpl(), $ph));
@@ -36,7 +33,7 @@ function iconSettings()
 
     if (!manager_is_dashboard_action()) return;
     if (evo()->hasPermission('settings')) {
-        $ph['imgsrc'] = 'icons/32x/settings.png';
+        $ph['imgsrc'] = manager_style_image('icons/32x/settings.png');
         $ph['action'] = 'index.php?a=17';
         $ph['title'] = lang('edit_settings');
         $modx->setPlaceholder('iconSettings', $modx->parseText(icontpl(), $ph));
@@ -49,7 +46,7 @@ function iconResources()
 
     if (!manager_is_dashboard_action()) return;
     if (evo()->hasPermission('view_document')) {
-        $ph['imgsrc'] = 'icons/32x/resources.png';
+        $ph['imgsrc'] = manager_style_image('icons/32x/resources.png');
         $ph['action'] = 'index.php?a=120';
         $ph['title'] = lang('view_child_resources_in_container');
         $modx->setPlaceholder('iconResources', $modx->parseText(icontpl(), $ph));
@@ -62,7 +59,7 @@ function iconHelp()
 
     if (!manager_is_dashboard_action()) return;
     if (evo()->hasPermission('help')) {
-        $ph['imgsrc'] = 'icons/32x/help.png';
+        $ph['imgsrc'] = manager_style_image('icons/32x/help.png');
         $ph['action'] = 'index.php?a=9';
         $ph['title'] = lang('help');
         $modx->setPlaceholder('iconHelp', $modx->parseText(icontpl(), $ph));
@@ -75,7 +72,7 @@ function iconFileManager()
 
     if (!manager_is_dashboard_action()) return;
     if (evo()->hasPermission('file_manager')) {
-        $ph['imgsrc'] = 'icons/32x/files.png';
+        $ph['imgsrc'] = manager_style_image('icons/32x/files.png');
         $ph['action'] = 'index.php?a=31';
         $ph['title'] = lang('manage_files');
         $modx->setPlaceholder('iconFileManager', $modx->parseText(icontpl(), $ph));
@@ -88,7 +85,7 @@ function iconEventLog()
 
     if (!manager_is_dashboard_action()) return;
     if (evo()->hasPermission('view_eventlog')) {
-        $ph['imgsrc'] = 'icons/32x/log.png';
+        $ph['imgsrc'] = manager_style_image('icons/32x/log.png');
         $ph['action'] = 'index.php?a=114';
         $ph['title'] = lang('eventlog');
         $modx->setPlaceholder('iconEventLog', $modx->parseText(icontpl(), $ph));
@@ -101,7 +98,7 @@ function iconSysInfo()
 
     if (!manager_is_dashboard_action()) return;
     if (evo()->hasPermission('logs')) {
-        $ph['imgsrc'] = 'icons/32x/info.png';
+        $ph['imgsrc'] = manager_style_image('icons/32x/info.png');
         $ph['action'] = 'index.php?a=53';
         $ph['title'] = lang('view_sysinfo');
         $modx->setPlaceholder('iconSysInfo', $modx->parseText(icontpl(), $ph));
@@ -114,7 +111,7 @@ function iconSearch()
 
     if (!manager_is_dashboard_action()) return;
     if (!manager()->canOpenRoute(71)) return;
-    $ph['imgsrc'] = 'icons/32x/search.png';
+    $ph['imgsrc'] = manager_style_image('icons/32x/search.png');
     $ph['action'] = 'index.php?a=71';
     $ph['title'] = lang('search_resource');
     $modx->setPlaceholder('iconSearch', $modx->parseText(icontpl(), $ph));
@@ -211,7 +208,7 @@ TPL;
 
 function tabOnlineUser()
 {
-    global $modx, $_lang, $style_tree_path;
+    global $modx, $_lang;
 
     if (!manager_is_dashboard_action()) return;
     $ph = $_lang;
@@ -226,7 +223,7 @@ function tabOnlineUser()
         $tr = [];
         while ($row = db()->getRow($rs)) {
             $currentaction = getAction($row['action'], $row['id']);
-            $webicon = ($row['internalKey'] < 0) ? '<img src="' . $style_tree_path . 'globe.png" alt="Web user" />' : '';
+            $webicon = ($row['internalKey'] < 0) ? '<img src="' . manager_style_image('tree/globe.png') . '" alt="Web user" />' : '';
             $tr[] = sprintf(
                 "<tr><td><b>%s</b></td><td>%s&nbsp;%d</td><td>%s</td><td>%s</td><td>%s</td></tr>",
                 hsc($row['username']),
@@ -273,7 +270,5 @@ TPL;
 
 function icontpl()
 {
-    global $style_images_path;
-
-    return '<span class="wm_button"><a class="hometblink" href="[+action+]"><img src="' . $style_images_path . '[+imgsrc+]" />[+title+]</a></span>' . "\n";
+    return '<span class="wm_button"><a class="hometblink" href="[+action+]"><img src="[+imgsrc+]" />[+title+]</a></span>' . "\n";
 }
