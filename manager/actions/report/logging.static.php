@@ -13,7 +13,6 @@ while ($row = db()->getRow($rs)) {
     $logs[] = $row;
 }
 
-$icons_path = manager_style_image_path('icons');
 ?>
 <h1><?= lang('mgrlog_view') ?></h1>
 <div id="actions">
@@ -125,10 +124,10 @@ $icons_path = manager_style_image_path('icons');
                             'body' => sprintf(
                                 '<input type="text" id="%1$s" name="%1$s" class="DatePicker" value="%2$s" />'
                                 . '<a class="clickable-label" onclick="document.logging.%1$s.value=\'\'; return true;">'
-                                . '<img src="%3$scal_nodate.gif" alt="No date" /></a>',
+                                . '<img src="%3$s" alt="No date" /></a>',
                                 $name,
                                 hsc(get_strvar($name)),
-                                $icons_path
+                                manager_style_image('icons/cal_nodate.gif')
                             ),
                         ]);
                     }

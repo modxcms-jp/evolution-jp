@@ -60,7 +60,7 @@ function userFormProfileRows(array $data, array $countries): string
     <input type="text" id="dob" name="dob" class="DatePicker"
         value="<?= manager()->dateInputValue($data['dob'] ?? null, 'dateOnly') ?>" onblur="documentDirty=true;">
     <a class="clickable-label" onclick="document.userform.dob.value=''; return true;"><img
-            src="<?= manager_style_image_path('icons') ?>cal_nodate.gif"
+            src="<?= manager_style_image('icons/cal_nodate.gif') ?>"
             alt="<?= lang('remove_date') ?>"></a>
     <?php
     $html .= EvoFieldRow::render([
@@ -386,7 +386,7 @@ function userFormLoginStateRows(array $data): string
             value="<?= manager()->dateInputValue($data[$name] ?? null) ?>"
             onblur="documentDirty=true;" readonly="readonly">
         <a class="clickable-label" onclick="document.userform.<?= $name ?>.value=''; return true;"><img
-                src="<?= manager_style_image_path('icons') ?>cal_nodate.gif"
+                src="<?= manager_style_image('icons/cal_nodate.gif') ?>"
                 alt="<?= lang('remove_date') ?>" /></a>
         <?php
         $html .= EvoFieldRow::render([

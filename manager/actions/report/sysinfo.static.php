@@ -344,7 +344,6 @@ require_once MODX_CORE_PATH . 'db_tables.class.inc.php';
                     sprintf('lasthit>%s', $timetocheck),
                     'username ASC'
                 );
-                $tree_path = manager_style_image_path('tree');
                 if (!db()->count($rs)) {
                     $html = "<p>" . lang('no_active_users_found') . "</p>";
                 } else {
@@ -352,8 +351,8 @@ require_once MODX_CORE_PATH . 'db_tables.class.inc.php';
                         $currentaction = getAction($activeusers['action'], $activeusers['id']);
                         if ($activeusers['internalKey'] < 0) {
                             $webicon = sprintf(
-                                '<img align="absmiddle" src="%sglobe.png" alt="Web user" >',
-                                $tree_path
+                                '<img align="absmiddle" src="%s" alt="Web user" >',
+                                manager_style_image('tree/globe.png')
                             );
                         } else {
                             $webicon = "";

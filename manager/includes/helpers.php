@@ -1297,6 +1297,11 @@ function manager_tree_narrow()
     return in_array($divisor, [2, 3], true) ? $divisor : 0;
 }
 
+/**
+ * 管理画面のテーマの画像のフォルダーを返す（manager からの相対パス。末尾は /）。
+ * テーマにそのフォルダーがあれば、中の画像はすべてそこから読む。
+ * tpl のプレースホルダー向け。PHP で画像を 1 つ指すときは manager_style_image() を使う。
+ */
 function manager_style_image_path($subdir = '')
 {
     $theme = config('manager_theme', '');
@@ -1311,6 +1316,24 @@ function manager_style_image_path($subdir = '')
 
     $relative = 'media/style/common/images' . $segments;
     return rtrim($relative, '/') . '/';
+}
+
+/**
+ * 管理画面のテーマの画像を 1 つ返す（manager からの相対パス）。
+ * テーマの images/ にその画像が無ければ、common の同じ画像を使う。
+ * テーマは差し替えたい画像だけを置けばよい。フォルダーごと指すときは manager_style_image_path()。
+ *
+ * @param string $file images/ からの相対（例: icons/tree_focus.svg）
+ */
+function manager_style_image($file)
+{
+    $file = ltrim((string)$file, '/');
+    $theme = config('manager_theme', '');
+    $themed = "media/style/{$theme}/images/{$file}";
+    if ($theme !== '' && is_file(MODX_MANAGER_PATH . $themed)) {
+        return $themed;
+    }
+    return "media/style/common/images/{$file}";
 }
 
 function manager_style_image_url($subdir = '')
