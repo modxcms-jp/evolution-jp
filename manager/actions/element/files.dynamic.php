@@ -845,7 +845,7 @@ function rrmdir($dir)
 
 function fileupload()
 {
-    global $modx, $startpath;
+    global $startpath;
     $msg = '';
 
     if (!filev('userfile.tmp_name')) {
@@ -855,7 +855,7 @@ function fileupload()
     $userfile['tmp_name'] = filev('userfile.tmp_name');
     $userfile['error'] = (int) filev('userfile.error');
     // move_uploaded_file() が保存の直前に行う無害化と同じ名前を、表示・イベント・ログにも使う
-    $userfile['name'] = basename($modx->sanitizeUploadedFilename((string) filev('userfile.name')));
+    $userfile['name'] = basename(evo()->sanitizeUploadedFilename((string) filev('userfile.name')));
     $userfile['type'] = (string) filev('userfile.type');
 
     $path = MODX_SITE_URL . substr($startpath, strlen(config('filemanager_path')));
@@ -866,7 +866,7 @@ function fileupload()
             '<p>%s%s, %s</p>',
             lang('files_file_type'),
             hsc($userfile['type']),
-            $modx->nicesize(filesize($userfile['tmp_name']))
+            evo()->nicesize(filesize($userfile['tmp_name']))
         );
     }
 
@@ -880,7 +880,7 @@ function fileupload()
         return $msg . '<p><span class="warning">' . lang('files_filetype_notok') . '</span></p>';
     }
 
-    $rs = $modx->move_uploaded_file(
+    $rs = evo()->move_uploaded_file(
         $userfile['tmp_name'],
         postv('path') . '/' . $userfile['name']
     );
