@@ -219,10 +219,17 @@ final class EvoElementPropertiesForm
             ]);
         }
         if ($info['path'] !== '') {
+            // 読めたときは、場所を押すと中身をダイアログで見せる（読んだ文字列をページに埋め込み、element-properties.js が表示する）。
+            // 読めないとき（manifest_error）は文字のまま（理由はプロパティのタブの知らせに出る）
+            $code = '<code>' . hsc($info['path']) . '</code>';
+            $body = $info['manifest'] && $info['manifest']->source() !== ''
+                ? '<button type="button" class="evo-link-button" data-manifest-view title="' . hsc(lang('element_manifest_view')) . '">' . $code . '</button>'
+                    . '<template data-manifest-source>' . hsc($info['manifest']->source()) . '</template>'
+                : $code;
             $html .= EvoFieldRow::render([
                 'field' => 'manifest-path',
                 'label' => hsc(lang('element_manifest_path')),
-                'body' => '<code>' . hsc($info['path']) . '</code>',
+                'body' => $body,
             ]);
         }
         return $html;

@@ -11,6 +11,9 @@
  * 比べ方は PHP の EvoElementProperties::sameValue()（保存の比べ方）と同じ（list-multi は集合、integer は整数にそろえた文字列、
  * ほかは改行を LF にそろえた文字列）。
  *
+ * 「設定」タブの「manifest.json の場所」（[data-manifest-view]）を押すと、同じ場所の <template data-manifest-source> に入れた
+ * ファイルの文字列を、EvoDialog で表示する（読むだけ）。
+ *
  * 使い方: EvoPropertyDefaults.init(document.forms['mutate']);
  */
 // var への代入で定義する。シェルの画面遷移で再評価されるため（assets/docs/jquery-migration.md を参照）
@@ -125,6 +128,17 @@ var EvoPropertyDefaults = (function () {
         if (first) first.focus();
     }
 
+    // 「manifest.json の場所」を押したとき、PHP が埋め込んだファイルの文字列（<template data-manifest-source>）を、
+    // 等幅の <pre> に textContent で入れてダイアログに出す（HTML としては解釈しない）
+    function showManifest(trigger) {
+        const source = trigger.parentNode ? trigger.parentNode.querySelector('template[data-manifest-source]') : null;
+        if (!source || typeof EvoDialog === 'undefined') return;
+        const pre = document.createElement('pre');
+        pre.className = 'evo-dialog-pre';
+        pre.textContent = source.content.textContent;
+        EvoDialog.alert('', trigger.textContent.trim(), null, {node: pre, wide: true, okLabel: EvoDialog.closeLabel});
+    }
+
     function init(form) {
         if (!form || !form.addEventListener || form.getAttribute('data-prop-defaults-bound')) return;
         form.setAttribute('data-prop-defaults-bound', '1');
@@ -135,6 +149,11 @@ var EvoPropertyDefaults = (function () {
         form.addEventListener('input', onEdit);
         form.addEventListener('change', onEdit);
         form.addEventListener('click', function (event) {
+            const viewer = event.target && event.target.closest ? event.target.closest('[data-manifest-view]') : null;
+            if (viewer) {
+                showManifest(viewer);
+                return;
+            }
             const adder = event.target && event.target.closest ? event.target.closest('[data-prop-add-button]') : null;
             if (adder) {
                 addPair(adder);

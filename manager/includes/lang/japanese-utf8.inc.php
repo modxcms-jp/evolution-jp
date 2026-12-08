@@ -1637,6 +1637,7 @@ return [
     "element_manifest_identifier" => '識別子',
     "element_manifest_version" => 'バージョン',
     "element_manifest_path" => 'manifest.json の場所',
+    "element_manifest_view" => 'manifest.json の中身を表示',
     "element_manifest_error" => 'manifest.json（%1$s）を読めません（%2$s）。プロパティは、名前と値だけを表示します。ここでは変更できませんが、保存しても設定値は消えません。manifest.json を直すと、また編集できます。',
     "element_prop_reset" => '既定値に戻す',
     "element_prop_default" => '既定値: %s',

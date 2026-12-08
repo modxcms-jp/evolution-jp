@@ -575,6 +575,9 @@ function selfCheckProperties(array &$violations): void
     $parts = $sections->invoke(null, $info, [], '');
     expect($violations, 'group-sections', array_column($parts, 'title') === ['', '表示', '動き', ''], json_encode(array_column($parts, 'title'), JSON_UNESCAPED_UNICODE));
     expect($violations, 'group-rows', substr_count($parts[1]['rows'], 'prop-value-') >= 2 && strpos($parts[1]['rows'], 'name="prop_value[c]"') !== false);
+    // 読んだファイルの文字列をそのまま返す（管理画面の「manifest.json の場所」のダイアログに使う）
+    $bundled = 'assets/plugins/qm/manifest.json';
+    expect($violations, 'manifest-source', EvoElementManifest::fromFile($bundled)->source() === file_get_contents(MODX_BASE_PATH . $bundled));
     // 「消す」と同じ名前の「足す」は重なりとして断る
     $form = EvoElementProperties::valuesFromForm(
         [],

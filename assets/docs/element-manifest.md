@@ -120,7 +120,7 @@
 
 プロパティは「要素に毎回渡る既定の引数」で、名前は要素のコードが決める。manifest.json の `properties` は、その一部にラベル・型・既定値などの説明を付けたものにすぎない。名前と値の置き場所は `values` の 1 つで、定義の編集画面と、サイト側が定義を重ねる仕組みは持たない。定義の無い設定値は、正式な機能として「追加のパラメーター」で扱う。
 
-識別子・バージョン・manifest.json の場所は、要素そのものの情報なので、「プロパティ」タブではなく「設定」タブの説明の下に、読むだけの行で出す（`EvoElementPropertiesForm::render()`。manifest.json と結びついているか、バージョンがあるときだけ。画面の文言は「バージョン」＝言語ファイルの `element_manifest_version`）。
+識別子・バージョン・manifest.json の場所は、要素そのものの情報なので、「プロパティ」タブではなく「設定」タブの説明の下に、読むだけの行で出す（`EvoElementPropertiesForm::render()`。manifest.json と結びついているか、バージョンがあるときだけ。manifest.json が読めたときは、場所の文字を押すと中身をダイアログ（`EvoDialog`、等幅の `<pre>`）で見せる。中身は画面を出すときに `EvoElementManifest::source()`（`fromFile()` が確かめて読んだ文字列。`manifest_path` を解いたファイルだけ）を `<template data-manifest-source>` に `hsc()` して埋め込み、`element-properties.js` が `textContent` で `<pre>` に入れる。読めないとき（`manifest_error`）はリンクにしない。画面の文言は「バージョン」＝言語ファイルの `element_manifest_version`）。
 
 「プロパティ」タブは、新規作成の画面を含めて、いつも出す（`prop_form` の印も）。中身は、`manifest_error` のときだけ、先頭の知らせ（表の外の段落。下の表の「画面」）と、設定値を名前と値で出す読むだけの行。それ以外は、プロパティの行（定義のある行）と「追加のパラメーター」を置く。表の組み方はグローバル設定（`EvoSettingsForm::renderTab()`）と同じで、表は `table.settings`、まとまりの見出しは `h3.settings-section`。定義の `group` が前の行と変わったところで見出しと表を分け、`group` の無い行は見出しなし。「追加のパラメーター」も、見出し（`h3.settings-section`）の下に説明の文（`.form-text`）を置き、そのあとに表を置く。スニペットとプラグインは、表の先頭に「パラメーターの関連付け」の行（`import_params`）を置く。
 

@@ -59,6 +59,9 @@ final class EvoElementManifest
     /** @var array */
     private $data;
 
+    /** 読み込んだファイルの文字列そのまま（fromFile() だけが入れる） */
+    private $source = '';
+
     /** @var string */
     private $relativePath;
 
@@ -120,7 +123,15 @@ final class EvoElementManifest
         }
         $data = json_decode($raw, true);
 
-        return self::build($forSchema, $data, $relativePath, dirname($full));
+        $manifest = self::build($forSchema, $data, $relativePath, dirname($full));
+        $manifest->source = $raw;
+        return $manifest;
+    }
+
+    /** 読み込んだファイルの文字列そのまま（管理画面で中身を見せるため。fromFile() で読んだときだけ入る） */
+    public function source(): string
+    {
+        return $this->source;
     }
 
     /**

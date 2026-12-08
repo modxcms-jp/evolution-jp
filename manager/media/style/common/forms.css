@@ -187,6 +187,18 @@
         font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     }
 
+    /* ボタンをリンクの見た目にしたもの（manifest.json の場所など。押すと何かを開く） */
+    .evo-link-button {
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--color-link, #3b6ea5);
+        font: inherit;
+        text-decoration: underline;
+        cursor: pointer;
+    }
+
     /* 既定値の表示は、複数行の既定値の改行を残す */
     [data-prop-default-hint] {
         white-space: pre-wrap;

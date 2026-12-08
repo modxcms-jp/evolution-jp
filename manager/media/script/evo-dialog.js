@@ -9,7 +9,9 @@
  * - 新しいダイアログを開くと、開いているダイアログは閉じる（コールバックは呼ばない）
  * - 見出しの帯の右に × を出す（Esc と同じ扱い）。title が空文字のときは帯ごと出さない
  * - 4 つ目の引数 options（jquery.alerts には無い）: { icon: 'warning' } でメッセージの左に警告アイコンを出す。
- *   okLabel で、そのダイアログだけ OK ボタンの文言を変える
+ *   okLabel で、そのダイアログだけ OK ボタンの文言を変える。
+ *   node（要素）を渡すと、message の代わりにその要素をそのまま本文に入れる（HTML として解釈させたくない文字列は、
+ *   呼び出し側が textContent で作った要素で渡す）。wide: true で幅を広げる（長い行の中身を見せるとき）
  * ボタンの文言は EvoDialog.okLabel / EvoDialog.cancelLabel、× の読み上げは EvoDialog.closeLabel で変えられる（header.inc.php が言語に合わせる）
  * EvoDialog.form(message, fields, title, callback, options)（jquery.alerts には無い）: 入力欄を複数並べる。
  *   fields は [{name, label, type, value}]（type は text・password など。既定は text）。
@@ -44,6 +46,8 @@
         + '.evo-dialog-input{flex:none;display:block;box-sizing:border-box;width:calc(100% - 40px);margin:6px 20px 0;padding:6px 8px;font:inherit}'
         + '.evo-dialog-label{flex:none;display:block;margin:10px 20px 0;font-weight:600}'
         + '.evo-dialog-label + .evo-dialog-input{margin-top:4px}'
+        + '.evo-dialog-wide{max-width:min(960px,calc(100vw - 32px))}'
+        + '.evo-dialog-pre{margin:0;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre;word-break:normal}'
         + '.evo-dialog-buttons{flex:none;display:flex;justify-content:flex-end;gap:8px;padding:16px 20px}'
         // ボタンが 1 つ（jAlert）のときは下の真ん中。jConfirm / jPrompt は右寄せのまま
         + '.evo-dialog-alert .evo-dialog-buttons{justify-content:center}'
@@ -96,7 +100,7 @@
         }
 
         const dialog = document.createElement('dialog');
-        dialog.className = 'evo-dialog evo-dialog-' + type;
+        dialog.className = 'evo-dialog evo-dialog-' + type + (options.wide ? ' evo-dialog-wide' : '');
         let closeButton = null;
         if (title !== '') {
             const bar = document.createElement('div');
@@ -116,7 +120,9 @@
         body.id = 'evo-dialog-message';
         dialog.setAttribute('aria-describedby', body.id);
         const html = String(message === undefined || message === null ? '' : message).replace(/\n/g, '<br />');
-        if (options.icon === 'warning') {
+        if (options.node) {
+            body.append(options.node);
+        } else if (options.icon === 'warning') {
             body.innerHTML = '<div class="evo-dialog-body">' + WARNING_ICON + '<div class="evo-dialog-text"></div></div>';
             body.querySelector('.evo-dialog-text').innerHTML = html;
         } else {
