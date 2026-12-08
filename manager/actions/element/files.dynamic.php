@@ -364,6 +364,7 @@ if (is_writable($startpath)) {
             value="<?= evo()->config('upload_maxsize', 32 * 1024 * 1024) ?>">
         <input type="hidden" name="a" value="31">
         <input type="hidden" name="path" value="<?= $startpath ?>">
+        <input type="hidden" name="overwrite" value="0" id="upload-overwrite">
 
         <?php if (isset($information)) {
             echo $information;
@@ -393,7 +394,28 @@ if (is_writable($startpath)) {
             var preview = document.getElementById('upload-preview');
             var image = document.getElementById('upload-preview-image');
             var info = document.getElementById('upload-preview-info');
+            var overwrite = document.getElementById('upload-overwrite');
+            var existingFiles = <?= json_encode(
+                                    array_values(array_filter(scandir($startpath), function ($name) use ($startpath) {
+                                        return is_file($startpath . '/' . $name);
+                                    })),
+                                    JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE
+                                ) ?>;
             var objectUrl = null;
+
+            // 保存するときの名前。DocumentParser::sanitizeUploadedFilename() と同じく、拡張子より前の
+            // 英数字・. _ - 以外を 1 バイトずつ _ にする（名前を変換する設定は反映できないので、そのときはサーバーで止める）
+            function savedName(name) {
+                var dot = name.lastIndexOf('.');
+                var base = dot >= 0 ? name.slice(0, dot) : name;
+                var ext = dot >= 0 ? name.slice(dot) : '';
+                var out = '';
+                new TextEncoder().encode(base).forEach(function (b) {
+                    var c = String.fromCharCode(b);
+                    out += b < 128 && /[A-Za-z0-9._-]/.test(c) ? c : '_';
+                });
+                return out === '' ? null : out + ext;
+            }
 
             function formatSize(bytes) {
                 if (bytes < 1024) return bytes + ' B';
@@ -410,12 +432,21 @@ if (is_writable($startpath)) {
                 image.removeAttribute('src');
                 info.textContent = '';
                 preview.hidden = true;
+                overwrite.value = '0';
             }
 
             input.addEventListener('change', function () {
                 reset();
                 var file = input.files[0];
                 if (!file) return;
+                var name = savedName(file.name);
+                if (name !== null && existingFiles.indexOf(name) !== -1) {
+                    if (!confirm(<?= js_literal(lang('files_upload_overwrite_confirm')) ?>.replace('%s', name))) {
+                        input.value = '';
+                        return;
+                    }
+                    overwrite.value = '1';
+                }
                 if (file.type.indexOf('image/') === 0) {
                     objectUrl = URL.createObjectURL(file);
                     image.src = objectUrl;
@@ -880,10 +911,12 @@ function fileupload()
         return $msg . '<p><span class="warning">' . lang('files_filetype_notok') . '</span></p>';
     }
 
-    $rs = evo()->move_uploaded_file(
-        $userfile['tmp_name'],
-        postv('path') . '/' . $userfile['name']
-    );
+    $target = postv('path') . '/' . $userfile['name'];
+    if (is_dir($target) || (file_exists($target) && postv('overwrite') !== '1')) {
+        return $msg . '<p><span class="warning">' . sprintf(lang('files_upload_exists'), hsc($userfile['name'])) . '</span></p>';
+    }
+
+    $rs = evo()->move_uploaded_file($userfile['tmp_name'], $target);
     if (!$rs) {
         return $msg . '<p><span class="warning">' . lang('files_upload_copyfailed') . '</span> ' . lang('files_upload_permissions_error') . '</p>';
     }
