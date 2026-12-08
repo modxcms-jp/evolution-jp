@@ -18,6 +18,7 @@
 | セクションの箱（`.sectionHeader`・`.sectionBody`） | 共通の CSS | `manager/media/style/common/sections.css` | `theme-variables.md`（セクション） |
 | 操作ボタンの帯（`#actions`・`.actionButtons`） | 共通の CSS | `manager/media/style/common/action-buttons.css` | `theme-variables.md`（操作ボタンの帯） |
 | ボタン（`.button`）・入力欄 | 共通の CSS | `manager/media/style/common/forms.css` | `theme-variables.md`（フォーム部品） |
+| ボタンをリンクの見た目にする（押すと何かを開く。画面の移動は `a` のまま） | 共通の CSS（`.evo-link-button`）。使っている画面は、要素の編集画面の「設定」タブの「manifest.json の場所」（`EvoElementPropertiesForm::metaRows()`） | `manager/media/style/common/forms.css` | `element-manifest.md`（管理画面） |
 | 編集画面の行（見出しと値） | `EvoFieldRow` | `manager/includes/field_row.class.inc.php`・`manager/media/style/common/field_row.tpl` | `manager-form-row.md` |
 | 右クリック・行の操作のメニュー | `ContextMenu`（PHP。`addItem()` で項目を足す）・`EvoContextMenu`（JS。表示と非表示） | `manager/includes/controls/contextmenu.php`・`manager/media/script/context-menu.js`・`manager/media/style/common/context-menu.css` | `theme-variables.md`（右クリックメニュー） |
 | リソースの右クリックメニューの項目（ツリーと子リソースの一覧が同じ表から描く。権限・状態での出し分け） | `DocumentMenu`（PHP。項目の定義の表）・`EvoDocumentActions.applyMenuState()`（JS。状態での出し分け） | `manager/includes/controls/document_menu.class.php`・`manager/media/script/document-actions.js` | `manager-shell.md`（リソースの右クリックメニュー） |
