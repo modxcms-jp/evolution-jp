@@ -791,18 +791,20 @@ function fileupload()
     global $modx, $startpath;
     $msg = '';
 
-    if (filev('userfile.tmp_name')) {
-        $userfile['tmp_name'] = filev('userfile.tmp_name');
-        $userfile['error'] = filev('userfile.error');
-        $name = filev('userfile.name');
-        if (evo()->config('clean_uploaded_filename') == 1) {
-            $nameparts = explode('.', $name);
-            $nameparts = array_map([$modx, 'stripAlias'], $nameparts, ['file_manager']);
-            $name = implode('.', $nameparts);
-        }
-        $userfile['name'] = $name;
-        $userfile['type'] = filev('userfile.type');
+    if (!filev('userfile.tmp_name')) {
+        return upload_error_message((int) filev('userfile.error', UPLOAD_ERR_NO_FILE));
     }
+
+    $userfile['tmp_name'] = filev('userfile.tmp_name');
+    $userfile['error'] = (int) filev('userfile.error');
+    $name = filev('userfile.name');
+    if (evo()->config('clean_uploaded_filename') == 1) {
+        $nameparts = explode('.', $name);
+        $nameparts = array_map([$modx, 'stripAlias'], $nameparts, ['file_manager']);
+        $name = implode('.', $nameparts);
+    }
+    $userfile['name'] = $name;
+    $userfile['type'] = (string) filev('userfile.type');
 
     // this seems to be an upload action.
     $path = MODX_SITE_URL . substr($startpath, strlen(config('filemanager_path')));
@@ -822,28 +824,7 @@ function fileupload()
     $userfilename = $userfile['tmp_name'];
 
     if (!is_uploaded_file($userfilename)) {
-        $msg .= '<br /><span class="warning"><b>' . lang('files_upload_error') . ':</b>';
-        switch ($userfile['error']) {
-            case 0: //no error; possible file attack!
-                $msg .= lang('files_upload_error0');
-                break;
-            case 1: //uploaded file exceeds the upload_max_filesize directive in php.ini
-                $msg .= lang('files_upload_error1');
-                break;
-            case 2: //uploaded file exceeds the MAX_FILE_SIZE directive that was specified in the html form
-                $msg .= lang('files_upload_error2');
-                break;
-            case 3: //uploaded file was only partially uploaded
-                $msg .= lang('files_upload_error3');
-                break;
-            case 4: //no file was uploaded
-                $msg .= lang('files_upload_error4');
-                break;
-            default: //a default error, just in case!  :)
-                $msg .= lang('files_upload_error5');
-                break;
-        }
-        return $msg . '</span><br />';
+        return $msg . upload_error_message($userfile['error']);
     }
     // file is uploaded file, process it!
     if (!checkExtension($userfile['name'])) {
@@ -866,6 +847,32 @@ function fileupload()
     // Log the change
     logFileChange('upload', postv('path') . '/' . $userfile['name']);
     return $msg . '<p><span class="success">' . lang('files_upload_ok') . '</span></p>';
+}
+
+function upload_error_message($error)
+{
+    $msg = '<br /><span class="warning"><b>' . lang('files_upload_error') . ':</b>';
+    switch ($error) {
+        case UPLOAD_ERR_OK: //no error; possible file attack!
+            $msg .= lang('files_upload_error0');
+            break;
+        case UPLOAD_ERR_INI_SIZE:
+            $msg .= lang('files_upload_error1');
+            break;
+        case UPLOAD_ERR_FORM_SIZE:
+            $msg .= lang('files_upload_error2');
+            break;
+        case UPLOAD_ERR_PARTIAL:
+            $msg .= lang('files_upload_error3');
+            break;
+        case UPLOAD_ERR_NO_FILE:
+            $msg .= lang('files_upload_error4');
+            break;
+        default:
+            $msg .= lang('files_upload_error5');
+            break;
+    }
+    return $msg . '</span><br />';
 }
 
 function textsave()
