@@ -585,6 +585,21 @@ if (is_dir(MODX_BASE_PATH . 'assets/cache')) {
     }
 }
 
+// RevoStyle が今は同梱していない画像のフォルダ。上書きで更新したサイトに残っていると、
+// 管理画面がアイコンをすべてそこから読み、新しいアイコンがリンク切れになる
+$oldRevoStyleImages = MODX_BASE_PATH . 'manager/media/style/RevoStyle/images';
+if (is_dir($oldRevoStyleImages)) {
+    $imageFailures = [];
+    if (Filesystem::deleteTree($oldRevoStyleImages, $imageFailures)) {
+        log_install_event('Removed the old RevoStyle images directory');
+    } else {
+        log_install_event('Failed to remove the old RevoStyle images directory', [
+            'count' => count($imageFailures),
+            'paths' => array_slice(array_keys($imageFailures), 0, 20),
+        ]);
+    }
+}
+
 log_install_event('Installation processor finished');
 
 // 途中でエラーがあったときは、成功の案内を出さない（見出しは install.php が出し分ける）
