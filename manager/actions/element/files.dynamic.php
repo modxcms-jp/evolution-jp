@@ -370,16 +370,73 @@ if (is_writable($startpath)) {
         } ?>
 
         <div id="uploader" class="actionButtons" style="margin-top:10px;">
-            <input type="file" name="userfile" onchange="document.upload.submit();">
-            <a
-                class="default" href="#" onclick="document.upload.submit()"
-                style="display:inline;float:none;"><?=
-                                                    '<img src="' . $_style['icons_add'] . '" /> '
-                                                        . lang('files_uploadfile')
-                                                    ?></a>
-            <input type="submit" value="<?= lang('files_uploadfile') ?>" style="display:none;">
+            <input type="file" name="userfile" id="userfile">
+            <div id="upload-preview" hidden style="margin-top:10px;">
+                <img id="upload-preview-image" alt="" hidden style="display:block;max-height:150px;max-width:300px;margin-bottom:5px;border:1px solid #ccc;">
+                <p id="upload-preview-info" style="margin:0 0 8px;"></p>
+                <a
+                    class="default" href="#" id="upload-submit"
+                    style="display:inline;float:none;"><?=
+                                                        '<img src="' . $_style['icons_add'] . '" /> '
+                                                            . lang('files_uploadfile')
+                                                        ?></a>
+                <a href="#" id="upload-cancel" style="display:inline;float:none;"><?=
+                                                                                    '<img src="' . $_style['icons_cancel'] . '" /> '
+                                                                                        . lang('cancel')
+                                                                                    ?></a>
+            </div>
         </div>
     </form>
+    <script>
+        (function () {
+            var input = document.getElementById('userfile');
+            var preview = document.getElementById('upload-preview');
+            var image = document.getElementById('upload-preview-image');
+            var info = document.getElementById('upload-preview-info');
+            var objectUrl = null;
+
+            function formatSize(bytes) {
+                if (bytes < 1024) return bytes + ' B';
+                if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+                return (bytes / 1024 / 1024).toFixed(1) + ' MB';
+            }
+
+            function reset() {
+                if (objectUrl) {
+                    URL.revokeObjectURL(objectUrl);
+                    objectUrl = null;
+                }
+                image.hidden = true;
+                image.removeAttribute('src');
+                info.textContent = '';
+                preview.hidden = true;
+            }
+
+            input.addEventListener('change', function () {
+                reset();
+                var file = input.files[0];
+                if (!file) return;
+                if (file.type.indexOf('image/') === 0) {
+                    objectUrl = URL.createObjectURL(file);
+                    image.src = objectUrl;
+                    image.hidden = false;
+                }
+                info.textContent = file.name + '（' + <?= js_literal(lang('files_filesize')) ?> + ': ' + formatSize(file.size) + '）';
+                preview.hidden = false;
+            });
+
+            document.getElementById('upload-submit').addEventListener('click', function (e) {
+                e.preventDefault();
+                if (input.files.length) document.upload.submit();
+            });
+
+            document.getElementById('upload-cancel').addEventListener('click', function (e) {
+                e.preventDefault();
+                input.value = '';
+                reset();
+            });
+        })();
+    </script>
 <?php
 } else {
     echo "<p>" . lang('files_upload_inhibited_msg') . "</p>";
@@ -788,7 +845,7 @@ function rrmdir($dir)
 
 function fileupload()
 {
-    global $modx, $startpath;
+    global $startpath;
     $msg = '';
 
     if (!filev('userfile.tmp_name')) {
@@ -797,27 +854,19 @@ function fileupload()
 
     $userfile['tmp_name'] = filev('userfile.tmp_name');
     $userfile['error'] = (int) filev('userfile.error');
-    $name = filev('userfile.name');
-    if (evo()->config('clean_uploaded_filename') == 1) {
-        $nameparts = explode('.', $name);
-        $nameparts = array_map([$modx, 'stripAlias'], $nameparts, ['file_manager']);
-        $name = implode('.', $nameparts);
-    }
-    $userfile['name'] = $name;
+    // move_uploaded_file() が保存の直前に行う無害化と同じ名前を、表示・イベント・ログにも使う
+    $userfile['name'] = basename(evo()->sanitizeUploadedFilename((string) filev('userfile.name')));
     $userfile['type'] = (string) filev('userfile.type');
 
-    // this seems to be an upload action.
     $path = MODX_SITE_URL . substr($startpath, strlen(config('filemanager_path')));
     $path = rtrim($path, '/') . '/' . $userfile['name'];
-    $msg .= $path;
+    $msg .= hsc($path);
     if ($userfile['error'] == 0) {
-        $img = (strpos($userfile['type'], 'image') !== false) ? '<br /><img src="' . $path . '" height="75" />' : '';
         $msg .= sprintf(
-            '<p>%s%s, %s%s</p>',
+            '<p>%s%s, %s</p>',
             lang('files_file_type'),
-            $userfile['type'],
-            $modx->nicesize(filesize($userfile['tmp_name'])),
-            $img
+            hsc($userfile['type']),
+            evo()->nicesize(filesize($userfile['tmp_name']))
         );
     }
 
@@ -831,7 +880,7 @@ function fileupload()
         return $msg . '<p><span class="warning">' . lang('files_filetype_notok') . '</span></p>';
     }
 
-    $rs = $modx->move_uploaded_file(
+    $rs = evo()->move_uploaded_file(
         $userfile['tmp_name'],
         postv('path') . '/' . $userfile['name']
     );
