@@ -854,27 +854,19 @@ function fileupload()
 
     $userfile['tmp_name'] = filev('userfile.tmp_name');
     $userfile['error'] = (int) filev('userfile.error');
-    $name = filev('userfile.name');
-    if (evo()->config('clean_uploaded_filename') == 1) {
-        $nameparts = explode('.', $name);
-        $nameparts = array_map([$modx, 'stripAlias'], $nameparts, ['file_manager']);
-        $name = implode('.', $nameparts);
-    }
-    $userfile['name'] = $name;
+    // move_uploaded_file() が保存の直前に行う無害化と同じ名前を、表示・イベント・ログにも使う
+    $userfile['name'] = basename($modx->sanitizeUploadedFilename((string) filev('userfile.name')));
     $userfile['type'] = (string) filev('userfile.type');
 
-    // this seems to be an upload action.
     $path = MODX_SITE_URL . substr($startpath, strlen(config('filemanager_path')));
     $path = rtrim($path, '/') . '/' . $userfile['name'];
-    $msg .= $path;
+    $msg .= hsc($path);
     if ($userfile['error'] == 0) {
-        $img = (strpos($userfile['type'], 'image') !== false) ? '<br /><img src="' . $path . '" height="75" />' : '';
         $msg .= sprintf(
-            '<p>%s%s, %s%s</p>',
+            '<p>%s%s, %s</p>',
             lang('files_file_type'),
-            $userfile['type'],
-            $modx->nicesize(filesize($userfile['tmp_name'])),
-            $img
+            hsc($userfile['type']),
+            $modx->nicesize(filesize($userfile['tmp_name']))
         );
     }
 
