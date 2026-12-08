@@ -401,7 +401,19 @@ if (is_writable($startpath)) {
                                     })),
                                     JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE
                                 ) ?>;
+            // 大文字・小文字を区別しないファイルシステムでは、Photo.jpg と photo.jpg を同じファイルとして扱う
+            var caseInsensitive = <?= in_array(PHP_OS_FAMILY, ['Windows', 'Darwin'], true) ? 'true' : 'false' ?>;
             var objectUrl = null;
+
+            function findExisting(name) {
+                for (var i = 0; i < existingFiles.length; i++) {
+                    var existing = existingFiles[i];
+                    if (existing === name || (caseInsensitive && existing.toLowerCase() === name.toLowerCase())) {
+                        return existing;
+                    }
+                }
+                return null;
+            }
 
             // 保存するときの名前。DocumentParser::sanitizeUploadedFilename() と同じく、拡張子より前の
             // 英数字・. _ - 以外を 1 バイトずつ _ にする（名前を変換する設定は反映できないので、そのときはサーバーで止める）
@@ -440,8 +452,9 @@ if (is_writable($startpath)) {
                 var file = input.files[0];
                 if (!file) return;
                 var name = savedName(file.name);
-                if (name !== null && existingFiles.indexOf(name) !== -1) {
-                    if (!confirm(<?= js_literal(lang('files_upload_overwrite_confirm')) ?>.replace('%s', name))) {
+                var existing = name === null ? null : findExisting(name);
+                if (existing !== null) {
+                    if (!confirm(<?= js_literal(lang('files_upload_overwrite_confirm')) ?>.replace('%s', existing))) {
                         input.value = '';
                         return;
                     }
