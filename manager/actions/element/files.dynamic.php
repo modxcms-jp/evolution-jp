@@ -370,16 +370,73 @@ if (is_writable($startpath)) {
         } ?>
 
         <div id="uploader" class="actionButtons" style="margin-top:10px;">
-            <input type="file" name="userfile" onchange="document.upload.submit();">
-            <a
-                class="default" href="#" onclick="document.upload.submit()"
-                style="display:inline;float:none;"><?=
-                                                    '<img src="' . $_style['icons_add'] . '" /> '
-                                                        . lang('files_uploadfile')
-                                                    ?></a>
-            <input type="submit" value="<?= lang('files_uploadfile') ?>" style="display:none;">
+            <input type="file" name="userfile" id="userfile">
+            <div id="upload-preview" hidden style="margin-top:10px;">
+                <img id="upload-preview-image" alt="" hidden style="display:block;max-height:150px;max-width:300px;margin-bottom:5px;border:1px solid #ccc;">
+                <p id="upload-preview-info" style="margin:0 0 8px;"></p>
+                <a
+                    class="default" href="#" id="upload-submit"
+                    style="display:inline;float:none;"><?=
+                                                        '<img src="' . $_style['icons_add'] . '" /> '
+                                                            . lang('files_uploadfile')
+                                                        ?></a>
+                <a href="#" id="upload-cancel" style="display:inline;float:none;"><?=
+                                                                                    '<img src="' . $_style['icons_cancel'] . '" /> '
+                                                                                        . lang('cancel')
+                                                                                    ?></a>
+            </div>
         </div>
     </form>
+    <script>
+        (function () {
+            var input = document.getElementById('userfile');
+            var preview = document.getElementById('upload-preview');
+            var image = document.getElementById('upload-preview-image');
+            var info = document.getElementById('upload-preview-info');
+            var objectUrl = null;
+
+            function formatSize(bytes) {
+                if (bytes < 1024) return bytes + ' B';
+                if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+                return (bytes / 1024 / 1024).toFixed(1) + ' MB';
+            }
+
+            function reset() {
+                if (objectUrl) {
+                    URL.revokeObjectURL(objectUrl);
+                    objectUrl = null;
+                }
+                image.hidden = true;
+                image.removeAttribute('src');
+                info.textContent = '';
+                preview.hidden = true;
+            }
+
+            input.addEventListener('change', function () {
+                reset();
+                var file = input.files[0];
+                if (!file) return;
+                if (file.type.indexOf('image/') === 0) {
+                    objectUrl = URL.createObjectURL(file);
+                    image.src = objectUrl;
+                    image.hidden = false;
+                }
+                info.textContent = file.name + '（' + <?= js_literal(lang('files_filesize')) ?> + ': ' + formatSize(file.size) + '）';
+                preview.hidden = false;
+            });
+
+            document.getElementById('upload-submit').addEventListener('click', function (e) {
+                e.preventDefault();
+                if (input.files.length) document.upload.submit();
+            });
+
+            document.getElementById('upload-cancel').addEventListener('click', function (e) {
+                e.preventDefault();
+                input.value = '';
+                reset();
+            });
+        })();
+    </script>
 <?php
 } else {
     echo "<p>" . lang('files_upload_inhibited_msg') . "</p>";
