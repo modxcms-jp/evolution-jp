@@ -103,6 +103,9 @@ M4a の実装（2026-12-07〜08）で分かったこと:
 46. lint の自己確認は `valuesFromForm()` だけを見ていて、HTML を出して送り返す往復の不具合（既定値の無い list で選択肢に無い今の値が消える）をすり抜けた。往復の確認を足した。
 47. 画面の中に置く知らせの共通の部品は無い（`manager-notice.md` はトーストとダイアログだけ）。M4a は既存の `.warning` の段落を使った。
 48. `EvoElementManifest`・`EvoJsonSchemaLite` の例外の文は日本語の直書きで、英語の画面にも日本語で出る（M1 からの作り）。
+49. Ditto の引数を宣言した試作（49 件）で、既定値を書かない形にすると、説明に毎回「未設定のときは〜」が要り、不自然になった。固定の既定値は `default`、ページや言語で変わるものは `placeholder` に分けると、説明は何に効くかだけで済む。Ditto は `isset()` で分岐する引数（sortBy・sortDir・randomize・id など）があり、そこには既定値を書けない。
+50. 要素の編集画面は `form#mutate` なので、各テーマの `form#mutate input`（300px、層の外）が共通の `.settings td input[type=text]`（250px）に勝つ。プロパティの文字の欄はグローバル設定より 50px 広い（#2150）。
+51. 旧形式のプロパティにも manifest.json にも、もともと多言語の文言は無い（ラベルは書いた言語のまま出る）。
 
 ## Decision Log
 
@@ -230,6 +233,20 @@ M4a の実装（2026-12-07〜08）で分かったこと:
   - 使わなくなった言語キー `snippet_properties`・`plugin_config`・`module_config` は消す（リポジトリ全体で未使用を確かめた）。言語ファイルは日本語と英語の 2 つだけ。
   - M4b に渡すこと: 生成で、定義の無い設定値は `properties` に入れず `values` に残す（計画の M4 の節の「values だけ → string とみなす」は採らない）。名前の形に合わない `definitions` の扱い。生成ボタンの近くに `definitions` の状態の説明を置く。DocBlock の貼り付けの定義と `prop_value` の合流の順、`@version` の扱い。`manifest_error` の生成ボタンは壊れたファイルを上書きしない。
   - Concrete Steps と Validation の M4 の手順（「既定値を使う」を外す、など）は、M4b のときに今の UI に合わせて書き直す。
+- 2026-12-08〜09 / 本人 / 決定（M4a の 2 回目の目視。Ditto の引数の試作を見て）:
+  - 引数の多いスニペットは、manifest.json に引数を宣言して全部を行として並べる。同梱のスニペットへの宣言は #2138（日本語の文字列で先に行う）。
+  - 固定の既定値は `default` に書いて欄に出す。ページや言語で変わる引数は `default` を書かず、表示だけの `placeholder`（例: 今のリソース）で示す。説明は何に効くかだけにし、「未設定のときは〜」は書かない。
+  - プロパティのタブはグローバル設定と同じ見せ方にする: `table.settings`、`group` ごとの見出し（`h3.settings-section`）、選択肢が 3 つ以下の list はラジオ。
+  - 「設定」タブの manifest.json の場所を押すと、中身をダイアログで見せる。
+  - 文言の多言語化は新しい機能として #2143 で扱う（言語のキーは言語ファイルの名前の検討 #2144 と合わせる）。#2138 はその前に行う。
+- 2026-12-09 / Claude / M4a の 2 回目の目視のあとに決めたこと:
+  - `placeholder`: 1〜200 字。`string`・`textarea`・`integer` だけ。`list`・`list-multi` と、`default` との同時の指定は誤り（判定は `EvoElementManifest::allowsPlaceholder()` の 1 か所）。実行時は渡さない。無ければ「未設定」。
+  - `group`: 1〜100 字、型を問わない。並び順のまま変わったところで見出しと表を分ける。`group` の無い行は先頭にまとめる。実行時は見ない。
+  - DB の `definitions` も `placeholder`・`group` を同じ形で通す。不正な組み合わせは誤りにせず読むときに外す（DB の定義は `propertyErrors()` を通さない既存の作り）。
+  - ラジオ: `RADIO_MAX_OPTIONS`（3。「未設定」と「選択肢にありません」は数えない）、判定は `usesRadio()`。既定値が無ければ先頭に「未設定」。空文字の選択肢は「空」と出す。
+  - `list-multi` の `options` の空文字は誤り（送信の「何も選ばない」の空の項目と区別できない。Codex の指摘）。`list` の空文字は置ける。
+  - manifest.json の中身: 画面を出すときに `EvoElementManifest::source()` を `<template>` に `hsc()` で埋め込み、`element-manifest-view.js`（`EvoElementManifestView`）が `textContent` で `<pre>` に移して `EvoDialog` で見せる。要素の 6 画面すべて。`EvoDialog` に `options.node`・`options.wide` を足した。ボタンをリンクの見た目にする共通の部品 `.evo-link-button` を新設した。
+  - 入力欄の幅はテーマの `form#mutate input` が決めていて、グローバル設定より 50px 広い。テーマの規則を寄せるのは #2150 に分けた。
 
 計画の分け方（提案）: 1 つの ExecPlan で、1 マイルストーン = 1 PR にする（5 本）。M1 → M2 → M3 の順に積み、M4 と M5 は M3 のあとならどちらが先でもよい（並べて進めてもよい）。M4 が大きくなりそうなら、M4a（プロパティの表示・編集・保存・版の表示）と M4b（生成・警告・貼り付け）に分ける。どれも 1.4 のリリースの前にそろえる（途中の main は、各 PR が単独で壊れない形にする。M3 の「管理画面の一時の扱い」を参照）。
 
@@ -490,7 +507,7 @@ Issue の完了条件との対応: 仕様・スキーマ・共通の読み込み
 - M2: ブランチ `refactor/2075-m2-element-manifest`（2026-12-07、M1 のマージ後の origin/main から。Issue に紐づけない。PR の本文は `Refs #2075`）。PR #2122（マージ済み）
 - M3: ブランチ `refactor/2075-m3-element-manifest`（2026-12-07、M2 のマージ後の origin/main から。Issue に紐づけない。PR の本文は `Refs #2075`）。PR #2131（マージ済み）
 - M4a: ブランチ `refactor/2075-m4-element-manifest`（2026-12-07、M3 のマージ後の origin/main から。Issue に紐づけない。PR の本文は `Refs #2075`）。PR #2139
-- 関係する Issue: #2138（同梱のスニペットの引数を `properties` に既定値なしで宣言する。M4a のあと）
+- 関係する Issue: #2138（同梱のスニペットの引数を `properties` に宣言する。M4a のあと）、#2143（manifest.json の文言を言語ごとに書く）、#2144（言語ファイルの名前を言語のコードにするかの検討）、#2150（要素の編集画面の入力欄の幅をテーマの規則から共通の規則へ）
 - 関係する Issue・PR: #586（要素の正本をファイルへ。この計画は規約とメタ情報の先行）、#485（CLI のインストーラー。M5 の `EvoElementInstaller` を呼ぶ側）、#668（system:upgrade。同じく呼ぶ側）、#1881（スニペットの引数の宣言。manifest.json の `properties` の上に作る）、#2065（同梱の要素の同期のコマンド。対応しないで閉じた）、#1743・PR #2116（`locked` 列の削除。先に取り込む）、#1357（ManagerAPI の権限の表。M4 の入口の権限の表への追加はこの取り込みのあと）
 - 別の Issue の候補（この計画では直さない）: documentTags の紐付け先 `xRay` が無い（Surprises の 16）、モジュールの設定の共有が働いていない（Surprises の 18）、同名の有効なプラグインが 2 行あるときに経路で動きが違う（Surprises の 7）
 - 想定のコミットの分け方は Concrete Steps の各マイルストーンの「コミットの案」。PR は 1 マイルストーンにつき 1 本
