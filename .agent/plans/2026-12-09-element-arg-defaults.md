@@ -27,7 +27,7 @@
 
 - [x] (2026-12-09) ExecPlan を作る（このファイル）
 - [x] (2026-12-10) M1: 本体と規約（`callParams`、読めない要素を実行しない、複製の行を結びつけるマイグレーション、規約の文書）
-- [ ] M2: Wayfinder
+- [x] (2026-12-10) M2: Wayfinder
 - [ ] M3: Ditto
 - [ ] M4: eForm・TopicPath・WebLogin
 - [ ] M5: QuickManager+・ManagerManager（最後の PR で `Closes #2151`）
@@ -55,6 +55,8 @@
 17. （M1）15 の続き。1.3.0J と 1.3.1J の `*.install_base.tpl` の違いは eForm・TopicPath のコメントだけで、1.3.0J の複製も今の比べ方で結びつく。1.2.6J とは、Ditto・Wayfinder・TopicPath・DocManager はコメントだけの違いだが、eForm・WebLogin・QM・ManagerManager は本体のコードが違う（eForm は本体で `eform.inc.php` を直接読む、QM は `$qm->jqpath` を書く など）。過去の本体を比べる先に足すと、指紋が PHP の版で変わるトークンの番号を含むので、本体の文字列を持って実行時に指紋にする必要がある。足さず、結びつけの対象を「1.3.0J 以降の同梱のコードと同じ複製」とした（D19）。
 18. （M1）読めない要素の `Props` を `null` にすると、`_getSnippetObject()`・`getPluginProperties()`・`runSnippet()` の `isset()`・`??` は「無い」と読み違える。`array_key_exists()` に直した。
 19. （M1）規約の文書のうち、M2 以降で入る動き（プリセット・入口の守り・`default.config.php` を読まない）を M1 で書くと、M1 だけの main で事実と違う。M1 から外し、外した文を Artifacts and Notes に控えた（D20）。
+20. （M2）`[+delim+]`・`[+home+]` の置き換えを `checkTemplates()` のあとに置くと、`home`・`delim` が TV の候補に入り、breadcrumb で `getTVList()` の SELECT が増える。テンプレートを読んだ直後（`findTemplateVars()` の前）で置き換える形にした。区切りは、テンプレートに `[+delim+]` か `[+home+]` があるときだけ 1 回読む（普通のメニューで `OnCallChunk` を増やさない）。
+21. （M2）`[+delim+]`・`[+home+]` が breadcrumb 以外でも置き換わる（D7）のは、既存のサイトの出力が警告なしで変わる互換の変更。`deprecations.md` に独立した項で書いた（互換の変更 13 の隣）。
 
 ## Decision Log
 
@@ -540,6 +542,7 @@ Issue の「整理すること」との対応: 1（`default.config.php` の廃�
 - 想定のコミットの分け方は Concrete Steps の各マイルストーンの「コミットの案」
 - 終わり方: M5 の PR がマージされて #2151 が閉じたら、「ExecPlan の実装と検証が完了した」ことを先に告げ、本人の確認を取ってから `.agent/PLANS.md` の「完了処理プロトコル」（アーカイブへ移す・日付を完了日にする・スキル成長ループ）に進む
 - M1 の PR: #2156（`refactor/2151-m1-element-arg-defaults`）
+- M2 の PR: （作成後に記録）。M2 で戻した文書は Wayfinder に限って書いた（「今は Wayfinder」「Wayfinder では」）。M3 で Ditto が入ったら、一般の書き方に戻す: `element-manifest.md` の「### プリセット」の「今は Wayfinder が持つ」・「Wayfinder では、」（エラー・`&config=default`・`@CHUNK`）・「Wayfinder は」（`default.config.php`）・入口の守りの「今は Wayfinder の処理のファイル」、外した「値は、配列・関数の名前・クロージャも書ける」、`migrations.md` の「結びつかない Wayfinder の複製」
 - M2・M3 で戻す文書（D20。M1 の自己レビューで外したもの。そのまま戻さず、その段階の実装に合わせて直す）:
   - `element-manifest.md` の「引数の既定値の置き場所」の冒頭: 「同梱のスニペットが `&config=名前` で読むプリセット（引数のまとまり）は、サイトの既定値と呼び出しの引数のあいだに入る。重なり方は 配布の既定値 < サイトの既定値 < プリセット < 呼び出しの引数」。`callParams` の説明の「（既定値・サイトの設定値・プリセットを含まない）」の「プリセット」（`system.event.class.inc.php` の `$callParams` の docblock も）
   - `element-manifest.md` の「### プリセット」: `&config=名前` で引数のまとまりを読む。形は値の配列を返す PHP（`return ['hideSubMenus' => 1, 'level' => 2];`）、JSON は使わない、manifest.json にプリセットの宣言は足さない。置き場所は同梱が `assets/snippets/<名前>/configs/<名前>.config.php`、サイトが作るものは `@FILE サイトのルートからのパス`（`.php` だけ、スニペットのディレクトリの外）。関数の中で読むので `$modx` やスニペットの変数は見えない（`evo()` を使う）。配列でない値を返す・見つからないプリセットはエラー（type 3）をログに残し、出力を返さない。`configs/default.config.php` は読まず、残っていればログで知らせる（サイトの既定値はプロパティタブへ）
