@@ -49,7 +49,7 @@ class DocumentParser
     public $queryTime;
     public $currentSnippet;
     public $currentSnippetCode;
-    /** manifest.json を読めずに動かさなかった要素（refuseUnreadableElement() が 1 回の要求で 1 件だけ記録するための控え） */
+    /** 動かさなかった要素（キーは種類と名前。値は満たさなかったバージョンの要件で、読めないときは空の配列。refuseUnreadableElement() が 1 回の要求で 1 件だけ記録するための控え） */
     private $refusedElements = [];
     public $aliases;
     public $entrypage;
@@ -5922,18 +5922,33 @@ class DocumentParser
     }
 
     /**
-     * manifest.json を読めない要素（キャッシュの Props が null）を動かさないときの記録。
-     * 種類と名前の組ごとに、1 回の要求で 1 件だけエラー（type 3）を残す。読めない理由は管理画面（要素の編集画面のプロパティタブ）が出す
+     * 動かさない要素（キャッシュの Props が null）の記録。manifest.json を読めない要素と、manifest.json の requires
+     * （本体・PHP のバージョン）を満たさない要素。種類と名前の組ごとに、1 回の要求で 1 件だけエラー（type 3）を残す。
+     * 文は理由で分ける（満たさないときは、要るバージョンと今のバージョンを書く）。理由は DB の行から調べ直す（動かさない要素だけの経路）。
+     * 読めない理由と満たさない理由は、管理画面（要素の編集画面）が出す
      *
      * @param string $type 要素の種類（EvoElementTypes のキー）
+     * @return array 満たさないバージョンの要件（EvoElementProperties::unmetRequirements() の形）。読めないときは空の配列
      */
-    public function refuseUnreadableElement(string $type, string $name): void
+    public function refuseUnreadableElement(string $type, string $name): array
     {
         $key = $type . "\0" . $name;
         if (isset($this->refusedElements[$key])) {
-            return;
+            return $this->refusedElements[$key];
         }
-        $this->refusedElements[$key] = true;
+        $unmet = $this->refusedElements[$key] = $this->unmetRequirementsOf($type, $name);
+        if ($unmet) {
+            $described = EvoElementProperties::describeUnmet($unmet);
+            evo()->logEvent(
+                0,
+                3,
+                'manifest.json の requires を満たさないため、要素を実行しませんでした。要るバージョン: '
+                . $described['required'] . '（今のバージョン: ' . $described['current'] . '）',
+                'Element manifest',
+                ['type' => $type, 'name' => $name, 'required' => $described['required'], 'current' => $described['current']]
+            );
+            return $unmet;
+        }
         evo()->logEvent(
             0,
             3,
@@ -5941,6 +5956,26 @@ class DocumentParser
             'Element manifest',
             ['type' => $type, 'name' => $name]
         );
+        return $unmet;
+    }
+
+    /** 動かさない要素が、manifest.json の requires を満たさないためか調べる（満たさないバージョンの要件。それ以外は空の配列） */
+    private function unmetRequirementsOf(string $type, string $name): array
+    {
+        require_once MODX_CORE_PATH . 'element_properties.class.inc.php';
+        $definition = EvoElementTypes::get($type);
+        if (!$definition) {
+            return [];
+        }
+        $row = db()->getRow(db()->select(
+            'properties,manifest_path',
+            "[+prefix+]{$definition['table']}",
+            where('name', '=', db()->escape($name))
+        ));
+        if (!$row) {
+            return [];
+        }
+        return EvoElementProperties::inspect($row)['unmet'];
     }
 
     /**

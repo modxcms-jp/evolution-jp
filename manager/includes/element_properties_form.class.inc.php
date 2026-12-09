@@ -200,6 +200,29 @@ final class EvoElementPropertiesForm
         return $version;
     }
 
+    /**
+     * 要素の一覧に添える、「このバージョンでは動かない」の知らせ（manifest.json の requires を満たさないときだけ。それ以外は空文字）。
+     * 先頭に空白を付けて返す。$row は manifest_path を持つ DB の行
+     */
+    public static function unsupportedBadge(array $row): string
+    {
+        if ((string) ($row['manifest_path'] ?? '') === '') {
+            return '';
+        }
+        $info = EvoElementProperties::inspect(['manifest_path' => $row['manifest_path']]);
+        if (!$info['unmet']) {
+            return '';
+        }
+        return ' <span class="warning" title="' . hsc(self::unmetMessage($info['unmet'])) . '">' . hsc(lang('element_requires_unmet_short')) . '</span>';
+    }
+
+    /** requires を満たさないことの文（画面の 3 か所が同じ文を使う） */
+    private static function unmetMessage(array $unmet): string
+    {
+        $described = EvoElementProperties::describeUnmet($unmet);
+        return sprintf(lang('element_requires_unmet'), $described['required'], $described['current']);
+    }
+
     /** 識別子・バージョン・パスを、読むだけの行で出す。manifest.json と結びついていなくても、バージョンかパスがあれば出す */
     private static function metaRows(array $info, string $version): string
     {
@@ -216,6 +239,13 @@ final class EvoElementPropertiesForm
                 'field' => 'manifest-version',
                 'label' => hsc(lang('element_manifest_version')),
                 'body' => hsc($version),
+            ]);
+        }
+        if ($info['unmet']) {
+            $html .= EvoFieldRow::render([
+                'field' => 'manifest-requires',
+                'label' => hsc(lang('element_requires')),
+                'body' => '<span class="warning">' . hsc(self::unmetMessage($info['unmet'])) . '</span>',
             ]);
         }
         if ($info['path'] !== '') {
@@ -236,11 +266,14 @@ final class EvoElementPropertiesForm
     }
 
     /**
-     * 状態の知らせを、タブの先頭に出す。manifest.json を読めないとき（manifest_error）だけ。
+     * 状態の知らせを、タブの先頭に出す。manifest.json を読めないとき（manifest_error）と、requires を満たさないとき。
      * 表の外の段落で、バージョンの行の説明に見えないようにする
      */
     private static function notice(array $info): string
     {
+        if ($info['unmet']) {
+            return '<p class="warning" role="status">' . hsc(self::unmetMessage($info['unmet'])) . '</p>';
+        }
         if ($info['state'] !== 'manifest_error') {
             return '';
         }

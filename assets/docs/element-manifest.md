@@ -60,11 +60,13 @@
 | `upgrade` | 任意 | アップデートで入れ直すか。省くと種類ごとの既定（下の「`upgrade`」） |
 | `license`・`authors`・`homepage` | 任意 | 配布の情報。`authors` は `name`（必須）と `homepage` の配列。`homepage` は `http://` か `https://` の URL |
 | `properties` | 任意 | プロパティの定義（スニペット・プラグイン・モジュール）。下の「プロパティ」 |
+| `requires` | 任意 | 動くのに要る本体（`evo`）と PHP（`php`）のバージョン（スニペット・プラグイン・モジュール）。下の「動くのに要るバージョン」 |
 
 種類ごとに書けるキー（`EvoElementTypes::manifest($type)['keys']`。それ以外の種類で書くとエラー）:
 
-- プラグイン: `events`（イベント名の配列。`On` で始まる）・`legacyNames`（置き換える旧い名前の配列）
-- モジュール: `guid`・`sharedParams`（設定の共有）
+- スニペット: `properties`・`requires`
+- プラグイン: `properties`・`requires`・`events`（イベント名の配列。`On` で始まる）・`legacyNames`（置き換える旧い名前の配列）
+- モジュール: `properties`・`requires`・`guid`・`sharedParams`（設定の共有）
 - TV: `caption`・`inputType`・`inputOptions`・`default`・`outputWidget`・`outputWidgetParams`・`templateAssignments`（テンプレート名の配列）
 
 ロック（`locked`）の項目は無い。ロック自体が廃止された（#1743）。
@@ -111,7 +113,7 @@
 | --- | --- |
 | `decode($stored)` / `encode($values, $definitions)` | 列の文字列と配列の変換。`decode` は旧形式の文字列も読む |
 | `effective($definitions, $values)` | 既定値と設定値を合わせた、実行時に渡す文字列の配列 |
-| `runtimeValues($row)` | DB の行（`properties`・`manifest_path`）から実行時の値を作る。manifest.json は 1 回の処理で 1 度だけ読む。読めなければ `null` を返す（その要素は動かさない。「読めない manifest.json」）。ログは呼び出し側が残す |
+| `runtimeValues($row)` | DB の行（`properties`・`manifest_path`）から実行時の値を作る。manifest.json は 1 回の処理で 1 度だけ読む。読めないとき、`requires` を満たさないときは `null` を返す（その要素は動かさない。「読めない manifest.json」「動くのに要るバージョン」）。ログは呼び出し側が残す |
 | `inspect($row)` | 管理画面のために、行の状態（`none`・`manifest`・`manifest_error`・`definitions`）と定義・設定値・定義の無い設定値（`unknown`）・読めない理由を返す。ログは残さない |
 | `valuesFromForm(...)` | 管理画面のフォームから設定値を作る。定義の無い今の設定値と足す組は、この中で「既定値の無い textarea の定義」に足す。合わない値は `errors` の `code`（`not_integer`・`not_option`・`not_text`・`bad_name`・`duplicate`・`empty_name`）で返す |
 | `sameValue($type, $a, $b)` | 2 つの値が同じか。保存と、表の「既定値と違う行」の出し分けの、比べ方の正本 |
@@ -158,6 +160,24 @@
 - 例外: 修飾子として呼ぶ経路（`manager/includes/extenders/ex_modifiers.php` の `getValueFromPHP()`）は `Props` を見ないので、読めない要素も動く
 - 既定値の無いまま動かすと、引数の抜けで誤った出力になるため。キャッシュの `名前Props` には `null` が入り、実行側は `array_key_exists()` で見る（`cache-mechanism.md`）
 
+### 動くのに要るバージョン
+
+`requires` に、要素が動く本体と PHP のバージョンを書く。キーは `evo` と `php` の 2 つで、どちらも省ける。
+
+    "requires": {"evo": ">=1.4.0 <2.0.0", "php": ">=8.0"}
+
+- 値は、比べる式（`>=`・`>`・`<=`・`<`・`=`・`!=`）とバージョンの組を、半角空白 1 つで区切って並べる。すべて満たすときに満たすとみなす。組の中に空白は置かない（`>= 1.4.0` は誤り）。バージョンは数字を `.` でつなげた 1〜3 桁で、足りない桁は 0 とみなす（`8.0` は `8.0.0`）
+- `^`・`~`・`||` は使えない（誤り。`element-manifest-lint` が見つける）。キーが `evo`・`php` 以外、式やバージョンの書き方の誤りも同じ
+- 本体のバージョンは、末尾の `J`（1.3 系の `1.3.2J`）の有無のどちらでも比べられる。`1.3.2J` は `1.3.2` として比べる。`J` を外す所は `EvoVersionRequirement::withoutJ()`（`manager/includes/version_requirement.class.inc.php`）の 1 か所で、比べるのは `EvoVersionRequirement::satisfies($version, $requirement)`。`.github/scripts/element-version-lint.php` もこのファイルを読み込んで使う（`release-process.md` の「末尾の J」）
+- 数字のあとの文字（`1.4.0rc2` の `rc2`・`8.4.1-1ubuntu`）は比べない。`1.4.0rc2` は `1.4.0` として比べる
+- 同梱の要素には書かない（本体と一緒に配るため）。書くのは、外から入れる要素や、manifest.json を本体と別に配る要素
+- `chunk`・`template`・`tmplvar` には書けない（実行する本体がないため）
+
+満たさない要素は動かさない。扱いは、読めない manifest.json（上の「読めない manifest.json」）と同じで、スニペットは空を返し、プラグインは飛ばし、モジュールは画面の本文の欄にエラーの文を出す。確かめるのはキャッシュを作るとき（`EvoElementProperties::runtimeValues()` が `null` を返す所）で、要求ごとに確かめる処理は無い。このため、PHP のバージョンを上げたあとは、サイトのキャッシュを消すまで反映されない（本体のバージョンが変わるアップデートはキャッシュを消す）。
+
+- ログは、読めない場合と同じ 1 回の要求につき要素ごとに 1 件のエラー（type 3、タイトル `Element manifest`）で、文を分ける。コンテキストは `type`・`name` に、`required`（例: `evo >=9.0.0`）と `current`（例: `evo 1.3.2J`）を足す。組み立ては `DocumentParser::refuseUnreadableElement()` の 1 か所で、戻り値が満たさなかった要件の配列（読めないときは空）
+- 満たしているかは `EvoElementProperties::unmetRequirements($manifest)`（満たさない要件の配列。空なら満たす）で、`inspect()` の戻り値の `unmet` も同じもの。画面の文は `describeUnmet()` が作る
+
 ## 管理画面
 
 スニペット・プラグイン・モジュールの編集画面は、専用の「プロパティ」タブを持つ。タブは PHP が組む（`EvoElementPropertiesForm::tab()`。行は `EvoFieldRow`。行の `data-field` は `prop-<名前>`）。カテゴリー・説明・PHP エラーの検出レベルなどの既存の欄は、もう 1 つのタブ（「設定」。モジュールは今の「設定」、スニペットとプラグインは名前を変えた）に残る。定義は manifest.json、manifest.json が無い要素は DB の `definitions`。
@@ -195,7 +215,9 @@
 | `manifest_error` | `manifest_path` があるが、ファイルが無い・読めない・空・JSON として壊れている・スキーマに合わない | 警告（場所と理由、設定値は保存しても消えないこと）。設定値を名前と値で出す | 変えない |
 | `definitions` | `manifest_path` が空で、DB の `definitions`（または旧形式）がある | 知らせは出さない（利用者にできることが無いため。M4b で生成ボタンを足すときに、近くに説明を置く）。`definitions` からの表（各行に「消す」）と追加のパラメーター | 設定値と `definitions` を書く（旧形式は JSON になる。「消す」の行は定義ごと除く） |
 
-知らせは、manifest.json を読めない（`manifest_error`）ときだけで、タブの先頭に `role="status"` の段落で出す（画面の中の知らせの共通の部品は無いので、`.warning` の段落）。
+`requires` を満たさないとき（`inspect()` の `unmet` が空でない）は、「設定」タブの識別子・バージョンの下に「動作の要件」の行（`data-field` は `manifest-requires`）を、「プロパティ」タブの先頭に同じ文の知らせを出す（どちらも `.warning`）。要素の一覧（要素の管理のスニペット・プラグイン、モジュールの管理）は、説明のあとに「このバージョンでは動きません」を出す（`EvoElementPropertiesForm::unsupportedBadge()`。文字を指すと要るバージョンと今のバージョンが出る）。プロパティの表の編集と保存は、満たしていても満たさなくても変わらない。
+
+manifest.json を読めない（`manifest_error`）ことの知らせは、タブの先頭に `role="status"` の段落で出す（画面の中の知らせの共通の部品は無いので、`.warning` の段落）。
 
 チャンク・テンプレート・TV の編集画面も、`manifest_path` か `version` があるとき、同じ行を今の場所に出す（`EvoElementPropertiesForm::render()`）。manifest.json の生成ボタンは次の段階で足す。
 

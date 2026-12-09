@@ -67,9 +67,15 @@ $parameter = EvoElementProperties::runtimeValues($content);
 sessionv('*itemname', $content['name']);
 
 if ($parameter === null) {
-    // manifest.json を読めないモジュールは実行しない（読めない理由はモジュールの編集画面のプロパティタブが出す）
-    evo()->refuseUnreadableElement('module', $content['name']);
-    $output = '<p class="fail">' . hsc(lang('element_manifest_module_not_run')) . '</p>';
+    // manifest.json を読めないモジュール、requires を満たさないモジュールは実行しない（理由はモジュールの編集画面が出す）
+    $unmet = evo()->refuseUnreadableElement('module', $content['name']);
+    if ($unmet) {
+        $described = EvoElementProperties::describeUnmet($unmet);
+        $message = sprintf(lang('element_requires_module_not_run'), $described['required'], $described['current']);
+    } else {
+        $message = lang('element_manifest_module_not_run');
+    }
+    $output = '<p class="fail">' . hsc($message) . '</p>';
 } else {
     $output = evalModule($content["modulecode"], $parameter);
 }

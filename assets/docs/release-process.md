@@ -441,7 +441,7 @@ GitHub の Releases ページから該当リリースを開き、「Edit release
 | 1.3 系の修正版（`release/1.3.x`）・それ以前 | `J` を付けたまま | `1.3.2J`・`release-1.3.2J`・`evo-release-1.3.2J.zip` |
 
 - タグと zip の名前は `J` の有無で処理を分けていない（`release.yml`・`build-release-zip.sh` はタグ名をそのまま使う）。保守ブランチの CI も同じスクリプトで動く
-- 本体の版を比べる処理は、`J` の有無のどちらでも読めるようにし、`J` を外す所は 1 か所にまとめる（今は `.github/scripts/element-version-lint.php` の `coreVersionOf()`。実行時に置いたら、lint もそれに合わせる）
+- 本体の版を比べる処理は、`J` の有無のどちらでも読めるようにし、`J` を外す所は 1 か所にまとめる（`EvoVersionRequirement::withoutJ()`（`manager/includes/version_requirement.class.inc.php`）が正で、manifest.json の `requires` の比べもこれを使う。`.github/scripts/element-version-lint.php` の `coreVersionOf()` も、このファイルを読み込んで呼ぶ）
 
 正式版の前の `main` は、`manager/includes/version.inc.php` の版を `1.3.0rc2` のような RC の表記にする。RC は配布しない（タグも GitHub の Release も作らない）。配布するのは正式版だけにする。
 
