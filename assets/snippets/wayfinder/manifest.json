@@ -16,11 +16,11 @@
         "excludeDocs": {"group": "対象", "label": "メニューから除くリソースの ID", "description": "指定した ID のリソースを対象から除きます（カンマ区切り）。"},
         "where": {"group": "対象", "label": "SQL の WHERE への追加条件", "description": "リソースのフィールドを使った条件を、SQL の WHERE の書き方で書きます（テーブルの別名は sc）。"},
         "limit": {"group": "対象", "label": "取り出す件数の上限", "description": "メニューにするリソースの件数の上限です。0 は制限なしです。", "type": "integer", "default": 0},
-        "ignoreHidden": {"group": "対象", "label": "「メニューに表示」がオフのリソースも含める", "description": "1 で、「メニューに表示」がオフのリソースも対象にします。", "type": "list", "options": ["1", "0"]},
+        "ignoreHidden": {"group": "対象", "label": "「メニューに表示」がオフのリソースも含める", "description": "1 で、「メニューに表示」がオフのリソースも対象にします。", "type": "list", "options": ["1", "0"], "default": "0"},
         "showPrivate": {"group": "対象", "label": "閲覧制限のあるリソースも含める", "description": "1 で、ウェブユーザーだけに公開されたリソースも対象にします。", "type": "list", "options": ["1", "0"], "default": "0"},
         "hereId": {"group": "対象", "label": "今いる場所とするリソースの ID", "description": "active などの「今いる場所」のクラスを付けるリソースです。", "type": "integer", "placeholder": "今のリソース"},
         "displayStart": {"group": "表示", "label": "起点のリソース自身も含める", "description": "1 で、起点のリソース自身もメニューの先頭に出します。", "type": "list", "options": ["1", "0"], "default": "0"},
-        "hideSubMenus": {"group": "表示", "label": "今いる場所の枝だけ開く", "description": "1 で、今いる場所につながる枝だけ子のメニューを出します。", "type": "list", "options": ["1", "0"]},
+        "hideSubMenus": {"group": "表示", "label": "今いる場所の枝だけ開く", "description": "1 で、今いる場所につながる枝だけ子のメニューを出します。", "type": "list", "options": ["1", "0"], "default": "0"},
         "useWeblinkUrl": {"group": "表示", "label": "ウェブリンクをリンク先の URL で出す", "description": "1 で、ウェブリンクのリソースをリンク先の URL で出します。0 でそのリソース自身の URL にします。", "type": "list", "options": ["1", "0"], "default": "1"},
         "fullLink": {"group": "表示", "label": "リンクを絶対 URL で出す", "description": "1 でサイトの URL から始まる形、0 で /about.html のようなルートからの形で出します。", "type": "list", "options": ["1", "0"], "default": "0"},
         "textOfLinks": {"group": "表示", "label": "リンクの文字に使うフィールド", "description": "値のある最初のフィールドを使います（カンマ区切り）。どれも空なら pagetitle です。", "default": "menutitle"},
@@ -57,7 +57,7 @@
         "outerLevelClass": {"group": "CSS クラス", "label": "階層ごとの一覧のクラス", "description": "子の一覧に付けるクラス名の接頭辞です。階層の数が後ろに付きます。"},
         "levelClass": {"group": "CSS クラス", "label": "階層ごとの項目のクラス", "description": "項目に付けるクラス名の接頭辞です。階層の数が後ろに付きます。"},
         "ph": {"group": "そのほか", "label": "出力を入れるプレースホルダー", "description": "指定すると、出力を返さずに、この名前のプレースホルダーに入れます。"},
-        "config": {"group": "そのほか", "label": "設定ファイル", "description": "configs/ にある設定の名前（breadcrumb など）、または @FILE サイトのルートからのパスです。", "placeholder": "default"},
-        "delim": {"group": "そのほか", "label": "パンくずの区切り", "description": "config が breadcrumb のときの、項目の間の区切りです。", "placeholder": "&raquo;"}
+        "config": {"group": "そのほか", "label": "設定ファイル", "description": "引数をまとめたプリセットです。configs/<名前>.config.php の名前（breadcrumb など）、または @FILE サイトのルートからのパス（.php）で指定します。呼び出しに書いた引数が、プリセットの値に勝ちます。"},
+        "delim": {"group": "そのほか", "label": "パンくずの区切り", "description": "テンプレートの [+delim+] と、パンくず（config が breadcrumb）の [+home+] に入る、項目の間の区切りです。チャンク名か @CODE などでも書けます。", "default": " &raquo; "}
     }
 }

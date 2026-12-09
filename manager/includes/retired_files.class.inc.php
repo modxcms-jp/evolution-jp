@@ -254,6 +254,16 @@ class EvoRetiredFiles
                     'tvs/documentTags.install_base.tpl',
                 ],
             ],
+            // Wayfinder の configs/ の、配布から外したファイル（1.3.1J までが配布した）。default.config.php.blank は、
+            // 読まなくなった configs/default.config.php の雛形。breadcrumb.class.inc.php（WFBC）は、パンくずの
+            // 置き換えを Wayfinder 本体に移したため要らない（#2151）。サイトが作った default.config.php は消さない
+            'wayfinder_2151' => [
+                'dir' => 'assets/snippets/wayfinder/configs/',
+                'files' => [
+                    'breadcrumb.class.inc.php',
+                    'default.config.php.blank',
+                ],
+            ],
         ];
     }
 

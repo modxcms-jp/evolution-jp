@@ -15,6 +15,7 @@ class Wayfinder
         $this->parentTree = evo()->getParentIds($this->_config['hereId']);
         $this->parentTree[] = $this->_config['hereId'];
         $this->checkTemplates();
+        $this->replaceNavigationTags();
         if ($this->_config['cssTpl'] || $this->_config['jsTpl']) {
             $this->regJsCss();
         }
@@ -532,6 +533,35 @@ class Wayfinder
                 }
             }
         }
+    }
+
+    // [+delim+] は &delim（区切り）、outerTpl の [+home+] はトップへのリンクと区切り（今のページがトップなら空）に置き換える。
+    // パンくず（&config=breadcrumb）のほか、どの呼び出しのテンプレートでも使える
+    private function replaceNavigationTags()
+    {
+        $delim = $this->fetch($this->_config['delim']);
+        $delim = $delim === false ? '' : $delim;
+
+        foreach ($this->_templates as $name => $tpl) {
+            if (!is_string($tpl)) {
+                continue;
+            }
+            if ($name === 'outerTpl' && strpos($tpl, '[+home+]') !== false) {
+                $tpl = str_replace('[+home+]', $this->homeLink($delim), $tpl);
+            }
+            $this->_templates[$name] = str_replace('[+delim+]', $delim, $tpl);
+        }
+    }
+
+    private function homeLink($delim)
+    {
+        if ((int) config('site_start') === (int) evo()->documentIdentifier) {
+            return '';
+        }
+        $home = evo()->getDocumentObject('id', config('site_start'));
+        $title = $home['menutitle'] ?: $home['pagetitle'];
+        $url = $this->_config['fullLink'] ? MODX_SITE_URL : MODX_BASE_URL;
+        return '<a href="' . $url . '" title="' . $title . '">' . $title . '</a>' . $delim;
     }
 
     function fetch($tpl)
