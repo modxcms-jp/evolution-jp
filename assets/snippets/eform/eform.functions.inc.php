@@ -9,6 +9,17 @@ function eForm($modx, $params)
     global $debugText;
     global $formats, $fields, $efPostBack;
 
+    // 引数の既定値は manifest.json の default が渡す。渡っていなければ、manifest.json に結びつかない行から読んでいる
+    if (!array_key_exists('formid', $params)) {
+        evo()->logEvent(
+            0,
+            3,
+            '同梱の eForm の既定値が渡っていません。manifest_path の無い行から同梱のファイルを読んでいるか、runSnippet() を通さずに呼んでいます。evo()->runSnippet(\'eForm\', $params) で呼んでください。',
+            'eForm'
+        );
+        return '';
+    }
+
     $fields = []; // 同じページに複数のフォームがあってもよいように、毎回空にする
 
     extract($params, EXTR_SKIP);

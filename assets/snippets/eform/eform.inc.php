@@ -3,6 +3,16 @@
 # Original created by: Raymond Irving 15-Dec-2004.
 # Extended by: Jelle Jager (TobyL) September 2006
 
+// 関数の定義は二重に宣言しないよう、別ファイルを一度だけ読む
+require_once __DIR__ . '/eform.functions.inc.php';
+
+// 引数の既定値は manifest.json の default が渡す。渡っていなければ、下で組み立てる $params を空にして、
+// eForm() の入口の守りに止めさせる（1.2 系の本体は、このファイルを読んで eForm() を直接呼ぶ）
+if (!array_key_exists('formid', (array) event()->params)) {
+    $params = [];
+    return;
+}
+
 $GLOBALS['optionsName'] = 'eform'; // 書式を書く疑似属性の名前
 $GLOBALS['efPostBack'] = false;
 
@@ -80,6 +90,4 @@ foreach ($params as $key => $val) {
 }
 
 
-// 既定値の組み立て（上）は呼ぶたびに必要なので、このファイルは include で読む。
-// 関数の定義は二重に宣言しないよう、別ファイルを一度だけ読む
-require_once __DIR__ . '/eform.functions.inc.php';
+// 既定値の組み立て（上）は呼ぶたびに必要なので、このファイルは include で読む

@@ -163,7 +163,7 @@
 
 ### 同梱の要素の入口の守り
 
-同梱の Ditto・Wayfinder・eForm・TopicPath・WebLogin の処理のファイル（`snippet.ditto.php`・`snippet.wayfinder.php`・`snippet.eform.php`・`topicpath.class.inc.php` の `getTopicPath()`・`snippet.weblogin.php`）は、manifest.json に結びついた行から呼ばれる前提で、既定値を持たない。先頭で、既定値を持つ引数が 1 つ渡っているかを見て、渡っていなければ止める。見る引数は、manifest.json に `default` があり、プロパティタブで消せないもの（Ditto は `format`、Wayfinder は `sortBy`、eForm は `formid`、TopicPath は `theme`、WebLogin は `expireTime`）。TopicPath の入口は `snippet.php`（DB に入る本体）でなくクラスに置く。`snippet.php` を変えると、複製の結びつけの比べる先（同梱の本体）が変わるため。
+同梱の Ditto・Wayfinder・eForm・TopicPath・WebLogin の処理のファイル（`snippet.ditto.php`・`snippet.wayfinder.php`・`eform.functions.inc.php` の `eForm()`・`topicpath.class.inc.php` の `getTopicPath()`・`snippet.weblogin.php`）は、manifest.json に結びついた行から呼ばれる前提で、既定値を持たない。先頭で、既定値を持つ引数が 1 つ渡っているかを見て、渡っていなければ止める。見る引数は、manifest.json に `default` があり、プロパティタブで消せないもの（Ditto は `format`、Wayfinder は `sortBy`、eForm は `formid`、TopicPath は `theme`、WebLogin は `expireTime`）。eForm と TopicPath の入口は、DB に入る本体（`snippet.php`）でなく、関数・クラスの中に置く。同梱の要素の `version` を上げない（本体は変えない）ので、`snippet.php` に足した守りは、既存のサイトの DB の本体に入らない。1.2 系の eForm の本体は `snippet.eform.php` を通らず、`eform.inc.php` を読んで `eForm()` を直接呼ぶので、関数の中に置けば、名前を変えた 1.2 系の複製も止まる。
 
     if (!array_key_exists('format', (array) event()->params)) {
         evo()->logEvent(0, 3, '同梱の Ditto の既定値が渡っていません。…', 'Ditto');
