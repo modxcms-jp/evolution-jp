@@ -66,7 +66,19 @@ $parameter = EvoElementProperties::runtimeValues($content);
 // Set the item name for logger
 sessionv('*itemname', $content['name']);
 
-$output = evalModule($content["modulecode"], $parameter);
+if ($parameter === null) {
+    // manifest.json を読めないモジュールは実行しない（読めない理由はモジュールの編集画面のプロパティタブが出す）
+    evo()->logEvent(
+        0,
+        3,
+        'manifest.json を読めないため、要素を実行しませんでした。要素の編集画面の「プロパティ」タブで理由を確かめてください',
+        'Element manifest',
+        ['type' => 'module', 'name' => $content['name']]
+    );
+    $output = '<p class="fail">' . hsc(lang('element_manifest_module_not_run')) . '</p>';
+} else {
+    $output = evalModule($content["modulecode"], $parameter);
+}
 
 // モジュール出力が完全HTML(<html>を含む)なら従来どおり単独ページとして返し、
 // 断片ならシェル(メニュー/ツリー)内に表示する
@@ -94,6 +106,7 @@ function evalModule($moduleCode, $params)
     // モジュールのコードが $modx を使えるよう、この関数のローカル変数に置く
     $modx = evo();
     $modx->event->params = &$params; // store params inside event object
+    $modx->event->callParams = []; // モジュールの呼び出しに引数は無い
     if (is_array($params)) {
         extract($params, EXTR_SKIP);
     }

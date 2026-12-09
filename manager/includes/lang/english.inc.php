@@ -1638,6 +1638,7 @@ return [
     "element_manifest_path" => 'manifest.json location',
     "element_manifest_view" => 'Show the contents of manifest.json',
     "element_manifest_error" => 'Cannot read manifest.json (%1$s). Reason: %2$s. The properties are shown as names and values only. They cannot be changed here, but saving does not delete the values. Fix manifest.json to edit them again.',
+    "element_manifest_module_not_run" => 'The module was not run because manifest.json cannot be read. Check the reason on the Properties tab of the module edit screen.',
     "element_prop_reset" => 'Restore the default value',
     "element_prop_default" => 'Default: %s',
     "element_prop_remove" => 'Remove',
