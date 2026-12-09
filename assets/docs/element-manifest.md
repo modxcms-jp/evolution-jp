@@ -146,7 +146,7 @@
 | モジュール | 空（モジュールの呼び出しに引数は無い） |
 
 - タグの引数は書かれたままの文字列。`runSnippet()` の引数と `invokeEvent()` の `$extParams` は、渡した値のまま
-- 入れ子のスニペット・プラグインが動いたあとは、外側の値に戻る（`enterSnippet()`・`leaveSnippet()` と `invokeEvent()` が控えて戻す）。外側の `event()->params` が消える件は別（#2155）
+- 入れ子のスニペット・プラグインが動いたあとは、外側の値に戻る（`enterSnippet()`・`leaveSnippet()` と `invokeEvent()` が `SystemEvent::saveParams()`・`restoreParams()` で控えて戻す）。`event()->params` も同じで、プラグインの中で `setParam()` した値は外側へ漏れない
 - 例: `array_key_exists('depth', event()->callParams)` は、呼び出しに `&depth` を書いたときだけ真
 
 ### 読めない manifest.json

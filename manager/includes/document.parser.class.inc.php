@@ -3216,7 +3216,6 @@ class DocumentParser
         }
 
         $this->leaveErrorContext($contextState);
-        unset($modx->event->params);
 
         error_clear_last();
 
@@ -3280,7 +3279,6 @@ class DocumentParser
         }
 
         $this->leaveErrorContext($contextState);
-        unset($modx->event->params);
 
         if ($this->debug) {
             $this->addLogEntry($this->currentSnippetCall, $fstart);
@@ -3496,7 +3494,7 @@ class DocumentParser
             'snippet' => $this->currentSnippet,
             'call' => $this->currentSnippetCall,
             'code' => $this->currentSnippetCode,
-            'callParams' => $this->event->callParams,
+            'event' => $this->event->saveParams(),
         ];
         $this->event->callParams = [];
         $this->currentSnippet = $snippetName;
@@ -3509,7 +3507,7 @@ class DocumentParser
         $this->currentSnippet = $previous['snippet'];
         $this->currentSnippetCall = $previous['call'];
         $this->currentSnippetCode = $previous['code'];
-        $this->event->callParams = $previous['callParams'];
+        $this->event->restoreParams($previous['event']);
     }
 
     public function runSnippet($snippetName, $params = [])
@@ -5793,6 +5791,7 @@ class DocumentParser
         }
 
         $preEventName = $this->event->name;
+        $preParams = $this->event->saveParams();
         $this->event->name = $evtName;
         $results = [];
         foreach ($this->pluginEvent[$evtName] as $pluginName) {
@@ -5825,10 +5824,8 @@ class DocumentParser
 
             // eval plugin
             $this->event->activePlugin = $pluginName;
-            $previousCallParams = $this->event->callParams;
             $this->event->callParams = is_array($extParams) ? $extParams : [];
             $output = $this->evalPlugin($pluginCode, $parameter, $pluginErrorReporting);
-            $this->event->callParams = $previousCallParams;
             if ($output) {
                 $this->event->cm->addOutput($output);
             }
@@ -5857,6 +5854,7 @@ class DocumentParser
                 break;
             }
         }
+        $this->event->restoreParams($preParams);
         $this->event->name = $preEventName;
         return $results;
     }
