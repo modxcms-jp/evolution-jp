@@ -10,10 +10,23 @@
     "installSet": ["base"],
     "license": "GPL",
     "properties": {
-        "loginhomeid": {"label": "Login Home Id"},
-        "logouthomeid": {"label": "Logout Home Id"},
-        "logintext": {"label": "Login Button Text"},
-        "logouttext": {"label": "Logout Button Text"},
-        "tpl": {"label": "Template"}
+        "tpl": {"group": "ログインフォーム", "label": "テンプレート", "description": "ログインフォーム・ログアウト・パスワード再設定の HTML です。チャンク名か、リソースの ID（本文を使います）で指定します。", "placeholder": "標準のテンプレート"},
+        "tplLogin": {"group": "ログインフォーム", "label": "ログインフォームのテンプレート", "description": "tpl の代わりに、ログインフォームだけを指定します。", "type": "textarea"},
+        "tplLogout": {"group": "ログインフォーム", "label": "ログアウトのテンプレート", "description": "tpl の代わりに、ログイン中に出すログアウトのリンクだけを指定します。", "type": "textarea"},
+        "tplReminder": {"group": "ログインフォーム", "label": "パスワード再設定フォームのテンプレート", "description": "tpl の代わりに、パスワード再設定のフォームだけを指定します。", "type": "textarea"},
+        "logintext": {"group": "ログインフォーム", "label": "ログインボタンの文字", "description": "[+logintext+] に入る文字です。", "placeholder": "Login"},
+        "logouttext": {"group": "ログインフォーム", "label": "ログアウトの文字", "description": "[+logouttext+] に入る文字です。", "placeholder": "Logout"},
+        "loginhomeid": {"group": "ページの移動", "label": "ログイン後に移動するリソースの ID", "description": "ログイン後に移動するリソースです。カンマ区切りで複数書くと、見られる最初のリソースへ移動します。システム設定にログイン後のページがあるときは、そちらが優先されます。", "placeholder": "システム設定のページ（なければ今のリソース）"},
+        "logouthomeid": {"group": "ページの移動", "label": "ログアウト後に移動するリソースの ID", "description": "ログアウト後に移動するリソースです。", "placeholder": "今のリソース"},
+        "pwdreqid": {"group": "ページの移動", "label": "パスワード再設定の依頼後に移動するリソースの ID", "description": "再設定のメールを送ったあとに移動するリソースです（案内のメッセージの代わりになります）。", "type": "integer"},
+        "pwdactid": {"group": "ページの移動", "label": "パスワードの有効化後に移動するリソースの ID", "description": "新しいパスワードを有効にしたあとに移動するリソースです（案内のメッセージの代わりになります）。", "type": "integer"},
+        "actUserNotFound": {"group": "ページの移動", "label": "アカウントが見つからないときに移動するリソースの ID", "description": "パスワード再設定で、メールアドレスのアカウントが見つからなかったときに移動するリソースです（メッセージの代わりになります）。", "type": "integer"},
+        "actInvalidKey": {"group": "ページの移動", "label": "有効化キーが正しくないときに移動する URL", "description": "新しいパスワードの有効化で、キーが正しくなかったときに移動する URL です（メッセージの代わりになります）。"},
+        "actExpire": {"group": "ページの移動", "label": "有効期限が切れたときに移動する URL", "description": "新しいパスワードの有効化で、期限を過ぎていたときに移動する URL です（メッセージの代わりになります）。"},
+        "expireTime": {"group": "パスワードの再設定", "label": "有効化の期限（秒）", "description": "再設定のメールを送ってから、新しいパスワードを有効にできる秒数です。", "type": "integer", "default": 86400},
+        "emailsubject": {"group": "パスワードの再設定", "label": "再設定のメールの件名", "description": "再設定のメールの件名です。", "default": "パスワード再設定"},
+        "reminder_message": {"group": "パスワードの再設定", "label": "再設定のメールの本文", "description": "チャンク名か、リソースの ID（本文を使います）で指定します。", "placeholder": "システム設定のメッセージ"},
+        "reminder_from": {"group": "パスワードの再設定", "label": "再設定のメールの送信元のアドレス", "description": "再設定のメールの送信元です。", "placeholder": "システム設定のメールアドレス"},
+        "reminder_fromname": {"group": "パスワードの再設定", "label": "再設定のメールの送信元の名前", "description": "再設定のメールの送信元の名前です。", "placeholder": "サイト名"}
     }
 }

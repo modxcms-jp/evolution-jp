@@ -11,6 +11,29 @@
     "license": "GPL",
     "authors": [{"name": "yamamoto", "homepage": "https://kyms.jp"}],
     "properties": {
-        "theme": {"label": "Theme", "type": "list", "options": ["simple", "list", "ol", "bootstrap", "bootstrap5", "microdata", "raw"], "default": "simple"}
+        "theme": {"group": "書式", "label": "テーマ", "description": "パンくずの HTML の形です。", "type": "list", "options": ["simple", "list", "ol", "bootstrap", "bootstrap5", "microdata", "raw"], "default": "simple"},
+        "tplOuter": {"group": "書式", "label": "全体を包む書式", "description": "[+topics+] に各段が入ります。", "type": "textarea", "placeholder": "テーマの書式"},
+        "tplHomeTopic": {"group": "書式", "label": "トップの段の書式", "description": "[+url+]・[+title+]・[+desc+]・[+position+] が使えます。", "type": "textarea", "placeholder": "テーマの書式"},
+        "tplOtherTopic": {"group": "書式", "label": "途中の段の書式", "description": "[+url+]・[+title+]・[+desc+]・[+position+] が使えます。", "type": "textarea", "placeholder": "テーマの書式"},
+        "tplReferenceTopic": {"group": "書式", "label": "ウェブリンクの段の書式", "description": "ウェブリンクのリソースの段に使います。", "type": "textarea", "placeholder": "テーマの書式"},
+        "tplCurrentTopic": {"group": "書式", "label": "今のページの段の書式", "description": "今のリソースの段に使います。", "type": "textarea", "placeholder": "テーマの書式"},
+        "tplSeparator": {"group": "書式", "label": "段の区切り", "description": "段と段の間に入れる文字列です。", "type": "textarea", "placeholder": "テーマの書式"},
+        "homeId": {"group": "対象", "label": "トップにするリソースの ID", "description": "パンくずの先頭にするリソースです。", "type": "integer", "placeholder": "サイトのトップページ"},
+        "stopIds": {"group": "対象", "label": "ここで止めるリソースの ID", "description": "指定したリソースの手前でパンくずを止めます（そのリソースと、その下の段は出しません。カンマ区切り）。"},
+        "ignoreIDs": {"group": "対象", "label": "段から除くリソースの ID", "description": "指定したリソースを、パンくずの段に含めません（カンマ区切り）。"},
+        "disabledOn": {"group": "対象", "label": "パンくずを出さないリソースの ID", "description": "指定したリソースのページでは、パンくずを出しません（カンマ区切り）。"},
+        "disabledUnder": {"group": "対象", "label": "パンくずを出さない親リソースの ID", "description": "指定したリソースの子のページでは、パンくずを出しません（カンマ区切り）。"},
+        "menuItemOnly": {"group": "対象", "label": "「メニューに表示」のリソースだけ段にする", "description": "1 で、「メニューに表示」がオフのリソースを段から除きます。", "type": "list", "options": ["1", "0"], "default": "1"},
+        "showUnpublished": {"group": "対象", "label": "非公開のページで非公開の親も含める", "description": "1 で、非公開のリソースを表示しているとき（権限があるとき）、非公開の親も段に含めます。0 で常に除きます。", "type": "list", "options": ["1", "0"], "default": "1"},
+        "showTopicsAtHome": {"group": "対象", "label": "トップページでも出す", "description": "1 で、トップページでもパンくずを出します。", "type": "list", "options": ["1", "0"], "default": "0"},
+        "showAtLeastOneTopic": {"group": "対象", "label": "段が 1 つでも出す", "description": "1 で、段が 1 つしかないときもパンくずを出します。", "type": "list", "options": ["1", "0"], "default": "0"},
+        "limit": {"group": "表示", "label": "段の数の上限", "description": "これを超える段は、途中を topicGap に省略します。", "type": "integer", "default": 100},
+        "topicGap": {"group": "表示", "label": "省略した段の表示", "description": "段の数が limit を超えたときに、省略した部分に出す文字列です。", "default": "..."},
+        "order": {"group": "表示", "label": "段の並び", "description": "r で、今のページを先頭にした逆順で出します。"},
+        "titleField": {"group": "表示", "label": "段の文字に使うフィールド", "description": "値のある最初のフィールドを使います（カンマ区切り）。どれも空なら pagetitle です。", "default": "menutitle,pagetitle"},
+        "descField": {"group": "表示", "label": "[+desc+] に使うフィールド", "description": "値のある最初のフィールドを使います（カンマ区切り）。どれも空なら pagetitle です。", "default": "description,longtitle,pagetitle"},
+        "homeTopicTitle": {"group": "表示", "label": "トップの段の文字", "description": "トップの段の文字を、リソースのフィールドの代わりに指定します。"},
+        "homeTopicDesc": {"group": "表示", "label": "トップの段の説明", "description": "トップの段の [+desc+] を、リソースのフィールドの代わりに指定します。"},
+        "jsonld": {"group": "表示", "label": "構造化データ（JSON-LD）を付ける", "description": "1 で、パンくずの後ろに JSON-LD の BreadcrumbList を付けます。microdata テーマとは併用できません。", "type": "list", "options": ["1", "0"], "default": "0"}
     }
 }
