@@ -16,6 +16,17 @@ if (!defined('MODX_BASE_PATH')) {
 
 $ditto_version = '2.1.4';
 
+// 引数の既定値は manifest.json の default が渡す。渡っていなければ、manifest.json に結びつかない行から読んでいる
+if (!array_key_exists('format', (array) event()->params)) {
+    evo()->logEvent(
+        0,
+        3,
+        '同梱の Ditto の既定値が渡っていません。manifest_path の無い行から同梱のファイルを読んでいるか、runSnippet() を通さずに呼んでいます。evo()->runSnippet(\'Ditto\', $params) で呼んでください。',
+        'Ditto ' . $ditto_version
+    );
+    return '';
+}
+
 // 指定された置き場所は、サイトの中（本体のバインドと同じ判定）に限る。外れたら同梱の場所を使う
 if (isset($ditto_base) && trim($ditto_base, '/ ') !== '') {
     $ditto_base = evo()->resolveBindDirPath(MODX_BASE_PATH . ltrim($ditto_base, '/'));
@@ -36,45 +47,79 @@ if (!preg_match('/^[\w\-]+$/', (string) $language)
     $language = 'english';
 }
 
-$format = isset($format) ? strtolower($format) : 'html';
+$format = strtolower((string) $format);
 if (!preg_match('/^[\w\-]+$/', $format)) {
     $format = 'html';
 }
 
-$config = $config ?? 'default';
+if (is_file($ditto_base . 'configs/default.config.php')) {
+    logDeprecated(
+        'Ditto configs/default.config.php',
+        "configs/default.config.php は読まなくなりました（{$ditto_base}configs/default.config.php）。サイトの既定値は要素の「プロパティ」タブに移し、このファイルを消してください。"
+    );
+}
 
-if (is_file($ditto_base . 'configs/default.config.php'))
-    include $ditto_base . 'configs/default.config.php';
-
-if (str_starts_with($config, '@CHUNK')) {
-    evo()->logEvent(
-        0,
-        2,
-        'Ditto の &config の @CHUNK は廃止しました。チャンクの PHP をファイルに移し、@FILE（サイトのルートからのパス）で指定してください。',
-        'Ditto ' . $ditto_version,
-        ['value' => $config]
-    );
-} elseif ($config === 'compatibility') {
-    evo()->logEvent(
-        0,
-        2,
-        'Ditto の &config=compatibility は廃止予定です。今は summary extender を読み込みますが、スニペットの呼び出しから外し、[+summary+] を使うときは &extenders に summary を指定してください。',
-        'Ditto ' . $ditto_version
-    );
-} elseif (str_starts_with($config, '@FILE')) {
-    // サイトのルートからの指定は、本体のバインドと同じ判定に通す（PHP として読み込むので .php だけ）
-    $config_path = evo()->resolveBindFilePath(MODX_BASE_PATH . ltrim(trim(substr($config, 6)), '/'));
-    if ($config_path && evo()->getExtention($config_path) === '.php') {
-        include $config_path;
-    }
-} elseif ($config !== 'default') {
-    // 名前から組み立てたパスは、configs/ の下にあるときだけ読む
-    $config_path = evo()->resolveFileUnderDir(
-        $ditto_base . 'configs/' . $config . '.config.php',
-        $ditto_base . 'configs'
-    );
-    if ($config_path && evo()->getExtention($config_path) === '.php') {
-        include $config_path;
+// プリセット（&config）: 引数の値の配列を返す PHP。配布の既定値・サイトの既定値より強く、呼び出しの引数より弱い
+if (isset($config) && trim($config) !== '') {
+    if (str_starts_with($config, '@CHUNK')) {
+        evo()->logEvent(
+            0,
+            2,
+            'Ditto の &config の @CHUNK は廃止しました。チャンクの PHP をファイルに移し、@FILE（サイトのルートからのパス）で指定してください。',
+            'Ditto ' . $ditto_version,
+            ['value' => $config]
+        );
+    } elseif ($config === 'compatibility') {
+        evo()->logEvent(
+            0,
+            2,
+            'Ditto の &config=compatibility は廃止予定です。今は summary extender を読み込みますが、スニペットの呼び出しから外し、[+summary+] を使うときは &extenders に summary を指定してください。',
+            'Ditto ' . $ditto_version
+        );
+    } elseif ($config === 'default') {
+        logDeprecated(
+            'Ditto &config=default',
+            'Ditto の &config=default は廃止しました。プリセットなしで続けます。スニペットの呼び出しから &config=default を外してください。'
+        );
+    } else {
+        // 名前から組み立てたパスは configs/ の下にあるときだけ、サイトのルートからの指定は
+        // 本体のバインドと同じ判定を通ったときだけ読む（PHP として読み込むので .php だけ）
+        if (str_starts_with($config, '@FILE')) {
+            $config_path = evo()->resolveBindFilePath(MODX_BASE_PATH . ltrim(trim(substr($config, 6)), '/'));
+        } else {
+            $config_path = evo()->resolveFileUnderDir(
+                $ditto_base . 'configs/' . $config . '.config.php',
+                $ditto_base . 'configs'
+            );
+        }
+        if ($config_path && evo()->getExtention($config_path) !== '.php') {
+            $config_path = false;
+        }
+        // 関数の中で読み込む（プリセットからスニペットの変数は見えない）
+        $config_preset = $config_path
+            ? (static function (string $__file) {
+                return include $__file;
+            })($config_path)
+            : null;
+        if (!is_array($config_preset)) {
+            $config_hint = $config_path
+                ? '引数の値の配列を返す PHP（return [\'display\' => 5];）にしてください。'
+                : 'configs/ の下の 名前.config.php の名前（&config=名前）か、@FILE サイトのルートからのパス（.php）で指定してください。';
+            evo()->logEvent(
+                1,
+                3,
+                "Ditto のプリセット（&config={$config}）を読めません。{$config_hint}",
+                'Ditto ' . $ditto_version
+            );
+            return sprintf('# %s # Ditto &config error', hsc($config));
+        }
+        // 呼び出しに書いた引数はプリセットに勝つ
+        $config_preset = array_diff_key(array_filter($config_preset, 'is_string', ARRAY_FILTER_USE_KEY), event()->callParams);
+        extract($config_preset);
+        foreach ($config_preset as $config_key => $config_value) {
+            event()->setParam($config_key, $config_value);
+        }
+        unset($config_preset, $config_path, $config_hint, $config_key, $config_value);
     }
 }
 
@@ -87,7 +132,7 @@ if (isset($debug)) {
     );
 }
 
-$renamedParams = array_intersect_key(
+$renamedMap = array_intersect_key(
     [
         'startID' => 'parents',
         'summarize' => 'display',
@@ -106,12 +151,19 @@ $renamedParams = array_intersect_key(
     ],
     (array) event()->params
 );
-if ($renamedParams) {
-    // 古い名前の値は今の名前に引き継ぐ。両方を指定したときは今の名前を使う。
+if ($renamedMap) {
+    // 古い名前は、呼び出しに書いたものだけ今の名前に引き継ぐ（プロパティタブ・プリセットの値は引き継がない）。
+    // 両方を呼び出しに書いたときは今の名前を使う。今の名前の既定値はいつも params にあるので、判定は callParams で行う。
     // format などは event()->params を直接読むので、params にも今の名前で入れる
+    $renamedParams = [];
     $ignoredParams = [];
-    foreach ($renamedParams as $oldName => $newName) {
-        if (array_key_exists($newName, event()->params)) {
+    foreach ($renamedMap as $oldName => $newName) {
+        if (!array_key_exists($oldName, event()->callParams)) {
+            $ignoredParams[$oldName] = $newName;
+            continue;
+        }
+        $renamedParams[$oldName] = $newName;
+        if (array_key_exists($newName, event()->callParams)) {
             $ignoredParams[$oldName] = $newName;
             continue;
         }
@@ -121,7 +173,7 @@ if ($renamedParams) {
     evo()->logEvent(
         0,
         2,
-        'Ditto の古いパラメータ名は廃止予定です。今は値を今の名前に引き継ぎますが、スニペットの呼び出しを今の名前に書き換えてください。',
+        'Ditto の古いパラメータ名は廃止予定です。今は呼び出しに書いた値を今の名前に引き継ぎますが、スニペットの呼び出しを今の名前に書き換えてください。プロパティタブ・プリセットに書いた古い名前は引き継ぎません（ignored）。',
         'Ditto ' . $ditto_version,
         ['renamed' => $renamedParams, 'ignored' => $ignoredParams]
     );
@@ -133,7 +185,7 @@ if (!isset($extenders)) {
 } elseif (!is_array($extenders)) {
     $extenders = explode(',', $extenders);
 }
-if ($config === 'compatibility') {
+if (isset($config) && $config === 'compatibility') {
     $extenders[] = 'summary';
 }
 
@@ -156,10 +208,6 @@ $files = [
     'filter_class' => sprintf('%sclasses/filter.class.inc.php', $ditto_base),
     'format' => sprintf('%sformats/%s.format.inc.php', $ditto_base, $format)
 ];
-
-if (isset($randomize)) {
-    $files['randomize_class'] = $ditto_base . 'classes/random.class.inc.php';
-}
 
 foreach (array_unique($files) as $filename => $filevalue) {
     if (is_file($filevalue)) {
@@ -256,17 +304,8 @@ $documents = isset($documents)
     : false;
 $IDs = $idType === 'parents' ? $parents : $documents;
 
-$depth = $depth ?? 1;
-$paginate = $paginate ?? 0;
 $dateSource = $dateSource ?? 'createdon';
 $dateFormat = $dateFormat ?? $_lang['dateFormat'];
-$display = $display ?? 'all';
-$total = $total ?? 'all';
-$showPublishedOnly = $showPublishedOnly ?? 1;
-$showInMenuOnly = $showInMenuOnly ?? 0;
-$hideFolders = $hideFolders ?? 0;
-$hidePrivate = $hidePrivate ?? 1;
-$seeThruUnpub = $seeThruUnpub ?? 1;
 $queryLimit = $queryLimit ?? null;
 $where = $where ?? '';
 // keep the value a format (rss, json etc.) has set unless &noResults is given
@@ -274,13 +313,11 @@ $noResults = event()->param('noResults', $noResults ?? $_lang['no_documents']);
 $removeChunk = isset($removeChunk) ? explode(',', $removeChunk) : false;
 $hiddenFields = isset($hiddenFields) ? explode(',', $hiddenFields) : false;
 
-$offset = $start ?? 0;
+$offset = $start;
 // 先頭のゼロも含めて 9 桁まで
 $rawStart = !empty($paginate) ? get_strvar($dittoID . 'start') : '';
 $start = strlen($rawStart) <= 9 ? to_uintvar($rawStart, 0) : 0;
 
-$globalFilterDelimiter = $globalFilterDelimiter ?? '|';
-$localFilterDelimiter = $localFilterDelimiter ?? ',';
 
 // false turns the custom / parsed filters off; any other non-array value starts empty.
 // $cFilters and $parsedFilters are the names used by configs written for 2.0.0
@@ -310,8 +347,6 @@ if ($filter || $filters['custom'] !== false || $filters['parsed'] !== false) {
     $filter = false;
 }
 
-$randomize = $randomize ?? 0;
-$save = $save ?? 0;
 
 $templates = [
     'default' => '@CODE ' . $_lang['default_template'],
@@ -368,7 +403,6 @@ if ($count > 0) {
     $stop = $save == 1 ? min($count, $total) : min($total - $start, $display);
 
     if ($paginate == 1) {
-        $paginateAlwaysShowLinks = $paginateAlwaysShowLinks ?? 0;
         $paginateSplitterCharacter = $paginateSplitterCharacter ?? $_lang['button_splitter'];
 
         $paginateTemplates = [
@@ -437,6 +471,14 @@ if ($count > 0) {
 
     if ($resource) {
         if ($randomize != '0' && $randomize != '1') {
+            // request extender で URL から変えられるので、使う直前に読む
+            $random_class = $ditto_base . 'classes/random.class.inc.php';
+            if (!is_file($random_class)) {
+                $message = sprintf('%s %s', $random_class, $_lang['file_does_not_exist']);
+                evo()->logEvent(1, 3, $message, 'Ditto ' . $ditto_version);
+                return $message;
+            }
+            include_once $random_class;
             $resource = $ditto->weightedRandom($resource, $randomize, $stop);
         }
 

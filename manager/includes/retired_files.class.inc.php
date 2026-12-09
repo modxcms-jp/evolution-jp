@@ -264,6 +264,14 @@ class EvoRetiredFiles
                     'default.config.php.blank',
                 ],
             ],
+            // Ditto の configs/ の、配布から外した default.config.php.blank（1.3.1J までが配布した）。
+            // configs/default.config.php は読まなくなったため要らない（#2151）。サイトが作った default.config.php は消さない
+            'ditto_2151' => [
+                'dir' => 'assets/snippets/ditto/configs/',
+                'files' => [
+                    'default.config.php.blank',
+                ],
+            ],
         ];
     }
 
