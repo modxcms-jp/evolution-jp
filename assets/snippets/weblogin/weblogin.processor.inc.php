@@ -25,9 +25,6 @@ if ($isPWDActivate == 1) {
     $cachepwd = explode('|', (string)$row['cachepwd']);
     [$newpwd, $token, $requestedon] = count($cachepwd) === 3 ? $cachepwd : ['', '', 0];
     $past = time() - (int)$requestedon;
-    if (!isset($expireTime)) {
-        $expireTime = 60 * 60 * 24;
-    }
     $attributes = db()->getRow(
         db()->select(
             'blocked, blockeduntil, blockedafter, failedlogincount',
@@ -149,7 +146,6 @@ if ($isPWDReminder == 1) {
         $config['fromname'] = $reminder_fromname;
         // 送信先は登録されているアドレス
         $config['sendto'] = $row['email'];
-        if (!isset($emailsubject)) $emailsubject = 'パスワード再設定';
         $config['subject'] = $emailsubject;
         $sent = $modx->sendmail($config, $message);         //ignore mail errors in this cas
         if (!$sent) // error
