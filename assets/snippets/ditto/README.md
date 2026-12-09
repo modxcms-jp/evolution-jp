@@ -24,7 +24,8 @@ HTML のほかに JSON・XML・RSS・Atom でも出力でき、ページ送り�
 `configs/default.config.php` は読まない。残っていれば、システムログに警告を残す。サイトの既定値は、管理画面の Ditto の編集画面の「プロパティ」タブに書く。`config=default` も廃止した（警告を残し、プリセットなしで続ける）。
 `extenders` の名前は `extenders/<名前>.extender.inc.php` を読む。チャンク名だけの extender は読まない（エラーになる）。
 プリセットは、「配布の既定値 < サイトの既定値（プロパティタブ）< プリセット < 呼び出しに書いた引数」の順に重なる。見つからないプリセットや、値の配列を返さないプリセットは、エラーをシステムログに残し、`# 名前 # Ditto &config error` の 1 行を出力する。
-`config`・`extenders` に `@CHUNK チャンク名` は使えない（チャンクを PHP として実行しない）。チャンクに書いていた PHP は `.php` のファイル（例: `assets/ditto/my.config.php`）に移し（先頭が `<?php` でなければ付ける）、`@FILE assets/ditto/my.config.php` で指定する。`@CHUNK` を渡すと、その指定を読まずにシステムログへ警告を残す。
+`config` に `@CHUNK チャンク名` は使えない（チャンクを PHP として実行しない）。チャンクに書いていた PHP は、引数の値の配列を返す形（`return [...];`。下の「プリセット」）に書き直して `.php` のファイル（例: `assets/ditto/my.config.php`）に置き、`&config=@FILE assets/ditto/my.config.php` で指定する。`@CHUNK` を渡すと、その指定を読まずにシステムログへ警告を残す。
+`extenders` に `@CHUNK チャンク名` は使えない（チャンクを PHP として実行しない）。チャンクに書いていた PHP は `.php` のファイル（例: `assets/ditto/my.extender.php`）に移し（先頭が `<?php` でなければ付ける）、`@FILE assets/ditto/my.extender.php` で指定する。`@CHUNK` を渡すと、その指定を読まずにシステムログへ警告を残す。
 
 ## 対象のリソース
 
@@ -293,6 +294,7 @@ return [
 
 - 関数の中で読み込むので、`$modx` やスニペットの変数は見えない。`evo()` を使う
 - 変数に値を代入するだけの古い形（`$display = 5;`）は動かない。エラーをシステムログに残して止まる。`return [...]` に書き換える
+- `ditto_base` は、プリセットでは決められない（書くと警告を残し、無視する）。呼び出しの `&ditto_base` かプロパティタブで指定する
 - 呼び出しに書いた引数は、プリセットの値に勝つ。プリセットの値は、プロパティタブの設定値に勝つ
 - 並び順（`orderBy`）は文字列で書く。`$orderBy['parsed'][]` のように配列へ足す書き方は、プリセットでは使えない（extender で書く）
 
