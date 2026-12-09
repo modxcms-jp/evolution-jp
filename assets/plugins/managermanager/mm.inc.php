@@ -23,8 +23,8 @@
 
 class MANAGERMANAGER
 {
-    /** 入口の守りのログを 1 回の要求で 1 件にするための控え（run() はイベントごとに呼ばれる） */
-    private static $refused = false;
+    /** 入口の守りのログを 1 回の要求でプラグインごとに 1 件にするための控え（run() はイベントごとに呼ばれる） */
+    private static $refused = [];
 
     function __construct() {}
 
@@ -32,20 +32,22 @@ class MANAGERMANAGER
     {
         global $modx;
 
-        // 引数の既定値は manifest.json の default が渡す。渡っていなければ、manifest.json に結びつかない行から読んでいる
-        if (!array_key_exists('config_chunk', (array) $modx->event->params)) {
-            if (!self::$refused) {
-                self::$refused = true;
+        // 引数の既定値は manifest.json の default が渡す。渡っていなければ、プロパティに既定値の無い行（manifest.json に結びつかない行）から読んでいる
+        if (!array_key_exists('config_chunk', (array) event()->params)) {
+            $plugin = (string) event()->activePlugin;
+            if (empty(self::$refused[$plugin])) {
+                self::$refused[$plugin] = true;
                 evo()->logEvent(
                     0,
                     3,
-                    '同梱の ManagerManager の既定値が渡っていません。manifest_path の無い行から同梱のファイルを読んでいます。',
-                    'ManagerManager'
+                    '同梱の ManagerManager の既定値が渡っていません。プロパティに既定値の無い行から同梱のファイルを読んでいます。',
+                    'ManagerManager',
+                    ['plugin' => $plugin]
                 );
             }
             return;
         }
-        extract($modx->event->params);
+        extract(event()->params);
         $mm_version = '0.4.1';
 
         $pluginDir = MODX_BASE_PATH . 'assets/plugins/managermanager/';

@@ -34,8 +34,8 @@ class Qm
     public $tvbclass;
     public $aliases = [];
     public $parents = [];
-    /** 入口の守りのログを 1 回の要求で 1 件にするための控え（Run() はイベントごとに呼ばれる） */
-    private static $refused = false;
+    /** 入口の守りのログを 1 回の要求でプラグインごとに 1 件にするための控え（Run() はイベントごとに呼ばれる） */
+    private static $refused = [];
 
     public function __construct() {
         global $modx;
@@ -89,20 +89,7 @@ class Qm
             return;
         }
 
-        // 引数の既定値は manifest.json の default が渡す。渡っていなければ、manifest.json に結びつかない行から読んでいる
-        $params = (array) event()->params;
-        if (!array_key_exists('tbwidth', $params)) {
-            if (!self::$refused) {
-                self::$refused = true;
-                evo()->logEvent(
-                    0,
-                    3,
-                    '同梱の QuickManager+ の既定値が渡っていません。manifest_path の無い行から同梱のファイルを読んでいます。',
-                    'QuickManager+'
-                );
-            }
-            return false;
-        }
+        $params = event()->params;
         if ($this->config('disabled')) {
             $arr = explode(',', $this->config('disabled'));
             if (in_array(evo()->documentIdentifier, $arr)) {
@@ -131,8 +118,31 @@ class Qm
         return true;
     }
 
+    // 引数の既定値は manifest.json の default が渡す。渡っていなければ、プロパティに既定値の無い行（manifest.json に結びつかない行）から読んでいる
+    private function hasBundledDefaults()
+    {
+        if (array_key_exists('tbwidth', (array) event()->params)) {
+            return true;
+        }
+        $plugin = (string) event()->activePlugin;
+        if (empty(self::$refused[$plugin])) {
+            self::$refused[$plugin] = true;
+            evo()->logEvent(
+                0,
+                3,
+                '同梱の QuickManager+ の既定値が渡っていません。プロパティに既定値の無い行から同梱のファイルを読んでいます。',
+                'QuickManager+',
+                ['plugin' => $plugin]
+            );
+        }
+        return false;
+    }
+
     function Run()
     {
+        if (!$this->hasBundledDefaults()) {
+            return;
+        }
 
         $this->tv_buttons();
 
