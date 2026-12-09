@@ -71,7 +71,9 @@ if ($parameter === null) {
     evo()->refuseUnreadableElement('module', $content['name']);
     $output = '<p class="fail">' . hsc(lang('element_manifest_module_not_run')) . '</p>';
 } else {
+    $savedEventParams = evo()->event->saveParams();
     $output = evalModule($content["modulecode"], $parameter);
+    evo()->event->restoreParams($savedEventParams);
 }
 
 // モジュール出力が完全HTML(<html>を含む)なら従来どおり単独ページとして返し、
