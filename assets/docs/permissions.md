@@ -239,8 +239,8 @@
 | `getExecutableModules()` | 実行してよい（無効でない）モジュールの一覧（`id`・`name`・`icon`）。メニューとダッシュボードが使う |
 | `canSaveAnyElement()` | いずれかのエレメントを保存できるか（表の `element.<種類>.save` のどれか）。カテゴリの削除とエレメントの管理の削除リンクが使う |
 | `canSaveElement($type, $mode)` | そのエレメントを保存してよいか。新規（`$mode` が `new`）は `element.<種類>.create`、それ以外は `element.<種類>.save`（前の節）。エレメント 6 種の保存の処理が使う |
-| `isReadOnlyElementEditScreen()` | 今開いている画面が、エレメントの編集画面を読み取り専用で出す画面か。管理画面の各要求で active_users に編集中の id を記録するとき、読み取り専用なら id を 0 にする（`editLockedBy()` に数えられず、保存できる人を止めない。読み取り専用の人も `openElementForm()` でエラー 5 に止められない） |
-| `isElementFormReadOnly($type)` | エレメントの編集画面を読み取り専用で出すか（`canSaveElement()` を画面の `mode` で引いた結果の否定）。保存ボタンを出す条件と読み取り専用にする条件が使う |
+| `isReadOnlyElementEditScreen()` | 今開いている画面が、エレメントの編集画面を読み取り専用で出す画面か。管理画面の各要求で active_users に編集中の id を記録するとき、読み取り専用なら id を 0 にする（`editLockedBy()` に数えられず、保存できる人を止めない） |
+| `isElementFormReadOnly($type)` | エレメントの編集画面を読み取り専用で出すか（`canSaveElement()` を画面の `mode` で引いた結果の否定）。保存ボタンを出す条件と読み取り専用にする条件、`openElementForm()` が編集中のほかの人を確かめるか（`editLockedBy()`。読み取り専用の人は確かめず、エラー 5 で止めない）の判定が使う |
 | `canOpenRoute($action, $frame)` | 画面・断片の入口を開けるか（表の `ROUTE_OPERATIONS`。表に無い入口は true）。`manager/index.php` が振り分けの前に使う |
 
 ### DocumentParser の判定
