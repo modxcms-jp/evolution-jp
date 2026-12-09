@@ -45,7 +45,7 @@ function git($root, array $args)
 }
 
 /** 比べるための形にする。release- と末尾の J（1.3 系までの表記。1.4.0 からは付けない）を、あってもなくても外す */
-function normalizeVersion($version)
+function coreVersionOf($version)
 {
     return preg_replace('/^release-|J$/', '', (string)$version);
 }
@@ -57,7 +57,7 @@ function currentVersion($root)
         fwrite(STDERR, "version.inc.php から \$modx_version を読めません\n");
         exit(2);
     }
-    return normalizeVersion($m[1]);
+    return coreVersionOf($m[1]);
 }
 
 /** 比べるタグを返す。release-* が 1 つも読めなければ exit 2、今の版以下のものが無ければ null */
@@ -75,11 +75,11 @@ function baseTag($root, $arg)
     }
     $best = null;
     foreach ($tags as $tag) {
-        $v = normalizeVersion($tag);
+        $v = coreVersionOf($tag);
         if (version_compare($v, $current, '>')) {
             continue;
         }
-        if ($best === null || version_compare($v, normalizeVersion($best), '>')) {
+        if ($best === null || version_compare($v, coreVersionOf($best), '>')) {
             $best = $tag;
         }
     }

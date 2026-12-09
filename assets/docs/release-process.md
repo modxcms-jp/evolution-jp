@@ -431,19 +431,17 @@ GitHub の Releases ページから該当リリースを開き、「Edit release
 - **マイナーリリース**: `release-1.4.0`（機能追加、下位互換性あり）
 - **パッチリリース**: `release-1.4.1`（バグ修正のみ）
 
-### 末尾の J（#2154）
+### 末尾の J
 
-本体のバージョンの末尾の `J`（`1.3.0J`）は、1.4.0 からやめる。`J` は上流の MODX Evolution と番号が重なるのを区別する印だった。`1.3.0J` は SemVer ではなく、`version_compare()` は `1.3.0J` を `1.3.0` より古いとみなす。
+本体のバージョンの末尾の `J`（`1.3.0J`）は、1.4.0 からやめる。`1.3.0J` は SemVer ではなく、`version_compare()` は `1.3.0J` を `1.3.0` より古いとみなす。
 
 | 系 | 書き方 | 例 |
 | --- | --- | --- |
 | 1.4 以降（`main`） | `J` なし。`version.inc.php` の `$modx_version`・タグ・配布 zip の名前をそろえる | `1.4.0`・`release-1.4.0`・`evo-release-1.4.0.zip` |
 | 1.3 系の修正版（`release/1.3.x`）・それ以前 | `J` を付けたまま | `1.3.2J`・`release-1.3.2J`・`evo-release-1.3.2J.zip` |
 
-- `manager/includes/version.inc.php` の値は、1.4.0 のリリースの版上げ（「基本手順」の 1）で初めて `1.4.0` にする。それまでの `main` は `J` 付きか RC の表記のまま
 - タグと zip の名前は `J` の有無で処理を分けていない（`release.yml`・`build-release-zip.sh` はタグ名をそのまま使う）。保守ブランチの CI も同じスクリプトで動く
-- バージョンを比べる処理は、`J` を外してから `version_compare()` に渡す（`.github/scripts/element-version-lint.php` の `normalizeVersion()`）。`J` 付きの古い形も、なしの形も読める。本体の実行時のコードにはバージョンの大小の比べがなく、画面の表示・`settings_version`（空か `0` かだけを見る）・キャッシュの版の一致・インストーラーのチャンクの退避名（`install/processors/prc_insChunks.inc.php`）で使うだけ
-- 1.4.0 のリリース告知に「1.4.0 から `J` を付けない（アップデートは今までどおり）」と一言書く
+- 本体の版を比べる処理は、`J` の有無のどちらでも読めるようにし、`J` を外す所は 1 か所にまとめる（今は `.github/scripts/element-version-lint.php` の `coreVersionOf()`。実行時に置いたら、lint もそれに合わせる）
 
 正式版の前の `main` は、`manager/includes/version.inc.php` の版を `1.3.0rc2` のような RC の表記にする。RC は配布しない（タグも GitHub の Release も作らない）。配布するのは正式版だけにする。
 
