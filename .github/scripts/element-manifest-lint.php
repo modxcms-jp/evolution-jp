@@ -565,6 +565,12 @@ function selfCheckProperties(array &$violations): void
     $decoded = EvoElementProperties::decode(EvoElementProperties::encode([], ['g' => $grouped]));
     expect($violations, 'group-in-definitions', ($grouped['group'] ?? null) === '表示' && ($decoded['definitions']['g']['group'] ?? null) === '表示');
     expect($violations, 'group-absent', !array_key_exists('group', EvoElementManifest::normalizeProperty(['label' => 'G'])));
+    $odd = EvoElementProperties::decode(EvoElementProperties::encode([], ['g' => ['label' => 'G', 'group' => ['x'], 'placeholder' => ['y']]]));
+    expect($violations, 'group-array-not-written', !isset($odd['definitions']['g']['group']) && !isset($odd['definitions']['g']['placeholder']));
+    $control = new ReflectionMethod('EvoElementPropertiesForm', 'control');
+    $control->setAccessible(true);
+    $html = $control->invoke(null, 'p', ['label' => 'R', 'type' => 'list', 'options' => ['', 'x']], 'x', 'x', 'prop-value-1', false);
+    expect($violations, 'empty-option-label', strpos($html, '> element_prop_empty</label>') !== false, $html);
     // 画面: group が変わるところで小見出し（h3.settings-section）と表を分ける。group の無い行は小見出しなし
     $sections = new ReflectionMethod('EvoElementPropertiesForm', 'definitionSections');
     $sections->setAccessible(true);

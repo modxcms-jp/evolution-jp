@@ -52,6 +52,7 @@ if (isset($content['which_editor'])) {
 ?>
 <script src="<?= manager_asset('media/script/element-category.js') ?>" type="text/javascript"></script>
 <script src="<?= manager_asset('media/script/element-readonly.js') ?>" type="text/javascript"></script>
+<script src="<?= manager_asset('media/script/element-manifest-view.js') ?>" type="text/javascript"></script>
 <script>
     // Added for RTE selection
     function changeRTE() {
@@ -315,6 +316,7 @@ if (isset($content['which_editor'])) {
         EvoElementReadonly.apply(document.forms['mutate']);
         <?php endif; ?>
         EvoElementCategory.init(document.forms['mutate']);
+        EvoElementManifestView.init(document.forms['mutate']);
     })();
     // EvoShellは画面の再表示時にこのscriptを同じwindowで再実行するため、
     // 最上位でconst/letを宣言すると再宣言エラーで保存ハンドラが登録されなくなる

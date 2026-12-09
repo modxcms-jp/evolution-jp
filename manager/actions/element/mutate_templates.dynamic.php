@@ -11,6 +11,7 @@ template('id');
 ?>
     <script src="<?= manager_asset('media/script/element-category.js') ?>" type="text/javascript"></script>
     <script src="<?= manager_asset('media/script/element-readonly.js') ?>" type="text/javascript"></script>
+    <script src="<?= manager_asset('media/script/element-manifest-view.js') ?>" type="text/javascript"></script>
     <script type="text/javascript">
         function duplicaterecord() {
             if (confirm(<?= js_literal(stripcslashes(lang('confirm_duplicate_record'))) ?>)) {
@@ -299,6 +300,7 @@ template('id');
                 })
                 .catch(function () {});
             EvoElementCategory.init(document.forms['mutate']);
+            EvoElementManifestView.init(document.forms['mutate']);
         })();
     </script>
 <?php

@@ -51,6 +51,7 @@ function entity($key, $default = null)
 ?>
 <script src="<?= manager_asset('media/script/element-category.js') ?>" type="text/javascript"></script>
 <script src="<?= manager_asset('media/script/element-readonly.js') ?>" type="text/javascript"></script>
+<script src="<?= manager_asset('media/script/element-manifest-view.js') ?>" type="text/javascript"></script>
 <script language="JavaScript">
     function duplicaterecord() {
         if (confirm(<?= js_literal(stripcslashes(lang('confirm_duplicate_record'))) ?>) == true) {
@@ -699,6 +700,7 @@ function entity($key, $default = null)
         EvoElementReadonly.apply(document.forms['mutate']);
         <?php endif; ?>
         EvoElementCategory.init(document.forms['mutate']);
+        EvoElementManifestView.init(document.forms['mutate']);
     })();
     var itype = document.getElementById('type');
     if (itype) itype.addEventListener('change', function() {

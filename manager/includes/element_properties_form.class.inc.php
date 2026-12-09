@@ -282,7 +282,7 @@ final class EvoElementPropertiesForm
             if (!empty($definition['required'])) {
                 $label .= ' <span class="warning" title="' . hsc(lang('required_field')) . '">*</span>';
             }
-            if ($type !== 'list-multi') {
+            if ($type !== 'list-multi' && !self::usesRadio($definition)) {
                 $label = '<label for="' . $controlId . '">' . $label . '</label>';
             }
             if ($definition['label'] !== $name) {
@@ -359,11 +359,11 @@ final class EvoElementPropertiesForm
                 break;
             case 'integer':
                 $control = '<input id="' . $controlId . '" type="text" inputmode="numeric" name="' . $field . '"' . $placeholder
-                    . ' value="' . hsc($text) . '" class="inputBox">';
+                    . ' value="' . hsc($text) . '">';
                 break;
             case 'list':
                 // 選択肢が少ないとき（はい・いいえなど）は、グローバル設定と同じラジオボタンにする
-                $control = count($options) <= self::RADIO_MAX_OPTIONS
+                $control = self::usesRadio($definition)
                     ? self::radioControl($field, $options, $text, $default !== null)
                     : self::selectControl($controlId, $field, $options, $text, $default !== null);
                 break;
@@ -372,7 +372,7 @@ final class EvoElementPropertiesForm
                 break;
             default:
                 $control = '<input id="' . $controlId . '" type="text" name="' . $field . '"' . $placeholder
-                    . ' value="' . hsc($text) . '" class="inputBox">';
+                    . ' value="' . hsc($text) . '">';
         }
 
         $defaultJson = json_encode(
@@ -387,6 +387,12 @@ final class EvoElementPropertiesForm
         }
         return '<div data-prop data-type="' . hsc($type) . '" data-default="' . hsc($defaultJson) . '">'
             . '<div data-prop-controls>' . $control . '</div>' . $hint . '</div>';
+    }
+
+    /** list の選択肢が少ないとき（RADIO_MAX_OPTIONS 以下）は、セレクトでなくラジオボタンで出す。見出しの label の for も、これで決める */
+    private static function usesRadio(array $definition): bool
+    {
+        return ($definition['type'] ?? 'string') === 'list' && count((array) ($definition['options'] ?? [])) <= self::RADIO_MAX_OPTIONS;
     }
 
     /**
@@ -408,7 +414,7 @@ final class EvoElementPropertiesForm
             $items[] = $item($value, sprintf(lang('element_prop_not_listed'), $value === '' ? lang('element_prop_empty') : $value));
         }
         foreach ($listed as $option) {
-            $items[] = $item($option, $option);
+            $items[] = $item($option, $option === '' ? lang('element_prop_empty') : $option);
         }
         return implode("\n", $items) . "\n";
     }
@@ -416,7 +422,7 @@ final class EvoElementPropertiesForm
     /** 1 つ選ぶ（セレクト）。今の値が選択肢に無いときは、その値を選択肢に足して選んだままにする（保存しても変わらない） */
     private static function selectControl(string $controlId, string $field, array $options, string $value, bool $hasDefault): string
     {
-        $html = '<select id="' . $controlId . '" name="' . $field . '" class="inputBox">';
+        $html = '<select id="' . $controlId . '" name="' . $field . '">';
         $listed = array_map('strval', $options);
         if (!$hasDefault && !in_array('', $listed, true)) {
             // 既定値が無いときは、未設定に戻せるように空の選択肢を置く（未設定のとき、先頭の選択肢を選んでいるように見せない）
@@ -429,7 +435,7 @@ final class EvoElementPropertiesForm
         }
         foreach ($options as $option) {
             $option = (string) $option;
-            $html .= '<option value="' . hsc($option) . '"' . ($option === $value ? ' selected' : '') . '>' . hsc($option) . '</option>';
+            $html .= '<option value="' . hsc($option) . '"' . ($option === $value ? ' selected' : '') . '>' . hsc($option === '' ? lang('element_prop_empty') : $option) . '</option>';
         }
         return $html . '</select>';
     }

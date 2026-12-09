@@ -199,6 +199,10 @@
         cursor: pointer;
     }
 
+    .evo-link-button:hover {
+        color: var(--color-link-hover, var(--color-link, #3b6ea5));
+    }
+
     /* 既定値の表示は、複数行の既定値の改行を残す */
     [data-prop-default-hint] {
         white-space: pre-wrap;

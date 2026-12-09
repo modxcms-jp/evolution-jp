@@ -23,6 +23,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
 ?>
 <script src="<?= manager_asset('media/script/element-category.js') ?>" type="text/javascript"></script>
 <script src="<?= manager_asset('media/script/element-readonly.js') ?>" type="text/javascript"></script>
+<script src="<?= manager_asset('media/script/element-manifest-view.js') ?>" type="text/javascript"></script>
 <script src="<?= manager_asset('media/script/element-properties.js') ?>" type="text/javascript"></script>
 <script type="text/javascript">
     function duplicaterecord() {
@@ -237,6 +238,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
         EvoElementReadonly.apply(document.forms['mutate']);
         <?php endif; ?>
         EvoElementCategory.init(document.forms['mutate']);
+        EvoElementManifestView.init(document.forms['mutate']);
         EvoPropertyDefaults.init(document.forms['mutate']);
     })();
 </script>

@@ -254,11 +254,18 @@ final class EvoElementManifest
         if (isset($definition['group']) && is_string($definition['group']) && $definition['group'] !== '') {
             $out['group'] = $definition['group'];
         }
+        // DB の definitions では、不正な組み合わせを誤りにせず、読むときに外す（placeholder は default の無い string・textarea・integer だけ）
         if (isset($definition['placeholder']) && is_string($definition['placeholder']) && $definition['placeholder'] !== ''
-            && !in_array($type, self::LIST_TYPES, true) && !array_key_exists('default', $definition)) {
+            && self::allowsPlaceholder($type) && !array_key_exists('default', $definition)) {
             $out['placeholder'] = $definition['placeholder'];
         }
         return $out;
+    }
+
+    /** placeholder を置ける型か（list・list-multi には置けない。normalizeProperty() と checkProperty() が同じ判定を使う） */
+    private static function allowsPlaceholder(string $type): bool
+    {
+        return !in_array($type, self::LIST_TYPES, true);
     }
 
     /**
@@ -581,7 +588,7 @@ final class EvoElementManifest
         }
 
         if (array_key_exists('placeholder', $definition)) {
-            if (in_array($type, self::LIST_TYPES, true)) {
+            if (!self::allowsPlaceholder($type)) {
                 $errors[] = ['path' => "{$path}/placeholder", 'message' => "type {$type} には placeholder を置けません"];
             } elseif (array_key_exists('default', $definition)) {
                 $errors[] = ['path' => "{$path}/placeholder", 'message' => 'default があるときは placeholder を置けません（placeholder は既定値を書けない引数のため）'];

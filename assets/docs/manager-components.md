@@ -31,7 +31,7 @@
 | POST・AJAX への CSRF トークンの付与（画面で足さない）。リンク・ボタンの POST（`data-evo-post`）と、送る前の確認（`data-evo-confirm`。EvoDialog で確かめる） | `EvoCsrf` | `manager/media/script/csrf.js` | 先頭の docblock |
 | 素の JS の共通の関数（`Evo.ready()`・`Evo.fetch()`・`Evo.escapeHtml()` など） | `Evo` | `manager/media/script/evo.js` | `jquery-migration.md`（`escapeHtml` は `evo.js` を見る） |
 
-画面ごとの JS（`move-document.js`・`publish-draft.js`・`config-check.js` など）は、その画面のためのもので、ここには載せない。要素（テンプレート・チャンク・スニペットなど）の編集画面だけで共有している `element-category.js`・`element-readonly.js`（`EvoElement*`）と `element-properties.js`（`EvoPropertyDefaults`。プロパティの表の「既定値に戻す」ボタンの出し分けと戻し（入力欄はテキスト・セレクト・ラジオ・チェックボックス）。表は `table.settings`、まとまりの見出しは `h3.settings-section` で、グローバル設定と同じ部品。行は PHP の `EvoElementPropertiesForm` が組む。ボタンの見た目は `forms.css` の `.evo-prop-reset`）も同じ扱いで、使い方は各ファイルの先頭の docblock を見る。
+画面ごとの JS（`move-document.js`・`publish-draft.js`・`config-check.js` など）は、その画面のためのもので、ここには載せない。要素（テンプレート・チャンク・スニペットなど）の編集画面だけで共有している `element-category.js`・`element-readonly.js`・`element-manifest-view.js`（`EvoElement*`。「manifest.json の場所」を押したときの中身のダイアログ。6 画面すべてが読む）と `element-properties.js`（`EvoPropertyDefaults`。プロパティの表の「既定値に戻す」ボタンの出し分けと戻し（入力欄はテキスト・セレクト・ラジオ・チェックボックス）。表は `table.settings`、まとまりの見出しは `h3.settings-section` で、グローバル設定と同じ部品。行は PHP の `EvoElementPropertiesForm` が組む。ボタンの見た目は `forms.css` の `.evo-prop-reset`）も同じ扱いで、使い方は各ファイルの先頭の docblock を見る。
 
 ## 新しい部品を足すとき
 

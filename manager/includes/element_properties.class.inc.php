@@ -723,11 +723,12 @@ final class EvoElementProperties
         }
         if (array_key_exists('default', $definition)) {
             $out['default'] = $definition['default'];
-        } elseif (($definition['placeholder'] ?? '') !== '' && !in_array($type, ['list', 'list-multi'], true)) {
-            $out['placeholder'] = $definition['placeholder'];
         }
-        if (($definition['group'] ?? '') !== '') {
-            $out['group'] = $definition['group'];
+        // placeholder・group は、normalizeProperty() が条件を見て入れたものを、文字列のときだけ写す
+        foreach (['placeholder', 'group'] as $key) {
+            if (isset($definition[$key]) && is_string($definition[$key]) && $definition[$key] !== '') {
+                $out[$key] = $definition[$key];
+            }
         }
         if (!empty($definition['required'])) {
             $out['required'] = true;
