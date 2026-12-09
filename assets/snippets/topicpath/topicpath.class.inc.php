@@ -25,27 +25,27 @@ class TopicPath
 
     public function __construct()
     {
-        $this->set('showTopicsAtHome', '0');
-        $this->set('showAtLeastOneTopic', '0');
-        $this->set('jsonld', '0');
-        $this->array_set('ignoreIDs', '');
-        $this->array_set('disabledOn', '');
-        $this->set('disabledUnder', '');
-        $this->set('menuItemOnly', '1');
-        $this->set('showUnpublished', '1');
-        $this->set('limit', 100);
-        $this->set('topicGap', '...');
-        $this->array_set('titleField', 'menutitle,pagetitle');
-        $this->array_set('descField', 'description,longtitle,pagetitle');
+        $this->set('showTopicsAtHome');
+        $this->set('showAtLeastOneTopic');
+        $this->set('jsonld');
+        $this->array_set('ignoreIDs');
+        $this->array_set('disabledOn');
+        $this->set('disabledUnder');
+        $this->set('menuItemOnly');
+        $this->set('showUnpublished');
+        $this->set('limit');
+        $this->set('topicGap');
+        $this->array_set('titleField');
+        $this->array_set('descField');
         $this->homeId = (int)array_get(event()->params, 'homeId', config('site_start'));
-        $this->array_set('stopIds', '');
+        $this->array_set('stopIds');
         if (array_get(event()->params, 'stopIDs') !== null) {
             logDeprecated('TopicPath &stopIDs', 'TopicPath の &stopIDs は非推奨です。&stopIds に書き換えてください');
             if (array_get(event()->params, 'stopIds') === null) {
                 $this->stopIds = explode(',', event()->params['stopIDs']);
             }
         }
-        $this->set('order', '');
+        $this->set('order');
         $this->set('homeTopicTitle');
         $this->set('homeTopicDesc');
 
@@ -53,8 +53,8 @@ class TopicPath
         // string は古い版のスニペットのプロパティの既定値で、アップデーターはプロパティを残すため、
         // 上げたサイトに残っている。書式は今の simple と同じ
         $legacyThemes = ['li' => 'list', 'string' => 'simple'];
-        $theme = strtolower(trim((string)array_get(event()->params, 'theme', '')));
-        $this->theme = ($legacyThemes[$theme] ?? $theme) ?: 'simple';
+        $theme = strtolower(trim((string)array_get(event()->params, 'theme')));
+        $this->theme = $legacyThemes[$theme] ?? $theme;
 
         // 書式の引数の先頭の @CODE（後ろの : や空白も）を外す。区切りの判定（<li で始まるか）より前に外す
         $this->tpl = [];
@@ -72,6 +72,16 @@ class TopicPath
 
     public function getTopicPath()
     {
+        // 引数の既定値は manifest.json の default が渡す。渡っていなければ、manifest.json に結びつかない行から読んでいる
+        if (!array_key_exists('theme', (array)event()->params)) {
+            evo()->logEvent(
+                0,
+                3,
+                '同梱の TopicPath の既定値が渡っていません。manifest_path の無い行から同梱のファイルを読んでいるか、runSnippet() を通さずに呼んでいます。evo()->runSnippet(\'TopicPath\', $params) で呼んでください。',
+                'TopicPath'
+            );
+            return '';
+        }
         $this->disabledOn = $this->getDisableDocs();
 
         if (!$this->showTopicsAtHome && (int)docid() === $this->homeId) return;
@@ -92,7 +102,7 @@ class TopicPath
         }
 
         if (1 < count($topics) || (count($topics) == 1 && $this->showAtLeastOneTopic)) {
-            if (strpos($this->order, 'r') === 0) {
+            if (strpos((string)$this->order, 'r') === 0) {
                 $topics = array_reverse($topics);
             }
             // JSON-LD は、画面で段を省略した（topicGap）ときも全段で出す
@@ -105,14 +115,15 @@ class TopicPath
         return '';
     }
 
-    private function set($key, $default = null)
+    // 既定値は manifest.json の default が渡す。渡っていない引数は null
+    private function set($key)
     {
-        $this->$key = array_get(event()->params, $key, $default);
+        $this->$key = array_get(event()->params, $key);
     }
 
-    private function array_set($key, $default = null)
+    private function array_set($key)
     {
-        $this->$key = explode(',', array_get(event()->params, $key, $default));
+        $this->$key = explode(',', (string)array_get(event()->params, $key));
     }
 
     // パン屑の HTML と同じ段を BreadcrumbList にする。段は 2 つ以上要る（Google の構造化データの決まり）
