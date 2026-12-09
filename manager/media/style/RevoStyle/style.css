@@ -340,13 +340,6 @@ input[type="button"] {
     cursor: pointer;
 }
 
-form:where(:not(#mutate)) textarea {
-    height: 78px;
-    width: 350px;
-    line-height: 1.5;
-    overflow: auto;
-}
-
 /* -------------------------[ Misc stuff ]--- */
 .sectionBody fieldset {
     padding: 15px;

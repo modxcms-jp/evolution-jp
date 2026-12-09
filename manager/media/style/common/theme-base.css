@@ -600,9 +600,7 @@ form#mutate fieldset#settings_page_settings select {
 
 /* ユーザー・ウェブユーザーの編集とパスワード変更の入力欄（form#mutate の欄の幅は common/forms.css）。
    :where() で、規則の詳細度は増やさずに form#mutate を除く */
-form:where(:not(#mutate)) .sectionBody input.inputBox[type=text],
-form:where(:not(#mutate)) .sectionBody input.inputBox[type=password],
-form:where(:not(#mutate)) .sectionBody select.inputBox {
+.sectionBody :is(input.inputBox[type=text], input.inputBox[type=password], select.inputBox):where(:not(#mutate *)) {
     width: 350px;
 }
 
