@@ -532,6 +532,9 @@ function selfCheckProperties(array &$violations): void
     foreach (['string', 'textarea', 'integer'] as $t) {
         expect($violations, "placeholder-ok-{$t}", EvoElementManifest::propertyErrors(['label' => 'P', 'type' => $t, 'placeholder' => '今のリソース']) === []);
     }
+    $errors = EvoElementManifest::propertyErrors(['label' => 'M', 'type' => 'list-multi', 'options' => ['', 'x']], '/m');
+    expect($violations, 'list-multi-empty-option', array_column($errors, 'path') === ['/m/options'], json_encode($errors));
+    expect($violations, 'list-empty-option-ok', EvoElementManifest::propertyErrors(['label' => 'L', 'type' => 'list', 'options' => ['', 'x']]) === []);
     foreach (['list', 'list-multi'] as $t) {
         $errors = EvoElementManifest::propertyErrors(['label' => 'P', 'type' => $t, 'options' => ['a'], 'placeholder' => 'x'], '/p');
         expect($violations, "placeholder-bad-{$t}", array_column($errors, 'path') === ['/p/placeholder'], json_encode($errors));

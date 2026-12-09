@@ -173,7 +173,7 @@ final class EvoElementPropertiesForm
     }
 
     /**
-     * 送られた prop_value から、list-multi の空の項目を除く。list-multi は何も選ばなくても送られるように、
+     * 送られた prop_value から、list-multi の空の項目を除く（list-multi の options に空文字は置けない前提。EvoElementManifest::checkProperty()）。list-multi は何も選ばなくても送られるように、
      * 空の hidden を先に付けている（choicesControl()）。保存（fromPost()）と、差し戻しの表示（definitionSections()）の両方で通す
      *
      * @param array<string, mixed> $values 名前 => 文字列か、list-multi の文字列の配列

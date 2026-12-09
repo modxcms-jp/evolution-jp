@@ -575,6 +575,10 @@ final class EvoElementManifest
         } elseif ($options !== null) {
             $errors[] = ['path' => "{$path}/options", 'message' => "type {$type} には options を置けません"];
         }
+        if ($type === 'list-multi' && is_array($options) && in_array('', $options, true)) {
+            // 送信で「何も選ばない」を知らせる空の項目（EvoElementPropertiesForm::cleanPosted()）と区別できなくなるため
+            $errors[] = ['path' => "{$path}/options", 'message' => 'type list-multi の options に空文字は置けません'];
+        }
 
         if (array_key_exists('placeholder', $definition)) {
             if (in_array($type, self::LIST_TYPES, true)) {
