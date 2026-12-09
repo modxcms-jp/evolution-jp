@@ -111,11 +111,75 @@
 | --- | --- |
 | `decode($stored)` / `encode($values, $definitions)` | 列の文字列と配列の変換。`decode` は旧形式の文字列も読む |
 | `effective($definitions, $values)` | 既定値と設定値を合わせた、実行時に渡す文字列の配列 |
-| `runtimeValues($row)` | DB の行（`properties`・`manifest_path`）から実行時の値を作る。manifest.json は 1 回の処理で 1 度だけ読み、読めなければ設定値だけで動かして `evo()->logEvent()` で警告する |
+| `runtimeValues($row)` | DB の行（`properties`・`manifest_path`）から実行時の値を作る。manifest.json は 1 回の処理で 1 度だけ読む。読めなければ `null` を返す（その要素は動かさない。「読めない manifest.json」）。ログは呼び出し側が残す |
 | `inspect($row)` | 管理画面のために、行の状態（`none`・`manifest`・`manifest_error`・`definitions`）と定義・設定値・定義の無い設定値（`unknown`）・読めない理由を返す。ログは残さない |
 | `valuesFromForm(...)` | 管理画面のフォームから設定値を作る。定義の無い今の設定値と足す組は、この中で「既定値の無い textarea の定義」に足す。合わない値は `errors` の `code`（`not_integer`・`not_option`・`not_text`・`bad_name`・`duplicate`・`empty_name`）で返す |
 | `sameValue($type, $a, $b)` | 2 つの値が同じか。保存と、表の「既定値と違う行」の出し分けの、比べ方の正本 |
 | `fromLegacy($legacy, $manifestDefinitions)` / `definitionsFromLegacy($legacy)` | 旧形式から読む（次の節） |
+
+## 引数の既定値の置き場所
+
+要素に渡る引数の既定値は、置き場所を 1 つにする。配布の既定値は manifest.json の `default`、サイトごとの既定値は管理画面の「プロパティ」タブの設定値（DB の `properties` 列の `values`）で、要素のコードには既定値を書かない（スニペット・プラグイン・モジュール共通）。実行時には、本体が「配布の既定値 < サイトの既定値」を合わせた配列（`Props`）を作り、呼び出しの引数がそれを上書きする。同梱のスニペットが `&config=名前` で読むプリセット（引数のまとまり）は、サイトの既定値と呼び出しの引数のあいだに入る。重なり方は次の順（右ほど強い）。
+
+    配布の既定値 < サイトの既定値 < プリセット < 呼び出しの引数
+
+引数は、既定値の持ち方で 3 種類に分ける。
+
+| 種類 | manifest.json | コード |
+| --- | --- | --- |
+| 1. 固定の既定値がある | `default` を書く | `$x` をそのまま読む（`??` を書かない） |
+| 2. ページ・言語・形式・サイトの設定で変わる | `placeholder` を書く（何が使われるかの説明） | `$x ?? 計算した値`（または `isset($x) ? … : …`） |
+| 3. 指定があるかが意味を持つ | `default` も `placeholder` も書かない | `isset($x)` |
+
+- 引数が渡らないときに変数が未定義にならないよう、未指定を表す値（`''`・`0`・`false`・`null`・`[]`）を `??` で書くのは、既定値に数えない（例: `$where ?? ''`）。manifest.json にも書かない。意味のある値（`1`・`'all'`・`'menuindex'`・`'Login'` など）だけが既定値で、manifest.json の `default` に書き、コードからは消す
+- manifest.json の無い自作の要素は、DB の `definitions` があればそこが、無ければコードが唯一の置き場所になる（`??` に既定値を書いてよい。同じ値を 2 か所に書くことにならない）
+- 引数は、`default` があると、プロパティタブで空にしない限りいつも渡る（`event()->params` と変数に入る）。`isset($depth)` で「指定したか」を見るコードは、いつも真になる。呼び出しに書いたかを知りたいときは、次の `callParams` を見る
+
+### callParams
+
+`event()->callParams` は、要素を呼び出した側が書いた引数だけの配列（既定値・サイトの設定値・プリセットを含まない）。キーがあるかを見るために使い、値は `event()->params` か変数から読む。
+
+| 要素 | 入るもの |
+| --- | --- |
+| スニペット | `[[Ditto? &depth=`2`]]` のタグに書いた引数、または `runSnippet()` の第 2 引数 |
+| プラグイン | `invokeEvent()` の `$extParams`（イベントが渡した値） |
+| モジュール | 空（モジュールの呼び出しに引数は無い） |
+
+- 値は書かれたままの文字列。`evalSnippet()` が `params` に行う `'true'`・`'false'` の真偽への変換を通らない
+- 入れ子のスニペット・プラグインが動いたあとは、外側の値に戻る（`enterSnippet()`・`leaveSnippet()` と `invokeEvent()` が控えて戻す）。外側の `event()->params` が消える件は別（#2155）
+- 例: `array_key_exists('depth', event()->callParams)` は、呼び出しに `&depth` を書いたときだけ真
+
+### プリセット
+
+同梱のスニペット（Ditto・Wayfinder）は、`&config=名前` で、引数のまとまりを読める。
+
+- 形は、値の配列を返す PHP のファイル（`return ['hideSubMenus' => 1, 'level' => 2];`）。JSON は使わない（配列や関数の名前も値にできるようにするため）。manifest.json にプリセットの宣言は足さない
+- 置き場所は、同梱のものは `assets/snippets/<名前>/configs/<名前>.config.php`、サイトが作るものは `@FILE サイトのルートからのパス`（`.php` だけ）。サイトが作るものはスニペットのディレクトリの外に置く（アップデートの上書きで消えないようにするため）
+- 関数の中で読むので、`$modx` やスニペットの変数は見えない。必要なら `evo()` を使う
+- 配列でない値を返す・見つからないプリセットは、エラー（type 3）をシステムログに残し、スニペットは出力を返さない
+- `configs/default.config.php`（常に読むプリセット）は読まない。残っていれば、ログで知らせる。サイトの既定値は、プロパティタブに移す
+
+### 読めない manifest.json
+
+`manifest_path` がある行で manifest.json を読めないとき（ファイルが無い・壊れている・本体のファイルを読めない）、その要素は動かさない。
+
+- スニペットは空を返し、プラグインは飛ばし（ほかのプラグインは動く）、モジュールは画面の本文の欄にエラーの文を出す
+- ログにエラー（type 3。タイトル `Element manifest`、コンテキストに `type` と `name`）を、1 回の要求につき要素ごとに 1 件だけ残す。読めない理由は、要素の編集画面の「プロパティ」タブが出す（`EvoElementProperties::inspect()`）
+- 既定値の無いまま動かすと、引数の抜けで誤った出力になるため。キャッシュの `名前Props` には `null` が入り、実行側は `array_key_exists()` で見る（`cache-mechanism.md`）
+
+### 同梱の要素の入口の守り
+
+同梱の要素の処理のファイル（`snippet.ditto.php` など）は、manifest.json に結びついた行から呼ばれる前提で、既定値を持たない。`manifest_path` の無い行（コードを変えた複製・自作のスニペットが同梱のファイルを `require` したもの）から読まれると既定値が渡らないので、先頭で、既定値を持つ引数のうち 1 つが渡っているかを見る。
+
+    if (!array_key_exists('format', (array) event()->params)) {
+        evo()->logEvent(0, 3, '…既定値が渡っていません…', 'Ditto');
+        return '';
+    }
+
+- 見る引数は、manifest.json に `default` があり、プロパティタブで消せないもの（Ditto `format`・Wayfinder `sortBy`・eForm `formid`・TopicPath `theme`・WebLogin `expireTime`・QuickManager+ `tbwidth`・ManagerManager `config_chunk`）
+- 渡っていなければ、エラー（type 3）をログに残し、スニペットは `''` を返し、プラグインは何もせず戻る
+- 同梱のファイルを自作のスニペットから使うときは、ファイルを読まず `return evo()->runSnippet('Ditto', $params);` で呼ぶ
+- コードが同梱のものと同じ `manifest_path` の空の行は、アップデートのマイグレーション（`20261209_120000_link_bundled_element_copies`）が manifest.json に結びつける（`migrations.md`）
 
 ## 管理画面
 
@@ -249,4 +313,4 @@ CI の `Element manifest lint`（`.github/scripts/element-manifest-lint.php`）�
 
 ## キャッシュとの関係
 
-スニペット・プラグインのキャッシュ（`temp/cache/snippet.siteCache.idx.php`・`plugin.siteCache.idx.php`）の `名前Props` には、既定値と設定値を合わせた配列を入れ、実行時に manifest.json を毎回読まない。manifest.json を直したら、キャッシュを消すまで実行時の既定値は変わらない（アップデーター・`php evo.php migrate`・管理画面の保存はキャッシュを消す）。詳しくは `cache-mechanism.md` の「要素のプロパティ」。
+スニペット・プラグインのキャッシュ（`temp/cache/snippet.siteCache.idx.php`・`plugin.siteCache.idx.php`）の `名前Props` には、既定値と設定値を合わせた配列を入れ、実行時に manifest.json を毎回読まない。manifest.json を直したら、キャッシュを消すまで実行時の既定値は変わらない（アップデーター・`php evo.php migrate`・管理画面の保存はキャッシュを消す。スニペットは要求ごとに DB から作るので、すぐ変わる）。manifest.json を読めない要素は `null` で、キャッシュを消すまでプラグインは飛ばされ続ける。詳しくは `cache-mechanism.md` の「要素のプロパティ」。
