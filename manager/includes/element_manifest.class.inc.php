@@ -59,6 +59,9 @@ final class EvoElementManifest
     /** @var array */
     private $data;
 
+    /** 読み込んだファイルの文字列そのまま（fromFile() だけが入れる） */
+    private $source = '';
+
     /** @var string */
     private $relativePath;
 
@@ -120,7 +123,15 @@ final class EvoElementManifest
         }
         $data = json_decode($raw, true);
 
-        return self::build($forSchema, $data, $relativePath, dirname($full));
+        $manifest = self::build($forSchema, $data, $relativePath, dirname($full));
+        $manifest->source = $raw;
+        return $manifest;
+    }
+
+    /** 読み込んだファイルの文字列そのまま（管理画面で中身を見せるため。fromFile() で読んだときだけ入る） */
+    public function source(): string
+    {
+        return $this->source;
     }
 
     /**
@@ -225,7 +236,7 @@ final class EvoElementManifest
     /**
      * プロパティの定義を、省いた項目を補った形にする。default は書かれているときだけ入れる
      *
-     * @return array{label: string, description: string, type: string, options: array, required: bool, default?: mixed}
+     * @return array{label: string, description: string, type: string, options: array, required: bool, default?: mixed, placeholder?: string, group?: string}
      */
     public static function normalizeProperty(array $definition): array
     {
@@ -240,7 +251,21 @@ final class EvoElementManifest
         if (array_key_exists('default', $definition)) {
             $out['default'] = $definition['default'];
         }
+        if (isset($definition['group']) && is_string($definition['group']) && $definition['group'] !== '') {
+            $out['group'] = $definition['group'];
+        }
+        // DB の definitions では、不正な組み合わせを誤りにせず、読むときに外す（placeholder は default の無い string・textarea・integer だけ）
+        if (isset($definition['placeholder']) && is_string($definition['placeholder']) && $definition['placeholder'] !== ''
+            && self::allowsPlaceholder($type) && !array_key_exists('default', $definition)) {
+            $out['placeholder'] = $definition['placeholder'];
+        }
         return $out;
+    }
+
+    /** placeholder を置ける型か（list・list-multi には置けない。normalizeProperty() と checkProperty() が同じ判定を使う） */
+    private static function allowsPlaceholder(string $type): bool
+    {
+        return !in_array($type, self::LIST_TYPES, true);
     }
 
     /**
@@ -251,6 +276,24 @@ final class EvoElementManifest
     public static function propertyTypes(): array
     {
         return self::schema()['$defs']['property']['properties']['type']['enum'];
+    }
+
+    /** プロパティの名前の決まり（スキーマの properties の propertyNames が正本） */
+    private static function propertyNameRule(): array
+    {
+        return self::schema()['properties']['properties']['propertyNames'];
+    }
+
+    /** プロパティの名前として使える形か（スキーマの propertyNames を当てる。管理画面の足す行が使う） */
+    public static function isPropertyName(string $name): bool
+    {
+        return !EvoJsonSchemaLite::validate([$name => true], ['type' => 'object', 'propertyNames' => self::propertyNameRule()]);
+    }
+
+    /** プロパティの名前の最大の長さ（スキーマの propertyNames の maxLength） */
+    public static function propertyNameMaxLength(): int
+    {
+        return (int) self::propertyNameRule()['maxLength'];
     }
 
     /** 読み込んだ JSON Schema（1 回の処理で 1 度だけ読み、未対応のキーワードがないかも確かめる） */
@@ -538,6 +581,18 @@ final class EvoElementManifest
             }
         } elseif ($options !== null) {
             $errors[] = ['path' => "{$path}/options", 'message' => "type {$type} には options を置けません"];
+        }
+        if ($type === 'list-multi' && is_array($options) && in_array('', $options, true)) {
+            // 送信で「何も選ばない」を知らせる空の項目（EvoElementPropertiesForm::cleanPosted()）と区別できなくなるため
+            $errors[] = ['path' => "{$path}/options", 'message' => 'type list-multi の options に空文字は置けません'];
+        }
+
+        if (array_key_exists('placeholder', $definition)) {
+            if (!self::allowsPlaceholder($type)) {
+                $errors[] = ['path' => "{$path}/placeholder", 'message' => "type {$type} には placeholder を置けません"];
+            } elseif (array_key_exists('default', $definition)) {
+                $errors[] = ['path' => "{$path}/placeholder", 'message' => 'default があるときは placeholder を置けません（placeholder は既定値を書けない引数のため）'];
+            }
         }
 
         if (array_key_exists('default', $definition)) {

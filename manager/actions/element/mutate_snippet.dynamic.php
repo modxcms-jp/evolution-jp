@@ -7,6 +7,8 @@ $content = manager()->openElementForm('snippet', lang('snippet'));
 $id = (int) ($content['id'] ?? 0);
 sessionv('*itemname', $content ? $content['name'] : 'New snippet');
 
+// プロパティの表は DB の行（manifest_path・properties・version）から出す。差し戻された入力は重ねない
+$storedRow = $content;
 // restore saved form
 $content = manager()->restoreElementFormValues($content, 'snippet');
 
@@ -16,11 +18,13 @@ function entity($key, $default = null)
     return $content[$key] ?? $default;
 }
 
-include_once __DIR__ . '/properties_readonly.inc.php';
+require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
 
 ?>
 <script src="<?= manager_asset('media/script/element-category.js') ?>" type="text/javascript"></script>
 <script src="<?= manager_asset('media/script/element-readonly.js') ?>" type="text/javascript"></script>
+<script src="<?= manager_asset('media/script/element-manifest-view.js') ?>" type="text/javascript"></script>
+<script src="<?= manager_asset('media/script/element-properties.js') ?>" type="text/javascript"></script>
 <script type="text/javascript">
     function duplicaterecord() {
         if (confirm(<?= js_literal(stripcslashes(lang('confirm_duplicate_record'))) ?>)) {
@@ -128,9 +132,9 @@ include_once __DIR__ . '/properties_readonly.inc.php';
                 <!-- PHP text editor end -->
             </div>
 
-            <!-- Properties -->
-            <div class="tab-page" id="tabProps">
-                <h2 class="tab"><?= lang('settings_properties') ?></h2>
+            <!-- Settings -->
+            <div class="tab-page" id="tabConfig">
+                <h2 class="tab"><?= lang('settings_config') ?></h2>
                 <table>
                     <?php
 
@@ -170,6 +174,9 @@ include_once __DIR__ . '/properties_readonly.inc.php';
                         'body' => ob_get_clean(),
                     ]);
 
+                    // 識別子・バージョン・manifest.json の場所（要素そのものの情報）
+                    echo EvoElementPropertiesForm::render('snippet', $storedRow);
+
                     $snippetErrorReporting = entity('error_reporting', EvoErrorReporting::INHERIT);
                     echo EvoFieldRow::render([
                         'label' => lang('a17_error_reporting_title'),
@@ -177,31 +184,35 @@ include_once __DIR__ . '/properties_readonly.inc.php';
                         'help' => lang('a17_error_reporting_msg'),
                     ]);
 
-                    $from = "[+prefix+]site_modules AS sm " .
-                        "INNER JOIN [+prefix+]site_module_depobj AS smd ON smd.module=sm.id AND smd.type=40 " .
-                        "INNER JOIN [+prefix+]site_snippets AS ss ON ss.id=smd.resource ";
-                    $ds = db()->select(
-                        'sm.id,sm.name,sm.guid',
-                        $from,
-                        "smd.resource='{$id}' AND sm.enable_sharedparams='1'",
-                        'sm.name'
-                    );
-                    if (db()->count($ds) > 0) {
-                        $options = '';
-                        while ($row = db()->getRow($ds)) {
-                            $options .= '<option value="' . hsc($row['guid']) . '"' . (entity('moduleguid') == $row['guid'] ? " selected='selected'" : "") . ">" . hsc($row['name']) . "</option>";
-                        }
-                        echo EvoFieldRow::render([
-                            'label' => lang('import_params'),
-                            'body' => '<select name="moduleguid" style="width:300px;">' . $options . '</select>',
-                            'help' => lang('import_params_msg'),
-                        ]);
-                    }
-
-                    echo element_properties_readonly_row(lang('snippet_properties'), $content);
                     ?>
                 </table>
             </div>
+
+            <!-- Properties -->
+            <?php
+            $from = "[+prefix+]site_modules AS sm " .
+                "INNER JOIN [+prefix+]site_module_depobj AS smd ON smd.module=sm.id AND smd.type=40 " .
+                "INNER JOIN [+prefix+]site_snippets AS ss ON ss.id=smd.resource ";
+            $ds = db()->select(
+                'sm.id,sm.name,sm.guid',
+                $from,
+                "smd.resource='{$id}' AND sm.enable_sharedparams='1'",
+                'sm.name'
+            );
+            $importRow = '';
+            if (db()->count($ds) > 0) {
+                $options = '';
+                while ($row = db()->getRow($ds)) {
+                    $options .= '<option value="' . hsc($row['guid']) . '"' . (entity('moduleguid') == $row['guid'] ? " selected='selected'" : "") . ">" . hsc($row['name']) . "</option>";
+                }
+                $importRow = EvoFieldRow::render([
+                    'label' => lang('import_params'),
+                    'body' => '<select name="moduleguid" style="width:300px;">' . $options . '</select>',
+                    'help' => lang('import_params_msg'),
+                ]);
+            }
+            echo EvoElementPropertiesForm::tab('snippet', $storedRow, $content, $importRow);
+            ?>
             <div class="tab-page" id="tabHelp">
                 <h2 class="tab">ヘルプ</h2>
                 <?= lang('snippet_msg') ?>
@@ -227,5 +238,7 @@ include_once __DIR__ . '/properties_readonly.inc.php';
         EvoElementReadonly.apply(document.forms['mutate']);
         <?php endif; ?>
         EvoElementCategory.init(document.forms['mutate']);
+        EvoElementManifestView.init(document.forms['mutate']);
+        EvoPropertyDefaults.init(document.forms['mutate']);
     })();
 </script>

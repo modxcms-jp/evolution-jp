@@ -164,6 +164,51 @@
         cursor: not-allowed;
     }
 
+    /* 既定値に戻すボタン（要素のプロパティの表。element-properties.js）。アイコンは images/icons/undo.svg を、リンクの色で塗る。
+       既定値と違う行だけ出す（hidden を付けたものは出さない） */
+    .evo-prop-reset {
+        width: 16px;
+        height: 16px;
+        margin-left: var(--space-1, 4px);
+        background: var(--color-link, #3b6ea5);
+        -webkit-mask: url(images/icons/undo.svg) center / contain no-repeat;
+        mask: url(images/icons/undo.svg) center / contain no-repeat;
+        vertical-align: middle;
+    }
+
+    .evo-prop-reset[hidden] {
+        display: none;
+    }
+
+    /* 定義のある行の、ラベルの横の名前（日付の書式 dateFormat のように、呼び出しや manifest.json での名前を示す） */
+    .evo-prop-name {
+        margin-left: var(--space-1, 4px);
+        color: var(--color-text-muted, #666);
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    /* ボタンをリンクの見た目にしたもの（manifest.json の場所など。押すと何かを開く） */
+    .evo-link-button {
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--color-link, #3b6ea5);
+        font: inherit;
+        text-decoration: underline;
+        cursor: pointer;
+    }
+
+    .evo-link-button:hover {
+        color: var(--color-link-hover, var(--color-link, #3b6ea5));
+    }
+
+    /* 既定値の表示は、複数行の既定値の改行を残す */
+    [data-prop-default-hint] {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+    }
+
     /* 欄の下の説明（書式など） */
     .form-text {
         margin-top: var(--space-1, 4px);

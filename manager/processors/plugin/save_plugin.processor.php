@@ -2,6 +2,7 @@
 if (!isset($modx) || !evo()->isLoggedin()) {
     exit;
 }
+require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
 
 // 新規の保存は新規の画面と同じ権限（new_*）も要る（ManagerAPI::canSaveElement()）
 if (!manager()->canSaveElement('plugin', EvoFormFlow::postedMode('plugin'))) {
@@ -52,6 +53,13 @@ if ($disabled == '0' && manager()->elementNameExists('plugin', $rawName, $formId
     );
 }
 
+// プロパティの設定値。型や選択肢に合わない値は、入力を残して編集画面へ戻す。
+// manifest_path はフォームから受けず、DB の値で定義を決める。表を出していない送信・manifest.json を読めない状態は、列を変えない
+$propertiesForm = EvoElementPropertiesForm::fromPost('plugin', $formId);
+if ($propertiesForm['errors']) {
+    manager()->redirectToElementForm(implode("\n", $propertiesForm['errors']), 'plugin', $formId);
+}
+
 $f = [
     'name' => $rawName,
     'description' => $description,
@@ -61,6 +69,9 @@ $f = [
     'category' => manager()->resolveElementCategory(post_intvar('categoryid'), post_strvar('newcategory')),
     'error_reporting' => $pluginErrorReporting
 ];
+if ($propertiesForm['properties'] !== null) {
+    $f['properties'] = $propertiesForm['properties'];
+}
 if ($isNew) {
     $savedId = db()->insert(db()->escape($f), '[+prefix+]site_plugins');
     if (!$savedId) {

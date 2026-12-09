@@ -12,6 +12,8 @@ if ($content) {
     $content['wrap'] = '1';
 }
 
+// プロパティの表は DB の行（manifest_path・properties・version）から出す。差し戻された入力は重ねない
+$storedRow = $content;
 // 名前の検証で差し戻されたときは、送信した入力を重ねる
 $content = manager()->restoreElementFormValues(
     $content,
@@ -27,10 +29,12 @@ function content($key, $default = null)
     return $content[$key] ?? $default;
 }
 
-include_once __DIR__ . '/properties_readonly.inc.php';
+require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
 ?>
 <script src="<?= manager_asset('media/script/element-category.js') ?>" type="text/javascript"></script>
 <script src="<?= manager_asset('media/script/element-readonly.js') ?>" type="text/javascript"></script>
+<script src="<?= manager_asset('media/script/element-manifest-view.js') ?>" type="text/javascript"></script>
+<script src="<?= manager_asset('media/script/element-properties.js') ?>" type="text/javascript"></script>
 <script type="text/javascript">
     var docid = <?= $id ?>;
     Evo.ready(function() {
@@ -38,6 +42,8 @@ include_once __DIR__ . '/properties_readonly.inc.php';
         EvoElementReadonly.apply(document.forms['mutate']);
         <?php endif; ?>
         EvoElementCategory.init(document.forms['mutate']);
+        EvoElementManifestView.init(document.forms['mutate']);
+        EvoPropertyDefaults.init(document.forms['mutate']);
         const sharedInputs = document.querySelectorAll('input[name="enable_sharedparams"]');
         sharedInputs.forEach(function(el) {
             el.addEventListener('change', function() {
@@ -223,6 +229,9 @@ include_once __DIR__ . '/properties_readonly.inc.php';
                         'body' => ob_get_clean(),
                     ]);
 
+                    // 識別子・バージョン・manifest.json の場所（要素そのものの情報）
+                    echo EvoElementPropertiesForm::render('module', $storedRow);
+
                     ob_start();
                     ?>
                     <input type="text" maxlength="255" style="width: 235px;" name="icon"
@@ -251,10 +260,12 @@ include_once __DIR__ . '/properties_readonly.inc.php';
                         'attr' => ['style' => 'display:none;'],
                     ]);
 
-                    echo element_properties_readonly_row(lang('module_config'), $content);
                     ?>
                 </table>
             </div>
+
+            <!-- Properties -->
+            <?= EvoElementPropertiesForm::tab('module', $storedRow, $content) ?>
 
             <?php if ((int) manager()->action === 107) { ?>
                 <input name="guid" type="hidden" value="<?= manager()->createGuid() ?>" />

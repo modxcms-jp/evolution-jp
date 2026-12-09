@@ -18,6 +18,7 @@
 | セクションの箱（`.sectionHeader`・`.sectionBody`） | 共通の CSS | `manager/media/style/common/sections.css` | `theme-variables.md`（セクション） |
 | 操作ボタンの帯（`#actions`・`.actionButtons`） | 共通の CSS | `manager/media/style/common/action-buttons.css` | `theme-variables.md`（操作ボタンの帯） |
 | ボタン（`.button`）・入力欄 | 共通の CSS | `manager/media/style/common/forms.css` | `theme-variables.md`（フォーム部品） |
+| ボタンをリンクの見た目にする（押すと何かを開く。画面の移動は `a` のまま） | 共通の CSS（`.evo-link-button`）。使っている画面は、要素の編集画面の「設定」タブの「manifest.json の場所」（`EvoElementPropertiesForm::metaRows()`） | `manager/media/style/common/forms.css` | `element-manifest.md`（管理画面） |
 | 編集画面の行（見出しと値） | `EvoFieldRow` | `manager/includes/field_row.class.inc.php`・`manager/media/style/common/field_row.tpl` | `manager-form-row.md` |
 | 右クリック・行の操作のメニュー | `ContextMenu`（PHP。`addItem()` で項目を足す）・`EvoContextMenu`（JS。表示と非表示） | `manager/includes/controls/contextmenu.php`・`manager/media/script/context-menu.js`・`manager/media/style/common/context-menu.css` | `theme-variables.md`（右クリックメニュー） |
 | リソースの右クリックメニューの項目（ツリーと子リソースの一覧が同じ表から描く。権限・状態での出し分け） | `DocumentMenu`（PHP。項目の定義の表）・`EvoDocumentActions.applyMenuState()`（JS。状態での出し分け） | `manager/includes/controls/document_menu.class.php`・`manager/media/script/document-actions.js` | `manager-shell.md`（リソースの右クリックメニュー） |
@@ -30,7 +31,7 @@
 | POST・AJAX への CSRF トークンの付与（画面で足さない）。リンク・ボタンの POST（`data-evo-post`）と、送る前の確認（`data-evo-confirm`。EvoDialog で確かめる） | `EvoCsrf` | `manager/media/script/csrf.js` | 先頭の docblock |
 | 素の JS の共通の関数（`Evo.ready()`・`Evo.fetch()`・`Evo.escapeHtml()` など） | `Evo` | `manager/media/script/evo.js` | `jquery-migration.md`（`escapeHtml` は `evo.js` を見る） |
 
-画面ごとの JS（`move-document.js`・`publish-draft.js`・`config-check.js` など）は、その画面のためのもので、ここには載せない。要素（テンプレート・チャンク・スニペットなど）の編集画面だけで共有している `element-category.js`・`element-readonly.js`・`element-properties.js`（`EvoElement*`）も同じ扱いで、使い方は各ファイルの先頭の docblock を見る。
+画面ごとの JS（`move-document.js`・`publish-draft.js`・`config-check.js` など）は、その画面のためのもので、ここには載せない。要素（テンプレート・チャンク・スニペットなど）の編集画面だけで共有している `element-category.js`・`element-readonly.js`・`element-manifest-view.js`（`EvoElement*`。「manifest.json の場所」を押したときの中身のダイアログ。6 画面すべてが読む）と `element-properties.js`（`EvoPropertyDefaults`。プロパティの表の「既定値に戻す」ボタンの出し分けと戻し（入力欄はテキスト・セレクト・ラジオ・チェックボックス）。表は `table.settings`、まとまりの見出しは `h3.settings-section` で、グローバル設定と同じ部品。行は PHP の `EvoElementPropertiesForm` が組む。ボタンの見た目は `forms.css` の `.evo-prop-reset`）も同じ扱いで、使い方は各ファイルの先頭の docblock を見る。
 
 ## 新しい部品を足すとき
 

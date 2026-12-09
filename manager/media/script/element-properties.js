@@ -1,238 +1,158 @@
 /**
- * 要素（プラグイン・スニペット・モジュール）の編集画面にある、
- * プロパティ（textarea[name=properties]）の設定表を組み立てる。
+ * 要素（スニペット・プラグイン・モジュール）の編集画面のプロパティの表で、「既定値に戻す」ボタンを動かす。
+ * 「追加のパラメーター」の足す行（[data-prop-add-button]）では、最後の名前と値の組 [data-prop-add-pair] を空にして複製し、
+ * [data-prop-add-list] に足す。
  *
- * 説明・値・リストの項目は textContent / value で DOM に入れる（HTML の文字列にしない）。
- * 書き戻す形式は `&key=desc;type;value`（`=` は %3D、`&` は %26）。
+ * 表の行は PHP（EvoElementPropertiesForm）が組む。行（tr）の中に、入力欄の入れ物 [data-prop]（data-type に型、
+ * data-default に既定値の JSON。既定値が無ければ null）、見出しのセルの「既定値に戻す」ボタン [data-prop-reset]、
+ * 入れ物の中の既定値の知らせ [data-prop-default-hint] がある。
+ * 入力欄（テキスト・textarea・セレクト・ラジオボタン・チェックボックス）はいつも触れる。値が既定値と違うあいだだけ、ボタンと既定値の知らせを出す（hidden を外す）。
+ * ボタンを押すと、入力欄を既定値に戻す（既定値が無ければ空にする）。読み取り専用の欄では動かさない。
+ * 比べ方は PHP の EvoElementProperties::sameValue()（保存の比べ方）と同じ（list-multi は集合、integer は整数にそろえた文字列、
+ * ほかは改行を LF にそろえた文字列）。
  *
- * 使い方: EvoElementProperties.configure({...}) のあと、show(ctrl) を呼ぶ。
- *   table:     設定表の table 要素に付ける属性（{style: '…', width: '300', …}）
- *   head:      見出しの文字列の配列。null なら見出しなし
- *   stacked:   true なら 1 列（説明の下に入力欄）、false なら 説明 | 入力欄 の 2 列
- *   rowStyle:  stacked のときの入力欄の div に付ける style
- *   cellStyle: 2 列のときの td に付ける style
+ * 使い方: EvoPropertyDefaults.init(document.forms['mutate']);
  */
 // var への代入で定義する。シェルの画面遷移で再評価されるため（assets/docs/jquery-migration.md を参照）
-var EvoElementProperties = (function () {
+var EvoPropertyDefaults = (function () {
     'use strict';
 
-    const DEFAULTS = {table: {}, head: null, stacked: true, rowStyle: '', cellStyle: ''};
-
-    const state = {
-        params: {},
-        options: Object.assign({}, DEFAULTS)
-    };
-
-    function encode(s) {
-        return String(s).replace(/=/g, '%3D').replace(/&/g, '%26');
-    }
-
-    function decode(s) {
-        return String(s).replace(/%3D/g, '=').replace(/%26/g, '&');
-    }
-
-    function trim(s) {
-        return String(s).replace(/^\s|\s$/, '');
-    }
-
-    function configure(options) {
-        state.options = Object.assign({}, DEFAULTS, options || {});
-    }
-
-    function getForm(ctrl) {
-        return ctrl ? ctrl.form : document.forms['mutate'];
-    }
-
-    function implode() {
-        let s = '';
-        Object.keys(state.params).forEach(function (p) {
-            if (!state.params[p]) return;
-            const v = state.params[p].join(';');
-            if (!v) return;
-            if (s) s += ' ';
-            s += '&' + p + '=' + encode(v);
-        });
-        document.forms['mutate'].properties.value = s;
-    }
-
-    function createOptions(select, items, isSelected) {
-        items.forEach(function (item) {
-            const option = document.createElement('option');
-            option.value = item;
-            option.textContent = item;
-            option.selected = isSelected(item);
-            select.appendChild(option);
-        });
-    }
-
-    function createControl(key, dt, ar, value) {
-        let ctrl;
-        let items;
-        switch (dt) {
-            case 'menu':
-            case 'list': {
-                items = String(ar[2]).split(',');
-                const selectedValue = ar[3];
-                ctrl = document.createElement('select');
-                ctrl.style.width = '168px';
-                if (dt === 'list') ctrl.size = items.length;
-                createOptions(ctrl, items, function (item) {
-                    return item == selectedValue;
-                });
-                break;
-            }
-            case 'list-multi': {
-                items = String(ar[2]).split(',');
-                const selectedValues = (typeof ar[3] !== 'undefined' ? trim(ar[3]) : '').split(',');
-                ctrl = document.createElement('select');
-                ctrl.size = items.length;
-                ctrl.multiple = true;
-                ctrl.style.width = '168px';
-                createOptions(ctrl, items, function (item) {
-                    return selectedValues.indexOf(item) !== -1;
-                });
-                break;
-            }
-            case 'textarea':
-                ctrl = document.createElement('textarea');
-                ctrl.className = 'phptextarea';
-                ctrl.cols = 50;
-                ctrl.rows = 4;
-                ctrl.value = value;
-                break;
-            default: // int, string
-                ctrl = document.createElement('input');
-                ctrl.type = 'text';
-                ctrl.size = 30;
-                ctrl.value = value;
-                break;
-        }
-        ctrl.name = 'prop_' + key;
-        ctrl.id = 'prop_' + key;
-        ctrl.addEventListener('change', function () {
-            set(key, dt, ctrl);
-        });
-        return ctrl;
-    }
-
-    function createTable(rows) {
-        const opt = state.options;
-        const table = document.createElement('table');
-        Object.keys(opt.table).forEach(function (name) {
-            table.setAttribute(name, opt.table[name]);
-        });
-        if (opt.head) {
-            const tr = document.createElement('tr');
-            opt.head.forEach(function (label) {
-                const td = document.createElement('td');
-                td.textContent = label;
-                tr.appendChild(td);
+    function controls(box) {
+        return Array.prototype.slice.call(box.querySelectorAll('[data-prop-controls] input, [data-prop-controls] select, [data-prop-controls] textarea'))
+            .filter(function (el) {
+                return el.type !== 'hidden';
             });
-            const thead = document.createElement('thead');
-            thead.appendChild(tr);
-            table.appendChild(thead);
+    }
+
+    function defaultValue(box) {
+        try {
+            return JSON.parse(box.getAttribute('data-default'));
+        } catch (e) {
+            return null;
         }
-        rows.forEach(function (row) {
-            const tr = document.createElement('tr');
-            if (opt.stacked) {
-                const td = document.createElement('td');
-                const desc = document.createElement('div');
-                desc.textContent = row.desc;
-                const box = document.createElement('div');
-                if (opt.rowStyle) box.setAttribute('style', opt.rowStyle);
-                box.appendChild(row.ctrl);
-                td.appendChild(desc);
-                td.appendChild(box);
-                tr.appendChild(td);
+    }
+
+    function lineFeeds(text) {
+        return String(text).replace(/\r\n?/g, '\n');
+    }
+
+    function currentValue(box) {
+        const list = controls(box);
+        if (box.getAttribute('data-type') === 'list-multi') {
+            return list.filter(function (el) {
+                return el.checked;
+            }).map(function (el) {
+                return el.value;
+            });
+        }
+        if (list.length && list[0].type === 'radio') {
+            const checked = list.filter(function (el) {
+                return el.checked;
+            })[0];
+            return checked ? checked.value : '';
+        }
+        return list.length ? list[0].value : '';
+    }
+
+    function set(items) {
+        return Array.from(new Set(items.map(String))).sort().join('\n');
+    }
+
+    function isDefault(box) {
+        const value = currentValue(box);
+        const def = defaultValue(box);
+        if (box.getAttribute('data-type') === 'list-multi') {
+            return set(value) === set(Array.isArray(def) ? def : []);
+        }
+        const other = lineFeeds(def === null ? '' : def);
+        if (box.getAttribute('data-type') === 'integer') {
+            return integerText(value) === integerText(other);
+        }
+        return lineFeeds(value) === other;
+    }
+
+    // 前後の空白を除き、整数として読める文字列は先頭の 0 を落とす（`05` と `5` は同じ。PHP の sameValue() と同じ）
+    function integerText(text) {
+        const trimmed = String(text).trim();
+        return /^-?[0-9]{1,18}$/.test(trimmed) ? String(parseInt(trimmed, 10)) : trimmed;
+    }
+
+    function update(box) {
+        const row = box.closest('tr');
+        if (!row) return;
+        const same = isDefault(box);
+        const button = row.querySelector('[data-prop-reset]');
+        const hint = box.querySelector('[data-prop-default-hint]');
+        if (button) button.hidden = same;
+        if (hint) hint.hidden = same;
+    }
+
+    function reset(box) {
+        const def = defaultValue(box);
+        controls(box).forEach(function (el) {
+            if (el.type === 'checkbox') {
+                el.checked = Array.isArray(def) && def.indexOf(el.value) !== -1;
+            } else if (el.type === 'radio') {
+                el.checked = el.value === (typeof def === 'string' ? def : '');
             } else {
-                const tdDesc = document.createElement('td');
-                const tdCtrl = document.createElement('td');
-                if (opt.cellStyle) {
-                    tdDesc.setAttribute('style', opt.cellStyle);
-                    tdCtrl.setAttribute('style', opt.cellStyle);
-                }
-                tdDesc.textContent = row.desc;
-                tdCtrl.appendChild(row.ctrl);
-                tr.appendChild(tdDesc);
-                tr.appendChild(tdCtrl);
+                el.value = typeof def === 'string' ? def : '';
             }
-            table.appendChild(tr);
         });
-        return table;
+        update(box);
+        // 値が変わったことを、フォームの変更を見張る処理（change）にも伝える
+        const first = controls(box)[0];
+        if (first) first.dispatchEvent(new Event('change', {bubbles: true}));
     }
 
-    function show(ctrl) {
-        state.params = {};
-        const f = getForm(ctrl);
-        if (!f) return;
-
-        const tr = document.getElementById('displayparamrow');
-        const dp = f.properties.value ? f.properties.value.split('&') : [];
-        if (!dp.length) {
-            tr.style.display = 'none';
-            implode();
-            return;
-        }
-
-        const rows = [];
-        dp.forEach(function (line) {
-            const pair = trim(line).split('=');
-            const key = pair[0];
-            const ar = String(pair[1]).split(';');
-            const desc = ar[0];
-            const dt = ar[1];
-            const value = decode(ar[2] ? ar[2] : '');
-
-            // 後で書き戻すために値を覚えておく
-            if (key && (dt === 'list' || dt === 'list-multi')) state.params[key] = [desc, dt, value, ar[3]];
-            else if (key) state.params[key] = [desc, dt, value];
-
-            if (dt) rows.push({desc: desc, ctrl: createControl(key, dt, ar, value)});
+    function locked(box) {
+        return controls(box).some(function (el) {
+            return el.disabled || el.readOnly;
         });
-
-        const box = document.getElementById('displayparams');
-        box.replaceChildren(createTable(rows));
-        tr.style.display = '';
-        implode();
     }
 
-    function set(key, dt, ctrl) {
-        if (!ctrl || !state.params[key]) return;
-        let v;
-        switch (dt) {
-            case 'int':
-                ctrl.value = parseInt(ctrl.value);
-                if (isNaN(ctrl.value)) ctrl.value = 0;
-                v = ctrl.value;
-                break;
-            case 'menu':
-            case 'list':
-                state.params[key][3] = ctrl.options[ctrl.selectedIndex].value;
-                implode();
-                return;
-            case 'list-multi':
-                state.params[key][3] = Array.from(ctrl.options).filter(function (o) {
-                    return o.selected;
-                }).map(function (o) {
-                    return o.value;
-                }).toString();
-                implode();
-                return;
-            default:
-                v = ctrl.value + '';
-                break;
-        }
-        state.params[key][2] = v;
-        implode();
+    // 「追加のパラメーター」の足す行: 最後の組を空にして複製し、並べる。読み取り専用（ボタンが disabled）のときは何もしない
+    function addPair(button) {
+        const cell = button.closest('td');
+        const list = cell ? cell.querySelector('[data-prop-add-list]') : null;
+        const last = list ? list.lastElementChild : null;
+        if (!last || button.disabled) return;
+        const pair = last.cloneNode(true);
+        pair.querySelectorAll('input, textarea').forEach(function (el) {
+            el.value = '';
+        });
+        list.appendChild(pair);
+        const first = pair.querySelector('input, textarea');
+        if (first) first.focus();
     }
 
-    return {
-        configure: configure,
-        show: show,
-        set: set,
-        // 保存済みの値（プラグインの「パラメーターの取り込み」が参照する）
-        get params() {
-            return state.params;
-        }
-    };
+    function init(form) {
+        if (!form || !form.addEventListener || form.getAttribute('data-prop-defaults-bound')) return;
+        form.setAttribute('data-prop-defaults-bound', '1');
+        const onEdit = function (event) {
+            const box = event.target && event.target.closest ? event.target.closest('[data-prop]') : null;
+            if (box) update(box);
+        };
+        form.addEventListener('input', onEdit);
+        form.addEventListener('change', onEdit);
+        form.addEventListener('click', function (event) {
+            const adder = event.target && event.target.closest ? event.target.closest('[data-prop-add-button]') : null;
+            if (adder) {
+                addPair(adder);
+                return;
+            }
+            const button = event.target && event.target.closest ? event.target.closest('[data-prop-reset]') : null;
+            const row = button ? button.closest('tr') : null;
+            const box = row ? row.querySelector('[data-prop]') : null;
+            if (!box || button.disabled || locked(box)) return;
+            reset(box);
+            // ラジオは、選ばれているラジオにフォーカスを当てる
+            const list = controls(box);
+            const target = list.filter(function (el) {
+                return el.type === 'radio' && el.checked;
+            })[0] || list[0];
+            if (target) target.focus();
+        });
+    }
+
+    return {init: init};
 })();

@@ -8,9 +8,13 @@ if (!isset($modx) || !evo()->isLoggedin()) {
     exit;
 }
 
+require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
+
 $content = manager()->openElementForm('chunk', lang('chunk'));
 $id = (int) ($content['id'] ?? 0);
 sessionv('*itemname', $content ? $content['name'] : 'New Chunk');
+// manifest.json のパスと版は DB の行から出す。差し戻された入力は重ねない
+$storedRow = $content;
 
 // restore saved form
 $formRestored = manager()->hasFormValues();
@@ -48,6 +52,7 @@ if (isset($content['which_editor'])) {
 ?>
 <script src="<?= manager_asset('media/script/element-category.js') ?>" type="text/javascript"></script>
 <script src="<?= manager_asset('media/script/element-readonly.js') ?>" type="text/javascript"></script>
+<script src="<?= manager_asset('media/script/element-manifest-view.js') ?>" type="text/javascript"></script>
 <script>
     // Added for RTE selection
     function changeRTE() {
@@ -286,6 +291,8 @@ if (isset($content['which_editor'])) {
                         'label' => lang('resource_opt_richtext'),
                         'body' => ob_get_clean(),
                     ]);
+
+                    echo EvoElementPropertiesForm::render('chunk', $storedRow);
                     ?>
                 </table>
             </div>
@@ -309,6 +316,7 @@ if (isset($content['which_editor'])) {
         EvoElementReadonly.apply(document.forms['mutate']);
         <?php endif; ?>
         EvoElementCategory.init(document.forms['mutate']);
+        EvoElementManifestView.init(document.forms['mutate']);
     })();
     // EvoShellは画面の再表示時にこのscriptを同じwindowで再実行するため、
     // 最上位でconst/letを宣言すると再宣言エラーで保存ハンドラが登録されなくなる

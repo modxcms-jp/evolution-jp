@@ -2,7 +2,7 @@
 
 要素（スニペット・プラグイン・モジュール・チャンク・テンプレート・TV）の名前・説明・版・プロパティの定義を書く JSON のファイル `manifest.json` の決まり。DB にはサイトごとの状態（設定値・有効か無効か・イベントの紐付け）だけを残し、定義は manifest.json から読む。経緯と段階（M1〜M5）は ExecPlan `.agent/plans/2026-12-07-element-manifest.md`（Issue #2075）。
 
-この文書は仕様と、読み込み・検証のクラスの決まり。同梱の要素の登録（インストーラー）と実行時（DocumentParser・キャッシュ・モジュールの実行）は manifest.json を読む。管理画面が manifest.json を読む部分は、段階ごとに移している途中で、そのたびにこの文書へ足す（今は、スニペット・プラグイン・モジュールの編集画面は、プロパティの今の値を読むだけの表で出し、保存で `properties` を書き換えない）。
+この文書は仕様と、読み込み・検証のクラスの決まり。同梱の要素の登録（インストーラー）と実行時（DocumentParser・キャッシュ・モジュールの実行）は manifest.json を読む。管理画面が manifest.json を読む部分は、段階ごとに移している途中で、そのたびにこの文書へ足す（今は、スニペット・プラグイン・モジュールの編集画面がプロパティの表を出して設定値を保存する。manifest.json の生成と、プラグインの DocBlock の貼り付けは次の段階）。
 
 用語は `EvoElementTypes`（`manager/includes/element_types.class.inc.php`）のキーにそろえる。種類は `template`・`chunk`・`snippet`・`plugin`・`module`・`tmplvar`（インストーラーの `tv` は `tmplvar`）。
 
@@ -80,10 +80,16 @@
 | `type` | `string`（省くとこれ）・`textarea`・`integer`・`list`（1 つ選ぶ）・`list-multi`（いくつか選ぶ） |
 | `options` | 選択肢の文字列の配列。`list`・`list-multi` には必須、ほかには置けない |
 | `default` | 既定値。`string`・`textarea` は文字列、`integer` は整数、`list` は `options` のどれか、`list-multi` は `options` から選んだ文字列の配列 |
+| `placeholder` | 管理画面の空の入力欄に薄く出す文字列。表示だけで、実行時には何も渡さない。`string`・`textarea`・`integer` だけに置け、`list`・`list-multi` と、`default` があるプロパティには置けない（誤り）。DB の `definitions` にも同じ項目を書ける |
+| `group` | 管理画面で行をまとめる小見出しの文字列（1〜100 字）。プロパティの並び順のまま、前の行と `group` が変わったところで小見出しを出す。`group` の無い行は小見出しを出さない。実行時は見ない。型を問わず置ける。DB の `definitions` にも書ける |
 | `required` | 管理画面で印を出すだけ。実行時は見ない |
 
+- `list-multi` の `options` に空文字は置けない（誤り。送信で「何も選ばない」を知らせる空の項目と区別できなくなるため。旧形式の選択肢は空を除いて読むので、移した定義には出ない）
 - 名前は `[A-Za-z_][A-Za-z0-9_.-]*`
+- `group` の無い行は、先頭にまとめて並べる（小見出しの付いた行のあいだに置くと、見出しなしの表がその位置で挟まる）
+- DB の `definitions` では、不正な組み合わせ（`list` の `placeholder`、`default` と `placeholder` の併記など）を誤りにせず、読むときに外す
 - `default` を書かないプロパティは、未設定のとき実行時に渡さない（スニペットの中の `isset($tpl)` が偽になる）
+- 既定値を書けない引数（値がページや言語で変わるもの。例: Ditto の `parents` は今のリソース、`dateFormat` は言語ごとの書式）には、`default` の代わりに `placeholder` で、空のときに何が使われるかを書く（「今のリソース」など）。`default` を書くと実行時に値が渡って挙動が変わるため、書けない引数だけに使う。欄は空のままで、触らずに保存しても値は入らない。`placeholder` が無い既定値の無い欄は、「未設定」と出る
 - 真偽の型は無い。2 択は `list` の `true,false` で書く
 - 多言語のラベルは今は無い
 
@@ -106,8 +112,53 @@
 | `decode($stored)` / `encode($values, $definitions)` | 列の文字列と配列の変換。`decode` は旧形式の文字列も読む |
 | `effective($definitions, $values)` | 既定値と設定値を合わせた、実行時に渡す文字列の配列 |
 | `runtimeValues($row)` | DB の行（`properties`・`manifest_path`）から実行時の値を作る。manifest.json は 1 回の処理で 1 度だけ読み、読めなければ設定値だけで動かして `evo()->logEvent()` で警告する |
-| `valuesFromForm(...)` | 管理画面のフォームから設定値を作る。型や選択肢に合わない値はエラーにする |
+| `inspect($row)` | 管理画面のために、行の状態（`none`・`manifest`・`manifest_error`・`definitions`）と定義・設定値・定義の無い設定値（`unknown`）・読めない理由を返す。ログは残さない |
+| `valuesFromForm(...)` | 管理画面のフォームから設定値を作る。定義の無い今の設定値と足す組は、この中で「既定値の無い textarea の定義」に足す。合わない値は `errors` の `code`（`not_integer`・`not_option`・`not_text`・`bad_name`・`duplicate`・`empty_name`）で返す |
+| `sameValue($type, $a, $b)` | 2 つの値が同じか。保存と、表の「既定値と違う行」の出し分けの、比べ方の正本 |
 | `fromLegacy($legacy, $manifestDefinitions)` / `definitionsFromLegacy($legacy)` | 旧形式から読む（次の節） |
+
+## 管理画面
+
+スニペット・プラグイン・モジュールの編集画面は、専用の「プロパティ」タブを持つ。タブは PHP が組む（`EvoElementPropertiesForm::tab()`。行は `EvoFieldRow`。行の `data-field` は `prop-<名前>`）。カテゴリー・説明・PHP エラーの検出レベルなどの既存の欄は、もう 1 つのタブ（「設定」。モジュールは今の「設定」、スニペットとプラグインは名前を変えた）に残る。定義は manifest.json、manifest.json が無い要素は DB の `definitions`。
+
+プロパティは「要素に毎回渡る既定の引数」で、名前は要素のコードが決める。manifest.json の `properties` は、その一部にラベル・型・既定値などの説明を付けたものにすぎない。名前と値の置き場所は `values` の 1 つで、定義の編集画面と、サイト側が定義を重ねる仕組みは持たない。定義の無い設定値は、正式な機能として「追加のパラメーター」で扱う。
+
+識別子・バージョン・manifest.json の場所は、要素そのものの情報なので、「プロパティ」タブではなく「設定」タブの説明の下に、読むだけの行で出す（`EvoElementPropertiesForm::render()`。manifest.json と結びついているか、バージョンがあるときだけ。manifest.json が読めたときは、場所の文字を押すと中身をダイアログ（`EvoDialog`、等幅の `<pre>`）で見せる。中身は画面を出すときに `EvoElementManifest::source()`（`fromFile()` が確かめて読んだ文字列。`manifest_path` を解いたファイルだけ）を `<template data-manifest-source>` に `hsc()` して埋め込み、`element-manifest-view.js`（`EvoElementManifestView.init(form)`）が `textContent` で `<pre>` に入れる。この JS は、要素の 6 画面（テンプレート・チャンク・スニペット・プラグイン・モジュール・テンプレート変数）すべてが読む（`render()` を呼ぶ画面）。読めないとき（`manifest_error`）はリンクにしない。画面の文言は「バージョン」＝言語ファイルの `element_manifest_version`）。
+
+「プロパティ」タブは、新規作成の画面を含めて、いつも出す（`prop_form` の印も）。中身は、`manifest_error` のときだけ、先頭の知らせ（表の外の段落。下の表の「画面」）と、設定値を名前と値で出す読むだけの行。それ以外は、プロパティの行（定義のある行）と「追加のパラメーター」を置く。表の組み方はグローバル設定（`EvoSettingsForm::renderTab()`）と同じで、表は `table.settings`、まとまりの見出しは `h3.settings-section`。定義の `group` が前の行と変わったところで見出しと表を分け、`group` の無い行は見出しなし。「追加のパラメーター」も、見出し（`h3.settings-section`）の下に説明の文（`.form-text`）を置き、そのあとに表を置く。スニペットとプラグインは、表の先頭に「パラメーターの関連付け」の行（`import_params`）を置く。
+
+1 行に、ラベル・説明（`hsc()` を通す）・型に合った入力欄を置く。`required` は `*` の印だけ。入力欄はいつも触れる（「既定値を使う」のチェックは無い）。ラベルとマニフェストの名前が違う行は、ラベルの横に名前を、灰色の等幅の字で添える（`日付の書式 dateFormat`。`.evo-prop-name`）。既定値が無く空の入力欄には、「未設定」と薄く出して、何も渡さないことを示す（言語ファイルの `element_prop_unset`）。
+
+| 型 | 入力欄 |
+| --- | --- |
+| `string` | 1 行のテキスト欄。値か既定値に改行があるときだけ、複数行のテキスト欄にする（改行を壊さないため） |
+| `textarea` | 複数行のテキスト欄（開始タグの直後に改行を 1 つ足し、先頭の改行が消えないようにする） |
+| `integer` | テキスト欄（数字だけ受ける。サーバーが確かめる） |
+| `list` | 選択肢が 3 つ以下ならラジオボタン（`EvoSettingsForm::radio()` と同じ形。横に並べる）、4 つ以上ならドロップダウン。既定値が無いときは、未設定に戻せるように「未設定」（空の値）を先頭に置く（選択肢に空があるときは置かない）。今の値が選択肢に無いときは、「（選択肢にありません）」の付いた項目を足して選んだままにする（どちらの形も同じ） |
+| `list-multi` | チェックボックス |
+
+- 既定値と違う値の行だけ、ラベルの横に「既定値に戻す」ボタン（`↺` の形のアイコン。`title` と `aria-label` は言語ファイルの `element_prop_reset`）と、欄の下に灰色の「既定値: …」（`.form-text`。説明と同じ大きさ）を出す。押すと入力欄を既定値（無ければ空）に戻し、ボタンと既定値の表示が消える。入力して既定値と違えば出し、同じに戻れば消す。比べ方は保存と同じ `EvoElementProperties::sameValue()`（list-multi は並びを問わず集合で、integer は前後の空白を除いて整数にそろえ（`05` と `5` は同じ）、ほかは改行を LF にそろえた文字列で）。JS は同じ比べ方を書き写している。切り替えの JS は `manager/media/script/element-properties.js`（`EvoPropertyDefaults.init(form)`）。画面を開いた時点の出し分けは PHP が決める。アイコンは `manager/media/style/common/images/icons/undo.svg` を CSS の mask で塗る（`.icon-button` に `forms.css` の `.evo-prop-reset` を重ねる）。押して値を戻したときは、`change` を（バブリングして）発火する。読み取り専用の画面（`EvoElementReadonly`）では、ボタンも押せない
+- 今の設定値が、選択肢に無い値のとき（QM の `loadtb` のように、旧形式の値が空だったものや、manifest.json の選択肢を変えたあと）は、その値を「（選択肢にありません）」の付いた選択肢として足して選んだままにする。保存しても値は変わらない。既定値の無い `list` で、今の値が選択肢に無いときは、空の選択肢（「未設定」）と、この足した選択肢の両方を置く（触らずに保存すると、値が消えない）。別の選択肢に変えると、そのあとは元の値を選べない
+- manifest.json の無い要素の、DB の `definitions` の行には「消す」のチェックを付ける。保存すると、定義ごと（値も）なくなる。定義を画面で行えるのは削除だけ
+- 「追加のパラメーター」: 小見出しと説明を 1 つ置く（種類ごとの文。言語ファイルの `element_prop_extra_help_<種類>`）。説明は、スニペットは「呼び出しに同じ名前を書いたときは、呼び出しの値が使われる」（`runSnippet()` が `array_merge(設定値, 呼び出しのパラメーター)`）、プラグインは「イベントが同じ名前の値を渡したときは、イベントの値が使われる」（`invokeEvent()` が設定値のあとに `$extParams` で上書き）、モジュールは「そのまま渡る」（`execute_module.processor.php` が設定値をそのまま渡す）。続けて、定義の無い設定値の行（名前は読むだけ。値はいつも小さな textarea。「消す」のチェックは付けず、空にして保存すると消える）と、名前と値を足す行（空の組が 1 つ。「行を足す」で組を増やす）。旧形式から移った、名前の形に合わない既存の値（日本語の名前など）も、そのまま編集できる。ただし名前に `]` を含むものは `prop_value[名前]` の形で送れないので、読むだけの行にする（送らない。保存しても値は残る）
+- 保存の決まり: 送られた値が既定値と同じなら未設定、違えば設定値にする。今の設定値と同じ値が送られたら、今の値（形も）をそのまま残す（触らずに保存しても設定値は変わらない。ただし既定値と同じ値は未設定になる）。`list-multi` は選択肢の順にそろえて保存する。`textarea` は改行を LF にそろえて保存する。空の扱い: 既定値の無い項目（定義のある行と追加のパラメーター）を空にして送ると、今の値が空文字でも未設定にする（空は渡さない。「今の値と同じなら残す」より先に決まる）。既定値のある `string`・`textarea` を空にして既定値が空でなければ、空文字を設定値にする（空文字を渡す）。`integer` を空にすると未設定。`list-multi` を何も選ばないと、既定値が空でなければ空の配列（何も選ばない設定。空文字を渡す）、既定値が空か無ければ未設定。既定値の無い `list` を空の選択肢にすると未設定。整数にできない文字、選択肢に無い値（今の設定値と同じものは除く）は保存せず、編集画面へ戻して理由を知らせる（送った入力が残る）
+
+保存は `prop_value[名前]`（`list-multi` は `prop_value[名前][]`。何も選ばなかったことを送るため空の hidden が先に付き、`EvoElementPropertiesForm::cleanPosted()` が取り除く。差し戻しの表示も同じ関数を通す。追加のパラメーターの値も同じ名前）・`prop_remove[名前]`（`definitions` の行を消す）・`prop_new_name[]`・`prop_new_value[]`（足す組）・`prop_form`（表を出した印）を `postv()` で受け、`EvoElementProperties::valuesFromForm()` で設定値を作る（`EvoElementPropertiesForm::fromPost()`）。定義の無い今の設定値と足す組は、`valuesFromForm()` の中で「既定値の無い textarea の定義（ラベルは名前）」として、定義の行と同じ経路に通す（今の値と同じなら、形（整数・配列）ごと残す。改行は LF にそろえて比べる）。足す名前の形は、スキーマの `propertyNames` が正本（`EvoElementManifest::isPropertyName()`）。形に合わない・定義や今の設定値やほかの組や「消す」にした名前と重なる・名前が空で値だけがある組は、保存せず差し戻す（入力は残る）。名前も値も空の組は無視する。`prop_form` が無い送信は `properties` を変えない。新規作成でも保存する（定義も設定値も空として扱う）。`manifest_path` はフォームから受けず、DB の値を使う。
+
+状態は `EvoElementProperties::inspect()` が決める。
+
+| 状態 | 条件 | 画面 | 保存 |
+| --- | --- | --- | --- |
+| `none` | `manifest_path` が空で、DB の `definitions`（または旧形式）が無い。設定値だけがあっても同じ（定義の無い設定値は追加のパラメーター） | 追加のパラメーターだけ | 設定値を書く |
+| `manifest` | `manifest_path` があり、読めて正しい | 表と追加のパラメーター（識別子・バージョン・パスは「設定」タブ） | 設定値を書く（`definitions` は書かない） |
+| `manifest_error` | `manifest_path` があるが、ファイルが無い・読めない・空・JSON として壊れている・スキーマに合わない | 警告（場所と理由、設定値は保存しても消えないこと）。設定値を名前と値で出す | 変えない |
+| `definitions` | `manifest_path` が空で、DB の `definitions`（または旧形式）がある | 知らせは出さない（利用者にできることが無いため。M4b で生成ボタンを足すときに、近くに説明を置く）。`definitions` からの表（各行に「消す」）と追加のパラメーター | 設定値と `definitions` を書く（旧形式は JSON になる。「消す」の行は定義ごと除く） |
+
+知らせは、manifest.json を読めない（`manifest_error`）ときだけで、タブの先頭に `role="status"` の段落で出す（画面の中の知らせの共通の部品は無いので、`.warning` の段落）。
+
+チャンク・テンプレート・TV の編集画面も、`manifest_path` か `version` があるとき、同じ行を今の場所に出す（`EvoElementPropertiesForm::render()`）。manifest.json の生成ボタンは次の段階で足す。
+
+一覧（要素の管理 a=76・モジュールの管理 a=106）は、`version` の列を、説明の前に `<strong>` で出す（`element_version_html()`）。
 
 ## 旧形式からの読み方
 
@@ -175,7 +226,7 @@
 - 旧い雛形の読み替え（`notes`）はインストールのログに残す
 - DB に入れる本体は `EvoElementManifest::body()`（先頭の `<?php` の行を外したもの）。旧い雛形は今までと同じ読み方（`element_body()`）
 - DB に書くのは `manifest_path`（manifest.json から読んだ要素だけ。旧い雛形は NULL）・`version`（manifest.json の `version`、無ければ旧い雛形の元の版）・`properties`（スニペット・プラグイン・モジュール）。説明文には版を付けない。オプション画面の説明にだけ、版を付けて出す
-- `properties` 列は JSON（`EvoElementProperties::encode()`）。DB の今の設定値（`values`）を残し、manifest.json のある要素は `definitions` を書かない。旧い雛形から入れる要素だけが、旧い雛形の定義を `definitions` に持つ（`install/functions.php` の `element_properties_json()`）。残す設定値は `EvoElementProperties::carryOverValues()` が決める: 今の行が旧形式の文字列なら、移行と同じ読み方（`fromLegacy()`）。今の行が `definitions` を持つ JSON（旧い雛形から入れた行）なら、今の実効値（既定値と設定値を合わせたもの）のうち、新しい定義の既定値と違うものだけを残し、実効値が空で新しい既定値が空でないものは空文字で残す。旧い雛形から manifest.json に替えて入れ直しても同じ。`definitions` の無い JSON は設定値をそのまま残す
+- `properties` 列は JSON（`EvoElementProperties::encode()`）。DB の今の設定値（`values`）を残し、manifest.json のある要素は `definitions` を書かない。旧い雛形から入れる要素だけが、旧い雛形の定義を `definitions` に持つ（`install/functions.php` の `element_properties_json()`）。残す設定値は `EvoElementProperties::carryOverValues()` が決める: 今の行が旧形式の文字列なら、移行と同じ読み方（`fromLegacy()`）。今の行が `definitions` を持つ JSON（旧い雛形から入れた行）なら、今の実効値（既定値と設定値を合わせたもの）のうち、新しい定義の既定値と違うものだけを残し、実効値が空で新しい既定値が空でないものは空文字で残す。設定値にキーがある名前（明示の空文字を含む）は、新しい定義に `default` があるときだけ比べ、`default` が無い定義ではそのまま残す（空文字を渡す設定が消えない）。旧い雛形から manifest.json に替えて入れ直しても同じ。`definitions` の無い JSON は設定値をそのまま残す
 - プラグインを入れ直すときは、これまでどおり同名の有効な行を無効にして新しい行を入れ、新しい行に設定値・`manifest_path`・`version` を引き継ぐ
 
 ## 検証とクラス
@@ -186,10 +237,11 @@
 | `EvoElementManifest` | `manager/includes/element_manifest.class.inc.php` | `fromFile($relativePath)`・`fromArray($data)`。スキーマと項目どうしの決まりで確かめ、正規化した値を返す。失敗は `EvoElementManifestException`（`errors()` に場所と文の配列） |
 | `EvoElementProperties` | `manager/includes/element_properties.class.inc.php` | プロパティの設定値のモデル |
 | `EvoLegacyDocblock` | `manager/includes/element_legacy_docblock.class.inc.php` | 旧 DocBlock の読み取り |
+| `EvoElementPropertiesForm` | `manager/includes/element_properties_form.class.inc.php` | 編集画面の「プロパティ」タブ（`tab()`）・チャンクなどの識別子とバージョンの行（`render()`）・保存のフォームの読み取り（`fromPost()`）。「管理画面」の節 |
 
 `EvoJsonSchemaLite` が読むキーワードは `type`・`required`・`properties`・`additionalProperties`・`propertyNames`・`enum`・`pattern`・`minLength`・`maxLength`・`items`・`minItems`・`uniqueItems`・`$ref`（同じファイルの `#/$defs/名前` だけ）・`$defs`・`description`・`title`（`$schema`・`$comment` はメモとして許す）。スキーマに知らないキーワードがあれば、黙って飛ばさず `InvalidArgumentException` にする。スキーマにキーワードを足すときは、先にここへ足す。
 
-項目どうしの決まり（スキーマでは書けないもの）は `EvoElementManifest` が確かめる: 種類ごとに書けるキー、`list`・`list-multi` の `options` と `default`、`file` が manifest.json のあるディレクトリの中の実在するファイルであること。`EvoElementManifest::propertyErrors()` は、DB の `definitions` の 1 項目も同じ決まりで確かめる。
+項目どうしの決まり（スキーマでは書けないもの）は `EvoElementManifest` が確かめる: 種類ごとに書けるキー、`list`・`list-multi` の `options` と `default`、`placeholder` は `string`・`textarea`・`integer` だけで、`default` と一緒には置けないこと、`list-multi` の `options` に空文字を置けないこと、`file` が manifest.json のあるディレクトリの中の実在するファイルであること。`EvoElementManifest::propertyErrors()` は、DB の `definitions` の 1 項目も同じ決まりで確かめる。
 
 CI の `Element manifest lint`（`.github/scripts/element-manifest-lint.php`）が、`assets/` の下の manifest.json を全部読んで確かめる（種類のディレクトリと `type` が合うか、識別子と `elementName` が重ならないか）。あわせて、検証のクラスの自己確認（正しい例が通り、壊れた例が落ちること）を走らせる。
 

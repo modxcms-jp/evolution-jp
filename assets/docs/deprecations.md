@@ -284,11 +284,12 @@ PR・Issue: #1357
 
 ### 要素の properties 列と版
 
-スニペット・プラグイン・モジュールの `properties` 列を、旧形式の文字列（`&名前=ラベル;型;値 …`）から JSON に変えた。警告: なし。要素の定義（ラベル・型・選択肢・既定値）は同梱の要素の `manifest.json` に移り、DB には設定値だけが入る（仕様は `element-manifest.md`）。6 つの要素の表には `manifest_path`（manifest.json のパス）と `version`（登録したときの定義の版）の列が増え、説明文の先頭の `<strong>版</strong>` は `version` の列に移る。
+スニペット・プラグイン・モジュールの `properties` 列を、旧形式の文字列（`&名前=ラベル;型;値 …`）から JSON に変えた。警告: なし。要素の定義（ラベル・型・選択肢・既定値）は同梱の要素の `manifest.json` に移り、DB には設定値だけが入る（仕様は `element-manifest.md`）。6 つの要素の表には `manifest_path`（manifest.json のパス）と `version`（登録したときの定義のバージョン）の列が増え、説明文の先頭の `<strong>版</strong>` は `version` の列に移る。
 
 - 列の形は `{"values": {名前: 値}, "definitions": {名前: 定義}}`。`values` は設定値で、キーが無ければ未設定（実行時は既定値）。`definitions` は manifest.json の無い要素だけが持つ。値が空のプロパティは、既定値が無ければ今も実行時に渡らない（移すときに未設定にする）
 - `properties` 列を SQL で直接読んで旧形式の文字列として解釈している拡張は、JSON を読む。同じ要素の実行時の値は `evo()->parseProperties($row['properties'])` ではなく、manifest.json の既定値を合わせた `EvoElementProperties::runtimeValues($row)`（行に `manifest_path` を含める）で取る。`evo()->parseProperties()` は、配列ならそのまま、JSON の文字列なら行の中の定義の既定値と設定値を合わせたもの、旧形式の文字列なら今までの読み方で返すので、旧形式を渡す呼び出しは動き続ける（manifest.json の既定値は、行を渡さない `parseProperties()` からは見えない）
-- 管理画面でプロパティを書き換える欄（textarea）は無くなった。今は今の値を読むだけの表で、編集は次の段階で manifest.json の既定値を元にした表に変わる。それまでは、保存しても `properties` は書き換わらない
+- 管理画面でプロパティを書き換える欄（textarea）と、`&名前=ラベル;型;値` を表にする JS（`EvoElementProperties`）は無くなった。表は manifest.json（または DB の `definitions`）の定義から PHP が組み、利用者が変えた項目だけが `values` に入る（既定値と同じ値に戻すと未設定。「既定値と違う行」の横の「既定値に戻す」ボタンで戻せる）。型や選択肢に合わない値は保存せず、編集画面へ戻す。`list-multi` を何も選ばないと、既定値が空でなければ空の配列（空文字を渡す設定）、空か無ければ未設定。`integer` を空にすると未設定。この JS を呼んでいた拡張・プラグインは動かなくなる。`properties` を POST で送る古い連携は、受け取らない（保存の処理は `prop_value[名前]`・`prop_remove[名前]`・`prop_new_name[]`・`prop_new_value[]` だけを読む）。これまで「既定のプロパティ」の欄に `&名前=値` と書いていた定義の無い設定（たとえば、定義を持たない Ditto に足した `&dateFormat=…`）は、「追加のパラメーター」の名前と値の行になる。ラベルは無くなり、`list` などもテキストの欄になる。名前と値の組は、同梱の要素に足したものも同じ。既定値の無い項目（追加のパラメーターを含む）は、空にして保存すると未設定になり、スニペットなどに渡らない（これまでも空の値は渡らなかった。空文字を設定値に残すのは、既定値のある項目だけ）
+- スニペット・プラグイン・モジュールの編集画面のタブが変わった。これまでの「プロパティ」（プラグインは「設定」と「プロパティ」）は「設定」に、プロパティの表と manifest.json の知らせは新しい「プロパティ」のタブになった（識別子・バージョン・manifest.json の場所は「設定」のタブ）。タブの名前や並びに頼る ManagerManager の規則・プラグインは確かめる。「プロパティ」のタブは新規作成の画面を含めていつも出る
 - アップデートのマイグレーション（`20261207_170000_element_manifest_properties`）が列を足し、版を移し、manifest.json につなぎ、`properties` を移す。同梱の要素の既定値と同じ値は未設定、違う値は設定値として残る。移すときの変更点:
   - `menu` と `list-multi` は、管理画面で選んだ値（4 番目の欄）になる。今は選択肢の全部（`red,blue`）がスニペットに渡っていたので、`menu`・`list-multi` を持つ要素は渡る値が変わる。4 番目の欄の無い `menu` は先頭の選択肢になる。該当する要素とプロパティの名前をシステムログ（`php evo.php log:search "menu or list-multi"`）に警告で残す。同梱の要素には無い
   - 既定値のあるプロパティを空にしていた要素（ManagerManager の `config_chunk`、QM の `hidefields` など）は、既定値に戻さず、空文字を設定値として残す。今は何も渡っていなかったのが、空文字が渡るようになる（`isset()` で見ている拡張は結果が変わる）。外部の雛形から入れた要素を入れ直したときも同じ。マイグレーションで該当した要素とプロパティの名前をシステムログ（`php evo.php log:search "emptied by the site"`）に残す
