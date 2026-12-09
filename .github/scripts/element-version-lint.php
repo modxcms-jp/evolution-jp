@@ -6,8 +6,8 @@
  * 本体のファイルや manifest.json を変えたのに version が同じだと、DB のコードが古いまま残る。
  * version は要素自身の版で、変えたら上げる。決まりは assets/docs/migrations.md の「同梱の要素の manifest.json」。
  *
- * 比べる相手: release-* のタグのうち、版（release- と末尾の J を除いたもの）が
- *   manager/includes/version.inc.php の $modx_version（末尾の J を除く）以下で、version_compare で一番新しいもの。
+ * 比べる相手: release-* のタグのうち、版（release- と、あれば末尾の J を除いたもの）が
+ *   manager/includes/version.inc.php の $modx_version（あれば末尾の J を除く）以下で、version_compare で一番新しいもの。
  *   main の祖先でなくてもよい。release-* が 1 つも読めなければ（git fetch --tags が要る）終了コード 2、
  *   タグはあるが今の版以下のものが無ければ、その旨を出して成功で終える。
  * 対象: assets/{snippets,plugins,modules}/<名前>/manifest.json と、その file の本体。
@@ -44,9 +44,10 @@ function git($root, array $args)
     return [proc_close($proc), $out];
 }
 
-function releaseOf($tag)
+/** 比べるための形にする。release- と末尾の J（1.3 系までの表記。1.4.0 からは付けない）を、あってもなくても外す */
+function normalizeVersion($version)
 {
-    return preg_replace('/^release-|J$/', '', $tag);
+    return preg_replace('/^release-|J$/', '', (string)$version);
 }
 
 function currentVersion($root)
@@ -56,7 +57,7 @@ function currentVersion($root)
         fwrite(STDERR, "version.inc.php から \$modx_version を読めません\n");
         exit(2);
     }
-    return preg_replace('/J$/', '', $m[1]);
+    return normalizeVersion($m[1]);
 }
 
 /** 比べるタグを返す。release-* が 1 つも読めなければ exit 2、今の版以下のものが無ければ null */
@@ -74,11 +75,11 @@ function baseTag($root, $arg)
     }
     $best = null;
     foreach ($tags as $tag) {
-        $v = releaseOf($tag);
+        $v = normalizeVersion($tag);
         if (version_compare($v, $current, '>')) {
             continue;
         }
-        if ($best === null || version_compare($v, releaseOf($best), '>')) {
+        if ($best === null || version_compare($v, normalizeVersion($best), '>')) {
             $best = $tag;
         }
     }

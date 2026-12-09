@@ -11,7 +11,7 @@ Evolution CMS JP Edition のリリースパッケージを作成し、GitHub Rel
 `main` へ直接コミットせず、次のようにリリース準備PRを作成する。
 
 ```bash
-VERSION="1.3.0J"
+VERSION="1.4.0"
 BRANCH="chore/release-${VERSION}"
 
 git fetch origin main
@@ -27,7 +27,7 @@ git switch -c "${BRANCH}" origin/main
 git diff --check
 git diff -- manager/includes/version.inc.php
 git add manager/includes/version.inc.php
-git commit -m "chore(release): バージョンを 1.3.0J に更新"
+git commit -m "chore(release): バージョンを 1.4.0 に更新"
 ```
 
 コミット後、ユーザー確認を取ってリリース準備ブランチを push し、`main` 宛てのPRを作成する。PRがマージされるまでタグ作成へ進まない。
@@ -37,7 +37,7 @@ git commit -m "chore(release): バージョンを 1.3.0J に更新"
 PRマージ後、リリース対象をマージ後の `origin/main` に固定する。ローカルの作業ブランチやPRの元コミットにタグを付けない。
 
 ```bash
-VERSION="1.3.0J"
+VERSION="1.4.0"
 RELEASE_DATE="2026-05-13"
 VERSION_FILE="manager/includes/version.inc.php"
 
@@ -60,7 +60,7 @@ rg -q --fixed-strings "\$modx_version = '${VERSION}'" "${VERSION_FILE}"
 rg -q --fixed-strings "\$modx_release_date = '${RELEASE_DATE}'" "${VERSION_FILE}"
 git log -1 --format='%H%n%s'
 
-# ユーザー確認後にタグ作成（例: release-1.3.0J）
+# ユーザー確認後にタグ作成（例: release-1.4.0）
 git tag "release-${VERSION}" "${MAIN_SHA}"
 
 # タグを push
@@ -78,7 +78,7 @@ git push origin "release-${VERSION}"
 1. リポジトリをチェックアウト
 2. `.github/scripts/build-release-zip.sh` で、タグのコミットから zip ファイルを作成（`git archive` をいちばん強い圧縮で作り、フォルダーの項目を外す）
 3. `.gitattributes` の `export-ignore` に従って、配布対象外のファイルを除外
-4. `evo-release-1.3.0J.zip` を作成し、必須ファイル（`.github/scripts/release-required-files.txt`）が入っているかを確認（欠けていればここで止まる）
+4. `evo-release-1.4.0.zip` を作成し、必須ファイル（`.github/scripts/release-required-files.txt`）が入っているかを確認（欠けていればここで止まる）
 5. GitHub Release を**ドラフト状態**で自動作成し、zip ファイルを添付（リリースノートは手順4で明示した比較範囲から生成して適用）
 
 リリースパッケージの生成方式は `git archive` です。作り方（圧縮の強さ・フォルダーの項目を外す）は `.github/scripts/build-release-zip.sh` だけに書き、`release.yml` と `release-archive-check.sh` が使います。配布対象外のパスは `.github/workflows/release.yml` ではなく、リポジトリルートの `.gitattributes` に `export-ignore` を追加して管理します。
@@ -97,7 +97,7 @@ git tag --list 'release-*' --sort=-v:refname
 
 # 前回リリースタグがある場合は、ユーザーが確認したタグを設定
 PREV_TAG="release-1.3.0J"
-CURR_TAG="release-1.4.0J"
+CURR_TAG="release-1.4.0"
 
 # 前回タグがある場合だけ、タグと祖先関係を確認
 if [[ -n "${PREV_TAG:-}" ]]; then
@@ -175,7 +175,7 @@ fi
 # 上の確認済みのタグまたは比較開始コミットを使う（作成日時順から自動取得しない）
 # PREV_TAG="release-1.3.0J"
 # BASE_REF="<比較開始コミット>"
-# CURR_TAG="release-1.4.0J"
+# CURR_TAG="release-1.4.0"
 
 BASE_REF="${PREV_TAG:-${BASE_REF}}"
 git log "${BASE_REF}..${CURR_TAG}" --format='__COMMIT__%H%x09%s' --name-only | awk '
@@ -251,7 +251,7 @@ gh run watch <run-id> --exit-status
 #### ドラフト Release とZIPの確認
 
 ```bash
-VERSION="1.3.0J"
+VERSION="1.4.0"
 TAG="release-${VERSION}"
 CHECK_DIR=$(mktemp -d)
 ZIP_PATH="${CHECK_DIR}/evo-${TAG}.zip"
@@ -336,7 +336,7 @@ temp/backup/ export-ignore
 
 ### タグの命名規則
 
-- **必須形式**: `release-*`（例: `release-1.3.0J`）
+- **必須形式**: `release-*`（例: `release-1.4.0`）
 - 形式が異なるとワークフローが実行されない
 
 ### GitHub Actions が失敗した場合
@@ -351,14 +351,14 @@ GitHub リポジトリ → Actions タブ → 失敗したワークフロー →
 
 ```bash
 # ローカルのタグを削除
-git tag -d release-1.3.0J
+git tag -d release-1.4.0
 
 # リモートのタグを削除（GitHub Release も削除される）
-git push --delete origin release-1.3.0J
+git push --delete origin release-1.4.0
 
 # 修正後、再度タグを作成して push
-git tag release-1.3.0J
-git push origin release-1.3.0J
+git tag release-1.4.0
+git push origin release-1.4.0
 ```
 
 #### 3. 手動でワークフローを再実行
@@ -427,9 +427,23 @@ GitHub の Releases ページから該当リリースを開き、「Edit release
 
 ## バージョニング規則
 
-- **メジャーリリース**: `release-2.0.0J`（破壊的変更を含む）
-- **マイナーリリース**: `release-1.3.0J`（機能追加、下位互換性あり）
-- **パッチリリース**: `release-1.2.1J`（バグ修正のみ）
+- **メジャーリリース**: `release-2.0.0`（破壊的変更を含む）
+- **マイナーリリース**: `release-1.4.0`（機能追加、下位互換性あり）
+- **パッチリリース**: `release-1.4.1`（バグ修正のみ）
+
+### 末尾の J（#2154）
+
+本体のバージョンの末尾の `J`（`1.3.0J`）は、1.4.0 からやめる。`J` は上流の MODX Evolution と番号が重なるのを区別する印だった。`1.3.0J` は SemVer ではなく、`version_compare()` は `1.3.0J` を `1.3.0` より古いとみなす。
+
+| 系 | 書き方 | 例 |
+| --- | --- | --- |
+| 1.4 以降（`main`） | `J` なし。`version.inc.php` の `$modx_version`・タグ・配布 zip の名前をそろえる | `1.4.0`・`release-1.4.0`・`evo-release-1.4.0.zip` |
+| 1.3 系の修正版（`release/1.3.x`）・それ以前 | `J` を付けたまま | `1.3.2J`・`release-1.3.2J`・`evo-release-1.3.2J.zip` |
+
+- `manager/includes/version.inc.php` の値は、1.4.0 のリリースの版上げ（「基本手順」の 1）で初めて `1.4.0` にする。それまでの `main` は `J` 付きか RC の表記のまま
+- タグと zip の名前は `J` の有無で処理を分けていない（`release.yml`・`build-release-zip.sh` はタグ名をそのまま使う）。保守ブランチの CI も同じスクリプトで動く
+- バージョンを比べる処理は、`J` を外してから `version_compare()` に渡す（`.github/scripts/element-version-lint.php` の `normalizeVersion()`）。`J` 付きの古い形も、なしの形も読める。本体の実行時のコードにはバージョンの大小の比べがなく、画面の表示・`settings_version`（空か `0` かだけを見る）・キャッシュの版の一致・インストーラーのチャンクの退避名（`install/processors/prc_insChunks.inc.php`）で使うだけ
+- 1.4.0 のリリース告知に「1.4.0 から `J` を付けない（アップデートは今までどおり）」と一言書く
 
 正式版の前の `main` は、`manager/includes/version.inc.php` の版を `1.3.0rc2` のような RC の表記にする。RC は配布しない（タグも GitHub の Release も作らない）。配布するのは正式版だけにする。
 
