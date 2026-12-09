@@ -114,7 +114,7 @@
 | `decode($stored)` / `encode($values, $definitions)` | 列の文字列と配列の変換。`decode` は旧形式の文字列も読む |
 | `effective($definitions, $values)` | 既定値と設定値を合わせた、実行時に渡す文字列の配列 |
 | `runtimeValues($row)` | DB の行（`properties`・`manifest_path`）から実行時の値を作る。manifest.json は 1 回の処理で 1 度だけ読む。読めないとき、`requires` を満たさないときは `null` を返す（その要素は動かさない。「読めない manifest.json」「動くのに要るバージョン」）。ログは呼び出し側が残す |
-| `inspect($row)` | 管理画面のために、行の状態（`none`・`manifest`・`manifest_error`・`definitions`）と定義・設定値・定義の無い設定値（`unknown`）・読めない理由を返す。ログは残さない |
+| `inspect($row)` | 管理画面のために、行の状態（`none`・`manifest`・`manifest_error`・`definitions`）と定義・設定値・定義の無い設定値（`unknown`）・読めない理由・`requires` を満たさないもの（`unmet`。空なら満たす）を返す。ログは残さない |
 | `valuesFromForm(...)` | 管理画面のフォームから設定値を作る。定義の無い今の設定値と足す組は、この中で「既定値の無い textarea の定義」に足す。合わない値は `errors` の `code`（`not_integer`・`not_option`・`not_text`・`bad_name`・`duplicate`・`empty_name`）で返す |
 | `sameValue($type, $a, $b)` | 2 つの値が同じか。保存と、表の「既定値と違う行」の出し分けの、比べ方の正本 |
 | `fromLegacy($legacy, $manifestDefinitions)` / `definitionsFromLegacy($legacy)` | 旧形式から読む（次の節） |
@@ -166,16 +166,16 @@
 
     "requires": {"evo": ">=1.4.0 <2.0.0", "php": ">=8.0"}
 
-- 値は、比べる式（`>=`・`>`・`<=`・`<`・`=`・`!=`）とバージョンの組を、半角空白 1 つで区切って並べる。すべて満たすときに満たすとみなす。組の中に空白は置かない（`>= 1.4.0` は誤り）。バージョンは数字を `.` でつなげた 1〜3 桁で、足りない桁は 0 とみなす（`8.0` は `8.0.0`）
+- 値は、比べる式（`>=`・`>`・`<=`・`<`・`=`・`!=`）とバージョンの組を、半角空白 1 つで区切って並べる。すべて満たすときに満たすとみなす。組の中に空白は置かない（`>= 1.4.0` は誤り）。バージョンは数を 1〜3 個 `.` でつなげたもので、足りない桁は 0 とみなす（`8.0` は `8.0.0`）
 - `^`・`~`・`||` は使えない（誤り。`element-manifest-lint` が見つける）。キーが `evo`・`php` 以外、式やバージョンの書き方の誤りも同じ
 - 本体のバージョンは、末尾の `J`（1.3 系の `1.3.2J`）の有無のどちらでも比べられる。`1.3.2J` は `1.3.2` として比べる。`J` を外す所は `EvoVersionRequirement::withoutJ()`（`manager/includes/version_requirement.class.inc.php`）の 1 か所で、比べるのは `EvoVersionRequirement::satisfies($version, $requirement)`。`.github/scripts/element-version-lint.php` もこのファイルを読み込んで使う（`release-process.md` の「末尾の J」）
 - 数字のあとの文字（`1.4.0rc2` の `rc2`・`8.4.1-1ubuntu`）は比べない。`1.4.0rc2` は `1.4.0` として比べる
 - 同梱の要素には書かない（本体と一緒に配るため）。書くのは、外から入れる要素や、manifest.json を本体と別に配る要素
 - `chunk`・`template`・`tmplvar` には書けない（実行する本体がないため）
 
-満たさない要素は動かさない。扱いは、読めない manifest.json（上の「読めない manifest.json」）と同じで、スニペットは空を返し、プラグインは飛ばし、モジュールは画面の本文の欄にエラーの文を出す。確かめるのはキャッシュを作るとき（`EvoElementProperties::runtimeValues()` が `null` を返す所）で、要求ごとに確かめる処理は無い。このため、PHP のバージョンを上げたあとは、サイトのキャッシュを消すまで反映されない（本体のバージョンが変わるアップデートはキャッシュを消す）。
+満たさない要素は動かさない。扱いは、読めない manifest.json（上の「読めない manifest.json」）と同じで、スニペットは空を返し、プラグインは飛ばし、モジュールは画面の本文の欄にエラーの文を出す。確かめるのはキャッシュを作るとき（`EvoElementProperties::runtimeValues()` が `null` を返す所）で、要求ごとに確かめる処理は無い。プラグインはキャッシュのファイルから読むので、PHP のバージョンを上げたあとは、サイトのキャッシュを消すまで反映されない（本体のバージョンが変わるアップデートはキャッシュを消す）。スニペットは要求ごとに DB から読み直して確かめるので、すぐ反映される。
 
-- ログは、読めない場合と同じ 1 回の要求につき要素ごとに 1 件のエラー（type 3、タイトル `Element manifest`）で、文を分ける。コンテキストは `type`・`name` に、`required`（例: `evo >=9.0.0`）と `current`（例: `evo 1.3.2J`）を足す。組み立ては `DocumentParser::refuseUnreadableElement()` の 1 か所で、戻り値が満たさなかった要件の配列（読めないときは空）
+- ログは、読めない場合と同じ 1 回の要求につき要素ごとに 1 件のエラー（type 3、タイトル `Element manifest`）で、文を理由で分ける（読めない・要件を満たさない・プラグインのキャッシュが古い。最後は、読めて要件も満たしているのにキャッシュでは動かさない状態で、キャッシュを消すよう伝える）。コンテキストは `type`・`name` に、`required`（例: `evo >=9.0.0`）と `current`（例: `evo 1.3.2J`）を足す。組み立ては `DocumentParser::refuseElement($type, $name, $row)` の 1 か所で、戻り値が満たさなかった要件の配列（それ以外の理由のときは空）。`$row` は呼び出し元が持つ DB の行で、持たないキャッシュの経路だけ名前で引き直す（プラグインは有効な行だけ）
 - 満たしているかは `EvoElementProperties::unmetRequirements($manifest)`（満たさない要件の配列。空なら満たす）で、`inspect()` の戻り値の `unmet` も同じもの。画面の文は `describeUnmet()` が作る
 
 ## 管理画面

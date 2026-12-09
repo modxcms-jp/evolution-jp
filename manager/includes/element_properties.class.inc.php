@@ -309,14 +309,14 @@ final class EvoElementProperties
         if (!$requires) {
             return [];
         }
-        $current = [
-            'evo' => $evoVersion ?? (string) evo()->getVersionData('version'),
-            'php' => $phpVersion ?? PHP_VERSION,
-        ];
         $unmet = [];
         foreach ($requires as $key => $required) {
-            if (!EvoVersionRequirement::satisfies($current[$key], $required)) {
-                $unmet[] = ['key' => $key, 'required' => $required, 'current' => $current[$key]];
+            // 要るキーのときだけ今のバージョンを取る（evo の要件が無ければ evo() を呼ばない）
+            $current = $key === 'evo'
+                ? ($evoVersion ?? (string) evo()->getVersionData('version'))
+                : ($phpVersion ?? PHP_VERSION);
+            if (!EvoVersionRequirement::satisfies($current, $required)) {
+                $unmet[] = ['key' => $key, 'required' => $required, 'current' => $current];
             }
         }
         return $unmet;

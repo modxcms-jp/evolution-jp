@@ -198,8 +198,11 @@ function getArray($element_name, $action, $nameField = 'name')
     $f[] = "{$tbl_element_name}.id";
     $f[] = "{$tbl_element_name}.description";
     $f[] = "{$tbl_element_name}.version";
-    if (in_array($element_name, ['site_snippets', 'site_plugins'], true)) {
-        $f[] = "{$tbl_element_name}.manifest_path";
+    foreach (EvoElementTypes::all() as $type => $definition) {
+        // requires を書ける種類（スニペット・プラグイン）は、一覧に「動かない」知らせを出すため manifest_path を読む
+        if ($definition['table'] === $element_name && in_array('requires', EvoElementTypes::manifest($type)['keys'], true)) {
+            $f[] = "{$tbl_element_name}.manifest_path";
+        }
     }
     $f[] = "if(isnull({$tbl_categories}.category),'{$no_category}',{$tbl_categories}.category) as category";
     $fields = implode(',', $f);

@@ -68,7 +68,7 @@ sessionv('*itemname', $content['name']);
 
 if ($parameter === null) {
     // manifest.json を読めないモジュール、requires を満たさないモジュールは実行しない（理由はモジュールの編集画面が出す）
-    $unmet = evo()->refuseUnreadableElement('module', $content['name']);
+    $unmet = evo()->refuseElement('module', $content['name'], $content);
     if ($unmet) {
         $described = EvoElementProperties::describeUnmet($unmet);
         $message = sprintf(lang('element_requires_module_not_run'), $described['required'], $described['current']);
