@@ -49,6 +49,8 @@ class DocumentParser
     public $queryTime;
     public $currentSnippet;
     public $currentSnippetCode;
+    /** manifest.json を読めずに動かさなかった要素（refuseUnreadableElement() が 1 回の要求で 1 件だけ記録するための控え） */
+    private $refusedElements = [];
     public $aliases;
     public $entrypage;
     public $dumpSQL;
@@ -3494,7 +3496,9 @@ class DocumentParser
             'snippet' => $this->currentSnippet,
             'call' => $this->currentSnippetCall,
             'code' => $this->currentSnippetCode,
+            'callParams' => $this->event->callParams,
         ];
+        $this->event->callParams = [];
         $this->currentSnippet = $snippetName;
         $this->currentSnippetCall = $snippetName;
         return $previous;
@@ -3505,6 +3509,7 @@ class DocumentParser
         $this->currentSnippet = $previous['snippet'];
         $this->currentSnippetCall = $previous['call'];
         $this->currentSnippetCode = $previous['code'];
+        $this->event->callParams = $previous['callParams'];
     }
 
     public function runSnippet($snippetName, $params = [])
@@ -3512,6 +3517,16 @@ class DocumentParser
         $previous = $this->enterSnippet($snippetName);
 
         if (isset($this->snippetCache[$snippetName])) {
+            // manifest.json を読めないスニペットは動かさない（キャッシュの Props が null）
+            if (
+                array_key_exists($snippetName . 'Props', $this->snippetCache)
+                && $this->snippetCache[$snippetName . 'Props'] === null
+            ) {
+                $this->refuseUnreadableElement('snippet', $snippetName);
+                $this->leaveSnippet($previous);
+
+                return '';
+            }
             // load default params/properties
             $parameters = array_merge(
                 $this->parseProperties(
@@ -3522,6 +3537,7 @@ class DocumentParser
             // run snippet
             $errorReporting = $this->snippetCache[$snippetName . 'ErrorReporting'] ?? EvoErrorReporting::INHERIT;
             $this->currentSnippetCode = $this->snippetCache[$snippetName];
+            $this->event->callParams = is_array($params) ? $params : [];
             $result = $this->evalSnippet(
                 $this->snippetCache[$snippetName],
                 $parameters,
@@ -3541,6 +3557,12 @@ class DocumentParser
             $phpCode = $this->snippetCache[$snippetName] = $row['snippet'];
             $properties = $this->snippetCache["{$snippetName}Props"] = $this->runtimeProperties($row);
             $this->snippetCache["{$snippetName}ErrorReporting"] = $row['error_reporting'] ?? EvoErrorReporting::INHERIT;
+            if ($properties === null) {
+                $this->refuseUnreadableElement('snippet', $snippetName);
+                $this->leaveSnippet($previous);
+
+                return '';
+            }
         } else {
             $phpCode = $this->snippetCache[$snippetName] = "return false;";
             $properties = '';
@@ -3553,6 +3575,7 @@ class DocumentParser
         // run snippet
         $errorReporting = $this->snippetCache["{$snippetName}ErrorReporting"] ?? EvoErrorReporting::INHERIT;
         $this->currentSnippetCode = $phpCode;
+        $this->event->callParams = is_array($params) ? $params : [];
         $result = $this->evalSnippet($phpCode, $parameters, $errorReporting);
 
         $this->leaveSnippet($previous);
@@ -3737,12 +3760,19 @@ class DocumentParser
         if (!$snippetObject) {
             return '';
         }
+        // manifest.json を読めないスニペットは動かさない（キャッシュの Props が null）
+        if (array_key_exists('properties', $snippetObject) && $snippetObject['properties'] === null) {
+            $this->refuseUnreadableElement('snippet', $key);
+            return '';
+        }
 
         $snip_call['name'] = $key;
         $previous = $this->enterSnippet($key);
 
         // current params
         $params = $this->getParamsFromString($snip_call['params']);
+        // 呼び出しに書いた引数だけ（既定値と合わせる前）
+        $this->event->callParams = $params;
 
         if (isset($snippetObject['properties'])) {
             if (is_array($snippetObject['properties'])) {
@@ -4002,7 +4032,8 @@ class DocumentParser
         $snippetObject['name'] = $snip_name;
         $snippetObject['content'] = $this->snippetCache[$snip_name];
 
-        if (isset($this->snippetCache[$snip_name . 'Props'])) {
+        // Props が null（manifest.json を読めない）のときも運ぶ
+        if (array_key_exists($snip_name . 'Props', $this->snippetCache)) {
             $snippetObject['properties'] = $this->snippetCache[$snip_name . 'Props'];
         }
 
@@ -5776,6 +5807,12 @@ class DocumentParser
             // get plugin code and properties
             $pluginCode = $this->getPluginCode($pluginName);
             $pluginProperties = $this->getPluginProperties($pluginName);
+            // manifest.json を読めないプラグインは動かさない（キャッシュの Props が null）
+            if ($pluginProperties === null) {
+                $this->refuseUnreadableElement('plugin', $pluginName);
+                $this->event->cm = $preCm;
+                continue;
+            }
             $pluginErrorReporting = $this->pluginCache[$pluginName . 'ErrorReporting'] ?? EvoErrorReporting::INHERIT;
 
             // load default params/properties
@@ -5788,7 +5825,10 @@ class DocumentParser
 
             // eval plugin
             $this->event->activePlugin = $pluginName;
+            $previousCallParams = $this->event->callParams;
+            $this->event->callParams = is_array($extParams) ? $extParams : [];
             $output = $this->evalPlugin($pluginCode, $parameter, $pluginErrorReporting);
+            $this->event->callParams = $previousCallParams;
             if ($output) {
                 $this->event->cm->addOutput($output);
             }
@@ -5831,7 +5871,7 @@ class DocumentParser
 
     private function getPluginProperties($pluginName)
     {
-        if (!isset($this->pluginCache["{$pluginName}Props"])) {
+        if (!array_key_exists("{$pluginName}Props", $this->pluginCache)) {
             $this->setPluginCache($pluginName);
         }
         return $this->pluginCache["{$pluginName}Props"];
@@ -5872,12 +5912,35 @@ class DocumentParser
 
     /**
      * DB の行（properties・manifest_path）から、実行時に渡す既定の引数の配列を作る。
-     * manifest.json の既定値と設定値を合わせたもので、キャッシュ（snippet・plugin の siteCache）にもこの配列を入れる
+     * manifest.json の既定値と設定値を合わせたもので、キャッシュ（snippet・plugin の siteCache）にもこの配列を入れる。
+     * manifest.json を読めない行は null（その要素は実行しない）
      */
-    private function runtimeProperties(array $row)
+    private function runtimeProperties(array $row): ?array
     {
         require_once MODX_CORE_PATH . 'element_properties.class.inc.php';
         return EvoElementProperties::runtimeValues($row);
+    }
+
+    /**
+     * manifest.json を読めない要素（キャッシュの Props が null）を動かさないときの記録。
+     * 種類と名前の組ごとに、1 回の要求で 1 件だけエラー（type 3）を残す。読めない理由は管理画面（要素の編集画面のプロパティタブ）が出す
+     *
+     * @param string $type 要素の種類（EvoElementTypes のキー）
+     */
+    public function refuseUnreadableElement(string $type, string $name): void
+    {
+        $key = $type . "\0" . $name;
+        if (isset($this->refusedElements[$key])) {
+            return;
+        }
+        $this->refusedElements[$key] = true;
+        evo()->logEvent(
+            0,
+            3,
+            'manifest.json を読めないため、要素を実行しませんでした。要素の編集画面の「プロパティ」タブで理由を確かめてください',
+            'Element manifest',
+            ['type' => $type, 'name' => $name]
+        );
     }
 
     /**

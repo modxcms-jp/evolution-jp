@@ -306,7 +306,7 @@ function selfCheckFiles(array &$violations): void
     expect($violations, 'runtime-legacy-same-as-default', EvoElementProperties::runtimeValues($row, $base) === ['a' => 'x', 'b' => 'v']);
     $row['manifest_path'] = 'assets/snippets/broken/manifest.json';
     $row['properties'] = '{"values":{"b":"v"}}';
-    expect($violations, 'runtime-unreadable-manifest', EvoElementProperties::runtimeValues($row, $base) === ['b' => 'v']);
+    expect($violations, 'runtime-unreadable-manifest', EvoElementProperties::runtimeValues($row, $base) === null);
 
     removeTree($base);
     removeTree($outside);

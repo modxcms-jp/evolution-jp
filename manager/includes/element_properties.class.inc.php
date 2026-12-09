@@ -277,23 +277,26 @@ final class EvoElementProperties
 
     /**
      * DB の行（properties・manifest_path）から、実行時に渡す文字列の配列を作る。
-     * manifest.json は 1 回の処理で 1 度だけ読む。読めなければ設定値だけを返し、evo()->logEvent() で警告を残す
+     * manifest.json は 1 回の処理で 1 度だけ読む。読めなければ null を返す（その要素は実行しない。ログは呼び出し側が残す）
      *
      * $basePath はサイトのルート（省くと MODX_BASE_PATH）
      *
-     * @return array<string, string>
+     * @return array<string, string>|null
      */
-    public static function runtimeValues(array $row, ?string $basePath = null): array
+    public static function runtimeValues(array $row, ?string $basePath = null): ?array
     {
         $info = self::resolve($row, static function (string $path) use ($basePath): EvoElementManifest {
             return self::manifest($path, $basePath);
         });
+        if ($info['state'] === 'manifest_error') {
+            return null;
+        }
         return self::effective($info['definitions'], $info['values']);
     }
 
     /**
      * 管理画面の表のために、DB の行（properties・manifest_path）の状態を調べる。manifest.json は毎回読み直し、読めない理由を返す
-     * （runtimeValues() と違い、警告のログは残さない。画面が理由を出す）。
+     * （runtimeValues() と同じくログは残さない。画面が理由を出す）。
      *
      * state:
      * - none: manifest_path が空で、DB の definitions（または旧形式）も無い。設定値があっても同じ（定義の無い設定値は「追加のパラメーター」として扱う）
@@ -737,7 +740,7 @@ final class EvoElementProperties
     }
 
     /**
-     * 1 回の処理で同じ manifest.json を 1 度だけ読む。読めなければ警告のログを 1 度だけ残し、毎回同じ例外を投げる
+     * 1 回の処理で同じ manifest.json を 1 度だけ読む。読めなければ毎回同じ例外を投げる
      *
      * @throws EvoElementManifestException
      */
@@ -749,12 +752,6 @@ final class EvoElementProperties
                 self::$manifests[$key] = EvoElementManifest::fromFile($path, $basePath);
             } catch (EvoElementManifestException $e) {
                 self::$manifests[$key] = $e;
-                if (function_exists('evo')) {
-                    evo()->logEvent(0, 2, 'manifest.json を読めません', 'Element manifest', [
-                        'path' => $path,
-                        'errors' => $e->errors(),
-                    ]);
-                }
             }
         }
         if (self::$manifests[$key] instanceof EvoElementManifestException) {
