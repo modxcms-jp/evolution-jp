@@ -86,6 +86,7 @@
 - 2026-12-09 / Claude / D15 manifest.json の表示の直し: Ditto の `sortBy` に `placeholder`（「createdon（sortDir だけを指定したとき）」。`sortDir` は `list` で `placeholder` を書けない）、`header`・`footer` に `placeholder`（「形式による（html は空）」）。`properties` だけの変更なので `version` は上げない。
 - 2026-12-09 / Claude / D16 知らせの出し方: `default.config.php` が残っている、`&config=default`、Wayfinder の `@CHUNK` は `logDeprecated()`（type 2。同じ名前は 1 回の要求に 1 件）。見つからないプリセット・配列を返さないプリセット・入口の守り・読めない manifest.json はエラー（type 3）。Ditto の古い名前は今の `logEvent()`（type 2）のまま、`ignored` に「呼び出しに書いていない古い名前」も入れる。
 - 2026-12-09 / Claude / D17 同梱の要素の `version` は上げない。本体のファイル（`snippet.php`・`plugin.php`）は変えず、変えるのは本体が読むファイルと manifest.json の `properties` だけのため（`assets/docs/migrations.md` の「同梱の要素の manifest.json」）。
+- 2026-12-10 / 本人 / 決定（計画の「決めてほしい点」）: D5（標準のテンプレートはコードに残し `placeholder` のまま）、D6（Ditto の `&config=default` も警告してプリセットなしで続ける）、Wayfinder の `&config=breadcrumb.config.php`（ファイル名の指定）はエラーにしてログで `&config=breadcrumb` と書くよう案内する（互換の変更 6）、D7（`[+delim+]`・`[+home+]` の置き換えを Wayfinder 全体の機能にする）。どれも計画の案のとおり。
 - 2026-12-09 / Claude / D18 宣言の無い引数は今回触らない: Ditto の formats の引数（Surprises の 12）と extender の引数（`trunc` など）、Ditto の `outerTpl`（`tplOuter` の別名）、eForm の `category`・`keywords`。宣言していない引数はコードが置き場所（規約）。
 
 ## Outcomes & Retrospective
