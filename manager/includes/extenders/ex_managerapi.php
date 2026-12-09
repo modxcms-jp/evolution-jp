@@ -807,7 +807,10 @@ class ManagerAPI
         abort_if_invalid_id(anyv('id'), true);
         $id = any_intvar('id');
 
-        $username = $this->editLockedBy(EvoFormFlow::screen($type, 'edit'), $id);
+        // 読み取り専用で開く人は保存できないので、編集中のほかの人に止められない
+        $username = $this->isElementFormReadOnly($type)
+            ? ''
+            : $this->editLockedBy(EvoFormFlow::screen($type, 'edit'), $id);
         if ($username !== '') {
             alert()->setError(5, sprintf(lang('lock_msg'), $username, $lockLabel));
             alert()->dumpError();
@@ -1234,6 +1237,23 @@ class ManagerAPI
     public function isElementFormReadOnly(string $type): bool
     {
         return !$this->canSaveElement($type, EvoFormFlow::mode($type));
+    }
+
+    /**
+     * 今開いている画面が、エレメントの編集画面を読み取り専用で出す画面か（isElementFormReadOnly() を、画面から種類を引いて呼ぶ）。
+     * 使う場所: 管理画面の各要求で active_users に「編集中の id」を記録するとき（accesscontrol.inc.php）。
+     * 読み取り専用の閲覧は編集中として記録しない（editLockedBy() に数えられない）
+     *
+     * @return bool
+     */
+    public function isReadOnlyElementEditScreen(): bool
+    {
+        foreach (array_keys(EvoElementTypes::all()) as $type) {
+            if (EvoFormFlow::mode($type) === 'edit') {
+                return $this->isElementFormReadOnly($type);
+            }
+        }
+        return false;
     }
 
     /**
