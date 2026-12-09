@@ -352,7 +352,7 @@ fieldset.tab-page {
 }
 
 /* 日付の欄。カレンダーのアイコンはテーマが --datepicker-icon・--datepicker-icon-focus で変える。
-   テーマの入力欄の規則（form#mutate input など）と詳細度で張り合うので、層に入れない。
+   層に入れた入力欄の規則（common/forms.css）には勝つが、層の外の規則とは詳細度で張り合うので、層に入れない。
    TV の欄の白い地（上の #tv_body の規則）に負けないよう、id を含むセレクタを並べて後ろに置く */
 input.DatePicker,
 #mutate input.DatePicker,
@@ -598,10 +598,11 @@ form#mutate fieldset#settings_page_settings select {
     font-weight: bold;
 }
 
-/* ユーザー・ウェブユーザーの編集とパスワード変更の入力欄 */
-.sectionBody input.inputBox[type=text],
-.sectionBody input.inputBox[type=password],
-.sectionBody select.inputBox {
+/* ユーザー・ウェブユーザーの編集とパスワード変更の入力欄（form#mutate の欄の幅は common/forms.css）。
+   :where() で、規則の詳細度は増やさずに form#mutate を除く */
+form:where(:not(#mutate)) .sectionBody input.inputBox[type=text],
+form:where(:not(#mutate)) .sectionBody input.inputBox[type=password],
+form:where(:not(#mutate)) .sectionBody select.inputBox {
     width: 350px;
 }
 
