@@ -29,7 +29,7 @@
 - [x] (2026-12-10) M1: 本体と規約（`callParams`、読めない要素を実行しない、複製の行を結びつけるマイグレーション、規約の文書）
 - [x] (2026-12-10) M2: Wayfinder
 - [x] (2026-12-10) M3: Ditto
-- [ ] M4: eForm・TopicPath・WebLogin
+- [x] (2026-12-10) M4: eForm・TopicPath・WebLogin
 - [ ] M5: QuickManager+・ManagerManager（最後の PR で `Closes #2151`）
 
 ## Surprises & Discoveries
@@ -61,6 +61,7 @@
 23. （M3）プリセットを読む段が `$dittoID` の組み立てや `language`・`format` の確かめより後にあったため、プリセットに書いた `id` などが効かなかった。置き場所を決めた直後に移した。プリセットの `ditto_base` は警告して無視する。
 24. （M3）`random` クラスを `isset($randomize)` のときだけ読むため、request extender で URL から `randomize` を変えると致命的エラーになる不具合が release/1.3.x と main にある。M3 で直る（使う直前に読む）。1.3.x へは #2164 で持っていく。
 25. （M3）既定値のある引数をプロパティタブで空にすると空文字が渡り、Ditto の `display` では致命的エラーになる（M2 でも同じ）。空の意味は要素全体の決まりなので #2165 に分けた。
+26. （M4）1.2.6J の eForm の本体は `snippet.eform.php` を通らず、`eform.inc.php` を読んで `eForm()` を直接呼ぶ。名前を変えた 1.2 系の複製は結びつかない（D19）ので、守りを `snippet.eform.php` に置くと既定値なしで動いてしまう（PHP 8 はエラー、7.4 はテキストのメールが HTML になるなど黙って変わる）。守りを関数の中へ移した（D22）。TopicPath の 1.2.6J の本体はクラスの守りを通る。WebLogin の 1.2.6J の本体は M4 の前から致命的エラー。M5 でも 1.2 の本体が守りを通るかを確かめる。
 
 ## Decision Log
 
@@ -99,6 +100,7 @@
 - 2026-12-10 / Claude / D19 複製の結びつけの対象: 1.3.0J 以降の同梱のコードと同じ複製に限る。1.2.x の本体は比べる先に足さない（配布物が膨らむ、プラグインの複製はまれ、結びつかない複製は M4・M5 の入口の守りのログで気づける）。Surprises の 17。
 - 2026-12-10 / Claude / D20 規約の文書は、その動きを入れる段階の PR で書く。M1 の文書は 3 種類の規約・`callParams`・読めない manifest.json・結びつけだけ。外した文は Artifacts and Notes の「M2・M3 で戻す文書」。
 - 2026-12-10 / Claude / D21 読めない要素のログは本体の `refuseUnreadableElement()`（public）1 か所で組み立て、モジュールの処理からも呼ぶ。修飾子として呼ぶ経路（Surprises の 14）は例外として文書に 1 文で書き、コードは変えない。
+- 2026-12-10 / Claude / D22 入口の守りは、DB に入る本体（`snippet.php`）ではなく、本体が読むファイルの関数・クラスに置く。`version` を上げない（D17）ので本体に足した守りは既存のサイトに届かず、結びつけの比べる先も変わるため。1.2 系の本体も通る。eForm は `eForm()` の先頭でログを残し、`eform.inc.php` の先頭は `$params` を空にして戻るだけにする。
 - 2026-12-09 / Claude / D18 宣言の無い引数は今回触らない: Ditto の formats の引数（Surprises の 12）と extender の引数（`trunc` など）、Ditto の `outerTpl`（`tplOuter` の別名）、eForm の `category`・`keywords`。宣言していない引数はコードが置き場所（規約）。
 
 ## Outcomes & Retrospective
@@ -371,7 +373,7 @@ WebLogin（行は `assets/snippets/weblogin/snippet.weblogin.php`）:
 | `reminder_message`・`reminder_from`・`reminder_fromname` | グローバル設定・サイト名（`weblogin.processor.inc.php` 95-104） | `placeholder` | 2 | そのまま |
 | `actUserNotFound`・`actInvalidKey`・`actExpire` | `empty()`（`weblogin.processor.inc.php` 40-50・114） | 無し | 未指定 | そのまま |
 
-作業: 表のとおり消し、入口の守り（D9）を足す（eForm は `snippet.eform.php` の管理画面の判定 10 のあと、TopicPath は `snippet.php` の `new TopicPath()` の前、WebLogin は 11-13 のあと）。WebLogin の manifest.json の `logintext`・`logouttext` を `default` に変える。`deprecations.md` の節に 8・11 の 3 つの分を足す。
+作業: 表のとおり消し、入口の守り（D9）を足す（eForm は `eForm()` の先頭と `eform.inc.php` の先頭、TopicPath は `getTopicPath()` の先頭、WebLogin は 11-13 のあと。D22）。WebLogin の manifest.json の `logintext`・`logouttext` を `default` に変える。`deprecations.md` の節に 8・11 の 3 つの分を足す。
 
 ### M5: QuickManager+・ManagerManager
 
@@ -473,7 +475,7 @@ ManagerManager（`assets/plugins/managermanager/mm.inc.php`）: `config_chunk` �
 
 ### M4
 
-- 編集: `assets/snippets/eform/snippet.eform.php`・`eform.inc.php`、`assets/snippets/topicpath/snippet.php`・`topicpath.class.inc.php`、`assets/snippets/weblogin/snippet.weblogin.php`・`weblogin.processor.inc.php`・`manifest.json`、`assets/docs/deprecations.md`。
+- 編集: `assets/snippets/eform/snippet.eform.php`・`eform.inc.php`・`eform.functions.inc.php`、`assets/snippets/topicpath/topicpath.class.inc.php`、`assets/snippets/weblogin/snippet.weblogin.php`・`weblogin.processor.inc.php`・`manifest.json`、`assets/docs/deprecations.md`。
 - 実行: eForm・TopicPath・WebLogin の比べるページ一式と送信・メールを main と比べる（8.4 と 7.4）。メールは mailpit の API（`curl -s http://<addr>:8025/api/v1/messages`）で件名・宛先・本文を取り出して比べる。
 - 期待: 違いなし（日時と Message-ID を除く）。
 - コミットの案: `refactor(eform): 引数の既定値を manifest.json に寄せる`、`refactor(topicpath): 引数の既定値を manifest.json に寄せる`、`refactor(weblogin): 引数の既定値を manifest.json に寄せる`
@@ -547,6 +549,7 @@ Issue の「整理すること」との対応: 1（`default.config.php` の廃�
 - 終わり方: M5 の PR がマージされて #2151 が閉じたら、「ExecPlan の実装と検証が完了した」ことを先に告げ、本人の確認を取ってから `.agent/PLANS.md` の「完了処理プロトコル」（アーカイブへ移す・日付を完了日にする・スキル成長ループ）に進む
 - M1 の PR: #2156（`refactor/2151-m1-element-arg-defaults`）
 - M2 の PR: #2159（`refactor/2151-m2-element-arg-defaults`）。M2 で戻した文書は Wayfinder に限って書いた（「今は Wayfinder」「Wayfinder では」）。M3 で Ditto が入ったら、一般の書き方に戻す: `element-manifest.md` の「### プリセット」の「今は Wayfinder が持つ」・「Wayfinder では、」（エラー・`&config=default`・`@CHUNK`）・「Wayfinder は」（`default.config.php`）・入口の守りの「今は Wayfinder の処理のファイル」、外した「値は、配列・関数の名前・クロージャも書ける」、`migrations.md` の「結びつかない Wayfinder の複製」
+- M4 の PR: （作成後に記録）。
 - M3 の PR: #2166（`refactor/2151-m3-element-arg-defaults`、#2159 の上に積んだ）。M2 で Wayfinder に限った文書は「Ditto・Wayfinder」に戻した。`migrations.md` の複製の文は M4・M5 の入口の守りが入るまで「今は Ditto・Wayfinder」。
 - M2・M3 で戻す文書（D20。M1 の自己レビューで外したもの。そのまま戻さず、その段階の実装に合わせて直す）:
   - `element-manifest.md` の「引数の既定値の置き場所」の冒頭: 「同梱のスニペットが `&config=名前` で読むプリセット（引数のまとまり）は、サイトの既定値と呼び出しの引数のあいだに入る。重なり方は 配布の既定値 < サイトの既定値 < プリセット < 呼び出しの引数」。`callParams` の説明の「（既定値・サイトの設定値・プリセットを含まない）」の「プリセット」（`system.event.class.inc.php` の `$callParams` の docblock も）
