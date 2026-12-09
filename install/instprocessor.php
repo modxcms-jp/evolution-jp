@@ -586,12 +586,21 @@ if (is_dir(MODX_BASE_PATH . 'assets/cache')) {
 }
 
 // RevoStyle が今は同梱していない画像のフォルダ。上書きで更新したサイトに残っていると、
-// 管理画面がアイコンをすべてそこから読み、新しいアイコンがリンク切れになる
-$oldRevoStyleImages = MODX_BASE_PATH . 'manager/media/style/RevoStyle/images';
-if (is_dir($oldRevoStyleImages)) {
+// 管理画面がアイコンをすべてそこから読み、新しいアイコンがリンク切れになる。
+// 途中で消せないものがあっても参照されないよう、先に名前を変えてから消す
+$revoStyleDir = MODX_BASE_PATH . 'manager/media/style/RevoStyle/';
+if (is_dir($revoStyleDir . 'images')) {
+    $movedImages = $revoStyleDir . 'images.removed-' . date('YmdHis');
+    if (!@rename($revoStyleDir . 'images', $movedImages)) {
+        log_install_event('Failed to move the old RevoStyle images directory', [
+            'path' => $revoStyleDir . 'images',
+        ]);
+    }
+}
+foreach (glob($revoStyleDir . 'images.removed-*', GLOB_ONLYDIR) ?: [] as $removedImages) {
     $imageFailures = [];
-    if (Filesystem::deleteTree($oldRevoStyleImages, $imageFailures)) {
-        log_install_event('Removed the old RevoStyle images directory');
+    if (Filesystem::deleteTree($removedImages, $imageFailures)) {
+        log_install_event('Removed the old RevoStyle images directory', ['path' => $removedImages]);
     } else {
         log_install_event('Failed to remove the old RevoStyle images directory', [
             'count' => count($imageFailures),
