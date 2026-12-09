@@ -5927,7 +5927,7 @@ class DocumentParser
      *
      * @param string $type 要素の種類（EvoElementTypes のキー）
      */
-    private function refuseUnreadableElement(string $type, string $name): void
+    public function refuseUnreadableElement(string $type, string $name): void
     {
         $key = $type . "\0" . $name;
         if (isset($this->refusedElements[$key])) {

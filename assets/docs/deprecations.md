@@ -298,14 +298,13 @@ PR・Issue: #1357
 
 PR・Issue: #2075
 
-### 要素の引数の既定値とプリセット
+### 要素の引数の既定値
 
-要素に渡る引数の既定値を、manifest.json の `default` とプロパティタブの設定値に一本化する（仕様は `element-manifest.md` の「引数の既定値の置き場所」）。同梱のスニペット・プラグインは、コードから既定値を消していく。段階ごとに、この節へ変更を足す。警告: 変更ごとにログで知らせる。
+要素に渡る引数の既定値を、manifest.json の `default` とプロパティタブの設定値に一本化する（仕様は `element-manifest.md` の「引数の既定値の置き場所」）。警告: 変更ごとにログで知らせる。
 
-- **読めない manifest.json の要素を実行しない**: `manifest_path` があるのに manifest.json を読めない（ファイルが無い・壊れている・本体のファイルを読めない）要素は、動かさない。これまでは設定値だけで動かし、警告（type 2。`manifest.json を読めません`）を残していた。スニペットは空を返し、プラグインは飛ばし、モジュールは画面の本文の欄にエラーの文を出す。ログにエラー（type 3。タイトル `Element manifest`）を、1 回の要求につき要素ごとに 1 件残す。読めない理由は、要素の編集画面の「プロパティ」タブに出る。直し方は、manifest.json を直すか、直せないなら要素を入れ直すこと（直したらキャッシュを消す。プラグインは消すまで飛ばされ続ける）。確認は `php evo.php log:search "manifest.json" --level=error`
-- **`manifest_path` の無い行から同梱のファイルを読むと止まる**: コードを変えた複製や、自作のスニペットが `return require MODX_BASE_PATH . 'assets/snippets/ditto/snippet.ditto.php';` のように同梱の処理のファイルを直接読んでいるものは、既定値が渡らなくなる。同梱の処理のファイルは、既定値の渡っていない呼び出しをエラー（type 3）で止める（スニペットは空を返し、プラグインは何もせず戻る）。コードが同梱のものと同じ複製は、アップデートのマイグレーション（`20261209_120000_link_bundled_element_copies`）が manifest.json に結びつけ、設定値を引き継ぐので、そのまま動く。直し方:
-  - 自作のスニペットが同梱のファイルを読んでいるとき: ファイルを読まず、同梱のスニペットを `runSnippet()` で呼ぶ。`return evo()->runSnippet('Ditto', $params);`（`$params` は呼び出しの引数。既定値は同梱の manifest.json から渡る）
-  - コードを変えた複製のとき: 変えた部分を、同梱のスニペットを呼ぶ自作のスニペットか、extender・プリセットへ移す。複製を使い続けるなら、manifest.json が無いので、既定値をその複製のプロパティタブ（追加のパラメーター）に書く
+- **読めない manifest.json の要素を実行しない**: `manifest_path` があるのに manifest.json を読めない（ファイルが無い・壊れている・本体のファイルを読めない）要素は、動かさない。これまでは設定値だけで動かし、警告（type 2。`manifest.json を読めません`）を残していた。スニペットは空を返し、プラグインは飛ばし、モジュールは画面の本文の欄にエラーの文を出す。ログにエラー（type 3。タイトル `Element manifest`）を、1 回の要求につき要素ごとに 1 件残す。読めない理由は、要素の編集画面の「プロパティ」タブに出る。ただし、修飾子として呼ぶ経路（`ex_modifiers.php` の `getValueFromPHP()`）は `Props` を見ないので、読めない要素も動く。直し方は、manifest.json を直すか、直せないなら要素を入れ直すこと（直したらキャッシュを消す。プラグインは消すまで飛ばされ続ける）。確認は `php evo.php log:search "manifest.json" --level=error`
+- **同梱のものと同じコードの複製は manifest.json に結びつく**: 1.3.0J 以降の同梱のコードと同じで `manifest_path` が空の行（1.3 で「複製」して作ったものなど）を、アップデートのマイグレーション（`20261209_120000_link_bundled_element_copies`）が、同じ種類の同梱の manifest.json に結びつける。設定値は引き継ぐ。コードを変えた行・自作の要素・1.3.0J より前の同梱のコードの複製は触らない。結びついた要素は、manifest.json の `default` が実行時に渡る。直し方:
+  - 自作のスニペットが同梱のファイルを `require` しているとき: ファイルを読まず、同梱のスニペットを `runSnippet()` で呼ぶ。`return evo()->runSnippet('Ditto', $params);`（`$params` は呼び出しの引数。既定値は同梱の manifest.json から渡る）
 
 PR・Issue: #2151
 
