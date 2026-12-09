@@ -10,7 +10,7 @@ class SystemEvent
     public $activated;
     public $activePlugin;
     public $params = [];
-    /** 今の要素を呼び出した側が書いた引数だけ（既定値・サイトの設定値・プリセットを含まない。値は書かれたまま）。入れた側が戻す */
+    /** 今の要素を呼び出した側が書いた引数だけ（既定値・サイトの設定値を含まない。値は書かれたまま）。入れた側が戻す */
     public $callParams = [];
     public $vars = [];
     public $cm = null;

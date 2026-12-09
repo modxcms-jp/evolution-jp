@@ -26,7 +26,7 @@
 ## Progress
 
 - [x] (2026-12-09) ExecPlan を作る（このファイル）
-- [ ] M1: 本体と規約（`callParams`、読めない要素を実行しない、複製の行を結びつけるマイグレーション、規約の文書）
+- [x] (2026-12-10) M1: 本体と規約（`callParams`、読めない要素を実行しない、複製の行を結びつけるマイグレーション、規約の文書）
 - [ ] M2: Wayfinder
 - [ ] M3: Ditto
 - [ ] M4: eForm・TopicPath・WebLogin
@@ -52,6 +52,9 @@
 14. スニペットを修飾子として呼ぶ経路（`manager/includes/extenders/ex_modifiers.php` の `getValueFromPHP()` 430-457）は `Props` を使わずにコードを動かす。読めない manifest.json の要素もここでは動く。同梱のスニペットは修飾子として使う作りではないので、この計画では触らない。
 15. 1.3.1J の同梱のスニペット・プラグインの DB の本体は、DocBlock と `return require …snippet.ditto.php';` などの 1〜数行で、今の `snippet.php`・`plugin.php` とはコメントと空白を除けば同じ（Ditto・eForm・TopicPath・Wayfinder・WebLogin・QM・ManagerManager を `git show release-1.3.1J:…install_base.tpl` で確かめた）。1.3.0J は実装のときに確かめる。
 16. Wayfinder の標準のテンプレート（`wayfinder.inc.php` 505-507 の `outerTpl`・`rowTpl`・`startItemTpl`）は、指定が無いときだけでなく、指定したテンプレートが読めないとき（`@FILE` のファイルが無い）の戻り先にもなっている。Ditto の `tplPaginate*` の 6 つ（`snippet.ditto.php` 374-386）は、指定が無いときだけの固定の HTML。どちらも manifest.json は `placeholder`（「標準のテンプレート」「既定のリンク」など）。
+17. （M1）15 の続き。1.3.0J と 1.3.1J の `*.install_base.tpl` の違いは eForm・TopicPath のコメントだけで、1.3.0J の複製も今の比べ方で結びつく。1.2.6J とは、Ditto・Wayfinder・TopicPath・DocManager はコメントだけの違いだが、eForm・WebLogin・QM・ManagerManager は本体のコードが違う（eForm は本体で `eform.inc.php` を直接読む、QM は `$qm->jqpath` を書く など）。過去の本体を比べる先に足すと、指紋が PHP の版で変わるトークンの番号を含むので、本体の文字列を持って実行時に指紋にする必要がある。足さず、結びつけの対象を「1.3.0J 以降の同梱のコードと同じ複製」とした（D19）。
+18. （M1）読めない要素の `Props` を `null` にすると、`_getSnippetObject()`・`getPluginProperties()`・`runSnippet()` の `isset()`・`??` は「無い」と読み違える。`array_key_exists()` に直した。
+19. （M1）規約の文書のうち、M2 以降で入る動き（プリセット・入口の守り・`default.config.php` を読まない）を M1 で書くと、M1 だけの main で事実と違う。M1 から外し、外した文を Artifacts and Notes に控えた（D20）。
 
 ## Decision Log
 
@@ -87,6 +90,9 @@
 - 2026-12-09 / Claude / D16 知らせの出し方: `default.config.php` が残っている、`&config=default`、Wayfinder の `@CHUNK` は `logDeprecated()`（type 2。同じ名前は 1 回の要求に 1 件）。見つからないプリセット・配列を返さないプリセット・入口の守り・読めない manifest.json はエラー（type 3）。Ditto の古い名前は今の `logEvent()`（type 2）のまま、`ignored` に「呼び出しに書いていない古い名前」も入れる。
 - 2026-12-09 / Claude / D17 同梱の要素の `version` は上げない。本体のファイル（`snippet.php`・`plugin.php`）は変えず、変えるのは本体が読むファイルと manifest.json の `properties` だけのため（`assets/docs/migrations.md` の「同梱の要素の manifest.json」）。
 - 2026-12-10 / 本人 / 決定（計画の「決めてほしい点」）: D5（標準のテンプレートはコードに残し `placeholder` のまま）、D6（Ditto の `&config=default` も警告してプリセットなしで続ける）、Wayfinder の `&config=breadcrumb.config.php`（ファイル名の指定）はエラーにしてログで `&config=breadcrumb` と書くよう案内する（互換の変更 6）、D7（`[+delim+]`・`[+home+]` の置き換えを Wayfinder 全体の機能にする）。どれも計画の案のとおり。
+- 2026-12-10 / Claude / D19 複製の結びつけの対象: 1.3.0J 以降の同梱のコードと同じ複製に限る。1.2.x の本体は比べる先に足さない（配布物が膨らむ、プラグインの複製はまれ、結びつかない複製は M4・M5 の入口の守りのログで気づける）。Surprises の 17。
+- 2026-12-10 / Claude / D20 規約の文書は、その動きを入れる段階の PR で書く。M1 の文書は 3 種類の規約・`callParams`・読めない manifest.json・結びつけだけ。外した文は Artifacts and Notes の「M2・M3 で戻す文書」。
+- 2026-12-10 / Claude / D21 読めない要素のログは本体の `refuseUnreadableElement()`（public）1 か所で組み立て、モジュールの処理からも呼ぶ。修飾子として呼ぶ経路（Surprises の 14）は例外として文書に 1 文で書き、コードは変えない。
 - 2026-12-09 / Claude / D18 宣言の無い引数は今回触らない: Ditto の formats の引数（Surprises の 12）と extender の引数（`trunc` など）、Ditto の `outerTpl`（`tplOuter` の別名）、eForm の `category`・`keywords`。宣言していない引数はコードが置き場所（規約）。
 
 ## Outcomes & Retrospective
@@ -533,6 +539,13 @@ Issue の「整理すること」との対応: 1（`default.config.php` の廃�
 - 別の Issue の候補（この計画では直さない）: スニペットのキャッシュのファイルが書かれるだけで読まれない（Surprises の 1）、修飾子の経路が `Props` を使わない（Surprises の 14）、WebLogin が処理のファイルを `require_once` で読むため 1 ページで 2 回呼ぶと 2 回目が何も出さない
 - 想定のコミットの分け方は Concrete Steps の各マイルストーンの「コミットの案」
 - 終わり方: M5 の PR がマージされて #2151 が閉じたら、「ExecPlan の実装と検証が完了した」ことを先に告げ、本人の確認を取ってから `.agent/PLANS.md` の「完了処理プロトコル」（アーカイブへ移す・日付を完了日にする・スキル成長ループ）に進む
+- M1 の PR: （作成後に記録）
+- M2・M3 で戻す文書（D20。M1 の自己レビューで外したもの。そのまま戻さず、その段階の実装に合わせて直す）:
+  - `element-manifest.md` の「引数の既定値の置き場所」の冒頭: 「同梱のスニペットが `&config=名前` で読むプリセット（引数のまとまり）は、サイトの既定値と呼び出しの引数のあいだに入る。重なり方は 配布の既定値 < サイトの既定値 < プリセット < 呼び出しの引数」。`callParams` の説明の「（既定値・サイトの設定値・プリセットを含まない）」の「プリセット」（`system.event.class.inc.php` の `$callParams` の docblock も）
+  - `element-manifest.md` の「### プリセット」: `&config=名前` で引数のまとまりを読む。形は値の配列を返す PHP（`return ['hideSubMenus' => 1, 'level' => 2];`）、JSON は使わない、manifest.json にプリセットの宣言は足さない。置き場所は同梱が `assets/snippets/<名前>/configs/<名前>.config.php`、サイトが作るものは `@FILE サイトのルートからのパス`（`.php` だけ、スニペットのディレクトリの外）。関数の中で読むので `$modx` やスニペットの変数は見えない（`evo()` を使う）。配列でない値を返す・見つからないプリセットはエラー（type 3）をログに残し、出力を返さない。`configs/default.config.php` は読まず、残っていればログで知らせる（サイトの既定値はプロパティタブへ）
+  - `element-manifest.md` の「### 同梱の要素の入口の守り」: 処理のファイルは manifest.json に結びついた行から呼ばれる前提で既定値を持たない。先頭で `if (!array_key_exists('format', (array) event()->params)) { evo()->logEvent(0, 3, '…既定値が渡っていません…', 'Ditto'); return ''; }`。見る引数は Ditto `format`・Wayfinder `sortBy`・eForm `formid`・TopicPath `theme`・WebLogin `expireTime`・QuickManager+ `tbwidth`・ManagerManager `config_chunk`。スニペットは `''`、プラグインは何もせず戻る。自作のスニペットから使うときは `return evo()->runSnippet('Ditto', $params);`。同じコードの複製はマイグレーションが結びつける
+  - `deprecations.md` の 11 の続き: コードを変えた複製や、同梱の処理のファイルを直接 `require` する自作のスニペットは既定値が渡らなくなり、エラー（type 3）で止まる。直し方は、変えた部分を同梱のスニペットを呼ぶ自作のスニペットか extender・プリセットへ移す。複製を使い続けるなら既定値をその複製のプロパティタブ（追加のパラメーター）に書く
+  - `migrations.md`: 「manifest.json につながらない複製は、既定値が渡らず止まる」
 
 ## Interfaces and Dependencies
 
