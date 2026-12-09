@@ -549,7 +549,7 @@ Issue の「整理すること」との対応: 1（`default.config.php` の廃�
 - 終わり方: M5 の PR がマージされて #2151 が閉じたら、「ExecPlan の実装と検証が完了した」ことを先に告げ、本人の確認を取ってから `.agent/PLANS.md` の「完了処理プロトコル」（アーカイブへ移す・日付を完了日にする・スキル成長ループ）に進む
 - M1 の PR: #2156（`refactor/2151-m1-element-arg-defaults`）
 - M2 の PR: #2159（`refactor/2151-m2-element-arg-defaults`）。M2 で戻した文書は Wayfinder に限って書いた（「今は Wayfinder」「Wayfinder では」）。M3 で Ditto が入ったら、一般の書き方に戻す: `element-manifest.md` の「### プリセット」の「今は Wayfinder が持つ」・「Wayfinder では、」（エラー・`&config=default`・`@CHUNK`）・「Wayfinder は」（`default.config.php`）・入口の守りの「今は Wayfinder の処理のファイル」、外した「値は、配列・関数の名前・クロージャも書ける」、`migrations.md` の「結びつかない Wayfinder の複製」
-- M4 の PR: （作成後に記録）。
+- M4 の PR: #2167（`refactor/2151-m4-element-arg-defaults`、#2166 の上に積んだ）。
 - M3 の PR: #2166（`refactor/2151-m3-element-arg-defaults`、#2159 の上に積んだ）。M2 で Wayfinder に限った文書は「Ditto・Wayfinder」に戻した。`migrations.md` の複製の文は M4・M5 の入口の守りが入るまで「今は Ditto・Wayfinder」。
 - M2・M3 で戻す文書（D20。M1 の自己レビューで外したもの。そのまま戻さず、その段階の実装に合わせて直す）:
   - `element-manifest.md` の「引数の既定値の置き場所」の冒頭: 「同梱のスニペットが `&config=名前` で読むプリセット（引数のまとまり）は、サイトの既定値と呼び出しの引数のあいだに入る。重なり方は 配布の既定値 < サイトの既定値 < プリセット < 呼び出しの引数」。`callParams` の説明の「（既定値・サイトの設定値・プリセットを含まない）」の「プリセット」（`system.event.class.inc.php` の `$callParams` の docblock も）
