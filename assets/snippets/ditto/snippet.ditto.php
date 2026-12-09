@@ -37,21 +37,6 @@ if (empty($ditto_base)) {
     $ditto_base = str_replace('\\', '/', __DIR__) . '/';
 }
 
-$dittoID = isset($id) ? $id . '_' : '';
-$GLOBALS['dittoID'] = $dittoID;
-
-$language = $language ?? evo()->config('manager_language');
-if (!preg_match('/^[\w\-]+$/', (string) $language)
-    || !is_file(sprintf('%slang/%s.inc.php', $ditto_base, $language))
-) {
-    $language = 'english';
-}
-
-$format = strtolower((string) $format);
-if (!preg_match('/^[\w\-]+$/', $format)) {
-    $format = 'html';
-}
-
 if (is_file($ditto_base . 'configs/default.config.php')) {
     logDeprecated(
         'Ditto configs/default.config.php',
@@ -60,12 +45,15 @@ if (is_file($ditto_base . 'configs/default.config.php')) {
 }
 
 // プリセット（&config）: 引数の値の配列を返す PHP。配布の既定値・サイトの既定値より強く、呼び出しの引数より弱い
-if (isset($config) && trim($config) !== '') {
+if (isset($config)) {
+    $config = trim($config);
+}
+if (isset($config) && $config !== '') {
     if (str_starts_with($config, '@CHUNK')) {
         evo()->logEvent(
             0,
             2,
-            'Ditto の &config の @CHUNK は廃止しました。チャンクの PHP をファイルに移し、@FILE（サイトのルートからのパス）で指定してください。',
+            'Ditto の &config の @CHUNK は廃止しました。チャンクの PHP は実行しません。引数の値の配列を返す PHP（return [...];）のファイルに移し、&config=@FILE サイトのルートからのパス で指定してください。',
             'Ditto ' . $ditto_version,
             ['value' => $config]
         );
@@ -115,12 +103,37 @@ if (isset($config) && trim($config) !== '') {
         }
         // 呼び出しに書いた引数はプリセットに勝つ
         $config_preset = array_diff_key(array_filter($config_preset, 'is_string', ARRAY_FILTER_USE_KEY), event()->callParams);
+        // 置き場所はプリセットを読むために使うので、プリセットでは決められない
+        if (array_key_exists('ditto_base', $config_preset)) {
+            unset($config_preset['ditto_base']);
+            evo()->logEvent(
+                0,
+                2,
+                'Ditto のプリセットに書いた ditto_base は使えません。呼び出しの &ditto_base かプロパティタブで指定してください。',
+                'Ditto ' . $ditto_version
+            );
+        }
         extract($config_preset);
         foreach ($config_preset as $config_key => $config_value) {
             event()->setParam($config_key, $config_value);
         }
         unset($config_preset, $config_path, $config_hint, $config_key, $config_value);
     }
+}
+
+$dittoID = isset($id) ? $id . '_' : '';
+$GLOBALS['dittoID'] = $dittoID;
+
+$language = $language ?? evo()->config('manager_language');
+if (!preg_match('/^[\w\-]+$/', (string) $language)
+    || !is_file(sprintf('%slang/%s.inc.php', $ditto_base, $language))
+) {
+    $language = 'english';
+}
+
+$format = strtolower((string) $format);
+if (!preg_match('/^[\w\-]+$/', $format)) {
+    $format = 'html';
 }
 
 if (isset($debug)) {
@@ -162,18 +175,18 @@ if ($renamedMap) {
             $ignoredParams[$oldName] = $newName;
             continue;
         }
-        $renamedParams[$oldName] = $newName;
         if (array_key_exists($newName, event()->callParams)) {
             $ignoredParams[$oldName] = $newName;
             continue;
         }
+        $renamedParams[$oldName] = $newName;
         ${$newName} = event()->params[$oldName];
         event()->setParam($newName, ${$newName});
     }
     evo()->logEvent(
         0,
         2,
-        'Ditto の古いパラメータ名は廃止予定です。今は呼び出しに書いた値を今の名前に引き継ぎますが、スニペットの呼び出しを今の名前に書き換えてください。プロパティタブ・プリセットに書いた古い名前は引き継ぎません（ignored）。',
+        'Ditto の古いパラメータ名は廃止予定です。今は呼び出しに書いた値を今の名前に引き継ぎますが（renamed）、スニペットの呼び出しを今の名前に書き換えてください。今の名前も呼び出しに書いたもの、プロパティタブ・プリセットに書いた古い名前は引き継ぎません（ignored）。',
         'Ditto ' . $ditto_version,
         ['renamed' => $renamedParams, 'ignored' => $ignoredParams]
     );
@@ -318,7 +331,6 @@ $offset = $start;
 $rawStart = !empty($paginate) ? get_strvar($dittoID . 'start') : '';
 $start = strlen($rawStart) <= 9 ? to_uintvar($rawStart, 0) : 0;
 
-
 // false turns the custom / parsed filters off; any other non-array value starts empty.
 // $cFilters and $parsedFilters are the names used by configs written for 2.0.0
 if (!isset($filters) || !is_array($filters)) {
@@ -346,7 +358,6 @@ if ($filter || $filters['custom'] !== false || $filters['parsed'] !== false) {
 } else {
     $filter = false;
 }
-
 
 $templates = [
     'default' => '@CODE ' . $_lang['default_template'],
