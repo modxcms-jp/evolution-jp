@@ -318,6 +318,16 @@ PR・Issue: #2075
 - **`breadcrumb.class.inc.php`（`WFBC`）を消した**: `[+home+]`・`[+delim+]` の置き換えを Wayfinder 本体に移した。自作のコードが `configs/breadcrumb.class.inc.php` を読んで `WFBC` を使っていると、ファイルが無いエラーになる（アップデートが消す）。直し方は、`WFBC::fetch()` を使わず、Wayfinder のテンプレートの指定（チャンク名・`@CODE:`・`@FILE`）をそのまま Wayfinder の引数に渡す
 - **Wayfinder のテンプレートの `[+delim+]`・`[+home+]` は、`&config` に関係なく置き換わる**: `[+delim+]` は全テンプレートで `&delim`（既定は ` &raquo; `。チャンク名・`@CODE:` なども書ける）に、`outerTpl` の `[+home+]` はトップへのリンクと `&delim`（今のページがトップなら空）に置き換わる。これまで、同じ名前のプレースホルダーや TV で埋めていた呼び出し、空になっていた呼び出しでは、` &raquo; ` やトップへのリンクが出るようになる。警告は出ない。直し方は、テンプレートのプレースホルダーの名前を変えるか、空の `&delim` を書く（`` &delim=`` `` ）。`[+home+]` はトップのページでだけ空になる
 - **breadcrumb で `&outerTpl` を書いたとき、トップのページの出力が変わる**: トップのページで `&config=breadcrumb &outerTpl=…` と書くと、これまでは `&outerTpl` を無視して空を出していた。プリセットの値（`'@CODE: '`）が呼び出しの引数に負けるようになり、書いた `outerTpl` で出る（`[+home+]` は空になる）。これまでと同じ出力（空）にしたいときは、トップのページの呼び出しから `&outerTpl` を外す。`&outerTpl` を書かない呼び出しは変わらない
+- **コードを変えた複製・同梱のファイルを直接読む自作のスニペットは止まる（Ditto）**: `manifest_path` の無い行から `snippet.ditto.php` を読むと、既定値が渡らないので、入口の守りが止める（エラー（type 3）をログに残し、空を返す）。直し方は Wayfinder と同じ（変えた部分を、同梱の Ditto を `runSnippet()` で呼ぶ自作のスニペット・extender・プリセットに移す。`return require …/snippet.ditto.php;` は `return evo()->runSnippet('Ditto', $params);` に直す。複製を使い続けるなら、manifest.json に `default` のある引数をすべて、その複製の「プロパティ」タブに書く）
+- **Ditto の `configs/default.config.php` を読まない**: これまでは、`$tpl = 'news';` のように書いたファイルを、すべての呼び出しの前に読んでいた。読まなくなった。残っていれば、警告（type 2。`Ditto configs/default.config.php`）を 1 回の要求に 1 件残す。直し方は、値を Ditto の編集画面の「プロパティ」タブの設定値に移し（宣言の無い名前は「追加のパラメーター」）、ファイルを消す。配布していた `default.config.php.blank` は、アップデートが消す（サイトが作った `default.config.php` は消さない）
+- **Ditto のプリセット（`&config`）は、値の配列を返す PHP にする**: 重なり方と仕様は Wayfinder と同じ（`element-manifest.md` の「プリセット」。配布の既定値 < サイトの既定値 < プリセット < 呼び出しの引数）
+  - 変数に代入するだけの古い形（`$display = 5;`）は、動かない。エラー（type 3）をログに残し、`# 名前 # Ditto &config error` の 1 行を出力する。直し方は `return ['display' => 5];` に書き換える（関数の中で読むので、`$modx` や、スニペットの変数は見えない。`evo()` を使う）。`$extenders[] = 'summary';` は `'extenders' => ['summary']`、`$filters['custom']['名前'] = [...]` は `'filters' => ['custom' => ['名前' => [...]]]`、`$placeholders['名前'] = [...]` は `'placeholders' => ['名前' => [...]]` に書く。並び順を足す `$orderBy['parsed'][] = [...]` は、プリセットでは書けない（`orderBy` は文字列。配列で足したいなら extender に移す）
+  - 優先順位が変わる。これまでの config は、スニペットの変数に代入するので、「プロパティ」タブの設定値だけでなく、呼び出しに書いた引数も上書きしていた。これからは、プリセットは「プロパティ」タブの設定値に勝ち、呼び出しに書いた引数には負ける。プリセットの値を、呼び出しの引数で変えられるようになる（呼び出しに同じ引数を書いたサイトは、その値が使われる）
+  - 見つからないプリセット（`&config=typo`）は、エラー（type 3）と 1 行の出力になる。これまでは黙って、プリセットなしで出していた
+  - `&config=default` は、警告（type 2）を残してプリセットなしで出す。`&config` を外す。`@CHUNK`・`compatibility` は 1.3 の決めのまま（警告を残して続ける）
+  - `@FILE サイトのルートからのパス` は今のまま（`.php` だけ）
+- **Ditto の古いパラメータ名は、呼び出しに書いたものだけ引き継ぐ**: `&startID`・`&summarize`・`&descendentDepth`・`&emptyText` などの 14 個（一覧は Ditto の README の「廃止予定のパラメータ名」）は、スニペットの呼び出しに書いたものだけ、今の名前に引き継ぐ。「プロパティ」タブの「追加のパラメーター」や、プリセットに書いた古い名前は引き継がず、効かなくなる。警告（type 2。`Ditto の古いパラメータ名は廃止予定です…`）の `ignored` に出る。直し方は、今の名前に書き換える（`startID=5` → `parents=5`）。引き継ぎは呼び出しの引数（`event()->callParams`）で決めるので、`depth` などが `params` にいつもあっても、古い名前の引き継ぎは起きる
+- **Ditto の引数が、いつも渡る**: `depth`・`display`・`total`・`paginate`・`showPublishedOnly`・`showInMenuOnly`・`hideFolders`・`hidePrivate`・`seeThruUnpub`・`start`・`globalFilterDelimiter`・`localFilterDelimiter`・`randomize`・`save`・`paginateAlwaysShowLinks`・`format` は、呼び出しに書いていなくても、変数と `event()->params` に入る（manifest.json の `default`）。自作の extender やプリセットの `isset($depth)` は、いつも真になる。呼び出しに書いたかは `array_key_exists('depth', event()->callParams)` で見る。`$display` などの変数の値は、これまでと同じ
 
 PR・Issue: #2151
 
@@ -374,7 +384,7 @@ PR・Issue: #2151
 | Ditto の `&config=@CHUNK …`・`&extenders=@CHUNK …` | チャンクの PHP を実行せず、その指定を飛ばして続ける。警告: 同上 | チャンクの PHP をファイルに移し、`@FILE`（サイトのルートからのパス）で指定する | 同上 |
 | Ditto の `&extenders` にチャンク名だけを書く指定 | チャンクの PHP を実行しない。警告（type 2）に加え、「extender が無い」エラー（type 3）をログに残し、その文を返して一覧は出さない（`@CHUNK` と違い、続けない）。警告: 同上 | 同上 | 同上 |
 | Ditto の TV の `tv` 接頭辞（`[+tvimage+]` で TV `image` を出す書き方） | TV として読まない。警告: 同上（対象のフィールドをコンテキストに入れる） | `tv` を付けずに TV の名前を書く | 同上 |
-| Ditto 1.x 時代のパラメータ名（`&startID`・`&summarize`・`&limit`・`&tplAltRows` など 14 個）と `&config=compatibility` | 今の名前（`&parents`・`&display`・`&queryLimit`・`&tplAlt` など）に値を引き継ぐ。`&config=compatibility` は `summary` extender を足す。警告: 同上（廃止予定。消す版は未定） | 今の名前に書き換える。`[+summary+]` は `&extenders=summary` | 同上 |
+| Ditto 1.x 時代のパラメータ名（`&startID`・`&summarize`・`&limit`・`&tplAltRows` など 14 個）と `&config=compatibility` | 呼び出しに書いた値だけ、今の名前（`&parents`・`&display`・`&queryLimit`・`&tplAlt` など）に引き継ぐ（1.4 から。プロパティタブの追加のパラメーターやプリセットに書いたものは引き継がず、警告の `ignored` に出す。下の「要素の引数の既定値とプリセット」）。`&config=compatibility` は `summary` extender を足す。警告: 同上（廃止予定。消す版は未定） | 今の名前に書き換える。`[+summary+]` は `&extenders=summary` | 同上 |
 | eForm の `&mobile`・`&mobiletext`・`&sendAsHtml`・`&reportAbuse`・`&sendirect` | 効かない。警告: フォームの送信のときだけシステムログに警告を 1 件（処理は止めない） | 携帯向けのメールは通常の宛先（`&to`・`&cc`・`&bcc`）に入れる。控えは `&ccsender`、自動返信は `&automessage` | #1568・#1565 |
 | eForm の検証ルール・`#FILTER` の `#EVAL` | `#EVAL` の検証ルールは「知らないルール」として入力エラー、`#FILTER #EVAL` は値を変えない。警告: 同上 | `#FUNCTION` | 同上 |
 | Wayfinder の `&debug` | 効かない。警告: システムログに警告（type 2）を呼び出しごとに 1 件 | 外す | #1575・#1570 |
