@@ -16,7 +16,7 @@
         "thankyou": {"group": "フォーム", "label": "送信後のメッセージのテンプレート", "description": "送信後に表示する内容です。gotoid が今のリソースのときに使います。", "type": "textarea"},
         "gotoid": {"group": "フォーム", "label": "送信後に移動するリソースの ID", "description": "送信後に移動するリソースです。今のリソースのときは、thankyou を表示します。", "type": "integer", "placeholder": "今のリソース"},
         "disclaimer": {"group": "フォーム", "label": "免責事項のテンプレート", "description": "送信内容に [+disclaimer+] として差し込む文章です。", "type": "textarea"},
-        "vericode": {"group": "フォーム", "label": "認証コードを使う", "description": "何か値を書くと、認証コード（画像の文字）の入力を求めます。"},
+        "vericode": {"group": "フォーム", "label": "認証コードを使う", "description": "1 などの値を書くと、認証コード（画像の文字）の入力を求めます。"},
         "cssStyle": {"group": "フォーム", "label": "追加する CSS", "description": "ページの head に追加する CSS を、チャンク名などで指定します（カンマ区切りで複数）。"},
         "jScript": {"group": "フォーム", "label": "追加する JavaScript", "description": "ページに追加する JavaScript を、チャンク名などで指定します（カンマ区切りで複数）。"},
         "requiredClass": {"group": "フォーム", "label": "必須項目のクラス", "description": "入力されていない必須項目に付けるクラス名です。", "default": "required"},
@@ -24,8 +24,8 @@
         "allowhtml": {"group": "フォーム", "label": "HTML の入力を許す", "description": "1 で、html の書式を付けた項目の HTML を、そのまま受け付けます。", "type": "list", "options": ["1", "0"], "default": "0"},
         "submitLimit": {"group": "フォーム", "label": "再送信を禁止する時間（分）", "description": "送信してから、同じ人が再送信できるまでの分数です。0 は制限なしです。", "type": "integer", "default": 0},
         "protectSubmit": {"group": "フォーム", "label": "二重送信を防ぐ", "description": "1 で、必須項目すべてが同じ内容の再送信を防ぎます。項目名をカンマ区切りで書くと、その項目の内容で判定します。0 でオフです。", "default": "1"},
-        "to": {"group": "メール", "label": "宛先", "description": "メールの宛先です（カンマ区切りで複数）。", "placeholder": "サイトの設定のメールアドレス"},
-        "from": {"group": "メール", "label": "送信元のアドレス", "description": "メールの送信元です。", "placeholder": "サイトの設定のメールアドレス"},
+        "to": {"group": "メール", "label": "宛先", "description": "メールの宛先です（カンマ区切りで複数）。", "placeholder": "グローバル設定のメールアドレス"},
+        "from": {"group": "メール", "label": "送信元のアドレス", "description": "メールの送信元です。", "placeholder": "グローバル設定のメールアドレス"},
         "fromname": {"group": "メール", "label": "送信元の名前", "description": "メールの送信元の名前です。", "placeholder": "サイト名"},
         "cc": {"group": "メール", "label": "Cc", "description": "Cc で送るアドレスです（カンマ区切り）。"},
         "bcc": {"group": "メール", "label": "Bcc", "description": "Bcc で送るアドレスです（カンマ区切り）。"},
@@ -47,8 +47,8 @@
         "eFormOnValidate": {"group": "処理の呼び出し", "label": "入力を確かめるときの関数", "description": "PHP の関数名です。入力の検証のあとに呼びます。"},
         "eFormOnBeforeMailSent": {"group": "処理の呼び出し", "label": "メールを送る前の関数", "description": "PHP の関数名です。メールを送る前に呼びます。"},
         "eFormOnMailSent": {"group": "処理の呼び出し", "label": "メールを送ったあとの関数", "description": "PHP の関数名です。メールを送ったあとに呼びます。"},
-        "language": {"group": "そのほか", "label": "文言の言語", "description": "snippets/eform/lang/ にある言語ファイルの名前です。", "placeholder": "管理画面の言語"},
-        "debug": {"group": "そのほか", "label": "デバッグの出力", "description": "1 で設定と処理の内容を表示します。2 でさらに詳しく表示します。本番のサイトでは使わないでください。", "type": "list", "options": ["0", "1", "2"], "default": "0"},
+        "language": {"group": "そのほか", "label": "文言の言語", "description": "assets/snippets/eform/lang/ にある言語ファイルの名前です。", "placeholder": "管理画面の言語"},
+        "debug": {"group": "そのほか", "label": "デバッグの出力", "description": "1 で設定と処理の内容を表示します。2 でさらに詳しく、3 でテンプレートの解析結果も表示します。本番のサイトでは使わないでください。", "type": "list", "options": ["0", "1", "2", "3"], "default": "0"},
         "snip_dir": {"group": "そのほか", "label": "eForm のファイルの置き場所", "description": "assets/snippets/ の下のディレクトリ名です。", "placeholder": "eform"}
     }
 }

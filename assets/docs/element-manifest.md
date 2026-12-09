@@ -79,7 +79,7 @@
 | `description` | 説明 |
 | `type` | `string`（省くとこれ）・`textarea`・`integer`・`list`（1 つ選ぶ）・`list-multi`（いくつか選ぶ） |
 | `options` | 選択肢の文字列の配列。`list`・`list-multi` には必須、ほかには置けない |
-| `default` | 既定値。`string`・`textarea` は文字列、`integer` は整数、`list` は `options` のどれか、`list-multi` は `options` から選んだ文字列の配列 |
+| `default` | 既定値。`string`・`textarea` は文字列、`integer` は整数、`list` は `options` のどれか、`list-multi` は `options` から選んだ文字列の配列。配布物としての既定値で、サイトごとの既定値は管理画面の「プロパティ」の設定値で決める |
 | `placeholder` | 管理画面の空の入力欄に薄く出す文字列。表示だけで、実行時には何も渡さない。`string`・`textarea`・`integer` だけに置け、`list`・`list-multi` と、`default` があるプロパティには置けない（誤り）。DB の `definitions` にも同じ項目を書ける |
 | `group` | 管理画面で行をまとめる小見出しの文字列（1〜100 字）。プロパティの並び順のまま、前の行と `group` が変わったところで小見出しを出す。`group` の無い行は小見出しを出さない。実行時は見ない。型を問わず置ける。DB の `definitions` にも書ける |
 | `required` | 管理画面で印を出すだけ。実行時は見ない |

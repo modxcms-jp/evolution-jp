@@ -11,7 +11,7 @@
     "license": "GPL",
     "properties": {
         "startId": {"group": "対象", "label": "メニューの起点のリソース", "description": "子をメニューにするリソースの ID です。0 でサイト全体、p で今のリソースの親、i で今のリソース（メニューにする子が無ければ親）を起点にします。", "placeholder": "今のリソース"},
-        "level": {"group": "対象", "label": "たどる階層の数", "description": "起点から何階層下までメニューにするかを指定します。0 は制限なしです。", "type": "integer", "default": 0},
+        "level": {"group": "対象", "label": "たどる階層の数", "description": "起点から何階層下までメニューにするかを指定します。0 は 10 階層までです。", "type": "integer", "default": 0},
         "includeDocs": {"group": "対象", "label": "メニューに含めるリソースの ID", "description": "指定した ID のリソースだけを対象にします（カンマ区切り）。"},
         "excludeDocs": {"group": "対象", "label": "メニューから除くリソースの ID", "description": "指定した ID のリソースを対象から除きます（カンマ区切り）。"},
         "where": {"group": "対象", "label": "SQL の WHERE への追加条件", "description": "リソースのフィールドを使った条件を、SQL の WHERE の書き方で書きます（テーブルの別名は sc）。"},
