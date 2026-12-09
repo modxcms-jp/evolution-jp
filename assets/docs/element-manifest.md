@@ -151,19 +151,19 @@
 
 ### プリセット
 
-`&config=名前` で、引数のまとまりを読む。同梱のスニペットでは Wayfinder が持つ（`[[Wayfinder? &config=`breadcrumb`]]`）。
+`&config=名前` で、引数のまとまりを読む。今は Wayfinder が持つ（`[[Wayfinder? &config=`breadcrumb`]]`）。
 
 - 形は、引数の名前と値の配列を返す PHP（`return ['hideSubMenus' => 1, 'level' => 2];`）。JSON は使わない。manifest.json にプリセットの宣言は足さない
-- 置き場所は、同梱のものが `assets/snippets/<名前>/configs/<名前>.config.php`（`&config=breadcrumb`）、サイトが作るものは `&config=@FILE サイトのルートからのパス`（`.php` だけ。スニペットのディレクトリの外でもよい）。`&config=breadcrumb.config.php` のようにファイル名で書いたり、`@FILE` を付けずにパスを書いたりすることはできない
-- 関数の中で読むので、`$modx` やスニペットの変数は見えない（`evo()` を使う）。値は、配列・関数の名前・クロージャも書ける
+- 置き場所は、同梱のものが `assets/snippets/<スニペット>/configs/<プリセットの名前>.config.php`（`&config=breadcrumb`）。サイトが作るものは、スニペットのディレクトリの外（`assets/` の下の自分のフォルダーなど）に置き、`&config=@FILE サイトのルートからのパス`（`.php` だけ）で指定することを勧める（スニペットの更新で消えない）。`&config=breadcrumb.config.php` のようにファイル名で書いたり、`@FILE` を付けずにパスを書いたりすることはできない
+- 関数の中で読むので、`$modx` やスニペットの変数は見えない（`evo()` を使う）
 - 重なり方は、配布の既定値 < サイトの既定値 < プリセット < 呼び出しの引数。呼び出しに書いた引数（`callParams` にあるキー）は、プリセットの値に勝つ。プリセットの値は変数と `event()->params` に入る
-- 配列でない値を返す PHP（変数に代入するだけの古い形）と、見つからないプリセットは、エラー（type 3）をログに残し、プリセットの名前を入れた 1 行の文を出力する
-- `&config=default`・`@CHUNK`（チャンクの PHP を実行する指定）は廃止した。警告をログに残し、プリセットなしで続ける
-- `configs/default.config.php` は読まない。残っていれば警告をログに残す。サイトの既定値は、要素の「プロパティ」タブに移す
+- Wayfinder では、配列でない値を返す PHP（変数に代入するだけの古い形）と、見つからないプリセットは、エラー（type 3）をログに残し、プリセットの名前を入れた 1 行の文を出力する
+- Wayfinder では、`&config=default`・`@CHUNK`（チャンクの PHP を実行する指定）は廃止した。警告をログに残し、プリセットなしで続ける
+- Wayfinder は `configs/default.config.php` を読まない。残っていれば警告をログに残す。サイトの既定値は、要素の「プロパティ」タブに移す
 
 ### 同梱の要素の入口の守り
 
-同梱の要素の処理のファイル（`snippet.wayfinder.php` など）は、manifest.json に結びついた行から呼ばれる前提で、既定値を持たない。先頭で、既定値を持つ引数が 1 つ渡っているかを見て、渡っていなければ止める。見る引数は、manifest.json に `default` があり、プロパティタブで消せないもの（Wayfinder は `sortBy`）。
+今は Wayfinder の処理のファイル（`snippet.wayfinder.php`）が、manifest.json に結びついた行から呼ばれる前提で、既定値を持たない。先頭で、既定値を持つ引数が 1 つ渡っているかを見て、渡っていなければ止める。見る引数は、manifest.json に `default` があり、プロパティタブで消せないもの（Wayfinder は `sortBy`）。
 
     if (!array_key_exists('sortBy', (array) event()->params)) {
         evo()->logEvent(0, 3, '同梱の Wayfinder の既定値が渡っていません。…', 'Wayfinder');

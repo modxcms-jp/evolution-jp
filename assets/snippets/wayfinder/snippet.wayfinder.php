@@ -70,7 +70,7 @@ if (isset($config) && trim($config) !== '') {
         if (!is_array($config_preset)) {
             if ($config_path) {
                 $config_hint = '引数の値の配列を返す PHP（return [\'level\' => 1];）にしてください。';
-            } elseif (substr($config, -11) === '.config.php') {
+            } elseif (strpos($config, '@FILE') !== 0 && substr($config, -11) === '.config.php') {
                 $config_hint = 'ファイル名ではなく、&config=breadcrumb のように名前だけで指定してください。';
             } else {
                 $config_hint = 'configs/ の下の 名前.config.php の名前（&config=breadcrumb）か、@FILE サイトのルートからのパス（.php）で指定してください。';
