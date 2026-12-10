@@ -121,7 +121,7 @@
 
 ## 引数の既定値の置き場所
 
-要素に渡る引数の既定値は、置き場所を 1 つにする。配布の既定値は manifest.json の `default`、サイトごとの既定値は管理画面の「プロパティ」タブの設定値（DB の `properties` 列の `values`）で、要素のコードには既定値を書かない（スニペット・プラグイン・モジュール共通）。実行時には、本体が「配布の既定値 < サイトの既定値」を合わせた配列（`Props`）を作り、呼び出しの引数がそれを上書きする。`&config=名前` で読むプリセット（引数のまとまり。Wayfinder が持つ）は、サイトの既定値と呼び出しの引数のあいだに入る。重なり方は次の順（右ほど強い）。
+要素に渡る引数の既定値は、置き場所を 1 つにする。配布の既定値は manifest.json の `default`、サイトごとの既定値は管理画面の「プロパティ」タブの設定値（DB の `properties` 列の `values`）で、要素のコードには既定値を書かない（スニペット・プラグイン・モジュール共通）。実行時には、本体が「配布の既定値 < サイトの既定値」を合わせた配列（`Props`）を作り、呼び出しの引数がそれを上書きする。`&config=名前` で読むプリセット（引数のまとまり。同梱の Ditto・Wayfinder が持つ）は、サイトの既定値と呼び出しの引数のあいだに入る。重なり方は次の順（右ほど強い）。
 
     配布の既定値 < サイトの既定値 < プリセット < 呼び出しの引数
 
@@ -153,27 +153,27 @@
 
 ### プリセット
 
-`&config=名前` で、引数のまとまりを読む。今は Wayfinder が持つ（`[[Wayfinder? &config=`breadcrumb`]]`）。
+`&config=名前` で、引数のまとまりを読む。同梱の Ditto と Wayfinder が持つ（`[[Wayfinder? &config=`breadcrumb`]]`）。
 
-- 形は、引数の名前と値の配列を返す PHP（`return ['hideSubMenus' => 1, 'level' => 2];`）。JSON は使わない。manifest.json にプリセットの宣言は足さない
+- 形は、引数の名前と値の配列を返す PHP（`return ['hideSubMenus' => 1, 'level' => 2];`）。値は文字列・数のほか、配列・関数の名前・クロージャも書ける（Ditto の `filters`・`placeholders`・`extenders` など）。JSON は使わない。manifest.json にプリセットの宣言は足さない
 - 置き場所は、同梱のものが `assets/snippets/<スニペット>/configs/<プリセットの名前>.config.php`（`&config=breadcrumb`）。サイトが作るものは、スニペットのディレクトリの外（`assets/` の下の自分のフォルダーなど）に置き、`&config=@FILE サイトのルートからのパス`（`.php` だけ）で指定することを勧める（スニペットの更新で消えない）。`&config=breadcrumb.config.php` のようにファイル名で書いたり、`@FILE` を付けずにパスを書いたりすることはできない
 - 関数の中で読むので、`$modx` やスニペットの変数は見えない（`evo()` を使う）
 - 重なり方は、配布の既定値 < サイトの既定値 < プリセット < 呼び出しの引数。呼び出しに書いた引数（`callParams` にあるキー）は、プリセットの値に勝つ。プリセットの値は変数と `event()->params` に入る
-- Wayfinder では、配列でない値を返す PHP（変数に代入するだけの古い形）と、見つからないプリセットは、エラー（type 3）をログに残し、プリセットの名前を入れた 1 行の文を出力する
-- Wayfinder では、`&config=default`・`@CHUNK`（チャンクの PHP を実行する指定）は廃止した。警告をログに残し、プリセットなしで続ける
-- Wayfinder は `configs/default.config.php` を読まない。残っていれば警告をログに残す。サイトの既定値は、要素の「プロパティ」タブに移す
+- 配列でない値を返す PHP（変数に代入するだけの古い形）と、見つからないプリセットは、エラー（type 3）をログに残し、プリセットの名前を入れた 1 行の文を出力する
+- `&config=default` は廃止した。警告をログに残し、プリセットなしで続ける。Wayfinder の `@CHUNK`（チャンクの PHP を実行する指定）も同じ（Ditto の `@CHUNK` は 1.3 で廃止済みで、警告を残して読まない）
+- `configs/default.config.php` は読まない（Ditto・Wayfinder）。残っていれば警告をログに残す。サイトの既定値は、要素の「プロパティ」タブに移す
 
 ### 同梱の要素の入口の守り
 
-今は Wayfinder の処理のファイル（`snippet.wayfinder.php`）が、manifest.json に結びついた行から呼ばれる前提で、既定値を持たない。先頭で、既定値を持つ引数が 1 つ渡っているかを見て、渡っていなければ止める。見る引数は、manifest.json に `default` があり、プロパティタブで消せないもの（Wayfinder は `sortBy`）。
+同梱の Ditto・Wayfinder の処理のファイル（`snippet.ditto.php`・`snippet.wayfinder.php`）は、manifest.json に結びついた行から呼ばれる前提で、既定値を持たない。先頭で、既定値を持つ引数が 1 つ渡っているかを見て、渡っていなければ止める。見る引数は、manifest.json に `default` があり、プロパティタブで消せないもの（Ditto は `format`、Wayfinder は `sortBy`）。
 
-    if (!array_key_exists('sortBy', (array) event()->params)) {
-        evo()->logEvent(0, 3, '同梱の Wayfinder の既定値が渡っていません。…', 'Wayfinder');
+    if (!array_key_exists('format', (array) event()->params)) {
+        evo()->logEvent(0, 3, '同梱の Ditto の既定値が渡っていません。…', 'Ditto');
         return '';
     }
 
 - スニペットは空の文字列を返し、ログにエラー（type 3）を残す。止まるのは、`manifest_path` の無い行（コードを変えた複製など）から同梱のファイルを読んだとき、または `runSnippet()` を通さずに処理のファイルを読んだとき
-- 自作のスニペットから同梱のスニペットを使うときは、ファイルを読まずに `return evo()->runSnippet('Wayfinder', $params);` で呼ぶ。同じコードの複製は、アップデートのマイグレーションが manifest.json に結びつける（`migrations.md`）
+- 自作のスニペットから同梱のスニペットを使うときは、ファイルを読まずに `return evo()->runSnippet('Ditto', $params);` で呼ぶ。同じコードの複製は、アップデートのマイグレーションが manifest.json に結びつける（`migrations.md`）
 
 ### 読めない manifest.json
 
