@@ -105,6 +105,31 @@ class SystemEvent
         $this->callParams = $saved['callParams'];
     }
 
+    /**
+     * イベントを呼び出す前の状態を返す。プラグインの中から別のイベントを呼んだあとに、restoreState() へ渡して外側の状態に戻す。
+     * returnedValues は含めない。呼び出した側が、プラグインの入れた値を invokeEvent() のあとに読む場所のため
+     */
+    public function saveState()
+    {
+        return $this->saveParams() + [
+            'name' => $this->name,
+            'activePlugin' => $this->activePlugin,
+            'propagate' => $this->_propagate,
+            'output' => $this->_output,
+            'globalVariables' => $this->_globalVariables,
+        ];
+    }
+
+    public function restoreState(array $saved)
+    {
+        $this->restoreParams($saved);
+        $this->name = $saved['name'];
+        $this->activePlugin = $saved['activePlugin'];
+        $this->_propagate = $saved['propagate'];
+        $this->_output = $saved['output'];
+        $this->_globalVariables = $saved['globalVariables'];
+    }
+
     public function _resetEventObject()
     {
         unset ($this->returnedValues);
