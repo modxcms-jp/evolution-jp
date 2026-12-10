@@ -354,7 +354,7 @@ final class EvoElementPropertiesForm
         switch ($type) {
             case 'textarea':
                 // 開始タグの直後の改行は読み飛ばされるので、先頭の改行が消えないように 1 つ足す
-                $control = '<textarea id="' . $controlId . '" name="' . $field . '"' . $placeholder . ' style="width:300px;height:4em;">' . "\n"
+                $control = '<textarea id="' . $controlId . '" name="' . $field . '"' . $placeholder . ' style="height:4em;">' . "\n"
                     . hsc($text) . '</textarea>';
                 break;
             case 'integer':
@@ -520,7 +520,7 @@ final class EvoElementPropertiesForm
     {
         // 開始タグの直後の改行は読み飛ばされるので、先頭の改行が消えないように 1 つ足す
         return '<textarea name="' . $field . '"' . ($placeholder !== '' ? ' placeholder="' . $placeholder . '"' : '')
-            . ' rows="1" style="width:300px;height:2.5em;vertical-align:top;">' . "\n" . hsc($text) . '</textarea>';
+            . ' rows="1" style="height:2.5em;vertical-align:top;">' . "\n" . hsc($text) . '</textarea>';
     }
 
     /** manifest.json を読めないとき: 今の設定値を名前と値で出す（保存しても変えない） */

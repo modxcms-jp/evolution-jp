@@ -506,12 +506,6 @@ input[type="button"] {
    Used in: Document editor, settings forms, template variables
    ============================================================================ */
 
-form#mutate select.inputBox,
-form#mutate input,
-form#mutate textarea {
-    width: 300px;
-}
-
 .code-editor-options {
     color: color-mix(in srgb, var(--color-text-primary) 75%, var(--color-surface));
 }
