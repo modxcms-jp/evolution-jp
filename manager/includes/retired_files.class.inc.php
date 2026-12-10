@@ -359,15 +359,13 @@ class EvoRetiredFiles
 
     /**
      * グループのフォルダーの下の相対のフォルダー（空なら、グループのフォルダー自身）が、シンボリックリンクか、
-     * リンクの下にあるか。ファイルの対象と空フォルダーの削除が、この 1 つの判定を使う
+     * リンクの下にあるか。サイトのルートの直下から順に見る（要素のフォルダーごと、ほかのサイトと共有する場所への
+     * リンクにしていても、リンク先のファイルを消さない）。ファイルの対象と空フォルダーの削除が、この 1 つの判定を使う
      */
     private static function viaLink(array $def, string $relDir): bool
     {
-        $path = rtrim(MODX_BASE_PATH . $def['dir'], '/');
-        if (is_link($path)) {
-            return true;
-        }
-        foreach ($relDir === '' ? [] : explode('/', $relDir) as $part) {
+        $path = rtrim(MODX_BASE_PATH, '/');
+        foreach (explode('/', trim($def['dir'] . $relDir, '/')) as $part) {
             $path .= '/' . $part;
             if (is_link($path)) {
                 return true;
