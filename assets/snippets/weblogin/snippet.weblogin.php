@@ -12,6 +12,17 @@ if (evo()->isBackend()) {
     return '';
 }
 
+// 引数の既定値は manifest.json の default が渡す。渡っていなければ、manifest.json に結びつかない行から読んでいる
+if (!array_key_exists('expireTime', (array) event()->params)) {
+    evo()->logEvent(
+        0,
+        3,
+        '同梱の WebLogin の既定値が渡っていません。manifest_path の無い行から同梱のファイルを読んでいるか、runSnippet() を通さずに呼んでいます。evo()->runSnippet(\'WebLogin\', $params) で呼んでください。',
+        'WebLogin'
+    );
+    return '';
+}
+
 $snipPath = base_path() . 'assets/snippets/';
 
 /* --------------------------------
@@ -39,8 +50,8 @@ $liHomeId = !empty($loginhomeid)
 $loHomeId   = $logouthomeid ?? evo()->documentIdentifier;
 $pwdReqId   = $pwdreqid    ?? 0;
 $pwdActId   = $pwdactid    ?? 0;
-$loginText  = $logintext   ?? 'Login';
-$logoutText = $logouttext  ?? 'Logout';
+$loginText  = $logintext;
+$logoutText = $logouttext;
 $tpl        = $tpl         ?? '';
 
 /* --------------------------------

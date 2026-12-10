@@ -3,6 +3,16 @@
 # Original created by: Raymond Irving 15-Dec-2004.
 # Extended by: Jelle Jager (TobyL) September 2006
 
+// 関数の定義は二重に宣言しないよう、別ファイルを一度だけ読む
+require_once __DIR__ . '/eform.functions.inc.php';
+
+// 引数の既定値は manifest.json の default が渡す。渡っていなければ、下で組み立てる $params を空にして、
+// eForm() の入口の守りに止めさせる（1.2 系の本体は、このファイルを読んで eForm() を直接呼ぶ）
+if (!array_key_exists('formid', (array) event()->params)) {
+    $params = [];
+    return;
+}
+
 $GLOBALS['optionsName'] = 'eform'; // 書式を書く疑似属性の名前
 $GLOBALS['efPostBack'] = false;
 
@@ -15,7 +25,6 @@ if (isset($eformOnBeforeFormParse)) $eFormOnBeforeFormParse = $eformOnBeforeForm
 if (isset($eFormCSS)) $cssStyle = $eFormCSS;
 
 $from = isset($from) ? $from : config('emailsender');
-$formid = (isset($formid)) ? $formid : 'eform';
 $vericode = (isset($vericode)) ? $vericode : '';
 # 廃止した引数の名前を集める（警告は eForm() が送信のときに残す）
 $removedParams = [];
@@ -38,27 +47,27 @@ $params = [
     'cc' => isset($cc) ? $cc : '',
     'bcc' => isset($bcc) ? $bcc : '',
     'subject' => isset($subject) ? $subject : '',
-    'ccsender' => isset($ccsender) ? $ccsender : 0,
+    'ccsender' => $ccsender,
     'mselector' => isset($mailselector) ? $mailselector : 0,
     'autosender' => isset($autosender) ? $autosender : $from,
     'autotext' => isset($automessage) ? $automessage : '',
     'category' => isset($category) ? $category : 0,
     'keywords' => isset($keywords) ? $keywords : '',
     'gid' => isset($gotoid) ? $gotoid : $modx->documentIdentifier,
-    'noemail' => isset($noemail) ? ($noemail) : false,
-    'saveform' => isset($saveform) ? ($saveform ? true : false) : true,
+    'noemail' => $noemail,
+    'saveform' => (bool) $saveform,
     'tpl' => isset($tpl) ? $tpl : '',
     'report' => isset($report) ? $report : '',
-    'allowhtml' => isset($allowhtml) ? $allowhtml : 0,
+    'allowhtml' => $allowhtml,
     'replyto' => isset($replyto) ? $replyto : '',
     'language' => isset($language) ? $language : config('manager_language', 'english'),
     'thankyou' => isset($thankyou) ? $thankyou : '',
-    'isDebug' => isset($debug) ? $debug : 0,
+    'isDebug' => $debug,
     'disclaimer' => isset($disclaimer) ? $disclaimer : '',
-    // 既定はテキストで送る（1）。HTML で送るときは &sendAsText=`0`。既定はここだけで決める
-    'sendAsText' => isset($sendAsText) ? $sendAsText : 1,
+    // 既定はテキストで送る（1）。HTML で送るときは &sendAsText=`0`。既定は manifest.json の default
+    'sendAsText' => $sendAsText,
     'sessionVars' => isset($sessionVars) ? $sessionVars : false,
-    'postOverides' => isset($postOverides) ? $postOverides : 0,
+    'postOverides' => $postOverides,
     'eFormOnBeforeMailSent' => isset($eFormOnBeforeMailSent) ? $eFormOnBeforeMailSent : '',
     'eFormOnMailSent' => isset($eFormOnMailSent) ? $eFormOnMailSent : '',
     'eFormOnValidate' => isset($eFormOnValidate) ? $eFormOnValidate : '',
@@ -66,10 +75,10 @@ $params = [
     'eFormOnBeforeFormParse' => isset($eFormOnBeforeFormParse) ? $eFormOnBeforeFormParse : '',
     'cssStyle' => isset($cssStyle) ? $cssStyle : '',
     'jScript' => isset($jScript) ? $jScript : '',
-    'submitLimit' => (isset($submitLimit) && is_numeric($submitLimit)) ? $submitLimit * 60 : 0,
-    'protectSubmit' => isset($protectSubmit) ? $protectSubmit : 1,
-    'requiredClass' => isset($requiredClass) ? $requiredClass : "required",
-    'invalidClass' => isset($invalidClass) ? $invalidClass : "invalid",
+    'submitLimit' => is_numeric($submitLimit) ? $submitLimit * 60 : 0,
+    'protectSubmit' => $protectSubmit,
+    'requiredClass' => $requiredClass,
+    'invalidClass' => $invalidClass,
     'runSnippet' => (isset($runSnippet) && !is_numeric($runSnippet)) ? $runSnippet : '',
     'autoSenderName' => isset($autoSenderName) ? $autoSenderName : '',
     'version' => isset($version) ? $version : ''
@@ -81,6 +90,4 @@ foreach ($params as $key => $val) {
 }
 
 
-// 既定値の組み立て（上）は呼ぶたびに必要なので、このファイルは include で読む。
-// 関数の定義は二重に宣言しないよう、別ファイルを一度だけ読む
-require_once __DIR__ . '/eform.functions.inc.php';
+// 既定値の組み立て（上）は呼ぶたびに必要なので、このファイルは include で読む
