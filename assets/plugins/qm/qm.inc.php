@@ -13,27 +13,29 @@ class Qm
     public $modx;
     // 使わない。旧版（1.5.6 まで）のプラグインのコードが代入するため、宣言だけ残す
     public $jqpath = '';
-    public $loadtb = 'false';
-    public $tbwidth = '600';
-    public $tbheight = '400';
-    public $hidefields = '';
-    public $hidetabs = '';
-    public $hidesections = '';
-    public $addbutton = 'false';
-    public $tpltype = '0';
-    public $tplid = '';
-    public $custombutton = '';
-    public $managerbutton = 'false';
-    public $logout = 'false';
-    public $autohide = 'false';
-    public $editbuttons = 'false';
-    public $editbclass = 'qm_edit';
-    public $newbuttons = 'false';
-    public $newbclass = 'qm_new';
-    public $tvbuttons = 'false';
-    public $tvbclass = 'qm_tv';
+    public $loadtb;
+    public $tbwidth;
+    public $tbheight;
+    public $hidefields;
+    public $hidetabs;
+    public $hidesections;
+    public $addbutton;
+    public $tpltype;
+    public $tplid;
+    public $custombutton;
+    public $managerbutton;
+    public $logout;
+    public $autohide;
+    public $editbuttons;
+    public $editbclass;
+    public $newbuttons;
+    public $newbclass;
+    public $tvbuttons;
+    public $tvbclass;
     public $aliases = [];
     public $parents = [];
+    /** 入口の守りのログを 1 回の要求でプラグインごとに 1 件にするための控え（Run() はイベントごとに呼ばれる） */
+    private static $refused = [];
 
     public function __construct() {
         global $modx;
@@ -88,10 +90,6 @@ class Qm
         }
 
         $params = event()->params;
-        if (!$params) {
-            $modx->documentOutput = 'QuickManagerをインストールし直してください。';
-            return;
-        }
         if ($this->config('disabled')) {
             $arr = explode(',', $this->config('disabled'));
             if (in_array(evo()->documentIdentifier, $arr)) {
@@ -100,7 +98,6 @@ class Qm
         }
 
         // Get plugin parameters
-        // 値が空のプロパティは parseProperties() が渡さないため、そのときはクラスの既定値を使う
         $names = [
             'loadtb', 'tbwidth', 'tbheight',
             'hidefields', 'hidetabs', 'hidesections', 'addbutton', 'tpltype', 'tplid',
@@ -108,9 +105,7 @@ class Qm
             'editbuttons', 'editbclass', 'newbuttons', 'newbclass', 'tvbuttons', 'tvbclass'
         ];
         foreach ($names as $name) {
-            if (isset($params[$name])) {
-                $this->$name = $params[$name];
-            }
+            $this->$name = $params[$name] ?? '';
         }
         $version = $params['version'] ?? null;
         if (!isset($version) || version_compare($version, '1.5.5r5', '<')) {
@@ -123,8 +118,31 @@ class Qm
         return true;
     }
 
+    // 引数の既定値は manifest.json の default が渡す。渡っていなければ、プロパティに既定値の無い行（manifest.json に結びつかない行）から読んでいる
+    private function hasBundledDefaults()
+    {
+        if (array_key_exists('tbwidth', (array) event()->params)) {
+            return true;
+        }
+        $plugin = (string) event()->activePlugin;
+        if (empty(self::$refused[$plugin])) {
+            self::$refused[$plugin] = true;
+            evo()->logEvent(
+                0,
+                3,
+                '同梱の QuickManager+ の既定値が渡っていません。プロパティに既定値の無い行から同梱のファイルを読んでいます。',
+                'QuickManager+',
+                ['plugin' => $plugin]
+            );
+        }
+        return false;
+    }
+
     function Run()
     {
+        if (!$this->hasBundledDefaults()) {
+            return;
+        }
 
         $this->tv_buttons();
 

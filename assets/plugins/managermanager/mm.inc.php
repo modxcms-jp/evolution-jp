@@ -23,6 +23,8 @@
 
 class MANAGERMANAGER
 {
+    /** 入口の守りのログを 1 回の要求でプラグインごとに 1 件にするための控え（run() はイベントごとに呼ばれる） */
+    private static $refused = [];
 
     function __construct() {}
 
@@ -30,11 +32,22 @@ class MANAGERMANAGER
     {
         global $modx;
 
-        extract($modx->event->params);
-        // parseProperties() leaves out an empty property
-        if (!isset($config_chunk)) {
-            $config_chunk = '';
+        // 引数の既定値は manifest.json の default が渡す。渡っていなければ、プロパティに既定値の無い行（manifest.json に結びつかない行）から読んでいる
+        if (!array_key_exists('config_chunk', (array) event()->params)) {
+            $plugin = (string) event()->activePlugin;
+            if (empty(self::$refused[$plugin])) {
+                self::$refused[$plugin] = true;
+                evo()->logEvent(
+                    0,
+                    3,
+                    '同梱の ManagerManager の既定値が渡っていません。プロパティに既定値の無い行から同梱のファイルを読んでいます。',
+                    'ManagerManager',
+                    ['plugin' => $plugin]
+                );
+            }
+            return;
         }
+        extract(event()->params);
         $mm_version = '0.4.1';
 
         $pluginDir = MODX_BASE_PATH . 'assets/plugins/managermanager/';

@@ -30,7 +30,7 @@
 - [x] (2026-12-10) M2: Wayfinder
 - [x] (2026-12-10) M3: Ditto
 - [x] (2026-12-10) M4: eForm・TopicPath・WebLogin
-- [ ] M5: QuickManager+・ManagerManager（最後の PR で `Closes #2151`）
+- [x] (2026-12-10) M5: QuickManager+・ManagerManager（最後の PR で `Closes #2151`）
 
 ## Surprises & Discoveries
 
@@ -62,6 +62,8 @@
 24. （M3）`random` クラスを `isset($randomize)` のときだけ読むため、request extender で URL から `randomize` を変えると致命的エラーになる不具合が release/1.3.x と main にある。M3 で直る（使う直前に読む）。1.3.x へは #2164 で持っていく。
 25. （M3）既定値のある引数をプロパティタブで空にすると空文字が渡り、Ditto の `display` では致命的エラーになる（M2 でも同じ）。空の意味は要素全体の決まりなので #2165 に分けた。
 26. （M4）1.2.6J の eForm の本体は `snippet.eform.php` を通らず、`eform.inc.php` を読んで `eForm()` を直接呼ぶ。名前を変えた 1.2 系の複製は結びつかない（D19）ので、守りを `snippet.eform.php` に置くと既定値なしで動いてしまう（PHP 8 はエラー、7.4 はテキストのメールが HTML になるなど黙って変わる）。守りを関数の中へ移した（D22）。TopicPath の 1.2.6J の本体はクラスの守りを通る。WebLogin の 1.2.6J の本体は M4 の前から致命的エラー。M5 でも 1.2 の本体が守りを通るかを確かめる。
+27. （M5）1.2 系の複製は、本体の `@internal @properties` の古い形式のプロパティを持ったまま残る。`decode()` がそれを `definitions` の `default` にするので、守りに使う引数を宣言している要素の複製は守りを通って動き続ける。1.2.6J の宣言: QM（`tbwidth` を含む 20 件）・MM（`config_chunk`）・TopicPath（`theme`）は通る。eForm（`sendAsText` だけ）・Ditto（無し）・Wayfinder（無し）・WebLogin（`expireTime` なし）は止まる。文書はこの区別で書き分けた。
+28. （M5）QM の `if (!$params)`（「インストールし直してください」に置き換える）は、`plugin.php` も 1.2.6J の本体も `event()->params['version']` を書くので働かない死んだコードだった。M5 より前は、properties の無い行がクラスの既定値（manifest.json と違う値）で黙って動いていた。D13 の前提はこれに置き換わる。`init()` の版の確かめ（「アップデートしてください」）と、呼び出しの無い `Qm::conf()` も同じく実際には働かないが、M5 の範囲外として残した。
 
 ## Decision Log
 
@@ -101,9 +103,16 @@
 - 2026-12-10 / Claude / D20 規約の文書は、その動きを入れる段階の PR で書く。M1 の文書は 3 種類の規約・`callParams`・読めない manifest.json・結びつけだけ。外した文は Artifacts and Notes の「M2・M3 で戻す文書」。
 - 2026-12-10 / Claude / D21 読めない要素のログは本体の `refuseUnreadableElement()`（public）1 か所で組み立て、モジュールの処理からも呼ぶ。修飾子として呼ぶ経路（Surprises の 14）は例外として文書に 1 文で書き、コードは変えない。
 - 2026-12-10 / Claude / D22 入口の守りは、DB に入る本体（`snippet.php`）ではなく、本体が読むファイルの関数・クラスに置く。`version` を上げない（D17）ので本体に足した守りは既存のサイトに届かず、結びつけの比べる先も変わるため。1.2 系の本体も通る。eForm は `eForm()` の先頭でログを残し、`eform.inc.php` の先頭は `$params` を空にして戻るだけにする。
+- 2026-12-10 / Claude / D23 プラグインの守りはイベントごとに呼ばれるので、ログを「プラグインの名前ごとに 1 回の要求で 1 件」にする控え（`private static $refused`）を QM・MM のクラスに置き、context に `plugin`（`event()->activePlugin`）を入れる。本体の `refuseElement()`（#2153）は manifest.json を読めない・要件を満たさない行を調べて報告するもので、`manifest_path` の無い行に当てると理由を誤るので寄せない。使う所が 3 つになったら、本体に「名前ごとに 1 件」のエラーの補助を置くかを考える。
 - 2026-12-09 / Claude / D18 宣言の無い引数は今回触らない: Ditto の formats の引数（Surprises の 12）と extender の引数（`trunc` など）、Ditto の `outerTpl`（`tplOuter` の別名）、eForm の `category`・`keywords`。宣言していない引数はコードが置き場所（規約）。
 
 ## Outcomes & Retrospective
+
+- 2026-12-10 M1〜M5 を 5 本の PR（#2156 はマージ済み、#2159・#2166・#2167・M5 は積んだ）にした。同梱の 7 つの要素（Ditto・Wayfinder・eForm・TopicPath・WebLogin・QuickManager+・ManagerManager）の引数の既定値は manifest.json だけに置かれ、コードの既定値は消えた。Issue の「整理すること」1〜3（`default.config.php` の廃止、プリセットの重なり方、既定値の規約）は `element-manifest.md`・`deprecations.md` にそろった。
+- 比べた結果: 各段階で前の段階と出力を比べ、違いは計画どおりのもの（入口の守り、`&config` の扱い、Ditto の `randomize` の致命的エラーが直ること、Ditto の古い名前の判定）だけだった。PHP 7.4 と 8.4 の両方で同じ。
+- 計画で見落としていたこと: 1.2 系の本体の経路（eForm は `eForm()` を直接呼ぶ、複製は古い形式のプロパティを持つ）。守りの置き場所（D22）と文書の書き分け（Surprises の 26・27）で手当てした。次に同じ種類の整理をするときは、計画の段階で、過去の配布の本体（`install_base.tpl`）と `@properties` を要素ごとに読む。
+- 別に分けたもの: #2155（入れ子のあとの `params`）、#2157、#2164（1.3.x の Ditto の `randomize`）、#2165（空の値の意味）、#2168（スニペットのキャッシュのファイル）、#2169（修飾子の経路）、#2170（WebLogin の `require_once`）。
+- 配布 zip: `git archive` の zip で、main より約 4.4 KiB 増（ほとんどが文書）。
 
 ## Context and Orientation
 
@@ -543,12 +552,13 @@ Issue の「整理すること」との対応: 1（`default.config.php` の廃�
 - Issue: #2151
 - 計画のブランチ: `refactor/2151-element-arg-defaults`（`gh issue develop 2151` で作り、Issue に紐づけた。計画だけをコミットする。push したあと、Issue にこの計画のパスとブランチ名を 1 回だけコメントする）
 - 段階のブランチ（D1。Issue に紐づけない）: `refactor/2151-m1-element-arg-defaults`（計画のコミットを持ってきて M1 の PR に含める）・`refactor/2151-m2-element-arg-defaults`・`refactor/2151-m3-element-arg-defaults`・`refactor/2151-m4-element-arg-defaults`・`refactor/2151-m5-element-arg-defaults`。PR の本文は M1〜M4 が `Refs #2151`、M5 が `Closes #2151`
+- 別の Issue の候補（この計画では直さない。#2168・#2169・#2170 に起票した）: スニペットのキャッシュのファイルが書かれるだけで読まれない（Surprises の 1）、修飾子の経路が `Props` を使わない（Surprises の 14）、WebLogin が処理のファイルを `require_once` で読むため 1 ページで 2 回呼ぶと 2 回目が何も出さない
 - 関係する Issue・PR: #2075（要素の manifest.json。`.agent/plans/2026-12-07-element-manifest.md`）、#2138・PR #2152（引数の宣言。突き合わせの表の正）、#2155（入れ子で外側の `params` が消える。この計画とは別に直した）、#2157（入れ子のイベントで外側のイベントの状態の一部が戻らない）、#1881（スニペットの引数の宣言）
-- 別の Issue の候補（この計画では直さない）: スニペットのキャッシュのファイルが書かれるだけで読まれない（Surprises の 1）、修飾子の経路が `Props` を使わない（Surprises の 14）、WebLogin が処理のファイルを `require_once` で読むため 1 ページで 2 回呼ぶと 2 回目が何も出さない
 - 想定のコミットの分け方は Concrete Steps の各マイルストーンの「コミットの案」
 - 終わり方: M5 の PR がマージされて #2151 が閉じたら、「ExecPlan の実装と検証が完了した」ことを先に告げ、本人の確認を取ってから `.agent/PLANS.md` の「完了処理プロトコル」（アーカイブへ移す・日付を完了日にする・スキル成長ループ）に進む
 - M1 の PR: #2156（`refactor/2151-m1-element-arg-defaults`）
 - M2 の PR: #2159（`refactor/2151-m2-element-arg-defaults`）。M2 で戻した文書は Wayfinder に限って書いた（「今は Wayfinder」「Wayfinder では」）。M3 で Ditto が入ったら、一般の書き方に戻す: `element-manifest.md` の「### プリセット」の「今は Wayfinder が持つ」・「Wayfinder では、」（エラー・`&config=default`・`@CHUNK`）・「Wayfinder は」（`default.config.php`）・入口の守りの「今は Wayfinder の処理のファイル」、外した「値は、配列・関数の名前・クロージャも書ける」、`migrations.md` の「結びつかない Wayfinder の複製」
+- M5 の PR: #2171（`refactor/2151-m5-element-arg-defaults`、#2167 の上に積んだ。`Closes #2151`）。
 - M4 の PR: #2167（`refactor/2151-m4-element-arg-defaults`、#2166 の上に積んだ）。
 - M3 の PR: #2166（`refactor/2151-m3-element-arg-defaults`、#2159 の上に積んだ）。M2 で Wayfinder に限った文書は「Ditto・Wayfinder」に戻した。`migrations.md` の複製の文は M4・M5 の入口の守りが入るまで「今は Ditto・Wayfinder」。
 - M2・M3 で戻す文書（D20。M1 の自己レビューで外したもの。そのまま戻さず、その段階の実装に合わせて直す）:
