@@ -157,10 +157,6 @@ $files = [
     'format' => sprintf('%sformats/%s.format.inc.php', $ditto_base, $format)
 ];
 
-if (isset($randomize)) {
-    $files['randomize_class'] = $ditto_base . 'classes/random.class.inc.php';
-}
-
 foreach (array_unique($files) as $filename => $filevalue) {
     if (is_file($filevalue)) {
         if (strpos($filename, 'class') !== false) {
@@ -437,6 +433,14 @@ if ($count > 0) {
 
     if ($resource) {
         if ($randomize != '0' && $randomize != '1') {
+            // request extender で URL から変えられるので、使う直前に読む
+            $random_class = $ditto_base . 'classes/random.class.inc.php';
+            if (!is_file($random_class)) {
+                $message = sprintf('%s %s', $random_class, $_lang['file_does_not_exist']);
+                evo()->logEvent(1, 3, $message, 'Ditto ' . $ditto_version);
+                return $message;
+            }
+            include_once $random_class;
             $resource = $ditto->weightedRandom($resource, $randomize, $stop);
         }
 
