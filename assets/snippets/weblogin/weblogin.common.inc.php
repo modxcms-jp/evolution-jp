@@ -125,3 +125,48 @@ function fmplang($key, $ph = [])
     }
     return $value;
 }
+
+# キャプチャを使う設定のときだけ、画像と入力欄を返す（管理画面のログインと同じ画像の URL と欄の名前）
+function webLoginCaptchaHtml()
+{
+    if ((int)config('use_captcha', 0) !== 1) {
+        return '';
+    }
+    $label = hsc(fmplang('Security code'), ENT_QUOTES);
+    return sprintf(
+        '<img id="captcha_image" src="%sindex.php?get=captcha" alt="%s" style="cursor:pointer;" onclick="this.src=this.src.split(\'&\')[0]+\'&\'+Date.now();" /><br />%s : <input type="text" name="captcha_code" size="8" style="width: 150px;" value="" autocomplete="off" /><br />',
+        hsc(config('base_url', '/'), ENT_QUOTES),
+        $label,
+        $label
+    );
+}
+
+# Returns Default WebLogin tpl
+function getWebLogintpl()
+{
+    $src = <<< EOT
+    <!-- #declare:separator <hr> -->
+    <!-- login form section-->
+    <form method="post" name="loginfrm" action="[+action+]">
+    <input type="hidden" value="[+rememberme+]" name="rememberme" />
+    User : <input type="text" name="username" onkeypress="return webLoginEnter(document.loginfrm.password);" size="8" style="width: 150px;" value="[+username+]" /><br />
+    Password : <input type="password" name="password" onkeypress="return webLoginEnter(document.loginfrm.cmdweblogin);" style="width: 150px;" value="" /><br />[+captcha+]
+    Remember me : <input type="checkbox" id="chkbox" name="chkbox" value="" [+checkbox+] onclick="webLoginCheckRemember()" /><br />
+    <input type="submit" value="[+logintext+]" name="cmdweblogin" /><br />
+    <a href="#" onclick="webLoginShowForm(2);return false;">Forget Password?</a>
+    </form>
+    <hr>
+    <!-- log out hyperlink section -->
+    <a href='[+action+]'>[+logouttext+]</a>
+    <hr>
+    <!-- Password reminder form section -->
+    <form name="loginreminder" method="post" action="[+action+]">
+    <input type="hidden" name="txtpwdrem" value="0" />
+    Enter the email address of your account<br />
+    below to receive your password:<input type="text" name="txtwebemail" size="24" />
+    <input type="submit" value="Submit" name="cmdweblogin" />
+    <input type="reset" value="Cancel" name="cmdcancel" onclick="webLoginShowForm(1);" />
+    </form>
+EOT;
+    return $src;
+}
