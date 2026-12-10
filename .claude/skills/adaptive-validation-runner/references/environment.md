@@ -124,6 +124,7 @@ DB の `time_zone` は `+14:00` を受け付けない（MariaDB の上限は `+1
 - **キャッシュは `php evo.php cache:clear` か「サイトをリフレッシュ」（`a=26`）で作り直す**: どちらもその場で作り直す。`temp/cache/*.php` を直接消しても、`siteCache.idx.php`（プラグインのイベント表）が無ければ次のアクセスで作り直す（#501 より前の版は作り直さず、FMP などのプラグインが動かなくなる。表側は 200 のままなので気づきにくい）
 - **ブランチを切り替えた直後は古いコードが動くことがある**: OPcache は `revalidate_freq=2`。切り替えてから数秒待ってから確かめる
 - **管理画面は `Accept-Language` が無いと 404**: curl でも Playwright でも付ける（`lib.js` の `newPage()` は付けている）
+- **`networkidle` で待たない**: 本文を読まない `fetch`（リソースの編集画面がツリーの開閉を保存する通信など）は、Playwright の上では終わった扱いにならず、`networkidle` を待つといつも 30 秒の時間切れになる。`lib.js` の `waitForIdle(page)`（応答が届いたら終わりと数える。待ちきれなければ残りの URL を出して `false` を返す）か、`waitForURL`・`waitForSelector` で待つ。時間切れを `.catch(() => {})` で握りつぶさない
 - **セーフモードのログイン画面の見分け方**: `manager/media/style/common/login.tpl` はテーマの `style.css` を読み込まない。`.loginLicense` は両方にあるので目印にならない（`lib.js` の `isSafeModeLogin()`）
 - **jAlert / jConfirm は `<dialog>`**: `dialog.evo-dialog[open]` の `.evo-dialog-ok` / `.evo-dialog-cancel` を押す（`lib.js` の `clickAlertOk()`）。本文は `.evo-dialog-message`。ダイアログが出たかは、この要素で判定する。応答の本文に `alert(` があるかでは判定しない（ツリーなどの共通の JS にも含まれるので、出ていなくても当たる）
 - **シェルの断片かどうかは応答ヘッダーで見る**: shell.js は `X-Evo-Pane: 1` の有無だけで、断片として差し込むかを決める。fetch の応答を記録して確かめる（`lib.js` の `watchFetch()`）
