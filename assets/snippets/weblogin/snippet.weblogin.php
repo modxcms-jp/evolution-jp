@@ -80,7 +80,7 @@ $cookieKey = substr(md5($site_id . 'Web-User'), 0, 15);
 require_once $snipPath . 'weblogin/weblogin.common.inc.php';
 
 /* --------------------------------
- * 状態に応じた処理
+ * 状態に応じた処理（1 回の要求で 1 度だけ。1 ページに複数あっても、メールなどを 2 度送らない）
  * -------------------------------- */
 if ($isPWDActivate || $isPWDReminder || $isLogOut || $isPostBack) {
     require_once MODX_CORE_PATH . 'log.class.inc.php';
@@ -88,8 +88,8 @@ if ($isPWDActivate || $isPWDReminder || $isLogOut || $isPostBack) {
 }
 
 /* --------------------------------
- * 表示処理
+ * 表示処理（呼ぶたびに出力する）
  * -------------------------------- */
-require_once $snipPath . 'weblogin/weblogin.inc.php';
+include $snipPath . 'weblogin/weblogin.inc.php';
 
 return $output;
