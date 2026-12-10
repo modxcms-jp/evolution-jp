@@ -276,13 +276,17 @@ class ditto
     public function parseFilters($filter_params = false, $cFilters = [], $pFilters = [], $globalDelimiter = ',', $localDelimiter = ':')
     {
         $parsedFilters = ['basic' => [], 'custom' => []];
-        $filters = explode($globalDelimiter, $filter_params);
+        // 区切り文字が空なら区切らない（explode() は空の区切り文字を受け付けない）
+        $split = static function ($delimiter, $text) {
+            return (string) $delimiter === '' ? [$text] : explode($delimiter, $text);
+        };
+        $filters = $split($globalDelimiter, $filter_params);
         if ($filter_params) {
             foreach ($filters as $filter) {
                 if (!$filter) {
                     continue;
                 }
-                $filterArray = explode($localDelimiter, $filter);
+                $filterArray = $split($localDelimiter, $filter);
                 $source = $filterArray[0];
                 $this->addField($source, 'backend');
                 $value = $filterArray[1] ?? '';

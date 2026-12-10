@@ -42,8 +42,8 @@ HTML のほかに JSON・XML・RSS・Atom でも出力でき、ページ送り�
 | `where` | SQL の WHERE に足す条件。`AND` で区切った各条件の先頭に `sc.` が付く | リソースのフィールドだけを使った条件（TV は不可） | 空 |
 | `queryLimit` | データベースから取り出す件数の上限（SQL の LIMIT）（関連: `where`） | 数。`0` は上限なし | 上限なし |
 | `filter` | 条件に合うリソースを結果から除く。下の「filter の書き方」を参照 | `フィールド,値,モード` を `globalFilterDelimiter` で区切って並べる | 空 |
-| `globalFilterDelimiter` | `filter` の中で条件どうしを区切る文字 | 条件の中で使わない文字 | `\|` |
-| `localFilterDelimiter` | 1 つの条件の中でフィールド・値・モードを区切る文字 | 条件の中で使わない文字 | `,` |
+| `globalFilterDelimiter` | `filter` の中で条件どうしを区切る文字 | 条件の中で使わない文字。空のときは区切らず、警告をログに残す | `\|` |
+| `localFilterDelimiter` | 1 つの条件の中でフィールド・値・モードを区切る文字 | 条件の中で使わない文字。空のときは区切らず、警告をログに残す | `,` |
 
 ### filter の書き方
 
@@ -75,8 +75,8 @@ HTML のほかに JSON・XML・RSS・Atom でも出力でき、ページ送り�
 
 | パラメータ | 用途 | とりうる値 | 既定値 |
 | --- | --- | --- | --- |
-| `display` | 出力する件数（ページ送りでは 1 ページの件数）（関連: `queryLimit`・`total`） | 数 / `all` | `all` |
-| `total` | 対象にする件数の上限（関連: `display`・`queryLimit`） | 数 / `all` | `all` |
+| `display` | 出力する件数（ページ送りでは 1 ページの件数）（関連: `queryLimit`・`total`） | 数 / `all`。空など、ほかの値は警告をログに残して `all` にする | `all` |
+| `total` | 対象にする件数の上限（関連: `display`・`queryLimit`） | 数 / `all`。空など、ほかの値は警告をログに残して `all` にする | `all` |
 | `start` | 先頭から読み飛ばす件数 | 数 | `0` |
 | `orderBy` | 並び順 | SQL の ORDER BY と同じ書き方（`フィールド 向き` をカンマ区切り）。向きを省くと最後のフィールドは DESC、それ以外は ASC になるので、フィールドごとに ASC か DESC を書く | `id ASC`（`documents` を指定したときは指定した順、`format=rss` のときは `<dateSource> DESC`） |
 | `sortBy` / `sortDir` | 古い書き方の並び順。`orderBy` の別名ではなく、`orderBy` より先に効く | フィールド名 / `ASC`・`DESC` | 片方だけ指定したとき、もう片方は `createdon` / `DESC` |

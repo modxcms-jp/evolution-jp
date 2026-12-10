@@ -326,6 +326,29 @@ $noResults = event()->param('noResults', $noResults ?? $_lang['no_documents']);
 $removeChunk = isset($removeChunk) ? explode(',', $removeChunk) : false;
 $hiddenFields = isset($hiddenFields) ? explode(',', $hiddenFields) : false;
 
+// 空文字は「空という値」で、既定値には置き換わらない（assets/docs/element-manifest.md）。使えない値は知らせる
+$invalidArgs = [];
+foreach (['display', 'total'] as $argName) {
+    if ($$argName !== 'all' && !is_numeric($$argName)) {
+        $invalidArgs[$argName] = $$argName;
+        $$argName = 'all';
+    }
+}
+foreach (['globalFilterDelimiter', 'localFilterDelimiter'] as $argName) {
+    if ((string) $$argName === '') {
+        $invalidArgs[$argName] = '';
+    }
+}
+if ($invalidArgs) {
+    evo()->logEvent(
+        0,
+        2,
+        'Ditto の引数の値が正しくありません。display・total は数か all を書いてください（all として出力しました）。filter の区切り文字が空のときは、区切らずに扱います。',
+        'Ditto ' . $ditto_version,
+        ['args' => $invalidArgs]
+    );
+}
+
 $offset = $start;
 // 先頭のゼロも含めて 9 桁まで
 $rawStart = !empty($paginate) ? get_strvar($dittoID . 'start') : '';
