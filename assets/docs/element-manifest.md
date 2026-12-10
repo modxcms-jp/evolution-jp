@@ -181,7 +181,7 @@
 
 - スニペットは空を返し、プラグインは飛ばし（ほかのプラグインは動く）、モジュールは画面の本文の欄にエラーの文を出す
 - ログにエラー（type 3。タイトル `Element manifest`、コンテキストに `type` と `name`）を、1 回の要求につき要素ごとに 1 件だけ残す。読めない理由は、要素の編集画面の「プロパティ」タブが出す（`EvoElementProperties::inspect()`）
-- 例外: 修飾子として呼ぶ経路（`manager/includes/extenders/ex_modifiers.php` の `getValueFromPHP()`）は `Props` を見ないので、読めない要素も動く
+- スニペットを修飾子として呼んだとき（`[*pagetitle:mySnippet*]`）も同じで、動かさずに空を返す
 - 既定値の無いまま動かすと、引数の抜けで誤った出力になるため。キャッシュの `名前Props` には `null` が入り、実行側は `array_key_exists()` で見る（`cache-mechanism.md`）
 
 ### 動くのに要るバージョン

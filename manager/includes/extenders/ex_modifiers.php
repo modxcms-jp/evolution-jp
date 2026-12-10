@@ -33,6 +33,9 @@ class MODIFIERS
     // getSnippetFromFile() がコアの部品（extenders/modifiers/）から読んだ修飾子の名前。parsePhx() が覚えてよいかの判定に使う
     private $coreModifierFiles = [];
 
+    // getSnippetFromDB() が読んだ行。修飾子の名前と DB の名前は違うことがある（大文字・小文字、phx: の有無）
+    private $snippetRows = [];
+
     // いま当てている修飾子のタグ（名前:修飾子）。入れ子の分を積み、展開の循環の警告に出す
     private $filterTrail = [];
 
@@ -405,8 +408,9 @@ class MODIFIERS
 
         $code = $this->getSnippetFromDB($cmd);
         if ($code) {
+            require_once MODX_CORE_PATH . 'element_properties.class.inc.php';
             $modx->snippetCache['phx:' . $cmd] = $code;
-            $modx->snippetCache['phx:' . $cmd . 'Props'] = '';
+            $modx->snippetCache['phx:' . $cmd . 'Props'] = EvoElementProperties::runtimeValues($this->snippetRows[$cmd]);
             return 1;
         }
 
@@ -438,15 +442,34 @@ class MODIFIERS
     {
         global $modx;
 
-        if (array_get($modx->snippetCache, 'phx:' . $cmd)) {
-            $code = array_get($modx->snippetCache, 'phx:' . $cmd);
-        } elseif (array_get($modx->snippetCache, $cmd)) {
-            $code = array_get($modx->snippetCache, $cmd);
+        $name = empty($modx->snippetCache['phx:' . $cmd]) ? $cmd : 'phx:' . $cmd;
+        $code = $modx->snippetCache[$name];
+        // ファイルの修飾子と addFilter() で足したものは要素ではないので、Props が無い（空の文字列のこともある）
+        $properties = array_key_exists($name . 'Props', $modx->snippetCache) ? $modx->snippetCache[$name . 'Props'] : '';
+        // manifest.json を読めない・requires を満たさないスニペットは動かさない
+        if ($properties === null) {
+            $row = $this->snippetRows[$cmd] ?? null;
+            evo()->refuseElement('snippet', $row['name'] ?? $name, $row);
+            return '';
         }
+        $params = evo()->castBooleanParams(evo()->parseProperties($properties));
 
         ob_start();
         $this->setupEvalContext($key, $value, $opt);
-        $return = $this->executeEvalCode($code, $cmd, $key, $value, $opt);
+        // DB のスニペットは、普通に呼んだときと同じく、自分の設定値を event()->params で読める。終わったら外側の値に戻す
+        $savedParams = null;
+        if ($properties !== '') {
+            $savedParams = evo()->event->saveParams();
+            evo()->event->params = $params;
+            evo()->event->callParams = [];
+        }
+        try {
+            $return = $this->executeEvalCode($code, $cmd, $key, $value, $opt, $params);
+        } finally {
+            if ($savedParams !== null) {
+                evo()->event->restoreParams($savedParams);
+            }
+        }
         $msg = ob_get_contents();
         ob_end_clean();
 
@@ -466,7 +489,7 @@ class MODIFIERS
         $this->vars['options'] = &$opt;
     }
 
-    private function executeEvalCode($code, $cmd, $key, $value, $opt)
+    private function executeEvalCode($code, $cmd, $key, $value, $opt, array $params)
     {
         $errorOccurred = false;
 
@@ -483,6 +506,8 @@ class MODIFIERS
                 $options = $opt;
                 $output = $value;
                 $name = $key;
+                // スニペットの設定値。修飾子の変数（$value・$opt など）と同じ名前のものは入れない
+                extract($params, EXTR_SKIP);
                 $return = @eval($code); // @ でPHP標準のエラー出力も抑制
             } else {
                 $return = @call_user_func_array($code, [$value, $opt]);
@@ -560,17 +585,19 @@ class MODIFIERS
     public function getSnippetFromDB($cmd)
     {
         $rs = db()->select(
-            'snippet',
+            '*',
             '[+prefix+]site_snippets',
             sprintf('name=\'phx:%1$s\' OR name=\'%1$s\'', db()->escape($cmd)),
             '',
             1
         );
-        if (!db()->count($rs)) {
+        $row = db()->getRow($rs);
+        if (!$row) {
             return false;
         }
 
-        return db()->getValue($rs);
+        $this->snippetRows[$cmd] = $row;
+        return $row['snippet'];
     }
 
     public function getSnippetFromFile($cmd)
