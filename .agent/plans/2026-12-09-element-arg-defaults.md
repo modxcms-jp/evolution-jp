@@ -107,12 +107,12 @@
 
 - #2075（要素の manifest.json。ExecPlan `.agent/plans/2026-12-07-element-manifest.md`）: プロパティの定義と設定値の作り（`EvoElementProperties`・`runtimeValues()`・`carryOverValues()`・`inspect()`）。
 - #2138・PR #2152: 同梱のスニペットの引数を manifest.json の `properties` に宣言した。この計画の突き合わせの表は、その宣言を正にする。
-- #2155: 入れ子のスニペット・プラグインのあと、外側の `event()->params` が消える（`evalSnippet()` の `unset($modx->event->params)` 3281、`invokeEvent()` の `_resetEventObject()` 5772）。範囲外。
+- #2155: 入れ子のスニペット・プラグインのあと、外側の `event()->params` が消える（`evalSnippet()` の `unset($modx->event->params)` 3281、`invokeEvent()` の `_resetEventObject()` 5772）。この計画の範囲外として分け、#2155 で直した（`SystemEvent::saveParams()`・`restoreParams()` で `params` と `callParams` を控えて戻す）。
 - #1881: スニペットの引数の宣言。この計画の規約の上に作る。
 
 本体（`manager/includes/document.parser.class.inc.php`）:
 
-- `evalSnippet()`（3229-3301）: `'true'`・`'false'` を真偽に変え（3241-3250）、`event()->params` に入れ（3253）、`extract()` で変数にする。終わると `event()->params` を消す（3281）。
+- `evalSnippet()`（3229-3301）: `'true'`・`'false'` を真偽に変え（3241-3250）、`event()->params` に入れ（3253）、`extract()` で変数にする。外側の `params`・`callParams` は `enterSnippet()`・`leaveSnippet()` が控えて戻す（#2155）。
 - `enterSnippet()`・`leaveSnippet()`（3491-3508）: 今のスニペットの名前などを控えて戻す。
 - `runSnippet()`（3510-3559）: キャッシュにあれば `Props` と引数を合わせて動かす（3514-3532）。無ければ DB から読み（3536-3549）、同じく動かす（3551-3558）。
 - `_get_snip_result()`（3726-3786）: `[[名前? &…]]` の呼び出し。引数を読み（3745）、`Props` と合わせて（3747-3753）動かす。
@@ -537,7 +537,7 @@ Issue の「整理すること」との対応: 1（`default.config.php` の廃�
 - Issue: #2151
 - 計画のブランチ: `refactor/2151-element-arg-defaults`（`gh issue develop 2151` で作り、Issue に紐づけた。計画だけをコミットする。push したあと、Issue にこの計画のパスとブランチ名を 1 回だけコメントする）
 - 段階のブランチ（D1。Issue に紐づけない）: `refactor/2151-m1-element-arg-defaults`（計画のコミットを持ってきて M1 の PR に含める）・`refactor/2151-m2-element-arg-defaults`・`refactor/2151-m3-element-arg-defaults`・`refactor/2151-m4-element-arg-defaults`・`refactor/2151-m5-element-arg-defaults`。PR の本文は M1〜M4 が `Refs #2151`、M5 が `Closes #2151`
-- 関係する Issue・PR: #2075（要素の manifest.json。`.agent/plans/2026-12-07-element-manifest.md`）、#2138・PR #2152（引数の宣言。突き合わせの表の正）、#2155（入れ子で外側の `params` が消える。範囲外）、#1881（スニペットの引数の宣言）
+- 関係する Issue・PR: #2075（要素の manifest.json。`.agent/plans/2026-12-07-element-manifest.md`）、#2138・PR #2152（引数の宣言。突き合わせの表の正）、#2155（入れ子で外側の `params` が消える。この計画とは別に直した）、#2157（入れ子のイベントで外側のイベントの状態の一部が戻らない）、#1881（スニペットの引数の宣言）
 - 別の Issue の候補（この計画では直さない）: スニペットのキャッシュのファイルが書かれるだけで読まれない（Surprises の 1）、修飾子の経路が `Props` を使わない（Surprises の 14）、WebLogin が処理のファイルを `require_once` で読むため 1 ページで 2 回呼ぶと 2 回目が何も出さない
 - 想定のコミットの分け方は Concrete Steps の各マイルストーンの「コミットの案」
 - 終わり方: M5 の PR がマージされて #2151 が閉じたら、「ExecPlan の実装と検証が完了した」ことを先に告げ、本人の確認を取ってから `.agent/PLANS.md` の「完了処理プロトコル」（アーカイブへ移す・日付を完了日にする・スキル成長ループ）に進む
@@ -558,7 +558,7 @@ Issue の「整理すること」との対応: 1（`default.config.php` の廃�
 
 - `SystemEvent::$callParams`（`array`。既定 `[]`）: 今の要素を呼び出した側が書いた引数だけ。スニペットは呼び出しのタグの引数か `runSnippet()` の第 2 引数、プラグインは `invokeEvent()` の `$extParams`、モジュールは `[]`。値は書かれたまま（`'true'` は文字列）。キーがあるかを見るために使う。
 - `EvoElementProperties::runtimeValues(array $row, ?string $basePath = null): ?array`: 読めない manifest.json（`manifest_error`）なら `null`。それ以外は今と同じ配列。警告のログは残さない。
-- `DocumentParser::refuseUnreadableElement(string $type, string $name): void`（private）: エラー（type 3）を種類と名前の組ごとに 1 回の要求で 1 件。
+- `DocumentParser::refuseElement(string $type, string $name, ?array $row = null)`（public。#2153 で改名し、要件を満たさない理由も扱う）: エラー（type 3）を種類と名前の組ごとに 1 回の要求で 1 件。
 - キャッシュの `名前Props`: `array` か `null`（読めない）。見る所は `array_key_exists()` で見る。
 
 同梱の要素:

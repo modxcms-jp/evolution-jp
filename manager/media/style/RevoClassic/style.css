@@ -312,9 +312,3 @@ input[type="button"] {
    Used in: Document editing forms, template variable forms
    ============================================================================ */
 
-form#mutate select.inputBox,
-form#mutate input,
-form#mutate textarea {
-    width: 300px;
-}
-

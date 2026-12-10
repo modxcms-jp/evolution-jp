@@ -135,6 +135,16 @@
         box-shadow: var(--button-primary-active-shadow, var(--button-primary-shadow, none));
     }
 
+    /* 編集画面（form#mutate）の欄の既定の幅。層の中なので、層の外の幅の規則（設定の表の .settings td input[type=text]、
+       日付の欄の input.DatePicker など）が、詳細度に関係なく先に効く。テーマは幅を決めない */
+    form#mutate :is(
+        select.inputBox,
+        input:not([type="checkbox"], [type="radio"], [type="submit"], [type="button"]),
+        textarea
+    ) {
+        width: 300px;
+    }
+
     /* 欄と、その後ろのボタン・説明のアイコンを横に並べ、縦の真ん中でそろえる。複数行の欄の横では上の端にそろえる */
     .field-inline {
         display: flex;

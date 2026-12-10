@@ -533,9 +533,3 @@ body.evo-shell #evoShellModalFooter #actions {
    Used in: Document editor forms, settings forms with date pickers
    ============================================================================ */
 
-form#mutate select.inputBox,
-form#mutate input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]),
-form#mutate textarea {
-    width: 300px;
-}
-

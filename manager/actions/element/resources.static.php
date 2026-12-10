@@ -2,6 +2,7 @@
 if (!isset($modx) || !evo()->isLoggedin()) {
     exit;
 }
+require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
 ?>
     <script type="text/javascript">
         function deleteCategory(catid) {
@@ -138,7 +139,8 @@ function createResourceList($element_name, $action, $nameField = 'name')
             $ph['id'] = $row['id'];
             $ph['class'] = addclass($element_name, $row);
             $ph['name'] = hsc($row['name']);
-            $ph['description'] = element_version_html($row['version']) . element_description_html($row['description']);
+            $ph['description'] = element_version_html($row['version']) . element_description_html($row['description'])
+                . EvoElementPropertiesForm::unsupportedBadge($row);
             $src = title($element_name);
             foreach ($ph as $k => $v) {
                 $k = "[+{$k}+]";
@@ -196,6 +198,12 @@ function getArray($element_name, $action, $nameField = 'name')
     $f[] = "{$tbl_element_name}.id";
     $f[] = "{$tbl_element_name}.description";
     $f[] = "{$tbl_element_name}.version";
+    foreach (EvoElementTypes::all() as $type => $definition) {
+        // requires を書ける種類（スニペット・プラグイン）は、一覧に「動かない」知らせを出すため manifest_path を読む
+        if ($definition['table'] === $element_name && in_array('requires', EvoElementTypes::manifest($type)['keys'], true)) {
+            $f[] = "{$tbl_element_name}.manifest_path";
+        }
+    }
     $f[] = "if(isnull({$tbl_categories}.category),'{$no_category}',{$tbl_categories}.category) as category";
     $fields = implode(',', $f);
     $from = "{$tbl_element_name} left join {$tbl_categories} on {$tbl_element_name}.category = {$tbl_categories}.id";

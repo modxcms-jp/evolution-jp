@@ -44,7 +44,7 @@ final class EvoElementTypes
                 'manifest' => [
                     'dir' => 'snippets', 'upgrade_default' => true,
                     'body_field' => 'snippet', 'body_php' => true,
-                    'keys' => ['properties'],
+                    'keys' => ['properties', 'requires'],
                 ],
                 'copy_fields' => ['name', 'description', 'snippet', 'properties', 'category', 'manifest_path', 'version'],
                 'relations' => [],
@@ -86,7 +86,7 @@ final class EvoElementTypes
                 'manifest' => [
                     'dir' => 'plugins', 'upgrade_default' => true,
                     'body_field' => 'plugincode', 'body_php' => true,
-                    'keys' => ['properties', 'events', 'legacyNames'],
+                    'keys' => ['properties', 'requires', 'events', 'legacyNames'],
                 ],
                 // プラグインは管理画面の <head> にも出力する（OnManagerMainFrameHeaderHTMLBlock）。シェルの断片の移動では作り直されないので、管理画面ごと読み直す
                 'refresh' => 'reload',
@@ -114,7 +114,7 @@ final class EvoElementTypes
                 'manifest' => [
                     'dir' => 'modules', 'upgrade_default' => true,
                     'body_field' => 'modulecode', 'body_php' => true,
-                    'keys' => ['properties', 'guid', 'sharedParams'],
+                    'keys' => ['properties', 'requires', 'guid', 'sharedParams'],
                 ],
                 'refresh' => 'menu',
                 'copy_fields' => [
