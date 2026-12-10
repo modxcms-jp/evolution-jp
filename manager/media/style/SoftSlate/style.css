@@ -444,9 +444,3 @@ body.evo-shell #evoShellModalFooter #actions {
    Used in: Document editor, complex form interfaces
    ============================================================================ */
 
-form#mutate select.inputBox,
-form#mutate input,
-form#mutate textarea {
-    width: 300px;
-}
-

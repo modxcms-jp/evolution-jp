@@ -77,7 +77,9 @@ if ($parameter === null) {
     }
     $output = '<p class="fail">' . hsc($message) . '</p>';
 } else {
+    $savedEventParams = evo()->event->saveParams();
     $output = evalModule($content["modulecode"], $parameter);
+    evo()->event->restoreParams($savedEventParams);
 }
 
 // モジュール出力が完全HTML(<html>を含む)なら従来どおり単独ページとして返し、
