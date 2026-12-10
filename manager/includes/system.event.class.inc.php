@@ -93,6 +93,18 @@ class SystemEvent
         $this->_propagate = false;
     }
 
+    /** 要素に入る前の params・callParams を返す。要素から出るときに restoreParams() へ渡して戻す */
+    public function saveParams()
+    {
+        return ['params' => $this->params, 'callParams' => $this->callParams];
+    }
+
+    public function restoreParams(array $saved)
+    {
+        $this->params = $saved['params'];
+        $this->callParams = $saved['callParams'];
+    }
+
     public function _resetEventObject()
     {
         unset ($this->returnedValues);

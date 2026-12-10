@@ -873,12 +873,6 @@ html body.evo-shell .tree-toolbar {
    Used in: Document editor forms, settings forms with date pickers
    ============================================================================ */
 
-form#mutate select.inputBox,
-form#mutate input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]),
-form#mutate textarea {
-    width: 300px;
-}
-
 /* コード欄の上の帯。背景は本文の色を面の色に薄く混ぜる（theme-variables.md）。枠は、真下のテキスト欄の緑の枠とつなげるため、薄い枠の色にする */
 .code-editor-header {
     border: 1px solid var(--color-border-light);

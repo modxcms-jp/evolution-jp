@@ -6,8 +6,8 @@
  * 本体のファイルや manifest.json を変えたのに version が同じだと、DB のコードが古いまま残る。
  * version は要素自身の版で、変えたら上げる。決まりは assets/docs/migrations.md の「同梱の要素の manifest.json」。
  *
- * 比べる相手: release-* のタグのうち、版（release- と末尾の J を除いたもの）が
- *   manager/includes/version.inc.php の $modx_version（末尾の J を除く）以下で、version_compare で一番新しいもの。
+ * 比べる相手: release-* のタグのうち、版（release- と、あれば末尾の J を除いたもの）が
+ *   manager/includes/version.inc.php の $modx_version（あれば末尾の J を除く）以下で、version_compare で一番新しいもの。
  *   main の祖先でなくてもよい。release-* が 1 つも読めなければ（git fetch --tags が要る）終了コード 2、
  *   タグはあるが今の版以下のものが無ければ、その旨を出して成功で終える。
  * 対象: assets/{snippets,plugins,modules}/<名前>/manifest.json と、その file の本体。
@@ -24,6 +24,8 @@
  */
 
 $root = dirname(__DIR__, 2);
+// 本体のバージョンの末尾の J を外す処理は、実行時の本体にある関数を正とする（他のクラスに依存しないファイル）
+require_once $root . '/manager/includes/version_requirement.class.inc.php';
 
 /** git を、シェルを通さず引数の配列で実行する（PHP 7.4 以上の proc_open）。[終了コード, 標準出力] を返す */
 function git($root, array $args)
@@ -44,9 +46,10 @@ function git($root, array $args)
     return [proc_close($proc), $out];
 }
 
-function releaseOf($tag)
+/** 比べるための形にする。release- と末尾の J（1.3 系までの表記。1.4.0 からは付けない）を、あってもなくても外す。外す所は本体の EvoVersionRequirement::withoutJ() が正 */
+function coreVersionOf($version)
 {
-    return preg_replace('/^release-|J$/', '', $tag);
+    return EvoVersionRequirement::withoutJ((string)$version);
 }
 
 function currentVersion($root)
@@ -56,7 +59,7 @@ function currentVersion($root)
         fwrite(STDERR, "version.inc.php から \$modx_version を読めません\n");
         exit(2);
     }
-    return preg_replace('/J$/', '', $m[1]);
+    return coreVersionOf($m[1]);
 }
 
 /** 比べるタグを返す。release-* が 1 つも読めなければ exit 2、今の版以下のものが無ければ null */
@@ -74,11 +77,11 @@ function baseTag($root, $arg)
     }
     $best = null;
     foreach ($tags as $tag) {
-        $v = releaseOf($tag);
+        $v = coreVersionOf($tag);
         if (version_compare($v, $current, '>')) {
             continue;
         }
-        if ($best === null || version_compare($v, releaseOf($best), '>')) {
+        if ($best === null || version_compare($v, coreVersionOf($best), '>')) {
             $best = $tag;
         }
     }

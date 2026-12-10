@@ -782,6 +782,7 @@ class ManagerAPI
      * エレメントの新規・編集の画面を開く前の確かめをして、編集する行を読み込む。
      * 権限が無い・新規でも編集でもない画面・行が無いときはエラー 3、id が正しくないときはエラー 2、
      * ほかの利用者が編集中のときはエラー 5 の画面を出して止まる。
+     * 編集中のほかの人を確かめるのは、保存できる人が開くときだけ。読み取り専用で開く人は止めない。
      *
      * @param string $type EvoElementTypes の種類
      * @param string $lockLabel 編集中のメッセージ（lock_msg）に出す種類の名前
@@ -807,7 +808,10 @@ class ManagerAPI
         abort_if_invalid_id(anyv('id'), true);
         $id = any_intvar('id');
 
-        $username = $this->editLockedBy(EvoFormFlow::screen($type, 'edit'), $id);
+        // 読み取り専用で開く人は保存できないので、編集中のほかの人に止められない
+        $username = $this->isElementFormReadOnly($type)
+            ? ''
+            : $this->editLockedBy(EvoFormFlow::screen($type, 'edit'), $id);
         if ($username !== '') {
             alert()->setError(5, sprintf(lang('lock_msg'), $username, $lockLabel));
             alert()->dumpError();
@@ -1226,7 +1230,8 @@ class ManagerAPI
     /**
      * エレメントの編集画面を、読み取り専用で出すか（今の画面の mode で、保存の処理が断る権限のとき）。
      * 使う場所: エレメント 6 種の編集画面（manager/actions/element/mutate_*.dynamic.php）の
-     * EvoElementReadonly.apply() を呼ぶかの判定。新規の画面は element.<種類>.create、編集の画面は element.<種類>.save
+     * EvoElementReadonly.apply() を呼ぶかの判定。新規の画面は element.<種類>.create、編集の画面は element.<種類>.save。
+     * ほかに openElementForm()（編集中のほかの人を確かめるか）と isReadOnlyElementEditScreen() が使う
      *
      * @param string $type EvoElementTypes の種類（template・tmplvar・snippet・chunk・plugin・module）
      * @return bool
@@ -1234,6 +1239,23 @@ class ManagerAPI
     public function isElementFormReadOnly(string $type): bool
     {
         return !$this->canSaveElement($type, EvoFormFlow::mode($type));
+    }
+
+    /**
+     * 今開いている画面が、エレメントの編集画面を読み取り専用で出す画面か（isElementFormReadOnly() を、画面から種類を引いて呼ぶ）。
+     * 使う場所: 管理画面の各要求で active_users に「編集中の id」を記録するとき（accesscontrol.inc.php）。
+     * 読み取り専用の閲覧は編集中として記録しない（editLockedBy() に数えられない）
+     *
+     * @return bool
+     */
+    public function isReadOnlyElementEditScreen(): bool
+    {
+        foreach (array_keys(EvoElementTypes::all()) as $type) {
+            if (EvoFormFlow::mode($type) === 'edit') {
+                return $this->isElementFormReadOnly($type);
+            }
+        }
+        return false;
     }
 
     /**

@@ -780,12 +780,6 @@ html body.evo-shell .tree-toolbar {
    Used in: Document editor forms, settings forms with date pickers
    ============================================================================ */
 
-form#mutate select.inputBox,
-form#mutate input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]),
-form#mutate textarea {
-    width: 300px;
-}
-
 /* タブの本体は、すりガラスにする */
 .dynamic-tab-pane-control .tab-page {
     backdrop-filter: blur(10px) saturate(140%);

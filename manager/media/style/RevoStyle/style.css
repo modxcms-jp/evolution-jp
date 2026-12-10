@@ -340,13 +340,6 @@ input[type="button"] {
     cursor: pointer;
 }
 
-form textarea {
-    height: 78px;
-    width: 350px;
-    line-height: 1.5;
-    overflow: auto;
-}
-
 /* -------------------------[ Misc stuff ]--- */
 .sectionBody fieldset {
     padding: 15px;
@@ -465,12 +458,6 @@ select#stay {
 .actionButtons #Button1 a:active,
 .actionButtons a:active.default {
     background-image: linear-gradient(var(--color-primary-active-start), var(--color-primary-active-end));
-}
-
-form#mutate select.inputBox,
-form#mutate input,
-form#mutate textarea {
-    width: 300px;
 }
 
 /* 下書きを開くボタンは、グラデーションの地にする */
