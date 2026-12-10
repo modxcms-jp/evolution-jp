@@ -20,8 +20,8 @@
 スニペット・プラグインのキャッシュ（`temp/cache/snippet.siteCache.idx.php`・`plugin.siteCache.idx.php`）の `名前Props` は、既定値と設定値を合わせた配列（名前 => 文字列）で、`EvoElementProperties::runtimeValues($row)` で作る。実行時に manifest.json を読まないためで、manifest.json（要素の既定値）を直したら、サイトのキャッシュを消すまで反映されない。管理画面の保存・アップデーター・`php evo.php migrate`・`cache:clear` はキャッシュを消す。以前のキャッシュにある文字列（旧形式・JSON）も `DocumentParser::parseProperties()` が読むので、消す前でも動く。キャッシュに無い要素（`runSnippet()` の DB 読みなど）も、同じ関数で配列にする。
 
 - **スニペットの `Props` は、ファイルから読まれない**: `synccache::_get_snippets()` はスニペットのキャッシュのファイルを書くが、読む所が無い。実行時は `getSettings()` が要求ごとに `setSnippetCache()` で DB から全部のスニペットを読み、`runtimeValues()` で `Props` を作る（manifest.json を直したら、スニペットはすぐ反映される）。プラグインは `plugin.siteCache.idx.php` から読む
-- **`Props` が `null`**: manifest.json を読めない要素（`manifest_path` があるのに読めない）は、`runtimeValues()` が `null` を返し、`名前Props` に `null` が入る（`var_export()` は `NULL` と書く）。`null` の要素は実行しない（スニペットは空、プラグインは飛ばす）。`Props` の有無は `isset()` でなく `array_key_exists()` で見る（`isset()` は `null` を「無い」と読み違え、既定値なしで動かしてしまう）
-- manifest.json を直しても、プラグインはサイトのキャッシュを消すまで `null` のまま飛ばされる。その間に作られたページのキャッシュには、スニペットの空の出力が残る。直したらキャッシュを消す
+- **`Props` が `null`**: manifest.json を読めない要素（`manifest_path` があるのに読めない）と、`requires` を満たさない要素（`element-manifest.md` の「動くのに要るバージョン」）は、`runtimeValues()` が `null` を返し、`名前Props` に `null` が入る（`var_export()` は `NULL` と書く）。`null` の要素は実行しない（スニペットは空、プラグインは飛ばす）。`Props` の有無は `isset()` でなく `array_key_exists()` で見る（`isset()` は `null` を「無い」と読み違え、既定値なしで動かしてしまう）
+- manifest.json を直しても（`requires` を満たすようにしても、PHP のバージョンを上げても）、プラグインはサイトのキャッシュを消すまで `null` のまま飛ばされる。その間に作られたページのキャッシュには、スニペットの空の出力が残る。直したらキャッシュを消す
 
 ## キャッシュクリア
 

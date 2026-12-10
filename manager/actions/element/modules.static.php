@@ -6,6 +6,7 @@
 if (!isset($modx) || !evo()->isLoggedin()) {
     exit;
 }
+require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
 
 if (!manager()->canManageElement('module')) {
     alert()->setError(3);
@@ -161,7 +162,7 @@ echo $cm->render();
         $links = new DataTableLinks('index.php', $params, $pager->page());
 
         $ds = db()->select(
-            'id,name,description,version,disabled,icon',
+            'id,name,description,version,disabled,icon,manifest_path',
             $from,
             $where,
             'editedon DESC, name ASC',
@@ -206,7 +207,8 @@ echo $cm->render();
                 'label' => lang('description'),
                 'html' => true,
                 'format' => function ($value, array $row) {
-                    return element_version_html($row['version']) . element_description_html((string) $value);
+                    return element_version_html($row['version']) . element_description_html((string) $value)
+                        . EvoElementPropertiesForm::unsupportedBadge($row);
                 },
             ],
             ['key' => 'disabled', 'label' => lang('disabled'), 'class' => 'is-shrink is-center', 'format' => $yesOrDash],
