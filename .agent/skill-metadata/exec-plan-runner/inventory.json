@@ -583,6 +583,22 @@
             "added_at": "2026-12-07T21:30:00+09:00",
             "last_used_at": "2026-12-07T21:30:00+09:00",
             "source": "2026-12-07-innodb-unification-001"
+        },
+        {
+            "id": "change-074",
+            "location": ".agent/agents/planner.md",
+            "status": "adopted",
+            "added_at": "2026-12-10T14:45:00+09:00",
+            "last_used_at": "2026-12-10T14:45:00+09:00",
+            "source": "2026-12-09-element-arg-defaults-001"
+        },
+        {
+            "id": "change-075",
+            "location": ".claude/skills/exec-plan-runner/SKILL.md",
+            "status": "adopted",
+            "added_at": "2026-12-10T14:45:00+09:00",
+            "last_used_at": "2026-12-10T14:45:00+09:00",
+            "source": "2026-12-09-element-arg-defaults-001"
         }
     ]
 }

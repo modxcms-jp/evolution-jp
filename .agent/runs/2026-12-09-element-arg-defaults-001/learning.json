@@ -1,0 +1,33 @@
+{
+    "version": 1,
+    "plan_id": "2026-12-09-element-arg-defaults",
+    "run_id": "2026-12-09-element-arg-defaults-001",
+    "skill": "exec-plan-runner",
+    "generated_at": "2026-12-10T14:45:00+09:00",
+    "request_ref": "learning-request.json",
+    "outcome": "success_with_rework",
+    "findings": [
+        {
+            "id": "finding-001",
+            "kind": "missing_instruction",
+            "summary": "同梱の要素の入口や引数を変える計画で、過去の版の本体（1.2 系の install_base.tpl）を読むのが後の段階になった。1.2 系の eForm の複製は入口の守りを通らず、M4 で守りの置き場所を関数の中へ移した。M5 では、古い形式のプロパティを持つ複製が守りを通って動き続けることが分かり、文書を直した。同梱の要素の入口・引数・設定値を変える計画では、計画の段階で、過去の配布の本体（release-1.2.6J などの install_base.tpl）と @properties を要素ごとに読み、どの複製が新しい処理を通るか・止まるかを表にする",
+            "evidence": [
+                "trace.jsonl"
+            ],
+            "suggested_action": "update_skill",
+            "target": ".agent/agents/planner.md",
+            "confidence": "high"
+        },
+        {
+            "id": "finding-002",
+            "kind": "validation_gap",
+            "summary": "main と比べるコードの展開先を a・b のような短い名前にしたため、並べて動かした 2 つの検証（#2165 と #2170）が同じフォルダーに展開し、片方のインストールがもう片方の設定ファイルを書いた。気づいて最初からやり直したので、結果への影響は無かった。git archive の展開先の名前に、検証環境の名前（EVO_VALIDATE_NAME）を入れる。検証を並べるときは、環境の名前・アドレスに加えて展開先も分ける",
+            "evidence": [
+                "trace.jsonl"
+            ],
+            "suggested_action": "update_skill",
+            "target": ".claude/skills/exec-plan-runner/SKILL.md",
+            "confidence": "medium"
+        }
+    ]
+}
