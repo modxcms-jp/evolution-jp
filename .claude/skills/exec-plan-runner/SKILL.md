@@ -82,7 +82,7 @@ git worktree add "$ROOT/.claude/worktrees/issue-<番号>" <種別>/<番号>-<短
 複数の Issue（または ExecPlan）を同時に進めるかは、メインが判断する。頼まれたときも、頼まれていないときも、並べても互いを崩さないと見極められれば並走してよい。並べないほうがよければ、理由を添えて順番を決める。次を判断の材料にする。
 
 - 書き込むファイルが重ならないか。同じファイルや、同じ処理を別の形で触る Issue どうしは、片方の PR のマージ後に main を取り込んでから始めるほうが、衝突も検証のやり直しも少ない。
-- 検証が互いを崩さないか。検証環境は Issue ごとに `EVO_VALIDATE_NAME`・`EVO_BIND_IP` を分ければ並べられる（`.claude/skills/adaptive-validation-runner/references/environment.md` の「並走するとき」）。
+- 検証が互いを崩さないか。検証環境は Issue ごとに `EVO_VALIDATE_NAME`・`EVO_BIND_IP` を分ければ並べられる（`.claude/skills/adaptive-validation-runner/references/environment.md` の「並走するとき」）。比べるコードを `git archive` で展開するときは、展開先のフォルダーの名前にも `EVO_VALIDATE_NAME` を入れる（`a`・`b` のような名前だと、別の検証と同じ場所に書き込む）。
 - ワークツリーの隔離（Claude Code）。1 つのセッションは一度に 1 つのワークツリーにしか入れず、役割のエージェントは、起こしたときのセッションの隔離を引き継ぐ（ほかのワークツリーでは Bash が動かない）。同じセッションで並べるときは、役割を起こす前にその Issue のワークツリーへ `EnterWorktree` で入る。役割が動いている間にセッションを別のワークツリーへ切り替えたときの影響は確かめていないので、切り替えは役割が終わってからにする。実装と検証を本格的に並べるなら、Issue ごとにセッションを分けるほうが確実。
 - 計画づくり（planner）や下調べ（explorer）は、実装と書き込み先が重ならないので並べやすい。
 
