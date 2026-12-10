@@ -40,6 +40,15 @@
             "propertyNames": {"pattern": "^[A-Za-z_][A-Za-z0-9_.-]*$", "maxLength": 64},
             "additionalProperties": {"$ref": "#/$defs/property"}
         },
+        "requires": {
+            "description": "動くのに要る本体（evo）と PHP（php）のバージョン。どちらも省ける。値は式（>= > <= < = !=）とバージョンの組を半角空白 1 つで区切る（例: >=1.4.0 <2.0.0）",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "evo": {"$ref": "#/$defs/versionRequirement"},
+                "php": {"$ref": "#/$defs/versionRequirement"}
+            }
+        },
         "events": {
             "type": "array",
             "items": {"type": "string", "pattern": "^On[A-Za-z0-9]+$", "maxLength": 100},
@@ -74,6 +83,11 @@
             "type": "string",
             "maxLength": 64,
             "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?(\\+[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?$"
+        },
+        "versionRequirement": {
+            "type": "string",
+            "maxLength": 100,
+            "pattern": "^(>=|<=|!=|>|<|=)[0-9]+(\\.[0-9]+){0,2}( (>=|<=|!=|>|<|=)[0-9]+(\\.[0-9]+){0,2})*$"
         },
         "url": {
             "type": "string",

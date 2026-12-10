@@ -49,7 +49,7 @@ class DocumentParser
     public $queryTime;
     public $currentSnippet;
     public $currentSnippetCode;
-    /** manifest.json を読めずに動かさなかった要素（refuseUnreadableElement() が 1 回の要求で 1 件だけ記録するための控え） */
+    /** 動かさなかった要素（キーは種類と名前。値は満たさなかったバージョンの要件で、読めないときは空の配列。refuseElement() が 1 回の要求で 1 件だけ記録するための控え） */
     private $refusedElements = [];
     public $aliases;
     public $entrypage;
@@ -3520,7 +3520,7 @@ class DocumentParser
                 array_key_exists($snippetName . 'Props', $this->snippetCache)
                 && $this->snippetCache[$snippetName . 'Props'] === null
             ) {
-                $this->refuseUnreadableElement('snippet', $snippetName);
+                $this->refuseElement('snippet', $snippetName);
                 $this->leaveSnippet($previous);
 
                 return '';
@@ -3556,7 +3556,7 @@ class DocumentParser
             $properties = $this->snippetCache["{$snippetName}Props"] = $this->runtimeProperties($row);
             $this->snippetCache["{$snippetName}ErrorReporting"] = $row['error_reporting'] ?? EvoErrorReporting::INHERIT;
             if ($properties === null) {
-                $this->refuseUnreadableElement('snippet', $snippetName);
+                $this->refuseElement('snippet', $snippetName, $row);
                 $this->leaveSnippet($previous);
 
                 return '';
@@ -3760,7 +3760,7 @@ class DocumentParser
         }
         // manifest.json を読めないスニペットは動かさない（キャッシュの Props が null）
         if (array_key_exists('properties', $snippetObject) && $snippetObject['properties'] === null) {
-            $this->refuseUnreadableElement('snippet', $key);
+            $this->refuseElement('snippet', $key);
             return '';
         }
 
@@ -5808,7 +5808,7 @@ class DocumentParser
             $pluginProperties = $this->getPluginProperties($pluginName);
             // manifest.json を読めないプラグインは動かさない（キャッシュの Props が null）
             if ($pluginProperties === null) {
-                $this->refuseUnreadableElement('plugin', $pluginName);
+                $this->refuseElement('plugin', $pluginName);
                 $this->event->cm = $preCm;
                 continue;
             }
@@ -5897,6 +5897,10 @@ class DocumentParser
             $row = db()->getRow($result);
             $code = $row['plugincode'];
             $properties = $this->runtimeProperties($row);
+            if ($properties === null) {
+                // 動かさない理由を、読んだ行から記録する（invokeEvent() の飛ばす所は、記録済みなら何もしない）
+                $this->refuseElement('plugin', $pluginName, $row);
+            }
             $errorReporting = $row['error_reporting'] ?? EvoErrorReporting::INHERIT;
         } else {
             $code = 'return false;';
@@ -5920,25 +5924,55 @@ class DocumentParser
     }
 
     /**
-     * manifest.json を読めない要素（キャッシュの Props が null）を動かさないときの記録。
-     * 種類と名前の組ごとに、1 回の要求で 1 件だけエラー（type 3）を残す。読めない理由は管理画面（要素の編集画面のプロパティタブ）が出す
+     * 動かさない要素（キャッシュの Props が null）の記録。manifest.json を読めない要素と、manifest.json の requires
+     * （本体・PHP のバージョン）を満たさない要素。種類と名前の組ごとに、1 回の要求で 1 件だけエラー（type 3）を残す。
+     * 文は理由で分ける（満たさないときは、要るバージョンと今のバージョン。キャッシュが古いときは、キャッシュを消すこと）。
+     * 読めない理由と満たさない理由は、管理画面（要素の編集画面）が出す
+     *
+     * $row は、理由を調べる DB の行（properties・manifest_path）。呼び出し元が行を持っているときは渡す。
+     * 渡さない（キャッシュの経路で行を持たない）ときだけ、名前で引き直す（プラグインは有効な行だけ）
      *
      * @param string $type 要素の種類（EvoElementTypes のキー）
+     * @return array 満たさないバージョンの要件（EvoElementProperties::unmetRequirements() の形）。それ以外の理由のときは空の配列
      */
-    public function refuseUnreadableElement(string $type, string $name): void
+    public function refuseElement(string $type, string $name, ?array $row = null): array
     {
         $key = $type . "\0" . $name;
         if (isset($this->refusedElements[$key])) {
-            return;
+            return $this->refusedElements[$key];
         }
-        $this->refusedElements[$key] = true;
-        evo()->logEvent(
-            0,
-            3,
-            'manifest.json を読めないため、要素を実行しませんでした。要素の編集画面の「プロパティ」タブで理由を確かめてください',
-            'Element manifest',
-            ['type' => $type, 'name' => $name]
-        );
+        require_once MODX_CORE_PATH . 'element_properties.class.inc.php';
+        $info = EvoElementProperties::inspect($row ?? $this->elementRow($type, $name));
+        $unmet = $this->refusedElements[$key] = $info['unmet'];
+        $context = ['type' => $type, 'name' => $name];
+        if ($unmet) {
+            $described = EvoElementProperties::describeUnmet($unmet);
+            $message = 'manifest.json の requires を満たさないため、要素を実行しませんでした。要るバージョン: '
+                . $described['required'] . '（今のバージョン: ' . $described['current'] . '）';
+            $context += ['required' => $described['required'], 'current' => $described['current']];
+        } elseif ($info['state'] === 'manifest') {
+            // 読めて、要件も満たしているのに、キャッシュの Props が null（manifest.json を直したあと、キャッシュが古い）
+            $message = 'キャッシュが古いため、要素を実行しませんでした。manifest.json は読めて要件も満たしています。キャッシュを消してください';
+        } else {
+            $message = 'manifest.json を読めないため、要素を実行しませんでした。要素の編集画面の「プロパティ」タブで理由を確かめてください';
+        }
+        evo()->logEvent(0, 3, $message, 'Element manifest', $context);
+        return $unmet;
+    }
+
+    /** キャッシュの経路で行を持たないときに、要素の行（properties・manifest_path）を名前で引く。無ければ空の行（プラグインは有効な行だけ） */
+    private function elementRow(string $type, string $name): array
+    {
+        require_once MODX_CORE_PATH . 'element_properties.class.inc.php';
+        $definition = EvoElementTypes::get($type);
+        if (!$definition) {
+            return [];
+        }
+        $where = [where('name', '=', db()->escape($name))];
+        if ($type === 'plugin') {
+            $where[] = 'AND disabled=0';
+        }
+        return db()->getRow(db()->select('properties,manifest_path', "[+prefix+]{$definition['table']}", $where)) ?: [];
     }
 
     /**

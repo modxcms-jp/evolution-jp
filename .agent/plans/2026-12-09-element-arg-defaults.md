@@ -555,7 +555,7 @@ Issue の「整理すること」との対応: 1（`default.config.php` の廃�
 
 - `SystemEvent::$callParams`（`array`。既定 `[]`）: 今の要素を呼び出した側が書いた引数だけ。スニペットは呼び出しのタグの引数か `runSnippet()` の第 2 引数、プラグインは `invokeEvent()` の `$extParams`、モジュールは `[]`。値は書かれたまま（`'true'` は文字列）。キーがあるかを見るために使う。
 - `EvoElementProperties::runtimeValues(array $row, ?string $basePath = null): ?array`: 読めない manifest.json（`manifest_error`）なら `null`。それ以外は今と同じ配列。警告のログは残さない。
-- `DocumentParser::refuseUnreadableElement(string $type, string $name): void`（private）: エラー（type 3）を種類と名前の組ごとに 1 回の要求で 1 件。
+- `DocumentParser::refuseElement(string $type, string $name, ?array $row = null)`（public。#2153 で改名し、要件を満たさない理由も扱う）: エラー（type 3）を種類と名前の組ごとに 1 回の要求で 1 件。
 - キャッシュの `名前Props`: `array` か `null`（読めない）。見る所は `array_key_exists()` で見る。
 
 同梱の要素:

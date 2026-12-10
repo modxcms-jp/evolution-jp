@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . '/element_manifest.class.inc.php';
+require_once __DIR__ . '/version_requirement.class.inc.php';
 
 /**
  * 要素のプロパティの設定値のモデル（仕様は assets/docs/element-manifest.md）
@@ -277,7 +278,8 @@ final class EvoElementProperties
 
     /**
      * DB の行（properties・manifest_path）から、実行時に渡す文字列の配列を作る。
-     * manifest.json は 1 回の処理で 1 度だけ読む。読めなければ null を返す（その要素は実行しない。ログは呼び出し側が残す）
+     * manifest.json は 1 回の処理で 1 度だけ読む。読めないとき、manifest.json の requires（本体・PHP のバージョン）を満たさないときは
+     * null を返す（その要素は実行しない。ログは呼び出し側が残す）
      *
      * $basePath はサイトのルート（省くと MODX_BASE_PATH）
      *
@@ -288,10 +290,53 @@ final class EvoElementProperties
         $info = self::resolve($row, static function (string $path) use ($basePath): EvoElementManifest {
             return self::manifest($path, $basePath);
         });
-        if ($info['state'] === 'manifest_error') {
+        if ($info['state'] === 'manifest_error' || $info['unmet']) {
             return null;
         }
         return self::effective($info['definitions'], $info['values']);
+    }
+
+    /**
+     * manifest.json の requires のうち、満たしていないものを返す（満たしていれば空の配列）。
+     * 今のバージョンは、本体が evo()->getVersionData('version')、PHP が PHP_VERSION（引数で差し替えられる）。
+     * 比べ方は EvoVersionRequirement（本体の末尾の J は外して比べる）
+     *
+     * @return array<int, array{key: string, required: string, current: string}> key は evo か php
+     */
+    public static function unmetRequirements(EvoElementManifest $manifest, ?string $evoVersion = null, ?string $phpVersion = null): array
+    {
+        $requires = $manifest->requires();
+        if (!$requires) {
+            return [];
+        }
+        $unmet = [];
+        foreach ($requires as $key => $required) {
+            // 要るキーのときだけ今のバージョンを取る（evo の要件が無ければ evo() を呼ばない）
+            $current = $key === 'evo'
+                ? ($evoVersion ?? (string) evo()->getVersionData('version'))
+                : ($phpVersion ?? PHP_VERSION);
+            if (!EvoVersionRequirement::satisfies($current, $required)) {
+                $unmet[] = ['key' => $key, 'required' => $required, 'current' => $current];
+            }
+        }
+        return $unmet;
+    }
+
+    /**
+     * unmetRequirements() の結果を、ログと画面の文に入れる文字列にする。
+     *
+     * @param array<int, array{key: string, required: string, current: string}> $unmet
+     * @return array{required: string, current: string} 例: required は「evo >=9.0.0, php >=8.0」、current は「evo 1.3.0J, php 8.4.1」
+     */
+    public static function describeUnmet(array $unmet): array
+    {
+        $required = [];
+        $current = [];
+        foreach ($unmet as $item) {
+            $required[] = $item['key'] . ' ' . $item['required'];
+            $current[] = $item['key'] . ' ' . $item['current'];
+        }
+        return ['required' => implode(', ', $required), 'current' => implode(', ', $current)];
     }
 
     /**
@@ -305,9 +350,10 @@ final class EvoElementProperties
      *   画面は設定値を名前と値で出し、保存では変えない
      * - definitions: manifest_path が空で、DB の definitions（または旧形式）がある。definitions はそれ
      *
-     * values は今の設定値（旧形式の行は、manifest.json があればそれと比べた設定値）。unknown は、定義に無い名前の設定値
+     * values は今の設定値（旧形式の行は、manifest.json があればそれと比べた設定値）。unknown は、定義に無い名前の設定値。
+     * unmet は、manifest.json の requires を満たしていないもの（unmetRequirements() の形。読めたとき（manifest）だけ。空なら満たしている）
      *
-     * @return array{state: string, definitions: array, values: array, unknown: array, manifest: ?EvoElementManifest, errors: array, legacy: bool, path: string}
+     * @return array{state: string, definitions: array, values: array, unknown: array, manifest: ?EvoElementManifest, errors: array, unmet: array, legacy: bool, path: string}
      */
     public static function inspect(array $row, ?string $basePath = null): array
     {
@@ -334,6 +380,7 @@ final class EvoElementProperties
             'unknown' => [],
             'manifest' => null,
             'errors' => [],
+            'unmet' => [],
             'legacy' => $decoded['legacy'],
             'path' => $path,
         ];
@@ -344,6 +391,7 @@ final class EvoElementProperties
                 $info['state'] = 'manifest';
                 $info['manifest'] = $manifest;
                 $info['definitions'] = $manifest->properties();
+                $info['unmet'] = self::unmetRequirements($manifest);
                 if ($decoded['legacy']) {
                     $info['values'] = self::fromLegacy($stored, $info['definitions'])['values'];
                 }

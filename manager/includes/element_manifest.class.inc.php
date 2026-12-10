@@ -391,6 +391,16 @@ final class EvoElementManifest
         return $properties;
     }
 
+    /**
+     * 動くのに要るバージョンの要件（キーは evo・php。書いたものだけ。書き方は EvoVersionRequirement）
+     *
+     * @return array<string, string>
+     */
+    public function requires(): array
+    {
+        return $this->data['requires'] ?? [];
+    }
+
     /** @return string[] プラグインのイベント名 */
     public function events(): array
     {
