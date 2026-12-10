@@ -24,7 +24,6 @@ class MODIFIERS
     public $documentObject;
     public $placeholders = [];
     public $vars = [];
-    public $bt;
     public $srcValue;
     public $condition = [];
     public $condModifiers;
@@ -455,7 +454,9 @@ class MODIFIERS
         $params = evo()->castBooleanParams(evo()->parseProperties($properties));
 
         ob_start();
-        $this->setupEvalContext($key, $value, $opt);
+        // スニペットが参照（$this->vars['value']）で値を書き換えたかを見分けるための、元の値
+        $original = $value;
+        $this->setupEvalContext($value, $opt);
         // DB のスニペットは、普通に呼んだときと同じく、自分の設定値を event()->params で読める。終わったら外側の値に戻す
         $savedParams = null;
         if ($properties !== '') {
@@ -473,16 +474,15 @@ class MODIFIERS
         $msg = ob_get_contents();
         ob_end_clean();
 
-        if ($value === $this->bt) {
+        if ($value === $original) {
             $value = $msg . $return;
         }
 
         return $value;
     }
 
-    private function setupEvalContext($key, &$value, &$opt)
+    private function setupEvalContext(&$value, &$opt)
     {
-        $this->bt = $value;
         $this->vars['value'] = &$value;
         $this->vars['input'] = &$value;
         $this->vars['option'] = &$opt;
