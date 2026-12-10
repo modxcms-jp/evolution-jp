@@ -28,13 +28,13 @@
             "source": "2026-10-16-orchestration-runner-001"
         },
         "__summary": {
-            "seen_runs": 73,
-            "used_runs": 73,
-            "helped_runs": 73,
+            "seen_runs": 75,
+            "used_runs": 75,
+            "helped_runs": 75,
             "conflicted_runs": 0,
             "stale_runs": 0,
             "archived_runs": 0,
-            "active_runs": 46
+            "active_runs": 48
         },
         "change-004": {
             "seen_runs": 1,
@@ -665,6 +665,24 @@
             "stale_runs": 0,
             "last_used_at": "2026-12-07T21:30:00+09:00",
             "source": "2026-12-07-innodb-unification-001"
+        },
+        "change-074": {
+            "seen_runs": 1,
+            "used_runs": 1,
+            "helped_runs": 1,
+            "conflicted_runs": 0,
+            "stale_runs": 0,
+            "last_used_at": "2026-12-10T14:45:00+09:00",
+            "source": "2026-12-09-element-arg-defaults-001"
+        },
+        "change-075": {
+            "seen_runs": 1,
+            "used_runs": 1,
+            "helped_runs": 1,
+            "conflicted_runs": 0,
+            "stale_runs": 0,
+            "last_used_at": "2026-12-10T14:45:00+09:00",
+            "source": "2026-12-09-element-arg-defaults-001"
         }
     }
 }

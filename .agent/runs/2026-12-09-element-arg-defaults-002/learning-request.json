@@ -1,0 +1,14 @@
+{
+    "version": 1,
+    "plan_id": "2026-12-09-element-arg-defaults",
+    "run_id": "2026-12-09-element-arg-defaults-002",
+    "skill": "exec-plan-runner",
+    "trigger": "execplan_completed",
+    "requested_at": "2026-12-10T14:41:19+09:00",
+    "status": "pending",
+    "priority": "normal",
+    "reason_summary": "ExecPlan完了により学び生成対象になった",
+    "evidence": [
+        "trace.jsonl"
+    ]
+}

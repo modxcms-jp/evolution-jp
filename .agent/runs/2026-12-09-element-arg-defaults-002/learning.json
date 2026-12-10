@@ -1,0 +1,10 @@
+{
+    "version": 1,
+    "plan_id": "2026-12-09-element-arg-defaults",
+    "run_id": "2026-12-09-element-arg-defaults-002",
+    "skill": "exec-plan-runner",
+    "generated_at": "2026-12-10T14:41:19+09:00",
+    "request_ref": "learning-request.json",
+    "outcome": "partial",
+    "findings": []
+}

@@ -1,0 +1,30 @@
+{
+    "version": 1,
+    "plan_id": "2026-12-09-element-arg-defaults",
+    "run_id": "2026-12-09-element-arg-defaults-001",
+    "skill": "exec-plan-runner",
+    "generated_at": "2026-12-10T14:45:00+09:00",
+    "status": "proposed",
+    "source_files": [
+        "learning.json",
+        "pruning.json"
+    ],
+    "changes": [
+        {
+            "id": "change-074",
+            "action": "add",
+            "target": ".agent/agents/planner.md",
+            "summary": "同梱の要素の入口・引数・設定値を変える計画では、計画の段階で、過去の配布の本体（release-1.2.6J などの install_base.tpl）と @properties を要素ごとに読み、どの複製が新しい処理を通るか・止まるかを表にする",
+            "source_ref": "finding-001",
+            "confidence": "high"
+        },
+        {
+            "id": "change-075",
+            "action": "add",
+            "target": ".claude/skills/exec-plan-runner/SKILL.md",
+            "summary": "git archive の展開先の名前に、検証環境の名前（EVO_VALIDATE_NAME）を入れる。検証を並べるときは、環境の名前・アドレスに加えて展開先も分ける",
+            "source_ref": "finding-002",
+            "confidence": "medium"
+        }
+    ]
+}

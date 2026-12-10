@@ -108,7 +108,7 @@
 
 ## Outcomes & Retrospective
 
-- 2026-12-10 M1〜M5 を 5 本の PR（#2156 はマージ済み、#2159・#2166・#2167・M5 は積んだ）にした。同梱の 7 つの要素（Ditto・Wayfinder・eForm・TopicPath・WebLogin・QuickManager+・ManagerManager）の引数の既定値は manifest.json だけに置かれ、コードの既定値は消えた。Issue の「整理すること」1〜3（`default.config.php` の廃止、プリセットの重なり方、既定値の規約）は `element-manifest.md`・`deprecations.md` にそろった。
+- 2026-12-10 M1〜M5 を 5 本の PR（#2156・#2159・#2166・#2167・#2171）で main に入れ、#2151 を閉じた。同梱の 7 つの要素（Ditto・Wayfinder・eForm・TopicPath・WebLogin・QuickManager+・ManagerManager）の引数の既定値は manifest.json だけに置かれ、コードの既定値は消えた。Issue の「整理すること」1〜3（`default.config.php` の廃止、プリセットの重なり方、既定値の規約）は `element-manifest.md`・`deprecations.md` にそろった。
 - 比べた結果: 各段階で前の段階と出力を比べ、違いは計画どおりのもの（入口の守り、`&config` の扱い、Ditto の `randomize` の致命的エラーが直ること、Ditto の古い名前の判定）だけだった。PHP 7.4 と 8.4 の両方で同じ。
 - 計画で見落としていたこと: 1.2 系の本体の経路（eForm は `eForm()` を直接呼ぶ、複製は古い形式のプロパティを持つ）。守りの置き場所（D22）と文書の書き分け（Surprises の 26・27）で手当てした。次に同じ種類の整理をするときは、計画の段階で、過去の配布の本体（`install_base.tpl`）と `@properties` を要素ごとに読む。
 - 別に分けたもの: #2155（入れ子のあとの `params`）、#2157、#2164（1.3.x の Ditto の `randomize`）、#2165（空の値の意味）、#2168（スニペットのキャッシュのファイル）、#2169（修飾子の経路）、#2170（WebLogin の `require_once`）。
