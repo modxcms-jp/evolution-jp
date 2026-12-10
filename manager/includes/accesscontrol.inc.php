@@ -100,7 +100,8 @@ if (manager()->action != 1) {
         'username'    => (string) sessionv('mgrShortname'),
         'lasthit'     => (int) serverv('REQUEST_TIME', time()),
         'action'      => (int) manager()->action,
-        'id'          => any_intvar('id'),
+        // 読み取り専用で開いた画面は編集中の id を記録しない（保存できる人が開けなくなるため。editLockedBy() が id で探す）
+        'id'          => manager()->isReadOnlyElementEditScreen() ? 0 : any_intvar('id'),
         'ip'          => (string) real_ip()
     ];
 
