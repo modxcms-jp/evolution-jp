@@ -34,7 +34,8 @@ function webLoginCheckRemember() {
 }
 
 function webLoginEnter(nextfield, event) {
-    if (event && event.keyCode == 13) {
+    // フォームが複数あると、チャンクの document.loginfrm.password は undefined になる。そのときはブラウザの動きに任せる
+    if (nextfield && event && event.keyCode == 13) {
         if (nextfield.name == 'cmdweblogin') {
             nextfield.form.submit();
             return false;
