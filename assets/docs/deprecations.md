@@ -294,7 +294,7 @@ PR・Issue: #1357
   - `menu` と `list-multi` は、管理画面で選んだ値（4 番目の欄）になる。今は選択肢の全部（`red,blue`）がスニペットに渡っていたので、`menu`・`list-multi` を持つ要素は渡る値が変わる。4 番目の欄の無い `menu` は先頭の選択肢になる。該当する要素とプロパティの名前をシステムログ（`php evo.php log:search "menu or list-multi"`）に警告で残す。同梱の要素には無い
   - 既定値のあるプロパティを空にしていた要素（ManagerManager の `config_chunk`、QM の `hidefields` など）は、既定値に戻さず、空文字を設定値として残す。今は何も渡っていなかったのが、空文字が渡るようになる（`isset()` で見ている拡張は結果が変わる）。外部の雛形から入れた要素を入れ直したときも同じ。マイグレーションで該当した要素とプロパティの名前をシステムログ（`php evo.php log:search "emptied by the site"`）に残す
   - 直せない版（`1.2b`・`1.5.0.1`）は元の文字列のまま `version` に入る。同梱の eForm・TopicPath は版が変わったので、1.3.1J から上げると一度入れ直される
-- 同梱の要素の既定値を manifest.json で直すと、キャッシュ（`temp/cache/snippet.siteCache.idx.php`・`plugin.siteCache.idx.php`）を消すまで反映されない（`cache-mechanism.md`）
+- 同梱のプラグインの既定値を manifest.json で直すと、キャッシュ（`temp/cache/plugin.siteCache.idx.php`）を消すまで反映されない（`cache-mechanism.md`）
 
 PR・Issue: #2075
 
