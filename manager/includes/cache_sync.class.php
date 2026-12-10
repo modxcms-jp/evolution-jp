@@ -487,8 +487,8 @@ class synccache
             $this->cache_put_contents('aliasListing.siteCache.idx.php', $modx->aliasListing);
             $this->cache_put_contents('documentMap.siteCache.idx.php', $modx->documentMap);
         }
-        $this->cache_put_contents('chunk.siteCache.idx.php', $this->_get_chunks());
-        $this->cache_put_contents('snippet.siteCache.idx.php', $this->_get_snippets());
+        $this->reloadChunks();
+        $this->reloadSnippets();
         $this->cache_put_contents('plugin.siteCache.idx.php', $this->_get_plugins());
 
         evo()->saveToFile($this->cachePath . '.htaccess', "order deny,allow\ndeny from all\n");
@@ -595,7 +595,8 @@ class synccache
         return '';
     }
 
-    private function _get_chunks()
+    // チャンクとスニペットは要求ごとに DB から読む（ファイルには書き出さない）。この要求の残りの処理が、消去の前の中身を使わないように読み直す
+    private function reloadChunks()
     {
         global $modx;
 
@@ -606,27 +607,16 @@ class synccache
         );
         $modx->chunkCache = [];
         while ($row = db()->getRow($rs)) {
-            $modx->chunkCache[db()->escape($row['name'])] = $row['snippet'];
+            $modx->chunkCache[$row['name']] = $row['snippet'];
         }
-        return $modx->chunkCache;
     }
 
-    private function _get_snippets()
+    private function reloadSnippets()
     {
         global $modx;
-        // error_reporting 列はアップデーターで足す。DB の更新前でも動くよう、列を指定せずに読む
-        $rs = db()->select(
-            '*',
-            '[+prefix+]site_snippets'
-        );
+
         $modx->snippetCache = [];
-        while ($row = db()->getRow($rs)) {
-            $name = $row['name'];
-            $modx->snippetCache[$name] = $row['snippet'];
-            $modx->snippetCache[$name . 'Props'] = EvoElementProperties::runtimeValues($row);
-            $modx->snippetCache[$name . 'ErrorReporting'] = $row['error_reporting'] ?? EvoErrorReporting::INHERIT;
-        }
-        return $modx->snippetCache;
+        $modx->setSnippetCache();
     }
 
     private function _get_plugins()

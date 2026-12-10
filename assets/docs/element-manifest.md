@@ -336,4 +336,4 @@ CI の `Element manifest lint`（`.github/scripts/element-manifest-lint.php`）�
 
 ## キャッシュとの関係
 
-スニペット・プラグインのキャッシュ（`temp/cache/snippet.siteCache.idx.php`・`plugin.siteCache.idx.php`）の `名前Props` には、既定値と設定値を合わせた配列を入れ、実行時に manifest.json を毎回読まない。manifest.json を直したら、キャッシュを消すまで実行時の既定値は変わらない（アップデーター・`php evo.php migrate`・管理画面の保存はキャッシュを消す。スニペットは要求ごとに DB から作るので、すぐ変わる）。manifest.json を読めない要素は `null` で、キャッシュを消すまでプラグインは飛ばされ続ける。詳しくは `cache-mechanism.md` の「要素のプロパティ」。
+プラグインのキャッシュ（`temp/cache/plugin.siteCache.idx.php`）の `名前Props` には、既定値と設定値を合わせた配列を入れ、実行時に manifest.json を毎回読まない。プラグインの manifest.json を直したら、キャッシュを消すまで実行時の既定値は変わらない（アップデーター・`php evo.php migrate`・管理画面の保存はキャッシュを消す。スニペットは要求ごとに DB から作るので、すぐ変わる）。manifest.json を読めない要素は `null` で、キャッシュを消すまでプラグインは飛ばされ続ける。詳しくは `cache-mechanism.md` の「要素のプロパティ」。

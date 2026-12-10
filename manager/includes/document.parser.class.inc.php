@@ -4042,7 +4042,8 @@ class DocumentParser
         return $snippetObject;
     }
 
-    private function setSnippetCache()
+    /** 全部のスニペットを DB から読む。要求の始め（getSettings()）と、サイトのキャッシュを消したあと（synccache）に呼ぶ */
+    public function setSnippetCache()
     {
         // error_reporting 列はアップデーターで足す。DB の更新前でも動くよう、列を指定せずに読む
         $rs = db()->select('*', '[+prefix+]site_snippets');
@@ -5912,7 +5913,7 @@ class DocumentParser
 
     /**
      * DB の行（properties・manifest_path）から、実行時に渡す既定の引数の配列を作る。
-     * manifest.json の既定値と設定値を合わせたもので、キャッシュ（snippet・plugin の siteCache）にもこの配列を入れる。
+     * manifest.json の既定値と設定値を合わせたもので、プラグインのキャッシュ（plugin.siteCache.idx.php）にもこの配列を入れる。
      * manifest.json を読めない行は null（その要素は実行しない）
      */
     private function runtimeProperties(array $row): ?array
