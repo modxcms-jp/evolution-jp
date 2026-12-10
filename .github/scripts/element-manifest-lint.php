@@ -40,7 +40,7 @@ if (!function_exists('lang')) {
     }
 }
 
-foreach (['element_manifest', 'element_legacy_docblock', 'element_properties', 'element_properties_form'] as $file) {
+foreach (['element_manifest', 'element_legacy_docblock', 'version_requirement', 'element_properties', 'element_properties_form'] as $file) {
     $path = MODX_CORE_PATH . $file . '.class.inc.php';
     if (!is_file($path)) {
         fwrite(STDERR, "ファイルがありません: {$path}\n");
@@ -169,6 +169,18 @@ function selfCheck(array &$violations): void
         'element-name-empty' => [$mutate($plugin, static function (&$d) { $d['elementName'] = ''; }), '/elementName'],
         'element-name-long' => [$mutate($plugin, static function (&$d) { $d['elementName'] = str_repeat('a', 51); }), '/elementName'],
         'homepage' => [$mutate($plugin, static function (&$d) { $d['homepage'] = 'javascript:alert(1)'; }), '/homepage'],
+        'requires-unknown-key' => [$mutate($plugin, static function (&$d) { $d['requires'] = ['mysql' => '>=5.7']; }), '/requires/mysql'],
+        'requires-caret' => [$mutate($plugin, static function (&$d) { $d['requires'] = ['evo' => '^1.4.0']; }), '/requires/evo'],
+        'requires-tilde' => [$mutate($plugin, static function (&$d) { $d['requires'] = ['evo' => '~1.4']; }), '/requires/evo'],
+        'requires-or' => [$mutate($plugin, static function (&$d) { $d['requires'] = ['php' => '>=7.4 || >=8.0']; }), '/requires/php'],
+        'requires-no-operator' => [$mutate($plugin, static function (&$d) { $d['requires'] = ['evo' => '1.4.0']; }), '/requires/evo'],
+        'requires-space-in-pair' => [$mutate($plugin, static function (&$d) { $d['requires'] = ['evo' => '>= 1.4.0']; }), '/requires/evo'],
+        'requires-no-separator' => [$mutate($plugin, static function (&$d) { $d['requires'] = ['evo' => '>=1.4.0<2.0.0']; }), '/requires/evo'],
+        'requires-bad-version' => [$mutate($plugin, static function (&$d) { $d['requires'] = ['evo' => '>=1.4.x']; }), '/requires/evo'],
+        'requires-not-string' => [$mutate($plugin, static function (&$d) { $d['requires'] = ['php' => 8]; }), '/requires/php'],
+        'requires-on-chunk' => [$mutate($chunk, static function (&$d) { $d['requires'] = ['evo' => '>=1.4.0']; }), '/requires'],
+        'requires-on-template' => [$mutate($chunk, static function (&$d) { $d['type'] = 'template'; $d['requires'] = ['evo' => '>=1.4.0']; }), '/requires'],
+        'requires-on-tv' => [$mutate($tv, static function (&$d) { $d['requires'] = ['evo' => '>=1.4.0']; }), '/requires'],
         'author-no-name' => [$mutate($plugin, static function (&$d) { $d['authors'] = [['homepage' => 'https://a.b']]; }), '/authors/0'],
     ];
     foreach ($broken as $label => [$data, $path]) {
@@ -226,6 +238,74 @@ function selfCheck(array &$violations): void
     selfCheckProperties($violations);
     selfCheckDocblock($violations);
     selfCheckFiles($violations);
+    selfCheckRequires($violations);
+}
+
+function selfCheckRequires(array &$violations): void
+{
+    $plugin = [
+        'schemaVersion' => 1, 'name' => 'a/p', 'type' => 'plugin', 'elementName' => 'P', 'events' => ['OnA'],
+    ];
+    $m = EvoElementManifest::fromArray($plugin);
+    $mutate = static function (array $base, callable $fn): array {
+        $fn($base);
+        return $base;
+    };
+    // requires（本体・PHP のバージョンの要件）。本体の版は J の有無のどちらでも読める
+    $withRequires = $mutate($plugin, static function (&$d) { $d['requires'] = ['evo' => '>=1.4.0 <2.0.0', 'php' => '>=8.0']; });
+    $requiring = EvoElementManifest::fromArray($withRequires);
+    expect($violations, 'requires-read', $requiring->requires() === ['evo' => '>=1.4.0 <2.0.0', 'php' => '>=8.0']);
+    expect($violations, 'requires-default-empty', $m->requires() === []);
+    $unmetKeys = static function ($evo, $php) use ($requiring): string {
+        return implode(',', array_column(EvoElementProperties::unmetRequirements($requiring, $evo, $php), 'key'));
+    };
+    expect($violations, 'requires-met', $unmetKeys('1.4.0', '8.4.1') === '');
+    expect($violations, 'requires-met-patch', $unmetKeys('1.9.9', '8.0.0') === '');
+    expect($violations, 'requires-unmet-evo-j', $unmetKeys('1.3.2J', '8.4.1') === 'evo');
+    expect($violations, 'requires-unmet-evo-major', $unmetKeys('2.0.0', '8.4.1') === 'evo');
+    expect($violations, 'requires-unmet-php', $unmetKeys('1.4.0', '7.4.33') === 'php');
+    expect($violations, 'requires-unmet-both', $unmetKeys('1.3.0J', '7.4.33') === 'evo,php');
+    // evo の要件が無ければ、今の本体のバージョンを取らない（evo() の無いこの lint でも動く）
+    expect($violations, 'requires-php-only-no-evo', EvoElementProperties::unmetRequirements(
+        EvoElementManifest::fromArray($mutate($plugin, static function (&$d) { $d['requires'] = ['php' => '>=8.0']; })),
+        null,
+        '8.2.0'
+    ) === []);
+    $matrix = [
+        '>=1.4.0' => [false, false, true, true, true],
+        '>=1.3.0 <1.4.0' => [true, true, false, false, false],
+        '<2.0.0' => [true, true, true, true, false],
+        '=1.4.0' => [false, false, true, false, false],
+        '!=1.4.0' => [true, true, false, true, true],
+    ];
+    foreach ($matrix as $requirement => $expected) {
+        foreach (['1.3.0J', '1.3.2J', '1.4.0', '1.4.1', '2.0.0'] as $i => $core) {
+            expect($violations, "version-requirement-{$requirement}-{$core}", EvoVersionRequirement::satisfies($core, $requirement) === $expected[$i]);
+        }
+    }
+    // スキーマの pattern と EvoVersionRequirement::parse() は同じ書き方を 2 か所に持つので、食い違わないことを確かめる
+    $pattern = '~' . str_replace('~', '\~', EvoElementManifest::schema()['$defs']['versionRequirement']['pattern']) . '~uD';
+    $samples = [
+        '>=1.4.0', '>=1.4.0 <2.0.0', '<2', '=8.0', '!=1.4.0', '>1', '<=1.2.3', '>=1.4.0 <2.0.0 !=1.5.0',
+        '', ' ', '1.4.0', '>=', '>=1.4.0 ', ' >=1.4.0', '>=1.4.0  <2.0.0', '>= 1.4.0', '>=1.4.0<2.0.0', '^1.4.0', '~1.4', '>=1.4.0 || <2.0.0',
+        '>=1.4.0.1', '>=1.4.x', '>=v1.4.0', '==1.4.0', '=>1.4.0', '>=1.4.0-rc1', "\t>=1.4.0", ">=1.4.0\n<2.0.0",
+    ];
+    foreach ($samples as $i => $sample) {
+        expect($violations, "requires-pattern-agrees-{$i}", (preg_match($pattern, $sample) === 1) === EvoVersionRequirement::isValid($sample), json_encode($sample));
+    }
+    foreach (['^1.4.0', '~1.4', '>=1.4.0 || <2.0.0', '>= 1.4.0'] as $i => $invalid) {
+        expect($violations, "requires-invalid-{$i}", !EvoVersionRequirement::isValid($invalid) && !EvoVersionRequirement::satisfies('1.4.0', $invalid));
+    }
+    // J の有無と rc（rc は数字の部分で比べる）
+    foreach ([
+        ['1.3.0J', '>=1.3.0', true], ['1.3.0J', '>1.3.0', false], ['1.3.2J', '<1.3.2', false], ['1.3.2J', '=1.3.2', true],
+        ['release-1.3.2J', '>=1.3.2', true], ['1.4.0rc2', '>=1.4.0', true], ['1.4.0rc2', '<1.4.0', false], ['1.4.0rc2', '>=1.4.1', false],
+        ['1.3.0rc2', '>=1.3.0 <1.4.0', true], ['8.4.1-1ubuntu', '>=8.0 <9.0', true], ['abc', '>=1.0.0', false],
+    ] as [$core, $requirement, $expected]) {
+        expect($violations, "version-j-rc-{$core}-{$requirement}", EvoVersionRequirement::satisfies($core, $requirement) === $expected);
+    }
+    expect($violations, 'version-without-j', EvoVersionRequirement::withoutJ('release-1.3.2J') === '1.3.2'
+        && EvoVersionRequirement::withoutJ('1.4.0') === '1.4.0');
 }
 
 function removeTree(string $dir): void
@@ -307,6 +387,22 @@ function selfCheckFiles(array &$violations): void
     $row['manifest_path'] = 'assets/snippets/broken/manifest.json';
     $row['properties'] = '{"values":{"b":"v"}}';
     expect($violations, 'runtime-unreadable-manifest', EvoElementProperties::runtimeValues($row, $base) === null);
+
+    // requires を満たさない行は、実行時の値を作らない（null）。満たす行と、requires の無い行は作る
+    $reqDir = $base . '/assets/snippets/req';
+    mkdir($reqDir, 0777, true);
+    $reqManifest = static function (array $requires) {
+        return json_encode(['schemaVersion' => 1, 'name' => 'a/req', 'type' => 'snippet', 'elementName' => 'Req', 'requires' => $requires]);
+    };
+    $reqRow = ['properties' => '', 'manifest_path' => 'assets/snippets/req/manifest.json'];
+    file_put_contents($reqDir . '/manifest.json', $reqManifest(['php' => '>=99.0']));
+    EvoElementProperties::forgetManifests();
+    expect($violations, 'runtime-requires-unmet-null', EvoElementProperties::runtimeValues($reqRow, $base) === null);
+    expect($violations, 'runtime-requires-unmet-inspect', array_column(EvoElementProperties::inspect($reqRow, $base)['unmet'], 'key') === ['php']);
+    file_put_contents($reqDir . '/manifest.json', $reqManifest(['php' => '>=7.4']));
+    EvoElementProperties::forgetManifests();
+    expect($violations, 'runtime-requires-met', EvoElementProperties::runtimeValues($reqRow, $base) === []);
+
 
     removeTree($base);
     removeTree($outside);

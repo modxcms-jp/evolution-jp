@@ -178,6 +178,7 @@ Windows のサーバーでは、開いているファイルがあるとディレ
 
 - `upgrade_read_version($file)`: `$modx_version` を読む。読めなければ空文字を返す。
 - `upgrade_normalize_version($v)`: `release-` と、末尾の `J`（大文字・小文字とも）を外す。
+  - J の有無の扱いは `release-process.md` の「末尾の J」に従い、J を外す処理を 1 か所にまとめる。
 - `upgrade_series($v)`: `X.Y` を返す。
 - `upgrade_http_get($url, $saveTo = null)`: 本文を返すか、ファイルへ保存する。状態が 200 でなければ、状態の行と本文の先頭 200 文字を添えて `RuntimeException` を投げる。
 - `upgrade_pick_release(array $releases, $current)`
