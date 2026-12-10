@@ -6,7 +6,7 @@
 
 ## ディスパッチの仕組み
 
-- `DocumentParser::invokeEvent()` がプラグインキャッシュからリスナーを解決し、既定プロパティ（manifest.json の既定値と DB の設定値を合わせたもの。出どころは `cache-mechanism.md` の「要素のプロパティ」）を注入した上でプラグインコードを実行します。`$extParams`（イベントが渡した値）は `event()->callParams` にも入り、既定値やサイトの設定値と区別して「イベントが渡したか」を見られます（`element-manifest.md` の「callParams」）。`event()->params`・`callParams` は、`invokeEvent()` の終わりに呼ぶ前の値へ戻します。manifest.json を読めないプラグイン（キャッシュの `名前Props` が `null`）は飛ばし、ログにエラーを残します。`$modx->event->stopPropagation()` が呼ばれると後続のプラグインがスキップされます。
+- `DocumentParser::invokeEvent()` がプラグインキャッシュからリスナーを解決し、既定プロパティ（manifest.json の既定値と DB の設定値を合わせたもの。出どころは `cache-mechanism.md` の「要素のプロパティ」）を注入した上でプラグインコードを実行します。`$extParams`（イベントが渡した値）は `event()->callParams` にも入り、既定値やサイトの設定値と区別して「イベントが渡したか」を見られます（`element-manifest.md` の「callParams」）。`event()->params`・`callParams` とイベントの状態（名前・`activePlugin`・`stopPropagation()`・`_output`・`setGlobalVariable()` で預けた値）は、`invokeEvent()` の終わりに呼ぶ前の値へ戻すので、プラグインの中から別のイベントを呼んでも、外側のイベントの続きに影響しません。`returnedValues` だけは戻しません（呼び出した側が、プラグインの入れた値を読む場所のため）。manifest.json を読めないプラグイン（キャッシュの `名前Props` が `null`）は飛ばし、ログにエラーを残します。`$modx->event->stopPropagation()` が呼ばれると後続のプラグインがスキップされます。
 - プラグイン定義とイベント紐付けは `synccache::buildCache()` が生成する `siteCache.idx.php` に保存され、データベースへの追加アクセスを避けます。
 - キャッシュにはプラグインコード・プロパティ・エラーレポート設定も含まれ、再利用時の初期化コストを削減します。
 

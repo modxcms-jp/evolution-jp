@@ -5790,8 +5790,7 @@ class DocumentParser
             $this->getPluginCache();
         }
 
-        $preEventName = $this->event->name;
-        $preParams = $this->event->saveParams();
+        $preState = $this->event->saveState();
         $this->event->name = $evtName;
         $results = [];
         foreach ($this->pluginEvent[$evtName] as $pluginName) {
@@ -5854,8 +5853,7 @@ class DocumentParser
                 break;
             }
         }
-        $this->event->restoreParams($preParams);
-        $this->event->name = $preEventName;
+        $this->event->restoreState($preState);
         return $results;
     }
 
