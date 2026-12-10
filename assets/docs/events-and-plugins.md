@@ -6,7 +6,7 @@
 
 ## ディスパッチの仕組み
 
-- `DocumentParser::invokeEvent()` がプラグインキャッシュからリスナーを解決し、既定プロパティを注入した上でプラグインコードを実行します。`$modx->event->stopPropagation()` が呼ばれると後続のプラグインがスキップされます。
+- `DocumentParser::invokeEvent()` がプラグインキャッシュからリスナーを解決し、既定プロパティを注入した上でプラグインコードを実行します。`event()->params` は、`invokeEvent()` の終わりに呼ぶ前の値へ戻します。`$modx->event->stopPropagation()` が呼ばれると後続のプラグインがスキップされます。
 - プラグイン定義とイベント紐付けは `synccache::buildCache()` が生成する `siteCache.idx.php` に保存され、データベースへの追加アクセスを避けます。
 - キャッシュにはプラグインコード・プロパティ・エラーレポート設定も含まれ、再利用時の初期化コストを削減します。
 

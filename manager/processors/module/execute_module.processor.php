@@ -116,7 +116,9 @@ if (!empty($content["properties"])) {
 // Set the item name for logger
 sessionv('*itemname', $content['name']);
 
+$savedEventParams = evo()->event->saveParams();
 $output = evalModule($content["modulecode"], $parameter);
+evo()->event->restoreParams($savedEventParams);
 
 // モジュール出力が完全HTML(<html>を含む)なら従来どおり単独ページとして返し、
 // 断片ならシェル(メニュー/ツリー)内に表示する
