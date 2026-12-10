@@ -53,9 +53,52 @@ function appExec(args) {
     return execFileSync('docker', ['exec', '-w', '/var/www/html', config.appContainer, ...args]).toString().trim();
 }
 
+// 応答を待っているリクエスト（ブラウザのコンテキストごと。waitForIdle() が見る）
+const pendingRequests = new WeakMap();
+
+function trackRequests(ctx) {
+    const pending = new Set();
+    pendingRequests.set(ctx, pending);
+    ctx.on('request', req => pending.add(req));
+    // 応答が届いたら終わりと数える（本文を読まない fetch は、requestfinished が来ない）
+    ctx.on('response', res => pending.delete(res.request()));
+    ctx.on('requestfailed', req => pending.delete(req));
+}
+
+// 読み込みが終わり、応答を待つリクエストの無い状態が quietMs 続くまで待つ。待ちきれなければ、残っている URL を出して false を返す。
+// Playwright の networkidle は使わない。本文を読まない fetch（リソースの編集画面のツリーの開閉の保存など）があると、いつも時間切れになる。
+// newPage()・login() で作ったコンテキストのページに使う
+async function waitForIdle(page, { timeoutMs = 15000, quietMs = 500 } = {}) {
+    const pending = pendingRequests.get(page.context());
+    if (!pending) {
+        throw new Error('waitForIdle: newPage() か login() で作ったページを渡す');
+    }
+    const waiting = () => [...pending].filter(req => {
+        try {
+            return req.frame().page() === page;
+        } catch (e) {
+            return false; // フレームの無いリクエスト（Service Worker など）
+        }
+    });
+    const until = Date.now() + timeoutMs;
+    const loaded = await page.waitForLoadState('load', { timeout: timeoutMs }).then(() => true, () => false);
+    let quietSince = Date.now();
+    while (loaded && Date.now() < until) {
+        if (waiting().length) {
+            quietSince = Date.now();
+        } else if (Date.now() - quietSince >= quietMs) {
+            return true;
+        }
+        await sleep(50);
+    }
+    console.log(`  [warn] waitForIdle: ${timeoutMs}ms 待っても落ち着かない（${page.url()}）。残り: ${waiting().map(r => r.url()).join(' ') || 'なし'}`);
+    return false;
+}
+
 // 管理画面は Accept-Language が無いと 404 を返すため、必ず付ける
 async function newPage(browser) {
     const ctx = await browser.newContext({ locale: 'ja-JP', extraHTTPHeaders: { 'Accept-Language': 'ja' } });
+    trackRequests(ctx);
     const page = await ctx.newPage();
     page.on('pageerror', e => console.log(`  [pageerror] ${e.message}`));
     return page;
@@ -69,7 +112,7 @@ async function login(browser, user = config.adminUser, password = config.adminPa
     await page.click('#submitButton');
     // 1.2 系の管理画面はフレームセット（frame[name="main"]）。main 以降はシェルの #mainPane
     await page.waitForSelector('#mainPane, frame[name="main"]', { state: 'attached', timeout: 15000 });
-    await page.waitForLoadState('networkidle').catch(() => {});
+    await waitForIdle(page);
     return page;
 }
 
@@ -146,7 +189,7 @@ async function clickAlertOk(page) {
     }
     await ok.click();
     await page.waitForTimeout(1000);
-    await page.waitForLoadState('networkidle').catch(() => {});
+    await waitForIdle(page);
     return true;
 }
 
@@ -194,6 +237,6 @@ async function latestMail(timeoutMs = 10000) {
 }
 
 module.exports = {
-    config, sleep, sql, dbClient, appExec, mountedRoot, newPage, login, refreshCache, waitForCodeReload,
+    config, sleep, sql, dbClient, appExec, mountedRoot, newPage, waitForIdle, login, refreshCache, waitForCodeReload,
     watchFetch, clickAlertOk, shellState, isSafeModeLogin, clearMail, latestMail,
 };

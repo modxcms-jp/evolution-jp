@@ -3,7 +3,7 @@
 // 失敗が 1 件でもあれば終了コード 1 を返す
 const { chromium } = require('playwright');
 const {
-    config, newPage, login, shellState, isSafeModeLogin, clearMail, latestMail,
+    config, newPage, waitForIdle, login, shellState, isSafeModeLogin, clearMail, latestMail,
 } = require('./lib');
 
 const results = [];
@@ -53,7 +53,7 @@ function check(name, ok, detail = '') {
                 const dialogs = [];
                 linkPage.on('dialog', d => { dialogs.push(d.message()); d.accept(); });
                 await linkPage.goto(m[0].replace(/^https?:\/\/[^/]+/, config.base));
-                await linkPage.waitForLoadState('networkidle').catch(() => {});
+                await waitForIdle(linkPage);
                 const safe = await isSafeModeLogin(linkPage);
                 check('再設定リンク: パスワード変更画面(a=28)へ進む', /a=28/.test(linkPage.url()) && dialogs.length === 0 && !safe, `url=${linkPage.url()} dialogs=${dialogs.join('/')}`);
                 await linkPage.context().close();
