@@ -254,6 +254,16 @@ class EvoRetiredFiles
                     'tvs/documentTags.install_base.tpl',
                 ],
             ],
+            // Wayfinder の configs/ の、配布から外したファイル（1.3.1J までが配布した）。default.config.php.blank は、
+            // 読まなくなった configs/default.config.php の雛形。breadcrumb.class.inc.php（WFBC）は、パンくずの
+            // 置き換えを Wayfinder 本体に移したため要らない（#2151）。サイトが作った default.config.php は消さない
+            'wayfinder_2151' => [
+                'dir' => 'assets/snippets/wayfinder/configs/',
+                'files' => [
+                    'breadcrumb.class.inc.php',
+                    'default.config.php.blank',
+                ],
+            ],
         ];
     }
 
@@ -349,15 +359,13 @@ class EvoRetiredFiles
 
     /**
      * グループのフォルダーの下の相対のフォルダー（空なら、グループのフォルダー自身）が、シンボリックリンクか、
-     * リンクの下にあるか。ファイルの対象と空フォルダーの削除が、この 1 つの判定を使う
+     * リンクの下にあるか。サイトのルートの直下から順に見る（要素のフォルダーごと、ほかのサイトと共有する場所への
+     * リンクにしていても、リンク先のファイルを消さない）。ファイルの対象と空フォルダーの削除が、この 1 つの判定を使う
      */
     private static function viaLink(array $def, string $relDir): bool
     {
-        $path = rtrim(MODX_BASE_PATH . $def['dir'], '/');
-        if (is_link($path)) {
-            return true;
-        }
-        foreach ($relDir === '' ? [] : explode('/', $relDir) as $part) {
+        $path = rtrim(MODX_BASE_PATH, '/');
+        foreach (explode('/', trim($def['dir'] . $relDir, '/')) as $part) {
             $path .= '/' . $part;
             if (is_link($path)) {
                 return true;

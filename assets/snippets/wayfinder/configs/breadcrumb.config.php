@@ -1,39 +1,15 @@
 <?php
-////////////////// default settings
-if (!isset($hideSubMenus)) $hideSubMenus = 1;
-if (!isset($ignoreHidden)) $ignoreHidden = true;
-if (!isset($startId)) $startId = 0;
-
-////////////////// template
-include_once('breadcrumb.class.inc.php');
-$wfbc = new WFBC();
-if (!isset($outerTpl)) $outerTpl = '<div id="breadcrumbnav">[+home+][+wf.wrapper+]</div>';
-else                  $outerTpl = $wfbc->fetch($outerTpl);
-if (!isset($innerTpl)) $innerTpl = '[+wf.wrapper+]';
-else                  $innerTpl = $wfbc->fetch($innerTpl);
-if (!isset($rowTpl)) $rowTpl = ' ';
-else                  $rowTpl = $wfbc->fetch($rowTpl);
-if (!isset($hereTpl)) $hereTpl = '[+wf.linktext+]';
-else                  $hereTpl = $wfbc->fetch($hereTpl);
-if (!isset($delim)) $delim = ' &raquo; ';
-else                  $delim = $wfbc->fetch($delim);
-if (!isset($activeParentRowTpl)) $activeParentRowTpl = '<a href="[+wf.link+]" title="[+wf.title+]">[+wf.linktext+]</a>[+delim+][+wf.wrapper+]';
-else                  $activeParentRowTpl = $wfbc->fetch($activeParentRowTpl);
-
-////////////////// build
-$activeParentRowTpl = str_replace('[+delim+]', $delim, $activeParentRowTpl);
-if ((int)config('site_start') !== (int)evo()->documentIdentifier) {
-    $home = evo()->getDocumentObject('id', config('site_start'));
-    $home_title = $home['menutitle'] ?: $home['pagetitle'];
-    $homeLink = '<a href="' . (!empty($fullLink) ? MODX_SITE_URL : MODX_BASE_URL) . '" title="' . $home_title . '">' . $home_title . '</a>' . $delim;
-    $outerTpl = '@CODE:' . str_replace('[+home+]', $homeLink, $outerTpl);
-} else {
-    $homeLink = '';
-    $outerTpl = '@CODE: ';
-}
-
-$innerTpl = '@CODE:' . $innerTpl;
-$rowTpl = '@CODE:' . $rowTpl;
-$hereTpl = '@CODE:' . $hereTpl;
-$activeParentRowTpl = '@CODE:' . $activeParentRowTpl;
-
+// パンくずリスト。&config=breadcrumb で読む。呼び出しに書いた引数が、ここの値に勝つ。
+// [+home+]（トップへのリンクと区切り。トップのページでは空）と [+delim+]（&delim）は Wayfinder が置き換える
+return [
+    'hideSubMenus' => 1,
+    'ignoreHidden' => true,
+    'startId' => 0,
+    'outerTpl' => (int) config('site_start') === (int) evo()->documentIdentifier
+        ? '@CODE: '
+        : '@CODE:<div id="breadcrumbnav">[+home+][+wf.wrapper+]</div>',
+    'innerTpl' => '@CODE:[+wf.wrapper+]',
+    'rowTpl' => '@CODE: ',
+    'hereTpl' => '@CODE:[+wf.linktext+]',
+    'activeParentRowTpl' => '@CODE:<a href="[+wf.link+]" title="[+wf.title+]">[+wf.linktext+]</a>[+delim+][+wf.wrapper+]',
+];
