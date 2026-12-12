@@ -1101,7 +1101,7 @@ return [
     'setting_link_tag_url' => 'Output of the link tag [~ID~]',
     'setting_link_tag_url_abs' => 'Root-relative path (/column/)',
     'setting_link_tag_url_rel' => 'Relative path (column/; requires &lt;base href&gt;)',
-    'setting_link_tag_url_desc' => 'The form of the URL the link tag [~ID~] outputs. A root-relative path points to the right place without relying on &lt;base&gt;, which keeps crawlers that ignore &lt;base&gt; from generating URLs that do not exist. A relative path requires &lt;base href&gt;, but it works just by replacing &lt;base&gt; when you place an exported site in a subfolder or serve it under a different path through a reverse proxy. A tag right after "/" or after [(site_url)] / [(base_url)] is always output as a relative path, whatever this setting is.',
+    'setting_link_tag_url_desc' => 'A root-relative path points to the right place without relying on &lt;base&gt;, which keeps crawlers that ignore &lt;base&gt; from generating URLs that do not exist. A relative path requires &lt;base href&gt;, but it works just by replacing &lt;base&gt; when you place an exported site in a subfolder or serve it under a different path through a reverse proxy. A tag right after "/" or after [(site_url)] / [(base_url)] is always output as a relative path, whatever this setting is.',
     'setting_site_timezone' => 'Site timezone',
     'setting_site_timezone_desc' => 'The timezone used to display and enter dates and times. The current time in this timezone is <strong>[%s]</strong>.',
     'setting_site_timezone_php_differs' => 'The PHP timezone is %1$s, and the current time in it is <strong>[%2$s]</strong>. It differs from the site timezone, so check that the value is what you intend.',

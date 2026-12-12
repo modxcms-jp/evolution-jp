@@ -4975,7 +4975,7 @@ class DocumentParser
         }
 
         $replace = [];
-        $replaceAbs = [];
+        $links = [];
         $useAbs = $this->config('link_tag_url') === 'abs';
         foreach ($matches[1] as $i => $key) {
             $key_org = $key;
@@ -5009,31 +5009,17 @@ class DocumentParser
                 } else {
                     $docid = $key;
                 }
-
-                // makeUrl() は生の URL を返す。[~ ~] は HTML に出すので & を &amp; にする
-                $value = preg_replace('/&(?!amp;)/', '&amp;', (string)$this->makeUrl($docid, '', $args, 'rel'));
-                if ($useAbs && $value) {
-                    $replaceAbs[$i] = preg_replace('/&(?!amp;)/', '&amp;', (string)$this->makeUrl($docid, '', $args, 'abs'));
+                $links[$i] = [
+                    'docid' => $docid,
+                    'args' => $args,
+                    'modifiers' => $modifiers,
+                    'key' => $key,
+                    'key_org' => $key_org,
+                ];
+                if (!$useAbs) {
+                    $replace[$i] = $this->makeLinkTagUrl($links[$i], 'rel');
                 }
-                if (!$value) {
-                    $this->logEvent(
-                        0,
-                        '1',
-                        $this->parseText(
-                            [
-                                'Can not parse linktag [+linktag+]',
-                                '<a href="index.php?a=27&id=[+docid+]">[+request_uri+]</a>',
-                                MODX_SITE_URL
-                            ],
-                            [
-                                'linktag' => sprintf('[~%s~]', $key_org),
-                                'request_uri' => $this->decoded_request_uri,
-                                'docid' => $this->documentIdentifier
-                            ]
-                        ),
-                        "Missing parse link tag(ResourceID:{$this->documentIdentifier})"
-                    );
-                }
+                continue;
             } else {
                 $value = $this->getIdFromAlias($key);
                 if (!$value) {
@@ -5043,27 +5029,63 @@ class DocumentParser
 
             if ($modifiers !== false) {
                 $value = $this->applyFilter($value, $modifiers, $key);
-                if (isset($replaceAbs[$i])) {
-                    $replaceAbs[$i] = $this->applyFilter($replaceAbs[$i], $modifiers, $key);
-                }
             }
             $replace[$i] = $value;
         }
-        if (!$replaceAbs) {
+        if (!$useAbs || !$links) {
             return str_replace($matches[0], $replace, $content);
         }
+
+        // ルート相対パスのとき、出現位置ごとに要る形だけを作る。同じタグ・同じ形は 1 回だけ作って使い回す
+        $built = [];
         foreach ($matches[0] as $i => $tag) {
-            if (!isset($replaceAbs[$i])) {
+            if (!isset($links[$i])) {
                 $content = str_replace($tag, $replace[$i], $content);
                 continue;
             }
             $parts = explode($tag, $content);
             $content = array_shift($parts);
             foreach ($parts as $part) {
-                $content .= ($this->isLinkTagAfterPath($content) ? $replace[$i] : $replaceAbs[$i]) . $part;
+                $form = $this->isLinkTagAfterPath($content) ? 'rel' : 'abs';
+                if (!isset($built[$tag][$form])) {
+                    $built[$tag][$form] = $this->makeLinkTagUrl($links[$i], $form);
+                }
+                $content .= $built[$tag][$form] . $part;
             }
         }
         return $content;
+    }
+
+    /**
+     * リンクのタグ 1 つ分の URL（$form は makeUrl() の scheme: abs / rel）。修飾子をかけ、作れないときはログに残す
+     */
+    private function makeLinkTagUrl(array $link, $form)
+    {
+        // makeUrl() は生の URL を返す。[~ ~] は HTML に出すので & を &amp; にする
+        $value = preg_replace('/&(?!amp;)/', '&amp;', (string)$this->makeUrl($link['docid'], '', $link['args'], $form));
+        if (!$value) {
+            $this->logEvent(
+                0,
+                '1',
+                $this->parseText(
+                    [
+                        'Can not parse linktag [+linktag+]',
+                        '<a href="index.php?a=27&id=[+docid+]">[+request_uri+]</a>',
+                        MODX_SITE_URL
+                    ],
+                    [
+                        'linktag' => sprintf('[~%s~]', $link['key_org']),
+                        'request_uri' => $this->decoded_request_uri,
+                        'docid' => $this->documentIdentifier
+                    ]
+                ),
+                "Missing parse link tag(ResourceID:{$this->documentIdentifier})"
+            );
+        }
+        if ($link['modifiers'] !== false) {
+            $value = $this->applyFilter($value, $link['modifiers'], $link['key']);
+        }
+        return $value;
     }
 
     /**
