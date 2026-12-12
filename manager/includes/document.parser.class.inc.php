@@ -4975,6 +4975,8 @@ class DocumentParser
         }
 
         $replace = [];
+        $replaceAbs = [];
+        $useAbs = $this->config('link_tag_url') === 'abs';
         foreach ($matches[1] as $i => $key) {
             $key_org = $key;
             $key = $this->evalSnippets(
@@ -5010,6 +5012,9 @@ class DocumentParser
 
                 // makeUrl() は生の URL を返す。[~ ~] は HTML に出すので & を &amp; にする
                 $value = preg_replace('/&(?!amp;)/', '&amp;', (string)$this->makeUrl($docid, '', $args, 'rel'));
+                if ($useAbs && $value) {
+                    $replaceAbs[$i] = preg_replace('/&(?!amp;)/', '&amp;', (string)$this->makeUrl($docid, '', $args, 'abs'));
+                }
                 if (!$value) {
                     $this->logEvent(
                         0,
@@ -5038,11 +5043,38 @@ class DocumentParser
 
             if ($modifiers !== false) {
                 $value = $this->applyFilter($value, $modifiers, $key);
+                if (isset($replaceAbs[$i])) {
+                    $replaceAbs[$i] = $this->applyFilter($replaceAbs[$i], $modifiers, $key);
+                }
             }
             $replace[$i] = $value;
         }
-        $content = str_replace($matches[0], $replace, $content);
+        if (!$replaceAbs) {
+            return str_replace($matches[0], $replace, $content);
+        }
+        foreach ($matches[0] as $i => $tag) {
+            if (!isset($replaceAbs[$i])) {
+                $content = str_replace($tag, $replace[$i], $content);
+                continue;
+            }
+            $parts = explode($tag, $content);
+            $content = array_shift($parts);
+            foreach ($parts as $part) {
+                $content .= ($this->isLinkTagAfterPath($content) ? $replace[$i] : $replaceAbs[$i]) . $part;
+            }
+        }
         return $content;
+    }
+
+    /**
+     * リンクのタグの直前が、パスの続きを書く形か。直前が「/」、または [(site_url)]・[(base_url)] のタグなら、
+     * 相対パスで出して「/」を二重にしない
+     */
+    private function isLinkTagAfterPath($before)
+    {
+        return substr($before, -1) === '/'
+            || substr($before, -12) === '[(site_url)]'
+            || substr($before, -12) === '[(base_url)]';
     }
 
     public function getConfig($name = '', $default = '')
