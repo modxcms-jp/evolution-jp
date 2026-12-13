@@ -7,7 +7,7 @@
  * @subpackage installer_translations
  * @version 1.0.7J-r1
  *
- * Filename:       /install/lang/japanese-utf8/japanese-utf8.inc.php
+ * Filename:       /install/langs/ja.php
  * Language:       Japanese
  * Encoding:       utf-8
  */
@@ -103,6 +103,7 @@ $_lang["installed"] = 'インストールしました';
 $_lang["installing_demo_site"] = 'サンプルサイトのインストール: ';
 $_lang["install_in_progress"] = 'インストールを実行しています…';
 $_lang["language_code"] = 'ja';
+$_lang["language_name"] = '日本語';
 $_lang["loading"] = '処理中...';
 $_lang["modules"] = 'モジュール';
 $_lang["modx_footer1"] = '&copy; 2005-[+year+] the <a href="https://modx.com/" target="_blank">MODX</a> Content Management Framework (CMF) project. All rights reserved. MODX is licensed under the GNU GPL.';
