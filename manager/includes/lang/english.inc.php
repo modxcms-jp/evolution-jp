@@ -1363,7 +1363,7 @@ return [
 
     "edit_draft" => 'Edit draft',
     "create_draft" => 'Create draft',
-    "open_draft" => '下書きを開く',
+    "open_draft" => 'Open draft',
     "publish_draft" => 'Publish draft',
     "create_draft_title" => 'Create draft',
     "delete_draft" => 'Delete draft',
