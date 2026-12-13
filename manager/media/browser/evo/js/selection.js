@@ -33,10 +33,16 @@ export function createSelection(ctx) {
 
     // 利用者がファイルを 1 つ指して選ぶ操作。range が真で起点があれば、起点から name までを選ぶ。
     // そうでなく toggle が真なら name を足す・外す。どちらでもなければ name だけにする。最後に起点を name にする
-    // (keepAnchor が真なら起点を動かさない。Shift+矢印で範囲を伸ばし縮めするとき)
+    // (keepAnchor が真なら起点を動かさない。Shift+矢印で範囲を伸ばし縮めするとき。ただし起点が無い・今の一覧に無いときは、
+    //  fallbackAnchor(無ければ name)を起点にしてから範囲を選ぶ。起点が無いまま、押すたびに移った先の 1 件だけになるのを避ける。
+    //  Shift+クリックは keepAnchor を使わず、起点が無ければ今までどおり)
     function pick(name, options) {
         var range = !!(options && options.range);
         var toggle = !!(options && options.toggle);
+        var keepAnchor = !!(options && options.keepAnchor);
+        if (keepAnchor && (anchor === null || ctx.getOrder().indexOf(anchor) === -1)) {
+            anchor = (options && options.fallbackAnchor) || name;
+        }
         if (range && anchor) {
             selectRange(anchor, name);
         } else if (toggle) {
@@ -49,14 +55,17 @@ export function createSelection(ctx) {
             state.selection.clear();
             state.selection.add(name);
         }
-        if (!(options && options.keepAnchor)) {
+        if (!keepAnchor) {
             anchor = name;
         }
         ctx.onChange();
     }
 
-    // 選択を names にする。起点は動かさない
-    function replace(names) {
+    // 選択を names にする。起点は動かさない(resetAnchor が真なら起点を消す。矢印でフォルダへ移って選択が空になったとき)
+    function replace(names, options) {
+        if (options && options.resetAnchor) {
+            anchor = null;
+        }
         state.selection.clear();
         names.forEach(function (name) { state.selection.add(name); });
         ctx.onChange();

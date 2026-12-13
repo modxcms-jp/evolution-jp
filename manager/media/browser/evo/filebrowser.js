@@ -737,8 +737,8 @@ function init(root, entry, behaviors) {
 
     // 文字を選んでいるときは、Ctrl+C・X のコピーと切り取りを、ブラウザの文字のコピーに任せる
     function hasTextSelection() {
-        var selection = window.getSelection();
-        return !!selection && selection.toString() !== '';
+        var textSel = window.getSelection();
+        return !!textSel && textSel.toString() !== '';
     }
 
     // Enter でファイルを開く(ダブルクリックと同じ)条件を満たすときは、そのファイル。満たさなければ null。
@@ -792,7 +792,12 @@ function init(root, entry, behaviors) {
         {
             key: ' ', mods: 'none',
             when: function (e) { return grid.fileNameAt(e.target) !== null; },
-            run: function (e) { grid.toggleAt(e.target); }
+            // 押し続けたとき(auto-repeat)は、選ぶ・外すを繰り返さない
+            run: function (e) {
+                if (!e.repeat) {
+                    grid.toggleAt(e.target);
+                }
+            }
         }
     ].concat(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].reduce(function (rows, arrow) {
         // 矢印: 移った先のファイルだけを選ぶ(エクスプローラと同じ)。Shift+矢印: 範囲の起点から移った先までを選ぶ。Ctrl+矢印: 選択を変えずにフォーカスだけ移す。受ける場所と移り先は grid.js

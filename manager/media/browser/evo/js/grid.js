@@ -335,6 +335,7 @@ export function createGrid(ctx) {
         cancelPendingRename();
         var items = listItems();
         var dest;
+        var from = itemOf(target);
         if (target === ctx.dropzoneEl) {
             dest = gridEl.querySelector('.evo-fb-item.is-checked') || items[0];
         } else {
@@ -346,11 +347,17 @@ export function createGrid(ctx) {
             if (isFile) {
                 ctx.selection.pick(dest.getAttribute('data-name'), {});
             } else {
-                ctx.selection.replace([]);
+                ctx.selection.replace([], { resetAnchor: true });
             }
         } else if (mode === 'range' && isFile) {
-            // 範囲の起点から移った先までを選ぶ(Shift+クリックと同じ。起点は動かさない)
-            ctx.selection.pick(dest.getAttribute('data-name'), { range: true, keepAnchor: true });
+            // 範囲の起点から移った先までを選ぶ(Shift+クリックと同じ。起点は動かさない)。
+            // 起点が無いときは、移る前にフォーカスのあったファイル(フォルダ・一覧そのものにあったときは移った先)を起点にする
+            var fromFile = from && from.getAttribute('data-kind') === 'file' ? from : dest;
+            ctx.selection.pick(dest.getAttribute('data-name'), {
+                range: true,
+                keepAnchor: true,
+                fallbackAnchor: fromFile.getAttribute('data-name')
+            });
         }
         if (itemOf(target) !== dest) {
             focusButtonOf(dest).focus({ preventScroll: true });

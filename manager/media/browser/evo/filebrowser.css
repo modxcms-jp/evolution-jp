@@ -489,10 +489,11 @@
     border-color: var(--color-primary, #375665);
 }
 
-/* キーボードでフォーカスのある項目の枠。選んだ項目は背景が濃く、ボタンのフォーカスリングだけでは見分けにくいので、項目の外側に出す */
-.evo-fb-item:has(:focus-visible) {
+/* キーボードでフォーカスのある項目の枠(名前・サムネイル・フォルダのボタン。名前の変更の入力欄と行の操作のアイコンでは出さない)。
+   選んだ項目は背景が濃く、ボタンのフォーカスリングだけでは見分けにくい。次の行や上に貼り付く見出しの行に隠れないよう、項目の内側に描く */
+.evo-fb-item:has(> button:focus-visible) {
     outline: var(--border-medium, 2px) solid var(--color-link, #1285a4);
-    outline-offset: 1px;
+    outline-offset: -2px;
 }
 
 .evo-fb-item-main,
