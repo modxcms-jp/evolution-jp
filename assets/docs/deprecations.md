@@ -201,7 +201,7 @@ PR・Issue: #1789
 
 ### CLI の db:backup
 
-CLI の `db:backup` を `db:snapshot` に改名した。警告: なし。別名は残していない。`db:backup` を呼ぶと `Unknown command: db:backup` を出して終了コード 1 で終わる（cron の実行結果のメールなどで気づける）。引数（`--max`・`--driver`）と、作るスナップショットの中身・保存先・出力の行は変わらない。アップデートのマイグレーション（`20261203_120000_remove_cli_db_backup`）が、上書きで残った `manager/includes/cli/commands/db-backup.php` を消す。
+CLI の `db:backup` を `db:snapshot` に改名した。警告: なし。別名は残していない。`db:backup` を呼ぶと `Unknown command: db:backup` を出して終了コード 1 で終わる（cron の実行結果のメールなどで気づける）。引数（`--max`・`--driver`）と、作るスナップショットの中身・保存先・出力の行は変わらない。アップデートのマイグレーション（`20261203_120000_remove_cli_db_backup`）が、上書きで残った `manager/includes/cli/commands/` の `db-backup.php` を消す。
 
 - cron などで `php evo.php db:backup` を呼んでいるなら、`php evo.php db:snapshot` に書き換える
 - 管理画面のバックアップ管理（a=93）のタブ「バックアップ」は「ダウンロード」に、ボタン「選択したテーブルをバックアップ・ダウンロード」は「選択したテーブルをダウンロード」になった。「スナップショット」のタブはそのまま。言葉の決まりは `backup.md` の「言葉」
