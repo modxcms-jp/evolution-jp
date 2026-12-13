@@ -6,12 +6,12 @@
 
 ## Progress
 
-- [ ] (2026-12-14) M1 本体: 管理画面の言語ファイルの改名・読み込み・設定の画面と保存・名前で分岐する所・設定値のマイグレーション
-- [ ] M2 インストーラー: `install/langs/` の改名・言語の選択・メールの文面の初期値
-- [ ] M3 同梱の要素: DocManager・Ditto・eForm・TinyMCE 7
-- [ ] M4 古いファイルの片付け: `EvoRetiredFiles` の一覧とマイグレーション
-- [ ] M5 CI・検証のフィクスチャ・docs
-- [ ] M6 検証（Docker。新規インストール 2 言語・1.3 系からのアップデート・PHP 7.4 と MySQL 5.7）
+- [x] (2026-12-14) M1 本体: 管理画面の言語ファイルの改名・読み込み・設定の画面と保存・名前で分岐する所・設定値のマイグレーション
+- [x] M2 インストーラー: `install/langs/` の改名・言語の選択・メールの文面の初期値
+- [x] M3 同梱の要素: DocManager・Ditto・eForm・TinyMCE 7
+- [x] M4 古いファイルの片付け: `EvoRetiredFiles` の一覧とマイグレーション
+- [x] M5 CI・検証のフィクスチャ・docs
+- [x] M6 検証（Docker。新規インストール 2 言語・1.3 系からのアップデート・PHP 7.4 と MySQL 5.7）
 
 ## Surprises & Discoveries
 
@@ -21,6 +21,11 @@
 - DocManager は、`config('manager_language')` を読んだあとに `user_settings` を自分で引き直している（`assets/modules/docmanager/classes/docmanager.class.php` の `getLang()`）。動きは変えずに名前だけ直す。
 - 国名の言語ファイルの読み方が、ユーザーの編集画面 3 本（`mutate_user`・`mutate_user_pf`・`mutate_web_user`）で少しずつ違う（英語を先に読んで重ねるものと、どちらか一方だけ読むもの）。日本語と英語のファイルはどちらも 241 か国を持つので、結果は同じ。
 - 1.3.1J の `manager/includes/lang/` は `return [...]` の形で、旧い `$_lang[...] =` の形ではない。外部のコードが `include` でこのファイルを直接読んで `$_lang` を得る書き方は、改名の前から効いていない。
+- eForm は `eform.inc.php` が `$params['language']` を常に埋めていたので、`eForm()` の中で `&language` を書いたかを `isset($language)` では判別できなかった。書いたときだけ渡す形に直した（Decision Log）。
+- システムログは、同じ要求の中で同じ文面を続けて出すと 1 件にまとまる。マイグレーションの `Updated the setting` は、`manager_language` と `fe_editor_lang` の両方を移しても 1 件しか出ない（値は両方移っている）。
+- アップグレードのフィクスチャ（`upgrade-fixture.js load`）の DB には、パスワード再設定のプラグイン（FMP）が無いので、`smoke.js` のメールの項目はフィクスチャの `migrate` では PASS しない（言語とは無関係）。コードごと上げてアップデーターを通した環境では PASS する。
+- 1 ページに eForm を 2 つ置くと、2 つめの出力が 1 つめの設定（formid）になる。`&language` の変更とは無関係で、main でも同じ（今回は調べていない）。
+- 新規インストール（日本語・英語）・1.3.1J からのアップデーターのどれでも、ログイン画面の `<html lang>` は固定の `ja`（`manager/media/style/common/login.tpl`）。今回の変更の範囲外。
 
 ## Decision Log
 
