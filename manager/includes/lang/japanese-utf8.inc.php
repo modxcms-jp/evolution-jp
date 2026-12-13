@@ -577,7 +577,7 @@ return [
     "no_groups_found" => '',
     "no_records_found" => 'データがありません。',
     "no_results" => '何もありません',
-    "nologentries_message" => '<a href="index.php?a=13">管理操作ログ</a>で1ページに表示する件数です。',
+    "nologentries_message" => '<a href="index.php?a=13">管理操作ログ</a>と<a href="index.php?a=136">ログイン履歴</a>で1ページに表示する件数です。',
     "nologentries_title" => 'ログエントリー数',
     "none" => 'なし',
     "noresults_message" => '管理画面の一覧で1ページに表示する件数です。',

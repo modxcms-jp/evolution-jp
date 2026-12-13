@@ -250,7 +250,7 @@ function user($key, $default = null)
 function recordLoginAttempt($reason)
 {
     $row = loginUserRow();
-    EvoLoginLog::record($reason, $row ? (int) $row['internalKey'] : 0, (string) input('username'));
+    EvoLoginLog::record($reason, (int) ($row['id'] ?? 0), (string) input('username'));
     EvoLoginLog::prune();
 }
 

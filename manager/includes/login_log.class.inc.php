@@ -57,7 +57,8 @@ class EvoLoginLog
     }
 
     /**
-     * ログインの試みを 1 行記録する。記録に失敗してもログインは止めない（表がなければ書かず、システムログに警告を残す）。
+     * ログインの試みを 1 行記録する。表がないとき（アップデーターを通す前）は、書かずにシステムログへ警告を残し、ログインは止めない。
+     * 表があって書けない DB の障害のときは、ほかの書き込みと同じく DBAPI の messageQuit() で処理ごと止まる。
      *
      * @param string $reason      REASONS の鍵。知らない値は InvalidArgumentException
      * @param int    $internalKey ユーザーの ID（存在しないユーザーは 0）

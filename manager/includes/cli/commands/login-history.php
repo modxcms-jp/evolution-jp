@@ -50,9 +50,13 @@ if (!$rows) {
     exit(0);
 }
 
-// 端末を乱さないよう、制御文字は ? に置き換える
+// 端末を乱さないよう、制御文字（C0・C1）と双方向の制御文字は ? に置き換える
 $printable = static function ($value) {
-    return preg_replace('/[\x00-\x1F\x7F]/u', '?', mb_scrub((string) $value, 'UTF-8'));
+    return preg_replace(
+        '/[\x00-\x1F\x7F\x{0080}-\x{009F}\x{200E}\x{200F}\x{202A}-\x{202E}\x{2066}-\x{2069}]/u',
+        '?',
+        mb_scrub((string) $value, 'UTF-8')
+    );
 };
 
 foreach ($rows as $row) {

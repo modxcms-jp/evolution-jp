@@ -20,6 +20,8 @@
 
 理由の値と、それが成功・失敗のどちらかは `EvoLoginLog::REASONS` を正とする（ここに書き写さない）。表示名は言語キー `login_history_reason_<理由>`。成功は「どう入ったか」（パスワード・プラグインによる認証・パスワード再設定のリンク・URL のトークン）、失敗は「どこで止まったか」（パスワードが違う・存在しないユーザー・ブロック・一時ロック・確認コード・IP アドレスの制限・曜日の制限・無効な再設定のリンク・無効なトークン）を表す。
 
+`auth_token` の失敗（`invalid_token`）は、公開側のページへの要求からも記録される（`token_auth()` は `getSettings()` の先頭で、すべての要求で動くため）。
+
 記録の場所は、フォームのログイン（`manager/processors/login.processor.php` と `login.processor.functions.php` の `recordLoginAttempt()`）と、URL の `auth_token` によるログイン（`DocumentParser::token_auth()`）の 2 つ。出口ごとに 1 回だけ書く。
 
 記録しないもの: 不正な URI（`checkSafedUri()`）と空の入力（`validateLoginInput()`）。ログインの試みとして形になっていないため。
@@ -66,7 +68,7 @@ php evo.php login:places --user=1
 
 ## 表がないとき
 
-アップデーターを通す前の古いサイト（ファイルを差し替えただけの状態）には表がない。ログインの処理は表がなくても止めず、記録を書かずにシステムログへ警告（`Could not record the login attempt …`）を残す。CLI は案内を標準エラーに表示して終了コード 1 になる。
+アップデーターを通す前の古いサイト（ファイルを差し替えただけの状態）には表がない。ログインの処理は表がなくても止めず、記録を書かずにシステムログへ警告（`Could not record the login attempt …`）を残す。表があって書けない DB の障害のときは、ほかの書き込みと同じく DBAPI の `messageQuit()` で処理ごと止まる。CLI は案内を標準エラーに表示して終了コード 1 になる。
 
 表は `install/sql/create_tables.sql` が作る（`migrations.md`）。既存のサイトがアップデーターへ送られるのは、未適用のマイグレーション（上のメニューのもの）があるため。
 

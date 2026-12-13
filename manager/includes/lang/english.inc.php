@@ -575,7 +575,7 @@ return [
     "no_groups_found" => 'No groups found.',
     "no_records_found" => 'No records found.',
     "no_results" => 'No results found',
-    "nologentries_message" => 'Enter the number of log entries shown per page when you browse the Audit trail.',
+    "nologentries_message" => 'Enter the number of log entries shown per page when you browse the Audit trail or the Login history.',
     "nologentries_title" => 'Number of log entries',
     "none" => 'None',
     "noresults_message" => 'Enter the number of results to show in the data grid when viewing listings and search results.',

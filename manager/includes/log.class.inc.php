@@ -62,11 +62,11 @@ class logHandler
             db()->escape([
                 'timestamp' => time(),
                 'internalKey' => $this->entry['internalKey'],
-                'username' => $this->fitColumn($this->entry['username'], self::USERNAME_MAX),
+                'username' => fit_text($this->entry['username'], self::USERNAME_MAX),
                 'action' => (int)$action_id,
-                'itemid' => $this->fitColumn($item_id, self::ITEMID_MAX),
-                'itemname' => $this->fitColumn($this->entry['itemName'], self::ITEMNAME_MAX),
-                'message' => $this->fitColumn($this->entry['msg'], self::MESSAGE_MAX)
+                'itemid' => fit_text($item_id, self::ITEMID_MAX),
+                'itemname' => fit_text($this->entry['itemName'], self::ITEMNAME_MAX),
+                'message' => fit_text($this->entry['msg'], self::MESSAGE_MAX)
             ]),
             '[+prefix+]manager_log'
         );
@@ -84,15 +84,6 @@ class logHandler
             (int)$modx->conf_var('manager_log_limit', 2000),
             (int)$modx->conf_var('manager_log_trim', 100)
         );
-    }
-
-    /**
-     * 列の長さ（文字数）に収める。不正な UTF-8 は置き換え、超えるときは末尾を省いて … を付ける。
-     * db()->escape() に渡す前の生の値で行う（エスケープしたあとで切ると、バックスラッシュの途中で切れる）
-     */
-    private function fitColumn($value, $max)
-    {
-        return fit_text($value, $max);
     }
 
     private function setEntry($msg = '', $internalKey = '', $username = '', $itemname = '')

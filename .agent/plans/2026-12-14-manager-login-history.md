@@ -6,11 +6,12 @@
 
 ## Progress
 
-- [ ] (2026-12-14) 段階 1: 表・設定・マイグレーション・記録のクラス
-- [ ] 段階 2: ログインの処理から記録する（フォームのログインと URL のトークン）
-- [ ] 段階 3: 表示（「ログイン履歴」の画面・ユーザー編集画面のタブ・メニュー）と CLI
-- [ ] 段階 4: 古い行の削除・スナップショット・docs
-- [ ] 段階 5: Docker での通しの確認（新規インストール・既存サイトの更新・PHP 7.4・MySQL 5.7）と PR
+- [x] (2026-12-14) 段階 1: 表・設定・マイグレーション・記録のクラス
+- [x] (2026-12-14) 段階 2: ログインの処理から記録する（フォームのログインと URL のトークン）
+- [x] (2026-12-14) 段階 3: 表示（「ログイン履歴」の画面・ユーザー編集画面のタブ・メニュー）と CLI
+- [x] (2026-12-14) 段階 4: 古い行の削除・スナップショット・docs
+- [x] (2026-12-14) 段階 5 のうち Docker での通しの確認（新規インストール・既存サイトの更新・PHP 7.4・MySQL 5.7）
+- [ ] 段階 5 のうち PR
 
 ## Surprises & Discoveries
 
@@ -20,10 +21,19 @@
 - 上部メニューの「レポート」の並びは設定 `topmenu_reports`（既定値 `site_schedule,eventlog_viewer,view_logging,view_sysinfo`）。グローバル設定を一度でも保存したサイトは DB に行があるので、`default.config.php` を変えるだけでは新しい項目が出ない。前例は `20261118_180538_retire_html_import.php`（旧既定値のままの行だけを書き換える）。
 - 既存のログの表の扱い: 管理操作ログ（`manager_log`）は `logHandler`（`manager/includes/log.class.inc.php`）が列の長さに切り詰めてから書く（`fitColumn()`。厳格な SQL モードで長い値が SQL のエラーになるため）。スナップショットは `EvoBackupManager::logTables()` の表を構造だけ書く（戻した先の履歴を消さない）。
 - システムログの自動の片付けは、設定 `system_log_keep_days`（既定 90、0 で消さない）と、日付が変わって最初の記録のときに 1 日 1 回（目印のファイル）という作り（`manager/includes/logger.class.php`、CLI の README）。
+- (2026-12-14, worker) 検証中、admin のパスワードを間違え続けると一時ロック（失敗 5 回で `blockeduntil`）され、後の検証がすべて失敗に見えた。ケースの間に `user_attributes` を戻す。
+- (2026-12-14, worker) 検証環境を 2 つ同じ作業ツリーにマウントすると `config.inc.php` が共有されて衝突する。別の環境は `git worktree add --detach` で別の作業ツリーにした。
+- (2026-12-14, worker) mailpit のポート 8025 は既存の `docker-mail-1` が 0.0.0.0 で使っているため、`EVO_MAILPIT_PORT` を変える。`smoke.js` にも同じ値を渡さないと、メールの項目だけ FAIL する。
+- (2026-12-14, worker) アップデーター（`/install/`）を Playwright で通すとき、`lib.js` の `login()` は `#mainPane` を待つので使えない（ログイン後は `/install/` へ送られる）。フォームに入力して URL を待つ。
+- (2026-12-14, worker) `git archive` の出力には `composer.json` と `tests` がない。PHPUnit は `git ls-files` で作業ツリーをコピーして `composer install` した。コンテナの composer が作る `vendor/` は root 所有で、片付けも docker 経由になる。ホストに `php`・`zip` がないので、`php -l`・lint・zip も docker で行った。
+- (2026-12-14, worker) `user()` の行の読み込みを `loginUserRow()` にキャッシュした。元の `user()` は、値が null のキーを引くたびに `getUserFromName()` を読み直していた。通常のログインの応答は同じだった。
+- (2026-12-14, worker) `/manager/?auth_token=abc` のあとに同じ cookie で `a=2` を開くと 302 になる。main でも同じで、この変更による差ではない。
 
 ## Decision Log
 
 本人が朝まで答えられないため、依頼の既定で決めた。「本人に確かめる（朝）」の項は、実装は既定で進め、朝に確かめて変える。
+
+本人の答え（2026-12-14 夜）: IP は `REMOTE_ADDR` だけ、`username` は入力そのまま、見られるのは `logs` の権限、保存日数は 365 日でよい。そのほかの「本人に確かめる（朝）」の項は、まだ確かめていない。
 
 - (2026-12-14, planner) **記録する IP は `serverv('REMOTE_ADDR')` だけ**。`real_ip()` は `Client-IP`・`X-Forwarded-For` を先に見て、クライアントが値を変えられるため使わない。`filter_var(FILTER_VALIDATE_IP)` を通らない値（CLI など）は空文字で残す。信頼する中継を指定する設定は足さない（後の Issue）。中継（プロキシ・WAF・CDN）を通るサイトでは全員が中継の IP になり、場所の見分けに使えないことを docs と画面の説明に書く。**本人に確かめる（朝）**。代替案: `real_ip()` を使う（偽装できるので採らない）、信頼する中継の設定を同時に入れる（範囲が広がるので後の Issue）。
 - (2026-12-14, planner) **表の名前は `manager_login_log`**。列は `id`・`internalKey`（存在しないユーザーは 0）・`username`（入力された名前。255 文字に切る）・`logged_at`（UNIX 時間）・`ip`（45 文字。IPv6 の最長の表記）・`user_agent`（255 文字に切る）・`result`（`success` / `failure`）・`reason`（固定の短い文字列）。**本人に確かめる（朝）**。時刻の列を `timestamp`（`manager_log` の名前）にしないのは、MySQL の型名と同じで紛らわしいため。
@@ -44,7 +54,7 @@
 - (2026-12-14, planner) **#1893（ログイン状態を維持するトークン）との共通の作り（cookie に識別子、DB にはハッシュだけ）は、この計画では決めない**。この計画は登録済みブラウザを作らないため。登録済みブラウザの Issue と #1893 のうち、先に着手するほうの ExecPlan で決める。登録済みブラウザを作るときは、この表に `browser_id` の列をマイグレーションで足す（`create_tables.sql` にも同じ変更）。**本人に確かめる（朝）**
 - (2026-12-14, planner) **記録のクラスを 1 つ置く**（`EvoLoginLog`、`manager/includes/login_log.class.inc.php`）。書く・消す・数える・絞る・場所をまとめる処理を、ログインの処理・画面・CLI が共有する（条件を画面と CLI に書き写さない）。イベント（`OnManagerLogin` など）は足さない（AGENTS.md の「既存フック位置を無視して新イベントを追加する」）。
 - (2026-12-14, planner) **列の長さに切る処理は 1 か所にする**。`logHandler::fitColumn()` と同じ規則（`mb_scrub()` のあと、超えたら末尾を省いて `…`）を `manager/includes/helpers.php` の関数 `fit_text($value, $max)` に移し、`logHandler` と `EvoLoginLog` の両方が呼ぶ。`logHandler` の動きは変えない。
-- (2026-12-14, planner) **記録に失敗してもログインは止めない**。表が無い（アップデーターを通す前）ときは書かずに、システムログに警告（種別 2）を 1 件残す（黙って捨てない）。
+- (2026-12-14, planner) **表がない（アップデーターを通す前）ときは、書かずにログインを続ける**。システムログに警告（種別 2）を 1 件残す（黙って捨てない）。表があって INSERT・DELETE が失敗する DB の障害のときは、ほかの書き込みと同じく DBAPI の `messageQuit()` で処理ごと止まる（この動きは変えない。`record()` の docblock と `login-history.md` にも書いた）。
 - (2026-12-14, planner) 確かめ済み: `EvoMigrationHelper::setting($name)` は行が無いと `null` を返す（`manager/includes/migration_helper.class.inc.php`）。旧既定値との比較は文字列の完全一致なので、行が無いサイトは書き換えない（そのサイトのメニューは `default.config.php` の新しい既定値で出る）。
 
 ## Outcomes & Retrospective
