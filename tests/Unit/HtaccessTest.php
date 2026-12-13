@@ -17,9 +17,9 @@ final class HtaccessTest extends TestCase
 
     protected function tearDown(): void
     {
-        foreach (glob($this->dir . '{,.}*', GLOB_BRACE) as $file) {
-            if (is_file($file)) {
-                unlink($file);
+        foreach (scandir($this->dir) as $name) {
+            if (is_file($this->dir . $name)) {
+                unlink($this->dir . $name);
             }
         }
         rmdir($this->dir);

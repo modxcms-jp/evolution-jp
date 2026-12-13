@@ -12,7 +12,7 @@ final class ElementManifestTest extends TestCase
         $this->assertTrue(EvoElementManifest::isValidPath($path));
     }
 
-    public function validPaths(): array
+    public static function validPaths(): array
     {
         return [['assets/snippets/foo/manifest.json'], ['assets/plugins/a/b/manifest.json']];
     }
@@ -25,7 +25,7 @@ final class ElementManifestTest extends TestCase
         $this->assertFalse(EvoElementManifest::isValidPath($path));
     }
 
-    public function invalidPaths(): array
+    public static function invalidPaths(): array
     {
         return [
             'outside assets' => ['manager/foo/manifest.json'],
@@ -48,7 +48,7 @@ final class ElementManifestTest extends TestCase
         $this->assertSame($expected, EvoElementManifest::normalizeVersion($legacy));
     }
 
-    public function legacyVersions(): array
+    public static function legacyVersions(): array
     {
         return [
             'pads missing digits' => ['1.2', '1.2.0'],

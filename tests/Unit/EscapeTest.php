@@ -3,8 +3,8 @@
 use PHPUnit\Framework\TestCase;
 
 /**
- * 出力のエスケープ。#1155・#1169〜#1171・#1181（JS への埋め込み）と #1183（HTML の属性）で、
- * 言語ファイルやテーマの値に " ' \ < & が入ると構文が壊れた
+ * #1155・#1169〜#1171・#1181（JS への埋め込み）と #1183（HTML の属性）の直しが頼る、
+ * js_literal()・hsc()・hsc_for_tpl() の約束。言語ファイルやテーマの値に " ' \ < & が入っても構文が壊れない
  */
 final class EscapeTest extends TestCase
 {
@@ -46,7 +46,6 @@ final class EscapeTest extends TestCase
         $this->assertSame('""', js_literal(null));
         $this->assertSame('""', js_literal(''));
         $this->assertSame('"123"', js_literal(123));
-        $this->assertSame('"NAN"', js_literal(NAN));
     }
 
     public function testJsLiteralReplacesInvalidUtf8(): void

@@ -3,7 +3,7 @@
 use PHPUnit\Framework\TestCase;
 
 /**
- * パスワードの決まり。#1433（bcrypt に移す）・#1434・#1436（長さを 72 バイトにそろえる）・#1445（バイト数と文字数）
+ * パスワードの決まり。#1433（bcrypt に移す）・#1436（長さを 72 バイトにそろえる）・#1445（バイト数と文字数）
  */
 final class PasswordPolicyTest extends TestCase
 {
@@ -66,7 +66,7 @@ final class PasswordPolicyTest extends TestCase
         $this->assertSame('common', EvoPasswordPolicy::check($value));
     }
 
-    public function simplePatterns(): array
+    public static function simplePatterns(): array
     {
         return [
             'same char' => ['aaaaaaaa'],

@@ -15,7 +15,7 @@ final class SizeTest extends TestCase
         $this->assertSame($expected, ini_size_to_bytes($value));
     }
 
-    public function iniSizes(): array
+    public static function iniSizes(): array
     {
         return [
             'M' => ['128M', 134217728],
@@ -42,7 +42,7 @@ final class SizeTest extends TestCase
         $this->assertSame($expected, size_to_bytes($value, $defaultUnit));
     }
 
-    public function sizes(): array
+    public static function sizes(): array
     {
         return [
             '32mb' => ['32mb', 33554432],
@@ -55,6 +55,7 @@ final class SizeTest extends TestCase
             'b suffix means bytes' => ['100b', 100],
             'screen input is MB' => ['32', 33554432, 1048576],
             'unit given wins over default' => ['2k', 2048, 1048576],
+            'b suffix, screen input is MB' => ['100b', 100, 1048576],
             'empty' => ['', null],
             'unreadable' => ['abc', null],
             'negative' => ['-1', null],
