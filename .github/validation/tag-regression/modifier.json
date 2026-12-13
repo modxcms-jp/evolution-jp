@@ -975,6 +975,146 @@
         "status": 200,
         "body": "b"
       }
+    },
+    {
+      "name": "cond-then-then-is",
+      "title": "条件の修飾子を :then のあとにもう一度並べる（新しい条件として読む）（#2234）",
+      "source": "#2234",
+      "doc": {
+        "content": "[*pagetitle:is=`X`:then=`1`:is=`1`:then=`2`:else=`3`*]",
+        "pagetitle": "X",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "2"
+      }
+    },
+    {
+      "name": "cond-then-else-is",
+      "title": "1 つ目の :then・:else のあとの :is は新しい条件（#2234）",
+      "source": "#2234",
+      "doc": {
+        "content": "[*pagetitle:is=`Y`:then=`1`:else=`2`:is=`2`:then=`ok`:else=`ng`*]",
+        "pagetitle": "X",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "ok"
+      }
+    },
+    {
+      "name": "cond-adjacent-and",
+      "title": "間に :or・:and が無い条件は and（両方真）（#2234）",
+      "source": "#2234",
+      "doc": {
+        "content": "[*pagetitle:is=`X`:is=`X`:then=`T`:else=`F`*]",
+        "pagetitle": "X",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "T"
+      }
+    },
+    {
+      "name": "cond-adjacent-and-false",
+      "title": "間に :or・:and が無い条件は and（片方偽）（#2234）",
+      "source": "#2234",
+      "doc": {
+        "content": "[*pagetitle:is=`X`:is=`Y`:then=`T`:else=`F`*]",
+        "pagetitle": "X",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "F"
+      }
+    },
+    {
+      "name": "cond-trailing-or-true",
+      "title": "末尾の :or は無視する（真）（#2234）",
+      "source": "#2234",
+      "doc": {
+        "content": "[*pagetitle:is=`X`:or:then=`T`:else=`F`*]",
+        "pagetitle": "X",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "T"
+      }
+    },
+    {
+      "name": "cond-trailing-or-false",
+      "title": "末尾の :or は無視する（偽）（#2234）",
+      "source": "#2234",
+      "doc": {
+        "content": "[*pagetitle:is=`Y`:or:then=`T`:else=`F`*]",
+        "pagetitle": "X",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "F"
+      }
+    },
+    {
+      "name": "cond-trailing-and",
+      "title": "末尾の :and は無視する（#2234）",
+      "source": "#2234",
+      "doc": {
+        "content": "[*pagetitle:is=`X`:and:then=`T`:else=`F`*]",
+        "pagetitle": "X",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "T"
+      }
+    },
+    {
+      "name": "cond-precedence",
+      "title": "and は or より先に結びつく（#2234）",
+      "source": "#2234",
+      "doc": {
+        "content": "[*pagetitle:is=`Y`:or:is=`X`:and:is=`X`:then=`T`:else=`F`*]",
+        "pagetitle": "X",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "T"
+      }
+    },
+    {
+      "name": "cond-precedence-false",
+      "title": "and は or より先に結びつく（偽）（#2234）",
+      "source": "#2234",
+      "doc": {
+        "content": "[*pagetitle:is=`X`:or:is=`Y`:and:is=`Y`:then=`T`:else=`F`*]",
+        "pagetitle": "X",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "T"
+      }
+    },
+    {
+      "name": "cond-leading-or",
+      "title": "先頭の :or は無視する（#2234）",
+      "source": "#2234",
+      "doc": {
+        "content": "[*pagetitle:or:is=`X`:then=`T`:else=`F`*]",
+        "pagetitle": "X",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "T"
+      }
     }
   ]
 }
