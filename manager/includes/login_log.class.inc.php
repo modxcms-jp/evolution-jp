@@ -88,16 +88,27 @@ class EvoLoginLog
         $id = db()->insert(
             db()->escape([
                 'internalKey' => max(0, $internalKey),
-                'username' => fit_text($username, self::USERNAME_MAX),
+                'username' => self::storable($username, self::USERNAME_MAX),
                 'logged_at' => request_time(),
                 'ip' => $ip,
-                'user_agent' => fit_text(user_agent(), self::USER_AGENT_MAX),
+                'user_agent' => self::storable(user_agent(), self::USER_AGENT_MAX),
                 'result' => self::REASONS[$reason],
                 'reason' => $reason,
             ]),
             self::TABLE
         );
         return (bool) $id;
+    }
+
+    /**
+     * 列に書ける形にする（リクエストの値で INSERT が失敗してログインが止まらないようにする）。
+     * 長さに切り詰め、4 バイトの文字（絵文字など U+10000 以上）は U+FFFD に置き換える。
+     * 文字セットを utf8（utf8mb3）のまま使っているサイトでは、4 バイトの文字を書くと厳格な SQL モードで INSERT が失敗するため。
+     * 保存先の文字セットを見分けず、いつも置き換える（記録の目的には足りる）。db()->escape() の前の生の値で行う
+     */
+    private static function storable($value, int $max): string
+    {
+        return (string) preg_replace('/[\x{10000}-\x{10FFFF}]/u', "\u{FFFD}", fit_text($value, $max));
     }
 
     /**
