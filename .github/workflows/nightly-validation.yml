@@ -45,7 +45,9 @@ jobs:
       EVO_PHP_VERSION: ${{ matrix.php }}
       EVO_DB_IMAGE: ${{ matrix.db }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Prepare Playwright and Dockerfile
         run: bash .github/validation/ci-setup.sh
@@ -72,7 +74,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Build and extract release zip
         run: |
@@ -107,8 +111,9 @@ jobs:
     timeout-minutes: 120
     steps:
       # フィクスチャは release-<タグ> の CREATE TABLE を git show で読むので、履歴とタグをすべて取得する
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          persist-credentials: false
           fetch-depth: 0
           fetch-tags: true
 
