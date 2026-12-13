@@ -118,7 +118,6 @@ if (!evo()->hasPermission('logs')) {
         <ul class="actionButtons">
             <li
                 id="Button5"
-                class="mutate"
             >
                 <a
                     href="#"

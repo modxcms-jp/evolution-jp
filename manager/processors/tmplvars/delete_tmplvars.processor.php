@@ -36,7 +36,7 @@ if (!get_boolvar('force')) {
         <div id="actions">
             <ul class="actionButtons">
                 <li><a href="#" onclick="deletedocument();"><?= lang("delete") ?></a></li>
-                <li class="mutate"><a href="<?= hsc(EvoFormFlow::url(['a' => EvoFormFlow::screen('tmplvar', 'edit'), 'id' => $id])) ?>"><?= lang("cancel") ?></a></li>
+                <li><a href="<?= hsc(EvoFormFlow::url(['a' => EvoFormFlow::screen('tmplvar', 'edit'), 'id' => $id])) ?>"><?= lang("cancel") ?></a></li>
             </ul>
         </div>
 

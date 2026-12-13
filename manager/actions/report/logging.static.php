@@ -19,8 +19,7 @@ $icons_path = manager_style_image_path('icons');
 <div id="actions">
     <ul class="actionButtons">
         <li
-            id="Button5"
-            class="mutate">
+            id="Button5">
             <a
                 href="#"
                 onclick="EvoShell.go('index.php?a=2', {discard: true});"><?= lang('cancel') ?>
@@ -29,7 +28,7 @@ $icons_path = manager_style_image_path('icons');
     </ul>
 </div>
 <div class="sectionBody">
-    <form action="index.php" name="logging" class="mutate" method="GET" onsubmit="documentDirty=false;">
+    <form action="index.php" name="logging" method="GET" onsubmit="documentDirty=false;">
         <input type="hidden" name="a" value="13">
         <div class="tab-pane" id="logPane">
             <div class="tab-page" id="tabGeneral">

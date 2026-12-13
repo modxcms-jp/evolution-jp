@@ -40,7 +40,7 @@ $searchUrl = 'index.php?' . http_build_query(['a' => 135, 'ajax' => 'search', 'i
         <?php if (manager()->canUseRootAsParent()): ?>
             <li><a href="#" id="parentPickerRoot"><?= hsc(lang('parent_picker_root')) ?></a></li>
         <?php endif; ?>
-        <li class="mutate"><a href="#" onclick="EvoShell.closeModal({reloadMain: false}); return false;"><?= hsc(lang('cancel')) ?></a></li>
+        <li><a href="#" onclick="EvoShell.closeModal({reloadMain: false}); return false;"><?= hsc(lang('cancel')) ?></a></li>
     </ul>
 </div>
 
