@@ -108,11 +108,11 @@ if (!defined('MODX_API_MODE')
     }
     if (!isset($_SESSION['mgrValidated']) && !isset($_SESSION['webValidated'])) {
         $target = MODX_CACHE_PATH . 'pages/' . hash('crc32b', $_SERVER['REQUEST_URI'] ?? '') . '.pageCache.php';
-        if (is_file($target)) {
+        if (is_file($target)) { // nosemgrep: php.lang.security.injection.tainted-filename.tainted-filename -- ファイル名は REQUEST_URI の crc32b（16 進 8 桁）だけ
             evo_drop_empty_front_session();
             session_write_close();
-            $handle = fopen($target, 'rb');
-            $output = fread($handle, filesize($target));
+            $handle = fopen($target, 'rb'); // nosemgrep: php.lang.security.injection.tainted-filename.tainted-filename -- ファイル名は REQUEST_URI の crc32b（16 進 8 桁）だけ
+            $output = fread($handle, filesize($target)); // nosemgrep: php.lang.security.injection.tainted-filename.tainted-filename -- ファイル名は REQUEST_URI の crc32b（16 進 8 桁）だけ
             unset($handle);
             [$head, $output] = explode('<!--__MODxCacheSpliter__-->', $output, 2);
             if (strpos($head, '"text/html";') === false) {
