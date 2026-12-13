@@ -106,3 +106,16 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | --- | --- | --- |
 | ファイルを消す（既に無ければ成功。並行の要求とぶつかっても止めない） | `Filesystem::unlinkIfExists($path, &$reason)` | まだあるのに消せなければ false で、警告の文を `$reason` に入れる。警告は外へ出さない。ログは呼び出し側で残す（キャッシュの消去は 1 回につき 1 件） |
 | フォルダーを中身ごと消す | `Filesystem::deleteTree($path, &$failures)` | シンボリックリンクはリンクだけ消す（`assets/docs/file-storage.md`）。失敗したパスは `$failures` に集める |
+
+## 言語ファイルを読む
+
+言語のコード（`ja`・`en`。設定 `manager_language` の値）と言語ファイルの決まりは `assets/docs/deprecations.md` の「言語の名前」。
+
+| やりたいこと | 使うもの | 違い・注意 |
+| --- | --- | --- |
+| 管理画面の文言を 1 つ引く | `lang($key)` | 管理画面で読み込み済みの言語から引く |
+| 言語の配列を引く（英語で補う） | `evo()->getLexicon($code)` | 英語を読んでから、指定した言語で上書きする。省略すると `manager_language` |
+| ファイル 1 つだけを配列で読む（補わない） | `evo()->readLexiconFile($path)` | どのキーを持つかを調べるときなど。`return [...]` の形と `$_lang` の形の両方を読める |
+| 言語のコードの形か確かめる | `evo()->isLanguageCode($code)` | `ja`・`en`・`pt-BR` の形だけ。旧い名前（`japanese-utf8`）は合わない |
+| 拡張の言語ファイル（`{$dir}{$code}.php`）を探す | `evo()->languageFile($dir, $code)` | コードの形に合い、ファイルがあればそのパス、ほかは空文字。パスを組み立てる前の確認も兼ねる |
+| 管理画面の言語の一覧（設定の選択肢） | `EvoSettingsForm::languages()` | `[コード => 各ファイルの language_name]` |

@@ -43,6 +43,10 @@
 - 2026-12-14 / planner: 改名は `git mv` で行い、中身の直しは別のコミットに分けない（同じコミットで `language_name` と先頭のコメントの名前を直す）。git の改名の検出（類似度 50% 以上）で履歴を追える。
 - 2026-12-14 / planner: `install/index.php` の mbstring の確認の `<html lang="ja">` は、日本語と英語を並べた固定の文で、言語ファイルを読む前に出す。言語の名前の問題ではないので変えない。
 - 2026-12-14 / planner: 同梱の要素の `version` は上げない。変えるファイルはどれも manifest.json の `file`（`snippet.php`・`module.php`・`plugin.php` の 1〜2 行の入口）ではなく、manifest.json は `properties` の説明だけを変える（`assets/docs/migrations.md` の「同梱の要素の manifest.json」）。`element-version-lint.php` で確かめる。
+- 2026-12-14 夜 / 本人（「本人に確かめること」1）: アップデートの途中の 2 画面（公開側の「アップデート中」503 と、管理画面のアップデート待ちの画面）だけ、旧い名前（`japanese-utf8`・`japanese-euc` → `ja`、`english` → `en`）を読み替えて日本語のまま出す。読み替えは `manager/includes/update_guard.php` の `evo_update_pending_lexicon()` に置き、この 2 画面の中だけ（互換を重ねない方針。広げない）。マイグレーションのあとは使われない。上の「古い名前は残さない」の、この 2 画面だけの例外。
+- 2026-12-14 夜 / 本人（「本人に確かめること」2）: 文書・チャンクに書いた `&language=`japanese-utf8`` やプロパティの値は書き換えない。ファイルが無いとき英語で出し、システムログに警告を残す。書き換え方は `deprecations.md` の「言語の名前」。
+- 2026-12-14 夜 / 本人（「本人に確かめること」3）: `fe_editor_lang` は値を `ja`・`en` に移すだけ。廃止は別の Issue で決める（メインが起票する）。
+- 2026-12-14 / worker: eForm の `&language` を書いたかどうかの判定は、`eform.inc.php` が `$language` を書いたときだけ `$params['language']` に渡す形にした（今までは書かなくても管理画面の言語を `$params['language']` に入れていたので、`eForm()` の中で書いたかが分からない）。値が空文字でも、書いたものとして扱う（ファイルが無ければ英語と警告）。
 
 ## Outcomes & Retrospective
 
