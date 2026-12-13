@@ -4911,7 +4911,8 @@ class DocumentParser
 
         $replace = [];
         $links = [];
-        $useAbs = $this->config('link_tag_url') === 'abs';
+        // 存在しない URL の 404 の応答は、相対パスだと本文のリンクが次の存在しない URL になるため、設定にかかわらずルート相対にする
+        $useAbs = $this->config('link_tag_url') === 'abs' || $this->isNotFoundResponse();
         foreach ($matches[1] as $i => $key) {
             $key_org = $key;
             $key = $this->evalSnippets(
