@@ -1326,10 +1326,12 @@ class DocumentParser
         $userid = db()->getValue($rs);
         // トークンに一致するユーザーがいなければ、セッションに触れる前に終える
         if (!$userid) {
+            $this->recordLoginAttempt('invalid_token', 0, '');
             return false;
         }
         $user = $this->getUserINfo($userid);
         if (!$user) {
+            $this->recordLoginAttempt('invalid_token', 0, '');
             return false;
         }
 
@@ -1387,9 +1389,21 @@ class DocumentParser
             ]
         );
 
+        $this->recordLoginAttempt('auth_token', (int) $userid, (string) $user['username']);
+
         if ($this->hasPermission('remove_locks')) {
             $this->manager->remove_locks();
         }
+    }
+
+    /**
+     * token_auth() のログインの試みをログイン履歴に残す（トークンが無い要求では、記録のクラスを読まない）。
+     * 設定を読む前に動くので、古い行の削除（EvoLoginLog::prune()）はここでは呼ばない
+     */
+    private function recordLoginAttempt($reason, $internalKey, $username)
+    {
+        require_once MODX_CORE_PATH . 'login_log.class.inc.php';
+        EvoLoginLog::record($reason, $internalKey, $username);
     }
 
     /**

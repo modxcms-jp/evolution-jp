@@ -58,7 +58,8 @@ if (!checkAllowedIp() || !checkAllowedDays()) {
 evo()->loadExtension('ManagerAPI');
 
 // invoke OnManagerAuthentication event
-if (!OnManagerAuthentication()) {
+$authenticated = OnManagerAuthentication();
+if (!$authenticated) {
     // パスワード再設定のリンクの要求で認証に失敗した場合は、パスワード違いではなくリンクが無効だと伝える。
     // 期限切れのリンクを開いただけでブロックが延びないよう、失敗回数は増やさない。
     // パスワードを送る要求は普通のログインとして、パスワードを確かめて失敗回数に数える
@@ -69,6 +70,7 @@ if (!OnManagerAuthentication()) {
     if (!validPassword(input('password'), user('password'))) {
         jsAlert(alert()->errors[901]);
         failedLogin();
+        recordLoginAttempt('wrong_password');
         return;
     }
 }
@@ -85,5 +87,9 @@ if (($isBlocked || $legacyLock) && isStillBlockedInDb()) {
 }
 
 managerLogin();
+// 成功の理由は、どう入ったか（プラグインが認めたか、再設定のリンクか、パスワードを照合したか）
+recordLoginAttempt(
+    !$authenticated ? 'password' : (isPasswordResetLinkRequest() ? 'reset_link' : 'plugin')
+);
 OnManagerLogin();
 redirectAfterLogin();
