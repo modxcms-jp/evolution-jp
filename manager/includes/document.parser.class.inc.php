@@ -628,7 +628,7 @@ class DocumentParser
             return '';
         }
 
-        $qs = $_GET;
+        $qs = $this->removeTrackingParameters($_GET);
         if (isset($qs['id'])) {
             unset($qs['id']);
         }
