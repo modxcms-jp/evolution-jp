@@ -51,7 +51,7 @@
 
 ## HTML と装飾
 
-- 言語ファイルに `style` 属性を書かない。色や太さはテーマに従わせる
+- 言語ファイルに `style` 属性を書かない。色や太さはテーマに従わせる（CI の `.github/scripts/lang-key-lint.php` が検出する）
   - 管理画面の強調: `fail`（エラー色）・`warning`・`success`（`manager/media/style/common/theme-base.css`）
   - インストーラーの強調: `span.ok`・`span.notok`（`install/style.css`）
 - タブの中の説明に、タブ名を繰り返す見出しを入れない
@@ -71,7 +71,6 @@
 
 - 変更の前後で、キーごとにプレースホルダー（`%s`・`%d`・`[+x+]`・`[(x)]`・`[*x*]`）、HTML タグ、`\n` の数を比べる。違いが出たら、意図した変更かを確かめる
 - 文言そのものを判定に使っているコードやスクリプトを grep し、合わせて直す（例: `.claude/skills/adaptive-validation-runner/scripts/setup-site.js` は、インストール完了の文言で成否を判定する）
-- 同じキーを二度定義しない（PHP の配列では後の定義だけが効き、前の定義は黙って無視される）
+- 同じキーを二度定義しない（PHP の配列では後の定義だけが効き、前の定義は黙って無視される）（CI の `.github/scripts/lang-key-lint.php` が検出する）
 - 新しいキーは日本語と英語の言語ファイルの両方に追加する（国名のファイルを除き、片方にしかないキーは CI の `.github/scripts/lang-key-lint.php` が検出する）
-- 値に `style=` を書かない・同じキーを 2 回定義しない（どちらも同じ lint が検出する）
 - `php -l` を検証用のイメージの PHP で通し、表示は Docker の検証環境で確かめる（`adaptive-validation-runner` スキル）

@@ -20,8 +20,8 @@
 $root = dirname(__DIR__, 2);
 $dirs = ['install/langs', 'manager/includes/lang'];
 
-/** 言語ファイルのキーを返す。$_lang に書き込む形（install）と、配列を返す形（manager）の両方を読める */
-function langKeys($path)
+/** 言語ファイルの値（キー => 値）を返す。$_lang に書き込む形（install）と、配列を返す形（manager）の両方を読める */
+function langValues($path)
 {
     if (!is_file($path)) {
         fwrite(STDERR, "言語ファイルがありません: {$path}\n");
@@ -34,7 +34,7 @@ function langKeys($path)
         fwrite(STDERR, "言語ファイルからキーを読めません: {$path}\n");
         exit(2);
     }
-    return array_keys($values);
+    return $values;
 }
 
 /** ソースのトークンから、キーの定義を出てきた順に返す（クォートの種類は区別しない） */
@@ -76,12 +76,14 @@ function definedKeys($path)
         if (!$inReturn) {
             continue;
         }
-        $s = $text($i);
-        if ($s === '[' || $s === '(') {
-            $depth++;
-        } elseif ($s === ']' || $s === ')') {
-            $depth--;
-        } elseif ($depth === 1 && is_array($t) && $t[0] === T_CONSTANT_ENCAPSED_STRING
+        if (!is_array($t)) {
+            if ($t === '[' || $t === '(') {
+                $depth++;
+            } elseif ($t === ']' || $t === ')') {
+                $depth--;
+            }
+        } elseif ($depth === 1 && $t[0] === T_CONSTANT_ENCAPSED_STRING
+            && $text($i - 1) !== '.' && $text($i + 1) !== '.'
             && isset($tokens[$i + 1]) && is_array($tokens[$i + 1]) && $tokens[$i + 1][0] === T_DOUBLE_ARROW) {
             $keys[] = $unquote($t[1]);
         }
@@ -90,18 +92,20 @@ function definedKeys($path)
 }
 
 /** 言語ファイルの検査（style= と二重定義）。違反の行を返す */
-function lintLangFile($path, $label)
+function lintLangFile($path, $label, $values)
 {
     $out = [];
-    $_lang = [];
-    $result = include $path;
-    $values = is_array($result) ? $result : $_lang;
     foreach ($values as $key => $value) {
-        if (is_string($value) && stripos($value, 'style=') !== false) {
+        if (is_string($value) && preg_match('/\bstyle\s*=/i', $value)) {
             $out[] = "{$label}  style-attr  {$key}";
         }
     }
-    foreach (array_count_values(definedKeys($path)) as $key => $count) {
+    $defined = definedKeys($path);
+    if (count(array_unique($defined)) !== count($values)) {
+        fwrite(STDERR, "キーを数えきれません（ソースから数えた種類 " . count(array_unique($defined)) . " と読み込んだ " . count($values) . " が合いません）: {$path}\n");
+        exit(2);
+    }
+    foreach (array_count_values($defined) as $key => $count) {
         if ($count > 1) {
             $out[] = "{$label}  key-duplicate  {$key} ({$count} 回)";
         }
@@ -113,15 +117,19 @@ $violations = [];
 $fileCount = 0;
 $keyCount = 0;
 foreach ($dirs as $dir) {
-    $japanese = langKeys("{$root}/{$dir}/japanese-utf8.inc.php");
-    $english = langKeys("{$root}/{$dir}/english.inc.php");
-    $fileCount += 2;
+    $files = [];
     foreach (['japanese-utf8.inc.php', 'english.inc.php'] as $name) {
-        foreach (lintLangFile("{$root}/{$dir}/{$name}", "{$dir}/{$name}") as $v) {
+        $path = "{$root}/{$dir}/{$name}";
+        $values = langValues($path);
+        $files[$name] = array_keys($values);
+        $fileCount++;
+        $keyCount += count($values);
+        foreach (lintLangFile($path, "{$dir}/{$name}", $values) as $v) {
             $violations[] = $v;
         }
     }
-    $keyCount += count($japanese) + count($english);
+    $japanese = $files['japanese-utf8.inc.php'];
+    $english = $files['english.inc.php'];
     foreach (array_diff($japanese, $english) as $key) {
         $violations[] = "{$dir}/english.inc.php  key-missing  {$key}";
     }
