@@ -16,6 +16,8 @@
 //   confirmOverwrite(names, host)  サーバーが同じ名前があると返したとき、保存する名前(names)を並べて上書きしてよいか確かめる。
 //                                  true なら、そのファイルだけを上書きで送り直す
 //
+// 選択: state.selection を書き換えるのは js/selection.js の操作(pick・replace・clear)だけ。ここでは書き換えない(読むだけ)。
+//
 // 一覧のキー操作: 一覧で受けるキー(Ctrl+C・X・V、F2、Enter)は、KEY_BINDINGS の表だけに書く。keydown を受けるのは onListKeydown の 1 つだけ。
 //
 // 外の JS 向けのイベント(#evoFileBrowser から bubbles: true の CustomEvent で出す。detail.scope は入口の名前 picker / manage):
@@ -28,6 +30,7 @@ import { apiUrl, failureMessage, fetchJson, postForm } from './js/api.js';
 import { bindMoveDropTarget } from './js/dnd.js';
 import { createTree } from './js/tree.js';
 import { createGrid } from './js/grid.js';
+import { createSelection } from './js/selection.js';
 import { createUpload } from './js/upload.js';
 import { createMoveDialog, createPreview } from './js/dialogs.js';
 import { createContextMenu } from './js/contextmenu.js';
@@ -307,11 +310,18 @@ function init(root, entry, behaviors) {
     }
 
     var itemActionKinds = behaviors.itemActions || [];
+    // 選択の操作。書き換えたあとの描き直し(ハイライト・選択の帯)は grid に任せる(grid は後で作るが、呼ぶのはイベントのときだけ)
+    var selection = createSelection({
+        state: state,
+        getOrder: function () { return grid.fileNames(); },
+        onChange: function () { grid.updateSelectionDom(); }
+    });
     var grid = createGrid({
         gridEl: gridEl,
         dropzoneEl: dropzoneEl,
         selectionCountEl: root.querySelector('[data-role="selection-count"]'),
         state: state,
+        selection: selection,
         config: config,
         onNavigate: navigateTo,
         onSort: function (key) {
@@ -552,8 +562,7 @@ function init(root, entry, behaviors) {
         state.rawFiles = [];
         grid.renderLoading();
         renderPath();
-        state.selection.clear();
-        grid.updateSelectionBar();
+        selection.clear();
 
         fetchJson(apiUrl(config, { action: 'list', folder: state.folder }), {
             headers: { 'X-Requested-With': 'XMLHttpRequest' }
@@ -566,15 +575,15 @@ function init(root, entry, behaviors) {
                 state.rawFiles = data.files;
                 state.writable = data.writable !== false;
                 applyWritable();
-                // ツリーのファイルクリック等からの遷移時、対象ファイルを選択状態にする
+                // ツリーのファイルクリック等からの遷移時、対象ファイルを選択状態にする(一覧を描いてから選ぶと、選んだ知らせが一覧を描いたあとに出る)
                 var selected = !!(selectName && findFile(selectName));
-                if (selected) {
-                    state.selection.add(selectName);
-                }
                 grid.renderList();
-                grid.updateSelectionBar();
                 if (selected) {
+                    selection.replace([selectName]);
                     scrollToSelected(hasShownList && !instant);
+                } else {
+                    // 選ぶファイルが無くても、書き込めるかが変わった帯のボタンをここで直す
+                    grid.updateSelectionBar();
                 }
                 hasShownList = true;
                 emit('evofb:navigate', { folder: state.folder });
@@ -677,8 +686,7 @@ function init(root, entry, behaviors) {
     // --- 一括操作 ---
 
     root.querySelector('[data-action="clear-selection"]').addEventListener('click', function () {
-        state.selection.clear();
-        grid.updateSelectionDom();
+        selection.clear();
         // 押したボタン自身が無効になってフォーカスが body に落ちるので、一覧へ戻す(Ctrl+C などのキー操作を続けられるように)
         dropzoneEl.focus({ preventScroll: true });
     });
@@ -968,9 +976,7 @@ function init(root, entry, behaviors) {
         }
         // 選択に入っていないファイルは、エクスプローラと同じく選択をそのファイルだけにする
         if (!state.selection.has(name)) {
-            state.selection.clear();
-            state.selection.add(name);
-            grid.updateSelectionDom();
+            selection.replace([name]);
         }
         var file = findFile(name);
         var items = state.selection.size === 1 && file ? behaviors.contextMenuItems(file, host).slice() : [];

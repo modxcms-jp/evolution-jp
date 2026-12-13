@@ -13,6 +13,7 @@ import { createMarquee } from './marquee.js';
  * @param {HTMLElement} ctx.dropzoneEl - 矩形選択を受け付ける領域(gridElの親)
  * @param {HTMLElement} ctx.selectionCountEl
  * @param {object} ctx.state
+ * @param {{pick: Function, replace: Function}} ctx.selection - 選択の操作(js/selection.js)。選択を書き換えるのは、そこだけ
  * @param {object} ctx.config
  * @param {(path: string) => void} ctx.onNavigate - フォルダへ移動(joinPath済みのpathを渡す)
  * @param {Array<{kind: string, label: string, icon: string}>} ctx.itemActions - ファイルの行に並べる操作(入口ごとの内訳は filebrowser.js が決める。ここでは入口を判定しない)
@@ -28,9 +29,6 @@ import { createMarquee } from './marquee.js';
 export function createGrid(ctx) {
     var gridEl = ctx.gridEl;
     var state = ctx.state;
-
-    // Shift+クリック範囲選択の起点(直前にクリックしたファイル名)
-    var lastClickedFile = null;
 
     function itemActionsHtml(isFolder) {
         var extra = isFolder ? '' : ctx.itemActions.map(function (a) {
@@ -147,24 +145,12 @@ export function createGrid(ctx) {
             '</div>';
     }
 
-    function selectRange(fromName, toName) {
-        var visible = Array.prototype.map.call(
+    // 一覧に描かれているファイルの名前を、並びの順に返す(範囲選択が使う)
+    function fileNames() {
+        return Array.prototype.map.call(
             gridEl.querySelectorAll('.evo-fb-item-file'),
             function (el) { return el.getAttribute('data-name'); }
         );
-        var from = visible.indexOf(fromName);
-        var to = visible.indexOf(toName);
-        if (from === -1 || to === -1) {
-            state.selection.clear();
-            state.selection.add(toName);
-            return;
-        }
-        var start = Math.min(from, to);
-        var end = Math.max(from, to);
-        state.selection.clear();
-        for (var i = start; i <= end; i++) {
-            state.selection.add(visible[i]);
-        }
     }
 
     // --- インライン名前変更(エクスプローラの「選択済みをもう一度クリック」相当) ---
@@ -308,20 +294,7 @@ export function createGrid(ctx) {
                 // サムネイルのクリックでは名前の変更を始めない(始めるのは名前のクリックだけ)。ダブルクリックはファイルを開く
                 // (ピッカーなら選択の確定)。サムネイルのボタンは Tab の止まりに入れず(tabindex="-1")、名前のボタンだけに止まる
                 function selectByClick(e) {
-                    if (e.shiftKey && lastClickedFile) {
-                        selectRange(lastClickedFile, name);
-                    } else if (e.ctrlKey || e.metaKey) {
-                        if (state.selection.has(name)) {
-                            state.selection.delete(name);
-                        } else {
-                            state.selection.add(name);
-                        }
-                    } else {
-                        state.selection.clear();
-                        state.selection.add(name);
-                    }
-                    lastClickedFile = name;
-                    updateSelectionDom();
+                    ctx.selection.pick(name, { range: e.shiftKey, toggle: e.ctrlKey || e.metaKey });
                 }
 
                 thumbBtn.addEventListener('click', function (e) {
@@ -435,13 +408,13 @@ export function createGrid(ctx) {
         isAdditiveKey: function (e) { return e.ctrlKey || e.metaKey; },
         getSelected: function () { return Array.from(state.selection); },
         onChange: function (names) {
-            state.selection = new Set(names);
-            updateSelectionDom();
+            ctx.selection.replace(names);
         }
     });
 
     return {
         renderList: renderList,
+        fileNames: fileNames,
         startRename: startRename,
         renderLoading: renderLoading,
         renderError: renderError,
