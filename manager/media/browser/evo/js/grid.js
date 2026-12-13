@@ -249,6 +249,128 @@ export function createGrid(ctx) {
         return true;
     }
 
+    // --- キーボードで項目を移る・ファイルを選ぶ(受けるキーの表は filebrowser.js の KEY_BINDINGS) ---
+
+    var ARROW_KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
+
+    function listItems() {
+        return Array.prototype.slice.call(gridEl.querySelectorAll('.evo-fb-item'));
+    }
+
+    // 一覧の項目の中(名前・サムネイル・フォルダのボタン・行の操作のアイコン)にある要素なら、その項目
+    function itemOf(target) {
+        var item = target.closest && target.closest('.evo-fb-item');
+        return item && gridEl.contains(item) ? item : null;
+    }
+
+    // 移った先でフォーカスするボタン
+    function focusButtonOf(item) {
+        return item.getAttribute('data-kind') === 'folder'
+            ? item.querySelector('.evo-fb-item-main')
+            : item.querySelector('[data-role="name"]');
+    }
+
+    // 矢印で項目を移れるか。リスト表示は上下だけ、アイコン表示は上下左右。
+    // フォーカスが一覧そのものか、項目の中にあるときだけ(見出しの行・ツリー・ツールバー・選択の帯では受けない)
+    function canMoveFocus(target, key) {
+        if (ARROW_KEYS.indexOf(key) === -1 || !gridEl.querySelector('.evo-fb-item')) {
+            return false;
+        }
+        if (target === ctx.dropzoneEl) {
+            return true;
+        }
+        if (!itemOf(target)) {
+            return false;
+        }
+        return state.view === 'grid' || key === 'ArrowUp' || key === 'ArrowDown';
+    }
+
+    // 移り先の項目の番号。端では動かない(折り返さない)
+    function nextIndex(items, index, key) {
+        var last = items.length - 1;
+        if (key === 'ArrowLeft') {
+            return Math.max(index - 1, 0);
+        }
+        if (key === 'ArrowRight') {
+            return Math.min(index + 1, last);
+        }
+        if (state.view === 'list') {
+            return key === 'ArrowUp' ? Math.max(index - 1, 0) : Math.min(index + 1, last);
+        }
+        // アイコン表示の列の数は、先頭の項目と同じ高さに並んでいる項目の数
+        var cols = items.filter(function (el) { return el.offsetTop === items[0].offsetTop; }).length;
+        if (key === 'ArrowUp') {
+            return index - cols >= 0 ? index - cols : index;
+        }
+        if (index + cols <= last) {
+            return index + cols;
+        }
+        // 下の行が途中までしかなく真下に項目が無いときは最後の項目へ。下の行が無ければ動かない
+        return Math.floor(index / cols) < Math.floor(last / cols) ? last : index;
+    }
+
+    // 一覧の入れ物の中だけをスクロールして、項目を見せる(scrollIntoView はモーダルの外の画面まで動かすことがあるので使わない)。
+    // リスト表示は、上に貼り付く見出しの行に隠れないようにする
+    function revealItem(item) {
+        var box = ctx.dropzoneEl.getBoundingClientRect();
+        var rect = item.getBoundingClientRect();
+        var head = gridEl.querySelector('.evo-fb-list-head');
+        var topEdge = head ? Math.max(box.top, head.getBoundingClientRect().bottom) : box.top;
+        if (item.offsetTop === gridEl.querySelector('.evo-fb-item').offsetTop) {
+            // 先頭の行へ移ったときは、一番上まで戻す(見出しの行や上の余白まで見せる)
+            ctx.dropzoneEl.scrollTop = 0;
+        } else if (rect.top < topEdge) {
+            ctx.dropzoneEl.scrollTop -= topEdge - rect.top;
+        } else if (rect.bottom > box.bottom) {
+            ctx.dropzoneEl.scrollTop += rect.bottom - box.bottom;
+        }
+    }
+
+    // 矢印で項目を移る。mode が 'select'(矢印だけ。エクスプローラと同じ)なら、移った先のファイルだけを選ぶ(ほかの選択は外れ、範囲の起点もそこへ移る。
+    // フォルダは選択に入らないので、フォルダへ移ると選択を空にする)。'range'(Shift+矢印)なら、範囲の起点から移った先までを選ぶ(起点は動かさない)。
+    // 'focus'(Ctrl+矢印)なら、選択を変えずにフォーカスだけ移す。端では動かない。
+    // 一覧そのものにフォーカスがあるときは、選んでいる最初の項目へ、選んでいなければ先頭の項目へ
+    function moveFocus(target, key, mode) {
+        // 名前の変更の待ちが残っていると、移った後に前の項目で名前の変更が始まってフォーカスを取られる
+        cancelPendingRename();
+        var items = listItems();
+        var dest;
+        if (target === ctx.dropzoneEl) {
+            dest = gridEl.querySelector('.evo-fb-item.is-checked') || items[0];
+        } else {
+            var index = items.indexOf(itemOf(target));
+            dest = items[nextIndex(items, index, key)];
+        }
+        var isFile = dest.getAttribute('data-kind') === 'file';
+        if (mode === 'select') {
+            if (isFile) {
+                ctx.selection.pick(dest.getAttribute('data-name'), {});
+            } else {
+                ctx.selection.replace([]);
+            }
+        } else if (mode === 'range' && isFile) {
+            // 範囲の起点から移った先までを選ぶ(Shift+クリックと同じ。起点は動かさない)
+            ctx.selection.pick(dest.getAttribute('data-name'), { range: true, keepAnchor: true });
+        }
+        if (itemOf(target) !== dest) {
+            focusButtonOf(dest).focus({ preventScroll: true });
+        }
+        revealItem(dest);
+    }
+
+    // target がファイルの名前かサムネイルのボタンなら、そのファイルの名前。違えば null
+    function fileNameAt(target) {
+        var btn = target.closest && target.closest('[data-role="name"], [data-role="thumb"]');
+        var item = btn && itemOf(btn);
+        return item && item.getAttribute('data-kind') === 'file' ? item.getAttribute('data-name') : null;
+    }
+
+    // スペースで、フォーカスのあるファイルを選択に足す・外す(Ctrl+クリックと同じ。ほかの選択はそのまま)
+    function toggleAt(target) {
+        cancelPendingRename();
+        ctx.selection.pick(fileNameAt(target), { toggle: true });
+    }
+
     function updateSelectionBar() {
         var count = state.selection.size;
         ctx.selectionCountEl.textContent = t('fb_selected_count', count);
@@ -415,6 +537,10 @@ export function createGrid(ctx) {
     return {
         renderList: renderList,
         fileNames: fileNames,
+        canMoveFocus: canMoveFocus,
+        moveFocus: moveFocus,
+        fileNameAt: fileNameAt,
+        toggleAt: toggleAt,
         startRename: startRename,
         renderLoading: renderLoading,
         renderError: renderError,

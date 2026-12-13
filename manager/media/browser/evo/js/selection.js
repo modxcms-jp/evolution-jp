@@ -33,6 +33,7 @@ export function createSelection(ctx) {
 
     // 利用者がファイルを 1 つ指して選ぶ操作。range が真で起点があれば、起点から name までを選ぶ。
     // そうでなく toggle が真なら name を足す・外す。どちらでもなければ name だけにする。最後に起点を name にする
+    // (keepAnchor が真なら起点を動かさない。Shift+矢印で範囲を伸ばし縮めするとき)
     function pick(name, options) {
         var range = !!(options && options.range);
         var toggle = !!(options && options.toggle);
@@ -48,7 +49,9 @@ export function createSelection(ctx) {
             state.selection.clear();
             state.selection.add(name);
         }
-        anchor = name;
+        if (!(options && options.keepAnchor)) {
+            anchor = name;
+        }
         ctx.onChange();
     }
 

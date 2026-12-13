@@ -18,7 +18,7 @@
 //
 // 選択: state.selection を書き換えるのは js/selection.js の操作(pick・replace・clear)だけ。ここでは書き換えない(読むだけ)。
 //
-// 一覧のキー操作: 一覧で受けるキー(Ctrl+C・X・V、F2、Enter)は、KEY_BINDINGS の表だけに書く。keydown を受けるのは onListKeydown の 1 つだけ。
+// 一覧のキー操作: 一覧で受けるキー(Ctrl+C・X・V、F2、Enter、矢印、スペース)は、KEY_BINDINGS の表だけに書く。keydown を受けるのは onListKeydown の 1 つだけ。
 //
 // 外の JS 向けのイベント(#evoFileBrowser から bubbles: true の CustomEvent で出す。detail.scope は入口の名前 picker / manage):
 //   evofb:navigate          一覧を読み終えたとき。detail は { scope, folder }(folder はルートからの相対パス)
@@ -728,7 +728,7 @@ function init(root, entry, behaviors) {
     // --- 一覧のキー操作 ---
     // 一覧で受けるキーは、この表 KEY_BINDINGS だけに書く(keydown を受けるのは onListKeydown の 1 つだけ)。
     // 行は { key, mods, when, run }。key は e.key(1 文字のキーは小文字で比べる。スペースは ' ')。
-    // mods は 'ctrl'(Ctrl か Cmd を押し、Alt と Shift を押していない)か 'none'(Ctrl・Cmd・Alt・Shift のどれも押していない)。
+    // mods は 'ctrl'(Ctrl か Cmd を押し、Alt と Shift を押していない)・'shift'(Shift だけを押している)・'none'(Ctrl・Cmd・Alt・Shift のどれも押していない)。
     // when(e) が真のときだけ preventDefault() して run(e) を呼ぶ。偽なら何もしない(ブラウザの既定の動きのまま)。
     // 共通の条件(行ごとには書かない): すでに preventDefault された・変換中・入力欄の中・開いているダイアログがある・右クリックメニューが開いているときは受けない。
     // ダイアログ(js/overlay.js の Esc)・右クリックメニュー(js/contextmenu.js)・名前の変更の入力欄(js/grid.js)・テキストと画像の編集は、
@@ -786,8 +786,25 @@ function init(root, entry, behaviors) {
             key: 'Enter', mods: 'none',
             when: function (e) { return enterOpensSelection(e) !== null; },
             run: function (e) { behaviors.openFile(enterOpensSelection(e), host); }
+        },
+        // スペース: ファイルの名前・サムネイルのボタンにフォーカスがあるときだけ、そのファイルを選択に足す・外す。
+        // フォルダのボタン・行の操作のアイコン・一覧そのものでは受けず、ブラウザの既定の動き(押す・入れ物のスクロール)のまま
+        {
+            key: ' ', mods: 'none',
+            when: function (e) { return grid.fileNameAt(e.target) !== null; },
+            run: function (e) { grid.toggleAt(e.target); }
         }
-    ];
+    ].concat(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].reduce(function (rows, arrow) {
+        // 矢印: 移った先のファイルだけを選ぶ(エクスプローラと同じ)。Shift+矢印: 範囲の起点から移った先までを選ぶ。Ctrl+矢印: 選択を変えずにフォーカスだけ移す。受ける場所と移り先は grid.js
+        [['none', 'select'], ['ctrl', 'focus'], ['shift', 'range']].forEach(function (row) {
+            rows.push({
+                key: arrow, mods: row[0],
+                when: function (e) { return grid.canMoveFocus(e.target, arrow); },
+                run: function (e) { grid.moveFocus(e.target, arrow, row[1]); }
+            });
+        });
+        return rows;
+    }, []));
 
     function keyMatches(e, binding) {
         if (typeof e.key !== 'string' || (e.key.length === 1 ? e.key.toLowerCase() : e.key) !== binding.key) {
@@ -796,10 +813,17 @@ function init(root, entry, behaviors) {
         if (binding.mods === 'ctrl') {
             return (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey;
         }
+        if (binding.mods === 'shift') {
+            return e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey;
+        }
         return !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey;
     }
 
+    // 表が受けて止めたキー。Firefox は keydown を止めても、ボタンでのスペースの keyup でクリックが起きるので、同じキーの keyup も止める
+    var handledKey = null;
+
     function onListKeydown(e) {
+        handledKey = null;
         if (e.defaultPrevented || e.isComposing) {
             return;
         }
@@ -814,10 +838,19 @@ function init(root, entry, behaviors) {
             return;
         }
         e.preventDefault();
+        handledKey = e.key;
         binding.run(e);
     }
 
+    function onListKeyup(e) {
+        if (handledKey !== null && e.key === handledKey) {
+            e.preventDefault();
+            handledKey = null;
+        }
+    }
+
     root.addEventListener('keydown', onListKeydown);
+    root.addEventListener('keyup', onListKeyup);
 
     // --- 選択に対する操作の表 ---
     // 右クリックメニューと下の選択の帯は、どちらもこの表から作る(並び・文言・出す条件・実行がここだけにある)。
