@@ -2,13 +2,16 @@
 /**
  * ドキュメントから存在しないファイルへの参照を検出する（Issue #2194）。
  *
- * 対象: assets/docs/・.claude/skills/ 以下の *.md、AGENTS.md、.agent/ 直下の *.md。
+ * 対象: assets/docs/・.claude/skills/・.codex/skills/・.agent/ 以下の *.md と AGENTS.md。
  * .agent/plans/・.agent/runs/ は過去の記録なので見ない。
- * 見る参照: バッククォートで囲んだパスと、Markdown の相対リンク。
- * パスとして読む条件: スラッシュを含み、ファイル名の部分に拡張子がある。
- * 読まないもの: URL、<...>・{...}・*・$ を含むもの、~ や .. を含むもの、拡張子が既知でないもの（ブランチ名など）、
- * 除外の一覧（$allow・$skipDirs。理由つき）にあるもの。
- * 解決先: リポジトリのルート・書かれたファイルのフォルダー・スキルのフォルダー・manager/media/style/（テーマの common/ など）からの相対。
+ * バッククォートで囲んだパス:
+ *   パスとして読む条件は、スラッシュを含み、ファイル名が既知の拡張子で終わる（または . で始まる）こと。
+ *   読まないもの: URL、<...>・{...}・*・$ を含むもの、~ や .. を含むもの、ブランチ名のように拡張子が既知でないもの。
+ *   解決先: リポジトリのルート・書かれたファイルのフォルダー・スキルのフォルダー・manager/media/style/（テーマの common/ など）からの相対。
+ * Markdown のリンク（](...)）:
+ *   URL と # だけのものを除く全部を見る。書かれたファイルのフォルダーから .. を解いて探し、リポジトリの外に出たら違反。
+ * 存在しなくてよい参照は $allow に「書かれたファイル => [参照 => 理由]」で持つ。
+ * 使われなくなった項目と、すでに実在するパスの項目は違反として出す。
  *
  * 実行: php .github/scripts/doc-ref-lint.php
  * 違反がなければ "0 violations" と出して終了コード 0、あれば 1 で終わる（走査対象が 0 件のときは 2）。
@@ -18,70 +21,115 @@
 $root = $argv[1] ?? dirname(__DIR__, 2);
 
 /**
- * 存在しなくてよい参照。key は参照の文字列、値はその理由。
- * 予定のパス、実行や設定で作られるパス、書き方の例、過去のバージョンにだけあるパスを、理由つきでここに持つ。
+ * 存在しなくてよい参照。書かれたファイル => [参照 => 理由]。
+ * 予定のパス、実行や設定で作られるパス、書き方の例、過去のバージョンにだけあるパス、消したファイルを、理由つきで持つ。
  * 本体にあるはずのファイルの参照切れは、ここに足さずに docs を直す。
  */
 $allow = [
-    // 予定のファイル
-    'manager/media/style/common/tooltip.css' => '予定。EvoTooltip の CSS を移す先',
-    // 実行・設定・インストールで作られるファイル
-    'temp/cache/plugin.siteCache.idx.php' => 'キャッシュの書き出し先（実行時に作る）',
-    'temp/cache/basicConfig.php' => 'キャッシュの書き出し先（実行時に作る）',
-    'manager/includes/config.inc.php' => 'インストールが作る設定ファイル（リポジトリには無い）',
-    'install/install-config.php' => '検証のとき一時的に置くファイル',
-    // Claude Code が探す場所の説明
-    '.claude/CLAUDE.md' => 'Claude Code が読む場所の名前（このリポジトリには置かない）',
-    // 過去のバージョンにだけあるファイル・消したファイル
-    'install/setup.sql' => '1.0.0J〜1.0.6J にだけあったファイル',
-    'install/sql/both_createtables.sql' => '1.0.7J〜1.0.16J にだけあったファイル',
-    'configs/default.config.php' => 'Ditto・Wayfinder の消した設定ファイル（サイトの側にあった）',
-    'configs/breadcrumb.class.inc.php' => 'Wayfinder の消したファイル',
-    'configs/bootstrap-navbar.config.php' => 'Wayfinder の消した設定ファイル',
-    // 書き方の例
-    '.agent/plans/YYYY-MM-DD-task-name.md' => '名前の付け方の例',
-    'doc-maintainer/SKILL.md' => 'パス表記ゆれの例',
-    'assets/js/jquery.min.js' => '利用者が自分で置くファイルの例',
-    'assets/images/photo.jpg' => '@DIRECTORY の値の例',
-    'assets/imagesphoto.jpg' => '@DIRECTORY の値の、直す前の例',
-    'configs/名前.config.php' => 'Wayfinder の設定ファイルの書き方の例',
-    '&config=assets/my/wf.php' => 'Wayfinder の &config の書き方の例',
-    'news/新サービス.html' => 'URL の例',
-    'news/%E6%96%B0%E3%82%B5….html' => 'URL の例',
-];
-
-/** 中を見ないディレクトリ。key は先頭が一致するパス、値はその理由 */
-$skipDirs = [
-    '.claude/skills/skill-creator/' => 'スキルの作り方の説明で、実在しないファイル名を例に使う',
+    '.agent/PLANS.md' => [
+        '.agent/plans/YYYY-MM-DD-task-name.md' => '名前の付け方の例',
+    ],
+    '.agent/agents/planner.md' => [
+        '.agent/plans/YYYY-MM-DD-task-name.md' => '名前の付け方の例',
+    ],
+    '.claude/skills/adaptive-validation-runner/references/environment.md' => [
+        'install/install-config.php' => '検証のとき一時的に置くファイル',
+        'manager/includes/config.inc.php' => 'インストールが作る設定ファイル（リポジトリには無い）',
+    ],
+    '.claude/skills/adaptive-validation-runner/references/upgrade-fixtures.md' => [
+        'install/setup.sql' => '1.0.0J〜1.0.6J にだけあったファイル',
+        'install/sql/both_createtables.sql' => '1.0.7J〜1.0.16J にだけあったファイル',
+    ],
+    '.claude/skills/doc-maintainer/SKILL.md' => [
+        'doc-maintainer/SKILL.md' => 'パス表記ゆれの例',
+    ],
+    '.claude/skills/exec-plan-runner/SKILL.md' => [
+        'manager/includes/config.inc.php' => 'インストールが作る設定ファイル（リポジトリには無い）',
+    ],
+    '.claude/skills/exec-plan/SKILL.md' => [
+        '.agent/plans/YYYY-MM-DD-task-name.md' => '名前の付け方の例',
+    ],
+    '.claude/skills/skill-creator/SKILL.md' => [
+        'references/affected-files.md' => 'スキルの作り方の例で、実在しないファイル名を使う',
+        'references/patterns.md' => 'スキルの作り方の例で、実在しないファイル名を使う',
+        'references/jquery-inventory.md' => 'スキルの作り方の例で、実在しないファイル名を使う',
+        'references/conversion-rules.md' => 'スキルの作り方の例で、実在しないファイル名を使う',
+        'references/parse-flow.md' => 'スキルの作り方の例で、実在しないファイル名を使う',
+    ],
+    '.claude/skills/skill-creator/references/skill-design-guide.md' => [
+        'scripts/migrate.py' => 'スキルの作り方の例で、実在しないファイル名を使う',
+        'scripts/inventory.py' => 'スキルの作り方の例で、実在しないファイル名を使う',
+        'references/affected-files.md' => 'スキルの作り方の例で、実在しないファイル名を使う',
+        'references/patterns.md' => 'スキルの作り方の例で、実在しないファイル名を使う',
+        'references/parse-flow.md' => 'スキルの作り方の例で、実在しないファイル名を使う',
+        'assets/plugin-template.php' => 'スキルの作り方の例で、実在しないファイル名を使う',
+        'assets/config-template.php' => 'スキルの作り方の例で、実在しないファイル名を使う',
+        'references/cache-internals.md' => 'スキルの作り方の例で、実在しないファイル名を使う',
+        'references/cache-events.md' => 'スキルの作り方の例で、実在しないファイル名を使う',
+    ],
+    'assets/docs/ai-runtime-governance.md' => [
+        '.claude/CLAUDE.md' => 'Claude Code が読む場所の名前（このリポジトリには置かない）',
+    ],
+    'assets/docs/cache-mechanism.md' => [
+        'temp/cache/plugin.siteCache.idx.php' => 'キャッシュの書き出し先（実行時に作る）',
+        'temp/cache/basicConfig.php' => 'キャッシュの書き出し先（実行時に作る）',
+    ],
+    'assets/docs/deprecations.md' => [
+        'assets/imagesphoto.jpg' => '@DIRECTORY の値の、直す前の例',
+        'assets/images/photo.jpg' => '@DIRECTORY の値の例',
+        'news/%E6%96%B0%E3%82%B5….html' => 'URL の例',
+        'news/新サービス.html' => 'URL の例',
+        'manager/includes/cli/commands/db-backup.php' => 'マイグレーション 20261203_120000_remove_cli_db_backup が消すファイル',
+        'temp/cache/plugin.siteCache.idx.php' => 'キャッシュの書き出し先（実行時に作る）',
+        'configs/default.config.php' => 'Ditto・Wayfinder の消した設定ファイル（サイトの側にあった）',
+        'configs/名前.config.php' => 'Wayfinder の設定ファイルの書き方の例',
+        '&config=assets/my/wf.php' => 'Wayfinder の &config の書き方の例',
+        'configs/breadcrumb.class.inc.php' => 'Wayfinder の消したファイル',
+        'configs/bootstrap-navbar.config.php' => 'Wayfinder の消した設定ファイル',
+    ],
+    'assets/docs/element-manifest.md' => [
+        'configs/default.config.php' => 'Ditto・Wayfinder の消した設定ファイル（サイトの側にあった）',
+        'temp/cache/plugin.siteCache.idx.php' => 'キャッシュの書き出し先（実行時に作る）',
+    ],
+    'assets/docs/jquery-migration.md' => [
+        'assets/js/jquery.min.js' => '利用者が自分で置くファイルの例',
+    ],
+    'assets/docs/manager-components.md' => [
+        'manager/media/style/common/tooltip.css' => '予定。EvoTooltip の CSS を移す先',
+    ],
+    'assets/docs/migrations.md' => [
+        'manager/includes/version_mismatch_guard.php' => '1.2 系の index.php が読むファイル（今の main には無い）',
+    ],
+    'assets/docs/site-url.md' => [
+        'temp/cache/basicConfig.php' => 'キャッシュの書き出し先（実行時に作る）',
+        'manager/includes/config.inc.php' => 'インストールが作る設定ファイル（リポジトリには無い）',
+    ],
+    'assets/docs/template-system.md' => [
+        'assets/images/photo.jpg' => '@DIRECTORY の値の例',
+    ],
 ];
 
 $files = [];
-foreach (['assets/docs', '.claude/skills'] as $dir) {
+foreach (['assets/docs', '.claude/skills', '.codex/skills', '.agent'] as $dir) {
     if (!is_dir("{$root}/{$dir}")) {
         fwrite(STDERR, "走査するディレクトリがありません: {$dir}\n");
         exit(2);
     }
     $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator("{$root}/{$dir}", FilesystemIterator::SKIP_DOTS));
     foreach ($it as $f) {
-        if ($f->isFile() && substr($f->getFilename(), -3) === '.md') {
-            $files[] = substr($f->getPathname(), strlen($root) + 1);
+        $rel = substr($f->getPathname(), strlen($root) + 1);
+        if (!$f->isFile() || substr($rel, -3) !== '.md') {
+            continue;
         }
+        if (strpos($rel, '.agent/plans/') === 0 || strpos($rel, '.agent/runs/') === 0) {
+            continue;
+        }
+        $files[] = $rel;
     }
 }
 if (is_file("{$root}/AGENTS.md")) {
     $files[] = 'AGENTS.md';
 }
-foreach (glob("{$root}/.agent/*.md") ?: [] as $f) {
-    $files[] = '.agent/' . basename($f);
-}
-$files = array_values(array_filter($files, function ($f) use ($skipDirs) {
-    foreach (array_keys($skipDirs) as $prefix) {
-        if (strpos($f, $prefix) === 0) {
-            return false;
-        }
-    }
-    return true;
-}));
 sort($files);
 
 if (!$files) {
@@ -89,7 +137,7 @@ if (!$files) {
     exit(2);
 }
 
-/** 参照の文字列が、存在を確かめるパスかどうか */
+/** バッククォートの中身が、存在を確かめるパスかどうか */
 function isPathLike($ref)
 {
     if ($ref === '' || preg_match('~^[a-z][a-z0-9+.-]*:~i', $ref) || $ref[0] === '#' || $ref[0] === '~') {
@@ -101,38 +149,75 @@ function isPathLike($ref)
     if (strpos(rtrim($ref, '/'), '/') === false) {
         return false;
     }
-    return (bool) preg_match('~(^|/)[^/]+\.(php|md|js|css|json|ya?ml|sql|sh|svg|png|gif|jpe?g|txt|html?|tpl|xml|py|txt|ini|htaccess|zip)$~i', $ref);
+    return (bool) preg_match('~(^|/)([^/]+\.(php|md|js|css|json|ya?ml|sql|sh|svg|png|gif|jpe?g|txt|html?|tpl|xml|py|ini|zip)|\.[A-Za-z0-9_-]+)$~i', $ref);
+}
+
+/** $dir（ルートからの相対）を起点に ref の . と .. を解く。ルートの外に出たら null */
+function resolveFrom($dir, $ref)
+{
+    $parts = $ref[0] === '/' ? [] : ($dir === '.' ? [] : explode('/', $dir));
+    foreach (explode('/', $ref) as $seg) {
+        if ($seg === '' || $seg === '.') {
+            continue;
+        }
+        if ($seg === '..') {
+            if (!$parts) {
+                return null;
+            }
+            array_pop($parts);
+            continue;
+        }
+        $parts[] = $seg;
+    }
+    return implode('/', $parts);
 }
 
 $violations = [];
 $refCount = 0;
+$used = [];
 foreach ($files as $file) {
     $lines = file("{$root}/{$file}", FILE_IGNORE_NEW_LINES);
     $dir = dirname($file);
     $bases = ['.', $dir, 'manager/media/style'];
-    if (preg_match('~^(\.claude/skills/[^/]+)/~', $file, $m)) {
+    if (preg_match('~^(\.(?:claude|codex)/skills/[^/]+)/~', $file, $m)) {
         $bases[] = $m[1];
     }
+    $fileAllow = $allow[$file] ?? [];
     foreach ($lines as $no => $line) {
+        $at = $file . ':' . ($no + 1);
         $refs = [];
         if (preg_match_all('/`([^`]+)`/', $line, $m)) {
             foreach ($m[1] as $r) {
-                $refs[] = $r;
+                $r = ltrim(preg_replace('/[#:?].*$/', '', $r), '/');
+                if (isPathLike($r)) {
+                    $refs[] = [$r, false];
+                }
             }
         }
-        if (preg_match_all('/\]\(([^)\s]+)\)/', $line, $m)) {
+        if (preg_match_all('/\]\(([^)\s]+)(?:\s+"[^"]*")?\)/', $line, $m)) {
             foreach ($m[1] as $r) {
-                $refs[] = $r;
+                if (preg_match('~^[a-z][a-z0-9+.-]*:~i', $r) || $r[0] === '#') {
+                    continue;
+                }
+                $r = preg_replace('/[#?].*$/', '', $r);
+                if ($r !== '') {
+                    $refs[] = [$r, true];
+                }
             }
         }
-        foreach ($refs as $ref) {
-            $ref = preg_replace('/[#:?].*$/', '', $ref);
-            $ref = ltrim($ref, '/');
-            if (!isPathLike($ref)) {
+        foreach ($refs as [$ref, $isLink]) {
+            $refCount++;
+            if (isset($fileAllow[$ref])) {
+                $used[$file][$ref] = true;
                 continue;
             }
-            $refCount++;
-            if (isset($allow[$ref])) {
+            if ($isLink) {
+                $target = resolveFrom($dir, $ref);
+                if ($target === null) {
+                    $violations[] = "{$at}  ref-outside-repo  {$ref}";
+                } elseif (!file_exists("{$root}/{$target}")) {
+                    $violations[] = "{$at}  ref-missing  {$ref}";
+                }
                 continue;
             }
             foreach ($bases as $base) {
@@ -140,7 +225,17 @@ foreach ($files as $file) {
                     continue 2;
                 }
             }
-            $violations[] = $file . ':' . ($no + 1) . "  ref-missing  {$ref}";
+            $violations[] = "{$at}  ref-missing  {$ref}";
+        }
+    }
+}
+
+foreach ($allow as $file => $entries) {
+    foreach ($entries as $ref => $reason) {
+        if (!isset($used[$file][$ref])) {
+            $violations[] = "{$file}  allow-unused  {$ref}";
+        } elseif (file_exists("{$root}/{$ref}")) {
+            $violations[] = "{$file}  allow-exists  {$ref}";
         }
     }
 }
