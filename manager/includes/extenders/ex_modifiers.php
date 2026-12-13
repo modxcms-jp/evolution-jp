@@ -35,6 +35,7 @@ class MODIFIERS
 
     // いま当てている修飾子のタグ（名前:修飾子）。入れ子の分を積み、展開の循環の警告に出す
     private $filterTrail = [];
+    private $closureMemo = null;
 
     public $key;
     public $value;
@@ -121,21 +122,67 @@ class MODIFIERS
             return false;
         }
 
-        $modifiers = substr($modifiers, 1);
         $closure = $mode === '(' ? sprintf('%s)', $c) : $c;
-        if (strpos($modifiers, $closure) === false) {
+        if ($this->findClosure($modifiers, $closure) === false) {
             return false;
         }
         return $c;
     }
 
+    // 区切りで囲んだ引数の閉じの位置。$string の先頭は開きの区切りで、その次から探す。
+    // 引数の中でタグが開いている間（``:then=`[*b:gt=`9`:show*]` `` の内側）の区切りは、そのタグの中のものとして数えない。
+    // タグの開きは、直後が名前の文字（英数字・_・#・$・@・[・{・マルチバイト）のものだけ（[+-]・[(] のような正規表現の一部を除く）。
+    // 閉じは、いちばん内側で開いているタグと同じ種類のものだけを取り出す。
+    // 閉じないタグが残ったまま引数が終わるときは、最初の区切りを閉じとする。
+    // 同じ文字列を _getDelim()・_getOpt()・_getRemainModifiers() が続けて探すので、直前の結果を使い回す
+    private function findClosure($string, $closure)
+    {
+        static $tagPairs = ['[*' => '*]', '[+' => '+]', '[[' => ']]', '{{' => '}}', '[(' => ')]', '[!' => '!]', '[~' => '~]'];
+        if ($this->closureMemo && $this->closureMemo[0] === $string && $this->closureMemo[1] === $closure) {
+            return $this->closureMemo[2];
+        }
+        $stop = '[{*+])!~}' . $closure[0];
+        $len = strlen($string);
+        $closers = [];
+        $found = false;
+        $i = 1;
+        while ($i < $len) {
+            $i += strcspn($string, $stop, $i);
+            if ($i >= $len) {
+                break;
+            }
+            if (!$closers && substr_compare($string, $closure, $i, strlen($closure)) === 0) {
+                $found = $i;
+                break;
+            }
+            $two = substr($string, $i, 2);
+            if (isset($tagPairs[$two]) && $this->isTagNameChar(substr($string, $i + 2, 1))) {
+                $closers[] = $tagPairs[$two];
+                $i += 2;
+            } elseif ($closers && $two === end($closers)) {
+                array_pop($closers);
+                $i += 2;
+            } else {
+                $i++;
+            }
+        }
+        if ($found === false) {
+            $found = strpos($string, $closure, 1);
+        }
+        $this->closureMemo = [$string, $closure, $found];
+        return $found;
+    }
+
+    private function isTagNameChar($c)
+    {
+        return $c !== '' && (ctype_alnum($c) || strpos('_#$@[{', $c) !== false || ord($c) >= 0x80);
+    }
+
     public function _getOpt($mode, $delim, $modifiers)
     {
         if ($delim) {
-            if ($mode === '(') {
-                return substr($modifiers, 1, strpos($modifiers, $delim . ')') - 1);
-            }
-            return substr($modifiers, 1, strpos($modifiers, $delim, 1) - 1);
+            $closure = $mode === '(' ? $delim . ')' : $delim;
+            return substr($modifiers, 1, $this->findClosure($modifiers, $closure) - 1);
         }
 
         if ($mode === '(') {
@@ -156,13 +203,13 @@ class MODIFIERS
     public function _getRemainModifiers($mode, $delim, $modifiers)
     {
         if ($delim) {
-            if ($mode === '(') {
-                return $this->_fetchContent($modifiers, $delim . ')');
+            $closure = $mode === '(' ? $delim . ')' : $delim;
+            $string = $mode === '(' ? $modifiers : trim($modifiers);
+            $pos = $this->findClosure($string, $closure);
+            if ($pos === false) {
+                return '';
             }
-            return $this->_fetchContent(
-                substr(trim($modifiers), 1),
-                $delim
-            );
+            return $this->parseDocumentSource(substr($string, $pos + strlen($closure)));
         }
 
         if ($mode === '(') {
