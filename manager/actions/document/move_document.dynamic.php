@@ -53,7 +53,7 @@ function get_src_content($id, $parent)
 <div id="actions">
 	<ul class="actionButtons">
 	  <li><a href="#" data-move-action="save" class="primary">{$_lang['save']}</a></li>
-	  <li class="mutate"><a href="#" data-move-action="cancel" data-move-url="{$redirect}">{$_lang['cancel']}</a></li>
+	  <li><a href="#" data-move-action="cancel" data-move-url="{$redirect}">{$_lang['cancel']}</a></li>
 	</ul>
 </div>
 

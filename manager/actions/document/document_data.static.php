@@ -127,14 +127,14 @@ if (isset($content['parent']) && $content['parent'] != 0) {
 <div id="actions">
     <ul class="actionButtons">
         <?php if (manager()->can('document.edit')) : ?>
-            <li id="Button1" class="mutate">
+            <li id="Button1">
                 <a href="#" data-doc-action="edit" data-doc-id="<?= (int) $id ?>">
                     <?= lang('edit') ?>
                 </a>
             </li>
         <?php endif; ?>
         <?php if (manager()->can('document.move')) : ?>
-            <li id="Button2" class="mutate">
+            <li id="Button2">
                 <a href="#" data-doc-action="move" data-doc-id="<?= (int) $id ?>">
                     <?= lang('move') ?>
                 </a>
@@ -166,7 +166,7 @@ if (isset($content['parent']) && $content['parent'] != 0) {
                 <?= lang('view_resource') ?>
             </a>
         </li>
-        <li id="Button5" class="mutate"><a
+        <li id="Button5"><a
                 href="#"
                 onclick="EvoShell.go(<?= hsc(js_literal($cancelUrl)) ?>, {discard: true});"
             ><?= lang('cancel') ?></a>

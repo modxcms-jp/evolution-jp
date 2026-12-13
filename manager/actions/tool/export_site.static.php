@@ -44,7 +44,6 @@ foreach ($exportJsKeys as $key) {
 <div id="actions">
     <ul class="actionButtons">
         <li
-            class="mutate"
             id="Button5"
         ><a
                 href="index.php?a=2"

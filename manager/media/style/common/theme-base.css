@@ -577,11 +577,6 @@ form#mutate fieldset#settings_page_settings select {
     height: 24px;
 }
 
-.tvname {
-    width: 150px;
-    white-space: nowrap;
-}
-
 /* 本文欄（RTE を使わないとき）と TV の textarea は等幅の文字にする */
 #ta,
 .tmplvars textarea {

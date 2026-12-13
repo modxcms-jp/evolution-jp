@@ -628,7 +628,7 @@ class ManagerAPI
     {
         return html_tag(
             '<li>',
-            ['class' => $ph['label'] == lang('cancel') ? 'mutate' : ''],
+            [],
             html_tag(
                 '<a>',
                 [
