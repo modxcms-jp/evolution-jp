@@ -31,6 +31,12 @@ jobs:
             semgrep scan --config p/php --metrics=off --sarif \
             --output semgrep.sarif .
 
+      # nosemgrep で抑止した結果も SARIF に suppressions つきで残り、Code Scanning はそれを開いたアラートにするので、送る前に除く
+      - name: Drop suppressed results
+        run: |
+          jq '.runs[].results |= map(select((.suppressions // []) | length == 0))' semgrep.sarif > semgrep.filtered.sarif
+          mv semgrep.filtered.sarif semgrep.sarif
+
       # pull_request の読み取り専用トークンも GitHub の SARIF アップロードに対応する。
       - name: Upload SARIF
         uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
