@@ -109,20 +109,37 @@ final class EvoSettingsForm
     }
 
     /**
-     * 管理画面の言語 [言語名 => 表示名]。lang フォルダの *.inc.php
+     * 管理画面の言語ファイル [言語のコード => 言語の配列]。lang フォルダの <コード>.php を 1 度だけ読む
+     * （英語で補うと、すべての言語が英語のキーを持つことになるので、ファイル単体で読む）
+     */
+    private static function lexicons(): array
+    {
+        static $lexicons = null;
+        if ($lexicons !== null) {
+            return $lexicons;
+        }
+        $lexicons = [];
+        foreach (scandir(MODX_CORE_PATH . 'lang') as $filename) {
+            if (substr($filename, -4) !== '.php') {
+                continue;
+            }
+            $code = substr($filename, 0, -4);
+            if (evo()->isLanguageCode($code)) {
+                $lexicons[$code] = evo()->readLexiconFile(MODX_CORE_PATH . 'lang/' . $filename);
+            }
+        }
+        ksort($lexicons);
+        return $lexicons;
+    }
+
+    /**
+     * 管理画面の言語 [言語のコード => 表示名]。lang フォルダの <コード>.php。表示名は各ファイルの language_name
      */
     public static function languages(): array
     {
-        $names = [];
-        foreach (scandir(MODX_CORE_PATH . 'lang') as $filename) {
-            if (substr($filename, -8) === '.inc.php') {
-                $names[] = substr($filename, 0, -8);
-            }
-        }
-        sort($names);
         $languages = [];
-        foreach ($names as $name) {
-            $languages[$name] = ucwords(str_replace('_', ' ', $name));
+        foreach (self::lexicons() as $code => $lexicon) {
+            $languages[$code] = (string) ($lexicon['language_name'] ?? $code);
         }
         return $languages;
     }
@@ -285,21 +302,14 @@ final class EvoSettingsForm
     }
 
     /**
-     * 言語キーを自分のファイルに持つ言語 [言語名 => 表示名]
+     * 言語キーを自分のファイルに持つ言語 [言語のコード => 表示名]
      */
     public static function languagesHavingKey(string $key): array
     {
-        static $keysByLanguage = [];
         $languages = [];
-        foreach (self::languages() as $name => $title) {
-            if (!isset($keysByLanguage[$name])) {
-                // 英語で補うと、すべての言語が英語のキーを持つことになるので、ファイル単体で読む
-                $keysByLanguage[$name] = array_keys(
-                    evo()->readLexiconFile(sprintf('%slang/%s.inc.php', MODX_CORE_PATH, $name))
-                );
-            }
-            if (in_array($key, $keysByLanguage[$name], true)) {
-                $languages[$name] = $title;
+        foreach (self::lexicons() as $code => $lexicon) {
+            if (array_key_exists($key, $lexicon)) {
+                $languages[$code] = (string) ($lexicon['language_name'] ?? $code);
             }
         }
         return $languages;

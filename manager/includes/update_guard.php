@@ -1,4 +1,23 @@
 <?php
+if (!function_exists('evo_update_pending_lexicon')) {
+    /**
+     * アップデート待ちの 2 つの画面（公開側の 503 と、管理画面のアップデート待ちの表示）の文言を返す
+     *
+     * 言語ファイルを新しい名前（ja・en）で置いたあと、マイグレーションが設定値を移し終わるまでの間は、
+     * manager_language が旧い名前（japanese-utf8・japanese-euc・english）のまま残っている。
+     * この間も日本語の表示を保つため、この 2 つの画面の中だけで旧い名前を読み替える。マイグレーションのあとは使われない。
+     * ほかの画面には広げない（旧い名前は言語のコードとして扱われない）
+     *
+     * @return array 言語の配列（英語で補った形）
+     */
+    function evo_update_pending_lexicon()
+    {
+        $code = strtolower((string) evo()->config('manager_language', 'en'));
+        $legacy = ['japanese-utf8' => 'ja', 'japanese-euc' => 'ja', 'english' => 'en'];
+        return evo()->getLexicon($legacy[$code] ?? $code);
+    }
+}
+
 if (!function_exists('evo_render_update_pending_page')) {
     function evo_render_update_pending_page()
     {
@@ -9,11 +28,12 @@ if (!function_exists('evo_render_update_pending_page')) {
 
         // 文言と言語は、管理画面のアップデート待ちの表示（manager/index.php）と同じく、
         // 管理画面の言語の設定（manager_language）の言語ファイルから引く。
-        // 設定を読めないとき（アップデート待ちの DB で読み込みが失敗したときなど）も表示は出すため、英語の言語ファイルを使う
+        // 設定を読めないとき（アップデート待ちの DB で読み込みが失敗したときなど）も表示は出すため、英語の言語ファイルを使う。
+        // 旧い名前の読み替えは evo_update_pending_lexicon()
         try {
-            $lexicon = evo()->getLexicon();
+            $lexicon = evo_update_pending_lexicon();
         } catch (Throwable $e) {
-            $lexicon = evo()->getLexicon('english');
+            $lexicon = evo()->getLexicon('en');
         }
         $title = hsc(array_get($lexicon, 'update_in_progress_title', ''));
         $message = hsc(array_get($lexicon, 'update_in_progress_site_message', ''));

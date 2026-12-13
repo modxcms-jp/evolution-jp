@@ -399,6 +399,21 @@ function userFormLoginStateRows(array $data): string
 }
 
 /**
+ * 国の選択肢 [国の番号 => 名前]。英語を読み、管理画面の言語のファイルがあれば重ねる
+ */
+function userFormCountries(): array
+{
+    $_country_lang = [];
+    include MODX_CORE_PATH . 'lang/country/en.php';
+    $code = (string) evo()->config('manager_language');
+    $file = $code === 'en' ? '' : evo()->languageFile(MODX_CORE_PATH . 'lang/country/', $code);
+    if ($file !== '') {
+        include $file;
+    }
+    return $_country_lang;
+}
+
+/**
  * 3 画面が同じ処理を使う JS（名前の変更・ブロック・失敗回数のリセット・写真の選択。パスワードの欄は password-field.js）
  */
 function userFormScript(): string

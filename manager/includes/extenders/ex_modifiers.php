@@ -1061,7 +1061,7 @@ class MODIFIERS
                 return $this->includeMdfFile('wordwrap');
             case 'wrap_text':
                 $width = preg_match('/^[1-9][0-9]*$/', $opt) ? $opt : 70;
-                if (evo()->config('manager_language') !== 'japanese-utf8') {
+                if (evo()->config('manager_language') !== 'ja') {
                     return wordwrap($value, $width, "\n", true);
                 }
                 $chunk = [];

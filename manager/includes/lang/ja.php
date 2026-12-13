@@ -1,6 +1,6 @@
 <?php
 /**
- * Filename:       includes/lang/japanese-utf8.inc.php
+ * Filename:       includes/lang/ja.php
  * Function:       Japanese language file.
  * Encoding:       UTF-8
  * Author:         Mitsuhiro Yoshida https://mitstek.com/ (Since Etomite CMS 2004-)
@@ -14,6 +14,8 @@
 return [
     // HTML と XML の lang 属性（ISO 639-1）
     'lang_attribute' => 'ja',
+    // 言語の選択肢に出す名前（その言語での表記）
+    'language_name' => '日本語',
     // 'textdir' => 'rtl', // 右から左に書く言語では、この行を有効にする
 
     "about_msg" => '<p>MODX（モドエックスまたはモッドエックス）は <a href="https://ja.wikipedia.org/wiki/MODx" target="_blank">PHP アプリケーション フレームワーク・コンテンツ管理システム</a>です。GPL に基づいて使用が許諾されます。</p>',

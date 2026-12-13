@@ -1,6 +1,6 @@
 <?php
 /**
- * Filename:       includes/lang/english.inc.php
+ * Filename:       includes/lang/en.php
  * Function:       English language file.
  * Encoding:       UTF8
  * Author:         The MODX Project Team
@@ -12,6 +12,8 @@
 return [
     // HTML と XML の lang 属性（ISO 639-1）
     'lang_attribute' => 'en',
+    // 言語の選択肢に出す名前（その言語での表記）
+    'language_name' => 'English',
     // 'textdir' => 'rtl', // 右から左に書く言語では、この行を有効にする
 
     "about_msg" => 'MODX is a <a href="http://modx.com/" target="_blank">PHP Application Framework and Content Management System</a> licensed under the <a href="../assets/docs/license.txt">GNU GPL</a>.',
