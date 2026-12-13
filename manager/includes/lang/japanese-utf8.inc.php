@@ -234,7 +234,6 @@ return [
     "delete" => '削除',
     "delete_resource" => '削除する',
     "description" => '説明',
-    "disabled" => '停止',
     "doc_data_title" => 'リソースの詳細情報',
     "duplicate" => '複製',
     "field_too_long" => '「%s」が長すぎます。%d 文字以内で入力してください。',
