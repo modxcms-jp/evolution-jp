@@ -536,6 +536,12 @@ const KEEP_COLUMNS = [
     'site_content.haskeywords', 'site_content.hasmetatags',
 ];
 
+// 新規インストールでは作らないが、古いサイトにあるものを残す索引（表 索引 名前）。
+// 外部の処理が使っているかもしれないので消さない（assets/docs/migrations.md の value_ft_idx）
+const KEEP_INDEXES = [
+    'site_tmplvar_contentvalues 索引 value_ft_idx',
+];
+
 function cmdDiff(args) {
     const [refFile, targetFile] = args;
     if (!refFile || !targetFile) {
@@ -545,6 +551,7 @@ function cmdDiff(args) {
     const target = readSnapshot(targetFile);
     const diffs = [];
     const keepColumns = [];
+    const keepIndexes = [];
 
     // 表の単位で「ref にあって target に無い」は表ごと 1 行にまとめる
     const missingTables = [...ref.tables].filter(t => !target.tables.has(t)).sort();
@@ -570,6 +577,8 @@ function cmdDiff(args) {
         }
         if (!ref.items.has(key) && key.startsWith('column\t') && KEEP_COLUMNS.includes(label(key))) {
             keepColumns.push(label(key));
+        } else if (!ref.items.has(key) && key.startsWith('index\t') && KEEP_INDEXES.includes(label(key))) {
+            keepIndexes.push(label(key));
         } else if (!ref.items.has(key)) {
             diffs.push(`余分    ${label(key)}（target: ${value}）`);
         }
@@ -588,6 +597,10 @@ function cmdDiff(args) {
     console.log(`残す列（ref に無い列のうち KEEP_COLUMNS）: ${keepColumns.length} 件`);
     for (const c of keepColumns.sort()) {
         console.log('  ' + c);
+    }
+    console.log(`残す索引（ref に無い索引のうち KEEP_INDEXES）: ${keepIndexes.length} 件`);
+    for (const i of keepIndexes.sort()) {
+        console.log('  ' + i);
     }
     process.exit(diffs.length ? 1 : 0);
 }
