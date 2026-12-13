@@ -24,7 +24,7 @@ if (($_GET['get'] ?? '') === 'captcha') { // security-lint: ignore ヘルパー�
 if (!function_exists('evo_drop_empty_front_session')) {
     function evo_drop_empty_front_session()
     {
-        if (headers_sent() || session_status() !== PHP_SESSION_ACTIVE || isset($_COOKIE[session_name()])) { // security-lint: ignore ヘルパーを読み込む前の処理
+        if (headers_sent() || session_status() !== PHP_SESSION_ACTIVE || isset($_COOKIE[session_name()])) { // security-lint: ignore ヘルパーを読み込まないキャッシュの経路からも呼ぶ
             return;
         }
         if (array_diff_key($_SESSION, ['evo_sid_hash' => true])) {
