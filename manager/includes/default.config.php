@@ -33,6 +33,7 @@ $default_config = [
     'friendly_url_prefix' => '',
     'friendly_url_suffix' => '.html',
     'friendly_urls' => '1',
+    'link_tag_url' => 'abs',
     'limit_by_container' => '100',
     'modxmailer_log' => '0',
     'manager_direction' => 'ltr',

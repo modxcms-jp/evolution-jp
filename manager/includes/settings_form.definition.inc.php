@@ -408,6 +408,16 @@ return [
                         'desc' => lang('friendlyurls_message'),
                     ],
                     [
+                        'key' => 'link_tag_url',
+                        'type' => 'radio',
+                        'label' => lang('setting_link_tag_url'),
+                        'options' => [
+                            'abs' => lang('setting_link_tag_url_abs'),
+                            'rel' => lang('setting_link_tag_url_rel'),
+                        ],
+                        'desc' => lang('setting_link_tag_url_desc'),
+                    ],
+                    [
                         'key' => 'friendly_url_prefix',
                         'type' => 'text',
                         'size' => 50,
