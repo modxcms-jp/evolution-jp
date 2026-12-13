@@ -42,8 +42,8 @@ final class EvoElementPropertiesForm
      * プロパティを持つ種類（スニペット・プラグイン・モジュール）の「プロパティ」タブ（tab-page）を返す。新規作成の画面でも出す。
      *
      * 中身は、manifest.json を読めないとき（manifest_error）だけ、先頭の知らせと、設定値を名前と値で出す読むだけの行。
-     * それ以外は、表にプロパティの行（定義のある行。manifest.json の無い要素の定義の行には「消す」を付ける）と、
-     * 「追加のパラメーター」（定義の無い設定値の編集と、名前と値を足す行）を置く。
+     * それ以外は、表にプロパティの行（定義のある行。manifest.json の無い要素の定義の行には「削除」を付ける）と、
+     * 「追加のパラメーター」（定義の無い設定値の編集と、名前と値を追加する行）を置く。
      * $leadingRows は表の先頭に置く行（プラグインとスニペットの「パラメーターの取り込み」）。
      * 識別子・バージョン・パスは含めない（render()）
      *
@@ -112,7 +112,7 @@ final class EvoElementPropertiesForm
             return $none;
         }
 
-        // manifest.json の無い要素は、「消す」を付けた定義の行を、定義ごと（値も）消す
+        // manifest.json の無い要素は、「削除」を付けた定義の行を、定義ごと（値も）消す
         $definitions = $info['definitions'];
         $remove = self::postedArray('prop_remove');
         if ($info['state'] === 'definitions') {
@@ -496,7 +496,7 @@ final class EvoElementPropertiesForm
         }));
     }
 
-    /** 「消す」のチェック（manifest.json の無い要素の、DB の定義の行） */
+    /** 「削除」のチェック（manifest.json の無い要素の、DB の定義の行） */
     private static function removeCheckbox(string $name, bool $checked): string
     {
         return '<div><label class="clickable-label"><input type="checkbox" name="prop_remove[' . hsc($name) . ']" value="1"'
@@ -505,7 +505,7 @@ final class EvoElementPropertiesForm
 
     /**
      * 「追加のパラメーター」のまとまり: 小見出しと説明（小見出しの下）、定義の無い設定値（名前は読むだけ。値は小さな textarea）、
-     * 名前と値を足す行。値を空にして保存すると消える。「行を足す」の動きは element-properties.js
+     * 名前と値を追加する行。値を空にして保存すると消える。「行を追加する」の動きは element-properties.js
      *
      * @return array{title: string, intro: string, rows: string}
      */
