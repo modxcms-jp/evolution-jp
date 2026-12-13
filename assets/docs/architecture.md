@@ -19,8 +19,8 @@
 
 - `manager/includes/config.inc.php` は値だけのファイルです（`$database_type`・`$database_server`・`$database_user`・`$database_password`・`$database_connection_charset`・`$dbase`・`$table_prefix`・`$https_port`・`$lastInstallTime` の 9 つ）。インストーラーが `install/tpl/config.inc.tpl` から作り、アップデーターが同じテンプレートで書き直します。処理は書かず、手で足した行はアップデーターで消えます。値を環境ごとに変えたいときは `.env`（`DB_HOST` など）に、処理を足したいとき（`setlocale()`・`ini_set()` など）は `extra.config.php` に書きます。
 - 起動の順は次のとおりです。どの入口も、先に `document.parser.class.inc.php` が `initialize.inc.php`（ヘルパーの読み込み・`.env`・定数・`setlocale(LC_TIME, 'ja_JP.UTF-8')`・セッション）を読みます。そのあと `DocumentParser` のコンストラクターが `loadExtension('DBAPI')`（`manager/includes/extenders/ex_dbapi.php`）で `EvoConfigFile::load()` を呼び、設定ファイルと、同じディレクトリの `extra.config.php`（あれば）を続けて読み、DB に接続します。
-- `extra.config.php` は設定ファイルを読んだ同じ変数の範囲で動くので、`$database_server = '127.0.0.1';` のように 9 つの変数を上書きできます。1 リクエストに 1 回だけ、DB に接続する前に読まれます。関数の中で読まれるため、`$this` は使えません（`evo()` などのヘルパーは使えます）。
-- 設定ファイルの値が要るサイトのスクリプトは、`config.inc.php` を直接 `include` せず、CMS を起動したあとなら `db()->hostname`・`db()->dbname` などから読みます。起動の前に読むときは `define-path.php` を読み、`config_file.class.inc.php` を `require_once` したうえで `EvoConfigFile::load()`（値の配列。ファイルが無いときは `null`）を呼びます。どちらも `extra.config.php` の上書きを受けます。
+- `extra.config.php` は設定ファイルを読んだ同じ変数の範囲で動くので、`$database_server = '127.0.0.1';` のように 9 つの変数を上書きできます。1 リクエストに 1 回だけ、DB に接続する前に読まれます。関数の中で読まれるため、`$this`・`$modx` は使えません。`evo()`（と、`global $modx;` のあとの `$modx`）は使えます。
+- 設定ファイルの値が要るサイトのスクリプトは、`config.inc.php` を直接 `include` せず、API モードで CMS を起動して（`define('MODX_API_MODE', true); include 'index.php';`）、`db()->hostname`・`db()->dbname` などから読みます。`extra.config.php` の上書きを受けます。`define-path.php` だけを読んだ状態では、ヘルパー（`env()` など）が無く設定ファイルを読めません。
 - 古い形式（末尾に `setlocale()`・`extra.config.php` の読み込み・`initialize.inc.php` の読み込みがある設定ファイル）が残っていても、同じ結果になります。`extra.config.php` は先に設定ファイル自身が読み、`EvoConfigFile` の `include_once` は読み直しません。アップデーターを流すと、値だけの形に書き直されます。
 - ページキャッシュを返す早い経路（`index.php` の `cache_type == 2`）は、`initialize.inc.php` も設定ファイルも読みません。
 

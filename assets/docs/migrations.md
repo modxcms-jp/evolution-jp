@@ -214,7 +214,7 @@ CLI の `php evo.php migrate` は、baseline が記録済みのサイトで、�
 - **`doc('TV名')` が TV の値の文字列を返す**: 1.0.24J〜1.0.26J と、2024 年 2 月 11 日より前の 1.1.0J の開発版（版の表示は `1.1.0J`）の関数 `doc()`（`manager/includes/helpers.php`）は、TV のときに TV の配列（`name`・`value` など）を返していた。リリースされた 1.1.0J から後は、値の文字列を返す。古い版に合わせて `doc('TV名')['value']` と書いたコードは、文字列に添字を付けることになり、PHP 8 では `Cannot access offset of type string on string` で止まってページが HTTP 500 になる（PHP 7.4 では警告が出て、値の 1 文字めだけが返る）。
   - `doc('TV名')['value']` は `doc('TV名.value')` に書き換える。古い版でも新しい版でも値の文字列を返す。新しい版だけで動かすなら `doc('TV名')` でもよい。`value` 以外も `doc('TV名.caption')` のようにドットでつないで取れる。
   - 対象は関数の `doc()` だけ。`evo()->doc('TV名')` と `$modx->documentObject['TV名']` は今も TV の配列を返すので、`['value']` を付けたままでよい。
-- **`config.inc.php` を直接読むスクリプトと、`extra.config.php` の `$this`**: 新しい `config.inc.php` は 9 つの値の行だけで、`setlocale()`・`extra.config.php` の読み込み・`initialize.inc.php` の読み込みを持たない（アップデーターが書き直す）。`extra.config.php` と `initialize.inc.php` は本体が読む。
-  - 自作のスクリプトが `include 'manager/includes/config.inc.php';` で DB の値を得ているなら、`extra.config.php` の上書きを受けなくなり、`initialize.inc.php` も読まれない。`EvoConfigFile::load()`（`manager/includes/config_file.class.inc.php`。値の配列を返す）か、CMS を起動したあとの `db()` から読む（`architecture.md` の「設定ファイル（config.inc.php）と起動の順」）。
-  - `extra.config.php` の中の `$this`（`DocumentParser`）は使えない。値の上書きは変数への代入で足りる。ほかの処理は `evo()` などのヘルパーで書く。
+- **`config.inc.php` を直接読むスクリプトと、`extra.config.php` の `$this`・`$modx`**: 新しい `config.inc.php` は 9 つの値の行だけで、`setlocale()`・`extra.config.php` の読み込み・`initialize.inc.php` の読み込みを持たない（アップデーターが書き直す）。`extra.config.php` と `initialize.inc.php` は本体が読む。
+  - 自作のスクリプトが `include 'manager/includes/config.inc.php';` で DB の値を得ているなら、`extra.config.php` の上書きを受けなくなり、`initialize.inc.php` も読まれない。API モードで CMS を起動して（`define('MODX_API_MODE', true); include 'index.php';`）、`db()->hostname` などから読む（`architecture.md` の「設定ファイル（config.inc.php）と起動の順」）。
+  - `extra.config.php` の中の `$this`・`$modx`（`DocumentParser`）は使えない。値の上書きは変数への代入で足りる。ほかの処理は `evo()`（か `global $modx;` のあとの `$modx`）で書く。
   - 設定ファイルに手で足していた行（`ini_set()` など）は、アップデーターが書き直すときに消える。`extra.config.php` に移す。

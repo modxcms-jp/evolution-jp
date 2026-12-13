@@ -6,7 +6,7 @@ $modx = $this;
 $this->db = new DBAPI;
 require_once MODX_CORE_PATH . 'config_file.class.inc.php';
 
-$config = EvoConfigFile::exists() ? EvoConfigFile::load() : null;
+$config = EvoConfigFile::load();
 $rs = true;
 if (!$config || !$config['lastInstallTime']) {
     $rs = $this->gotoSetup();

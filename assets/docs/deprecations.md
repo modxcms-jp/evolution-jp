@@ -394,9 +394,9 @@ PR・Issue: #2180
 
 `config.inc.php` を値の 9 行だけにし、`setlocale(LC_TIME, 'ja_JP.UTF-8')`・`extra.config.php` の読み込み・`initialize.inc.php` の読み込みを本体（`initialize.inc.php` と `EvoConfigFile`）へ移した。警告: なし。古い形式の設定ファイルが残っていても同じ結果になり、アップデーターが値だけの形に書き直す（読み込みの順は `architecture.md` の「設定ファイル（config.inc.php）と起動の順」）。
 
-- `extra.config.php` の中では `$this`（`DocumentParser`）が使えない。値の上書きは変数への代入、ほかの処理は `evo()` などのヘルパーで書く。入口（公開側・管理画面・CLI・インストーラー）による違いはなくなった
+- `extra.config.php` の中では `$this`・`$modx`（`DocumentParser`）が使えない。値の上書きは変数への代入、ほかの処理は `evo()`（か `global $modx;` のあとの `$modx`）で書く。入口（公開側・管理画面・CLI・インストーラー）による違いはなくなった
 - `extra.config.php` は、1 リクエストに 1 回だけ読まれる（インストーラーでは最大 3 回だった）。1.0 系の形（`extra.config.php` の行が無い）の設定ファイルが残っていても、置いてあれば読まれる
-- 設定ファイルを直接 `include` して DB の値を得ているスクリプトは、`EvoConfigFile::load()` か `db()` から読む（`migrations.md` の「サイトのコードの書き換えが要る差」）
+- 設定ファイルを直接 `include` して DB の値を得ているスクリプトは、API モードで CMS を起動して（`define('MODX_API_MODE', true); include 'index.php';`）`db()` から読む（`migrations.md` の「サイトのコードの書き換えが要る差」）
 - 設定ファイルに手で足した行は、アップデーターが書き直すときに消える。`extra.config.php`・`.env` に書く
 
 PR・Issue: #2130
