@@ -172,16 +172,35 @@ function resolveFrom($dir, $ref)
     return implode('/', $parts);
 }
 
+/**
+ * 書かれたファイルから見た参照が実在するかを返す。ルートの外に出るリンクは null。
+ * リンクは書かれたファイルのフォルダーから解く。バッククォートのパスは、ルート・書かれたファイルのフォルダー・
+ * スキルのフォルダー・manager/media/style/（テーマの common/ など）のどれかにあればよい。
+ */
+function refExists($root, $file, $ref, $isLink)
+{
+    $dir = dirname($file);
+    if ($isLink) {
+        $target = resolveFrom($dir, $ref);
+        return $target === null ? null : file_exists("{$root}/{$target}");
+    }
+    $bases = ['.', $dir, 'manager/media/style'];
+    if (preg_match('~^(\.(?:claude|codex)/skills/[^/]+)/~', $file, $m)) {
+        $bases[] = $m[1];
+    }
+    foreach ($bases as $base) {
+        if (file_exists("{$root}/{$base}/{$ref}")) {
+            return true;
+        }
+    }
+    return false;
+}
+
 $violations = [];
 $refCount = 0;
 $used = [];
 foreach ($files as $file) {
     $lines = file("{$root}/{$file}", FILE_IGNORE_NEW_LINES);
-    $dir = dirname($file);
-    $bases = ['.', $dir, 'manager/media/style'];
-    if (preg_match('~^(\.(?:claude|codex)/skills/[^/]+)/~', $file, $m)) {
-        $bases[] = $m[1];
-    }
     $fileAllow = $allow[$file] ?? [];
     foreach ($lines as $no => $line) {
         $at = $file . ':' . ($no + 1);
@@ -211,21 +230,12 @@ foreach ($files as $file) {
                 $used[$file][$ref] = true;
                 continue;
             }
-            if ($isLink) {
-                $target = resolveFrom($dir, $ref);
-                if ($target === null) {
-                    $violations[] = "{$at}  ref-outside-repo  {$ref}";
-                } elseif (!file_exists("{$root}/{$target}")) {
-                    $violations[] = "{$at}  ref-missing  {$ref}";
-                }
-                continue;
+            $exists = refExists($root, $file, $ref, $isLink);
+            if ($exists === null) {
+                $violations[] = "{$at}  ref-outside-repo  {$ref}";
+            } elseif (!$exists) {
+                $violations[] = "{$at}  ref-missing  {$ref}";
             }
-            foreach ($bases as $base) {
-                if (file_exists("{$root}/{$base}/{$ref}")) {
-                    continue 2;
-                }
-            }
-            $violations[] = "{$at}  ref-missing  {$ref}";
         }
     }
 }
@@ -234,7 +244,7 @@ foreach ($allow as $file => $entries) {
     foreach ($entries as $ref => $reason) {
         if (!isset($used[$file][$ref])) {
             $violations[] = "{$file}  allow-unused  {$ref}";
-        } elseif (file_exists("{$root}/{$ref}")) {
+        } elseif (refExists($root, $file, $ref, false) || refExists($root, $file, $ref, true)) {
             $violations[] = "{$file}  allow-exists  {$ref}";
         }
     }
