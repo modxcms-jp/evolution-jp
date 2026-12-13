@@ -16,7 +16,7 @@ for arg in "$@"; do
     case "$arg" in
         --root=*) root="${arg#--root=}"; list="${root}/.github/scripts/release-required-files.txt" ;;
         --*) echo "知らない引数です: ${arg}" >&2; exit 2 ;;
-        *) zip="$arg" ;;
+        *) [ -z "$zip" ] || { echo "知らない引数です: ${arg}" >&2; exit 2; }; zip="$arg" ;;
     esac
 done
 if [ ! -f "$list" ]; then

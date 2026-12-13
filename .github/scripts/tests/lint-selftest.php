@@ -12,7 +12,7 @@
  * 全ケースが期待どおりなら終了コード 0、外れたケースがあれば 1。要 git・zip（release-archive-check.sh の分）。
  *
  * ケースを足すには、$cases に 1 行足す。
- *   [名前, Lint の名前, 木を作る関数, 期待する終了コード, 出力に合うべき正規表現の配列, 引数の配列（省略すると ['--root={root}']。{root} は一時の木）]
+ *   [名前, Lint の名前, 木を作る関数, 期待する終了コード, 出力に合うべき正規表現の配列, 引数の配列（省略すると ['--root={root}']。release-archive-check は ['{root}/evo.zip', '--root={root}']。{root} は一時の木）]
  */
 
 $repo = dirname(__DIR__, 3);
