@@ -1010,7 +1010,7 @@ return [
     "update_settings_from_language" => 'Replace current with:',
     "upload_maxsize_message" => 'Enter the maximum file size that can be uploaded via the File Picker and File Manager, in MB (e.g. 32). The server allows up to %s. <b>NOTE: Large files can take a very long time to upload!</b>',
     "upload_maxsize_title" => 'Maximum upload size',
-    "uploadable_files_message" => 'Enter the extensions that can be uploaded into the files folder of the File Picker, separated by commas. The File Manager handles files of any extension, regardless of this setting.',
+    "uploadable_files_message" => 'Enter the extensions that can be uploaded into the files folder of the File Picker, separated by commas. The File Manager handles files of any extension, regardless of this setting. In the response for a URL that does not exist (404), it is always output as a root-relative path.',
     "uploadable_files_title" => 'Uploadable File Types',
     "uploadable_images_message" => 'Enter the extensions that can be uploaded into the images folder of the File Picker, separated by commas. The File Manager handles files of any extension, regardless of this setting.',
     "uploadable_images_title" => 'Uploadable Image Types',
