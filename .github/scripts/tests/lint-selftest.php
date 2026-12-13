@@ -1,0 +1,328 @@
+<?php
+/**
+ * .github/scripts/ の Lint が、違反を見つける力を保っているかを確かめる自己テスト（Issue #2191）。
+ *
+ * sys_get_temp_dir() に最小の木を組み立て、違反を 1 つずつ仕込んで Lint を --root= 付きで動かす。
+ * 陽性は、期待した終了コード（違反なら 1、入力の異常なら 2）で終わること。
+ * 陰性は、終了コード 0 で、かつ走査した件数が 0 より大きいこと（何も見ずに通る空振りを見逃さない）。
+ * 違反を含む木をリポジトリに置かない（Semgrep が全体を走査するため）。ケースはすべてここのコードで作る。
+ *
+ * 実行: php .github/scripts/tests/lint-selftest.php
+ * 全ケースが期待どおりなら終了コード 0、外れたケースがあれば 1。要 git・zip（release-archive-check.sh の分）。
+ *
+ * ケースを足すには、$cases に 1 行足す。
+ *   [名前, Lint の名前, 木を作る関数, 期待する終了コード, 件数を読む正規表現（陰性だけ。省略可）, 追加の引数]
+ */
+
+$repo = dirname(__DIR__, 3);
+$scripts = $repo . '/.github/scripts';
+
+/** 中身が null のファイルは作らない（基本の木から外す指定） */
+function writeFiles(string $dir, array $files): void
+{
+    foreach ($files as $path => $content) {
+        if ($content === null) {
+            continue;
+        }
+        $full = $dir . '/' . $path;
+        if (!is_dir(dirname($full))) {
+            mkdir(dirname($full), 0777, true);
+        }
+        file_put_contents($full, $content);
+    }
+}
+
+function removeTree(string $dir): void
+{
+    if (is_link($dir) || is_file($dir)) {
+        unlink($dir);
+        return;
+    }
+    foreach (scandir($dir) as $name) {
+        if ($name !== '.' && $name !== '..') {
+            removeTree($dir . '/' . $name);
+        }
+    }
+    rmdir($dir);
+}
+
+/** コマンドを、シェルを通さず実行する。[終了コード, 標準出力と標準エラー] */
+function runCommand(array $command, ?string $cwd = null): array
+{
+    $proc = proc_open($command, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $cwd);
+    if (!is_resource($proc)) {
+        return [-1, 'コマンドを起動できません: ' . $command[0]];
+    }
+    $out = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
+    fclose($pipes[1]);
+    fclose($pipes[2]);
+    return [proc_close($proc), $out];
+}
+
+function git(string $dir, array $args): void
+{
+    [$code, $out] = runCommand(array_merge(
+        ['git', '-C', $dir, '-c', 'user.name=selftest', '-c', 'user.email=selftest@example.com', '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false'],
+        $args
+    ));
+    if ($code !== 0) {
+        fwrite(STDERR, "git " . implode(' ', $args) . " に失敗しました: {$out}\n");
+        exit(2);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 木の部品
+// ---------------------------------------------------------------------------
+
+/** security-lint が読む最小の木。違反は無い */
+function securityBase(): array
+{
+    return [
+        'manager/index.php' => "<?php\nswitch (\$a) {\n    case 27:\n        \$prc_path = 'a.php';\n        break;\n}\n",
+        'manager/includes/csrf_token.php' => "<?php\nfunction csrfProtectedActions()\n{\n    return [27 => true];\n}\n",
+        'manager/processors/a.php' => "<?php\n\$id = get_intvar('id');\ndb()->select('*', 't', where('id', '=', \$id));\n",
+        'assets/b.php' => "<?php\necho 1;\n",
+        'install/c.php' => "<?php\necho 1;\n",
+    ];
+}
+
+function securityWith(array $extra): callable
+{
+    return function (string $dir) use ($extra): void {
+        writeFiles($dir, array_merge(securityBase(), $extra));
+    };
+}
+
+function assetTree(string $html): callable
+{
+    return function (string $dir) use ($html): void {
+        writeFiles($dir, ['manager/a.tpl' => $html, 'assets/b.html' => "<p>x</p>\n"]);
+    };
+}
+
+function langTree(string $jaInstall, string $enInstall, string $jaManager, string $enManager): callable
+{
+    return function (string $dir) use ($jaInstall, $enInstall, $jaManager, $enManager): void {
+        writeFiles($dir, [
+            'install/langs/japanese-utf8.inc.php' => $jaInstall,
+            'install/langs/english.inc.php' => $enInstall,
+            'manager/includes/lang/japanese-utf8.inc.php' => $jaManager,
+            'manager/includes/lang/english.inc.php' => $enManager,
+        ]);
+    };
+}
+
+function installLang(array $keys): string
+{
+    $lines = ["<?php"];
+    foreach ($keys as $key) {
+        $lines[] = "\$_lang['{$key}'] = 'v';";
+    }
+    return implode("\n", $lines) . "\n";
+}
+
+function managerLang(array $keys): string
+{
+    $items = [];
+    foreach ($keys as $key) {
+        $items[] = "    '{$key}' => 'v',";
+    }
+    return "<?php\nreturn [\n" . implode("\n", $items) . "\n];\n";
+}
+
+/**
+ * manifest の検証は本体のクラスを使うので、manager は本物を指す。Lint の自己確認が同梱の qm プラグインの
+ * manifest.json を読むので、それだけを写す（assets/ の外を指すリンクは読めない）。要素の置き場所は一時の木に作り、manifest.json ごとに本体の snippet.php を添える
+ */
+function manifestTree(array $files): callable
+{
+    return function (string $dir) use ($files): void {
+        $repo = dirname(__DIR__, 3);
+        symlink($repo . '/manager', $dir . '/manager');
+        writeFiles($dir, [
+            'assets/plugins/qm/manifest.json' => file_get_contents($repo . '/assets/plugins/qm/manifest.json'),
+            'assets/plugins/qm/plugin.php' => "<?php\n",
+        ]);
+        writeFiles($dir, $files);
+        foreach (array_keys($files) as $path) {
+            writeFiles($dir, [dirname($path) . '/snippet.php' => "<?php\n"]);
+        }
+    };
+}
+
+function manifestJson(array $override = []): string
+{
+    return json_encode(array_merge([
+        'schemaVersion' => 1,
+        'name' => 'acme/foo',
+        'type' => 'snippet',
+        'elementName' => 'Foo',
+        'version' => '1.0.0',
+        'file' => 'snippet.php',
+    ], $override), JSON_UNESCAPED_SLASHES) . "\n";
+}
+
+/**
+ * element-version-lint 用の git の木。release-1.3.0J のタグの時点の要素 foo（本体と manifest.json）を作る。
+ * $tags は付けるタグ（空なら無し）、$after はタグのあとに足す変更（パス => 中身）
+ */
+function elementVersionTree(array $tags, array $after = [], string $currentVersion = '1.3.1J'): callable
+{
+    return function (string $dir) use ($tags, $after, $currentVersion): void {
+        writeFiles($dir, [
+            'manager/includes/version.inc.php' => "<?php\n\$modx_version = '{$currentVersion}';\n",
+            'manager/includes/version_requirement.class.inc.php' => file_get_contents(dirname(__DIR__, 3) . '/manager/includes/version_requirement.class.inc.php'),
+            'assets/snippets/foo/manifest.json' => manifestJson(),
+            'assets/snippets/foo/snippet.php' => "<?php\nreturn 1;\n",
+        ]);
+        git($dir, ['init', '-q']);
+        git($dir, ['add', '-A']);
+        git($dir, ['commit', '-q', '-m', 'base']);
+        foreach ($tags as $tag) {
+            git($dir, ['tag', $tag]);
+        }
+        if ($after) {
+            writeFiles($dir, $after);
+            git($dir, ['add', '-A']);
+            git($dir, ['commit', '-q', '-m', 'change']);
+        }
+    };
+}
+
+function releaseTree(array $list, array $zipEntries): callable
+{
+    return function (string $dir) use ($list, $zipEntries): void {
+        writeFiles($dir, ['.github/scripts/release-required-files.txt' => implode("\n", $list) . ($list ? "\n" : '')]);
+        $src = $dir . '/src';
+        mkdir($src);
+        writeFiles($src, array_fill_keys($zipEntries, "x\n"));
+        [$code, $out] = runCommand(array_merge(['zip', '-q', '-r', $dir . '/evo.zip'], $zipEntries ?: ['.']), $src);
+        if ($code !== 0) {
+            fwrite(STDERR, "zip を作れません（zip コマンドが要ります）: {$out}\n");
+            exit(2);
+        }
+    };
+}
+
+// ---------------------------------------------------------------------------
+// ケース
+// ---------------------------------------------------------------------------
+
+$bump = ['assets/snippets/foo/manifest.json' => manifestJson(['version' => '1.0.1'])];
+$body = ['assets/snippets/foo/snippet.php' => "<?php\nreturn 2;\n"];
+$tag = 'release-1.3.0J';
+
+$cases = [
+    // security-lint: 5 種の規則。陽性は仕込んだ違反 1 つ、陰性は直した書き方
+    ['security  違反なし', 'security-lint', securityWith([]), 0, '/scanned files: sql-embed [1-9]/'],
+    ['security  sql-embed', 'security-lint', securityWith([
+        'manager/processors/a.php' => "<?php\ndb()->query('SELECT * FROM t WHERE id=' . getv('id'));\n",
+    ]), 1],
+    ['security  sql-embed を escape で直す', 'security-lint', securityWith([
+        'manager/processors/a.php' => "<?php\ndb()->query('SELECT * FROM t WHERE id=' . db()->escape(getv('id')));\n",
+    ]), 0, '/scanned files: sql-embed [1-9]/'],
+    ['security  js-escape', 'security-lint', securityWith([
+        'manager/d.php' => "<?php\necho '<script>var a = \"' . addslashes(\$x) . '\";</script>';\n",
+    ]), 1],
+    ['security  js-escape を js_literal で直す', 'security-lint', securityWith([
+        'manager/d.php' => "<?php\necho '<script>var a = ' . js_literal(\$x) . ';</script>';\n",
+    ]), 0, '/js-escape [1-9]/'],
+    ['security  csrf-action', 'security-lint', securityWith([
+        'manager/index.php' => "<?php\nswitch (\$a) {\n    case 27:\n        \$prc_path = 'a.php';\n        break;\n    case 28:\n        \$prc_path = 'b.php';\n        break;\n}\n",
+    ]), 1],
+    ['security  csrf-get', 'security-lint', securityWith([
+        'manager/e.php' => "<?php\n\$url = csrfUrl('index.php?a=1');\n",
+    ]), 1],
+    ['security  raw-input', 'security-lint', securityWith([
+        'assets/b.php' => "<?php\n\$x = trim(getv('x'));\n",
+    ]), 1],
+    ['security  raw-input を型つきで直す', 'security-lint', securityWith([
+        'assets/b.php' => "<?php\n\$x = trim(get_strvar('x'));\n",
+    ]), 0, '/raw-input [1-9]/'],
+    ['security  processors のディレクトリが無い', 'security-lint', securityWith(['manager/processors/a.php' => null]), 2],
+
+    // asset-version-lint
+    ['asset  版のある読み込み', 'asset-version-lint', assetTree('<script src="a.js?[+ver+]"></script>'), 0, '/scanned files: ([1-9]\d*)/'],
+    ['asset  版の無い script', 'asset-version-lint', assetTree('<script src="a.js"></script>'), 1],
+    ['asset  版の無い link', 'asset-version-lint', assetTree('<link rel="stylesheet" href="a.css">'), 1],
+    ['asset  対象のファイルが 0 件', 'asset-version-lint', function (string $dir): void {
+        mkdir($dir . '/manager');
+        mkdir($dir . '/assets');
+    }, 2],
+
+    // element-version-lint: 比べる基準は今の版以下の release-* タグ
+    ['element-version  変更なし', 'element-version-lint', elementVersionTree([$tag]), 0, '/compared ([1-9]\d*) elements/'],
+    ['element-version  本体を変えて version は同じ', 'element-version-lint', elementVersionTree([$tag], $body), 1],
+    ['element-version  本体を変えて version を上げる', 'element-version-lint', elementVersionTree([$tag], $body + $bump), 0, '/compared ([1-9]\d*) elements/'],
+    ['element-version  タグが無い', 'element-version-lint', elementVersionTree([]), 2],
+    ['element-version  今の版より新しいタグだけ', 'element-version-lint', elementVersionTree(['release-9.0.0']), 2],
+    ['element-version  新しい版のタグがあっても今の版以下を基準にする', 'element-version-lint', elementVersionTree([$tag, 'release-9.0.0'], $body + $bump), 0, '/compared ([1-9]\d*) elements/'],
+
+    // element-manifest-lint
+    ['manifest  正しい manifest.json', 'element-manifest-lint', manifestTree(['assets/snippets/foo/manifest.json' => manifestJson()]), 0, '/\b2 manifests scanned/'],
+    ['manifest  スキーマに合わない', 'element-manifest-lint', manifestTree(['assets/snippets/foo/manifest.json' => manifestJson(['type' => 'nothing'])]), 1],
+    ['manifest  置き場所と type が合わない', 'element-manifest-lint', manifestTree(['assets/plugins/foo/manifest.json' => manifestJson()]), 1],
+    ['manifest  識別子が重なる', 'element-manifest-lint', manifestTree([
+        'assets/snippets/foo/manifest.json' => manifestJson(),
+        'assets/snippets/bar/manifest.json' => manifestJson(['elementName' => 'Bar']),
+    ]), 1],
+
+    // lang-key-lint
+    ['lang  キーがそろっている', 'lang-key-lint', langTree(installLang(['a', 'b']), installLang(['a', 'b']), managerLang(['a']), managerLang(['a'])), 0, '/([1-9]\d*) keys/'],
+    ['lang  英語に無いキー', 'lang-key-lint', langTree(installLang(['a', 'b']), installLang(['a']), managerLang(['a']), managerLang(['a'])), 1],
+    ['lang  日本語に無いキー（manager 側）', 'lang-key-lint', langTree(installLang(['a']), installLang(['a']), managerLang(['a']), managerLang(['a', 'b'])), 1],
+    ['lang  言語ファイルが空', 'lang-key-lint', langTree(installLang([]), installLang(['a']), managerLang(['a']), managerLang(['a'])), 2],
+
+    // release-archive-check.sh（zip は一覧の項目を入れた形で作る）
+    ['release  必須ファイルがそろっている', 'release-archive-check', releaseTree(['a.php', 'b/c.php'], ['a.php', 'b/c.php', 'd.php']), 0, '/checked ([1-9]\d*) paths/'],
+    ['release  必須ファイルが欠けている', 'release-archive-check', releaseTree(['a.php', 'b/c.php'], ['a.php']), 1],
+    ['release  一覧が空', 'release-archive-check', releaseTree([], ['a.php']), 2],
+];
+
+// ---------------------------------------------------------------------------
+// 実行
+// ---------------------------------------------------------------------------
+
+function lintCommand(string $scripts, string $lint, string $dir): array
+{
+    if ($lint === 'release-archive-check') {
+        return ['bash', $scripts . '/release-archive-check.sh', $dir . '/evo.zip', '--root=' . $dir];
+    }
+    return [PHP_BINARY, $scripts . '/' . $lint . '.php', '--root=' . $dir];
+}
+
+$failed = 0;
+foreach ($cases as $case) {
+    [$name, $lint, $build, $expectCode] = $case;
+    $countPattern = $case[4] ?? null;
+
+    $dir = sys_get_temp_dir() . '/lint-selftest-' . bin2hex(random_bytes(6));
+    mkdir($dir);
+    $build($dir);
+
+    [$code, $out] = runCommand(lintCommand($scripts, $lint, $dir));
+    removeTree($dir);
+
+    $problem = null;
+    if ($code !== $expectCode) {
+        $problem = "終了コードが {$code}（期待は {$expectCode}）";
+    } elseif ($countPattern !== null) {
+        if (!preg_match($countPattern, $out, $m)) {
+            $problem = "走査した件数が 0 か、読み取れない（{$countPattern}）";
+        }
+    }
+
+    if ($problem === null) {
+        echo "ok    {$name}\n";
+        continue;
+    }
+    $failed++;
+    echo "FAIL  {$name}: {$problem}\n";
+    foreach (explode("\n", trim($out)) as $line) {
+        echo "        {$line}\n";
+    }
+}
+
+echo count($cases), ' cases, ', $failed, " failed\n";
+exit($failed ? 1 : 0);

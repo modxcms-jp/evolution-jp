@@ -21,7 +21,7 @@
  *               既知の取りこぼし: 括弧で包む（trim((getv('x')))）・@ を付ける（trim(@getv('x'))）・連結する（hsc(getv('x') . 'a')）形。
  *               メソッドは evo()->hsc() / ->htmlspecialchars() だけ対象にする。(string) の直後の生の値も検出する
  *
- * 実行: php .github/scripts/security-lint.php
+ * 実行: php .github/scripts/security-lint.php [--root=<ルート>]
  * 違反がなければ "0 violations" と出して終了コード 0、あれば 1 で終わる。走査したファイル数を最後の行の前に出す。
  * 走査の対象が 0 件のとき（processors が空など、何も見ていない）は終了コード 2 で終わる。
  *
@@ -30,6 +30,11 @@
  */
 
 $root = dirname(__DIR__, 2);
+foreach (array_slice($argv, 1) as $arg) {
+    if (strpos($arg, '--root=') === 0) {
+        $root = rtrim(substr($arg, 7), '/');
+    }
+}
 
 // 状態を変えるが、CSRF の一覧に入れない processor のアクション（理由を書く）
 $csrfExcludedActions = [

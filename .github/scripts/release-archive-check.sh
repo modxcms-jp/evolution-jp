@@ -2,7 +2,7 @@
 # 配布物に必ず入っているべきファイル（release-required-files.txt）が、
 # zip に入っているかを確かめる（Issue #1811）。
 #
-# 実行: bash .github/scripts/release-archive-check.sh [zip のパス]
+# 実行: bash .github/scripts/release-archive-check.sh [zip のパス] [--root=<ルート>]
 # zip を省くと、現在の HEAD から配布 zip と同じ作り方（build-release-zip.sh）で作って確かめる。
 # 欠けがなければ "0 violations" と出して終了コード 0、あれば 1 で終わる。
 # 確かめた項目数も出す。一覧に項目が 1 つもないとき（何も見ていない）は終了コード 2 で終わる。
@@ -11,7 +11,13 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 list="${root}/.github/scripts/release-required-files.txt"
 
-zip="${1:-}"
+zip=""
+for arg in "$@"; do
+    case "$arg" in
+        --root=*) root="${arg#--root=}"; list="${root}/.github/scripts/release-required-files.txt" ;;
+        *) zip="$arg" ;;
+    esac
+done
 if [ -z "$zip" ]; then
     tmp="$(mktemp -d)"
     trap 'rm -rf "$tmp"' EXIT
