@@ -18,6 +18,9 @@ require_once(__DIR__ . '/traits/document.parser.subparser.trait.php');
 class DocumentParser
 {
     use DocumentParserSubParserTrait;
+
+    // ページのキャッシュのファイルの先頭に置く終了の行（直接開かれたときに中身を出さない）。index.php の早い返しも同じ文字列で照合する
+    const PAGE_CACHE_GUARD = '<?php header("HTTP/1.0 404 Not Found");exit; ?>';
     public $version;
     public $db; // db object
     public $event, $Event; // event object
@@ -1025,14 +1028,14 @@ class DocumentParser
                 $cacheSource = '';
                 switch ($this->config('cache_type')) {
                     case '1':
-                        $cacheGuard = '<?php header("HTTP/1.0 404 Not Found");exit; ?>';
+                        $cacheGuard = self::PAGE_CACHE_GUARD;
                         $cacheSource = 'qs:' . $this->qs_source . "\n";
                         $cacheContent = serialize($this->documentObject);
                         $cacheContent .= "<!--__MODxCacheSpliter__-->{$this->documentContent}";
                         $filename = "{$this->uri_parent_dir}docid_{$docid}{$this->qs_hash}";
                         break;
                     case '2':
-                        $cacheGuard = '<?php header("HTTP/1.0 404 Not Found");exit; ?>';
+                        $cacheGuard = self::PAGE_CACHE_GUARD;
                         $cacheSource = request_uri() . "\n";
                         $cacheContent = serialize($this->doc('contentType'));
                         $cacheContent .= "<!--__MODxCacheSpliter__-->{$this->documentOutput}";
