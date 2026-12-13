@@ -13,7 +13,7 @@ $tmp = [
 ];
 evo()->invokeEvent("OnBeforeManagerLogout", $tmp);
 
-if (isset($_COOKIE[session_name()])) {
+if (cookiev(session_name()) !== null) {
     setcookie(
         session_name(),
         '',

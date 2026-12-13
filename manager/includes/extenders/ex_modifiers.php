@@ -1570,7 +1570,7 @@ class MODIFIERS
 
             // If we haven't yet found the modifier, let's look elsewhere
             default:
-                $_ = compact('key', 'value', 'cmd', 'opt');
+                $_ = ['key' => $key, 'value' => $value, 'cmd' => $cmd, 'opt' => $opt];
                 $_['url'] = serverv('REQUEST_URI');
                 $_['ip'] = serverv('REMOTE_ADDR');
                 $_['ua'] = user_agent();

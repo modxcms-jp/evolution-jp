@@ -264,12 +264,13 @@ class ManagerAPI
      */
     public function saveFormValues($id = 0, array $override = [])
     {
-        if (!$_POST) {
+        $posted = postv();
+        if (!$posted) {
             return false;
         }
         $actionId = $id ?: $this->action;
         // パスワードは差し戻さない（セッションに平文を残さない）
-        $values = array_diff_key(array_merge($_POST, $override), array_flip(EvoPasswordPolicy::FORM_FIELDS));
+        $values = array_diff_key(array_merge($posted, $override), array_flip(EvoPasswordPolicy::FORM_FIELDS));
         $_SESSION['mgrFormValues'][$actionId] = $values;
         return true;
     }
