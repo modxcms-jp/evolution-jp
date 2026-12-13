@@ -1,0 +1,690 @@
+{
+  "description": "修飾子なしのタグの値が自分に戻る書き方（解析せずに差し込む値の循環）と、循環に見えて止めない書き方",
+  "source": "#2017（PR #2042、1.3 系は PR #2046）",
+  "templates": {
+    "tr_p_twice": "<!--tr:begin-->[*content*]|[*content*]<!--tr:end-->",
+    "tr_p_tplchunk": "<!--tr:begin-->[*content*]|{{tr_p_readcontent}}<!--tr:end-->"
+  },
+  "chunks": {
+    "tr_p_readcontent": "[*content*]",
+    "tr_p_cs": "x[[tr_p_cs_snip]]",
+    "tr_p_cs2": "x[[tr_p_cs2_snip]][[tr_p_cs2_snip]]",
+    "tr_p_wrap": "<w>[+body+]</w>",
+    "tr_p_self": "a{{tr_p_self}}b",
+    "tr_p_plain": "PC",
+    "tr_p_row": "<r>[+title+]</r>"
+  },
+  "snippets": {
+    "tr_p_snip1": "return 'x[[tr_p_snip1]]';",
+    "tr_p_snip2": "return 'x[[tr_p_snip2]][[tr_p_snip2]]';",
+    "tr_p_sniparg": "return 'x[[tr_p_sniparg? &a=`' . $a . '`]]';",
+    "tr_p_snipa": "return 'a[[tr_p_snipb]]';",
+    "tr_p_snipb": "return 'b[[tr_p_snipa]]';",
+    "tr_p_usnip1": "return 'x[!tr_p_usnip1!]';",
+    "tr_p_usnip2": "return 'x[!tr_p_usnip2!][!tr_p_usnip2!]';",
+    "tr_p_phset": "$modx->setPlaceholder('tr_p_ph1', 'p[+tr_p_ph1+]');\n$modx->setPlaceholder('tr_p_ph2', 'p[+tr_p_ph2+][+tr_p_ph2+]');\n$modx->setPlaceholder('tr_p_pha', 'a[+tr_p_phb+]');\n$modx->setPlaceholder('tr_p_phb', 'b[+tr_p_pha+]');\n$modx->setPlaceholder('tr_p_phplain', 'PP');\n$modx->setPlaceholder('title', 'T');\nreturn '';",
+    "tr_p_cs_snip": "return 'y{{tr_p_cs}}';",
+    "tr_p_cs2_snip": "return 'y{{tr_p_cs2}}';",
+    "tr_p_snipcontent": "return 's[*content*]';",
+    "tr_p_echo": "return isset($v) ? $v : '';",
+    "tr_p_state": "$n = (int)$modx->getPlaceholder('tr_p_state_n') + 1;\n$modx->setPlaceholder('tr_p_state_n', $n);\nreturn $n < 4 ? 'x[[tr_p_state]]' : 'x';",
+    "tr_p_onlyself": "return '[[tr_p_onlyself]]';",
+    "tr_p_touncached": "return '[!tr_p_touncached!]';",
+    "tr_p_count": "$n = (int)$modx->getPlaceholder('tr_p_count_n') + 1;\n$modx->setPlaceholder('tr_p_count_n', $n);\nreturn $n < 4 ? \"n{$n}[[tr_p_count]]\" : \"n{$n}\";",
+    "tr_p_tree": "$d = (int)$d;\nreturn $d >= 3 ? \"leaf{$d}\" : \"d{$d}[[tr_p_tree? &d=`\" . ($d + 1) . '`]]';",
+    "tr_p_changing": "$n = (int)$modx->getPlaceholder('tr_p_changing_n') + 1;\n$modx->setPlaceholder('tr_p_changing_n', $n);\nreturn \"v{$n}[[tr_p_changing]]\";",
+    "tr_p_argcycle": "return 'x[[tr_p_argcycle? &a=`[(tr_p_plainset)]`]]';"
+  },
+  "tvs": {
+    "tr_p_tv1": "",
+    "tr_p_tv2": ""
+  },
+  "settings": {
+    "tr_p_set1": "s[(tr_p_set1)]",
+    "tr_p_set2": "s[(tr_p_set2)][(tr_p_set2)]",
+    "tr_p_seta": "a[(tr_p_setb)]",
+    "tr_p_setb": "b[(tr_p_seta)]",
+    "tr_p_setcontent": "s[*content*]",
+    "tr_p_plainset": "PS",
+    "tr_p_c1": "1[(tr_p_c2)]",
+    "tr_p_c2": "2[(tr_p_c3)]",
+    "tr_p_c3": "3[(tr_p_c4)]",
+    "tr_p_c4": "4[(tr_p_c5)]",
+    "tr_p_c5": "5[(tr_p_c6)]",
+    "tr_p_c6": "6[(tr_p_c7)]",
+    "tr_p_c7": "7[(tr_p_c8)]",
+    "tr_p_c8": "8[(tr_p_c9)]",
+    "tr_p_c9": "9[(tr_p_c10)]",
+    "tr_p_c10": "10[(tr_p_c11)]",
+    "tr_p_c11": "11[(tr_p_c12)]",
+    "tr_p_c12": "12end"
+  },
+  "cases": [
+    {
+      "name": "content-self",
+      "title": "本文に [*content*] を 1 つ",
+      "doc": {
+        "content": "A [*content*] B"
+      },
+      "expect": {
+        "status": 200,
+        "body": "A  B",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "content-self-x2",
+      "title": "本文に [*content*] を 2 つ",
+      "doc": {
+        "content": "A [*content*] B [*content*] C"
+      },
+      "expect": {
+        "status": 200,
+        "body": "A  B  C",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "content-self-x3",
+      "title": "本文に [*content*] を 3 つ",
+      "doc": {
+        "content": "A [*content*] B [*content*] C [*content*] D"
+      },
+      "expect": {
+        "status": 200,
+        "body": "A  B  C  D",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "template-twice-content-self",
+      "title": "テンプレートが [*content*] を 2 か所で読み、本文に [*content*]",
+      "doc": {
+        "template": "tr_p_twice",
+        "content": "A[*content*]B"
+      },
+      "expect": {
+        "status": 200,
+        "body": "AB|AB",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "introtext-content-mutual",
+      "title": "[*introtext*] と [*content*] が互いを含む（1 つずつ）",
+      "doc": {
+        "introtext": "i[*content*]",
+        "content": "c[*introtext*]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "ci",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "introtext-content-mutual-x2",
+      "title": "[*introtext*] と [*content*] が互いを含む（2 つずつ）",
+      "doc": {
+        "introtext": "i[*content*][*content*]",
+        "content": "c[*introtext*][*introtext*]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "cii",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "three-field-ring",
+      "title": "3 つの項目の輪",
+      "doc": {
+        "longtitle": "l[*introtext*]",
+        "introtext": "i[*content*]",
+        "content": "c[*longtitle*]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "cli",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "tv-mutual",
+      "title": "テンプレート変数どうしが互いを含む",
+      "doc": {
+        "tv": {
+          "tr_p_tv1": "1[*tr_p_tv2*]",
+          "tr_p_tv2": "2[*tr_p_tv1*]"
+        },
+        "content": "[*tr_p_tv1*]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "12",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "docs-mutual",
+      "title": "文書 A と B が [*content@id*] で互いを読む",
+      "doc": {
+        "content": "a[*content@%id:b%*]"
+      },
+      "docs": {
+        "b": {
+          "content": "b[*content@%id:self%*]"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "aba",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "content-own-id-colon",
+      "title": "[*content:自分の id*] を 1 つ",
+      "doc": {
+        "content": "A[*content:%id:self%*]B"
+      },
+      "expect": {
+        "status": 200,
+        "body": "AABB",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "content-own-id-at",
+      "title": "[*content@自分の id*] を 1 つ",
+      "doc": {
+        "content": "A[*content@%id:self%*]B"
+      },
+      "expect": {
+        "status": 200,
+        "body": "AABB",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "content-own-id-at-x2",
+      "title": "[*content@自分の id*] を 2 つ",
+      "doc": {
+        "content": "A[*content@%id:self%*][*content@%id:self%*]B"
+      },
+      "expect": {
+        "status": 200,
+        "body": "AABABB",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "setting-self",
+      "title": "[(setting)] の値に自分を 1 つ",
+      "doc": {
+        "content": "[(tr_p_set1)]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "s",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "setting-self-x2",
+      "title": "[(setting)] の値に自分を 2 つ",
+      "doc": {
+        "content": "[(tr_p_set2)]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "s",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "setting-mutual",
+      "title": "2 つの設定が互いを含む",
+      "doc": {
+        "content": "[(tr_p_seta)]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "ab",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "snippet-self",
+      "title": "[[snippet]] の出力に自分を 1 つ",
+      "doc": {
+        "content": "[[tr_p_snip1]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "x",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "snippet-self-x2",
+      "title": "[[snippet]] の出力に自分を 2 つ",
+      "doc": {
+        "content": "[[tr_p_snip2]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "x",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "snippet-self-arg",
+      "title": "[[snippet]] の出力に引数つきの自分",
+      "doc": {
+        "content": "[[tr_p_sniparg? &a=`1`]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "x",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "snippet-mutual",
+      "title": "2 つのスニペットが互いを出力",
+      "doc": {
+        "content": "[[tr_p_snipa]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "ab",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "uncached-snippet-self",
+      "title": "[!snippet!] の出力に自分を 1 つ",
+      "doc": {
+        "content": "[!tr_p_usnip1!]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "x",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "uncached-snippet-self-x2",
+      "title": "[!snippet!] の出力に自分を 2 つ",
+      "doc": {
+        "content": "[!tr_p_usnip2!]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "x",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "placeholder-self",
+      "title": "[+placeholder+] の値に自分を 1 つ",
+      "doc": {
+        "content": "[[tr_p_phset]][+tr_p_ph1+]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "p",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "placeholder-self-x2",
+      "title": "[+placeholder+] の値に自分を 2 つ",
+      "doc": {
+        "content": "[[tr_p_phset]][+tr_p_ph2+]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "p",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "placeholder-mutual",
+      "title": "2 つのプレースホルダーが互いを含む",
+      "doc": {
+        "content": "[[tr_p_phset]][+tr_p_pha+]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "ab",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "chunk-snippet-same-chunk",
+      "title": "チャンクの中のスニペットが同じチャンクを出力（1 つ）",
+      "doc": {
+        "content": "{{tr_p_cs}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "xy",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "chunk-snippet-same-chunk-x2",
+      "title": "チャンクの中のスニペットが同じチャンクを出力（2 つ）",
+      "doc": {
+        "content": "{{tr_p_cs2}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "xyy",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "content-setting-mutual",
+      "title": "本文と [(setting)] が互いを含む",
+      "doc": {
+        "content": "c[(tr_p_setcontent)]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "cs",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "content-snippet-mutual",
+      "title": "本文と [[snippet]] が互いを含む",
+      "doc": {
+        "content": "c[[tr_p_snipcontent]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "cs",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "chunk-arg-content",
+      "title": "チャンクの引数に書いた [*content*]",
+      "doc": {
+        "content": "{{tr_p_wrap? &body=`[*content*]`}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<w></w>",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "snippet-arg-content",
+      "title": "スニペットの引数に書いた [*content*]",
+      "doc": {
+        "content": "[[tr_p_echo? &v=`[*content*]`]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "chunk-self",
+      "title": "{{a}} の中の {{a}}（#2013 の経路）",
+      "doc": {
+        "content": "{{tr_p_self}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "ab",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "chunk-reads-content",
+      "title": "チャンクが本文を読み、本文がそのチャンクを呼ぶ",
+      "doc": {
+        "content": "c{{tr_p_readcontent}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "cc",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "snippet-state-ends",
+      "title": "出力が同じまま、中の状態で終わるスニペット",
+      "doc": {
+        "content": "[[tr_p_state]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "x",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "snippet-returns-own-call",
+      "title": "自分の呼び出しだけを返すスニペット（2 か所に書く）",
+      "doc": {
+        "content": "a[[tr_p_onlyself]]b[[tr_p_onlyself]]c"
+      },
+      "expect": {
+        "status": 200,
+        "body": "abc"
+      }
+    },
+    {
+      "name": "snippet-returns-uncached-self",
+      "title": "[!自分!] を返すスニペット",
+      "doc": {
+        "content": "a[[tr_p_touncached]]b"
+      },
+      "expect": {
+        "status": 200,
+        "body": "a[!tr_p_touncached!]b"
+      }
+    },
+    {
+      "name": "snippet-counting",
+      "title": "回数を出力に入れて数えるスニペット",
+      "doc": {
+        "content": "[[tr_p_count]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "n1n2n3n4"
+      }
+    },
+    {
+      "name": "snippet-tree",
+      "title": "引数を変えて木を下りるスニペット",
+      "doc": {
+        "content": "[[tr_p_tree? &d=`0`]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "d0d1d2leaf3"
+      }
+    },
+    {
+      "name": "same-tags-side-by-side",
+      "title": "同じタグを並べる（項目・設定・スニペット・チャンク・プレースホルダー）",
+      "doc": {
+        "longtitle": "LT",
+        "content": "[[tr_p_phset]][*longtitle*][*longtitle*] [(tr_p_plainset)][(tr_p_plainset)] [[tr_p_echo? &v=`e`]][[tr_p_echo? &v=`e`]] {{tr_p_plain}}{{tr_p_plain}} [+tr_p_phplain+][+tr_p_phplain+]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "LTLT PSPS ee PCPC PPPP"
+      }
+    },
+    {
+      "name": "same-field-from-two-fields",
+      "title": "同じ項目を 2 つの項目から読む",
+      "doc": {
+        "longtitle": "LT",
+        "introtext": "i[*longtitle*]",
+        "description": "d[*longtitle*]",
+        "content": "[*introtext*]|[*description*]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "iLT|dLT"
+      }
+    },
+    {
+      "name": "content-from-template-and-chunk",
+      "title": "本文をテンプレートとチャンクの両方から読む",
+      "doc": {
+        "template": "tr_p_tplchunk",
+        "content": "plain"
+      },
+      "expect": {
+        "status": 200,
+        "body": "plain|plain"
+      }
+    },
+    {
+      "name": "chunk-arg-same-name-placeholder",
+      "title": "同じ名前で外の値を渡す（{{row? &title=`[+title+]`}}）",
+      "doc": {
+        "content": "[[tr_p_phset]]{{tr_p_row? &title=`[+title+]`}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<r>T</r>"
+      }
+    },
+    {
+      "name": "deep-settings",
+      "title": "修飾子なしの設定を 12 段つなぐ",
+      "doc": {
+        "content": "[(tr_p_c1)]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "12345678910"
+      }
+    },
+    {
+      "name": "literal-self",
+      "title": "<@LITERAL> の中に自分のタグ（テンプレートとチャンクの両方から読む）",
+      "doc": {
+        "template": "tr_p_tplchunk",
+        "content": "A<@LITERAL>[*content*]<@ENDLITERAL>B"
+      },
+      "expect": {
+        "status": 200,
+        "body": "A[*content*]B|A[*content*]B"
+      }
+    },
+    {
+      "name": "ignore-self",
+      "title": "<!--@IGNORE--> の中に自分のタグ（テンプレートとチャンクの両方から読む）",
+      "doc": {
+        "template": "tr_p_tplchunk",
+        "content": "A<!--@IGNORE-->[*content*]<!--@ENDIGNORE-->B"
+      },
+      "expect": {
+        "status": 200,
+        "body": "AB|AB"
+      }
+    },
+    {
+      "name": "snippet-changing-value",
+      "title": "値が変わり続けるスニペット（止められないもの）",
+      "doc": {
+        "content": "[[tr_p_changing]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "v1v2v3v4v5v6v7v8v9v10"
+      }
+    },
+    {
+      "name": "snippet-arg-tag-cycle",
+      "title": "引数の中のタグが先に置き換わる呼び出しを通る循環（止められないもの）",
+      "doc": {
+        "content": "[[tr_p_argcycle? &a=`[(tr_p_plainset)]`]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "xxxxxxxxxx"
+      }
+    }
+  ]
+}

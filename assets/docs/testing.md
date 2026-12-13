@@ -1,8 +1,17 @@
-# 単体テスト（PHPUnit）
+# テスト
 
-グローバルの状態を持たないクラスと関数の単体テストを `tests/` に置く。DB・`$modx` を使うものはここでは確かめない（DB と HTTP の確認は別の仕組み）。
+自動のテストは 2 種類ある。確かめたいものが DB・`$modx` を使うかどうかで選ぶ。
 
-## 実行
+| 種類 | 対象 | 置き場所 | 流れるとき |
+| --- | --- | --- | --- |
+| 単体テスト（PHPUnit） | グローバルの状態を持たないクラスと関数 | `tests/` | すべての PR と main への push |
+| HTTP と DB の回帰テスト | DB と `$modx` を通る動き（今はタグの展開） | `.github/validation/` | 夜間の定期実行（`.github/workflows/nightly-validation.yml`） |
+
+## 単体テスト（PHPUnit）
+
+グローバルの状態を持たないクラスと関数の単体テストを `tests/` に置く。DB・`$modx` を使うものはここでは確かめない（下の「タグの展開の回帰テスト」の仕組みで確かめる）。
+
+### 実行
 
 リポジトリの直下で、Docker の公式イメージを使う（ホストの PHP に頼らない）。
 
@@ -18,7 +27,7 @@ docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/w -w /w php:7.4-cli vendor/bin
 - CI は `.github/workflows/phpunit.yml`。すべての PR と main への push で、下限（7.4）と上限（8.5）の 2 本を回す
 - PHP の警告・非推奨・notice は例外になり、テストが失敗する（`phpunit.xml.dist` の `convert*ToExceptions`）
 
-## 置き場所と書き方
+### 置き場所と書き方
 
 - `tests/bootstrap.php`: 必要なファイルだけを `require_once` する。`$modx` を作らない。読むだけで DB・`$modx` に触れるファイルは足さない
 - `tests/Unit/<対象>Test.php`: クラス名は `<対象>Test`、テストは `test…` のメソッド
@@ -27,6 +36,78 @@ docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/w -w /w php:7.4-cli vendor/bin
 - ファイルを使う処理（`EvoHtaccess` など）は、`sys_get_temp_dir()` に一時のディレクトリを作り、`tearDown()` で消す
 - 過去に直した不具合の再発を防ぐテストから足す。クラスのコメントに Issue 番号を書く（何が壊れていたかが分かる）
 
-## 配布 zip に入れない
+### 配布 zip に入れない
 
 `/tests/`・`/vendor/`・`/composer.json`・`/composer.lock`・`/phpunit.xml.dist` は `.gitattributes` の `export-ignore` で配布 zip から外す。`composer.json` は開発用の依存だけを書く。
+
+## タグの展開の回帰テスト（HTTP と DB）
+
+タグの書き方（入れ子・循環・修飾子・閉じていない記号 など）と、その出力の組を、Docker の検証環境で繰り返し確かめる。期待値は「今の main の出力」で、正しい仕様を決めたものではない（今の挙動を記録するテスト。#2074 のパーサーの刷新と #2059 の分け直しで、意図しない変化に気づくためのもの）。不具合とわかっている出力も、直すまでは今の出力のまま記録する（ケースの `title` と `source` に、直す予定の Issue を書く）。
+
+### 置き場所
+
+- `.github/validation/tag-regression.js`: 流すスクリプト
+- `.github/validation/tag-regression/*.json`: フィクスチャ。題材ごとに 1 ファイル（`pairing.json`: 記号の組み方、`cycle-modifier.json`・`cycle-plain.json`: 循環、`conditional.json`: 条件分岐の中のタグ、`placeholder-swap.json`: プレースホルダーの入れ替え、`modifier.json`: 修飾子）
+
+### 流し方
+
+検証環境を起動してサイトを入れたあと（`.claude/skills/adaptive-validation-runner/references/environment.md` の「起動からスモークテストまで」）、リポジトリの直下で流す。Playwright は使わない。`EVO_VALIDATE_NAME`・`EVO_BIND_IP` などは、ほかの検証のスクリプトと同じ。
+
+```
+node .github/validation/tag-regression.js
+node .github/validation/tag-regression.js --filter=cycle-plain/content-self
+node .github/validation/tag-regression.js --clean
+```
+
+- フィクスチャの要素と文書を DB に入れ（前に入れたものは消して入れ直す）、`php evo.php cache:clear` のあと、ケースの文書を `index.php?id=<id>` で 2 回ずつ取る。1 回めはページキャッシュを作る取得、2 回めはキャッシュから読む取得
+- `--filter=<文字列>` は、名前（`<ファイル名>/<name>`）にその文字列を含むケースだけを流す
+- `--clean` は、入れたデータを消して終わる。消す対象は、名前が `tr_` で始まるテンプレート・チャンク・スニペット・テンプレート変数・設定と、id が 920000〜929999 の文書
+- 失敗したケースは、入力と、期待と実際の違う項目を出す。1 件でも失敗すれば終了コード 1
+- CI では、`nightly-validation.yml` の `install-smoke` の 2 本（標準の組み合わせと、下限の PHP 7.4・MySQL 5.7）で流す。期待値は 1 つで、どちらの版でも同じ出力になることも確かめている
+
+### フィクスチャの形
+
+```json
+{
+  "description": "このファイルの題材",
+  "source": "#2017（PR #2042）",
+  "templates": { "tr_p_twice": "<!--tr:begin-->[*content*]|[*content*]<!--tr:end-->" },
+  "chunks": { "tr_p_wrap": "<w>[+body+]</w>" },
+  "snippets": { "tr_p_echo": "return isset($v) ? $v : '';" },
+  "tvs": { "tr_p_tv1": "" },
+  "settings": { "tr_p_set1": "s[(tr_p_set1)]" },
+  "cases": [
+    {
+      "name": "content-self",
+      "title": "本文に [*content*] を 1 つ",
+      "doc": { "content": "A [*content*] B" },
+      "expect": { "status": 200, "body": "A  B", "log": { "warning": 1 } }
+    }
+  ]
+}
+```
+
+- `templates`・`chunks`・`snippets`・`tvs`（値は既定値）・`settings` は、すべてのファイルのものを 1 つのサイトに入れる。名前は `tr_` で始め、ファイルをまたいで重ならないようにする（ファイルごとに `tr_p_` のような接頭辞を決めている）。スニペットは `<?php` を付けない PHP のコード。テンプレート変数は、フィクスチャのすべてのテンプレートに割り当てる
+- 1 ケースは 1 つの文書（`doc`）。書ける項目は `content`・`pagetitle`・`longtitle`・`description`・`introtext`・`menuindex`、`template`（フィクスチャのテンプレートの名前）、`tv`（テンプレート変数の名前と値）、`cacheable`（`0` でキャッシュしない文書。書かなければキャッシュする）
+- ほかの文書が要るときは、`docs` にキーを付けて書く（`"docs": { "b": { "content": "…" } }`）。文書の値の中の `%id:self%`・`%id:b%` は、その文書の id に置き換わる
+- 比べるのは、テンプレートに書いた目印 `<!--tr:begin-->` と `<!--tr:end-->` の間の断片。`template` を書かないケースは、本文だけを目印で囲んだテンプレート（`tr_default`）を使う。テンプレートを足すときは、目印を自分で書く
+- `expect` の項目
+  - `status`: HTTP のステータス。500 番台のときは、断片を比べない（エラーの画面にはパスや行番号が入る）
+  - `body`: 目印の間の断片。出力の中の文書の id は `%id:self%` などに戻して比べる
+  - `unmarked`: 目印が出力に無いときの、本文の全体（`body` の代わり）
+  - `cached`: 2 回めの取得が 1 回めと違うときだけ、2 回めの `status` と `body`
+  - `log`: 1 回めの取得でシステムログ（`temp/logs/system/`）に足された行の、レベルごとの件数。無ければ書かない。循環を止めたときの警告は `{ "warning": 1 }`
+
+### ケースを足す・期待値を直す
+
+- ケースを足すときは、`expect` を書かずに `cases` へ足し、`--update` で今の出力を書き込む。書き込まれた値を、意図した出力かどうか読んで確かめてからコミットする
+- 出力を変える PR（意図した仕様の変更・不具合の修正）では、`--update` でフィクスチャを書き直し、同じ PR に含める。PR の本文に、どのケースの出力がなぜ変わるかを書く。レビューでは、フィクスチャの差分が、変えるつもりの出力だけかを見る
+
+  ```
+  node .github/validation/tag-regression.js --update
+  git diff .github/validation/tag-regression/
+  ```
+
+- `--update` は、期待値の違うケースの `expect` だけを書き直す（ファイルは `JSON.stringify` のインデント 2 の形で書き出す。手で直すときも同じ形にする）
+- ケースは、ほかのケースの結果に頼らないように書く。値を数えるスニペットは、リクエストの中だけで数える（プレースホルダーに持つ）。日時・乱数・サンプルサイトの文書に左右される出力は入れない
+- 止まらない再帰（メモリの上限まで続くもの）は入れない。PHP の版で結果が変わる

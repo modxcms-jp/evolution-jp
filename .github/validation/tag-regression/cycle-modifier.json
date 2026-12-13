@@ -1,0 +1,419 @@
+{
+  "description": "値を先に展開し切る経路（修飾子つきのタグ・チャンクの中身）の循環と、循環に見えて止めない書き方",
+  "source": "#2013（PR #2019）",
+  "chunks": {
+    "tr_m_self": "a{{tr_m_self}}b",
+    "tr_m_selftrim": "a{{tr_m_selftrim:trim}}b",
+    "tr_m_x": "x{{tr_m_y}}",
+    "tr_m_y": "y{{tr_m_x}}",
+    "tr_m_argself": "[*longtitle:ifempty(`a{{tr_m_argself}}b`)*]",
+    "tr_m_start": "[*menuindex:setvar(i)*]v=[+i+] {{tr_m_count}}",
+    "tr_m_count": "<@IF:[+i+] < 93>c[+i+][+i:math(`?+1`):setvar(i)+]{{tr_m_count}}<@ENDIF>",
+    "tr_m_panel": "<p>[+body+]</p>",
+    "tr_m_row": "<li>[+n+]{{tr_m_panel? &body=`in`}}</li>",
+    "tr_m_level": "<l[+n+]>[[tr_m_down? &n=`[+n+]`]]</l>",
+    "tr_m_wrap": "<u>[+body+]</u>",
+    "tr_m_gwrap": "<u>[+tr_m_gph+][+z+]</u>",
+    "tr_m_echo": "<e>[+p+]</e>",
+    "tr_m_grow": "g[+n+]{{tr_m_grow? &n=`[+n+]1`}}",
+    "tr_m_d1": "1{{tr_m_d2:trim}}",
+    "tr_m_e1": "1{{tr_m_e2}}",
+    "tr_m_d2": "2{{tr_m_d3:trim}}",
+    "tr_m_e2": "2{{tr_m_e3}}",
+    "tr_m_d3": "3{{tr_m_d4:trim}}",
+    "tr_m_e3": "3{{tr_m_e4}}",
+    "tr_m_d4": "4{{tr_m_d5:trim}}",
+    "tr_m_e4": "4{{tr_m_e5}}",
+    "tr_m_d5": "5{{tr_m_d6:trim}}",
+    "tr_m_e5": "5{{tr_m_e6}}",
+    "tr_m_d6": "6{{tr_m_d7:trim}}",
+    "tr_m_e6": "6{{tr_m_e7}}",
+    "tr_m_d7": "7{{tr_m_d8:trim}}",
+    "tr_m_e7": "7{{tr_m_e8}}",
+    "tr_m_d8": "8{{tr_m_d9:trim}}",
+    "tr_m_e8": "8{{tr_m_e9}}",
+    "tr_m_d9": "9{{tr_m_d10:trim}}",
+    "tr_m_e9": "9{{tr_m_e10}}",
+    "tr_m_d10": "10{{tr_m_d11:trim}}",
+    "tr_m_e10": "10{{tr_m_e11}}",
+    "tr_m_d11": "11{{tr_m_d12:trim}}",
+    "tr_m_e11": "11{{tr_m_e12}}",
+    "tr_m_d12": "12end",
+    "tr_m_e12": "12end"
+  },
+  "snippets": {
+    "tr_m_rows": "return 'r{{tr_m_panel? &body=`inner`}}';",
+    "tr_m_list": "$out = '';\nforeach (['1', '2'] as $n) {\n    $out .= $modx->parseText($modx->getChunk($tpl), ['n' => $n]);\n}\nreturn $out;",
+    "tr_m_down": "$n = (int)$n;\nif ($n <= 0) {\n    return 'end';\n}\nreturn '{{tr_m_level? &n=`' . ($n - 1) . '`}}';",
+    "tr_m_ph_once": "$modx->setPlaceholder('tr_m_ph', '{{tr_m_wrap? &body=`x`}}');\nreturn '';",
+    "tr_m_gph_set": "$modx->setPlaceholder('tr_m_gph', '{{tr_m_gwrap? &z=`1`}}');\nreturn '';",
+    "tr_m_cph_set": "$modx->setPlaceholder('tr_m_cph', '{{tr_m_wrap? &body=`[+tr_m_cph+]`}}');\nreturn '';",
+    "tr_m_loop": "return '{{tr_m_echo? &p=`[[tr_m_loop]]`}}';",
+    "tr_m_selfsnip": "return 'x[[tr_m_selfsnip:ucase]]';",
+    "tr_m_forward": "if ($modx->getPlaceholder('tr_m_forwarded')) {\n    return 'f';\n}\n$modx->setPlaceholder('tr_m_forwarded', '1');\n$modx->sendForward((int)$to);\nreturn '';"
+  },
+  "settings": {
+    "tr_m_selfset": "s[(tr_m_selfset:ucase)]"
+  },
+  "cases": [
+    {
+      "name": "content-summary",
+      "title": "本文に [*content:summary*]",
+      "doc": {
+        "content": "A [*content:summary*] B"
+      },
+      "expect": {
+        "status": 200,
+        "body": "A A  B",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "content-other-id-x3",
+      "title": "本文に [*content:別の文書の id*] を 3 行",
+      "doc": {
+        "content": "[*content:%id:part%*]\n[*content:%id:part%*]\n[*content:%id:part%*]"
+      },
+      "docs": {
+        "part": {
+          "content": "PART"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "PART\nPART\nPART"
+      }
+    },
+    {
+      "name": "modifier-arg-self",
+      "title": "修飾子の引数の中の自分",
+      "doc": {
+        "content": "[*longtitle:ifempty(`[*content:summary*]`)*]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "content-id-self-summary",
+      "title": "[*content:id(自分):summary*]",
+      "doc": {
+        "content": "A [*content:id(%id:self%):summary*] B"
+      },
+      "expect": {
+        "status": 200,
+        "body": "A A  B",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "content-summary-and-strlen",
+      "title": "[*content:summary*] と [*content:strlen*] を同じ本文に",
+      "doc": {
+        "content": "A [*content:summary*] [*content:strlen*] B"
+      },
+      "expect": {
+        "status": 200,
+        "body": "A A  5 B",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "chunk-self",
+      "title": "チャンクの中に自分",
+      "doc": {
+        "content": "{{tr_m_self}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "ab",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "chunk-self-modifier",
+      "title": "チャンクの中に修飾子つきの自分",
+      "doc": {
+        "content": "{{tr_m_selftrim}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "ab",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "chunk-mutual",
+      "title": "チャンク 2 つの相互",
+      "doc": {
+        "content": "{{tr_m_x}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "xy",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "chunk-mutual-side-by-side",
+      "title": "チャンク 2 つの相互を並べる",
+      "doc": {
+        "content": "{{tr_m_x}} {{tr_m_y}} {{tr_m_x}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "xy yx xy",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "chunk-modifier-arg-self",
+      "title": "チャンクの中の修飾子の引数に自分",
+      "doc": {
+        "content": "{{tr_m_argself}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "ab",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "snippet-modifier-self",
+      "title": "[[snippet:ucase]] の出力に自分の呼び出し",
+      "doc": {
+        "content": "[[tr_m_selfsnip:ucase]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "X",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "setting-modifier-self",
+      "title": "[(setting:ucase)] の値に自分",
+      "doc": {
+        "content": "[(tr_m_selfset:ucase)]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "S",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "recursive-chunk-setvar",
+      "title": ":setvar で数えて条件タグで止める再帰チャンク（deprecations.md の例）",
+      "doc": {
+        "menuindex": 90,
+        "content": "{{tr_m_start}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "v=91 c90",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "panel-snippet-output",
+      "title": "チャンクの引数のスニペットの出力に、外側と同じチャンク",
+      "doc": {
+        "content": "{{tr_m_panel? &body=`[[tr_m_rows]]`}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<p>r<p>inner</p></p>"
+      }
+    },
+    {
+      "name": "panel-row-tpl",
+      "title": "チャンクの引数のスニペットが、行のチャンクから外側と同じチャンクを呼ぶ",
+      "doc": {
+        "content": "{{tr_m_panel? &body=`[[tr_m_list? &tpl=`tr_m_row`]]`}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<p><li>1<p>in</p></li><li>2<p>in</p></li></p>"
+      }
+    },
+    {
+      "name": "finite-recursion",
+      "title": "スニペットで引数を減らしながら同じチャンクを 4 段重ねる",
+      "doc": {
+        "content": "{{tr_m_level? &n=`3`}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<l3><l2><l1><l0>end</l></l></l></l>"
+      }
+    },
+    {
+      "name": "placeholder-arg-same-chunk",
+      "title": "引数のプレースホルダーの値に外側と同じチャンク",
+      "doc": {
+        "content": "[[tr_m_ph_once]]{{tr_m_wrap? &body=`[+tr_m_ph+]`}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<u><u>x</u></u>"
+      }
+    },
+    {
+      "name": "global-placeholder-same-chunk",
+      "title": "チャンクの中身が読むプレースホルダーの値に同じチャンク",
+      "source": "#2013、#2017（PR #2042 で出力が変わった）",
+      "doc": {
+        "content": "[[tr_m_gph_set]]{{tr_m_gwrap}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<u><u>1</u></u>",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "placeholder-cycle",
+      "title": "プレースホルダーで同じ値を入れ直す循環",
+      "doc": {
+        "content": "[[tr_m_cph_set]]{{tr_m_wrap? &body=`[+tr_m_cph+]`}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<u><u></u></u>",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "send-forward",
+      "title": "修飾子の値の解析の途中で、スニペットが同じ文書へ sendForward()",
+      "doc": {
+        "longtitle": "[[tr_m_forward? &to=`%id:self%`]]x",
+        "content": "[*longtitle:ucase*]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "FX"
+      }
+    },
+    {
+      "name": "snippet-crossing-cycle",
+      "title": "スニペットを挟む循環",
+      "doc": {
+        "content": "{{tr_m_echo? &p=`[[tr_m_loop]]`}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<e><e></e></e>",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "chunk-growing-arg",
+      "title": "チャンクだけで引数が伸びる再帰",
+      "doc": {
+        "content": "{{tr_m_grow? &n=`1`}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "g1",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "deep-chunks-modifier",
+      "title": "12 段のチャンク（修飾子あり）",
+      "doc": {
+        "content": "{{tr_m_d1:trim}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "123456789101112end"
+      }
+    },
+    {
+      "name": "deep-chunks",
+      "title": "12 段のチャンク（修飾子なし）",
+      "doc": {
+        "content": "{{tr_m_e1}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "123456789101112end"
+      }
+    },
+    {
+      "name": "same-chunk-side-by-side",
+      "title": "同じチャンクを並べる",
+      "doc": {
+        "content": "{{tr_m_wrap? &body=`1`}}{{tr_m_wrap? &body=`2`}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<u>1</u><u>2</u>"
+      }
+    },
+    {
+      "name": "same-chunk-nested-arg",
+      "title": "同じチャンクを引数に重ねる",
+      "doc": {
+        "content": "{{tr_m_wrap? &body=`{{tr_m_wrap? &body=`inner`}}`}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<u><u>inner</u></u>"
+      }
+    },
+    {
+      "name": "other-doc-field",
+      "title": "別の文書の項目を id で読む",
+      "doc": {
+        "content": "[*pagetitle:%id:b%*]|[*pagetitle:%id:b%:ucase*]|[*pagetitle@%id:b%*]|[*pagetitle:id(%id:b%)*]"
+      },
+      "docs": {
+        "b": {
+          "pagetitle": "Other Title",
+          "content": ""
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "Other Title|OTHER TITLE|Other Title|Other Title"
+      }
+    }
+  ]
+}

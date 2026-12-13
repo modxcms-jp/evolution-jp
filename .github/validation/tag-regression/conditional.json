@@ -1,0 +1,287 @@
+{
+  "description": "条件分岐（<@IF>）・<!--@IGNORE-->・<!--@MODX:-->・<@LITERAL> の中に自分のタグを書いた値",
+  "source": "#2017（PR #2047）",
+  "templates": {
+    "tr_c_twice": "<!--tr:begin-->[*content*]|[*content*]<!--tr:end-->",
+    "tr_c_tplchunk": "<!--tr:begin-->[*content*]|{{tr_c_readcontent}}<!--tr:end-->"
+  },
+  "chunks": {
+    "tr_c_if0_c": "[(tr_c_if0)]",
+    "tr_c_cif0_c": "[(tr_c_cif0)]",
+    "tr_c_cif0sp_c": "[(tr_c_cif0sp)]",
+    "tr_c_else_c": "[(tr_c_else)]",
+    "tr_c_elseif_c": "[(tr_c_elseif)]",
+    "tr_c_nested_c": "[(tr_c_nested)]",
+    "tr_c_modxif_c": "[(tr_c_modxif)]",
+    "tr_c_ignoreblock_c": "[(tr_c_ignoreblock)]",
+    "tr_c_ignore_c": "[(tr_c_ignore)]",
+    "tr_c_literal_c": "[(tr_c_literal)]",
+    "tr_c_if1_c": "[(tr_c_if1)]",
+    "tr_c_modx_c": "[(tr_c_modx)]",
+    "tr_c_if0plus_c": "[(tr_c_if0plus)]",
+    "tr_c_readcontent": "[*content*]"
+  },
+  "snippets": {
+    "tr_c_snip": "return 'S<@IF:0>[[tr_c_snip]]<@ENDIF>E';",
+    "tr_c_usnip": "return 'S<@IF:0>[!tr_c_usnip!]<@ENDIF>E';",
+    "tr_c_phset": "$modx->setPlaceholder('tr_c_ph', 'S<@IF:0>[+tr_c_ph+]<@ENDIF>E');\nreturn '';"
+  },
+  "settings": {
+    "tr_c_if0": "S<@IF:0>[(tr_c_if0)]<@ENDIF>E",
+    "tr_c_cif0": "S<!--@IF:0>[(tr_c_cif0)]<!--@ENDIF-->E",
+    "tr_c_cif0sp": "S<!--@IF 0>[(tr_c_cif0sp)]<@ENDIF-->E",
+    "tr_c_else": "S<@IF:1>T<@ELSE>[(tr_c_else)]<@ENDIF>E",
+    "tr_c_elseif": "S<@IF:1>T<@ELSEIF:0>[(tr_c_elseif)]<@ENDIF>E",
+    "tr_c_nested": "S<@IF:1>T<@IF:0>[(tr_c_nested)]<@ENDIF><@ENDIF>E",
+    "tr_c_modxif": "S<!--@MODX:<@IF:0>[(tr_c_modxif)]<@ENDIF>-->E",
+    "tr_c_ignoreblock": "S<!--@IGNORE:BEGIN-->[(tr_c_ignoreblock)]<!--@IGNORE:END-->E",
+    "tr_c_ignore": "S<!--@IGNORE-->[(tr_c_ignore)]<!--@ENDIGNORE-->E",
+    "tr_c_literal": "S<@LITERAL>[(tr_c_literal)]<@ENDLITERAL>E",
+    "tr_c_if1": "S<@IF:1>[(tr_c_if1)]<@ENDIF>E",
+    "tr_c_modx": "S<!--@MODX:[(tr_c_modx)]-->E",
+    "tr_c_if0plus": "S<@IF:0>[(tr_c_if0plus)]<@ENDIF>[(tr_c_if0plus)]E"
+  },
+  "cases": [
+    {
+      "name": "setting-if0",
+      "title": "設定の値の、偽の <@IF:0> の中に自分（本文とチャンクから読む）",
+      "doc": {
+        "content": "[(tr_c_if0)]|{{tr_c_if0_c}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "SE|SE"
+      }
+    },
+    {
+      "name": "setting-cif0",
+      "title": "設定の値の、偽の <!--@IF:0> の中に自分（本文とチャンクから読む）",
+      "doc": {
+        "content": "[(tr_c_cif0)]|{{tr_c_cif0_c}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "SE|SE"
+      }
+    },
+    {
+      "name": "setting-cif0sp",
+      "title": "設定の値の、偽の <!--@IF 0> の中に自分（本文とチャンクから読む）",
+      "doc": {
+        "content": "[(tr_c_cif0sp)]|{{tr_c_cif0sp_c}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "SE|SE"
+      }
+    },
+    {
+      "name": "setting-else",
+      "title": "設定の値の、<@ELSE> の側に自分（本文とチャンクから読む）",
+      "doc": {
+        "content": "[(tr_c_else)]|{{tr_c_else_c}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "STE|STE"
+      }
+    },
+    {
+      "name": "setting-elseif",
+      "title": "設定の値の、<@ELSEIF:0> の側に自分（本文とチャンクから読む）",
+      "doc": {
+        "content": "[(tr_c_elseif)]|{{tr_c_elseif_c}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "STE|STE"
+      }
+    },
+    {
+      "name": "setting-nested",
+      "title": "設定の値の、入れ子の偽の枝に自分（本文とチャンクから読む）",
+      "doc": {
+        "content": "[(tr_c_nested)]|{{tr_c_nested_c}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "STE|STE"
+      }
+    },
+    {
+      "name": "setting-modxif",
+      "title": "設定の値の、<!--@MODX: の中の偽の条件分岐に自分（本文とチャンクから読む）",
+      "doc": {
+        "content": "[(tr_c_modxif)]|{{tr_c_modxif_c}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "SE|SE"
+      }
+    },
+    {
+      "name": "setting-ignoreblock",
+      "title": "設定の値の、<!--@IGNORE:BEGIN--> の中に自分（本文とチャンクから読む）",
+      "doc": {
+        "content": "[(tr_c_ignoreblock)]|{{tr_c_ignoreblock_c}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "SE|SE"
+      }
+    },
+    {
+      "name": "setting-ignore",
+      "title": "設定の値の、<!--@IGNORE--> の中に自分（本文とチャンクから読む）",
+      "doc": {
+        "content": "[(tr_c_ignore)]|{{tr_c_ignore_c}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "SE|SE"
+      }
+    },
+    {
+      "name": "setting-literal",
+      "title": "設定の値の、<@LITERAL> の中に自分（本文とチャンクから読む）",
+      "doc": {
+        "content": "[(tr_c_literal)]|{{tr_c_literal_c}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "S[(tr_c_literal)]E|S[(tr_c_literal)]E"
+      }
+    },
+    {
+      "name": "setting-if1",
+      "title": "設定の値の、真の <@IF:1> の中（条件分岐を通る循環。止められないもの）に自分（本文とチャンクから読む）",
+      "doc": {
+        "content": "[(tr_c_if1)]|{{tr_c_if1_c}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "SSSSSSSSSSSSSSSSSS<@IF:1>S<@IF:1><@ENDIF>E<@ENDIF>EEEEEEEEEEEEEEEEEE|SSSSSSSSSSSSSSSSSS<@IF:1>S<@IF:1><@ENDIF>E<@ENDIF>EEEEEEEEEEEEEEEEEE"
+      }
+    },
+    {
+      "name": "setting-modx",
+      "title": "設定の値の、<!--@MODX: の中（循環）に自分（本文とチャンクから読む）",
+      "doc": {
+        "content": "[(tr_c_modx)]|{{tr_c_modx_c}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "SE|",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "setting-if0plus",
+      "title": "設定の値の、偽の条件分岐の中と外の両方（循環）に自分（本文とチャンクから読む）",
+      "doc": {
+        "content": "[(tr_c_if0plus)]|{{tr_c_if0plus_c}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "SE|",
+        "log": {
+          "warning": 1
+        }
+      }
+    },
+    {
+      "name": "setting-if0-single",
+      "title": "設定の値の、偽の <@IF:0> の中に自分（1 つだけ読む）",
+      "doc": {
+        "content": "[(tr_c_if0)]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "SE"
+      }
+    },
+    {
+      "name": "snippet-if0-x2",
+      "title": "スニペットの出力の、偽の <@IF:0> の中に自分（2 つ並べる）",
+      "doc": {
+        "content": "[[tr_c_snip]]|[[tr_c_snip]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "SE|SE"
+      }
+    },
+    {
+      "name": "uncached-snippet-if0-x2",
+      "title": "キャッシュしないスニペットの出力の、偽の <@IF:0> の中に自分（2 つ並べる）",
+      "doc": {
+        "content": "[!tr_c_usnip!]|[!tr_c_usnip!]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "SE|SE"
+      }
+    },
+    {
+      "name": "placeholder-if0-x2",
+      "title": "プレースホルダーの値の、偽の <@IF:0> の中に自分（2 つ並べる）",
+      "doc": {
+        "content": "[[tr_c_phset]][+tr_c_ph+]|[+tr_c_ph+]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "SE|SE"
+      }
+    },
+    {
+      "name": "content-if0-template-and-chunk",
+      "title": "本文の、偽の <@IF:0> の中に自分（テンプレートとチャンクから読む）",
+      "doc": {
+        "template": "tr_c_tplchunk",
+        "content": "S<@IF:0>[*content*]<@ENDIF>E"
+      },
+      "expect": {
+        "status": 200,
+        "body": "SE|SE"
+      }
+    },
+    {
+      "name": "content-if0-template-twice",
+      "title": "本文の、偽の <@IF:0> の中に自分（テンプレートの 2 か所から読む）",
+      "doc": {
+        "template": "tr_c_twice",
+        "content": "S<@IF:0>[*content*]<@ENDIF>E"
+      },
+      "expect": {
+        "status": 200,
+        "body": "SE|SE"
+      }
+    },
+    {
+      "name": "content-if1-template-twice",
+      "title": "本文の、真の <@IF:1> の中に自分（テンプレートの 2 か所から読む。止められないもの）",
+      "doc": {
+        "template": "tr_c_twice",
+        "content": "S<@IF:1>[*content*]<@ENDIF>E"
+      },
+      "expect": {
+        "status": 200,
+        "body": "SSSSSSSSSSSSSSSSSSS<@IF:1>S<@IF:1><@ENDIF>E<@ENDIF>EEEEEEEEEEEEEEEEEEE|SSSSSSSSSSSSSSSSSSS<@IF:1>S<@IF:1><@ENDIF>E<@ENDIF>EEEEEEEEEEEEEEEEEEE"
+      }
+    },
+    {
+      "name": "if-basic",
+      "title": "条件分岐そのもの（真・偽・ELSEIF・ELSE・タグの値で判定）",
+      "doc": {
+        "longtitle": "LT",
+        "content": "<@IF:1>a<@ENDIF>|<@IF:0>b<@ELSE>c<@ENDIF>|<@IF:0>d<@ELSEIF:1>e<@ELSE>f<@ENDIF>|<@IF:[*longtitle*]>g<@ELSE>h<@ENDIF>|<@IF:[*description*]>i<@ELSE>j<@ENDIF>"
+      },
+      "expect": {
+        "status": 200,
+        "body": "a|c|e|g|j"
+      }
+    }
+  ]
+}
