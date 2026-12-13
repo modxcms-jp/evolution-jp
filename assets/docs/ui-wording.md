@@ -73,4 +73,5 @@
 - 文言そのものを判定に使っているコードやスクリプトを grep し、合わせて直す（例: `.claude/skills/adaptive-validation-runner/scripts/setup-site.js` は、インストール完了の文言で成否を判定する）
 - 同じキーを二度定義しない（PHP の配列では後の定義だけが効き、前の定義は黙って無視される）
 - 新しいキーは日本語と英語の言語ファイルの両方に追加する（国名のファイルを除き、片方にしかないキーは CI の `.github/scripts/lang-key-lint.php` が検出する）
+- 値に `style=` を書かない・同じキーを 2 回定義しない（どちらも同じ lint が検出する）
 - `php -l` を検証用のイメージの PHP で通し、表示は Docker の検証環境で確かめる（`adaptive-validation-runner` スキル）
