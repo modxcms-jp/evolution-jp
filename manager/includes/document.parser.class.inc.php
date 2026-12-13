@@ -633,7 +633,8 @@ class DocumentParser
             $qs_hash = '';
         }
         $userID = $this->getLoginUserID('web');
-        $this->qs_source = $qs_query . '^' . $userID;
+        // 同じファイル名になるリクエスト（/alias.html と /index.php?id=N など）は同じ値にする
+        $this->qs_source = ($qs_query === '' && !$userID) ? '' : "{$qs_query}^{$userID}";
         if ($userID) {
             return hash('crc32b', sprintf('%s^%s^', $qs_hash, $userID));
         }
@@ -1029,6 +1030,7 @@ class DocumentParser
                         $filename = "{$this->uri_parent_dir}docid_{$docid}{$this->qs_hash}";
                         break;
                     case '2':
+                        $cacheGuard = '<?php header("HTTP/1.0 404 Not Found");exit; ?>';
                         $cacheSource = request_uri() . "\n";
                         $cacheContent = serialize($this->doc('contentType'));
                         $cacheContent .= "<!--__MODxCacheSpliter__-->{$this->documentOutput}";
