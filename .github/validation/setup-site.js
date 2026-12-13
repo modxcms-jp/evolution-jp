@@ -151,12 +151,13 @@ async function saveSystemSettings(browser) {
     try {
         page.on('dialog', d => d.accept());
         await page.goto(config.manager + 'index.php?a=17', { waitUntil: 'domcontentloaded' });
-        await page.waitForSelector('li.primary a');
+        // 保存ボタン: 1.4 以降は li.primary、1.2・1.3 系の画面は #Button1
+        await page.waitForSelector('li.primary a, #Button1 a');
         // 保存ボタンはフォームを送信してページ遷移する。遷移の完了を待たずに次の画面へ進むと割り込んで失敗するため、
         // 遷移待ちとクリックを同時に待つ（クリックが失敗しても、遷移待ちの拒否が未処理のまま残らない）
         await Promise.all([
             page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 60000 }),
-            page.click('li.primary a'),
+            page.click('li.primary a, #Button1 a'),
         ]);
         // 保存の完了は DB で確かめる（保存されると settings_version が現在の版になる）
         const until = Date.now() + 30000;

@@ -167,7 +167,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                     <div class="code-editor-header">
                         <span class="code-editor-title"><?= lang('module_code') ?></span>
                         <span class="code-editor-options"><?= lang('wrap_lines') ?><input name="wrap"
-                                type="checkbox" <?= content('wrap') == 1 ? ' checked="checked"' : '' ?> class="field-fixed-width"
+                                type="checkbox" <?= content('wrap') == 1 ? ' checked="checked"' : '' ?>
                                 onclick="setTextWrap(document.mutate.post,this.checked)" /></span>
                     </div>
                     <textarea dir="ltr" class="phptextarea" name="post"
@@ -186,7 +186,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                     ?>
                     <input name="disabled"
                         type="checkbox" <?= content('disabled') == 1 ? 'checked="checked"' : '' ?>
-                        value="on" class="field-fixed-width" />
+                        value="on" />
                     <?php
                     echo EvoFieldRow::render([
                         'label' => content('disabled') == 1 ? "<span class='warning'>" . lang('module_disabled') . "</span>" : lang('module_disabled'),
@@ -249,8 +249,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                     ob_start();
                     ?>
                     <input name="enable_resource" title="<?= lang('enable_resource') ?>"
-                        type="checkbox" <?= content('enable_resource') == 1 ? ' checked="checked"' : '' ?>
-                        class="field-fixed-width" />
+                        type="checkbox" <?= content('enable_resource') == 1 ? ' checked="checked"' : '' ?> />
                     <input name="resourcefile" type="text" maxlength="255"
                         value="<?= hsc(content('resourcefile')) ?>" class="field-fixed-width" />
                     <?php
@@ -286,8 +285,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                             <input
                                 name="enable_sharedparams"
                                 type="checkbox"
-                                <?= content('enable_sharedparams') == 1 ? ' checked="checked"' : '' ?>
-                                class="field-fixed-width" />
+                                <?= content('enable_sharedparams') == 1 ? ' checked="checked"' : '' ?> />
                             <span class="clickable-label"
                                 onclick="document.mutate.enable_sharedparams.click();">
                                 <?= lang('enable_sharedparams') ?>

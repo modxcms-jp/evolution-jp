@@ -248,7 +248,6 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                                 name="wrap"
                                 type="checkbox"
                                 checked="checked"
-                                class="field-fixed-width"
                                 onclick="setTextWrap(document.mutate.post,this.checked)" />
                         </span>
                     </div>
@@ -268,8 +267,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                     ?>
                     <input name="disabled"
                             type="checkbox" <?= entity('disabled') == 1 ? "checked='checked'" : "" ?>
-                            value="on"
-                            class="field-fixed-width">
+                            value="on">
                     <?php
                     echo EvoFieldRow::render([
                         'label' => entity('disabled') == 1 ? "<span class='warning'>" . lang('plugin_disabled') . "</span>" : lang('plugin_disabled'),
@@ -412,7 +410,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                             $evtnames[] = '<input name="sysevents[]" type="checkbox"' . checked(in_array(
                                 $row['id'],
                                 $evts
-                            )) . ' class="field-fixed-width" value="' . $row['id'] . '" id="' . hsc($row['name']) . '"/><label for="' . hsc($row['name']) . '"' . bold(in_array(
+                            )) . ' value="' . $row['id'] . '" id="' . hsc($row['name']) . '"/><label for="' . hsc($row['name']) . '"' . bold(in_array(
                                 $row['id'],
                                 $evts
                             )) . '>' . "[{$evtid}] " . hsc($row['name']) . '</label>' . "\n";

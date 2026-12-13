@@ -79,7 +79,7 @@ function collect(maskNames) {
         const tag = el.tagName.toLowerCase();
         const page = el.closest('.tab-page');
         let tr = el.closest('tr');
-        while (tr && !tr.closest('table').classList.contains('settings')) {
+        while (tr && !tr.closest('table').matches('.settings, .settings-table, .user-edit-table, .export-table')) {
             tr = tr.parentElement ? tr.parentElement.closest('tr') : null;
         }
         const cell = tr ? tr.querySelector('th, td') : null;

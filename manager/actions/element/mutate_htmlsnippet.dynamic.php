@@ -216,7 +216,7 @@ if (isset($content['which_editor'])) {
                         name="published" onclick="resetpubdate();"
                         type="checkbox"
                         <?= (entity('published') == 1) ? ' checked="checked"' : '' ?>
-                        class="field-fixed-width" value="1" />
+                        value="1" />
                     <?php
                     echo EvoFieldRow::render([
                         'label' => lang('chunk_opt_published'),
@@ -285,7 +285,7 @@ if (isset($content['which_editor'])) {
                         name="editor_type"
                         type="checkbox"
                         <?= entity('editor_type') == 1 ? ' checked="checked"' : '' ?>
-                        class="field-fixed-width" value="1" />
+                        value="1" />
                     <?php
                     echo EvoFieldRow::render([
                         'label' => lang('resource_opt_richtext'),

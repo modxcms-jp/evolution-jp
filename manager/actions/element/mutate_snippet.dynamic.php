@@ -114,7 +114,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                     <div class="code-editor-header">
                         <span class="code-editor-title"><?= lang('snippet_code') ?></span>
                         <span class="code-editor-options"><?= lang('wrap_lines') ?>
-                            <input name="wrap" type="checkbox" checked="checked" class="field-fixed-width"
+                            <input name="wrap" type="checkbox" checked="checked"
                                 onclick="setTextWrap(document.mutate.post,this.checked)" /></span>
                     </div>
                     <?php
