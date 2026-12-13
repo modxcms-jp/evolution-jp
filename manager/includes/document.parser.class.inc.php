@@ -430,7 +430,7 @@ class DocumentParser
         if (strpos($uri, '?') === false) {
             return $uri;
         }
-        $qs = $this->removeTrackingParameters($_GET);
+        $qs = $this->removeTrackingParameters(getv());
         ksort($qs);
         return strstr($uri, '?', true) . '?' . http_build_query($qs);
     }
@@ -595,14 +595,14 @@ class DocumentParser
                 $_SERVER[$key] = null;
             }
         }
-        $this->sanitize_gpc($_GET);
+        $this->sanitize_gpc($_GET); // security-lint: ignore 起動時の無害化（参照で書き換える）
         if ($this->isBackend()) {
             if (session_id() === '' || $this->session('mgrPermissions.save_document') != 1) {
-                $this->sanitize_gpc($_POST);
+                $this->sanitize_gpc($_POST); // security-lint: ignore 起動時の無害化（参照で書き換える）
             }
         }
-        $this->sanitize_gpc($_COOKIE);
-        $this->sanitize_gpc($_REQUEST);
+        $this->sanitize_gpc($_COOKIE); // security-lint: ignore 起動時の無害化（参照で書き換える）
+        $this->sanitize_gpc($_REQUEST); // security-lint: ignore 起動時の無害化（参照で書き換える）
         $this->requestSanitized = true;
     }
 
@@ -620,7 +620,7 @@ class DocumentParser
             return '';
         }
 
-        $qs = $_GET;
+        $qs = getv();
         if (isset($qs['id'])) {
             unset($qs['id']);
         }
@@ -3735,16 +3735,16 @@ class DocumentParser
     {
         switch ($key) {
             case 'GET':
-                return $_GET;
+                return getv();
             case 'POST':
-                return $_POST;
+                return postv();
             case 'REQUEST':
                 // $_REQUEST は php.ini の設定次第で cookie を含むので、GET・POST だけを読む anyv() を使う
                 return anyv();
             case 'SESSION':
                 return $session ?? $_SESSION;
             case 'COOKIE':
-                return $_COOKIE;
+                return cookiev();
             case 'SERVER':
                 return $_SERVER;
         }

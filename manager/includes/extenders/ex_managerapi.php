@@ -364,7 +364,7 @@ class ManagerAPI
         return array_merge($content, $values);
     }
 
-    // load saved form values into $_POST
+    // saveFormValues() でセッションに残した入力を読み出す
     public function loadFormValues()
     {
         if (!$this->hasFormValues()) {
