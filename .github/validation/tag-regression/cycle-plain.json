@@ -2,62 +2,62 @@
   "description": "修飾子なしのタグの値が自分に戻る書き方（解析せずに差し込む値の循環）と、循環に見えて止めない書き方",
   "source": "#2017（PR #2042、1.3 系は PR #2046）",
   "templates": {
-    "tr_p_twice": "<!--tr:begin-->[*content*]|[*content*]<!--tr:end-->",
-    "tr_p_tplchunk": "<!--tr:begin-->[*content*]|{{tr_p_readcontent}}<!--tr:end-->"
+    "tagreg_p_twice": "<!--tagreg:begin-->[*content*]|[*content*]<!--tagreg:end-->",
+    "tagreg_p_tplchunk": "<!--tagreg:begin-->[*content*]|{{tagreg_p_readcontent}}<!--tagreg:end-->"
   },
   "chunks": {
-    "tr_p_readcontent": "[*content*]",
-    "tr_p_cs": "x[[tr_p_cs_snip]]",
-    "tr_p_cs2": "x[[tr_p_cs2_snip]][[tr_p_cs2_snip]]",
-    "tr_p_wrap": "<w>[+body+]</w>",
-    "tr_p_self": "a{{tr_p_self}}b",
-    "tr_p_plain": "PC",
-    "tr_p_row": "<r>[+title+]</r>"
+    "tagreg_p_readcontent": "[*content*]",
+    "tagreg_p_cs": "x[[tagreg_p_cs_snip]]",
+    "tagreg_p_cs2": "x[[tagreg_p_cs2_snip]][[tagreg_p_cs2_snip]]",
+    "tagreg_p_wrap": "<w>[+body+]</w>",
+    "tagreg_p_self": "a{{tagreg_p_self}}b",
+    "tagreg_p_plain": "PC",
+    "tagreg_p_row": "<r>[+title+]</r>"
   },
   "snippets": {
-    "tr_p_snip1": "return 'x[[tr_p_snip1]]';",
-    "tr_p_snip2": "return 'x[[tr_p_snip2]][[tr_p_snip2]]';",
-    "tr_p_sniparg": "return 'x[[tr_p_sniparg? &a=`' . $a . '`]]';",
-    "tr_p_snipa": "return 'a[[tr_p_snipb]]';",
-    "tr_p_snipb": "return 'b[[tr_p_snipa]]';",
-    "tr_p_usnip1": "return 'x[!tr_p_usnip1!]';",
-    "tr_p_usnip2": "return 'x[!tr_p_usnip2!][!tr_p_usnip2!]';",
-    "tr_p_phset": "$modx->setPlaceholder('tr_p_ph1', 'p[+tr_p_ph1+]');\n$modx->setPlaceholder('tr_p_ph2', 'p[+tr_p_ph2+][+tr_p_ph2+]');\n$modx->setPlaceholder('tr_p_pha', 'a[+tr_p_phb+]');\n$modx->setPlaceholder('tr_p_phb', 'b[+tr_p_pha+]');\n$modx->setPlaceholder('tr_p_phplain', 'PP');\n$modx->setPlaceholder('title', 'T');\nreturn '';",
-    "tr_p_cs_snip": "return 'y{{tr_p_cs}}';",
-    "tr_p_cs2_snip": "return 'y{{tr_p_cs2}}';",
-    "tr_p_snipcontent": "return 's[*content*]';",
-    "tr_p_echo": "return isset($v) ? $v : '';",
-    "tr_p_state": "$n = (int)$modx->getPlaceholder('tr_p_state_n') + 1;\n$modx->setPlaceholder('tr_p_state_n', $n);\nreturn $n < 4 ? 'x[[tr_p_state]]' : 'x';",
-    "tr_p_onlyself": "return '[[tr_p_onlyself]]';",
-    "tr_p_touncached": "return '[!tr_p_touncached!]';",
-    "tr_p_count": "$n = (int)$modx->getPlaceholder('tr_p_count_n') + 1;\n$modx->setPlaceholder('tr_p_count_n', $n);\nreturn $n < 4 ? \"n{$n}[[tr_p_count]]\" : \"n{$n}\";",
-    "tr_p_tree": "$d = (int)$d;\nreturn $d >= 3 ? \"leaf{$d}\" : \"d{$d}[[tr_p_tree? &d=`\" . ($d + 1) . '`]]';",
-    "tr_p_changing": "$n = (int)$modx->getPlaceholder('tr_p_changing_n') + 1;\n$modx->setPlaceholder('tr_p_changing_n', $n);\nreturn \"v{$n}[[tr_p_changing]]\";",
-    "tr_p_argcycle": "return 'x[[tr_p_argcycle? &a=`[(tr_p_plainset)]`]]';"
+    "tagreg_p_snip1": "return 'x[[tagreg_p_snip1]]';",
+    "tagreg_p_snip2": "return 'x[[tagreg_p_snip2]][[tagreg_p_snip2]]';",
+    "tagreg_p_sniparg": "return 'x[[tagreg_p_sniparg? &a=`' . $a . '`]]';",
+    "tagreg_p_snipa": "return 'a[[tagreg_p_snipb]]';",
+    "tagreg_p_snipb": "return 'b[[tagreg_p_snipa]]';",
+    "tagreg_p_usnip1": "return 'x[!tagreg_p_usnip1!]';",
+    "tagreg_p_usnip2": "return 'x[!tagreg_p_usnip2!][!tagreg_p_usnip2!]';",
+    "tagreg_p_phset": "$modx->setPlaceholder('tagreg_p_ph1', 'p[+tagreg_p_ph1+]');\n$modx->setPlaceholder('tagreg_p_ph2', 'p[+tagreg_p_ph2+][+tagreg_p_ph2+]');\n$modx->setPlaceholder('tagreg_p_pha', 'a[+tagreg_p_phb+]');\n$modx->setPlaceholder('tagreg_p_phb', 'b[+tagreg_p_pha+]');\n$modx->setPlaceholder('tagreg_p_phplain', 'PP');\n$modx->setPlaceholder('title', 'T');\nreturn '';",
+    "tagreg_p_cs_snip": "return 'y{{tagreg_p_cs}}';",
+    "tagreg_p_cs2_snip": "return 'y{{tagreg_p_cs2}}';",
+    "tagreg_p_snipcontent": "return 's[*content*]';",
+    "tagreg_p_echo": "return isset($v) ? $v : '';",
+    "tagreg_p_state": "$n = (int)$modx->getPlaceholder('tagreg_p_state_n') + 1;\n$modx->setPlaceholder('tagreg_p_state_n', $n);\nreturn $n < 4 ? 'x[[tagreg_p_state]]' : 'x';",
+    "tagreg_p_onlyself": "return '[[tagreg_p_onlyself]]';",
+    "tagreg_p_touncached": "return '[!tagreg_p_touncached!]';",
+    "tagreg_p_count": "$n = (int)$modx->getPlaceholder('tagreg_p_count_n') + 1;\n$modx->setPlaceholder('tagreg_p_count_n', $n);\nreturn $n < 4 ? \"n{$n}[[tagreg_p_count]]\" : \"n{$n}\";",
+    "tagreg_p_tree": "$d = (int)$d;\nreturn $d >= 3 ? \"leaf{$d}\" : \"d{$d}[[tagreg_p_tree? &d=`\" . ($d + 1) . '`]]';",
+    "tagreg_p_changing": "$n = (int)$modx->getPlaceholder('tagreg_p_changing_n') + 1;\n$modx->setPlaceholder('tagreg_p_changing_n', $n);\nreturn \"v{$n}[[tagreg_p_changing]]\";",
+    "tagreg_p_argcycle": "return 'x[[tagreg_p_argcycle? &a=`[(tagreg_p_plainset)]`]]';"
   },
   "tvs": {
-    "tr_p_tv1": "",
-    "tr_p_tv2": ""
+    "tagreg_p_tv1": "",
+    "tagreg_p_tv2": ""
   },
   "settings": {
-    "tr_p_set1": "s[(tr_p_set1)]",
-    "tr_p_set2": "s[(tr_p_set2)][(tr_p_set2)]",
-    "tr_p_seta": "a[(tr_p_setb)]",
-    "tr_p_setb": "b[(tr_p_seta)]",
-    "tr_p_setcontent": "s[*content*]",
-    "tr_p_plainset": "PS",
-    "tr_p_c1": "1[(tr_p_c2)]",
-    "tr_p_c2": "2[(tr_p_c3)]",
-    "tr_p_c3": "3[(tr_p_c4)]",
-    "tr_p_c4": "4[(tr_p_c5)]",
-    "tr_p_c5": "5[(tr_p_c6)]",
-    "tr_p_c6": "6[(tr_p_c7)]",
-    "tr_p_c7": "7[(tr_p_c8)]",
-    "tr_p_c8": "8[(tr_p_c9)]",
-    "tr_p_c9": "9[(tr_p_c10)]",
-    "tr_p_c10": "10[(tr_p_c11)]",
-    "tr_p_c11": "11[(tr_p_c12)]",
-    "tr_p_c12": "12end"
+    "tagreg_p_set1": "s[(tagreg_p_set1)]",
+    "tagreg_p_set2": "s[(tagreg_p_set2)][(tagreg_p_set2)]",
+    "tagreg_p_seta": "a[(tagreg_p_setb)]",
+    "tagreg_p_setb": "b[(tagreg_p_seta)]",
+    "tagreg_p_setcontent": "s[*content*]",
+    "tagreg_p_plainset": "PS",
+    "tagreg_p_c1": "1[(tagreg_p_c2)]",
+    "tagreg_p_c2": "2[(tagreg_p_c3)]",
+    "tagreg_p_c3": "3[(tagreg_p_c4)]",
+    "tagreg_p_c4": "4[(tagreg_p_c5)]",
+    "tagreg_p_c5": "5[(tagreg_p_c6)]",
+    "tagreg_p_c6": "6[(tagreg_p_c7)]",
+    "tagreg_p_c7": "7[(tagreg_p_c8)]",
+    "tagreg_p_c8": "8[(tagreg_p_c9)]",
+    "tagreg_p_c9": "9[(tagreg_p_c10)]",
+    "tagreg_p_c10": "10[(tagreg_p_c11)]",
+    "tagreg_p_c11": "11[(tagreg_p_c12)]",
+    "tagreg_p_c12": "12end"
   },
   "cases": [
     {
@@ -69,8 +69,18 @@
       "expect": {
         "status": 200,
         "body": "A  B",
-        "log": {
-          "warning": 1
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: [*content*] → [*content*]",
+            "chain": [
+              "[*content*]",
+              "[*content*]"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
         }
       }
     },
@@ -83,8 +93,18 @@
       "expect": {
         "status": 200,
         "body": "A  B  C",
-        "log": {
-          "warning": 1
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: [*content*] → [*content*]",
+            "chain": [
+              "[*content*]",
+              "[*content*]"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
         }
       }
     },
@@ -97,8 +117,18 @@
       "expect": {
         "status": 200,
         "body": "A  B  C  D",
-        "log": {
-          "warning": 1
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: [*content*] → [*content*]",
+            "chain": [
+              "[*content*]",
+              "[*content*]"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
         }
       }
     },
@@ -106,14 +136,24 @@
       "name": "template-twice-content-self",
       "title": "テンプレートが [*content*] を 2 か所で読み、本文に [*content*]",
       "doc": {
-        "template": "tr_p_twice",
+        "template": "tagreg_p_twice",
         "content": "A[*content*]B"
       },
       "expect": {
         "status": 200,
         "body": "AB|AB",
-        "log": {
-          "warning": 1
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: [*content*] → [*content*]",
+            "chain": [
+              "[*content*]",
+              "[*content*]"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
         }
       }
     },
@@ -127,8 +167,19 @@
       "expect": {
         "status": 200,
         "body": "ci",
-        "log": {
-          "warning": 1
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: [*content*] → [*introtext*] → [*content*]",
+            "chain": [
+              "[*content*]",
+              "[*introtext*]",
+              "[*content*]"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
         }
       }
     },
@@ -142,8 +193,19 @@
       "expect": {
         "status": 200,
         "body": "cii",
-        "log": {
-          "warning": 1
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: [*introtext*] → [*content*] → [*introtext*]",
+            "chain": [
+              "[*introtext*]",
+              "[*content*]",
+              "[*introtext*]"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
         }
       }
     },
@@ -158,8 +220,20 @@
       "expect": {
         "status": 200,
         "body": "cli",
-        "log": {
-          "warning": 1
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: [*content*] → [*longtitle*] → [*introtext*] → [*content*]",
+            "chain": [
+              "[*content*]",
+              "[*longtitle*]",
+              "[*introtext*]",
+              "[*content*]"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
         }
       }
     },
@@ -168,16 +242,27 @@
       "title": "テンプレート変数どうしが互いを含む",
       "doc": {
         "tv": {
-          "tr_p_tv1": "1[*tr_p_tv2*]",
-          "tr_p_tv2": "2[*tr_p_tv1*]"
+          "tagreg_p_tv1": "1[*tagreg_p_tv2*]",
+          "tagreg_p_tv2": "2[*tagreg_p_tv1*]"
         },
-        "content": "[*tr_p_tv1*]"
+        "content": "[*tagreg_p_tv1*]"
       },
       "expect": {
         "status": 200,
         "body": "12",
-        "log": {
-          "warning": 1
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: [*tagreg_p_tv1*] → [*tagreg_p_tv2*] → [*tagreg_p_tv1*]",
+            "chain": [
+              "[*tagreg_p_tv1*]",
+              "[*tagreg_p_tv2*]",
+              "[*tagreg_p_tv1*]"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
         }
       }
     },
@@ -195,8 +280,19 @@
       "expect": {
         "status": 200,
         "body": "aba",
-        "log": {
-          "warning": 1
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: [*content@%id:b%*] → [*content@%id:self%*] → [*content@%id:b%*]",
+            "chain": [
+              "[*content@%id:b%*]",
+              "[*content@%id:self%*]",
+              "[*content@%id:b%*]"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
         }
       }
     },
@@ -209,8 +305,18 @@
       "expect": {
         "status": 200,
         "body": "AABB",
-        "log": {
-          "warning": 1
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: [*content:%id:self%*] → [*content:%id:self%*]",
+            "chain": [
+              "[*content:%id:self%*]",
+              "[*content:%id:self%*]"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
         }
       }
     },
@@ -223,8 +329,18 @@
       "expect": {
         "status": 200,
         "body": "AABB",
-        "log": {
-          "warning": 1
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: [*content@%id:self%*] → [*content@%id:self%*]",
+            "chain": [
+              "[*content@%id:self%*]",
+              "[*content@%id:self%*]"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
         }
       }
     },
@@ -237,8 +353,18 @@
       "expect": {
         "status": 200,
         "body": "AABABB",
-        "log": {
-          "warning": 1
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: [*content@%id:self%*] → [*content@%id:self%*]",
+            "chain": [
+              "[*content@%id:self%*]",
+              "[*content@%id:self%*]"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
         }
       }
     },
@@ -246,13 +372,23 @@
       "name": "setting-self",
       "title": "[(setting)] の値に自分を 1 つ",
       "doc": {
-        "content": "[(tr_p_set1)]"
+        "content": "[(tagreg_p_set1)]"
       },
       "expect": {
         "status": 200,
         "body": "s",
-        "log": {
-          "warning": 1
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: [(tagreg_p_set1)] → [(tagreg_p_set1)]",
+            "chain": [
+              "[(tagreg_p_set1)]",
+              "[(tagreg_p_set1)]"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
         }
       }
     },
@@ -260,13 +396,23 @@
       "name": "setting-self-x2",
       "title": "[(setting)] の値に自分を 2 つ",
       "doc": {
-        "content": "[(tr_p_set2)]"
+        "content": "[(tagreg_p_set2)]"
       },
       "expect": {
         "status": 200,
         "body": "s",
-        "log": {
-          "warning": 1
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: [(tagreg_p_set2)] → [(tagreg_p_set2)]",
+            "chain": [
+              "[(tagreg_p_set2)]",
+              "[(tagreg_p_set2)]"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
         }
       }
     },
@@ -274,13 +420,24 @@
       "name": "setting-mutual",
       "title": "2 つの設定が互いを含む",
       "doc": {
-        "content": "[(tr_p_seta)]"
+        "content": "[(tagreg_p_seta)]"
       },
       "expect": {
         "status": 200,
         "body": "ab",
-        "log": {
-          "warning": 1
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: [(tagreg_p_seta)] → [(tagreg_p_setb)] → [(tagreg_p_seta)]",
+            "chain": [
+              "[(tagreg_p_seta)]",
+              "[(tagreg_p_setb)]",
+              "[(tagreg_p_seta)]"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
         }
       }
     },
@@ -288,13 +445,23 @@
       "name": "snippet-self",
       "title": "[[snippet]] の出力に自分を 1 つ",
       "doc": {
-        "content": "[[tr_p_snip1]]"
+        "content": "[[tagreg_p_snip1]]"
       },
       "expect": {
         "status": 200,
         "body": "x",
-        "log": {
-          "warning": 1
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: [[tagreg_p_snip1]] → [[tagreg_p_snip1]]",
+            "chain": [
+              "[[tagreg_p_snip1]]",
+              "[[tagreg_p_snip1]]"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
         }
       }
     },
@@ -302,13 +469,23 @@
       "name": "snippet-self-x2",
       "title": "[[snippet]] の出力に自分を 2 つ",
       "doc": {
-        "content": "[[tr_p_snip2]]"
+        "content": "[[tagreg_p_snip2]]"
       },
       "expect": {
         "status": 200,
         "body": "x",
-        "log": {
-          "warning": 1
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: [[tagreg_p_snip2]] → [[tagreg_p_snip2]]",
+            "chain": [
+              "[[tagreg_p_snip2]]",
+              "[[tagreg_p_snip2]]"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
         }
       }
     },
@@ -316,13 +493,23 @@
       "name": "snippet-self-arg",
       "title": "[[snippet]] の出力に引数つきの自分",
       "doc": {
-        "content": "[[tr_p_sniparg? &a=`1`]]"
+        "content": "[[tagreg_p_sniparg? &a=`1`]]"
       },
       "expect": {
         "status": 200,
         "body": "x",
-        "log": {
-          "warning": 1
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: [[tagreg_p_sniparg? &a=`1`]] → [[tagreg_p_sniparg? &a=`1`]]",
+            "chain": [
+              "[[tagreg_p_sniparg? &a=`1`]]",
+              "[[tagreg_p_sniparg? &a=`1`]]"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
         }
       }
     },
@@ -330,13 +517,24 @@
       "name": "snippet-mutual",
       "title": "2 つのスニペットが互いを出力",
       "doc": {
-        "content": "[[tr_p_snipa]]"
+        "content": "[[tagreg_p_snipa]]"
       },
       "expect": {
         "status": 200,
         "body": "ab",
-        "log": {
-          "warning": 1
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: [[tagreg_p_snipa]] → [[tagreg_p_snipb]] → [[tagreg_p_snipa]]",
+            "chain": [
+              "[[tagreg_p_snipa]]",
+              "[[tagreg_p_snipb]]",
+              "[[tagreg_p_snipa]]"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
         }
       }
     },
@@ -344,41 +542,65 @@
       "name": "uncached-snippet-self",
       "title": "[!snippet!] の出力に自分を 1 つ",
       "doc": {
-        "content": "[!tr_p_usnip1!]"
+        "content": "[!tagreg_p_usnip1!]"
       },
       "expect": {
         "status": 200,
         "body": "x",
-        "log": {
-          "warning": 1
-        }
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: [[tagreg_p_usnip1]] → [[tagreg_p_usnip1]]",
+            "chain": [
+              "[[tagreg_p_usnip1]]",
+              "[[tagreg_p_usnip1]]"
+            ]
+          }
+        ]
       }
     },
     {
       "name": "uncached-snippet-self-x2",
       "title": "[!snippet!] の出力に自分を 2 つ",
       "doc": {
-        "content": "[!tr_p_usnip2!]"
+        "content": "[!tagreg_p_usnip2!]"
       },
       "expect": {
         "status": 200,
         "body": "x",
-        "log": {
-          "warning": 1
-        }
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: [[tagreg_p_usnip2]] → [[tagreg_p_usnip2]]",
+            "chain": [
+              "[[tagreg_p_usnip2]]",
+              "[[tagreg_p_usnip2]]"
+            ]
+          }
+        ]
       }
     },
     {
       "name": "placeholder-self",
       "title": "[+placeholder+] の値に自分を 1 つ",
       "doc": {
-        "content": "[[tr_p_phset]][+tr_p_ph1+]"
+        "content": "[[tagreg_p_phset]][+tagreg_p_ph1+]"
       },
       "expect": {
         "status": 200,
         "body": "p",
-        "log": {
-          "warning": 1
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: [+tagreg_p_ph1+] → [+tagreg_p_ph1+]",
+            "chain": [
+              "[+tagreg_p_ph1+]",
+              "[+tagreg_p_ph1+]"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
         }
       }
     },
@@ -386,13 +608,23 @@
       "name": "placeholder-self-x2",
       "title": "[+placeholder+] の値に自分を 2 つ",
       "doc": {
-        "content": "[[tr_p_phset]][+tr_p_ph2+]"
+        "content": "[[tagreg_p_phset]][+tagreg_p_ph2+]"
       },
       "expect": {
         "status": 200,
         "body": "p",
-        "log": {
-          "warning": 1
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: [+tagreg_p_ph2+] → [+tagreg_p_ph2+]",
+            "chain": [
+              "[+tagreg_p_ph2+]",
+              "[+tagreg_p_ph2+]"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
         }
       }
     },
@@ -400,13 +632,24 @@
       "name": "placeholder-mutual",
       "title": "2 つのプレースホルダーが互いを含む",
       "doc": {
-        "content": "[[tr_p_phset]][+tr_p_pha+]"
+        "content": "[[tagreg_p_phset]][+tagreg_p_pha+]"
       },
       "expect": {
         "status": 200,
         "body": "ab",
-        "log": {
-          "warning": 1
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: [+tagreg_p_pha+] → [+tagreg_p_phb+] → [+tagreg_p_pha+]",
+            "chain": [
+              "[+tagreg_p_pha+]",
+              "[+tagreg_p_phb+]",
+              "[+tagreg_p_pha+]"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
         }
       }
     },
@@ -414,13 +657,24 @@
       "name": "chunk-snippet-same-chunk",
       "title": "チャンクの中のスニペットが同じチャンクを出力（1 つ）",
       "doc": {
-        "content": "{{tr_p_cs}}"
+        "content": "{{tagreg_p_cs}}"
       },
       "expect": {
         "status": 200,
         "body": "xy",
-        "log": {
-          "warning": 1
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: {{tagreg_p_cs}} → [[tagreg_p_cs_snip]] → {{tagreg_p_cs}}",
+            "chain": [
+              "{{tagreg_p_cs}}",
+              "[[tagreg_p_cs_snip]]",
+              "{{tagreg_p_cs}}"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
         }
       }
     },
@@ -428,13 +682,24 @@
       "name": "chunk-snippet-same-chunk-x2",
       "title": "チャンクの中のスニペットが同じチャンクを出力（2 つ）",
       "doc": {
-        "content": "{{tr_p_cs2}}"
+        "content": "{{tagreg_p_cs2}}"
       },
       "expect": {
         "status": 200,
         "body": "xyy",
-        "log": {
-          "warning": 1
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: [[tagreg_p_cs2_snip]] → {{tagreg_p_cs2}} → [[tagreg_p_cs2_snip]]",
+            "chain": [
+              "[[tagreg_p_cs2_snip]]",
+              "{{tagreg_p_cs2}}",
+              "[[tagreg_p_cs2_snip]]"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
         }
       }
     },
@@ -442,13 +707,24 @@
       "name": "content-setting-mutual",
       "title": "本文と [(setting)] が互いを含む",
       "doc": {
-        "content": "c[(tr_p_setcontent)]"
+        "content": "c[(tagreg_p_setcontent)]"
       },
       "expect": {
         "status": 200,
         "body": "cs",
-        "log": {
-          "warning": 1
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: [*content*] → [(tagreg_p_setcontent)] → [*content*]",
+            "chain": [
+              "[*content*]",
+              "[(tagreg_p_setcontent)]",
+              "[*content*]"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
         }
       }
     },
@@ -456,13 +732,24 @@
       "name": "content-snippet-mutual",
       "title": "本文と [[snippet]] が互いを含む",
       "doc": {
-        "content": "c[[tr_p_snipcontent]]"
+        "content": "c[[tagreg_p_snipcontent]]"
       },
       "expect": {
         "status": 200,
         "body": "cs",
-        "log": {
-          "warning": 1
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: [*content*] → [[tagreg_p_snipcontent]] → [*content*]",
+            "chain": [
+              "[*content*]",
+              "[[tagreg_p_snipcontent]]",
+              "[*content*]"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
         }
       }
     },
@@ -470,13 +757,23 @@
       "name": "chunk-arg-content",
       "title": "チャンクの引数に書いた [*content*]",
       "doc": {
-        "content": "{{tr_p_wrap? &body=`[*content*]`}}"
+        "content": "{{tagreg_p_wrap? &body=`[*content*]`}}"
       },
       "expect": {
         "status": 200,
         "body": "<w></w>",
-        "log": {
-          "warning": 1
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: [*content*] → [*content*]",
+            "chain": [
+              "[*content*]",
+              "[*content*]"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
         }
       }
     },
@@ -484,13 +781,23 @@
       "name": "snippet-arg-content",
       "title": "スニペットの引数に書いた [*content*]",
       "doc": {
-        "content": "[[tr_p_echo? &v=`[*content*]`]]"
+        "content": "[[tagreg_p_echo? &v=`[*content*]`]]"
       },
       "expect": {
         "status": 200,
         "body": "",
-        "log": {
-          "warning": 1
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: [*content*] → [*content*]",
+            "chain": [
+              "[*content*]",
+              "[*content*]"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
         }
       }
     },
@@ -498,13 +805,23 @@
       "name": "chunk-self",
       "title": "{{a}} の中の {{a}}（#2013 の経路）",
       "doc": {
-        "content": "{{tr_p_self}}"
+        "content": "{{tagreg_p_self}}"
       },
       "expect": {
         "status": 200,
         "body": "ab",
-        "log": {
-          "warning": 1
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: {{tagreg_p_self}} → {{tagreg_p_self}}",
+            "chain": [
+              "{{tagreg_p_self}}",
+              "{{tagreg_p_self}}"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
         }
       }
     },
@@ -512,13 +829,23 @@
       "name": "chunk-reads-content",
       "title": "チャンクが本文を読み、本文がそのチャンクを呼ぶ",
       "doc": {
-        "content": "c{{tr_p_readcontent}}"
+        "content": "c{{tagreg_p_readcontent}}"
       },
       "expect": {
         "status": 200,
         "body": "cc",
-        "log": {
-          "warning": 1
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: {{tagreg_p_readcontent}} → {{tagreg_p_readcontent}}",
+            "chain": [
+              "{{tagreg_p_readcontent}}",
+              "{{tagreg_p_readcontent}}"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
         }
       }
     },
@@ -526,13 +853,23 @@
       "name": "snippet-state-ends",
       "title": "出力が同じまま、中の状態で終わるスニペット",
       "doc": {
-        "content": "[[tr_p_state]]"
+        "content": "[[tagreg_p_state]]"
       },
       "expect": {
         "status": 200,
         "body": "x",
-        "log": {
-          "warning": 1
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: [[tagreg_p_state]] → [[tagreg_p_state]]",
+            "chain": [
+              "[[tagreg_p_state]]",
+              "[[tagreg_p_state]]"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
         }
       }
     },
@@ -540,7 +877,7 @@
       "name": "snippet-returns-own-call",
       "title": "自分の呼び出しだけを返すスニペット（2 か所に書く）",
       "doc": {
-        "content": "a[[tr_p_onlyself]]b[[tr_p_onlyself]]c"
+        "content": "a[[tagreg_p_onlyself]]b[[tagreg_p_onlyself]]c"
       },
       "expect": {
         "status": 200,
@@ -551,18 +888,18 @@
       "name": "snippet-returns-uncached-self",
       "title": "[!自分!] を返すスニペット",
       "doc": {
-        "content": "a[[tr_p_touncached]]b"
+        "content": "a[[tagreg_p_touncached]]b"
       },
       "expect": {
         "status": 200,
-        "body": "a[!tr_p_touncached!]b"
+        "body": "a[!tagreg_p_touncached!]b"
       }
     },
     {
       "name": "snippet-counting",
       "title": "回数を出力に入れて数えるスニペット",
       "doc": {
-        "content": "[[tr_p_count]]"
+        "content": "[[tagreg_p_count]]"
       },
       "expect": {
         "status": 200,
@@ -573,7 +910,7 @@
       "name": "snippet-tree",
       "title": "引数を変えて木を下りるスニペット",
       "doc": {
-        "content": "[[tr_p_tree? &d=`0`]]"
+        "content": "[[tagreg_p_tree? &d=`0`]]"
       },
       "expect": {
         "status": 200,
@@ -585,7 +922,7 @@
       "title": "同じタグを並べる（項目・設定・スニペット・チャンク・プレースホルダー）",
       "doc": {
         "longtitle": "LT",
-        "content": "[[tr_p_phset]][*longtitle*][*longtitle*] [(tr_p_plainset)][(tr_p_plainset)] [[tr_p_echo? &v=`e`]][[tr_p_echo? &v=`e`]] {{tr_p_plain}}{{tr_p_plain}} [+tr_p_phplain+][+tr_p_phplain+]"
+        "content": "[[tagreg_p_phset]][*longtitle*][*longtitle*] [(tagreg_p_plainset)][(tagreg_p_plainset)] [[tagreg_p_echo? &v=`e`]][[tagreg_p_echo? &v=`e`]] {{tagreg_p_plain}}{{tagreg_p_plain}} [+tagreg_p_phplain+][+tagreg_p_phplain+]"
       },
       "expect": {
         "status": 200,
@@ -610,7 +947,7 @@
       "name": "content-from-template-and-chunk",
       "title": "本文をテンプレートとチャンクの両方から読む",
       "doc": {
-        "template": "tr_p_tplchunk",
+        "template": "tagreg_p_tplchunk",
         "content": "plain"
       },
       "expect": {
@@ -622,7 +959,7 @@
       "name": "chunk-arg-same-name-placeholder",
       "title": "同じ名前で外の値を渡す（{{row? &title=`[+title+]`}}）",
       "doc": {
-        "content": "[[tr_p_phset]]{{tr_p_row? &title=`[+title+]`}}"
+        "content": "[[tagreg_p_phset]]{{tagreg_p_row? &title=`[+title+]`}}"
       },
       "expect": {
         "status": 200,
@@ -633,7 +970,7 @@
       "name": "deep-settings",
       "title": "修飾子なしの設定を 12 段つなぐ",
       "doc": {
-        "content": "[(tr_p_c1)]"
+        "content": "[(tagreg_p_c1)]"
       },
       "expect": {
         "status": 200,
@@ -644,7 +981,7 @@
       "name": "literal-self",
       "title": "<@LITERAL> の中に自分のタグ（テンプレートとチャンクの両方から読む）",
       "doc": {
-        "template": "tr_p_tplchunk",
+        "template": "tagreg_p_tplchunk",
         "content": "A<@LITERAL>[*content*]<@ENDLITERAL>B"
       },
       "expect": {
@@ -656,7 +993,7 @@
       "name": "ignore-self",
       "title": "<!--@IGNORE--> の中に自分のタグ（テンプレートとチャンクの両方から読む）",
       "doc": {
-        "template": "tr_p_tplchunk",
+        "template": "tagreg_p_tplchunk",
         "content": "A<!--@IGNORE-->[*content*]<!--@ENDIGNORE-->B"
       },
       "expect": {
@@ -668,7 +1005,7 @@
       "name": "snippet-changing-value",
       "title": "値が変わり続けるスニペット（止められないもの）",
       "doc": {
-        "content": "[[tr_p_changing]]"
+        "content": "[[tagreg_p_changing]]"
       },
       "expect": {
         "status": 200,
@@ -679,7 +1016,7 @@
       "name": "snippet-arg-tag-cycle",
       "title": "引数の中のタグが先に置き換わる呼び出しを通る循環（止められないもの）",
       "doc": {
-        "content": "[[tr_p_argcycle? &a=`[(tr_p_plainset)]`]]"
+        "content": "[[tagreg_p_argcycle? &a=`[(tagreg_p_plainset)]`]]"
       },
       "expect": {
         "status": 200,

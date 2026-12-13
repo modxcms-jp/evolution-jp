@@ -2,31 +2,31 @@
   "description": "記号の組み方: 入れ子、引数の中のタグ、エスケープ、閉じていない開きの記号と、その後ろのタグ",
   "source": "#1920（PR #1936）",
   "templates": {
-    "tr_u_tail": "<!--tr:begin-->[*content*]|c={{tr_u_plain}}|s=[[tr_u_echo? &v=`S`]]|g=[(tr_u_set)]<!--tr:end-->"
+    "tagreg_u_tail": "<!--tagreg:begin-->[*content*]|c={{tagreg_u_plain}}|s=[[tagreg_u_echo? &v=`S`]]|g=[(tagreg_u_set)]<!--tagreg:end-->"
   },
   "chunks": {
-    "tr_u_plain": "PLAIN",
-    "tr_u_wrap": "<w>[+body+]</w>",
-    "tr_u_name": "plain"
+    "tagreg_u_plain": "PLAIN",
+    "tagreg_u_wrap": "<w>[+body+]</w>",
+    "tagreg_u_name": "plain"
   },
   "snippets": {
-    "tr_u_echo": "return isset($v) ? $v : '';",
-    "tr_u_setph": "$modx->setPlaceholder('tr_u_ph', 'PH');\nreturn '';",
-    "tr_u_retph": "$modx->setPlaceholder('tr_u_ph', 'PH');\nreturn '<[+tr_u_ph+]>';"
+    "tagreg_u_echo": "return isset($v) ? $v : '';",
+    "tagreg_u_setph": "$modx->setPlaceholder('tagreg_u_ph', 'PH');\nreturn '';",
+    "tagreg_u_retph": "$modx->setPlaceholder('tagreg_u_ph', 'PH');\nreturn '<[+tagreg_u_ph+]>';"
   },
   "tvs": {
-    "tr_u_tv": "TVDEF"
+    "tagreg_u_tv": "TVDEF"
   },
   "settings": {
-    "tr_u_set": "SET"
+    "tagreg_u_set": "SET"
   },
   "cases": [
     {
       "name": "nested-chunk-arg",
       "title": "チャンクの引数にチャンク",
       "doc": {
-        "template": "tr_u_tail",
-        "content": "{{tr_u_wrap? &body=`{{tr_u_plain}}`}}"
+        "template": "tagreg_u_tail",
+        "content": "{{tagreg_u_wrap? &body=`{{tagreg_u_plain}}`}}"
       },
       "expect": {
         "status": 200,
@@ -37,8 +37,8 @@
       "name": "chunk-name-from-chunk",
       "title": "チャンクの名前の中にチャンク",
       "doc": {
-        "template": "tr_u_tail",
-        "content": "{{tr_u_{{tr_u_name}}}}"
+        "template": "tagreg_u_tail",
+        "content": "{{tagreg_u_{{tagreg_u_name}}}}"
       },
       "expect": {
         "status": 200,
@@ -49,8 +49,8 @@
       "name": "nested-snippet-arg",
       "title": "スニペットの引数にスニペット",
       "doc": {
-        "template": "tr_u_tail",
-        "content": "[[tr_u_echo? &v=`[[tr_u_echo? &v=`in`]]`]]"
+        "template": "tagreg_u_tail",
+        "content": "[[tagreg_u_echo? &v=`[[tagreg_u_echo? &v=`in`]]`]]"
       },
       "expect": {
         "status": 200,
@@ -61,8 +61,8 @@
       "name": "modifier-arg-chunk",
       "title": "修飾子の引数にチャンク",
       "doc": {
-        "template": "tr_u_tail",
-        "content": "[*longtitle:ifempty=`{{tr_u_plain}}`*]"
+        "template": "tagreg_u_tail",
+        "content": "[*longtitle:ifempty=`{{tagreg_u_plain}}`*]"
       },
       "expect": {
         "status": 200,
@@ -73,9 +73,9 @@
       "name": "snippet-arg-docvar",
       "title": "スニペットの引数に文書の項目",
       "doc": {
-        "template": "tr_u_tail",
+        "template": "tagreg_u_tail",
         "longtitle": "LT",
-        "content": "[[tr_u_echo? &v=`[*longtitle*]`]]"
+        "content": "[[tagreg_u_echo? &v=`[*longtitle*]`]]"
       },
       "expect": {
         "status": 200,
@@ -86,8 +86,8 @@
       "name": "snippet-arg-setting",
       "title": "スニペットの引数に設定",
       "doc": {
-        "template": "tr_u_tail",
-        "content": "[[tr_u_echo? &v=`[(tr_u_set)]`]]"
+        "template": "tagreg_u_tail",
+        "content": "[[tagreg_u_echo? &v=`[(tagreg_u_set)]`]]"
       },
       "expect": {
         "status": 200,
@@ -98,21 +98,21 @@
       "name": "tag-kinds",
       "title": "タグの種類（プレースホルダー・項目・テンプレート変数・設定・リンク）",
       "doc": {
-        "template": "tr_u_tail",
+        "template": "tagreg_u_tail",
         "longtitle": "LT",
-        "content": "ph=[+tr_u_none+] dv=[*longtitle*] tv=[*tr_u_tv*] set=[(tr_u_set)] link=[~%id:self%~] link2=[~[*id*]~]"
+        "content": "ph=[+tagreg_u_none+] dv=[*longtitle*] tv=[*tagreg_u_tv*] set=[(tagreg_u_set)] link=[~%id:self%~] link2=[~[*id*]~]"
       },
       "expect": {
         "status": 200,
-        "body": "ph= dv=LT tv=TVDEF set=SET link=/tr-%id:self%.html link2=/tr-%id:self%.html|c=PLAIN|s=S|g=SET"
+        "body": "ph= dv=LT tv=TVDEF set=SET link=/tagreg-%id:self%.html link2=/tagreg-%id:self%.html|c=PLAIN|s=S|g=SET"
       }
     },
     {
       "name": "placeholder-set",
       "title": "スニペットが置いたプレースホルダー",
       "doc": {
-        "template": "tr_u_tail",
-        "content": "[[tr_u_setph]]ph=[+tr_u_ph+]"
+        "template": "tagreg_u_tail",
+        "content": "[[tagreg_u_setph]]ph=[+tagreg_u_ph+]"
       },
       "expect": {
         "status": 200,
@@ -123,8 +123,8 @@
       "name": "placeholder-returned",
       "title": "スニペットの戻り値に入ったプレースホルダー",
       "doc": {
-        "template": "tr_u_tail",
-        "content": "[[tr_u_retph]]"
+        "template": "tagreg_u_tail",
+        "content": "[[tagreg_u_retph]]"
       },
       "expect": {
         "status": 200,
@@ -135,20 +135,20 @@
       "name": "escaped",
       "title": "エスケープした記号",
       "doc": {
-        "template": "tr_u_tail",
-        "content": "\\{\\{tr_u_plain\\}\\} \\[\\[tr_u_echo\\]\\]"
+        "template": "tagreg_u_tail",
+        "content": "\\{\\{tagreg_u_plain\\}\\} \\[\\[tagreg_u_echo\\]\\]"
       },
       "expect": {
         "status": 200,
-        "body": "{{tr_u_plain}} [[tr_u_echo]]|c=PLAIN|s=S|g=SET"
+        "body": "{{tagreg_u_plain}} [[tagreg_u_echo]]|c=PLAIN|s=S|g=SET"
       }
     },
     {
       "name": "uncached-snippet",
       "title": "キャッシュしないスニペット",
       "doc": {
-        "template": "tr_u_tail",
-        "content": "[!tr_u_echo? &v=`U`!]"
+        "template": "tagreg_u_tail",
+        "content": "[!tagreg_u_echo? &v=`U`!]"
       },
       "expect": {
         "status": 200,
@@ -159,7 +159,7 @@
       "name": "extra-closers",
       "title": "余った閉じ記号と空のタグ",
       "doc": {
-        "template": "tr_u_tail",
+        "template": "tagreg_u_tail",
         "content": "a]]]]b {{}} c}}d"
       },
       "expect": {
@@ -171,7 +171,7 @@
       "name": "script",
       "title": "script の中の角かっこと波かっこ",
       "doc": {
-        "template": "tr_u_tail",
+        "template": "tagreg_u_tail",
         "content": "<script>var a = [[1,2],[3,4]]; var o = {a:{b:1}};</script>"
       },
       "expect": {
@@ -183,8 +183,8 @@
       "name": "undefined-tags",
       "title": "定義の無いタグ",
       "doc": {
-        "template": "tr_u_tail",
-        "content": "{{tr_u_nochunk}} [[tr_u_nosnip]] [(tr_u_noset)] [*tr_u_notv*] [+tr_u_noph+]"
+        "template": "tagreg_u_tail",
+        "content": "{{tagreg_u_nochunk}} [[tagreg_u_nosnip]] [(tagreg_u_noset)] [*tagreg_u_notv*] [+tagreg_u_noph+]"
       },
       "expect": {
         "status": 200,
@@ -195,7 +195,7 @@
       "name": "unclosed-chunk-in-code",
       "title": "閉じない {{（code の中）",
       "doc": {
-        "template": "tr_u_tail",
+        "template": "tagreg_u_tail",
         "content": "<code>{{</code>"
       },
       "expect": {
@@ -207,8 +207,8 @@
       "name": "unclosed-chunk",
       "title": "閉じない {{ の後ろに閉じたチャンク",
       "doc": {
-        "template": "tr_u_tail",
-        "content": "x {{ y {{tr_u_plain}} z"
+        "template": "tagreg_u_tail",
+        "content": "x {{ y {{tagreg_u_plain}} z"
       },
       "expect": {
         "status": 200,
@@ -219,7 +219,7 @@
       "name": "unclosed-snippet",
       "title": "閉じない [[（後ろの ]] と組になる）",
       "doc": {
-        "template": "tr_u_tail",
+        "template": "tagreg_u_tail",
         "content": "x [[ y"
       },
       "expect": {
@@ -231,7 +231,7 @@
       "name": "unclosed-docvar",
       "title": "閉じない [*",
       "doc": {
-        "template": "tr_u_tail",
+        "template": "tagreg_u_tail",
         "content": "x [* y"
       },
       "expect": {
@@ -243,7 +243,7 @@
       "name": "unclosed-setting",
       "title": "閉じない [(",
       "doc": {
-        "template": "tr_u_tail",
+        "template": "tagreg_u_tail",
         "content": "x [( y"
       },
       "expect": {
@@ -255,7 +255,7 @@
       "name": "unclosed-placeholder",
       "title": "閉じない [+",
       "doc": {
-        "template": "tr_u_tail",
+        "template": "tagreg_u_tail",
         "content": "x [+ y"
       },
       "expect": {
@@ -267,7 +267,7 @@
       "name": "unclosed-link",
       "title": "閉じない [~",
       "doc": {
-        "template": "tr_u_tail",
+        "template": "tagreg_u_tail",
         "content": "x [~ y"
       },
       "expect": {
@@ -279,7 +279,7 @@
       "name": "unclosed-snippet-no-closer",
       "title": "閉じない [[（後ろに ]] が無い）",
       "doc": {
-        "content": "x [[ y {{tr_u_plain}} [(tr_u_set)]"
+        "content": "x [[ y {{tagreg_u_plain}} [(tagreg_u_set)]"
       },
       "expect": {
         "status": 200,
@@ -290,7 +290,7 @@
       "name": "unclosed-snippet-placeholder-set",
       "title": "閉じない [[ があるときの、スニペットが置いたプレースホルダー",
       "doc": {
-        "content": "[[tr_u_setph]]x [[ y ph=[+tr_u_ph+]"
+        "content": "[[tagreg_u_setph]]x [[ y ph=[+tagreg_u_ph+]"
       },
       "expect": {
         "status": 200,
@@ -301,7 +301,71 @@
       "name": "unclosed-snippet-placeholder-returned",
       "title": "閉じない [[ があるときの、スニペットの戻り値のプレースホルダー",
       "doc": {
-        "content": "[[tr_u_retph]] x [[ y"
+        "content": "[[tagreg_u_retph]] x [[ y"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<PH> x [[ y"
+      }
+    },
+    {
+      "name": "nested-chunk-arg-uncacheable",
+      "title": "チャンクの引数にチャンク（キャッシュしない文書）",
+      "doc": {
+        "template": "tagreg_u_tail",
+        "content": "{{tagreg_u_wrap? &body=`{{tagreg_u_plain}}`}}",
+        "cacheable": 0
+      },
+      "expect": {
+        "status": 200,
+        "body": "<w>PLAIN</w>|c=PLAIN|s=S|g=SET"
+      }
+    },
+    {
+      "name": "placeholder-set-uncacheable",
+      "title": "スニペットが置いたプレースホルダー（キャッシュしない文書）",
+      "doc": {
+        "template": "tagreg_u_tail",
+        "content": "[[tagreg_u_setph]]ph=[+tagreg_u_ph+]",
+        "cacheable": 0
+      },
+      "expect": {
+        "status": 200,
+        "body": "ph=PH|c=PLAIN|s=S|g=SET"
+      }
+    },
+    {
+      "name": "uncached-snippet-uncacheable",
+      "title": "キャッシュしないスニペット（キャッシュしない文書）",
+      "doc": {
+        "template": "tagreg_u_tail",
+        "content": "[!tagreg_u_echo? &v=`U`!]",
+        "cacheable": 0
+      },
+      "expect": {
+        "status": 200,
+        "body": "U|c=PLAIN|s=S|g=SET"
+      }
+    },
+    {
+      "name": "unclosed-snippet-uncacheable",
+      "title": "閉じない [[（後ろの ]] と組になる）（キャッシュしない文書）",
+      "doc": {
+        "template": "tagreg_u_tail",
+        "content": "x [[ y",
+        "cacheable": 0
+      },
+      "expect": {
+        "status": 200,
+        "body": "x [[ y|c=PLAIN|s=S|g=SET"
+      }
+    },
+    {
+      "name": "unclosed-snippet-placeholder-returned-uncacheable",
+      "title": "閉じない [[ があるときの、スニペットの戻り値のプレースホルダー（キャッシュしない文書）",
+      "doc": {
+        "content": "[[tagreg_u_retph]] x [[ y",
+        "cacheable": 0
       },
       "expect": {
         "status": 200,

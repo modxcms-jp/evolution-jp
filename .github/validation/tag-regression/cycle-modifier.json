@@ -2,58 +2,58 @@
   "description": "値を先に展開し切る経路（修飾子つきのタグ・チャンクの中身）の循環と、循環に見えて止めない書き方",
   "source": "#2013（PR #2019）",
   "chunks": {
-    "tr_m_self": "a{{tr_m_self}}b",
-    "tr_m_selftrim": "a{{tr_m_selftrim:trim}}b",
-    "tr_m_x": "x{{tr_m_y}}",
-    "tr_m_y": "y{{tr_m_x}}",
-    "tr_m_argself": "[*longtitle:ifempty(`a{{tr_m_argself}}b`)*]",
-    "tr_m_start": "[*menuindex:setvar(i)*]v=[+i+] {{tr_m_count}}",
-    "tr_m_count": "<@IF:[+i+] < 93>c[+i+][+i:math(`?+1`):setvar(i)+]{{tr_m_count}}<@ENDIF>",
-    "tr_m_panel": "<p>[+body+]</p>",
-    "tr_m_row": "<li>[+n+]{{tr_m_panel? &body=`in`}}</li>",
-    "tr_m_level": "<l[+n+]>[[tr_m_down? &n=`[+n+]`]]</l>",
-    "tr_m_wrap": "<u>[+body+]</u>",
-    "tr_m_gwrap": "<u>[+tr_m_gph+][+z+]</u>",
-    "tr_m_echo": "<e>[+p+]</e>",
-    "tr_m_grow": "g[+n+]{{tr_m_grow? &n=`[+n+]1`}}",
-    "tr_m_d1": "1{{tr_m_d2:trim}}",
-    "tr_m_e1": "1{{tr_m_e2}}",
-    "tr_m_d2": "2{{tr_m_d3:trim}}",
-    "tr_m_e2": "2{{tr_m_e3}}",
-    "tr_m_d3": "3{{tr_m_d4:trim}}",
-    "tr_m_e3": "3{{tr_m_e4}}",
-    "tr_m_d4": "4{{tr_m_d5:trim}}",
-    "tr_m_e4": "4{{tr_m_e5}}",
-    "tr_m_d5": "5{{tr_m_d6:trim}}",
-    "tr_m_e5": "5{{tr_m_e6}}",
-    "tr_m_d6": "6{{tr_m_d7:trim}}",
-    "tr_m_e6": "6{{tr_m_e7}}",
-    "tr_m_d7": "7{{tr_m_d8:trim}}",
-    "tr_m_e7": "7{{tr_m_e8}}",
-    "tr_m_d8": "8{{tr_m_d9:trim}}",
-    "tr_m_e8": "8{{tr_m_e9}}",
-    "tr_m_d9": "9{{tr_m_d10:trim}}",
-    "tr_m_e9": "9{{tr_m_e10}}",
-    "tr_m_d10": "10{{tr_m_d11:trim}}",
-    "tr_m_e10": "10{{tr_m_e11}}",
-    "tr_m_d11": "11{{tr_m_d12:trim}}",
-    "tr_m_e11": "11{{tr_m_e12}}",
-    "tr_m_d12": "12end",
-    "tr_m_e12": "12end"
+    "tagreg_m_self": "a{{tagreg_m_self}}b",
+    "tagreg_m_selftrim": "a{{tagreg_m_selftrim:trim}}b",
+    "tagreg_m_x": "x{{tagreg_m_y}}",
+    "tagreg_m_y": "y{{tagreg_m_x}}",
+    "tagreg_m_argself": "[*longtitle:ifempty(`a{{tagreg_m_argself}}b`)*]",
+    "tagreg_m_start": "[*menuindex:setvar(i)*]v=[+i+] {{tagreg_m_count}}",
+    "tagreg_m_count": "<@IF:[+i+] < 93>c[+i+][+i:math(`?+1`):setvar(i)+]{{tagreg_m_count}}<@ENDIF>",
+    "tagreg_m_panel": "<p>[+body+]</p>",
+    "tagreg_m_row": "<li>[+n+]{{tagreg_m_panel? &body=`in`}}</li>",
+    "tagreg_m_level": "<l[+n+]>[[tagreg_m_down? &n=`[+n+]`]]</l>",
+    "tagreg_m_wrap": "<u>[+body+]</u>",
+    "tagreg_m_gwrap": "<u>[+tagreg_m_gph+][+z+]</u>",
+    "tagreg_m_echo": "<e>[+p+]</e>",
+    "tagreg_m_grow": "g[+n+]{{tagreg_m_grow? &n=`[+n+]1`}}",
+    "tagreg_m_d1": "1{{tagreg_m_d2:trim}}",
+    "tagreg_m_e1": "1{{tagreg_m_e2}}",
+    "tagreg_m_d2": "2{{tagreg_m_d3:trim}}",
+    "tagreg_m_e2": "2{{tagreg_m_e3}}",
+    "tagreg_m_d3": "3{{tagreg_m_d4:trim}}",
+    "tagreg_m_e3": "3{{tagreg_m_e4}}",
+    "tagreg_m_d4": "4{{tagreg_m_d5:trim}}",
+    "tagreg_m_e4": "4{{tagreg_m_e5}}",
+    "tagreg_m_d5": "5{{tagreg_m_d6:trim}}",
+    "tagreg_m_e5": "5{{tagreg_m_e6}}",
+    "tagreg_m_d6": "6{{tagreg_m_d7:trim}}",
+    "tagreg_m_e6": "6{{tagreg_m_e7}}",
+    "tagreg_m_d7": "7{{tagreg_m_d8:trim}}",
+    "tagreg_m_e7": "7{{tagreg_m_e8}}",
+    "tagreg_m_d8": "8{{tagreg_m_d9:trim}}",
+    "tagreg_m_e8": "8{{tagreg_m_e9}}",
+    "tagreg_m_d9": "9{{tagreg_m_d10:trim}}",
+    "tagreg_m_e9": "9{{tagreg_m_e10}}",
+    "tagreg_m_d10": "10{{tagreg_m_d11:trim}}",
+    "tagreg_m_e10": "10{{tagreg_m_e11}}",
+    "tagreg_m_d11": "11{{tagreg_m_d12:trim}}",
+    "tagreg_m_e11": "11{{tagreg_m_e12}}",
+    "tagreg_m_d12": "12end",
+    "tagreg_m_e12": "12end"
   },
   "snippets": {
-    "tr_m_rows": "return 'r{{tr_m_panel? &body=`inner`}}';",
-    "tr_m_list": "$out = '';\nforeach (['1', '2'] as $n) {\n    $out .= $modx->parseText($modx->getChunk($tpl), ['n' => $n]);\n}\nreturn $out;",
-    "tr_m_down": "$n = (int)$n;\nif ($n <= 0) {\n    return 'end';\n}\nreturn '{{tr_m_level? &n=`' . ($n - 1) . '`}}';",
-    "tr_m_ph_once": "$modx->setPlaceholder('tr_m_ph', '{{tr_m_wrap? &body=`x`}}');\nreturn '';",
-    "tr_m_gph_set": "$modx->setPlaceholder('tr_m_gph', '{{tr_m_gwrap? &z=`1`}}');\nreturn '';",
-    "tr_m_cph_set": "$modx->setPlaceholder('tr_m_cph', '{{tr_m_wrap? &body=`[+tr_m_cph+]`}}');\nreturn '';",
-    "tr_m_loop": "return '{{tr_m_echo? &p=`[[tr_m_loop]]`}}';",
-    "tr_m_selfsnip": "return 'x[[tr_m_selfsnip:ucase]]';",
-    "tr_m_forward": "if ($modx->getPlaceholder('tr_m_forwarded')) {\n    return 'f';\n}\n$modx->setPlaceholder('tr_m_forwarded', '1');\n$modx->sendForward((int)$to);\nreturn '';"
+    "tagreg_m_rows": "return 'r{{tagreg_m_panel? &body=`inner`}}';",
+    "tagreg_m_list": "$out = '';\nforeach (['1', '2'] as $n) {\n    $out .= $modx->parseText($modx->getChunk($tpl), ['n' => $n]);\n}\nreturn $out;",
+    "tagreg_m_down": "$n = (int)$n;\nif ($n <= 0) {\n    return 'end';\n}\nreturn '{{tagreg_m_level? &n=`' . ($n - 1) . '`}}';",
+    "tagreg_m_ph_once": "$modx->setPlaceholder('tagreg_m_ph', '{{tagreg_m_wrap? &body=`x`}}');\nreturn '';",
+    "tagreg_m_gph_set": "$modx->setPlaceholder('tagreg_m_gph', '{{tagreg_m_gwrap? &z=`1`}}');\nreturn '';",
+    "tagreg_m_cph_set": "$modx->setPlaceholder('tagreg_m_cph', '{{tagreg_m_wrap? &body=`[+tagreg_m_cph+]`}}');\nreturn '';",
+    "tagreg_m_loop": "return '{{tagreg_m_echo? &p=`[[tagreg_m_loop]]`}}';",
+    "tagreg_m_selfsnip": "return 'x[[tagreg_m_selfsnip:ucase]]';",
+    "tagreg_m_forward": "if ($modx->getPlaceholder('tagreg_m_forwarded')) {\n    return 'f';\n}\n$modx->setPlaceholder('tagreg_m_forwarded', '1');\n$modx->sendForward((int)$to);\nreturn '';"
   },
   "settings": {
-    "tr_m_selfset": "s[(tr_m_selfset:ucase)]"
+    "tagreg_m_selfset": "s[(tagreg_m_selfset:ucase)]"
   },
   "cases": [
     {
@@ -65,8 +65,18 @@
       "expect": {
         "status": 200,
         "body": "A A  B",
-        "log": {
-          "warning": 1
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: content:summary → content:summary",
+            "chain": [
+              "content:summary",
+              "content:summary"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
         }
       }
     },
@@ -95,8 +105,19 @@
       "expect": {
         "status": 200,
         "body": "",
-        "log": {
-          "warning": 1
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: longtitle:ifempty(`[*content:summary*]`) → content:summary → longtitle:ifempty(`[*content:summary*]`)",
+            "chain": [
+              "longtitle:ifempty(`[*content:summary*]`)",
+              "content:summary",
+              "longtitle:ifempty(`[*content:summary*]`)"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
         }
       }
     },
@@ -109,8 +130,18 @@
       "expect": {
         "status": 200,
         "body": "A A  B",
-        "log": {
-          "warning": 1
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: content:id(%id:self%):summary → content:id(%id:self%):summary",
+            "chain": [
+              "content:id(%id:self%):summary",
+              "content:id(%id:self%):summary"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
         }
       }
     },
@@ -123,8 +154,18 @@
       "expect": {
         "status": 200,
         "body": "A A  5 B",
-        "log": {
-          "warning": 1
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: content:summary → content:summary",
+            "chain": [
+              "content:summary",
+              "content:summary"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
         }
       }
     },
@@ -132,13 +173,23 @@
       "name": "chunk-self",
       "title": "チャンクの中に自分",
       "doc": {
-        "content": "{{tr_m_self}}"
+        "content": "{{tagreg_m_self}}"
       },
       "expect": {
         "status": 200,
         "body": "ab",
-        "log": {
-          "warning": 1
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: {{tagreg_m_self}} → {{tagreg_m_self}}",
+            "chain": [
+              "{{tagreg_m_self}}",
+              "{{tagreg_m_self}}"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
         }
       }
     },
@@ -146,13 +197,23 @@
       "name": "chunk-self-modifier",
       "title": "チャンクの中に修飾子つきの自分",
       "doc": {
-        "content": "{{tr_m_selftrim}}"
+        "content": "{{tagreg_m_selftrim}}"
       },
       "expect": {
         "status": 200,
         "body": "ab",
-        "log": {
-          "warning": 1
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: {{tagreg_m_selftrim}} → {{tagreg_m_selftrim}}",
+            "chain": [
+              "{{tagreg_m_selftrim}}",
+              "{{tagreg_m_selftrim}}"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
         }
       }
     },
@@ -160,13 +221,24 @@
       "name": "chunk-mutual",
       "title": "チャンク 2 つの相互",
       "doc": {
-        "content": "{{tr_m_x}}"
+        "content": "{{tagreg_m_x}}"
       },
       "expect": {
         "status": 200,
         "body": "xy",
-        "log": {
-          "warning": 1
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: {{tagreg_m_x}} → {{tagreg_m_y}} → {{tagreg_m_x}}",
+            "chain": [
+              "{{tagreg_m_x}}",
+              "{{tagreg_m_y}}",
+              "{{tagreg_m_x}}"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
         }
       }
     },
@@ -174,13 +246,24 @@
       "name": "chunk-mutual-side-by-side",
       "title": "チャンク 2 つの相互を並べる",
       "doc": {
-        "content": "{{tr_m_x}} {{tr_m_y}} {{tr_m_x}}"
+        "content": "{{tagreg_m_x}} {{tagreg_m_y}} {{tagreg_m_x}}"
       },
       "expect": {
         "status": 200,
         "body": "xy yx xy",
-        "log": {
-          "warning": 1
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: {{tagreg_m_x}} → {{tagreg_m_y}} → {{tagreg_m_x}}",
+            "chain": [
+              "{{tagreg_m_x}}",
+              "{{tagreg_m_y}}",
+              "{{tagreg_m_x}}"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
         }
       }
     },
@@ -188,13 +271,24 @@
       "name": "chunk-modifier-arg-self",
       "title": "チャンクの中の修飾子の引数に自分",
       "doc": {
-        "content": "{{tr_m_argself}}"
+        "content": "{{tagreg_m_argself}}"
       },
       "expect": {
         "status": 200,
         "body": "ab",
-        "log": {
-          "warning": 1
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: {{tagreg_m_argself}} → longtitle:ifempty(`a{{tagreg_m_argself}}b`) → {{tagreg_m_argself}}",
+            "chain": [
+              "{{tagreg_m_argself}}",
+              "longtitle:ifempty(`a{{tagreg_m_argself}}b`)",
+              "{{tagreg_m_argself}}"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
         }
       }
     },
@@ -202,13 +296,23 @@
       "name": "snippet-modifier-self",
       "title": "[[snippet:ucase]] の出力に自分の呼び出し",
       "doc": {
-        "content": "[[tr_m_selfsnip:ucase]]"
+        "content": "[[tagreg_m_selfsnip:ucase]]"
       },
       "expect": {
         "status": 200,
         "body": "X",
-        "log": {
-          "warning": 1
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: tagreg_m_selfsnip:ucase → tagreg_m_selfsnip:ucase",
+            "chain": [
+              "tagreg_m_selfsnip:ucase",
+              "tagreg_m_selfsnip:ucase"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
         }
       }
     },
@@ -216,13 +320,23 @@
       "name": "setting-modifier-self",
       "title": "[(setting:ucase)] の値に自分",
       "doc": {
-        "content": "[(tr_m_selfset:ucase)]"
+        "content": "[(tagreg_m_selfset:ucase)]"
       },
       "expect": {
         "status": 200,
         "body": "S",
-        "log": {
-          "warning": 1
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: tagreg_m_selfset:ucase → tagreg_m_selfset:ucase",
+            "chain": [
+              "tagreg_m_selfset:ucase",
+              "tagreg_m_selfset:ucase"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
         }
       }
     },
@@ -231,13 +345,23 @@
       "title": ":setvar で数えて条件タグで止める再帰チャンク（deprecations.md の例）",
       "doc": {
         "menuindex": 90,
-        "content": "{{tr_m_start}}"
+        "content": "{{tagreg_m_start}}"
       },
       "expect": {
         "status": 200,
         "body": "v=91 c90",
-        "log": {
-          "warning": 1
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: {{tagreg_m_count}} → {{tagreg_m_count}}",
+            "chain": [
+              "{{tagreg_m_count}}",
+              "{{tagreg_m_count}}"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
         }
       }
     },
@@ -245,7 +369,7 @@
       "name": "panel-snippet-output",
       "title": "チャンクの引数のスニペットの出力に、外側と同じチャンク",
       "doc": {
-        "content": "{{tr_m_panel? &body=`[[tr_m_rows]]`}}"
+        "content": "{{tagreg_m_panel? &body=`[[tagreg_m_rows]]`}}"
       },
       "expect": {
         "status": 200,
@@ -256,7 +380,7 @@
       "name": "panel-row-tpl",
       "title": "チャンクの引数のスニペットが、行のチャンクから外側と同じチャンクを呼ぶ",
       "doc": {
-        "content": "{{tr_m_panel? &body=`[[tr_m_list? &tpl=`tr_m_row`]]`}}"
+        "content": "{{tagreg_m_panel? &body=`[[tagreg_m_list? &tpl=`tagreg_m_row`]]`}}"
       },
       "expect": {
         "status": 200,
@@ -267,7 +391,7 @@
       "name": "finite-recursion",
       "title": "スニペットで引数を減らしながら同じチャンクを 4 段重ねる",
       "doc": {
-        "content": "{{tr_m_level? &n=`3`}}"
+        "content": "{{tagreg_m_level? &n=`3`}}"
       },
       "expect": {
         "status": 200,
@@ -278,7 +402,7 @@
       "name": "placeholder-arg-same-chunk",
       "title": "引数のプレースホルダーの値に外側と同じチャンク",
       "doc": {
-        "content": "[[tr_m_ph_once]]{{tr_m_wrap? &body=`[+tr_m_ph+]`}}"
+        "content": "[[tagreg_m_ph_once]]{{tagreg_m_wrap? &body=`[+tagreg_m_ph+]`}}"
       },
       "expect": {
         "status": 200,
@@ -290,13 +414,24 @@
       "title": "チャンクの中身が読むプレースホルダーの値に同じチャンク",
       "source": "#2013、#2017（PR #2042 で出力が変わった）",
       "doc": {
-        "content": "[[tr_m_gph_set]]{{tr_m_gwrap}}"
+        "content": "[[tagreg_m_gph_set]]{{tagreg_m_gwrap}}"
       },
       "expect": {
         "status": 200,
         "body": "<u><u>1</u></u>",
-        "log": {
-          "warning": 1
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: [+tagreg_m_gph+] → {{tagreg_m_gwrap? &z=`1`}} → [+tagreg_m_gph+]",
+            "chain": [
+              "[+tagreg_m_gph+]",
+              "{{tagreg_m_gwrap? &z=`1`}}",
+              "[+tagreg_m_gph+]"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
         }
       }
     },
@@ -304,13 +439,24 @@
       "name": "placeholder-cycle",
       "title": "プレースホルダーで同じ値を入れ直す循環",
       "doc": {
-        "content": "[[tr_m_cph_set]]{{tr_m_wrap? &body=`[+tr_m_cph+]`}}"
+        "content": "[[tagreg_m_cph_set]]{{tagreg_m_wrap? &body=`[+tagreg_m_cph+]`}}"
       },
       "expect": {
         "status": 200,
         "body": "<u><u></u></u>",
-        "log": {
-          "warning": 1
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: [+tagreg_m_cph+] → {{tagreg_m_wrap? &body=`[+tagreg_m_cph+]`}} → [+tagreg_m_cph+]",
+            "chain": [
+              "[+tagreg_m_cph+]",
+              "{{tagreg_m_wrap? &body=`[+tagreg_m_cph+]`}}",
+              "[+tagreg_m_cph+]"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
         }
       }
     },
@@ -318,7 +464,7 @@
       "name": "send-forward",
       "title": "修飾子の値の解析の途中で、スニペットが同じ文書へ sendForward()",
       "doc": {
-        "longtitle": "[[tr_m_forward? &to=`%id:self%`]]x",
+        "longtitle": "[[tagreg_m_forward? &to=`%id:self%`]]x",
         "content": "[*longtitle:ucase*]"
       },
       "expect": {
@@ -330,13 +476,23 @@
       "name": "snippet-crossing-cycle",
       "title": "スニペットを挟む循環",
       "doc": {
-        "content": "{{tr_m_echo? &p=`[[tr_m_loop]]`}}"
+        "content": "{{tagreg_m_echo? &p=`[[tagreg_m_loop]]`}}"
       },
       "expect": {
         "status": 200,
         "body": "<e><e></e></e>",
-        "log": {
-          "warning": 1
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: [[tagreg_m_loop]] → [[tagreg_m_loop]]",
+            "chain": [
+              "[[tagreg_m_loop]]",
+              "[[tagreg_m_loop]]"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
         }
       }
     },
@@ -344,13 +500,23 @@
       "name": "chunk-growing-arg",
       "title": "チャンクだけで引数が伸びる再帰",
       "doc": {
-        "content": "{{tr_m_grow? &n=`1`}}"
+        "content": "{{tagreg_m_grow? &n=`1`}}"
       },
       "expect": {
         "status": 200,
         "body": "g1",
-        "log": {
-          "warning": 1
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: {{tagreg_m_grow}} → {{tagreg_m_grow}}",
+            "chain": [
+              "{{tagreg_m_grow}}",
+              "{{tagreg_m_grow}}"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
         }
       }
     },
@@ -358,7 +524,7 @@
       "name": "deep-chunks-modifier",
       "title": "12 段のチャンク（修飾子あり）",
       "doc": {
-        "content": "{{tr_m_d1:trim}}"
+        "content": "{{tagreg_m_d1:trim}}"
       },
       "expect": {
         "status": 200,
@@ -369,7 +535,7 @@
       "name": "deep-chunks",
       "title": "12 段のチャンク（修飾子なし）",
       "doc": {
-        "content": "{{tr_m_e1}}"
+        "content": "{{tagreg_m_e1}}"
       },
       "expect": {
         "status": 200,
@@ -380,7 +546,7 @@
       "name": "same-chunk-side-by-side",
       "title": "同じチャンクを並べる",
       "doc": {
-        "content": "{{tr_m_wrap? &body=`1`}}{{tr_m_wrap? &body=`2`}}"
+        "content": "{{tagreg_m_wrap? &body=`1`}}{{tagreg_m_wrap? &body=`2`}}"
       },
       "expect": {
         "status": 200,
@@ -391,7 +557,7 @@
       "name": "same-chunk-nested-arg",
       "title": "同じチャンクを引数に重ねる",
       "doc": {
-        "content": "{{tr_m_wrap? &body=`{{tr_m_wrap? &body=`inner`}}`}}"
+        "content": "{{tagreg_m_wrap? &body=`{{tagreg_m_wrap? &body=`inner`}}`}}"
       },
       "expect": {
         "status": 200,

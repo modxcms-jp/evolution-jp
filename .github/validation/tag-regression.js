@@ -1,10 +1,11 @@
 // タグの展開の回帰テスト。フィクスチャ（tag-regression/*.json）の文書・テンプレート・チャンク・スニペット・
 // テンプレート変数・設定を検証環境の DB に入れ、公開側を HTTP で取り、目印で囲んだ断片を期待値と比べる。
-//   node .github/validation/tag-regression.js [--update] [--filter=<ケース名の一部>] [--clean]
+//   node .github/validation/tag-regression.js [--update] [--filter=<ケース名の一部>] [--keep] [--clean]
 //
 //   --update  期待値（各ケースの expect）を今の出力で書き直す
 //   --filter  名前（<ファイル名>/<name>）に文字列を含むケースだけ流す
-//   --clean   入れたデータを DB から消して終わる
+//   --keep    流したあと、入れたデータを DB に残す（出力を手で調べるとき。既定では消す）
+//   --clean   入れたデータを DB から消して終わる（--keep で残したものの片付け）
 //
 // フィクスチャの形・流し方・期待値の直し方は assets/docs/testing.md の「タグの展開の回帰テスト」。
 // playwright は使わない（NODE_PATH は要らない）。失敗が 1 件でもあれば終了コード 1 を返す
@@ -15,23 +16,30 @@ const { config, sleep, sql, appExec, mountedRoot } = require('./lib');
 const FIXTURE_DIR = path.join(__dirname, 'tag-regression');
 const PREFIX = config.tablePrefix;
 // 入れる要素の名前は、すべてこの接頭辞で始める（入れ直すとき・消すときに、この接頭辞のものだけを消す）
-const NAME_PREFIX = 'tr_';
+const NAME_PREFIX = 'tagreg_';
 // その接頭辞で始まる名前に当たる LIKE のパターン（_ は LIKE の記号なのでエスケープする）
 const NAME_LIKE = `'${NAME_PREFIX.replace(/[_%]/g, '\\$&')}%'`;
-// 入れる文書の id の範囲（ケースの文書は、ファイルと並びの順に ID_BASE から振る）
+// 入れる文書の id の範囲（ケースの文書は、ファイルと並びの順に ID_BASE から振る）と、alias の接頭辞。
+// 消すのは、id がこの範囲にあり、alias がこの接頭辞で始まる文書だけ
 const ID_BASE = 920000;
 const ID_END = 929999;
+const ALIAS_PREFIX = 'tagreg-';
+const ALIAS_LIKE = `'${ALIAS_PREFIX.replace(/[_%]/g, '\\$&')}%'`;
 // 比べる断片を囲む目印。テンプレートに書く（パーサーが触らない HTML のコメント）
-const MARK_BEGIN = '<!--tr:begin-->';
-const MARK_END = '<!--tr:end-->';
+const MARK_BEGIN = '<!--tagreg:begin-->';
+const MARK_END = '<!--tagreg:end-->';
 const DEFAULT_TEMPLATE = `${NAME_PREFIX}default`;
 // 文書の作成・更新・公開の日時（固定。公開の日時が 0 の文書は、id 修飾子で読めない）
 const DOC_TIME = 1767225600;
-// ケースの文書に書ける項目（ほかの列は seed() が決める）
+// ケースの文書に書ける項目（ほかの列は seed() が決める）。menuindex は整数、ほかは文字列
 const DOC_FIELDS = ['pagetitle', 'longtitle', 'description', 'introtext', 'content', 'menuindex'];
+const DOC_KEYS = [...DOC_FIELDS, 'template', 'tv', 'cacheable'];
+// 本体が古いログを自動で消したときの記録（1 日 1 回、たまたま当たった要求に付く）。ケースの出力ではないので数えない
+const LOG_IGNORED_MESSAGE = 'Automatically cleared old system logs';
 
 const args = process.argv.slice(2);
 const update = args.includes('--update');
+const keep = args.includes('--keep');
 const clean = args.includes('--clean');
 const filter = (args.find(a => a.startsWith('--filter=')) || '').slice('--filter='.length);
 
@@ -111,6 +119,30 @@ function collectElements(fixtures) {
     return elements;
 }
 
+// 文書の項目の型を確かめる（違う型のまま DB に入れると、意図と違う値で流れる）
+function checkDoc(name, doc) {
+    for (const [field, value] of Object.entries(doc)) {
+        if (field === 'key') {
+            continue;
+        }
+        if (!DOC_KEYS.includes(field)) {
+            throw new FixtureError(`${name}: 文書（${doc.key}）に書けない項目 ${field}`);
+        }
+        let ok = typeof value === 'string';
+        if (field === 'menuindex') {
+            ok = Number.isInteger(value);
+        } else if (field === 'cacheable') {
+            ok = value === 0 || value === 1;
+        } else if (field === 'tv') {
+            ok = value !== null && typeof value === 'object' && !Array.isArray(value)
+                && Object.values(value).every(v => typeof v === 'string');
+        }
+        if (!ok) {
+            throw new FixtureError(`${name}: 文書（${doc.key}）の ${field} の型が違う（menuindex は整数、cacheable は 0 か 1、tv は名前と文字列の組、ほかは文字列）`);
+        }
+    }
+}
+
 // ケースに文書の id を振る。id は全ファイルの全ケースに振る（--filter で絞っても、ケースの id は変わらない）
 function collectCases(fixtures, elements) {
     const cases = [];
@@ -146,6 +178,7 @@ function collectCases(fixtures, elements) {
             }
             const docs = [{ key: 'self', ...spec.doc }, ...Object.entries(spec.docs || {}).map(([key, doc]) => ({ key, ...doc }))];
             for (const doc of docs) {
+                checkDoc(name, doc);
                 const template = doc.template || DEFAULT_TEMPLATE;
                 if (!(template in elements.templates)) {
                     throw new FixtureError(`${name}: テンプレート ${template} がフィクスチャに無い`);
@@ -167,9 +200,14 @@ function collectCases(fixtures, elements) {
 function deleteStatements() {
     const templateIds = `SELECT id FROM ${PREFIX}site_templates WHERE templatename LIKE ${NAME_LIKE}`;
     const tvIds = `SELECT id FROM ${PREFIX}site_tmplvars WHERE name LIKE ${NAME_LIKE}`;
+    // 文書は、id の範囲と alias の接頭辞の両方に当たるものだけを消す（範囲の中に、利用者が作った文書があっても消さない）
+    const docWhere = `id BETWEEN ${ID_BASE} AND ${ID_END} AND alias LIKE ${ALIAS_LIKE}`;
     return [
-        `DELETE FROM ${PREFIX}site_tmplvar_contentvalues WHERE contentid BETWEEN ${ID_BASE} AND ${ID_END}`,
-        `DELETE FROM ${PREFIX}site_content WHERE id BETWEEN ${ID_BASE} AND ${ID_END}`,
+        `DELETE FROM ${PREFIX}site_tmplvar_contentvalues WHERE contentid IN (SELECT id FROM (SELECT id FROM ${PREFIX}site_content WHERE ${docWhere}) d)`,
+        `DELETE FROM ${PREFIX}site_content WHERE ${docWhere}`,
+        // id を指定して入れると、表の AUTO_INCREMENT が範囲の先まで進む。残っている最大の id の次に戻す
+        // （戻さないと、あとで管理画面から作る文書の id が範囲の中に入る）
+        `ALTER TABLE ${PREFIX}site_content AUTO_INCREMENT = 1`,
         `DELETE FROM ${PREFIX}site_tmplvar_templates WHERE templateid IN (SELECT id FROM (${templateIds}) t) OR tmplvarid IN (SELECT id FROM (${tvIds}) v)`,
         `DELETE FROM ${PREFIX}site_templates WHERE templatename LIKE ${NAME_LIKE}`,
         `DELETE FROM ${PREFIX}site_tmplvars WHERE name LIKE ${NAME_LIKE}`,
@@ -200,7 +238,18 @@ function withIds(value, testCase) {
     });
 }
 
+// 入れたデータを消し、キャッシュを作り直す
+function cleanUp() {
+    runStatements(deleteStatements());
+    appExec(['php', 'evo.php', 'cache:clear']);
+}
+
 function seed(elements, cases) {
+    // 範囲の中に、このスクリプトのものでない文書があれば、id が重なるので止める
+    const foreign = sql(`SELECT COUNT(*) FROM ${PREFIX}site_content WHERE id BETWEEN ${ID_BASE} AND ${ID_END} AND (alias IS NULL OR alias NOT LIKE ${ALIAS_LIKE})`);
+    if (foreign !== '0') {
+        throw new FixtureError(`id が ${ID_BASE}〜${ID_END} の範囲に、このスクリプトが入れたものでない文書が ${foreign} 件ある`);
+    }
     const statements = deleteStatements();
     for (const [name, content] of Object.entries(elements.templates)) {
         statements.push(insert('site_templates', { templatename: name, content }));
@@ -236,7 +285,7 @@ function seed(elements, cases) {
                 type: 'document',
                 contentType: 'text/html',
                 pagetitle: `${testCase.name} ${doc.key}`,
-                alias: `tr-${id}`,
+                alias: `${ALIAS_PREFIX}${id}`,
                 published: 1,
                 parent: 0,
                 template: templateIds[doc.template || DEFAULT_TEMPLATE],
@@ -263,15 +312,20 @@ function seed(elements, cases) {
 
 // --- システムログ ---
 
+// システムログのファイルの一覧。ディレクトリがまだ無ければ null（1 件も書かれていないサイト）。
+// あるのに読めないときは止める（読めないまま「ログなし」と比べない）
 function logFiles(root) {
     const dir = path.join(root, 'temp/logs/system');
+    if (!fs.existsSync(dir)) {
+        return null;
+    }
     const found = [];
     const walk = current => {
-        let entries = [];
+        let entries;
         try {
             entries = fs.readdirSync(current, { withFileTypes: true });
         } catch (e) {
-            return;
+            throw new FixtureError(`システムログのディレクトリ ${current} を読めない（${e.code || e.message}）`);
         }
         for (const entry of entries) {
             const full = path.join(current, entry.name);
@@ -288,15 +342,34 @@ function logFiles(root) {
 
 function logSizes(root) {
     const sizes = {};
-    for (const file of logFiles(root)) {
+    for (const file of logFiles(root) || []) {
         sizes[file] = fs.statSync(file).size;
     }
     return sizes;
 }
 
-// 開始時より後ろに足された行を、リクエストの User-Agent ごとに { レベル: 件数 } で数える。
+// ログの 1 行を、比べる形にする。
+//   level    レベル
+//   message  メッセージ
+//   chain    循環を止めたときの展開の順（context.chain）
+// PHP の例外の記録は、メッセージの代わりに例外のクラス（exception）を持つ（メッセージの言い回しが PHP の版で違う）
+function logEntry(entry) {
+    const context = entry.context || {};
+    const shaped = { level: entry.level };
+    if (context.exception && context.exception.class) {
+        shaped.exception = context.exception.class;
+    } else {
+        shaped.message = String(entry.message);
+    }
+    if (Array.isArray(context.chain)) {
+        shaped.chain = context.chain;
+    }
+    return shaped;
+}
+
+// 開始時より後ろに足された行を、リクエストの User-Agent ごとに集める（起きた順）。
 // 応答を返したあとに書かれる行を取りこぼさないよう、ファイルの大きさが落ち着くまで待ってから読む
-async function logCountsByAgent(root, before) {
+async function logEntriesByAgent(root, before, expectsLog) {
     let last = JSON.stringify(logSizes(root));
     for (let i = 0; i < 20; i++) {
         await sleep(300);
@@ -306,9 +379,22 @@ async function logCountsByAgent(root, before) {
         }
         last = now;
     }
-    const counts = {};
-    for (const file of logFiles(root)) {
-        const text = fs.readFileSync(file).subarray(before[file] || 0).toString('utf8');
+    const files = logFiles(root);
+    if (files === null) {
+        // 1 件もログを書かないケースだけを、ログの無いサイトで流したときは、無いのが正しい
+        if (expectsLog) {
+            throw new FixtureError(`システムログのディレクトリ ${path.join(root, 'temp/logs/system')} が無い（ログを比べられない）`);
+        }
+        return {};
+    }
+    const byAgent = {};
+    for (const file of files.sort()) {
+        let text;
+        try {
+            text = fs.readFileSync(file).subarray(before[file] || 0).toString('utf8');
+        } catch (e) {
+            throw new FixtureError(`システムログ ${file} を読めない（${e.code || e.message}）`);
+        }
         for (const line of text.split('\n')) {
             if (line.trim() === '') {
                 continue;
@@ -317,14 +403,16 @@ async function logCountsByAgent(root, before) {
             try {
                 entry = JSON.parse(line);
             } catch (e) {
+                throw new FixtureError(`システムログ ${file} に JSON として読めない行がある`);
+            }
+            if (entry.message === LOG_IGNORED_MESSAGE) {
                 continue;
             }
             const agent = (((entry.context || {}).request || {}).ua) || '';
-            counts[agent] = counts[agent] || {};
-            counts[agent][entry.level] = (counts[agent][entry.level] || 0) + 1;
+            (byAgent[agent] = byAgent[agent] || []).push(logEntry(entry));
         }
     }
-    return counts;
+    return byAgent;
 }
 
 // --- 取得と比較 ---
@@ -342,39 +430,62 @@ async function fetchCase(runId, testCase, pass) {
     return { status: res.status, text: await res.text() };
 }
 
-// 応答から、比べる値を作る。目印が両方あれば、その間（body）。どちらかが無ければ本文の全体（unmarked）。
-// 500 番台は、本文を比べない（エラー画面にはパスや行番号が入る）。
-// 出力に入った文書の id は %id:self% などに戻す（ケースを足して id がずれても、期待値が変わらない）
-function observe(response, testCase) {
+// 文字列の中の文書の id を %id:self% などに戻す（ケースを足して id がずれても、期待値が変わらない）
+function withoutIds(value, testCase) {
     const idKeys = Object.fromEntries(Object.entries(testCase.ids).map(([key, id]) => [String(id), key]));
-    const text = response.text.replace(/\d+/g, digits => (digits in idKeys ? `%id:${idKeys[digits]}%` : digits));
+    return String(value).replace(/\d+/g, digits => (digits in idKeys ? `%id:${idKeys[digits]}%` : digits));
+}
+
+// 1 回の取得から、比べる値を作る。目印が両方あれば、その間（body）。どちらかが無ければ本文の全体（unmarked）。
+// 500 番台は、本文を比べない（エラー画面にはパスや行番号が入る）
+function observe(response, entries, testCase) {
     const observed = { status: response.status };
-    if (response.status >= 500) {
-        return observed;
+    if (response.status < 500) {
+        const text = withoutIds(response.text, testCase);
+        const begin = text.indexOf(MARK_BEGIN);
+        const end = text.lastIndexOf(MARK_END);
+        if (begin !== -1 && end !== -1 && begin + MARK_BEGIN.length <= end) {
+            observed.body = text.slice(begin + MARK_BEGIN.length, end);
+        } else {
+            observed.unmarked = text;
+        }
     }
-    const begin = text.indexOf(MARK_BEGIN);
-    const end = text.lastIndexOf(MARK_END);
-    if (begin !== -1 && end !== -1 && begin + MARK_BEGIN.length <= end) {
-        observed.body = text.slice(begin + MARK_BEGIN.length, end);
-    } else {
-        observed.unmarked = text;
-    }
+    observed.log = (entries || []).map(entry => {
+        const shaped = { ...entry };
+        if ('message' in shaped) {
+            shaped.message = withoutIds(shaped.message, testCase);
+        }
+        if ('chain' in shaped) {
+            shaped.chain = shaped.chain.map(step => withoutIds(step, testCase));
+        }
+        return shaped;
+    });
     return observed;
 }
 
 // 期待値（expect）の形にまとめる。
 //   status   HTTP のステータス
 //   body     目印の間の断片（unmarked: 目印が出力に無いときの本文の全体）
-//   cached   2 回めの取得（ページキャッシュから読む）が 1 回めと違うときだけ、2 回めの値
-//   log      1 回めの取得でシステムログに足された行の、レベルごとの件数（無ければ書かない）
-function actualOf(testCase, first, second, logCounts) {
-    const actual = observe(first, testCase);
-    const again = observe(second, testCase);
-    if (JSON.stringify(again) !== JSON.stringify(actual)) {
-        actual.cached = again;
+//   log      1 回めの取得でシステムログに足された行（logEntry() の形。無ければ書かない）
+//   cached   2 回めの取得（ページキャッシュから読む）が 1 回めと違う項目だけ。log が違うときは、2 回めの行（無ければ空の配列）
+function actualOf(testCase, first, second) {
+    const actual = { ...first };
+    if (!actual.log.length) {
+        delete actual.log;
     }
-    if (logCounts && Object.keys(logCounts).length) {
-        actual.log = Object.fromEntries(Object.entries(logCounts).sort(([a], [b]) => a.localeCompare(b)));
+    const cached = {};
+    if (second.status !== first.status || second.body !== first.body || second.unmarked !== first.unmarked) {
+        for (const key of ['status', 'body', 'unmarked']) {
+            if (key in second) {
+                cached[key] = second[key];
+            }
+        }
+    }
+    if (!sameExpect(second.log, first.log)) {
+        cached.log = second.log;
+    }
+    if (Object.keys(cached).length) {
+        actual.cached = cached;
     }
     return actual;
 }
@@ -382,14 +493,14 @@ function actualOf(testCase, first, second, logCounts) {
 function sameExpect(a, b) {
     const sorted = value => (value && typeof value === 'object' && !Array.isArray(value)
         ? Object.fromEntries(Object.keys(value).sort().map(key => [key, sorted(value[key])]))
-        : value);
+        : (Array.isArray(value) ? value.map(sorted) : value));
     return JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
 }
 
-function printDiff(testCase, expected, actual) {
+function printDiff(testCase, expected, actual, observed) {
     console.log(`FAIL ${testCase.name}${testCase.spec.title ? ' -- ' + testCase.spec.title : ''}`);
     for (const doc of testCase.docs) {
-        for (const field of DOC_FIELDS) {
+        for (const field of DOC_KEYS) {
             if (field in doc) {
                 console.log(`    入力 ${doc.key}.${field}: ${JSON.stringify(doc[field])}`);
             }
@@ -398,60 +509,43 @@ function printDiff(testCase, expected, actual) {
     if (expected === undefined) {
         console.log('    expect が無い（--update で今の出力を書き込む）');
         console.log(`    実際: ${JSON.stringify(actual)}`);
-        return;
-    }
-    for (const key of [...new Set([...Object.keys(expected), ...Object.keys(actual)])].sort()) {
-        if (!sameExpect(expected[key], actual[key])) {
-            console.log(`    ${key}`);
-            console.log(`      期待: ${JSON.stringify(expected[key])}`);
-            console.log(`      実際: ${JSON.stringify(actual[key])}`);
+    } else {
+        for (const key of [...new Set([...Object.keys(expected), ...Object.keys(actual)])].sort()) {
+            if (!sameExpect(expected[key], actual[key])) {
+                console.log(`    ${key}`);
+                console.log(`      期待: ${JSON.stringify(expected[key])}`);
+                console.log(`      実際: ${JSON.stringify(actual[key])}`);
+            }
         }
     }
+    observed.forEach((pass, i) => {
+        for (const entry of pass.log) {
+            console.log(`    ログ（${i + 1} 回め） ${entry.level}: ${entry.message || entry.exception}`);
+        }
+    });
 }
 
-(async () => {
-    const fixtures = loadFixtures();
-    const elements = collectElements(fixtures);
-    const allCases = collectCases(fixtures, elements);
-
-    if (clean) {
-        runStatements(deleteStatements());
-        appExec(['php', 'evo.php', 'cache:clear']);
-        console.log('入れたデータを消した');
-        return;
-    }
-
-    const cases = allCases.filter(c => c.name.includes(filter));
-    if (!cases.length) {
-        throw new FixtureError(`--filter=${filter} に当たるケースが無い`);
-    }
-
-    const root = mountedRoot();
-    seed(elements, allCases);
-    // 入れた要素と文書を読ませ、前の実行のページキャッシュを捨てる
-    appExec(['php', 'evo.php', 'cache:clear']);
-
+async function run(cases, fixtures, root) {
     const runId = Date.now().toString(36);
     const sizesBefore = logSizes(root);
     const responses = new Map();
     // 1 回めはページキャッシュを作る取得、2 回めは（キャッシュする文書では）キャッシュから読む取得
     for (const pass of [1, 2]) {
         for (const testCase of cases) {
-            const response = await fetchCase(runId, testCase, pass);
-            responses.set(`${testCase.name} ${pass}`, response);
+            responses.set(agentOf(runId, testCase, pass), await fetchCase(runId, testCase, pass));
         }
     }
-    const logCounts = await logCountsByAgent(root, sizesBefore);
+    const expectsLog = cases.some(c => c.spec.expect && ((c.spec.expect.log || []).length || ((c.spec.expect.cached || {}).log || []).length));
+    const logs = await logEntriesByAgent(root, sizesBefore, expectsLog);
 
     let failed = 0;
     let changed = 0;
     for (const testCase of cases) {
-        const actual = actualOf(
-            testCase,
-            responses.get(`${testCase.name} 1`),
-            responses.get(`${testCase.name} 2`),
-            logCounts[agentOf(runId, testCase, 1)]
-        );
+        const observed = [1, 2].map(pass => {
+            const agent = agentOf(runId, testCase, pass);
+            return observe(responses.get(agent), logs[agent], testCase);
+        });
+        const actual = actualOf(testCase, observed[0], observed[1]);
         const expected = testCase.spec.expect;
         if (expected !== undefined && sameExpect(expected, actual)) {
             continue;
@@ -463,7 +557,7 @@ function printDiff(testCase, expected, actual) {
             console.log(`UPDATE ${testCase.name}`);
         } else {
             failed++;
-            printDiff(testCase, expected, actual);
+            printDiff(testCase, expected, actual, observed);
         }
     }
 
@@ -472,11 +566,47 @@ function printDiff(testCase, expected, actual) {
             fs.writeFileSync(fixture.full, JSON.stringify(fixture.data, null, 2) + '\n');
         }
         console.log(`\n${cases.length} ケース中 ${changed} 件の期待値を書き直した`);
-        return;
+        return true;
     }
     console.log(`\n${cases.length - failed}/${cases.length} PASS`);
     if (failed) {
         console.log('意図した仕様の変更なら、--update で期待値を書き直し、同じ PR に含める（assets/docs/testing.md）');
+    }
+    return failed === 0;
+}
+
+(async () => {
+    const fixtures = loadFixtures();
+    const elements = collectElements(fixtures);
+    const allCases = collectCases(fixtures, elements);
+
+    if (clean) {
+        cleanUp();
+        console.log('入れたデータを消した');
+        return;
+    }
+
+    const cases = allCases.filter(c => c.name.includes(filter));
+    if (!cases.length) {
+        throw new FixtureError(`--filter=${filter} に当たるケースが無い`);
+    }
+
+    const root = mountedRoot();
+    let ok;
+    try {
+        seed(elements, allCases);
+        // 入れた要素と文書を読ませ、前の実行のページキャッシュを捨てる
+        appExec(['php', 'evo.php', 'cache:clear']);
+        ok = await run(cases, fixtures, root);
+    } finally {
+        // 途中で失敗しても、入れたデータは残さない（--keep のときだけ残す）
+        if (keep) {
+            console.log('入れたデータを残した（--clean で消す）');
+        } else {
+            cleanUp();
+        }
+    }
+    if (!ok) {
         process.exit(1);
     }
 })().catch(e => {

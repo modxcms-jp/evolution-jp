@@ -2,19 +2,19 @@
   "description": "同じリクエストの中でプレースホルダーの値を入れ替えながら解析する書き方",
   "source": "#2073（PR #2077、1.3 系は PR #2079）",
   "chunks": {
-    "tr_s_row": "<li>[+tr_s_item+]</li>"
+    "tagreg_s_row": "<li>[+tagreg_s_item+]</li>"
   },
   "snippets": {
-    "tr_s_swap": "$rounds = [\n    ['[+tr_s_b+]!', 'first', '[+tr_s_a+]'],\n    ['second', '[+tr_s_a+]?', '[+tr_s_b+]'],\n    ['[+tr_s_b+]!', 'third', '[+tr_s_a+]'],\n];\n$out = [];\nforeach ($rounds as $round) {\n    $modx->setPlaceholder('tr_s_a', $round[0]);\n    $modx->setPlaceholder('tr_s_b', $round[1]);\n    $out[] = $modx->parseDocumentSource($round[2]);\n}\nreturn implode('/', $out);",
-    "tr_s_list": "$out = '';\nforeach (['1', '2', '3'] as $n) {\n    $modx->setPlaceholder('tr_s_item', \"item{$n} [+tr_s_suffix+]\");\n    $modx->setPlaceholder('tr_s_suffix', \"s{$n}\");\n    $out .= $modx->parseDocumentSource('{{tr_s_row}}');\n}\nreturn $out;",
-    "tr_s_cycle": "$modx->setPlaceholder('tr_s_c', 'c[+tr_s_d+]');\n$modx->setPlaceholder('tr_s_d', 'd[+tr_s_c+]');\nreturn '';"
+    "tagreg_s_swap": "$rounds = [\n    ['[+tagreg_s_b+]!', 'first', '[+tagreg_s_a+]'],\n    ['second', '[+tagreg_s_a+]?', '[+tagreg_s_b+]'],\n    ['[+tagreg_s_b+]!', 'third', '[+tagreg_s_a+]'],\n];\n$out = [];\nforeach ($rounds as $round) {\n    $modx->setPlaceholder('tagreg_s_a', $round[0]);\n    $modx->setPlaceholder('tagreg_s_b', $round[1]);\n    $out[] = $modx->parseDocumentSource($round[2]);\n}\nreturn implode('/', $out);",
+    "tagreg_s_list": "$out = '';\nforeach (['1', '2', '3'] as $n) {\n    $modx->setPlaceholder('tagreg_s_item', \"item{$n} [+tagreg_s_suffix+]\");\n    $modx->setPlaceholder('tagreg_s_suffix', \"s{$n}\");\n    $out .= $modx->parseDocumentSource('{{tagreg_s_row}}');\n}\nreturn $out;",
+    "tagreg_s_cycle": "$modx->setPlaceholder('tagreg_s_c', 'c[+tagreg_s_d+]');\n$modx->setPlaceholder('tagreg_s_d', 'd[+tagreg_s_c+]');\nreturn '';"
   },
   "cases": [
     {
       "name": "swap",
       "title": "プレースホルダーを入れ替えながら parseDocumentSource() を 3 回",
       "doc": {
-        "content": "[[tr_s_swap]]"
+        "content": "[[tagreg_s_swap]]"
       },
       "expect": {
         "status": 200,
@@ -25,7 +25,7 @@
       "name": "swap-x2",
       "title": "同じ入れ替えを、同じリクエストで 2 回",
       "doc": {
-        "content": "[[tr_s_swap]]|[[tr_s_swap]]"
+        "content": "[[tagreg_s_swap]]|[[tagreg_s_swap]]"
       },
       "expect": {
         "status": 200,
@@ -36,7 +36,7 @@
       "name": "list-items",
       "title": "一覧の 1 件ずつの値をプレースホルダーに入れ直すスニペット",
       "doc": {
-        "content": "<ul>[[tr_s_list]]</ul>"
+        "content": "<ul>[[tagreg_s_list]]</ul>"
       },
       "expect": {
         "status": 200,
@@ -47,13 +47,24 @@
       "name": "real-cycle",
       "title": "本物の循環（[+c+] と [+d+] が互いを含む）",
       "doc": {
-        "content": "[[tr_s_cycle]][+tr_s_c+]"
+        "content": "[[tagreg_s_cycle]][+tagreg_s_c+]"
       },
       "expect": {
         "status": 200,
         "body": "cd",
-        "log": {
-          "warning": 1
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: [+tagreg_s_c+] → [+tagreg_s_d+] → [+tagreg_s_c+]",
+            "chain": [
+              "[+tagreg_s_c+]",
+              "[+tagreg_s_d+]",
+              "[+tagreg_s_c+]"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
         }
       }
     }

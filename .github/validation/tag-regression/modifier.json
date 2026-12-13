@@ -2,23 +2,23 @@
   "description": "修飾子: 入れ子でない修飾子の出力と、修飾子の引数・修飾子のスニペットの中の入れ子",
   "source": "#2180（PR #2210）",
   "chunks": {
-    "tr_n_chunk": "chunk"
+    "tagreg_n_chunk": "chunk"
   },
   "snippets": {
-    "tr_n_nest": "$modx->parseText('[*longtitle:ucase*]');\nreturn $value;",
-    "tr_n_nestcond": "$modx->parseText('[*longtitle:is=`x`:then=`a`:else=`b`*]');\nreturn $value;",
-    "tr_n_writevalue": "$modx->parseText('[*longtitle:ucase*]');\n$modx->filter->vars['value'] = 'written';\nreturn '';",
-    "tr_n_setvar": "$modx->filter->setModifiersVariable('tr_n_var', 'VAR');\nreturn $value;",
-    "tr_n_suffix": "return $value . '!';",
-    "tr_n_echo": "return isset($v) ? $v : '';",
-    "tr_n_phset": "$modx->setPlaceholder('tr_n_ph', 'ph');\nreturn '';"
+    "tagreg_n_nest": "$modx->parseText('[*longtitle:ucase*]');\nreturn $value;",
+    "tagreg_n_nestcond": "$modx->parseText('[*longtitle:is=`x`:then=`a`:else=`b`*]');\nreturn $value;",
+    "tagreg_n_writevalue": "$modx->parseText('[*longtitle:ucase*]');\n$modx->filter->vars['value'] = 'written';\nreturn '';",
+    "tagreg_n_setvar": "$modx->filter->setModifiersVariable('tagreg_n_var', 'VAR');\nreturn $value;",
+    "tagreg_n_suffix": "return $value . '!';",
+    "tagreg_n_echo": "return isset($v) ? $v : '';",
+    "tagreg_n_phset": "$modx->setPlaceholder('tagreg_n_ph', 'ph');\nreturn '';"
   },
   "tvs": {
-    "tr_n_a": "10",
-    "tr_n_b": " 5 "
+    "tagreg_n_a": "10",
+    "tagreg_n_b": " 5 "
   },
   "settings": {
-    "tr_n_set": "set"
+    "tagreg_n_set": "set"
   },
   "cases": [
     {
@@ -129,7 +129,7 @@
       "name": "plain-gt-and-lt",
       "title": "入れ子でない修飾子: gt-and-lt",
       "doc": {
-        "content": "[*tr_n_a:gt=`5`:and:lt=`20`:then=`in`:else=`out`*]|[*tr_n_a:gt=`5`:and:lt=`8`:then=`in`:else=`out`*]",
+        "content": "[*tagreg_n_a:gt=`5`:and:lt=`20`:then=`in`:else=`out`*]|[*tagreg_n_a:gt=`5`:and:lt=`8`:then=`in`:else=`out`*]",
         "pagetitle": "Outer",
         "longtitle": "Inner"
       },
@@ -142,7 +142,7 @@
       "name": "plain-is-or",
       "title": "入れ子でない修飾子: is-or",
       "doc": {
-        "content": "[*tr_n_a:is=`1`:or:is=`10`:then=`Y`:else=`N`*]",
+        "content": "[*tagreg_n_a:is=`1`:or:is=`10`:then=`Y`:else=`N`*]",
         "pagetitle": "Outer",
         "longtitle": "Inner"
       },
@@ -168,7 +168,7 @@
       "name": "plain-select",
       "title": "入れ子でない修飾子: select",
       "doc": {
-        "content": "[*tr_n_a:select(`1=one&10=ten`)*]",
+        "content": "[*tagreg_n_a:select(`1=one&10=ten`)*]",
         "pagetitle": "Outer",
         "longtitle": "Inner"
       },
@@ -181,7 +181,7 @@
       "name": "plain-math",
       "title": "入れ子でない修飾子: math",
       "doc": {
-        "content": "[*tr_n_a:math(`?*2+1`)*]",
+        "content": "[*tagreg_n_a:math(`?*2+1`)*]",
         "pagetitle": "Outer",
         "longtitle": "Inner"
       },
@@ -194,7 +194,7 @@
       "name": "plain-trim",
       "title": "入れ子でない修飾子: trim",
       "doc": {
-        "content": "<[*tr_n_b:trim*]>",
+        "content": "<[*tagreg_n_b:trim*]>",
         "pagetitle": "Outer",
         "longtitle": "Inner"
       },
@@ -220,7 +220,7 @@
       "name": "plain-setting",
       "title": "入れ子でない修飾子: setting",
       "doc": {
-        "content": "[(tr_n_set:ucase)]",
+        "content": "[(tagreg_n_set:ucase)]",
         "pagetitle": "Outer",
         "longtitle": "Inner"
       },
@@ -233,7 +233,7 @@
       "name": "plain-placeholder",
       "title": "入れ子でない修飾子: placeholder",
       "doc": {
-        "content": "[[tr_n_phset]][+tr_n_ph:ucase+]",
+        "content": "[[tagreg_n_phset]][+tagreg_n_ph:ucase+]",
         "pagetitle": "Outer",
         "longtitle": "Inner"
       },
@@ -246,7 +246,7 @@
       "name": "plain-snippet",
       "title": "入れ子でない修飾子: snippet",
       "doc": {
-        "content": "[[tr_n_echo:ucase? &v=`snip`]]",
+        "content": "[[tagreg_n_echo:ucase? &v=`snip`]]",
         "pagetitle": "Outer",
         "longtitle": "Inner"
       },
@@ -259,7 +259,7 @@
       "name": "plain-chunk",
       "title": "入れ子でない修飾子: chunk",
       "doc": {
-        "content": "{{tr_n_chunk:ucase}}",
+        "content": "{{tagreg_n_chunk:ucase}}",
         "pagetitle": "Outer",
         "longtitle": "Inner"
       },
@@ -272,7 +272,7 @@
       "name": "plain-snippet-as-modifier",
       "title": "入れ子でない修飾子: snippet-as-modifier",
       "doc": {
-        "content": "[*pagetitle:tr_n_suffix*]",
+        "content": "[*pagetitle:tagreg_n_suffix*]",
         "pagetitle": "Outer",
         "longtitle": "Inner"
       },
@@ -285,7 +285,7 @@
       "name": "nested-arg-show",
       "title": "条件の引数に修飾子つきのタグ、そのあと :show",
       "doc": {
-        "content": "[*tr_n_a:gt=`[*tr_n_b:trim*]`:show*]",
+        "content": "[*tagreg_n_a:gt=`[*tagreg_n_b:trim*]`:show*]",
         "pagetitle": "Outer",
         "longtitle": "Inner"
       },
@@ -298,7 +298,7 @@
       "name": "nested-then-show",
       "title": ":then の引数に修飾子つきのタグ、そのあと :show",
       "doc": {
-        "content": "[*tr_n_a:is=`10`:then=`[*longtitle:ucase*]`:show*]",
+        "content": "[*tagreg_n_a:is=`10`:then=`[*longtitle:ucase*]`:show*]",
         "pagetitle": "Outer",
         "longtitle": "Inner"
       },
@@ -311,7 +311,7 @@
       "name": "nested-then",
       "title": ":then の引数に修飾子つきのタグ",
       "doc": {
-        "content": "[*tr_n_a:is=`10`:then=`[*longtitle:ucase*]`:else=`N`*]",
+        "content": "[*tagreg_n_a:is=`10`:then=`[*longtitle:ucase*]`:else=`N`*]",
         "pagetitle": "Outer",
         "longtitle": "Inner"
       },
@@ -321,10 +321,24 @@
       }
     },
     {
+      "name": "nested-then-with-dummy",
+      "title": "ページで最初の修飾子つきタグに入れ子があり、引数に [+dummy:…+] がある",
+      "source": "#2180（PR #2210 の自己レビューで見つけた退行の形）",
+      "doc": {
+        "content": "[*tagreg_n_a:is=`10`:then=`[*longtitle:ucase*]<[+dummy:ifempty(D)+]>`*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "INNER<D>"
+      }
+    },
+    {
       "name": "snippet-nest-show",
       "title": "修飾子のスニペットの中で修飾子つきのタグを解析、そのあと :show",
       "doc": {
-        "content": "[*pagetitle:tr_n_nest:isnotempty:show*]",
+        "content": "[*pagetitle:tagreg_n_nest:isnotempty:show*]",
         "pagetitle": "Outer",
         "longtitle": "Inner"
       },
@@ -337,7 +351,7 @@
       "name": "snippet-nestcond-then",
       "title": "修飾子のスニペットの中に条件の修飾子、そのあと条件",
       "doc": {
-        "content": "[*pagetitle:tr_n_nestcond:isnotempty:then=`Y`:else=`N`*]",
+        "content": "[*pagetitle:tagreg_n_nestcond:isnotempty:then=`Y`:else=`N`*]",
         "pagetitle": "Outer",
         "longtitle": "Inner"
       },
@@ -350,7 +364,7 @@
       "name": "cond-snippet-nest-then",
       "title": "条件のあとに修飾子のスニペット（中に条件なし）",
       "doc": {
-        "content": "[*pagetitle:is=`Outer`:tr_n_nest:then=`Y`:else=`N`*]",
+        "content": "[*pagetitle:is=`Outer`:tagreg_n_nest:then=`Y`:else=`N`*]",
         "pagetitle": "Outer",
         "longtitle": "Inner"
       },
@@ -363,7 +377,7 @@
       "name": "cond-snippet-nestcond-then",
       "title": "条件のあとに修飾子のスニペット（中に条件あり）",
       "doc": {
-        "content": "[*pagetitle:is=`Outer`:tr_n_nestcond:then=`Y`:else=`N`*]",
+        "content": "[*pagetitle:is=`Outer`:tagreg_n_nestcond:then=`Y`:else=`N`*]",
         "pagetitle": "Outer",
         "longtitle": "Inner"
       },
@@ -376,7 +390,7 @@
       "name": "snippet-writes-value-after-nest",
       "title": "入れ子のあとで、外側のスニペットが vars[value] に書く",
       "doc": {
-        "content": "[*pagetitle:tr_n_writevalue*]",
+        "content": "[*pagetitle:tagreg_n_writevalue*]",
         "pagetitle": "Outer",
         "longtitle": "Inner"
       },
@@ -389,7 +403,7 @@
       "name": "modifiers-variable",
       "title": "前のタグの修飾子のスニペットが setModifiersVariable() で入れた値を、次のタグの引数で読む",
       "doc": {
-        "content": "[*pagetitle:tr_n_setvar*]|[*longtitle:isnotempty:then=`<[+tr_n_var+]>`*]",
+        "content": "[*pagetitle:tagreg_n_setvar*]|[*longtitle:isnotempty:then=`<[+tagreg_n_var+]>`*]",
         "pagetitle": "Outer",
         "longtitle": "Inner"
       },
@@ -402,7 +416,7 @@
       "name": "modifiers-variable-with-nest",
       "title": "setModifiersVariable() で入れた値を、入れ子のタグを含む引数で読む",
       "doc": {
-        "content": "[*pagetitle:tr_n_setvar*]|[*longtitle:isnotempty:then=`[*longtitle:ucase*]<[+tr_n_var+]>`*]",
+        "content": "[*pagetitle:tagreg_n_setvar*]|[*longtitle:isnotempty:then=`[*longtitle:ucase*]<[+tagreg_n_var+]>`*]",
         "pagetitle": "Outer",
         "longtitle": "Inner"
       },
@@ -416,13 +430,13 @@
       "title": "入れ子のタグの引数にバッククォート（区切りが崩れる。#2211 で直す予定）",
       "source": "#2211",
       "doc": {
-        "content": "[*tr_n_a:isnotempty:then=`[*tr_n_b:trim:gt=`9`:show*]`:else=`E`*]",
+        "content": "[*tagreg_n_a:isnotempty:then=`[*tagreg_n_b:trim:gt=`9`:show*]`:else=`E`*]",
         "pagetitle": "Outer",
         "longtitle": "Inner"
       },
       "expect": {
         "status": 200,
-        "body": "[*tr_n_b:trim:gt="
+        "body": "[*tagreg_n_b:trim:gt="
       }
     },
     {
@@ -436,9 +450,12 @@
       },
       "expect": {
         "status": 500,
-        "log": {
-          "critical": 1
-        }
+        "log": [
+          {
+            "level": "critical",
+            "exception": "ParseError"
+          }
+        ]
       }
     },
     {
@@ -452,9 +469,12 @@
       },
       "expect": {
         "status": 500,
-        "log": {
-          "critical": 1
-        }
+        "log": [
+          {
+            "level": "critical",
+            "exception": "ParseError"
+          }
+        ]
       }
     }
   ]
