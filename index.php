@@ -107,14 +107,14 @@ if (!defined('MODX_API_MODE')
         session_start();
     }
     if (!isset($_SESSION['mgrValidated']) && !isset($_SESSION['webValidated'])) {
-        $target = MODX_CACHE_PATH . 'pages/' . hash('crc32b', $_SERVER['REQUEST_URI'] ?? '') . '.pageCache.php';
-        if (is_file($target)) {
+        $request_uri = $_SERVER['REQUEST_URI'] ?? '';
+        $target = MODX_CACHE_PATH . 'pages/' . hash('crc32b', $request_uri) . '.pageCache.php';
+        $output = is_file($target) ? file_get_contents($target) : false;
+        // 先頭に書いてある元の URL が今のリクエストと同じときだけ使う（古い形は作り直す）
+        if ($output !== false && strncmp($output, $request_uri . "\n", strlen($request_uri) + 1) === 0) {
             evo_drop_empty_front_session();
             session_write_close();
-            $handle = fopen($target, 'rb');
-            $output = fread($handle, filesize($target));
-            unset($handle);
-            [$head, $output] = explode('<!--__MODxCacheSpliter__-->', $output, 2);
+            [$head, $output] = explode('<!--__MODxCacheSpliter__-->', substr($output, strlen($request_uri) + 1), 2);
             if (strpos($head, '"text/html";') === false) {
                 $type = unserialize($head);
                 header('Content-Type:' . $type . '; charset=utf-8');
