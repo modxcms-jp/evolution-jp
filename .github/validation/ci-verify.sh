@@ -16,8 +16,9 @@ if [ -n "${EVO_PHP_VERSION:-}" ] && [ "$php_version" != "$EVO_PHP_VERSION" ]; th
     exit 1
 fi
 # EVO_DB_IMAGE が mysql:5.7 のように MAJOR.MINOR の版なら、DB の版もそれで始まること
-db_tag="${EVO_DB_IMAGE##*:}"
-if [[ "${EVO_DB_IMAGE:-}" == mysql:* && "$db_tag" =~ ^[0-9]+\.[0-9]+$ && "$db_version" != "${db_tag}"* ]]; then
+db_image="${EVO_DB_IMAGE:-}"
+db_tag="${db_image##*:}"
+if [[ "$db_image" == mysql:* && "$db_tag" =~ ^[0-9]+\.[0-9]+$ && "$db_version" != "${db_tag}"* ]]; then
     echo "DB の版が期待と違う（期待 ${EVO_DB_IMAGE}、実際 ${db_version}）" >&2
     exit 1
 fi

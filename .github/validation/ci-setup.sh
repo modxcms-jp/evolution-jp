@@ -4,7 +4,7 @@
 # - Playwright を、版を固定して $RUNNER_TEMP/pw（リポジトリの外）に入れる
 # - 後続のステップへ NODE_PATH・EVO_UID・EVO_GID を渡す（EVO_UID・EVO_GID は compose.validation.yml のビルド引数）
 # - EVO_PHP_VERSION があれば、その版の PHP の Dockerfile を作り、EVO_DOCKERFILE で後続のステップへ渡す
-#   （manager/docker/Dockerfile の FROM だけを変える。references/environment.md の「ほかの PHP の版で検証するとき」）
+#   （temp/ に置く。manager/docker/Dockerfile の FROM だけを変える。references/environment.md の「ほかの PHP の版で検証するとき」）
 set -euo pipefail
 
 # Playwright の版の正本はここ（references/environment.md はこの値を指す）
@@ -30,7 +30,8 @@ if [ -n "${EVO_PHP_VERSION:-}" ]; then
         [0-9].[0-9]) ;;
         *) echo "EVO_PHP_VERSION は MAJOR.MINOR の形（例: 7.4）: ${EVO_PHP_VERSION}" >&2; exit 1 ;;
     esac
-    dockerfile="${RUNNER_TEMP}/Dockerfile.php${EVO_PHP_VERSION}"
+    # ビルドの基準（リポジトリのルート）の外に置くと、compose のビルドが読み込みを拒む。git の管理の外の temp/ に置く
+    dockerfile="temp/Dockerfile.php${EVO_PHP_VERSION}"
     # FROM php:<版>-apache の行を名指しで置き換える（何行目かには頼らない）
     sed -E "s/^FROM php:[^ ]+-apache\$/FROM php:${EVO_PHP_VERSION}-apache/" manager/docker/Dockerfile > "$dockerfile"
     # 置き換えたあとに FROM が 1 行だけで、値が期待どおりであること

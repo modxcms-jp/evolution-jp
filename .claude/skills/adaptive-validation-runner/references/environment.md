@@ -180,7 +180,7 @@ docker build -t <イメージ名> -f <work>/Dockerfile.8.5 .   # リポジトリ
 docker run --rm --entrypoint php <イメージ名> -m          # 拡張がそろっているか
 ```
 
-検証環境（compose）をその版で立てるときは、コピーした Dockerfile の絶対パスを `EVO_DOCKERFILE` に渡す（`EVO_DOCKERFILE=<work>/Dockerfile.8.5 docker compose -f compose.yml -f .github/validation/compose.validation.yml up -d --build`）。
+検証環境（compose）をその版で立てるときは、Dockerfile を作業ツリーの `temp/`（git の管理の外）に作り、そのパスを `EVO_DOCKERFILE` に渡す（`EVO_DOCKERFILE=temp/Dockerfile.8.5 docker compose -f compose.yml -f .github/validation/compose.validation.yml up -d --build`）。ビルドの基準（リポジトリのルート）の外に置くと、新しい Docker Compose はビルドの途中で読み込みの許可を求めて止まる（`additional privileges requested: pass "--allow=fs.read=…"`）。
 
 夜間の CI（`.github/workflows/nightly-validation.yml`）は、同じ仕組みで PHP 7.4・MySQL 5.7 の下限を確かめる。ビルド引数のユーザー ID・グループ ID は `EVO_UID`・`EVO_GID`、マウントするディレクトリは `EVO_SITE_DIR`（配布 zip を展開した場所など）で変えられる（`.github/validation/compose.validation.yml` の冒頭）。
 
