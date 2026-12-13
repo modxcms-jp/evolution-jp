@@ -1,0 +1,19 @@
+{
+    "name": "modxcms-jp/evolution-jp-dev",
+    "description": "Evolution CMS JP の開発用の依存（単体テスト）。配布物には含めない",
+    "type": "project",
+    "license": "GPL-2.0-only",
+    "require-dev": {
+        "phpunit/phpunit": "^9.6"
+    },
+    "config": {
+        "platform": {
+            "php": "7.4.33"
+        },
+        "sort-packages": true,
+        "optimize-autoloader": true
+    },
+    "scripts": {
+        "test": "phpunit"
+    }
+}
