@@ -310,12 +310,21 @@ fieldset.tab-page {
     font-size: 0;
 }
 
-/* 状態を色で示す文字。色はテーマが変数で決める */
-.okmsg {
+/* 画面の本文に出す枠つきのメッセージ。成功は .okmsg、失敗は .errmsg。色はテーマが変数で決める */
+.okmsg,
+.errmsg {
     margin-bottom: 8px;
     padding: 8px;
+}
+
+.okmsg {
     border: 2px solid var(--okmsg-border-color, var(--color-success-light, #3ab63a));
     background-color: var(--color-success-bg, #edffee);
+}
+
+.errmsg {
+    border: 2px solid var(--color-error, #900);
+    background-color: var(--color-error-bg, #fff0f0);
 }
 
 .overhead-warning {
