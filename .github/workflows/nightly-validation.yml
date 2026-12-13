@@ -1,0 +1,176 @@
+name: Nightly validation
+
+# 動かす検証（インストール・スモーク・アップグレード・配布 zip）を、夜間の定期実行と手動実行で流す。
+# 普段の PR には流さない（重い）。このワークフローと .github/validation/ を変える PR だけ、変更そのものを確かめるために流す。
+# 検証の道具は .github/validation/、判断の手順は .claude/skills/adaptive-validation-runner/ を見る。
+on:
+  schedule:
+    # 毎日 18:17 UTC（日本時間 3:17）
+    - cron: '17 18 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/validation/**'
+      - '.github/workflows/nightly-validation.yml'
+
+permissions:
+  contents: read
+
+env:
+  EVO_VALIDATE_NAME: evo-ci
+
+jobs:
+  # 新規インストール → 公開側の表示 → ログイン → スモーク → health:check → migrate:status。
+  # 最新の組み合わせと、動作要件の下限（PHP 7.4・MySQL 5.7）を 1 本ずつ
+  install_smoke:
+    name: install-smoke (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: standard
+            php: ''
+            db: mariadb:11
+          - name: lower-bound
+            php: '7.4'
+            db: mysql:5.7
+    env:
+      EVO_PHP_VERSION: ${{ matrix.php }}
+      EVO_DB_IMAGE: ${{ matrix.db }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare Playwright and Dockerfile
+        run: bash .github/validation/ci-setup.sh
+
+      - name: Start containers
+        run: docker compose -f compose.yml -f .github/validation/compose.validation.yml up -d --build
+
+      - name: Install site
+        run: node .github/validation/setup-site.js --sample --editor
+
+      - name: Verify
+        run: bash .github/validation/ci-verify.sh
+
+      - name: Show logs on failure
+        if: failure()
+        run: |
+          docker logs "${EVO_VALIDATE_NAME}-app" --tail 100 || true
+          docker logs "${EVO_VALIDATE_NAME}-db" --tail 50 || true
+          tail -n 50 temp/logs/system/*/*/* 2>/dev/null || true
+
+  # 配布 zip（release.yml と同じ build-release-zip.sh）を別のディレクトリに展開してインストールし、スモークを流す。
+  # 配布物に入らないファイル（.github/・manager/docker/ など）に頼っていないかを確かめる
+  dist_zip:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build and extract release zip
+        run: |
+          bash .github/scripts/build-release-zip.sh HEAD "${RUNNER_TEMP}/release.zip"
+          mkdir "${RUNNER_TEMP}/site"
+          unzip -q "${RUNNER_TEMP}/release.zip" -d "${RUNNER_TEMP}/site"
+          echo "EVO_SITE_DIR=${RUNNER_TEMP}/site" >> "$GITHUB_ENV"
+
+      - name: Prepare Playwright
+        run: bash .github/validation/ci-setup.sh
+
+      - name: Start containers
+        run: docker compose -f compose.yml -f .github/validation/compose.validation.yml up -d --build
+
+      - name: Install site
+        run: node .github/validation/setup-site.js --sample --editor
+
+      - name: Verify
+        run: bash .github/validation/ci-verify.sh
+
+      - name: Show logs on failure
+        if: failure()
+        run: |
+          docker logs "${EVO_VALIDATE_NAME}-app" --tail 100 || true
+          docker logs "${EVO_VALIDATE_NAME}-db" --tail 50 || true
+
+  # 古い版の DB から上げて、今の新規インストールと比べる。タグごとに 1 ジョブ、その中で utf8mb3・utf8mb4 の両方。
+  # タグは references/upgrade-fixtures.md の「動作確認済みのタグ」と同じ
+  upgrade:
+    name: upgrade (${{ matrix.tag }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        tag:
+          - 1.0.0J
+          - 1.0.5J
+          - 1.0.6J
+          - 1.0.7J
+          - 1.0.10J
+          - 1.0.14J.r9
+          - 1.0.16J
+          - 1.0.17J
+          - 1.0.20J
+          - 1.0.26J
+          - 1.1.0J
+          - 1.2.0J
+          - 1.2.1J
+          - 1.2.2J
+          - 1.2.3J
+          - 1.2.4J
+          - 1.2.5J
+          - 1.2.6J
+          - 1.3.0J
+    steps:
+      # フィクスチャは release-<タグ> の CREATE TABLE を git show で読むので、履歴とタグをすべて取得する
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Prepare Playwright
+        run: bash .github/validation/ci-setup.sh
+
+      - name: Start containers
+        run: docker compose -f compose.yml -f .github/validation/compose.validation.yml up -d --build
+
+      - name: Install site
+        run: node .github/validation/setup-site.js
+
+      - name: Upgrade from ${{ matrix.tag }}
+        run: bash .github/validation/ci-upgrade.sh "${{ matrix.tag }}"
+
+      - name: Show logs on failure
+        if: failure()
+        run: |
+          docker logs "${EVO_VALIDATE_NAME}-app" --tail 100 || true
+          docker logs "${EVO_VALIDATE_NAME}-db" --tail 50 || true
+
+  # 失敗したら Issue で知らせる（同じタイトルの開いた Issue があればコメント、無ければ作る）。
+  # 定期実行と手動実行だけ。PR の確認では Issue を作らない
+  notify:
+    needs: [install_smoke, dist_zip, upgrade]
+    if: ${{ failure() && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      EVENT_NAME: ${{ github.event_name }}
+      REF_NAME: ${{ github.ref_name }}
+    steps:
+      - name: Notify by issue
+        run: |
+          title='夜間の検証が失敗した（Nightly validation）'
+          body="実行: ${RUN_URL}"$'\n'"イベント: ${EVENT_NAME} / ref: ${REF_NAME}"
+          number="$(gh issue list --state open --search "\"${title}\" in:title" --json number,title \
+            --jq "[.[] | select(.title == \"${title}\")][0].number // empty")"
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi

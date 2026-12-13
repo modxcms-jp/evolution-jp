@@ -33,7 +33,13 @@ function resolveRoot() {
     SAMPLE_HTACCESS = path.join(ROOT, 'sample.htaccess');
 }
 
+// git の作業ツリーでない場所（配布 zip を展開したディレクトリ）では git status が無いので、null を返す
 function sampleStatus() {
+    try {
+        execFileSync('git', ['rev-parse', '--is-inside-work-tree'], { cwd: ROOT, stdio: 'ignore' });
+    } catch (e) {
+        return null;
+    }
     return execFileSync('git', ['status', '--porcelain', '--', 'sample.htaccess'], { cwd: ROOT }).toString().trim();
 }
 
