@@ -99,7 +99,7 @@ function aButtonSave()
     return html_tag(
         'li',
         [
-            'id' => 'Button1',
+            'class' => 'primary',
         ],
         html_tag(
             'a',

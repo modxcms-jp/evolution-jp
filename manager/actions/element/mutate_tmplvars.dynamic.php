@@ -290,7 +290,7 @@ function entity($key, $default = null)
     <div id="actions">
         <ul class="actionButtons">
             <?php if (!manager()->isElementFormReadOnly('tmplvar')) : ?>
-                <li id="Button1">
+                <li class="primary">
                     <a href="#"
                         onclick="documentDirty=false;var f=document.getElementById('mutate');f.noValidate=true;f.requestSubmit();">
                         <?= lang('update') ?>

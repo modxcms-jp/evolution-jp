@@ -43,9 +43,7 @@ foreach ($exportJsKeys as $key) {
 
 <div id="actions">
     <ul class="actionButtons">
-        <li
-            id="Button5"
-        ><a
+        <li><a
                 href="index.php?a=2"
             ><?= lang('cancel') ?></a>
         </li>

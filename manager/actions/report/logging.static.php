@@ -18,8 +18,7 @@ $icons_path = manager_style_image_path('icons');
 <h1><?= lang('mgrlog_view') ?></h1>
 <div id="actions">
     <ul class="actionButtons">
-        <li
-            id="Button5">
+        <li>
             <a
                 href="#"
                 onclick="EvoShell.go('index.php?a=2', {discard: true});"><?= lang('cancel') ?>

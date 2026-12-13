@@ -67,7 +67,7 @@
 
 @layer evo-components {
     /* ボタンは class="button"、主ボタンは .primary。.actionButtons の中の a・button と、input[type=submit|button|reset] も同じ。
-       .actionButtons の中では #Button1 a、li.primary a、a.primary、a.default も主ボタン */
+       .actionButtons の中では li.primary a、a.primary、a.default も主ボタン */
     :is(.button, .actionButtons :is(a, button), input:is([type="submit"], [type="button"], [type="reset"])) {
         display: inline-flex;
         align-items: center;
@@ -114,7 +114,7 @@
         outline-offset: 2px;
     }
 
-    :is(.button.primary, .actionButtons :is(#Button1 a, li.primary a, a.primary, a.default)) {
+    :is(.button.primary, .actionButtons :is(li.primary a, a.primary, a.default)) {
         border-color: var(--button-primary-border-color, transparent);
         font-weight: var(--button-primary-font-weight, var(--button-font-weight, 700));
         background: var(--button-primary-bg, var(--color-primary, #375665));
@@ -122,14 +122,14 @@
         color: var(--button-primary-color, var(--color-text-inverse, #fff));
     }
 
-    :is(.button.primary, .actionButtons :is(#Button1 a, li.primary a, a.primary, a.default)):hover {
+    :is(.button.primary, .actionButtons :is(li.primary a, a.primary, a.default)):hover {
         border-color: var(--button-primary-hover-border-color, var(--button-primary-border-color, transparent));
         background: var(--button-primary-hover-bg, var(--color-primary-hover-start, var(--color-primary, #375665)));
         box-shadow: var(--button-primary-hover-shadow, var(--button-primary-shadow, none));
         color: var(--button-primary-color, var(--color-text-inverse, #fff));
     }
 
-    :is(.button.primary, .actionButtons :is(#Button1 a, li.primary a, a.primary, a.default)):active {
+    :is(.button.primary, .actionButtons :is(li.primary a, a.primary, a.default)):active {
         border-color: var(--button-primary-active-border-color, var(--button-primary-border-color, transparent));
         background: var(--button-primary-active-bg, var(--color-primary-active-start, var(--color-primary, #375665)));
         box-shadow: var(--button-primary-active-shadow, var(--button-primary-shadow, none));

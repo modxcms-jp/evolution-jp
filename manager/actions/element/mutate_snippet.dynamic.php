@@ -64,7 +64,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
     <div id="actions">
         <ul class="actionButtons">
             <?php if (!manager()->isElementFormReadOnly('snippet')) : ?>
-                <li id="Button1">
+                <li class="primary">
                     <a href="#"
                         onclick="documentDirty=false;var f=document.getElementById('mutate');f.noValidate=true;f.requestSubmit();">
                         <?= lang('update') ?>
