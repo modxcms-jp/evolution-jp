@@ -385,6 +385,15 @@ class MODIFIERS
         return $cmd;
     }
 
+    // 条件の修飾子（:is・:gt など）が積まれていないときは、条件が無いので真とみなす
+    private function evalCondition()
+    {
+        if ($this->condition === []) {
+            return 1;
+        }
+        return (int)eval(sprintf('return (%s);', implode(' ', $this->condition)));
+    }
+
     /**
      * ファイル系の修飾子が読むファイル（$isDir ならフォルダー）の実パス。読めない・許さない場所なら false。
      * サイトのルートの下（evo()->resolveSitePath() の決まり）に加え、メディアの置き場（rb_base_dir）の実体の下も読む。
@@ -801,23 +810,20 @@ class MODIFIERS
                 break;
             case 'show':
             case 'this':
-                $conditional = implode(' ', $this->condition);
-                $isvalid = (int)eval(sprintf("return (%s);", $conditional));
+                $isvalid = $this->evalCondition();
                 if ($isvalid) {
                     return $this->srcValue;
                 }
                 return null;
             case 'then':
-                $conditional = implode(' ', $this->condition);
-                $isvalid = (int)eval(sprintf("return (%s);", $conditional));
+                $isvalid = $this->evalCondition();
                 if ($isvalid) {
                     $opt = str_replace(['[+value+]', '[+output+]', '{value}', '%s'], $value, $opt);
                     return $opt;
                 }
                 return null;
             case 'else':
-                $conditional = implode(' ', $this->condition);
-                $isvalid = (int)eval(sprintf('return (%s);', $conditional));
+                $isvalid = $this->evalCondition();
                 if (!$isvalid) {
                     $opt = str_replace(['[+value+]', '[+output+]', '{value}', '%s'], $value, $opt);
                     return $opt;
