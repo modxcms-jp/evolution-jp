@@ -431,10 +431,15 @@ class DocumentParser
         return $this->prepareResponse();
     }
 
-    // キャッシュの方式 2 では、クエリ付きの URL を方式 1 で扱う（値ごとにファイルが増えないように。読みも書きもこの値に従う）
+    // キャッシュの方式 2 では、クエリ付きの GET・HEAD を方式 1 で扱う（値ごとにファイルが増えないように。読みも書きもこの値に従う）。
+    // ほかのメソッドは方式 2 のままにして、postProcess() の「方式 2 は GET の応答だけを保存する」を効かせる
     private function useDocCacheForQuery()
     {
-        if ($this->config('cache_type') == 2 && strpos(request_uri(), '?') !== false) {
+        if (
+            $this->config('cache_type') == 2
+            && strpos(request_uri(), '?') !== false
+            && in_array(serverv('REQUEST_METHOD', 'GET'), ['GET', 'HEAD'], true)
+        ) {
             $this->config['cache_type'] = 1;
             $GLOBALS['cache_type'] = 1;
         }
