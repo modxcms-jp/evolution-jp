@@ -846,7 +846,7 @@ trait DocumentParserSubParserTrait
         $modx->sendForward($dist, 'HTTP/1.0 503 Service Unavailable');
     }
 
-    // 存在しない URL への応答として、エラーページ（http_status_code が '404' の転送）を出している最中か
+    // 存在しない URL への応答として、エラーページ（http_status_code が '404' の転送）を出力している最中か
     protected function isNotFoundResponse()
     {
         return evo()->forwardedResponse && (string) evo()->http_status_code === '404';
