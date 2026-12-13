@@ -3,7 +3,7 @@
  * 管理画面のリクエスト値の扱いと、JS への埋め込みの逸脱を検出する（Issue #493 の M3）。
  *
  * 検出するもの:
- *   sql-embed   processor の中で、リクエストの値（getv() / anyv() / postv() / cookiev() / *_strvar() / *_textvar() / $_GET など）を
+ *   sql-embed   processor と manager/includes/ の中で、リクエストの値（getv() / anyv() / postv() / cookiev() / *_strvar() / *_textvar() / $_GET など）を
  *               db()->escape() や (int)・*_intvar()・*_uintvar() を通さずに、SQL の文字列へ埋め込む・DB の呼び出しや where() へ渡す書き方。
  *               値を代入した変数・配列も追う（同じファイルの中で、上から順に）
  *   js-escape   <script> の中へ埋め込む値に addslashes() や db()->escape() を使う書き方（js_literal() を使う）
@@ -23,7 +23,9 @@
  *
  *   superglobal $_GET・$_POST・$_REQUEST・$_COOKIE の直接の使用（getv() / postv() / anyv() / cookiev() と型つきのヘルパーを使う。assets/docs/request-input.md）。
  *               $_SESSION・$_SERVER は対象にしない。除外する場所は $superglobalExcluded に理由つきで持つ。
- *               走査は manager/・assets/（tinymce 配下を除く）と index.php。文字列やコメントの中の名前は見ない
+ *               走査は manager/・assets/（assets/plugins 配下の各プラグインの tinymce で始まるディレクトリを除く）・install/ と index.php。
+ *               コメントと単一引用符の文字列の中は見ない。二重引用符の中の展開（"$_GET[x]"）は検出する。
+ *               既知の取りこぼし: $GLOBALS['_GET']・${'_GET'}。ヘルパーを読み込む前の行は、行末の ignore で抑止する
  *
  * 実行: php .github/scripts/security-lint.php
  * 違反がなければ "0 violations" と出して終了コード 0、あれば 1 で終わる。走査したファイル数を最後の行の前に出す。
@@ -40,20 +42,14 @@ $csrfExcludedActions = [
     112 => 'モジュールの実行。更新するかどうかがモジュールの実装次第で、モジュール内のリンクがすべて影響を受ける',
 ];
 
-// リクエスト値のスーパーグローバルを直接使ってよい場所（パスの前方一致 => 理由）
+// リクエスト値のスーパーグローバルを直接使ってよいファイル（パスの前方一致 => 理由）。
+// ヘルパーを読み込む前の行（index.php・conditional_get.inc.php）と、参照で書き換える無害化の行は、行末の ignore で抑止する
 $superglobalExcluded = [
-    'index.php' => 'ヘルパーを読み込む前の公開側の入口（request-input.md の「ヘルパーを読み込む前の処理」）',
-    'manager/includes/conditional_get.inc.php' => 'ヘルパーを読み込む前の、キャッシュ済みページを早く返す経路',
     'manager/includes/helpers.php' => 'ヘルパーの本体',
-    'manager/includes/document.parser.class.inc.php' => '起動時の無害化（sanitize_gpc）と、タグ [[$_GET[...]]] の参照元の解決。スーパーグローバル自体を扱う',
-    'manager/includes/cli/' => 'CLI',
-    'manager/includes/migrations/' => 'マイグレーション',
-    'install/' => 'インストーラー',
 ];
 
-function main($root, $csrfExcludedActions)
+function main($root, $csrfExcludedActions, $superglobalExcluded)
 {
-    global $superglobalExcluded;
     $violations = [];
     $scanned = ['sql-embed' => 0, 'js-escape' => 0, 'raw-input' => 0, 'superglobal' => 0];
 
@@ -83,6 +79,7 @@ function main($root, $csrfExcludedActions)
     $superglobalFiles = array_merge(
         phpFiles($root . '/manager', array_keys($superglobalExcluded)),
         phpFiles($root . '/assets', array_keys($superglobalExcluded)),
+        phpFiles($root . '/install', array_keys($superglobalExcluded)),
         [$root . '/index.php']
     );
     foreach ($superglobalFiles as $file) {
@@ -1018,4 +1015,4 @@ function csrfProtectedActionList($file)
     return $keys;
 }
 
-main($root, $csrfExcludedActions);
+main($root, $csrfExcludedActions, $superglobalExcluded);
