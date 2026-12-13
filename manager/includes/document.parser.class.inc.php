@@ -381,6 +381,11 @@ class DocumentParser
 
         $this->setBaseTime();
         $this->sanitizeVars();
+        // クエリ付きの URL は、値ごとにファイルが増えないよう方式 1 で扱う（読みも書きもこの値に従う）
+        if ($this->config('cache_type') == 2 && strpos(request_uri(), '?') !== false) {
+            $this->config['cache_type'] = 1;
+            $GLOBALS['cache_type'] = 1;
+        }
         $this->uaType = $this->setUaType();
         $this->qs_hash = $this->genQsHash();
 
