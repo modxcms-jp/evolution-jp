@@ -1366,6 +1366,19 @@ function user_agent()
     return serverv('http_user_agent', '');
 }
 
+/**
+ * 列の長さ（文字数）に収める。不正な UTF-8 は置き換え、超えるときは末尾を省いて … を付ける。
+ * db()->escape() に渡す前の生の値で行う（エスケープしたあとで切ると、バックスラッシュの途中で切れる）
+ */
+function fit_text($value, int $max): string
+{
+    $value = mb_scrub((string) $value, 'UTF-8');
+    if (mb_strlen($value, 'UTF-8') <= $max) {
+        return $value;
+    }
+    return mb_substr($value, 0, $max - 1, 'UTF-8') . '…';
+}
+
 function remove_tags($value, $params = '')
 {
     if (stripos($params, 'style') === false && stripos($value, '</style>') !== false) {

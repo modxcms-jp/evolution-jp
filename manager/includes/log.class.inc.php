@@ -92,11 +92,7 @@ class logHandler
      */
     private function fitColumn($value, $max)
     {
-        $value = mb_scrub((string)$value, 'UTF-8');
-        if (mb_strlen($value, 'UTF-8') <= $max) {
-            return $value;
-        }
-        return mb_substr($value, 0, $max - 1, 'UTF-8') . '…';
+        return fit_text($value, $max);
     }
 
     private function setEntry($msg = '', $internalKey = '', $username = '', $itemname = '')
