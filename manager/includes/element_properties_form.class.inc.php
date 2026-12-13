@@ -536,7 +536,7 @@ final class EvoElementPropertiesForm
             $newName = is_string($names[$i] ?? null) ? $names[$i] : '';
             $newText = is_string($texts[$i] ?? null) ? $texts[$i] : '';
             $pairs .= '<div data-prop-add-pair><input type="text" name="prop_new_name[]" value="' . hsc($newName)
-                . '" placeholder="' . hsc(lang('element_prop_add_name')) . '" maxlength="' . EvoElementManifest::propertyNameMaxLength() . '" class="inputBox" style="width:150px;"> '
+                . '" placeholder="' . hsc(lang('element_prop_add_name')) . '" maxlength="' . EvoElementManifest::propertyNameMaxLength() . '" class="field-fixed-width" style="width:150px;"> '
                 . self::smallTextarea('prop_new_value[]', $newText, hsc(lang('element_prop_add_value'))) . '</div>';
         }
         $html .= EvoFieldRow::render([

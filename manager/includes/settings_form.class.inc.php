@@ -551,7 +551,7 @@ final class EvoSettingsForm
             $html .= $this->option($value, $label, $selected);
         }
         return sprintf(
-            '<select name="%s" size="1" class="inputBox"%s%s>%s</select>',
+            '<select name="%s" size="1" class="field-fixed-width"%s%s>%s</select>',
             hsc($row['key']),
             !empty($row['disabled']) ? ' disabled' : '',
             $this->rowAttributes($row),
@@ -746,7 +746,7 @@ final class EvoSettingsForm
         $changed = (int)$current !== (int)$saved;
         $reset = (string)($this->values['reset_template'] ?? '');
         return sprintf(
-            '<select name="%s" class="inputBox" onchange="%s" style="width:150px">' . "\n"
+            '<select name="%s" class="field-fixed-width" onchange="%s" style="width:150px">' . "\n"
             . '<option value="">(blank)</option>' . "\n"
             . '%s</select><br />' . "\n"
             . '<div id="template_reset_options_wrapper" style="display:%s;">' . "\n"

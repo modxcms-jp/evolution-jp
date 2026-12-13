@@ -138,7 +138,7 @@
     /* 編集画面（form#mutate）の欄の既定の幅。層の中なので、層の外の幅の規則（設定の表の .settings-table td input[type=text]、
        日付の欄の input.DatePicker など）が、詳細度に関係なく先に効く。テーマは幅を決めない */
     form#mutate :is(
-        select.inputBox,
+        select.field-fixed-width,
         input:not([type="checkbox"], [type="radio"], [type="submit"], [type="button"]),
         textarea
     ) {
@@ -275,7 +275,7 @@
     }
 
     /* 欄の右端の内側に目のアイコン（ログイン画面と同じアイコン・同じ aria-pressed の切り替え） */
-    /* 包みは欄の幅（theme-base.css の .sectionBody input.inputBox の 350px）に合わせ、アイコンを欄の右端に置く。狭い画面では欄を縮める */
+    /* 包みは欄の幅（theme-base.css の .sectionBody input.field-fixed-width の 350px）に合わせ、アイコンを欄の右端に置く。狭い画面では欄を縮める */
     .password-setting-input {
         position: relative;
         flex: 0 1 auto;

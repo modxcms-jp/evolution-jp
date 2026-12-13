@@ -172,12 +172,12 @@ $font = get_choicevar('font', ['12', '13', '14'], '');
         ?>
         <form id="mutate" onsubmit="return false;">
         <table>
-            <?= renderFieldTr('', 'リソース名', '<input type="text" class="inputBox" value="Home">' . tooltip($help)) ?>
+            <?= renderFieldTr('', 'リソース名', '<input type="text" class="field-fixed-width" value="Home">' . tooltip($help)) ?>
             <?= renderFieldTr('', '公開開始日時', '<input type="text" class="DatePicker imeoff" id="pub_date" value="2026/11/14 10:00:00">' . clearDateButton('pub_date') . tooltip($help), '', $dateNote) ?>
             <?= renderFieldTr('', '公開終了日時', '<input type="text" class="DatePicker imeoff" id="unpub_date" value="">' . clearDateButton('unpub_date') . tooltip($help), '', $dateNote) ?>
-            <?= renderFieldTr('', 'リソースタイプ', '<select name="type" class="inputBox"><option>ウェブページ</option><option>ウェブリンク</option></select>' . tooltip($help)) ?>
-            <?= renderFieldTr('', 'コンテンツタイプ', '<select name="contentType" class="inputBox"><option>text/html</option></select>' . tooltip($help)) ?>
-            <?= renderFieldTr('', '表示の方法', '<select name="content_dispo" class="inputBox"><option>ブラウザ内に通常表示</option></select>' . tooltip($help)) ?>
+            <?= renderFieldTr('', 'リソースタイプ', '<select name="type" class="field-fixed-width"><option>ウェブページ</option><option>ウェブリンク</option></select>' . tooltip($help)) ?>
+            <?= renderFieldTr('', 'コンテンツタイプ', '<select name="contentType" class="field-fixed-width"><option>text/html</option></select>' . tooltip($help)) ?>
+            <?= renderFieldTr('', '表示の方法', '<select name="content_dispo" class="field-fixed-width"><option>ブラウザ内に通常表示</option></select>' . tooltip($help)) ?>
         </table>
         </form>
     </div>
@@ -188,11 +188,11 @@ $font = get_choicevar('font', ['12', '13', '14'], '');
         <table class="user-edit-table">
             <?= EvoFieldRow::render([
                 'label' => 'ユーザー名',
-                'body' => '<input type="text" class="inputBox" value="admin">',
+                'body' => '<input type="text" class="field-fixed-width" value="admin">',
             ]) ?>
             <?= EvoFieldRow::render([
                 'label' => 'メールアドレス',
-                'body' => '<input type="text" class="inputBox" value="admin@example.com">',
+                'body' => '<input type="text" class="field-fixed-width" value="admin@example.com">',
             ]) ?>
         </table>
     </div>

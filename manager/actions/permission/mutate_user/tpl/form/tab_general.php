@@ -59,7 +59,7 @@
     }
     echo EvoFieldRow::render([
         'label' => lang('user_role'),
-        'body' => '<select name="role" class="inputBox">' . implode("\n", $options) . '</select>',
+        'body' => '<select name="role" class="field-fixed-width">' . implode("\n", $options) . '</select>',
     ]);
     ?>
 </table>

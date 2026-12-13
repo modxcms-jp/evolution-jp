@@ -300,7 +300,7 @@ fieldset.tab-page {
 }
 
 /* 編集画面の区切りの線。区切らないテーマは --split-display: none にする */
-.split {
+.form-divider {
     display: var(--split-display, block);
     height: 0;
     padding: 0;
@@ -604,29 +604,29 @@ form#mutate fieldset#settings_page_settings select {
 
 /* ユーザー・ウェブユーザーの編集とパスワード変更の入力欄（form#mutate の欄の幅は common/forms.css）。
    :where() で、規則の詳細度は増やさずに form#mutate を除く */
-.sectionBody :is(input.inputBox[type=text], input.inputBox[type=password], select.inputBox):where(:not(#mutate *)) {
+.sectionBody :is(input.field-fixed-width[type=text], input.field-fixed-width[type=password], select.field-fixed-width):where(:not(#mutate *)) {
     width: 350px;
 }
 
 /* ダッシュボードのアイコンのボタン（welcome.tpl）。行ごとに折り返して並べ、ボタンの中はアイコンと名前を縦に並べる。
    大きさと間は全テーマ共通。名前の色はテーマが --dashboard-link-color・--dashboard-link-hover-color で決める */
-.wm_buttons {
+.dashboard-buttons {
     display: flex;
     flex-wrap: wrap;
     gap: 2px 12px;
     margin-bottom: 12px;
 }
 
-.wm_buttons:last-child {
+.dashboard-buttons:last-child {
     margin-bottom: 0;
 }
 
-.wm_button {
+.dashboard-button {
     display: inline-flex;
     text-align: center;
 }
 
-a.hometblink {
+a.dashboard-link {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -634,12 +634,12 @@ a.hometblink {
     font-weight: bold;
 }
 
-a.hometblink:hover {
+a.dashboard-link:hover {
     color: var(--dashboard-link-hover-color, gray);
 }
 
-a.hometblink,
-a.hometblink img {
+a.dashboard-link,
+a.dashboard-link img {
     border: 0 !important;
     text-decoration: none !important;
 }

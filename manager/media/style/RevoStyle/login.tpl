@@ -18,7 +18,7 @@
 
         body {height:auto;font-size: 75%; /* 12px 62.5% for 10px*/margin-bottom: 1px;background: url("[+style_misc_path+]subnav.png") repeat scroll 0 0 #EEEEEE;} img, a img {border: 0 !important;text-decoration: none;padding: 0;margin: 0;} input {font:inherit;} p {margin: 0 0 .5em; /* Reset vertical margins on selected elements */padding: 0;} /* Headers and Paragraphs:
     ---------------------------------------------------------------- */
-        .warning{color: #821517;font-weight: bold;} .success{color: #090;font-weight: bold;} a, a:active, a:visited, a:link {color: #333;text-decoration: underline;} a:hover {color: #777;} input, .inputBox {padding: 1px;} form {
+        .warning{color: #821517;font-weight: bold;} .success{color: #090;font-weight: bold;} a, a:active, a:visited, a:link {color: #333;text-decoration: underline;} a:hover {color: #777;} input {padding: 1px;} form {
             border: 1px solid #fff;
         }
 

@@ -165,7 +165,7 @@ if (isset($content['which_editor'])) {
                 <table>
                     <?= EvoFieldRow::render([
                         'label' => lang('htmlsnippet_name'),
-                        'body' => '{{<input name="name" type="text" maxlength="100" value="' . hsc(entity('name')) . '" class="inputBox" style="width:300px;">}}',
+                        'body' => '{{<input name="name" type="text" maxlength="100" value="' . hsc(entity('name')) . '" class="field-fixed-width" style="width:300px;">}}',
                     ]) ?>
                 </table>
 
@@ -216,7 +216,7 @@ if (isset($content['which_editor'])) {
                         name="published" onclick="resetpubdate();"
                         type="checkbox"
                         <?= (entity('published') == 1) ? ' checked="checked"' : '' ?>
-                        class="inputBox" value="1" />
+                        class="field-fixed-width" value="1" />
                     <?php
                     echo EvoFieldRow::render([
                         'label' => lang('chunk_opt_published'),
@@ -259,7 +259,7 @@ if (isset($content['which_editor'])) {
                         name="newcategory"
                         type="text" maxlength="45"
                         value="<?= hsc(entity('newcategory')) ?>"
-                        class="inputBox" style="width:300px;">
+                        class="field-fixed-width" style="width:300px;">
                     <?php
                     echo EvoFieldRow::render([
                         'field' => 'newcategory',
@@ -285,7 +285,7 @@ if (isset($content['which_editor'])) {
                         name="editor_type"
                         type="checkbox"
                         <?= entity('editor_type') == 1 ? ' checked="checked"' : '' ?>
-                        class="inputBox" value="1" />
+                        class="field-fixed-width" value="1" />
                     <?php
                     echo EvoFieldRow::render([
                         'label' => lang('resource_opt_richtext'),

@@ -85,7 +85,7 @@ template('id');
                         <b><?= lang('template_name') ?></b>
                         <input name="templatename" type="text" maxlength="100"
                             value="<?= hsc(template('templatename')) ?>"
-                            class="inputBox"
+                            class="field-fixed-width"
                             style="width:200px;">
                         <?php
                         $rs = db()->select(
@@ -164,7 +164,7 @@ template('id');
                             type="text"
                             maxlength="45"
                             value="<?= hsc(template('newcategory', '')) ?>"
-                            class="inputBox" style="width:300px;">
+                            class="field-fixed-width" style="width:300px;">
                         <?php
                         echo EvoFieldRow::render([
                             'field' => 'newcategory',

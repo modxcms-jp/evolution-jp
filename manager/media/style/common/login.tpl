@@ -22,7 +22,7 @@
             font-size: 218%;
         }
 
-        .warning{color: #821517;font-weight: bold;} .success{color: #090;font-weight: bold;} a, a:active, a:visited, a:link {color: #333;text-decoration: underline;} a:hover {color: #777;} input, .inputBox {padding: 1px;} form {
+        .warning{color: #821517;font-weight: bold;} .success{color: #090;font-weight: bold;} a, a:active, a:visited, a:link {color: #333;text-decoration: underline;} a:hover {color: #777;} input {padding: 1px;} form {
             border: 1px solid #fff;
         }
 

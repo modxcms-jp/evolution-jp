@@ -264,7 +264,7 @@ class BrowserView
         $html .= '      <div class="code-editor evo-fb-text-editor">';
         $html .= '        <div class="code-editor-header">';
         $html .= '          <span class="code-editor-title" data-role="text-name"></span>';
-        $html .= '          <label class="code-editor-options">' . hsc(lang('fb_text_wrap')) . ' <input type="checkbox" class="inputBox" checked data-role="text-wrap"></label>';
+        $html .= '          <label class="code-editor-options">' . hsc(lang('fb_text_wrap')) . ' <input type="checkbox" checked data-role="text-wrap"></label>';
         $html .= '        </div>';
         $html .= '        <textarea class="phptextarea evo-fb-text-area" dir="ltr" wrap="soft" spellcheck="false" aria-labelledby="evoFbTextTitle" data-role="text-area"></textarea>';
         $html .= '      </div>';

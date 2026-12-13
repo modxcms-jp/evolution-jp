@@ -235,7 +235,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                     <?php
                     echo EvoFieldRow::render([
                         'label' => lang('plugin_name'),
-                        'body' => '<input id="pluginName" name="name" type="text" maxlength="100" value="' . hsc(entity('name')) . '" class="inputBox" style="width:300px;">',
+                        'body' => '<input id="pluginName" name="name" type="text" maxlength="100" value="' . hsc(entity('name')) . '" class="field-fixed-width" style="width:300px;">',
                     ]);
                     ?>
                 </table>
@@ -248,7 +248,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                                 name="wrap"
                                 type="checkbox"
                                 checked="checked"
-                                class="inputBox"
+                                class="field-fixed-width"
                                 onclick="setTextWrap(document.mutate.post,this.checked)" />
                         </span>
                     </div>
@@ -269,7 +269,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                     <input name="disabled"
                             type="checkbox" <?= entity('disabled') == 1 ? "checked='checked'" : "" ?>
                             value="on"
-                            class="inputBox">
+                            class="field-fixed-width">
                     <?php
                     echo EvoFieldRow::render([
                         'label' => entity('disabled') == 1 ? "<span class='warning'>" . lang('plugin_disabled') . "</span>" : lang('plugin_disabled'),
@@ -294,7 +294,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                     <input name="newcategory"
                         id="newcategory" type="text"
                         maxlength="45" value="<?= hsc(entity('newcategory', '')) ?>"
-                        class="inputBox"
+                        class="field-fixed-width"
                         style="width:300px;">
                     <?php
                     echo EvoFieldRow::render([
@@ -395,7 +395,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                                 if (count($evtnames) > 0) {
                                     echoEventRows($evtnames);
                                 }
-                                echo '<tr><td colspan="2"><div class="split" style="margin:10px 0;"></div></td></tr>';
+                                echo '<tr><td colspan="2"><div class="form-divider" style="margin:10px 0;"></div></td></tr>';
                                 echo '<tr><td colspan="2"><b>' . "[{$g}] " . $services[$srvID - 1] . '</b></td></tr>';
                             }
                             // display group name
@@ -404,7 +404,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                                 if (count($evtnames) > 0) {
                                     echoEventRows($evtnames);
                                 }
-                                echo '<tr><td colspan="2"><div class="split" style="margin:10px 0;"></div></td></tr>';
+                                echo '<tr><td colspan="2"><div class="form-divider" style="margin:10px 0;"></div></td></tr>';
                                 echo '<tr><td colspan="2"><b>' . "[{$g}] " . hsc($row['groupname']) . '</b></td></tr>';
                                 $grpName = $row['groupname'];
                             }
@@ -412,7 +412,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                             $evtnames[] = '<input name="sysevents[]" type="checkbox"' . checked(in_array(
                                 $row['id'],
                                 $evts
-                            )) . ' class="inputBox" value="' . $row['id'] . '" id="' . hsc($row['name']) . '"/><label for="' . hsc($row['name']) . '"' . bold(in_array(
+                            )) . ' class="field-fixed-width" value="' . $row['id'] . '" id="' . hsc($row['name']) . '"/><label for="' . hsc($row['name']) . '"' . bold(in_array(
                                 $row['id'],
                                 $evts
                             )) . '>' . "[{$evtid}] " . hsc($row['name']) . '</label>' . "\n";

@@ -66,7 +66,7 @@ final class SystemSettingsRenderer
         $html[] = '  <tr>';
         $html[] = '    <th><label for="' . $toolbarFieldId . '">' . hsc($this->t('tinymce7_toolbar_label', 'Toolbar layout')) . '</label></th>';
         $html[] = '    <td>';
-        $html[] = '      <select name="' . $toolbarFieldId . '" id="' . $toolbarFieldId . '" class="inputBox">';
+        $html[] = '      <select name="' . $toolbarFieldId . '" id="' . $toolbarFieldId . '" class="field-fixed-width">';
 
         foreach ($toolbarOptions as $option) {
             $value = hsc($option['value']);
@@ -96,7 +96,7 @@ final class SystemSettingsRenderer
         $html[] = '  <tr>';
         $html[] = '    <th><label for="' . $fieldId . '">' . hsc($this->t('tinymce7_entermode_label', 'Enter key behavior')) . '</label></th>';
         $html[] = '    <td>';
-        $html[] = '      <select name="' . $fieldId . '" id="' . $fieldId . '" class="inputBox">';
+        $html[] = '      <select name="' . $fieldId . '" id="' . $fieldId . '" class="field-fixed-width">';
 
         foreach ($options as $option) {
             $value = hsc($option['value']);
@@ -128,7 +128,7 @@ final class SystemSettingsRenderer
                 $html[] = '  <tr>';
                 $html[] = '    <th><label for="' . $name . '">' . hsc($label) . '</label></th>';
                 $html[] = '    <td>';
-                $html[] = '      <input type="text" name="' . $name . '" id="' . $name . '" class="inputBox" style="width:400px;" value="' . hsc($value) . '">';
+                $html[] = '      <input type="text" name="' . $name . '" id="' . $name . '" class="field-fixed-width" style="width:400px;" value="' . hsc($value) . '">';
                 $html[] = '      <div>' . hsc($description) . '</div>';
                 $html[] = '    </td>';
                 $html[] = '  </tr>';
@@ -136,14 +136,14 @@ final class SystemSettingsRenderer
             $html[] = '  <tr>';
             $html[] = '    <th><label for="' . $cssSelectorsFieldId . '">' . hsc($this->t('tinymce7_css_selectors_label', 'CSS style selectors')) . '</label></th>';
             $html[] = '    <td>';
-            $html[] = '      <input type="text" name="' . $cssSelectorsFieldId . '" id="' . $cssSelectorsFieldId . '" class="inputBox" style="width:400px;" value="' . hsc($preferences->detectCssSelectors()) . '">';
+            $html[] = '      <input type="text" name="' . $cssSelectorsFieldId . '" id="' . $cssSelectorsFieldId . '" class="field-fixed-width" style="width:400px;" value="' . hsc($preferences->detectCssSelectors()) . '">';
             $html[] = '      <div>' . hsc($this->t('tinymce7_css_selectors_description', 'Classes offered in the Formats list, as "Display name=class;Display name 2=class2".')) . '</div>';
             $html[] = '    </td>';
             $html[] = '  </tr>';
             $html[] = '  <tr>';
             $html[] = '    <th><label for="tinymce7_link_rel">' . hsc($this->t('tinymce7_link_rel_label', 'Link rel')) . '</label></th>';
             $html[] = '    <td>';
-            $html[] = '      <input type="text" name="tinymce7_link_rel" id="tinymce7_link_rel" class="inputBox" style="width:400px;" value="' . hsc($preferences->detectLinkRel()) . '">';
+            $html[] = '      <input type="text" name="tinymce7_link_rel" id="tinymce7_link_rel" class="field-fixed-width" style="width:400px;" value="' . hsc($preferences->detectLinkRel()) . '">';
             $html[] = '      <div>' . hsc($this->t('tinymce7_link_rel_description', 'Values offered in the Rel list of the link dialog, as "Display name=value;Display name 2=value2".')) . '</div>';
             $html[] = '    </td>';
             $html[] = '  </tr>';
@@ -151,7 +151,7 @@ final class SystemSettingsRenderer
             $html[] = '  <tr>';
             $html[] = '    <th><label for="tinymce7_sandbox_iframes">' . hsc($this->t('tinymce7_sandbox_iframes_label', 'iframe sandbox')) . '</label></th>';
             $html[] = '    <td>';
-            $html[] = '      <select name="tinymce7_sandbox_iframes" id="tinymce7_sandbox_iframes" class="inputBox">';
+            $html[] = '      <select name="tinymce7_sandbox_iframes" id="tinymce7_sandbox_iframes" class="field-fixed-width">';
             foreach (['1' => $this->t('tinymce7_sandbox_iframes_on', 'Add'), '0' => $this->t('tinymce7_sandbox_iframes_off', 'Do not add')] as $value => $label) {
                 $selected = ($sandboxValue === (string)$value) ? ' selected="selected"' : '';
                 $html[] = '            <option value="' . $value . '"' . $selected . '>' . hsc($label) . '</option>';
@@ -164,7 +164,7 @@ final class SystemSettingsRenderer
             $html[] = '  <tr>';
             $html[] = '    <th><label for="tinymce7_keep_scripts">' . hsc($this->t('tinymce7_keep_scripts_label', 'script and style')) . '</label></th>';
             $html[] = '    <td>';
-            $html[] = '      <select name="tinymce7_keep_scripts" id="tinymce7_keep_scripts" class="inputBox">';
+            $html[] = '      <select name="tinymce7_keep_scripts" id="tinymce7_keep_scripts" class="field-fixed-width">';
             foreach (['0' => $this->t('tinymce7_keep_scripts_off', 'Remove'), '1' => $this->t('tinymce7_keep_scripts_on', 'Keep')] as $value => $label) {
                 $selected = ($keepScriptsValue === (string)$value) ? ' selected="selected"' : '';
                 $html[] = '            <option value="' . $value . '"' . $selected . '>' . hsc($label) . '</option>';
@@ -183,7 +183,7 @@ final class SystemSettingsRenderer
             ];
             foreach ($templateFields as $name => [$label, $value]) {
                 $html[] = '      <div class="tinymce7-settings__template"><label><span>' . hsc($label) . '</span>'
-                    . '<input type="text" class="inputBox" name="' . $name . '" value="' . hsc($value) . '"></label></div>';
+                    . '<input type="text" class="field-fixed-width" name="' . $name . '" value="' . hsc($value) . '"></label></div>';
             }
             $html[] = '      <div>' . hsc($this->t('tinymce7_template_description', 'Content registered here can be inserted from the "Insert template" button or the Insert menu. Separate multiple IDs or names with commas. When a category is specified, all chunks in that category are listed.')) . '</div>';
             $html[] = '    </td>';
@@ -236,7 +236,7 @@ final class SystemSettingsRenderer
         $html[] = '  <tr>';
         $html[] = '    <th><label for="' . $fieldId . '">' . hsc($label) . '</label></th>';
         $html[] = '    <td>';
-        $html[] = '      <select name="' . $fieldId . '" id="' . $fieldId . '" class="inputBox">';
+        $html[] = '      <select name="' . $fieldId . '" id="' . $fieldId . '" class="field-fixed-width">';
 
         foreach ($options as $option) {
             $selected = ($current === $option['value']) ? ' selected="selected"' : '';

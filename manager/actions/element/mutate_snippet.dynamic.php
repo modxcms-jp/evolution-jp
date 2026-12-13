@@ -106,7 +106,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                 <table>
                     <?= EvoFieldRow::render([
                         'label' => lang('snippet_name'),
-                        'body' => '[[<input name="name" type="text" maxlength="100" value="' . hsc(entity('name')) . '" class="inputBox" style="width:300px;">]]',
+                        'body' => '[[<input name="name" type="text" maxlength="100" value="' . hsc(entity('name')) . '" class="field-fixed-width" style="width:300px;">]]',
                     ]) ?>
                 </table>
                 <!-- PHP text editor start -->
@@ -114,7 +114,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                     <div class="code-editor-header">
                         <span class="code-editor-title"><?= lang('snippet_code') ?></span>
                         <span class="code-editor-options"><?= lang('wrap_lines') ?>
-                            <input name="wrap" type="checkbox" checked="checked" class="inputBox"
+                            <input name="wrap" type="checkbox" checked="checked" class="field-fixed-width"
                                 onclick="setTextWrap(document.mutate.post,this.checked)" /></span>
                     </div>
                     <?php
@@ -154,7 +154,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                     ?>
                     <input name="newcategory" type="text"
                         maxlength="45" value="<?= hsc(entity('newcategory', '')) ?>"
-                        class="inputBox"
+                        class="field-fixed-width"
                         style="width:300px;">
                     <?php
                     echo EvoFieldRow::render([
