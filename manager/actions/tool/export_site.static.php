@@ -142,7 +142,7 @@ foreach ($exportJsKeys as $key) {
                         overflow: auto;
                     }
                 </style>
-                <table class="settings">
+                <table class="export-table">
                     <?php
                     $includeNoncache = (bool)sessionv('export_includenoncache');
 

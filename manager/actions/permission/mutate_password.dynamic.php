@@ -29,7 +29,7 @@ if (sessionv('onetime_msg') !== null) {
         <?= $onetime_msg ?>
         <form action="index.php" method="post" name="userform">
             <input type="hidden" name="a" value="34"/>
-            <table class="settings">
+            <table class="user-edit-table">
                 <?php
                 echo EvoFieldRow::render([
                     'label' => lang('username'),

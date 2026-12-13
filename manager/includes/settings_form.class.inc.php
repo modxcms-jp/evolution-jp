@@ -324,7 +324,7 @@ final class EvoSettingsForm
     {
         $html = '';
         $visible = false;
-        $tableClass = $this->isSystem() ? 'settings' : 'settings user-scope';
+        $tableClass = $this->isSystem() ? 'settings-table' : 'settings-table user-scope';
         foreach ($tab['sections'] ?? [] as $section) {
             $rows = array_filter($section['rows'], function (array $row): bool {
                 return in_array($this->scope, $row['scope'] ?? ['system'], true);
@@ -397,7 +397,7 @@ final class EvoSettingsForm
                 break;
             }
         }
-        return $heading . "<table class=\"settings\">\n"
+        return $heading . "<table class=\"settings-table\">\n"
             . '<tr style="border-bottom:none;"><td colspan="2"' . (empty($tab['eventPadded']) ? ' style="padding:0;"' : '') . '>'
             . $output . "</td></tr>\n</table>\n";
     }

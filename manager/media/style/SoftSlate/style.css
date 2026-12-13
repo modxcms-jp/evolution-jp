@@ -360,7 +360,7 @@ input[type="button"] {
 
 /* -------------------------[ Settings Table ]--- */
 
-.rtl .settings th {
+.rtl :is(.settings-table, .user-edit-table, .export-table) th {
     text-align: right;
 }
 

@@ -2,7 +2,7 @@
     <p><?= lang('user_edit_self_msg') ?></p>
 <?php } ?>
 <h2 class="tab"><?= lang('login_settings') ?></h2>
-<table class="settings">
+<table class="user-edit-table">
     <?php
     echo userFormBlockedNotice($user, (bool) user('id'));
 
@@ -67,7 +67,7 @@
 // ログインの状態（設定ではないので、設定の定義には入れない。編集のときだけ出る）
 if ($action === 12) {
     ?>
-    <table class="settings">
+    <table class="user-edit-table">
         <?= userFormLoginStateRows($user) ?>
     </table>
     <?php

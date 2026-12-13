@@ -183,9 +183,9 @@ $font = get_choicevar('font', ['12', '13', '14'], '');
     </div>
 </div>
 <div class="section">
-    <div class="sectionHeader">ユーザー編集の表（table.settings）</div>
+    <div class="sectionHeader">ユーザー編集の表（table.user-edit-table）</div>
     <div class="sectionBody">
-        <table class="settings">
+        <table class="user-edit-table">
             <?= EvoFieldRow::render([
                 'label' => 'ユーザー名',
                 'body' => '<input type="text" class="inputBox" value="admin">',
@@ -201,7 +201,7 @@ $font = get_choicevar('font', ['12', '13', '14'], '');
     <div class="sectionHeader">グローバル設定の表（settings_form）</div>
     <div class="sectionBody">
         <h3 class="settings-section">サイト</h3>
-        <table class="settings">
+        <table class="settings-table">
             <?= EvoFieldRow::render([
                 'field' => 'site_name',
                 'label' => 'サイト名',
@@ -221,7 +221,7 @@ $font = get_choicevar('font', ['12', '13', '14'], '');
     <div class="sectionBody">
         <?php if (!$proposal) { ?>
             <!-- 今の書き方（EvoSettingsForm が EvoFieldRow に渡す行。path と、before の付いた text と同じ） -->
-            <table class="settings">
+            <table class="settings-table">
                 <?= EvoFieldRow::render([
                     'field' => 'rb_base_dir',
                     'label' => 'ファイルの置き場所',
@@ -352,7 +352,7 @@ $font = get_choicevar('font', ['12', '13', '14'], '');
     // 入力欄・セレクト・ボタンの横に、測った高さを小さく出す（ガタつきを数字でも見えるようにする）
     window.addEventListener('load', function () {
         const targets = document.querySelectorAll(
-            '.sg-row :is(input, select, textarea, button), .actionButtons a, .settings :is(input, select), .form-row .input-group'
+            '.sg-row :is(input, select, textarea, button), .actionButtons a, :is(.settings-table, .user-edit-table) :is(input, select), .form-row .input-group'
         );
         targets.forEach(function (el) {
             if (el.type === 'checkbox' || el.type === 'radio') {

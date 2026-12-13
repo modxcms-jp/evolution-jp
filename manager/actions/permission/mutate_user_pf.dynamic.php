@@ -124,7 +124,7 @@ if (config('manager_language') != "english" && is_file($lang_path)) {
             <!-- Profile -->
             <div class="tab-page" id="tabProfile">
                 <h2 class="tab"><?= lang("profile") ?></h2>
-                <table class="settings">
+                <table class="user-edit-table">
                     <?php
                     // パスワードを変えるには save_password 権限も要る（保存側の canSaveUser() と同じ）
                     echo userFormPasswordRow(

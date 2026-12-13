@@ -50,7 +50,7 @@
 
 ### ユーザー編集画面・プロフィールにも出す行
 
-ユーザーごとに変えられる設定（`user_settings` に入る）は、同じ行をユーザー編集画面（`a=11`・`a=12`）とプロフィール（`a=74`）でも描く。画面側は手書きせず、`new EvoSettingsForm(EvoSettingsForm::definition(), <そのユーザーの値>, EvoSettingsForm::storedValues(), 'user')`（プロフィールは `'profile'`）の `render()` を出す。`<そのユーザーの値>` は差し戻し込みの値、`storedValues()` はシステム設定の値（条件の判定と「システム設定に従う」の先の値）。`table.settings` の見た目は共通の CSS（`theme-base.css` の `.settings`）が決めるので、画面で `<style>` を出さない。
+ユーザーごとに変えられる設定（`user_settings` に入る）は、同じ行をユーザー編集画面（`a=11`・`a=12`）とプロフィール（`a=74`）でも描く。画面側は手書きせず、`new EvoSettingsForm(EvoSettingsForm::definition(), <そのユーザーの値>, EvoSettingsForm::storedValues(), 'user')`（プロフィールは `'profile'`）の `render()` を出す。`<そのユーザーの値>` は差し戻し込みの値、`storedValues()` はシステム設定の値（条件の判定と「システム設定に従う」の先の値）。`table.settings-table` の見た目は共通の CSS（`theme-base.css` の `.settings-table`）が決めるので、画面で `<style>` を出さない。
 
 行の項目:
 
@@ -66,7 +66,7 @@ user・profile の描き方（グローバル設定との違い）:
 - その scope の行だけを、グローバル設定と同じタブ名・小見出し・順で出す。行の無い小見出しとタブは出さない
 - 条件の行（`showIf`）は、システム設定の値で初めから出すか隠すかだけを決め、切り替えはしない。小見出しの行がすべて隠れるときは小見出しと表も隠し、タブの中がすべて隠れるときはタブの見出しも隠す。行は送るために残す（JS が動かず `changed_settings` が届かないときは、保存は送られた値から作り直すので、送らないと設定が消える）
 - `select` の先頭に「システム設定に従う」（値は空）を足し、空の値を `default` で補わない。`path` 型は既定値の表示とリセットの無い文字の欄になる。`options` が `null` を返すとき、グローバル設定は欄を出さないが、ユーザー画面は `fallbackOptions`（`which_editor` は `none`）を選択肢にして欄を残す
-- 表には `class="settings user-scope"` が付く（グローバル設定の表は `class="settings"`）。文字の欄の幅（250px）は、どちらも `theme-base.css` の `.settings td input[type=text]` が決める（幅を変えたい行は `attr`・`userAttr` に `style` を書く）
+- 表には `class="settings-table user-scope"` が付く（グローバル設定の表は `class="settings-table"`）。文字の欄の幅（250px）は、どちらも `theme-base.css` の `.settings-table td input[type=text]` が決める（幅を変えたい行は `attr`・`userAttr` に `style` を書く）
 - ユーザー画面では `functions.js` を読まないので、プラグインの出力の `data-show-if` は切り替わらない。TinyMCE 7 の表は `use_editor` が「いいえ」でも出る
 - `EvoSettingsForm::names($scope)` は、その scope の画面に出す設定キー（`user` は、管理ユーザーだけの「ユーザー」タブの行 `allow_manager_access`・`allowed_parents`・`allowed_ip`・`allowed_days` を含む。`scope` を `['user']` だけにした行）。ユーザー編集画面・プロフィールの保存（`save_user.functions.php` の `allowedSettingNames()`）は、これに、画面を表示したときにプラグインのイベントの出力から取った欄の名前（セッションの `pluginSettingNames.<scope>`）を足した名前だけをユーザー設定として受ける。一覧に無い名前の行は、保存しても消さずに残す
 - プラグインが JS で足した欄は、イベントの出力に無いのでユーザー設定に入らない。欄はイベントの HTML に書く

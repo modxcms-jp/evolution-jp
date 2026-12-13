@@ -135,7 +135,7 @@
         box-shadow: var(--button-primary-active-shadow, var(--button-primary-shadow, none));
     }
 
-    /* 編集画面（form#mutate）の欄の既定の幅。層の中なので、層の外の幅の規則（設定の表の .settings td input[type=text]、
+    /* 編集画面（form#mutate）の欄の既定の幅。層の中なので、層の外の幅の規則（設定の表の .settings-table td input[type=text]、
        日付の欄の input.DatePicker など）が、詳細度に関係なく先に効く。テーマは幅を決めない */
     form#mutate :is(
         select.inputBox,
@@ -234,7 +234,7 @@
     .field-label,
     .field-title,
     .mutate-field-title,
-    .settings tr:not(.field-row) > th {
+    :is(.settings-table, .user-edit-table, .export-table) tr:not(.field-row) > th {
         color: var(--mutate-field-title-color, var(--color-warning, #444));
         font-weight: bold;
     }
