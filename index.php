@@ -112,6 +112,7 @@ if (!defined('MODX_API_MODE')
         // nosemgrep: php.lang.security.injection.tainted-filename.tainted-filename -- ファイル名は REQUEST_URI の crc32b（16 進 8 桁）だけ
         $output = is_file($target) ? file_get_contents($target) : false;
         // 先頭の終了の行のあとに書いてある元の URL が今のリクエストと同じときだけ使う（古い形は作り直す）
+        // 先頭は DocumentParser::PAGE_CACHE_GUARD と同じ文字列（パーサーを読み込む前に動くので、定数でなく文字列で書く）
         $source = '<?php header("HTTP/1.0 404 Not Found");exit; ?>' . $request_uri . "\n";
         if ($output !== false && strncmp($output, $source, strlen($source)) === 0) {
             evo_drop_empty_front_session();
