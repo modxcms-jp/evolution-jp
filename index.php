@@ -109,12 +109,14 @@ if (!defined('MODX_API_MODE')
     if (!isset($_SESSION['mgrValidated']) && !isset($_SESSION['webValidated'])) {
         $request_uri = $_SERVER['REQUEST_URI'] ?? '';
         $target = MODX_CACHE_PATH . 'pages/' . hash('crc32b', $request_uri) . '.pageCache.php';
+        // nosemgrep: php.lang.security.injection.tainted-filename.tainted-filename -- ファイル名は REQUEST_URI の crc32b（16 進 8 桁）だけ
         $output = is_file($target) ? file_get_contents($target) : false;
-        // 先頭に書いてある元の URL が今のリクエストと同じときだけ使う（古い形は作り直す）
-        if ($output !== false && strncmp($output, $request_uri . "\n", strlen($request_uri) + 1) === 0) {
+        // 先頭の終了の行のあとに書いてある元の URL が今のリクエストと同じときだけ使う（古い形は作り直す）
+        $source = '<?php header("HTTP/1.0 404 Not Found");exit; ?>' . $request_uri . "\n";
+        if ($output !== false && strncmp($output, $source, strlen($source)) === 0) {
             evo_drop_empty_front_session();
             session_write_close();
-            [$head, $output] = explode('<!--__MODxCacheSpliter__-->', substr($output, strlen($request_uri) + 1), 2);
+            [$head, $output] = explode('<!--__MODxCacheSpliter__-->', substr($output, strlen($source)), 2);
             if (strpos($head, '"text/html";') === false) {
                 $type = unserialize($head);
                 header('Content-Type:' . $type . '; charset=utf-8');
@@ -139,6 +141,7 @@ if (!defined('MODX_API_MODE')
                 exit;
             }
         }
+        unset($output);
     }
 }
 if (!isset($loaded_autoload) && is_file(MODX_BASE_PATH . 'autoload.php')) {
