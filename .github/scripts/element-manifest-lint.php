@@ -964,9 +964,10 @@ if ($violations) {
     foreach ($violations as $violation) {
         echo $violation, "\n";
     }
+    echo count($manifestFiles), " manifests scanned\n";
     echo count($violations), " violations\n";
     exit(1);
 }
 
-echo count($manifestFiles), " manifests, self-check ok\n";
+echo count($manifestFiles), " manifests scanned, self-check ok\n";
 exit(0);

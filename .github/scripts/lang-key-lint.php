@@ -8,6 +8,7 @@
  *
  * 実行: php .github/scripts/lang-key-lint.php
  * 違反がなければ "0 violations" と出して終了コード 0、あれば 1 で終わる（言語ファイルを読めないときは 2）。
+ * 読んだ言語ファイルの数とキーの数も出す。
  */
 
 $root = dirname(__DIR__, 2);
@@ -31,9 +32,13 @@ function langKeys($path)
 }
 
 $violations = [];
+$fileCount = 0;
+$keyCount = 0;
 foreach ($dirs as $dir) {
     $japanese = langKeys("{$root}/{$dir}/japanese-utf8.inc.php");
     $english = langKeys("{$root}/{$dir}/english.inc.php");
+    $fileCount += 2;
+    $keyCount += count($japanese) + count($english);
     foreach (array_diff($japanese, $english) as $key) {
         $violations[] = "{$dir}/english.inc.php  key-missing  {$key}";
     }
@@ -45,5 +50,6 @@ foreach ($dirs as $dir) {
 foreach ($violations as $v) {
     echo $v, "\n";
 }
+echo "scanned: {$fileCount} files, {$keyCount} keys\n";
 echo count($violations), " violations\n";
 exit($violations ? 1 : 0);

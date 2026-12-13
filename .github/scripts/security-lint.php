@@ -22,7 +22,8 @@
  *               メソッドは evo()->hsc() / ->htmlspecialchars() だけ対象にする。(string) の直後の生の値も検出する
  *
  * 実行: php .github/scripts/security-lint.php
- * 違反がなければ "0 violations" と出して終了コード 0、あれば 1 で終わる。
+ * 違反がなければ "0 violations" と出して終了コード 0、あれば 1 で終わる。走査したファイル数を最後の行の前に出す。
+ * 走査の対象が 0 件のとき（processors が空など、何も見ていない）は終了コード 2 で終わる。
  *
  * 字句の並びだけで判定するので、取りこぼしも誤検出もありうる。誤検出は、書き方を直すか、
  * 行末に「// security-lint: ignore 理由」を書いて抑止する（理由は必須）。
@@ -38,13 +39,16 @@ $csrfExcludedActions = [
 function main($root, $csrfExcludedActions)
 {
     $violations = [];
+    $scanned = ['sql-embed' => 0, 'js-escape' => 0, 'raw-input' => 0];
 
     foreach (phpFiles($root . '/manager/processors') as $file) {
+        $scanned['sql-embed']++;
         foreach (lintSqlEmbed($file) as $v) {
             $violations[] = $v;
         }
     }
     foreach (phpFiles($root . '/manager', ['manager/includes/controls/', 'manager/media/']) as $file) {
+        $scanned['js-escape']++;
         foreach (lintJsEscape($file) as $v) {
             $violations[] = $v;
         }
@@ -54,6 +58,7 @@ function main($root, $csrfExcludedActions)
             if (preg_match('@^assets/plugins/[^/]+/tinymce[^/]*/@', relPath($file))) {
                 continue;
             }
+            $scanned['raw-input']++;
             foreach (lintRawInput($file) as $v) {
                 $violations[] = $v;
             }
@@ -81,6 +86,18 @@ function main($root, $csrfExcludedActions)
         $seen[$key] = true;
         printf("%s:%d [%s] %s\n", $v['file'], $v['line'], $v['rule'], $v['message']);
     }
+    $summary = [];
+    foreach ($scanned as $rule => $count) {
+        $summary[] = "{$rule} {$count}";
+    }
+    printf("scanned files: %s\n", implode(', ', $summary));
+    $empty = array_keys(array_filter($scanned, function ($count) {
+        return $count === 0;
+    }));
+    if ($empty) {
+        fwrite(STDERR, '走査したファイルが 0 件の検査があります（何も見ていません）: ' . implode(', ', $empty) . "\n");
+        exit(2);
+    }
     printf("%d violations\n", count($seen));
     exit($seen ? 1 : 0);
 }
@@ -93,6 +110,10 @@ function phpFiles($dir, $excludes = [])
 {
     global $root;
     $files = [];
+    if (!is_dir($dir)) {
+        fwrite(STDERR, "走査するディレクトリがありません: {$dir}\n");
+        exit(2);
+    }
     $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS));
     foreach ($it as $f) {
         if (!$f->isFile() || substr($f->getFilename(), -4) !== '.php') {

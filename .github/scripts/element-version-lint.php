@@ -9,7 +9,8 @@
  * 比べる相手: release-* のタグのうち、版（release- と、あれば末尾の J を除いたもの）が
  *   manager/includes/version.inc.php の $modx_version（あれば末尾の J を除く）以下で、version_compare で一番新しいもの。
  *   main の祖先でなくてもよい。release-* が 1 つも読めなければ（git fetch --tags が要る）終了コード 2、
- *   タグはあるが今の版以下のものが無ければ、その旨を出して成功で終える。
+ *   タグはあるが今の版以下のものが無いときも、基準が無く何も比べられないので終了コード 2（成功で飛ばさない）。
+ *   今の版以下の release-* が必ずあることが前提（版を上げる前のブランチにも、公開済みの版のタグは残る）。
  * 対象: assets/{snippets,plugins,modules}/<名前>/manifest.json と、その file の本体。
  *   タグに manifest.json が無い要素は、その manifest.json を足した一番古いコミットの中身と比べる（タグより新しい要素の検査を、
  *   次のリリースまで空けないため）。足したコミットも無い（まだコミットしていない）要素は飛ばす。
@@ -20,6 +21,7 @@
  *
  * 実行: php .github/scripts/element-version-lint.php [比べるタグ]
  * 違反がなければ "0 violations" と出して終了コード 0、あれば 1 で終わる（タグや版を読めないときは 2）。
+ * 比べた要素の数と、比べられずに飛ばした要素の数（タグ側の manifest.json が読めない・version が無い・まだコミットしていない）も出す。
  * 要 git。CI では actions/checkout に fetch-depth: 0 と fetch-tags: true を付ける。
  */
 
@@ -62,7 +64,7 @@ function currentVersion($root)
     return coreVersionOf($m[1]);
 }
 
-/** 比べるタグを返す。release-* が 1 つも読めなければ exit 2、今の版以下のものが無ければ null */
+/** 比べるタグを返す。release-* が 1 つも読めない、または今の版以下のものが無ければ exit 2 */
 function baseTag($root, $arg)
 {
     if ($arg !== null) {
@@ -84,6 +86,10 @@ function baseTag($root, $arg)
         if ($best === null || version_compare($v, coreVersionOf($best), '>')) {
             $best = $tag;
         }
+    }
+    if ($best === null) {
+        fwrite(STDERR, "今の版（{$current}）以下の release-* タグが無いので、比べる基準がありません（何も検査していません）\n");
+        exit(2);
     }
     return $best;
 }
@@ -127,11 +133,6 @@ function manifestString($json, $key)
 }
 
 $tag = baseTag($root, $argv[1] ?? null);
-if ($tag === null) {
-    echo "今の版（" . currentVersion($root) . "）以下の release-* タグが無いので、検査を飛ばします\n";
-    echo "0 violations\n";
-    exit(0);
-}
 [$code] = git($root, ['rev-parse', '--verify', '--quiet', $tag . '^{commit}']);
 if ($code !== 0) {
     fwrite(STDERR, "タグ {$tag} が見つかりません\n");
@@ -140,6 +141,8 @@ if ($code !== 0) {
 echo "比べるタグ: {$tag}\n";
 
 $violations = [];
+$compared = 0;
+$skipped = [];
 foreach (targetManifests($root) as $rel) {
     $ref = $tag;
     [$code, $oldManifest] = git($root, ['show', $ref . ':' . $rel]);
@@ -148,14 +151,22 @@ foreach (targetManifests($root) as $rel) {
         [$code, $added] = git($root, ['log', '--first-parent', '-m', '--diff-filter=A', '--format=%H', '--', $rel]);
         $commits = array_filter(explode("\n", $added));
         if ($code !== 0 || !$commits) {
-            continue; // まだコミットしていない要素
+            $skipped[] = $rel . '  (まだコミットしていない)';
+            continue;
         }
         $ref = end($commits);
         [$code, $oldManifest] = git($root, ['show', $ref . ':' . $rel]);
         if ($code !== 0) {
+            $skipped[] = $rel . '  (比べる側の manifest.json を git から取り出せない)';
             continue;
         }
     }
+    $oldVer = manifestString($oldManifest, 'version');
+    if ($oldVer === null) {
+        $skipped[] = $rel . '  (比べる側の manifest.json の JSON が壊れている、または version が無い)';
+        continue;
+    }
+    $compared++;
     $newManifest = file_get_contents($root . '/' . $rel);
 
     $changed = comparableManifest($oldManifest) !== comparableManifest($newManifest);
@@ -168,8 +179,7 @@ foreach (targetManifests($root) as $rel) {
     if (!$changed) {
         continue;
     }
-    $oldVer = manifestString($oldManifest, 'version');
-    if ($oldVer !== null && $oldVer === manifestString($newManifest, 'version')) {
+    if ($oldVer === manifestString($newManifest, 'version')) {
         $base = $ref === $tag ? $tag : substr($ref, 0, 9);
         $violations[] = sprintf(
             '%s  version %s が %s から変わっていません。本体か manifest.json を変えたので、version（要素の版）を上げてください',
@@ -182,6 +192,10 @@ foreach (targetManifests($root) as $rel) {
 
 foreach ($violations as $v) {
     echo $v, "\n";
+}
+echo "compared {$compared} elements, skipped " . count($skipped) . "\n";
+foreach ($skipped as $s) {
+    echo "skipped  {$s}\n";
 }
 echo count($violations), " violations\n";
 exit($violations ? 1 : 0);
