@@ -5036,7 +5036,7 @@ class DocumentParser
             return str_replace($matches[0], $replace, $content);
         }
 
-        // ルート相対パスのとき、出現位置ごとに要る形だけを作る。同じタグ・同じ形は 1 回だけ作って使い回す
+        // ルート相対パスのとき、出現位置ごとに必要な形式の URL だけを生成する。同じタグ・同じ形式は 1 回だけ生成して再利用する
         $built = [];
         foreach ($matches[0] as $i => $tag) {
             if (!isset($links[$i])) {
@@ -5057,11 +5057,11 @@ class DocumentParser
     }
 
     /**
-     * リンクのタグ 1 つ分の URL（$form は makeUrl() の scheme: abs / rel）。修飾子をかけ、作れないときはログに残す
+     * リンクタグ 1 つ分の URL を生成する（$form は makeUrl() の scheme: abs / rel）。修飾子を適用し、生成できないときはログに記録する
      */
     private function makeLinkTagUrl(array $link, $form)
     {
-        // makeUrl() は生の URL を返す。[~ ~] は HTML に出すので & を &amp; にする
+        // makeUrl() はエスケープしない URL を返す。[~ ~] は HTML に出力するため & を &amp; に変換する
         $value = preg_replace('/&(?!amp;)/', '&amp;', (string)$this->makeUrl($link['docid'], '', $link['args'], $form));
         if (!$value) {
             $this->logEvent(
@@ -5089,8 +5089,8 @@ class DocumentParser
     }
 
     /**
-     * リンクのタグの直前が、パスの続きを書く形か。直前が「/」、または [(site_url)]・[(base_url)] のタグなら、
-     * 相対パスで出して「/」を二重にしない
+     * リンクタグの直前がパスの途中か判定する。直前が「/」、または [(site_url)]・[(base_url)] のタグなら、
+     * 相対パスで出力して「/」の重複を防ぐ
      */
     private function isLinkTagAfterPath($before)
     {
