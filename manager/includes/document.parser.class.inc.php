@@ -383,6 +383,7 @@ class DocumentParser
 
         $this->setBaseTime();
         $this->sanitizeVars();
+        $this->useDocCacheForQuery();
         $this->uaType = $this->setUaType();
         $this->qs_hash = $this->genQsHash();
 
@@ -391,6 +392,8 @@ class DocumentParser
         }
 
         $this->updatePublishStatus();
+        // 予約の公開・公開終了でキャッシュを消すと設定を読み直すので、切り替えをもう一度当てる
+        $this->useDocCacheForQuery();
 
         $this->decoded_request_uri = urldecode(
             $this->treatRequestUri(request_uri())
@@ -428,6 +431,15 @@ class DocumentParser
         $this->invokeEvent('OnWebPageInit');
 
         return $this->prepareResponse();
+    }
+
+    // キャッシュの方式 2 では、クエリ付きの URL を方式 1 で扱う（値ごとにファイルが増えないように。読みも書きもこの値に従う）
+    private function useDocCacheForQuery()
+    {
+        if ($this->config('cache_type') == 2 && strpos(request_uri(), '?') !== false) {
+            $this->config['cache_type'] = 1;
+            $GLOBALS['cache_type'] = 1;
+        }
     }
 
     private function treatRequestUri($uri)
@@ -625,7 +637,7 @@ class DocumentParser
             return '';
         }
 
-        $qs = getv();
+        $qs = $this->removeTrackingParameters(getv());
         if (isset($qs['id'])) {
             unset($qs['id']);
         }
