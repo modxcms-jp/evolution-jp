@@ -21,3 +21,4 @@
 
 # Claude Code のワークツリー（exec-plan-runner が Issue ごとに作る）
 /.claude/worktrees/
+/vendor/
