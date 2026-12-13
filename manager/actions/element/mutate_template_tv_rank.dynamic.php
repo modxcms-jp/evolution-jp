@@ -129,8 +129,8 @@ $cancelUrl = 'index.php?a=16&id=' . $id;
 
 <div id="actions">
     <ul class="actionButtons">
-        <li class="mutate"><a class="default" href="#" onclick="save(); return false;"><?= lang('update') ?></a></li>
-        <li class="mutate"><a href="#" onclick="evoCancelTvRank(this, '<?= $cancelUrl ?>'); return false;"><?= lang('cancel') ?></a></li>
+        <li><a class="default" href="#" onclick="save(); return false;"><?= lang('update') ?></a></li>
+        <li><a href="#" onclick="evoCancelTvRank(this, '<?= $cancelUrl ?>'); return false;"><?= lang('cancel') ?></a></li>
     </ul>
 </div>
 

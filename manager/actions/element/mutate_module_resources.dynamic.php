@@ -176,7 +176,7 @@ $_SESSION['itemname'] = $content['name'];
 
     <div id="actions">
         <ul class="actionButtons">
-            <li class="mutate"><a href="index.php?a=106"><?= lang('cancel') ?></a>
+            <li><a href="index.php?a=106"><?= lang('cancel') ?></a>
         </ul>
     </div>
 

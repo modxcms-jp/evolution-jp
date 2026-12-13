@@ -207,10 +207,6 @@ dd {
     float: left;
 }
 
-.right {
-    float: right;
-}
-
 img.left {
     float: left;
     margin-right: 10px;

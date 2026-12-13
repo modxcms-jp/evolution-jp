@@ -80,7 +80,7 @@ function getTplDraft()
 	<h1>[+title+]</h1>
     <div id="actions">
     <ul class="actionButtons">
-        <li class="mutate">
+        <li>
         <a href="javascript:void(0)" onclick="EvoShell.go('index.php?a=131&id=[+id+]');">
         [+lang_cancel+]
         </a>

@@ -100,7 +100,6 @@ function aButtonSave()
         'li',
         [
             'id' => 'Button1',
-            'class' => 'mutate'
         ],
         html_tag(
             'a',

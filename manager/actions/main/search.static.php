@@ -66,7 +66,6 @@ $selected = static function ($value, $current) {
         <ul class="actionButtons">
             <li
                 id="Button5"
-                class="mutate"
             ><a
                     href="#"
                     onclick="EvoShell.go('index.php?a=2', {discard: true});"

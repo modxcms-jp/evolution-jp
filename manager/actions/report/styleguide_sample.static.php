@@ -45,10 +45,10 @@ $font = get_choicevar('font', ['12', '13', '14'], '');
 <h2 class="sg-title">ボタン</h2>
 <div id="actions-sample">
     <ul class="actionButtons">
-        <li id="Button1" class="mutate"><a href="#">更新</a></li>
-        <li class="mutate"><a href="#">複製</a></li>
-        <li class="mutate"><a href="#">削除</a></li>
-        <li class="mutate"><a href="#">キャンセル</a></li>
+        <li id="Button1"><a href="#">更新</a></li>
+        <li><a href="#">複製</a></li>
+        <li><a href="#">削除</a></li>
+        <li><a href="#">キャンセル</a></li>
     </ul>
 </div>
 <p class="sg-row">
