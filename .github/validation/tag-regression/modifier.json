@@ -427,7 +427,7 @@
     },
     {
       "name": "nested-arg-backticks",
-      "title": "入れ子のタグの引数にバッククォート（区切りが崩れる。#2211 で直す予定）",
+      "title": "入れ子のタグの引数にバッククォート（#2211）",
       "source": "#2211",
       "doc": {
         "content": "[*tagreg_n_a:isnotempty:then=`[*tagreg_n_b:trim:gt=`9`:show*]`:else=`E`*]",
@@ -436,7 +436,7 @@
       },
       "expect": {
         "status": 200,
-        "body": "[*tagreg_n_b:trim:gt="
+        "body": ""
       }
     },
     {
@@ -465,6 +465,162 @@
       "expect": {
         "status": 200,
         "body": "Outer"
+      }
+    },
+    {
+      "name": "nested-arg-backticks-show",
+      "title": "入れ子のタグの引数にバッククォート、条件が成り立つ（#2211）",
+      "doc": {
+        "content": "[*tagreg_n_a:isnotempty:then=`[*tagreg_n_b:trim:gt=`4`:show*]`:else=`E`*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": " 5 "
+      }
+    },
+    {
+      "name": "nested-arg-backticks-else",
+      "title": ":else の引数に、バッククォートの引数を持つタグ（#2211）",
+      "doc": {
+        "content": "[*tagreg_n_a:is=`1`:then=`T`:else=`[*tagreg_n_b:trim:gt=`4`:then=`yes`:else=`no`*]`*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "yes"
+      }
+    },
+    {
+      "name": "nested-arg-backticks-3level",
+      "title": "バッククォートの引数を持つタグの 3 段の入れ子（#2211）",
+      "doc": {
+        "content": "[*tagreg_n_a:isnotempty:then=`[*tagreg_n_b:trim:gt=`4`:then=`[*longtitle:is=`Inner`:then=`deep`:else=`x`*]`:else=`N`*]`:else=`E`*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "deep"
+      }
+    },
+    {
+      "name": "nested-arg-backticks-in-show-arg",
+      "title": "条件の引数に、バッククォートの引数を持つタグ（#2211）",
+      "doc": {
+        "content": "[*tagreg_n_a:gt=`[*tagreg_n_b:trim:gt=`4`:then=`3`:else=`99`*]`:show*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "10"
+      }
+    },
+    {
+      "name": "nested-arg-backticks-placeholder",
+      "title": "引数の中のプレースホルダーがバッククォートの引数を持つ（#2211）",
+      "doc": {
+        "content": "[[tagreg_n_phset]][*tagreg_n_a:isnotempty:then=`[+tagreg_n_ph:is=`ph`:then=`PH`:else=`no`+]`*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "PH"
+      }
+    },
+    {
+      "name": "nested-arg-backticks-chunk",
+      "title": "引数の中のチャンクがバッククォートの引数を持つ（#2211）",
+      "doc": {
+        "content": "[*tagreg_n_a:isnotempty:then=`{{tagreg_n_chunk:is=`chunk`:then=`C`:else=`c`}}`*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "C"
+      }
+    },
+    {
+      "name": "nested-arg-backticks-snippet",
+      "title": "引数の中のスニペットの呼び出しがバッククォートの引数を持つ（#2211）",
+      "doc": {
+        "content": "[*tagreg_n_a:isnotempty:then=`[[tagreg_n_echo? &v=`snip`]]`*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "snip"
+      }
+    },
+    {
+      "name": "arg-unclosed-tag-open",
+      "title": "引数に、外側のタグの組み合わせに影響しない閉じていないタグの開きがある（最初の区切りで閉じる）",
+      "doc": {
+        "content": "[*tagreg_n_a:isnotempty:then=`{{b`:else=`E`*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "{{b"
+      }
+    },
+    {
+      "name": "arg-unclosed-tag-open-plain",
+      "title": "引数に閉じていないプレースホルダーの開きがあり、後ろの引数もある",
+      "doc": {
+        "content": "[*tagreg_n_a:is=`10`:then=`a [+b`:and:is=`10`:then=`c`:else=`E`*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "E"
+      }
+    },
+    {
+      "name": "arg-regex-plus-minus",
+      "title": "引数の正規表現の [+-] と、後ろの引数の ]]（タグの開きとして数えない）",
+      "doc": {
+        "content": "[*tagreg_n_a:preg=`/^[+-]?\\d+$/`:then=`ok`:else=`a[b[0]]`*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "ok"
+      }
+    },
+    {
+      "name": "arg-regex-paren",
+      "title": "引数の正規表現の [(] と、後ろの引数の )]（タグの開きとして数えない）",
+      "doc": {
+        "content": "[*tagreg_n_a:preg=`/^[(]/`:then=`ok`:else=`arr[f(x)]`*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "arr[f(x)]"
+      }
+    },
+    {
+      "name": "arg-plus-minus-braces",
+      "title": "引数の [+-] と、後ろの引数の }}（タグの開きとして数えない）",
+      "doc": {
+        "content": "[*tagreg_n_a:isnotempty:then=`[+-]`:else=`{a:{b:{c:1}}}`:else=`Z`*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "[+-]"
       }
     }
   ]
