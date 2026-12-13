@@ -361,23 +361,6 @@ if (isset($content['parent']) && $content['parent'] != 0) {
                 </table>
             </div><!-- end sectionBody -->
         </div><!-- end tab-page -->
-        <?php
-        $cachePath = MODX_CACHE_PATH . "docid_{$id}.pageCache.php";
-        if (is_file($cachePath)) :
-            $cache = file_get_contents(MODX_CACHE_PATH . "docid_{$id}.pageCache.php");
-            ?>
-            <!-- Page Source -->
-            <div class="tab-page" id="tabSource">
-                <h2 class="tab"><?= lang('page_data_source') ?></h2>
-                <?=
-                sprintf(
-                    '%s<p><textarea style="width: 100%%; height: 400px;">%s</textarea>',
-                    lang('page_data_cached'),
-                    hsc($cache)
-                );
-                ?>
-            </div><!-- end tab-page -->
-        <?php endif; ?>
     </div><!-- end documentPane -->
     <script>
         tpDocInfo = new WebFXTabPane(document.getElementById("docInfo"), false);

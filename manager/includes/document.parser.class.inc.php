@@ -18,6 +18,9 @@ require_once(__DIR__ . '/traits/document.parser.subparser.trait.php');
 class DocumentParser
 {
     use DocumentParserSubParserTrait;
+
+    // ページのキャッシュのファイルの先頭に置く終了の行（直接開かれたときに中身を出さない）。index.php の早い返しも同じ文字列で照合する
+    const PAGE_CACHE_GUARD = '<?php header("HTTP/1.0 404 Not Found");exit; ?>';
     public $version;
     public $db; // db object
     public $event, $Event; // event object
@@ -71,6 +74,8 @@ class DocumentParser
     public $childrenList = [];
     public $safeMode;
     public $qs_hash;
+    // qs_hash の元になった値。キャッシュの中に入れ、読むときに今のリクエストと照合する
+    private $qs_source = '';
     public $cacheRefreshTime;
     public $error_reporting;
     public $http_status_code;
@@ -376,6 +381,7 @@ class DocumentParser
 
         $this->setBaseTime();
         $this->sanitizeVars();
+        $this->useDocCacheForQuery();
         $this->uaType = $this->setUaType();
         $this->qs_hash = $this->genQsHash();
 
@@ -384,6 +390,8 @@ class DocumentParser
         }
 
         $this->updatePublishStatus();
+        // 予約の公開・公開終了でキャッシュを消すと設定を読み直すので、切り替えをもう一度当てる
+        $this->useDocCacheForQuery();
 
         $this->decoded_request_uri = urldecode(
             $this->treatRequestUri(request_uri())
@@ -421,6 +429,20 @@ class DocumentParser
         $this->invokeEvent('OnWebPageInit');
 
         return $this->prepareResponse();
+    }
+
+    // キャッシュの方式 2 では、クエリ付きの GET・HEAD を方式 1 で扱う（値ごとにファイルが増えないように。読みも書きもこの値に従う）。
+    // ほかのメソッドは方式 2 のままにして、postProcess() の「方式 2 は GET の応答だけを保存する」を効かせる
+    private function useDocCacheForQuery()
+    {
+        if (
+            $this->config('cache_type') == 2
+            && strpos(request_uri(), '?') !== false
+            && in_array(serverv('REQUEST_METHOD', 'GET'), ['GET', 'HEAD'], true)
+        ) {
+            $this->config['cache_type'] = 1;
+            $GLOBALS['cache_type'] = 1;
+        }
     }
 
     private function treatRequestUri($uri)
@@ -618,17 +640,21 @@ class DocumentParser
             return '';
         }
 
-        $qs = $_GET;
+        $qs = $this->removeTrackingParameters($_GET);
         if (isset($qs['id'])) {
             unset($qs['id']);
         }
+        $qs_query = '';
         if (0 < count($qs)) {
             ksort($qs);
-            $qs_hash = '_' . hash('crc32b', http_build_query($qs));
+            $qs_query = http_build_query($qs);
+            $qs_hash = '_' . hash('crc32b', $qs_query);
         } else {
             $qs_hash = '';
         }
         $userID = $this->getLoginUserID('web');
+        // 同じファイル名になるリクエスト（/alias.html と /index.php?id=N など）は同じ値にする
+        $this->qs_source = ($qs_query === '' && !$userID) ? '' : "{$qs_query}^{$userID}";
         if ($userID) {
             return hash('crc32b', sprintf('%s^%s^', $qs_hash, $userID));
         }
@@ -1012,31 +1038,42 @@ class DocumentParser
                     $this->documentObject['__MODxDocGroups__'] = implode(',', $docGroups);
                 }
 
+                // 読む側が今のリクエストと照合する、元のクエリ（タイプ 1）・URL（タイプ 2）
+                $cacheGuard = '';
+                $cacheSource = '';
                 switch ($this->config('cache_type')) {
                     case '1':
-                        $cacheContent = '<?php header("HTTP/1.0 404 Not Found");exit; ?>';
-                        $cacheContent .= serialize($this->documentObject);
+                        $cacheGuard = self::PAGE_CACHE_GUARD;
+                        $cacheSource = 'qs:' . $this->qs_source . "\n";
+                        $cacheContent = serialize($this->documentObject);
                         $cacheContent .= "<!--__MODxCacheSpliter__-->{$this->documentContent}";
                         $filename = "{$this->uri_parent_dir}docid_{$docid}{$this->qs_hash}";
                         break;
                     case '2':
+                        $cacheGuard = self::PAGE_CACHE_GUARD;
+                        $cacheSource = request_uri() . "\n";
                         $cacheContent = serialize($this->doc('contentType'));
                         $cacheContent .= "<!--__MODxCacheSpliter__-->{$this->documentOutput}";
                         $filename = hash('crc32b', request_uri());
                         break;
                 }
 
+                // エラーページは URL に関わらず 1 ファイルなので、元の URL は照合しない
                 switch ($this->http_status_code) {
                     case '404':
                         $filename = 'error404';
+                        $cacheSource = '';
                         break;
                     case '403':
                         $filename = 'error403';
+                        $cacheSource = '';
                         break;
                     case '503':
                         $filename = 'error503';
+                        $cacheSource = '';
                         break;
                 }
+                $cacheContent = $cacheGuard . $cacheSource . $cacheContent;
 
                 $path = MODX_CACHE_PATH . $this->uaType;
                 if ($this->config('cache_type') == 1) {
@@ -1775,6 +1812,16 @@ class DocumentParser
 
         if (strpos($flContent, '<?php') === 0) {
             $flContent = substr($flContent, strpos($flContent, '?>') + 2);
+        }
+        $isErrorCache = in_array($filename, ['error404', 'error403', 'error503'], true);
+        if (!$isErrorCache) {
+            // 元のクエリが今のリクエストと合わないキャッシュ（古い形を含む）は使わず、作り直す
+            $qsLine = 'qs:' . $this->qs_source . "\n";
+            if (strncmp($flContent, $qsLine, strlen($qsLine)) !== 0) {
+                $this->documentGenerated = 1;
+                return '';
+            }
+            $flContent = substr($flContent, strlen($qsLine));
         }
         $a = explode('<!--__MODxCacheSpliter__-->', $flContent, 2);
         if (count($a) == 1) {
