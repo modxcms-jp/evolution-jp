@@ -46,6 +46,9 @@ if (defined('IN_MANAGER_MODE')) {
 
 error_reporting(E_ALL & ~E_NOTICE);
 
+// config.inc.php・extra.config.php はこのあとに読まれるので、サイトが setlocale() で上書きできる
+setlocale(LC_TIME, 'ja_JP.UTF-8');
+
 if (!defined('MODX_API_MODE')) {
     set_parser_mode();
 }
