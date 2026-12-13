@@ -10,17 +10,12 @@ class ContextMenu
     private $visible;
     private static $scriptLoaded = false;
 
-    public function __construct($id = '', $width = 120, $visible = false)
+    public function __construct($id = 'cntxm', $width = 120, $visible = false)
     {
-        global $ContextMenuCnt;
-        if (!$ContextMenuCnt) {
-            $ContextMenuCnt = 0;
-        }
-        $ContextMenuCnt++;
         $this->html = '';
         $this->visible = $visible ?: false;
         $this->width = is_numeric($width) ? intval($width) : 120;
-        $this->id = $id ?: "cntxMnu{$ContextMenuCnt}"; // set id
+        $this->id = $id;
         $this->i = 0;
     }
 

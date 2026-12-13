@@ -66,7 +66,7 @@ $docGroupDeleteConfirm = function (int $id, string $name): string {
 
 <div id="actions">
     <ul class="actionButtons">
-        <li id="Button5" class="mutate"><a href="#"
+        <li id="Button5"><a href="#"
                                            onclick="EvoShell.go('index.php?a=2', {discard: true});"><?= lang('cancel') ?>
             </a></li>
     </ul>
@@ -75,9 +75,9 @@ $docGroupDeleteConfirm = function (int $id, string $name): string {
 <div class="sectionBody">
     <p><?= lang('access_permissions_introtext') ?></p><?= config('use_udperms') != 1 ? '<p>' . lang('access_permissions_off') . '</p>' : '' ?>
 
-    <div class="tab-pane" id="tabPane1">
+    <div class="tab-pane" id="accessPermissionsPane">
 
-        <div class="tab-page" id="tabPage1">
+        <div class="tab-page" id="accessUserGroupsPage">
             <h2 class="tab"><?= lang($access['groups_tab']) ?></h2>
             <p><?= lang('access_permissions_users_tab') ?></p>
             <h3><?= lang('access_permissions_add_user_group') ?></h3>
@@ -124,7 +124,7 @@ $docGroupDeleteConfirm = function (int $id, string $name): string {
             ?>
         </div>
 
-        <div class="tab-page" id="tabPage2">
+        <div class="tab-page" id="accessDocGroupsPage">
             <h2 class="tab"><?= lang('access_permissions_resource_groups') ?></h2>
             <p><?= lang('access_permissions_resources_tab') ?></p>
             <h3><?= lang('access_permissions_add_resource_group') ?></h3>
@@ -177,7 +177,7 @@ $docGroupDeleteConfirm = function (int $id, string $name): string {
             ?>
         </div>
 
-        <div class="tab-page" id="tabPage3">
+        <div class="tab-page" id="accessLinksPage">
             <h2 class="tab"><?= lang('access_permissions_links') ?></h2>
             <p><?= lang('access_permissions_links_tab') ?></p>
             <?php
@@ -230,4 +230,4 @@ $docGroupDeleteConfirm = function (int $id, string $name): string {
 
     </div>
 </div>
-<script type="text/javascript">tp1 = new WebFXTabPane(document.getElementById("tabPane1"), true);</script>
+<script type="text/javascript">tp1 = new WebFXTabPane(document.getElementById("accessPermissionsPane"), true);</script>

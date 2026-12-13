@@ -14,7 +14,7 @@ if (!evo()->hasPermission('edit_role')) {
 
 <div id="actions">
     <ul class="actionButtons">
-        <li id="Button5" class="mutate"><a href="#"
+        <li id="Button5"><a href="#"
                                            onclick="EvoShell.go('index.php?a=2', {discard: true});"><?= lang('cancel') ?>
             </a></li>
     </ul>

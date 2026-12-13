@@ -60,10 +60,10 @@ final class SystemSettingsRenderer
         $html[] = '<link rel="stylesheet" type="text/css" href="' . hsc($cssUrl) . '">';
         // グローバル設定では、functions.js が「リッチテキストエディターの使用」の切り替えで出し入れする
         $html[] = '<table id="editorRow_TinyMCE7" class="settings" data-show-if="use_editor=1">';
-        $html[] = '  <tr class="row1">';
+        $html[] = '  <tr>';
         $html[] = '    <th colspan="2" class="tinymce7-settings__header"><h4 class="tinymce7-settings__title">' . hsc($this->t('tinymce7_settings_header', 'TinyMCE 7')) . '</h4></th>';
         $html[] = '  </tr>';
-        $html[] = '  <tr class="row1">';
+        $html[] = '  <tr>';
         $html[] = '    <th><label for="' . $toolbarFieldId . '">' . hsc($this->t('tinymce7_toolbar_label', 'Toolbar layout')) . '</label></th>';
         $html[] = '    <td>';
         $html[] = '      <select name="' . $toolbarFieldId . '" id="' . $toolbarFieldId . '" class="inputBox">';
@@ -93,7 +93,7 @@ final class SystemSettingsRenderer
             $this->t('tinymce7_menubar_description', 'Choose whether TinyMCE 7 displays the menubar.'),
             $isSystemSettingsScreen
         ));
-        $html[] = '  <tr class="row1">';
+        $html[] = '  <tr>';
         $html[] = '    <th><label for="' . $fieldId . '">' . hsc($this->t('tinymce7_entermode_label', 'Enter key behavior')) . '</label></th>';
         $html[] = '    <td>';
         $html[] = '      <select name="' . $fieldId . '" id="' . $fieldId . '" class="inputBox">';
@@ -125,7 +125,7 @@ final class SystemSettingsRenderer
                 ],
             ];
             foreach ($bodyFields as $name => [$label, $value, $description]) {
-                $html[] = '  <tr class="row1">';
+                $html[] = '  <tr>';
                 $html[] = '    <th><label for="' . $name . '">' . hsc($label) . '</label></th>';
                 $html[] = '    <td>';
                 $html[] = '      <input type="text" name="' . $name . '" id="' . $name . '" class="inputBox" style="width:400px;" value="' . hsc($value) . '">';
@@ -133,14 +133,14 @@ final class SystemSettingsRenderer
                 $html[] = '    </td>';
                 $html[] = '  </tr>';
             }
-            $html[] = '  <tr class="row1">';
+            $html[] = '  <tr>';
             $html[] = '    <th><label for="' . $cssSelectorsFieldId . '">' . hsc($this->t('tinymce7_css_selectors_label', 'CSS style selectors')) . '</label></th>';
             $html[] = '    <td>';
             $html[] = '      <input type="text" name="' . $cssSelectorsFieldId . '" id="' . $cssSelectorsFieldId . '" class="inputBox" style="width:400px;" value="' . hsc($preferences->detectCssSelectors()) . '">';
             $html[] = '      <div>' . hsc($this->t('tinymce7_css_selectors_description', 'Classes offered in the Formats list, as "Display name=class;Display name 2=class2".')) . '</div>';
             $html[] = '    </td>';
             $html[] = '  </tr>';
-            $html[] = '  <tr class="row1">';
+            $html[] = '  <tr>';
             $html[] = '    <th><label for="tinymce7_link_rel">' . hsc($this->t('tinymce7_link_rel_label', 'Link rel')) . '</label></th>';
             $html[] = '    <td>';
             $html[] = '      <input type="text" name="tinymce7_link_rel" id="tinymce7_link_rel" class="inputBox" style="width:400px;" value="' . hsc($preferences->detectLinkRel()) . '">';
@@ -148,7 +148,7 @@ final class SystemSettingsRenderer
             $html[] = '    </td>';
             $html[] = '  </tr>';
             $sandboxValue = $preferences->detectSandboxIframes() ? '1' : '0';
-            $html[] = '  <tr class="row1">';
+            $html[] = '  <tr>';
             $html[] = '    <th><label for="tinymce7_sandbox_iframes">' . hsc($this->t('tinymce7_sandbox_iframes_label', 'iframe sandbox')) . '</label></th>';
             $html[] = '    <td>';
             $html[] = '      <select name="tinymce7_sandbox_iframes" id="tinymce7_sandbox_iframes" class="inputBox">';
@@ -161,7 +161,7 @@ final class SystemSettingsRenderer
             $html[] = '    </td>';
             $html[] = '  </tr>';
             $keepScriptsValue = $preferences->detectKeepScripts() ? '1' : '0';
-            $html[] = '  <tr class="row1">';
+            $html[] = '  <tr>';
             $html[] = '    <th><label for="tinymce7_keep_scripts">' . hsc($this->t('tinymce7_keep_scripts_label', 'script and style')) . '</label></th>';
             $html[] = '    <td>';
             $html[] = '      <select name="tinymce7_keep_scripts" id="tinymce7_keep_scripts" class="inputBox">';
@@ -173,7 +173,7 @@ final class SystemSettingsRenderer
             $html[] = '      <div>' . hsc($this->t('tinymce7_keep_scripts_description', 'Whether to keep script and style elements in the content.')) . '</div>';
             $html[] = '    </td>';
             $html[] = '  </tr>';
-            $html[] = '  <tr class="row1">';
+            $html[] = '  <tr>';
             $html[] = '    <th>' . hsc($this->t('tinymce7_template_label', 'Templates')) . '</th>';
             $html[] = '    <td>';
             $templateFields = [
@@ -233,7 +233,7 @@ final class SystemSettingsRenderer
         }
 
         $html = [];
-        $html[] = '  <tr class="row1">';
+        $html[] = '  <tr>';
         $html[] = '    <th><label for="' . $fieldId . '">' . hsc($label) . '</label></th>';
         $html[] = '    <td>';
         $html[] = '      <select name="' . $fieldId . '" id="' . $fieldId . '" class="inputBox">';

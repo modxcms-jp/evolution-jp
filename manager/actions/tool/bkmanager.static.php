@@ -205,8 +205,7 @@ if (sessionv('result_msg')) {
 <div id="actions">
     <ul class="actionButtons">
         <li
-            id="Button5"
-            class="mutate"><a
+            id="Button5"><a
                 href="#"
                 onclick="EvoShell.go('index.php?a=2', {discard: true});"><?= lang('cancel') ?></a></li>
     </ul>

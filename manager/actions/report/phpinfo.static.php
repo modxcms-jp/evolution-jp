@@ -118,7 +118,6 @@ if (!evo()->hasPermission('logs')) {
         <ul class="actionButtons">
             <li
                 id="Button5"
-                class="mutate"
             >
                 <a
                     href="#"
@@ -130,7 +129,7 @@ if (!evo()->hasPermission('logs')) {
 
 <?php
 ob_start();
-phpinfo();
+phpinfo(); // nosemgrep: php.lang.security.phpinfo-use.phpinfo-use -- この画面の目的。冒頭でログインと logs の権限を確かめる
 echo '<div class="phpinfoReport">';
 echo str_replace(
     [
