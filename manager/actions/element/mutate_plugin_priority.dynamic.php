@@ -138,8 +138,8 @@ if ($insideUl) {
 
 <div id="actions">
    <ul class="actionButtons">
-        <li class="mutate"><a class="default" href="#" onclick="save(); return false;"><?= lang('update') ?></a></li>
-        <li class="mutate"><a href="#" onclick="evoCancelPluginPriority(this, 'index.php?a=76'); return false;"><?= lang('cancel') ?></a></li>
+        <li><a class="default" href="#" onclick="save(); return false;"><?= lang('update') ?></a></li>
+        <li><a href="#" onclick="evoCancelPluginPriority(this, 'index.php?a=76'); return false;"><?= lang('cancel') ?></a></li>
         </ul>
 </div>
 

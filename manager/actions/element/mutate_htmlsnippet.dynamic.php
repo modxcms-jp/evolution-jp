@@ -119,7 +119,7 @@ if (isset($content['which_editor'])) {
     <div id="actions">
         <ul class="actionButtons">
             <?php if (!manager()->isElementFormReadOnly('chunk')) : ?>
-                <li id="save" class="primary mutate">
+                <li id="save" class="primary">
                     <a href="#">
                         <?= lang('update') ?>
                     </a>

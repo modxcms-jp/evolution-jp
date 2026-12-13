@@ -72,7 +72,7 @@ function ab_preview($id = 0)
 
 function ab_save()
 {
-    $tpl = '<li id="save" class="primary mutate"><a href="#">[+label+]</a>[+select+]</li>';
+    $tpl = '<li id="save" class="primary"><a href="#">[+label+]</a>[+select+]</li>';
     $ph['label'] = lang('update');
 
     // 下書きの画面だけの選択肢（採用する・採用日時を指定する）
@@ -98,7 +98,7 @@ function ab_save()
 
 function ab_open_draft($id)
 {
-    $tpl = '<li id="opendraft" class="opendraft mutate"><a href="#">[+label+]</a></li>';
+    $tpl = '<li id="opendraft" class="opendraft"><a href="#">[+label+]</a></li>';
     $ph['label'] = lang('open_draft');
     return parseText($tpl, $ph);
 }
@@ -113,7 +113,7 @@ function ab_create_draft($id)
         return false;
     }
 
-    $tpl = '<li id="createdraft" class="mutate"><a href="#">[+label+]</a></li>';
+    $tpl = '<li id="createdraft"><a href="#">[+label+]</a></li>';
     $ph['label'] = lang('create_draft');
 
     return parseText($tpl, $ph);
@@ -121,14 +121,14 @@ function ab_create_draft($id)
 
 function ab_cancel($id)
 {
-    $tpl = '<li id="cancel" class="mutate"><a href="#">[+label+]</a></li>';
+    $tpl = '<li id="cancel"><a href="#">[+label+]</a></li>';
     $ph['label'] = lang('cancel');
     return parseText($tpl, $ph);
 }
 
 function ab_move()
 {
-    $tpl = '<li id="move" class="mutate"><a href="#">[+label+]</a></li>';
+    $tpl = '<li id="move"><a href="#">[+label+]</a></li>';
     $ph['label'] = lang('move');
     return parseText($tpl, $ph);
 }

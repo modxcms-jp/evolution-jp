@@ -11,7 +11,7 @@ require_once MODX_CORE_PATH . 'db_tables.class.inc.php';
 <h1><?= lang('view_sysinfo') ?></h1>
 <div id="actions">
     <ul class="actionButtons">
-        <li id="Button5" class="mutate">
+        <li id="Button5">
             <a href="#"
                 onclick="EvoShell.go('index.php?a=2', {discard: true});">
                 <?= lang('cancel') ?>

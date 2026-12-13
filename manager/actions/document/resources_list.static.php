@@ -320,14 +320,14 @@ echo get_jscript($menuId, $withLiveChildren ?? []);
     <div id="actions">
         <ul class="actionButtons">
             <?php
-            $tpl = '<li id="%s" class="mutate"><a href="#" onclick="%s">%s</a></li>';
+            $tpl = '<li id="%s"><a href="#" onclick="%s">%s</a></li>';
             $docButton = function ($buttonId, $action, $label) use ($id) {
                 // 確認は document-actions.js の operations の表から引く。削除は、子があるかだけ渡す
                 $attr = $action === 'delete'
                     ? ' data-has-children="' . (evo()->doc->hasLiveChildren($id) ? '1' : '0') . '"'
                     : '';
                 return sprintf(
-                    '<li id="%s" class="mutate"><a href="#" data-doc-action="%s" data-doc-id="%d"%s>%s</a></li>',
+                    '<li id="%s"><a href="#" data-doc-action="%s" data-doc-id="%d"%s>%s</a></li>',
                     $buttonId,
                     $action,
                     (int) $id,
@@ -371,8 +371,8 @@ echo get_jscript($menuId, $withLiveChildren ?? []);
             if (manager()->canCreateDocumentUnder($id)) {
                 $createButtons = sprintf(
                     '<ul class="actionButtons resources-list-create">'
-                    . '<li class="mutate"><a href="index.php?a=4&amp;pid=%1$d">%2$s</a></li>'
-                    . '<li class="mutate"><a href="index.php?a=72&amp;pid=%1$d">%3$s</a></li>'
+                    . '<li><a href="index.php?a=4&amp;pid=%1$d">%2$s</a></li>'
+                    . '<li><a href="index.php?a=72&amp;pid=%1$d">%3$s</a></li>'
                     . '</ul>',
                     $id,
                     lang('create_resource_here'),

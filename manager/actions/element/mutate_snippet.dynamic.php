@@ -64,7 +64,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
     <div id="actions">
         <ul class="actionButtons">
             <?php if (!manager()->isElementFormReadOnly('snippet')) : ?>
-                <li id="Button1" class="mutate">
+                <li id="Button1">
                     <a href="#"
                         onclick="documentDirty=false;var f=document.getElementById('mutate');f.noValidate=true;f.requestSubmit();">
                         <?= lang('update') ?>
@@ -99,7 +99,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
     </div>
 
     <div class="sectionBody">
-        <div class="tab-pane" id="snipetPane">
+        <div class="tab-pane" id="snippetPane">
             <!-- General -->
             <div class="tab-page" id="tabSnippet">
                 <h2 class="tab"><?= lang('settings_general') ?></h2>
@@ -231,7 +231,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
 
 <script type="text/javascript">
     var tpstatus = <?= EvoFormFlow::rememberTab() ? 'true' : 'false' ?>;
-    tpSnippet = new WebFXTabPane(document.getElementById("snipetPane"), tpstatus);
+    tpSnippet = new WebFXTabPane(document.getElementById("snippetPane"), tpstatus);
     // EvoShell は再表示時にこの script を同じ window で再実行するため、変数は関数の中に置く
     (function() {
         <?php if (manager()->isElementFormReadOnly('snippet')) : ?>
