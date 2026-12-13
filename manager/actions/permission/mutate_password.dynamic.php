@@ -20,7 +20,7 @@ if (sessionv('onetime_msg') !== null) {
 <h1><?= lang('change_password') ?></h1>
 <div id="actions">
     <ul class="actionButtons">
-        <li id="Button5" class="mutate"><a href="#"
+        <li id="Button5"><a href="#"
                                            onclick="EvoShell.go('index.php?a=2', {discard: true});"><?= lang('cancel') ?></a></li>
     </ul>
 </div>

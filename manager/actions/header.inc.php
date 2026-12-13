@@ -11,20 +11,6 @@ if (evoIsPaneResponse()) {
     return;
 }
 
-if ($modx->config('remember_last_tab') != 2) {
-    setcookie(
-        'webfxtab_childPane',
-        get_strvar('tab', '1'), [
-            'expires' => time() + 3600,
-            'path' => MODX_BASE_URL,
-            'domain' => '',
-            'secure' => init::is_ssl(),
-            'httponly' => true,
-            'samesite' => 'Lax',
-        ]
-    );
-}
-
 // invoke OnManagerRegClientStartupHTMLBlock event
 $evtOut = evo()->invokeEvent('OnManagerMainFrameHeaderHTMLBlock');
 require_once MODX_MANAGER_PATH . 'media/browser/evo/lib/BrowserModules.php';

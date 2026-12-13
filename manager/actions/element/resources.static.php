@@ -17,7 +17,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
 
     <div id="actions">
         <ul class="actionButtons">
-            <li id="Button5" class="mutate"><a href="#" onclick="EvoShell.go('index.php?a=2');"><?= lang('cancel') ?>
+            <li id="Button5"><a href="#" onclick="EvoShell.go('index.php?a=2');"><?= lang('cancel') ?>
                 </a></li>
         </ul>
     </div>

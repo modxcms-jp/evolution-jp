@@ -127,14 +127,14 @@ if (isset($content['parent']) && $content['parent'] != 0) {
 <div id="actions">
     <ul class="actionButtons">
         <?php if (manager()->can('document.edit')) : ?>
-            <li id="Button1" class="mutate">
+            <li id="Button1">
                 <a href="#" data-doc-action="edit" data-doc-id="<?= (int) $id ?>">
                     <?= lang('edit') ?>
                 </a>
             </li>
         <?php endif; ?>
         <?php if (manager()->can('document.move')) : ?>
-            <li id="Button2" class="mutate">
+            <li id="Button2">
                 <a href="#" data-doc-action="move" data-doc-id="<?= (int) $id ?>">
                     <?= lang('move') ?>
                 </a>
@@ -166,7 +166,7 @@ if (isset($content['parent']) && $content['parent'] != 0) {
                 <?= lang('view_resource') ?>
             </a>
         </li>
-        <li id="Button5" class="mutate"><a
+        <li id="Button5"><a
                 href="#"
                 onclick="EvoShell.go(<?= hsc(js_literal($cancelUrl)) ?>, {discard: true});"
             ><?= lang('cancel') ?></a>
@@ -360,23 +360,6 @@ if (isset($content['parent']) && $content['parent'] != 0) {
                 </table>
             </div><!-- end sectionBody -->
         </div><!-- end tab-page -->
-        <?php
-        $cachePath = MODX_CACHE_PATH . "docid_{$id}.pageCache.php";
-        if (is_file($cachePath)) :
-            $cache = file_get_contents(MODX_CACHE_PATH . "docid_{$id}.pageCache.php");
-            ?>
-            <!-- Page Source -->
-            <div class="tab-page" id="tabSource">
-                <h2 class="tab"><?= lang('page_data_source') ?></h2>
-                <?=
-                sprintf(
-                    '%s<p><textarea style="width: 100%%; height: 400px;">%s</textarea>',
-                    lang('page_data_cached'),
-                    hsc($cache)
-                );
-                ?>
-            </div><!-- end tab-page -->
-        <?php endif; ?>
     </div><!-- end documentPane -->
     <script>
         tpDocInfo = new WebFXTabPane(document.getElementById("docInfo"), false);
