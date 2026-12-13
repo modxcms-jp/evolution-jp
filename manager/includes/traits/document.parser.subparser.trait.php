@@ -892,7 +892,7 @@ trait DocumentParserSubParserTrait
         // ログインフォーム（WebLogin）の戻り先は unauthorizedDocumentId から読む。
         // $_REQUEST['refurl'] は本体では読まない。$_REQUEST を直接読むプラグインやスニペットのために残す
         $modx->unauthorizedDocumentId = (int) $modx->documentIdentifier;
-        $_REQUEST['refurl'] = $modx->documentIdentifier;
+        $_REQUEST['refurl'] = $modx->documentIdentifier; // security-lint: ignore 互換のための書き込み（$_REQUEST を直接読む外部のコード向け）
         evo()->invokeEvent('OnPageUnauthorized');
 
         if (evo()->config('unauthorized_page')) {

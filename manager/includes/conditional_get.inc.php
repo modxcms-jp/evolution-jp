@@ -7,7 +7,7 @@ if (!isset($recent_update) || !$recent_update) {
 if (!isset($conditional_get) || !$conditional_get) {
     return;
 }
-if ($_POST || defined('MODX_API_MODE')) {
+if ($_POST || defined('MODX_API_MODE')) { // security-lint: ignore ヘルパーを読み込む前の処理
     return;
 }
 
