@@ -1,0 +1,39 @@
+<?php
+
+// 単体テスト用。グローバルの状態を持たないファイルだけを読む。$modx は作らず、DB にも触れない。
+// DB・$modx を使うものはここで読まない（assets/docs/testing.md）
+error_reporting(E_ALL);
+
+require_once __DIR__ . '/../vendor/autoload.php';
+
+$includes = __DIR__ . '/../manager/includes/';
+require_once $includes . 'helpers.php';
+require_once $includes . 'password_policy.class.inc.php';
+require_once $includes . 'json_schema_lite.class.inc.php';
+require_once $includes . 'element_manifest.class.inc.php';
+require_once $includes . 'htaccess.class.inc.php';
+
+require_once __DIR__ . '/ExitGuard.php';
+
+register_shutdown_function(static function () {
+    // @runInSeparateProcess の子のプロセスは、親が結果を受け取る。ここでは何もしない
+    if (function_exists('__phpunit_run_isolated_test')) {
+        return;
+    }
+    // --list-tests などはテストを走らせずに終わる
+    foreach (globalv('argv', []) as $arg) {
+        if (strpos((string) $arg, '--list-') === 0) {
+            return;
+        }
+    }
+    if (\Evo\Tests\ExitGuard::$finished) {
+        return;
+    }
+    // 構文エラーなどの fatal は PHP 自身が文を出す
+    $error = error_get_last();
+    if ($error && in_array($error['type'], [E_ERROR, E_PARSE, E_COMPILE_ERROR, E_CORE_ERROR], true)) {
+        return;
+    }
+    fwrite(STDERR, "\nテストが最後まで終わる前に PHP が終了しました。テスト対象が exit() していないか確かめてください（assets/docs/testing.md）\n");
+    exit(1);
+});

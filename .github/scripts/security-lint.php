@@ -27,7 +27,7 @@
  *               コメントと単一引用符の文字列の中は見ない。二重引用符の中の展開（"$_GET[x]"）は検出する。
  *               既知の取りこぼし: $GLOBALS['_GET']・${'_GET'}。ヘルパーを読み込む前の行は、行末の ignore で抑止する
  *
- * 実行: php .github/scripts/security-lint.php
+ * 実行: php .github/scripts/security-lint.php [--root=<ルート>]
  * 違反がなければ "0 violations" と出して終了コード 0、あれば 1 で終わる。走査したファイル数を最後の行の前に出す。
  * 走査の対象が 0 件のとき（processors が空など、何も見ていない）は終了コード 2 で終わる。
  *
@@ -36,6 +36,13 @@
  */
 
 $root = dirname(__DIR__, 2);
+foreach (array_slice($argv, 1) as $arg) {
+    if (strpos($arg, '--root=') !== 0 || strlen($arg) === 7) {
+        fwrite(STDERR, "知らない引数です: {$arg}（使えるのは --root=<ルート> だけです）\n");
+        exit(2);
+    }
+    $root = rtrim(substr($arg, 7), '/');
+}
 
 // 状態を変えるが、CSRF の一覧に入れない processor のアクション（理由を書く）
 $csrfExcludedActions = [
@@ -75,6 +82,10 @@ function main($root, $csrfExcludedActions, $superglobalExcluded)
                 $violations[] = $v;
             }
         }
+    }
+    if (!is_file($root . '/index.php')) {
+        fwrite(STDERR, "走査するファイルがありません: {$root}/index.php\n");
+        exit(2);
     }
     $superglobalFiles = array_merge(
         phpFiles($root . '/manager', array_keys($superglobalExcluded)),

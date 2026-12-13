@@ -13,13 +13,20 @@
  * （引用符つき・ヒアドキュメント。{$var} などの埋め込みも 1 つの値）の中を検査する。.tpl / .html は全体を文字列として検査する。
  * 検査できないもの: 連結で URL を組み立てる形（'src="' . $x . '"'）。属性の値が 1 つの文字列に収まらないため。ヘルパーを通すこと。
  *
- * 実行: php .github/scripts/asset-version-lint.php
+ * 実行: php .github/scripts/asset-version-lint.php [--root=<ルート>]
  * 違反がなければ "0 violations" と出して終了コード 0、あれば 1 で終わる。走査したファイル数も出す。
  * 走査の対象が 0 件のとき（何も見ていない）は終了コード 2 で終わる。
  * 誤検出は、行末に「asset-version-lint: ignore 理由」を書いて抑止する（理由は必須）。
  */
 
 $root = dirname(__DIR__, 2);
+foreach (array_slice($argv, 1) as $arg) {
+    if (strpos($arg, '--root=') !== 0 || strlen($arg) === 7) {
+        fwrite(STDERR, "知らない引数です: {$arg}（使えるのは --root=<ルート> だけです）\n");
+        exit(2);
+    }
+    $root = rtrim(substr($arg, 7), '/');
+}
 
 // 版を付けないファイル（相対パスの前方一致 => 理由）
 $excluded = [

@@ -21,3 +21,6 @@
 
 # Claude Code のワークツリー（exec-plan-runner が Issue ごとに作る）
 /.claude/worktrees/
+
+# 開発用の依存（composer）
+/vendor/
