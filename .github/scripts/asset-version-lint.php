@@ -14,7 +14,8 @@
  * 検査できないもの: 連結で URL を組み立てる形（'src="' . $x . '"'）。属性の値が 1 つの文字列に収まらないため。ヘルパーを通すこと。
  *
  * 実行: php .github/scripts/asset-version-lint.php
- * 違反がなければ "0 violations" と出して終了コード 0、あれば 1 で終わる。
+ * 違反がなければ "0 violations" と出して終了コード 0、あれば 1 で終わる。走査したファイル数も出す。
+ * 走査の対象が 0 件のとき（何も見ていない）は終了コード 2 で終わる。
  * 誤検出は、行末に「asset-version-lint: ignore 理由」を書いて抑止する（理由は必須）。
  */
 
@@ -33,6 +34,9 @@ function targetFiles($root)
 {
     $files = [];
     foreach (['manager', 'assets'] as $dir) {
+        if (!is_dir($root . '/' . $dir)) {
+            continue;
+        }
         $it = new RecursiveIteratorIterator(
             new RecursiveDirectoryIterator($root . '/' . $dir, FilesystemIterator::SKIP_DOTS)
         );
@@ -192,7 +196,12 @@ function lintFile($root, $file, $excluded)
 }
 
 $violations = [];
-foreach (targetFiles($root) as $file) {
+$targets = targetFiles($root);
+if (!$targets) {
+    fwrite(STDERR, "走査するファイルが 0 件です（manager/・assets/ に .php / .tpl / .html がありません）\n");
+    exit(2);
+}
+foreach ($targets as $file) {
     foreach (lintFile($root, $file, $excluded) as $v) {
         $violations[] = $v;
     }
@@ -201,5 +210,6 @@ foreach (targetFiles($root) as $file) {
 foreach ($violations as $v) {
     echo $v, "\n";
 }
+echo 'scanned files: ', count($targets), "\n";
 echo count($violations), " violations\n";
 exit($violations ? 1 : 0);
