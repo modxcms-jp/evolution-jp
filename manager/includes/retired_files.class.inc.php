@@ -293,17 +293,32 @@ class EvoRetiredFiles
                     'japanese-utf8.inc.php',
                 ],
             ],
-            'lang_names_2144_elements' => [
-                'dir' => 'assets/',
+            'lang_names_2144_docmanager' => [
+                'dir' => 'assets/modules/docmanager/lang/',
                 'files' => [
-                    'modules/docmanager/lang/english.inc.php',
-                    'modules/docmanager/lang/japanese-utf8.inc.php',
-                    'snippets/ditto/lang/english.inc.php',
-                    'snippets/ditto/lang/japanese-utf8.inc.php',
-                    'snippets/eform/lang/english.inc.php',
-                    'snippets/eform/lang/japanese-utf8.inc.php',
-                    'plugins/tinymce7/src/TinyMCE7/lang/english.inc.php',
-                    'plugins/tinymce7/src/TinyMCE7/lang/japanese-utf8.inc.php',
+                    'english.inc.php',
+                    'japanese-utf8.inc.php',
+                ],
+            ],
+            'lang_names_2144_ditto' => [
+                'dir' => 'assets/snippets/ditto/lang/',
+                'files' => [
+                    'english.inc.php',
+                    'japanese-utf8.inc.php',
+                ],
+            ],
+            'lang_names_2144_eform' => [
+                'dir' => 'assets/snippets/eform/lang/',
+                'files' => [
+                    'english.inc.php',
+                    'japanese-utf8.inc.php',
+                ],
+            ],
+            'lang_names_2144_tinymce7' => [
+                'dir' => 'assets/plugins/tinymce7/src/TinyMCE7/lang/',
+                'files' => [
+                    'english.inc.php',
+                    'japanese-utf8.inc.php',
                 ],
             ],
         ];

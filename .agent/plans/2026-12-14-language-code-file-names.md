@@ -42,14 +42,14 @@
 - 2026-12-14 / planner: マイグレーションで移す値は `japanese-utf8` → `ja`、`japanese-euc` → `ja`、`english` → `en`（大文字・小文字を区別しない）。`japanese-euc` は 1.0.x が配布した日本語で、今は読めずに英語になっている。同じ選択を新しい名前に移す扱いに含める。そのほかの値（外から入れた `german` など）は書き換えず、警告のログを残す（管理画面は英語になる。選び直すよう知らせる）。
 - 2026-12-14 / planner: 移す表は `system_settings` と `user_settings`。`web_user_settings` は設定の定義の scope `web` に `manager_language` が無く（`EvoSettingsForm::names('web')`）、行が入らないので見ない。`fe_editor_lang` はグローバル設定だけの項目だが、`user_settings` も同じ文で見る（行が無ければ何も変わらない）。
 - 2026-12-14 / planner: TinyMCE 7 の `detectUiLanguage()` の名前の表と正規化は消し、`manager_language` が言語のコードなら `-` を `_` にして返し、そうでなければ `en` にする。`lexicon()` の基準は `english` から `en` にする。プラグインの言語ファイル（`src/TinyMCE7/lang/`）も `en.php`・`ja.php` にし、`.inc.php` の候補を探す所も外す。
-- 2026-12-14 / planner: Ditto と eForm で、呼び出しに `&language` を書いたのにその言語のファイルが無いときは、今と同じく英語で出し、加えてシステムログに警告（type 2）を 1 件残す。`&language` を書かずに管理画面の言語を使うときは、ファイルが無くても警告しない（ほかの言語の管理画面で Ditto の訳が無いのは、ふつうのこと）。改名で `&language=`japanese-utf8`` の呼び出しが黙って英語になるのを、ログで気づけるようにする。本人に確かめること 2 を見る。
+- 2026-12-14 / planner: Ditto と eForm で、呼び出しに `&language` を書いたのにその言語のファイルが無いときは、今と同じく英語で出し、加えてシステムログに警告（type 2）を 1 件残す。`&language` を書かずに管理画面の言語を使うときは、ファイルが無くても警告しない（ほかの言語の管理画面で Ditto の訳が無いのは、ふつうのこと）。改名で `` &language=`japanese-utf8` `` の呼び出しが黙って英語になるのを、ログで気づけるようにする。本人に確かめること 2 を見る。
 - 2026-12-14 / planner: 国名の言語ファイルの読み方は、`manager/actions/permission/mutate_user/user_form_rows.php` に `userFormCountries(): array` を足して 1 か所にする（英語を読み、言語のファイルがあれば重ねる）。3 本の画面はこの戻り値を `$_country_lang` に入れる。
 - 2026-12-14 / planner: 古いファイルの片付けは M4 で 1 本のマイグレーションにまとめる。値のマイグレーションは M1。ファイルの一覧のグループは、フォルダーごとに 3 つ（`manager/includes/lang/`・`install/langs/`・`assets/`）。
 - 2026-12-14 / planner: 改名は `git mv` で行い、中身の直しは別のコミットに分けない（同じコミットで `language_name` と先頭のコメントの名前を直す）。git の改名の検出（類似度 50% 以上）で履歴を追える。
 - 2026-12-14 / planner: `install/index.php` の mbstring の確認の `<html lang="ja">` は、日本語と英語を並べた固定の文で、言語ファイルを読む前に出す。言語の名前の問題ではないので変えない。
 - 2026-12-14 / planner: 同梱の要素の `version` は上げない。変えるファイルはどれも manifest.json の `file`（`snippet.php`・`module.php`・`plugin.php` の 1〜2 行の入口）ではなく、manifest.json は `properties` の説明だけを変える（`assets/docs/migrations.md` の「同梱の要素の manifest.json」）。`element-version-lint.php` で確かめる。
 - 2026-12-14 夜 / 本人（「本人に確かめること」1）: アップデートの途中の 2 画面（公開側の「アップデート中」503 と、管理画面のアップデート待ちの画面）だけ、旧い名前（`japanese-utf8`・`japanese-euc` → `ja`、`english` → `en`）を読み替えて日本語のまま出す。読み替えは `manager/includes/update_guard.php` の `evo_update_pending_lexicon()` に置き、この 2 画面の中だけ（互換を重ねない方針。広げない）。マイグレーションのあとは使われない。上の「古い名前は残さない」の、この 2 画面だけの例外。
-- 2026-12-14 夜 / 本人（「本人に確かめること」2）: 文書・チャンクに書いた `&language=`japanese-utf8`` やプロパティの値は書き換えない。ファイルが無いとき英語で出し、システムログに警告を残す。書き換え方は `deprecations.md` の「言語の名前」。
+- 2026-12-14 夜 / 本人（「本人に確かめること」2）: 文書・チャンクに書いた `` &language=`japanese-utf8` `` やプロパティの値は書き換えない。ファイルが無いとき英語で出し、システムログに警告を残す。書き換え方は `deprecations.md` の「言語の名前」。
 - 2026-12-14 夜 / 本人（「本人に確かめること」3）: `fe_editor_lang` は値を `ja`・`en` に移すだけ。廃止は別の Issue で決める（メインが起票する）。
 - 2026-12-14 / worker: eForm の `&language` を書いたかどうかの判定は、`eform.inc.php` が `$language` を書いたときだけ `$params['language']` に渡す形にした（今までは書かなくても管理画面の言語を `$params['language']` に入れていたので、`eForm()` の中で書いたかが分からない）。値が空文字でも、書いたものとして扱う（ファイルが無ければ英語と警告）。
 
@@ -118,7 +118,7 @@ M2 インストーラー。`install/langs/` を改名し `language_name` を足�
 
 M3 同梱の要素。各要素の `lang/` を改名する（DocManager・Ditto・eForm は `$_lang[...]` の形のまま）。読む側は `evo()->languageFile($dir, $code)` で探し、無ければ `en.php`。Ditto と eForm は、`&language` を明示したのにファイルが無いとき警告を残す。TinyMCE 7 は Decision Log のとおり。
 
-M4 古いファイルの片付け。`EvoRetiredFiles::groups()` に 3 つのグループを足し、1 本のマイグレーションから 3 つとも呼ぶ。
+M4 古いファイルの片付け。`EvoRetiredFiles::groups()` にグループを足し（manager・install と、同梱の要素ごとの 4 つ。計 6）、1 本のマイグレーションからすべて呼ぶ。
 
 M5 CI と docs。lint の対象のファイル名を変え、自己確認の期待値を直す。フィクスチャにユーザーごとの値を足す。docs は表の M5 の行。
 
@@ -217,7 +217,7 @@ M4 の推奨コミット: `chore(migration): 言語のコードへの改名で�
 3. docs:
    - `assets/docs/ui-wording.md:3`、`assets/docs/global-settings.md:19`、`assets/docs/datauri-conversion.md:45` のファイル名を新しい名前に。
    - `assets/docs/migrations.md` の「利用者の設定を上書きしない」の例外の例に、言語の名前（`japanese-utf8` → `ja`）のマイグレーションを足す。「サイトのコードの書き換えが要る差」に、言語の名前の変更で書き換えが要ることを 1 行で書き、詳細は `deprecations.md` の節へ案内する。
-   - `assets/docs/deprecations.md`: 一覧の表に行（機能: 言語の名前 `japanese-utf8`・`english`（言語ファイルの名前と `manager_language`・`fe_editor_lang` の値）、非推奨: なし（警告なしで 1.4 で変更）、消す版: 1.4、代わり: 言語のコード `ja`・`en`）。「1.4 で消した・変えたもの」に節を足し、次を書く: 変わったこと（ファイルの場所と名前の新旧の表）、アップデートで移すもの（マイグレーション 2 本）と移さないもの、効かなくなる書き方と書き換え方（`=== 'japanese-utf8'`・`== 'english'`・`strpos(…, 'japanese')` の分岐 → `'ja'`・`'en'`（新旧の両方で動かすなら `in_array($lang, ['ja', 'japanese-utf8'], true)`）／本体の言語ファイルを直接 `include` → `evo()->getLexicon()` か `lang()`／拡張の言語ファイルを `manager_language` で探す（`lang/japanese-utf8.inc.php`）→ `ja.php` などに改名するか `evo()->languageFile($dir, $code)`。`evo()->loadLexicon($path)` は `{$path}<コード>.php` を読む／`lang/country/<名前>_country.inc.php` → `lang/country/<コード>.php`／外から入れた言語ファイル（`german.inc.php` など）→ `de.php` に改名して `language_name` を足し、設定で選び直す（マイグレーションは書き換えずに警告を残す）／Ditto・eForm の呼び出しの `&language=`japanese-utf8`` とプロパティの設定値 → `ja`（書き換えなければ英語で出て警告が残る）／旧 TinyMCE 3 → エディターの表示と設定の文言が英語になる）。アップデートの途中（新しいファイルを置いてから移し終わるまで）の表示が英語になることも書く（本人に確かめること 1 の結論に合わせる）。
+   - `assets/docs/deprecations.md`: 一覧の表に行（機能: 言語の名前 `japanese-utf8`・`english`（言語ファイルの名前と `manager_language`・`fe_editor_lang` の値）、非推奨: なし（警告なしで 1.4 で変更）、消す版: 1.4、代わり: 言語のコード `ja`・`en`）。「1.4 で消した・変えたもの」に節を足し、次を書く: 変わったこと（ファイルの場所と名前の新旧の表）、アップデートで移すもの（マイグレーション 2 本）と移さないもの、効かなくなる書き方と書き換え方（`=== 'japanese-utf8'`・`== 'english'`・`strpos(…, 'japanese')` の分岐 → `'ja'`・`'en'`（新旧の両方で動かすなら `in_array($lang, ['ja', 'japanese-utf8'], true)`）／本体の言語ファイルを直接 `include` → `evo()->getLexicon()` か `lang()`／拡張の言語ファイルを `manager_language` で探す（`lang/japanese-utf8.inc.php`）→ `ja.php` などに改名するか `evo()->languageFile($dir, $code)`。`evo()->loadLexicon($path)` は `{$path}<コード>.php` を読む／`lang/country/<名前>_country.inc.php` → `lang/country/<コード>.php`／外から入れた言語ファイル（`german.inc.php` など）→ `de.php` に改名して `language_name` を足し、設定で選び直す（マイグレーションは書き換えずに警告を残す）／Ditto・eForm の呼び出しの `` &language=`japanese-utf8` `` とプロパティの設定値 → `ja`（書き換えなければ英語で出て警告が残る）／旧 TinyMCE 3 → エディターの表示と設定の文言が英語になる）。アップデートの途中（新しいファイルを置いてから移し終わるまで）の表示が英語になることも書く（本人に確かめること 1 の結論に合わせる）。
    - `assets/docs/method-index.md` に節「言語ファイルを読む」を足す: 管理画面の文言を 1 つ（`lang($key)`）、言語の配列（`evo()->getLexicon($code)`。英語で補う）、ファイル 1 つだけ（`evo()->readLexiconFile($path)`。補わない）、言語のコードか（`evo()->isLanguageCode($code)`）、拡張の言語ファイルを探す（`evo()->languageFile($dir, $code)`）、管理画面の言語の一覧（`EvoSettingsForm::languages()`）。`getLexicon()` と `readLexiconFile()` の docblock に、互いとこの節への案内を書く（method-index の「足すときの決まり」）。
 4. `/doc-audit` で変えた docs を確かめる（AGENTS.md の「コミット前（ドキュメント変更時）」）。
 
@@ -260,7 +260,7 @@ M5 の推奨コミット: `docs(lang): 言語のコードへの改名と書き�
    - CLI: `<uf> build 1.3.0J && <uf> load <work>/fixture-1.3.0J.sql`（`upgrade-fixtures.md`）、`$DC exec app php evo.php migrate`。期待: `config:show` で `manager_language="ja"`・`fe_editor_lang="en"`、`db:query "SELECT setting_value FROM modx_user_settings WHERE user=1 AND setting_name='manager_language'"` → `ja`。2 回目の `migrate` は `Nothing to migrate.`。`smoke.js` のメールの項目（日本語の件名）が PASS。
    - 知らない値: 流す前に `user_settings` へ `(2,'manager_language','german')` を入れておくと、流したあとも `german` のままで、システムログに警告（ユーザー 2）が 1 件。
    - コードごと上げる（古いファイルが消えること）: `upgrade-fixtures.md` の「古い版のコードから上げる」で `release-1.3.1J` を入れ、`<uf> overlay <このブランチの ref>` で上書きしてアップデーターを最後まで進める。期待: `manager/includes/lang/` に `en.php`・`ja.php`・`index.html`・`country/`（`en.php`・`ja.php`）・`locale/`（`ja.php`）だけが残り、`install/langs/`・各要素の `lang/` も新しい名前だけ。システムログに `Removed files that are no longer distributed` が 3 グループ分。ダッシュボードの設定の確認に、配布から外したファイルの知らせが出ない。管理画面とメールが日本語。
-   - アップデートの途中（overlay のあと、アップデーターを流す前）: 公開側は 503 の表示が英語、管理画面のアップデート待ちの表示も英語（本人に確かめること 1 で許すと決めた場合の期待）。
+   - アップデートの途中（overlay のあと、アップデーターを流す前）: 公開側は 503 の表示が日本語のまま、管理画面のアップデート待ちの表示も日本語のまま（本人に確かめること 1 の答えで決定済み。51 行）。
 
 8. PHP 7.4 と MySQL 5.7: `EVO_DB_IMAGE=mysql:5.7` と PHP 7.4 の Dockerfile（`environment.md` の「ほかの PHP の版で検証するとき」）で作り直し、3 と 7 の CLI の確認（新規インストール・フィクスチャの `migrate`・2 回目の `migrate`）を繰り返す。DB のクライアントは `mysql`。期待は同じ。
 
@@ -281,9 +281,9 @@ main との比較: 3 と 5 の画面の動き（言語の切り替え・国の�
 - 計画のブランチ: `docs/2144-lang-file-names`（main a181bd7b1 から）。実装のブランチは着手のときに決める（`gh issue develop 2144` で切るか、このブランチに積む）
 - 想定のコミット（1 本の PR）: M1 `refactor(lang): 管理画面の言語ファイルと言語の設定の値を言語のコードにする` → M2 `refactor(install): インストーラーの言語ファイルを言語のコードにする` → M3 `refactor(elements): 同梱の要素の言語ファイルを言語のコードにする` → M4 `chore(migration): 言語のコードへの改名で使わなくなった言語ファイルを消す` → M5 `ci(lang): …`・`docs(lang): 言語のコードへの改名と書き換え方を書く`
 - 本人に確かめること（実装の前に。答えで M3・M5 の書き方が変わる）:
-  1. アップデートの途中の表示: 新しいファイルを置いてから、アップデーター（か `php evo.php migrate`）を流し終わるまでの間、公開側の「アップデート中」（503）の画面と、管理画面のアップデート待ちの画面が英語になる（DB の値がまだ `japanese-utf8` で、その名前のファイルが無いため）。計画は、数分のことで、読み替えを置かない決定に合わせて「英語になってよい」としている。日本語のままにしたいなら、この 2 つの画面だけ古い名前を `ja` に読み替える（互換を 1 か所だけ置く）ことになる。
-  2. サイトに書いたスニペットの呼び出しとプロパティの値: 文書・チャンク・テンプレートの中の `[[Ditto? &language=`japanese-utf8`]]`、eForm の同じ書き方、要素の「プロパティ」タブで選んだ `language` の値は、マイグレーションで書き換えない。計画では、英語で出したうえで、システムログに警告を残す（呼び出しに言語を書いたのに、そのファイルが無いとき）。利用者のコンテンツの文字列を書き換える案は、ほかの文字列を誤って変えるおそれがあるので採らない予定。プロパティの値（DB の `properties` 列）だけは設定値に近いので移すこともできるが、選ぶ人がまれなので計画には入れていない。
-  3. `fe_editor_lang` の扱い: 同梱で読むものが無い（読んでいたのは旧 TinyMCE 3 だけ。TinyMCE 7 は管理画面の言語を使う）。この計画では値を `ja`・`en` に移すだけにする。設定ごと廃止するかは、別の Issue で決めてよいか。
+  1. アップデートの途中の表示: 新しいファイルを置いてから、アップデーター（か `php evo.php migrate`）を流し終わるまでの間、公開側の「アップデート中」（503）の画面と、管理画面のアップデート待ちの画面が英語になる（DB の値がまだ `japanese-utf8` で、その名前のファイルが無いため）。計画は、数分のことで、読み替えを置かない決定に合わせて「英語になってよい」としている。日本語のままにしたいなら、この 2 つの画面だけ古い名前を `ja` に読み替える（互換を 1 か所だけ置く）ことになる。（51 行で決定済み）
+  2. サイトに書いたスニペットの呼び出しとプロパティの値: 文書・チャンク・テンプレートの中の `[[Ditto? &language=`japanese-utf8`]]`、eForm の同じ書き方、要素の「プロパティ」タブで選んだ `language` の値は、マイグレーションで書き換えない。計画では、英語で出したうえで、システムログに警告を残す（呼び出しに言語を書いたのに、そのファイルが無いとき）。利用者のコンテンツの文字列を書き換える案は、ほかの文字列を誤って変えるおそれがあるので採らない予定。プロパティの値（DB の `properties` 列）だけは設定値に近いので移すこともできるが、選ぶ人がまれなので計画には入れていない。（52 行で決定済み）
+  3. `fe_editor_lang` の扱い: 同梱で読むものが無い（読んでいたのは旧 TinyMCE 3 だけ。TinyMCE 7 は管理画面の言語を使う）。この計画では値を `ja`・`en` に移すだけにする。設定ごと廃止するかは、別の Issue で決めてよいか。（53 行で決定済み）
 
 ## Interfaces and Dependencies
 
