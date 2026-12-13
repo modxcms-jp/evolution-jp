@@ -79,9 +79,12 @@ class MODIFIERS
             $modifiers = $this->splitEachModifiers($modifiers);
 
             // 引数の [+key+] の値（setModifiersVariable()）は、いちばん外側のタグの引数を読み終えるまで残す。
-            // 入れ子の呼び出しで消すと、外側の残りの引数が読めない
+            // 入れ子の呼び出しで消すと、外側の残りの引数が読めない。
+            // 入れ子では phx・dummy だけを足す（空のままだと parseText() が引数の [+dummy:…+] を読まない）
             if ($outerState === null) {
                 $this->placeholders = ['phx' => '', 'dummy' => ''];
+            } else {
+                $this->placeholders += ['phx' => '', 'dummy' => ''];
             }
             $this->condition = [];
             $this->vars = [];
