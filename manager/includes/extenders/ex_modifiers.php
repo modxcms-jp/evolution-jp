@@ -123,21 +123,42 @@ class MODIFIERS
             return false;
         }
 
-        $modifiers = substr($modifiers, 1);
         $closure = $mode === '(' ? sprintf('%s)', $c) : $c;
-        if (strpos($modifiers, $closure) === false) {
+        if ($this->findClosure($modifiers, $closure) === false) {
             return false;
         }
         return $c;
     }
 
+    // 区切りで囲んだ引数の閉じの位置。$string の先頭は開きの区切りで、その次から探す。
+    // 引数の中でタグが開いている間（``:then=`[*b:gt=`9`:show*]` `` の内側）の区切りは、そのタグの中のものとして数えない。
+    // タグが閉じないまま終わる引数（`[*` だけが書かれている）は、最初の区切りで閉じる
+    private function findClosure($string, $closure)
+    {
+        static $tagPairs = ['[*' => '*]', '[+' => '+]', '[[' => ']]', '{{' => '}}', '[(' => ')]', '[!' => '!]', '[~' => '~]'];
+        $len = strlen($string);
+        $depth = 0;
+        for ($i = 1; $i < $len; $i++) {
+            if ($depth === 0 && substr($string, $i, strlen($closure)) === $closure) {
+                return $i;
+            }
+            $two = substr($string, $i, 2);
+            if (isset($tagPairs[$two])) {
+                $depth++;
+                $i++;
+            } elseif ($depth > 0 && in_array($two, $tagPairs, true)) {
+                $depth--;
+                $i++;
+            }
+        }
+        return strpos($string, $closure, 1);
+    }
+
     public function _getOpt($mode, $delim, $modifiers)
     {
         if ($delim) {
-            if ($mode === '(') {
-                return substr($modifiers, 1, strpos($modifiers, $delim . ')') - 1);
-            }
-            return substr($modifiers, 1, strpos($modifiers, $delim, 1) - 1);
+            $closure = $mode === '(' ? $delim . ')' : $delim;
+            return substr($modifiers, 1, $this->findClosure($modifiers, $closure) - 1);
         }
 
         if ($mode === '(') {
@@ -158,13 +179,13 @@ class MODIFIERS
     public function _getRemainModifiers($mode, $delim, $modifiers)
     {
         if ($delim) {
-            if ($mode === '(') {
-                return $this->_fetchContent($modifiers, $delim . ')');
+            $closure = $mode === '(' ? $delim . ')' : $delim;
+            $string = $mode === '(' ? $modifiers : trim($modifiers);
+            $pos = $this->findClosure($string, $closure);
+            if ($pos === false) {
+                return '';
             }
-            return $this->_fetchContent(
-                substr(trim($modifiers), 1),
-                $delim
-            );
+            return $this->parseDocumentSource(substr($string, $pos + strlen($closure)));
         }
 
         if ($mode === '(') {
