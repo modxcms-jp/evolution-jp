@@ -21,6 +21,16 @@
 $root = $argv[1] ?? dirname(__DIR__, 2);
 
 /**
+ * インストール・実行・検証で作業ツリーに作られるパス（前方一致）。git の管理の外にあるので、
+ * 作業ツリーにあっても、除外の項目が古くなった（allow-exists）とはみなさない。
+ */
+$generated = [
+    'manager/includes/config.inc.php',
+    'install/install-config.php',
+    'temp/',
+];
+
+/**
  * 存在しなくてよい参照。書かれたファイル => [参照 => 理由]。
  * 予定のパス、実行や設定で作られるパス、書き方の例、過去のバージョンにだけあるパス、消したファイルを、理由つきで持つ。
  * 本体にあるはずのファイルの参照切れは、ここに足さずに docs を直す。
@@ -196,6 +206,17 @@ function refExists($root, $file, $ref, $isLink)
     return false;
 }
 
+/** 作業ツリーに作られるパスか */
+function isGenerated($ref, $generated)
+{
+    foreach ($generated as $prefix) {
+        if (strpos($ref, $prefix) === 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 $violations = [];
 $refCount = 0;
 $used = [];
@@ -244,7 +265,7 @@ foreach ($allow as $file => $entries) {
     foreach ($entries as $ref => $reason) {
         if (!isset($used[$file][$ref])) {
             $violations[] = "{$file}  allow-unused  {$ref}";
-        } elseif (refExists($root, $file, $ref, false) || refExists($root, $file, $ref, true)) {
+        } elseif (!isGenerated($ref, $generated) && (refExists($root, $file, $ref, false) || refExists($root, $file, $ref, true))) {
             $violations[] = "{$file}  allow-exists  {$ref}";
         }
     }
