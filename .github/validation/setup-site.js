@@ -1,5 +1,5 @@
 // 検証環境のサイトをヘッドレスで新規インストールし、すぐ確認に使える状態にする。
-//   NODE_PATH=<作業用>/node_modules node .claude/skills/adaptive-validation-runner/scripts/setup-site.js [--sample] [--editor] [--reinstall]
+//   NODE_PATH=<作業用>/node_modules node .github/validation/setup-site.js [--sample] [--editor] [--reinstall]
 //
 // 1. install/install-config.php を一時的に置き、インストーラーを最後まで進める（--sample でサンプルサイトも入れる）
 // 2. install-config.php を消す

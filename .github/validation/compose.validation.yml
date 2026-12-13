@@ -2,7 +2,7 @@
 # compose.yml と重ねて、プロジェクト名を分けて起動する（ほかの案件や既存の開発環境と衝突させない）。
 #
 #   docker compose -f compose.yml \
-#     -f .claude/skills/adaptive-validation-runner/scripts/compose.validation.yml up -d --build
+#     -f .github/validation/compose.validation.yml up -d --build
 #
 # - プロジェクト名とコンテナ名は EVO_VALIDATE_NAME（既定 evo-validate）から決まる。
 #   並走するセッションごとに名前と公開先のアドレス（EVO_BIND_IP。127.0.0.2 など）を変えれば、互いの環境を壊さない。

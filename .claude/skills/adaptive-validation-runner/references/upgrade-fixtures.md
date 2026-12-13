@@ -1,7 +1,7 @@
 # 古い版の DB（アップグレードのフィクスチャ）
 
 アップグレード（`install/` のアップデーターと `manager/includes/migrations/`）を、古い版の DB から確かめるための道具。
-`scripts/upgrade-fixture.js` が、リリースタグの CREATE TABLE と最小のデータから古い版の DB を作り、アップグレード後のスキーマを今の新規インストールと比べる。
+`.github/validation/upgrade-fixture.js` が、リリースタグの CREATE TABLE と最小のデータから古い版の DB を作り、アップグレード後のスキーマを今の新規インストールと比べる。
 検証環境（`environment.md`）は先に立ち上げ、`setup-site.js` で今の版を入れておく。
 
 ## 使い方
@@ -9,7 +9,7 @@
 リポジトリ（作業ツリー）のルートで実行する。`environment.md` の「並走するとき」のとおり、毎回の先頭に `EVO_VALIDATE_NAME` と `EVO_BIND_IP` を付ける。`playwright` は使わないので `NODE_PATH` は要らない。
 
 ```bash
-# <uf> = EVO_VALIDATE_NAME=<名前> EVO_BIND_IP=<アドレス> EVO_WORK_DIR=<work> node .claude/skills/adaptive-validation-runner/scripts/upgrade-fixture.js
+# <uf> = EVO_VALIDATE_NAME=<名前> EVO_BIND_IP=<アドレス> EVO_WORK_DIR=<work> node .github/validation/upgrade-fixture.js
 <uf> snapshot <work>/ref.tsv          # 1. 今の版の新規インストール直後の形（比べる元）
 <uf> build 1.0.0J                      # 2. <work>/fixture-1.0.0J.sql を作る
 <uf> load <work>/fixture-1.0.0J.sql    # 3. 検証用 DB を古い版の DB に置き換える
@@ -44,7 +44,7 @@
 # <work>/uf.sh（chmod +x する）。リポジトリのルートへ移ってから道具を呼ぶ
 cd <リポジトリ（作業ツリー）のルート> || exit 1
 EVO_VALIDATE_NAME=<名前> EVO_BIND_IP=<アドレス> EVO_WORK_DIR=<work> \
-  exec node .claude/skills/adaptive-validation-runner/scripts/upgrade-fixture.js "$@"
+  exec node .github/validation/upgrade-fixture.js "$@"
 ```
 
 `<work>/uf.sh load <work>/fixture-1.0.0J.sql` のように使う。
@@ -128,7 +128,7 @@ rm -rf temp/logs/system/*
 
 ## フィクスチャのデータ
 
-`scripts/upgrade-fixture-data.sql`。アップグレードの処理が読む古い値を入れる。データは 1 つで、版ごとの写しは作らない。
+`.github/validation/upgrade-fixture-data.sql`。アップグレードの処理が読む古い値を入れる。データは 1 つで、版ごとの写しは作らない。
 `build` は、INSERT の列をそのタグの CREATE TABLE と照らし、その表に無い列（例: 1.3.0J で消えた `user_roles.messages`）を値ごと外して、外した列を表示する。表そのものが無いときは止まる。
 値は数・`NULL`・`'…'` だけで書く（`build` が値を列ごとに分けるときに読む形）。
 
@@ -187,8 +187,8 @@ rm -rf temp/logs/system/*
 
 ```bash
 git worktree add --detach <work>/old release-1.3.0J      # 古い版の作業ツリー（今の作業ツリーとは別に作る）
-docker compose -f <work>/old/compose.yml -f .claude/skills/adaptive-validation-runner/scripts/compose.validation.yml up -d --build
-NODE_PATH=<work>/pw/node_modules node .claude/skills/adaptive-validation-runner/scripts/setup-site.js --sample --editor
+docker compose -f <work>/old/compose.yml -f .github/validation/compose.validation.yml up -d --build
+NODE_PATH=<work>/pw/node_modules node .github/validation/setup-site.js --sample --editor
 <uf> build 1.3.0J && <uf> load <work>/fixture-1.3.0J.sql   # 要るときだけ。入れた直後の DB で足りるなら省く
 <uf> overlay origin/release/1.3.x                         # 新しい版を上書きする
 # このあと /install/ のアップデーターを最後まで進める

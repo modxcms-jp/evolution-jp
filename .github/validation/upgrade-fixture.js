@@ -1,5 +1,5 @@
 // 古い版の DB を再現し、アップグレード後のスキーマを今の新規インストールと比べるための道具。
-//   [EVO_WORK_DIR=<作業用>] node .claude/skills/adaptive-validation-runner/scripts/upgrade-fixture.js <副コマンド> ...
+//   [EVO_WORK_DIR=<作業用>] node .github/validation/upgrade-fixture.js <副コマンド> ...
 //
 //   build <tag> [--out <file>] [--charset utf8mb3|utf8mb4]
 //                               リリースタグの CREATE TABLE と最小のデータから、フィクスチャの SQL を作る

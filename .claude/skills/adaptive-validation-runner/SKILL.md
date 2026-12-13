@@ -6,7 +6,7 @@ description: 改修後の動作確認を、AIが自分で環境を立てて最�
 # Adaptive Validation Runner
 
 本題の確認は CLI を既定とし、ブラウザは CLI で判定できないときだけ使う。
-ただし検証環境の準備（`scripts/setup-site.js`）とスモークテスト（`scripts/smoke.js`）は、ヘッドレス Chromium を使う。
+ただし検証環境の準備（`.github/validation/setup-site.js`）とスモークテスト（`.github/validation/smoke.js`）は、ヘッドレス Chromium を使う。
 検証環境が無ければ、このスキルの手順と同梱スクリプトで立ち上げ、確認が終わったら片付ける。
 
 ## モード
@@ -35,13 +35,13 @@ description: 改修後の動作確認を、AIが自分で環境を立てて最�
 
 既存の環境があればそれを使う。無ければ `references/environment.md` の手順で立ち上げる。要点:
 
-1. `compose.yml` に `scripts/compose.validation.yml` を重ね、プロジェクト名 `${EVO_VALIDATE_NAME:-evo-validate}` で起動する（DB は mariadb:11、DB・SMTP のポートは外に出さない）
+1. `compose.yml` に `.github/validation/compose.validation.yml` を重ね、プロジェクト名 `${EVO_VALIDATE_NAME:-evo-validate}` で起動する（DB は mariadb:11、DB・SMTP のポートは外に出さない）
    - 起動の前に、同じ名前の環境がほかの作業ツリーで動いていないか確かめる。並走中のセッションがあり得るときは、`EVO_VALIDATE_NAME` と `EVO_BIND_IP`（127.0.0.2 など）を変える（`references/environment.md` の「並走するとき」）。ほかのセッションの環境は止めない・消さない
 2. Playwright は作業用ディレクトリへ入れ、`NODE_PATH` で解決させる（リポジトリに `node_modules` を作らない）
-3. `scripts/setup-site.js` でインストールからシステム設定の保存まで済ませる（`--sample` でサンプルサイト、`--editor` で権限の弱いユーザー）
-4. `scripts/smoke.js` が全 PASS することを確かめてから、本題の確認に入る
+3. `.github/validation/setup-site.js` でインストールからシステム設定の保存まで済ませる（`--sample` でサンプルサイト、`--editor` で権限の弱いユーザー）
+4. `.github/validation/smoke.js` が全 PASS することを確かめてから、本題の確認に入る
 5. DB の版の互換に関わる変更（SQL の書き方・索引・文字セット・マイグレーション）やアップデートの通し確認では、動作要件の下限の MySQL 5.7 でも確かめる（`EVO_DB_IMAGE=mysql:5.7`。`references/environment.md` の「DB の版を変える」）
-6. 1.2 系（保守ブランチ・リリースタグ）で確かめるときは、`references/environment.md` の「1.2 系（保守ブランチ・リリースタグ）で検証するとき」に従い、`scripts/smoke.js` の代わりに `scripts/smoke-1.2.js` を使う
+6. 1.2 系（保守ブランチ・リリースタグ）で確かめるときは、`references/environment.md` の「1.2 系（保守ブランチ・リリースタグ）で検証するとき」に従い、`.github/validation/smoke.js` の代わりに `scripts/smoke-1.2.js` を使う
 
 ### 3. CLI での確認（既定）
 
@@ -52,7 +52,7 @@ description: 改修後の動作確認を、AIが自分で環境を立てて最�
 ### 4. ブラウザでの確認（任意）
 
 1. CLI で判定できないとき（画面の構造、JS の動作、ダイアログ、遷移、見た目）だけ Playwright を使う
-2. 確認スクリプトは作業用ディレクトリに置き、`scripts/lib.js` のヘルパーを使う。書き方は `scripts/smoke.js` を見本にする
+2. 確認スクリプトは作業用ディレクトリに置き、`.github/validation/lib.js` のヘルパーを使う。書き方は `.github/validation/smoke.js` を見本にする
 3. 判定は PASS / FAIL で出力し、スクリーンショットと観測値（URL・応答ヘッダー・DOM の数など）を残す
 4. 画面操作のつまずきどころは `references/environment.md` の「既知の落とし穴」を先に読む
 5. 排他や取り合い（2 つの処理が同じジョブやロックを奪い合う動き）は、外からロックを握る・処理を遅らせるなどの人工的な隙間を作らずに、処理を遅くした実際の条件（`cache:clear` で書き出しを遅くするなど）で確かめる。隙間を作った確認だけで PASS にしない（相手がすぐロックを取り直して、片方がいつまでも通らない飢えを見落とす）
@@ -103,6 +103,6 @@ description: 改修後の動作確認を、AIが自分で環境を立てて最�
 ## References
 
 - 検証環境の起動・設定・後片付けと既知の落とし穴: `references/environment.md`
-- 古い版の DB を作り、アップグレード後のスキーマを今の新規インストールと比べる道具と、古い版のコードに新しい版を上書きする手順（`scripts/upgrade-fixture.js`）: `references/upgrade-fixtures.md`
+- 古い版の DB を作り、アップグレード後のスキーマを今の新規インストールと比べる道具と、古い版のコードに新しい版を上書きする手順（`.github/validation/upgrade-fixture.js`）: `references/upgrade-fixtures.md`
 - 判定の粒度と記録項目: `references/checklist.md`
-- 同梱スクリプト: `scripts/compose.validation.yml`（compose の上書き）/ `scripts/lib.js`（共通ヘルパー）/ `scripts/setup-site.js`（インストールと初期設定）/ `scripts/smoke.js`（スモークテスト兼見本）/ `scripts/smoke-1.2.js`（1.2 系向けのスモークテスト） / `scripts/form-snapshot.js`（フォームの欄を JSON、タブごとの画面写真を PNG に書き出す。`--fill`・`--submit` で入力と保存もでき、フォームの作り替えの前後を diff で比べるのに使う。使い方は先頭のコメント）
+- 同梱スクリプト（CI の夜間検証 `.github/workflows/nightly-validation.yml` も使うため、`.github/validation/` にある。`.claude/` に依存させない）: `.github/validation/compose.validation.yml`（compose の上書き）/ `.github/validation/lib.js`（共通ヘルパー）/ `.github/validation/setup-site.js`（インストールと初期設定）/ `.github/validation/smoke.js`（スモークテスト兼見本）/ `scripts/smoke-1.2.js`（1.2 系向けのスモークテスト） / `scripts/form-snapshot.js`（フォームの欄を JSON、タブごとの画面写真を PNG に書き出す。`--fill`・`--submit` で入力と保存もでき、フォームの作り替えの前後を diff で比べるのに使う。使い方は先頭のコメント）
