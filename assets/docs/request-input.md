@@ -129,7 +129,9 @@ POST のリクエストでも、送り先の URL にクエリがあれば、そ�
 
 ## ヘルパーを読み込む前の処理
 
-公開側の入口 `index.php` の先頭（キャプチャの画像を返す判定・空のセッションを消す `evo_drop_empty_front_session()`）と、キャッシュ済みのページを早く返す経路（`index.php`・`manager/includes/conditional_get.inc.php`）は、`manager/includes/helpers.php` を読み込む前に動く。クローラーなどの大量のアクセスがいちばん通る所なので、読み込むファイルを増やさないよう、ここだけはスーパーグローバル（`$_GET`・`$_COOKIE`・`$_SESSION`・`$_SERVER`）を直接読む（`assets/docs/cache-mechanism.md` の「basicConfig.php とセッション名」）。ヘルパーを読み込んだあとの処理では、この資料のヘルパーを使う。
+公開側の入口 `index.php` の先頭（キャプチャの画像を返す判定・空のセッションを消す `evo_drop_empty_front_session()`）と、キャッシュ済みのページを早く返す経路（`index.php`・`manager/includes/conditional_get.inc.php`）は、`manager/includes/helpers.php` を読み込む前に動く。クローラーなどの大量のアクセスがいちばん通る所なので、読み込むファイルを増やさないよう、ここだけはスーパーグローバル（`$_GET`・`$_POST`・`$_COOKIE`・`$_SESSION`・`$_SERVER`）を直接読む（`assets/docs/cache-mechanism.md` の「basicConfig.php とセッション名」）。ヘルパーを読み込んだあとの処理では、この資料のヘルパーを使う。
+
+`.github/scripts/security-lint.php` の `superglobal` 規則が、`$_GET`・`$_POST`・`$_REQUEST`・`$_COOKIE` の直接の使用を検出する（`manager/`・`assets/`・`install/`・`index.php`）。ファイルごとの除外は `helpers.php`（ヘルパーの本体）だけ。上の入口の行と、起動時の無害化で参照のまま渡す行は、行末に `// security-lint: ignore 理由` を付けて抑止する。互換のために `$_REQUEST` へ書き込む行も同じ。ignore はその行のすべての規則に効く。
 
 ## 起動時の無害化で値がどう変わるか
 
