@@ -284,6 +284,7 @@
 | `--fieldset-tab-page-border-color` | `fieldset.tab-page` の枠の色。設定の表の行の間の点線は `--color-border-default` | `--gray-200` |
 | `--split-display` | 編集画面の区切りの線を見せるか（見せないテーマは `none`） | `block` |
 | `--okmsg-border-color` | 成功のメッセージ（`.okmsg`）の枠の色（地は `--color-success-bg`。notice.css の知らせも同じ） | `--color-success-light` |
+| `--color-error-bg` | 失敗のメッセージ（`.errmsg`）の地の色（枠は `--color-error`） | `#fff0f0` |
 | `--overhead-warning-color` / `--access-private-color` / `--label-disabled-color` / `--resource-description-color` / `--tree-protected-color` / `--disabled-plugin-color` | 状態を色で示す文字の色 | `#990033` / `#821517` / `#ccc` / `#777` / `#77d` / `#aaa` |
 | `--dashboard-link-color` / `--dashboard-link-hover-color` | ダッシュボードのボタンの名前の色・乗せたときの色 | `--gray-900` / `gray` |
 
