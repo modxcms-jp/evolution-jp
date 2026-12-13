@@ -1,6 +1,6 @@
 // 動作確認スクリプトの共通ヘルパー（CommonJS）。
 // playwright はリポジトリに含めない。作業用ディレクトリへ入れ、NODE_PATH で解決させる:
-//   NODE_PATH=<作業用>/node_modules node .claude/skills/adaptive-validation-runner/scripts/<script>.js
+//   NODE_PATH=<作業用>/node_modules node .github/validation/<script>.js
 const fs = require('fs');
 const { execFileSync } = require('child_process');
 

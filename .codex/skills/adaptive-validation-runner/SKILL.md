@@ -6,7 +6,7 @@ description: 改修後の動作確認を、AIが自分で環境を立てて最�
 # Adaptive Validation Runner
 
 このファイルは Codex 実行用の入口とメタデータを管理する。
-手順本文の正本は `.claude/skills/adaptive-validation-runner/SKILL.md` に置く。必ず正本を読み、そのすべてに従う。ここには手順を写さない。検証環境の手順は `.claude/skills/adaptive-validation-runner/references/environment.md`、同梱スクリプトは `.claude/skills/adaptive-validation-runner/scripts/` にある。
+手順本文の正本は `.claude/skills/adaptive-validation-runner/SKILL.md` に置く。必ず正本を読み、そのすべてに従う。ここには手順を写さない。検証環境の手順は `.claude/skills/adaptive-validation-runner/references/environment.md`、同梱スクリプトは `.github/validation/`（CI と共用）と `.claude/skills/adaptive-validation-runner/scripts/` にある。
 
 ## Codex での差分
 

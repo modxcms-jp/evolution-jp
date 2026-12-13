@@ -1,5 +1,5 @@
 // 古い版の DB を再現し、アップグレード後のスキーマを今の新規インストールと比べるための道具。
-//   [EVO_WORK_DIR=<作業用>] node .claude/skills/adaptive-validation-runner/scripts/upgrade-fixture.js <副コマンド> ...
+//   [EVO_WORK_DIR=<作業用>] node .github/validation/upgrade-fixture.js <副コマンド> ...
 //
 //   build <tag> [--out <file>] [--charset utf8mb3|utf8mb4]
 //                               リリースタグの CREATE TABLE と最小のデータから、フィクスチャの SQL を作る
@@ -536,6 +536,12 @@ const KEEP_COLUMNS = [
     'site_content.haskeywords', 'site_content.hasmetatags',
 ];
 
+// 新規インストールでは作らないが、古いサイトにあるものを残す索引（表 索引 名前）。
+// 外部の処理が使っているかもしれないので消さない（assets/docs/migrations.md の value_ft_idx）
+const KEEP_INDEXES = [
+    'site_tmplvar_contentvalues 索引 value_ft_idx',
+];
+
 function cmdDiff(args) {
     const [refFile, targetFile] = args;
     if (!refFile || !targetFile) {
@@ -545,6 +551,7 @@ function cmdDiff(args) {
     const target = readSnapshot(targetFile);
     const diffs = [];
     const keepColumns = [];
+    const keepIndexes = [];
 
     // 表の単位で「ref にあって target に無い」は表ごと 1 行にまとめる
     const missingTables = [...ref.tables].filter(t => !target.tables.has(t)).sort();
@@ -570,6 +577,8 @@ function cmdDiff(args) {
         }
         if (!ref.items.has(key) && key.startsWith('column\t') && KEEP_COLUMNS.includes(label(key))) {
             keepColumns.push(label(key));
+        } else if (!ref.items.has(key) && key.startsWith('index\t') && KEEP_INDEXES.includes(label(key))) {
+            keepIndexes.push(label(key));
         } else if (!ref.items.has(key)) {
             diffs.push(`余分    ${label(key)}（target: ${value}）`);
         }
@@ -588,6 +597,10 @@ function cmdDiff(args) {
     console.log(`残す列（ref に無い列のうち KEEP_COLUMNS）: ${keepColumns.length} 件`);
     for (const c of keepColumns.sort()) {
         console.log('  ' + c);
+    }
+    console.log(`残す索引（ref に無い索引のうち KEEP_INDEXES）: ${keepIndexes.length} 件`);
+    for (const i of keepIndexes.sort()) {
+        console.log('  ' + i);
     }
     process.exit(diffs.length ? 1 : 0);
 }

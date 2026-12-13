@@ -22,7 +22,7 @@
 const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
-const { config, login, waitForIdle, clickAlertOk, sql, refreshCache } = require('./lib');
+const { config, login, waitForIdle, clickAlertOk, sql, refreshCache } = require('../../../../.github/validation/lib');
 
 // 毎回変わる値は伏せる（保存後の画面に出る sessToken も含む）
 const MASK_NAMES = ['csrf_token', 'sessToken'];

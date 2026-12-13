@@ -1,7 +1,7 @@
 # 検証環境（Docker）
 
 改修した作業ツリーをそのままマウントして動かす、使い捨ての検証環境。
-`compose.yml` に `scripts/compose.validation.yml` を重ね、プロジェクト名 `${EVO_VALIDATE_NAME:-evo-validate}` で起動する。
+`compose.yml` に `.github/validation/compose.validation.yml` を重ね、プロジェクト名 `${EVO_VALIDATE_NAME:-evo-validate}` で起動する。
 ほかの案件や既存の開発環境（プロジェクト名・コンテナ名・ボリューム）とは分けてある。
 複数のセッションが並走するときは、セッションごとに名前と公開先のアドレスを変える（「並走するとき」を参照）。
 
@@ -41,9 +41,9 @@ AI のエージェントではシェルの状態がコマンドごとに引き�
 
 ```bash
 EVO_VALIDATE_NAME=evo-validate-fix500 EVO_BIND_IP=127.0.0.2 docker compose -f compose.yml \
-  -f .claude/skills/adaptive-validation-runner/scripts/compose.validation.yml up -d --build
+  -f .github/validation/compose.validation.yml up -d --build
 EVO_VALIDATE_NAME=evo-validate-fix500 EVO_BIND_IP=127.0.0.2 NODE_PATH=<work>/pw/node_modules \
-  node .claude/skills/adaptive-validation-runner/scripts/setup-site.js --sample --editor
+  node .github/validation/setup-site.js --sample --editor
 ```
 
 `docker exec` で直接コンテナを指定するときは、コンテナ名（`evo-validate-fix500-app` など）をそのまま書く。
@@ -59,18 +59,18 @@ EVO_VALIDATE_NAME=evo-validate-fix500 EVO_BIND_IP=127.0.0.2 NODE_PATH=<work>/pw/
 # 1. 起動
 #    プロジェクト名は compose.validation.yml の name（EVO_VALIDATE_NAME）で決まるので -p は付けない
 docker compose -f compose.yml \
-  -f .claude/skills/adaptive-validation-runner/scripts/compose.validation.yml up -d --build
+  -f .github/validation/compose.validation.yml up -d --build
 
-# 2. Playwright（リポジトリには入れない）
-mkdir -p <work>/pw && cd <work>/pw && npm init -y && npm install playwright@1.48.2 && npx playwright install chromium
+# 2. Playwright（リポジトリには入れない。<版> は .github/validation/ci-setup.sh の playwright_version と同じにする）
+mkdir -p <work>/pw && cd <work>/pw && npm init -y && npm install playwright@<版> && npx playwright install chromium
 cd -   # リポジトリのルートへ戻る
 
 # 3. インストールと初期設定（サンプルサイトと権限の弱いユーザー付き）
 #    DB が空なのに manager/includes/config.inc.php が残っていると止まる。検証用に作られたものなら --reinstall を付ける
-NODE_PATH=<work>/pw/node_modules node .claude/skills/adaptive-validation-runner/scripts/setup-site.js --sample --editor
+NODE_PATH=<work>/pw/node_modules node .github/validation/setup-site.js --sample --editor
 
 # 4. スモークテスト
-NODE_PATH=<work>/pw/node_modules node .claude/skills/adaptive-validation-runner/scripts/smoke.js
+NODE_PATH=<work>/pw/node_modules node .github/validation/smoke.js
 ```
 
 ログイン情報（既定。`EVO_ADMIN_USER` / `EVO_ADMIN_PASSWORD` で変えられる）:
@@ -137,7 +137,7 @@ DB の `time_zone` は `+14:00` を受け付けない（MariaDB の上限は `+1
 # コンテナ・ボリューム・ネットワーク・ビルドしたイメージを消す（ベースイメージは残す）
 # 名前を変えて起動したときは、起動時と同じ EVO_VALIDATE_NAME をコマンドの先頭に付ける。消す前に「並走するとき」の確認で、自分の作業ツリーの環境かを確かめる
 docker compose -f compose.yml \
-  -f .claude/skills/adaptive-validation-runner/scripts/compose.validation.yml down -v --rmi local
+  -f .github/validation/compose.validation.yml down -v --rmi local
 
 # 作業ツリーに残ったものを確かめる（manager/includes/config.inc.php と .htaccess は無視対象で、表示されない。sample.htaccess は setup-site.js が書き戻すので、開始時に存在していれば差分に出ない）
 git status --short
@@ -156,12 +156,12 @@ git status --short
 ```bash
 # down のときも、起動時と同じ EVO_VALIDATE_NAME を付ける
 EVO_VALIDATE_NAME=<名前> EVO_BIND_IP=<アドレス> docker compose -f compose.yml \
-  -f .claude/skills/adaptive-validation-runner/scripts/compose.validation.yml down -v
+  -f .github/validation/compose.validation.yml down -v
 rm -f manager/includes/config.inc.php   # 開発者自身の設定ファイルを使っている作業ツリーでは消さない
 EVO_DB_IMAGE=mysql:5.7 EVO_VALIDATE_NAME=<名前> EVO_BIND_IP=<アドレス> docker compose -f compose.yml \
-  -f .claude/skills/adaptive-validation-runner/scripts/compose.validation.yml up -d --build
+  -f .github/validation/compose.validation.yml up -d --build
 EVO_VALIDATE_NAME=<名前> EVO_BIND_IP=<アドレス> NODE_PATH=<work>/pw/node_modules \
-  node .claude/skills/adaptive-validation-runner/scripts/setup-site.js --sample --editor
+  node .github/validation/setup-site.js --sample --editor
 ```
 
 - `down -v` に加えて `config.inc.php` を消すのは、残すと空の DB に対してサイトが動いてしまい、`setup-site.js` が止まるため
@@ -180,6 +180,10 @@ docker build -t <イメージ名> -f <work>/Dockerfile.8.5 .   # リポジトリ
 docker run --rm --entrypoint php <イメージ名> -m          # 拡張がそろっているか
 ```
 
+検証環境（compose）をその版で立てるときは、Dockerfile を作業ツリーの `temp/`（git の管理の外）に作り、そのパスを `EVO_DOCKERFILE` に渡す（`EVO_DOCKERFILE=temp/Dockerfile.8.5 docker compose -f compose.yml -f .github/validation/compose.validation.yml up -d --build`）。ビルドの基準（リポジトリのルート）の外に置くと、新しい Docker Compose はビルドの途中で読み込みの許可を求めて止まる（`additional privileges requested: pass "--allow=fs.read=…"`）。
+
+夜間の CI（`.github/workflows/nightly-validation.yml`）は、同じ仕組みで PHP 7.4・MySQL 5.7 の下限を確かめる。ビルド引数のユーザー ID・グループ ID は `EVO_UID`・`EVO_GID`、マウントするディレクトリは `EVO_SITE_DIR`（配布 zip を展開した場所など）で変えられる（`.github/validation/compose.validation.yml` の冒頭）。
+
 - **PHP 8.5 以降**: OPcache は PHP 本体に組み込まれ、`docker-php-ext-install opcache` は失敗する（`cp: cannot stat 'modules/*'`）。Dockerfile は OPcache が読み込まれていないときだけビルドするので、`FROM` を変えるだけで通る
 - **PHP 7.4（`php:7.4-apache`、Debian 11）**: apt のリポジトリがアーカイブへ移り、`deb.debian.org` のままでは `apt-get install` が 404 で止まる。コピーした Dockerfile の `FROM` の直後に、取得先をアーカイブへ向ける行を足す
 
@@ -194,15 +198,15 @@ docker run --rm --entrypoint php <イメージ名> -m          # 拡張がそろ
 
 ## 1.2 系（保守ブランチ・リリースタグ）で検証するとき
 
-1.2 系の作業ツリーには、このスキルが含まれていない。main の `.claude/skills/adaptive-validation-runner/` を作業用ディレクトリ（リポジトリの外）へ取り出し、1.2 系の作業ツリーのルートで実行する（`git show origin/main:<path> > <work>/<path>` で 1 ファイルずつ取り出す。`git archive` は `.claude/` が export-ignore のため空になる）。
+1.2 系の作業ツリーには、検証の道具（`.github/validation/`）もこのスキルも含まれていない。main の `.github/validation/` と `.claude/skills/adaptive-validation-runner/scripts/smoke-1.2.js` を、同じ相対パスのまま作業用ディレクトリ（リポジトリの外）へ取り出し、1.2 系の作業ツリーのルートで実行する（`git show origin/main:<path> > <work>/<path>` で 1 ファイルずつ取り出す。`git archive` は `.github/`・`.claude/` が export-ignore のため空になる）。`smoke-1.2.js` は `../../../../.github/validation/lib` を読むので、`<work>` の下の配置を変えない。
 
 ```bash
-docker compose -f compose.yml -f <work>/scripts/compose.validation.yml up -d --build
-NODE_PATH=<work>/pw/node_modules node <work>/scripts/setup-site.js --sample --editor
-NODE_PATH=<work>/pw/node_modules node <work>/scripts/smoke-1.2.js
+docker compose -f compose.yml -f <work>/.github/validation/compose.validation.yml up -d --build
+NODE_PATH=<work>/pw/node_modules node <work>/.github/validation/setup-site.js --sample --editor
+NODE_PATH=<work>/pw/node_modules node <work>/.claude/skills/adaptive-validation-runner/scripts/smoke-1.2.js
 ```
 
-- **管理画面はフレームセット**: ログイン後は `frame[name="main"]` などのフレームセットで、シェル（`#mainPane`）は無い。`lib.js` の `login()` はどちらでも通る。`smoke.js` と `shellState()` はシェル前提なので使えず、代わりに `scripts/smoke-1.2.js` を使う
+- **管理画面はフレームセット**: ログイン後は `frame[name="main"]` などのフレームセットで、シェル（`#mainPane`）は無い。`lib.js` の `login()` はどちらでも通る。`smoke.js` と `shellState()` はシェル前提なので使えず、代わりに `smoke-1.2.js` を使う
 - **バージョンを切り替えたら、システム設定を保存し直す**（1.2 系のコードの話。main は上の項のとおり `settings_version` で止めない）: DB の `settings_version` とコードの版が食い違うと、表側がメンテナンス画面（503）になる。修正前（1.2.xJ のタグ）と修正後を行き来するたびに、`setup-site.js`（インストール済みなら設定の保存だけ行う）を流し直す
 - **auth_token は表側の入口でだけ効く**: 1.2 系では `token_auth()` が `getSettings()` から呼ばれるため、`/manager/?auth_token=` ではログインにならない。`/?auth_token=` で確かめる
 - **手で組み立てた POST は 403 になる**: 管理画面の POST には CSRF トークン（`csrf_token`、または `X-CSRF-Token` ヘッダー）が要る。画面のフォームから送るか、別の画面のフォームにある `input[name="csrf_token"]` の値を付けて送る

@@ -1,5 +1,5 @@
 // 検証環境のサイトをヘッドレスで新規インストールし、すぐ確認に使える状態にする。
-//   NODE_PATH=<作業用>/node_modules node .claude/skills/adaptive-validation-runner/scripts/setup-site.js [--sample] [--editor] [--reinstall]
+//   NODE_PATH=<作業用>/node_modules node .github/validation/setup-site.js [--sample] [--editor] [--reinstall]
 //
 // 1. install/install-config.php を一時的に置き、インストーラーを最後まで進める（--sample でサンプルサイトも入れる）
 // 2. install-config.php を消す
@@ -33,7 +33,13 @@ function resolveRoot() {
     SAMPLE_HTACCESS = path.join(ROOT, 'sample.htaccess');
 }
 
+// git の作業ツリーでない場所（配布 zip を展開したディレクトリ）では git status が無いので、null を返す
 function sampleStatus() {
+    try {
+        execFileSync('git', ['rev-parse', '--is-inside-work-tree'], { cwd: ROOT, stdio: 'ignore' });
+    } catch (e) {
+        return null;
+    }
     return execFileSync('git', ['status', '--porcelain', '--', 'sample.htaccess'], { cwd: ROOT }).toString().trim();
 }
 

@@ -1,5 +1,5 @@
 // 検証環境の基本動作を確かめるスモークテスト。個別の確認スクリプトを書くときの見本も兼ねる。
-//   NODE_PATH=<作業用>/node_modules node .claude/skills/adaptive-validation-runner/scripts/smoke.js
+//   NODE_PATH=<作業用>/node_modules node .github/validation/smoke.js
 // 失敗が 1 件でもあれば終了コード 1 を返す
 const { chromium } = require('playwright');
 const {

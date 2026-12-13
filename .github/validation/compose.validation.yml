@@ -2,7 +2,7 @@
 # compose.yml と重ねて、プロジェクト名を分けて起動する（ほかの案件や既存の開発環境と衝突させない）。
 #
 #   docker compose -f compose.yml \
-#     -f .claude/skills/adaptive-validation-runner/scripts/compose.validation.yml up -d --build
+#     -f .github/validation/compose.validation.yml up -d --build
 #
 # - プロジェクト名とコンテナ名は EVO_VALIDATE_NAME（既定 evo-validate）から決まる。
 #   並走するセッションごとに名前と公開先のアドレス（EVO_BIND_IP。127.0.0.2 など）を変えれば、互いの環境を壊さない。
@@ -17,12 +17,24 @@
 #   取得できない場合がある（詳細は references/environment.md）
 # - 既定の管理者パスワードを使うため、HTTP と mailpit はループバックアドレス（既定 127.0.0.1）にだけ公開し、
 #   DB と SMTP は外へ公開しない
+# - ビルドの引数 USER_ID・GROUP_ID は EVO_UID・EVO_GID（既定は環境変数の UID・GID、無ければ 1000）で渡す。CI の runner のユーザーは 1000 とは限らず、
+#   マウントした作業ツリーに書けなくなるため（bash の UID は環境変数として渡らないので、compose.yml の ${UID} は使えない）
+# - EVO_DOCKERFILE で、ビルドに使う Dockerfile を差し替えられる（PHP 7.4 など。references/environment.md の「ほかの PHP の版で検証するとき」）。
+#   ビルドの基準（context）はリポジトリのルートのまま
+# - EVO_SITE_DIR で、/var/www/html にマウントするディレクトリを差し替えられる（配布 zip を展開した場所など。既定はリポジトリのルート）
 # - app の DB 接続の環境変数（インストーラーの初期値に使われる）は、シェルの値を引き継がないよう検証用の DB に固定する
 name: ${EVO_VALIDATE_NAME:-evo-validate}
 
 services:
   app:
     container_name: ${EVO_VALIDATE_NAME:-evo-validate}-app
+    build:
+      dockerfile: ${EVO_DOCKERFILE:-./manager/docker/Dockerfile}
+      args:
+        USER_ID: ${EVO_UID:-${UID:-1000}}
+        GROUP_ID: ${EVO_GID:-${GID:-1000}}
+    volumes:
+      - ${EVO_SITE_DIR:-./}:/var/www/html
     environment:
       DB_HOST: db
       DB_USERNAME: user
