@@ -3,7 +3,7 @@
  * 管理画面のリクエスト値の扱いと、JS への埋め込みの逸脱を検出する（Issue #493 の M3）。
  *
  * 検出するもの:
- *   sql-embed   processor の中で、リクエストの値（getv() / anyv() / postv() / cookiev() / *_strvar() / *_textvar() / $_GET など）を
+ *   sql-embed   processor と manager/includes/ の中で、リクエストの値（getv() / anyv() / postv() / cookiev() / *_strvar() / *_textvar() / $_GET など）を
  *               db()->escape() や (int)・*_intvar()・*_uintvar() を通さずに、SQL の文字列へ埋め込む・DB の呼び出しや where() へ渡す書き方。
  *               値を代入した変数・配列も追う（同じファイルの中で、上から順に）
  *   js-escape   <script> の中へ埋め込む値に addslashes() や db()->escape() を使う書き方（js_literal() を使う）
@@ -20,6 +20,12 @@
  *               変数を経由する形（$x = getv('x'); trim($x);）は追わない。走査は manager/・assets/（assets/plugins 配下の各プラグインの tinymce で始まるディレクトリを除く）・install/。
  *               既知の取りこぼし: 括弧で包む（trim((getv('x')))）・@ を付ける（trim(@getv('x'))）・連結する（hsc(getv('x') . 'a')）形。
  *               メソッドは evo()->hsc() / ->htmlspecialchars() だけ対象にする。(string) の直後の生の値も検出する
+ *
+ *   superglobal $_GET・$_POST・$_REQUEST・$_COOKIE の直接の使用（getv() / postv() / anyv() / cookiev() と型つきのヘルパーを使う。assets/docs/request-input.md）。
+ *               $_SESSION・$_SERVER は対象にしない。除外する場所は $superglobalExcluded に理由つきで持つ。
+ *               走査は manager/・assets/（assets/plugins 配下の各プラグインの tinymce で始まるディレクトリを除く）・install/ と index.php。
+ *               コメントと単一引用符の文字列の中は見ない。二重引用符の中の展開（"$_GET[x]"）は検出する。
+ *               既知の取りこぼし: $GLOBALS['_GET']・${'_GET'}。ヘルパーを読み込む前の行は、行末の ignore で抑止する
  *
  * 実行: php .github/scripts/security-lint.php [--root=<ルート>]
  * 違反がなければ "0 violations" と出して終了コード 0、あれば 1 で終わる。走査したファイル数を最後の行の前に出す。
@@ -43,12 +49,18 @@ $csrfExcludedActions = [
     112 => 'モジュールの実行。更新するかどうかがモジュールの実装次第で、モジュール内のリンクがすべて影響を受ける',
 ];
 
-function main($root, $csrfExcludedActions)
+// リクエスト値のスーパーグローバルを直接使ってよいファイル（パスの前方一致 => 理由）。
+// ヘルパーを読み込む前の行（index.php・conditional_get.inc.php）と、参照で書き換える無害化の行は、行末の ignore で抑止する
+$superglobalExcluded = [
+    'manager/includes/helpers.php' => 'ヘルパーの本体',
+];
+
+function main($root, $csrfExcludedActions, $superglobalExcluded)
 {
     $violations = [];
-    $scanned = ['sql-embed' => 0, 'js-escape' => 0, 'raw-input' => 0];
+    $scanned = ['sql-embed' => 0, 'js-escape' => 0, 'raw-input' => 0, 'superglobal' => 0];
 
-    foreach (phpFiles($root . '/manager/processors') as $file) {
+    foreach (array_merge(phpFiles($root . '/manager/processors'), phpFiles($root . '/manager/includes')) as $file) {
         $scanned['sql-embed']++;
         foreach (lintSqlEmbed($file) as $v) {
             $violations[] = $v;
@@ -69,6 +81,22 @@ function main($root, $csrfExcludedActions)
             foreach (lintRawInput($file) as $v) {
                 $violations[] = $v;
             }
+        }
+    }
+    $superglobalFiles = array_merge(
+        phpFiles($root . '/manager', array_keys($superglobalExcluded)),
+        phpFiles($root . '/assets', array_keys($superglobalExcluded)),
+        phpFiles($root . '/install', array_keys($superglobalExcluded)),
+        [$root . '/index.php']
+    );
+    foreach ($superglobalFiles as $file) {
+        $rel = relPath($file);
+        if (isset($superglobalExcluded[$rel]) || preg_match('@^assets/plugins/[^/]+/tinymce[^/]*/@', $rel)) {
+            continue;
+        }
+        $scanned['superglobal']++;
+        foreach (lintSuperglobal($file) as $v) {
+            $violations[] = $v;
         }
     }
     foreach (lintCsrfActions($root, $csrfExcludedActions) as $v) {
@@ -913,6 +941,20 @@ function lintCsrfGet($root)
     return $out;
 }
 
+function lintSuperglobal($file)
+{
+    $out = [];
+    foreach (tokens($file) as $t) {
+        if ($t[0] === T_VARIABLE && in_array($t[1], REQUEST_VARS, true)) {
+            $out[] = violation($file, $t[2], 'superglobal', sprintf(
+                '%s を直接使っている（getv() / postv() / anyv() / cookiev() か型つきのヘルパーを使う）',
+                $t[1]
+            ));
+        }
+    }
+    return $out;
+}
+
 function lintCsrfActions($root, $excluded)
 {
     $indexFile = $root . '/manager/index.php';
@@ -980,4 +1022,4 @@ function csrfProtectedActionList($file)
     return $keys;
 }
 
-main($root, $csrfExcludedActions);
+main($root, $csrfExcludedActions, $superglobalExcluded);

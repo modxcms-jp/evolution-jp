@@ -846,10 +846,16 @@ trait DocumentParserSubParserTrait
         $modx->sendForward($dist, 'HTTP/1.0 503 Service Unavailable');
     }
 
-    // エラーページ（http_status_code が '404' の転送）の応答の中で再びエラーページが要るときは、転送を繰り返さず最小の 404 を返して終える
+    // 存在しない URL への応答として、エラーページ（http_status_code が '404' の転送）を出力している最中か
+    protected function isNotFoundResponse()
+    {
+        return evo()->forwardedResponse && (string) evo()->http_status_code === '404';
+    }
+
+    // エラーページの応答の中で再びエラーページが要るときは、転送を繰り返さず最小の 404 を返して終える
     private function exitIfErrorPageFailed()
     {
-        if (!evo()->forwardedResponse || (string) evo()->http_status_code !== '404') {
+        if (!$this->isNotFoundResponse()) {
             return;
         }
         header(serverv('SERVER_PROTOCOL', 'HTTP/1.1') . ' 404 Not Found', true, 404);
@@ -886,7 +892,7 @@ trait DocumentParserSubParserTrait
         // ログインフォーム（WebLogin）の戻り先は unauthorizedDocumentId から読む。
         // $_REQUEST['refurl'] は本体では読まない。$_REQUEST を直接読むプラグインやスニペットのために残す
         $modx->unauthorizedDocumentId = (int) $modx->documentIdentifier;
-        $_REQUEST['refurl'] = $modx->documentIdentifier;
+        $_REQUEST['refurl'] = $modx->documentIdentifier; // security-lint: ignore 互換のための書き込み（$_REQUEST を直接読む外部のコード向け）
         evo()->invokeEvent('OnPageUnauthorized');
 
         if (evo()->config('unauthorized_page')) {

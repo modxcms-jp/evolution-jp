@@ -5,13 +5,21 @@ on:
     tags:
       - 'release-*'
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    # 下書きのリリースを作る（softprops/action-gh-release）
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       # 作業ツリーの HEAD ではなく、push されたタグを指定して固める（checkout はタグの参照を作る）。
       # 作り方（圧縮の強さ・フォルダーの項目を外す）は build-release-zip.sh だけに書く（#1675）
@@ -72,7 +80,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           files: evo-${{ github.ref_name }}.zip
           generate_release_notes: false
