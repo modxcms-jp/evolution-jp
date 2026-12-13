@@ -1,0 +1,481 @@
+{
+  "description": "修飾子: 入れ子でない修飾子の出力と、修飾子の引数・修飾子のスニペットの中の入れ子",
+  "source": "#2180（PR #2210）",
+  "chunks": {
+    "tagreg_n_chunk": "chunk"
+  },
+  "snippets": {
+    "tagreg_n_nest": "$modx->parseText('[*longtitle:ucase*]');\nreturn $value;",
+    "tagreg_n_nestcond": "$modx->parseText('[*longtitle:is=`x`:then=`a`:else=`b`*]');\nreturn $value;",
+    "tagreg_n_writevalue": "$modx->parseText('[*longtitle:ucase*]');\n$modx->filter->vars['value'] = 'written';\nreturn '';",
+    "tagreg_n_setvar": "$modx->filter->setModifiersVariable('tagreg_n_var', 'VAR');\nreturn $value;",
+    "tagreg_n_suffix": "return $value . '!';",
+    "tagreg_n_echo": "return isset($v) ? $v : '';",
+    "tagreg_n_phset": "$modx->setPlaceholder('tagreg_n_ph', 'ph');\nreturn '';"
+  },
+  "tvs": {
+    "tagreg_n_a": "10",
+    "tagreg_n_b": " 5 "
+  },
+  "settings": {
+    "tagreg_n_set": "set"
+  },
+  "cases": [
+    {
+      "name": "plain-ucase",
+      "title": "入れ子でない修飾子: ucase",
+      "doc": {
+        "content": "[*pagetitle:ucase*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "OUTER"
+      }
+    },
+    {
+      "name": "plain-lcase",
+      "title": "入れ子でない修飾子: lcase",
+      "doc": {
+        "content": "[*pagetitle:lcase*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "outer"
+      }
+    },
+    {
+      "name": "plain-strlen",
+      "title": "入れ子でない修飾子: strlen",
+      "doc": {
+        "content": "[*pagetitle:strlen*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "5"
+      }
+    },
+    {
+      "name": "plain-limit",
+      "title": "入れ子でない修飾子: limit",
+      "doc": {
+        "content": "[*pagetitle:limit(3)*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "Out"
+      }
+    },
+    {
+      "name": "plain-reverse",
+      "title": "入れ子でない修飾子: reverse",
+      "doc": {
+        "content": "[*pagetitle:reverse*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "retuO"
+      }
+    },
+    {
+      "name": "plain-replace",
+      "title": "入れ子でない修飾子: replace",
+      "doc": {
+        "content": "[*pagetitle:replace(`Out,In`)*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "Iner"
+      }
+    },
+    {
+      "name": "plain-ifempty",
+      "title": "入れ子でない修飾子: ifempty",
+      "doc": {
+        "content": "[*description:ifempty=`EMPTY`*]|[*pagetitle:ifempty=`EMPTY`*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "EMPTY|Outer"
+      }
+    },
+    {
+      "name": "plain-is-then-else",
+      "title": "入れ子でない修飾子: is-then-else",
+      "doc": {
+        "content": "[*pagetitle:is=`Outer`:then=`Y`:else=`N`*]|[*pagetitle:is=`x`:then=`Y`:else=`N`*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "Y|N"
+      }
+    },
+    {
+      "name": "plain-gt-and-lt",
+      "title": "入れ子でない修飾子: gt-and-lt",
+      "doc": {
+        "content": "[*tagreg_n_a:gt=`5`:and:lt=`20`:then=`in`:else=`out`*]|[*tagreg_n_a:gt=`5`:and:lt=`8`:then=`in`:else=`out`*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "in|out"
+      }
+    },
+    {
+      "name": "plain-is-or",
+      "title": "入れ子でない修飾子: is-or",
+      "doc": {
+        "content": "[*tagreg_n_a:is=`1`:or:is=`10`:then=`Y`:else=`N`*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "Y"
+      }
+    },
+    {
+      "name": "plain-is-show",
+      "title": "入れ子でない修飾子: is-show",
+      "doc": {
+        "content": "[*pagetitle:is=`Outer`:show*]|[*pagetitle:is=`x`:show*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "Outer|"
+      }
+    },
+    {
+      "name": "plain-select",
+      "title": "入れ子でない修飾子: select",
+      "doc": {
+        "content": "[*tagreg_n_a:select(`1=one&10=ten`)*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "ten"
+      }
+    },
+    {
+      "name": "plain-math",
+      "title": "入れ子でない修飾子: math",
+      "doc": {
+        "content": "[*tagreg_n_a:math(`?*2+1`)*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "21"
+      }
+    },
+    {
+      "name": "plain-trim",
+      "title": "入れ子でない修飾子: trim",
+      "doc": {
+        "content": "<[*tagreg_n_b:trim*]>",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<5>"
+      }
+    },
+    {
+      "name": "plain-chain",
+      "title": "入れ子でない修飾子: chain",
+      "doc": {
+        "content": "[*pagetitle:lcase:ucfirst:limit(2)*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "Ou"
+      }
+    },
+    {
+      "name": "plain-setting",
+      "title": "入れ子でない修飾子: setting",
+      "doc": {
+        "content": "[(tagreg_n_set:ucase)]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "SET"
+      }
+    },
+    {
+      "name": "plain-placeholder",
+      "title": "入れ子でない修飾子: placeholder",
+      "doc": {
+        "content": "[[tagreg_n_phset]][+tagreg_n_ph:ucase+]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "PH"
+      }
+    },
+    {
+      "name": "plain-snippet",
+      "title": "入れ子でない修飾子: snippet",
+      "doc": {
+        "content": "[[tagreg_n_echo:ucase? &v=`snip`]]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "SNIP"
+      }
+    },
+    {
+      "name": "plain-chunk",
+      "title": "入れ子でない修飾子: chunk",
+      "doc": {
+        "content": "{{tagreg_n_chunk:ucase}}",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "CHUNK"
+      }
+    },
+    {
+      "name": "plain-snippet-as-modifier",
+      "title": "入れ子でない修飾子: snippet-as-modifier",
+      "doc": {
+        "content": "[*pagetitle:tagreg_n_suffix*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "Outer!"
+      }
+    },
+    {
+      "name": "nested-arg-show",
+      "title": "条件の引数に修飾子つきのタグ、そのあと :show",
+      "doc": {
+        "content": "[*tagreg_n_a:gt=`[*tagreg_n_b:trim*]`:show*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "10"
+      }
+    },
+    {
+      "name": "nested-then-show",
+      "title": ":then の引数に修飾子つきのタグ、そのあと :show",
+      "doc": {
+        "content": "[*tagreg_n_a:is=`10`:then=`[*longtitle:ucase*]`:show*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "10"
+      }
+    },
+    {
+      "name": "nested-then",
+      "title": ":then の引数に修飾子つきのタグ",
+      "doc": {
+        "content": "[*tagreg_n_a:is=`10`:then=`[*longtitle:ucase*]`:else=`N`*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "INNER"
+      }
+    },
+    {
+      "name": "nested-then-with-dummy",
+      "title": "ページで最初の修飾子つきタグに入れ子があり、引数に [+dummy:…+] がある",
+      "source": "#2180（PR #2210 の自己レビューで見つけた退行の形）",
+      "doc": {
+        "content": "[*tagreg_n_a:is=`10`:then=`[*longtitle:ucase*]<[+dummy:ifempty(D)+]>`*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "INNER<D>"
+      }
+    },
+    {
+      "name": "snippet-nest-show",
+      "title": "修飾子のスニペットの中で修飾子つきのタグを解析、そのあと :show",
+      "doc": {
+        "content": "[*pagetitle:tagreg_n_nest:isnotempty:show*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "Outer"
+      }
+    },
+    {
+      "name": "snippet-nestcond-then",
+      "title": "修飾子のスニペットの中に条件の修飾子、そのあと条件",
+      "doc": {
+        "content": "[*pagetitle:tagreg_n_nestcond:isnotempty:then=`Y`:else=`N`*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "Y"
+      }
+    },
+    {
+      "name": "cond-snippet-nest-then",
+      "title": "条件のあとに修飾子のスニペット（中に条件なし）",
+      "doc": {
+        "content": "[*pagetitle:is=`Outer`:tagreg_n_nest:then=`Y`:else=`N`*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "Y"
+      }
+    },
+    {
+      "name": "cond-snippet-nestcond-then",
+      "title": "条件のあとに修飾子のスニペット（中に条件あり）",
+      "doc": {
+        "content": "[*pagetitle:is=`Outer`:tagreg_n_nestcond:then=`Y`:else=`N`*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "Y"
+      }
+    },
+    {
+      "name": "snippet-writes-value-after-nest",
+      "title": "入れ子のあとで、外側のスニペットが vars[value] に書く",
+      "doc": {
+        "content": "[*pagetitle:tagreg_n_writevalue*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "written"
+      }
+    },
+    {
+      "name": "modifiers-variable",
+      "title": "前のタグの修飾子のスニペットが setModifiersVariable() で入れた値を、次のタグの引数で読む",
+      "doc": {
+        "content": "[*pagetitle:tagreg_n_setvar*]|[*longtitle:isnotempty:then=`<[+tagreg_n_var+]>`*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "Outer|<VAR>"
+      }
+    },
+    {
+      "name": "modifiers-variable-with-nest",
+      "title": "setModifiersVariable() で入れた値を、入れ子のタグを含む引数で読む",
+      "doc": {
+        "content": "[*pagetitle:tagreg_n_setvar*]|[*longtitle:isnotempty:then=`[*longtitle:ucase*]<[+tagreg_n_var+]>`*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "Outer|INNER<VAR>"
+      }
+    },
+    {
+      "name": "nested-arg-backticks",
+      "title": "入れ子のタグの引数にバッククォート（区切りが崩れる。#2211 で直す予定）",
+      "source": "#2211",
+      "doc": {
+        "content": "[*tagreg_n_a:isnotempty:then=`[*tagreg_n_b:trim:gt=`9`:show*]`:else=`E`*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "[*tagreg_n_b:trim:gt="
+      }
+    },
+    {
+      "name": "this-without-condition",
+      "title": "条件の修飾子なしの :this（500。#2212 で直す予定）",
+      "source": "#2212",
+      "doc": {
+        "content": "[*pagetitle:this*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 500,
+        "log": [
+          {
+            "level": "critical",
+            "exception": "ParseError"
+          }
+        ]
+      }
+    },
+    {
+      "name": "show-without-condition",
+      "title": "条件の修飾子なしの :show（500。#2212 で直す予定）",
+      "source": "#2212",
+      "doc": {
+        "content": "[*pagetitle:show*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 500,
+        "log": [
+          {
+            "level": "critical",
+            "exception": "ParseError"
+          }
+        ]
+      }
+    }
+  ]
+}
