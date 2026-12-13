@@ -85,6 +85,7 @@ function securityBase(): array
         'manager/processors/a.php' => "<?php\n\$id = get_intvar('id');\ndb()->select('*', 't', where('id', '=', \$id));\n",
         'assets/b.php' => "<?php\necho 1;\n",
         'install/c.php' => "<?php\necho 1;\n",
+        'index.php' => "<?php\necho 1;\n",
     ];
 }
 
@@ -215,20 +216,20 @@ $body = ['assets/snippets/foo/snippet.php' => "<?php\nreturn 2;\n"];
 $tag = 'release-1.3.0J';
 
 $cases = [
-    // security-lint: 5 種の規則。陽性は仕込んだ違反 1 つ、陰性は直した書き方
-    ['security  違反なし', 'security-lint', securityWith([]), 0, ['/^scanned files: sql-embed 1, js-escape 3, raw-input 5$/m', '/^0 violations$/m']],
+    // security-lint: 6 種の規則。陽性は仕込んだ違反 1 つ、陰性は直した書き方
+    ['security  違反なし', 'security-lint', securityWith([]), 0, ['/^scanned files: sql-embed 2, js-escape 3, raw-input 5, superglobal 6$/m', '/^0 violations$/m']],
     ['security  sql-embed', 'security-lint', securityWith([
         'manager/processors/a.php' => "<?php\ndb()->query('SELECT * FROM t WHERE id=' . getv('id'));\n",
     ]), 1, ['/^manager\/processors\/a\.php:2 \[sql-embed\]/m', '/^1 violations$/m']],
     ['security  sql-embed を escape で直す', 'security-lint', securityWith([
         'manager/processors/a.php' => "<?php\ndb()->query('SELECT * FROM t WHERE id=' . db()->escape(getv('id')));\n",
-    ]), 0, ['/^scanned files: sql-embed 1, js-escape 3, raw-input 5$/m', '/^0 violations$/m']],
+    ]), 0, ['/^scanned files: sql-embed 2, js-escape 3, raw-input 5, superglobal 6$/m', '/^0 violations$/m']],
     ['security  js-escape', 'security-lint', securityWith([
         'manager/d.php' => "<?php\necho '<script>var a = \"' . addslashes(\$x) . '\";</script>';\n",
     ]), 1, ['/^manager\/d\.php:2 \[js-escape\]/m', '/^1 violations$/m']],
     ['security  js-escape を js_literal で直す', 'security-lint', securityWith([
         'manager/d.php' => "<?php\necho '<script>var a = ' . js_literal(\$x) . ';</script>';\n",
-    ]), 0, ['/^scanned files: sql-embed 1, js-escape 4, raw-input 6$/m', '/^0 violations$/m']],
+    ]), 0, ['/^scanned files: sql-embed 2, js-escape 4, raw-input 6, superglobal 7$/m', '/^0 violations$/m']],
     ['security  csrf-action', 'security-lint', securityWith([
         'manager/index.php' => "<?php\nswitch (\$a) {\n    case 27:\n        \$prc_path = 'a.php';\n        break;\n    case 28:\n        \$prc_path = 'b.php';\n        break;\n}\n",
     ]), 1, ['/^manager\/index\.php:6 \[csrf-action\]/m', '/^1 violations$/m']],
@@ -240,7 +241,17 @@ $cases = [
     ]), 1, ['/^assets\/b\.php:2 \[raw-input\]/m', '/^1 violations$/m']],
     ['security  raw-input を型つきで直す', 'security-lint', securityWith([
         'assets/b.php' => "<?php\n\$x = trim(get_strvar('x'));\n",
-    ]), 0, ['/^scanned files: sql-embed 1, js-escape 3, raw-input 5$/m', '/^0 violations$/m']],
+    ]), 0, ['/^scanned files: sql-embed 2, js-escape 3, raw-input 5, superglobal 6$/m', '/^0 violations$/m']],
+    ['security  superglobal', 'security-lint', securityWith([
+        'assets/b.php' => "<?php\n\$x = \$_GET['x'];\n",
+    ]), 1, ['/^assets\/b\.php:2 \[superglobal\]/m', '/^1 violations$/m']],
+    ['security  superglobal を行末の ignore で抑止', 'security-lint', securityWith([
+        'index.php' => "<?php\n\$x = \$_GET['x']; // security-lint: ignore ヘルパーを読み込む前\n",
+    ]), 0, ['/^0 violations$/m']],
+    ['security  superglobal の除外（helpers.php）', 'security-lint', securityWith([
+        'manager/includes/helpers.php' => "<?php\nfunction getv(\$k) { return \$_GET[\$k]; }\n",
+    ]), 0, ['/^scanned files: sql-embed 3, js-escape 4, raw-input 6, superglobal 6$/m', '/^0 violations$/m']],
+    ['security  index.php が無い', 'security-lint', securityWith(['index.php' => null]), 2, ['/走査するファイルがありません: .*index\.php/']],
     ['security  processors のディレクトリが無い', 'security-lint', securityWith(['manager/processors/a.php' => null]), 2, ['/走査するディレクトリがありません: .*manager\/processors/']],
 
     // asset-version-lint
@@ -275,6 +286,10 @@ $cases = [
     ['lang  キーがそろっている', 'lang-key-lint', langTree(installLang(['a', 'b']), installLang(['a', 'b']), managerLang(['a']), managerLang(['a'])), 0, ['/^scanned: 4 files, 6 keys$/m', '/^0 violations$/m']],
     ['lang  英語に無いキー', 'lang-key-lint', langTree(installLang(['a', 'b']), installLang(['a']), managerLang(['a']), managerLang(['a'])), 1, ['/^install\/langs\/english\.inc\.php  key-missing  b$/m', '/^1 violations$/m']],
     ['lang  日本語に無いキー（manager 側）', 'lang-key-lint', langTree(installLang(['a']), installLang(['a']), managerLang(['a']), managerLang(['a', 'b'])), 1, ['/^manager\/includes\/lang\/japanese-utf8\.inc\.php  key-missing  b$/m', '/^1 violations$/m']],
+    ['lang  値に style=', 'lang-key-lint', langTree(installLang(['a']), installLang(['a']), "<?php\nreturn [\n    'a' => '<span style=\"color:red\">v</span>',\n];\n", managerLang(['a'])), 1, ['/^manager\/includes\/lang\/japanese-utf8\.inc\.php  style-attr  a$/m', '/^1 violations$/m']],
+    ['lang  同じキーを 2 回（install）', 'lang-key-lint', langTree(installLang(['a', 'a']), installLang(['a']), managerLang(['a']), managerLang(['a'])), 1, ['/^install\/langs\/japanese-utf8\.inc\.php  key-duplicate  a \(2 回\)$/m', '/^1 violations$/m']],
+    ['lang  同じキーを 2 回（manager）', 'lang-key-lint', langTree(installLang(['a']), installLang(['a']), managerLang(['a']), managerLang(['a', 'a'])), 1, ['/^manager\/includes\/lang\/english\.inc\.php  key-duplicate  a \(2 回\)$/m', '/^1 violations$/m']],
+    ['lang  文字列でないキー', 'lang-key-lint', langTree(installLang(['a']), installLang(['a']), "<?php\n\$k = 'a';\nreturn [\n    \$k => 'v',\n];\n", managerLang(['a'])), 2, ['/キーを数えきれません.*japanese-utf8\.inc\.php/']],
     ['lang  言語ファイルが空', 'lang-key-lint', langTree(installLang([]), installLang(['a']), managerLang(['a']), managerLang(['a'])), 2, ['/言語ファイルからキーを読めません: .*install\/langs\/japanese-utf8\.inc\.php/']],
 
     // release-archive-check.sh（zip は一覧の項目を入れた形で作る）

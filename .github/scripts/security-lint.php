@@ -83,6 +83,10 @@ function main($root, $csrfExcludedActions, $superglobalExcluded)
             }
         }
     }
+    if (!is_file($root . '/index.php')) {
+        fwrite(STDERR, "走査するファイルがありません: {$root}/index.php\n");
+        exit(2);
+    }
     $superglobalFiles = array_merge(
         phpFiles($root . '/manager', array_keys($superglobalExcluded)),
         phpFiles($root . '/assets', array_keys($superglobalExcluded)),
