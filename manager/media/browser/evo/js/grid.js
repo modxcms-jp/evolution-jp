@@ -270,7 +270,7 @@ export function createGrid(ctx) {
             : item.querySelector('[data-role="name"]');
     }
 
-    // 矢印で項目を移れるか。リスト表示は上下だけ、アイコン表示は上下左右。
+    // 矢印を一覧で受けるか。リスト表示の左右は受けるが何もしない(止めないと Firefox がフォーカスを外し、以降のキー操作が効かなくなる)。
     // フォーカスが一覧そのものか、項目の中にあるときだけ(見出しの行・ツリー・ツールバー・選択の帯では受けない)
     function canMoveFocus(target, key) {
         if (ARROW_KEYS.indexOf(key) === -1 || !gridEl.querySelector('.evo-fb-item')) {
@@ -279,23 +279,20 @@ export function createGrid(ctx) {
         if (target === ctx.dropzoneEl) {
             return true;
         }
-        if (!itemOf(target)) {
-            return false;
-        }
-        return state.view === 'grid' || key === 'ArrowUp' || key === 'ArrowDown';
+        return !!itemOf(target);
     }
 
     // 移り先の項目の番号。端では動かない(折り返さない)
     function nextIndex(items, index, key) {
         var last = items.length - 1;
+        if (state.view === 'list') {
+            return key === 'ArrowUp' ? Math.max(index - 1, 0) : Math.min(index + 1, last);
+        }
         if (key === 'ArrowLeft') {
             return Math.max(index - 1, 0);
         }
         if (key === 'ArrowRight') {
             return Math.min(index + 1, last);
-        }
-        if (state.view === 'list') {
-            return key === 'ArrowUp' ? Math.max(index - 1, 0) : Math.min(index + 1, last);
         }
         // アイコン表示の列の数は、先頭の項目と同じ高さに並んでいる項目の数
         var cols = items.filter(function (el) { return el.offsetTop === items[0].offsetTop; }).length;
@@ -332,6 +329,10 @@ export function createGrid(ctx) {
     // 一覧そのものにフォーカスがあるときは、選んでいる最初の項目へ、選んでいなければ先頭の項目へ
     function moveFocus(target, key, mode) {
         // 名前の変更の待ちが残っていると、移った後に前の項目で名前の変更が始まってフォーカスを取られる
+        // リスト表示の左右は、フォーカスも選択も動かさない
+        if (state.view === 'list' && (key === 'ArrowLeft' || key === 'ArrowRight') && target !== ctx.dropzoneEl) {
+            return;
+        }
         cancelPendingRename();
         var items = listItems();
         var dest;
