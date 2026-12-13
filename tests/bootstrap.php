@@ -16,8 +16,24 @@ require_once $includes . 'htaccess.class.inc.php';
 require_once __DIR__ . '/ExitGuard.php';
 
 register_shutdown_function(static function () {
-    if (!\Evo\Tests\ExitGuard::$finished) {
-        fwrite(STDERR, "\nテストが最後まで終わる前に PHP が終了しました。テスト対象が exit() していないか確かめてください（assets/docs/testing.md）\n");
-        exit(1);
+    // @runInSeparateProcess の子のプロセスは、親が結果を受け取る。ここでは何もしない
+    if (function_exists('__phpunit_run_isolated_test')) {
+        return;
     }
+    // --list-tests などはテストを走らせずに終わる
+    foreach ($_SERVER['argv'] ?? [] as $arg) {
+        if (strpos((string) $arg, '--list-') === 0) {
+            return;
+        }
+    }
+    if (\Evo\Tests\ExitGuard::$finished) {
+        return;
+    }
+    // 構文エラーなどの fatal は PHP 自身が文を出す
+    $error = error_get_last();
+    if ($error && in_array($error['type'], [E_ERROR, E_PARSE, E_COMPILE_ERROR, E_CORE_ERROR], true)) {
+        return;
+    }
+    fwrite(STDERR, "\nテストが最後まで終わる前に PHP が終了しました。テスト対象が exit() していないか確かめてください（assets/docs/testing.md）\n");
+    exit(1);
 });

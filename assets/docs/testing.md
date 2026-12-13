@@ -13,7 +13,7 @@ docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/w -w /w php:7.4-cli vendor/bin
 
 `php:7.4-cli` を `php:8.5-cli` などに替えれば、ほかの版でも動かせる。
 
-- PHPUnit は 9.6 系。9.6 は Life Support（セキュリティ修正のみ）で、PHP 7.3 以上が対象。`composer.json` の `config.platform.php` を 7.4.33 にして lock を作る。上げる先は 12（PHP 8.3 以上）で、そのとき `@dataProvider` を `#[DataProvider]` の属性に替える。PHP 8.3 への引き上げ（#2115）の後に行う
+- PHPUnit は 9.6 系。9.6 は Life Support（新しい PHP に合わせる変更だけ。バグ修正は 2024-02 で終了）で、PHP 7.3 以上が対象。`composer.json` の `config.platform.php` を 7.4.33 にして lock を作る。上げる先は 12（PHP 8.3 以上）で、そのとき `@dataProvider` を `#[DataProvider]` の属性に替える。PHP 8.3 への引き上げ（#2115）の後に行う
 - テストのコードも PHP 7.4 で動く書き方にする（`match`・名前付き引数・属性など PHP 8 の構文は使わない）。data provider は `public static function`
 - CI は `.github/workflows/phpunit.yml`。すべての PR と main への push で、下限（7.4）と上限（8.5）の 2 本を回す
 - PHP の警告・非推奨・notice は例外になり、テストが失敗する（`phpunit.xml.dist` の `convert*ToExceptions`）
