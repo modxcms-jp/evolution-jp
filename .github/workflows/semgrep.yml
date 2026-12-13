@@ -10,26 +10,30 @@ on:
 
 permissions:
   contents: read
-  security-events: write
 
 jobs:
   semgrep:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # SARIF のアップロード（code scanning）だけに書き込みを許す
+    permissions:
+      contents: read
+      security-events: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
 
+      # イメージはタグ（版）とダイジェストの両方で固定する。版を上げるときはダイジェストも引き直す
       - name: Scan PHP with Semgrep
         run: |
-          docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep:1.179.0 \
+          docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep:1.179.0@sha256:93963d9295a366f59e4850127b1550400ee7b388f04fe144e4a1f6325d96e01b \
             semgrep scan --config p/php --metrics=off --sarif \
             --output semgrep.sarif .
 
       # pull_request の読み取り専用トークンも GitHub の SARIF アップロードに対応する。
       - name: Upload SARIF
-        uses: github/codeql-action/upload-sarif@v4
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           sarif_file: semgrep.sarif
           category: semgrep-php
