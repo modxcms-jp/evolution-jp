@@ -105,6 +105,7 @@
 - **文書の項目を読む修飾子**: `pagetitle` などの項目名の修飾子と `title`・`shorttitle` は、`ex_modifiers.php` の `getDocumentObject()` で文書を読みます。文書が見つからないとき（存在しない id、alias として見つからない文字列（`id()` の後に続く値や、`id([+none+])` のように括弧の中に残ったプレースホルダーなど）、公開されていない・権限で見えない文書）は、空を返します。
 - **サイトで足す修飾子**: 組み込みに無い名前の修飾子は、`ex_modifiers.php` が DB のスニペット（名前が `phx:<名前>` か `<名前>`。`getSnippetFromDB()`）、`assets/modifiers/` のファイル（`mdf_<名前>.inc.php`、`<名前>.php` の順。`getSnippetFromFile()`）の順に探して、スニペットとして動かします。ファイルの置き場所は `assets/modifiers/` だけで、PHx の `assets/plugins/phx/modifiers/` は読みません。
   - DB のスニペットは、普通に呼んだとき（`[[mySnippet]]`）と同じく、「プロパティ」タブの設定値と manifest.json の既定値を、変数と `event()->params` で受け取ります。修飾子の変数（`$value`・`$output`・`$key`・`$name`・`$opt`・`$options`・`$cmd`・`$code`・`$params`・`$modx`）と同じ名前の設定値は、変数には入りません（`event()->params` では読めます）。ファイルの修飾子と `addFilter()` で足したものには、設定値がありません。
+- **入れ子の修飾子**: 修飾子のついたタグの中で、別の修飾子のついたタグが解析されることがあります（``[*a:gt=`[*b:trim*]`:show*]`` のような引数の中のタグ、修飾子として呼んだスニペットが `$modx->parseDocumentSource()` などで解析したタグ）。`phxFilter()` は、入れ子で呼ばれたときに、外側の修飾子が使っている途中の値（`:show`・`:this` が返す元の値 `srcValue`、条件の積み重ね `condition`、スニペットへ渡す参照 `vars`）を控え、終わったら戻します。`:show`・`:this`・`:then`・`:else` は、自分のタグの値と条件で動きます。`vars` は参照のまま戻るので、外側のスニペットは内側のタグを解析したあとも `$modx->filter->vars['value']` で値を書き換えられます。`setModifiersVariable()` で入れた値（引数の `[+key+]` の置き換え）は、いちばん外側のタグの引数を読み終えたときにだけ消します（入れ子の呼び出しでは消さず、引数の `[+dummy:…+]`・`[+phx:…+]` のための空の値だけを足します）。
 
 ## @DIRECTORY の場所の判定
 

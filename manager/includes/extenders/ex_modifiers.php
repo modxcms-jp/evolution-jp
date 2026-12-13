@@ -59,6 +59,12 @@ class MODIFIERS
         // id( と id の省略形（:362）で始まる列は値を使わずに文書の項目を読むので、配列のまま当て、値も先に解析しない。
         // 括弧の中が空と評価されたときは、id 修飾子（getValueFromPreset()）が配列なら空を返す
         $this->filterTrail[] = mb_strimwidth("{$key}:{$modifiers}", 0, 100, '…');
+        // 入れ子の呼び出し（引数の中のタグ、修飾子として呼んだスニペットが解析したタグ）は、
+        // 外側の修飾子が使っている途中の値（:show の元の値、条件の積み重ね、スニペットへ渡す参照）を上書きする。
+        // 控えておき、終わったら外側の値に戻す。vars の中身は参照のまま戻るので、外側のスニペットは続けて値を書き換えられる
+        $outerState = count($this->filterTrail) > 1
+            ? [$this->srcValue, $this->condition, $this->vars]
+            : null;
         try {
             if (!$this->startsWithIdModifier($modifiers)) {
                 if (is_array($value)) {
@@ -72,7 +78,14 @@ class MODIFIERS
             $modifiers = str_replace(["\r\n", "\r"], "\n", $modifiers);
             $modifiers = $this->splitEachModifiers($modifiers);
 
-            $this->placeholders = ['phx' => '', 'dummy' => ''];
+            // 引数の [+key+] の値（setModifiersVariable()）は、いちばん外側のタグの引数を読み終えるまで残す。
+            // 入れ子の呼び出しで消すと、外側の残りの引数が読めない。
+            // 入れ子では phx・dummy だけを足す（空のままだと parseText() が引数の [+dummy:…+] を読まない）
+            if ($outerState === null) {
+                $this->placeholders = ['phx' => '', 'dummy' => ''];
+            } else {
+                $this->placeholders += ['phx' => '', 'dummy' => ''];
+            }
             $this->condition = [];
             $this->vars = [];
             $this->vars['name'] = &$key;
@@ -80,6 +93,9 @@ class MODIFIERS
             $this->vars = [];
             return $value;
         } finally {
+            if ($outerState !== null) {
+                [$this->srcValue, $this->condition, $this->vars] = $outerState;
+            }
             array_pop($this->filterTrail);
         }
     }
