@@ -511,7 +511,7 @@ class MODIFIERS
 
     /**
      * 積んだ条件（結果と '||'・'&&'）を、and を or より先に結びつけてたたむ。
-     * 結果の間に演算子が無ければ and。結果の左右のどちらかが無い演算子（先頭・末尾）は無視し、演算子が続くときは最初のものだけを使う
+     * 結果の間に演算子が無ければ and。結果の左右のどちらかが無い演算子（先頭・末尾）は無視し、演算子が続くときは最初のものだけを使う。結果が 1 つも無ければ、条件が無いものとして真
      */
     private function foldCondition(array $items)
     {
@@ -535,7 +535,7 @@ class MODIFIERS
             }
             $pending = null;
         }
-        return $or || (bool)$and;
+        return $and === null || $or || $and;
     }
 
     /**
