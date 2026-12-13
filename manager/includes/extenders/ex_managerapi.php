@@ -264,12 +264,13 @@ class ManagerAPI
      */
     public function saveFormValues($id = 0, array $override = [])
     {
-        if (!$_POST) {
+        $posted = postv();
+        if (!$posted) {
             return false;
         }
         $actionId = $id ?: $this->action;
         // パスワードは差し戻さない（セッションに平文を残さない）
-        $values = array_diff_key(array_merge($_POST, $override), array_flip(EvoPasswordPolicy::FORM_FIELDS));
+        $values = array_diff_key(array_merge($posted, $override), array_flip(EvoPasswordPolicy::FORM_FIELDS));
         $_SESSION['mgrFormValues'][$actionId] = $values;
         return true;
     }
@@ -363,7 +364,7 @@ class ManagerAPI
         return array_merge($content, $values);
     }
 
-    // load saved form values into $_POST
+    // saveFormValues() でセッションに残した入力を読み出す
     public function loadFormValues()
     {
         if (!$this->hasFormValues()) {

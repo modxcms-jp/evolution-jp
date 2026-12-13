@@ -9,7 +9,7 @@ if (defined('IN_MANAGER_MODE')) {
     return;
 }
 
-if (($_GET['get'] ?? '') === 'captcha') {
+if (($_GET['get'] ?? '') === 'captcha') { // security-lint: ignore ヘルパーを読み込む前の処理
     include_once MODX_BASE_PATH . 'manager/media/captcha/veriword.php';
     return;
 }
@@ -24,7 +24,7 @@ if (($_GET['get'] ?? '') === 'captcha') {
 if (!function_exists('evo_drop_empty_front_session')) {
     function evo_drop_empty_front_session()
     {
-        if (headers_sent() || session_status() !== PHP_SESSION_ACTIVE || isset($_COOKIE[session_name()])) {
+        if (headers_sent() || session_status() !== PHP_SESSION_ACTIVE || isset($_COOKIE[session_name()])) { // security-lint: ignore ヘルパーを読み込まないキャッシュの経路からも呼ぶ
             return;
         }
         if (array_diff_key($_SESSION, ['evo_sid_hash' => true])) {
@@ -88,7 +88,7 @@ if (!defined('MODX_API_MODE')
     && $code_version !== ''
     && $cache_version === $code_version
     && in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET', 'HEAD'], true)
-    && count($_POST) < 1
+    && count($_POST) < 1 // security-lint: ignore ヘルパーを読み込む前の処理
     && (time() < $cacheRefreshTime || $cacheRefreshTime == 0)) {
     // conditional_get.inc.php が 304 を返さずに戻ったときは、セッションが始まっている
     if (session_status() !== PHP_SESSION_ACTIVE) {
