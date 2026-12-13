@@ -227,15 +227,22 @@ class MODIFIERS
             return substr($modifiers, 0, $this->findClosure($modifiers, ')', 0));
         }
 
-        $chars = str_split($modifiers);
-        $opt = '';
-        foreach ($chars as $c) {
-            if ($c === ':' || $c === ')') {
-                break;
+        return substr($modifiers, 0, $this->bareArgLength($modifiers, ':)'));
+    }
+
+    // 区切りの無い引数の長さ。$stops のどれかの文字の手前まで。タグ（[*…*]・{{…}} など）の中の文字は区切りとして数えない
+    private function bareArgLength($string, $stops)
+    {
+        $len = strlen($string);
+        $i = 0;
+        while ($i < $len) {
+            if (strpos($stops, $string[$i]) !== false) {
+                return $i;
             }
-            $opt .= $c;
+            $tagLength = $this->tagLengthAt(substr($string, $i));
+            $i += $tagLength ?: 1;
         }
-        return $opt;
+        return $len;
     }
 
     public function _getRemainModifiers($mode, $delim, $modifiers)
@@ -254,14 +261,7 @@ class MODIFIERS
             $pos = $this->findClosure($modifiers, ')', 0);
             return $pos === false ? '' : substr($modifiers, $pos + 1);
         }
-        $chars = str_split($modifiers);
-        foreach ($chars as $c) {
-            if ($c === ':') {
-                return $modifiers;
-            }
-            $modifiers = substr($modifiers, 1);
-        }
-        return $modifiers;
+        return substr($modifiers, $this->bareArgLength($modifiers, ':'));
     }
 
     public function _fetchContent($string, $delim)

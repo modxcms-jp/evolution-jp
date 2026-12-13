@@ -22,7 +22,15 @@
     "tagreg_n_t_arg_nodelim_snippet_delims": "<!--tagreg:begin-->[*pagetitle:is=`Outer`:then=[[tagreg_n_bts]]:else=`E`*]<!--tagreg:end-->",
     "tagreg_n_t_arg_nodelim_snippet_colon": "<!--tagreg:begin-->[*pagetitle:is=`Outer`:then=[[tagreg_n_time]]:else=`E`*]<!--tagreg:end-->",
     "tagreg_n_t_remain_mods_chunk_arg_backtick": "<!--tagreg:begin-->[*pagetitle:is=`X`:then=`T`{{tagreg_n_mods3}}*]<!--tagreg:end-->",
-    "tagreg_n_t_remain_arg_placeholder_tag": "<!--tagreg:begin-->[[tagreg_n_phset]][+tagreg_n_ph:is=`X`:then=`T`:else=`[[tagreg_n_jsmods]]`+]<!--tagreg:end-->"
+    "tagreg_n_t_remain_arg_placeholder_tag": "<!--tagreg:begin-->[[tagreg_n_phset]][+tagreg_n_ph:is=`X`:then=`T`:else=`[[tagreg_n_jsmods]]`+]<!--tagreg:end-->",
+    "tagreg_n_t_nodelim_mod_tag_last": "<!--tagreg:begin-->[[tagreg_n_phset]][*pagetitle:is=`X`:then=`T`:else=[*longtitle:ucase*]*]<!--tagreg:end-->",
+    "tagreg_n_t_nodelim_mod_tag_mid": "<!--tagreg:begin-->[[tagreg_n_phset]][*pagetitle:is=`Outer`:then=[*longtitle:ucase*]:tpl=`<[+value+]>`*]<!--tagreg:end-->",
+    "tagreg_n_t_nodelim_snippet_last": "<!--tagreg:begin-->[[tagreg_n_phset]][*pagetitle:is=`X`:then=`T`:else=[[tagreg_n_echo? &v=`A`]]*]<!--tagreg:end-->",
+    "tagreg_n_t_nodelim_snippet_mid": "<!--tagreg:begin-->[[tagreg_n_phset]][*pagetitle:is=`Outer`:then=[[tagreg_n_echo? &v=`A`]]:tpl=`<[+value+]>`*]<!--tagreg:end-->",
+    "tagreg_n_t_nodelim_chunk_last": "<!--tagreg:begin-->[[tagreg_n_phset]][*pagetitle:is=`X`:then=`T`:else={{tagreg_n_chunk}}*]<!--tagreg:end-->",
+    "tagreg_n_t_nodelim_chunk_mid": "<!--tagreg:begin-->[[tagreg_n_phset]][*pagetitle:is=`Outer`:then={{tagreg_n_chunk}}:tpl=`<[+value+]>`*]<!--tagreg:end-->",
+    "tagreg_n_t_nodelim_ph_mod_last": "<!--tagreg:begin-->[[tagreg_n_phset]][*pagetitle:is=`X`:then=`T`:else=[+tagreg_n_ph:ucase+]*]<!--tagreg:end-->",
+    "tagreg_n_t_nodelim_ph_mod_mid": "<!--tagreg:begin-->[[tagreg_n_phset]][*pagetitle:is=`Outer`:then=[+tagreg_n_ph:ucase+]:tpl=`<[+value+]>`*]<!--tagreg:end-->"
   },
   "chunks": {
     "tagreg_n_chunk": "chunk",
@@ -1030,6 +1038,126 @@
       "expect": {
         "status": 200,
         "body": "Iner"
+      }
+    },
+    {
+      "name": "arg-nodelim-tag-mod-tag-last",
+      "title": "区切りの無い最後の引数に修飾子つきの [*…*]（#2228）",
+      "source": "#2228",
+      "doc": {
+        "content": "",
+        "pagetitle": "Outer",
+        "longtitle": "Inner",
+        "template": "tagreg_n_t_nodelim_mod_tag_last"
+      },
+      "expect": {
+        "status": 200,
+        "body": "INNER"
+      }
+    },
+    {
+      "name": "arg-nodelim-tag-mod-tag-mid",
+      "title": "区切りの無い途中の引数（後ろに :tpl）に修飾子つきの [*…*]（#2228）",
+      "source": "#2228",
+      "doc": {
+        "content": "",
+        "pagetitle": "Outer",
+        "longtitle": "Inner",
+        "template": "tagreg_n_t_nodelim_mod_tag_mid"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<INNER>"
+      }
+    },
+    {
+      "name": "arg-nodelim-tag-snippet-last",
+      "title": "区切りの無い最後の引数にスニペット（#2228）",
+      "source": "#2228",
+      "doc": {
+        "content": "",
+        "pagetitle": "Outer",
+        "longtitle": "Inner",
+        "template": "tagreg_n_t_nodelim_snippet_last"
+      },
+      "expect": {
+        "status": 200,
+        "body": "A"
+      }
+    },
+    {
+      "name": "arg-nodelim-tag-snippet-mid",
+      "title": "区切りの無い途中の引数（後ろに :tpl）にスニペット（#2228）",
+      "source": "#2228",
+      "doc": {
+        "content": "",
+        "pagetitle": "Outer",
+        "longtitle": "Inner",
+        "template": "tagreg_n_t_nodelim_snippet_mid"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<A>"
+      }
+    },
+    {
+      "name": "arg-nodelim-tag-chunk-last",
+      "title": "区切りの無い最後の引数にチャンク（#2228）",
+      "source": "#2228",
+      "doc": {
+        "content": "",
+        "pagetitle": "Outer",
+        "longtitle": "Inner",
+        "template": "tagreg_n_t_nodelim_chunk_last"
+      },
+      "expect": {
+        "status": 200,
+        "body": "chunk"
+      }
+    },
+    {
+      "name": "arg-nodelim-tag-chunk-mid",
+      "title": "区切りの無い途中の引数（後ろに :tpl）にチャンク（#2228）",
+      "source": "#2228",
+      "doc": {
+        "content": "",
+        "pagetitle": "Outer",
+        "longtitle": "Inner",
+        "template": "tagreg_n_t_nodelim_chunk_mid"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<chunk>"
+      }
+    },
+    {
+      "name": "arg-nodelim-tag-ph-mod-last",
+      "title": "区切りの無い最後の引数に修飾子つきの [+…+]（#2228）",
+      "source": "#2228",
+      "doc": {
+        "content": "",
+        "pagetitle": "Outer",
+        "longtitle": "Inner",
+        "template": "tagreg_n_t_nodelim_ph_mod_last"
+      },
+      "expect": {
+        "status": 200,
+        "body": "PH"
+      }
+    },
+    {
+      "name": "arg-nodelim-tag-ph-mod-mid",
+      "title": "区切りの無い途中の引数（後ろに :tpl）に修飾子つきの [+…+]（#2228）",
+      "source": "#2228",
+      "doc": {
+        "content": "",
+        "pagetitle": "Outer",
+        "longtitle": "Inner",
+        "template": "tagreg_n_t_nodelim_ph_mod_mid"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<PH>"
       }
     }
   ]
