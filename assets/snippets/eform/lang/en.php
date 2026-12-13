@@ -1,6 +1,6 @@
 <?php
 /**
- * assets/snippets/eform/english.inc.php
+ * assets/snippets/eform/lang/en.php
  * English language file for eForm
  */
 $_lang["ef_date_format"] = "%d-%b-%Y %H:%M:%S";

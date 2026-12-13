@@ -34,17 +34,26 @@ function eForm($modx, $params)
     }
 
     // read every call: another form on the page may use another language or &submitLimit
-    include($snipPath . "lang/english.inc.php");
+    include($snipPath . 'lang/en.php');
 
-    $form_language = isset($language) ? $language : config('manager_language', 'english');
-    if (!preg_match('/^[\w\-]+$/', (string) $form_language)) {
-        $form_language = 'english';
-    }
-    if ($form_language != "english" && $form_language != '') {
-        if (file_exists("{$snipPath}lang/{$form_language}.inc.php")) {
-            include("{$snipPath}lang/{$form_language}.inc.php");
+    $languageGiven = isset($language);
+    $form_language = $language ?? config('manager_language', 'en');
+    if ($form_language !== 'en') {
+        $languageFile = evo()->languageFile($snipPath . 'lang/', $form_language);
+        if ($languageFile !== '') {
+            include($languageFile);
         } else {
-            if ($isDebug) $debugText .= "<strong>Language file '{$form_language}.inc.php' not found!</strong><br />";
+            if ($isDebug) $debugText .= "<strong>Language file '" . hsc($form_language) . ".php' not found!</strong><br />";
+            if ($languageGiven) {
+                // 呼び出しに書いた言語のファイルが無いときは、英語で出して気づけるようにする（管理画面の言語を使うときは、訳が無いのはふつうなので残さない）
+                evo()->logEvent(
+                    0,
+                    2,
+                    '&language に指定した言語のファイルが無いので、英語で出しました。lang/ にある言語のコード（ja・en など）を指定してください。',
+                    'eForm',
+                    ['language' => is_scalar($form_language) ? (string) $form_language : gettype($form_language), 'dir' => 'lang/']
+                );
+            }
         }
     }
 
