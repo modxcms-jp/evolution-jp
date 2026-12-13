@@ -9,10 +9,10 @@
 ## Progress
 
 - [x] (2026-12-14) 調査と計画（読み込みの入口、テンプレートの変遷、古い設定ファイルとの組み合わせ、`include_once` の挙動の確認）
-- [ ] M1: main の動きを記録する（入口ごとの `extra.config.php` の実行回数・LC_TIME・値の上書き。古い形式 3 種と値だけの形）
-- [ ] M2: 読み込みを `EvoConfigFile` に集め、`setlocale()` を初期化の処理へ移す（テンプレートはまだ変えない）
-- [ ] M3: テンプレートを値だけにし、新規インストール・古い設定ファイルのまま・1.3.1J のコードからの更新・PHP 7.4 で確かめる
-- [ ] M4: ドキュメントと配布物の一覧を直し、lint と自己レビューを通す
+- [x] (2026-12-14) M1: main の動きを記録する（入口ごとの `extra.config.php` の実行回数・LC_TIME・値の上書き。古い形式 3 種と値だけの形）
+- [x] (2026-12-14) M2: 読み込みを `EvoConfigFile` に集め、`setlocale()` を初期化の処理へ移す（テンプレートはまだ変えない）
+- [x] (2026-12-14) M3: テンプレートを値だけにし、新規インストール・古い設定ファイルのまま・1.3.1J のコードからの更新・PHP 7.4 で確かめる
+- [x] (2026-12-14) M4: ドキュメントと配布物の一覧を直し、lint と自己レビューを通す
 
 ## Surprises & Discoveries
 
@@ -33,6 +33,8 @@
   | 1.0.26J まで | あり | あり | なし | `include_once(dirname(__FILE__) . …)` |
   | 1.1.0J〜1.3.0J | あり | あり | あり（`include`） | `include_once __DIR__ . …` |
   | 1.3.1J・main（a181bd7b1） | あり | なし | あり（`include`） | `include_once __DIR__ . …` |
+- 2026-12-14（M3 の検証）: 検証環境のコンテナにロケール（`locales`）を入れても、起動済みの Apache は `ja_JP.UTF-8` を読めず `setlocale()` が `C` を返したままになる（CLI は読める）。`docker restart <名前>-app` をしてから公開側を叩く。入れる前に一度 `setlocale()` を呼んだプロセスだけの話で、コードの問題ではない。
+- 2026-12-14（M3 の検証）: 1.3.1J のコードにこの計画の変更を `overlay` した直後（アップデーターの前）は、公開側が 503（アップデート待ち）、管理画面・`session_keepalive.php`・インストーラー・`health:check` は通り、`extra.config.php` はどの入口も 1 回。アップデーターのあと、設定ファイルは値だけになり（`setlocale|extra\.config|initialize\.inc` が 0）、公開側 200、`smoke.js` 6/6、`extra.config.php` は各 1 回。`install/tpl/config.inc.tpl` は `[+…+]` を含むので `php -l` は通らない（PHP ファイルではない）。
 
 ## Decision Log
 
@@ -45,6 +47,8 @@
 - 2026-12-14 / planner（内部の判断）: 設定ファイルのパスは、今の `ex_dbapi.php`・インストーラーと同じ `MODX_BASE_PATH . 'manager/includes/config.inc.php'` を `EvoConfigFile::path()` に置く。権限やファイルの有無だけを見る所（`config_check.inc.php`・`save_settings.processor.php`・`health-check.php`・`init::is_installing()`・`install/actions/summary.php`・`install/instprocessor.php`・`install/convert2utf8mb4.php`）は、この計画では書き換えない（読み込みの責務とは別で、差分を小さく保つ）。
 - 2026-12-14 / planner（内部の判断）: `$https_port` が効いていない件と、アップデーターが上書き後の値を固めて書く件は、動きが変わるので別の課題にする（`assets/docs/core-issues.md` に記録。Issue にするかはメインのセッションで決める）。この計画ではテンプレートの値の行を変えない。
 - 2026-12-14 / planner（内部の判断）: `EvoConfigFile` の読み込みの部分（パスを受け取って値を返す `read()`）は、一時ディレクトリのファイルで単体テストを書く（`assets/docs/testing.md`。グローバルの状態を持たない部分だけ）。1 リクエストで覚える `load()` は、検証環境の入口ごとの確認で見る。
+
+- 2026-12-14 夜 / 本人の答え（「本人に確かめること」）: 1 `setlocale()` は本体に残す（推奨どおり）。2 `extra.config.php` は今の時点では読み続ける（推奨どおり。非推奨にしない）。3 案 A（テンプレートは値の行だけ。自作スクリプトが `config.inc.php` を直接読む場合は `migrations.md` で「`EvoConfigFile::load()` か `db()` から読む」と案内する）。4 アップデーターが `config.inc.php` を書き直す動きは続ける。あわせて、`extra.config.php` の中の `$this` はどの入口でも使えなくなってよい（`architecture.md`・`migrations.md`・`deprecations.md` で、`extra.config.php`・`.env` への書き方を案内する）。
 
 ### 本人に確かめること
 
