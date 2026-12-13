@@ -49,7 +49,7 @@ template('id');
                             onclick="documentDirty=false;var f=document.getElementById('mutate');f.noValidate=true;f.requestSubmit();"><?= lang('update') ?>
                         </a>
                         <span class="and"> + </span>
-                        <select id="stay" name="after_save">
+                        <select id="after_save" name="after_save">
                             <?= EvoFormFlow::afterSaveOptions(EvoFormFlow::requestedAfterSave(), true) ?>
                         </select>
                     </li>

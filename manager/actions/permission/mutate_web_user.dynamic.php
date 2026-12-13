@@ -157,7 +157,7 @@ if ($managerLanguage != "english" && is_file(MODX_CORE_PATH . "lang/country/{$ma
             <?php if (evo()->hasPermission('save_web_user')): ?>
                 <li class="primary"><a href="#" onclick="documentDirty=false; document.userform.save.click();"><?= lang('update') ?></a><span
                         class="and"> + </span>
-                    <select id="stay" name="after_save">
+                    <select id="after_save" name="after_save">
                         <?= EvoFormFlow::afterSaveOptions(EvoFormFlow::requestedAfterSave(), evo()->hasPermission('new_web_user')) ?>
                     </select>
                 </li>

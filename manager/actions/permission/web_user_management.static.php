@@ -125,7 +125,7 @@ echo $cm->render();
                             <tr>
                                 <td><?= lang("search") ?></td>
                                 <td>
-                                    <input class="searchtext" name="search" type="text" size="15"
+                                    <input class="list-search" name="search" type="text" size="15"
                                         value="<?= hsc($query) ?>" />
                                 </td>
                                 <td>

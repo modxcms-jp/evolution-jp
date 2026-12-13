@@ -354,7 +354,7 @@ input[type="button"] {
     border-radius: var(--radius-md);
 }
 
-.searchtext {
+.list-search {
     height: 18px;
     padding: 2px;
 }
@@ -410,7 +410,7 @@ input[type="button"] {
     padding: 15px 15px 20px !important;
 }
 
-select#stay {
+select#after_save {
     padding: 5px 5px 5px 2px;
 }
 

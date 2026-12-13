@@ -118,7 +118,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                         <?= lang('update') ?>
                     </a>
                     <span class="and"> + </span>
-                    <select id="stay" name="after_save">
+                    <select id="after_save" name="after_save">
                         <?= EvoFormFlow::afterSaveOptions(EvoFormFlow::requestedAfterSave(), evo()->hasPermission('new_module')) ?>
                     </select>
                 </li>

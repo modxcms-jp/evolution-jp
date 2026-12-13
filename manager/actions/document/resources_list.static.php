@@ -104,7 +104,7 @@ if ($links->orderby() !== '') {
 }
 // 見出しは置かない（入力欄の placeholder と aria-label で分かる）。送るのは本物の送信ボタン（Enter でも送れる）。
 // 並びは shell.css の .child-list-tools（flex）。ボタンの見た目は各テーマの .actionButtons の規則に任せる
-$listTools .= '<input class="searchtext" name="q" type="text" size="15" maxlength="'
+$listTools .= '<input class="list-search" name="q" type="text" size="15" maxlength="'
     . ChildDocumentListState::KEYWORD_MAX_LENGTH . '" value="' . hsc($keyword) . '" placeholder="'
     . hsc(lang('resources_list_search_placeholder')) . '" aria-label="' . $kw . '">'
     . '<ul class="actionButtons"><li><button type="submit">' . $kw . '</button></li></ul>';
