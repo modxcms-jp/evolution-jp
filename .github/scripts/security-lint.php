@@ -21,6 +21,10 @@
  *               既知の取りこぼし: 括弧で包む（trim((getv('x')))）・@ を付ける（trim(@getv('x'))）・連結する（hsc(getv('x') . 'a')）形。
  *               メソッドは evo()->hsc() / ->htmlspecialchars() だけ対象にする。(string) の直後の生の値も検出する
  *
+ *   superglobal $_GET・$_POST・$_REQUEST・$_COOKIE の直接の使用（getv() / postv() / anyv() / cookiev() と型つきのヘルパーを使う。assets/docs/request-input.md）。
+ *               $_SESSION・$_SERVER は対象にしない。除外する場所は $superglobalExcluded に理由つきで持つ。
+ *               走査は manager/・assets/（tinymce 配下を除く）と index.php。文字列やコメントの中の名前は見ない
+ *
  * 実行: php .github/scripts/security-lint.php
  * 違反がなければ "0 violations" と出して終了コード 0、あれば 1 で終わる。走査したファイル数を最後の行の前に出す。
  * 走査の対象が 0 件のとき（processors が空など、何も見ていない）は終了コード 2 で終わる。
@@ -36,12 +40,24 @@ $csrfExcludedActions = [
     112 => 'モジュールの実行。更新するかどうかがモジュールの実装次第で、モジュール内のリンクがすべて影響を受ける',
 ];
 
+// リクエスト値のスーパーグローバルを直接使ってよい場所（パスの前方一致 => 理由）
+$superglobalExcluded = [
+    'index.php' => 'ヘルパーを読み込む前の公開側の入口（request-input.md の「ヘルパーを読み込む前の処理」）',
+    'manager/includes/conditional_get.inc.php' => 'ヘルパーを読み込む前の、キャッシュ済みページを早く返す経路',
+    'manager/includes/helpers.php' => 'ヘルパーの本体',
+    'manager/includes/document.parser.class.inc.php' => '起動時の無害化（sanitize_gpc）と、タグ [[$_GET[...]]] の参照元の解決。スーパーグローバル自体を扱う',
+    'manager/includes/cli/' => 'CLI',
+    'manager/includes/migrations/' => 'マイグレーション',
+    'install/' => 'インストーラー',
+];
+
 function main($root, $csrfExcludedActions)
 {
+    global $superglobalExcluded;
     $violations = [];
-    $scanned = ['sql-embed' => 0, 'js-escape' => 0, 'raw-input' => 0];
+    $scanned = ['sql-embed' => 0, 'js-escape' => 0, 'raw-input' => 0, 'superglobal' => 0];
 
-    foreach (phpFiles($root . '/manager/processors') as $file) {
+    foreach (array_merge(phpFiles($root . '/manager/processors'), phpFiles($root . '/manager/includes')) as $file) {
         $scanned['sql-embed']++;
         foreach (lintSqlEmbed($file) as $v) {
             $violations[] = $v;
@@ -62,6 +78,21 @@ function main($root, $csrfExcludedActions)
             foreach (lintRawInput($file) as $v) {
                 $violations[] = $v;
             }
+        }
+    }
+    $superglobalFiles = array_merge(
+        phpFiles($root . '/manager', array_keys($superglobalExcluded)),
+        phpFiles($root . '/assets', array_keys($superglobalExcluded)),
+        [$root . '/index.php']
+    );
+    foreach ($superglobalFiles as $file) {
+        $rel = relPath($file);
+        if (isset($superglobalExcluded[$rel]) || preg_match('@^assets/plugins/[^/]+/tinymce[^/]*/@', $rel)) {
+            continue;
+        }
+        $scanned['superglobal']++;
+        foreach (lintSuperglobal($file) as $v) {
+            $violations[] = $v;
         }
     }
     foreach (lintCsrfActions($root, $csrfExcludedActions) as $v) {
@@ -901,6 +932,20 @@ function lintCsrfGet($root)
                         '非推奨の csrfUrl() / EvoCsrf.url() を使っている（data-evo-post 属性か EvoCsrf.post() を使う）');
                 }
             }
+        }
+    }
+    return $out;
+}
+
+function lintSuperglobal($file)
+{
+    $out = [];
+    foreach (tokens($file) as $t) {
+        if ($t[0] === T_VARIABLE && in_array($t[1], REQUEST_VARS, true)) {
+            $out[] = violation($file, $t[2], 'superglobal', sprintf(
+                '%s を直接使っている（getv() / postv() / anyv() / cookiev() か型つきのヘルパーを使う）',
+                $t[1]
+            ));
         }
     }
     return $out;
