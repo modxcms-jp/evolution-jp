@@ -409,7 +409,7 @@ DocBlock の読み方（`install/functions.php` の `parse_docblock()` 190-263�
 1. M1
    - 編集: `manager/includes/schemas/element-manifest.schema.json`・`json_schema_lite.class.inc.php`・`element_manifest.class.inc.php`・`element_legacy_docblock.class.inc.php`・`element_properties.class.inc.php`（新規）、`manager/includes/element_types.class.inc.php`、`.github/scripts/element-manifest-lint.php`・`.github/workflows/element-manifest-lint.yml`（新規）、`assets/docs/element-manifest.md`（新規）、`AGENTS.md`（ドキュメントマップ）
    - 実行: `docker compose exec app php .github/scripts/element-manifest-lint.php`
-   - 期待: `0 manifests, self-check ok`（壊れた例が全部落ち、正しい例が通る）。スキーマに知らないキーワードを 1 つ足すと例外で止まる
+   - 期待: `0 manifests scanned, self-check ok`（壊れた例が全部落ち、正しい例が通る）。スキーマに知らないキーワードを 1 つ足すと例外で止まる
    - 実行（旧 DocBlock の読み取りが今と同じに読むか）: 作業用ディレクトリに比べるスクリプトを置き、`docker compose exec app php <スクリプト>` で動かす（スクリプトは `manager/includes/cli/bootstrap.php` と `install/functions.php` を読み込む）。13 件の雛形を `parse_docblock()` と `EvoLegacyDocblock::parseFile()` の両方で読み、名前・説明・版・カテゴリー・installset・events・legacy_names・プロパティ（`parseProperties()` の結果と、`EvoElementProperties::effective()` に `fromLegacy()` の結果を渡したもの）を並べる（スクリプトはコミットしない）
    - 期待: 13 件とも一致（Surprises の 17 の DocManager の `@guid` だけが「無い」で一致）
    - 実行（PHP 7.4）: `docker run --rm -v "$PWD":/app -w /app php:7.4-cli sh -c 'for f in manager/includes/json_schema_lite.class.inc.php manager/includes/element_*.class.inc.php; do php -l $f; done && php .github/scripts/element-manifest-lint.php'`
@@ -417,7 +417,7 @@ DocBlock の読み方（`install/functions.php` の `parse_docblock()` 190-263�
    - コミットの案: `feat(element): manifest.json の仕様と読み込み・検証のクラスを足す`
 2. M2
    - 編集: 13 件の `assets/**/manifest.json` と本体のファイル（新規）、13 件の `*.install_base.tpl`（削除）、`install/setup.info.php`、`install/processors/prc_ins*.inc.php`（本体の読み方）、`.github/scripts/element-version-lint.php`、`manager/includes/retired_files.class.inc.php`、`manager/includes/migrations/<日時>_remove_element_install_base_files.php`（新規）、`assets/docs/migrations.md`、上の Plan of Work のコメント・README
-   - 実行: `docker compose exec app php .github/scripts/element-manifest-lint.php` → `13 manifests, self-check ok`。`git fetch --tags && php .github/scripts/element-version-lint.php` → `0 violations`。落ちることの確かめ: M2 のコミットに一時的なタグ（`git tag tmp-m2`）を付け、`assets/snippets/ditto/snippet.php` を 1 文字変えて `version` を変えずに `php .github/scripts/element-version-lint.php tmp-m2` を流すと `1 violations`（確かめたらタグと変更を消す）
+   - 実行: `docker compose exec app php .github/scripts/element-manifest-lint.php` → `13 manifests scanned, self-check ok`。`git fetch --tags && php .github/scripts/element-version-lint.php` → `0 violations`。落ちることの確かめ: M2 のコミットに一時的なタグ（`git tag tmp-m2`）を付け、`assets/snippets/ditto/snippet.php` を 1 文字変えて `version` を変えずに `php .github/scripts/element-version-lint.php tmp-m2` を流すと `1 violations`（確かめたらタグと変更を消す）
    - 実行: 本体のファイルを直に開く `curl -s -o /dev/null -w '%{http_code}\n' http://<アドレス>/assets/snippets/ditto/snippet.php`（13 件のうち本体のある 12 件）
    - 期待: 500 か空の 200 で、ログイン・DB の書き込み・メールなどの副作用が無い（`temp/logs/` に新しい記録が増えない）
    - 実行: 新規インストール（`setup-site.js --sample` と、サンプルなし）を main と並べ、要素の表を `SELECT name, description, category, properties, disabled FROM modx_site_snippets ORDER BY name` など 6 表と `site_plugin_events` で取り出して比べる

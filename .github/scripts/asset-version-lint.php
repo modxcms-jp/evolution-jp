@@ -35,7 +35,8 @@ function targetFiles($root)
     $files = [];
     foreach (['manager', 'assets'] as $dir) {
         if (!is_dir($root . '/' . $dir)) {
-            continue;
+            fwrite(STDERR, "走査するディレクトリがありません: {$root}/{$dir}\n");
+            exit(2);
         }
         $it = new RecursiveIteratorIterator(
             new RecursiveDirectoryIterator($root . '/' . $dir, FilesystemIterator::SKIP_DOTS)

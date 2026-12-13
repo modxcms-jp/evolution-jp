@@ -10,7 +10,7 @@
  *   manager/includes/version.inc.php の $modx_version（あれば末尾の J を除く）以下で、version_compare で一番新しいもの。
  *   main の祖先でなくてもよい。release-* が 1 つも読めなければ（git fetch --tags が要る）終了コード 2、
  *   タグはあるが今の版以下のものが無いときも、基準が無く何も比べられないので終了コード 2（成功で飛ばさない）。
- *   保守ブランチ・main の版上げでも、今の版より新しい release-* しか無い状態は起きない（公開した版のタグは常に今の版以下）。
+ *   今の版以下の release-* が必ずあることが前提（版を上げる前のブランチにも、公開済みの版のタグは残る）。
  * 対象: assets/{snippets,plugins,modules}/<名前>/manifest.json と、その file の本体。
  *   タグに manifest.json が無い要素は、その manifest.json を足した一番古いコミットの中身と比べる（タグより新しい要素の検査を、
  *   次のリリースまで空けないため）。足したコミットも無い（まだコミットしていない）要素は飛ばす。
@@ -157,13 +157,13 @@ foreach (targetManifests($root) as $rel) {
         $ref = end($commits);
         [$code, $oldManifest] = git($root, ['show', $ref . ':' . $rel]);
         if ($code !== 0) {
-            $skipped[] = $rel . '  (比べる側の manifest.json を読めない)';
+            $skipped[] = $rel . '  (比べる側の manifest.json を git から取り出せない)';
             continue;
         }
     }
     $oldVer = manifestString($oldManifest, 'version');
     if ($oldVer === null) {
-        $skipped[] = $rel . '  (比べる側の manifest.json が読めない、または version が無い)';
+        $skipped[] = $rel . '  (比べる側の manifest.json の JSON が壊れている、または version が無い)';
         continue;
     }
     $compared++;

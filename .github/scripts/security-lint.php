@@ -111,7 +111,8 @@ function phpFiles($dir, $excludes = [])
     global $root;
     $files = [];
     if (!is_dir($dir)) {
-        return $files;
+        fwrite(STDERR, "走査するディレクトリがありません: {$dir}\n");
+        exit(2);
     }
     $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS));
     foreach ($it as $f) {
