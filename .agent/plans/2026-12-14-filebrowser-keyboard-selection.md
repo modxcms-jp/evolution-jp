@@ -19,11 +19,12 @@
 
 ## Progress
 
-- [ ] (2026-12-14) 検証環境を 2 つ（基点 a181bd7b1 と作業ブランチ）立て、記録用のスクリプトで基点の動きを記録する
-- [ ] (2026-12-14) M1: 一覧のキー操作を 1 つの表と 1 つの `keydown` にまとめる（動きは変えない）。記録が基点と同じ
-- [ ] (2026-12-14) M2: 選択の操作と範囲の起点を `js/selection.js` にまとめる（動きは変えない）。記録が基点と同じ
-- [ ] (2026-12-14) M3: 矢印キーでフォーカスを移し、スペースキーで選ぶ・外すを足す。記録の違いが計画どおりの所だけで、追加の確認がすべて PASS
-- [ ] (2026-12-14) 配布 zip の大きさの差を測り、PR の本文に書く
+- [x] (2026-12-14) M0: 検証環境を 2 つ（基点 a181bd7b1 と作業ブランチ）立て、基点を記録した。2 回流して `diff -r` が空
+- [x] (2026-12-14) M1: 一覧のキー操作を `KEY_BINDINGS` と `onListKeydown` にまとめた（db53154ff）。記録が基点と同じ（差なし）
+- [x] (2026-12-14) M2: 選択の操作と範囲の起点を `js/selection.js` にまとめた（4e766696c）。記録が基点と同じ（差なし）
+- [x] (2026-12-14) M3: 本人の決定（Decision Log の 14）の動きで、矢印・Ctrl+矢印・Shift+矢印・スペースを足し、`filebrowser.css` にフォーカスの枠を足した（bad9e7f18）。記録の差は R39・R40・R43・R44 と下流の R45a だけ、追加の確認は 16 の組み合わせで全 PASS
+- [x] (2026-12-14) 配布 zip の大きさの差を測った（+4,428 バイト。Surprises の実装時の最後）
+- [ ] PR を作り、本文に記録の比べ方・M3 の確認の表・zip の差を書く（未）
 
 ## Surprises & Discoveries
 
@@ -34,18 +35,27 @@
   - 起点が無いときの Shift+クリックは、Ctrl も押していれば足す・外す、押していなければそのファイルだけを選ぶ。
 - 2026-12-14（計画時）: 右クリックメニュー（`js/contextmenu.js`）は `document` の capture で `keydown` を受け、矢印では `preventDefault()` だけをして伝わりを止めない。一覧の `keydown` にも同じ矢印が届くので、M3 の矢印は「右クリックメニューが開いているときは受けない」共通の条件に必ず入れる（今の 3 つの `keydown` も同じ条件を持っている）。
 - 2026-12-14（計画時）: `.evo-fb-item:focus-within` の背景（薄い灰色）は、選んだ項目では `.is-checked` の背景に負ける。選んだ項目にフォーカスがあるかは、ボタンのフォーカスリングだけが示す。アイコン表示の項目は `overflow: hidden` なので、リングが欠けて見えないことがありうる（M3 で画面写真で確かめる。Decision Log の 11）。
+- 2026-12-14（実装時）: ピッカーの `type=images` のルートは `rb_base_dir` の `content/images/` なので、試すファイルは `assets/images/fb1810/` ではなく `content/images/fb1810/` に置いた（ファイル管理では `folder=content/images/fb1810`、ピッカーでは `folder=fb1810`）。
+- 2026-12-14（実装時）: R45 の Shift+クリックの相手を `p04` から `p07` に変えた。`p04` は R25〜R27 の切り取りと貼り付けで `dest/` へ移っていて、今のフォルダに無いため。
+- 2026-12-14（実装時）: R40 のあとの Esc は、名前の変更の入力欄があるときだけ押す。M3 ではスペースで入力欄が出ないので、いつも押すと Esc が別の所（ピッカーのモーダルを閉じるなど）に効いてしまう。
+- 2026-12-14（実装時）: 行の操作のアイコンは、項目にポインタもフォーカスも無いあいだ隠れていて、スクリプトの `.focus()` が効かない。check の「行の操作のアイコンでスペース」は、名前のボタンから Tab で届く形にした。
+- 2026-12-14（実装時）: M3 の記録の R45a（`p02` だけを選ぶ）の差は、R43・R44 で選択が変わったことの下流。基点では R45a の前の選択が空なので `evofb:selectionchange` が 1 回、M3 では矢印で `p02`（リスト表示）や `p08`（アイコン表示）が選ばれているので、空にする 1 回と `p02` を選ぶ 1 回の 2 回になる。最後の選択とフォーカスは同じ。
+- 2026-12-14（実装時）: M2 の 1 回目の記録で、Firefox のピッカーのモーダルの貼り付けのあとの読み込み直しが 1200 ミリ秒を超え、記録が基点とずれた（R23b の `evofb:navigate` が出る前に状態を取り、R24 でフォーカスが `body` になった）。コードの違いではなく待ちの足りなさなので、貼り付け（R23・R26）のあとの待ちを 2000 ミリ秒にした。流し直した記録（`out/m2b`）は基点と同じ。
+- 2026-12-14（実装時）: Firefox はリスト表示で名前のボタンにフォーカスがあるとき、表が受けない左右の矢印でフォーカスを外す（`body` に移る）ことがある。ブラウザの既定の動きなので、check の「リスト表示の左右は受けない」の基準を「フォーカスがほかの項目へ動かない」にした（1 回目の check はこの 4 つの組み合わせで FAIL だった）。
+- 2026-12-14（実装時）: Firefox は、スクリプトの `.focus()` のあとにスペースを押しただけでは `:focus-visible` にならないことがある。フォーカスの枠の画面写真は、矢印で移ってから撮った。
+- 2026-12-14（実装時）: 配布 zip の差は +4,428 バイト（基点 1,900,247、作業ブランチ 1,904,675）で、見込み（約 2 KB）を超えた。M3 の動きが本人の決定で増えた（Ctrl+矢印・Shift+矢印・フォルダへ移ったときの扱い・起点の `keepAnchor`）のと、表とモジュールの先頭のコメントの分。重なった処理は残っていない（キーの判定は `keyMatches()`、選択の書き換えは `js/selection.js` だけ）。
 
 ## Decision Log
 
-1. 2026-12-14（planner）: 矢印キーはフォーカスを移すだけで、選択は変えない。スペースキーで、フォーカスのあるファイルを選択に足す・外す（ほかの選択はそのまま。Ctrl+クリックと同じ）。Issue の試作と同じ動き。代わりの案は、エクスプローラのように矢印で選択も一緒に動かす（矢印で移るとそのファイルだけが選ばれ、Ctrl+矢印で選択を変えずに移る）。この案は、スペースの意味（Ctrl+スペースで足す）と、移るたびに選択の帯が出入りすることを別に決める必要があり、試作で確かめていない。**本人に確かめる（朝）**。どちらになっても M1・M2 はそのまま使える（M3 の表の 2 行と `grid.moveFocus()` の呼び先が変わるだけ）。
-2. 2026-12-14（planner）: Shift+矢印の範囲選択と Home・End は、この Issue では足さない。M2 で範囲の起点を `js/selection.js` に移し、スペースで選んだときも起点を動かすので、あとで足すときは M1 の表に行を足して `selection.pick(name, { range: true })` を呼ぶだけで済む。**本人に確かめる（朝）**。
-3. 2026-12-14（planner）: PR は 1 本。段階ごとにコミットを分ける（M1・M2・M3、加えて計画の更新）。M3 の動き（1・2）が朝の確認で変わったら、同じ PR に M3 の直しを積む。
+1. **14 で置き換えた。** 2026-12-14（planner）: 矢印キーはフォーカスを移すだけで、選択は変えない。スペースキーで、フォーカスのあるファイルを選択に足す・外す（ほかの選択はそのまま。Ctrl+クリックと同じ）。Issue の試作と同じ動き。代わりの案は、エクスプローラのように矢印で選択も一緒に動かす（矢印で移るとそのファイルだけが選ばれ、Ctrl+矢印で選択を変えずに移る）。この案は、スペースの意味（Ctrl+スペースで足す）と、移るたびに選択の帯が出入りすることを別に決める必要があり、試作で確かめていない。**本人に確かめる（朝）**。どちらになっても M1・M2 はそのまま使える（M3 の表の 2 行と `grid.moveFocus()` の呼び先が変わるだけ）。
+2. **14 で置き換えた（Shift+矢印は足し、Home・End は足さない）。** 2026-12-14（planner）: Shift+矢印の範囲選択と Home・End は、この Issue では足さない。M2 で範囲の起点を `js/selection.js` に移し、スペースで選んだときも起点を動かすので、あとで足すときは M1 の表に行を足して `selection.pick(name, { range: true })` を呼ぶだけで済む。**本人に確かめる（朝）**。
+3. 2026-12-14（planner）: PR は 1 本。段階ごとにコミットを分ける（M1・M2・M3、加えて計画の更新）。M3 の動き（1・2）が朝の確認で変わったら、同じ PR に M3 の直しを積む。結果: 確認の前に本人が 14 のとおり決めたので、M3 のコミット（bad9e7f18）は初めから 14 の動きで作った。
 4. 2026-12-14（planner）: キーの表と、`keydown` を受ける 1 つのリスナーは `filebrowser.js` に置く（新しいモジュールは作らない）。表の各行の処理は `filebrowser.js` の中の関数（`setClipboard`・`pasteTo`・`startRenameFor`・`behaviors.openFile`）を呼ぶので、選択に対する操作の表（`SELECTION_ACTIONS`）と同じく、組み立ての場所に置くのが素直。ダイアログ（`js/overlay.js` の Esc）・右クリックメニュー（`js/contextmenu.js`）・名前の変更の入力欄（`grid.js`）・テキストの編集（`js/textEditor.js`）・画像の編集（`js/imageEditor.js`）のキーは、開いている間フォーカスを持つ部品が自分で受けるもので、一覧のキーではないので、それぞれに残す（一覧の表は、共通の条件でそれらが開いているときに受けない）。
 5. 2026-12-14（planner）: 共通の条件に「変換中（`e.isComposing`）は受けない」を入れる。今は Ctrl+C・X・V の `keydown` だけがこれを見ていないが、変換は入力欄の中でしか起きず、入力欄は共通の条件で既に外しているので、動きは変わらない。
 6. 2026-12-14（planner）: 選択の操作は新しい `js/selection.js` の `createSelection()` にまとめ、`state.selection` を書き換えるのはこのモジュールだけにする（読むのはどこからでもよい）。範囲の起点もここに持つ。今のくせ（Surprises の 2 つめ）は M2 ではすべて残し、直さない。起点を動かすのは `pick()` だけ、`replace()`・`clear()` は動かさない、という形で今の動きをそのまま表す。くせを直すか（エクスプローラのように Shift+クリックで起点を残す、フォルダを移ったら起点を消すなど）は、この Issue の外にする。
 7. 2026-12-14（planner）: `createSelection()` は `filebrowser.js` が作って `createGrid()` に渡す（grid は表示、selection は状態、という分け方）。一覧に描かれているファイルの並び（範囲を選ぶのに要る）は `grid.fileNames()` から受け、変わったときの描き直しは `grid.updateSelectionDom()` に任せる。どちらも呼ぶのはイベントのときなので、`grid` を後で作っても困らない。囲み選択は今 `state.selection` を新しい `Set` に差し替えているが、同じ `Set` を空にして足し直す形にする。`state.selection` を覚えておいて後で読む所は無い（`grep -n "state.selection" manager/media/browser/evo -r` で、どこもその場で読んでいる）ので、動きは変わらない。
 8. 2026-12-14（planner）: `load()` の中の「読み込んだあと、指定のファイルを選ぶ」は、一覧を描いてから `selection.replace([selectName])` を呼ぶ順にする。今は「選択に足す → 描く → 帯と `evofb:selectionchange` を更新」の順で、イベントは一覧を描いたあとに出る。`replace()` は呼ぶとすぐ知らせるので、描く前に呼ぶとイベントが描く前に出てしまう。描いたあとに呼べば、イベントの順も、最後の DOM（`.is-checked`）も今と同じになる。
-9. 2026-12-14（planner）: 矢印の細かい動きは次のとおりにする（試作と、エクスプローラに合わせた。本人に聞かずに決める内部の判断）。
+9. **既定は 14 で置き換えた（選択の扱いは 14・15。移り先・端・スクロール・受ける場所・名前の変更の待ちは、このとおり実装した）。** 2026-12-14（planner）: 矢印の細かい動きは次のとおりにする（試作と、エクスプローラに合わせた。本人に聞かずに決める内部の判断）。
    - リスト表示は上下だけを受け、1 項目ずつ移る。左右は受けない（ブラウザの既定の動きのまま）。アイコン表示は左右で 1 項目、上下で列の数だけ移る。列の数は、先頭の項目と同じ `offsetTop` の項目の数。下の行が途中までしかなく、真下に項目が無いときは最後の項目へ移る。真下の行が無ければ動かない。
    - 端（先頭で上・左、最後で下・右）では動かず、折り返さない。端でもキーの既定の動き（入れ物のスクロール）は止める。
    - 移る順は、一覧に描かれている順（フォルダのあとにファイル。検索で絞った項目は描かれないので入らない）。フォルダにもファイルにも止まる。
@@ -55,8 +65,15 @@
    - 移る前に、名前の変更の待ち（選んだ名前をもう一度クリックしてから 450 ミリ秒の待ち）を取り消す。取り消さないと、移った後に前の項目で名前の変更が始まり、フォーカスを取られる。
 10. 2026-12-14（planner）: スペースは、ファイルの名前のボタンとサムネイルのボタンにフォーカスがあるときだけ受ける。フォルダのボタン（開く）、行の操作のアイコン（そのボタンを押す）、`dropzone`（入れ物のスクロール）では受けず、ブラウザの既定の動きのまま。Firefox は `keydown` を止めてもスペースの `keyup` でボタンのクリックが起きる（Issue の試作）ので、表が受けて止めたキーは、続く同じキーの `keyup` も止める（スペースに限らず、表が受けたキーすべて。`keyup` に既定の動きがあるのはボタンのスペースだけなので、ほかのキーでは何も変わらない）。これで、選んだファイルの上でスペースを押すと名前の変更が始まる今の動きは無くなる（名前の変更は F2・名前のゆっくりした 2 回のクリック・行のアイコン・帯・右クリックから）。
 11. 2026-12-14（planner）: フォーカスの見え方は、まず M3 の画面写真（選んでいない項目と選んだ項目、リスト表示とアイコン表示、Chromium と Firefox、既定のテーマ）で確かめる。どこかでフォーカスのある項目が見分けられないときだけ、`filebrowser.css` に項目の枠を足す（`.evo-fb-item:has(:focus-visible)` に、既存の `.is-dropover` と同じ形の `outline: var(--border-medium, 2px) solid var(--color-link, #1285a4)`。色はテーマの変数）。足したら PR と朝の確認に書く。
+    - 結果（2026-12-14、実装時）: Firefox のリスト表示で、選んだ行のフォーカスが見分けられなかった。`filebrowser.css` の `.evo-fb-item:has(:focus-visible)` に、`outline: var(--border-medium, 2px) solid var(--color-link, #1285a4)` と `outline-offset: 1px` を足した。`:focus-visible` に限るので、マウスのクリックでは枠は出ない。
 12. 2026-12-14（planner）: 読み上げの役割（`role="listbox"`・`aria-selected` など）は、この Issue では足さない。選んだ件数は今も選択の帯の `role="status"` で読み上げられる。役割を付けるなら、一覧全体のキー操作（今の Tab で止まる場所）の作りを変えることになるので、別の Issue にする。
 13. 2026-12-14（planner）: 記録用のスクリプトはリポジトリに入れず、作業用のディレクトリ（`/tmp/evo1810/`）に置く。中身は Concrete Steps の「記録用のスクリプト」に、作り直せるだけ書いておく。基点は作業ブランチの元の a181bd7b1 で、main が進んでも基点は動かさない。
+14. 2026-12-14 夜（本人の決定）: 矢印はエクスプローラと同じにする。矢印で移ると、移った先のファイルだけが選ばれ、ほかの選択は外れ、範囲の起点もそこへ移る。Ctrl・Cmd+矢印は、選択を変えずにフォーカスだけを移す。Shift+矢印は、範囲の起点から移った先までを選ぶ（起点は動かさない。`selection.pick()` の `keepAnchor`）。Home・End は足さない。スペースは、ファイルの名前・サムネイルのボタンにフォーカスがあるとき、そのファイルを選択に足す・外す（10 のとおり）。1・2・9 の既定（矢印は選択を変えない、Shift+矢印は足さない）を、この決定に置き換える。
+15. 2026-12-14（実装時、14 を受けて決めた内部の判断）:
+    - フォルダへ矢印で移ると、選択は空になる（フォルダは選択に入らないので、「移った先だけを選ぶ」は空になる）。Shift+矢印でフォルダへ移ったときは、選択を変えない（範囲は起点のファイルと移った先のファイルの間で決まるので、フォルダでは決まらない）。Ctrl+矢印は、ファイルでもフォルダでも選択を変えない。
+    - 一覧そのもの（`dropzone`）にフォーカスがあるときは、どの矢印（修飾キーの有無を問わない）でも、選んでいる最初の項目へ、選んでいなければ先頭の項目へ移る（9 のとおり）。移った先の選択の扱いは、上と同じくキーの種類で決まる。
+    - 先頭の行へ移ったら、一覧を一番上までスクロールする。リスト表示の見出しの行と、一覧の上の余白まで見せるため（項目だけを最小限に見せると、見出しの行が隠れたままになる）。
+    - フォーカスの見え方は 11 の結果のとおり、`filebrowser.css` に枠を足した。
 
 ## Outcomes & Retrospective
 
@@ -96,16 +113,16 @@ M2（選択の操作をまとめる）: `js/selection.js` を作り、`createSel
 
 どれも `state.selection`（同じ `Set`）を書き換えたあと `onChange()` を 1 回呼ぶ。`filebrowser.js` が `createSelection({ state, getOrder: () => grid.fileNames(), onChange: () => grid.updateSelectionDom() })` で作り、`createGrid()` の `ctx.selection` に渡す。`grid.js` は `lastClickedFile` と `selectRange()` を消し、`selectByClick(e)` を `ctx.selection.pick(name, { range: e.shiftKey, toggle: e.ctrlKey || e.metaKey })` の 1 行にし、囲み選択の `onChange` を `ctx.selection.replace(names)` にし、一覧に描いたファイルの名前を並びの順に返す `fileNames()` を返り値に足す。`filebrowser.js` の `load()`（Decision Log の 8 の順）・選択の解除・右クリックも `selection` の操作に置き換え、それぞれの後の `grid.updateSelectionDom()`・`grid.updateSelectionBar()` の呼び出しは `onChange` に任せて消す（`load()` で選ぶファイルが無いときの `grid.updateSelectionBar()` だけは、書き込めるかが変わった帯のボタンを今と同じ時機に直すために残す）。
 
-M3（矢印とスペース）: `grid.js` に、フォーカスを移す 2 つと、スペースで選ぶ 2 つを足して返す。
+M3（矢印とスペース。Decision Log の 14・15 の動き）: `grid.js` に、フォーカスを移す 2 つと、スペースで選ぶ 2 つを足して返す。
 
 - `canMoveFocus(target, key)`: Decision Log の 9 の「受ける」条件（フォーカスの場所・表示とキーの組み合わせ・一覧に項目があるか）を満たすか。
-- `moveFocus(target, key)`: 名前の変更の待ちを取り消し、Decision Log の 9 のとおりに移った先へフォーカスし、`dropzone` の中だけスクロールして見せる。
+- `moveFocus(target, key, mode)`: 名前の変更の待ちを取り消し、Decision Log の 9 のとおりに移り先を決め、`mode` に応じて選択を変え、移った先へフォーカスし、`dropzone` の中だけスクロールして見せる（先頭の行なら一番上まで）。`mode` は `'select'`（矢印だけ。移った先のファイルだけを `pick()`、フォルダなら `replace([])`）・`'focus'`（Ctrl・Cmd+矢印。選択を変えない）・`'range'`（Shift+矢印。移った先がファイルなら `pick(name, { range: true, keepAnchor: true })`、フォルダなら選択を変えない）。
 - `fileNameAt(target)`: `target` がファイルの名前かサムネイルのボタンなら、そのファイルの名前。違えば `null`。
 - `toggleAt(target)`: 名前の変更の待ちを取り消し、`ctx.selection.pick(fileNameAt(target), { toggle: true })`。
 
-`filebrowser.js` の `KEY_BINDINGS` に 5 行を足す: `ArrowUp`・`ArrowDown`・`ArrowLeft`・`ArrowRight`（`none`。`when` は `grid.canMoveFocus(e.target, e.key)`、`run` は `grid.moveFocus(e.target, e.key)`）と `' '`（`none`。`when` は `grid.fileNameAt(e.target) !== null`、`run` は `grid.toggleAt(e.target)`）。`onListKeydown` で表が受けたキーを覚え、`root` の `keyup` で同じキーの `keyup` を 1 回だけ `preventDefault()` する（Decision Log の 10）。リスナーは `root` にだけ付ける（`document`・`window` に付けると、シェルで画面を開き直すたびに残って重なる）。フォーカスの見え方を確かめ、要るときだけ `filebrowser.css` に枠を足す（Decision Log の 11）。
+`js/selection.js` の `pick()` に、起点を動かさない `keepAnchor` を足す。`filebrowser.js` は、`mods` に `'shift'`（Shift だけを押している）を足し、`KEY_BINDINGS` に 13 行を足す。矢印 4 つ（`ArrowUp`・`ArrowDown`・`ArrowLeft`・`ArrowRight`）× `mods` 3 つ（`none` → `'select'`、`ctrl` → `'focus'`、`shift` → `'range'`）の 12 行（`when` は `grid.canMoveFocus(e.target, arrow)`、`run` は `grid.moveFocus(e.target, arrow, mode)`。行は矢印と組み合わせの表から作る）と、`' '`（`none`。`when` は `grid.fileNameAt(e.target) !== null`、`run` は `grid.toggleAt(e.target)`）の 1 行。`onListKeydown` で表が受けたキーを覚え、`root` の `keyup` で同じキーの `keyup` を 1 回だけ `preventDefault()` する（Decision Log の 10）。リスナーは `root` にだけ付ける（`document`・`window` に付けると、シェルで画面を開き直すたびに残って重なる）。フォーカスの見え方を確かめ、`filebrowser.css` に枠を足す（Decision Log の 11 の結果）。
 
-選んだ理由: Issue の進め方のとおり、整理（M1・M2）を先にして、足す処理（M3）が表の 5 行と grid の 4 つの関数で済む形にする。整理を先にしないと、スペースの「選ぶ」が 4 つ目の選択の書き換えとして増え、Firefox の `keyup` の手当ても 4 つ目の `keydown` の横に足すことになる（試作の形）。M1・M2 は動きを変えないので、記録の突き合わせで「変わっていない」を機械的に確かめられる。
+選んだ理由: Issue の進め方のとおり、整理（M1・M2）を先にして、足す処理（M3）が表の行と grid の 4 つの関数で済む形にする。整理を先にしないと、スペースの「選ぶ」が 4 つ目の選択の書き換えとして増え、Firefox の `keyup` の手当ても 4 つ目の `keydown` の横に足すことになる（試作の形）。M1・M2 は動きを変えないので、記録の突き合わせで「変わっていない」を機械的に確かめられる。
 
 ## Concrete Steps
 
@@ -125,11 +142,11 @@ M3（矢印とスペース）: `grid.js` に、フォーカスを移す 2 つと
 
 `/tmp/evo1810/record-fb.js`（CommonJS）。`require('<WT>/.github/validation/lib.js')` の `config`・`login`・`waitForIdle`・`appExec`・`newPage` を使い、書き方は `.github/validation/smoke.js` にならう。引数: `--mode=record|check`、`--out=<ディレクトリ>`、絞り込み用の `--browsers=chromium,firefox`・`--entries=…`・`--views=list,grid`。画面の大きさは 1280×800 に固定する。
 
-下ごしらえ（組み合わせ 1 つごとに作り直す。コピー・移動でファイルが変わるため）: `appExec(['sh', '-c', …])` で `assets/images/fb1810/` を消して作り直す。中身はフォルダ `dest/`・`sub/`・`many/`、ファイル `p01.png`〜`p08.png`、`many/` の中に `m001.png`〜`m060.png`。PNG は 1×1 の画像を base64（`iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==`）から `base64 -d` で書く。終わったら（失敗しても `finally` で）`assets/images/fb1810/` を消す。作業ツリーに残すと、コミット前の `git status --porcelain` が空にならない。
+下ごしらえ（組み合わせ 1 つごとに作り直す。コピー・移動でファイルが変わるため）: `appExec(['sh', '-c', …])` で `content/images/fb1810/` を消して作り直す（ピッカーの `type=images` のルートが `rb_base_dir` の `content/images/` のため。Surprises の実装時の 1 つめ）。中身はフォルダ `dest/`・`sub/`・`many/`、ファイル `p01.png`〜`p08.png`、`many/` の中に `m001.png`〜`m060.png`。PNG は 1×1 の画像を base64（`iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==`）から `base64 -d` で書く。終わったら（失敗しても `finally` で）`content/images/fb1810/` を消す。作業ツリーに残すと、コミット前の `git status --porcelain` が空にならない。
 
 入口（4 つ）: 表示は、開く前に管理画面のページで `localStorage` の `evoFb.manage.view`・`evoFb.picker.view` に `list` か `grid` を入れて決める。
 
-- `manage-full`: `index.php?a=31&folder=assets%2Fimages%2Ffb1810` を `page.goto()` で開く（全体の読み込み）。
+- `manage-full`: `index.php?a=31&folder=content%2Fimages%2Ffb1810` を `page.goto()` で開く（全体の読み込み）。
 - `manage-shell`: 管理画面のトップを開き、`EvoShell.navigate('index.php?a=31&folder=…')` → `EvoShell.navigate('index.php?a=2')` → もう一度 `a=31` へ（シェルの遷移で 2 回目に開いた画面）。
 - `picker-page`: `media/browser/evo/browser.php?type=images&folder=fb1810` を `page.goto()` で開く（単独のページ）。選んだ結果は、ページのコンソールの `[filebrowser] picked <パス>` で受ける。
 - `picker-modal`: 管理画面のトップで `window.SetUrl = u => { window.__picked = u; }` を置き、`window.evoOpenFilePicker('/manager/media/browser/evo/browser.php?type=images&folder=fb1810')`（`EVO_HTTP_PORT` などで `base_url` が違えば合わせる）で開き、閉じてもう一度開く（モーダルの 2 回目）。選ぶと閉じるので、Enter で選んだあとの手順の前に開き直す。操作は `#evoShellModal #evoFileBrowser` の中に限る。
@@ -149,7 +166,7 @@ M3（矢印とスペース）: `grid.js` に、フォーカスを移す 2 つと
 - R15 一覧の何も無い所をクリック（選択が空、`dropzone` にフォーカス）
 - R16 選んでいない `p03` を右クリック → Esc、R17 `p02` と `p03` を選んで `p03` を右クリック → Esc、R18 フォルダ `sub` を右クリック → Esc、R19 何も無い所を右クリック → Esc
 - R20 選択の解除のボタン（`p02` を選んでから押す）
-- R21 何も選ばずに Ctrl+C（何も起きない）、R22 `p02`・`p03` を選び、`p03` の名前にフォーカスして Ctrl+C、R23 フォルダ `dest` をクリックして開き、`dropzone` にフォーカスして Ctrl+V、R24 パンくずで戻る
+- R21 何も選ばずに Ctrl+C（何も起きない）、R22 `p02`・`p03` を選び、`p03` の名前にフォーカスして Ctrl+C、R23 フォルダ `dest` をクリックして開き、`dropzone` にフォーカスして Ctrl+V（貼り付けのあとは 2000 ミリ秒待つ。R26 も同じ）、R24 パンくずで戻る
 - R25 `p04` を選んで Ctrl+X、R26 `dest` を開いて Ctrl+V、R27 戻る
 - R28 検索欄にフォーカスして Ctrl+C（何も起きない）、R29 `p05` の名前を選んで、その上で文字をドラッグで選んだ状態で Ctrl+C（Playwright の `page.evaluate` で `getSelection().selectAllChildren(名前の span)` にしてから押す。何も起きない）
 - R30 `p05` だけを選んで F2 → 入力欄、R31 Esc、R32 `p05`・`p06` を選んで F2（何も起きない）、R33 検索欄で F2（何も起きない）
@@ -158,12 +175,12 @@ M3（矢印とスペース）: `grid.js` に、フォーカスを移す 2 つと
 - R36 `p02` を選んで、`p05` の名前にフォーカスして Enter（`p05` だけが選ばれる。開かない）
 - R37 `p02`・`p03` を選んで `p03` の名前にフォーカスして Enter（`p03` だけが選ばれる）
 - R38 `p01` の名前にフォーカスして Tab を 3 回（毎回のフォーカスを書く）
-- R39 選んでいない `p06` の名前にフォーカスしてスペース、R40 もう一度スペース（M3 で変わる）
+- R39 選んでいない `p06` の名前にフォーカスしてスペース、R40 もう一度スペース（M3 で変わる）。そのあと、名前の変更の入力欄があるときだけ Esc
 - R41 フォルダ `sub` のボタンにフォーカスしてスペース（開く）、R42 戻る
 - R43 `p01` の名前にフォーカスして ArrowDown、R44 ArrowRight（M3 で変わる）
-- R45 `p02` をクリックしてから `sub` を開き、戻って `p04` を Shift+クリック（起点がフォルダをまたいで残る）
+- R45a `p02` だけを選ぶ、R45b `sub` を開く、R45c 戻る、R45d `p07` を Shift+クリック（起点がフォルダをまたいで残る。`p04` は R26 で `dest/` へ移っているので `p07`）
 
-`--mode=check`（M3 だけで使う）は、下の Validation の M3 の表の各行を PASS / FAIL で出し、失敗があれば終了コード 1 にする。フォーカスの見え方の画面写真（選んでいない項目と選んだ項目にフォーカスがある状態）を `/tmp/evo1810/out/shots/` に残す。
+`--mode=check`（M3 だけで使う。中身は `/tmp/evo1810/check-fb.js` に分け、`record-fb.js` から呼ぶ）は、下の Validation の M3 の表の各行を PASS / FAIL で出し、失敗があれば終了コード 1 にする。フォーカスの見え方の画面写真（選んでいない項目と選んだ項目にフォーカスがある状態）を `/tmp/evo1810/out/shots/` に残す。
 
 ### M1: キー操作をまとめる
 
@@ -188,32 +205,32 @@ M3（矢印とスペース）: `grid.js` に、フォーカスを移す 2 つと
 
 ### M3: 矢印とスペース
 
-編集するファイル: `manager/media/browser/evo/js/grid.js`、`manager/media/browser/evo/filebrowser.js`。フォーカスの見え方の確認の結果によっては `manager/media/browser/evo/filebrowser.css`。
+編集するファイル: `manager/media/browser/evo/js/grid.js`、`manager/media/browser/evo/js/selection.js`（`keepAnchor`）、`manager/media/browser/evo/filebrowser.js`、`manager/media/browser/evo/filebrowser.css`（フォーカスの枠）。
 
 1. Plan of Work の M3 のとおりに足す。`filebrowser.js` の先頭のコメントのキー操作の説明に、矢印とスペースを足す。
 2. 構文を確かめる。
-3. 記録して比べる（出力先は `out/m3`）。期待: `diff -r out/base out/m3` の違いが、R39・R40（スペース）、R43・R44（矢印）の行だけで、中身が Validation の M3 の表のとおり。ほかの手順（R41 のフォルダのスペースを含む）は同じ。
+3. 記録して比べる（出力先は `out/m3final`）。期待: `diff -r out/base out/m3final` の違いが、R39・R40（スペース）、R43・R44（矢印）と、その下流の R45a の行だけで、中身が Validation の M3 の表のとおり。ほかの手順（R41 のフォルダのスペースを含む）は同じ。違いのある手順の一覧は `diff -r out/base out/m3final | grep '^[<>]' | sed 's/.*"step":"\([^"]*\)".*/\1/' | sort | uniq -c` で出す（期待: 5 つの手順がそれぞれ 32 行）。
 4. 追加の確認を流す。`… node /tmp/evo1810/record-fb.js --mode=check --out=/tmp/evo1810/out/m3check`。期待: 全 PASS。
-5. `/tmp/evo1810/out/shots/` の画面写真で、フォーカスのある項目が見分けられるかを見る。見分けられないものがあれば Decision Log の 11 のとおり CSS を足し、3・4 を流し直す（CSS は動きを変えないので、記録は同じになるはず）。
+5. `/tmp/evo1810/out/shots/` の画面写真で、フォーカスのある項目が見分けられるかを見る。見分けられないものがあれば Decision Log の 11 のとおり CSS を足し、3・4 を流し直す（CSS は動きを変えないので、記録は同じになるはず）。結果: Firefox のリスト表示の選んだ行で見分けられず、枠を足した（Decision Log の 11 の結果）。
 6. コミット: `feat(filebrowser): 矢印キーで項目を移り、スペースキーで選べるようにする`（本文に `Refs #1810`）。
 
 ### 仕上げ
 
 1. 配布 zip の大きさの差を測る。`bash "$WT/.github/scripts/build-release-zip.sh" a181bd7b1 /tmp/evo1810/base.zip`、`bash "$WT/.github/scripts/build-release-zip.sh" HEAD /tmp/evo1810/head.zip`、`stat -c %s /tmp/evo1810/base.zip /tmp/evo1810/head.zip`。期待: 差は 2 KB ほどまで（試作は足すだけで約 460 バイト。整理で行が増える分を見込む）。大きく超えたら、重なった処理が残っていないかを見直す。差は PR の本文に書く。
-2. PR の本文の「確認手順」に、記録の比べ方（基点・16 の組み合わせ・M1 と M2 は差なし・M3 は計画どおりの差だけ）と M3 の確認の表、「備考」に朝に本人に確かめること（Decision Log の 1・2、CSS を足したならその見た目）を書く。
+2. PR の本文の「確認手順」に、記録の比べ方（基点・16 の組み合わせ・M1 と M2 は差なし・M3 は計画どおりの差だけ）と M3 の確認の表、「備考」に本人の決定（Decision Log の 14）で決まった矢印の動きと、足したフォーカスの枠の見た目、zip の差（+4,428 バイト）とその理由を書く。
 
 ## Validation and Acceptance
 
 すべて、Chromium と Firefox、入口 4 つ（`manage-full`・`manage-shell`・`picker-page`・`picker-modal`）、リスト表示とアイコン表示の 16 の組み合わせで確かめる。
 
-M1・M2（動きを変えない）: 記録用のスクリプトの R01〜R45 の記録が、基点（a181bd7b1）と 1 文字も違わない。対象の今の経路は次のとおりで、どれも記録に入っている。
+M1・M2（動きを変えない）: 記録用のスクリプトの R01〜R45d の記録が、基点（a181bd7b1）と 1 文字も違わない。対象の今の経路は次のとおりで、どれも記録に入っている。
 
 | 今の経路 | 手順 |
 | --- | --- |
 | クリック・Ctrl+クリック・Shift+クリック（名前とサムネイル） | R02〜R09・R13 |
 | 選んだ名前のもう一度のクリックで名前の変更 | R10・R11 |
 | 囲み選択（Ctrl で足す） | R12・R14・R15 |
-| 範囲の起点のくせ（起点なし・囲み選択で動かない・フォルダをまたいで残る） | R02・R03・R13・R45 |
+| 範囲の起点のくせ（起点なし・囲み選択で動かない・フォルダをまたいで残る） | R02・R03・R13・R45a〜R45d |
 | 右クリック（選んでいないファイル・選んだファイル・フォルダ・何も無い所） | R16〜R19 |
 | 選択の解除のボタン | R20 |
 | Ctrl+C・X・V（選択なし・入力欄・文字を選んでいるときは受けない） | R21〜R29 |
@@ -223,62 +240,80 @@ M1・M2（動きを変えない）: 記録用のスクリプトの R01〜R45 の
 | スペース・矢印の今の動き | R39〜R44 |
 | シェルで開き直した画面・モーダルを開き直した画面（リスナーが重ならない） | `manage-shell`・`picker-modal` のすべての手順 |
 
-M3（矢印とスペース）: 記録の違いは次の 4 つの手順だけ。
+M3（矢印とスペース。Decision Log の 14・15 の動き）: 記録の違いは次の 5 つの手順だけ。
 
 | 手順 | 基点 | M3 |
 | --- | --- | --- |
-| R39 選んでいない `p06` でスペース | `p06` だけが選ばれる（クリックと同じ） | `p06` が足される（前の選択も残る） |
-| R40 もう一度スペース | 名前の変更の入力欄が出る | `p06` が外れる。入力欄は出ない |
-| R43 `p01` で ArrowDown | フォーカスは `p01` のまま | リスト表示は次の項目、アイコン表示は 1 行下の項目へフォーカスが移る。選択は変わらない |
-| R44 ArrowRight | 動かない | アイコン表示は右の項目へ移る。リスト表示は動かない |
+| R39 選んでいない `p06` でスペース | `p06` だけが選ばれる（クリックと同じ） | `p06` が足される（前の選択 `p03` も残る） |
+| R40 もう一度スペース | 名前の変更の入力欄が出る | `p06` が外れる（`p03` が残る）。入力欄は出ない |
+| R43 `p01` で ArrowDown | フォーカスも選択も変わらない | リスト表示は次の項目（`p02`）、アイコン表示は 1 行下（この並びでは真下が無いので最後の `p08`）へ移り、そのファイルだけが選ばれる |
+| R44 ArrowRight | 動かない | アイコン表示は最後の項目なので動かない。リスト表示は受けない。どちらも選択は変わらず、`evofb:selectionchange` も出ない |
+| R45a `p02` だけを選ぶ | `evofb:selectionchange` が 1 回 | 前の選択（R43 で選ばれた項目）があるので、空にする 1 回と `p02` の 1 回の 2 回。最後の選択とフォーカスは同じ（R43・R44 の下流。Surprises の実装時） |
 
-加えて `--mode=check` で次を確かめ、すべて PASS:
+加えて `--mode=check` で次を確かめ、すべて PASS（項目の多くは 16 の組み合わせ。アイコン表示だけの項目は 8）:
 
 | 確かめること | 期待 |
 | --- | --- |
-| 矢印で移っても選択は変わらない | `.is-checked` と `evofb:selectionchange` の回数が変わらない |
+| 矢印で移る | 移った先のファイルだけが選ばれる（ほかの選択は外れる） |
+| Ctrl+矢印 | 選択を変えずにフォーカスだけ移る |
+| Ctrl+矢印のあとの矢印 | 移った先だけが選ばれる（範囲の起点も移る） |
+| 矢印で動かした位置が範囲の起点になる | そのあとの Shift+クリックが、矢印で移った先からの範囲になる |
+| Shift+矢印 | 範囲の起点から移った先までが選ばれ、起点は動かない |
+| フォルダへ矢印で移る | 選択が空になる |
 | スペースで選ぶ・外す（Firefox を含む） | 1 回で足され、500 ミリ秒後も足されたまま（`keyup` のクリックでそのファイルだけにならない）。もう 1 回で外れる。名前の変更は始まらない |
 | スペースで選んだ 1 件に F2・Enter | F2 で名前の変更、Enter でファイル管理は表示・ピッカーは選んだ結果が返る |
 | スペースで 2 件選んで Ctrl+C → 別のフォルダで Ctrl+V | 2 件が貼られる |
 | フォルダのボタンでスペース | フォルダが開く |
-| 行の操作のアイコンでスペース | そのアイコンの操作が動く（例: 名前の変更のアイコンで確認の入力欄） |
+| 行の操作のアイコンでスペース（名前のボタンから Tab で届く） | そのアイコンの操作が動く（名前の変更のアイコンで入力欄） |
+| リスト表示の上下・左右 | 上下は 1 項目ずつ。左右は受けず、フォーカスがほかの項目へ動かない（Firefox はフォーカスを外すことがあり、それはブラウザの既定の動き） |
+| 端でのキー | 表が受けた矢印は端でも既定の動き（スクロール）を止める。受けないキーは止めない |
 | 一覧の先頭で ArrowUp、最後で ArrowDown | 動かず、`dropzone` もスクロールしない |
-| アイコン表示の上下 | 列の数（先頭と同じ `offsetTop` の項目の数）だけ移る。下の行の真下が無いときは最後の項目へ |
+| アイコン表示の上下・左右 | 上下は列の数（先頭と同じ `offsetTop` の項目の数。1280×800 では 6 つの組み合わせで 9、2 つで 7）だけ移る。下の行の真下が無いときは最後の項目へ。左右は 1 項目 |
 | `dropzone` にフォーカスして矢印 | 選んでいる最初の項目、無ければ先頭の項目へ |
-| `many/`（60 件）で ArrowDown を押し続ける | フォーカスのある項目がいつも `dropzone` の中に見えている（リスト表示は見出しの行に隠れない）。ページ（とシェルのモーダル）のスクロールは動かない |
-| 名前をクリックして 450 ミリ秒以内に ArrowDown | 前の項目で名前の変更が始まらず、フォーカスは次の項目にある |
+| `many/`（60 件）で矢印を押し続ける | フォーカスのある項目がいつも `dropzone` の中に見えている（リスト表示は見出しの行に隠れない）。ページ（とシェルのモーダル）のスクロールは動かない |
+| 名前をクリックした直後（450 ミリ秒以内）の矢印 | 前の項目で名前の変更が始まらず、フォーカスは次の項目にある |
 | 検索欄・名前の変更の入力欄・右クリックメニュー・プレビューの中で矢印 | 一覧のフォーカスは動かない（入力欄はカーソル、メニューは項目が移る） |
-| シェルで `a=31` を開き直した画面・開き直したモーダルでスペース 1 回 | 選択が 1 回だけ変わる（リスナーが重なっていない） |
 | ページのエラー | 0 件 |
 
-フォーカスの見え方: `out/shots/` の画面写真で、選んでいない項目と選んだ項目のどちらでも、フォーカスのある項目が見分けられる。
+シェルで開き直した画面・開き直したモーダルでリスナーが重なっていないことは、`manage-shell`・`picker-modal` の組み合わせのすべての確認（スペース 1 回で 1 回だけ変わる、など）で見ている。
+
+フォーカスの見え方: `out/shots/` の画面写真（Chromium と Firefox、リスト表示とアイコン表示、選んでいない項目と選んだ項目）で、フォーカスのある項目が見分けられる。
+
+結果（2026-12-14、bad9e7f18）:
+
+- M1・M2: `diff -r out/base out/m1`・`diff -r out/base out/m2` が空（M2 の Firefox のピッカーのモーダルのリスト表示は、待ちを直して流し直した `out/m2b` で空）。
+- M3: `diff -r out/base out/m3final` の違いは、16 の組み合わせのそれぞれで R39・R40・R43・R44・R45a の 5 行だけで、中身は上の表のとおり。
+- check: 16 の組み合わせで全 PASS（1 回目はリスト表示の左右の基準で Firefox の 4 つが FAIL。基準を「ほかの項目へ動かない」に直して全 PASS。Surprises の実装時）。
+- 画面写真: Firefox のリスト表示の選んだ行で見分けられなかったので、`filebrowser.css` に枠を足した（Decision Log の 11 の結果）。
 
 ## Idempotence and Recovery
 
-- 記録用のスクリプトは、組み合わせごとに `assets/images/fb1810/` を作り直してから流すので、何度流しても同じ状態から始まる。途中で止まって `assets/images/fb1810/` が残ったら、`docker exec -w /var/www/html evo-validate-1810-app rm -rf assets/images/fb1810`（基点は `evo-validate-1810base-app`）で消す。
-- 出力のディレクトリは段階ごとに別（`out/base`・`out/m1`・`out/m2`・`out/m3`）。流し直すときは、そのディレクトリを消してから流す。
+- 記録用のスクリプトは、組み合わせごとに `content/images/fb1810/` を作り直してから流すので、何度流しても同じ状態から始まる。途中で止まって `content/images/fb1810/` が残ったら、`docker exec -w /var/www/html evo-validate-1810-app rm -rf content/images/fb1810`（基点は `evo-validate-1810base-app`）で消す。
+- 出力のディレクトリは段階ごとに別（`out/base`・`out/m1`・`out/m2`・`out/m3final`）。流し直すときは、そのディレクトリを消してから流す。
 - `/tmp/evo1810/` が消えたら（WSL の再起動など）、Concrete Steps の 0 の 4・6・7 をやり直す（基点の記録も取り直す）。基点の環境は M3 が終わるまで止めない。
 - 段階の途中で記録に違いが出たら、違いの行を「計画どおりの変化」と「不具合」に分け、不具合ならその段階のコミットの前に直す。コミット後に見つかったら、その段階を直すコミットを足す（履歴は書き換えない）。
 - 後片付け（PR を出したあと）: `EVO_VALIDATE_NAME=evo-validate-1810 EVO_BIND_IP=127.0.0.18 docker compose --project-directory "$WT" -f "$WT/compose.yml" -f "$WT/.github/validation/compose.validation.yml" down -v`、基点も同じ形で `down -v`、`git -C "$WT" worktree remove "$BASE"`、`rm -rf /tmp/evo1810`。本人が画面で確かめたいと言ったときは、作業ブランチの環境を残す。
-- 完了処理: 実装と検証が終わったら「ExecPlan の実装と検証が完了した」ことを告げ、本人の確認（朝の確認を含む）を得てから、`.agent/PLANS.md` の「完了処理プロトコル」に従ってアーカイブする。
+- 完了処理: 実装と検証が終わったら「ExecPlan の実装と検証が完了した」ことを告げ、本人の確認を得てから、`.agent/PLANS.md` の「完了処理プロトコル」に従ってアーカイブする。
 
 ## Artifacts and Notes
 
 - Issue: #1810
 - ブランチ: `refactor/1810-filebrowser-keyboard`（基点 a181bd7b1）
-- PR: 未作成（1 本。M1 で下書きを作り `Refs #1810`、M3 で `Closes #1810` にする）
-- 想定のコミット:
-  - `docs(plan): ファイルブラウザのキー操作と選択の整理の ExecPlan を追加`
-  - M1 `refactor(filebrowser): 一覧のキー操作を 1 つの表にまとめる`（`filebrowser.js`）
-  - M2 `refactor(filebrowser): 選択の操作と範囲の起点を selection.js にまとめる`（`js/selection.js`・`js/grid.js`・`filebrowser.js`）
-  - M3 `feat(filebrowser): 矢印キーで項目を移り、スペースキーで選べるようにする`（`js/grid.js`・`filebrowser.js`、要るときだけ `filebrowser.css`）
-  - 計画の更新 `docs(plan): …の進み具合を更新`
-- 作業用: `/tmp/evo1810/record-fb.js`（記録用のスクリプト）、`/tmp/evo1810/out/`（記録と画面写真）、検証環境 `evo-validate-1810`（127.0.0.18）と `evo-validate-1810base`（127.0.0.19）
+- PR: 未作成（1 本。本文は `Closes #1810`）
+- コミット:
+  - ea9eac0a1 `docs(plan): ファイルブラウザのキー操作と選択の整理の ExecPlan を追加`
+  - db53154ff M1 `refactor(filebrowser): 一覧のキー操作を 1 つの表にまとめる`（`filebrowser.js`）
+  - 4e766696c M2 `refactor(filebrowser): 選択の操作と範囲の起点を selection.js にまとめる`（`js/selection.js`・`js/grid.js`・`filebrowser.js`）
+  - bad9e7f18 M3 `feat(filebrowser): 矢印キーで項目を移り、スペースキーで選べるようにする`（`js/grid.js`・`js/selection.js`・`filebrowser.js`・`filebrowser.css`）
+  - 計画の更新 `docs(plan): ファイルブラウザのキー操作の ExecPlan を実装の結果に合わせる`
+- 作業用: `/tmp/evo1810/record-fb.js`（記録用のスクリプト）、`/tmp/evo1810/check-fb.js`（`--mode=check` の中身）、`/tmp/evo1810/run-wt.sh`・`run-base.sh`（環境変数をそろえて記録を流す。`EVO_MAILPIT_PORT`・`NODE_PATH` の値もここ）、`/tmp/evo1810/out/`（記録・`check.log`・画面写真の `shots/`）、`/tmp/evo1810/base.zip`・`head.zip`（配布 zip）、検証環境 `evo-validate-1810`（127.0.0.18）と `evo-validate-1810base`（127.0.0.19）
+- 配布 zip: 基点 1,900,247 バイト、作業ブランチ 1,904,675 バイト（+4,428）
 
 ## Interfaces and Dependencies
 
-- `js/selection.js`（新規）: `export function createSelection(ctx)`。`ctx` は `{ state, getOrder: () => string[], onChange: () => void }`。返り値は `{ pick(name, { range, toggle }), replace(names), clear() }`。`state.selection`（`Set`）は同じオブジェクトのまま書き換える。
-- `createGrid(ctx)`（`js/grid.js`）: `ctx.selection` を足す（M2）。返り値に `fileNames()`（M2）、`canMoveFocus(target, key)`・`moveFocus(target, key)`・`fileNameAt(target)`・`toggleAt(target)`（M3）を足す。既存の返り値（`renderList` など）は変えない。
+- `js/selection.js`（新規）: `export function createSelection(ctx)`。`ctx` は `{ state, getOrder: () => string[], onChange: () => void }`。返り値は `{ pick(name, { range, toggle, keepAnchor }), replace(names), clear() }`（`keepAnchor` は M3。真なら起点を動かさない。Shift+矢印だけが使う）。`state.selection`（`Set`）は同じオブジェクトのまま書き換える。
+- `createGrid(ctx)`（`js/grid.js`）: `ctx.selection` を足す（M2）。返り値に `fileNames()`（M2）、`canMoveFocus(target, key)`・`moveFocus(target, key, mode)`・`fileNameAt(target)`・`toggleAt(target)`（M3）を足す。`mode` は `'select'`（矢印）・`'focus'`（Ctrl・Cmd+矢印）・`'range'`（Shift+矢印）。既存の返り値（`renderList` など）は変えない。
+- `KEY_BINDINGS`（`filebrowser.js`）: `mods` は `'ctrl'`・`'shift'`・`'none'`。M3 で足した行は、矢印 4 つ × `none`・`ctrl`・`shift` の 12 行（それぞれ `moveFocus` の `'select'`・`'focus'`・`'range'`）と、スペース（`none`）の 1 行。M1 の 5 行（Ctrl+C・X・V、F2、Enter）と合わせて 18 行。
 - `createMarquee()`（`js/marquee.js`）: 変えない。`onChange` の受け手だけが変わる。
 - 変えないもの: 入口の `behaviors`（`js/picker.js`・`js/manage.js`）、`registerEntry()`・`window.EvoFileBrowserEntries`、イベント `evofb:selectionchange`・`evofb:navigate` の中身と出る回数、`lib/BrowserView.php` の HTML、PHP・API・言語ファイル。
 - 外の道具: Playwright（作業用のディレクトリに入れる。リポジトリには入れない）、Chromium・Firefox、検証環境（`compose.yml` と `.github/validation/compose.validation.yml`、`.github/validation/lib.js`・`setup-site.js`・`smoke.js`）。
