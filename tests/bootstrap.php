@@ -21,7 +21,7 @@ register_shutdown_function(static function () {
         return;
     }
     // --list-tests などはテストを走らせずに終わる
-    foreach ($_SERVER['argv'] ?? [] as $arg) {
+    foreach (globalv('argv', []) as $arg) {
         if (strpos((string) $arg, '--list-') === 0) {
             return;
         }
