@@ -46,7 +46,7 @@
 | ロール | `new_role`・`edit_role`・`save_role`・`delete_role` | ロールの作成・表示・保存・削除。`save_role` は特別（後述） |
 | 設定・保守 | `settings` | グローバル設定 |
 | | `file_manager`・`bk_manager`・`export_static` | ファイル管理・バックアップ・静的 HTML の書き出し |
-| | `logs`・`view_eventlog`・`delete_eventlog`・`remove_locks` | ログの表示・イベントログ・ロックの解除 |
+| | `logs`・`view_eventlog`・`delete_eventlog`・`remove_locks` | ログの表示（管理操作ログ・ログイン履歴の画面とユーザー編集画面のタブ）・イベントログ・ロックの解除 |
 | その他 | `help`・`change_password`・`save_password`・`empty_cache` | ヘルプ・パスワードの変更・キャッシュの更新 |
 
 `save_role` は、ロールの編集画面で任意のロールの権限を書き換えられる。自分のロールも書き換えられるので、持てば実質的にほかのすべての権限を付けられる。画面ではほかの権限と同じ 1 つのチェックに見える（「管理者」の判定で特別扱いする理由は次の節）。
