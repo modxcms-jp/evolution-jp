@@ -630,7 +630,7 @@ class DocumentParser
             return '';
         }
 
-        $qs = getv();
+        $qs = $this->removeTrackingParameters(getv());
         if (isset($qs['id'])) {
             unset($qs['id']);
         }
