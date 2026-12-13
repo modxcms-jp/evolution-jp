@@ -18,6 +18,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Assign labels
         uses: mauroalderete/action-assign-labels@671a4ca2da0f900464c58b8b5540a1e07133e915 # v1.5.1
@@ -31,9 +33,6 @@ jobs:
               - type: 'fix'
                 nouns: ['fix']
                 labels: ['バグ修正']
-              - type: 'enhancement'
-                nouns: ['enhancement']
-                labels: ['改善／拡張']
               - type: 'refactor'
                 nouns: ['refactor']
                 labels: ['リファクタ']
@@ -52,9 +51,3 @@ jobs:
               - type: 'chore'
                 nouns: ['chore']
                 labels: ['雑務']
-              - type: 'security'
-                nouns: ['security']
-                labels: ['セキュリティ']
-              - type: 'breaking_change'
-                nouns: ['breaking change']
-                labels: ['破壊的変更']

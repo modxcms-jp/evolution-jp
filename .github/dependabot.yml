@@ -4,3 +4,11 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    labels:
+      - ci/cd
+    commit-message:
+      prefix: ci
+    groups:
+      github-actions:
+        patterns:
+          - "*"
