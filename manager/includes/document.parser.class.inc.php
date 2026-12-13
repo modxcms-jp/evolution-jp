@@ -4975,6 +4975,8 @@ class DocumentParser
         }
 
         $replace = [];
+        $links = [];
+        $useAbs = $this->config('link_tag_url') === 'abs';
         foreach ($matches[1] as $i => $key) {
             $key_org = $key;
             $key = $this->evalSnippets(
@@ -5007,28 +5009,17 @@ class DocumentParser
                 } else {
                     $docid = $key;
                 }
-
-                // makeUrl() は生の URL を返す。[~ ~] は HTML に出すので & を &amp; にする
-                $value = preg_replace('/&(?!amp;)/', '&amp;', (string)$this->makeUrl($docid, '', $args, 'rel'));
-                if (!$value) {
-                    $this->logEvent(
-                        0,
-                        '1',
-                        $this->parseText(
-                            [
-                                'Can not parse linktag [+linktag+]',
-                                '<a href="index.php?a=27&id=[+docid+]">[+request_uri+]</a>',
-                                MODX_SITE_URL
-                            ],
-                            [
-                                'linktag' => sprintf('[~%s~]', $key_org),
-                                'request_uri' => $this->decoded_request_uri,
-                                'docid' => $this->documentIdentifier
-                            ]
-                        ),
-                        "Missing parse link tag(ResourceID:{$this->documentIdentifier})"
-                    );
+                $links[$i] = [
+                    'docid' => $docid,
+                    'args' => $args,
+                    'modifiers' => $modifiers,
+                    'key' => $key,
+                    'key_org' => $key_org,
+                ];
+                if (!$useAbs) {
+                    $replace[$i] = $this->makeLinkTagUrl($links[$i], 'rel');
                 }
+                continue;
             } else {
                 $value = $this->getIdFromAlias($key);
                 if (!$value) {
@@ -5041,8 +5032,71 @@ class DocumentParser
             }
             $replace[$i] = $value;
         }
-        $content = str_replace($matches[0], $replace, $content);
+        if (!$useAbs || !$links) {
+            return str_replace($matches[0], $replace, $content);
+        }
+
+        // ルート相対パスのとき、出現位置ごとに必要な形式の URL だけを生成する。同じタグ・同じ形式は 1 回だけ生成して再利用する
+        $built = [];
+        foreach ($matches[0] as $i => $tag) {
+            if (!isset($links[$i])) {
+                $content = str_replace($tag, $replace[$i], $content);
+                continue;
+            }
+            $parts = explode($tag, $content);
+            $content = array_shift($parts);
+            foreach ($parts as $part) {
+                $form = $this->isLinkTagAfterPath($content) ? 'rel' : 'abs';
+                if (!isset($built[$tag][$form])) {
+                    $built[$tag][$form] = $this->makeLinkTagUrl($links[$i], $form);
+                }
+                $content .= $built[$tag][$form] . $part;
+            }
+        }
         return $content;
+    }
+
+    /**
+     * リンクタグ 1 つ分の URL を生成する（$form は makeUrl() の scheme: abs / rel）。修飾子を適用し、生成できないときはログに記録する
+     */
+    private function makeLinkTagUrl(array $link, $form)
+    {
+        // makeUrl() はエスケープしない URL を返す。[~ ~] は HTML に出力するため & を &amp; に変換する
+        $value = preg_replace('/&(?!amp;)/', '&amp;', (string)$this->makeUrl($link['docid'], '', $link['args'], $form));
+        if (!$value) {
+            $this->logEvent(
+                0,
+                '1',
+                $this->parseText(
+                    [
+                        'Can not parse linktag [+linktag+]',
+                        '<a href="index.php?a=27&id=[+docid+]">[+request_uri+]</a>',
+                        MODX_SITE_URL
+                    ],
+                    [
+                        'linktag' => sprintf('[~%s~]', $link['key_org']),
+                        'request_uri' => $this->decoded_request_uri,
+                        'docid' => $this->documentIdentifier
+                    ]
+                ),
+                "Missing parse link tag(ResourceID:{$this->documentIdentifier})"
+            );
+        }
+        if ($link['modifiers'] !== false) {
+            $value = $this->applyFilter($value, $link['modifiers'], $link['key']);
+        }
+        return $value;
+    }
+
+    /**
+     * リンクタグの直前がパスの途中か判定する。直前が「/」、または [(site_url)]・[(base_url)] のタグなら、
+     * 相対パスで出力して「/」の重複を防ぐ
+     */
+    private function isLinkTagAfterPath($before)
+    {
+        return substr($before, -1) === '/'
+            || substr($before, -12) === '[(site_url)]'
+            || substr($before, -12) === '[(base_url)]';
     }
 
     public function getConfig($name = '', $default = '')
