@@ -3,7 +3,7 @@
 // 合否判定の check が 1 件でも落ちれば終了コード 1。既知差（1.2 系でもともと異なる挙動）は info で参考表示し、
 // 終了コードには影響させない（基準状態でも異常終了させないため）。
 const { chromium } = require('playwright');
-const { config, newPage, login, clearMail, latestMail, isSafeModeLogin } = require('./lib');
+const { config, newPage, waitForIdle, login, clearMail, latestMail, isSafeModeLogin } = require('./lib');
 
 const LABEL = process.argv[2] || 'run';
 const results = [];
@@ -56,7 +56,7 @@ const bad = t => /Fatal error|Parse error|SQL syntax|Execution of a query to the
                 const dialogs = [];
                 lp.on('dialog', d => { dialogs.push(d.message()); d.accept(); });
                 await lp.goto(m[0].replace(/^https?:\/\/[^/]+/, config.base));
-                await lp.waitForLoadState('networkidle').catch(() => {});
+                await waitForIdle(lp);
                 info('再設定リンクが a=28 へ進む（1.2 系は進まないことがある）', /a=28/.test(lp.url()) && dialogs.length === 0 && !(await isSafeModeLogin(lp)), `url=${lp.url()}`);
                 await lp.context().close();
             }

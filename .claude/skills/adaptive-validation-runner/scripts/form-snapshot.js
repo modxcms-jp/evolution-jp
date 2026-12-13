@@ -22,7 +22,7 @@
 const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
-const { config, login, clickAlertOk, sql, refreshCache } = require('./lib');
+const { config, login, waitForIdle, clickAlertOk, sql, refreshCache } = require('./lib');
 
 // 毎回変わる値は伏せる（保存後の画面に出る sessToken も含む）
 const MASK_NAMES = ['csrf_token', 'sessToken'];
@@ -200,7 +200,7 @@ function writeJson(file, data) {
         await page.setViewportSize({ width: opts.width, height: 900 });
         page.on('dialog', d => d.accept().catch(() => {}));
         await page.goto(config.manager + opts.path);
-        await page.waitForLoadState('networkidle').catch(() => {});
+        await waitForIdle(page);
         await page.waitForSelector('form', { state: 'attached', timeout: 15000 });
 
         if (opts.shots) {
@@ -271,7 +271,7 @@ function writeJson(file, data) {
             if (!done) {
                 throw new Error('--submit の後、30 秒たっても画面が切り替わらない');
             }
-            await page.waitForLoadState('networkidle').catch(() => {});
+            await waitForIdle(page);
             await page.waitForTimeout(500);
         }
 
