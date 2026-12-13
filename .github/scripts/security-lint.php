@@ -31,9 +31,11 @@
 
 $root = dirname(__DIR__, 2);
 foreach (array_slice($argv, 1) as $arg) {
-    if (strpos($arg, '--root=') === 0) {
-        $root = rtrim(substr($arg, 7), '/');
+    if (strpos($arg, '--root=') !== 0 || strlen($arg) === 7) {
+        fwrite(STDERR, "知らない引数です: {$arg}（使えるのは --root=<ルート> だけです）\n");
+        exit(2);
     }
+    $root = rtrim(substr($arg, 7), '/');
 }
 
 // 状態を変えるが、CSRF の一覧に入れない processor のアクション（理由を書く）

@@ -26,9 +26,19 @@
  */
 
 $root = dirname(__DIR__, 2);
+$tagArg = null;
 foreach (array_slice($argv, 1) as $arg) {
     if (strpos($arg, '--root=') === 0) {
+        if (strlen($arg) === 7) {
+            fwrite(STDERR, "--root= にルートが指定されていません\n");
+            exit(2);
+        }
         $root = rtrim(substr($arg, 7), '/');
+    } elseif ($tagArg === null && strpos($arg, '--') !== 0) {
+        $tagArg = $arg;
+    } else {
+        fwrite(STDERR, "知らない引数です: {$arg}（使えるのは [比べるタグ] [--root=<ルート>] です）\n");
+        exit(2);
     }
 }
 // 本体のバージョンの末尾の J を外す処理は、実行時の本体にある関数を正とする（他のクラスに依存しないファイル）
@@ -137,12 +147,6 @@ function manifestString($json, $key)
     return is_array($data) && isset($data[$key]) && is_string($data[$key]) ? $data[$key] : null;
 }
 
-$tagArg = null;
-foreach (array_slice($argv, 1) as $arg) {
-    if (strpos($arg, '--root=') !== 0) {
-        $tagArg = $arg;
-    }
-}
 $tag = baseTag($root, $tagArg);
 [$code] = git($root, ['rev-parse', '--verify', '--quiet', $tag . '^{commit}']);
 if ($code !== 0) {

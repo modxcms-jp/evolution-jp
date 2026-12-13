@@ -15,14 +15,20 @@ zip=""
 for arg in "$@"; do
     case "$arg" in
         --root=*) root="${arg#--root=}"; list="${root}/.github/scripts/release-required-files.txt" ;;
+        --*) echo "知らない引数です: ${arg}" >&2; exit 2 ;;
         *) zip="$arg" ;;
     esac
 done
+if [ ! -f "$list" ]; then
+    echo "必須ファイルの一覧がありません: ${list}" >&2
+    exit 2
+fi
+
 if [ -z "$zip" ]; then
     tmp="$(mktemp -d)"
     trap 'rm -rf "$tmp"' EXIT
     zip="${tmp}/evo.zip"
-    bash "${root}/.github/scripts/build-release-zip.sh" HEAD "$zip"
+    bash "$(dirname "${BASH_SOURCE[0]}")/build-release-zip.sh" HEAD "$zip"
 fi
 
 entries="$(zipinfo -1 "$zip")"
