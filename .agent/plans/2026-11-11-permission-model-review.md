@@ -84,7 +84,7 @@ M6 の計画でコードを読んで分かったこと（2026-12-07、origin/mai
 
 - 古いサイトの Editor（id 2。`install/sql/default_settings.sql` で入れたサイト）は、`delete_document` が 0、`empty_trash` が 1 のことがある。1.0.15J の行は正しく（`delete_document` 1・`empty_trash` 0）、`move_document` の列が入った 1.0.20J から 1.2.6J まで、新規インストールの値が入れ替わっていた（1.3.0J で直した）。d234b721b（`fix(install): 投稿担当者の既定の権限のずれを直す`）は新規インストールの値だけを直し、既存の Editor を直すマイグレーションは無い（ロール 3 には `20261031_093958_fix_shifted_role3_permissions` がある）。依存の表に「`empty_trash` は `delete_document` を要る」を入れると、この既定のロールから `empty_trash` が外れるので、M6 の表には入れない（Decision Log の未決 D10）。
 - 古いサイトの投稿担当者（id 3。`default_settings_custom.sql` で入れたサイト）で、ずれた 18 の値のどれかを利用者が変えた行は、`20261031_093958_fix_shifted_role3_permissions` が触らないので、ずれたまま残る。この行には M6 の表で `delete_user`・`delete_snippet`・`new_chunk`・`delete_chunk`・`save_module` が外れる（`edit_*` が 0 で、ずれで 1 になった値。1.2.6J の行で確かめた）。外れるのは、ずれで付いた権限だけ。
-- アップグレードのフィクスチャ（`.claude/skills/adaptive-validation-runner/scripts/upgrade-fixture-data.sql`）のロール 2（Editor）は、`new_document`・`save_document`・`save_role` が 1 で、`edit_document`・`edit_role` を入れていない（列の既定の 0 になる）。M6 の表で `new_document`・`save_document`・`save_role` が外れる。ロール 1 は、どのタグでも外れない（足した列は baseline がロール 1 だけ 1 にし、入れた列は組で 1）。フィクスチャの説明（`references/upgrade-fixtures.md` の「ロール 2（`save_role=1` で一部の権限が 0）」）は、流し込む前の値として正しいまま。上げたあとのロール 2 の `save_role` は 0 になる。
+- アップグレードのフィクスチャ（`.github/validation/upgrade-fixture-data.sql`）のロール 2（Editor）は、`new_document`・`save_document`・`save_role` が 1 で、`edit_document`・`edit_role` を入れていない（列の既定の 0 になる）。M6 の表で `new_document`・`save_document`・`save_role` が外れる。ロール 1 は、どのタグでも外れない（足した列は baseline がロール 1 だけ 1 にし、入れた列は組で 1）。フィクスチャの説明（`references/upgrade-fixtures.md` の「ロール 2（`save_role=1` で一部の権限が 0）」）は、流し込む前の値として正しいまま。上げたあとのロール 2 の `save_role` は 0 になる。
 - `file_upload` を見るのはピッカー（`PickerScope::allows()`。`manager/media/browser/evo/lib/PickerScope.php:139`）と、TinyMCE7 の `FileBrowserResolver.php:74`・`datauri_store.class.inc.php:151` だけ。ファイル管理（a=31）は `ManageScope::authorize()` が `file_manager` だけを見て、`ManageScope::allows()` は常に true を返す（`ManageScope.php:94`）。`file_upload` は `file_manager` と別の場所の権限なので、依存させない。`20261121_180000_add_file_upload_permission` が全ロールに 1 を入れたこととも合う。
 - 移動の処理 a=52（`move_document.processor.php:5,9`）は `move_document`・`edit_document` だけを見るので、`save_document` の無いロールでも直接の POST なら移動できる。入口は a=51（`save_document` も要る）だけ。表の `move_document` → `save_document` で外れるのは、この直接の POST だけ。
 - `publish_document` を見る処理は、どれも `save_document` も求める（`publish_content.processor.php:5`・`unpublish_content.processor.php:5`・`batch_content.processor.php:17`・`publish_draft.dynamic.php:8`・`unpublish_draft_content.processor.php:6`・`publish_draft_content.processor.php:7`・`save_draft_content.processor.php:7`）。`save_document` の無いロールの `publish_document` は、入口の出し分け（`document_menu.class.php:155` の下書きの分岐）のほかに効き目が無い。
@@ -310,11 +310,11 @@ M6 は「権限 A を持つには権限 B が要る」という依存の表を 1
 
 M0: 修正前の記録
 
-1. 検証環境を `adaptive-validation-runner` の手順で `develop/1.4` に立て、`scripts/smoke.js` が全 PASS することを確かめる。
+1. 検証環境を `adaptive-validation-runner` の手順で `develop/1.4` に立て、`.github/validation/smoke.js` が全 PASS することを確かめる。
 2. ロールを用意する。既定の 1・2・3 に加え、カスタムのロールを管理画面（a=38）で作る: `R_mv`（3 から `publish_document` を外す）、`R_pub`（`publish_document` だけ）、`R_del`（`delete_document` だけ）、`R_new`（`new_document` だけ）、`R_noedit`（3 から `edit_document` を外す）、`R_saverole`（3 に `edit_role`・`save_role`）、`R_saveuser`（3 に `edit_user`・`save_user`）、`R_chunk`（`new_chunk`・`edit_chunk`・`save_chunk`）、`R_webuser`（`edit_web_user`・`delete_web_user`）、`R_roledel`（`delete_role` だけ）、`R_mod`（`exec_module` だけ）、`R_import`（3 に `import_static`）。ロールの編集画面でオンに固定の 8 個は全ロールで 1。
 3. 利用者を用意する: `admin`（ロール 1）、`webmaster`（2、所属なし）、`editor`（3、管理側のユーザーグループ G1 に所属）、`editor0`（3、所属なし）、カスタムのロールごとに 1 人（所属なし。`R_saverole`・`R_saveuser`・`R_mod` は G1 所属の人も）。`R_import` の利用者は「許可するリソース」をフォルダ F に絞った人も作る。
 4. データ: フォルダ F とその子、文書グループ D1（G1 に結びつける）・D2（G1 以外のグループ G2 に結びつける）、D1・D2 をそれぞれ付けた文書、モジュール X1（グループの制限なし）・X2（G1 に制限）・X3（所属者の無いグループ G3 に制限）。設定は V0（`use_udperms=0`、既定）と V1（`use_udperms=1`）の 2 通り。
-5. 記録のスクリプトを作業用ディレクトリ（リポジトリの外）に置き、`scripts/lib.js` のログインのヘルパーで各利用者×V0・V1 について次を取って TSV に残す。入口: メニュー（a=1&f=menu）の項目、ツリーの右クリックの項目（`tree.php` の出力）、一覧 a=120（F と 0）のボタン・右クリック・一括のボタン、文書の情報 a=3 のボタン、編集画面 a=27 のボタン、ダッシュボード a=2 のアイコン、エレメントの管理 a=76 のタブ、ユーザー a=75・Web ユーザー a=99・ロール a=86・モジュール a=106 の一覧の表示と右クリック。処理: a=51・52・61・62・6・63・94・121（各 op）・112（M1〜M3）の応答（成功・エラー 3・`access_permission_denied` など）。処理を試した文書は、毎回 DB のダンプから戻す（`php evo db:export` / `db:import`）。
+5. 記録のスクリプトを作業用ディレクトリ（リポジトリの外）に置き、`.github/validation/lib.js` のログインのヘルパーで各利用者×V0・V1 について次を取って TSV に残す。入口: メニュー（a=1&f=menu）の項目、ツリーの右クリックの項目（`tree.php` の出力）、一覧 a=120（F と 0）のボタン・右クリック・一括のボタン、文書の情報 a=3 のボタン、編集画面 a=27 のボタン、ダッシュボード a=2 のアイコン、エレメントの管理 a=76 のタブ、ユーザー a=75・Web ユーザー a=99・ロール a=86・モジュール a=106 の一覧の表示と右クリック。処理: a=51・52・61・62・6・63・94・121（各 op）・112（M1〜M3）の応答（成功・エラー 3・`access_permission_denied` など）。処理を試した文書は、毎回 DB のダンプから戻す（`php evo db:export` / `db:import`）。
 6. あわせて、Surprises の要確認を確かめる: 利用者の保存の処理が、付けるロールを保存する人の権限の範囲で確かめるか（M0 では記録だけ。そろえるのは M7）。
 
 期待: Surprises の食い違いが、表のとおりに観測される（例: `R_mv` はツリーと一覧のボタンに「移動」が出て、押すと a=51 がエラー 3。`R_pub` は右クリックに「公開」が出て、a=61 がエラー 3。`R_del` は右クリックの「削除」で a=6 が通り、一覧のボタンには「削除」が出ない）。既定のロールの利用者は、どの入口でも出た項目が通る。
@@ -338,7 +338,7 @@ M3〜M5: 決定が出たら、Decision Log の結論に合わせて手順を書�
 
 M6: 権限の依存（Plan of Work の「M6 の進め方」が中身の正。ここは手順と確かめ方）
 
-M0 の記録は残っていない（Surprises）ので、M6 の確かめは、単体確認と、検証環境で作るロールで完結させる。コンテナは `adaptive-validation-runner` の手順で立て、`scripts/smoke.js` が全 PASS することを先に確かめる。表の接頭辞は環境に合わせる（下では `modx_`）。
+M0 の記録は残っていない（Surprises）ので、M6 の確かめは、単体確認と、検証環境で作るロールで完結させる。コンテナは `adaptive-validation-runner` の手順で立て、`.github/validation/smoke.js` が全 PASS することを先に確かめる。表の接頭辞は環境に合わせる（下では `modx_`）。
 
 1. ブランチ: `refactor/1357-m6-permission-dependencies`（origin/main 2614cb348 から作成済み）。着手の前に `git merge-tree --write-tree HEAD origin/main` で main との衝突が無いことを確かめ、遅れていれば origin/main を取り込む。
 2. ManagerAPI: `ex_managerapi.php` に `PERMISSION_DEPENDENCIES`・`permissionDependencies()`・`normalizeRolePermissions()` を足す（docblock に、使う場所（保存の処理・ロールの編集画面・マイグレーション）と「足さずに外す」向きを書く）。確認:
@@ -350,7 +350,7 @@ M0 の記録は残っていない（Surprises）ので、M6 の確かめは、�
 4. ロールの保存: `save_role.processor.php` で正規化と `noticeDialog()`。言語ファイル（`manager/includes/lang/japanese-utf8.inc.php`・`english.inc.php`）に `notice_role_permissions_removed` を足す（`ui-wording.md`）。確認は 6 で画面と一緒に行う。
 5. ロールの編集画面: `mutate_role.dynamic.php` の `render_form()` に `data-permission`・`data-requires`、JS の差し替え、説明の 1 行（言語ファイルの `role_permission_requires_note`）。確認:
    docker compose -p evo-validate exec app php -l manager/actions/permission/mutate_role.dynamic.php
-6. 画面と保存の確認（Playwright。`scripts/lib.js` のログインのヘルパーで admin。作業用ディレクトリのスクリプト）:
+6. 画面と保存の確認（Playwright。`.github/validation/lib.js` のログインのヘルパーで admin。作業用ディレクトリのスクリプト）:
    - a=35&id=3（投稿担当者）を開き、「リソースの編集」（`edit_document`）のチェックを外す。期待: 「リソースの保存」「公開」「移動」「削除」「作成」のチェックが外れて押せなくなり、隠し欄（`name="save_document"` など）が 0。もう 1 度付けると、押せるようになるがチェックは外れたまま。「リソースの保存」を付けると「公開」「移動」が押せるようになる。
    - 「Select all」を付けると全部が付き、外すと固定の 8 個のほかは外れ、`edit_*` を要る権限は押せなくなる。
    - 保存（a=36）して `php evo db:query "SELECT edit_document, save_document, publish_document, move_document, delete_document, new_document FROM modx_user_roles WHERE id=3"` が画面のとおり。保存のあと元の値に戻しておく（もう 1 度画面で付けて保存）。
@@ -364,7 +364,7 @@ M0 の記録は残っていない（Surprises）ので、M6 の確かめは、�
    - もう 1 度 `php evo migrate` → 期待: 適用するものが無い。`php evo migrate:status` で 1 回だけ記録。記録の行を `php evo db:query "DELETE FROM modx_migrations WHERE id='<新しいマイグレーションの id>'"` で消してもう 1 度流すと、ロールの値・設定は変わらず、ログも増えない（冪等）。
    - ダッシュボード（a=2）: admin で警告が出て、ロール名のリンクが a=35 の各ロールを開く。「次からこの警告を表示しない」を押すと、次から出ない。`edit_role` の無い利用者（投稿担当者）には出ない。ロール名に `[*pagetitle*]` や `<b>` を入れたロールでも、そのまま文字として出る。
 8. 既定のロールで変わらないこと: 新規インストールの直後（`setup-site.js` のまま）に、記録の行を消して `php evo migrate` を流し、`SELECT * FROM modx_user_roles` が前後で同じ・ログに `Removed role permissions` が無い・`role_permission_removals` の設定が無いこと。
-9. アップグレード: `scripts/upgrade-fixture.js` で 1.0.0J と 1.3.0J のフィクスチャを作って流し込み、アップデーターで上げる（`references/upgrade-fixtures.md`）。期待: ロール 2（Editor）から `new_document`・`save_document`・`save_role` が外れ、ロール 1 は変わらない。システムログに 1 件、ダッシュボードに警告。`snapshot`・`diff` の差は今までと同じ（M6 は列を変えない）。
+9. アップグレード: `.github/validation/upgrade-fixture.js` で 1.0.0J と 1.3.0J のフィクスチャを作って流し込み、アップデーターで上げる（`references/upgrade-fixtures.md`）。期待: ロール 2（Editor）から `new_document`・`save_document`・`save_role` が外れ、ロール 1 は変わらない。システムログに 1 件、ダッシュボードに警告。`snapshot`・`diff` の差は今までと同じ（M6 は列を変えない）。
 10. 文書: `permissions.md`・`migrations.md`・`deprecations.md`・`method-index.md`（Plan of Work の「作りの要点」の最後の項）。`doc-maintainer` の手順（`/doc-audit`）を通す。
 11. 自己レビューと PR（base は main。タイトル案 `feat(permission): 権限の依存をそろえる（#1357 の M6）`）。本文に、アップグレードで外れる組み合わせ（「M6 の変わる行」）と、D9・D10 を M6b に回したことを書く。
 
@@ -379,7 +379,7 @@ M6b: 権限の意味の決め直し（Plan of Work の M6b が中身の正。こ
 5. 確かめ（作業用ディレクトリ `/home/yamamoto/.claude/jobs/032251a2/tmp/m6b`。M6 のスクリプトを写して使った）: (a) php:7.4-cli で `php -l` と M6 の単体確認 (a)〜(g) を新しい表で流し直す。(b) 1.0.17J〜1.3.1J の既定のロールの値を新しい表に通すと、1.0.20J〜1.2.6J の Editor だけ `empty_trash` が外れ、入れ替わりを直したあとは全部が空。(c) 検証環境で SQL の Editor（配布の値のまま、値を 1 つ変えたもの）にマイグレーションを流し、ログ・設定・隠す印・流し直しを確かめる。(d) `publish_document` の無いロールで移動の入口と a=51 → a=52、`exec_module` だけのロールで a=106 とメニューからの実行、`new_module`・`edit_module` のロールで a=106。(e) 1.0.0J と 1.3.0J のフィクスチャをアップデーターで上げ、1.3.0J にはロール 2 を入れ替わりの Editor にしたものも。
 6. 文書: `permissions.md`・`deprecations.md`・`migrations.md`・`core-issues.md`（入れ替わりの課題の項を、解消したので消した）。
 
-M7〜M9: 決定が出たら同じ形で書き足す。マイグレーションを作るときは `docker compose -p evo-validate exec app php evo make:migration <名前>` で作り、`php evo migrate` と `php evo migrate:status` で 1 回だけ当たること、もう一度実行しても何も変えないことを確かめる。アップグレードは `scripts/upgrade-fixture.js` で、古いサイトのロール（Editor・Publisher）を含むデータから上げて確かめる。
+M7〜M9: 決定が出たら同じ形で書き足す。マイグレーションを作るときは `docker compose -p evo-validate exec app php evo make:migration <名前>` で作り、`php evo migrate` と `php evo migrate:status` で 1 回だけ当たること、もう一度実行しても何も変えないことを確かめる。アップグレードは `.github/validation/upgrade-fixture.js` で、古いサイトのロール（Editor・Publisher）を含むデータから上げて確かめる。
 
 M10: PHP 7.4（`references/environment.md` の PHP 7.4 の節）と、DB を `mysql:5.7` の公式イメージにした環境で、M0 の記録の V0・V1 を admin・webmaster・editor・editor0・`R_mv`・`R_saverole` について取り直し、PHP 8 側の最後の記録と一致すること。M1 の UPDATE（結びつきへの JOIN）が MySQL 5.7 で通ること（M1 で 5.7・8.0 は確認済み）。
 

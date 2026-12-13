@@ -61,8 +61,8 @@ EVO_VALIDATE_NAME=evo-validate-fix500 EVO_BIND_IP=127.0.0.2 NODE_PATH=<work>/pw/
 docker compose -f compose.yml \
   -f .github/validation/compose.validation.yml up -d --build
 
-# 2. Playwright（リポジトリには入れない）
-mkdir -p <work>/pw && cd <work>/pw && npm init -y && npm install playwright@1.48.2 && npx playwright install chromium
+# 2. Playwright（リポジトリには入れない。<版> は .github/validation/ci-setup.sh の playwright_version と同じにする）
+mkdir -p <work>/pw && cd <work>/pw && npm init -y && npm install playwright@<版> && npx playwright install chromium
 cd -   # リポジトリのルートへ戻る
 
 # 3. インストールと初期設定（サンプルサイトと権限の弱いユーザー付き）

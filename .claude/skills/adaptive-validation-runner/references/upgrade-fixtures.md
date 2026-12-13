@@ -118,9 +118,7 @@ rm -rf temp/logs/system/*
 
 ### 動作確認済みのタグ
 
-`build` と `load` は、次の 19 個のすべてで、`--charset` の両方ともエラー無しで終わる（Docker の mariadb:11）。
-
-1.0.0J・1.0.5J・1.0.6J・1.0.7J・1.0.10J・1.0.14J.r9・1.0.16J・1.0.17J・1.0.20J・1.0.26J・1.1.0J・1.2.0J・1.2.1J・1.2.2J・1.2.3J・1.2.4J・1.2.5J・1.2.6J・1.3.0J
+`build` と `load` は、`.github/validation/upgrade-tags.txt` のタグのすべてで、`--charset` の両方ともエラー無しで終わる（Docker の mariadb:11）。一覧はそのファイルが正本で、夜間の CI（`nightly-validation.yml`）もこれを使う。
 
 1.3.0J は、release/1.3.x へ `overlay` してアップデーターで 1.3.1J まで上がることも確かめた（PHP 8.4）
 

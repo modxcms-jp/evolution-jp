@@ -7,6 +7,7 @@
 #   （manager/docker/Dockerfile の FROM だけを変える。references/environment.md の「ほかの PHP の版で検証するとき」）
 set -euo pipefail
 
+# Playwright の版の正本はここ（references/environment.md はこの値を指す）
 playwright_version="1.49.1"
 
 pw="${RUNNER_TEMP:?RUNNER_TEMP が無い}/pw"
@@ -25,11 +26,21 @@ mkdir -p "$pw"
 } >> "${GITHUB_ENV:?GITHUB_ENV が無い}"
 
 if [ -n "${EVO_PHP_VERSION:-}" ]; then
+    case "$EVO_PHP_VERSION" in
+        [0-9].[0-9]) ;;
+        *) echo "EVO_PHP_VERSION は MAJOR.MINOR の形（例: 7.4）: ${EVO_PHP_VERSION}" >&2; exit 1 ;;
+    esac
     dockerfile="${RUNNER_TEMP}/Dockerfile.php${EVO_PHP_VERSION}"
-    sed "1s/.*/FROM php:${EVO_PHP_VERSION}-apache/" manager/docker/Dockerfile > "$dockerfile"
+    # FROM php:<版>-apache の行を名指しで置き換える（何行目かには頼らない）
+    sed -E "s/^FROM php:[^ ]+-apache\$/FROM php:${EVO_PHP_VERSION}-apache/" manager/docker/Dockerfile > "$dockerfile"
+    # 置き換えたあとに FROM が 1 行だけで、値が期待どおりであること
+    if [ "$(grep -c '^FROM ' "$dockerfile")" != "1" ] || ! grep -qx "FROM php:${EVO_PHP_VERSION}-apache" "$dockerfile"; then
+        echo "Dockerfile の FROM を php:${EVO_PHP_VERSION}-apache に置き換えられなかった" >&2
+        exit 1
+    fi
     # PHP 7.4 は Debian 11。apt のリポジトリがアーカイブへ移り、deb.debian.org のままでは apt-get install が 404 で止まる
     if [ "$EVO_PHP_VERSION" = "7.4" ]; then
-        sed -i '1a RUN sed -i "s|deb.debian.org|archive.debian.org|" /etc/apt/sources.list' "$dockerfile"
+        sed -i '/^FROM /a RUN sed -i "s|deb.debian.org|archive.debian.org|" /etc/apt/sources.list' "$dockerfile"
     fi
     echo "EVO_DOCKERFILE=${dockerfile}" >> "$GITHUB_ENV"
 fi

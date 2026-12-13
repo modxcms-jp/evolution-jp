@@ -17,7 +17,7 @@
 #   取得できない場合がある（詳細は references/environment.md）
 # - 既定の管理者パスワードを使うため、HTTP と mailpit はループバックアドレス（既定 127.0.0.1）にだけ公開し、
 #   DB と SMTP は外へ公開しない
-# - ビルドの引数 USER_ID・GROUP_ID は EVO_UID・EVO_GID（既定 1000）で渡す。CI の runner のユーザーは 1000 とは限らず、
+# - ビルドの引数 USER_ID・GROUP_ID は EVO_UID・EVO_GID（既定は環境変数の UID・GID、無ければ 1000）で渡す。CI の runner のユーザーは 1000 とは限らず、
 #   マウントした作業ツリーに書けなくなるため（bash の UID は環境変数として渡らないので、compose.yml の ${UID} は使えない）
 # - EVO_DOCKERFILE で、ビルドに使う Dockerfile を差し替えられる（PHP 7.4 など。references/environment.md の「ほかの PHP の版で検証するとき」）。
 #   ビルドの基準（context）はリポジトリのルートのまま
@@ -31,8 +31,8 @@ services:
     build:
       dockerfile: ${EVO_DOCKERFILE:-./manager/docker/Dockerfile}
       args:
-        USER_ID: ${EVO_UID:-1000}
-        GROUP_ID: ${EVO_GID:-1000}
+        USER_ID: ${EVO_UID:-${UID:-1000}}
+        GROUP_ID: ${EVO_GID:-${GID:-1000}}
     volumes:
       - ${EVO_SITE_DIR:-./}:/var/www/html
     environment:
