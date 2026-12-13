@@ -144,11 +144,12 @@
 | 要素 | 入るもの |
 | --- | --- |
 | スニペット | `[[Ditto? &depth=`2`]]` のタグに書いた引数、または `runSnippet()` の第 2 引数 |
+| 修飾子として呼んだ DB のスニペット | 空（`` :cut=`10` `` のオプションは `$opt` で読む） |
 | プラグイン | `invokeEvent()` の `$extParams`（イベントが渡した値） |
 | モジュール | 空（モジュールの呼び出しに引数は無い） |
 
 - タグの引数は書かれたままの文字列。`runSnippet()` の引数と `invokeEvent()` の `$extParams` は、渡した値のまま
-- 入れ子のスニペット・プラグインが動いたあとは、外側の値に戻る（`enterSnippet()`・`leaveSnippet()` が `SystemEvent::saveParams()`・`restoreParams()`、`invokeEvent()` が `saveState()`・`restoreState()` で控えて戻す）。`event()->params` も同じで、プラグインの中で `setParam()` した値は外側へ漏れない
+- 入れ子のスニペット・プラグインが動いたあとは、外側の値に戻る（`enterSnippet()`・`leaveSnippet()` と、修飾子の `MODIFIERS::getValueFromPHP()` が `SystemEvent::saveParams()`・`restoreParams()`、`invokeEvent()` が `saveState()`・`restoreState()` で控えて戻す）。`event()->params` も同じで、プラグインの中で `setParam()` した値は外側へ漏れない
 - 例: `array_key_exists('depth', event()->callParams)` は、呼び出しに `&depth` を書いたときだけ真
 
 ### プリセット
@@ -181,7 +182,7 @@
 
 - スニペットは空を返し、プラグインは飛ばし（ほかのプラグインは動く）、モジュールは画面の本文の欄にエラーの文を出す
 - ログにエラー（type 3。タイトル `Element manifest`、コンテキストに `type` と `name`）を、1 回の要求につき要素ごとに 1 件だけ残す。読めない理由は、要素の編集画面の「プロパティ」タブが出す（`EvoElementProperties::inspect()`）
-- 例外: 修飾子として呼ぶ経路（`manager/includes/extenders/ex_modifiers.php` の `getValueFromPHP()`）は `Props` を見ないので、読めない要素も動く
+- スニペットを修飾子として呼んだとき（`[*pagetitle:mySnippet*]`）も同じで、動かさずに空を返す
 - 既定値の無いまま動かすと、引数の抜けで誤った出力になるため。キャッシュの `名前Props` には `null` が入り、実行側は `array_key_exists()` で見る（`cache-mechanism.md`）
 
 ### 動くのに要るバージョン
