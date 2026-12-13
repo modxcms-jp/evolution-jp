@@ -16,6 +16,8 @@
 //   confirmOverwrite(names, host)  サーバーが同じ名前があると返したとき、保存する名前(names)を並べて上書きしてよいか確かめる。
 //                                  true なら、そのファイルだけを上書きで送り直す
 //
+// 一覧のキー操作: 一覧で受けるキー(Ctrl+C・X・V、F2、Enter)は、KEY_BINDINGS の表だけに書く。keydown を受けるのは onListKeydown の 1 つだけ。
+//
 // 外の JS 向けのイベント(#evoFileBrowser から bubbles: true の CustomEvent で出す。detail.scope は入口の名前 picker / manage):
 //   evofb:navigate          一覧を読み終えたとき。detail は { scope, folder }(folder はルートからの相対パス)
 //   evofb:selectionchange   選択が変わったとき。detail は { scope, folder, names }(names は選んだファイルの名前)。同じ選択では出さない
@@ -715,86 +717,99 @@ function init(root, entry, behaviors) {
         }
     });
 
-    // Ctrl/Cmd + C・X・V。#evoFileBrowser の中にフォーカスがあるときだけ受ける
-    // (リスナーは root に付けるので、モーダルを閉じて root が消えれば一緒に消える)
-    root.addEventListener('keydown', function (e) {
-        if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.defaultPrevented) {
-            return;
-        }
-        var key = e.key.toLowerCase();
-        if (key !== 'c' && key !== 'x' && key !== 'v') {
-            return;
-        }
-        // 入力欄での通常のコピー・貼り付けや、選択した文字のコピーを横取りしない
-        if (e.target.closest('input, textarea, select, [contenteditable]')) {
-            return;
-        }
-        if (root.querySelector('.evo-fb-overlay[open]') || contextMenu.isOpen()) {
-            return;
-        }
+    // --- 一覧のキー操作 ---
+    // 一覧で受けるキーは、この表 KEY_BINDINGS だけに書く(keydown を受けるのは onListKeydown の 1 つだけ)。
+    // 行は { key, mods, when, run }。key は e.key(1 文字のキーは小文字で比べる。スペースは ' ')。
+    // mods は 'ctrl'(Ctrl か Cmd を押し、Alt と Shift を押していない)か 'none'(Ctrl・Cmd・Alt・Shift のどれも押していない)。
+    // when(e) が真のときだけ preventDefault() して run(e) を呼ぶ。偽なら何もしない(ブラウザの既定の動きのまま)。
+    // 共通の条件(行ごとには書かない): すでに preventDefault された・変換中・入力欄の中・開いているダイアログがある・右クリックメニューが開いているときは受けない。
+    // ダイアログ(js/overlay.js の Esc)・右クリックメニュー(js/contextmenu.js)・名前の変更の入力欄(js/grid.js)・テキストと画像の編集は、
+    // 開いている間フォーカスを持つ部品が自分でキーを受けるので、一覧の表には書かない。
+    // リスナーは root にだけ付ける(root が消えれば一緒に消える。document・window に付けると、画面を開き直すたびに残って重なる)
+
+    // 文字を選んでいるときは、Ctrl+C・X のコピーと切り取りを、ブラウザの文字のコピーに任せる
+    function hasTextSelection() {
         var selection = window.getSelection();
-        if (selection && selection.toString() !== '') {
-            return;
-        }
-        if (key === 'v') {
-            if (!canPasteTo(state.folder)) {
-                return;
-            }
-            e.preventDefault();
-            pasteTo(state.folder);
-            return;
-        }
-        if (state.selection.size === 0) {
-            return;
-        }
-        e.preventDefault();
-        setClipboard(key === 'c' ? 'copy' : 'cut');
-    });
+        return !!selection && selection.toString() !== '';
+    }
 
-    // F2: 選んでいる 1 件の名前の変更を始める(入力欄・ダイアログ・右クリックメニューが開いているときは受けない)
-    root.addEventListener('keydown', function (e) {
-        if (e.key !== 'F2' || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.defaultPrevented || e.isComposing) {
-            return;
-        }
-        if (!canRenameSelection() || e.target.closest('input, textarea, select, [contenteditable]')) {
-            return;
-        }
-        if (root.querySelector('.evo-fb-overlay[open]') || contextMenu.isOpen()) {
-            return;
-        }
-        e.preventDefault();
-        startRenameFor(Array.from(state.selection)[0]);
-    });
-
-    // Enter: 一覧でファイルを 1 件選んでいるときに、ダブルクリックと同じく openFile を呼ぶ。
-    // フォーカスが一覧そのものか、選んでいるファイルの名前・サムネイルのボタンにあるときだけ受ける。
-    // 入力欄・ダイアログ・右クリックメニューが開いているとき、ほかのボタンでは動かさない(Enter でそのボタンを押す)
-    root.addEventListener('keydown', function (e) {
-        if (e.key !== 'Enter' || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.defaultPrevented || e.isComposing) {
-            return;
-        }
-        if (state.selection.size !== 1 || e.target.closest('input, textarea, select, [contenteditable]')) {
-            return;
-        }
-        if (root.querySelector('.evo-fb-overlay[open]') || contextMenu.isOpen()) {
-            return;
+    // Enter でファイルを開く(ダブルクリックと同じ)条件を満たすときは、そのファイル。満たさなければ null。
+    // ファイルを 1 件選んでいて、フォーカスが一覧そのものか、選んでいるファイルの名前・サムネイルのボタンにあるときだけ。
+    // ほかのボタンでは受けず、Enter はそのボタンを押す
+    function enterOpensSelection(e) {
+        if (state.selection.size !== 1) {
+            return null;
         }
         var name = Array.from(state.selection)[0];
         if (e.target !== dropzoneEl) {
             var itemBtn = e.target.closest('[data-role="name"], [data-role="thumb"]');
             var itemEl = itemBtn && itemBtn.closest('.evo-fb-item-file');
             if (!itemEl || itemEl.getAttribute('data-name') !== name) {
-                return;
+                return null;
             }
         }
-        var file = findFile(name);
-        if (!file) {
+        return findFile(name) || null;
+    }
+
+    var KEY_BINDINGS = [
+        {
+            key: 'c', mods: 'ctrl',
+            when: function () { return state.selection.size > 0 && !hasTextSelection(); },
+            run: function () { setClipboard('copy'); }
+        },
+        {
+            key: 'x', mods: 'ctrl',
+            when: function () { return state.selection.size > 0 && !hasTextSelection(); },
+            run: function () { setClipboard('cut'); }
+        },
+        {
+            key: 'v', mods: 'ctrl',
+            when: function () { return !hasTextSelection() && canPasteTo(state.folder); },
+            run: function () { pasteTo(state.folder); }
+        },
+        // F2: 選んでいる 1 件の名前の変更を始める
+        {
+            key: 'F2', mods: 'none',
+            when: canRenameSelection,
+            run: function () { startRenameFor(Array.from(state.selection)[0]); }
+        },
+        // Enter: フォーカスのあるボタンを押したことにはしない(名前の変更の開始などが重ならないように)
+        {
+            key: 'Enter', mods: 'none',
+            when: function (e) { return enterOpensSelection(e) !== null; },
+            run: function (e) { behaviors.openFile(enterOpensSelection(e), host); }
+        }
+    ];
+
+    function keyMatches(e, binding) {
+        if (typeof e.key !== 'string' || (e.key.length === 1 ? e.key.toLowerCase() : e.key) !== binding.key) {
+            return false;
+        }
+        if (binding.mods === 'ctrl') {
+            return (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey;
+        }
+        return !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey;
+    }
+
+    function onListKeydown(e) {
+        if (e.defaultPrevented || e.isComposing) {
             return;
         }
-        // フォーカスのあるボタンを Enter で押したことにはしない(名前の変更の開始などが重ならないように)
+        if (e.target.closest('input, textarea, select, [contenteditable]')) {
+            return;
+        }
+        if (root.querySelector('.evo-fb-overlay[open]') || contextMenu.isOpen()) {
+            return;
+        }
+        var binding = KEY_BINDINGS.find(function (b) { return keyMatches(e, b); });
+        if (!binding || !binding.when(e)) {
+            return;
+        }
         e.preventDefault();
-        behaviors.openFile(file, host);
-    });
+        binding.run(e);
+    }
+
+    root.addEventListener('keydown', onListKeydown);
 
     // --- 選択に対する操作の表 ---
     // 右クリックメニューと下の選択の帯は、どちらもこの表から作る(並び・文言・出す条件・実行がここだけにある)。
