@@ -19,13 +19,28 @@
  *   manifest.json から読む（M3 から）ので、変えても DB の入れ直しは要らない（設定値は DB に残る）。M2 までは DB の
  *   properties が定義を持つので、properties だけを変えても既存のサイトの DB には届かない。
  *
- * 実行: php .github/scripts/element-version-lint.php [比べるタグ]
+ * 実行: php .github/scripts/element-version-lint.php [比べるタグ] [--root=<ルート>]
  * 違反がなければ "0 violations" と出して終了コード 0、あれば 1 で終わる（タグや版を読めないときは 2）。
  * 比べた要素の数と、比べられずに飛ばした要素の数（タグ側の manifest.json が読めない・version が無い・まだコミットしていない）も出す。
  * 要 git。CI では actions/checkout に fetch-depth: 0 と fetch-tags: true を付ける。
  */
 
 $root = dirname(__DIR__, 2);
+$tagArg = null;
+foreach (array_slice($argv, 1) as $arg) {
+    if (strpos($arg, '--root=') === 0) {
+        if (strlen($arg) === 7) {
+            fwrite(STDERR, "--root= にルートが指定されていません\n");
+            exit(2);
+        }
+        $root = rtrim(substr($arg, 7), '/');
+    } elseif ($tagArg === null && strpos($arg, '--') !== 0) {
+        $tagArg = $arg;
+    } else {
+        fwrite(STDERR, "知らない引数です: {$arg}（使えるのは [比べるタグ] [--root=<ルート>] です）\n");
+        exit(2);
+    }
+}
 // 本体のバージョンの末尾の J を外す処理は、実行時の本体にある関数を正とする（他のクラスに依存しないファイル）
 require_once $root . '/manager/includes/version_requirement.class.inc.php';
 
@@ -132,7 +147,7 @@ function manifestString($json, $key)
     return is_array($data) && isset($data[$key]) && is_string($data[$key]) ? $data[$key] : null;
 }
 
-$tag = baseTag($root, $argv[1] ?? null);
+$tag = baseTag($root, $tagArg);
 [$code] = git($root, ['rev-parse', '--verify', '--quiet', $tag . '^{commit}']);
 if ($code !== 0) {
     fwrite(STDERR, "タグ {$tag} が見つかりません\n");

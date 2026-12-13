@@ -10,11 +10,18 @@
  * あわせて、検証のクラスの自己確認をする（スクリプトの中の小さな例。正しいものが通り、壊れたものが落ち、
  * スキーマの知らないキーワードが例外になること）。manifest.json が 0 件でも、この確認は走る。
  *
- * 実行: php .github/scripts/element-manifest-lint.php
+ * 実行: php .github/scripts/element-manifest-lint.php [--root=<ルート>]
  * 違反がなければ "N manifests, self-check ok" と出して終了コード 0、あれば 1 で終わる（クラスを読めないときは 2）。
  */
 
 $root = dirname(__DIR__, 2);
+foreach (array_slice($argv, 1) as $arg) {
+    if (strpos($arg, '--root=') !== 0 || strlen($arg) === 7) {
+        fwrite(STDERR, "知らない引数です: {$arg}（使えるのは --root=<ルート> だけです）\n");
+        exit(2);
+    }
+    $root = rtrim(substr($arg, 7), '/');
+}
 define('MODX_BASE_PATH', $root . '/');
 define('MODX_CORE_PATH', $root . '/manager/includes/');
 
