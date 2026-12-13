@@ -1117,7 +1117,7 @@ return [
     'setting_link_tag_url' => 'リンクタグ [~ID~] の出力形式',
     'setting_link_tag_url_abs' => 'ルート相対パス（/column/）',
     'setting_link_tag_url_rel' => '相対パス（column/）',
-    'setting_link_tag_url_desc' => '相対パスを使用する場合は、テンプレートに &lt;base href&gt; の指定が必要です。リンクタグの直前が「/」・[(site_url)]・[(base_url)] の場合は、この設定にかかわらず相対パスで出力します。',
+    'setting_link_tag_url_desc' => '相対パスを使用する場合は、テンプレートに &lt;base href&gt; の指定が必要です。リンクタグの直前が「/」・[(site_url)]・[(base_url)] の場合は、この設定にかかわらず相対パスで出力します。存在しない URL への応答（404）では、設定にかかわらずルート相対パスで出力します。',
     'setting_site_timezone' => 'サイトのタイムゾーン',
     'setting_site_timezone_desc' => '日時の表示と入力に使うタイムゾーンです。このタイムゾーンの今の時刻は<strong>[%s]</strong>です。',
     'setting_site_timezone_php_differs' => 'PHP の時間帯は %1$s で、今の時刻は<strong>[%2$s]</strong>です。サイトのタイムゾーンと違うので、意図した値か確かめてください。',

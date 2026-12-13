@@ -1115,7 +1115,7 @@ return [
     'setting_link_tag_url' => 'Link tag [~ID~] output format',
     'setting_link_tag_url_abs' => 'Root-relative path (/column/)',
     'setting_link_tag_url_rel' => 'Relative path (column/)',
-    'setting_link_tag_url_desc' => 'A relative path requires &lt;base href&gt; in the template. A link tag right after "/", [(site_url)] or [(base_url)] is always output as a relative path, regardless of this setting.',
+    'setting_link_tag_url_desc' => 'A relative path requires &lt;base href&gt; in the template. A link tag right after "/", [(site_url)] or [(base_url)] is always output as a relative path, regardless of this setting. In the response for a URL that does not exist (404), it is always output as a root-relative path.',
     'setting_site_timezone' => 'Site timezone',
     'setting_site_timezone_desc' => 'The timezone used to display and enter dates and times. The current time in this timezone is <strong>[%s]</strong>.',
     'setting_site_timezone_php_differs' => 'The PHP timezone is %1$s, and the current time in it is <strong>[%2$s]</strong>. It differs from the site timezone, so check that the value is what you intend.',
