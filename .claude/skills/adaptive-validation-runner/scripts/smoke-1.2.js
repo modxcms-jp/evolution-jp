@@ -26,7 +26,7 @@ const bad = t => /Fatal error|Parse error|SQL syntax|Execution of a query to the
 
         for (const [name, url, sel] of [
             ['リソース編集(a=27&id=1)', 'index.php?a=27&id=1', '#mutate, form[name="mutate"]'],
-            ['システム設定(a=17)', 'index.php?a=17', 'li.primary'],
+            ['システム設定(a=17)', 'index.php?a=17', '#Button1'],
             ['エレメント管理(a=76)', 'index.php?a=76', '#elementsPane, #tabTemplates'],
             ['チャンク新規(a=77)', 'index.php?a=77', 'input[name="name"]'],
             ['ユーザー管理(a=75)', 'index.php?a=75', 'a[href*="a=11"]'],
