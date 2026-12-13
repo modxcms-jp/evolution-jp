@@ -441,7 +441,7 @@
     },
     {
       "name": "this-without-condition",
-      "title": "条件の修飾子なしの :this（500。#2212 で直す予定）",
+      "title": "条件の修飾子なしの :this（元の値を出す）",
       "source": "#2212",
       "doc": {
         "content": "[*pagetitle:this*]",
@@ -449,18 +449,13 @@
         "longtitle": "Inner"
       },
       "expect": {
-        "status": 500,
-        "log": [
-          {
-            "level": "critical",
-            "exception": "ParseError"
-          }
-        ]
+        "status": 200,
+        "body": "Outer"
       }
     },
     {
       "name": "show-without-condition",
-      "title": "条件の修飾子なしの :show（500。#2212 で直す予定）",
+      "title": "条件の修飾子なしの :show（元の値を出す）",
       "source": "#2212",
       "doc": {
         "content": "[*pagetitle:show*]",
@@ -468,13 +463,8 @@
         "longtitle": "Inner"
       },
       "expect": {
-        "status": 500,
-        "log": [
-          {
-            "level": "critical",
-            "exception": "ParseError"
-          }
-        ]
+        "status": 200,
+        "body": "Outer"
       }
     }
   ]
