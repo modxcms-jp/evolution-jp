@@ -560,28 +560,67 @@
     },
     {
       "name": "arg-unclosed-tag-open",
-      "title": "引数に閉じていないタグの開きがある（区切りは最初のバッククォートで閉じる）",
+      "title": "引数に、外側のタグの組み合わせに影響しない閉じていないタグの開きがある（最初の区切りで閉じる）",
       "doc": {
-        "content": "[*tagreg_n_a:isnotempty:then=`[* open`:else=`E`*]",
+        "content": "[*tagreg_n_a:isnotempty:then=`{{b`:else=`E`*]",
         "pagetitle": "Outer",
         "longtitle": "Inner"
       },
       "expect": {
         "status": 200,
-        "body": "[*tagreg_n_a:isnotempty:then=`"
+        "body": "{{b"
       }
     },
     {
       "name": "arg-unclosed-tag-open-plain",
       "title": "引数に閉じていないプレースホルダーの開きがあり、後ろの引数もある",
       "doc": {
-        "content": "[*tagreg_n_a:is=`10`:then=`a [+ b`:and:is=`10`:then=`c`:else=`E`*]",
+        "content": "[*tagreg_n_a:is=`10`:then=`a [+b`:and:is=`10`:then=`c`:else=`E`*]",
         "pagetitle": "Outer",
         "longtitle": "Inner"
       },
       "expect": {
         "status": 200,
         "body": "E"
+      }
+    },
+    {
+      "name": "arg-regex-plus-minus",
+      "title": "引数の正規表現の [+-] と、後ろの引数の ]]（タグの開きとして数えない）",
+      "doc": {
+        "content": "[*tagreg_n_a:preg=`/^[+-]?\\d+$/`:then=`ok`:else=`a[b[0]]`*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "ok"
+      }
+    },
+    {
+      "name": "arg-regex-paren",
+      "title": "引数の正規表現の [(] と、後ろの引数の )]（タグの開きとして数えない）",
+      "doc": {
+        "content": "[*tagreg_n_a:preg=`/^[(]/`:then=`ok`:else=`arr[f(x)]`*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "arr[f(x)]"
+      }
+    },
+    {
+      "name": "arg-plus-minus-braces",
+      "title": "引数の [+-] と、後ろの引数の }}（タグの開きとして数えない）",
+      "doc": {
+        "content": "[*tagreg_n_a:isnotempty:then=`[+-]`:else=`{a:{b:{c:1}}}`:else=`Z`*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "[+-]"
       }
     }
   ]
