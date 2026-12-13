@@ -86,6 +86,7 @@ description: 不具合報告（GitHub Issue、フォーラム投稿、社内報�
 5. 再現後に `docker compose exec <app-service> php evo.php log:tail --lines=20 --level=error` を実行し、発生したログを特定する。
 6. 必要に応じて `docker compose exec <app-service> php evo.php log:search <message-or-file> --limit=10 --json` で構造化コンテキストを確認する。
 7. 再現できない場合は「再現不能」のまま進めず、前提差分を明示する。
+8. 単体テストか回帰テスト（tag-regression のフィクスチャ）で書けるときは、修正の前に、修正前に失敗するテストを先に書く。種類の選び方と書き方は `assets/docs/testing.md` の「不具合の修正とテスト」を正本とする。
 
 ### create-branch
 1. Issue 番号と症状からブランチ名を提案する（例: `fix/10705-tv-saving-error`）。
@@ -99,7 +100,7 @@ description: 不具合報告（GitHub Issue、フォーラム投稿、社内報�
 1. 調査報告に対するエンジニア承認を確認してから実装を開始する。
 2. `draft-plan` に沿って最小差分で実装する。
 3. 既存パターンを優先し、ヘルパー利用・DB安全性・イベント/キャッシュ影響を確認する。
-4. 必要なテストまたは手動確認を実施し、結果を記録する。画面操作が絡む確認や、main で再現 → 修正ブランチで解消の比較は `adaptive-validation-runner` スキル（`/verify-live`）で行う。
+4. 回帰テストを同じ変更に含め（`assets/docs/testing.md` の「不具合の修正とテスト」）、必要なテストまたは手動確認を実施し、結果を記録する。画面操作が絡む確認や、main で再現 → 修正ブランチで解消の比較は `adaptive-validation-runner` スキル（`/verify-live`）で行う。
 5. 修正後に `docker compose exec <app-service> php evo.php log:tail --lines=20 --level=error` で同じエラーが増えていないことを確認する。
 6. 必要に応じて `docker compose exec <app-service> php evo.php health:check` を実行し、基本健全性を確認する。
 7. CLI 実行結果は検証ログへ要約して残す。
