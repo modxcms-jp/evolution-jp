@@ -17,14 +17,14 @@ const FIXTURE_DIR = path.join(__dirname, 'tag-regression');
 const PREFIX = config.tablePrefix;
 // 入れる要素の名前は、すべてこの接頭辞で始める（入れ直すとき・消すときに、この接頭辞のものだけを消す）
 const NAME_PREFIX = 'tagreg_';
-// その接頭辞で始まる名前に当たる LIKE のパターン（_ は LIKE の記号なのでエスケープする）
-const NAME_LIKE = `'${NAME_PREFIX.replace(/[_%]/g, '\\$&')}%'`;
+// その接頭辞で始まる名前に当たる LIKE のパターン（\ と、LIKE の記号の _・% をエスケープする）
+const NAME_LIKE = `'${NAME_PREFIX.replace(/[\\_%]/g, '\\$&')}%'`;
 // 入れる文書の id の範囲（ケースの文書は、ファイルと並びの順に ID_BASE から振る）と、alias の接頭辞。
 // 消すのは、id がこの範囲にあり、alias がこの接頭辞で始まる文書だけ
 const ID_BASE = 920000;
 const ID_END = 929999;
 const ALIAS_PREFIX = 'tagreg-';
-const ALIAS_LIKE = `'${ALIAS_PREFIX.replace(/[_%]/g, '\\$&')}%'`;
+const ALIAS_LIKE = `'${ALIAS_PREFIX.replace(/[\\_%]/g, '\\$&')}%'`;
 // 比べる断片を囲む目印。テンプレートに書く（パーサーが触らない HTML のコメント）
 const MARK_BEGIN = '<!--tagreg:begin-->';
 const MARK_END = '<!--tagreg:end-->';
