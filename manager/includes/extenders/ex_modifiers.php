@@ -276,14 +276,18 @@ class MODIFIERS
 
         $cmd = '';
         $bt = '';
+        // 引数の外のタグを展開し直す回数。展開しても別のタグが出続ける（自分を返すチャンクなど）ときに止める
+        $expandLimit = (int) (evo()->maxParserPasses ?: 10);
+        $expandCount = 0;
         while ($bt !== $modifiers) {
             $bt = $modifiers;
             // 引数の外（修飾子の名前や、引数と引数のあいだ）に書いたタグ（`x`{{mods}} のように、修飾子の続きを返すもの）は、
             // その場で展開して続きを読み直す。引数の中のタグは、区切ったあとで展開する（下の $result の opt）
-            $tagLength = $this->tagLengthAt($modifiers);
+            $tagLength = $expandCount < $expandLimit ? $this->tagLengthAt($modifiers) : 0;
             if ($tagLength) {
                 $expanded = $this->parseDocumentSource(substr($modifiers, 0, $tagLength));
                 if ($expanded !== substr($modifiers, 0, $tagLength)) {
+                    $expandCount++;
                     $modifiers = $expanded . substr($modifiers, $tagLength);
                     continue;
                 }
