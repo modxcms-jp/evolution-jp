@@ -975,6 +975,62 @@
         "status": 200,
         "body": "b"
       }
+    },
+    {
+      "name": "paren-arg-tag-setting",
+      "title": "括弧の引数（区切りなし）の中のタグに ) がある: [(…)]（#2235）",
+      "source": "#2235",
+      "doc": {
+        "content": "[*pagetitle:replace(Out,[(tagreg_n_set)]):ucase*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "SETER"
+      }
+    },
+    {
+      "name": "paren-arg-tag-replace",
+      "title": "括弧の引数（区切りなし）の中のタグに ) がある: 入れ子の limit(2)（#2235）",
+      "source": "#2235",
+      "doc": {
+        "content": "[*pagetitle:replace(Out,[*longtitle:limit(2)*]):ucase*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "INER"
+      }
+    },
+    {
+      "name": "paren-arg-tag-plain",
+      "title": "括弧の引数（区切りなし）の中のタグに ) がない（#2235）",
+      "source": "#2235",
+      "doc": {
+        "content": "[*pagetitle:replace(Out,[*longtitle*]):ucase*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "INNERER"
+      }
+    },
+    {
+      "name": "paren-arg-tag-last",
+      "title": "括弧の引数の中のタグに ) があり、続く修飾子が無い（#2235）",
+      "source": "#2235",
+      "doc": {
+        "content": "[*pagetitle:replace(Out,[*longtitle:limit(2)*])*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "Iner"
+      }
     }
   ]
 }
