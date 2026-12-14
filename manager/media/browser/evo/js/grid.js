@@ -424,7 +424,11 @@ export function createGrid(ctx) {
                 // サムネイルのクリックでは名前の変更を始めない(始めるのは名前のクリックだけ)。ダブルクリックはファイルを開く
                 // (ピッカーなら選択の確定)。サムネイルのボタンは Tab の止まりに入れず(tabindex="-1")、名前のボタンだけに止まる
                 function selectByClick(e) {
-                    ctx.selection.pick(name, { range: e.shiftKey, toggle: e.ctrlKey || e.metaKey });
+                    if (e.shiftKey) {
+                        ctx.selection.extendTo(name);
+                    } else {
+                        ctx.selection.pick(name, { toggle: e.ctrlKey || e.metaKey });
+                    }
                 }
 
                 thumbBtn.addEventListener('click', function (e) {
@@ -437,7 +441,7 @@ export function createGrid(ctx) {
                 });
 
                 // エクスプローラ準拠: ファイル名クリック=選択、Ctrl/Cmd+クリック=追加選択、
-                // Shift+クリック=直前の選択位置から範囲選択、ダブルクリック=ファイルを開く、
+                // Shift+クリック=範囲の起点から範囲選択(起点は動かさない)、ダブルクリック=ファイルを開く、
                 // 単独選択中の項目を修飾キーなしでもう一度クリック=名前をインライン編集
                 nameBtn.addEventListener('click', function (e) {
                     cancelPendingRename();

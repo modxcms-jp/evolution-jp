@@ -3,7 +3,7 @@
 //
 //   操作                     選択                                    起点                                          使う所
 //   pick(name, { toggle })   name だけ。toggle なら name を足す・外す  name へ移す                                   クリック・矢印・スペース・Ctrl+スペース
-//   extendTo(name, origin)   起点から name まで                      動かさない。無い・一覧に無いときだけ origin    Shift+矢印
+//   extendTo(name, origin)   起点から name まで                      動かさない。無い・一覧に無いときだけ origin    Shift+矢印・Shift+クリック
 //                                                                    (無ければ name)にしてから選ぶ
 //   replace(names)           names                                   動かさない                                    囲み選択・右クリック・読み込んだあとの選択
 //   clear()                  空                                      動かさない                                    読み込みの始め・選択の解除
@@ -39,11 +39,8 @@ export function createSelection(ctx) {
         }
     }
 
-    // options.range は Shift+クリック(起点があれば、起点から name までを選ぶ)
     function pick(name, options) {
-        if (options && options.range && anchor) {
-            selectRange(anchor, name);
-        } else if (options && options.toggle) {
+        if (options && options.toggle) {
             if (state.selection.has(name)) {
                 state.selection.delete(name);
             } else {
