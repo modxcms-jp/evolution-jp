@@ -29,6 +29,7 @@ if (is_file($theme_path)) {
 set_manager_style_placeholders();
 
 evo()->setPlaceholder('modx_charset', $modx_manager_charset);
+evo()->setPlaceholder('lang_attribute', hsc(lang('lang_attribute', 'en')));
 evo()->setPlaceholder('theme', evo()->config('manager_theme'));
 evo()->setPlaceholder('manager_theme', evo()->config('manager_theme'));
 evo()->setPlaceholder('manager_theme_url',
