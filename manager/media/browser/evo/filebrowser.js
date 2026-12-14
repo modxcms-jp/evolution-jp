@@ -18,7 +18,7 @@
 //
 // 選択: state.selection を書き換えるのは js/selection.js の操作(pick・replace・clear)だけ。ここでは書き換えない(読むだけ)。
 //
-// 一覧のキー操作: 一覧で受けるキー(Ctrl+C・X・V、F2、Enter、矢印、スペース)は、KEY_BINDINGS の表だけに書く。keydown を受けるのは onListKeydown の 1 つだけ。
+// 一覧のキー操作: 一覧で受けるキー(Ctrl+C・X・V・A、Esc、F2、Enter・Shift+Enter、矢印、スペース)は、KEY_BINDINGS の表だけに書く。keydown を受けるのは onListKeydown の 1 つだけ。
 //
 // 外の JS 向けのイベント(#evoFileBrowser から bubbles: true の CustomEvent で出す。detail.scope は入口の名前 picker / manage):
 //   evofb:navigate          一覧を読み終えたとき。detail は { scope, folder }(folder はルートからの相対パス)
@@ -907,6 +907,18 @@ function init(root, entry, behaviors) {
             when: function () { return !hasTextSelection() && canPasteTo(state.folder); },
             run: function () { pasteTo(state.folder); }
         },
+        // Ctrl+A: 一覧の中にフォーカスがあるとき、描いているファイルすべてに印を付ける(フォルダには付けない。Shift+矢印と同じ)
+        {
+            key: 'a', mods: 'ctrl',
+            when: inList,
+            run: function () { selection.replace(grid.fileNames()); }
+        },
+        // Esc: 印があれば、すべて外す。印が無ければ受けず、シェルのモーダルを閉じる(shell.js は止めた Esc では閉じない)
+        {
+            key: 'Escape', mods: 'none',
+            when: function (e) { return inList(e) && state.selection.size > 0; },
+            run: function () { selection.clear(); }
+        },
         // F2: 選んでいる 1 件(印が無ければカーソルのファイル)の名前の変更を始める
         {
             key: 'F2', mods: 'none',
@@ -922,6 +934,15 @@ function init(root, entry, behaviors) {
                 onCursorFile(function () { behaviors.openFile(file, host); })(e);
             }
         },
+        // Shift+Enter: 対象のファイルが 1 件(印が 1 つ、または印が無くカーソルのファイル)で編集できるとき、プレビューを通さずに編集のダイアログを開く
+        {
+            key: 'Enter', mods: 'shift', once: true,
+            when: function (e) { return editTarget(e) !== null; },
+            run: function (e) {
+                var file = editTarget(e);
+                onCursorFile(function () { selectionAction('edit').run([file]); })(e);
+            }
+        },
         // スペース: ファイルの名前・サムネイルのボタンにカーソルがあるとき、そのファイルの印を付ける・外す(選択に足す・外す)。
         // 付け外ししたら、次の項目へカーソルを進める(最後の項目ではとどまる)。押し続けでは繰り返さない。
         // フォルダのボタン・行の操作のアイコン・一覧そのものでは受けず、ブラウザの既定の動き(押す・入れ物のスクロール)のまま。Ctrl+スペースは受けない
@@ -934,6 +955,21 @@ function init(root, entry, behaviors) {
             }
         }
     ].concat(ARROWS.reduce(function (rows, arrow) { return rows.concat(arrowRows(arrow)); }, []));
+
+    // 選択の帯の操作の表(SELECTION_ACTIONS)から、id の操作
+    function selectionAction(id) {
+        return SELECTION_ACTIONS.find(function (action) { return action.id === id; });
+    }
+
+    // Shift+Enter で編集するファイル。対象が 1 件で、帯の「編集」が出る条件を満たすときだけ。満たさなければ null
+    function editTarget(e) {
+        var name = cursorFile(e);
+        if (name === null && state.selection.size === 1) {
+            name = Array.from(state.selection)[0];
+        }
+        var file = name === null ? null : findFile(name);
+        return file && isActionAvailable(selectionAction('edit'), [file]) ? file : null;
+    }
 
     // リスト表示の右矢印の「開く」。カーソルのある項目(項目の中のどのボタンでも)を開く。フォルダは、そのフォルダを開く。
     // ファイルは、選択の帯の「開く」と同じ動き(帯に「開く」が無い入口(ピッカー)では何もしない)。選択(印)は変えない。
@@ -949,7 +985,7 @@ function init(root, entry, behaviors) {
             return;
         }
         var file = findFile(at.name);
-        var openAction = SELECTION_ACTIONS.find(function (action) { return action.id === 'open'; });
+        var openAction = selectionAction('open');
         if (file && isActionAvailable(openAction, [file])) {
             openAction.run([file]);
         }

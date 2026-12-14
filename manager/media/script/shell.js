@@ -417,7 +417,8 @@
             closeModal();
         });
         document.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape' && !overlay.classList.contains('hidden')) {
+            // モーダルの中の部品が受けて止めた Esc(ファイルブラウザの印を外すなど)では閉じない
+            if (e.key === 'Escape' && !e.defaultPrevented && !overlay.classList.contains('hidden')) {
                 closeModal();
             }
         });
