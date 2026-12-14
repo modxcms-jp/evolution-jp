@@ -17,6 +17,8 @@
     let currentModalUrl = '';
     // モーダル内でPOST(保存)が行われたか。真なら閉じる際に背後の#mainPaneを再取得する
     let modalDirty = false;
+    // モーダルを開く前にフォーカスのあった要素(押したボタンやリンク)。閉じたときに、そこへフォーカスを戻す
+    let modalOpener = null;
     // openPicker/openFilePickerで開いたピッカーの選択結果を受け取るコールバック
     let pickerCallback = null;
     // 画面を差し替える要求（request()）を始めた順の番号。本体(#mainPane)とモーダルは別に数える。
@@ -447,6 +449,14 @@
         generations.modal++;
         latestDone.modal = true;
         overlay.classList.add('hidden');
+        // 開く前の要素へフォーカスを戻す。モーダルの中にあったフォーカス(中身を消したので body に落ちている)だけを戻し、
+        // 利用者がモーダルの外へ移したフォーカスは動かさない
+        const opener = modalOpener;
+        modalOpener = null;
+        if (opener && opener !== document.body && opener.isConnected
+            && (document.activeElement === document.body || overlay.contains(document.activeElement))) {
+            opener.focus({ preventScroll: true });
+        }
         if (modalDirty) {
             // モーダルで保存された変更を背後の画面へ反映する(#mainPaneを黙って再取得)。
             // 背後が未保存なら、取り直すと書きかけが消えるので取り直さない
@@ -479,6 +489,7 @@
         hoistStylesheets(body);
         if (overlay.classList.contains('hidden')) {
             document.getElementById('evoShellModal').style.translate = '';
+            modalOpener = document.activeElement;
         }
         overlay.classList.remove('hidden');
 
