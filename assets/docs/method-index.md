@@ -106,3 +106,13 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | --- | --- | --- |
 | ファイルを消す（既に無ければ成功。並行の要求とぶつかっても止めない） | `Filesystem::unlinkIfExists($path, &$reason)` | まだあるのに消せなければ false で、警告の文を `$reason` に入れる。警告は外へ出さない。ログは呼び出し側で残す（キャッシュの消去は 1 回につき 1 件） |
 | フォルダーを中身ごと消す | `Filesystem::deleteTree($path, &$failures)` | シンボリックリンクはリンクだけ消す（`assets/docs/file-storage.md`）。失敗したパスは `$failures` に集める |
+
+## ログイン履歴を扱う
+
+使い方の正本は `EvoLoginLog` の docblock と `assets/docs/login-history.md`。
+
+| やりたいこと | 使うもの | 違い・注意 |
+| --- | --- | --- |
+| 管理画面へのログインの試みを 1 行記録する | `EvoLoginLog::record($reason, $internalKey, $username)` | 理由は `EvoLoginLog::REASONS` の鍵。表がなくても止まらない。ログインの処理では `recordLoginAttempt()` が記録と古い行の削除をまとめる |
+| 画面と CLI の絞り込みの条件を組む | `EvoLoginLog::where($filters)`（`count()`・`rows()` が使う） | 条件を画面と CLI に書き写さない |
+| ユーザーのよく使う場所（IP アドレスごとの初回・最終・回数） | `EvoLoginLog::places($internalKey)` | ログインに成功した行だけから作る |

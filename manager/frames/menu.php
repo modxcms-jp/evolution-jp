@@ -331,6 +331,8 @@ if (!isset($modx) || !evo()->isLoggedin()) {
                         evo()->hasPermission('view_eventlog'));// eventlog
                     $item['view_logging'] = item(lang('view_logging'), 13,
                         evo()->hasPermission('logs'));// manager-audit-trail
+                    $item['view_login_history'] = item(lang('login_history'), 136,
+                        evo()->hasPermission('logs'));// login-history
                     $item['view_sysinfo'] = item(lang('view_sysinfo'), 53,
                         evo()->hasPermission('logs'));// system-info
 

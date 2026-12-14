@@ -563,6 +563,14 @@ return [
                         'attr' => ['style' => 'width:400px'],
                         'showIf' => ['use_captcha', '1'],
                     ],
+                    [
+                        'key' => 'login_log_keep_days',
+                        'type' => 'text',
+                        'size' => 5,
+                        'label' => lang('login_log_keep_days_title'),
+                        'desc' => lang('login_log_keep_days_message'),
+                        'after' => lang('login_log_keep_days_unit'),
+                    ],
                 ],
             ],
             [

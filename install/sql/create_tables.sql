@@ -52,6 +52,22 @@ CREATE TABLE IF NOT EXISTS `{PREFIX}manager_log`
     PRIMARY KEY (`id`)
 ) {TABLE_OPTION} COMMENT ='Contains a record of user interaction.';
 
+CREATE TABLE IF NOT EXISTS `{PREFIX}manager_login_log`
+(
+    `id`          int(10)      NOT NULL AUTO_INCREMENT,
+    `internalKey` int(10)      NOT NULL DEFAULT '0',
+    `username`    varchar(255) NOT NULL DEFAULT '',
+    `logged_at`   int(20)      NOT NULL DEFAULT '0',
+    `ip`          varchar(45)  NOT NULL DEFAULT '',
+    `user_agent`  varchar(255) NOT NULL DEFAULT '',
+    `result`      varchar(10)  NOT NULL DEFAULT '',
+    `reason`      varchar(32)  NOT NULL DEFAULT '',
+    PRIMARY KEY (`id`),
+    KEY `logged_at` (`logged_at`),
+    KEY `user_ip` (`internalKey`, `ip`),
+    KEY `ip` (`ip`)
+) {TABLE_OPTION} COMMENT ='Contains a record of each manager login attempt.';
+
 CREATE TABLE IF NOT EXISTS `{PREFIX}manager_users`
 (
     `id`       int(10)      NOT NULL AUTO_INCREMENT,
