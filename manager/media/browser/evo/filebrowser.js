@@ -763,7 +763,7 @@ function init(root, entry, behaviors) {
     // 一覧で受けるキーは、この表 KEY_BINDINGS だけに書く(keydown を受けるのは onListKeydown の 1 つだけ)。
     // 行は { key, mods, view, when, run, once }。押されたキーには、key・mods・view・when が全部合う最初の行を使う。
     //   key   e.key(1 文字のキーは小文字で比べる。スペースは ' ')
-    //   mods  'ctrl'(Ctrl か Cmd を押し、Alt と Shift を押していない)・'shift'(Shift だけを押している)・'alt'(Alt だけを押している)・'none'(Ctrl・Cmd・Alt・Shift のどれも押していない)
+    //   mods  'ctrl'(Ctrl か Cmd を押し、Alt と Shift を押していない)・'shift'(Shift だけを押している)・'none'(Ctrl・Cmd・Alt・Shift のどれも押していない)
     //   view  'list'(リスト表示)・'grid'(アイコン表示)のときだけの行。省くとどちらでも
     //   when  when(e) が真のときだけ受ける
     //   run   受けたときに呼ぶ。省いた行は、受けて既定の動きを止めるだけ
@@ -838,9 +838,9 @@ function init(root, entry, behaviors) {
 
     // 矢印 1 つ分の行。
     // 「移る」は修飾キーごとに 1 行(押し続けると移り続ける)。受けるのは、一覧の中にフォーカスがあり、項目があるとき。
-    // 「命令」は矢印だけの 1 行(押し続けでは繰り返さない。フォルダを次々に開かないため)と、修飾キー付き(Ctrl・Shift・Alt)を受けて止めるだけの行。
+    // 「命令」は矢印だけの 1 行(押し続けでは繰り返さない。フォルダを次々に開かないため)と、Ctrl・Shift 付きを受けて止めるだけの行。
     // 受けるのは、一覧の中にフォーカスがあるとき(項目が無い空のフォルダ・検索 0 件・読み込みの失敗でも、左で上へ戻れる)
-    // (リスト表示の左右を受けないと、Firefox がフォーカスを外し、以降のキー操作が効かなくなる。Alt+左右はブラウザの戻る・進むになるので、Alt も受けて止める)
+    // (リスト表示の左右を受けないと、Firefox がフォーカスを外し、以降のキー操作が効かなくなる)。Alt+左右は受けない(ブラウザの戻る・進むのまま)
     function arrowRows(arrow) {
         if (arrow.move) {
             return MOVE_MODES.map(function (m) {
@@ -854,8 +854,7 @@ function init(root, entry, behaviors) {
         return [
             { key: arrow.key, view: arrow.view, mods: 'none', once: true, when: inList, run: arrow.command },
             { key: arrow.key, view: arrow.view, mods: 'ctrl', when: inList },
-            { key: arrow.key, view: arrow.view, mods: 'shift', when: inList },
-            { key: arrow.key, view: arrow.view, mods: 'alt', when: inList }
+            { key: arrow.key, view: arrow.view, mods: 'shift', when: inList }
         ];
     }
 
@@ -934,9 +933,6 @@ function init(root, entry, behaviors) {
         }
         if (binding.mods === 'shift') {
             return e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey;
-        }
-        if (binding.mods === 'alt') {
-            return e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey;
         }
         return !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey;
     }
