@@ -1,0 +1,28 @@
+{
+  "description": "eForm: 既定のテンプレートで 1 ページに複数のフォームを置いたとき、&formid が効くこと",
+  "source": "#2250",
+  "cases": [
+    {
+      "name": "default-tpl-two-forms",
+      "title": "既定のテンプレートで formid の違う 2 つのフォームを置く（それぞれの hidden の formid が自分の &formid）",
+      "doc": {
+        "content": "[!eForm? &formid=`tagreg_f1` &to=`one@example.com`!]<hr>[!eForm? &formid=`tagreg_f2` &to=`two@example.com`!]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "    <p class=\"error\"></p>\n    <form method=\"post\" action=\"/tagreg-%id:self%.html\">\n    <input name=\"formid\" type=\"hidden\"  value=\"tagreg_f1\" />\n    Name : <input name=\"name\" class=\"text\" type=\"text\" size=\"30\" value=\"\" /><br />\n    Email : <input name=\"email\" class=\"text\" type=\"text\" size=\"30\" value=\"\" /><br />\n    Message : <textarea name=\"message\" rows=\"4\" cols=\"20\" ></textarea><br />\n    <input type=\"submit\" name=\"contact\" class=\"button\" value=\"send\" />\n    </form><hr>    <p class=\"error\"></p>\n    <form method=\"post\" action=\"/tagreg-%id:self%.html\">\n    <input name=\"formid\" type=\"hidden\"  value=\"tagreg_f2\" />\n    Name : <input name=\"name\" class=\"text\" type=\"text\" size=\"30\" value=\"\" /><br />\n    Email : <input name=\"email\" class=\"text\" type=\"text\" size=\"30\" value=\"\" /><br />\n    Message : <textarea name=\"message\" rows=\"4\" cols=\"20\" ></textarea><br />\n    <input type=\"submit\" name=\"contact\" class=\"button\" value=\"send\" />\n    </form>"
+      }
+    },
+    {
+      "name": "default-tpl-single-omitted",
+      "title": "既定のテンプレートで &formid を省くと、hidden の formid は eform のまま",
+      "doc": {
+        "content": "[!eForm? &to=`one@example.com`!]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "    <p class=\"error\"></p>\n    <form method=\"post\" action=\"/tagreg-%id:self%.html\">\n    <input name=\"formid\" type=\"hidden\"  value=\"eform\" />\n    Name : <input name=\"name\" class=\"text\" type=\"text\" size=\"30\" value=\"\" /><br />\n    Email : <input name=\"email\" class=\"text\" type=\"text\" size=\"30\" value=\"\" /><br />\n    Message : <textarea name=\"message\" rows=\"4\" cols=\"20\" ></textarea><br />\n    <input type=\"submit\" name=\"contact\" class=\"button\" value=\"send\" />\n    </form>"
+      }
+    }
+  ]
+}
