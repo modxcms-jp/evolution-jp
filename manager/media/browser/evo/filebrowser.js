@@ -562,6 +562,17 @@ function init(root, entry, behaviors) {
         dropzoneEl.addEventListener('keydown', off);
     }
 
+    // 一つ上のフォルダへ戻り、今までいたフォルダの項目にフォーカスを置く(選択は空)。ルートでは何もしない
+    function goUp() {
+        var segments = state.folder ? state.folder.split('/').filter(Boolean) : [];
+        if (segments.length === 0) {
+            return;
+        }
+        var leaving = segments.pop();
+        state.folder = segments.join('/');
+        load(undefined, { focusFolder: leaving });
+    }
+
     function load(selectName, options) {
         var instant = !!(options && options.instant);
         var allowInitialFallback = isInitialLoad;
@@ -605,7 +616,9 @@ function init(root, entry, behaviors) {
                 emit('evofb:navigate', { folder: state.folder });
                 pruneClipboard();
                 updateClipboardUi();
-                if (hadFocus && document.activeElement === document.body) {
+                // 上のフォルダへ戻ったときは、今までいたフォルダの項目へフォーカスを置く
+                var focusedFolder = !!(options && options.focusFolder) && grid.focusFolder(options.focusFolder);
+                if (!focusedFolder && hadFocus && document.activeElement === document.body) {
                     var focusEl = (!firstList && gridEl.querySelector('.evo-fb-item.is-checked [data-role="name"]')) || dropzoneEl;
                     focusEl.focus({ preventScroll: true });
                     if (firstList && focusEl === dropzoneEl) {
@@ -747,7 +760,7 @@ function init(root, entry, behaviors) {
     // --- 一覧のキー操作 ---
     // 一覧で受けるキーは、この表 KEY_BINDINGS だけに書く(keydown を受けるのは onListKeydown の 1 つだけ)。
     // 行は { key, mods, when, run }。key は e.key(1 文字のキーは小文字で比べる。スペースは ' ')。
-    // mods は 'ctrl'(Ctrl か Cmd を押し、Alt と Shift を押していない)・'shift'(Shift だけを押している)・'none'(Ctrl・Cmd・Alt・Shift のどれも押していない)。
+    // mods は 'ctrl'(Ctrl か Cmd を押し、Alt と Shift を押していない)・'shift'(Shift だけを押している)・'alt'(Alt だけを押している)・'none'(Ctrl・Cmd・Alt・Shift のどれも押していない)。
     // when(e) が真のときだけ preventDefault() して run(e) を呼ぶ。偽なら何もしない(ブラウザの既定の動きのまま)。
     // 共通の条件(行ごとには書かない): すでに preventDefault された・変換中・入力欄の中・開いているダイアログがある・右クリックメニューが開いているときは受けない。
     // ダイアログ(js/overlay.js の Esc)・右クリックメニュー(js/contextmenu.js)・名前の変更の入力欄(js/grid.js)・テキストと画像の編集は、
@@ -829,16 +842,60 @@ function init(root, entry, behaviors) {
             }
         }
     ].concat(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].reduce(function (rows, arrow) {
-        // 矢印: 移った先のファイルだけを選ぶ(エクスプローラと同じ)。Shift+矢印: 範囲の起点から移った先までを選ぶ。Ctrl+矢印: 選択を変えずにフォーカスだけ移す。受ける場所と移り先は grid.js
-        [['none', 'select'], ['ctrl', 'focus'], ['shift', 'range']].forEach(function (row) {
+        // 矢印: 移った先のファイルだけを選ぶ(エクスプローラと同じ)。Shift+矢印: 範囲の起点から移った先までを選ぶ。Ctrl+矢印: 選択を変えずにフォーカスだけ移す。
+        // 受ける場所と移り先は grid.js。リスト表示の左右は、移るのでなく「開く」(右)と「上へ」(左)(listHorizontal)。
+        // 修飾キー付きの左右は、リスト表示では何もせず既定の動きを止める(Alt+左右はブラウザの戻る・進むになるので、Alt も受けて止める)
+        [['none', 'select'], ['ctrl', 'focus'], ['shift', 'range'], ['alt', 'none']].forEach(function (row) {
             rows.push({
                 key: arrow, mods: row[0],
-                when: function (e) { return grid.canMoveFocus(e.target, arrow); },
-                run: function (e) { grid.moveFocus(e.target, arrow, row[1]); }
+                when: function (e) {
+                    if (row[0] === 'alt') {
+                        return state.view === 'list' && (arrow === 'ArrowLeft' || arrow === 'ArrowRight') && grid.canMoveFocus(e.target, arrow);
+                    }
+                    return grid.canMoveFocus(e.target, arrow);
+                },
+                run: function (e) {
+                    if (row[1] === 'none') {
+                        return;
+                    }
+                    if (row[1] === 'select' && state.view === 'list' && (arrow === 'ArrowLeft' || arrow === 'ArrowRight')) {
+                        listHorizontal(e, arrow);
+                        return;
+                    }
+                    grid.moveFocus(e.target, arrow, row[1]);
+                }
             });
         });
         return rows;
     }, []));
+
+    // リスト表示の右矢印は「開く」(フォルダならそのフォルダを開く。ファイルは、そのファイル 1 件を選んでから、選択の帯の「開く」と同じ動き。
+    // 帯に「開く」が無い入口(ピッカー)では何もしない)。左矢印は一つ上のフォルダへ戻る。一覧そのものにフォーカスがあるとき(開いた直後)は、
+    // 右は先頭の項目(選んでいれば、その項目)へ移り、左は上へ戻る。押し続け(auto-repeat)は無視する(フォルダを次々に開かないため)
+    function listHorizontal(e, arrow) {
+        if (e.repeat) {
+            return;
+        }
+        if (arrow === 'ArrowLeft') {
+            goUp();
+            return;
+        }
+        if (e.target === dropzoneEl) {
+            grid.moveFocus(e.target, arrow, 'select');
+            return;
+        }
+        if (grid.openFolderAt(e.target)) {
+            return;
+        }
+        var name = grid.fileNameAt(e.target);
+        var file = name !== null ? findFile(name) : null;
+        var openAction = SELECTION_ACTIONS.find(function (action) { return action.id === 'open'; });
+        if (!file || !isActionAvailable(openAction, [file])) {
+            return;
+        }
+        grid.selectAt(e.target);
+        openAction.run([file]);
+    }
 
     function keyMatches(e, binding) {
         if (typeof e.key !== 'string' || (e.key.length === 1 ? e.key.toLowerCase() : e.key) !== binding.key) {
@@ -849,6 +906,9 @@ function init(root, entry, behaviors) {
         }
         if (binding.mods === 'shift') {
             return e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey;
+        }
+        if (binding.mods === 'alt') {
+            return e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey;
         }
         return !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey;
     }

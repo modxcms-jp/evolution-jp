@@ -385,6 +385,29 @@ export function createGrid(ctx) {
         ctx.selection.pick(fileNameAt(target), { toggle: true });
     }
 
+    // target が一覧のフォルダの項目の中にあれば、そのフォルダを開く(フォルダのボタンのクリックと同じ)。開いたら true
+    function openFolderAt(target) {
+        var item = itemOf(target);
+        if (!item || item.getAttribute('data-kind') !== 'folder') {
+            return false;
+        }
+        item.querySelector('.evo-fb-item-main').click();
+        return true;
+    }
+
+    // 名前のフォルダの項目へフォーカスを置いて見せる(上のフォルダへ戻ったあと、今までいたフォルダへ)。見つかれば true
+    function focusFolder(name) {
+        var item = Array.prototype.find.call(gridEl.querySelectorAll('.evo-fb-item-folder'), function (el) {
+            return el.getAttribute('data-name') === name;
+        });
+        if (!item) {
+            return false;
+        }
+        focusButtonOf(item).focus({ preventScroll: true });
+        revealItem(item);
+        return true;
+    }
+
     // スペースで、フォーカスのあるファイル 1 件だけを選ぶ(クリックと同じ。すでにそれだけなら選択は変わらない)
     function selectAt(target) {
         cancelPendingRename();
@@ -561,6 +584,8 @@ export function createGrid(ctx) {
         moveFocus: moveFocus,
         fileNameAt: fileNameAt,
         isItemButton: isItemButton,
+        openFolderAt: openFolderAt,
+        focusFolder: focusFolder,
         toggleAt: toggleAt,
         selectAt: selectAt,
         startRename: startRename,
