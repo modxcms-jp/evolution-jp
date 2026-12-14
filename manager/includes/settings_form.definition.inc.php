@@ -1018,16 +1018,6 @@ return [
                         'showIf' => ['use_editor', '1'],
                     ],
                     [
-                        'key' => 'fe_editor_lang',
-                        'type' => 'select',
-                        'label' => lang('fe_editor_lang_title'),
-                        'options' => static function () {
-                            return EvoSettingsForm::languages();
-                        },
-                        'desc' => lang('fe_editor_lang_message'),
-                        'showIf' => ['use_editor', '1'],
-                    ],
-                    [
                         'key' => 'editor_css_path',
                         'userAttr' => ['style' => 'width: 250px;'],
                         'scope' => ['system', 'user', 'profile'],

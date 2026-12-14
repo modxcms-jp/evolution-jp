@@ -28,7 +28,6 @@ $default_config = [
     'editor_css_selectors' => '',
     'emailsubject' => 'サイトからのお知らせ',
     'failed_login_attempts' => '5',
-    'fe_editor_lang' => 'ja',
     'friendly_alias_urls' => '1',
     'friendly_url_prefix' => '',
     'friendly_url_suffix' => '.html',

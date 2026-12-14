@@ -22,7 +22,8 @@
 | 文書の列 `haskeywords`・`hasmetatags` とロールの列 `manage_metatags`・`edit_doc_metatags`（1.3 以前から上げたサイトに残る列。`[*haskeywords*]` など） | なし（警告なしで 1.4 で廃止） | 1.4 | なし（値を使う処理は無い。上げたサイトでは、ロールの列は消え、文書の列は 0 だけなら消える。下の「1.4 で消した・変えたもの」） |
 | グローバル設定 `server_protocol`（画面の「サーバータイプ」。`[(server_protocol)]`・`config('server_protocol')`） | なし（警告なしで 1.3 で廃止） | 1.3 | `[(site_url)]`（常に https にするなら `fixed_site_url` を `https://` で書く。`site-url.md`） |
 | グローバル設定 `server_offset_time`（画面の「サーバーオフセットタイム」。`[(server_offset_time)]`・`config('server_offset_time')`） | なし（警告なしで 1.4 で廃止） | 1.4 | `site_timezone`（「サイトのタイムゾーン」。下の「1.4 で消した・変えたもの」） |
-| 言語の名前 `japanese-utf8`・`english`（言語ファイルの名前と、設定 `manager_language`・`fe_editor_lang` の値） | 設定値の変更には警告なし（Ditto・eForm の &language とマイグレーションは警告を残す） | 1.4 | 言語のコード `ja`・`en`（下の「1.4 で消した・変えたもの」） |
+| グローバル設定 `fe_editor_lang`（画面の「フロントエンドエディターの言語」。`[(fe_editor_lang)]`・`config('fe_editor_lang')`） | なし（警告なしで 1.4 で廃止） | 1.4 | なし（読んでいたのは 1.2 系までの TinyMCE 3 だけ。TinyMCE 7 は `manager_language` を使う。下の「1.4 で消した・変えたもの」） |
+| 言語の名前 `japanese-utf8`・`english`（言語ファイルの名前と、設定 `manager_language` の値。`fe_editor_lang` は同じ 1.4 で消した） | 設定値の変更には警告なし（Ditto・eForm の &language とマイグレーションは警告を残す） | 1.4 | 言語のコード `ja`・`en`（下の「1.4 で消した・変えたもの」） |
 | `config.inc.php` の `$https_port`（`init::is_ssl()` のポートの比較） | なし（警告なしで 1.4 で廃止） | 1.4 | なし（もともと効いていなかった。https を常にしたいときは `fixed_site_url` を `https://` で書く。下の「1.4 で消した・変えたもの」） |
 
 ### Document クラス
@@ -210,6 +211,15 @@ PR・Issue: #1854
 - 「はい」のサイトで、`sendRedirect()` の `REDIRECT_REFRESH`（`Refresh` ヘッダー）と、`[~2?a=1&b=2~]` を内容に持つウェブリンクの転送先に `&amp;` が混ざっていたのが直る
 
 PR・Issue: #1789
+
+### fe_editor_lang（フロントエンドエディターの言語）
+
+グローバル設定 `fe_editor_lang`（画面の「フロントエンドエディターの言語」）を消した。警告: なし。読んでいたのは 1.2 系までの TinyMCE 3 だけで、TinyMCE 7 は管理画面の言語（`manager_language`）を使う。アップデートのマイグレーション（`20261214_200000_remove_fe_editor_lang_setting`）が `fe_editor_lang` の行を消す。行が無くなるので `[(fe_editor_lang)]` は空、`config('fe_editor_lang')` は null。
+
+- TinyMCE 3 を入れたままのサイトは、フロントエンドのエディターが英語になる
+- `config('fe_editor_lang')` を読むスニペット・プラグインは、値が null になるので、`manager_language` など別の値に置き換える
+
+PR・Issue: #2241
 
 ### CLI の db:backup
 
@@ -432,7 +442,7 @@ PR・Issue: #2228
 - マイグレーション `20261214_110000_remove_old_language_files` が、旧い名前のファイル（上の表の旧）を消す。外から入れた言語ファイル（`german.inc.php` など）は消さない
 - 移さないもの: ほかの値（外から入れた `german` など）は書き換えず、システムログに警告を残す。管理画面は英語になるので、言語ファイルを `de.php` のように改名し、`language_name` を足してから、設定で選び直す。文書・チャンク・テンプレートに書いた `` &language=`japanese-utf8` `` と、要素の「プロパティ」に選んだ `language` の値も書き換えない（下の書き換え方）
 - アップデートの途中（新しいファイルを置いてから、マイグレーションが値を移し終わるまで）は、設定の値がまだ旧い名前のまま。この間に出る 2 つの画面（公開側の「アップデート中」の表示と、管理画面のアップデート待ちの表示）だけは、旧い名前を `ja`・`en` に読み替えて日本語のまま出す（`manager/includes/update_guard.php` の `evo_update_pending_lexicon()`）。読み替えはこの 2 画面の中だけで、マイグレーションのあとは使われない。ほかの画面（ログイン画面など）は、移し終わるまで英語になる
-- `fe_editor_lang`（フロントエンドエディターの言語）は、値を移すだけ。同梱で読むものは無い（読んでいた旧 TinyMCE 3 だけ）。設定の廃止は別の課題で決める
+- `fe_editor_lang`（フロントエンドエディターの言語）は、このあとのマイグレーション `20261214_200000_remove_fe_editor_lang_setting` が行ごと消す（下の「fe_editor_lang」）
 
 効かなくなる書き方と書き換え方:
 

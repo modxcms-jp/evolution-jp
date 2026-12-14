@@ -366,8 +366,6 @@ return [
     "export_site_failures_more" => '[+count+] more are not listed.',
     "failed_login_message" => 'Enter the number of failed login attempts allowed before blocking a user.',
     "failed_login_title" => 'Failed Login Attempts',
-    "fe_editor_lang_message" => 'Choose a language for the editor to use when used as a front-end editor.',
-    "fe_editor_lang_title" => 'Front-end Editor Language',
     "file_download_file" => 'Download File',
     "file_not_saved" => 'Cannot save file, please ensure target directory is writable!',
     "filemanager_path_message" => 'Sets the range that the <a href="index.php?a=31">File Manager</a> can handle. Unlike the File Picker used while editing content (the small window for picking files), it can manage any directory on this server that you have permission for, including directories outside the document root. Files of any extension can be viewed, edited, deleted, uploaded, created, extracted from zip files and renamed. IIS often does not populate the document_root setting properly. If you are having problems using the File Manager, make sure this path points to the root of your MODX installation.',
