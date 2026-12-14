@@ -6,8 +6,8 @@
 //   extendTo(name)           起点から name まで                      動かさない。無い・一覧に無いときだけ name に   Shift+クリック
 //                                                                    してから選ぶ
 //   add(names)               今の選択に names を足す                 動かさない                                    Shift+矢印
-//   replace(names)           names                                   動かさない                                    囲み選択・右クリック・読み込んだあとの選択
-//   clear()                  空                                      動かさない                                    読み込みの始め・選択の解除
+//   replace(names)           names                                   動かさない                                    囲み選択・右クリック・読み込んだあとの選択・Ctrl+A
+//   clear()                  空                                      動かさない                                    読み込みの始め・選択の解除・Esc
 //
 // どの操作も、書き換えたあとに onChange() を 1 回呼ぶ(一覧のハイライトと選択の帯を直す)。state.selection は同じ Set のまま書き換える。
 

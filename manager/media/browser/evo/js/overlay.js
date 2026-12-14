@@ -27,7 +27,7 @@ function focusableIn(panelEl) {
 }
 
 // 下のボタンの並び(.evo-fb-overlay-footer)では、左右矢印で隣のボタンへフォーカスを移す(端ではとどまる)。
-// 修飾キー付き・入力欄の中・並びの外では受けない
+// 修飾キー付き・入力欄の中・並びの外では受けない。EvoDialog の下のボタンも同じ動き(manager/media/script/evo-dialog.js)
 function moveInFooter(e) {
     if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) {
         return;

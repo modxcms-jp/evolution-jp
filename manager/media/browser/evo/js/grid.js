@@ -145,7 +145,7 @@ export function createGrid(ctx) {
             '</div>';
     }
 
-    // 一覧に描かれているファイルの名前を、並びの順に返す(範囲選択が使う)
+    // 一覧に描かれているファイルの名前を、並びの順に返す(範囲選択と Ctrl+A が使う)
     function fileNames() {
         return Array.prototype.map.call(
             gridEl.querySelectorAll('.evo-fb-item-file'),

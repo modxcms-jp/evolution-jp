@@ -192,7 +192,7 @@ function init(root, entry, behaviors) {
         performRename(name, window.prompt(t('fb_rename_prompt'), name));
     }
 
-    // 選んでいる 1 件の名前を変えられるか(帯のボタン・F2 の共通の条件)
+    // 選んでいる 1 件の名前を変えられるか(帯のボタンの条件)
     function canRenameSelection() {
         return state.selection.size === 1 && state.writable;
     }
@@ -887,12 +887,12 @@ function init(root, entry, behaviors) {
     var KEY_BINDINGS = [
         {
             key: 'c', mods: 'ctrl',
-            when: function (e) { return targetNames(e).length > 0 && !hasTextSelection(); },
+            when: function (e) { return !hasTextSelection() && canRunOnTargets('copy', e); },
             run: function (e) { setClipboard('copy', targetNames(e)); }
         },
         {
             key: 'x', mods: 'ctrl',
-            when: function (e) { return targetNames(e).length > 0 && !hasTextSelection(); },
+            when: function (e) { return !hasTextSelection() && canRunOnTargets('cut', e); },
             run: function (e) { setClipboard('cut', targetNames(e)); }
         },
         {
@@ -925,11 +925,17 @@ function init(root, entry, behaviors) {
             when: function (e) { return singleTarget(e) !== null; },
             run: function (e) { behaviors.openFile(singleTarget(e), host); }
         },
-        // Shift+Enter: 編集できるファイルなら、プレビューを通さずに編集のダイアログを開く
+        // Shift+Enter: 編集できるファイルなら、プレビューを通さずに編集のダイアログを開く。
+        // 一覧の中では、編集できないとき・フォルダでも受けて止める(ボタンのクリックになって開く・印が付くのを防ぐ)
         {
             key: 'Enter', mods: 'shift', once: true,
-            when: function (e) { return editTarget(e) !== null; },
-            run: function (e) { selectionAction('edit').run([editTarget(e)]); }
+            when: inList,
+            run: function (e) {
+                var file = editTarget(e);
+                if (file !== null) {
+                    selectionAction('edit').run([file]);
+                }
+            }
         },
         // スペース: ファイルの名前・サムネイルのボタンにカーソルがあるとき、そのファイルの印を付ける・外す(選択に足す・外す)。
         // 付け外ししたら、次の項目へカーソルを進める(最後の項目ではとどまる)。押し続けでは繰り返さない。
@@ -947,6 +953,12 @@ function init(root, entry, behaviors) {
     // 選択の帯の操作の表(SELECTION_ACTIONS)から、id の操作
     function selectionAction(id) {
         return SELECTION_ACTIONS.find(function (action) { return action.id === id; });
+    }
+
+    // Ctrl+C・X の対象に、帯の id の操作が使えるか(出す条件・押せる条件は帯の表 SELECTION_ACTIONS が正)
+    function canRunOnTargets(id, e) {
+        var files = targetNames(e).map(findFile).filter(Boolean);
+        return isActionAvailable(selectionAction(id), files);
     }
 
     // Shift+Enter で編集するファイル。帯の「編集」が出る条件を満たすときだけ。満たさなければ null
