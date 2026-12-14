@@ -26,6 +26,7 @@ if (!$database_server && !post_textvar('dbase')) {
 sessionv('*database_server', $database_server);
 sessionv('*database_user', $database_user);
 sessionv('*database_password', $database_password);
+sessionv('*config_defaults', []);
 
 // 既存の接続をクリア
 if (db()->conn) {

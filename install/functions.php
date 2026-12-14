@@ -488,6 +488,7 @@ function isUnsupportedOldDb()
 function isUpGradeable()
 {
     error_reporting(E_ALL & ~E_NOTICE);
+    sessionv('*config_defaults', []);
 
     // config.inc.php の存在確認
     if (!managerConfigExists()) {
@@ -533,10 +534,9 @@ function isUpGradeable()
     sessionv('*dbase', $modx->db->dbname);
     sessionv('*table_prefix', $table_prefix);
     // 書き直す設定ファイルには、.env・extra.config.php を通す前の、ファイルに書かれた値を使う（#2249）
-    sessionv('*config_defaults', EvoConfigFile::defaults(
-        EvoConfigFile::path(),
-        ['database_server', 'database_user', 'database_password', 'dbase', 'table_prefix']
-    ));
+    // 文字セットは DB の照合順序から決めて（変換後の値を書く必要がある）設定ファイルの値は使わない
+    $envNames = array_diff_key(configTemplateEnvNames(), ['database_connection_charset' => true]);
+    sessionv('*config_defaults', EvoConfigFile::defaults(EvoConfigFile::path(), $envNames));
 
     $underscorePos = strpos($collation, '_');
     sessionv('*database_charset', $underscorePos !== false ? substr($collation, 0, $underscorePos) : $collation);
@@ -1203,20 +1203,31 @@ function validateSessionValues() {
 }
 
 /**
+ * テンプレート（config.inc.tpl）が env() で包んでいる変数と、その env() の名前（SSOT）
+ *
+ * @return array<string,string> 変数名 => env() の名前
+ */
+function configTemplateEnvNames()
+{
+    $names = [];
+    $template = file_get_contents(MODX_SETUP_PATH . 'tpl/config.inc.tpl');
+    preg_match_all('/^\$(\w+)\s*=\s*env\(\'(\w+)\'/m', $template, $m, PREG_SET_ORDER);
+    foreach ($m as $row) {
+        $names[$row[1]] = $row[2];
+    }
+    return $names;
+}
+
+/**
  * 設定ファイルのテンプレートの [+キー+] を、PHP のリテラルに置き換える。
  * 値は var_export() で出すので、引用符や \ や $ を含んでいても読み戻した値が変わらない。
  * strtr() で一度に置き換えるので、値の中のタグ風の文字列は置き換わらない。
- *
- * @param array $raw キー => PHP の式。$values より優先し、var_export() せずそのまま差し込む
  */
-function buildConfigFile($template, array $values, array $raw = [])
+function buildConfigFile($template, array $values)
 {
     $replacePairs = [];
     foreach ($values as $key => $value) {
         $replacePairs["[+{$key}+]"] = var_export($value, true);
-    }
-    foreach ($raw as $key => $expression) {
-        $replacePairs["[+{$key}+]"] = $expression;
     }
     return strtr($template, $replacePairs);
 }
