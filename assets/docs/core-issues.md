@@ -163,7 +163,7 @@
 - **課題**: `init::is_ssl()` は `global $https_port` でポートを読むが、`config.inc.php` は `ex_dbapi.php`（`DocumentParser::loadExtension()` の中）とインストーラーの関数の中でしか読まれず、変数はグローバルにならない。`is_ssl()` は `initialize.inc.php` の `init::fix_ssl()` など、設定ファイルより前にも呼ばれる。そのため `$https_port` は常に `null` で、設定ファイルの値（既定 `443`）は効いていない。`SERVER_PORT` が無いときは `null == null` で、https と判定される
 - **補足**: `DBAPI::__construct()` も `globalv('database_server')` など設定の変数をグローバルから読む（本体の経路では設定の変数がもともとグローバルにならないので、引数を渡さない呼び方では空になる）
 - **改善案**: https の判定に使うなら、`EvoConfigFile::load()` から読む形にし、判定の時点を設定ファイルを読んだあとに合わせる。使わないなら、テンプレートから外し、`is_ssl()` のポートの比較を消す。どちらも https の判定の結果が変わりうるので、#2130 とは別に扱う
-- **関連 Issue**: なし（新規候補）
+- **関連 Issue**: #2248
 
 ## アップデーターが、`.env` と `extra.config.php` で上書きした値を config.inc.php に固めて書く
 
@@ -172,4 +172,4 @@
 - **ファイル**: `install/functions.php`（`isUpGradeable()`）、`install/instprocessor.php`（設定ファイルの書き込み）
 - **課題**: アップデーターは `isUpGradeable()` で `config.inc.php` を実行して DB の値を読み、セッションに入れ、その値でテンプレートから設定ファイルを書き直す。読む値は `env('DB_HOST', '…')` の評価と `extra.config.php` の上書きのあとの値なので、`.env` や `extra.config.php` の値が、書き直した設定ファイルのリテラル（`env()` の既定値の側）に固まる。設定ファイルを複数の環境で共有し、`extra.config.php` や `.env` で環境ごとに切り替えているサイトでは、アップデーターを流した環境の値が設定ファイルに残る
 - **改善案**: 書き直しに使う値は、`.env` と `extra.config.php` を通す前の、設定ファイルに書かれたリテラルから取る（`env()` を評価せずに既定値の側を読む、または書き直しを値の置き換えだけにする）。接続の確認には今までどおり上書き後の値を使う
-- **関連 Issue**: なし（新規候補）
+- **関連 Issue**: #2249
