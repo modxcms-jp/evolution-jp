@@ -554,8 +554,11 @@ function init(root, entry, behaviors) {
         var allowInitialFallback = isInitialLoad;
         var openEditAfter = isInitialLoad && initialEdit && selectName === initialSelect;
         isInitialLoad = false;
-        // 描き直すとフォーカスが body に落ちるので、ファイルブラウザの中にあったときだけ覚えておき、後で戻す
-        var hadFocus = root.contains(document.activeElement);
+        // 描き直すとフォーカスが body に落ちるので、ファイルブラウザの中か body(だれも持っていない)にあったときだけ覚えておき、後で戻す。
+        // 検索欄・入力欄・ダイアログなど、利用者がほかの所に置いているフォーカスは奪わない
+        var hadFocus = root.contains(document.activeElement) || document.activeElement === document.body;
+        // 開いて最初の一覧は、項目ではなく一覧そのものにフォーカスを置く(クリックしなくても矢印で先頭か選んでいる項目へ移れる。選択は変えない)
+        var firstList = !hasShownList;
         var seq = ++loadSeq;
         // 読み込み中は前のフォルダーの項目を残さない(名前で探す操作が、後のフォルダーの同名のものに効かないように)
         state.rawFolders = [];
@@ -590,7 +593,7 @@ function init(root, entry, behaviors) {
                 pruneClipboard();
                 updateClipboardUi();
                 if (hadFocus && document.activeElement === document.body) {
-                    var focusEl = gridEl.querySelector('.evo-fb-item.is-checked [data-role="name"]') || dropzoneEl;
+                    var focusEl = (!firstList && gridEl.querySelector('.evo-fb-item.is-checked [data-role="name"]')) || dropzoneEl;
                     focusEl.focus({ preventScroll: true });
                 }
                 tree.syncWithList(state.folder, data.folders);
