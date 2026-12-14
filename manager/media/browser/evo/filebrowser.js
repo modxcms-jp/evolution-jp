@@ -24,7 +24,7 @@
 //   evofb:navigate          一覧を読み終えたとき。detail は { scope, folder }(folder はルートからの相対パス)
 //   evofb:selectionchange   選択が変わったとき。detail は { scope, folder, names }(names は選んだファイルの名前)。同じ選択では出さない
 
-import { escapeHtml, joinPath, renderBreadcrumb, ICON_OPEN, ICON_PREVIEW, ICON_DOWNLOAD } from './js/utils.js';
+import { escapeHtml, joinPath, splitPath, renderBreadcrumb, ICON_OPEN, ICON_PREVIEW, ICON_DOWNLOAD } from './js/utils.js';
 import { setMessages, t } from './js/i18n.js';
 import { apiUrl, failureMessage, fetchJson, postForm } from './js/api.js';
 import { bindMoveDropTarget } from './js/dnd.js';
@@ -500,9 +500,10 @@ function init(root, entry, behaviors) {
         }
     }
 
-    function navigateTo(path, selectName) {
+    // フォルダを移って一覧を読む。selectName は読んだあとに選ぶファイル、options は load() へ渡す
+    function navigateTo(path, selectName, options) {
         state.folder = path;
-        load(selectName);
+        load(selectName, options);
     }
 
     function renderPath() {
@@ -564,13 +565,10 @@ function init(root, entry, behaviors) {
 
     // 一つ上のフォルダへ戻り、今までいたフォルダの項目にフォーカスを置く(選択は空)。ルートでは何もしない
     function goUp() {
-        var segments = state.folder ? state.folder.split('/').filter(Boolean) : [];
-        if (segments.length === 0) {
-            return;
+        var here = splitPath(state.folder);
+        if (here.name !== '') {
+            navigateTo(here.parent, undefined, { focusFolder: here.name });
         }
-        var leaving = segments.pop();
-        state.folder = segments.join('/');
-        load(undefined, { focusFolder: leaving });
     }
 
     function load(selectName, options) {
