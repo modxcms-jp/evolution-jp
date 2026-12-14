@@ -2,7 +2,7 @@
 /**
  * 日本語と英語の言語ファイルで、片方にしか無いキーを検出する（Issue #1753）。
  *
- * 対象: install/langs/・manager/includes/lang/ の japanese-utf8.inc.php と english.inc.php。
+ * 対象: install/langs/・manager/includes/lang/ の ja.php と en.php。
  * インストーラーは選んだ言語のファイルだけを読み、管理画面は英語の値で補って読む。
  * どちらも、英語に無いキーは補われずにキー名や空のまま画面に出る。
  *
@@ -126,7 +126,7 @@ $fileCount = 0;
 $keyCount = 0;
 foreach ($dirs as $dir) {
     $files = [];
-    foreach (['japanese-utf8.inc.php', 'english.inc.php'] as $name) {
+    foreach (['ja.php', 'en.php'] as $name) {
         $path = "{$root}/{$dir}/{$name}";
         $values = langValues($path);
         $files[$name] = array_keys($values);
@@ -136,13 +136,13 @@ foreach ($dirs as $dir) {
             $violations[] = $v;
         }
     }
-    $japanese = $files['japanese-utf8.inc.php'];
-    $english = $files['english.inc.php'];
+    $japanese = $files['ja.php'];
+    $english = $files['en.php'];
     foreach (array_diff($japanese, $english) as $key) {
-        $violations[] = "{$dir}/english.inc.php  key-missing  {$key}";
+        $violations[] = "{$dir}/en.php  key-missing  {$key}";
     }
     foreach (array_diff($english, $japanese) as $key) {
-        $violations[] = "{$dir}/japanese-utf8.inc.php  key-missing  {$key}";
+        $violations[] = "{$dir}/ja.php  key-missing  {$key}";
     }
 }
 

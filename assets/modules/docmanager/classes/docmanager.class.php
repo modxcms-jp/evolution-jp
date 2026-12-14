@@ -15,7 +15,7 @@ class DocManager
     {
         $_lang = [];
         $ph = [];
-        $managerLanguage = config('manager_language', 'english');
+        $managerLanguage = config('manager_language', 'en');
 
         $userId = evo()->getLoginUserID();
         if ($userId) {
@@ -30,18 +30,17 @@ class DocManager
             }
         }
 
-        // 言語の名前は、英数字・_・- だけを受け付ける
-        if (!preg_match('/^[\w\-]+$/', (string) $managerLanguage)) {
-            $managerLanguage = 'english';
+        // 言語のコード（ja・en など）の形だけを受け付ける
+        if (!evo()->isLanguageCode($managerLanguage)) {
+            $managerLanguage = 'en';
         }
 
         $docmanager_lang_dir = MODX_BASE_PATH . 'assets/modules/docmanager/lang/';
         $_lang = evo()->getLexicon($managerLanguage);
-        include $docmanager_lang_dir . 'english.inc.php';
-        if ($managerLanguage !== 'english') {
-            if (is_file($docmanager_lang_dir . $managerLanguage . '.inc.php')) {
-                include $docmanager_lang_dir . $managerLanguage . '.inc.php';
-            }
+        include $docmanager_lang_dir . 'en.php';
+        $langFile = $managerLanguage === 'en' ? '' : evo()->languageFile($docmanager_lang_dir, $managerLanguage);
+        if ($langFile !== '') {
+            include $langFile;
         }
         $this->lang = $_lang;
         foreach ($_lang as $key => $value) {

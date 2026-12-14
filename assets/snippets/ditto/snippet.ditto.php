@@ -124,11 +124,20 @@ if (isset($config) && $config !== '') {
 $dittoID = isset($id) ? $id . '_' : '';
 $GLOBALS['dittoID'] = $dittoID;
 
+$languageGiven = isset($language);
 $language = $language ?? evo()->config('manager_language');
-if (!preg_match('/^[\w\-]+$/', (string) $language)
-    || !is_file(sprintf('%slang/%s.inc.php', $ditto_base, $language))
-) {
-    $language = 'english';
+if (evo()->languageFile($ditto_base . 'lang/', $language) === '') {
+    if ($languageGiven) {
+        // 呼び出しに書いた言語のファイルが無いときは、英語で出して気づけるようにする（管理画面の言語を使うときは、訳が無いのはふつうなので残さない）
+        evo()->logEvent(
+            0,
+            2,
+            '&language に指定した言語のファイルが無いので、英語で出しました。lang/ にある言語のコード（ja・en など）を指定してください。',
+            'Ditto ' . $ditto_version,
+            ['language' => is_scalar($language) ? (string) $language : gettype($language), 'dir' => 'lang/']
+        );
+    }
+    $language = 'en';
 }
 
 $format = strtolower((string) $format);
@@ -215,7 +224,7 @@ $orderBy = ['parsed' => [], 'custom' => [], 'unparsed' => $orderBy];
 //---Includes-------------------------------------------------------- //
 
 $files = [
-    'language' => sprintf('%slang/%s.inc.php', $ditto_base, $language),
+    'language' => sprintf('%slang/%s.php', $ditto_base, $language),
     'main_class' => sprintf('%sclasses/ditto.class.inc.php', $ditto_base),
     'template_class' => sprintf('%sclasses/template.class.inc.php', $ditto_base),
     'filter_class' => sprintf('%sclasses/filter.class.inc.php', $ditto_base),

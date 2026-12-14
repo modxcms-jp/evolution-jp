@@ -1,6 +1,6 @@
 <?php
 /**
- * Document Manager Module - japanese-utf8.inc.php
+ * Document Manager Module - ja.php
  *
  * Purpose: Contains the language strings for use in the module.
  * Author: Garry Nutting

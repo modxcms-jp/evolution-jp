@@ -107,10 +107,10 @@ function langTree(string $jaInstall, string $enInstall, string $jaManager, strin
 {
     return function (string $dir) use ($jaInstall, $enInstall, $jaManager, $enManager): void {
         writeFiles($dir, [
-            'install/langs/japanese-utf8.inc.php' => $jaInstall,
-            'install/langs/english.inc.php' => $enInstall,
-            'manager/includes/lang/japanese-utf8.inc.php' => $jaManager,
-            'manager/includes/lang/english.inc.php' => $enManager,
+            'install/langs/ja.php' => $jaInstall,
+            'install/langs/en.php' => $enInstall,
+            'manager/includes/lang/ja.php' => $jaManager,
+            'manager/includes/lang/en.php' => $enManager,
         ]);
     };
 }
@@ -284,13 +284,13 @@ $cases = [
 
     // lang-key-lint
     ['lang  キーがそろっている', 'lang-key-lint', langTree(installLang(['a', 'b']), installLang(['a', 'b']), managerLang(['a']), managerLang(['a'])), 0, ['/^scanned: 4 files, 6 keys$/m', '/^0 violations$/m']],
-    ['lang  英語に無いキー', 'lang-key-lint', langTree(installLang(['a', 'b']), installLang(['a']), managerLang(['a']), managerLang(['a'])), 1, ['/^install\/langs\/english\.inc\.php  key-missing  b$/m', '/^1 violations$/m']],
-    ['lang  日本語に無いキー（manager 側）', 'lang-key-lint', langTree(installLang(['a']), installLang(['a']), managerLang(['a']), managerLang(['a', 'b'])), 1, ['/^manager\/includes\/lang\/japanese-utf8\.inc\.php  key-missing  b$/m', '/^1 violations$/m']],
-    ['lang  値に style=', 'lang-key-lint', langTree(installLang(['a']), installLang(['a']), "<?php\nreturn [\n    'a' => '<span style=\"color:red\">v</span>',\n];\n", managerLang(['a'])), 1, ['/^manager\/includes\/lang\/japanese-utf8\.inc\.php  style-attr  a$/m', '/^1 violations$/m']],
-    ['lang  同じキーを 2 回（install）', 'lang-key-lint', langTree(installLang(['a', 'a']), installLang(['a']), managerLang(['a']), managerLang(['a'])), 1, ['/^install\/langs\/japanese-utf8\.inc\.php  key-duplicate  a \(2 回\)$/m', '/^1 violations$/m']],
-    ['lang  同じキーを 2 回（manager）', 'lang-key-lint', langTree(installLang(['a']), installLang(['a']), managerLang(['a']), managerLang(['a', 'a'])), 1, ['/^manager\/includes\/lang\/english\.inc\.php  key-duplicate  a \(2 回\)$/m', '/^1 violations$/m']],
-    ['lang  文字列でないキー', 'lang-key-lint', langTree(installLang(['a']), installLang(['a']), "<?php\n\$k = 'a';\nreturn [\n    \$k => 'v',\n];\n", managerLang(['a'])), 2, ['/キーを数えきれません.*japanese-utf8\.inc\.php/']],
-    ['lang  言語ファイルが空', 'lang-key-lint', langTree(installLang([]), installLang(['a']), managerLang(['a']), managerLang(['a'])), 2, ['/言語ファイルからキーを読めません: .*install\/langs\/japanese-utf8\.inc\.php/']],
+    ['lang  英語に無いキー', 'lang-key-lint', langTree(installLang(['a', 'b']), installLang(['a']), managerLang(['a']), managerLang(['a'])), 1, ['/^install\/langs\/en\.php  key-missing  b$/m', '/^1 violations$/m']],
+    ['lang  日本語に無いキー（manager 側）', 'lang-key-lint', langTree(installLang(['a']), installLang(['a']), managerLang(['a']), managerLang(['a', 'b'])), 1, ['/^manager\/includes\/lang\/ja\.php  key-missing  b$/m', '/^1 violations$/m']],
+    ['lang  値に style=', 'lang-key-lint', langTree(installLang(['a']), installLang(['a']), "<?php\nreturn [\n    'a' => '<span style=\"color:red\">v</span>',\n];\n", managerLang(['a'])), 1, ['/^manager\/includes\/lang\/ja\.php  style-attr  a$/m', '/^1 violations$/m']],
+    ['lang  同じキーを 2 回（install）', 'lang-key-lint', langTree(installLang(['a', 'a']), installLang(['a']), managerLang(['a']), managerLang(['a'])), 1, ['/^install\/langs\/ja\.php  key-duplicate  a \(2 回\)$/m', '/^1 violations$/m']],
+    ['lang  同じキーを 2 回（manager）', 'lang-key-lint', langTree(installLang(['a']), installLang(['a']), managerLang(['a']), managerLang(['a', 'a'])), 1, ['/^manager\/includes\/lang\/en\.php  key-duplicate  a \(2 回\)$/m', '/^1 violations$/m']],
+    ['lang  文字列でないキー', 'lang-key-lint', langTree(installLang(['a']), installLang(['a']), "<?php\n\$k = 'a';\nreturn [\n    \$k => 'v',\n];\n", managerLang(['a'])), 2, ['/キーを数えきれません.*ja\.php/']],
+    ['lang  言語ファイルが空', 'lang-key-lint', langTree(installLang([]), installLang(['a']), managerLang(['a']), managerLang(['a'])), 2, ['/言語ファイルからキーを読めません: .*install\/langs\/ja\.php/']],
 
     // release-archive-check.sh（zip は一覧の項目を入れた形で作る）
     ['release  必須ファイルがそろっている', 'release-archive-check', releaseTree(['a.php', 'b/c.php'], ['a.php', 'b/c.php', 'd.php']), 0, ['/^checked 2 paths$/m', '/^0 violations$/m']],
