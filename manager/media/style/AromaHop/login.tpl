@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="[+lang_attribute+]">
 <head>
     <meta charset="[+modx_charset+]">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
