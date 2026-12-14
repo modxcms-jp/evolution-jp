@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="[+lang_attribute+]">
 <head>
     <title>[+page_title+]</title>
     <meta charset="[+modx_charset+]">

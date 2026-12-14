@@ -14,6 +14,7 @@ $theme = evo()->config('manager_theme');
 evo()->toPlaceholders(
     [
         'modx_charset' => $modx_manager_charset,
+        'lang_attribute' => hsc(lang('lang_attribute', 'en')),
         'theme' => $theme,
         'theme_stylesheets' => manager_theme_stylesheets(),
         'page_title' => hsc(manager_title()),

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="[+lang_attribute+]">
 <head>
     <title>[+login_title+]</title>
     <meta charset="[+modx_charset+]">

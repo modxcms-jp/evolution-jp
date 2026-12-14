@@ -3251,7 +3251,6 @@ class DocumentParser
         }
 
         $this->leaveErrorContext($contextState);
-        unset($modx->event->params);
 
         error_clear_last();
 
@@ -3315,7 +3314,6 @@ class DocumentParser
         }
 
         $this->leaveErrorContext($contextState);
-        unset($modx->event->params);
 
         if ($this->debug) {
             $this->addLogEntry($this->currentSnippetCall, $fstart);
@@ -3531,6 +3529,7 @@ class DocumentParser
             'snippet' => $this->currentSnippet,
             'call' => $this->currentSnippetCall,
             'code' => $this->currentSnippetCode,
+            'event' => $this->event->saveParams(),
         ];
         $this->currentSnippet = $snippetName;
         $this->currentSnippetCall = $snippetName;
@@ -3542,6 +3541,7 @@ class DocumentParser
         $this->currentSnippet = $previous['snippet'];
         $this->currentSnippetCall = $previous['call'];
         $this->currentSnippetCode = $previous['code'];
+        $this->event->restoreParams($previous['event']);
     }
 
     public function runSnippet($snippetName, $params = [])
@@ -5827,7 +5827,7 @@ class DocumentParser
             $this->getPluginCache();
         }
 
-        $preEventName = $this->event->name;
+        $preState = $this->event->saveState();
         $this->event->name = $evtName;
         $results = [];
         foreach ($this->pluginEvent[$evtName] as $pluginName) {
@@ -5883,7 +5883,7 @@ class DocumentParser
                 break;
             }
         }
-        $this->event->name = $preEventName;
+        $this->event->restoreState($preState);
         return $results;
     }
 

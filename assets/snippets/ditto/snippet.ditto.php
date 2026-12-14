@@ -278,6 +278,29 @@ $start = strlen($rawStart) <= 9 ? to_uintvar($rawStart, 0) : 0;
 $globalFilterDelimiter = $globalFilterDelimiter ?? '|';
 $localFilterDelimiter = $localFilterDelimiter ?? ',';
 
+// 空文字は「空という値」で、既定値には置き換わらない。使えない値は知らせる
+$invalidArgs = [];
+foreach (['display', 'total'] as $argName) {
+    if ($$argName !== 'all' && !is_numeric($$argName)) {
+        $invalidArgs[$argName] = $$argName;
+        $$argName = 'all';
+    }
+}
+foreach (['globalFilterDelimiter', 'localFilterDelimiter'] as $argName) {
+    if ((string) $$argName === '') {
+        $invalidArgs[$argName] = '';
+    }
+}
+if ($invalidArgs) {
+    evo()->logEvent(
+        0,
+        2,
+        'Ditto の引数の値が正しくありません。display・total は数か all を書いてください（all として出力しました）。filter の区切り文字が空のときは、区切らずに扱います。',
+        'Ditto ' . $ditto_version,
+        ['args' => $invalidArgs]
+    );
+}
+
 // false turns the custom / parsed filters off; any other non-array value starts empty.
 // $cFilters and $parsedFilters are the names used by configs written for 2.0.0
 if (!isset($filters) || !is_array($filters)) {
