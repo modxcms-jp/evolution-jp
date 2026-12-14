@@ -67,7 +67,7 @@
 
 @layer evo-components {
     /* ボタンは class="button"、主ボタンは .primary。.actionButtons の中の a・button と、input[type=submit|button|reset] も同じ。
-       .actionButtons の中では #Button1 a、li.primary a、a.primary、a.default も主ボタン */
+       .actionButtons の中では li.primary a、a.primary、a.default も主ボタン */
     :is(.button, .actionButtons :is(a, button), input:is([type="submit"], [type="button"], [type="reset"])) {
         display: inline-flex;
         align-items: center;
@@ -114,7 +114,7 @@
         outline-offset: 2px;
     }
 
-    :is(.button.primary, .actionButtons :is(#Button1 a, li.primary a, a.primary, a.default)) {
+    :is(.button.primary, .actionButtons :is(li.primary a, a.primary, a.default)) {
         border-color: var(--button-primary-border-color, transparent);
         font-weight: var(--button-primary-font-weight, var(--button-font-weight, 700));
         background: var(--button-primary-bg, var(--color-primary, #375665));
@@ -122,23 +122,23 @@
         color: var(--button-primary-color, var(--color-text-inverse, #fff));
     }
 
-    :is(.button.primary, .actionButtons :is(#Button1 a, li.primary a, a.primary, a.default)):hover {
+    :is(.button.primary, .actionButtons :is(li.primary a, a.primary, a.default)):hover {
         border-color: var(--button-primary-hover-border-color, var(--button-primary-border-color, transparent));
         background: var(--button-primary-hover-bg, var(--color-primary-hover-start, var(--color-primary, #375665)));
         box-shadow: var(--button-primary-hover-shadow, var(--button-primary-shadow, none));
         color: var(--button-primary-color, var(--color-text-inverse, #fff));
     }
 
-    :is(.button.primary, .actionButtons :is(#Button1 a, li.primary a, a.primary, a.default)):active {
+    :is(.button.primary, .actionButtons :is(li.primary a, a.primary, a.default)):active {
         border-color: var(--button-primary-active-border-color, var(--button-primary-border-color, transparent));
         background: var(--button-primary-active-bg, var(--color-primary-active-start, var(--color-primary, #375665)));
         box-shadow: var(--button-primary-active-shadow, var(--button-primary-shadow, none));
     }
 
-    /* 編集画面（form#mutate）の欄の既定の幅。層の中なので、層の外の幅の規則（設定の表の .settings td input[type=text]、
+    /* 編集画面（form#mutate）の欄の既定の幅。層の中なので、層の外の幅の規則（設定の表の .settings-table td input[type=text]、
        日付の欄の input.DatePicker など）が、詳細度に関係なく先に効く。テーマは幅を決めない */
     form#mutate :is(
-        select.inputBox,
+        select.field-fixed-width,
         input:not([type="checkbox"], [type="radio"], [type="submit"], [type="button"]),
         textarea
     ) {
@@ -234,7 +234,7 @@
     .field-label,
     .field-title,
     .mutate-field-title,
-    .settings tr:not(.field-row) > th {
+    :is(.settings-table, .user-edit-table, .export-table) tr:not(.field-row) > th {
         color: var(--mutate-field-title-color, var(--color-warning, #444));
         font-weight: bold;
     }
@@ -275,7 +275,7 @@
     }
 
     /* 欄の右端の内側に目のアイコン（ログイン画面と同じアイコン・同じ aria-pressed の切り替え） */
-    /* 包みは欄の幅（theme-base.css の .sectionBody input.inputBox の 350px）に合わせ、アイコンを欄の右端に置く。狭い画面では欄を縮める */
+    /* 包みは欄の幅（theme-base.css の .sectionBody input.field-fixed-width の 350px）に合わせ、アイコンを欄の右端に置く。狭い画面では欄を縮める */
     .password-setting-input {
         position: relative;
         flex: 0 1 auto;

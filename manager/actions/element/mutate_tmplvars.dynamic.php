@@ -25,7 +25,7 @@ if (is_array($evtOut)) {
     $RTEditors = implode(',', $evtOut);
 }
 
-$form_elements = '<textarea name="elements" maxlength="65535" style="width:400px;height:110px;" class="inputBox phptextarea">' . hsc(entity('elements')) . "</textarea>\n";
+$form_elements = '<textarea name="elements" maxlength="65535" style="width:400px;height:110px;" class="field-fixed-width phptextarea">' . hsc(entity('elements')) . "</textarea>\n";
 
 $tooltip_tpl = '<img src="[+src+]" title="[+title+]" alt="[+alt+]" class="tooltip" tabindex="0" onclick="alert(this.alt);" />';
 $ph = [];
@@ -164,7 +164,7 @@ function entity($key, $default = null)
                     }
                     case 'textarea':
                         ctrl = document.createElement('textarea');
-                        ctrl.className = 'inputBox phptextarea';
+                        ctrl.className = 'field-fixed-width phptextarea';
                         ctrl.cols = 25;
                         ctrl.style.width = '320px';
                         ctrl.value = value;
@@ -290,12 +290,12 @@ function entity($key, $default = null)
     <div id="actions">
         <ul class="actionButtons">
             <?php if (!manager()->isElementFormReadOnly('tmplvar')) : ?>
-                <li id="Button1">
+                <li class="primary">
                     <a href="#"
                         onclick="documentDirty=false;var f=document.getElementById('mutate');f.noValidate=true;f.requestSubmit();">
                         <?= lang('update') ?>
                     </a><span class="and"> + </span>
-                    <select id="stay" name="after_save">
+                    <select id="after_save" name="after_save">
                         <?= EvoFormFlow::afterSaveOptions(EvoFormFlow::requestedAfterSave(), true) ?>
                     </select>
                 </li>
@@ -334,16 +334,16 @@ function entity($key, $default = null)
                     <?php
                     echo EvoFieldRow::render([
                         'label' => lang('tmplvars_name'),
-                        'body' => '[*<input name="name" type="text" maxlength="50" value="' . hsc(entity('name')) . '" class="inputBox" style="width:300px;">*]',
+                        'body' => '[*<input name="name" type="text" maxlength="50" value="' . hsc(entity('name')) . '" class="field-fixed-width" style="width:300px;">*]',
                     ]);
                     echo EvoFieldRow::render([
                         'label' => lang('tmplvars_caption'),
-                        'body' => '<input name="caption" type="text" maxlength="80" value="' . hsc(entity('caption')) . '" class="inputBox" style="width:300px;">',
+                        'body' => '<input name="caption" type="text" maxlength="80" value="' . hsc(entity('caption')) . '" class="field-fixed-width" style="width:300px;">',
                     ]);
 
                     ob_start();
                     ?>
-                            <select id="type" name="type" size="1" class="inputBox" style="width:300px;">
+                            <select id="type" name="type" size="1" class="field-fixed-width" style="width:300px;">
                                 <?php
                                 $option = [];
                                 $option['custom_tv'] = 'Custom Form';
@@ -445,7 +445,7 @@ function entity($key, $default = null)
                     ob_start();
                     ?>
                     <textarea name="default_text"
-                        class="inputBox phptextarea" rows="5"
+                        class="field-fixed-width phptextarea" rows="5"
                         style="width:400px;"><?= hsc(entity('default_text')) ?></textarea>
                     <?php
                     echo EvoFieldRow::render([
@@ -455,7 +455,7 @@ function entity($key, $default = null)
 
                     ob_start();
                     ?>
-                    <select name="display" size="1" class="inputBox" style="width:400px;"
+                    <select name="display" size="1" class="field-fixed-width" style="width:400px;"
                         onchange="showParameters(this);">
                         <option value="" <?= selected(entity('display') == '') ?>>&nbsp;</option>
                         <option value="custom_widget" <?= selected(entity('display') === 'custom_widget') ?>>
@@ -575,7 +575,7 @@ function entity($key, $default = null)
                     ?>
                     <input name="newcategory" type="text"
                         maxlength="45" value="<?= hsc(entity('newcategory', '')) ?>"
-                        class="inputBox"
+                        class="field-fixed-width"
                         style="width:300px;">
                     <?php
                     echo EvoFieldRow::render([
@@ -597,7 +597,7 @@ function entity($key, $default = null)
 
                     echo EvoFieldRow::render([
                         'label' => lang('tmplvars_rank'),
-                        'body' => '<input name="rank" type="text" maxlength="4" value="' . hsc(entity('rank', 0)) . '" class="inputBox" style="width:300px;">',
+                        'body' => '<input name="rank" type="text" maxlength="4" value="' . hsc(entity('rank', 0)) . '" class="field-fixed-width" style="width:300px;">',
                     ]);
 
                     echo EvoElementPropertiesForm::render('tmplvar', $storedRow);

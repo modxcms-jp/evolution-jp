@@ -116,9 +116,7 @@ if (!evo()->hasPermission('logs')) {
 
     <div id="actions">
         <ul class="actionButtons">
-            <li
-                id="Button5"
-            >
+            <li>
                 <a
                     href="#"
                     onclick="EvoShell.go('index.php?a=53', {discard: true});"

@@ -60,7 +60,6 @@ $params = [
     'report' => isset($report) ? $report : '',
     'allowhtml' => $allowhtml,
     'replyto' => isset($replyto) ? $replyto : '',
-    'language' => isset($language) ? $language : config('manager_language', 'english'),
     'thankyou' => isset($thankyou) ? $thankyou : '',
     'isDebug' => $debug,
     'disclaimer' => isset($disclaimer) ? $disclaimer : '',
@@ -83,6 +82,11 @@ $params = [
     'autoSenderName' => isset($autoSenderName) ? $autoSenderName : '',
     'version' => isset($version) ? $version : ''
 ];
+
+// 言語は、呼び出しに書いたときだけ渡す（eForm() が、書いたかどうかで管理画面の言語を使うか、ファイルが無いときに警告するかを決める）
+if (isset($language)) {
+    $params['language'] = $language;
+}
 
 // PHx 対応: (( )) を [+ +] に直す
 foreach ($params as $key => $val) {

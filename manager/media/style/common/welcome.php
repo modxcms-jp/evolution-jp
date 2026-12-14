@@ -275,5 +275,5 @@ function icontpl()
 {
     global $style_images_path;
 
-    return '<span class="wm_button"><a class="hometblink" href="[+action+]"><img src="' . $style_images_path . '[+imgsrc+]" />[+title+]</a></span>' . "\n";
+    return '<span class="dashboard-button"><a class="dashboard-link" href="[+action+]"><img src="' . $style_images_path . '[+imgsrc+]" />[+title+]</a></span>' . "\n";
 }

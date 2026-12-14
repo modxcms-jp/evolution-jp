@@ -137,22 +137,23 @@ class MODIFIERS
         return $c;
     }
 
-    // 区切りで囲んだ引数の閉じの位置。$string の先頭は開きの区切りで、その次から探す。
+    // 区切りで囲んだ引数の閉じの位置。$string の先頭は開きの区切りで、その次（$from）から探す。
+    // 区切りの無い括弧の引数（``limit([(x)])``）は、先頭から（$from = 0）、閉じの `)` を探す。
     // 引数の中でタグが開いている間（``:then=`[*b:gt=`9`:show*]` `` の内側）の区切りは、そのタグの中のものとして数えない。
     // タグの開きは、直後が名前の文字（英数字・_・#・$・@・[・{・マルチバイト）のものだけ（[+-]・[(] のような正規表現の一部を除く）。
     // 閉じは、いちばん内側で開いているタグと同じ種類のものだけを取り出す。
     // 閉じないタグが残ったまま引数が終わるときは、最初の区切りを閉じとする。
     // 同じ文字列を _getDelim()・_getOpt()・_getRemainModifiers() が続けて探すので、直前の結果を使い回す
-    private function findClosure($string, $closure)
+    private function findClosure($string, $closure, $from = 1)
     {
-        if ($this->closureMemo && $this->closureMemo[0] === $string && $this->closureMemo[1] === $closure) {
+        if ($this->closureMemo && $this->closureMemo[0] === $string && $this->closureMemo[1] === $closure && $this->closureMemo[3] === $from) {
             return $this->closureMemo[2];
         }
         $stop = '[{*+])!~}' . $closure[0];
         $len = strlen($string);
         $closers = [];
         $found = false;
-        $i = 1;
+        $i = $from;
         while ($i < $len) {
             $i += strcspn($string, $stop, $i);
             if ($i >= $len) {
@@ -174,9 +175,9 @@ class MODIFIERS
             }
         }
         if ($found === false) {
-            $found = strpos($string, $closure, 1);
+            $found = strpos($string, $closure, $from);
         }
-        $this->closureMemo = [$string, $closure, $found];
+        $this->closureMemo = [$string, $closure, $found, $from];
         return $found;
     }
 
@@ -226,7 +227,7 @@ class MODIFIERS
         }
 
         if ($mode === '(') {
-            return substr($modifiers, 0, strpos($modifiers, ')'));
+            return substr($modifiers, 0, $this->findClosure($modifiers, ')', 0));
         }
 
         return substr($modifiers, 0, $this->bareArgLength($modifiers, ':)'));
@@ -260,7 +261,7 @@ class MODIFIERS
         }
 
         if ($mode === '(') {
-            $pos = strpos($modifiers, ')');
+            $pos = $this->findClosure($modifiers, ')', 0);
             return $pos === false ? '' : substr($modifiers, $pos + 1);
         }
         return substr($modifiers, $this->bareArgLength($modifiers, ':'));
@@ -1156,7 +1157,7 @@ class MODIFIERS
                 return $this->includeMdfFile('wordwrap');
             case 'wrap_text':
                 $width = preg_match('/^[1-9][0-9]*$/', $opt) ? $opt : 70;
-                if (evo()->config('manager_language') !== 'japanese-utf8') {
+                if (evo()->config('manager_language') !== 'ja') {
                     return wordwrap($value, $width, "\n", true);
                 }
                 $chunk = [];

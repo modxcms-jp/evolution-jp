@@ -354,7 +354,7 @@ input[type="button"] {
     border-radius: var(--radius-md);
 }
 
-.searchtext {
+.list-search {
     height: 18px;
     padding: 2px;
 }
@@ -410,7 +410,7 @@ input[type="button"] {
     padding: 15px 15px 20px !important;
 }
 
-select#stay {
+select#after_save {
     padding: 5px 5px 5px 2px;
 }
 
@@ -440,7 +440,6 @@ select#stay {
     background-image: linear-gradient(var(--color-neutral-button-active-start), var(--color-neutral-button-active-end));
 }
 
-.actionButtons #Button1 a,
 .actionButtons li.primary a,
 .actionButtons a.primary,
 .actionButtons a.default {
@@ -450,12 +449,12 @@ select#stay {
     background-image: linear-gradient(var(--color-primary-start), var(--color-primary-end));
 }
 
-.actionButtons #Button1 a:hover,
+.actionButtons li.primary a:hover,
 .actionButtons a:hover.default {
     background-image: linear-gradient(var(--color-primary-hover-start), var(--color-primary-hover-end));
 }
 
-.actionButtons #Button1 a:active,
+.actionButtons li.primary a:active,
 .actionButtons a:active.default {
     background-image: linear-gradient(var(--color-primary-active-start), var(--color-primary-active-end));
 }

@@ -94,7 +94,7 @@
 <h1>[+lang.DM_module_title+]</h1>
 <div id="actions">
     <ul class="actionButtons">
-        <li id="Button1"><a href="index.php?a=2">[+lang.DM_close+]</a></li>
+        <li><a href="index.php?a=2">[+lang.DM_close+]</a></li>
     </ul>
 </div>
 <div class="section">

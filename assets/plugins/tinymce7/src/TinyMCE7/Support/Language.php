@@ -8,87 +8,19 @@ final class Language
     private array $lexicon = [];
     private bool $lexiconLoaded = false;
 
+    /**
+     * 管理画面の言語（manager_language。ja・en・pt-BR のような言語のコード）から TinyMCE の言語を決める。
+     * TinyMCE の言語ファイルは地域つきを pt_BR のように書くので、- を _ にする
+     */
     public function detectUiLanguage(): string
     {
-        $default = 'en';
-        $managerLanguage = '';
-
         $modx = evo();
-        if (is_object($modx)) {
-            $managerLanguage = (string)$modx->config('manager_language', '');
-        }
-
-        $normalized = strtolower(trim($managerLanguage));
-        if ($normalized === '') {
-            return $default;
-        }
-
-        $normalized = str_replace('_', '-', $normalized);
-        $normalized = preg_replace('/-(utf|utf8|utf-8)$/', '', $normalized) ?? $normalized;
-        $normalized = preg_replace('/-(1251|1252|latin1|latin2|iso8859-1|iso8859-2|iso8859-5)$/', '', $normalized) ?? $normalized;
-        $normalized = preg_replace('/[^a-z-]/', '', $normalized) ?? $normalized;
-
-        $languageMap = [
-            'arabic' => 'ar',
-            'bulgarian' => 'bg',
-            'catalan' => 'ca',
-            'chinese-simplified' => 'zh_CN',
-            'chinese-traditional' => 'zh_TW',
-            'croatian' => 'hr',
-            'czech' => 'cs',
-            'danish' => 'da',
-            'dutch' => 'nl',
-            'english' => 'en',
-            'english-british' => 'en_GB',
-            'estonian' => 'et',
-            'finnish' => 'fi',
-            'french' => 'fr',
-            'german' => 'de',
-            'greek' => 'el',
-            'hebrew' => 'he',
-            'hungarian' => 'hu',
-            'italian' => 'it',
-            'japanese' => 'ja',
-            'korean' => 'ko',
-            'latvian' => 'lv',
-            'lithuanian' => 'lt',
-            'norwegian' => 'nb_NO',
-            'persian' => 'fa',
-            'polish' => 'pl',
-            'portuguese' => 'pt_PT',
-            'portuguese-br' => 'pt_BR',
-            'romanian' => 'ro',
-            'russian' => 'ru',
-            'slovak' => 'sk',
-            'slovenian' => 'sl',
-            'spanish' => 'es',
-            'swedish' => 'sv_SE',
-            'thai' => 'th',
-            'turkish' => 'tr',
-            'ukrainian' => 'uk',
-            'vietnamese' => 'vi',
-        ];
-
-        if (isset($languageMap[$normalized])) {
-            return $languageMap[$normalized];
-        }
-
-        $base = strtok($normalized, '-');
-        if ($base !== false) {
-            if (isset($languageMap[$base])) {
-                return $languageMap[$base];
-            }
-
-            if (strlen($base) === 2) {
-                return $base;
-            }
-        }
-
-        if (strpos($normalized, 'english') === 0) {
+        $managerLanguage = is_object($modx) ? $modx->config('manager_language', '') : '';
+        if (!is_object($modx) || !$modx->isLanguageCode($managerLanguage)) {
             return 'en';
         }
 
-        return $default;
+        return str_replace('-', '_', $managerLanguage);
     }
 
     public function languageUrl(string $language): string
@@ -123,7 +55,7 @@ final class Language
         }
 
         $this->lexicon = [];
-        $languageKeys = ['english'];
+        $languageKeys = ['en'];
 
         $managerLanguage = '';
         $modx = evo();
@@ -132,11 +64,11 @@ final class Language
         }
 
         $managerLanguage = trim($managerLanguage);
-        if ($managerLanguage !== '' && strcasecmp($managerLanguage, 'english') !== 0) {
+        if ($managerLanguage !== '' && $managerLanguage !== 'en') {
             $dashPosition = strpos($managerLanguage, '-');
             if ($dashPosition !== false) {
                 $base = substr($managerLanguage, 0, $dashPosition);
-                if ($base !== '' && strcasecmp($base, 'english') !== 0) {
+                if ($base !== '' && $base !== 'en') {
                     $languageKeys[] = $base;
                 }
             }
@@ -180,11 +112,8 @@ final class Language
         $paths = [];
         $srcLangDir = dirname(__DIR__) . '/lang';
         foreach ($languageVariants as $variant) {
-            $paths[] = $srcLangDir . "/{$variant}.inc.php";
             $paths[] = $srcLangDir . "/{$variant}.php";
-            $paths[] = MODX_BASE_PATH . "manager/includes/lang/{$variant}/tinymce7.inc.php";
             $paths[] = MODX_BASE_PATH . "manager/includes/lang/{$variant}/tinymce7.php";
-            $paths[] = MODX_BASE_PATH . "assets/plugins/tinymce7/langs/mgr/{$variant}.inc.php";
             $paths[] = MODX_BASE_PATH . "assets/plugins/tinymce7/langs/mgr/{$variant}.php";
         }
 

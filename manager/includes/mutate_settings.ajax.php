@@ -74,7 +74,7 @@ echo $output;
 
 function getStringFromLangFile($key, $lang)
 {
-    if (!preg_match('/^[\w\-]+$/', $lang) || !is_file(MODX_CORE_PATH . "lang/{$lang}.inc.php")) {
+    if (evo()->languageFile(MODX_CORE_PATH . 'lang/', $lang) === '') {
         return '';
     }
     return evo()->getLexicon($lang)[$key] ?? '';

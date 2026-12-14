@@ -31,6 +31,13 @@ const MARK_END = '<!--tagreg:end-->';
 const DEFAULT_TEMPLATE = `${NAME_PREFIX}default`;
 // 文書の作成・更新・公開の日時（固定。公開の日時が 0 の文書は、id 修飾子で読めない）
 const DOC_TIME = 1767225600;
+
+// キャッシュを作り直したあと、公開側に新しい内容が見えるかを確かめる文書（範囲の最後の id）
+const PROBE_ID = ID_END;
+const PROBE_TEMPLATE = `${NAME_PREFIX}probe`;
+const PROBE_SETTING = `${NAME_PREFIX}probe_token`;
+const PROBE_WAIT_MS = 5000;
+const PROBE_INTERVAL_MS = 250;
 // ケースの文書に書ける項目（ほかの列は seed() が決める）。menuindex は整数、ほかは文字列
 const DOC_FIELDS = ['pagetitle', 'longtitle', 'description', 'introtext', 'content', 'menuindex'];
 const DOC_KEYS = [...DOC_FIELDS, 'template', 'tv', 'cacheable'];
@@ -266,6 +273,9 @@ function seed(elements, cases) {
     for (const [name, value] of Object.entries(elements.settings)) {
         statements.push(insert('system_settings', { setting_name: name, setting_value: value }));
     }
+    const probeToken = `probe${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+    statements.push(insert('site_templates', { templatename: PROBE_TEMPLATE, content: `<!--tagreg:probe:[(${PROBE_SETTING})]-->` }));
+    statements.push(insert('system_settings', { setting_name: PROBE_SETTING, setting_value: probeToken }));
     runStatements(statements);
 
     const templateIds = idsByName('site_templates', 'templatename');
@@ -307,7 +317,50 @@ function seed(elements, cases) {
             }
         }
     }
+    rows.push(insert('site_content', {
+        id: PROBE_ID,
+        type: 'document',
+        contentType: 'text/html',
+        pagetitle: 'tagreg probe',
+        alias: `${ALIAS_PREFIX}${PROBE_ID}`,
+        published: 1,
+        parent: 0,
+        template: templateIds[PROBE_TEMPLATE],
+        cacheable: 0,
+        searchable: 0,
+        hidemenu: 1,
+        createdon: DOC_TIME,
+        editedon: DOC_TIME,
+        publishedon: DOC_TIME,
+    }));
     runStatements(rows);
+    return probeToken;
+}
+
+// CLI の cache:clear のあと、公開側（Apache の OPcache）が古い temp/cache のファイルを返すことがある
+// （opcache.revalidate_freq の間）。seed() が入れた設定が公開側に出るまで待つ
+async function waitForFreshCache(probeToken) {
+    const expected = `<!--tagreg:probe:${probeToken}-->`;
+    const deadline = Date.now() + PROBE_WAIT_MS;
+    let last = '';
+    do {
+        try {
+            const res = await fetch(`${config.base}/index.php?id=${PROBE_ID}`, {
+                headers: { 'Accept-Language': 'ja', 'User-Agent': 'evo-tag-regression/probe' },
+                redirect: 'manual',
+                signal: AbortSignal.timeout(10000),
+            });
+            const text = await res.text();
+            if (text.includes(expected)) {
+                return;
+            }
+            last = `HTTP ${res.status}`;
+        } catch (e) {
+            last = e.message;
+        }
+        await sleep(PROBE_INTERVAL_MS);
+    } while (Date.now() < deadline);
+    throw new FixtureError(`cache:clear のあと ${PROBE_WAIT_MS / 1000} 秒待っても、公開側に入れたデータが見えない（${last}）。OPcache の古いキャッシュが残っている可能性がある`);
 }
 
 // --- システムログ ---
@@ -594,9 +647,10 @@ async function run(cases, fixtures, root) {
     const root = mountedRoot();
     let ok;
     try {
-        seed(elements, allCases);
+        const probeToken = seed(elements, allCases);
         // 入れた要素と文書を読ませ、前の実行のページキャッシュを捨てる
         appExec(['php', 'evo.php', 'cache:clear']);
+        await waitForFreshCache(probeToken);
         ok = await run(cases, fixtures, root);
     } finally {
         // 途中で失敗しても、入れたデータは残さない（--keep のときだけ残す）

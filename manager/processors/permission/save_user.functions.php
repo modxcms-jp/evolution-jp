@@ -132,8 +132,11 @@ function saveUserSettings($id)
     }
 
     // 言語とテーマは読み込むファイルのパスになるので、実在する名前だけを保存する
+    if (isset($settings['manager_language'])
+        && evo()->languageFile(MODX_CORE_PATH . 'lang/', $settings['manager_language']) === '') {
+        unset($settings['manager_language']);
+    }
     $files = [
-        'manager_language' => MODX_CORE_PATH . 'lang/%s.inc.php',
         'manager_theme' => MODX_MANAGER_PATH . 'media/style/%s/style.php'
     ];
     foreach ($files as $k => $format) {

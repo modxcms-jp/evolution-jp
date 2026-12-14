@@ -44,7 +44,7 @@ CLI の使い方の詳細は [`manager/includes/cli/README.md`](../../manager/in
 
 ### テーブルのエンジン（InnoDB）
 
-本体のテーブル（`EvoMigrator::coreTables()` の 36 個。接頭辞つき）は InnoDB（`ROW_FORMAT=DYNAMIC`）にそろえる。新規インストールは、`create_tables.sql` の各表を `sqlParser` が InnoDB で作り、記録の表（`ensureTable()`）も InnoDB で作る。MyISAM の表が残る古いサイトは、アップデーターが、マイグレーションを流す前に InnoDB に変換する。そのため、マイグレーションは必ず InnoDB の本体の表の上で流れる。
+本体のテーブル（`EvoMigrator::coreTables()` の 37 個。接頭辞つき）は InnoDB（`ROW_FORMAT=DYNAMIC`）にそろえる。新規インストールは、`create_tables.sql` の各表を `sqlParser` が InnoDB で作り、記録の表（`ensureTable()`）も InnoDB で作る。MyISAM の表が残る古いサイトは、アップデーターが、マイグレーションを流す前に InnoDB に変換する。そのため、マイグレーションは必ず InnoDB の本体の表の上で流れる。
 
 - **変換の段**: アップデーターの状態確認（summary）と実行（install）のあいだに、InnoDB でない本体の表があるときだけ入る専用の段（`action=convert`）。オプションの画面には、変換する表の数・表ごとの大きさと合計・時間の目安が知らせとして出る（選ぶ欄は無い。変換は省けない）。画面は表を 1 つずつ `install/convert.innodb.php`（JSON の入口。`op=convert` で 1 表を変換、`op=status` で残りと進みを読む）に送り、プログレスバー（済んだ表の大きさの割合）と、済んだ表・残りの表を出す。全部済むと実行の段へ自動で進む。ブラウザを閉じても、アップデーターを開き直せば残りの表から続く。
 - **表の中の進み**: 変換中の表の進みは、読める DB だけ出る。全体のバーは済んだ表の大きさの割合なので、大きな表を変換しているあいだは止まって見える。その間の進みは、別の「このテーブルの中の進み」で出る（MariaDB は段階が変わると 0% に戻ることがある）。
@@ -107,7 +107,7 @@ return static function (EvoMigrationHelper $m) {
 - **表を作るのは `create_tables.sql` だけ**: マイグレーションは既にある表を変えるだけにする。表が無ければ何もしない。新しい表の定義が 1 か所で済み、ランナーが先に動いても問題にならない。
 - **同じ変更を両方に書く**: 列や索引を変えるときは、マイグレーション（既存のサイトを上げる）と `create_tables.sql`（新規インストール）の両方に同じ変更を入れる。上げたあとの DB と新規インストールの DB が同じ形になることが、この仕組みの前提。
 - **版の条件を書かない**: 「1.2.0 より古ければ」のような版の比較は置かない。条件は DB とファイルの状態（列があるか、値が古い既定値と同じか）で決める。前の版が分からないサイトも同じに扱える。
-- **利用者の設定を上書きしない**: 利用者が選んだ値（テーマ・エディタ・外した権限など）は、書き換えない。直すときは、古い既定値のままの行だけを対象にする。例外として、同梱物の入れ替えで名前だけが変わった値は、同じ選択として新しい名前に移してよい（例: `20261107_130000_rename_tinymce_editor_setting.php` の使用エディター `TinyMCE` → `TinyMCE7`）。もう 1 つの例外は、権限の依存に合わないロールの権限を外すこと（`20261207_140000_normalize_role_permission_dependencies.php`。要る権限の無い権限だけを 0 にし、足さない。全ロールを回して外し、ロールごとにログへ書く処理は `EvoMigrationHelper::removeUnmetRolePermissions()`。依存の表に辺を足したら、`20261207_150000_normalize_role_permission_dependencies_empty_trash.php` の形で 1 本足す。流れた時点の表で外すので、辺を足す前に直したい配布の値は、`20261207_140000` より前の ID のマイグレーションで直す。例: `20261207_135900`）。利用者の値を変えるので、外したロールと権限を `log()`（警告）と設定の確認で知らせる。
+- **利用者の設定を上書きしない**: 利用者が選んだ値（テーマ・エディタ・外した権限など）は、書き換えない。直すときは、古い既定値のままの行だけを対象にする。例外として、同梱物の入れ替えで名前だけが変わった値は、同じ選択として新しい名前に移してよい（例: `20261107_130000_rename_tinymce_editor_setting.php` の使用エディター `TinyMCE` → `TinyMCE7`、`20261214_100000_rename_language_setting_values.php` の言語 `japanese-utf8` → `ja`・`english` → `en`。移さない値は書き換えずに警告を残す）。もう 1 つの例外は、権限の依存に合わないロールの権限を外すこと（`20261207_140000_normalize_role_permission_dependencies.php`。要る権限の無い権限だけを 0 にし、足さない。全ロールを回して外し、ロールごとにログへ書く処理は `EvoMigrationHelper::removeUnmetRolePermissions()`。依存の表に辺を足したら、`20261207_150000_normalize_role_permission_dependencies_empty_trash.php` の形で 1 本足す。流れた時点の表で外すので、辺を足す前に直したい配布の値は、`20261207_140000` より前の ID のマイグレーションで直す。例: `20261207_135900`）。利用者の値を変えるので、外したロールと権限を `log()`（警告）と設定の確認で知らせる。
 - **利用者のデータを消さない**: 機能を廃止して表が要らなくなっても、利用者が入れたデータ（行）が残っていれば、表を消さずに残し、要らなければ削除してよいことを `log()` で書く。消すのは空のときだけにする。アップグレードでは利用者に確認できない（CLI の `migrate` には画面が無い）ため。列も同じで、利用者が入れた値（既定値以外）がある列は残す。ただし、廃止した機能の権限の列（ロールの印）は利用者のデータとは見なさず、値を問わず消す（例: `20261207_120000_drop_retired_metatag_columns.php` の `manage_metatags`）。残した表はどのコードも読まないので、上の「同じ変更を両方に書く」の前提の例外として、上げたあとの DB にだけ残ってよい（例: `20261107_112600_retire_manager_messages.php` の `user_messages`）。
 - **配布から外したファイルは、一覧に足して消す**: 上書きで更新したサイトには、配布から外したファイルが残る。`EvoRetiredFiles::groups()` に、過去の版が配布していたファイルを足し、新しいマイグレーションから `removeRetiredFiles()` を呼ぶ。消すのは一覧のファイルと空になったフォルダーだけで、利用者が足したファイルは消さない（その場合フォルダーは残る）。フォルダーやファイルがシンボリックリンクなら触らない（`file-storage.md`）。一覧のファイルが残っていれば、設定の確認の画面（`config_check.inc.php`）が同じ一覧で知らせる。既に配った一覧の中身は変えない（例: `20261126_120000_remove_old_file_browser.php` の `mcpuk`）。
 - **ログは補助の `log()` で**: 値に秘密（パスワード、SMTP の設定など）や利用者のデータを入れない。
@@ -136,7 +136,7 @@ SQL の値は、実行の直前に `db()->escape()` か `(int)` で安全化す�
 
 「アップデートが済んでいないか」の判定は、未適用のマイグレーションがあるか（`EvoMigrator::hasPending()`）の 1 つだけ。次の場所が同じ判定を使う。
 
-- 公開側（`manager/includes/update_guard.php`）: 未適用があればメンテナンスの表示（HTTP 503）を返す。呼ぶ位置は `index.php` の `executeParser()` より前。表示の文言は、管理画面の表示と同じく管理画面の言語の設定（`manager_language`）の言語ファイルから引く（`update_in_progress_title`・`update_in_progress_site_message`）。設定を読めないときは英語
+- 公開側（`manager/includes/update_guard.php`）: 未適用があればメンテナンスの表示（HTTP 503）を返す。呼ぶ位置は `index.php` の `executeParser()` より前。表示の文言は、管理画面の表示と同じく管理画面の言語の設定（`manager_language`）の言語ファイルから引く（`update_in_progress_title`・`update_in_progress_site_message`）。言語の名前が言語のコードに変わった（#2144）あとも、マイグレーションが設定値を移し終わるまでは旧い名前が残るので、この表示と管理画面のアップデート待ちの表示の 2 つだけは、`evo_update_pending_lexicon()` が旧い名前を読み替える。設定を読めないときは英語
 - 管理画面の入口（`manager()->isUpdatePending()`）: 未適用があればアップデーター（`install/`）へ送る。settings 権限のある人は、`install/` があればアップデーターへ送られ、無ければアップデーターを置いて実行するよう案内される。ほかの人には、`install/` の有無に関わらずメンテナンスの表示を出す。
 - 管理画面のプラグイン: 未適用があっても自動では止めない。ログイン画面とログインの処理で動かすのは、画面に欄を足してログインの処理で確かめるプラグイン（2 段階認証・パスワードの再設定など）を、待ちの間も通すため。旧版のプラグインが壊れていてアップデーターへ進めないときの抜け方は、`events-and-plugins.md` の「プラグインが失敗したとき」を参照する（ログイン後はセーフモード、ログインする前に止まるときは DB でそのプラグインを無効にしてからアップデーターを流す）。
 - `php evo.php health:check`: 未適用の件数を表示する。
@@ -214,3 +214,8 @@ CLI の `php evo.php migrate` は、baseline が記録済みのサイトで、�
 - **`doc('TV名')` が TV の値の文字列を返す**: 1.0.24J〜1.0.26J と、2024 年 2 月 11 日より前の 1.1.0J の開発版（版の表示は `1.1.0J`）の関数 `doc()`（`manager/includes/helpers.php`）は、TV のときに TV の配列（`name`・`value` など）を返していた。リリースされた 1.1.0J から後は、値の文字列を返す。古い版に合わせて `doc('TV名')['value']` と書いたコードは、文字列に添字を付けることになり、PHP 8 では `Cannot access offset of type string on string` で止まってページが HTTP 500 になる（PHP 7.4 では警告が出て、値の 1 文字めだけが返る）。
   - `doc('TV名')['value']` は `doc('TV名.value')` に書き換える。古い版でも新しい版でも値の文字列を返す。新しい版だけで動かすなら `doc('TV名')` でもよい。`value` 以外も `doc('TV名.caption')` のようにドットでつないで取れる。
   - 対象は関数の `doc()` だけ。`evo()->doc('TV名')` と `$modx->documentObject['TV名']` は今も TV の配列を返すので、`['value']` を付けたままでよい。
+- **言語の名前（`japanese-utf8`・`english`）が言語のコード（`ja`・`en`）になった**: 言語ファイルの名前と `manager_language`・`fe_editor_lang` の値。設定の値はマイグレーションが移すが、サイトのコード（`=== 'japanese-utf8'` の分岐、拡張の `lang/` の `japanese-utf8.inc.php`、Ditto・eForm の `` &language=`japanese-utf8` ``）は書き換える必要がある。書き換え方は `deprecations.md` の「言語の名前」。
+- **`config.inc.php` を直接読むスクリプトと、`extra.config.php` の `$this`・`$modx`**: 新しい `config.inc.php` は 9 つの値の行だけで、`setlocale()`・`extra.config.php` の読み込み・`initialize.inc.php` の読み込みを持たない（アップデーターが書き直す）。`extra.config.php` と `initialize.inc.php` は本体が読む。
+  - 自作のスクリプトが `include 'manager/includes/config.inc.php';` で DB の値を得ているなら、`extra.config.php` の上書きを受けなくなり、`initialize.inc.php` も読まれない。API モードで CMS を起動して（`define('MODX_API_MODE', true); include 'index.php';`）、`db()->hostname` などから読む（`architecture.md` の「設定ファイル（config.inc.php）と起動の順」）。
+  - `extra.config.php` の中の `$this`・`$modx`（`DocumentParser`）は使えない。値の上書きは変数への代入で足りる。ほかの処理は `evo()`（か `global $modx;` のあとの `$modx`）で書く。
+  - 設定ファイルに手で足していた行（`ini_set()` など）は、アップデーターが書き直すときに消える。`extra.config.php` に移す。

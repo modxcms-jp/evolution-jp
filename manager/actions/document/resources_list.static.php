@@ -104,7 +104,7 @@ if ($links->orderby() !== '') {
 }
 // 見出しは置かない（入力欄の placeholder と aria-label で分かる）。送るのは本物の送信ボタン（Enter でも送れる）。
 // 並びは shell.css の .child-list-tools（flex）。ボタンの見た目は各テーマの .actionButtons の規則に任せる
-$listTools .= '<input class="searchtext" name="q" type="text" size="15" maxlength="'
+$listTools .= '<input class="list-search" name="q" type="text" size="15" maxlength="'
     . ChildDocumentListState::KEYWORD_MAX_LENGTH . '" value="' . hsc($keyword) . '" placeholder="'
     . hsc(lang('resources_list_search_placeholder')) . '" aria-label="' . $kw . '">'
     . '<ul class="actionButtons"><li><button type="submit">' . $kw . '</button></li></ul>';
@@ -320,15 +320,15 @@ echo get_jscript($menuId, $withLiveChildren ?? []);
     <div id="actions">
         <ul class="actionButtons">
             <?php
-            $tpl = '<li id="%s"><a href="#" onclick="%s">%s</a></li>';
-            $docButton = function ($buttonId, $action, $label) use ($id) {
+            $tpl = '<li><a href="#" onclick="%s">%s</a></li>';
+            $docButton = function ($action, $label, $primary = false) use ($id) {
                 // 確認は document-actions.js の operations の表から引く。削除は、子があるかだけ渡す
                 $attr = $action === 'delete'
                     ? ' data-has-children="' . (evo()->doc->hasLiveChildren($id) ? '1' : '0') . '"'
                     : '';
                 return sprintf(
-                    '<li id="%s"><a href="#" data-doc-action="%s" data-doc-id="%d"%s>%s</a></li>',
-                    $buttonId,
+                    '<li%s><a href="#" data-doc-action="%s" data-doc-id="%d"%s>%s</a></li>',
+                    $primary ? ' class="primary"' : '',
                     $action,
                     (int) $id,
                     $attr,
@@ -336,23 +336,23 @@ echo get_jscript($menuId, $withLiveChildren ?? []);
                 );
             };
             if (manager()->can('document.edit') && $id != 0 && manager()->isInAllowedParents($id)) {
-                echo $docButton('Button1', 'edit', lang('edit'));
+                echo $docButton('edit', lang('edit'), true);
             }
             if (manager()->can('document.move') && $id != 0 && manager()->isInAllowedParents($id)) {
-                echo $docButton('Button2', 'move', lang('move'));
+                echo $docButton('move', lang('move'));
             }
             if (manager()->can('document.duplicate') && $id != 0 && manager()->isInAllowedParents($id)) {
-                echo $docButton('Button4', 'duplicate', lang('duplicate'));
+                echo $docButton('duplicate', lang('duplicate'));
             }
             if (manager()->can('document.delete') && $id != 0 && manager()->isInAllowedParents($id)) {
-                echo $docButton('Button3', 'delete', lang('delete'));
+                echo $docButton('delete', lang('delete'));
             }
 
             $prev = sprintf("window.open(%s,'previeWin')", hsc(js_literal(evo()->makeUrl($id))));
-            echo sprintf($tpl, 'Button6', $prev,
+            echo sprintf($tpl, $prev,
                 $id == 0 ? lang("view_site") : lang('view_resource'));
             $action = "EvoShell.go('" . getReturnAction($current) . "', {discard: true});";
-            echo sprintf($tpl, 'Button5', $action, lang('cancel'));
+            echo sprintf($tpl, $action, lang('cancel'));
             ?>
         </ul>
     </div>

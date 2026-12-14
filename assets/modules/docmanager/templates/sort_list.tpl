@@ -96,8 +96,8 @@
 <div id="actions">
     <ul class="actionButtons">
         <li><a href="index.php?a=2">[+lang.DM_close+]</a></li>
-        <li id="Button2" style="display:[+sort.save+]"><a href="#" onclick="save();">[+lang.DM_save+]</a></li>
-        <li id="Button4"><a href="#" onclick="reset();">[+lang.DM_cancel+]</a></li>
+        <li style="display:[+sort.save+]"><a href="#" onclick="save();">[+lang.DM_save+]</a></li>
+        <li><a href="#" onclick="reset();">[+lang.DM_cancel+]</a></li>
     </ul>
 </div>
 <div class="section">

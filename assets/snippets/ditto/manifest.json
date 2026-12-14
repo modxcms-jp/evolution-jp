@@ -57,7 +57,7 @@
         "extenders": {"group": "そのほか", "label": "読み込む extender", "description": "extenders/ にある名前（request・tagging・dateFilter・summary）か、@FILE サイトのルートからのパスを、カンマ区切りで書きます。"},
         "config": {"group": "そのほか", "label": "設定ファイル", "description": "引数をまとめたプリセットです。configs/<名前>.config.php の名前、または @FILE サイトのルートからのパス（.php）で指定します。呼び出しに書いた引数が、プリセットの値に勝ちます。"},
         "id": {"group": "そのほか", "label": "この呼び出しの名前", "description": "英字・数字・アンダースコアで書きます。URL のパラメーターとプレースホルダーの名前の前に <id>_ が付き、1 ページに複数の Ditto を置けます。"},
-        "language": {"group": "そのほか", "label": "文言の言語", "description": "lang/ にある言語ファイルの名前です。", "placeholder": "管理画面の言語"},
+        "language": {"group": "そのほか", "label": "文言の言語", "description": "言語のコード（ja・en など）です。lang/ にある ja.php・en.php のようなファイルを読みます。", "placeholder": "管理画面の言語"},
         "ditto_base": {"group": "そのほか", "label": "Ditto のファイルの置き場所", "description": "サイトのルートからのディレクトリです。サイトの外を指したときは同梱の場所を使います。", "placeholder": "assets/snippets/ditto/"}
     }
 }

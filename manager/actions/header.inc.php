@@ -128,7 +128,7 @@ require_once MODX_MANAGER_PATH . 'media/browser/evo/lib/BrowserModules.php';
                     var mainPane = document.getElementById('mainPane');
                     if (mainPane) {
                         mainPane.querySelectorAll('input,textarea,select').forEach(function (el) {
-                            if (!el.matches('#field_template,#which_editor,#stay')) {
+                            if (!el.matches('#field_template,#which_editor,#after_save')) {
                                 el.addEventListener('change', evoMarkDirty);
                             }
                         });

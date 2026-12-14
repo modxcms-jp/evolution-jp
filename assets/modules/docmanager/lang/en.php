@@ -1,6 +1,6 @@
 <?php
 /**
- * Document Manager Module - english.inc.php
+ * Document Manager Module - en.php
  *
  * Purpose: Contains the language strings for use in the module.
  * Author: Garry Nutting
