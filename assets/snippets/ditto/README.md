@@ -8,7 +8,7 @@ HTML のほかに JSON・XML・RSS・Atom でも出力でき、ページ送り�
 ```
 
 この文書は、スニペットの呼び出しで指定できるパラメータと、Ditto がセットするプレースホルダーの一覧。
-「既定値」が「言語ファイル」のものは、`lang/<language>.inc.php` の値を使う。
+「既定値」が「言語ファイル」のものは、`lang/<language>.php` の値を使う。
 
 ## 基本
 
@@ -16,7 +16,7 @@ HTML のほかに JSON・XML・RSS・Atom でも出力でき、ページ送り�
 | --- | --- | --- | --- |
 | `ditto_base` | Ditto のファイルの置き場所 | サイトの中のディレクトリ（サイトのルートからのパス）。サイトの外を指したときは同梱の場所を使う | `assets/snippets/ditto/` |
 | `id` | この呼び出しの名前。URL のパラメータとプレースホルダーの名前の前に `<id>_` が付き、1 ページに複数の Ditto を置ける。Reflect などほかのスニペットとの連携にも使う | 英字・数字・アンダースコア（大文字と小文字を区別する） | 空 |
-| `language` | 既定の文言・エラーメッセージの言語 | `lang/` にある言語ファイルの名前 | 管理画面の言語（`manager_language`）。そのファイルが無ければ `english` |
+| `language` | 既定の文言・エラーメッセージの言語 | 言語のコード（`ja`・`en`。`lang/` の `<コード>.php`） | 管理画面の言語（`manager_language`）。そのファイルが無ければ `en` |
 | `format` | 出力の形式 | `html` / `json` / `xml` / `atom` / `rss` | `html` |
 | `config` | プリセット（引数をまとめた PHP のファイル）を読み込む | `configs/` にある設定の名前（`configs/<名前>.config.php`）、`@FILE サイトのルートからのパス`（`.php` だけ） | なし |
 | `extenders` | 機能を足す extender を読み込む（関連: `config`） | カンマ区切り。`extenders/` にある名前（`request` / `tagging` / `dateFilter` / `summary`）、`@FILE サイトのルートからのパス`（`.php` だけ） | なし |

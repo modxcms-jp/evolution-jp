@@ -378,12 +378,7 @@ if (!function_exists('seed_mail_text_settings')) {
             $language = db()->getValue(
                 db()->select('setting_value', '[+prefix+]system_settings', "setting_name='manager_language'")
             ) ?: sessionv('managerlanguage');
-            $language = is_string($language) && preg_match('/^[A-Za-z0-9_-]+$/', $language) ? $language : 'english';
-            $langFile = MODX_CORE_PATH . 'lang/' . $language . '.inc.php';
-            if (!is_file($langFile)) {
-                $langFile = MODX_CORE_PATH . 'lang/english.inc.php';
-            }
-            $messages = include $langFile;
+            $messages = evo()->getLexicon($language ?: 'en');
             if (!is_array($messages)) {
                 return;
             }

@@ -259,8 +259,8 @@ function save_settiongs()
                 continue 2;
                 break;
             case 'manager_language':
-                if (!is_file(MODX_CORE_PATH . "lang/{$v}.inc.php")) {
-                    $v = 'english';
+                if (evo()->languageFile(MODX_CORE_PATH . 'lang/', $v) === '') {
+                    $v = 'en';
                 }
                 break;
             case 'new_file_permissions':

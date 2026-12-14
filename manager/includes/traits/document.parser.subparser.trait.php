@@ -2522,7 +2522,7 @@ trait DocumentParserSubParserTrait
 
     function loadLexicon($target = 'manager')
     {
-        $langname = evo()->config('manager_language', 'english');
+        $langname = evo()->config('manager_language', 'en');
 
         if ($target === 'manager') {
             global $_lang, $modx_manager_charset, $modx_lang_attribute, $modx_textdir;
@@ -2540,29 +2540,67 @@ trait DocumentParserSubParserTrait
             $path = $target;
         }
 
-        $path = rtrim($path, '/') . '/';
-
-        $file_path = "{$path}{$langname}.inc.php";
-        if (is_file($file_path)) {
+        $file_path = $this->languageFile($path, $langname);
+        if ($file_path !== '') {
             include_once($file_path);
         }
     }
 
     /**
+     * 言語のコード（言語ファイルの名前と manager_language の値の形）か
+     *
+     * ja・en・pt-BR・zh-Hant の形だけを通す。旧い名前（japanese-utf8 など）は合わない。
+     * 言語のコードを使ってファイルのパスを組み立てる前の確認は、これか languageFile() で行う。
+     * 言語ファイルの読み方の一覧は assets/docs/method-index.md の「言語ファイルを読む」
+     *
+     * @param mixed $code
+     * @return bool
+     */
+    function isLanguageCode($code)
+    {
+        return is_string($code) && preg_match('/\A[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*\z/', $code) === 1;
+    }
+
+    /**
+     * 言語のコードに対応する言語ファイル（{$dir}{$code}.php）のパスを返す
+     *
+     * コードの形に合わない、またはファイルが無いときは空文字
+     *
+     * @param string $dir 言語ファイルのフォルダ
+     * @param mixed $code 言語のコード（ja・en など）
+     * @return string
+     */
+    function languageFile($dir, $code)
+    {
+        if (!$this->isLanguageCode($code)) {
+            return '';
+        }
+        $file_path = rtrim($dir, '/') . '/' . $code . '.php';
+        return is_file($file_path) ? $file_path : '';
+    }
+
+    /**
      * 管理画面の言語の配列を返す。英語を読んでから、指定した言語で上書きする
      *
-     * @param string|null $langname 言語の名前（省略時は manager_language の設定）
+     * 1 つのファイルだけを、英語で補わずに読むときは readLexiconFile()。
+     * 使い分けは assets/docs/method-index.md の「言語ファイルを読む」
+     *
+     * @param string|null $langname 言語のコード（ja・en など。省略時は manager_language の設定）
      * @return array
      */
     function getLexicon($langname = null)
     {
-        $langname = $langname ?: evo()->config('manager_language', 'english');
+        $langname = $langname ?: evo()->config('manager_language', 'en');
         $path = MODX_CORE_PATH . 'lang/';
-        $lexicon = $this->readLexiconFile($path . 'english.inc.php');
-        if ($langname === 'english' || !preg_match('/^[\w\-]+$/', $langname)) {
+        $lexicon = $this->readLexiconFile($path . 'en.php');
+        if ($langname === 'en') {
             return $lexicon;
         }
-        return array_merge($lexicon, $this->readLexiconFile("{$path}{$langname}.inc.php"));
+        $file_path = $this->languageFile($path, $langname);
+        if ($file_path === '') {
+            return $lexicon;
+        }
+        return array_merge($lexicon, $this->readLexiconFile($file_path));
     }
 
     /**
@@ -2570,6 +2608,7 @@ trait DocumentParserSubParserTrait
      *
      * `return [...]` で配列を返す形と、`$_lang` に書き込む古い形の両方を読める。
      * 古い形の $modx_lang_attribute・$modx_textdir は、lang_attribute・textdir のキーにする。
+     * 英語で補った配列は getLexicon()。使い分けは assets/docs/method-index.md の「言語ファイルを読む」
      *
      * @param string $file_path
      * @return array

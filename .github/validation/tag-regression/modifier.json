@@ -1,8 +1,44 @@
 {
   "description": "修飾子: 入れ子でない修飾子の出力と、修飾子の引数・修飾子のスニペットの中の入れ子",
-  "source": "#2180（PR #2210）",
+  "source": "#2180（PR #2210）、#2228",
+  "templates": {
+    "tagreg_n_t_remain_arg_snippet_backtick": "<!--tagreg:begin-->[*pagetitle:is=`X`:then=`T`:else=`[[tagreg_n_js]]`*]<!--tagreg:end-->",
+    "tagreg_n_t_remain_arg_snippet_backtick_then": "<!--tagreg:begin-->[*pagetitle:is=`Outer`:then=`[[tagreg_n_js]]`:else=`E`*]<!--tagreg:end-->",
+    "tagreg_n_t_remain_arg_tv_backtick": "<!--tagreg:begin-->[*pagetitle:is=`X`:then=`T`:else=`[*tagreg_n_tvbt*]`*]<!--tagreg:end-->",
+    "tagreg_n_t_remain_arg_chunk_backtick": "<!--tagreg:begin-->[*pagetitle:is=`X`:then=`T`:else=`{{tagreg_n_bt}}`*]<!--tagreg:end-->",
+    "tagreg_n_t_remain_arg_3rd_snippet_backtick": "<!--tagreg:begin-->[*pagetitle:is=`Outer`:then=`T`:else=`E`:tpl=`[+value+]/[[tagreg_n_js]]`*]<!--tagreg:end-->",
+    "tagreg_n_t_remain_arg_3rd_after_both": "<!--tagreg:begin-->[*pagetitle:is=`X`:then=`[[tagreg_n_js]]`:else=`{{tagreg_n_bt}}`:tpl=`<[+value+]|[[tagreg_n_js]]>`*]<!--tagreg:end-->",
+    "tagreg_n_t_remain_mods_chunk": "<!--tagreg:begin-->[*pagetitle:is=`X`:then=`T`{{tagreg_n_mods}}*]<!--tagreg:end-->",
+    "tagreg_n_t_remain_mods_chunk_colon": "<!--tagreg:begin-->[*pagetitle:is=`X`:then=`T`:{{tagreg_n_mods2}}*]<!--tagreg:end-->",
+    "tagreg_n_t_remain_mods_snippet": "<!--tagreg:begin-->[*pagetitle:is=`X`:then=`T`[[tagreg_n_modsnip]]*]<!--tagreg:end-->",
+    "tagreg_n_t_remain_mods_chunk_after_bare": "<!--tagreg:begin-->[*pagetitle:ucase{{tagreg_n_mods2}}*]<!--tagreg:end-->",
+    "tagreg_n_t_remain_mods_chunk_after_paren": "<!--tagreg:begin-->[*pagetitle:limit(3){{tagreg_n_mods2}}*]<!--tagreg:end-->",
+    "tagreg_n_t_remain_mods_chunk_after_isarg": "<!--tagreg:begin-->[*pagetitle:is=`Outer`{{tagreg_n_mods2}}*]<!--tagreg:end-->",
+    "tagreg_n_t_remain_arg_order": "<!--tagreg:begin-->[*pagetitle:is=`X`:then=`[[tagreg_n_seq? &n=`1`]]`:else=`[[tagreg_n_seq? &n=`2`]]`:tpl=`[+value+]/[[tagreg_n_seq? &n=`3`]]`*]|[+tagreg_n_log+]<!--tagreg:end-->",
+    "tagreg_n_t_remain_arg_order_hit": "<!--tagreg:begin-->[*pagetitle:is=`Outer`:then=`[[tagreg_n_seq? &n=`1`]]`:else=`[[tagreg_n_seq? &n=`2`]]`:ucase*]|[+tagreg_n_log+]<!--tagreg:end-->",
+    "tagreg_n_t_remain_mods_none": "<!--tagreg:begin-->[*pagetitle:is=`Outer`:then=`T`{{tagreg_n_none}}*]<!--tagreg:end-->",
+    "tagreg_n_t_arg_nodelim_chunk_delims": "<!--tagreg:begin-->[*pagetitle:is=`Outer`:then={{tagreg_n_te}}*]<!--tagreg:end-->",
+    "tagreg_n_t_arg_nodelim_chunk_delims_miss": "<!--tagreg:begin-->[*pagetitle:is=`X`:then={{tagreg_n_te}}*]<!--tagreg:end-->",
+    "tagreg_n_t_arg_nodelim_snippet_delims": "<!--tagreg:begin-->[*pagetitle:is=`Outer`:then=[[tagreg_n_bts]]:else=`E`*]<!--tagreg:end-->",
+    "tagreg_n_t_arg_nodelim_snippet_colon": "<!--tagreg:begin-->[*pagetitle:is=`Outer`:then=[[tagreg_n_time]]:else=`E`*]<!--tagreg:end-->",
+    "tagreg_n_t_remain_mods_chunk_arg_backtick": "<!--tagreg:begin-->[*pagetitle:is=`X`:then=`T`{{tagreg_n_mods3}}*]<!--tagreg:end-->",
+    "tagreg_n_t_remain_arg_placeholder_tag": "<!--tagreg:begin-->[[tagreg_n_phset]][+tagreg_n_ph:is=`X`:then=`T`:else=`[[tagreg_n_jsmods]]`+]<!--tagreg:end-->",
+    "tagreg_n_t_nodelim_mod_tag_last": "<!--tagreg:begin-->[[tagreg_n_phset]][*pagetitle:is=`X`:then=`T`:else=[*longtitle:ucase*]*]<!--tagreg:end-->",
+    "tagreg_n_t_nodelim_mod_tag_mid": "<!--tagreg:begin-->[[tagreg_n_phset]][*pagetitle:is=`Outer`:then=[*longtitle:ucase*]:tpl=`<[+value+]>`*]<!--tagreg:end-->",
+    "tagreg_n_t_nodelim_snippet_last": "<!--tagreg:begin-->[[tagreg_n_phset]][*pagetitle:is=`X`:then=`T`:else=[[tagreg_n_echo? &v=`A`]]*]<!--tagreg:end-->",
+    "tagreg_n_t_nodelim_snippet_mid": "<!--tagreg:begin-->[[tagreg_n_phset]][*pagetitle:is=`Outer`:then=[[tagreg_n_echo? &v=`A`]]:tpl=`<[+value+]>`*]<!--tagreg:end-->",
+    "tagreg_n_t_nodelim_chunk_last": "<!--tagreg:begin-->[[tagreg_n_phset]][*pagetitle:is=`X`:then=`T`:else={{tagreg_n_chunk}}*]<!--tagreg:end-->",
+    "tagreg_n_t_nodelim_chunk_mid": "<!--tagreg:begin-->[[tagreg_n_phset]][*pagetitle:is=`Outer`:then={{tagreg_n_chunk}}:tpl=`<[+value+]>`*]<!--tagreg:end-->",
+    "tagreg_n_t_nodelim_ph_mod_last": "<!--tagreg:begin-->[[tagreg_n_phset]][*pagetitle:is=`X`:then=`T`:else=[+tagreg_n_ph:ucase+]*]<!--tagreg:end-->",
+    "tagreg_n_t_nodelim_ph_mod_mid": "<!--tagreg:begin-->[[tagreg_n_phset]][*pagetitle:is=`Outer`:then=[+tagreg_n_ph:ucase+]:tpl=`<[+value+]>`*]<!--tagreg:end-->"
+  },
   "chunks": {
-    "tagreg_n_chunk": "chunk"
+    "tagreg_n_chunk": "chunk",
+    "tagreg_n_bt": "a`b",
+    "tagreg_n_mods": ":else=`Y`",
+    "tagreg_n_mods2": ":then=`T2`:else=`Y2`",
+    "tagreg_n_te": "`T`:else=`E`",
+    "tagreg_n_mods3": ":else=`[[tagreg_n_jsmods]]`"
   },
   "snippets": {
     "tagreg_n_nest": "$modx->parseText('[*longtitle:ucase*]');\nreturn $value;",
@@ -11,11 +47,18 @@
     "tagreg_n_setvar": "$modx->filter->setModifiersVariable('tagreg_n_var', 'VAR');\nreturn $value;",
     "tagreg_n_suffix": "return $value . '!';",
     "tagreg_n_echo": "return isset($v) ? $v : '';",
-    "tagreg_n_phset": "$modx->setPlaceholder('tagreg_n_ph', 'ph');\nreturn '';"
+    "tagreg_n_phset": "$modx->setPlaceholder('tagreg_n_ph', 'ph');\nreturn '';",
+    "tagreg_n_js": "return 'a`b';",
+    "tagreg_n_modsnip": "return ':else=`S`';",
+    "tagreg_n_seq": "$log = (string) $modx->getPlaceholder('tagreg_n_log');\n$modx->setPlaceholder('tagreg_n_log', $log . $n);\nreturn $n;",
+    "tagreg_n_bts": "return '`S`';",
+    "tagreg_n_time": "return '12:30';",
+    "tagreg_n_jsmods": "return 'a`:ucase:tpl=`b';"
   },
   "tvs": {
     "tagreg_n_a": "10",
-    "tagreg_n_b": " 5 "
+    "tagreg_n_b": " 5 ",
+    "tagreg_n_tvbt": ""
   },
   "settings": {
     "tagreg_n_set": "set"
@@ -621,6 +664,500 @@
       "expect": {
         "status": 200,
         "body": "[+-]"
+      }
+    },
+    {
+      "name": "remain-arg-snippet-backtick",
+      "title": "2 つ目の引数のスニペットの戻り値にバッククォート(#2228）",
+      "source": "#2228",
+      "doc": {
+        "content": "",
+        "pagetitle": "Outer",
+        "longtitle": "Inner",
+        "template": "tagreg_n_t_remain_arg_snippet_backtick"
+      },
+      "expect": {
+        "status": 200,
+        "body": "a`b"
+      }
+    },
+    {
+      "name": "remain-arg-snippet-backtick-then",
+      "title": "1 つ目の引数のスニペットの戻り値にバッククォート(#2228）",
+      "source": "#2228",
+      "doc": {
+        "content": "",
+        "pagetitle": "Outer",
+        "longtitle": "Inner",
+        "template": "tagreg_n_t_remain_arg_snippet_backtick_then"
+      },
+      "expect": {
+        "status": 200,
+        "body": "a`b"
+      }
+    },
+    {
+      "name": "remain-arg-tv-backtick",
+      "title": "2 つ目の引数の TV の値にバッククォート(#2228）",
+      "source": "#2228",
+      "doc": {
+        "content": "",
+        "pagetitle": "Outer",
+        "longtitle": "Inner",
+        "template": "tagreg_n_t_remain_arg_tv_backtick",
+        "tv": {
+          "tagreg_n_tvbt": "a`b"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "a`b"
+      }
+    },
+    {
+      "name": "remain-arg-chunk-backtick",
+      "title": "2 つ目の引数のチャンクの中にバッククォート(#2228）",
+      "source": "#2228",
+      "doc": {
+        "content": "",
+        "pagetitle": "Outer",
+        "longtitle": "Inner",
+        "template": "tagreg_n_t_remain_arg_chunk_backtick"
+      },
+      "expect": {
+        "status": 200,
+        "body": "a`b"
+      }
+    },
+    {
+      "name": "remain-arg-3rd-snippet-backtick",
+      "title": "3 つ目の引数のスニペットの戻り値にバッククォート(#2228）",
+      "source": "#2228",
+      "doc": {
+        "content": "",
+        "pagetitle": "Outer",
+        "longtitle": "Inner",
+        "template": "tagreg_n_t_remain_arg_3rd_snippet_backtick"
+      },
+      "expect": {
+        "status": 200,
+        "body": "T/a`b"
+      }
+    },
+    {
+      "name": "remain-arg-3rd-after-both",
+      "title": "2 つ目と 3 つ目の引数の両方にバッククォート(#2228）",
+      "source": "#2228",
+      "doc": {
+        "content": "",
+        "pagetitle": "Outer",
+        "longtitle": "Inner",
+        "template": "tagreg_n_t_remain_arg_3rd_after_both"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<a`b|a`b>"
+      }
+    },
+    {
+      "name": "remain-mods-chunk",
+      "title": "修飾子の続きをチャンクで作る(#2228）",
+      "source": "#2228",
+      "doc": {
+        "content": "",
+        "pagetitle": "Outer",
+        "longtitle": "Inner",
+        "template": "tagreg_n_t_remain_mods_chunk"
+      },
+      "expect": {
+        "status": 200,
+        "body": "Y"
+      }
+    },
+    {
+      "name": "remain-mods-chunk-colon",
+      "title": "修飾子の続きをチャンクで作る（: の後ろ）(#2228）",
+      "source": "#2228",
+      "doc": {
+        "content": "",
+        "pagetitle": "Outer",
+        "longtitle": "Inner",
+        "template": "tagreg_n_t_remain_mods_chunk_colon"
+      },
+      "expect": {
+        "status": 200,
+        "body": "Y2"
+      }
+    },
+    {
+      "name": "remain-mods-snippet",
+      "title": "修飾子の続きをスニペットで作る(#2228）",
+      "source": "#2228",
+      "doc": {
+        "content": "",
+        "pagetitle": "Outer",
+        "longtitle": "Inner",
+        "template": "tagreg_n_t_remain_mods_snippet"
+      },
+      "expect": {
+        "status": 200,
+        "body": "S"
+      }
+    },
+    {
+      "name": "remain-mods-chunk-after-bare",
+      "title": "引数なしの修飾子の後ろをチャンクで作る(#2228）",
+      "source": "#2228",
+      "doc": {
+        "content": "",
+        "pagetitle": "Outer",
+        "longtitle": "Inner",
+        "template": "tagreg_n_t_remain_mods_chunk_after_bare"
+      },
+      "expect": {
+        "status": 200,
+        "body": "T2"
+      }
+    },
+    {
+      "name": "remain-mods-chunk-after-paren",
+      "title": "limit( ) の後ろをチャンクで作る(#2228）",
+      "source": "#2228",
+      "doc": {
+        "content": "",
+        "pagetitle": "Outer",
+        "longtitle": "Inner",
+        "template": "tagreg_n_t_remain_mods_chunk_after_paren"
+      },
+      "expect": {
+        "status": 200,
+        "body": "T2"
+      }
+    },
+    {
+      "name": "remain-mods-chunk-after-isarg",
+      "title": "引数付きの条件の後ろの修飾子の列をチャンクで作る(#2228）",
+      "source": "#2228",
+      "doc": {
+        "content": "",
+        "pagetitle": "Outer",
+        "longtitle": "Inner",
+        "template": "tagreg_n_t_remain_mods_chunk_after_isarg"
+      },
+      "expect": {
+        "status": 200,
+        "body": "T2"
+      }
+    },
+    {
+      "name": "remain-arg-order",
+      "title": "引数の中のスニペットを呼ぶ順（1 つ目・2 つ目・3 つ目）(#2228）",
+      "source": "#2228",
+      "doc": {
+        "content": "",
+        "pagetitle": "Outer",
+        "longtitle": "Inner",
+        "template": "tagreg_n_t_remain_arg_order"
+      },
+      "expect": {
+        "status": 200,
+        "body": "2/3|123"
+      }
+    },
+    {
+      "name": "remain-arg-order-hit",
+      "title": "条件が成り立つときの、引数の中のスニペットを呼ぶ順(#2228）",
+      "source": "#2228",
+      "doc": {
+        "content": "",
+        "pagetitle": "Outer",
+        "longtitle": "Inner",
+        "template": "tagreg_n_t_remain_arg_order_hit"
+      },
+      "expect": {
+        "status": 200,
+        "body": "1|12"
+      }
+    },
+    {
+      "name": "remain-mods-unknown-chunk",
+      "title": "引数の後ろに、無いチャンクのタグ（展開されずに残るタグでも読み込みが止まらない）（#2228）",
+      "source": "#2228",
+      "doc": {
+        "content": "",
+        "pagetitle": "Outer",
+        "longtitle": "Inner",
+        "template": "tagreg_n_t_remain_mods_none"
+      },
+      "expect": {
+        "status": 200,
+        "body": "T"
+      }
+    },
+    {
+      "name": "arg-nodelim-chunk-delims",
+      "title": "区切りの無い引数のチャンクが区切りの記号ごと返す（区切りとして読まない）（#2228）",
+      "source": "#2228",
+      "doc": {
+        "content": "",
+        "pagetitle": "Outer",
+        "longtitle": "Inner",
+        "template": "tagreg_n_t_arg_nodelim_chunk_delims"
+      },
+      "expect": {
+        "status": 200,
+        "body": "`T`:else=`E`"
+      }
+    },
+    {
+      "name": "arg-nodelim-chunk-delims-miss",
+      "title": "同上（条件が成り立たないとき）（#2228）",
+      "source": "#2228",
+      "doc": {
+        "content": "",
+        "pagetitle": "Outer",
+        "longtitle": "Inner",
+        "template": "tagreg_n_t_arg_nodelim_chunk_delims_miss"
+      },
+      "expect": {
+        "status": 200,
+        "body": ""
+      }
+    },
+    {
+      "name": "arg-nodelim-snippet-delims",
+      "title": "区切りの無い引数のスニペットが区切りの記号ごと返す（#2228）",
+      "source": "#2228",
+      "doc": {
+        "content": "",
+        "pagetitle": "Outer",
+        "longtitle": "Inner",
+        "template": "tagreg_n_t_arg_nodelim_snippet_delims"
+      },
+      "expect": {
+        "status": 200,
+        "body": "`S`"
+      }
+    },
+    {
+      "name": "arg-nodelim-snippet-colon",
+      "title": "区切りの無い引数のスニペットが : を含む値を返す（#2228）",
+      "source": "#2228",
+      "doc": {
+        "content": "",
+        "pagetitle": "Outer",
+        "longtitle": "Inner",
+        "template": "tagreg_n_t_arg_nodelim_snippet_colon"
+      },
+      "expect": {
+        "status": 200,
+        "body": "12:30"
+      }
+    },
+    {
+      "name": "remain-mods-chunk-arg-backtick",
+      "title": "修飾子の続きを返すチャンクの中の引数のタグの出力にバッククォート（守れない限界）（#2228）",
+      "source": "#2228",
+      "doc": {
+        "content": "",
+        "pagetitle": "Outer",
+        "longtitle": "Inner",
+        "template": "tagreg_n_t_remain_mods_chunk_arg_backtick"
+      },
+      "expect": {
+        "status": 200,
+        "body": "b"
+      }
+    },
+    {
+      "name": "remain-arg-placeholder-tag",
+      "title": "[+…+] のタグの 2 つ目の引数のスニペットの戻り値にバッククォート（守れない限界。[[…]] が先に動く）（#2228）",
+      "source": "#2228",
+      "doc": {
+        "content": "",
+        "pagetitle": "Outer",
+        "longtitle": "Inner",
+        "template": "tagreg_n_t_remain_arg_placeholder_tag"
+      },
+      "expect": {
+        "status": 200,
+        "body": "b"
+      }
+    },
+    {
+      "name": "paren-arg-tag-setting",
+      "title": "括弧の引数（区切りなし）の中のタグに ) がある: [(…)]（#2235）",
+      "source": "#2235",
+      "doc": {
+        "content": "[*pagetitle:replace(Out,[(tagreg_n_set)]):ucase*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "SETER"
+      }
+    },
+    {
+      "name": "paren-arg-tag-replace",
+      "title": "括弧の引数（区切りなし）の中のタグに ) がある: 入れ子の limit(2)（#2235）",
+      "source": "#2235",
+      "doc": {
+        "content": "[*pagetitle:replace(Out,[*longtitle:limit(2)*]):ucase*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "INER"
+      }
+    },
+    {
+      "name": "paren-arg-tag-plain",
+      "title": "括弧の引数（区切りなし）の中のタグに ) がない（#2235）",
+      "source": "#2235",
+      "doc": {
+        "content": "[*pagetitle:replace(Out,[*longtitle*]):ucase*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "INNERER"
+      }
+    },
+    {
+      "name": "paren-arg-tag-last",
+      "title": "括弧の引数の中のタグに ) があり、続く修飾子が無い（#2235）",
+      "source": "#2235",
+      "doc": {
+        "content": "[*pagetitle:replace(Out,[*longtitle:limit(2)*])*]",
+        "pagetitle": "Outer",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "Iner"
+      }
+    },
+    {
+      "name": "arg-nodelim-tag-mod-tag-last",
+      "title": "区切りの無い最後の引数に修飾子つきの [*…*]（#2228）",
+      "source": "#2228",
+      "doc": {
+        "content": "",
+        "pagetitle": "Outer",
+        "longtitle": "Inner",
+        "template": "tagreg_n_t_nodelim_mod_tag_last"
+      },
+      "expect": {
+        "status": 200,
+        "body": "INNER"
+      }
+    },
+    {
+      "name": "arg-nodelim-tag-mod-tag-mid",
+      "title": "区切りの無い途中の引数（後ろに :tpl）に修飾子つきの [*…*]（#2228）",
+      "source": "#2228",
+      "doc": {
+        "content": "",
+        "pagetitle": "Outer",
+        "longtitle": "Inner",
+        "template": "tagreg_n_t_nodelim_mod_tag_mid"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<INNER>"
+      }
+    },
+    {
+      "name": "arg-nodelim-tag-snippet-last",
+      "title": "区切りの無い最後の引数にスニペット（#2228）",
+      "source": "#2228",
+      "doc": {
+        "content": "",
+        "pagetitle": "Outer",
+        "longtitle": "Inner",
+        "template": "tagreg_n_t_nodelim_snippet_last"
+      },
+      "expect": {
+        "status": 200,
+        "body": "A"
+      }
+    },
+    {
+      "name": "arg-nodelim-tag-snippet-mid",
+      "title": "区切りの無い途中の引数（後ろに :tpl）にスニペット（#2228）",
+      "source": "#2228",
+      "doc": {
+        "content": "",
+        "pagetitle": "Outer",
+        "longtitle": "Inner",
+        "template": "tagreg_n_t_nodelim_snippet_mid"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<A>"
+      }
+    },
+    {
+      "name": "arg-nodelim-tag-chunk-last",
+      "title": "区切りの無い最後の引数にチャンク（#2228）",
+      "source": "#2228",
+      "doc": {
+        "content": "",
+        "pagetitle": "Outer",
+        "longtitle": "Inner",
+        "template": "tagreg_n_t_nodelim_chunk_last"
+      },
+      "expect": {
+        "status": 200,
+        "body": "chunk"
+      }
+    },
+    {
+      "name": "arg-nodelim-tag-chunk-mid",
+      "title": "区切りの無い途中の引数（後ろに :tpl）にチャンク（#2228）",
+      "source": "#2228",
+      "doc": {
+        "content": "",
+        "pagetitle": "Outer",
+        "longtitle": "Inner",
+        "template": "tagreg_n_t_nodelim_chunk_mid"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<chunk>"
+      }
+    },
+    {
+      "name": "arg-nodelim-tag-ph-mod-last",
+      "title": "区切りの無い最後の引数に修飾子つきの [+…+]（#2228）",
+      "source": "#2228",
+      "doc": {
+        "content": "",
+        "pagetitle": "Outer",
+        "longtitle": "Inner",
+        "template": "tagreg_n_t_nodelim_ph_mod_last"
+      },
+      "expect": {
+        "status": 200,
+        "body": "PH"
+      }
+    },
+    {
+      "name": "arg-nodelim-tag-ph-mod-mid",
+      "title": "区切りの無い途中の引数（後ろに :tpl）に修飾子つきの [+…+]（#2228）",
+      "source": "#2228",
+      "doc": {
+        "content": "",
+        "pagetitle": "Outer",
+        "longtitle": "Inner",
+        "template": "tagreg_n_t_nodelim_ph_mod_mid"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<PH>"
       }
     }
   ]
