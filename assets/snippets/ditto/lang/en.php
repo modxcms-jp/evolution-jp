@@ -9,7 +9,7 @@
  * 		New language keys should added at the bottom of this page
 */
 
-$_lang['language'] = "english";
+$_lang['language'] = "en";
 $_lang['abbr_lang'] = "en";
 $_lang['file_does_not_exist'] = "does not exist. Please check the file.";
 $_lang['extender_does_not_exist'] = "extender does not exist. Please check it.";

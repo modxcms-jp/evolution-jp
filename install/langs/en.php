@@ -7,7 +7,7 @@
  * @subpackage installer_translations
  * @version 1.0
  *
- * Filename:       /install/lang/english/english.inc.php
+ * Filename:       /install/langs/en.php
  * Language:       English
  * Encoding:       utf-8
  */
@@ -103,6 +103,7 @@ $_lang["installed"] = 'Installed';
 $_lang["installing_demo_site"] = 'Installing demo site: ';
 $_lang["install_in_progress"] = 'Installation is in progress…';
 $_lang["language_code"] = 'en';    // for html element e.g. <html xml:lang="en" lang="en">
+$_lang["language_name"] = 'English';
 $_lang["loading"] = 'Loading...';
 $_lang["modules"] = 'Modules';
 $_lang["modx_footer1"] = '&copy; 2005-[+year+] the <a href="https://modx.com/" target="_blank">MODX</a> Content Management Framework (CMF) project. All rights reserved. MODX is licensed under the GNU GPL.';

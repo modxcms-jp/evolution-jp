@@ -57,7 +57,7 @@ class MODxMailer extends PHPMailer
             $this->Encoding = 'base64';
             $this->mb_language = 'UNI';
         }
-        $is_japanese = substr(strtolower((string)evo()->config('manager_language')), 0, 8) === 'japanese';
+        $is_japanese = evo()->config('manager_language') === 'ja';
         // エラーメッセージを管理画面の言語に合わせる（訳は controls/phpmailer/language/ にある）
         if ($is_japanese) {
             $this->setLanguage('ja');

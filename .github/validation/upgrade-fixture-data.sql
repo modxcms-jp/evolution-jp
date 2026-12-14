@@ -72,7 +72,8 @@ INSERT INTO `{PREFIX}system_settings` (`setting_name`, `setting_value`) VALUES
 
 -- 基本の設定。アップグレードのあと、設定を保存しなくても公開側と管理画面が開くために要る
 -- （install/sql/default_settings.sql の設定のうち、1.0.0J から今まである名前だけ。manager_language と fe_editor_lang は
--- フィクスチャのため japanese-utf8 にする。smoke.js のメールの日本語の検査に合わせる）
+-- 古い版が入れる名前（japanese-utf8・english）のまま入れ、マイグレーションが ja・en に移すことを確かめる。
+-- manager_language は smoke.js のメールの日本語の検査に合わせて日本語にする）
 INSERT INTO `{PREFIX}system_settings` (`setting_name`, `setting_value`) VALUES
     ('server_offset_time', '0'),
     ('manager_language', 'japanese-utf8'),
@@ -90,12 +91,13 @@ INSERT INTO `{PREFIX}system_settings` (`setting_name`, `setting_value`) VALUES
     ('use_captcha', '0'),
     ('use_editor', '1'),
     ('use_browser', '1'),
-    ('fe_editor_lang', 'japanese-utf8'),
+    ('fe_editor_lang', 'english'),
     ('session.cookie.lifetime', '604800');
 
 INSERT IGNORE INTO `{PREFIX}user_settings` (`user`, `setting_name`, `setting_value`) VALUES
     (1, 'tinymce_editor_theme', 'simple'),
     (1, 'tinymce_editor_theme', 'advanced'),
+    (1, 'manager_language', 'japanese-utf8'),
     (1, 'csrf_token', 'fixture-token');
 
 INSERT IGNORE INTO `{PREFIX}web_user_settings` (`webuser`, `setting_name`, `setting_value`) VALUES

@@ -65,15 +65,7 @@ global $usersettings;
 $usersettings = $user;
 
 // include the country list language file
-$_country_lang = [];
-include_once(MODX_CORE_PATH . 'lang/country/english_country.inc.php');
-$countries_path = MODX_CORE_PATH . sprintf(
-        'lang/country/%s_country.inc.php',
-        evo()->config('manager_language')
-    );
-if (evo()->config('manager_language') !== 'english' && is_file($countries_path)) {
-    include_once $countries_path;
-}
+$_country_lang = userFormCountries();
 
 // invoke OnUserFormPrerender event
 $tmp = ['id' => $userid];

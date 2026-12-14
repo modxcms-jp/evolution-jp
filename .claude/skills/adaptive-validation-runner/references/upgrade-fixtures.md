@@ -130,13 +130,13 @@ rm -rf temp/logs/system/*
 `build` は、INSERT の列をそのタグの CREATE TABLE と照らし、その表に無い列（例: 1.3.0J で消えた `user_roles.messages`）を値ごと外して、外した列を表示する。表そのものが無いときは止まる。
 値は数・`NULL`・`'…'` だけで書く（`build` が値を列ごとに分けるときに読む形）。
 
-- システム設定: `settings_version`（そのタグの版）・`install_version`（main を入れたサイトにある行の再現。どのリリースのタグのインストーラも書かず、main の d98d88609 から。値は便宜上そのタグの版）・`manager_theme`（`MODxCarbon`）・`which_editor`（`TinyMCE7`）・`site_id`（配布の既定値）・`site_url`・`emailsender`（`you@example.com`）・`custom_contenttype`・`topmenu_site`（古い既定）・`validate_referer`・`upload_maxsize`（`1048576`）・`use_udperms`・`csrf_token`
+- システム設定: `settings_version`（そのタグの版）・`install_version`（main を入れたサイトにある行の再現。どのリリースのタグのインストーラも書かず、main の d98d88609 から。値は便宜上そのタグの版）・`manager_theme`（`MODxCarbon`）・`which_editor`（`TinyMCE7`）・`site_id`（配布の既定値）・`site_url`・`emailsender`（`you@example.com`）・`custom_contenttype`・`topmenu_site`（古い既定）・`validate_referer`・`upload_maxsize`（`1048576`）・`use_udperms`・`csrf_token`・`manager_language`（`japanese-utf8`）・`fe_editor_lang`（`english`）。この 2 つは古い版が入れる名前のまま入れ、マイグレーションが `ja`・`en` に移すことを確かめる（#2144）
 - 管理者（ID 1）と、ロール 1（`empty_trash=0`。利用者が外した権限）、ロール 2（`save_role=1` で一部の権限が 0）。このフィクスチャをアップデーターで上げると、権限の依存のマイグレーションがロール 2 から `save_document`・`new_document`・`save_role` を外し、システムログの警告とダッシュボードの設定の確認に出る（不具合ではない）
 - 文書: `type=''` の 5 件（`http://example.com/` の中身、`feed.xml`・`site.js`・`site.css`・どれにも当たらないもの）、alias が文字列 `NULL` の 1 件
 - テンプレート: `content` が NULL の 1 件
 - スニペット: プロパティに `&NULL=undefined;;` を含む 1 件
 - プラグイン: 有効な `Inherit Parent Template`（`&inheritTemplate=...From First Sibling`、`auto_template_logic` の行は無い）と `Bottom Button Bar`、ふつうの 1 件
-- ユーザー設定: `user_settings` の `csrf_token`
+- ユーザー設定: `user_settings` の `csrf_token`、管理者（ID 1）の `manager_language`（`japanese-utf8`。マイグレーションが `ja` に移す）
 
 重複行（キーを持たない古い表にだけ入る。消すべき件数）:
 

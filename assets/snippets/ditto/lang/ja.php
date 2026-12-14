@@ -1,12 +1,12 @@
 <?php
 /*
- * Filename:       assets/snippets/ditto/lang/japanese-utf-8.inc.php
+ * Filename:       assets/snippets/ditto/lang/ja.php
  * Function:       Default Japanese language file for Ditto.
  * Encoding:       UTF-8
  * Author:         phize.net, megu, yama
  * Date:           2012/12/13
 */
-$_lang['language'] = "japanese-utf8";
+$_lang['language'] = "ja";
 $_lang['abbr_lang'] = "ja";
 $_lang['file_does_not_exist'] = "ファイルがありません。ファイルの存在を確認してください。";
 $_lang['extender_does_not_exist'] = "extenderがありません。extendersディレクトリ内のファイルの存在を確認してください。";
