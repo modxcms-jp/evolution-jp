@@ -5,7 +5,7 @@ define('MODX_SETUP_PATH', MODX_BASE_PATH . 'install/');
 include_once MODX_BASE_PATH . 'manager/includes/document.parser.class.inc.php';
 $modx = new DocumentParser;
 require_once MODX_BASE_PATH . 'install/functions.php';
-$_lang = includeLang(sessionv('install_language', 'english'));
+$_lang = includeLang(sessionv('install_language', 'en'));
 guardInstallerRequest();
 
 // POSTデータを取得
