@@ -798,12 +798,6 @@ function init(root, entry, behaviors) {
         return grid.locate(e.target) !== null;
     }
 
-    // 一覧そのもの(項目の中ではない)
-    function onListItself(e) {
-        var at = grid.locate(e.target);
-        return !!at && at.item === null;
-    }
-
     // 一覧の中にあり、移る先の項目がある
     function canMove(e) {
         return inList(e) && gridEl.querySelector('.evo-fb-item') !== null;
@@ -839,8 +833,9 @@ function init(root, entry, behaviors) {
     ];
 
     // 矢印 1 つ分の行。
-    // 「移る」は修飾キーごとに 1 行(押し続けると移り続ける)。
-    // 「命令」は矢印だけの 1 行(押し続けでは繰り返さない。フォルダを次々に開かないため)と、修飾キー付きを受けて止めるだけの行
+    // 「移る」は修飾キーごとに 1 行(押し続けると移り続ける)。受けるのは、一覧の中にフォーカスがあり、項目があるとき。
+    // 「命令」は矢印だけの 1 行(押し続けでは繰り返さない。フォルダを次々に開かないため)と、修飾キー付き(Ctrl・Shift・Alt)を受けて止めるだけの行。
+    // 受けるのは、一覧の中にフォーカスがあるとき(項目が無い空のフォルダ・検索 0 件・読み込みの失敗でも、左で上へ戻れる)
     // (リスト表示の左右を受けないと、Firefox がフォーカスを外し、以降のキー操作が効かなくなる。Alt+左右はブラウザの戻る・進むになるので、Alt も受けて止める)
     function arrowRows(arrow) {
         if (arrow.move) {
@@ -853,13 +848,10 @@ function init(root, entry, behaviors) {
             });
         }
         return [
-            { key: arrow.key, view: arrow.view, mods: 'none', once: true, when: canMove, run: arrow.command },
-            // 一覧そのものにフォーカスがあるときの修飾キー付きの左右は、一覧に入る(選んでいる最初の項目、無ければ先頭の項目へ)
-            { key: arrow.key, view: arrow.view, mods: 'ctrl', when: function (e) { return canMove(e) && onListItself(e); }, run: function (e) { grid.moveFocus(e.target, 'next', 'focus'); } },
-            { key: arrow.key, view: arrow.view, mods: 'shift', when: function (e) { return canMove(e) && onListItself(e); }, run: function (e) { grid.moveFocus(e.target, 'next', 'range'); } },
-            { key: arrow.key, view: arrow.view, mods: 'ctrl', when: canMove },
-            { key: arrow.key, view: arrow.view, mods: 'shift', when: canMove },
-            { key: arrow.key, view: arrow.view, mods: 'alt', when: canMove }
+            { key: arrow.key, view: arrow.view, mods: 'none', once: true, when: inList, run: arrow.command },
+            { key: arrow.key, view: arrow.view, mods: 'ctrl', when: inList },
+            { key: arrow.key, view: arrow.view, mods: 'shift', when: inList },
+            { key: arrow.key, view: arrow.view, mods: 'alt', when: inList }
         ];
     }
 
@@ -907,9 +899,9 @@ function init(root, entry, behaviors) {
         { key: ' ', mods: 'ctrl', when: onButtonOf('folder') }
     ].concat(ARROWS.reduce(function (rows, arrow) { return rows.concat(arrowRows(arrow)); }, []));
 
-    // リスト表示の右矢印の「開く」。フォルダは、そのフォルダを開く。ファイルは、そのファイル 1 件を選んでから、選択の帯の「開く」と同じ動き
-    // (帯に「開く」が無い入口(ピッカー)では何もしない)。一覧そのものにフォーカスがあるとき(開いた直後)は、一覧に入る
-    // (選んでいる最初の項目、無ければ先頭の項目へ移る)
+    // リスト表示の右矢印の「開く」。フォーカスのある項目(項目の中のどのボタンでも)を開く。フォルダは、そのフォルダを開く。
+    // ファイルは、そのファイル 1 件を選んでから、選択の帯の「開く」と同じ動き(帯に「開く」が無い入口(ピッカー)では何もしない)。
+    // 一覧そのものにフォーカスがあるとき(開いた直後)は、一覧に入る(選んでいる最初の項目、無ければ先頭の項目へ移る。項目が無ければ何もしない)
     function openAt(e) {
         var at = grid.locate(e.target);
         if (at.item === null) {
@@ -920,7 +912,7 @@ function init(root, entry, behaviors) {
             navigateTo(joinPath(state.folder, at.name));
             return;
         }
-        var file = at.primary ? findFile(at.name) : null;
+        var file = findFile(at.name);
         var openAction = SELECTION_ACTIONS.find(function (action) { return action.id === 'open'; });
         if (!file || !isActionAvailable(openAction, [file])) {
             return;
