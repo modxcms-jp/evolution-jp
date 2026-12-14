@@ -4,15 +4,11 @@ include_once __DIR__ . '/dbapi/mysqli.inc.php';
 global $modx;
 $modx = $this;
 $this->db = new DBAPI;
-$config_path = 'manager/includes/config.inc.php';
+require_once MODX_CORE_PATH . 'config_file.class.inc.php';
 
-if (!is_file(MODX_BASE_PATH . $config_path)) {
-    $rs = $this->gotoSetup();
-} else {
-    $rs = include(MODX_BASE_PATH . $config_path);
-}
-
-if (!isset($lastInstallTime) || !$lastInstallTime) {
+$config = EvoConfigFile::load();
+$rs = true;
+if (!$config || !$config['lastInstallTime']) {
     $rs = $this->gotoSetup();
 }
 if (!$rs) {
@@ -20,14 +16,14 @@ if (!$rs) {
 }
 
 // config.inc.php の $lastInstallTime。getSettings() が config['lastInstallTime'] に入れ、管理画面は config('lastInstallTime') で読む
-$this->lastInstallTime = (int) $lastInstallTime;
+$this->lastInstallTime = (int) $config['lastInstallTime'];
 
-$this->db->hostname = $database_server;
-$this->db->username = $database_user;
-$this->db->password = $database_password;
-$this->db->dbname = $dbase;
-$this->db->charset = $database_connection_charset;
-$this->db->table_prefix = $table_prefix;
+$this->db->hostname = $config['database_server'];
+$this->db->username = $config['database_user'];
+$this->db->password = $config['database_password'];
+$this->db->dbname = $config['dbase'];
+$this->db->charset = $config['database_connection_charset'];
+$this->db->table_prefix = $config['table_prefix'];
 
 $rs = $this->db->connect();
 if (!$rs) {
