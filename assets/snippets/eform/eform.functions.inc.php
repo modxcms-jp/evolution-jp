@@ -63,7 +63,7 @@ function eForm($modx, $params)
     }
 
     if (empty($tpl)) {
-        $tpl = get_default_tpl();
+        $tpl = get_default_tpl($formid);
     } elseif ($tmp = efLoadTemplate($tpl)) $tpl = $tmp;
     else return $_lang['ef_no_doc'] . " '$tpl'";
 
@@ -1358,12 +1358,13 @@ function efRegisterStartupBlock($src_array, $noScript = false)
     }
 }
 
-function get_default_tpl()
+function get_default_tpl($formid)
 {
+    $formid = hsc($formid);
     return <<< EOT
     <p class="error">[+validationmessage+]</p>
     <form method="post" action="[~[*id*]~]">
-    <input name="formid" type="hidden" value="eform" />
+    <input name="formid" type="hidden" value="{$formid}" />
     Name : <input name="name" class="text" type="text" size="30" eform="Your Name::1:" /><br />
     Email : <input name="email" class="text" type="text" size="30" eform="Email Address:email:1" /><br />
     Message : <textarea name="message" rows="4" cols="20" eform="Message:textarea:1"></textarea><br />
