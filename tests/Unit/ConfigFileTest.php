@@ -124,4 +124,77 @@ PHP;
         $this->assertSame('evodb', $config['dbase']);
         $this->assertNull($config['lastInstallTime']);
     }
+
+    private function defaults(string $body, array $keys = ['database_server' => 'DB_HOST']): array
+    {
+        $this->write('config.inc.php', $body);
+        $result = EvoConfigFile::defaults($this->dir . 'config.inc.php', $keys);
+        $this->assertSame(0, $GLOBALS['evo_config_file_runs']);
+        return $result;
+    }
+
+    public function testDefaultsReturnsValuesFromEnvDefaultAndLiteral(): void
+    {
+        $this->extra("\$database_server = '127.0.0.1';\n");
+        $keys = ['database_server' => 'DB_HOST', 'database_user' => 'DB_USERNAME', 'dbase' => 'DB_DATABASE'];
+        $result = $this->defaults(
+            "<?php\n/** doc */\n\$database_server = env('DB_HOST', 'localhost');\n"
+            . "// note\n\$database_user = 'user';\n\$dbase = env( 'DB_DATABASE' , 'evodb' ) ;\n",
+            $keys
+        );
+        $this->assertSame(['database_server' => 'localhost', 'database_user' => 'user', 'dbase' => 'evodb'], $result);
+    }
+
+    public function testDefaultsRestoresSingleQuotedEscapes(): void
+    {
+        $result = $this->defaults(
+            "<?php\n\$database_server = env('DB_HOST', 'a\\'b');\n"
+            . "\$database_user = 'a\\\\';\n"
+            . "\$database_password = 'x?>y\$z';\n"
+            . "\$dbase = 'a\\\\\\'b\\n';\n",
+            ['database_server' => 'DB_HOST', 'database_user' => 'X', 'database_password' => 'X', 'dbase' => 'X']
+        );
+        $this->assertSame("a'b", $result['database_server']);
+        $this->assertSame('a\\', $result['database_user']);
+        $this->assertSame('x?>y$z', $result['database_password']);
+        $this->assertSame("a\\'b\\n", $result['dbase']);
+    }
+
+    /**
+     * @dataProvider notPickedProvider
+     */
+    public function testDefaultsSkipsWhatItCannotTrust(string $body): void
+    {
+        $this->assertSame([], $this->defaults("<?php\n" . $body));
+    }
+
+    public function notPickedProvider(): array
+    {
+        return [
+            'double quote' => ["\$database_server = \"localhost\";\n"],
+            'number' => ["\$database_server = 3306;\n"],
+            'null' => ["\$database_server = null;\n"],
+            'assigned twice' => ["\$database_server = 'a';\n\$database_server = 'b';\n"],
+            'if else' => ["if (\$x) {\n\$database_server = 'a';\n} else {\n\$database_server = 'b';\n}\n"],
+            'only in if' => ["if (\$x) {\n\$database_server = 'a';\n}\n"],
+            'indented' => ["    \$database_server = 'a';\n"],
+            'in line comment' => ["// \$database_server = 'a';\n"],
+            'in block comment' => ["/*\n\$database_server = 'a';\n*/\n"],
+            'in heredoc' => ["\$t = <<<EOT\n\$database_server = 'a';\nEOT;\n"],
+            'in nowdoc' => ["\$t = <<<'EOT'\n\$database_server = 'a';\nEOT;\n"],
+            'after close tag' => ["?>\n<?php\n\$database_server = 'a';\n"],
+            'upper case name' => ["\$Database_server = 'a';\n"],
+            'other env name' => ["\$database_server = env('OTHER_HOST', 'a');\n"],
+            'env with expression' => ["\$database_server = env('DB_HOST', 'a' . 'b');\n"],
+            'concatenation' => ["\$database_server = 'a' . 'b';\n"],
+            'used elsewhere' => ["\$database_server = 'a';\n\$x = \$database_server;\n"],
+            'alternative syntax' => ["if (\$x):\n\$y = 1;\nendif;\n\$database_server = 'a';\n"],
+            'single line if' => ["if (\$x) \$database_server = 'a';\n"],
+        ];
+    }
+
+    public function testDefaultsHandlesMissingFile(): void
+    {
+        $this->assertSame([], EvoConfigFile::defaults($this->dir . 'none.php', ['dbase' => 'X']));
+    }
 }

@@ -472,6 +472,7 @@ function isUnsupportedOldDb()
 function isUpGradeable()
 {
     error_reporting(E_ALL & ~E_NOTICE);
+    sessionv('*config_defaults', []);
 
     // config.inc.php の存在確認
     if (!managerConfigExists()) {
@@ -516,6 +517,10 @@ function isUpGradeable()
     sessionv('*database_password', $database_password);
     sessionv('*dbase', $modx->db->dbname);
     sessionv('*table_prefix', $table_prefix);
+    // 書き直す設定ファイルには、.env・extra.config.php を通す前の、ファイルに書かれた値を使う（#2249）
+    // 文字セットは DB の照合順序から決めて（変換後の値を書く必要がある）設定ファイルの値は使わない
+    $envNames = array_diff_key(configTemplateEnvNames(), ['database_connection_charset' => true]);
+    sessionv('*config_defaults', EvoConfigFile::defaults(EvoConfigFile::path(), $envNames));
 
     $underscorePos = strpos($collation, '_');
     sessionv('*database_charset', $underscorePos !== false ? substr($collation, 0, $underscorePos) : $collation);
@@ -1133,7 +1138,7 @@ function installerSessionKeys()
         'database_collation', 'database_charset',
         'adminname', 'adminemail', 'adminpass', 'adminpassconfirm', 'adminpass_hash', 'managerlanguage',
         'chkagree', 'installdata', 'template', 'tv', 'chunk', 'snippet', 'plugin', 'module',
-        'convert_to_utf8mb4', 'offset_timezone_choice', 'install_log_path', 'installer_cleanup',
+        'config_defaults', 'convert_to_utf8mb4', 'offset_timezone_choice', 'install_log_path', 'installer_cleanup',
     ];
 }
 
@@ -1180,6 +1185,22 @@ function validateSessionValues() {
     }
 
     return true;
+}
+
+/**
+ * テンプレート（config.inc.tpl）が env() で包んでいる変数と、その env() の名前（SSOT）
+ *
+ * @return array<string,string> 変数名 => env() の名前
+ */
+function configTemplateEnvNames()
+{
+    $names = [];
+    $template = file_get_contents(MODX_SETUP_PATH . 'tpl/config.inc.tpl');
+    preg_match_all('/^\$(\w+)\s*=\s*env\(\'(\w+)\'/m', $template, $m, PREG_SET_ORDER);
+    foreach ($m as $row) {
+        $names[$row[1]] = $row[2];
+    }
+    return $names;
 }
 
 /**

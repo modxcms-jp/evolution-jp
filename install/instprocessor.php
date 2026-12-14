@@ -284,6 +284,10 @@ $ph['dbase'] = trim(sessionv('dbase', ''), '`');
 $ph['table_prefix'] = sessionv('table_prefix');
 $ph['lastInstallTime'] = time();
 
+// アップデートでは、設定ファイルに書かれていた値を残す（.env・extra.config.php の値を固めない）
+if (sessionv('is_upgradeable')) {
+    $ph = array_merge($ph, (array) sessionv('config_defaults', []));
+}
 $configString = buildConfigFile($configString, $ph);
 $config_path = MODX_BASE_PATH . 'manager/includes/config.inc.php';
 $config_saved = @file_put_contents($config_path, $configString);
