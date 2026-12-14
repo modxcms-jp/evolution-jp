@@ -1,6 +1,6 @@
 <?php
 /**
- * snippets/eform/japanese-utf8.inc.php
+ * assets/snippets/eform/lang/ja.php
  * 日本語 language file for eForm
  */
 $_lang["ef_date_format"] = '%Y-%m-%d %H:%M:%S';

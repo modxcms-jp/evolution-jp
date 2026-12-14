@@ -12,8 +12,7 @@ evo()->loadExtension('REVISION');
 <h1><?= lang('site_schedule') ?></h1>
 <div id="actions">
     <ul class="actionButtons">
-        <li
-            id="Button5">
+        <li>
             <a
                 href="#"
                 onclick="EvoShell.go('index.php?a=2', {discard: true});"

@@ -4,6 +4,8 @@ if (!isset($_SERVER['HTTP_ACCEPT_LANGUAGE'])) {
     exit;
 }
 
+require_once MODX_CORE_PATH . 'login_log.class.inc.php';
+
 function checkSafedUri()
 {
     if (strpos(urldecode(request_uri()), "'") === false) {
@@ -49,6 +51,7 @@ function isPasswordResetLinkRequest()
 // パスワード再設定のリンクが使えないことを伝える。ユーザーの有無・認証の失敗のどちらでも同じ文言にする
 function rejectInvalidResetLink()
 {
+    recordLoginAttempt('reset_link_invalid');
     jsAlert(lang('fmp_link_invalid', 'This password reset link is invalid or has expired. Please request a new one.'));
 }
 
@@ -203,15 +206,29 @@ function input($key, $default = null)
     return array_get($input, $key, $default);
 }
 
+// 送られたユーザー名のユーザーの行（1 要求で 1 回だけ読む）。見つからなければ false。止めずに返す
+// 期限の過ぎた一時ロックの後は、失敗回数を数え直す（ブロック中かどうかは isBlockedUser() が DB の値で決める）
+function loginUserRow()
+{
+    static $loaded = false;
+    static $row = false;
+
+    if ($loaded) {
+        return $row;
+    }
+    $loaded = true;
+
+    $row = evo()->getUserFromName(input('username'));
+    if ($row && isExpiredTemporaryLock($row)) {
+        $row['failedlogincount'] = '0';
+    }
+    return $row ?: false;
+}
+
+// ユーザーの行の値。ユーザーが見つからなければ応答を返して止める
 function user($key, $default = null)
 {
-    static $user = [];
-
-    if (isset($user[$key])) {
-        return $user[$key];
-    }
-
-    $user = evo()->getUserFromName(input('username'));
+    $user = loginUserRow();
     if (!$user) {
         // パスワード再設定のリンクの要求は、存在しない名前も存在する名前と同じ応答（リンク無効）にする
         if (isPasswordResetLinkRequest()) {
@@ -220,19 +237,21 @@ function user($key, $default = null)
         }
         include_once(MODX_CORE_PATH . 'error.class.inc.php');
         $e = new errorHandler;
+        recordLoginAttempt('unknown_user');
         jsAlert($e->errors[900]);
         exit;
     }
 
-    // 期限の過ぎた一時ロックの後は、失敗回数を数え直す（ブロック中かどうかは isBlockedUser() が DB の値で決める）
-    if (isExpiredTemporaryLock($user)) {
-        $user['failedlogincount'] = '0';
-    }
-
-    if (isset($user[$key])) {
-        return $user[$key];
-    }
     return array_get($user, $key, $default);
+}
+
+// ログインの試みをログイン履歴に 1 行残し、期限を過ぎた行があれば削除する。
+// user() は見つからないと止まるので、ここでは loginUserRow() で読む（止まる経路から呼べるように）
+function recordLoginAttempt($reason)
+{
+    $row = loginUserRow();
+    EvoLoginLog::record($reason, (int) ($row['id'] ?? 0), (string) input('username'));
+    EvoLoginLog::prune();
 }
 
 function OnBeforeManagerLogin()
@@ -247,6 +266,7 @@ function OnBeforeManagerLogin()
 
 function rejectBlockedUser()
 {
+    recordLoginAttempt(isUserBlockedByAdmin(userBlockStateInDb()) ? 'blocked' : 'locked');
     @session_destroy();
     session_unset();
     jsAlert(alert()->errors[902]);
@@ -388,6 +408,7 @@ function checkAllowedIp()
     $hostname = gethostbyaddr(serverv('REMOTE_ADDR'));
     if ($hostname !== false && $hostname != serverv('REMOTE_ADDR')) {
         if (gethostbyname($hostname) != serverv('REMOTE_ADDR')) {
+            recordLoginAttempt('ip_denied');
             jsAlert(lang('login_allowed_ip_hostname_mismatch'));
             return false;
         }
@@ -396,6 +417,7 @@ function checkAllowedIp()
         return true;
     }
 
+    recordLoginAttempt('ip_denied');
     jsAlert(lang('login_allowed_ip_denied'));
     return false;
 }
@@ -435,6 +457,7 @@ function checkCaptcha()
 
     $veriword = sessionv('veriword');
     if (!$veriword) {
+        recordLoginAttempt('captcha');
         jsAlert(lang('login_captcha_missing'));
         return false;
     }
@@ -443,6 +466,7 @@ function checkCaptcha()
     sessionv('*veriword', null);
     $code = input('captcha_code');
     if (!is_string($code) || !hash_equals((string)$veriword, $code)) {
+        recordLoginAttempt('captcha');
         jsAlert(alert()->errors[905]);
         return false;
     }
@@ -460,6 +484,7 @@ function checkAllowedDays()
     if (list_has_item(user_config('allowed_days'), $day)) {
         return true;
     }
+    recordLoginAttempt('day_denied');
     jsAlert(lang('login_allowed_days_denied'));
     return false;
 }

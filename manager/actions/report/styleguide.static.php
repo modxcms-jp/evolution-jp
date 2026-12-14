@@ -19,7 +19,7 @@ $current = (string)evo()->config('manager_theme');
 
 <div id="actions">
     <ul class="actionButtons">
-        <li id="Button5"><a href="#" onclick="EvoShell.go('index.php?a=2', {discard: true}); return false;"><?= lang('cancel') ?></a></li>
+        <li><a href="#" onclick="EvoShell.go('index.php?a=2', {discard: true}); return false;"><?= lang('cancel') ?></a></li>
     </ul>
 </div>
 

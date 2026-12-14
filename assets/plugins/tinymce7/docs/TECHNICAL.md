@@ -68,7 +68,7 @@ Evolution CMS では `assets/plugins/tinymce7/` 配下に設置し、Composer �
 
 ### 言語ファイルの解決順序
 
-TinyMCE の UI 言語は `language` オプションで決まります（未指定時は EVO の manager_language を判定）。言語ファイルは次の優先度で解決します。
+TinyMCE の UI 言語は `language` オプションで決まります（未指定時は EVO の `manager_language`（`ja` などの言語のコード。地域つきの `pt-BR` は `pt_BR` にする）から決めます）。言語ファイルは次の優先度で解決します。
 
 1. `assets/plugins/tinymce7/tinymce/js/tinymce/langs/<lang>.js`（公式パッケージをそのまま配置した場合）
 2. `assets/plugins/tinymce7/langs/<lang>.js`（必要最小限の言語ファイルだけを置きたい場合）

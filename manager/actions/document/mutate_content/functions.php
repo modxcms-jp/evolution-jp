@@ -761,7 +761,7 @@ function renderSplit()
 {
     return <<< EOT
 <tr>
-	<td colspan="2"><div class="split"></div></td>
+	<td colspan="2"><div class="form-divider"></div></td>
 </tr>
 EOT;
 }

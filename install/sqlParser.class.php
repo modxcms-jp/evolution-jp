@@ -13,7 +13,7 @@ class SqlParser
     public $adminpassHash = '';
     public $connection_charset = 'utf8mb4';
     public $connection_collation = 'utf8mb4_general_ci';
-    public $managerlanguage = 'english';
+    public $managerlanguage = 'en';
 
     public function __construct()
     {

@@ -131,7 +131,7 @@ echo $cm->render();
         <?php if ((evo()->hasPermission('new_module'))) {
             echo '<li id="newModule"><a href="index.php?a=107">' . lang("new_module") . '</a></li>';
         } ?>
-        <li id="Button5"><a href="#"
+        <li><a href="#"
                 onclick="EvoShell.go('index.php?a=2', {discard: true});"><?= lang('cancel') ?></a></li>
     </ul>
 </div>

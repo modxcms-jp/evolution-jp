@@ -18,8 +18,7 @@ $icons_path = manager_style_image_path('icons');
 <h1><?= lang('mgrlog_view') ?></h1>
 <div id="actions">
     <ul class="actionButtons">
-        <li
-            id="Button5">
+        <li>
             <a
                 href="#"
                 onclick="EvoShell.go('index.php?a=2', {discard: true});"><?= lang('cancel') ?>
@@ -40,7 +39,7 @@ $icons_path = manager_style_image_path('icons');
                     echo EvoFieldRow::render([
                         'label' => lang('mgrlog_msg'),
                         'body' => sprintf(
-                            '<input type="text" name="message" class="inputBox" style="width:240px" value="%s" />',
+                            '<input type="text" name="message" class="field-fixed-width" style="width:240px" value="%s" />',
                             hsc(get_strvar('message'))
                         ),
                     ]);
@@ -57,7 +56,7 @@ $icons_path = manager_style_image_path('icons');
                     }
                     echo EvoFieldRow::render([
                         'label' => lang('mgrlog_user'),
-                        'body' => '<select name="searchuser" class="inputBox" style="width:240px">' . $anyAll . $options . '</select>',
+                        'body' => '<select name="searchuser" class="field-fixed-width" style="width:240px">' . $anyAll . $options . '</select>',
                     ]);
                     ?>
                 </table>
@@ -84,7 +83,7 @@ $icons_path = manager_style_image_path('icons');
                     }
                     echo EvoFieldRow::render([
                         'label' => lang('mgrlog_action'),
-                        'body' => '<select name="action" class="inputBox" style="width:240px;">' . $anyAll . $options . '</select>',
+                        'body' => '<select name="action" class="field-fixed-width" style="width:240px;">' . $anyAll . $options . '</select>',
                     ]);
 
                     // ログにある ID
@@ -99,7 +98,7 @@ $icons_path = manager_style_image_path('icons');
                     }
                     echo EvoFieldRow::render([
                         'label' => lang('mgrlog_itemid'),
-                        'body' => '<select name="itemid" class="inputBox" style="width:240px">' . $anyAll . $options . '</select>',
+                        'body' => '<select name="itemid" class="field-fixed-width" style="width:240px">' . $anyAll . $options . '</select>',
                     ]);
 
                     // ログにある名前
@@ -114,7 +113,7 @@ $icons_path = manager_style_image_path('icons');
                     }
                     echo EvoFieldRow::render([
                         'label' => lang('mgrlog_itemname'),
-                        'body' => '<select name="itemname" class="inputBox" style="width:240px">' . $anyAll . $options . '</select>',
+                        'body' => '<select name="itemname" class="field-fixed-width" style="width:240px">' . $anyAll . $options . '</select>',
                     ]);
 
                     // 日付の欄と、日付を消すボタン
@@ -135,7 +134,7 @@ $icons_path = manager_style_image_path('icons');
                     echo EvoFieldRow::render([
                         'label' => lang('mgrlog_results'),
                         'body' => sprintf(
-                            '<input type="text" name="nrresults" class="inputBox" style="width:100px" value="%s" />',
+                            '<input type="text" name="nrresults" class="field-fixed-width" style="width:100px" value="%s" />',
                             hsc(get_strvar('nrresults', config('number_of_logs')))
                         ),
                     ]);

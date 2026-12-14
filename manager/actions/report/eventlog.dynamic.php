@@ -168,13 +168,13 @@ if (getv('download') === '1' && $selectedPath !== '') {
 <div id="actions">
     <ul class="actionButtons">
         <?php if ($canDeleteLog) { ?>
-        <li id="Button6">
+        <li>
             <a href="#" id="systemLogClearButton">
                 <img src="<?= style('icons_delete') ?>" alt="" /> <?= hsc(lang('delete_all_system_logs', 'すべて削除')) ?>
             </a>
         </li>
         <?php } ?>
-        <li id="Button5">
+        <li>
             <a href="#" onclick="EvoShell.go('index.php?a=2', {discard: true});">
                 <?= lang('cancel') ?>
             </a>
