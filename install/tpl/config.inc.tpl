@@ -12,11 +12,3 @@ $table_prefix                = env('TABLE_PREFIX', [+table_prefix+]);
 $https_port                  = [+https_port+];
 
 $lastInstallTime             = [+lastInstallTime+];
-
-setlocale (LC_TIME, 'ja_JP.UTF-8');
-
-if (is_file(__DIR__ . '/extra.config.php')) {
-    include __DIR__ . '/extra.config.php';
-}
-
-include_once __DIR__ . '/initialize.inc.php';

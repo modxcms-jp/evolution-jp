@@ -80,6 +80,9 @@ $allow = [
     'assets/docs/ai-runtime-governance.md' => [
         '.claude/CLAUDE.md' => 'Claude Code が読む場所の名前（このリポジトリには置かない）',
     ],
+    'assets/docs/architecture.md' => [
+        'manager/includes/config.inc.php' => 'インストールが作る設定ファイル（リポジトリには無い）',
+    ],
     'assets/docs/cache-mechanism.md' => [
         'temp/cache/plugin.siteCache.idx.php' => 'キャッシュの書き出し先（実行時に作る）',
         'temp/cache/basicConfig.php' => 'キャッシュの書き出し先（実行時に作る）',

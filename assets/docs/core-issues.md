@@ -162,4 +162,23 @@
 - **ファイル**: `manager/includes/document.parser.class.inc.php`（`DocumentParser::token_auth()`）、`manager/processors/login.processor.functions.php`
 - **課題**: 管理画面へのログインの入口は 2 つある。フォームからのログイン（`login.processor.php`）は、ブロック（`isUserBlocked()`）・IP アドレスの制限（`allowed_ip`）・曜日の制限（`allowed_days`）・`OnManagerAuthentication` を通る。URL の `auth_token` とユーザー設定 `auth_token` を照合する `token_auth()` は、これらを確かめずにセッションを作る。そのため、ブロック中や、IP・曜日の制限の外のユーザーでも、トークンを知っていればログインできる。セッションに入れる値（`mgrShortname` など）を組み立てる処理も、2 か所に書き写されている
 - **改善案**: ログインを成立させる処理（確かめとセッションの組み立て）を 1 か所のクラスに寄せ、2 つの入口はそれを呼ぶ。トークンの入口でも、ブロックと IP・曜日の制限を同じ判定で確かめる。トークンの仕組みそのものは、#1893（ログイン状態を維持するトークン）で作りを決めるので、それに合わせる
-- **関連 Issue**: なし（新規候補）。#1893・#1750
+- **関連 Issue**: #2236。#1893・#1750
+
+## config.inc.php の `$https_port` が `init::is_ssl()` に届かない
+
+- **発見日**: 2026-12-14
+- **発見元**: config.inc.php の責務分離の ExecPlan（`.agent/plans/2026-12-14-config-inc-responsibility.md`、#2130）の調査
+- **ファイル**: `manager/includes/initialize.functions.inc.php`（`init::is_ssl()`）、`install/tpl/config.inc.tpl`（`$https_port`）
+- **課題**: `init::is_ssl()` は `global $https_port` でポートを読むが、`config.inc.php` は `ex_dbapi.php`（`DocumentParser::loadExtension()` の中）とインストーラーの関数の中でしか読まれず、変数はグローバルにならない。`is_ssl()` は `initialize.inc.php` の `init::fix_ssl()` など、設定ファイルより前にも呼ばれる。そのため `$https_port` は常に `null` で、設定ファイルの値（既定 `443`）は効いていない。`SERVER_PORT` が無いときは `null == null` で、https と判定される
+- **補足**: `DBAPI::__construct()` も `globalv('database_server')` など設定の変数をグローバルから読む（本体の経路では設定の変数がもともとグローバルにならないので、引数を渡さない呼び方では空になる）
+- **改善案**: https の判定に使うなら、`EvoConfigFile::load()` から読む形にし、判定の時点を設定ファイルを読んだあとに合わせる。使わないなら、テンプレートから外し、`is_ssl()` のポートの比較を消す。どちらも https の判定の結果が変わりうるので、#2130 とは別に扱う
+- **関連 Issue**: #2248
+
+## アップデーターが、`.env` と `extra.config.php` で上書きした値を config.inc.php に固めて書く
+
+- **発見日**: 2026-12-14
+- **発見元**: config.inc.php の責務分離の ExecPlan（`.agent/plans/2026-12-14-config-inc-responsibility.md`、#2130）の調査
+- **ファイル**: `install/functions.php`（`isUpGradeable()`）、`install/instprocessor.php`（設定ファイルの書き込み）
+- **課題**: アップデーターは `isUpGradeable()` で `config.inc.php` を実行して DB の値を読み、セッションに入れ、その値でテンプレートから設定ファイルを書き直す。読む値は `env('DB_HOST', '…')` の評価と `extra.config.php` の上書きのあとの値なので、`.env` や `extra.config.php` の値が、書き直した設定ファイルのリテラル（`env()` の既定値の側）に固まる。設定ファイルを複数の環境で共有し、`extra.config.php` や `.env` で環境ごとに切り替えているサイトでは、アップデーターを流した環境の値が設定ファイルに残る
+- **改善案**: 書き直しに使う値は、`.env` と `extra.config.php` を通す前の、設定ファイルに書かれたリテラルから取る（`env()` を評価せずに既定値の側を読む、または書き直しを値の置き換えだけにする）。接続の確認には今までどおり上書き後の値を使う
+- **関連 Issue**: #2249
