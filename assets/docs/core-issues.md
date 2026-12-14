@@ -154,3 +154,22 @@
 - **課題**: 権限（`user_roles` の列）の一覧の正が無く、権限を足す・消すたびに、保存の処理と編集画面の両方を手で合わせている。保存の一覧から漏れると、画面で付けても保存されない。編集画面から漏れると、保存で 0 に書き直される（`edit_parser`・`save_parser` はこの形で、画面に出ず保存で 0 になる）。権限の表示名を出したい場所（設定の確認でロールの権限を知らせるなど）は、編集画面の中の言語キーを引けないので、列名をそのまま出すしかない
 - **改善案**: 権限の一覧（列名・群・表示名の言語キー・オンで固定か）を ManagerAPI の定数 1 つに置き（#1357 の `OPERATION_PERMISSIONS`・`PERMISSION_DEPENDENCIES` の隣）、保存の処理・編集画面・設定の確認がそれを読む。列の定義（`create_tables.sql`）と既定の値・マイグレーションは別に残る（SQL とマイグレーションの決まり）が、単体確認で定数と `create_tables.sql` の列を突き合わせられる
 - **関連 Issue**: #1357（M6 では一覧を増やさず、依存のある権限だけの表を足す）
+
+## config.inc.php の `$https_port` が `init::is_ssl()` に届かない
+
+- **発見日**: 2026-12-14
+- **発見元**: config.inc.php の責務分離の ExecPlan（`.agent/plans/2026-12-14-config-inc-responsibility.md`、#2130）の調査
+- **ファイル**: `manager/includes/initialize.functions.inc.php`（`init::is_ssl()`）、`install/tpl/config.inc.tpl`（`$https_port`）
+- **課題**: `init::is_ssl()` は `global $https_port` でポートを読むが、`config.inc.php` は `ex_dbapi.php`（`DocumentParser::loadExtension()` の中）とインストーラーの関数の中でしか読まれず、変数はグローバルにならない。`is_ssl()` は `initialize.inc.php` の `init::fix_ssl()` など、設定ファイルより前にも呼ばれる。そのため `$https_port` は常に `null` で、設定ファイルの値（既定 `443`）は効いていない。`SERVER_PORT` が無いときは `null == null` で、https と判定される
+- **補足**: `DBAPI::__construct()` も `globalv('database_server')` など設定の変数をグローバルから読む（本体の経路では設定の変数がもともとグローバルにならないので、引数を渡さない呼び方では空になる）
+- **改善案**: https の判定に使うなら、`EvoConfigFile::load()` から読む形にし、判定の時点を設定ファイルを読んだあとに合わせる。使わないなら、テンプレートから外し、`is_ssl()` のポートの比較を消す。どちらも https の判定の結果が変わりうるので、#2130 とは別に扱う
+- **関連 Issue**: #2248
+
+## アップデーターが、`.env` と `extra.config.php` で上書きした値を config.inc.php に固めて書く
+
+- **発見日**: 2026-12-14
+- **発見元**: config.inc.php の責務分離の ExecPlan（`.agent/plans/2026-12-14-config-inc-responsibility.md`、#2130）の調査
+- **ファイル**: `install/functions.php`（`isUpGradeable()`）、`install/instprocessor.php`（設定ファイルの書き込み）
+- **課題**: アップデーターは `isUpGradeable()` で `config.inc.php` を実行して DB の値を読み、セッションに入れ、その値でテンプレートから設定ファイルを書き直す。読む値は `env('DB_HOST', '…')` の評価と `extra.config.php` の上書きのあとの値なので、`.env` や `extra.config.php` の値が、書き直した設定ファイルのリテラル（`env()` の既定値の側）に固まる。設定ファイルを複数の環境で共有し、`extra.config.php` や `.env` で環境ごとに切り替えているサイトでは、アップデーターを流した環境の値が設定ファイルに残る
+- **改善案**: 書き直しに使う値は、`.env` と `extra.config.php` を通す前の、設定ファイルに書かれたリテラルから取る（`env()` を評価せずに既定値の側を読む、または書き直しを値の置き換えだけにする）。接続の確認には今までどおり上書き後の値を使う
+- **関連 Issue**: #2249

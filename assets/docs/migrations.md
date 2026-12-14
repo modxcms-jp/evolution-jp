@@ -215,3 +215,7 @@ CLI の `php evo.php migrate` は、baseline が記録済みのサイトで、�
   - `doc('TV名')['value']` は `doc('TV名.value')` に書き換える。古い版でも新しい版でも値の文字列を返す。新しい版だけで動かすなら `doc('TV名')` でもよい。`value` 以外も `doc('TV名.caption')` のようにドットでつないで取れる。
   - 対象は関数の `doc()` だけ。`evo()->doc('TV名')` と `$modx->documentObject['TV名']` は今も TV の配列を返すので、`['value']` を付けたままでよい。
 - **言語の名前（`japanese-utf8`・`english`）が言語のコード（`ja`・`en`）になった**: 言語ファイルの名前と `manager_language`・`fe_editor_lang` の値。設定の値はマイグレーションが移すが、サイトのコード（`=== 'japanese-utf8'` の分岐、拡張の `lang/` の `japanese-utf8.inc.php`、Ditto・eForm の `` &language=`japanese-utf8` ``）は書き換える必要がある。書き換え方は `deprecations.md` の「言語の名前」。
+- **`config.inc.php` を直接読むスクリプトと、`extra.config.php` の `$this`・`$modx`**: 新しい `config.inc.php` は 9 つの値の行だけで、`setlocale()`・`extra.config.php` の読み込み・`initialize.inc.php` の読み込みを持たない（アップデーターが書き直す）。`extra.config.php` と `initialize.inc.php` は本体が読む。
+  - 自作のスクリプトが `include 'manager/includes/config.inc.php';` で DB の値を得ているなら、`extra.config.php` の上書きを受けなくなり、`initialize.inc.php` も読まれない。API モードで CMS を起動して（`define('MODX_API_MODE', true); include 'index.php';`）、`db()->hostname` などから読む（`architecture.md` の「設定ファイル（config.inc.php）と起動の順」）。
+  - `extra.config.php` の中の `$this`・`$modx`（`DocumentParser`）は使えない。値の上書きは変数への代入で足りる。ほかの処理は `evo()`（か `global $modx;` のあとの `$modx`）で書く。
+  - 設定ファイルに手で足していた行（`ini_set()` など）は、アップデーターが書き直すときに消える。`extra.config.php` に移す。

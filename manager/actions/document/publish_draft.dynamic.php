@@ -38,8 +38,6 @@ $ph['pubdate_display'] = $reserve ? 'block' : 'none';
 $ph['fieldDraftPub_date'] = fieldDraftPub_date($docid, $restored);
 $ph['id'] = $docid;
 $ph['script_src'] = hsc(manager_asset('media/script/publish-draft.js'));
-$ph['token'] = $modx->genTokenString();
-$_SESSION['token'] = $ph['token']; //todo:暫定対応、トークン処理はコアで統一して管理する
 
 echo $modx->parseText($tpl, $ph);
 
@@ -76,7 +74,6 @@ function getTplDraft()
 <form name="mutate" id="mutate" method="post" enctype="multipart/form-data" action="index.php" onsubmit="documentDirty=false;">
 	<input type="hidden" name="a" value="129" />
 	<input type="hidden" name="id" value="[+id+]" />
-	<input type="hidden" name="token" value="[+token+]" />
 	<h1>[+title+]</h1>
     <div id="actions">
     <ul class="actionButtons">
