@@ -38,7 +38,7 @@ function fieldDescription()
             [
                 'id' => 'field_description',
                 'name' => 'description',
-                'class' => 'inputBox',
+                'class' => 'field-fixed-width',
                 'rows' => '2'
             ],
             hsc_for_tpl(doc('description', ''))
@@ -137,7 +137,7 @@ function fieldIntrotext()
             [
                 'id' => 'field_introtext',
                 'name' => 'introtext',
-                'class' => 'inputBox',
+                'class' => 'field-fixed-width',
                 'style' => 'height:60px;',
                 'rows' => '3'
             ],

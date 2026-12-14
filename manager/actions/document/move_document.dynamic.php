@@ -66,7 +66,7 @@ function get_src_content($id, $parent)
 <p>{$_lang['resource_to_be_moved']}: <b>{$id}</b></p>
 <p><span id="parentName" class="warning">{$_lang['move_resource_new_parent']}</span>
 <button type="button" class="button" data-move-action="picker">{$pickerLabel}</button></p>
-<input type="hidden" name="new_parent" value="" class="inputBox">
+<input type="hidden" name="new_parent" value="">
 <br />
 </form>
 </div>

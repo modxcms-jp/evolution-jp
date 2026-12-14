@@ -65,7 +65,7 @@ final class EvoElementPropertiesForm
         } else {
             $sections = [['title' => '', 'intro' => '', 'rows' => $leadingRows . self::readOnlyRows($info)]];
         }
-        // グローバル設定と同じ組み方: 小見出し（h3.settings-section）ごとに表（table.settings）を分ける。小見出しの無い行は見出しを出さない
+        // グローバル設定と同じ組み方: 小見出し（h3.settings-section）ごとに表（table.settings-table）を分ける。小見出しの無い行は見出しを出さない
         $body = '';
         foreach ($sections as $section) {
             if ($section['rows'] === '') {
@@ -73,7 +73,7 @@ final class EvoElementPropertiesForm
             }
             $body .= ($section['title'] !== '' ? '<h3 class="settings-section">' . hsc($section['title']) . "</h3>\n" : '')
                 . ($section['intro'] !== '' ? '<p class="form-text">' . hsc($section['intro']) . "</p>\n" : '')
-                . '<table class="settings">' . $section['rows'] . "</table>\n";
+                . '<table class="settings-table">' . $section['rows'] . "</table>\n";
         }
         // 表を出した印（prop_form）。印が無い送信は、保存でプロパティを変えない
         return '<div class="tab-page" id="tabProps"><h2 class="tab">' . hsc(lang('settings_properties')) . '</h2>'
@@ -536,7 +536,7 @@ final class EvoElementPropertiesForm
             $newName = is_string($names[$i] ?? null) ? $names[$i] : '';
             $newText = is_string($texts[$i] ?? null) ? $texts[$i] : '';
             $pairs .= '<div data-prop-add-pair><input type="text" name="prop_new_name[]" value="' . hsc($newName)
-                . '" placeholder="' . hsc(lang('element_prop_add_name')) . '" maxlength="' . EvoElementManifest::propertyNameMaxLength() . '" class="inputBox" style="width:150px;"> '
+                . '" placeholder="' . hsc(lang('element_prop_add_name')) . '" maxlength="' . EvoElementManifest::propertyNameMaxLength() . '" class="field-fixed-width" style="width:150px;"> '
                 . self::smallTextarea('prop_new_value[]', $newText, hsc(lang('element_prop_add_value'))) . '</div>';
         }
         $html .= EvoFieldRow::render([

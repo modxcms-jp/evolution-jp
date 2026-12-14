@@ -22,6 +22,7 @@
 | 文書の列 `haskeywords`・`hasmetatags` とロールの列 `manage_metatags`・`edit_doc_metatags`（1.3 以前から上げたサイトに残る列。`[*haskeywords*]` など） | なし（警告なしで 1.4 で廃止） | 1.4 | なし（値を使う処理は無い。上げたサイトでは、ロールの列は消え、文書の列は 0 だけなら消える。下の「1.4 で消した・変えたもの」） |
 | グローバル設定 `server_protocol`（画面の「サーバータイプ」。`[(server_protocol)]`・`config('server_protocol')`） | なし（警告なしで 1.3 で廃止） | 1.3 | `[(site_url)]`（常に https にするなら `fixed_site_url` を `https://` で書く。`site-url.md`） |
 | グローバル設定 `server_offset_time`（画面の「サーバーオフセットタイム」。`[(server_offset_time)]`・`config('server_offset_time')`） | なし（警告なしで 1.4 で廃止） | 1.4 | `site_timezone`（「サイトのタイムゾーン」。下の「1.4 で消した・変えたもの」） |
+| 言語の名前 `japanese-utf8`・`english`（言語ファイルの名前と、設定 `manager_language`・`fe_editor_lang` の値） | 設定値の変更には警告なし（Ditto・eForm の &language とマイグレーションは警告を残す） | 1.4 | 言語のコード `ja`・`en`（下の「1.4 で消した・変えたもの」） |
 
 ### Document クラス
 
@@ -400,6 +401,69 @@ PR・Issue: #2180
 - 警告: なし（出力が変わることは、ログに出ない）
 
 PR・Issue: #2228
+
+### 言語の名前
+
+言語ファイルの名前と、設定 `manager_language`・`fe_editor_lang` の値を、古い MODX の名前（`japanese-utf8`・`english`）から言語のコード（`ja`・`en`）にした（#2144）。HTML の `lang` 属性・ブラウザー・TinyMCE と同じ形。コードは `ja`・`en` のほか、地域つきの `pt-BR`・`zh-Hant` のようなハイフン区切りも受け付ける（`evo()->isLanguageCode($code)`）。旧い名前は、この形に合わないので言語として扱われない。警告: なし。
+
+ファイルの場所と名前:
+
+| 旧 | 新 |
+| --- | --- |
+| `manager/includes/lang/` の `english.inc.php`・`japanese-utf8.inc.php` | 同じフォルダーの `en.php`・`ja.php`（`language_name` のキーを足した。言語の選択肢に出る名前） |
+| `manager/includes/lang/country/` の `english_country.inc.php`・`japanese-utf8_country.inc.php` | 同じフォルダーの `en.php`・`ja.php` |
+| `manager/includes/lang/locale/` の `japanese-utf8.inc.php` | 同じフォルダーの `ja.php` |
+| `install/langs/` の `english.inc.php`・`japanese-utf8.inc.php` | 同じフォルダーの `en.php`・`ja.php`（`language_name` のキーを足した） |
+| DocManager・Ditto・eForm・TinyMCE 7 の `lang/` の `english.inc.php`・`japanese-utf8.inc.php` | 同じフォルダーの `en.php`・`ja.php` |
+
+アップデートで移すもの:
+
+- マイグレーション `20261214_100000_rename_language_setting_values` が、`manager_language`・`fe_editor_lang` の値を、グローバル設定（`system_settings`）とユーザーごとの設定（`user_settings`）の両方で移す。`japanese-utf8`・`japanese-euc` は `ja`、`english` は `en`（大文字・小文字は区別しない）。`japanese-euc` は 1.0.x が配布した日本語のファイルで、今は読めずに英語になっていた
+- マイグレーション `20261214_110000_remove_old_language_files` が、旧い名前のファイル（上の表の旧）を消す。外から入れた言語ファイル（`german.inc.php` など）は消さない
+- 移さないもの: ほかの値（外から入れた `german` など）は書き換えず、システムログに警告を残す。管理画面は英語になるので、言語ファイルを `de.php` のように改名し、`language_name` を足してから、設定で選び直す。文書・チャンク・テンプレートに書いた `` &language=`japanese-utf8` `` と、要素の「プロパティ」に選んだ `language` の値も書き換えない（下の書き換え方）
+- アップデートの途中（新しいファイルを置いてから、マイグレーションが値を移し終わるまで）は、設定の値がまだ旧い名前のまま。この間に出る 2 つの画面（公開側の「アップデート中」の表示と、管理画面のアップデート待ちの表示）だけは、旧い名前を `ja`・`en` に読み替えて日本語のまま出す（`manager/includes/update_guard.php` の `evo_update_pending_lexicon()`）。読み替えはこの 2 画面の中だけで、マイグレーションのあとは使われない。ほかの画面（ログイン画面など）は、移し終わるまで英語になる
+- `fe_editor_lang`（フロントエンドエディターの言語）は、値を移すだけ。同梱で読むものは無い（読んでいた旧 TinyMCE 3 だけ）。設定の廃止は別の課題で決める
+
+効かなくなる書き方と書き換え方:
+
+- 言語の名前で分岐する: `config('manager_language') === 'japanese-utf8'`・`== 'english'`・`strpos(..., 'japanese')` は、`'ja'`・`'en'` に書き換える。新旧の両方で動かすなら `in_array($lang, ['ja', 'japanese-utf8'], true)`
+- 本体の言語ファイルを直接 `include` する: ファイルの名前が変わったので、`evo()->getLexicon($code)` か `lang($key)` で読む
+- 拡張の言語ファイルを `manager_language` の値で探す（`lang/` の `japanese-utf8.inc.php`）: `ja.php` のように改名する。探す側は `evo()->languageFile($dir, $code)`（コードの形に合い、`{$dir}{$code}.php` があればそのパス、無ければ空文字）を使うと、コードの形の確認も済む。`evo()->loadLexicon($path)` は `{$path}<コード>.php` を読む
+- 国名のファイル `lang/country/<名前>_country.inc.php`: `lang/country/<コード>.php` に改名する
+- Ditto・eForm の呼び出しの `` &language=`japanese-utf8` ``・プロパティの値: `ja`・`en` に書き換える。書き換えなければ、そのファイルが無いので英語で出し、システムログに警告（`&language に指定した言語のファイルが無いので、英語で出しました`）を残す。`&language` を書かずに管理画面の言語を使うときは、ファイルが無くても警告を残さない
+- 旧 TinyMCE 3（1.2 系までのエディター）: 値が `ja` になるので、エディターの表示と設定の文言が英語になる。TinyMCE 7 は `manager_language` の値をそのまま使う（地域つきは `pt-BR` を `pt_BR` にする）
+
+PR・Issue: #2144
+
+### 管理画面の id・class の名前
+
+管理画面の HTML の場当たり的な名前を、意味のある名前に置き換えた（#1916）。古い名前は残さない。外のテーマの CSS・JS、プラグイン・モジュールが古い名前を使っていると、その規則は効かなくなる。警告: なし（HTML の名前なので、ログには出ない）。同梱の 7 テーマと本体の JS は新しい名前に直してあり、見た目は変わらない。例外は 2 つ。DocManager の「閉じる」（`main.tpl`）が主ボタンの色でなくなったことと、RevoStyle のリソース編集画面（a=27）の保存ボタンの hover・active の色が、ほかの保存ボタンと同じになったこと。
+
+| 古い名前 | 新しい名前 | 影響と置き換え |
+| --- | --- | --- |
+| `#Button2`〜`#Button6`（`#actions` の `li` の id） | なし（id を消した） | ページごとに意味が違う名前で、本体も同梱のテーマも参照していなかった。外のテーマが色などを付けていたら、その規則は効かなくなる。`.actionButtons li` の中の `a` の `data-doc-action`・`onclick` などで見分ける |
+| `#Button1`（保存・更新・編集のボタンの `li` の id） | `li.primary`（`<li class="primary">`） | 主ボタンの色は共通の CSS（`common/forms.css`）が `li.primary a` で付ける。外のテーマが `#Button1 a` で色を付けていたら、その色は消える。`.actionButtons li.primary a` に書き換える。モジュールの「閉じる」のボタン（DocManager の `main.tpl`）は主ボタンではなくなった |
+| `select#stay`（保存後の動作の選択欄の id。`name="after_save"` は同じ） | `#after_save` | 本体の変更検知（`header.inc.php`）が、この欄を除いている。外の JS・CSS が `#stay` で選んでいたら `#after_save` か `select[name="after_save"]` にする |
+| `.searchtext`（一覧・ユーザー管理の検索欄の class） | `.list-search` | 外のテーマが `.searchtext` に高さなどを付けていたら、`.list-search` に書き換える |
+| `.settings`（グローバル設定・要素のプロパティ・プラグインの設定、ユーザー編集・パスワード変更、書き出しの表の class） | `.settings-table`（グローバル設定・ユーザーごとの設定・要素のプロパティ・プラグインの設定。TinyMCE 7 の設定の表も）、`.user-edit-table`（ユーザー・ウェブユーザーの編集、パスワード変更）、`.export-table`（サイトの書き出し） | 全幅・点線・見出しの幅などは、3 つの class に同じ CSS を当てているので、見た目は同じ。外のテーマが `.settings` で規則を足していたら、対象の表の class に書き換える。プラグインがイベント（`OnInterfaceSettingsRender` など）で `<table class="settings">` を出していると、全幅・行の間の点線・見出しの幅などが当たらなくなるので、`settings-table` に書き換える。`manager_welcome_tpl` などの外のテンプレートで表を作るときも同じ |
+| `.inputBox`（欄の幅をそろえる class） | `.field-fixed-width` | ユーザー・ウェブユーザーの編集、パスワード変更、リソース・要素の編集の欄などに付く。外のテーマ・モジュールが `.inputBox` の幅を決めていたら書き換える。ヘルパー `input_text_tag()`・`select_tag()`・`textarea_tag()` の既定の class も `inputBox` から `field-fixed-width` に変わった（`class` を渡せば従来どおりその値）。プラグインが `class="inputBox"` を出していると、幅の規則は当たらなくなる。移動先の `hidden` 欄と、ファイルブラウザのチェックボックスからは、効かない class を外した |
+| `.split`（編集画面の区切りの線） | `.form-divider` | 変数 `--split-display` は変えない（見せないテーマは `none`）。外のテーマが `.split` に規則を足していたら書き換える。ManagerManager のウィジェット（`mm_movefieldstotab`）・DocManager が出す区切りも `.form-divider` |
+| `.wm_buttons`・`.wm_button`・`a.hometblink`（ダッシュボードのボタン） | `.dashboard-buttons`・`.dashboard-button`・`a.dashboard-link` | 外のテーマの `welcome.tpl`・`welcome.php`（`manager_welcome_tpl` で差し替えたもの）が古い名前を出していると、共通の CSS が当たらなくなる。名前の色の変数 `--dashboard-link-color`・`--dashboard-link-hover-color` は変えない。SoftSlate の `.rtl` の規則も新しい名前になった |
+
+`ta`（本文の textarea の id）は、ManagerManager とリビジョンの保存が使うので、この整理に入れていない。
+
+PR・Issue: #1916
+
+### config.inc.php の読み込みと extra.config.php
+
+`config.inc.php` を値の 9 行だけにし、`setlocale(LC_TIME, 'ja_JP.UTF-8')`・`extra.config.php` の読み込み・`initialize.inc.php` の読み込みを本体（`initialize.inc.php` と `EvoConfigFile`）へ移した。警告: なし。古い形式の設定ファイルが残っていても同じ結果になり、アップデーターが値だけの形に書き直す（読み込みの順は `architecture.md` の「設定ファイル（config.inc.php）と起動の順」）。
+
+- `extra.config.php` の中では `$this`・`$modx`（`DocumentParser`）が使えない。値の上書きは変数への代入、ほかの処理は `evo()`（か `global $modx;` のあとの `$modx`）で書く。入口（公開側・管理画面・CLI・インストーラー）による違いはなくなった
+- `extra.config.php` は、1 リクエストに 1 回だけ読まれる（インストーラーでは最大 3 回だった）。1.0 系の形（`extra.config.php` の行が無い）の設定ファイルが残っていても、置いてあれば読まれる
+- 設定ファイルを直接 `include` して DB の値を得ているスクリプトは、API モードで CMS を起動して（`define('MODX_API_MODE', true); include 'index.php';`）`db()` から読む（`migrations.md` の「サイトのコードの書き換えが要る差」）
+- 設定ファイルに手で足した行は、アップデーターが書き直すときに消える。`extra.config.php`・`.env` に書く
+
+PR・Issue: #2130
 
 ## 1.3 で消した・変えたもの
 

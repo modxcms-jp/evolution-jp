@@ -107,15 +107,17 @@ if ((int) manager()->action !== 8 && manager()->isUpdatePending()) {
         exit;
     }
     // install/ が無いサイト（ファイルだけ差し替えた）では、settings 権限のある人にアップデーターを置くよう案内する。
-    // ほかの人にはメンテナンスの表示
+    // ほかの人にはメンテナンスの表示。文言は、旧い言語の名前の読み替えを持つ evo_update_pending_lexicon() で引く
+    include_once MODX_MANAGER_PATH . 'includes/update_guard.php';
+    $pendingLexicon = evo_update_pending_lexicon();
     header(serverv('SERVER_PROTOCOL', 'HTTP/1.1') . ' 503 Service Unavailable', true, 503);
     header('Retry-After: 600');
     echo '<!DOCTYPE html><html><head><meta charset="' . hsc(config('modx_charset', 'utf-8')) . '">'
         . '<meta name="viewport" content="width=device-width, initial-scale=1">'
-        . '<title>' . hsc(lang('update_in_progress_title')) . '</title></head>'
+        . '<title>' . hsc($pendingLexicon['update_in_progress_title'] ?? '') . '</title></head>'
         . '<body style="font-family:sans-serif;text-align:center;padding:4rem 1rem;">'
-        . '<h1>' . hsc(lang('update_in_progress_title')) . '</h1>'
-        . '<p>' . hsc(lang($canUpdate ? 'update_upload_installer_message' : 'update_in_progress_message')) . '</p>'
+        . '<h1>' . hsc($pendingLexicon['update_in_progress_title'] ?? '') . '</h1>'
+        . '<p>' . hsc($pendingLexicon[$canUpdate ? 'update_upload_installer_message' : 'update_in_progress_message'] ?? '') . '</p>'
         . '</body></html>';
     exit;
 }
@@ -515,6 +517,7 @@ if (in_array(manager()->action, [
     300,
     301,
     114,
+    136,
     998
 ]) && !$isRawSystemLogRequest && !$isPaneRequest) {
     include_once($action_path . 'header.inc.php');
@@ -778,6 +781,9 @@ switch (manager()->action) {
     case 13: // view logging
         include_once($action_path . 'report/logging.static.php');
         break;
+    case 136: // view login history
+        include_once($action_path . 'report/login_history.static.php');
+        break;
     case 64: // get the Recycle bin emptier
         include_once($prc_path . 'document/remove_content.processor.php');
         break;
@@ -881,7 +887,7 @@ switch (manager()->action) {
         }
 }
 
-if (in_array(manager()->action, [2, 3, 120, 4, 72, 27, 132, 131, 51, 133, 7, 87, 88, 11, 12, 74, 28, 38, 35, 16, 19, 117, 22, 23, 78, 77, 26, 106, 107, 108, 113, 100, 101, 102, 127, 200, 31, 40, 91, 17, 53, 13, 10, 70, 71, 75, 99, 86, 76, 83, 95, 9, 300, 301, 114, 998]) && !$isRawSystemLogRequest && !$isPaneRequest) {
+if (in_array(manager()->action, [2, 3, 120, 4, 72, 27, 132, 131, 51, 133, 7, 87, 88, 11, 12, 74, 28, 38, 35, 16, 19, 117, 22, 23, 78, 77, 26, 106, 107, 108, 113, 100, 101, 102, 127, 200, 31, 40, 91, 17, 53, 13, 10, 70, 71, 75, 99, 86, 76, 83, 95, 9, 300, 301, 114, 136, 998]) && !$isRawSystemLogRequest && !$isPaneRequest) {
     include_once($action_path . 'footer.inc.php');
 }
 

@@ -20,7 +20,7 @@ if (sessionv('onetime_msg') !== null) {
 <h1><?= lang('change_password') ?></h1>
 <div id="actions">
     <ul class="actionButtons">
-        <li id="Button5"><a href="#"
+        <li><a href="#"
                                            onclick="EvoShell.go('index.php?a=2', {discard: true});"><?= lang('cancel') ?></a></li>
     </ul>
 </div>
@@ -29,7 +29,7 @@ if (sessionv('onetime_msg') !== null) {
         <?= $onetime_msg ?>
         <form action="index.php" method="post" name="userform">
             <input type="hidden" name="a" value="34"/>
-            <table class="settings">
+            <table class="user-edit-table">
                 <?php
                 echo EvoFieldRow::render([
                     'label' => lang('username'),

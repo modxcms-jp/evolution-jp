@@ -209,7 +209,7 @@ switch ($type) {
                                         <table border="0">
                                             <tr>
                                                 <td><?= lang("search") ?></td>
-                                                <td><input class="searchtext" name="search" type="text" size="15"
+                                                <td><input class="list-search" name="search" type="text" size="15"
                                                            value="<?= hsc($query) ?>"/></td>
                                                 <td class="actionButtons"><a href="#"
                                                                              title="<?= lang("search") ?>"

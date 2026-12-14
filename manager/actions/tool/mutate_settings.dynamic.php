@@ -29,12 +29,12 @@ $values = EvoSettingsForm::systemValues($stored);
     <h1><?= lang('settings_title') ?></h1>
     <div id="actions">
         <ul class="actionButtons">
-            <li id="Button1">
+            <li class="primary">
                 <a href="#" onclick="documentDirty=false; document.settings.submit();">
                     <?= lang('update') ?>
                 </a>
             </li>
-            <li id="Button5">
+            <li>
                 <a href="#" onclick="EvoShell.go('index.php?a=2');">
                     <?= lang('cancel') ?>
                 </a>

@@ -45,7 +45,7 @@ $font = get_choicevar('font', ['12', '13', '14'], '');
 <h2 class="sg-title">ボタン</h2>
 <div id="actions-sample">
     <ul class="actionButtons">
-        <li id="Button1"><a href="#">更新</a></li>
+        <li class="primary"><a href="#">更新</a></li>
         <li><a href="#">複製</a></li>
         <li><a href="#">削除</a></li>
         <li><a href="#">キャンセル</a></li>
@@ -172,27 +172,27 @@ $font = get_choicevar('font', ['12', '13', '14'], '');
         ?>
         <form id="mutate" onsubmit="return false;">
         <table>
-            <?= renderFieldTr('', 'リソース名', '<input type="text" class="inputBox" value="Home">' . tooltip($help)) ?>
+            <?= renderFieldTr('', 'リソース名', '<input type="text" class="field-fixed-width" value="Home">' . tooltip($help)) ?>
             <?= renderFieldTr('', '公開開始日時', '<input type="text" class="DatePicker imeoff" id="pub_date" value="2026/11/14 10:00:00">' . clearDateButton('pub_date') . tooltip($help), '', $dateNote) ?>
             <?= renderFieldTr('', '公開終了日時', '<input type="text" class="DatePicker imeoff" id="unpub_date" value="">' . clearDateButton('unpub_date') . tooltip($help), '', $dateNote) ?>
-            <?= renderFieldTr('', 'リソースタイプ', '<select name="type" class="inputBox"><option>ウェブページ</option><option>ウェブリンク</option></select>' . tooltip($help)) ?>
-            <?= renderFieldTr('', 'コンテンツタイプ', '<select name="contentType" class="inputBox"><option>text/html</option></select>' . tooltip($help)) ?>
-            <?= renderFieldTr('', '表示の方法', '<select name="content_dispo" class="inputBox"><option>ブラウザ内に通常表示</option></select>' . tooltip($help)) ?>
+            <?= renderFieldTr('', 'リソースタイプ', '<select name="type" class="field-fixed-width"><option>ウェブページ</option><option>ウェブリンク</option></select>' . tooltip($help)) ?>
+            <?= renderFieldTr('', 'コンテンツタイプ', '<select name="contentType" class="field-fixed-width"><option>text/html</option></select>' . tooltip($help)) ?>
+            <?= renderFieldTr('', '表示の方法', '<select name="content_dispo" class="field-fixed-width"><option>ブラウザ内に通常表示</option></select>' . tooltip($help)) ?>
         </table>
         </form>
     </div>
 </div>
 <div class="section">
-    <div class="sectionHeader">ユーザー編集の表（table.settings）</div>
+    <div class="sectionHeader">ユーザー編集の表（table.user-edit-table）</div>
     <div class="sectionBody">
-        <table class="settings">
+        <table class="user-edit-table">
             <?= EvoFieldRow::render([
                 'label' => 'ユーザー名',
-                'body' => '<input type="text" class="inputBox" value="admin">',
+                'body' => '<input type="text" class="field-fixed-width" value="admin">',
             ]) ?>
             <?= EvoFieldRow::render([
                 'label' => 'メールアドレス',
-                'body' => '<input type="text" class="inputBox" value="admin@example.com">',
+                'body' => '<input type="text" class="field-fixed-width" value="admin@example.com">',
             ]) ?>
         </table>
     </div>
@@ -201,7 +201,7 @@ $font = get_choicevar('font', ['12', '13', '14'], '');
     <div class="sectionHeader">グローバル設定の表（settings_form）</div>
     <div class="sectionBody">
         <h3 class="settings-section">サイト</h3>
-        <table class="settings">
+        <table class="settings-table">
             <?= EvoFieldRow::render([
                 'field' => 'site_name',
                 'label' => 'サイト名',
@@ -221,7 +221,7 @@ $font = get_choicevar('font', ['12', '13', '14'], '');
     <div class="sectionBody">
         <?php if (!$proposal) { ?>
             <!-- 今の書き方（EvoSettingsForm が EvoFieldRow に渡す行。path と、before の付いた text と同じ） -->
-            <table class="settings">
+            <table class="settings-table">
                 <?= EvoFieldRow::render([
                     'field' => 'rb_base_dir',
                     'label' => 'ファイルの置き場所',
@@ -352,7 +352,7 @@ $font = get_choicevar('font', ['12', '13', '14'], '');
     // 入力欄・セレクト・ボタンの横に、測った高さを小さく出す（ガタつきを数字でも見えるようにする）
     window.addEventListener('load', function () {
         const targets = document.querySelectorAll(
-            '.sg-row :is(input, select, textarea, button), .actionButtons a, .settings :is(input, select), .form-row .input-group'
+            '.sg-row :is(input, select, textarea, button), .actionButtons a, :is(.settings-table, .user-edit-table) :is(input, select), .form-row .input-group'
         );
         targets.forEach(function (el) {
             if (el.type === 'checkbox' || el.type === 'radio') {

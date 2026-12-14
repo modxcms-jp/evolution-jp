@@ -138,7 +138,7 @@ class EvoBackupManager
     // スナップショットに構造だけを入れる表。event_log は今は作らないが、古い版から上げたサイトには残っている
     private static function logTables(): array
     {
-        return array_map([EvoDbTables::class, 'name'], ['event_log', 'manager_log', 'system_cache']);
+        return array_map([EvoDbTables::class, 'name'], ['event_log', 'manager_log', 'manager_login_log', 'system_cache']);
     }
 
     /**

@@ -39,6 +39,12 @@ $settingsForm = new EvoSettingsForm(
                 include __DIR__ . '/form/tab_access.php';
                 echo '</div>';
             }
+            // ログイン履歴（よく使う場所）。編集のときだけ、logs の権限のある人にだけ見せる
+            if ($action === 12 && evo()->hasPermission('logs')) {
+                echo '<div class="tab-page" id="tabLoginHistory">';
+                include __DIR__ . '/form/tab_login_history.php';
+                echo '</div>';
+            }
             // invoke OnUserFormRender event
             $tmp = [
                 'id' => $userid,

@@ -360,7 +360,7 @@ input[type="button"] {
 
 /* -------------------------[ Settings Table ]--- */
 
-.rtl .settings th {
+.rtl :is(.settings-table, .user-edit-table, .export-table) th {
     text-align: right;
 }
 
@@ -394,7 +394,7 @@ input[type="button"] {
 
 /* -------------------------[ Welcome Page ]--- */
 
-.rtl .wm_button {
+.rtl .dashboard-button {
     float: right;
     margin: 0 5px 2px 6px;
 }

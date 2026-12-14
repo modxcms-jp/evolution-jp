@@ -43,9 +43,7 @@ foreach ($exportJsKeys as $key) {
 
 <div id="actions">
     <ul class="actionButtons">
-        <li
-            id="Button5"
-        ><a
+        <li><a
                 href="index.php?a=2"
             ><?= lang('cancel') ?></a>
         </li>
@@ -144,7 +142,7 @@ foreach ($exportJsKeys as $key) {
                         overflow: auto;
                     }
                 </style>
-                <table class="settings">
+                <table class="export-table">
                     <?php
                     $includeNoncache = (bool)sessionv('export_includenoncache');
 

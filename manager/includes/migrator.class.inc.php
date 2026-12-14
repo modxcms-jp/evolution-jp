@@ -133,6 +133,7 @@ class EvoMigrator
             'document_groups',
             'documentgroup_names',
             'manager_log',
+            'manager_login_log',
             'manager_users',
             'member_groups',
             'membergroup_access',

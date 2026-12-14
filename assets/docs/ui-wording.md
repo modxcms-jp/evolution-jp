@@ -1,6 +1,6 @@
 # 管理画面の文言
 
-管理画面とインストーラーの日本語の文言の書き方。対象は `manager/includes/lang/japanese-utf8.inc.php`・`install/langs/japanese-utf8.inc.php`・`manager/includes/lang/country/japanese-utf8_country.inc.php`。
+管理画面とインストーラーの日本語の文言の書き方。対象は `manager/includes/lang/ja.php`・`install/langs/ja.php`・`manager/includes/lang/country/ja.php`。
 言い回しの決まり（「書き方」の「避ける言い回し」）は、`assets/docs/` の文書とコードのコメントにも適用する。ただし既存の文書とコメントは一括で直さず、触ったときに直す。
 言語ファイルに設定の文言を追加する手順は `global-settings.md`、ダイアログの文言を JS へ渡す方法は `manager-dialog.md` を参照する。
 
