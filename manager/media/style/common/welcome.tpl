@@ -19,19 +19,19 @@
                         </td>
                         <td valign="top">
                             [+OnManagerWelcomeHome+]
-                            <div class="wm_buttons">
+                            <div class="dashboard-buttons">
                                 [+iconNewDoc+]
                                 [+iconResources+]
                                 [+iconSearch+]
                                 [+iconHelp+]
                             </div>
-                            <div class="wm_buttons">
+                            <div class="dashboard-buttons">
                                 [+iconElements+]
                                 [+iconFileManager+]
                                 [+UserManagerIcon+]
                                 [+WebUserManagerIcon+]
                             </div>
-                            <div class="wm_buttons">
+                            <div class="dashboard-buttons">
                                 [+iconSettings+]
                                 [+BackupIcon+]
                                 [+iconEventLog+]

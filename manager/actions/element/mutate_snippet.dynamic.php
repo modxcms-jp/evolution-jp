@@ -64,13 +64,13 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
     <div id="actions">
         <ul class="actionButtons">
             <?php if (!manager()->isElementFormReadOnly('snippet')) : ?>
-                <li id="Button1">
+                <li class="primary">
                     <a href="#"
                         onclick="documentDirty=false;var f=document.getElementById('mutate');f.noValidate=true;f.requestSubmit();">
                         <?= lang('update') ?>
                     </a>
                     <span class="and"> + </span>
-                    <select id="stay" name="after_save">
+                    <select id="after_save" name="after_save">
                         <?= EvoFormFlow::afterSaveOptions(EvoFormFlow::requestedAfterSave(), true) ?>
                     </select>
                 </li>
@@ -106,7 +106,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                 <table>
                     <?= EvoFieldRow::render([
                         'label' => lang('snippet_name'),
-                        'body' => '[[<input name="name" type="text" maxlength="100" value="' . hsc(entity('name')) . '" class="inputBox" style="width:300px;">]]',
+                        'body' => '[[<input name="name" type="text" maxlength="100" value="' . hsc(entity('name')) . '" class="field-fixed-width" style="width:300px;">]]',
                     ]) ?>
                 </table>
                 <!-- PHP text editor start -->
@@ -114,7 +114,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                     <div class="code-editor-header">
                         <span class="code-editor-title"><?= lang('snippet_code') ?></span>
                         <span class="code-editor-options"><?= lang('wrap_lines') ?>
-                            <input name="wrap" type="checkbox" checked="checked" class="inputBox"
+                            <input name="wrap" type="checkbox" checked="checked"
                                 onclick="setTextWrap(document.mutate.post,this.checked)" /></span>
                     </div>
                     <?php
@@ -154,7 +154,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                     ?>
                     <input name="newcategory" type="text"
                         maxlength="45" value="<?= hsc(entity('newcategory', '')) ?>"
-                        class="inputBox"
+                        class="field-fixed-width"
                         style="width:300px;">
                     <?php
                     echo EvoFieldRow::render([

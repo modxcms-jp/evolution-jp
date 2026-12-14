@@ -112,13 +112,13 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
     <div id="actions">
         <ul class="actionButtons">
             <?php if (!manager()->isElementFormReadOnly('module')) : ?>
-                <li id="Button1">
+                <li class="primary">
                     <a href="#"
                         onclick="documentDirty=false;var f=document.getElementById('mutate');f.noValidate=true;f.requestSubmit();">
                         <?= lang('update') ?>
                     </a>
                     <span class="and"> + </span>
-                    <select id="stay" name="after_save">
+                    <select id="after_save" name="after_save">
                         <?= EvoFormFlow::afterSaveOptions(EvoFormFlow::requestedAfterSave(), evo()->hasPermission('new_module')) ?>
                     </select>
                 </li>
@@ -157,7 +157,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                     <?php
                     echo EvoFieldRow::render([
                         'label' => lang('module_name'),
-                        'body' => '<input name="name" type="text" maxlength="100" value="' . hsc(content('name')) . '" class="inputBox">',
+                        'body' => '<input name="name" type="text" maxlength="100" value="' . hsc(content('name')) . '" class="field-fixed-width">',
                     ]);
                     ?>
                 </table>
@@ -167,7 +167,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                     <div class="code-editor-header">
                         <span class="code-editor-title"><?= lang('module_code') ?></span>
                         <span class="code-editor-options"><?= lang('wrap_lines') ?><input name="wrap"
-                                type="checkbox" <?= content('wrap') == 1 ? ' checked="checked"' : '' ?> class="inputBox"
+                                type="checkbox" <?= content('wrap') == 1 ? ' checked="checked"' : '' ?>
                                 onclick="setTextWrap(document.mutate.post,this.checked)" /></span>
                     </div>
                     <textarea dir="ltr" class="phptextarea" name="post"
@@ -186,7 +186,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                     ?>
                     <input name="disabled"
                         type="checkbox" <?= content('disabled') == 1 ? 'checked="checked"' : '' ?>
-                        value="on" class="inputBox" />
+                        value="on" />
                     <?php
                     echo EvoFieldRow::render([
                         'label' => content('disabled') == 1 ? "<span class='warning'>" . lang('module_disabled') . "</span>" : lang('module_disabled'),
@@ -210,7 +210,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                     ?>
                     <input name="newcategory" type="text"
                         maxlength="45" value="<?= hsc(content('newcategory', '')) ?>"
-                        class="inputBox">
+                        class="field-fixed-width">
                     <?php
                     echo EvoFieldRow::render([
                         'field' => 'newcategory',
@@ -249,10 +249,9 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                     ob_start();
                     ?>
                     <input name="enable_resource" title="<?= lang('enable_resource') ?>"
-                        type="checkbox" <?= content('enable_resource') == 1 ? ' checked="checked"' : '' ?>
-                        class="inputBox" />
+                        type="checkbox" <?= content('enable_resource') == 1 ? ' checked="checked"' : '' ?> />
                     <input name="resourcefile" type="text" maxlength="255"
-                        value="<?= hsc(content('resourcefile')) ?>" class="inputBox" />
+                        value="<?= hsc(content('resourcefile')) ?>" class="field-fixed-width" />
                     <?php
                     echo EvoFieldRow::render([
                         'label' => lang('element'),
@@ -286,8 +285,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                             <input
                                 name="enable_sharedparams"
                                 type="checkbox"
-                                <?= content('enable_sharedparams') == 1 ? ' checked="checked"' : '' ?>
-                                class="inputBox" />
+                                <?= content('enable_sharedparams') == 1 ? ' checked="checked"' : '' ?> />
                             <span class="clickable-label"
                                 onclick="document.mutate.enable_sharedparams.click();">
                                 <?= lang('enable_sharedparams') ?>
@@ -306,7 +304,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                                 value="<?=
                                         hsc(content('guid') ?: manager()->createGuid())
                                         ?>"
-                                class="inputBox" />
+                                class="field-fixed-width" />
                             <?php
                             echo EvoFieldRow::render([
                                 'label' => lang('guid'),

@@ -104,7 +104,7 @@ echo $cm->render();
 
     <div id="actions">
         <ul class="actionButtons">
-            <li id="Button5"><a href="#"
+            <li><a href="#"
                     onclick="EvoShell.go('index.php?a=2', {discard: true});"><?= lang('cancel') ?></a></li>
         </ul>
     </div>
@@ -122,7 +122,7 @@ echo $cm->render();
                         <table border="0" style="float:right">
                             <tr>
                                 <td><?= lang("search") ?></td>
-                                <td><input class="searchtext" name="search" type="text" size="15"
+                                <td><input class="list-search" name="search" type="text" size="15"
                                         value="<?= hsc($query) ?>" /></td>
                                 <td><a href="#" class="default" title="<?= lang("search") ?>"
                                         onclick="searchResource();return false;"><?= lang('go') ?></a></td>

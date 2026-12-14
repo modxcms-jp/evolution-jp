@@ -45,7 +45,7 @@ $searchUrl = 'index.php?' . http_build_query(['a' => 135, 'ajax' => 'search', 'i
 </div>
 
 <div class="sectionBody evo-parent-picker">
-    <input type="search" id="parentPickerQuery" class="inputBox" autocomplete="off"
+    <input type="search" id="parentPickerQuery" class="field-fixed-width" autocomplete="off"
            placeholder="<?= hsc(lang('parent_picker_placeholder')) ?>"/>
     <p id="parentPickerStatus"><?= hsc(lang('parent_picker_hint')) ?></p>
     <ul id="parentPickerResults"></ul>

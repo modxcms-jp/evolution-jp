@@ -390,6 +390,25 @@ PR・Issue: #2169
 
 PR・Issue: #2180
 
+### 管理画面の id・class の名前
+
+管理画面の HTML の場当たり的な名前を、意味のある名前に置き換えた（#1916）。古い名前は残さない。外のテーマの CSS・JS、プラグイン・モジュールが古い名前を使っていると、その規則は効かなくなる。警告: なし（HTML の名前なので、ログには出ない）。同梱の 7 テーマと本体の JS は新しい名前に直してあり、見た目は変わらない。例外は 2 つ。DocManager の「閉じる」（`main.tpl`）が主ボタンの色でなくなったことと、RevoStyle のリソース編集画面（a=27）の保存ボタンの hover・active の色が、ほかの保存ボタンと同じになったこと。
+
+| 古い名前 | 新しい名前 | 影響と置き換え |
+| --- | --- | --- |
+| `#Button2`〜`#Button6`（`#actions` の `li` の id） | なし（id を消した） | ページごとに意味が違う名前で、本体も同梱のテーマも参照していなかった。外のテーマが色などを付けていたら、その規則は効かなくなる。`.actionButtons li` の中の `a` の `data-doc-action`・`onclick` などで見分ける |
+| `#Button1`（保存・更新・編集のボタンの `li` の id） | `li.primary`（`<li class="primary">`） | 主ボタンの色は共通の CSS（`common/forms.css`）が `li.primary a` で付ける。外のテーマが `#Button1 a` で色を付けていたら、その色は消える。`.actionButtons li.primary a` に書き換える。モジュールの「閉じる」のボタン（DocManager の `main.tpl`）は主ボタンではなくなった |
+| `select#stay`（保存後の動作の選択欄の id。`name="after_save"` は同じ） | `#after_save` | 本体の変更検知（`header.inc.php`）が、この欄を除いている。外の JS・CSS が `#stay` で選んでいたら `#after_save` か `select[name="after_save"]` にする |
+| `.searchtext`（一覧・ユーザー管理の検索欄の class） | `.list-search` | 外のテーマが `.searchtext` に高さなどを付けていたら、`.list-search` に書き換える |
+| `.settings`（グローバル設定・要素のプロパティ・プラグインの設定、ユーザー編集・パスワード変更、書き出しの表の class） | `.settings-table`（グローバル設定・ユーザーごとの設定・要素のプロパティ・プラグインの設定。TinyMCE 7 の設定の表も）、`.user-edit-table`（ユーザー・ウェブユーザーの編集、パスワード変更）、`.export-table`（サイトの書き出し） | 全幅・点線・見出しの幅などは、3 つの class に同じ CSS を当てているので、見た目は同じ。外のテーマが `.settings` で規則を足していたら、対象の表の class に書き換える。プラグインがイベント（`OnInterfaceSettingsRender` など）で `<table class="settings">` を出していると、全幅・行の間の点線・見出しの幅などが当たらなくなるので、`settings-table` に書き換える。`manager_welcome_tpl` などの外のテンプレートで表を作るときも同じ |
+| `.inputBox`（欄の幅をそろえる class） | `.field-fixed-width` | ユーザー・ウェブユーザーの編集、パスワード変更、リソース・要素の編集の欄などに付く。外のテーマ・モジュールが `.inputBox` の幅を決めていたら書き換える。ヘルパー `input_text_tag()`・`select_tag()`・`textarea_tag()` の既定の class も `inputBox` から `field-fixed-width` に変わった（`class` を渡せば従来どおりその値）。プラグインが `class="inputBox"` を出していると、幅の規則は当たらなくなる。移動先の `hidden` 欄と、ファイルブラウザのチェックボックスからは、効かない class を外した |
+| `.split`（編集画面の区切りの線） | `.form-divider` | 変数 `--split-display` は変えない（見せないテーマは `none`）。外のテーマが `.split` に規則を足していたら書き換える。ManagerManager のウィジェット（`mm_movefieldstotab`）・DocManager が出す区切りも `.form-divider` |
+| `.wm_buttons`・`.wm_button`・`a.hometblink`（ダッシュボードのボタン） | `.dashboard-buttons`・`.dashboard-button`・`a.dashboard-link` | 外のテーマの `welcome.tpl`・`welcome.php`（`manager_welcome_tpl` で差し替えたもの）が古い名前を出していると、共通の CSS が当たらなくなる。名前の色の変数 `--dashboard-link-color`・`--dashboard-link-hover-color` は変えない。SoftSlate の `.rtl` の規則も新しい名前になった |
+
+`ta`（本文の textarea の id）は、ManagerManager とリビジョンの保存が使うので、この整理に入れていない。
+
+PR・Issue: #1916
+
 ### config.inc.php の読み込みと extra.config.php
 
 `config.inc.php` を値の 9 行だけにし、`setlocale(LC_TIME, 'ja_JP.UTF-8')`・`extra.config.php` の読み込み・`initialize.inc.php` の読み込みを本体（`initialize.inc.php` と `EvoConfigFile`）へ移した。警告: なし。古い形式の設定ファイルが残っていても同じ結果になり、アップデーターが値だけの形に書き直す（読み込みの順は `architecture.md` の「設定ファイル（config.inc.php）と起動の順」）。

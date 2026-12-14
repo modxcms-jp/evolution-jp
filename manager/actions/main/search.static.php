@@ -64,9 +64,7 @@ $selected = static function ($value, $current) {
     <h1><?= lang('search_criteria') ?></h1>
     <div id="actions">
         <ul class="actionButtons">
-            <li
-                id="Button5"
-            ><a
+            <li><a
                     href="#"
                     onclick="EvoShell.go('index.php?a=2', {discard: true});"
                 ><?= lang('cancel') ?></a></li>

@@ -2,7 +2,7 @@
     [+csrf_token+]
     <span id="parentName" class="warning">[+lang.DM_sort_pick_item+]</span><br/>
     <input name="actionkey" type="hidden" value="1"/>
-    <input type="hidden" name="new_parent" value="" class="inputBox"/>
+    <input type="hidden" name="new_parent" value=""/>
     <input type="hidden" name="tabAction" value="sortMenu"/>
     <br/>
     <input type="save" value="[+lang.DM_save+]" style="display:none"/>
