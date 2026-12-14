@@ -270,11 +270,13 @@ function init(root, entry, behaviors) {
         }
     }
 
-    function setClipboard(mode) {
-        if (state.selection.size === 0) {
+    // names を省くと、選んでいるファイル
+    function setClipboard(mode, names) {
+        names = names || Array.from(state.selection);
+        if (names.length === 0) {
             return;
         }
-        clipboard = { mode: mode, folder: state.folder, names: Array.from(state.selection) };
+        clipboard = { mode: mode, folder: state.folder, names: names };
         updateClipboardUi();
     }
 
@@ -786,46 +788,37 @@ function init(root, entry, behaviors) {
         return !!textSel && textSel.toString() !== '';
     }
 
-    // 印(選択)が 1 つも無いときの、カーソルのファイルの名前(カーソルがファイルの名前・サムネイルのボタンにあるとき)。印があるとき・ほかの場所は null。
-    // 印に対する操作(F2・Enter・Ctrl+C・X)は、印が無ければカーソルのファイルを対象にする
+    // キーの操作の対象。カーソル(フォーカス)を動かしただけでは印を付けない。対象を決めるだけで、印は変えない
+    //   1 件に対する操作(F2・Enter・Shift+Enter): カーソルがファイルの名前・サムネイルのボタンにあればそのファイル(印があっても)。
+    //     一覧そのものにフォーカスがあるときは、印が 1 つならそのファイル
+    //   まとめて扱う操作(Ctrl+C・X): 印があれば印のファイル。印が無ければカーソルのファイル
+
+    // カーソルのあるファイルの名前(ファイルの名前・サムネイルのボタンにあるとき)。ほかの場所は null
     function cursorFile(e) {
         var at = grid.locate(e.target);
-        return state.selection.size === 0 && !!at && !!at.primary && at.kind === 'file' ? at.name : null;
+        return !!at && !!at.primary && at.kind === 'file' ? at.name : null;
     }
 
-    // 印が無ければカーソルのファイルに印を付けてから run を呼ぶ(対象が見えるように。そのあとは、印に対する今までの操作のまま)
-    function onCursorFile(run) {
-        return function (e) {
-            var name = cursorFile(e);
-            if (name !== null) {
-                grid.pickFile(name, false);
+    // 1 件に対する操作の対象のファイル。決まらなければ null
+    function singleTarget(e) {
+        var name = cursorFile(e);
+        if (name === null) {
+            var at = grid.locate(e.target);
+            if (!at || at.item !== null || state.selection.size !== 1) {
+                return null;
             }
-            run(e);
-        };
-    }
-
-    // 印が 1 つ以上あるか、カーソルのファイルがある
-    function hasTarget(e) {
-        return state.selection.size > 0 || cursorFile(e) !== null;
-    }
-
-    // Enter でファイルを開く(ダブルクリックと同じ)条件を満たすときは、そのファイル。満たさなければ null。
-    // 印が無いときは、カーソルのファイル。印があるときは、ファイルを 1 件選んでいて、フォーカスが一覧そのものか、
-    // 選んでいるファイルの名前・サムネイルのボタンにあるときだけ。ほかのボタンでは受けず、Enter はそのボタンを押す
-    function enterOpensSelection(e) {
-        var cursor = cursorFile(e);
-        if (cursor !== null) {
-            return findFile(cursor) || null;
-        }
-        if (state.selection.size !== 1) {
-            return null;
-        }
-        var name = Array.from(state.selection)[0];
-        var at = grid.locate(e.target);
-        if (!at || (at.item !== null && !(at.primary && at.kind === 'file' && at.name === name))) {
-            return null;
+            name = Array.from(state.selection)[0];
         }
         return findFile(name) || null;
+    }
+
+    // まとめて扱う操作の対象のファイル名
+    function targetNames(e) {
+        if (state.selection.size > 0) {
+            return Array.from(state.selection);
+        }
+        var name = cursorFile(e);
+        return name === null ? [] : [name];
     }
 
     // --- 行の when に使う、フォーカスの場所の条件(場所の判定は grid.locate() の 1 つ) ---
@@ -894,13 +887,13 @@ function init(root, entry, behaviors) {
     var KEY_BINDINGS = [
         {
             key: 'c', mods: 'ctrl',
-            when: function (e) { return hasTarget(e) && !hasTextSelection(); },
-            run: onCursorFile(function () { setClipboard('copy'); })
+            when: function (e) { return targetNames(e).length > 0 && !hasTextSelection(); },
+            run: function (e) { setClipboard('copy', targetNames(e)); }
         },
         {
             key: 'x', mods: 'ctrl',
-            when: function (e) { return hasTarget(e) && !hasTextSelection(); },
-            run: onCursorFile(function () { setClipboard('cut'); })
+            when: function (e) { return targetNames(e).length > 0 && !hasTextSelection(); },
+            run: function (e) { setClipboard('cut', targetNames(e)); }
         },
         {
             key: 'v', mods: 'ctrl',
@@ -919,29 +912,24 @@ function init(root, entry, behaviors) {
             when: function (e) { return inList(e) && state.selection.size > 0; },
             run: function () { selection.clear(); }
         },
-        // F2: 選んでいる 1 件(印が無ければカーソルのファイル)の名前の変更を始める
+        // F2・Enter・Shift+Enter の対象は singleTarget()(カーソルのファイル)。印は変えない
+        // F2: 名前の変更を始める
         {
             key: 'F2', mods: 'none',
-            when: function (e) { return cursorFile(e) !== null ? state.writable : canRenameSelection(); },
-            run: onCursorFile(function () { startRenameFor(Array.from(state.selection)[0]); })
+            when: function (e) { return singleTarget(e) !== null && state.writable; },
+            run: function (e) { startRenameFor(singleTarget(e).name); }
         },
-        // Enter: フォーカスのあるボタンを押したことにはしない(名前の変更の開始などが重ならないように)
+        // Enter: 開く(ダブルクリックと同じ)。フォーカスのあるボタンを押したことにはしない(名前の変更の開始などが重ならないように)
         {
             key: 'Enter', mods: 'none',
-            when: function (e) { return enterOpensSelection(e) !== null; },
-            run: function (e) {
-                var file = enterOpensSelection(e);
-                onCursorFile(function () { behaviors.openFile(file, host); })(e);
-            }
+            when: function (e) { return singleTarget(e) !== null; },
+            run: function (e) { behaviors.openFile(singleTarget(e), host); }
         },
-        // Shift+Enter: 対象のファイルが 1 件(印が 1 つ、または印が無くカーソルのファイル)で編集できるとき、プレビューを通さずに編集のダイアログを開く
+        // Shift+Enter: 編集できるファイルなら、プレビューを通さずに編集のダイアログを開く
         {
             key: 'Enter', mods: 'shift', once: true,
             when: function (e) { return editTarget(e) !== null; },
-            run: function (e) {
-                var file = editTarget(e);
-                onCursorFile(function () { selectionAction('edit').run([file]); })(e);
-            }
+            run: function (e) { selectionAction('edit').run([editTarget(e)]); }
         },
         // スペース: ファイルの名前・サムネイルのボタンにカーソルがあるとき、そのファイルの印を付ける・外す(選択に足す・外す)。
         // 付け外ししたら、次の項目へカーソルを進める(最後の項目ではとどまる)。押し続けでは繰り返さない。
@@ -961,13 +949,9 @@ function init(root, entry, behaviors) {
         return SELECTION_ACTIONS.find(function (action) { return action.id === id; });
     }
 
-    // Shift+Enter で編集するファイル。対象が 1 件で、帯の「編集」が出る条件を満たすときだけ。満たさなければ null
+    // Shift+Enter で編集するファイル。帯の「編集」が出る条件を満たすときだけ。満たさなければ null
     function editTarget(e) {
-        var name = cursorFile(e);
-        if (name === null && state.selection.size === 1) {
-            name = Array.from(state.selection)[0];
-        }
-        var file = name === null ? null : findFile(name);
+        var file = singleTarget(e);
         return file && isActionAvailable(selectionAction('edit'), [file]) ? file : null;
     }
 
