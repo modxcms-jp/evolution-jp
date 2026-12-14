@@ -3,7 +3,7 @@
 /**
  * config.inc.php（設定ファイル）と extra.config.php（追加の設定ファイル）の読み込み（#2130）
  *
- * - 設定ファイルは値の変数 9 つ（KEYS）だけを持つ。読み込みはここ 1 か所に集める
+ * - 設定ファイルは値の変数 8 つ（KEYS）だけを持つ。読み込みはここ 1 か所に集める
  * - 追加の設定ファイルは、設定ファイルと同じディレクトリに置かれていれば、設定ファイルを読んだ直後に
  *   同じ変数の範囲で include_once する。値を上書きできる。古い形式の設定ファイルが自分で include
  *   していても、include_once は同じファイルを読み直さないので実行は 1 回になる
@@ -21,7 +21,6 @@ final class EvoConfigFile
         'database_connection_charset',
         'dbase',
         'table_prefix',
-        'https_port',
         'lastInstallTime',
     ];
 
@@ -67,7 +66,6 @@ final class EvoConfigFile
             $database_connection_charset = null;
             $dbase = null;
             $table_prefix = null;
-            $https_port = null;
             $lastInstallTime = null;
 
             if ((include func_get_arg(0)) === false) {
@@ -85,7 +83,6 @@ final class EvoConfigFile
                 'database_connection_charset' => $database_connection_charset,
                 'dbase' => $dbase,
                 'table_prefix' => $table_prefix,
-                'https_port' => $https_port,
                 'lastInstallTime' => $lastInstallTime,
             ];
         };

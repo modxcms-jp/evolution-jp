@@ -22,6 +22,7 @@
 | 文書の列 `haskeywords`・`hasmetatags` とロールの列 `manage_metatags`・`edit_doc_metatags`（1.3 以前から上げたサイトに残る列。`[*haskeywords*]` など） | なし（警告なしで 1.4 で廃止） | 1.4 | なし（値を使う処理は無い。上げたサイトでは、ロールの列は消え、文書の列は 0 だけなら消える。下の「1.4 で消した・変えたもの」） |
 | グローバル設定 `server_protocol`（画面の「サーバータイプ」。`[(server_protocol)]`・`config('server_protocol')`） | なし（警告なしで 1.3 で廃止） | 1.3 | `[(site_url)]`（常に https にするなら `fixed_site_url` を `https://` で書く。`site-url.md`） |
 | グローバル設定 `server_offset_time`（画面の「サーバーオフセットタイム」。`[(server_offset_time)]`・`config('server_offset_time')`） | なし（警告なしで 1.4 で廃止） | 1.4 | `site_timezone`（「サイトのタイムゾーン」。下の「1.4 で消した・変えたもの」） |
+| `config.inc.php` の `$https_port`（`init::is_ssl()` のポートの比較） | なし（警告なしで 1.4 で廃止） | 1.4 | なし（もともと効いていなかった。https を常にしたいときは `fixed_site_url` を `https://` で書く。下の「1.4 で消した・変えたもの」） |
 
 ### Document クラス
 
@@ -217,6 +218,15 @@ CLI の `db:backup` を `db:snapshot` に改名した。警告: なし。別名�
 - 管理画面のバックアップ管理（a=93）のタブ「バックアップ」は「ダウンロード」に、ボタン「選択したテーブルをバックアップ・ダウンロード」は「選択したテーブルをダウンロード」になった。「スナップショット」のタブはそのまま。言葉の決まりは `backup.md` の「言葉」
 
 PR・Issue: #1584
+
+### config.inc.php の $https_port
+
+設定ファイルの `$https_port` と、`init::is_ssl()` のポートの比較（`SERVER_PORT == $https_port`）を消した。警告: なし。`config.inc.php` は関数の中で読まれて変数がグローバルにならないので、`init::is_ssl()` が読む `$https_port` は常に null で、設定ファイルの値は効いていなかった（#2248）。
+
+- https かどうかは `$_SERVER['HTTPS']` が `on` のときだけ決まる。`SERVER_PORT` が無い環境（CLI など）で https と判定されていた穴が消える。ポートが 443 でも `HTTPS` が `on` でなければ、今までも https ではなかった
+- 古いサイトの `config.inc.php` に `$https_port` の行が残っていても、読まれずに無視される。アップデーターが設定ファイルを書き直すときに消える
+
+PR・Issue: #2248
 
 ### メタタグ・キーワードの列
 

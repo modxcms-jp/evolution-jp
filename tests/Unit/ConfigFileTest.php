@@ -43,7 +43,6 @@ $database_password = 'secret';
 $database_connection_charset = 'utf8mb4';
 $dbase = 'evodb';
 $table_prefix = 'modx_';
-$https_port = '443';
 $lastInstallTime = 1700000000;
 
 PHP;
@@ -67,6 +66,14 @@ PHP;
         $this->assertSame('db.example', $config['database_server']);
         $this->assertSame(1700000000, $config['lastInstallTime']);
         $this->assertSame(0, $GLOBALS['evo_config_file_runs']);
+    }
+
+    public function testLegacyHttpsPortLineIsIgnored(): void
+    {
+        $this->write('config.inc.php', $this->values() . "\$https_port = '443';\n");
+        $config = EvoConfigFile::read($this->dir . 'config.inc.php');
+        $this->assertSame(EvoConfigFile::KEYS, array_keys($config));
+        $this->assertArrayNotHasKey('https_port', $config);
     }
 
     public function testExtraConfigOverridesValuesAndRunsOnce(): void
