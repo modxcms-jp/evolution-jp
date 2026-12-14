@@ -757,9 +757,14 @@ function init(root, entry, behaviors) {
 
     // --- 一覧のキー操作 ---
     // 一覧で受けるキーは、この表 KEY_BINDINGS だけに書く(keydown を受けるのは onListKeydown の 1 つだけ)。
-    // 行は { key, mods, when, run }。key は e.key(1 文字のキーは小文字で比べる。スペースは ' ')。
-    // mods は 'ctrl'(Ctrl か Cmd を押し、Alt と Shift を押していない)・'shift'(Shift だけを押している)・'alt'(Alt だけを押している)・'none'(Ctrl・Cmd・Alt・Shift のどれも押していない)。
-    // when(e) が真のときだけ preventDefault() して run(e) を呼ぶ。偽なら何もしない(ブラウザの既定の動きのまま)。
+    // 行は { key, mods, view, when, run, once }。押されたキーには、key・mods・view・when が全部合う最初の行を使う。
+    //   key   e.key(1 文字のキーは小文字で比べる。スペースは ' ')
+    //   mods  'ctrl'(Ctrl か Cmd を押し、Alt と Shift を押していない)・'shift'(Shift だけを押している)・'alt'(Alt だけを押している)・'none'(Ctrl・Cmd・Alt・Shift のどれも押していない)
+    //   view  'list'(リスト表示)・'grid'(アイコン表示)のときだけの行。省くとどちらでも
+    //   when  when(e) が真のときだけ受ける
+    //   run   受けたときに呼ぶ。省いた行は、受けて既定の動きを止めるだけ
+    //   once  真なら、押し続け(auto-repeat)では run を呼ばない(既定の動きは止める)
+    // 合う行があれば preventDefault() する。無ければ何もしない(ブラウザの既定の動きのまま)。
     // 共通の条件(行ごとには書かない): すでに preventDefault された・変換中・入力欄の中・開いているダイアログがある・右クリックメニューが開いているときは受けない。
     // ダイアログ(js/overlay.js の Esc)・右クリックメニュー(js/contextmenu.js)・名前の変更の入力欄(js/grid.js)・テキストと画像の編集は、
     // 開いている間フォーカスを持つ部品が自分でキーを受けるので、一覧の表には書かない。
@@ -779,14 +784,83 @@ function init(root, entry, behaviors) {
             return null;
         }
         var name = Array.from(state.selection)[0];
-        if (e.target !== dropzoneEl) {
-            var itemBtn = e.target.closest('[data-role="name"], [data-role="thumb"]');
-            var itemEl = itemBtn && itemBtn.closest('.evo-fb-item-file');
-            if (!itemEl || itemEl.getAttribute('data-name') !== name) {
-                return null;
-            }
+        var at = grid.locate(e.target);
+        if (!at || (at.item !== null && !(at.primary && at.kind === 'file' && at.name === name))) {
+            return null;
         }
         return findFile(name) || null;
+    }
+
+    // --- 行の when に使う、フォーカスの場所の条件(場所の判定は grid.locate() の 1 つ) ---
+
+    // 一覧の中(一覧そのものか、項目の中)
+    function inList(e) {
+        return grid.locate(e.target) !== null;
+    }
+
+    // 一覧そのもの(項目の中ではない)
+    function onListItself(e) {
+        var at = grid.locate(e.target);
+        return !!at && at.item === null;
+    }
+
+    // 一覧の中にあり、移る先の項目がある
+    function canMove(e) {
+        return inList(e) && gridEl.querySelector('.evo-fb-item') !== null;
+    }
+
+    // kind('file'・'folder')の項目の主のボタン(ファイルの名前・サムネイル、フォルダのボタン)
+    function onButtonOf(kind) {
+        return function (e) {
+            var at = grid.locate(e.target);
+            return !!at && !!at.primary && at.kind === kind;
+        };
+    }
+
+    // 矢印の意味。表示とキーの組み合わせごとに、ここだけに書く。
+    // move は「移る」(prev・next は並びの前後、above・below はアイコン表示の上下の行)、command はリスト表示の左右の「命令」
+    var ARROWS = [
+        { key: 'ArrowUp', view: 'list', move: 'prev' },
+        { key: 'ArrowDown', view: 'list', move: 'next' },
+        { key: 'ArrowLeft', view: 'list', command: goUp },
+        { key: 'ArrowRight', view: 'list', command: openAt },
+        { key: 'ArrowUp', view: 'grid', move: 'above' },
+        { key: 'ArrowDown', view: 'grid', move: 'below' },
+        { key: 'ArrowLeft', view: 'grid', move: 'prev' },
+        { key: 'ArrowRight', view: 'grid', move: 'next' }
+    ];
+
+    // 「移る」矢印の修飾キーと選択の扱い(grid.moveFocus の mode)。
+    // 矢印だけ: 移った先のファイルだけを選ぶ(エクスプローラと同じ)。Ctrl: 選択を変えずにフォーカスだけ移す。Shift: 範囲の起点から移った先までを選ぶ
+    var MOVE_MODES = [
+        { mods: 'none', mode: 'select' },
+        { mods: 'ctrl', mode: 'focus' },
+        { mods: 'shift', mode: 'range' }
+    ];
+
+    // 矢印 1 つ分の行。
+    // 「移る」は修飾キーごとに 1 行(押し続けると移り続ける)。
+    // 「命令」は矢印だけの 1 行(押し続けでは繰り返さない。フォルダを次々に開かないため)と、修飾キー付きを受けて止めるだけの行
+    // (リスト表示の左右を受けないと、Firefox がフォーカスを外し、以降のキー操作が効かなくなる。Alt+左右はブラウザの戻る・進むになるので、Alt も受けて止める)
+    function arrowRows(arrow) {
+        if (arrow.move) {
+            return MOVE_MODES.map(function (m) {
+                return {
+                    key: arrow.key, view: arrow.view, mods: m.mods,
+                    when: canMove,
+                    run: function (e) { grid.moveFocus(e.target, arrow.move, m.mode); }
+                };
+            });
+        }
+        return [
+            { key: arrow.key, view: arrow.view, mods: 'none', once: true, when: canMove, run: arrow.command },
+            // 一覧そのものにフォーカスがあるときの修飾キー付きの左右は、一覧に入る(選んでいる最初の項目、無ければ先頭の項目へ)
+            { key: arrow.key, view: arrow.view, mods: 'ctrl', when: function (e) { return canMove(e) && onListItself(e); }, run: function (e) { grid.moveFocus(e.target, 'next', 'focus'); } },
+            { key: arrow.key, view: arrow.view, mods: 'shift', when: function (e) { return canMove(e) && onListItself(e); }, run: function (e) { grid.moveFocus(e.target, 'next', 'range'); } },
+            { key: arrow.key, view: arrow.view, mods: 'ctrl', when: canMove },
+            { key: arrow.key, view: arrow.view, mods: 'shift', when: canMove },
+            { key: arrow.key, view: arrow.view, mods: 'alt', when: canMove }
+        ];
     }
 
     var KEY_BINDINGS = [
@@ -817,81 +891,41 @@ function init(root, entry, behaviors) {
             when: function (e) { return enterOpensSelection(e) !== null; },
             run: function (e) { behaviors.openFile(enterOpensSelection(e), host); }
         },
-        // スペース(エクスプローラと同じ): ファイルの名前・サムネイルのボタンにフォーカスがあるときだけ、そのファイル 1 件だけを選ぶ。
-        // Ctrl+スペース: そのファイルを選択に足す・外す(Ctrl+矢印でフォーカスだけ動かしてから使う)。フォルダのボタンでは何もしない(既定の動きは止める)。
-        // スペースだけのフォルダのボタン・行の操作のアイコン・一覧そのものでは受けず、ブラウザの既定の動き(押す・入れ物のスクロール)のまま。
-        // 押し続けたとき(auto-repeat)は、選ぶ・足す・外すを繰り返さない
+        // スペース(エクスプローラと同じ): ファイルの名前・サムネイルのボタンにフォーカスがあるときだけ、そのファイル 1 件だけを選ぶ(すでにそれだけなら変わらない)。
+        // フォルダのボタン・行の操作のアイコン・一覧そのものでは受けず、ブラウザの既定の動き(押す・入れ物のスクロール)のまま
         {
-            key: ' ', mods: 'none',
-            when: function (e) { return grid.fileNameAt(e.target) !== null; },
-            run: function (e) {
-                if (!e.repeat) {
-                    grid.selectAt(e.target);
-                }
-            }
+            key: ' ', mods: 'none', once: true,
+            when: onButtonOf('file'),
+            run: function (e) { grid.pickFile(grid.locate(e.target).name, false); }
         },
+        // Ctrl+スペース: そのファイルを選択に足す・外す(Ctrl+矢印でフォーカスだけ動かしてから使う)。フォルダのボタンでは、受けて止めるだけ
         {
-            key: ' ', mods: 'ctrl',
-            when: function (e) { return grid.isItemButton(e.target); },
-            run: function (e) {
-                if (!e.repeat && grid.fileNameAt(e.target) !== null) {
-                    grid.toggleAt(e.target);
-                }
-            }
-        }
-    ].concat(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].reduce(function (rows, arrow) {
-        // 矢印: 移った先のファイルだけを選ぶ(エクスプローラと同じ)。Shift+矢印: 範囲の起点から移った先までを選ぶ。Ctrl+矢印: 選択を変えずにフォーカスだけ移す。
-        // 受ける場所と移り先は grid.js。リスト表示の左右は、移るのでなく「開く」(右)と「上へ」(左)(listHorizontal)。
-        // 修飾キー付きの左右は、リスト表示では何もせず既定の動きを止める(Alt+左右はブラウザの戻る・進むになるので、Alt も受けて止める)
-        [['none', 'select'], ['ctrl', 'focus'], ['shift', 'range'], ['alt', 'none']].forEach(function (row) {
-            rows.push({
-                key: arrow, mods: row[0],
-                when: function (e) {
-                    if (row[0] === 'alt') {
-                        return state.view === 'list' && (arrow === 'ArrowLeft' || arrow === 'ArrowRight') && grid.canMoveFocus(e.target, arrow);
-                    }
-                    return grid.canMoveFocus(e.target, arrow);
-                },
-                run: function (e) {
-                    if (row[1] === 'none') {
-                        return;
-                    }
-                    if (row[1] === 'select' && state.view === 'list' && (arrow === 'ArrowLeft' || arrow === 'ArrowRight')) {
-                        listHorizontal(e, arrow);
-                        return;
-                    }
-                    grid.moveFocus(e.target, arrow, row[1]);
-                }
-            });
-        });
-        return rows;
-    }, []));
+            key: ' ', mods: 'ctrl', once: true,
+            when: onButtonOf('file'),
+            run: function (e) { grid.pickFile(grid.locate(e.target).name, true); }
+        },
+        { key: ' ', mods: 'ctrl', when: onButtonOf('folder') }
+    ].concat(ARROWS.reduce(function (rows, arrow) { return rows.concat(arrowRows(arrow)); }, []));
 
-    // リスト表示の右矢印は「開く」(フォルダならそのフォルダを開く。ファイルは、そのファイル 1 件を選んでから、選択の帯の「開く」と同じ動き。
-    // 帯に「開く」が無い入口(ピッカー)では何もしない)。左矢印は一つ上のフォルダへ戻る。一覧そのものにフォーカスがあるとき(開いた直後)は、
-    // 右は先頭の項目(選んでいれば、その項目)へ移り、左は上へ戻る。押し続け(auto-repeat)は無視する(フォルダを次々に開かないため)
-    function listHorizontal(e, arrow) {
-        if (e.repeat) {
+    // リスト表示の右矢印の「開く」。フォルダは、そのフォルダを開く。ファイルは、そのファイル 1 件を選んでから、選択の帯の「開く」と同じ動き
+    // (帯に「開く」が無い入口(ピッカー)では何もしない)。一覧そのものにフォーカスがあるとき(開いた直後)は、一覧に入る
+    // (選んでいる最初の項目、無ければ先頭の項目へ移る)
+    function openAt(e) {
+        var at = grid.locate(e.target);
+        if (at.item === null) {
+            grid.moveFocus(e.target, 'next', 'select');
             return;
         }
-        if (arrow === 'ArrowLeft') {
-            goUp();
+        if (at.kind === 'folder') {
+            navigateTo(joinPath(state.folder, at.name));
             return;
         }
-        if (e.target === dropzoneEl) {
-            grid.moveFocus(e.target, arrow, 'select');
-            return;
-        }
-        if (grid.openFolderAt(e.target)) {
-            return;
-        }
-        var name = grid.fileNameAt(e.target);
-        var file = name !== null ? findFile(name) : null;
+        var file = at.primary ? findFile(at.name) : null;
         var openAction = SELECTION_ACTIONS.find(function (action) { return action.id === 'open'; });
         if (!file || !isActionAvailable(openAction, [file])) {
             return;
         }
-        grid.selectAt(e.target);
+        grid.pickFile(at.name, false);
         openAction.run([file]);
     }
 
@@ -925,13 +959,17 @@ function init(root, entry, behaviors) {
         if (root.querySelector('.evo-fb-overlay[open]') || contextMenu.isOpen()) {
             return;
         }
-        var binding = KEY_BINDINGS.find(function (b) { return keyMatches(e, b); });
-        if (!binding || !binding.when(e)) {
+        var binding = KEY_BINDINGS.find(function (b) {
+            return keyMatches(e, b) && (!b.view || b.view === state.view) && b.when(e);
+        });
+        if (!binding) {
             return;
         }
         e.preventDefault();
         handledKey = e.key;
-        binding.run(e);
+        if (binding.run && !(binding.once && e.repeat)) {
+            binding.run(e);
+        }
     }
 
     function onListKeyup(e) {
