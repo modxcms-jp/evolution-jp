@@ -285,7 +285,9 @@ $ph['table_prefix'] = sessionv('table_prefix');
 $ph['lastInstallTime'] = time();
 $ph['https_port'] = '443';
 
-$configString = buildConfigFile($configString, $ph);
+// アップデートでは、設定ファイルに書かれていた値を式のまま残す（.env・extra.config.php の値を固めない）
+$rawConfig = sessionv('is_upgradeable') ? (array) sessionv('config_defaults', []) : [];
+$configString = buildConfigFile($configString, $ph, $rawConfig);
 $config_path = MODX_BASE_PATH . 'manager/includes/config.inc.php';
 $config_saved = @file_put_contents($config_path, $configString);
 // try to chmod the config file go-rwx (for suexeced php)

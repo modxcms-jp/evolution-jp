@@ -117,4 +117,37 @@ PHP;
         $this->assertSame('evodb', $config['dbase']);
         $this->assertNull($config['lastInstallTime']);
     }
+
+    public function testDefaultsReturnsEnvDefaultsAndLiteralsWithoutRunningFiles(): void
+    {
+        $this->write(
+            'config.inc.php',
+            "<?php\n"
+            . "\$database_server = env('DB_HOST', 'localhost');\n"
+            . "\$database_user = 'user';\n"
+            . "\$database_password = env('DB_PASSWORD', 'pa\\'ss');\n"
+            . "\$dbase = \"evodb\";\n"
+            . "\$table_prefix = env('TABLE_PREFIX', \$evil);\n"
+            . "\$lastInstallTime = 1700000000;\n"
+        );
+        $this->extra("\$database_server = '127.0.0.1';\n");
+        $defaults = EvoConfigFile::defaults($this->dir . 'config.inc.php');
+        $this->assertSame("'localhost'", $defaults['database_server']);
+        $this->assertSame("'user'", $defaults['database_user']);
+        $this->assertSame("'pa\\'ss'", $defaults['database_password']);
+        $this->assertSame('"evodb"', $defaults['dbase']);
+        $this->assertSame('1700000000', $defaults['lastInstallTime']);
+        $this->assertArrayNotHasKey('table_prefix', $defaults);
+        $this->assertSame(0, $GLOBALS['evo_config_file_runs']);
+    }
+
+    public function testDefaultsLimitsToGivenKeysAndHandlesMissingFile(): void
+    {
+        $this->write('config.inc.php', $this->values());
+        $this->assertSame(
+            ['dbase' => "'evodb'"],
+            EvoConfigFile::defaults($this->dir . 'config.inc.php', ['dbase'])
+        );
+        $this->assertSame([], EvoConfigFile::defaults($this->dir . 'none.php'));
+    }
 }

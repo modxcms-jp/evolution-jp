@@ -9,6 +9,8 @@
  *   していても、include_once は同じファイルを読み直さないので実行は 1 回になる
  * - load() は 1 リクエストで最初に読めた値を覚える。読む時点は DocumentParser のコンストラクター
  *   （ex_dbapi.php）で、DB に接続する前
+ * - defaults() は、アップデーターが設定ファイルを書き直すときに使う。.env・extra.config.php を通す前の、
+ *   ファイルに書かれた値（env() の既定値か、リテラル）を式のまま返す。PHP は実行しない
  * - 読む関数の中には KEYS の変数のほかにローカル変数を置かない。$this・$modx は渡さない
  */
 final class EvoConfigFile
@@ -91,5 +93,31 @@ final class EvoConfigFile
         };
 
         return $reader($configPath);
+    }
+
+    /**
+     * 設定ファイルに書かれた値の式を、.env・extra.config.php を通さずに返す。実行しない
+     *
+     * 行が `$key = 'リテラル';` か `$key = env('名前', 'リテラル');` の形で、リテラルが引用符つきの文字列・数・
+     * true/false/null のときだけ、そのリテラルの文字列（PHP の式のまま）を返す。それ以外の書き方の変数は含めない
+     *
+     * @param string[]|null $keys 対象の変数名。null なら KEYS
+     * @return array<string,string> 変数名 => 式
+     */
+    public static function defaults(string $configPath, ?array $keys = null): array
+    {
+        $source = is_file($configPath) ? file_get_contents($configPath) : false;
+        if ($source === false) {
+            return [];
+        }
+        $literal = '(?:\'(?:[^\'\\\\]|\\\\.)*\'|"(?:[^"\\\\$\{]|\\\\[^$\{])*"|-?\d+(?:\.\d+)?|true|false|null)';
+        $found = [];
+        foreach ($keys ?? self::KEYS as $key) {
+            $pattern = '/^[ \t]*\$' . preg_quote($key, '/') . '[ \t]*=[ \t]*(?:env\([ \t]*\'[A-Za-z0-9_]+\'[ \t]*,[ \t]*(' . $literal . ')[ \t]*\)|(' . $literal . '))[ \t]*;/mi';
+            if (preg_match($pattern, $source, $m)) {
+                $found[$key] = ($m[1] ?? '') !== '' ? $m[1] : $m[2];
+            }
+        }
+        return $found;
     }
 }

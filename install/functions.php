@@ -532,6 +532,11 @@ function isUpGradeable()
     sessionv('*database_password', $database_password);
     sessionv('*dbase', $modx->db->dbname);
     sessionv('*table_prefix', $table_prefix);
+    // 書き直す設定ファイルには、.env・extra.config.php を通す前の、ファイルに書かれた値を使う（#2249）
+    sessionv('*config_defaults', EvoConfigFile::defaults(
+        EvoConfigFile::path(),
+        ['database_server', 'database_user', 'database_password', 'dbase', 'table_prefix']
+    ));
 
     $underscorePos = strpos($collation, '_');
     sessionv('*database_charset', $underscorePos !== false ? substr($collation, 0, $underscorePos) : $collation);
@@ -1148,7 +1153,7 @@ function installerSessionKeys()
         'database_collation', 'database_charset',
         'adminname', 'adminemail', 'adminpass', 'adminpassconfirm', 'adminpass_hash', 'managerlanguage',
         'chkagree', 'installdata', 'template', 'tv', 'chunk', 'snippet', 'plugin', 'module',
-        'convert_to_utf8mb4', 'offset_timezone_choice', 'install_log_path', 'installer_cleanup',
+        'config_defaults', 'convert_to_utf8mb4', 'offset_timezone_choice', 'install_log_path', 'installer_cleanup',
     ];
 }
 
@@ -1201,12 +1206,17 @@ function validateSessionValues() {
  * 設定ファイルのテンプレートの [+キー+] を、PHP のリテラルに置き換える。
  * 値は var_export() で出すので、引用符や \ や $ を含んでいても読み戻した値が変わらない。
  * strtr() で一度に置き換えるので、値の中のタグ風の文字列は置き換わらない。
+ *
+ * @param array $raw キー => PHP の式。$values より優先し、var_export() せずそのまま差し込む
  */
-function buildConfigFile($template, array $values)
+function buildConfigFile($template, array $values, array $raw = [])
 {
     $replacePairs = [];
     foreach ($values as $key => $value) {
         $replacePairs["[+{$key}+]"] = var_export($value, true);
+    }
+    foreach ($raw as $key => $expression) {
+        $replacePairs["[+{$key}+]"] = $expression;
     }
     return strtr($template, $replacePairs);
 }
