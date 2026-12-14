@@ -585,10 +585,13 @@ function init(root, entry, behaviors) {
         var allowInitialFallback = isInitialLoad;
         var openEditAfter = isInitialLoad && initialEdit && selectName === initialSelect;
         isInitialLoad = false;
-        // 描き直すとフォーカスが body に落ちるので、ファイルブラウザの中か body(だれも持っていない)にあったときだけ覚えておき、後で戻す。
-        // 検索欄・入力欄・ダイアログなど、利用者がほかの所に置いているフォーカスは奪わない
-        var hadFocus = root.contains(document.activeElement) || document.activeElement === document.body;
+        // 一覧を描いたあとにフォーカスを置く(置き先は placeFocus)のは、次の 2 つの場合。
+        //   開いて最初の一覧(firstList): 一覧へ取りに行く。モーダル・メニュー・ポップアップから開いたときは、押したボタンやリンクに
+        //     フォーカスが残っているので、そこから移す(クリックしなくても矢印を使える)。すでにファイルブラウザの中にあるフォーカスは動かさない
+        //   そのあとの読み直し: 描き直しで body に落ちたフォーカスを戻すだけ。ファイルブラウザの中か body(だれも持っていない)に
+        //     あったとき(hadFocus)に限る。検索欄・入力欄・ダイアログなど、利用者がほかの所に置いているフォーカスは奪わない
         var firstList = !hasShownList;
+        var hadFocus = root.contains(document.activeElement) || document.activeElement === document.body;
         // 上のフォルダへ戻ったとき(goUp)の、今までいたフォルダの名前
         var focusFolder = options && options.focusFolder;
         var seq = ++loadSeq;
@@ -624,7 +627,10 @@ function init(root, entry, behaviors) {
                 emit('evofb:navigate', { folder: state.folder });
                 pruneClipboard();
                 updateClipboardUi();
-                if (focusFolder || (hadFocus && document.activeElement === document.body)) {
+                var takeFocus = firstList
+                    ? !root.contains(document.activeElement)
+                    : hadFocus && document.activeElement === document.body;
+                if (focusFolder || takeFocus) {
                     placeFocus(firstList, focusFolder);
                 }
                 tree.syncWithList(state.folder, data.folders);
