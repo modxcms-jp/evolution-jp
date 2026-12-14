@@ -1,6 +1,8 @@
 <?php
 ini_set('display_errors', 1);
 
+require_once MODX_BASE_PATH . 'manager/includes/config_file.class.inc.php';
+
 function getOption($fieldName)
 {
     return post_textvar($fieldName,
@@ -432,7 +434,7 @@ function prefixedTablesHaveRows($table_prefix)
 
 function managerConfigExists()
 {
-    return is_file(MODX_BASE_PATH . 'manager/includes/config.inc.php');
+    return EvoConfigFile::exists();
 }
 
 // インストーラーが書き込んだ config.inc.php か（$lastInstallTime がある）。
@@ -447,14 +449,14 @@ function managerConfigInstalled()
         return $installed = false;
     }
     // 読めない・読み込めないときは、インストール済みとみなして認証を求める
-    if (!is_readable(MODX_BASE_PATH . 'manager/includes/config.inc.php')) {
+    if (!is_readable(EvoConfigFile::path())) {
         return $installed = true;
     }
-    $lastInstallTime = null;
-    if ((include MODX_BASE_PATH . 'manager/includes/config.inc.php') === false) {
+    $config = EvoConfigFile::load();
+    if ($config === null) {
         return $installed = true;
     }
-    return $installed = !empty($lastInstallTime);
+    return $installed = !empty($config['lastInstallTime']);
 }
 
 // 新規インストール時: install-config.php による保護
@@ -493,18 +495,16 @@ function isUpGradeable()
     }
 
     // config.inc.php から設定を読み込み
-    $conf_path = MODX_BASE_PATH . 'manager/includes/config.inc.php';
-    $dbase = null;
-    $database_server = null;
-    $database_user = null;
-    $database_password = null;
-    $table_prefix = null;
-    $database_connection_charset = null;
-    include($conf_path);
-
-    if (!$dbase) {
+    $config = EvoConfigFile::load();
+    if (!$config || !$config['dbase']) {
         return 0;
     }
+    $dbase = $config['dbase'];
+    $database_server = $config['database_server'];
+    $database_user = $config['database_user'];
+    $database_password = $config['database_password'];
+    $table_prefix = $config['table_prefix'];
+    $database_connection_charset = $config['database_connection_charset'];
 
     // データベースに接続
     global $modx;
