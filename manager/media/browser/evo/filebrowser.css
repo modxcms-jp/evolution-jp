@@ -997,7 +997,7 @@
     outline-offset: -1px;
 }
 
-/* 開いた直後に置いたフォーカス(filebrowser.js の quietDropzoneFocus)は、キーで操作するまで枠を出さない */
+/* 開いた直後に置いたフォーカス(filebrowser.js の placeFocus)は、キーで操作するまで枠を出さない */
 .evo-fb-main.is-quiet-focus:focus-visible {
     outline: none;
 }

@@ -356,6 +356,16 @@ export function createGrid(ctx) {
         ctx.selection.pick(name, { toggle: toggle });
     }
 
+    // 選んでいる最初の項目へフォーカスを置く(見える所へのスクロールは filebrowser.js の scrollToSelected)。選んでいなければ false
+    function focusSelected() {
+        var item = gridEl.querySelector('.evo-fb-item.is-checked');
+        if (!item) {
+            return false;
+        }
+        focusItem(item);
+        return true;
+    }
+
     // 名前のフォルダの項目へフォーカスを置いて見せる(上のフォルダへ戻ったあと、今までいたフォルダへ)。見つかれば true
     function focusFolder(name) {
         var item = Array.prototype.find.call(gridEl.querySelectorAll('.evo-fb-item-folder'), function (el) {
@@ -539,6 +549,7 @@ export function createGrid(ctx) {
         moveFocus: moveFocus,
         pickFile: pickFile,
         focusFolder: focusFolder,
+        focusSelected: focusSelected,
         startRename: startRename,
         renderLoading: renderLoading,
         renderError: renderError,

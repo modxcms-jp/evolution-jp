@@ -550,18 +550,27 @@ function init(root, entry, behaviors) {
         }
     }
 
-    // 開いた直後に一覧へ置いたフォーカスは、キーで操作するまで(別の所へフォーカスが移るか、何かキーを押すまで)枠を出さない。
-    // 利用者がまだ何も操作していないのに、一覧全体に枠が出ないように
-    function quietDropzoneFocus() {
-        dropzoneEl.classList.add('is-quiet-focus');
-        function off() {
-            dropzoneEl.classList.remove('is-quiet-focus');
-            dropzoneEl.removeEventListener('blur', off);
-            dropzoneEl.removeEventListener('keydown', off);
+    // 一覧を描いたあとのフォーカスの置き先。上から順に試す:
+    //   1. 上のフォルダへ戻ったときは、今までいたフォルダの項目(folderName)
+    //   2. 選んでいる項目(開いて最初の一覧では飛ばす。クリックしなくても矢印で選んでいる項目へ移れるので、選択は変えず一覧そのものに置く)
+    //   3. 一覧そのもの。開いて最初の一覧では、キーで操作するまで枠を出さない(is-quiet-focus。利用者がまだ何も操作していないのに、
+    //      一覧全体に枠が出ないように。外すのは、下の blur と onListKeydown の先頭)
+    function placeFocus(firstList, folderName) {
+        if (folderName && grid.focusFolder(folderName)) {
+            return;
         }
-        dropzoneEl.addEventListener('blur', off);
-        dropzoneEl.addEventListener('keydown', off);
+        if (!firstList && grid.focusSelected()) {
+            return;
+        }
+        dropzoneEl.focus({ preventScroll: true });
+        if (firstList) {
+            dropzoneEl.classList.add('is-quiet-focus');
+        }
     }
+
+    dropzoneEl.addEventListener('blur', function () {
+        dropzoneEl.classList.remove('is-quiet-focus');
+    });
 
     // 一つ上のフォルダへ戻り、今までいたフォルダの項目にフォーカスを置く(選択は空)。ルートでは何もしない
     function goUp() {
@@ -579,8 +588,9 @@ function init(root, entry, behaviors) {
         // 描き直すとフォーカスが body に落ちるので、ファイルブラウザの中か body(だれも持っていない)にあったときだけ覚えておき、後で戻す。
         // 検索欄・入力欄・ダイアログなど、利用者がほかの所に置いているフォーカスは奪わない
         var hadFocus = root.contains(document.activeElement) || document.activeElement === document.body;
-        // 開いて最初の一覧は、項目ではなく一覧そのものにフォーカスを置く(クリックしなくても矢印で先頭か選んでいる項目へ移れる。選択は変えない)
         var firstList = !hasShownList;
+        // 上のフォルダへ戻ったとき(goUp)の、今までいたフォルダの名前
+        var focusFolder = options && options.focusFolder;
         var seq = ++loadSeq;
         // 読み込み中は前のフォルダーの項目を残さない(名前で探す操作が、後のフォルダーの同名のものに効かないように)
         state.rawFolders = [];
@@ -614,14 +624,8 @@ function init(root, entry, behaviors) {
                 emit('evofb:navigate', { folder: state.folder });
                 pruneClipboard();
                 updateClipboardUi();
-                // 上のフォルダへ戻ったときは、今までいたフォルダの項目へフォーカスを置く
-                var focusedFolder = !!(options && options.focusFolder) && grid.focusFolder(options.focusFolder);
-                if (!focusedFolder && hadFocus && document.activeElement === document.body) {
-                    var focusEl = (!firstList && gridEl.querySelector('.evo-fb-item.is-checked [data-role="name"]')) || dropzoneEl;
-                    focusEl.focus({ preventScroll: true });
-                    if (firstList && focusEl === dropzoneEl) {
-                        quietDropzoneFocus();
-                    }
+                if (focusFolder || (hadFocus && document.activeElement === document.body)) {
+                    placeFocus(firstList, focusFolder);
                 }
                 tree.syncWithList(state.folder, data.folders);
                 tree.revealPath(state.folder);
@@ -942,6 +946,7 @@ function init(root, entry, behaviors) {
 
     function onListKeydown(e) {
         handledKey = null;
+        dropzoneEl.classList.remove('is-quiet-focus');
         if (e.defaultPrevented || e.isComposing) {
             return;
         }
