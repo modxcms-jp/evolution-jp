@@ -549,6 +549,19 @@ function init(root, entry, behaviors) {
         }
     }
 
+    // 開いた直後に一覧へ置いたフォーカスは、キーで操作するまで(別の所へフォーカスが移るか、何かキーを押すまで)枠を出さない。
+    // 利用者がまだ何も操作していないのに、一覧全体に枠が出ないように
+    function quietDropzoneFocus() {
+        dropzoneEl.classList.add('is-quiet-focus');
+        function off() {
+            dropzoneEl.classList.remove('is-quiet-focus');
+            dropzoneEl.removeEventListener('blur', off);
+            dropzoneEl.removeEventListener('keydown', off);
+        }
+        dropzoneEl.addEventListener('blur', off);
+        dropzoneEl.addEventListener('keydown', off);
+    }
+
     function load(selectName, options) {
         var instant = !!(options && options.instant);
         var allowInitialFallback = isInitialLoad;
@@ -595,6 +608,9 @@ function init(root, entry, behaviors) {
                 if (hadFocus && document.activeElement === document.body) {
                     var focusEl = (!firstList && gridEl.querySelector('.evo-fb-item.is-checked [data-role="name"]')) || dropzoneEl;
                     focusEl.focus({ preventScroll: true });
+                    if (firstList && focusEl === dropzoneEl) {
+                        quietDropzoneFocus();
+                    }
                 }
                 tree.syncWithList(state.folder, data.folders);
                 tree.revealPath(state.folder);

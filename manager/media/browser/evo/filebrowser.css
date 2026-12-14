@@ -997,6 +997,11 @@
     outline-offset: -1px;
 }
 
+/* 開いた直後に置いたフォーカス(filebrowser.js の quietDropzoneFocus)は、キーで操作するまで枠を出さない */
+.evo-fb-main.is-quiet-focus:focus-visible {
+    outline: none;
+}
+
 /* 画像の編集ダイアログ */
 
 /* 画像をいちばん大きく見せる。ダイアログはファイルブラウザ(モーダルの中にも置かれる)の中で開くので、
