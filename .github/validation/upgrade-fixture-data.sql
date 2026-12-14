@@ -71,7 +71,7 @@ INSERT INTO `{PREFIX}system_settings` (`setting_name`, `setting_value`) VALUES
     ('csrf_token', 'fixture-token');
 
 -- 基本の設定。アップグレードのあと、設定を保存しなくても公開側と管理画面が開くために要る
--- （install/sql/default_settings.sql の設定のうち、1.0.0J から今まである名前だけ。manager_language と fe_editor_lang は
+-- （install/sql/default_settings.sql の設定のうち、1.0.0J から今まである名前と、今は無い fe_editor_lang。manager_language と fe_editor_lang は
 -- 古い版が入れる名前（japanese-utf8・english）のまま入れ、マイグレーションが manager_language を ja に移し、fe_editor_lang を消すことを確かめる。
 -- manager_language は smoke.js のメールの日本語の検査に合わせて日本語にする）
 INSERT INTO `{PREFIX}system_settings` (`setting_name`, `setting_value`) VALUES

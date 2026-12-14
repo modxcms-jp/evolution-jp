@@ -1,7 +1,7 @@
 <?php
 
 /**
- * 言語の設定（manager_language・fe_editor_lang）の値を、言語ファイルの名前から言語のコードに移す（#2144）。
+ * 言語の設定（manager_language）の値を、言語ファイルの名前から言語のコードに移す（#2144）。
  * japanese-utf8・japanese-euc → ja、english → en（大文字・小文字は区別しない）。
  * japanese-euc は 1.0.x が配布した日本語のファイルで、今は読めずに英語になっている。同じ選択を新しい名前に移す。
  *
@@ -12,7 +12,7 @@
  */
 return static function (EvoMigrationHelper $m) {
     $map = ['japanese-utf8' => 'ja', 'japanese-euc' => 'ja', 'english' => 'en'];
-    $names = ['manager_language', 'fe_editor_lang'];
+    $names = ['manager_language'];
     // 言語のコードの形。流れた時点の判定を固定するため、DocumentParser::isLanguageCode() は呼ばずにここに書く
     $codePattern = '/\A[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*\z/';
 
