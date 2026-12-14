@@ -13,7 +13,7 @@ import { createMarquee } from './marquee.js';
  * @param {HTMLElement} ctx.dropzoneEl - 矩形選択を受け付ける領域(gridElの親)
  * @param {HTMLElement} ctx.selectionCountEl
  * @param {object} ctx.state
- * @param {{pick: Function, replace: Function}} ctx.selection - 選択の操作(js/selection.js)。選択を書き換えるのは、そこだけ
+ * @param {{pick: Function, extendTo: Function, replace: Function, reset: Function}} ctx.selection - 選択の操作(js/selection.js)。選択を書き換えるのは、そこだけ
  * @param {object} ctx.config
  * @param {(path: string) => void} ctx.onNavigate - フォルダへ移動(joinPath済みのpathを渡す)
  * @param {Array<{kind: string, label: string, icon: string}>} ctx.itemActions - ファイルの行に並べる操作(入口ごとの内訳は filebrowser.js が決める。ここでは入口を判定しない)
@@ -348,17 +348,11 @@ export function createGrid(ctx) {
             if (isFile) {
                 ctx.selection.pick(dest.getAttribute('data-name'), {});
             } else {
-                ctx.selection.replace([], { resetAnchor: true });
+                ctx.selection.reset();
             }
         } else if (mode === 'range' && isFile) {
-            // 範囲の起点から移った先までを選ぶ(Shift+クリックと同じ。起点は動かさない)。
-            // 起点が無いときは、移る前にフォーカスのあったファイル(フォルダ・一覧そのものにあったときは移った先)を起点にする
-            var fromFile = from && from.getAttribute('data-kind') === 'file' ? from : dest;
-            ctx.selection.pick(dest.getAttribute('data-name'), {
-                range: true,
-                keepAnchor: true,
-                fallbackAnchor: fromFile.getAttribute('data-name')
-            });
+            // 起点が無いときは、移る前にフォーカスのあったファイルを起点にする(フォルダ・一覧そのものにあったときは移った先)
+            ctx.selection.extendTo(dest.getAttribute('data-name'), from && from.getAttribute('data-kind') === 'file' ? from.getAttribute('data-name') : undefined);
         }
         if (itemOf(target) !== dest) {
             focusButtonOf(dest).focus({ preventScroll: true });
