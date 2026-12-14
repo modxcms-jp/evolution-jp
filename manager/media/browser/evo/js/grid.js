@@ -373,10 +373,22 @@ export function createGrid(ctx) {
         return item && item.getAttribute('data-kind') === 'file' ? item.getAttribute('data-name') : null;
     }
 
-    // スペースで、フォーカスのあるファイルを選択に足す・外す(Ctrl+クリックと同じ。ほかの選択はそのまま)
+    // target が、一覧の項目の名前・サムネイル・フォルダのボタンか(スペースの割り当てを受ける場所)
+    function isItemButton(target) {
+        var btn = target.closest && target.closest('[data-role="name"], [data-role="thumb"], .evo-fb-item-main');
+        return !!(btn && itemOf(btn));
+    }
+
+    // Ctrl+スペースで、フォーカスのあるファイルを選択に足す・外す(Ctrl+クリックと同じ。ほかの選択はそのまま)
     function toggleAt(target) {
         cancelPendingRename();
         ctx.selection.pick(fileNameAt(target), { toggle: true });
+    }
+
+    // スペースで、フォーカスのあるファイル 1 件だけを選ぶ(クリックと同じ。すでにそれだけなら選択は変わらない)
+    function selectAt(target) {
+        cancelPendingRename();
+        ctx.selection.pick(fileNameAt(target), {});
     }
 
     function updateSelectionBar() {
@@ -548,7 +560,9 @@ export function createGrid(ctx) {
         canMoveFocus: canMoveFocus,
         moveFocus: moveFocus,
         fileNameAt: fileNameAt,
+        isItemButton: isItemButton,
         toggleAt: toggleAt,
+        selectAt: selectAt,
         startRename: startRename,
         renderLoading: renderLoading,
         renderError: renderError,

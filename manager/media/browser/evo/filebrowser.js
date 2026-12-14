@@ -18,7 +18,7 @@
 //
 // 選択: state.selection を書き換えるのは js/selection.js の操作(pick・replace・clear)だけ。ここでは書き換えない(読むだけ)。
 //
-// 一覧のキー操作: 一覧で受けるキー(Ctrl+C・X・V、F2、Enter、矢印、スペース)は、KEY_BINDINGS の表だけに書く。keydown を受けるのは onListKeydown の 1 つだけ。
+// 一覧のキー操作: 一覧で受けるキー(Ctrl+C・X・V、F2、Enter、矢印、スペース、Ctrl+スペース)は、KEY_BINDINGS の表だけに書く。keydown を受けるのは onListKeydown の 1 つだけ。
 //
 // 外の JS 向けのイベント(#evoFileBrowser から bubbles: true の CustomEvent で出す。detail.scope は入口の名前 picker / manage):
 //   evofb:navigate          一覧を読み終えたとき。detail は { scope, folder }(folder はルートからの相対パス)
@@ -806,14 +806,24 @@ function init(root, entry, behaviors) {
             when: function (e) { return enterOpensSelection(e) !== null; },
             run: function (e) { behaviors.openFile(enterOpensSelection(e), host); }
         },
-        // スペース: ファイルの名前・サムネイルのボタンにフォーカスがあるときだけ、そのファイルを選択に足す・外す。
-        // フォルダのボタン・行の操作のアイコン・一覧そのものでは受けず、ブラウザの既定の動き(押す・入れ物のスクロール)のまま
+        // スペース(エクスプローラと同じ): ファイルの名前・サムネイルのボタンにフォーカスがあるときだけ、そのファイル 1 件だけを選ぶ。
+        // Ctrl+スペース: そのファイルを選択に足す・外す(Ctrl+矢印でフォーカスだけ動かしてから使う)。フォルダのボタンでは何もしない(既定の動きは止める)。
+        // スペースだけのフォルダのボタン・行の操作のアイコン・一覧そのものでは受けず、ブラウザの既定の動き(押す・入れ物のスクロール)のまま。
+        // 押し続けたとき(auto-repeat)は、選ぶ・足す・外すを繰り返さない
         {
             key: ' ', mods: 'none',
             when: function (e) { return grid.fileNameAt(e.target) !== null; },
-            // 押し続けたとき(auto-repeat)は、選ぶ・外すを繰り返さない
             run: function (e) {
                 if (!e.repeat) {
+                    grid.selectAt(e.target);
+                }
+            }
+        },
+        {
+            key: ' ', mods: 'ctrl',
+            when: function (e) { return grid.isItemButton(e.target); },
+            run: function (e) {
+                if (!e.repeat && grid.fileNameAt(e.target) !== null) {
                     grid.toggleAt(e.target);
                 }
             }
