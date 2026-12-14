@@ -272,6 +272,55 @@ class EvoRetiredFiles
                     'default.config.php.blank',
                 ],
             ],
+            // 言語ファイルの旧い名前。1.0.0J〜1.3.x が配布し、言語のコード（ja・en）への改名（#2144）で使わなくなった。
+            // japanese-euc は 1.0.0J〜1.0.x が配布した日本語（EUC-JP）のファイル。外から入れた言語ファイル（german.inc.php など）は消さない
+            'lang_names_2144_manager' => [
+                'dir' => 'manager/includes/lang/',
+                'files' => [
+                    'english.inc.php',
+                    'japanese-utf8.inc.php',
+                    'japanese-euc.inc.php',
+                    'country/english_country.inc.php',
+                    'country/japanese-utf8_country.inc.php',
+                    'country/japanese-euc_country.inc.php',
+                    'locale/japanese-utf8.inc.php',
+                ],
+            ],
+            'lang_names_2144_install' => [
+                'dir' => 'install/langs/',
+                'files' => [
+                    'english.inc.php',
+                    'japanese-utf8.inc.php',
+                ],
+            ],
+            'lang_names_2144_docmanager' => [
+                'dir' => 'assets/modules/docmanager/lang/',
+                'files' => [
+                    'english.inc.php',
+                    'japanese-utf8.inc.php',
+                ],
+            ],
+            'lang_names_2144_ditto' => [
+                'dir' => 'assets/snippets/ditto/lang/',
+                'files' => [
+                    'english.inc.php',
+                    'japanese-utf8.inc.php',
+                ],
+            ],
+            'lang_names_2144_eform' => [
+                'dir' => 'assets/snippets/eform/lang/',
+                'files' => [
+                    'english.inc.php',
+                    'japanese-utf8.inc.php',
+                ],
+            ],
+            'lang_names_2144_tinymce7' => [
+                'dir' => 'assets/plugins/tinymce7/src/TinyMCE7/lang/',
+                'files' => [
+                    'english.inc.php',
+                    'japanese-utf8.inc.php',
+                ],
+            ],
         ];
     }
 

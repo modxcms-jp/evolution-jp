@@ -47,7 +47,7 @@
         "eFormOnValidate": {"group": "処理の呼び出し", "label": "入力を確かめるときの関数", "description": "PHP の関数名です。入力の検証のあとに呼びます。"},
         "eFormOnBeforeMailSent": {"group": "処理の呼び出し", "label": "メールを送る前の関数", "description": "PHP の関数名です。メールを送る前に呼びます。"},
         "eFormOnMailSent": {"group": "処理の呼び出し", "label": "メールを送ったあとの関数", "description": "PHP の関数名です。メールを送ったあとに呼びます。"},
-        "language": {"group": "そのほか", "label": "文言の言語", "description": "assets/snippets/eform/lang/ にある言語ファイルの名前です。", "placeholder": "管理画面の言語"},
+        "language": {"group": "そのほか", "label": "文言の言語", "description": "言語のコード（ja・en など）です。assets/snippets/eform/lang/ にある ja.php・en.php のようなファイルを読みます。", "placeholder": "管理画面の言語"},
         "debug": {"group": "そのほか", "label": "デバッグの出力", "description": "1 で設定と処理の内容を表示します。2 でさらに詳しく、3 でテンプレートの解析結果も表示します。本番のサイトでは使わないでください。", "type": "list", "options": ["0", "1", "2", "3"], "default": "0"},
         "snip_dir": {"group": "そのほか", "label": "eForm のファイルの置き場所", "description": "assets/snippets/ の下のディレクトリ名です。", "placeholder": "eform"}
     }

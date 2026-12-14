@@ -26,32 +26,16 @@ function saveInstallSelection()
 
 function browser_lang()
 {
-    if (!serverv('HTTP_ACCEPT_LANGUAGE')) {
-        return 'english';
-    }
-    $lc = substr(serverv('HTTP_ACCEPT_LANGUAGE'), 0, 2);
-    if ($lc === 'ja') {
-        return 'japanese-utf8';
-    }
-    if ($lc === 'ru') {
-        return 'russian-utf8';
-    }
-    return 'english';
+    $lc = substr((string) serverv('HTTP_ACCEPT_LANGUAGE', ''), 0, 2);
+    return in_array($lc, get_langs(), true) ? $lc : 'en';
 }
 
-function includeLang($lang_name, $dir = 'langs/')
+function includeLang($code)
 {
     global $_lang;
 
     $_lang = [];
-    $lang_name = str_replace('\\', '/', $lang_name ?? '');
-    if (strpos($lang_name, '/') !== false) {
-        require_once(MODX_SETUP_PATH . 'langs/english.inc.php');
-    } elseif (is_file(MODX_SETUP_PATH . $dir . $lang_name . '.inc.php')) {
-        require_once(MODX_SETUP_PATH . $dir . $lang_name . '.inc.php');
-    } else {
-        require_once(MODX_SETUP_PATH . $dir . 'english.inc.php');
-    }
+    require_once(MODX_SETUP_PATH . 'langs/' . (in_array($code, get_langs(), true) ? $code : 'en') . '.php');
     return $_lang;
 }
 
@@ -602,10 +586,11 @@ function result($status = 'ok', $ph = [])
 function get_langs()
 {
     $langs = [];
-    foreach (glob(MODX_SETUP_PATH . 'langs/*.inc.php') ?: [] as $path) {
-        $name = basename($path, '.inc.php');
-        if ($name[0] === '.') continue;
-        $langs[] = $name;
+    foreach (glob(MODX_SETUP_PATH . 'langs/*.php') ?: [] as $path) {
+        $code = basename($path, '.php');
+        if (evo()->isLanguageCode($code)) {
+            $langs[] = $code;
+        }
     }
     sort($langs);
     return $langs;
@@ -613,15 +598,15 @@ function get_langs()
 
 function get_lang_options($lang_name)
 {
-    $langs = get_langs();
-
-    foreach ($langs as $lang) {
-        $abrv_language = explode('-', $lang);
+    $option = [];
+    foreach (get_langs() as $code) {
+        $_lang = [];
+        include MODX_SETUP_PATH . 'langs/' . $code . '.php';
         $option[] = sprintf(
             '<option value="%s" %s>%s</option>',
-            $lang,
-            $lang == $lang_name ? 'selected="selected"' : '',
-            ucwords($abrv_language[0])
+            $code,
+            $code == $lang_name ? 'selected="selected"' : '',
+            hsc($_lang['language_name'] ?? $code)
         );
     }
     return "\n" . implode("\n", $option);

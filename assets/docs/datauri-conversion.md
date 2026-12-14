@@ -42,7 +42,7 @@ TinyMCE 7 では、貼り付け・ドロップした画像はエディター側�
 - `manager/includes/extenders/ex_docapi.php` — `DocAPI::shouldConvertDataUri()`（変換するかの条件。通常の保存と下書きの保存が使う）
 - `manager/includes/cli/commands/content-extract-datauri.php` — 既存のリソースをまとめて移す CLI
 - `manager/includes/default.config.php` — デフォルト設定
-- `manager/includes/lang/japanese-utf8.inc.php` / `english.inc.php` — 言語ファイル
+- `manager/includes/lang/ja.php` / `en.php` — 言語ファイル
 
 ## 動作フロー
 

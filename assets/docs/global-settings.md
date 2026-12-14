@@ -16,7 +16,7 @@
 
 ## 2. 言語ファイルへの追加
 
-`manager/includes/lang/japanese-utf8.inc.php` と `english.inc.php` に追加:
+`manager/includes/lang/ja.php` と `en.php` に追加:
 
 ```php
 "setting_new_setting_name" => '設定名',
