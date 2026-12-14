@@ -1,13 +1,13 @@
 // 選択の操作。state.selection(選んだファイル名の Set)を書き換えるのは、このモジュールだけ(読むのはどこからでもよい)。
-// 範囲の起点(Shift で範囲を選ぶときの始まりのファイル)もここに持つ。起点の扱いは操作ごとに決まっている:
+// 範囲の起点(Shift+クリックで範囲を選ぶときの始まりのファイル)もここに持つ。起点の扱いは操作ごとに決まっている:
 //
 //   操作                     選択                                    起点                                          使う所
-//   pick(name, { toggle })   name だけ。toggle なら name を足す・外す  name へ移す                                   クリック・矢印・スペース・Ctrl+スペース
-//   extendTo(name, origin)   起点から name まで                      動かさない。無い・一覧に無いときだけ origin    Shift+矢印・Shift+クリック
-//                                                                    (無ければ name)にしてから選ぶ
+//   pick(name, { toggle })   name だけ。toggle なら name を足す・外す  name へ移す                                   クリック・Ctrl+クリック・スペース(足す・外す)
+//   extendTo(name)           起点から name まで                      動かさない。無い・一覧に無いときだけ name に   Shift+クリック
+//                                                                    してから選ぶ
+//   add(names)               今の選択に names を足す                 動かさない                                    Shift+矢印
 //   replace(names)           names                                   動かさない                                    囲み選択・右クリック・読み込んだあとの選択
 //   clear()                  空                                      動かさない                                    読み込みの始め・選択の解除
-//   reset()                  空                                      消す                                          矢印でフォルダへ移ったとき
 //
 // どの操作も、書き換えたあとに onChange() を 1 回呼ぶ(一覧のハイライトと選択の帯を直す)。state.selection は同じ Set のまま書き換える。
 
@@ -54,11 +54,16 @@ export function createSelection(ctx) {
         ctx.onChange();
     }
 
-    function extendTo(name, origin) {
+    function extendTo(name) {
         if (anchor === null || ctx.getOrder().indexOf(anchor) === -1) {
-            anchor = origin || name;
+            anchor = name;
         }
         selectRange(anchor, name);
+        ctx.onChange();
+    }
+
+    function add(names) {
+        names.forEach(function (name) { state.selection.add(name); });
         ctx.onChange();
     }
 
@@ -73,10 +78,5 @@ export function createSelection(ctx) {
         ctx.onChange();
     }
 
-    function reset() {
-        anchor = null;
-        clear();
-    }
-
-    return { pick: pick, extendTo: extendTo, replace: replace, clear: clear, reset: reset };
+    return { pick: pick, extendTo: extendTo, add: add, replace: replace, clear: clear };
 }

@@ -18,7 +18,7 @@
 //
 // 選択: state.selection を書き換えるのは js/selection.js の操作(pick・replace・clear)だけ。ここでは書き換えない(読むだけ)。
 //
-// 一覧のキー操作: 一覧で受けるキー(Ctrl+C・X・V、F2、Enter、矢印、スペース、Ctrl+スペース)は、KEY_BINDINGS の表だけに書く。keydown を受けるのは onListKeydown の 1 つだけ。
+// 一覧のキー操作: 一覧で受けるキー(Ctrl+C・X・V、F2、Enter、矢印、スペース)は、KEY_BINDINGS の表だけに書く。keydown を受けるのは onListKeydown の 1 つだけ。
 //
 // 外の JS 向けのイベント(#evoFileBrowser から bubbles: true の CustomEvent で出す。detail.scope は入口の名前 picker / manage):
 //   evofb:navigate          一覧を読み終えたとき。detail は { scope, folder }(folder はルートからの相対パス)
@@ -552,7 +552,7 @@ function init(root, entry, behaviors) {
 
     // 一覧を描いたあとのフォーカスの置き先。上から順に試す:
     //   1. 上のフォルダへ戻ったときは、今までいたフォルダの項目(folderName)
-    //   2. 選んでいる項目(開いて最初の一覧では飛ばす。クリックしなくても矢印で選んでいる項目へ移れるので、選択は変えず一覧そのものに置く)
+    //   2. 選んでいる項目(開いて最初の一覧では飛ばす。クリックしなくても矢印で選んでいる項目へ移れるので、一覧そのものに置く)
     //   3. 一覧そのもの。開いて最初の一覧では、キーで操作するまで枠を出さない(is-quiet-focus。利用者がまだ何も操作していないのに、
     //      一覧全体に枠が出ないように。外すのは、下の blur と onListKeydown の先頭)
     function placeFocus(firstList, folderName) {
@@ -834,12 +834,12 @@ function init(root, entry, behaviors) {
         { key: 'ArrowRight', view: 'grid', move: 'next' }
     ];
 
-    // 「移る」矢印の修飾キーと選択の扱い(grid.moveFocus の mode)。
-    // 矢印だけ: 移った先のファイルだけを選ぶ(エクスプローラと同じ)。Ctrl: 選択を変えずにフォーカスだけ移す。Shift: 範囲の起点から移った先までを選ぶ
+    // 「移る」矢印の修飾キーと選択(印)の扱い(grid.moveFocus の mode)。
+    // 矢印だけ: カーソル(フォーカス)を動かすだけで、選択は変えない。Shift: 動かしながら、通った項目(移る前と移った先)を選択に足す。
+    // Ctrl+矢印は受けない
     var MOVE_MODES = [
-        { mods: 'none', mode: 'select' },
-        { mods: 'ctrl', mode: 'focus' },
-        { mods: 'shift', mode: 'range' }
+        { mods: 'none', mode: 'focus' },
+        { mods: 'shift', mode: 'mark' }
     ];
 
     // 矢印 1 つ分の行。
@@ -892,29 +892,26 @@ function init(root, entry, behaviors) {
             when: function (e) { return enterOpensSelection(e) !== null; },
             run: function (e) { behaviors.openFile(enterOpensSelection(e), host); }
         },
-        // スペース(エクスプローラと同じ): ファイルの名前・サムネイルのボタンにフォーカスがあるときだけ、そのファイル 1 件だけを選ぶ(すでにそれだけなら変わらない)。
-        // フォルダのボタン・行の操作のアイコン・一覧そのものでは受けず、ブラウザの既定の動き(押す・入れ物のスクロール)のまま
+        // スペース: ファイルの名前・サムネイルのボタンにカーソルがあるとき、そのファイルの印を付ける・外す(選択に足す・外す)。
+        // 付け外ししたら、次の項目へカーソルを進める(最後の項目ではとどまる)。押し続けでは繰り返さない。
+        // フォルダのボタン・行の操作のアイコン・一覧そのものでは受けず、ブラウザの既定の動き(押す・入れ物のスクロール)のまま。Ctrl+スペースは受けない
         {
             key: ' ', mods: 'none', once: true,
             when: onButtonOf('file'),
-            run: function (e) { grid.pickFile(grid.locate(e.target).name, false); }
-        },
-        // Ctrl+スペース: そのファイルを選択に足す・外す(Ctrl+矢印でフォーカスだけ動かしてから使う)。フォルダのボタンでは、受けて止めるだけ
-        {
-            key: ' ', mods: 'ctrl', once: true,
-            when: onButtonOf('file'),
-            run: function (e) { grid.pickFile(grid.locate(e.target).name, true); }
-        },
-        { key: ' ', mods: 'ctrl', when: onButtonOf('folder') }
+            run: function (e) {
+                grid.pickFile(grid.locate(e.target).name, true);
+                grid.moveFocus(e.target, 'next', 'focus');
+            }
+        }
     ].concat(ARROWS.reduce(function (rows, arrow) { return rows.concat(arrowRows(arrow)); }, []));
 
-    // リスト表示の右矢印の「開く」。フォーカスのある項目(項目の中のどのボタンでも)を開く。フォルダは、そのフォルダを開く。
-    // ファイルは、そのファイル 1 件を選んでから、選択の帯の「開く」と同じ動き(帯に「開く」が無い入口(ピッカー)では何もしない)。
+    // リスト表示の右矢印の「開く」。カーソルのある項目(項目の中のどのボタンでも)を開く。フォルダは、そのフォルダを開く。
+    // ファイルは、選択の帯の「開く」と同じ動き(帯に「開く」が無い入口(ピッカー)では何もしない)。選択(印)は変えない。
     // 一覧そのものにフォーカスがあるとき(開いた直後)は、一覧に入る(選んでいる最初の項目、無ければ先頭の項目へ移る。項目が無ければ何もしない)
     function openAt(e) {
         var at = grid.locate(e.target);
         if (at.item === null) {
-            grid.moveFocus(e.target, 'next', 'select');
+            grid.moveFocus(e.target, 'next', 'focus');
             return;
         }
         if (at.kind === 'folder') {
@@ -923,11 +920,9 @@ function init(root, entry, behaviors) {
         }
         var file = findFile(at.name);
         var openAction = SELECTION_ACTIONS.find(function (action) { return action.id === 'open'; });
-        if (!file || !isActionAvailable(openAction, [file])) {
-            return;
+        if (file && isActionAvailable(openAction, [file])) {
+            openAction.run([file]);
         }
-        grid.pickFile(at.name, false);
-        openAction.run([file]);
     }
 
     function keyMatches(e, binding) {

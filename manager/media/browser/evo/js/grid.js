@@ -13,7 +13,7 @@ import { createMarquee } from './marquee.js';
  * @param {HTMLElement} ctx.dropzoneEl - 矩形選択を受け付ける領域(gridElの親)
  * @param {HTMLElement} ctx.selectionCountEl
  * @param {object} ctx.state
- * @param {{pick: Function, extendTo: Function, replace: Function, reset: Function}} ctx.selection - 選択の操作(js/selection.js)。選択を書き換えるのは、そこだけ
+ * @param {{pick: Function, extendTo: Function, add: Function, replace: Function}} ctx.selection - 選択の操作(js/selection.js)。選択を書き換えるのは、そこだけ
  * @param {object} ctx.config
  * @param {(path: string) => void} ctx.onNavigate - フォルダへ移動(joinPath済みのpathを渡す)
  * @param {Array<{kind: string, label: string, icon: string}>} ctx.itemActions - ファイルの行に並べる操作(入口ごとの内訳は filebrowser.js が決める。ここでは入口を判定しない)
@@ -321,11 +321,10 @@ export function createGrid(ctx) {
         }
     }
 
-    // target から dir の向きの項目へ移る。一覧そのものにフォーカスがあるときは、向きによらず、選んでいる最初の項目(無ければ先頭の項目)へ。
-    // mode は選択の扱い:
-    //   'select' 移った先のファイルだけを選ぶ(フォルダは選択に入らないので、フォルダへ移ると選択を空にして起点も消す)
-    //   'range'  範囲の起点から移った先のファイルまでを選ぶ(起点が無ければ、移る前にフォーカスのあったファイルから)
+    // target から dir の向きの項目へカーソル(フォーカス)を移す。一覧そのものにフォーカスがあるときは、向きによらず、選んでいる最初の項目(無ければ先頭の項目)へ。
+    // mode は選択(印)の扱い:
     //   'focus'  選択を変えない
+    //   'mark'   通った項目(移る前の項目と移った先)を選択に足す。フォルダは選択に入らない
     function moveFocus(target, dir, mode) {
         var from = locate(target);
         var items = listItems();
@@ -337,20 +336,19 @@ export function createGrid(ctx) {
         var dest = from.item
             ? items[nextIndex(items, items.indexOf(from.item), dir)]
             : gridEl.querySelector('.evo-fb-item.is-checked') || items[0];
-        var name = dest.getAttribute('data-name');
-        var isFile = dest.getAttribute('data-kind') === 'file';
-        if (mode === 'select' && isFile) {
-            ctx.selection.pick(name, {});
-        } else if (mode === 'select') {
-            ctx.selection.reset();
-        } else if (mode === 'range' && isFile) {
-            ctx.selection.extendTo(name, from.kind === 'file' ? from.name : undefined);
+        if (mode === 'mark') {
+            var passed = [from.item, dest].filter(function (item) {
+                return item && item.getAttribute('data-kind') === 'file';
+            }).map(function (item) { return item.getAttribute('data-name'); });
+            if (passed.length > 0) {
+                ctx.selection.add(passed);
+            }
         }
         focusItem(dest);
         revealItem(dest);
     }
 
-    // キーでファイルを選ぶ(クリックと同じ)。toggle が真なら選択に足す・外す(Ctrl+クリックと同じ)
+    // キーでファイルを選ぶ。toggle が真なら選択に足す・外す(Ctrl+クリックと同じ)、偽ならそのファイルだけにする(クリックと同じ)
     function pickFile(name, toggle) {
         cancelPendingRename();
         ctx.selection.pick(name, { toggle: toggle });
