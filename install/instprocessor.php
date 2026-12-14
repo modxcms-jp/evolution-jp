@@ -283,7 +283,6 @@ $ph['database_connection_charset'] = sessionv('database_charset');
 $ph['dbase'] = trim(sessionv('dbase', ''), '`');
 $ph['table_prefix'] = sessionv('table_prefix');
 $ph['lastInstallTime'] = time();
-$ph['https_port'] = '443';
 
 $configString = buildConfigFile($configString, $ph);
 $config_path = MODX_BASE_PATH . 'manager/includes/config.inc.php';
