@@ -496,6 +496,11 @@
     outline-offset: -2px;
 }
 
+/* 行の枠を出すとき(上と同じ条件)は、中のボタン自身のブラウザの既定の枠を消して、枠が二重にならないようにする */
+.evo-fb-item > button:focus-visible {
+    outline: none;
+}
+
 .evo-fb-item-main,
 .evo-fb-item-thumb-btn,
 .evo-fb-item-name-btn {
