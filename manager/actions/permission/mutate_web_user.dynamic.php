@@ -149,9 +149,9 @@ $_country_lang = userFormCountries();
     <div id="actions">
         <ul class="actionButtons">
             <?php if (evo()->hasPermission('save_web_user')): ?>
-                <li id="Button1"><a href="#" onclick="documentDirty=false; document.userform.save.click();"><?= lang('update') ?></a><span
+                <li class="primary"><a href="#" onclick="documentDirty=false; document.userform.save.click();"><?= lang('update') ?></a><span
                         class="and"> + </span>
-                    <select id="stay" name="after_save">
+                    <select id="after_save" name="after_save">
                         <?= EvoFormFlow::afterSaveOptions(EvoFormFlow::requestedAfterSave(), evo()->hasPermission('new_web_user')) ?>
                     </select>
                 </li>
@@ -169,7 +169,7 @@ $_country_lang = userFormCountries();
         <div class="tab-pane" id="webUserPane">
             <div class="tab-page" id="tabGeneral">
                 <h2 class="tab"><?= lang("login_settings") ?></h2>
-                <table class="settings">
+                <table class="user-edit-table">
                     <?php
                     $oldUsername = webuser('oldusername');
                     // 名前を変えた入力のまま差し戻したときと新規は、初めから名前の入力欄を出す
@@ -194,7 +194,7 @@ $_country_lang = userFormCountries();
                 // ログインの状態（設定ではないので、設定の定義には入れない。編集のときだけ出る）
                 if ($action === 88) {
                     ?>
-                    <table class="settings">
+                    <table class="user-edit-table">
                         <?= userFormLoginStateRows($userdata) ?>
                     </table>
                     <?php
@@ -204,7 +204,7 @@ $_country_lang = userFormCountries();
             <!-- Profile -->
             <div class="tab-page" id="tabProfile">
                 <h2 class="tab"><?= lang("profile") ?></h2>
-                <table class="settings">
+                <table class="user-edit-table">
                     <?= userFormProfileRows($userdata, $_country_lang) ?>
                 </table>
             </div>

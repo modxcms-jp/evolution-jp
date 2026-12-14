@@ -152,7 +152,7 @@ function role($key, $default = null)
     <div id="actions">
         <ul class="actionButtons">
             <?php if (evo()->hasPermission('save_role')): ?>
-                <li id="Button1"><a href="#" onclick="documentDirty=false; document.userform.save.click();"><?= lang('update') ?></a></li>
+                <li class="primary"><a href="#" onclick="documentDirty=false; document.userform.save.click();"><?= lang('update') ?></a></li>
             <?php endif; ?>
             <?php
             if ($action === 35) {

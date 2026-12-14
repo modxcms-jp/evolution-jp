@@ -99,7 +99,7 @@ function aButtonSave()
     return html_tag(
         'li',
         [
-            'id' => 'Button1',
+            'class' => 'primary',
         ],
         html_tag(
             'a',
@@ -117,7 +117,7 @@ function aButtonSave()
             . html_tag(
                 'select',
                 [
-                    'id' => 'stay',
+                    'id' => 'after_save',
                     'name' => 'after_save'
                 ],
                 EvoFormFlow::afterSaveOptions(EvoFormFlow::requestedAfterSave(), true)

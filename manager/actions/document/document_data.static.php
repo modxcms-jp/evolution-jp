@@ -127,34 +127,34 @@ if (isset($content['parent']) && $content['parent'] != 0) {
 <div id="actions">
     <ul class="actionButtons">
         <?php if (manager()->can('document.edit')) : ?>
-            <li id="Button1">
+            <li class="primary">
                 <a href="#" data-doc-action="edit" data-doc-id="<?= (int) $id ?>">
                     <?= lang('edit') ?>
                 </a>
             </li>
         <?php endif; ?>
         <?php if (manager()->can('document.move')) : ?>
-            <li id="Button2">
+            <li>
                 <a href="#" data-doc-action="move" data-doc-id="<?= (int) $id ?>">
                     <?= lang('move') ?>
                 </a>
             </li>
         <?php endif; ?>
         <?php if (manager()->can('document.duplicate')) : ?>
-            <li id="Button4">
+            <li>
                 <a href="#" data-doc-action="duplicate" data-doc-id="<?= (int) $id ?>">
                     <?= lang('duplicate') ?>
                 </a>
             </li>
         <?php endif; ?>
         <?php if (manager()->can('document.delete')) : ?>
-            <li id="Button3">
+            <li>
                 <a href="#" data-doc-action="delete" data-doc-id="<?= (int) $id ?>" data-has-children="<?= evo()->doc->hasLiveChildren($id) ? '1' : '0' ?>">
                     <?= lang('delete') ?>
                 </a>
             </li>
         <?php endif; ?>
-        <li id="Button6">
+        <li>
             <a
                 href="#"
                 onclick="<?=
@@ -166,7 +166,7 @@ if (isset($content['parent']) && $content['parent'] != 0) {
                 <?= lang('view_resource') ?>
             </a>
         </li>
-        <li id="Button5"><a
+        <li><a
                 href="#"
                 onclick="EvoShell.go(<?= hsc(js_literal($cancelUrl)) ?>, {discard: true});"
             ><?= lang('cancel') ?></a>

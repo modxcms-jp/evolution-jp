@@ -41,7 +41,7 @@ function mm_moveFieldsToTab($fields, $newtab, $roles = '', $templates = '')
     if (isset($splitter) && $splitter === 'none') {
         $ruleHtml = '';
     } else {
-        $ruleHtml = '<tr style="height: 10px"><td colspan="2"><div class="split"></div></td></tr>';
+        $ruleHtml = '<tr style="height: 10px"><td colspan="2"><div class="form-divider"></div></td></tr>';
     }
 
     $output .= includeJs(MODX_BASE_URL . 'assets/plugins/managermanager/widgets/mm_movefieldstotab/mm_movefieldstotab.js');

@@ -119,3 +119,13 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | 言語のコードの形か確かめる | `evo()->isLanguageCode($code)` | `ja`・`en`・`pt-BR` の形だけ。旧い名前（`japanese-utf8`）は合わない |
 | 拡張の言語ファイル（`{$dir}{$code}.php`）を探す | `evo()->languageFile($dir, $code)` | コードの形に合い、ファイルがあればそのパス、ほかは空文字。パスを組み立てる前の確認も兼ねる |
 | 管理画面の言語の一覧（設定の選択肢） | `EvoSettingsForm::languages()` | `[コード => 各ファイルの language_name]` |
+
+## ログイン履歴を扱う
+
+使い方の正本は `EvoLoginLog` の docblock と `assets/docs/login-history.md`。
+
+| やりたいこと | 使うもの | 違い・注意 |
+| --- | --- | --- |
+| 管理画面へのログインの試みを 1 行記録する | `EvoLoginLog::record($reason, $internalKey, $username)` | 理由は `EvoLoginLog::REASONS` の鍵。表がなくても止まらない。ログインの処理では `recordLoginAttempt()` が記録と古い行の削除をまとめる |
+| 画面と CLI の絞り込みの条件を組む | `EvoLoginLog::where($filters)`（`count()`・`rows()` が使う） | 条件を画面と CLI に書き写さない |
+| ユーザーのよく使う場所（IP アドレスごとの初回・最終・回数） | `EvoLoginLog::places($internalKey)` | ログインに成功した行だけから作る |

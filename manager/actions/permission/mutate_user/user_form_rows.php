@@ -29,7 +29,7 @@ function userFormProfileRows(array $data, array $countries): string
         $html .= EvoFieldRow::render([
             'label' => lang($labelKey),
             'body' => sprintf(
-                '<input type="text" name="%s" value="%s" class="inputBox" autocomplete="%s"%s />',
+                '<input type="text" name="%s" value="%s" class="field-fixed-width" autocomplete="%s"%s />',
                 $name,
                 hsc($data[$name] ?? ''),
                 $autocomplete,
@@ -51,7 +51,7 @@ function userFormProfileRows(array $data, array $countries): string
     }
     $html .= EvoFieldRow::render([
         'label' => lang('user_country'),
-        'body' => '<select size="1" name="country" class="inputBox" autocomplete="country-name">' . $options . '</select>',
+        'body' => '<select size="1" name="country" class="field-fixed-width" autocomplete="country-name">' . $options . '</select>',
     ]);
 
     // 生年月日と、日付を消すボタン
@@ -81,12 +81,12 @@ function userFormProfileRows(array $data, array $countries): string
     }
     $html .= EvoFieldRow::render([
         'label' => lang('user_gender'),
-        'body' => '<select name="gender" class="inputBox">' . $options . '</select>',
+        'body' => '<select name="gender" class="field-fixed-width">' . $options . '</select>',
     ]);
 
     $html .= EvoFieldRow::render([
         'label' => lang('comment'),
-        'body' => '<textarea name="comment" class="inputBox" rows="5">' . hsc($data['comment'] ?? '') . '</textarea>',
+        'body' => '<textarea name="comment" class="field-fixed-width" rows="5">' . hsc($data['comment'] ?? '') . '</textarea>',
     ]);
 
     // 写真。選んだ写真は SetUrl() がプレビュー（img[name=iphoto]）に出す。
@@ -189,7 +189,7 @@ function userFormPasswordRow(string $state, array $o = []): string
                 <div class="password-setting-field">
                     <?php // 目のアイコンはログイン画面と同じもの・同じ状態の表し方（aria-pressed。押すと表示） ?>
                     <div class="password-setting-input">
-                        <input type="password" name="userpassword" id="userpassword" class="inputBox" value=""
+                        <input type="password" name="userpassword" id="userpassword" class="field-fixed-width" value=""
                             placeholder="<?= hsc(lang($state === 'new' ? 'password_placeholder_new' : 'password_placeholder_change')) ?>"
                             autocomplete="new-password" spellcheck="false" autocapitalize="off" autocorrect="off"
                             aria-describedby="passwordSettingRule passwordSettingNote passwordSettingStatus"
@@ -273,7 +273,7 @@ function userFormEmailRow(array $data): string
     return EvoFieldRow::render([
         'label' => lang('user_email'),
         'body' => sprintf(
-            '<input type="text" name="email" value="%s" class="inputBox" autocomplete="email" />'
+            '<input type="text" name="email" value="%s" class="field-fixed-width" autocomplete="email" />'
             . '<input type="hidden" name="oldemail" value="%s" />',
             hsc($data['email'] ?? ''),
             hsc($data['oldemail'] ?? ($data['email'] ?? ''))
@@ -308,7 +308,7 @@ function userFormNameRows(array $o): string
     $html .= EvoFieldRow::render([
         'label' => lang('username'),
         'body' => sprintf(
-            '<input type="text" name="newusername" value="%s" class="inputBox" maxlength="100" autocomplete="username" />',
+            '<input type="text" name="newusername" value="%s" class="field-fixed-width" maxlength="100" autocomplete="username" />',
             hsc($o['username'])
         ),
         'attr' => ['id' => 'editname'] + (!empty($o['editing']) ? [] : ['style' => 'display:none']),

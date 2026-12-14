@@ -89,7 +89,7 @@ function ab_save()
         ?: EvoFormFlow::documentAfterSaveDefault();
 
     $ph['select'] = sprintf(
-        '<span class="and"> + </span><select id="stay" name="after_save">%s</select>',
+        '<span class="and"> + </span><select id="after_save" name="after_save">%s</select>',
         EvoFormFlow::afterSaveOptions($selected, $withNew, $extra)
     );
 

@@ -104,12 +104,12 @@ $_country_lang = userFormCountries();
     <h1><?= lang('profile') ?></h1>
     <div id="actions">
         <ul class="actionButtons">
-            <li id="Button1">
+            <li class="primary">
                 <a href="#" onclick="documentDirty=false; document.userform.save.click();">
                     <?= lang('update') ?>
                 </a>
             </li>
-            <li id="Button5"><a href="#" onclick="EvoShell.go('index.php?a=2');"><?= lang('cancel') ?></a></li>
+            <li><a href="#" onclick="EvoShell.go('index.php?a=2');"><?= lang('cancel') ?></a></li>
         </ul>
     </div>
     <!-- Tab Start -->
@@ -118,7 +118,7 @@ $_country_lang = userFormCountries();
             <!-- Profile -->
             <div class="tab-page" id="tabProfile">
                 <h2 class="tab"><?= lang("profile") ?></h2>
-                <table class="settings">
+                <table class="user-edit-table">
                     <?php
                     // パスワードを変えるには save_password 権限も要る（保存側の canSaveUser() と同じ）
                     echo userFormPasswordRow(

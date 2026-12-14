@@ -152,7 +152,7 @@ class DocManagerFrontend
         }
         // 区切り線は行と行の間にだけ入れる
         return "<table class='mutate-tv-table'>"
-            . implode('<tr><td colspan="2"><div class="split"></div></td></tr>', $rows)
+            . implode('<tr><td colspan="2"><div class="form-divider"></div></td></tr>', $rows)
             . '</table>';
     }
 

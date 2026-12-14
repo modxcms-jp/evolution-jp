@@ -44,12 +44,12 @@ template('id');
         <div id="actions">
             <ul class="actionButtons">
                 <?php if (!manager()->isElementFormReadOnly('template')) : ?>
-                    <li id="Button1">
+                    <li class="primary">
                         <a href="#"
                             onclick="documentDirty=false;var f=document.getElementById('mutate');f.noValidate=true;f.requestSubmit();"><?= lang('update') ?>
                         </a>
                         <span class="and"> + </span>
-                        <select id="stay" name="after_save">
+                        <select id="after_save" name="after_save">
                             <?= EvoFormFlow::afterSaveOptions(EvoFormFlow::requestedAfterSave(), true) ?>
                         </select>
                     </li>
@@ -85,7 +85,7 @@ template('id');
                         <b><?= lang('template_name') ?></b>
                         <input name="templatename" type="text" maxlength="100"
                             value="<?= hsc(template('templatename')) ?>"
-                            class="inputBox"
+                            class="field-fixed-width"
                             style="width:200px;">
                         <?php
                         $rs = db()->select(
@@ -164,7 +164,7 @@ template('id');
                             type="text"
                             maxlength="45"
                             value="<?= hsc(template('newcategory', '')) ?>"
-                            class="inputBox" style="width:300px;">
+                            class="field-fixed-width" style="width:300px;">
                         <?php
                         echo EvoFieldRow::render([
                             'field' => 'newcategory',

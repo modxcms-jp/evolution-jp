@@ -38,7 +38,7 @@ echo EvoFieldRow::render([
 
 ## 見出しの列の幅と色
 
-- 見出しの列の幅は、変数 `--form-label-width` で決める。編集画面は 150px（`theme-base.css` の `:root`）、見出しの長い設定の表は 200px（`.settings` で上書き）の 2 つだけ。テーマでは決めない。`.field-label` と、プラグインが設定の表に足す手書きの行の見出し（`.settings tr:not(.field-row) > th`）が `width` に使い、長い見出しは折り返す。画面ごとに見出しの幅や `white-space: nowrap` を足さない。
+- 見出しの列の幅は、変数 `--form-label-width` で決める。編集画面は 150px（`theme-base.css` の `:root`）、見出しの長い設定の表は 200px（`.settings-table`・`.user-edit-table`・`.export-table` で上書き）の 2 つだけ。テーマでは決めない。`.field-label` と、プラグインが設定の表に足す手書きの行の見出し（`.settings-table tr:not(.field-row) > th` など）が `width` に使い、長い見出しは折り返す。画面ごとに見出しの幅や `white-space: nowrap` を足さない。
 - 見出しの文字の色は、変数 `--mutate-field-title-color`（既定は `--color-warning`）の 1 つ。`.field-label`・`.field-title` に `forms.css` が当てる。
 
 ## 見出しと値の間
@@ -48,8 +48,8 @@ echo EvoFieldRow::render([
 ## 見出しの縦の揃えと見出しの無い行
 
 - 見出しの 1 行目の文字は、値の 1 行目の文字に共通の CSS（`theme-base.css`）でそろえる。値が文字・チェックボックス・ラジオの行は基準線でそろえる。文字を入れる欄（入力欄・セレクト・textarea）のある行は上揃えにし、見出しの上の余白を欄の中の文字の高さに合わせる（textarea の基準線は下端なので、基準線ではそろわない）。複数行の欄でも見出しは上に来る。画面ごとに `padding-top`・`valign` を直書きしない。「文字を入れる欄」は `forms.css` の欄の高さの規則と同じ一覧にする。
-- 設定の表（`class="settings"`）は、全幅・見出しは本文と同じ大きさ（列の幅は `--form-label-width` を 200px に上書きする）・行の間に点線で、`theme-base.css` の `.settings` が決める。セルの余白は 1px に変数 `--field-row-gap`（設定の表は 4px）を足した値。ただし見出しの右は `.field-label` の `--space-3`、文字を入れる欄のある行の見出しの上は揃えの規則が決め、そこにも同じ変数が足されるので、上の揃えは崩れない。設定の表の説明（`EvoSettingsForm` の `desc`）は `help` に入る。
-- 要素の「プロパティ」タブ（`EvoElementPropertiesForm::tab()`）も、グローバル設定と同じ組み方（小見出し `h3.settings-section` ごとに `table.settings`）で、行は `EvoFieldRow`。文字の入力欄は、画面ごとの幅も `class="inputBox"` も付けない。要素の編集画面は `form#mutate` だが、`form#mutate` の欄の既定の幅（300px。`common/forms.css` の層 `evo-components`）は層の外の規則に負けるので、設定の表の規則（`.settings td input[type=text]`、250px）で決まり、グローバル設定と同じ幅になる。テーマは `form#mutate` の欄の幅を決めない。textarea も画面ごとの幅は直書きせず、`form#mutate` の欄の既定（300px。置き場所は `theme-variables.md` の「フォーム部品」）に従う。セレクトは中身の幅のまま。画面ごとの幅は足さない。
+- 設定の表（グローバル設定・要素のプロパティ・プラグインの設定は `class="settings-table"`、ユーザー編集は `class="user-edit-table"`、書き出しは `class="export-table"`）は、全幅・見出しは本文と同じ大きさ（列の幅は `--form-label-width` を 200px に上書きする）・行の間に点線で、`theme-base.css` の同じ規則が決める。セルの余白は 1px に変数 `--field-row-gap`（設定の表は 4px）を足した値。ただし見出しの右は `.field-label` の `--space-3`、文字を入れる欄のある行の見出しの上は揃えの規則が決め、そこにも同じ変数が足されるので、上の揃えは崩れない。設定の表の説明（`EvoSettingsForm` の `desc`）は `help` に入る。
+- 要素の「プロパティ」タブ（`EvoElementPropertiesForm::tab()`）も、グローバル設定と同じ組み方（小見出し `h3.settings-section` ごとに `table.settings-table`）で、行は `EvoFieldRow`。文字の入力欄は、画面ごとの幅も `class="field-fixed-width"` も付けない。要素の編集画面は `form#mutate` だが、`form#mutate` の欄の既定の幅（300px。`common/forms.css` の層 `evo-components`）は層の外の規則に負けるので、設定の表の規則（`.settings-table td input[type=text]`、250px）で決まり、グローバル設定と同じ幅になる。テーマは `form#mutate` の欄の幅を決めない。textarea も画面ごとの幅は直書きせず、`form#mutate` の欄の既定（300px。置き場所は `theme-variables.md` の「フォーム部品」）に従う。セレクトは中身の幅のまま。画面ごとの幅は足さない。
 - 見出しの無い行（スニペットのパラメーターの表の行など）は、`label` を空にして渡し、値を入力欄の列にそろえる。部品に「見出しの無い行」の形は足さない。
 - 見出しにコロンは付けない。
 
@@ -57,7 +57,7 @@ echo EvoFieldRow::render([
 
 画面の HTML の `style="..."` は、次のように扱う。画面専用の class を作って移し替えるだけにしない。
 
-- 共通の規則と同じ値（`.settings` の幅など）は消す。
+- 共通の規則と同じ値（`.settings-table` の幅など）は消す。
 - 送信用の隠し input の `display:none` は `class="hidden"` にする。
 - JS が表示を切り替える行の `display:none`、テンプレートの値で決まる値（z-index など）は残す。
 - 余白は行の部品の共通の CSS で決める。余白の段は `theme-spacing.md` の変数から選ぶ。

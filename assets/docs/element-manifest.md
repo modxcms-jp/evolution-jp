@@ -211,7 +211,7 @@
 
 識別子・バージョン・manifest.json の場所は、要素そのものの情報なので、「プロパティ」タブではなく「設定」タブの説明の下に、読むだけの行で出す（`EvoElementPropertiesForm::render()`。manifest.json と結びついているか、バージョンがあるときだけ。manifest.json が読めたときは、場所の文字を押すと中身をダイアログ（`EvoDialog`、等幅の `<pre>`）で見せる。中身は画面を出すときに `EvoElementManifest::source()`（`fromFile()` が確かめて読んだ文字列。`manifest_path` を解いたファイルだけ）を `<template data-manifest-source>` に `hsc()` して埋め込み、`element-manifest-view.js`（`EvoElementManifestView.init(form)`）が `textContent` で `<pre>` に入れる。この JS は、要素の 6 画面（テンプレート・チャンク・スニペット・プラグイン・モジュール・テンプレート変数）すべてが読む（`render()` を呼ぶ画面）。読めないとき（`manifest_error`）はリンクにしない。画面の文言は「バージョン」＝言語ファイルの `element_manifest_version`）。
 
-「プロパティ」タブは、新規作成の画面を含めて、いつも出す（`prop_form` の印も）。中身は、`manifest_error` のときだけ、先頭の知らせ（表の外の段落。下の表の「画面」）と、設定値を名前と値で出す読むだけの行。それ以外は、プロパティの行（定義のある行）と「追加のパラメーター」を置く。表の組み方はグローバル設定（`EvoSettingsForm::renderTab()`）と同じで、表は `table.settings`、まとまりの見出しは `h3.settings-section`。定義の `group` が前の行と変わったところで見出しと表を分け、`group` の無い行は見出しなし。「追加のパラメーター」も、見出し（`h3.settings-section`）の下に説明の文（`.form-text`）を置き、そのあとに表を置く。スニペットとプラグインは、表の先頭に「パラメーターの関連付け」の行（`import_params`）を置く。
+「プロパティ」タブは、新規作成の画面を含めて、いつも出す（`prop_form` の印も）。中身は、`manifest_error` のときだけ、先頭の知らせ（表の外の段落。下の表の「画面」）と、設定値を名前と値で出す読むだけの行。それ以外は、プロパティの行（定義のある行）と「追加のパラメーター」を置く。表の組み方はグローバル設定（`EvoSettingsForm::renderTab()`）と同じで、表は `table.settings-table`、まとまりの見出しは `h3.settings-section`。定義の `group` が前の行と変わったところで見出しと表を分け、`group` の無い行は見出しなし。「追加のパラメーター」も、見出し（`h3.settings-section`）の下に説明の文（`.form-text`）を置き、そのあとに表を置く。スニペットとプラグインは、表の先頭に「パラメーターの関連付け」の行（`import_params`）を置く。
 
 1 行に、ラベル・説明（`hsc()` を通す）・型に合った入力欄を置く。`required` は `*` の印だけ。入力欄はいつも触れる（「既定値を使う」のチェックは無い）。ラベルとマニフェストの名前が違う行は、ラベルの横に名前を、灰色の等幅の字で添える（`日付の書式 dateFormat`。`.evo-prop-name`）。既定値が無く空の入力欄には、「未設定」と薄く出して、何も渡さないことを示す（言語ファイルの `element_prop_unset`）。
 
