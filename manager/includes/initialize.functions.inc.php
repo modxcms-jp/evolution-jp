@@ -326,14 +326,8 @@ class init
 
     public static function is_ssl()
     {
-        global $https_port;
-
         $https = serverv('HTTPS');
         if ($https !== null && strtolower($https) === 'on') {
-            return true;
-        }
-
-        if (serverv('SERVER_PORT') == $https_port) {
             return true;
         }
 

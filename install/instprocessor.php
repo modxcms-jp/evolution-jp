@@ -283,7 +283,6 @@ $ph['database_connection_charset'] = sessionv('database_charset');
 $ph['dbase'] = trim(sessionv('dbase', ''), '`');
 $ph['table_prefix'] = sessionv('table_prefix');
 $ph['lastInstallTime'] = time();
-$ph['https_port'] = '443';
 
 // アップデートでは、設定ファイルに書かれていた値を残す（.env・extra.config.php の値を固めない）
 if (sessionv('is_upgradeable')) {

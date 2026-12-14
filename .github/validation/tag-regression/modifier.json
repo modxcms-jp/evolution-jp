@@ -53,7 +53,8 @@
     "tagreg_n_seq": "$log = (string) $modx->getPlaceholder('tagreg_n_log');\n$modx->setPlaceholder('tagreg_n_log', $log . $n);\nreturn $n;",
     "tagreg_n_bts": "return '`S`';",
     "tagreg_n_time": "return '12:30';",
-    "tagreg_n_jsmods": "return 'a`:ucase:tpl=`b';"
+    "tagreg_n_jsmods": "return 'a`:ucase:tpl=`b';",
+    "tagreg_n_nestdoc": "$modx->parseDocumentSource('[*longtitle:ucase*]');\nreturn $value;"
   },
   "tvs": {
     "tagreg_n_a": "10",
@@ -1158,6 +1159,202 @@
       "expect": {
         "status": 200,
         "body": "<PH>"
+      }
+    },
+    {
+      "name": "cond-then-then-is",
+      "title": "条件の修飾子を :then のあとにもう一度並べる（新しい条件として読む）（#2234）",
+      "source": "#2234",
+      "doc": {
+        "content": "[*pagetitle:is=`X`:then=`1`:is=`1`:then=`2`:else=`3`*]",
+        "pagetitle": "X",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "2"
+      }
+    },
+    {
+      "name": "cond-then-else-is",
+      "title": "1 つ目の :then・:else のあとの :is は新しい条件（#2234）",
+      "source": "#2234",
+      "doc": {
+        "content": "[*pagetitle:is=`Y`:then=`1`:else=`2`:is=`2`:then=`ok`:else=`ng`*]",
+        "pagetitle": "X",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "ok"
+      }
+    },
+    {
+      "name": "cond-adjacent-and",
+      "title": "間に :or・:and が無い条件は and（両方真）（#2234）",
+      "source": "#2234",
+      "doc": {
+        "content": "[*pagetitle:is=`X`:is=`X`:then=`T`:else=`F`*]",
+        "pagetitle": "X",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "T"
+      }
+    },
+    {
+      "name": "cond-adjacent-and-false",
+      "title": "間に :or・:and が無い条件は and（片方偽）（#2234）",
+      "source": "#2234",
+      "doc": {
+        "content": "[*pagetitle:is=`X`:is=`Y`:then=`T`:else=`F`*]",
+        "pagetitle": "X",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "F"
+      }
+    },
+    {
+      "name": "cond-trailing-or-true",
+      "title": "末尾の :or は無視する（真）（#2234）",
+      "source": "#2234",
+      "doc": {
+        "content": "[*pagetitle:is=`X`:or:then=`T`:else=`F`*]",
+        "pagetitle": "X",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "T"
+      }
+    },
+    {
+      "name": "cond-trailing-or-false",
+      "title": "末尾の :or は無視する（偽）（#2234）",
+      "source": "#2234",
+      "doc": {
+        "content": "[*pagetitle:is=`Y`:or:then=`T`:else=`F`*]",
+        "pagetitle": "X",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "F"
+      }
+    },
+    {
+      "name": "cond-trailing-and",
+      "title": "末尾の :and は無視する（#2234）",
+      "source": "#2234",
+      "doc": {
+        "content": "[*pagetitle:is=`X`:and:then=`T`:else=`F`*]",
+        "pagetitle": "X",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "T"
+      }
+    },
+    {
+      "name": "cond-precedence",
+      "title": "and は or より先に結びつく（Y または（X かつ Y）は偽）（#2234）",
+      "source": "#2234",
+      "doc": {
+        "content": "[*pagetitle:is=`Y`:or:is=`X`:and:is=`Y`:then=`T`:else=`F`*]",
+        "pagetitle": "X",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "F"
+      }
+    },
+    {
+      "name": "cond-precedence-false",
+      "title": "and は or より先に結びつく（左から順にたたむと偽になる形）（#2234）",
+      "source": "#2234",
+      "doc": {
+        "content": "[*pagetitle:is=`X`:or:is=`Y`:and:is=`Y`:then=`T`:else=`F`*]",
+        "pagetitle": "X",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "T"
+      }
+    },
+    {
+      "name": "cond-leading-or",
+      "title": "先頭の :or は無視する（#2234）",
+      "source": "#2234",
+      "doc": {
+        "content": "[*pagetitle:or:is=`X`:then=`T`:else=`F`*]",
+        "pagetitle": "X",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "T"
+      }
+    },
+    {
+      "name": "cond-only-or",
+      "title": "演算子だけの条件は、条件が無いものとして真（#2234）",
+      "source": "#2234",
+      "doc": {
+        "content": "[*pagetitle:or:then=`T`:else=`F`*]",
+        "pagetitle": "X",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "T"
+      }
+    },
+    {
+      "name": "cond-only-and-show",
+      "title": "演算子だけの条件は、条件が無いものとして真（:show）（#2234）",
+      "source": "#2234",
+      "doc": {
+        "content": "[*pagetitle:and:show*]",
+        "pagetitle": "X",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "X"
+      }
+    },
+    {
+      "name": "cond-show-then-is",
+      "title": "1 つ目の :show のあとの :is は新しい条件（#2234）",
+      "source": "#2234",
+      "doc": {
+        "content": "[*pagetitle:is=`X`:show:is=`X`:then=`T`:else=`F`*]",
+        "pagetitle": "X",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "T"
+      }
+    },
+    {
+      "name": "cond-nest-used-restored",
+      "title": "入れ子の呼び出しのあとも、:else が条件を使った状態を戻す（次の :is は新しい条件）（#2234）",
+      "source": "#2234",
+      "doc": {
+        "content": "[*pagetitle:is=`Q`:else=`E`:tagreg_n_nestdoc:is=`E`:then=`T`:else=`F`*]",
+        "pagetitle": "X",
+        "longtitle": "Inner"
+      },
+      "expect": {
+        "status": 200,
+        "body": "T"
       }
     }
   ]

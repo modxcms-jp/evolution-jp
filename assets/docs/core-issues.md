@@ -164,12 +164,3 @@
 - **改善案**: ログインを成立させる処理（確かめとセッションの組み立て）を 1 か所のクラスに寄せ、2 つの入口はそれを呼ぶ。トークンの入口でも、ブロックと IP・曜日の制限を同じ判定で確かめる。トークンの仕組みそのものは、#1893（ログイン状態を維持するトークン）で作りを決めるので、それに合わせる
 - **関連 Issue**: #2236。#1893・#1750
 
-## config.inc.php の `$https_port` が `init::is_ssl()` に届かない
-
-- **発見日**: 2026-12-14
-- **発見元**: config.inc.php の責務分離の ExecPlan（`.agent/plans/2026-12-14-config-inc-responsibility.md`、#2130）の調査
-- **ファイル**: `manager/includes/initialize.functions.inc.php`（`init::is_ssl()`）、`install/tpl/config.inc.tpl`（`$https_port`）
-- **課題**: `init::is_ssl()` は `global $https_port` でポートを読むが、`config.inc.php` は `ex_dbapi.php`（`DocumentParser::loadExtension()` の中）とインストーラーの関数の中でしか読まれず、変数はグローバルにならない。`is_ssl()` は `initialize.inc.php` の `init::fix_ssl()` など、設定ファイルより前にも呼ばれる。そのため `$https_port` は常に `null` で、設定ファイルの値（既定 `443`）は効いていない。`SERVER_PORT` が無いときは `null == null` で、https と判定される
-- **補足**: `DBAPI::__construct()` も `globalv('database_server')` など設定の変数をグローバルから読む（本体の経路では設定の変数がもともとグローバルにならないので、引数を渡さない呼び方では空になる）
-- **改善案**: https の判定に使うなら、`EvoConfigFile::load()` から読む形にし、判定の時点を設定ファイルを読んだあとに合わせる。使わないなら、テンプレートから外し、`is_ssl()` のポートの比較を消す。どちらも https の判定の結果が変わりうるので、#2130 とは別に扱う
-- **関連 Issue**: #2248

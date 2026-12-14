@@ -9,6 +9,5 @@ $database_password           = env('DB_PASSWORD', [+database_password+]);
 $database_connection_charset = env('DB_CHARSET', [+database_connection_charset+]);
 $dbase                       = env('DB_DATABASE', [+dbase+]);
 $table_prefix                = env('TABLE_PREFIX', [+table_prefix+]);
-$https_port                  = [+https_port+];
 
 $lastInstallTime             = [+lastInstallTime+];
