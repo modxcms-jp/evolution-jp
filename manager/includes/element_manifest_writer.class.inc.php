@@ -87,8 +87,9 @@ final class EvoElementManifestWriter
      * 生成する manifest.json の中身（manifest.json と同じ形の配列）を作る。DB には触れない。
      *
      * $definitions は、今の要素の定義（EvoElementProperties::inspect() の definitions）。
-     * 既定値（default）は書かない。manifest.json は assets/ の下に置かれ、Web から読めるので、サイトの値
-     * （もとは設定値だった既定値を含む）を入れない。サイトの値は valuesToKeep() が DB の values に残す。
+     * 既定値（default）は、空（''・[]）のものだけ書く。manifest.json は assets/ の下に置かれ、Web から読めるので、
+     * サイトの値（もとは設定値だった既定値を含む）を入れない。サイトの値は prepare() が DB の values に残す。
+     * 空の default は、秘密にならず、保存のときに「空の欄は未設定」で消える値を守るために書く（prepare() が決める）。
      * $related は、DB の関連テーブルから読んだ category（名前）・events（イベント名）・templates（テンプレートの名前）。
      * 名前の形に合わない定義があれば、黙って捨てずに EvoElementManifestWriteException（bad_property_names）にする
      *
@@ -178,7 +179,7 @@ final class EvoElementManifestWriter
     }
 
     /**
-     * プロパティの定義を manifest.json の形にする（default は書かない）
+     * プロパティの定義を manifest.json の形にする（default は空のものだけ書く）
      *
      * @param array<string, array> $definitions
      * @return array<string, array>
@@ -207,7 +208,10 @@ final class EvoElementManifestWriter
             if ($normal['options']) {
                 $out['options'] = $normal['options'];
             }
-            if (isset($normal['placeholder'])) {
+            if (array_key_exists('default', $normal) && ($normal['default'] === '' || $normal['default'] === [])) {
+                $out['default'] = $normal['default'];
+            }
+            if (isset($normal['placeholder']) && !array_key_exists('default', $out)) {
                 $out['placeholder'] = $normal['placeholder'];
             }
             if (isset($normal['group'])) {
@@ -222,15 +226,20 @@ final class EvoElementManifestWriter
     }
 
     /**
-     * default を書かない manifest.json のときに、DB の values に残す、サイトの今の値。
+     * 生成する manifest.json の定義と、DB の values に残す、サイトの今の値を決める。
+     *
      * 今の定義の既定値と設定値をすべて値にする（設定値が優先。定義の無い設定値も残す）。
+     * 例外は、値が空（string・textarea・list の ''、list-multi の []）の欄で、その空を default として定義に書き、values から外す
+     * （空は秘密にならない。values に残すと、生成のあと何も触らずに保存したとき「既定値の無い欄の空は未設定」で消え、
+     * 実行時に渡らなくなる）。空を default にできない欄（integer の ''、options に '' の無い list の ''）は、生成を止める。
      * 実行時に渡る値（EvoElementProperties::effective()）は、生成の前後で変わらない
      *
      * @param array<string, array> $definitions
      * @param array<string, mixed> $values
-     * @return array<string, mixed>
+     * @return array{definitions: array<string, array>, keep: array<string, mixed>}
+     * @throws EvoElementManifestWriteException
      */
-    public static function valuesToKeep(array $definitions, array $values): array
+    public static function prepare(array $definitions, array $values): array
     {
         $keep = [];
         foreach ($definitions as $name => $definition) {
@@ -238,7 +247,35 @@ final class EvoElementManifestWriter
                 $keep[(string) $name] = $definition['default'];
             }
         }
-        return array_merge($keep, $values);
+        $keep = array_replace($keep, $values);
+
+        $impossible = [];
+        foreach ($keep as $name => $value) {
+            if (($value !== '' && $value !== []) || !isset($definitions[$name])) {
+                continue;
+            }
+            $definition = $definitions[$name];
+            $type = $definition['type'] ?? 'string';
+            $representable = ($value === '' && in_array($type, ['string', 'textarea'], true))
+                || ($value === '' && $type === 'list' && in_array('', (array) ($definition['options'] ?? []), true))
+                || ($value === [] && $type === 'list-multi');
+            if (!$representable) {
+                $impossible[] = (string) $name;
+                continue;
+            }
+            $definitions[$name]['default'] = $value;
+            unset($keep[$name]);
+        }
+        if ($impossible) {
+            throw new EvoElementManifestWriteException('empty_not_representable', [implode(', ', $impossible)]);
+        }
+        // 空でない既定値は、定義から外す（サイトの値は values に移した）
+        foreach ($definitions as $name => $definition) {
+            if (array_key_exists('default', $definition) && $definition['default'] !== '' && $definition['default'] !== []) {
+                unset($definitions[$name]['default']);
+            }
+        }
+        return ['definitions' => $definitions, 'keep' => $keep];
     }
 
     /**
@@ -302,14 +339,15 @@ final class EvoElementManifestWriter
         $created = false;
         $keep = null;
         if (is_file(self::base() . $relative) || is_link(self::base() . $relative)) {
-            // サイトが置いた manifest.json（既定値を持つ）につなぐ。値は、その定義の既定値と同じものを未設定にする
+            // すでにある manifest.json につなぐ（サイトが置いたものか、前に生成したもの）。値は、その定義の既定値と同じものを未設定にする
             $manifest = self::checkExisting($relative, $type, $name);
             if (array_key_exists('properties', $row)) {
                 $keep = EvoElementProperties::adaptValues((string) $row['properties'], $manifest->properties());
             }
         } else {
-            $keep = self::valuesToKeep($info['definitions'], $info['values']);
-            $data = self::composeFromDb($type, $id, $row, $info);
+            $prepared = self::prepare($info['definitions'], $info['values']);
+            $keep = $prepared['keep'];
+            $data = self::composeFromDb($type, $id, $row, $prepared['definitions']);
             self::write($relative, $data, $type, $name, $info, $keep);
             $created = true;
         }
@@ -361,11 +399,11 @@ final class EvoElementManifestWriter
      * DB から関連の値を読んで、manifest.json の中身を作る
      *
      * @param array<string, mixed> $row
-     * @param array<string, mixed> $info EvoElementProperties::inspect() の戻り値
+     * @param array<string, array> $definitions prepare() の definitions
      * @return array<string, mixed>
      * @throws EvoElementManifestWriteException
      */
-    private static function composeFromDb(string $type, int $id, array $row, array $info): array
+    private static function composeFromDb(string $type, int $id, array $row, array $definitions): array
     {
         $related = ['category' => '', 'events' => [], 'templates' => []];
         if ((int) ($row['category'] ?? 0) > 0) {
@@ -395,7 +433,7 @@ final class EvoElementManifestWriter
                 $related['templates'][] = (string) $template['templatename'];
             }
         }
-        return self::compose($type, $id, $row, $info['definitions'], $related);
+        return self::compose($type, $id, $row, $definitions, $related);
     }
 
     /**
@@ -442,7 +480,11 @@ final class EvoElementManifestWriter
         }
         if (in_array($info['state'], ['none', 'definitions'], true)) {
             $before = EvoElementProperties::effective($info['definitions'], $info['values']);
-            $after = EvoElementProperties::effective($manifest->properties(), $keep);
+            // 実際に保存される形（DB の列に書いて読み直したもの）で比べる
+            $after = EvoElementProperties::effective(
+                $manifest->properties(),
+                EvoElementProperties::decode(EvoElementProperties::encode($keep, null))['values']
+            );
             ksort($before);
             ksort($after);
             if ($before !== $after) {

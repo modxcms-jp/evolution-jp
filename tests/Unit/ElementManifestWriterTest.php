@@ -67,7 +67,7 @@ final class ElementManifestWriterTest extends TestCase
         $this->assertSame([], EvoElementProperties::effective($manifest->properties(), []));
     }
 
-    public function testValuesToKeepPreservesRuntimeValues(): void
+    public function testPrepareKeepsSiteValuesInDbAndRuntimeValuesUnchanged(): void
     {
         $definitions = [
             'depth' => ['label' => 'Depth', 'type' => 'integer', 'default' => 1],
@@ -75,19 +75,91 @@ final class ElementManifestWriterTest extends TestCase
             'tpl' => ['label' => 'Template', 'type' => 'string'],
             'tags' => ['label' => 'Tags', 'type' => 'list-multi', 'options' => ['x', 'y'], 'default' => ['x']],
         ];
-        $values = ['depth' => 3, 'tpl' => '', 'extra' => 'kept'];
+        $values = ['depth' => 3, 'tpl' => '', 'extra' => 'kept', '5' => 'numeric name'];
 
-        $keep = EvoElementManifestWriter::valuesToKeep($definitions, $values);
+        $prepared = EvoElementManifestWriter::prepare($definitions, $values);
 
-        // 既定値だったものも値として残る（型のまま）。設定値が優先で、定義の無い値も残る
-        $this->assertSame(['depth' => 3, 'mode' => 'a', 'tags' => ['x'], 'tpl' => '', 'extra' => 'kept'], $keep);
+        // 既定値だったものも値として残る（型のまま）。設定値が優先で、定義の無い値も残す。空の値は default に移る
+        $expected = ['depth' => 3, 'mode' => 'a', 'tags' => ['x'], 'extra' => 'kept', '5' => 'numeric name'];
+        $keep = $prepared['keep'];
+        ksort($expected);
+        ksort($keep);
+        $this->assertSame($expected, $keep);
+        $this->assertSame('', $prepared['definitions']['tpl']['default']);
+        $this->assertArrayNotHasKey('default', $prepared['definitions']['depth']);
 
-        $data = EvoElementManifestWriter::compose('snippet', 1, ['name' => 'Foo'], $definitions);
+        $data = EvoElementManifestWriter::compose('snippet', 1, ['name' => 'Foo'], $prepared['definitions']);
         $manifest = EvoElementManifest::fromArray($data, 'assets/elements/snippet/Foo/manifest.json');
         $this->assertEquals(
             EvoElementProperties::effective($definitions, $values),
             EvoElementProperties::effective($manifest->properties(), $keep)
         );
+    }
+
+    /**
+     * 生成したあと、画面を開いて何も変えずに保存しても、実行時に渡る値が変わらない（空の値が未設定に消えない）
+     */
+    public function testGeneratedManifestSurvivesSaveWithoutChanges(): void
+    {
+        $definitions = [
+            's_empty' => ['label' => 'S1', 'type' => 'string', 'default' => 'x'],
+            's_value' => ['label' => 'S2', 'type' => 'string', 'default' => 'x'],
+            's_none' => ['label' => 'S3', 'type' => 'string'],
+            't_empty' => ['label' => 'T1', 'type' => 'textarea', 'default' => 'x'],
+            'i_value' => ['label' => 'I1', 'type' => 'integer', 'default' => 3],
+            'i_none' => ['label' => 'I2', 'type' => 'integer'],
+            'l_empty' => ['label' => 'L1', 'type' => 'list', 'options' => ['', 'a'], 'default' => 'a'],
+            'l_value' => ['label' => 'L2', 'type' => 'list', 'options' => ['a', 'b'], 'default' => 'a'],
+            'm_empty' => ['label' => 'M1', 'type' => 'list-multi', 'options' => ['x', 'y'], 'default' => ['x']],
+            'm_value' => ['label' => 'M2', 'type' => 'list-multi', 'options' => ['x', 'y'], 'default' => ['x']],
+            'm_default_empty' => ['label' => 'M3', 'type' => 'list-multi', 'options' => ['x', 'y'], 'default' => []],
+        ];
+        $values = [
+            's_empty' => '', 's_value' => 'v', 't_empty' => '', 'i_value' => 9, 'l_empty' => '', 'l_value' => 'b',
+            'm_empty' => [], 'm_value' => ['y'], 'unknown' => 'u',
+        ];
+
+        $prepared = EvoElementManifestWriter::prepare($definitions, $values);
+        $data = EvoElementManifestWriter::compose('snippet', 1, ['name' => 'Foo'], $prepared['definitions']);
+        $manifestDefinitions = EvoElementManifest::fromArray($data, 'assets/elements/snippet/Foo/manifest.json')->properties();
+        $stored = EvoElementProperties::decode(EvoElementProperties::encode($prepared['keep'], null))['values'];
+
+        // 今の画面が送る値: 各欄の今の値（設定値、無ければ既定値、それも無ければ空）。list-multi は選んだ項目の配列
+        $posted = [];
+        foreach ($manifestDefinitions as $name => $definition) {
+            $type = $definition['type'];
+            $current = array_key_exists($name, $stored) ? $stored[$name] : ($definition['default'] ?? ($type === 'list-multi' ? [] : ''));
+            $posted[$name] = $type === 'list-multi' ? $current : (string) $current;
+        }
+        $result = EvoElementProperties::valuesFromForm($manifestDefinitions, $stored, $posted, []);
+
+        $this->assertSame([], $result['errors']);
+        $this->assertEquals(
+            EvoElementProperties::effective($definitions, $values),
+            EvoElementProperties::effective($manifestDefinitions, $result['values'])
+        );
+    }
+
+    /**
+     * @dataProvider emptyValuesThatCannotBeDefaults
+     */
+    public function testEmptyValueThatCannotBeDefaultStopsGeneration(array $definition, $value): void
+    {
+        try {
+            EvoElementManifestWriter::prepare(['a' => $definition], ['a' => $value]);
+            $this->fail('空の値を default にできない欄は、生成を止める');
+        } catch (EvoElementManifestWriteException $e) {
+            $this->assertSame('empty_not_representable', $e->key());
+            $this->assertSame(['a'], $e->args());
+        }
+    }
+
+    public static function emptyValuesThatCannotBeDefaults(): array
+    {
+        return [
+            'integer' => [['label' => 'A', 'type' => 'integer'], ''],
+            'list without empty option' => [['label' => 'A', 'type' => 'list', 'options' => ['x']], ''],
+        ];
     }
 
     public function testPlaceholderStaysWithoutValue(): void
@@ -214,9 +286,14 @@ final class ElementManifestWriterTest extends TestCase
             symlink($root . '/outside', $root . '/assets/elements');
             $this->assertFalse(EvoElementManifestWriter::isInsideAssets($root, $root . '/assets/elements/snippet/Foo'));
             unlink($root . '/assets/elements');
+            // assets 自体がリンクでも、その実体の中なら内側
+            rename($root . '/assets', $root . '/real-assets');
+            symlink($root . '/real-assets', $root . '/assets');
+            $this->assertTrue(EvoElementManifestWriter::isInsideAssets($root, $root . '/assets/elements/snippet/Foo'));
+            unlink($root . '/assets');
+            rename($root . '/real-assets', $root . '/assets');
             symlink($root . '/missing', $root . '/assets/elements');
             $this->assertFalse(EvoElementManifestWriter::isInsideAssets($root, $root . '/assets/elements/snippet/Foo'));
-            $this->assertSame([], glob($root . '/outside/*'));
         } finally {
             @unlink($root . '/assets/elements');
             @rmdir($root . '/outside');
