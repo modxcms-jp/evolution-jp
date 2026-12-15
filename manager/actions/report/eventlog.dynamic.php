@@ -106,7 +106,8 @@ if (is_post() && postv('delete_log') === '1') {
     if (!$canDeleteLog) {
         $deleteError = lang('access_permission_denied', 'アクセス権限がありません。');
     } elseif ($selectedPath !== '' && SystemLogViewer::deleteFiles([$selectedPath], $logRoot)['deleted'] === 1) {
-        if (basename($selectedPath) !== 'system-' . date('Y-m-d') . '.log') {
+        // 今日の書き込み中のファイルを消したときは記録しない（記録すると、消したファイルがすぐに作り直される）
+        if (EvoLogFile::displayName(basename($selectedPath)) !== 'system-' . date('Y-m-d') . '.log') {
             evo()->logEvent(0, 1, 'Deleted system log file', 'SystemLogViewer', [
                 'file' => $selectedFile,
             ]);
@@ -154,12 +155,16 @@ if ($isEntriesApi) {
 }
 
 if (getv('download') === '1' && $selectedPath !== '') {
-    $downloadName = basename($selectedPath);
-    header('Content-Type: application/x-ndjson; charset=utf-8');
-    header('Content-Disposition: attachment; filename="' . addslashes($downloadName) . '"');
-    header('Content-Length: ' . filesize($selectedPath));
-    readfile($selectedPath);
-    exit;
+    // 保存先のファイルの先頭の行（EvoGuardedFile::GUARD）を除いた JSON Lines を、乱数を含まない名前で渡す
+    $stream = EvoGuardedFile::open($selectedPath);
+    if ($stream !== false) {
+        header('Content-Type: application/x-ndjson; charset=utf-8');
+        header('Content-Disposition: attachment; filename="' . EvoLogFile::displayName(basename($selectedPath)) . '"');
+        header('Content-Length: ' . (fstat($stream)['size'] - ftell($stream)));
+        fpassthru($stream);
+        fclose($stream);
+        exit;
+    }
 }
 
 ?>

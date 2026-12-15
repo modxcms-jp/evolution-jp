@@ -1138,7 +1138,7 @@ function installerSessionKeys()
         'database_collation', 'database_charset',
         'adminname', 'adminemail', 'adminpass', 'adminpassconfirm', 'adminpass_hash', 'managerlanguage',
         'chkagree', 'installdata', 'template', 'tv', 'chunk', 'snippet', 'plugin', 'module',
-        'config_defaults', 'convert_to_utf8mb4', 'offset_timezone_choice', 'install_log_path', 'installer_cleanup',
+        'config_defaults', 'convert_to_utf8mb4', 'offset_timezone_choice', 'installer_cleanup',
     ];
 }
 
@@ -1262,30 +1262,21 @@ function installerAdminPasswordError($password, $confirm)
     );
 }
 
-// インストールのログ（temp/logs/install/）。実行の段（instprocessor.php）と JSON の入口の両方から使う
+// インストールのログ（temp/logs/install/）のファイル。実行の段（instprocessor.php）と JSON の入口の両方から使う。
+// ファイルの名前と形はシステムログと同じ（EvoLogFile。先頭の行が PHP の処理を終える、名前に乱数の入った .php）。
+// 用意できなければ ''
 function install_log_path()
 {
-    static $path = null;
+    require_once MODX_BASE_PATH . 'manager/includes/log_file.class.inc.php';
 
-    if ($path) {
-        return $path;
-    }
-
-    $path = sessionv('install_log_path');
-    if ($path) {
-        return $path;
-    }
-
-    $directory = rtrim(MODX_BASE_PATH, '/') . '/temp/logs/install/' . date('Y/m') . '/';
+    $root = rtrim(MODX_BASE_PATH, '/') . '/temp/logs/install/';
+    $directory = $root . date('Y/m') . '/';
     if (!is_dir($directory)) {
         @mkdir($directory, 0775, true);
     }
     install_ensure_logs_htaccess();
 
-    $path = $directory . 'install-' . date('Y-m-d') . '.log';
-    sessionv('*install_log_path', $path);
-
-    return $path;
+    return EvoLogFile::prepare($directory, 'install', date('Y-m-d'), install_log_max_bytes(), $root . '.lock')[0];
 }
 
 function install_ensure_logs_htaccess()
@@ -1306,32 +1297,9 @@ function install_log_max_bytes()
     return 104857600;
 }
 
-function install_rotate_log_if_needed($logPath)
-{
-    if (!is_file($logPath) || @filesize($logPath) < install_log_max_bytes()) {
-        return;
-    }
-
-    $dir = dirname($logPath);
-    if (!is_writable($dir)) {
-        return;
-    }
-
-    for ($i = 9; $i >= 1; $i--) {
-        $source = "{$logPath}.{$i}";
-        $target = $logPath . '.' . ($i + 1);
-        if (is_file($source)) {
-            @rename($source, $target);
-        }
-    }
-
-    @rename($logPath, "{$logPath}.1");
-}
-
 function log_install_event($message, array $context = [])
 {
     $logPath = install_log_path();
-    install_rotate_log_if_needed($logPath);
     $timestamp = date('Y-m-d H:i:s');
     $entry = "[{$timestamp}] {$message}";
 
@@ -1342,7 +1310,7 @@ function log_install_event($message, array $context = [])
 
     $entry .= PHP_EOL;
 
-    if (@file_put_contents($logPath, $entry, FILE_APPEND) === false) {
+    if ($logPath === '' || !EvoGuardedFile::append($logPath, $entry)) {
         error_log($entry);
     }
 }

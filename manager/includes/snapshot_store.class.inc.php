@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/guarded_file.class.inc.php';
+
 /**
  * スナップショット（サーバーの保存先に置くダンプ）の置き場所・保護の .htaccess・名前・ファイルの形・一覧・世代を受け持つ。
  * 保存先の決め方（dir()）は、このクラスが持つ。
@@ -8,7 +10,8 @@
  * 作るファイルは「<名前から .sql を除いたもの>.<乱数>.php」で、先頭に GUARD の行を置く
  * （URL で開かれても PHP として何も出さずに終わり、名前も推測できない。.htaccess に頼らない）。
  * 以前の形（名前のとおりの .sql。GUARD の行なし）も、一覧・復元・ダウンロード・世代の削除の対象にする。
- * 名前とファイルの対応は files()・path()、GUARD の行の付け外しは seal()・open()・skipGuard() だけが行う
+ * 名前とファイルの対応は files()・path() が受け持つ。GUARD の行の付け外しは EvoGuardedFile（ログと共通）に任せ、
+ * このクラスでは seal()・open()・skipGuard() だけが呼ぶ
  */
 class EvoSnapshotStore
 {
@@ -17,12 +20,11 @@ class EvoSnapshotStore
     const PRE_RESTORE_PREFIX = 'pre-restore-';
     const KEEP = 10;
     const PRE_RESTORE_KEEP = 3;
-    // 作るファイルの先頭の行。PHP として開かれたら、何も出さずに終わる。
-    // __halt_compiler() は、続き（ダンプ）を PHP として読ませない（ダンプの中の <?xml や壊れた <?php で構文エラーにしない）
-    const GUARD = "<?php __halt_compiler(); ?>\n";
+    // 作るファイルの先頭の行（EvoGuardedFile::GUARD）
+    const GUARD = EvoGuardedFile::GUARD;
     // 作るファイルの名前（<名前から .sql を除いたもの>.<乱数 16 バイトの 16 進（小文字）>.php）。
     // ファイルの名前がこの形かは、この式だけで判定する（displayName()・isStoredName()）
-    const STORED_NAME_PATTERN = '/\A(.+)\.[0-9a-f]{32}\.php\z/';
+    const STORED_NAME_PATTERN = '/\A(.+)\.' . EvoGuardedFile::TOKEN . '\.php\z/';
     const HTACCESS = "<IfModule mod_authz_core.c>\n    Require all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n    Order deny,allow\n    Deny from all\n</IfModule>\n";
     const DEFAULT_DIR = 'temp/backup/';
     // 以前の置き場所。保存先にはしないが、残った控えを読ませないよう、守る場所の一覧には入れる
@@ -290,7 +292,7 @@ class EvoSnapshotStore
      */
     public static function storedName($name)
     {
-        return preg_replace('/\.sql\z/i', '', (string) $name) . '.' . bin2hex(random_bytes(16)) . '.php';
+        return preg_replace('/\.sql\z/i', '', (string) $name) . '.' . EvoGuardedFile::token() . '.php';
     }
 
     /**
@@ -323,35 +325,12 @@ class EvoSnapshotStore
             return false;
         }
         clearstatcache(true, $dump);
-        $ok = self::writeGuarded($in, filesize($dump), $path);
+        $ok = EvoGuardedFile::write($in, filesize($dump), $path);
         fclose($in);
         if (!$ok) {
             return false;
         }
         unlink($dump);
-        return true;
-    }
-
-    // $in の今の位置から終わりまで（$bytes バイト）を、GUARD の行のあとに続けて $path に置く。
-    // $mtime を渡すと、ファイルの時刻をそれに合わせる。失敗したときは $path に中途半端なものを残さない
-    private static function writeGuarded($in, $bytes, $path, $mtime = null)
-    {
-        $tmp = $path . '.seal.tmp';
-        self::removeAtShutdown($tmp);
-        $out = fopen($tmp, 'wb');
-        if ($out === false) {
-            return false;
-        }
-        $ok = fwrite($out, self::GUARD) === strlen(self::GUARD)
-            && stream_copy_to_stream($in, $out) === $bytes;
-        $ok = fclose($out) && $ok;
-        if ($ok && $mtime !== null) {
-            $ok = touch($tmp, $mtime);
-        }
-        if (!$ok || !rename($tmp, $path)) {
-            @unlink($tmp);
-            return false;
-        }
         return true;
     }
 
@@ -368,42 +347,9 @@ class EvoSnapshotStore
         if (!is_file($legacy) || is_link($legacy) || !preg_match('/\.sql\z/', $name)) {
             return false;
         }
-        $in = self::open($legacy);
-        if ($in === false) {
-            return false;
-        }
-        clearstatcache(true, $legacy);
-        $bytes = filesize($legacy) - ftell($in);
-        $mtime = filemtime($legacy);
-        $dir = dirname($legacy) . '/';
-
-        $path = '';
-        $created = false;
-        foreach (scandir($dir) ?: [] as $file) {
-            if (self::isStoredName($file) && self::displayName($file) === $name
-                && filesize($dir . $file) === $bytes + strlen(self::GUARD) && filemtime($dir . $file) === $mtime) {
-                $path = $dir . $file;
-                break;
-            }
-        }
-        if ($path === '') {
-            $path = $dir . self::storedName($name);
-            if (!self::writeGuarded($in, $bytes, $path, $mtime)) {
-                fclose($in);
-                return false;
-            }
-            @chmod($path, fileperms($legacy) & 0777);
-            $created = true;
-        }
-        fclose($in);
-        if (!@unlink($legacy)) {
-            // 同じ名前のスナップショットを 2 つにしない（この回に置いたファイルだけを消して、元の状態に戻す）
-            if ($created) {
-                @unlink($path);
-            }
-            return false;
-        }
-        return $path;
+        return EvoGuardedFile::replace($legacy, self::storedName($name), function ($file) use ($name) {
+            return self::isStoredName($file) && self::displayName($file) === $name;
+        });
     }
 
     /**
@@ -427,15 +373,7 @@ class EvoSnapshotStore
      */
     public static function skipGuard($stream)
     {
-        if (!rewind($stream)) {
-            return false;
-        }
-        // GUARD の行と CRLF までを読む（長い行の全部は読まない）
-        $line = fgets($stream, strlen(self::GUARD) + 2);
-        if ($line !== false && rtrim($line, "\r\n") === rtrim(self::GUARD, "\n")) {
-            return true;
-        }
-        return rewind($stream);
+        return EvoGuardedFile::skipGuard($stream);
     }
 
     /**
@@ -444,15 +382,7 @@ class EvoSnapshotStore
      */
     public static function open($path)
     {
-        $stream = is_readable($path) ? fopen($path, 'rb') : false;
-        if ($stream === false) {
-            return false;
-        }
-        if (!self::skipGuard($stream)) {
-            fclose($stream);
-            return false;
-        }
-        return $stream;
+        return EvoGuardedFile::open($path);
     }
 
     /**
@@ -466,7 +396,7 @@ class EvoSnapshotStore
         $dir = $this->dir();
         $file = self::storedName($name);
         $dump = $dir . $file . '.dump.tmp';
-        self::removeAtShutdown($dump);
+        EvoGuardedFile::removeAtShutdown($dump);
         $previous = $this->filesNamed($name);
         $written = (bool) call_user_func($writer, $dump);
         if ($written && !is_file($dump)) {
@@ -482,16 +412,6 @@ class EvoSnapshotStore
             @unlink($dir . $existing['file']);
         }
         return $dir . $file;
-    }
-
-    // 途中で止まったとき（書き手の exit など）に、一時ファイルを残さない
-    private static function removeAtShutdown($tmp)
-    {
-        register_shutdown_function(function () use ($tmp) {
-            if (is_file($tmp)) {
-                @unlink($tmp);
-            }
-        });
     }
 
     // $name のスナップショットのファイル（files() の形。新しい順）。以前の形と今の形の両方が在れば 2 つ

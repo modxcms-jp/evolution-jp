@@ -245,6 +245,19 @@ DB のスナップショットの、保存先（既定は `temp/backup/`）の�
 
 PR・Issue: #2262
 
+### ログのファイルの形
+
+システムログ（`temp/logs/system/YYYY/MM/`）とインストールのログ（`temp/logs/install/YYYY/MM/`）のファイルの形を変えた。警告: なし。ファイルは `<種類>-YYYY-MM-DD.<乱数 32 桁>.php`（大きさの上限で回したファイルは `<種類>-YYYY-MM-DD.<世代>.<乱数 32 桁>.php`）になり、1 行目に `<?php __halt_compiler(); ?>` が入る（2 行目からが記録）。`.htaccess` が効かないサーバーで、URL から内容を読まれないようにするため。記録の中身（システムログは JSON Lines）、置き場所、保存日数（`system_log_keep_days`）、管理画面のシステムログ（a=114）と CLI（`log:tail`・`log:search`・`log:clear`）の表示・絞り込み・出力は変わらない。画面に表示する名前と、ダウンロードするファイルの名前・中身は、以前と同じ `system-YYYY-MM-DD.log`（1 行目を除いた JSON Lines）。以前に書かれた `.log` も、アップデートのマイグレーション（`20261216_110000_convert_legacy_logs`）が同じ形のファイルに置き換える。置き換えられなかったファイル（書き込めないフォルダなど）は `.log` のまま残り、システムログに件数の警告が残る。残った `.log` と、あとから置いた `.log` も、表示・検索・削除・保存日数での片付けの対象になる。作りは `file-storage.md` の「ログのファイルの形」。
+
+- `temp/logs/system/YYYY/MM/system-YYYY-MM-DD.log` を名前で開く運用（`tail -f`・監視・ログの収集・手順書）は、ファイルが無いので当たらなくなる。`php evo.php log:tail`・`log:search`（`--json` で 1 行 1 件の JSON）を使うか、名前を `system-YYYY-MM-DD.*.php` で探す（例: `tail -f temp/logs/system/2026/12/system-2026-12-16.*.php`）
+- ファイルを直接読むときは、1 行目が記録ではない。`tail -n +2 <ファイル>` で 1 行目を除く（`jq` などに流すとき）
+- ファイルの名前を `\.log$` で絞っている処理（ログの収集の設定・片付けのスクリプト）は、`.php` を対象に足す
+- `temp/logs/<種類>/.lock`（空のファイル。その日のファイルを作るときの鍵）が増える
+- インストーラーは、ログのパスをセッション（`install_log_path`）に持たなくなった。日付をまたいだインストール・アップデートのログは、日付ごとのファイルに分かれる
+- `SystemLogViewer::files()` の各要素の `name` は表示する名前（`.log` で終わる）になり、`date`（YYYY-MM-DD）・`generation`（0 が書き込み中、1 以上が回したファイル）が増えた。保存先のファイルの名前は `relative`・`path` に入る。並びは、同じ日の中で書き込み中のファイル、回したファイルの世代の小さい順（新しい順）になった。以前は回したファイルが書き込み中のファイルより先に並び、「最新」の表示と `log:tail` で、回したあとの同じ日の記録の順が前後していた
+
+PR・Issue: #2266
+
 ### config.inc.php の $https_port
 
 設定ファイルの `$https_port` と、`init::is_ssl()` のポートの比較（`SERVER_PORT == $https_port`）を消した。警告: なし。`config.inc.php` は関数の中で読まれて変数がグローバルにならないので、`init::is_ssl()` が読む `$https_port` は常に null で、設定ファイルの値は効いていなかった（#2248）。

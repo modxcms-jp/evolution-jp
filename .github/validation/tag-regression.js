@@ -365,7 +365,10 @@ async function waitForFreshCache(probeToken) {
 
 // --- システムログ ---
 
-// システムログのファイルの一覧。ディレクトリがまだ無ければ null（1 件も書かれていないサイト）。
+// システムログのファイルの先頭の行（manager/includes/guarded_file.class.inc.php の EvoGuardedFile::GUARD）。記録ではない
+const LOG_GUARD = '<?php __halt_compiler(); ?>';
+
+// システムログのファイル（今の形の .php と、以前の形の .log）の一覧。ディレクトリがまだ無ければ null（1 件も書かれていないサイト）。
 // あるのに読めないときは止める（読めないまま「ログなし」と比べない）
 function logFiles(root) {
     const dir = path.join(root, 'temp/logs/system');
@@ -384,7 +387,7 @@ function logFiles(root) {
             const full = path.join(current, entry.name);
             if (entry.isDirectory()) {
                 walk(full);
-            } else if (entry.name.endsWith('.log')) {
+            } else if (/^system-\d{4}-\d{2}-\d{2}\.(?:[0-9a-f]{32}\.php|log)$/.test(entry.name)) {
                 found.push(full);
             }
         }
@@ -449,7 +452,7 @@ async function logEntriesByAgent(root, before, expectsLog) {
             throw new FixtureError(`システムログ ${file} を読めない（${e.code || e.message}）`);
         }
         for (const line of text.split('\n')) {
-            if (line.trim() === '') {
+            if (line.trim() === '' || line.trim() === LOG_GUARD) {
                 continue;
             }
             let entry;

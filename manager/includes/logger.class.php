@@ -111,12 +111,10 @@ class EvoLogger
             'context' => $this->sanitizeValue($context),
         ];
 
-        $logFile = $this->getLogFile(self::SYSTEM_TYPE);
+        [$logFile, $isFirstWriteOfDay] = $this->prepareLogFile(self::SYSTEM_TYPE);
         if ($logFile === '') {
             return;
         }
-        $isFirstWriteOfDay = !is_file($logFile);
-        $this->rotateIfNeeded($logFile);
         $this->writeLog($logFile, $entry);
         if ($isFirstWriteOfDay) {
             $this->purgeExpiredLogs();
@@ -391,20 +389,33 @@ class EvoLogger
         return MODX_BASE_PATH . 'temp/logs/' . $type . '/';
     }
 
-    private function getLogFile(string $type): string
+    /**
+     * 今日の記録を書く先のファイルを用意し、[パス, 今日の最初のファイルを作ったか] を返す（用意できなければパスは ''）。
+     * ファイルの名前と形・大きさの上限で回す処理は EvoLogFile が受け持つ
+     *
+     * @return array{0:string, 1:bool}
+     */
+    private function prepareLogFile(string $type): array
     {
         $type = preg_replace('/[^a-z0-9_-]/i', '', $type) ?: self::SYSTEM_TYPE;
         $dir = $this->logRoot($type) . date('Y/m') . '/';
         if (!$this->ensureLogDirectory($dir)) {
-            return '';
+            return ['', false];
         }
 
-        return $dir . $type . '-' . date('Y-m-d') . '.log';
+        require_once __DIR__ . '/log_file.class.inc.php';
+        $prepared = EvoLogFile::prepare($dir, $type, date('Y-m-d'), $this->getMaxBytes(), $this->logRoot($type) . '.lock');
+        if ($prepared[0] === '') {
+            $this->reportFailure('Failed to create system log file in: ' . $this->toRelativePath($dir));
+        }
+
+        return $prepared;
     }
 
     private function ensureLogDirectory(string $dir): bool
     {
-        if (!is_dir($dir) && !mkdir($dir, 0775, true) && !is_dir($dir)) {
+        // 同時の要求が先に作ったときの警告（File exists）を出さない。作れなかったかは、あとの is_dir() で見る
+        if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
             $this->reportFailure('Failed to create log directory: ' . $this->toRelativePath($dir));
             return false;
         }
@@ -430,29 +441,6 @@ class EvoLogger
         return true;
     }
 
-    private function rotateIfNeeded(string $logFile): void
-    {
-        if (!is_file($logFile) || @filesize($logFile) < $this->getMaxBytes()) {
-            return;
-        }
-
-        $dir = dirname($logFile);
-        if (!is_writable($dir)) {
-            $this->reportFailure('System log directory is not writable for rotation: ' . $this->toRelativePath($dir));
-            return;
-        }
-
-        for ($i = 9; $i >= 1; $i--) {
-            $source = "{$logFile}.{$i}";
-            $target = $logFile . '.' . ($i + 1);
-            if (is_file($source)) {
-                @rename($source, $target);
-            }
-        }
-
-        @rename($logFile, "{$logFile}.1");
-    }
-
     private function getMaxBytes(): int
     {
         $configured = (int)config('system_log_max_bytes', self::DEFAULT_MAX_BYTES);
@@ -476,8 +464,7 @@ class EvoLogger
 
         $jsonLine = $json . "\n";
         $jsonLine = str_replace(MODX_BASE_PATH, '{BASE_PATH}/', $jsonLine);
-        $written = @file_put_contents($logFile, $jsonLine, FILE_APPEND | LOCK_EX);
-        if ($written === false) {
+        if (!EvoGuardedFile::append($logFile, $jsonLine)) {
             $this->reportFailure('Failed to write system log: ' . $this->toRelativePath($logFile));
         }
     }

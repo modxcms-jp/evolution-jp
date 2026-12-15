@@ -178,7 +178,7 @@ CLI の `php evo.php migrate` は、baseline が記録済みのサイトで、�
 
 ログの場所:
 
-- システムログ: `temp/logs/system/YYYY/MM/`（JSONLines。`php evo.php log:tail` / `log:search` で読める）。マイグレーションの失敗は、ID とエラーがここに残る。
+- システムログ: `temp/logs/system/YYYY/MM/`（JSONLines。`php evo.php log:tail` / `log:search` で読める。ファイルの形は `file-storage.md` の「ログのファイルの形」）。マイグレーションの失敗は、ID とエラーがここに残る。
 - インストールのログ: `temp/logs/install/YYYY/MM/`。アップデーターの進行と、適用したマイグレーションの ID（`Migrations applied`）が残る。
 
 よくある止まり方:
