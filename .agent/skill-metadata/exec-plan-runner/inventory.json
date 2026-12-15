@@ -607,6 +607,22 @@
             "added_at": "2026-12-15T22:05:00+09:00",
             "last_used_at": "2026-12-15T22:05:00+09:00",
             "source": "2026-12-14-filebrowser-keyboard-selection-001"
+        },
+        {
+            "id": "change-077",
+            "location": ".agent/agents/reviewer.md",
+            "status": "adopted",
+            "added_at": "2026-12-16T07:46:00+09:00",
+            "last_used_at": "2026-12-16T07:46:00+09:00",
+            "source": "2026-12-07-element-manifest-001"
+        },
+        {
+            "id": "change-078",
+            "location": ".agent/agents/tester.md",
+            "status": "adopted",
+            "added_at": "2026-12-16T07:46:00+09:00",
+            "last_used_at": "2026-12-16T07:46:00+09:00",
+            "source": "2026-12-07-element-manifest-001"
         }
     ]
 }

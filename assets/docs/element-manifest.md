@@ -1,6 +1,6 @@
 # 要素の manifest.json
 
-要素（スニペット・プラグイン・モジュール・チャンク・テンプレート・TV）の名前・説明・版・プロパティの定義を書く JSON のファイル `manifest.json` の決まり。DB にはサイトごとの状態（設定値・有効か無効か・イベントの紐付け）だけを残し、定義は manifest.json から読む。経緯と段階（M1〜M5）は ExecPlan `.agent/plans/2026-12-07-element-manifest.md`（Issue #2075）。
+要素（スニペット・プラグイン・モジュール・チャンク・テンプレート・TV）の名前・説明・版・プロパティの定義を書く JSON のファイル `manifest.json` の決まり。DB にはサイトごとの状態（設定値・有効か無効か・イベントの紐付け）だけを残し、定義は manifest.json から読む。経緯と段階（M1〜M5）は ExecPlan `.agent/plans/archive/2026-12-16-element-manifest.md`（Issue #2075）。
 
 この文書は仕様と、読み込み・検証のクラスの決まり。同梱の要素の登録（インストーラー）と実行時（DocumentParser・キャッシュ・モジュールの実行）は manifest.json を読む。管理画面が manifest.json を読む部分は、段階ごとに移している途中で、そのたびにこの文書へ足す（今は、スニペット・プラグイン・モジュールの編集画面がプロパティの表を出して設定値を保存し、6 種類すべての編集画面が manifest.json を生成できる。プラグインの編集画面は、貼り付けた DocBlock の `@properties` を定義として受ける）。
 
