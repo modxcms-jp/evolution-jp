@@ -2,7 +2,7 @@
 // グリッド側のフォルダ一覧(state.rawFolders)とは syncWithList() で
 // 追加リクエストなしに同期する。
 
-import { escapeHtml, joinPath, folderIcon, ICON_TREE_ARROW } from './utils.js';
+import { escapeHtml, joinPath, pathSegments, folderIcon, ICON_TREE_ARROW } from './utils.js';
 import { t } from './i18n.js';
 import { loadFailureMessage } from './api.js';
 import { bindMoveDropTarget } from './dnd.js';
@@ -135,16 +135,15 @@ export function createTree(ctx) {
 
     // 現在フォルダまでの祖先を順に展開して、ツリー上で見える状態にする
     function revealPath(path) {
-        var segments = path ? path.split('/').filter(Boolean) : [];
         var chain = Promise.resolve();
         var acc = '';
-        segments.forEach(function (segment) {
+        pathSegments(path).forEach(function (segment) {
             var parent = acc;
             chain = chain.then(function () {
                 var node = findTreeNode(parent);
                 return node ? expandTreeNode(node) : null;
             });
-            acc = acc ? acc + '/' + segment : segment;
+            acc = joinPath(acc, segment);
         });
         chain.then(function () {
             setActiveTreePath(ctx.getCurrentFolder());

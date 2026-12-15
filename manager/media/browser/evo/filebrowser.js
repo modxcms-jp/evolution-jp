@@ -16,16 +16,21 @@
 //   confirmOverwrite(names, host)  サーバーが同じ名前があると返したとき、保存する名前(names)を並べて上書きしてよいか確かめる。
 //                                  true なら、そのファイルだけを上書きで送り直す
 //
+// 選択: state.selection を書き換えるのは js/selection.js の操作(pick・replace・clear)だけ。ここでは書き換えない(読むだけ)。
+//
+// 一覧のキー操作: 一覧で受けるキー(Ctrl+C・X・V・A、Esc、F2、Enter・Shift+Enter、矢印、スペース)は、KEY_BINDINGS の表だけに書く。keydown を受けるのは onListKeydown の 1 つだけ。
+//
 // 外の JS 向けのイベント(#evoFileBrowser から bubbles: true の CustomEvent で出す。detail.scope は入口の名前 picker / manage):
 //   evofb:navigate          一覧を読み終えたとき。detail は { scope, folder }(folder はルートからの相対パス)
 //   evofb:selectionchange   選択が変わったとき。detail は { scope, folder, names }(names は選んだファイルの名前)。同じ選択では出さない
 
-import { escapeHtml, joinPath, renderBreadcrumb, ICON_OPEN, ICON_PREVIEW, ICON_DOWNLOAD } from './js/utils.js';
+import { escapeHtml, joinPath, splitPath, renderBreadcrumb, ICON_OPEN, ICON_PREVIEW, ICON_DOWNLOAD } from './js/utils.js';
 import { setMessages, t } from './js/i18n.js';
 import { apiUrl, failureMessage, fetchJson, postForm } from './js/api.js';
 import { bindMoveDropTarget } from './js/dnd.js';
 import { createTree } from './js/tree.js';
 import { createGrid } from './js/grid.js';
+import { createSelection } from './js/selection.js';
 import { createUpload } from './js/upload.js';
 import { createMoveDialog, createPreview } from './js/dialogs.js';
 import { createContextMenu } from './js/contextmenu.js';
@@ -187,7 +192,7 @@ function init(root, entry, behaviors) {
         performRename(name, window.prompt(t('fb_rename_prompt'), name));
     }
 
-    // 選んでいる 1 件の名前を変えられるか(帯のボタン・F2 の共通の条件)
+    // 選んでいる 1 件の名前を変えられるか(帯のボタンの条件)
     function canRenameSelection() {
         return state.selection.size === 1 && state.writable;
     }
@@ -265,11 +270,13 @@ function init(root, entry, behaviors) {
         }
     }
 
-    function setClipboard(mode) {
-        if (state.selection.size === 0) {
+    // names を省くと、選んでいるファイル
+    function setClipboard(mode, names) {
+        names = names || Array.from(state.selection);
+        if (names.length === 0) {
             return;
         }
-        clipboard = { mode: mode, folder: state.folder, names: Array.from(state.selection) };
+        clipboard = { mode: mode, folder: state.folder, names: names };
         updateClipboardUi();
     }
 
@@ -305,11 +312,18 @@ function init(root, entry, behaviors) {
     }
 
     var itemActionKinds = behaviors.itemActions || [];
+    // 選択の操作。書き換えたあとの描き直し(ハイライト・選択の帯)は grid に任せる(grid は後で作るが、呼ぶのはイベントのときだけ)
+    var selection = createSelection({
+        state: state,
+        getOrder: function () { return grid.fileNames(); },
+        onChange: function () { grid.updateSelectionDom(); }
+    });
     var grid = createGrid({
         gridEl: gridEl,
         dropzoneEl: dropzoneEl,
         selectionCountEl: root.querySelector('[data-role="selection-count"]'),
         state: state,
+        selection: selection,
         config: config,
         onNavigate: navigateTo,
         onSort: function (key) {
@@ -488,9 +502,10 @@ function init(root, entry, behaviors) {
         }
     }
 
-    function navigateTo(path, selectName) {
+    // フォルダを移って一覧を読む。selectName は読んだあとに選ぶファイル、options は load() へ渡す
+    function navigateTo(path, selectName, options) {
         state.folder = path;
-        load(selectName);
+        load(selectName, options);
     }
 
     function renderPath() {
@@ -537,21 +552,57 @@ function init(root, entry, behaviors) {
         }
     }
 
+    // 一覧を描いたあとのフォーカスの置き先。上から順に試す:
+    //   1. 上のフォルダへ戻ったときは、今までいたフォルダの項目(folderName)
+    //   2. 選んでいる項目(開いて最初の一覧では飛ばす。クリックしなくても矢印で選んでいる項目へ移れるので、一覧そのものに置く)
+    //   3. 一覧そのもの。開いて最初の一覧では、キーで操作するまで枠を出さない(is-quiet-focus。利用者がまだ何も操作していないのに、
+    //      一覧全体に枠が出ないように。外すのは、下の blur と onListKeydown の先頭)
+    function placeFocus(firstList, folderName) {
+        if (folderName && grid.focusFolder(folderName)) {
+            return;
+        }
+        if (!firstList && grid.focusSelected()) {
+            return;
+        }
+        dropzoneEl.focus({ preventScroll: true });
+        if (firstList) {
+            dropzoneEl.classList.add('is-quiet-focus');
+        }
+    }
+
+    dropzoneEl.addEventListener('blur', function () {
+        dropzoneEl.classList.remove('is-quiet-focus');
+    });
+
+    // 一つ上のフォルダへ戻り、今までいたフォルダの項目にフォーカスを置く(選択は空)。ルートでは何もしない
+    function goUp() {
+        var here = splitPath(state.folder);
+        if (here.name !== '') {
+            navigateTo(here.parent, undefined, { focusFolder: here.name });
+        }
+    }
+
     function load(selectName, options) {
         var instant = !!(options && options.instant);
         var allowInitialFallback = isInitialLoad;
         var openEditAfter = isInitialLoad && initialEdit && selectName === initialSelect;
         isInitialLoad = false;
-        // 描き直すとフォーカスが body に落ちるので、ファイルブラウザの中にあったときだけ覚えておき、後で戻す
-        var hadFocus = root.contains(document.activeElement);
+        // 一覧を描いたあとにフォーカスを置く(置き先は placeFocus)のは、次の 2 つの場合。
+        //   開いて最初の一覧(firstList): 一覧へ取りに行く。モーダル・メニュー・ポップアップから開いたときは、押したボタンやリンクに
+        //     フォーカスが残っているので、そこから移す(クリックしなくても矢印を使える)。すでにファイルブラウザの中にあるフォーカスは動かさない
+        //   そのあとの読み直し: 描き直しで body に落ちたフォーカスを戻すだけ。ファイルブラウザの中か body(だれも持っていない)に
+        //     あったとき(hadFocus)に限る。検索欄・入力欄・ダイアログなど、利用者がほかの所に置いているフォーカスは奪わない
+        var firstList = !hasShownList;
+        var hadFocus = root.contains(document.activeElement) || document.activeElement === document.body;
+        // 上のフォルダへ戻ったとき(goUp)の、今までいたフォルダの名前
+        var focusFolder = options && options.focusFolder;
         var seq = ++loadSeq;
         // 読み込み中は前のフォルダーの項目を残さない(名前で探す操作が、後のフォルダーの同名のものに効かないように)
         state.rawFolders = [];
         state.rawFiles = [];
         grid.renderLoading();
         renderPath();
-        state.selection.clear();
-        grid.updateSelectionBar();
+        selection.clear();
 
         fetchJson(apiUrl(config, { action: 'list', folder: state.folder }), {
             headers: { 'X-Requested-With': 'XMLHttpRequest' }
@@ -564,23 +615,25 @@ function init(root, entry, behaviors) {
                 state.rawFiles = data.files;
                 state.writable = data.writable !== false;
                 applyWritable();
-                // ツリーのファイルクリック等からの遷移時、対象ファイルを選択状態にする
+                // ツリーのファイルクリック等からの遷移時、対象ファイルを選択状態にする(一覧を描いてから選ぶと、選んだ知らせが一覧を描いたあとに出る)
                 var selected = !!(selectName && findFile(selectName));
-                if (selected) {
-                    state.selection.add(selectName);
-                }
                 grid.renderList();
-                grid.updateSelectionBar();
                 if (selected) {
+                    selection.replace([selectName]);
                     scrollToSelected(hasShownList && !instant);
+                } else {
+                    // 選ぶファイルが無くても、書き込めるかが変わった帯のボタンをここで直す
+                    grid.updateSelectionBar();
                 }
                 hasShownList = true;
                 emit('evofb:navigate', { folder: state.folder });
                 pruneClipboard();
                 updateClipboardUi();
-                if (hadFocus && document.activeElement === document.body) {
-                    var focusEl = gridEl.querySelector('.evo-fb-item.is-checked [data-role="name"]') || dropzoneEl;
-                    focusEl.focus({ preventScroll: true });
+                var takeFocus = firstList
+                    ? !root.contains(document.activeElement)
+                    : hadFocus && document.activeElement === document.body;
+                if (focusFolder || takeFocus) {
+                    placeFocus(firstList, focusFolder);
                 }
                 tree.syncWithList(state.folder, data.folders);
                 tree.revealPath(state.folder);
@@ -675,8 +728,7 @@ function init(root, entry, behaviors) {
     // --- 一括操作 ---
 
     root.querySelector('[data-action="clear-selection"]').addEventListener('click', function () {
-        state.selection.clear();
-        grid.updateSelectionDom();
+        selection.clear();
         // 押したボタン自身が無効になってフォーカスが body に落ちるので、一覧へ戻す(Ctrl+C などのキー操作を続けられるように)
         dropzoneEl.focus({ preventScroll: true });
     });
@@ -715,86 +767,276 @@ function init(root, entry, behaviors) {
         }
     });
 
-    // Ctrl/Cmd + C・X・V。#evoFileBrowser の中にフォーカスがあるときだけ受ける
-    // (リスナーは root に付けるので、モーダルを閉じて root が消えれば一緒に消える)
-    root.addEventListener('keydown', function (e) {
-        if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.defaultPrevented) {
+    // --- 一覧のキー操作 ---
+    // 一覧で受けるキーは、この表 KEY_BINDINGS だけに書く(keydown を受けるのは onListKeydown の 1 つだけ)。
+    // 行は { key, mods, view, when, run, once }。押されたキーには、key・mods・view・when が全部合う最初の行を使う。
+    //   key   e.key(1 文字のキーは小文字で比べる。スペースは ' ')
+    //   mods  'ctrl'(Ctrl か Cmd を押し、Alt と Shift を押していない)・'shift'(Shift だけを押している)・'none'(Ctrl・Cmd・Alt・Shift のどれも押していない)
+    //   view  'list'(リスト表示)・'grid'(アイコン表示)のときだけの行。省くとどちらでも
+    //   when  when(e) が真のときだけ受ける
+    //   run   受けたときに呼ぶ。省いた行は、受けて既定の動きを止めるだけ
+    //   once  真なら、押し続け(auto-repeat)では run を呼ばない(既定の動きは止める)
+    // 合う行があれば preventDefault() する。無ければ何もしない(ブラウザの既定の動きのまま)。
+    // 共通の条件(行ごとには書かない): すでに preventDefault された・変換中・入力欄の中・開いているダイアログがある・右クリックメニューが開いているときは受けない。
+    // ダイアログ(js/overlay.js の Esc)・右クリックメニュー(js/contextmenu.js)・名前の変更の入力欄(js/grid.js)・テキストと画像の編集は、
+    // 開いている間フォーカスを持つ部品が自分でキーを受けるので、一覧の表には書かない。
+    // リスナーは root にだけ付ける(root が消えれば一緒に消える。document・window に付けると、画面を開き直すたびに残って重なる)
+
+    // 文字を選んでいるときは、Ctrl+C・X のコピーと切り取りを、ブラウザの文字のコピーに任せる
+    function hasTextSelection() {
+        var textSel = window.getSelection();
+        return !!textSel && textSel.toString() !== '';
+    }
+
+    // キーの操作の対象。カーソル(フォーカス)を動かしただけでは印を付けない。対象を決めるだけで、印は変えない
+    //   1 件に対する操作(F2・Enter・Shift+Enter): カーソルがファイルの名前・サムネイルのボタンにあればそのファイル(印があっても)。
+    //     一覧そのものにフォーカスがあるときは、印が 1 つならそのファイル
+    //   まとめて扱う操作(Ctrl+C・X): 印があれば印のファイル。印が無ければカーソルのファイル
+
+    // カーソルのあるファイルの名前(ファイルの名前・サムネイルのボタンにあるとき)。ほかの場所は null
+    function cursorFile(e) {
+        var at = grid.locate(e.target);
+        return !!at && !!at.primary && at.kind === 'file' ? at.name : null;
+    }
+
+    // 1 件に対する操作の対象のファイル。決まらなければ null
+    function singleTarget(e) {
+        var name = cursorFile(e);
+        if (name === null) {
+            var at = grid.locate(e.target);
+            if (!at || at.item !== null || state.selection.size !== 1) {
+                return null;
+            }
+            name = Array.from(state.selection)[0];
+        }
+        return findFile(name) || null;
+    }
+
+    // まとめて扱う操作の対象のファイル名
+    function targetNames(e) {
+        if (state.selection.size > 0) {
+            return Array.from(state.selection);
+        }
+        var name = cursorFile(e);
+        return name === null ? [] : [name];
+    }
+
+    // --- 行の when に使う、フォーカスの場所の条件(場所の判定は grid.locate() の 1 つ) ---
+
+    // 一覧の中(一覧そのものか、項目の中)
+    function inList(e) {
+        return grid.locate(e.target) !== null;
+    }
+
+    // 一覧の中にあり、移る先の項目がある
+    function canMove(e) {
+        return inList(e) && gridEl.querySelector('.evo-fb-item') !== null;
+    }
+
+    // kind('file'・'folder')の項目の主のボタン(ファイルの名前・サムネイル、フォルダのボタン)
+    function onButtonOf(kind) {
+        return function (e) {
+            var at = grid.locate(e.target);
+            return !!at && !!at.primary && at.kind === kind;
+        };
+    }
+
+    // 矢印の意味。表示とキーの組み合わせごとに、ここだけに書く。
+    // move は「移る」(prev・next は並びの前後、above・below はアイコン表示の上下の行)、command はリスト表示の左右の「命令」
+    var ARROWS = [
+        { key: 'ArrowUp', view: 'list', move: 'prev' },
+        { key: 'ArrowDown', view: 'list', move: 'next' },
+        { key: 'ArrowLeft', view: 'list', command: goUp },
+        { key: 'ArrowRight', view: 'list', command: openAt },
+        { key: 'ArrowUp', view: 'grid', move: 'above' },
+        { key: 'ArrowDown', view: 'grid', move: 'below' },
+        { key: 'ArrowLeft', view: 'grid', move: 'prev' },
+        { key: 'ArrowRight', view: 'grid', move: 'next' }
+    ];
+
+    // 「移る」矢印の修飾キーと選択(印)の扱い(grid.moveFocus の mode)。
+    // 矢印だけ: カーソル(フォーカス)を動かすだけで、選択は変えない。Shift: 動かしながら、通った項目(移る前と移った先)を選択に足す。
+    // Ctrl+矢印は受けない
+    var MOVE_MODES = [
+        { mods: 'none', mode: 'focus' },
+        { mods: 'shift', mode: 'mark' }
+    ];
+
+    // 矢印 1 つ分の行。
+    // 「移る」は修飾キーごとに 1 行(押し続けると移り続ける)。受けるのは、一覧の中にフォーカスがあり、項目があるとき。
+    // 「命令」は矢印だけの 1 行(押し続けでは繰り返さない。フォルダを次々に開かないため)と、Ctrl・Shift 付きを受けて止めるだけの行。
+    // 受けるのは、一覧の中にフォーカスがあるとき(項目が無い空のフォルダ・検索 0 件・読み込みの失敗でも、左で上へ戻れる)
+    // (リスト表示の左右を受けないと、Firefox がフォーカスを外し、以降のキー操作が効かなくなる)。Alt+左右は受けない(ブラウザの戻る・進むのまま)
+    function arrowRows(arrow) {
+        if (arrow.move) {
+            return MOVE_MODES.map(function (m) {
+                return {
+                    key: arrow.key, view: arrow.view, mods: m.mods,
+                    when: canMove,
+                    run: function (e) { grid.moveFocus(e.target, arrow.move, m.mode); }
+                };
+            });
+        }
+        return [
+            { key: arrow.key, view: arrow.view, mods: 'none', once: true, when: inList, run: arrow.command },
+            { key: arrow.key, view: arrow.view, mods: 'ctrl', when: inList },
+            { key: arrow.key, view: arrow.view, mods: 'shift', when: inList }
+        ];
+    }
+
+    var KEY_BINDINGS = [
+        {
+            key: 'c', mods: 'ctrl',
+            when: function (e) { return !hasTextSelection() && canRunOnTargets('copy', e); },
+            run: function (e) { setClipboard('copy', targetNames(e)); }
+        },
+        {
+            key: 'x', mods: 'ctrl',
+            when: function (e) { return !hasTextSelection() && canRunOnTargets('cut', e); },
+            run: function (e) { setClipboard('cut', targetNames(e)); }
+        },
+        {
+            key: 'v', mods: 'ctrl',
+            when: function () { return !hasTextSelection() && canPasteTo(state.folder); },
+            run: function () { pasteTo(state.folder); }
+        },
+        // Ctrl+A: 一覧の中にフォーカスがあるとき、描いているファイルすべてに印を付ける(フォルダには付けない。Shift+矢印と同じ)
+        {
+            key: 'a', mods: 'ctrl',
+            when: inList,
+            run: function () { selection.replace(grid.fileNames()); }
+        },
+        // Esc: 印があれば、すべて外す。印が無ければ受けず、シェルのモーダルを閉じる(shell.js は止めた Esc では閉じない)
+        {
+            key: 'Escape', mods: 'none',
+            when: function (e) { return inList(e) && state.selection.size > 0; },
+            run: function () { selection.clear(); }
+        },
+        // F2・Enter・Shift+Enter の対象は singleTarget()(カーソルのファイル)。印は変えない
+        // F2: 名前の変更を始める
+        {
+            key: 'F2', mods: 'none',
+            when: function (e) { return singleTarget(e) !== null && state.writable; },
+            run: function (e) { startRenameFor(singleTarget(e).name); }
+        },
+        // Enter: 開く(ダブルクリックと同じ)。フォーカスのあるボタンを押したことにはしない(名前の変更の開始などが重ならないように)
+        {
+            key: 'Enter', mods: 'none',
+            when: function (e) { return singleTarget(e) !== null; },
+            run: function (e) { behaviors.openFile(singleTarget(e), host); }
+        },
+        // Shift+Enter: 編集できるファイルなら、プレビューを通さずに編集のダイアログを開く。
+        // 一覧の中では、編集できないとき・フォルダでも受けて止める(ボタンのクリックになって開く・印が付くのを防ぐ)
+        {
+            key: 'Enter', mods: 'shift', once: true,
+            when: inList,
+            run: function (e) {
+                var file = editTarget(e);
+                if (file !== null) {
+                    selectionAction('edit').run([file]);
+                }
+            }
+        },
+        // スペース: ファイルの名前・サムネイルのボタンにカーソルがあるとき、そのファイルの印を付ける・外す(選択に足す・外す)。
+        // 付け外ししたら、次の項目へカーソルを進める(最後の項目ではとどまる)。押し続けでは繰り返さない。
+        // フォルダのボタン・行の操作のアイコン・一覧そのものでは受けず、ブラウザの既定の動き(押す・入れ物のスクロール)のまま。Ctrl+スペースは受けない
+        {
+            key: ' ', mods: 'none', once: true,
+            when: onButtonOf('file'),
+            run: function (e) {
+                grid.pickFile(grid.locate(e.target).name, true);
+                grid.moveFocus(e.target, 'next', 'focus');
+            }
+        }
+    ].concat(ARROWS.reduce(function (rows, arrow) { return rows.concat(arrowRows(arrow)); }, []));
+
+    // 選択の帯の操作の表(SELECTION_ACTIONS)から、id の操作
+    function selectionAction(id) {
+        return SELECTION_ACTIONS.find(function (action) { return action.id === id; });
+    }
+
+    // Ctrl+C・X の対象に、帯の id の操作が使えるか(出す条件・押せる条件は帯の表 SELECTION_ACTIONS が正)
+    function canRunOnTargets(id, e) {
+        var files = targetNames(e).map(findFile).filter(Boolean);
+        return isActionAvailable(selectionAction(id), files);
+    }
+
+    // Shift+Enter で編集するファイル。帯の「編集」が出る条件を満たすときだけ。満たさなければ null
+    function editTarget(e) {
+        var file = singleTarget(e);
+        return file && isActionAvailable(selectionAction('edit'), [file]) ? file : null;
+    }
+
+    // リスト表示の右矢印の「開く」。カーソルのある項目(項目の中のどのボタンでも)を開く。フォルダは、そのフォルダを開く。
+    // ファイルは、選択の帯の「開く」と同じ動き(帯に「開く」が無い入口(ピッカー)では何もしない)。選択(印)は変えない。
+    // 一覧そのものにフォーカスがあるとき(開いた直後)は、一覧に入る(選んでいる最初の項目、無ければ先頭の項目へ移る。項目が無ければ何もしない)
+    function openAt(e) {
+        var at = grid.locate(e.target);
+        if (at.item === null) {
+            grid.moveFocus(e.target, 'next', 'focus');
             return;
         }
-        var key = e.key.toLowerCase();
-        if (key !== 'c' && key !== 'x' && key !== 'v') {
+        if (at.kind === 'folder') {
+            navigateTo(joinPath(state.folder, at.name));
             return;
         }
-        // 入力欄での通常のコピー・貼り付けや、選択した文字のコピーを横取りしない
+        var file = findFile(at.name);
+        var openAction = selectionAction('open');
+        if (file && isActionAvailable(openAction, [file])) {
+            openAction.run([file]);
+        }
+    }
+
+    function keyMatches(e, binding) {
+        if (typeof e.key !== 'string' || (e.key.length === 1 ? e.key.toLowerCase() : e.key) !== binding.key) {
+            return false;
+        }
+        if (binding.mods === 'ctrl') {
+            return (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey;
+        }
+        if (binding.mods === 'shift') {
+            return e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey;
+        }
+        return !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey;
+    }
+
+    // 表が受けて止めたキー。Firefox は keydown を止めても、ボタンでのスペースの keyup でクリックが起きるので、同じキーの keyup も止める
+    var handledKey = null;
+
+    function onListKeydown(e) {
+        handledKey = null;
+        dropzoneEl.classList.remove('is-quiet-focus');
+        if (e.defaultPrevented || e.isComposing) {
+            return;
+        }
         if (e.target.closest('input, textarea, select, [contenteditable]')) {
             return;
         }
         if (root.querySelector('.evo-fb-overlay[open]') || contextMenu.isOpen()) {
             return;
         }
-        var selection = window.getSelection();
-        if (selection && selection.toString() !== '') {
+        var binding = KEY_BINDINGS.find(function (b) {
+            return keyMatches(e, b) && (!b.view || b.view === state.view) && b.when(e);
+        });
+        if (!binding) {
             return;
         }
-        if (key === 'v') {
-            if (!canPasteTo(state.folder)) {
-                return;
-            }
+        e.preventDefault();
+        handledKey = e.key;
+        if (binding.run && !(binding.once && e.repeat)) {
+            binding.run(e);
+        }
+    }
+
+    function onListKeyup(e) {
+        if (handledKey !== null && e.key === handledKey) {
             e.preventDefault();
-            pasteTo(state.folder);
-            return;
+            handledKey = null;
         }
-        if (state.selection.size === 0) {
-            return;
-        }
-        e.preventDefault();
-        setClipboard(key === 'c' ? 'copy' : 'cut');
-    });
+    }
 
-    // F2: 選んでいる 1 件の名前の変更を始める(入力欄・ダイアログ・右クリックメニューが開いているときは受けない)
-    root.addEventListener('keydown', function (e) {
-        if (e.key !== 'F2' || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.defaultPrevented || e.isComposing) {
-            return;
-        }
-        if (!canRenameSelection() || e.target.closest('input, textarea, select, [contenteditable]')) {
-            return;
-        }
-        if (root.querySelector('.evo-fb-overlay[open]') || contextMenu.isOpen()) {
-            return;
-        }
-        e.preventDefault();
-        startRenameFor(Array.from(state.selection)[0]);
-    });
-
-    // Enter: 一覧でファイルを 1 件選んでいるときに、ダブルクリックと同じく openFile を呼ぶ。
-    // フォーカスが一覧そのものか、選んでいるファイルの名前・サムネイルのボタンにあるときだけ受ける。
-    // 入力欄・ダイアログ・右クリックメニューが開いているとき、ほかのボタンでは動かさない(Enter でそのボタンを押す)
-    root.addEventListener('keydown', function (e) {
-        if (e.key !== 'Enter' || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.defaultPrevented || e.isComposing) {
-            return;
-        }
-        if (state.selection.size !== 1 || e.target.closest('input, textarea, select, [contenteditable]')) {
-            return;
-        }
-        if (root.querySelector('.evo-fb-overlay[open]') || contextMenu.isOpen()) {
-            return;
-        }
-        var name = Array.from(state.selection)[0];
-        if (e.target !== dropzoneEl) {
-            var itemBtn = e.target.closest('[data-role="name"], [data-role="thumb"]');
-            var itemEl = itemBtn && itemBtn.closest('.evo-fb-item-file');
-            if (!itemEl || itemEl.getAttribute('data-name') !== name) {
-                return;
-            }
-        }
-        var file = findFile(name);
-        if (!file) {
-            return;
-        }
-        // フォーカスのあるボタンを Enter で押したことにはしない(名前の変更の開始などが重ならないように)
-        e.preventDefault();
-        behaviors.openFile(file, host);
-    });
+    root.addEventListener('keydown', onListKeydown);
+    root.addEventListener('keyup', onListKeyup);
 
     // --- 選択に対する操作の表 ---
     // 右クリックメニューと下の選択の帯は、どちらもこの表から作る(並び・文言・出す条件・実行がここだけにある)。
@@ -953,9 +1195,7 @@ function init(root, entry, behaviors) {
         }
         // 選択に入っていないファイルは、エクスプローラと同じく選択をそのファイルだけにする
         if (!state.selection.has(name)) {
-            state.selection.clear();
-            state.selection.add(name);
-            grid.updateSelectionDom();
+            selection.replace([name]);
         }
         var file = findFile(name);
         var items = state.selection.size === 1 && file ? behaviors.contextMenuItems(file, host).slice() : [];

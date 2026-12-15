@@ -41,12 +41,23 @@ export function joinPath(base, name) {
     return base ? base + '/' + name : name;
 }
 
+// フォルダのパスを、区切りごとの名前の並びにする('a/b' → ['a', 'b']。ルート '' → [])
+export function pathSegments(path) {
+    return path ? path.split('/').filter(Boolean) : [];
+}
+
+// パスを、親のフォルダのパスと最後の名前に分ける('a/b/c' → { parent: 'a/b', name: 'c' }。ルート '' → { parent: '', name: '' })
+export function splitPath(path) {
+    var segments = pathSegments(path);
+    var name = segments.pop() || '';
+    return { parent: segments.join('/'), name: name };
+}
+
 export function renderBreadcrumb(el, escapedType, folder, onNavigate) {
-    var segments = folder ? folder.split('/').filter(Boolean) : [];
     var html = '<button type="button" class="evo-fb-crumb" data-path="">' + escapedType + '</button>';
     var acc = '';
-    segments.forEach(function (segment) {
-        acc = acc ? acc + '/' + segment : segment;
+    pathSegments(folder).forEach(function (segment) {
+        acc = joinPath(acc, segment);
         html += '<span class="evo-fb-crumb-sep">/</span>';
         html += '<button type="button" class="evo-fb-crumb" data-path="' + escapeHtml(acc) + '">' + escapeHtml(segment) + '</button>';
     });

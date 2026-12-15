@@ -13,6 +13,7 @@ import { createMarquee } from './marquee.js';
  * @param {HTMLElement} ctx.dropzoneEl - 矩形選択を受け付ける領域(gridElの親)
  * @param {HTMLElement} ctx.selectionCountEl
  * @param {object} ctx.state
+ * @param {{pick: Function, extendTo: Function, add: Function, replace: Function}} ctx.selection - 選択の操作(js/selection.js)。選択を書き換えるのは、そこだけ
  * @param {object} ctx.config
  * @param {(path: string) => void} ctx.onNavigate - フォルダへ移動(joinPath済みのpathを渡す)
  * @param {Array<{kind: string, label: string, icon: string}>} ctx.itemActions - ファイルの行に並べる操作(入口ごとの内訳は filebrowser.js が決める。ここでは入口を判定しない)
@@ -28,9 +29,6 @@ import { createMarquee } from './marquee.js';
 export function createGrid(ctx) {
     var gridEl = ctx.gridEl;
     var state = ctx.state;
-
-    // Shift+クリック範囲選択の起点(直前にクリックしたファイル名)
-    var lastClickedFile = null;
 
     function itemActionsHtml(isFolder) {
         var extra = isFolder ? '' : ctx.itemActions.map(function (a) {
@@ -147,24 +145,12 @@ export function createGrid(ctx) {
             '</div>';
     }
 
-    function selectRange(fromName, toName) {
-        var visible = Array.prototype.map.call(
+    // 一覧に描かれているファイルの名前を、並びの順に返す(範囲選択と Ctrl+A が使う)
+    function fileNames() {
+        return Array.prototype.map.call(
             gridEl.querySelectorAll('.evo-fb-item-file'),
             function (el) { return el.getAttribute('data-name'); }
         );
-        var from = visible.indexOf(fromName);
-        var to = visible.indexOf(toName);
-        if (from === -1 || to === -1) {
-            state.selection.clear();
-            state.selection.add(toName);
-            return;
-        }
-        var start = Math.min(from, to);
-        var end = Math.max(from, to);
-        state.selection.clear();
-        for (var i = start; i <= end; i++) {
-            state.selection.add(visible[i]);
-        }
     }
 
     // --- インライン名前変更(エクスプローラの「選択済みをもう一度クリック」相当) ---
@@ -263,6 +249,134 @@ export function createGrid(ctx) {
         return true;
     }
 
+    // --- キーボードで項目を移る・ファイルを選ぶ ---
+    // 受けるキーと、キーごとの意味(移る向き)は filebrowser.js の KEY_BINDINGS に書く。ここはキーの名前を知らない
+
+    function listItems() {
+        return Array.prototype.slice.call(gridEl.querySelectorAll('.evo-fb-item'));
+    }
+
+    // target(フォーカスのある要素)が一覧のどこにあるか。一覧の外(見出しの行・ツリー・ツールバー・選択の帯)は null。
+    // 一覧そのもの(dropzone)は { item: null }。項目の中は { item, kind, name, primary }:
+    //   kind は 'file'・'folder'、primary は項目の主のボタン(ファイルの名前・サムネイル、フォルダのボタン)の中か(行の操作のアイコンは false)
+    function locate(target) {
+        if (target === ctx.dropzoneEl) {
+            return { item: null };
+        }
+        var item = target.closest && target.closest('.evo-fb-item');
+        if (!item || !gridEl.contains(item)) {
+            return null;
+        }
+        return {
+            item: item,
+            kind: item.getAttribute('data-kind'),
+            name: item.getAttribute('data-name'),
+            primary: !!target.closest('[data-role="name"], [data-role="thumb"], .evo-fb-item-main')
+        };
+    }
+
+    // 項目へフォーカスを置く(フォルダはそのボタン、ファイルは名前のボタン)。すでにその項目の中にあれば動かさない
+    function focusItem(item) {
+        if (!item.contains(document.activeElement)) {
+            var button = item.querySelector(item.getAttribute('data-kind') === 'folder' ? '.evo-fb-item-main' : '[data-role="name"]');
+            button.focus({ preventScroll: true });
+        }
+    }
+
+    // 移り先の項目の番号。dir は prev・next(並びの前後)、above・below(アイコン表示の上下の行)。端では動かない(折り返さない)
+    function nextIndex(items, index, dir) {
+        var last = items.length - 1;
+        if (dir === 'prev') {
+            return Math.max(index - 1, 0);
+        }
+        if (dir === 'next') {
+            return Math.min(index + 1, last);
+        }
+        // アイコン表示の列の数は、先頭の項目と同じ高さに並んでいる項目の数
+        var cols = items.filter(function (el) { return el.offsetTop === items[0].offsetTop; }).length;
+        if (dir === 'above') {
+            return index - cols >= 0 ? index - cols : index;
+        }
+        if (index + cols <= last) {
+            return index + cols;
+        }
+        // 下の行が途中までしかなく真下に項目が無いときは最後の項目へ。下の行が無ければ動かない
+        return Math.floor(index / cols) < Math.floor(last / cols) ? last : index;
+    }
+
+    // 一覧の入れ物の中だけをスクロールして、項目を見せる(scrollIntoView はモーダルの外の画面まで動かすことがあるので使わない)。
+    // リスト表示は、上に貼り付く見出しの行に隠れないようにする
+    function revealItem(item) {
+        var box = ctx.dropzoneEl.getBoundingClientRect();
+        var rect = item.getBoundingClientRect();
+        var head = gridEl.querySelector('.evo-fb-list-head');
+        var topEdge = head ? Math.max(box.top, head.getBoundingClientRect().bottom) : box.top;
+        if (item.offsetTop === gridEl.querySelector('.evo-fb-item').offsetTop) {
+            // 先頭の行へ移ったときは、一番上まで戻す(見出しの行や上の余白まで見せる)
+            ctx.dropzoneEl.scrollTop = 0;
+        } else if (rect.top < topEdge) {
+            ctx.dropzoneEl.scrollTop -= topEdge - rect.top;
+        } else if (rect.bottom > box.bottom) {
+            ctx.dropzoneEl.scrollTop += rect.bottom - box.bottom;
+        }
+    }
+
+    // target から dir の向きの項目へカーソル(フォーカス)を移す。一覧そのものにフォーカスがあるときは、向きによらず、選んでいる最初の項目(無ければ先頭の項目)へ。
+    // mode は選択(印)の扱い:
+    //   'focus'  選択を変えない
+    //   'mark'   通った項目(移る前の項目と移った先)を選択に足す。フォルダは選択に入らない
+    function moveFocus(target, dir, mode) {
+        var from = locate(target);
+        var items = listItems();
+        if (!from || items.length === 0) {
+            return;
+        }
+        // 名前の変更の待ちが残っていると、移った後に前の項目で名前の変更が始まってフォーカスを取られる
+        cancelPendingRename();
+        var dest = from.item
+            ? items[nextIndex(items, items.indexOf(from.item), dir)]
+            : gridEl.querySelector('.evo-fb-item.is-checked') || items[0];
+        if (mode === 'mark') {
+            var passed = [from.item, dest].filter(function (item) {
+                return item && item.getAttribute('data-kind') === 'file';
+            }).map(function (item) { return item.getAttribute('data-name'); });
+            if (passed.length > 0) {
+                ctx.selection.add(passed);
+            }
+        }
+        focusItem(dest);
+        revealItem(dest);
+    }
+
+    // キーでファイルを選ぶ。toggle が真なら選択に足す・外す(Ctrl+クリックと同じ)、偽ならそのファイルだけにする(クリックと同じ)
+    function pickFile(name, toggle) {
+        cancelPendingRename();
+        ctx.selection.pick(name, { toggle: toggle });
+    }
+
+    // 選んでいる最初の項目へフォーカスを置く(見える所へのスクロールは filebrowser.js の scrollToSelected)。選んでいなければ false
+    function focusSelected() {
+        var item = gridEl.querySelector('.evo-fb-item.is-checked');
+        if (!item) {
+            return false;
+        }
+        focusItem(item);
+        return true;
+    }
+
+    // 名前のフォルダの項目へフォーカスを置いて見せる(上のフォルダへ戻ったあと、今までいたフォルダへ)。見つかれば true
+    function focusFolder(name) {
+        var item = Array.prototype.find.call(gridEl.querySelectorAll('.evo-fb-item-folder'), function (el) {
+            return el.getAttribute('data-name') === name;
+        });
+        if (!item) {
+            return false;
+        }
+        focusItem(item);
+        revealItem(item);
+        return true;
+    }
+
     function updateSelectionBar() {
         var count = state.selection.size;
         ctx.selectionCountEl.textContent = t('fb_selected_count', count);
@@ -308,20 +422,11 @@ export function createGrid(ctx) {
                 // サムネイルのクリックでは名前の変更を始めない(始めるのは名前のクリックだけ)。ダブルクリックはファイルを開く
                 // (ピッカーなら選択の確定)。サムネイルのボタンは Tab の止まりに入れず(tabindex="-1")、名前のボタンだけに止まる
                 function selectByClick(e) {
-                    if (e.shiftKey && lastClickedFile) {
-                        selectRange(lastClickedFile, name);
-                    } else if (e.ctrlKey || e.metaKey) {
-                        if (state.selection.has(name)) {
-                            state.selection.delete(name);
-                        } else {
-                            state.selection.add(name);
-                        }
+                    if (e.shiftKey) {
+                        ctx.selection.extendTo(name);
                     } else {
-                        state.selection.clear();
-                        state.selection.add(name);
+                        ctx.selection.pick(name, { toggle: e.ctrlKey || e.metaKey });
                     }
-                    lastClickedFile = name;
-                    updateSelectionDom();
                 }
 
                 thumbBtn.addEventListener('click', function (e) {
@@ -334,7 +439,7 @@ export function createGrid(ctx) {
                 });
 
                 // エクスプローラ準拠: ファイル名クリック=選択、Ctrl/Cmd+クリック=追加選択、
-                // Shift+クリック=直前の選択位置から範囲選択、ダブルクリック=ファイルを開く、
+                // Shift+クリック=範囲の起点から範囲選択(起点は動かさない)、ダブルクリック=ファイルを開く、
                 // 単独選択中の項目を修飾キーなしでもう一度クリック=名前をインライン編集
                 nameBtn.addEventListener('click', function (e) {
                     cancelPendingRename();
@@ -435,13 +540,18 @@ export function createGrid(ctx) {
         isAdditiveKey: function (e) { return e.ctrlKey || e.metaKey; },
         getSelected: function () { return Array.from(state.selection); },
         onChange: function (names) {
-            state.selection = new Set(names);
-            updateSelectionDom();
+            ctx.selection.replace(names);
         }
     });
 
     return {
         renderList: renderList,
+        fileNames: fileNames,
+        locate: locate,
+        moveFocus: moveFocus,
+        pickFile: pickFile,
+        focusFolder: focusFolder,
+        focusSelected: focusSelected,
         startRename: startRename,
         renderLoading: renderLoading,
         renderError: renderError,

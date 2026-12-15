@@ -80,6 +80,27 @@
         return el;
     }
 
+    // 下のボタンの並びでは、左右矢印で隣のボタンへフォーカスを移す（端ではとどまる）。修飾キー付き・並びの外では受けない。
+    // ファイルブラウザのダイアログ（manager/media/browser/evo/js/overlay.js）も同じ動き
+    function moveBetweenButtons(e) {
+        if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) {
+            return;
+        }
+        const row = e.target.tagName === 'BUTTON' ? e.target.closest('.evo-dialog-buttons') : null;
+        if (!row) {
+            return;
+        }
+        e.preventDefault();
+        const buttons = Array.from(row.querySelectorAll('button')).filter(function (el) {
+            return !el.disabled && el.getClientRects().length > 0;
+        });
+        const next = buttons[buttons.indexOf(e.target) + (e.key === 'ArrowRight' ? 1 : -1)];
+        if (next) {
+            e.currentTarget.classList.add('evo-dialog-keyboard');
+            next.focus();
+        }
+    }
+
     // 警告アイコン（三角に !）。画像ファイルに頼らず、どのテーマでも同じに出す
     const WARNING_ICON = '<svg class="evo-dialog-icon" viewBox="0 0 24 24" aria-hidden="true">'
         + '<path d="M12 2.5 1.5 21h21z" fill="#f5b400" stroke="#d99a00" stroke-width="1" stroke-linejoin="round"/>'
@@ -223,6 +244,7 @@
             if (e.key === 'Escape') {
                 e.stopPropagation();
             }
+            moveBetweenButtons(e);
         });
         // 見出しの × は Esc と同じ
         const dismiss = function () {
