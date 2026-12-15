@@ -465,7 +465,8 @@ class EvoLogger
         $jsonLine = $json . "\n";
         $jsonLine = str_replace(MODX_BASE_PATH, '{BASE_PATH}/', $jsonLine);
         if (!EvoGuardedFile::append($logFile, $jsonLine)) {
-            $this->reportFailure('Failed to write system log: ' . $this->toRelativePath($logFile));
+            // ファイルの名前（乱数を含む）は PHP のエラーログに出さない
+            $this->reportFailure('Failed to write system log in: ' . $this->toRelativePath(dirname($logFile) . '/'));
         }
     }
 

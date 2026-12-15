@@ -142,6 +142,34 @@ class EvoLogFile
     }
 
     /**
+     * $root（temp/logs/<種類>/。終わりは /）の下の YYYY/MM/ にある、$type の以前の形のファイルのパス。
+     * シンボリックリンクには入らず、ほかの種類の名前のファイルは含めない
+     *
+     * @return string[]
+     */
+    public static function legacyFiles($root, $type)
+    {
+        $children = static function ($dir) {
+            return array_filter(@scandir($dir) ?: [], static function ($entry) use ($dir) {
+                return $entry !== '.' && $entry !== '..' && !is_link($dir . $entry);
+            });
+        };
+        $found = [];
+        foreach ($children($root) as $year) {
+            foreach (is_dir($root . $year) ? $children("{$root}{$year}/") : [] as $month) {
+                $dir = "{$root}{$year}/{$month}/";
+                foreach (is_dir($dir) ? $children($dir) : [] as $file) {
+                    $parsed = self::parse($file);
+                    if ($parsed && $parsed['legacy'] && $parsed['type'] === $type && is_file($dir . $file)) {
+                        $found[] = $dir . $file;
+                    }
+                }
+            }
+        }
+        return $found;
+    }
+
+    /**
      * 以前の形のログのファイル $legacy を、同じフォルダの今の形のファイルに置き換え、そのパスを返す
      * （できなければ false。$legacy はそのまま残る）。日付・世代・時刻（mtime）・権限は元のまま
      */

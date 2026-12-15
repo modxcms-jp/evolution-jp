@@ -77,7 +77,8 @@ class EvoGuardedFile
         if ($stat !== false && $stat['size'] === 0) {
             $data = self::GUARD . $data;
         }
-        $ok = $stat !== false && fwrite($handle, $data) === strlen($data);
+        // 書けなかったとき（空きが無いなど）は戻り値で知らせる。PHP の Notice は出さない
+        $ok = $stat !== false && @fwrite($handle, $data) === strlen($data);
         flock($handle, LOCK_UN);
         return fclose($handle) && $ok;
     }

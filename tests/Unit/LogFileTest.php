@@ -222,6 +222,36 @@ final class LogFileTest extends TestCase
         $this->assertFileExists($other);
     }
 
+    public function testLegacyFilesListsOnlyTheTypeUnderYearAndMonth(): void
+    {
+        $token = str_repeat('f', 32);
+        $names = [
+            '2026/12/system-2026-12-10.log',
+            '2026/12/system-2026-12-10.log.1',
+            "2026/12/system-2026-12-11.{$token}.php",
+            '2026/12/install-2026-12-10.log',
+            '2026/12/custom-2026-12-10.log',
+            '2026/12/notes.log',
+            '2026/12/deeper/system-2026-12-09.log',
+            '2026/system-2026-12-08.log',
+            'system-2026-12-07.log',
+        ];
+        foreach ($names as $name) {
+            if (!is_dir(dirname($this->root . $name))) {
+                mkdir(dirname($this->root . $name), 0777, true);
+            }
+            file_put_contents($this->root . $name, self::line('x'));
+        }
+
+        $found = EvoLogFile::legacyFiles($this->root, 'system');
+        sort($found);
+        $this->assertSame([
+            $this->root . '2026/12/system-2026-12-10.log',
+            $this->root . '2026/12/system-2026-12-10.log.1',
+        ], $found);
+        $this->assertSame([], EvoLogFile::legacyFiles($this->root . 'missing/', 'system'));
+    }
+
     public function testViewerReadsBothFormsAsTheSameEntries(): void
     {
         $legacy = $this->dir . 'system-2026-12-15.log';

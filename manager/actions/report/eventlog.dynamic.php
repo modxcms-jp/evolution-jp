@@ -107,7 +107,8 @@ if (is_post() && postv('delete_log') === '1') {
         $deleteError = lang('access_permission_denied', 'アクセス権限がありません。');
     } elseif ($selectedPath !== '' && SystemLogViewer::deleteFiles([$selectedPath], $logRoot)['deleted'] === 1) {
         // 今日の書き込み中のファイルを消したときは記録しない（記録すると、消したファイルがすぐに作り直される）
-        if (EvoLogFile::displayName(basename($selectedPath)) !== 'system-' . date('Y-m-d') . '.log') {
+        $deleted = EvoLogFile::parse(basename($selectedPath));
+        if ($deleted['date'] !== date('Y-m-d') || $deleted['generation'] !== 0) {
             evo()->logEvent(0, 1, 'Deleted system log file', 'SystemLogViewer', [
                 'file' => $selectedFile,
             ]);
