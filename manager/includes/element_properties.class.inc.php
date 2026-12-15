@@ -262,6 +262,19 @@ final class EvoElementProperties
     }
 
     /**
+     * 今の properties 列の文字列から、新しい定義のもとで DB に残す設定値を作る
+     * （carryOverValues() で合わせ、新しい定義の既定値と同じものを未設定にする）。
+     * 既存の manifest.json につなぐときと、貼り付けた DocBlock の定義に替えるときの、値の合わせ方の 1 か所
+     *
+     * @param array<string, array> $newDefinitions
+     * @return array<string, mixed>
+     */
+    public static function adaptValues(string $stored, array $newDefinitions): array
+    {
+        return self::withoutDefaultValues(self::carryOverValues($stored, $newDefinitions), $newDefinitions);
+    }
+
+    /**
      * 旧形式の @properties から定義を取り出す（旧形式の値は default になる）
      *
      * @return array<string, array>

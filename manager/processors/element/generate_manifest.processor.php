@@ -25,7 +25,7 @@ try {
         $result['path']
     ));
 } catch (EvoElementManifestWriteException $e) {
-    manager()->noticeDialog(nl2br(hsc($e->userMessage())), lang('element_manifest_gen_failed_title'));
+    manager()->noticeDialog(nl2br(hsc($e->userMessage())), lang('notice_manifest_failed_title'));
 }
 
 header('Location: ' . EvoFormFlow::url(['a' => EvoFormFlow::screen($type, 'edit'), 'id' => $id]));

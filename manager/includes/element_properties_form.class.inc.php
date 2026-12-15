@@ -176,9 +176,9 @@ final class EvoElementPropertiesForm
         $pasted = $info['state'] === 'manifest' ? [] : EvoElementProperties::definitionsFromLegacy(self::pastedLegacy());
         if ($pasted) {
             // 貼り付けた DocBlock の @properties が定義になる。同じ画面で送られた値は、新しい定義の既定値と違うものだけ残す
-            $kept = EvoElementProperties::carryOverValues(EvoElementProperties::encode($result['values'], $keptDefinitions), $pasted);
+            $kept = EvoElementProperties::adaptValues(EvoElementProperties::encode($result['values'], $keptDefinitions), $pasted);
             return [
-                'properties' => EvoElementProperties::encode(EvoElementProperties::withoutDefaultValues($kept, $pasted), $pasted),
+                'properties' => EvoElementProperties::encode($kept, $pasted),
                 'errors' => [],
             ];
         }
