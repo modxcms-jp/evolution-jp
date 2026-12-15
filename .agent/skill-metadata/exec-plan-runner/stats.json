@@ -28,13 +28,13 @@
             "source": "2026-10-16-orchestration-runner-001"
         },
         "__summary": {
-            "seen_runs": 75,
-            "used_runs": 75,
-            "helped_runs": 75,
+            "seen_runs": 76,
+            "used_runs": 76,
+            "helped_runs": 76,
             "conflicted_runs": 0,
             "stale_runs": 0,
             "archived_runs": 0,
-            "active_runs": 48
+            "active_runs": 50
         },
         "change-004": {
             "seen_runs": 1,
@@ -683,6 +683,15 @@
             "stale_runs": 0,
             "last_used_at": "2026-12-10T14:45:00+09:00",
             "source": "2026-12-09-element-arg-defaults-001"
+        },
+        "change-076": {
+            "seen_runs": 1,
+            "used_runs": 1,
+            "helped_runs": 1,
+            "conflicted_runs": 0,
+            "stale_runs": 0,
+            "last_used_at": "2026-12-15T22:05:00+09:00",
+            "source": "2026-12-14-filebrowser-keyboard-selection-001"
         }
     }
 }
