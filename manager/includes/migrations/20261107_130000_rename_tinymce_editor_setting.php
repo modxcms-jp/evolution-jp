@@ -3,7 +3,7 @@
 /**
  * 使用エディター（which_editor）が旧 TinyMCE の名前（TinyMCE）のままなら、TinyMCE 7 の名前（TinyMCE7）にする。
  *
- * アップデーターは旧 TinyMCE のプラグインを TinyMCE 7 の @legacy_names で止めて TinyMCE 7 を入れるが、
+ * アップデーターは旧 TinyMCE のプラグインを TinyMCE 7 の manifest.json の legacyNames で止めて TinyMCE 7 を入れるが、
  * which_editor は TinyMCE のまま残る。TinyMCE 7 が登録する名前は TinyMCE7 なので、合う選択肢が無く、
  * 編集画面ではエディターが「なし」になる。グローバル設定と、管理画面のユーザーごとの設定（user_settings）の両方を読み替える。
  * 旧 TinyMCE を選んでいた設定を、同じエディターの新しい名前に移すだけで、ほかの値（none やほかのエディター）には触らない。
