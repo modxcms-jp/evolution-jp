@@ -318,24 +318,97 @@ class EvoSnapshotStore
         if ($in === false) {
             return false;
         }
-        $tmp = $path . '.seal.tmp';
-        self::removeAtShutdown($tmp);
-        $out = fopen($tmp, 'wb');
-        if ($out === false) {
-            fclose($in);
-            return false;
-        }
         clearstatcache(true, $dump);
-        $ok = fwrite($out, self::GUARD) === strlen(self::GUARD)
-            && stream_copy_to_stream($in, $out) === filesize($dump);
+        $ok = self::writeGuarded($in, filesize($dump), $path);
         fclose($in);
-        $ok = fclose($out) && $ok;
-        if (!$ok || !rename($tmp, $path)) {
-            @unlink($tmp);
+        if (!$ok) {
             return false;
         }
         unlink($dump);
         return true;
+    }
+
+    // $in の今の位置から終わりまで（$bytes バイト）を、GUARD の行のあとに続けて $path に置く。
+    // $mtime を渡すと、ファイルの時刻をそれに合わせる。失敗したときは $path に中途半端なものを残さない
+    private static function writeGuarded($in, $bytes, $path, $mtime = null)
+    {
+        $tmp = $path . '.seal.tmp';
+        self::removeAtShutdown($tmp);
+        $out = fopen($tmp, 'wb');
+        if ($out === false) {
+            return false;
+        }
+        $ok = fwrite($out, self::GUARD) === strlen(self::GUARD)
+            && stream_copy_to_stream($in, $out) === $bytes;
+        $ok = fclose($out) && $ok;
+        if ($ok && $mtime !== null) {
+            $ok = touch($tmp, $mtime);
+        }
+        if (!$ok || !rename($tmp, $path)) {
+            @unlink($tmp);
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * 以前の形のスナップショット（名前のとおりの .sql）のファイル $legacy を、同じフォルダの今の形のファイルに
+     * 置き換え、そのパスを返す（できなければ false。$legacy はそのまま残る）。
+     * 一覧に出る名前・時刻（mtime）・権限は元のファイルのまま。ダンプはストリームで写す（メモリに読まない）。
+     * 先頭に GUARD の行のある .sql は、その行を二重にしない。
+     * 前の回が、今の形のファイルを置いたあと $legacy を消す前に止まっていたときは、写し直さずに $legacy だけを消す
+     */
+    public static function convertLegacyFile($legacy)
+    {
+        $name = basename($legacy);
+        if (!is_file($legacy) || is_link($legacy) || !preg_match('/\.sql\z/', $name)) {
+            return false;
+        }
+        $in = self::open($legacy);
+        if ($in === false) {
+            return false;
+        }
+        clearstatcache(true, $legacy);
+        $bytes = filesize($legacy) - ftell($in);
+        $mtime = filemtime($legacy);
+        $dir = dirname($legacy) . '/';
+
+        $path = '';
+        foreach (scandir($dir) ?: [] as $file) {
+            if (self::isStoredName($file) && self::displayName($file) === $name
+                && filesize($dir . $file) === $bytes + strlen(self::GUARD) && filemtime($dir . $file) === $mtime) {
+                $path = $dir . $file;
+                break;
+            }
+        }
+        if ($path === '') {
+            $path = $dir . self::storedName($name);
+            if (!self::writeGuarded($in, $bytes, $path, $mtime)) {
+                fclose($in);
+                return false;
+            }
+            @chmod($path, fileperms($legacy) & 0777);
+        }
+        fclose($in);
+        if (!unlink($legacy)) {
+            return false;
+        }
+        return $path;
+    }
+
+    /**
+     * 保存先に残る、以前の形のスナップショットのファイルの名前（新しい順）。
+     * 保存先が使えないとき（サイトの外・スナップショット専用でないフォルダ）は空
+     */
+    public function legacyFiles()
+    {
+        $files = [];
+        foreach ($this->files() as $file) {
+            if (!self::isStoredName($file['file'])) {
+                $files[] = $file['file'];
+            }
+        }
+        return $files;
     }
 
     /**

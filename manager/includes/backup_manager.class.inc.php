@@ -48,7 +48,7 @@ class EvoBackupManager
             return false;
         }
 
-        $this->extendTimeLimit();
+        self::extendTimeLimit();
         $tables = EvoDbTables::names();
         if (!empty($options['contentsOnly'])) {
             $tables = array_values(array_intersect($tables, self::contentTables()));
@@ -102,7 +102,7 @@ class EvoBackupManager
         if (!$tables) {
             return 'no_tables';
         }
-        $this->extendTimeLimit();
+        self::extendTimeLimit();
         $path = tempnam(MODX_CACHE_PATH, 'bktemp');
         if ($path === false) {
             return 'failed';
@@ -197,7 +197,7 @@ class EvoBackupManager
             return $result;
         }
 
-        $this->extendTimeLimit();
+        self::extendTimeLimit();
         $inspected = EvoSqlDump::inspect($stream);
         if ($inspected['delimiter']) {
             fclose($stream);
@@ -248,7 +248,7 @@ class EvoBackupManager
         }
 
         $keep = $this->getKeptSettings();
-        $this->extendTimeLimit();
+        self::extendTimeLimit();
 
         foreach (EvoSqlDump::statements($stream) as $number => $statement) {
             if (EvoSqlDump::tableOf($statement) === $cacheTable) {
@@ -348,7 +348,7 @@ class EvoBackupManager
     }
 
     // 制限時間は延ばすだけにする（残り時間を縮めない）
-    private function extendTimeLimit()
+    public static function extendTimeLimit()
     {
         $limit = (int)ini_get('max_execution_time');
         if ($limit !== 0 && $limit < 120) {

@@ -198,6 +198,93 @@ final class SnapshotStoreTest extends TestCase
         $this->assertSame('', file_get_contents($this->dir . 'index.html'));
     }
 
+    private function storedFiles(): array
+    {
+        return array_values(array_filter(scandir($this->dir), [EvoSnapshotStore::class, 'isStoredName']));
+    }
+
+    public function testLegacyFileIsReplacedKeepingNameTimeAndBody(): void
+    {
+        $legacy = $this->dir . 'pre-restore-2026-11-01-101500-1.3.1J.sql';
+        file_put_contents($legacy, self::DUMP);
+        chmod($legacy, 0640);
+        touch($legacy, 1790000000);
+        $path = EvoSnapshotStore::convertLegacyFile($legacy);
+        $this->assertIsString($path);
+        $this->assertFileDoesNotExist($legacy);
+        $this->assertSame([basename($path)], array_values(array_diff(scandir($this->dir), ['.', '..'])));
+        $this->assertSame('pre-restore-2026-11-01-101500-1.3.1J.sql', EvoSnapshotStore::displayName(basename($path)));
+        $this->assertSame(EvoSnapshotStore::GUARD . self::DUMP, file_get_contents($path));
+        clearstatcache();
+        $this->assertSame(1790000000, filemtime($path));
+        $this->assertSame(0640, fileperms($path) & 0777);
+    }
+
+    public function testLegacyFileWithGuardIsNotGuardedTwice(): void
+    {
+        $legacy = $this->dir . 'x.sql';
+        file_put_contents($legacy, EvoSnapshotStore::GUARD . self::DUMP);
+        $path = EvoSnapshotStore::convertLegacyFile($legacy);
+        $this->assertSame(EvoSnapshotStore::GUARD . self::DUMP, file_get_contents($path));
+    }
+
+    public function testLegacyFileLeftByAnInterruptedRunIsOnlyRemoved(): void
+    {
+        $legacy = $this->dir . 'x.sql';
+        file_put_contents($legacy, self::DUMP);
+        touch($legacy, 1790000000);
+        // 前の回が、今の形のファイルを置いたあと .sql を消す前に止まった状態
+        $done = $this->dir . EvoSnapshotStore::storedName('x.sql');
+        file_put_contents($done, EvoSnapshotStore::GUARD . self::DUMP);
+        touch($done, 1790000000);
+        clearstatcache();
+        $this->assertSame($done, EvoSnapshotStore::convertLegacyFile($legacy));
+        $this->assertFileDoesNotExist($legacy);
+        $this->assertSame([basename($done)], $this->storedFiles());
+    }
+
+    public function testLegacyFileBesideADifferentSnapshotOfTheSameNameIsConverted(): void
+    {
+        $legacy = $this->dir . 'x.sql';
+        file_put_contents($legacy, self::DUMP);
+        $other = $this->dir . EvoSnapshotStore::storedName('x.sql');
+        file_put_contents($other, EvoSnapshotStore::GUARD . "-- other\n");
+        clearstatcache();
+        $path = EvoSnapshotStore::convertLegacyFile($legacy);
+        $this->assertNotSame($other, $path);
+        $this->assertCount(2, $this->storedFiles());
+        $this->assertSame(EvoSnapshotStore::GUARD . "-- other\n", file_get_contents($other));
+    }
+
+    public function testOnlySqlFilesAreConverted(): void
+    {
+        $stored = $this->dir . EvoSnapshotStore::storedName('x.sql');
+        file_put_contents($stored, EvoSnapshotStore::GUARD . self::DUMP);
+        file_put_contents($this->dir . 'index.html', '');
+        $this->assertFalse(EvoSnapshotStore::convertLegacyFile($stored));
+        $this->assertFalse(EvoSnapshotStore::convertLegacyFile($this->dir . 'index.html'));
+        $this->assertFalse(EvoSnapshotStore::convertLegacyFile($this->dir . 'none.sql'));
+        $this->assertSame(EvoSnapshotStore::GUARD . self::DUMP, file_get_contents($stored));
+    }
+
+    public function testLargeLegacyFileIsCopiedWhole(): void
+    {
+        $legacy = $this->dir . 'big.sql';
+        $out = fopen($legacy, 'wb');
+        $line = str_repeat('x', 1023) . "\n";
+        for ($i = 0; $i < 8192; $i++) {
+            fwrite($out, $line);
+        }
+        fclose($out);
+        $hash = md5_file($legacy);
+        $path = EvoSnapshotStore::convertLegacyFile($legacy);
+        $in = EvoSnapshotStore::open($path);
+        $ctx = hash_init('md5');
+        hash_update_stream($ctx, $in);
+        fclose($in);
+        $this->assertSame($hash, hash_final($ctx));
+    }
+
     public function testProtectKeepsAnExistingIndex(): void
     {
         file_put_contents($this->dir . 'index.html', 'mine');
