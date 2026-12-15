@@ -32,10 +32,14 @@ function saveInstallSelection()
  */
 function installElementHeadings()
 {
-    return array_combine(
-        EvoElementInstaller::TYPES,
-        ['templates', 'tvs', 'chunks', 'modules', 'plugins', 'snippets']
-    );
+    return [
+        'template' => 'templates',
+        'tmplvar' => 'tvs',
+        'chunk' => 'chunks',
+        'module' => 'modules',
+        'plugin' => 'plugins',
+        'snippet' => 'snippets',
+    ];
 }
 
 function browser_lang()

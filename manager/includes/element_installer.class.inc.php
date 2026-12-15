@@ -47,19 +47,30 @@ final class EvoElementInstallException extends RuntimeException
  *
  *     $installer = new EvoElementInstaller();
  *     foreach ($installer->plan($installer->catalog(), $isUpgrade) as $item) {
- *         if ($item['status'] !== 'same') {
- *             $installer->install($item['manifest'], $item['options']);
+ *         // same（版が同じ）と user_disabled（利用者が無効にしたプラグイン）は入れない
+ *         if (!in_array($item['status'], ['new', 'update'], true)) {
+ *             continue;
  *         }
+ *         // 新規インストールでは installSet で絞る（base は必ず、sample は $withSample のときだけ）
+ *         if (!$isUpgrade && !EvoElementInstaller::isSelected($item['manifest'], [], false, $withSample)) {
+ *             continue;
+ *         }
+ *         $installer->install($item['manifest'], $item['options']);
  *     }
  */
 final class EvoElementInstaller
 {
+    /** notices() の kind: 外した要素 */
+    public const SKIPPED = 'skipped';
+    /** notices() の kind: 注記（要素は入る） */
+    public const NOTE = 'note';
+
     /** 登録の順。TV はテンプレートのあと（テンプレートの紐付けで、テンプレートを名前で引く） */
     public const TYPES = ['template', 'tmplvar', 'chunk', 'module', 'plugin', 'snippet'];
 
     /** @var string 末尾に / の付いたサイトのルート */
     private $basePath;
-    /** @var array<int, array{message: string, context: array}> */
+    /** @var array<int, array{kind: string, type: string, message: string, context: array}> */
     private $notices = [];
 
     /**
@@ -80,7 +91,7 @@ final class EvoElementInstaller
      * - ほかのプラグインが旧名（legacyNames）として持つプラグインは外す。古いファイルが残っていると、
      *   後継が止めるはずの旧プラグインを入れ直してしまう
      *
-     * 外した理由と旧い雛形の読み替えは notices() に入る。
+     * 外した要素と旧い雛形の読み替えは notices() に入る。
      * options は install() の第 2 引数にそのまま渡すもの（旧い雛形だけが持つ）
      *
      * @return array<int, array{key: string, manifest: EvoElementManifest, options: array}>
@@ -105,9 +116,11 @@ final class EvoElementInstaller
     }
 
     /**
-     * 直前の catalog() で外した要素の理由と、旧い雛形の読み替え。呼ぶ側が自分のログに残す
+     * 直前の catalog() の知らせ。kind が SKIPPED のものは、読めない・本体が無いために外した要素（入らないので、呼ぶ側が利用者に知らせる）。
+     * NOTE のものは、旧い雛形の読み替えの注記（要素は入る）。type は要素の種類、context の path はサイトのルートからの相対パス、
+     * errors は読めなかった理由（場所と文の配列。SKIPPED で、あるときだけ）
      *
-     * @return array<int, array{message: string, context: array}>
+     * @return array<int, array{kind: string, type: string, message: string, context: array}>
      */
     public function notices(): array
     {
@@ -252,6 +265,8 @@ final class EvoElementInstaller
                 }
             } catch (EvoElementManifestException $e) {
                 $this->notices[] = [
+                    'kind' => self::SKIPPED,
+                    'type' => $type,
                     'message' => 'manifest.json を読めないので、この要素は入れません',
                     'context' => ['path' => $relative, 'errors' => $e->errors()],
                 ];
@@ -260,6 +275,8 @@ final class EvoElementInstaller
             $names[$manifest->elementName()] = true;
             if ($definition['body_field'] !== null && $manifest->file() === '') {
                 $this->notices[] = [
+                    'kind' => self::SKIPPED,
+                    'type' => $type,
                     'message' => 'manifest.json に file が無いので、この要素は入れません',
                     'context' => ['path' => $relative],
                 ];
@@ -294,6 +311,8 @@ final class EvoElementInstaller
                 $manifest = EvoElementManifest::fromArray($data, '', true);
             } catch (EvoElementManifestException $e) {
                 $this->notices[] = [
+                    'kind' => self::SKIPPED,
+                    'type' => $type,
                     'message' => '旧い雛形を読めないので、この要素は入れません',
                     'context' => ['path' => $relative, 'errors' => $e->errors()],
                 ];
@@ -312,6 +331,8 @@ final class EvoElementInstaller
             }
             if ($notes) {
                 $this->notices[] = [
+                    'kind' => self::NOTE,
+                    'type' => $type,
                     'message' => '旧い雛形を読み替えました',
                     'context' => ['path' => $relative, 'notes' => $notes],
                 ];
@@ -572,7 +593,6 @@ final class EvoElementInstaller
      */
     private function bindEvents(int $pluginId, array $events, array $previousIds): void
     {
-        $this->check(db()->delete('[+prefix+]site_plugin_events', sprintf('pluginid=%d', $pluginId)));
         if (!$events) {
             return;
         }
@@ -600,14 +620,14 @@ final class EvoElementInstaller
             $path = (string) ($options['body_file'] ?? '');
             $source = $path !== '' && is_file($path) ? file_get_contents($path) : false;
             if ($source === false) {
-                throw new EvoElementInstallException(EvoElementInstallException::BODY, '本体のファイルがありません', $path);
+                throw new EvoElementInstallException(EvoElementInstallException::BODY, "本体のファイルがありません: {$path}", $path);
             }
             return self::legacyBody($manifest->type(), $source);
         }
 
         $path = $this->basePath . $manifest->directoryPath() . '/' . $manifest->file();
         if ($manifest->file() === '' || !is_file($path)) {
-            throw new EvoElementInstallException(EvoElementInstallException::BODY, '本体のファイルがありません', $path);
+            throw new EvoElementInstallException(EvoElementInstallException::BODY, "本体のファイルがありません: {$path}", $path);
         }
         try {
             $body = $manifest->body();
@@ -615,7 +635,7 @@ final class EvoElementInstaller
             throw new EvoElementInstallException(EvoElementInstallException::BODY, $e->getMessage(), $path);
         }
         if ($body === null) {
-            throw new EvoElementInstallException(EvoElementInstallException::BODY, '本体のファイルを読めません', $path);
+            throw new EvoElementInstallException(EvoElementInstallException::BODY, "本体のファイルを読めません: {$path}", $path);
         }
         return $body;
     }

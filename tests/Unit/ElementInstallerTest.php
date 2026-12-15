@@ -98,6 +98,10 @@ final class ElementInstallerTest extends TestCase
             'assets/snippets/broken/manifest.json',
             'assets/snippets/wrong/manifest.json',
         ], $paths);
+        foreach ($installer->notices() as $notice) {
+            $this->assertSame(EvoElementInstaller::SKIPPED, $notice['kind']);
+        }
+        $this->assertSame(['chunk', 'snippet', 'snippet'], array_column($installer->notices(), 'type'));
     }
 
     public function testLegacyTemplateIsReadUnlessManifestTakesItsPlace(): void
@@ -122,6 +126,7 @@ final class ElementInstallerTest extends TestCase
         $this->assertSame('1.2b', EvoElementInstaller::version($ext['manifest'], $ext['options']));
         $this->assertSame(['OnWebPageInit'], $ext['manifest']->events());
         $this->assertSame('旧い雛形を読み替えました', $installer->notices()[0]['message']);
+        $this->assertSame(EvoElementInstaller::NOTE, $installer->notices()[0]['kind']);
     }
 
     public function testSupersededPluginIsLeftOut(): void

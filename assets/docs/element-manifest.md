@@ -330,9 +330,15 @@ manifest.json を読めない（`manifest_error`）ことの知らせは、タ�
 
     $installer = new EvoElementInstaller();
     foreach ($installer->plan($installer->catalog(), $isUpgrade) as $item) {
-        if ($item['status'] !== 'same') {
-            $installer->install($item['manifest'], $item['options']);
+        // same（版が同じ）と user_disabled（利用者が無効にしたプラグイン）は入れない
+        if (!in_array($item['status'], ['new', 'update'], true)) {
+            continue;
         }
+        // 新規インストールでは installSet で絞る（base は必ず、sample は $withSample のときだけ）
+        if (!$isUpgrade && !EvoElementInstaller::isSelected($item['manifest'], [], false, $withSample)) {
+            continue;
+        }
+        $installer->install($item['manifest'], $item['options']);
     }
 
 `catalog()`（入れられる要素を集める。DB を見ない）:
@@ -341,7 +347,7 @@ manifest.json を読めない（`manifest_error`）ことの知らせは、タ�
 - 外から入れた旧い雛形（`*.install_base.tpl`）は `EvoLegacyDocblock::parseFile($path, $種類)` で読む。種類は置き場所から渡す。同じ種類・同じ `elementName` の manifest.json があるときと、manifest.json のあるディレクトリの雛形は使わない（上書きで上げたサイトには旧い雛形が残る）
 - 本体のある種類（スニペット・プラグイン・モジュール・チャンク・テンプレート）で `file` の無い manifest.json は、空の本体で上書きしないよう、その要素だけ外す
 - ほかのプラグインが `legacyNames` に持つ名前のプラグインは外す（後継が止めるはずの旧プラグインを入れ直さない）
-- 外した理由と旧い雛形の読み替え（`notes`）は `notices()` で取り出せる。Web のインストーラーはインストールのログ（`temp/logs/install/`）に残す
+- 外した要素と旧い雛形の読み替え（`notes`）は `notices()` で取り出せる。各項目の `kind` が `EvoElementInstaller::SKIPPED` なら外した要素（入らない）、`NOTE` なら注記（要素は入る）。Web のインストーラーはどちらもインストールのログ（`temp/logs/install/`）に残し、外した要素は結果の画面にも、パスと理由を添えて出す（エラーの数には入れない）
 - 返す並びは登録の順（`EvoElementInstaller::TYPES`: テンプレート → TV → チャンク → モジュール → プラグイン → スニペット）。各項目は `key`（`種類:elementName`）・`manifest`・`options`（旧い雛形だけが持つ、`install()` に渡す値: 雛形のパス・SemVer に直せなかった版・`@disabled`）
 
 `plan($catalog, $isUpgrade)`（要素ごとに `status` を付ける）:
@@ -362,7 +368,7 @@ manifest.json を読めない（`manifest_error`）ことの知らせは、タ�
 - チャンクは、同名の行があるとき、`upgrade` が真なら書き換え、偽なら元の行に触れずに「名前-本体の版」の名前の別の行を入れる（アップデーターは `upgrade` が偽の要素を `plan()` で外すので、ここには来ない）
 - カテゴリーは、名前の行が無ければ作る
 
-Web のインストーラー（`install/`）は、`install/setup.info.php` で `catalog()` と `plan()` を呼び、`same` を除いたものをオプション画面（`install/actions/options.php`）に並べる。オプション画面には、名前・版・説明を出す。チェックボックスの値は要素の名前で、種類ごとの欄（`template[]`・`tmplvar[]`・`chunk[]`・`module[]`・`plugin[]`・`snippet[]`）で送る。`user_disabled` のプラグインは、チェックを外した状態で「このサイトでは無効にしてあります」を添えて出す。実行の段（`install/instprocessor.php`）は、`EvoElementInstaller::isSelected()` で選ばれた要素（名前で選んだもの、サンプルを入れるときの `sample` の要素、新規インストールの `base` の要素。アップデートでは選んだものだけ）を、種類の順に `install()` へ渡す。本体のファイルが無い要素はその要素だけ飛ばし、DB の書き込みに失敗したらエラーとして数えて、その種類の残りを入れない。
+Web のインストーラー（`install/`）は、`install/setup.info.php` で `catalog()` と `plan()` を呼び、`same` を除いたものをオプション画面（`install/actions/options.php`）に並べる。オプション画面には、名前・版・説明を出す。チェックボックスの値は要素の名前で、種類ごとの欄（`template[]`・`tmplvar[]`・`chunk[]`・`module[]`・`plugin[]`・`snippet[]`）で送る。`user_disabled` のプラグインは、チェックを外した状態で「このサイトでは無効にしてあります」を添えて出す。実行の段（`install/instprocessor.php`）は、`EvoElementInstaller::isSelected()` で選ばれた要素（名前で選んだもの、サンプルを入れるときの `sample` の要素、新規インストールの `base` の要素。アップデートでは選んだものだけ）を、種類の順に `install()` へ渡す。本体のファイルが無い要素はその要素だけ飛ばして結果に理由を出し（エラーの数には入れない）、DB の書き込みに失敗したらエラーとして数えて、その種類の残りを入れない。
 
 ## 検証とクラス
 

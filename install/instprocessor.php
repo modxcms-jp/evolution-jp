@@ -345,12 +345,26 @@ foreach ($elementPlan as $item) {
         $elementsToInstall[$manifest->type()][] = $item;
     }
 }
+// manifest.json・旧い雛形を読めない、本体が無い、で外した要素。入らないことを結果に出す（エラーの数には入れない）
+$elementsSkipped = [];
+foreach ($elementInstaller->notices() as $notice) {
+    if ($notice['kind'] === EvoElementInstaller::SKIPPED) {
+        $elementsSkipped[$notice['type']][] = $notice;
+    }
+}
 foreach (installElementHeadings() as $type => $heading) {
-    if (empty($elementsToInstall[$type])) {
+    if (empty($elementsToInstall[$type]) && empty($elementsSkipped[$type])) {
         continue;
     }
     printf("<h3>%s:</h3>\n", lang($heading));
-    foreach ($elementsToInstall[$type] as $item) {
+    foreach ($elementsSkipped[$type] ?? [] as $notice) {
+        $reasons = array_column($notice['context']['errors'] ?? [], 'message');
+        echo ng(
+            hsc($notice['context']['path']),
+            hsc($notice['message'] . ($reasons ? '（' . implode(' / ', $reasons) . '）' : ''))
+        );
+    }
+    foreach ($elementsToInstall[$type] ?? [] as $item) {
         $name = hsc($item['manifest']->elementName());
         try {
             $result = $elementInstaller->install($item['manifest'], $item['options']);
@@ -364,12 +378,7 @@ foreach (installElementHeadings() as $type => $heading) {
             ]);
             // 本体のファイルが無い要素は、その要素だけ飛ばす
             if ($e->reason() === EvoElementInstallException::BODY) {
-                echo ng($name, sprintf(
-                    "%s '%s' %s",
-                    lang('unable_install_' . $type),
-                    hsc($e->path()),
-                    lang('not_found')
-                ));
+                echo ng($name, hsc($e->getMessage()));
                 continue;
             }
             // DB の書き込みに失敗したら、その種類の残りは入れない
@@ -580,4 +589,3 @@ function ng($name, $msg)
 {
     return sprintf('<p>&nbsp;&nbsp;%s: <span class="notok">%s</span></p>', $name, $msg) . "\n";
 }
-
