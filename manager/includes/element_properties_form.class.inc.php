@@ -171,10 +171,27 @@ final class EvoElementPropertiesForm
             }
             return ['properties' => null, 'errors' => $messages];
         }
-        return [
-            'properties' => EvoElementProperties::encode($result['values'], $info['state'] === 'definitions' ? $definitions : null),
-            'errors' => [],
-        ];
+        $keptDefinitions = $info['state'] === 'definitions' ? $definitions : null;
+        // manifest.json とつながっている要素の定義は manifest.json が決める。貼り付けは、つながっていない要素（manifest_path が空）だけ
+        $pasted = $info['state'] === 'manifest' ? [] : EvoElementProperties::definitionsFromLegacy(self::pastedLegacy());
+        if ($pasted) {
+            // 貼り付けた DocBlock の @properties が定義になる。同じ画面で送られた値は、新しい定義の既定値と違うものだけ残す
+            $kept = EvoElementProperties::carryOverValues(EvoElementProperties::encode($result['values'], $keptDefinitions), $pasted);
+            return [
+                'properties' => EvoElementProperties::encode(EvoElementProperties::withoutDefaultValues($kept, $pasted), $pasted),
+                'errors' => [],
+            ];
+        }
+        return ['properties' => EvoElementProperties::encode($result['values'], $keptDefinitions), 'errors' => []];
+    }
+
+    /**
+     * プラグインの編集画面で DocBlock を貼り付けたときに、JS が入れる @properties の行（hidden の legacy_properties）。
+     * 旧形式の文字列のまま受け、読むのは EvoElementProperties::definitionsFromLegacy() の 1 か所。文字列でなければ空
+     */
+    private static function pastedLegacy(): string
+    {
+        return trim(post_strvar('legacy_properties'));
     }
 
     /** POST の配列の欄を、名前（文字列）をキーにして返す。配列でなければ空 */
