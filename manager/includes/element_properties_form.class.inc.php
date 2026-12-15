@@ -1,5 +1,6 @@
 <?php
 
+require_once __DIR__ . '/element_manifest_writer.class.inc.php';
 require_once __DIR__ . '/element_properties.class.inc.php';
 require_once __DIR__ . '/element_types.class.inc.php';
 require_once __DIR__ . '/field_row.class.inc.php';
@@ -35,7 +36,34 @@ final class EvoElementPropertiesForm
     public static function render(string $type, array $row): string
     {
         $info = EvoElementProperties::inspect($row);
-        return self::metaRows($info, self::versionOf($info, $row));
+        return self::metaRows($info, self::versionOf($info, $row))
+            . self::generateRow($type, $row, $info);
+    }
+
+    /**
+     * manifest.json を作るボタンの行。manifest.json とつながっていない既存の要素で、保存できる人にだけ出す
+     * （新規・読み取り専用・つながっている要素には出さない）。処理は manifest.json の生成（EvoElementManifestWriter、a=137）
+     */
+    private static function generateRow(string $type, array $row, array $info): string
+    {
+        $definition = EvoElementTypes::get($type);
+        $id = (int) ($row['id'] ?? 0);
+        if (!$definition || $id < 1 || $info['state'] === 'manifest' || manager()->isElementFormReadOnly($type)) {
+            return '';
+        }
+        $path = EvoElementManifestWriter::relativePath($type, (string) ($row[$definition['name_field']] ?? ''), $id);
+        $help = sprintf(lang('element_manifest_generate_help'), $path);
+        if ($info['state'] === 'definitions') {
+            $help .= "\n" . lang('element_manifest_generate_definitions');
+        }
+        $url = 'index.php?' . http_build_query(['a' => 137, 'element_type' => $type, 'id' => $id], '', '&');
+        return EvoFieldRow::render([
+            'field' => 'manifest-generate',
+            'label' => hsc(lang('element_manifest_generate_label')),
+            'body' => '<input type="button" value="' . hsc(lang('element_manifest_generate')) . '" data-evo-post'
+                . ' data-href="' . hsc($url) . '" data-evo-confirm="' . hsc(lang('confirm_generate_manifest')) . '">',
+            'help' => nl2br(hsc($help)),
+        ]);
     }
 
     /**
@@ -143,10 +171,27 @@ final class EvoElementPropertiesForm
             }
             return ['properties' => null, 'errors' => $messages];
         }
-        return [
-            'properties' => EvoElementProperties::encode($result['values'], $info['state'] === 'definitions' ? $definitions : null),
-            'errors' => [],
-        ];
+        $keptDefinitions = $info['state'] === 'definitions' ? $definitions : null;
+        // manifest.json とつながっている要素の定義は manifest.json が決める。貼り付けは、つながっていない要素（manifest_path が空）だけ
+        $pasted = $info['state'] === 'manifest' ? [] : EvoElementProperties::definitionsFromLegacy(self::pastedLegacy());
+        if ($pasted) {
+            // 貼り付けた DocBlock の @properties が定義になる。同じ画面で送られた値は、新しい定義の既定値と違うものだけ残す
+            $kept = EvoElementProperties::adaptValues(EvoElementProperties::encode($result['values'], $keptDefinitions), $pasted);
+            return [
+                'properties' => EvoElementProperties::encode($kept, $pasted),
+                'errors' => [],
+            ];
+        }
+        return ['properties' => EvoElementProperties::encode($result['values'], $keptDefinitions), 'errors' => []];
+    }
+
+    /**
+     * プラグインの編集画面で DocBlock を貼り付けたときに、JS が入れる @properties の行（hidden の legacy_properties）。
+     * 旧形式の文字列のまま受け、読むのは EvoElementProperties::definitionsFromLegacy() の 1 か所。文字列でなければ空
+     */
+    private static function pastedLegacy(): string
+    {
+        return trim(post_strvar('legacy_properties'));
     }
 
     /** POST の配列の欄を、名前（文字列）をキーにして返す。配列でなければ空 */

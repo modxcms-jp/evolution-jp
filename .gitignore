@@ -24,3 +24,6 @@
 
 # 開発用の依存（composer）
 /vendor/
+
+# 管理画面から生成した要素の manifest.json（利用者のサイトの内容。assets/docs/element-manifest.md）
+/assets/elements/

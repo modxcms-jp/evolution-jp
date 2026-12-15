@@ -33,9 +33,9 @@
 - [x] (2026-12-07) M1: manifest.json の仕様（JSON Schema と文書）、検証のクラス、読み込みのクラス、旧 DocBlock の読み取り、プロパティの値のモデル、CI の検査。今の処理からは呼ばない。同梱 13 件の旧 DocBlock は `parse_docblock()` と、プロパティは `parseProperties()` と、20,000 件の組み合わせで結果が一致した
 - [x] (2026-12-07) M2: 同梱の 13 件を manifest.json と本体のファイルへ分け、インストーラーが manifest.json を読む。版の検査（CI）を新しい形にする。古い `*.install_base.tpl` を消すマイグレーション。新規インストール（サンプルあり・なし）は main と比べて計画どおりの違いだけ、1.3.1J からのアップデートで同梱の要素が 1 回ずつ並び 13 件の雛形が消えることを確かめた
 - [x] (2026-12-07) M3: DB に `manifest_path`・`version` の列を足し、`properties` を JSON へ移すマイグレーション。実行時（DocumentParser・キャッシュ・モジュールの実行）とインストーラーの書き込みを新しい形にする。1.3.1J からのアップデートで、渡る値は決めた `menu`・`list-multi` の差だけ、ページの HTML とプラグインの実行順は同じ、再実行と途中の失敗からの再開で同じ結果、MySQL 5.7 でも通ることを確かめた
-- [ ] M4: 管理画面（プロパティの表示・編集・保存、manifest.json の生成、異常時の警告、プラグインの貼り付け、版の表示）。M4a と M4b の 2 本に分ける（Decision Log）
+- [x] (2026-12-15) M4: 管理画面（プロパティの表示・編集・保存、manifest.json の生成、異常時の警告、プラグインの貼り付け、版の表示）。M4a と M4b の 2 本に分けた（Decision Log）
   - [x] (2026-12-08) M4a: プロパティの表の表示・編集・保存、状態ごとの知らせ（生成ボタンを除く）、版の表示、M3 の一時の扱いを消す、M3 から回した 2 件。本人の目視を経て、専用の「プロパティ」タブ・いつも編集できる行・追加のパラメーターの形にした（Decision Log の M4a）。1.3.1J から上げた同梱の 6 要素を触らずに保存して `properties` が変わらないことを確かめた
-  - [ ] M4b: manifest.json の生成（アクションとボタン）、プラグインの DocBlock の貼り付け
+  - [x] (2026-12-15) M4b: manifest.json の生成（a=137 と 6 種類の編集画面のボタン）、プラグインの DocBlock の貼り付けで `@properties` を定義として受ける。自己レビューで、生成した manifest.json に既定値を書かずサイトの値を DB の `values` に残す形に改めた（Decision Log の 2026-12-15）。生成の前後で実行時に渡る値が変わらないことと、外を指すリンクの先に書かないことを確かめた
 - [ ] M5: 要素の登録・更新の共通の処理（Web・CLI 共通）。インストーラーの選択を添字でなく名前にする。`prc_ins*.inc.php` と古い関数を消す
 - [ ] 検証（Validation and Acceptance の表）と文書の仕上げ
 
@@ -107,6 +107,13 @@ M4a の実装（2026-12-07〜08）で分かったこと:
 50. 要素の編集画面は `form#mutate` なので、各テーマの `form#mutate input`（300px、層の外）が共通の `.settings td input[type=text]`（250px）に勝つ。プロパティの文字の欄はグローバル設定より 50px 広い（#2150）。
 51. 旧形式のプロパティにも manifest.json にも、もともと多言語の文言は無い（ラベルは書いた言語のまま出る）。
 
+M4b の実装（2026-12-15）で分かったこと:
+
+52. 自己レビューで、D16 のとおり既定値にサイトの今の値を入れると、生成した manifest.json にサイトの設定値（SMTP のパスワード・API キーなど）が入り、`assets/elements/` の URL からログインなしに読めることが分かった。Surprises の 34（同梱の manifest.json は中身が定義だけなので URL から開けてよい）は、生成したものには当てはまらない。
+53. DBAPI の `exec()` は、失敗すると処理を止める（`evo()->messageQuit()`）。生成の処理に書いた「DB の更新に失敗したとき」の分岐は通らないので消した。そのときファイルは残り、もう一度押すと「つなぐ」になる。
+54. tester の確かめで、サンプルの同梱の要素はほぼすべて manifest.json とつながっていて、つながっていないのは Minimal Template だけだった。生成の検証に使う要素は、DB に直接作る（`INSERT` か管理画面の新規作成）。
+55. 生成した manifest.json の TV の `templateAssignments` とプラグインの `events` は、名前の順に並ぶ（DB から読むときに名前で並べるため。プラグインのイベントの実行順は manifest.json ではなく DB の `priority` が持つ）。
+
 ## Decision Log
 
 - 2026-12-07 / ユーザー: 既存の DB のプロパティを移すとき、同梱の要素の既定値と同じ値は「未設定」として移す。既定値と違う値は設定値として残す。今の表示は変わらず、あとで同梱の既定値を変えたときにそのサイトにも届く。
@@ -160,7 +167,7 @@ M4a の実装（2026-12-07〜08）で分かったこと:
 - D13 `DocumentParser::parseProperties()` は、配列ならそのまま、JSON の文字列なら `definitions` の既定値と `values` を合わせたもの、旧形式の文字列なら今の読み方で返す。外部のコードと前からあるマイグレーション（Surprises の 19）が呼ぶ公開の関数なので、旧形式も読み続ける。DB に書くのは JSON だけにする。
 - D14 実行時に manifest.json を毎回読まないよう、スニペット・プラグインのキャッシュ（`temp/cache/snippet.siteCache.idx.php`・`plugin.siteCache.idx.php`）には、既定値と設定値を合わせた配列を入れる。manifest.json を直したら、キャッシュを消すまで反映されない（文書に書く。アップデーター・`php evo.php migrate`・管理画面の保存はキャッシュを消す）。
 - D15 CLI のコマンドは足さない。共通の処理は CLI の `bootstrap.php` を読み込めば呼べることを、検証で `php -r` から確かめる。コマンドは #485・#668 が作る（同梱の要素の同期のコマンド #2065 は対応しないで閉じている）。
-- D16 生成した manifest.json の既定値は、その要素の今の実際の値にする（D6 の「manifest.json が無い要素」と同じ考え）。生成したあと、既定値と同じになった設定値は未設定にする（ユーザーの決定と同じ決まり）。実行時に渡る値は変わらない。
+- D16 2026-12-15 に改めた（下の決定）。生成した manifest.json の既定値は、その要素の今の実際の値にする（D6 の「manifest.json が無い要素」と同じ考え）。生成したあと、既定値と同じになった設定値は未設定にする（ユーザーの決定と同じ決まり）。実行時に渡る値は変わらない。
 - D17 管理画面の `list` は、今の「全部の選択肢を並べた枠（`size` 付きの select）」ではなく、普通のドロップダウンにする（`menu` と `list` を 1 つの型にまとめるため）。
 - D18 PR #2116（#1743。要素の `locked` 列を消す）を先に取り込んでから M2・M3 に入る。manifest.json にロックの項目は作らない。
 - D19 `assets/elements/` の生成の処理の権限は、その種類の要素の保存と同じ（`manager()->canSaveElement($type, 'edit')`）。新しいアクションの番号は `manager/index.php` の switch と CSRF の一覧（`manager/includes/csrf_token.php` の `csrfProtectedActions()`）に足す。ManagerAPI の `ROUTE_OPERATIONS`（入口の権限の表）は別の作業（#1357）が直している最中なので、その取り込みのあとに足す（表に無い入口は通るので、処理の中で必ず `canSaveElement()` を確かめる）。
@@ -247,6 +254,24 @@ M4a の実装（2026-12-07〜08）で分かったこと:
   - `list-multi` の `options` の空文字は誤り（送信の「何も選ばない」の空の項目と区別できない。Codex の指摘）。`list` の空文字は置ける。
   - manifest.json の中身: 画面を出すときに `EvoElementManifest::source()` を `<template>` に `hsc()` で埋め込み、`element-manifest-view.js`（`EvoElementManifestView`）が `textContent` で `<pre>` に移して `EvoDialog` で見せる。要素の 6 画面すべて。`EvoDialog` に `options.node`・`options.wide` を足した。ボタンをリンクの見た目にする共通の部品 `.evo-link-button` を新設した。
   - 入力欄の幅はテーマの `form#mutate input` が決めていて、グローバル設定より 50px 広い。テーマの規則を寄せるのは #2150 に分けた。
+
+- 2026-12-15 / 本人 / 決定: 生成した manifest.json に既定値（`default`）を書かない。サイトの今の値（それまでの既定値と設定値）は、すべて DB の `values` に残す。実行時に渡る値は変わらない。D16 はこれで改める。
+  - 理由: `assets/elements/` は Web から開け、既定値に入るサイトの設定値（SMTP のパスワード・API キーなど）がログインなしに読める（Surprises の 52）。この CMS は非エンジニアがレンタルサーバーに置くことが多いので、`.htaccess` などサーバーの設定に頼らない（WordPress も同じ事情で、秘密は DB と `wp-config.php` に置く）。
+  - 選ばなかった案: `.htaccess` で `assets/elements/` を読ませない（`.htaccess` を読まないサーバー・規則を足せない環境で効かない）。置き場所を Web の外へ移す（レンタルサーバーではサイトのルートの外に書ける場所がサーバーごとに違い、D3 の置き場所の決まりを作り直すことになる。planner の見立て）。
+  - 決まりは `assets/docs/file-storage.md` の決まり 5（Web からそのまま開ける場所に、秘密になりうる値を書かない）に書いた。配るときは、作り手が既定値を手で書く。
+  - 2026-12-15 / Claude / 補い（見直しのレビューの指摘）: 値が空（`''`・`[]`）の欄だけは、その空を `default` に書く。`values` に残すと、生成のあと何も触らずに保存したとき「既定値の無い欄の空は未設定」で消え、実行時に渡らなくなるため。空は秘密にならないので本人の決定に反しない。空を `default` にできない欄（integer の `''`、`options` に `''` の無い list の `''`。DocBlock の貼り直しのあとに起きうる）は生成を止める。list-multi の `''` は `[]` と同じ空として `default: []` にする。決まり 5 は、本体が `assets/`・`content/` に書くものに絞った（スナップショットの `temp/backup/` の守りは #2262 で扱う）。
+- 2026-12-15 / Claude / M4b の実装で決めたこと:
+  - 生成のアクションは 137（`element_type` と `id` を URL のクエリで受ける。`EvoCsrf.post()` は本文にトークンだけを送るため）。`manager/index.php` の switch・`csrfProtectedActions()`・`actionlist.inc.php` に足した。`ROUTE_OPERATIONS` には足さず、処理（`generate_manifest.processor.php`）の中で `canSaveElement($type, 'edit')` を確かめる（D19）。
+  - 成功はトースト（`manager()->notice()`）、失敗はダイアログ（`manager()->noticeDialog()`）で、要素の編集画面へ戻る。文言のキーは `notice_manifest_*`（失敗の理由は `notice_manifest_error_<理由>`）。
+  - ボタンは 6 種類の編集画面の「設定」タブの「manifest.json の作成」の行（`data-field="manifest-generate"`）。新規・読み取り専用・状態 `manifest` では出さない。`manifest_error` では出すが、つながった先のファイルがあるのに読めないときは上書きせずにエラー（ファイルが無いときは作り直す）。`definitions` の状態では、行の説明に「定義は今 DB にあり、作成すると manifest.json に移る」を足す（M4a から渡した「生成ボタンの近くに説明」）。
+  - 書く前に、組み立てた中身を `EvoElementManifest::fromArray()` で確かめ、生成の前の実行時の値（`effective()` に今の定義と設定値）と、生成のあとの値（書く manifest.json の定義と、DB に書く最終の `values`）が同じかを確かめる。違えば何も書かない（`verify_before`）。
+  - `properties` の列を書くのはスニペット・プラグイン・モジュールだけ（ほかの 3 種類は列が無い）。`version` は、列の値が `normalizeVersion()` で SemVer に直せたときだけ書く。名前の形に合わない定義が 1 つでもあれば、生成せずにエラーにし、名前を挙げる（黙って捨てない。M4a から渡した点）。定義の無い設定値は `properties` に入れず `values` に残す。
+  - 書く先のディレクトリが `assets/` の外を指すリンクなら書かない。`mkdir()` の前に、すでにある一番近い祖先の `realpath()` で確かめ（`isInsideAssets()`。外のリンクの先に空のディレクトリも作らない）、作ったあとにもう一度確かめる（`file-storage.md` の決まり 4）。
+  - 書く先にサイトが置いた正しい manifest.json があれば、書かずにつなぎ、値は `adaptValues()`（`carryOverValues()` のあと `withoutDefaultValues()`）でつなぐ先の既定値と同じものを未設定にする。貼り付けた DocBlock の定義に替えるときも同じ関数で合わせる（値の合わせ方を 1 か所にする）。
+  - プラグインの DocBlock の貼り付け: JS は `@properties` の行を旧形式のまま hidden の `legacy_properties` に入れるだけで、読まない。保存の `fromPost()` が、状態 `manifest` でないとき（`manifest_error` と `prop_form` の無い送信を除く）だけ `definitionsFromLegacy()` で新しい `definitions` にする。`@version` は使わず、説明にバージョンを付けない。入力エラーで編集画面へ戻したときは、送った `legacy_properties` を hidden に戻す。
+  - 貼り付けた DocBlock は、テキストエリアの blur のたびに読み直され、保存すると DB の `definitions` が貼り付けたもので置き換わる。名前・説明・イベント・カテゴリーも blur で上書きする今の動きにそろえた。管理画面で定義に対してできるのは削除だけなので、置き換えで失う編集は無い。
+  - DB の更新の失敗は DBAPI が止める（Surprises の 53）。ファイルは残り、もう一度押すとつなぐ。要素を消しても `assets/elements/` の manifest.json は残り、同じ名前で作り直して生成するとそのファイルにつながる（種類と名前が同じとき）。
+  - `.gitignore` に `/assets/elements/` を足した（開発の作業ツリーで生成したファイルが未追跡で出ないように）。
 
 計画の分け方（提案）: 1 つの ExecPlan で、1 マイルストーン = 1 PR にする（5 本）。M1 → M2 → M3 の順に積み、M4 と M5 は M3 のあとならどちらが先でもよい（並べて進めてもよい）。M4 が大きくなりそうなら、M4a（プロパティの表示・編集・保存・版の表示）と M4b（生成・警告・貼り付け）に分ける。どれも 1.4 のリリースの前にそろえる（途中の main は、各 PR が単独で壊れない形にする。M3 の「管理画面の一時の扱い」を参照）。
 
@@ -358,27 +383,28 @@ DocBlock の読み方（`install/functions.php` の `parse_docblock()` 190-263�
 
 ### M4: 管理画面
 
-- プロパティの表（スニペット・プラグイン・モジュール）: 定義（manifest.json か `definitions`）を、サーバー側で行に組み立てる。1 行に、ラベル（`hsc()`）・説明・型に合った入力欄・「既定値を使う」（チェックしていると未設定。入力欄には既定値を出して触れなくする）を置く。`required` は印だけ。定義に無い設定値は「定義に無い設定」の欄に名前と値を出し、消すチェックを付ける。行は `EvoFieldRow` と `assets/docs/manager-form-row.md` の決まりで組み、`element-properties.js` は「既定値を使う」の切り替えだけの小さなスクリプトに置き換える（`var` で定義する。`assets/docs/jquery-migration.md`）。
-- 保存: `prop_value[名前]`・`prop_default[名前]`（既定値を使う）・`prop_remove[名前]` を `postv()` で配列として受け、`EvoElementProperties::valuesFromForm()` で設定値を作る（型と選択肢に合わない値は保存せずに編集画面へ戻して知らせる）。`manifest_path` はフォームから受けない。M3 の一時の扱いを消す。
-- 状態ごとの表示（`manager()->notice()` か画面の中の知らせ。`assets/docs/manager-notice.md`）:
-  - `manifest_path` も `properties` も空: 何も出さない。画面の下のほうに「manifest.json を作る」の小さなボタンだけ置く。
-  - `manifest_path` があり、読めて正しい: 表を出す。識別子・版・パスを読むだけの欄で出す。
-  - `manifest_path` があるが、ファイルが無い・読めない・空・JSON として壊れている・スキーマに合わない: 警告（理由とパス）。設定値は名前と値の表で出し、保存しても消さない。生成ボタンは出すが、壊れたファイルは上書きしない（下の生成の決まり）。
-  - `manifest_path` が空で `definitions` がある: 「manifest.json がありません」の知らせと生成ボタン。表は `definitions` から出す。
-  - `manifest_path` が空で `values` だけがある（定義が失われている）: 警告と生成ボタン。表は名前と値で出す（型は `string` とみなす）。
-- manifest.json の生成（新しいアクション。D19）: 種類と id を POST で受け、`EvoElementManifestWriter::generate($type, $id)` を呼ぶ。
+M4a（表・保存・状態ごとの知らせ・版の表示）と M4b（生成・貼り付け）の 2 本に分けた。画面の形は本人の目視で決めた（Decision Log の M4a）。
+
+- プロパティのタブ（スニペット・プラグイン・モジュール。M4a）: 専用の「プロパティ」タブに置く（元の「プロパティ」タブは「設定」にした）。部品は `EvoElementPropertiesForm`（`manager/includes/element_properties_form.class.inc.php`）の `tab()`。定義（manifest.json か `definitions`）からサーバー側で行を組み、グローバル設定と同じ `table.settings-table` で、`group` ごとに見出し（`h3.settings-section`）を分ける。
+  - 行はいつでも編集できる。「既定値を使う」のチェックと `prop_default[]` は作らない。既定値と違う行だけ、ラベルの横に ↺（既定値に戻す）と「既定値: …」を出す。既定値と同じ値で保存すると未設定。既定値の無い欄は空で保存すると未設定、既定値のある欄を空にすると `""`。
+  - 入力欄は型で決める: `string`・`integer` は文字の欄、`textarea`（と改行を含む値）は textarea、`list` は選択肢が 3 つ以下ならラジオでほかはドロップダウン（D17）、`list-multi` はチェックボックス。選択肢に無い今の値は「（選択肢にありません）」として残す。`placeholder` があれば空の欄に出す。`required` は印だけ。
+  - 定義の無い名前と値は「追加のパラメーター」（足す・直す・空にして消す。新規作成でも使える）。`definitions` の状態の行には「消す」（定義ごと消す。画面で定義に対してできるのは削除だけ）。
+  - JS は `manager/media/script/element-properties.js` の `EvoPropertyDefaults`（↺ の出し分けと「行を足す」だけ）。
+- 保存（M4a）: `EvoElementPropertiesForm::fromPost()` が `prop_value[名前]`・`prop_remove[名前]`・`prop_new_name[]`・`prop_new_value[]`・`prop_form`（表を出した印。無ければプロパティを変えない）を受け、`EvoElementProperties::valuesFromForm()` で設定値を作る。型と選択肢に合わない値は保存せずに編集画面へ戻して知らせる（`redirectToElementForm()`）。`manifest_path` はフォームから受けない。M3 の一時の扱い（`properties_readonly.inc.php`）は消した。
+- 状態は `EvoElementProperties::inspect()` の `none`・`manifest`・`manifest_error`・`definitions` の 4 つ（値だけの行は `none`。定義の無い値は追加のパラメーター）。知らせは `manifest_error` のときだけ、タブの先頭に `.warning` の段落で、場所と理由と「保存しても設定値は消えない」を出す。識別子・バージョン・manifest.json の場所は「設定」タブの説明の下の行に出し、場所を押すと中身を `EvoDialog` で見せる（`element-manifest-view.js`）。チャンク・テンプレート・TV も同じ行を出す（`EvoElementPropertiesForm::render()`）。
+- manifest.json の生成（M4b。アクション 137。D19）: 6 種類の編集画面の「設定」タブに「manifest.json の作成」の行（`data-field="manifest-generate"`）を出す。新規・読み取り専用・状態 `manifest` では出さない。行の説明に作成先のパスを出し、`definitions` の状態では「定義は今 DB にあり、作成すると manifest.json に移る」を足す。押すと確認のあと `index.php?a=137&element_type=<種類>&id=<id>` へ POST する（CSRF の一覧に載せるので GET は 405）。処理（`manager/processors/element/generate_manifest.processor.php`）は `canSaveElement($type, 'edit')` を確かめてから `EvoElementManifestWriter::generate($type, $id)` を呼び、成功はトースト、失敗はダイアログを積んで編集画面へ戻る。
   - 書く先は D3 の `assets/elements/<種類>/<ディレクトリ名>/manifest.json`。
-  - 書く先にファイルがあり、正しい manifest.json で `type` と `elementName` がこの要素と同じなら、書かずにその manifest.json につなぐ（`manifest_path` を入れる）。違う・壊れている・読めないなら、何も変えずにエラー（上書きしない）。
-  - 書くときは同じディレクトリの一時ファイルに書いてから `rename()` で置き換え、書いたあと `EvoElementManifest::fromFile()` で読み直してから、DB の `manifest_path` を入れ、`definitions` を消し、既定値と同じになった設定値を未設定にする（D16）。DB の書き換えに失敗したら、ファイルは残し（次に押すと上の「つなぐ」になる）、エラーを出す。
+  - 書く先にファイルがあり、正しい manifest.json で `type` と `elementName` がこの要素と同じなら、書かずにつなぐ。値は `adaptValues()` で、つなぐ先の既定値と同じものを未設定にする。違う・壊れている・読めないなら、何も変えずにエラー（上書きしない）。`manifest_error` で、つながった先のファイルがあるのに読めないときも同じ。
+  - 中身: `schemaVersion: 1`、`name: "local/<名前>"`（ユーザーの決定。名前に `/` や制御文字があれば `local/id-<id>`）、`type`、`elementName`、`version`（列の値が SemVer に直せるとき）、`description`、`category`（カテゴリーの名前）、プラグインは `events`、モジュールは `guid`・`sharedParams`、TV は `caption` などと `templateAssignments`、`properties`（定義だけ。空でない `default` は書かない。空の値の欄だけ空を `default` に書く）。`file` は書かない（本体は DB のまま。#586 で扱う）。
+  - 値: サイトの今の値（定義の既定値と設定値。設定値が勝つ。定義の無い設定値も）は、すべて DB の `values` に残す（`prepare()`）。例外は値が空（string・textarea・list の `''`、list-multi の `[]`）の欄で、その空を `default` に書いて `values` から外す（空は秘密にならない。`values` に残すと、生成のあと何も触らずに保存したとき「既定値の無い欄の空は未設定」で消える）。空を `default` にできない欄（integer の `''`、`options` に `''` の無い list の `''`）は、生成を止める（`empty_not_representable`）。生成した manifest.json は URL で開けるので、サイトの値を書かない（Decision Log の 2026-12-15、`file-storage.md` の決まり 5）。実行時に渡る値は変わらない。名前の形に合わない定義があれば、生成せずにエラー。
+  - 書く前に、中身を `EvoElementManifest::fromArray()` で確かめ、前後の実行時の値（`effective()`）が同じかを確かめる。書く先のディレクトリが `assets/` の外を指すリンクなら、`mkdir()` の前に止める（`isInsideAssets()`）。同じディレクトリの一時ファイルに書いて `rename()` で置き換え、`fromFile()` で読み直してから、DB の `manifest_path` を入れ、`properties` を `values` だけにする（`definitions` を消す。列があるスニペット・プラグイン・モジュールだけ）。DB の更新の失敗は DBAPI が止める（ファイルは残り、もう一度押すとつなぐ）。
   - 書けない（ディレクトリを作れない・権限が無い）ときは、パスと「`assets/elements/` に書き込めるようにする」直し方を出し、DB は変えない。
-  - 中身: `schemaVersion: 1`、`name: "local/<名前>"`（ユーザーの決定）、`type`、`elementName`、`description`、`category`（カテゴリーの名前）、`version`（列にあれば）、`properties`（定義。既定値は今の実際の値）、プラグインは `events`（今のイベントの紐付け）、モジュールは `guid`・`sharedParams`、TV は `caption` など。`file` は書かない（本体は DB のまま。#586 で扱う）。
-  - 成功・失敗は `evo()->logEvent()` に残し、キャッシュを消す。
-  - チャンク・テンプレート・TV の編集画面にも、パスと版の表示と生成ボタンを出す（プロパティの表は無い）。
-- プラグインの DocBlock の貼り付け（`mutate_plugin.dynamic.php` 62-200）: 名前・説明・イベント・カテゴリーを埋めるのは今のまま。説明に版を付けない。`@properties` の行は、そのまま hidden の `legacy_properties` に入れ、保存の処理が `EvoElementProperties::definitionsFromLegacy()` で `definitions` にする（manifest.json の無いプラグインのときだけ）。旧形式の読み方を PHP の 1 か所にまとめる。
-- 版の表示: 要素の管理（`manager/actions/element/resources.static.php`、a=76）とモジュールの管理（`modules.static.php`、a=106）の一覧で、`version` の列を説明の前に `<strong>`（`hsc()` を通す）で出す。左のツリーの要素のタブなど、ほかに説明を出す所は実装のときに `grep -rn "description" manager/actions manager/frames manager/includes` で確かめる（要確認）。
-- 複製: `EvoElementTypes::all()` の `copy_fields` に `manifest_path`・`version` を足す（定義は同じ manifest.json を共有し、設定値は行ごと）。
-- 言語ファイル: `manager/includes/lang/` の各言語に文言を足す（`assets/docs/ui-wording.md`、CI の `lang-key-lint`）。
-- 文書: `assets/docs/manager-components.md` 33（`element-properties.js` の役目）、`assets/docs/element-manifest.md` に管理画面の扱いを足す、`assets/docs/method-index.md` に新しいメソッドを足す。
+  - 成功・失敗は `evo()->logEvent()` に残し、成功したときだけキャッシュを消す。
+- プラグインの DocBlock の貼り付け（M4b。`mutate_plugin.dynamic.php`）: 名前・説明・イベント・カテゴリーを埋めるのは今のまま（テキストエリアの blur で読む）。説明にバージョンを付けず、`@version` は使わない。`@properties` の行はそのまま hidden の `legacy_properties` に入れ（JS は読まない）、保存の `fromPost()` が、状態 `manifest` でないとき（`manifest_error` を除く）だけ `definitionsFromLegacy()` で `definitions` にし、同じ画面で送った値を `adaptValues()` で合わせる。入力エラーで戻したときは `legacy_properties` を戻す。
+- 版の表示（M4a）: 要素の管理（`resources.static.php`、a=76）とモジュールの管理（`modules.static.php`、a=106）の一覧で、`version` の列を説明の前に `<strong>`（`hsc()` を通す）で出す。要素を選ぶ・並べる画面（要素の選択画面・テンプレートの割り当て済み TV・DocManager の一覧）は説明だけのまま。
+- 複製: `EvoElementTypes::all()` の `copy_fields` の `manifest_path`・`version` は M3 で足した。
+- 言語ファイル: `manager/includes/lang/` の日本語と英語に文言を足す（`assets/docs/ui-wording.md`。画面では「版」でなく「バージョン」）。
+- 文書: `assets/docs/element-manifest.md` の「管理画面」と「管理画面からの生成」、`assets/docs/manager-components.md`（`element-properties.js` の役目）、`assets/docs/method-index.md`。M4b で `assets/docs/file-storage.md` の決まり 5 と、`AGENTS.md` の「AIが誤りやすいポイント」の 1 行を足した。
 
 ### M5: 共通の登録・更新の処理
 
@@ -440,24 +466,31 @@ DocBlock の読み方（`install/functions.php` の `parse_docblock()` 190-263�
    - 期待: `Applied <ID>`、内容は上と同じ
    - コミットの案: `feat(db): 要素の manifest_path と版の列を足し、プロパティを JSON に移す`、`refactor(parser): プロパティの既定値を manifest.json から読む`
 4. M4
-   - 編集: 3 つの編集画面と 3 つの保存の処理、`manager/actions/element/` のプロパティの表の部品（新規）、`manager/media/script/element-properties.js`（置き換え）、`manager/includes/element_manifest_writer.class.inc.php`（新規）、生成の処理（`manager/processors/element/generate_manifest.processor.php`、新規）、`manager/index.php`、`manager/includes/csrf_token.php`、`mutate_plugin.dynamic.php`（貼り付け）、`resources.static.php`・`modules.static.php`、チャンク・テンプレート・TV の編集画面、`manager/includes/element_types.class.inc.php`（`copy_fields`）、言語ファイル、文書
-   - 実行（Playwright、`adaptive-validation-runner` の手順）: M3 のあとのサイトで、QM の編集画面を開き、`tbwidth` の「既定値を使う」を外して空にして保存 → DB と出力を見る。もう一度「既定値を使う」に戻して保存
-   - 期待: 空にしたときは `{"values":{"tbwidth":""}}` で、QM に空の幅が渡る。戻すと `values` から消え、既定値の `90%` が渡る
-   - 実行: `PropDump` の編集画面で「manifest.json を生成する」を押す
-   - 期待: `assets/elements/snippet/PropDump/manifest.json` ができ、`name` が `local/PropDump`、`a` の `default` が `x`。DB の `manifest_path` が入り、`definitions` が消え、`values` は空のまま。出力は前と同じ
-   - 実行（権限不足）: `chmod 555 assets/elements/snippet`（無ければ `assets/elements`）にしてから、別のスニペットで生成を押す
-   - 期待: パスと直し方のエラー。DB は変わらず、`assets/elements/` に一時ファイルも残らない
-   - 実行（既にあるファイル）: 生成した manifest.json を壊した JSON（`{`）に書き換えてから、`PropDump` の `manifest_path` を空に戻して生成を押す
-   - 期待: 上書きせずにエラー。正しい manifest.json に戻してから押すと、書かずにつなぐ
+   - 編集（M4a）: 6 つの編集画面（`manager/actions/element/mutate_*.dynamic.php`）と 3 つの保存の処理、`manager/includes/element_properties_form.class.inc.php`（新規）、`manager/includes/element_properties.class.inc.php`、`manager/media/script/element-properties.js`（置き換え）・`element-manifest-view.js`（新規）・`evo-dialog.js`、`manager/media/style/common/forms.css`、`resources.static.php`・`modules.static.php`、`manager/actions/element/properties_readonly.inc.php`（削除）、言語ファイル、文書
+   - 編集（M4b）: `manager/includes/element_manifest_writer.class.inc.php`・`manager/processors/element/generate_manifest.processor.php`・`tests/Unit/ElementManifestWriterTest.php`（新規）、`manager/index.php`・`manager/includes/csrf_token.php`・`manager/includes/actionlist.inc.php`（a=137）、`element_properties.class.inc.php`（`withoutDefaultValues()`・`adaptValues()`）、`element_properties_form.class.inc.php`（生成の行・貼り付け）、`mutate_plugin.dynamic.php`（貼り付け）、言語ファイル、`.gitignore`、`assets/docs/element-manifest.md`・`file-storage.md`・`method-index.md`、`AGENTS.md`
+   - 実行（単体）: `docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/w -w /w php:7.4-cli vendor/bin/phpunit --filter ElementManifestWriter`
+   - 期待: 通る（空でない `default` を書かないこと、`prepare()` で実行時の値が変わらないこと、生成のあと何も変えずに保存する往復で実行時の値が変わらないこと、名前の形に合わない定義のエラー、種類ごとの項目、外を指すリンクの判定）
+   - 実行（Playwright、`adaptive-validation-runner` の手順）: M3 のあとのサイトで、QM の編集画面の「プロパティ」タブを開き、`tbwidth` の欄を空にして保存 → DB と出力を見る。↺ を押して（欄が既定値の `90%` に戻る）保存
+   - 期待: 空にしたときは `{"values":{"tbwidth":""}}` で、ラベルの横に ↺ と「既定値: 90%」が出て、QM に空の幅が渡る。↺ のあとの保存で `values` から消え、既定値の `90%` が渡る
+   - 実行（生成）: `PropDump` の編集画面の「設定」タブで、「manifest.json の作成」の行の説明（作成先のパスと、定義が DB から移ること）を見てから、ボタンを押して確認に答える
+   - 期待: 成功のトーストが出て、`assets/elements/snippet/PropDump/manifest.json` ができる。`name` は `local/PropDump`、`properties` の各項目に `default` が無い。DB の `manifest_path` が入り、`properties` は `definitions` が消えて `values` に `a=x`・`b=0`・`c=q`・`d=s`・`e=[u,w]`・`g=1=2&1` が入る（`f` は既定値が無かったので入らない）。文書の出力は前と同じ。「設定」タブに生成の行は出なくなる
+   - 実行（ほかの種類）: TV とプラグイン（つながっていないもの。サンプルではつながっていないのは Minimal Template だけなので、DB に直接作る。Surprises の 54）で生成する
+   - 期待: TV は `caption`・`inputType` などと `templateAssignments`（テンプレートの名前の順）、プラグインは `events`（名前の順）。イベントの実行順（`site_plugin_events.priority`）は変わらない
+   - 実行（権限不足）: `assets/elements/snippet` を作って `chmod 555` にしてから、別のスニペットで生成を押す
+   - 期待: パスと直し方のエラーのダイアログ。DB は変わらず、`assets/elements/` に一時ファイル（`manifest.json.tmp*`）も残らない
+   - 実行（外を指すリンク）: `assets/elements` を消し、`ln -s /tmp/outside assets/elements`（`/tmp/outside` は空のディレクトリ）にしてから生成を押す
+   - 期待: `assets/` の外を指しているエラー。`/tmp/outside` の中に何もできず（空のディレクトリも作られない）、DB は変わらない
+   - 実行（既にあるファイル）: 生成した `PropDump` の manifest.json を壊した JSON（`{`）に書き換え、編集画面で生成を押す（状態 `manifest_error`）。次に `manifest_path` を空に戻してから押す
+   - 期待: どちらも上書きせずにエラー（ファイルの中身は `{` のまま）。正しい manifest.json に戻してから押すと、書かずにつなぐ（「つなぎました」のトースト）。つなぐ先に既定値があれば、それと同じ値は `values` から消える
    - 実行（壊れた manifest.json）: `assets/snippets/topicpath/manifest.json` を壊して、TopicPath の編集画面を開いて保存し、公開側の出力とシステムログを見る
-   - 期待: 編集画面に警告、設定値（`theme`）は保存のあとも残る。公開側は `theme` の設定値だけで動き、システムログに manifest.json を読めない警告が残る
+   - 期待: 「プロパティ」タブに警告、設定値（`theme`）は保存のあとも残る。公開側は `theme` の設定値だけで動き、システムログに manifest.json を読めない警告が残る
    - 実行（簡単な要素）: 新しいスニペット `return date('Y');` を作って保存し、`[[Year]]` を出す
-   - 期待: 警告も生成の知らせも出ず、年が出る。`properties` は空、`manifest_path` は NULL
-   - 実行（貼り付け）: 新しいプラグインに、M2 より前の `qm.install_base.tpl` の中身（`git show release-1.3.1J:assets/plugins/qm/qm.install_base.tpl`）を貼って保存
-   - 期待: 名前・イベント・カテゴリーが埋まり（今と同じ）、説明に版が付かず、プロパティの表に QM の 20 個が出る（`definitions`）。生成の知らせが出る
-   - 実行: 権限のない人（スニペットの保存の権限を外したロール）で生成の処理に POST を直接送る。CSRF のトークンなしでも送る
-   - 期待: どちらも断られ、ファイルも DB も変わらない
-   - コミットの案: `feat(manager): プロパティの表を manifest.json の定義から組み立てる`、`feat(manager): manifest.json を生成するボタンを足す`
+   - 期待: 警告は出ず、年が出る。`properties` は空、`manifest_path` は NULL。新規の画面には生成の行が出ず、保存のあとの編集画面に出る
+   - 実行（貼り付け）: 新しいプラグインに、M2 より前の `qm.install_base.tpl` の中身（`git show release-1.3.1J:assets/plugins/qm/qm.install_base.tpl`）を貼って保存する。名前は同梱の QM と同じ `Quick Manager+` になるので、重複で編集画面へ戻される。戻った画面で名前を `QM copy` に変えて保存
+   - 期待: 名前・イベント・カテゴリーが埋まり（今と同じ）、説明にバージョンが付かず、`version` も空のまま。戻された画面でも `legacy_properties` が残り、2 回目の保存で「プロパティ」タブに QM の 20 個が出る（`definitions`。`values` は空）。「設定」タブの生成の行に、定義が DB にあることの説明が出る
+   - 実行: 権限のない人（スニペットの保存の権限を外したロール）で生成の処理に POST を直接送る。CSRF のトークンなしでも送る。GET でも開く
+   - 期待: どれも断られ（GET は 405）、ファイルも DB も変わらない
+   - コミットの案: `feat(manager): プロパティの表を manifest.json の定義から組み立てる`、`feat(manager): manifest.json を生成するボタンを足す`、`feat(manager): プラグインの DocBlock の貼り付けでプロパティの定義を受ける`、`fix(manager): 生成した manifest.json に既定値を書かず、サイトの値を DB に残す`
 5. M5
    - 編集: `manager/includes/element_installer.class.inc.php`（新規）、`install/setup.info.php`・`install/actions/options.php`・`install/instprocessor.php`・`install/functions.php`、`install/processors/`（削除）、マイグレーションのコメント、文書
    - 実行（CLI から呼べるか）: 新規インストールした直後の DB で、要素の表を空にしてから `docker compose exec app php -r 'require "manager/includes/cli/bootstrap.php"; require_once MODX_CORE_PATH."element_installer.class.inc.php"; $i = new EvoElementInstaller(); foreach ($i->plan($i->catalog(), false) as $p) { if (in_array("base", $p["manifest"]->installSet(), true)) { $r = $i->install($p["manifest"]); echo $p["key"], " ", $r["status"], "\n"; } }'`
@@ -480,11 +513,11 @@ DocBlock の読み方（`install/functions.php` の `parse_docblock()` 190-263�
 | アップデーターの再実行 | 何も変わらない（`md5` が同じ） | — |
 | マイグレーションの途中の失敗 | 2 回目で残りだけ移り、最後の状態が同じ | 失敗している間も公開側が動く |
 | `php evo.php migrate` | アップデーターと同じに移る | — |
-| 管理画面の編集・保存 | 「既定値を使う」と空文字の区別、定義に無い設定の削除、型に合わない値で戻される | 簡単な要素（manifest.json なし）の作成・保存・実行、複製、名前の変更 |
-| manifest.json の生成 | 成功、既にある正しいファイルにつなぐ、壊れたファイルを上書きしない、書き込めないときは DB を変えない、権限と CSRF | — |
+| 管理画面の編集・保存 | 行の値を空にして保存すると `""`（既定値の無い欄は未設定）、↺ で戻して保存すると未設定、追加のパラメーターの追加と削除、型に合わない値で戻される | 簡単な要素（manifest.json なし）の作成・保存・実行、複製、名前の変更 |
+| manifest.json の生成 | 成功すると manifest.json の `properties` に `default` が無く、DB の `values` にサイトの今の値がすべて入り、出力が同じ。既にある正しいファイルにつなぐ、壊れたファイルを上書きしない、書き込めないときと `assets/` の外を指すリンクのときは何も書かず DB を変えない、権限と CSRF | 生成の前後の公開側の出力 |
 | 壊れた manifest.json（同梱） | 管理画面の警告、設定値を失わない、公開側はログに警告を残して動く、インストーラーはその要素だけ `ng` で残りを入れる | — |
 | 外部の雛形（`assets/snippets/foo/foo.install_base.tpl` を置く） | インストーラーが一覧に出して入れ、`definitions` を持つ | 今と同じ名前・説明・カテゴリー・プロパティの値で入る |
-| プラグインの DocBlock の貼り付け | 名前・イベント・カテゴリー・プロパティ | 名前・イベント・カテゴリーの埋まり方 |
+| プラグインの DocBlock の貼り付け | 名前・イベント・カテゴリー・プロパティの定義（説明にバージョンを付けない。入力エラーで戻しても定義を失わない） | 名前・イベント・カテゴリーの埋まり方 |
 | CI | `element-manifest-lint`・`element-version-lint` が通る。壊すと落ちる | ほかの CI |
 | 配布 zip | 大きさの差が +30 KiB 以内（雛形の DocBlock が減り、manifest.json・スキーマ・クラスが増える） | 1.7 MiB の基準を超えない |
 
@@ -506,7 +539,8 @@ Issue の完了条件との対応: 仕様・スキーマ・共通の読み込み
 - M1: ブランチ `refactor/2075-m1-element-manifest`（2026-12-07、origin/main から。Issue に紐づけない。計画のコミットを持ってきて、M1 の PR に含める。PR の本文は `Refs #2075`）。PR #2121（マージ済み）
 - M2: ブランチ `refactor/2075-m2-element-manifest`（2026-12-07、M1 のマージ後の origin/main から。Issue に紐づけない。PR の本文は `Refs #2075`）。PR #2122（マージ済み）
 - M3: ブランチ `refactor/2075-m3-element-manifest`（2026-12-07、M2 のマージ後の origin/main から。Issue に紐づけない。PR の本文は `Refs #2075`）。PR #2131（マージ済み）
-- M4a: ブランチ `refactor/2075-m4-element-manifest`（2026-12-07、M3 のマージ後の origin/main から。Issue に紐づけない。PR の本文は `Refs #2075`）。PR #2139
+- M4a: ブランチ `refactor/2075-m4-element-manifest`（2026-12-07、M3 のマージ後の origin/main から。Issue に紐づけない。PR の本文は `Refs #2075`）。PR #2139（マージ済み）
+- M4b: ブランチ `refactor/2075-m4b-element-manifest`（2026-12-15、origin/main 76fd417cc から。Issue に紐づけない。PR の本文は `Refs #2075`）。PR #2263
 - 関係する Issue: #2138（同梱のスニペットの引数を `properties` に宣言する。M4a のあと）、#2143（manifest.json の文言を言語ごとに書く）、#2144（言語ファイルの名前を言語のコードにするかの検討）、#2150（要素の編集画面の入力欄の幅をテーマの規則から共通の規則へ）
 - 関係する Issue・PR: #586（要素の正本をファイルへ。この計画は規約とメタ情報の先行）、#485（CLI のインストーラー。M5 の `EvoElementInstaller` を呼ぶ側）、#668（system:upgrade。同じく呼ぶ側）、#1881（スニペットの引数の宣言。manifest.json の `properties` の上に作る）、#2065（同梱の要素の同期のコマンド。対応しないで閉じた）、#1743・PR #2116（`locked` 列の削除。先に取り込む）、#1357（ManagerAPI の権限の表。M4 の入口の権限の表への追加はこの取り込みのあと）
 - 別の Issue の候補（この計画では直さない）: documentTags の紐付け先 `xRay` が無い（Surprises の 16）、モジュールの設定の共有が働いていない（Surprises の 18）、同名の有効なプラグインが 2 行あるときに経路で動きが違う（Surprises の 7）
@@ -552,11 +586,16 @@ DB の `properties` の例: `{"values":{"tbwidth":"80%"}}`（manifest.json の�
 - `EvoElementProperties::encode(array $values, ?array $definitions): string` — D5。両方空なら `''`。
 - `EvoElementProperties::fromLegacy(string $legacy, ?array $manifestDefinitions): array` — D6。`['values' => …, 'definitions' => …, 'notes' => [...]]`（`notes` は `menu`・知らない型などのログ用）。
 - `EvoElementProperties::definitionsFromLegacy(string $legacy): array` — 旧形式の `@properties` から定義（既定値つき）。
+- `EvoElementProperties::withoutDefaultValues(array $values, array $definitions): array` — 設定値から、定義の既定値と同じもの（比べ方は `sameValue()`）を除く。定義に無い名前と、既定値の無い定義の値は残す。
+- `EvoElementProperties::adaptValues(string $stored, array $newDefinitions): array` — 今の `properties` 列の文字列から、新しい定義のもとで残す設定値（`carryOverValues()` のあと `withoutDefaultValues()`）。既存の manifest.json につなぐ生成と、貼り付けた DocBlock の定義に替える保存が使う。
 - `EvoElementProperties::runtimeValues(array $row): array` — DB の行（`properties`・`manifest_path`）から、実行時に渡す文字列の配列。manifest.json は 1 回の処理で 1 度だけ読む（静的なキャッシュ）。読めなければ設定値だけを返し、`evo()->logEvent()` で警告。
 - `EvoElementProperties::effective(array $definitions, array $values): array` — 既定値と設定値を合わせて文字列にそろえる。
-- `EvoElementProperties::valuesFromForm(array $definitions, array $current, array $posted, array $useDefault, array $remove): array` — `['values' => …, 'errors' => […]]`。
+- `EvoElementProperties::valuesFromForm(array $definitions, array $current, array $posted, array $remove, array $added = []): array` — `['values' => …, 'errors' => [['name', 'path', 'code'], …]]`（`$added` は追加のパラメーターの `['name' => …, 'value' => …]` の組）。
 - `EvoElementProperties::toLegacyString(array $definitions): string` — M2 のつなぎ。M3 で消す。
-- `EvoElementManifestWriter::generate(string $type, int $id): array` — `['status' => 'written'|'linked', 'path' => …]`。失敗は例外（文とパス）。
+- `EvoElementManifestWriter::generate(string $type, int $id): array` — `['path' => サイトのルートからの相対パス, 'created' => bool]`（`created` が偽なら、ある manifest.json に書かずにつないだ）。失敗は `EvoElementManifestWriteException`（`key()` は言語のキー `notice_manifest_error_<key>` の後ろ、`args()` は文に差し込む値、`level()` はログの種類（2 は利用者が直せるもの、3 はファイル・DB の失敗）、`userMessage()` は画面に出す文）。ログ（`evo()->logEvent()`）は成功も失敗も中で残し、成功したときだけキャッシュを消す。権限は呼ぶ側が確かめる。
+- `EvoElementManifestWriter::compose(string $type, int $id, array $row, array $definitions, array $related = []): array` — manifest.json の中身（DB に触れない。`properties` に空でない `default` を書かない）。`$related` は `category`・`events`・`templates`。`relativePath($type, $name, $id)`・`directoryName($name, $id)` は書く先。
+- `EvoElementManifestWriter::prepare(array $definitions, array $values): array` — 生成する定義（空の値だけ `default` に書く）と、DB の `values` に残すサイトの今の値（定義の既定値に設定値を重ねたもの）を `['definitions' => …, 'keep' => …]` で返す。空を `default` にできない欄があれば `EvoElementManifestWriteException`（`empty_not_representable`）。
+- `EvoElementManifestWriter::isInsideAssets(string $base, string $directory): bool` — `$directory`（まだ無くてもよい）が `$base` の `assets/` の実体の中にあるか。すでにある一番近い祖先の `realpath()` で比べ、切れたリンクは外とみなす。
 - `EvoElementInstaller::catalog(): array` / `plan(array $catalog, bool $isUpgrade): array`（各要素 `['key' => 種類:名前, 'manifest' => EvoElementManifest, 'status' => 'new'|'update'|'same'|'user_disabled']`）/ `install(EvoElementManifest $m, array $options = []): array`（`['status' => 'installed'|'upgraded', 'id' => int]`）。失敗は `EvoElementInstallException`。セッションと出力を使わない。
 - `DocumentParser::parseProperties($properties): array` — D13。
 

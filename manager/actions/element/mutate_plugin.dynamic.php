@@ -64,6 +64,10 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
             // Get the value of the php text field
             var src = phpTextarea.value;
 
+            // 貼り付けた DocBlock の @properties の行。保存の処理が読む（manifest.json とつながっていないときだけ）。ここでは読まない
+            const legacyProperties = document.getElementById('legacyProperties');
+            if (legacyProperties) legacyProperties.value = '';
+
             // Is  something in there?
             if (src == '') {
                 // Untick all sys events
@@ -124,6 +128,8 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
 
             });
 
+            if (legacyProperties && theParams.properties) legacyProperties.value = theParams.properties;
+
             // Populate the events
             if (theParams.events) {
                 var events = theParams.events.split(',');
@@ -183,6 +189,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
     ?>
     <input type="hidden" name="id" value="<?= (int) entity('id') ?>">
     <input type="hidden" name="mode" value="<?= hsc(EvoFormFlow::mode('plugin')) ?>">
+    <input type="hidden" name="legacy_properties" id="legacyProperties" value="<?= hsc(entity('legacy_properties', '')) ?>">
 
     <h1><?= lang('plugin_title') ?></h1>
 

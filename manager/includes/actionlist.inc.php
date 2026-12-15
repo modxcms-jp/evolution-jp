@@ -117,6 +117,7 @@ $GLOBALS['action_list'] = [
     '121' => 'Batch operation on resources',
     '135' => 'Selecting parent resource',
     '136' => 'Viewing login history',
+    '137' => 'Generating element manifest',
 
     '300' => 'Create Template Variable',
     '301' => 'Edit Template Variable',
