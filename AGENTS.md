@@ -105,6 +105,7 @@ fix(db): 実行直前でエスケープ処理を統一
 * 管理画面で自前のダイアログ・モーダルを作る（`EvoDialog` を使う。`assets/docs/manager-dialog.md`）
 * 管理画面の部品を、共通の部品の一覧（`assets/docs/manager-components.md`）を見ずに画面の中で作る
 * 管理画面の body 直下に要素を足す（シェルの CSS で幅が 0 になる。`assets/docs/manager-shell.md`）
+* `assets/` など Web から開ける場所へ、サイトの設定値など秘密になりうる値を書き、`.htaccess` で守る前提にする（レンタルサーバーでは効かないことがある。`assets/docs/file-storage.md` の決まり 5）
 
 ---
 
