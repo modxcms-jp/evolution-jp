@@ -35,13 +35,17 @@ class EvoSnapshotStore
     const OWN_ENTRY_PATTERN = '/\A(?:\.htaccess|index\.html|.+\.sql|dump.+|.+\.tmp)\z/i';
 
     private $configured;
+    private $rbBaseDir;
 
     /**
      * @param string|null $configured snapshot_path の値。null ならグローバル設定から読む（保存の前の値を確かめるときに渡す）
+     * @param string|null $rbBaseDir rb_base_dir の値。null ならグローバル設定から読む
+     *                               （設定を読み込んでいないアップデーターの中でも CLI と同じ判定にするため、マイグレーションが DB の値を渡す）
      */
-    public function __construct($configured = null)
+    public function __construct($configured = null, $rbBaseDir = null)
     {
         $this->configured = $configured;
+        $this->rbBaseDir = $rbBaseDir;
     }
 
     /**
@@ -110,7 +114,7 @@ class EvoSnapshotStore
             return self::SHARED;
         }
         // 管理画面・テンプレート・ファイルピッカーの置き場所と、その中や親には置かない（保護の .htaccess で表から見えなくなるため）
-        foreach (self::siteDirs($base) as $siteDir) {
+        foreach ($this->siteDirs($base) as $siteDir) {
             if (strpos($real, $siteDir) === 0 || strpos($siteDir, $real) === 0) {
                 return self::SHARED;
             }
@@ -129,12 +133,12 @@ class EvoSnapshotStore
     }
 
     // 表から読まれるサイトの置き場所の実パス（末尾に /）。サイトのフォルダそのものは含めない
-    private static function siteDirs($base)
+    private function siteDirs($base)
     {
         $dirs = [
             MODX_MANAGER_PATH,
             MODX_BASE_PATH . 'assets/templates/',
-            str_replace('[(base_path)]', MODX_BASE_PATH, (string)evo()->config('rb_base_dir', '')),
+            str_replace('[(base_path)]', MODX_BASE_PATH, (string)($this->rbBaseDir ?? evo()->config('rb_base_dir', ''))),
         ];
         $result = [];
         foreach ($dirs as $dir) {
@@ -374,6 +378,7 @@ class EvoSnapshotStore
         $dir = dirname($legacy) . '/';
 
         $path = '';
+        $created = false;
         foreach (scandir($dir) ?: [] as $file) {
             if (self::isStoredName($file) && self::displayName($file) === $name
                 && filesize($dir . $file) === $bytes + strlen(self::GUARD) && filemtime($dir . $file) === $mtime) {
@@ -388,9 +393,14 @@ class EvoSnapshotStore
                 return false;
             }
             @chmod($path, fileperms($legacy) & 0777);
+            $created = true;
         }
         fclose($in);
-        if (!unlink($legacy)) {
+        if (!@unlink($legacy)) {
+            // 同じ名前のスナップショットを 2 つにしない（この回に置いたファイルだけを消して、元の状態に戻す）
+            if ($created) {
+                @unlink($path);
+            }
             return false;
         }
         return $path;
