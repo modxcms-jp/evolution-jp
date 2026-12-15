@@ -82,7 +82,7 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | 編集画面に識別子・バージョン・manifest.json の場所の行を出す | `EvoElementPropertiesForm::render($type, $row)`（カテゴリー・説明の近く） | `element-manifest.md` の「管理画面」 |
 | 管理画面で作った要素の manifest.json を生成して要素とつなぐ（書く先・上書きしない決まり・DB の更新・キャッシュ） | `EvoElementManifestWriter::generate($type, $id)`（失敗は `EvoElementManifestWriteException`。中身の組み立ては `compose()`、書く先は `relativePath()`）。ボタンの行は `EvoElementPropertiesForm::render()`、処理は a=137 | `element-manifest.md` の「管理画面からの生成」 |
 | 設定値から、定義の既定値と同じものを除く（同じ値は未設定にする） | `EvoElementProperties::withoutDefaultValues($values, $definitions)`。今の列の文字列を新しい定義に合わせるときは `EvoElementProperties::adaptValues($stored, $newDefinitions)`（貼り付けと、既存の manifest.json につなぐ生成が使う） | 各 docblock |
-| 生成した manifest.json で default を書かないとき、DB の values に残す値 | `EvoElementManifestWriter::valuesToKeep($definitions, $values)` | 各 docblock |
+| 生成した manifest.json に書く定義（既定値を外したもの。空の既定値だけ残る）と、DB の values に残す値を決める | `EvoElementManifestWriter::prepare($definitions, $values)` | 各 docblock |
 | 一覧の説明の前に版を置く | `element_version_html($version)`（`helpers.php`。説明は `element_description_html()`） | 各 docblock |
 
 ## 下書きを扱う
