@@ -141,6 +141,34 @@ final class ElementManifestWriterTest extends TestCase
     }
 
     /**
+     * DocBlock の貼り直しで carryOverValues() が list-multi の値を '' にしても、生成でき、実行時に渡る値は変わらない
+     */
+    public function testListMultiEmptyStringFromPastedDocblockCanBeGenerated(): void
+    {
+        $pasted = ['t' => ['label' => 'T', 'type' => 'list-multi', 'options' => ['u', 'v'], 'default' => ['u']]];
+        $stored = '{"values":{"t":[]},"definitions":{"t":{"label":"T","type":"list-multi","options":["u"],"default":["u"]}}}';
+        $values = EvoElementProperties::adaptValues($stored, $pasted);
+        $values['t'] = '';
+
+        $prepared = EvoElementManifestWriter::prepare($pasted, $values);
+
+        $this->assertSame([], $prepared['definitions']['t']['default']);
+        $this->assertArrayNotHasKey('t', $prepared['keep']);
+        $data = EvoElementManifestWriter::compose('snippet', 1, ['name' => 'Foo'], $prepared['definitions']);
+        $manifest = EvoElementManifest::fromArray($data, 'assets/elements/snippet/Foo/manifest.json');
+        $this->assertEquals(
+            EvoElementProperties::effective($pasted, $values),
+            EvoElementProperties::effective($manifest->properties(), $prepared['keep'])
+        );
+        // 何も触らずに保存しても変わらない
+        $result = EvoElementProperties::valuesFromForm($manifest->properties(), $prepared['keep'], ['t' => []], []);
+        $this->assertEquals(
+            EvoElementProperties::effective($pasted, $values),
+            EvoElementProperties::effective($manifest->properties(), $result['values'])
+        );
+    }
+
+    /**
      * @dataProvider emptyValuesThatCannotBeDefaults
      */
     public function testEmptyValueThatCannotBeDefaultStopsGeneration(array $definition, $value): void

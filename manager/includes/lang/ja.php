@@ -1692,7 +1692,7 @@ return [
     "notice_manifest_error_not_writable" => '%s に書き込めません。assets/elements/ に、Web サーバーが書き込めるようにしてください（所有者かパーミッションを変更します）。データベースは変更していません。',
     "notice_manifest_error_verify_failed" => '作成した manifest.json（%s）の確認に失敗しました。データベースは変更していません。',
     "notice_manifest_error_verify_before" => '作成する manifest.json と設定値の確認に失敗したため、何も作成していません。',
-    "notice_manifest_error_empty_not_representable" => '空の値を manifest.json の既定値にできないプロパティがあるため、作成しませんでした（%s）。プロパティのタブで、値を選択肢にある値か未設定にしてから、もう一度作成してください。',
+    "notice_manifest_error_empty_not_representable" => '空の値を manifest.json の既定値にできないプロパティがあるため、作成しませんでした（%s）。プロパティのタブで、値を入れるか、↺ で既定値に戻してから、もう一度作成してください。',
     "notice_manifest_error_outside_assets" => '%s は assets/ の外を指しているため、書き込みませんでした。シンボリックリンクを確認してください。何も変更していません。',
     "notice_manifest_error_unreadable_after_write" => '作成した manifest.json（%1$s）を読み直せませんでした（%2$s）。データベースは変更していません。',
     "element_manifest_error" => 'manifest.json（%1$s）を読めません（%2$s）。プロパティは、名前と値だけを表示します。ここでは変更できませんが、保存しても設定値は消えません。manifest.json を直すと、また編集できます。',

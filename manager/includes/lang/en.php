@@ -1690,7 +1690,7 @@ return [
     "notice_manifest_error_not_writable" => 'Cannot write to %s. Make assets/elements/ writable by the web server (change the owner or the permissions). The database was not changed.',
     "notice_manifest_error_verify_failed" => 'Checking the created manifest.json (%s) failed. The database was not changed.',
     "notice_manifest_error_verify_before" => 'Nothing was created because the check of the manifest.json to create and the settings failed.',
-    "notice_manifest_error_empty_not_representable" => 'manifest.json was not created because some properties have an empty value that cannot be a default in manifest.json (%s). On the Properties tab, set them to one of the options or unset them, then try again.',
+    "notice_manifest_error_empty_not_representable" => 'manifest.json was not created because some properties have an empty value that cannot be a default in manifest.json (%s). On the Properties tab, enter a value or restore the default with ↺, then try again.',
     "notice_manifest_error_outside_assets" => '%s points outside assets/, so nothing was written. Check the symbolic link. Nothing was changed.',
     "notice_manifest_error_unreadable_after_write" => 'Could not read back the created manifest.json (%1$s). Reason: %2$s. The database was not changed.',
     "element_manifest_error" => 'Cannot read manifest.json (%1$s). Reason: %2$s. The properties are shown as names and values only. They cannot be changed here, but saving does not delete the values. Fix manifest.json to edit them again.',

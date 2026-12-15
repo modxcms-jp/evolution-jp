@@ -229,7 +229,7 @@ final class EvoElementManifestWriter
      * 生成する manifest.json の定義と、DB の values に残す、サイトの今の値を決める。
      *
      * 今の定義の既定値と設定値をすべて値にする（設定値が優先。定義の無い設定値も残す）。
-     * 例外は、値が空（string・textarea・list の ''、list-multi の []）の欄で、その空を default として定義に書き、values から外す
+     * 例外は、値が空（string・textarea・list の ''、list-multi の []・''）の欄で、その空を default として定義に書き、values から外す
      * （空は秘密にならない。values に残すと、生成のあと何も触らずに保存したとき「既定値の無い欄の空は未設定」で消え、
      * 実行時に渡らなくなる）。空を default にできない欄（integer の ''、options に '' の無い list の ''）は、生成を止める。
      * 実行時に渡る値（EvoElementProperties::effective()）は、生成の前後で変わらない
@@ -258,12 +258,13 @@ final class EvoElementManifestWriter
             $type = $definition['type'] ?? 'string';
             $representable = ($value === '' && in_array($type, ['string', 'textarea'], true))
                 || ($value === '' && $type === 'list' && in_array('', (array) ($definition['options'] ?? []), true))
-                || ($value === [] && $type === 'list-multi');
+                // list-multi の '' は、実行時に渡る文字列が [] と同じ（DocBlock の貼り直しで carryOverValues() が作ることがある）
+                || ($type === 'list-multi' && ($value === [] || $value === ''));
             if (!$representable) {
                 $impossible[] = (string) $name;
                 continue;
             }
-            $definitions[$name]['default'] = $value;
+            $definitions[$name]['default'] = $type === 'list-multi' ? [] : $value;
             unset($keep[$name]);
         }
         if ($impossible) {
