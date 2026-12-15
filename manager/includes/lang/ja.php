@@ -1174,7 +1174,7 @@ return [
     "bkmgr_snapshot_ok" => 'スナップショットを保存しました。',
     "bkmgr_run_sql_submit" => 'リストア実行',
     "bkmgr_snapshot_title" => 'スナップショット',
-    "bkmgr_snapshot_msg" => '<p>データベースの内容をサーバーに保存します。<br />保存先 : [+snapshot_path+]<br />保存先のファイルは、URLで開かれても中身が出ない形（.php）で保存されます。SQLファイルが要るときは、一覧の「ダウンロード」で取得してください。</p>',
+    "bkmgr_snapshot_msg" => '<p>データベースの内容をサーバーに保存します。<br />保存先 : [+snapshot_path+]<br />保存先のファイルは、URLで開かれても内容が表示されない形式（.php）で保存されます。SQLファイルが必要なときは、一覧の「ダウンロード」で取得してください。</p>',
     "bkmgr_snapshot_submit" => 'スナップショットを追加する',
     "bkmgr_snapshot_list_title" => 'スナップショットの一覧',
     "bkmgr_restore_submit" => 'このデータに戻す',

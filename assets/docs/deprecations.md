@@ -223,12 +223,27 @@ PR・Issue: #2241
 
 ### CLI の db:backup
 
-CLI の `db:backup` を `db:snapshot` に改名した。警告: なし。別名は残していない。`db:backup` を呼ぶと `Unknown command: db:backup` を出して終了コード 1 で終わる（cron の実行結果のメールなどで気づける）。引数（`--max`・`--driver`）と、作るスナップショットの中身・保存先・出力の行は変わらない。アップデートのマイグレーション（`20261203_120000_remove_cli_db_backup`）が、上書きで残った `manager/includes/cli/commands/db-backup.php` を消す。
+CLI の `db:backup` を `db:snapshot` に改名した。警告: なし。別名は残していない。`db:backup` を呼ぶと `Unknown command: db:backup` を出して終了コード 1 で終わる（cron の実行結果のメールなどで気づける）。引数（`--max`・`--driver`）と、作るスナップショットのダンプの中身・保存先は変わらない（保存先のファイルの名前と先頭の行、出力の行は、下の「スナップショットのファイルの形」で変わった）。アップデートのマイグレーション（`20261203_120000_remove_cli_db_backup`）が、上書きで残った `manager/includes/cli/commands/db-backup.php` を消す。
 
 - cron などで `php evo.php db:backup` を呼んでいるなら、`php evo.php db:snapshot` に書き換える
 - 管理画面のバックアップ管理（a=93）のタブ「バックアップ」は「ダウンロード」に、ボタン「選択したテーブルをバックアップ・ダウンロード」は「選択したテーブルをダウンロード」になった。「スナップショット」のタブはそのまま。言葉の決まりは `backup.md` の「言葉」
 
 PR・Issue: #1584
+
+### スナップショットのファイルの形
+
+DB のスナップショットの、保存先（既定は `temp/backup/`）のファイルの形を変えた。警告: なし。保存先のファイルは `<名前から .sql を除いたもの>.<乱数 32 桁>.php` になり、1 行目に `<?php __halt_compiler(); ?>` が入る（2 行目からがダンプ）。`.htaccess` が効かないサーバーで、URL から内容を読まれないようにするため。一覧に表示する名前（`.sql` で終わる）、設定 `snapshot_path`、ダンプの中身は変わらない。以前に作った `.sql` のスナップショットは、そのまま一覧・復元・ダウンロード・世代の削除の対象になる（作り直さない）。作りは `backup.md` の「スナップショットのファイルの形」。
+
+- 保存先の `*.sql` を直接コピーする・`mysql` コマンドに流す運用（cron・手順書）は、新しく作ったスナップショットでは当たらない。管理画面の一覧の「ダウンロード」（先頭の行を除いた `.sql` を渡す）か、`php evo.php db:import <ファイル>`（先頭の行のあるファイルをそのまま読む）を使う。`mysql` コマンドに流すなら `tail -n +2 <ファイル> | mysql ...` で 1 行目を除く
+- `$modx->snapshot('name')` のあとに `<保存先>/name.sql` を読むスニペット・プラグインは、ファイルが無いので読めない。戻り値（ファイルの大きさ。失敗は `false`）は同じ。ファイルは `EvoSnapshotStore::path('name.sql')` で引く（読むときは `EvoSnapshotStore::open()` で開くと、先頭の行を飛ばす）
+- CLI の出力の行が変わった。出力を読んでいるスクリプトは直す
+  - `db:snapshot`・`content:extract-datauri` の `Backup written: <パス>` は、パスの末尾が `.<乱数>.php` になる
+  - `db:snapshot` の `Removed old backup: <ファイル名>` と、`db:import` の `Pre-restore snapshot: <ファイル名>`・`Restore the previous state from <ファイル名> in <保存先>` は、保存先のファイルの名前（今の形なら `.<乱数>.php`、以前の形なら `.sql`）
+  - 書けなかったときの文は `Error: failed to write backup in <保存先>`（`content:extract-datauri` は `Error: failed to write the backup in <保存先>; nothing was changed.`）になり、ファイルのパスを含まない
+- `EvoSnapshotStore::files()` の各要素に `file`（保存先のファイルの名前）が増え、`name` は一覧に表示する名前（`.sql` で終わる）になった。以前は `name` がファイルの名前だった。`<保存先>/<name>` でファイルを開くコードは、`path($name)` を使う。`prune()`（と `EvoBackupManager::pruned()`）が返すのは、消したファイルの名前
+- 保存先に、空の `index.html` が無ければ置く
+
+PR・Issue: #2262
 
 ### config.inc.php の $https_port
 

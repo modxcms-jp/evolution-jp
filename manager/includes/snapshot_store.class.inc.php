@@ -17,9 +17,11 @@ class EvoSnapshotStore
     const PRE_RESTORE_PREFIX = 'pre-restore-';
     const KEEP = 10;
     const PRE_RESTORE_KEEP = 3;
-    // 作るファイルの先頭の行。PHP として開かれたら、何も出さずに終わる
-    const GUARD = "<?php exit; ?>\n";
-    // 作るファイルの名前（<名前から .sql を除いたもの>.<乱数 16 バイトの 16 進>.php）
+    // 作るファイルの先頭の行。PHP として開かれたら、何も出さずに終わる。
+    // __halt_compiler() は、続き（ダンプ）を PHP として読ませない（ダンプの中の <?xml や壊れた <?php で構文エラーにしない）
+    const GUARD = "<?php __halt_compiler(); ?>\n";
+    // 作るファイルの名前（<名前から .sql を除いたもの>.<乱数 16 バイトの 16 進（小文字）>.php）。
+    // ファイルの名前がこの形かは、この式だけで判定する（displayName()・isStoredName()）
     const STORED_NAME_PATTERN = '/\A(.+)\.[0-9a-f]{32}\.php\z/';
     const HTACCESS = "<IfModule mod_authz_core.c>\n    Require all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n    Order deny,allow\n    Deny from all\n</IfModule>\n";
     const DEFAULT_DIR = 'temp/backup/';
@@ -30,7 +32,7 @@ class EvoSnapshotStore
     const SHARED = 'shared';
     const UNWRITABLE = 'unwritable';
     // 保存先に置いてよいもの（これ以外があるフォルダは、スナップショット専用でないとみなす）
-    const OWN_ENTRY_PATTERN = '/\A(?:\.htaccess|index\.html|.+\.sql|.+\.[0-9a-f]{32}\.php|dump.+|.+\.tmp)\z/i';
+    const OWN_ENTRY_PATTERN = '/\A(?:\.htaccess|index\.html|.+\.sql|dump.+|.+\.tmp)\z/i';
 
     private $configured;
 
@@ -168,7 +170,8 @@ class EvoSnapshotStore
                 continue;
             }
             // 読ませない .htaccess は上で受け付けた。ここに残る .htaccess は拒否の無いもの（守れないので断る）
-            if ($entry === '.htaccess' || is_dir($dir . '/' . $entry) || !preg_match(self::OWN_ENTRY_PATTERN, $entry)) {
+            if ($entry === '.htaccess' || is_dir($dir . '/' . $entry)
+                || (!preg_match(self::OWN_ENTRY_PATTERN, $entry) && !self::isStoredName($entry))) {
                 return false;
             }
         }
@@ -211,12 +214,18 @@ class EvoSnapshotStore
     }
 
     /**
-     * 保護の .htaccess を置く（無いか、古い書き方のときだけ書く）。
+     * 保護の .htaccess（無いか、古い書き方のときだけ書く）と、空の index.html（無いときだけ。
+     * .htaccess が効かないサーバーで、ファイルの一覧を見せない）を置く。
      * DB の設定を読めないインストーラーからも呼ぶので、置き場所は引数で受ける
      */
     public static function protect($dir)
     {
-        $htaccess = rtrim($dir, '/') . '/.htaccess';
+        $dir = rtrim($dir, '/') . '/';
+        $index = $dir . 'index.html';
+        if (!is_file($index) && file_put_contents($index, '') === false) {
+            return false;
+        }
+        $htaccess = $dir . '.htaccess';
         if (is_file($htaccess)) {
             $current = file_get_contents($htaccess);
             if ($current === false) {
@@ -283,6 +292,11 @@ class EvoSnapshotStore
     /**
      * 保存先のファイルの名前から、スナップショットの名前を得る。以前の形（.sql）はファイルの名前のまま
      */
+    public static function isStoredName($file)
+    {
+        return preg_match(self::STORED_NAME_PATTERN, (string) $file) === 1;
+    }
+
     public static function displayName($file)
     {
         if (preg_match(self::STORED_NAME_PATTERN, (string) $file, $m)) {
@@ -302,6 +316,7 @@ class EvoSnapshotStore
             return false;
         }
         $tmp = $path . '.seal.tmp';
+        self::removeAtShutdown($tmp);
         $out = fopen($tmp, 'wb');
         if ($out === false) {
             fclose($in);
@@ -358,13 +373,15 @@ class EvoSnapshotStore
      * $name のスナップショットを保存先に書き、そのファイルの絶対パスを返す（書けなければ false）。
      * $writer は callable($path): bool で、ダンプを $path に書く。$writer が true を返して何も書かなかったとき
      * （書くものが無い）は、ファイルを作らずに '' を返す。
-     * 同じ名前の前のスナップショット（以前の形のものも）は、書けたあとに消す（同じ名前で作ると上書きになる）
+     * 書く前から在った同じ名前のスナップショット（以前の形のものも）は、書けたあとに消す（同じ名前で作ると上書きになる）
      */
     public function save($name, callable $writer)
     {
         $dir = $this->dir();
         $file = self::storedName($name);
         $dump = $dir . $file . '.dump.tmp';
+        self::removeAtShutdown($dump);
+        $previous = $this->filesNamed($name);
         $written = (bool) call_user_func($writer, $dump);
         if ($written && !is_file($dump)) {
             return '';
@@ -375,12 +392,28 @@ class EvoSnapshotStore
             }
             return false;
         }
-        foreach ($this->files() as $existing) {
-            if ($existing['name'] === $name && $existing['file'] !== $file) {
-                @unlink($dir . $existing['file']);
-            }
+        foreach ($previous as $existing) {
+            @unlink($dir . $existing['file']);
         }
         return $dir . $file;
+    }
+
+    // 途中で止まったとき（書き手の exit など）に、一時ファイルを残さない
+    private static function removeAtShutdown($tmp)
+    {
+        register_shutdown_function(function () use ($tmp) {
+            if (is_file($tmp)) {
+                @unlink($tmp);
+            }
+        });
+    }
+
+    // $name のスナップショットのファイル（files() の形。新しい順）。以前の形と今の形の両方が在れば 2 つ
+    private function filesNamed($name)
+    {
+        return array_values(array_filter($this->files(), function ($file) use ($name) {
+            return $file['name'] === $name;
+        }));
     }
 
     /**
@@ -394,16 +427,11 @@ class EvoSnapshotStore
             || !preg_match('/\.sql\z/i', $name)) {
             return false;
         }
-        $file = '';
-        foreach ($this->files() as $existing) {
-            if ($existing['name'] === $name) {
-                $file = $existing['file'];
-                break;
-            }
-        }
-        if ($file === '') {
+        $found = $this->filesNamed($name);
+        if (!$found) {
             return false;
         }
+        $file = $found[0]['file'];
         $dir = realpath($this->dir());
         $path = realpath($this->dir() . $file);
         if ($dir === false || $path === false || !is_file($path)) {
@@ -433,7 +461,7 @@ class EvoSnapshotStore
         $files = [];
         foreach (array_merge($legacy, $stored) as $path) {
             $file = basename($path);
-            if (!is_file($path) || (substr($file, -4) === '.php' && !preg_match(self::STORED_NAME_PATTERN, $file))) {
+            if (!is_file($path) || (substr($file, -4) === '.php' && !self::isStoredName($file))) {
                 continue;
             }
             $files[] = [
@@ -478,7 +506,7 @@ class EvoSnapshotStore
         $removed = [];
         foreach ($targets as $file) {
             if (@unlink($this->dir() . $file['file'])) {
-                $removed[] = $file['name'];
+                $removed[] = $file['file'];
             }
         }
         return $removed;

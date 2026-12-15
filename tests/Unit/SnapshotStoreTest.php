@@ -71,7 +71,7 @@ final class SnapshotStoreTest extends TestCase
      */
     public function testOtherFileNamesAreNotStoredNames(string $file): void
     {
-        $this->assertSame(0, preg_match(EvoSnapshotStore::STORED_NAME_PATTERN, $file));
+        $this->assertFalse(EvoSnapshotStore::isStoredName($file));
         $this->assertSame($file, EvoSnapshotStore::displayName($file));
     }
 
@@ -112,7 +112,7 @@ final class SnapshotStoreTest extends TestCase
     public function testOpenSkipsAGuardWithCrlf(): void
     {
         $path = $this->dir . 'x.sql';
-        file_put_contents($path, "<?php exit; ?>\r\n" . self::DUMP);
+        file_put_contents($path, rtrim(EvoSnapshotStore::GUARD, "\n") . "\r\n" . self::DUMP);
         $this->assertSame(self::DUMP, $this->read($path));
     }
 
@@ -122,8 +122,8 @@ final class SnapshotStoreTest extends TestCase
             '空のファイル' => [''],
             '短い 1 行' => ["-- a\n"],
             '長い 1 行' => [str_repeat('x', 100) . ";\n"],
-            'GUARD で始まるが続きのある行' => ["<?php exit; ?> SELECT 1;\n"],
-            '別の PHP の行' => ["<?php die; ?>\nSELECT 1;\n"],
+            'GUARD で始まるが続きのある行' => [rtrim(EvoSnapshotStore::GUARD, "\n") . " SELECT 1;\n"],
+            '別の PHP の行' => ["<?php exit; ?>\nSELECT 1;\n"],
         ];
     }
 
@@ -153,14 +153,55 @@ final class SnapshotStoreTest extends TestCase
         $this->assertFalse(EvoSnapshotStore::open($this->dir . 'none.sql'));
     }
 
-    public function testStoredFileRunsAsPhpWithoutOutput(): void
+    public static function dumpsRunAsPhp(): array
+    {
+        return [
+            '普通のダンプ' => [self::DUMP],
+            // 先頭の行が exit だけだと、PHP はファイルの全部を字句解析し、構文エラー（500。display_errors が On ならパスも出る）になる
+            '<?xml と壊れた <?php を含むダンプ' => [
+                "INSERT INTO `modx_a` VALUES\n('<?xml version=\"1.0\"?><a/>'),\n('<?php if ( { \"'),\n('<? }}} ?>');\n",
+            ],
+        ];
+    }
+
+    /**
+     * @dataProvider dumpsRunAsPhp
+     */
+    public function testStoredFileRunsAsPhpWithoutOutput(string $content): void
     {
         $dump = $this->dir . 'x.dump.tmp';
         $path = $this->dir . EvoSnapshotStore::storedName('x.sql');
-        file_put_contents($dump, self::DUMP);
+        file_put_contents($dump, $content);
         EvoSnapshotStore::seal($dump, $path);
-        exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($path), $output, $code);
+        exec(
+            escapeshellarg(PHP_BINARY) . ' -d short_open_tag=1 -d display_errors=1 ' . escapeshellarg($path) . ' 2>&1',
+            $output,
+            $code
+        );
         $this->assertSame([], $output);
         $this->assertSame(0, $code);
+        $this->assertSame($content, $this->read($path));
+    }
+
+    public function testStoredNameIsCaseSensitive(): void
+    {
+        $upper = 'a.' . str_repeat('A', 32) . '.php';
+        $this->assertFalse(EvoSnapshotStore::isStoredName($upper));
+        $this->assertFalse(EvoSnapshotStore::isStoredName('a.' . str_repeat('a', 32) . '.PHP'));
+        $this->assertTrue(EvoSnapshotStore::isStoredName('a.' . str_repeat('a', 32) . '.php'));
+    }
+
+    public function testProtectPlacesHtaccessAndEmptyIndex(): void
+    {
+        $this->assertTrue(EvoSnapshotStore::protect($this->dir));
+        $this->assertSame(EvoSnapshotStore::HTACCESS, file_get_contents($this->dir . '.htaccess'));
+        $this->assertSame('', file_get_contents($this->dir . 'index.html'));
+    }
+
+    public function testProtectKeepsAnExistingIndex(): void
+    {
+        file_put_contents($this->dir . 'index.html', 'mine');
+        $this->assertTrue(EvoSnapshotStore::protect($this->dir));
+        $this->assertSame('mine', file_get_contents($this->dir . 'index.html'));
     }
 }

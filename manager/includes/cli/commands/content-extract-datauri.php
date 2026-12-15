@@ -77,12 +77,11 @@ $takeSnapshot = function () use (&$snapshotTaken) {
     }
     // 下書き（site_revision）も書き換えるので、「コンテンツのみ」ではなく、このサイトの表の全部を控える。
     // 管理画面のスナップショットと同じ PHP の書き手を使う（mysqldump が無い環境でも動かすため）
-    $filename = $backup->createSnapshot();
-    if ($filename === false) {
+    if ($backup->createSnapshot() === false) {
         cli_usage('Error: failed to write the backup in ' . $snapshots->dir() . '; nothing was changed.');
     }
     $snapshotTaken = true;
-    cli_out('Backup written: ' . $snapshots->path($filename));
+    cli_out('Backup written: ' . $backup->createdPath());
     foreach ($backup->pruned() as $removed) {
         cli_out('Removed old backup: ' . $removed);
     }
