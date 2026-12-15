@@ -228,6 +228,7 @@ function csrfProtectedActions()
         111 => true, // モジュールの複製
         303 => true, // テンプレート変数の削除
         304 => true, // テンプレート変数の複製
+        137 => true, // manifest.json の生成
         501 => true, // カテゴリの削除
         113 => ['op' => ['add', 'del']], // モジュールのリソース設定
         // ユーザー・権限

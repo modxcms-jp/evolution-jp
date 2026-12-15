@@ -784,6 +784,9 @@ switch (manager()->action) {
     case 136: // view login history
         include_once($action_path . 'report/login_history.static.php');
         break;
+    case 137: // generate manifest.json of an element
+        include_once($prc_path . 'element/generate_manifest.processor.php');
+        break;
     case 64: // get the Recycle bin emptier
         include_once($prc_path . 'document/remove_content.processor.php');
         break;
