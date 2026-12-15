@@ -4,7 +4,7 @@
     "run_id": "2026-12-14-filebrowser-keyboard-selection-001",
     "skill": "exec-plan-runner",
     "generated_at": "2026-12-15T22:05:00+09:00",
-    "status": "proposed",
+    "status": "applied",
     "source_files": [
         "learning.json",
         "pruning.json"
