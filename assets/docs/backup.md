@@ -8,9 +8,9 @@
 - バックアップ: DB の控え全体の呼び名。手元へ持ち帰るもの（ダウンロード）と、サーバーに置くもの（スナップショット）がある。画面や CLI では、どちらかを指すときに「バックアップ」と書かず、ダウンロード・スナップショットと書く
 - ダンプ: DB の表の構造（`CREATE TABLE`）と中身（`INSERT INTO`）を SQL の文として並べたテキストファイル（`.sql`）
 - ダウンロード: 管理画面の「ダウンロード」タブで、選んだ表のダンプを手元へ持ち帰ること
-- スナップショット: サーバーの保存先に置いたダンプ。管理画面の「スナップショット」タブ、CLI の `db:snapshot`、`$modx->snapshot()` が作る
+- スナップショット: サーバーの保存先に置いたダンプ。管理画面の「スナップショット」タブ、CLI の `db:snapshot`、`$modx->snapshot()` が作る。一覧に出す名前（`.sql` で終わる）と、保存先のファイルの名前は別（「スナップショットのファイルの形」）
 - 復元: ダンプの文を順に実行して、DB をダンプの状態に戻すこと。管理画面のアップロードとスナップショットの一覧、CLI の `db:import` が行う
-- 復元の前の控え: 復元で書き換える前に、今の DB を `pre-restore-<自動の名前>.sql` として保存したスナップショット
+- 復元の前の控え: 復元で書き換える前に、今の DB を `pre-restore-<自動の名前>.sql` の名前で保存したスナップショット
 
 ## 受け持ち
 
@@ -18,9 +18,9 @@
 | --- | --- | --- |
 | 表の一覧 | `EvoDbTables`（`manager/includes/db_tables.class.inc.php`） | このサイトの表（接頭辞の付いた表）の一覧・状態・名前の付け方・有無、選んだ名前をこのサイトの表に絞る（`own()`）、空にしてよい表、最適化してよい表 |
 | ダンプの形 | `EvoSqlDump`（`manager/includes/sql_dump.class.inc.php`） | ダンプを書く（PHP の書き手）、ダンプを 1 文ずつ読む |
-| 保存先と世代 | `EvoSnapshotStore`（`manager/includes/snapshot_store.class.inc.php`） | 保存先の決め方と使えるかの判定、保護の `.htaccess`、名前、一覧、世代の削除、読ませない置き場所 |
+| 保存先と世代 | `EvoSnapshotStore`（`manager/includes/snapshot_store.class.inc.php`） | 保存先の決め方と使えるかの判定、保護の `.htaccess`、名前、ファイルの形（名前とファイルの対応、先頭の行の付け外し）、一覧、世代の削除、読ませない置き場所 |
 | 作成と復元の手順 | `EvoBackupManager`（`manager/includes/backup_manager.class.inc.php`） | スナップショットの作成（`createSnapshot()`）、管理画面のダウンロード用のダンプ（`writeDownload()`・`downloadName()`）、ダンプのファイルからの復元（`restoreFile()`）、復元の前の控え、環境ごとの設定の保持、キャッシュの作り直し |
-| 入口 | 画面 `manager/actions/tool/bkmanager.static.php`（a=93）、`manager/processors/backup/` のダウンロード（a=306）・復元（a=305）・スナップショットの作成（a=307）、`manager/includes/cli/commands/db-*.php`、`$modx->snapshot()` | 入力を受けて手順を呼び、結果を知らせる。画面は表示だけで、操作は processor が受ける（POST と CSRF のトークンが要る） |
+| 入口 | 画面 `manager/actions/tool/bkmanager.static.php`（a=93）、`manager/processors/backup/` のダウンロード（a=306。スナップショットの一覧からのダウンロードも受ける）・復元（a=305）・スナップショットの作成（a=307）、`manager/includes/cli/commands/db-*.php`、`$modx->snapshot()` | 入力を受けて手順を呼び、結果を知らせる。画面は表示だけで、操作は processor が受ける（POST と CSRF のトークンが要る） |
 
 表の一覧・状態とダンプの読み書きの問い合わせは、`EvoDbTables` と `EvoSqlDump` に置く。復元の文の実行と、環境ごとの設定の読み書き・キャッシュの表を空にする処理は、まだ `EvoBackupManager` が直接 `db()` を呼ぶ（PDO 移行のときは、この 3 つのクラスを見る）。
 
@@ -39,9 +39,24 @@
 
 復元はダンプのファイルを 1 行ずつ読み、文ごとに実行する（ファイル全体をメモリに読まない）。
 
+## スナップショットのファイルの形
+
+保存先は Web から開ける場所（サイトのフォルダの中）なので、`.htaccess` やサーバーの設定が効かなくても中身が出ない形で置く（`assets/docs/file-storage.md` の決まり 5）。
+
+- 作るファイルの名前は `<名前から .sql を除いたもの>.<乱数>.php`（乱数は `random_bytes(16)` の 16 進 32 桁）。例: 名前 `2026-12-16-101500-1.4.0J.sql` のファイルは `2026-12-16-101500-1.4.0J.0f3a…（32 桁）.php`。名前を付けたスナップショットと復元の前の控えも同じ
+- ファイルの先頭の行は `<?php exit; ?>`（`EvoSnapshotStore::GUARD`）で、2 行目からがダンプ。URL で開かれると、PHP として何も出さずに終わる。PHP として動かないサーバーでも、名前を推測できない
+- 管理画面・CLI・`$modx->snapshot()` が扱うのは名前（`.sql` で終わる）。一覧の表示、復元で選ぶ値、世代の削除の判定（自動の名前か）、知らせの文に出す控えの名前は、どれも名前を使う。名前からファイルを引くのは `EvoSnapshotStore::path()`、一覧は `files()`（`name` が名前、`file` がファイルの名前）。CLI の出力（`Backup written:`・`Pre-restore snapshot:`）は、手で扱えるようファイルの名前を出す
+- 書くときは、書き手（PHP の書き手・`mysqldump`）が一時ファイルに書いたダンプを `EvoSnapshotStore::save()` が受け、先頭の行を足して置く（`seal()`）。読むときは `EvoSnapshotStore::open()` で開く（先頭の行があれば飛ばし、無ければ先頭から読む。行末が CRLF になっていても飛ばす）。先頭の行の付け外しは、この 2 か所だけで行う
+- 復元（`EvoBackupManager::restoreFile()`）は、どのファイルも `open()` で読む。スナップショットのファイルを FTP で取り出し、そのままアップロードや `db:import` に渡しても戻せる
+- 管理画面の一覧の「ダウンロード」（a=306 に `mode=snapshot`）は、先頭の行を除いたダンプを、名前（`.sql`）で渡す。`mysql` コマンドに流すファイルが要るときは、これを使う（FTP で取り出したファイルは、1 行目を消してから流す）
+- 以前の形（名前のとおりの `.sql`。先頭の行なし）のスナップショットも、一覧・復元・ダウンロード・世代の削除の対象にする。作り直しはしない（残っているあいだは、以前と同じく `.htaccess` とサーバーの設定が守る）
+- 同じ名前で作ると、前のスナップショットを消す（以前の形のものも。上書きになる）
+- スナップショット専用のフォルダかの判定（`OWN_ENTRY_PATTERN`）は、`.php` のうち上の名前の形のものだけを、スナップショットのものとみなす
+
 ## 保存先
 
 - グローバル設定の「ファイル」タブの「スナップショットの保存先」（`snapshot_path`）。既定は `[(base_path)]temp/backup/`
+- 保存先には保護の `.htaccess` も置くが、守りはファイルの形が受け持つ（`.htaccess` は重ねての守り）
 - 値の解き方は `EvoSnapshotStore::normalizeValue()` 1 つ（相対パスはサイトのフォルダから。CLI と管理画面で同じ場所になる）
 - 使えない値（サイトの外、作れない・書き込めない、スナップショット専用でないフォルダ、管理画面などサイトの置き場所の中や親）のときは、別の場所に切り替えずに作成も復元も止め、システムログに残す
 - 以前の置き場所 `assets/backup/` は保存先にしない。残った控えを読ませないよう、守る場所の一覧（`EvoSnapshotStore::guardedDirs()`）には入れる

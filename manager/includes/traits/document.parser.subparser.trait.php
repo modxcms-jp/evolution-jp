@@ -2659,7 +2659,7 @@ trait DocumentParserSubParserTrait
         if ($name === false) {
             return false;
         }
-        return filesize($backup->store()->dir() . $name);
+        return filesize($backup->store()->path($name));
     }
 
     /**

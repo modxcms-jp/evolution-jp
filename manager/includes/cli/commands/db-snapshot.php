@@ -37,12 +37,11 @@ $writer = function ($path, array $tables, array $structureOnly) use ($driver) {
     }
     return cli_export_snapshot_mysqldump($path, $tables, $structureOnly);
 };
-$filename = $store->autoFilename();
-$outputPath = $store->dir() . $filename;
-if ($backup->createSnapshot($filename, ['writer' => $writer, 'keep' => $maxGenerations]) === false) {
-    cli_usage("Error: failed to write backup {$outputPath}");
+$filename = $backup->createSnapshot('', ['writer' => $writer, 'keep' => $maxGenerations]);
+if ($filename === false) {
+    cli_usage('Error: failed to write backup in ' . $store->dir());
 }
-cli_out("Backup written: {$outputPath}");
+cli_out('Backup written: ' . $store->path($filename));
 
 foreach ($backup->pruned() as $removed) {
     cli_out('Removed old backup: ' . $removed);

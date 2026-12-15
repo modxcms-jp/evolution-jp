@@ -1,8 +1,14 @@
 <?php
 
 /**
- * スナップショット（サーバーの保存先に置くダンプ）の置き場所・保護の .htaccess・名前・一覧・世代を受け持つ。
+ * スナップショット（サーバーの保存先に置くダンプ）の置き場所・保護の .htaccess・名前・ファイルの形・一覧・世代を受け持つ。
  * 保存先の決め方（dir()）は、このクラスが持つ。
+ *
+ * スナップショットの名前（一覧に出す名前。.sql で終わる）と、保存先のファイルの名前は別。
+ * 作るファイルは「<名前から .sql を除いたもの>.<乱数>.php」で、先頭に GUARD の行を置く
+ * （URL で開かれても PHP として何も出さずに終わり、名前も推測できない。.htaccess に頼らない）。
+ * 以前の形（名前のとおりの .sql。GUARD の行なし）も、一覧・復元・ダウンロード・世代の削除の対象にする。
+ * 名前とファイルの対応は files()・path()、GUARD の行の付け外しは seal()・open()・skipGuard() だけが行う
  */
 class EvoSnapshotStore
 {
@@ -11,6 +17,10 @@ class EvoSnapshotStore
     const PRE_RESTORE_PREFIX = 'pre-restore-';
     const KEEP = 10;
     const PRE_RESTORE_KEEP = 3;
+    // 作るファイルの先頭の行。PHP として開かれたら、何も出さずに終わる
+    const GUARD = "<?php exit; ?>\n";
+    // 作るファイルの名前（<名前から .sql を除いたもの>.<乱数 16 バイトの 16 進>.php）
+    const STORED_NAME_PATTERN = '/\A(.+)\.[0-9a-f]{32}\.php\z/';
     const HTACCESS = "<IfModule mod_authz_core.c>\n    Require all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n    Order deny,allow\n    Deny from all\n</IfModule>\n";
     const DEFAULT_DIR = 'temp/backup/';
     // 以前の置き場所。保存先にはしないが、残った控えを読ませないよう、守る場所の一覧には入れる
@@ -20,7 +30,7 @@ class EvoSnapshotStore
     const SHARED = 'shared';
     const UNWRITABLE = 'unwritable';
     // 保存先に置いてよいもの（これ以外があるフォルダは、スナップショット専用でないとみなす）
-    const OWN_ENTRY_PATTERN = '/\A(?:\.htaccess|index\.html|.+\.sql|dump.+|.+\.tmp)\z/i';
+    const OWN_ENTRY_PATTERN = '/\A(?:\.htaccess|index\.html|.+\.sql|.+\.[0-9a-f]{32}\.php|dump.+|.+\.tmp)\z/i';
 
     private $configured;
 
@@ -262,6 +272,120 @@ class EvoSnapshotStore
         return is_string($name) && preg_match(self::FILE_NAME_PATTERN, $name) === 1;
     }
 
+    /**
+     * スナップショットの名前から、保存先に作るファイルの名前を作る（呼ぶたびに乱数が変わる）
+     */
+    public static function storedName($name)
+    {
+        return preg_replace('/\.sql\z/i', '', (string) $name) . '.' . bin2hex(random_bytes(16)) . '.php';
+    }
+
+    /**
+     * 保存先のファイルの名前から、スナップショットの名前を得る。以前の形（.sql）はファイルの名前のまま
+     */
+    public static function displayName($file)
+    {
+        if (preg_match(self::STORED_NAME_PATTERN, (string) $file, $m)) {
+            return $m[1] . '.sql';
+        }
+        return (string) $file;
+    }
+
+    /**
+     * ダンプのファイル $dump の先頭に GUARD の行を足して $path に置き、$dump を消す。
+     * 失敗したときは $path に中途半端なものを残さない（$dump は残る）
+     */
+    public static function seal($dump, $path)
+    {
+        $in = is_file($dump) ? fopen($dump, 'rb') : false;
+        if ($in === false) {
+            return false;
+        }
+        $tmp = $path . '.seal.tmp';
+        $out = fopen($tmp, 'wb');
+        if ($out === false) {
+            fclose($in);
+            return false;
+        }
+        clearstatcache(true, $dump);
+        $ok = fwrite($out, self::GUARD) === strlen(self::GUARD)
+            && stream_copy_to_stream($in, $out) === filesize($dump);
+        fclose($in);
+        $ok = fclose($out) && $ok;
+        if (!$ok || !rename($tmp, $path)) {
+            @unlink($tmp);
+            return false;
+        }
+        unlink($dump);
+        return true;
+    }
+
+    /**
+     * $stream を、ダンプの本文の先頭（GUARD の行があればその次、無ければファイルの先頭）へ動かす。
+     * 行末は CRLF でもよい（FTP のテキスト転送を通ったファイル）。動かせなければ false
+     */
+    public static function skipGuard($stream)
+    {
+        if (!rewind($stream)) {
+            return false;
+        }
+        // GUARD の行と CRLF までを読む（長い行の全部は読まない）
+        $line = fgets($stream, strlen(self::GUARD) + 2);
+        if ($line !== false && rtrim($line, "\r\n") === rtrim(self::GUARD, "\n")) {
+            return true;
+        }
+        return rewind($stream);
+    }
+
+    /**
+     * ダンプのファイルを開き、本文の先頭に合わせて返す（開けなければ false）。
+     * スナップショットのどちらの形も、それ以外のダンプ（アップロード・CLI に渡したファイル）も、これで読む
+     */
+    public static function open($path)
+    {
+        $stream = is_readable($path) ? fopen($path, 'rb') : false;
+        if ($stream === false) {
+            return false;
+        }
+        if (!self::skipGuard($stream)) {
+            fclose($stream);
+            return false;
+        }
+        return $stream;
+    }
+
+    /**
+     * $name のスナップショットを保存先に書き、そのファイルの絶対パスを返す（書けなければ false）。
+     * $writer は callable($path): bool で、ダンプを $path に書く。$writer が true を返して何も書かなかったとき
+     * （書くものが無い）は、ファイルを作らずに '' を返す。
+     * 同じ名前の前のスナップショット（以前の形のものも）は、書けたあとに消す（同じ名前で作ると上書きになる）
+     */
+    public function save($name, callable $writer)
+    {
+        $dir = $this->dir();
+        $file = self::storedName($name);
+        $dump = $dir . $file . '.dump.tmp';
+        $written = (bool) call_user_func($writer, $dump);
+        if ($written && !is_file($dump)) {
+            return '';
+        }
+        if (!$written || !self::seal($dump, $dir . $file)) {
+            if (is_file($dump)) {
+                @unlink($dump);
+            }
+            return false;
+        }
+        foreach ($this->files() as $existing) {
+            if ($existing['name'] === $name && $existing['file'] !== $file) {
+                @unlink($dir . $existing['file']);
+            }
+        }
+        return $dir . $file;
+    }
+
+    /**
+     * $name のスナップショットのファイルの絶対パス（無ければ false）
+     */
     public function path($name)
     {
         // 既存のファイルを読むので、作るときの規則より緩くする（日本語や空白を含む名前も通す）
@@ -270,11 +394,18 @@ class EvoSnapshotStore
             || !preg_match('/\.sql\z/i', $name)) {
             return false;
         }
-        if (!in_array($this->problem(), ['', self::UNWRITABLE], true)) {
+        $file = '';
+        foreach ($this->files() as $existing) {
+            if ($existing['name'] === $name) {
+                $file = $existing['file'];
+                break;
+            }
+        }
+        if ($file === '') {
             return false;
         }
         $dir = realpath($this->dir());
-        $path = realpath($this->dir() . $name);
+        $path = realpath($this->dir() . $file);
         if ($dir === false || $path === false || !is_file($path)) {
             return false;
         }
@@ -285,22 +416,29 @@ class EvoSnapshotStore
         return $path;
     }
 
+    /**
+     * スナップショットの一覧（新しい順）。name は一覧に出す名前、file は保存先のファイルの名前。
+     * 同じ名前が 2 つあるとき（以前の形と今の形）は、新しいほうが先
+     */
     public function files()
     {
         if (!in_array($this->problem(), ['', self::UNWRITABLE], true)) {
             return [];
         }
-        $paths = glob($this->dir() . '*.sql');
-        if ($paths === false) {
+        $legacy = glob($this->dir() . '*.sql');
+        $stored = glob($this->dir() . '*.php');
+        if ($legacy === false || $stored === false) {
             return [];
         }
         $files = [];
-        foreach ($paths as $path) {
-            if (!is_file($path)) {
+        foreach (array_merge($legacy, $stored) as $path) {
+            $file = basename($path);
+            if (!is_file($path) || (substr($file, -4) === '.php' && !preg_match(self::STORED_NAME_PATTERN, $file))) {
                 continue;
             }
             $files[] = [
-                'name'  => basename($path),
+                'name'  => self::displayName($file),
+                'file'  => $file,
                 'size'  => (int)filesize($path),
                 'mtime' => (int)filemtime($path),
             ];
@@ -323,12 +461,12 @@ class EvoSnapshotStore
             if (strpos($file['name'], self::PRE_RESTORE_PREFIX) === 0) {
                 $name = substr($file['name'], strlen(self::PRE_RESTORE_PREFIX));
                 if (preg_match(self::AUTO_NAME_PATTERN, $name)) {
-                    $preRestore[] = $file['name'];
+                    $preRestore[] = $file;
                 }
                 continue;
             }
             if (preg_match(self::AUTO_NAME_PATTERN, $file['name'])) {
-                $auto[] = $file['name'];
+                $auto[] = $file;
             }
         }
 
@@ -338,9 +476,9 @@ class EvoSnapshotStore
             array_slice($preRestore, self::PRE_RESTORE_KEEP)
         );
         $removed = [];
-        foreach ($targets as $name) {
-            if (@unlink($this->dir() . $name)) {
-                $removed[] = $name;
+        foreach ($targets as $file) {
+            if (@unlink($this->dir() . $file['file'])) {
+                $removed[] = $file['name'];
             }
         }
         return $removed;

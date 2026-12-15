@@ -7,7 +7,7 @@ require_once __DIR__ . '/snapshot_store.class.inc.php';
 /**
  * スナップショットの作成と、ダンプの復元の手順を受け持つ。
  * 管理画面・CLI・$modx->snapshot() はこの手順を呼ぶ。
- * 保存先・名前・一覧・世代は EvoSnapshotStore（store()）、ダンプの形は EvoSqlDump が受け持つ。
+ * 保存先・名前・ファイルの形・一覧・世代は EvoSnapshotStore（store()）、ダンプの形は EvoSqlDump が受け持つ。
  */
 class EvoBackupManager
 {
@@ -25,7 +25,8 @@ class EvoBackupManager
     }
 
     /**
-     * スナップショットを作り、古い世代を消す。作ったファイルの名前を返す（作れなければ false）。
+     * スナップショットを作り、古い世代を消す。作ったスナップショットの名前を返す（作れなければ false）。
+     * 保存先のファイルは store()->path() で得る（名前とは別。EvoSnapshotStore）。
      * $name が空なら自動の名前にする。$options:
      * - contentsOnly: コンテンツの表だけを書く（管理画面の「コンテンツのみ」と $modx->snapshot() の target=c）
      * - writer: callable($path, array $tables, array $structureOnly): bool。書き手を替える（CLI の mysqldump）。
@@ -50,22 +51,34 @@ class EvoBackupManager
         if (!empty($options['contentsOnly'])) {
             $tables = array_values(array_intersect($tables, self::contentTables()));
         }
-        $path = $this->store->dir() . $name;
         // ログの表は、無ければ作るだけにし、データは入れない（戻した先の履歴を消さない）
         $structureOnly = self::logTables();
-        if (isset($options['writer'])) {
-            $written = (bool)call_user_func($options['writer'], $path, $tables, $structureOnly);
-        } else {
-            $written = EvoSqlDump::writeFile($path, $tables, ['drop' => true, 'structureOnly' => $structureOnly]);
-        }
-        if (!$written) {
+        $writer = $options['writer'] ?? null;
+        $saved = $this->save($name, function ($path) use ($writer, $tables, $structureOnly) {
+            if ($writer !== null) {
+                return (bool) call_user_func($writer, $path, $tables, $structureOnly);
+            }
+            return EvoSqlDump::writeFile($path, $tables, ['drop' => true, 'structureOnly' => $structureOnly]);
+        });
+        if (!$saved) {
             return false;
         }
-        // スナップショットは FTP などで取り出すので、本体のほかのファイルと同じ権限にする（tempnam() は 0600 で作る）
-        @chmod($path, evo()->newFilePermissions());
 
         $this->pruned = $this->store->prune($options['keep'] ?? EvoSnapshotStore::KEEP);
         return $name;
+    }
+
+    // 保存先に書き、本体のほかのファイルと同じ権限にする（FTP などでも取り出せるように）
+    private function save($name, callable $writer)
+    {
+        $path = $this->store->save($name, $writer);
+        if ($path === false) {
+            return false;
+        }
+        if ($path !== '') {
+            @chmod($path, evo()->newFilePermissions());
+        }
+        return true;
     }
 
     /**
@@ -143,6 +156,7 @@ class EvoBackupManager
 
     /**
      * ダンプのファイルを 1 文ずつ流して読んで戻す（ファイル全体をメモリに読まない）。
+     * スナップショットのファイル（先頭に EvoSnapshotStore::GUARD の行がある）も、その行の無いダンプも読む。
      * 書き換える前に今の DB を復元の前の控えとして保存する。$preRestore は控えの書き手（callable($path): bool。
      * 既定は createSnapshot() と同じ PHP の書き手）。環境ごとの設定（site_url など）は取り込み先の値を残し、
      * 最後にキャッシュを作り直す。ファイルを開けなければ、何もせずに read_failed を true にして返す。
@@ -168,7 +182,7 @@ class EvoBackupManager
         ];
 
         // 控えを作る前に開く（世代の整理が、戻すファイルそのもの（古い控えなど）を消しても読めるように）
-        $stream = is_readable($path) ? fopen($path, 'rb') : false;
+        $stream = EvoSnapshotStore::open($path);
         if ($stream === false) {
             $result['read_failed'] = true;
             return $result;
@@ -196,7 +210,7 @@ class EvoBackupManager
             $result['dump_prefix'] = self::dumpPrefix($foreign);
             return $result;
         }
-        if (!rewind($stream)) {
+        if (!EvoSnapshotStore::skipGuard($stream)) {
             fclose($stream);
             $result['read_failed'] = true;
             return $result;
@@ -207,7 +221,7 @@ class EvoBackupManager
         if ($preRestore === null) {
             $saved = $this->createSnapshot($name) !== false;
         } else {
-            $saved = $this->store->ensureDir() && call_user_func($preRestore, $this->store->dir() . $name);
+            $saved = $this->store->ensureDir() && $this->save($name, $preRestore);
         }
         if (!$saved) {
             fclose($stream);
