@@ -399,6 +399,31 @@ final class EvoElementManifestWriter
     }
 
     /**
+     * $directory（まだ無くてもよい）が、$base の assets/ の実体の中にあるか。
+     * すでにある一番近い祖先の realpath() で比べる（fromFile() と同じ比べ方）。リンクが切れていれば外とみなす
+     */
+    public static function isInsideAssets(string $base, string $directory): bool
+    {
+        $assets = realpath(rtrim($base, '/') . '/assets');
+        if ($assets === false) {
+            return false;
+        }
+        $path = rtrim($directory, '/');
+        while ($path !== '' && !file_exists($path)) {
+            if (is_link($path)) {
+                return false;
+            }
+            $parent = dirname($path);
+            if ($parent === $path) {
+                return false;
+            }
+            $path = $parent;
+        }
+        $real = realpath($path);
+        return $real !== false && strpos($real . DIRECTORY_SEPARATOR, $assets . DIRECTORY_SEPARATOR) === 0;
+    }
+
+    /**
      * manifest.json を書く。一時ファイルに書いてから rename() で置き換え、書いたあと読み直して確かめる。
      * 書く前に、組み立てた中身を検証し、DB に書く値（$keep）と組み立てた定義で、実行時の値が今と同じになることも確かめる
      * （違えば何も書かない）。書く先のディレクトリが assets/ の外を指すリンクでないことも、書く前に確かめる
@@ -432,13 +457,14 @@ final class EvoElementManifestWriter
         $json .= "\n";
 
         $directory = self::base() . dirname($relative);
+        // リンクを通して assets/ の外へ書かない（file-storage.md の決まり 4）。作る前に、あるところまでで確かめ、作ったあとにも確かめる
+        if (!self::isInsideAssets(self::base(), $directory)) {
+            throw new EvoElementManifestWriteException('outside_assets', [dirname($relative)], 3);
+        }
         if (!is_dir($directory) && !@mkdir($directory, 0755, true) && !is_dir($directory)) {
             throw new EvoElementManifestWriteException('not_writable', [dirname($relative)], 3);
         }
-        // リンクを通して assets/ の外へ書かない（fromFile() と同じ比べ方。file-storage.md の決まり 4）
-        $assets = realpath(self::base() . 'assets');
-        $real = realpath($directory);
-        if ($assets === false || $real === false || strpos($real . DIRECTORY_SEPARATOR, $assets . DIRECTORY_SEPARATOR) !== 0) {
+        if (!self::isInsideAssets(self::base(), $directory)) {
             throw new EvoElementManifestWriteException('outside_assets', [dirname($relative)], 3);
         }
         $temporary = $directory . '/manifest.json.tmp' . bin2hex(random_bytes(4));

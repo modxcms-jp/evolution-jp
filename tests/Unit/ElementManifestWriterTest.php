@@ -203,4 +203,25 @@ final class ElementManifestWriterTest extends TestCase
         $this->assertSame('local/id-9', $data['name']);
         EvoElementManifest::fromArray($data, 'assets/elements/snippet/id-9/manifest.json');
     }
+
+    public function testIsInsideAssetsFollowsLinksOfExistingAncestors(): void
+    {
+        $root = sys_get_temp_dir() . '/evo-writer-' . bin2hex(random_bytes(4));
+        mkdir($root . '/assets', 0755, true);
+        mkdir($root . '/outside', 0755);
+        try {
+            $this->assertTrue(EvoElementManifestWriter::isInsideAssets($root, $root . '/assets/elements/snippet/Foo'));
+            symlink($root . '/outside', $root . '/assets/elements');
+            $this->assertFalse(EvoElementManifestWriter::isInsideAssets($root, $root . '/assets/elements/snippet/Foo'));
+            unlink($root . '/assets/elements');
+            symlink($root . '/missing', $root . '/assets/elements');
+            $this->assertFalse(EvoElementManifestWriter::isInsideAssets($root, $root . '/assets/elements/snippet/Foo'));
+            $this->assertSame([], glob($root . '/outside/*'));
+        } finally {
+            @unlink($root . '/assets/elements');
+            @rmdir($root . '/outside');
+            @rmdir($root . '/assets');
+            @rmdir($root);
+        }
+    }
 }
