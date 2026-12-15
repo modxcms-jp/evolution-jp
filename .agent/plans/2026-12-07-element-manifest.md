@@ -36,7 +36,7 @@
 - [x] (2026-12-15) M4: 管理画面（プロパティの表示・編集・保存、manifest.json の生成、異常時の警告、プラグインの貼り付け、版の表示）。M4a と M4b の 2 本に分けた（Decision Log）
   - [x] (2026-12-08) M4a: プロパティの表の表示・編集・保存、状態ごとの知らせ（生成ボタンを除く）、版の表示、M3 の一時の扱いを消す、M3 から回した 2 件。本人の目視を経て、専用の「プロパティ」タブ・いつも編集できる行・追加のパラメーターの形にした（Decision Log の M4a）。1.3.1J から上げた同梱の 6 要素を触らずに保存して `properties` が変わらないことを確かめた
   - [x] (2026-12-15) M4b: manifest.json の生成（a=137 と 6 種類の編集画面のボタン）、プラグインの DocBlock の貼り付けで `@properties` を定義として受ける。自己レビューで、生成した manifest.json に既定値を書かずサイトの値を DB の `values` に残す形に改めた（Decision Log の 2026-12-15）。生成の前後で実行時に渡る値が変わらないことと、外を指すリンクの先に書かないことを確かめた
-- [x] M5: 要素の登録・更新の共通の処理（Web・CLI 共通）。インストーラーの選択を添字でなく名前にする。`prc_ins*.inc.php` と古い関数を消す
+- [x] (2026-12-16) M5: 要素の登録・更新の共通の処理（Web・CLI 共通）。インストーラーの選択を添字でなく名前にする。`prc_ins*.inc.php` と古い関数を消す
 - [ ] 検証（Validation and Acceptance の表）と文書の仕上げ
 
 ## Surprises & Discoveries
@@ -606,7 +606,7 @@ DB の `properties` の例: `{"values":{"tbwidth":"80%"}}`（manifest.json の�
 - `EvoElementManifestWriter::compose(string $type, int $id, array $row, array $definitions, array $related = []): array` — manifest.json の中身（DB に触れない。`properties` に空でない `default` を書かない）。`$related` は `category`・`events`・`templates`。`relativePath($type, $name, $id)`・`directoryName($name, $id)` は書く先。
 - `EvoElementManifestWriter::prepare(array $definitions, array $values): array` — 生成する定義（空の値だけ `default` に書く）と、DB の `values` に残すサイトの今の値（定義の既定値に設定値を重ねたもの）を `['definitions' => …, 'keep' => …]` で返す。空を `default` にできない欄があれば `EvoElementManifestWriteException`（`empty_not_representable`）。
 - `EvoElementManifestWriter::isInsideAssets(string $base, string $directory): bool` — `$directory`（まだ無くてもよい）が `$base` の `assets/` の実体の中にあるか。すでにある一番近い祖先の `realpath()` で比べ、切れたリンクは外とみなす。
-- `EvoElementInstaller::catalog(): array` / `plan(array $catalog, bool $isUpgrade): array`（各要素 `['key' => 種類:名前, 'manifest' => EvoElementManifest, 'status' => 'new'|'update'|'same'|'user_disabled']`）/ `install(EvoElementManifest $m, array $options = []): array`（`['status' => 'installed'|'upgraded', 'id' => int]`）。失敗は `EvoElementInstallException`。セッションと出力を使わない。
+- `EvoElementInstaller::catalog(): array` / `plan(array $catalog, bool $isUpgrade): array`（各要素 `['key' => 種類:名前, 'manifest' => EvoElementManifest, 'status' => 'new'|'update'|'same'|'user_disabled', 'options' => 旧い雛形だけの値]`）/ `notices(): array`（外した要素と注記。`kind` が `SKIPPED` か `NOTE`）/ `install(EvoElementManifest $m, array $options = []): array`（`['status' => 'installed'|'upgraded', 'id' => int]`）。失敗は `EvoElementInstallException`。セッションと出力を使わない。
 - `DocumentParser::parseProperties($properties): array` — D13。
 
 ほかの部品とのつながり:
