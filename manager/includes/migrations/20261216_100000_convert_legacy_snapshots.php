@@ -6,7 +6,7 @@
  *
  * 対象は、設定の保存先（snapshot_path）、既定の保存先（temp/backup/）、1.0 系の置き場所（assets/backup/）。サイトの外・スナップショット専用でないフォルダは触らない
  * （EvoSnapshotStore::problem()）。一覧に出る名前・時刻・並びは変わらない。
- * 置き換えられなかったファイルは残し、件数だけを警告のログに書いて先へ進む（アップデートは止めない）。
+ * 置き換えられなかったファイルと、専用でないフォルダに残る .sql は、件数だけを警告のログに書いて先へ進む（アップデートは止めない）。
  * 2 回目は、以前の形のファイルが残っていなければ何もしない。途中で止まったあとの 2 回目は、残りだけを置き換える。
  */
 return static function (EvoMigrationHelper $m) {
@@ -21,7 +21,13 @@ return static function (EvoMigrationHelper $m) {
     }
     $converted = 0;
     $failed = 0;
+    $skipped = 0;
     foreach ($stores as $dir => $store) {
+        // スナップショット専用でないフォルダは触らないが、.sql が残っていれば知らせる（黙って飛ばさない）
+        if ($store->problem() === EvoSnapshotStore::SHARED) {
+            $skipped += count(glob($dir . '*.sql') ?: []);
+            continue;
+        }
         foreach ($store->legacyFiles() as $file) {
             EvoBackupManager::extendTimeLimit();
             if (EvoSnapshotStore::convertLegacyFile($dir . $file) === false) {
@@ -41,6 +47,14 @@ return static function (EvoMigrationHelper $m) {
             . 'Check the snapshot directory for remaining .sql files and that it is writable, '
             . 'then download and delete them, or protect the directory on the server.',
             ['failed' => $failed],
+            2
+        );
+    }
+    if ($skipped) {
+        $m->log(
+            'The snapshot directory is shared with other files, so its .sql files were not converted to the protected file form. '
+            . 'Move the snapshots to a directory used only for snapshots, or delete them after downloading.',
+            ['skipped' => $skipped],
             2
         );
     }
