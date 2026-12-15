@@ -599,6 +599,14 @@
             "added_at": "2026-12-10T14:45:00+09:00",
             "last_used_at": "2026-12-10T14:45:00+09:00",
             "source": "2026-12-09-element-arg-defaults-001"
+        },
+        {
+            "id": "change-076",
+            "location": ".agent/agents/tester.md",
+            "status": "adopted",
+            "added_at": "2026-12-15T22:05:00+09:00",
+            "last_used_at": "2026-12-15T22:05:00+09:00",
+            "source": "2026-12-14-filebrowser-keyboard-selection-001"
         }
     ]
 }

@@ -89,6 +89,12 @@
 
 ## Outcomes & Retrospective
 
+- 2026-12-15: PR #2245 をマージし、#1810 を閉じた。キー操作は `KEY_BINDINGS` と `onListKeydown`、選択（印）は `js/selection.js` に 1 か所ずつまとまり、キーボードだけで移る・印を付ける・開く・編集できる。
+- 整理の段階（M1・M2）は記録の突き合わせで差が無く、動きの決定が 14 → 16 → 17 → 18 と変わっても作り直さずに済んだ。表を差し替えるだけで選択の式を変えられた。
+- 動きの決定のうち 16〜18 は、本人がお試し環境で触ってから決まった。M3 を入れて PR を作ったあとに手直しのコミットが続いたので、手触りで決まる操作は、整理の段階のあと新しい動きを入れる前に、本人に触ってもらう段階を計画に入れるほうがよかった。
+- Shift+Enter の対象が前のファイルになる不具合は、本人の操作（Enter で開いて閉じ、別のファイルで Shift+Enter）で見つかった。キーごとの単独の確認では出ないので、キー操作の確認には操作の続け方を入れる。
+- 残り: Firefox で TinyMCE の画像ダイアログ（iframe）から開くと一覧にフォーカスが入らない（作業の前から同じ）。WebKit では確かめていない。
+
 ## Context and Orientation
 
 対象のファイル（すべて `manager/media/browser/evo/` の下。ES モジュールで、`lib/BrowserModules.php` が `js/*.js` を見て import map を作るので、`js/` にファイルを足しても登録は要らない）:
@@ -311,7 +317,7 @@ M3（矢印とスペース。Decision Log の 14・15 の動き）: 記録の違
 
 - Issue: #1810
 - ブランチ: `refactor/1810-filebrowser-keyboard`（基点 a181bd7b1）
-- PR: 未作成（1 本。本文は `Closes #1810`）
+- PR: #2245（1 本。2026-12-15 にマージ、353ecd2af）
 - コミット:
   - ea9eac0a1 `docs(plan): ファイルブラウザのキー操作と選択の整理の ExecPlan を追加`
   - db53154ff M1 `refactor(filebrowser): 一覧のキー操作を 1 つの表にまとめる`（`filebrowser.js`）
