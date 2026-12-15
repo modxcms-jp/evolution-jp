@@ -189,7 +189,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
     ?>
     <input type="hidden" name="id" value="<?= (int) entity('id') ?>">
     <input type="hidden" name="mode" value="<?= hsc(EvoFormFlow::mode('plugin')) ?>">
-    <input type="hidden" name="legacy_properties" id="legacyProperties" value="">
+    <input type="hidden" name="legacy_properties" id="legacyProperties" value="<?= hsc(entity('legacy_properties', '')) ?>">
 
     <h1><?= lang('plugin_title') ?></h1>
 
