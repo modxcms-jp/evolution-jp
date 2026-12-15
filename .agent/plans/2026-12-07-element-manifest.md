@@ -259,6 +259,7 @@ M4b の実装（2026-12-15）で分かったこと:
   - 理由: `assets/elements/` は Web から開け、既定値に入るサイトの設定値（SMTP のパスワード・API キーなど）がログインなしに読める（Surprises の 52）。この CMS は非エンジニアがレンタルサーバーに置くことが多いので、`.htaccess` などサーバーの設定に頼らない（WordPress も同じ事情で、秘密は DB と `wp-config.php` に置く）。
   - 選ばなかった案: `.htaccess` で `assets/elements/` を読ませない（`.htaccess` を読まないサーバー・規則を足せない環境で効かない）。置き場所を Web の外へ移す（レンタルサーバーではサイトのルートの外に書ける場所がサーバーごとに違い、D3 の置き場所の決まりを作り直すことになる。planner の見立て）。
   - 決まりは `assets/docs/file-storage.md` の決まり 5（Web からそのまま開ける場所に、秘密になりうる値を書かない）に書いた。配るときは、作り手が既定値を手で書く。
+  - 2026-12-15 / Claude / 補い（見直しのレビューの指摘）: 値が空（`''`・`[]`）の欄だけは、その空を `default` に書く。`values` に残すと、生成のあと何も触らずに保存したとき「既定値の無い欄の空は未設定」で消え、実行時に渡らなくなるため。空は秘密にならないので本人の決定に反しない。空を `default` にできない欄（integer の `''` など。ふつうの保存では作れない）は生成を止める。決まり 5 は、本体が `assets/`・`content/` に書くものに絞った（スナップショットの `temp/backup/` の守りは #2262 で扱う）。
 - 2026-12-15 / Claude / M4b の実装で決めたこと:
   - 生成のアクションは 137（`element_type` と `id` を URL のクエリで受ける。`EvoCsrf.post()` は本文にトークンだけを送るため）。`manager/index.php` の switch・`csrfProtectedActions()`・`actionlist.inc.php` に足した。`ROUTE_OPERATIONS` には足さず、処理（`generate_manifest.processor.php`）の中で `canSaveElement($type, 'edit')` を確かめる（D19）。
   - 成功はトースト（`manager()->notice()`）、失敗はダイアログ（`manager()->noticeDialog()`）で、要素の編集画面へ戻る。文言のキーは `notice_manifest_*`（失敗の理由は `notice_manifest_error_<理由>`）。
@@ -395,7 +396,7 @@ M4a（表・保存・状態ごとの知らせ・版の表示）と M4b（生成�
   - 書く先は D3 の `assets/elements/<種類>/<ディレクトリ名>/manifest.json`。
   - 書く先にファイルがあり、正しい manifest.json で `type` と `elementName` がこの要素と同じなら、書かずにつなぐ。値は `adaptValues()` で、つなぐ先の既定値と同じものを未設定にする。違う・壊れている・読めないなら、何も変えずにエラー（上書きしない）。`manifest_error` で、つながった先のファイルがあるのに読めないときも同じ。
   - 中身: `schemaVersion: 1`、`name: "local/<名前>"`（ユーザーの決定。名前に `/` や制御文字があれば `local/id-<id>`）、`type`、`elementName`、`version`（列の値が SemVer に直せるとき）、`description`、`category`（カテゴリーの名前）、プラグインは `events`、モジュールは `guid`・`sharedParams`、TV は `caption` などと `templateAssignments`、`properties`（定義だけ。`default` は書かない）。`file` は書かない（本体は DB のまま。#586 で扱う）。
-  - 値: サイトの今の値（定義の既定値と設定値。設定値が勝つ。定義の無い設定値も）は、すべて DB の `values` に残す（`valuesToKeep()`）。生成した manifest.json は URL で開けるので、サイトの値を書かない（Decision Log の 2026-12-15、`file-storage.md` の決まり 5）。実行時に渡る値は変わらない。名前の形に合わない定義があれば、生成せずにエラー。
+  - 値: サイトの今の値（定義の既定値と設定値。設定値が勝つ。定義の無い設定値も）は、すべて DB の `values` に残す（`prepare()`）。例外は値が空（string・textarea・list の `''`、list-multi の `[]`）の欄で、その空を `default` に書いて `values` から外す（空は秘密にならない。`values` に残すと、生成のあと何も触らずに保存したとき「既定値の無い欄の空は未設定」で消える）。空を `default` にできない欄（integer の `''`、`options` に `''` の無い list の `''`）は、生成を止める（`empty_not_representable`）。生成した manifest.json は URL で開けるので、サイトの値を書かない（Decision Log の 2026-12-15、`file-storage.md` の決まり 5）。実行時に渡る値は変わらない。名前の形に合わない定義があれば、生成せずにエラー。
   - 書く前に、中身を `EvoElementManifest::fromArray()` で確かめ、前後の実行時の値（`effective()`）が同じかを確かめる。書く先のディレクトリが `assets/` の外を指すリンクなら、`mkdir()` の前に止める（`isInsideAssets()`）。同じディレクトリの一時ファイルに書いて `rename()` で置き換え、`fromFile()` で読み直してから、DB の `manifest_path` を入れ、`properties` を `values` だけにする（`definitions` を消す。列があるスニペット・プラグイン・モジュールだけ）。DB の更新の失敗は DBAPI が止める（ファイルは残り、もう一度押すとつなぐ）。
   - 書けない（ディレクトリを作れない・権限が無い）ときは、パスと「`assets/elements/` に書き込めるようにする」直し方を出し、DB は変えない。
   - 成功・失敗は `evo()->logEvent()` に残し、成功したときだけキャッシュを消す。
@@ -468,7 +469,7 @@ M4a（表・保存・状態ごとの知らせ・版の表示）と M4b（生成�
    - 編集（M4a）: 6 つの編集画面（`manager/actions/element/mutate_*.dynamic.php`）と 3 つの保存の処理、`manager/includes/element_properties_form.class.inc.php`（新規）、`manager/includes/element_properties.class.inc.php`、`manager/media/script/element-properties.js`（置き換え）・`element-manifest-view.js`（新規）・`evo-dialog.js`、`manager/media/style/common/forms.css`、`resources.static.php`・`modules.static.php`、`manager/actions/element/properties_readonly.inc.php`（削除）、言語ファイル、文書
    - 編集（M4b）: `manager/includes/element_manifest_writer.class.inc.php`・`manager/processors/element/generate_manifest.processor.php`・`tests/Unit/ElementManifestWriterTest.php`（新規）、`manager/index.php`・`manager/includes/csrf_token.php`・`manager/includes/actionlist.inc.php`（a=137）、`element_properties.class.inc.php`（`withoutDefaultValues()`・`adaptValues()`）、`element_properties_form.class.inc.php`（生成の行・貼り付け）、`mutate_plugin.dynamic.php`（貼り付け）、言語ファイル、`.gitignore`、`assets/docs/element-manifest.md`・`file-storage.md`・`method-index.md`、`AGENTS.md`
    - 実行（単体）: `docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/w -w /w php:7.4-cli vendor/bin/phpunit --filter ElementManifestWriter`
-   - 期待: 通る（`default` を書かないこと、`valuesToKeep()` で実行時の値が変わらないこと、名前の形に合わない定義のエラー、種類ごとの項目、外を指すリンクの判定）
+   - 期待: 通る（空でない `default` を書かないこと、`prepare()` で実行時の値が変わらないこと、生成のあと何も変えずに保存する往復で実行時の値が変わらないこと、名前の形に合わない定義のエラー、種類ごとの項目、外を指すリンクの判定）
    - 実行（Playwright、`adaptive-validation-runner` の手順）: M3 のあとのサイトで、QM の編集画面の「プロパティ」タブを開き、`tbwidth` の欄を空にして保存 → DB と出力を見る。↺ を押して（欄が既定値の `90%` に戻る）保存
    - 期待: 空にしたときは `{"values":{"tbwidth":""}}` で、ラベルの横に ↺ と「既定値: 90%」が出て、QM に空の幅が渡る。↺ のあとの保存で `values` から消え、既定値の `90%` が渡る
    - 実行（生成）: `PropDump` の編集画面の「設定」タブで、「manifest.json の作成」の行の説明（作成先のパスと、定義が DB から移ること）を見てから、ボタンを押して確認に答える
@@ -593,7 +594,7 @@ DB の `properties` の例: `{"values":{"tbwidth":"80%"}}`（manifest.json の�
 - `EvoElementProperties::toLegacyString(array $definitions): string` — M2 のつなぎ。M3 で消す。
 - `EvoElementManifestWriter::generate(string $type, int $id): array` — `['path' => サイトのルートからの相対パス, 'created' => bool]`（`created` が偽なら、ある manifest.json に書かずにつないだ）。失敗は `EvoElementManifestWriteException`（`key()` は言語のキー `notice_manifest_error_<key>` の後ろ、`args()` は文に差し込む値、`level()` はログの種類（2 は利用者が直せるもの、3 はファイル・DB の失敗）、`userMessage()` は画面に出す文）。ログ（`evo()->logEvent()`）は成功も失敗も中で残し、成功したときだけキャッシュを消す。権限は呼ぶ側が確かめる。
 - `EvoElementManifestWriter::compose(string $type, int $id, array $row, array $definitions, array $related = []): array` — manifest.json の中身（DB に触れない。`properties` に `default` を書かない）。`$related` は `category`・`events`・`templates`。`relativePath($type, $name, $id)`・`directoryName($name, $id)` は書く先。
-- `EvoElementManifestWriter::valuesToKeep(array $definitions, array $values): array` — 生成のあと DB の `values` に残す、サイトの今の値（定義の既定値に設定値を重ねたもの）。
+- `EvoElementManifestWriter::prepare(array $definitions, array $values): array` — 生成する定義（空の値だけ `default` に書く）と、DB の `values` に残すサイトの今の値（定義の既定値に設定値を重ねたもの）を `['definitions' => …, 'keep' => …]` で返す。空を `default` にできない欄があれば `EvoElementManifestWriteException`（`empty_not_representable`）。
 - `EvoElementManifestWriter::isInsideAssets(string $base, string $directory): bool` — `$directory`（まだ無くてもよい）が `$base` の `assets/` の実体の中にあるか。すでにある一番近い祖先の `realpath()` で比べ、切れたリンクは外とみなす。
 - `EvoElementInstaller::catalog(): array` / `plan(array $catalog, bool $isUpgrade): array`（各要素 `['key' => 種類:名前, 'manifest' => EvoElementManifest, 'status' => 'new'|'update'|'same'|'user_disabled']`）/ `install(EvoElementManifest $m, array $options = []): array`（`['status' => 'installed'|'upgraded', 'id' => int]`）。失敗は `EvoElementInstallException`。セッションと出力を使わない。
 - `DocumentParser::parseProperties($properties): array` — D13。
