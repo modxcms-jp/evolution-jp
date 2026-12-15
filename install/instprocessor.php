@@ -119,7 +119,7 @@ require_once MODX_BASE_PATH . 'manager/includes/default.config.php';
 echo "<p>" . lang('setup_database') . "</p>\n";
 log_install_event('Database setup started');
 
-// open db connection
+// 入れる要素の見立ては、オプション画面と同じく、マイグレーションより前の DB で作る
 include MODX_SETUP_PATH . 'setup.info.php';
 
 include_once MODX_SETUP_PATH . 'sqlParser.class.php';
@@ -331,12 +331,54 @@ if (sessionv('is_upgradeable') == 0) {
     }
 }
 
-include 'processors/prc_insTemplates.inc.php'; // Install Templates
-include 'processors/prc_insTVs.inc.php';       // Install Template Variables
-include 'processors/prc_insChunks.inc.php';    // Install Chunks
-include 'processors/prc_insModules.inc.php';   // Install Modules
-include 'processors/prc_insPlugins.inc.php';   // Install Plugins
-include 'processors/prc_insSnippets.inc.php';  // Install Snippets
+// 要素の登録。オプション画面で選んだ要素（種類ごとの名前の配列）と、必ず入れる要素を、種類の順に入れる
+$elementsToInstall = [];
+foreach ($elementPlan as $item) {
+    $manifest = $item['manifest'];
+    $selectedNames = sessionv($manifest->type());
+    if (EvoElementInstaller::isSelected(
+        $manifest,
+        is_array($selectedNames) ? $selectedNames : [],
+        (bool) sessionv('is_upgradeable'),
+        sessionv('installdata') == 1
+    )) {
+        $elementsToInstall[$manifest->type()][] = $item;
+    }
+}
+foreach (installElementHeadings() as $type => $heading) {
+    if (empty($elementsToInstall[$type])) {
+        continue;
+    }
+    printf("<h3>%s:</h3>\n", lang($heading));
+    foreach ($elementsToInstall[$type] as $item) {
+        $name = hsc($item['manifest']->elementName());
+        try {
+            $result = $elementInstaller->install($item['manifest'], $item['options']);
+            echo ok($name, lang($result['status']));
+        } catch (EvoElementInstallException $e) {
+            log_install_event('Failed to install an element', [
+                'element' => $item['key'],
+                'reason' => $e->reason(),
+                'error' => $e->getMessage(),
+                'path' => $e->path(),
+            ]);
+            // 本体のファイルが無い要素は、その要素だけ飛ばす
+            if ($e->reason() === EvoElementInstallException::BODY) {
+                echo ng($name, sprintf(
+                    "%s '%s' %s",
+                    lang('unable_install_' . $type),
+                    hsc($e->path()),
+                    lang('not_found')
+                ));
+                continue;
+            }
+            // DB の書き込みに失敗したら、その種類の残りは入れない
+            $errors += 1;
+            printf('<p>%s</p>', hsc($e->getMessage()));
+            break;
+        }
+    }
+}
 log_install_event('Core components installed');
 
 // install data
@@ -539,7 +581,3 @@ function ng($name, $msg)
     return sprintf('<p>&nbsp;&nbsp;%s: <span class="notok">%s</span></p>', $name, $msg) . "\n";
 }
 
-function showError()
-{
-    printf('<p>%s</p>', db()->getLastError());
-}

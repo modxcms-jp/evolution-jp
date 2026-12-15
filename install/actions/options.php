@@ -1,7 +1,5 @@
 <?php
 
-global $tplTemplates, $tplTVs, $tplChunks, $tplModules, $tplPlugins, $tplSnippets;
-
 if (postv('chkagree') !== null) {
     sessionv('*chkagree', post_boolvar('chkagree') ? 1 : 0);
 }
@@ -27,11 +25,11 @@ if ($adminPasswordError !== '') {
     return;
 }
 
-if (!isset($_SESSION['convert_to_utf8mb4'])) {
-    $_SESSION['convert_to_utf8mb4'] = 1;
+if (sessionv('convert_to_utf8mb4') === null) {
+    sessionv('*convert_to_utf8mb4', 1);
 }
 
-$_SESSION['managerlanguage'] = sessionv('install_language');
+sessionv('*managerlanguage', sessionv('install_language'));
 include_once MODX_SETUP_PATH . 'setup.info.php';
 
 $ph['is_upgradeable'] = sessionv('is_upgradeable');
@@ -48,12 +46,7 @@ if (sessionv('is_upgradeable')) {
 } else {
     $ph['install_sample_site'] = block_install_sample_site($ph) . "\n";
 }
-$ph['block_templates'] = block_templates($tplTemplates, $ph);
-$ph['block_tvs']       = block_tvs($tplTVs,           $ph);
-$ph['block_chunks']    = block_chunks($tplChunks,     $ph);
-$ph['block_modules']   = block_modules($tplModules,   $ph);
-$ph['block_plugins']   = block_plugins($tplPlugins,   $ph);
-$ph['block_snippets']  = block_snippets($tplSnippets, $ph);
+$elementBlocks = block_elements($elementPlan);
 
 // InnoDB への変換は選べない（必ず行う）ので、変換するテーブルと時間の目安を知らせるだけにする
 $ph['convert_innodb_notice'] = '';
@@ -81,7 +74,7 @@ if (sessionv('is_upgradeable')) {
         $ph['has_offset_timezone_option'] = 1;
     }
 }
-$ph['object_list'] = show_object_list($ph) . "\n";
+$ph['object_list'] = show_object_list($ph, $elementBlocks) . "\n";
 
 echo evo()->parseText(
     file_get_contents(MODX_BASE_PATH . 'install/tpl/options.tpl'),
@@ -89,12 +82,8 @@ echo evo()->parseText(
 );
 
 
-function show_object_list($ph)
+function show_object_list($ph, $objects)
 {
-    $objects = implode(
-        "\n",
-        [$ph['block_templates'], $ph['block_tvs'], $ph['block_chunks'], $ph['block_modules'], $ph['block_plugins'], $ph['block_snippets']]
-    );
     if (trim($objects) === '') {
         // 「$lastInstallTime だけを更新する」の文は、下に選ぶ欄があるときは出さない（選ぶ欄と食い違う）
         // InnoDB への変換の知らせが出るときも、同じ（実際には変換するので、「だけを更新する」とは言えない）
@@ -323,145 +312,55 @@ TPL;
     return evo()->parseText($tpl, $ph);
 }
 
-function block_templates($tplTemplates, $ph)
+/**
+ * 入れる要素を選ぶチェックボックス。種類ごとに見出しを付けて並べる。値は要素の名前（種類の中で一意）。
+ * サンプルの要素（installSet に sample）は class に demo を付け、サンプルを入れるときに画面の JS が必ず選ぶ。
+ * 利用者が無効にしたプラグイン（status が user_disabled）は、初めて開いたときはチェックを外し、理由を添える。
+ * 返す HTML はこのあと parseText() を通るので、値は hsc_for_tpl()
+ *
+ * @param array<int, array{key: string, manifest: EvoElementManifest, options: array, status: string}> $plan
+ */
+function block_elements(array $plan)
 {
-    if (!$tplTemplates) {
-        return '';
+    $byType = [];
+    foreach ($plan as $item) {
+        $byType[$item['manifest']->type()][] = $item;
     }
 
-    $_ = ['<h3>[+templates+]</h3>'];
-    foreach ($tplTemplates as $i => $v) {
-        $_[] = sprintf(
-            '<label><input type="checkbox" name="template[]" value="%s" class="%s" %s /><span class="comname">%s</span> - %s</label>',
-            $i,
-            is_demo($v) ? 'toggle' : 'toggle demo',
-            is_check(sessionv('template', false), $i) ? 'checked' : '',
-            $v['templatename'],
-            $v['description']
-        );
-    }
-    return evo()->parseText(implode("<br />\n", $_), $ph);
-}
-
-function block_tvs($tplTVs, $ph)
-{
-    if (!$tplTVs) {
-        return '';
-    }
-
-    $_ = ['<h3>[+tvs+]</h3>'];
-    foreach ($tplTVs as $i => $v) {
-        $_[] = sprintf(
-            '<label><input type="checkbox" name="tv[]" value="%s" class="%s" %s /><span class="comname">%s</span> - %s</label>',
-            $i,
-            is_demo($v) ? 'toggle' : 'toggle demo',
-            is_check(sessionv('tv', false), $i) ? 'checked' : '',
-            $v['name'],
-            $v['description']
-        );
-    }
-    return evo()->parseText(implode("<br />\n", $_), $ph);
-}
-
-function block_chunks($tplChunks, $ph)
-{
-    if (!$tplChunks) {
-        return '';
-    }
-
-    $_ = ['<h3>[+chunks+]</h3>'];
-    foreach ($tplChunks as $i => $v) {
-        $_[] = sprintf(
-            '<label><input type="checkbox" name="chunk[]" value="%s" class="%s" %s /><span class="comname">%s</span> - %s</label>',
-            $i,
-            is_demo($v) ? 'toggle' : 'toggle demo',
-            is_check(sessionv('chunk', false), $i) ? 'checked' : '',
-            $v['name'],
-            $v['description']
-        );
-    }
-    return evo()->parseText(implode("<br />\n", $_), $ph);
-}
-
-function block_modules($tplModules, $ph)
-{
-    if (!$tplModules) {
-        return '';
-    }
-
-    $_ = ['<h3>[+modules+]</h3>'];
-    foreach ($tplModules as $i => $v) {
-        $_[] = sprintf(
-            '<label><input type="checkbox" name="module[]" value="%s" class="%s" %s /><span class="comname">%s</span> - %s</label>',
-            $i,
-            is_demo($v) ? 'toggle' : 'toggle demo',
-            is_check(sessionv('module', false), $i) ? 'checked' : '',
-            $v['name'],
-            $v['description']
-        );
-    }
-    return evo()->parseText(implode("<br />\n", $_), $ph);
-}
-
-function block_plugins($tplPlugins, $ph)
-{
-    if (!$tplPlugins) {
-        return '';
-    }
-
-    $_ = ['<h3>[+plugins+]</h3>'];
-    foreach ($tplPlugins as $i => $v) {
-        // 利用者が無効にしたプラグインは、初めて開いたときはチェックを外し、理由を添える
-        $userDisabled = !empty($v['user_disabled']);
-        $_[] = sprintf(
-            '<label><input type="checkbox" name="plugin[]" value="%s" class="%s" %s /><span class="comname">%s</span> - %s%s</label>',
-            $i,
-            is_demo($v) ? 'toggle' : 'toggle demo',
-            is_check(sessionv('plugin', false), $i, !$userDisabled) ? 'checked' : '',
-            $v['name'],
-            $v['description'],
-            $userDisabled ? ' <em class="user-disabled">' . hsc(lang('plugin_disabled_in_site')) . '</em>' : ''
-        );
-    }
-    return evo()->parseText(implode("<br />\n", $_), $ph);
-}
-
-function block_snippets($tplSnippets, $ph)
-{
-    if (!$tplSnippets) {
-        return '';
-    }
-    $_ = ['<h3>[+snippets+]</h3>'];
-    foreach ($tplSnippets as $i => $v) {
-        $_[] = sprintf(
-            '<label><input type="checkbox" name="snippet[]" value="%s" class="%s" %s /><span class="comname">%s</span> - %s</label>',
-            $i,
-            is_demo($v) ? 'toggle' : 'toggle demo',
-            is_check(sessionv('snippet', false), $i) ? 'checked' : '',
-            $v['name'],
-            $v['description']
-        );
-    }
-    return evo()->parseText(implode("<br />\n", $_), $ph);
-}
-
-function is_demo($option)
-{
-    if (!isset($option['installset'])) {
-        return false;
-    }
-    return is_array($option['installset']) && !in_array('sample', $option['installset'], true);
-}
-
-function is_check($elements, $num, $checkedFirst = true)
-{
-    if (in_array($_SESSION['prevAction'], ['connection', 'mode'])) {
-        if (!isset($_SESSION['installdata'])) {
-            return $checkedFirst;
+    $blocks = [];
+    foreach (installElementHeadings() as $type => $heading) {
+        if (empty($byType[$type])) {
+            continue;
         }
+        $selected = sessionv($type);
+        $rows = [sprintf('<h3>%s</h3>', lang($heading))];
+        foreach ($byType[$type] as $item) {
+            $manifest = $item['manifest'];
+            $name = $manifest->elementName();
+            $version = EvoElementInstaller::version($manifest, $item['options']);
+            $userDisabled = $item['status'] === 'user_disabled';
+            $rows[] = sprintf(
+                '<label><input type="checkbox" name="%s[]" value="%s" class="%s" %s /><span class="comname">%s</span> - %s%s%s</label>',
+                $type,
+                hsc_for_tpl($name),
+                in_array('sample', $manifest->installSet(), true) ? 'toggle demo' : 'toggle',
+                is_check($selected, $name, !$userDisabled) ? 'checked' : '',
+                hsc_for_tpl($name),
+                $version !== '' ? sprintf('<strong>%s</strong> ', hsc_for_tpl($version)) : '',
+                hsc_for_tpl($manifest->description()),
+                $userDisabled ? ' <em class="user-disabled">' . hsc_for_tpl(lang('plugin_disabled_in_site')) . '</em>' : ''
+            );
+        }
+        $blocks[] = implode("<br />\n", $rows);
     }
-    if (!is_array($elements) || !$elements) {
-        return false;
+    return implode("\n", $blocks);
+}
+
+// 接続・モードの画面から初めて来たとき（選択をまだ保存していない）は $checkedFirst、そのあとは保存した選択に従う
+function is_check($selected, $name, $checkedFirst = true)
+{
+    if (in_array(sessionv('prevAction'), ['connection', 'mode'], true) && sessionv('installdata') === null) {
+        return $checkedFirst;
     }
-    return in_array($num, $elements);
+    return is_array($selected) && in_array($name, $selected, true);
 }
