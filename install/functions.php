@@ -2,6 +2,7 @@
 ini_set('display_errors', 1);
 
 require_once MODX_BASE_PATH . 'manager/includes/config_file.class.inc.php';
+require_once MODX_BASE_PATH . 'manager/includes/element_installer.class.inc.php';
 
 function getOption($fieldName)
 {
@@ -13,15 +14,32 @@ function getOption($fieldName)
     );
 }
 
-// オプション画面の選択をセッションに保存する
+// オプション画面の選択をセッションに保存する。要素は、種類（EvoElementInstaller::TYPES）ごとに、選んだ要素の名前の配列で持つ
 function saveInstallSelection()
 {
     sessionv('*installdata', post_boolvar('installdata') ? 1 : '');
-    foreach (['template', 'tv', 'chunk', 'snippet', 'plugin', 'module'] as $key) {
+    foreach (EvoElementInstaller::TYPES as $key) {
         $value = postv($key);
         // 配列の中の文字列だけを残す
         sessionv('*' . $key, is_array($value) ? array_values(array_filter($value, 'is_string')) : []);
     }
+}
+
+/**
+ * 要素の種類ごとの見出しの言語キー。並びは登録の順（EvoElementInstaller::TYPES）
+ *
+ * @return array<string, string>
+ */
+function installElementHeadings()
+{
+    return [
+        'template' => 'templates',
+        'tmplvar' => 'tvs',
+        'chunk' => 'chunks',
+        'module' => 'modules',
+        'plugin' => 'plugins',
+        'snippet' => 'snippets',
+    ];
 }
 
 function browser_lang()
@@ -37,276 +55,6 @@ function includeLang($code)
     $_lang = [];
     require_once(MODX_SETUP_PATH . 'langs/' . (in_array($code, get_langs(), true) ? $code : 'en') . '.php');
     return $_lang;
-}
-
-function key_field($category = '')
-{
-    if ($category === 'template') {
-        return 'templatename';
-    }
-    return 'name';
-}
-
-function table_name($category = '')
-{
-    $table_names = [
-        'template' => 'site_templates',
-        'tv'       => 'site_tmplvars',
-        'chunk'    => 'site_htmlsnippets',
-        'snippet'  => 'site_snippets',
-        'plugin'   => 'site_plugins',
-        'module'   => 'site_modules'
-    ];
-
-    return $table_names[$category] ?? '';
-}
-
-function compare_check($params)
-{
-    $category = $params['category'] ?? '';
-    $tableName = "[+prefix+]" . table_name($category);
-
-    // テーブルが存在しない場合は処理をスキップ
-    if (!db()->tableExists($tableName)) {
-        return 'no exists';
-    }
-
-    $where = [
-        sprintf("`%s`='%s'", key_field($category), db()->escape($params['name']))
-    ];
-    if ($category === 'plugin') {
-        $where[] = " AND `disabled`='0'";
-    }
-
-    $rs = db()->select('*', $tableName, $where);
-    if (!$rs) {
-        return 'no exists';
-    }
-
-    // 同名の有効なプラグインが重複していれば、インストール時に整理させる
-    if ($category === 'plugin' && db()->count($rs) > 1) {
-        return 'diff';
-    }
-
-    // 旧名のプラグインが有効なまま残っていれば、同じ版でもインストールして停止させる
-    if ($category === 'plugin') {
-        $legacyNames = legacy_names($params['legacy_names'] ?? '');
-        if ($legacyNames && db()->getValue(
-            'COUNT(id)',
-            $tableName,
-            sprintf("`name` IN ('%s') AND `disabled`='0'", implode("','", db()->escape($legacyNames)))
-        )) {
-            return 'diff';
-        }
-    }
-
-    // 有効な行が無く、無効な同名の行だけがあるときは、利用者が無効にしたものとして扱う
-    // （アップグレードで入れ直した控えは有効な行と並ぶので、これに当たらない）
-    if ($category === 'plugin' && db()->count($rs) === 0 && db()->getValue(
-        'COUNT(id)',
-        $tableName,
-        sprintf("`name`='%s' AND `disabled`='1'", db()->escape($params['name']))
-    )) {
-        return 'disabled';
-    }
-
-    $row = db()->getRow($rs);
-    // DB にまだ行が無い部品は、比べるまでもなく入れる
-    if (!$row) {
-        return 'no exists';
-    }
-
-    // 版は、登録したときの定義の版（version の列）の文字列が同じなら同じとみなす。大小では比べない
-    // （保守ブランチで上げた版と main の版の大小が逆になっても、入れ直しが起きるようにするため）
-    $new_version = (string)($params['version'] ?? '');
-    if ($new_version === '') {
-        return 'diff';
-    }
-    return $new_version === installed_element_version($row) ? 'same' : 'diff';
-}
-
-/**
- * DB の行に登録されている定義の版。version の列の値を使う。
- * アップデーターはマイグレーションより先に setup.info.php で比べるので、version の列が無い・空の行は、
- * 説明文の先頭の <strong>版</strong>（マイグレーションが version の列へ移す前の書き方）から読む
- */
-function installed_element_version(array $row)
-{
-    $version = (string)($row['version'] ?? '');
-    if ($version !== '') {
-        return $version;
-    }
-    return EvoElementManifest::splitDescriptionVersion((string)($row['description'] ?? ''))['version'];
-}
-
-/**
- * @legacy_names（カンマ区切り）を名前の配列にする。エスケープは DB 操作の直前で行う
- */
-function legacy_names($legacyNames)
-{
-    $names = [];
-    foreach (explode(',', (string)$legacyNames) as $name) {
-        $name = trim($name);
-        if ($name !== '') {
-            $names[] = $name;
-        }
-    }
-    return $names;
-}
-
-function parse_docblock($fullpath)
-{
-    $params = [];
-    if (!is_readable($fullpath)) {
-        return false;
-    }
-
-    $tpl = @fopen($fullpath, 'r');
-    if (!$tpl) {
-        return false;
-    }
-
-    $docblock_start_found = false;
-
-    while (!feof($tpl)) {
-        $line = fgets($tpl);
-        if (!$docblock_start_found) {    // find docblock start
-            if (strpos($line, '/**') !== false) {
-                $docblock_start_found = true;
-            }
-            continue;
-        }
-
-        if (!isset($params['name'])) {    // find name
-            $name = getString($line);
-            if ($name) {
-                $params['name'] = $name;
-            }
-            continue;
-        }
-
-        if (!isset($params['description'])) {    // find description
-            $description = getString($line);
-            if ($description) {
-                $params['description'] = $description;
-            }
-        }
-
-        $ma = [];
-        if (preg_match("/^\s+\*\s+@([^\s]+)\s+(.+)/", $line, $ma)) {
-            $param = trim($ma[1]);
-            $val = trim($ma[2]);
-
-            if (!$param || !$val) {
-                continue;
-            }
-
-            if ($param === 'internal') {
-                $ma = null;
-                if (preg_match("/@([^\s]+)\s+(.+)/", $val, $ma)) {
-                    $param = trim($ma[1]);
-                    $val = trim($ma[2]);
-                }
-                if (!$param) {
-                    continue;
-                }
-            }
-
-            $params[$param] = $val;
-
-            if (!isset($params['description'])) {
-                $params['description'] = '';
-            }
-
-            continue;
-        }
-
-        if (preg_match("/^\s*\*\/\s*$/", $line)) {
-            break;
-        }
-    }
-    @fclose($tpl);
-    return $params;
-}
-
-function getString($line) {
-    if (!preg_match("/^\s+\*\s+([^@].+)/", $line, $ma)) {
-        return null;
-    }
-    return trim($ma[1]);
-}
-
-// Property Update function
-// 値が null の項目を空文字にする。insert() / update() は PHP の null を SQL の NULL として書くので、
-// NOT NULL の列に入れる値は空文字にしておく
-function nullToEmpty(array $fields)
-{
-    foreach ($fields as $k => $v) {
-        if ($v === null) {
-            $fields[$k] = '';
-        }
-    }
-    return $fields;
-}
-
-/**
- * DB に書く properties 列の JSON（JSON の形は EvoElementProperties）。
- * サイトの利用者が選んだ設定値は、DB の今の値を残す（残し方は EvoElementProperties::carryOverValues()）。定義は manifest.json にあるので書かない。
- * manifest.json の無い要素（外から入れた旧い雛形）だけが、定義を持つ
- *
- * @param string|null $currentStored 今の行の properties 列（新規なら null）
- */
-function element_properties_json(array $entry, $currentStored)
-{
-    $manifest = $entry['manifest'];
-    $definitions = $manifest->properties();
-    $values = EvoElementProperties::carryOverValues((string)$currentStored, $definitions);
-    return EvoElementProperties::encode($values, $entry['source'] === 'manifest' ? null : ($definitions ?: null));
-}
-
-/**
- * 要素の行に書く manifest_path と version。
- * manifest_path はサイトのルートからの相対パスで、外から入れた旧い雛形は manifest.json が無いので null（NULL のまま書く）
- *
- * @return array{manifest_path: ?string, version: string}
- */
-function element_meta_fields(array $entry)
-{
-    return [
-        'manifest_path' => $entry['source'] === 'manifest' ? $entry['manifest']->relativePath() : null,
-        'version' => element_display_version($entry),
-    ];
-}
-
-// 書き込みの成否を確かめる。#585 より前の DBAPI の exec() は一部のエラー（1054 Unknown column など）を
-// 成功として返していたため、戻り値に加えて直前のエラー番号でも確かめている
-function dbWriteFailed($rs)
-{
-    return !$rs || db()->getLastErrorNo();
-}
-
-// カテゴリーの ID を返す（無ければ作る）。作れなかったときは false を返すので、呼び出し元でエラーとして扱う
-function getCreateDbCategory($category)
-{
-    if (!$category) {
-        return 0;
-    }
-
-    $dbv_category = db()->getObject(
-        'categories',
-        sprintf("category='%s'", db()->escape($category))
-    );
-    if ($dbv_category) {
-        return $dbv_category->id;
-    }
-    $category_id = db()->insert(
-        ['category' => db()->escape($category)],
-        '[+prefix+]categories'
-    );
-    if (dbWriteFailed($category_id)) {
-        return false;
-    }
-    return $category_id;
 }
 
 function is_webmatrix()
@@ -546,31 +294,6 @@ function getCurrentCollation()
     return false;
 }
 
-function parseProperties($propertyString)
-{
-    if (!$propertyString) {
-        return [];
-    }
-
-    $tmpParams = explode('&', $propertyString);
-    $parameter = [];
-    foreach ($tmpParams as $xValue) {
-        if (strpos($xValue, '=', 0)) {
-            $pTmp = explode('=', $xValue);
-            if (!isset($pTmp[1])) {
-                continue;
-            }
-            $pvTmp = explode(';', trim($pTmp[1]));
-            if (isset($pvTmp[1]) && $pvTmp[1] === 'list' && isset($pvTmp[3]) && $pvTmp[3] != '') {
-                $parameter[trim($pTmp[0])] = $pvTmp[3]; //list default
-            } elseif (isset($pvTmp[1]) && $pvTmp[1] !== 'list' && isset($pvTmp[2]) && $pvTmp[2] != '') {
-                $parameter[trim($pTmp[0])] = $pvTmp[2];
-            }
-        }
-    }
-    return $parameter;
-}
-
 function result($status = 'ok', $ph = [])
 {
     global $modx;
@@ -615,171 +338,6 @@ function get_lang_options($lang_name)
         );
     }
     return "\n" . implode("\n", $option);
-}
-
-function collectTpls($path)
-{
-    $files1 = glob($path . '*/*.install_base.tpl');
-    $files2 = glob($path . '*.install_base.tpl');
-    $files = array_merge((array)$files1, (array)$files2);
-    natcasesort($files);
-
-    return $files;
-}
-
-/**
- * インストーラーが扱う種類（tv・template など）を EvoElementTypes のキーにする
- */
-function element_type($installerType)
-{
-    return $installerType === 'tv' ? 'tmplvar' : $installerType;
-}
-
-/**
- * 同梱の要素を種類ごとに集める。assets/<種類のディレクトリ>/<名前>/manifest.json を EvoElementManifest で読み、
- * 外から入れた旧い雛形（*.install_base.tpl）も EvoLegacyDocblock で読む。
- * 旧い雛形は、同じ種類・同じ elementName の manifest.json があるとき、manifest.json のあるディレクトリにあるときは使わない
- * （上書きで上げたサイトには、古い雛形と新しい manifest.json の両方が見える）。
- * 読めない manifest.json は、その要素だけ外し、インストールのログに場所とエラーを残す。
- *
- * @return array<int, array{manifest: EvoElementManifest, source: string, tpl_file_path: string, version: string, legacy_version: string, disabled: string}>
- */
-function collect_elements($installerType)
-{
-    require_once MODX_BASE_PATH . 'manager/includes/element_manifest.class.inc.php';
-    require_once MODX_BASE_PATH . 'manager/includes/element_legacy_docblock.class.inc.php';
-
-    $type = element_type($installerType);
-    $base = MODX_BASE_PATH . 'assets/' . EvoElementTypes::manifest($type)['dir'] . '/';
-    $entries = [];
-    $names = [];
-    $manifestDirs = [];
-
-    $files = glob($base . '*/manifest.json') ?: [];
-    natcasesort($files);
-    foreach ($files as $file) {
-        $relative = substr($file, strlen(MODX_BASE_PATH));
-        $manifestDirs[dirname($file)] = true;
-        try {
-            $manifest = EvoElementManifest::fromFile($relative);
-            if ($manifest->type() !== $type) {
-                throw new EvoElementManifestException(
-                    [['path' => '/type', 'message' => "置き場所の種類 {$type} と違います: " . $manifest->type()]],
-                    $relative
-                );
-            }
-        } catch (EvoElementManifestException $e) {
-            log_install_event('manifest.json を読めないので、この要素は入れません', [
-                'path' => $relative,
-                'errors' => $e->errors(),
-            ]);
-            continue;
-        }
-        $names[$manifest->elementName()] = true;
-        if (EvoElementTypes::manifest($type)['body_field'] !== null && $manifest->file() === '') {
-            log_install_event('manifest.json に file が無いので、この要素は入れません', ['path' => $relative]);
-            continue;
-        }
-        $entries[] = [
-            'manifest' => $manifest,
-            'source' => 'manifest',
-            'tpl_file_path' => $manifest->file() === ''
-                ? $file
-                : MODX_BASE_PATH . $manifest->directoryPath() . '/' . $manifest->file(),
-            'version' => $manifest->version(),
-            'legacy_version' => '',
-            'disabled' => '0',
-        ];
-    }
-
-    foreach (collectTpls($base) as $tplfile) {
-        if ($type === 'plugin' && strpos($tplfile, '/mgr_custom/') !== false) {
-            continue;
-        }
-        if (isset($manifestDirs[dirname($tplfile)])) {
-            continue;
-        }
-        $notes = [];
-        try {
-            $data = EvoLegacyDocblock::parseFile($tplfile, $type, $notes);
-            if (!$data) {
-                continue;
-            }
-            $manifest = EvoElementManifest::fromArray($data, '', true);
-        } catch (EvoElementManifestException $e) {
-            log_install_event('旧い雛形を読めないので、この要素は入れません', [
-                'path' => substr($tplfile, strlen(MODX_BASE_PATH)),
-                'errors' => $e->errors(),
-            ]);
-            continue;
-        }
-        if (isset($names[$manifest->elementName()])) {
-            continue;
-        }
-        $legacyVersion = '';
-        $disabled = '0';
-        foreach ($notes as $note) {
-            if ($note['kind'] === 'legacy_version') {
-                $legacyVersion = (string)$note['value'];
-            } elseif ($note['kind'] === 'legacy_disabled') {
-                $disabled = (string)$note['value'];
-            }
-        }
-        if ($notes) {
-            log_install_event('旧い雛形を読み替えました', [
-                'path' => substr($tplfile, strlen(MODX_BASE_PATH)),
-                'notes' => $notes,
-            ]);
-        }
-        $entries[] = [
-            'manifest' => $manifest,
-            'source' => 'legacy',
-            'tpl_file_path' => $tplfile,
-            'version' => $manifest->version(),
-            'legacy_version' => $legacyVersion,
-            'disabled' => $disabled,
-        ];
-    }
-    return $entries;
-}
-
-/**
- * 画面・DB の説明に出す版。SemVer に直せない旧い版は、元の文字列を使う
- */
-function element_display_version(array $entry)
-{
-    return $entry['version'] !== '' ? $entry['version'] : $entry['legacy_version'];
-}
-
-/**
- * オプション画面に出す版つきの説明（<strong>版</strong> 説明）。DB の説明には版を付けない（版は version の列）
- */
-function element_description_with_version(array $entry)
-{
-    $version = element_display_version($entry);
-    $description = $entry['manifest']->description();
-    return $version === '' ? $description : sprintf('<strong>%s</strong> %s', $version, $description);
-}
-
-/**
- * DB に入れる本体。manifest.json の file は先頭の <?php の行を外したもの（本体のファイルに旧 DocBlock は無い）。
- * 旧い雛形は、スニペットだけ DocBlock ごと、ほかは最初の DocBlock を外す。
- * 読めなければ例外（EvoElementManifestException）。インストーラーのエラーハンドラーがログに残して止まる
- */
-function element_body(array $entry)
-{
-    if ($entry['source'] === 'manifest') {
-        return (string)$entry['manifest']->body();
-    }
-    $source = file_get_contents($entry['tpl_file_path']);
-    $type = $entry['manifest']->type();
-    if ($type === 'snippet') {
-        return getLast(preg_split("@(//)?\s*<\?php@", $source));
-    }
-    if ($type === 'plugin' || $type === 'module') {
-        $source = getLast(preg_split("@(//)?\s*<\?php@", $source, 2));
-    }
-    return preg_replace("@^.*?/\*\*.*?\*/\s+@s", '', $source, 1);
 }
 
 // 画面のテンプレートに渡す値。template.tpl の language_code・encoding・help などは言語配列から入る
@@ -990,12 +548,6 @@ function install_sessionCheck()
     return true;
 }
 
-function getLast($array = [])
-{
-    $array = (array)$array;
-    return end($array);
-}
-
 function lang_name()
 {
     $selected = post_choicevar('install_language', get_langs(), null);
@@ -1005,41 +557,6 @@ function lang_name()
     }
 
     return sessionv('install_language', browser_lang());
-}
-
-function shouldInstallElement($index, $installset, $selected, $installSampleData = false)
-{
-    $selected = is_array($selected) ? $selected : [];
-    $installset = is_array($installset) ? $installset : [];
-
-    if (in_array($index, $selected)) {
-        return true;
-    }
-    if ($installSampleData && in_array('sample', $installset)) {
-        return true;
-    }
-    // 新規インストールでは base を必ず入れる。アップグレードでは、オプション画面のチェックを尊重する
-    if (!sessionv('is_upgradeable') && in_array('base', $installset)) {
-        return true;
-    }
-
-    return false;
-}
-
-function hasInstallableElement($items, $selected, $installSampleData = false)
-{
-    if (!is_array($items) || !$items) {
-        return false;
-    }
-
-    foreach ($items as $index => $info) {
-        $installset = $info['installset'] ?? [];
-        if (shouldInstallElement($index, $installset, $selected, $installSampleData)) {
-            return true;
-        }
-    }
-
-    return false;
 }
 
 // DB の既定の文字セットを utf8mb4 にする。変更できなくても止めず、画面とログで知らせる
@@ -1132,14 +649,14 @@ function convert2utf8mb4() {
 // インストーラで $_SESSION に新しいキーを書くときは、ここにも足す
 function installerSessionKeys()
 {
-    return [
+    return array_merge([
         'test', 'currentAction', 'prevAction', 'install_language', 'is_upgradeable',
         'database_server', 'database_user', 'database_password', 'dbase', 'table_prefix',
         'database_collation', 'database_charset',
         'adminname', 'adminemail', 'adminpass', 'adminpassconfirm', 'adminpass_hash', 'managerlanguage',
-        'chkagree', 'installdata', 'template', 'tv', 'chunk', 'snippet', 'plugin', 'module',
+        'chkagree', 'installdata',
         'config_defaults', 'convert_to_utf8mb4', 'offset_timezone_choice', 'install_log_path', 'installer_cleanup',
-    ];
+    ], EvoElementInstaller::TYPES);
 }
 
 // アップデートの終わり（成功・エラー・中断）に、管理画面のログインを保ったままインストーラの作業用の値だけを消し、作成時刻を更新する

@@ -5,7 +5,7 @@
  * TinyMCE 7 の設定（tinymce7_body_id・tinymce7_body_class）へ引き継ぐ。
  *
  * customparams は tinyMCE.init({...}) に差し込む JS の断片（例: body_id:'center',）で、TinyMCE 7 には同じ欄が無い。
- * 旧プラグインは TinyMCE 7 の @legacy_names で止まるだけで、プロパティは引き継がれない。
+ * 旧プラグインは TinyMCE 7 の manifest.json の legacyNames で止まるだけで、プロパティは引き継がれない。
  * 引き継げない値（ほかの設定、リソースごとに変わる [*...*] を含む値）は、キー名だけを警告としてログに残す。
  * どちらかの設定が既に保存されていれば、利用者が決めた値として触らない。
  */

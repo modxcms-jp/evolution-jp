@@ -36,7 +36,7 @@
 - [x] (2026-12-15) M4: 管理画面（プロパティの表示・編集・保存、manifest.json の生成、異常時の警告、プラグインの貼り付け、版の表示）。M4a と M4b の 2 本に分けた（Decision Log）
   - [x] (2026-12-08) M4a: プロパティの表の表示・編集・保存、状態ごとの知らせ（生成ボタンを除く）、版の表示、M3 の一時の扱いを消す、M3 から回した 2 件。本人の目視を経て、専用の「プロパティ」タブ・いつも編集できる行・追加のパラメーターの形にした（Decision Log の M4a）。1.3.1J から上げた同梱の 6 要素を触らずに保存して `properties` が変わらないことを確かめた
   - [x] (2026-12-15) M4b: manifest.json の生成（a=137 と 6 種類の編集画面のボタン）、プラグインの DocBlock の貼り付けで `@properties` を定義として受ける。自己レビューで、生成した manifest.json に既定値を書かずサイトの値を DB の `values` に残す形に改めた（Decision Log の 2026-12-15）。生成の前後で実行時に渡る値が変わらないことと、外を指すリンクの先に書かないことを確かめた
-- [ ] M5: 要素の登録・更新の共通の処理（Web・CLI 共通）。インストーラーの選択を添字でなく名前にする。`prc_ins*.inc.php` と古い関数を消す
+- [x] (2026-12-16) M5: 要素の登録・更新の共通の処理（Web・CLI 共通）。インストーラーの選択を添字でなく名前にする。`prc_ins*.inc.php` と古い関数を消す
 - [ ] 検証（Validation and Acceptance の表）と文書の仕上げ
 
 ## Surprises & Discoveries
@@ -113,6 +113,9 @@ M4b の実装（2026-12-15）で分かったこと:
 53. DBAPI の `exec()` は、失敗すると処理を止める（`evo()->messageQuit()`）。生成の処理に書いた「DB の更新に失敗したとき」の分岐は通らないので消した。そのときファイルは残り、もう一度押すと「つなぐ」になる。
 54. tester の確かめで、サンプルの同梱の要素はほぼすべて manifest.json とつながっていて、つながっていないのは Minimal Template だけだった。生成の検証に使う要素は、DB に直接作る（`INSERT` か管理画面の新規作成）。
 55. 生成した manifest.json の TV の `templateAssignments` とプラグインの `events` は、名前の順に並ぶ（DB から読むときに名前で並べるため。プラグインのイベントの実行順は manifest.json ではなく DB の `priority` が持つ）。
+56. M5 の写しの元の処理（`prc_ins*.inc.php`）の動きのうち、そのまま保ったもの: `upgrade: false` のチャンクに同名の行があると「名前-版」の別の行を入れる（Surprises の 15。`install()` を直接呼ぶと既存のサイトでも届く）、スニペット・モジュールの更新は `name` で絞る（同名の行がすべて書き換わる）、DB の書き込みに失敗するとその種類の残りを飛ばす（DBAPI が先に止めるので実際は届かない）、利用者が無効にしたプラグインにチェックを入れると無効の行を残して有効な行を足す。写すときに、プラグインのイベント名と TV の名前をエスケープした（Surprises の 9）。
+57. 壊れた manifest.json・本体のファイルが無い要素は、M5 の前は `catalog` の段階でインストールのログにだけ残り、画面には何も出なかった（検証の表の「その要素だけ `ng`」と食い違っていた）。M5 で結果の画面に理由つきの `ng` で出すようにした（エラー数には入れない）。外した要素の文と例外の文は日本語の直書きで、英語のインストーラーでも日本語で出る（Surprises の 48 と同じ種類）。
+58. `upgrade: true` の TV を入れ直すと、id と文書ごとの値は保たれるが、既定値（`default_text`）などの列は manifest の値で書き換わり、テンプレートの紐付けは `templateAssignments` で作り直される（「TV は同名の行を書き換える」の決まりどおり。同梱の TV は `upgrade: false`）。
 
 ## Decision Log
 
@@ -272,6 +275,12 @@ M4b の実装（2026-12-15）で分かったこと:
   - 貼り付けた DocBlock は、テキストエリアの blur のたびに読み直され、保存すると DB の `definitions` が貼り付けたもので置き換わる。名前・説明・イベント・カテゴリーも blur で上書きする今の動きにそろえた。管理画面で定義に対してできるのは削除だけなので、置き換えで失う編集は無い。
   - DB の更新の失敗は DBAPI が止める（Surprises の 53）。ファイルは残り、もう一度押すとつなぐ。要素を消しても `assets/elements/` の manifest.json は残り、同じ名前で作り直して生成するとそのファイルにつながる（種類と名前が同じとき）。
   - `.gitignore` に `/assets/elements/` を足した（開発の作業ツリーで生成したファイルが未追跡で出ないように）。
+
+- 2026-12-16 / Claude / M5 の作り:
+  - `catalog()`・`plan()` の各項目に `options`（旧い雛形だけが持つ値: 雛形のパス・SemVer に直せない版・`@disabled`）を足し、`install($manifest, $options)` へそのまま渡す。クラスはログを書かず、外した要素と注記を `notices()`（`kind` が `SKIPPED` か `NOTE`）で返し、インストーラーがログと結果の画面に出す。
+  - テンプレート・TV も manifest の `upgrade` に従う（M5 までの「アップデートで集めない」を解消。同梱は false）。
+  - オプション画面の値は `parseText()` を通るので、`hsc()` でなく `hsc_for_tpl()` で出す。チャンク・TV にも版を出す。インストーラーのセッションのキーは `tv` から `tmplvar` に（D2）。
+  - `site_plugin_events.priority` の無い DB の分岐は写さない（`isUnsupportedOldDb()` が先に止める）。旧い雛形の `@disabled` は `(bool)(int)` で読む。
 
 計画の分け方（提案）: 1 つの ExecPlan で、1 マイルストーン = 1 PR にする（5 本）。M1 → M2 → M3 の順に積み、M4 と M5 は M3 のあとならどちらが先でもよい（並べて進めてもよい）。M4 が大きくなりそうなら、M4a（プロパティの表示・編集・保存・版の表示）と M4b（生成・警告・貼り付け）に分ける。どれも 1.4 のリリースの前にそろえる（途中の main は、各 PR が単独で壊れない形にする。M3 の「管理画面の一時の扱い」を参照）。
 
@@ -541,6 +550,7 @@ Issue の完了条件との対応: 仕様・スキーマ・共通の読み込み
 - M3: ブランチ `refactor/2075-m3-element-manifest`（2026-12-07、M2 のマージ後の origin/main から。Issue に紐づけない。PR の本文は `Refs #2075`）。PR #2131（マージ済み）
 - M4a: ブランチ `refactor/2075-m4-element-manifest`（2026-12-07、M3 のマージ後の origin/main から。Issue に紐づけない。PR の本文は `Refs #2075`）。PR #2139（マージ済み）
 - M4b: ブランチ `refactor/2075-m4b-element-manifest`（2026-12-15、origin/main 76fd417cc から。Issue に紐づけない。PR の本文は `Refs #2075`）。PR #2263
+- M5: ブランチ `refactor/2075-m5-element-manifest`（2026-12-16、M4b のマージ後の origin/main 0bfc41e6f から。Issue に紐づけない。最後の段階なので PR の本文は `Closes #2075`）。PR #2265
 - 関係する Issue: #2138（同梱のスニペットの引数を `properties` に宣言する。M4a のあと）、#2143（manifest.json の文言を言語ごとに書く）、#2144（言語ファイルの名前を言語のコードにするかの検討）、#2150（要素の編集画面の入力欄の幅をテーマの規則から共通の規則へ）
 - 関係する Issue・PR: #586（要素の正本をファイルへ。この計画は規約とメタ情報の先行）、#485（CLI のインストーラー。M5 の `EvoElementInstaller` を呼ぶ側）、#668（system:upgrade。同じく呼ぶ側）、#1881（スニペットの引数の宣言。manifest.json の `properties` の上に作る）、#2065（同梱の要素の同期のコマンド。対応しないで閉じた）、#1743・PR #2116（`locked` 列の削除。先に取り込む）、#1357（ManagerAPI の権限の表。M4 の入口の権限の表への追加はこの取り込みのあと）
 - 別の Issue の候補（この計画では直さない）: documentTags の紐付け先 `xRay` が無い（Surprises の 16）、モジュールの設定の共有が働いていない（Surprises の 18）、同名の有効なプラグインが 2 行あるときに経路で動きが違う（Surprises の 7）
@@ -596,7 +606,7 @@ DB の `properties` の例: `{"values":{"tbwidth":"80%"}}`（manifest.json の�
 - `EvoElementManifestWriter::compose(string $type, int $id, array $row, array $definitions, array $related = []): array` — manifest.json の中身（DB に触れない。`properties` に空でない `default` を書かない）。`$related` は `category`・`events`・`templates`。`relativePath($type, $name, $id)`・`directoryName($name, $id)` は書く先。
 - `EvoElementManifestWriter::prepare(array $definitions, array $values): array` — 生成する定義（空の値だけ `default` に書く）と、DB の `values` に残すサイトの今の値（定義の既定値に設定値を重ねたもの）を `['definitions' => …, 'keep' => …]` で返す。空を `default` にできない欄があれば `EvoElementManifestWriteException`（`empty_not_representable`）。
 - `EvoElementManifestWriter::isInsideAssets(string $base, string $directory): bool` — `$directory`（まだ無くてもよい）が `$base` の `assets/` の実体の中にあるか。すでにある一番近い祖先の `realpath()` で比べ、切れたリンクは外とみなす。
-- `EvoElementInstaller::catalog(): array` / `plan(array $catalog, bool $isUpgrade): array`（各要素 `['key' => 種類:名前, 'manifest' => EvoElementManifest, 'status' => 'new'|'update'|'same'|'user_disabled']`）/ `install(EvoElementManifest $m, array $options = []): array`（`['status' => 'installed'|'upgraded', 'id' => int]`）。失敗は `EvoElementInstallException`。セッションと出力を使わない。
+- `EvoElementInstaller::catalog(): array` / `plan(array $catalog, bool $isUpgrade): array`（各要素 `['key' => 種類:名前, 'manifest' => EvoElementManifest, 'status' => 'new'|'update'|'same'|'user_disabled', 'options' => 旧い雛形だけの値]`）/ `notices(): array`（外した要素と注記。`kind` が `SKIPPED` か `NOTE`）/ `install(EvoElementManifest $m, array $options = []): array`（`['status' => 'installed'|'upgraded', 'id' => int]`）。失敗は `EvoElementInstallException`。セッションと出力を使わない。
 - `DocumentParser::parseProperties($properties): array` — D13。
 
 ほかの部品とのつながり:
