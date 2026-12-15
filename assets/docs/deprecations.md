@@ -235,10 +235,10 @@ PR・Issue: #1584
 DB のスナップショットの、保存先（既定は `temp/backup/`）のファイルの形を変えた。警告: なし。保存先のファイルは `<名前から .sql を除いたもの>.<乱数 32 桁>.php` になり、1 行目に `<?php __halt_compiler(); ?>` が入る（2 行目からがダンプ）。`.htaccess` が効かないサーバーで、URL から内容を読まれないようにするため。一覧に表示する名前（`.sql` で終わる）、設定 `snapshot_path`、ダンプの中身は変わらない。以前に作った `.sql` のスナップショットは、そのまま一覧・復元・ダウンロード・世代の削除の対象になる（作り直さない）。作りは `backup.md` の「スナップショットのファイルの形」。
 
 - 保存先の `*.sql` を直接コピーする・`mysql` コマンドに流す運用（cron・手順書）は、新しく作ったスナップショットでは当たらない。管理画面の一覧の「ダウンロード」（先頭の行を除いた `.sql` を渡す）か、`php evo.php db:import <ファイル>`（先頭の行のあるファイルをそのまま読む）を使う。`mysql` コマンドに流すなら `tail -n +2 <ファイル> | mysql ...` で 1 行目を除く
-- `$modx->snapshot('name')` のあとに `<保存先>/name.sql` を読むスニペット・プラグインは、ファイルが無いので読めない。戻り値（ファイルの大きさ。失敗は `false`）は同じ。ファイルは `EvoSnapshotStore::path('name.sql')` で引く（読むときは `EvoSnapshotStore::open()` で開くと、先頭の行を飛ばす）
+- `$modx->snapshot('name')` のあとに `<保存先>/name.sql` を読むスニペット・プラグインは、ファイルが無いので読めない。戻り値（ファイルの大きさ。失敗は `false`）は同じ。ファイルは `(new EvoSnapshotStore())->path('name.sql')` で引く（読むときは `EvoSnapshotStore::open()` で開くと、先頭の行を飛ばす）
 - CLI の出力の行が変わった。出力を読んでいるスクリプトは直す
   - `db:snapshot`・`content:extract-datauri` の `Backup written: <パス>` は、パスの末尾が `.<乱数>.php` になる
-  - `db:snapshot` の `Removed old backup: <ファイル名>` と、`db:import` の `Pre-restore snapshot: <ファイル名>`・`Restore the previous state from <ファイル名> in <保存先>` は、保存先のファイルの名前（今の形なら `.<乱数>.php`、以前の形なら `.sql`）
+  - `db:snapshot`・`content:extract-datauri` の `Removed old backup: <ファイル名>` と、`db:import` の `Pre-restore snapshot: <ファイル名>`・`Restore the previous state from <ファイル名> in <保存先>` は、保存先のファイルの名前（今の形なら `.<乱数>.php`、以前の形なら `.sql`）
   - 書けなかったときの文は `Error: failed to write backup in <保存先>`（`content:extract-datauri` は `Error: failed to write the backup in <保存先>; nothing was changed.`）になり、ファイルのパスを含まない
 - `EvoSnapshotStore::files()` の各要素に `file`（保存先のファイルの名前）が増え、`name` は一覧に表示する名前（`.sql` で終わる）になった。以前は `name` がファイルの名前だった。`<保存先>/<name>` でファイルを開くコードは、`path($name)` を使う。`prune()`（と `EvoBackupManager::pruned()`）が返すのは、消したファイルの名前
 - 保存先に、空の `index.html` が無ければ置く

@@ -37,6 +37,7 @@ class EvoBackupManager
     public function createSnapshot($name = '', array $options = [])
     {
         $this->pruned = [];
+        $this->createdPath = '';
         if ($name === '') {
             $name = $this->store->autoFilename();
         }
@@ -55,7 +56,6 @@ class EvoBackupManager
         // ログの表は、無ければ作るだけにし、データは入れない（戻した先の履歴を消さない）
         $structureOnly = self::logTables();
         $writer = $options['writer'] ?? null;
-        $this->createdPath = '';
         $saved = $this->save($name, function ($path) use ($writer, $tables, $structureOnly) {
             if ($writer !== null) {
                 return (bool) call_user_func($writer, $path, $tables, $structureOnly);

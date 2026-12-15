@@ -44,7 +44,7 @@
 保存先は Web から開ける場所（サイトのフォルダの中）なので、`.htaccess` やサーバーの設定が効かなくても内容が表示されない形式で置く（`assets/docs/file-storage.md` の決まり 5）。
 
 - 作るファイルの名前は `<名前から .sql を除いたもの>.<乱数>.php`（乱数は `random_bytes(16)` の 16 進 32 桁）。例: 名前 `2026-12-16-101500-1.4.0J.sql` のファイルは `2026-12-16-101500-1.4.0J.0f3a…（32 桁）.php`。名前を付けたスナップショットと復元の前の控えも同じ
-- ファイルの先頭の行は `<?php __halt_compiler(); ?>`（`EvoSnapshotStore::GUARD`）で、2 行目からがダンプ。URL で開かれると、PHP として何も出力せずに終わる。`exit` ではなく `__halt_compiler()` を使うのは、PHP に 2 行目から先を読ませないため（`exit` だけだとファイルの全部を字句解析するので、ダンプに `<?xml` や壊れた `<?php` があると構文エラーになり、500 と、`display_errors` が On ならサーバーのパスが表示される）。PHP として動かないサーバーでも、名前を推測できない
+- ファイルの先頭の行は `<?php __halt_compiler(); ?>`（`EvoSnapshotStore::GUARD`）で、2 行目からがダンプ。URL で開かれると、PHP として何も出力せずに終わる（ダンプが `memory_limit` より大きいと、PHP がファイルを読む段階でメモリ不足のエラーになるが、中身は出ない）。`exit` ではなく `__halt_compiler()` を使うのは、PHP に 2 行目から先を読ませないため（`exit` だけだとファイルの全部を字句解析するので、ダンプに `<?xml` や壊れた `<?php` があると構文エラーになり、500 と、`display_errors` が On ならサーバーのパスが表示される）。PHP として動かないサーバーでも、名前を推測できない
 - 保存先には、空の `index.html` も置く（`EvoSnapshotStore::protect()`。`.htaccess` が効かないサーバーで、ファイルの一覧を表示させない）
 - 管理画面・CLI・`$modx->snapshot()` が扱うのは名前（`.sql` で終わる）。一覧の表示、復元で選ぶ値、世代の削除の判定（自動の名前か）、知らせの文に表示する控えの名前は、どれも名前を使う。名前からファイルを引くのは `EvoSnapshotStore::path()`、一覧は `files()`（`name` が名前、`file` がファイルの名前）
 - 作ったファイルは、作った処理の結果から得る（`EvoBackupManager::createdPath()`、`restoreFile()` の結果の `pre_restore_file`）。名前から引き直さない

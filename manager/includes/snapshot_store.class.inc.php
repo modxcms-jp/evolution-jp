@@ -290,13 +290,16 @@ class EvoSnapshotStore
     }
 
     /**
-     * 保存先のファイルの名前から、スナップショットの名前を得る。以前の形（.sql）はファイルの名前のまま
+     * 今の形（乱数つきの .php）で保存したファイルの名前か
      */
     public static function isStoredName($file)
     {
         return preg_match(self::STORED_NAME_PATTERN, (string) $file) === 1;
     }
 
+    /**
+     * 保存先のファイルの名前から、スナップショットの名前を得る。以前の形（.sql）はファイルの名前のまま
+     */
     public static function displayName($file)
     {
         if (preg_match(self::STORED_NAME_PATTERN, (string) $file, $m)) {
