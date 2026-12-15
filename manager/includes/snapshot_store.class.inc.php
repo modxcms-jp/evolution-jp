@@ -356,11 +356,27 @@ class EvoSnapshotStore
     }
 
     /**
+     * $stream の今の位置から終わりまでのハッシュ。読めなければ false
+     */
+    private static function bodyHash($stream)
+    {
+        $context = hash_init('sha256');
+        while (!feof($stream)) {
+            $chunk = fread($stream, 1048576);
+            if ($chunk === false) {
+                return false;
+            }
+            hash_update($context, $chunk);
+        }
+        return hash_final($context);
+    }
+
+    /**
      * 以前の形のスナップショット（名前のとおりの .sql）のファイル $legacy を、同じフォルダの今の形のファイルに
      * 置き換え、そのパスを返す（できなければ false。$legacy はそのまま残る）。
      * 一覧に出る名前・時刻（mtime）・権限は元のファイルのまま。ダンプはストリームで写す（メモリに読まない）。
      * 先頭に GUARD の行のある .sql は、その行を二重にしない。
-     * 前の回が、今の形のファイルを置いたあと $legacy を消す前に止まっていたときは、写し直さずに $legacy だけを消す
+     * 前の回が、今の形のファイルを置いたあと $legacy を消す前に止まっていたとき（同じ名前・大きさ・時刻で、本文も同じ）は、写し直さずに $legacy だけを消す
      */
     public static function convertLegacyFile($legacy)
     {
@@ -379,9 +395,25 @@ class EvoSnapshotStore
 
         $path = '';
         $created = false;
+        $legacyHash = null;
         foreach (scandir($dir) ?: [] as $file) {
-            if (self::isStoredName($file) && self::displayName($file) === $name
-                && filesize($dir . $file) === $bytes + strlen(self::GUARD) && filemtime($dir . $file) === $mtime) {
+            if (!self::isStoredName($file) || self::displayName($file) !== $name
+                || filesize($dir . $file) !== $bytes + strlen(self::GUARD) || filemtime($dir . $file) !== $mtime) {
+                continue;
+            }
+            // 大きさと時刻が同じでも中身が違うことがあるので、本文で確かめてから元を消す
+            if ($legacyHash === null) {
+                $offset = ftell($in);
+                $legacyHash = self::bodyHash($in);
+                fseek($in, $offset);
+            }
+            $stored = self::open($dir . $file);
+            if ($stored === false) {
+                continue;
+            }
+            $same = $legacyHash !== false && self::bodyHash($stored) === $legacyHash;
+            fclose($stored);
+            if ($same) {
                 $path = $dir . $file;
                 break;
             }
