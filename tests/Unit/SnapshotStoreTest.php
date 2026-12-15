@@ -256,6 +256,23 @@ final class SnapshotStoreTest extends TestCase
         $this->assertSame(EvoSnapshotStore::GUARD . "-- other\n", file_get_contents($other));
     }
 
+    public function testSameSizeAndTimeButDifferentBodyIsNotTakenAsConverted(): void
+    {
+        $legacy = $this->dir . 'x.sql';
+        file_put_contents($legacy, self::DUMP);
+        touch($legacy, 1790000000);
+        // 大きさと時刻は同じだが、中身の違う今の形のファイル
+        $other = $this->dir . EvoSnapshotStore::storedName('x.sql');
+        file_put_contents($other, EvoSnapshotStore::GUARD . strrev(self::DUMP));
+        touch($other, 1790000000);
+        clearstatcache();
+        $path = EvoSnapshotStore::convertLegacyFile($legacy);
+        $this->assertIsString($path);
+        $this->assertNotSame($other, $path);
+        $this->assertSame(EvoSnapshotStore::GUARD . self::DUMP, file_get_contents($path));
+        $this->assertSame(EvoSnapshotStore::GUARD . strrev(self::DUMP), file_get_contents($other));
+    }
+
     public function testOnlySqlFilesAreConverted(): void
     {
         $stored = $this->dir . EvoSnapshotStore::storedName('x.sql');

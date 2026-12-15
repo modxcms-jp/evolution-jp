@@ -339,7 +339,7 @@ class EvoSnapshotStore
      * 置き換え、そのパスを返す（できなければ false。$legacy はそのまま残る）。
      * 一覧に出る名前・時刻（mtime）・権限は元のファイルのまま。ダンプはストリームで写す（メモリに読まない）。
      * 先頭に GUARD の行のある .sql は、その行を二重にしない。
-     * 前の回が、今の形のファイルを置いたあと $legacy を消す前に止まっていたときは、写し直さずに $legacy だけを消す
+     * 前の回が、今の形のファイルを置いたあと $legacy を消す前に止まっていたとき（同じ名前・大きさ・時刻で、本文も同じ）は、写し直さずに $legacy だけを消す
      */
     public static function convertLegacyFile($legacy)
     {

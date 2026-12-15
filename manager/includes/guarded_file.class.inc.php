@@ -109,11 +109,27 @@ class EvoGuardedFile
     }
 
     /**
+     * $stream の今の位置から終わりまでのハッシュ。読めなければ false
+     */
+    private static function bodyHash($stream)
+    {
+        $context = hash_init('sha256');
+        while (!feof($stream)) {
+            $chunk = fread($stream, 1048576);
+            if ($chunk === false) {
+                return false;
+            }
+            hash_update($context, $chunk);
+        }
+        return hash_final($context);
+    }
+
+    /**
      * GUARD の行の無いファイル $legacy を、同じフォルダの GUARD の行つきのファイルに置き換え、そのパスを返す
      * （できなければ false。$legacy はそのまま残る）。時刻（mtime）・権限は元のファイルのまま。ストリームで写す（メモリに読まない）。
      * 先頭に GUARD の行のある $legacy は、その行を二重にしない。
      * $name は置くファイルの名前、$isSame は callable($file): bool で、$legacy を置き換えたファイルの名前かを返す。
-     * 前の回が、ファイルを置いたあと $legacy を消す前に止まっていたとき（$isSame が true で、大きさと時刻が合うファイルが在る）は、
+     * 前の回が、ファイルを置いたあと $legacy を消す前に止まっていたとき（$isSame が true で、大きさ・時刻・本文が合うファイルが在る）は、
      * 写し直さずに $legacy だけを消す
      */
     public static function replace($legacy, $name, callable $isSame)
@@ -132,9 +148,25 @@ class EvoGuardedFile
 
         $path = '';
         $created = false;
+        $legacyHash = null;
         foreach (scandir($dir) ?: [] as $file) {
-            if ($isSame($file) && is_file($dir . $file)
-                && filesize($dir . $file) === $bytes + strlen(self::GUARD) && filemtime($dir . $file) === $mtime) {
+            if (!$isSame($file) || !is_file($dir . $file)
+                || filesize($dir . $file) !== $bytes + strlen(self::GUARD) || filemtime($dir . $file) !== $mtime) {
+                continue;
+            }
+            // 大きさと時刻が同じでも中身が違うことがあるので、本文で確かめてから元を消す
+            if ($legacyHash === null) {
+                $offset = ftell($in);
+                $legacyHash = self::bodyHash($in);
+                fseek($in, $offset);
+            }
+            $stored = self::open($dir . $file);
+            if ($stored === false) {
+                continue;
+            }
+            $same = $legacyHash !== false && self::bodyHash($stored) === $legacyHash;
+            fclose($stored);
+            if ($same) {
                 $path = $dir . $file;
                 break;
             }
