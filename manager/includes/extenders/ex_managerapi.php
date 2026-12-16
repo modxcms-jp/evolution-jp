@@ -172,7 +172,8 @@ class ManagerAPI
     }
 
     /**
-     * アップデート待ち（未適用のマイグレーションがある）かどうか。判定の正本は EvoMigrator::hasPending()。
+     * アップデート待ち（未適用のマイグレーションがある、または DB の settings_version が本体のバージョンと違う）かどうか。
+     * 判定の正本は EvoMigrator::updatePending()。
      * 戻す先の install/ があるかは見ない（呼び出し側が、ある・無いで案内を分ける）
      *
      * @return bool
@@ -180,7 +181,7 @@ class ManagerAPI
     public function isUpdatePending(): bool
     {
         require_once MODX_CORE_PATH . 'migrator.class.inc.php';
-        return (new EvoMigrator())->hasPending();
+        return (new EvoMigrator())->updatePending();
     }
 
     // check for saved form

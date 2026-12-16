@@ -30,14 +30,15 @@ $checks[] = info('PHP version', PHP_VERSION);
 // CMS version
 $checks[] = info('CMS version', evo()->getVersionData('version') ?: 'unknown');
 
-// アップデート待ちか分からないとき（DB につながらない・記録を読めない）は、待ちありとして扱う（EvoMigrator::hasPending() と同じ）
+// アップデート待ちか分からないとき（DB につながらない・記録を読めない）は、待ちありとして扱う（EvoMigrator::updatePending() と同じ）
 $updatePending = true;
-// Database migrations（未適用のマイグレーションが無いこと。アップデート待ちの判定と同じ EvoMigrator）
+// アップデート待ちの判定と同じ EvoMigrator で、未適用のマイグレーションが無いことと、
+// DB の settings_version が本体のバージョンと同じことを見る
 if ($dbOk) {
     require_once MODX_CORE_PATH . 'migrator.class.inc.php';
+    $migrator = new EvoMigrator();
     try {
-        $pendingMigrations = (new EvoMigrator())->pending();
-        $updatePending = (bool)$pendingMigrations;
+        $pendingMigrations = $migrator->pending();
         $checks[] = check(
             'Database migrations',
             !$pendingMigrations,
@@ -48,6 +49,18 @@ if ($dbOk) {
                 count($pendingMigrations) > 5 ? ', ...' : ''
             )
         );
+        $settingsVersion = $migrator->settingsVersion();
+        $versionDiffers = EvoMigrator::settingsVersionDiffers($settingsVersion, EvoMigrator::codeVersion());
+        $checks[] = check(
+            'Database upgraded to this version',
+            !$versionDiffers,
+            sprintf(
+                'settings_version is %s, the files are %s (run the updater or php evo.php migrate)',
+                $settingsVersion,
+                EvoMigrator::codeVersion()
+            )
+        );
+        $updatePending = $pendingMigrations || $versionDiffers;
     } catch (Throwable $e) {
         $checks[] = check('Database migrations', false, 'could not read the migrations: ' . $e->getMessage());
     }

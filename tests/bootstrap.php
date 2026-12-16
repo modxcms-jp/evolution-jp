@@ -13,6 +13,7 @@ require_once $includes . 'json_schema_lite.class.inc.php';
 require_once $includes . 'element_manifest.class.inc.php';
 require_once $includes . 'htaccess.class.inc.php';
 require_once $includes . 'config_file.class.inc.php';
+require_once $includes . 'migrator.class.inc.php';
 
 require_once __DIR__ . '/ExitGuard.php';
 
