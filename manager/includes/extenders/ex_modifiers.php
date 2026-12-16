@@ -24,9 +24,10 @@ class MODIFIERS
     public $documentObject;
     public $placeholders = [];
     public $vars = [];
-    public $bt;
     public $srcValue;
     public $condition = [];
+    // :show・:this・:then・:else が今の条件を使ったあとか。使ったあとに条件の修飾子を足すと、新しい条件として積み直す
+    private $conditionUsed = false;
     public $condModifiers;
     // モディファイアの部品（mdf_memberof・mdf_moduser）が 1 リクエストの間だけ使う結果の控え
     public $cache = [];
@@ -35,6 +36,13 @@ class MODIFIERS
 
     // いま当てている修飾子のタグ（名前:修飾子）。入れ子の分を積み、展開の循環の警告に出す
     private $filterTrail = [];
+
+    // getSnippetFromDB() が読んだ設定値（プロパティ）。修飾子の名前と DB の名前は違うことがある（phx: の有無）
+    private $snippetProperties = [];
+    private $closureMemo = null;
+
+    // タグの開きと閉じの組。引数の閉じの区切りを探すとき（findClosure()）と、修飾子の列の途中のタグを探すとき（tagLengthAt()）に使う
+    private const TAG_PAIRS = ['[*' => '*]', '[+' => '+]', '[[' => ']]', '{{' => '}}', '[(' => ')]', '[!' => '!]', '[~' => '~]'];
 
     public $key;
     public $value;
@@ -57,6 +65,12 @@ class MODIFIERS
         // id( と id の省略形（:362）で始まる列は値を使わずに文書の項目を読むので、配列のまま当て、値も先に解析しない。
         // 括弧の中が空と評価されたときは、id 修飾子（getValueFromPreset()）が配列なら空を返す
         $this->filterTrail[] = mb_strimwidth("{$key}:{$modifiers}", 0, 100, '…');
+        // 入れ子の呼び出し（引数の中のタグ、修飾子として呼んだスニペットが解析したタグ）は、
+        // 外側の修飾子が使っている途中の値（:show の元の値、条件の積み重ね、スニペットへ渡す参照）を上書きする。
+        // 控えておき、終わったら外側の値に戻す。vars の中身は参照のまま戻るので、外側のスニペットは続けて値を書き換えられる
+        $outerState = count($this->filterTrail) > 1
+            ? [$this->srcValue, $this->condition, $this->vars, $this->conditionUsed]
+            : null;
         try {
             if (!$this->startsWithIdModifier($modifiers)) {
                 if (is_array($value)) {
@@ -70,14 +84,25 @@ class MODIFIERS
             $modifiers = str_replace(["\r\n", "\r"], "\n", $modifiers);
             $modifiers = $this->splitEachModifiers($modifiers);
 
-            $this->placeholders = ['phx' => '', 'dummy' => ''];
+            // 引数の [+key+] の値（setModifiersVariable()）は、いちばん外側のタグの引数を読み終えるまで残す。
+            // 入れ子の呼び出しで消すと、外側の残りの引数が読めない。
+            // 入れ子では phx・dummy だけを足す（空のままだと parseText() が引数の [+dummy:…+] を読まない）
+            if ($outerState === null) {
+                $this->placeholders = ['phx' => '', 'dummy' => ''];
+            } else {
+                $this->placeholders += ['phx' => '', 'dummy' => ''];
+            }
             $this->condition = [];
+            $this->conditionUsed = false;
             $this->vars = [];
             $this->vars['name'] = &$key;
             $value = $this->parsePhx($key, $value, $modifiers, $breakTags);
             $this->vars = [];
             return $value;
         } finally {
+            if ($outerState !== null) {
+                [$this->srcValue, $this->condition, $this->vars, $this->conditionUsed] = $outerState;
+            }
             array_pop($this->filterTrail);
         }
     }
@@ -105,61 +130,141 @@ class MODIFIERS
             return false;
         }
 
-        $modifiers = substr($modifiers, 1);
         $closure = $mode === '(' ? sprintf('%s)', $c) : $c;
-        if (strpos($modifiers, $closure) === false) {
+        if ($this->findClosure($modifiers, $closure) === false) {
             return false;
         }
         return $c;
     }
 
+    // 区切りで囲んだ引数の閉じの位置。$string の先頭は開きの区切りで、その次（$from）から探す。
+    // 区切りの無い括弧の引数（``limit([(x)])``）は、先頭から（$from = 0）、閉じの `)` を探す。
+    // 引数の中でタグが開いている間（``:then=`[*b:gt=`9`:show*]` `` の内側）の区切りは、そのタグの中のものとして数えない。
+    // タグの開きは、直後が名前の文字（英数字・_・#・$・@・[・{・マルチバイト）のものだけ（[+-]・[(] のような正規表現の一部を除く）。
+    // 閉じは、いちばん内側で開いているタグと同じ種類のものだけを取り出す。
+    // 閉じないタグが残ったまま引数が終わるときは、最初の区切りを閉じとする。
+    // 同じ文字列を _getDelim()・_getOpt()・_getRemainModifiers() が続けて探すので、直前の結果を使い回す
+    private function findClosure($string, $closure, $from = 1)
+    {
+        if ($this->closureMemo && $this->closureMemo[0] === $string && $this->closureMemo[1] === $closure && $this->closureMemo[3] === $from) {
+            return $this->closureMemo[2];
+        }
+        $stop = '[{*+])!~}' . $closure[0];
+        $len = strlen($string);
+        $closers = [];
+        $found = false;
+        $i = $from;
+        while ($i < $len) {
+            $i += strcspn($string, $stop, $i);
+            if ($i >= $len) {
+                break;
+            }
+            if (!$closers && substr_compare($string, $closure, $i, strlen($closure)) === 0) {
+                $found = $i;
+                break;
+            }
+            $two = substr($string, $i, 2);
+            if (isset(self::TAG_PAIRS[$two]) && $this->isTagNameChar(substr($string, $i + 2, 1))) {
+                $closers[] = self::TAG_PAIRS[$two];
+                $i += 2;
+            } elseif ($closers && $two === end($closers)) {
+                array_pop($closers);
+                $i += 2;
+            } else {
+                $i++;
+            }
+        }
+        if ($found === false) {
+            $found = strpos($string, $closure, $from);
+        }
+        $this->closureMemo = [$string, $closure, $found, $from];
+        return $found;
+    }
+
+    private function isTagNameChar($c)
+    {
+        return $c !== '' && (ctype_alnum($c) || strpos('_#$@[{', $c) !== false || ord($c) >= 0x80);
+    }
+
+    // $string の先頭のタグ（[*…*]・{{…}}・[[…]] など）の長さ。先頭がタグの開きでない・閉じないときは 0。
+    // 中の入れ子は findClosure() と同じ数え方（直後が名前の文字の開きだけ、閉じは内側と同じ種類だけ）
+    private function tagLengthAt($string)
+    {
+        $open = substr($string, 0, 2);
+        if (!isset(self::TAG_PAIRS[$open]) || !$this->isTagNameChar(substr($string, 2, 1))) {
+            return 0;
+        }
+        $closers = [self::TAG_PAIRS[$open]];
+        $len = strlen($string);
+        $i = 2;
+        while ($i < $len) {
+            $i += strcspn($string, '[{*+])!~}', $i);
+            if ($i >= $len) {
+                break;
+            }
+            $two = substr($string, $i, 2);
+            if ($two === end($closers)) {
+                array_pop($closers);
+                $i += 2;
+                if (!$closers) {
+                    return $i;
+                }
+            } elseif (isset(self::TAG_PAIRS[$two]) && $this->isTagNameChar(substr($string, $i + 2, 1))) {
+                $closers[] = self::TAG_PAIRS[$two];
+                $i += 2;
+            } else {
+                $i++;
+            }
+        }
+        return 0;
+    }
+
     public function _getOpt($mode, $delim, $modifiers)
     {
         if ($delim) {
-            if ($mode === '(') {
-                return substr($modifiers, 1, strpos($modifiers, $delim . ')') - 1);
-            }
-            return substr($modifiers, 1, strpos($modifiers, $delim, 1) - 1);
+            $closure = $mode === '(' ? $delim . ')' : $delim;
+            return substr($modifiers, 1, $this->findClosure($modifiers, $closure) - 1);
         }
 
         if ($mode === '(') {
-            return substr($modifiers, 0, strpos($modifiers, ')'));
+            return substr($modifiers, 0, $this->findClosure($modifiers, ')', 0));
         }
 
-        $chars = str_split($modifiers);
-        $opt = '';
-        foreach ($chars as $c) {
-            if ($c === ':' || $c === ')') {
-                break;
+        return substr($modifiers, 0, $this->bareArgLength($modifiers, ':)'));
+    }
+
+    // 区切りの無い引数の長さ。$stops のどれかの文字の手前まで。タグ（[*…*]・{{…}} など）の中の文字は区切りとして数えない
+    private function bareArgLength($string, $stops)
+    {
+        $len = strlen($string);
+        $i = 0;
+        while ($i < $len) {
+            if (strpos($stops, $string[$i]) !== false) {
+                return $i;
             }
-            $opt .= $c;
+            $tagLength = $this->tagLengthAt(substr($string, $i));
+            $i += $tagLength ?: 1;
         }
-        return $opt;
+        return $len;
     }
 
     public function _getRemainModifiers($mode, $delim, $modifiers)
     {
         if ($delim) {
-            if ($mode === '(') {
-                return $this->_fetchContent($modifiers, $delim . ')');
+            $closure = $mode === '(' ? $delim . ')' : $delim;
+            $string = $mode === '(' ? $modifiers : trim($modifiers);
+            $pos = $this->findClosure($string, $closure);
+            if ($pos === false) {
+                return '';
             }
-            return $this->_fetchContent(
-                substr(trim($modifiers), 1),
-                $delim
-            );
+            return substr($string, $pos + strlen($closure));
         }
 
         if ($mode === '(') {
-            return $this->_fetchContent($modifiers, ')');
+            $pos = $this->findClosure($modifiers, ')', 0);
+            return $pos === false ? '' : substr($modifiers, $pos + 1);
         }
-        $chars = str_split($modifiers);
-        foreach ($chars as $c) {
-            if ($c === ':') {
-                return $modifiers;
-            }
-            $modifiers = substr($modifiers, 1);
-        }
-        return $modifiers;
+        return substr($modifiers, $this->bareArgLength($modifiers, ':'));
     }
 
     public function _fetchContent($string, $delim)
@@ -175,8 +280,22 @@ class MODIFIERS
 
         $cmd = '';
         $bt = '';
+        // 引数の外のタグを展開し直す回数。展開しても別のタグが出続ける（自分を返すチャンクなど）ときに止める
+        $expandLimit = (int) (evo()->maxParserPasses ?: 10);
+        $expandCount = 0;
         while ($bt !== $modifiers) {
             $bt = $modifiers;
+            // 引数の外（修飾子の名前や、引数と引数のあいだ）に書いたタグ（`x`{{mods}} のように、修飾子の続きを返すもの）は、
+            // その場で展開して続きを読み直す。引数の中のタグは、区切ったあとで展開する（下の $result の opt）
+            $tagLength = $expandCount < $expandLimit ? $this->tagLengthAt($modifiers) : 0;
+            if ($tagLength) {
+                $expanded = $this->parseDocumentSource(substr($modifiers, 0, $tagLength));
+                if ($expanded !== substr($modifiers, 0, $tagLength)) {
+                    $expandCount++;
+                    $modifiers = $expanded . substr($modifiers, $tagLength);
+                    continue;
+                }
+            }
             $c = substr($modifiers, 0, 1);
             $modifiers = substr($modifiers, 1);
 
@@ -369,6 +488,57 @@ class MODIFIERS
         return $cmd;
     }
 
+    // 条件の修飾子（:is・:gt など）の結果を積む。直前の条件を :show・:this・:then・:else が使い終えていて、
+    // 間に :or・:and が無いときは、前の条件を捨てて新しい条件として積み直す
+    private function addCondition($result)
+    {
+        $last = end($this->condition);
+        if ($this->conditionUsed && $last !== false && $last !== '||' && $last !== '&&') {
+            $this->condition = [];
+        }
+        $this->conditionUsed = false;
+        $this->condition[] = $result;
+    }
+
+    // 条件の修飾子（:is・:gt など）が積まれていないときは、条件が無いので真とみなす
+    private function evalCondition()
+    {
+        $this->conditionUsed = true;
+        if ($this->condition === []) {
+            return 1;
+        }
+        return (int)$this->foldCondition($this->condition);
+    }
+
+    /**
+     * 積んだ条件（結果と '||'・'&&'）を、and を or より先に結びつけてたたむ。
+     * 結果の間に演算子が無ければ and。結果の左右のどちらかが無い演算子（先頭・末尾）は無視し、演算子が続くときは最初のものだけを使う。結果が 1 つも無ければ、条件が無いものとして真
+     */
+    private function foldCondition(array $items)
+    {
+        $or = false;
+        $and = null;
+        $pending = null;
+        foreach ($items as $item) {
+            if ($item === '||' || $item === '&&') {
+                if ($and !== null && $pending === null) {
+                    $pending = $item;
+                }
+                continue;
+            }
+            if ($and === null) {
+                $and = (bool)$item;
+            } elseif ($pending === '||') {
+                $or = $or || $and;
+                $and = (bool)$item;
+            } else {
+                $and = $and && (bool)$item;
+            }
+            $pending = null;
+        }
+        return $and === null || $or || $and;
+    }
+
     /**
      * ファイル系の修飾子が読むファイル（$isDir ならフォルダー）の実パス。読めない・許さない場所なら false。
      * サイトのルートの下（evo()->resolveSitePath() の決まり）に加え、メディアの置き場（rb_base_dir）の実体の下も読む。
@@ -406,7 +576,7 @@ class MODIFIERS
         $code = $this->getSnippetFromDB($cmd);
         if ($code) {
             $modx->snippetCache['phx:' . $cmd] = $code;
-            $modx->snippetCache['phx:' . $cmd . 'Props'] = '';
+            $modx->snippetCache['phx:' . $cmd . 'Props'] = $this->snippetProperties[$cmd] ?? '';
             return 1;
         }
 
@@ -438,35 +608,48 @@ class MODIFIERS
     {
         global $modx;
 
-        if (array_get($modx->snippetCache, 'phx:' . $cmd)) {
-            $code = array_get($modx->snippetCache, 'phx:' . $cmd);
-        } elseif (array_get($modx->snippetCache, $cmd)) {
-            $code = array_get($modx->snippetCache, $cmd);
-        }
+        $name = array_get($modx->snippetCache, 'phx:' . $cmd) ? 'phx:' . $cmd : $cmd;
+        $code = array_get($modx->snippetCache, $name);
+        // 普通に呼んだとき（evalSnippet()）と同じく、スニペットの設定値を渡す。ファイルの修飾子と addFilter() で足したものは Props が空
+        $properties = (string) array_get($modx->snippetCache, $name . 'Props');
+        $params = $properties === '' ? [] : evo()->castBooleanParams(evo()->parseProperties($properties));
 
         ob_start();
-        $this->setupEvalContext($key, $value, $opt);
-        $return = $this->executeEvalCode($code, $cmd, $key, $value, $opt);
+        // スニペットが参照（$this->vars['value']）で値を書き換えたかを見分けるための、元の値
+        $original = $value;
+        $this->setupEvalContext($value, $opt);
+        // DB のスニペットは、普通に呼んだときと同じく、自分の設定値を event()->params で読める。終わったら外側の値に戻す
+        $savedParams = null;
+        if ($properties !== '') {
+            $savedParams = evo()->event->saveParams();
+            evo()->event->params = $params;
+        }
+        try {
+            $return = $this->executeEvalCode($code, $cmd, $key, $value, $opt, $params);
+        } finally {
+            if ($savedParams !== null) {
+                evo()->event->restoreParams($savedParams);
+            }
+        }
         $msg = ob_get_contents();
         ob_end_clean();
 
-        if ($value === $this->bt) {
+        if ($value === $original) {
             $value = $msg . $return;
         }
 
         return $value;
     }
 
-    private function setupEvalContext($key, &$value, &$opt)
+    private function setupEvalContext(&$value, &$opt)
     {
-        $this->bt = $value;
         $this->vars['value'] = &$value;
         $this->vars['input'] = &$value;
         $this->vars['option'] = &$opt;
         $this->vars['options'] = &$opt;
     }
 
-    private function executeEvalCode($code, $cmd, $key, $value, $opt)
+    private function executeEvalCode($code, $cmd, $key, $value, $opt, array $params)
     {
         $errorOccurred = false;
 
@@ -483,6 +666,8 @@ class MODIFIERS
                 $options = $opt;
                 $output = $value;
                 $name = $key;
+                // スニペットの設定値。修飾子の変数（$value・$opt など）と同じ名前のものは入れない
+                extract($params, EXTR_SKIP);
                 $return = @eval($code); // @ でPHP標準のエラー出力も抑制
             } else {
                 $return = @call_user_func_array($code, [$value, $opt]);
@@ -560,17 +745,19 @@ class MODIFIERS
     public function getSnippetFromDB($cmd)
     {
         $rs = db()->select(
-            'snippet',
+            'snippet,properties',
             '[+prefix+]site_snippets',
             sprintf('name=\'phx:%1$s\' OR name=\'%1$s\'', db()->escape($cmd)),
             '',
             1
         );
-        if (!db()->count($rs)) {
+        $row = db()->getRow($rs);
+        if (!$row) {
             return false;
         }
 
-        return db()->getValue($rs);
+        $this->snippetProperties[$cmd] = (string) $row['properties'];
+        return $row['snippet'];
     }
 
     public function getSnippetFromFile($cmd)
@@ -669,7 +856,7 @@ class MODIFIERS
             case 'eq':
             case 'is':
             case 'equals':
-                $this->condition[] = (int)($value == $opt);
+                $this->addCondition((int)($value == $opt));
                 break;
             case 'neq':
             case 'ne':
@@ -677,59 +864,59 @@ class MODIFIERS
             case 'isnot':
             case 'isnt':
             case 'not':
-                $this->condition[] = (int)($value != $opt);
+                $this->addCondition((int)($value != $opt));
                 break;
             case '%':
-                $this->condition[] = (int)($value % $opt == 0);
+                $this->addCondition((int)($value % $opt == 0));
                 break;
             case 'isempty':
-                $this->condition[] = (int)empty($value);
+                $this->addCondition((int)empty($value));
                 break;
             case 'isntempty':
             case 'isnotempty':
-                $this->condition[] = (int)!empty($value);
+                $this->addCondition((int)!empty($value));
                 break;
             case '>=':
             case 'gte':
             case 'eg':
             case 'isgte':
-                $this->condition[] = (int)($value >= $opt);
+                $this->addCondition((int)($value >= $opt));
                 break;
             case '<=':
             case 'lte':
             case 'el':
             case 'islte':
-                $this->condition[] = (int)($value <= $opt);
+                $this->addCondition((int)($value <= $opt));
                 break;
             case '>':
             case 'gt':
             case 'greaterthan':
             case 'isgreaterthan':
             case 'isgt':
-                $this->condition[] = (int)($value > $opt);
+                $this->addCondition((int)($value > $opt));
                 break;
             case '<':
             case 'lt':
             case 'lowerthan':
             case 'islowerthan':
             case 'islt':
-                $this->condition[] = (int)($value < $opt);
+                $this->addCondition((int)($value < $opt));
                 break;
             case 'find':
-                $this->condition[] = (int)(strpos($value, $opt) !== false);
+                $this->addCondition((int)(strpos($value, $opt) !== false));
                 break;
             case 'inarray':
             case 'in_array':
             case 'in':
                 $opt = explode(',', $opt);
-                $this->condition[] = (int)(in_array($value, $opt) !== false);
+                $this->addCondition((int)(in_array($value, $opt) !== false));
                 break;
             case 'wildcard_match':
             case 'wcard_match':
             case 'wildcard':
             case 'wcard':
             case 'fnmatch':
-                $this->condition[] = (int)(fnmatch($opt, $value) !== false);
+                $this->addCondition((int)(fnmatch($opt, $value) !== false));
                 break;
             case 'is_file':
             case 'is_dir':
@@ -749,7 +936,7 @@ class MODIFIERS
                 if ($real === false && $cmd !== 'is_file') {
                     $real = $this->resolveFilePath($path, true);
                 }
-                $this->condition[] = (int)($real !== false && $cmd($real) !== false);
+                $this->addCondition((int)($real !== false && $cmd($real) !== false));
                 break;
             case 'is_image':
                 if (!$opt) {
@@ -759,23 +946,23 @@ class MODIFIERS
                 }
                 $path = $this->resolveFilePath($path);
                 if ($path === false) {
-                    $this->condition[] = '0';
+                    $this->addCondition('0');
                     break;
                 }
                 $_ = getimagesize($path);
-                $this->condition[] = (int)$_[0];
+                $this->addCondition((int)$_[0]);
                 break;
             case 'regex':
             case 'preg':
             case 'preg_match':
-                $this->condition[] = (int)preg_match($opt, $value);
+                $this->addCondition((int)preg_match($opt, $value));
                 break;
             case 'isinrole':
             case 'ir':
             case 'memberof':
             case 'mo':
                 // Is Member Of  (same as inrole but this one can be stringed as a conditional)
-                $this->condition[] = $this->includeMdfFile('memberof');
+                $this->addCondition($this->includeMdfFile('memberof'));
                 break;
             case 'or':
                 $this->condition[] = '||';
@@ -785,23 +972,20 @@ class MODIFIERS
                 break;
             case 'show':
             case 'this':
-                $conditional = implode(' ', $this->condition);
-                $isvalid = (int)eval(sprintf("return (%s);", $conditional));
+                $isvalid = $this->evalCondition();
                 if ($isvalid) {
                     return $this->srcValue;
                 }
                 return null;
             case 'then':
-                $conditional = implode(' ', $this->condition);
-                $isvalid = (int)eval(sprintf("return (%s);", $conditional));
+                $isvalid = $this->evalCondition();
                 if ($isvalid) {
                     $opt = str_replace(['[+value+]', '[+output+]', '{value}', '%s'], $value, $opt);
                     return $opt;
                 }
                 return null;
             case 'else':
-                $conditional = implode(' ', $this->condition);
-                $isvalid = (int)eval(sprintf('return (%s);', $conditional));
+                $isvalid = $this->evalCondition();
                 if (!$isvalid) {
                     $opt = str_replace(['[+value+]', '[+output+]', '{value}', '%s'], $value, $opt);
                     return $opt;

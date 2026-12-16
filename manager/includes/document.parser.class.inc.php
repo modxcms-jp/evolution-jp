@@ -3257,6 +3257,23 @@ class DocumentParser
         return (($echo === false) ? '' : $echo) . ($return ?? '');
     }
 
+    /** スニペットに渡す引数の 'true'・'false'（大文字・小文字を問わない）を真偽値にする */
+    public function castBooleanParams(array $params): array
+    {
+        foreach ($params as $k => $v) {
+            if (!is_string($v)) {
+                continue;
+            }
+            $v = strtolower($v);
+            if ($v === 'false') {
+                $params[$k] = false;
+            } elseif ($v === 'true') {
+                $params[$k] = true;
+            }
+        }
+        return $params;
+    }
+
     /**
      * スニペットのコードを評価する。今のスニペットの名前・コード（currentSnippet・currentSnippetCall・currentSnippetCode）は、
      * 呼び出し側が enterSnippet() で設定し、leaveSnippet() で戻す。
@@ -3272,17 +3289,8 @@ class DocumentParser
         $modx = &$this;
         $fstart = $this->getMicroTime();
 
-        if (isset($params) && is_array($params)) {
-            foreach ($params as $k => $v) {
-                if (is_string($v)) {
-                    $v = strtolower($v);
-                    if ($v === 'false') {
-                        $params[$k] = false;
-                    } elseif ($v === 'true') {
-                        $params[$k] = true;
-                    }
-                }
-            }
+        if (is_array($params)) {
+            $params = $this->castBooleanParams($params);
         }
 
         $modx->event->params = $params; // store params inside event object
@@ -6118,6 +6126,7 @@ class DocumentParser
     public function addFilter($name, $phpCode)
     {
         $this->snippetCache['phx:' . $name] = $phpCode;
+        $this->snippetCache['phx:' . $name . 'Props'] = '';
     }
 
     public function cleanUpMODXTags($content = '')
