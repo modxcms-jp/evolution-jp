@@ -379,24 +379,24 @@ function userBlockStateInDb()
     );
 }
 
-function checkAllowedIp()
+// IP アドレスと曜日の制限を確かめる。確かめは managerLoginRestriction()（トークンのログインと共通）
+function checkLoginRestrictions()
 {
-    if (!user_config('allowed_ip')) {
+    $reason = managerLoginRestriction(
+        user_config('allowed_ip'),
+        user_config('allowed_days'),
+        serverv('REMOTE_ADDR'),
+        getdate()['wday'] + 1
+    );
+    if ($reason === null) {
         return true;
     }
-
-    $hostname = gethostbyaddr(serverv('REMOTE_ADDR'));
-    if ($hostname !== false && $hostname != serverv('REMOTE_ADDR')) {
-        if (gethostbyname($hostname) != serverv('REMOTE_ADDR')) {
-            jsAlert(lang('login_allowed_ip_hostname_mismatch'));
-            return false;
-        }
-    }
-    if (list_has_item(user_config('allowed_ip'), serverv('REMOTE_ADDR'))) {
-        return true;
-    }
-
-    jsAlert(lang('login_allowed_ip_denied'));
+    $messages = [
+        'ip_hostname_mismatch' => 'login_allowed_ip_hostname_mismatch',
+        'ip_denied' => 'login_allowed_ip_denied',
+        'day_denied' => 'login_allowed_days_denied',
+    ];
+    jsAlert(lang($messages[$reason]));
     return false;
 }
 
@@ -447,21 +447,6 @@ function checkCaptcha()
         return false;
     }
     return true;
-}
-
-function checkAllowedDays()
-{
-    if (!user_config('allowed_days')) {
-        return true;
-    }
-
-    $date = getdate();
-    $day = $date['wday'] + 1;
-    if (list_has_item(user_config('allowed_days'), $day)) {
-        return true;
-    }
-    jsAlert(lang('login_allowed_days_denied'));
-    return false;
 }
 
 function validPassword($inputPassword = '', $savedPassword = '')
