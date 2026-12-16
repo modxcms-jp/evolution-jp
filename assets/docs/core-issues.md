@@ -165,3 +165,11 @@
 - **状況**: #2236 で、トークンの入口にもブロックと IP・曜日の制限の確かめを足した（確かめは `helpers.php` に共通化）。`OnManagerAuthentication` を通らない点と、セッションの組み立ての重複は残る
 - **関連 Issue**: #2236。#1893・#1750
 
+## 表の定義が install/ にあり、CLI のアップグレードにも install/ が要る
+
+- **発見日**: 2026-12-17
+- **発見元**: CLI の migrate でアップデーターの残りの手順まで行う ExecPlan（`.agent/plans/2026-12-17-cli-upgrade-steps.md`、#2277）
+- **ファイル**: `install/sql/create_tables.sql`・`install/sql/system_eventnames.sql`・`install/tpl/config.inc.tpl`・`install/sqlParser.class.php`・`install/convert2utf8mb4.php`
+- **課題**: 表の定義（表を作るのは `create_tables.sql` だけ、の決まり）・イベント名・設定ファイルの雛形と、それを流す部品が `install/` にある。アップグレードの処理を CLI から呼べるようにしても、`install/` を消したサイト（アップデーターのあとに消すのが既定の案内）では流せず、CLI の `php evo.php migrate` は `install/` を置くよう案内して止まる。本体の動きに要る定義が、インストーラーの置き場所に依存している
+- **改善案**: 表の定義・イベント名・設定ファイルの雛形と `SqlParser` を `manager/includes/` の下へ移し、Web のインストーラーと CLI の両方から読む。新規インストールの処理を共通にする #485 で、置き場所をあわせて決める。配布物の構成（`.github/scripts/release-required-files.txt`）と、古い版のタグから表の定義を読む検証の道具（`.github/validation/upgrade-fixture.js`）は、タグごとの元のパスを持っているので、移しても読み分けられることを確かめる
+- **関連 Issue**: #2277・#485
