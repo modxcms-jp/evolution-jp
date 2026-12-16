@@ -1153,7 +1153,7 @@ function managerLoginRestriction($allowedIp, $allowedDays, $remoteAddr, $weekday
  * URL のトークンによるログインを止める理由を返す（通れば null）。
  * フォームのログインと同じ判定（isUserBlocked()・managerLoginRestriction()）を、DB の値で当てる。
  * 曜日はサイトのタイムゾーン（applySiteTimezone() の後）で見るので、設定を読んだあとで呼ぶ。
- * 返す理由はログイン履歴の理由: 'blocked'（管理者のブロック）・'locked'（期限つきのブロック）・'ip_denied'・'day_denied'
+ * 返す理由はログイン履歴の理由: 'blocked'（管理者のブロック）・'locked'（ログインの失敗回数による一時ロック）・'ip_denied'・'day_denied'
  *
  * @param int $userId ユーザーの ID
  * @return string|null
