@@ -1267,6 +1267,12 @@ function installerAdminPasswordError($password, $confirm)
 // 用意できなければ ''
 function install_log_path()
 {
+    return install_log_write('')[0];
+}
+
+// ログの用意（ファイルを回す）から追記までを、EvoLogFile の鍵の中で行う。[パス, 書けたか]
+function install_log_write($entry)
+{
     require_once MODX_BASE_PATH . 'manager/includes/log_file.class.inc.php';
 
     $root = rtrim(MODX_BASE_PATH, '/') . '/temp/logs/install/';
@@ -1276,7 +1282,8 @@ function install_log_path()
     }
     install_ensure_logs_htaccess();
 
-    return EvoLogFile::prepare($directory, 'install', date('Y-m-d'), install_log_max_bytes(), $root . '.lock')[0];
+    $result = EvoLogFile::append($directory, 'install', date('Y-m-d'), install_log_max_bytes(), $root . '.lock', $entry);
+    return [$result[2] ? $result[0] : '', $result[2]];
 }
 
 function install_ensure_logs_htaccess()
@@ -1299,7 +1306,6 @@ function install_log_max_bytes()
 
 function log_install_event($message, array $context = [])
 {
-    $logPath = install_log_path();
     $timestamp = date('Y-m-d H:i:s');
     $entry = "[{$timestamp}] {$message}";
 
@@ -1310,7 +1316,7 @@ function log_install_event($message, array $context = [])
 
     $entry .= PHP_EOL;
 
-    if ($logPath === '' || !EvoGuardedFile::append($logPath, $entry)) {
+    if (!install_log_write($entry)[1]) {
         error_log($entry);
     }
 }

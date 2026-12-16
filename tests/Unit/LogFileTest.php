@@ -34,7 +34,7 @@ final class LogFileTest extends TestCase
 
     private function prepare(int $maxBytes = self::MAX, string $date = self::DATE): array
     {
-        return EvoLogFile::prepare($this->dir, 'system', $date, $maxBytes, $this->root . '.lock');
+        return array_slice(EvoLogFile::append($this->dir, 'system', $date, $maxBytes, $this->root . '.lock', ''), 0, 2);
     }
 
     private function names(): array
@@ -146,6 +146,29 @@ final class LogFileTest extends TestCase
         $this->assertFileExists($this->dir . "system-2026-12-16.2.{$token}.php");
         $this->assertSame(0, EvoLogFile::parse(basename($third))['generation']);
         $this->assertCount(3, $this->names());
+    }
+
+    public function testAppendRotatesAndWritesUnderOneLockSoThereIsOneCurrentFile(): void
+    {
+        $lock = $this->root . '.lock';
+        $write = function (string $message, int $max) use ($lock) {
+            return EvoLogFile::append($this->dir, 'system', self::DATE, $max, $lock, self::line($message));
+        };
+
+        [$path, $first, $written] = $write('a', 100);
+        $this->assertTrue($first && $written);
+        $write('b', 100);
+        $write('c', 100);
+        // 上限を超えたあとの書き込みは、回して新しいファイルに書く。回す前のパスを作り直さない
+        $this->assertFileDoesNotExist($path);
+        $generations = array_map(static function ($name) {
+            return EvoLogFile::parse($name)['generation'];
+        }, $this->names());
+        sort($generations);
+        $this->assertSame(range(0, count($generations) - 1), $generations);
+        $this->assertSame(1, count(array_keys($generations, 0, true)));
+        $current = EvoLogFile::current($this->dir, 'system', self::DATE);
+        $this->assertStringContainsString('"message":"c"', (string) file_get_contents($current));
     }
 
     public function testRotationContinuesInAnotherCurrentFileIfOneExists(): void

@@ -82,19 +82,17 @@ class EvoLogFile
     }
 
     /**
-     * $date の記録を書く先のファイルを用意し、[パス, その日の最初のファイルを作ったか] を返す（用意できなければパスは ''）。
+     * $date の記録 $data を、書く先のファイルの終わりに足す。[パス, その日の最初のファイルを作ったか, 書けたか] を返す。
+     * 書けなかったとき（作れない・追記できない）は書けたかが false。
      * 書き込み中のファイルが無ければ作り、$maxBytes 以上なら回してから作る。
-     * 作る・回すあいだは $lockFile の鍵を取り、同時の要求で 2 つ作らない・二重に回さない
+     * 用意（作る・回す）と追記は同じ $lockFile の鍵の中で行う。用意したあとに別の要求が回すと、
+     * 動かした先のファイルを作り直して書き込み中のファイルが 2 つになるため。
+     * 空の $data なら、書く先を用意するだけ（空のファイルには GUARD の行が入る）
      *
-     * @return array{0:string, 1:bool}
+     * @return array{0:string, 1:bool, 2:bool}
      */
-    public static function prepare($dir, $type, $date, $maxBytes, $lockFile)
+    public static function append($dir, $type, $date, $maxBytes, $lockFile, $data)
     {
-        $path = self::current($dir, $type, $date);
-        if ($path !== '' && !self::isFull($path, $maxBytes)) {
-            return [$path, false];
-        }
-
         $lock = @fopen($lockFile, 'c');
         if ($lock !== false) {
             flock($lock, LOCK_EX);
@@ -106,15 +104,13 @@ class EvoLogFile
         }
         if ($path === '') {
             $path = $dir . self::name($type, $date, 0, EvoGuardedFile::token());
-            if (!EvoGuardedFile::append($path, '')) {
-                $path = '';
-            }
         }
+        $written = EvoGuardedFile::append($path, (string) $data);
         if ($lock !== false) {
             flock($lock, LOCK_UN);
             fclose($lock);
         }
-        return [$path, $first];
+        return [$path, $first, $written];
     }
 
     private static function isFull($path, $maxBytes)

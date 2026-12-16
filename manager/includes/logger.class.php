@@ -111,11 +111,7 @@ class EvoLogger
             'context' => $this->sanitizeValue($context),
         ];
 
-        [$logFile, $isFirstWriteOfDay] = $this->prepareLogFile(self::SYSTEM_TYPE);
-        if ($logFile === '') {
-            return;
-        }
-        $this->writeLog($logFile, $entry);
+        $isFirstWriteOfDay = $this->writeLog(self::SYSTEM_TYPE, $entry);
         if ($isFirstWriteOfDay) {
             $this->purgeExpiredLogs();
         }
@@ -389,29 +385,6 @@ class EvoLogger
         return MODX_BASE_PATH . 'temp/logs/' . $type . '/';
     }
 
-    /**
-     * 今日の記録を書く先のファイルを用意し、[パス, 今日の最初のファイルを作ったか] を返す（用意できなければパスは ''）。
-     * ファイルの名前と形・大きさの上限で回す処理は EvoLogFile が受け持つ
-     *
-     * @return array{0:string, 1:bool}
-     */
-    private function prepareLogFile(string $type): array
-    {
-        $type = preg_replace('/[^a-z0-9_-]/i', '', $type) ?: self::SYSTEM_TYPE;
-        $dir = $this->logRoot($type) . date('Y/m') . '/';
-        if (!$this->ensureLogDirectory($dir)) {
-            return ['', false];
-        }
-
-        require_once __DIR__ . '/log_file.class.inc.php';
-        $prepared = EvoLogFile::prepare($dir, $type, date('Y-m-d'), $this->getMaxBytes(), $this->logRoot($type) . '.lock');
-        if ($prepared[0] === '') {
-            $this->reportFailure('Failed to create system log file in: ' . $this->toRelativePath($dir));
-        }
-
-        return $prepared;
-    }
-
     private function ensureLogDirectory(string $dir): bool
     {
         // 同時の要求が先に作ったときの警告（File exists）を出さない。作れなかったかは、あとの is_dir() で見る
@@ -447,8 +420,18 @@ class EvoLogger
         return $configured > 0 ? $configured : self::DEFAULT_MAX_BYTES;
     }
 
-    private function writeLog(string $logFile, array $logEntry): void
+    /**
+     * 今日の記録を書く先のファイルを用意して追記し、今日の最初のファイルを作ったかを返す。
+     * ファイルの名前と形・大きさの上限で回す処理と、用意から追記までの鍵は EvoLogFile が受け持つ
+     */
+    private function writeLog(string $type, array $logEntry): bool
     {
+        $type = preg_replace('/[^a-z0-9_-]/i', '', $type) ?: self::SYSTEM_TYPE;
+        $dir = $this->logRoot($type) . date('Y/m') . '/';
+        if (!$this->ensureLogDirectory($dir)) {
+            return false;
+        }
+
         $json = json_encode($logEntry, self::JSON_FLAGS);
         if ($json === false) {
             $json = json_encode([
@@ -464,10 +447,20 @@ class EvoLogger
 
         $jsonLine = $json . "\n";
         $jsonLine = str_replace(MODX_BASE_PATH, '{BASE_PATH}/', $jsonLine);
-        if (!EvoGuardedFile::append($logFile, $jsonLine)) {
+        require_once __DIR__ . '/log_file.class.inc.php';
+        [, $first, $written] = EvoLogFile::append(
+            $dir,
+            $type,
+            date('Y-m-d'),
+            $this->getMaxBytes(),
+            $this->logRoot($type) . '.lock',
+            $jsonLine
+        );
+        if (!$written) {
             // ファイルの名前（乱数を含む）は PHP のエラーログに出さない
-            $this->reportFailure('Failed to write system log in: ' . $this->toRelativePath(dirname($logFile) . '/'));
+            $this->reportFailure('Failed to write system log in: ' . $this->toRelativePath($dir));
         }
+        return $first && $written;
     }
 
     private function reportFailure(string $message): void
