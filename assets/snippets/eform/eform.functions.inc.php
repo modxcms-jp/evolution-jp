@@ -37,7 +37,7 @@ function eForm($modx, $params)
     include($snipPath . 'lang/en.php');
 
     $languageGiven = isset($language);
-    $form_language = $language ?? config('manager_language', 'en');
+    $form_language = snippet_language_param($language ?? config('manager_language', 'en'), 'eForm');
     if ($form_language !== 'en') {
         $languageFile = evo()->languageFile($snipPath . 'lang/', $form_language);
         if ($languageFile !== '') {

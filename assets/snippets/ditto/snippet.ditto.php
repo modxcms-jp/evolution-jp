@@ -125,7 +125,7 @@ $dittoID = isset($id) ? $id . '_' : '';
 $GLOBALS['dittoID'] = $dittoID;
 
 $languageGiven = isset($language);
-$language = $language ?? evo()->config('manager_language');
+$language = snippet_language_param($language ?? evo()->config('manager_language'), 'Ditto');
 if (evo()->languageFile($ditto_base . 'lang/', $language) === '') {
     if ($languageGiven) {
         // 呼び出しに書いた言語のファイルが無いときは、英語で出して気づけるようにする（管理画面の言語を使うときは、訳が無いのはふつうなので残さない）

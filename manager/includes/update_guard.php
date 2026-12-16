@@ -13,8 +13,7 @@ if (!function_exists('evo_update_pending_lexicon')) {
     function evo_update_pending_lexicon()
     {
         $code = (string) evo()->config('manager_language', 'en');
-        $legacy = ['japanese-utf8' => 'ja', 'japanese-euc' => 'ja', 'english' => 'en'];
-        return evo()->getLexicon($legacy[strtolower($code)] ?? $code);
+        return evo()->getLexicon(legacy_language_code($code) ?: $code);
     }
 }
 
