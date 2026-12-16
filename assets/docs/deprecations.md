@@ -23,7 +23,7 @@
 | グローバル設定 `server_protocol`（画面の「サーバータイプ」。`[(server_protocol)]`・`config('server_protocol')`） | なし（警告なしで 1.3 で廃止） | 1.3 | `[(site_url)]`（常に https にするなら `fixed_site_url` を `https://` で書く。`site-url.md`） |
 | グローバル設定 `server_offset_time`（画面の「サーバーオフセットタイム」。`[(server_offset_time)]`・`config('server_offset_time')`） | なし（警告なしで 1.4 で廃止） | 1.4 | `site_timezone`（「サイトのタイムゾーン」。下の「1.4 で消した・変えたもの」） |
 | グローバル設定 `fe_editor_lang`（画面の「フロントエンドエディターの言語」。`[(fe_editor_lang)]`・`config('fe_editor_lang')`） | なし（警告なしで 1.4 で廃止） | 1.4 | なし（読んでいたのは1.1 系まで同梱していた旧 TinyMCE 3（`assets/plugins/tinymce/`。上書きで更新したサイトには残る）だけ。TinyMCE 7 は `manager_language` を使う。下の「1.4 で消した・変えたもの」） |
-| 言語の名前 `japanese-utf8`・`english`（言語ファイルの名前と、設定 `manager_language` の値） | 設定値の変更には警告なし（Ditto・eForm の &language は旧い名前を読み替えて警告を残す。読み替えは 1.5 で外す） | 1.4 | 言語のコード `ja`・`en`（下の「1.4 で消した・変えたもの」） |
+| 言語の名前 `japanese-utf8`・`english`（言語ファイルの名前と、設定 `manager_language` の値） | 設定値の変更には警告なし（Ditto・eForm の &language は旧い名前を読み替えて警告を残す。外す時期は未定。既定だった書き方で多くのサイトが使っているため、警告で書き換えを促す） | 1.4 | 言語のコード `ja`・`en`（下の「1.4 で消した・変えたもの」） |
 | `config.inc.php` の `$https_port`（`init::is_ssl()` のポートの比較） | なし（警告なしで 1.4 で廃止） | 1.4 | なし（もともと効いていなかった。https を常にしたいときは `fixed_site_url` を `https://` で書く。下の「1.4 で消した・変えたもの」） |
 
 ### Document クラス
@@ -450,7 +450,7 @@ PR・Issue: #2228
 - 本体の言語ファイルを直接 `include` する: ファイルの名前が変わったので、`evo()->getLexicon($code)` か `lang($key)` で読む
 - 拡張の言語ファイルを `manager_language` の値で探す（`lang/` の `japanese-utf8.inc.php`）: `ja.php` のように改名する。探す側は `evo()->languageFile($dir, $code)`（コードの形に合い、`{$dir}{$code}.php` があればそのパス、無ければ空文字）を使うと、コードの形の確認も済む。`evo()->loadLexicon($path)` は `{$path}<コード>.php` を読む
 - 国名のファイル `lang/country/<名前>_country.inc.php`: `lang/country/<コード>.php` に改名する
-- Ditto・eForm の呼び出しの `` &language=`japanese-utf8` ``・プロパティの値: `ja`・`en` に書き換える。ここだけは旧い名前を読み替えて動かす（`japanese-utf8`・`japanese-euc` は `ja`、`english` は `en`。大文字・小文字は区別しない。#2278）。出力は今までどおり。読み替えたときは、システムログに警告（`logDeprecated()`。名前は `Ditto:language:japanese-utf8` のように、スニペット名と値で、同じ値は 1 回の要求で 1 回。文言は「Ditto の &language の値 japanese-utf8 は旧い言語の名前です。ja に書き換えてください（今は読み替えて動かしていますが、将来は読み替えなくなります）」の形）を残す。読み替えは 1.4 の間だけで、1.5 で外す（そのあとは、旧い名前はファイルが無いので英語で出る）。読み替えの表は `legacy_language_code()`（`manager/includes/helpers.php`。アップデート中の 2 画面の読み替えと同じ表）。読み替えの対象外の値（`german` など）は、ファイルが無いので英語で出し、システムログに警告（`&language に指定した言語のファイルが無いので、英語で出しました`）を残す。`&language` を書かずに管理画面の言語を使うときは、ファイルが無くても警告を残さない
+- Ditto・eForm の呼び出しの `` &language=`japanese-utf8` ``・プロパティの値: `ja`・`en` に書き換える。ここだけは旧い名前を読み替えて動かす（`japanese-utf8`・`japanese-euc` は `ja`、`english` は `en`。大文字・小文字は区別しない。#2278）。出力は今までどおり。読み替えたときは、システムログに警告（`logDeprecated()`。名前は `Ditto:language:japanese-utf8` のように、スニペット名と値で、同じ値は 1 回の要求で 1 回。文言は「Ditto の &language の値 japanese-utf8 は旧い言語の名前です。ja に書き換えてください（今は読み替えて動かしていますが、いずれ読み替えなくなるかもしれません）」の形）を残す。読み替えを外す時期は未定（既定だった書き方で多くのサイトが使っているため。警告で書き換えを促す）。外したあとは、旧い名前はファイルが無いので英語で出る。読み替えの表は `legacy_language_code()`（`manager/includes/helpers.php`。アップデート中の 2 画面の読み替えと同じ表）。読み替えの対象外の値（`german` など）は、ファイルが無いので英語で出し、システムログに警告（`&language に指定した言語のファイルが無いので、英語で出しました`）を残す。`&language` を書かずに管理画面の言語を使うときは、ファイルが無くても警告を残さない
 - 旧 TinyMCE 3: 読んでいた `fe_editor_lang` を消したので、エディターの表示と設定の文言が英語になる（上の「fe_editor_lang」）。TinyMCE 7 は `manager_language` の値をそのまま使う（地域つきは `pt-BR` を `pt_BR` にする）
 
 PR・Issue: #2144

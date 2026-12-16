@@ -1950,7 +1950,7 @@ function snippet_language_param($language, $snippet)
     }
     logDeprecated(
         $snippet . ':language:' . strtolower($language),
-        "{$snippet} の &language の値 `{$language}` は旧い言語の名前です。`{$code}` に書き換えてください（今は読み替えて動かしていますが、将来は読み替えなくなります）"
+        "{$snippet} の &language の値 `{$language}` は旧い言語の名前です。`{$code}` に書き換えてください（今は読み替えて動かしていますが、いずれ読み替えなくなるかもしれません）"
     );
     return $code;
 }
