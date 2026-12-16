@@ -162,5 +162,6 @@
 - **ファイル**: `manager/includes/document.parser.class.inc.php`（`DocumentParser::token_auth()`）、`manager/processors/login.processor.functions.php`
 - **課題**: 管理画面へのログインの入口は 2 つある。フォームからのログイン（`login.processor.php`）は、ブロック（`isUserBlocked()`）・IP アドレスの制限（`allowed_ip`）・曜日の制限（`allowed_days`）・`OnManagerAuthentication` を通る。URL の `auth_token` とユーザー設定 `auth_token` を照合する `token_auth()` は、これらを確かめずにセッションを作る。そのため、ブロック中や、IP・曜日の制限の外のユーザーでも、トークンを知っていればログインできる。セッションに入れる値（`mgrShortname` など）を組み立てる処理も、2 か所に書き写されている
 - **改善案**: ログインを成立させる処理（確かめとセッションの組み立て）を 1 か所のクラスに寄せ、2 つの入口はそれを呼ぶ。トークンの入口でも、ブロックと IP・曜日の制限を同じ判定で確かめる。トークンの仕組みそのものは、#1893（ログイン状態を維持するトークン）で作りを決めるので、それに合わせる
+- **状況**: #2236 で、トークンの入口にもブロックと IP・曜日の制限の確かめを足した（確かめは `helpers.php` に共通化）。`OnManagerAuthentication` を通らない点と、セッションの組み立ての重複は残る
 - **関連 Issue**: #2236。#1893・#1750
 
