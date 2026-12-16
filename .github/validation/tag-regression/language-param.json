@@ -1,0 +1,74 @@
+{
+  "description": "Ditto・eForm: &language に旧い言語の名前（japanese-utf8・english）を書いても、ja・en として読まれること",
+  "source": "#2278",
+  "cases": [
+    {
+      "name": "ditto-japanese-utf8",
+      "title": "Ditto の &language=`japanese-utf8` は日本語の文言で出力される",
+      "doc": {
+        "content": "[!Ditto? &parents=`999999` &language=`japanese-utf8`!]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<p>記事はありません。</p>",
+        "log": [
+          {
+            "level": "warning",
+            "message": "Ditto の &language の値 japanese-utf8 は旧い言語の名前で、非推奨です。ja に書き換えてください（今は ja として読み替えています）"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ditto-english",
+      "title": "Ditto の &language=`english` は英語の文言で出力される",
+      "doc": {
+        "content": "[!Ditto? &parents=`999999` &language=`english`!]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<p>No documents found.</p>",
+        "log": [
+          {
+            "level": "warning",
+            "message": "Ditto の &language の値 english は旧い言語の名前で、非推奨です。en に書き換えてください（今は en として読み替えています）"
+          }
+        ]
+      }
+    },
+    {
+      "name": "eform-japanese-utf8",
+      "title": "eForm の &language=`japanese-utf8` は日本語の文言で出力される",
+      "doc": {
+        "content": "[!eForm? &formid=`x` &tpl=`存在しないチャンク` &language=`japanese-utf8`!]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "テンプレートのドキュメントまたはチャンクが見つかりません。 id= '存在しないチャンク'",
+        "log": [
+          {
+            "level": "warning",
+            "message": "eForm の &language の値 japanese-utf8 は旧い言語の名前で、非推奨です。ja に書き換えてください（今は ja として読み替えています）"
+          }
+        ]
+      }
+    },
+    {
+      "name": "eform-english",
+      "title": "eForm の &language=`english` は英語の文言で出力される",
+      "doc": {
+        "content": "[!eForm? &formid=`x` &tpl=`存在しないチャンク` &language=`english`!]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "Resource or Chunk not found for template id= '存在しないチャンク'",
+        "log": [
+          {
+            "level": "warning",
+            "message": "eForm の &language の値 english は旧い言語の名前で、非推奨です。en に書き換えてください（今は en として読み替えています）"
+          }
+        ]
+      }
+    }
+  ]
+}

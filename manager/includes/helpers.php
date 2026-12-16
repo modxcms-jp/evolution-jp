@@ -1922,7 +1922,7 @@ function logDeprecated($name, $message)
 
 /**
  * 旧い言語の名前（japanese-utf8・japanese-euc・english）を言語のコード（ja・en）に読み替える（大文字・小文字は区別しない）。
- * 旧い名前でなければ空文字。読み替えの表はここだけに置く（#2278）。
+ * 旧い名前でなければ空文字。実行時の読み替えの表はここだけに置く（マイグレーションは流れた時点の表を自分で持つ。#2278）。
  * 使うのは、旧い名前が残りうる 2 か所だけ: アップデートの途中の 2 画面（update_guard.php）と、Ditto・eForm の &language。
  *
  * @param mixed $name
@@ -1949,8 +1949,8 @@ function snippet_language_param($language, $snippet)
         return $language;
     }
     logDeprecated(
-        $snippet . ':language:' . strtolower($language),
-        "{$snippet} の &language の値 `{$language}` は旧い言語の名前です。`{$code}` に書き換えてください（今は読み替えて動かしていますが、いずれ読み替えなくなるかもしれません）"
+        "{$snippet} &language=" . strtolower($language),
+        "{$snippet} の &language の値 {$language} は旧い言語の名前で、非推奨です。{$code} に書き換えてください（今は {$code} として読み替えています）"
     );
     return $code;
 }
