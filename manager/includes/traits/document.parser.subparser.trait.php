@@ -2655,11 +2655,10 @@ trait DocumentParserSubParserTrait
         }
 
         // target が c のときはコンテンツのテーブルだけを書き出す
-        $name = $backup->createSnapshot($filename, ['contentsOnly' => $target === 'c']);
-        if ($name === false) {
+        if ($backup->createSnapshot($filename, ['contentsOnly' => $target === 'c']) === false) {
             return false;
         }
-        return filesize($backup->store()->dir() . $name);
+        return filesize($backup->createdPath());
     }
 
     /**

@@ -187,6 +187,14 @@ if (sessionv('result_msg')) {
         return false;
     }
 
+    function downloadSnapshot(name) {
+        var f = document.forms['snapshotDownload'];
+        f.filename.value = name;
+        document.querySelector('iframe[name="fileDownloader"]').onload = onBackupFrameLoad;
+        f.submit();
+        return false;
+    }
+
     // post_max_size を超えると本文ごと捨てられ、サーバーは理由を返せないので、送る前に確かめる
     function restoreUpload() {
         var f = document.forms['mutate'];
@@ -374,6 +382,11 @@ if (sessionv('result_msg')) {
             </form>
         <div class="sectionHeader"><?= lang("bkmgr_snapshot_list_title") ?></div>
         <div class="sectionBody">
+            <form method="post" name="snapshotDownload" action="index.php" target="fileDownloader">
+                <input type="hidden" name="a" value="306" />
+                <input type="hidden" name="mode" value="snapshot" />
+                <input type="hidden" name="filename" value="" />
+            </form>
             <form method="post" name="restore2" action="index.php">
                 <input type="hidden" name="a" value="305" />
                 <input type="hidden" name="mode" value="restore2" />
@@ -382,9 +395,10 @@ if (sessionv('result_msg')) {
                 $files = $backup->store()->files();
                 if ($files) {
                     echo '<ul>';
+                    $downloadLink = ' (<a href="#" onclick="return downloadSnapshot([+filename_js+]);">' . lang("bkmgr_download_title") . '</a>)';
                     $tpl = $canRestore
-                        ? '<li>[+filename+] ([+filesize+]) (<a href="#" onclick="document.restore2.filename.value=[+filename_js+];document.restore2.save.click()">' . lang("bkmgr_restore_submit") . '</a>)</li>' . "\n"
-                        : '<li>[+filename+] ([+filesize+])</li>' . "\n";
+                        ? '<li>[+filename+] ([+filesize+])' . $downloadLink . ' (<a href="#" onclick="document.restore2.filename.value=[+filename_js+];document.restore2.save.click()">' . lang("bkmgr_restore_submit") . '</a>)</li>' . "\n"
+                        : '<li>[+filename+] ([+filesize+])' . $downloadLink . '</li>' . "\n";
                     foreach ($files as $file) {
                         // 置き換えた値の中を再び置換しないよう、strtr() で一度だけ置換する
                         echo strtr($tpl, [
