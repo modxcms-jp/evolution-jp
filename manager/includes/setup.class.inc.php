@@ -13,7 +13,8 @@ require_once __DIR__ . '/offset_timezone.class.inc.php';
  * - 手順のメソッドは画面に何も出さず、セッションも読まない。それぞれ出来事を 1 つ返す:
  *   `['step' => 手順の名前, 'status' => 'ok'|'failed'|'skipped'|'warning', 'data' => [...]]`。
  *   文言は呼ぶ側が決める
- * - ログは、コンストラクターに渡した関数（`function (string $message, array $context): void`）に書く
+ * - ログは、コンストラクターに渡した関数（`function (string $message, array $context, string $level): void`）に書く。
+ *   $level は info か error（失敗の記録）
  * - アップデートの手順の並びは upgrade() の 1 か所だけに書く。呼ぶ側ごとの違いは upgrade() のオプションで受ける
  * - 新規インストールの並べ方は install/instprocessor.php にあり、アップデートと共有する手順でここのメソッドを呼ぶ
  * - 表の定義などは install/ にある（INSTALLER_FILES）。パスは MODX_BASE_PATH から組み立てる
@@ -91,12 +92,19 @@ final class EvoSetup
     }
 
     /**
-     * config.inc.php を 0666 にして、書けるかを返す（書いたあとは 0404 になっている）
+     * writeConfig() が config.inc.php を書けるか（書いたあとは 0404 になっているので、0666 にできるかを試す）。
+     * 確かめたあと、権限は元に戻す
      */
     public static function configWritable(): bool
     {
-        @chmod(EvoConfigFile::path(), 0666);
-        return is_writable(EvoConfigFile::path());
+        $path = EvoConfigFile::path();
+        $mode = @fileperms($path);
+        @chmod($path, 0666);
+        $writable = is_writable($path);
+        if ($mode !== false) {
+            @chmod($path, $mode & 0777);
+        }
+        return $writable;
     }
 
     /**
@@ -187,7 +195,7 @@ final class EvoSetup
     public function databaseResult(SqlParser $parser): array
     {
         if ($parser->installFailed) {
-            $this->log('Database installation failed', ['errors' => $parser->mysqlErrors]);
+            $this->log('Database installation failed', ['errors' => $parser->mysqlErrors], 'error');
             return self::event('database', 'failed', ['errors' => (array) $parser->mysqlErrors]);
         }
         $this->log('Database installation completed successfully');
@@ -207,7 +215,7 @@ final class EvoSetup
         $this->log('Failed to change the database default charset to utf8mb4', [
             'collation' => $collation,
             'error' => $data['error'],
-        ]);
+        ], 'error');
         return self::event('database_default', 'failed', $data);
     }
 
@@ -274,7 +282,7 @@ final class EvoSetup
 
         $this->log('Writing configuration file', ['path' => $path]);
         if ($saved === false) {
-            $this->log('Failed to write configuration file', ['path' => $path]);
+            $this->log('Failed to write configuration file', ['path' => $path], 'error');
             return self::event('write_config', 'failed', ['path' => $path, 'content' => $content]);
         }
         $this->log('Configuration file written successfully', ['path' => $path]);
@@ -336,7 +344,7 @@ final class EvoSetup
                         'reason' => $e->reason(),
                         'error' => $e->getMessage(),
                         'path' => $e->path(),
-                    ]);
+                    ], 'error');
                     if ($e->reason() === EvoElementInstallException::BODY) {
                         $items[] = $entry + ['status' => 'body_missing', 'message' => $e->getMessage()];
                         continue;
@@ -406,7 +414,7 @@ final class EvoSetup
             }
             return self::event('mail_texts', 'ok', ['settings' => $added, 'language' => $language]);
         } catch (Throwable $e) {
-            $this->log('Failed to add mail text settings', ['error' => $e->getMessage()]);
+            $this->log('Failed to add mail text settings', ['error' => $e->getMessage()], 'error');
             return self::event('mail_texts', 'failed', ['error' => $e->getMessage()]);
         }
     }
@@ -424,7 +432,7 @@ final class EvoSetup
                 '[+prefix+]system_settings'
             );
         } catch (Throwable $e) {
-            $this->log('Failed to update settings_version', ['error' => $e->getMessage()]);
+            $this->log('Failed to update settings_version', ['error' => $e->getMessage()], 'error');
             return self::event('settings_version', 'failed', ['error' => $e->getMessage()]);
         }
         $this->log('Updated settings_version', ['version' => $version]);
@@ -442,7 +450,7 @@ final class EvoSetup
         try {
             $migrator->recordApplied($ids);
         } catch (Throwable $e) {
-            $this->log('Failed to record migrations', ['error' => $e->getMessage()]);
+            $this->log('Failed to record migrations', ['error' => $e->getMessage()], 'error');
             return self::event('record_migrations', 'failed', ['error' => $e->getMessage()]);
         }
         $this->log('Recorded applied migrations', ['migrations' => $ids]);
@@ -511,7 +519,7 @@ final class EvoSetup
                 $this->log('Failed to remove the cache directory', [
                     'count' => count($cacheFailures),
                     'paths' => array_slice(array_keys($cacheFailures), 0, 20),
-                ]);
+                ], 'error');
             }
         }
         return self::event('cleanup', 'ok', $data);
@@ -627,7 +635,7 @@ final class EvoSetup
                 return $result;
             }
         } else {
-            $this->log('Migrations were not recorded because the installation had errors', ['errors' => $result['errors']]);
+            $this->log('Migrations were not recorded because the installation had errors', ['errors' => $result['errors']], 'error');
             $result['events'][] = self::event('record_migrations', 'skipped', ['errors' => $result['errors']]);
         }
 
@@ -650,7 +658,7 @@ final class EvoSetup
             return self::event('innodb', 'ok');
         }
         $tables = array_column($remaining, 'name');
-        $this->log('Upgrade aborted: core tables that are not InnoDB remain', ['tables' => $tables]);
+        $this->log('Upgrade aborted: core tables that are not InnoDB remain', ['tables' => $tables], 'error');
         return self::event('innodb', 'failed', ['tables' => $tables]);
     }
 
@@ -692,7 +700,7 @@ final class EvoSetup
         $this->log('Migration failed', [
             'migration' => $migration['failed'],
             'error' => $migration['error'],
-        ]);
+        ], 'error');
         return self::event('migrations', 'failed', $migration + [
             'offset_retry' => $migration['failed'] === EvoOffsetTimezone::MIGRATION_ID
                 && EvoOffsetTimezone::pendingChoice() !== null,
@@ -728,10 +736,10 @@ final class EvoSetup
         return ['step' => $step, 'status' => $status, 'data' => $data];
     }
 
-    private function log(string $message, array $context = []): void
+    private function log(string $message, array $context = [], string $level = 'info'): void
     {
         if ($this->log !== null) {
-            ($this->log)($message, $context);
+            ($this->log)($message, $context, $level);
         }
     }
 }
