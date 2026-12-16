@@ -159,7 +159,7 @@ fix(db): 実行直前でエスケープ処理を統一
 | `element-manifest.md`   | 要素の manifest.json・プロパティの定義と設定値 |
 | `request-input.md`      | リクエスト値 |
 | `deprecations.md`       | 非推奨の機能・警告の残し方 |
-| `file-storage.md`       | ファイルの置き場所・シンボリックリンクの決まり |
+| `file-storage.md`       | ファイルの置き場所・シンボリックリンクの決まり・ログのファイルの形 |
 | `manager-shell.md`      | 管理画面のシェル・frameset 互換の名前 |
 | `manager-components.md` | 管理画面の共通の部品の一覧・新しい部品を足すときの決まり |
 | `manager-dialog.md`     | 管理画面のダイアログ（EvoDialog） |
@@ -264,7 +264,7 @@ fix(db): 実行直前でエスケープ処理を統一
 
 ## ログ確認
 
-- システムログ: `temp/logs/system/YYYY/MM/`（JSONLines形式）
+- システムログ: `temp/logs/system/YYYY/MM/`（JSONLines形式。ファイルは `system-日付.<乱数>.php` で、1 行目は記録ではない。`assets/docs/file-storage.md` の「ログのファイルの形」）
 - CLI: `php evo.php log:tail --lines=20` / `php evo.php log:search "検索語" --level=error --limit=10`
 
 ---

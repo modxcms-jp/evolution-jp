@@ -95,8 +95,7 @@ function convertInnodbConvert(convert2innodb $converter, $prefix)
         convertInnodbRespond(['status' => 'converted', 'table' => $table, 'seconds' => 0, 'already' => true]);
     }
 
-    // ログの場所を決めてから、セッションを放す（放さないと、同じセッションの status が変換の終わりまで待たされる）
-    install_log_path();
+    // セッションを放す（放さないと、同じセッションの status が変換の終わりまで待たされる）
     session_write_close();
 
     log_install_event('Converting table to InnoDB', ['table' => $table]);

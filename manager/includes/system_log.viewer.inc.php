@@ -2,10 +2,11 @@
 
 require_once __DIR__ . '/filesystem.class.inc.php';
 require_once __DIR__ . '/logger.class.php';
+require_once __DIR__ . '/log_file.class.inc.php';
 
 class SystemLogViewer
 {
-    private const LOG_NAME_PATTERN = '/^system-[0-9]{4}-[0-9]{2}-[0-9]{2}\.log(\.[0-9]+)?$/';
+    private const TYPE = 'system';
     private const MIN_LEVEL_PREFIX = 'min:';
 
     public static function levels(): array
@@ -71,8 +72,8 @@ class SystemLogViewer
             if (!$file->isFile()) {
                 continue;
             }
-            $name = $file->getFilename();
-            if (!preg_match(self::LOG_NAME_PATTERN, $name)) {
+            $parsed = self::parseName($file->getFilename());
+            if (!$parsed) {
                 continue;
             }
 
@@ -84,15 +85,14 @@ class SystemLogViewer
                 $year = $matches[1];
                 $month = $matches[2];
             }
-            $dateTimestamp = $file->getMTime();
-            if (preg_match('/^system-([0-9]{4}-[0-9]{2}-[0-9]{2})\.log/', $name, $matches)) {
-                $parsedTimestamp = strtotime($matches[1] . ' 00:00:00');
-                if ($parsedTimestamp !== false) {
-                    $dateTimestamp = $parsedTimestamp;
-                }
+            $dateTimestamp = strtotime($parsed['date'] . ' 00:00:00');
+            if ($dateTimestamp === false) {
+                $dateTimestamp = $file->getMTime();
             }
             $items[] = [
-                'name' => $name,
+                'name' => EvoLogFile::displayName($file->getFilename()),
+                'date' => $parsed['date'],
+                'generation' => $parsed['generation'],
                 'relative' => $relative,
                 'year' => $year,
                 'month' => $month,
@@ -105,16 +105,25 @@ class SystemLogViewer
             ];
         }
 
+        // 新しい順。同じ日は、書き込み中のファイル（世代 0）、回したファイルの世代の小さい順。
+        // 同じ日・同じ世代が 2 つ在るとき（以前の形と今の形など）は、更新の新しいほうを先にする
         usort($items, function ($a, $b) {
-            $nameCompare = strnatcasecmp((string)$b['name'], (string)$a['name']);
-            if ($nameCompare !== 0) {
-                return $nameCompare;
-            }
-
-            return strnatcasecmp((string)$b['relative'], (string)$a['relative']);
+            return strcmp($b['date'], $a['date'])
+                ?: ($a['generation'] <=> $b['generation'])
+                ?: ($b['mtime'] <=> $a['mtime'])
+                ?: strcmp((string)$b['relative'], (string)$a['relative']);
         });
 
         return $items;
+    }
+
+    /**
+     * システムログのファイルの名前（今の形・以前の形）を分ける（EvoLogFile::parse()）。そうでなければ空の配列
+     */
+    private static function parseName(string $name): array
+    {
+        $parsed = EvoLogFile::parse($name);
+        return $parsed && $parsed['type'] === self::TYPE ? $parsed : [];
     }
 
     /**
@@ -169,7 +178,7 @@ class SystemLogViewer
         $rootPath = $rootPath === false ? '' : rtrim(str_replace('\\', '/', $rootPath), '/') . '/';
         foreach ($paths as $path) {
             $path = (string)$path;
-            if (!preg_match(self::LOG_NAME_PATTERN, basename($path))) {
+            if (!self::parseName(basename($path))) {
                 $failed[$path] = '';
                 continue;
             }
@@ -213,9 +222,7 @@ class SystemLogViewer
     {
         $paths = [];
         foreach (self::files($root, $unreadable) as $file) {
-            if ($before !== ''
-                && (!preg_match('/^system-([0-9]{4}-[0-9]{2}-[0-9]{2})\.log/', (string)$file['name'], $m) || $m[1] >= $before)
-            ) {
+            if ($before !== '' && $file['date'] >= $before) {
                 continue;
             }
             $paths[] = $file['path'];
@@ -414,7 +421,7 @@ class SystemLogViewer
         if (strpos($path, $rootPath) !== 0) {
             return '';
         }
-        if (!preg_match(self::LOG_NAME_PATTERN, basename($path))) {
+        if (!self::parseName(basename($path))) {
             return '';
         }
 
@@ -513,7 +520,7 @@ class SystemLogViewer
         while (!$file->eof()) {
             $line = trim((string)$file->fgets());
             $lineNumber++;
-            if ($line === '') {
+            if ($line === '' || ($lineNumber === 1 && EvoGuardedFile::isGuardLine($line))) {
                 continue;
             }
             if ($olderBeforeLine > 0 && $lineNumber >= $olderBeforeLine) {
@@ -668,6 +675,10 @@ class SystemLogViewer
     {
         $lines = 0;
         $file = new SplFileObject($path, 'r');
+        // 先頭の行（EvoGuardedFile::GUARD）は記録ではないので数えない
+        if (!$file->eof() && !EvoGuardedFile::isGuardLine($file->fgets())) {
+            $lines++;
+        }
         while (!$file->eof()) {
             $file->fgets();
             $lines++;
