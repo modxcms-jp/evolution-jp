@@ -416,7 +416,7 @@ function checkLoginRestrictions()
         'ip_denied' => 'login_allowed_ip_denied',
         'day_denied' => 'login_allowed_days_denied',
     ];
-    recordLoginAttempt($reason === 'ip_hostname_mismatch' ? 'ip_denied' : $reason);
+    recordLoginAttempt(managerLoginRestrictionHistoryReason($reason));
     jsAlert(lang($messages[$reason]));
     return false;
 }

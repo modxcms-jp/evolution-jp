@@ -1465,7 +1465,6 @@ class DocumentParser
     public function getSettings()
     {
         $this->settingsLoadStarted = true;
-        $this->token_auth();
 
         $config = $this->isFrontend() ? $this->getSiteCache() : null;
         if (!$config) {
@@ -1481,6 +1480,8 @@ class DocumentParser
         $this->config = array_merge($this->defaultSettings(), $config);
         $this->systemConfig = $this->config;
         $this->applySiteTimezone();
+        // サイトの時間帯と設定を読んだあとで、ユーザーの設定（getUserConfig()）を読む前に動かす（曜日の判定とブロックの分類が設定に頼るため）
+        $this->token_auth();
 
         $this->config['base_path'] = MODX_BASE_PATH;
         $this->config['core_path'] = MODX_CORE_PATH;

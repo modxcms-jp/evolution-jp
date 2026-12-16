@@ -1152,7 +1152,7 @@ function managerLoginRestriction($allowedIp, $allowedDays, $remoteAddr, $weekday
 /**
  * URL のトークンによるログインを止める理由を返す（通れば null）。
  * フォームのログインと同じ判定（isUserBlocked()・managerLoginRestriction()）を、DB の値で当てる。
- * 設定の読み込み前に呼ばれるので、config() に頼らない。
+ * 曜日はサイトのタイムゾーン（applySiteTimezone() の後）で見るので、設定を読んだあとで呼ぶ。
  * 返す理由はログイン履歴の理由: 'blocked'（管理者のブロック）・'locked'（期限つきのブロック）・'ip_denied'・'day_denied'
  *
  * @param int $userId ユーザーの ID
@@ -1169,9 +1169,8 @@ function managerLoginDenialReason($userId)
         )
     );
     if (isUserBlocked($attributes)) {
-        // 期限だけが理由のブロックは、期限を外すと通る
-        $permanent = isUserBlocked(array_merge($attributes, ['blockeduntil' => 0]));
-        return $permanent ? 'blocked' : 'locked';
+        // フォームのログイン（rejectBlockedUser()）と同じ分け方
+        return isUserBlockedByAdmin($attributes) ? 'blocked' : 'locked';
     }
 
     $settings = [];
@@ -1189,7 +1188,18 @@ function managerLoginDenialReason($userId)
         serverv('REMOTE_ADDR', ''),
         getdate()['wday'] + 1
     );
-    return $reason === 'ip_hostname_mismatch' ? 'ip_denied' : $reason;
+    return managerLoginRestrictionHistoryReason($reason);
+}
+
+/**
+ * managerLoginRestriction() の戻り値を、ログイン履歴の理由にする（ホスト名の不一致は ip_denied）
+ *
+ * @param string|null $restriction
+ * @return string|null
+ */
+function managerLoginRestrictionHistoryReason($restriction)
+{
+    return $restriction === 'ip_hostname_mismatch' ? 'ip_denied' : $restriction;
 }
 
 /**

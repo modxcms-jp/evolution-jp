@@ -20,7 +20,7 @@
 
 理由の値と、それが成功・失敗のどちらかは `EvoLoginLog::REASONS` を正とする（ここに書き写さない）。表示名は言語キー `login_history_reason_<理由>`。成功は「どう入ったか」（パスワード・プラグインによる認証・パスワード再設定のリンク・URL のトークン）、失敗は「どこで止まったか」（パスワードが違う・存在しないユーザー・ブロック・一時ロック・確認コード・IP アドレスの制限・曜日の制限・無効な再設定のリンク・無効なトークン）を表す。
 
-`auth_token` の失敗（`invalid_token`）は、公開側のページへの要求からも記録される（`token_auth()` は `getSettings()` の先頭で、すべての要求で動くため）。
+`auth_token` の失敗（`invalid_token`）は、公開側のページへの要求からも記録される（`token_auth()` は `getSettings()` の中、サイトのタイムゾーンを設定した直後に、すべての要求で動くため）。
 
 `auth_token` によるログインも、フォームのログインと同じ確かめ（ブロック・IP アドレスの制限・曜日の制限）を通る。通らないときはセッションを作らず、その理由（`blocked`・`locked`・`ip_denied`・`day_denied`）を記録する。確かめは `isUserBlocked()` と `managerLoginRestriction()`（`helpers.php`）で、トークン側の入口は `managerLoginDenialReason()`。
 
