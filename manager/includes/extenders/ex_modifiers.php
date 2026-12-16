@@ -24,7 +24,6 @@ class MODIFIERS
     public $documentObject;
     public $placeholders = [];
     public $vars = [];
-    public $bt;
     public $srcValue;
     public $condition = [];
     // :show・:this・:then・:else が今の条件を使ったあとか。使ったあとに条件の修飾子を足すと、新しい条件として積み直す
@@ -37,6 +36,9 @@ class MODIFIERS
 
     // いま当てている修飾子のタグ（名前:修飾子）。入れ子の分を積み、展開の循環の警告に出す
     private $filterTrail = [];
+
+    // getSnippetFromDB() が読んだ設定値（プロパティ）。修飾子の名前と DB の名前は違うことがある（phx: の有無）
+    private $snippetProperties = [];
     private $closureMemo = null;
 
     // タグの開きと閉じの組。引数の閉じの区切りを探すとき（findClosure()）と、修飾子の列の途中のタグを探すとき（tagLengthAt()）に使う
@@ -574,7 +576,7 @@ class MODIFIERS
         $code = $this->getSnippetFromDB($cmd);
         if ($code) {
             $modx->snippetCache['phx:' . $cmd] = $code;
-            $modx->snippetCache['phx:' . $cmd . 'Props'] = '';
+            $modx->snippetCache['phx:' . $cmd . 'Props'] = $this->snippetProperties[$cmd] ?? '';
             return 1;
         }
 
@@ -606,35 +608,65 @@ class MODIFIERS
     {
         global $modx;
 
-        if (array_get($modx->snippetCache, 'phx:' . $cmd)) {
-            $code = array_get($modx->snippetCache, 'phx:' . $cmd);
-        } elseif (array_get($modx->snippetCache, $cmd)) {
-            $code = array_get($modx->snippetCache, $cmd);
-        }
+        $name = array_get($modx->snippetCache, 'phx:' . $cmd) ? 'phx:' . $cmd : $cmd;
+        $code = array_get($modx->snippetCache, $name);
+        // 普通に呼んだとき（evalSnippet()）と同じく、スニペットの設定値を渡す。ファイルの修飾子と addFilter() で足したものは Props が空
+        $properties = (string) array_get($modx->snippetCache, $name . 'Props');
+        $params = $properties === '' ? [] : $this->castBooleanParams($modx->parseProperties($properties));
 
         ob_start();
-        $this->setupEvalContext($key, $value, $opt);
-        $return = $this->executeEvalCode($code, $cmd, $key, $value, $opt);
+        // スニペットが参照（$this->vars['value']）で値を書き換えたかを見分けるための、元の値
+        $original = $value;
+        $this->setupEvalContext($value, $opt);
+        // DB のスニペットは、普通に呼んだときと同じく、自分の設定値を event()->params で読める。終わったら外側の値に戻す
+        $savedParams = null;
+        if ($properties !== '') {
+            $savedParams = $modx->event->saveParams();
+            $modx->event->params = $params;
+        }
+        try {
+            $return = $this->executeEvalCode($code, $cmd, $key, $value, $opt, $params);
+        } finally {
+            if ($savedParams !== null) {
+                $modx->event->restoreParams($savedParams);
+            }
+        }
         $msg = ob_get_contents();
         ob_end_clean();
 
-        if ($value === $this->bt) {
+        if ($value === $original) {
             $value = $msg . $return;
         }
 
         return $value;
     }
 
-    private function setupEvalContext($key, &$value, &$opt)
+    // evalSnippet() と同じく、文字列の true・false を真偽値にする
+    private function castBooleanParams(array $params)
     {
-        $this->bt = $value;
+        foreach ($params as $k => $v) {
+            if (!is_string($v)) {
+                continue;
+            }
+            $lower = strtolower($v);
+            if ($lower === 'true') {
+                $params[$k] = true;
+            } elseif ($lower === 'false') {
+                $params[$k] = false;
+            }
+        }
+        return $params;
+    }
+
+    private function setupEvalContext(&$value, &$opt)
+    {
         $this->vars['value'] = &$value;
         $this->vars['input'] = &$value;
         $this->vars['option'] = &$opt;
         $this->vars['options'] = &$opt;
     }
 
-    private function executeEvalCode($code, $cmd, $key, $value, $opt)
+    private function executeEvalCode($code, $cmd, $key, $value, $opt, array $params)
     {
         $errorOccurred = false;
 
@@ -651,6 +683,8 @@ class MODIFIERS
                 $options = $opt;
                 $output = $value;
                 $name = $key;
+                // スニペットの設定値。修飾子の変数（$value・$opt など）と同じ名前のものは入れない
+                extract($params, EXTR_SKIP);
                 $return = @eval($code); // @ でPHP標準のエラー出力も抑制
             } else {
                 $return = @call_user_func_array($code, [$value, $opt]);
@@ -728,17 +762,19 @@ class MODIFIERS
     public function getSnippetFromDB($cmd)
     {
         $rs = db()->select(
-            'snippet',
+            'snippet,properties',
             '[+prefix+]site_snippets',
             sprintf('name=\'phx:%1$s\' OR name=\'%1$s\'', db()->escape($cmd)),
             '',
             1
         );
-        if (!db()->count($rs)) {
+        $row = db()->getRow($rs);
+        if (!$row) {
             return false;
         }
 
-        return db()->getValue($rs);
+        $this->snippetProperties[$cmd] = (string) $row['properties'];
+        return $row['snippet'];
     }
 
     public function getSnippetFromFile($cmd)
