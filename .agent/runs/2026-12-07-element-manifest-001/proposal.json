@@ -1,0 +1,30 @@
+{
+    "version": 1,
+    "plan_id": "2026-12-07-element-manifest",
+    "run_id": "2026-12-07-element-manifest-001",
+    "skill": "exec-plan-runner",
+    "generated_at": "2026-12-16T07:46:00+09:00",
+    "status": "applied",
+    "source_files": [
+        "learning.json",
+        "pruning.json"
+    ],
+    "changes": [
+        {
+            "id": "change-077",
+            "action": "add",
+            "target": ".agent/agents/reviewer.md",
+            "summary": "本体が Web から開ける場所（assets/・content/ など）にファイルを書く変更では、書く中身に秘密になりうる値（サイトの設定値・パス・利用者の情報）が入らないか、.htaccess やサーバーの規則に頼っていないかを確かめる（assets/docs/file-storage.md の決まり 5）",
+            "source_ref": "finding-001",
+            "confidence": "medium"
+        },
+        {
+            "id": "change-078",
+            "action": "add",
+            "target": ".agent/agents/tester.md",
+            "summary": "修正前と比べて同じでも、計画（ExecPlan の検証の表・Concrete Steps の期待）や Issue の期待と違う結果は PASS にせず、食い違いとして報告する。修正前との比較は「変わっていないこと」しか示さないため",
+            "source_ref": "finding-002",
+            "confidence": "medium"
+        }
+    ]
+}

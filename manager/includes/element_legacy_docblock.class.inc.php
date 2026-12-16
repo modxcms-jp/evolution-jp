@@ -10,8 +10,8 @@ require_once __DIR__ . '/element_properties.class.inc.php';
  * manifest.json から読んだ要素と同じ扱いで検証・登録できる（外部の雛形をそのまま取り込める）。
  * 仕様は assets/docs/element-manifest.md の「旧 DocBlock の読み取り」。
  *
- * 読み方は install/functions.php の parse_docblock() と同じ（/** の次の @ で始まらない行が名前、
- * その次が説明、@internal @タグ 値 は @タグ 値）。値の無いタグは無いものとして読む。
+ * 読み方: /** の次の @ で始まらない行が名前、
+ * その次が説明、@internal @タグ 値 は @タグ 値。値の無いタグは無いものとして読む。
  */
 final class EvoLegacyDocblock
 {

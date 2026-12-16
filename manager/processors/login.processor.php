@@ -51,7 +51,7 @@ if ($isBlocked && !isPasswordResetLinkRequest()) {
     return;
 }
 
-if (!checkAllowedIp() || !checkAllowedDays()) {
+if (!checkLoginRestrictions()) {
     return;
 }
 

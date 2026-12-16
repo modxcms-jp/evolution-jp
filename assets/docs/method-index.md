@@ -84,6 +84,7 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | 設定値から、定義の既定値と同じものを除く（同じ値は未設定にする） | `EvoElementProperties::withoutDefaultValues($values, $definitions)`。今の列の文字列を新しい定義に合わせるときは `EvoElementProperties::adaptValues($stored, $newDefinitions)`（貼り付けと、既存の manifest.json につなぐ生成が使う） | 各 docblock |
 | 生成した manifest.json に書く定義（既定値を外したもの。空の既定値だけ残る）と、DB の values に残す値を決める | `EvoElementManifestWriter::prepare($definitions, $values)` | 各 docblock |
 | 一覧の説明の前に版を置く | `element_version_html($version)`（`helpers.php`。説明は `element_description_html()`） | 各 docblock |
+| 同梱の要素（manifest.json・旧い雛形）を DB に登録・更新する（インストーラー・CLI・マイグレーションから） | `EvoElementInstaller`（`manager/includes/element_installer.class.inc.php`）の `catalog()` → `plan($catalog, $isUpgrade)` → `install($manifest, $options)`。失敗は `EvoElementInstallException`。インストーラーの選択から入れるかを決めるのは `EvoElementInstaller::isSelected()` | `element-manifest.md` の「インストーラー」 |
 
 ## 下書きを扱う
 
@@ -130,5 +131,6 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | やりたいこと | 使うもの | 違い・注意 |
 | --- | --- | --- |
 | 管理画面へのログインの試みを 1 行記録する | `EvoLoginLog::record($reason, $internalKey, $username)` | 理由は `EvoLoginLog::REASONS` の鍵。表がなくても止まらない。ログインの処理では `recordLoginAttempt()` が記録と古い行の削除をまとめる |
+| 管理画面へのログインの IP・曜日の制限を確かめる | `managerLoginRestriction($allowedIp, $allowedDays, $remoteAddr, $weekday)` | フォームのログインとトークンのログインが共通で使う。ブロックは `isUserBlocked()`。トークン側の入口は `managerLoginDenialReason($userId)` |
 | 画面と CLI の絞り込みの条件を組む | `EvoLoginLog::where($filters)`（`count()`・`rows()` が使う） | 条件を画面と CLI に書き写さない |
 | ユーザーのよく使う場所（IP アドレスごとの初回・最終・回数） | `EvoLoginLog::places($internalKey)` | ログインに成功した行だけから作る |

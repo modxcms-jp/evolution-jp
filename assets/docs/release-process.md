@@ -407,7 +407,7 @@ ls -la .github/workflows/release.yml
 
 #### Q. zip ファイルが想定より大きい
 
-**zip の大きさの基準:** 1.7 MiB（1,782,579 バイト）。小さくまとまっていることを CMS の長所として保つための目安で、超えてもリリースは止めない。上の「リリースパッケージの内容確認」の手順（`build-release-zip.sh` で作って `stat -c %s`）でバイト数を測って比べる。1 MiB は 1,048,576 バイトで、Actions の概要の「MiB」の列と同じ単位。大きく増える変更は、PR を作る前に main との差を測っておく。
+**zip の大きさの基準:** 1.9 MiB（1,992,294 バイト）。小さくまとまっていることを CMS の長所として保つための目安で、超えてもリリースは止めない。上の「リリースパッケージの内容確認」の手順（`build-release-zip.sh` で作って `stat -c %s`）でバイト数を測って比べる。1 MiB は 1,048,576 バイトで、Actions の概要の「MiB」の列と同じ単位。大きく増える変更は、PR を作る前に main との差を測っておく。
 
 **原因:**
 
@@ -443,7 +443,7 @@ GitHub の Releases ページから該当リリースを開き、「Edit release
 - タグと zip の名前は `J` の有無で処理を分けていない（`release.yml`・`build-release-zip.sh` はタグ名をそのまま使う）。保守ブランチの CI も同じスクリプトで動く
 - 本体の版を比べる処理は、`J` の有無のどちらでも読めるようにし、`J` を外す所は 1 か所にまとめる（`EvoVersionRequirement::withoutJ()`（`manager/includes/version_requirement.class.inc.php`）が正で、manifest.json の `requires` の比べもこれを使う。`.github/scripts/element-version-lint.php` の `coreVersionOf()` も、このファイルを読み込んで呼ぶ）
 
-正式版の前の `main` は、`manager/includes/version.inc.php` の版を `1.3.0rc2` のような RC の表記にする。RC は配布しない（タグも GitHub の Release も作らない）。配布するのは正式版だけにする。
+`manager/includes/version.inc.php` の `$modx_version` は、開発中から次に出す版の番号にしておく（`main` は `1.4.0`、`release/1.3.x` は次の修正版の `1.3.3J`）。リリースを出したら、すぐ次の番号に上げる。`$modx_release_date` はリリースのときに更新する。正式版の前の版は配布しない（タグも GitHub の Release も作らない）。
 
 ## リリース前チェックリスト
 
@@ -467,7 +467,7 @@ main は次の版（1.4）の開発に使う。公開した版の修正版は、
 | `release/1.3.x` | 1.3 系の修正版（1.3.1J など） | main で直した安全修正と不具合の修正 | 次の版の公開まで（期限は公開のときに決める） |
 | `release/1.2.x` | 1.2 系の修正版 | 重大な脆弱性の修正だけ | 2027-02-28 まで |
 
-`release/1.3.x` は、2026-11-28 の main の先端（`8f3d47bca`。`release-1.3.0J` のタグとの違いは `README.md`・`SECURITY.md` の文書だけ）から作った。保守ブランチへの変更も PR で行い、直接 push しない（ルールセットの保護は main にだけ掛かっているが、扱いは同じにする）。
+`release/1.3.x` は、2026-11-28 の main の先端（`8f3d47bca`。`release-1.3.0J` のタグとの違いは `README.md`・`SECURITY.md` の文書だけ）から作った。保守ブランチへの変更も PR で行い、直接 push しない（ルールセットで `release/*` の削除・強制 push を止め、PR 経由に限っている。タグ `release-*` も削除と付け替えを止めている。main のマージには Lint を必須のチェックにしている）。
 
 ### 1.3 系へ持っていく範囲
 
@@ -492,9 +492,10 @@ main は次の版（1.4）の開発に使う。公開した版の修正版は、
 - その週に `release/1.3.x` へ入ったものが無ければ出さない
 - 系列のマイルストーン `1.3.x` の期日は、次の月曜にする
 
-1. `release/1.3.x` 宛てに、`manager/includes/version.inc.php` の版を上げる PR（例: `1.3.1J`）を作ってマージする
+1. `release/1.3.x` 宛てに、`manager/includes/version.inc.php` の `$modx_release_date` をリリース日にする PR を作ってマージする（`$modx_version` は前の便を出したときに上げてある）
 2. 上の「基本手順」の 2 以降を、`main` を `release/1.3.x` と読み替えて行う（タグは `release/1.3.x` の先端に `release-1.3.1J` のように打つ。リリースノートの比較の起点は、前の 1.3 系のタグ）
 3. 系列のマイルストーンの期日を次の月曜へ動かす（「リリース後の対応」の 4）
+4. `release/1.3.x` 宛てに、`$modx_version` を次の修正版の番号（例: `1.3.4J`）に上げる PR を作ってマージする
 
 ## マイルストーン
 

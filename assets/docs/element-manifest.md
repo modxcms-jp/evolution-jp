@@ -1,6 +1,6 @@
 # 要素の manifest.json
 
-要素（スニペット・プラグイン・モジュール・チャンク・テンプレート・TV）の名前・説明・版・プロパティの定義を書く JSON のファイル `manifest.json` の決まり。DB にはサイトごとの状態（設定値・有効か無効か・イベントの紐付け）だけを残し、定義は manifest.json から読む。経緯と段階（M1〜M5）は ExecPlan `.agent/plans/2026-12-07-element-manifest.md`（Issue #2075）。
+要素（スニペット・プラグイン・モジュール・チャンク・テンプレート・TV）の名前・説明・版・プロパティの定義を書く JSON のファイル `manifest.json` の決まり。DB にはサイトごとの状態（設定値・有効か無効か・イベントの紐付け）だけを残し、定義は manifest.json から読む。経緯と段階（M1〜M5）は ExecPlan `.agent/plans/archive/2026-12-16-element-manifest.md`（Issue #2075）。
 
 この文書は仕様と、読み込み・検証のクラスの決まり。同梱の要素の登録（インストーラー）と実行時（DocumentParser・キャッシュ・モジュールの実行）は manifest.json を読む。管理画面が manifest.json を読む部分は、段階ごとに移している途中で、そのたびにこの文書へ足す（今は、スニペット・プラグイン・モジュールの編集画面がプロパティの表を出して設定値を保存し、6 種類すべての編集画面が manifest.json を生成できる。プラグインの編集画面は、貼り付けた DocBlock の `@properties` を定義として受ける）。
 
@@ -285,7 +285,7 @@ manifest.json を読めない（`manifest_error`）ことの知らせは、タ�
 
 外から入れる要素の旧い雛形（`*.install_base.tpl` の先頭の DocBlock）は、`EvoLegacyDocblock::parseFile()`・`parseSource()`（`manager/includes/element_legacy_docblock.class.inc.php`）が読む。読むだけで、DB にもファイルにも書かない。manifest.json と同じ形の配列を返し、`EvoElementManifest::fromArray()` に渡せば manifest.json から読んだ要素と同じに扱える。DocBlock が無ければ `null`。第 2 引数に種類（置き場所で決まるとき）を渡すと `@category` より優先する（`@category` の無い雛形でも、その種類のキー（`properties`・`events` など）を読む）。第 3 引数（参照渡し）に、読み替えたものを移行のログ用の `notes` として受け取れる（`fromLegacy()` の `notes` と同じ形）。返した配列を `EvoElementManifest::fromArray($data, '', true)` に渡すと（第 3 引数 `$fromLegacy`）、旧形式から移したプロパティの名前の形（`[A-Za-z_][A-Za-z0-9_.-]*`）を確かめない（`1st`・`my param`・`日本語` のような名前も捨てない）。manifest.json を書くときの名前の決まりは変わらない。
 
-読み方は `install/functions.php` の `parse_docblock()` と同じ（`/**` の次の `@` で始まらない行が名前、その次が説明、`@internal @タグ 値` は `@タグ 値`）。値の無いタグは無いものとして読む。
+読み方: `/**` の次の `@` で始まらない行が名前、その次が説明、`@internal @タグ 値` は `@タグ 値`。値の無いタグは無いものとして読む。
 
 | タグ | 行き先 |
 | --- | --- |
@@ -310,7 +310,7 @@ manifest.json を読めない（`manifest_error`）ことの知らせは、タ�
 
 - 書き方は SemVer（`1.2.3`、`1.0.0-beta.1`、`2.1.4+r2`）
 - 旧い版の文字列は `EvoElementManifest::normalizeVersion()` で直す。`1.2` → `1.2.0`（足りない桁を 0 で埋める）、`2.1.4r2` → `2.1.4+r2`（`r` 以降をビルドの印にする）。直せない文字列（`beta`、`1.2.3.4`）は空文字で、新しい版を作らない（旧 DocBlock の読み取りは `version` を書かず、元の文字列を `notes` の `legacy_version`（`value`。`type` は null）に残す。`notes` の各項目は `name`・`kind`・`type`・`value` のキーを持つ）
-- アップデーターは、DB の `version` の列と、manifest.json の `version`（旧い雛形で直せない版は元の文字列）の文字列が、両方空でなく同じなら同じ要素とみなし、それ以外は入れ直しの候補にする（`install/functions.php` の `compare_check()`。マイグレーションより先に比べるため、`version` の列が空の行は説明文の先頭から読む）。大小では比べない。保守ブランチ（release/1.3.x）と main で版の大小が逆になっても入れ直しが起きるようにするため。保守ブランチで直すときは main と同じ文字列を使わない決まりは変わらない（`migrations.md` の「同梱の要素の manifest.json」）
+- アップデーターは、DB の `version` の列と、manifest.json の `version`（旧い雛形で直せない版は元の文字列）の文字列が、両方空でなく同じなら同じ要素とみなし、それ以外は入れ直しの候補にする（`EvoElementInstaller::plan()`。マイグレーションより先に比べるため、`version` の列が空の行は説明文の先頭から読む）。大小では比べない。保守ブランチ（release/1.3.x）と main で版の大小が逆になっても入れ直しが起きるようにするため。保守ブランチで直すときは main と同じ文字列を使わない決まりは変わらない（`migrations.md` の「同梱の要素の manifest.json」）
 - 要素の版は manifest.json の `version` で、`schemaVersion`（この定義の仕様の版）とは別
 
 ## upgrade
@@ -322,21 +322,53 @@ manifest.json を読めない（`manifest_error`）ことの知らせは、タ�
 | スニペット・プラグイン・モジュール | `true`（版が違えば入れ直す） |
 | チャンク・テンプレート・TV | `false` |
 
-`upgrade: false` の要素は、アップデートでは一覧にも出さない。新規インストールでは入れる。テンプレート・TV は M5 までは、`upgrade: true` でもアップデートで集めず、入れ直さない（`install/setup.info.php`。今と同じ動き）。
+`upgrade: false` の要素は、アップデートでは一覧にも出さない。新規インストールでは入れる。どの種類も同じ決まりで、テンプレート・TV も `upgrade: true` と書けば、版が違うときに入れ直しの候補に出る。
 
 ## インストーラー
 
-アップデーター・新規インストールは、`install/setup.info.php` が `install/functions.php` の `collect_elements($種類)` で要素を集める。
+要素を集めて DB に登録・更新する処理は `EvoElementInstaller`（`manager/includes/element_installer.class.inc.php`）にある。画面に何も出さず、セッションも読まないので、Web のインストーラー・CLI・マイグレーションから同じように呼べる。
 
-- `assets/<種類のディレクトリ>/*/manifest.json` を `EvoElementManifest::fromFile()` で読む。`type` が置き場所の種類と違うもの、読めないものは、その要素だけ一覧から外し、インストールのログ（`temp/logs/install/`）に場所とエラーを残す
-- 外から入れた旧い雛形（`*.install_base.tpl`）は `EvoLegacyDocblock::parseFile($path, $種類)` で読む。種類は置き場所から渡す（TV は `tmplvar`）。同じ種類・同じ `elementName` の manifest.json があるときと、manifest.json のあるディレクトリの雛形は使わない（上書きで上げたサイトには旧い雛形が残る）
-- アップデートでは、テンプレート・TV は集めない（M5 まで。`upgrade: true` でも入れ直さない）。ほかの種類は `upgrade` が偽の要素を一覧に出さない。スニペット・プラグイン・モジュール・`upgrade: true` のチャンクは、`compare_check()` が `same`（`version` の列と manifest.json の版が同じ）なら外す。どちらかの版が無いときは入れ直しの候補にする
-- 本体のある種類（スニペット・プラグイン・モジュール・チャンク・テンプレート）で `file` の無い manifest.json は、空の本体で上書きしないよう、ログに残してその要素だけ外す
-- 旧い雛形の読み替え（`notes`）はインストールのログに残す
-- DB に入れる本体は `EvoElementManifest::body()`（先頭の `<?php` の行を外したもの）。旧い雛形は今までと同じ読み方（`element_body()`）
-- DB に書くのは `manifest_path`（manifest.json から読んだ要素だけ。旧い雛形は NULL）・`version`（manifest.json の `version`、無ければ旧い雛形の元の版）・`properties`（スニペット・プラグイン・モジュール）。説明文には版を付けない。オプション画面の説明にだけ、版を付けて出す
-- `properties` 列は JSON（`EvoElementProperties::encode()`）。DB の今の設定値（`values`）を残し、manifest.json のある要素は `definitions` を書かない。旧い雛形から入れる要素だけが、旧い雛形の定義を `definitions` に持つ（`install/functions.php` の `element_properties_json()`）。残す設定値は `EvoElementProperties::carryOverValues()` が決める: 今の行が旧形式の文字列なら、移行と同じ読み方（`fromLegacy()`）。今の行が `definitions` を持つ JSON（旧い雛形から入れた行）なら、今の実効値（既定値と設定値を合わせたもの）のうち、新しい定義の既定値と違うものだけを残し、実効値が空で新しい既定値が空でないものは空文字で残す。設定値にキーがある名前（明示の空文字を含む）は、新しい定義に `default` があるときだけ比べ、`default` が無い定義ではそのまま残す（空文字を渡す設定が消えない）。旧い雛形から manifest.json に替えて入れ直しても同じ。`definitions` の無い JSON は設定値をそのまま残す
-- プラグインを入れ直すときは、これまでどおり同名の有効な行を無効にして新しい行を入れ、新しい行に設定値・`manifest_path`・`version` を引き継ぐ
+    $installer = new EvoElementInstaller();
+    foreach ($installer->plan($installer->catalog(), $isUpgrade) as $item) {
+        // same（版が同じ）と user_disabled（利用者が無効にしたプラグイン）は入れない
+        if (!in_array($item['status'], ['new', 'update'], true)) {
+            continue;
+        }
+        // 新規インストールでは installSet で絞る（base は必ず、sample は $withSample のときだけ）
+        if (!$isUpgrade && !EvoElementInstaller::isSelected($item['manifest'], [], false, $withSample)) {
+            continue;
+        }
+        $installer->install($item['manifest'], $item['options']);
+    }
+
+`catalog()`（入れられる要素を集める。DB を見ない）:
+
+- `assets/<種類のディレクトリ>/*/manifest.json` を `EvoElementManifest::fromFile()` で読む。`type` が置き場所の種類と違うもの、読めないものは、その要素だけ外す
+- 外から入れた旧い雛形（`*.install_base.tpl`）は `EvoLegacyDocblock::parseFile($path, $種類)` で読む。種類は置き場所から渡す。同じ種類・同じ `elementName` の manifest.json があるときと、manifest.json のあるディレクトリの雛形は使わない（上書きで上げたサイトには旧い雛形が残る）
+- 本体のある種類（スニペット・プラグイン・モジュール・チャンク・テンプレート）で `file` の無い manifest.json は、空の本体で上書きしないよう、その要素だけ外す
+- ほかのプラグインが `legacyNames` に持つ名前のプラグインは外す（後継が止めるはずの旧プラグインを入れ直さない）
+- 外した要素と旧い雛形の読み替え（`notes`）は `notices()` で取り出せる。各項目の `kind` が `EvoElementInstaller::SKIPPED` なら外した要素（入らない）、`NOTE` なら注記（要素は入る）。Web のインストーラーはどちらもインストールのログ（`temp/logs/install/`）に残し、外した要素は結果の画面にも、パスと理由を添えて出す（エラーの数には入れない）
+- 返す並びは登録の順（`EvoElementInstaller::TYPES`: テンプレート → TV → チャンク → モジュール → プラグイン → スニペット）。各項目は `key`（`種類:elementName`）・`manifest`・`options`（旧い雛形だけが持つ、`install()` に渡す値: 雛形のパス・SemVer に直せなかった版・`@disabled`）
+
+`plan($catalog, $isUpgrade)`（要素ごとに `status` を付ける）:
+
+- 新規インストール（`$isUpgrade` が偽）は、DB を見ずにすべて `new`
+- アップデートでは、`upgrade` が偽の要素を返さない。DB に行が無ければ `new`、`version` の列と今の版が同じなら `same`、違う・どちらかの版が無いなら `update`
+- プラグインは有効な行だけを比べる。同名の有効な行が 2 つ以上ある・旧名の有効な行があるときは、版が同じでも `update`。有効な行が無く無効な同名の行だけがあれば `user_disabled`（利用者が無効にしたもの）
+
+`install($manifest, $options)`（1 つを登録・更新する。同名の行があるかは、ここで DB を見て決める）:
+
+- 返すのは `['status' => 'installed' | 'upgraded', 'id' => 行の id]`。失敗は `EvoElementInstallException`。`reason()` が `BODY`（本体のファイルが無い・読めない。DB には何も書いていない）か `DATABASE`（DB の読み書きの失敗）
+- DB に入れる本体は `EvoElementManifest::body()`（先頭の `<?php` の行を外したもの）。旧い雛形は `EvoElementInstaller::legacyBody()`（スニペットは DocBlock ごと、ほかは最初の DocBlock を外す）
+- DB に書くのは `manifest_path`（manifest.json から読んだ要素だけ。旧い雛形は NULL）・`version`（manifest.json の `version`、無ければ旧い雛形の元の版）・`properties`（スニペット・プラグイン・モジュール）。説明文には版を付けない
+- `properties` 列は JSON（`EvoElementProperties::encode()`）。DB の今の設定値（`values`）を残し、manifest.json のある要素は `definitions` を書かない。旧い雛形から入れる要素だけが、旧い雛形の定義を `definitions` に持つ。残す設定値は `EvoElementProperties::carryOverValues()` が決める: 今の行が旧形式の文字列なら、移行と同じ読み方（`fromLegacy()`）。今の行が `definitions` を持つ JSON（旧い雛形から入れた行）なら、今の実効値（既定値と設定値を合わせたもの）のうち、新しい定義の既定値と違うものだけを残し、実効値が空で新しい既定値が空でないものは空文字で残す。設定値にキーがある名前（明示の空文字を含む）は、新しい定義に `default` があるときだけ比べ、`default` が無い定義ではそのまま残す（空文字を渡す設定が消えない）。旧い雛形から manifest.json に替えて入れ直しても同じ。`definitions` の無い JSON は設定値をそのまま残す
+- スニペット・モジュールは、同名の行の本体・説明・版を書き換える。カテゴリーは新しい行のときだけ書く（利用者が移したカテゴリーを戻さない）。モジュールの `guid` も新しい行のときだけ
+- プラグインは、`legacyNames` の名前のプラグインを無効にし、同名の有効な行をすべて無効にして控えとして残してから、新しい行を入れる。新しい行に設定値・カテゴリー・イベントの実行順（`site_plugin_events.priority`）を引き継ぐ
+- テンプレートは同名の行の本体・説明・カテゴリーを書き換える。TV は同名の行を書き換え、テンプレートの紐付けを `templateAssignments` で作り直す
+- チャンクは、同名の行があるとき、`upgrade` が真なら書き換え、偽なら元の行に触れずに「名前-本体の版」の名前の別の行を入れる（アップデーターは `upgrade` が偽の要素を `plan()` で外すので、ここには来ない）
+- カテゴリーは、名前の行が無ければ作る
+
+Web のインストーラー（`install/`）は、`install/setup.info.php` で `catalog()` と `plan()` を呼び、`same` を除いたものをオプション画面（`install/actions/options.php`）に並べる。オプション画面には、名前・版・説明を出す。チェックボックスの値は要素の名前で、種類ごとの欄（`template[]`・`tmplvar[]`・`chunk[]`・`module[]`・`plugin[]`・`snippet[]`）で送る。`user_disabled` のプラグインは、チェックを外した状態で「このサイトでは無効にしてあります」を添えて出す。実行の段（`install/instprocessor.php`）は、`EvoElementInstaller::isSelected()` で選ばれた要素（名前で選んだもの、サンプルを入れるときの `sample` の要素、新規インストールの `base` の要素。アップデートでは選んだものだけ）を、種類の順に `install()` へ渡す。本体のファイルが無い要素はその要素だけ飛ばして結果に理由を出し（エラーの数には入れない）、DB の書き込みに失敗したらエラーとして数えて、その種類の残りを入れない。
 
 ## 検証とクラス
 
@@ -347,6 +379,7 @@ manifest.json を読めない（`manifest_error`）ことの知らせは、タ�
 | `EvoElementProperties` | `manager/includes/element_properties.class.inc.php` | プロパティの設定値のモデル |
 | `EvoLegacyDocblock` | `manager/includes/element_legacy_docblock.class.inc.php` | 旧 DocBlock の読み取り |
 | `EvoElementPropertiesForm` | `manager/includes/element_properties_form.class.inc.php` | 編集画面の「プロパティ」タブ（`tab()`）・チャンクなどの識別子とバージョンの行（`render()`）・保存のフォームの読み取り（`fromPost()`）。「管理画面」の節 |
+| `EvoElementInstaller` | `manager/includes/element_installer.class.inc.php` | 要素を集めて（`catalog()`）、入れるかどうかの見立てを付け（`plan()`）、DB に登録・更新する（`install()`）。失敗は `EvoElementInstallException`。「インストーラー」の節 |
 | `EvoElementManifestWriter` | `manager/includes/element_manifest_writer.class.inc.php` | manifest.json の生成（`generate($type, $id)`）。中身の組み立て（`compose()`）は DB に触れない。失敗は `EvoElementManifestWriteException`。「管理画面からの生成」の節 |
 
 `EvoJsonSchemaLite` が読むキーワードは `type`・`required`・`properties`・`additionalProperties`・`propertyNames`・`enum`・`pattern`・`minLength`・`maxLength`・`items`・`minItems`・`uniqueItems`・`$ref`（同じファイルの `#/$defs/名前` だけ）・`$defs`・`description`・`title`（`$schema`・`$comment` はメモとして許す）。スキーマに知らないキーワードがあれば、黙って飛ばさず `InvalidArgumentException` にする。スキーマにキーワードを足すときは、先にここへ足す。

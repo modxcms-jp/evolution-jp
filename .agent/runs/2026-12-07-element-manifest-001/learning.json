@@ -1,0 +1,44 @@
+{
+    "version": 1,
+    "plan_id": "2026-12-07-element-manifest",
+    "run_id": "2026-12-07-element-manifest-001",
+    "skill": "exec-plan-runner",
+    "generated_at": "2026-12-16T07:46:00+09:00",
+    "request_ref": "learning-request.json",
+    "outcome": "success_with_rework",
+    "findings": [
+        {
+            "id": "finding-001",
+            "kind": "missing_instruction",
+            "summary": "本体が Web から開ける場所（assets/・content/）にファイルを書く変更で、中身に秘密になりうる値（サイトの設定値など）が入る設計を、計画・実装・検証が通し、自己レビューで初めて見つかった。決まり 5（assets/docs/file-storage.md）はこの件で文書にしたが、reviewer の観点には入っていない。Web から開ける場所に本体がファイルを書く変更では、書く中身に秘密になりうる値が入らないか、.htaccess に頼っていないかを確かめる観点を reviewer に足す",
+            "evidence": [
+                "trace.jsonl"
+            ],
+            "suggested_action": "update_skill",
+            "target": ".agent/agents/reviewer.md",
+            "confidence": "medium"
+        },
+        {
+            "id": "finding-002",
+            "kind": "validation_gap",
+            "summary": "tester は修正前と同じ結果を PASS にしたが、計画の検証の表の期待（壊れた manifest.json の要素は ng）とは違っていた。修正前との比較は「変わっていないこと」しか示さないので、計画の期待と違う結果は、修正前と同じでも食い違いとして報告する",
+            "evidence": [
+                "trace.jsonl"
+            ],
+            "suggested_action": "update_skill",
+            "target": ".agent/agents/tester.md",
+            "confidence": "medium"
+        },
+        {
+            "id": "finding-003",
+            "kind": "good_practice",
+            "summary": "処理の写し替えで、修正前と修正後を別の検証環境に並べ、表の中身・公開側の HTML・ログを diff で比べる確かめ方が、取りこぼしの無いことの裏付けになった。exec-plan-runner の手順 5 の「入力を渡すそれぞれの入口の実際の出力で修正前後を比べる」で足りるので、スキルは変えない",
+            "evidence": [
+                "trace.jsonl"
+            ],
+            "suggested_action": "none",
+            "target": ".claude/skills/exec-plan-runner/SKILL.md",
+            "confidence": "high"
+        }
+    ]
+}
