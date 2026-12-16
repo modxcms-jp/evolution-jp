@@ -612,7 +612,7 @@ class MODIFIERS
         $code = array_get($modx->snippetCache, $name);
         // 普通に呼んだとき（evalSnippet()）と同じく、スニペットの設定値を渡す。ファイルの修飾子と addFilter() で足したものは Props が空
         $properties = (string) array_get($modx->snippetCache, $name . 'Props');
-        $params = $properties === '' ? [] : $this->castBooleanParams($modx->parseProperties($properties));
+        $params = $properties === '' ? [] : $modx->castBooleanParams($modx->parseProperties($properties));
 
         ob_start();
         // スニペットが参照（$this->vars['value']）で値を書き換えたかを見分けるための、元の値
@@ -639,23 +639,6 @@ class MODIFIERS
         }
 
         return $value;
-    }
-
-    // evalSnippet() と同じく、文字列の true・false を真偽値にする
-    private function castBooleanParams(array $params)
-    {
-        foreach ($params as $k => $v) {
-            if (!is_string($v)) {
-                continue;
-            }
-            $lower = strtolower($v);
-            if ($lower === 'true') {
-                $params[$k] = true;
-            } elseif ($lower === 'false') {
-                $params[$k] = false;
-            }
-        }
-        return $params;
     }
 
     private function setupEvalContext(&$value, &$opt)
