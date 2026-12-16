@@ -3,7 +3,7 @@
 require_once __DIR__ . '/guarded_file.class.inc.php';
 
 /**
- * ログ（temp/logs/<種類>/YYYY/MM/）のファイルの名前と、書く先のファイルの用意を受け持つ。
+ * ログ（temp/logs/<種類>/YYYY/MM/）のファイルの名前と、書く先のファイルの用意と追記を受け持つ。
  * システムログ（EvoLogger・SystemLogViewer）とインストールのログ（install/functions.php）が使う。
  *
  * ファイルは「<種類>-YYYY-MM-DD.<乱数>.php」で、先頭に EvoGuardedFile::GUARD の行を置く

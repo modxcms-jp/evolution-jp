@@ -148,7 +148,7 @@ final class LogFileTest extends TestCase
         $this->assertCount(3, $this->names());
     }
 
-    public function testAppendRotatesAndWritesUnderOneLockSoThereIsOneCurrentFile(): void
+    public function testAppendAfterRotationKeepsOneCurrentFile(): void
     {
         $lock = $this->root . '.lock';
         $write = function (string $message, int $max) use ($lock) {
