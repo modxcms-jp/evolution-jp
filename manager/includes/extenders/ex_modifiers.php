@@ -612,7 +612,7 @@ class MODIFIERS
         $code = array_get($modx->snippetCache, $name);
         // 普通に呼んだとき（evalSnippet()）と同じく、スニペットの設定値を渡す。ファイルの修飾子と addFilter() で足したものは Props が空
         $properties = (string) array_get($modx->snippetCache, $name . 'Props');
-        $params = $properties === '' ? [] : $modx->castBooleanParams($modx->parseProperties($properties));
+        $params = $properties === '' ? [] : evo()->castBooleanParams(evo()->parseProperties($properties));
 
         ob_start();
         // スニペットが参照（$this->vars['value']）で値を書き換えたかを見分けるための、元の値
@@ -621,14 +621,14 @@ class MODIFIERS
         // DB のスニペットは、普通に呼んだときと同じく、自分の設定値を event()->params で読める。終わったら外側の値に戻す
         $savedParams = null;
         if ($properties !== '') {
-            $savedParams = $modx->event->saveParams();
-            $modx->event->params = $params;
+            $savedParams = evo()->event->saveParams();
+            evo()->event->params = $params;
         }
         try {
             $return = $this->executeEvalCode($code, $cmd, $key, $value, $opt, $params);
         } finally {
             if ($savedParams !== null) {
-                $modx->event->restoreParams($savedParams);
+                evo()->event->restoreParams($savedParams);
             }
         }
         $msg = ob_get_contents();
