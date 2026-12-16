@@ -9,10 +9,11 @@
 ## Progress
 
 - [x] (2026-12-17) 調査と計画（アップデーターの手順と Web への依存の棚卸し、CLI の `migrate` の止める条件、#485・#668・#586 との重なり）
-- [ ] 本人に確かめる（下の「本人に確かめる」の 1〜3。M1 は答えを待たずに進めてよい）
+- [x] (2026-12-17) 本人の決定を反映（`migrate` を広げる、utf8mb4 は対象があれば選ばせる、1.3.x には入れない、暫定の M0 を保険として用意）
 - [ ] M1: アップデーターの手順を `EvoSetup` に移す（Web の動きは変えない）。main と同じ結果になることを、新規インストールと 1.3.0J からのアップデートで確かめる
-- [ ] M2: CLI の `migrate` が `EvoSetup` でアップデーターと同じ手順を行う。1.3.0J から CLI で上げた結果を、Web で上げた結果と突き合わせる
-- [ ] M3: ドキュメントと仕上げ（CLI の README・`migrations.md`・`login-history.md`・検証の手引き）、PR
+- [ ] M2: アップデート待ちの判定にバージョンの違いを足し、CLI の `migrate` が `EvoSetup` でアップデーターと同じ手順を行う。1.3.0J から CLI で上げた結果を、Web で上げた結果と突き合わせる
+- [ ] M3: ドキュメントと仕上げ（CLI の README・`migrations.md`・`login-history.md`・検証の手引き）、PR（M1〜M3 を 1 本）
+- [ ] M0（保険。M1〜M3 の PR が今日中に入らないと分かったときだけ）: main から別の小さい PR で、CLI の `migrate` をバージョンの違いで止め、判定にバージョンの違いを足す
 
 ## Surprises & Discoveries
 
@@ -30,8 +31,14 @@
 ## Decision Log
 
 - 2026-12-17 / 本人: 案 B（CLI でもアップデーターの残りの手順を行う）で直す。`create_tables.sql`・イベント名の同期・同梱の要素の入れ直し・`settings_version` の更新を、Web のアップデーターと CLI で同じ処理として呼べるようにする。#485・#668 の共通化と重なる部分は、この Issue で先に作る（Issue のコメント）。
-- 2026-12-17 / planner（Claude、内部の判断。本人に確かめる 1 で変わりうる）: 新しいコマンドは足さず、`php evo.php migrate` が、未適用のマイグレーションがあるときにアップデーターと同じ手順をすべて行う。理由: 「アップデートが済んでいないか」の判定は未適用のマイグレーションがあるかの 1 つだけで（`update_guard.php`）、`migrate` がマイグレーションだけを流すと、どんな場合でも残りの手順を飛ばしたまま判定が解ける。マイグレーションだけを流す `migrate` を残すと、止める条件（版の違いなど）が要るが、`settings_version` はシステム設定の保存でも上がるので確かな印にならない。決まりの「版の条件を書かない」（`migrations.md`）にも合う。時差のマイグレーションの文（`failureMessage()`）や検証の手引きが `migrate` の名前で案内している点も、名前を変えない理由になる。代替案の「`upgrade` を足し、`migrate` は案内して止める」は、名前が増えるだけで処理は同じになる。
-- 2026-12-17 / planner（内部の判断）: 未適用のマイグレーションが無ければ、今までどおり `Nothing to migrate.` だけを出し、残りの手順も行わない。Web でも、未適用が無いサイトはアップデーターへ送られないので、同じ条件になる。この Issue の前に CLI で上げてしまったサイト（modx.jp の staging など）は、Web のアップデーター（`install/`）を 1 回通して直す（アップデーターは未適用が無くても全部の手順を行う）。直すための専用の選択肢は足さない。
+- 2026-12-17 / 本人（Issue の 2 つ目のコメント、コーディネーター経由の意向）: (1) 共通化の前の暫定の対応として、CLI の `migrate` は DB の `settings_version` が本体のバージョンと違えば、アップデーターで上げるよう案内して何も流さずに止める。アップデート待ちの判定にもバージョンの違いを足し、すでに CLI で上げたサイトもアップデーターへ送る。共通化が入ったら CLI で止める部分は外す。(2) CLI のコマンドは `migrate` を広げる（別のコマンドは足さない）。(3) utf8mb4 への変換は、対象の表があるサイトでは `--convert-utf8mb4` か `--skip-utf8mb4` を付けないと止める。対象が無ければ何も付けずに進む。(4) release/1.3.x には入れない（main だけ）。(5) なるべく早く、できれば今日中に、CLI でもブラウザのアップデートと同じ結果にしたい。暫定の対応は、M1・M2 が今日中に入るなら無駄になるので、遅れるときだけ出す保険にし、先に M1 → M2 を進める。
+- 2026-12-17 / planner（内部の判断）: 暫定の対応は M0 として計画に残すが、着手は M1〜M3 の PR が今日中にマージできないと分かったときだけにする。M0 と M2 は同じ `migrate.php` を書き換え、M2 は M0 の「止める」部分を外すことになるため。
+- 2026-12-17 / planner（内部の判断）: アップデート待ちの判定へのバージョンの違いの追加は、M0 を出すかどうかによらず M2 で入れ、そのあとも残す。理由: すでに CLI で上げたサイト（modx.jp の staging など）を、管理画面からアップデーターへ送れる（本人の (1) の目的）。M2 の `migrate` は「アップデート待ち」のとき（未適用がある、またはバージョンが違う）に `EvoSetup::upgrade()` を行うので、こうしたサイトは CLI でも直せる。バージョンの違いは「このコードのバージョンでアップデーターの手順が済んでいない」印になる（`settings_version` を上げるのはアップデーターと設定の保存だけで、設定の保存はアップデート待ちのあいだ管理画面がアップデーターへ送るので届かない）。この結果、マイグレーションが無いリリースでも、バージョンが上がればアップデーターを通すまで公開側は 503 になる（今はマイグレーションのあるリリースだけ）。本人の (1) が求めた動きなので、そのまま受け入れ、`migrations.md` の「アップデート待ちの判定」に書く。
+- 2026-12-17 / planner（内部の判断）: バージョンの違いの比べ方。DB の `settings_version` と本体の `getVersionData('version')` を、どちらも `EvoVersionRequirement::withoutJ()` を通した文字列で比べ、違えば待ちありにする（大小は比べない。保守ブランチとの行き来でも、違えばアップデーターを通す）。`settings_version` が `'0'` か空（新規インストールのあと設定を保存していない、または行が無い）は、違いとして扱わない（新規インストールのサイトを閉じ込めない。行の無い古いサイトは、未適用のマイグレーションで送られる）。比べる処理は DB を見ない静的メソッド（例: `EvoMigrator::settingsVersionDiffers(string $settingsVersion, string $codeVersion): bool`）にして単体テストを書く。開発中の main は本体が `1.4.0` で、アップデーターのあとの DB も `1.4.0` なので止まらない。1.3 系の DB は `1.3.0J` などなので待ちありになる。
+- 2026-12-17 / planner（内部の判断）: 判定の正本は `EvoMigrator` の 1 か所に置く。新しいメソッド（例: `updatePending(): bool` = 未適用がある、またはバージョンが違う。例外を投げず、読めなければ待ちあり）を足し、`update_guard.php` の `evo_has_pending_migrations()`、`ManagerAPI::isUpdatePending()`、`health:check` の表示、CLI の `migrate` がこれを使う。`hasPending()` は未適用のマイグレーションだけの判定として残す。公開側のリクエストごとの負担は、未適用が無いときだけ `system_settings` の 1 行を主キーで読む SELECT が 1 回増える（未適用があればそこで決まるので読まない）。設定はこの時点でまだ読まれていない（`index.php` の 168〜171 行目。`getSettings()` は `executeParser()` の中）ので、`evo()->config()` は使えない。読むファイルは、本体のバージョン（`manager/includes/version.inc.php`）と `EvoVersionRequirement`（`manager/includes/version_requirement.class.inc.php`）の 2 つが増えうる。公開側でこの時点までに読まれているかを `get_included_files()` で確かめ、増えるなら「判定の正しさに要る小さなファイル」と PR に書く（J を外す所を 1 か所に保つため、ガードの中で正規表現を書き写さない）。
+- 2026-12-17 / planner（内部の判断）: M1〜M3 は 1 本の PR にまとめ、コミットを段ごとに分ける（`Closes #2277`）。理由: 今日中に入れたい意向に対し、2 本に積むとレビュー待ちが 2 回になり、base の付け替えも要る。M1 だけでは利用者に見える価値が無い。安全さは、M1 のコミットの時点で main との比べ（M1 の 7）を通してから M2 に進むことで保つ（PR の本文に、M1 のコミットは動きを変えないことと、その確かめの結果を書く）。
+- 2026-12-17 / 本人の決定 (2)（元は planner の案）: 新しいコマンドは足さず、`php evo.php migrate` が、未適用のマイグレーションがあるときにアップデーターと同じ手順をすべて行う。理由: 「アップデートが済んでいないか」の判定は未適用のマイグレーションがあるかの 1 つだけで（`update_guard.php`）、`migrate` がマイグレーションだけを流すと、どんな場合でも残りの手順を飛ばしたまま判定が解ける。マイグレーションだけを流す `migrate` を残すと、止める条件（版の違いなど）が要るが、`settings_version` はシステム設定の保存でも上がるので確かな印にならない。決まりの「版の条件を書かない」（`migrations.md`）にも合う。時差のマイグレーションの文（`failureMessage()`）や検証の手引きが `migrate` の名前で案内している点も、名前を変えない理由になる。代替案の「`upgrade` を足し、`migrate` は案内して止める」は、名前が増えるだけで処理は同じになる。
+- 2026-12-17 / planner（内部の判断）: アップデート待ちでなければ（未適用が無く、バージョンも同じ）、今までどおり `Nothing to migrate.` だけを出し、残りの手順も行わない。Web でも、待ちでないサイトはアップデーターへ送られないので、同じ条件になる。この Issue の前に CLI で上げてしまったサイト（modx.jp の staging など）は、バージョンが違うので待ちありになり、Web のアップデーターでも `migrate` でも直せる。直すための専用の選択肢は足さない。
 - 2026-12-17 / planner（内部の判断）: 共通の処理は、新しいクラス `EvoSetup`（`manager/includes/setup.class.inc.php`）に置く。名前は、新規インストールとアップグレードの両方の手順を持つため「setup」にする（#485 が新規インストールの並べ方 `install()` を足す先）。`EvoSetup` は、手順ごとのメソッド（新規インストールと共有）と、アップグレードの並べ方 `upgrade()` を持つ。Web のアップグレードは `upgrade()` を呼び、CLI も同じ `upgrade()` を呼ぶ。手順の順序を書くのは `upgrade()` の 1 か所だけにする。
 - 2026-12-17 / planner（内部の判断）: Web の新規インストールの経路も、共有する手順（`create_tables.sql`・イベント名・`config.inc.php`・要素・非公開の印・メールの文面・`.htaccess`・後片付け）は `EvoSetup` のメソッドを呼ぶ形にする。同じ手順を 2 か所に書かないため。新規インストールだけの処理（DB の既定の文字セット・`default_settings*.sql`・`site_id`・`fixed_site_url`・サンプル・失敗したときの表の片付け・`markAllApplied()`）と、その並べ方は `instprocessor.php` に残す。`install()` の並べ方を `EvoSetup` へ移すのは #485 の範囲にする（この Issue の目的に要らず、差分を大きくするため）。
 - 2026-12-17 / planner（内部の判断）: 手順のメソッドは画面に何も出さず、出来事の配列（`['step' => 手順の名前, 'status' => 'ok'|'failed'|'skipped'|'warning', 'data' => [...]]`）を返す。`upgrade()` は出来事を順に集めて `['aborted' => bool, 'errors' => int, 'events' => [...]]` を返す。文言は呼ぶ側が決める。Web は今の言語キーと HTML で出し、CLI は英語の 1 行で出す（既存のコマンドは表示が英語）。代替案の「出す係のオブジェクトを渡す」は、受け口の型が 1 つ増えるだけで、配列で足りる。
@@ -45,22 +52,10 @@
 - 2026-12-17 / planner（内部の判断）: CLI は、マイグレーションを流して記録しない（`run(false)`）。あとの手順がすべて済んでから `recordApplied()` でまとめて記録する（Web と同じ）。途中で失敗したら何も記録されず、公開側は止まったままで、もう一度 `migrate` を流すと最初からやり直す（マイグレーションは冪等に書く決まり）。今の CLI の「1 本ずつ記録し、続きから流す」動きは変わる。
 - 2026-12-17 / planner（内部の判断）: 入れ直す要素は、Web のオプション画面の既定と同じにする（見立てが `new`・`update` のもの。利用者が無効にしたプラグイン `user_disabled` は入れない）。既定の判定を `EvoSetup::selectedByDefault()` に置き、オプション画面のチェックの既定もこれを使う。CLI に要素を選ぶ選択肢は足さない（必要になったら足す）。
 - 2026-12-17 / planner（内部の判断）: 時差の直し方を選ぶ選択肢は CLI に足さない。決められないサイトでは、マイグレーションが直し方の SQL を含む文で止まり、それに従ってから `migrate` を流し直せる（Surprises）。
-- 2026-12-17 / planner（内部の判断。本人に確かめる 2 で変わりうる）: utf8mb4 への変換は、変換の対象の表があるときは選択肢（`--convert-utf8mb4` か `--skip-utf8mb4`）が無ければ、何も変えずに止まる（対象の表の一覧と選択肢を出す）。対象の表が無いときは、Web の既定（変換する）と同じに行う（DB の既定の文字セットをそろえる処理を含む）。Web は画面で選ばせている（既定は「変換する」）。変換は時間がかかり、text 系の列の型が広がって戻せない（`migrations.md` の「既知の差」）ので、CLI で黙って行わない。
+- 2026-12-17 / 本人の決定 (3)（元は planner の案）: utf8mb4 への変換は、変換の対象の表があるときは選択肢（`--convert-utf8mb4` か `--skip-utf8mb4`）が無ければ、何も変えずに止まる（対象の表の一覧と選択肢を出す）。対象の表が無いときは、Web の既定（変換する）と同じに行う（DB の既定の文字セットをそろえる処理を含む）。Web は画面で選ばせている（既定は「変換する」）。変換は時間がかかり、text 系の列の型が広がって戻せない（`migrations.md` の「既知の差」）ので、CLI で黙って行わない。
 - 2026-12-17 / planner（内部の判断）: CLI を Web サーバーと別のユーザーで動かしたときの持ち主のずれは、確かめて止める仕組みを足さず、CLI の README の既存の書き方（「ウェブサーバーと同じユーザーで実行してください」）を `migrate` にも書く。#668 の計画にある持ち主の確かめ（`posix_geteuid()`）は、ファイルを差し替える `system:upgrade` の範囲に残す。
-- 2026-12-17 / planner（内部の判断）: PR は 2 本に分ける。1 本目は M1（`EvoSetup` へ移す。動きは変えない。`Refs #2277`）、2 本目は M2・M3（CLI と docs。`Closes #2277`。1 本目のブランチを base にして積む）。1 本目だけでも、#485・#668 が使える共通の処理になる。
-- 2026-12-17 / planner（内部の判断）: DocumentParser の `executeParser()`・`prepareResponse()`・`parseDocumentSource()`・`postProcess()` には影響しない。公開側の入口で変わるのは無く、アップデート待ちの判定（`update_guard.php`。`executeParser()` より前）も変えない。キャッシュは、Web と同じ後片付け（`clearCache(['reflectDueSchedules' => true])` ほか）を CLI でも行う。
-
-### 本人に確かめる
-
-1. **`php evo.php migrate` を、アップデーターと同じ処理に広げてよいか**（M2 の前に決める）
-   - 推奨: 広げる（新しいコマンドは足さない）。未適用のマイグレーションがあるとき、`migrate` は表の作成・イベント名の同期・`config.inc.php` の書き直し・同梱の要素の入れ直し・`settings_version` の更新・キャッシュの消去までを行う。
-   - 変わること: デプロイのスクリプトなどで `migrate` を流しているサイトでは、未適用があるたびに、`config.inc.php` が書き直され（`$lastInstallTime` が変わるので、管理画面にログイン中の人はログインし直しになる）、版の違う同梱の要素が入れ直される（消した同梱の要素も入る。Web のアップデーターの既定と同じ）。`install/` を置かずに `manager/` だけを差し替えて `migrate` を流す運用は、止まるようになる（「`install/` を置いてからやり直す」と出る）。
-   - 代わりの案: `php evo.php upgrade` を足して同じ処理を行い、`migrate` は未適用があるときに `upgrade` を案内して止まる（名前が 2 つになるだけで、処理は同じ）。
-2. **CLI の utf8mb4 への変換をどう決めるか**（M2 の前に決める）
-   - 推奨: 変換の対象の表があるサイトでは、`--convert-utf8mb4`（変換する）か `--skip-utf8mb4`（変換しない）を付けないと、何も変えずに止まる。Web の画面で選ばせているのと同じく、利用者に選ばせる。対象の表が無いサイト（1.3 系の新規インストールの多く）では、付けなくてよい。
-   - 代わりの案: Web の既定と同じく、何も付けなければ変換する（`--skip-utf8mb4` で変換しない）。または CLI では変換しない（変換はアップデーターだけ）。
-3. **1.3.x（`release/1.3.x`）にも入れるか**
-   - 推奨: 入れない（main だけ）。インストーラーの処理を組み替える変更で、1.3.x で抜けるのは任意の要素の入れ直しと `settings_version` だけ（表は足りている。Surprises）。1.3.x のサイトで CLI を使う人には、`migrations.md` の案内（古い版はアップデーターで）を続ける。
+- 2026-12-17 / planner（取り消し）: 「PR を 2 本に分ける」案は、上の「M1〜M3 は 1 本の PR」の判断に置き換えた。
+- 2026-12-17 / planner（内部の判断）: DocumentParser の `executeParser()`・`prepareResponse()`・`parseDocumentSource()`・`postProcess()` には影響しない。公開側で変わるのは、`executeParser()` より前のアップデート待ちの判定（`update_guard.php`）にバージョンの違いが加わることだけ。キャッシュは、Web と同じ後片付け（`clearCache(['reflectDueSchedules' => true])` ほか）を CLI でも行う。
 
 ## Outcomes & Retrospective
 
@@ -100,13 +95,15 @@
 
 ## Plan of Work
 
-M1 では、`instprocessor.php` の手順を `EvoSetup` へ移す。手順のメソッドは、今の処理を画面とセッションから切り離して写す（中身は変えない）。`upgrade()` は、Surprises の 1 つ目の順序をそのまま並べる。Web のアップグレードは、セッションの選択から `upgrade()` の引数を作って呼び、返った出来事を今の言語キーと HTML で出す。新規インストールは、今の並べ方のまま、共有する手順のところで `EvoSetup` のメソッドを呼ぶ。動きは変えないので、main と比べて同じ結果になることを確かめてから PR にする。
+M1 では、`instprocessor.php` の手順を `EvoSetup` へ移す。手順のメソッドは、今の処理を画面とセッションから切り離して写す（中身は変えない）。`upgrade()` は、Surprises の 1 つ目の順序をそのまま並べる。Web のアップグレードは、セッションの選択から `upgrade()` の引数を作って呼び、返った出来事を今の言語キーと HTML で出す。新規インストールは、今の並べ方のまま、共有する手順のところで `EvoSetup` のメソッドを呼ぶ。動きは変えないので、main と比べて同じ結果になることを確かめてから M2 に進む。
 
-M2 では、CLI の `migrate` を `EvoSetup::upgrade()` を呼ぶ形に書き換える。未適用が無ければ今までどおり終える。流す前に、何も変えずに止める条件（baseline・`install/` のファイル・utf8mb4 の選択・設定ファイルを書けるか）を確かめる。出来事を英語の 1 行ずつで出し、中断かエラーがあれば終了コード 1 にする。1.3.0J のサイトを Web と CLI で上げ、結果を突き合わせる。
+M2 では、まずアップデート待ちの判定にバージョンの違いを足す（`EvoMigrator` に判定の正本を置き、公開側・管理画面・`health:check` がそれを使う）。続けて、CLI の `migrate` を `EvoSetup::upgrade()` を呼ぶ形に書き換える。アップデート待ちでなければ今までどおり終える。流す前に、何も変えずに止める条件（baseline・`install/` のファイル・utf8mb4 の選択・設定ファイルを書けるか）を確かめる。出来事を英語の 1 行ずつで出し、中断かエラーがあれば終了コード 1 にする。1.3.0J のサイトを Web と CLI で上げ、結果を突き合わせる。
 
-M3 では、ドキュメントの「CLI はアップデーターの残りの手順を行わない」という記述をすべて改め、検証の手引きを直す。
+M3 では、ドキュメントの「CLI はアップデーターの残りの手順を行わない」という記述をすべて改め、検証の手引きを直し、M1〜M3 を 1 本の PR にする。
 
-2 本の PR がマージされ #2277 が閉じたら、「ExecPlan の実装と検証が完了した」ことを告げ、ユーザーの確認を取ってから `.agent/PLANS.md` の「完了処理プロトコル」に従って片付ける。
+M0 は保険で、M1〜M3 の PR が今日中にマージできないと分かったときだけ、main から別のブランチで作る。CLI の `migrate` をバージョンの違いで止め、判定にバージョンの違いを足す（M2 の判定の部分と同じ変更）。M0 を出したあとに M2 を入れるときは、M2 で `migrate.php` の止める部分を外し、判定の部分は M0 のものをそのまま使う。
+
+PR がマージされ #2277 が閉じたら、「ExecPlan の実装と検証が完了した」ことを告げ、ユーザーの確認を取ってから `.agent/PLANS.md` の「完了処理プロトコル」に従って片付ける。
 
 ## Concrete Steps
 
@@ -173,14 +170,21 @@ M3 では、ドキュメントの「CLI はアップデーターの残りの手�
 
    どちらでも、Q の `settings_version` は新規インストールで `0`、アップデートでコードの版、イベント名の件数は手順 1 で消した行が戻った数になっている。
 
-8. コミットして PR（1 本目）を作る。コミットの案は「Artifacts and Notes」。
+8. コミットする（PR は M3 でまとめて作る）。コミットの案は「Artifacts and Notes」。
 
-### M2: CLI の migrate がアップデーターと同じ手順を行う
+### M2: 判定にバージョンの違いを足し、CLI の migrate がアップデーターと同じ手順を行う
+
+0. アップデート待ちの判定にバージョンの違いを足す（M0 を出していれば、この手順は済んでいるので飛ばす）。
+   - `manager/includes/migrator.class.inc.php`: DB を見ない静的メソッド `settingsVersionDiffers(string $settingsVersion, string $codeVersion): bool`（`'0'`・空は false、ほかは `EvoVersionRequirement::withoutJ()` どうしが違えば true）と、`updatePending(): bool`（`hasPending()` が true ならそこで true。そうでなければ `system_settings` の `settings_version` を 1 行読んで比べる。例外は外に出さず、読めなければ true）を足す。クラスの先頭の説明の「アップデート待ちの判定の正本（hasPending）」を `updatePending()` に改める。
+   - `manager/includes/update_guard.php`（`evo_has_pending_migrations()` が `updatePending()` を呼ぶ。関数の名前は変えない。説明を改める）、`manager/includes/extenders/ex_managerapi.php`（`isUpdatePending()`）、`manager/includes/cli/commands/health-check.php`（待ちの表示。未適用の件数に加えて、バージョンが違えば `settings_version` と本体のバージョンを出す）。
+   - `tests/Unit/` に `settingsVersionDiffers()` のテストを足す（`'1.3.0J'` と `'1.4.0'` → true、`'1.4.0'` と `'1.4.0'` → false、`'1.4.0J'` と `'1.4.0'` → false、`'release-1.4.0'` と `'1.4.0'` → false、`'0'`・`''` と `'1.4.0'` → false、`'1.4.1'` と `'1.4.0'` → true）。テストの bootstrap が `migrator.class.inc.php` を読めない（DB の部品に依存する）ときは、このメソッドを `EvoVersionRequirement` に置く。
+   - 読むファイルが増えるかを確かめる。公開側の `index.php` で `evo_guard_update_pending()` を呼ぶ直前に、一時的に `get_included_files()` を出して、`version.inc.php`・`version_requirement.class.inc.php` が入っているかを見る（確かめたら消す）。増えるなら、その理由（判定の正しさに要る、J を外す所を 1 か所に保つ）を PR の本文に書く。
+   - 確かめ: 1.3.0J から CLI で上げてしまった状態（M2 の 4 の手前で、今の main の `migrate.php` で流した DB。または `before-1.3.0J.sql` を入れて Web のアップデーターを通したあと `UPDATE modx_system_settings SET setting_value='1.3.0J' WHERE setting_name='settings_version'`）で、公開側が 503、管理画面へのログインでアップデーターへ送られる。アップデーターを通すと `settings_version` が `1.4.0` になり、公開側が 200 に戻る。新規インストール直後（`settings_version` が `0`）では、公開側が 200 のまま。
 
 1. `manager/includes/cli/commands/migrate.php` を書き換える。流れ:
    1. 引数を読む（`foreach ($args as $arg)`。`manager/includes/cli/commands/login-history.php` の形）。`--convert-utf8mb4` と `--skip-utf8mb4`（同時に付けたら使い方のエラー）。知らない引数は使い方のエラー（終了コード 1）。
    2. `requiresInstaller()`（今のまま）。
-   3. `pending()` が空なら `Nothing to migrate.` を出して終了コード 0（今のまま。読めなければ `Error: ...` で 1）。
+   3. `updatePending()` が false（未適用が無く、バージョンも同じ）なら `Nothing to migrate.` を出して終了コード 0（今のまま。未適用の一覧を読めなければ `Error: ...` で 1）。
    4. 何も変えずに止める確かめ: `EvoSetup::installerFilesMissing()` が空でない（`install/` を置く案内）、utf8mb4 の対象の表があって選択肢が無い（対象の表の一覧と 2 つの選択肢を出す）、`EvoSetup::configWritable()` が偽（設定ファイルの権限を直す案内）。どれも標準エラーと終了コード 1。
    5. `(new EvoSetup($logger))->upgrade([...])` を呼ぶ。`$logger` は `evo()->logEvent(0, $type, $message, 'Upgrade', $context)` に書く関数（失敗の出来事は種別 3、ほかは 1）。`htaccess` は渡さない（書き換えない）。
    6. 出来事を順に出す。表示は英語の 1 行で、例えば次のとおり（文は実装で決めてよいが、README に書いたものと合わせる）。
@@ -231,7 +235,7 @@ M3 では、ドキュメントの「CLI はアップデーターの残りの手�
 
 7. 開発中のサイトで、足したマイグレーションを流すとき。このブランチで新規インストールしたサイトで `docker exec -w /var/www/html <名前>-app php evo.php make:migration noop_for_test` を流す（マウントしている作業ツリーの `manager/includes/migrations/` に、中身が空の関数の雛形ができる）。そのまま `migrate` → `Applied <ID>` と手順の行、終了コード 0。もう一度流すと `Nothing to migrate.`。ファイルと記録の行（`DELETE FROM modx_migrations WHERE id='<ID>'`）を消す（コミットしない）。
 
-8. コミットする（M3 と同じ PR）。
+8. コミットする（判定の追加と CLI の書き換えは、別のコミットに分けてよい）。
 
 ### M3: ドキュメントと仕上げ
 
@@ -240,14 +244,35 @@ M3 では、ドキュメントの「CLI はアップデーターの残りの手�
        grep -rn "アップデーターだけ\|php evo.php migrate\|evo.php migrate" assets/docs manager/includes/cli/README.md .claude/skills/adaptive-validation-runner/references AGENTS.md
 
    - `manager/includes/cli/README.md` の `migrate`: 未適用があるときにアップデーターと同じ手順を行うこと、表示の行、止まる条件（baseline・InnoDB・`install/` が無い・utf8mb4 の選択・設定ファイルを書けない）と終了コード、途中で失敗したら何も記録されず最初からやり直すこと、`.htaccess` は書き換えず警告すること、ウェブサーバーと同じユーザーで実行すること。
-   - `assets/docs/migrations.md`: 「仕組みの全体」の順序を、`EvoSetup::upgrade()` の今の順（Surprises の 1 つ目）に書き直し、Web と CLI が同じ処理を呼ぶことを書く。表の「CLI」の行。「利用者がアップデートするとき」の CLI の段落（1.3 系以降は `php evo.php migrate` でも上げられる。baseline の前の DB と、InnoDB でない表が残る DB はアップデーターで）。「止まったとき」の「途中の失敗」（CLI でもやり直せる）。「決まり」の「冪等に書く」の CLI の説明（1 本ずつ記録して続きから、ではなくなった）。「アップデート待ちの判定」の `settings_version` を上げる場所（`instprocessor.php` → `EvoSetup`）。
+   - `assets/docs/migrations.md`: 「仕組みの全体」の順序を、`EvoSetup::upgrade()` の今の順（Surprises の 1 つ目）に書き直し、Web と CLI が同じ処理を呼ぶことを書く。表の「CLI」の行。「利用者がアップデートするとき」の CLI の段落（1.3 系以降は `php evo.php migrate` でも上げられる。baseline の前の DB と、InnoDB でない表が残る DB はアップデーターで）。「止まったとき」の「途中の失敗」（CLI でもやり直せる）。「決まり」の「冪等に書く」の CLI の説明（1 本ずつ記録して続きから、ではなくなった）。「アップデート待ちの判定」（判定が `EvoMigrator::updatePending()` の 1 つになり、未適用のマイグレーションに加えて `settings_version` と本体のバージョンの違いも見ること。マイグレーションの無いリリースでもバージョンが上がれば 503 になること。`settings_version` の説明「アップデートの判定には使わず」を改める。上げる場所は `instprocessor.php` → `EvoSetup`）。
    - `assets/docs/login-history.md` の「表がないとき」: 既存のサイトがアップデーター（または CLI の `migrate`）を通るのは未適用のマイグレーションがあるため、と改める。
    - `.claude/skills/adaptive-validation-runner/references/upgrade-fixtures.md` の「`migrate`（道具）と `php evo.php migrate`（CLI）の違い」の表: CLI はアップデーターと同じ手順を行う（キャッシュも消す）。道具の `migrate` は今のまま、ランナー単体の確認に使う。
    - `assets/docs/element-manifest.md` の「インストーラー」に、呼ぶ側として CLI の `migrate` を足す（書いてあれば）。
 2. `/doc-audit` で変えたファイルを確かめ、見つかった問題を `/doc-fix` で直す（AGENTS.md の「コミット前（ドキュメント変更時）」）。
-3. コミットして PR（2 本目、base は 1 本目のブランチ）を作る。本文に、この Issue の前に CLI で上げたサイトは Web のアップデーターを 1 回通す、と書く。
+3. コミットして PR を作る（M1〜M3 を 1 本。本文に `Closes #2277`、M1 のコミットは動きを変えないことと main との比べの結果、マイグレーションの無いリリースでもバージョンが上がればアップデーターを通すまで 503 になること、この Issue の前に CLI で上げたサイトはアップデーターか `migrate` で直ること）。
+
+### M0（保険。M1〜M3 が今日中に入らないときだけ）
+
+main（`origin/main`）から別のブランチを切って行う（`gh issue develop 2277 -R modxcms-jp/evolution-jp --base main --name fix/2277-cli-migrate-version-guard`）。
+
+1. 判定にバージョンの違いを足す。M2 の 0 と同じ変更（`EvoMigrator::settingsVersionDiffers()`・`updatePending()`、`update_guard.php`・`ex_managerapi.php`・`health-check.php`、単体テスト、読むファイルの確かめ）。
+2. `manager/includes/cli/commands/migrate.php`: `requiresInstaller()` の確かめの直後に、`settings_version` が本体のバージョンと違えば（`settingsVersionDiffers()`）、何も流さずに止める（標準エラーに `This database is version <settings_version> and the files are <本体のバージョン>. Upgrade it with the installer (install/) instead of php evo.php migrate.`、終了コード 1）。`settings_version` は `db()->getValue(db()->select(...))` で 1 行読む（`update_guard` と同じ読み方を `EvoMigrator` のメソッドにして共有する）。
+3. `assets/docs/migrations.md`（「アップデート待ちの判定」と「利用者がアップデートするとき」の CLI の段落）、`manager/includes/cli/README.md`（`migrate` の止まる条件）、`assets/docs/login-history.md`（「表がないとき」）を合わせる。
+4. 確かめ: 「Validation and Acceptance」の M0 の表。環境は M1 の 1 と同じ 1.3.0J の作り方で、overlay するのは M0 のブランチ。
+5. コミット（「Artifacts and Notes」の M0 の案）と PR（`Refs #2277`）。
 
 ## Validation and Acceptance
+
+M0 の完了条件（出すときだけ。main から作り、main と比べる）。
+
+| 経路 | 確かめること | 期待 |
+| --- | --- | --- |
+| 1.3.0J のサイトにこの版を上書きして `php evo.php migrate` | 表示・DB | アップデーター（`install/`）で上げる案内を出して終了コード 1。何も流さない（`modx_migrations` の件数が同じ） |
+| 開発中の main のサイト（`settings_version` が `1.4.0`）に足したマイグレーションを `migrate` | 表示 | 今までどおり `Applied <ID>`、終了コード 0 |
+| 新規インストール直後（`settings_version` が `0`）で `migrate` | 表示 | `Nothing to migrate.`（止まらない） |
+| すでに CLI で上げたサイト（未適用なし、`settings_version` が `1.3.0J`） | 公開側・管理画面 | 公開側 503、管理画面はアップデーターへ送る。アップデーターを通すと `settings_version` が `1.4.0` になり、公開側 200 |
+| 新規インストール直後・アップデーターを通したサイト | 公開側 | 200（main と同じ） |
+| 単体テスト・PHP 7.4 | `settingsVersionDiffers()` のテスト、`php -l` | 通る |
 
 M1 の完了条件（動きを変えないこと）。比べる元は main（`origin/main`）で、同じ手順を流した結果。
 
@@ -267,7 +292,9 @@ M2 の完了条件（CLI でアップデーターと同じになること）。
 | 1.3.0J のサイトにこの版を上書きして `php evo.php migrate` | スキーマ・Q を Web で上げた結果と比べる | 同じ。`manager_login_log` がある、`settings_version` がコードの版、eForm・TopicPath の行が新しい版、消したイベント名が戻る、マイグレーションの記録の数が同じ |
 | 同上 | 公開側・管理画面・システムログ | 公開側 200、管理画面はアップデーターへ送られない、ログイン履歴の表が無い警告が出ない |
 | 同上でもう一度 `migrate` | 表示 | `Nothing to migrate.`、終了コード 0 |
-| 未適用が無いサイトで `migrate`（今の main の動き） | 表示・DB | `Nothing to migrate.`、何も変わらない（main と同じ） |
+| 未適用が無くバージョンも同じサイトで `migrate`（今の main の動き） | 表示・DB | `Nothing to migrate.`、何も変わらない（main と同じ） |
+| すでに CLI で上げたサイト（未適用なし、`settings_version` が `1.3.0J`）で `migrate` | 表示・DB・公開側 | 手順の行が出て（`Applied` の行は無い）、`manager_login_log` ができ、`settings_version` が `1.4.0`、公開側 200 |
+| 判定（M2 の 0） | 公開側・管理画面 | バージョンが違えば 503 とアップデーターへの案内、新規インストール直後は 200 |
 | 開発中に足したマイグレーションを流す | 表示 | `Applied <ID>` と手順の行、終了コード 0 |
 | baseline の前の DB（1.2.6J） | 表示・DB | 今と同じ文で止まる、終了コード 1、何も変わらない |
 | InnoDB でない本体の表が残る | 表示・DB | 今と同じ文で止まる、終了コード 1、何も変わらない |
@@ -288,12 +315,17 @@ M2 の完了条件（CLI でアップデーターと同じになること）。
 ## Artifacts and Notes
 
 - Issue: #2277
-- ブランチ: `fix/2277-cli-upgrade-steps`（origin/main 6fd5ce3e6 から）。2 本目の PR は、このブランチから切った `fix/2277-cli-migrate` などのブランチで作り、base を 1 本目のブランチにする
+- ブランチ: `fix/2277-cli-upgrade-steps`（origin/main 6fd5ce3e6 から）
+- PR の分け方:
+  - 本線: M1・M2・M3 を 1 本の PR にする（ブランチ `fix/2277-cli-upgrade-steps`、`Closes #2277`）。M1 → M2 → M3 の順に進め、コミットは段ごとに分ける
+  - 保険の M0: M1〜M3 の PR が今日中にマージできないと分かったときだけ、main から別のブランチ（例: `fix/2277-cli-migrate-version-guard`。`gh issue develop` で Issue に紐づける）で小さい PR を作る（`Refs #2277`）。先にマージされたら、本線のブランチを main に合わせ、M2 で `migrate.php` の止める部分を外す（判定の部分は M0 のものを使う）
 - 関連 Issue: #485・#668・#586（Context and Orientation）。#668 の ExecPlan（`.agent/plans/2026-05-06-evo-system-upgrade-command.md`）は、着手するときに「最後にブラウザのアップデーターを案内する」を「`EvoSetup::upgrade()` を呼ぶ」に直す
 - 想定するコミットの単位:
   1. `refactor(install): アップデーターの手順を EvoSetup に移す`（M1。`config_file`・`htaccess`・`setup` のクラス、`install/` の書き換え、単体テスト。本文に `Refs #2277`）
-  2. `fix(cli): migrate でもアップデーターの残りの手順を行う`（M2。本文に `Closes #2277`）
-  3. `docs: CLI の migrate がアップデーターと同じ手順を行うことを書く`（M3）
+  2. `fix(update): アップデート待ちの判定に、DB と本体のバージョンの違いを足す`（M2 の 0）
+  3. `fix(cli): migrate でもアップデーターの残りの手順を行う`（M2）
+  4. `docs: CLI の migrate がアップデーターと同じ手順を行うことを書く`（M3。PR の本文に `Closes #2277`）
+  - M0（出すときだけ、main からのブランチ）: `fix(cli): バージョンの違う DB では migrate を止め、アップデーターへ送る`（本文に `Refs #2277`）
 - `assets/docs/core-issues.md` に、表の定義などが `install/` にあり CLI のアップグレードにも `install/` が要る件を記録した（2026-12-17）。
 
 ## Interfaces and Dependencies
@@ -332,6 +364,8 @@ M2 の完了条件（CLI でアップデーターと同じになること）。
     }
 
 `EvoSetup` が読む `install/` のファイル: `sqlParser.class.php`・`convert2utf8mb4.php`・`sql/create_tables.sql`・`sql/system_eventnames.sql`・`tpl/config.inc.tpl`。パスは `MODX_BASE_PATH . 'install/'` で組み立て、`MODX_SETUP_PATH`（Web のインストーラーだけが定義する）は使わない。
+
+アップデート待ちの判定の正本は `EvoMigrator::updatePending()`（未適用がある、または `settingsVersionDiffers(settings_version, getVersionData('version'))`）。`update_guard.php`・`ManagerAPI::isUpdatePending()`・`health:check`・CLI の `migrate` がこれを呼ぶ。
 
 使う既存の部品: `EvoMigrator`（`run(false)`・`recordApplied()`・`nonInnodbCoreTables()`・`requiresInstaller()`・`pending()`）、`EvoElementInstaller`（`catalog()`・`plan()`・`notices()`・`install()`）、`EvoOffsetTimezone`（`pendingChoice()`・`chosen()`・`applyChoice()`）、`EvoHtaccess`（`ensure()` と足す `state()`）、`EvoConfigFile`（`load()`・`defaults()`・`path()` と足す `templateEnvNames()`・`build()`）、`Filesystem::deleteTree()`、`manager()`（ManagerAPI）、`evo()->clearCache()`・`evo()->getVersionData()`・`evo()->getLexicon()`・`evo()->logEvent()`、`db()`。
 
