@@ -12,6 +12,7 @@
 # 3. フォルダーの項目を外す（#1675）。展開すればファイルのパスから作られるので要らない
 #    （空のフォルダーは git が持たない）。項目 1 つごとに 100 バイトあまりの見出しがかかるので、外すと小さくなる。
 #
+# 差し替えた項目は、zip の属性が unix の権限（644）になり、拡張の日時（UT）を持たない。日時（2 秒刻み）は元と同じ。
 # 差し替えと外すのは、残る項目を圧縮し直さずに写す。対象外の項目の中身・権限・日時と zip の注釈（コミットの ID）は変わらない。
 set -euo pipefail
 
@@ -27,22 +28,24 @@ done
 work="$(mktemp -d)"
 trap 'status=$?; rm -rf "$work"; [ "$status" -eq 0 ] || rm -f "$out"' EXIT
 
-git -C "$root" archive --format=zip -9 "$ref" -o "$out"
-
-# zip の日時は時刻帯を持たないので、展開と差し替えで同じ時刻帯（UTC）にそろえる
+# zip の日時は時刻帯を持たないので、git archive・展開・差し替えのどれも同じ時刻帯（UTC）にそろえる
 export TZ=UTC
 
-unzip -Z1 "$out" \
-    | grep -E '\.(js|css)$' \
+git -C "$root" archive --format=zip -9 "$ref" -o "$out"
+
+unzip -Z1 "$out" > "$work/entries.txt"
+# 対象が無いと grep は 1 を返す（対象が無いのは構わない）。grep 自身の失敗（2 以上）は止める
+grep -E '\.(js|css)$' "$work/entries.txt" \
     | grep -vE '\.min\.(js|css)$|^assets/plugins/[^/]+/tinymce/' \
-    > "$work/targets.txt" || true
+    > "$work/targets.txt" || [ $? -eq 1 ]
 
 if [ -s "$work/targets.txt" ]; then
     mkdir "$work/site" "$work/tool"
     unzip -q "$out" -d "$work/site"
     cp "$tool/package.json" "$tool/package-lock.json" "$tool/strip.mjs" "$work/tool/"
-    (cd "$work/tool" && npm ci --silent --ignore-scripts --no-audit --no-fund)
+    (cd "$work/tool" && npm ci --loglevel=error --ignore-scripts --no-audit --no-fund)
     (cd "$work/tool" && node strip.mjs "$work/site" "$work/targets.txt")
+    umask 022
     (cd "$work/site" && zip -q -9 -X "$out" -@ < "$work/targets.txt")
 fi
 

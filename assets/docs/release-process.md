@@ -83,7 +83,7 @@ git push origin "release-${VERSION}"
 
 リリースパッケージの生成方式は `git archive` です。作り方（圧縮の強さ・JS・CSS のコメントと空白を落とす・フォルダーの項目を外す）は `.github/scripts/build-release-zip.sh` だけに書き、`release.yml` と `release-archive-check.sh` が使います。配布対象外のパスは `.github/workflows/release.yml` ではなく、リポジトリルートの `.gitattributes` に `export-ignore` を追加して管理します。
 
-配布 zip の `.js`・`.css` は、コメントと空白だけを落としています（識別子は変えず、`/*! */` のライセンスのコメントは残す）。`assets/plugins/*/tinymce/` 以下と `.min.js`・`.min.css` は対象外です。読みやすいソースはリポジトリにあります。落とす処理は `.github/scripts/strip-release-assets/`（esbuild。版は `package-lock.json` で固定し、zip を作るたびに `npm ci` で入れる）で、zip を作る環境に node・npm が要ります。esbuild が失敗したファイルや、落としたあとに `node --check` が通らない `.js` があると、zip づくりは失敗します。
+配布 zip の `.js`・`.css` は、コメントと空白だけを落としています（グローバルの名前は変えない。esbuild が衝突を避けるため一部のローカル名は変わる（`el` → `el2` など）。`undefined` → `void 0` などの書き換えもある。`/*! */` のコメントは残すので、出典・ライセンスのコメントはこの形で書く）。`assets/plugins/*/tinymce/` 以下と `.min.js`・`.min.css` は対象外です。読みやすいソースはリポジトリにあります。落とす処理は `.github/scripts/strip-release-assets/`（esbuild。版は `package-lock.json` で固定し、zip を作るたびに `npm ci` で入れる）で、zip を作る環境に node 20.19 以上（22 系は 22.7 以上）と npm が要ります。esbuild が失敗したファイルや、落としたあとに `node --check` が通らない `.js` があると、zip づくりは失敗します。
 
 ### 4. リリースノートの生成と適用
 

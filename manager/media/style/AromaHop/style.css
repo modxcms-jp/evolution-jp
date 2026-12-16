@@ -862,7 +862,7 @@ html body.evo-shell .tree-toolbar {
     border-radius: var(--radius-sm);
 }
 
-/* ============================================================================
+/*! ============================================================================
    12. Action Buttons - Fixed Position Controls
    Used in: Document editor, form pages, action toolbars
    From: https://github.com/manse/ScienceStyle

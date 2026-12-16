@@ -2,12 +2,20 @@
 //
 // 実行: node strip.mjs <展開したフォルダー> <対象のパスを 1 行ずつ書いたファイル>
 //
-// 識別子は変えない。/*! ... */ のライセンスのコメントは残す。
+// グローバルの名前は変えない。esbuild が衝突を避けるため、一部のローカル名は変わる（el → el2 など）。
+// undefined → void 0 などの書き換えもある。/*! ... */ のライセンスのコメントは残す。
 // esbuild がエラーを返したファイル、落とした .js が構文エラーになったファイルがあれば、元のまま入れずに失敗する。
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import * as esbuild from 'esbuild';
+
+// ES モジュールの自動判定（require(esm)）が入っていない node では、esbuild の読み込みで分かりにくく落ちる
+const [major, minor] = process.versions.node.split('.').map(Number);
+if (major < 20 || (major === 20 && minor < 19) || (major === 22 && minor < 7) || major === 21 || major === 23) {
+    console.error(`node ${process.versions.node} は古すぎます。node 20.19 以上、22.7 以上、24 以上が要ります（配布 zip を作るのに要ります）`);
+    process.exit(1);
+}
 
 const [root, listFile] = process.argv.slice(2);
 const targets = fs.readFileSync(listFile, 'utf8').split('\n').filter(Boolean);
@@ -20,9 +28,13 @@ for (const rel of targets) {
     try {
         const result = await esbuild.transform(fs.readFileSync(file), {
             loader: isCss ? 'css' : 'js',
+            charset: 'utf8',
             minifyWhitespace: true,
             legalComments: 'inline',
         });
+        for (const w of result.warnings) {
+            console.warn(`esbuild 警告: ${rel}: ${w.text}`);
+        }
         fs.writeFileSync(file, result.code);
     } catch (e) {
         failed++;

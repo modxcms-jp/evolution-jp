@@ -12,6 +12,8 @@ on:
   pull_request:
     paths:
       - '.github/validation/**'
+      - '.github/scripts/build-release-zip.sh'
+      - '.github/scripts/strip-release-assets/**'
       - '.github/workflows/nightly-validation.yml'
 
 permissions:
