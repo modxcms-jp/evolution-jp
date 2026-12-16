@@ -11,6 +11,8 @@
  *   （ex_dbapi.php）で、DB に接続する前
  * - defaults() は、アップデーターが設定ファイルを書き直すときに使う。.env・extra.config.php を通す前の、
  *   ファイルに書かれた値（env() の既定値か、シングルクォートのリテラル）を返す。PHP は実行しない
+ * - 書くときは、テンプレート（install/tpl/config.inc.tpl）を build() で値に置き換える。
+ *   テンプレートが env() で包んでいる変数は templateEnvNames() で読む
  * - 読む関数の中には KEYS の変数のほかにローカル変数を置かない。$this・$modx は渡さない
  */
 final class EvoConfigFile
@@ -189,5 +191,35 @@ final class EvoConfigFile
             $found[$key] = strtr(substr($literal, 1, -1), ['\\\\' => '\\', "\\'" => "'"]);
         }
         return $found;
+    }
+
+    /**
+     * テンプレート（config.inc.tpl）が env() で包んでいる変数と、その env() の名前（SSOT）
+     *
+     * @return array<string,string> 変数名 => env() の名前
+     */
+    public static function templateEnvNames(string $templatePath): array
+    {
+        $names = [];
+        $template = file_get_contents($templatePath);
+        preg_match_all('/^\$(\w+)\s*=\s*env\(\'(\w+)\'/m', $template, $m, PREG_SET_ORDER);
+        foreach ($m as $row) {
+            $names[$row[1]] = $row[2];
+        }
+        return $names;
+    }
+
+    /**
+     * テンプレートの [+キー+] を、PHP のリテラルに置き換える。
+     * 値は var_export() で出すので、引用符や \ や $ を含んでいても読み戻した値が変わらない。
+     * strtr() で一度に置き換えるので、値の中のタグ風の文字列は置き換わらない。
+     */
+    public static function build(string $template, array $values): string
+    {
+        $replacePairs = [];
+        foreach ($values as $key => $value) {
+            $replacePairs["[+{$key}+]"] = var_export($value, true);
+        }
+        return strtr($template, $replacePairs);
     }
 }

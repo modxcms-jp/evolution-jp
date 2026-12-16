@@ -9,6 +9,7 @@ install/index.php
 install/instprocessor.php
 install/sql/create_tables.sql
 manager/includes/config_file.class.inc.php
+manager/includes/setup.class.inc.php
 manager/index.php
 manager/includes/version.inc.php
 temp/.htaccess

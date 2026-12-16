@@ -344,7 +344,7 @@ function block_elements(array $plan)
                 $type,
                 hsc_for_tpl($name),
                 in_array('sample', $manifest->installSet(), true) ? 'toggle demo' : 'toggle',
-                is_check($selected, $name, !$userDisabled) ? 'checked' : '',
+                is_check($selected, $name, EvoSetup::selectedByDefault($item)) ? 'checked' : '',
                 hsc_for_tpl($name),
                 $version !== '' ? sprintf('<strong>%s</strong> ', hsc_for_tpl($version)) : '',
                 hsc_for_tpl($manifest->description()),
