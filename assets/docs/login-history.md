@@ -22,6 +22,8 @@
 
 `auth_token` の失敗（`invalid_token`）は、公開側のページへの要求からも記録される（`token_auth()` は `getSettings()` の先頭で、すべての要求で動くため）。
 
+`auth_token` によるログインも、フォームのログインと同じ確かめ（ブロック・IP アドレスの制限・曜日の制限）を通る。通らないときはセッションを作らず、その理由（`blocked`・`locked`・`ip_denied`・`day_denied`）を記録する。確かめは `isUserBlocked()` と `managerLoginRestriction()`（`helpers.php`）で、トークン側の入口は `managerLoginDenialReason()`。
+
 記録の場所は、フォームのログイン（`manager/processors/login.processor.php` と `login.processor.functions.php` の `recordLoginAttempt()`）と、URL の `auth_token` によるログイン（`DocumentParser::token_auth()`）の 2 つ。出口ごとに 1 回だけ書く。
 
 記録しないもの: 不正な URI（`checkSafedUri()`）と空の入力（`validateLoginInput()`）。ログインの試みとして形になっていないため。

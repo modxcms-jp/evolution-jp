@@ -1335,6 +1335,13 @@ class DocumentParser
             return false;
         }
 
+        // フォームのログインと同じ確かめ（ブロック・IP・曜日）を通らなければ、セッションを作らない
+        $denial = managerLoginDenialReason($userid);
+        if ($denial) {
+            $this->recordLoginAttempt($denial, (int) $userid, (string) $user['username']);
+            return false;
+        }
+
         session_regenerate_id(true);
 
         $_SESSION['usertype'] = 'manager'; // user is a backend user

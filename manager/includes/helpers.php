@@ -1118,6 +1118,81 @@ function list_has_item($list, $item)
 }
 
 /**
+ * 管理画面へのログインの、ブロック以外の制限（IP アドレス・曜日）を確かめる。
+ * フォームのログイン（login.processor.functions.php の checkLoginRestrictions()）と、
+ * URL のトークンによるログイン（managerLoginDenialReason()）が同じ確かめを使う。
+ *
+ * 通れば null。通らなければ、止めた理由を返す（ログイン履歴の理由と同じ名前）。
+ * 'ip_hostname_mismatch' は IP の制限の中の、逆引きしたホスト名が元の IP に戻らない場合（理由の記録は ip_denied）。
+ * 確かめる順は IP、曜日。
+ *
+ * @param string $allowedIp   ユーザー設定 allowed_ip（空なら制限なし）
+ * @param string $allowedDays ユーザー設定 allowed_days（空なら制限なし。日曜が 1）
+ * @param string $remoteAddr  接続元の IP アドレス
+ * @param int    $weekday     曜日（getdate() の wday + 1。日曜が 1）
+ * @return string|null
+ */
+function managerLoginRestriction($allowedIp, $allowedDays, $remoteAddr, $weekday)
+{
+    if ($allowedIp) {
+        $hostname = gethostbyaddr($remoteAddr);
+        if ($hostname !== false && $hostname != $remoteAddr && gethostbyname($hostname) != $remoteAddr) {
+            return 'ip_hostname_mismatch';
+        }
+        if (!list_has_item($allowedIp, $remoteAddr)) {
+            return 'ip_denied';
+        }
+    }
+    if ($allowedDays && !list_has_item($allowedDays, $weekday)) {
+        return 'day_denied';
+    }
+    return null;
+}
+
+/**
+ * URL のトークンによるログインを止める理由を返す（通れば null）。
+ * フォームのログインと同じ判定（isUserBlocked()・managerLoginRestriction()）を、DB の値で当てる。
+ * 設定の読み込み前に呼ばれるので、config() に頼らない。
+ * 返す理由はログイン履歴の理由: 'blocked'（管理者のブロック）・'locked'（期限つきのブロック）・'ip_denied'・'day_denied'
+ *
+ * @param int $userId ユーザーの ID
+ * @return string|null
+ */
+function managerLoginDenialReason($userId)
+{
+    $userId = (int)$userId;
+    $attributes = db()->getRow(
+        db()->select(
+            'blocked, blockeduntil, blockedafter, failedlogincount',
+            '[+prefix+]user_attributes',
+            'internalKey=' . $userId
+        )
+    );
+    if (isUserBlocked($attributes)) {
+        // 期限だけが理由のブロックは、期限を外すと通る
+        $permanent = isUserBlocked(array_merge($attributes, ['blockeduntil' => 0]));
+        return $permanent ? 'blocked' : 'locked';
+    }
+
+    $settings = [];
+    $rs = db()->select(
+        'setting_name, setting_value',
+        '[+prefix+]user_settings',
+        sprintf("user='%d' AND setting_value!='' AND setting_name IN ('allowed_ip','allowed_days')", $userId)
+    );
+    while ($row = db()->getRow($rs)) {
+        $settings[$row['setting_name']] = $row['setting_value'];
+    }
+    $reason = managerLoginRestriction(
+        $settings['allowed_ip'] ?? '',
+        $settings['allowed_days'] ?? '',
+        serverv('REMOTE_ADDR', ''),
+        getdate()['wday'] + 1
+    );
+    return $reason === 'ip_hostname_mismatch' ? 'ip_denied' : $reason;
+}
+
+/**
  * Check if the current request is a POST request
  *
  * @return bool
