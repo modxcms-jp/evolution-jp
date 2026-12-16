@@ -53,10 +53,11 @@ EVO_VALIDATE_NAME=<名前> EVO_BIND_IP=<アドレス> EVO_WORK_DIR=<work> \
 
 | | 道具の `migrate` | CLI の `php evo.php migrate` |
 | --- | --- | --- |
-| ガード（`requiresInstaller()`） | 通さない | 通る。baseline のファイルがあり、まだ記録されていない DB では、何も流さず「アップデーターで上げる」旨を出して終了コード 1 |
-| キャッシュ | 消さない | 1 本でも適用したか失敗したときに `clearCache()` で消す。`system_cache` の無い DB（1.0.20J より前）では、ここで `Error` を出して止まる（baseline のファイルがあれば、その前にガードで止まる） |
+| 行うこと | ランナー（`EvoMigrator::run()`）だけ。1 本ずつ記録する | アップデート待ちのとき、アップデーターと同じ手順（`EvoSetup::upgrade()`）を最後まで行う。マイグレーションの記録は、すべての手順のあとでまとめて行う |
+| ガード | 通さない | 通る。baseline が記録されていない DB・InnoDB でない本体の表が残る DB・`install/` の要るファイルが無い・utf8mb4 の対象の表があるのに選択肢が無い・`config.inc.php` を書けない、のどれかで、何も変えずに終了コード 1 |
+| キャッシュ | 消さない | 最後の後片付けで消す |
 
-古い版の DB にランナーを流す確認は、道具の `migrate` を使う。CLI は、アップデーターを通したあとの DB に足したマイグレーションを流す用途。
+古い版の DB にランナーだけを流す確認は、道具の `migrate` を使う。CLI は、1.3.0J 以降のサイトを Web のアップデーターの代わりに上げるときと、開発中に足したマイグレーションを流すときに使う（CLI の README の `migrate`）。
 
 ### load した直後は管理画面に入れないことがある
 
@@ -111,7 +112,7 @@ rm -rf temp/logs/system/*
 - `{PREFIX}` を接頭辞に、`TYPE=MyISAM` を `ENGINE=MyISAM` に（今の MariaDB は `TYPE=` を受け付けない）
 - `{TABLE_OPTION}` を文字セットの指定に。1.0.16J までは文字セットを書かないので、`ENGINE=` のあとに同じものを足す。`--charset` で選ぶ。
   - `utf8mb3`（既定）: `DEFAULT CHARSET=utf8mb3 COLLATE utf8mb3_general_ci`。インストーラの utf8mb4 への変換より前の、古いサイトの状態を再現する。照合順序は、古いサイトを作った MySQL 5.x の utf8 の既定。書かないと DB の既定になり、MariaDB 11 では古いサイトに無い `utf8mb3_uca1400_ai_ci` になる（1.3 系のアップデーターはこの名前の表の照合順序を読めず、マイグレーションの記録の表を作れずに止まる）
-  - `utf8mb4`: `DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_general_ci`。1.1.0J 以降のサイトの多くは、インストーラの `convert2utf8mb4()`（`install/functions.php`。照合順序は `utf8mb4_general_ci`）で変換済みなので、その状態を再現する
+  - `utf8mb4`: `DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_general_ci`。1.1.0J 以降のサイトの多くは、アップデーターの utf8mb4 への変換（`EvoSetup::convertToUtf8mb4()`。照合順序は `utf8mb4_general_ci`）で変換済みなので、その状態を再現する
 
   1.0.0J を utf8mb4 のまま作ると、MyISAM の索引の長さの上限（1000 バイト）で `aliasidx` が `alias(250)` に切られ、`name` の長い UNIQUE が内部で HASH になって、本物の古いサイトと違う形になる（`snapshot` は前置き長を比べるので `aliasidx` の違いとして出る。HASH は種類を FULLTEXT かどうかだけで比べるので出ない）。1.1.0J と 1.2.3J は列がすでに 245・191 なので、utf8mb3 と utf8mb4 のフィクスチャの `snapshot` に違いは無い（`diff` で 0 件。確かめた）
 - エンジンは定義のとおり。1.0.0J〜1.1.0J は MyISAM、1.2.0J 以降は `ENGINE=` が無いので DB の既定（InnoDB）
@@ -174,7 +175,7 @@ rm -rf temp/logs/system/*
 
 - 列のコメント・表のコメント: 動作に関係しない
 - 列の順: ALTER で足した列の位置は AFTER で決まるが、読む側は列名で読む
-- 文字セットと照合順序: 利用者がインストーラで選ぶ utf8mb4 への変換（`convert2utf8mb4()`）の役
+- 文字セットと照合順序: 利用者がアップデーターで選ぶ utf8mb4 への変換（`EvoSetup::convertToUtf8mb4()`）の役
 - ストレージエンジン: 古いサイトの MyISAM を変える処理がもともと無く、この計画の非対象
 
 `diff` の出力は、`なし`（`<ref>` にあって `<target>` に無い列・索引）、`余分`（`<ref>` に無い列・索引）、`相違`（定義が違う）、`表なし`（`<ref>` にあって `<target>` に無い表）の 4 種類。`<ref>` に無い表は「残す表」（消えた表 `event_log`・`keyword_xref`・`site_content_metatags`・`site_keywords`・`site_metatags` のうち行が入っているもの（空なら `20261118_130000_drop_empty_retired_tables` が消す）や、サンプルの `jot_*`。利用者のデータが入っているので消さない）として別に出す。新規インストールでは作らないが、0 以外の値が入っていれば上げたサイトに残す列（`upgrade-fixture.js` の `KEEP_COLUMNS`。文書の `haskeywords`・`hasmetatags`。0 だけなら `20261207_120000_drop_retired_metatag_columns` が消す）も、「残す列」として別に出し、違いには数えない。

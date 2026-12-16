@@ -212,7 +212,7 @@ function adaptData(data, columns) {
 }
 
 // 文字セット。utf8mb3 は古いサイトのまま、utf8mb4 は installer の convert2utf8mb4 で変換済みのサイト
-// （照合順序は install/functions.php の convert2utf8mb4() と同じ utf8mb4_general_ci）。
+// （照合順序は EvoSetup::convertToUtf8mb4() と同じ utf8mb4_general_ci）。
 // 照合順序は両方とも書く。古いサイトは MySQL 5.x の utf8 の既定 utf8_general_ci で作られている。
 // 書かないと DB の既定になり、MariaDB 11 では utf8mb3_uca1400_ai_ci という古いサイトに無い形になる
 const CHARSET_OPTIONS = {

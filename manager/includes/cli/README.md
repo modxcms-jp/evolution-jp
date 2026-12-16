@@ -87,13 +87,35 @@ php evo.php skill:sync --skill=issue-resolver
   - 画面は、別の場所でやり直された旨を出して、今の状態の表示に切り替わります。
 - CLI の処理中に画面から「最初からやり直す」を押したときも同じで、CLI は譲ります。CLI は自分が始めたジョブだけを進め、別のジョブに替わったと分かったら終了コード 1 で止まります。
 
-`health:check` はシステム要件と主要設定の簡易健全性チェックを表示します。`install/` が残っていると `[INFO] Install directory` を表示します（終了コードは 0 のまま。ページの URL とぶつかりうるため、不要なら消してください。アップデート待ちのあいだは表示しません）。
-`migrate` は `manager/includes/migrations/` の未適用のマイグレーションをファイル名の順に適用し、記録の表（`{prefix}migrations`）に 1 本ずつ記録します。
-- 適用した ID を `Applied <ID>` と 1 行ずつ表示し、未適用が無ければ `Nothing to migrate.` と表示します。
-- 流す前に `00000000_baseline` が適用済みかを確かめます。baseline のファイルがあるのに記録が無い（記録の表が無い DB を含む）ときは、アップデーターを通していない古い版の DB と見なし、何も流さずに `This database has not been upgraded with the installer yet. ...` を標準エラーに表示して終了コード 1 で終わります。古い版の DB はアップデーター（`install/`）で上げてください（イベント名の同期・utf8mb4 への変換・同梱の要素の入れ直しはアップデーターだけが行うため）。baseline のファイルがまだ無いときは、この確認では止めません。記録を読めないときは `Error: ...` を標準エラーに表示して終了コード 1 で終わります。
-- 1 本でも適用した、または失敗したときは、最後にキャッシュを消します。失敗の文は、キャッシュを消す前に標準エラーへ出します。
-- マイグレーションの ID が 100 文字を超えるなど、一覧を読めないときも、`migrate:status` と同じく標準エラーに文を出して終了コード 1 で終わります。
-- 失敗したら、ID とエラーを標準エラーに表示して終了コード 1 で終わります（失敗したマイグレーションは記録せず、次回はそこから流し直します）。
+`health:check` はシステム要件と主要設定の簡易健全性チェックを表示します。`Database migrations`（未適用のマイグレーション）と `Database upgraded to this version`（DB の `settings_version` と本体のバージョンの違い）のどちらかが `FAIL` なら、サイトはアップデート待ちです。`install/` が残っていると `[INFO] Install directory` を表示します（終了コードは 0 のまま。ページの URL とぶつかりうるため、不要なら消してください。アップデート待ちのあいだは表示しません）。
+`migrate` は、サイトがアップデート待ち（`manager/includes/migrations/` に未適用のマイグレーションがある、または DB の `settings_version` が本体のバージョンと違う）のときに、Web のアップデーター（`install/`）と同じ手順を最後まで行います。1.3.0J 以降のサイトは、ファイルを差し替えたあと、このコマンドだけで上げられます。開発中に足したマイグレーションを流すときも同じです。
+- 使い方: `php evo.php migrate [--convert-utf8mb4|--skip-utf8mb4]`。ウェブサーバーと同じユーザーで実行してください（`config.inc.php` を書き直し、キャッシュのファイルを消すため。別のユーザーで動かすと、書き直したファイルの所有者が変わり、ウェブ側から書けなくなることがあります）。
+- アップデート待ちでなければ、`Nothing to migrate.` と表示して何もしません（終了コード 0）。
+- 行う手順は、マイグレーション → `install/sql/create_tables.sql`（足りない表を作る）→ イベント名の同期 → utf8mb4 への変換 → `config.inc.php` の書き直し → 同梱の要素の入れ直し → 非公開の印の計算し直し → メールの文面の補い・`settings_version` の更新・マイグレーションの記録 → キャッシュの後片付け、です（順序の正本は `EvoSetup::upgrade()`）。手順ごとに 1 行ずつ表示します。
+
+  ```
+  Applied 20261214_120000_add_login_history_menu
+  Created missing tables (install/sql/create_tables.sql)
+  Synchronized event names
+  Rewrote manager/includes/config.inc.php
+  Element snippet eForm: upgraded (1.5.1)
+  Recalculated private flags of documents
+  Updated settings_version to 1.4.0
+  Recorded 24 migrations
+  Cleared cache
+  ```
+
+- 次のときは、何も変えずに、理由を標準エラーに表示して終了コード 1 で終わります。
+  - `00000000_baseline` が記録されていない（記録の表が無い DB を含む。1.2 系以前の DB）: `This database has not been upgraded with the installer yet. ...`。Web のアップデーター（`install/`）で上げてください。baseline のファイルがまだ無いときは、この確認では止めません。
+  - InnoDB でない本体の表が残っている: `These core tables are not InnoDB: ...`。変換は Web のアップデーターだけが行います。
+  - `install/` の要るファイル（`sqlParser.class.php`・`convert2utf8mb4.php`・`sql/create_tables.sql`・`sql/system_eventnames.sql`・`tpl/config.inc.tpl`）が無い: `These files of the installer are missing: ...`。配布物の `install/` を置いてからやり直してください。
+  - `utf8mb4_general_ci` でない本体の表があるのに、`--convert-utf8mb4` も `--skip-utf8mb4` も付けていない: 対象の表の一覧と 2 つの選択肢を表示します。`--convert-utf8mb4` は変換します（大きなサイトでは時間がかかり、text 系の列の型が広がって戻せません）。`--skip-utf8mb4` は変換せずに進みます。対象の表が無ければ、どちらも付けずに進みます。2 つを同時に付けたとき・知らない引数は、使い方を表示して終了コード 1 です。
+  - `manager/includes/config.inc.php` を書けない: `manager/includes/config.inc.php is not writable by this user. ...`。
+  - 記録や一覧を読めない（マイグレーションの ID が 100 文字を超えるなど）: `Error: ...`。
+- マイグレーションは、すべての手順が済んでからまとめて記録します。途中で失敗したら（マイグレーションの失敗は `Migration <ID> failed: <エラー>`）、標準エラーに表示して終了コード 1 で終わり、何も記録しません。公開側はアップデート待ち（503）のままです。原因を直してもう一度流すと、最初からやり直します（マイグレーションは何度流してもよいように書かれています）。
+- `.htaccess` は書き換えません（CLI ではサイトの設置場所が分からないため）。無い・書き換えの規則が無いときは `Warning: .htaccess ...` を標準エラーに表示します（終了コードは 0 のまま）。管理画面でフレンドリー URL をオンにしてシステム設定を保存するか、Web のアップデーターを通してください。
+- 同梱の要素は、Web のアップデーターのオプション画面の初めの選択と同じものを入れ直します（利用者が無効にしたプラグインは入れません）。時差の直し方は選べません（決められないサイトでは、移し替えのマイグレーションが直し方を含む文で止まります）。
+- 進行はシステムログ（出どころ `Upgrade`）に残ります。`config.inc.php` を書けなかったときも、中身（DB のパスワードを含む）は表示しません。
 - 同時に 2 回走らないよう `GET_LOCK()` を使い、30 秒待っても取れなければ失敗にします。
 マイグレーションの仕組みと書き方は [`assets/docs/migrations.md`](../../../assets/docs/migrations.md) を参照してください。
 `migrate:status` は `applied <ID> <日時>` と `pending <ID>` を並べ、最後に `N applied, M pending` を表示します。記録の表がまだ無いときは、先頭に `Migrations table not found (every migration is pending).` を表示します。記録はあるのにファイルが無いマイグレーションは `applied <ID> <日時> (file missing)` と表示します。
