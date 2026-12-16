@@ -15,6 +15,8 @@
 # 差し替えた項目は、zip の属性が unix の権限（644）になり、拡張の日時（UT）を持たない。日時（2 秒刻み）は元と同じ。
 # 差し替えと外すのは、残る項目を圧縮し直さずに写す。対象外の項目の中身・権限・日時と zip の注釈（コミットの ID）は変わらない。
 set -euo pipefail
+# 展開したファイルの権限がそのまま zip に入るので、作る人の umask によらず 644 にそろえる
+umask 022
 
 ref="$1"
 out="$(realpath -m "$2")"
@@ -34,10 +36,8 @@ export TZ=UTC
 git -C "$root" archive --format=zip -9 "$ref" -o "$out"
 
 unzip -Z1 "$out" > "$work/entries.txt"
-# 対象が無いと grep は 1 を返す（対象が無いのは構わない）。grep 自身の失敗（2 以上）は止める
-grep -E '\.(js|css)$' "$work/entries.txt" \
-    | grep -vE '\.min\.(js|css)$|^assets/plugins/[^/]+/tinymce/' \
-    > "$work/targets.txt" || [ $? -eq 1 ]
+awk '/\.(js|css)$/ && !/\.min\.(js|css)$/ && !/^assets\/plugins\/[^\/]+\/tinymce\//' \
+    "$work/entries.txt" > "$work/targets.txt"
 
 if [ -s "$work/targets.txt" ]; then
     mkdir "$work/site" "$work/tool"
@@ -45,7 +45,6 @@ if [ -s "$work/targets.txt" ]; then
     cp "$tool/package.json" "$tool/package-lock.json" "$tool/strip.mjs" "$work/tool/"
     (cd "$work/tool" && npm ci --loglevel=error --ignore-scripts --no-audit --no-fund)
     (cd "$work/tool" && node strip.mjs "$work/site" "$work/targets.txt")
-    umask 022
     (cd "$work/site" && zip -q -9 -X "$out" -@ < "$work/targets.txt")
 fi
 

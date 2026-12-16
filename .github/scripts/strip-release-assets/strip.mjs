@@ -10,10 +10,10 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import * as esbuild from 'esbuild';
 
-// ES モジュールの自動判定（require(esm)）が入っていない node では、esbuild の読み込みで分かりにくく落ちる
+// import・export を使う .js を node --check がモジュールとして読めるのは、モジュール構文の自動判定が入った node から
 const [major, minor] = process.versions.node.split('.').map(Number);
-if (major < 20 || (major === 20 && minor < 19) || (major === 22 && minor < 7) || major === 21 || major === 23) {
-    console.error(`node ${process.versions.node} は古すぎます。node 20.19 以上、22.7 以上、24 以上が要ります（配布 zip を作るのに要ります）`);
+if (major < 20 || (major === 20 && minor < 19) || major === 21 || (major === 22 && minor < 7)) {
+    console.error(`node ${process.versions.node} は古すぎます。node 20.19 以上（22 系は 22.7 以上）が要ります（配布 zip を作るのに要ります）`);
     process.exit(1);
 }
 
