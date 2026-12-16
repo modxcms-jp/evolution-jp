@@ -76,12 +76,14 @@ git push origin "release-${VERSION}"
 **処理内容:**
 
 1. リポジトリをチェックアウト
-2. `.github/scripts/build-release-zip.sh` で、タグのコミットから zip ファイルを作成（`git archive` をいちばん強い圧縮で作り、フォルダーの項目を外す）
+2. `.github/scripts/build-release-zip.sh` で、タグのコミットから zip ファイルを作成（`git archive` をいちばん強い圧縮で作り、JS・CSS のコメントと空白を落とし、フォルダーの項目を外す）
 3. `.gitattributes` の `export-ignore` に従って、配布対象外のファイルを除外
 4. `evo-release-1.4.0.zip` を作成し、必須ファイル（`.github/scripts/release-required-files.txt`）が入っているかを確認（欠けていればここで止まる）
 5. GitHub Release を**ドラフト状態**で自動作成し、zip ファイルを添付（リリースノートは手順4で明示した比較範囲から生成して適用）
 
-リリースパッケージの生成方式は `git archive` です。作り方（圧縮の強さ・フォルダーの項目を外す）は `.github/scripts/build-release-zip.sh` だけに書き、`release.yml` と `release-archive-check.sh` が使います。配布対象外のパスは `.github/workflows/release.yml` ではなく、リポジトリルートの `.gitattributes` に `export-ignore` を追加して管理します。
+リリースパッケージの生成方式は `git archive` です。作り方（圧縮の強さ・JS・CSS のコメントと空白を落とす・フォルダーの項目を外す）は `.github/scripts/build-release-zip.sh` だけに書き、`release.yml` と `release-archive-check.sh` が使います。配布対象外のパスは `.github/workflows/release.yml` ではなく、リポジトリルートの `.gitattributes` に `export-ignore` を追加して管理します。
+
+配布 zip の `.js`・`.css` は、コメントと空白だけを落としています（識別子は変えず、`/*! */` のライセンスのコメントは残す）。`assets/plugins/*/tinymce/` 以下と `.min.js`・`.min.css` は対象外です。読みやすいソースはリポジトリにあります。落とす処理は `.github/scripts/strip-release-assets/`（esbuild。版は `package-lock.json` で固定し、zip を作るたびに `npm ci` で入れる）で、zip を作る環境に node・npm が要ります。esbuild が失敗したファイルや、落としたあとに `node --check` が通らない `.js` があると、zip づくりは失敗します。
 
 ### 4. リリースノートの生成と適用
 
@@ -370,7 +372,7 @@ GitHub の Actions タブから失敗したワークフローを開き、「Re-r
 ローカルでリリースパッケージの内容を事前確認する場合:
 
 ```bash
-# 現在のコミットから、Actions と同じ方式で zip を作成（zip コマンドが要る）
+# 現在のコミットから、Actions と同じ方式で zip を作成（zip・unzip・node・npm が要る）
 bash .github/scripts/build-release-zip.sh HEAD evo-test.zip
 
 # 大きさをバイトで確かめる（基準は下の「zip の大きさの基準」）
