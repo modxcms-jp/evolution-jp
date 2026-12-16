@@ -136,3 +136,14 @@
 - **確かめ方（移す前後と、欄を足すとき）**: ユーザー編集画面（`a=12`）を開き、`document.userform.elements` の `name` を集める（`allowed_days[]` の `[]` を除く）。そのうち設定として保存されるものを、保存が実際に受ける一覧（`EvoSettingsForm::names('user')` に、セッションの `pluginSettingNames.user` を足したもの。`save_user.functions.php` の `allowedSettingNames('user')` と同じ）と突き合わせ、過不足がないことを確かめる。集めた名前から除くのは、設定として保存されない名前（`user_attributes` の列・アカウントやプロフィールの項目・`csrf_token`・`mode`・`userid`・`changed_settings`・保存後の行き先 `after_save`・`theme_refresher`・「システム設定に従う」の `default_<キー>` など。`default_<キー>` は `EvoSettingsForm::userDefaultNames()` の行にだけ付く）。画面にあって一覧に無い名前は保存されず、一覧にあって画面に無い名前は無駄な許可になる
 - **対応**: 4 つの設定を設定の定義（`settingsTabUser` の scope `['user']` の行）に移し、`allowed_days` の複数のチェックボックスは `EvoSettingsForm` の型 `checkboxes` にした。`EvoSettingsForm::USER_TAB_KEYS` と手書きの `tab_settings.php` は消した。設定ではない行（ログイン回数・ブロックなど）は「ログイン設定」タブの末尾の別の表に、行の部品で出す（#1631 の段階 3B）。
 - **関連ロードマップ**: なし（新規候補。#1304 では定数とコメントで 1 か所にして、定義への移動は採らなかった）
+
+## URL のトークン（auth_token）によるログインが、ログインの処理の確かめを通らない
+
+- **発見日**: 2026-12-14
+- **発見元**: 管理画面へのログインの確かめの調査（#2236）
+- **ファイル**: `manager/includes/document.parser.class.inc.php`（`DocumentParser::token_auth()`）、`manager/processors/login.processor.functions.php`
+- **課題**: 管理画面へのログインの入口は 2 つある。フォームからのログイン（`login.processor.php`）は、ブロック（`isUserBlocked()`）・IP アドレスの制限（`allowed_ip`）・曜日の制限（`allowed_days`）・`OnManagerAuthentication` を通る。URL の `auth_token` とユーザー設定 `auth_token` を照合する `token_auth()` は、これらを確かめずにセッションを作る。そのため、ブロック中や、IP・曜日の制限の外のユーザーでも、トークンを知っていればログインできる。セッションに入れる値（`mgrShortname` など）を組み立てる処理も、2 か所に書き写されている
+- **改善案**: ログインを成立させる処理（確かめとセッションの組み立て）を 1 か所のクラスに寄せ、2 つの入口はそれを呼ぶ。トークンの入口でも、ブロックと IP・曜日の制限を同じ判定で確かめる。トークンの仕組みそのものは、#1893（ログイン状態を維持するトークン）で作りを決めるので、それに合わせる
+- **状況**: #2236 で、トークンの入口にもブロックと IP・曜日の制限の確かめを足した（確かめは `helpers.php` に共通化）。`OnManagerAuthentication` を通らない点と、セッションの組み立ての重複は残る
+- **関連ロードマップ**: #2236・#1893
+

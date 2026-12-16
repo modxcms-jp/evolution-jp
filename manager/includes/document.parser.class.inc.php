@@ -1331,6 +1331,12 @@ class DocumentParser
             return false;
         }
 
+        // フォームのログインと同じ確かめ（ブロック・IP・曜日）を通らなければ、セッションを作らない
+        $denial = managerLoginDenialReason($userid);
+        if ($denial) {
+            return false;
+        }
+
         session_regenerate_id(true);
 
         $_SESSION['usertype'] = 'manager'; // user is a backend user
@@ -1442,7 +1448,6 @@ class DocumentParser
     public function getSettings()
     {
         $this->settingsLoadStarted = true;
-        $this->token_auth();
 
         $config = $this->isFrontend() ? $this->getSiteCache() : null;
         if (!$config) {
@@ -1458,6 +1463,8 @@ class DocumentParser
         $this->config = array_merge($this->defaultSettings(), $config);
         $this->systemConfig = $this->config;
         $this->applySiteTimezone();
+        // サイトのタイムゾーンと設定を読んだあとで、ユーザーの設定（getUserConfig()）を読む前に動かす（曜日の判定とブロックの分類が設定に頼るため）
+        $this->token_auth();
 
         $this->config['base_path'] = MODX_BASE_PATH;
         $this->config['core_path'] = MODX_CORE_PATH;
