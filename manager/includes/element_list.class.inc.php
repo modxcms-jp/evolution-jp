@@ -8,6 +8,7 @@ require_once __DIR__ . '/element_properties_form.class.inc.php';
  * - rows($type): 1 種類の全件をカテゴリーと結合して取る
  * - renderType($type): 1 種類の一覧（カテゴリーごとの入れ子の ul）
  * - renderCategories(): 管理できる全種類をカテゴリー別に並べた一覧（ul の中身）
+ * - entrances(): 今の利用者が開ける一覧の画面（メニュー・ダッシュボードのアイコンが使う）
  *
  * 出力する値は、出す直前にこのクラスで hsc() する。
  * 状態を持たない静的クラス。
@@ -16,6 +17,44 @@ final class EvoElementList
 {
     /** カテゴリー別の一覧で、同じカテゴリー・同じ名前の行を並べる種類の順（そのあとは id の順） */
     private const CATEGORY_TYPES = ['plugin', 'snippet', 'chunk', 'template', 'tmplvar', 'module'];
+
+    /** 一覧の画面を並べる順（メニュー・ダッシュボード）。最後にエレメント一覧（キーは element） */
+    private const ENTRANCE_TYPES = ['template', 'tmplvar', 'chunk', 'snippet', 'plugin'];
+
+    /**
+     * 今の利用者が開ける一覧の画面。並びは種類ごとの一覧（ENTRANCE_TYPES）・エレメント一覧。
+     * 開けるかは、入口と同じ manager()->canOpenRoute(<画面の番号>) で決める
+     *
+     * @return array[] キー（template・tmplvar・chunk・snippet・plugin・element）=> [
+     *     'title' => 画面の名前（エスケープ前）, 'action' => 画面の番号, 'url' => URL（エスケープ前）,
+     *     'icon' => ダッシュボードの画像の URL（エスケープ前）,
+     * ]
+     */
+    public static function entrances(): array
+    {
+        $screens = [];
+        foreach (self::ENTRANCE_TYPES as $type) {
+            $list = EvoElementTypes::get($type)['list'];
+            $screens[$type] = ['kind' => $type, 'title' => $list['title'], 'icon' => $list['icon']];
+        }
+        $screens['element'] = ['kind' => 'category', 'title' => 'element_categories', 'icon' => 'elements'];
+
+        $entrances = [];
+        foreach ($screens as $key => $screen) {
+            $action = EvoFormFlow::screen($screen['kind'], 'close');
+            if (!manager()->canOpenRoute($action)) {
+                continue;
+            }
+            $entrances[$key] = [
+                'title' => lang($screen['title']),
+                'action' => $action,
+                'url' => EvoFormFlow::closeUrl($screen['kind']),
+                'icon' => style("icons_{$screen['icon']}_large")
+                    ?: MODX_MANAGER_URL . "media/style/common/images/icons/32x/{$screen['icon']}.png",
+            ];
+        }
+        return $entrances;
+    }
 
     /**
      * 1 種類の全件。カテゴリー名・（list.order）・名前・id の順
@@ -150,8 +189,14 @@ final class EvoElementList
                 $output .= $preCat === null ? '' : '</ul>';
                 $output .= '<li><strong>' . hsc($item['category']) . '</strong>';
                 if ($deletable && $item['category_id'] !== null) {
-                    $output .= ' (<a href="javascript:deleteCategory(\'' . (int) $item['category_id'] . '\');">'
-                        . lang('delete_category') . '</a>)';
+                    $output .= sprintf(
+                        ' (<a href="index.php?a=501&amp;catId=%d" data-evo-post data-evo-confirm="%s"'
+                        . ' data-evo-confirm-title="%s">%s</a>)',
+                        (int) $item['category_id'],
+                        hsc(lang('confirm_delete_category')),
+                        hsc(lang('delete_category')),
+                        lang('delete_category')
+                    );
                 }
                 $output .= '<ul>';
                 $preCat = $item['category'];

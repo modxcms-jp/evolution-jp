@@ -510,7 +510,12 @@ if (in_array(manager()->action, [
     75,
     99,
     86,
-    76,
+    138,
+    139,
+    140,
+    141,
+    142,
+    143,
     83,
     95,
     9,
@@ -808,8 +813,15 @@ switch (manager()->action) {
     case 86:
         include_once($action_path . 'permission/role_management.static.php');
         break;
-    case 76: // template/ snippet management
-        include_once($action_path . 'element/resources.static.php');
+    case 138: // テンプレート一覧
+    case 139: // テンプレート変数一覧
+    case 140: // チャンク一覧
+    case 141: // スニペット一覧
+    case 142: // プラグイン一覧
+        include_once($action_path . 'element/element_list.static.php');
+        break;
+    case 143: // エレメント一覧（全種類をカテゴリー別に並べる）
+        include_once($action_path . 'element/element_categories.static.php');
         break;
     case 83: // Export to file
         include_once($action_path . 'tool/export_site.static.php');
@@ -890,7 +902,7 @@ switch (manager()->action) {
         }
 }
 
-if (in_array(manager()->action, [2, 3, 120, 4, 72, 27, 132, 131, 51, 133, 7, 87, 88, 11, 12, 74, 28, 38, 35, 16, 19, 117, 22, 23, 78, 77, 26, 106, 107, 108, 113, 100, 101, 102, 127, 200, 31, 40, 91, 17, 53, 13, 10, 70, 71, 75, 99, 86, 76, 83, 95, 9, 300, 301, 114, 136, 998]) && !$isRawSystemLogRequest && !$isPaneRequest) {
+if (in_array(manager()->action, [2, 3, 120, 4, 72, 27, 132, 131, 51, 133, 7, 87, 88, 11, 12, 74, 28, 38, 35, 16, 19, 117, 22, 23, 78, 77, 26, 106, 107, 108, 113, 100, 101, 102, 127, 200, 31, 40, 91, 17, 53, 13, 10, 70, 71, 75, 99, 86, 138, 139, 140, 141, 142, 143, 83, 95, 9, 300, 301, 114, 136, 998]) && !$isRawSystemLogRequest && !$isPaneRequest) {
     include_once($action_path . 'footer.inc.php');
 }
 
