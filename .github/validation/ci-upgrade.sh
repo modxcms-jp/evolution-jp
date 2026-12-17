@@ -18,6 +18,8 @@ list="${1:-.github/validation/upgrade-tags.txt}"
 work="${EVO_WORK_DIR:-${RUNNER_TEMP:?RUNNER_TEMP が無い}/work}"
 mkdir -p "$work"
 export EVO_WORK_DIR="$work"
+# utf8mb4 への変換の枝を通すタグ（マイグレーションのランナーが入った最初の版）
+conversion_tag="1.3.0J"
 uf() { node .github/validation/upgrade-fixture.js "$@"; }
 
 # アプリのコンテナで本体の CLI を流す（EVO_APP_CONTAINER が無ければ lib.js と同じ <EVO_VALIDATE_NAME>-app）
@@ -45,6 +47,27 @@ upgrade_with_cli() {
     echo "$second"
     if [ "$rc" -ne 0 ] || [ "$second" != "Nothing to migrate." ]; then
         echo "::error::${tag} ${charset}: 2 回目の php evo.php migrate で変化があった"
+        return 1
+    fi
+}
+
+# Web のアップデーターの既定（utf8mb4 へ変換する）の枝。utf8mb3 の 1.3.0J だけで通す。
+# 変換は text 系の列を広げ、新規インストールと列の型が変わるので、表の差（diff）は取らない
+upgrade_with_conversion() {
+    local tag="$1" charset="$2" second rc=0
+    evo migrate --convert-utf8mb4 || rc=$?
+    if [ "$rc" -ne 0 ]; then
+        echo "::error::${tag} ${charset} 変換あり: php evo.php migrate --convert-utf8mb4 が失敗した（終了コード ${rc}）"
+        return 1
+    fi
+    uf verify-upgrade "${tag} ${charset} 変換あり"
+    uf verify-utf8mb4 "${tag} ${charset} 変換あり"
+
+    rc=0
+    second="$(evo migrate)" || rc=$?
+    echo "$second"
+    if [ "$rc" -ne 0 ] || [ "$second" != "Nothing to migrate." ]; then
+        echo "::error::${tag} ${charset} 変換あり: 2 回目の php evo.php migrate で変化があった"
         return 1
     fi
 }
@@ -90,6 +113,14 @@ upgrade_tag() {
         fi
         uf snapshot "$work/after2.tsv"
         uf diff "$work/after.tsv" "$work/after2.tsv"
+
+        # 3 本目: utf8mb3 のサイトを、アップデーターの既定どおり utf8mb4 へ変換して上げる
+        if [ "$rc" -eq 0 ] && [ "$charset" = "utf8mb3" ] && [ "$tag" = "$conversion_tag" ]; then
+            echo "-- ${tag} ${charset}: utf8mb4 へ変換して上げる"
+            uf load "$work/fixture-${tag}${suffix}.sql"
+            uf record-migrations "$tag"
+            upgrade_with_conversion "$tag" "$charset"
+        fi
     done
 }
 
