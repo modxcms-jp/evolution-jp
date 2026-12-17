@@ -136,7 +136,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
             }
             echo manager()->ab(
                 [
-                    'onclick' => "EvoShell.go('index.php?a=106');",
+                    'onclick' => hsc('EvoShell.go(' . js_literal(EvoFormFlow::closeUrl('module')) . ');'),
                     'label' => lang('cancel')
                 ]
             );

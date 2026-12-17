@@ -70,7 +70,7 @@ template('id');
                     }
                 }
                 echo manager()->ab([
-                    'onclick' => "EvoShell.go('index.php?a=76');",
+                    'onclick' => hsc('EvoShell.go(' . js_literal(EvoFormFlow::closeUrl('template')) . ');'),
                     'label' => lang('cancel')
                 ]);
                 ?>
