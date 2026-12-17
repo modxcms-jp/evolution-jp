@@ -514,6 +514,30 @@ PR・Issue: #1916
 
 PR・Issue: #2130
 
+### エレメント管理（a=76）
+
+エレメント管理の画面（`index.php?a=76`。種類ごとのタブを 1 画面に並べたもの）を消し、種類ごとの一覧とエレメント一覧に分けた。警告: システムログ（メニュー「エレメント」を独自の並びにしていて、その中に `element_management` があるサイトだけ。`php evo.php log:search "element_management"`）。
+
+| 前 | 今 | 見分ける属性 |
+| --- | --- | --- |
+| a=76 の「テンプレート」タブ（`#tabTemplates`） | テンプレート一覧 `index.php?a=138` | `[data-element-list="template"]` |
+| 「テンプレート変数」タブ（`#tabVariables`） | テンプレート変数一覧 `index.php?a=139` | `[data-element-list="tmplvar"]` |
+| 「チャンク」タブ（`#tabChunks`） | チャンク一覧 `index.php?a=140` | `[data-element-list="chunk"]` |
+| 「スニペット」タブ（`#tabSnippets`） | スニペット一覧 `index.php?a=141` | `[data-element-list="snippet"]` |
+| 「プラグイン」タブ（`#tabPlugins`） | プラグイン一覧 `index.php?a=142` | `[data-element-list="plugin"]` |
+| 「エレメント一覧」タブ（`#tabCategory`。全種類をカテゴリー別に並べる） | エレメント一覧 `index.php?a=143` | `[data-element-categories]` |
+
+- `index.php?a=76` は、ほかの存在しない `a` と同じ扱い（「まだ実装されていない機能」の画面）になる。転送はしない。ブックマークと、外のプラグイン・モジュールのリンクは、上の表の番号に直す。プラグインが `OnManagerMainFrameHeaderHTMLBlock` などで画面の番号 76 を見ている枝は、動かなくなる
+- タブの id（`#elementsPane` と、表の 6 つの `#tab…`）と JS の変数 `tpElements` は無くなった。外のテーマの CSS・プラグインの JS は、表の属性（`<div class="sectionBody" data-element-list="template">` など）で選ぶ
+- 保存して閉じる・削除・キャンセルのあとは、その種類の一覧へ戻る（前は a=76）。カテゴリーの削除のあとはエレメント一覧（a=143）へ戻る
+- 一覧の「〜を作成」ボタンは、新規作成の権限（`new_template` など）がある人にだけ出る。前は、編集の権限だけの人にも出て、押すと権限のエラーになった
+- メニューの項目 `element_management` は無くなり、`template_list`・`tmplvar_list`・`chunk_list`・`snippet_list`・`plugin_list`・`element_list` の 6 つになった。設定 `topmenu_element`（グローバル設定の「メニュー」の「エレメント」）が既定のままのサイトは、アップデートのマイグレーション（`20261218_100000_split_element_menu`）が新しい既定値（6 つと `manage_files`）に替える。独自の値にしていたサイトは書き換えない。値に残った `element_management` は項目が無いので表示されず、メニュー「エレメント」に一覧が出なくなる。6 つの名前を設定に足すと出る（足さなくても、ダッシュボードのアイコンからは開ける。設定 `topmenu_*` そのものは #2287 で廃止の予定）
+- ダッシュボードの「エレメント管理」のアイコンは無くなり、`[+iconElements+]` と旧式の `[+ResourcesIcon+]` は、開ける一覧のアイコン（種類ごとの 5 つとエレメント一覧。権限で出し分ける）を並べて出す。プレースホルダの名前とテーマの設定 `iconElements` は変えていないので、`manager_welcome_tpl` で差し替えたテンプレートは書き換えなくてよい（アイコンが 1 つから最大 6 つに増える）。同梱の `welcome.tpl` は、`[+iconElements+]` を独立した行にした
+- `$_style` に `icons_template_large`・`icons_tmplvar_large`・`icons_chunk_large`・`icons_snippet_large`・`icons_plugin_large`（32×32 の画像のパス）が増えた。自前の `images/` を持つテーマは、`images/icons/32x/` に `template.png`・`tmplvar.png`・`chunk.png`・`snippet.png`・`plugin.png` を置くとその画像が使われ、置かなければ共通の画像が使われる
+- 言語キー `element_management`（「エレメント管理」）は、本体は使わなくなったが残してある。英語の `element_categories` は `Combined View` から `Element List` に変えた
+
+PR・Issue: #2089
+
 ## 1.3 で消した・変えたもの
 
 非推奨の期間を置かずに、1.3 で消した・動きを変えたもの。サイトのスニペット・プラグイン・テンプレート・モジュールが使っていると影響する。「警告」が「なし」のものは、使われても記録を残さない。動きは 1.2 系（1.2.6J）との差で、実装を読んで確かめた。
