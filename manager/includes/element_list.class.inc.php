@@ -27,7 +27,7 @@ final class EvoElementList
      *
      * @return array[] キー（template・tmplvar・chunk・snippet・plugin・element）=> [
      *     'title' => 画面の名前（エスケープ前）, 'action' => 画面の番号, 'url' => URL（エスケープ前）,
-     *     'icon' => ダッシュボードの画像の URL（エスケープ前）,
+     *     'icon' => ダッシュボードの画像のパス（manager/ からの相対。テーマに画像が無ければ共通の画像。エスケープ前）,
      * ]
      */
     public static function entrances(): array
@@ -49,8 +49,9 @@ final class EvoElementList
                 'title' => lang($screen['title']),
                 'action' => $action,
                 'url' => EvoFormFlow::closeUrl($screen['kind']),
+                // テーマが $_style で画像を指定していればそれを、無ければテーマか共通の画像（判定は manager_style_image_file()）
                 'icon' => style("icons_{$screen['icon']}_large")
-                    ?: MODX_MANAGER_URL . "media/style/common/images/icons/32x/{$screen['icon']}.png",
+                    ?: manager_style_image_file("icons/32x/{$screen['icon']}.png"),
             ];
         }
         return $entrances;
