@@ -4,6 +4,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * define-path.php は、temp/ が書けないと止まる。CLI から呼ばれたときは、失敗を終了コードで返す
+ * （#2283。文字列を渡す die は終了コード 0 になっていた）
  */
 final class DefinePathTest extends TestCase
 {
