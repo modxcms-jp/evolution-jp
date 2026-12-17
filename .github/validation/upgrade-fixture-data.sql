@@ -120,8 +120,13 @@ INSERT IGNORE INTO `{PREFIX}site_templates` (`id`, `templatename`, `content`) VA
     (2, 'Empty', NULL);
 
 -- スニペット: プロパティに &NULL=undefined;; を含む
-INSERT INTO `{PREFIX}site_snippets` (`id`, `name`, `snippet`, `properties`) VALUES
-    (1, 'FixtureSnippet', 'return "";', '&a=A;text;1 &NULL=undefined;;');
+INSERT INTO `{PREFIX}site_snippets` (`id`, `name`, `snippet`, `properties`, `description`) VALUES
+    (1, 'FixtureSnippet', 'return "";', '&a=A;text;1 &NULL=undefined;;', ''),
+    (2, 'Ditto', 'return "";', '', '<strong>1.0.0</strong> 古い版の同梱のスニペット');
+
+-- イベント名: 旧い名前の行（アップデーターが同梱の一覧で今の名前にそろえる。アップグレード後の確認は verify-upgrade）
+INSERT INTO `{PREFIX}system_eventnames` (`id`, `name`, `service`, `groupname`) VALUES
+    (1, 'OnDocPublishedOld', 1, 'Documents');
 
 -- プラグイン: 有効な Inherit Parent Template（auto_template_logic の行は入れない）と Bottom Button Bar
 INSERT INTO `{PREFIX}site_plugins` (`id`, `name`, `plugincode`, `properties`, `disabled`) VALUES
