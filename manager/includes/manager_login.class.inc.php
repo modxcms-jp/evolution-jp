@@ -8,6 +8,7 @@ class EvoManagerLogin
 {
     /**
      * セッションを作り直して管理者としてのログインを成立させ、user_attributes を更新する。
+     * remove_locks の権限があれば、active_users の古いロックも消す。
      * $user は getUserInfo()・getUserFromName() の行
      */
     public static function establish(array $user): void
