@@ -166,11 +166,14 @@ if (!function_exists('apply_manager_style_defaults')) {
         $_style['icons_modules_large'] = $icon_path . '32x/modules.gif';
         $_style['icons_resources_large'] = $icon_path . '32x/resources.png';
         $_style['icons_elements_large'] = $icon_path . '32x/elements.png';
-        $_style['icons_template_large'] = $icon_path . '32x/template.png';
-        $_style['icons_tmplvar_large'] = $icon_path . '32x/tmplvar.png';
-        $_style['icons_chunk_large'] = $icon_path . '32x/chunk.png';
-        $_style['icons_snippet_large'] = $icon_path . '32x/snippet.png';
-        $_style['icons_plugin_large'] = $icon_path . '32x/plugin.png';
+        // 種類ごとの一覧のアイコン（EvoElementTypes の list.icon）。自前の images/ を持つテーマにファイルが無ければ、共通の画像を使う
+        foreach (EvoElementTypes::listTypes() as $type) {
+            $name = EvoElementTypes::get($type)['list']['icon'];
+            $file = "{$icon_path}32x/{$name}.png";
+            $_style["icons_{$name}_large"] = is_file(MODX_MANAGER_PATH . $file)
+                ? $file
+                : "media/style/common/images/icons/32x/{$name}.png";
+        }
         $_style['icons_security_large'] = $icon_path . '32x/users.png';
         $_style['icons_webusers_large'] = $icon_path . '32x/users.png';
         $_style['icons_sysinfo_large'] = $icon_path . '32x/info.png';
