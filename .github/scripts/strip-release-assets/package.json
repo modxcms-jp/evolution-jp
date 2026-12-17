@@ -1,0 +1,12 @@
+{
+  "name": "strip-release-assets",
+  "private": true,
+  "description": "配布 zip の JS・CSS からコメントと空白を落とす（build-release-zip.sh が使う）",
+  "type": "module",
+  "engines": {
+    "node": "^20.19.0 || >=22.7.0"
+  },
+  "dependencies": {
+    "esbuild": "0.25.12"
+  }
+}
