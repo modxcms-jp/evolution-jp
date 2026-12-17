@@ -11,7 +11,7 @@
 - [x] (2026-12-17) 計画の作成（今の作りの調査・設計）
 - [x] (2026-12-17) 本人の判断 7 つを計画に反映（a=76 の廃止・画面の名前・メニューの並び・独自の並びのサイトの扱い・ダッシュボードのアイコン・タブの id）
 - [ ] M0: main の a=76 の出力の記録
-- [ ] M1: 一覧の取得・描画の共通化（a=76 の見た目と動きは変えない）→ PR 1
+- [x] (2026-12-18) M1: 一覧の取得・描画の共通化（a=76 の見た目と動きは変えない）→ PR 1。7 人とも `main-76.json` と `m1-76.json` が一致（`cmp`）。PHPUnit は 7.4・8.5 とも 267 件 OK
 - [ ] M2: 種類ごとの画面・エレメント一覧（a=143）・a=76 の廃止・メニュー・ダッシュボード・戻り先・マイグレーション → PR 2 の前半
 - [ ] M3: 文言の見直し・docs・smoke.js・通しの検証・お試し環境 → PR 2 の後半
 
@@ -27,6 +27,8 @@
 - 英語の言語ファイルの `delete_category`（カテゴリーを消すリンクの文言）は `'Are you sure you want to delete this category name?'` で、リンクの名前ではなく確認の文になっている（日本語は「カテゴリー名を削除」）。
 - 廃止した画面の番号の前例は、形がそろっていない。a=29 は `switch` と `actionlist.inc.php` の両方から消してある。a=95（HTML のインポート）は `switch` からは消えたが、ヘッダーとフッターの番号の一覧・`setView()`・`actionlist.inc.php` に残っている。どちらも、開くと存在しない番号と同じ「まだ実装されていない機能」の画面になる（`manager/index.php` の `default`）。
 - ダッシュボードの大きいアイコン（32×32）は `manager/media/style/common/images/icons/32x/` の 12 個だけで、エレメントの種類ごとの絵は無い。使い回せるのは `elements.png`（3 つのブロックの絵）だけ。同梱の 7 テーマは自前の `images/`・`welcome.php`・`welcome.tpl` を持たず、どれも `common/` のものを使うので、画像とテンプレートは 1 組で足りる。
+- M1 の実装で、`renderType()`・`renderCategories()` の `<span>` の class の出し方は main と同じ空白にそろえた（種類ごとの一覧は `<span class="…">`、カテゴリー別の一覧は `<span  class="…">` と空白が 2 つ。どちらも class が無ければ `<span >`）。M2 で DOM を整理するなら、`diff` の基準（`main-76.json`）ごと見直す。
+- `.github/scripts/element-version-lint.php` は `php:8.3-cli` のイメージに git が無く動かない（`git を実行できません`）。M1 は `assets/` を変えないので対象外。M2 の `mm.inc.php` の変更のときは、git のあるイメージか、ホスト側で確かめる。
 
 ## Decision Log
 
