@@ -1342,65 +1342,16 @@ class DocumentParser
             return false;
         }
 
-        session_regenerate_id(true);
-
-        $_SESSION['usertype'] = 'manager'; // user is a backend user
-
-        // get permissions
-        $_SESSION['mgrShortname'] = $user['username'];
-        $_SESSION['mgrFullname'] = $user['fullname'];
-        $_SESSION['mgrEmail'] = $user['email'];
-        $_SESSION['mgrValidated'] = 1;
-        $_SESSION['mgrInternalKey'] = $userid;
-        $_SESSION['mgrFailedlogins'] = $user['failedlogincount'];
-        $_SESSION['mgrLogincount'] = $user['logincount']; // login count
-        $_SESSION['mgrRole'] = $user['role'];
-        if (!$this->manager) {
-            $this->loadExtension('ManagerAPI');
-        }
-        $_SESSION['mgrPermissions'] = $this->manager->getMgrPermissions($user['role']);
-        // successful login so reset fail count and update key values
-        db()->update(
-            [
-                'failedlogincount' => 0,
-                'logincount' => $user['logincount'] + 1,
-                'lastlogin' => $user['thislogin'],
-                'thislogin' => request_time(),
-                'sessionid' => session_id()
-            ],
-            $this->getFullTableName('user_attributes'),
-            'internalKey=' . (int)$userid
-        );
-
-        $_SESSION['mgrLastlogin'] = request_time();
-        // 表側のセッションの古い作成時刻を引き継がず、インストール前のセッション判定に切られないようにする
-        $_SESSION['modx.session.created.time'] = request_time();
-        $_SESSION['mgrDocgroups'] = $this->manager->getMgrDocgroups($userid);
+        require_once MODX_CORE_PATH . 'manager_login.class.inc.php';
+        EvoManagerLogin::establish($user);
 
         $_SESSION['modx.mgr.session.cookie.lifetime'] = get_strvar('rememberme')
             ? (int)($this->config['session.cookie.lifetime'] ?? 0)
             : 0
         ;
-        setcookie(
-            'modx_remember_manager',
-            $user['username'],
-            [
-                'expires' => get_strvar('rememberme')
-                    ? (int) strtotime('+1 month')
-                    : request_time() - 3600,
-                'path' => MODX_BASE_URL,
-                'domain' => '',
-                'secure' => init::is_ssl(),
-                'httponly' => true,
-                'samesite' => 'Lax' // クロスサイト保護に推奨
-            ]
-        );
+        EvoManagerLogin::rememberUsername((string) $user['username'], (bool) get_strvar('rememberme'));
 
         $this->recordLoginAttempt('auth_token', (int) $userid, (string) $user['username']);
-
-        if ($this->hasPermission('remove_locks')) {
-            $this->manager->remove_locks();
-        }
     }
 
     /**
