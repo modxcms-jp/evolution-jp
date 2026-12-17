@@ -122,6 +122,7 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | ファイル 1 つだけを配列で読む（補わない） | `evo()->readLexiconFile($path)` | どのキーを持つかを調べるときなど。`return [...]` の形と `$_lang` の形の両方を読める |
 | 言語のコードの形か確かめる | `evo()->isLanguageCode($code)` | `ja`・`en`・`pt-BR` の形だけ。旧い名前（`japanese-utf8`）は合わない |
 | 拡張の言語ファイル（`{$dir}{$code}.php`）を探す | `evo()->languageFile($dir, $code)` | コードの形に合い、ファイルがあればそのパス、ほかは空文字。パスを組み立てる前の確認も兼ねる |
+| 旧い言語の名前（`japanese-utf8`・`english`）を言語のコードに読み替える | `legacy_language_code($name)` | 旧い名前なら `ja`・`en`、ほかは空文字。実行時の読み替えの表はここだけ（マイグレーションは流れた時点の表を自分で持つ）。使うのはアップデート中の 2 画面と、Ditto・eForm の `&language`（`snippet_language_param()` が警告も残す）だけで、ほかには広げない |
 | 管理画面の言語の一覧（設定の選択肢） | `EvoSettingsForm::languages()` | `[コード => 各ファイルの language_name]` |
 
 ## ログイン履歴を扱う
