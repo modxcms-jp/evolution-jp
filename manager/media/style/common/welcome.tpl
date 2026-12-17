@@ -27,6 +27,8 @@
                             </div>
                             <div class="dashboard-buttons">
                                 [+iconElements+]
+                            </div>
+                            <div class="dashboard-buttons">
                                 [+iconFileManager+]
                                 [+UserManagerIcon+]
                                 [+WebUserManagerIcon+]

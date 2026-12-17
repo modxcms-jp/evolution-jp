@@ -61,11 +61,18 @@ if (manager()->canManageElement('module')) {
     $src = get_icon(lang('modules'), 106, style('icons_modules_large'), lang('manage_modules'));
     $modx->setPlaceholder('ModulesIcon', $src);
 }
-if (manager()->canOpenElementManager()) {
-    if (!isset($_style['icons_elements_large'])) {
-        $_style['icons_elements_large'] = MODX_MANAGER_URL . 'media/style/common/images/icons/32x/elements.png';
-    }
-    $src = get_icon(lang('element_management'), 76, style('icons_elements_large'), lang('element_management'));
+// 開ける一覧の画面（種類ごとの一覧とエレメント一覧）のアイコンを並べる
+require_once MODX_CORE_PATH . 'element_list.class.inc.php';
+$src = '';
+foreach (EvoElementList::entrances() as $entrance) {
+    $src .= get_icon(
+        hsc($entrance['title']),
+        hsc($entrance['url']),
+        hsc($entrance['icon']),
+        hsc($entrance['title'])
+    );
+}
+if ($src !== '') {
     $modx->setPlaceholder('ResourcesIcon', $src);
 }
 if (evo()->hasPermission('bk_manager')) {
