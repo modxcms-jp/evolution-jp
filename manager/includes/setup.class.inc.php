@@ -73,6 +73,16 @@ final class EvoSetup
     }
 
     /**
+     * InnoDB でない本体の表の名前。残っているうちは upgrade() が何も変えずに中断する
+     *
+     * @return string[]
+     */
+    public static function nonInnodbTables(string $prefix): array
+    {
+        return array_column(EvoMigrator::nonInnodbCoreTables($prefix) ?: [], 'name');
+    }
+
+    /**
      * 照合順序から文字セットを決める（utf8mb4_general_ci → utf8mb4）
      */
     public static function charsetOf(string $collation): string
@@ -420,13 +430,14 @@ final class EvoSetup
     }
 
     /**
-     * settings_version（設定を保存したバージョン、またはアップデートしたバージョン）を本体のバージョンにする。
+     * settings_version（設定を保存したバージョン、またはアップデートしたバージョン）を本体のバージョンにする
+     * （アップデート待ちの判定が比べる EvoMigrator::codeVersion() と同じ値）。
      * マイグレーションの記録の前に書くので、失敗したときは未適用のまま残り、再実行できる
      */
     public function updateSettingsVersion(): array
     {
         try {
-            $version = (string) evo()->getVersionData('version');
+            $version = EvoMigrator::codeVersion();
             db()->replace(
                 ['setting_name' => 'settings_version', 'setting_value' => db()->escape($version)],
                 '[+prefix+]system_settings'
@@ -542,7 +553,9 @@ final class EvoSetup
      *
      * @param array $options
      *   - convert_utf8mb4 (bool): 本体の表を utf8mb4 に変換するか。省くと変換しない
-     *   - offset_timezone_choice (?string): 時差の直し方（EvoOffsetTimezone::choices() のどれか）。省くと既定の直し方
+     *   - offset_timezone_choice (?string): 時差の直し方（EvoOffsetTimezone::choices() のどれか。選べない値は既定の直し方）。
+     *     null か省くと直し方を当てない（時差から時間帯を決められないサイトでは、移し替えのマイグレーションが
+     *     直し方を含む文で止まる。利用者が選んでいないのに、既定を黙って当てないため）
      *   - elements (?array): 入れ直す要素。種類 => 名前の配列。null か省くと selectedByDefault() に従う
      *   - manager_language (?string): system_settings に manager_language が無いときに、メールの文面に使う言語
      *   - htaccess (?array): ['base_url' => サイトの設置場所, 'server_software' => serverv('SERVER_SOFTWARE')]。
@@ -580,7 +593,9 @@ final class EvoSetup
         // 設定ファイルに書かれた値は、utf8mb4 への変換が設定ファイルを書き換える前に読む
         $configValues = self::upgradeConfigValues($charset);
 
-        $result['events'][] = $this->applyOffsetChoice((string) ($options['offset_timezone_choice'] ?? ''));
+        if (isset($options['offset_timezone_choice'])) {
+            $result['events'][] = $this->applyOffsetChoice((string) $options['offset_timezone_choice']);
+        }
 
         // マイグレーションは create_tables.sql より前に流す。古い形の表を baseline が直してから、
         // create_tables.sql が今の形で足りない表を作る（列を縮める処理も、utf8mb4 への変換より前に済ませる）
@@ -653,11 +668,10 @@ final class EvoSetup
 
     private function checkInnodb(string $prefix): array
     {
-        $remaining = EvoMigrator::nonInnodbCoreTables($prefix);
-        if (!$remaining) {
+        $tables = self::nonInnodbTables($prefix);
+        if (!$tables) {
             return self::event('innodb', 'ok');
         }
-        $tables = array_column($remaining, 'name');
         $this->log('Upgrade aborted: core tables that are not InnoDB remain', ['tables' => $tables], 'error');
         return self::event('innodb', 'failed', ['tables' => $tables]);
     }

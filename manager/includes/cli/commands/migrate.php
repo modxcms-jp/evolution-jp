@@ -26,7 +26,7 @@ $migrator = new EvoMigrator();
 // baseline を通していない DB は、Web のアップデーター（install/）で上げる（EvoMigrator::requiresInstaller()）
 try {
     $requiresInstaller = $migrator->requiresInstaller();
-    $migrator->pending();
+    $pendingMigrations = $migrator->pending();
 } catch (Throwable $e) {
     cli_usage('Error: ' . $e->getMessage());
 }
@@ -52,8 +52,30 @@ if ($missingFiles) {
     );
 }
 
+// InnoDB でない本体の表が残っていれば、upgrade() も同じ確かめで中断する。ほかの確かめより先に知らせるため、ここでも見る
+$prefix = (string) db()->table_prefix;
+$nonInnodbTables = EvoSetup::nonInnodbTables($prefix);
+if ($nonInnodbTables) {
+    migrate_print_event(['step' => 'innodb', 'status' => 'failed', 'data' => ['tables' => $nonInnodbTables]]);
+    exit(1);
+}
+
+// 時差から時間帯を決められないサイトは、直し方を利用者が選ぶ。移し替えのマイグレーションが止まるときと同じ文を、
+// 手前のマイグレーションを流す前に出す
+require_once MODX_CORE_PATH . 'offset_timezone.class.inc.php';
+if (in_array(EvoOffsetTimezone::MIGRATION_ID, $pendingMigrations, true)) {
+    $offsetPending = EvoOffsetTimezone::pendingChoice();
+    if ($offsetPending !== null) {
+        cli_usage(EvoOffsetTimezone::failureMessage(
+            $offsetPending['offset'],
+            $offsetPending['timezone'],
+            $prefix . 'system_settings'
+        ));
+    }
+}
+
 // utf8mb4 への変換は時間がかかり、text 系の列の型が広がって戻せないので、対象の表があるときは選ばせる
-$utf8mb4Targets = EvoSetup::utf8mb4Targets((string) db()->table_prefix);
+$utf8mb4Targets = EvoSetup::utf8mb4Targets($prefix);
 if ($utf8mb4Targets === null) {
     cli_usage('Error: could not list the tables to convert to utf8mb4: ' . db()->getLastError());
 }
@@ -78,7 +100,8 @@ $setup = new EvoSetup(static function (string $message, array $context, string $
 });
 
 try {
-    // .htaccess は書き換えない（CLI ではサイトの設置場所が分からず、RewriteBase を誤るため）。状態だけが出来事で返る
+    // .htaccess は書き換えない（CLI ではサイトの設置場所が分からず、RewriteBase を誤るため）。状態だけが出来事で返る。
+    // 時差の直し方は渡さない（上の確かめで、選ぶ必要のあるサイトは止めている）
     $result = $setup->upgrade([
         // 対象の表が無いときは、Web の既定と同じく行う（DB の既定の文字セットをそろえる）
         'convert_utf8mb4' => $convertUtf8mb4 ?? true,
@@ -226,7 +249,8 @@ function migrate_print_event(array $event): void
             if ($status === 'failed') {
                 cli_err("Failed to record the migrations: {$data['error']}");
             } elseif ($status === 'ok' && $data['migrations']) {
-                cli_out(sprintf('Recorded %d migrations', count($data['migrations'])));
+                $count = count($data['migrations']);
+                cli_out(sprintf('Recorded %d migration%s', $count, $count === 1 ? '' : 's'));
             }
             return;
 

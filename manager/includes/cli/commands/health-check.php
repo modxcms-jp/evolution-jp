@@ -60,7 +60,7 @@ if ($dbOk) {
                 EvoMigrator::codeVersion()
             )
         );
-        $updatePending = $pendingMigrations || $versionDiffers;
+        $updatePending = $migrator->updatePending();
     } catch (Throwable $e) {
         $checks[] = check('Database migrations', false, 'could not read the migrations: ' . $e->getMessage());
     }
