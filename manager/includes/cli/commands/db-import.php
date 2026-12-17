@@ -4,7 +4,7 @@ $inputPath = $args[0] ?? '';
 $inputPath = trim($inputPath);
 
 if ($inputPath === '') {
-    cli_usage('Usage: php evo.php db:import path/to/file.sql');
+    cli_usage('Usage: php evo.php db:import path/to/file.sql (or a snapshot file in the snapshot directory)');
 }
 
 if (!is_file($inputPath)) {
@@ -73,7 +73,7 @@ if ($result['pre_restore_failed']) {
 if ($preRestoreSkipped) {
     cli_out('Pre-restore snapshot: skipped (no tables with prefix ' . db()->table_prefix . ')');
 } else {
-    cli_out("Pre-restore snapshot: {$result['pre_restore']}");
+    cli_out("Pre-restore snapshot: {$result['pre_restore_file']}");
 }
 if (!$result['ok']) {
     cli_err("Error: statement {$result['failed_at']} failed: {$result['error']}");
@@ -81,7 +81,7 @@ if (!$result['ok']) {
     if ($preRestoreSkipped) {
         cli_usage('The database had no tables with the prefix before the import; there is no snapshot to restore from.');
     }
-    cli_usage("Restore the previous state from {$result['pre_restore']} in " . $backup->store()->dir());
+    cli_usage("Restore the previous state from {$result['pre_restore_file']} in " . $backup->store()->dir());
 }
 
 cli_out("Import completed. Executed: {$result['executed']}, Skipped: {$result['skipped']}");

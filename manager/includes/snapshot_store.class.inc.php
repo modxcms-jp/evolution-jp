@@ -1,8 +1,17 @@
 <?php
 
+require_once __DIR__ . '/guarded_file.class.inc.php';
+
 /**
- * スナップショット（サーバーの保存先に置くダンプ）の置き場所・保護の .htaccess・名前・一覧・世代を受け持つ。
+ * スナップショット（サーバーの保存先に置くダンプ）の置き場所・保護の .htaccess・名前・ファイルの形・一覧・世代を受け持つ。
  * 保存先の決め方（dir()）は、このクラスが持つ。
+ *
+ * スナップショットの名前（一覧に出す名前。.sql で終わる）と、保存先のファイルの名前は別。
+ * 作るファイルは「<名前から .sql を除いたもの>.<乱数>.php」で、先頭に GUARD の行を置く
+ * （URL で開かれても PHP として何も出さずに終わり、名前も推測できない。.htaccess に頼らない）。
+ * 以前の形（名前のとおりの .sql。GUARD の行なし）も、一覧・復元・ダウンロード・世代の削除の対象にする。
+ * 名前とファイルの対応は files()・path() が受け持つ。GUARD の行の付け外しは EvoGuardedFile（ログと共通）に任せ、
+ * このクラスでは seal()・open()・skipGuard() だけが呼ぶ
  */
 class EvoSnapshotStore
 {
@@ -11,6 +20,11 @@ class EvoSnapshotStore
     const PRE_RESTORE_PREFIX = 'pre-restore-';
     const KEEP = 10;
     const PRE_RESTORE_KEEP = 3;
+    // 作るファイルの先頭の行（EvoGuardedFile::GUARD）
+    const GUARD = EvoGuardedFile::GUARD;
+    // 作るファイルの名前（<名前から .sql を除いたもの>.<乱数 16 バイトの 16 進（小文字）>.php）。
+    // ファイルの名前がこの形かは、この式だけで判定する（displayName()・isStoredName()）
+    const STORED_NAME_PATTERN = '/\A(.+)\.' . EvoGuardedFile::TOKEN . '\.php\z/';
     const HTACCESS = "<IfModule mod_authz_core.c>\n    Require all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n    Order deny,allow\n    Deny from all\n</IfModule>\n";
     const DEFAULT_DIR = 'temp/backup/';
     // 以前の置き場所。保存先にはしないが、残った控えを読ませないよう、守る場所の一覧には入れる
@@ -23,13 +37,17 @@ class EvoSnapshotStore
     const OWN_ENTRY_PATTERN = '/\A(?:\.htaccess|index\.html|.+\.sql|dump.+|.+\.tmp)\z/i';
 
     private $configured;
+    private $rbBaseDir;
 
     /**
      * @param string|null $configured snapshot_path の値。null ならグローバル設定から読む（保存の前の値を確かめるときに渡す）
+     * @param string|null $rbBaseDir rb_base_dir の値。null ならグローバル設定から読む
+     *                               （設定を読み込んでいないアップデーターの中でも CLI と同じ判定にするため、マイグレーションが DB の値を渡す）
      */
-    public function __construct($configured = null)
+    public function __construct($configured = null, $rbBaseDir = null)
     {
         $this->configured = $configured;
+        $this->rbBaseDir = $rbBaseDir;
     }
 
     /**
@@ -98,7 +116,7 @@ class EvoSnapshotStore
             return self::SHARED;
         }
         // 管理画面・テンプレート・ファイルピッカーの置き場所と、その中や親には置かない（保護の .htaccess で表から見えなくなるため）
-        foreach (self::siteDirs($base) as $siteDir) {
+        foreach ($this->siteDirs($base) as $siteDir) {
             if (strpos($real, $siteDir) === 0 || strpos($siteDir, $real) === 0) {
                 return self::SHARED;
             }
@@ -117,12 +135,12 @@ class EvoSnapshotStore
     }
 
     // 表から読まれるサイトの置き場所の実パス（末尾に /）。サイトのフォルダそのものは含めない
-    private static function siteDirs($base)
+    private function siteDirs($base)
     {
         $dirs = [
             MODX_MANAGER_PATH,
             MODX_BASE_PATH . 'assets/templates/',
-            str_replace('[(base_path)]', MODX_BASE_PATH, (string)evo()->config('rb_base_dir', '')),
+            str_replace('[(base_path)]', MODX_BASE_PATH, (string)($this->rbBaseDir ?? evo()->config('rb_base_dir', ''))),
         ];
         $result = [];
         foreach ($dirs as $dir) {
@@ -158,7 +176,8 @@ class EvoSnapshotStore
                 continue;
             }
             // 読ませない .htaccess は上で受け付けた。ここに残る .htaccess は拒否の無いもの（守れないので断る）
-            if ($entry === '.htaccess' || is_dir($dir . '/' . $entry) || !preg_match(self::OWN_ENTRY_PATTERN, $entry)) {
+            if ($entry === '.htaccess' || is_dir($dir . '/' . $entry)
+                || (!preg_match(self::OWN_ENTRY_PATTERN, $entry) && !self::isStoredName($entry))) {
                 return false;
             }
         }
@@ -201,12 +220,18 @@ class EvoSnapshotStore
     }
 
     /**
-     * 保護の .htaccess を置く（無いか、古い書き方のときだけ書く）。
+     * 保護の .htaccess（無いか、古い書き方のときだけ書く）と、空の index.html（無いときだけ。
+     * .htaccess が効かないサーバーで、ファイルの一覧を見せない）を置く。
      * DB の設定を読めないインストーラーからも呼ぶので、置き場所は引数で受ける
      */
     public static function protect($dir)
     {
-        $htaccess = rtrim($dir, '/') . '/.htaccess';
+        $dir = rtrim($dir, '/') . '/';
+        $index = $dir . 'index.html';
+        if (!is_file($index) && file_put_contents($index, '') === false) {
+            return false;
+        }
+        $htaccess = $dir . '.htaccess';
         if (is_file($htaccess)) {
             $current = file_get_contents($htaccess);
             if ($current === false) {
@@ -262,6 +287,144 @@ class EvoSnapshotStore
         return is_string($name) && preg_match(self::FILE_NAME_PATTERN, $name) === 1;
     }
 
+    /**
+     * スナップショットの名前から、保存先に作るファイルの名前を作る（呼ぶたびに乱数が変わる）
+     */
+    public static function storedName($name)
+    {
+        return preg_replace('/\.sql\z/i', '', (string) $name) . '.' . EvoGuardedFile::token() . '.php';
+    }
+
+    /**
+     * 今の形（乱数つきの .php）で保存したファイルの名前か
+     */
+    public static function isStoredName($file)
+    {
+        return preg_match(self::STORED_NAME_PATTERN, (string) $file) === 1;
+    }
+
+    /**
+     * 保存先のファイルの名前から、スナップショットの名前を得る。以前の形（.sql）はファイルの名前のまま
+     */
+    public static function displayName($file)
+    {
+        if (preg_match(self::STORED_NAME_PATTERN, (string) $file, $m)) {
+            return $m[1] . '.sql';
+        }
+        return (string) $file;
+    }
+
+    /**
+     * ダンプのファイル $dump の先頭に GUARD の行を足して $path に置き、$dump を消す。
+     * 失敗したときは $path に中途半端なものを残さない（$dump は残る）
+     */
+    public static function seal($dump, $path)
+    {
+        $in = is_file($dump) ? fopen($dump, 'rb') : false;
+        if ($in === false) {
+            return false;
+        }
+        clearstatcache(true, $dump);
+        $ok = EvoGuardedFile::write($in, filesize($dump), $path);
+        fclose($in);
+        if (!$ok) {
+            return false;
+        }
+        unlink($dump);
+        return true;
+    }
+
+    /**
+     * 以前の形のスナップショット（名前のとおりの .sql）のファイル $legacy を、同じフォルダの今の形のファイルに
+     * 置き換え、そのパスを返す（できなければ false。$legacy はそのまま残る）。
+     * 一覧に出る名前・時刻（mtime）・権限は元のファイルのまま。ダンプはストリームで写す（メモリに読まない）。
+     * 先頭に GUARD の行のある .sql は、その行を二重にしない。
+     * 前の回が、今の形のファイルを置いたあと $legacy を消す前に止まっていたとき（同じ名前・大きさ・時刻で、本文も同じ）は、写し直さずに $legacy だけを消す
+     */
+    public static function convertLegacyFile($legacy)
+    {
+        $name = basename($legacy);
+        if (!is_file($legacy) || is_link($legacy) || !preg_match('/\.sql\z/', $name)) {
+            return false;
+        }
+        return EvoGuardedFile::replace($legacy, self::storedName($name), function ($file) use ($name) {
+            return self::isStoredName($file) && self::displayName($file) === $name;
+        });
+    }
+
+    /**
+     * 保存先に残る、以前の形のスナップショットのファイルの名前（新しい順）。
+     * 保存先が使えないとき（サイトの外・スナップショット専用でないフォルダ）は空
+     */
+    public function legacyFiles()
+    {
+        $files = [];
+        foreach ($this->files() as $file) {
+            if (!self::isStoredName($file['file'])) {
+                $files[] = $file['file'];
+            }
+        }
+        return $files;
+    }
+
+    /**
+     * $stream を、ダンプの本文の先頭（GUARD の行があればその次、無ければファイルの先頭）へ動かす。
+     * 行末は CRLF でもよい（FTP のテキスト転送を通ったファイル）。動かせなければ false
+     */
+    public static function skipGuard($stream)
+    {
+        return EvoGuardedFile::skipGuard($stream);
+    }
+
+    /**
+     * ダンプのファイルを開き、本文の先頭に合わせて返す（開けなければ false）。
+     * スナップショットのどちらの形も、それ以外のダンプ（アップロード・CLI に渡したファイル）も、これで読む
+     */
+    public static function open($path)
+    {
+        return EvoGuardedFile::open($path);
+    }
+
+    /**
+     * $name のスナップショットを保存先に書き、そのファイルの絶対パスを返す（書けなければ false）。
+     * $writer は callable($path): bool で、ダンプを $path に書く。$writer が true を返して何も書かなかったとき
+     * （書くものが無い）は、ファイルを作らずに '' を返す。
+     * 書く前から在った同じ名前のスナップショット（以前の形のものも）は、書けたあとに消す（同じ名前で作ると上書きになる）
+     */
+    public function save($name, callable $writer)
+    {
+        $dir = $this->dir();
+        $file = self::storedName($name);
+        $dump = $dir . $file . '.dump.tmp';
+        EvoGuardedFile::removeAtShutdown($dump);
+        $previous = $this->filesNamed($name);
+        $written = (bool) call_user_func($writer, $dump);
+        if ($written && !is_file($dump)) {
+            return '';
+        }
+        if (!$written || !self::seal($dump, $dir . $file)) {
+            if (is_file($dump)) {
+                @unlink($dump);
+            }
+            return false;
+        }
+        foreach ($previous as $existing) {
+            @unlink($dir . $existing['file']);
+        }
+        return $dir . $file;
+    }
+
+    // $name のスナップショットのファイル（files() の形。新しい順）。以前の形と今の形の両方が在れば 2 つ
+    private function filesNamed($name)
+    {
+        return array_values(array_filter($this->files(), function ($file) use ($name) {
+            return $file['name'] === $name;
+        }));
+    }
+
+    /**
+     * $name のスナップショットのファイルの絶対パス（無ければ false）
+     */
     public function path($name)
     {
         // 既存のファイルを読むので、作るときの規則より緩くする（日本語や空白を含む名前も通す）
@@ -270,11 +433,13 @@ class EvoSnapshotStore
             || !preg_match('/\.sql\z/i', $name)) {
             return false;
         }
-        if (!in_array($this->problem(), ['', self::UNWRITABLE], true)) {
+        $found = $this->filesNamed($name);
+        if (!$found) {
             return false;
         }
+        $file = $found[0]['file'];
         $dir = realpath($this->dir());
-        $path = realpath($this->dir() . $name);
+        $path = realpath($this->dir() . $file);
         if ($dir === false || $path === false || !is_file($path)) {
             return false;
         }
@@ -285,22 +450,29 @@ class EvoSnapshotStore
         return $path;
     }
 
+    /**
+     * スナップショットの一覧（新しい順）。name は一覧に出す名前、file は保存先のファイルの名前。
+     * 同じ名前が 2 つあるとき（以前の形と今の形）は、新しいほうが先
+     */
     public function files()
     {
         if (!in_array($this->problem(), ['', self::UNWRITABLE], true)) {
             return [];
         }
-        $paths = glob($this->dir() . '*.sql');
-        if ($paths === false) {
+        $legacy = glob($this->dir() . '*.sql');
+        $stored = glob($this->dir() . '*.php');
+        if ($legacy === false || $stored === false) {
             return [];
         }
         $files = [];
-        foreach ($paths as $path) {
-            if (!is_file($path)) {
+        foreach (array_merge($legacy, $stored) as $path) {
+            $file = basename($path);
+            if (!is_file($path) || (substr($file, -4) === '.php' && !self::isStoredName($file))) {
                 continue;
             }
             $files[] = [
-                'name'  => basename($path),
+                'name'  => self::displayName($file),
+                'file'  => $file,
                 'size'  => (int)filesize($path),
                 'mtime' => (int)filemtime($path),
             ];
@@ -323,12 +495,12 @@ class EvoSnapshotStore
             if (strpos($file['name'], self::PRE_RESTORE_PREFIX) === 0) {
                 $name = substr($file['name'], strlen(self::PRE_RESTORE_PREFIX));
                 if (preg_match(self::AUTO_NAME_PATTERN, $name)) {
-                    $preRestore[] = $file['name'];
+                    $preRestore[] = $file;
                 }
                 continue;
             }
             if (preg_match(self::AUTO_NAME_PATTERN, $file['name'])) {
-                $auto[] = $file['name'];
+                $auto[] = $file;
             }
         }
 
@@ -338,9 +510,9 @@ class EvoSnapshotStore
             array_slice($preRestore, self::PRE_RESTORE_KEEP)
         );
         $removed = [];
-        foreach ($targets as $name) {
-            if (@unlink($this->dir() . $name)) {
-                $removed[] = $name;
+        foreach ($targets as $file) {
+            if (@unlink($this->dir() . $file['file'])) {
+                $removed[] = $file['file'];
             }
         }
         return $removed;

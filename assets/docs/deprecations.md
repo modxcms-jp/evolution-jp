@@ -23,7 +23,8 @@
 | グローバル設定 `server_protocol`（画面の「サーバータイプ」。`[(server_protocol)]`・`config('server_protocol')`） | なし（警告なしで 1.3 で廃止） | 1.3 | `[(site_url)]`（常に https にするなら `fixed_site_url` を `https://` で書く。`site-url.md`） |
 | グローバル設定 `server_offset_time`（画面の「サーバーオフセットタイム」。`[(server_offset_time)]`・`config('server_offset_time')`） | なし（警告なしで 1.4 で廃止） | 1.4 | `site_timezone`（「サイトのタイムゾーン」。下の「1.4 で消した・変えたもの」） |
 | グローバル設定 `fe_editor_lang`（画面の「フロントエンドエディターの言語」。`[(fe_editor_lang)]`・`config('fe_editor_lang')`） | なし（警告なしで 1.4 で廃止） | 1.4 | なし（読んでいたのは1.1 系まで同梱していた旧 TinyMCE 3（`assets/plugins/tinymce/`。上書きで更新したサイトには残る）だけ。TinyMCE 7 は `manager_language` を使う。下の「1.4 で消した・変えたもの」） |
-| 言語の名前 `japanese-utf8`・`english`（言語ファイルの名前と、設定 `manager_language` の値） | 設定値の変更には警告なし（Ditto・eForm の &language とマイグレーションは警告を残す） | 1.4 | 言語のコード `ja`・`en`（下の「1.4 で消した・変えたもの」） |
+| 言語の名前 `japanese-utf8`・`english`（言語ファイルの名前と、設定 `manager_language` の値） | 設定値の変更には警告なし | 1.4 | 言語のコード `ja`・`en`（下の「1.4 で消した・変えたもの」） |
+| Ditto・eForm の `&language` の旧い言語の名前（`japanese-utf8`・`japanese-euc`・`english`） | 1.4 | 未定 | `ja`・`en` |
 | `config.inc.php` の `$https_port`（`init::is_ssl()` のポートの比較） | なし（警告なしで 1.4 で廃止） | 1.4 | なし（もともと効いていなかった。https を常にしたいときは `fixed_site_url` を `https://` で書く。下の「1.4 で消した・変えたもの」） |
 
 ### Document クラス
@@ -223,12 +224,40 @@ PR・Issue: #2241
 
 ### CLI の db:backup
 
-CLI の `db:backup` を `db:snapshot` に改名した。警告: なし。別名は残していない。`db:backup` を呼ぶと `Unknown command: db:backup` を出して終了コード 1 で終わる（cron の実行結果のメールなどで気づける）。引数（`--max`・`--driver`）と、作るスナップショットの中身・保存先・出力の行は変わらない。アップデートのマイグレーション（`20261203_120000_remove_cli_db_backup`）が、上書きで残った `manager/includes/cli/commands/db-backup.php` を消す。
+CLI の `db:backup` を `db:snapshot` に改名した。警告: なし。別名は残していない。`db:backup` を呼ぶと `Unknown command: db:backup` を出して終了コード 1 で終わる（cron の実行結果のメールなどで気づける）。引数（`--max`・`--driver`）と、作るスナップショットのダンプの中身・保存先は変わらない（保存先のファイルの名前と先頭の行、出力の行は、下の「スナップショットのファイルの形」で変わった）。アップデートのマイグレーション（`20261203_120000_remove_cli_db_backup`）が、上書きで残った `manager/includes/cli/commands/db-backup.php` を消す。
 
 - cron などで `php evo.php db:backup` を呼んでいるなら、`php evo.php db:snapshot` に書き換える
 - 管理画面のバックアップ管理（a=93）のタブ「バックアップ」は「ダウンロード」に、ボタン「選択したテーブルをバックアップ・ダウンロード」は「選択したテーブルをダウンロード」になった。「スナップショット」のタブはそのまま。言葉の決まりは `backup.md` の「言葉」
 
 PR・Issue: #1584
+
+### スナップショットのファイルの形
+
+DB のスナップショットの、保存先（既定は `temp/backup/`）のファイルの形を変えた。警告: なし。保存先のファイルは `<名前から .sql を除いたもの>.<乱数 32 桁>.php` になり、1 行目に `<?php __halt_compiler(); ?>` が入る（2 行目からがダンプ）。`.htaccess` が効かないサーバーで、URL から内容を読まれないようにするため。一覧に表示する名前（`.sql` で終わる）、設定 `snapshot_path`、ダンプの中身は変わらない。以前に作った `.sql` のスナップショットも、アップデートのマイグレーション（`20261216_100000_convert_legacy_snapshots`）が同じ形のファイルに置き換える（保存先の `<名前>.sql` は無くなる。一覧に表示する名前・日時・並びは同じ）。1.0 系の置き場所 `assets/backup/` に残る `.sql` も置き換える。置き換えられなかったファイル（書き込めない保存先など）は `.sql` のまま残り、システムログに件数の警告が残る。残った `.sql` と、あとから保存先に置いた `.sql` も、一覧・復元・ダウンロード・世代の削除の対象になる。作りは `backup.md` の「スナップショットのファイルの形」。
+
+- 保存先の `*.sql` を直接コピーする・`mysql` コマンドに流す運用（cron・手順書）は、新しく作ったスナップショットにも、アップデートの前に作ったスナップショットにも当たらなくなる（どちらも `.php` になる）。管理画面の一覧の「ダウンロード」（先頭の行を除いた `.sql` を渡す）か、`php evo.php db:import <ファイル>`（先頭の行のあるファイルをそのまま読む）を使う。`mysql` コマンドに流すなら `tail -n +2 <ファイル> | mysql ...` で 1 行目を除く
+- `$modx->snapshot('name')` のあとに `<保存先>/name.sql` を読むスニペット・プラグインは、ファイルが無いので読めない。戻り値（ファイルの大きさ。失敗は `false`）は同じ。ファイルは `(new EvoSnapshotStore())->path('name.sql')` で引く（読むときは `EvoSnapshotStore::open()` で開くと、先頭の行を飛ばす）
+- CLI の出力の行が変わった。出力を読んでいるスクリプトは直す
+  - `db:snapshot`・`content:extract-datauri` の `Backup written: <パス>` は、パスの末尾が `.<乱数>.php` になる
+  - `db:snapshot`・`content:extract-datauri` の `Removed old backup: <ファイル名>` と、`db:import` の `Pre-restore snapshot: <ファイル名>`・`Restore the previous state from <ファイル名> in <保存先>` は、保存先のファイルの名前（今の形なら `.<乱数>.php`、以前の形なら `.sql`）
+  - 書けなかったときの文は `Error: failed to write backup in <保存先>`（`content:extract-datauri` は `Error: failed to write the backup in <保存先>; nothing was changed.`）になり、ファイルのパスを含まない
+- `EvoSnapshotStore::files()` の各要素に `file`（保存先のファイルの名前）が増え、`name` は一覧に表示する名前（`.sql` で終わる）になった。以前は `name` がファイルの名前だった。`<保存先>/<name>` でファイルを開くコードは、`path($name)` を使う。`prune()`（と `EvoBackupManager::pruned()`）が返すのは、消したファイルの名前
+- 保存先に、空の `index.html` が無ければ置く
+
+PR・Issue: #2262
+
+### ログのファイルの形
+
+システムログ（`temp/logs/system/YYYY/MM/`）とインストールのログ（`temp/logs/install/YYYY/MM/`）のファイルの形を変えた。警告: なし。ファイルは `<種類>-YYYY-MM-DD.<乱数 32 桁>.php`（大きさの上限で回したファイルは `<種類>-YYYY-MM-DD.<世代>.<乱数 32 桁>.php`）になり、1 行目に `<?php __halt_compiler(); ?>` が入る（2 行目からが記録）。`.htaccess` が効かないサーバーで、URL から内容を読まれないようにするため。記録の中身（システムログは JSON Lines）、置き場所、保存日数（`system_log_keep_days`）、管理画面のシステムログ（a=114）と CLI（`log:tail`・`log:search`・`log:clear`）の表示・絞り込み・出力は変わらない。画面に表示する名前と、ダウンロードするファイルの名前・中身は、以前と同じ `system-YYYY-MM-DD.log`（1 行目を除いた JSON Lines）。以前に書かれた `.log` も、アップデートのマイグレーション（`20261216_110000_convert_legacy_logs`）が同じ形のファイルに置き換える。置き換えられなかったファイル（書き込めないフォルダなど）は `.log` のまま残り、システムログに件数の警告が残る。残った `.log` と、あとから置いた `.log` も、表示・検索・削除・保存日数での片付けの対象になる。作りは `file-storage.md` の「ログのファイルの形」。
+
+- `temp/logs/system/YYYY/MM/system-YYYY-MM-DD.log` を名前で開く運用（`tail -f`・監視・ログの収集・手順書）は、ファイルが無いので当たらなくなる。`php evo.php log:tail`・`log:search`（`--json` で 1 行 1 件の JSON）を使うか、名前を `system-YYYY-MM-DD.*.php` で探す（例: `tail -f temp/logs/system/2026/12/system-2026-12-16.*.php`）
+- ファイルを直接読むときは、1 行目が記録ではない。`tail -n +2 <ファイル>` で 1 行目を除く（`jq` などに流すとき）
+- ファイルの名前を `\.log$` で絞っている処理（ログの収集の設定・片付けのスクリプト）は、`.php` を対象に足す
+- `temp/logs/<種類>/.lock`（空のファイル。その日のファイルを作るときの鍵）が増える
+- インストーラーは、ログのパスをセッション（`install_log_path`）に持たなくなった。日付をまたいだインストール・アップデートのログは、日付ごとのファイルに分かれる
+- `SystemLogViewer::files()` の各要素の `name` は表示する名前（`.log` で終わる）になり、`date`（YYYY-MM-DD）・`generation`（0 が書き込み中、1 以上が回したファイル）が増えた。保存先のファイルの名前は `relative`・`path` に入る。並びは、同じ日の中で書き込み中のファイル、回したファイルの世代の小さい順（新しい順）になった。以前は回したファイルが書き込み中のファイルより先に並び、「最新」の表示と `log:tail` で、回したあとの同じ日の記録の順が前後していた
+
+PR・Issue: #2266
 
 ### config.inc.php の $https_port
 
@@ -424,7 +453,7 @@ PR・Issue: #2228
 
 ### 言語の名前
 
-言語ファイルの名前と、設定 `manager_language` の値を、古い MODX の名前（`japanese-utf8`・`english`）から言語のコード（`ja`・`en`）にした（#2144）。HTML の `lang` 属性・ブラウザー・TinyMCE と同じ形。コードは `ja`・`en` のほか、地域つきの `pt-BR`・`zh-Hant` のようなハイフン区切りも受け付ける（`evo()->isLanguageCode($code)`）。旧い名前は、この形に合わないので言語として扱われない。警告: なし。
+言語ファイルの名前と、設定 `manager_language` の値を、古い MODX の名前（`japanese-utf8`・`english`）から言語のコード（`ja`・`en`）にした（#2144）。HTML の `lang` 属性・ブラウザー・TinyMCE と同じ形。コードは `ja`・`en` のほか、地域つきの `pt-BR`・`zh-Hant` のようなハイフン区切りも受け付ける（`evo()->isLanguageCode($code)`）。旧い名前は、この形に合わないので言語として扱われない。警告: なし（Ditto・eForm の `&language` だけは読み替えて警告を残す。下の「効かなくなる書き方と書き換え方」）。
 
 ファイルの場所と名前:
 
@@ -450,7 +479,7 @@ PR・Issue: #2228
 - 本体の言語ファイルを直接 `include` する: ファイルの名前が変わったので、`evo()->getLexicon($code)` か `lang($key)` で読む
 - 拡張の言語ファイルを `manager_language` の値で探す（`lang/` の `japanese-utf8.inc.php`）: `ja.php` のように改名する。探す側は `evo()->languageFile($dir, $code)`（コードの形に合い、`{$dir}{$code}.php` があればそのパス、無ければ空文字）を使うと、コードの形の確認も済む。`evo()->loadLexicon($path)` は `{$path}<コード>.php` を読む
 - 国名のファイル `lang/country/<名前>_country.inc.php`: `lang/country/<コード>.php` に改名する
-- Ditto・eForm の呼び出しの `` &language=`japanese-utf8` ``・プロパティの値: `ja`・`en` に書き換える。書き換えなければ、そのファイルが無いので英語で出し、システムログに警告（`&language に指定した言語のファイルが無いので、英語で出しました`）を残す。`&language` を書かずに管理画面の言語を使うときは、ファイルが無くても警告を残さない
+- Ditto・eForm の呼び出しの `` &language=`japanese-utf8` ``・プロパティの値: `ja`・`en` に書き換える。ここだけは旧い名前を読み替えて動かす（`japanese-utf8`・`japanese-euc` は `ja`、`english` は `en`。大文字・小文字は区別しない。#2278）。`japanese-utf8`・`english` の出力は今までどおり（`japanese-euc` と大文字・小文字の違う値は、1.3 では英語で出力されたが、今は読み替えて ja・en で出力される）。読み替えたときは、システムログに警告（`logDeprecated()`。名前は `Ditto &language=japanese-utf8` の形で、同じ値は 1 回の要求で 1 回）を残す。文言は「Ditto の &language の値 japanese-utf8 は旧い言語の名前で、非推奨です。ja に書き換えてください（今は ja として読み替えています）」。読み替えを外す時期は未定（既定だった書き方で多くのサイトが使っているため。警告で書き換えを促す）。外したあとは、旧い名前はファイルがないので英語で出力される。読み替えの表は `legacy_language_code()`（`manager/includes/helpers.php`。アップデート中の 2 画面の読み替えと同じ表）。読み替えの対象外の値（`german` など）は、ファイルがないので英語で出力され、システムログに警告（`&language に指定した言語のファイルが無いので、英語で出しました`）を残す。`&language` を書かずに管理画面の言語を使うときは、ファイルがなくても警告を残さない
 - 旧 TinyMCE 3: 読んでいた `fe_editor_lang` を消したので、エディターの表示と設定の文言が英語になる（上の「fe_editor_lang」）。TinyMCE 7 は `manager_language` の値をそのまま使う（地域つきは `pt-BR` を `pt_BR` にする）
 
 PR・Issue: #2144

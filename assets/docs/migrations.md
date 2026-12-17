@@ -205,7 +205,7 @@ CLI は `.htaccess` を書き換えない（サイトの設置場所が分から
 
 ログの場所:
 
-- システムログ: `temp/logs/system/YYYY/MM/`（JSONLines。`php evo.php log:tail` / `log:search` で読める）。マイグレーションの失敗は、ID とエラーがここに残る。
+- システムログ: `temp/logs/system/YYYY/MM/`（JSONLines。`php evo.php log:tail` / `log:search` で読める。ファイルの形は `file-storage.md` の「ログのファイルの形」）。マイグレーションの失敗は、ID とエラーがここに残る。
 - インストールのログ: `temp/logs/install/YYYY/MM/`。アップデーターの進行と、適用したマイグレーションの ID（`Migrations applied`）が残る。CLI の `migrate` は、同じ文をシステムログ（出どころ `Upgrade`）に残す。
 
 よくある止まり方:
@@ -241,7 +241,7 @@ CLI は `.htaccess` を書き換えない（サイトの設置場所が分から
 - **`doc('TV名')` が TV の値の文字列を返す**: 1.0.24J〜1.0.26J と、2024 年 2 月 11 日より前の 1.1.0J の開発版（版の表示は `1.1.0J`）の関数 `doc()`（`manager/includes/helpers.php`）は、TV のときに TV の配列（`name`・`value` など）を返していた。リリースされた 1.1.0J から後は、値の文字列を返す。古い版に合わせて `doc('TV名')['value']` と書いたコードは、文字列に添字を付けることになり、PHP 8 では `Cannot access offset of type string on string` で止まってページが HTTP 500 になる（PHP 7.4 では警告が出て、値の 1 文字めだけが返る）。
   - `doc('TV名')['value']` は `doc('TV名.value')` に書き換える。古い版でも新しい版でも値の文字列を返す。新しい版だけで動かすなら `doc('TV名')` でもよい。`value` 以外も `doc('TV名.caption')` のようにドットでつないで取れる。
   - 対象は関数の `doc()` だけ。`evo()->doc('TV名')` と `$modx->documentObject['TV名']` は今も TV の配列を返すので、`['value']` を付けたままでよい。
-- **言語の名前（`japanese-utf8`・`english`）が言語のコード（`ja`・`en`）になった**: 言語ファイルの名前と `manager_language` の値（`fe_editor_lang` は消した。`deprecations.md`）。設定の値はマイグレーションが移すが、サイトのコード（`=== 'japanese-utf8'` の分岐、拡張の `lang/` の `japanese-utf8.inc.php`、Ditto・eForm の `` &language=`japanese-utf8` ``）は書き換える必要がある。書き換え方は `deprecations.md` の「言語の名前」。
+- **言語の名前（`japanese-utf8`・`english`）が言語のコード（`ja`・`en`）になった**: 言語ファイルの名前と `manager_language` の値（`fe_editor_lang` は消した。`deprecations.md`）。設定の値はマイグレーションが移すが、サイトのコード（`=== 'japanese-utf8'` の分岐、拡張の `lang/` の `japanese-utf8.inc.php`、Ditto・eForm の `` &language=`japanese-utf8` ``）は書き換える必要がある（Ditto・eForm の `&language` だけは、読み替えて警告で書き換えを促す。`deprecations.md` の「言語の名前」）。書き換え方は `deprecations.md` の「言語の名前」。
 - **`config.inc.php` を直接読むスクリプトと、`extra.config.php` の `$this`・`$modx`**: 新しい `config.inc.php` は 8 つの値の行だけで、`setlocale()`・`extra.config.php` の読み込み・`initialize.inc.php` の読み込みを持たない（アップデーターが書き直す）。`extra.config.php` と `initialize.inc.php` は本体が読む。
   - 自作のスクリプトが `include 'manager/includes/config.inc.php';` で DB の値を得ているなら、`extra.config.php` の上書きを受けなくなり、`initialize.inc.php` も読まれない。API モードで CMS を起動して（`define('MODX_API_MODE', true); include 'index.php';`）、`db()->hostname` などから読む（`architecture.md` の「設定ファイル（config.inc.php）と起動の順」）。
   - `extra.config.php` の中の `$this`・`$modx`（`DocumentParser`）は使えない。値の上書きは変数への代入で足りる。ほかの処理は `evo()`（か `global $modx;` のあとの `$modx`）で書く。
