@@ -108,8 +108,8 @@ php evo.php skill:sync --skill=issue-resolver
 - `config.inc.php` を書き直すと `$lastInstallTime` が変わるので、ログイン中の管理者はログインし直しになります。開発中にマイグレーションを 1 本足して流すだけでも起きます。
 - 次のときは、何も変えずに、理由を標準エラーに表示して終了コード 1 で終わります。
   - `00000000_baseline` が記録されていない（記録の表が無い DB を含む。1.2 系以前の DB）: `This database has not been upgraded with the installer yet. ...`。Web のアップデーター（`install/`）で上げてください。baseline のファイルがまだ無いときは、この確認では止めません。
-  - InnoDB でない本体の表が残っている: `These core tables are not InnoDB: ...`。変換は Web のアップデーターだけが行います。
   - `install/` の要るファイル（`sqlParser.class.php`・`convert2utf8mb4.php`・`sql/create_tables.sql`・`sql/system_eventnames.sql`・`tpl/config.inc.tpl`）が無い: `These files of the installer are missing: ...`。配布物の `install/` を置いてからやり直してください。
+  - InnoDB でない本体の表が残っている: `These core tables are not InnoDB: ...`。変換は Web のアップデーターだけが行います。
   - 時差（`server_offset_time`）と PHP の時間帯から時間帯を決められない（時差を時間帯へ移し替えるマイグレーションが未適用のサイトだけ）: `Cannot decide site_timezone ...` と、直し方の `php evo.php db:query ...` を表示します。どれかを実行してから、もう一度流してください。CLI は直し方を選びません（Web のアップデーターはオプション画面で選べます）。
   - `utf8mb4_general_ci` でない本体の表があるのに、`--convert-utf8mb4` も `--skip-utf8mb4` も付けていない: 対象の表の一覧と 2 つの選択肢を表示します。`--convert-utf8mb4` は変換します（大きなサイトでは時間がかかり、text 系の列の型が広がって戻せません）。`--skip-utf8mb4` は変換せずに進みます。対象の表が無ければ、どちらも付けずに進みます。2 つを同時に付けたとき・知らない引数は、使い方を表示して終了コード 1 です。
   - `manager/includes/config.inc.php` を書けない: `manager/includes/config.inc.php is not writable by this user. ...`。

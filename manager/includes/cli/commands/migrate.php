@@ -62,7 +62,6 @@ if ($nonInnodbTables) {
 
 // 時差から時間帯を決められないサイトは、直し方を利用者が選ぶ。移し替えのマイグレーションが止まるときと同じ文を、
 // 手前のマイグレーションを流す前に出す
-require_once MODX_CORE_PATH . 'offset_timezone.class.inc.php';
 if (in_array(EvoOffsetTimezone::MIGRATION_ID, $pendingMigrations, true)) {
     $offsetPending = EvoOffsetTimezone::pendingChoice();
     if ($offsetPending !== null) {
