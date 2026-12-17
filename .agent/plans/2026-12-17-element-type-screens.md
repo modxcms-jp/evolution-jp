@@ -228,8 +228,8 @@ Issue #2089 のコメントにも同じ内容がある。中身の細部（番�
 
 ### PR の分け方
 
-- PR 1（M1。ブランチ `feat/2089-element-type-screens`、base は `main`、本文に `Refs #2089`）: 共通化だけ。a=76 の見た目と動きは変わらない。
-- PR 2（M2・M3。PR 1 のブランチから切った `feat/2089-element-menu-switch`、base は PR 1 のブランチ。PR 1 のマージ後に base を `main` へ替える。本文に `Closes #2089`）: 画面を分ける・a=76 の廃止・メニュー・ダッシュボード・戻り先・マイグレーション・文言・docs・smoke.js。互換に関わる変更（a=76・タブの id・`element_management` の項目）を本文の `備考` に書く。
+- PR 1（M1。ブランチ `feat/2089-element-list-common`（Issue に紐づけない。紐づいたブランチの PR は、本文が `Refs` でもマージで Issue を閉じるため）、base は `main`、本文に `Refs #2089`）: 共通化だけ。a=76 の見た目と動きは変わらない。
+- PR 2（M2・M3。Issue に紐づいた `feat/2089-element-type-screens`（M1 のコミットを含む）、base は PR 1 のブランチ。PR 1 のマージ後に base を `main` へ替える。本文に `Closes #2089`）: 画面を分ける・a=76 の廃止・メニュー・ダッシュボード・戻り先・マイグレーション・文言・docs・smoke.js。互換に関わる変更（a=76・タブの id・`element_management` の項目）を本文の `備考` に書く。
 
 PR のタイトルと本文は `.github/codex-pr-rules.md` に従う。
 
@@ -280,7 +280,7 @@ PR のタイトルと本文は `.github/codex-pr-rules.md` に従う。
 
 ### M2: 種類ごとの画面・a=76 の廃止・メニュー・ダッシュボード・戻り先・マイグレーション（PR 2 の前半）
 
-PR 1 のブランチから `feat/2089-element-menu-switch` を切る。
+`feat/2089-element-type-screens`（M1 のコミットまで PR 1 のブランチと同じ）で続ける。
 
 1. 編集: `manager/includes/form_flow.class.inc.php`。`SCREENS` の `close` を、template 138・tmplvar 139・chunk 140・snippet 141・plugin 142 にし、`'category' => ['close' => 143]` を足す（コメントに「エレメント一覧。全種類をカテゴリー別に並べる画面で、カテゴリーの削除のあとの戻り先」）。`closeUrl(string $kind, array $extra = []): string`（`url(['a' => screen($kind, 'close')] + $extra)`）を足し、`afterSaveUrl()` の close の分岐と `EvoElementTypes::deletedUrl()` をこれで書く。
 2. 編集: `manager/includes/lang/ja.php`・`en.php`。`template_list`（テンプレート一覧 / Template List）・`tmplvar_list`（テンプレート変数一覧 / Template Variable List）・`chunk_list`（チャンク一覧 / Chunk List）・`snippet_list`（スニペット一覧 / Snippet List）・`plugin_list`（プラグイン一覧 / Plugin List）を足す。英語の `element_categories` を `'Element List'` に、`delete_category` を `'Delete category name'`（今は確認の文になっている）に直す。`element_management` のキーは残す。
@@ -448,7 +448,7 @@ PR 1 のブランチから `feat/2089-element-menu-switch` を切る。
 - 後続: #2090（一覧の表・検索・絞り込み・並べ替え・一覧からの削除）、#2091（最終更新日時）。この計画には含めない。
 - 関連: #2287（メニューの設定 `topmenu_*` の廃止。この計画のあと。この計画では既定値の差し替えで済ませる）。
 - 関連（どれも閉じている）: #1622（削除・複製の共通化）、#1624（保存の戻り先を `EvoFormFlow` に）、#1630（画面の番号の決め打ちを `EvoFormFlow` から作る）、#1853（閲覧と新規作成の権限）、#1743（エレメントのロックの廃止）、#1357（権限の表）。
-- ブランチ: `feat/2089-element-type-screens`（PR 1。Issue に紐づけ済み）、`feat/2089-element-menu-switch`（PR 2。PR 1 のブランチから切る）。
+- ブランチ: `feat/2089-element-list-common`（PR 1。M1 の時点の `feat/2089-element-type-screens` から作り、Issue に紐づけない）、`feat/2089-element-type-screens`（PR 2。Issue に紐づけ済み）。
 - 主なファイル: `manager/actions/element/resources.static.php`（M2 で `element_categories.static.php` に改名）、`manager/actions/element/element_list.static.php`（新規）、`manager/includes/element_list.class.inc.php`（新規）、`manager/includes/element_types.class.inc.php`、`manager/includes/form_flow.class.inc.php`、`manager/includes/extenders/ex_managerapi.php`、`manager/index.php`、`manager/includes/actionlist.inc.php`、`manager/frames/menu.php`、`manager/includes/default.config.php`、`manager/includes/migrations/<ID>_split_element_menu.php`（新規）、`manager/actions/main/welcome.static.php`、`manager/media/style/common/welcome.php`・`welcome.tpl`・`style.defaults.php`、`manager/media/style/common/images/icons/32x/` の 5 つの画像（新規）、`.github/validation/smoke.js`、`tests/Unit/ElementTypesTest.php`（新規）。
 - 想定するコミットの単位:
     - M1: `refactor(element): エレメントの一覧の取得と描画を EvoElementList にまとめる`（`element_types`・`element_list`・`ex_managerapi`・`resources.static.php`）／`test(element): エレメントの種類の一覧の定義を確かめる`（`tests/`）
