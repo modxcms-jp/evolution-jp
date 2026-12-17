@@ -2,7 +2,7 @@
 if (!isset($modx) || !evo()->isLoggedin()) {
     exit;
 }
-require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
+require_once MODX_CORE_PATH . 'element_list.class.inc.php';
 ?>
     <script type="text/javascript">
         function deleteCategory(catid) {
@@ -34,7 +34,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                         <li><a class="default" href="index.php?a=19"><?= lang('new_template') ?>
                             </a></li>
                     </ul>
-                    <?= createResourceList('site_templates', 16, 'templatename') ?>
+                    <?= EvoElementList::renderType('template') ?>
                 </div>
             <?php } ?>
 
@@ -51,7 +51,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                         <li><a class="default" href="index.php?a=300"><?= lang('new_tmplvars') ?>
                             </a></li>
                     </ul>
-                    <?= createResourceList('site_tmplvars', 301) ?>
+                    <?= EvoElementList::renderType('tmplvar') ?>
                 </div>
             <?php } ?>
 
@@ -65,7 +65,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                         <li><a class="default" href="index.php?a=77"><?= lang('new_htmlsnippet') ?>
                             </a></li>
                     </ul>
-                    <?= createResourceList('site_htmlsnippets', 78) ?>
+                    <?= EvoElementList::renderType('chunk') ?>
                 </div>
             <?php } ?>
 
@@ -79,7 +79,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                         <li><a class="default" href="index.php?a=23"><?= lang('new_snippet') ?>
                             </a></li>
                     </ul>
-                    <?= createResourceList('site_snippets', 22) ?>
+                    <?= EvoElementList::renderType('snippet') ?>
                 </div>
             <?php } ?>
 
@@ -96,7 +96,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                             <li><a href="index.php?a=100" data-modal><?= lang('plugin_priority') ?>
                             </a></li><?php } ?>
                     </ul>
-                    <?= createResourceList('site_plugins', 102) ?>
+                    <?= EvoElementList::renderType('plugin') ?>
                 </div>
             <?php } ?>
 
@@ -106,7 +106,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                 <div><?= lang('category_msg') ?></div>
                 <br/>
                 <ul>
-                    <?= createCategoryList() ?>
+                    <?= EvoElementList::renderCategories() ?>
                 </ul>
             </div>
         </div>
@@ -115,238 +115,3 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
         var tpstatus = <?= config('remember_last_tab') == 0 ? 'false' : 'true' ?>;
         tpElements = new WebFXTabPane(document.getElementById("elementsPane"), tpstatus);
     </script>
-<?php
-function createResourceList($element_name, $action, $nameField = 'name')
-{
-    global $modx, $modx_textdir;
-
-    $preCat = '';
-    $insideUl = 0;
-    $output = '<ul>';
-    $rows = getArray($element_name, $action, $nameField);
-    if (is_array($rows) && 0 < count($rows)) {
-        $ph['action'] = $action;
-        $ph['rlm'] = $modx_textdir === 'rtl' ? '&rlm;' : '';
-        foreach ($rows as $row) {
-            $row['category'] = hsc($row['category']);
-            if ($preCat !== $row['category']) {
-                $output .= $insideUl ? '</ul>' : '';
-                $output .= '<li><strong>' . $row['category'] . '</strong><ul>';
-                $insideUl = 1;
-            }
-            $preCat = $row['category'];
-
-            $ph['id'] = $row['id'];
-            $ph['class'] = addclass($element_name, $row);
-            $ph['name'] = hsc($row['name']);
-            $ph['description'] = element_version_html($row['version']) . element_description_html($row['description'])
-                . EvoElementPropertiesForm::unsupportedBadge($row);
-            $src = title($element_name);
-            foreach ($ph as $k => $v) {
-                $k = "[+{$k}+]";
-                $src = str_replace($k, $v, $src);
-            }
-            $output .= $src;
-        }
-    } else {
-        $output .= $rows;
-    }
-    $output .= $insideUl ? '</ul>' : '';
-    $output .= '</ul>';
-    return $output;
-}
-
-function title($element_name)
-{
-    return sprintf(
-        '<li><span [+class+]><a href="index.php?id=[+id+]&amp;a=[+action+]">%s</a>[+rlm+]</span> [+description+]</li>',
-        in_array($element_name, ['site_templates', 'site_tmplvars']) ? '[[+id+]] [+name+]' : '[+name+]'
-    );
-}
-
-function addclass($element_name, $row)
-{
-    if ($element_name === 'site_plugins') {
-        return $row['disabled'] ? 'class="disabledPlugin"' : '';
-    }
-    if ($element_name === 'site_htmlsnippets') {
-        return ($row['published'] === '0') ? 'class="unpublished"' : '';
-    }
-    return '';
-}
-
-function getArray($element_name, $action, $nameField = 'name')
-{
-    global $modx;
-
-    $tbl_element_name = evo()->getFullTableName($element_name);
-    $tbl_categories = evo()->getFullTableName('categories');
-    $no_category = db()->escape(lang('no_category'));
-
-    switch ($element_name) {
-        case 'site_plugins':
-            $f[] = "{$tbl_element_name}.disabled";
-            break;
-        case 'site_htmlsnippets':
-            $f[] = "{$tbl_element_name}.published";
-            break;
-        case 'site_tmplvars':
-            $f[] = "{$tbl_element_name}.rank";
-            break;
-    }
-    $f[] = "{$tbl_element_name}.{$nameField} as name";
-    $f[] = "{$tbl_element_name}.id";
-    $f[] = "{$tbl_element_name}.description";
-    $f[] = "{$tbl_element_name}.version";
-    foreach (EvoElementTypes::all() as $type => $definition) {
-        // requires を書ける種類（スニペット・プラグイン）は、一覧に「動かない」知らせを出すため manifest_path を読む
-        if ($definition['table'] === $element_name && in_array('requires', EvoElementTypes::manifest($type)['keys'], true)) {
-            $f[] = "{$tbl_element_name}.manifest_path";
-        }
-    }
-    $f[] = "if(isnull({$tbl_categories}.category),'{$no_category}',{$tbl_categories}.category) as category";
-    $fields = implode(',', $f);
-    $from = "{$tbl_element_name} left join {$tbl_categories} on {$tbl_element_name}.category = {$tbl_categories}.id";
-    if ($element_name == 'site_tmplvars') {
-        $orderby = "category ASC, {$tbl_element_name}.rank ASC, name ASC";
-    } else {
-        $orderby = 'category ASC, name ASC';
-    }
-
-    $rs = db()->select($fields, $from, '', $orderby);
-    $limit = db()->count($rs);
-    if ($limit < 1) {
-        return lang('no_results');
-    }
-
-    $rows = [];
-    while ($row = db()->getRow($rs)) {
-        $rows[$row['id']] = $row;
-    }
-    return $rows;
-}
-
-function createCategoryList()
-{
-    global $modx;
-
-    $displayInfo = [];
-    $hasPermission = 0;
-    if (manager()->canManageElement('plugin')) {
-        $displayInfo['plugin'] = ['table' => 'site_plugins', 'action' => 102, 'name' => lang('manage_plugins')];
-        $hasPermission = 1;
-    }
-    if (manager()->canManageElement('snippet')) {
-        $displayInfo['snippet'] = [
-            'table' => 'site_snippets',
-            'action' => 22,
-            'name' => lang('manage_snippets')
-        ];
-        $hasPermission = 1;
-    }
-    if (manager()->canManageElement('chunk')) {
-        $displayInfo['htmlsnippet'] = [
-            'table' => 'site_htmlsnippets',
-            'action' => 78,
-            'name' => lang('manage_htmlsnippets')
-        ];
-        $hasPermission = 1;
-    }
-    if (manager()->canManageElement('template')) {
-        $displayInfo['templates'] = [
-            'table' => 'site_templates',
-            'action' => 16,
-            'name' => lang('manage_templates')
-        ];
-        $displayInfo['tmplvars'] = ['table' => 'site_tmplvars', 'action' => 301, 'name' => lang('tmplvars')];
-        $hasPermission = 1;
-    }
-    if (manager()->canManageElement('module')) {
-        $displayInfo['modules'] = ['table' => 'site_modules', 'action' => 108, 'name' => lang('modules')];
-        $hasPermission = 1;
-    }
-
-    //Category Delete permission check
-    $delPerm = manager()->canSaveAnyElement() ? 1 : 0;
-
-    if ($hasPermission) {
-        $finalInfo = [];
-
-        foreach ($displayInfo as $n => $v) {
-            $tbl_elm = evo()->getFullTableName($v['table']);
-            $tbl_categories = evo()->getFullTableName('categories');
-            if ($v['table'] == 'site_templates') {
-                $fields = 'templatename as name, ';
-            } elseif ($v['table'] == 'site_plugins') {
-                $fields = "{$tbl_elm}.disabled, name, ";
-            } elseif ($v['table'] == 'site_htmlsnippets') {
-                $fields = "{$tbl_elm}.published, name, ";
-            } else {
-                $fields = 'name, ';
-            }
-            $fields .= "{$tbl_elm}.id, description, {$tbl_elm}.version, {$tbl_categories}.category, {$tbl_categories}.id as catid";
-
-            $from = "{$tbl_elm} left join {$tbl_categories} on {$tbl_elm}.category = {$tbl_categories}.id";
-            $orderby = "{$tbl_categories}.category ASC, name ASC";
-            if ($v['table'] == 'site_plugins') {
-                $orderby = "{$tbl_elm}.disabled ASC, {$orderby}";
-            }
-            $rs = db()->select($fields, $from, '', $orderby);
-            $limit = db()->count($rs);
-            if ($limit > 0) {
-                while ($row = db()->getRow($rs)) {
-                    $row['type'] = $v['name'];
-                    $row['action'] = $v['action'];
-                    if (empty($row['category'])) {
-                        $row['category'] = lang('no_category');
-                    }
-                    $finalInfo[] = $row;
-                }
-            }
-        }
-
-        foreach ($finalInfo as $n => $v) {
-            $category[$n] = $v['category'];
-            $name[$n] = $v['name'];
-        }
-
-        array_multisort($category, SORT_ASC, $name, SORT_ASC, $finalInfo);
-
-        $preCat = '';
-        $insideUl = 0;
-        foreach ($finalInfo as $n => $v) {
-            if ($preCat !== $v['category']) {
-                echo $insideUl ? '</ul>' : '';
-                if ($v['category'] == lang('no_category') || !$delPerm) {
-                    echo '<li><strong>' . hsc($v['category']) . '</strong><ul>';
-                } else {
-                    echo '<li><strong>' . hsc($v['category']) . '</strong> (<a href="javascript:deleteCategory(\'' . (int)$v['catid'] . '\');">' . lang('delete_category') . '</a>)<ul>';
-                }
-                $insideUl = 1;
-            }
-            $ph = [];
-            if (array_key_exists('disabled', $v) && $v['disabled']) {
-                $ph['class'] = ' class="disabledPlugin"';
-            }
-            if (array_key_exists('published', $v) && $v['published'] === '0') {
-                $ph['class'] = ' class="unpublished"';
-            } elseif (!isset($ph['class'])) {
-                $ph['class'] = '';
-            }
-            $ph['id'] = $v['id'];
-            $ph['action'] = $v['action'];
-            $ph['name'] = hsc($v['name']);
-            $ph['type'] = $v['type'];
-            $summary = element_version_html($v['version']) . element_description_html($v['description']);
-            $ph['description'] = trim($summary) !== '' ? ' - ' . $summary : '';
-            $tpl = '<li><span [+class+]><a href="index.php?id=[+id+]&amp;a=[+action+]">[+name+]</a></span> ([+type+])[+description+]</li>';
-            foreach ($ph as $k => $value) {
-                $k = '[+' . $k . '+]';
-                $tpl = str_replace($k, $value, $tpl);
-            }
-            echo $tpl;
-            $preCat = $v['category'];
-        }
-        echo $insideUl ? '</ul>' : '';
-    }
-}
