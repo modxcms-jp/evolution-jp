@@ -65,8 +65,10 @@ if (!function_exists('evo_render_update_pending_page')) {
 
 if (!function_exists('evo_has_pending_migrations')) {
     /**
-     * アップデート待ち（未適用のマイグレーションがある）かどうか。判定は EvoMigrator::hasPending() の 1 つだけ。
-     * リクエストごとに走るので、ファイルの一覧（glob 1 回）と記録の表の SELECT 1 回以上は足さない。例外は外に出さない
+     * アップデート待ちかどうか。判定は EvoMigrator::updatePending() の 1 つだけ
+     * （未適用のマイグレーションがある、または DB の settings_version が本体のバージョンと違う）。
+     * リクエストごとに走るので、ファイルの一覧（glob 1 回）、記録の表の SELECT 1 回、
+     * 未適用が無いときの system_settings の SELECT 1 回以上は足さない。例外は外に出さない
      */
     function evo_has_pending_migrations($modx)
     {
@@ -76,9 +78,9 @@ if (!function_exists('evo_has_pending_migrations')) {
 
         try {
             require_once MODX_CORE_PATH . 'migrator.class.inc.php';
-            return (new EvoMigrator())->hasPending();
+            return (new EvoMigrator())->updatePending();
         } catch (Throwable $e) {
-            // ガード自身の失敗で公開側を壊さないよう、ここでは通す（hasPending() は記録を読めなければ true に倒す）
+            // ガード自身の失敗で公開側を壊さないよう、ここでは通す（updatePending() は読めなければ true に倒す）
             return false;
         }
     }

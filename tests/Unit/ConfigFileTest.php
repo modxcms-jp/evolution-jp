@@ -197,4 +197,61 @@ PHP;
     {
         $this->assertSame([], EvoConfigFile::defaults($this->dir . 'none.php', ['dbase' => 'X']));
     }
+
+    public function testTemplateEnvNamesReadsVariablesWrappedInEnv(): void
+    {
+        $this->write(
+            'config.inc.tpl',
+            "<?php\n\$database_type               = [+database_type+];\n"
+            . "\$database_server             = env('DB_HOST', [+database_server+]);\n"
+            . "\$dbase                       = env('DB_DATABASE', [+dbase+]);\n"
+            . "    \$table_prefix = env('TABLE_PREFIX', [+table_prefix+]);\n"
+            . "\n\$lastInstallTime             = [+lastInstallTime+];\n"
+        );
+        $this->assertSame(
+            ['database_server' => 'DB_HOST', 'dbase' => 'DB_DATABASE'],
+            EvoConfigFile::templateEnvNames($this->dir . 'config.inc.tpl')
+        );
+    }
+
+    public function testShippedTemplateWrapsTheConnectionValuesInEnv(): void
+    {
+        $this->assertSame(
+            [
+                'database_server' => 'DB_HOST',
+                'database_user' => 'DB_USERNAME',
+                'database_password' => 'DB_PASSWORD',
+                'database_connection_charset' => 'DB_CHARSET',
+                'dbase' => 'DB_DATABASE',
+                'table_prefix' => 'TABLE_PREFIX',
+            ],
+            EvoConfigFile::templateEnvNames(__DIR__ . '/../../install/tpl/config.inc.tpl')
+        );
+    }
+
+    public function testBuiltConfigReadsBackTheSameValues(): void
+    {
+        $values = [
+            'database_type' => 'mysqli',
+            'database_server' => "it's\\host",
+            'database_user' => 'us$er"x',
+            'database_password' => "p'a\\\\s\$s{\$x}?>\n[+dbase+]",
+            'database_connection_charset' => 'utf8mb4',
+            'dbase' => 'evo\\',
+            'table_prefix' => 'modx_',
+            'lastInstallTime' => 1700000000,
+        ];
+        // env() は helpers.php のもの。テストの環境には DB_HOST などが無いので、既定値（書いた値）が返る
+        $template = file_get_contents(__DIR__ . '/../../install/tpl/config.inc.tpl');
+        $this->write('config.inc.php', EvoConfigFile::build($template, $values));
+        $this->assertSame($values, EvoConfigFile::read($this->dir . 'config.inc.php'));
+    }
+
+    public function testBuildLeavesUnknownTagsAndDoesNotReplaceInsideValues(): void
+    {
+        $this->assertSame(
+            "'[+b+]' [+c+] 'x'",
+            EvoConfigFile::build('[+a+] [+c+] [+b+]', ['a' => '[+b+]', 'b' => 'x'])
+        );
+    }
 }

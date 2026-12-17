@@ -3,6 +3,7 @@ ini_set('display_errors', 1);
 
 require_once MODX_BASE_PATH . 'manager/includes/config_file.class.inc.php';
 require_once MODX_BASE_PATH . 'manager/includes/element_installer.class.inc.php';
+require_once MODX_BASE_PATH . 'manager/includes/setup.class.inc.php';
 
 function getOption($fieldName)
 {
@@ -220,7 +221,6 @@ function isUnsupportedOldDb()
 function isUpGradeable()
 {
     error_reporting(E_ALL & ~E_NOTICE);
-    sessionv('*config_defaults', []);
 
     // config.inc.php の存在確認
     if (!managerConfigExists()) {
@@ -255,43 +255,22 @@ function isUpGradeable()
     }
 
     // アップグレード可能 - データベース情報をセッションに保存
-    $collation = getCurrentCollation();
+    $collation = EvoSetup::currentCollation();
     if (!$collation) {
         throw new Exception('Failed to get collation');
     }
 
+    // 設定ファイルに書き直す値は、実行の段で EvoSetup::upgradeConfigValues() が設定ファイルから作る。
+    // ここでセッションに入れる値は、このあとの画面の DB 接続に使う
     sessionv('*database_server', $database_server);
     sessionv('*database_user', $database_user);
     sessionv('*database_password', $database_password);
     sessionv('*dbase', $modx->db->dbname);
     sessionv('*table_prefix', $table_prefix);
-    // 書き直す設定ファイルには、.env・extra.config.php を通す前の、ファイルに書かれた値を使う（#2249）
-    // 文字セットは DB の照合順序から決めて（変換後の値を書く必要がある）設定ファイルの値は使わない
-    $envNames = array_diff_key(configTemplateEnvNames(), ['database_connection_charset' => true]);
-    sessionv('*config_defaults', EvoConfigFile::defaults(EvoConfigFile::path(), $envNames));
-
-    $underscorePos = strpos($collation, '_');
-    sessionv('*database_charset', $underscorePos !== false ? substr($collation, 0, $underscorePos) : $collation);
+    sessionv('*database_charset', EvoSetup::charsetOf($collation));
     sessionv('*database_collation', $collation);
 
     return 1;
-}
-
-function getCurrentCollation()
-{
-    $rs = db()->query(
-        sprintf(
-            'SHOW FULL COLUMNS FROM `%s`',
-            str_replace('[+prefix+]', db()->table_prefix, '[+prefix+]site_content')
-        )
-    );
-    while ($row = db()->getRow($rs)) {
-        if ($row['Field'] != 'content' || !isset($row['Collation'])) {
-            continue;
-        }
-        return $row['Collation'];
-    }
-    return false;
 }
 
 function result($status = 'ok', $ph = [])
@@ -559,42 +538,26 @@ function lang_name()
     return sessionv('install_language', browser_lang());
 }
 
-// DB の既定の文字セットを utf8mb4 にする。変更できなくても止めず、画面とログで知らせる
-function convertDatabaseDefault($convert, $collation)
-{
-    if ($convert->convertDb($collation)) {
-        return true;
-    }
-    log_install_event('Failed to change the database default charset to utf8mb4', [
-        'collation' => $collation,
-        'error' => db()->conn->error
-    ]);
-    printf(
-        '<p><span class="notok">%s</span></p>',
-        sprintf(
-            lang('database_default_charset_failed'),
-            hsc(db()->dbase),
-            hsc($collation)
-        )
-    );
-    return false;
-}
-
-// 新規インストールで、表を作る前に呼ぶ。選んだ文字セットが utf8mb4 で、DB の既定がそうでないとき、既定を utf8mb4 にする
-// （既定が latin1 などのままだと、接続の character_set_connection がそれになり、日本語が ? で保存される）
-function prepareDatabaseDefaultForInstall()
+/**
+ * 新規インストールで、表を作る前に呼ぶ。選んだ文字セットが utf8mb4 で、DB の既定がそうでないとき、既定を utf8mb4 にする
+ * （既定が latin1 などのままだと、接続の character_set_connection がそれになり、日本語が ? で保存される）
+ *
+ * @return array|null 既定を変えようとしたときの EvoSetup::changeDatabaseDefault() の出来事。変える必要が無ければ null
+ */
+function prepareDatabaseDefaultForInstall(EvoSetup $setup)
 {
     if (sessionv('database_charset') !== 'utf8mb4') {
-        return;
+        return null;
     }
     include_once MODX_SETUP_PATH . 'convert2utf8mb4.php';
     $convert = new convert2utf8mb4();
     if ($convert->getDefaultCharset() === 'utf8mb4') {
-        return;
+        return null;
     }
     $before = [$convert->getDefaultCharset(), $convert->getDefaultCollation()];
-    if (!convertDatabaseDefault($convert, sessionv('database_collation'))) {
-        return;
+    $event = $setup->changeDatabaseDefault(sessionv('database_collation'));
+    if ($event['status'] === 'failed') {
+        return $event;
     }
     // SET CHARACTER SET は character_set_connection を DB の既定にするので、変えたあとの既定でやり直す
     db()->applyConnectionCharset();
@@ -602,47 +565,7 @@ function prepareDatabaseDefaultForInstall()
         'from' => $before,
         'to' => ['utf8mb4', sessionv('database_collation')]
     ]);
-}
-
-function convert2utf8mb4() {
-    include_once MODX_SETUP_PATH . 'convert2utf8mb4.php';
-    $convert = new convert2utf8mb4();
-
-    if (!$convert->isAvailable()) {
-        echo "<p>'utf8mb4 is not available.'</p>";
-        return;
-    }
-
-    $charset = $convert->getDefaultCharset();
-    if (!$charset) {
-        echo "<p>'Database default charset is not available.'</p>";
-        return;
-    }
-
-    $collation = getCurrentCollation();
-    if (!$collation) {
-        throw new Exception('Failed to get collation');
-    }
-
-    echo "<p>tableのcollationをutf8mb4_general_ciに変換します。</p>";
-    $databaseConverted = $collation === 'utf8mb4_general_ci' || convertDatabaseDefault($convert, 'utf8mb4_general_ci');
-
-    $count = $convert->convertTablesWithPrefix(sessionv('table_prefix', 'modx_'));
-    if ($count) {
-        echo sprintf(
-            "<p>%s collation have been changed to utf8mb4_general_ci. %d tables have been converted.</p>",
-            $databaseConverted ? 'Database and tables' : 'Tables',
-            $count
-        );
-    } else {
-        echo "<p>utf8mb4_general_ciに変換されたテーブルはありません。</p>";
-    }
-
-    sessionv('*database_charset', 'utf8mb4');
-    sessionv('*database_collation', 'utf8mb4_general_ci');
-
-    $convert->updateConfigIncPhp();
-    echo "<p>config.inc.php has been updated.</p>";
+    return $event;
 }
 
 // インストーラが $_SESSION に書く作業用のキー（SSOT）。アップデート後にログインを保つとき、これだけを消す
@@ -655,7 +578,7 @@ function installerSessionKeys()
         'database_collation', 'database_charset',
         'adminname', 'adminemail', 'adminpass', 'adminpassconfirm', 'adminpass_hash', 'managerlanguage',
         'chkagree', 'installdata',
-        'config_defaults', 'convert_to_utf8mb4', 'offset_timezone_choice', 'installer_cleanup',
+        'convert_to_utf8mb4', 'offset_timezone_choice', 'installer_cleanup',
     ], EvoElementInstaller::TYPES);
 }
 
@@ -702,36 +625,6 @@ function validateSessionValues() {
     }
 
     return true;
-}
-
-/**
- * テンプレート（config.inc.tpl）が env() で包んでいる変数と、その env() の名前（SSOT）
- *
- * @return array<string,string> 変数名 => env() の名前
- */
-function configTemplateEnvNames()
-{
-    $names = [];
-    $template = file_get_contents(MODX_SETUP_PATH . 'tpl/config.inc.tpl');
-    preg_match_all('/^\$(\w+)\s*=\s*env\(\'(\w+)\'/m', $template, $m, PREG_SET_ORDER);
-    foreach ($m as $row) {
-        $names[$row[1]] = $row[2];
-    }
-    return $names;
-}
-
-/**
- * 設定ファイルのテンプレートの [+キー+] を、PHP のリテラルに置き換える。
- * 値は var_export() で出すので、引用符や \ や $ を含んでいても読み戻した値が変わらない。
- * strtr() で一度に置き換えるので、値の中のタグ風の文字列は置き換わらない。
- */
-function buildConfigFile($template, array $values)
-{
-    $replacePairs = [];
-    foreach ($values as $key => $value) {
-        $replacePairs["[+{$key}+]"] = var_export($value, true);
-    }
-    return strtr($template, $replacePairs);
 }
 
 /**

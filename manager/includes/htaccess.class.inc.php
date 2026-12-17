@@ -12,15 +12,31 @@ class EvoHtaccess
 {
     const SKIPPED = 'skipped';            // IIS のため何もしない
     const EXISTS = 'exists';              // 既にある（RewriteBase の書き換えが済んだ場合を含む）
+    const MISSING = 'missing';            // .htaccess が無い（state() だけが返す）
     const PLACED = 'placed';              // sample.htaccess から置いた
     const ADDED = 'added';                // 既存の .htaccess に、目印で囲んだ書き換えの規則を足した
     const NO_SAMPLE = 'no_sample';        // .htaccess も sample.htaccess も無い
-    const NO_REWRITE = 'no_rewrite';      // 既存の .htaccess に書き換えの規則が無く、足せなかった
+    const NO_REWRITE = 'no_rewrite';      // 既存の .htaccess に書き換えの規則が無い（ensure() では、足せなかった）
     const FAILED_PLACE = 'failed_place';  // sample.htaccess を .htaccess にできなかった
     const FAILED_WRITE = 'failed_write';  // RewriteBase を書き込めなかった
 
     const MARKER_BEGIN = '# BEGIN MODX';
     const MARKER_END = '# END MODX';
+
+    /**
+     * .htaccess の今の状態を、書き換えずに返す
+     *
+     * @param string $base_path .htaccess を置くディレクトリ（MODX_BASE_PATH）
+     * @return string MISSING（無い）・NO_REWRITE（あるが、書き換えの規則 RewriteEngine が無い）・EXISTS（規則がある）
+     */
+    public static function state($base_path)
+    {
+        $htaccess = $base_path . '.htaccess';
+        if (!is_file($htaccess)) {
+            return self::MISSING;
+        }
+        return strpos((string) file_get_contents($htaccess), 'RewriteEngine') === false ? self::NO_REWRITE : self::EXISTS;
+    }
 
     /**
      * @param string $base_path       .htaccess を置くディレクトリ（MODX_BASE_PATH）
@@ -38,9 +54,10 @@ class EvoHtaccess
         $sample = $base_path . 'sample.htaccess';
         $dir = '/' . trim($base_url, '/');
 
-        if (is_file($htaccess)) {
+        $state = self::state($base_path);
+        if ($state !== self::MISSING) {
             $body = file_get_contents($htaccess);
-            if (strpos($body, 'RewriteEngine') === false) {
+            if ($state === self::NO_REWRITE) {
                 return self::addRules($htaccess, $body, $sample, $dir);
             }
             if ($rewrite_base && is_writable($htaccess)) {

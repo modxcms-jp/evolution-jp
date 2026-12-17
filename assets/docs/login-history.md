@@ -70,9 +70,9 @@ php evo.php login:places --user=1
 
 ## 表がないとき
 
-アップデーターを通す前の古いサイト（ファイルを差し替えただけの状態）には表がない。ログインの処理は表がなくても止めず、記録を書かずにシステムログへ警告（`Could not record the login attempt …`）を残す。表があって書けない DB の障害のときは、ほかの書き込みと同じく DBAPI の `messageQuit()` で処理ごと止まる。CLI は案内を標準エラーに表示して終了コード 1 になる。
+アップデーター（または CLI の `php evo.php migrate`）を通す前の古いサイト（ファイルを差し替えただけの状態）には表がない。ログインの処理は表がなくても止めず、記録を書かずにシステムログへ警告（`Could not record the login attempt …`）を残す。表があって書けない DB の障害のときは、ほかの書き込みと同じく DBAPI の `messageQuit()` で処理ごと止まる。CLI は案内を標準エラーに表示して終了コード 1 になる。
 
-表は `install/sql/create_tables.sql` が作る（`migrations.md`）。既存のサイトがアップデーターへ送られるのは、未適用のマイグレーション（上のメニューのもの）があるため。
+表は `install/sql/create_tables.sql` が作る（`migrations.md`）。アップデーターも CLI の `migrate` も、同じ手順（`EvoSetup::upgrade()`）の中でこれを流す。既存のサイトがアップデート待ちになるのは、未適用のマイグレーション（上のメニューのもの）があるか、DB の `settings_version` が本体のバージョンと違うため。
 
 ## スナップショット
 

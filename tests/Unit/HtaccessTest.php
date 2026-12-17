@@ -88,4 +88,20 @@ final class HtaccessTest extends TestCase
         $this->assertSame(EvoHtaccess::NO_REWRITE, EvoHtaccess::ensure($this->dir, '/', false));
         $this->assertSame("Options -Indexes\n", file_get_contents($this->dir . '.htaccess'));
     }
+
+    public function testStateTellsMissingNoRewriteAndExistsWithoutWriting(): void
+    {
+        $this->sample();
+        $this->assertSame(EvoHtaccess::MISSING, EvoHtaccess::state($this->dir));
+        $this->assertFileDoesNotExist($this->dir . '.htaccess');
+        $this->assertFileExists($this->dir . 'sample.htaccess');
+
+        file_put_contents($this->dir . '.htaccess', "Options -Indexes\n");
+        $this->assertSame(EvoHtaccess::NO_REWRITE, EvoHtaccess::state($this->dir));
+        $this->assertSame("Options -Indexes\n", file_get_contents($this->dir . '.htaccess'));
+
+        file_put_contents($this->dir . '.htaccess', "RewriteEngine On\n");
+        $this->assertSame(EvoHtaccess::EXISTS, EvoHtaccess::state($this->dir));
+        $this->assertSame("RewriteEngine On\n", file_get_contents($this->dir . '.htaccess'));
+    }
 }

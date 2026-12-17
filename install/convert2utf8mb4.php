@@ -106,25 +106,28 @@ class convert2utf8mb4 {
         return $tables;
     }
 
+    /**
+     * 対象の表を utf8mb4_general_ci に変換する
+     *
+     * @return string[] 変換した表の名前（対象の一覧を読めなければ空）
+     */
     public function convertTablesWithPrefix($prefix)
     {
         $tables = $this->getTablesToConvert($prefix);
 
         if ($tables === null) {
-            return 0;
+            return [];
         }
 
         foreach ($tables as $tableName) {
-            echo sprintf('%sを変換します<br>', $tableName);
             db()->exec(
                 sprintf(
                     "ALTER TABLE %s CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci",
                     $tableName
                 )
             );
-            // echo "Table {$tableName} charset has been changed to utf8mb4.<br>\n";
         }
 
-        return count($tables);
+        return $tables;
     }
 }

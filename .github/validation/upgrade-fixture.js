@@ -212,7 +212,7 @@ function adaptData(data, columns) {
 }
 
 // 文字セット。utf8mb3 は古いサイトのまま、utf8mb4 は installer の convert2utf8mb4 で変換済みのサイト
-// （照合順序は install/functions.php の convert2utf8mb4() と同じ utf8mb4_general_ci）。
+// （照合順序は EvoSetup::convertToUtf8mb4() と同じ utf8mb4_general_ci）。
 // 照合順序は両方とも書く。古いサイトは MySQL 5.x の utf8 の既定 utf8_general_ci で作られている。
 // 書かないと DB の既定になり、MariaDB 11 では utf8mb3_uca1400_ai_ci という古いサイトに無い形になる
 const CHARSET_OPTIONS = {
@@ -379,7 +379,8 @@ function cmdLoad(args) {
 
 // CLI の起動処理（manager/includes/cli/bootstrap.php）を読み込み、ガードを通さずにランナーを流す。
 // キャッシュは消さない（system_cache の無い古い DB では clearCache() が処理ごと止めるため）。
-// 出力と終了コードは php evo.php migrate と同じ（Applied <ID> / Nothing to migrate. / 失敗は終了コード 1）
+// ランナーだけを流す（php evo.php migrate が行う残りの手順は行わない）。
+// 出力は Applied <ID> / Nothing to migrate.、失敗は終了コード 1
 const MIGRATE_PHP = `
 define('EVO_CLI', true);
 define('MODX_API_MODE', true);

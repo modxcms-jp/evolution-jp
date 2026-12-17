@@ -4,7 +4,7 @@ require_once __DIR__ . '/migration_helper.class.inc.php';
 
 /**
  * マイグレーション（manager/includes/migrations/ の PHP ファイル）を、
- * 未適用のものだけファイル名の順に流して記録する。アップデート待ちの判定の正本（hasPending）でもある。
+ * 未適用のものだけファイル名の順に流して記録する。アップデート待ちの判定の正本（updatePending）でもある。
  *
  * マイグレーション 1 本は `return function (EvoMigrationHelper $m) { ... };` で関数を 1 つ返す。
  * 表を作るのは create_tables.sql だけで、マイグレーションは既にある表を変える。
@@ -95,8 +95,9 @@ class EvoMigrator
     }
 
     /**
-     * アップデート待ちの唯一の判定。例外を投げない
-     * （記録を読めないときは、確かめられないので待ちあり扱いにする）
+     * 未適用のマイグレーションがあるか。例外を投げない
+     * （記録を読めないときは、確かめられないので待ちあり扱いにする）。
+     * アップデート待ちの判定には updatePending() を使う
      */
     public function hasPending(): bool
     {
@@ -108,9 +109,72 @@ class EvoMigrator
     }
 
     /**
-     * アップデーター（install/）を通す必要があるか。baseline のファイルがあり、まだ適用していなければ true。
-     * baseline の前の DB は、イベント名の同期・utf8mb4 への変換・同梱の要素の入れ直しも要るので、
-     * マイグレーションだけで上げない（記録の表が無い DB も baseline が未適用と見なす）。
+     * アップデート待ちの唯一の判定。未適用のマイグレーションがある、または DB の settings_version が本体のバージョンと違えば true。
+     * バージョンの違いは「このコードのバージョンで、アップデートの手順（EvoSetup::upgrade()）が済んでいない」印になる
+     * （settings_version を上げるのは、アップデートの手順とシステム設定の保存だけ）。
+     * 例外を投げない（読めないときは、確かめられないので待ちあり扱いにする）。
+     * 公開側のリクエストごとに走る。未適用があればそこで決まり、無いときだけ system_settings の 1 行を読む
+     */
+    public function updatePending(): bool
+    {
+        if ($this->hasPending()) {
+            return true;
+        }
+        try {
+            return self::settingsVersionDiffers($this->settingsVersion(), self::codeVersion());
+        } catch (Throwable $e) {
+            return true;
+        }
+    }
+
+    /**
+     * DB の settings_version と本体のバージョンが違うか。release- と末尾の J を外した文字列で比べ、大小は見ない
+     * （保守ブランチとの行き来でも、違えばアップデートの手順を通す）。
+     * settings_version が '0' か空（新規インストールのあと設定を保存していない、または行が無い）は、違いとして扱わない
+     */
+    public static function settingsVersionDiffers(string $settingsVersion, string $codeVersion): bool
+    {
+        if ($settingsVersion === '' || $settingsVersion === '0') {
+            return false;
+        }
+        require_once __DIR__ . '/version_requirement.class.inc.php';
+        return EvoVersionRequirement::withoutJ($settingsVersion) !== EvoVersionRequirement::withoutJ($codeVersion);
+    }
+
+    /**
+     * DB の settings_version。行が無ければ空文字。読めないときは例外を投げる
+     */
+    public function settingsVersion(): string
+    {
+        $rs = db()->query(
+            'SELECT setting_value FROM ' . db()->getFullTableName('system_settings')
+            . " WHERE setting_name='settings_version'",
+            false
+        );
+        if ($rs === false) {
+            throw new RuntimeException('Failed to read settings_version: ' . db()->getLastError());
+        }
+        $row = db()->getRow($rs, 'assoc');
+        db()->freeResult($rs);
+        return (string) ($row['setting_value'] ?? '');
+    }
+
+    /**
+     * 本体のバージョン（version.inc.php の $modx_version）。
+     * 公開側ではシステム設定を読む前に呼ばれるので、設定を読む evo()->getVersionData() は使わない
+     */
+    public static function codeVersion(): string
+    {
+        include __DIR__ . '/version.inc.php';
+        return (string) ($modx_version ?? '');
+    }
+
+    /**
+     * baseline を通していない DB か。baseline のファイルがあり、まだ適用していなければ true
+     * （記録の表が無い DB も baseline が未適用と見なす）。
+     * CLI の migrate は、この DB では止まり、Web のアップデーター（install/）へ案内する。
+     * 1.2 系以前の DB は InnoDB への変換（アップデーターの画面だけが行う）が要ることが多く、
+     * CLI で上げて確かめた範囲も 1.3.0J からだけのため。
      * 記録を読めないときは例外を投げる
      */
     public function requiresInstaller(): bool
@@ -210,7 +274,7 @@ class EvoMigrator
     }
 
     /**
-     * InnoDB でない本体の表が残っているか。アップデーターの実行と php evo.php migrate が、マイグレーションの前に確かめる。
+     * InnoDB でない本体の表が残っているか。
      * 読めないときは、止めない側（false）に倒す
      */
     public static function hasMyisamCoreTables(string $prefix): bool
@@ -247,7 +311,7 @@ class EvoMigrator
      * 未適用を順に流し、1 本終わるごとに記録する。途中で止まっても次はその続きから
      *
      * $record を false にすると、流すだけで記録しない（アップデーターが、あとの必須の処理もすべて済んでから
-     * recordApplied() でまとめて記録するため。記録しないあいだは hasPending() が true のままで、公開側は止まる）。
+     * recordApplied() でまとめて記録するため。記録しないあいだは updatePending() が true のままで、公開側は止まる）。
      * 流し直しても同じ結果になるよう、マイグレーションは冪等に書く
      *
      * @param bool $record 1 本終わるごとに記録するか

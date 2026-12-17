@@ -167,8 +167,7 @@ if (!is_file($config_path)) {
     $isPlaceholder = @file_put_contents($config_path, '<?php //MODX configuration file ?>') !== false;
 }
 
-@chmod($config_path, 0666);
-$isWriteable = is_writable($config_path);
+$isWriteable = EvoSetup::configWritable();
 if ($isPlaceholder) {
     @unlink($config_path);
 }
