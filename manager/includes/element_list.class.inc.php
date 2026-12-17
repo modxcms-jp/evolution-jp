@@ -14,7 +14,7 @@ require_once __DIR__ . '/element_properties_form.class.inc.php';
  */
 final class EvoElementList
 {
-    /** カテゴリー別の一覧で種類を取る順（同じカテゴリー・同じ名前のときの並びに効く） */
+    /** カテゴリー別の一覧で、同じカテゴリー・同じ名前の行を並べる種類の順（そのあとは id の順） */
     private const CATEGORY_TYPES = ['plugin', 'snippet', 'chunk', 'template', 'tmplvar', 'module'];
 
     /**
@@ -126,11 +126,21 @@ final class EvoElementList
 
         $category = [];
         $name = [];
+        $typeOrder = [];
+        $ids = [];
         foreach ($items as $n => $item) {
             $category[$n] = $item['category'];
             $name[$n] = $item['name'];
+            $typeOrder[$n] = array_search($item['type'], self::CATEGORY_TYPES, true);
+            $ids[$n] = (int) $item['id'];
         }
-        array_multisort($category, SORT_ASC, $name, SORT_ASC, $items);
+        array_multisort(
+            $category, SORT_ASC,
+            $name, SORT_ASC,
+            $typeOrder, SORT_ASC,
+            $ids, SORT_ASC, SORT_NUMERIC,
+            $items
+        );
 
         $deletable = manager()->canSaveAnyElement();
         $output = '';
