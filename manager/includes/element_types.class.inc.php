@@ -11,6 +11,10 @@ final class EvoElementTypes
      * - table: 本体のテーブル（接頭辞なし）
      * - name_field: 名前の列
      * - label: エラーメッセージに出す名前
+     * - title: 種類の名前の言語キー（一覧の見出し・カテゴリー別の一覧の「(種類)」）
+     * - dim: 一覧で行を薄く出す条件（プラグインとチャンクだけ）。field の値が value（文字列で比べる）のとき、行に class を付ける
+     * - list: 種類ごとの一覧（EvoElementList）の違い（モジュールには無い。listTypes() が返す種類）。
+     *   show_id は名前の前に [ID] を出すか、order は並びの名前の前に足す列（無ければ null）
      * - permissions: new（新規の画面）・edit（編集の画面）・delete（削除）・duplicate（複製）に要る権限
      * - events: before_delete・after_delete のイベント名
      * - actions: delete・duplicate のアクション番号
@@ -32,6 +36,8 @@ final class EvoElementTypes
                 'table' => 'site_snippets',
                 'name_field' => 'name',
                 'label' => 'snippet',
+                'title' => 'manage_snippets',
+                'list' => ['show_id' => false, 'order' => null],
                 'permissions' => [
                     'new' => 'new_snippet', 'edit' => 'edit_snippet',
                     'delete' => 'delete_snippet', 'duplicate' => 'new_snippet',
@@ -53,6 +59,9 @@ final class EvoElementTypes
                 'table' => 'site_htmlsnippets',
                 'name_field' => 'name',
                 'label' => 'chunk',
+                'title' => 'manage_htmlsnippets',
+                'dim' => ['field' => 'published', 'value' => '0', 'class' => 'unpublished'],
+                'list' => ['show_id' => false, 'order' => null],
                 'permissions' => [
                     'new' => 'new_chunk', 'edit' => 'edit_chunk',
                     'delete' => 'delete_chunk', 'duplicate' => 'new_chunk',
@@ -74,6 +83,9 @@ final class EvoElementTypes
                 'table' => 'site_plugins',
                 'name_field' => 'name',
                 'label' => 'plugin',
+                'title' => 'manage_plugins',
+                'dim' => ['field' => 'disabled', 'value' => '1', 'class' => 'disabledPlugin'],
+                'list' => ['show_id' => false, 'order' => null],
                 'permissions' => [
                     'new' => 'new_plugin', 'edit' => 'edit_plugin',
                     'delete' => 'delete_plugin', 'duplicate' => 'new_plugin',
@@ -102,6 +114,7 @@ final class EvoElementTypes
                 'table' => 'site_modules',
                 'name_field' => 'name',
                 'label' => 'module',
+                'title' => 'modules',
                 'permissions' => [
                     'new' => 'new_module', 'edit' => 'edit_module',
                     'delete' => 'delete_module', 'duplicate' => 'new_module',
@@ -132,6 +145,8 @@ final class EvoElementTypes
                 'table' => 'site_templates',
                 'name_field' => 'templatename',
                 'label' => 'template',
+                'title' => 'manage_templates',
+                'list' => ['show_id' => true, 'order' => null],
                 'permissions' => [
                     'new' => 'new_template', 'edit' => 'edit_template',
                     'delete' => 'delete_template', 'duplicate' => 'new_template',
@@ -155,6 +170,8 @@ final class EvoElementTypes
                 'table' => 'site_tmplvars',
                 'name_field' => 'name',
                 'label' => 'template variable',
+                'title' => 'tmplvars',
+                'list' => ['show_id' => true, 'order' => 'rank'],
                 'permissions' => [
                     'new' => 'new_template', 'edit' => 'edit_template',
                     'delete' => 'delete_template', 'duplicate' => 'edit_template',
@@ -180,6 +197,22 @@ final class EvoElementTypes
                 ],
             ],
         ];
+    }
+
+    /**
+     * 種類ごとの一覧（list の定義）を持つ種類のキー（モジュールを含まない）
+     *
+     * @return string[]
+     */
+    public static function listTypes()
+    {
+        $types = [];
+        foreach (self::all() as $type => $definition) {
+            if (isset($definition['list'])) {
+                $types[] = $type;
+            }
+        }
+        return $types;
     }
 
     /**

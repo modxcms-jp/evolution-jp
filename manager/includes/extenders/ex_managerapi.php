@@ -28,7 +28,7 @@ class ManagerAPI
      * エレメントの種類。キーは OPERATION_PERMISSIONS の 'element.<種類>.manage'・'element.<種類>.save' に対応する
      * （TV はテンプレートの権限に従う）
      */
-    private const ELEMENT_TYPES = ['template', 'snippet', 'chunk', 'plugin', 'module'];
+    private const ELEMENT_TYPES = ['template', 'tmplvar', 'snippet', 'chunk', 'plugin', 'module'];
 
     /**
      * 操作 → 必要なロールの権限。ロールの権限の組み合わせの正（can() が引く）。
@@ -75,6 +75,7 @@ class ManagerAPI
         'tmplvar.duplicate' => ['all' => ['edit_template']],
         // エレメントの管理を開く（新規作成か編集のどちらか）
         'element.template.manage' => ['any' => ['new_template', 'edit_template']],
+        'element.tmplvar.manage' => ['any' => ['new_template', 'edit_template']],
         'element.snippet.manage' => ['any' => ['new_snippet', 'edit_snippet']],
         'element.chunk.manage' => ['any' => ['new_chunk', 'edit_chunk']],
         'element.plugin.manage' => ['any' => ['new_plugin', 'edit_plugin']],
@@ -1267,7 +1268,7 @@ class ManagerAPI
      * （main/welcome.static.php）、モジュール管理（a=106。element/modules.static.php）の画面。
      * exec_module だけのロールは a=106 を開けず、メニューのモジュールの一覧から実行する
      *
-     * @param string $type ELEMENT_TYPES の値（template・snippet・chunk・plugin・module）
+     * @param string $type ELEMENT_TYPES の値（template・tmplvar・snippet・chunk・plugin・module）
      * @return bool
      * @throws InvalidArgumentException 知らない種類のとき
      */
