@@ -173,3 +173,12 @@
 - **課題**: 表の定義（表を作るのは `create_tables.sql` だけ、の決まり）・イベント名・設定ファイルの雛形と、それを流す部品が `install/` にある。アップグレードの処理を CLI から呼べるようにしても、`install/` を消したサイト（アップデーターのあとに消すのが既定の案内）では流せず、CLI の `php evo.php migrate` は `install/` を置くよう案内して止まる。本体の動きに要る定義が、インストーラーの置き場所に依存している
 - **改善案**: 表の定義・イベント名・設定ファイルの雛形と `SqlParser` を `manager/includes/` の下へ移し、Web のインストーラーと CLI の両方から読む。新規インストールの処理を共通にする #485 で、置き場所をあわせて決める。配布物の構成（`.github/scripts/release-required-files.txt`）と、古い版のタグから表の定義を読む検証の道具（`.github/validation/upgrade-fixture.js`）は、タグごとの元のパスを持っているので、移しても読み分けられることを確かめる
 - **関連 Issue**: #2277・#485
+
+## WebLogin の rememberme（ログインの記憶）が働いていない
+
+- **発見日**: 2026-12-17
+- **発見元**: 「ログイン状態を維持」をトークンで行う ExecPlan（`.agent/plans/2026-12-17-remember-login-token.md`、#1893）
+- **ファイル**: `assets/snippets/weblogin/snippet.weblogin.php`（`$cookieKey`）、`assets/snippets/weblogin/weblogin.inc.php`（`$cookieSet`）、`assets/snippets/weblogin/weblogin.processor.inc.php`（`rememberme`）、`assets/snippets/weblogin/weblogin.js`
+- **課題**: 同梱のログインフォームには、hidden の `rememberme` を切り替えるチェックボックスの仕組み（`[+rememberme+]`・`[+checkbox+]`）がある。受け取った `rememberme` は、`OnBeforeWebLogin`・`OnWebAuthentication`・`OnWebLogin` に渡すのと、`$_SESSION['modx.web.session.cookie.lifetime']` に書くだけで、その値を読む処理がない。チェックの状態を決める `$cookieSet` を作る処理も、cookie の名前に使うはずだった `$cookieKey` を使う処理もない。そのため、チェックを付けても付けなくても、ウェブユーザーのログインの長さは変わらない（セッションの寿命で決まる）
+- **改善案**: ウェブユーザーにも「ログイン状態を維持」が必要なら、#1893 で作る `EvoCookieToken`（cookie に識別子、DB にはハッシュだけ）の上に、ウェブユーザー用の表と、公開側での自動のログインを追加する。必要なければ、働いていない `rememberme` の入力と変数を削除する
+- **関連 Issue**: #1893（管理画面の分。ウェブユーザーは範囲外にする案で、本人の判断を待っている）
