@@ -12,6 +12,7 @@
 #   Web のアップデーターと同じ手順）で上げる。上げたあとを verify-upgrade で確かめ、新規インストールとの表の違いも比べる
 # - 1.2 系以前: 記録が無い DB は CLI の migrate が止まる（Web のアップデーターの役）ので、検証の道具の
 #   migrate（ランナーだけ）と create-tables で、アップデーターの順を手で再現する
+# - 1.3.0J の utf8mb3 だけは、続けて --convert-utf8mb4 で上げる脚も通す（upgrade_with_conversion。Web のアップデーターの既定）
 set -euo pipefail
 
 list="${1:-.github/validation/upgrade-tags.txt}"
@@ -26,7 +27,7 @@ uf() { node .github/validation/upgrade-fixture.js "$@"; }
 evo() { docker exec -w /var/www/html "${EVO_APP_CONTAINER:-${EVO_VALIDATE_NAME:?EVO_VALIDATE_NAME が無い}-app}" php evo.php "$@"; }
 
 # php evo.php migrate（EvoSetup::upgrade()）で上げて確かめる。utf8mb3 のフィクスチャは変換を見送る
-# （変換は text 系の列を広げ、新規インストールの形と列の型が変わるため、diff の対象にならない。utf8mb4 への変換そのものは確かめない）
+# （変換は text 系の列を広げ、新規インストールの形と列の型が変わるため、diff の対象にならない。変換はこの脚では確かめず、upgrade_with_conversion で確かめる）
 upgrade_with_cli() {
     local tag="$1" charset="$2" second rc=0
     local options=()

@@ -60,7 +60,14 @@ EVO_VALIDATE_NAME=<名前> EVO_BIND_IP=<アドレス> EVO_WORK_DIR=<work> \
 | ガード | 通さない | 通る。baseline が記録されていない DB・InnoDB でない本体の表が残る DB・`install/` の要るファイルが無い・utf8mb4 の対象の表があるのに選択肢が無い・`config.inc.php` を書けない、のどれかで、何も変えずに終了コード 1 |
 | キャッシュ | 消さない | 最後の後片付けで消す |
 
-夜間の確認（`.github/validation/ci-upgrade.sh`）は、タグによって上げ方を分ける。1.3.0J 以降は `record-migrations` で記録を入れ、本体の `php evo.php migrate`（`EvoSetup::upgrade()`）で上げて `verify-upgrade` で確かめる（utf8mb3 のフィクスチャは `--skip-utf8mb4`。変換は text 系の列を広げ、新規インストールと列の型が変わるため、`diff` と両立しない。変換そのものは夜間の確認の対象外）。1.2 系以前は、記録が無い DB を CLI の `migrate` が止める（Web のアップデーターの役）ので、道具の `migrate` と `create-tables` でアップデーターの順を手で再現する。どちらも上げたあとに `diff` で新規インストールと比べ、2 回目の `migrate` が `Nothing to migrate.` だけを出すことを確かめる1.3.x の脚は、記録の表に baseline を入れてあるが、データは baseline より前の形のまま（baseline は流さない）。`manager_language` を `ja` に移すことの確認は、baseline を流す 1.2 系以前の経路だけで行う。1.3.0J の utf8mb3 だけは、続けて `--convert-utf8mb4` の脚（`verify-utf8mb4`。表の差は取らない）も通す。タグは、ランナーが入った最初の 1.3.0J と最新のリリースを選び、毎週のリリースで最新を差し替える（`upgrade-tags.txt` の冒頭）。（1.3.0J 以降が CLI の経路だけなのは、ランナーだけを流す確認が、1.2.6J などの経路と同じ baseline の確認になり、二重になるため）。
+夜間の確認（`.github/validation/ci-upgrade.sh`）は、タグによって上げ方を分ける。
+
+- 1.3.0J 以降: `record-migrations` で記録を入れ、本体の `php evo.php migrate`（`EvoSetup::upgrade()`）で上げて `verify-upgrade` で確かめる。utf8mb3 のフィクスチャは `--skip-utf8mb4` で上げる（変換は text 系の列を広げ、新規インストールと列の型が変わるため、`diff` と両立しない）。ランナーだけを流す確認は、1.2 系以前の経路と同じ baseline の確認になり二重になるので、この版からは CLI の経路だけにする
+- 1.2 系以前: 記録が無い DB を CLI の `migrate` が止める（Web のアップデーターの役）ので、道具の `migrate` と `create-tables` でアップデーターの順を手で再現する
+- どちらも、上げたあとに `diff` で新規インストールと比べ、2 回目の `migrate` が `Nothing to migrate.` だけを出すことを確かめる
+- 変換: 1.3.0J の utf8mb3 だけは、続けて `--convert-utf8mb4` で上げる脚も通し、`verify-utf8mb4` で確かめる（表の差は取らない）
+- 1.3.x の脚のデータ: 記録の表に baseline を入れてあるが、データは baseline より前の形のまま（baseline は流さない）。`manager_language` を `ja` に移すことの確認は、baseline を流す 1.2 系以前の経路だけで行う
+- タグの選び方: ランナーが入った最初の 1.3.0J と、最新のリリース。最新は毎週のリリースで差し替える（`upgrade-tags.txt` の冒頭）
 
 古い版の DB にランナーだけを流す確認は、道具の `migrate` を使う。CLI は、1.3.0J 以降のサイトを Web のアップデーターの代わりに上げるときと、開発中に足したマイグレーションを流すときに使う（CLI の README の `migrate`）。
 
