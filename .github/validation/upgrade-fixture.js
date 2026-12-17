@@ -7,6 +7,10 @@
 //   load <file>                 検証用 DB の接頭辞つきの表をすべて消してから、フィクスチャを流し込む
 //                               （EVO_VALIDATE_NAME か EVO_DB_CONTAINER が必須）
 //   migrate                     CLI のガード（requiresInstaller）を通さずに、作業ツリーのランナーを流す
+//   record-migrations <tag>     release-<tag> のマイグレーションのファイルを、適用済みとして記録の表に入れる
+//                               （1.3.0J 以降のサイトの再現。ランナーが無いタグは何もせず終了コード 2）
+//   verify-upgrade <label>      php evo.php migrate のあとの DB と公開側を確かめる（落ちた確認は ::error::<label>: ... で出す）
+//   verify-utf8mb4 <label>      --convert-utf8mb4 のあと、表・列の照合順序と config.inc.php の接続の文字セットを確かめる
 //   overlay <ref>               app コンテナがマウントしている作業ツリー（古い版）に、<ref> を配布 zip と同じ形で上書きする
 //   create-tables               install/sql/create_tables.sql を、インストーラと同じ置き換えで流す
 //   snapshot <out>              列と索引の定義を TSV に書く
@@ -414,6 +418,211 @@ function cmdMigrate() {
     process.exit(res.status === null ? 1 : res.status);
 }
 
+// --- record-migrations ---
+
+// そのタグのコードが記録していたマイグレーション（release-<tag> の manager/includes/migrations/ のファイル）を、記録の表に入れる。
+// baseline を通した古いサイト（1.3.0J 以降）の再現。CLI の php evo.php migrate は、baseline を記録していない DB では止まる。
+// 記録の表は、今のコードの EvoMigrator::ensureTable() で作る（アップデーターが作るのと同じ表）。
+// そのタグにマイグレーションのランナー（manager/includes/migrator.class.inc.php）が無ければ（1.2 系以前）、何もせず終了コード 2 で終わる
+// （呼び出し側が分岐に使う）。ランナーがあるのにファイルが 0 本なら失敗
+const RECORD_PHP = `
+define('EVO_CLI', true);
+define('MODX_API_MODE', true);
+require 'manager/includes/cli/bootstrap.php';
+require_once MODX_CORE_PATH . 'migrator.class.inc.php';
+$migrator = new EvoMigrator();
+$ids = array_filter(explode(',', $argv[1] ?? ''));
+$migrator->recordApplied($ids);
+echo count($ids) . "\\n";
+`;
+
+function releaseMigrationIds(tag) {
+    const ref = `release-${tag}`;
+    // ランナーを持たない版（1.2 系以前）は、ファイルが 0 本でも失敗ではない。ランナーがあるのに 0 本なら呼び出し側が失敗にする
+    let hasRunner = true;
+    try {
+        execFileSync('git', ['cat-file', '-e', `${ref}:manager/includes/migrator.class.inc.php`], { stdio: 'ignore' });
+    } catch (e) {
+        hasRunner = false;
+    }
+    let out = '';
+    try {
+        out = execFileSync('git', ['ls-tree', '--full-tree', '--name-only', ref, 'manager/includes/migrations/'], {
+            stdio: ['ignore', 'pipe', 'pipe'],
+        }).toString();
+    } catch (e) {
+        fail(`git ls-tree ${ref} に失敗した（タグがあるか、リポジトリのルートで実行しているか確かめる）`);
+    }
+    const ids = out.split('\n')
+        .map(f => path.basename(f))
+        .filter(f => /^\d{8}_\d{6}_.+\.php$|^00000000_baseline\.php$/.test(f))
+        .map(f => f.slice(0, -4));
+    return { hasRunner, ids };
+}
+
+function cmdRecordMigrations(args) {
+    const tag = args[0];
+    if (!tag) {
+        fail('使い方: record-migrations <tag>');
+    }
+    const { hasRunner, ids } = releaseMigrationIds(tag);
+    if (!hasRunner) {
+        console.log(`record-migrations: release-${tag} にマイグレーションのランナーは無い（記録しない）`);
+        process.exit(2);
+    }
+    if (!ids.length) {
+        fail(`release-${tag} にランナーはあるが、マイグレーションのファイルを 1 本も読めなかった`);
+    }
+    const res = spawnSync(
+        'docker',
+        ['exec', '-w', '/var/www/html', config.appContainer, 'php', '-r', RECORD_PHP, '--', ids.join(',')],
+        { maxBuffer: 64 * 1024 * 1024 }
+    );
+    if (res.error) {
+        fail(`docker を起動できない: ${res.error.message}`);
+    }
+    if (res.status !== 0) {
+        process.stdout.write(res.stdout);
+        process.stderr.write(res.stderr);
+        fail(`マイグレーションの記録に失敗した（終了コード ${res.status}）`);
+    }
+    console.log(`record-migrations: release-${tag} の ${ids.length} 本を適用済みとして記録した`);
+}
+
+// --- verify-upgrade ---
+
+// php evo.php migrate（EvoSetup::upgrade()）のあとの DB と公開側を確かめる。落ちた確認は、すべて
+// ::error::<label>: <確認の名前> の形で出し（label は「タグ 文字セット」など、呼び出し側が決める）、1 つでもあれば終了コード 1。
+// 確かめる項目:
+// - settings_version が、本体の版（manager/includes/version.inc.php の $modx_version）になっている
+// - manager_login_log の表がある（アップグレード前に無かった表を create_tables.sql が作った）
+// - 同梱のプラグイン・スニペット・モジュールが、assets/ の manifest.json の版で登録されている（新規も、古い版からの更新も）
+// - system_eventnames が install/sql/system_eventnames.sql と同じ（旧名の行が今の名前になっている）
+// - 公開側のトップが 200
+const ELEMENT_TABLES = { plugin: 'site_plugins', snippet: 'site_snippets', module: 'site_modules' };
+
+async function cmdVerifyUpgrade(args) {
+    const label = args[0];
+    if (!label) {
+        fail('使い方: verify-upgrade <label>（例: verify-upgrade "1.3.0J utf8mb3"）');
+    }
+    const failures = [];
+    const check = (name, ok, detail) => {
+        if (!ok) {
+            failures.push(name);
+            console.log(`::error::${label}: ${name}${detail ? '（' + detail + '）' : ''}`);
+        }
+    };
+
+    // 本体の版
+    const versionText = fs.readFileSync('manager/includes/version.inc.php', 'utf8');
+    const vm = /\$modx_version\s*=\s*'([^']*)'/.exec(versionText);
+    if (!vm) {
+        fail('manager/includes/version.inc.php から $modx_version を読めない');
+    }
+    const settingsVersion = sql(`SELECT setting_value FROM ${PREFIX}system_settings WHERE setting_name='settings_version'`);
+    check('settings_version が本体の版', settingsVersion === vm[1], `DB: ${settingsVersion || '行なし'}、本体: ${vm[1]}`);
+
+    // 表
+    const loginLog = sql(
+        'SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() '
+        + `AND TABLE_NAME=${quote(PREFIX + 'manager_login_log')}`
+    );
+    check('manager_login_log の表がある', loginLog === '1');
+
+    // 同梱の要素の版
+    let elements = 0;
+    for (const dir of fs.readdirSync('assets')) {
+        const base = path.join('assets', dir);
+        if (!fs.statSync(base).isDirectory()) {
+            continue;
+        }
+        for (const name of fs.readdirSync(base)) {
+            const file = path.join(base, name, 'manifest.json');
+            if (!fs.existsSync(file)) {
+                continue;
+            }
+            const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
+            const table = ELEMENT_TABLES[manifest.type];
+            if (!table) {
+                continue;
+            }
+            elements++;
+            // プラグインは、無効になっていない（アップデーターが入れ直した）行で見る
+            const enabled = manifest.type === 'plugin' ? ' AND disabled=0' : '';
+            const got = sql(`SELECT version FROM ${PREFIX}${table} WHERE name=${quote(manifest.elementName)}${enabled}`);
+            check(
+                `同梱の要素 ${manifest.type} ${manifest.elementName} の版が manifest と同じ`,
+                got === String(manifest.version),
+                `DB: ${got || '行なし'}、manifest: ${manifest.version}`
+            );
+        }
+    }
+    check('同梱の要素の manifest が 1 つ以上ある', elements > 0);
+
+    // イベント名（同梱の一覧と同じ。1 行は ('id','name','service','groupname')）
+    const eventSql = fs.readFileSync('install/sql/system_eventnames.sql', 'utf8');
+    const expected = new Map();
+    for (const m of eventSql.matchAll(/^\('(\d+)','([^']*)'/gm)) {
+        expected.set(m[1], m[2]);
+    }
+    check('同梱のイベント名の一覧を読めた', expected.size > 0);
+    const rows = new Map(sql(`SELECT id, name FROM ${PREFIX}system_eventnames`).split('\n').filter(Boolean).map(l => l.split('\t')));
+    const wrong = [...expected].filter(([id, name]) => rows.get(id) !== name).map(([id, name]) => `${id}: ${rows.get(id) || '行なし'} → ${name}`);
+    check('system_eventnames が同梱の一覧と同じ', wrong.length === 0, wrong.slice(0, 5).join(' / '));
+
+    // 公開側
+    let status = 0;
+    try {
+        status = (await fetch(config.base + '/', { redirect: 'manual' })).status;
+    } catch (e) {
+        status = e.message;
+    }
+    check('公開側のトップが 200', status === 200, `HTTP ${status}`);
+
+    if (failures.length) {
+        process.exit(1);
+    }
+    console.log(`verify-upgrade: ${label}: 確認 OK（要素 ${elements} 件、イベント名 ${expected.size} 件）`);
+}
+
+// --- verify-utf8mb4 ---
+
+// php evo.php migrate --convert-utf8mb4 のあとを確かめる。接頭辞つきの表と文字列の列に utf8mb4_general_ci 以外が 0 件で、
+// config.inc.php の接続の文字セットが utf8mb4。落ちた確認は verify-upgrade と同じ書き方で出す
+function cmdVerifyUtf8mb4(args) {
+    const label = args[0];
+    if (!label) {
+        fail('使い方: verify-utf8mb4 <label>');
+    }
+    const like = quote(PREFIX.replace(/[_%\\]/g, '\\$&') + '%');
+    const tables = sql(
+        `SELECT TABLE_NAME, TABLE_COLLATION FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME LIKE ${like} `
+        + "AND (TABLE_COLLATION IS NULL OR TABLE_COLLATION <> 'utf8mb4_general_ci')"
+    );
+    const columns = sql(
+        `SELECT CONCAT(TABLE_NAME, '.', COLUMN_NAME), COLLATION_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME LIKE ${like} `
+        + "AND COLLATION_NAME IS NOT NULL AND COLLATION_NAME <> 'utf8mb4_general_ci'"
+    );
+    const config_ = fs.readFileSync('manager/includes/config.inc.php', 'utf8');
+    // 書き方は $database_connection_charset = env('DB_CHARSET', 'utf8mb4'); （既定の値を読む）
+    const charset = /\$database_connection_charset\s*=\s*(?:env\([^,]*,\s*)?['"]([^'"]*)['"]/.exec(config_);
+    const failures = [];
+    const check = (name, ok, detail) => {
+        if (!ok) {
+            failures.push(name);
+            console.log(`::error::${label}: ${name}${detail ? '（' + detail + '）' : ''}`);
+        }
+    };
+    check('utf8mb4 以外の照合順序の表が 0 件', tables === '', tables.split('\n').slice(0, 5).join(' / '));
+    check('utf8mb4 以外の照合順序の列が 0 件', columns === '', columns.split('\n').slice(0, 5).join(' / '));
+    check('config.inc.php の接続の文字セットが utf8mb4', !!charset && charset[1] === 'utf8mb4', `値: ${charset ? charset[1] : '読めない'}`);
+    if (failures.length) {
+        process.exit(1);
+    }
+    console.log(`verify-utf8mb4: ${label}: 確認 OK`);
+}
+
 // --- overlay ---
 
 // app コンテナがマウントしている作業ツリー（古い版を入れたもの）に、新しい版のファイルを上書きする。
@@ -613,12 +822,15 @@ const commands = {
     build: cmdBuild,
     load: cmdLoad,
     migrate: cmdMigrate,
+    'record-migrations': cmdRecordMigrations,
+    'verify-upgrade': cmdVerifyUpgrade,
+    'verify-utf8mb4': cmdVerifyUtf8mb4,
     overlay: cmdOverlay,
     'create-tables': cmdCreateTables,
     snapshot: cmdSnapshot,
     diff: cmdDiff,
 };
 if (!commands[command]) {
-    fail('使い方: upgrade-fixture.js <build|load|migrate|overlay|create-tables|snapshot|diff> ...（冒頭のコメントを見る）');
+    fail('使い方: upgrade-fixture.js <build|load|migrate|record-migrations|verify-upgrade|verify-utf8mb4|overlay|create-tables|snapshot|diff> ...（冒頭のコメントを見る）');
 }
 Promise.resolve(commands[command](rest)).catch(e => fail(e.message));
