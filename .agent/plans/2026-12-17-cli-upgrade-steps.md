@@ -10,10 +10,10 @@
 
 - [x] (2026-12-17) 調査と計画（アップデーターの手順と Web への依存の棚卸し、CLI の `migrate` の止める条件、#485・#668・#586 との重なり）
 - [x] (2026-12-17) 本人の決定を反映（`migrate` を広げる、utf8mb4 は対象があれば選ばせる、1.3.x には入れない、暫定の M0 を保険として用意）
-- [ ] M1: アップデーターの手順を `EvoSetup` に移す（Web の動きは変えない）。main と同じ結果になることを、新規インストールと 1.3.0J からのアップデートで確かめる
-- [ ] M2: アップデート待ちの判定にバージョンの違いを足し、CLI の `migrate` が `EvoSetup` でアップデーターと同じ手順を行う。1.3.0J から CLI で上げた結果を、Web で上げた結果と突き合わせる
-- [ ] M3: ドキュメントと仕上げ（CLI の README・`migrations.md`・`login-history.md`・検証の手引き）、PR（M1〜M3 を 1 本）
-- [ ] M0（保険。M1〜M3 の PR が今日中に入らないと分かったときだけ）: main から別の小さい PR で、CLI の `migrate` をバージョンの違いで止め、判定にバージョンの違いを足す
+- [x] (2026-12-17) M1: アップデーターの手順を `EvoSetup` に移した（e767dd9ab）。新規インストールと 1.3.0J からの Web のアップデートで main と同じ結果（差は要素の本体を読めないときの PHP の警告の位置だけ。Surprises）
+- [x] (2026-12-17) M2: 判定にバージョンの違いを足し（0d6bf4825）、CLI の `migrate` が `EvoSetup::upgrade()` でアップデーターと同じ手順を行う（1905d0063）。時差の既定を黙って当てない直し（8cfba002f）。1.3.0J から CLI で上げた結果が Web と同じ
+- [x] (2026-12-17) M3: ドキュメント（823c768f5・02911e9a3）。M1〜M3 を 1 本の PR にした
+- M0 は作らない（M1〜M3 が今日中に入るため不要になった。2026-12-17）
 
 ## Surprises & Discoveries
 
@@ -26,6 +26,9 @@
 - 2026-12-17: `create_tables.sql` は `system_cache` を毎回 `DROP` してから作り直す（542 行目）。ほかは `CREATE TABLE IF NOT EXISTS`。置き換えの語は `{PREFIX}` と `{TABLE_OPTION}` だけで、管理者の値などは使わない（`system_eventnames.sql` も `{PREFIX}` だけ）。
 - 2026-12-17: 時差を決められないサイトでは、移し替えのマイグレーションが「`php evo.php migrate` をもう一度流す」直し方を含む文で止まる（`EvoOffsetTimezone::failureMessage()`）。CLI はこの文をそのまま出せばよい。
 - 2026-12-17: release-1.3.0J から release-1.3.2J までに、`create_tables.sql` の変更は無く、eForm と TopicPath の雛形の版が上がった。1.3.x の CLI の `migrate` でも、要素の入れ直しと `settings_version` の更新が抜ける（表が足りなくなる問題は main だけ）。
+- 2026-12-17（M2 の検証）: 自己レビューと検証の担当が、CLI の `migrate` が時差を決められないサイトで、直し方の既定（`EvoOffsetTimezone::choices()` の先頭）を黙って当てる経路を見つけた。計画の時点の `upgrade()` は、Web と同じく `chosen()` で既定に読み替えていたため。検証環境の php.ini が Asia/Tokyo なので、ふだんの検証では通らない経路だった。直し方は Decision Log（8cfba002f）。
+- 2026-12-17（M1 の検証）: 要素の本体を読めないとき（manifest.json の `file` が無いなど）の PHP の警告が、main では結果の画面の該当の行の近くに出ていたが、出来事をまとめてから出す形にしたので画面の先頭にまとまる。M1 で main と違った点はこれだけで、文言と件数は同じなので許容した。
+- 2026-12-17（M2 の検証）: `temp/` が書けないとき、CLI は `define-path.php` の `die()` で止まり、終了コードが 0 になる（`die` に文字列を渡すと終了コードは 0）。この計画の前からの動きで、`migrate` に限らずすべてのコマンドに当たるので、別の Issue にする。
 - 2026-12-17: 夜間の CI の古い版からのアップグレード（`.github/validation/ci-upgrade.sh`）は、検証の道具の `migrate`（CLI のガードを通さず `EvoMigrator::run()` を直接呼ぶ）と `create-tables` を使い、CLI の `migrate` を通らない。この計画で変わらない。
 
 ## Decision Log
@@ -51,13 +54,25 @@
 - 2026-12-17 / planner（内部の判断）: InnoDB でない本体の表の確かめは `upgrade()` の最初に置き（Web と CLI で 1 か所）、CLI は中断の出来事を受けて今と同じ文（`These core tables are not InnoDB: ...`）を出す。CLI の `migrate.php` にある同じ確かめは消す。
 - 2026-12-17 / planner（内部の判断）: CLI は、マイグレーションを流して記録しない（`run(false)`）。あとの手順がすべて済んでから `recordApplied()` でまとめて記録する（Web と同じ）。途中で失敗したら何も記録されず、公開側は止まったままで、もう一度 `migrate` を流すと最初からやり直す（マイグレーションは冪等に書く決まり）。今の CLI の「1 本ずつ記録し、続きから流す」動きは変わる。
 - 2026-12-17 / planner（内部の判断）: 入れ直す要素は、Web のオプション画面の既定と同じにする（見立てが `new`・`update` のもの。利用者が無効にしたプラグイン `user_disabled` は入れない）。既定の判定を `EvoSetup::selectedByDefault()` に置き、オプション画面のチェックの既定もこれを使う。CLI に要素を選ぶ選択肢は足さない（必要になったら足す）。
-- 2026-12-17 / planner（内部の判断）: 時差の直し方を選ぶ選択肢は CLI に足さない。決められないサイトでは、マイグレーションが直し方の SQL を含む文で止まり、それに従ってから `migrate` を流し直せる（Surprises）。
+- 2026-12-17 / planner（内部の判断）: 時差の直し方を選ぶ選択肢は CLI に足さない。決められないサイトでは、直し方の SQL を含む文（`EvoOffsetTimezone::failureMessage()`）で止まり、それに従ってから `migrate` を流し直せる（Surprises）。
+- 2026-12-17 / 本人（選択肢で確認）: アップデート待ちの判定に足したバージョンの違いは、ずっと残す。毎リリース、アップデーターか `migrate` を通すまで公開側は 503 になる。
+- 2026-12-17 / 実装（計画から外れた点）: 本体のバージョンは `EvoMigrator::codeVersion()` が `manager/includes/version.inc.php` から読む。`getVersionData()` は `config('newversiontext')` を読むので、設定を読む前に動くガードで使うと設定の読み込みを起こすため。`EvoSetup::updateSettingsVersion()` も同じ `codeVersion()` を使い、書く値と比べる値を 1 か所にした。
+- 2026-12-17 / 実装（計画から外れた点）: `EvoSetup` のログの関数に第 3 引数（種別）を足した。CLI がシステムログの種別（失敗は 3、ほかは 1）を決めるため。Web の `log_install_event()` は受け取って使わない。
+- 2026-12-17 / 実装（計画から外れた点）: `EvoSetup::configWritable()` は、0666 にして書けるかを確かめたあと、元の権限に戻す。事前の確かめだけで設定ファイルを書ける状態に残さないため（書くときは `writeConfig()` が改めて 0666 にする）。
+- 2026-12-17 / 実装（計画から外れた点）: セッションの `config_defaults` をやめ、実行の段で設定ファイルから値を作る（`EvoSetup::upgradeConfigValues()`）。Web と CLI で同じ作り方にするため。
+- 2026-12-17 / 実装（計画から外れた点）: `upgrade()` の戻り値に `finished`（最後の手順まで進んだか）を足した。中断・途中で終えた・最後まで進んだ（エラーあり）を呼ぶ側が見分けるため。記録するものが無いとき `Recorded 0 migrations` は出さない（バージョンの違いだけで動いたときに紛らわしいため）。
+- 2026-12-17 / 実装（計画から外れた点）: `upgrade()` は、`offset_timezone_choice` が渡されたときだけ時差の直し方を当てる（Web はオプション画面の選択を渡す）。CLI の `migrate` は、移し替えのマイグレーション（`EvoOffsetTimezone::MIGRATION_ID`）が未適用で `pendingChoice()` があるとき、事前の確かめで `failureMessage()` の文を出して止める。理由: 何も変えずに止められる（マイグレーションを流す前）。`upgrade()` を呼ぶほかの呼び出し元（#668 の `system:upgrade` など）でも、既定が黙って当たらない。
+- 2026-12-17 / 実装（計画から外れた点）: InnoDB でない本体の表の確かめは `EvoSetup::nonInnodbTables()` に置き、`upgrade()` の最初と CLI の事前の確かめの両方が呼ぶ。CLI の事前の確かめの順は、`install/` のファイル → InnoDB → 時差 → utf8mb4 → `config.inc.php` を書けるか。
 - 2026-12-17 / 本人の決定 (3)（元は planner の案）: utf8mb4 への変換は、変換の対象の表があるときは選択肢（`--convert-utf8mb4` か `--skip-utf8mb4`）が無ければ、何も変えずに止まる（対象の表の一覧と選択肢を出す）。対象の表が無いときは、Web の既定（変換する）と同じに行う（DB の既定の文字セットをそろえる処理を含む）。Web は画面で選ばせている（既定は「変換する」）。変換は時間がかかり、text 系の列の型が広がって戻せない（`migrations.md` の「既知の差」）ので、CLI で黙って行わない。
 - 2026-12-17 / planner（内部の判断）: CLI を Web サーバーと別のユーザーで動かしたときの持ち主のずれは、確かめて止める仕組みを足さず、CLI の README の既存の書き方（「ウェブサーバーと同じユーザーで実行してください」）を `migrate` にも書く。#668 の計画にある持ち主の確かめ（`posix_geteuid()`）は、ファイルを差し替える `system:upgrade` の範囲に残す。
 - 2026-12-17 / planner（取り消し）: 「PR を 2 本に分ける」案は、上の「M1〜M3 は 1 本の PR」の判断に置き換えた。
 - 2026-12-17 / planner（内部の判断）: DocumentParser の `executeParser()`・`prepareResponse()`・`parseDocumentSource()`・`postProcess()` には影響しない。公開側で変わるのは、`executeParser()` より前のアップデート待ちの判定（`update_guard.php`）にバージョンの違いが加わることだけ。キャッシュは、Web と同じ後片付け（`clearCache(['reflectDueSchedules' => true])` ほか）を CLI でも行う。
 
 ## Outcomes & Retrospective
+
+- 2026-12-17: M1〜M3 を 1 本の PR にした。1.3.0J のサイトをファイルの差し替えと `php evo.php migrate` だけで上げても、Web のアップデーターで上げたときと同じ DB になる（`manager_login_log`・`settings_version`・同梱の要素の版・イベント名・マイグレーションの記録）。すでに CLI で上げたサイトは、バージョンの違いでアップデート待ちになり、アップデーターか `migrate` で直る。暫定の M0 は作らなかった。
+- 残ったもの: `EvoSetup::upgrade()` を通る自動の検証（夜間の CI の古い版からのアップグレードは、道具の `migrate` と `create-tables` で、`upgrade()` を通らない）は別の Issue にする。`temp/` が書けないときに CLI の終了コードが 0 になる件も別の Issue にする（Surprises）。
+- 教訓: 検証環境の設定（php.ini の時間帯）でふだん通らない経路（時差の既定）は、計画の段階で「どの値の組み合わせで通るか」を表にしておくと、レビューより前に気づける。
 
 ## Context and Orientation
 
@@ -101,7 +116,7 @@ M2 では、まずアップデート待ちの判定にバージョンの違い�
 
 M3 では、ドキュメントの「CLI はアップデーターの残りの手順を行わない」という記述をすべて改め、検証の手引きを直し、M1〜M3 を 1 本の PR にする。
 
-M0 は保険で、M1〜M3 の PR が今日中にマージできないと分かったときだけ、main から別のブランチで作る。CLI の `migrate` をバージョンの違いで止め、判定にバージョンの違いを足す（M2 の判定の部分と同じ変更）。M0 を出したあとに M2 を入れるときは、M2 で `migrate.php` の止める部分を外し、判定の部分は M0 のものをそのまま使う。
+M0 は保険で（M1〜M3 が今日中に入るので作らなかった。2026-12-17）、M1〜M3 の PR が今日中にマージできないと分かったときだけ、main から別のブランチで作る。CLI の `migrate` をバージョンの違いで止め、判定にバージョンの違いを足す（M2 の判定の部分と同じ変更）。M0 を出したあとに M2 を入れるときは、M2 で `migrate.php` の止める部分を外し、判定の部分は M0 のものをそのまま使う。
 
 PR がマージされ #2277 が閉じたら、「ExecPlan の実装と検証が完了した」ことを告げ、ユーザーの確認を取ってから `.agent/PLANS.md` の「完了処理プロトコル」に従って片付ける。
 
@@ -116,8 +131,8 @@ PR がマージされ #2277 が閉じたら、「ExecPlan の実装と検証が�
 
          docker exec <名前>-db mariadb -uuser -ppassword evodb -e "
            SELECT setting_name, setting_value FROM modx_system_settings WHERE setting_name NOT IN ('site_id','fixed_site_url') ORDER BY setting_name;
-           SELECT 'snippet', name, version, disabled FROM modx_site_snippets UNION ALL SELECT 'plugin', name, version, disabled FROM modx_site_plugins UNION ALL SELECT 'module', name, version, disabled FROM modx_site_modules UNION ALL SELECT 'chunk', name, version, 0 FROM modx_site_htmlsnippets ORDER BY 1, 2, 4;
-           SELECT COUNT(*), MAX(id) FROM modx_system_eventnames;
+           SELECT 'snippet', name, version, 0 FROM modx_site_snippets UNION ALL SELECT 'plugin', name, version, disabled FROM modx_site_plugins UNION ALL SELECT 'module', name, version, disabled FROM modx_site_modules UNION ALL SELECT 'chunk', name, version, 0 FROM modx_site_htmlsnippets ORDER BY 1, 2, 4;
+           SELECT COUNT(*), MAX(id) FROM modx_system_eventnames;          （要素の version の列は上げたあとにだけある。上げる前の DB では要素の行を外す）
            SELECT COUNT(*) FROM modx_migrations;
            SELECT COUNT(*) FROM modx_site_content WHERE privateweb=1 OR privatemgr=1;"
 
@@ -195,7 +210,7 @@ PR がマージされ #2277 が閉じたら、「ExecPlan の実装と検証が�
           Rewrote manager/includes/config.inc.php
           Element snippet eForm: upgraded (1.5.1)
           Recalculated private flags of documents
-          Updated settings_version to 1.4.0J
+          Updated settings_version to 1.4.0
           Recorded 24 migrations
           Warning: .htaccess has no rewrite rules. Save the system settings with friendly URLs on in the manager, or run the updater (install/).
           Cleared cache
@@ -223,13 +238,13 @@ PR がマージされ #2277 が閉じたら、「ExecPlan の実装と検証が�
        docker exec -w /var/www/html <名前>-app php evo.php migrate
        期待: Nothing to migrate.
 
-   管理画面にログインし（`upgrade-fixtures.md` の curl の 2 回）、`/manager/` が 200 でアップデーターへ送られないこと、`php evo.php log:search "login history table is missing"` が 0 件であることを見る。`config.inc.php` は、Web と同じく値の行だけの形になり、`$lastInstallTime` だけが違う。
+   管理画面にログインし（`upgrade-fixtures.md` の curl の 2 回）、`/manager/` が 200 でアップデーターへ送られないこと、`php evo.php log:search "login history table is missing"` が 0 件であることを見る。`config.inc.php` は、Web と同じく値の行だけの形に書き直される（1.3.0J の古い形式の `$https_port` や末尾の `setlocale()` などは消える。Web でも同じ）。Web で上げたものとの差は `$lastInstallTime` だけ。
 
 5. 止まる条件を確かめる（どれも、終了コード 1、`SELECT COUNT(*) FROM modx_migrations` と Q が実行の前と同じ、公開側は 503 のまま）。
    - baseline: `<uf> build 1.2.6J && <uf> load <work>/fixture-1.2.6J.sql` のあと `migrate` → `This database has not been upgraded with the installer yet.` で始まる文。
    - InnoDB: `before-1.3.0J.sql` を入れ、`ALTER TABLE modx_site_htmlsnippets ENGINE=MyISAM` のあと `migrate` → `These core tables are not InnoDB: modx_site_htmlsnippets.` で始まる文。
    - `install/` が無い: コンテナがマウントしている作業ツリーで `install/` を `install.off/` に名前を変えて `migrate` → `install/` を置く案内。確かめたら名前を戻す。
-   - utf8mb4: `<uf> build 1.3.0J --charset utf8mb3 && <uf> load <work>/fixture-1.3.0J.sql` のあと、選択肢なしで `migrate` → 対象の表の一覧と `--convert-utf8mb4` / `--skip-utf8mb4` の案内。続けて `migrate --skip-utf8mb4` → 終了コード 0、表の照合順序は `utf8mb3_general_ci` のまま。もう一度入れ直して `migrate --convert-utf8mb4` → 本体の表が `utf8mb4_general_ci` になる（`SELECT TABLE_NAME, TABLE_COLLATION FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA='evodb'`）。本人の答え（2）が推奨と違えば、ここを答えに合わせる。
+   - utf8mb4: `<uf> build 1.3.0J --charset utf8mb3` のフィクスチャは baseline が記録されていないので `requiresInstaller()` で止まり、使えない。代わりに `before-1.3.0J.sql` を入れたあと、本体の表のいくつか（`site_content` など）を `ALTER TABLE <表> CONVERT TO CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci` で utf8mb3 にする。そのうえで選択肢なしで `migrate` → 対象の表の一覧と `--convert-utf8mb4` / `--skip-utf8mb4` の案内。続けて `migrate --skip-utf8mb4` → 終了コード 0、表の照合順序は `utf8mb3_general_ci` のまま。もう一度入れ直して `migrate --convert-utf8mb4` → 本体の表が `utf8mb4_general_ci` になる（`SELECT TABLE_NAME, TABLE_COLLATION FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA='evodb'`）。
 
 6. 途中で失敗したときを確かめる。`before-1.3.0J.sql` を入れ、マウントしている作業ツリーに失敗するマイグレーション `manager/includes/migrations/29991231_000000_fail_for_test.php`（`throw new EvoMigrationException('fail for test');` だけの関数を返す）を置いて `migrate` → 標準エラーに `Migration 29991231_000000_fail_for_test failed: fail for test`、終了コード 1、`modx_migrations` の件数は実行の前と同じ、公開側は 503。ファイルを消して `migrate` → 終了コード 0、手順 4 と同じ結果。ファイルは必ず消す（コミットしない）。
 
@@ -251,7 +266,7 @@ PR がマージされ #2277 が閉じたら、「ExecPlan の実装と検証が�
 2. `/doc-audit` で変えたファイルを確かめ、見つかった問題を `/doc-fix` で直す（AGENTS.md の「コミット前（ドキュメント変更時）」）。
 3. コミットして PR を作る（M1〜M3 を 1 本。本文に `Closes #2277`、M1 のコミットは動きを変えないことと main との比べの結果、マイグレーションの無いリリースでもバージョンが上がればアップデーターを通すまで 503 になること、この Issue の前に CLI で上げたサイトはアップデーターか `migrate` で直ること）。
 
-### M0（保険。M1〜M3 が今日中に入らないときだけ）
+### M0（保険。作らなかった。M1〜M3 が今日中に入らないときだけの手順として残す）
 
 main（`origin/main`）から別のブランチを切って行う（`gh issue develop 2277 -R modxcms-jp/evolution-jp --base main --name fix/2277-cli-migrate-version-guard`）。
 
@@ -263,7 +278,7 @@ main（`origin/main`）から別のブランチを切って行う（`gh issue de
 
 ## Validation and Acceptance
 
-M0 の完了条件（出すときだけ。main から作り、main と比べる）。
+M0 の完了条件（作らなかった。出すときだけ。main から作り、main と比べる）。
 
 | 経路 | 確かめること | 期待 |
 | --- | --- | --- |
@@ -318,7 +333,7 @@ M2 の完了条件（CLI でアップデーターと同じになること）。
 - ブランチ: `fix/2277-cli-upgrade-steps`（origin/main 6fd5ce3e6 から）
 - PR の分け方:
   - 本線: M1・M2・M3 を 1 本の PR にする（ブランチ `fix/2277-cli-upgrade-steps`、`Closes #2277`）。M1 → M2 → M3 の順に進め、コミットは段ごとに分ける
-  - 保険の M0: M1〜M3 の PR が今日中にマージできないと分かったときだけ、main から別のブランチ（例: `fix/2277-cli-migrate-version-guard`。`gh issue develop` で Issue に紐づける）で小さい PR を作る（`Refs #2277`）。先にマージされたら、本線のブランチを main に合わせ、M2 で `migrate.php` の止める部分を外す（判定の部分は M0 のものを使う）
+  - 保険の M0（作らなかった）: M1〜M3 の PR が今日中にマージできないと分かったときだけ、main から別のブランチ（例: `fix/2277-cli-migrate-version-guard`。`gh issue develop` で Issue に紐づける）で小さい PR を作る（`Refs #2277`）。先にマージされたら、本線のブランチを main に合わせ、M2 で `migrate.php` の止める部分を外す（判定の部分は M0 のものを使う）
 - 関連 Issue: #485・#668・#586（Context and Orientation）。#668 の ExecPlan（`.agent/plans/2026-05-06-evo-system-upgrade-command.md`）は、着手するときに「最後にブラウザのアップデーターを案内する」を「`EvoSetup::upgrade()` を呼ぶ」に直す
 - 想定するコミットの単位:
   1. `refactor(install): アップデーターの手順を EvoSetup に移す`（M1。`config_file`・`htaccess`・`setup` のクラス、`install/` の書き換え、単体テスト。本文に `Refs #2277`）
