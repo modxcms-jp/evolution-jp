@@ -274,7 +274,7 @@ class EvoMigrator
     }
 
     /**
-     * InnoDB でない本体の表が残っているか。アップデーターの実行と php evo.php migrate が、マイグレーションの前に確かめる。
+     * InnoDB でない本体の表が残っているか。
      * 読めないときは、止めない側（false）に倒す
      */
     public static function hasMyisamCoreTables(string $prefix): bool

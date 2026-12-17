@@ -17,8 +17,8 @@ final class EvoSettingsForm
     const PASSWORD_MASK = '********************';
 
     /**
-     * メールの文面の設定名 => 言語キー（SSOT）。設定画面の定義と、インストーラー・アップデーターが
-     * 行の無いときに言語ファイルの文面を入れる処理（install/instprocessor.php）の両方がこれを使う
+     * メールの文面の設定名 => 言語キー（SSOT）。設定画面の定義と、インストール・アップデートが
+     * 行の無いときに言語ファイルの文面を入れる処理（EvoSetup::seedMailTexts()）の両方がこれを使う
      */
     const MAIL_TEXT_LANG_KEYS = [
         'websignupemail_message' => 'system_email_websignup',

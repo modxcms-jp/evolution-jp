@@ -105,18 +105,20 @@ php evo.php skill:sync --skill=issue-resolver
   Cleared cache
   ```
 
+- `config.inc.php` を書き直すと `$lastInstallTime` が変わるので、ログイン中の管理者はログインし直しになります。開発中にマイグレーションを 1 本足して流すだけでも起きます。
 - 次のときは、何も変えずに、理由を標準エラーに表示して終了コード 1 で終わります。
   - `00000000_baseline` が記録されていない（記録の表が無い DB を含む。1.2 系以前の DB）: `This database has not been upgraded with the installer yet. ...`。Web のアップデーター（`install/`）で上げてください。baseline のファイルがまだ無いときは、この確認では止めません。
   - InnoDB でない本体の表が残っている: `These core tables are not InnoDB: ...`。変換は Web のアップデーターだけが行います。
   - `install/` の要るファイル（`sqlParser.class.php`・`convert2utf8mb4.php`・`sql/create_tables.sql`・`sql/system_eventnames.sql`・`tpl/config.inc.tpl`）が無い: `These files of the installer are missing: ...`。配布物の `install/` を置いてからやり直してください。
+  - 時差（`server_offset_time`）と PHP の時間帯から時間帯を決められない（時差を時間帯へ移し替えるマイグレーションが未適用のサイトだけ）: `Cannot decide site_timezone ...` と、直し方の `php evo.php db:query ...` を表示します。どれかを実行してから、もう一度流してください。CLI は直し方を選びません（Web のアップデーターはオプション画面で選べます）。
   - `utf8mb4_general_ci` でない本体の表があるのに、`--convert-utf8mb4` も `--skip-utf8mb4` も付けていない: 対象の表の一覧と 2 つの選択肢を表示します。`--convert-utf8mb4` は変換します（大きなサイトでは時間がかかり、text 系の列の型が広がって戻せません）。`--skip-utf8mb4` は変換せずに進みます。対象の表が無ければ、どちらも付けずに進みます。2 つを同時に付けたとき・知らない引数は、使い方を表示して終了コード 1 です。
   - `manager/includes/config.inc.php` を書けない: `manager/includes/config.inc.php is not writable by this user. ...`。
   - 記録や一覧を読めない（マイグレーションの ID が 100 文字を超えるなど）: `Error: ...`。
 - マイグレーションは、すべての手順が済んでからまとめて記録します。途中で失敗したら（マイグレーションの失敗は `Migration <ID> failed: <エラー>`）、標準エラーに表示して終了コード 1 で終わり、何も記録しません。公開側はアップデート待ち（503）のままです。原因を直してもう一度流すと、最初からやり直します（マイグレーションは何度流してもよいように書かれています）。
 - `.htaccess` は書き換えません（CLI ではサイトの設置場所が分からないため）。無い・書き換えの規則が無いときは `Warning: .htaccess ...` を標準エラーに表示します（終了コードは 0 のまま）。管理画面でフレンドリー URL をオンにしてシステム設定を保存するか、Web のアップデーターを通してください。
-- 同梱の要素は、Web のアップデーターのオプション画面の初めの選択と同じものを入れ直します（利用者が無効にしたプラグインは入れません）。時差の直し方は選べません（決められないサイトでは、移し替えのマイグレーションが直し方を含む文で止まります）。
+- 同梱の要素は、Web のアップデーターのオプション画面の初めの選択と同じものを入れ直します（利用者が無効にしたプラグインは入れません）。時差の直し方は選べません（決められないサイトでは、上のとおり何も変えずに止まります）。
 - 進行はシステムログ（出どころ `Upgrade`）に残ります。`config.inc.php` を書けなかったときも、中身（DB のパスワードを含む）は表示しません。
-- 同時に 2 回走らないよう `GET_LOCK()` を使い、30 秒待っても取れなければ失敗にします。
+- マイグレーションの部分は、同時に 2 回走らないよう `GET_LOCK()` を使い、30 秒待っても取れなければ失敗にします（そのあとの手順のあいだはロックを持ちません）。
 マイグレーションの仕組みと書き方は [`assets/docs/migrations.md`](../../../assets/docs/migrations.md) を参照してください。
 `migrate:status` は `applied <ID> <日時>` と `pending <ID>` を並べ、最後に `N applied, M pending` を表示します。記録の表がまだ無いときは、先頭に `Migrations table not found (every migration is pending).` を表示します。記録はあるのにファイルが無いマイグレーションは `applied <ID> <日時> (file missing)` と表示します。
 `make:migration <説明>` は `manager/includes/migrations/<YYYYMMDD_HHMMSS>_<説明>.php` に雛形を作ります。説明は `a-z`・`0-9`・`_` だけで、合わなければ終了コード 1 です。

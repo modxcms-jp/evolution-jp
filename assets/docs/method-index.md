@@ -104,6 +104,16 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | 失敗の理由を書く・読む | `markAdoptFailed()`・`REVISION::adoptFailure($row)`・`REVISION::adoptFailureMessage($failure)` | コードで持ち、出すときに言語ファイルの文にする |
 | 失敗の行を SQL で絞る・ツリーや一覧の問い合わせに足す | `REVISION::adoptFailedWhere($alias)`・`REVISION::failedSelectExpr($docAlias)` | 後者は列を足す（注意は docblock と `drafts.md`） |
 
+## サイトを上げる（アップデート）
+
+使い方の正本は `EvoSetup`・`EvoMigrator` の docblock と `assets/docs/migrations.md`。
+
+| やりたいこと | 使うもの | 違い・注意 |
+| --- | --- | --- |
+| 既存のサイトを今のコードに合わせる（マイグレーションから後片付けまで） | `(new EvoSetup($log))->upgrade($options)` | 手順の並びはここだけ。Web のアップデーターと CLI の `migrate` が呼ぶ。画面に出さず、出来事の配列を返す。手順を別の場所に書き写さない |
+| アップデート待ちか | `(new EvoMigrator())->updatePending()`（管理画面は `manager()->isUpdatePending()`） | 未適用のマイグレーションがある、または `settings_version` が本体のバージョンと違う。`hasPending()` は未適用のマイグレーションだけ |
+| 未適用のマイグレーションだけを流す | `(new EvoMigrator())->run()` | 残りの手順（表の作成・イベント名・要素など）は行わない。サイトを上げるときは `upgrade()` を使う |
+
 ## ファイルを消す
 
 | やりたいこと | 使うもの | 違い・注意 |
