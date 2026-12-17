@@ -33,6 +33,41 @@ function check(name, ok, detail = '') {
         const s = await shellState(page);
         check('シェル: 編集画面が X-Evo-Pane の断片で返る', pane === '1' && !/<\s*html\b/i.test(body), `pane=${pane}`);
         check('シェル: #mainPane と #topMenu が 1 つずつ', s.mainPane === 1 && s.topMenu === 1 && !s.htmlInPane, JSON.stringify({ mainPane: s.mainPane, topMenu: s.topMenu }));
+
+        // 2-2. エレメントの種類ごとの一覧（a=138〜142）とエレメント一覧（a=143）を、シェルの移動と全体の読み込みの両方で開く。
+        // 画面の番号は、ヘッダーとフッターを出す番号の一覧（manager/index.php）に書き漏らすと、全体の読み込みだけが壊れる
+        const elementLists = [
+            [138, '[data-element-list="template"]'], [139, '[data-element-list="tmplvar"]'],
+            [140, '[data-element-list="chunk"]'], [141, '[data-element-list="snippet"]'],
+            [142, '[data-element-list="plugin"]'], [143, '[data-element-categories]'],
+        ];
+        for (const [action, selector] of elementLists) {
+            const pattern = new RegExp(`[?&]a=${action}$`);
+            const [paneRes] = await Promise.all([
+                page.waitForResponse(x => pattern.test(x.url()) && x.request().resourceType() === 'fetch', { timeout: 15000 }),
+                page.evaluate(a => EvoShell.navigate('index.php?a=' + a), action),
+            ]);
+            const paneBody = await paneRes.text();
+            await page.waitForURL(pattern, { timeout: 15000 }).catch(() => {});
+            await page.waitForSelector('#mainPane ' + selector, { timeout: 15000 }).catch(() => {});
+            const ps = await shellState(page);
+            const inPane = await page.locator('#mainPane ' + selector).count();
+            check(`一覧 a=${action}: シェルの移動で断片が返り、一覧が出る`,
+                paneRes.headers()['x-evo-pane'] === '1' && !/<\s*html\b/i.test(paneBody)
+                && ps.mainPane === 1 && ps.topMenu === 1 && !ps.htmlInPane && inPane === 1,
+                JSON.stringify({ pane: paneRes.headers()['x-evo-pane'] || '', mainPane: ps.mainPane, topMenu: ps.topMenu, list: inPane }));
+        }
+        for (const [action, selector] of elementLists) {
+            const fullRes = await page.goto(config.manager + 'index.php?a=' + action);
+            await waitForIdle(page);
+            const fs = await shellState(page);
+            const inPane = await page.locator('#mainPane ' + selector).count();
+            const text = await page.content();
+            check(`一覧 a=${action}: 全体の読み込みで開く`,
+                fullRes.status() === 200 && fs.mainPane === 1 && fs.topMenu === 1 && inPane === 1
+                && !/Fatal error|Parse error|SQL syntax/.test(text),
+                JSON.stringify({ status: fullRes.status(), mainPane: fs.mainPane, topMenu: fs.topMenu, list: inPane }));
+        }
         await page.context().close();
 
         // 3. パスワード変更リクエストのメール（mailpit で受け取る）
