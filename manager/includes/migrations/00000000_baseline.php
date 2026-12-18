@@ -401,10 +401,6 @@ return static function (EvoMigrationHelper $m) {
             $changeSetting('which_editor', $m->setting('which_editor'), $defaults['which_editor']);
         }
     }
-    // 上部メニュー: 古い既定のままのときだけ今の既定に（並べ替えた値は残す）
-    if ($m->setting('topmenu_site') === 'home,preview,refresh_site,search,add_resource,add_weblink') {
-        $changeSetting('topmenu_site', $m->setting('topmenu_site'), $defaults['topmenu_site']);
-    }
     // コンテンツタイプの一覧: 古い既定の 2 つのどちらかと同じときだけ今の既定にする。
     // 行が無いときは書かない（既定は default.config.php から届くので、書くと今後の既定の変更が届かなくなる）。空にした値は残す
     $contentTypes = $m->setting('custom_contenttype');
