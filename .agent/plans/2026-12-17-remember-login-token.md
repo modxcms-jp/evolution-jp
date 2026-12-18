@@ -9,8 +9,8 @@
 - [x] (2026-12-17) 計画の作成（今の作りの調査・設計・本人に聞くことの整理）
 - [x] (2026-12-17) 本人の判断（9 項。すべて計画の案のとおり）を Decision Log の「決まったこと」に反映。手順は変えていない
 - [x] (2026-12-18) 段階 1: ログインを成立させる処理を 1 か所に寄せる（動きは変えない）— PR 1
-- [ ] 段階 2: トークンの土台（表・設定・クラス・単体テスト）— PR 2
-- [ ] 段階 3: 発行・自動ログイン・取り消しをつなぐ、docs — PR 2
+- [x] (2026-12-18) 段階 2: トークンの土台（表・設定・クラス・単体テスト）— PR 2
+- [x] (2026-12-18) 段階 3: 発行・自動ログイン・取り消しをつなぐ、docs — PR 2
 - [ ] 段階 4: セッションが切れても、編集中の画面から保存を続けられるようにする — PR 3
 - [ ] 段階 5: セッションの寿命をサーバーの既定に戻す、docs — PR 4
 
@@ -28,6 +28,9 @@
 - **管理画面の入口は、毎回ユーザーの行を読み直している**（`ManagerAPI::refreshMgrPermissions()`、`manager/includes/extenders/ex_managerapi.php:1452-1479`。`accesscontrol.inc.php:35` から）。削除・ブロックされたユーザーのセッションはここで破棄される。パスワードの変更では破棄されない（ほかの端末のセッションは残る）。
 - **使うたびにトークンを作り直す作りは、同時の要求で「盗まれた」と誤って判定しやすい**。同じ古い cookie を持った要求が 2 つ続けて届くと（スリープ明けに keepalive とクリックが重なる、タブを 2 つ復元する など）、2 つ目は作り直す前の値を持ってくる。直前の値を短い時間だけ受ける作りにしないと、本人が全端末からログアウトされる。
 - **新しい表だけでは、開発中の main のサイトはアップデーターへ送られない**（`assets/docs/migrations.md` の「アップデート待ちの判定」。未適用のマイグレーションがあるか、バージョンが違うとき）。この計画は設定 `session.cookie.lifetime` の行を消すマイグレーションを 1 本置くので、それでアップデーターへ送られ、`create_tables.sql` が表を作る。表がない間（ファイルを差し替えてからアップデーターを通すまで）も、ログインは止めない。
+- (2026-12-18、段階 2・3) パスワードのハッシュが作り直されると（`updateNewHash()`。古い形式のハッシュのユーザーが初めてパスワードでログインしたとき、PHP 8.4 で bcrypt の既定のコストが 10 から 12 に上がったあと）、指紋が変わるので、作り直しより前に始まったそのユーザーのほかのセッションが 1 回切れる（トークンがあれば GET で戻る）。ユーザーごとに 1 回で安全側なので受け入れ、`remember-login.md` に書いた。
+- (2026-12-18、段階 3) ログイン中のブラウザーで別のユーザーとして入り直す（別ユーザーの `auth_token` の URL、開いたままのログイン画面）と、前のユーザーの `mgrPasswordStamp`・`mgrLoginTokenId` が残って直後に破棄されていた。`EvoManagerLogin::establish()` が `session_regenerate_id(true)` の直後に 2 つを外す。
+- (2026-12-18、段階 2・3) アップデート待ちの間は、XHR の `GET /manager/` にも `X-Evo-Login: required` が返る（`manager/index.php` のアップデート待ちの分岐）。アップデートの前後の判定には、XHR でない要求の `/install/` への 302 を使う。
 - 参考（この計画では確かめていない）: Debian・Ubuntu のパッケージの PHP は、セッションの掃除を cron が php.ini の `session.gc_maxlifetime` で行い、実行時の `ini_set()` を見ない。こうしたサーバーでは、#482 の書き換えはもともと効いていない。
 - (2026-12-18、段階 1) `setcookie()` は空の値を `deleted` として送る。`auth_token` で `rememberme` なしのときの `modx_remember_manager` は、main の「ユーザー名・過去の期限」から「`deleted`・過去の期限」（フォームのログインと同じ）に変わる。段階 1 の表の「空の値」は、送られる形では `deleted`。
 - (2026-12-18、段階 1) 寄せるときに、`token_auth()` の `remove_locks` が `recordLoginAttempt()` の前に動くようになった（消すのは `active_users` の古い行だけで、履歴・cookie と関係しない）。`managerLogin()` の `user_attributes` の条件に `(int)` が付いた。どちらも main との比較で差は出ていない。
@@ -40,7 +43,7 @@
 - (2026-12-17) **cookie の値は `セレクター.バリデーター`**。セレクターは DB の行を引くための値（`random_bytes(12)` を 16 進にした 24 文字）、バリデーターは本人であることを確かめる値（`random_bytes(32)` を 16 進にした 64 文字、256 ビット）。DB にはセレクターと、バリデーターの SHA-256（`hash('sha256', …)`）だけを置く。比べるのは `hash_equals()`。根拠: 秘密の値を SQL の条件にしない（比べる時間の差から値を探れないようにする）、DB やバックアップが外に出ても cookie を作れない。バリデーターは乱数なので、パスワード用の遅いハッシュ（bcrypt）は要らない。区切りを `.` にするのは、`setcookie()` が値を URL エンコードしても形が変わらないため。代替案: 値 1 つをそのまま DB に置く（DB を読めればログインできる）、ユーザー ID と署名を cookie に入れる（WordPress の形。サイトごとの秘密鍵の置き場所が今の本体にない）。
 - (2026-12-17) **使うたびにバリデーターを作り直す**（セレクターと行はそのまま）。書き換えは `UPDATE … WHERE id=… AND validator_hash='<読んだ値>'` の形にし、影響した行が 1 のときだけ新しい cookie を送る（同時に 2 つの要求が作り直しても、勝つのは 1 つ）。負けた要求と、直前のバリデーターを持ってきた要求は、作り直しから 60 秒以内なら受け入れてログインさせ、cookie は送らない（`prev_validator_hash`・`rotated_at`）。60 秒は、同時の要求が届き終わるのに足りて、古い値が使える時間としては短い値。代替案: 作り直さない（盗まれたことに気づけない）、猶予なし（同時の要求で本人が全端末からログアウトされる）。
 - (2026-12-17) **セレクターはあるのにバリデーターが合わない（猶予の外）ときは、盗まれたものとして扱う**。そのユーザーのトークンをすべて削除し、要求の cookie を消し、ログイン履歴に失敗（理由 `remember_token_reused`）を 1 行、システムログに警告を残す。トークンから始まったセッションは、次の要求で切れる（次の項）。本人へのメールの知らせは、この計画に含めない（#1750 のコメントの「新しいブラウザからのログインを知らせる」の Issue で扱う）。
-- (2026-12-17) **セッションとトークンを結びつける**。トークンを発行した・トークンで入り直したセッションは、行の ID を `$_SESSION['mgrLoginTokenId']` に持つ。`ManagerAPI::refreshMgrPermissions()`（管理画面の要求ごと）が、行がなくなっていればセッションを破棄する。根拠: 「全部取り消す」と決めても、盗んだ側の開いているセッションが keepalive で延び続けると意味がない。表がないとき（古いダンプを戻した など）は、行がないものとして扱う（`messageQuit()` で管理画面に入れなくならないように）。
+- (2026-12-17) **セッションとトークンを結びつける**。トークンを発行した・トークンで入り直したセッションは、行の ID を `$_SESSION['mgrLoginTokenId']` に持つ。`ManagerAPI::refreshMgrPermissions()`（管理画面の要求ごと）が、行がなくなっているか期限（`expires_at`）が来ていればセッションを破棄する（期限は 2026-12-18 の自己レビューで足した。期限切れの行はほかの人の発行の `prune()` で消えるので、行の有無だけだと切れる時点が決まらないため。「パスワードの日から数える」の決まったことの 2 に合わせ、期限で必ず切る）。根拠: 「全部取り消す」と決めても、盗んだ側の開いているセッションが keepalive で延び続けると意味がない。表がないとき（古いダンプを戻した など）は、行がないものとして扱う（`messageQuit()` で管理画面に入れなくならないように）。
 - (2026-12-17、2026-12-18 に決まったことの 10 で改めた) **cookie の属性**: 名前は `__Secure-<セッション名>_remember`（`session_name()` に付ける。設置パスごとに違う名前になり、同じホストの別のサイトと重ならない。`__Secure-` の接頭辞は、ブラウザーが `Secure` のない cookie と http からの上書きを拒む）。`HttpOnly`、`Secure` は常に付ける、`SameSite=Lax`、`path` は管理画面のディレクトリ（`MODX_BASE_URL . 'manager/'`）、期限は行の `expires_at`。`SameSite=Strict` にしないのは、メールやチャットのリンクから管理画面を開いたときに cookie が送られず、ログイン画面が出てしまうため。状態を変える操作は POST と CSRF トークンで守られている（`csrfProtectedActions()`）ので、`Lax` で足りる。`path` を管理画面に限るのは、決まったことの 8。
 - (2026-12-17) **自動のログインは GET の要求だけで行い、`DocumentParser::getSettings()` の `token_auth()` の次で動かす**（未ログイン・GET・cookie あり、のときだけクラスを読む）。管理画面のどの入口（`manager/index.php`・`session_keepalive.php`・ファイルの部品など）でも、設定を読んだ時点でログインが戻る。POST ではログインの状態を変えない（保存の途中でセッションを作り替えない。CSRF トークンが合わずに断られるだけなので、先に段階 4 の流れで戻す）。
 - (2026-12-17) **自動のログインでは、プラグインのイベント（`OnBeforeManagerLogin`・`OnManagerAuthentication`・`OnManagerLogin`）を呼ばない**。`token_auth()` と同じ。パスワードが空のままイベントを呼ぶと、パスワードを前提にしたプラグインが誤って動くおそれがある。2 段階認証などをログインのたびに求めたいサイトは、設定を 0 にして機能を止める（docs に書く）。トークンは、プラグインの確かめを含むログインに成功したブラウザーにだけ発行される。
@@ -78,7 +81,7 @@
 ### 決まったこと（2026-12-18、本人の判断）
 
 10. **https のサイトでだけ使う**。比較の表の原文を確かめたところ（Surprises の 2026-12-18 の項）、OWASP の Session Management Cheat Sheet と ASVS（4.0.3 の 3.4.1、5.0 の 3.3.1。どれもレベル 1）は、ログインを保つ cookie の `Secure` を必須とし、5.0 は `__Secure-` か `__Host-` の接頭辞も求めていた。そこで、`init::is_ssl()` が偽の要求では発行も自動のログインもしない（`EvoRememberLogin::enabled()` を「`remember_login_days` が 1 以上、かつ `init::is_ssl()`」にする）。cookie には常に `Secure` を付け、名前を `__Secure-` で始める（`__Host-` は `path=/` が条件なので、`path` を管理画面に限る決まったことの 8 と両立しない）。http のサイトでは、ログイン画面の項目は今の「ログイン名を記憶する」のまま（ログイン名の cookie だけ）。設定の説明に https のときだけ働くことを書く。告知では「OWASP の推奨に沿った作り」と書ける（30 日は ASVS 4.0.3 の 3.3.2 のレベル 1 の値。準拠とは書かない）。採らなかった案: 計画どおり http でも発行する（cookie が暗号化されずに流れる。告知は「推奨を参考に」になる）。
-    - `init::is_ssl()` は `HTTPS=on` だけを見るので、TLS を手前の中継（リバースプロキシ）で終える構成では、サーバーの側で `HTTPS` を渡さないと働かない（セッションの cookie の `Secure` と同じ条件）。docs に書く。
+    - https の判定は、`init::fix_ssl()`（`X-Forwarded-Proto: https` などを `HTTPS=on` に直す）を通したあとの `init::is_ssl()`。セッションの cookie の `Secure` と同じ条件で、詳細は `assets/docs/cache-mechanism.md`。
     - 検証環境は http なので、`HTTPS=on` を渡す（検証用の Apache の設定・`.htaccess` の `SetEnv`）か、TLS の中継を置いて確かめる。`__Secure-` の cookie は、curl の cookie のファイルからは http の URL に送られないので、`Cookie:` のヘッダーで渡す。
 
 ## Outcomes & Retrospective
@@ -259,7 +262,7 @@ DocumentParser への影響: `getSettings()` の `token_auth()` の次に、自�
    - `save_password.processor.php`: 保存に成功したあと（`OnManagerChangePassword` の前）。自分のセッションは続けるので、`forget()`（このブラウザーの行と cookie を消し、`$_SESSION['mgrLoginTokenId']` を外す）を先に呼んでから `revokeAll()`。
    - `save_user.functions.php` の `updateUser()`: 属性の更新のあと、`$changePassword` が真のとき、または保存した値（`validate()` の `blocked`・`blockeduntil`・`blockedafter` と `failedlogincount`）で `isUserBlockedByAdmin()` が真のとき。自分の分（`$isSelf`）なら、同じく `forget()` を先に呼ぶ（このあと今までどおりログアウトの画面へ進む）。
    - `delete_user.processor.php`: `manager_users` の削除のあと。
-7. パスワードの指紋（パスワードを変えたら、ほかの端末で開いている管理画面も切る）: `refreshMgrPermissions()` の SELECT に `mu.password` を足す。セッションに `mgrPasswordStamp` がなければ `substr(hash('sha256', (string) $row['password']), 0, 16)` を入れる。あって違えば、セッションを破棄して偽を返す。自分のパスワードを変えてもログインを続ける `save_password.processor.php` は、保存のあとに新しいハッシュの指紋をセッションに入れ直す（`updateUser()` で自分の分を変えたときは、今までどおりログアウトさせるので要らない）。ログインのときには入れず、最初の管理画面の要求で入る（ログインの途中でハッシュを作り直す `updateNewHash()` があっても食い違わない）。
+7. パスワードの指紋（パスワードを変えたら、ほかの端末で開いている管理画面も切る）: `refreshMgrPermissions()` の SELECT に `mu.password` を足す。セッションに `mgrPasswordStamp` がなければ `substr(hash('sha256', (string) $row['password']), 0, 16)` を入れる。あって違えば、セッションを破棄して偽を返す。自分のパスワードを変えてもログインを続ける `save_password.processor.php` は、保存のあとに新しいハッシュの指紋をセッションに入れ直す（`updateUser()` で自分の分を変えたときも入れ直す。入れ直さないと、そのあとのログアウトの要求が指紋の食い違いで先に破棄され、`logout.processor.php` のイベントと cookie の削除に届かない。2026-12-18 の自己レビューで改めた）。指紋の式は `ManagerAPI::passwordStamp()`（管理画面の要求ごとにトークンのクラスを読まないため、`refreshMgrPermissions()` と同じクラスに置く）。ログインのときには入れず、最初の管理画面の要求で入る（ログインの途中でハッシュを作り直す `updateNewHash()` があっても食い違わない）。
 8. docs。
    - 新しい `assets/docs/remember-login.md`（「ログイン状態の維持」）: 何が起きるか（発行・自動のログイン・作り直し・取り消し）、表の列、cookie の名前と属性、設定、盗まれたと判定する条件と起きること、ログイン履歴の理由、イベントを呼ばないこと、表がないとき、スナップショット、範囲外（ウェブユーザー・一覧の画面・知らせ）、登録済みブラウザと共通にする列とクラス。比較の表を書くなら、原文を確かめてから書く。
    - `AGENTS.md` のドキュメントマップに 1 行、`assets/docs/login-history.md`（理由の 2 つ・記録の場所が 3 つになること・「範囲外」の登録済みブラウザの記述）、`method-index.md`、`events-and-plugins.md`（自動のログインはイベントを呼ばない）、`deprecations.md` の「1.4 で消した・変えたもの」に `session.cookie.lifetime`（消した。警告なし。代わりは `remember_login_days`。あわせて `init::cookieExpiration()` と `$_SESSION['modx.mgr.session.cookie.lifetime']`・`['modx.web.session.cookie.lifetime']` も消した。どれも読む処理がなかった）。`global-settings.md` は変えない。
@@ -405,6 +408,7 @@ DocumentParser への影響: `getSettings()` の `token_auth()` の次に、自�
 - Issue: #1893
 - ブランチ: `feat/1893-remember-login-token`（`gh issue develop` で Issue に紐づけ済み。計画の記録と作業はこのブランチで行い、最後の PR 4 はこのブランチから出す）。紐づいたブランチの PR は本文が `Refs` でもマージで Issue を閉じるので、PR 1〜3 は紐づけないブランチ（`git push origin HEAD:refs/heads/<名前>` で作る）から出す
 - PR 1（段階 1）: #2291、ブランチ `refactor/1893-manager-login`（base main）
+- PR 2（段階 2・3）: ブランチ `feat/1893-remember-login-core`（PR 1 のマージ前なので base は `refactor/1893-manager-login`。マージ後に main へ切り替える）
 - 本人の判断: Issue #1893 のコメント（2026-12-17）。この計画の Decision Log の「決まったこと」と同じ内容
 - 関係する Issue: #1892（閉）、#482、#1750（閉）、#2236（閉）
 - 関係する計画: `.agent/plans/2026-12-14-manager-login-history.md`（Decision Log の「#1893 との共通の作り」。この計画の Decision Log で決めた）
