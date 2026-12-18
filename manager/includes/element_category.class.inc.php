@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/element_types.class.inc.php';
+
 /**
  * エレメントのカテゴリー（カテゴリー一覧 a=143・名前の変更 a=502）の取得と名前の変更の 1 か所。
  *
@@ -14,16 +16,6 @@ final class EvoElementCategory
 {
     /** 一覧の列に並べる種類の順 */
     public const TYPES = ['template', 'tmplvar', 'chunk', 'snippet', 'plugin', 'module'];
-
-    /** 列の見出しに使う、種類ごとの言語キー */
-    public const LABELS = [
-        'template' => 'template',
-        'tmplvar' => 'tmplvars',
-        'chunk' => 'chunk',
-        'snippet' => 'snippet',
-        'plugin' => 'plugin',
-        'module' => 'module',
-    ];
 
     /** categories.category の最大の文字数（列の varchar(45)。編集画面の入力欄の maxlength と同じ） */
     public const NAME_MAX_LENGTH = 45;
@@ -71,11 +63,14 @@ final class EvoElementCategory
             if ($definition === null) {
                 throw new InvalidArgumentException("Unknown element type: {$type}");
             }
-            $rs = db()->select('category', "[+prefix+]{$definition['table']}");
+            $rs = db()->select(
+                'category, COUNT(*) AS n',
+                "[+prefix+]{$definition['table']} GROUP BY category"
+            );
             while ($row = db()->getRow($rs)) {
                 $id = (int) $row['category'];
                 if (isset($rows[$id])) {
-                    $rows[$id]['counts'][$type]++;
+                    $rows[$id]['counts'][$type] = (int) $row['n'];
                 }
             }
         }

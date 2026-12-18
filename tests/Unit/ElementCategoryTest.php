@@ -32,8 +32,10 @@ final class ElementCategoryTest extends TestCase
         $this->assertSame('', EvoElementCategory::nameError('header', ['Header']));
     }
 
-    public function testEveryTypeHasLabelKey(): void
+    public function testEveryTypeIsDefined(): void
     {
-        $this->assertSame(EvoElementCategory::TYPES, array_keys(EvoElementCategory::LABELS));
+        foreach (EvoElementCategory::TYPES as $type) {
+            $this->assertNotEmpty(EvoElementTypes::get($type)['title'] ?? '', $type);
+        }
     }
 }

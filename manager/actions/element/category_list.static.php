@@ -41,7 +41,7 @@ $columns = [
 foreach ($types as $type) {
     $columns[] = [
         'key' => "count_{$type}",
-        'label' => lang(EvoElementCategory::LABELS[$type]),
+        'label' => lang(EvoElementTypes::get($type)['title']),
         'class' => 'is-shrink is-center',
     ];
 }

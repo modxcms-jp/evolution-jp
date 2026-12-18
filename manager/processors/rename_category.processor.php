@@ -17,7 +17,7 @@ if ($error === '') {
     manager()->notice(lang('notice_category_renamed'));
 } else {
     manager()->noticeDialog(
-        sprintf(lang($error), hsc(manager()->normalizeElementName($name))),
+        sprintf(lang($error), hsc(manager()->normalizeElementName($name)), EvoElementCategory::NAME_MAX_LENGTH),
         lang('category_rename')
     );
 }

@@ -756,11 +756,15 @@ class ManagerAPI
         return $html;
     }
 
-    //Delete category & associations
-    public function deleteCategory($catId = 0)
+    /**
+     * カテゴリーを削除し、中のエレメントはカテゴリーなし（0）にする
+     *
+     * @return bool カテゴリーを実際に消したか（id が無い・すでに無いときは false）
+     */
+    public function deleteCategory($catId = 0): bool
     {
         if (!$catId) {
-            return;
+            return false;
         }
 
         $resetTables = [
@@ -784,6 +788,7 @@ class ManagerAPI
             '[+prefix+]categories',
             sprintf("id='%d'", $catId)
         );
+        return db()->getAffectedRows() > 0;
     }
 
     /**
