@@ -85,7 +85,16 @@ function check(name, ok, detail = '') {
         });
         check('メニュー: 管理者に 6 つのタブが並ぶ', menu.tabs.join(',') === 'limenu1,limenu2,limenu3,limenu4,limenu5,limenu6', menu.tabs.join(','));
         // 右上のユーザー名はプロフィール（a=74）へのリンク。プロフィールの画面に「パスワード変更」（a=28）のボタンがある
-        check('右上のユーザー名が a=74 へのリンク', await page.locator('#supplementalNav a[href="index.php?a=74"]').count() === 1);
+        // 右上のユーザーのメニュー: ボタンを押すと開き、プロフィール(a=74)・パスワード変更(a=28)・ログアウト(a=8)が並ぶ。Esc で閉じる
+        const userBtn = page.locator('#supplementalNav .evo-user-menu__button');
+        await userBtn.click();
+        const um = await page.evaluate(() => ({
+            expanded: document.querySelector('.evo-user-menu__button').getAttribute('aria-expanded'),
+            hrefs: [...document.querySelectorAll('.evo-user-menu__panel [role="menuitem"]')].map(a => a.getAttribute('href')),
+        }));
+        check('右上のユーザーのメニュー: 開くと a=74・a=28・ログアウト(a=8)が並ぶ', um.expanded === 'true' && ['index.php?a=74', 'index.php?a=28', 'index.php?a=8'].every(h => um.hrefs.includes(h)), JSON.stringify(um));
+        await page.keyboard.press('Escape');
+        check('右上のユーザーのメニュー: Esc で閉じる', await userBtn.getAttribute('aria-expanded') === 'false');
         const pfRes = await page.goto(config.manager + 'index.php?a=74');
         await waitForIdle(page);
         check('プロフィール(a=74): パスワード変更(a=28)のボタンがある', pfRes.status() === 200 && await page.locator('#mainPane #actions a[href="index.php?a=28"]').count() === 1);

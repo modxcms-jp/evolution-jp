@@ -221,36 +221,45 @@ require_once MODX_CORE_PATH . 'element_list.class.inc.php';
                 $charset = $modx_manager_charset;
                 $supplementalNavItems = [];
 
+                // 右上のユーザーのメニュー（EvoUserMenu。manager/media/script/evo-user-menu.js）。項目の出し分けは今までと同じ
                 $loginName = htmlspecialchars($modx->getLoginUserName(), ENT_QUOTES, $charset);
+                $userMenuItems = [];
                 if (evo()->hasPermission('change_password')) {
-                    $loginMarkup = sprintf('<a href="index.php?a=74">%s</a>', $loginName);
-                } else {
-                    $loginMarkup = $loginName;
+                    $userMenuItems[] = ['href' => 'index.php?a=74', 'label' => lang('profile')];
+                    $userMenuItems[] = ['href' => 'index.php?a=28', 'label' => lang('change_password')];
                 }
-                $supplementalNavItems[] = sprintf('<span class="supplementalNav__item supplementalNav__item--user">%s</span>', $loginMarkup);
-
                 if (evo()->hasPermission('help')) {
-                    $helpLabel = htmlspecialchars(lang('help'), ENT_QUOTES, $charset);
-                    $supplementalNavItems[] = sprintf('<span class="supplementalNav__item supplementalNav__item--help"><a href="index.php?a=9">%s</a></span>', $helpLabel);
+                    $userMenuItems[] = ['href' => 'index.php?a=9', 'label' => lang('help')];
                 }
+                $userMenuItems[] = ['href' => 'index.php?a=8', 'label' => lang('logout'), 'attr' => ' data-evo-post="full"'];
+
+                $userMenuHtml = '';
+                foreach ($userMenuItems as $userMenuItem) {
+                    $userMenuHtml .= sprintf(
+                        '<li role="none"><a role="menuitem" tabindex="-1" href="%s"%s>%s</a></li>',
+                        $userMenuItem['href'],
+                        $userMenuItem['attr'] ?? '',
+                        htmlspecialchars($userMenuItem['label'], ENT_QUOTES, $charset)
+                    );
+                }
+                $versionTitle = htmlspecialchars(config('site_name') . ' – ' . $modx_full_appname, ENT_QUOTES, $charset);
+                $supplementalNavItems[] = sprintf(
+                    '<span class="supplementalNav__item supplementalNav__item--user evo-user-menu">'
+                    . '<button type="button" class="evo-user-menu__button" aria-haspopup="menu" aria-expanded="false" aria-controls="evoUserMenu">'
+                    . '<img src="%s" alt="" width="16" height="16"><span class="evo-user-menu__name">%s</span></button>'
+                    . '<ul id="evoUserMenu" class="evo-user-menu__panel" role="menu" popover="auto">%s'
+                    . '<li role="none" class="evo-user-menu__version" title="%s">%s</li></ul></span>',
+                    hsc(style('icons_user')),
+                    $loginName,
+                    $userMenuHtml,
+                    $versionTitle,
+                    htmlspecialchars($modx_version, ENT_QUOTES, $charset)
+                );
 
                 $safeModeNavItem = manager_safe_mode_nav_item_html();
                 if ($safeModeNavItem !== '') {
                     $supplementalNavItems[] = $safeModeNavItem;
                 }
-
-                $logoutLabel = htmlspecialchars(lang('logout'), ENT_QUOTES, $charset);
-                $supplementalNavItems[] = sprintf('<span class="supplementalNav__item supplementalNav__item--logout"><a href="%s" data-evo-post="full">%s</a></span>', 'index.php?a=8', $logoutLabel);
-
-                $versionLabelClass = 'supplementalNav__version-label';
-                $versionLabel = htmlspecialchars($modx_version, ENT_QUOTES, $charset);
-                $versionTitle = htmlspecialchars(config('site_name') . ' – ' . $modx_full_appname, ENT_QUOTES, $charset);
-                $supplementalNavItems[] = sprintf(
-                    '<span class="supplementalNav__item supplementalNav__item--version"><span class="%s" title="%s">%s</span></span>',
-                    $versionLabelClass,
-                    $versionTitle,
-                    $versionLabel
-                );
                 ?>
                 <?= implode("\n                    ", $supplementalNavItems) ?>
                 <!-- close #supplementalNav --></div>
