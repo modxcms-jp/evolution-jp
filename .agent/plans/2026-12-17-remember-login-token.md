@@ -418,7 +418,7 @@ DocumentParser への影響: `getSettings()` の `token_auth()` の次に、自�
 - PR 1（段階 1）: #2291、ブランチ `refactor/1893-manager-login`（base main）
 - PR 2（段階 2・3）: #2302、ブランチ `feat/1893-remember-login-core`（PR 1 のマージ前なので base は `refactor/1893-manager-login`。マージ後に main へ切り替える）
 - PR 3（段階 4）: #2304、ブランチ `feat/1893-remember-login-resume`（base は `feat/1893-remember-login-core`。前の PR のマージ後に切り替える）
-- PR 4（段階 5）: 下に記録、ブランチ `feat/1893-remember-login-token`（Issue に紐づいたブランチ。`Closes #1893`。base は `feat/1893-remember-login-resume`。前の PR のマージ後に main へ切り替える）
+- PR 4（段階 5）: #2305、ブランチ `feat/1893-remember-login-token`（Issue に紐づいたブランチ。`Closes #1893`。base は `feat/1893-remember-login-resume`。前の PR のマージ後に main へ切り替える）
 - 本人の判断: Issue #1893 のコメント（2026-12-17）。この計画の Decision Log の「決まったこと」と同じ内容
 - 関係する Issue: #1892（閉）、#482、#1750（閉）、#2236（閉）
 - 関係する計画: `.agent/plans/2026-12-14-manager-login-history.md`（Decision Log の「#1893 との共通の作り」。この計画の Decision Log で決めた）
