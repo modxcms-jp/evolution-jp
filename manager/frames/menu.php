@@ -263,7 +263,7 @@ require_once MODX_CORE_PATH . 'element_list.class.inc.php';
             <ul id="nav">
                 <?php
                 // タブと項目の並びは、ここ 1 か所で決める。項目は権限で出し分ける（出さない項目は false）。
-                // 残るタブの id は番号を変えない。無くしたタブの番号は使い回さない。
+                // 残るタブの id は番号を変えない。無くしたタブの番号（7）は使い回さない。
 
                 $perm_mgruser = (evo()->hasPermission('access_permissions') && config('use_udperms') == 1) ? 1 : 0;
                 $perm_webuser = (evo()->hasPermission('web_access_permissions') && config('use_udperms') == 1) ? 1 : 0;
@@ -278,7 +278,7 @@ require_once MODX_CORE_PATH . 'element_list.class.inc.php';
                 // 項目が 1 つも無いとき（管理の権限も、実行できるモジュールも無い）は、モジュールのタブを出さない
                 $moduleItems = [];
                 if (manager()->can('module.execute')) {
-                    $moduleItems['module_management'] = item(lang('module_management'), 106,
+                    $moduleItems['module_management'] = item(lang('menu_module_management'), 106,
                         manager()->canManageElement('module') ? 1 : 0);
                     // 実行してよいモジュールだけ（判定は ManagerAPI::canExecuteModule()。実行の処理と同じ）
                     foreach (manager()->getExecutableModules() as $content) {
@@ -290,40 +290,36 @@ require_once MODX_CORE_PATH . 'element_list.class.inc.php';
                 }
 
                 $tabs = [
-                    ['id' => 1, 'name' => lang('site'), 'items' => [
+                    ['id' => 1, 'name' => lang('menu_site'), 'items' => [
                         'home' => item(lang('home'), 2),
                         'preview' => item(lang('view_site'), hsc(config('site_url')), 1, 'target="_blank"'),
                         'refresh_site' => item(lang('refresh_site'), 26,
                             evo()->hasPermission('empty_cache'), 'data-evo-post'),
                         'search' => item(lang('search'), 71, manager()->canOpenRoute(71)),
                         'resource_list' => item(lang('resources_list'), 120, manager()->can('document.view')),
+                        'site_schedule' => item(lang('menu_site_schedule'), 70,
+                            evo()->hasPermission('view_schedule')),
                         'add_resource' => item(lang('add_resource'), 4, manager()->canCreateDocumentUnder(0)),
                         'add_weblink' => item(lang('add_weblink'), 72, manager()->canCreateDocumentUnder(0)),
                     ]],
                     ['id' => 2, 'name' => lang('elements'), 'items' => $elementItems],
                     ['id' => 3, 'name' => lang('modules'), 'items' => $moduleItems],
                     ['id' => 4, 'name' => lang('users'), 'items' => [
-                        'user_manage' => item(lang('user_management_title'), 75, manager()->can('user.edit')),
-                        'web_user_manage' => item(lang('web_user_management_title'), 99,
+                        'user_manage' => item(lang('menu_user_manage'), 75, manager()->can('user.edit')),
+                        'web_user_manage' => item(lang('menu_web_user_manage'), 99,
                             manager()->can('webuser.edit')),
-                        'role_manage' => item(lang('role_management_title'), 86, manager()->can('role.edit')),
+                        'role_manage' => item(lang('menu_role_manage'), 86, manager()->can('role.edit')),
                         'manager_permissions' => item(lang('manager_permissions'), 40, $perm_mgruser),
                         'web_permissions' => item(lang('web_permissions'), 91, $perm_webuser),
-                        'remove_locks' => item(lang('remove_locks'), 'javascript:removeLocks();',
-                            evo()->hasPermission('remove_locks')),
-                    ]],
-                    ['id' => 7, 'name' => lang('user'), 'items' => [
-                        'change_user_pf' => item(lang('profile'), 74, evo()->hasPermission('change_password')),
-                        'change_password' => item(lang('change_password'), 28,
-                            evo()->hasPermission('change_password')),
                     ]],
                     ['id' => 5, 'name' => lang('tools'), 'items' => [
                         'bk_manager' => item(lang('bk_manager'), 93, evo()->hasPermission('bk_manager')),
                         'export_site' => item(lang('export_site'), 83, evo()->hasPermission('export_static')),
+                        'remove_locks' => item(lang('remove_locks'), 'javascript:removeLocks();',
+                            evo()->hasPermission('remove_locks')),
                         'edit_settings' => item(lang('edit_settings'), 17, evo()->hasPermission('settings')),
                     ]],
                     ['id' => 6, 'name' => lang('reports'), 'items' => [
-                        'site_schedule' => item(lang('site_schedule'), 70, evo()->hasPermission('view_schedule')),
                         'eventlog_viewer' => item(lang('eventlog_viewer'), 114,
                             evo()->hasPermission('view_eventlog')),
                         'view_logging' => item(lang('view_logging'), 13, evo()->hasPermission('logs')),
