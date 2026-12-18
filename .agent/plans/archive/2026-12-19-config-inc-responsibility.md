@@ -69,6 +69,9 @@
 
 ## Outcomes & Retrospective
 
+- (2026-12-14) M1〜M4 を PR #2238 で入れ、#2130 はそのマージで閉じた。`config.inc.php` の読み込みを `EvoConfigFile` に集め、テンプレートを値だけにした。
+- 見つかった `$https_port` が効いていない件（Surprises）は、PR #2252 で消した。
+
 ## Context and Orientation
 
 用語:

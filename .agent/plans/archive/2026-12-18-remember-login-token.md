@@ -432,7 +432,7 @@ DocumentParser への影響: `getSettings()` の `token_auth()` の次に、自�
 - PR 4（段階 5）: #2305、ブランチ `feat/1893-remember-login-token`（Issue に紐づいたブランチ。`Closes #1893`。base は `feat/1893-remember-login-resume`。前の PR のマージ後に main へ切り替える）
 - 本人の判断: Issue #1893 のコメント（2026-12-17）。この計画の Decision Log の「決まったこと」と同じ内容
 - 関係する Issue: #1892（閉）、#482、#1750（閉）、#2236（閉）
-- 関係する計画: `.agent/plans/2026-12-14-manager-login-history.md`（Decision Log の「#1893 との共通の作り」。この計画の Decision Log で決めた）
+- 関係する計画: `.agent/plans/archive/2026-12-19-manager-login-history.md`（Decision Log の「#1893 との共通の作り」。この計画の Decision Log で決めた）
 - 想定する PR とコミット: 各段階の「コミット案」。PR 1（段階 1、`Refs #1893`）、PR 2（段階 2・3、`Refs #1893`）、PR 3（段階 4、`Refs #1893`）、PR 4（段階 5、`Closes #1893`）
 - 新しいファイル: `manager/includes/manager_login.class.inc.php`、`cookie_token.class.inc.php`、`remember_login.class.inc.php`、`manager/includes/migrations/<日時>_retire_session_cookie_lifetime_setting.php`、`tests/Unit/CookieTokenTest.php`、`assets/docs/remember-login.md`
 - 範囲外（要るときは別の Issue）: ウェブユーザーのトークン（決まったことの 4）、トークンの一覧・個別の取り消しの画面と CLI、盗まれたと判定したときの本人への知らせ、登録済みブラウザ（表・cookie・`browser_id`）、`auth_token` の仕組みの作り直し、cookie を持ってきたが中身のないセッション（サーバー側で消えたあとの再訪）の扱い（今と同じく残る。寿命を戻したあとは 24 分ほどで消える）
