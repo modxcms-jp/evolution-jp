@@ -262,127 +262,91 @@ require_once MODX_CORE_PATH . 'element_list.class.inc.php';
         <nav id="Navcontainer" class="top-nav">
             <ul id="nav">
                 <?php
-                // Concatenate menu items based on permissions
+                // タブと項目の並びは、ここ 1 か所で決める。項目は権限で出し分ける（出さない項目は false）。
+                // 残るタブの id は番号を変えない。無くしたタブの番号は使い回さない。
 
-                // Site Menu
-                    $item['home'] = item(lang('home'), 2);             // home
-                    $item['preview'] = item(lang('view_site'), hsc(config('site_url')), 1,
-                        'target="_blank"'); // preview
-                    $item['refresh_site'] = item(lang('refresh_site'), 26,
-                        evo()->hasPermission('empty_cache'), 'data-evo-post');    // clear-cache
-                    $item['search'] = item(lang('search'), 71, manager()->canOpenRoute(71));          // search
-                    $item['resource_list'] = item(lang('resources_list'), 120, manager()->can('document.view'));
-                    $item['add_resource'] = item(lang('add_resource'), 4,
-                        manager()->canCreateDocumentUnder(0)); // new-document
-                    $item['add_weblink'] = item(lang('add_weblink'), 72,
-                        manager()->canCreateDocumentUnder(0)); // new-weblink
+                $perm_mgruser = (evo()->hasPermission('access_permissions') && config('use_udperms') == 1) ? 1 : 0;
+                $perm_webuser = (evo()->hasPermission('web_access_permissions') && config('use_udperms') == 1) ? 1 : 0;
 
-                    // Resources Menu
-                    foreach (EvoElementList::entrances() as $key => $entrance) {
-                        $item["{$key}_list"] = item(hsc($entrance['label']), $entrance['action']);
+                $elementItems = [];
+                foreach (EvoElementList::entrances() as $key => $entrance) {
+                    $elementItems["{$key}_list"] = item(hsc($entrance['label']), $entrance['action']);
+                }
+                $elementItems['category_list'] = item(lang('categories'), 143, manager()->canOpenRoute(143));
+                $elementItems['manage_files'] = item(lang('manage_files'), 31, evo()->hasPermission('file_manager'));
+
+                // 項目が 1 つも無いとき（管理の権限も、実行できるモジュールも無い）は、モジュールのタブを出さない
+                $moduleItems = [];
+                if (manager()->can('module.execute')) {
+                    $moduleItems['module_management'] = item(lang('module_management'), 106,
+                        manager()->canManageElement('module') ? 1 : 0);
+                    // 実行してよいモジュールだけ（判定は ManagerAPI::canExecuteModule()。実行の処理と同じ）
+                    foreach (manager()->getExecutableModules() as $content) {
+                        // 断片出力のモジュールはシェル内に表示される。
+                        // 完全HTMLを出すモジュールはshell.jsが自動でフルページ表示へフォールバックする
+                        $moduleItems[$content['name']] = item(hsc($content['name']),
+                            "index.php?a=112&amp;id=" . (int)$content['id']);
                     }
-                    $item['category_list'] = item(lang('categories'), 143, manager()->canOpenRoute(143));
-                    $item['manage_files'] = item(lang('manage_files'), 31,
-                        evo()->hasPermission('file_manager'));// Manage-Files
+                }
 
-                    // Modules Menu Items
-                    $item['modules'] = [];
-                    $item['modules']['module_management'] = item(lang('module_management'), 106,
-                        manager()->canManageElement('module') ? 1 : 0);// manage-modules
-                    if (manager()->can('module.execute')) {
-                        // 実行してよいモジュールだけ（判定は ManagerAPI::canExecuteModule()。実行の処理と同じ）
-                        foreach (manager()->getExecutableModules() as $content) {
-                            // 断片出力のモジュールはシェル内に表示される。
-                            // 完全HTMLを出すモジュールはshell.jsが自動でフルページ表示へフォールバックする
-                            $item['modules'][$content['name']] = item(hsc($content['name']),
-                                "index.php?a=112&amp;id=" . (int)$content['id']);
-                        }
-                        // 項目が 1 つも無いとき（管理の権限も、実行できるモジュールも無い）は、モジュールのタブを出さない
-                        $modulemenu = array_filter($item['modules']);
-                    }
+                $tabs = [
+                    ['id' => 1, 'name' => lang('site'), 'items' => [
+                        'home' => item(lang('home'), 2),
+                        'preview' => item(lang('view_site'), hsc(config('site_url')), 1, 'target="_blank"'),
+                        'refresh_site' => item(lang('refresh_site'), 26,
+                            evo()->hasPermission('empty_cache'), 'data-evo-post'),
+                        'search' => item(lang('search'), 71, manager()->canOpenRoute(71)),
+                        'resource_list' => item(lang('resources_list'), 120, manager()->can('document.view')),
+                        'add_resource' => item(lang('add_resource'), 4, manager()->canCreateDocumentUnder(0)),
+                        'add_weblink' => item(lang('add_weblink'), 72, manager()->canCreateDocumentUnder(0)),
+                    ]],
+                    ['id' => 2, 'name' => lang('elements'), 'items' => $elementItems],
+                    ['id' => 3, 'name' => lang('modules'), 'items' => $moduleItems],
+                    ['id' => 4, 'name' => lang('users'), 'items' => [
+                        'user_manage' => item(lang('user_management_title'), 75, manager()->can('user.edit')),
+                        'web_user_manage' => item(lang('web_user_management_title'), 99,
+                            manager()->can('webuser.edit')),
+                        'role_manage' => item(lang('role_management_title'), 86, manager()->can('role.edit')),
+                        'manager_permissions' => item(lang('manager_permissions'), 40, $perm_mgruser),
+                        'web_permissions' => item(lang('web_permissions'), 91, $perm_webuser),
+                        'remove_locks' => item(lang('remove_locks'), 'javascript:removeLocks();',
+                            evo()->hasPermission('remove_locks')),
+                    ]],
+                    ['id' => 7, 'name' => lang('user'), 'items' => [
+                        'change_user_pf' => item(lang('profile'), 74, evo()->hasPermission('change_password')),
+                        'change_password' => item(lang('change_password'), 28,
+                            evo()->hasPermission('change_password')),
+                    ]],
+                    ['id' => 5, 'name' => lang('tools'), 'items' => [
+                        'bk_manager' => item(lang('bk_manager'), 93, evo()->hasPermission('bk_manager')),
+                        'export_site' => item(lang('export_site'), 83, evo()->hasPermission('export_static')),
+                        'edit_settings' => item(lang('edit_settings'), 17, evo()->hasPermission('settings')),
+                    ]],
+                    ['id' => 6, 'name' => lang('reports'), 'items' => [
+                        'site_schedule' => item(lang('site_schedule'), 70, evo()->hasPermission('view_schedule')),
+                        'eventlog_viewer' => item(lang('eventlog_viewer'), 114,
+                            evo()->hasPermission('view_eventlog')),
+                        'view_logging' => item(lang('view_logging'), 13, evo()->hasPermission('logs')),
+                        'view_login_history' => item(lang('login_history'), 136, evo()->hasPermission('logs')),
+                        'view_sysinfo' => item(lang('view_sysinfo'), 53, evo()->hasPermission('logs')),
+                    ]],
+                ];
 
-                    // Security menu items (users)
-                    $perm_mgruser = (evo()->hasPermission('access_permissions') && config('use_udperms') == 1) ? 1 : 0;
-                    $perm_webuser = (evo()->hasPermission('web_access_permissions') && config('use_udperms') == 1) ? 1 : 0;
-
-                    $item['user_manage'] = item(lang('user_management_title'), 75,
-                        manager()->can('user.edit'));// manager-users
-                    $item['web_user_manage'] = item(lang('web_user_management_title'), 99,
-                        manager()->can('webuser.edit'));// web-users
-                    $item['role_manage'] = item(lang('role_management_title'), 86,
-                        manager()->can('role.edit'));// roles
-                    $item['manager_permissions'] = item(lang('manager_permissions'), 40,
-                        $perm_mgruser);// manager-perms
-                    $item['web_permissions'] = item(lang('web_permissions'), 91, $perm_webuser);// web-user-perms
-                    $item['remove_locks'] = item(lang('remove_locks'), 'javascript:removeLocks();',
-                        evo()->hasPermission('remove_locks'), '');// unlock-pages
-
-                    // Tools Menu
-                    $item['bk_manager'] = item(lang('bk_manager'), 93,
-                        evo()->hasPermission('bk_manager'));// backup-mgr
-                    $item['export_site'] = item(lang('export_site'), 83,
-                        evo()->hasPermission('export_static'));// export-static-site
-                    $item['edit_settings'] = item(lang('edit_settings'), 17,
-                        evo()->hasPermission('settings'));// configuration
-
-                    // Reports Menu
-                    $item['site_schedule'] = item(lang('site_schedule'), 70,
-                        evo()->hasPermission('view_schedule'));// site-sched
-                    $item['eventlog_viewer'] = item(lang('eventlog_viewer'), 114,
-                        evo()->hasPermission('view_eventlog'));// eventlog
-                    $item['view_logging'] = item(lang('view_logging'), 13,
-                        evo()->hasPermission('logs'));// manager-audit-trail
-                    $item['view_login_history'] = item(lang('login_history'), 136,
-                        evo()->hasPermission('logs'));// login-history
-                    $item['view_sysinfo'] = item(lang('view_sysinfo'), 53,
-                        evo()->hasPermission('logs'));// system-info
-
-                    // User Profile Menu
-                    $item['change_user_pf'] = item(lang('profile'), 74,
-                        evo()->hasPermission('change_password'));// change password
-                    $item['change_password'] = item(lang('change_password'), 28,
-                        evo()->hasPermission('change_password'));// change password
-
-                    $sitemenu = buildMenu('site', $item);
-                    $elementmenu = buildMenu('element', $item);
-                    //$modulemenu   = buildMenu('module',$item);//$item['modules']
-                    $securitymenu = buildMenu('security', $item);
-                    $toolsmenu = buildMenu('tools', $item);
-                    $reportsmenu = buildMenu('reports', $item);
-                    $usermenu = buildMenu('user', $item);
-
-                    // Output Menus where there are items to show
-                    $tpl = '<li id="limenu[+id+]"><a href="#menu[+id+]" onclick="new NavToggle(this); return false;">[+name+]</a><ul class="subnav" id="menu[+id+]">[+menuitem+]</ul></li>' . "\n";
-                    $tplActive = str_replace(']"><a', ']" class="active"><a', $tpl);
-                    if (!empty($sitemenu)) {
-                        echo $modx->parseText($tplActive,
-                            ['id' => '1', 'name' => lang('site'), 'menuitem' => implode("\n", $sitemenu)]);
+                // 出す項目があるタブだけ出す。最初のタブ（id 1）に class="active" を付ける
+                $tpl = '<li id="limenu[+id+]"><a href="#menu[+id+]" onclick="new NavToggle(this); return false;">[+name+]</a><ul class="subnav" id="menu[+id+]">[+menuitem+]</ul></li>' . "\n";
+                $tplActive = str_replace(']"><a', ']" class="active"><a', $tpl);
+                foreach ($tabs as $tab) {
+                    $menuItems = array_filter($tab['items']);
+                    if (!$menuItems) {
+                        continue;
                     }
-                    if (!empty($elementmenu)) {
-                        echo $modx->parseText($tpl,
-                            ['id' => '2', 'name' => lang('elements'), 'menuitem' => implode("\n", $elementmenu)]);
-                    }
-                    if (!empty($modulemenu)) {
-                        echo $modx->parseText($tpl,
-                            ['id' => '3', 'name' => lang('modules'), 'menuitem' => implode("\n", $modulemenu)]);
-                    }
-                    if (!empty($securitymenu)) {
-                        echo $modx->parseText($tpl,
-                            ['id' => '4', 'name' => lang('users'), 'menuitem' => implode("\n", $securitymenu)]);
-                    }
-                    if (!empty($usermenu)) {
-                        echo $modx->parseText($tpl,
-                            ['id' => '7', 'name' => lang('user'), 'menuitem' => implode("\n", $usermenu)]);
-                    }
-                    if (!empty($toolsmenu)) {
-                        echo $modx->parseText($tpl,
-                            ['id' => '5', 'name' => lang('tools'), 'menuitem' => implode("\n", $toolsmenu)]);
-                    }
-                    if (!empty($reportsmenu)) {
-                        echo $modx->parseText($tpl,
-                            ['id' => '6', 'name' => lang('reports'), 'menuitem' => implode("\n", $reportsmenu)]);
-                    }
-                    ?>
+                    echo $modx->parseText($tab['id'] === 1 ? $tplActive : $tpl, [
+                        'id' => (string)$tab['id'],
+                        'name' => $tab['name'],
+                        'menuitem' => implode("\n", $menuItems),
+                    ]);
+                }
+                ?>
             </ul>
         </nav>
     </form>
@@ -404,36 +368,4 @@ function item($name, $href, $display = 1, $attrib = '')
         $href = (int)$href === 2 ? './' : "index.php?a={$href}";
     }
     return sprintf('<li><a onclick="this.blur();" href="%s" %s>%s</a></li>', $href, $attrib, $name);
-}
-
-function buildMenu($target, $item)
-{
-    $menu = [
-        'site' => config('topmenu_site', ''),
-        'element' => config('topmenu_element', ''),
-        'module' => 'modules',
-        'security' => config('topmenu_security', ''),
-        'user' => config('topmenu_user', ''),
-        'tools' => config('topmenu_tools', ''),
-        'reports' => config('topmenu_reports', ''),
-    ];
-
-    if (empty($menu[$target])) {
-        return false;
-    }
-
-    $result = [];
-    $a = explode(',', $menu[$target]);
-    foreach ($a as $v) {
-        $v = trim($v);
-        $v = trim($v, '* ');
-        if (isset($item[$v]) && !empty($item[$v])) {
-            $result[] = $item[$v];
-        } elseif (isset($item['modules'][$v])) {
-            $result[] = $item['modules'][$v];
-            unset($item['modules'][$v]);
-        }
-    }
-
-    return $result;
 }

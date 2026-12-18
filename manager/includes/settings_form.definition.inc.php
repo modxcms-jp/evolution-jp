@@ -923,24 +923,6 @@ return [
                 ],
             ],
             [
-                'title' => lang('settings_section_menu'),
-                'rows' => [
-                    [
-                        'type' => 'topmenu',
-                        'label' => lang('topmenu_items_title'),
-                        'items' => [
-                            'topmenu_site' => lang('site'),
-                            'topmenu_element' => lang('elements'),
-                            'topmenu_security' => lang('users'),
-                            'topmenu_user' => lang('user'),
-                            'topmenu_tools' => lang('tools'),
-                            'topmenu_reports' => lang('reports'),
-                        ],
-                        'desc' => lang('topmenu_items_message'),
-                    ],
-                ],
-            ],
-            [
                 'title' => lang('settings_section_counts'),
                 'rows' => [
                     [

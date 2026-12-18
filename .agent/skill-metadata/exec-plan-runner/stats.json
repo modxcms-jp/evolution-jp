@@ -28,13 +28,13 @@
             "source": "2026-10-16-orchestration-runner-001"
         },
         "__summary": {
-            "seen_runs": 78,
-            "used_runs": 78,
-            "helped_runs": 78,
+            "seen_runs": 80,
+            "used_runs": 80,
+            "helped_runs": 80,
             "conflicted_runs": 0,
             "stale_runs": 0,
             "archived_runs": 0,
-            "active_runs": 52
+            "active_runs": 54
         },
         "change-004": {
             "seen_runs": 1,
@@ -710,6 +710,24 @@
             "stale_runs": 0,
             "last_used_at": "2026-12-16T07:46:00+09:00",
             "source": "2026-12-07-element-manifest-001"
+        },
+        "change-079": {
+            "seen_runs": 1,
+            "used_runs": 1,
+            "helped_runs": 1,
+            "conflicted_runs": 0,
+            "stale_runs": 0,
+            "last_used_at": "2026-12-18T14:20:00+09:00",
+            "source": "2026-12-17-element-type-screens-001"
+        },
+        "change-080": {
+            "seen_runs": 1,
+            "used_runs": 1,
+            "helped_runs": 1,
+            "conflicted_runs": 0,
+            "stale_runs": 0,
+            "last_used_at": "2026-12-18T14:20:00+09:00",
+            "source": "2026-12-17-element-type-screens-001"
         }
     }
 }

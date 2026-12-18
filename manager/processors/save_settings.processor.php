@@ -80,14 +80,6 @@ function exportDirOrDefault($value)
     return trim((string)$value) === '' ? '[(base_path)]temp/export/' : $value;
 }
 
-function setModifiedConfig($form_v, $defaut_v)
-{
-    if ($form_v === $defaut_v) {
-        return $defaut_v;
-    }
-    return ltrim($form_v, '* ');
-}
-
 function formv($key, $default = null)
 {
     if (in_array($key, ['filemanager_path', 'rb_base_dir', 'export_dir', 'snapshot_path'])) {
@@ -184,8 +176,7 @@ function stringSettingKeys()
     return [
         'base_url', 'fixed_site_url', 'rb_base_url', 'export_dir', 'snapshot_path', 'rb_base_dir', 'filemanager_path',
         'error_page', 'unauthorized_page', 'site_start', 'manager_language', 'new_file_permissions',
-        'new_folder_permissions', 'smtppw', 'topmenu_site', 'topmenu_element', 'topmenu_security',
-        'topmenu_user', 'topmenu_tools', 'topmenu_reports',
+        'new_folder_permissions', 'smtppw',
     ];
 }
 
@@ -277,14 +268,6 @@ function save_settiongs()
                 $v = base64_encode($v) . substr(str_shuffle('abcdefghjkmnpqrstuvxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'),
                         0, 7);
                 $v = str_replace('=', '%', $v);
-                break;
-            case 'topmenu_site':
-            case 'topmenu_element':
-            case 'topmenu_security':
-            case 'topmenu_user':
-            case 'topmenu_tools':
-            case 'topmenu_reports':
-                $v = setModifiedConfig($v, $default_config[$k]);
                 break;
         }
         $v = is_array($v) ? implode(',', $v) : $v;
