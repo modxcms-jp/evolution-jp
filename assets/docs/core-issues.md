@@ -191,3 +191,12 @@
 - **課題**: 画面を 1 つ足すと、番号を最大で 7 か所に書く（状態を変える処理の番号は、`csrfProtectedActions()` にも書く）。画面にヘッダーとフッターを付けるかは、`manager/index.php` の 2 つの一覧（`switch` の前と後ろ）が別々に持っている。片方に書き漏らしても、シェルの中の移動（断片の応答）では気づかず、URL を直接開いたとき（ページ全体の読み込み）だけ壊れる。今も 2 つの一覧は合っていない。スタイルガイド（a=201。`manager/actions/report/styleguide.static.php`）はヘッダーの一覧にだけあり、ページ全体で開くとフッター（`</main>`・`</body>`・`</html>` と `evoRenderPaneFooterExtras()`）が出ない。`setView()` の一覧（直前の画面の URL を覚える番号）も別に持っていて、足し忘れると、エラーの知らせ（`alert()->dumpError()`）を閉じたあとの行き先が、直前の画面にならない。廃止した画面の番号も消し残しやすく、a=95（HTML のインポート）は、`switch` から消えたあとも 2 つの一覧・`setView()`・`actionlist.inc.php` に残っている
 - **改善案**: 番号ごとの定義（読むファイル・ヘッダーとフッターを付けるか・直前の画面として覚えるか・操作ログの名前）を 1 つの表にまとめ、`manager/index.php`・`setView()`・`actionlist.inc.php` がそれを読む。入口の権限（`ROUTE_OPERATIONS`）と戻り先（`EvoFormFlow::SCREENS`）は役割が別なので、表を分けたままでよい。まとめるまでは、新しい画面の確かめを、シェルの移動と全体の読み込みの両方で行う
 - **関連 Issue**: #2089（a=138〜142 を足し、a=143 をカテゴリー一覧にして、a=76 を消す。表にはまとめない）
+
+## テンプレートの削除の断りが、画面の枠の無い英語の文で出る
+
+- **発見日**: 2026-12-19
+- **発見元**: エレメントの一覧を表にし、一覧から削除できるようにする ExecPlan（`.agent/plans/2026-12-19-element-list-table.md`、#2090）
+- **ファイル**: `manager/processors/template/delete_template.processor.php`（使用中・既定のテンプレートの断り）、`manager/processors/tmplvars/delete_tmplvars.processor.php`（値のある TV の確認の画面）
+- **課題**: テンプレートの削除は、文書が使っているときと既定のテンプレート（`default_template`）のときに、`This template is in use. ...`・`This template is set as the default template. ...` という英語の文を `echo` して `exit` する。言語ファイルを通らず、見出し・ボタン・戻り先も無い。シェルの中では、その文だけが本文（`#mainPane`）に入り、利用者はメニューかブラウザの「戻る」で戻るしかない。TV の確認の画面は画面の形をしているが、キャンセルがいつも編集画面へ戻る（一覧から削除したときも一覧へ戻らない）。#2090 で一覧から削除できるようにすると、編集画面を開かずにこの断りに当たる機会が増える
+- **改善案**: 断りの文を言語ファイルに置き、`alert()->setError()` の知らせ（`EvoDialog`）か、`manager()->noticeDialog()` を積んで一覧へ戻す形にする。使用中の文書の一覧は、TV の確認の画面と同じ形の画面にそろえる（開けない文書の数の知らせ `resources_hidden_by_permission` は残す）。キャンセルの行き先は、来た画面（一覧か編集画面）に合わせる
+- **関連 Issue**: なし（#2090 では今の動きのまま残す）
