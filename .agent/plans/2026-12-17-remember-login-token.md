@@ -41,7 +41,7 @@
 - (2026-12-17) **使うたびにバリデーターを作り直す**（セレクターと行はそのまま）。書き換えは `UPDATE … WHERE id=… AND validator_hash='<読んだ値>'` の形にし、影響した行が 1 のときだけ新しい cookie を送る（同時に 2 つの要求が作り直しても、勝つのは 1 つ）。負けた要求と、直前のバリデーターを持ってきた要求は、作り直しから 60 秒以内なら受け入れてログインさせ、cookie は送らない（`prev_validator_hash`・`rotated_at`）。60 秒は、同時の要求が届き終わるのに足りて、古い値が使える時間としては短い値。代替案: 作り直さない（盗まれたことに気づけない）、猶予なし（同時の要求で本人が全端末からログアウトされる）。
 - (2026-12-17) **セレクターはあるのにバリデーターが合わない（猶予の外）ときは、盗まれたものとして扱う**。そのユーザーのトークンをすべて削除し、要求の cookie を消し、ログイン履歴に失敗（理由 `remember_token_reused`）を 1 行、システムログに警告を残す。トークンから始まったセッションは、次の要求で切れる（次の項）。本人へのメールの知らせは、この計画に含めない（#1750 のコメントの「新しいブラウザからのログインを知らせる」の Issue で扱う）。
 - (2026-12-17) **セッションとトークンを結びつける**。トークンを発行した・トークンで入り直したセッションは、行の ID を `$_SESSION['mgrLoginTokenId']` に持つ。`ManagerAPI::refreshMgrPermissions()`（管理画面の要求ごと）が、行がなくなっていればセッションを破棄する。根拠: 「全部取り消す」と決めても、盗んだ側の開いているセッションが keepalive で延び続けると意味がない。表がないとき（古いダンプを戻した など）は、行がないものとして扱う（`messageQuit()` で管理画面に入れなくならないように）。
-- (2026-12-17) **cookie の属性**: 名前は `<セッション名>_remember`（`session_name()` に付ける。設置パスごとに違う名前になり、同じホストの別のサイトと重ならない）。`HttpOnly`、`Secure` は `init::is_ssl()`、`SameSite=Lax`、`path` は管理画面のディレクトリ（`MODX_BASE_URL . 'manager/'`）、期限は行の `expires_at`。`SameSite=Strict` にしないのは、メールやチャットのリンクから管理画面を開いたときに cookie が送られず、ログイン画面が出てしまうため。状態を変える操作は POST と CSRF トークンで守られている（`csrfProtectedActions()`）ので、`Lax` で足りる。`path` を管理画面に限るのは、決まったことの 8。
+- (2026-12-17、2026-12-18 に決まったことの 10 で改めた) **cookie の属性**: 名前は `__Secure-<セッション名>_remember`（`session_name()` に付ける。設置パスごとに違う名前になり、同じホストの別のサイトと重ならない。`__Secure-` の接頭辞は、ブラウザーが `Secure` のない cookie と http からの上書きを拒む）。`HttpOnly`、`Secure` は常に付ける、`SameSite=Lax`、`path` は管理画面のディレクトリ（`MODX_BASE_URL . 'manager/'`）、期限は行の `expires_at`。`SameSite=Strict` にしないのは、メールやチャットのリンクから管理画面を開いたときに cookie が送られず、ログイン画面が出てしまうため。状態を変える操作は POST と CSRF トークンで守られている（`csrfProtectedActions()`）ので、`Lax` で足りる。`path` を管理画面に限るのは、決まったことの 8。
 - (2026-12-17) **自動のログインは GET の要求だけで行い、`DocumentParser::getSettings()` の `token_auth()` の次で動かす**（未ログイン・GET・cookie あり、のときだけクラスを読む）。管理画面のどの入口（`manager/index.php`・`session_keepalive.php`・ファイルの部品など）でも、設定を読んだ時点でログインが戻る。POST ではログインの状態を変えない（保存の途中でセッションを作り替えない。CSRF トークンが合わずに断られるだけなので、先に段階 4 の流れで戻す）。
 - (2026-12-17) **自動のログインでは、プラグインのイベント（`OnBeforeManagerLogin`・`OnManagerAuthentication`・`OnManagerLogin`）を呼ばない**。`token_auth()` と同じ。パスワードが空のままイベントを呼ぶと、パスワードを前提にしたプラグインが誤って動くおそれがある。2 段階認証などをログインのたびに求めたいサイトは、設定を 0 にして機能を止める（docs に書く）。トークンは、プラグインの確かめを含むログインに成功したブラウザーにだけ発行される。
 - (2026-12-17) **自動のログインも、フォームのログインと同じ確かめを通す**（`managerLoginDenialReason()`。ブロック・一時ロック・IP・曜日）。通らなければ、その理由をログイン履歴に残し、行を削除して cookie を消す（毎回の要求で失敗の行が増えないように）。
@@ -74,6 +74,12 @@
    - パスワードを変えたら、ほかの端末で開いている管理画面（セッション）も切る。ほかの端末は次の操作でログイン画面になる。セッションにパスワードのハッシュの指紋を持たせ、要求ごとに比べる（段階 3 の手順 7）。変えた本人のその画面は続く。
 8. **自動でログインし直すのは、管理画面の URL を開いたときだけ**。cookie は `manager/` にだけ送られる。公開側のページ（QuickManager のツールバー・下書きのプレビュー）は、セッションが切れていたら、管理画面を 1 回開くと戻る。公開側の早い返し（フルページキャッシュ・条件付き GET）に手を入れない。採らなかった案: 公開側でも行う（cookie がサイト全体に送られ、早い返しの 2 か所に判定を足すことになる）。
 9. **入れる先は main（1.4）だけ**。表と設定が増える機能で、1.3.x は #1892 の応急の直しで、ファイルがあふれる問題は止まっている。release/1.3.x には、段階 5（寿命を戻す）も入れない（トークンがないと、チェックを付けても 24 分ほどで切れるため）。
+
+### 決まったこと（2026-12-18、本人の判断）
+
+10. **https のサイトでだけ使う**。比較の表の原文を確かめたところ（Surprises の 2026-12-18 の項）、OWASP の Session Management Cheat Sheet と ASVS（4.0.3 の 3.4.1、5.0 の 3.3.1。どれもレベル 1）は、ログインを保つ cookie の `Secure` を必須とし、5.0 は `__Secure-` か `__Host-` の接頭辞も求めていた。そこで、`init::is_ssl()` が偽の要求では発行も自動のログインもしない（`EvoRememberLogin::enabled()` を「`remember_login_days` が 1 以上、かつ `init::is_ssl()`」にする）。cookie には常に `Secure` を付け、名前を `__Secure-` で始める（`__Host-` は `path=/` が条件なので、`path` を管理画面に限る決まったことの 8 と両立しない）。http のサイトでは、ログイン画面の項目は今の「ログイン名を記憶する」のまま（ログイン名の cookie だけ）。設定の説明に https のときだけ働くことを書く。告知では「OWASP の推奨に沿った作り」と書ける（30 日は ASVS 4.0.3 の 3.3.2 のレベル 1 の値。準拠とは書かない）。採らなかった案: 計画どおり http でも発行する（cookie が暗号化されずに流れる。告知は「推奨を参考に」になる）。
+    - `init::is_ssl()` は `HTTPS=on` だけを見るので、TLS を手前の中継（リバースプロキシ）で終える構成では、サーバーの側で `HTTPS` を渡さないと働かない（セッションの cookie の `Secure` と同じ条件）。docs に書く。
+    - 検証環境は http なので、`HTTPS=on` を渡す（検証用の Apache の設定・`.htaccess` の `SetEnv`）か、TLS の中継を置いて確かめる。`__Secure-` の cookie は、curl の cookie のファイルからは http の URL に送られないので、`Cookie:` のヘッダーで渡す。
 
 ## Outcomes & Retrospective
 
@@ -202,7 +208,7 @@ DocumentParser への影響: `getSettings()` の `token_auth()` の次に、自�
 6. 言語ファイル `manager/includes/lang/ja.php`・`en.php`（書き方は `assets/docs/ui-wording.md`）。
    - `remember_login`: 「ログイン状態を維持する」/ `Keep me logged in`
    - `remember_login_days_title`: 「ログイン状態を維持する日数」、`remember_login_days_unit`: 「日」
-   - `remember_login_days_message`: 「ログイン画面で「ログイン状態を維持する」を選ぶと、そのブラウザーでは、この日数のあいだパスワードを入力せずに管理画面を開けます。日数は、パスワードでログインした日から数えます。0 にすると、この機能を使用しません（ログイン画面の項目は「ログイン名を記憶する」になります）。」
+   - `remember_login_days_message`: 「ログイン画面で「ログイン状態を維持する」を選ぶと、そのブラウザーでは、この日数のあいだパスワードを入力せずに管理画面を開けます。日数は、パスワードでログインした日から数えます。https で開いたときだけ使えます（http では、ログイン画面の項目は「ログイン名を記憶する」になります）。0 にすると、この機能を使用しません（ログイン画面の項目は「ログイン名を記憶する」になります）。」
    - `login_history_reason_remember_token`: 「ログイン状態の維持」、`login_history_reason_remember_token_reused`: 「ログイン状態の維持（使用済みの情報）」
 7. 新しいファイル `manager/includes/cookie_token.class.inc.php` にクラス `EvoCookieToken`（外から使うものは「Interfaces and Dependencies」。docblock を使い方の正本にする）。
    - `judge(array $row, string $validator, int $now): string` — `expires_at <= $now` なら `expired`。`hash_equals($row['validator_hash'], hashValidator($validator))` なら `current`。`prev_validator_hash` が空でなく、同じく合い、`$now - rotated_at <= GRACE_SECONDS` なら `previous`。ほかは `mismatch`。
@@ -210,7 +216,7 @@ DocumentParser への影響: `getSettings()` の `token_auth()` の次に、自�
    - `issue(int $userId, int $expiresAt): array` — `generate()` の値で 1 行 `insert`（`db()->escape()` を通す。`ip` は `FILTER_VALIDATE_IP` を通らなければ空、`user_agent` は `fit_text(user_agent(), 255)` のあと 4 バイトの文字を置き換える。`EvoLoginLog::storable()` と同じ規則）。`['id' => 行の ID, 'cookie' => cookieValue(…)]` を返す。
    - `rotate(array $row): ?string` — 新しいバリデーターを作り、`update`（`validator_hash`・`prev_validator_hash`（読んだ `validator_hash`）・`rotated_at`・`last_used_at`・`ip`・`user_agent`）を条件 `id=<id> AND validator_hash='<読んだ値>'` で行う。`db()->getAffectedRows()` が 1 なら新しい cookie の値、0 なら `null`。
    - `prune(?int $now = null): int` — `DELETE … WHERE expires_at < <now>`。
-   - cookie: `send()` は `setcookie(名前, 値, cookieOptions(期限, path, init::is_ssl()))`、`clear()` は値を空・期限を過去にして同じ属性で送る。
+   - cookie: `send()` は `setcookie(名前, 値, cookieOptions(期限, path))`、`clear()` は値を空・期限を過去にして同じ属性で送る。 `cookieOptions()` は `secure` を常に真にする（決まったことの 10）。
 8. 新しいファイル `manager/includes/remember_login.class.inc.php` にクラス `EvoRememberLogin`（管理画面用の入口。中で `new EvoCookieToken(self::TABLE, self::cookieName(), MODX_BASE_URL . 'manager/')` を 1 つ使う）。
    - `issue(int $userId): bool` — `enabled()` でなければ `forget()` して偽。表がなければシステムログに警告（`Could not issue the remember-login token because the table is missing. Run the updater.`）を残して偽。要求に cookie があれば、その行を削除する（同じブラウザーの古い行を残さない）。`prune()` のあと、`expires_at = request_time() + days() * 86400` で発行し、cookie を送り、`$_SESSION['mgrLoginTokenId']` に行の ID を入れる。
    - `attempt(): bool` — 順に: 表がなければ偽（cookie は触らない）。`parse()` が `null`・`enabled()` でない・行がない・`judge()` が `expired` なら、行があれば削除し、cookie を消して偽。`mismatch` なら `revokeAll()`、cookie を消し、`EvoLoginLog::record('remember_token_reused', ユーザー ID, ユーザーの今の名前)`、`evo()->logEvent(0, 2, …, 'Login', ['internalKey' => …])`（値そのものはログに入れない）で偽。`evo()->getUserInfo()` が偽なら行を削除して cookie を消し偽。`managerLoginDenialReason()` が理由を返せば、その理由を記録し、行を削除して cookie を消し偽。`current` なら `rotate()` し、値が返れば `send()`（`null` なら何も送らない）。`previous` なら何も送らない。最後に `EvoManagerLogin::establish($user)`、`$_SESSION['mgrLoginTokenId']`、`EvoLoginLog::record('remember_token', …)` で真。
@@ -219,7 +225,7 @@ DocumentParser への影響: `getSettings()` の `token_auth()` の次に、自�
    - `sessionStillValid(): bool` — `$_SESSION['mgrLoginTokenId']` がなければ真。あれば、表があり、その ID で `internalKey` が `mgrInternalKey` の行があるときだけ真。
 9. `manager/includes/login_log.class.inc.php` の `REASONS` に `'remember_token' => self::RESULT_SUCCESS`（`auth_token` の次）と `'remember_token_reused' => self::RESULT_FAILURE`（`invalid_token` の次）を足す。
 10. `manager/includes/backup_manager.class.inc.php`: `logTables()` を `structureOnlyTables()` に変え（呼ぶのは `:57` の 1 か所）、`'manager_login_tokens'` を足す。`assets/docs/backup.md` と `assets/docs/login-history.md` の `logTables()` の記述を直す。
-11. 単体テスト: `tests/bootstrap.php` に `cookie_token.class.inc.php` の `require_once` を足し、`tests/Unit/CookieTokenTest.php` を作る（クラスのコメントに #1893）。確かめること: `generate()` の長さと 16 進、2 回呼んで違う値、`parse()` が正しい形だけを受ける（空・配列・区切りなし・大文字・長さ違いは `null`）、`cookieValue()` と `parse()` の往復、`hashValidator()` が 64 文字で元の値と違う、`judge()` の 4 つの結果（期限ちょうど・猶予の 60 秒ちょうどと 61 秒・`prev_validator_hash` が空のとき）、`cookieOptions()` の `httponly`・`samesite`・`secure`・`path`・`expires`。
+11. 単体テスト: `tests/bootstrap.php` に `cookie_token.class.inc.php` の `require_once` を足し、`tests/Unit/CookieTokenTest.php` を作る（クラスのコメントに #1893）。確かめること: `generate()` の長さと 16 進、2 回呼んで違う値、`parse()` が正しい形だけを受ける（空・配列・区切りなし・大文字・長さ違いは `null`）、`cookieValue()` と `parse()` の往復、`hashValidator()` が 64 文字で元の値と違う、`judge()` の 4 つの結果（期限ちょうど・猶予の 60 秒ちょうどと 61 秒・`prev_validator_hash` が空のとき）、`cookieOptions()` の `httponly`・`samesite`・`secure`（常に真）・`path`・`expires`。
 12. 確かめ: 下の実行で、単体テストが 7.4 と 8.5 で通る。
 
         docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/app -w /app composer:2 install
@@ -230,7 +236,7 @@ DocumentParser への影響: `getSettings()` の `token_auth()` の次に、自�
 
 ### 段階 3: 発行・自動ログイン・取り消しをつなぐ（PR 2 の後半）
 
-1. `manager/includes/accesscontrol-not-mgr.inc.php:126`: `remember_username` のプレースホルダーに、`remember_login_days` が 1 以上なら `lang('remember_login')`、0 なら今の `lang('remember_username')` を入れる。プレースホルダーの名前は変えない（同梱の 8 つの `login.tpl` と、サイトが作ったログイン画面をそのまま使えるようにする）。
+1. `manager/includes/accesscontrol-not-mgr.inc.php:126`: `remember_username` のプレースホルダーに、`EvoRememberLogin::enabled()`（`remember_login_days` が 1 以上で https）なら `lang('remember_login')`、そうでなければ今の `lang('remember_username')` を入れる。プレースホルダーの名前は変えない（同梱の 8 つの `login.tpl` と、サイトが作ったログイン画面をそのまま使えるようにする）。
 2. `login.processor.functions.php` の `managerLogin()`: `rememberUsername()` のあとに、`input('rememberme')` なら `EvoRememberLogin::issue((int) user('internalKey'))`、そうでなければ `EvoRememberLogin::forget()`（先頭で `require_once MODX_CORE_PATH . 'remember_login.class.inc.php';`）。
 3. `document.parser.class.inc.php`: `getSettings()` の `$this->token_auth();` の次の行に `$this->rememberLogin();` を足し、`token_auth()` の後ろに private メソッドを足す。
 
@@ -239,7 +245,7 @@ DocumentParser への影響: `getSettings()` の `token_auth()` の次に、自�
             if (sessionv('mgrValidated') || !is_get()) {
                 return;
             }
-            if (cookiev(session_name() . '_remember') === null) {
+            if (cookiev('__Secure-' . session_name() . '_remember') === null) {
                 return;
             }
             require_once MODX_CORE_PATH . 'remember_login.class.inc.php';
@@ -428,7 +434,7 @@ DocumentParser への影響: `getSettings()` の `token_auth()` の次に、自�
             public static function cookieValue(string $selector, string $validator): string
             public static function parse($value): ?array
             public static function judge(array $row, string $validator, int $now): string   // current / previous / mismatch / expired
-            public static function cookieOptions(int $expires, string $path, bool $secure): array
+            public static function cookieOptions(int $expires, string $path): array   // secure は常に真
             // DB
             public function tableReady(): bool
             public function issue(int $userId, int $expiresAt): array // ['id' => int, 'cookie' => string]
@@ -445,9 +451,9 @@ DocumentParser への影響: `getSettings()` の `token_auth()` の次に、自�
 
         class EvoRememberLogin  // manager/includes/remember_login.class.inc.php
             const TABLE = '[+prefix+]manager_login_tokens';
-            public static function cookieName(): string              // session_name() . '_remember'
+            public static function cookieName(): string              // '__Secure-' . session_name() . '_remember'
             public static function days(): int
-            public static function enabled(): bool
+            public static function enabled(): bool                   // remember_login_days >= 1 かつ init::is_ssl()
             public static function issue(int $userId): bool
             public static function attempt(): bool
             public static function forget(): void
