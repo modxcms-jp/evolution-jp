@@ -1467,7 +1467,7 @@ class ManagerAPI
         }
         $row = db()->getRow(
             db()->select(
-                'mu.id, ua.role, ua.blocked, ua.blockeduntil, ua.blockedafter, ua.failedlogincount',
+                'mu.id, mu.password, ua.role, ua.blocked, ua.blockeduntil, ua.blockedafter, ua.failedlogincount',
                 [
                     '[+prefix+]manager_users mu',
                     'LEFT JOIN [+prefix+]user_attributes ua ON ua.internalKey=mu.id'
@@ -1479,6 +1479,21 @@ class ManagerAPI
             session_unset();
             @session_destroy();
             return false;
+        }
+        // ログイン状態を維持するトークンで始まったセッション（行が取り消されたら切る）と、パスワードの変更（ほかの端末のセッションを切る）
+        require_once MODX_CORE_PATH . 'remember_login.class.inc.php';
+        $stamp = EvoRememberLogin::passwordStamp((string) $row['password']);
+        $savedStamp = sessionv('mgrPasswordStamp');
+        if (
+            (sessionv('mgrLoginTokenId') && !EvoRememberLogin::sessionStillValid())
+            || ($savedStamp && $savedStamp !== $stamp)
+        ) {
+            session_unset();
+            @session_destroy();
+            return false;
+        }
+        if (!$savedStamp) {
+            sessionv('*mgrPasswordStamp', $stamp);
         }
         // 属性の行が無いユーザーはロールが無いので、権限は今のまま
         if ($row['role'] === null) {

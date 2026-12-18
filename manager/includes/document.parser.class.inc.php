@@ -1351,6 +1351,22 @@ class DocumentParser
     }
 
     /**
+     * セッションが切れた管理画面の GET の要求を、ログイン状態の維持の cookie でログインし直す（#1893）。
+     * cookie の名前の式の正本は EvoRememberLogin::cookieName()。クラスを読まずに判定するため、ここにも書く
+     */
+    private function rememberLogin()
+    {
+        if (sessionv('mgrValidated') || !is_get()) {
+            return;
+        }
+        if (cookiev('__Secure-' . session_name() . '_remember') === null) {
+            return;
+        }
+        require_once MODX_CORE_PATH . 'remember_login.class.inc.php';
+        EvoRememberLogin::attempt();
+    }
+
+    /**
      * token_auth() のログインの試みをログイン履歴に残す（トークンが無い要求では、記録のクラスを読まない）。
      * 設定を読む前に動くので、古い行の削除（EvoLoginLog::prune()）はここでは呼ばない
      */
@@ -1429,6 +1445,7 @@ class DocumentParser
         $this->applySiteTimezone();
         // サイトのタイムゾーンと設定を読んだあとで、ユーザーの設定（getUserConfig()）を読む前に動かす（曜日の判定とブロックの分類が設定に頼るため）
         $this->token_auth();
+        $this->rememberLogin();
 
         $this->config['base_path'] = MODX_BASE_PATH;
         $this->config['core_path'] = MODX_CORE_PATH;

@@ -28,6 +28,9 @@ if (cookiev(session_name()) !== null) {
     );
 }
 
+require_once MODX_CORE_PATH . 'remember_login.class.inc.php';
+EvoRememberLogin::forget();
+
 // Clear CSRF tokens before destroying session
 clearCsrfTokens();
 

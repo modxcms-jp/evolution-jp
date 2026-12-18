@@ -32,6 +32,11 @@ if ($passwordError !== '') {
         $msg = '<p class="fail">' . lang('password_error_save') . '</p>';
     } else {
         $msg = '<p class="success">' . lang('change_password_success') . '</p>';
+        // このブラウザーのトークンを先に外し、全端末のトークンを取り消す。この画面のセッションは続けるので、パスワードの指紋を入れ直す
+        require_once MODX_CORE_PATH . 'remember_login.class.inc.php';
+        EvoRememberLogin::forget();
+        EvoRememberLogin::revokeAll($uid);
+        sessionv('*mgrPasswordStamp', EvoRememberLogin::passwordStamp($hash));
         // userpassword は平文ではなく保存したハッシュ（ユーザーの編集画面の同じイベントとは違う。assets/docs/password-policy.md）
         $tmp = [
             'userid' => $uid,

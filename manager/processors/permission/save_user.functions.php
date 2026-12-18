@@ -536,6 +536,15 @@ function updateUser()
         exit;
     }
 
+    // パスワードの変更・ブロックでは、ログイン状態を維持するトークンを全端末分取り消す
+    if ($changePassword || isUserBlockedByAdmin($field)) {
+        require_once MODX_CORE_PATH . 'remember_login.class.inc.php';
+        if ($isSelf) {
+            EvoRememberLogin::forget();
+        }
+        EvoRememberLogin::revokeAll($userid);
+    }
+
     // Save user settings
     saveUserSettings($userid);
 
