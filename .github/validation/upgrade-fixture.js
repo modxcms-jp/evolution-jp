@@ -572,7 +572,7 @@ async function cmdVerifyUpgrade(args) {
     const wrong = [...expected].filter(([id, name]) => rows.get(id) !== name).map(([id, name]) => `${id}: ${rows.get(id) || '行なし'} → ${name}`);
     check('system_eventnames が同梱の一覧と同じ', wrong.length === 0, wrong.slice(0, 5).join(' / '));
 
-    // 廃止した設定（マイグレーション 20261218_310000_retire_topmenu_settings が消す）
+    // 廃止した設定（マイグレーション 20261219_100000_retire_topmenu_settings が消す）
     const topmenu = sql(`SELECT COUNT(*) FROM ${PREFIX}system_settings WHERE setting_name LIKE 'topmenu\\_%'`);
     check('廃止した設定 topmenu_* の行が無い', topmenu === '0', `${topmenu} 行`);
 

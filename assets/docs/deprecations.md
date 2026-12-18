@@ -546,7 +546,7 @@ PR・Issue: #2089
 
 グローバル設定 `topmenu_site`・`topmenu_element`・`topmenu_security`・`topmenu_user`・`topmenu_tools`・`topmenu_reports`（画面の「管理画面」タブの小見出し「メニュー」）を消した。警告: システムログ（独自の値にしていたサイトだけ。`php evo.php log:search "topmenu" --level=warning`）。メニューのタブと項目の並びは、`manager/frames/menu.php` の `$tabs` の 1 か所で決める。項目は今までどおり、権限で出し分ける。
 
-消したもの: 設定 6 つ（`default.config.php` の既定値・グローバル設定の小見出し「メニュー」・保存の処理）、言語キー `settings_section_menu`・`topmenu_items_title`・`topmenu_items_message`、`menu.php` の関数 `buildMenu()`。アップデートのマイグレーション（`20261218_310000_retire_topmenu_settings`）が 6 つの行を値を問わず消し、システムログに `Removing retired setting topmenu_…` と元の値（`value`）を残す。これまでの既定値（過去の既定値を含む）のままだったサイトは情報、利用者が変えていた値（空を含む）は警告。行が無くなるので、`config('topmenu_site')` などは null、`[(topmenu_site)]` は空になる。
+消したもの: 設定 6 つ（`default.config.php` の既定値・グローバル設定の小見出し「メニュー」・保存の処理）、言語キー `settings_section_menu`・`topmenu_items_title`・`topmenu_items_message`、`menu.php` の関数 `buildMenu()`。アップデートのマイグレーション（`20261219_100000_retire_topmenu_settings`）が 6 つの行を値を問わず消し、システムログに `Removing retired setting topmenu_…` と元の値（`value`）を残す。これまでの既定値（過去の既定値を含む）のままだったサイトは情報、利用者が変えていた値（空を含む）は警告。行が無くなるので、`config('topmenu_site')` などは null、`[(topmenu_site)]` は空になる。
 
 - 既定の設定のサイト: メニューは変わらない
 - 独自の値にしていたサイト: アップデートのあとは本体の並びになる。たとえば「ツール」を「グローバル設定 → バックアップ」の順にしていたサイトは、本体の並びに戻る。値から外して隠していた項目（「エクスポート」「ウェブユーザー管理」など）は、その権限があれば出る（「ダッシュボード」「サイトを表示」は権限を見ないので、必ず出る）。値を空にして隠していたタブ（「レポート」など）も出る。隠したい項目は、ロールの権限で外す

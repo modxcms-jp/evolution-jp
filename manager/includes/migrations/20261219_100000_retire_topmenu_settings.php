@@ -18,6 +18,7 @@ return static function (EvoMigrationHelper $m) {
         'topmenu_site' => [
             'home,preview,refresh_site,search,resource_list,add_resource,add_weblink',
             'home,preview,refresh_site,search,add_resource,add_weblink',
+            'home,preview,refresh_site,resource_list,add_resource,add_weblink',
         ],
         'topmenu_element' => [
             'template_list,tmplvar_list,chunk_list,snippet_list,plugin_list,category_list,manage_files',
@@ -36,6 +37,7 @@ return static function (EvoMigrationHelper $m) {
             'bk_manager,export_site,edit_settings',
             'bk_manager,import_site,export_site,edit_settings',
             'bk_manager,export_site,import_site,edit_settings',
+            'bk_manager,import_site,export_site,search,edit_settings',
         ],
         'topmenu_reports' => [
             'site_schedule,eventlog_viewer,view_logging,view_login_history,view_sysinfo',

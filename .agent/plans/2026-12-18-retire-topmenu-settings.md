@@ -28,11 +28,11 @@
 
     | 設定 | 今の既定値 | 過去の既定値 |
     | --- | --- | --- |
-    | `topmenu_site` | `home,preview,refresh_site,search,resource_list,add_resource,add_weblink` | `home,preview,refresh_site,search,add_resource,add_weblink`（2014 年まで） |
+    | `topmenu_site` | `home,preview,refresh_site,search,resource_list,add_resource,add_weblink` | `home,preview,refresh_site,search,add_resource,add_weblink`（2014 年まで）・`home,preview,refresh_site,resource_list,add_resource,add_weblink`（release-1.0.10J の `updateMenus()` が書いた値） |
     | `topmenu_element` | `template_list,tmplvar_list,chunk_list,snippet_list,plugin_list,category_list,manage_files` | `element_management,manage_files,manage_metatags`（2015 年まで）・`element_management,manage_files`・`template_list,tmplvar_list,chunk_list,snippet_list,plugin_list,element_list,manage_files`（main の 6f7f83fc8〜81f81ab77 の間だけ） |
     | `topmenu_security` | `user_manage,web_user_manage,role_manage,manager_permissions,web_permissions,remove_locks` | なし |
     | `topmenu_user` | `change_user_pf,change_password` | `change_user_pf,change_password,messages` |
-    | `topmenu_tools` | `bk_manager,export_site,edit_settings` | `bk_manager,import_site,export_site,edit_settings`・`bk_manager,export_site,import_site,edit_settings` |
+    | `topmenu_tools` | `bk_manager,export_site,edit_settings` | `bk_manager,import_site,export_site,edit_settings`・`bk_manager,export_site,import_site,edit_settings`・`bk_manager,import_site,export_site,search,edit_settings`（release-1.0.10J の `updateMenus()` が書いた値） |
     | `topmenu_reports` | `site_schedule,eventlog_viewer,view_logging,view_login_history,view_sysinfo` | `site_schedule,eventlog_viewer,view_logging,view_sysinfo` |
 
 - 本体のテーマの CSS・JS は、タブの id（`limenu1`〜`limenu7`・`menu1`〜`menu7`）を見ていない（`grep -rn "limenu\|#menu[0-9]" manager/media assets/plugins assets/modules --include=*.css --include=*.js --include=*.php` が 0 件）。`markCurrentMenu()`・`fitMenuHeight()` は `#nav`・`ul.subnav`・`li.active` で選ぶ。タブを減らしても本体は壊れない（外のテーマが id で選んでいれば効かなくなる）。
@@ -47,7 +47,7 @@
 - 2026-12-18 / 本人 / 決定（判断 2）: メニューに項目を足す入口（イベント）は作らない。独自の画面はモジュールにすれば「モジュール」のタブに出る。
 - 2026-12-18 / 本人 / 決定（判断 3）: メニューのタブの名前・項目名・並びそのものも、この Issue で見直す。見直しの案は判断 4 で、案 B（6 タブ）に決まった（「グループ管理」→「ユーザーグループ」、「モジュール管理」→「モジュールの編集」）。
 - 2026-12-18 / Claude（planner）/ 決定（判断 3 の中身）: 見直しは設定の廃止と段階を分ける。M1・M2（PR 1）は今の名前と並びのまま設定を廃止し、メニューの HTML が main と同じことで確かめる。M3（PR 2）で名前と並びを変える。根拠: 名前と並びを同時に変えると、組み替えの誤り（権限の出し分けの取り違えなど）を main との比べで見つけられない。PR 1 は本人の案の選択を待たずに出せる。
-- 2026-12-18 / Claude（planner）/ 決定（判断 3 の中身）: M3 の名前の決め方。画面の見出しはメニューの項目名と別でよい。表示名の言語キーが画面の見出し・ダッシュボードと共用なら（Surprises の一覧）、メニュー用のキー `menu_<項目の名前>`（例: `menu_user_manage`）を足して見出しは変えない。メニューだけが使うキーは値を直す。英語の言語ファイルも同じ方針で直す。外のプラグイン・テーマが引いているかもしれないので、使わなくなったキーも消さない（#2089 の `element_management` と同じ）。
+- 2026-12-18 / Claude（planner）/ 決定（判断 3 の中身）: M3 の名前の決め方。画面の見出しはメニューの項目名と別でよい。表示名の言語キーが画面の見出し・ダッシュボードと共用なら（Surprises の一覧）、メニュー用のキー `menu_<項目の名前>`（例: `menu_user_manage`）を足して見出しは変えない。メニューだけが使うキーは値を直す。英語の言語ファイルも同じ方針で直す。使わなくなった言語キーは消す（#2089 と、この計画の M1 で `topmenu_items_title` などを消したのと同じ）。
 - 2026-12-18 / Claude（planner）/ 決定: メニューの定義は `manager/frames/menu.php` に置き、タブの並び・タブの中の項目の並び・項目ごとの権限の判定を 1 つの配列（`$tabs`）で書く。クラスには出さない。根拠: 使うのは `menu.php` だけで、項目の判定は `evo()`・`manager()` の権限の呼び出しそのもの（単体テストで差し替える意味が薄い）。`DocumentMenu::ITEMS`（右クリックメニュー）のような列の表にもしない。項目ごとの判定が `hasPermission()`・`can()`・`canOpenRoute()`・`canCreateDocumentUnder(0)`・`use_udperms` と 5 通りあり、表の列にすると分岐が増えるため。
 - 2026-12-18 / Claude（planner）/ 決定: 項目の配列のキーは今の項目の名前（`home`・`bk_manager` など）のまま残す。出力には使わないが、コードを読むときの目印になり、Decision Log・ログ・docs で同じ名前を使える。
 - 2026-12-18 / Claude（planner）/ 決定: M1 では、タブの `id`（`limenu1`〜`limenu7`・`menu1`〜`menu7`）・タブの出る順（メイン 1・エレメント 2・モジュール 3・権限管理 4・ユーザー 7・ツール 5・レポート 6）・最初のタブだけ `class="active"`・項目の HTML（`item()`）は変えない。M3 でも、残るタブの id は今の番号のまま使い、無くしたタブの番号はほかに使い回さない（外のテーマが id で選んでいても、別のタブに当たらないように）。
@@ -372,7 +372,7 @@ DocumentParser（`executeParser()` などの公開側の流れ）には影響し
 - レポート（6）: システムログ・管理操作ログ・ログイン履歴・システム情報。
 - 項目名: 「リソース一覧」→「リソース」、「公開状態の一覧」→「公開スケジュール」、「ユーザー管理」→「ユーザー」、「ウェブユーザー管理」→「ウェブユーザー」、「ロール管理」→「ロール」。英語も同じ方針（例: Security → Users、Resources List → Resources）。
 - 自分のアカウントのタブ（7）を無くす代わりに、プロフィールは右上のユーザー名から開き、プロフィールの画面（a=74）のボタンに「パスワード変更」（a=28。条件は `change_password`）を足す。
-- 影響: 言語キーは、メニューだけが使うキー（`users`・`resources_list`・`manager_permissions`・`web_permissions`）の値を直し、見出しと共用のキー（`site`・`user_management_title`・`web_user_management_title`・`role_management_title`・`module_management`・`site_schedule`）は `menu_*` のキーを足す。`user` は使わなくなるが消さない。マイグレーションは不要。docs は `permissions.md` の 44・45 行と `manager-shell.md`、`deprecations.md` にタブの id `limenu7`・`menu7` が無くなったことと移った項目を書く（本体のテーマは id を見ていない。Surprises）。smoke はタブの数を 6 に直す。
+- 影響: 言語キーは、メニューだけが使うキー（`users`・`resources_list`・`manager_permissions`・`web_permissions`）の値を直し、見出しと共用のキー（`site`・`user_management_title`・`web_user_management_title`・`role_management_title`・`module_management`・`site_schedule`）は `menu_*` のキーを足す。`user` は、ほかに使う所が無ければ消す。マイグレーションは不要。docs は `permissions.md` の 44・45 行と `manager-shell.md`、`deprecations.md` にタブの id `limenu7`・`menu7` が無くなったことと移った項目を書く（本体のテーマは id を見ていない。Surprises）。smoke はタブの数を 6 に直す。
 
 ## Interfaces and Dependencies
 
