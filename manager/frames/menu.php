@@ -131,10 +131,7 @@ require_once MODX_CORE_PATH . 'element_list.class.inc.php';
                             window.__keepAliveLostNoticed = true;
                             return null;
                         }
-                        var hasWork = window.EvoShell && typeof EvoShell.hasUnsavedWork === 'function'
-                            ? EvoShell.hasUnsavedWork()
-                            : !!window.documentDirty;
-                        if (hasWork) {
+                        if (EvoShell.hasUnsavedWork()) {
                             if (!window.__keepAliveLostNoticed) {
                                 window.__keepAliveLostNoticed = true;
                                 EvoDialog.alert(EvoShell.sessionLostMessage, '', null, { icon: 'warning' });

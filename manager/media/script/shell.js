@@ -974,14 +974,17 @@
             return confirmIfDirty();
         },
 
-        // 入力中の作業があるか。フォーカス中の欄の入力を確定（blur）させてから、未保存の印・モーダル・ダイアログを見る。
-        // フォーカスを動かすので、通常の定期の確かめではなく、開き直すかどうかを決めるときだけ呼ぶ
+        // 入力中の作業があるか。未保存の印・モーダル・ダイアログのどれかがあれば、フォーカスを動かさずに true を返す。
+        // どれも無いときだけ、フォーカス中の欄の入力を確定（blur）させて、未保存の印を見直す（フォーカスを動かすので、開き直すかどうかを決めるときだけ呼ぶ）
         hasUnsavedWork: function () {
-            commitFocusedField(document.body);
             const overlay = document.getElementById('evoShellModalOverlay');
-            return !!window.documentDirty
-                || !!(overlay && !overlay.classList.contains('hidden'))
-                || !!document.querySelector('dialog[open]');
+            if (window.documentDirty
+                || (overlay && !overlay.classList.contains('hidden'))
+                || document.querySelector('dialog[open]')) {
+                return true;
+            }
+            commitFocusedField(document.body);
+            return !!window.documentDirty;
         },
 
         navigate: function (url, opts) {
