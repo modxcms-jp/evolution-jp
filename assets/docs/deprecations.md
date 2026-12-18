@@ -25,6 +25,7 @@
 | グローバル設定 `fe_editor_lang`（画面の「フロントエンドエディターの言語」。`[(fe_editor_lang)]`・`config('fe_editor_lang')`） | なし（警告なしで 1.4 で廃止） | 1.4 | なし（読んでいたのは1.1 系まで同梱していた旧 TinyMCE 3（`assets/plugins/tinymce/`。上書きで更新したサイトには残る）だけ。TinyMCE 7 は `manager_language` を使う。下の「1.4 で消した・変えたもの」） |
 | 言語の名前 `japanese-utf8`・`english`（言語ファイルの名前と、設定 `manager_language` の値） | 設定値の変更には警告なし | 1.4 | 言語のコード `ja`・`en`（下の「1.4 で消した・変えたもの」） |
 | Ditto・eForm の `&language` の旧い言語の名前（`japanese-utf8`・`japanese-euc`・`english`） | 1.4 | 未定 | `ja`・`en` |
+| 設定 `session.cookie.lifetime`（`config('session.cookie.lifetime')`）、`init::cookieExpiration()`、`$_SESSION['modx.mgr.session.cookie.lifetime']`・`['modx.web.session.cookie.lifetime']` | なし（警告なしで 1.4 で廃止） | 1.4 | `remember_login_days`（「ログイン状態を維持する日数」。下の「1.4 で消した・変えたもの」）。どれも読む処理がなかった |
 | `config.inc.php` の `$https_port`（`init::is_ssl()` のポートの比較） | なし（警告なしで 1.4 で廃止） | 1.4 | なし（もともと効いていなかった。https を常にしたいときは `fixed_site_url` を `https://` で書く。下の「1.4 で消した・変えたもの」） |
 
 ### Document クラス
@@ -540,6 +541,14 @@ PR・Issue: #2130
 - 言語キー `element_management`（「エレメント管理」）・`element_categories`（「エレメント一覧」）・`category_msg` は消した。カテゴリー一覧の言語キーは `category_list`（見出し）・`categories`（メニューの表示名）
 
 PR・Issue: #2089
+
+### session.cookie.lifetime
+
+設定 `session.cookie.lifetime` を消した。警告: なし。あわせて `init::cookieExpiration()` と、セッションの値 `modx.mgr.session.cookie.lifetime`・`modx.web.session.cookie.lifetime` も消した。どれも、設定を書き込むか定義があるだけで、値を読む処理がなかった（設定の画面にも出ていなかった）ので、サイトの動きは変わらない。アップデートのマイグレーション（`retire_session_cookie_lifetime_setting`）が、設定の行を消す（値はアップデートのログに残す）。
+
+代わりは、ログイン画面の「ログイン状態を維持する」と、その日数の設定 `remember_login_days`（`remember-login.md`）。
+
+PR・Issue: #1893
 
 ## 1.3 で消した・変えたもの
 
