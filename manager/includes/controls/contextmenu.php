@@ -1,5 +1,11 @@
 <?php
 
+/**
+ * 共通のメニュー。popover で開く（部品の JS は manager/media/script/context-menu.js の EvoContextMenu）。
+ * - 右クリック・行のアイコン用: addItem() で項目を足し、render() の出力を画面に置く。画面の JS が EvoContextMenu.show(id, x, y) で出す
+ * - ボタン用（右上のユーザーのメニューなど）: forButton() を呼び、addLink()・addLabel()・addSeparator() で足す。
+ *   ボタンには buttonAttributes() の属性を付ける（popovertarget で開閉する）
+ */
 class ContextMenu
 {
 
@@ -7,16 +13,32 @@ class ContextMenu
     private $html;
     private $id;
     private $width;
-    private $visible;
-    private static $scriptLoaded = false;
+    private $forButton = false;
 
-    public function __construct($id = 'cntxm', $width = 120, $visible = false)
+    public function __construct($id = 'cntxm', $width = 120)
     {
         $this->html = '';
-        $this->visible = $visible ?: false;
         $this->width = is_numeric($width) ? intval($width) : 120;
         $this->id = $id;
         $this->i = 0;
+    }
+
+    /**
+     * ボタンで開くメニューにする（項目は role="menuitem"。popover="auto"）
+     */
+    public function forButton()
+    {
+        $this->forButton = true;
+        return $this;
+    }
+
+    /**
+     * ボタンに付ける属性（開閉・読み上げ用）。値は出力の直前にエスケープする
+     */
+    public function buttonAttributes()
+    {
+        $id = hsc($this->id);
+        return 'popovertarget="' . $id . '" aria-haspopup="menu" aria-expanded="false" aria-controls="' . $id . '"';
     }
 
     /**
@@ -48,23 +70,46 @@ class ContextMenu
         $this->i++;
     }
 
+    /**
+     * ボタンで開くメニューのリンクの項目。$text・$href は文字として受けて、ここでエスケープする。
+     * $post: true なら、押すと POST してページ全体を読み直す（ログアウトなど。data-evo-post="full"）
+     */
+    public function addLink($text, $href, $post = false)
+    {
+        $this->html .= sprintf(
+            '<a class="cntxMnuItem" role="menuitem" tabindex="-1" href="%s"%s>%s</a>',
+            hsc($href),
+            $post ? ' data-evo-post="full"' : '',
+            hsc($text)
+        );
+        $this->i++;
+    }
+
+    /**
+     * 押せない行（バージョンの表示など）。$title はホバーで出す説明
+     */
+    public function addLabel($text, $title = '')
+    {
+        $this->html .= sprintf(
+            '<div class="cntxMnuLabel" role="none"%s>%s</div>',
+            $title !== '' ? ' title="' . hsc($title) . '"' : '',
+            hsc($text)
+        );
+    }
+
     public function addSeparator()
     {
         $this->html .= "
-            <div class='cntxMnuSeparator'></div>
+            <div class='cntxMnuSeparator' role='separator'></div>
         ";
     }
 
     public function render()
     {
-        // 部品の JS は 1 ページで 1 回だけ読む
-        $script = '';
-        if (!self::$scriptLoaded) {
-            self::$scriptLoaded = true;
-            $script = '<script src="' . hsc(manager_asset('media/script/context-menu.js')) . '"></script>';
-        }
-        return $script .
-            "<div id='{$this->id}' class='contextMenu' style='min-width:{$this->width}px; visibility:" . ($this->visible ? 'visible' : 'hidden') . "'>{$this->html}</div>";
+        $attrs = $this->forButton
+            ? " role='menu' popover='auto' data-menu-button"
+            : " popover='manual'";
+        return "<div id='" . hsc($this->id) . "' class='contextMenu'{$attrs} style='min-width:{$this->width}px'>{$this->html}</div>";
     }
 
     public function getClientScriptObject()

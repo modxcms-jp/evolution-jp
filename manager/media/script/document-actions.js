@@ -139,9 +139,8 @@ if (!window.EvoDocumentActions) {
         }
 
         function hideMenu() {
-            const menu = menuElement();
-            if (menu) {
-                menu.style.visibility = 'hidden';
+            if (menuConfig) {
+                window.EvoContextMenu.hide(menuConfig.menuId);
             }
         }
 
@@ -160,9 +159,7 @@ if (!window.EvoDocumentActions) {
             });
             // 右から左に書く言語では、メニューを左へずらす
             const offsetX = menuConfig.rtl ? -190 : 0;
-            menu.style.left = (e.pageX + offsetX + 10) + 'px';
-            menu.style.top = (e.pageY - 150) + 'px';
-            menu.style.visibility = 'visible';
+            window.EvoContextMenu.show(menuConfig.menuId, e.clientX + offsetX + 10, e.clientY - 150);
             // 同じクリックが document に届いて、すぐ閉じないようにする
             e.stopPropagation();
         }

@@ -221,39 +221,27 @@ require_once MODX_CORE_PATH . 'element_list.class.inc.php';
                 $charset = $modx_manager_charset;
                 $supplementalNavItems = [];
 
-                // 右上のユーザーのメニュー（EvoUserMenu。manager/media/script/evo-user-menu.js）。項目の出し分けは今までと同じ
-                $loginName = htmlspecialchars($modx->getLoginUserName(), ENT_QUOTES, $charset);
-                $userMenuItems = [];
+                // 右上のユーザーのメニュー（共通のメニュー ContextMenu のボタン版）。項目の出し分けは今までと同じ
+                include_once(MODX_CORE_PATH . 'controls/contextmenu.php');
+                $userMenu = (new ContextMenu('evoUserMenu', 180))->forButton();
                 if (evo()->hasPermission('change_password')) {
-                    $userMenuItems[] = ['href' => 'index.php?a=74', 'label' => lang('profile')];
-                    $userMenuItems[] = ['href' => 'index.php?a=28', 'label' => lang('change_password')];
+                    $userMenu->addLink(lang('profile'), 'index.php?a=74');
+                    $userMenu->addLink(lang('change_password'), 'index.php?a=28');
                 }
                 if (evo()->hasPermission('help')) {
-                    $userMenuItems[] = ['href' => 'index.php?a=9', 'label' => lang('help')];
+                    $userMenu->addLink(lang('help'), 'index.php?a=9');
                 }
-                $userMenuItems[] = ['href' => 'index.php?a=8', 'label' => lang('logout'), 'attr' => ' data-evo-post="full"'];
+                $userMenu->addLink(lang('logout'), 'index.php?a=8', true);
+                $userMenu->addSeparator();
+                $userMenu->addLabel($modx_version, config('site_name') . ' – ' . $modx_full_appname);
 
-                $userMenuHtml = '';
-                foreach ($userMenuItems as $userMenuItem) {
-                    $userMenuHtml .= sprintf(
-                        '<li role="none"><a role="menuitem" tabindex="-1" href="%s"%s>%s</a></li>',
-                        $userMenuItem['href'],
-                        $userMenuItem['attr'] ?? '',
-                        htmlspecialchars($userMenuItem['label'], ENT_QUOTES, $charset)
-                    );
-                }
-                $versionTitle = htmlspecialchars(config('site_name') . ' – ' . $modx_full_appname, ENT_QUOTES, $charset);
                 $supplementalNavItems[] = sprintf(
-                    '<span class="supplementalNav__item supplementalNav__item--user evo-user-menu">'
-                    . '<button type="button" class="evo-user-menu__button" aria-haspopup="menu" aria-expanded="false" aria-controls="evoUserMenu">'
-                    . '<img src="%s" alt="" width="16" height="16"><span class="evo-user-menu__name">%s</span></button>'
-                    . '<ul id="evoUserMenu" class="evo-user-menu__panel" role="menu" popover="auto">%s'
-                    . '<li role="none" class="evo-user-menu__version" title="%s">%s</li></ul></span>',
+                    '<span class="supplementalNav__item supplementalNav__item--user">'
+                    . '<button type="button" class="supplementalNav__button" %s><img src="%s" alt="" width="16" height="16">%s</button>%s</span>',
+                    $userMenu->buttonAttributes(),
                     hsc(style('icons_user')),
-                    $loginName,
-                    $userMenuHtml,
-                    $versionTitle,
-                    htmlspecialchars($modx_version, ENT_QUOTES, $charset)
+                    hsc($modx->getLoginUserName()),
+                    $userMenu->render()
                 );
 
                 $safeModeNavItem = manager_safe_mode_nav_item_html();

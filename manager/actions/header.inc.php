@@ -54,7 +54,7 @@ require_once MODX_MANAGER_PATH . 'media/browser/evo/lib/BrowserModules.php';
     <!-- jQuery 置き換え用の共通部品（Evo.ready / Evo.fetch / Evo.post） -->
     <script type="text/javascript" src="<?= manager_asset('media/script/evo.js') ?>"></script>
     <script type="text/javascript" src="<?= manager_asset('media/script/shell.js') ?>"></script>
-    <script type="text/javascript" src="<?= manager_asset('media/script/evo-user-menu.js') ?>"></script>
+    <script type="text/javascript" src="<?= manager_asset('media/script/context-menu.js') ?>"></script>
     <!-- 削除の入口（ツリーの右クリックメニュー・投稿画面・リソースの画面・一覧）が共通で使う -->
     <script type="text/javascript" src="<?= manager_asset('media/script/document-actions.js') ?>"></script>
     <script type="text/javascript" src="<?= manager_asset('media/browser/evo-file-picker.js') ?>"></script>
