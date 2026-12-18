@@ -92,7 +92,7 @@ Tiny Cloud 公式の言語パック配布はダウンロード前提で CDN は�
 - 編集を取り消すと、ダイアログが閉じて本文は変わりません。
 - `tinymce7_file_browser` を `none` にすると `js/mcpuk-picker.js` を読まないので、この機能は働きません。
 - 大きさを読めなかったときは、`width`・`height` は元のままにします。
-- ピッカーへの設定は `window.MODX_FILE_PICKER`（`FileBrowserResolver::mcpukBootstrapScript()` が出力）で渡します。キーは `browserUrl`（ピッカーの URL）、`rbBaseUrl`（`rb_base_url` の絶対 URL）、`baseUrl`（サイトの設置パス `MODX_BASE_URL`）、`siteUrl`（`MODX_SITE_URL`）、`stripImagePaths`（グローバル設定「相対パスを渡す」）、`types`（`BrowserConfig::TYPES`）、`editableExtensions`（`BrowserConfig::EDITABLE_EXTENSIONS`）、`imageEdit`（画像編集を付けるか。ピッカーを使えない利用者では `false`）、`upload`（貼り付けのアップロードを使うときだけ。`{url, csrfToken}`）です。
+- ピッカーへの設定は `window.MODX_FILE_PICKER`（`FileBrowserResolver::mcpukBootstrapScript()` が出力）で渡します。キーは `browserUrl`（ピッカーの URL）、`rbBaseUrl`（`rb_base_url` の絶対 URL）、`baseUrl`（サイトの設置パス `MODX_BASE_URL`）、`siteUrl`（`MODX_SITE_URL`）、`stripImagePaths`（グローバル設定「相対パスを渡す」）、`types`（`BrowserConfig::TYPES`）、`editableExtensions`（`BrowserConfig::EDITABLE_EXTENSIONS`）、`imageEdit`（画像編集を付けるか。ピッカーを使えない利用者では `false`）、`upload`（貼り付けのアップロードを使うときだけ。`{url, csrfToken}`。管理画面では送る時点の `EvoCsrf.token()` を使い、`csrfToken` は `EvoCsrf` が無い画面の控えです）です。
 - ボタンの文言は言語ファイルの `tinymce7_image_edit` で、エディターのオプション `modx_image_edit_label` として渡します。
 
 ### 貼り付け・ドロップした画像のアップロード

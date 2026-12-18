@@ -11,7 +11,7 @@
 - [x] (2026-12-18) 段階 1: ログインを成立させる処理を 1 か所に寄せる（動きは変えない）— PR 1
 - [x] (2026-12-18) 段階 2: トークンの土台（表・設定・クラス・単体テスト）— PR 2
 - [x] (2026-12-18) 段階 3: 発行・自動ログイン・取り消しをつなぐ、docs — PR 2
-- [ ] 段階 4: セッションが切れても、編集中の画面から保存を続けられるようにする — PR 3
+- [x] (2026-12-18) 段階 4: セッションが切れても、編集中の画面から保存を続けられるようにする — PR 3
 - [ ] 段階 5: セッションの寿命をサーバーの既定に戻す、docs — PR 4
 
 ## Surprises & Discoveries
@@ -402,13 +402,19 @@ DocumentParser への影響: `getSettings()` の `token_auth()` の次に、自�
 - 途中で止めたときは、Progress の最後の完了した段階から再開する。段階 2 だけが入った状態は、どこからも呼ばれないコードで、動きは変わらない。
 - 検証環境で行を作り直したいときは `php evo.php db:query "TRUNCATE modx_manager_login_tokens"`。一時ロックは `UPDATE modx_user_attributes SET failedlogincount=0, blockeduntil=0`。設定を戻すときは `DELETE FROM modx_system_settings WHERE setting_name='remember_login_days'` のあと `php evo.php cache:clear`。
 - 片付けは `references/environment.md` の「後片付け」。ほかのセッションの環境（別の `EVO_VALIDATE_NAME`）は止めない。
+- (2026-12-18、段階 4) `__Secure-` の cookie は https でしか受け付けられないので、画面の確かめ（Playwright）は、Node の TLS の中継（`https://localhost:8443` → 検証環境）と `fixed_site_url` の書き換え、Chromium の `--host-resolver-rules` で行った。curl の確かめは `Cookie:` ヘッダーで送り、Apache に `X-Fake-Https` で `HTTPS=on` を立てる上書きの compose を重ねた。
+- (2026-12-18、段階 4) keepalive の失敗を 3 つに分けた。`{"status":null}`（セッションなし）だけを開き直し・知らせの対象にし、HTTP エラー・空や JSON でない応答は通信の失敗（`'error'`）として何もしない（main も HTTP エラーでは何もしなかった）。
+- (2026-12-18、段階 4) 未保存の印（`documentDirty`）は `change` で立つので、フォーカス中の欄の入力はまだ印にならない。開き直すかを決めるときだけ `EvoShell.hasUnsavedWork()` が、印・モーダル・ダイアログが無いときに限って欄を確定（blur）させて見直す（印があるときに blur すると、60 秒ごとにキャレットや IME の変換が切れる）。
+- (2026-12-18、段階 4) JS の設定に写した CSRF トークン（TinyMCE 7 の貼り付け画像のアップロード、ファイルブラウザーの `api.js`）は、ログインが戻ると古くなる。送る時点で `EvoCsrf.token()` を読む。ファイルブラウザーの単独の窓（csrf.js を読まない）は、今までどおり開き直しが要る。TinyMCE 7 の `manifest.json` の version は、本体のファイル（`plugin.php`）が変わらないので上げない（上げるとアップデーターが無効の控えの行を増やす）。
+- (2026-12-18、段階 4) 残した低い点（PR 3 の備考）: 自動のログイン直後から次の keepalive までの最長 60 秒は meta のトークンが古い／403 の直後のごく短い二度押し／保存の応答待ちの間に切れたときの判定／知らせを閉じたあとカーソルが欄に戻らない／`establish()` のあと次の要求でセッション ID がもう 1 回作り直される（main と同じ）。
 
 ## Artifacts and Notes
 
 - Issue: #1893
 - ブランチ: `feat/1893-remember-login-token`（`gh issue develop` で Issue に紐づけ済み。計画の記録と作業はこのブランチで行い、最後の PR 4 はこのブランチから出す）。紐づいたブランチの PR は本文が `Refs` でもマージで Issue を閉じるので、PR 1〜3 は紐づけないブランチ（`git push origin HEAD:refs/heads/<名前>` で作る）から出す
 - PR 1（段階 1）: #2291、ブランチ `refactor/1893-manager-login`（base main）
-- PR 2（段階 2・3）: ブランチ `feat/1893-remember-login-core`（PR 1 のマージ前なので base は `refactor/1893-manager-login`。マージ後に main へ切り替える）
+- PR 2（段階 2・3）: #2302、ブランチ `feat/1893-remember-login-core`（PR 1 のマージ前なので base は `refactor/1893-manager-login`。マージ後に main へ切り替える）
+- PR 3（段階 4）: #2304、ブランチ `feat/1893-remember-login-resume`（base は `feat/1893-remember-login-core`。前の PR のマージ後に切り替える）
 - 本人の判断: Issue #1893 のコメント（2026-12-17）。この計画の Decision Log の「決まったこと」と同じ内容
 - 関係する Issue: #1892（閉）、#482、#1750（閉）、#2236（閉）
 - 関係する計画: `.agent/plans/2026-12-14-manager-login-history.md`（Decision Log の「#1893 との共通の作り」。この計画の Decision Log で決めた）

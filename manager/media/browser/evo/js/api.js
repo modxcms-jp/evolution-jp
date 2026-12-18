@@ -23,7 +23,7 @@ export function withApiParams(config, body) {
     Object.keys(config.apiParams || {}).forEach(function (key) {
         body.set(key, config.apiParams[key]);
     });
-    body.set('csrf_token', config.csrfToken);
+    body.set('csrf_token', (window.EvoCsrf && window.EvoCsrf.token()) || config.csrfToken);
     return body;
 }
 
