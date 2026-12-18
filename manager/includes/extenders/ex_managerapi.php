@@ -1455,7 +1455,7 @@ class ManagerAPI
 
     /**
      * パスワードのハッシュの指紋。セッション（mgrPasswordStamp）に持たせ、パスワードを変えたとき、
-     * ほかの端末のセッションを切るために refreshMgrPermissions() が比べる（save_password.processor.php が自分の分を入れ直す）
+     * ほかの端末のセッションを切るために refreshMgrPermissions() が比べる（自分のパスワードを変えたときは、続けるセッションの指紋を save_password.processor.php が、ログアウトへ進むセッションの指紋を save_user.functions.php の updateUser() が入れ直す）
      */
     public static function passwordStamp(string $passwordHash): string
     {
