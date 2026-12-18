@@ -3,9 +3,9 @@ if (!isset($modx) || !evo()->isLoggedin()) {
     exit;
 }
 if (!manager()->canSaveAnyElement()) {
-    header('Location: index.php?a=76');
+    header('Location: ' . EvoFormFlow::closeUrl('category'));
     return;
 }
 
 manager()->deleteCategory(get_intvar('catId'));
-header('Location: index.php?a=76');
+header('Location: ' . EvoFormFlow::closeUrl('category'));

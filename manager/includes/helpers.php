@@ -252,7 +252,7 @@ function element_description_html(?string $text): string
 
 /**
  * 要素の版（version の列）を、一覧の説明の前に置く HTML にする。版が無ければ空文字。
- * 要素の一覧（要素の管理・モジュールの管理）で element_description_html() の前に付ける。
+ * 要素の一覧（種類ごとの一覧・エレメント一覧・モジュールの管理）で element_description_html() の前に付ける。
  *
  * @param string|null $version 版（DB の NULL は空文字として扱う）
  * @return string
@@ -1499,6 +1499,19 @@ function manager_style_image_path($subdir = '')
 
     $relative = 'media/style/common/images' . $segments;
     return rtrim($relative, '/') . '/';
+}
+
+/**
+ * テーマの画像 1 つのパス（manager/ からの相対）。自前の images/ を持つテーマにそのファイルが無ければ、共通の画像のパスを返す。
+ * 本体があとから足した画像を、足す前に作られたテーマでも出すために使う
+ *
+ * @param string $file images/ からの相対パス（例: icons/32x/template.png）
+ */
+function manager_style_image_file(string $file): string
+{
+    $file = ltrim($file, '/');
+    $path = manager_style_image_path() . $file;
+    return is_file(MODX_MANAGER_PATH . $path) ? $path : "media/style/common/images/{$file}";
 }
 
 function manager_style_image_url($subdir = '')

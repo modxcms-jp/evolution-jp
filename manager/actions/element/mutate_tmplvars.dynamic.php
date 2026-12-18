@@ -318,7 +318,7 @@ function entity($key, $default = null)
                 }
             }
             $params = [
-                'onclick' => "EvoShell.go('index.php?a=76');",
+                'onclick' => hsc('EvoShell.go(' . js_literal(EvoFormFlow::closeUrl('tmplvar')) . ');'),
                 'label' => lang('cancel')
             ];
             echo manager()->ab($params);

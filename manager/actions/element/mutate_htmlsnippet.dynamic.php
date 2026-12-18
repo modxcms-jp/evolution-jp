@@ -150,7 +150,7 @@ if (isset($content['which_editor'])) {
             }
             echo manager()->ab(
                 [
-                    'onclick' => "EvoShell.go('index.php?a=76');",
+                    'onclick' => hsc('EvoShell.go(' . js_literal(EvoFormFlow::closeUrl('chunk')) . ');'),
                     'label' => lang('cancel')
                 ]
             );
