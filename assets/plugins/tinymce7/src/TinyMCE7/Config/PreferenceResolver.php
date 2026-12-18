@@ -557,9 +557,12 @@ final class PreferenceResolver
         return $this->splitList($this->detectString(['tinymce7_template_chunks', 'mce_template_chunks']));
     }
 
-    public function detectTemplateCategory(): string
+    /**
+     * ひな形として使うチャンクのカテゴリーの id（0 は指定なし）
+     */
+    public function detectTemplateCategoryId(): int
     {
-        return $this->detectString(['tinymce7_template_category']);
+        return max(0, (int)$this->detectString(['tinymce7_template_category_id']));
     }
 
     public function detectEnterMode(): ?string

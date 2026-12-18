@@ -179,13 +179,16 @@ final class SystemSettingsRenderer
             $templateFields = [
                 'tinymce7_template_docs' => [$this->t('tinymce7_template_docs', 'Resource IDs'), implode(',', $preferences->detectTemplateDocIds())],
                 'tinymce7_template_chunks' => [$this->t('tinymce7_template_chunks', 'Chunk names'), implode(',', $preferences->detectTemplateChunkNames())],
-                'tinymce7_template_category' => [$this->t('tinymce7_template_category', 'Chunk category'), $preferences->detectTemplateCategory()],
             ];
             foreach ($templateFields as $name => [$label, $value]) {
                 $html[] = '      <div class="tinymce7-settings__template"><label><span>' . hsc($label) . '</span>'
                     . '<input type="text" class="field-fixed-width" name="' . $name . '" value="' . hsc($value) . '"></label></div>';
             }
-            $html[] = '      <div>' . hsc($this->t('tinymce7_template_description', 'Content registered here can be inserted from the "Insert template" button or the Insert menu. Separate multiple IDs or names with commas. When a category is specified, all chunks in that category are listed.')) . '</div>';
+            $html[] = '      <div class="tinymce7-settings__template"><label><span>' . hsc($this->t('tinymce7_template_category', 'Chunk category')) . '</span>'
+                . '<select name="tinymce7_template_category_id" class="field-fixed-width">'
+                . $this->categoryOptions($preferences->detectTemplateCategoryId())
+                . '</select></label></div>';
+            $html[] = '      <div>' . hsc($this->t('tinymce7_template_description', 'Content registered here can be inserted from the "Insert template" button or the Insert menu. Separate multiple IDs or names with commas. When a category is chosen, all chunks in that category are listed.')) . '</div>';
             $html[] = '    </td>';
             $html[] = '  </tr>';
         }
@@ -193,6 +196,21 @@ final class SystemSettingsRenderer
         $html[] = '</table>';
 
         return implode("\n", $html);
+    }
+
+    /**
+     * カテゴリーを選ぶ option（先頭は指定なし）。保存する値はカテゴリーの id
+     */
+    private function categoryOptions(int $currentId): string
+    {
+        $html = '<option value="0">' . hsc($this->t('tinymce7_template_category_none', 'None')) . '</option>';
+        $rows = db()->getRows(db()->select('id,category', '[+prefix+]categories', '', 'category ASC'));
+        foreach ($rows ?: [] as $row) {
+            $selected = ((int)$row['id'] === $currentId) ? ' selected="selected"' : '';
+            $html .= '<option value="' . (int)$row['id'] . '"' . $selected . '>' . hsc($row['category']) . '</option>';
+        }
+
+        return $html;
     }
 
     private function isSystemSettingsScreen(): bool

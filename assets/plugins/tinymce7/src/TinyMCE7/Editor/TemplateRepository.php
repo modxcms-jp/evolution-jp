@@ -29,7 +29,7 @@ final class TemplateRepository
             $this->fromResources($this->preferences->detectTemplateDocIds()),
             $this->fromChunks(
                 $this->preferences->detectTemplateChunkNames(),
-                $this->preferences->detectTemplateCategory()
+                $this->preferences->detectTemplateCategoryId()
             )
         );
     }
@@ -73,7 +73,7 @@ final class TemplateRepository
     /**
      * @param string[] $names
      */
-    private function fromChunks(array $names, string $category): array
+    private function fromChunks(array $names, int $categoryId): array
     {
         $templates = [];
         $seen = [];
@@ -97,11 +97,11 @@ final class TemplateRepository
             }
         }
 
-        if ($category !== '') {
+        if ($categoryId > 0) {
             $rows = db()->getRows(db()->select(
                 'sn.id,sn.name,sn.description,sn.snippet',
                 '[+prefix+]site_htmlsnippets sn INNER JOIN [+prefix+]categories cat ON cat.id=sn.category',
-                sprintf("cat.category='%s' AND sn.published=1", db()->escape($category)),
+                sprintf('cat.id=%d AND sn.published=1', (int)$categoryId),
                 'sn.name ASC'
             ));
             foreach ($rows ?: [] as $row) {

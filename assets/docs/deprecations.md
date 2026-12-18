@@ -23,6 +23,7 @@
 | グローバル設定 `server_protocol`（画面の「サーバータイプ」。`[(server_protocol)]`・`config('server_protocol')`） | なし（警告なしで 1.3 で廃止） | 1.3 | `[(site_url)]`（常に https にするなら `fixed_site_url` を `https://` で書く。`site-url.md`） |
 | グローバル設定 `server_offset_time`（画面の「サーバーオフセットタイム」。`[(server_offset_time)]`・`config('server_offset_time')`） | なし（警告なしで 1.4 で廃止） | 1.4 | `site_timezone`（「サイトのタイムゾーン」。下の「1.4 で消した・変えたもの」） |
 | グローバル設定 `fe_editor_lang`（画面の「フロントエンドエディターの言語」。`[(fe_editor_lang)]`・`config('fe_editor_lang')`） | なし（警告なしで 1.4 で廃止） | 1.4 | なし（読んでいたのは1.1 系まで同梱していた旧 TinyMCE 3（`assets/plugins/tinymce/`。上書きで更新したサイトには残る）だけ。TinyMCE 7 は `manager_language` を使う。下の「1.4 で消した・変えたもの」） |
+| TinyMCE 7 の設定 `tinymce7_template_category`（「チャンクのカテゴリ」。カテゴリーの名前の文字列） | なし（警告なしで 1.4 で廃止） | 1.4 | `tinymce7_template_category_id`（カテゴリーの id。設定画面でカテゴリーを選ぶ。下の「1.4 で消した・変えたもの」） |
 | 言語の名前 `japanese-utf8`・`english`（言語ファイルの名前と、設定 `manager_language` の値） | 設定値の変更には警告なし | 1.4 | 言語のコード `ja`・`en`（下の「1.4 で消した・変えたもの」） |
 | Ditto・eForm の `&language` の旧い言語の名前（`japanese-utf8`・`japanese-euc`・`english`） | 1.4 | 未定 | `ja`・`en` |
 | `config.inc.php` の `$https_port`（`init::is_ssl()` のポートの比較） | なし（警告なしで 1.4 で廃止） | 1.4 | なし（もともと効いていなかった。https を常にしたいときは `fixed_site_url` を `https://` で書く。下の「1.4 で消した・変えたもの」） |
@@ -503,6 +504,15 @@ PR・Issue: #2144
 
 PR・Issue: #1916
 
+### TinyMCE 7 の「チャンクのカテゴリ」
+
+TinyMCE 7 の設定「チャンクのカテゴリ」を、カテゴリーの名前の文字列（`tinymce7_template_category`）から、カテゴリーの id（`tinymce7_template_category_id`）で持つ形に変えた。警告: なし（移せなかったときだけ、マイグレーションが警告のログを出す）。設定画面はカテゴリーを選ぶ形になり、カテゴリーの名前を変えても（#2293）、エディターの「ひな形の挿入」に出るチャンクは変わらない。アップデートのマイグレーション（`20261218_300000_tinymce7_template_category_to_id`）が、同じ名前のカテゴリーの id を `tinymce7_template_category_id` に保存して、古い行を消す。値が空なら古い行を消すだけ。
+
+- 同じ名前のカテゴリーが無かったときは、古い行を残して警告（件数と名前）をシステムログに残す。TinyMCE 7 は古い行を読まないので、設定画面でカテゴリーを選び直す（名前で引き続けるフォールバックは無い）
+- `config('tinymce7_template_category')` を読む外のコードは、`tinymce7_template_category_id`（id）に置き換える
+
+PR・Issue: #2294
+
 ### config.inc.php の読み込みと extra.config.php
 
 `config.inc.php` を値の 9 行だけにし、`setlocale(LC_TIME, 'ja_JP.UTF-8')`・`extra.config.php` の読み込み・`initialize.inc.php` の読み込みを本体（`initialize.inc.php` と `EvoConfigFile`）へ移した。警告: なし。古い形式の設定ファイルが残っていても同じ結果になり、アップデーターが値だけの形に書き直す（読み込みの順は `architecture.md` の「設定ファイル（config.inc.php）と起動の順」）。
@@ -529,7 +539,7 @@ PR・Issue: #2130
 
 - `index.php?a=76` は、ほかの存在しない `a` と同じ扱い（「まだ実装されていない機能」の画面）になる。転送はしない。ブックマークと、外のプラグイン・モジュールのリンクは、上の表の番号に直す。プラグインが `OnManagerMainFrameHeaderHTMLBlock` などで画面の番号 76 を見ている枝は、動かなくなる
 - タブの id（`#elementsPane` と、表の 6 つの `#tab…`）と JS の変数 `tpElements` は無くなった。外のテーマの CSS・プラグインの JS は、表の属性（`<div class="sectionBody" data-element-list="template">` など）で選ぶ
-- 保存して閉じる・削除・キャンセルのあとは、その種類の一覧へ戻る（前は a=76）。カテゴリーの名前の変更（`index.php?a=502`。POST と CSRF トークンが要る）と削除のあとはカテゴリー一覧（a=143）へ戻る。名前の変更は、空・45 文字を超える・ほかのカテゴリーと同じ名前のとき保存せず、ダイアログで知らせる。キャッシュは消さない（カテゴリー名はキャッシュに入らない）。カテゴリーを名前で指定している設定（TinyMCE 7 の「チャンクのカテゴリ」など）は、名前を変えると黙って外れるので、合わせて直す（id で持つ形への変更は #2294）。同梱のエレメントのアップデートで、変えたカテゴリー名が元に戻ることがある（#2295）
+- 保存して閉じる・削除・キャンセルのあとは、その種類の一覧へ戻る（前は a=76）。カテゴリーの名前の変更（`index.php?a=502`。POST と CSRF トークンが要る）と削除のあとはカテゴリー一覧（a=143）へ戻る。名前の変更は、空・45 文字を超える・ほかのカテゴリーと同じ名前のとき保存せず、ダイアログで知らせる。キャッシュは消さない（カテゴリー名はキャッシュに入らない）。TinyMCE 7 の「チャンクのカテゴリ」は id で持つので、名前を変えても外れない（下の「TinyMCE 7 の「チャンクのカテゴリ」」）。同梱のエレメントのアップデートで、変えたカテゴリー名が元に戻ることがある（#2295）
 - 一覧の「〜を作成」ボタンは、新規作成の権限（`new_template` など）がある人にだけ出る。前は、編集の権限だけの人にも出て、押すと権限のエラーになった
 - メニューの項目 `element_management` は無くなり、`template_list`・`tmplvar_list`・`chunk_list`・`snippet_list`・`plugin_list`・`category_list`（カテゴリー一覧。メニューの表示名は「カテゴリー」）の 6 つになった。設定 `topmenu_element`（グローバル設定の「メニュー」の「エレメント」）が既定のままのサイトは、アップデートのマイグレーション（`20261218_100000_split_element_menu`）が新しい既定値（6 つと `manage_files`）に替える。独自の値にしていたサイトは書き換えない。値に残った `element_management` は項目が無いので表示されず、メニュー「エレメント」に一覧が出なくなる。6 つの名前を設定に足すと出る（足さなくても、ダッシュボードのアイコンからは開ける。設定 `topmenu_*` そのものは #2287 で廃止の予定）
 - ダッシュボードの「エレメント管理」のアイコンは無くなり、`[+iconElements+]` と旧式の `[+ResourcesIcon+]` は、開ける一覧のアイコン（種類ごとの 5 つ。権限で出し分ける。カテゴリー一覧はメニューだけで、アイコンは無い）を並べて出す。プレースホルダの名前とテーマの設定 `iconElements` は変えていないので、`manager_welcome_tpl` で差し替えたテンプレートは書き換えなくてよい（アイコンが 1 つから最大 5 つに増える）。同梱の `welcome.tpl` は、`[+iconElements+]` を独立した行にした
