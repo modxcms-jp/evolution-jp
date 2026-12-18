@@ -77,6 +77,17 @@ TopicPath 2.0.4（2023-12）で引数の名前を `&stopIds` に変えたあと�
 
 非推奨の期間を置かずに、1.4 で消した・動きを変えたもの。「警告」が「なし」のものは、使われても記録を残さない。
 
+### セッションの寿命
+
+セッションの cookie は、ブラウザーを閉じるまでにした（1.3 までは 30 日。1.2.6J 以前から）。サーバー側のセッションは、サーバーの `session.gc_maxlifetime`（既定は 24 分ほど）に任せ、MODX は書き換えない（1.3 は、サーバー側のファイルを 30 日残すよう書き換えていた）。警告: なし。
+
+- サーバーの `session.gc_maxlifetime` を長くしていたサイトは、1.2 まではブラウザーを閉じてもログインが残った。1.4 では、管理画面も会員（ウェブユーザー）も、ブラウザーを閉じた時点で切れる
+- `session.gc_maxlifetime`（サーバーの PHP の設定。php.ini など。決め方はサーバーによって違う）を長くして延びるのは、ブラウザーを開いている間の放置の時間だけ。cookie の寿命は本体が 0 に固定するので、`session.cookie_lifetime` は効かない
+- 閉じたあとも残したい管理画面の利用者は、ログイン状態の維持（`remember-login.md`）を使う。会員のログインを閉じたあとも残す方法は、今は無い
+- `extra.config.php` の `ini_set('session.*')` は効かない。通常の経路では、`extra.config.php` はセッションを始めたあとに読まれ、セッションが有効な間の `session.*` の `ini_set()` は false を返す。キャッシュを返す早い返しの経路では、`extra.config.php` は読まれない
+
+PR・Issue: #1893。設定 `session.cookie.lifetime` の削除は、下の「session.cookie.lifetime」を参照
+
 ### server_offset_time
 
 グローバル設定 `server_offset_time`（画面の「サーバーオフセットタイム」）を消した。警告: なし。代わりは `site_timezone`（「サイトのタイムゾーン」。既定 `Asia/Tokyo`。PHP の時間帯として使う）。

@@ -62,7 +62,7 @@ class init
     public static function session_cookie_params()
     {
         return [
-            'lifetime' => 3600 * 24 * 30,
+            'lifetime' => 0,
             'path'     => MODX_BASE_URL,
             'domain'   => '',
             'httponly' => true,
@@ -75,9 +75,6 @@ class init
         $options += static::session_cookie_params() + [
             'secure' => init::is_ssl() ? true : false,
         ];
-        // Cookieの寿命に合わせてサーバー側のセッション寿命も延ばす。
-        // 未指定だとPHP既定(約24分)でGCされ、意図せずログアウトされる
-        ini_set('session.gc_maxlifetime', (string)$options['lifetime']);
         session_set_cookie_params($options);
     }
 

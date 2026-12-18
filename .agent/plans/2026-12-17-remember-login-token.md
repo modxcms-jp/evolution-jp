@@ -12,7 +12,7 @@
 - [x] (2026-12-18) 段階 2: トークンの土台（表・設定・クラス・単体テスト）— PR 2
 - [x] (2026-12-18) 段階 3: 発行・自動ログイン・取り消しをつなぐ、docs — PR 2
 - [x] (2026-12-18) 段階 4: セッションが切れても、編集中の画面から保存を続けられるようにする — PR 3
-- [ ] 段階 5: セッションの寿命をサーバーの既定に戻す、docs — PR 4
+- [x] (2026-12-18) 段階 5: セッションの寿命をサーバーの既定に戻す、docs — PR 4
 
 ## Surprises & Discoveries
 
@@ -407,6 +407,9 @@ DocumentParser への影響: `getSettings()` の `token_auth()` の次に、自�
 - (2026-12-18、段階 4) 未保存の印（`documentDirty`）は `change` で立つので、フォーカス中の欄の入力はまだ印にならない。開き直すかを決めるときだけ `EvoShell.hasUnsavedWork()` が、印・モーダル・ダイアログが無いときに限って欄を確定（blur）させて見直す（印があるときに blur すると、60 秒ごとにキャレットや IME の変換が切れる）。
 - (2026-12-18、段階 4) JS の設定に写した CSRF トークン（TinyMCE 7 の貼り付け画像のアップロード、ファイルブラウザーの `api.js`）は、ログインが戻ると古くなる。送る時点で `EvoCsrf.token()` を読む。ファイルブラウザーの単独の窓（csrf.js を読まない）は、今までどおり開き直しが要る。TinyMCE 7 の `manifest.json` の version は、本体のファイル（`plugin.php`）が変わらないので上げない（上げるとアップデーターが無効の控えの行を増やす）。
 - (2026-12-18、段階 4) 残した低い点（PR 3 の備考）: 自動のログイン直後から次の keepalive までの最長 60 秒は meta のトークンが古い／403 の直後のごく短い二度押し／保存の応答待ちの間に切れたときの判定／知らせを閉じたあとカーソルが欄に戻らない／`establish()` のあと次の要求でセッション ID がもう 1 回作り直される（main と同じ）。
+- (2026-12-18、段階 5) 「寿命を戻すと 1.2 までと同じ動き」は正確でなかった。1.2.6J もセッションの cookie は 30 日で（`initialize.functions.inc.php` の 61 行目）、1.3 だけだったのはサーバー側の `gc_maxlifetime` の書き換え。cookie をブラウザーを閉じるまでにするのは 1.4 で初めての動き。決まったことの 6 の動き（チェックなしはブラウザーを閉じるとログアウト）は変えず、`deprecations.md` を事実に合わせた。サーバーの `gc_maxlifetime` を長くしていたサイトでは、1.2 まではブラウザーを閉じてもログインが残っていた。
+- (2026-12-18、段階 5) セッションを始めたあとの `ini_set('session.*')` は false を返して効かない（PHP 7.4・8.5 で確かめた）。`extra.config.php` は通常の経路でもセッションのあとに読まれるので、ここでの寿命の設定は効かない。
+- (2026-12-18、段階 5) 既存のサイトの `basicConfig.php` に残った古い `lifetime`（30 日）は、アップデーター（最後にキャッシュを作り直す）・`cache:clear`・サイトのリフレッシュ・文書や設定の保存で 0 になる。公開側の閲覧やログインだけでは直らないが、サーバー側は既定で消えるので実害はない。
 
 ## Artifacts and Notes
 
@@ -415,6 +418,7 @@ DocumentParser への影響: `getSettings()` の `token_auth()` の次に、自�
 - PR 1（段階 1）: #2291、ブランチ `refactor/1893-manager-login`（base main）
 - PR 2（段階 2・3）: #2302、ブランチ `feat/1893-remember-login-core`（PR 1 のマージ前なので base は `refactor/1893-manager-login`。マージ後に main へ切り替える）
 - PR 3（段階 4）: #2304、ブランチ `feat/1893-remember-login-resume`（base は `feat/1893-remember-login-core`。前の PR のマージ後に切り替える）
+- PR 4（段階 5）: #2305、ブランチ `feat/1893-remember-login-token`（Issue に紐づいたブランチ。`Closes #1893`。base は `feat/1893-remember-login-resume`。前の PR のマージ後に main へ切り替える）
 - 本人の判断: Issue #1893 のコメント（2026-12-17）。この計画の Decision Log の「決まったこと」と同じ内容
 - 関係する Issue: #1892（閉）、#482、#1750（閉）、#2236（閉）
 - 関係する計画: `.agent/plans/2026-12-14-manager-login-history.md`（Decision Log の「#1893 との共通の作り」。この計画の Decision Log で決めた）
