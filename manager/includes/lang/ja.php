@@ -86,7 +86,7 @@ return [
     "captcha_words_title" => 'CAPTCHA用ワード',
     "categories" => 'カテゴリー',
     "category_list" => 'カテゴリー一覧',
-    "category_list_msg" => '<p>カテゴリーの名前の変更と削除ができます。削除されるのはカテゴリー名だけで、エレメントは「カテゴリーなし」に移動します。新しいカテゴリーは、エレメントの編集画面で作れます。</p><p>カテゴリーを名前で指定している設定（TinyMCE 7 の「チャンクのカテゴリ」など）は、名前を変えたら合わせて直してください。</p>',
+    "category_list_msg" => '<p>カテゴリーの名前の変更と削除ができます。削除されるのはカテゴリー名だけで、エレメントは「カテゴリーなし」に移動します。新しいカテゴリーは、エレメントの編集画面で作れます。</p>',
     "category_list_empty" => 'カテゴリーはまだありません。',
     "category_rename" => 'カテゴリー名を変更',
     "category_name_empty" => 'カテゴリー名を入力してください。',
@@ -926,7 +926,6 @@ return [
     "settings_section_login" => 'ログイン',
     "settings_section_mail_sending" => '送信',
     "settings_section_mail_texts" => 'メールの文面',
-    "settings_section_menu" => 'メニュー',
     "settings_section_new_resources" => '新しいリソースの初期値',
     "settings_section_other" => 'その他',
     "settings_section_plugins" => 'プラグイン',
@@ -1351,8 +1350,6 @@ return [
 
 
 
-    "topmenu_items_title" => '管理画面のメニュー構成',
-    "topmenu_items_message" => '管理画面のトップメニューの構成を設定します。権限が割り当てられていない操作はここで指定してもメニュー表示されません。',
 
     "open" => '開く',
 

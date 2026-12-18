@@ -1,0 +1,12 @@
+{
+    "version": 1,
+    "plan_id": "2026-12-17-element-type-screens",
+    "run_id": "2026-12-17-element-type-screens-001",
+    "skill": "exec-plan-runner",
+    "generated_at": "2026-12-18T14:08:24+09:00",
+    "budget": {
+        "skill_md_max_lines": 200,
+        "max_loaded_references": 3
+    },
+    "items": []
+}

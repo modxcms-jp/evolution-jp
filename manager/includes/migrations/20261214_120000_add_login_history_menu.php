@@ -2,7 +2,7 @@
 
 /**
  * 上部メニューの「レポート」に「ログイン履歴」（view_login_history）を加える。
- * topmenu_reports が旧既定値のままのときだけ今の既定値にする（変えた値は残す。グローバル設定の「メニュー」で追加できる）。
+ * topmenu_reports が旧既定値のままのときだけ今の既定値にする（変えた値は残す。設定 topmenu_* は 20261219_100000_retire_topmenu_settings が消す）。
  *
  * このマイグレーションがあることで、既存のサイトがアップデーターへ送られ、
  * install/sql/create_tables.sql が表 manager_login_log を作る（表はここでは作らない）。
