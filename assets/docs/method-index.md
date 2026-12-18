@@ -142,6 +142,7 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | やりたいこと | 使うもの | 違い・注意 |
 | --- | --- | --- |
 | 管理画面へのログインを成立させる（セッションの組み立て・user_attributes の更新） | `EvoManagerLogin::establish($user)` | `$user` は `getUserInfo()`・`getUserFromName()` の行。`remove_locks` の権限があれば、active_users の古いロックも消す。フォームのログインとトークンのログインが共通で使う。ログイン名の cookie は `EvoManagerLogin::rememberUsername($username, $remember)` |
+| ログイン状態の維持のトークンを発行・取り消す・自動でログインする | `EvoRememberLogin::issue($userId)`・`forget()`・`revokeAll($userId)`・`attempt()` | 管理画面のユーザーだけ。https のときだけ働く（`EvoRememberLogin::enabled()`）。パスワードの変更・ブロック・削除では `revokeAll()`、自分のセッションを続けるときは先に `forget()`。`remember-login.md` |
 | 管理画面へのログインの IP・曜日の制限を確かめる | `managerLoginRestriction($allowedIp, $allowedDays, $remoteAddr, $weekday)` | フォームのログインとトークンのログインが共通で使う。ブロックは `isUserBlocked()`。トークン側の入口は `managerLoginDenialReason($userId)` |
 
 ## ログイン履歴を扱う

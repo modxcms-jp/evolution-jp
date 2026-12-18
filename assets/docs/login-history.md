@@ -18,13 +18,13 @@
 | `result` | `success` か `failure` |
 | `reason` | 理由（固定の短い文字列） |
 
-理由の値と、それが成功・失敗のどちらかは `EvoLoginLog::REASONS` を正とする（ここに書き写さない）。表示名は言語キー `login_history_reason_<理由>`。成功は「どう入ったか」（パスワード・プラグインによる認証・パスワード再設定のリンク・URL のトークン）、失敗は「どこで止まったか」（パスワードが違う・存在しないユーザー・ブロック・一時ロック・確認コード・IP アドレスの制限・曜日の制限・無効な再設定のリンク・無効なトークン）を表す。
+理由の値と、それが成功・失敗のどちらかは `EvoLoginLog::REASONS` を正とする（ここに書き写さない）。表示名は言語キー `login_history_reason_<理由>`。成功は「どう入ったか」（パスワード・プラグインによる認証・パスワード再設定のリンク・URL のトークン・ログイン状態の維持のトークン）、失敗は「どこで止まったか」（パスワードが違う・存在しないユーザー・ブロック・一時ロック・確認コード・IP アドレスの制限・曜日の制限・無効な再設定のリンク・無効なトークン・ログイン状態の維持で使用済みの情報が来た）を表す。
 
 `auth_token` の失敗（`invalid_token`）は、公開側のページへの要求からも記録される（`token_auth()` は `getSettings()` の中、サイトのタイムゾーンを設定した直後に、すべての要求で動くため）。
 
 `auth_token` によるログインも、フォームのログインと同じ確かめ（ブロック・IP アドレスの制限・曜日の制限）を通る。通らないときはセッションを作らず、その理由（`blocked`・`locked`・`ip_denied`・`day_denied`）を記録する。確かめは `isUserBlocked()` と `managerLoginRestriction()`（`helpers.php`）で、トークン側の入口は `managerLoginDenialReason()`。
 
-記録の場所は、フォームのログイン（`manager/processors/login.processor.php` と `login.processor.functions.php` の `recordLoginAttempt()`）と、URL の `auth_token` によるログイン（`DocumentParser::token_auth()`）の 2 つ。出口ごとに 1 回だけ書く。
+記録の場所は、フォームのログイン（`manager/processors/login.processor.php` と `login.processor.functions.php` の `recordLoginAttempt()`）と、URL の `auth_token` によるログイン（`DocumentParser::token_auth()`）、ログイン状態の維持のトークンによる自動のログイン（`EvoRememberLogin::attempt()`。`remember-login.md`）の 3 つ。出口ごとに 1 回だけ書く。
 
 記録しないもの: 不正な URI（`checkSafedUri()`）と空の入力（`validateLoginInput()`）。ログインの試みとして形になっていないため。
 
@@ -76,8 +76,8 @@ php evo.php login:places --user=1
 
 ## スナップショット
 
-スナップショットでは、この表を構造だけ書く（`EvoBackupManager::logTables()`。`backup.md`）。画面から表を空にする入口（`EvoDbTables::truncatable()`）には含めない。消すのは保存日数で行う。
+スナップショットでは、この表を構造だけ書く（`EvoBackupManager::structureOnlyTables()`。`backup.md`）。画面から表を空にする入口（`EvoDbTables::truncatable()`）には含めない。消すのは保存日数で行う。
 
 ## 範囲外
 
-新しいブラウザーからのログインの通知、登録済みブラウザー、IP アドレスごとの締め出し、ログインできる場所の制限、信頼する中継（`X-Forwarded-For`）の設定、Web ユーザーのログインの記録、本人への「前回のログイン」の表示。URL のトークンのログインがブロックなどを確かめない点は `core-issues.md` に書いてある。
+新しいブラウザーからのログインの通知、登録済みブラウザー（ログイン状態の維持のトークンの表とは別。`remember-login.md`）、IP アドレスごとの締め出し、ログインできる場所の制限、信頼する中継（`X-Forwarded-For`）の設定、Web ユーザーのログインの記録、本人への「前回のログイン」の表示。URL のトークンのログインがブロックなどを確かめない点は `core-issues.md` に書いてある。

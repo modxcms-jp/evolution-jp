@@ -15,6 +15,10 @@ class EvoManagerLogin
     {
         session_regenerate_id(true);
 
+        // 入り直す前のユーザーのトークンの行・パスワードの指紋を引き継がない
+        sessionv('*mgrPasswordStamp', null);
+        sessionv('*mgrLoginTokenId', null);
+
         sessionv('*usertype', 'manager');
 
         sessionv('*mgrShortname', $user['username']);

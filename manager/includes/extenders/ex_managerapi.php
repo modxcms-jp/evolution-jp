@@ -1454,6 +1454,15 @@ class ManagerAPI
     }
 
     /**
+     * パスワードのハッシュの指紋。セッション（mgrPasswordStamp）に持たせ、パスワードを変えたとき、
+     * ほかの端末のセッションを切るために refreshMgrPermissions() が比べる（自分のパスワードを変えたときは、続けるセッションの指紋を save_password.processor.php が、ログアウトへ進むセッションの指紋を save_user.functions.php の updateUser() が入れ直す）
+     */
+    public static function passwordStamp(string $passwordHash): string
+    {
+        return substr(hash('sha256', $passwordHash), 0, 16);
+    }
+
+    /**
      * ロール設定の変更をログインし直さずに反映するため、管理画面のリクエストごとにロールの権限を読み直す。
      * ユーザーが削除された・管理者がブロックした（期限つきを含む）ときは、管理画面のセッションを破棄して false を返す。
      * 失敗回数による一時ロック（blockeduntil が未来で、failedlogincount が failed_login_attempts 以上。isTemporaryLoginLock()）は、ログインを止めるだけで、開いているセッションは切らない（管理者が自分で解除できるように）
@@ -1467,7 +1476,7 @@ class ManagerAPI
         }
         $row = db()->getRow(
             db()->select(
-                'mu.id, ua.role, ua.blocked, ua.blockeduntil, ua.blockedafter, ua.failedlogincount',
+                'mu.id, mu.password, ua.role, ua.blocked, ua.blockeduntil, ua.blockedafter, ua.failedlogincount',
                 [
                     '[+prefix+]manager_users mu',
                     'LEFT JOIN [+prefix+]user_attributes ua ON ua.internalKey=mu.id'
@@ -1479,6 +1488,23 @@ class ManagerAPI
             session_unset();
             @session_destroy();
             return false;
+        }
+        // ログイン状態を維持するトークンで始まったセッション（行が取り消されたら切る）と、パスワードの変更（ほかの端末のセッションを切る）
+        $stamp = self::passwordStamp((string) $row['password']);
+        $savedStamp = sessionv('mgrPasswordStamp');
+        if (sessionv('mgrLoginTokenId')) {
+            require_once MODX_CORE_PATH . 'remember_login.class.inc.php';
+        }
+        if (
+            (sessionv('mgrLoginTokenId') && !EvoRememberLogin::sessionStillValid())
+            || ($savedStamp && $savedStamp !== $stamp)
+        ) {
+            session_unset();
+            @session_destroy();
+            return false;
+        }
+        if (!$savedStamp) {
+            sessionv('*mgrPasswordStamp', $stamp);
         }
         // 属性の行が無いユーザーはロールが無いので、権限は今のまま
         if ($row['role'] === null) {

@@ -440,19 +440,4 @@ class init
             $_SESSION['modx.session.created.time'] = request_time();
         }
     }
-
-    public static function cookieExpiration()
-    {
-        $lifetime = sessionv(
-            sprintf(
-                'modx.%s.session.cookie.lifetime',
-                sessionv('mgrValidated') ? 'mgr' : 'web'
-            ),
-            0
-        );
-        if (!preg_match('@^[1-9][0-9]+$@', $lifetime)) {
-            return 0;
-        }
-        return serverv('REQUEST_TIME', 0) + $lifetime;
-    }
 }
