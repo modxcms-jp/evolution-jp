@@ -558,72 +558,13 @@ function isSameSiteUri($uri)
 
 function managerLogin()
 {
-    session_regenerate_id(true);
+    require_once MODX_CORE_PATH . 'manager_login.class.inc.php';
 
-    $_SESSION['usertype'] = 'manager'; // user is a backend user
-
-    // get permissions
-    $_SESSION['mgrShortname']    = user('username');
-    $_SESSION['mgrFullname']     = user('fullname');
-    $_SESSION['mgrEmail']        = user('email');
-    $_SESSION['mgrValidated']    = 1;
-    $_SESSION['mgrInternalKey']  = user('internalKey');
-    $_SESSION['mgrFailedlogins'] = user('failedlogincount');
-    $_SESSION['mgrLogincount']   = user('logincount');        // login count
-    $_SESSION['mgrRole']         = user('role');
-
-    $_SESSION['mgrPermissions'] = manager()->getMgrPermissions(user('role'));
-    // successful login so reset fail count and update key values
-    db()->update(
-        [
-            'failedlogincount' => 0,
-            'logincount' => user('logincount') + 1,
-            'lastlogin' => user('thislogin'),
-            'thislogin' => request_time(),
-            'sessionid' => session_id()
-        ],
-        evo()->getFullTableName('user_attributes'),
-        'internalKey=' . user('internalKey')
-    );
-
-    $_SESSION['mgrLastlogin'] = request_time();
-    // 表側のセッションの古い作成時刻を引き継がず、インストール前のセッション判定に切られないようにする
-    $_SESSION['modx.session.created.time'] = request_time();
-    $_SESSION['mgrDocgroups'] = manager()->getMgrDocgroups(user('internalKey'));
-
-    if (input('rememberme')) {
-        $_SESSION['modx.mgr.session.cookie.lifetime'] = (int)evo()->config('session.cookie.lifetime', 0);
-        setcookie(
-            'modx_remember_manager',
-            user('username'),
-            [
-                'expires'  => strtotime('+1 month'),
-                'path'     => MODX_BASE_URL,
-                'domain' => '',
-                'secure'   => init::is_ssl(),
-                'httponly' => true,
-                'samesite' => 'Lax',
-            ]
-        );
-    } else {
-        $_SESSION['modx.mgr.session.cookie.lifetime'] = 0;
-        setcookie(
-            'modx_remember_manager',
-            '',
-            [
-                'expires'  => (request_time() - 3600),
-                'path'     => MODX_BASE_URL,
-                'domain'   => '',
-                'secure'   => init::is_ssl(),
-                'httponly' => true,
-                'samesite' => 'Lax',
-            ]
-        );
-    }
-
-    if (evo()->hasPermission('remove_locks')) {
-        manager()->remove_locks();
-    }
+    EvoManagerLogin::establish(loginUserRow());
+    EvoManagerLogin::rememberUsername(user('username'), (bool) input('rememberme'));
+    $_SESSION['modx.mgr.session.cookie.lifetime'] = input('rememberme')
+        ? (int)evo()->config('session.cookie.lifetime', 0)
+        : 0;
 
     include_once(MODX_CORE_PATH . 'log.class.inc.php');
     $log = new logHandler;

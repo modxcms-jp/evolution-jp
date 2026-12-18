@@ -135,6 +135,15 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | 旧い言語の名前（`japanese-utf8`・`english`）を言語のコードに読み替える | `legacy_language_code($name)` | 旧い名前なら `ja`・`en`、ほかは空文字。実行時の読み替えの表はここだけ（マイグレーションは流れた時点の表を自分で持つ）。使うのはアップデート中の 2 画面と、Ditto・eForm の `&language`（`snippet_language_param()` が警告も残す）だけで、ほかには広げない |
 | 管理画面の言語の一覧（設定の選択肢） | `EvoSettingsForm::languages()` | `[コード => 各ファイルの language_name]` |
 
+## 管理画面へのログインを扱う
+
+入口の正本は `manager/includes/manager_login.class.inc.php` の docblock。IP・曜日の制限は `helpers.php` の `managerLoginRestriction()`・`managerLoginDenialReason()`。
+
+| やりたいこと | 使うもの | 違い・注意 |
+| --- | --- | --- |
+| 管理画面へのログインを成立させる（セッションの組み立て・user_attributes の更新） | `EvoManagerLogin::establish($user)` | `$user` は `getUserInfo()`・`getUserFromName()` の行。`remove_locks` の権限があれば、active_users の古いロックも消す。フォームのログインとトークンのログインが共通で使う。ログイン名の cookie は `EvoManagerLogin::rememberUsername($username, $remember)` |
+| 管理画面へのログインの IP・曜日の制限を確かめる | `managerLoginRestriction($allowedIp, $allowedDays, $remoteAddr, $weekday)` | フォームのログインとトークンのログインが共通で使う。ブロックは `isUserBlocked()`。トークン側の入口は `managerLoginDenialReason($userId)` |
+
 ## ログイン履歴を扱う
 
 使い方の正本は `EvoLoginLog` の docblock と `assets/docs/login-history.md`。
@@ -142,6 +151,5 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | やりたいこと | 使うもの | 違い・注意 |
 | --- | --- | --- |
 | 管理画面へのログインの試みを 1 行記録する | `EvoLoginLog::record($reason, $internalKey, $username)` | 理由は `EvoLoginLog::REASONS` の鍵。表がなくても止まらない。ログインの処理では `recordLoginAttempt()` が記録と古い行の削除をまとめる |
-| 管理画面へのログインの IP・曜日の制限を確かめる | `managerLoginRestriction($allowedIp, $allowedDays, $remoteAddr, $weekday)` | フォームのログインとトークンのログインが共通で使う。ブロックは `isUserBlocked()`。トークン側の入口は `managerLoginDenialReason($userId)` |
 | 画面と CLI の絞り込みの条件を組む | `EvoLoginLog::where($filters)`（`count()`・`rows()` が使う） | 条件を画面と CLI に書き写さない |
 | ユーザーのよく使う場所（IP アドレスごとの初回・最終・回数） | `EvoLoginLog::places($internalKey)` | ログインに成功した行だけから作る |
