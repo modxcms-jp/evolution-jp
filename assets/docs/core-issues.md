@@ -177,7 +177,7 @@
 ## WebLogin の rememberme（ログインの記憶）が働いていない
 
 - **発見日**: 2026-12-17
-- **発見元**: 「ログイン状態を維持」をトークンで行う ExecPlan（`.agent/plans/2026-12-17-remember-login-token.md`、#1893）
+- **発見元**: 「ログイン状態を維持」をトークンで行う ExecPlan（`.agent/plans/archive/2026-12-18-remember-login-token.md`、#1893）
 - **ファイル**: `assets/snippets/weblogin/snippet.weblogin.php`（`$cookieKey`）、`assets/snippets/weblogin/weblogin.inc.php`（`$cookieSet`）、`assets/snippets/weblogin/weblogin.processor.inc.php`（`rememberme`）、`assets/snippets/weblogin/weblogin.js`
 - **課題**: 同梱のログインフォームには、hidden の `rememberme` を切り替えるチェックボックスの仕組み（`[+rememberme+]`・`[+checkbox+]`）がある。受け取った `rememberme` は、`OnBeforeWebLogin`・`OnWebAuthentication`・`OnWebLogin` に渡すだけで、イベントのほかに値を使う処理がない（セッションの値 `modx.web.session.cookie.lifetime` への書き込みは、読む処理がなかったので #1893 で消した）。チェックの状態を決める `$cookieSet` を作る処理も、cookie の名前に使うはずだった `$cookieKey` を使う処理もない。そのため、チェックを付けても付けなくても、ウェブユーザーのログインの長さは変わらない（セッションの寿命で決まる）
 - **改善案**: ウェブユーザーにも「ログイン状態を維持」が必要なら、#1893 で作る `EvoCookieToken`（cookie に識別子、DB にはハッシュだけ）の上に、ウェブユーザー用の表と、公開側での自動のログインを追加する。必要なければ、働いていない `rememberme` の入力と変数を削除する
