@@ -279,7 +279,7 @@ require_once MODX_CORE_PATH . 'element_list.class.inc.php';
 
                     // Resources Menu
                     foreach (EvoElementList::entrances() as $key => $entrance) {
-                        $item["{$key}_list"] = item(hsc($entrance['title']), $entrance['action']);
+                        $item["{$key}_list"] = item(hsc($entrance['label']), $entrance['action']);
                     }
                     $item['manage_files'] = item(lang('manage_files'), 31,
                         evo()->hasPermission('file_manager'));// Manage-Files

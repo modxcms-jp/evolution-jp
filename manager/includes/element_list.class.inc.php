@@ -26,7 +26,8 @@ final class EvoElementList
      * 開けるかは、入口と同じ manager()->canOpenRoute(<画面の番号>) で決める
      *
      * @return array[] キー（template・tmplvar・chunk・snippet・plugin・element）=> [
-     *     'title' => 画面の名前（エスケープ前）, 'action' => 画面の番号, 'url' => URL（エスケープ前）,
+     *     'title' => 画面の名前（エスケープ前）, 'label' => メニューの項目名（「一覧」を付けない短い名前。エスケープ前）,
+     *     'action' => 画面の番号, 'url' => URL（エスケープ前）,
      *     'icon' => ダッシュボードの画像のパス（manager/ からの相対。テーマに画像が無ければ共通の画像。エスケープ前）,
      * ]
      */
@@ -35,9 +36,19 @@ final class EvoElementList
         $screens = [];
         foreach (self::ENTRANCE_TYPES as $type) {
             $list = EvoElementTypes::get($type)['list'];
-            $screens[$type] = ['kind' => $type, 'title' => $list['title'], 'icon' => $list['icon']];
+            $screens[$type] = [
+                'kind' => $type,
+                'title' => $list['title'],
+                'label' => EvoElementTypes::get($type)['title'],
+                'icon' => $list['icon'],
+            ];
         }
-        $screens['element'] = ['kind' => 'category', 'title' => 'element_categories', 'icon' => 'elements'];
+        $screens['element'] = [
+            'kind' => 'category',
+            'title' => 'element_categories',
+            'label' => 'element_categories',
+            'icon' => 'elements',
+        ];
 
         $entrances = [];
         foreach ($screens as $key => $screen) {
@@ -47,6 +58,7 @@ final class EvoElementList
             }
             $entrances[$key] = [
                 'title' => lang($screen['title']),
+                'label' => lang($screen['label']),
                 'action' => $action,
                 'url' => EvoFormFlow::closeUrl($screen['kind']),
                 // テーマが $_style で画像を指定していればそれを、無ければテーマか共通の画像（判定は manager_style_image_file()）
