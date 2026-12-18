@@ -192,7 +192,7 @@ final class SystemSettingsRenderer
             $legacyName = $preferences->detectLegacyTemplateCategoryName();
             if ($legacyName !== '') {
                 $html[] = '      <input type="hidden" name="tinymce7_template_category" value="">';
-                $html[] = '      <div class="tinymce7-settings__template-notice">'
+                $html[] = '      <div class="tinymce7-settings__template-notice warning" role="status">'
                     . hsc(sprintf($this->t('tinymce7_template_category_legacy_notice', 'No category named "%s" was found. Please choose the category again.'), $legacyName)) . '</div>';
             }
             $html[] = '      <div>' . hsc($this->t('tinymce7_template_description', 'Content registered here can be inserted from the "Insert template" button or the Insert menu. Separate multiple IDs or names with commas. When a category is chosen, all chunks in that category are listed.')) . '</div>';
