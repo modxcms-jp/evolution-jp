@@ -84,7 +84,7 @@ return [
     "captcha_words_title" => 'CAPTCHA Words',
     "categories" => 'Categories',
     "category_list" => 'Category List',
-    "category_list_msg" => '<p>Rename or delete categories. Deleting a category removes only its name; its Elements move to "No category". Create a new category in an Element edit screen.</p><p>Settings that specify a category by name (such as the TinyMCE 7 chunk category) must be updated to match when you rename it.</p>',
+    "category_list_msg" => '<p>Rename or delete categories. Deleting a category removes only its name; its Elements move to "No category". Create a new category in an Element edit screen.</p>',
     "category_list_empty" => 'There are no categories yet.',
     "category_rename" => 'Rename category',
     "category_name_empty" => 'Enter a category name.',
