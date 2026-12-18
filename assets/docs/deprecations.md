@@ -26,6 +26,7 @@
 | 言語の名前 `japanese-utf8`・`english`（言語ファイルの名前と、設定 `manager_language` の値） | 設定値の変更には警告なし | 1.4 | 言語のコード `ja`・`en`（下の「1.4 で消した・変えたもの」） |
 | Ditto・eForm の `&language` の旧い言語の名前（`japanese-utf8`・`japanese-euc`・`english`） | 1.4 | 未定 | `ja`・`en` |
 | `config.inc.php` の `$https_port`（`init::is_ssl()` のポートの比較） | なし（警告なしで 1.4 で廃止） | 1.4 | なし（もともと効いていなかった。https を常にしたいときは `fixed_site_url` を `https://` で書く。下の「1.4 で消した・変えたもの」） |
+| グローバル設定 `topmenu_site`・`topmenu_element`・`topmenu_security`・`topmenu_user`・`topmenu_tools`・`topmenu_reports`（画面の「メニュー」。`[(topmenu_site)]`・`config('topmenu_site')` など） | なし（警告なしで 1.4 で廃止） | 1.4 | なし（メニューは本体が決める。項目を隠すのはロールの権限。下の「1.4 で消した・変えたもの」） |
 
 ### Document クラス
 
@@ -516,7 +517,7 @@ PR・Issue: #2130
 
 ### エレメント管理（a=76）
 
-エレメント管理の画面（`index.php?a=76`。種類ごとのタブを 1 画面に並べたもの）を消し、種類ごとの一覧とカテゴリー一覧に分けた。警告: システムログ（メニュー「エレメント」を独自の並びにしていて、その中に `element_management` があるサイトだけ。`php evo.php log:search "element_management"`）。
+エレメント管理の画面（`index.php?a=76`。種類ごとのタブを 1 画面に並べたもの）を消し、種類ごとの一覧とカテゴリー一覧に分けた。警告: なし。
 
 | 前 | 今 | 見分ける属性 |
 | --- | --- | --- |
@@ -531,7 +532,7 @@ PR・Issue: #2130
 - タブの id（`#elementsPane` と、表の 6 つの `#tab…`）と JS の変数 `tpElements` は無くなった。外のテーマの CSS・プラグインの JS は、表の属性（`<div class="sectionBody" data-element-list="template">` など）で選ぶ
 - 保存して閉じる・削除・キャンセルのあとは、その種類の一覧へ戻る（前は a=76）。カテゴリーの名前の変更（`index.php?a=502`。POST と CSRF トークンが要る）と削除のあとはカテゴリー一覧（a=143）へ戻る。名前の変更は、空・45 文字を超える・ほかのカテゴリーと同じ名前のとき保存せず、ダイアログで知らせる。キャッシュは消さない（カテゴリー名はキャッシュに入らない）。カテゴリーを名前で指定している設定（TinyMCE 7 の「チャンクのカテゴリ」など）は、名前を変えると黙って外れるので、合わせて直す（id で持つ形への変更は #2294）。同梱のエレメントのアップデートで、変えたカテゴリー名が元に戻ることがある（#2295）
 - 一覧の「〜を作成」ボタンは、新規作成の権限（`new_template` など）がある人にだけ出る。前は、編集の権限だけの人にも出て、押すと権限のエラーになった
-- メニューの項目 `element_management` は無くなり、`template_list`・`tmplvar_list`・`chunk_list`・`snippet_list`・`plugin_list`・`category_list`（カテゴリー一覧。メニューの表示名は「カテゴリー」）の 6 つになった。設定 `topmenu_element`（グローバル設定の「メニュー」の「エレメント」）が既定のままのサイトは、アップデートのマイグレーション（`20261218_100000_split_element_menu`）が新しい既定値（6 つと `manage_files`）に替える。独自の値にしていたサイトは書き換えない。値に残った `element_management` は項目が無いので表示されず、メニュー「エレメント」に一覧が出なくなる。6 つの名前を設定に足すと出る（足さなくても、ダッシュボードのアイコンからは開ける。設定 `topmenu_*` そのものは #2287 で廃止の予定）
+- メニューの項目 `element_management` は無くなり、`template_list`・`tmplvar_list`・`chunk_list`・`snippet_list`・`plugin_list`・`category_list`（カテゴリー一覧。メニューの表示名は「カテゴリー」）の 6 つになった。メニューの項目と並びは本体が決める（設定 `topmenu_element` は廃止した。下の「管理画面のメニューの設定（topmenu_*）」）。独自の並びにしていたサイトも、アップデートのあとは本体の並びで、メニュー「エレメント」に 5 つの一覧とカテゴリー一覧が出る
 - ダッシュボードの「エレメント管理」のアイコンは無くなり、`[+iconElements+]` と旧式の `[+ResourcesIcon+]` は、開ける一覧のアイコン（種類ごとの 5 つ。権限で出し分ける。カテゴリー一覧はメニューだけで、アイコンは無い）を並べて出す。プレースホルダの名前とテーマの設定 `iconElements` は変えていないので、`manager_welcome_tpl` で差し替えたテンプレートは書き換えなくてよい（アイコンが 1 つから最大 5 つに増える）。同梱の `welcome.tpl` は、`[+iconElements+]` を独立した行にした
 - ダッシュボードの種類ごとのアイコンは、32×32 の画像 `template.png`・`tmplvar.png`・`chunk.png`・`snippet.png`・`plugin.png`（`elements.png` はダッシュボードで使わなくなった）。自前の `images/` を持つテーマは、`images/icons/32x/` にその名前の画像を置くとテーマの画像が使われ、置かなければ共通の画像（`media/style/common/images/icons/32x/`）が使われる（判定は `manager_style_image_file()`。`[+iconElements+]` と `[+ResourcesIcon+]` のどちらも同じ）。`$_style` には、同じ判定で決めたパスが `icons_template_large`・`icons_tmplvar_large`・`icons_chunk_large`・`icons_snippet_large`・`icons_plugin_large` として入る
 - 自前の `welcome.php` を持つ外のテーマは、`iconElements()` が `index.php?a=76` を直書きしていると、アイコンの行き先が「まだ実装されていない機能」の画面になる。共通の `welcome.php`（`manager/media/style/common/welcome.php`）と同じく、`EvoElementList::entrances()` を回してアイコンを並べる形に直す（返すのは種類ごとの 5 つ）
@@ -540,6 +541,20 @@ PR・Issue: #2130
 - 言語キー `element_management`（「エレメント管理」）・`element_categories`（「エレメント一覧」）・`category_msg` は消した。カテゴリー一覧の言語キーは `category_list`（見出し）・`categories`（メニューの表示名）
 
 PR・Issue: #2089
+
+### 管理画面のメニューの設定（topmenu_*）
+
+グローバル設定 `topmenu_site`・`topmenu_element`・`topmenu_security`・`topmenu_user`・`topmenu_tools`・`topmenu_reports`（画面の「管理画面」タブの小見出し「メニュー」）を消した。警告: システムログ（独自の値にしていたサイトだけ。`php evo.php log:search "topmenu" --level=warning`）。メニューのタブと項目の並びは、`manager/frames/menu.php` の `$tabs` の 1 か所で決める。項目は今までどおり、権限で出し分ける。
+
+消したもの: 設定 6 つ（`default.config.php` の既定値・グローバル設定の小見出し「メニュー」・保存の処理）、言語キー `settings_section_menu`・`topmenu_items_title`・`topmenu_items_message`、`menu.php` の関数 `buildMenu()`。アップデートのマイグレーション（`20261218_310000_retire_topmenu_settings`）が 6 つの行を値を問わず消し、システムログに `Removing retired setting topmenu_…` と元の値（`value`）を残す。これまでの既定値（過去の既定値を含む）のままだったサイトは情報、利用者が変えていた値（空を含む）は警告。行が無くなるので、`config('topmenu_site')` などは null、`[(topmenu_site)]` は空になる。
+
+- 既定の設定のサイト: メニューは変わらない
+- 独自の値にしていたサイト: アップデートのあとは本体の並びになる。たとえば「ツール」を「グローバル設定 → バックアップ」の順にしていたサイトは、本体の並びに戻る。値から外して隠していた項目（「エクスポート」「ウェブユーザー管理」など）は、その権限があれば出る（「ダッシュボード」「サイトを表示」は権限を見ないので、必ず出る）。値を空にして隠していたタブ（「レポート」など）も出る。隠したい項目は、ロールの権限で外す
+- モジュールの名前を「ツール」などのタブの値に書いていたサイト: そのモジュールは「モジュール」のタブにだけ出る
+- メニューに項目を足す入口（イベント）は無い。独自の画面は、モジュールにすると「モジュール」のタブに出る
+- アップデートの前に開いていたグローバル設定の画面から保存すると、`topmenu_*` の行が戻ることがある。どのコードも読まないので、メニューには効かない（`core-issues.md` の「グローバル設定の保存が、送られたキーをすべて保存する」）
+
+PR・Issue: #2287
 
 ## 1.3 で消した・変えたもの
 
