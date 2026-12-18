@@ -25,7 +25,7 @@ if (!sessionv('mgrValidated')) {
 $currentTok = md5(session_id());
 if (get_strvar('tok') !== $currentTok) {
     // 開いている画面のセッションは無くなったが、同じユーザーでログインが戻った。
-    // 別のユーザーのログインなら、今までどおり画面を開き直させる
+    // 別のユーザーのログインなら null を返す（画面側が、入力中の作業がなければ開き直す）
     if (
         get_intvar('uid') === (int)sessionv('mgrInternalKey')
         && serverv('HTTP_X_REQUESTED_WITH') === 'XMLHttpRequest'

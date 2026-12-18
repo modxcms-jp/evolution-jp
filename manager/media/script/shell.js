@@ -974,6 +974,16 @@
             return confirmIfDirty();
         },
 
+        // 入力中の作業があるか。フォーカス中の欄の入力を確定（blur）させてから、未保存の印・モーダル・ダイアログを見る。
+        // フォーカスを動かすので、通常の定期の確かめではなく、開き直すかどうかを決めるときだけ呼ぶ
+        hasUnsavedWork: function () {
+            commitFocusedField(document.body);
+            const overlay = document.getElementById('evoShellModalOverlay');
+            return !!window.documentDirty
+                || !!(overlay && !overlay.classList.contains('hidden'))
+                || !!document.querySelector('dialog[open]');
+        },
+
         navigate: function (url, opts) {
             const push = !opts || opts.push !== false;
             if (!confirmIfDirty()) {

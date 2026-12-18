@@ -108,10 +108,13 @@ require_once MODX_CORE_PATH . 'element_list.class.inc.php';
                 // 失敗時（HTTP エラー・JSON でない応答）は何もしない
                 return Evo.fetch('session_keepalive.php?' + params.toString())
                     .then(function (response) {
-                        return response.ok ? response.json() : null;
+                        if (!response.ok) throw new Error('keepalive ' + response.status);
+                        return response.json();
                     })
                     .then(function (resp) {
-                        var status = resp ? resp.status : null;
+                        // 空の応答・JSON でない応答は通信の失敗として扱う（status が null のときだけ、セッションが無い）
+                        if (!resp || typeof resp !== 'object') throw new Error('keepalive empty');
+                        var status = resp.status;
                         if (status === 'ok') {
                             window.__keepAliveLostNoticed = false;
                             return 'ok';
@@ -124,10 +127,14 @@ require_once MODX_CORE_PATH . 'element_list.class.inc.php';
                             return 'renewed';
                         }
                         // 保存が断られた直後の呼び出し（quiet）は、呼んだ側が知らせるので、ここでは知らせず開き直しもしない
-                        if (options && options.quiet) return null;
-                        var overlay = document.getElementById('evoShellModalOverlay');
-                        var hasModal = (overlay && !overlay.classList.contains('hidden')) || !!document.querySelector('dialog[open]');
-                        if (window.documentDirty || hasModal) {
+                        if (options && options.quiet) {
+                            window.__keepAliveLostNoticed = true;
+                            return null;
+                        }
+                        var hasWork = window.EvoShell && typeof EvoShell.hasUnsavedWork === 'function'
+                            ? EvoShell.hasUnsavedWork()
+                            : !!window.documentDirty;
+                        if (hasWork) {
                             if (!window.__keepAliveLostNoticed) {
                                 window.__keepAliveLostNoticed = true;
                                 EvoDialog.alert(EvoShell.sessionLostMessage, '', null, { icon: 'warning' });
@@ -138,10 +145,13 @@ require_once MODX_CORE_PATH . 'element_list.class.inc.php';
                         EvoShell.refresh('page');
                         return null;
                     })
-                    .catch(function () { return 'error'; });
+                    .catch(function () {
+                        window.__keepAliveLastAt = 0;
+                        return 'error';
+                    });
             }
 
-            // 登録は 1 回だけ（メニューの再読込でこのスクリプトが読み直されても、最新の keepMeAlive を呼ぶ）
+            // 登録は 1 回だけ（メニューの再読込は #topMenu の中の script だけを実行するので、このスクリプトは全体の読み込みで 1 回読まれる。window.mainMenu 経由で今の keepMeAlive を呼ぶ）
             if (!window.__keepAliveEventsBound) {
                 window.__keepAliveEventsBound = true;
                 var keepAliveOnReturn = function () {
