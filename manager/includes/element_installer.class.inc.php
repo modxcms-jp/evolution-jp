@@ -194,7 +194,7 @@ final class EvoElementInstaller
      *   （設定値・カテゴリー・イベントの実行順は前の行から引き継ぐ）
      * - テンプレート: 同名の行があれば本体・説明を書き換える（カテゴリーは新規のときだけ書く）
      * - TV: 同名の行があれば書き換え（カテゴリーは新規のときだけ書く）、テンプレートの紐付けを templateAssignments で作り直す
-     * - チャンク: 同名の行があれば、upgrade が真なら書き換え（カテゴリーは新規のときだけ書く）、偽なら元の行に触れずに「名前-版」の名前で別の行を入れる
+     * - チャンク: 同名の行があれば、upgrade が真なら書き換え（カテゴリーは新規のときだけ書く）、偽なら元の行に触れずに「名前-版」の名前で別の行を元の行と同じカテゴリーで入れる
      *
      * $options（旧い雛形だけが使う。catalog() が作る）:
      * - body_file: 雛形のファイルの絶対パス
@@ -492,7 +492,7 @@ final class EvoElementInstaller
                 break;
             }
         }
-        return self::result('upgraded', $this->insert($fields + $this->newRowCategory($manifest), 'site_htmlsnippets'));
+        return self::result('upgraded', $this->insert($fields + ['category' => (int) $row['category']], 'site_htmlsnippets'));
     }
 
     private function installModule(EvoElementManifest $manifest, array $options): array
@@ -663,13 +663,13 @@ final class EvoElementInstaller
         return EvoElementProperties::encode($values, $manifest->relativePath() !== '' ? null : ($definitions ?: null));
     }
 
-    /** カテゴリーの ID（無ければ作る）。名前が空なら 0 */
     /** 新しい行に書くカテゴリー。既存の行を上書きするときは書かない（利用者が変えた名前や移した先を戻さない） */
     private function newRowCategory(EvoElementManifest $manifest): array
     {
         return ['category' => $this->categoryId($manifest->category())];
     }
 
+    /** カテゴリーの ID（無ければ作る）。名前が空なら 0 */
     private function categoryId(string $category): int
     {
         if ($category === '') {

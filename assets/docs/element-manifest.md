@@ -366,7 +366,7 @@ manifest.json を読めない（`manifest_error`）ことの知らせは、タ�
 - プラグインは、`legacyNames` の名前のプラグインを無効にし、同名の有効な行をすべて無効にして控えとして残してから、新しい行を入れる。新しい行に設定値・カテゴリー・イベントの実行順（`site_plugin_events.priority`）を引き継ぐ
 - テンプレートは同名の行の本体・説明を書き換える。TV は同名の行を書き換え、テンプレートの紐付けを `templateAssignments` で作り直す
 - チャンクは、同名の行があるとき、`upgrade` が真なら書き換え、偽なら元の行に触れずに「名前-本体の版」の名前の別の行を入れる（アップデーターは `upgrade` が偽の要素を `plan()` で外すので、ここには来ない）
-- カテゴリーは、全種類とも新しい行を入れるときだけ manifest.json の名前で決める（`newRowCategory()`。名前の行が無ければ作る）。既存の行を上書きするときは触れない。カテゴリーの名前を変えた・要素を別のカテゴリーへ移したサイトでも、アップデートで戻らず、古い名前のカテゴリーが作り直されない
+- カテゴリーは、同名の行が無いときだけ manifest.json の名前で決める（`newRowCategory()`。名前の行が無ければ作る）。同名の行を上書きするときは触れず、カテゴリーの名前を変えた・要素を別のカテゴリーへ移したサイトでも、アップデートで戻らず、古い名前のカテゴリーが作り直されない。プラグインの入れ直しは前の行から引き継ぐ。`upgrade` が偽のチャンクの別の行は、元の行と同じカテゴリーに置く
 
 Web のインストーラー（`install/`）は、`install/setup.info.php` で `EvoSetup::elementPlan()`（`catalog()` と `plan()` を呼び、`same` を除く）の見立てを作り、オプション画面（`install/actions/options.php`）に並べる。オプション画面には、名前・版・説明を出す。チェックボックスの値は要素の名前で、種類ごとの欄（`template[]`・`tmplvar[]`・`chunk[]`・`module[]`・`plugin[]`・`snippet[]`）で送る。`user_disabled` のプラグインは、チェックを外した状態で「このサイトでは無効にしてあります」を添えて出す。実行の段は、`EvoElementInstaller::isSelected()` で選ばれた要素（名前で選んだもの、サンプルを入れるときの `sample` の要素、新規インストールの `base` の要素。アップデートでは選んだものだけ）を、`EvoSetup::installElements()` が種類の順に `install()` へ渡す（新規インストールは `install/instprocessor.php` から、アップデートは `EvoSetup::upgrade()` の中で）。CLI の `php evo.php migrate` も同じ `upgrade()` を呼び、オプション画面の初めのチェックと同じ要素（`EvoSetup::selectedByDefault()`。`user_disabled` のプラグインは入れない）を入れ直す。本体のファイルが無い要素はその要素だけ飛ばして結果に理由を出し（エラーの数には入れない）、DB の書き込みに失敗したらエラーとして数えて、その種類の残りを入れない。
 

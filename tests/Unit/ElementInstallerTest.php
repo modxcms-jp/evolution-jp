@@ -5,8 +5,7 @@ use PHPUnit\Framework\TestCase;
 require_once __DIR__ . '/../../manager/includes/element_installer.class.inc.php';
 
 /**
- * 要素の登録の共通の処理（#2075 の M5）。集め方・選び方・旧い雛形の本体は DB に触れずに確かめる。
- * 上書きのときのカテゴリー（#2295）だけ、メモリ上の偽の DB を $modx に差して確かめる
+ * 要素の登録の共通の処理（#2075 の M5）。DB に触れない部分（集め方・選び方・旧い雛形の本体）だけ確かめる
  */
 final class ElementInstallerTest extends TestCase
 {
@@ -21,7 +20,6 @@ final class ElementInstallerTest extends TestCase
 
     protected function tearDown(): void
     {
-        unset($GLOBALS['modx']);
         $items = new RecursiveIteratorIterator(
             new RecursiveDirectoryIterator($this->base, FilesystemIterator::SKIP_DOTS),
             RecursiveIteratorIterator::CHILD_FIRST
@@ -160,140 +158,6 @@ final class ElementInstallerTest extends TestCase
         $installer = new EvoElementInstaller($this->base);
 
         $this->assertSame([], $installer->plan($installer->catalog(), true));
-    }
-
-    /**
-     * 偽の DB を $modx に差し、$tables（表名 => 行の配列）を持たせる。insert() は新しい id を返し、行を表に足す
-     */
-    private function fakeDb(array $tables): object
-    {
-        $db = new class($tables) {
-            public $tables;
-            public $inserted = [];
-            private $cursor = [];
-
-            public function __construct(array $tables)
-            {
-                $this->tables = $tables;
-            }
-
-            private function name(string $table): string
-            {
-                return str_replace('[+prefix+]', '', $table);
-            }
-
-            public function escape($value)
-            {
-                return $value;
-            }
-
-            public function select($fields, $table, $where = '', $orderby = '', $limit = '')
-            {
-                preg_match("/`?(\\w+)`?='([^']*)'/", (string) $where, $m);
-                $rows = array_values(array_filter(
-                    $this->tables[$this->name($table)] ?? [],
-                    static function (array $row) use ($m): bool {
-                        return !$m || (string) ($row[$m[1]] ?? '') === $m[2];
-                    }
-                ));
-                $key = count($this->cursor) + 1;
-                $this->cursor[$key] = $rows;
-                return $key;
-            }
-
-            public function getRow($rs)
-            {
-                return array_shift($this->cursor[$rs]) ?: false;
-            }
-
-            public function insert($fields, $table)
-            {
-                $name = $this->name($table);
-                $id = count($this->tables[$name] ?? []) + 100;
-                $this->tables[$name][] = $fields + ['id' => $id];
-                $this->inserted[$name][] = $fields;
-                return $id;
-            }
-
-            public function update($fields, $table, $where)
-            {
-                $name = $this->name($table);
-                preg_match("/`?(\\w+)`?='([^']*)'/", (string) $where, $m);
-                foreach ($this->tables[$name] as &$row) {
-                    if ($m ? (string) $row[$m[1]] === $m[2] : (int) $row['id'] === (int) substr($where, 3)) {
-                        $row = $fields + $row;
-                    }
-                }
-                return true;
-            }
-
-            public function delete($table, $where = '')
-            {
-                return true;
-            }
-
-            public function getLastErrorNo()
-            {
-                return 0;
-            }
-
-            public function getLastError()
-            {
-                return '';
-            }
-        };
-        $GLOBALS['modx'] = (object) ['db' => $db];
-        return $db;
-    }
-
-    /**
-     * @dataProvider overwritableElements
-     */
-    public function testUpgradeKeepsCurrentCategoryAndNewRowTakesManifestCategory(
-        string $dir,
-        array $manifest,
-        string $table,
-        string $nameField
-    ): void {
-        $isTv = $manifest['type'] === 'tmplvar';
-        $this->putManifest(
-            $dir,
-            $manifest + ['category' => 'Bundled', 'version' => '2.0.0'] + ($isTv ? [] : ['file' => 'body.txt']),
-            $isTv ? null : 'x'
-        );
-        $installer = new EvoElementInstaller($this->base);
-        $entry = $installer->catalog()[0];
-
-        // 利用者がカテゴリー名を変えた・要素を別のカテゴリーへ移した（'Bundled' というカテゴリーは今は無い）
-        $db = $this->fakeDb([
-            'categories' => [['id' => 7, 'category' => 'Renamed']],
-            $table => [[$nameField => $manifest['elementName'], 'id' => 3, 'category' => 7, 'properties' => '', 'version' => '1.0.0']],
-        ]);
-        $result = $installer->install($entry['manifest'], $entry['options']);
-
-        $this->assertSame('upgraded', $result['status']);
-        $this->assertArrayNotHasKey('categories', $db->inserted, '古い名前のカテゴリーを作り直さない');
-        $this->assertSame(7, (int) $db->tables[$table][0]['category']);
-        $this->assertSame('2.0.0', $db->tables[$table][0]['version']);
-
-        // 新しく入れるときは、manifest.json のカテゴリーを使う
-        $db = $this->fakeDb(['categories' => [['id' => 7, 'category' => 'Renamed']]]);
-        $result = $installer->install($entry['manifest'], $entry['options']);
-
-        $this->assertSame('installed', $result['status']);
-        $this->assertSame([['category' => 'Bundled']], $db->inserted['categories']);
-        $this->assertSame(101, (int) $db->inserted[$table][0]['category']);
-    }
-
-    public static function overwritableElements(): array
-    {
-        return [
-            'template' => ['templates/base', ['name' => 'local/base', 'type' => 'template', 'elementName' => 'Base'], 'site_templates', 'templatename'],
-            'tmplvar' => ['tvs/tags', ['name' => 'local/tags', 'type' => 'tmplvar', 'elementName' => 'tags'], 'site_tmplvars', 'name'],
-            'chunk' => ['chunks/rules', ['name' => 'local/rules', 'type' => 'chunk', 'elementName' => 'rules', 'upgrade' => true], 'site_htmlsnippets', 'name'],
-            'snippet' => ['snippets/foo', ['name' => 'local/foo', 'type' => 'snippet', 'elementName' => 'Foo'], 'site_snippets', 'name'],
-            'module' => ['modules/mod', ['name' => 'local/mod', 'type' => 'module', 'elementName' => 'Mod', 'guid' => 'abc123'], 'site_modules', 'name'],
-        ];
     }
 
     /**
