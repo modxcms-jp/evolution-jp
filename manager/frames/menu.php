@@ -3,6 +3,7 @@ if (!isset($modx) || !evo()->isLoggedin()) {
     exit;
 }
 // シェルの部品（header.inc.php が描く。再読み込みは shell.js の reloadPartial）。単独のページとしては出さない
+require_once MODX_CORE_PATH . 'element_list.class.inc.php';
 ?>
         <script type="text/javascript">
             function initMenuState() {
@@ -277,10 +278,10 @@ if (!isset($modx) || !evo()->isLoggedin()) {
                         manager()->canCreateDocumentUnder(0)); // new-weblink
 
                     // Resources Menu
-                    $perm_element_management = manager()->canOpenElementManager() ? 1 : 0;
-
-                    $item['element_management'] = item(lang('element_management'), 76,
-                        $perm_element_management);// Elements
+                    foreach (EvoElementList::entrances() as $key => $entrance) {
+                        $item["{$key}_list"] = item(hsc($entrance['label']), $entrance['action']);
+                    }
+                    $item['category_list'] = item(lang('categories'), 143, manager()->canOpenRoute(143));
                     $item['manage_files'] = item(lang('manage_files'), 31,
                         evo()->hasPermission('file_manager'));// Manage-Files
 

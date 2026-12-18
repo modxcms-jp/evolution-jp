@@ -49,4 +49,40 @@ final class ElementTypesTest extends TestCase
         }
         $this->assertSame(['tmplvar' => 'rank'], $ordered);
     }
+
+    public function testListScreensAreDistinct(): void
+    {
+        $actions = [];
+        foreach (EvoElementTypes::listTypes() as $type) {
+            $action = EvoFormFlow::screen($type, 'close');
+            $this->assertNotContains($action, [76, 106], $type);
+            $this->assertSame($type, EvoElementTypes::typeByListAction($action));
+            $actions[] = $action;
+        }
+        $this->assertCount(5, array_unique($actions));
+    }
+
+    public function testTypeByListActionIsNullForOtherScreens(): void
+    {
+        foreach ([76, 106, 143, 0] as $action) {
+            $this->assertNull(EvoElementTypes::typeByListAction($action), (string) $action);
+        }
+    }
+
+    public function testCloseScreens(): void
+    {
+        $this->assertSame(143, EvoFormFlow::screen('category', 'close'));
+        $this->assertSame('index.php?a=138', EvoFormFlow::closeUrl('template'));
+        $this->assertSame('index.php?a=142&refresh=reload', EvoFormFlow::closeUrl('plugin', ['refresh' => 'reload']));
+    }
+
+    public function testListScreenDefinitions(): void
+    {
+        foreach (EvoElementTypes::listTypes() as $type) {
+            $list = EvoElementTypes::get($type)['list'];
+            foreach (['title', 'intro', 'new_label', 'icon'] as $key) {
+                $this->assertNotEmpty($list[$key] ?? '', "{$type}/{$key}");
+            }
+        }
+    }
 }

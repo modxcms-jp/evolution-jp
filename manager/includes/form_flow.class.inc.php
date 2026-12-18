@@ -23,12 +23,14 @@ final class EvoFormFlow
      * 編集画面の種類ごとの画面の番号。new: 新規、edit: 更新、profile: プロフィール、close: 閉じたあとの一覧
      */
     private const SCREENS = [
-        'chunk' => ['new' => 77, 'edit' => 78, 'close' => 76],
-        'snippet' => ['new' => 23, 'edit' => 22, 'close' => 76],
-        'template' => ['new' => 19, 'edit' => 16, 'close' => 76],
-        'tmplvar' => ['new' => 300, 'edit' => 301, 'close' => 76],
-        'plugin' => ['new' => 101, 'edit' => 102, 'close' => 76],
+        'chunk' => ['new' => 77, 'edit' => 78, 'close' => 140],
+        'snippet' => ['new' => 23, 'edit' => 22, 'close' => 141],
+        'template' => ['new' => 19, 'edit' => 16, 'close' => 138],
+        'tmplvar' => ['new' => 300, 'edit' => 301, 'close' => 139],
+        'plugin' => ['new' => 101, 'edit' => 102, 'close' => 142],
         'module' => ['new' => 107, 'edit' => 108, 'close' => 106],
+        // カテゴリー一覧。カテゴリーの名前の変更・削除のあとの戻り先
+        'category' => ['close' => 143],
         'role' => ['new' => 38, 'edit' => 35, 'close' => 86],
         'user' => ['new' => 11, 'edit' => 12, 'profile' => 74, 'close' => 75],
         'web_user' => ['new' => 87, 'edit' => 88, 'close' => 99],
@@ -72,6 +74,17 @@ final class EvoFormFlow
     public static function url(array $query): string
     {
         return 'index.php?' . http_build_query($query, '', '&');
+    }
+
+    /**
+     * 閉じたあとの画面（SCREENS の close。エレメントは種類ごとの一覧）の URL。エスケープ前の文字列。
+     * 保存して閉じる・削除・キャンセルの戻り先は、画面の番号を書かずにこれで作る
+     *
+     * @param array $extra 足す引数（キー => 値）
+     */
+    public static function closeUrl(string $kind, array $extra = []): string
+    {
+        return self::url(['a' => self::screen($kind, 'close')] + $extra);
     }
 
     /**
@@ -209,7 +222,7 @@ final class EvoFormFlow
         } elseif ($afterSave === 'new') {
             $query = ['a' => self::screen($kind, 'new')];
         } else {
-            return self::url(['a' => self::screen($kind, 'close')] + $extra);
+            return self::closeUrl($kind, $extra);
         }
         return self::url($query + $extra + ['after_save' => $afterSave]);
     }

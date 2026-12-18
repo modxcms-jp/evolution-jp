@@ -9,11 +9,19 @@ function iconElements()
     global $modx;
 
     if (!manager_is_dashboard_action()) return;
-    if (manager()->canOpenElementManager()) {
-        $ph['imgsrc'] = 'icons/32x/elements.png';
-        $ph['action'] = 'index.php?a=76';
-        $ph['title'] = lang('element_management');
-        $modx->setPlaceholder('iconElements', $modx->parseText(icontpl(), $ph));
+    // 開ける一覧の画面（種類ごとの一覧とエレメント一覧）のアイコンを並べる
+    require_once MODX_CORE_PATH . 'element_list.class.inc.php';
+    $icons = '';
+    foreach (EvoElementList::entrances() as $entrance) {
+        $icons .= sprintf(
+            '<span class="dashboard-button"><a class="dashboard-link" href="%s"><img src="%s" />%s</a></span>' . "\n",
+            hsc($entrance['url']),
+            hsc($entrance['icon']),
+            hsc($entrance['title'])
+        );
+    }
+    if ($icons !== '') {
+        $modx->setPlaceholder('iconElements', $icons);
     }
 }
 

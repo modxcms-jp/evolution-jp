@@ -73,14 +73,14 @@ class ManagerAPI
         // テンプレート・TV の複製（処理 a=96 は new_template、a=304 は edit_template を求める）
         'template.duplicate' => ['all' => ['new_template']],
         'tmplvar.duplicate' => ['all' => ['edit_template']],
-        // エレメントの管理を開く（新規作成か編集のどちらか）
+        // 種類ごとの一覧（a=138〜142）とモジュール管理（a=106）を開く（新規作成か編集のどちらか）
         'element.template.manage' => ['any' => ['new_template', 'edit_template']],
         'element.tmplvar.manage' => ['any' => ['new_template', 'edit_template']],
         'element.snippet.manage' => ['any' => ['new_snippet', 'edit_snippet']],
         'element.chunk.manage' => ['any' => ['new_chunk', 'edit_chunk']],
         'element.plugin.manage' => ['any' => ['new_plugin', 'edit_plugin']],
         'element.module.manage' => ['any' => ['new_module', 'edit_module']],
-        // エレメントの管理（a=76）を開く。テンプレート・スニペット・チャンク・プラグインのどれかを管理できる（モジュールは a=106）
+        // カテゴリー一覧（a=143）を開く。テンプレート・スニペット・チャンク・プラグインのどれかを管理できる（モジュールは a=106）
         'element.manager.open' => ['any_operation' => [
             'element.template.manage', 'element.snippet.manage', 'element.chunk.manage', 'element.plugin.manage',
         ]],
@@ -153,8 +153,13 @@ class ManagerAPI
     private const ROUTE_OPERATIONS = [
         '1/nodes' => 'document.view', // ツリーの断片
         '71' => 'document.view', // 検索
-        '76' => 'element.manager.open', // エレメントの管理
         '127' => 'document.view', // 下書きの削除・採用の結果
+        '138' => 'element.template.manage', // テンプレート一覧
+        '139' => 'element.tmplvar.manage', // テンプレート変数一覧
+        '140' => 'element.chunk.manage', // チャンク一覧
+        '141' => 'element.snippet.manage', // スニペット一覧
+        '142' => 'element.plugin.manage', // プラグイン一覧
+        '143' => 'element.manager.open', // カテゴリー一覧
     ];
 
     /** @var array|null モジュールの ID → その利用者がグループ経由で実行できるか（グループの指定があるモジュールだけ） */
@@ -616,7 +621,7 @@ class ManagerAPI
     {
         $actions = explode(
             ',',
-            '10,100,101,102,106,107,108,11,112,113,114,115,117,74,12,120,13,136,131,16,17,18,19,2,200,22,23,26,27,28,29,3,300,301,31,35,38,4,40,51,53,59,70,71,72,75,76,77,78,81,83,84,86,87,88,9,91,93,95,99,998,999'
+            '10,100,101,102,106,107,108,11,112,113,114,115,117,74,12,120,13,136,131,138,139,140,141,142,143,16,17,18,19,2,200,22,23,26,27,28,29,3,300,301,31,35,38,4,40,51,53,59,70,71,72,75,77,78,81,83,84,86,87,88,9,91,93,95,99,998,999'
         );
         if (in_array($action, $actions)) {
             if (sessionv('current_request_uri')) {
@@ -751,11 +756,15 @@ class ManagerAPI
         return $html;
     }
 
-    //Delete category & associations
-    public function deleteCategory($catId = 0)
+    /**
+     * カテゴリーを削除し、中のエレメントはカテゴリーなし（0）にする
+     *
+     * @return bool カテゴリーを実際に消したか（id が無い・すでに無いときは false）
+     */
+    public function deleteCategory($catId = 0): bool
     {
         if (!$catId) {
-            return;
+            return false;
         }
 
         $resetTables = [
@@ -779,6 +788,7 @@ class ManagerAPI
             '[+prefix+]categories',
             sprintf("id='%d'", $catId)
         );
+        return db()->getAffectedRows() > 0;
     }
 
     /**
@@ -1263,8 +1273,8 @@ class ManagerAPI
 
     /**
      * その種類のエレメントの管理を開けるか（新規作成か編集のどちらかの権限がある）。
-     * 使う場所: エレメントの管理（a=76。element/resources.static.php）のタブと一覧、
-     * メニューのモジュールの管理（frames/menu.php）、ダッシュボードのモジュールのアイコン
+     * 使う場所: 種類ごとの一覧の入口（a=138〜142。ROUTE_OPERATIONS）、カテゴリー一覧（a=143）に数を出す種類
+     * （category_list.static.php）、メニューのモジュールの管理（frames/menu.php）、ダッシュボードのモジュールのアイコン
      * （main/welcome.static.php）、モジュール管理（a=106。element/modules.static.php）の画面。
      * exec_module だけのロールは a=106 を開けず、メニューのモジュールの一覧から実行する
      *
@@ -1281,9 +1291,9 @@ class ManagerAPI
     }
 
     /**
-     * エレメントの管理（a=76）を開けるか（メニューの項目の出し分け）。
+     * カテゴリー一覧（a=143）を開けるか。
      * テンプレート・スニペット・チャンク・プラグインのどれかを管理できる（モジュールは別の入口 a=106）。
-     * 使う場所: manager/frames/menu.php と、a=76 の入口（ROUTE_OPERATIONS）
+     * a=143 の入口（ROUTE_OPERATIONS）と同じ操作を見る。メニューの項目も canOpenRoute() で出し分ける
      *
      * @return bool
      */
@@ -1294,7 +1304,7 @@ class ManagerAPI
 
     /**
      * テンプレート・スニペット・チャンク・プラグイン・モジュールのどれかを保存できるか。
-     * 使う場所: カテゴリの削除（delete_category.processor.php）と、エレメントの管理の削除リンク
+     * 使う場所: カテゴリーの削除（delete_category.processor.php）・名前の変更（rename_category.processor.php）と、カテゴリー一覧（a=143）の変更・削除の欄
      *
      * @return bool
      */

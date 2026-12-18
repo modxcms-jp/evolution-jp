@@ -10,10 +10,10 @@
 
 - [x] (2026-12-17) 計画の作成（今の作りの調査・設計）
 - [x] (2026-12-17) 本人の判断 7 つを計画に反映（a=76 の廃止・画面の名前・メニューの並び・独自の並びのサイトの扱い・ダッシュボードのアイコン・タブの id）
-- [ ] M0: main の a=76 の出力の記録
+- [x] (2026-12-17) M0: main の a=76 の出力の記録（`main-76.json`。M1・M2 の比べる基準に使った）
 - [x] (2026-12-18) M1: 一覧の取得・描画の共通化（a=76 の見た目と動きは変えない）→ PR 1。7 人とも `main-76.json` と `m1-76.json` が一致（`cmp`）。PHPUnit は 7.4・8.5 とも 267 件 OK
-- [ ] M2: 種類ごとの画面・エレメント一覧（a=143）・a=76 の廃止・メニュー・ダッシュボード・戻り先・マイグレーション → PR 2 の前半
-- [ ] M3: 文言の見直し・docs・smoke.js・通しの検証・お試し環境 → PR 2 の後半
+- [x] (2026-12-18) M2: 種類ごとの画面・エレメント一覧（a=143）・a=76 の廃止・メニュー・ダッシュボード・戻り先・マイグレーション → PR 2 の前半。7 人とも a=138〜143 の一覧が `main-76.json` のタブの中身と同じ（a=143 は削除のリンクの属性と字下げの空白だけ違う）、a=76 は 7 人とも「まだ実装されていない機能」。マイグレーションは `20261218_100000_split_element_menu.php`（#1893 と並走するので 20261218_1xxxxx を使う取り決め）。確かめていないもの: mysql:5.7・PHP 7.4 の環境・新規インストール・使用中のテンプレートと値のある TV の削除（M3 の通しの検証で行う）
+- [x] (2026-12-18) M3: 文言の見直し・docs・smoke.js・通しの検証・お試し環境 → PR 2 の後半。origin/main（#2290 のマージ後）を取り込み済み。文言は直す文が無かった（5 つの説明と `category_msg` に、タブを前提にした文は無い）。smoke.js は 18 項目 PASS（足した 12 項目は、main の振り分けに戻すと 12 件とも FAIL）。下限の構成（PHP 7.4.33・MySQL 5.7.44）で、新規インストール（`topmenu_element` は新しい既定値の行・メニュー 7 項目）・smoke 18 項目・マイグレーション（旧既定値・独自の値・2 回目）・7 人分の画面（標準の構成の記録と一致）・戻り先（標準の構成と一致）を確かめた。使用中のテンプレートの削除・値のある TV の削除は、使用中の一覧・確認の画面のまま。配布 zip は 1,790,770 → 1,797,447 バイト（+6,677）。お試し環境は `evo-try-2089`（`http://localhost:8089/manager/`）。本人の確認待ち
 
 ## Surprises & Discoveries
 
@@ -29,6 +29,13 @@
 - ダッシュボードの大きいアイコン（32×32）は `manager/media/style/common/images/icons/32x/` の 12 個だけで、エレメントの種類ごとの絵は無い。使い回せるのは `elements.png`（3 つのブロックの絵）だけ。同梱の 7 テーマは自前の `images/`・`welcome.php`・`welcome.tpl` を持たず、どれも `common/` のものを使うので、画像とテンプレートは 1 組で足りる。
 - M1 の実装で、`renderType()`・`renderCategories()` の `<span>` の class の出し方は main と同じ空白にそろえた（種類ごとの一覧は `<span class="…">`、カテゴリー別の一覧は `<span  class="…">` と空白が 2 つ。どちらも class が無ければ `<span >`）。M2 で DOM を整理するなら、`diff` の基準（`main-76.json`）ごと見直す。
 - `.github/scripts/element-version-lint.php` は `php:8.3-cli` のイメージに git が無く動かない（`git を実行できません`）。M1 は `assets/` を変えないので対象外。M2 の `mm.inc.php` の変更のときは、git のあるイメージか、ホスト側で確かめる。
+- M2 で確かめた要確認の 2 つ: (1) `data-evo-post`・`data-evo-confirm`・`data-evo-confirm-title` を付けた `#mainPane` の中の普通の `<a>` は、シェルの移動でも全体の読み込みでも動く（確認は `EvoDialog`、OK で POST して a=143 に戻る）。(2) `style()` は `$_style` に無いキーで空を返し、`entrances()` の画像は共通の URL に落ちる。
+- 共通の `welcome.php` の `iconElements()` などは、`apply_manager_style_defaults()` が `$_style` を組む前に呼ばれる（`style.defaults.php` の 46〜59 行が先、`$_style` の代入が後）。このため `[+iconElements+]` の画像は、いつも共通の URL（`MODX_MANAGER_URL . 'media/style/common/images/icons/32x/<名前>.png'`。絶対 URL）になり、`$_style['icons_<名前>_large']` が効くのは旧式の `[+ResourcesIcon+]`（`welcome.static.php`）だけ。→ M3 の直しで、画像は `manager_style_image_file()` が決める相対パス（テーマにあればテーマ、無ければ共通）になった。`$_style` の指定が効くのが `[+ResourcesIcon+]` だけなのは同じ。
+- 自前の `images/` を持ち、`apply_manager_style_defaults()` を使う外部のテーマでは、`$_style['icons_template_large']` などがテーマの `images/icons/32x/template.png` を指す（`manager_style_image_path()` がテーマの側を返すため）。テーマに新しい 5 つの画像が無いと、`[+ResourcesIcon+]` を使うテンプレートで画像が欠ける（`[+iconElements+]` は上の理由で共通の画像が出る）。「`$_style` に無いキーは共通へ落とす」だけでは防げない。同梱の 7 テーマは `images/` を持たないので起きない。→ M3 で直した: 「テーマにあればテーマ、無ければ共通」の判定を `manager_style_image_file()`（`manager/includes/helpers.php`）の 1 か所に置き、`EvoElementList::entrances()` と `style.defaults.php` の両方が使う。`[+iconElements+]`（`$_style` を組む前に呼ばれる）も、テーマの画像があればそれを出す（main が `elements.png` をテーマの側から出していた動きを保つ）。テーマが `$_style['icons_<名前>_large']` を自分で指定していれば、`[+ResourcesIcon+]` ではそれが優先（main と同じ）。
+- 「取得の範囲」の確かめで、a=138〜142 のどれを開いても `SELECT * FROM modx_site_snippets` が 1 回出る。一覧の SELECT ではなく、管理画面のどの要求でも本体（`document.parser.class.inc.php` の 4126 行）が出すもの（ログイン画面でも出る）。一覧が読むのは、その種類の表と `categories` だけ。
+- 編集画面の削除・複製・変更ありのキャンセル・名前が空の保存は、ブラウザの `confirm()`・`alert()` で確かめる（`EvoDialog` ではない）。Playwright は `page.on('dialog')` で受けないと自動で断るので、戻り先の確かめでは受ける。名前が空の保存は画面の JS が止めるので、サーバーの差し戻し（`formUrl()`）までは届かない。
+- `.github/scripts/tests/lint-selftest.php` は、`php:8.3-cli` のままだと git と zip が無く 12 件落ちる。リポジトリの根を同じパスで読み取り専用にマウントし（作業ツリーの `.git` が根の `.git/worktrees/` を指すため）、コンテナの中で `apt-get install git zip` してから流すと、`element-version-lint.php`（0 violations。`mm.inc.php` はプラグインの本体のファイルではないので、版を上げなくてよい）も selftest（43 件）も通る。
+- ダッシュボードのエレメントのアイコンは 6 つで、幅 1024px（ツリーを開いた状態）では 2 行に折り返す（6 つ目のエレメント一覧が次の行）。1280px では 1 行。
 
 ## Decision Log
 

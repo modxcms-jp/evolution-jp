@@ -14,7 +14,12 @@ final class EvoElementTypes
      * - title: 種類の名前の言語キー（一覧の見出し・カテゴリー別の一覧の「(種類)」）
      * - dim: 一覧で行を薄く出す条件（プラグインとチャンクだけ）。field の値が value（文字列で比べる）のとき、行に class を付ける
      * - list: 種類ごとの一覧（EvoElementList）の違い（モジュールには無い。listTypes() が返す種類）。
-     *   show_id は名前の前に [ID] を出すか、order は並びの名前の前に足す列（無ければ null）
+     *   show_id は名前の前に [ID] を出すか、order は並びの名前の前に足す列（無ければ null）、
+     *   title は一覧の画面の名前（見出し・メニュー・ダッシュボード）の言語キー、intro は画面の説明の言語キー、
+     *   new_label は新規作成のボタンの言語キー、icon はダッシュボードの画像の名前
+     *   （$_style のキー icons_<名前>_large と、共通の画像 32x/<名前>.png）、
+     *   extra_actions はその種類だけのボタン（label は言語キー、action は画面の番号、permission は要る権限、
+     *   modal はモーダルで開くか）。一覧の画面の番号は EvoFormFlow の close
      * - permissions: new（新規の画面）・edit（編集の画面）・delete（削除）・duplicate（複製）に要る権限
      * - events: before_delete・after_delete のイベント名
      * - actions: delete・duplicate のアクション番号
@@ -37,7 +42,11 @@ final class EvoElementTypes
                 'name_field' => 'name',
                 'label' => 'snippet',
                 'title' => 'manage_snippets',
-                'list' => ['show_id' => false, 'order' => null],
+                'list' => [
+                    'show_id' => false, 'order' => null,
+                    'title' => 'snippet_list', 'intro' => 'snippet_management_msg',
+                    'new_label' => 'new_snippet', 'icon' => 'snippet',
+                ],
                 'permissions' => [
                     'new' => 'new_snippet', 'edit' => 'edit_snippet',
                     'delete' => 'delete_snippet', 'duplicate' => 'new_snippet',
@@ -61,7 +70,11 @@ final class EvoElementTypes
                 'label' => 'chunk',
                 'title' => 'manage_htmlsnippets',
                 'dim' => ['field' => 'published', 'value' => '0', 'class' => 'unpublished'],
-                'list' => ['show_id' => false, 'order' => null],
+                'list' => [
+                    'show_id' => false, 'order' => null,
+                    'title' => 'chunk_list', 'intro' => 'htmlsnippet_management_msg',
+                    'new_label' => 'new_htmlsnippet', 'icon' => 'chunk',
+                ],
                 'permissions' => [
                     'new' => 'new_chunk', 'edit' => 'edit_chunk',
                     'delete' => 'delete_chunk', 'duplicate' => 'new_chunk',
@@ -85,7 +98,14 @@ final class EvoElementTypes
                 'label' => 'plugin',
                 'title' => 'manage_plugins',
                 'dim' => ['field' => 'disabled', 'value' => '1', 'class' => 'disabledPlugin'],
-                'list' => ['show_id' => false, 'order' => null],
+                'list' => [
+                    'show_id' => false, 'order' => null,
+                    'title' => 'plugin_list', 'intro' => 'plugin_management_msg',
+                    'new_label' => 'new_plugin', 'icon' => 'plugin',
+                    'extra_actions' => [
+                        ['label' => 'plugin_priority', 'action' => 100, 'permission' => 'save_plugin', 'modal' => true],
+                    ],
+                ],
                 'permissions' => [
                     'new' => 'new_plugin', 'edit' => 'edit_plugin',
                     'delete' => 'delete_plugin', 'duplicate' => 'new_plugin',
@@ -146,7 +166,11 @@ final class EvoElementTypes
                 'name_field' => 'templatename',
                 'label' => 'template',
                 'title' => 'manage_templates',
-                'list' => ['show_id' => true, 'order' => null],
+                'list' => [
+                    'show_id' => true, 'order' => null,
+                    'title' => 'template_list', 'intro' => 'template_management_msg',
+                    'new_label' => 'new_template', 'icon' => 'template',
+                ],
                 'permissions' => [
                     'new' => 'new_template', 'edit' => 'edit_template',
                     'delete' => 'delete_template', 'duplicate' => 'new_template',
@@ -171,7 +195,11 @@ final class EvoElementTypes
                 'name_field' => 'name',
                 'label' => 'template variable',
                 'title' => 'tmplvars',
-                'list' => ['show_id' => true, 'order' => 'rank'],
+                'list' => [
+                    'show_id' => true, 'order' => 'rank',
+                    'title' => 'tmplvar_list', 'intro' => 'tmplvars_management_msg',
+                    'new_label' => 'new_tmplvars', 'icon' => 'tmplvar',
+                ],
                 'permissions' => [
                     'new' => 'new_template', 'edit' => 'edit_template',
                     'delete' => 'delete_template', 'duplicate' => 'edit_template',
@@ -216,6 +244,19 @@ final class EvoElementTypes
     }
 
     /**
+     * 一覧の画面の番号（EvoFormFlow の close）から種類を引く。一覧を持つ種類の番号でなければ null
+     */
+    public static function typeByListAction(int $action): ?string
+    {
+        foreach (self::listTypes() as $type) {
+            if (EvoFormFlow::screen($type, 'close') === $action) {
+                return $type;
+            }
+        }
+        return null;
+    }
+
+    /**
      * 種類の定義。無い種類は null
      */
     public static function get($type)
@@ -236,7 +277,7 @@ final class EvoElementTypes
      */
     public static function deletedUrl($type)
     {
-        return EvoFormFlow::url(['a' => EvoFormFlow::screen($type, 'close')] + self::refreshQuery($type));
+        return EvoFormFlow::closeUrl($type, self::refreshQuery($type));
     }
 
     /**

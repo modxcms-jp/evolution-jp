@@ -240,13 +240,13 @@
 | `manifest_error` | `manifest_path` があるが、ファイルが無い・読めない・空・JSON として壊れている・スキーマに合わない | 警告（場所と理由、設定値は保存しても消えないこと）。設定値を名前と値で出す | 変えない |
 | `definitions` | `manifest_path` が空で、DB の `definitions`（または旧形式）がある | `definitions` からの表（各行に「削除」）と追加のパラメーター。「設定」タブの生成ボタンの近くに、定義が今は DB にあり、作成すると manifest.json に移ることを書く（下の「管理画面からの生成」） | 設定値と `definitions` を書く（旧形式は JSON になる。「削除」の行は定義ごと除く） |
 
-`requires` を満たさないとき（`inspect()` の `unmet` が空でない）は、「設定」タブの識別子・バージョンの下に「動作の要件」の行（`data-field` は `manifest-requires`）を、「プロパティ」タブの先頭に同じ文の知らせを出す（どちらも `.warning`）。要素の一覧（要素の管理のスニペット・プラグイン、モジュールの管理）は、説明のあとに「このバージョンでは動きません」を出す（`EvoElementPropertiesForm::unsupportedBadge()`。文字を指すと要るバージョンと今のバージョンが出る）。プロパティの表の編集と保存は、満たしていても満たさなくても変わらない。
+`requires` を満たさないとき（`inspect()` の `unmet` が空でない）は、「設定」タブの識別子・バージョンの下に「動作の要件」の行（`data-field` は `manifest-requires`）を、「プロパティ」タブの先頭に同じ文の知らせを出す（どちらも `.warning`）。要素の一覧（スニペット一覧 a=141・プラグイン一覧 a=142、モジュールの管理）は、説明のあとに「このバージョンでは動きません」を出す（`EvoElementPropertiesForm::unsupportedBadge()`。文字を指すと要るバージョンと今のバージョンが出る）。プロパティの表の編集と保存は、満たしていても満たさなくても変わらない。
 
 manifest.json を読めない（`manifest_error`）ことの知らせは、タブの先頭に `role="status"` の段落で出す（画面の中の知らせの共通の部品は無いので、`.warning` の段落）。
 
 チャンク・テンプレート・TV の編集画面も、`manifest_path` か `version` があるとき、同じ行を今の場所に出す（`EvoElementPropertiesForm::render()`）。
 
-一覧（要素の管理 a=76・モジュールの管理 a=106）は、`version` の列を、説明の前に `<strong>` で出す（`element_version_html()`）。
+一覧（種類ごとの一覧 a=138〜142・モジュールの管理 a=106）は、`version` の列を、説明の前に `<strong>` で出す（`element_version_html()`）。
 
 ## 管理画面からの生成
 
