@@ -738,6 +738,21 @@
         EvoDialog.alert(message, '', null, { icon: 'warning' });
     }
 
+    // 保存がログイン切れ・CSRF トークンの不一致で断られたとき。メニューの keepMeAlive() でログインが戻せたら、
+    // 画面のトークンは差し替わっているので、もう一度保存するよう知らせる（保存は自動でやり直さない）。戻せなければ message で知らせる
+    function reportRejectedPost(message, keepDirty) {
+        const menu = window.mainMenu;
+        if (!menu || typeof menu.keepMeAlive !== 'function') {
+            reportFailedPost(message, keepDirty);
+            return Promise.resolve();
+        }
+        return menu.keepMeAlive({ quiet: true }).then(function (result) {
+            reportFailedPost(result === 'renewed' ? EvoShell.sessionRenewedMessage : message, keepDirty);
+        }, function () {
+            reportFailedPost(message, keepDirty);
+        });
+    }
+
     // targetが'modal'の場合、断片はEvoShellモーダルへ差し込む(#mainPaneやhistoryは触らない)。
     // 画面を差し替えるのは、最後に始めた要求の応答だけ。POSTは中断しないが、その後に別の画面を始めていれば、
     // 結果の画面では上書きしない（サーバーの処理は終わっている。結果の画面と、その中の知らせは出ない）
@@ -782,9 +797,11 @@
                 const isReloadResponse = response.headers.get('X-Evo-Pane') === '1' && refreshTargetOf(response.url) === 'reload';
                 if (response.headers.get('X-Evo-Login') === 'required') {
                     if (isPost) {
-                        // セッション切れ。画面を変えずに入力を残し、コピーしてログインし直し、画面を開き直すよう知らせる
-                        reportFailedPost(EvoShell.sessionExpiredMessage, !isModalTarget && isLatest());
-                        return null;
+                        // セッション切れ。画面を変えずに入力を残す。ログイン状態の維持で戻れたら、もう一度保存するよう知らせる
+                        const keepDirty = !isModalTarget && isLatest();
+                        return reportRejectedPost(EvoShell.sessionExpiredMessage, keepDirty).then(function () {
+                            return null;
+                        });
                     }
                     stopWork();
                     if (!isLatest()) {
@@ -855,7 +872,7 @@
                         } else if (isPost && response.status === 403 && /^text\/plain/i.test(response.headers.get('Content-Type') || '')) {
                             // CSRFトークンの不一致（ログインし直したあとの保存など）の、文字だけの 403。
                             // 画面と入力は残して知らせる
-                            reportFailedPost(EvoShell.saveRejectedMessage, !isModalTarget);
+                            reportRejectedPost(EvoShell.saveRejectedMessage, !isModalTarget);
                         } else if (isPost || isFullDocumentHtml(text)) {
                             // 断片で返せない応答(モジュール実行等)はドキュメントごと差し替える。
                             // document.writeはアドレスバーを更新しないため、応答先のURLで補正する
@@ -937,8 +954,10 @@
         // header.inc.phpが言語別メッセージで上書きする
         unsavedMessage: 'Your changes are not saved. Continue?',
         networkErrorMessage: 'The request failed, so it is not known whether your changes were saved. What you entered is still on this screen. Check your connection and save again.',
-        sessionExpiredMessage: 'Your session has expired, so your changes were not saved. This screen can no longer save. What you entered is still on this screen, so copy it, log in again, reload the screen and paste it back.',
-        saveRejectedMessage: 'This screen can no longer save. Its permission to save is no longer valid, for example because you logged in again. What you entered is still on this screen: copy it, reload the screen and paste it back.',
+        sessionExpiredMessage: 'Your session has expired, so your changes were not saved. What you entered is still on this screen. Log in to the manager in another tab, come back to this screen and save again.',
+        saveRejectedMessage: 'This screen could not save. Its permission to save is no longer valid, for example because you logged in again. What you entered is still on this screen. Log in to the manager in another tab, come back to this screen and save again.',
+        sessionLostMessage: 'Your session has expired. What you entered is still on this screen. Log in to the manager in another tab, then come back to this screen and you will be able to save.',
+        sessionRenewedMessage: 'You are logged in again. Please save once more.',
 
         // ツリーの上のピン（manager/frames/tree.php の #treePin）。押すと自動の拡縮を止め、もう一度押すと戻す
         toggleTreePin: function () {

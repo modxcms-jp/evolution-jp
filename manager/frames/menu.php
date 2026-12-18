@@ -90,22 +90,67 @@ require_once MODX_CORE_PATH . 'element_list.class.inc.php';
                 });
             }
 
-            function keepMeAlive() {
+            // 60 秒ごと・タブが見える状態に戻ったとき・回線が戻ったときに、セッションの状態を確かめる。
+            // options.quiet が true なら、null のときに知らせも開き直しもしない。
+            // 結果（'ok'・'renewed'・null・通信の失敗は 'error'）で解決する Promise を返す。
+            // renewed: 同じユーザーでログインが戻った（ログイン状態の維持）。画面のトークンを差し替える。保存の知らせは shell.js が出す。
+            // null: セッションが無い。未保存の変更かモーダルがあれば、入力を失わないよう開き直さずに 1 回だけ知らせる
+            function keepMeAlive(options) {
                 var tokInput = document.getElementById('sessTokenInput');
+                var uidInput = document.getElementById('sessUidInput');
                 var tok = tokInput ? tokInput.value : '';
-                var o = Math.random();
-                var params = new URLSearchParams({"tok": tok, "o": o});
-                // 失敗時（HTTP エラー・JSON でない応答）は何もしない。
-                // ok でないときは、この画面を開いたときのセッションが無く、ログアウトを送っても CSRF トークンが古くて断られる。管理画面を開き直す
-                // （期限切れならログイン画面、別のタブでログインし直していれば新しいセッションの管理画面になる）
-                Evo.fetch('session_keepalive.php?' + params.toString())
+                var params = new URLSearchParams({
+                    "tok": tok,
+                    "uid": uidInput ? uidInput.value : '',
+                    "o": Math.random()
+                });
+                window.__keepAliveLastAt = Date.now();
+                // 失敗時（HTTP エラー・JSON でない応答）は何もしない
+                return Evo.fetch('session_keepalive.php?' + params.toString())
                     .then(function (response) {
                         return response.ok ? response.json() : null;
                     })
                     .then(function (resp) {
-                        if (resp && resp.status != 'ok') EvoShell.refresh('page');
+                        var status = resp ? resp.status : null;
+                        if (status === 'ok') {
+                            window.__keepAliveLostNoticed = false;
+                            return 'ok';
+                        }
+                        if (status === 'renewed') {
+                            window.__keepAliveLostNoticed = false;
+                            var current = document.getElementById('sessTokenInput');
+                            if (current && resp.tok) current.value = resp.tok;
+                            if (window.EvoCsrf) EvoCsrf.replaceToken(resp.csrf);
+                            return 'renewed';
+                        }
+                        // 保存が断られた直後の呼び出し（quiet）は、呼んだ側が知らせるので、ここでは知らせず開き直しもしない
+                        if (options && options.quiet) return null;
+                        var overlay = document.getElementById('evoShellModalOverlay');
+                        var hasModal = (overlay && !overlay.classList.contains('hidden')) || !!document.querySelector('dialog[open]');
+                        if (window.documentDirty || hasModal) {
+                            if (!window.__keepAliveLostNoticed) {
+                                window.__keepAliveLostNoticed = true;
+                                EvoDialog.alert(EvoShell.sessionLostMessage, '', null, { icon: 'warning' });
+                            }
+                            return null;
+                        }
+                        // ログイン画面（期限切れ）か、別のユーザーでログインし直した管理画面になる
+                        EvoShell.refresh('page');
+                        return null;
                     })
-                    .catch(function () {});
+                    .catch(function () { return 'error'; });
+            }
+
+            // 登録は 1 回だけ（メニューの再読込でこのスクリプトが読み直されても、最新の keepMeAlive を呼ぶ）
+            if (!window.__keepAliveEventsBound) {
+                window.__keepAliveEventsBound = true;
+                var keepAliveOnReturn = function () {
+                    if (document.visibilityState === 'hidden') return;
+                    if (Date.now() - (window.__keepAliveLastAt || 0) < 5000) return;
+                    if (window.mainMenu) window.mainMenu.keepMeAlive();
+                };
+                document.addEventListener('visibilitychange', keepAliveOnReturn);
+                window.addEventListener('online', keepAliveOnReturn);
             }
 
             // ツリーを隠す・表示するときの短い動き。利用者の操作のとき（animate が true）だけ付け、ページを開いたときには付けない
@@ -259,6 +304,7 @@ require_once MODX_CORE_PATH . 'element_list.class.inc.php';
 
     <form name="menuForm" action="l4mnu.php" class="clear">
         <input name="sessToken" type="hidden" id="sessTokenInput" value="<?= md5(session_id()) ?>"/>
+        <input name="sessUid" type="hidden" id="sessUidInput" value="<?= (int) evo()->getLoginUserID() ?>"/>
         <nav id="Navcontainer" class="top-nav">
             <ul id="nav">
                 <?php
