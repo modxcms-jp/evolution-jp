@@ -36,7 +36,7 @@ if ($passwordError !== '') {
         require_once MODX_CORE_PATH . 'remember_login.class.inc.php';
         EvoRememberLogin::forget();
         EvoRememberLogin::revokeAll($uid);
-        sessionv('*mgrPasswordStamp', EvoRememberLogin::passwordStamp($hash));
+        sessionv('*mgrPasswordStamp', ManagerAPI::passwordStamp($hash));
         // userpassword は平文ではなく保存したハッシュ（ユーザーの編集画面の同じイベントとは違う。assets/docs/password-policy.md）
         $tmp = [
             'userid' => $uid,

@@ -1454,6 +1454,15 @@ class ManagerAPI
     }
 
     /**
+     * パスワードのハッシュの指紋。セッション（mgrPasswordStamp）に持たせ、パスワードを変えたとき、
+     * ほかの端末のセッションを切るために refreshMgrPermissions() が比べる（save_password.processor.php が自分の分を入れ直す）
+     */
+    public static function passwordStamp(string $passwordHash): string
+    {
+        return substr(hash('sha256', $passwordHash), 0, 16);
+    }
+
+    /**
      * ロール設定の変更をログインし直さずに反映するため、管理画面のリクエストごとにロールの権限を読み直す。
      * ユーザーが削除された・管理者がブロックした（期限つきを含む）ときは、管理画面のセッションを破棄して false を返す。
      * 失敗回数による一時ロック（blockeduntil が未来で、failedlogincount が failed_login_attempts 以上。isTemporaryLoginLock()）は、ログインを止めるだけで、開いているセッションは切らない（管理者が自分で解除できるように）
@@ -1481,9 +1490,11 @@ class ManagerAPI
             return false;
         }
         // ログイン状態を維持するトークンで始まったセッション（行が取り消されたら切る）と、パスワードの変更（ほかの端末のセッションを切る）
-        require_once MODX_CORE_PATH . 'remember_login.class.inc.php';
-        $stamp = EvoRememberLogin::passwordStamp((string) $row['password']);
+        $stamp = self::passwordStamp((string) $row['password']);
         $savedStamp = sessionv('mgrPasswordStamp');
+        if (sessionv('mgrLoginTokenId')) {
+            require_once MODX_CORE_PATH . 'remember_login.class.inc.php';
+        }
         if (
             (sessionv('mgrLoginTokenId') && !EvoRememberLogin::sessionStillValid())
             || ($savedStamp && $savedStamp !== $stamp)

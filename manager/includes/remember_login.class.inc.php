@@ -16,7 +16,6 @@ require_once __DIR__ . '/login_log.class.inc.php';
  * - forget(): ログアウトなどで、このブラウザーのトークンを取り消す
  * - revokeAll(): パスワードの変更・ブロック・削除で、そのユーザーの全ブラウザーを取り消す
  * - sessionStillValid(): トークンで始まったセッションの行が残っているか
- * - passwordStamp(): パスワードを変えたとき、ほかの端末のセッションを切るための指紋
  *
  * 表がないとき（アップデーターを通す前）は、発行も自動のログインもせず、ログインは続ける。
  */
@@ -188,15 +187,6 @@ class EvoRememberLogin
         }
         $tokens = self::tokens();
         return $tokens->tableReady() && $tokens->exists($id, (int) sessionv('mgrInternalKey', 0));
-    }
-
-    /**
-     * パスワードのハッシュの指紋。セッションに持たせ、パスワードを変えたときに、ほかの端末のセッションを切るために比べる
-     * （refreshMgrPermissions()。save_password.processor.php が自分のセッションに入れ直す）
-     */
-    public static function passwordStamp(string $passwordHash): string
-    {
-        return substr(hash('sha256', $passwordHash), 0, 16);
     }
 
     private static function tokens(): EvoCookieToken
