@@ -371,6 +371,7 @@ DB の一般ログを表に取り（`docker exec evo-validate-2090-db mariadb -u
 ## Artifacts and Notes
 
 - Issue: #2090
+- ブランチ: `feat/2090-element-list-table`（`gh issue develop` で Issue に紐づけ済み。計画の記録と最後の PR に使う。PR 1 は紐づけないブランチ `feat/2090-element-table-search` から出す）
 - 先行: #2089（閉じている。計画は `.agent/plans/archive/2026-12-18-element-type-screens.md`）。後続: #2091（最終更新日時。この計画の `EvoElementList` の列と並べ替えのキーに足す）。
 - 関連: #1513（エレメントの本文の検索。`EvoElementTypes` の定義と `inactive` を使う。本文の列はそちらで 1 か所にする）、#1911（使われていないエレメント）、#1622・#1624（削除・保存の共通化。閉じている）、#1743（ロックの廃止。閉じている）。
 - マイルストーン: 未決（1.4 を推奨。Decision Log）。
