@@ -11,9 +11,9 @@
 - [x] (2026-12-18) 計画の作成（今の作りの調査・設計）
 - [x] (2026-12-18) 本人の判断 3 つを Decision Log に反映（独自の値は本体の並びにして警告のログ・項目を足す入口は作らない・項目名と並びもこの Issue で見直す）。見直しの案を「本人の判断が要ること」に追加。のち案 B に決定
 - [x] (2026-12-18) 本人が見直しの案を選ぶ（案 B。名前の細部も決定）
-- [ ] M0: main のメニューの出力を 7 人分記録する（`main-menu.json`）・main の DB を控える
-- [ ] M1: メニューの定義を `menu.php` の 1 か所にし、設定の画面・保存・既定値・言語キーを消し、マイグレーションを足す（メニューの HTML は main と同じ）
-- [ ] M2: 設定の廃止の docs・検証のスクリプト・通しの検証 → PR 1
+- [x] (2026-12-18) M0: main のメニューの出力を 7 人分記録する（`main-menu.json`）・main の DB を控える
+- [x] (2026-12-18) M1: メニューの定義を `menu.php` の 1 か所にし、設定の画面・保存・既定値・言語キーを消し、マイグレーションを足す（メニューの HTML は main と同じ）
+- [x] (2026-12-18) M2（PR 1 のブランチ `feat/2287-retire-topmenu-core` は作成済み、push と PR は未）: 設定の廃止の docs・検証のスクリプト・通しの検証 → PR 1
 - [ ] M3: メニューのタブの名前・項目名・並びの見直し（案 B）・お試し環境 → PR 2
 
 ## Surprises & Discoveries
@@ -39,6 +39,7 @@
 - メニューの表示名の言語キーには、画面の見出しやダッシュボードと共用のものがある（`grep` で数えた。`/lang/` を除く）: `user_management_title`（a=75 の見出し・ダッシュボード）・`web_user_management_title`（a=99・ダッシュボード）・`role_management_title`（a=86）・`module_management`（a=106）・`site_schedule`（a=70）・`bk_manager`（a=93・ダッシュボード）・`profile`（a=74）・`change_password`（a=28）・`login_history`（a=136）・`view_sysinfo`（a=53・ダッシュボード）・`edit_settings`（ダッシュボード）・`site`（ダッシュボードの `[+site+]`）・`add_resource`（ツリー・ダッシュボード）。メニューだけが使うのは `users`・`user`・`tools`・`reports`（設定の画面の `topmenu` の行は M1 で消える）・`resources_list`・`manager_permissions`・`web_permissions`・`refresh_site`・`view_logging`・`eventlog_viewer`・`remove_locks`。
 - 右上のユーザー名は、`change_password` の権限があればプロフィール（a=74）へのリンク（`menu.php` の 225〜229 行）で、メニューの「ユーザー」タブの「プロフィール」と同じ行き先。プロフィールの画面からパスワード変更（a=28）へのリンクは無い。
 - 項目の名前は、メニューの読み方（`buildMenu()`）では前後の空白と `*` を除いて比べる。保存の処理の `setModifiedConfig()`（`save_settings.processor.php` の 83 行。使うのは `topmenu_*` だけ）も、既定値と違う値の先頭の `* ` を除く。古い画面の印の名残で、今の画面は `*` を付けない。
+- 検証で分かったこと（M1 の 5）: 作業ブランチのコードには未適用のマイグレーションがあるので、`migrate` を流す前は管理画面がアップデーターへ送られ、メニューを取れない。メニューの比べは `migrate` のあとに行い、そのうえで設定の行（独自の値）を入れ直しても読まれないことを確かめた。`db:export` は `--driver=php` が要る（mysqldump が無い）。`db:import` も mysqldump を使うため、DB の復元は SQL を `mariadb` に流した。検証で `20261218_100000` のログを見るには、`modx_migrations` の `20261218_%` の記録も消してから流す。
 
 ## Decision Log
 
