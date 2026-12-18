@@ -246,7 +246,7 @@ manifest.json を読めない（`manifest_error`）ことの知らせは、タ�
 
 チャンク・テンプレート・TV の編集画面も、`manifest_path` か `version` があるとき、同じ行を今の場所に出す（`EvoElementPropertiesForm::render()`）。
 
-一覧（種類ごとの一覧 a=138〜142・エレメント一覧 a=143・モジュールの管理 a=106）は、`version` の列を、説明の前に `<strong>` で出す（`element_version_html()`）。
+一覧（種類ごとの一覧 a=138〜142・モジュールの管理 a=106）は、`version` の列を、説明の前に `<strong>` で出す（`element_version_html()`）。
 
 ## 管理画面からの生成
 
