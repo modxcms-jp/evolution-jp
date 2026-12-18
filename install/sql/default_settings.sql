@@ -21,7 +21,6 @@ INSERT IGNORE INTO `{PREFIX}system_settings`
 ('emailsender','{ADMINEMAIL}'),
 ('use_editor','1'),
 ('use_browser','1'),
-('session.cookie.lifetime','604800'),
 ('manager_theme','RevoClassic'),
 ('theme_refresher','');
 

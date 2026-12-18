@@ -562,9 +562,6 @@ function managerLogin()
 
     EvoManagerLogin::establish(loginUserRow());
     EvoManagerLogin::rememberUsername(user('username'), (bool) input('rememberme'));
-    $_SESSION['modx.mgr.session.cookie.lifetime'] = input('rememberme')
-        ? (int)evo()->config('session.cookie.lifetime', 0)
-        : 0;
 
     include_once(MODX_CORE_PATH . 'log.class.inc.php');
     $log = new logHandler;

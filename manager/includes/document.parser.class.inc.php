@@ -1345,10 +1345,6 @@ class DocumentParser
         require_once MODX_CORE_PATH . 'manager_login.class.inc.php';
         EvoManagerLogin::establish($user);
 
-        $_SESSION['modx.mgr.session.cookie.lifetime'] = get_strvar('rememberme')
-            ? (int)($this->config['session.cookie.lifetime'] ?? 0)
-            : 0
-        ;
         EvoManagerLogin::rememberUsername((string) $user['username'], (bool) get_strvar('rememberme'));
 
         $this->recordLoginAttempt('auth_token', (int) $userid, (string) $user['username']);

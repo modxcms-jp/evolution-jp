@@ -415,12 +415,6 @@ $from[] = "INNER JOIN [+prefix+]web_groups wg ON wg.webgroup=wgn.id AND wg.webus
 $grpNames = $this->db->getColumn('name', $this->db->select('wgn.name', $from));
 sessionv('*webUserGroupNames', $grpNames);
 
-if ($rememberme) {
-    sessionv('*modx.web.session.cookie.lifetime', (int)config('session.cookie.lifetime', 0));
-} else {
-    sessionv('*modx.web.session.cookie.lifetime', 0);
-}
-
 $log = new logHandler;
 $log->initAndWriteLog("Logged in", sessionv('webInternalKey'), sessionv('webShortname'), "58", "-", "WebLogin");
 
