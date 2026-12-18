@@ -84,6 +84,11 @@ function check(name, ok, detail = '') {
             };
         });
         check('メニュー: 管理者に 6 つのタブが並ぶ', menu.tabs.join(',') === 'limenu1,limenu2,limenu3,limenu4,limenu5,limenu6', menu.tabs.join(','));
+        // 右上のユーザー名はプロフィール（a=74）へのリンク。プロフィールの画面に「パスワード変更」（a=28）のボタンがある
+        check('右上のユーザー名が a=74 へのリンク', await page.locator('#supplementalNav a[href="index.php?a=74"]').count() === 1);
+        const pfRes = await page.goto(config.manager + 'index.php?a=74');
+        await waitForIdle(page);
+        check('プロフィール(a=74): パスワード変更(a=28)のボタンがある', pfRes.status() === 200 && await page.locator('#mainPane #actions a[href="index.php?a=28"]').count() === 1);
         check('メニュー: タブごとの項目が出る（href で確かめる）', Object.values(menu.items).every(Boolean), JSON.stringify(menu.items));
         await page.context().close();
 

@@ -387,7 +387,7 @@ return [
     "folder" => 'コンテナ',
     "fmp_link_invalid" => 'パスワード再設定のリンクが無効か、有効期限が切れています。もう一度パスワードの再設定を申し込んでください。',
     "forgot_password_email_fine_print" => '注意：上記のURLは30分間有効です。',
-    "forgot_password_email_instructions" => 'そのページの「パスワード変更」メニューからパスワードを変更できます。',
+    "forgot_password_email_instructions" => '開いた画面でパスワードを変更できます。',
     "forgot_password_email_intro" => 'アカウントへのパスワード変更リクエストを受け付けました。',
     "forgot_password_email_link" => '処理を完了するためここをクリックしてください。',
     "forgot_your_password" => 'パスワードを忘れた場合はこちら',
