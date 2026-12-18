@@ -639,6 +639,14 @@
             "added_at": "2026-12-18T14:20:00+09:00",
             "last_used_at": "2026-12-18T14:20:00+09:00",
             "source": "2026-12-17-element-type-screens-001"
+        },
+        {
+            "id": "change-081",
+            "location": ".agent/agents/planner.md",
+            "status": "adopted",
+            "added_at": "2026-12-18T23:55:00+09:00",
+            "last_used_at": "2026-12-18T23:55:00+09:00",
+            "source": "2026-12-17-remember-login-token-001"
         }
     ]
 }
