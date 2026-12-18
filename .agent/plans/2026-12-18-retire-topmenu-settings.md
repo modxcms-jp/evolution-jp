@@ -4,15 +4,17 @@
 
 管理画面の上のメニューは、グローバル設定の 6 つの値（`topmenu_site` など）に書いた項目の名前の並びで組まれている。本体が画面を足す・廃止するたびにこの値を書き換えるマイグレーションが要り、独自の並びにしたサイトには新しい画面が出ず、廃止した画面の名前が残る。この計画で設定を廃止し、メニューのタブと項目の並びを `manager/frames/menu.php` の 1 か所の定義で決める。項目を権限で出し分ける動きは今のまま。既存のサイトの設定の行はアップデートのマイグレーションで消し、独自の値にしていたサイトには、消したことと元の値をシステムログ（警告）に残す。
 
-既定の設定のサイトでは、どの利用者にも、メニューの HTML が今と 1 文字も変わらないことを完了の条件にする。
+そのうえで、メニューのタブの名前・項目名・並びそのものを見直す（本人の判断 3）。段階を分け、設定の廃止の段階（M1・M2。PR 1）では、既定の設定のサイトのどの利用者にも、メニューの HTML が今と 1 文字も変わらないことを完了の条件にする。名前と並びは、そのあとの段階（M3。PR 2）で、本人が選んだ案のとおりに変える。
 
 ## Progress
 
 - [x] (2026-12-18) 計画の作成（今の作りの調査・設計）
-- [ ] 本人の判断（「本人の判断が要ること」の 3 つ）を受けて Decision Log に書く
+- [x] (2026-12-18) 本人の判断 3 つを Decision Log に反映（独自の値は本体の並びにして警告のログ・項目を足す入口は作らない・項目名と並びもこの Issue で見直す）。見直しの案を「本人の判断が要ること」に追加
+- [ ] 本人が見直しの案を選ぶ（M3 の前まででよい。M0〜M2 はこれを待たずに進める）
 - [ ] M0: main のメニューの出力を 7 人分記録する（`main-menu.json`）・main の DB を控える
-- [ ] M1: メニューの定義を `menu.php` の 1 か所にし、設定の画面・保存・既定値・言語キーを消し、マイグレーションを足す
-- [ ] M2: docs・検証のスクリプト・通しの検証・PR
+- [ ] M1: メニューの定義を `menu.php` の 1 か所にし、設定の画面・保存・既定値・言語キーを消し、マイグレーションを足す（メニューの HTML は main と同じ）
+- [ ] M2: 設定の廃止の docs・検証のスクリプト・通しの検証 → PR 1
+- [ ] M3: メニューのタブの名前・項目名・並びの見直し（本人が選んだ案）・お試し環境 → PR 2
 
 ## Surprises & Discoveries
 
@@ -33,22 +35,30 @@
     | `topmenu_tools` | `bk_manager,export_site,edit_settings` | `bk_manager,import_site,export_site,edit_settings`・`bk_manager,export_site,import_site,edit_settings` |
     | `topmenu_reports` | `site_schedule,eventlog_viewer,view_logging,view_login_history,view_sysinfo` | `site_schedule,eventlog_viewer,view_logging,view_sysinfo` |
 
+- 本体のテーマの CSS・JS は、タブの id（`limenu1`〜`limenu7`・`menu1`〜`menu7`）を見ていない（`grep -rn "limenu\|#menu[0-9]" manager/media assets/plugins assets/modules --include=*.css --include=*.js --include=*.php` が 0 件）。`markCurrentMenu()`・`fitMenuHeight()` は `#nav`・`ul.subnav`・`li.active` で選ぶ。タブを減らしても本体は壊れない（外のテーマが id で選んでいれば効かなくなる）。
+- メニューの表示名の言語キーには、画面の見出しやダッシュボードと共用のものがある（`grep` で数えた。`/lang/` を除く）: `user_management_title`（a=75 の見出し・ダッシュボード）・`web_user_management_title`（a=99・ダッシュボード）・`role_management_title`（a=86）・`module_management`（a=106）・`site_schedule`（a=70）・`bk_manager`（a=93・ダッシュボード）・`profile`（a=74）・`change_password`（a=28）・`login_history`（a=136）・`view_sysinfo`（a=53・ダッシュボード）・`edit_settings`（ダッシュボード）・`site`（ダッシュボードの `[+site+]`）・`add_resource`（ツリー・ダッシュボード）。メニューだけが使うのは `users`・`user`・`tools`・`reports`（設定の画面の `topmenu` の行は M1 で消える）・`resources_list`・`manager_permissions`・`web_permissions`・`refresh_site`・`view_logging`・`eventlog_viewer`・`remove_locks`。
+- 右上のユーザー名は、`change_password` の権限があればプロフィール（a=74）へのリンク（`menu.php` の 225〜229 行）で、メニューの「ユーザー」タブの「プロフィール」と同じ行き先。プロフィールの画面からパスワード変更（a=28）へのリンクは無い。
 - 項目の名前は、メニューの読み方（`buildMenu()`）では前後の空白と `*` を除いて比べる。保存の処理の `setModifiedConfig()`（`save_settings.processor.php` の 83 行。使うのは `topmenu_*` だけ）も、既定値と違う値の先頭の `* ` を除く。古い画面の印の名残で、今の画面は `*` を付けない。
 
 ## Decision Log
 
+- 2026-12-18 / 本人 / 決定（判断 1）: 独自の値にしていたサイトも、アップデートのあとは本体の並びにする。元の値はシステムログの警告に残す。隠したい項目はロールの権限で外す。
+- 2026-12-18 / 本人 / 決定（判断 2）: メニューに項目を足す入口（イベント）は作らない。独自の画面はモジュールにすれば「モジュール」のタブに出る。
+- 2026-12-18 / 本人 / 決定（判断 3）: メニューのタブの名前・項目名・並びそのものも、この Issue で見直す。見直しの案は「本人の判断が要ること」（判断 4）で選んでもらう。
+- 2026-12-18 / Claude（planner）/ 決定（判断 3 の中身）: 見直しは設定の廃止と段階を分ける。M1・M2（PR 1）は今の名前と並びのまま設定を廃止し、メニューの HTML が main と同じことで確かめる。M3（PR 2）で名前と並びを変える。根拠: 名前と並びを同時に変えると、組み替えの誤り（権限の出し分けの取り違えなど）を main との比べで見つけられない。PR 1 は本人の案の選択を待たずに出せる。
+- 2026-12-18 / Claude（planner）/ 決定（判断 3 の中身）: M3 の名前の決め方。画面の見出しはメニューの項目名と別でよい。表示名の言語キーが画面の見出し・ダッシュボードと共用なら（Surprises の一覧）、メニュー用のキー `menu_<項目の名前>`（例: `menu_user_manage`）を足して見出しは変えない。メニューだけが使うキーは値を直す。英語の言語ファイルも同じ方針で直す。外のプラグイン・テーマが引いているかもしれないので、使わなくなったキーも消さない（#2089 の `element_management` と同じ）。
 - 2026-12-18 / Claude（planner）/ 決定: メニューの定義は `manager/frames/menu.php` に置き、タブの並び・タブの中の項目の並び・項目ごとの権限の判定を 1 つの配列（`$tabs`）で書く。クラスには出さない。根拠: 使うのは `menu.php` だけで、項目の判定は `evo()`・`manager()` の権限の呼び出しそのもの（単体テストで差し替える意味が薄い）。`DocumentMenu::ITEMS`（右クリックメニュー）のような列の表にもしない。項目ごとの判定が `hasPermission()`・`can()`・`canOpenRoute()`・`canCreateDocumentUnder(0)`・`use_udperms` と 5 通りあり、表の列にすると分岐が増えるため。
 - 2026-12-18 / Claude（planner）/ 決定: 項目の配列のキーは今の項目の名前（`home`・`bk_manager` など）のまま残す。出力には使わないが、コードを読むときの目印になり、Decision Log・ログ・docs で同じ名前を使える。
-- 2026-12-18 / Claude（planner）/ 決定: タブの `id`（`limenu1`〜`limenu7`・`menu1`〜`menu7`）・タブの出る順（メイン 1・エレメント 2・モジュール 3・権限管理 4・ユーザー 7・ツール 5・レポート 6）・最初のタブだけ `class="active"`・項目の HTML（`item()`）は変えない。テーマの CSS とシェルの JS（`markCurrentMenu()`・`fitMenuHeight()`）が頼るため。
-- 2026-12-18 / Claude（planner）/ 決定: 項目の並びは、今の既定値の並びそのまま（Surprises の表の「今の既定値」）。モジュールのタブ（モジュール管理 → 実行できるモジュール。`module.execute` が無ければタブごと出さない）は今も設定を読まないので、そのまま。
+- 2026-12-18 / Claude（planner）/ 決定: M1 では、タブの `id`（`limenu1`〜`limenu7`・`menu1`〜`menu7`）・タブの出る順（メイン 1・エレメント 2・モジュール 3・権限管理 4・ユーザー 7・ツール 5・レポート 6）・最初のタブだけ `class="active"`・項目の HTML（`item()`）は変えない。M3 でも、残るタブの id は今の番号のまま使い、無くしたタブの番号はほかに使い回さない（外のテーマが id で選んでいても、別のタブに当たらないように）。
+- 2026-12-18 / Claude（planner）/ 決定: M1 の項目の並びは、今の既定値の並びそのまま（Surprises の表の「今の既定値」）。モジュールのタブ（モジュール管理 → 実行できるモジュール。`module.execute` が無ければタブごと出さない）は今も設定を読まないので、そのまま。
 - 2026-12-18 / Claude（planner）/ 決定: 関数 `buildMenu()` は消す。`menu.php` の中だけで定義され、メニューを描くときにしか存在しないので、外のコードから呼べる前提は無い。`item()` は残す。
 - 2026-12-18 / Claude（planner）/ 決定: 既存のサイトの行は、新しいマイグレーション 1 本で、値を問わず消す。値を「カンマで分け、前後の空白と `*` を除き、空を捨てて、カンマでつなぎ直した形」にして、Surprises の表の今の既定値か過去の既定値のどれかと同じなら、情報のログ（`Removing retired setting topmenu_site` と `value`）。違えば（空を含む）、警告のログ（type 2）に元の値を残す。根拠: 過去の既定値のままのサイトは、利用者が選んだ並びではない（ベースラインと前のマイグレーションが、同じ値を今の既定値へ直してきた）。警告は、利用者が変えた値のサイトだけに出したい。過去の既定値の表はこのマイグレーションの中に書く（`default.config.php` から消えるため。マイグレーションは書いた時点の値を持つのが前例）。前例: `20261214_200000_remove_fe_editor_lang_setting.php`・`20261202_180000_remove_xhtml_urls_setting.php`（値を問わず消し、値をログに残す）。
 - 2026-12-18 / Claude（planner）/ 決定: ベースライン（`00000000_baseline.php`）の 404〜407 行（`topmenu_site` を古い既定値から今の既定値へ直す）を消す。新しいマイグレーションが、古い既定値も既定値として情報のログで消すので、結果は同じ。
 - 2026-12-18 / Claude（planner）/ 決定: `20261218_100000_split_element_menu.php` は、警告の枝（`element_management` があれば足す名前を案内する）を消し、旧既定値を今の既定値に直す部分だけ残す。docblock も合わせる。根拠: main だけにあり、まだどのリリースにも入っていない。残すと、同じアップデートで「設定に足す」案内と「設定を消した」警告が続けて出る。リリース済みの `20261107_112600`・`20261118_180538` と、`manager_login_log` の表を作るためにアップデーターへ送る役もある `20261214_120000` は触らない（値を直したあと新しいマイグレーションが消すだけで、ログが 1 行増えるほかに害は無い）。
 - 2026-12-18 / Claude（planner）/ 決定: `user_settings`・`web_user_settings` の `topmenu_*` は探さない。設定の行は `scope` を持たず（`settings_form.definition.inc.php` の 926〜941 行）、1.2.6J のユーザー編集画面にも無い（`git grep topmenu release-1.2.6J` はグローバル設定の画面だけ）。
 - 2026-12-18 / Claude（planner）/ 決定: アップデートの前に開いていたグローバル設定の画面から保存すると、`topmenu_*` の欄が送られ、行が戻る。手当てしない。送られたキーを全部保存する作りは `assets/docs/core-issues.md` の「グローバル設定の保存が、送られたキーをすべて保存する」で扱う課題で、戻った行はどのコードも読まない。
-- 2026-12-18 / Claude（planner）/ 決定: PR は 1 本（Issue に紐づいた `feat/2287-retire-topmenu-settings` から、本文に `Closes #2287`）。根拠: メニューの組み替えと設定の廃止は切り離せない（設定を読んだまま定義だけ 1 か所にする段階は、意味のある中間の形にならない）。差分は `menu.php`・設定の画面と保存・既定値・言語キー・マイグレーション 2 本の手直しと 1 本の新規・docs・検証のスクリプトで、1 本でレビューできる量。本人の判断で項目を足す入口（イベント）を作ることになっても、同じ PR の別のコミットにする。
-- 2026-12-18 / Claude（planner）/ 決定: 検証のスクリプトにも足す。`.github/validation/smoke.js` に、管理者のメニューの 7 つのタブと、タブごとに 1 つの項目のリンク（エレメントの `a=31`、ツールの `a=17`、レポートの `a=53` など）が出ることの確かめ。`.github/validation/upgrade-fixture.js` の `verify-upgrade` に、`topmenu_` で始まる設定の行が無いことの確かめ（`upgrade-fixture-data.sql` は古い既定値の `topmenu_site` を入れている）。
+- 2026-12-18 / Claude（planner）/ 決定: PR は 2 本。PR 1（M1・M2）は、Issue に紐づけないブランチ `feat/2287-retire-topmenu-core`（M2 を終えた時点の `feat/2287-retire-topmenu-settings` から作る。紐づいたブランチの PR は、本文が `Refs` でもマージで Issue を閉じるため）から、base は `main`、本文に `Refs #2287`。PR 2（M3）は、Issue に紐づいた `feat/2287-retire-topmenu-settings` から、base は PR 1 のブランチ（PR 1 のマージ後に `main` へ替える）、本文に `Closes #2287`。設定の廃止の中で、メニューの組み替えと設定の廃止は切り離さない（設定を読んだまま定義だけ 1 か所にする段階は、意味のある中間の形にならない）。
+- 2026-12-18 / Claude（planner）/ 決定: 検証のスクリプトにも足す。`.github/validation/smoke.js` に、管理者のメニューのタブの数と、タブごとに 1 つの項目のリンク（エレメントの `a=31`、ツールの `a=17`、レポートの `a=53` など）が出ることの確かめ（M2 で今の 7 タブで足し、M3 で選んだ案に合わせて直す。文言ではなく `href` で見るので、名前の変更では直さなくてよい）。`.github/validation/upgrade-fixture.js` の `verify-upgrade` に、`topmenu_` で始まる設定の行が無いことの確かめ（`upgrade-fixture-data.sql` は古い既定値の `topmenu_site` を入れている）。
 - 2026-12-18 / Claude（planner）/ 決定: `assets/docs/migrations.md` の「利用者の設定を上書きしない」に、廃止した設定の行は値を問わず消し、既定値と違う値は元の値を警告で残す、という例外を書き足す。xhtml_urls（「いいえ」を選んだサイトの値も消した）で既にそうしているが、決まりに書かれていない。
 - 2026-12-18 / Claude（planner）/ 決定: `assets/docs/core-issues.md` には足さない。メニューとダッシュボードが同じ画面の入口の権限を別々に書いている点（例: バックアップは両方が `hasPermission('bk_manager')`）は見つけたが、権限の整理は 1.4 の権限の作業（#1357 の続き）の範囲で扱う。
 - 要確認（M1 で確かめる）: `setup-site.js` で入れたサンプルのサイトに、有効なモジュールがあるか（`php evo.php db:query "SELECT id,name,disabled FROM modx_site_modules"`）。無ければ M0 の 2 で 1 つ足す（「モジュール」のタブを出すため）。
@@ -139,12 +149,17 @@ DocumentParser（`executeParser()` などの公開側の流れ）には影響し
 
 ### 項目を足す入口
 
-本人の判断 2 で決める。推奨は「作らない」。作ると決まったら、M1 の最後に別のコミットで足す（イベント名・渡す値・`system_eventnames.sql` の行・既存のサイトにイベント名の行を足すマイグレーション・`events-and-plugins.md` の説明。設計はそのときに Decision Log に書く）。
+作らない（本人の判断 2）。docs には、独自の画面はモジュールにすれば「モジュール」のタブに出ることだけを書く。
+
+### メニューの名前と並びの見直し（M3）
+
+本人が「本人の判断が要ること」の判断 4 で選んだ案のとおりに、`$tabs` のタブ・項目の並びと表示名を変える。表示名の言語キーの扱いは Decision Log（判断 3 の中身）。項目の権限の判定と行き先は変えない（案が項目を別のタブへ移すときも、判定ごと移す）。案が新しい画面の部品を求めるとき（案 B・C の「パスワード変更」のリンク）は、その画面（`manager/actions/permission/mutate_user_pf.dynamic.php`）の `#actions` のボタンに足し、表示の条件は a=28 と同じ `change_password`。
 
 ### docs
 
 - `assets/docs/deprecations.md`: 「一覧」の表に `topmenu_*` の行（非推奨にした版「なし（警告なしで 1.4 で廃止）」、消す版 1.4、代わり「なし。メニューは本体が決める。項目を隠すのはロールの権限」）。「1.4 で消した・変えたもの」に「### 管理画面のメニューの設定（topmenu_*）」の項: 消したもの（設定 6 つ・グローバル設定の小見出し「メニュー」・言語キー 3 つ）、マイグレーションの ID と、既定値のサイト（情報のログ）と独自の値のサイト（警告のログ。`php evo.php log:search "topmenu" --level=warning`）、独自の値のサイトで変わること（本人の判断 1 の例をそのまま）、`config('topmenu_site')` などは null になること、`[(topmenu_site)]` は空になること。#2089 の項（519 行の「警告」と 534 行の後半）を、設定の廃止に合わせて直す。
-- `assets/docs/manager-shell.md`: 部品の表のあとに「上のメニュー」の短い節。項目と並びは `menu.php` の `$tabs` の 1 か所で決め、設定は無いこと。項目は権限で出し分けること（判定は `permissions.md`）。タブの id は変えないこと（テーマと `shell.js` が頼る）。独自の画面はモジュールにすると「モジュール」のタブに出ること（判断 2 の結果に合わせる）。
+- `assets/docs/manager-shell.md`: 部品の表のあとに「上のメニュー」の短い節。項目と並びは `menu.php` の `$tabs` の 1 か所で決め、設定は無いこと。項目は権限で出し分けること（判定は `permissions.md`）。残るタブの id は番号を変えず、無くしたタブの番号は使い回さないこと。独自の画面はモジュールにすると「モジュール」のタブに出ること。M3 で、タブと項目の名前・並びが決まったら、この節に今のタブの一覧を書く（`menu.php` を正とし、項目の一覧は書き写さない）。
+- M3 の docs: `assets/docs/permissions.md` の 44・45 行（「メニューは「グループ管理」」など、メニューの表示名を挙げている所）、`assets/docs/login-history.md`（メニュー「レポート」）、`deprecations.md`（タブを減らす・項目を移す案なら、「1.4 で消した・変えたもの」の同じ項に、無くなったタブの id と、移った項目を書く）。ほかに `grep -rn "権限管理\|公開状態の一覧\|リソース一覧\|ロール管理\|グループ管理\|モジュール管理" assets/docs` で、メニューの名前として挙げている所を直す（画面の見出しとして挙げている所は、見出しを変えないので直さない）。
 - `assets/docs/global-settings.md`: 40 行の型の一覧から `topmenu` を消し、97 行の「表示・ツリー・メニュー・件数・その他」から「メニュー」を消す。
 - `assets/docs/login-history.md` の 59 行: 設定で足す案内を消し、メニュー「レポート」に本体が出すことだけにする。
 - `assets/docs/migrations.md` の「利用者の設定を上書きしない」: 廃止した設定の例外を足す（Decision Log）。
@@ -152,7 +167,7 @@ DocumentParser（`executeParser()` などの公開側の流れ）には影響し
 
 ### PR
 
-1 本（Decision Log）。PR のタイトルと本文は `.github/codex-pr-rules.md` に従う。`備考` に、独自の値のサイトで変わること（本人の判断 1 の例）と、確かめ方（警告のログの検索）を書く。ラベル「仕様変更」はリリース記事に書く印（Issue に付いている）。
+2 本（Decision Log）。PR のタイトルと本文は `.github/codex-pr-rules.md` に従う。PR 1 の `備考` に、独自の値のサイトで変わること（「決まったこと」の判断 1 の例）と、確かめ方（警告のログの検索）を書く。PR 2 の `備考` に、名前と並びの前後の対応表（今の表示名 → 新しい表示名・移ったタブ）を書く。公式のマニュアル（modx.jp/docs）の画面の説明が古くなることも書く。ラベル「仕様変更」はリリース記事に書く印（Issue に付いている）。
 
 ## Concrete Steps
 
@@ -197,24 +212,39 @@ DocumentParser（`executeParser()` などの公開側の流れ）には影響し
 5. メニューが main と同じこと。
     - 実行: 検証環境を作業ブランチのコードにし（数秒待つ。OPcache）、M0 の DB のまま `capture-menu.js` で `<work>/m1-menu.json`・`<work>/m1-menu-udperms.json` を作る（このときはまだマイグレーションを流さない。設定の行が残っていても読まないことの確かめになる）。`cmp <work>/main-menu.json <work>/m1-menu.json` と `cmp <work>/main-menu-udperms.json <work>/m1-menu-udperms.json`。
     - 期待: どちらも差が無い。差が出たら、main の出力に合わせて `menu.php` を直す。
-6. 項目を足す入口を作ると決まっていれば、ここで別のコミットにする。
-7. 推奨コミット: `feat(manager)!: メニューの設定 topmenu_* を廃止し、メニューは本体が決める`（`menu.php`・設定の画面・保存・既定値・言語ファイル）／`feat(migration): 廃止したメニューの設定の行を消し、独自の値をログに残す`（新しいマイグレーション・ベースライン・`20261218_100000`）。
+6. 推奨コミット: `feat(manager)!: メニューの設定 topmenu_* を廃止し、メニューは本体が決める`（`menu.php`・設定の画面・保存・既定値・言語ファイル）／`feat(migration): 廃止したメニューの設定の行を消し、独自の値をログに残す`（新しいマイグレーション・ベースライン・`20261218_100000`）。
 
-### M2: docs・検証のスクリプト・通しの検証・PR
+### M2: docs・検証のスクリプト・通しの検証・PR 1
 
-1. 編集: docs（Plan of Work の「docs」）。`/doc-audit` で変更したファイルを確かめ、見つかった問題を直す。
+1. 編集: docs（Plan of Work の「docs」。「M3 の docs」の行を除く）。`/doc-audit` で変更したファイルを確かめ、見つかった問題を直す。
 2. 編集: `.github/validation/smoke.js` に管理者のメニューの確かめ（Decision Log）、`.github/validation/upgrade-fixture.js` の `verify-upgrade` に `SELECT COUNT(*) FROM <接頭辞>system_settings WHERE setting_name LIKE 'topmenu\_%'` が 0 の確かめ（冒頭の「確かめる項目」のコメントにも足す）、`upgrade-fixtures.md` の説明。
     - 実行: `smoke.js` を流す → 全部 PASS。足した確かめが効くことは、`$tabs` から「レポート」のタブを一時的に消して FAIL になるのを見てから戻して確かめる。
-3. 通しの検証（Validation and Acceptance の全部）。結果は PR の本文の `確認手順` に表で書く。
-4. 配布 zip の大きさを main と比べる（`.github/scripts/build-release-zip.sh`。使い方は先頭のコメント）。差を PR の本文に書く。
+3. 通しの検証（Validation and Acceptance の「M1・M2」の節の全部）。結果は PR 1 の本文の `確認手順` に表で書く。
+4. 配布 zip の大きさを main と比べる（`.github/scripts/build-release-zip.sh`。使い方は先頭のコメント）。差を PR 1 の本文に書く。
 5. 推奨コミット: `docs: メニューの設定の廃止を反映する`／`test(validation): メニューと設定の行の確かめを足す`。
-6. push して PR を作る（`Closes #2287`）。
+6. PR 1: `git -C <作業ディレクトリ> branch feat/2287-retire-topmenu-core` で今の位置にブランチを作り、そのブランチを push して、base `main`・本文に `Refs #2287` で PR を作る（Decision Log）。
+
+### M3: メニューの名前と並びの見直し・PR 2
+
+本人が判断 4 の案を選んでから始める。`feat/2287-retire-topmenu-settings`（M2 のコミットまで PR 1 のブランチと同じ）で続ける。
+
+1. 編集: `manager/frames/menu.php` の `$tabs`（Plan of Work の「メニューの名前と並びの見直し」）。`manager/includes/lang/ja.php`・`en.php`（足すキーは日本語と英語の両方。`ui-wording.md` の「変えるときの確かめ」）。案に「パスワード変更」のボタンがあれば `mutate_user_pf.dynamic.php`。
+    - 実行: M1 の 4 と同じ `php -l`・`lang-key-lint.php`。
+2. 選んだ案の表を、7 人それぞれの期待（出るタブ・項目の並び・表示名）に書き直して `<work>/expected-m3.json` にし、`capture-menu.js` の出力（`<work>/m3-menu.json`・`m3-menu-udperms.json`）から、タブの名前・項目の表示名・`href` を抜き出して比べるスクリプト `<work>/check-m3.js` を作る。
+    - 期待: 7 人とも、`expected-m3.json` と同じ。`main-menu.json` と比べて、どの利用者にも、出る項目の `href` の集合が変わらない（名前と位置だけが変わり、出し分けは変わらない）。
+3. 編集: docs（Plan of Work の「M3 の docs」と、manager-shell.md の「上のメニュー」の節）、`.github/validation/smoke.js` のタブの数。
+    - 実行: `smoke.js` が全部 PASS。
+4. お試し環境を本人に渡す（`.agent/plans/2026-12-17-element-type-screens.md` の「お試し環境」と同じ手順。名前は `evo-try-2287`）。見てほしい所: タブと項目の名前・並び、テーマを替えたときのメニューの折り返し（タブの数・名前の長さが変わるため）、`u_users`・`u_ops` で入ったときの見え方。直しが出たらこのブランチに積む。
+5. 推奨コミット: `feat(manager): メニューのタブと項目の名前・並びを見直す`／（ボタンを足すなら）`feat(manager): プロフィールにパスワード変更のボタンを足す`／`docs: メニューの名前の見直しを反映する`。
+6. PR 2: push して、base は PR 1 のブランチ、本文に `Closes #2287`。本人の確認が済んでからレビューに出す。PR 1 のマージ後に base を `main` へ替える。
 
 ## Validation and Acceptance
 
 確かめる利用者は M0 の 7 人（`admin`・`editor`・`u_tpl`・`u_module`・`u_users`・`u_ops`・`u_none`）。
 
-### 既定の設定のサイトでメニューが変わらない
+「既定の設定のサイトでメニューが変わらない」から「互換の版」までは M1・M2（PR 1）の完了の条件。M3（PR 2）の完了の条件は最後の「見直したメニュー（M3）」の節で、M3 のあとはメニューの HTML が main と違ってよい。
+
+### 既定の設定のサイトでメニューが変わらない（M1・M2）
 
 | 見るもの | 比べ方 | 期待 |
 | --- | --- | --- |
@@ -256,13 +286,21 @@ DocumentParser（`executeParser()` などの公開側の流れ）には影響し
 - PHP 7.4 の環境（`environment.md` の「ほかの PHP の版で検証するとき」）で `smoke.js` が全部 PASS、管理者のメニューが `main-menu.json` の `admin` と同じ。
 - DB を `EVO_DB_IMAGE=mysql:5.7` にした環境で、「アップデート」の表の形を 1 回通す（`environment.md` の「DB の版を変える」）。
 
+### 見直したメニュー（M3）
+
+- 7 人のメニューが、選んだ案の表と同じ（M3 の 2 の `check-m3.js`）。`use_udperms` 1 でも同じ。
+- どの利用者にも、出る項目の行き先（`href`）の集合が main と同じ（権限の出し分けが変わらない）。
+- 画面の見出し（a=75・99・86・106・70 など）とダッシュボードの文言は main と同じ（メニュー用のキーを足した項目）。
+- シェルの動き（`aria-current`・`--shell-menu-height`）が、「既定の設定のサイトでメニューが変わらない」と同じく動く。同梱の 7 テーマで、幅 1024px と 1280px のときにタブが重ならない（画面写真）。
+- `smoke.js` が全部 PASS。`lang-key-lint.php` が違反なし。
+
 ### Issue のやることとの対応
 
 - 設定の画面の項目・既定値・保存・言語キーを消す → 「グローバル設定の画面」と M1 の 2 の `grep`。`install/sql/default_settings.sql` には元から無い（Surprises）。
 - 既存のサイトの行を消し、独自の値はログに残す → 「アップデート」。
-- 権限で出し分ける動きは今のまま → 「既定の設定のサイトでメニューが変わらない」の 7 人の比べ。
-- 項目を足す入口 → 本人の判断 2。
-- `deprecations.md` に書く → M2 の 1。
+- 権限で出し分ける動きは今のまま → 「既定の設定のサイトでメニューが変わらない」の 7 人の比べと、「見直したメニュー」の `href` の集合の比べ。
+- 項目を足す入口 → 作らない（本人の判断 2）。
+- `deprecations.md` に書く → M2 の 1（と M3 の 3）。
 
 ## Idempotence and Recovery
 
@@ -276,25 +314,88 @@ DocumentParser（`executeParser()` などの公開側の流れ）には影響し
 - Issue: #2287
 - マイルストーン: 1.4。ラベル: enhancement・仕様変更。
 - 関連: #2089（エレメントの種類ごとの画面。main に入っている。計画は `.agent/plans/2026-12-17-element-type-screens.md`。その「判断 5」で、設定の廃止をこの Issue に回した）。PR #2292・#2296。
-- ブランチ: `feat/2287-retire-topmenu-settings`（Issue に紐づけ済み。main の 3ea54f153 から）。PR は 1 本で、このブランチから出す。
+- ブランチ: `feat/2287-retire-topmenu-core`（PR 1。M2 の時点の `feat/2287-retire-topmenu-settings` から作り、Issue に紐づけない）、`feat/2287-retire-topmenu-settings`（PR 2。Issue に紐づけ済み。main の 3ea54f153 から）。
 - 主なファイル: `manager/frames/menu.php`、`manager/includes/default.config.php`、`manager/includes/settings_form.definition.inc.php`、`manager/includes/settings_form.class.inc.php`、`manager/processors/save_settings.processor.php`、`manager/includes/lang/ja.php`・`en.php`、`manager/includes/migrations/<ID>_retire_topmenu_settings.php`（新規）・`00000000_baseline.php`・`20261218_100000_split_element_menu.php`、`.github/validation/smoke.js`・`upgrade-fixture.js`、docs（Plan of Work の「docs」）。
-- 検証の記録: `<work>/main-menu.json`・`main-menu-udperms.json`・`m1-menu.json`・`m1-menu-udperms.json`・`db-main.sql`。
+- 検証の記録: `<work>/main-menu.json`・`main-menu-udperms.json`・`m1-menu.json`・`m1-menu-udperms.json`・`db-main.sql`・`expected-m3.json`・`m3-menu.json`・`m3-menu-udperms.json`。
+
+### 決まったこと
+
+1. **独自の値にしていたサイトのメニュー**（本人の判断 1 → A）。アップデートのあと、どのサイトも本体の並びになり、元の値はシステムログの警告に残る。例: 「ツール」を「グローバル設定 → バックアップ」の順にしていたサイトは本体の並びに戻る。値から外して隠していた「エクスポート」や「ウェブユーザー管理」は、その権限があれば出る（「ダッシュボード」「サイトを表示」は権限を見ないので必ず出る。既定の管理者のロール（ロール 1）は全部の権限を持つので全部出る）。値を空にして隠していたタブ（例:「レポート」）も出る。モジュールの名前を「ツール」に書いていたサイトでは、そのモジュールは「モジュール」のタブにだけ出る。隠したい項目はロールの権限で外す。
+2. **項目を足す入口**（本人の判断 2 → A）。作らない。独自の画面はモジュールにすれば「モジュール」のタブに出る。
+3. **メニューの項目名と並びそのもの**（本人の判断 3 → B）。この Issue で見直す。段階は M3（PR 2）。案は次の判断 4。
 
 ### 本人の判断が要ること
 
-1. **独自の値にしていたサイトのメニュー**（互換）。アップデートのあと、どのサイトも本体の並びになる。例: 「ツール」を「グローバル設定 → バックアップ」の順にしていたサイトは「バックアップ・リストア → エクスポート → グローバル設定」に戻る。値から外して隠していた「エクスポート」や「ウェブユーザー管理」は、その権限があれば出る（「ダッシュボード」「サイトを表示」は権限を見ないので必ず出る。既定の管理者のロール（ロール 1）は全部の権限を持つので全部出る）。値を空にして隠していたタブ（例:「レポート」）も出る。モジュールの名前を「ツール」に書いていたサイトでは、そのモジュールは「モジュール」のタブにだけ出る。
-    - A（推奨）: 全部のサイトを本体の並びにし、元の値をシステムログの警告に残す（Issue の方針どおり。隠したい項目はロールの権限で外す）。
-    - B: 並びは本体が決め、「項目を隠す」だけを新しい設定（項目ごとのチェックボックスなど）で残す。設定の画面・保存・既定値が別の形で残り、新しい画面を足すたびに考えることが残る。
-    - C: 1.4 では独自の値のサイトだけ今の読み方を続け、非推奨の警告を出して 1.5 で消す。メニューの決め方が 2 通り残る。
-2. **項目を足す入口**。今の設定でも任意のリンクは足せず（本体の項目とモジュールの名前だけ）、メニューに項目を足すイベントも無い。
-    - A（推奨）: 作らない。独自の画面はモジュールにすれば「モジュール」のタブに出る。要望が来たら別の Issue で作る。
-    - B: この PR で新しいイベント（例: `OnManagerMenuPrerender`。タブと項目の配列をプラグインに渡し、足す・並べ替える・外すを許す）を作る。イベント名の行を足すマイグレーションと docs が要り、配列の形がプラグインとの約束になる。
-3. **メニューの項目名と並びそのもの**。
-    - A（推奨）: 今の既定値の名前と並びのまま（既定のサイトでは何も変わらない）。見直すなら別の Issue にする。
-    - B: この Issue で見直す。例: タブ「権限管理」（`lang('users')`）と「ユーザー」（`lang('user')`。プロフィール・パスワード変更）の名前が紛らわしい、「ロックを解除」を「権限管理」から「ツール」へ移す、など。どれを変えるかを実装の前に決める。
+4. **メニューの見直しの案**（M3 の前に決める）。
+
+今のメニュー（`manager/frames/menu.php`。表示名は `ja.php` / `en.php`。出し分けは、空なら必ず出る）:
+
+| タブ（id・キー） | 項目 | 表示名 | 行き先 | 出し分け |
+| --- | --- | --- | --- | --- |
+| メイン / Site（1・`site`） | `home` | ダッシュボード / Home | a=2 | なし |
+| | `preview` | サイトを表示 / View Site | サイトの URL（別のタブ） | なし |
+| | `refresh_site` | サイトをリフレッシュ / Clear Cache | a=26（POST） | `empty_cache` |
+| | `search` | 検索 / Search | a=71 | `canOpenRoute(71)`（`view_document`） |
+| | `resource_list` | リソース一覧 / Resources List | a=120 | `can('document.view')` |
+| | `add_resource` | リソースを投稿 / New Resource | a=4 | `canCreateDocumentUnder(0)` |
+| | `add_weblink` | ウェブリンクを作成 / New Weblink | a=72 | `canCreateDocumentUnder(0)` |
+| エレメント / Elements（2・`elements`） | `template_list`〜`plugin_list` | テンプレート・テンプレート変数・チャンク・スニペット・プラグイン | a=138〜142 | `EvoElementList::entrances()`（`canOpenRoute()`） |
+| | `category_list` | カテゴリー / Categories | a=143 | `canOpenRoute(143)` |
+| | `manage_files` | ファイルマネージャー / File Manager | a=31 | `file_manager` |
+| モジュール / Modules（3・`modules`） | `module_management` | モジュール管理 / Manage Modules | a=106 | `canManageElement('module')`（タブは `exec_module` のときだけ） |
+| | 各モジュール | モジュールの名前 | a=112&id=… | `getExecutableModules()` |
+| 権限管理 / Security（4・`users`） | `user_manage` | ユーザー管理 / Manager Users | a=75 | `can('user.edit')` |
+| | `web_user_manage` | ウェブユーザー管理 / Web Users | a=99 | `can('webuser.edit')` |
+| | `role_manage` | ロール管理 / Roles | a=86 | `can('role.edit')` |
+| | `manager_permissions` | グループ管理 / Manager Permissions | a=40 | `access_permissions` かつ `use_udperms` |
+| | `web_permissions` | グループ管理（ウェブ） / Web Permissions | a=91 | `web_access_permissions` かつ `use_udperms` |
+| | `remove_locks` | ロックを解除 / Remove Locks | 確認のあと a=67 へ POST | `remove_locks` |
+| ユーザー / User（7・`user`） | `change_user_pf` | プロフィール / Profile | a=74 | `change_password` |
+| | `change_password` | パスワード変更 / Change Password | a=28 | `change_password` |
+| ツール / Tools（5・`tools`） | `bk_manager` | バックアップ・リストア / Backup | a=93 | `bk_manager` |
+| | `export_site` | エクスポート / Export Static HTML | a=83 | `export_static` |
+| | `edit_settings` | グローバル設定 / Configuration | a=17 | `settings` |
+| レポート / Reports（6・`reports`） | `site_schedule` | 公開状態の一覧 / Schedule | a=70 | `view_schedule` |
+| | `eventlog_viewer` | システムログ / System log | a=114 | `view_eventlog` |
+| | `view_logging` | 管理操作ログ / Manager Actions | a=13 | `logs` |
+| | `view_login_history` | ログイン履歴 / Login history | a=136 | `logs` |
+| | `view_sysinfo` | システム情報 / System Info | a=53 | `logs` |
+
+気になる所:
+
+- タブ「権限管理」の中身はユーザー・ロール・グループで、タブ「ユーザー」の中身は自分のプロフィールとパスワード。名前と中身が入れ替わって見える（英語は Security と User）。
+- 「〜管理」の項目（ユーザー管理・ウェブユーザー管理・ロール管理・グループ管理・モジュール管理）と、名詞だけの「エレメント」の項目（テンプレートなど）がそろっていない。
+- 「一覧」の付く項目（リソース一覧・公開状態の一覧）が、メニューの項目名に「一覧」を付けない決まり（#2089）に合わない。
+- 「グループ管理」「グループ管理（ウェブ）」は、何のグループか分からない（a=40 の見出しは「グループ管理(管理操作グループ)」）。
+- 「ロックを解除」は権限の画面ではなく、確認のあと実行する操作なのに「権限管理」にある。
+- 「公開状態の一覧」はリソースの公開の予定で、ログ・情報の並ぶ「レポート」の中で毛色が違う。
+- タブ「ユーザー」の「プロフィール」は、右上のユーザー名のリンクと同じ行き先。
+- 「メイン」は中身（サイトとリソースの操作）を表していない。
+- 変えなくてよいもの: 「サイトをリフレッシュ」（長く使われた名前）、「リソースを投稿」（`ui-wording.md` の「投稿画面」と合う）、「エレメント」の 7 項目（#2089 で決めた）、「ツール」の 3 項目の名前、「レポート」の 4 つのログ・情報の名前。
+
+案（どれも項目の行き先と権限の出し分けは変えない。画面の見出しは変えない）:
+
+- **案 A（名前だけそろえる。タブの数と並びは今のまま）**
+    - タブ: 「メイン」→「サイト」、「権限管理」→「ユーザー」、「ユーザー」→「アカウント」。
+    - 項目: 「リソース一覧」→「リソース」、「公開状態の一覧」→「公開スケジュール」、「ユーザー管理」→「ユーザー」、「ウェブユーザー管理」→「ウェブユーザー」、「ロール管理」→「ロール」、「グループ管理」→「ユーザーグループ」、「グループ管理（ウェブ）」→「ウェブユーザーグループ」、「モジュール管理」→「モジュールの編集」。英語も同じ方針（例: Security → Users、Resources List → Resources）。
+    - 影響: 言語キーは、メニューだけが使うキー（`users`・`user`・`resources_list`・`manager_permissions`・`web_permissions`）の値を直し、見出しと共用のキー（`site`・`user_management_title`・`web_user_management_title`・`role_management_title`・`module_management`・`site_schedule`）は `menu_*` のキーを足す。マイグレーションは不要。docs は `permissions.md` の 44・45 行と `manager-shell.md`。タブの id は変わらないので `deprecations.md` は不要。smoke は直さない（`href` で見る）。
+- **案 B（推奨。案 A の名前に加え、中身を組み替えて 6 タブ）**
+    - サイト（1）: ダッシュボード・サイトを表示・サイトをリフレッシュ・検索・リソース・公開スケジュール（「レポート」から移す）・リソースを投稿・ウェブリンクを作成。
+    - エレメント（2）・モジュール（3）: 案 A のまま。
+    - ユーザー（4）: ユーザー・ウェブユーザー・ロール・ユーザーグループ・ウェブユーザーグループ。
+    - ツール（5）: バックアップ・リストア・エクスポート・ロックを解除（「権限管理」から移す）・グローバル設定。
+    - レポート（6）: システムログ・管理操作ログ・ログイン履歴・システム情報。
+    - 自分のアカウントのタブ（7）は無くす。プロフィールは右上のユーザー名から開き、プロフィールの画面（a=74）のボタンに「パスワード変更」（a=28。条件は `change_password`）を足す。
+    - 影響: 言語キーは案 A と同じ（`user` は使わなくなるが消さない）。マイグレーションは不要。docs は案 A に加えて、`deprecations.md` に、タブの id `limenu7`・`menu7` が無くなったことと移った項目を書く（本体のテーマは id を見ていない。Surprises）。smoke はタブの数を 6 に直す。
+- **案 C（案 B に加え、「ツール」と「レポート」を「システム」にまとめて 5 タブ）**
+    - システム（5）: バックアップ・リストア・エクスポート・ロックを解除・グローバル設定・システムログ・管理操作ログ・ログイン履歴・システム情報（9 項目）。ほかは案 B と同じ。
+    - タブが減るので、幅の狭い画面でタブが折り返しにくい。代わりに 1 つのタブの帯が長くなり、ログを探す手間が増える。
+    - 影響: 案 B に加えて、`tools` の値を「システム」に直し（`reports` は使わなくなるが消さない）、タブの id `limenu6`・`menu6` も無くなる（`deprecations.md`）。`login-history.md` の「メニュー「レポート」」を直す。smoke はタブの数を 5 に直す。
+
+決めてほしい細部（案を選ぶときに一緒に）: 「グループ管理」の新しい名前（a=40 はユーザーグループと文書グループの結びつきも扱う。「ユーザーグループ」のほかに「アクセス権」もありうる）と、「モジュール管理」の新しい名前（「モジュールの編集」のほかに、タブと同じ「モジュール」の後に並ぶので「編集」だけ、もありうる）。
 
 ## Interfaces and Dependencies
 
-- 無くなるもの: グローバル設定 `topmenu_site`・`topmenu_element`・`topmenu_security`・`topmenu_user`・`topmenu_tools`・`topmenu_reports`（`config('topmenu_*')` は null、`[(topmenu_*)]` は空）、グローバル設定の小見出し「メニュー」、設定の行の型 `topmenu`（`EvoSettingsForm`）、`setModifiedConfig()`（`save_settings.processor.php`）、`menu.php` の関数 `buildMenu()`、言語キー `settings_section_menu`・`topmenu_items_title`・`topmenu_items_message`、`20261218_100000_split_element_menu.php` の警告。
-- 足すもの: マイグレーション `<ID>_retire_topmenu_settings`。本人の判断 2 が B なら、イベント 1 つ。
-- 変えないもの: メニューの HTML（タブの id・並び・項目の HTML）、項目ごとの権限の判定、`EvoElementList::entrances()`、`ManagerAPI` の権限の表、`EvoShell.reloadMenu()`、モジュールのタブの作り、ダッシュボード、DB のスキーマ、イベント `OnManagerMainFrameHeaderHTMLBlock`・`OnManagerPreFrameLoader`・`OnManagerFrameLoader`。
+- 無くなるもの: グローバル設定 `topmenu_site`・`topmenu_element`・`topmenu_security`・`topmenu_user`・`topmenu_tools`・`topmenu_reports`（`config('topmenu_*')` は null、`[(topmenu_*)]` は空）、グローバル設定の小見出し「メニュー」、設定の行の型 `topmenu`（`EvoSettingsForm`）、`setModifiedConfig()`（`save_settings.processor.php`）、`menu.php` の関数 `buildMenu()`、言語キー `settings_section_menu`・`topmenu_items_title`・`topmenu_items_message`、`20261218_100000_split_element_menu.php` の警告。M3 で案 B・C を選べば、タブ 1 つか 2 つ（id 7、案 C は 6 も）。
+- 足すもの: マイグレーション `<ID>_retire_topmenu_settings`。M3 で、メニュー用の言語キー `menu_*`（見出しと共用のキーの項目の分）。案 B・C なら、プロフィールの画面の「パスワード変更」のボタン。
+- 変えないもの: 項目ごとの権限の判定と行き先、画面の見出し、`EvoElementList::entrances()`、`ManagerAPI` の権限の表、`EvoShell.reloadMenu()`、モジュールのタブの作り、ダッシュボード、DB のスキーマ、イベント（メニューに項目を足すイベントは作らない）。M1・M2 では、メニューの HTML（タブの id・並び・名前・項目の HTML）も変えない。
