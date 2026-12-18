@@ -565,6 +565,14 @@ final class PreferenceResolver
         return max(0, (int)$this->detectString(['tinymce7_template_category_id']));
     }
 
+    /**
+     * アップデートで id に移せなかった、前の設定（カテゴリーの名前）。無ければ空
+     */
+    public function detectLegacyTemplateCategoryName(): string
+    {
+        return $this->detectString(['tinymce7_template_category']);
+    }
+
     public function detectEnterMode(): ?string
     {
         $keys = ['tinymce7_entermode', 'tinymce4_entermode', 'tinymce_entermode'];

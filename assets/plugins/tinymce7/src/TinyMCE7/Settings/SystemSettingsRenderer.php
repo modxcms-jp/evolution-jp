@@ -188,6 +188,13 @@ final class SystemSettingsRenderer
                 . '<select name="tinymce7_template_category_id" class="field-fixed-width">'
                 . $this->categoryOptions($preferences->detectTemplateCategoryId())
                 . '</select></label></div>';
+            // 前の設定（名前）が残っているときは知らせる。保存すると、この欄の空の値で前の設定が空になり、知らせも消える
+            $legacyName = $preferences->detectLegacyTemplateCategoryName();
+            if ($legacyName !== '') {
+                $html[] = '      <input type="hidden" name="tinymce7_template_category" value="">';
+                $html[] = '      <div class="tinymce7-settings__template-notice">'
+                    . hsc(sprintf($this->t('tinymce7_template_category_legacy_notice', 'No category named "%s" was found. Please choose the category again.'), $legacyName)) . '</div>';
+            }
             $html[] = '      <div>' . hsc($this->t('tinymce7_template_description', 'Content registered here can be inserted from the "Insert template" button or the Insert menu. Separate multiple IDs or names with commas. When a category is chosen, all chunks in that category are listed.')) . '</div>';
             $html[] = '    </td>';
             $html[] = '  </tr>';
@@ -204,10 +211,16 @@ final class SystemSettingsRenderer
     private function categoryOptions(int $currentId): string
     {
         $html = '<option value="0">' . hsc($this->t('tinymce7_template_category_none', 'None')) . '</option>';
-        $rows = db()->getRows(db()->select('id,category', '[+prefix+]categories', '', 'category ASC'));
-        foreach ($rows ?: [] as $row) {
-            $selected = ((int)$row['id'] === $currentId) ? ' selected="selected"' : '';
-            $html .= '<option value="' . (int)$row['id'] . '"' . $selected . '>' . hsc($row['category']) . '</option>';
+        $found = false;
+        foreach (manager()->getCategories() as $row) {
+            $isCurrent = (int)$row['id'] === $currentId;
+            $found = $found || $isCurrent;
+            $html .= '<option value="' . (int)$row['id'] . '"' . ($isCurrent ? ' selected="selected"' : '') . '>' . hsc($row['category']) . '</option>';
+        }
+        // 選んでいたカテゴリーが削除されたときは、気づけるように選んだ状態で出す
+        if ($currentId > 0 && !$found) {
+            $html .= '<option value="' . $currentId . '" selected="selected">'
+                . hsc(sprintf($this->t('tinymce7_template_category_missing', '(Category not found #%d)'), $currentId)) . '</option>';
         }
 
         return $html;
