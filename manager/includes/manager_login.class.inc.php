@@ -15,17 +15,17 @@ class EvoManagerLogin
     {
         session_regenerate_id(true);
 
-        $_SESSION['usertype'] = 'manager';
+        sessionv('*usertype', 'manager');
 
-        $_SESSION['mgrShortname'] = $user['username'];
-        $_SESSION['mgrFullname'] = $user['fullname'];
-        $_SESSION['mgrEmail'] = $user['email'];
-        $_SESSION['mgrValidated'] = 1;
-        $_SESSION['mgrInternalKey'] = $user['internalKey'];
-        $_SESSION['mgrFailedlogins'] = $user['failedlogincount'];
-        $_SESSION['mgrLogincount'] = $user['logincount'];
-        $_SESSION['mgrRole'] = $user['role'];
-        $_SESSION['mgrPermissions'] = manager()->getMgrPermissions($user['role']);
+        sessionv('*mgrShortname', $user['username']);
+        sessionv('*mgrFullname', $user['fullname']);
+        sessionv('*mgrEmail', $user['email']);
+        sessionv('*mgrValidated', 1);
+        sessionv('*mgrInternalKey', $user['internalKey']);
+        sessionv('*mgrFailedlogins', $user['failedlogincount']);
+        sessionv('*mgrLogincount', $user['logincount']);
+        sessionv('*mgrRole', $user['role']);
+        sessionv('*mgrPermissions', manager()->getMgrPermissions($user['role']));
 
         // 成功したので失敗回数を戻し、ログインの情報を更新する
         db()->update(
@@ -40,10 +40,11 @@ class EvoManagerLogin
             'internalKey=' . (int) $user['internalKey']
         );
 
-        $_SESSION['mgrLastlogin'] = request_time();
+        sessionv('*mgrLastlogin', request_time());
         // 表側のセッションの古い作成時刻を引き継がず、インストール前のセッション判定に切られないようにする
+        // ドットを含むキーなので sessionv() では入れ子になる。平らなキーのまま書く
         $_SESSION['modx.session.created.time'] = request_time();
-        $_SESSION['mgrDocgroups'] = manager()->getMgrDocgroups($user['internalKey']);
+        sessionv('*mgrDocgroups', manager()->getMgrDocgroups($user['internalKey']));
 
         if (evo()->hasPermission('remove_locks')) {
             manager()->remove_locks();
