@@ -513,6 +513,7 @@ function updateUser()
     $field = ['username' => $username];
     if ($changePassword) {
         $field['password'] = manager()->hashPassword(newPassword());
+        $newHash = $field['password'];
     }
     $rs = db()->update(
         db()->escape($field),
@@ -522,6 +523,11 @@ function updateUser()
     if (!$rs) {
         webAlert("An error occurred while attempting to update the user's data.");
         exit;
+    }
+
+    // 自分のパスワードを変えたら、このあとのログアウトの要求（a=8）が指紋の食い違いで先に破棄されないよう、指紋を入れ直す
+    if ($isSelf && $changePassword) {
+        sessionv('*mgrPasswordStamp', ManagerAPI::passwordStamp($newHash));
     }
 
     $field = validate();

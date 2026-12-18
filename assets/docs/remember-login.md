@@ -8,7 +8,7 @@
 
 https のときだけ働く。`EvoRememberLogin::enabled()` が、設定 `remember_login_days` が 1 以上で、`init::is_ssl()` が真のときに限って真を返す。偽のときは、トークンの発行も自動のログインもせず、ログイン画面の項目は今までどおり「ログイン名を記憶する」（ログイン名の cookie `modx_remember_manager` だけを決める）になる。設定を 0 にすると機能を止められる。
 
-`init::is_ssl()` は `HTTPS=on` だけを見る。TLS を手前の中継（リバースプロキシ）で終える構成では、サーバーの側で `HTTPS` を渡さないと、https で開いていても働かない（セッションの cookie の `Secure` と同じ条件）。
+判定は、起動時に `init::fix_ssl()` が `X-Forwarded-Proto: https` などを `HTTPS=on` に直したあとの `init::is_ssl()`。TLS を手前の中継で終える構成で、どのヘッダーまで https と認めるかは `cache-mechanism.md` の `secure` の項を参照（そこに載らない形では、サーバーの側で `HTTPS` を渡す）。
 
 ## 何が起きるか
 
@@ -26,6 +26,10 @@ https のときだけ働く。`EvoRememberLogin::enabled()` が、設定 `rememb
 | 盗まれたとみなしたとき（下） | そのユーザーの全ブラウザー |
 
 取り消された行から始まったセッションは、次の管理画面の要求（`ManagerAPI::refreshMgrPermissions()`）で切れる。パスワードを変えたときは、ほかの端末で開いている管理画面のセッションも切る（セッションにパスワードのハッシュの指紋 `mgrPasswordStamp` を持たせ、要求ごとに比べる。式は `ManagerAPI::passwordStamp()`）。変えた本人のセッションは続く（`save_password.processor.php` が指紋を入れ直す。ユーザーの編集画面で自分のパスワードを変えたときは、今までどおりログアウトする）。
+
+期限（`expires_at`）が来たら、トークンで始まったセッションも次の管理画面の要求で切れる（ほかの人の発行で期限切れの行が削除されたかどうかに関係なく、30 日に 1 回はパスワードを入れる）。
+
+パスワードのハッシュが作り直されると（古い形式のハッシュのユーザーが初めてパスワードでログインしたとき、PHP を上げて bcrypt の既定のコストが変わったあと。8.4 で 10 から 12。`password_policy.class.inc.php` の `password_needs_rehash()`）、指紋が変わるので、作り直しより前に始まったそのユーザーのほかのセッションが 1 回切れる（トークンがあれば GET で戻る）。ユーザーごとに 1 回だけ。
 
 ## 盗まれたとみなす条件
 

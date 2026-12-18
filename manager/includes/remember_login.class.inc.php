@@ -176,7 +176,7 @@ class EvoRememberLogin
     }
 
     /**
-     * トークンで始まった（または発行した）セッションの行が、まだ残っているか。
+     * トークンで始まった（または発行した）セッションの行が、まだ残っていて、期限が来ていないか。
      * セッションにトークンの ID がなければ true。表がないときは、行がないものとして false
      */
     public static function sessionStillValid(): bool
@@ -186,7 +186,8 @@ class EvoRememberLogin
             return true;
         }
         $tokens = self::tokens();
-        return $tokens->tableReady() && $tokens->exists($id, (int) sessionv('mgrInternalKey', 0));
+        return $tokens->tableReady()
+            && $tokens->isLive($id, (int) sessionv('mgrInternalKey', 0), request_time());
     }
 
     private static function tokens(): EvoCookieToken

@@ -211,6 +211,21 @@ class EvoCookieToken
         return (bool) $row;
     }
 
+    /**
+     * 行があり、期限が来ていないか（トークンで始まったセッションを続けてよいか）
+     */
+    public function isLive(int $id, int $userId, int $now): bool
+    {
+        $row = db()->getRow(
+            db()->select(
+                'id',
+                $this->table,
+                sprintf('id=%d AND internalKey=%d AND expires_at>%d', $id, $userId, $now)
+            )
+        );
+        return (bool) $row;
+    }
+
     public function delete(int $id): void
     {
         db()->delete($this->table, 'id=' . (int) $id);
