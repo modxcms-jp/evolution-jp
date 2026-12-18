@@ -1,7 +1,7 @@
 <?php
 
 /**
- * TinyMCE 7 の設定「チャンクのカテゴリ」を、カテゴリーの名前（tinymce7_template_category）から id（tinymce7_template_category_id）に移す（#2294）。
+ * TinyMCE 7 の設定「チャンクのカテゴリー」を、カテゴリーの名前（tinymce7_template_category）から id（tinymce7_template_category_id）に移す（#2294）。
  * 同じ名前のカテゴリーが見つかれば id を保存して古い行を消す。空の値は消すだけ。
  * 見つからないときは古い行を残し、警告のログを出す（TinyMCE 7 は古い行を読まないので、設定画面で選び直す）。
  * 古い行しか対象にしないので、2 回目は何も変わらない（見つからない値は同じ警告だけが出る）。
