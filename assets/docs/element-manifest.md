@@ -364,9 +364,9 @@ manifest.json を読めない（`manifest_error`）ことの知らせは、タ�
 - `properties` 列は JSON（`EvoElementProperties::encode()`）。DB の今の設定値（`values`）を残し、manifest.json のある要素は `definitions` を書かない。旧い雛形から入れる要素だけが、旧い雛形の定義を `definitions` に持つ。残す設定値は `EvoElementProperties::carryOverValues()` が決める: 今の行が旧形式の文字列なら、移行と同じ読み方（`fromLegacy()`）。今の行が `definitions` を持つ JSON（旧い雛形から入れた行）なら、今の実効値（既定値と設定値を合わせたもの）のうち、新しい定義の既定値と違うものだけを残し、実効値が空で新しい既定値が空でないものは空文字で残す。設定値にキーがある名前（明示の空文字を含む）は、新しい定義に `default` があるときだけ比べ、`default` が無い定義ではそのまま残す（空文字を渡す設定が消えない）。旧い雛形から manifest.json に替えて入れ直しても同じ。`definitions` の無い JSON は設定値をそのまま残す
 - スニペット・モジュールは、同名の行の本体・説明・版を書き換える。カテゴリーは新しい行のときだけ書く（利用者が移したカテゴリーを戻さない）。モジュールの `guid` も新しい行のときだけ
 - プラグインは、`legacyNames` の名前のプラグインを無効にし、同名の有効な行をすべて無効にして控えとして残してから、新しい行を入れる。新しい行に設定値・カテゴリー・イベントの実行順（`site_plugin_events.priority`）を引き継ぐ
-- テンプレートは同名の行の本体・説明・カテゴリーを書き換える。TV は同名の行を書き換え、テンプレートの紐付けを `templateAssignments` で作り直す
+- テンプレートは同名の行の本体・説明を書き換える。TV は同名の行を書き換え、テンプレートの紐付けを `templateAssignments` で作り直す
 - チャンクは、同名の行があるとき、`upgrade` が真なら書き換え、偽なら元の行に触れずに「名前-本体の版」の名前の別の行を入れる（アップデーターは `upgrade` が偽の要素を `plan()` で外すので、ここには来ない）
-- カテゴリーは、名前の行が無ければ作る
+- カテゴリーは、同名の行が無いときだけ manifest.json の名前で決める（`newRowCategory()`。名前の行が無ければ作る）。同名の行を上書きするときは触れず、カテゴリーの名前を変えた・要素を別のカテゴリーへ移したサイトでも、アップデートで戻らず、古い名前のカテゴリーが作り直されない。プラグインの入れ直しは前の行から引き継ぐ。`upgrade` が偽のチャンクの別の行は、元の行と同じカテゴリーに置く
 
 Web のインストーラー（`install/`）は、`install/setup.info.php` で `EvoSetup::elementPlan()`（`catalog()` と `plan()` を呼び、`same` を除く）の見立てを作り、オプション画面（`install/actions/options.php`）に並べる。オプション画面には、名前・版・説明を出す。チェックボックスの値は要素の名前で、種類ごとの欄（`template[]`・`tmplvar[]`・`chunk[]`・`module[]`・`plugin[]`・`snippet[]`）で送る。`user_disabled` のプラグインは、チェックを外した状態で「このサイトでは無効にしてあります」を添えて出す。実行の段は、`EvoElementInstaller::isSelected()` で選ばれた要素（名前で選んだもの、サンプルを入れるときの `sample` の要素、新規インストールの `base` の要素。アップデートでは選んだものだけ）を、`EvoSetup::installElements()` が種類の順に `install()` へ渡す（新規インストールは `install/instprocessor.php` から、アップデートは `EvoSetup::upgrade()` の中で）。CLI の `php evo.php migrate` も同じ `upgrade()` を呼び、オプション画面の初めのチェックと同じ要素（`EvoSetup::selectedByDefault()`。`user_disabled` のプラグインは入れない）を入れ直す。本体のファイルが無い要素はその要素だけ飛ばして結果に理由を出し（エラーの数には入れない）、DB の書き込みに失敗したらエラーとして数えて、その種類の残りを入れない。
 

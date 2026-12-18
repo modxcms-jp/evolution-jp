@@ -207,7 +207,7 @@ Tiny Cloud 公式の言語パック配布はダウンロード前提で CDN は�
 | `tinymce7_keep_scripts` | 本文の `<script>`・`<style>` を残すか（`1` = 残す、`0` = 消す）。未設定なら消します。管理画面のエディター（Quick Manager+ の編集を含む）だけに効き、フロント（`forfrontend`）では設定にかかわらず消します。「残す」のときだけ、`js/editor-setup.js` の `window.tinymce7KeepScriptsProtect`（正規表現）を TinyMCE の `protect` に足します（正規表現は JSON で渡せないため、`EditorInitializer` の初期化 JS で `config.protect` に連結します。設定ファイルが `protect` を持っていれば消さずに足します）。`protect` した部分は `escape()` で退避されるので、MODX タグ・日本語・絵文字も 1 文字も変わらず、無害化（`xss_sanitization`）は切りません（`valid_elements: '*[*]'` や `extended_valid_elements` は使いません）。`<!-- … -->` の中に script・style があるときは、コメントごと保護します。`<script-x>` のような別の要素名は対象にしません。貼り付け・ドロップした HTML（エディターの中での切り取り・貼り付けを含む）は、保護した部分のコメント（`<!--mce:protected …-->`）が取り出しで生の script に戻らないよう、「残す」のときだけ `PastePostProcess` で消します（`e.internal` では分けません）。ひな形の挿入とソースコードの編集は、利用者が意図して書く経路なので対象外です。制限: 属性の値や `<textarea>` の中に生の `<script>`・`<style>` を書いた形は保護しません（属性は属性ごと消え、textarea は中身が壊れます。`&lt;` で書きます）。後ろに `</script>` が無い script は保護されず消えます。Firefox では、本文が script だけのとき先頭に空の段落が入ります（「消す」でも同じです）。サイト共通の設定で、入力欄はシステム設定画面（a=17）にだけ出します。|
 | `tinymce7_template_docs` | ひな形にするリソースの ID（カンマ区切り）。未保存なら旧 TinyMCE 3 の `mce_template_docs` を読みます。|
 | `tinymce7_template_chunks` | ひな形にするチャンクの名前（カンマ区切り）。未保存なら旧 TinyMCE 3 の `mce_template_chunks` を読みます。|
-| `tinymce7_template_category` | このカテゴリに属するチャンクをすべてひな形にします（カテゴリ名で指定）。ひな形の 3 項目はサイト共通の設定で、入力欄はシステム設定画面（a=17）にだけ出します。|
+| `tinymce7_template_category_id` | このカテゴリーに属するチャンクをすべてひな形にします（カテゴリーの id で指定。名前を変えても外れません）。以前の `tinymce7_template_category`（名前の文字列）は、マイグレーションがカテゴリーの id に移します。ひな形の 3 項目はサイト共通の設定で、入力欄はシステム設定画面（a=17）にだけ出します。|
 | 互換キー (`tinymce_toolbar_preset`, `tinymce_menubar`, `tinymce4_entermode`, `tinymce_css_selectors` など) | 旧プラグインとの互換のために自動的に読み替えます。|
 
 ## イベントパラメーター
