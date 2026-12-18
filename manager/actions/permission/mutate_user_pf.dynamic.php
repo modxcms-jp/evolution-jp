@@ -109,6 +109,9 @@ $_country_lang = userFormCountries();
                     <?= lang('update') ?>
                 </a>
             </li>
+            <?php if (evo()->hasPermission('change_password')): ?>
+            <li><a href="#" onclick="EvoShell.go('index.php?a=28');"><?= lang('change_password') ?></a></li>
+            <?php endif; ?>
             <li><a href="#" onclick="EvoShell.go('index.php?a=2');"><?= lang('cancel') ?></a></li>
         </ul>
     </div>
