@@ -920,7 +920,6 @@ return [
     "settings_section_login" => 'ログイン',
     "settings_section_mail_sending" => '送信',
     "settings_section_mail_texts" => 'メールの文面',
-    "settings_section_menu" => 'メニュー',
     "settings_section_new_resources" => '新しいリソースの初期値',
     "settings_section_other" => 'その他',
     "settings_section_plugins" => 'プラグイン',
@@ -1345,8 +1344,6 @@ return [
 
 
 
-    "topmenu_items_title" => '管理画面のメニュー構成',
-    "topmenu_items_message" => '管理画面のトップメニューの構成を設定します。権限が割り当てられていない操作はここで指定してもメニュー表示されません。',
 
     "open" => '開く',
 

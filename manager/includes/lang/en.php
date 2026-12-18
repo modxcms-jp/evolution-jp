@@ -918,7 +918,6 @@ return [
     "settings_section_login" => 'Login',
     "settings_section_mail_sending" => 'Sending',
     "settings_section_mail_texts" => 'Message texts',
-    "settings_section_menu" => 'Menu',
     "settings_section_new_resources" => 'Defaults for new resources',
     "settings_section_other" => 'Other',
     "settings_section_plugins" => 'Plugins',
@@ -1343,8 +1342,6 @@ return [
 
 
 
-    "topmenu_items_title" => 'Top menu structure',
-    "topmenu_items_message" => 'Top menu structure in the manager interface',
 
     "open" => 'Open',
 
