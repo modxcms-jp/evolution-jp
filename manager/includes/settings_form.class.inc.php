@@ -176,16 +176,14 @@ final class EvoSettingsForm
     }
 
     /**
-     * その scope の画面に出す設定キー（topmenu の欄も含む）。
+     * その scope の画面に出す設定キー。
      * ユーザー設定として保存してよい本体の名前で、プラグインの欄は含まない。
      */
     public static function names(string $scope): array
     {
         $names = [];
         foreach (self::scopeRows($scope) as $row) {
-            if (($row['type'] ?? '') === 'topmenu') {
-                $names = array_merge($names, array_keys($row['items']));
-            } elseif (isset($row['key'])) {
+            if (isset($row['key'])) {
                 $names[] = $row['key'];
             }
         }
@@ -477,8 +475,6 @@ final class EvoSettingsForm
                 return $this->select($row);
             case 'password':
                 return $this->password($row);
-            case 'topmenu':
-                return $this->topmenu($row);
             case 'path':
                 if (!$this->isSystem()) {
                     // 既定値の表示とリセットは、グローバル設定だけ（空は「システム設定に従う」）
@@ -670,20 +666,6 @@ final class EvoSettingsForm
             self::PASSWORD_MASK,
             $this->attributes($row['attr'] ?? ['style' => 'width: 250px;'])
         ) . "\n";
-    }
-
-    /**
-     * 上部メニューの項目名（1 行の中の入れ子の表に、項目ごとの欄を並べる）
-     */
-    private function topmenu(array $row): string
-    {
-        $html = '<table>';
-        foreach ($row['items'] as $key => $label) {
-            $html .= '<tr><td>' . $label . '</td><td>'
-                . $this->textInput(['key' => $key, 'attr' => ['style' => 'width:350px;']])
-                . "</td></tr>\n";
-        }
-        return $html . '</table>';
     }
 
     /**
