@@ -76,7 +76,7 @@ php evo.php login:places --user=1
 
 ## スナップショット
 
-スナップショットでは、この表を構造だけ書く（`EvoBackupManager::logTables()`。`backup.md`）。画面から表を空にする入口（`EvoDbTables::truncatable()`）には含めない。消すのは保存日数で行う。
+スナップショットでは、この表を構造だけ書く（`EvoBackupManager::structureOnlyTables()`。`backup.md`）。画面から表を空にする入口（`EvoDbTables::truncatable()`）には含めない。消すのは保存日数で行う。
 
 ## 範囲外
 

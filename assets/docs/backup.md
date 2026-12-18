@@ -35,7 +35,7 @@
 
 `mysqldump` の出力（`--skip-triggers` を付けた、`DELIMITER` を含まないもの）も、この約束で読める。
 書き手は 2 つある。管理画面はいつも PHP の書き手を使う。CLI の `db:snapshot`・`db:export` は既定で `mysqldump`、`--driver=php` で PHP の書き手を使い、`db:import` の復元の前の控えはいつも `mysqldump` で書く。復元はどちらの出力も読む。
-`db:snapshot` は、管理画面のスナップショットと同じ中身にする（ログの表は構造だけ。どの表かは `EvoBackupManager::logTables()` を正とする。ログイン履歴の表も含み、戻した先の履歴を消さず、個人に結びつく値をスナップショットのファイルに入れない）。`mysqldump` では、ログの表を外した 1 回目と、ログの表だけを `--no-data --skip-add-drop-table` で書く 2 回目を続け、2 回目の `CREATE TABLE` を `CREATE TABLE IF NOT EXISTS` にする（`--ignore-table-data` は MariaDB と新しい MySQL にしか無いので使わない）。
+`db:snapshot` は、管理画面のスナップショットと同じ中身にする（ログの表とログインを保つトークンの表は構造だけ。どの表かは `EvoBackupManager::structureOnlyTables()` を正とする。ログイン履歴の表も含み、戻した先の履歴を消さず、個人に結びつく値をスナップショットのファイルに入れない）。`mysqldump` では、ログの表を外した 1 回目と、ログの表だけを `--no-data --skip-add-drop-table` で書く 2 回目を続け、2 回目の `CREATE TABLE` を `CREATE TABLE IF NOT EXISTS` にする（`--ignore-table-data` は MariaDB と新しい MySQL にしか無いので使わない）。
 
 復元はダンプのファイルを 1 行ずつ読み、文ごとに実行する（ファイル全体をメモリに読まない）。
 
