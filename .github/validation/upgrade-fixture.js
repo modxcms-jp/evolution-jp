@@ -498,6 +498,7 @@ function cmdRecordMigrations(args) {
 // - manager_login_log の表がある（アップグレード前に無かった表を create_tables.sql が作った）
 // - 同梱のプラグイン・スニペット・モジュールが、assets/ の manifest.json の版で登録されている（新規も、古い版からの更新も）
 // - system_eventnames が install/sql/system_eventnames.sql と同じ（旧名の行が今の名前になっている）
+// - 廃止した設定 topmenu_*（管理画面のメニュー）の行が残っていない（#2287）
 // - 公開側のトップが 200
 const ELEMENT_TABLES = { plugin: 'site_plugins', snippet: 'site_snippets', module: 'site_modules' };
 
@@ -570,6 +571,10 @@ async function cmdVerifyUpgrade(args) {
     const rows = new Map(sql(`SELECT id, name FROM ${PREFIX}system_eventnames`).split('\n').filter(Boolean).map(l => l.split('\t')));
     const wrong = [...expected].filter(([id, name]) => rows.get(id) !== name).map(([id, name]) => `${id}: ${rows.get(id) || '行なし'} → ${name}`);
     check('system_eventnames が同梱の一覧と同じ', wrong.length === 0, wrong.slice(0, 5).join(' / '));
+
+    // 廃止した設定（マイグレーション 20261218_310000_retire_topmenu_settings が消す）
+    const topmenu = sql(`SELECT COUNT(*) FROM ${PREFIX}system_settings WHERE setting_name LIKE 'topmenu\\_%'`);
+    check('廃止した設定 topmenu_* の行が無い', topmenu === '0', `${topmenu} 行`);
 
     // 公開側
     let status = 0;
