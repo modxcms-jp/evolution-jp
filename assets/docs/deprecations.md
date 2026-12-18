@@ -516,7 +516,7 @@ PR・Issue: #2130
 
 ### エレメント管理（a=76）
 
-エレメント管理の画面（`index.php?a=76`。種類ごとのタブを 1 画面に並べたもの）を消し、種類ごとの一覧とエレメント一覧に分けた。警告: システムログ（メニュー「エレメント」を独自の並びにしていて、その中に `element_management` があるサイトだけ。`php evo.php log:search "element_management"`）。
+エレメント管理の画面（`index.php?a=76`。種類ごとのタブを 1 画面に並べたもの）を消し、種類ごとの一覧とカテゴリー一覧に分けた。警告: システムログ（メニュー「エレメント」を独自の並びにしていて、その中に `element_management` があるサイトだけ。`php evo.php log:search "element_management"`）。
 
 | 前 | 今 | 見分ける属性 |
 | --- | --- | --- |
@@ -525,19 +525,19 @@ PR・Issue: #2130
 | 「チャンク」タブ（`#tabChunks`） | チャンク一覧 `index.php?a=140` | `[data-element-list="chunk"]` |
 | 「スニペット」タブ（`#tabSnippets`） | スニペット一覧 `index.php?a=141` | `[data-element-list="snippet"]` |
 | 「プラグイン」タブ（`#tabPlugins`） | プラグイン一覧 `index.php?a=142` | `[data-element-list="plugin"]` |
-| 「エレメント一覧」タブ（`#tabCategory`。全種類をカテゴリー別に並べる） | エレメント一覧 `index.php?a=143` | `[data-element-categories]` |
+| 「エレメント一覧」タブ（`#tabCategory`。全種類をカテゴリー別に並べ、カテゴリーの削除リンクがあった） | カテゴリー一覧 `index.php?a=143`（カテゴリーの名前・種類ごとのエレメントの数・名前の変更・削除。エレメントは種類ごとの一覧にカテゴリー別に並ぶ） | `[data-element-categories]` |
 
 - `index.php?a=76` は、ほかの存在しない `a` と同じ扱い（「まだ実装されていない機能」の画面）になる。転送はしない。ブックマークと、外のプラグイン・モジュールのリンクは、上の表の番号に直す。プラグインが `OnManagerMainFrameHeaderHTMLBlock` などで画面の番号 76 を見ている枝は、動かなくなる
 - タブの id（`#elementsPane` と、表の 6 つの `#tab…`）と JS の変数 `tpElements` は無くなった。外のテーマの CSS・プラグインの JS は、表の属性（`<div class="sectionBody" data-element-list="template">` など）で選ぶ
-- 保存して閉じる・削除・キャンセルのあとは、その種類の一覧へ戻る（前は a=76）。カテゴリーの削除のあとはエレメント一覧（a=143）へ戻る
+- 保存して閉じる・削除・キャンセルのあとは、その種類の一覧へ戻る（前は a=76）。カテゴリーの名前の変更（`index.php?a=502`。POST と CSRF トークンが要る）と削除のあとはカテゴリー一覧（a=143）へ戻る。名前の変更は、空・45 文字を超える・ほかのカテゴリーと同じ名前のとき保存せず、ダイアログで知らせる。キャッシュは消さない（カテゴリー名はキャッシュに入らない）。カテゴリーを名前で指定している設定（TinyMCE 7 の「チャンクのカテゴリ」など）は、名前を変えると黙って外れるので、合わせて直す（id で持つ形への変更は #2294）。同梱のエレメントのアップデートで、変えたカテゴリー名が元に戻ることがある（#2295）
 - 一覧の「〜を作成」ボタンは、新規作成の権限（`new_template` など）がある人にだけ出る。前は、編集の権限だけの人にも出て、押すと権限のエラーになった
-- メニューの項目 `element_management` は無くなり、`template_list`・`tmplvar_list`・`chunk_list`・`snippet_list`・`plugin_list`・`element_list` の 6 つになった。設定 `topmenu_element`（グローバル設定の「メニュー」の「エレメント」）が既定のままのサイトは、アップデートのマイグレーション（`20261218_100000_split_element_menu`）が新しい既定値（6 つと `manage_files`）に替える。独自の値にしていたサイトは書き換えない。値に残った `element_management` は項目が無いので表示されず、メニュー「エレメント」に一覧が出なくなる。6 つの名前を設定に足すと出る（足さなくても、ダッシュボードのアイコンからは開ける。設定 `topmenu_*` そのものは #2287 で廃止の予定）
-- ダッシュボードの「エレメント管理」のアイコンは無くなり、`[+iconElements+]` と旧式の `[+ResourcesIcon+]` は、開ける一覧のアイコン（種類ごとの 5 つとエレメント一覧。権限で出し分ける）を並べて出す。プレースホルダの名前とテーマの設定 `iconElements` は変えていないので、`manager_welcome_tpl` で差し替えたテンプレートは書き換えなくてよい（アイコンが 1 つから最大 6 つに増える）。同梱の `welcome.tpl` は、`[+iconElements+]` を独立した行にした
-- ダッシュボードの種類ごとのアイコンは、32×32 の画像 `template.png`・`tmplvar.png`・`chunk.png`・`snippet.png`・`plugin.png`（エレメント一覧は今までの `elements.png`）。自前の `images/` を持つテーマは、`images/icons/32x/` にその名前の画像を置くとテーマの画像が使われ、置かなければ共通の画像（`media/style/common/images/icons/32x/`）が使われる（判定は `manager_style_image_file()`。`[+iconElements+]` と `[+ResourcesIcon+]` のどちらも同じ）。`$_style` には、同じ判定で決めたパスが `icons_template_large`・`icons_tmplvar_large`・`icons_chunk_large`・`icons_snippet_large`・`icons_plugin_large` として入る
-- 自前の `welcome.php` を持つ外のテーマは、`iconElements()` が `index.php?a=76` を直書きしていると、アイコンの行き先が「まだ実装されていない機能」の画面になる。共通の `welcome.php`（`manager/media/style/common/welcome.php`）と同じく、`EvoElementList::entrances()` を回してアイコンを並べる形に直す
+- メニューの項目 `element_management` は無くなり、`template_list`・`tmplvar_list`・`chunk_list`・`snippet_list`・`plugin_list`・`category_list`（カテゴリー一覧。メニューの表示名は「カテゴリー」）の 6 つになった。設定 `topmenu_element`（グローバル設定の「メニュー」の「エレメント」）が既定のままのサイトは、アップデートのマイグレーション（`20261218_100000_split_element_menu`）が新しい既定値（6 つと `manage_files`）に替える。独自の値にしていたサイトは書き換えない。値に残った `element_management` は項目が無いので表示されず、メニュー「エレメント」に一覧が出なくなる。6 つの名前を設定に足すと出る（足さなくても、ダッシュボードのアイコンからは開ける。設定 `topmenu_*` そのものは #2287 で廃止の予定）
+- ダッシュボードの「エレメント管理」のアイコンは無くなり、`[+iconElements+]` と旧式の `[+ResourcesIcon+]` は、開ける一覧のアイコン（種類ごとの 5 つ。権限で出し分ける。カテゴリー一覧はメニューだけで、アイコンは無い）を並べて出す。プレースホルダの名前とテーマの設定 `iconElements` は変えていないので、`manager_welcome_tpl` で差し替えたテンプレートは書き換えなくてよい（アイコンが 1 つから最大 5 つに増える）。同梱の `welcome.tpl` は、`[+iconElements+]` を独立した行にした
+- ダッシュボードの種類ごとのアイコンは、32×32 の画像 `template.png`・`tmplvar.png`・`chunk.png`・`snippet.png`・`plugin.png`（`elements.png` はダッシュボードで使わなくなった）。自前の `images/` を持つテーマは、`images/icons/32x/` にその名前の画像を置くとテーマの画像が使われ、置かなければ共通の画像（`media/style/common/images/icons/32x/`）が使われる（判定は `manager_style_image_file()`。`[+iconElements+]` と `[+ResourcesIcon+]` のどちらも同じ）。`$_style` には、同じ判定で決めたパスが `icons_template_large`・`icons_tmplvar_large`・`icons_chunk_large`・`icons_snippet_large`・`icons_plugin_large` として入る
+- 自前の `welcome.php` を持つ外のテーマは、`iconElements()` が `index.php?a=76` を直書きしていると、アイコンの行き先が「まだ実装されていない機能」の画面になる。共通の `welcome.php`（`manager/media/style/common/welcome.php`）と同じく、`EvoElementList::entrances()` を回してアイコンを並べる形に直す（返すのは種類ごとの 5 つ）
 - 権限が無くてアイコンが 1 つも出ない行（`<div class="dashboard-buttons">` の中が空）は、出さなくなった
 - 英語の言語キー `delete_category` を、確認の文（`Are you sure you want to delete this category name?`）からリンクの名前（`Delete category name`）に変えた（日本語は「カテゴリー名を削除」のまま）。確認の文は `confirm_delete_category`
-- 言語キー `element_management`（「エレメント管理」）は、本体は使わなくなったが残してある。英語の `element_categories` は `Combined View` から `Element List` に変えた
+- 言語キー `element_management`（「エレメント管理」）・`element_categories`（「エレメント一覧」）・`category_msg` は消した。カテゴリー一覧の言語キーは `category_list`（見出し）・`categories`（メニューの表示名）
 
 PR・Issue: #2089
 

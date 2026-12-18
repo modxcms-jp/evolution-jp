@@ -7,25 +7,21 @@ require_once __DIR__ . '/element_properties_form.class.inc.php';
  *
  * - rows($type): 1 種類の全件をカテゴリーと結合して取る
  * - renderType($type): 1 種類の一覧（カテゴリーごとの入れ子の ul）
- * - renderCategories(): 管理できる全種類をカテゴリー別に並べた一覧（ul の中身）
- * - entrances(): 今の利用者が開ける一覧の画面（メニュー・ダッシュボードのアイコンが使う）
+ * - entrances(): 今の利用者が開ける種類ごとの一覧の画面（メニュー・ダッシュボードのアイコンが使う）
  *
  * 出力する値は、出す直前にこのクラスで hsc() する。
  * 状態を持たない静的クラス。
  */
 final class EvoElementList
 {
-    /** カテゴリー別の一覧で、同じカテゴリー・同じ名前の行を並べる種類の順（そのあとは id の順） */
-    private const CATEGORY_TYPES = ['plugin', 'snippet', 'chunk', 'template', 'tmplvar', 'module'];
-
-    /** 一覧の画面を並べる順（メニュー・ダッシュボード）。最後にエレメント一覧（キーは element） */
+    /** 一覧の画面を並べる順（メニュー・ダッシュボード） */
     private const ENTRANCE_TYPES = ['template', 'tmplvar', 'chunk', 'snippet', 'plugin'];
 
     /**
-     * 今の利用者が開ける一覧の画面。並びは種類ごとの一覧（ENTRANCE_TYPES）・エレメント一覧。
+     * 今の利用者が開ける種類ごとの一覧の画面（ENTRANCE_TYPES の順）。カテゴリー一覧（a=143）はメニューだけにあり、ここには含めない。
      * 開けるかは、入口と同じ manager()->canOpenRoute(<画面の番号>) で決める
      *
-     * @return array[] キー（template・tmplvar・chunk・snippet・plugin・element）=> [
+     * @return array[] キー（template・tmplvar・chunk・snippet・plugin）=> [
      *     'title' => 画面の名前（エスケープ前）, 'label' => メニューの項目名（「一覧」を付けない短い名前。エスケープ前）,
      *     'action' => 画面の番号, 'url' => URL（エスケープ前）,
      *     'icon' => ダッシュボードの画像のパス（manager/ からの相対。テーマに画像が無ければ共通の画像。エスケープ前）,
@@ -33,37 +29,21 @@ final class EvoElementList
      */
     public static function entrances(): array
     {
-        $screens = [];
+        $entrances = [];
         foreach (self::ENTRANCE_TYPES as $type) {
             $list = EvoElementTypes::get($type)['list'];
-            $screens[$type] = [
-                'kind' => $type,
-                'title' => $list['title'],
-                'label' => EvoElementTypes::get($type)['title'],
-                'icon' => $list['icon'],
-            ];
-        }
-        $screens['element'] = [
-            'kind' => 'category',
-            'title' => 'element_categories',
-            'label' => 'element_categories',
-            'icon' => 'elements',
-        ];
-
-        $entrances = [];
-        foreach ($screens as $key => $screen) {
-            $action = EvoFormFlow::screen($screen['kind'], 'close');
+            $action = EvoFormFlow::screen($type, 'close');
             if (!manager()->canOpenRoute($action)) {
                 continue;
             }
-            $entrances[$key] = [
-                'title' => lang($screen['title']),
-                'label' => lang($screen['label']),
+            $entrances[$type] = [
+                'title' => lang($list['title']),
+                'label' => lang(EvoElementTypes::get($type)['title']),
                 'action' => $action,
-                'url' => EvoFormFlow::closeUrl($screen['kind']),
+                'url' => EvoFormFlow::closeUrl($type),
                 // テーマが $_style で画像を指定していればそれを、無ければテーマか共通の画像（判定は manager_style_image_file()）
-                'icon' => style("icons_{$screen['icon']}_large")
-                    ?: manager_style_image_file("icons/32x/{$screen['icon']}.png"),
+                'icon' => style("icons_{$list['icon']}_large")
+                    ?: manager_style_image_file("icons/32x/{$list['icon']}.png"),
             ];
         }
         return $entrances;
@@ -154,79 +134,6 @@ final class EvoElementList
             );
         }
         return $output . '</ul></ul>';
-    }
-
-    /**
-     * 管理できる全種類をカテゴリー別に並べた一覧（ul の中身。呼び出し側が ul で囲む）。
-     * カテゴリー名の横の削除のリンクは、保存の権限（canSaveAnyElement()）があるときだけ
-     */
-    public static function renderCategories(): string
-    {
-        $items = [];
-        foreach (self::CATEGORY_TYPES as $type) {
-            if (!manager()->canManageElement($type)) {
-                continue;
-            }
-            foreach (self::rows($type) as $row) {
-                $row['type'] = $type;
-                $items[] = $row;
-            }
-        }
-        if (!$items) {
-            return '';
-        }
-
-        $category = [];
-        $name = [];
-        $typeOrder = [];
-        $ids = [];
-        foreach ($items as $n => $item) {
-            $category[$n] = $item['category'];
-            $name[$n] = $item['name'];
-            $typeOrder[$n] = array_search($item['type'], self::CATEGORY_TYPES, true);
-            $ids[$n] = (int) $item['id'];
-        }
-        array_multisort(
-            $category, SORT_ASC,
-            $name, SORT_ASC,
-            $typeOrder, SORT_ASC,
-            $ids, SORT_ASC, SORT_NUMERIC,
-            $items
-        );
-
-        $deletable = manager()->canSaveAnyElement();
-        $output = '';
-        $preCat = null;
-        foreach ($items as $item) {
-            if ($preCat !== $item['category']) {
-                $output .= $preCat === null ? '' : '</ul>';
-                $output .= '<li><strong>' . hsc($item['category']) . '</strong>';
-                if ($deletable && $item['category_id'] !== null) {
-                    $output .= sprintf(
-                        ' (<a href="index.php?a=501&amp;catId=%d" data-evo-post data-evo-confirm="%s"'
-                        . ' data-evo-confirm-title="%s">%s</a>)',
-                        (int) $item['category_id'],
-                        hsc(lang('confirm_delete_category')),
-                        hsc(lang('delete_category')),
-                        lang('delete_category')
-                    );
-                }
-                $output .= '<ul>';
-                $preCat = $item['category'];
-            }
-            $definition = EvoElementTypes::get($item['type']);
-            $class = self::dimClass($definition, $item);
-            $summary = element_version_html($item['version']) . element_description_html($item['description']);
-            $output .= sprintf(
-                '<li><span %s><a href="%s">%s</a></span> (%s)%s</li>',
-                $class === '' ? '' : ' class="' . $class . '"',
-                hsc(self::editUrl($item['type'], $item['id'])),
-                hsc($item['name']),
-                lang($definition['title']),
-                trim($summary) !== '' ? ' - ' . $summary : ''
-            );
-        }
-        return $output . '</ul>';
     }
 
     /** dim の条件に合う行の class。合わなければ（dim の無い種類も）空文字 */
