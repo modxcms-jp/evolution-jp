@@ -34,7 +34,7 @@ function check(name, ok, detail = '') {
         check('シェル: 編集画面が X-Evo-Pane の断片で返る', pane === '1' && !/<\s*html\b/i.test(body), `pane=${pane}`);
         check('シェル: #mainPane と #topMenu が 1 つずつ', s.mainPane === 1 && s.topMenu === 1 && !s.htmlInPane, JSON.stringify({ mainPane: s.mainPane, topMenu: s.topMenu }));
 
-        // 2-2. エレメントの種類ごとの一覧（a=138〜142）とエレメント一覧（a=143）を、シェルの移動と全体の読み込みの両方で開く。
+        // 2-2. エレメントの種類ごとの一覧（a=138〜142）とカテゴリー一覧（a=143）を、シェルの移動と全体の読み込みの両方で開く。
         // 画面の番号は、ヘッダーとフッターを出す番号の一覧（manager/index.php）に書き漏らすと、全体の読み込みだけが壊れる
         const elementLists = [
             [138, '[data-element-list="template"]'], [139, '[data-element-list="tmplvar"]'],

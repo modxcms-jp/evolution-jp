@@ -29,7 +29,7 @@ final class EvoFormFlow
         'tmplvar' => ['new' => 300, 'edit' => 301, 'close' => 139],
         'plugin' => ['new' => 101, 'edit' => 102, 'close' => 142],
         'module' => ['new' => 107, 'edit' => 108, 'close' => 106],
-        // エレメント一覧。全種類をカテゴリー別に並べる画面で、カテゴリーの削除のあとの戻り先
+        // カテゴリー一覧。カテゴリーの名前の変更・削除のあとの戻り先
         'category' => ['close' => 143],
         'role' => ['new' => 38, 'edit' => 35, 'close' => 86],
         'user' => ['new' => 11, 'edit' => 12, 'profile' => 74, 'close' => 75],

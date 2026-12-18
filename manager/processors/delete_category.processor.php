@@ -8,4 +8,5 @@ if (!manager()->canSaveAnyElement()) {
 }
 
 manager()->deleteCategory(get_intvar('catId'));
+manager()->notice(lang('notice_category_deleted'));
 header('Location: ' . EvoFormFlow::closeUrl('category'));

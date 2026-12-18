@@ -80,7 +80,7 @@ class ManagerAPI
         'element.chunk.manage' => ['any' => ['new_chunk', 'edit_chunk']],
         'element.plugin.manage' => ['any' => ['new_plugin', 'edit_plugin']],
         'element.module.manage' => ['any' => ['new_module', 'edit_module']],
-        // エレメント一覧（a=143）を開く。テンプレート・スニペット・チャンク・プラグインのどれかを管理できる（モジュールは a=106）
+        // カテゴリー一覧（a=143）を開く。テンプレート・スニペット・チャンク・プラグインのどれかを管理できる（モジュールは a=106）
         'element.manager.open' => ['any_operation' => [
             'element.template.manage', 'element.snippet.manage', 'element.chunk.manage', 'element.plugin.manage',
         ]],
@@ -159,7 +159,7 @@ class ManagerAPI
         '140' => 'element.chunk.manage', // チャンク一覧
         '141' => 'element.snippet.manage', // スニペット一覧
         '142' => 'element.plugin.manage', // プラグイン一覧
-        '143' => 'element.manager.open', // エレメント一覧
+        '143' => 'element.manager.open', // カテゴリー一覧
     ];
 
     /** @var array|null モジュールの ID → その利用者がグループ経由で実行できるか（グループの指定があるモジュールだけ） */
@@ -1268,8 +1268,8 @@ class ManagerAPI
 
     /**
      * その種類のエレメントの管理を開けるか（新規作成か編集のどちらかの権限がある）。
-     * 使う場所: 種類ごとの一覧の入口（a=138〜142。ROUTE_OPERATIONS）、エレメント一覧（a=143）に並べる種類
-     * （EvoElementList::renderCategories()）、メニューのモジュールの管理（frames/menu.php）、ダッシュボードのモジュールのアイコン
+     * 使う場所: 種類ごとの一覧の入口（a=138〜142。ROUTE_OPERATIONS）、カテゴリー一覧（a=143）に数を出す種類
+     * （category_list.static.php）、メニューのモジュールの管理（frames/menu.php）、ダッシュボードのモジュールのアイコン
      * （main/welcome.static.php）、モジュール管理（a=106。element/modules.static.php）の画面。
      * exec_module だけのロールは a=106 を開けず、メニューのモジュールの一覧から実行する
      *
@@ -1286,10 +1286,9 @@ class ManagerAPI
     }
 
     /**
-     * エレメント一覧（a=143）を開けるか。
+     * カテゴリー一覧（a=143）を開けるか。
      * テンプレート・スニペット・チャンク・プラグインのどれかを管理できる（モジュールは別の入口 a=106）。
-     * a=143 の入口（ROUTE_OPERATIONS）と同じ操作を見る。メニューとダッシュボードのアイコンは
-     * EvoElementList::entrances()（canOpenRoute()）で出し分ける
+     * a=143 の入口（ROUTE_OPERATIONS）と同じ操作を見る。メニューの項目も canOpenRoute() で出し分ける
      *
      * @return bool
      */
@@ -1300,7 +1299,7 @@ class ManagerAPI
 
     /**
      * テンプレート・スニペット・チャンク・プラグイン・モジュールのどれかを保存できるか。
-     * 使う場所: カテゴリの削除（delete_category.processor.php）と、エレメント一覧（a=143）の削除リンク
+     * 使う場所: カテゴリーの削除（delete_category.processor.php）・名前の変更（rename_category.processor.php）と、カテゴリー一覧（a=143）の変更・削除の欄
      *
      * @return bool
      */

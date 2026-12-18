@@ -122,7 +122,7 @@ $GLOBALS['action_list'] = [
     '140' => 'Viewing chunks',
     '141' => 'Viewing snippets',
     '142' => 'Viewing plugins',
-    '143' => 'Viewing elements by category',
+    '143' => 'Viewing categories',
 
     '300' => 'Create Template Variable',
     '301' => 'Edit Template Variable',
@@ -139,6 +139,7 @@ $GLOBALS['action_list'] = [
     '201' => 'Viewing style guide',
     '202' => 'Viewing style guide sample',
     '501' => 'Delete category',
+    '502' => 'Rename category',
     '998' => 'Custom action with style',
     '999' => 'Custom action',
 ];

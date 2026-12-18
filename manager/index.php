@@ -820,8 +820,8 @@ switch (manager()->action) {
     case 142: // プラグイン一覧
         include_once($action_path . 'element/element_list.static.php');
         break;
-    case 143: // エレメント一覧（全種類をカテゴリー別に並べる）
-        include_once($action_path . 'element/element_categories.static.php');
+    case 143: // カテゴリー一覧（名前の変更・削除）
+        include_once($action_path . 'element/category_list.static.php');
         break;
     case 83: // Export to file
         include_once($action_path . 'tool/export_site.static.php');
@@ -873,6 +873,9 @@ switch (manager()->action) {
         break;
     case 501: //delete category
         include_once($prc_path . 'delete_category.processor.php');
+        break;
+    case 502: // rename category
+        include_once($prc_path . 'rename_category.processor.php');
         break;
     case 998: //Output of OnManagerPageInit with Header/Footer
         if (is_array($evtOutOnMPI)) {
