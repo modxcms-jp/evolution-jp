@@ -1,0 +1,30 @@
+{
+    "version": 1,
+    "plan_id": "2026-12-17-element-type-screens",
+    "run_id": "2026-12-17-element-type-screens-001",
+    "skill": "exec-plan-runner",
+    "generated_at": "2026-12-18T14:20:00+09:00",
+    "status": "proposed",
+    "source_files": [
+        "learning.json",
+        "pruning.json"
+    ],
+    "changes": [
+        {
+            "id": "change-079",
+            "action": "add",
+            "target": ".agent/agents/planner.md",
+            "summary": "段階ごとの PR を分ける計画では、最後以外の PR は Issue に紐づけないブランチから出す（紐づいたブランチの PR は Refs でもマージで Issue を閉じる）",
+            "source_ref": "finding-001",
+            "confidence": "medium"
+        },
+        {
+            "id": "change-080",
+            "action": "add",
+            "target": ".agent/agents/planner.md",
+            "summary": "画面を足す計画では、本人に見てもらう前に、画面の名前とメニューの文言を短い選択肢で聞いて決める",
+            "source_ref": "finding-002",
+            "confidence": "medium"
+        }
+    ]
+}
