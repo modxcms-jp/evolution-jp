@@ -408,7 +408,7 @@ DocumentParser への影響: `getSettings()` の `token_auth()` の次に、自�
 - Issue: #1893
 - ブランチ: `feat/1893-remember-login-token`（`gh issue develop` で Issue に紐づけ済み。計画の記録と作業はこのブランチで行い、最後の PR 4 はこのブランチから出す）。紐づいたブランチの PR は本文が `Refs` でもマージで Issue を閉じるので、PR 1〜3 は紐づけないブランチ（`git push origin HEAD:refs/heads/<名前>` で作る）から出す
 - PR 1（段階 1）: #2291、ブランチ `refactor/1893-manager-login`（base main）
-- PR 2（段階 2・3）: ブランチ `feat/1893-remember-login-core`（PR 1 のマージ前なので base は `refactor/1893-manager-login`。マージ後に main へ切り替える）
+- PR 2（段階 2・3）: #2302、ブランチ `feat/1893-remember-login-core`（PR 1 のマージ前なので base は `refactor/1893-manager-login`。マージ後に main へ切り替える）
 - 本人の判断: Issue #1893 のコメント（2026-12-17）。この計画の Decision Log の「決まったこと」と同じ内容
 - 関係する Issue: #1892（閉）、#482、#1750（閉）、#2236（閉）
 - 関係する計画: `.agent/plans/2026-12-14-manager-login-history.md`（Decision Log の「#1893 との共通の作り」。この計画の Decision Log で決めた）
