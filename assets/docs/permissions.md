@@ -41,8 +41,8 @@
 | | `view_unpublished`・`view_schedule` | 未公開の文書を見る・予約の一覧 |
 | エレメント | `new_template`・`edit_template`・`save_template`・`delete_template` | テンプレート。スニペット・チャンク・プラグイン・モジュールも、それぞれ `new_*`・`edit_*`・`save_*`・`delete_*`（モジュールは実行の `exec_module` も） |
 | 利用者 | `new_user`・`edit_user`・`save_user`・`delete_user` | 管理ユーザー。Web ユーザーは `*_web_user` |
-| | `access_permissions` | 管理側のグループ管理（ユーザーグループと文書グループの結びつき、所属）。ロールの編集画面の表記は「所属グループ」、メニューは「グループ管理」（画面 a=40 の見出しは「グループ管理(管理操作グループ)」） |
-| | `web_access_permissions` | Web 側のグループ管理。ロールの編集画面の表記は「ウェブアクセス許可」、メニューは「グループ管理(ウェブ)」 |
+| | `access_permissions` | 管理側のグループ管理（ユーザーグループと文書グループの結びつき、所属）。ロールの編集画面の表記は「所属グループ」、メニューは「ユーザーグループ」（画面 a=40 の見出しは「グループ管理(管理操作グループ)」） |
+| | `web_access_permissions` | Web 側のグループ管理。ロールの編集画面の表記は「ウェブアクセス許可」、メニューは「ウェブユーザーグループ」 |
 | ロール | `new_role`・`edit_role`・`save_role`・`delete_role` | ロールの作成・表示・保存・削除。`save_role` は特別（後述） |
 | 設定・保守 | `settings` | グローバル設定 |
 | | `file_manager`・`bk_manager`・`export_static` | ファイル管理・バックアップ・静的 HTML の書き出し |

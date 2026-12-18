@@ -69,7 +69,7 @@ function check(name, ok, detail = '') {
                 JSON.stringify({ status: fullRes.status(), mainPane: fs.mainPane, topMenu: fs.topMenu, list: inPane }));
         }
 
-        // 2-3. 上のメニュー（manager/frames/menu.php の $tabs）。管理者は 7 つのタブが出て、タブごとに 1 つの項目が出る。
+        // 2-3. 上のメニュー（manager/frames/menu.php の $tabs）。管理者は 6 つのタブが出て、タブごとに 1 つの項目が出る。
         // 名前ではなく href で見る（表示名を変えても直さなくてよい）
         const menu = await page.evaluate(() => {
             const tabs = [...document.querySelectorAll('#nav > li')].map(li => li.id);
@@ -78,12 +78,12 @@ function check(name, ok, detail = '') {
                 tabs,
                 items: {
                     site: has(1, 'index.php?a=71'), elements: has(2, 'index.php?a=31'), modules: has(3, 'index.php?a=106'),
-                    users: has(4, 'index.php?a=75'), user: has(7, 'index.php?a=74'), tools: has(5, 'index.php?a=17'),
+                    users: has(4, 'index.php?a=75'), tools: has(5, 'index.php?a=17'),
                     reports: has(6, 'index.php?a=53'),
                 },
             };
         });
-        check('メニュー: 管理者に 7 つのタブが並ぶ', menu.tabs.join(',') === 'limenu1,limenu2,limenu3,limenu4,limenu7,limenu5,limenu6', menu.tabs.join(','));
+        check('メニュー: 管理者に 6 つのタブが並ぶ', menu.tabs.join(',') === 'limenu1,limenu2,limenu3,limenu4,limenu5,limenu6', menu.tabs.join(','));
         check('メニュー: タブごとの項目が出る（href で確かめる）', Object.values(menu.items).every(Boolean), JSON.stringify(menu.items));
         await page.context().close();
 
