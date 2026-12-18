@@ -95,8 +95,9 @@
     /* 押せない行（バージョンの表示など） */
     .cntxMnuLabel {
         padding: var(--space-1, 4px) var(--space-3, 12px);
-        color: var(--context-menu-item-disabled-color, #787878);
+        color: var(--context-menu-item-color, var(--gray-900, #222));
         font-size: .9em;
+        opacity: .6;
         cursor: default;
     }
 

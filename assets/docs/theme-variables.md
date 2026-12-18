@@ -141,8 +141,8 @@
 | `--topnav-sublink-hover-bg` / `--topnav-sublink-hover-color` / `--topnav-sublink-hover-border-color` | サブメニューの項目に乗せたとき（と表示中の画面の項目）の地・文字の色・下の枠の色 | `#184753` / `--topnav-link-hover-color` / `transparent` |
 | `--topnav-sublink-pressed-color` | サブメニューの項目を押しているときの文字の色 | `#d9edf1` |
 | `--supplemental-nav-bg` / `--supplemental-nav-border-color` / `--supplemental-nav-shadow` / `--supplemental-nav-padding-x` | 右上のユーザー情報（`#supplementalNav`）の地・枠の色・影・左右の余白。地を持たないテーマは、左右の余白を 0 にする | 半透明の暗いグラデーション / `transparent` / なし / `18px` |
-| `--supplemental-nav-color` | ユーザー情報の文字（版番号など、リンクでない文字）の色 | `--topnav-link-color` |
-| `--supplemental-nav-link-color` / `--supplemental-nav-link-font-weight` / `--supplemental-nav-link-hover-color` | ユーザー情報のリンクの色・太さ・乗せたときの色 | `#aab1b9` / `bold` / `#fff` |
+| `--supplemental-nav-color` | ユーザー情報の、リンクでない文字（セーフモードの切り替えなど）の色 | `--topnav-link-color` |
+| `--supplemental-nav-link-color` / `--supplemental-nav-link-font-weight` / `--supplemental-nav-link-hover-color` | ユーザー情報のリンクと、ユーザーのメニューのボタン（アイコン・名前）の色・太さ・乗せたときの色 | `#aab1b9` / `bold` / `#fff` |
 
 既定値は RevoClassic の値。
 
@@ -167,7 +167,7 @@
 
 ## 右クリックメニュー
 
-ツリーの右クリックメニュー（`#mx_contextmenu`、`manager/frames/tree.php`）と、一覧の操作メニュー（`.contextMenu`、`manager/includes/controls/contextmenu.php`）は、`manager/media/style/common/context-menu.css`（`@layer evo-components`）が同じ見た目で描く。幅（ツリーは 180px、一覧は項目が折り返さない幅）・行の高さ（`1.4`）・余白・アイコンの薄さは全テーマ共通。テーマは `:root` で下の変数の値を決め、右クリックメニューの規則を書かない。リソースのメニューの項目（ツリーと子リソースの一覧）の定義は `manager-shell.md` の「リソースの右クリックメニュー」を見る。
+ツリーの右クリックメニュー（`#mx_contextmenu`、`manager/frames/tree.php`）と、共通のメニュー（`.contextMenu`、`manager/includes/controls/contextmenu.php`。一覧の操作メニューと、右上のユーザーのメニュー）は、`manager/media/style/common/context-menu.css`（`@layer evo-components`）が同じ見た目で描く。幅（ツリーは 180px、一覧は項目が折り返さない幅）・行の高さ（`1.4`）・余白・アイコンの薄さは全テーマ共通。テーマは `:root` で下の変数の値を決め、右クリックメニューの規則を書かない。リソースのメニューの項目（ツリーと子リソースの一覧）の定義は `manager-shell.md` の「リソースの右クリックメニュー」を見る。
 
 | 変数 | 意味 | 既定値（context-menu.css） |
 | --- | --- | --- |
