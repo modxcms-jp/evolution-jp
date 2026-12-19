@@ -13,10 +13,11 @@
 - [x] (2026-10-31) 前提の誤り（install/ の差し替え漏れ、Latest によるダウングレード、配布 zip の構造、PHP 7.4 非対応の関数、#933 による更新の流れの変化）を受けて計画を作り直し、自己レビューの指摘（サイト固有のファイルの引き継ぎ、ジャーナルの記録の時点、入れ替えの順序、終了の経路、実行する利用者、検証手順）を反映した
 - [x] (2026-12-19) 今の main に合わせて計画を直した（版と系列、`updatePending()`、#2277 の `EvoSetup::upgrade()` と `php evo.php migrate`、`withoutJ()`、`INSTALLER_FILES`、配布 zip の名前と作り、スナップショットの保存の形）
 - [x] (2026-12-19) 本人の判断（DB の更新まで CLI で終える、系列をまたぐのは版を指定したときだけ、要素は DB への入れ直し、1.3 系には入れない、`--backup-zip` は #2310 に分ける）を計画に反映した
-- [ ] M1: 取得と確認（引数・事前確認・版の判定・リリースの選択・ダウンロード・検証・展開・確認の問い合わせ。サイトのファイルは変えない）
-- [ ] M2: バックアップと差し替え・自動ロールバック
-- [ ] M3: 差し替えのあとの DB の更新（新しいコードの `php evo.php migrate` を別のプロセスで動かす）と後片付け
-- [ ] M4: ドキュメントの更新と通しの検証
+- [x] (2026-12-19) M1: 取得と確認（引数・事前確認・版の判定・リリースの選択・ダウンロード・検証・展開・確認の問い合わせ。サイトのファイルは変えない）
+- [x] (2026-12-19) M2: バックアップと差し替え・自動ロールバック
+- [x] (2026-12-19) M3: 差し替えのあとの DB の更新（新しいコードの `php evo.php migrate` を別のプロセスで動かす）と後片付け
+- [x] (2026-12-19) M4: ドキュメントの更新と通しの検証
+- [x] (2026-12-19) 検証 2 組と自己レビュー 2 回の指摘を直し、直した部分を確かめ直した
 
 ## Surprises & Discoveries
 
@@ -47,6 +48,11 @@
 - 2026-12-19: 既存の CLI の確認は、標準入力が端末でなければ問い合わせずに止める（`log-clear.php` の `Refusing to delete without confirmation. Use --force ...`、判定は `cli_stdin_is_interactive()`）。10-31 の検証手順の `echo n | php evo.php system:upgrade ...` は、この作法では問い合わせまで届かない。
 - 2026-12-19: 最低の PHP の版は `init::check_phpvar()`（`manager/includes/initialize.functions.inc.php`）に `7.4.0` と直に書いてあるだけで、配布物から機械的に読める場所が無い。1.4.0 で 8.3 へ上げる案（#2115、開）があり、要る PHP が上がった版へ差し替えると、そのサーバーではサイトが動かなくなる。
 - 2026-12-19: Issue #668 の 10-18 のコメントで、「サイトのファイル一式の zip を `--backup-zip` を付けたときだけ作る」と決めてあるが、10-31 の計画に入っていなかった（#2310 に分けた）。
+- 2026-12-19（実装）: `index.php` は、条件付き GET の判定のためにクロージャの中で `version.inc.php` を `include` する。そのため `initialize.inc.php` の `require_once` は公開側では読み直さず、`version.inc.php` の変数はグローバルに入らない。`$modx_php_min` を変数で受け取る形にすると、公開側だけ未定義の警告が出て、PHP の版の確認も効かなかった。
+- 2026-12-19（実装）: `migrate` の事前の確かめのうち utf8mb4 の確かめは、`install/convert2utf8mb4.php` を読む。`install/` を消してあるサイトでは Fatal になる。
+- 2026-12-19（実装）: 相対シンボリックリンクの `manager` を `rename()` で控えへ移すと、移した先でリンクが切れ、`is_dir()` が偽になる。
+- 2026-12-19（検証）: 検証用のイメージには `mysqldump` も `pcntl` も無い。検証は `--driver=php` で行い、シグナルの確認は `pcntl` を足したコンテナで行った。
+- 2026-12-19（検証）: `temp/upgrade-fixtures/` の zip を `git archive` から作ると `manager/docker/` などが無いので、引き継がないファイルが 15 件出る。配布物どうしの更新では出ない。
 
 ## Decision Log
 
@@ -95,6 +101,16 @@
 - 2026-10-31 / yamamoto（Claude が起案）: 表示は、既存の CLI にそろえて英語にする。ブラウザのアップデーターへ案内するとき（`migrate` が失敗したとき）は、サイトの URL を決め打ちせず、「サイトの URL の後ろに `install/?action=mode`」と書く。CLI の `MODX_SITE_URL` は `http://localhost/` の仮の値であるため。
 - 2026-05-06 / yamamoto: ブラウザでのアップデーター（`install/`）の操作は自動化しない（引き続き有効。`migrate` で済ませるので、画面の自動化は要らない）。
 - 2026-05-06 / yamamoto: 旧計画で決めた `.htaccess.maintenance` の生成、`temp/backup/migrate/` の構成、`assets/images/`・`assets/files/` の除外、ルートの除外リスト `$rootExclude` は、2026-10-31 の判断で取り消した。
+- 2026-12-19 / Claude（実装と自己レビューで、計画から変えた点）:
+  - 関数は、単体テストから読めるように `cli-helpers.php` に置く。コマンドのファイルは読み込むと実行されるため。
+  - `migrate` と共通の事前の確かめは、zip の展開のあとに行う。`install/` の無いサイトでは、配布物の `convert2utf8mb4.php` を読み込む必要があるため。
+  - `check_phpvar()` は、`version.inc.php` の中身から `$modx_php_min` を読む（`include` しない）。
+  - `manager/`・`install/` がシンボリックリンクのサイト、書き換えるファイルがリンクか書き込めないサイトは、確認の問い合わせの前に理由を出して止める。`assets/` 自体のリンクは許す。
+  - 引き継ぐファイルに、phpmailer の `config.inc.php`、`manager/.htpasswd`、`manager/php.ini`、配布物に無いテーマのフォルダを足す。引き継がなかったファイルの一覧は `backup/not-carried-over.txt` に書く。
+  - 差し替えるファイルは 0644、ディレクトリは 0755 を土台にし、グループは今の `manager/` に合わせる。今のモードを写すと、`manager/index.php` だけを絞ったサイトで CSS・JS が読めなくなるため。
+  - 差し替えの最中は、`pcntl` があれば SIGINT・SIGTERM・SIGHUP を無視する。`pcntl` が無い環境のために、手で戻す手順を README に書く。
+  - 巻き戻せたときは、作業用のディレクトリを消す。`backup/` の無い古い作業用のディレクトリは、次の実行が消す。
+  - ファイルマネージャーの守る場所に `temp/upgrade` を足す（控えに `config.inc.php` が入るため）。
 
 ## Outcomes & Retrospective
 
@@ -420,7 +436,7 @@ PR は 1 本にし、Issue に紐づけた `feat/668-system-upgrade` から `mai
 ## Artifacts and Notes
 
 - Issue: #668
-- ブランチ: `feat/668-system-upgrade`（`gh issue develop` で Issue に紐づけ済み。2026-12-19 に作り、計画の直しだけを push 済み。PR はまだ無い）
+- ブランチ: `feat/668-system-upgrade`（`gh issue develop` で Issue に紐づけ済み）
 - 親: #2076（インストール・アップデート・要素管理基盤の再整備）
 - 実装: `manager/includes/cli/commands/system-upgrade.php`（新規）、`manager/includes/cli/cli-helpers.php`、`manager/includes/cli/commands/migrate.php`、`manager/includes/cli/commands/db-snapshot.php`、`manager/includes/version.inc.php`、`manager/includes/initialize.functions.inc.php`
 - ドキュメント: `manager/includes/cli/README.md`、`assets/docs/migrations.md`
