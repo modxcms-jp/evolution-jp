@@ -140,24 +140,48 @@ final class ElementListTest extends TestCase
         }
     }
 
-    public function testDeleteColumnEscapesNameAndKeepsState(): void
+    public function testNameColumnHasMenuButtonAndEscapedLink(): void
     {
-        global $_lang;
-        $saved = [$_lang, $_GET];
-        $_lang = ['_' => '_', 'element_list_confirm_delete' => '「%s」を削除しますか？', 'delete' => '削除'];
-        $_GET = ['q' => 'a', 'page' => '2'];
+        global $_lang, $_style;
+        $saved = [$_lang, $_style];
+        $_lang = ['_' => '_', 'row_menu' => '操作メニュー'];
+        $_style = ['icons_chunk_large' => 'icon.png'];
         try {
-            $columns = EvoElementList::columns('chunk', true);
-            $this->assertCount(count(EvoElementList::columns('chunk', false)) + 1, $columns);
-            $delete = end($columns);
-            $html = $delete['format'](null, ['id' => '7', 'name' => '<b>&"\'']);
-            $this->assertStringContainsString('href="index.php?a=80&amp;id=7&amp;q=a&amp;page=2"', $html);
+            $columns = EvoElementList::columns('chunk');
+            $this->assertNotContains('delete', array_column($columns, 'key'));
+            $name = $columns[1];
+            $this->assertSame('name', $name['key']);
+            $html = $name['format']('<b>&"\'', ['id' => '7', 'inactive' => '0']);
+            $this->assertStringContainsString('<button type="button" data-row-menu="7"', $html);
+            $this->assertStringContainsString('title="操作メニュー"', $html);
+            $this->assertStringContainsString('aria-label="操作メニュー"', $html);
+            $this->assertStringContainsString('<a href="index.php?id=7&amp;a=78" data-row-menu="7">', $html);
             $this->assertStringNotContainsString('<b>', $html);
-            $this->assertStringContainsString('data-evo-post', $html);
-            // 名前は HTML として 1 回、属性として 1 回エスケープされる
-            $this->assertStringContainsString('&amp;lt;b&amp;gt;', $html);
         } finally {
-            [$_lang, $_GET] = $saved;
+            [$_lang, $_style] = $saved;
+        }
+    }
+
+    public function testMenuHideTurnsOnlyTheStatusOperationsOffForTheirOwnState(): void
+    {
+        $this->assertSame(
+            ['enable' => [['inactive' => false]], 'disable' => [['inactive' => true]]],
+            EvoElementList::menuHide('plugin')
+        );
+        $this->assertSame(
+            ['publish' => [['inactive' => false]], 'unpublish' => [['inactive' => true]]],
+            EvoElementList::menuHide('chunk')
+        );
+        foreach (['template', 'tmplvar', 'snippet'] as $type) {
+            $this->assertSame([], EvoElementList::menuHide($type), $type);
+        }
+    }
+
+    public function testMenuOperationsExcludeCategory(): void
+    {
+        foreach (EvoElementTypes::listTypes() as $type) {
+            $this->assertArrayNotHasKey('category', EvoElementList::menuOperations($type), $type);
+            $this->assertArrayHasKey('delete', EvoElementList::menuOperations($type), $type);
         }
     }
 

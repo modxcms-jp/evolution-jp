@@ -27,7 +27,7 @@ if (!get_boolvar('force')) {
         ?>
         <script type="text/javascript">
             function deletedocument() {
-                EvoCsrf.post(<?= js_literal(EvoFormFlow::url(['id' => $id, 'a' => 303, 'force' => 1] + EvoElementList::returnParams('tmplvar'))) ?>);
+                EvoCsrf.post(<?= js_literal(EvoFormFlow::url(['id' => $id, 'a' => 303, 'force' => 1])) ?>);
             }
         </script>
         <h1><?= lang('tmplvars') ?></h1>

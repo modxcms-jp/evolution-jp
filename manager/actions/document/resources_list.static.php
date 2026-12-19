@@ -608,18 +608,7 @@ function getTopicPath($id)
 function getContextMenu($cm)
 {
     include_once(MODX_CORE_PATH . 'controls/document_menu.class.php');
-    foreach (DocumentMenu::items() as $item) {
-        if ($item['separator']) {
-            $cm->addSeparator();
-        }
-        $cm->addItem(
-            $item['text'],
-            sprintf("js:EvoDocumentActions.menu('%s')", $item['key']),
-            $item['icon'],
-            0,
-            $item['key']
-        );
-    }
+    $cm->addItems(DocumentMenu::items(), 'EvoDocumentActions.menu');
     return $cm->render();
 }
 

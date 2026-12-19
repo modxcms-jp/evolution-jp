@@ -15,7 +15,7 @@ final class EvoElementTypes
      * - inactive: 使われていない状態（プラグインの無効・チャンクの非公開だけ）。field の値が value（文字列で比べる）のとき、
      *   一覧の行に class を付けて薄く出し、label（状態の文言の言語キー）を状態の列に出す。
      *   operations は一覧からまとめて切り替える操作（名前 => label（ボタンの言語キー）・confirm（確認の文の言語キー）・
-     *   notice（済んだ知らせの言語キー）・title（確認の画面の見出し）・continue（混ざったときの続けるボタン）の言語キー・value（field に書く値）・refresh（済んだあと管理画面ごと読み直すか））、
+     *   notice（済んだ知らせの言語キー）・confirm_one（行のメニューの 1 件の確認の文。%s に名前）・icon（行のメニューの画像の $_style のキー）・title（確認の画面の見出し）・continue（混ざったときの続けるボタン）の言語キー・value（field に書く値）・refresh（済んだあと管理画面ごと読み直すか））、
      *   scheduled は公開日・公開終了日（pub_date・unpub_date）を持ち、切り替えで矛盾する日付を外すか
      * - list: 種類ごとの一覧（EvoElementList）の違い（モジュールには無い。listTypes() が返す種類）。
      *   order は並びの名前の前に足す列と、その列の見出しの言語キー（field・label。無ければ null）、
@@ -84,11 +84,13 @@ final class EvoElementTypes
                         'publish' => [
                             'label' => 'element_op_publish', 'confirm' => 'element_op_confirm_publish',
                             'notice' => 'notice_element_published', 'value' => 1,
+                            'icon' => 'icons_publish_document', 'confirm_one' => 'element_op_confirm_one_publish',
                             'title' => 'element_op_title_publish', 'continue' => 'element_op_continue_publish',
                         ],
                         'unpublish' => [
                             'label' => 'element_op_unpublish', 'confirm' => 'element_op_confirm_unpublish',
                             'notice' => 'notice_element_unpublished', 'value' => 0,
+                            'icon' => 'icons_unpublish_resource', 'confirm_one' => 'element_op_confirm_one_unpublish',
                             'title' => 'element_op_title_unpublish', 'continue' => 'element_op_continue_unpublish',
                         ],
                     ],
@@ -129,11 +131,13 @@ final class EvoElementTypes
                         'enable' => [
                             'label' => 'element_op_enable', 'confirm' => 'element_op_confirm_enable',
                             'notice' => 'notice_element_enabled', 'value' => 0, 'refresh' => true,
+                            'icon' => 'icons_publish_document', 'confirm_one' => 'element_op_confirm_one_enable',
                             'title' => 'element_op_title_enable', 'continue' => 'element_op_continue_enable',
                         ],
                         'disable' => [
                             'label' => 'element_op_disable', 'confirm' => 'element_op_confirm_disable',
                             'notice' => 'notice_element_disabled', 'value' => 1, 'refresh' => true,
+                            'icon' => 'icons_unpublish_resource', 'confirm_one' => 'element_op_confirm_one_disable',
                             'title' => 'element_op_title_disable', 'continue' => 'element_op_continue_disable',
                         ],
                     ],
@@ -294,7 +298,7 @@ final class EvoElementTypes
     /**
      * 一覧からまとめて行える操作（名前 => 定義）。ボタンの並び順（カテゴリー・状態の切り替え・削除）。
      * 一覧の定義が無い種類（モジュール）は空の配列。
-     * 定義のキー: label・confirm・notice・title・continue（言語キー）、value（状態の切り替えで field に書く値）、
+     * 定義のキー: label・confirm・confirm_one・notice・title・continue（言語キー）、icon（$_style のキー）、value（状態の切り替えで field に書く値）、
      * cache（済んだあと evo()->clearCache() するか）、refresh（済んだあと、その種類の refresh を戻り先に付けるか）、
      * danger（警告色にして右端へ寄せるか）、continue_all（混ざっていない確認の画面の続けるボタン。削除だけ）
      *
@@ -319,6 +323,7 @@ final class EvoElementTypes
         $operations['delete'] = [
             'label' => 'delete', 'confirm' => $definition['list']['confirm_delete_batch'],
             'notice' => 'notice_element_deleted', 'cache' => true, 'refresh' => true, 'danger' => true,
+            'icon' => 'icons_delete', 'confirm_one' => $definition['list']['confirm_delete'],
             'title' => 'element_op_title_delete', 'continue' => 'element_op_continue_delete',
             'continue_all' => 'element_op_continue_all_delete',
         ];

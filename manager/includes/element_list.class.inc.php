@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/element_properties_form.class.inc.php';
 require_once __DIR__ . '/element_category.class.inc.php';
+require_once __DIR__ . '/element_operation.class.inc.php';
 require_once __DIR__ . '/controls/data_table.class.php';
 
 /**
@@ -48,12 +49,72 @@ final class EvoElementList
                 'label' => lang(EvoElementTypes::get($type)['title']),
                 'action' => $action,
                 'url' => EvoFormFlow::closeUrl($type),
-                // テーマが $_style で画像を指定していればそれを、無ければテーマか共通の画像（判定は manager_style_image_file()）
-                'icon' => style("icons_{$list['icon']}_large")
-                    ?: manager_style_image_file("icons/32x/{$list['icon']}.png"),
+                'icon' => self::icon($type),
             ];
         }
         return $entrances;
+    }
+
+    /**
+     * 種類の画像のパス（ダッシュボードのアイコンと、一覧の行のメニューを開くアイコンが共有する）。
+     * テーマが $_style で画像を指定していればそれを、無ければテーマか共通の画像（判定は manager_style_image_file()）
+     */
+    public static function icon(string $type): string
+    {
+        $icon = self::definition($type)['list']['icon'];
+        return style("icons_{$icon}_large") ?: manager_style_image_file("icons/32x/{$icon}.png");
+    }
+
+    /**
+     * 行のメニューの項目（編集・複製｜状態の切り替え｜削除）。今の利用者の権限で出せるものだけ。
+     * 返す形は DocumentMenu::items() と同じ（key・text・icon・separator）。key は edit・duplicate・操作の名前
+     *
+     * @return array[]
+     */
+    public static function menuItems(string $type): array
+    {
+        $definition = self::definition($type);
+        $entries = [['edit', 'edit', lang('edit'), style('icons_edit_document')]];
+        if (evo()->hasPermission($definition['permissions']['duplicate'])) {
+            $entries[] = ['edit', 'duplicate', lang('duplicate'), style('icons_resource_duplicate')];
+        }
+        $operations = EvoElementOperation::available($type);
+        foreach (self::menuOperations($type) as $name => $operation) {
+            if (isset($operations[$name])) {
+                $entries[] = [$name === 'delete' ? 'delete' : 'state', $name, lang($operation['label']), style($operation['icon'])];
+            }
+        }
+        $items = [];
+        $group = null;
+        foreach ($entries as [$entryGroup, $key, $text, $icon]) {
+            $items[] = ['key' => $key, 'text' => $text, 'icon' => $icon, 'separator' => $group !== null && $group !== $entryGroup];
+            $group = $entryGroup;
+        }
+        return $items;
+    }
+
+    /** 行のメニューに入れる操作（カテゴリーの変更は帯だけ） */
+    public static function menuOperations(string $type): array
+    {
+        return array_diff_key(EvoElementTypes::operations($type), ['category' => true]);
+    }
+
+    /**
+     * 項目を隠す条件（項目のキー => 条件の並び。EvoContextMenu.applyState() の hide と同じ形）。
+     * 行を使われていない状態（inactive）にする操作は、すでに使われていない行では隠し、戻す操作は使われている行で隠す
+     *
+     * @return array<string, array>
+     */
+    public static function menuHide(string $type): array
+    {
+        $inactive = self::definition($type)['inactive'] ?? null;
+        $hide = [];
+        foreach (self::menuOperations($type) as $name => $operation) {
+            if ($inactive !== null && isset($operation['value'])) {
+                $hide[$name] = [['inactive' => (string) $operation['value'] === $inactive['value']]];
+            }
+        }
+        return $hide;
     }
 
     /**
@@ -262,11 +323,11 @@ final class EvoElementList
     }
 
     /**
-     * 表の列の定義（DataTable）。ID・名前・カテゴリー・説明、TV は並べ替え順、プラグインとチャンクは状態、
-     * $canDelete なら削除のリンクの列が続く（削除の権限があるかは呼び出し側が決める）。
+     * 表の列の定義（DataTable）。ID・名前・カテゴリー・説明、TV は並べ替え順、プラグインとチャンクは状態。
+     * 名前の列は、行のメニューを開くアイコンのボタンと、名前のリンク（どちらも data-row-menu）。
      * 見出しの sort は sortColumns() のキーと同じ
      */
-    public static function columns(string $type, bool $canDelete = false): array
+    public static function columns(string $type): array
     {
         $definition = self::definition($type);
         $columns = [
@@ -277,10 +338,14 @@ final class EvoElementList
                 'sort' => 'name',
                 'html' => true,
                 'format' => function ($value, array $row) use ($type, $definition) {
-                    $link = '<a href="' . hsc(self::editUrl($type, $row['id'])) . '">' . hsc((string) $value) . '</a>';
-                    return self::isInactive($definition, $row)
+                    $id = (int) $row['id'];
+                    $label = hsc(lang('row_menu'));
+                    $button = '<button type="button" data-row-menu="' . $id . '" aria-haspopup="menu" title="' . $label
+                        . '" aria-label="' . $label . '"><img src="' . hsc(self::icon($type)) . '" width="16" height="16" alt=""></button>';
+                    $link = '<a href="' . hsc(self::editUrl($type, $id)) . '" data-row-menu="' . $id . '">' . hsc((string) $value) . '</a>';
+                    return $button . (self::isInactive($definition, $row)
                         ? '<span class="' . hsc($definition['inactive']['class']) . '">' . $link . '</span>'
-                        : $link;
+                        : $link);
                 },
             ],
             ['key' => 'category', 'label' => lang('categories'), 'sort' => 'category'],
@@ -313,27 +378,6 @@ final class EvoElementList
                 'sortFirst' => $inactive['value'] === '1' ? 'desc' : 'asc', // 無効・非公開が最初のクリックで先頭に来る向き
                 'format' => function ($value, array $row) use ($definition, $inactive) {
                     return self::isInactive($definition, $row) ? lang($inactive['label']) : '';
-                },
-            ];
-        }
-        if ($canDelete) {
-            $state = self::returnParams($type);
-            $columns[] = [
-                'key' => 'delete',
-                'label' => lang('delete'),
-                'html' => true,
-                'class' => 'is-shrink',
-                'format' => function ($value, array $row) use ($type, $definition, $state) {
-                    // 確認の文は HTML として出る（EvoDialog）ので、名前は先に hsc() し、文全体を属性として hsc() する
-                    $message = sprintf(lang($definition['list']['confirm_delete']), hsc((string) $row['name']));
-                    $url = EvoFormFlow::url(['a' => $definition['actions']['delete'], 'id' => (int) $row['id']] + $state);
-                    return sprintf(
-                        '<a href="%s" data-evo-post data-evo-confirm="%s" data-evo-confirm-title="%s">%s</a>',
-                        hsc($url),
-                        hsc($message),
-                        hsc(lang('delete')),
-                        hsc(lang('delete'))
-                    );
                 },
             ];
         }
