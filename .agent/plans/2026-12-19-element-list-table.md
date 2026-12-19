@@ -19,7 +19,7 @@
 - Issue の「無効・非公開・ロック表示」のロックは、#1743 で `locked` の列ごと無くなった。残る種類固有の状態は、無効のプラグイン（`disabled=1`）と非公開のチャンク（`published=0`）の 2 つ（定義の `dim`）。
 - 削除の処理（`manager/processors/element/delete_element.processor.php`）は、ほかの利用者が編集中かを確かめない。今は編集画面を開くときに `openElementForm()` がエラー 5 で止めるので、削除のボタンに届く前に守られている。一覧から削除できるようにすると、この守りを通らずに消せる。
 - テンプレートの削除（`manager/processors/template/delete_template.processor.php`）は、使用中のときと既定のテンプレートのときに、画面の枠の無い英語の文（`This template is in use. ...`）を `echo` して止まる。シェルの中では、その文だけが `#mainPane` に入る。テンプレート変数（`manager/processors/tmplvars/delete_tmplvars.processor.php`）は、値があると確認の画面を出し、「削除」で `force=1` を付けて送り直す。確認の画面のキャンセルは編集画面へ戻る。どれも編集画面からの削除と同じ経路で、一覧から消しても同じものが出る。`assets/docs/core-issues.md` に書いた。
-- `DataTablePager`（`manager/includes/controls/data_table.class.php` 111〜116 行）は、範囲外のページ番号（0・総ページ数より大きい）を 1 ページ目にする（`assets/docs/data-table.md` の「URL の引数」）。最後のページの最後の 1 件を消して同じページ番号で戻ると、1 ページ目に飛ぶ。子リソースの一覧（a=120）も今そうなっている。本人の判断 3 で、この部品の決まりを「最後のページを出す」に変える。呼び出し側は 9 か所で、どれも行とページ送りを pager の `offset()`・`limit()`・`render()` から作る（頼んだページ番号で別の計算をしない）ので、書き換えずに追随する。修飾子 `:datagrid`（`manager/includes/extenders/ex_modifiers.php` の `case 'datagrid'`）は `pageSize` 0 で、ページ送りが無いので影響を受けない。`tests/` に `DataTablePager` の単体テストは無い。
+- `DataTablePager`（`manager/includes/controls/data_table.class.php` 111〜116 行）は、範囲外のページ番号（0・総ページ数より大きい）を 1 ページ目にする（`assets/docs/data-table.md` の「URL の引数」）。最後のページの最後の 1 件を消して同じページ番号で戻ると、1 ページ目に飛ぶ。子リソースの一覧（a=120）も今そうなっている。本人の判断 3 で、この部品の決まりを「最後のページを出す」に変える。呼び出し側は 9 か所で、どれも行とページ送りを pager の `offset()`・`limit()`・`render()` から作る（頼んだページ番号で別の計算をしない）ので、書き換えずに追随する。修飾子 `:datagrid`（`manager/includes/extenders/ex_modifiers.php` の `case 'datagrid'`）は、件数を書かなければ `pageSize` 0 で、ページ送りが無いので影響を受けない。件数を書いた `:datagrid(20)`（#2311、PR #2312 で追加）は同じ pager を通るので、ほかの表と同じく変わる。`tests/` に `DataTablePager` の単体テストは無い。
 - `ChildDocumentListState`（`manager/includes/controls/child_document_list_state.class.php`）が、検索語 `q`・ページ・並べ替えの読み方と戻り先を 1 か所に持つ前例。数字だけの検索語は ID の一致も見て先頭に並べ、LIKE の `%`・`_`・`\` は `addcslashes()` で無害化してから `db()->escape()` する。
 - モジュール管理（a=106、`modules.static.php`）は `DataTable` を使うが、検索語の引数は `search` で検索の欄は無く、並べ替えも無い。Issue の決まり（`q`・`orderby` の許可リスト・`orderdir`）に合う前例は a=120 とログイン履歴（a=136、`manager/actions/report/login_history.static.php`）。
 - 一覧から POST で消す前例はカテゴリー一覧（a=143、`category_list.static.php` 48〜64 行）。`DataTable` の列に `<a href="index.php?a=501&amp;catId=…" data-evo-post data-evo-confirm="…" data-evo-confirm-title="…">` を出す。`EvoCsrf.post()` は URL のクエリを残したまま POST するので（`manager/media/script/csrf.js` の `post`）、処理の側は戻り先の状態を `getv()` で読める。
@@ -68,7 +68,7 @@
 - 決まったこと（2026-12-19、本人の判断）: 計画のときに「要確認」として聞いた 4 つ。どれもおすすめの案。
     1. 表の列: 5 種類とも「ID・名前・カテゴリー・説明・削除」。テンプレート変数は説明のあとに「並べ替え順」、プラグインとチャンクは説明のあとに「状態」の列を足し、無効・非公開の行にだけ「無効」「非公開」と出す（名前は今と同じく薄く出す）。「状態」で並べ替えると、無効・非公開のものがまとまる。削除の列は「削除」の見出しに「削除」のリンク（カテゴリー一覧と同じ）で、削除の権限が無い人には列ごと出さない。
     2. 1 ページの件数: グローバル設定の「結果の件数」（`number_of_results`。既定 20。ユーザー管理・モジュール管理・子リソースの一覧と同じ）。
-    3. 範囲外のページ番号: 表の部品の決まりを「総ページ数より大きいページ番号は最後のページを出す」に変える（`DataTablePager`。0 以下は今と同じく 1 ページ目）。エレメントの一覧で最後のページの最後の 1 件を消すと、1 つ前のページに戻る。同じ部品を使うほかの表（子リソースの一覧・ユーザー管理・Web ユーザー管理・モジュール管理・管理操作ログ・ログイン履歴・検索・リソースセレクター、サイト側の TV の表の出力・`getHTMLGrid()`）も、大きすぎるページ番号で最後のページを出す。聞いたときは修飾子 `:datagrid` も挙げたが、ページ送りが無い（`pageSize` 0）ので、実際には変わらない。
+    3. 範囲外のページ番号: 表の部品の決まりを「総ページ数より大きいページ番号は最後のページを出す」に変える（`DataTablePager`。0 以下は今と同じく 1 ページ目）。エレメントの一覧で最後のページの最後の 1 件を消すと、1 つ前のページに戻る。同じ部品を使うほかの表（子リソースの一覧・ユーザー管理・Web ユーザー管理・モジュール管理・管理操作ログ・ログイン履歴・検索・リソースセレクター、サイト側の TV の表の出力・`getHTMLGrid()`）も、大きすぎるページ番号で最後のページを出す。修飾子 `:datagrid` は、件数を書いたもの（`:datagrid(20)`。#2311）だけが変わり、件数なしはページ送りが無い（`pageSize` 0）ので変わらない。
     4. 文言: 案のとおり。検索の欄の薄い字「名前・説明・IDで絞り込み」。カテゴリーの選択は先頭に「すべてのカテゴリー」「カテゴリーなし」、各カテゴリーは「Navigation (3)」のように件数つき。条件に合うものが無いときは「条件に合うチャンクはありません。」（種類の名前が入る。1 件も無い種類では今と同じ「何もありません」）。削除の確認は名前を入れて「「header」を削除しますか？」、テンプレート変数は「「price」と、保存されている値をすべて削除しますか？」、見出しは「削除」。状態の列の見出しは「状態」、値は「無効」（プラグイン）・「非公開」（チャンク）。
 - 2026-12-19 / Claude（planner）/ 決定（判断 1・4 の中身）: 言語キー。新しいキーは 6 つで、日本語と英語の両方に足す。
 
@@ -196,7 +196,7 @@ Decision Log の 1 つ目のとおり、`dim` → `inactive`（`label` を足す
 4. main の動きを記録する。
     - 編集: `<work>/capture-main.js`（`.github/validation/lib.js` の `login()`・`shellState()` を使う）。8 人それぞれで、a=138〜142 を全体の読み込みで開き、開けたか（エラー 3 か）・`#actions` のリンクの `href` と文言・一覧の行の名前と順を JSON にする。`admin` で、5 種類の編集画面からの削除の着き先（応答の `Location` と、着いた画面の URL）を記録する（使っていないものを 1 件ずつ作って消す）。使用中のテンプレート・既定のテンプレート・値のある TV の削除の画面の本文も記録する。
     - 実行: `EVO_VALIDATE_NAME=evo-validate-2090 NODE_PATH=<work>/pw/node_modules node <work>/capture-main.js > <work>/main.json`
-5. ほかの表のページ送りを記録する（判断 3 の比べる基準）。Validation and Acceptance の「範囲外のページ番号（ほかの表）」の表のデータ（Web ユーザー 4 人・モジュール 4 つ・子が 7 件以上ある文書・`datagrid` の TV と値・`gridtest` のスニペットと文書）を足して `<work>/fixture.sql` に追記し、`number_of_results`・`number_of_logs` を 3 にして、表の各行の URL（範囲の中の `page=2` と範囲外の `page=999`）の行の 1 列目とページ送りの `aria-current` を `<work>/pager-main.json` に取る（main では `page=999` が 1 ページ目になることも記録に残る）。設定を戻す。
+5. ほかの表のページ送りを記録する（判断 3 の比べる基準）。Validation and Acceptance の「範囲外のページ番号（ほかの表）」の表のデータ（Web ユーザー 4 人・モジュール 4 つ・子が 7 件以上ある文書・`datagrid` の TV と値・`:datagrid(2)` を付けた TV と値・`gridtest` のスニペットと文書）を足して `<work>/fixture.sql` に追記し、`number_of_results`・`number_of_logs` を 3 にして、表の各行の URL（範囲の中の `page=2` と範囲外の `page=999`）の行の 1 列目とページ送りの `aria-current` を `<work>/pager-main.json` に取る（main では `page=999` が 1 ページ目になることも記録に残る）。設定を戻す。
 6. DB を控える: `docker exec -w /var/www/html evo-validate-2090-app php evo.php db:export > <work>/db-main.sql`（引数は `manager/includes/cli/README.md` で確かめる）。
 
 ### M1: 表・検索・絞り込み・並べ替え・ページ送り（PR 1）
@@ -235,8 +235,8 @@ Decision Log の 1 つ目のとおり、`dim` → `inactive`（`label` を足す
 1. 編集: `.github/validation/smoke.js`。`admin` で、チャンクを 1 つ作り（`EvoCsrf.post` ではなく SQL で入れてよい）、a=140 の一覧から削除のリンクを押して `EvoDialog` の OK を押し、a=140 に戻って行が無いことを見る。全体の読み込みでも 1 回。main のコードでは FAIL になることを確かめる。
 2. 編集: docs。
     - `assets/docs/permissions.md` 174 行の段に、一覧の削除の列が `permissions.delete`（`delete_template` など。TV はテンプレートの権限）の人にだけ出ること、削除の処理が先頭で同じ権限と、ほかの利用者の編集中を確かめることを足す。
-    - `assets/docs/data-table.md`（判断 3）: 「URL の引数」の表の `page` を「ページ番号。0 以下・読めない値は 1 ページ目、総ページ数より大きいものは最後のページ（一覧の最後の行を消して同じページ番号で戻ったときに、1 つ前のページを出すため）」に直す。「サイト側の表」の「ページ送り」の段に、`{$id}_page` も同じ決まりで、総ページ数より大きい番号は最後のページを出すこと、修飾子 `:datagrid` はページ送りが無い（`pageSize` 0）ので関係しないことを足す。「戻り先で状態を引き継ぐ」の段に、処理の側でページ番号を数え直さず、行き先の一覧の pager が直すことを足す。
-    - `assets/docs/deprecations.md`（判断 3）: 「1.4 で消した・変えたもの」に節「表のページ番号の範囲」を足す。管理画面の一覧（子リソース・ユーザー管理・Web ユーザー管理・モジュール管理・管理操作ログ・ログイン履歴・検索・リソースセレクター・エレメントの一覧）とサイト側の表（TV の出力ウィジェット `datagrid`・`getHTMLGrid()`）で、総ページ数より大きいページ番号は 1 ページ目でなく最後のページを出すようになったこと。警告: なし。
+    - `assets/docs/data-table.md`（判断 3）: 「URL の引数」の表の `page` を「ページ番号。0 以下・読めない値は 1 ページ目、総ページ数より大きいものは最後のページ（一覧の最後の行を消して同じページ番号で戻ったときに、1 つ前のページを出すため）」に直す。「サイト側の表」の「ページ送り」の段に、`{$id}_page` も同じ決まりで、総ページ数より大きい番号は最後のページを出すこと、件数を書いた修飾子 `:datagrid(20)` も同じであることを足す（件数なしの `:datagrid` はページ送りが無い）。「戻り先で状態を引き継ぐ」の段に、処理の側でページ番号を数え直さず、行き先の一覧の pager が直すことを足す。
+    - `assets/docs/deprecations.md`（判断 3）: 「1.4 で消した・変えたもの」に節「表のページ番号の範囲」を足す。管理画面の一覧（子リソース・ユーザー管理・Web ユーザー管理・モジュール管理・管理操作ログ・ログイン履歴・検索・リソースセレクター・エレメントの一覧）とサイト側の表（TV の出力ウィジェット `datagrid`・件数を書いた修飾子 `:datagrid(20)`・`getHTMLGrid()`）で、総ページ数より大きいページ番号は 1 ページ目でなく最後のページを出すようになったこと。警告: なし。
     - `assets/docs/method-index.md`: 削除のあとの戻り先（`EvoElementList::returnUrl()`）を足す。
     - 実行: `/doc-audit` と `doc-ref-lint.php` → `0 violations`。
 3. 通しの検証（Validation and Acceptance の全部）。PHP 7.4 の環境と `EVO_DB_IMAGE=mysql:5.7` の環境で、`smoke.js` と「表と検索」の a=140 の行を 1 回ずつ通す（`environment.md` の「ほかの PHP の版で検証するとき」「DB の版を変える」）。結果は PR 2 の本文の `確認手順` に表で書く。
@@ -354,6 +354,7 @@ DB の一般ログを表に取り（`docker exec evo-validate-2090-db mariadb -u
 | エレメントの一覧（a=138〜142） | `page=999` | 最後のページ（「不正な値・空文字」の表） | — |
 | サイト側: TV の出力ウィジェット `datagrid`（ページの行数 `psize` を 2、5 行以上の値） | 文書の URL に `?tv<TV 名>_page=999` | 最後のページの行 | main と同じ |
 | サイト側: `getHTMLGrid()`（検証用のスニペット `gridtest`: `return db()->getHTMLGrid('SELECT id, pagetitle FROM ' . db()->getFullTableName('site_content') . ' ORDER BY id', ['id' => 'g', 'pageSize' => 2]);` を置いた文書） | `?g_page=999` | 最後のページの行 | main と同じ |
+| サイト側: 修飾子 `:datagrid(2)`（#2311。5 行以上の値） | 文書の URL に `?mdf_<TV 名>_page=999` | 最後のページの行 | main（#2312 のマージ後）と同じ |
 | サイト側: 修飾子 `:datagrid`（`pageSize` 0。ページ送りなし） | `?mdf_page=999` | 全件の表。ページ送りが無い（main と同じ。この変更の影響を受けない） | — |
 
 どの表でも、`page=0`・`page=-1`・`page=abc` は 1 ページ目（main と同じ）、0 件のときは今と同じ空の表示で、ページ送りが無い。サイト側の 3 つは、ページのキャッシュを消してから（`php evo.php cache:clear`）確かめる。応答とシステムログに PHP の警告・SQL のエラーが無い。
@@ -413,4 +414,4 @@ DB の一般ログを表に取り（`docker exec evo-validate-2090-db mariadb -u
 - 変わるもの: `list.order` の形（文字列 → `field`・`label`）、削除の処理の戻り先（状態を引き継ぐ）と編集中の確かめ、テンプレートの一覧の説明の文、`DataTablePager` の大きすぎるページ番号の扱い（1 ページ目 → 最後のページ。管理画面とサイト側の全部の表）。
 - 変えないもの: 画面の番号と入口の権限（`ROUTE_OPERATIONS`）、メニュー・ダッシュボード（`entrances()`）、新規・編集・保存・複製の画面と処理、削除の処理の番号・権限・イベント・関連の表・キャッシュの削除、カテゴリー一覧（a=143）、モジュール管理（a=106）、DB のスキーマ。
 - DocumentParser（`executeParser()`・`prepareResponse()`・`parseDocumentSource()`・`postProcess()`）には影響しない。管理画面の一覧と削除の処理だけを変える。キャッシュは、削除の処理が今と同じく `evo()->clearCache()` する。
-- 外部への影響: 一覧の中の HTML（`ul` → `table`）は 1.4 で新しく作った画面のもので、1.3 系には無い。サイト側の表（TV の出力ウィジェット `datagrid`・`getHTMLGrid()`。修飾子 `:datagrid` はページ送りが無いので変わらない）で、大きすぎるページ番号（`<id>_page`）の URL が、1 ページ目でなく最後のページを出す。ページのキャッシュは引数ごとに別なので、古いキャッシュは次の更新まで前の中身のまま。`deprecations.md` に書く。
+- 外部への影響: 一覧の中の HTML（`ul` → `table`）は 1.4 で新しく作った画面のもので、1.3 系には無い。サイト側の表（TV の出力ウィジェット `datagrid`・`getHTMLGrid()`。件数を書いた修飾子 `:datagrid(20)`。件数なしの `:datagrid` はページ送りが無いので変わらない）で、大きすぎるページ番号（`<id>_page`）の URL が、1 ページ目でなく最後のページを出す。ページのキャッシュは引数ごとに別なので、古いキャッシュは次の更新まで前の中身のまま。`deprecations.md` に書く。
