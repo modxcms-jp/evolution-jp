@@ -69,7 +69,7 @@ $nav = $pager->render($links, [
     'last' => lang('pagination_table_last'),
 ]);
 // まとめての操作（a=144）。できる操作が 1 つでもあるときだけ、行にチェックボックスを付け、選んだときの帯にボタンを並べる
-$operations = EvoElementOperation::available($type);
+$operations = $rows ? EvoElementOperation::available($type) : [];
 $columns = EvoElementList::columns($type, evo()->hasPermission($definition['permissions']['delete']));
 if ($operations) {
     array_unshift($columns, EvoListSelection::column('batch[]'));

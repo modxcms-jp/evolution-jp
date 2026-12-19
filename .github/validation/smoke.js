@@ -185,11 +185,12 @@ function check(name, ok, detail = '') {
             const deletedOk = await operate('delete');
             page.off('response', onBatchResponse);
             const remaining = sql(`SELECT COUNT(*) FROM ${chunkTable} WHERE name LIKE 'smoke_batch_%'`);
+            const opButtons = await page.locator('#mainPane button[data-element-op]').count();
             const batchError = /Fatal error|Uncaught|Parse error|Warning:/.test(await page.content());
             check(`一覧 a=140: 2 行を選んで非公開 → 削除できる（${full ? '全体の読み込み' : 'シェルの移動'}）`,
-                hiddenOk && deletedOk && unpublished === '2' && remaining === '0' && tablesAfterHide === 1
+                hiddenOk && deletedOk && unpublished === '2' && remaining === '0' && tablesAfterHide === 1 && opButtons === 0
                 && batchPosts.length === 2 && batchPosts.every(code => code === 302) && /a=140&q=smoke_batch_/.test(page.url()) && !batchError,
-                JSON.stringify({ hiddenOk, deletedOk, unpublished, remaining, tablesAfterHide, batchPosts, batchError, url: page.url() }));
+                JSON.stringify({ hiddenOk, deletedOk, unpublished, remaining, opButtons, tablesAfterHide, batchPosts, batchError, url: page.url() }));
         }
         sql(`DELETE FROM ${chunkTable} WHERE name LIKE 'smoke_batch_%'`);
 

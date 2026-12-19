@@ -160,19 +160,14 @@ final class ElementTypesTest extends TestCase
         }
     }
 
-    public function testOnlyTheDefinitionsTableDecidesWhoGetsUniqueActiveAndSchedule(): void
+    public function testOnlyChunkIsScheduled(): void
     {
-        $unique = [];
         $scheduled = [];
         foreach (EvoElementTypes::all() as $type => $definition) {
-            if (!empty($definition['inactive']['unique_active'])) {
-                $unique[] = $type;
-            }
             if (!empty($definition['inactive']['scheduled'])) {
                 $scheduled[] = $type;
             }
         }
-        $this->assertSame(['plugin'], $unique);
         $this->assertSame(['chunk'], $scheduled);
     }
 

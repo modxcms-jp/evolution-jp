@@ -105,7 +105,7 @@ final class EvoElementOperation
 
     /**
      * 操作を実行する。ids は problems() を通ったもの。1 件ずつ実行し、戻り値が false の件（削除の SQL の失敗）で止める。
-     * 1 件でも変えていて、定義の cache が真なら、最後に clearCache() を 1 回だけ呼ぶ。
+     * 1 件でも変えていて、定義の cache が真なら、最後に clearCache() を 1 回だけ呼ぶ
      *
      * @param int[] $ids
      * @param int $category カテゴリーの変更の移し先（0 はカテゴリーなし）
@@ -265,40 +265,39 @@ final class EvoElementOperation
     }
 
     /**
-     * 有効にするとき、有効なものどうしで同じ名前を禁じる（save_plugin.processor.php と同じ）。
-     * すでに有効なプラグインは見ない。無効のものは、同じ名前の有効なものがあるか、選んだ中に先に有効にするものがあれば断る
+     * 有効にするとき、有効なものどうしで同じ名前を禁じる（save_plugin.processor.php と同じ。名前の比較は DB の照合に任せる）。
+     * 無効のものは、同じ名前の有効なものがあれば断る。選んだ無効どうしが同じ名前なら、選んだ順で先の 1 件だけ通す。
+     * すでに有効なプラグインは見ない
      *
      * @param int[] $ids
      */
     private static function pluginNameTaken(array $ids): array
     {
-        $rs = db()->select('id, name', '[+prefix+]site_plugins', 'disabled=1 AND id IN (' . self::idList($ids) . ')');
-        $candidates = [];
+        $list = self::idList($ids);
+        $rs = db()->select(
+            'p.id AS id, o.id AS other, o.disabled AS other_disabled',
+            '[+prefix+]site_plugins p INNER JOIN [+prefix+]site_plugins o ON o.name = p.name AND o.id <> p.id',
+            "p.disabled=1 AND p.id IN ({$list}) AND (o.disabled=0 OR o.id IN ({$list}))"
+        );
+        $enabled = [];
+        $selected = [];
         while ($row = db()->getRow($rs)) {
-            $candidates[(int) $row['id']] = (string) $row['name'];
-        }
-        if (!$candidates) {
-            return [];
-        }
-        $quoted = array_map(static function ($name) {
-            return "'" . db()->escape($name) . "'";
-        }, array_values(array_unique($candidates)));
-        $taken = [];
-        $rs = db()->select('name', '[+prefix+]site_plugins', 'disabled=0 AND name IN (' . implode(',', $quoted) . ')');
-        while ($row = db()->getRow($rs)) {
-            $taken[mb_strtolower(rtrim((string) $row['name']))] = true;
+            if ((int) $row['other_disabled'] === 0) {
+                $enabled[(int) $row['id']] = true;
+            } else {
+                $selected[(int) $row['id']][] = (int) $row['other'];
+            }
         }
         $problems = [];
+        $accepted = [];
         foreach ($ids as $id) {
-            if (!isset($candidates[$id])) {
-                continue;
-            }
-            $key = mb_strtolower(rtrim($candidates[$id]));
-            if (isset($taken[$key])) {
+            if (isset($enabled[$id])) {
                 $problems[$id] = lang('element_op_problem_plugin_name');
-                continue;
+            } elseif (array_intersect($selected[$id] ?? [], $accepted)) {
+                $problems[$id] = lang('element_op_problem_plugin_name_selected');
+            } else {
+                $accepted[] = $id;
             }
-            $taken[$key] = true;
         }
         return $problems;
     }
