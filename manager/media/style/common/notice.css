@@ -45,6 +45,30 @@
         word-break: break-word;
     }
 
+    /* 知らせの中のボタン（「元に戻す」など。EvoNotice.show() の options.action） */
+    .evo-notice-action {
+        flex: none;
+        margin: 0;
+        padding: 0 var(--space-1, 4px);
+        border: 0;
+        background: none;
+        color: inherit;
+        font: inherit;
+        font-weight: bold;
+        text-decoration: underline;
+        cursor: pointer;
+    }
+
+    .evo-notice-action:hover {
+        text-decoration: none;
+    }
+
+    .evo-notice-action:disabled {
+        opacity: .6;
+        text-decoration: none;
+        cursor: default;
+    }
+
     .evo-notice-close {
         flex: none;
         margin: -2px 0 0;

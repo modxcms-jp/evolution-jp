@@ -41,6 +41,7 @@ docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/w -w /w php:7.4-cli vendor/bin
 - `tests/Unit/<対象>Test.php`: クラス名は `<対象>Test`、テストは `test…` のメソッド
 - `exit` する関数（`base_path()` など）をテストしない。`exit` に当たると PHPUnit が黙って止まる。`tests/ExitGuard.php` が終わりの目印を立て、目印が無いまま終わると終了コード 1 にする。終了コードを確かめたいファイルは、`proc_open` で別のプロセスとして動かす（例: `DefinePathTest`）
 - モック（DBAPI・DocumentParser など）は作らない。作り直しの予定がある部分に合わせると、後で無駄になる
+- `$_SESSION` だけを使うクラスは、`setUp()`・`tearDown()` で退避して戻せば単体テストにしてよい（DB・`$modx` は使わない。例: `DocumentUndoTest`）
 - ファイルを使う処理（`EvoHtaccess` など）は、`sys_get_temp_dir()` に一時のディレクトリを作り、`tearDown()` で消す
 - 過去に直した不具合の再発を防ぐテストから足す。クラスのコメントに Issue 番号を書く（何が壊れていたかが分かる）
 

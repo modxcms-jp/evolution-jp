@@ -1062,14 +1062,18 @@ class ManagerAPI
      * 決まりは assets/docs/manager-notice.md
      *
      * @param string $message 文字として出す（HTML にしない）
+     * @param array $action 知らせの中に表示するボタン（「元に戻す」など）。['label' => ボタンの文字, 'post' => 押したときに POST する URL]。
+     *     ボタンを持つ知らせは 10 秒で消える（なければ 3 秒）
      */
-    public function notice(string $message): void
+    public function notice(string $message, array $action = []): void
     {
         if ($message === '') {
             return;
         }
         $queue = sessionv('ManagerNoticeQueue', []);
-        $queue[] = $message;
+        $queue[] = $action
+            ? ['message' => $message, 'action' => ['label' => (string)$action['label'], 'post' => (string)$action['post']]]
+            : $message;
         sessionv('*ManagerNoticeQueue', $queue);
     }
 
@@ -1119,13 +1123,21 @@ class ManagerAPI
 
         $calls = [];
         foreach ($queue as $message) {
-            $calls[] = is_array($message)
-                ? sprintf(
+            if (!is_array($message)) {
+                $calls[] = sprintf('EvoNotice.show(%s);', js_literal($message));
+            } elseif (isset($message['dialog'])) {
+                $calls[] = sprintf(
                     'EvoDialog.alert(%s, %s, null, {icon: "warning"});',
                     js_literal($message['dialog']),
                     js_literal($message['title'])
-                )
-                : sprintf('EvoNotice.show(%s);', js_literal($message));
+                );
+            } else {
+                $calls[] = sprintf(
+                    'EvoNotice.show(%s, {action: %s});',
+                    js_literal($message['message']),
+                    js_value($message['action'])
+                );
+            }
         }
         return "<script type=\"text/javascript\">\n    Evo.ready(function () {\n        "
             . implode("\n        ", $calls)
@@ -1945,6 +1957,34 @@ class ManagerAPI
             return lang('access_permission_parent_denied');
         }
         return '';
+    }
+
+    /**
+     * $docIds を今の親 $currentParentId から $parentId へ移せないとき、その理由を返す。移せるなら message は空文字。
+     * 移動（a=52）と移動の取り消し（EvoDocumentUndo）が、DocAPI の move() の前に確かめる（ロールの権限は呼び出し側）。
+     * 循環と存在（invalidParentMessage()）、移す文書を操作できるか（isDocumentInScope()）、
+     * 親が変わるときは移動先に置けるか（parentChangeDeniedMessage()）の順に確かめる
+     *
+     * @param int[] $docIds 移す文書
+     * @param int $parentId 移動先
+     * @param int $currentParentId 今の親
+     * @return array ['message' => 理由, 'forbidden' => 移す文書を操作する権限がないとき true（権限の画面で知らせる）]
+     */
+    public function moveDenial(array $docIds, $parentId, $currentParentId)
+    {
+        $message = $this->invalidParentMessage($docIds, $parentId);
+        if ($message !== '') {
+            return ['message' => $message, 'forbidden' => false];
+        }
+        foreach ($docIds as $docId) {
+            if (!$this->isDocumentInScope($docId)) {
+                return ['message' => lang('access_permission_denied'), 'forbidden' => true];
+            }
+        }
+        if ((int)$currentParentId === (int)$parentId) {
+            return ['message' => '', 'forbidden' => false];
+        }
+        return ['message' => $this->parentChangeDeniedMessage($docIds, $parentId), 'forbidden' => false];
     }
 
     /**
