@@ -25,7 +25,7 @@ $pager = new DataTablePager(
 $rows = EvoElementList::rows(
     $type,
     $filters,
-    EvoElementList::orderBy($type, $links->orderby(), $links->orderdir(), $filters['q']),
+    EvoElementList::orderBy($type, $links->orderby(), $links->orderdir(), $filters['q'], EvoElementList::nameMatch($type, $filters['q'])),
     $pager->offset(),
     $pager->limit()
 );

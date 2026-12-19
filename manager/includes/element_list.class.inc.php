@@ -96,14 +96,18 @@ final class EvoElementList
 
     /**
      * ORDER BY の中身。orderby が許可リストに無い（空を含む）ときは既定の並び（カテゴリー名・list.order・名前・id）。
-     * q が半角数字だけなら、id が一致した行を先頭にする。DB には触れない
+     * q が半角数字だけなら、id が一致した行を先頭にする。続けて、並べ替えの指定が無いときだけ、$nameMatch
+     * （名前に検索語を含む条件の式。nameMatch() が作る。空なら付けない）に合う行を先にする。DB には触れない
      */
-    public static function orderBy(string $type, string $orderby, string $orderdir, string $q = ''): string
+    public static function orderBy(string $type, string $orderby, string $orderdir, string $q = '', string $nameMatch = ''): string
     {
         $columns = self::sortColumns($type);
         $allowed = isset($columns[$orderby]);
         $expressions = $columns[$allowed ? $orderby : 'category'];
         $expressions[0] .= $allowed && $orderdir === 'desc' ? ' DESC' : ' ASC';
+        if (!$allowed && $nameMatch !== '') {
+            array_unshift($expressions, "({$nameMatch}) DESC");
+        }
         if (ctype_digit($q)) {
             array_unshift($expressions, 'e.id=' . (int) $q . ' DESC');
         }
@@ -259,20 +263,34 @@ final class EvoElementList
         return '[+prefix+]' . self::definition($type)['table'] . ' e LEFT JOIN [+prefix+]categories c ON e.category = c.id';
     }
 
+    /** 名前に検索語を含む条件の式（orderBy() の $nameMatch に渡す）。検索語が無ければ空文字 */
+    public static function nameMatch(string $type, string $q): string
+    {
+        if ($q === '') {
+            return '';
+        }
+        return 'e.' . self::definition($type)['name_field'] . " LIKE '" . self::likePattern($q) . "'";
+    }
+
+    /** LIKE のパターン（前後に % を付けた、DB へ渡せる形）。%・_・\ は無害化してから db()->escape() を通す */
+    private static function likePattern(string $q): string
+    {
+        return '%' . db()->escape(addcslashes($q, '\\%_')) . '%';
+    }
+
     /**
      * WHERE の中身（絞り込みが無ければ空文字）。検索語の LIKE の %・_・\ は無害化してから、DB へ渡す直前に db()->escape() を通す。
      * 半角数字だけの検索語は id の一致も探す。カテゴリーなしは、カテゴリーの行が無いもの（存在しない id を含む）
      */
     private static function where(string $type, array $filters): string
     {
-        $definition = self::definition($type);
         $conditions = [];
         if ($filters['q'] !== '') {
-            $like = db()->escape(addcslashes($filters['q'], '\\%_'));
-            $search = [
-                "e.{$definition['name_field']} LIKE '%{$like}%'",
-                "e.description LIKE '%{$like}%'",
-            ];
+            $like = self::likePattern($filters['q']);
+            $search = [self::nameMatch($type, $filters['q']), "e.description LIKE '{$like}'"];
+            foreach (EvoElementTypes::contentFields($type) as $field) {
+                $search[] = "e.{$field} LIKE '{$like}'";
+            }
             if (ctype_digit($filters['q'])) {
                 $search[] = 'e.id=' . (int) $filters['q'];
             }

@@ -84,4 +84,15 @@ final class ElementTypesTest extends TestCase
             }
         }
     }
+
+    public function testContentFields(): void
+    {
+        foreach (array_keys(EvoElementTypes::all()) as $type) {
+            $this->assertNotSame([], EvoElementTypes::contentFields($type), $type);
+        }
+        $this->assertSame(['snippet'], EvoElementTypes::contentFields('chunk'));
+        $this->assertSame(['content'], EvoElementTypes::contentFields('template'));
+        $this->assertSame(['caption', 'default_text', 'elements'], EvoElementTypes::contentFields('tmplvar'));
+        $this->assertSame([], EvoElementTypes::contentFields('unknown'));
+    }
 }

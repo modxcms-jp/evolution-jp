@@ -101,6 +101,15 @@ function check(name, ok, detail = '') {
                 JSON.stringify({ status: sortRes.status(), tables: sortTables }));
         }
 
+        // 内容にだけ含まれる語（サンプルの TopicPath のコードの中の BreadcrumbList。名前・説明には無い）で、内容の検索が当たる
+        const contentRes = await page.goto(config.manager + 'index.php?a=141&q=BreadcrumbList');
+        await waitForIdle(page);
+        const contentRows = await page.locator('#mainPane [data-element-list="snippet"] tbody a', { hasText: 'TopicPath' }).count();
+        const contentText = await page.content();
+        check('一覧 a=141: 内容にだけ含まれる語で当たる',
+            contentRes.status() === 200 && contentRows === 1 && !/Fatal error|Parse error|SQL syntax/.test(contentText),
+            JSON.stringify({ status: contentRes.status(), rows: contentRows }));
+
         // 2-3. 上のメニュー（manager/frames/menu.php の $tabs）。管理者は 7 つのタブが出て、タブごとに 1 つの項目が出る。
         // 名前ではなく href で見る（表示名を変えても直さなくてよい）
         const menu = await page.evaluate(() => {

@@ -82,6 +82,25 @@ final class ElementListTest extends TestCase
         $this->assertSame('category ASC, name ASC, e.id ASC', EvoElementList::orderBy('chunk', '', 'asc', ''));
     }
 
+    public function testNameMatchComesFirstOnlyWithoutOrderby(): void
+    {
+        $match = "e.name LIKE '%a%'";
+        $this->assertSame(
+            "(e.name LIKE '%a%') DESC, category ASC, name ASC, e.id ASC",
+            EvoElementList::orderBy('chunk', '', 'asc', 'a', $match)
+        );
+        $this->assertSame(
+            "(e.name LIKE '%a%') DESC, category ASC, name ASC, e.id ASC",
+            EvoElementList::orderBy('chunk', 'bogus', 'desc', 'a', $match)
+        );
+        $this->assertSame('name DESC, e.id ASC', EvoElementList::orderBy('chunk', 'name', 'desc', 'a', $match));
+        $this->assertSame(
+            "e.id=12 DESC, (e.name LIKE '%12%') DESC, category ASC, name ASC, e.id ASC",
+            EvoElementList::orderBy('chunk', '', 'asc', '12', "e.name LIKE '%12%'")
+        );
+        $this->assertSame('category ASC, name ASC, e.id ASC', EvoElementList::orderBy('chunk', '', 'asc', 'a', ''));
+    }
+
     public function testColumnSortKeysAreAllowed(): void
     {
         global $_lang;

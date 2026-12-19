@@ -264,7 +264,7 @@ return [
     "element_list_confirm_delete" => '「%s」を削除しますか？',
     "element_list_confirm_delete_tmplvar" => '「%s」と、保存されている値をすべて削除しますか？',
     "element_list_no_match" => '条件に合う%sはありません。',
-    "element_list_search_placeholder" => '名前・説明・IDで絞り込み',
+    "element_list_search_placeholder" => '名前・説明・内容・IDで絞り込み',
     "element_list_status" => '状態',
     "element_name" => 'エレメント名',
     "element_name_required" => '%sの名前を入力してください。',
