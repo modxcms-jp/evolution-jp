@@ -687,6 +687,30 @@
             "added_at": "2026-12-19T18:40:00+09:00",
             "last_used_at": "2026-12-19T18:40:00+09:00",
             "source": "2026-12-19-element-list-table-001"
+        },
+        {
+            "id": "change-087",
+            "location": "assets/docs/method-index.md",
+            "status": "adopted",
+            "added_at": "2026-12-19T22:45:00+09:00",
+            "last_used_at": "2026-12-19T22:45:00+09:00",
+            "source": "2026-12-19-element-list-actions-001"
+        },
+        {
+            "id": "change-088",
+            "location": ".agent/agents/tester.md",
+            "status": "adopted",
+            "added_at": "2026-12-19T22:45:00+09:00",
+            "last_used_at": "2026-12-19T22:45:00+09:00",
+            "source": "2026-12-19-element-list-actions-001"
+        },
+        {
+            "id": "change-089",
+            "location": ".agent/agents/worker.md",
+            "status": "adopted",
+            "added_at": "2026-12-19T22:45:00+09:00",
+            "last_used_at": "2026-12-19T22:45:00+09:00",
+            "source": "2026-12-19-element-list-actions-001"
         }
     ]
 }
