@@ -8,8 +8,8 @@
 
 - [x] (2026-12-19) 計画の作成（今の作りの調査・設計）
 - [x] (2026-12-19) 本人の判断 4 つ（表の列・1 ページの件数・範囲外のページ番号・文言）を計画に反映。どれもおすすめの案（Decision Log の「決まったこと」）
-- [ ] M0: 検証環境・利用者・データの用意と、main の動きの記録
-- [ ] M1: 表・検索・絞り込み・並べ替え・ページ送り → PR 1（Issue に紐づけないブランチ）
+- [x] (2026-12-19) M0: 検証環境・利用者・データの用意と、main の動きの記録
+- [x] (2026-12-19) M1: 表・検索・絞り込み・並べ替え・ページ送り → PR 1（Issue に紐づけないブランチ）
 - [ ] M2: 一覧からの削除・削除のあとの戻り先・編集中の確かめ → PR 2（Issue に紐づけたブランチ）
 - [ ] M3: docs・smoke.js・通しの検証・お試し環境 → PR 2 の後半
 
@@ -28,6 +28,9 @@
 - テンプレートの一覧の説明（言語キー `template_management_msg`）に「カッコ内の数字はテンプレートIDです。」とある。ID を列にすると合わなくなる。英語（`en.php`）も同じ。
 - 検索の欄の並びの CSS（`manager/media/style/common/shell.css` 819〜840 行の `.child-list-tools`）は、入力欄の幅の規則だけが `.resources-list-head .child-list-tools > input.list-search` と子リソースの一覧に限ってある。`.child-list-tools` は 1.3.0J から配布している class なので、名前は変えない。
 - `setup-site.js` の `admin` はロール 2（ウェブマスター）、`editor` はロール 3（`.claude/skills/adaptive-validation-runner/references/environment.md` の「ログイン情報」）。
+- (M1) 一覧を表（`.grid`）にすると、SakuraFlow・AromaHop・RubberWhite の `.grid a { color }` が、非公開・無効の名前を薄く出す規則に勝ってしまう。`common/theme-base.css` に `.grid .unpublished a`・`.grid .disabledPlugin a` を足した。ユーザー管理（a=75）のブロック中のユーザーも、この 3 テーマでは main で薄く出ていなかったので、一緒に直る。
+- (M1) M0 の記録は、実装と同時に進めるため、作業ツリーではなく main の写し（`evo-validate-2090m`）で取った。記録と道具は `<work>` の `README.txt` にまとめた。既定の並び・開ける画面・編集画面からの削除の着き先は、修正後も main と同じ。
+- (M1) 発行した SQL 161 文は、MySQL 5.7・8.0・8.4、MariaDB 10.6・11.4 で同じ結果になった（`name`・`category` の別名の ORDER BY を含む）。
 
 ## Decision Log
 
