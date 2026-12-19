@@ -405,7 +405,9 @@ function getIcon($doc)
 {
     $doc['iconpath'] = _getIconPath($doc);
 
-    $tpl = '<button type="button" data-row-menu="[+id+]" aria-haspopup="menu"><img src="[+iconpath+]" /></button>';
+    $doc['rowMenuLabel'] = hsc(lang('row_menu'));
+
+    $tpl = '<button type="button" data-row-menu="[+id+]" aria-haspopup="menu" title="[+rowMenuLabel+]" aria-label="[+rowMenuLabel+]"><img src="[+iconpath+]" alt="" /></button>';
     return parseText($tpl, $doc);
 }
 

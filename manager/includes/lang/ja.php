@@ -163,6 +163,7 @@ return [
     "data_table_select_all_in_list" => 'この一覧の {total} 件すべてを選択',
     "data_table_selected_all_in_list" => 'この一覧の {total} 件すべてを選択しています。',
     "data_table_clear_selection" => '選択を解除',
+    "row_menu" => '操作メニュー',
     "delete_all_system_logs" => 'すべて削除',
     "system_log_cleared" => 'システムログのファイルを %d 件削除しました。',
     "system_log_clear_failed" => '%d 件は削除できませんでした。',
