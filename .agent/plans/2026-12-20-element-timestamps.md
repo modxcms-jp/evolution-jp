@@ -14,7 +14,7 @@
 
 - [x] (2026-12-20) 計画の作成（スキーマ・書き込みの経路・表示の部品の調査と設計）
 - [x] (2026-12-20) 本人の判断（Decision Log の「本人に聞く」3 つ）を計画に反映。3 つとも推奨の案
-- [ ] M0: 検証環境・利用者・データの用意と、main の動きの記録
+- [x] (2026-12-20) M0: 検証環境・利用者・データの用意と、main の動きの記録
 - [ ] M1: 列の追加と、書き込みの経路での記録
 - [ ] M2: 一覧の列・並べ替えと、編集画面の行・docs・smoke.js
 - [ ] M3: 通しの検証（アップグレード・新規インストール・PHP 7.4・MySQL 5.7・テーマ・時間帯）・お試し環境・PR
@@ -31,6 +31,9 @@
 - アップデーターの順（`EvoSetup::upgrade()`）は「マイグレーション → `create_tables.sql` → … → 同梱の要素の入れ直し」なので、入れ直しが日時の列に書くときは、列はもうある。マイグレーションの中から `EvoElementInstaller::install()` を呼ぶ過去のマイグレーションは無い（`grep -rn EvoElementInstaller manager/includes/migrations` が 0 件）。今後そうするマイグレーションは、この計画のマイグレーションより後の ID でなければならない。
 - エレメントの名前を変えると、ほかのテンプレート・チャンクの本文のタグが書き換わる（`ManagerAPI::renameElementTags()`。WHERE の無い `REPLACE()` の UPDATE）。ここで `editedon` を書くと全部の行の日時が変わる。
 - 日時の列は 4 バイトの符号付き整数で、2038-01-19 を超えられない。文書・モジュール・ログなど本体の日時の列すべてに共通の制約で、この計画では同じ型に揃える（局所的に `unsigned` などへ変えない）。
+- (M0) main の記録は 74 経路・127 回（`<work>/capture.js`）。2 回流して差は 0。main でエラーになる経路は無い。差し戻し（名前の重複・プロパティのエラー）は 302 でなく 200 のアラート画面。
+- (M0) チャンクの予約の公開は、公開日を過去にして公開側を開くだけでは動かない。予約の時刻を持つキャッシュ（`cacheRefreshTime`）が無いと `updatePublishStatus()` が何もしない。公開日を数秒後にしてキャッシュを消し、時刻を過ぎてから公開側を開く。
+- (M0) `php evo.php migrate` だけでは、同梱のテンプレート・TV・チャンクの `install()` は通らない（`plan()` が対象から外す）。新しく同梱された要素・上書きしないチャンクの別の行は `EvoElementInstaller::install()` を直接呼んで確かめ、M3 で実際のアップデーターの画面からも確かめる。
 
 ## Decision Log
 
@@ -183,7 +186,7 @@
 3. データを SQL で入れ、`<work>/fixture.sql` に残す: カテゴリー A・B、チャンク 45 件（うち 1 件は名前に `<b>&"'`、1 件は未来の公開日つきの非公開）、プラグイン 2 件（有効 1・無効 1）、TV 2 件、テンプレート 2 件（使っていないもの）、スニペット 2 件。
 4. main の書き込みの経路の記録: `<work>/capture.js`（`.github/validation/lib.js` の `login()` を使う）で、Decision Log の表の「入口」の行を 1 つずつ動かし、応答の番号・`Location`・本文のエラーの有無と、動かしたあとの対象の行（`SELECT * FROM <表> WHERE id=<id>`）を JSON にする（`<work>/main.json`）。行は、比べるときに `createdon`・`editedon` を除く。対象: 5 種類の新規保存・更新保存・名前の重複の差し戻し・複製（編集画面と `return=list`）、a=144 の 5 つの操作、a=118 の `disableplugin`、a=137、チャンクの予約の公開（公開日を過去にした非公開のチャンクで公開側を 1 回開く）、a=501、チャンクの名前の変更（本文に `{{旧名}}` を持つテンプレート）、a=100・a=117、モジュールの保存と複製。
     - 実行: `EVO_VALIDATE_NAME=evo-validate-2091 NODE_PATH=<work>/pw/node_modules node <work>/capture.js main > <work>/main.json`
-5. DB を控える: `docker exec -w /var/www/html evo-validate-2091-app php evo.php db:export > <work>/db-main.sql`（引数は `manager/includes/cli/README.md` で確かめる）。
+5. DB を控える: DB コンテナの `mariadb-dump`（app コンテナに `mysqldump` が無く、`db:export` は既定では失敗する。`db:export --driver=php` なら動く）。
 
 ### M1: 列の追加と記録
 
