@@ -1,5 +1,12 @@
 <?php
 
+/**
+ * 共通のメニュー。popover（popover="manual"）で開く。部品の JS は manager/media/script/context-menu.js の EvoContextMenu。
+ * - 右クリック・行のアイコン用: addItem()・addItems() で項目を足し、render() の出力を画面に置く。画面の JS が EvoContextMenu.bindRows() か
+ *   EvoContextMenu.open() で開く
+ * - ボタン用（右上のユーザーのメニューなど）: forButton() を呼び、addLink()・addLabel()・addSeparator() で足す。
+ *   ボタンには buttonAttributes() の属性を付ける
+ */
 class ContextMenu
 {
 
@@ -7,16 +14,40 @@ class ContextMenu
     private $html;
     private $id;
     private $width;
-    private $visible;
-    private static $scriptLoaded = false;
+    private $forButton = false;
+    private static $assetsLoaded = false;
 
-    public function __construct($id = 'cntxm', $width = 120, $visible = false)
+    public function __construct($id = 'cntxm', $width = 120)
     {
         $this->html = '';
-        $this->visible = $visible ?: false;
         $this->width = is_numeric($width) ? intval($width) : 120;
         $this->id = $id;
         $this->i = 0;
+    }
+
+    /**
+     * ボタンで開くメニューにする（開き方は EvoContextMenu の data-menu-button）
+     */
+    /**
+     * 部品の JS・CSS を、すでに出したものとして印を立てる（header.inc.php が全体のページで呼ぶ。render() は出さない）
+     */
+    public static function markAssetsLoaded()
+    {
+        self::$assetsLoaded = true;
+    }
+
+    public function forButton()
+    {
+        $this->forButton = true;
+        return $this;
+    }
+
+    /**
+     * ボタンに付ける属性（開閉・読み上げ用）。値は出力の直前にエスケープする
+     */
+    public function buttonAttributes()
+    {
+        return 'data-menu-button="' . hsc($this->id) . '" aria-haspopup="menu" aria-expanded="false" aria-controls="' . hsc($this->id) . '"';
     }
 
     /**
@@ -65,6 +96,33 @@ class ContextMenu
         }
     }
 
+    /**
+     * ボタンで開くメニューのリンクの項目。$text・$href は文字として受けて、ここでエスケープする。
+     * $post: true なら、押すと POST してページ全体を読み直す（ログアウトなど。data-evo-post="full"）
+     */
+    public function addLink($text, $href, $post = false)
+    {
+        $this->html .= sprintf(
+            '<a class="cntxMnuItem" role="menuitem" tabindex="-1" href="%s"%s>%s</a>',
+            hsc($href),
+            $post ? ' data-evo-post="full"' : '',
+            hsc($text)
+        );
+        $this->i++;
+    }
+
+    /**
+     * 押せない行（バージョンの表示など）。$title はホバーで出す説明
+     */
+    public function addLabel($text, $title = '')
+    {
+        $this->html .= sprintf(
+            '<div class="cntxMnuLabel" role="none"%s>%s</div>',
+            $title !== '' ? ' title="' . hsc($title) . '"' : '',
+            hsc($text)
+        );
+    }
+
     public function addSeparator()
     {
         $this->html .= "
@@ -74,14 +132,16 @@ class ContextMenu
 
     public function render()
     {
-        // 部品の JS は 1 ページで 1 回だけ読む
-        $script = '';
-        if (!self::$scriptLoaded) {
-            self::$scriptLoaded = true;
-            $script = '<script src="' . hsc(manager_asset('media/script/context-menu.js')) . '"></script>';
+        // 部品の JS・CSS は、header.inc.php を通る全体のページ（markAssetsLoaded()）と、断片の応答（読み込み済みのページに差し込まれる）では出さない。
+        // header.inc.php を通らないモジュール（完全な HTML を出すもの）では、1 ページで 1 回だけ出す。JS は二重に読んでも 1 回だけ登録する
+        $assets = '';
+        if (!self::$assetsLoaded && !evoIsPaneResponse()) {
+            self::$assetsLoaded = true;
+            $assets = '<link rel="stylesheet" type="text/css" href="' . hsc(manager_asset('media/style/common/context-menu.css')) . '" />'
+                . '<script src="' . hsc(manager_asset('media/script/context-menu.js')) . '"></script>';
         }
-        return $script .
-            "<div id='{$this->id}' class='contextMenu' role='menu' style='min-width:{$this->width}px; visibility:" . ($this->visible ? 'visible' : 'hidden') . "'>{$this->html}</div>";
+        $button = $this->forButton ? ' data-menu-below' : '';
+        return $assets . "<div id='" . hsc($this->id) . "' class='contextMenu' role='menu' popover='manual'{$button} style='min-width:{$this->width}px'>{$this->html}</div>";
     }
 
     public function getClientScriptObject()

@@ -441,7 +441,7 @@ return [
     "folder" => 'コンテナ',
     "fmp_link_invalid" => 'パスワード再設定のリンクが無効か、有効期限が切れています。もう一度パスワードの再設定を申し込んでください。',
     "forgot_password_email_fine_print" => '注意：上記のURLは30分間有効です。',
-    "forgot_password_email_instructions" => 'そのページの「パスワード変更」メニューからパスワードを変更できます。',
+    "forgot_password_email_instructions" => '開いた画面でパスワードを変更できます。',
     "forgot_password_email_intro" => 'アカウントへのパスワード変更リクエストを受け付けました。',
     "forgot_password_email_link" => '処理を完了するためここをクリックしてください。',
     "forgot_your_password" => 'パスワードを忘れた場合はこちら',
@@ -566,7 +566,7 @@ return [
     "manager_error_guide_message" => '管理画面でエラーが起きました。サイトの管理者に連絡してください。',
     "manager_error_guide_trace_id" => 'エラーの番号',
     "manager_lockout_message" => '管理画面にログインしています。終えるときは「ログアウト」を、管理画面に戻るときは「ダッシュボード」をクリックしてください。',
-    "manager_permissions" => 'グループ管理',
+    "manager_permissions" => 'ユーザーグループ',
     "manager_safe_mode_button_disable" => 'セーフモードを解除',
     "manager_safe_mode_button_enable" => 'セーフモードで表示',
     "manager_safe_mode_nav_disable" => 'セーフモード解除',
@@ -1127,7 +1127,6 @@ return [
     "use_alias_path_title" => 'エイリアスパスを使用',
     "use_editor_message" => '「いいえ」にすると、すべてのユーザー・すべてのリソースでリッチテキストエディター(RTE)を使えなくなります。',
     "use_editor_title" => 'リッチテキストエディターの使用',
-    "user" => 'ユーザー',
     "user_block" => '休止中',
     "user_blockedafter" => 'この日から休止',
     "user_blockeduntil" => 'この日まで休止',
@@ -1162,7 +1161,7 @@ return [
     "user_use_config" => 'グローバル設定を使用',
     "user_zip" => '郵便番号',
     "username" => 'ログイン名',
-    "users" => '権限管理',
+    "users" => 'ユーザー',
     "value" => '値',
     "view" => 'ここをクリック',
     "view_logging" => '管理操作ログ',
@@ -1174,7 +1173,7 @@ return [
     "web_access_permissions" => 'グループ管理（ウェブ）',
     "web_access_permissions_user_groups" => 'ウェブユーザーグループ',
     "web_access_permissions_users_in_group" => '<strong>グループ内ウェブユーザー:</strong>',
-    "web_permissions" => 'グループ管理（ウェブ）',
+    "web_permissions" => 'ウェブユーザーグループ',
     "web_user_management_msg" => '会員制サイトのユーザーを作成・管理します。閲覧できる範囲はグループ管理（ウェブ）で設定します。グループを使わず、ログインしているかどうかだけで分けることもできます。<br />※ここで作るアカウントは管理画面には入れません。',
     "web_user_management_title" => 'ウェブユーザー管理',
     "web_user_title" => 'ウェブユーザーの作成･編集',
@@ -1424,7 +1423,7 @@ return [
     "tree_pin" => 'ツリーペインの幅を固定する（自動で細くしない）',
 
 
-    "resources_list" => 'リソース一覧',
+    "resources_list" => 'リソース',
 
 
     "template_parent" => '親テンプレート',
@@ -1794,4 +1793,10 @@ return [
     "element_prop_error_bad_name" => '「%1$s」は名前に使えません。英字か _ で始まり、英数字・_・.・- だけの名前にしてください（%2$d 字まで）。',
     "element_prop_error_duplicate" => '「%s」は、すでにある名前です。',
     "element_prop_error_empty_name" => '値だけが入っていて、名前が空の行があります。',
+    "menu_site" => 'サイト',
+    "menu_site_schedule" => '公開スケジュール',
+    "menu_user_manage" => 'ユーザー',
+    "menu_web_user_manage" => 'ウェブユーザー',
+    "menu_role_manage" => 'ロール',
+    "menu_module_management" => 'モジュールの編集',
 ];

@@ -11,6 +11,10 @@ if (evoIsPaneResponse()) {
     return;
 }
 
+// 共通のメニューの JS・CSS は、このページが読む（ContextMenu::render() は出さない）
+include_once MODX_CORE_PATH . 'controls/contextmenu.php';
+ContextMenu::markAssetsLoaded();
+
 // invoke OnManagerRegClientStartupHTMLBlock event
 $evtOut = evo()->invokeEvent('OnManagerMainFrameHeaderHTMLBlock');
 require_once MODX_MANAGER_PATH . 'media/browser/evo/lib/BrowserModules.php';

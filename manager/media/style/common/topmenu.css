@@ -139,6 +139,9 @@
     }
 
     #supplementalNav {
+        /* ユーザーのメニュー（共通のメニュー）の位置: ボタンの下端からの間隔と、ボタンの端からのはみ出し */
+        --context-menu-button-gap: 14px;
+        --context-menu-button-overhang: 12px;
         position: absolute;
         /* 項目より 4px 上に置き、下のサブメニューの帯との間を空ける */
         top: calc(var(--topnav-padding-top, 12px) - 4px);
@@ -167,12 +170,35 @@
         white-space: nowrap;
     }
 
-    #supplementalNav .supplementalNav__version-label {
-        font-weight: 600;
-        letter-spacing: .02em;
+    /* ユーザーのメニューのボタン（アイコン・名前・▼）。メニューは context-menu.css の共通のメニュー */
+    #supplementalNav .supplementalNav__button {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2, 8px);
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--supplemental-nav-link-color, #aab1b9);
+        font: inherit;
+        font-weight: var(--supplemental-nav-link-font-weight, bold);
+        line-height: 1;
+        cursor: pointer;
+        transition: color .15s ease;
     }
 
-    #supplementalNav a:any-link {
+    #supplementalNav .supplementalNav__button::after {
+        content: "";
+        border: 4px solid transparent;
+        border-top-color: currentColor;
+        border-bottom-width: 0;
+    }
+
+    #supplementalNav .supplementalNav__button:is(:hover, :focus-visible, [aria-expanded="true"]) {
+        color: var(--supplemental-nav-link-hover-color, #fff);
+    }
+
+    #supplementalNav a:any-link:not([role="menuitem"]) {
         margin: 0;
         padding: 0;
         color: var(--supplemental-nav-link-color, #aab1b9);
@@ -181,7 +207,7 @@
         transition: color .15s ease;
     }
 
-    #supplementalNav a:any-link:is(:hover, :focus-visible) {
+    #supplementalNav a:any-link:not([role="menuitem"]):is(:hover, :focus-visible) {
         color: var(--supplemental-nav-link-hover-color, #fff);
     }
 }

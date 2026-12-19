@@ -57,14 +57,13 @@ echo $cm->render();
         contextm.children[0].style.display = canExecute ? '' : 'none';
         contextm.children[1].style.display = canExecute ? 'none' : '';
         e = e || window.event;
-        var scrollLeft = document.documentElement.scrollLeft || document.body.scrollLeft || 0;
-        var scrollTop = document.documentElement.scrollTop || document.body.scrollTop || 0;
-        var posX = (typeof e.pageX !== 'undefined' ? e.pageX : e.clientX + scrollLeft);
-        var posY = (typeof e.pageY !== 'undefined' ? e.pageY : e.clientY + scrollTop);
-
-        contextm.style.left = posX<?= $modx_textdir === 'rtl' ? '-190' : ''; ?> + "px"; //offset menu if RTL is selected
-        contextm.style.top = posY + "px";
-        contextm.style.visibility = "visible";
+        var opener = e.target.closest('button, a');
+        EvoContextMenu.open(contextm, {
+            x: e.clientX, y: e.clientY,
+            anchor: EvoContextMenu.isKeyboardClick(e) ? opener : null,
+            rtl: <?= $modx_textdir === 'rtl' ? 'true' : 'false' ?>,
+            opener: opener
+        });
 
         if (e.stopPropagation) {
             e.stopPropagation();
@@ -97,15 +96,6 @@ echo $cm->render();
                 }
                 break;
         }
-    }
-
-    // Hide context menu when clicking anywhere on the document
-    // シェルの遷移で積み重ならないよう 1 回だけ登録する（contextm は実行時に最新の var を読む）
-    if (!window.evoContextMenuClose) {
-        window.evoContextMenuClose = true;
-        document.addEventListener('click', function () {
-            contextm.style.visibility = "hidden";
-        });
     }
 
     // 表は画面の差し替えで消える。<script> を表の後ろに置かず、Evo.ready で表ができてから登録する

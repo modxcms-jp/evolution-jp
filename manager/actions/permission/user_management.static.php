@@ -51,10 +51,15 @@ echo $cm->render();
 
     function showContentMenu(id, e) {
         selectedItem = id;
-        contextm.style.left = (e.pageX || (e.clientX + (document.documentElement.scrollLeft || document.body.scrollLeft))) + "px";
-        contextm.style.top = (e.pageY || (e.clientY + (document.documentElement.scrollTop || document.body.scrollTop))) + "px";
-        contextm.style.visibility = "visible";
-        e.cancelBubble = true;
+        var opener = e.target.closest('button, a');
+        EvoContextMenu.open(contextm, {
+            x: e.clientX, y: e.clientY,
+            anchor: EvoContextMenu.isKeyboardClick(e) ? opener : null,
+            rtl: <?= $modx_textdir === 'rtl' ? 'true' : 'false' ?>,
+            opener: opener
+        });
+        // 同じクリックが document に届いて、すぐ閉じないようにする
+        e.stopPropagation();
         return false;
     }
 
@@ -70,14 +75,6 @@ echo $cm->render();
                 }
                 break;
         }
-    }
-
-    // シェルの遷移で積み重ならないよう 1 回だけ登録する（contextm は実行時に最新の var を読む）
-    if (!window.evoContextMenuClose) {
-        window.evoContextMenuClose = true;
-        document.addEventListener('click', function () {
-            contextm.style.visibility = "hidden";
-        });
     }
 
     // 表は画面の差し替えで消える。<script> を表の後ろに置かず、Evo.ready で表ができてから登録する
