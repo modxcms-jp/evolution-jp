@@ -1,4 +1,5 @@
-// 文書の操作（編集・移動・複製・削除・公開・非公開・削除の取り消し・完全に削除）の確認と、右クリックメニューの状態での出し分け、子リソースの一覧の行メニュー。
+// 文書の操作（編集・移動・複製・削除・公開・非公開・削除の取り消し・完全に削除）の確認と、右クリックメニューの状態での出し分けの設定、子リソースの一覧の行メニューの項目の処理。
+// メニューの開閉・位置・キーボードは context-menu.js（EvoContextMenu）。
 // header.inc.php が全画面で読み込む。ツリーの右クリックメニュー・投稿画面・リソースの画面・一覧の行メニュー・一覧の一括操作が、
 // 確認とトップページなどの警告を operations の表から引く（入口ごとに確認の文言や if を持たない）。
 // シェルは画面を開き直すたびにスクリプトを動かし直すので、登録は 1 回だけにする。
@@ -36,50 +37,20 @@ if (!window.EvoDocumentActions) {
         };
 
         // 右クリックメニューの項目 key（DocumentMenu のキー）を、リソースの状態 state で出すか。
-        // state は published・deleted・draft（下書きがある）の真偽値。決まりは DocumentMenu の表の hide 列にあり、ここは当てはめるだけ:
-        // 隠す条件のどれか 1 つについて、キーがすべて状態と一致したら隠す。条件は利用者の権限（canPublish）も見られる
+        // state は published・deleted・draft（下書きがある）の真偽値。決まりは DocumentMenu の表の hide 列にあり、当てはめるのは
+        // EvoContextMenu.itemShown()（context-menu.js）。条件は利用者の権限（canPublish）も見られる
+        function menuFacts(state) {
+            return Object.assign({canPublish: window.EvoDocumentActions.config.menu.canPublish}, state);
+        }
+
         window.EvoDocumentActions.itemShown = function (key, state) {
-            const menu = window.EvoDocumentActions.config.menu;
-            const facts = Object.assign({canPublish: menu.canPublish}, state);
-            return !(menu.hide[key] || []).some(function (condition) {
-                return Object.keys(condition).every(function (name) {
-                    return !!facts[name] === condition[name];
-                });
-            });
+            return window.EvoContextMenu.itemShown(window.EvoDocumentActions.config.menu.hide, key, menuFacts(state));
         };
 
-        // メニューの要素 menu の項目（[data-menu-item="<key>"]）を、リソースの状態 state で出し分ける。
-        // ツリー（tree.php の showPopup()）と一覧の行メニューが、開く直前に呼ぶ。
-        // display を書くのは、表に hide の決まりがある項目だけ。決まりの無い項目と、印の無い項目（外部のプラグインが足したもの）の
-        // display は書かない（プラグインが隠した項目を出し直さない）。
-        // 区切り線（ツリーは .seperator、一覧は .cntxMnuSeparator）は、前後に出ている項目があるときだけ出す。
-        // 出ている項目には印の無い項目も数え、見出し（#nameHolder）は数えない
+        // メニューの要素 menu の項目を、リソースの状態 state で出し分ける（出し分けの規則は EvoContextMenu.applyState()）。
+        // ツリー（tree.php の showPopup()）が開く直前に呼ぶ。一覧の行メニューは bindRows() が同じ規則で当てる
         window.EvoDocumentActions.applyMenuState = function (menu, state) {
-            const hide = window.EvoDocumentActions.config.menu.hide;
-            let separator = null;
-            let seen = false;
-            Array.from(menu.children).forEach(function (el) {
-                if (el.matches('.seperator, .cntxMnuSeparator')) {
-                    el.style.display = 'none';
-                    separator = seen ? el : null;
-                    return;
-                }
-                if (el.id === 'nameHolder') {
-                    return;
-                }
-                const key = el.dataset.menuItem;
-                if (key !== undefined && hide[key]) {
-                    el.style.display = window.EvoDocumentActions.itemShown(key, state) ? '' : 'none';
-                }
-                if (el.style.display === 'none') {
-                    return;
-                }
-                if (separator) {
-                    separator.style.display = '';
-                    separator = null;
-                }
-                seen = true;
-            });
+            window.EvoContextMenu.applyState(menu, window.EvoDocumentActions.config.menu.hide, menuFacts(state));
         };
 
         // 一覧の行メニューの設定（resources_list.static.php が initChildMenu() で渡す）
@@ -132,39 +103,6 @@ if (!window.EvoDocumentActions) {
         // 一覧が子を持つと渡した ID か（一覧の外では子なしとして扱う）
         function withChildren(id) {
             return !!menuConfig && menuConfig.withChildren.indexOf(id) !== -1;
-        }
-
-        function menuElement() {
-            return menuConfig ? document.getElementById(menuConfig.menuId) : null;
-        }
-
-        function hideMenu() {
-            const menu = menuElement();
-            if (menu) {
-                menu.style.visibility = 'hidden';
-            }
-        }
-
-        // el: 行の [data-row-menu] の要素。行（tr）の data-published・data-deleted・data-draft・data-title・data-preview-url・data-has-children に行の状態を持つ
-        function showMenu(id, e, el) {
-            const menu = menuElement();
-            if (!menu) {
-                return;
-            }
-            const row = el.closest('tr').dataset;
-            selected = {id: id, title: row.title, previewUrl: row.previewUrl, hasChildren: row.hasChildren === '1'};
-            window.EvoDocumentActions.applyMenuState(menu, {
-                published: row.published === '1',
-                deleted: row.deleted === '1',
-                draft: row.draft === '1'
-            });
-            // 右から左に書く言語では、メニューを左へずらす
-            const offsetX = menuConfig.rtl ? -190 : 0;
-            menu.style.left = (e.pageX + offsetX + 10) + 'px';
-            menu.style.top = (e.pageY - 150) + 'px';
-            menu.style.visibility = 'visible';
-            // 同じクリックが document に届いて、すぐ閉じないようにする
-            e.stopPropagation();
         }
 
         // 画面の上の操作ボタン（data-doc-action="edit|move|duplicate|delete"）。
@@ -241,28 +179,24 @@ if (!window.EvoDocumentActions) {
             }
         };
 
-        // 表は画面の差し替えで消えるので、画面ごとに呼ばれて新しい表に登録する
+        // 表は画面の差し替えで消えるので、画面ごとに呼ばれて新しい表に登録する。
+        // 行（tr）の data-published・data-deleted・data-draft・data-title・data-preview-url・data-has-children に行の状態を持つ
         window.EvoDocumentActions.initChildMenu = function (config) {
             menuConfig = config;
             Evo.ready(function () {
-                const table = document.querySelector('[data-table="children"]');
-                if (!table || table.hasAttribute('data-row-menu-bound')) {
-                    return;
-                }
-                table.setAttribute('data-row-menu-bound', '');
-                table.addEventListener('click', function (e) {
-                    const el = e.target.closest('[data-row-menu]');
-                    // タイトルのクリックはリンクとして動かす。メニューはアイコンのクリックで開く
-                    if (el && el.tagName === 'IMG') {
-                        showMenu(Number(el.dataset.rowMenu), e, el);
-                        e.preventDefault();
-                    }
-                });
-                table.addEventListener('contextmenu', function (e) {
-                    const el = e.target.closest('[data-row-menu]');
-                    if (el) {
-                        showMenu(Number(el.dataset.rowMenu), e, el);
-                        e.preventDefault();
+                window.EvoContextMenu.bindRows({
+                    root: document.querySelector('[data-table="children"]'),
+                    menuId: config.menuId,
+                    rtl: config.rtl,
+                    hide: window.EvoDocumentActions.config.menu.hide,
+                    onOpen: function (id, row) {
+                        const data = row.dataset;
+                        selected = {id: id, title: data.title, previewUrl: data.previewUrl, hasChildren: data.hasChildren === '1'};
+                        return menuFacts({
+                            published: data.published === '1',
+                            deleted: data.deleted === '1',
+                            draft: data.draft === '1'
+                        });
                     }
                 });
             });
@@ -303,9 +237,7 @@ if (!window.EvoDocumentActions) {
             if (el && buttonActions[el.dataset.docAction]) {
                 e.preventDefault();
                 buttonActions[el.dataset.docAction](Number(el.dataset.docId), el.dataset);
-                return;
             }
-            hideMenu();
         });
     })();
 }

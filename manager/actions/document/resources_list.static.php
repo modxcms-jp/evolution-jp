@@ -420,7 +420,7 @@ function getIcon($doc)
 {
     $doc['iconpath'] = _getIconPath($doc);
 
-    $tpl = '<img src="[+iconpath+]" data-row-menu="[+id+]" />';
+    $tpl = '<button type="button" data-row-menu="[+id+]" aria-haspopup="menu"><img src="[+iconpath+]" /></button>';
     return parseText($tpl, $doc);
 }
 
