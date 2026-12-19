@@ -187,9 +187,9 @@ final class EvoElementOperation
     public static function tmplvarDocuments(int $id, int $limit): array
     {
         $where = sprintf('stcv.tmplvarid=%d', $id);
-        $accessCond = manager()->documentAccessCondition('sc');
-        if ($accessCond !== '') {
-            $where .= " AND {$accessCond}";
+        $scope = manager()->documentScopeCondition('sc');
+        if ($scope !== '') {
+            $where .= " AND {$scope}";
         }
         $rs = db()->select(
             'sc.id, sc.pagetitle',

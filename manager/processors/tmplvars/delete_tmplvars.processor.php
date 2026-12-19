@@ -21,8 +21,8 @@ if (!get_boolvar('force')) {
     $count = EvoElementOperation::tmplvarUsage([$id])[$id] ?? 0;
     if ($count > 0) {
         // 値があるかの判定（$count）は全件で行い、一覧の行だけ開ける文書に絞る
-        $accessCond = manager()->documentAccessCondition('sc');
-        $rs = db()->select($field, $from, $accessCond !== '' ? "{$where} AND {$accessCond}" : $where);
+        $scope = manager()->documentScopeCondition('sc');
+        $rs = db()->select($field, $from, $scope !== '' ? "{$where} AND {$scope}" : $where);
         include_once(MODX_MANAGER_PATH . 'actions/header.inc.php');
         ?>
         <script type="text/javascript">

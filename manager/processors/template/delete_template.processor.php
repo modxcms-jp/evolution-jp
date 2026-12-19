@@ -17,7 +17,7 @@ if (!$id) {
 $where = sprintf('template=%d AND deleted=0', $id);
 $limit = EvoElementOperation::templatesInUse([$id])[$id] ?? 0;
 if ($limit > 0) {
-    $accessCond = manager()->documentAccessCondition('');
+    $accessCond = manager()->documentScopeCondition('');
     $rs = db()->select(
         'id, pagetitle',
         '[+prefix+]site_content',
