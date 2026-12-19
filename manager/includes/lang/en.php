@@ -262,7 +262,7 @@ return [
     "element_list_confirm_delete" => 'Delete "%s"?',
     "element_list_confirm_delete_tmplvar" => 'Delete "%s" and all of its saved values?',
     "element_list_no_match" => 'No %s match the filter.',
-    "element_list_search_placeholder" => 'Filter by name, description, content or ID',
+    "element_list_search_placeholder" => 'Name, description, content or ID',
     "element_list_status" => 'Status',
     "element_name" => 'Element name',
     "element_name_required" => 'Please enter a name for the %s.',

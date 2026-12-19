@@ -86,6 +86,8 @@
 
     `%s` には、条件に合わないときは種類の名前（`lang($def['title'])`）、削除の確認では `hsc()` した名前を入れる。今あるキーを使うもの: 列の見出しの `id`・`name`・`categories`・`description`・`tmplvars_rank`・`delete`、「カテゴリーなし」の `no_category`、状態の値の `disabled`・`page_data_unpublished`（定義の `inactive.label`）、1 件も無いときの `no_results`、確認の見出しの `delete`。`list.confirm_delete` は、テンプレート変数が `element_list_confirm_delete_tmplvar`、ほかの 4 種類が `element_list_confirm_delete`。
 - 2026-12-19 / Claude（planner）/ 決定（判断 3 の中身）: ページ番号を直すのは `DataTablePager::__construct()` の 1 か所だけにする。呼び出し側 9 か所（`grep -rn "new DataTablePager" manager assets`）は、どれも `offset()`・`limit()`・`page()`・`render()` を pager から取るので、書き換えずに最後のページの行とページ送りを出す（2026-12-19 に読んで確かめた）。URL に載ったページ番号（`DataTableLinks::page()`）は今と同じく頼まれた値のままで、子リソースの一覧の戻り先（`ChildDocumentListState::returnParams()`）もそのまま引き継ぐ。行き先の画面で pager が直す。
+- 2026-12-19 / 本人 / 決定（PR 1 を触っての依頼）: 一覧の検索は、名前・説明・ID に加えて内容も探す。内容は、テンプレート・チャンク・スニペット・プラグインは本体、テンプレート変数は見出し・既定値・入力時のオプション値。チェックボックスは付けずいつも探し、並べ替えの指定が無いときは名前に当たったものを先に出す（#1513 の試作の決まりと同じ）。探す列は `EvoElementTypes::contentFields()` の 1 か所で、#1513 もこれを使う。上の「本文の列は足さない」はこの決定で置き換える。
+- 2026-12-19 / 本人 / 決定: 登録日時・更新日時の列はこの計画に入れず、#2091 で扱う（DB に列が無い）。既存のエレメントの日時は補わない。
 
 ## Outcomes & Retrospective
 

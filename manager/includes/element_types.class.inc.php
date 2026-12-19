@@ -276,8 +276,7 @@ final class EvoElementTypes
 
     /**
      * 検索が「内容」として探す列。定義に search_fields があればそれ（テンプレート変数）、無ければ本文の列
-     * （manifest.body_field）の 1 つ。モジュールも返す。エレメントの一覧の検索（EvoElementList）と、
-     * 管理画面の検索でエレメントの内容を探す処理（#1513）が同じ列を使う
+     * （manifest.body_field）の 1 つ。モジュールも返す。エレメントの内容を探す処理は、列をここから取る
      *
      * @return string[]
      */

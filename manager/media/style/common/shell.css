@@ -832,6 +832,10 @@ body.evo-shell input.evo-submitting-trigger {
     width: 16em;
     max-width: 100%;
 }
+/* エレメントの一覧は、欄の案内（名前・説明・内容・IDで絞り込み）が収まる幅にする */
+.list-toolbar .child-list-tools > input.list-search {
+    width: 16.6em;
+}
 /* エレメントの一覧のカテゴリーの選択は、入力欄と同じ高さにそろえる */
 :is(.resources-list-head, .list-toolbar) .child-list-tools > select {
     margin: 0;
