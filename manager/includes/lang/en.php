@@ -161,6 +161,7 @@ return [
     "data_table_select_all_in_list" => 'Select all {total} in this list',
     "data_table_selected_all_in_list" => 'All {total} in this list are selected.',
     "data_table_clear_selection" => 'Clear selection',
+    "row_menu" => 'Actions menu',
     "delete_all_system_logs" => 'Delete all',
     "system_log_cleared" => 'Deleted %d system log file(s).',
     "system_log_clear_failed" => '%d file(s) could not be deleted.',

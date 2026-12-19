@@ -61,7 +61,7 @@
         transition: background-color .15s ease, color .15s ease;
     }
 
-    :is(#mx_contextmenu .menuLink:hover, .cntxMnuItem:hover, .cntxMnuItemOver) {
+    :is(#mx_contextmenu .menuLink:hover, .cntxMnuItem:hover, .cntxMnuItem:focus-visible, .cntxMnuItemOver) {
         border-color: var(--context-menu-item-hover-border-color, #fdfdfd #fdfdfd #dcdcdc);
         background: var(--context-menu-item-hover-bg, #dde4eb);
         color: var(--context-menu-item-hover-color, var(--color-text-primary, #333));
@@ -80,8 +80,13 @@
         opacity: .4;
     }
 
-    :is(#mx_contextmenu .menuLink:hover, .cntxMnuItem:hover, .cntxMnuItemOver) img {
+    :is(#mx_contextmenu .menuLink:hover, .cntxMnuItem:hover, .cntxMnuItem:focus-visible, .cntxMnuItemOver) img {
         opacity: 1;
+    }
+
+    /* キーボードで選んだ項目は、枠の代わりに浮かせた見た目（乗せたときと同じ）だけで示す */
+    .cntxMnuItem:focus-visible {
+        outline: none;
     }
 
     /* 区切り線 */
@@ -91,5 +96,20 @@
         overflow: hidden;
         background: var(--context-menu-separator, silver);
         font-size: 0;
+    }
+
+    /* 表の行のメニューを開くアイコンのボタン（EvoContextMenu.bindRows()）。ボタンの枠・余白を消し、中の画像だけが見える形にする */
+    button[data-row-menu] {
+        display: inline-flex;
+        align-items: center;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: inherit;
+        font: inherit;
+        line-height: 0;
+        vertical-align: middle;
+        cursor: pointer;
     }
 }

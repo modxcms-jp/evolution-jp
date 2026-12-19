@@ -15,6 +15,8 @@ require_once $includes . 'form_flow.class.inc.php';
 require_once $includes . 'element_category.class.inc.php';
 require_once $includes . 'element_types.class.inc.php';
 require_once $includes . 'element_list.class.inc.php';
+require_once $includes . 'publish_schedule.class.inc.php';
+require_once $includes . 'controls/list_selection.class.php';
 require_once $includes . 'htaccess.class.inc.php';
 require_once $includes . 'config_file.class.inc.php';
 require_once $includes . 'migrator.class.inc.php';
