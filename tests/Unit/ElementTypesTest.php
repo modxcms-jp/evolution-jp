@@ -20,21 +20,22 @@ final class ElementTypesTest extends TestCase
         $this->assertSame(['chunk', 'plugin', 'snippet', 'template', 'tmplvar'], $types);
     }
 
-    public function testDimIsOnlyPluginAndChunk(): void
+    public function testInactiveIsOnlyPluginAndChunk(): void
     {
-        $dim = [];
+        $inactive = [];
         foreach (EvoElementTypes::all() as $type => $definition) {
-            if (!isset($definition['dim'])) {
+            $this->assertArrayNotHasKey('dim', $definition, $type);
+            if (!isset($definition['inactive'])) {
                 continue;
             }
-            $dim[] = $type;
-            foreach (['field', 'value', 'class'] as $key) {
-                $this->assertArrayHasKey($key, $definition['dim'], $type);
-                $this->assertNotSame('', (string) $definition['dim'][$key], $type);
+            $inactive[] = $type;
+            foreach (['field', 'value', 'class', 'label'] as $key) {
+                $this->assertArrayHasKey($key, $definition['inactive'], $type);
+                $this->assertNotSame('', (string) $definition['inactive'][$key], $type);
             }
         }
-        sort($dim);
-        $this->assertSame(['chunk', 'plugin'], $dim);
+        sort($inactive);
+        $this->assertSame(['chunk', 'plugin'], $inactive);
     }
 
     public function testListOrderIsOnlyTmplvar(): void
@@ -42,12 +43,12 @@ final class ElementTypesTest extends TestCase
         $ordered = [];
         foreach (EvoElementTypes::listTypes() as $type) {
             $list = EvoElementTypes::get($type)['list'];
-            $this->assertArrayHasKey('show_id', $list, $type);
+            $this->assertArrayNotHasKey('show_id', $list, $type);
             if (($list['order'] ?? null) !== null) {
                 $ordered[$type] = $list['order'];
             }
         }
-        $this->assertSame(['tmplvar' => 'rank'], $ordered);
+        $this->assertSame(['tmplvar' => ['field' => 'rank', 'label' => 'tmplvars_rank']], $ordered);
     }
 
     public function testListScreensAreDistinct(): void
@@ -80,7 +81,7 @@ final class ElementTypesTest extends TestCase
     {
         foreach (EvoElementTypes::listTypes() as $type) {
             $list = EvoElementTypes::get($type)['list'];
-            foreach (['title', 'intro', 'new_label', 'icon'] as $key) {
+            foreach (['title', 'intro', 'new_label', 'icon', 'confirm_delete'] as $key) {
                 $this->assertNotEmpty($list[$key] ?? '', "{$type}/{$key}");
             }
         }
