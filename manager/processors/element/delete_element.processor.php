@@ -3,6 +3,8 @@ if (!isset($modx) || !evo()->isLoggedin()) {
     exit;
 }
 
+require_once MODX_CORE_PATH . 'element_list.class.inc.php';
+
 $type = EvoElementTypes::typeByAction('delete', manager()->action);
 $def = EvoElementTypes::get($type);
 if (!$def) {
@@ -25,4 +27,4 @@ if (!manager()->deleteElement($type, $id)) {
 }
 
 evo()->clearCache();
-header('Location: ' . EvoElementTypes::deletedUrl($type));
+header('Location: ' . EvoElementList::returnUrl($type));

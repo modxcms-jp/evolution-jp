@@ -66,7 +66,7 @@ $nav = $pager->render($links, [
     'first' => lang('pagination_table_first'),
     'last' => lang('pagination_table_last'),
 ]);
-$table = new DataTable(EvoElementList::columns($type), [
+$table = new DataTable(EvoElementList::columns($type, evo()->hasPermission($definition['permissions']['delete'])), [
     'id' => 'element-list',
     'tableClass' => 'grid',
     'emptyMessage' => $filtered
