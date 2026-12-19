@@ -405,6 +405,7 @@ DB の一般ログを表に取り（`docker exec evo-validate-2090-db mariadb -u
 - 先行: #2089（閉じている。計画は `.agent/plans/archive/2026-12-18-element-type-screens.md`）。後続: #2091（最終更新日時。この計画の `EvoElementList` の列と並べ替えのキーに足す）。
 - 関連: #1513（エレメントの本文の検索。`EvoElementTypes` の定義と `inactive` を使う。本文の列はそちらで 1 か所にする）、#1911（使われていないエレメント）、#1622・#1624（削除・保存の共通化。閉じている）、#1743（ロックの廃止。閉じている）。
 - マイルストーン: 未決（1.4 を推奨。Decision Log）。
+- PR 1: #2316（2026-12-19 に main へマージ済み）。PR 2 の base は main。
 - ブランチ: `feat/2090-element-table-search`（PR 1。Issue に紐づけない）、`feat/2090-element-list-table`（PR 2。Issue に紐づけ済み。この計画のコミットがある）。
 - 主なファイル: `manager/includes/element_types.class.inc.php`、`manager/includes/element_list.class.inc.php`、`manager/actions/element/element_list.static.php`、`manager/processors/element/delete_element.processor.php`、`manager/processors/tmplvars/delete_tmplvars.processor.php`、`manager/includes/controls/data_table.class.php`、`manager/media/style/common/shell.css`、`manager/includes/lang/ja.php`・`en.php`、`tests/Unit/ElementTypesTest.php`、`tests/Unit/ElementListTest.php`（新規）、`tests/Unit/DataTablePagerTest.php`（新規）、`.github/validation/smoke.js`、`assets/docs/data-table.md`・`permissions.md`・`method-index.md`・`deprecations.md`。
 - 想定するコミットの単位:
