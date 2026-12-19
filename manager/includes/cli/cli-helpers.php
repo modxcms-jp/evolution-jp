@@ -741,3 +741,17 @@ function upgrade_dir_not_empty($dir)
 {
     return count(scandir($dir) ?: []) > 2;
 }
+
+/**
+ * 差し替えのあとに、新しいコードで動かす php evo.php migrate のコマンドの文字列
+ */
+function upgrade_migrate_command($php, $evo, $convertUtf8mb4)
+{
+    $command = escapeshellarg($php) . ' ' . escapeshellarg($evo) . ' migrate';
+    if ($convertUtf8mb4 === true) {
+        $command .= ' --convert-utf8mb4';
+    } elseif ($convertUtf8mb4 === false) {
+        $command .= ' --skip-utf8mb4';
+    }
+    return $command;
+}

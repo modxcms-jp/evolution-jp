@@ -1,7 +1,7 @@
 <?php
 /**
  * Command: system:upgrade
- * Description: 新しいリリースを取得して検証し、バックアップを取ってファイルを差し替える
+ * Description: 新しいリリースを取得して検証し、バックアップを取ってファイルを差し替え、新しいコードの migrate まで行う
  */
 
 require_once MODX_CORE_PATH . 'migrator.class.inc.php';
@@ -462,10 +462,26 @@ $upgradeState = 'swapped';
 $upgradeStrict = false;
 restore_error_handler();
 
-// 差し替えのあとの DB の更新は、次の段階で実装する
+// ---- 12. 新しいコードで DB を上げる ----
 @unlink($upgradeWorkDir . '/package.zip');
 upgrade_rmdir($upgradeWorkDir . '/package');
-cli_out('Files replaced. Run php evo.php migrate next.');
+cli_out("Files replaced. Running php evo.php migrate with {$newVersion} ...");
+$code = upgrade_run_migrate($convertUtf8mb4);
+
+// ---- 13. 結果を出して終える ----
+$relBackup = 'temp/upgrade/' . $upgradeName . '/backup/';
+if ($code !== 0) {
+    cli_err('The files were replaced, but the database update did not finish.');
+    cli_err('Fix the cause and run php evo.php migrate again, or open install/?action=mode after the URL of the site and finish with the updater.');
+    cli_err("To go back to {$currentVersion}, put back the files from {$relBackup} and restore the snapshot {$dbBackup} from the backup manager of the manager.");
+    exit(1);
+}
+if (!$hadInstall && !upgrade_rmdir($base . 'install')) {
+    cli_err('Warning: could not remove install/. Remove it by hand.');
+}
+cli_out("Upgrade finished: {$currentVersion} -> {$newVersion}.");
+cli_out("Backups: files in {$relBackup}, database snapshot {$dbBackup} (restore it from the backup manager of the manager).");
+cli_out("When the site works well, temp/upgrade/{$upgradeName}/ and the snapshot can be removed.");
 
 /**
  * 差し替えの失敗を戻して終わる。通常の失敗（例外）と、Fatal のときの終了時の処理が呼ぶ
@@ -492,6 +508,16 @@ function upgrade_abort($reason)
     }
     cli_err('The database was not changed. Snapshot: ' . ($upgradeContext['db_backup'] ?? ''));
     exit(1);
+}
+
+/**
+ * 新しいコードの php evo.php migrate を別のプロセスで動かす。出力はそのまま見せ、終了コードを返す
+ */
+function upgrade_run_migrate($convertUtf8mb4)
+{
+    $code = 1;
+    passthru(upgrade_migrate_command(PHP_BINARY, MODX_BASE_PATH . 'evo.php', $convertUtf8mb4), $code);
+    return (int) $code;
 }
 
 /**
