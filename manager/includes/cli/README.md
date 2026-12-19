@@ -134,7 +134,7 @@ php evo.php skill:sync --skill=issue-resolver
 - 確認: 差し替えの対象・上書きするファイル・引き継ぐファイル・引き継がないファイルを表示して、`Continue? [y/N]` と聞きます。`--yes` で省けます。標準入力が端末でなければ、`--yes` が無いと `Refusing to continue without confirmation. ...` と表示して終了コード 1 で止まります。
 - バックアップ: DB は、管理画面のバックアップ管理と同じ形のスナップショット `pre-upgrade-...` に取ります。`--driver=mysqldump`（既定）は `mysqldump` が要ります。無い環境では、確認の前に止まるので、`--driver=php` を付けてください。ファイルは `temp/upgrade/<名前>/backup/` に取ります。
 - 差し替える物: `manager/` と `install/`（丸ごと入れ替え）、配布物の直下のファイル、配布物の `assets/` のファイル。`content/`・`temp/`・`.htaccess`、利用者が `assets/` に足したファイルには触れません。
-- 引き継ぐファイル（新しい `manager/`・`install/` へコピーします。モードとグループも元に合わせ、グループを合わせられないときは警告します）: `manager/includes/config.inc.php`・`extra.config.php`・`manager/includes/controls/phpmailer/config.inc.php`・`manager/.htaccess`・`manager/.htpasswd`・`manager/php.ini`・`manager/.user.ini`・各テーマの `config.php`・`install/install-config.php`、配布物に同名のフォルダが無い独自のテーマ（`manager/media/style/<名前>/` をフォルダごと）。これ以外で、新しい版に無い古い `manager/`・`install/` のファイルは引き継ぎません。確認の画面に先頭の 20 件と件数を出し、全件を `backup/not-carried-over.txt` に書きます。完了時に件数と場所を表示します。
+- 引き継ぐファイル（新しい `manager/`・`install/` へコピーします。モードとグループは元のまま。ほかの新しいファイルは、ファイル 0644・ディレクトリ 0755 を土台に、今の `manager/` がグループ書き込み可ならグループの書き込みを足し、グループを今の `manager/` に合わせます。合わせられなければ警告して続けます）: `manager/includes/config.inc.php`・`extra.config.php`・`manager/includes/controls/phpmailer/config.inc.php`・`manager/.htaccess`・`manager/.htpasswd`・`manager/php.ini`・`manager/.user.ini`・各テーマの `config.php`・`install/install-config.php`、配布物に同名のフォルダが無い独自のテーマ（`manager/media/style/<名前>/` をフォルダごと）。これ以外で、新しい版に無い古い `manager/`・`install/` のファイルは引き継ぎません。確認の画面に先頭の 20 件と件数を出し、全件を `backup/not-carried-over.txt` に書きます。完了時に件数と場所を表示します。
 - `install/` が無いサイトでも動きます。差し替えの間だけ配布物の `install/` を置き、`migrate` が済んで実行前に無かったときは、`install/` を消します。
 - 差し替えが終わると、新しいコードの `php evo.php migrate` を別のプロセスで続けて動かします（`--convert-utf8mb4`・`--skip-utf8mb4` を渡せます）。`migrate` が止まる条件は、差し替えの前に確かめます。
 - 差し替えの最中（数秒）は、Ctrl+C・切断・`kill` で止めないでください。`pcntl` 拡張があれば、この間だけ `SIGINT`・`SIGTERM`・`SIGHUP` を無視します。
@@ -148,16 +148,22 @@ php evo.php skill:sync --skill=issue-resolver
 
      ```
      B=temp/upgrade/<名前>/backup
-     [ -d $B/manager ] && mv manager manager.new && mv $B/manager manager
-     [ -d $B/install ] && mv install install.new && mv $B/install install
+     if [ -d $B/manager ]; then
+       if [ -e manager ]; then mv manager manager.new; fi
+       mv $B/manager manager
+     fi
+     if [ -d $B/install ]; then
+       if [ -e install ]; then mv install install.new; fi
+       mv $B/install install
+     fi
      ```
 
-     実行前に `install/` が無かったサイトは `$B/install` が無いので、新しい `install/` を `rm -r install` で消します。戻せたら `manager.new`・`install.new` は消します。
+     実行前に `install/` が無かったサイトは `$B/install` が無いので、新しい `install/` を `rm -r install` で消します。戻せたら `manager.new`・`install.new`（あれば）は消します。
   2. ルートと `assets/` の上書きしたファイル。`backup/root/`・`backup/assets/` の下を、同じ相対パスで元に戻します。`cp -p` で元のモードを保ちます。
 
      ```
-     cp -pR $B/root/. .
-     cp -pR $B/assets/. assets/
+     if [ -d $B/root ]; then cp -pR $B/root/. .; fi
+     if [ -d $B/assets ]; then cp -pR $B/assets/. assets/; fi
      ```
 
      `define-path.php` に `MODX_SITE_URL` などを足していたサイトは、`$B/root/define-path.php` がその控えです。
