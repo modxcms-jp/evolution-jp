@@ -359,12 +359,12 @@ class init
     }
 
     // check PHP version
-    public static function check_phpvar()
+    public static function check_phpvar($minVersion)
     {
-        if (version_compare(phpversion(), '7.4.0') >= 0) {
+        if (version_compare(phpversion(), $minVersion) >= 0) {
             return;
         }
-        echo 'MODX is compatible with PHP 7.4.0 and higher. Please upgrade your PHP installation!';
+        echo "MODX is compatible with PHP {$minVersion} and higher. Please upgrade your PHP installation!";
         exit;
     }
 

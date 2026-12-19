@@ -2,8 +2,10 @@
 include_once(__DIR__ . '/helpers.php');
 include_once(__DIR__ . '/initialize.functions.inc.php');
 
+require_once(__DIR__ . '/version.inc.php');
+
 init::fix_favicon_req();
-init::check_phpvar();
+init::check_phpvar($modx_php_min);
 init::fix_request_time();
 init::fix_document_root();
 init::fix_script_name();
@@ -36,8 +38,6 @@ if (!defined('MODX_MANAGER_PATH')) {
 if (!defined('MODX_MANAGER_URL')) {
     define('MODX_MANAGER_URL', MODX_SITE_URL . 'manager/');
 }
-
-require_once(MODX_CORE_PATH . 'version.inc.php');
 
 if (defined('IN_MANAGER_MODE')) {
     init::init_mgr();

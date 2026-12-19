@@ -374,3 +374,237 @@ function cli_snapshot_writer(string $driver): callable
         return cli_export_snapshot_mysqldump($path, $tables, $structureOnly);
     };
 }
+
+// ---- system:upgrade の判定（ファイルの読み書きと通信を持たない関数は、tests/Unit/UpgradeHelpersTest.php で確かめる） ----
+
+/**
+ * version.inc.php のようなファイルから、$<name> = '...'; の値を読む（include しない）。読めなければ空文字
+ */
+function upgrade_read_version($file, $name = 'modx_version')
+{
+    $source = is_file($file) ? file_get_contents($file) : false;
+    if ($source === false) {
+        return '';
+    }
+    $pattern = '/^\s*\$' . preg_quote($name, '/') . '\s*=\s*([\'"])([^\'"]*)\1\s*;/m';
+    return preg_match($pattern, $source, $m) ? $m[2] : '';
+}
+
+/**
+ * 版の系列（先頭の 2 つの数。1.3.2J → 1.3）。数字で始まらなければ空文字
+ */
+function upgrade_series($version)
+{
+    $core = EvoVersionRequirement::coreVersion((string) $version);
+    if ($core === '') {
+        return '';
+    }
+    return implode('.', array_slice(explode('.', $core), 0, 2));
+}
+
+/**
+ * リリースの一覧（GitHub API の releases）から、引数なしのときに取るものを選ぶ。
+ * タグが release- で始まる正式版（下書き・プレリリースを除く）のうち、今の版と同じ系列で、今の版より新しい最新のもの。無ければ null
+ */
+function upgrade_pick_release(array $releases, $current)
+{
+    $currentSeries = upgrade_series($current);
+    $currentVersion = EvoVersionRequirement::withoutJ((string) $current);
+    $picked = null;
+    $pickedVersion = '';
+    foreach ($releases as $release) {
+        if (!is_array($release) || !empty($release['draft']) || !empty($release['prerelease'])) {
+            continue;
+        }
+        $tag = isset($release['tag_name']) ? (string) $release['tag_name'] : '';
+        if (strpos($tag, 'release-') !== 0) {
+            continue;
+        }
+        $version = EvoVersionRequirement::withoutJ($tag);
+        if (!preg_match('/^[0-9]+(?:\.[0-9]+){1,2}$/', $version) || upgrade_series($version) !== $currentSeries) {
+            continue;
+        }
+        if (version_compare($version, $currentVersion) <= 0) {
+            continue;
+        }
+        if ($picked === null || version_compare($version, $pickedVersion) > 0) {
+            $picked = $release;
+            $pickedVersion = $version;
+        }
+    }
+    return $picked;
+}
+
+/**
+ * zip の項目の名前を、展開の前に調べる。危ない名前（絶対パス・\ や NUL を含む・.. の区切り・ドライブ名）があれば、その名前を返す。無ければ null
+ */
+function upgrade_check_zip_entries(array $names)
+{
+    foreach ($names as $name) {
+        $name = (string) $name;
+        if (
+            $name === ''
+            || $name[0] === '/'
+            || strpos($name, "\\") !== false
+            || strpos($name, "\0") !== false
+            || preg_match('/^[A-Za-z]:/', $name)
+            || in_array('..', explode('/', $name), true)
+        ) {
+            return $name;
+        }
+    }
+    return null;
+}
+
+/**
+ * 配布 zip の項目の並びを確かめる。問題があればその文を、無ければ null。
+ * $required は必ずある項目（ファイル）。assets/ の下の項目も 1 つは要る。
+ * 直下に置いてよいディレクトリは assets content install manager temp だけ（ファイルの項目だけが並ぶので、項目の先頭の名前で数える）
+ */
+function upgrade_check_zip_layout(array $names, array $required)
+{
+    $allowed = ['assets', 'content', 'install', 'manager', 'temp'];
+    $hasAssets = false;
+    foreach ($names as $name) {
+        $name = (string) $name;
+        $slash = strpos($name, '/');
+        if ($slash === false) {
+            continue;
+        }
+        $top = substr($name, 0, $slash);
+        if (!in_array($top, $allowed, true)) {
+            return "Unexpected directory in the package: {$top}/";
+        }
+        if ($top === 'assets' && substr($name, -1) !== '/') {
+            $hasAssets = true;
+        }
+    }
+    foreach ($required as $file) {
+        if (!in_array($file, $names, true)) {
+            return "The package does not contain {$file}";
+        }
+    }
+    return $hasAssets ? null : 'The package does not contain assets/';
+}
+
+/**
+ * 新しい manager/・install/ へ引き継ぐ、サイト固有のファイル（$baseDir からの相対パス。あるものだけ）
+ */
+function upgrade_site_files($baseDir)
+{
+    $baseDir = rtrim($baseDir, '/') . '/';
+    $files = [
+        'manager/includes/config.inc.php',
+        'manager/includes/extra.config.php',
+        'manager/.htaccess',
+        'manager/.user.ini',
+        'install/install-config.php',
+    ];
+    foreach (glob($baseDir . 'manager/media/style/*/config.php') ?: [] as $path) {
+        $files[] = substr($path, strlen($baseDir));
+    }
+    return array_values(array_filter($files, static function ($rel) use ($baseDir) {
+        return is_file($baseDir . $rel);
+    }));
+}
+
+/**
+ * ディレクトリの下のファイルを、ディレクトリからの相対パスで並べる（シンボリックリンクはたどらない）
+ */
+function upgrade_list_files($dir)
+{
+    $dir = rtrim($dir, '/');
+    $files = [];
+    if (!is_dir($dir)) {
+        return $files;
+    }
+    $iterator = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS),
+        RecursiveIteratorIterator::LEAVES_ONLY
+    );
+    foreach ($iterator as $file) {
+        if (!$file->isDir() || $file->isLink()) {
+            $files[] = substr($file->getPathname(), strlen($dir) + 1);
+        }
+    }
+    sort($files);
+    return $files;
+}
+
+/**
+ * ディレクトリを中身ごと消す（シンボリックリンクは、先をたどらずリンクだけを消す）
+ */
+function upgrade_rmdir($path)
+{
+    if (is_link($path) || is_file($path)) {
+        return @unlink($path);
+    }
+    if (!is_dir($path)) {
+        return true;
+    }
+    foreach (scandir($path) ?: [] as $name) {
+        if ($name !== '.' && $name !== '..') {
+            upgrade_rmdir($path . '/' . $name);
+        }
+    }
+    return @rmdir($path);
+}
+
+/**
+ * 通信の応答の状態（200 など）。最後の HTTP/ の行で見る（リダイレクトのあとの行）。無ければ 0
+ */
+function upgrade_http_status(array $headers)
+{
+    $status = 0;
+    foreach ($headers as $line) {
+        if (preg_match('#^HTTP/\S+\s+([0-9]{3})#', (string) $line, $m)) {
+            $status = (int) $m[1];
+        }
+    }
+    return $status;
+}
+
+/**
+ * GET する。$saveTo があればファイルへ直接書き（メモリに載せない）、無ければ本文を返す。
+ * 状態が 200 でなければ、状態の行と本文の先頭 200 文字を添えて RuntimeException を投げる
+ */
+function upgrade_http_get($url, $saveTo = null)
+{
+    $context = stream_context_create([
+        'http' => [
+            'method' => 'GET',
+            'header' => "User-Agent: evo-system-upgrade\r\nAccept: application/vnd.github+json\r\n",
+            'timeout' => 60,
+            'ignore_errors' => true,
+        ],
+    ]);
+    $stream = fopen($url, 'rb', false, $context);
+    if ($stream === false) {
+        throw new RuntimeException("Could not connect to {$url}");
+    }
+    $meta = stream_get_meta_data($stream);
+    $headers = isset($meta['wrapper_data']) && is_array($meta['wrapper_data']) ? $meta['wrapper_data'] : [];
+    $status = upgrade_http_status($headers);
+    if ($status !== 200) {
+        $body = (string) stream_get_contents($stream, 200);
+        fclose($stream);
+        $line = $headers ? (string) end($headers) : 'no response';
+        throw new RuntimeException("GET {$url} failed ({$line}): " . $body);
+    }
+    if ($saveTo === null) {
+        $body = stream_get_contents($stream);
+        fclose($stream);
+        return (string) $body;
+    }
+    $out = fopen($saveTo, 'wb');
+    if ($out === false) {
+        fclose($stream);
+        throw new RuntimeException("Could not write {$saveTo}");
+    }
+    $copied = stream_copy_to_stream($stream, $out);
+    fclose($stream);
+    if (!fclose($out) || $copied === false) {
+        throw new RuntimeException("Could not write {$saveTo}");
+    }
+    return '';
+}
