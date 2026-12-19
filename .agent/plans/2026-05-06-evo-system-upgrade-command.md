@@ -6,14 +6,13 @@
 
 `assets/docs/migrations.md` の「利用者がアップデートするとき」に照らすと、手順 1（ファイルを差し替える）と手順 2（その代わりの `php evo.php migrate`）を 1 本にまとめる。
 
-この節と Plan of Work・Concrete Steps は、Decision Log の「要確認（2026-12-19）」のおすすめの案（A: DB の更新まで CLI で終える、B: 系列をまたぐのは版を指定したときだけ、C: 同梱の要素はアップデーターの既定と同じ）で書いてある。別の案に決まったときに直す箇所は、Concrete Steps の「別の案に決まったとき」にまとめた。
-
 このコマンドを使えるのは、このコマンドを含む版（main の 1.4.0 の予定）が入ったサイトからである。
 
 ## Progress
 
 - [x] (2026-10-31) 前提の誤り（install/ の差し替え漏れ、Latest によるダウングレード、配布 zip の構造、PHP 7.4 非対応の関数、#933 による更新の流れの変化）を受けて計画を作り直し、自己レビューの指摘（サイト固有のファイルの引き継ぎ、ジャーナルの記録の時点、入れ替えの順序、終了の経路、実行する利用者、検証手順）を反映した
-- [x] (2026-12-19) 今の main に合わせて計画を直した（版と系列、`updatePending()`、#2277 の `EvoSetup::upgrade()` と `php evo.php migrate`、`withoutJ()`、`INSTALLER_FILES`、配布 zip の名前と作り、スナップショットの保存の形）。A〜C（と D・E）は本人の確認待ち
+- [x] (2026-12-19) 今の main に合わせて計画を直した（版と系列、`updatePending()`、#2277 の `EvoSetup::upgrade()` と `php evo.php migrate`、`withoutJ()`、`INSTALLER_FILES`、配布 zip の名前と作り、スナップショットの保存の形）
+- [x] (2026-12-19) 本人の判断（DB の更新まで CLI で終える、系列をまたぐのは版を指定したときだけ、要素は DB への入れ直し、1.3 系には入れない、`--backup-zip` は #2310 に分ける）を計画に反映した
 - [ ] M1: 取得と確認（引数・事前確認・版の判定・リリースの選択・ダウンロード・検証・展開・確認の問い合わせ。サイトのファイルは変えない）
 - [ ] M2: バックアップと差し替え・自動ロールバック
 - [ ] M3: 差し替えのあとの DB の更新（新しいコードの `php evo.php migrate` を別のプロセスで動かす）と後片付け
@@ -47,33 +46,26 @@
 - 2026-12-19: `define-path.php` は、サイトが `MODX_SITE_URL` を定義して URL を固定する場所でもある（`assets/docs/site-url.md` の「決まり方」の 1）。上書きすると、その定義が消える。
 - 2026-12-19: 既存の CLI の確認は、標準入力が端末でなければ問い合わせずに止める（`log-clear.php` の `Refusing to delete without confirmation. Use --force ...`、判定は `cli_stdin_is_interactive()`）。10-31 の検証手順の `echo n | php evo.php system:upgrade ...` は、この作法では問い合わせまで届かない。
 - 2026-12-19: 最低の PHP の版は `init::check_phpvar()`（`manager/includes/initialize.functions.inc.php`）に `7.4.0` と直に書いてあるだけで、配布物から機械的に読める場所が無い。1.4.0 で 8.3 へ上げる案（#2115、開）があり、要る PHP が上がった版へ差し替えると、そのサーバーではサイトが動かなくなる。
-- 2026-12-19: Issue #668 の 10-18 のコメントで、「サイトのファイル一式の zip を `--backup-zip` を付けたときだけ作る」と決めてあるが、10-31 の計画に入っていなかった。
+- 2026-12-19: Issue #668 の 10-18 のコメントで、「サイトのファイル一式の zip を `--backup-zip` を付けたときだけ作る」と決めてあるが、10-31 の計画に入っていなかった（#2310 に分けた）。
 
 ## Decision Log
 
-- 2026-12-19 / 要確認（Claude が起案）: **A. DB の更新まで CLI で終えるか。** おすすめは「終える」。12-03 のコメントと 10-18 の決定（「完了後にブラウザでの操作を案内する」を「DB の更新まで CLI で終える」に改める）に沿い、#2277 でそれができるようになった。
-  - 終える（おすすめ）: 差し替えのあと、新しいコードの `php evo.php migrate` を別のプロセスで動かす（同じプロセスでは `EvoSetup::upgrade()` を呼べない。Surprises の 12-19）。例: `php evo.php system:upgrade` の 1 回で、最後に `Updated settings_version to 1.4.1` まで出て、公開側の 503 も解ける。差し替えの前に、`migrate` が止まる条件（baseline が未記録、InnoDB でない表、utf8mb4 の選択、`config.inc.php` に書けない）を確かめる。utf8mb4 の選択のため、`--convert-utf8mb4`・`--skip-utf8mb4` を受け取って渡す。`install/` は、実行前に無かったサイトでは終わったあとに消す。
-  - 終えない: 今の計画のまま。差し替えたら止まり、「サイトの URL の後ろに `install/?action=mode` を付けて開き、アップデーターを最後まで進める」と案内する。公開側は、ブラウザで進めるまで 503 のまま。M3 が無くなり、事前の確認と `--convert-utf8mb4` などの引数も要らない。
-- 2026-12-19 / 要確認（Claude が起案）: **B. 系列をまたぐ更新は、`--tag`・`--zip` で版を指定したときだけでよいか。** おすすめは「版を指定したときだけ」（10-31 の決定のまま）。
-  - 版を指定したときだけ（おすすめ）: 例: 1.4.2 のサイトで引数なしなら 1.4 系の最新（1.4.5 など）だけを選び、1.5.0 が出ていても選ばない。1.5.0 へは `--tag=release-1.5.0` で上げる。
-  - 引数なしでも最新へ: 1.4.2 のサイトで引数なしでも 1.5.0 を選ぶ。日常の更新で、作り替えの大きい版に気づかず上がることがある。
-  - またがない: `--tag`・`--zip` でも系列が違えば止める。系列をまたぐ更新は、今までどおり手で行う。
-  - 1.3 のサイトはこのコマンドを持たないので、どれに決めても 1.3 → 1.4 はこのコマンドではできない（下の D）。B が効くのは 1.4 → 1.5 からである。
-- 2026-12-19 / 要確認（Claude が起案）: **C. 同梱の要素の入れ直しをどうするか。** おすすめは「アップデーターの既定と同じ」。12-03 のコメントの「手で直した要素は既定で入れ替えない」は、見分ける処理が今は無く（Surprises の 12-19）、作るなら Web のアップデーターと `migrate` の既定も同じに変えないと、入口ごとに動きが違ってしまう。これは要素の正本をファイルへ移す #586 の方向と重なるので、別の Issue に分けるのがよい。
-  - アップデーターの既定と同じ（おすすめ）: 版の違う要素をすべて入れ直し、利用者が無効にしたプラグインは入れない。手で直したスニペットの本体も、版が上がれば書き換わる（プラグインは前の行が無効の控えとして残る。DB はスナップショットから戻せる）。入れ直した要素は、実行のあとに `Element snippet Ditto: upgraded (3.1.0)` の形で 1 行ずつ出る。前もって知りたいときは、確認の問い合わせで止める。
-  - 上に加えて事前の一覧と `--dry-run`: 確認の画面に「入れ直す予定の要素（名前・DB の版 → 新しい版）」を出し、`--dry-run` なら問い合わせずにそこで終える（終了コード 0）。一覧は今の版のコードで新しい版の manifest.json を読んで作るので、manifest.json の形が版の間で変わると一覧がずれることがある。M1 に一覧づくり、M4 に検証が増える。
-  - 手で直した要素を見分ける: DB の本体を、差し替える前の `assets/` にある前の版の本体と比べ、違えば「手で直した」とみなして入れ替えず、一覧で知らせる。`--elements=snippet:Ditto,...` で指定したものだけ入れ替える。`EvoElementInstaller` に比べる処理を足し、Web のアップデーターと `migrate` の既定も合わせて変える（この Issue より先に別の Issue で行う）。
-- 2026-12-19 / 要確認（Claude が起案）: **D. このコマンドを 1.3 系（`release/1.3.x`）にも入れるか。** おすすめは「入れない」。入れるには #2277 などをまとめて持っていく必要がある（Surprises の 12-19）。入れないと、1.3 のサイトは今までどおり手で 1.4 へ上げ、このコマンドは 1.4.0 が入ったサイトから使える。
-- 2026-12-19 / 要確認（Claude が起案）: **E. 10-18 のコメントの `--backup-zip`（サイトのファイル一式の zip）を、この Issue で入れるか。** おすすめは「入れない（後で要るときに足す）」。差し替えるファイルのバックアップ（`temp/upgrade/<名前>/backup/`）と DB のスナップショットで、このコマンドが変えたものはすべて戻せる。入れる場合は M2 に、`assets/images/`・`assets/files/`・`temp/`・`assets/cache/` を除いた zip を作る段を足す。
+- **決まったこと（2026-12-19、本人の判断）**
+  - **DB の更新まで CLI で終える。** 差し替えのあと、新しいコードの `php evo.php migrate` を別のプロセスで動かす。`--convert-utf8mb4`・`--skip-utf8mb4` を受け取って渡し、`migrate` が止まる条件は差し替えの前に確かめる。`install/` は、実行前に無かったサイトでは終わったあとに消す。採らなかった案: 差し替えで止まり、ブラウザで `install/` を進めてもらう（進めるまで公開側が 503 のまま）。
+  - **系列をまたぐ更新は、`--tag`・`--zip` で版を指定したときだけ行う。** 1.4.2 のサイトで引数なしなら 1.4 系の最新だけを選び、1.5.0 が出ていても選ばない。1.5.0 へは `--tag=release-1.5.0` で上げる。採らなかった案: 引数なしでも系列を問わず最新を選ぶ（大きい版に気づかず上がる）、系列をまたぐ更新を一切しない。
+  - **同梱の要素は、ブラウザーのアップデーターと同じ既定で入れ直す。** 版の違う要素をすべて入れ直し、利用者が無効にしたプラグインは入れない。本人の確認は「ファイルの上書きではなく入れ直し（DB に登録した要素の入れ直し）なら OK」。ここで入れ直すのは DB の行（スニペットの本体など）で、処理は `migrate` が呼ぶ `EvoSetup::upgrade()` に任せる。`system:upgrade` には要素を扱う処理を足さない。DB で手直しした本体も、版が上がれば書き換わる（プラグインは前の行が無効の控えとして残る。どれも実行前のスナップショットから戻せる）。`assets/` のファイルの差し替えはこれとは別の段で、10-31 の決定のとおり、配布 zip と同じパスのファイルだけを、バックアップしてから上書きする。採らなかった案: 入れ直す要素の事前の一覧と `--dry-run`、手で直した要素を見分けて残す（見分ける処理が今は無く、作るならアップデーターの既定も変えることになる）。
+  - **1.3 系（`release/1.3.x`）には入れない。** #2277 などをまとめて持っていく必要があるため（Surprises の 12-19）。1.3 のサイトは、今までどおり手で 1.4 へ上げる。
+  - **`--backup-zip`（サイトのファイル一式の zip）は今回は入れない。** 10-18 のコメントの決定は #2310 に分けた（#668 のマージのあとに着手）。差し替えたファイルのバックアップと DB のスナップショットで、このコマンドが変えたものは戻せる。
 - 2026-12-19 / Claude: 版の比べは、既存の `EvoVersionRequirement::withoutJ()`（`manager/includes/version_requirement.class.inc.php`）で先頭の `release-` と末尾の `J` を外してから `version_compare()` で行う。系列は `EvoVersionRequirement::coreVersion()` の先頭の 2 つの数とする。10-31 の `upgrade_normalize_version()` は作らない（`J` を外す所は 1 か所の決まり）。`php:7.4-cli` 相当（`qa-c-php74`）で、`withoutJ('release-1.3.2J')` が `1.3.2`、`version_compare('1.3.10', '1.3.9')` が `1`、`coreVersion('1.3.2J')` が `1.3.2` を返すことを確かめた。
 - 2026-12-19 / Claude: 事前の確認の「アップデート待ちでない」は `EvoMigrator::updatePending()` で判定する（10-31 の `hasPending()` は取り消す）。`hasPending()` だけでは、`settings_version` の違いを見落とす。
-- 2026-12-19 / Claude（A のおすすめの案に付くもの）: `migrate.php` が `upgrade()` の前に行う「何も変えない確かめ」のうち、サイトの今の状態で決まる 4 つ（`requiresInstaller()`、`EvoSetup::nonInnodbTables()`、`EvoSetup::utf8mb4Targets()` と `--convert-utf8mb4`・`--skip-utf8mb4` の選択、`EvoSetup::configWritable()`）を、`cli-helpers.php` の 1 つの関数に移し、`migrate.php` と `system:upgrade` の両方から呼ぶ。表示の文は今の `migrate.php` のまま変えない。時差の直し方の確かめは、新しい版のマイグレーションの一覧で決まるので `migrate.php` に残す（子のプロセスが止める）。`install/` の要るファイルの確かめは、`system:upgrade` では展開した配布物の `install/` に対して、`EvoSetup::INSTALLER_FILES` の 5 つで行う。
-- 2026-12-19 / Claude（A のおすすめの案に付くもの）: 子のプロセスは `passthru(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(MODX_BASE_PATH . 'evo.php') . ' migrate <選択>', $code)` で動かし、出力はそのまま利用者に見せる。`passthru` が使えない（`function_exists()` が偽か、`disable_functions` に入っている）か `PHP_BINARY` が空なら、事前の確認で止める。子が失敗したとき（終了コードが 0 でない）は、ファイルを自動では戻さない。`migrate` が途中まで DB を変えていることがあり、古いファイルに戻すと、古いコードが新しくなりかけた DB で動くためである。かわりに、原因を直して `php evo.php migrate` をやり直すか、ブラウザのアップデーターで進めるよう案内し、戻すときのファイルとスナップショットの場所を示す。
+- 2026-12-19 / Claude: `migrate.php` が `upgrade()` の前に行う「何も変えない確かめ」のうち、サイトの今の状態で決まる 4 つ（`requiresInstaller()`、`EvoSetup::nonInnodbTables()`、`EvoSetup::utf8mb4Targets()` と `--convert-utf8mb4`・`--skip-utf8mb4` の選択、`EvoSetup::configWritable()`）を、`cli-helpers.php` の 1 つの関数に移し、`migrate.php` と `system:upgrade` の両方から呼ぶ。表示の文は今の `migrate.php` のまま変えない。時差の直し方の確かめは、新しい版のマイグレーションの一覧で決まるので `migrate.php` に残す（子のプロセスが止める）。`install/` の要るファイルの確かめは、`system:upgrade` では展開した配布物の `install/` に対して、`EvoSetup::INSTALLER_FILES` の 5 つで行う。
+- 2026-12-19 / Claude: 子のプロセスは `passthru(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(MODX_BASE_PATH . 'evo.php') . ' migrate <選択>', $code)` で動かし、出力はそのまま利用者に見せる。`passthru` が使えない（`function_exists()` が偽か、`disable_functions` に入っている）か `PHP_BINARY` が空なら、事前の確認で止める。子が失敗したとき（終了コードが 0 でない）は、ファイルを自動では戻さない。`migrate` が途中まで DB を変えていることがあり、古いファイルに戻すと、古いコードが新しくなりかけた DB で動くためである。かわりに、原因を直して `php evo.php migrate` をやり直すか、ブラウザのアップデーターで進めるよう案内し、戻すときのファイルとスナップショットの場所を示す。
 - 2026-12-19 / Claude: DB のバックアップは、`EvoBackupManager::createSnapshot($store->autoFilename('pre-upgrade-'), ['writer' => <db:snapshot と同じ書き手>])` で作る。管理画面のスナップショットと同じ中身・同じ保存の形になり、管理画面からそのまま戻せる。名前が日付で始まらないので `prune()` で消えない。書き手は `db-snapshot.php` の中のクロージャと同じものなので、`cli-helpers.php` に `cli_snapshot_writer($driver)` として移し、両方から使う。10-31 の `cli_export_database_file()` で `.sql` を直に書く案は取り消す（今の保存の形と合わず、ログの表のデータまで入るのは管理画面のスナップショットと違う）。
 - 2026-12-19 / Claude: 確認の問い合わせは既存の作法に合わせる。`--yes` が無く、標準入力が端末でなければ（`cli_stdin_is_interactive()` が偽）、確認の内容を表示したあと `Refusing to continue without confirmation. Use --yes when STDIN is not interactive.` と出して終了コード 1 で終わり、作業用のディレクトリを消す。
 - 2026-12-19 / Claude: ルートのファイルと `assets/` のファイルは、サイトのものと中身が同じ（`hash_file('sha256')` が同じ）なら書かない。バックアップとジャーナルが減り、`define-path.php` のように手を入れていることがあるファイルも、版で変わっていなければ触れない。中身が違って上書きするルートのファイルは、確認の画面に並べる。`define-path.php` には「`MODX_SITE_URL` などを足していたら、`backup/root/define-path.php` から書き戻す」と添える。
 - 2026-12-19 / Claude: 新しい版が要る PHP の版を、差し替えの前に確かめる。要る版は `manager/includes/version.inc.php` の `$modx_php_min`（新設。値は `7.4.0`）の 1 か所に置き、`init::check_phpvar()` もそれを読む（`initialize.inc.php` では `check_phpvar()` が `version.inc.php` の読み込みより前にあるので、読み込みを前に移すか `check_phpvar()` の中で読む）。`system:upgrade` は、展開した配布物の `version.inc.php` から正規表現で読み、`PHP_VERSION` が下回れば止める。差し替える先は今の版より新しい版だけで、それはこの変数を足した版より新しいので、読めないときは配布物の作りが違うとして止める。#2115 で要る版を上げるときは、この変数を変える。
-- 2026-10-31 / yamamoto: 引数なしで選ぶリリースは、今の版と同じ系列（`X.Y`）にある、今より新しい正式版（プレリリースを除く）のうち最も新しいものとする。系列をまたぐ更新は、利用者が版を明示したとき（`--tag`、`--zip`）だけ行う。どの経路でも、今の版以下への差し替えは中止する。代替案の「`--tag` を必須にする」は、日常の小さな更新でタグを調べる手間が増えるので採らない。「系列を問わず最新を取る」は、意図しない大きな更新が起きるので採らない。（2026-12-19: B として本人に確かめ直す）
+- 2026-12-19 / Claude: 作業用のディレクトリの名前の乱数は、10-31 の 8 文字から `EvoGuardedFile::token()`（16 バイトの 16 進、32 文字）に替え、`temp/upgrade/` に空の `index.html` も置く。`assets/docs/file-storage.md` の決まり 5 は、`.htaccess` が効かないサーバーを前提に、推測できない名前で守ることを求めるため（バックアップには `config.inc.php`・`manager/.htaccess`・前の `install/` が入る）。中のファイルは元の名前のまま置く。`config.inc.php` は `.php` なので、URL で開かれても中身は表示されない。
+- 2026-10-31 / yamamoto: 引数なしで選ぶリリースは、今の版と同じ系列（`X.Y`）にある、今より新しい正式版（プレリリースを除く）のうち最も新しいものとする。系列をまたぐ更新は、利用者が版を明示したとき（`--tag`、`--zip`）だけ行う。どの経路でも、今の版以下への差し替えは中止する。代替案の「`--tag` を必須にする」は、日常の小さな更新でタグを調べる手間が増えるので採らない。「系列を問わず最新を取る」は、意図しない大きな更新が起きるので採らない。（2026-12-19: 本人が同じ内容で決め直した）
 - 2026-10-31 / yamamoto: メンテナンス表示は `manager/includes/update_guard.php` に任せ、`.htaccess` には触れない。Apache 以外のサーバーやサブディレクトリのサイトでも同じように動き、解除を忘れることもない。マイグレーションの無い版へ上げるときは公開側が止まらないが、その版のコードは今の DB でそのまま動くので、止めなくてよい。旧計画の `.htaccess` の書き換えは取り消す。（2026-12-19: 今は `settings_version` の違いでも止まる。Surprises の 12-19）
 - 2026-10-31 / yamamoto: ExecPlan は同じファイルを書き直す。Issue #668 からの参照はそのままにし、旧版は git の履歴に残す。
 - 2026-10-31 / yamamoto（Claude が起案）: 取得するのは、リリースに添付された `evo-<tag>.zip`（利用者が手で入れるときと同じ配布物。例 `evo-release-1.3.2J.zip`）とする。API が返す `digest` の sha256 と一致しなければ中止する。zipball は使わない。
@@ -87,7 +79,7 @@
 - 2026-10-31 / yamamoto（Claude が起案）: 引き継ぐファイルは、サイトへ移す前に、展開先（`package/manager/`・`package/install/`）へコピーしておく。サイトに `config.inc.php` の無い `manager/` が置かれる時間を作らないためである。展開先での準備はサイトを変えないので、ジャーナルにも記録しない。入れ替えは `manager/` を先に、`install/` を後に行う。
 - 2026-10-31 / yamamoto（Claude が起案）: ディレクトリの入れ替えは、コピーではなく同じファイルシステム内の `rename()` で行う。入れ替えが一瞬で済み、戻すときも `rename()` を逆にたどるだけで済む。作業用の領域（`temp/upgrade/`）がサイトと別のファイルシステムにあると `rename()` が失敗するので、事前の確認で `stat()` の `dev` を比べて止める。
 - 2026-10-31 / yamamoto（Claude が起案）: DB のバックアップは、`EvoSnapshotStore` の保存先へ `pre-upgrade-<自動の名前>.sql` として書く。（2026-12-19: 書き方は上の 12-19 の決定に置き換えた。名前と保存先はそのまま）
-- 2026-10-31 / yamamoto（Claude が起案）: ファイルのバックアップ・ダウンロードした zip・展開先は、すべて `temp/upgrade/<YYYYmmdd-HHMMSS>-<ランダムな 8 文字>/` の下に置く。`temp/upgrade/.htaccess` には `EvoSnapshotStore::HTACCESS` と同じ内容を書く（`EvoSnapshotStore::protect()` が使える）。`temp/.htaccess` とあわせて二重に守り、名前を推測しにくくする。`assets/` のバックアップは、上書きするファイルだけを取る。旧計画の「`assets/images/`・`assets/files/` を除いて丸ごと複写」は取り消す。
+- 2026-10-31 / yamamoto（Claude が起案）: ファイルのバックアップ・ダウンロードした zip・展開先は、すべて `temp/upgrade/<YYYYmmdd-HHMMSS>-<乱数>/` の下に置く（2026-12-19: 乱数の長さを改めた）。`temp/upgrade/.htaccess` には `EvoSnapshotStore::HTACCESS` と同じ内容を書く（`EvoSnapshotStore::protect()` が使える）。`temp/.htaccess` とあわせて二重に守り、名前を推測しにくくする。`assets/` のバックアップは、上書きするファイルだけを取る。旧計画の「`assets/images/`・`assets/files/` を除いて丸ごと複写」は取り消す。
 - 2026-10-31 / yamamoto（Claude が起案）: ロールバックはジャーナル方式とする。操作は `dir_moved`・`file_overwritten`・`file_created`・`dir_created` の 4 種で、戻し方は各操作の逆に限る。記録する時点は次のとおり。DB は自動では戻さない（ファイルを戻せば、古いコードは古い DB でそのまま動くため。差し替えの段では DB をまだ変えていない）。
   - `rename()` は一度で終わるので、成功したあとに記録する。
   - ファイルの上書きと作成は、途中まで書かれたファイルも戻せるように、操作の前に記録する。そのため戻し方は冪等にする。`file_overwritten` はバックアップから書き戻し、`file_created` はファイルがあれば消す。
@@ -100,8 +92,8 @@
   - 取得と入れ替えの間だけ、警告を `ErrorException` に変えるエラーハンドラを `set_error_handler()` で置き、失敗の理由を表示する。終わったら `restore_error_handler()` で戻す。
 - 2026-10-31 / yamamoto（Claude が起案）: POSIX 関数が使えるサーバーでは、実行する利用者（`posix_geteuid()`）が `manager/` の持ち主（`fileowner()`）と違えば止める。新しいファイルの持ち主がずれると、`config.inc.php` を書き直せず、Web から `install/` も消せなくなるためである。止めるときは、`sudo -u <持ち主> php evo.php system:upgrade` のように持ち主で実行するよう案内する。POSIX 関数が無い環境（Windows など）では、この確認を飛ばす。引き継ぐファイルは、コピーしたあと元の権限（`fileperms()`）にそろえる。
 - 2026-10-31 / yamamoto（Claude が起案）: 前回のアップデートが済んでいないときは止める。前の更新を終えてから次へ進むようにするためである。（2026-12-19: 判定は `hasPending()` から `updatePending()` に改めた）
-- 2026-10-31 / yamamoto（Claude が起案）: 表示は、既存の CLI にそろえて英語にする。ブラウザのアップデーターへ案内するとき（`migrate` が失敗したとき、A を「終えない」に決めたとき）は、サイトの URL を決め打ちせず、「サイトの URL の後ろに `install/?action=mode`」と書く。CLI の `MODX_SITE_URL` は `http://localhost/` の仮の値であるため。
-- 2026-05-06 / yamamoto: ブラウザでのアップデーター（`install/`）の操作は自動化しない（引き続き有効。A を「終える」に決めると、ブラウザを使わずに `migrate` で済ませるので、画面の自動化は要らない）。
+- 2026-10-31 / yamamoto（Claude が起案）: 表示は、既存の CLI にそろえて英語にする。ブラウザのアップデーターへ案内するとき（`migrate` が失敗したとき）は、サイトの URL を決め打ちせず、「サイトの URL の後ろに `install/?action=mode`」と書く。CLI の `MODX_SITE_URL` は `http://localhost/` の仮の値であるため。
+- 2026-05-06 / yamamoto: ブラウザでのアップデーター（`install/`）の操作は自動化しない（引き続き有効。`migrate` で済ませるので、画面の自動化は要らない）。
 - 2026-05-06 / yamamoto: 旧計画で決めた `.htaccess.maintenance` の生成、`temp/backup/migrate/` の構成、`assets/images/`・`assets/files/` の除外、ルートの除外リスト `$rootExclude` は、2026-10-31 の判断で取り消した。
 
 ## Outcomes & Retrospective
@@ -177,7 +169,7 @@ CLI だけの変更で、`executeParser()`・`prepareResponse()`・`parseDocumen
    - `ZipArchive` があること。GitHub から取るなら、`allow_url_fopen` が有効で、`stream_get_wrappers()` に `https` があること。
    - POSIX 関数があるときは、実行する利用者が `manager/` の持ち主と同じであること。
    - サイトのルート、`manager/`、`install/`（あれば）、それぞれの親に書き込めること。
-   - `temp/upgrade/` を作れること。作業用の領域がサイトと同じファイルシステムにあること（`stat()` の `dev`）。
+   - `temp/upgrade/` を作れること（`.htaccess` と空の `index.html` を置く）。作業用の領域がサイトと同じファイルシステムにあること（`stat()` の `dev`）。
    - 同時に 2 つ動かさないよう、`temp/upgrade/.lock` を `flock(LOCK_EX | LOCK_NB)` で取れること。
 4. **今の版を読む。** `EvoMigrator::codeVersion()` を使う。比べるのは `version_compare(EvoVersionRequirement::withoutJ($a), EvoVersionRequirement::withoutJ($b))`、系列は `upgrade_series($v)`（`coreVersion()` の先頭の 2 つの数）。
 5. **配布 zip を手に入れる。** 取り方は引数で 3 通りに分かれる。
@@ -221,11 +213,22 @@ CLI だけの変更で、`executeParser()`・`prepareResponse()`・`parseDocumen
 
 Windows のサーバーでは、開いているファイルがあるとディレクトリの `rename()` が失敗することがある。その場合も、失敗としてロールバックする。Windows での動作確認は、この計画の範囲に含めない。
 
+### この計画の範囲外
+
+- サイトのファイル一式の zip（`--backup-zip`）: #2310（#668 のマージのあとに着手）
+- `release/1.3.x` への取り込みと、1.3 系以前のサイトからの更新
+- 入れ直す要素の事前の一覧・`--dry-run`・手で直した要素の見分け
+- ブラウザの画面の自動化、無人での自動更新
+
 ## Concrete Steps
 
 コマンドの検証は、必ず使い捨てのワークツリーで行う（Validation and Acceptance の「検証用の場所」）。実装のワークツリーで `--yes` を付けて実行すると、作業中の `manager/` が移されてしまう。確かめるコマンドは、使い捨てのワークツリーの検証環境で `docker compose exec -T app ...` を使って動かす。
 
-ブランチは `feat/668-system-upgrade`（Issue #668 に紐づけ済み）。M1〜M4 を同じブランチに積み、PR は 1 本にする。
+### PR の分け方
+
+PR は 1 本にし、Issue に紐づけた `feat/668-system-upgrade` から `main` へ出す（本文に `Closes #668`）。M1〜M4 はコミットで分ける。途中の段だけを `main` に入れると、差し替えまで進めないコマンドや、公開側を 503 のまま残すコマンドが入るためである。`migrate.php`・`db-snapshot.php` からの切り出しは動きを変えないので、最初のコミットに分けて、レビューで見分けられるようにする。
+
+レビューの都合で分けるときは、切り出しのコミットだけを先の PR にする。その PR は Issue に紐づけないブランチ（例 `refactor/cli-upgrade-preflight`）から `Refs #668` で出す。紐づいたブランチの PR は、マージで Issue を閉じるためである。
 
 ### M1: 取得と確認
 
@@ -264,7 +267,10 @@ Windows のサーバーでは、開いているファイルがあるとディレ
     php evo.php migrate
       → アップデート待ちでなければ "Nothing to migrate."（移す前と同じ）
 
-コミット: `feat(cli): system:upgrade でリリースの取得と確認までを行う`
+コミット（2 つ）:
+
+- `refactor(cli): migrate の事前の確かめとスナップショットの書き手を共通の関数に移す`（`cli-helpers.php`・`migrate.php`・`db-snapshot.php`）
+- `feat(cli): system:upgrade でリリースの取得と確認までを行う`（残り）
 
 ### M2: バックアップと差し替え・自動ロールバック
 
@@ -308,14 +314,6 @@ Windows のサーバーでは、開いているファイルがあるとディレ
 - Validation and Acceptance のすべてを通す。
 
 コミット: `docs(cli): system:upgrade の使い方とアップデートの手順を書く`
-
-### 別の案に決まったとき
-
-- A を「終えない」に決めたとき: M3 を消す。流れの 1 から `--convert-utf8mb4`・`--skip-utf8mb4` を、3 から `migrate` の共通の確かめ（と `cli_upgrade_preflight()` への切り出し）と `passthru` の確かめを外す。12〜13 を「状態を `done` にし、展開の残りを消して、`install/?action=mode` を開きアップデーターを最後まで進めること、終わったら `install/` を消すこと、戻し方、後片付けを表示して終了コード 0」に置き換える。Validation の成功の場面は、差し替えのあと公開側が 503 になることを確かめ、管理者でログインしてアップデーターを Playwright で最後まで進めてから 200 に戻ることを見る形に戻す。Purpose の 1 段落目と、Artifacts の Issue の書き換えの点も合わせて直す。
-- B を「引数なしでも最新へ」に決めたとき: 流れの 5 の「今の版と系列が同じで」と、6 の「系列が同じであることを確かめる」を外す。Validation の取得の経路に、系列が違うリリースを選ぶ場面を足す。「またがない」に決めたとき: 6 で、どの経路でも系列が違えば止める。`--help` と README から系列をまたぐ説明を外す。
-- C を「事前の一覧と `--dry-run`」に決めたとき: 流れの 1 に `--dry-run`、8 に `new EvoElementInstaller(<展開先>)` の `plan($installer->catalog(), true)` から作る要素の一覧（`same` を除く。`user_disabled` は「入れない」と添える）を足し、`--dry-run` なら 8 の表示のあと終了コード 0 で終える。M1 の確かめに `--dry-run` の実行を足す。「手で直した要素を見分ける」に決めたとき: 先に別の Issue で `EvoElementInstaller` と `EvoSetup::upgrade()` の既定を変え、この計画は子の `migrate` に要素の指定を渡す引数（`--elements=`）を足す。
-- D を「入れる」に決めたとき: `release/1.3.x` へ #2277・`version_requirement.class.inc.php` などを持っていく別の計画を先に作る。
-- E を「入れる」に決めたとき: M2 の流れの 9 の前に、ファイル一式の zip を `temp/upgrade/<名前>/site-files.zip` に作る段を足し、`--backup-zip` を流れの 1 に足す。
 
 ## Validation and Acceptance
 
@@ -409,7 +407,7 @@ Windows のサーバーでは、開いているファイルがあるとディレ
 
 ## Idempotence and Recovery
 
-- 作業用のディレクトリは、実行ごとに `temp/upgrade/<日時>-<ランダム>/` で分かれる。実行を重ねても、前のバックアップを上書きしない。
+- 作業用のディレクトリは、実行ごとに `temp/upgrade/<日時>-<乱数>/` で分かれる。実行を重ねても、前のバックアップを上書きしない。
 - 差し替えの前（流れの 1〜9）で終わったときは、終了時の処理が作業用のディレクトリを消すので、サイトは変わらない。DB のスナップショットは残る（害は無い）。
 - 差し替えの途中で終わったときは、自動で戻す。戻しきれなかった項目は、パスが表示される。そのときは、`temp/upgrade/<名前>/backup/` から手で戻す。
   - `manager/` が欠けていれば、`backup/manager/` を戻す。
@@ -426,15 +424,54 @@ Windows のサーバーでは、開いているファイルがあるとディレ
 - 親: #2076（インストール・アップデート・要素管理基盤の再整備）
 - 実装: `manager/includes/cli/commands/system-upgrade.php`（新規）、`manager/includes/cli/cli-helpers.php`、`manager/includes/cli/commands/migrate.php`、`manager/includes/cli/commands/db-snapshot.php`、`manager/includes/version.inc.php`、`manager/includes/initialize.functions.inc.php`
 - ドキュメント: `manager/includes/cli/README.md`、`assets/docs/migrations.md`
-- ブランチ: `feat/668-system-upgrade`（`gh issue develop` で Issue に紐づけ済み）
-- 後続: 「オンラインアップデート機構（基本設計）」（#669。#668 に依存）は、この計画の取得・検証・差し替え・ロールバックの作りを、設計の入力にする。手で直した要素を見分ける件（C の 3 つ目の案）は、決まれば別の Issue にする（#586 と関係）
-- 想定するコミット: M1〜M4 の各節に書いた 4 つ
-- Issue #668 の本文で、A〜E が決まったあとに書き換える点（書き換えはメインのセッションが行う）:
-  - 概要: 「前処理を半自動化する」を、A の結論に合わせる（終えるなら「DB の更新まで CLI 1 本で行う」）。題名も同じ。
-  - 到達条件: コマンドの名前を `php evo.php system:upgrade` に直す。「完了後にブラウザでのアップデーター（`install/`）の操作を案内する」を、A を終えるなら「差し替えのあと `php evo.php migrate` と同じ手順で DB の更新と同梱の要素の入れ直しまで終える。失敗したら、やり直しと戻し方を案内する」に改める。同梱の要素の扱いを C の結論で 1 行足す。
-  - やらないこと: 「ブラウザ操作が必要なアップグレード画面の自動化」を、A を終えるなら「ブラウザの画面の自動化（要らなくなる）」と書き直す。「1.2 系のサイトからの更新」を、D の結論に合わせて「1.3 系以前のサイトからの更新」にする。
-  - メモ: 10-31 の「GitHub の Latest は保守系列の版を指すことがある（今は release-1.3.0J）」の括弧を消すか、今の値（`release-1.3.2J`）にする。配布 zip の名前を `evo-<tag>.zip`（例 `evo-release-1.3.2J.zip`）と書く。
-  - 関係する Issue: 依存（blocked by）は #667・#2075 で、どちらも閉じている（12-19 に `gh api .../issues/668/dependencies/blocked_by` で確認。#485 は依存に無い）。10-18 の「#485 待ち」はアップデートの共通化（#2277、閉）で済んだと書き足す。
+- 後続: 「オンラインアップデート機構（基本設計）」（#669。#668 に依存）は、この計画の取得・検証・差し替え・ロールバックの作りを、設計の入力にする。`--backup-zip` は #2310（#668 に blocked by）
+- 想定するコミット: M1〜M4 の各節に書いた 5 つ（M1 が 2 つ）
+
+### Issue #668 の書き換え案
+
+Issue の更新はメインのセッションが行う。題名は `evo system:upgrade コマンドで、本体のアップデートを CLI だけで終えられるようにする`。本文は次のコマンドで取り出せる（4 文字の字下げを外して出す）。
+
+    awk '/^#### 本文/{f=1;next} /^## /{f=0} f' .agent/plans/2026-05-06-evo-system-upgrade-command.md | sed 's/^    //' | sed '/./,$!d'
+
+#### 本文
+
+    ## 概要
+    本体のアップデート（リリースの取得、DB とファイルのバックアップ、ファイルの差し替え、DB の更新、同梱の要素の入れ直し）を、`php evo.php system:upgrade` の 1 回で終えられるようにする。
+
+    正本はこの Issue と ExecPlan（`.agent/plans/2026-05-06-evo-system-upgrade-command.md`）。
+
+    ## 背景
+    更新の作業が手作業に頼っていて手順のミスが起きやすく、元に戻す手段もはっきりしていなかった。
+
+    ## 到達条件
+    - 引数なしなら、今の版と同じ系列の新しいリリースを GitHub から取得し、sha256 で照合する。系列をまたぐ更新は、`--tag` か `--zip`（手元の配布 zip）で版を指定したときだけ行う。今の版以下には差し替えない
+    - 差し替えの前に、DB のスナップショットと、差し替えるファイルのバックアップを取る
+    - `manager/`・`install/`・ルートのファイル・`assets/` を差し替える。`config.inc.php` などサイト固有のファイルと、利用者が `assets/` に足したファイルは残す
+    - 差し替えの途中で失敗したら、ファイルを自動で元に戻す
+    - 差し替えのあと、新しいコードの `php evo.php migrate` を続けて動かし、DB の更新まで終える。ブラウザでの操作は要らない
+    - DB に登録された同梱の要素は、ブラウザーのアップデーターと同じ既定で入れ直す（版の違う要素が対象。利用者が無効にしたプラグインは入れない）
+    - DB の更新に失敗したら、ファイルは新しい版のまま止まり、やり直し方と、ファイル・DB の戻し方を表示する
+
+    ## やらないこと
+    - ブラウザの画面の自動化、無人での自動更新
+    - 1.3 系以前のサイトからの更新（コマンドが入っていないため。`release/1.3.x` にも入れない）
+    - サイトのファイル一式の zip（`--backup-zip`）。#2310 で行う
+    - 手で直した同梱の要素を見分けて残すこと
+
+    ## ExecPlan
+    `.agent/plans/2026-05-06-evo-system-upgrade-command.md`
+
+    ## メモ
+    - 2026-10-31: 前提の誤りを受けて ExecPlan を作り直した（#980）。GitHub の Latest は使わず、同じ系列から選ぶ。`install/` も差し替える。公開側のメンテナンス表示は `update_guard.php` に任せる
+    - 2026-12-19: #2277 でアップデートの手順が CLI と共通になったので、到達条件を「DB の更新まで CLI で終える」に改めた。[2026-10-18](https://github.com/modxcms-jp/evolution-jp/issues/668#issuecomment-6249047965) と [2026-12-03](https://github.com/modxcms-jp/evolution-jp/issues/668#issuecomment-7378353777) のコメントのうち、`--backup-zip` は #2310 に分け、手で直した要素の見分けは行わないと決めた
+
+    ## 関係する Issue
+    - 親: #2076
+    - 依存（blocked by）: #667・#2075（どちらも閉）
+    - 土台: #2277（閉。アップデートの手順の共通化）
+    - 後続: #2310（`--backup-zip`）、#669（オンラインアップデート機構の基本設計）
+
+    🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
 ## Interfaces and Dependencies
 
