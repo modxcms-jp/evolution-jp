@@ -127,18 +127,48 @@ function check(name, ok, detail = '') {
                 await page.waitForSelector('#mainPane [data-element-list="chunk"] table', { timeout: 15000 });
             }
             const before = await rowLink().count();
+            const posts = [];
+            const onResponse = r => { if (r.request().method() === 'POST' && /[?&]a=80(&|$)/.test(r.url())) { posts.push(r.status()); } };
+            page.on('response', onResponse);
             await page.locator('#mainPane [data-element-list="chunk"] tbody a[data-evo-post]').first().click();
             await page.waitForSelector('dialog.evo-dialog[open]', { timeout: 15000 }).catch(() => {});
             const clicked = await clickAlertOk(page);
             await page.waitForURL(/a=140/, { timeout: 15000 }).catch(() => {});
             await waitForIdle(page);
+            page.off('response', onResponse);
             const after = await rowLink().count();
+            const tables = await page.locator('#mainPane [data-element-list="chunk"] table').count();
+            const errorText = /Fatal error|Uncaught|Parse error/.test(await page.content());
             const left = sql(`SELECT COUNT(*) FROM ${chunkTable} WHERE name='${smokeChunk}'`);
             check(`一覧 a=140: 削除のリンクで消え、同じ一覧に戻る（${full ? '全体の読み込み' : 'シェルの移動'}）`,
-                before === 1 && clicked && after === 0 && left === '0' && /a=140/.test(page.url()) && page.url().includes('q=' + smokeChunk),
-                JSON.stringify({ before, clicked, after, left, url: page.url() }));
+                before === 1 && clicked && after === 0 && left === '0' && /a=140/.test(page.url()) && page.url().includes('q=' + smokeChunk)
+                && posts.includes(302) && tables === 1 && !errorText,
+                JSON.stringify({ before, clicked, after, left, posts, tables, errorText, url: page.url() }));
             sql(`DELETE FROM ${chunkTable} WHERE name='${smokeChunk}'`);
         }
+
+        // 2-2d. モジュールの削除（a=110）も同じ処理を通る。一覧の定義が無い種類でも、モジュール管理（a=106）へ戻る
+        const moduleTable = `${config.tablePrefix}site_modules`;
+        const smokeModule = 'smoke_delete_module';
+        sql(`DELETE FROM ${moduleTable} WHERE name='${smokeModule}'`);
+        sql(`INSERT INTO ${moduleTable} (name, description) VALUES ('${smokeModule}', 'smoke')`);
+        const moduleId = sql(`SELECT id FROM ${moduleTable} WHERE name='${smokeModule}'`);
+        await page.goto(config.manager + 'index.php?a=106');
+        await waitForIdle(page);
+        const modulePosts = [];
+        const onModuleResponse = r => { if (r.request().method() === 'POST' && /[?&]a=110(&|$)/.test(r.url())) { modulePosts.push(r.status()); } };
+        page.on('response', onModuleResponse);
+        await page.evaluate(id => EvoCsrf.post('index.php?a=110&id=' + id), moduleId);
+        await page.waitForURL(/a=106/, { timeout: 15000 }).catch(() => {});
+        await waitForIdle(page);
+        page.off('response', onModuleResponse);
+        const moduleLeft = sql(`SELECT COUNT(*) FROM ${moduleTable} WHERE name='${smokeModule}'`);
+        const moduleTables = await page.locator('#mainPane [data-table="modules"]').count();
+        const moduleError = /Fatal error|Uncaught|Parse error/.test(await page.content());
+        check('モジュール a=110: 削除してモジュール管理に戻る',
+            moduleLeft === '0' && modulePosts.includes(302) && /a=106/.test(page.url()) && moduleTables === 1 && !moduleError,
+            JSON.stringify({ moduleLeft, modulePosts, moduleTables, moduleError, url: page.url() }));
+        sql(`DELETE FROM ${moduleTable} WHERE name='${smokeModule}'`);
 
         // 2-3. 上のメニュー（manager/frames/menu.php の $tabs）。管理者は 7 つのタブが出て、タブごとに 1 つの項目が出る。
         // 名前ではなく href で見る（表示名を変えても直さなくてよい）
