@@ -359,12 +359,18 @@ class init
     }
 
     // check PHP version
-    public static function check_phpvar($minVersion)
+    public static function check_phpvar()
     {
-        if (version_compare(phpversion(), $minVersion) >= 0) {
+        // 要る版は version.inc.php の $modx_php_min（SSOT）。include すると、あとの require_once がこのファイルを
+        // 読み込み済みとして飛ばし、$modx_version などがグローバルに入らなくなるので、中身から値だけを読む
+        $source = (string) @file_get_contents(__DIR__ . '/version.inc.php');
+        if (!preg_match('/^\s*\$modx_php_min\s*=\s*([\'"])([0-9.]+)\1\s*;/m', $source, $m)) {
             return;
         }
-        echo "MODX is compatible with PHP {$minVersion} and higher. Please upgrade your PHP installation!";
+        if (version_compare(phpversion(), $m[2]) >= 0) {
+            return;
+        }
+        echo "MODX is compatible with PHP {$m[2]} and higher. Please upgrade your PHP installation!";
         exit;
     }
 
