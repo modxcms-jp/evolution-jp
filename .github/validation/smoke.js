@@ -69,6 +69,27 @@ function check(name, ok, detail = '') {
                 JSON.stringify({ status: fullRes.status(), mainPane: fs.mainPane, topMenu: fs.topMenu, list: inPane }));
         }
 
+        // 2-2b. 一覧の URL の引数（検索・カテゴリー・並べ替え・ページ）に不正な値が来ても、表のまま開く（エラーにならない）
+        const badListUrl = 'index.php?a=140&q=zzz-not-found&category=0&orderby=bogus&orderdir=sideways&page=abc';
+        const badListPattern = /[?&]a=140&q=zzz-not-found/;
+        const [badRes] = await Promise.all([
+            page.waitForResponse(x => badListPattern.test(x.url()) && x.request().resourceType() === 'fetch', { timeout: 15000 }),
+            page.evaluate(u => EvoShell.navigate(u), badListUrl),
+        ]);
+        const badBody = await badRes.text();
+        await page.waitForSelector('#mainPane [data-element-list="chunk"] table', { timeout: 15000 }).catch(() => {});
+        const badTables = await page.locator('#mainPane [data-element-list="chunk"] table').count();
+        check('一覧 a=140: 不正な引数でも、シェルの移動で表が出る',
+            badRes.status() === 200 && badTables === 1 && !/Fatal error|Parse error|SQL syntax/.test(badBody),
+            JSON.stringify({ status: badRes.status(), tables: badTables }));
+        const badFull = await page.goto(config.manager + badListUrl);
+        await waitForIdle(page);
+        const badFullTables = await page.locator('#mainPane [data-element-list="chunk"] table').count();
+        const badFullText = await page.content();
+        check('一覧 a=140: 不正な引数でも、全体の読み込みで表が出る',
+            badFull.status() === 200 && badFullTables === 1 && !/Fatal error|Parse error|SQL syntax/.test(badFullText),
+            JSON.stringify({ status: badFull.status(), tables: badFullTables }));
+
         // 2-3. 上のメニュー（manager/frames/menu.php の $tabs）。管理者は 7 つのタブが出て、タブごとに 1 つの項目が出る。
         // 名前ではなく href で見る（表示名を変えても直さなくてよい）
         const menu = await page.evaluate(() => {
