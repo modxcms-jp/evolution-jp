@@ -109,9 +109,6 @@ if ((new EvoMigrator())->updatePending()) {
 if (!function_exists('passthru') || PHP_BINARY === '') {
     cli_usage('passthru() or PHP_BINARY is not available. php evo.php migrate has to run in another process after the files are replaced.');
 }
-if ($driver === 'mysqldump' && function_exists('shell_exec') && trim((string) shell_exec('which mysqldump 2>/dev/null')) === '') {
-    cli_usage('mysqldump was not found, so the database cannot be backed up with it. Run again with --driver=php (the built-in PHP dumper).');
-}
 if (!class_exists('ZipArchive')) {
     cli_usage('The zip extension (ZipArchive) is not available.');
 }
@@ -127,6 +124,11 @@ if (function_exists('posix_geteuid') && function_exists('posix_getpwuid')) {
             "manager/ is owned by {$ownerName}, not by the user running this command. "
             . "Run it as that user, e.g. sudo -u {$ownerName} php evo.php system:upgrade"
         );
+    }
+}
+foreach (['manager', 'install'] as $linkName) {
+    if (is_link($base . $linkName)) {
+        cli_usage("{$linkName}/ is a symbolic link. The directories are swapped with rename(), which would replace the link and break the backup. Make it a real directory first.");
     }
 }
 $writeTargets = [$base, $base . 'manager', $base . 'assets'];
@@ -156,6 +158,11 @@ if ($lockHandle === false || !flock($lockHandle, LOCK_EX | LOCK_NB)) {
     cli_usage('Another php evo.php system:upgrade is running.');
 }
 
+// 前の実行が、確認の問い合わせの途中などで残した作業用のディレクトリを消す（backup/ のあるものには触れない）
+foreach (upgrade_stale_workdirs($upgradeRoot) as $stale) {
+    upgrade_rmdir($stale);
+}
+
 // ---- 4. 今の版 ----
 $currentVersion = EvoMigrator::codeVersion();
 $currentSeries = upgrade_series($currentVersion);
@@ -164,7 +171,7 @@ $apiBase = 'https://api.github.com/repos/modxcms-jp/evolution-jp/';
 // 取得と確認の間だけ、警告を例外に変えて、失敗の理由を表示する
 set_error_handler(static function ($severity, $message, $file, $line) {
     global $upgradeStrict;
-    if (!$upgradeStrict || !(error_reporting() & $severity)) {
+    if (!$upgradeStrict || !(error_reporting() & $severity) || in_array($severity, [E_DEPRECATED, E_USER_DEPRECATED], true)) {
         return false;
     }
     throw new ErrorException($message, 0, $severity, $file, $line);
@@ -217,6 +224,11 @@ try {
         }
         $source = (string) $asset['browser_download_url'];
         $sizeNeeded = (int) ($asset['size'] ?? 0);
+    }
+
+    // バックアップに mysqldump を使うときは、確認の問い合わせより前に、あるかを確かめる
+    if ($driver === 'mysqldump' && function_exists('shell_exec') && trim((string) shell_exec('which mysqldump 2>/dev/null')) === '') {
+        cli_usage('mysqldump was not found, so the database cannot be backed up with it. Run again with --driver=php (the built-in PHP dumper).');
     }
 
     $upgradeName = date('Ymd-His') . '-' . EvoGuardedFile::token();
@@ -274,12 +286,35 @@ try {
         $zip->close();
         cli_usage($layoutProblem);
     }
+    $sizes = [];
+    $unpacked = 0;
+    for ($i = 0; $i < $zip->numFiles; $i++) {
+        $stat = $zip->statIndex($i);
+        $sizes[$entryNames[$i]] = (int) $stat['size'];
+        $unpacked += (int) $stat['size'];
+    }
+    // zip・展開したもの・バックアップ（差し替えるものの分）で、展開したものの 2 倍と zip の大きさが要る
+    $free = disk_free_space($upgradeWorkDir);
+    if ($free !== false && $free < $unpacked * 2 + filesize($zipFile)) {
+        $zip->close();
+        throw new RuntimeException("Not enough free disk space (about {$unpacked} bytes in the zip; the contents and the backup need twice that).");
+    }
     $packageDir = $upgradeWorkDir . '/package';
     if (!mkdir($packageDir, 0755) || !$zip->extractTo($packageDir)) {
         $zip->close();
         throw new RuntimeException('Cannot extract the zip.');
     }
     $zip->close();
+    foreach ($sizes as $name => $size) {
+        clearstatcache(true, $packageDir . '/' . $name);
+        if (substr($name, -1) !== '/' && (!is_file($packageDir . '/' . $name) || filesize($packageDir . '/' . $name) !== $size)) {
+            throw new RuntimeException("The extracted file does not match the zip: {$name}");
+        }
+    }
+    // 展開したものの権限を、umask 任せにせず、今の manager/ と manager/index.php に合わせる
+    $dirMode = fileperms($base . 'manager') & 0777;
+    $fileMode = is_file($base . 'manager/index.php') ? fileperms($base . 'manager/index.php') & 0777 : 0644;
+    upgrade_normalize_modes($packageDir, $dirMode, $fileMode);
     foreach ($required as $file) {
         if (!is_file($packageDir . '/' . $file)) {
             throw new RuntimeException("The package does not contain {$file}");
@@ -313,22 +348,32 @@ try {
     if (!is_file($base . 'install/convert2utf8mb4.php')) {
         include_once $packageDir . '/install/convert2utf8mb4.php';
     }
-    $problem = cli_upgrade_preflight($convertUtf8mb4);
+    $problem = cli_baseline_problem('system:upgrade') ?? cli_upgrade_preflight($convertUtf8mb4, 'system:upgrade');
     if ($problem !== null) {
         cli_usage($problem);
     }
 
     // ---- 7. 準備する ----
-    $carried = upgrade_site_files($base);
+    $carried = upgrade_site_files($base, $packageDir);
+    $carryWarnings = [];
     foreach ($carried as $rel) {
         $to = $packageDir . '/' . $rel;
-        if (!is_dir(dirname($to)) && !mkdir(dirname($to), 0755, true)) {
+        if (!is_dir(dirname($to)) && !mkdir(dirname($to), $dirMode, true)) {
             throw new RuntimeException("Cannot create the directory of {$rel}");
         }
         if (!copy($base . $rel, $to)) {
             throw new RuntimeException("Cannot copy {$rel}");
         }
         chmod($to, fileperms($base . $rel) & 0777);
+        // 持ち主のグループも元に合わせる。合わせられなければ知らせる
+        $group = filegroup($base . $rel);
+        if ($group !== false && filegroup($to) !== $group) {
+            @chgrp($to, $group);
+            clearstatcache(true, $to);
+            if (filegroup($to) !== $group) {
+                $carryWarnings[] = $rel;
+            }
+        }
     }
     $siteFiles = array_merge(
         array_map(static function ($f) {
@@ -348,6 +393,7 @@ try {
     );
     $dropped = array_values(array_diff($siteFiles, $packageFiles));
 
+    // 書き換えるファイル（中身が違うか、サイトに無いもの）
     $changedRoot = [];
     foreach (scandir($packageDir) ?: [] as $name) {
         if ($name === '.htaccess' || !is_file($packageDir . '/' . $name)) {
@@ -357,11 +403,28 @@ try {
             $changedRoot[] = $name;
         }
     }
-    $changedAssets = 0;
+    $changedAssets = [];
     foreach (upgrade_list_files($packageDir . '/assets') as $rel) {
         if (!is_file($base . 'assets/' . $rel) || hash_file('sha256', $base . 'assets/' . $rel) !== hash_file('sha256', $packageDir . '/assets/' . $rel)) {
-            $changedAssets++;
+            $changedAssets[] = 'assets/' . $rel;
         }
+    }
+    $targets = array_merge($changedRoot, $changedAssets);
+    $blocked = upgrade_link_conflicts($base, $targets);
+    if ($blocked) {
+        cli_err('These files are, or are under, symbolic links. Replace the links with real files or directories first:');
+        foreach (array_slice($blocked, 0, 20) as $rel) {
+            cli_err('  ' . $rel);
+        }
+        cli_usage($blocked ? count($blocked) . ' file(s) in total.' : '');
+    }
+    $unwritable = upgrade_unwritable($base, $targets);
+    if ($unwritable) {
+        cli_err('These files, or the directories they would be created in, are not writable by this user:');
+        foreach (array_slice($unwritable, 0, 20) as $rel) {
+            cli_err('  ' . $rel);
+        }
+        cli_usage(count($unwritable) . ' file(s) in total. Fix the permissions or run as the owner of the files.');
     }
 } catch (Throwable $e) {
     cli_usage('Error: ' . $e->getMessage());
@@ -379,8 +442,17 @@ if ($changedRoot) {
         cli_out('  If define-path.php had MODX_SITE_URL or other settings of yours, put them back from backup/root/define-path.php afterwards.');
     }
 }
-cli_out('Files under assets/ to write: ' . $changedAssets);
-cli_out('Carried over to the new manager/ and install/: ' . ($carried ? implode(', ', $carried) : '(none)'));
+cli_out('Files under assets/ to write: ' . count($changedAssets));
+cli_out('Carried over to the new manager/ and install/: ' . ($carried ? count($carried) . ' file(s)' : '(none)'));
+foreach (array_slice($carried, 0, 20) as $rel) {
+    cli_out('  ' . $rel);
+}
+if (count($carried) > 20) {
+    cli_out('  ... and ' . (count($carried) - 20) . ' more');
+}
+foreach ($carryWarnings as $rel) {
+    cli_err("Warning: could not set the group of {$rel} to the original one.");
+}
 if ($dropped) {
     cli_out('Not carried over (in the current manager/ or install/, not in the new version): ' . count($dropped) . ' file(s)');
     foreach (array_slice($dropped, 0, 20) as $rel) {
@@ -389,6 +461,9 @@ if ($dropped) {
     if (count($dropped) > 20) {
         cli_out('  ... and ' . (count($dropped) - 20) . ' more');
     }
+}
+if ($dropped) {
+    cli_out('All of them will be listed in temp/upgrade/' . $upgradeName . '/backup/not-carried-over.txt');
 }
 cli_out("Backups will be kept in temp/upgrade/{$upgradeName}/backup/ (files) and in a pre-upgrade- snapshot (database).");
 cli_out('Then php evo.php migrate runs with the new code.');
@@ -404,12 +479,19 @@ if (!$assumeYes) {
 }
 
 // ---- 9. DB のバックアップを取る ----
+$backupDir = $upgradeWorkDir . '/backup';
+if (!mkdir($backupDir, 0755)) {
+    cli_usage("Cannot create {$backupDir}");
+}
+// 引き継がなかったファイルは、全件を控える
+if ($dropped && file_put_contents($backupDir . '/not-carried-over.txt', implode("\n", $dropped) . "\n") === false) {
+    cli_usage('Cannot write ' . $backupDir . '/not-carried-over.txt');
+}
 $backup = new EvoBackupManager();
 if ($backup->createSnapshot($backup->store()->autoFilename('pre-upgrade-'), ['writer' => cli_snapshot_writer($driver)]) === false) {
     cli_usage('Error: failed to write the database snapshot in ' . $backup->store()->dir());
 }
 $dbBackup = $backup->createdPath();
-$backupDir = $upgradeWorkDir . '/backup';
 $sourceLabel = $releaseTag !== null ? $releaseTag : $source;
 $upgradeContext = [
     'from' => $currentVersion,
@@ -433,9 +515,6 @@ if (function_exists('pcntl_signal')) {
 }
 cli_out('Replacing the files. Do not stop the command until it finishes.');
 try {
-    if (!mkdir($backupDir, 0755)) {
-        throw new RuntimeException("Cannot create {$backupDir}");
-    }
     $hadInstall = is_dir($base . 'install');
 
     upgrade_move_dir($base . 'manager', $backupDir . '/manager', $upgradeJournal);
@@ -448,12 +527,14 @@ try {
     cli_out('Replaced install/');
 
     $rootWritten = 0;
+    $wroteDefinePath = false;
     foreach (scandir($packageDir) ?: [] as $name) {
         if ($name === '.htaccess' || !is_file($packageDir . '/' . $name)) {
             continue;
         }
         if (upgrade_put_file($packageDir . '/' . $name, $base . $name, $backupDir, 'root/' . $name, $upgradeJournal)) {
             $rootWritten++;
+            $wroteDefinePath = $wroteDefinePath || ($name === 'define-path.php' && is_file($backupDir . '/root/define-path.php'));
         }
     }
     cli_out("Wrote {$rootWritten} file(s) in the top directory");
@@ -485,6 +566,12 @@ if (!$hadInstall && !upgrade_rmdir($base . 'install')) {
     cli_err('Warning: could not remove install/. Remove it by hand.');
 }
 cli_out("Upgrade finished: {$currentVersion} -> {$newVersion}.");
+if ($wroteDefinePath) {
+    cli_out("define-path.php was overwritten. If it had MODX_SITE_URL or other settings of yours, put them back from {$relBackup}root/define-path.php.");
+}
+if ($dropped) {
+    cli_out(count($dropped) . " file(s) of the old manager/ and install/ were not carried over (the list is in {$relBackup}not-carried-over.txt).");
+}
 cli_out("Backups: files in {$relBackup}, database snapshot {$dbBackup} (restore it from the backup manager of the manager).");
 cli_out("When the site works well, temp/upgrade/{$upgradeName}/ and the snapshot can be removed.");
 

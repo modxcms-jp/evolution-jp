@@ -23,6 +23,11 @@ foreach ($args as $arg) {
 
 $migrator = new EvoMigrator();
 
+// baseline を通していない DB は、Web のアップデーター（install/）で上げる（EvoMigrator::requiresInstaller()）
+$problem = cli_baseline_problem('migrate');
+if ($problem !== null) {
+    cli_usage($problem);
+}
 try {
     $pendingMigrations = $migrator->pending();
 } catch (Throwable $e) {
@@ -44,21 +49,23 @@ if ($missingFiles) {
     );
 }
 
-// 時差から時間帯を決められないサイトは、直し方を利用者が選ぶ。移し替えのマイグレーションが止まるときと同じ文を、
-// 手前のマイグレーションを流す前に出す
-if (in_array(EvoOffsetTimezone::MIGRATION_ID, $pendingMigrations, true)) {
-    $offsetPending = EvoOffsetTimezone::pendingChoice();
-    if ($offsetPending !== null) {
-        cli_usage(EvoOffsetTimezone::failureMessage(
-            $offsetPending['offset'],
-            $offsetPending['timezone'],
-            (string) db()->table_prefix . 'system_settings'
-        ));
+// InnoDB でない表、時差の直し方、utf8mb4 の選択、config.inc.php への書き込み（system:upgrade と共通）。この順に見る
+$problem = cli_upgrade_preflight($convertUtf8mb4, 'migrate', static function () use ($pendingMigrations): ?string {
+    // 時差から時間帯を決められないサイトは、直し方を利用者が選ぶ。移し替えのマイグレーションが止まるときと同じ文を、
+    // 手前のマイグレーションを流す前に出す
+    if (!in_array(EvoOffsetTimezone::MIGRATION_ID, $pendingMigrations, true)) {
+        return null;
     }
-}
-
-// baseline を通していない DB、InnoDB でない表、utf8mb4 の選択、config.inc.php への書き込み（system:upgrade と共通）
-$problem = cli_upgrade_preflight($convertUtf8mb4);
+    $offsetPending = EvoOffsetTimezone::pendingChoice();
+    if ($offsetPending === null) {
+        return null;
+    }
+    return EvoOffsetTimezone::failureMessage(
+        $offsetPending['offset'],
+        $offsetPending['timezone'],
+        (string) db()->table_prefix . 'system_settings'
+    );
+});
 if ($problem !== null) {
     cli_usage($problem);
 }

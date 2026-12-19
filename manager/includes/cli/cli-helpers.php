@@ -307,20 +307,18 @@ function cli_export_snapshot_mysqldump($path, array $tables, array $structureOnl
 /**
  * InnoDB でない本体の表があるときの文（migrate の出来事の表示と、cli_upgrade_preflight() が使う）
  */
-function cli_innodb_message(array $tables): string
+function cli_innodb_message(array $tables, $command = 'migrate'): string
 {
     return 'These core tables are not InnoDB: ' . implode(', ', $tables) . '. '
-        . 'Convert them to InnoDB with the installer (install/) before running php evo.php migrate.';
+        . "Convert them to InnoDB with the installer (install/) before running php evo.php {$command}.";
 }
 
 /**
- * migrate が upgrade() の前に行う、サイトの今の状態で決まる確かめ（何も変えない）。migrate と system:upgrade が呼ぶ。
- * 最初に当たった問題の文を返す。問題が無ければ null。
- * $convertUtf8mb4 は --convert-utf8mb4（true）・--skip-utf8mb4（false）の選択。選ばなかったときは null
+ * baseline を通していない DB（1.2 系以前）か。Web のアップデーター（install/）で上げる必要があるときの文を返す。無ければ null。
+ * $command は、案内に出す、今動かしているコマンドの名前（migrate・system:upgrade）
  */
-function cli_upgrade_preflight(?bool $convertUtf8mb4): ?string
+function cli_baseline_problem($command = 'migrate'): ?string
 {
-    // baseline を通していない DB は、Web のアップデーター（install/）で上げる（EvoMigrator::requiresInstaller()）
     try {
         $requiresInstaller = (new EvoMigrator())->requiresInstaller();
     } catch (Throwable $e) {
@@ -328,14 +326,32 @@ function cli_upgrade_preflight(?bool $convertUtf8mb4): ?string
     }
     if ($requiresInstaller) {
         return 'This database has not been upgraded with the installer yet. '
-            . 'Upgrade it with the installer (install/) instead of php evo.php migrate.';
+            . "Upgrade it with the installer (install/) instead of php evo.php {$command}.";
     }
+    return null;
+}
 
+/**
+ * migrate が upgrade() の前に行う、サイトの今の状態で決まる確かめ（何も変えない）。migrate と system:upgrade が呼ぶ。
+ * InnoDB → $afterInnodb（あれば） → utf8mb4 の選択 → config.inc.php の書き込み、の順に見て、最初に当たった問題の文を返す。
+ * 問題が無ければ null。baseline の確かめは cli_baseline_problem()。
+ * $convertUtf8mb4 は --convert-utf8mb4（true）・--skip-utf8mb4（false）の選択。選ばなかったときは null。
+ * $command は、案内に出す、今動かしているコマンドの名前。$afterInnodb は、問題の文か null を返す関数（migrate の時差の確かめ）
+ */
+function cli_upgrade_preflight(?bool $convertUtf8mb4, $command = 'migrate', ?callable $afterInnodb = null): ?string
+{
     // InnoDB でない本体の表が残っていれば、upgrade() も同じ確かめで中断する
     $prefix = (string) db()->table_prefix;
     $nonInnodbTables = EvoSetup::nonInnodbTables($prefix);
     if ($nonInnodbTables) {
-        return cli_innodb_message($nonInnodbTables);
+        return cli_innodb_message($nonInnodbTables, $command);
+    }
+
+    if ($afterInnodb !== null) {
+        $problem = $afterInnodb();
+        if ($problem !== null) {
+            return $problem;
+        }
     }
 
     // utf8mb4 への変換は時間がかかり、text 系の列の型が広がって戻せないので、対象の表があるときは選ばせる
@@ -345,14 +361,14 @@ function cli_upgrade_preflight(?bool $convertUtf8mb4): ?string
     }
     if ($utf8mb4Targets && $convertUtf8mb4 === null) {
         return 'These core tables are not utf8mb4_general_ci: ' . implode(', ', $utf8mb4Targets) . ".\n"
-            . "Run php evo.php migrate again with one of these options:\n"
+            . "Run php evo.php {$command} again with one of these options:\n"
             . "  --convert-utf8mb4  convert them to utf8mb4_general_ci (takes time on a large site; text columns get wider and it cannot be undone)\n"
             . '  --skip-utf8mb4     leave them as they are';
     }
 
     if (!EvoSetup::configWritable()) {
         return 'manager/includes/config.inc.php is not writable by this user. '
-            . 'Run php evo.php migrate as the user of the web server, or fix the owner of the file.';
+            . "Run php evo.php {$command} as the user of the web server, or fix the owner of the file.";
     }
 
     return null;
@@ -488,24 +504,131 @@ function upgrade_check_zip_layout(array $names, array $required)
 }
 
 /**
- * 新しい manager/・install/ へ引き継ぐ、サイト固有のファイル（$baseDir からの相対パス。あるものだけ）
+ * 新しい manager/・install/ へ引き継ぐ、サイト固有のファイル（$baseDir からの相対パス。あるものだけ）。
+ * $packageDir（展開した配布物）を渡すと、配布物に同名のフォルダが無いテーマ（manager/media/style/<名前>/）を、フォルダごと加える
  */
-function upgrade_site_files($baseDir)
+function upgrade_site_files($baseDir, $packageDir = null)
 {
     $baseDir = rtrim($baseDir, '/') . '/';
     $files = [
         'manager/includes/config.inc.php',
         'manager/includes/extra.config.php',
+        'manager/includes/controls/phpmailer/config.inc.php',
         'manager/.htaccess',
+        'manager/.htpasswd',
+        'manager/php.ini',
         'manager/.user.ini',
         'install/install-config.php',
     ];
     foreach (glob($baseDir . 'manager/media/style/*/config.php') ?: [] as $path) {
         $files[] = substr($path, strlen($baseDir));
     }
-    return array_values(array_filter($files, static function ($rel) use ($baseDir) {
+    if ($packageDir !== null) {
+        $packageDir = rtrim($packageDir, '/') . '/';
+        foreach (glob($baseDir . 'manager/media/style/*', GLOB_ONLYDIR) ?: [] as $theme) {
+            $rel = substr($theme, strlen($baseDir));
+            if (is_dir($packageDir . $rel)) {
+                continue;
+            }
+            foreach (upgrade_list_files($theme) as $file) {
+                $files[] = $rel . '/' . $file;
+            }
+        }
+    }
+    return array_values(array_unique(array_filter($files, static function ($rel) use ($baseDir) {
         return is_file($baseDir . $rel);
-    }));
+    })));
+}
+
+/**
+ * 書き込めないものを返す。$rels（$baseDir からの相対パス）のうち、あるファイルは書けないもの、
+ * 無いファイルは、いちばん近い既存の親のディレクトリに書けないもの
+ */
+function upgrade_unwritable($baseDir, array $rels)
+{
+    $baseDir = rtrim($baseDir, '/') . '/';
+    $result = [];
+    foreach ($rels as $rel) {
+        $path = $baseDir . $rel;
+        if (is_file($path)) {
+            if (!is_writable($path)) {
+                $result[] = $rel;
+            }
+            continue;
+        }
+        $parent = dirname($path);
+        while (!file_exists($parent) && $parent !== dirname($parent)) {
+            $parent = dirname($parent);
+        }
+        if (!is_dir($parent) || !is_writable($parent)) {
+            $result[] = $rel;
+        }
+    }
+    return $result;
+}
+
+/**
+ * シンボリックリンクが道をふさぐものを返す（assets/ 自体がリンクなのは許す。その下の親のフォルダや、対象のファイルがリンクのとき）。
+ * $rels は $baseDir からの相対パス（assets/... とルートのファイル）
+ */
+function upgrade_link_conflicts($baseDir, array $rels)
+{
+    $baseDir = rtrim($baseDir, '/');
+    $result = [];
+    foreach ($rels as $rel) {
+        $parts = explode('/', $rel);
+        $path = $baseDir;
+        foreach ($parts as $i => $part) {
+            $path .= '/' . $part;
+            if ($i === 0 && $part === 'assets' && count($parts) > 1) {
+                continue;
+            }
+            if (is_link($path)) {
+                $result[] = $rel;
+                break;
+            }
+        }
+    }
+    return $result;
+}
+
+/**
+ * 展開したディレクトリの下のモードを、umask 任せにせず、ディレクトリは $dirMode、ファイルは $fileMode にそろえる
+ */
+function upgrade_normalize_modes($dir, $dirMode, $fileMode)
+{
+    $dir = rtrim($dir, '/');
+    $iterator = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS),
+        RecursiveIteratorIterator::SELF_FIRST
+    );
+    foreach ($iterator as $item) {
+        if ($item->isLink()) {
+            continue;
+        }
+        chmod($item->getPathname(), $item->isDir() ? $dirMode : $fileMode);
+    }
+    chmod($dir, $dirMode);
+    clearstatcache();
+}
+
+/**
+ * temp/upgrade/ の下の、前の実行が残した作業用のディレクトリ（名前が 日時-32 桁 で、backup/ が無いもの）。
+ * backup/ があるものは、差し替えに進んだ実行のものなので含めない
+ */
+function upgrade_stale_workdirs($root)
+{
+    $root = rtrim($root, '/');
+    $result = [];
+    foreach (scandir($root) ?: [] as $name) {
+        if (preg_match('/^[0-9]{8}-[0-9]{6}-[0-9a-f]{32}$/', $name)
+            && is_dir($root . '/' . $name)
+            && !is_link($root . '/' . $name)
+            && !file_exists($root . '/' . $name . '/backup')) {
+            $result[] = $root . '/' . $name;
+        }
+    }
+    return $result;
 }
 
 /**
@@ -565,6 +688,20 @@ function upgrade_http_status(array $headers)
 }
 
 /**
+ * 応答のヘッダーのうち、最後の HTTP/ の状態の行（最後のヘッダー行ではない）。無ければ 'no response'
+ */
+function upgrade_http_status_line(array $headers)
+{
+    $line = 'no response';
+    foreach ($headers as $header) {
+        if (strpos((string) $header, 'HTTP/') === 0) {
+            $line = (string) $header;
+        }
+    }
+    return $line;
+}
+
+/**
  * GET する。$saveTo があればファイルへ直接書き（メモリに載せない）、無ければ本文を返す。
  * 状態が 200 でなければ、状態の行と本文の先頭 200 文字を添えて RuntimeException を投げる
  */
@@ -588,7 +725,7 @@ function upgrade_http_get($url, $saveTo = null)
     if ($status !== 200) {
         $body = (string) stream_get_contents($stream, 200);
         fclose($stream);
-        $line = $headers ? (string) end($headers) : 'no response';
+        $line = upgrade_http_status_line($headers);
         throw new RuntimeException("GET {$url} failed ({$line}): " . $body);
     }
     if ($saveTo === null) {
@@ -634,11 +771,15 @@ function upgrade_make_parents($dir, array &$journal)
     if (is_dir($dir)) {
         return;
     }
-    upgrade_make_parents(dirname($dir), $journal);
+    $parent = dirname($dir);
+    upgrade_make_parents($parent, $journal);
     $journal[] = ['op' => 'dir_created', 'path' => $dir];
-    if (!mkdir($dir, 0755) && !is_dir($dir)) {
+    // 親と同じモードにする（umask 任せにしない）
+    $mode = fileperms($parent) & 0777;
+    if (!mkdir($dir, $mode) && !is_dir($dir)) {
         throw new RuntimeException("Cannot create the directory {$dir}");
     }
+    chmod($dir, $mode);
 }
 
 /**
@@ -707,7 +848,11 @@ function upgrade_rollback(array $journal)
     foreach (array_reverse($journal) as $entry) {
         switch ($entry['op']) {
             case 'dir_moved':
-                if (!is_dir($entry['to'])) {
+                if (!is_dir($entry['to']) && !is_link($entry['to'])) {
+                    // 移した先が無い。元の場所にあれば戻し済み、どちらも無ければ戻せなかった
+                    if (!is_dir($entry['from']) && !is_link($entry['from'])) {
+                        $failed[] = "{$entry['to']} is missing (was moved from {$entry['from']})";
+                    }
                     break;
                 }
                 if (!@rename($entry['to'], $entry['from'])) {
@@ -715,6 +860,11 @@ function upgrade_rollback(array $journal)
                 }
                 break;
             case 'file_overwritten':
+                // 控えと中身が同じなら、戻し済み
+                if (is_file($entry['path']) && is_file($entry['backup'])
+                    && hash_file('sha256', $entry['path']) === hash_file('sha256', $entry['backup'])) {
+                    break;
+                }
                 if (!is_file($entry['backup']) || !@copy($entry['backup'], $entry['path'])) {
                     $failed[] = "{$entry['backup']} -> {$entry['path']}";
                 }

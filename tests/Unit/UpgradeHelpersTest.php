@@ -279,4 +279,122 @@ final class UpgradeHelpersTest extends TestCase
         $this->assertStringEndsWith(' migrate --convert-utf8mb4', upgrade_migrate_command('php', 'evo.php', true));
         $this->assertStringEndsWith(' migrate --skip-utf8mb4', upgrade_migrate_command('php', 'evo.php', false));
     }
+
+    public function testStatusLineIsTheHttpLineNotTheLastHeader(): void
+    {
+        $this->assertSame(
+            'HTTP/2 404 ',
+            upgrade_http_status_line(['HTTP/1.1 302 Found', 'HTTP/2 404 ', 'Content-Type: text/plain'])
+        );
+        $this->assertSame('no response', upgrade_http_status_line([]));
+    }
+
+    public function testSiteFilesIncludeMailerConfigAndThemesTheNewVersionDoesNotHave(): void
+    {
+        $this->put('site/manager/includes/controls/phpmailer/config.inc.php');
+        $this->put('site/manager/.htpasswd');
+        $this->put('site/manager/php.ini');
+        $this->put('site/manager/media/style/mine/css/a.css');
+        $this->put('site/manager/media/style/mine/config.php');
+        $this->put('site/manager/media/style/shipped/config.php');
+        $this->put('site/manager/media/style/shipped/index.php');
+        $this->put('pkg/manager/media/style/shipped/index.php');
+        $files = upgrade_site_files($this->dir . '/site', $this->dir . '/pkg');
+        $this->assertContains('manager/includes/controls/phpmailer/config.inc.php', $files);
+        $this->assertContains('manager/.htpasswd', $files);
+        $this->assertContains('manager/php.ini', $files);
+        $this->assertContains('manager/media/style/mine/css/a.css', $files);
+        $this->assertContains('manager/media/style/mine/config.php', $files);
+        $this->assertContains('manager/media/style/shipped/config.php', $files);
+        $this->assertNotContains('manager/media/style/shipped/index.php', $files);
+        $this->assertSame(array_values(array_unique($files)), $files);
+    }
+
+    public function testLinkConflictsAllowALinkedAssetsDirectoryButNotWhatIsUnderIt(): void
+    {
+        $this->put('real/snippets/a.txt');
+        $this->put('site/define-path.php');
+        symlink($this->dir . '/real', $this->dir . '/site/assets');
+        $this->assertSame([], upgrade_link_conflicts($this->dir . '/site', ['assets/snippets/a.txt', 'define-path.php']));
+
+        mkdir($this->dir . '/other');
+        symlink($this->dir . '/other', $this->dir . '/real/modules');
+        $this->put('target.txt');
+        symlink($this->dir . '/target.txt', $this->dir . '/site/index.php');
+        $this->assertSame(
+            ['assets/modules/x.php', 'index.php'],
+            upgrade_link_conflicts($this->dir . '/site', ['assets/modules/x.php', 'assets/snippets/a.txt', 'index.php'])
+        );
+    }
+
+    public function testUnwritable(): void
+    {
+        if (function_exists('posix_geteuid') && posix_geteuid() === 0) {
+            $this->markTestSkipped('root can write everywhere');
+        }
+        $this->put('site/ok.txt');
+        $this->put('site/locked.txt');
+        $this->put('site/ro/dir.txt');
+        chmod($this->dir . '/site/locked.txt', 0444);
+        chmod($this->dir . '/site/ro', 0555);
+        $this->assertSame(
+            ['locked.txt', 'ro/new/deep.txt'],
+            upgrade_unwritable($this->dir . '/site', ['ok.txt', 'locked.txt', 'new/in-root.txt', 'ro/new/deep.txt'])
+        );
+        chmod($this->dir . '/site/ro', 0755);
+    }
+
+    public function testRollbackWithLinkedAndAlreadyRestoredItems(): void
+    {
+        $this->put('site/real/old.php', 'old');
+        mkdir($this->dir . '/backup');
+        // 控えの置き場所が相対リンク（先が無い）でも、戻し済みと誤らない
+        symlink('../nowhere', $this->dir . '/backup/manager');
+        $journal = [['op' => 'dir_moved', 'from' => $this->dir . '/site/manager', 'to' => $this->dir . '/backup/manager']];
+        $this->assertSame([], upgrade_rollback($journal));
+        $this->assertTrue(is_link($this->dir . '/site/manager'));
+
+        // 先も元も無ければ、戻せなかった項目になる
+        $journal = [['op' => 'dir_moved', 'from' => $this->dir . '/site/gone', 'to' => $this->dir . '/backup/gone']];
+        $this->assertCount(1, upgrade_rollback($journal));
+        // 元にあれば（戻し済み）、何も言わない
+        $this->assertSame([], upgrade_rollback([['op' => 'dir_moved', 'from' => $this->dir . '/site/real', 'to' => $this->dir . '/backup/none']]));
+    }
+
+    public function testRollbackOfAnOverwrittenFileThatIsAlreadyBackIsNotAFailure(): void
+    {
+        if (function_exists('posix_geteuid') && posix_geteuid() === 0) {
+            $this->markTestSkipped('root can write everywhere');
+        }
+        $this->put('site/a.txt', 'old');
+        $this->put('backup/a.txt', 'old');
+        chmod($this->dir . '/site/a.txt', 0444);
+        $journal = [['op' => 'file_overwritten', 'path' => $this->dir . '/site/a.txt', 'backup' => $this->dir . '/backup/a.txt']];
+        $this->assertSame([], upgrade_rollback($journal));
+        $this->put('backup/b.txt', 'old');
+        chmod($this->dir . '/site/a.txt', 0444);
+        file_put_contents($this->dir . '/backup/a.txt', 'different');
+        $this->assertCount(1, upgrade_rollback($journal));
+    }
+
+    public function testNormalizeModes(): void
+    {
+        $this->put('p/d/a.txt');
+        chmod($this->dir . '/p/d/a.txt', 0600);
+        chmod($this->dir . '/p/d', 0700);
+        upgrade_normalize_modes($this->dir . '/p', 0755, 0644);
+        $this->assertSame(0644, fileperms($this->dir . '/p/d/a.txt') & 0777);
+        $this->assertSame(0755, fileperms($this->dir . '/p/d') & 0777);
+        $this->assertSame(0755, fileperms($this->dir . '/p') & 0777);
+    }
+
+    public function testStaleWorkdirsAreOnlyThoseWithoutBackup(): void
+    {
+        $token = str_repeat('a', 32);
+        $this->put("up/20261219-101500-{$token}/package.zip");
+        $this->put("up/20261219-101501-{$token}/backup/manager/x.php");
+        $this->put('up/other-dir/a.txt');
+        $this->put('up/.lock');
+        $this->assertSame([$this->dir . "/up/20261219-101500-{$token}"], upgrade_stale_workdirs($this->dir . '/up'));
+    }
 }
