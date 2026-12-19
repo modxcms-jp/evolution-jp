@@ -352,7 +352,7 @@ final class EvoElementManifestWriter
             self::write($relative, $data, $type, $name, $info, $keep);
             $created = true;
         }
-        $fields = ['manifest_path' => $relative];
+        $fields = ['manifest_path' => $relative] + EvoElementTypes::stampFields($type, false);
         // properties の列を持つのはスニペット・プラグイン・モジュールだけ
         if ($keep !== null && array_key_exists('properties', $row)) {
             $fields['properties'] = EvoElementProperties::encode($keep, null);

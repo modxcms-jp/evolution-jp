@@ -79,6 +79,7 @@ $field = [
 if ($propertiesForm['properties'] !== null) {
     $field['properties'] = $propertiesForm['properties'];
 }
+$field += EvoElementTypes::stampFields('snippet', $isNew);
 if ($isNew) {
     $savedId = db()->insert(db()->escape($field), $tbl_site_snippets);
     if (!$savedId) {

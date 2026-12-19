@@ -182,6 +182,7 @@ function check(name, ok, detail = '') {
             };
             const hiddenOk = await operate('unpublish');
             const unpublished = sql(`SELECT COUNT(*) FROM ${chunkTable} WHERE name LIKE 'smoke_batch_%' AND published=0`);
+            const stamped = sql(`SELECT COUNT(*) FROM ${chunkTable} WHERE name LIKE 'smoke_batch_%' AND editedon<>0`);
             const tablesAfterHide = await page.locator('#mainPane [data-element-list="chunk"] table').count();
             const deletedOk = await operate('delete');
             page.off('response', onBatchResponse);
@@ -189,11 +190,52 @@ function check(name, ok, detail = '') {
             const opButtons = await page.locator('#mainPane button[data-element-op]').count();
             const batchError = /Fatal error|Uncaught|Parse error|Warning:/.test(await page.content());
             check(`一覧 a=140: 2 行を選んで非公開 → 削除できる（${full ? '全体の読み込み' : 'シェルの移動'}）`,
-                hiddenOk && deletedOk && unpublished === '2' && remaining === '0' && tablesAfterHide === 1 && opButtons === 0
+                hiddenOk && deletedOk && unpublished === '2' && stamped === '2' && remaining === '0' && tablesAfterHide === 1 && opButtons === 0
                 && batchPosts.length === 2 && batchPosts.every(code => code === 302) && /a=140&q=smoke_batch_/.test(page.url()) && !batchError,
-                JSON.stringify({ hiddenOk, deletedOk, unpublished, remaining, opButtons, tablesAfterHide, batchPosts, batchError, url: page.url() }));
+                JSON.stringify({ hiddenOk, deletedOk, unpublished, stamped, remaining, opButtons, tablesAfterHide, batchPosts, batchError, url: page.url() }));
         }
         sql(`DELETE FROM ${chunkTable} WHERE name LIKE 'smoke_batch_%'`);
+
+        // 2-2f. 一覧の更新日時。記録の無い行（editedon が 0）は、昇順でも降順でも最後に回り、セルは「-」。
+        // 編集画面には更新日時の行があり、作成日時（0）の行は無い。シェルの移動と全体の読み込みの両方で行う
+        sql(`DELETE FROM ${chunkTable} WHERE name LIKE 'smoke_ts_%'`);
+        sql(`INSERT INTO ${chunkTable} (name, description, snippet, published, category, createdon, editedon) VALUES ('smoke_ts_a', 'smoke', 'x', 1, 0, 0, 0), ('smoke_ts_b', 'smoke', 'x', 1, 0, 0, 1700000000)`);
+        const stampId = sql(`SELECT id FROM ${chunkTable} WHERE name='smoke_ts_b'`);
+        for (const full of [false, true]) {
+            const results = {};
+            for (const dir of ['desc', 'asc']) {
+                const stampUrl = `index.php?a=140&q=smoke_ts_&orderby=editedon&orderdir=${dir}`;
+                if (full) {
+                    await page.goto(config.manager + stampUrl);
+                    await waitForIdle(page);
+                } else {
+                    await page.evaluate(u => EvoShell.navigate(u), stampUrl);
+                    await page.waitForURL(new RegExp(`orderdir=${dir}`), { timeout: 15000 });
+                    await waitForIdle(page);
+                    await page.waitForSelector('#mainPane [data-element-list="chunk"] tbody tr', { timeout: 15000 });
+                }
+                results[dir] = await page.locator('#mainPane [data-element-list="chunk"] tbody tr').evaluateAll(trs => trs.map(tr => ({
+                    name: tr.dataset.title,
+                    cell: tr.querySelector('td:last-child').textContent.trim(),
+                })));
+            }
+            const editUrl = `index.php?a=78&id=${stampId}`;
+            if (full) {
+                await page.goto(config.manager + editUrl);
+                await waitForIdle(page);
+            } else {
+                await page.evaluate(u => EvoShell.navigate(u), editUrl);
+                await page.waitForSelector('#mainPane [data-field="editedon"]', { timeout: 15000 }).catch(() => {});
+            }
+            const editedonRow = await page.locator('#mainPane [data-field="editedon"]').count();
+            const createdonRow = await page.locator('#mainPane [data-field="createdon"]').count();
+            const stampError = /Fatal error|Uncaught|Parse error|Warning:/.test(await page.content());
+            const ordered = ['desc', 'asc'].every(dir => results[dir].length === 2 && results[dir][0].name === 'smoke_ts_b' && results[dir][1].name === 'smoke_ts_a' && results[dir][1].cell === '-' && results[dir][0].cell !== '-');
+            check(`一覧 a=140: 更新日時の並べ替えで記録の無い行が最後・編集画面に更新日時の行（${full ? '全体の読み込み' : 'シェルの移動'}）`,
+                ordered && editedonRow === 1 && createdonRow === 0 && !stampError,
+                JSON.stringify({ results, editedonRow, createdonRow, stampError }));
+        }
+        sql(`DELETE FROM ${chunkTable} WHERE name LIKE 'smoke_ts_%'`);
 
         // 2-2d. モジュールの削除（a=110）も同じ処理を通る。一覧の定義が無い種類でも、モジュール管理（a=106）へ戻る
         const moduleTable = `${config.tablePrefix}site_modules`;
