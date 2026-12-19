@@ -147,7 +147,11 @@ final class ElementTypesTest extends TestCase
         ];
         foreach (EvoElementTypes::listTypes() as $type) {
             foreach (EvoElementTypes::operations($type) as $name => $operation) {
-                foreach (['label', 'confirm', 'notice'] as $key) {
+                foreach (['label', 'confirm', 'notice', 'title', 'continue', 'continue_all'] as $key) {
+                    if (!isset($operation[$key]) && $key === 'continue_all') {
+                        continue;
+                    }
+                    $this->assertArrayHasKey($key, $operation, "{$type}/{$name}/{$key}");
                     foreach ($lang as $code => $values) {
                         $this->assertArrayHasKey($operation[$key], $values, "{$code}/{$type}/{$name}/{$key}");
                     }

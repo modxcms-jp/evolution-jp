@@ -85,10 +85,12 @@ final class EvoElementTypes
                         'publish' => [
                             'label' => 'publish_resource', 'confirm' => 'element_op_confirm_publish',
                             'notice' => 'notice_element_published', 'value' => 1,
+                            'title' => 'element_op_title_publish', 'continue' => 'element_op_continue_publish',
                         ],
                         'unpublish' => [
                             'label' => 'unpublish_resource', 'confirm' => 'element_op_confirm_unpublish',
                             'notice' => 'notice_element_unpublished', 'value' => 0,
+                            'title' => 'element_op_title_unpublish', 'continue' => 'element_op_continue_unpublish',
                         ],
                     ],
                     'scheduled' => true,
@@ -128,10 +130,12 @@ final class EvoElementTypes
                         'enable' => [
                             'label' => 'element_op_enable', 'confirm' => 'element_op_confirm_enable',
                             'notice' => 'notice_element_enabled', 'value' => 0, 'refresh' => true,
+                            'title' => 'element_op_title_enable', 'continue' => 'element_op_continue_enable',
                         ],
                         'disable' => [
                             'label' => 'element_op_disable', 'confirm' => 'element_op_confirm_disable',
                             'notice' => 'notice_element_disabled', 'value' => 1, 'refresh' => true,
+                            'title' => 'element_op_title_disable', 'continue' => 'element_op_continue_disable',
                         ],
                     ],
                     'unique_active' => true,
@@ -294,7 +298,7 @@ final class EvoElementTypes
      * 一覧の定義が無い種類（モジュール）は空の配列。
      * 定義のキー: label・confirm・notice（言語キー）、value（状態の切り替えで field に書く値）、
      * cache（済んだあと evo()->clearCache() するか）、refresh（済んだあと、その種類の refresh を戻り先に付けるか）、
-     * danger（警告色にして右端へ寄せるか）
+     * danger（警告色にして右端へ寄せるか）、continue_all（混ざっていない確認の画面の続けるボタン。削除だけ）
      *
      * @return array<string, array>
      */
@@ -308,6 +312,7 @@ final class EvoElementTypes
             'category' => [
                 'label' => 'element_op_category', 'confirm' => 'element_op_confirm_category',
                 'notice' => 'notice_element_category', 'cache' => false, 'refresh' => false,
+                'title' => 'element_op_title_category', 'continue' => 'element_op_continue_category',
             ],
         ];
         foreach ($definition['inactive']['operations'] ?? [] as $name => $operation) {
@@ -316,6 +321,8 @@ final class EvoElementTypes
         $operations['delete'] = [
             'label' => 'delete', 'confirm' => $definition['list']['confirm_delete_batch'],
             'notice' => 'notice_element_deleted', 'cache' => true, 'refresh' => true, 'danger' => true,
+            'title' => 'element_op_title_delete', 'continue' => 'element_op_continue_delete',
+            'continue_all' => 'element_op_continue_all_delete',
         ];
         return $operations;
     }

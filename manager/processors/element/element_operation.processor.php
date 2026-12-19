@@ -94,16 +94,15 @@ if ($problemLines || $usage) {
     }
     $form .= '</form>';
     $continue = sprintf(
-        lang($problemLines ? 'element_op_page_continue_rest' : 'element_op_page_continue'),
-        count($operable),
-        $opLabel
+        lang(($problemLines ? null : $operation['continue_all'] ?? null) ?? $operation['continue']),
+        count($operable)
     );
     $cancelUrl = EvoFormFlow::closeUrl($type, EvoElementList::returnParams($type));
 
     $usageNames = EvoElementOperation::names($type, array_keys($usage));
     include_once(MODX_MANAGER_PATH . 'actions/header.inc.php');
     ?>
-    <h1><?= hsc(sprintf(lang('element_op_page_title'), $noun, $opLabel)) ?></h1>
+    <h1><?= hsc(sprintf(lang($operation['title']), $noun)) ?></h1>
 
     <div id="actions">
         <ul class="actionButtons">
