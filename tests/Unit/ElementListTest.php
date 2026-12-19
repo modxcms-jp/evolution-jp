@@ -51,7 +51,7 @@ final class ElementListTest extends TestCase
         );
     }
 
-    public function testOrderDirectionAppliesToFirstExpressionOnly(): void
+    public function testOrderDirectionAppliesToFirstExpressionWithoutDirection(): void
     {
         $this->assertSame('name ASC, e.id ASC', EvoElementList::orderBy('chunk', 'name', 'asc'));
         $this->assertSame('name DESC, e.id ASC', EvoElementList::orderBy('chunk', 'name', 'desc'));

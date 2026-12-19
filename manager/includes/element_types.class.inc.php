@@ -349,6 +349,12 @@ final class EvoElementTypes
         return null;
     }
 
+    /** 作成日時・更新日時（createdon・editedon）を行に記録する種類か（定義の timestamps） */
+    public static function hasTimestamps(string $type): bool
+    {
+        return !empty(self::get($type)['timestamps']);
+    }
+
     /**
      * 行に書く作成日時・更新日時（createdon・editedon）。記録する種類（timestamps）でなければ空の配列。
      * 値は request_time()（同じ要求の中では同じ値）。書き込みの経路は、この配列を行の配列へ足すだけにする。
@@ -359,7 +365,7 @@ final class EvoElementTypes
      */
     public static function stampFields(string $type, bool $created, bool $edited = true): array
     {
-        if (empty(self::get($type)['timestamps'])) {
+        if (!self::hasTimestamps($type)) {
             return [];
         }
         $now = (int) request_time();

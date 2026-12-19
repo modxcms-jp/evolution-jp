@@ -195,12 +195,21 @@ final class ElementTypesTest extends TestCase
         $this->assertSame([], EvoElementTypes::stampFields('unknown', true));
     }
 
+    public function testHasTimestampsMatchesTheDefinition(): void
+    {
+        foreach (['template', 'tmplvar', 'chunk', 'snippet', 'plugin'] as $type) {
+            $this->assertTrue(EvoElementTypes::hasTimestamps($type), $type);
+        }
+        $this->assertFalse(EvoElementTypes::hasTimestamps('module'));
+        $this->assertFalse(EvoElementTypes::hasTimestamps('unknown'));
+    }
+
     public function testStampFieldsReturnsOnlyTheRequestedColumns(): void
     {
         $both = EvoElementTypes::stampFields('snippet', true);
         $this->assertSame(['createdon', 'editedon'], array_keys($both));
         $this->assertSame($both['createdon'], $both['editedon']);
-        $this->assertLessThanOrEqual(5, abs(time() - $both['editedon']));
+        $this->assertSame((int) request_time(), $both['editedon']);
         $this->assertSame(['editedon'], array_keys(EvoElementTypes::stampFields('snippet', false)));
         $this->assertSame(['createdon'], array_keys(EvoElementTypes::stampFields('snippet', true, false)));
         $this->assertSame([], EvoElementTypes::stampFields('snippet', false, false));

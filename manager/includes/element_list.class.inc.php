@@ -133,7 +133,7 @@ final class EvoElementList
 
     /**
      * 並べ替えのキー（URL の orderby の許可リスト）=> ORDER BY の式の並び。
-     * 先頭の式だけが orderdir に従い、残りは昇順で順を決め切る。DB には触れない
+     * 向き（ASC・DESC）を書いていない最初の式が orderdir に従い、残りは向きを書いて順を決め切る。DB には触れない
      *
      * @return array<string, string[]>
      */
@@ -153,7 +153,7 @@ final class EvoElementList
         if (isset($definition['inactive'])) {
             $columns['status'] = array_merge(["e.{$definition['inactive']['field']}"], $tail);
         }
-        if (!empty($definition['timestamps'])) {
+        if (EvoElementTypes::hasTimestamps($type)) {
             $columns['editedon'] = ['e.editedon=0 ASC', 'e.editedon', 'name ASC', 'e.id ASC'];
         }
         return $columns;
@@ -242,7 +242,7 @@ final class EvoElementList
      *
      * 各行の列: id・name（名前の列の別名）・description・version・category（カテゴリー名。
      * 無ければ no_category の文言）・category_id（無ければ NULL）、list.order の列（TV の rank）、
-     * inactive の列（inactive の別名。値は定義の field の値）、requires を書ける種類は manifest_path
+     * inactive の列（inactive の別名。値は定義の field の値）、timestamps のある種類は editedon、requires を書ける種類は manifest_path
      *
      * @return array[]
      */
@@ -264,7 +264,7 @@ final class EvoElementList
         if (isset($definition['inactive'])) {
             $fields[] = "e.{$definition['inactive']['field']} AS inactive";
         }
-        if (!empty($definition['timestamps'])) {
+        if (EvoElementTypes::hasTimestamps($type)) {
             $fields[] = 'e.editedon';
         }
         if (in_array('requires', $definition['manifest']['keys'], true)) {
@@ -334,7 +334,7 @@ final class EvoElementList
     }
 
     /**
-     * 表の列の定義（DataTable）。ID・名前・カテゴリー・説明、TV は並べ替え順、プラグインとチャンクは状態。
+     * 表の列の定義（DataTable）。ID・名前・カテゴリー・説明、TV は並べ替え順、プラグインとチャンクは状態、timestamps のある種類は右端に更新日時（editedon。0 は「-」）。
      * 名前の列は、行のメニューを開くアイコンのボタンと、名前のリンク（どちらも data-row-menu）。
      * 見出しの sort は sortColumns() のキーと同じ
      */
@@ -392,7 +392,7 @@ final class EvoElementList
                 },
             ];
         }
-        if (!empty($definition['timestamps'])) {
+        if (EvoElementTypes::hasTimestamps($type)) {
             $columns[] = [
                 'key' => 'editedon',
                 'label' => lang('editedon'),
