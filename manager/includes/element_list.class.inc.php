@@ -1,12 +1,15 @@
 <?php
 
 require_once __DIR__ . '/element_properties_form.class.inc.php';
+require_once __DIR__ . '/element_category.class.inc.php';
 
 /**
- * エレメントの一覧の取得と描画の 1 か所（種類ごとの違いは EvoElementTypes の title・dim・list）。
+ * エレメントの一覧の状態・取得・表の列の 1 か所（種類ごとの違いは EvoElementTypes の title・inactive・list）。
  *
- * - rows($type): 1 種類の全件をカテゴリーと結合して取る
- * - renderType($type): 1 種類の一覧（カテゴリーごとの入れ子の ul）
+ * - filters(): 絞り込み（q・category）の読み方。links(): page・orderby・orderdir と、状態を引き継ぐ URL
+ * - sortColumns() / orderBy(): 並べ替えの許可リストと ORDER BY（DB に触れない）
+ * - count() / rows(): 絞り込みに合う件数と、その種類の 1 ページ分の行（SQL で絞る）
+ * - columns(): DataTable の列。categoryChoices(): カテゴリーの選択肢
  * - entrances(): 今の利用者が開ける種類ごとの一覧の画面（メニュー・ダッシュボードのアイコンが使う）
  *
  * 出力する値は、出す直前にこのクラスで hsc() する。
@@ -16,6 +19,9 @@ final class EvoElementList
 {
     /** 一覧の画面を並べる順（メニュー・ダッシュボード） */
     private const ENTRANCE_TYPES = ['template', 'tmplvar', 'chunk', 'snippet', 'plugin'];
+
+    /** 検索語の長さの上限（子リソースの一覧の ChildDocumentListState::KEYWORD_MAX_LENGTH と同じ） */
+    public const KEYWORD_MAX_LENGTH = 100;
 
     /**
      * 今の利用者が開ける種類ごとの一覧の画面（ENTRANCE_TYPES の順）。カテゴリー一覧（a=143）はメニューだけにあり、ここには含めない。
@@ -50,19 +56,110 @@ final class EvoElementList
     }
 
     /**
-     * 1 種類の全件。カテゴリー名・（list.order）・名前・id の順
+     * 一覧の状態のうち、絞り込み（q・category）を今のリクエストから読む。page・orderby・orderdir は links() が読む
+     *
+     * @return array ['q' => 検索語（KEYWORD_MAX_LENGTH 文字まで。無ければ空文字）, 'category' => カテゴリーの絞り込み
+     *     （null: すべて、0: カテゴリーなし、1 以上: その id）]
+     */
+    public static function filters(): array
+    {
+        return [
+            'q' => mb_substr(get_strvar('q'), 0, self::KEYWORD_MAX_LENGTH),
+            'category' => get_uintvar('category'),
+        ];
+    }
+
+    /**
+     * 並べ替えのキー（URL の orderby の許可リスト）=> ORDER BY の式の並び。
+     * 先頭の式だけが orderdir に従い、残りは昇順で順を決め切る。DB には触れない
+     *
+     * @return array<string, string[]>
+     */
+    public static function sortColumns(string $type): array
+    {
+        $definition = self::definition($type);
+        $order = $definition['list']['order'] ?? null;
+        $tail = ['name ASC', 'e.id ASC'];
+        $columns = [
+            'id' => ['e.id'],
+            'name' => ['name', 'e.id ASC'],
+            'category' => array_merge(['category'], $order !== null ? ["e.{$order['field']} ASC"] : [], $tail),
+        ];
+        if ($order !== null) {
+            $columns[$order['field']] = array_merge(["e.{$order['field']}"], $tail);
+        }
+        if (isset($definition['inactive'])) {
+            $columns['status'] = array_merge(["e.{$definition['inactive']['field']}"], $tail);
+        }
+        return $columns;
+    }
+
+    /**
+     * ORDER BY の中身。orderby が許可リストに無い（空を含む）ときは既定の並び（カテゴリー名・list.order・名前・id）。
+     * q が半角数字だけなら、id が一致した行を先頭にする。続けて、並べ替えの指定が無いときだけ、$nameMatch
+     * （名前に検索語を含む条件の式。nameMatch() が作る。空なら付けない）に合う行を先にする。DB には触れない
+     */
+    public static function orderBy(string $type, string $orderby, string $orderdir, string $q = '', string $nameMatch = ''): string
+    {
+        $columns = self::sortColumns($type);
+        $allowed = isset($columns[$orderby]);
+        $expressions = $columns[$allowed ? $orderby : 'category'];
+        $expressions[0] .= $allowed && $orderdir === 'desc' ? ' DESC' : ' ASC';
+        if (!$allowed && $nameMatch !== '') {
+            array_unshift($expressions, "({$nameMatch}) DESC");
+        }
+        if (ctype_digit($q)) {
+            array_unshift($expressions, 'e.id=' . (int) $q . ' DESC');
+        }
+        return implode(', ', $expressions);
+    }
+
+    /** 今のリクエストの page・orderby・orderdir を読み、絞り込みを引き継ぐリンクを作る */
+    public static function links(string $type, array $filters): DataTableLinks
+    {
+        $params = ['a' => EvoFormFlow::screen($type, 'close')];
+        if ($filters['q'] !== '') {
+            $params['q'] = $filters['q'];
+        }
+        if ($filters['category'] !== null) {
+            $params['category'] = $filters['category'];
+        }
+        return DataTableLinks::fromRequest('index.php', $params, array_keys(self::sortColumns($type)));
+    }
+
+    /**
+     * カテゴリーの選択肢。値（URL の category）=> 文言。先頭に「すべて」（空文字）と「カテゴリーなし」（0）、
+     * 続けて全カテゴリー（名前の順）にその種類の件数を添える。文言はエスケープ前
+     *
+     * @return array<int|string, string>
+     */
+    public static function categoryChoices(string $type): array
+    {
+        $choices = ['' => lang('element_list_category_all'), 0 => lang('no_category')];
+        foreach (EvoElementCategory::rows([$type]) as $category) {
+            $choices[$category['id']] = sprintf('%s (%d)', $category['name'], $category['counts'][$type]);
+        }
+        return $choices;
+    }
+
+    /** 絞り込みに合う件数 */
+    public static function count(string $type, array $filters): int
+    {
+        return (int) db()->getValue(db()->select('COUNT(*)', self::from($type), self::where($type, $filters)));
+    }
+
+    /**
+     * 絞り込みに合う行のうち、並びの順で offset 件目から limit 件。limit が 0 なら全部（LIMIT を付けない）
      *
      * 各行の列: id・name（名前の列の別名）・description・version・category（カテゴリー名。
-     * 無ければ no_category の文言）・category_id（無ければ NULL）、dim の列、requires を書ける種類は manifest_path
+     * 無ければ no_category の文言）・category_id（無ければ NULL）、list.order の列（TV の rank）、
+     * inactive の列（inactive の別名。値は定義の field の値）、requires を書ける種類は manifest_path
      *
      * @return array[]
      */
-    public static function rows(string $type): array
+    public static function rows(string $type, array $filters, string $orderBy, int $offset, int $limit): array
     {
-        $definition = EvoElementTypes::get($type);
-        if ($definition === null) {
-            throw new InvalidArgumentException("Unknown element type: {$type}");
-        }
+        $definition = self::definition($type);
         $noCategory = db()->escape(lang('no_category'));
         $fields = [
             'e.id',
@@ -72,25 +169,21 @@ final class EvoElementList
             "IF(c.category IS NULL, '{$noCategory}', c.category) AS category",
             'c.id AS category_id',
         ];
-        if (isset($definition['dim'])) {
-            $fields[] = "e.{$definition['dim']['field']}";
+        if (isset($definition['list']['order'])) {
+            $fields[] = "e.{$definition['list']['order']['field']}";
+        }
+        if (isset($definition['inactive'])) {
+            $fields[] = "e.{$definition['inactive']['field']} AS inactive";
         }
         if (in_array('requires', $definition['manifest']['keys'], true)) {
             $fields[] = 'e.manifest_path';
         }
-        $orderBy = ['category ASC'];
-        $order = $definition['list']['order'] ?? null;
-        if ($order !== null) {
-            $orderBy[] = "e.{$order} ASC";
-        }
-        $orderBy[] = 'name ASC';
-        $orderBy[] = 'e.id ASC';
-
         $rs = db()->select(
             implode(', ', $fields),
-            "[+prefix+]{$definition['table']} e LEFT JOIN [+prefix+]categories c ON e.category = c.id",
-            '',
-            implode(', ', $orderBy)
+            self::from($type),
+            self::where($type, $filters),
+            $orderBy,
+            $limit > 0 ? sprintf('%d,%d', max(0, $offset), $limit) : ''
         );
         $rows = [];
         while ($row = db()->getRow($rs)) {
@@ -100,50 +193,122 @@ final class EvoElementList
     }
 
     /**
-     * 1 種類の一覧（カテゴリーごとの入れ子の ul）。行が無いときは no_results の文言
+     * 表の列の定義（DataTable）。ID・名前・カテゴリー・説明、TV は並べ替え順、プラグインとチャンクは状態の列が続く。
+     * 見出しの sort は sortColumns() のキーと同じ
      */
-    public static function renderType(string $type): string
+    public static function columns(string $type): array
     {
-        $definition = EvoElementTypes::get($type);
-        $rows = self::rows($type);
-        if (!$rows) {
-            return '<ul>' . lang('no_results') . '</ul>';
+        $definition = self::definition($type);
+        $columns = [
+            ['key' => 'id', 'label' => lang('id'), 'sort' => 'id', 'class' => 'is-shrink'],
+            [
+                'key' => 'name',
+                'label' => lang('name'),
+                'sort' => 'name',
+                'html' => true,
+                'format' => function ($value, array $row) use ($type, $definition) {
+                    $link = '<a href="' . hsc(self::editUrl($type, $row['id'])) . '">' . hsc((string) $value) . '</a>';
+                    return self::isInactive($definition, $row)
+                        ? '<span class="' . hsc($definition['inactive']['class']) . '">' . $link . '</span>'
+                        : $link;
+                },
+            ],
+            ['key' => 'category', 'label' => lang('categories'), 'sort' => 'category'],
+            [
+                'key' => 'description',
+                'label' => lang('description'),
+                'html' => true,
+                'format' => function ($value, array $row) {
+                    return element_version_html($row['version']) . element_description_html($row['description'])
+                        . EvoElementPropertiesForm::unsupportedBadge($row);
+                },
+            ],
+        ];
+        $order = $definition['list']['order'] ?? null;
+        if ($order !== null) {
+            $columns[] = [
+                'key' => $order['field'],
+                'label' => lang($order['label']),
+                'sort' => $order['field'],
+                'class' => 'is-shrink is-center',
+            ];
         }
-        $showId = !empty($definition['list']['show_id']);
-        $rlm = globalv('modx_textdir') === 'rtl' ? '&rlm;' : '';
-
-        $output = '<ul>';
-        $preCat = null;
-        foreach ($rows as $row) {
-            $category = hsc($row['category']);
-            if ($preCat !== $category) {
-                $output .= $preCat === null ? '' : '</ul>';
-                $output .= '<li><strong>' . $category . '</strong><ul>';
-                $preCat = $category;
-            }
-            $name = ($showId ? '[' . $row['id'] . '] ' : '') . hsc($row['name']);
-            $class = self::dimClass($definition, $row);
-            $output .= sprintf(
-                '<li><span %s><a href="%s">%s</a>%s</span> %s</li>',
-                $class === '' ? '' : 'class="' . $class . '"',
-                hsc(self::editUrl($type, $row['id'])),
-                $name,
-                $rlm,
-                element_version_html($row['version']) . element_description_html($row['description'])
-                . EvoElementPropertiesForm::unsupportedBadge($row)
-            );
+        $inactive = $definition['inactive'] ?? null;
+        if ($inactive !== null) {
+            $columns[] = [
+                'key' => 'inactive',
+                'label' => lang('element_list_status'),
+                'sort' => 'status',
+                'class' => 'is-shrink',
+                'sortFirst' => $inactive['value'] === '1' ? 'desc' : 'asc', // 無効・非公開が最初のクリックで先頭に来る向き
+                'format' => function ($value, array $row) use ($definition, $inactive) {
+                    return self::isInactive($definition, $row) ? lang($inactive['label']) : '';
+                },
+            ];
         }
-        return $output . '</ul></ul>';
+        return $columns;
     }
 
-    /** dim の条件に合う行の class。合わなければ（dim の無い種類も）空文字 */
-    private static function dimClass(array $definition, array $row): string
+    private static function definition(string $type): array
     {
-        $dim = $definition['dim'] ?? null;
-        if ($dim === null || (string) ($row[$dim['field']] ?? '') !== $dim['value']) {
+        $definition = EvoElementTypes::get($type);
+        if ($definition === null || !isset($definition['list'])) {
+            throw new InvalidArgumentException("Unknown element type: {$type}");
+        }
+        return $definition;
+    }
+
+    private static function from(string $type): string
+    {
+        return '[+prefix+]' . self::definition($type)['table'] . ' e LEFT JOIN [+prefix+]categories c ON e.category = c.id';
+    }
+
+    /** 名前に検索語を含む条件の式（orderBy() の $nameMatch に渡す）。検索語が無ければ空文字 */
+    public static function nameMatch(string $type, string $q): string
+    {
+        if ($q === '') {
             return '';
         }
-        return $dim['class'];
+        return 'e.' . self::definition($type)['name_field'] . " LIKE '" . self::likePattern($q) . "'";
+    }
+
+    /** LIKE のパターン（前後に % を付けた、DB へ渡せる形）。%・_・\ は無害化してから db()->escape() を通す */
+    private static function likePattern(string $q): string
+    {
+        return '%' . db()->escape(addcslashes($q, '\\%_')) . '%';
+    }
+
+    /**
+     * WHERE の中身（絞り込みが無ければ空文字）。検索語の LIKE の %・_・\ は無害化してから、DB へ渡す直前に db()->escape() を通す。
+     * 半角数字だけの検索語は id の一致も探す。カテゴリーなしは、カテゴリーの行が無いもの（存在しない id を含む）
+     */
+    private static function where(string $type, array $filters): string
+    {
+        $conditions = [];
+        if ($filters['q'] !== '') {
+            $like = self::likePattern($filters['q']);
+            $search = [self::nameMatch($type, $filters['q']), "e.description LIKE '{$like}'"];
+            foreach (EvoElementTypes::contentFields($type) as $field) {
+                $search[] = "e.{$field} LIKE '{$like}'";
+            }
+            if (ctype_digit($filters['q'])) {
+                $search[] = 'e.id=' . (int) $filters['q'];
+            }
+            $conditions[] = '(' . implode(' OR ', $search) . ')';
+        }
+        if ($filters['category'] === 0) {
+            $conditions[] = 'c.id IS NULL';
+        } elseif ($filters['category'] !== null) {
+            $conditions[] = 'e.category=' . (int) $filters['category'];
+        }
+        return implode(' AND ', $conditions);
+    }
+
+    /** 行が inactive の条件に合う（使われていない）か。inactive の無い種類は常に false */
+    private static function isInactive(array $definition, array $row): bool
+    {
+        $inactive = $definition['inactive'] ?? null;
+        return $inactive !== null && (string) ($row['inactive'] ?? '') === $inactive['value'];
     }
 
     /** 編集画面の URL。エスケープ前の文字列 */

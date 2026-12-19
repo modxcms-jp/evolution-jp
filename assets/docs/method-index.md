@@ -84,6 +84,8 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | 設定値から、定義の既定値と同じものを除く（同じ値は未設定にする） | `EvoElementProperties::withoutDefaultValues($values, $definitions)`。今の列の文字列を新しい定義に合わせるときは `EvoElementProperties::adaptValues($stored, $newDefinitions)`（貼り付けと、既存の manifest.json につなぐ生成が使う） | 各 docblock |
 | 生成した manifest.json に書く定義（既定値を外したもの。空の既定値だけ残る）と、DB の values に残す値を決める | `EvoElementManifestWriter::prepare($definitions, $values)` | 各 docblock |
 | 一覧の説明の前に版を置く | `element_version_html($version)`（`helpers.php`。説明は `element_description_html()`） | 各 docblock |
+| エレメントの一覧（a=138〜142）の、絞り込みに合う件数と 1 ページ分の行（SQL で絞る）・URL の状態・並べ替え・表の列 | `EvoElementList::count($type, $filters)`・`rows($type, $filters, $orderBy, $offset, $limit)`・`filters()`・`links($type, $filters)`・`orderBy()`・`columns($type)` | `data-table.md` の「戻り先で状態を引き継ぐ」 |
+| エレメントの検索が「内容」として探す列（本文の列。テンプレート変数は見出し・既定値・オプション値） | `EvoElementTypes::contentFields($type)` | 各 docblock |
 | 同梱の要素（manifest.json・旧い雛形）を DB に登録・更新する（インストーラー・CLI・マイグレーションから） | `EvoElementInstaller`（`manager/includes/element_installer.class.inc.php`）の `catalog()` → `plan($catalog, $isUpgrade)` → `install($manifest, $options)`。失敗は `EvoElementInstallException`。インストーラーの選択から入れるかを決めるのは `EvoElementInstaller::isSelected()` | `element-manifest.md` の「インストーラー」 |
 
 ## 下書きを扱う
