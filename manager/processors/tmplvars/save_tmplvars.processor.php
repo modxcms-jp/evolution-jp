@@ -74,6 +74,7 @@ $field = [
     'rank' => $rank,
     'category' => $category
 ];
+$field += EvoElementTypes::stampFields('tmplvar', $isNew);
 if ($isNew) {
     $savedId = db()->insert(db()->escape($field), '[+prefix+]site_tmplvars');
     if (!$savedId) {

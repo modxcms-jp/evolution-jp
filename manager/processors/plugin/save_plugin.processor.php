@@ -72,6 +72,7 @@ $f = [
 if ($propertiesForm['properties'] !== null) {
     $f['properties'] = $propertiesForm['properties'];
 }
+$f += EvoElementTypes::stampFields('plugin', $isNew);
 if ($isNew) {
     $savedId = db()->insert(db()->escape($f), '[+prefix+]site_plugins');
     if (!$savedId) {

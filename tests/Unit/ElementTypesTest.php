@@ -180,4 +180,29 @@ final class ElementTypesTest extends TestCase
             $this->assertNotEmpty(EvoElementTypes::get($type)['list']['confirm_delete_batch'] ?? '', $type);
         }
     }
+
+    public function testTimestampsAreRecordedForTheFiveTypesOnly(): void
+    {
+        $types = [];
+        foreach (EvoElementTypes::all() as $type => $definition) {
+            if (!empty($definition['timestamps'])) {
+                $types[] = $type;
+            }
+        }
+        sort($types);
+        $this->assertSame(['chunk', 'plugin', 'snippet', 'template', 'tmplvar'], $types);
+        $this->assertSame([], EvoElementTypes::stampFields('module', true));
+        $this->assertSame([], EvoElementTypes::stampFields('unknown', true));
+    }
+
+    public function testStampFieldsReturnsOnlyTheRequestedColumns(): void
+    {
+        $both = EvoElementTypes::stampFields('snippet', true);
+        $this->assertSame(['createdon', 'editedon'], array_keys($both));
+        $this->assertSame($both['createdon'], $both['editedon']);
+        $this->assertLessThanOrEqual(5, abs(time() - $both['editedon']));
+        $this->assertSame(['editedon'], array_keys(EvoElementTypes::stampFields('snippet', false)));
+        $this->assertSame(['createdon'], array_keys(EvoElementTypes::stampFields('snippet', true, false)));
+        $this->assertSame([], EvoElementTypes::stampFields('snippet', false, false));
+    }
 }

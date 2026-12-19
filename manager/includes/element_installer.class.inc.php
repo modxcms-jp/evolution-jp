@@ -420,7 +420,7 @@ final class EvoElementInstaller
 
         $row = $this->find('site_templates', 'templatename', $name);
         if (!$row) {
-            return self::result('installed', $this->insert($fields + $this->newRowCategory($manifest) + ['templatename' => $name], 'site_templates'));
+            return self::result('installed', $this->insertElement('template', $fields + $this->newRowCategory($manifest) + ['templatename' => $name]));
         }
         $this->update($fields, 'site_templates', sprintf("templatename='%s'", db()->escape($name)));
         return self::result('upgraded', $row['id']);
@@ -442,7 +442,7 @@ final class EvoElementInstaller
 
         $row = $this->find('site_tmplvars', 'name', $name);
         if (!$row) {
-            $result = self::result('installed', $this->insert($fields + $this->newRowCategory($manifest) + ['name' => $name], 'site_tmplvars'));
+            $result = self::result('installed', $this->insertElement('tmplvar', $fields + $this->newRowCategory($manifest) + ['name' => $name]));
         } else {
             $result = self::result('upgraded', $row['id']);
             $this->update($fields, 'site_tmplvars', sprintf('id=%d', $result['id']));
@@ -477,7 +477,7 @@ final class EvoElementInstaller
 
         $row = $this->find('site_htmlsnippets', 'name', $name);
         if (!$row) {
-            return self::result('installed', $this->insert($fields + $this->newRowCategory($manifest), 'site_htmlsnippets'));
+            return self::result('installed', $this->insertElement('chunk', $fields + $this->newRowCategory($manifest)));
         }
         if ($manifest->upgrade()) {
             $this->update($fields, 'site_htmlsnippets', sprintf("name='%s'", db()->escape($name)));
@@ -492,7 +492,7 @@ final class EvoElementInstaller
                 break;
             }
         }
-        return self::result('upgraded', $this->insert($fields + ['category' => (int) $row['category']], 'site_htmlsnippets'));
+        return self::result('upgraded', $this->insertElement('chunk', $fields + ['category' => (int) $row['category']]));
     }
 
     private function installModule(EvoElementManifest $manifest, array $options): array
@@ -527,10 +527,10 @@ final class EvoElementInstaller
 
         $row = $this->find('site_snippets', 'name', $name);
         if (!$row) {
-            return self::result('installed', $this->insert($fields + [
+            return self::result('installed', $this->insertElement('snippet', $fields + [
                 'name' => $name,
                 'properties' => self::propertiesJson($manifest, null),
-            ] + $this->newRowCategory($manifest), 'site_snippets'));
+            ] + $this->newRowCategory($manifest)));
         }
         $fields['properties'] = self::propertiesJson($manifest, $row['properties']);
         $this->update($fields, 'site_snippets', sprintf("name='%s'", db()->escape($name)));
@@ -574,7 +574,7 @@ final class EvoElementInstaller
             // 版が同じでも、利用者の手直しを控えとして残すため、同名の有効な行をすべて無効にして入れ直す
             $this->update(['disabled' => 1], 'site_plugins', $enabledWhere);
         }
-        $pluginId = $this->insert($fields, 'site_plugins');
+        $pluginId = $this->insertElement('plugin', $fields);
         $this->bindEvents($pluginId, $manifest->events(), array_column($previous, 'id'));
         return self::result($latest ? 'upgraded' : 'installed', $pluginId);
     }
@@ -694,6 +694,15 @@ final class EvoElementInstaller
         $id = db()->insert(db()->escape($fields), '[+prefix+]' . $table);
         $this->check($id);
         return (int) $id;
+    }
+
+    /** 新しい行を入れる。作成日時だけを記録する（アップデーターとインストーラーは利用者の編集ではないので、更新日時は 0 のまま） */
+    private function insertElement(string $type, array $fields): int
+    {
+        return $this->insert(
+            $fields + EvoElementTypes::stampFields($type, true, false),
+            EvoElementTypes::get($type)['table']
+        );
     }
 
     private function update(array $fields, string $table, string $where): void
