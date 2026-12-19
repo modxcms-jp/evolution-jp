@@ -608,3 +608,136 @@ function upgrade_http_get($url, $saveTo = null)
     }
     return '';
 }
+
+// ---- system:upgrade の差し替え。cli_usage() と exit を呼ばず、失敗は RuntimeException で返す。
+// 差し替えのあとは古い manager/ のクラスを読み込めないので、組み込み関数とこのファイルの関数だけで書く ----
+
+/**
+ * ディレクトリを rename() で移し、成功したあとにジャーナルへ記録する
+ */
+function upgrade_move_dir($from, $to, array &$journal)
+{
+    if (!is_dir($from)) {
+        throw new RuntimeException("Not a directory: {$from}");
+    }
+    if (!rename($from, $to)) {
+        throw new RuntimeException("Cannot move {$from} to {$to}");
+    }
+    $journal[] = ['op' => 'dir_moved', 'from' => $from, 'to' => $to];
+}
+
+/**
+ * $dir の親を、無いものだけ作る。作る前に 1 つずつジャーナルへ記録する
+ */
+function upgrade_make_parents($dir, array &$journal)
+{
+    if (is_dir($dir)) {
+        return;
+    }
+    upgrade_make_parents(dirname($dir), $journal);
+    $journal[] = ['op' => 'dir_created', 'path' => $dir];
+    if (!mkdir($dir, 0755) && !is_dir($dir)) {
+        throw new RuntimeException("Cannot create the directory {$dir}");
+    }
+}
+
+/**
+ * $src を $dst へ書く。中身が同じなら何もしない（false を返す）。
+ * 上書きなら、$backupDir/$rel へ控えてから、ジャーナルに記録し、書く。新規なら、記録してから書く
+ * （途中まで書かれたファイルも、記録だけで戻せるように、記録は書き込みの前に行う）
+ */
+function upgrade_put_file($src, $dst, $backupDir, $rel, array &$journal)
+{
+    if (is_link($dst) || (file_exists($dst) && !is_file($dst))) {
+        throw new RuntimeException("Not a regular file: {$dst}");
+    }
+    if (is_file($dst)) {
+        if (hash_file('sha256', $src) === hash_file('sha256', $dst)) {
+            return false;
+        }
+        $backup = rtrim($backupDir, '/') . '/' . $rel;
+        if (!is_dir(dirname($backup)) && !mkdir(dirname($backup), 0755, true)) {
+            throw new RuntimeException("Cannot create the backup directory of {$rel}");
+        }
+        if (!copy($dst, $backup)) {
+            throw new RuntimeException("Cannot back up {$dst}");
+        }
+        $journal[] = ['op' => 'file_overwritten', 'path' => $dst, 'backup' => $backup];
+        if (!copy($src, $dst)) {
+            throw new RuntimeException("Cannot write {$dst}");
+        }
+        return true;
+    }
+    upgrade_make_parents(dirname($dst), $journal);
+    $journal[] = ['op' => 'file_created', 'path' => $dst];
+    if (!copy($src, $dst)) {
+        throw new RuntimeException("Cannot write {$dst}");
+    }
+    chmod($dst, fileperms($src) & 0777);
+    return true;
+}
+
+/**
+ * $srcDir のファイルを 1 つずつ $dstDir へ書く（無いディレクトリは作る。$dstDir にだけあるファイルは残す）。書いた数を返す。
+ * $rel はバックアップの下の置き場所の先頭（root・assets）
+ */
+function upgrade_overlay_dir($srcDir, $dstDir, $backupDir, $rel, array &$journal)
+{
+    $count = 0;
+    foreach (upgrade_list_files($srcDir) as $file) {
+        if (upgrade_put_file(
+            rtrim($srcDir, '/') . '/' . $file,
+            rtrim($dstDir, '/') . '/' . $file,
+            $backupDir,
+            $rel . '/' . $file,
+            $journal
+        )) {
+            $count++;
+        }
+    }
+    return $count;
+}
+
+/**
+ * ジャーナルを逆順にたどって戻す（どの操作も、やり直しても同じ結果になる）。戻せなかった項目の説明の配列を返す
+ */
+function upgrade_rollback(array $journal)
+{
+    $failed = [];
+    foreach (array_reverse($journal) as $entry) {
+        switch ($entry['op']) {
+            case 'dir_moved':
+                if (!is_dir($entry['to'])) {
+                    break;
+                }
+                if (!@rename($entry['to'], $entry['from'])) {
+                    $failed[] = "{$entry['to']} -> {$entry['from']}";
+                }
+                break;
+            case 'file_overwritten':
+                if (!is_file($entry['backup']) || !@copy($entry['backup'], $entry['path'])) {
+                    $failed[] = "{$entry['backup']} -> {$entry['path']}";
+                }
+                break;
+            case 'file_created':
+                if (is_file($entry['path']) && !@unlink($entry['path'])) {
+                    $failed[] = "remove {$entry['path']}";
+                }
+                break;
+            case 'dir_created':
+                if (is_dir($entry['path']) && !@rmdir($entry['path']) && !upgrade_dir_not_empty($entry['path'])) {
+                    $failed[] = "remove {$entry['path']}";
+                }
+                break;
+        }
+    }
+    return $failed;
+}
+
+/**
+ * ディレクトリが空でないか（空でなければ、戻すときに消さなくてよい）
+ */
+function upgrade_dir_not_empty($dir)
+{
+    return count(scandir($dir) ?: []) > 2;
+}

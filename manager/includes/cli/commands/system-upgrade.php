@@ -1,7 +1,7 @@
 <?php
 /**
  * Command: system:upgrade
- * Description: 同じ系列の新しいリリースを GitHub から取得して検証し、確認を取る（差し替えは未実装）
+ * Description: 新しいリリースを取得して検証し、バックアップを取ってファイルを差し替える
  */
 
 require_once MODX_CORE_PATH . 'migrator.class.inc.php';
@@ -9,6 +9,7 @@ require_once MODX_CORE_PATH . 'setup.class.inc.php';
 require_once MODX_CORE_PATH . 'version_requirement.class.inc.php';
 require_once MODX_CORE_PATH . 'guarded_file.class.inc.php';
 require_once MODX_CORE_PATH . 'snapshot_store.class.inc.php';
+require_once MODX_CORE_PATH . 'backup_manager.class.inc.php';
 
 $usage = <<<'TXT'
 Usage: php evo.php system:upgrade [--tag=<tag> | --zip=<path>] [--yes] [--driver=mysqldump|php] [--convert-utf8mb4 | --skip-utf8mb4]
@@ -28,6 +29,7 @@ Replaced: manager/ and install/ (whole directories), the files in the top direct
 and the files of the package under assets/ (files you added to assets/ stay).
 Not touched: content/, temp/ and .htaccess. Site files such as manager/includes/config.inc.php,
 manager/.htaccess and the theme config.php are carried over to the new manager/.
+install/ is removed again after the update if the site had none before.
 Never replaced to an older or the same version.
 
 To undo: put back the files from temp/upgrade/<name>/backup/ and restore the pre-upgrade- snapshot
@@ -86,8 +88,13 @@ if ($driver !== 'mysqldump' && $driver !== 'php') {
 
 // ---- 2. 終了時の処理 ----
 // prepare: サイトのファイルを変える前。終わったら作業用のディレクトリを消す
+// swapping: 差し替えの最中。終わったらジャーナルで戻す。swapped: 差し替えが済んだ。何もしない。rolledback: 戻した
 $upgradeState = 'prepare';
 $upgradeWorkDir = '';
+$upgradeName = '';
+$upgradeJournal = [];
+$upgradeContext = [];
+$upgradeStrict = false;
 register_shutdown_function('upgrade_on_shutdown');
 
 // ---- 3. 事前の確かめ（サイトの状態） ----
@@ -97,10 +104,6 @@ if (!is_file($base . 'manager/includes/config.inc.php')) {
 }
 if ((new EvoMigrator())->updatePending()) {
     cli_usage('This site has an unfinished update. Finish it with php evo.php migrate (or the updater, install/) first.');
-}
-$problem = cli_upgrade_preflight($convertUtf8mb4);
-if ($problem !== null) {
-    cli_usage($problem);
 }
 if (!function_exists('passthru') || PHP_BINARY === '') {
     cli_usage('passthru() or PHP_BINARY is not available. php evo.php migrate has to run in another process after the files are replaced.');
@@ -156,12 +159,14 @@ $apiBase = 'https://api.github.com/repos/modxcms-jp/evolution-jp/';
 
 // 取得と確認の間だけ、警告を例外に変えて、失敗の理由を表示する
 set_error_handler(static function ($severity, $message, $file, $line) {
-    if (!(error_reporting() & $severity)) {
+    global $upgradeStrict;
+    if (!$upgradeStrict || !(error_reporting() & $severity)) {
         return false;
     }
     throw new ErrorException($message, 0, $severity, $file, $line);
 });
 
+$upgradeStrict = true;
 try {
     // ---- 5. 配布 zip を手に入れる ----
     $releaseTag = null;
@@ -298,6 +303,24 @@ try {
         cli_usage("{$newVersion} needs PHP {$phpMin} or higher, but this server runs PHP " . PHP_VERSION . '.');
     }
 
+    // migrate が止まる条件（InnoDB でない表・utf8mb4 の選択など）を、差し替えの前に確かめる。
+    // utf8mb4 の確かめは install/convert2utf8mb4.php を読む。install/ の無いサイトでは、展開した配布物のものを先に読み込む
+    // （EvoSetup は install/ の同じ場所を読みに行き、無いと警告を出すので、その警告だけを捨てる）
+    if (!is_file($base . 'install/convert2utf8mb4.php')) {
+        include_once $packageDir . '/install/convert2utf8mb4.php';
+    }
+    set_error_handler(static function ($severity, $message) {
+        return strpos($message, 'convert2utf8mb4.php') !== false;
+    });
+    try {
+        $problem = cli_upgrade_preflight($convertUtf8mb4);
+    } finally {
+        restore_error_handler();
+    }
+    if ($problem !== null) {
+        cli_usage($problem);
+    }
+
     // ---- 7. 準備する ----
     $carried = upgrade_site_files($base);
     foreach ($carried as $rel) {
@@ -346,7 +369,7 @@ try {
 } catch (Throwable $e) {
     cli_usage('Error: ' . $e->getMessage());
 }
-restore_error_handler();
+$upgradeStrict = false;
 
 // ---- 8. 確認を取る ----
 cli_out("Upgrade: {$currentVersion} -> {$newVersion}");
@@ -383,7 +406,93 @@ if (!$assumeYes) {
     }
 }
 
-cli_usage('Swap is not implemented yet.');
+// ---- 9. DB のバックアップを取る ----
+$backup = new EvoBackupManager();
+if ($backup->createSnapshot($backup->store()->autoFilename('pre-upgrade-'), ['writer' => cli_snapshot_writer($driver)]) === false) {
+    cli_usage('Error: failed to write the database snapshot in ' . $backup->store()->dir());
+}
+$dbBackup = $backup->createdPath();
+$backupDir = $upgradeWorkDir . '/backup';
+$sourceLabel = $releaseTag !== null ? $releaseTag : $source;
+$upgradeContext = [
+    'from' => $currentVersion,
+    'to' => $newVersion,
+    'source' => $sourceLabel,
+    'db_backup' => $dbBackup,
+    'backup_dir' => $backupDir,
+];
+cli_out('Database snapshot: ' . $dbBackup);
+// ロガーの読み込みなどを差し替えの前に済ませる（差し替えのあとは古い manager/ のクラスを読み込まない）
+evo()->logEvent(0, 1, 'system:upgrade started', 'system:upgrade', $upgradeContext);
+
+// ---- 10. 差し替える（ここから cli_usage() と exit は呼ばない。失敗は例外で戻す） ----
+$upgradeState = 'swapping';
+$upgradeStrict = true;
+try {
+    if (!mkdir($backupDir, 0755)) {
+        throw new RuntimeException("Cannot create {$backupDir}");
+    }
+    $hadInstall = is_dir($base . 'install');
+
+    upgrade_move_dir($base . 'manager', $backupDir . '/manager', $upgradeJournal);
+    upgrade_move_dir($packageDir . '/manager', $base . 'manager', $upgradeJournal);
+    cli_out('Replaced manager/');
+    if ($hadInstall) {
+        upgrade_move_dir($base . 'install', $backupDir . '/install', $upgradeJournal);
+    }
+    upgrade_move_dir($packageDir . '/install', $base . 'install', $upgradeJournal);
+    cli_out('Replaced install/');
+
+    $rootWritten = 0;
+    foreach (scandir($packageDir) ?: [] as $name) {
+        if ($name === '.htaccess' || !is_file($packageDir . '/' . $name)) {
+            continue;
+        }
+        if (upgrade_put_file($packageDir . '/' . $name, $base . $name, $backupDir, 'root/' . $name, $upgradeJournal)) {
+            $rootWritten++;
+        }
+    }
+    cli_out("Wrote {$rootWritten} file(s) in the top directory");
+    $assetsWritten = upgrade_overlay_dir($packageDir . '/assets', $base . 'assets', $backupDir, 'assets', $upgradeJournal);
+    cli_out("Wrote {$assetsWritten} file(s) under assets/");
+} catch (Throwable $e) {
+    upgrade_abort($e->getMessage());
+}
+$upgradeState = 'swapped';
+$upgradeStrict = false;
+restore_error_handler();
+
+// 差し替えのあとの DB の更新は、次の段階で実装する
+@unlink($upgradeWorkDir . '/package.zip');
+upgrade_rmdir($upgradeWorkDir . '/package');
+cli_out('Files replaced. Run php evo.php migrate next.');
+
+/**
+ * 差し替えの失敗を戻して終わる。通常の失敗（例外）と、Fatal のときの終了時の処理が呼ぶ
+ */
+function upgrade_abort($reason)
+{
+    global $upgradeState, $upgradeJournal, $upgradeContext, $upgradeStrict, $upgradeName, $currentVersion;
+    $upgradeState = 'rolledback';
+    $upgradeStrict = false;
+    $failed = upgrade_rollback($upgradeJournal);
+    cli_err("Error: {$reason}");
+    $relBackup = 'temp/upgrade/' . $upgradeName . '/backup/';
+    if ($failed) {
+        cli_err('Rollback incomplete. These could not be put back:');
+        foreach ($failed as $item) {
+            cli_err('  ' . $item);
+        }
+        cli_err("Put them back by hand using {$relBackup}.");
+    } else {
+        evo()->logEvent(0, 3, 'system:upgrade failed', 'system:upgrade', $upgradeContext + ['error' => (string) $reason]);
+        cli_err("Rolled back. The site files are back to {$currentVersion}.");
+        global $upgradeWorkDir;
+        upgrade_rmdir($upgradeWorkDir);
+    }
+    cli_err('The database was not changed. Snapshot: ' . ($upgradeContext['db_backup'] ?? ''));
+    exit(1);
+}
 
 /**
  * 終了時の処理。サイトのファイルを変える前に終わったときは、作業用のディレクトリを消す
@@ -393,5 +502,8 @@ function upgrade_on_shutdown()
     global $upgradeState, $upgradeWorkDir;
     if ($upgradeState === 'prepare' && $upgradeWorkDir !== '') {
         upgrade_rmdir($upgradeWorkDir);
+    } elseif ($upgradeState === 'swapping') {
+        // Fatal などで差し替えの最中に終わった
+        upgrade_abort('The process ended during the replacement.');
     }
 }

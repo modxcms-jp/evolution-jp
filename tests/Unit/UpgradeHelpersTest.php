@@ -185,4 +185,91 @@ final class UpgradeHelpersTest extends TestCase
         $this->assertSame(404, upgrade_http_status(['HTTP/1.1 404 Not Found']));
         $this->assertSame(0, upgrade_http_status([]));
     }
+
+    public function testPutFileCreatesOverwritesAndSkipsSameContent(): void
+    {
+        $this->put('src/a.txt', 'new');
+        $this->put('site/same.txt', 'new');
+        $this->put('src/same.txt', 'new');
+        $this->put('site/a.txt', 'old');
+        $this->put('src/n/b.txt', 'b');
+        $journal = [];
+        $backup = $this->dir . '/backup';
+
+        $this->assertFalse(upgrade_put_file($this->dir . '/src/same.txt', $this->dir . '/site/same.txt', $backup, 'root/same.txt', $journal));
+        $this->assertTrue(upgrade_put_file($this->dir . '/src/a.txt', $this->dir . '/site/a.txt', $backup, 'root/a.txt', $journal));
+        $this->assertTrue(upgrade_put_file($this->dir . '/src/n/b.txt', $this->dir . '/site/x/y/b.txt', $backup, 'assets/x/y/b.txt', $journal));
+
+        $this->assertSame('new', file_get_contents($this->dir . '/site/a.txt'));
+        $this->assertSame('old', file_get_contents($backup . '/root/a.txt'));
+        $this->assertFileDoesNotExist($backup . '/root/same.txt');
+        $this->assertSame(
+            ['file_overwritten', 'dir_created', 'dir_created', 'file_created'],
+            array_column($journal, 'op')
+        );
+
+        $this->assertSame([], upgrade_rollback($journal));
+        $this->assertSame('old', file_get_contents($this->dir . '/site/a.txt'));
+        $this->assertDirectoryDoesNotExist($this->dir . '/site/x');
+        // 戻し方はやり直しても同じ
+        $this->assertSame([], upgrade_rollback($journal));
+    }
+
+    public function testPutFileRefusesADirectoryInThePlace(): void
+    {
+        $this->put('src/a.txt', 'x');
+        mkdir($this->dir . '/site/a.txt', 0755, true);
+        $journal = [];
+        $this->expectException(RuntimeException::class);
+        upgrade_put_file($this->dir . '/src/a.txt', $this->dir . '/site/a.txt', $this->dir . '/backup', 'root/a.txt', $journal);
+    }
+
+    public function testMoveDirAndRollbackRestoreTheOriginalTree(): void
+    {
+        $this->put('site/manager/old.php', 'old');
+        $this->put('pkg/manager/new.php', 'new');
+        $journal = [];
+        mkdir($this->dir . '/backup');
+        upgrade_move_dir($this->dir . '/site/manager', $this->dir . '/backup/manager', $journal);
+        upgrade_move_dir($this->dir . '/pkg/manager', $this->dir . '/site/manager', $journal);
+        $this->assertFileExists($this->dir . '/site/manager/new.php');
+
+        $this->assertSame([], upgrade_rollback($journal));
+        $this->assertFileExists($this->dir . '/site/manager/old.php');
+        $this->assertFileDoesNotExist($this->dir . '/site/manager/new.php');
+        $this->assertFileExists($this->dir . '/pkg/manager/new.php');
+    }
+
+    public function testRollbackAfterAHalfDoneSwapOnlyUndoesWhatHappened(): void
+    {
+        $this->put('site/manager/old.php', 'old');
+        mkdir($this->dir . '/backup');
+        $journal = [];
+        upgrade_move_dir($this->dir . '/site/manager', $this->dir . '/backup/manager', $journal);
+        try {
+            upgrade_move_dir($this->dir . '/pkg/missing', $this->dir . '/site/manager', $journal);
+            $this->fail('expected an exception');
+        } catch (RuntimeException $e) {
+            $this->assertCount(1, $journal);
+        }
+        $this->assertSame([], upgrade_rollback($journal));
+        $this->assertFileExists($this->dir . '/site/manager/old.php');
+    }
+
+    public function testOverlayKeepsFilesTheUserAdded(): void
+    {
+        $this->put('src/snippets/a.txt', 'a2');
+        $this->put('src/new/c.txt', 'c');
+        $this->put('site/snippets/a.txt', 'a1');
+        $this->put('site/snippets/mine.txt', 'mine');
+        $journal = [];
+        $written = upgrade_overlay_dir($this->dir . '/src', $this->dir . '/site', $this->dir . '/backup', 'assets', $journal);
+        $this->assertSame(2, $written);
+        $this->assertSame('mine', file_get_contents($this->dir . '/site/snippets/mine.txt'));
+        $this->assertSame('a1', file_get_contents($this->dir . '/backup/assets/snippets/a.txt'));
+        $this->assertSame([], upgrade_rollback($journal));
+        $this->assertSame('a1', file_get_contents($this->dir . '/site/snippets/a.txt'));
+        $this->assertFileDoesNotExist($this->dir . '/site/new/c.txt');
+        $this->assertSame('mine', file_get_contents($this->dir . '/site/snippets/mine.txt'));
+    }
 }
