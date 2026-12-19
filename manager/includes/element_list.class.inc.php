@@ -153,11 +153,14 @@ final class EvoElementList
         if (isset($definition['inactive'])) {
             $columns['status'] = array_merge(["e.{$definition['inactive']['field']}"], $tail);
         }
+        if (!empty($definition['timestamps'])) {
+            $columns['editedon'] = ['e.editedon=0 ASC', 'e.editedon', 'name ASC', 'e.id ASC'];
+        }
         return $columns;
     }
 
     /**
-     * ORDER BY の中身。orderby が許可リストに無い（空を含む）ときは既定の並び（カテゴリー名・list.order・名前・id）。
+     * ORDER BY の中身。向き（ASC・DESC）を書いていない最初の式が orderdir に従う（editedon の「記録が無いものを最後に」は向きを書いた式で、昇順でも降順でも最後に回る）。orderby が許可リストに無い（空を含む）ときは既定の並び（カテゴリー名・list.order・名前・id）。
      * q が半角数字だけなら、id が一致した行を先頭にする。続けて、並べ替えの指定が無いときだけ、$nameMatch
      * （名前に検索語を含む条件の式。nameMatch() が作る。空なら付けない）に合う行を先にする。DB には触れない
      */
@@ -166,7 +169,12 @@ final class EvoElementList
         $columns = self::sortColumns($type);
         $allowed = isset($columns[$orderby]);
         $expressions = $columns[$allowed ? $orderby : 'category'];
-        $expressions[0] .= $allowed && $orderdir === 'desc' ? ' DESC' : ' ASC';
+        foreach ($expressions as $i => $expression) {
+            if (!preg_match('/ (ASC|DESC)$/', $expression)) {
+                $expressions[$i] .= $allowed && $orderdir === 'desc' ? ' DESC' : ' ASC';
+                break;
+            }
+        }
         if (!$allowed && $nameMatch !== '') {
             array_unshift($expressions, "({$nameMatch}) DESC");
         }
@@ -255,6 +263,9 @@ final class EvoElementList
         }
         if (isset($definition['inactive'])) {
             $fields[] = "e.{$definition['inactive']['field']} AS inactive";
+        }
+        if (!empty($definition['timestamps'])) {
+            $fields[] = 'e.editedon';
         }
         if (in_array('requires', $definition['manifest']['keys'], true)) {
             $fields[] = 'e.manifest_path';
@@ -378,6 +389,19 @@ final class EvoElementList
                 'sortFirst' => $inactive['value'] === '1' ? 'desc' : 'asc', // 無効・非公開が最初のクリックで先頭に来る向き
                 'format' => function ($value, array $row) use ($definition, $inactive) {
                     return self::isInactive($definition, $row) ? lang($inactive['label']) : '';
+                },
+            ];
+        }
+        if (!empty($definition['timestamps'])) {
+            $columns[] = [
+                'key' => 'editedon',
+                'label' => lang('editedon'),
+                'sort' => 'editedon',
+                'class' => 'is-shrink',
+                'sortFirst' => 'desc',
+                'html' => true,
+                'format' => function ($value) {
+                    return (int) $value ? '<span class="nowrap">' . hsc(evo()->toDateFormat((int) $value)) . '</span>' : '-';
                 },
             ];
         }
