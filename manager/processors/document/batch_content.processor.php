@@ -82,5 +82,8 @@ if ($op === 'publish') {
         $done++;
     }
     evo()->clearCache();
+    // 「元に戻す」のボタンつきで知らせる（戻す処理は a=145。assets/docs/manager-notice.md）
+    require_once MODX_CORE_PATH . 'document_undo.class.inc.php';
+    EvoDocumentUndo::noticeTrashed($ids);
 }
 header('Location: ' . $returnUrl);

@@ -1608,6 +1608,112 @@ class DocAPI
     }
 
     /**
+     * 文書の移動（親の変更）。管理画面の移動（a=52）と、移動の取り消し（EvoDocumentUndo）が使う。
+     * 利用者の権限と移動先の確かめは見ないので、呼び出し側で先に確かめる（manager()->moveDenial()）
+     */
+
+    /**
+     * $parent の下へ移すと同じエイリアスになる文書を返す。何も変えない。
+     * 移動先にすでにある文書との重なりと、移動する文書どうしの重なりを、DB の照合順序で 1 度に見る。
+     * 移動する文書どうしの組は、先に出てきた文書を相手として、あとの文書だけを返す
+     *
+     * @param int[] $ids 移動する文書
+     * @param int $parent 移動先
+     * @return array [['doc_id' => 移動する文書, 'target_id' => 重なる相手, 'alias' => エイリアス], ...]（エイリアスの重複を許す設定なら空）
+     */
+    public function moveAliasConflicts(array $ids, $parent)
+    {
+        if (evo()->config('allow_duplicate_alias')) {
+            return [];
+        }
+        $ids = array_map('intval', $ids);
+        $parent = (int)$parent;
+        $movingIds = implode(',', $ids);
+        $conflicts = [];
+        foreach ($ids as $i => $id) {
+            $alias = (string)db()->getValue(
+                db()->select("IF(alias='', id, alias) AS alias", '[+prefix+]site_content', 'id=' . $id)
+            );
+            $aliasSql = db()->escape($alias);
+            $rs = db()->select(
+                'id',
+                '[+prefix+]site_content',
+                "((parent={$parent} AND id NOT IN ({$movingIds})) OR (id IN ({$movingIds}) AND id<>{$id}))"
+                . " AND (alias='{$aliasSql}' OR (alias='' AND id='{$aliasSql}'))"
+            );
+            while ($row = db()->getRow($rs)) {
+                $pos = array_search((int)$row['id'], $ids, true);
+                if ($pos !== false && $i < $pos) {
+                    continue; // 組の相手があとに出てくる文書は、その文書のほうで返す
+                }
+                $conflicts[] = ['doc_id' => $id, 'target_id' => $row['id'], 'alias' => $alias];
+                break;
+            }
+        }
+        return $conflicts;
+    }
+
+    /**
+     * 文書を $parent の下へ移す（親・並び順・editedby の更新と、移動先・元の親の isfolder の手当て）。
+     * 移動のイベントはない。キャッシュの消去は呼び出し側が行う
+     *
+     * @param int[] $ids 確かめたあとの文書
+     * @param int $parent 移動先
+     * @param array $menuindexes 文書の ID => 並び順（移動を取り消すときの、元の並び順）。
+     *     指定のない文書は、渡した順に移動先の末尾へ置く（auto_menuindex がオフなら 0 から）
+     * @return array ['error' => 途中で失敗した理由（空なら移した）,
+     *     'origins' => [文書の ID => ['parent' => 移す前の親, 'menuindex' => 移す前の並び順]]]
+     */
+    public function move(array $ids, $parent, array $menuindexes = [])
+    {
+        $ids = array_values(array_unique(array_map('intval', $ids)));
+        $parent = (int)$parent;
+        $origins = [];
+        $rs = db()->select('id, parent, menuindex', '[+prefix+]site_content', sprintf('id IN (%s)', implode(',', $ids)));
+        if (!$rs) {
+            return ['error' => "An error occured while attempting to find the resources' current parents.", 'origins' => []];
+        }
+        while ($row = db()->getRow($rs)) {
+            $origins[(int)$row['id']] = ['parent' => (int)$row['parent'], 'menuindex' => (int)$row['menuindex']];
+        }
+
+        // 移動先を先にフォルダーにしておく（あとの更新が途中で止まっても、子が入った親が isfolder=0 のままにならない）
+        if (!$this->markAsFolder($parent)) {
+            return ['error' => 'An error occured while attempting to change the new parent to a folder.', 'origins' => []];
+        }
+
+        $next = 0;
+        if (evo()->config('auto_menuindex') === null || evo()->config('auto_menuindex')) {
+            $next = (int)db()->getValue(
+                db()->select('max(menuindex)', '[+prefix+]site_content', where('parent', '=', $parent))
+            ) + 1;
+        }
+        $userId = (int)evo()->getLoginUserID();
+        foreach ($ids as $id) {
+            $fields = [
+                'parent' => $parent,
+                'editedby' => $userId,
+                'menuindex' => isset($menuindexes[$id]) ? (int)$menuindexes[$id] : $next++,
+            ];
+            if (!db()->update($fields, '[+prefix+]site_content', where('id', '=', $id))) {
+                return [
+                    'error' => 'An error occured while attempting to move the resource to the new parent.',
+                    'origins' => $origins,
+                ];
+            }
+        }
+
+        // 子が残らない元の親は、フォルダーでなくする
+        foreach (array_unique(array_column($origins, 'parent')) as $oldParent) {
+            $error = $this->unmarkEmptyFolder($oldParent);
+            if ($error !== '') {
+                return ['error' => $error, 'origins' => $origins];
+            }
+        }
+        return ['error' => '', 'origins' => $origins];
+    }
+
+    /**
      * 文書を公開し、キャッシュを消してから、1 件ずつ OnDocPublished（type=manual）を発火する（予約の公開と同じ順）。
      * 未来の公開日と、過ぎた公開終了日は外す
      *
