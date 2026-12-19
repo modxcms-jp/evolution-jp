@@ -28,13 +28,13 @@
             "source": "2026-10-16-orchestration-runner-001"
         },
         "__summary": {
-            "seen_runs": 81,
-            "used_runs": 81,
-            "helped_runs": 81,
+            "seen_runs": 82,
+            "used_runs": 82,
+            "helped_runs": 82,
             "conflicted_runs": 0,
             "stale_runs": 0,
             "archived_runs": 0,
-            "active_runs": 56
+            "active_runs": 64
         },
         "change-004": {
             "seen_runs": 1,
@@ -737,6 +737,15 @@
             "stale_runs": 0,
             "last_used_at": "2026-12-18T23:55:00+09:00",
             "source": "2026-12-17-remember-login-token-001"
+        },
+        "change-082": {
+            "seen_runs": 1,
+            "used_runs": 1,
+            "helped_runs": 1,
+            "conflicted_runs": 0,
+            "stale_runs": 0,
+            "last_used_at": "2026-12-19T00:30:00+09:00",
+            "source": "2026-12-17-cli-upgrade-steps-001"
         }
     }
 }

@@ -158,7 +158,7 @@
 ## URL のトークン（auth_token）によるログインが、ログインの処理の確かめを通らない
 
 - **発見日**: 2026-12-14
-- **発見元**: 管理画面へのログインを 1 回ごとに記録する ExecPlan（`.agent/plans/2026-12-14-manager-login-history.md`、#1750）
+- **発見元**: 管理画面へのログインを 1 回ごとに記録する ExecPlan（`.agent/plans/archive/2026-12-19-manager-login-history.md`、#1750）
 - **ファイル**: `manager/includes/document.parser.class.inc.php`（`DocumentParser::token_auth()`）、`manager/processors/login.processor.functions.php`
 - **課題**: 管理画面へのログインの入口は 2 つある。フォームからのログイン（`login.processor.php`）は、ブロック（`isUserBlocked()`）・IP アドレスの制限（`allowed_ip`）・曜日の制限（`allowed_days`）・`OnManagerAuthentication` を通る。URL の `auth_token` とユーザー設定 `auth_token` を照合する `token_auth()` は、これらを確かめずにセッションを作る。そのため、ブロック中や、IP・曜日の制限の外のユーザーでも、トークンを知っていればログインできる。セッションに入れる値（`mgrShortname` など）を組み立てる処理も、2 か所に書き写されている
 - **改善案**: ログインを成立させる処理（確かめとセッションの組み立て）を 1 か所のクラスに寄せ、2 つの入口はそれを呼ぶ。トークンの入口でも、ブロックと IP・曜日の制限を同じ判定で確かめる。トークンの仕組みそのものは、#1893（ログイン状態を維持するトークン）で作りを決めるので、それに合わせる
@@ -168,7 +168,7 @@
 ## 表の定義が install/ にあり、CLI のアップグレードにも install/ が要る
 
 - **発見日**: 2026-12-17
-- **発見元**: CLI の migrate でアップデーターの残りの手順まで行う ExecPlan（`.agent/plans/2026-12-17-cli-upgrade-steps.md`、#2277）
+- **発見元**: CLI の migrate でアップデーターの残りの手順まで行う ExecPlan（`.agent/plans/archive/2026-12-19-cli-upgrade-steps.md`、#2277）
 - **ファイル**: `install/sql/create_tables.sql`・`install/sql/system_eventnames.sql`・`install/tpl/config.inc.tpl`・`install/sqlParser.class.php`・`install/convert2utf8mb4.php`
 - **課題**: 表の定義（表を作るのは `create_tables.sql` だけ、の決まり）・イベント名・設定ファイルの雛形と、それを流す部品が `install/` にある。アップグレードの処理を CLI から呼べるようにしても、`install/` を消したサイト（アップデーターのあとに消すのが既定の案内）では流せず、CLI の `php evo.php migrate` は `install/` を置くよう案内して止まる。本体の動きに要る定義が、インストーラーの置き場所に依存している
 - **改善案**: 表の定義・イベント名・設定ファイルの雛形と `SqlParser` を `manager/includes/` の下へ移し、Web のインストーラーと CLI の両方から読む。新規インストールの処理を共通にする #485 で、置き場所をあわせて決める。配布物の構成（`.github/scripts/release-required-files.txt`）と、古い版のタグから表の定義を読む検証の道具（`.github/validation/upgrade-fixture.js`）は、タグごとの元のパスを持っているので、移しても読み分けられることを確かめる

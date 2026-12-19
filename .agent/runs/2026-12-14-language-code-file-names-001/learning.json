@@ -1,0 +1,22 @@
+{
+    "version": 1,
+    "plan_id": "2026-12-14-language-code-file-names",
+    "run_id": "2026-12-14-language-code-file-names-001",
+    "skill": "exec-plan-runner",
+    "generated_at": "2026-12-19T00:30:00+09:00",
+    "request_ref": "learning-request.json",
+    "outcome": "success",
+    "findings": [
+        {
+            "id": "finding-001",
+            "kind": "missing_instruction",
+            "summary": "消すファイルの一覧を、全 release-* タグの git ls-tree で作ると漏れが無かった。planner の「同梱の要素は過去の版のタグを読む」の決まりの範囲で、スキルは変えない",
+            "evidence": [
+                "trace.jsonl"
+            ],
+            "suggested_action": "none",
+            "target": ".agent/agents/planner.md",
+            "confidence": "low"
+        }
+    ]
+}

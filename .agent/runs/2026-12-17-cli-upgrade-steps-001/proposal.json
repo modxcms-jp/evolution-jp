@@ -1,0 +1,22 @@
+{
+    "version": 1,
+    "plan_id": "2026-12-17-cli-upgrade-steps",
+    "run_id": "2026-12-17-cli-upgrade-steps-001",
+    "skill": "exec-plan-runner",
+    "generated_at": "2026-12-19T00:30:00+09:00",
+    "status": "applied",
+    "source_files": [
+        "learning.json",
+        "pruning.json"
+    ],
+    "changes": [
+        {
+            "id": "change-082",
+            "action": "add",
+            "target": ".agent/agents/planner.md",
+            "summary": "検証環境の設定（php.ini の時間帯など）でふだん通らない経路がある変更では、その経路を通る値の組み合わせを Validation and Acceptance の表に入れる",
+            "source_ref": "finding-001",
+            "confidence": "medium"
+        }
+    ]
+}
