@@ -736,7 +736,10 @@ final class EvoSetup
 
     private static function utf8mb4Converter(): convert2utf8mb4
     {
-        include_once MODX_BASE_PATH . 'install/convert2utf8mb4.php';
+        // 読み込み済みなら読まない（system:upgrade は、install/ の無いサイトで展開した配布物のものを先に読み込む）
+        if (!class_exists('convert2utf8mb4', false)) {
+            include_once MODX_BASE_PATH . 'install/convert2utf8mb4.php';
+        }
         return new convert2utf8mb4();
     }
 

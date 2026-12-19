@@ -21,7 +21,8 @@ Options:
   --tag=<tag>          Use this release (e.g. release-1.4.1). A tag of another series is allowed
   --zip=<path>         Use a distribution zip on this machine (no network, no checksum). Another series is allowed
   --yes                Do not ask for confirmation
-  --driver=<driver>    How to back up the database: mysqldump (default) or php (same as db:snapshot)
+  --driver=<driver>    How to back up the database: mysqldump (default) or php (same as db:snapshot).
+                       Use --driver=php when mysqldump is not installed
   --convert-utf8mb4    Passed to php evo.php migrate
   --skip-utf8mb4       Passed to php evo.php migrate
 
@@ -107,6 +108,9 @@ if ((new EvoMigrator())->updatePending()) {
 }
 if (!function_exists('passthru') || PHP_BINARY === '') {
     cli_usage('passthru() or PHP_BINARY is not available. php evo.php migrate has to run in another process after the files are replaced.');
+}
+if ($driver === 'mysqldump' && function_exists('shell_exec') && trim((string) shell_exec('which mysqldump 2>/dev/null')) === '') {
+    cli_usage('mysqldump was not found, so the database cannot be backed up with it. Run again with --driver=php (the built-in PHP dumper).');
 }
 if (!class_exists('ZipArchive')) {
     cli_usage('The zip extension (ZipArchive) is not available.');
@@ -305,18 +309,11 @@ try {
 
     // migrate が止まる条件（InnoDB でない表・utf8mb4 の選択など）を、差し替えの前に確かめる。
     // utf8mb4 の確かめは install/convert2utf8mb4.php を読む。install/ の無いサイトでは、展開した配布物のものを先に読み込む
-    // （EvoSetup は install/ の同じ場所を読みに行き、無いと警告を出すので、その警告だけを捨てる）
+    // （EvoSetup は、クラスが読み込み済みなら install/ を読みに行かない）
     if (!is_file($base . 'install/convert2utf8mb4.php')) {
         include_once $packageDir . '/install/convert2utf8mb4.php';
     }
-    set_error_handler(static function ($severity, $message) {
-        return strpos($message, 'convert2utf8mb4.php') !== false;
-    });
-    try {
-        $problem = cli_upgrade_preflight($convertUtf8mb4);
-    } finally {
-        restore_error_handler();
-    }
+    $problem = cli_upgrade_preflight($convertUtf8mb4);
     if ($problem !== null) {
         cli_usage($problem);
     }
@@ -428,6 +425,13 @@ evo()->logEvent(0, 1, 'system:upgrade started', 'system:upgrade', $upgradeContex
 // ---- 10. 差し替える（ここから cli_usage() と exit は呼ばない。失敗は例外で戻す） ----
 $upgradeState = 'swapping';
 $upgradeStrict = true;
+if (function_exists('pcntl_signal')) {
+    // 途中で止められると、終了時の処理が呼ばれず、途中の状態で残る
+    foreach ([SIGINT, SIGTERM, SIGHUP] as $signal) {
+        pcntl_signal($signal, SIG_IGN);
+    }
+}
+cli_out('Replacing the files. Do not stop the command until it finishes.');
 try {
     if (!mkdir($backupDir, 0755)) {
         throw new RuntimeException("Cannot create {$backupDir}");
@@ -461,6 +465,7 @@ try {
 $upgradeState = 'swapped';
 $upgradeStrict = false;
 restore_error_handler();
+upgrade_restore_signals();
 
 // ---- 12. 新しいコードで DB を上げる ----
 @unlink($upgradeWorkDir . '/package.zip');
@@ -492,6 +497,7 @@ function upgrade_abort($reason)
     $upgradeState = 'rolledback';
     $upgradeStrict = false;
     $failed = upgrade_rollback($upgradeJournal);
+    upgrade_restore_signals();
     cli_err("Error: {$reason}");
     $relBackup = 'temp/upgrade/' . $upgradeName . '/backup/';
     if ($failed) {
@@ -508,6 +514,19 @@ function upgrade_abort($reason)
     }
     cli_err('The database was not changed. Snapshot: ' . ($upgradeContext['db_backup'] ?? ''));
     exit(1);
+}
+
+/**
+ * 差し替えの間だけ無視していたシグナルを、既定に戻す（子のプロセスへ無視の設定を引き継がせない）
+ */
+function upgrade_restore_signals()
+{
+    if (!function_exists('pcntl_signal')) {
+        return;
+    }
+    foreach ([SIGINT, SIGTERM, SIGHUP] as $signal) {
+        pcntl_signal($signal, SIG_DFL);
+    }
 }
 
 /**
