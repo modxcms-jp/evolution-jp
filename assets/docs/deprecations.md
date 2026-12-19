@@ -599,7 +599,7 @@ PR・Issue: #2287
 
 ### 共通のメニュー（ContextMenu・EvoContextMenu）
 
-共通のメニュー（PHP の `ContextMenu`、JS の `EvoContextMenu`。`manager-components.md`）を、popover で開く形にし、ボタンを押して開くメニューにも使えるようにした。右上のユーザーのメニューがその 1 つ。警告: なし。ツリーの右クリックメニュー（`#mx_contextmenu`）は、開閉をツリーの JS が持ち、項目の出し分け（`applyState()`）だけこの部品を使うので、変えていない。
+共通のメニュー（PHP の `ContextMenu`、JS の `EvoContextMenu`。`manager-components.md`）を、popover で開く形にし、ボタンを押して開くメニューにも使えるようにした。右上のユーザーのメニューがその 1 つ。警告: なし。ツリーの右クリックメニューとファイルブラウザーの右クリックメニューは、下の「ツリーとファイルブラウザーのメニュー」で、この部品に移した。
 
 - 管理画面は popover に対応したブラウザー（Chrome・Edge 114 以降、Firefox 125 以降、Safari 17 以降）が前提。古いブラウザーでは、メニューが隠れずに出たままになり、操作できない（`README.md` の動作要件）
 - `ContextMenu::render()` は、メニューの要素を `popover="manual"` で出す（`visibility:hidden` の `style` は無い）。コンストラクターの第 3 引数 `$visible` は無くなった
@@ -608,6 +608,16 @@ PR・Issue: #2287
 - ボタンで開くメニューは `ContextMenu::forButton()`・`addLink()`・`addLabel()`・`buttonAttributes()` で作る。ボタンには `buttonAttributes()` の属性（`data-menu-button`）を付ける。ボタンの下に出す間隔と、ボタンの端からのはみ出しは、テーマが `--context-menu-button-gap`・`--context-menu-button-overhang`（px）で変える（`theme-variables.md`）
 
 PR・Issue: #2287
+
+### ツリーとファイルブラウザーのメニュー
+
+リソースツリーの右クリックメニュー（`manager/frames/tree.php`）と、ファイルブラウザーの右クリックメニュー（`manager/media/browser/evo/`）が持っていた、自前の表示・位置・閉じ方・キー操作を消し、共通のメニュー（`ContextMenu`・`EvoContextMenu`）に移した。項目・権限と状態での出し分け・押したときの動作は変えていない。見た目と閉じ方は、一覧の行メニューと同じになる（開いたあとにメニューの外をスクロールしても閉じる）。警告: なし。
+
+- ツリーのメニュー: 要素は今までどおり `#mx_contextmenu` だが、中が変わった。見出しは `#nameHolder` でなく `.cntxMnuTitle`、項目は `div.menuLink#item<キー>` でなく `div.cntxMnuItem[data-menu-item="<キー>"]`、区切りは `.seperator` でなく `.cntxMnuSeparator`。`visibility` で出し入れせず、popover で開く。外のテーマ・プラグインが、これらの id・class を CSS や JS で選んでいる場合は、新しい名前に書き直す（項目を隠すなら `data-menu-item` を探す）。`hideMenu()`（`tree.js`）・`dopopup()`・`_rc` は無くなった。メニューを閉じるのは `EvoContextMenu.hide('mx_contextmenu')`。`showPopup()`・`menuHandler()`・`itemToChange` は残している
+- ファイルブラウザーのメニュー: `.evo-fb-contextmenu`・`.evo-fb-contextmenu-item`・`.evo-fb-contextmenu-danger`（`filebrowser.css`）と `js/contextmenu.js`（`createContextMenu()`）を消した。メニューは `.contextMenu`・`.cntxMnuItem`（削除などは `.cntxMnuDanger`）。ファイルブラウザーを単独のページ（`BrowserView::standalonePage()`）で出す外のコードは、`context-menu.js` を一緒に読む（本体のページは読み込み済み）
+- 色は `--context-menu-*`（`theme-variables.md`）。ファイルブラウザーのメニューの色・角・影も、テーマの値にそろう
+
+PR・Issue: #2306
 
 ## 1.3 で消した・変えたもの
 
