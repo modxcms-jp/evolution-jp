@@ -1062,14 +1062,18 @@ class ManagerAPI
      * 決まりは assets/docs/manager-notice.md
      *
      * @param string $message 文字として出す（HTML にしない）
+     * @param array $action 知らせの中に表示するボタン（「元に戻す」など）。['label' => ボタンの文字, 'post' => 押したときに POST する URL]。
+     *     ボタンを持つ知らせは 10 秒で消える（なければ 3 秒）
      */
-    public function notice(string $message): void
+    public function notice(string $message, array $action = []): void
     {
         if ($message === '') {
             return;
         }
         $queue = sessionv('ManagerNoticeQueue', []);
-        $queue[] = $message;
+        $queue[] = $action
+            ? ['message' => $message, 'action' => ['label' => (string)$action['label'], 'post' => (string)$action['post']]]
+            : $message;
         sessionv('*ManagerNoticeQueue', $queue);
     }
 
@@ -1119,13 +1123,21 @@ class ManagerAPI
 
         $calls = [];
         foreach ($queue as $message) {
-            $calls[] = is_array($message)
-                ? sprintf(
+            if (!is_array($message)) {
+                $calls[] = sprintf('EvoNotice.show(%s);', js_literal($message));
+            } elseif (isset($message['dialog'])) {
+                $calls[] = sprintf(
                     'EvoDialog.alert(%s, %s, null, {icon: "warning"});',
                     js_literal($message['dialog']),
                     js_literal($message['title'])
-                )
-                : sprintf('EvoNotice.show(%s);', js_literal($message));
+                );
+            } else {
+                $calls[] = sprintf(
+                    'EvoNotice.show(%s, {action: %s});',
+                    js_literal($message['message']),
+                    js_value($message['action'])
+                );
+            }
         }
         return "<script type=\"text/javascript\">\n    Evo.ready(function () {\n        "
             . implode("\n        ", $calls)
