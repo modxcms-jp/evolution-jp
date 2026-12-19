@@ -1,5 +1,5 @@
 {
-  "description": "修飾子 :datagrid: 件数なし・0 以下・数でない値は全件（ページ送りなし）。:datagrid(N) のページ送りのリンクはサイトの URL を含むので、ここでは比べない（assets/docs/data-table.md の「サイト側の表」）",
+  "description": "修飾子 :datagrid: 件数なし・0 以下・数でない値は全件（id は mdf）。件数ありは、1 ページに収まるケースと、strip_tags でリンクの URL を消して比べるケース（ページ送りのリンクはサイトの URL を含むので、そのままは比べない。assets/docs/data-table.md の「サイト側の表」）",
   "source": "#2311",
   "templates": {},
   "chunks": {},
@@ -63,6 +63,34 @@
       "expect": {
         "status": 200,
         "body": "<div class=\"gridwrap\"><div class=\"data-table\" data-table=\"mdf\"><table><tbody>\n<tr><td>a1</td><td>x1</td></tr>\n<tr><td>b1</td><td>x2</td></tr>\n<tr><td>c1</td><td>x3</td></tr>\n</tbody></table></div></div>"
+      }
+    },
+    {
+      "name": "size-5-fits",
+      "title": "(5) は 1 ページに収まり、ページ送りは出ず、id はタグ名つき",
+      "doc": {
+        "content": "[*tagreg_dg_a:datagrid(5)*]",
+        "tv": {
+          "tagreg_dg_a": "a1,x1\nb1,x2\nc1,x3"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "<div class=\"gridwrap\"><div class=\"data-table\" data-table=\"mdf_tagreg_dg_a\"><table><tbody>\n<tr><td>a1</td><td>x1</td></tr>\n<tr><td>b1</td><td>x2</td></tr>\n<tr><td>c1</td><td>x3</td></tr>\n</tbody></table></div></div>"
+      }
+    },
+    {
+      "name": "size-2-strip-tags",
+      "title": "(2) のあとに strip_tags: タグが外れてリンクの URL が消え、ページ送りの文字と 1 ページ目の 2 行が残る",
+      "doc": {
+        "content": "[*tagreg_dg_a:datagrid(2):strip_tags*]",
+        "tv": {
+          "tagreg_dg_a": "a1,x1\nb1,x2\nc1,x3"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "«\n&lt;\n1\n2\n&gt;\n»\na1x1\nb1x2\n"
       }
     }
   ]
