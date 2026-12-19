@@ -1,0 +1,69 @@
+{
+  "description": "修飾子 :datagrid: 件数なし・0 以下・数でない値は全件（ページ送りなし）。:datagrid(N) のページ送りのリンクはサイトの URL を含むので、ここでは比べない（assets/docs/data-table.md の「サイト側の表」）",
+  "source": "#2311",
+  "templates": {},
+  "chunks": {},
+  "snippets": {},
+  "tvs": {
+    "tagreg_dg_a": ""
+  },
+  "settings": {},
+  "cases": [
+    {
+      "name": "all",
+      "title": "件数なしは全件（ページ送りなし）",
+      "doc": {
+        "content": "[*tagreg_dg_a:datagrid*]",
+        "tv": {
+          "tagreg_dg_a": "a1,x1\nb1,x2\nc1,x3"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "<div class=\"gridwrap\"><div class=\"data-table\" data-table=\"mdf_tagreg_dg_a\"><table><tbody>\n<tr><td>a1</td><td>x1</td></tr>\n<tr><td>b1</td><td>x2</td></tr>\n<tr><td>c1</td><td>x3</td></tr>\n</tbody></table></div></div>"
+      }
+    },
+    {
+      "name": "size-zero",
+      "title": "(0) は全件",
+      "doc": {
+        "content": "[*tagreg_dg_a:datagrid(0)*]",
+        "tv": {
+          "tagreg_dg_a": "a1,x1\nb1,x2\nc1,x3"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "<div class=\"gridwrap\"><div class=\"data-table\" data-table=\"mdf_tagreg_dg_a\"><table><tbody>\n<tr><td>a1</td><td>x1</td></tr>\n<tr><td>b1</td><td>x2</td></tr>\n<tr><td>c1</td><td>x3</td></tr>\n</tbody></table></div></div>"
+      }
+    },
+    {
+      "name": "size-negative",
+      "title": "(-3) は全件",
+      "doc": {
+        "content": "[*tagreg_dg_a:datagrid(-3)*]",
+        "tv": {
+          "tagreg_dg_a": "a1,x1\nb1,x2\nc1,x3"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "<div class=\"gridwrap\"><div class=\"data-table\" data-table=\"mdf_tagreg_dg_a\"><table><tbody>\n<tr><td>a1</td><td>x1</td></tr>\n<tr><td>b1</td><td>x2</td></tr>\n<tr><td>c1</td><td>x3</td></tr>\n</tbody></table></div></div>"
+      }
+    },
+    {
+      "name": "size-text",
+      "title": "(abc) は全件",
+      "doc": {
+        "content": "[*tagreg_dg_a:datagrid(abc)*]",
+        "tv": {
+          "tagreg_dg_a": "a1,x1\nb1,x2\nc1,x3"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "<div class=\"gridwrap\"><div class=\"data-table\" data-table=\"mdf_tagreg_dg_a\"><table><tbody>\n<tr><td>a1</td><td>x1</td></tr>\n<tr><td>b1</td><td>x2</td></tr>\n<tr><td>c1</td><td>x3</td></tr>\n</tbody></table></div></div>"
+      }
+    }
+  ]
+}
