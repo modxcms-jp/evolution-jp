@@ -16,6 +16,56 @@ if (!window.EvoElementList) {
             });
         };
 
+        // 行のメニュー（element_list.static.php が initMenu() で設定を渡す）。表は画面の差し替えで消えるので、画面ごとに呼ばれる。
+        // config: menuId・rtl・hide（項目のキー => 隠す条件）・edit（編集画面の URL。id を足す）・
+        //   duplicate・ops（名前 => {url, confirm, title}。confirm の {name} は行の名前）
+        let menuConfig = null;
+        let selected = {id: 0, title: ''};
+
+        window.EvoElementList.initMenu = function (config) {
+            menuConfig = config;
+            window.Evo.ready(function () {
+                window.EvoContextMenu.bindRows({
+                    root: document.querySelector('[data-table="element-list"]'),
+                    menuId: config.menuId,
+                    rtl: config.rtl,
+                    hide: config.hide,
+                    onOpen: function (id, row) {
+                        selected = {id: id, title: row.dataset.title || ''};
+                        return {inactive: row.dataset.inactive === '1'};
+                    }
+                });
+            });
+        };
+
+        function confirmThen(entry, run) {
+            const message = String(entry.confirm).split('{name}').join(window.Evo.escapeHtml(selected.title));
+            window.EvoDialog.confirm(message, entry.title, function (ok) {
+                if (ok) {
+                    run();
+                }
+            });
+        }
+
+        // 行のメニューの項目（ContextMenu::addItems() が onclick から呼ぶ）。key は edit・duplicate・操作の名前
+        window.EvoElementList.menu = function (key) {
+            if (!menuConfig) {
+                return;
+            }
+            const id = selected.id;
+            if (key === 'edit') {
+                window.EvoShell.go(menuConfig.edit + '&id=' + id);
+            } else if (key === 'duplicate') {
+                confirmThen(menuConfig.duplicate, function () {
+                    window.EvoCsrf.post(menuConfig.duplicate.url + '&id=' + id);
+                });
+            } else if (menuConfig.ops[key]) {
+                confirmThen(menuConfig.ops[key], function () {
+                    window.EvoCsrf.post(menuConfig.ops[key].url, {fields: [['batch[]', id]]});
+                });
+            }
+        };
+
         document.addEventListener('change', function (e) {
             if (e.target instanceof HTMLSelectElement && e.target.hasAttribute('data-element-category')) {
                 window.EvoElementList.sync();

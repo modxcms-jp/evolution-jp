@@ -110,7 +110,7 @@ function check(name, ok, detail = '') {
             contentRes.status() === 200 && contentRows === 1 && !/Fatal error|Parse error|SQL syntax/.test(contentText),
             JSON.stringify({ status: contentRes.status(), rows: contentRows }));
 
-        // 2-2c. 一覧からの削除（チャンクを SQL で 1 件作り、削除のリンク → 確認のダイアログの OK）。
+        // 2-2c. 一覧からの削除（チャンクを SQL で 1 件作り、行のメニューの「削除」 → 確認のダイアログの OK）。
         // 消えたあとも同じ一覧（検索語つき）に戻ること。シェルの移動で開いた一覧と、全体の読み込みで開いた一覧の両方で行う
         const chunkTable = `${config.tablePrefix}site_htmlsnippets`;
         const smokeChunk = 'smoke_delete_chunk';
@@ -128,9 +128,10 @@ function check(name, ok, detail = '') {
             }
             const before = await rowLink().count();
             const posts = [];
-            const onResponse = r => { if (r.request().method() === 'POST' && /[?&]a=80(&|$)/.test(r.url())) { posts.push(r.status()); } };
+            const onResponse = r => { if (r.request().method() === 'POST' && /[?&]a=144(&|$)/.test(r.url())) { posts.push(r.status()); } };
             page.on('response', onResponse);
-            await page.locator('#mainPane [data-element-list="chunk"] tbody a[data-evo-post]').first().click();
+            await page.locator('#mainPane [data-element-list="chunk"] tbody button[data-row-menu]').first().click();
+            await page.locator('#element-menu [data-menu-item="delete"]').click();
             await page.waitForSelector('dialog.evo-dialog[open]', { timeout: 15000 }).catch(() => {});
             const clicked = await clickAlertOk(page);
             await page.waitForURL(/a=140/, { timeout: 15000 }).catch(() => {});
@@ -140,7 +141,7 @@ function check(name, ok, detail = '') {
             const tables = await page.locator('#mainPane [data-element-list="chunk"] table').count();
             const errorText = /Fatal error|Uncaught|Parse error/.test(await page.content());
             const left = sql(`SELECT COUNT(*) FROM ${chunkTable} WHERE name='${smokeChunk}'`);
-            check(`一覧 a=140: 削除のリンクで消え、同じ一覧に戻る（${full ? '全体の読み込み' : 'シェルの移動'}）`,
+            check(`一覧 a=140: 行のメニューの削除で消え、同じ一覧に戻る（${full ? '全体の読み込み' : 'シェルの移動'}）`,
                 before === 1 && clicked && after === 0 && left === '0' && /a=140/.test(page.url()) && page.url().includes('q=' + smokeChunk)
                 && posts.includes(302) && tables === 1 && !errorText,
                 JSON.stringify({ before, clicked, after, left, posts, tables, errorText, url: page.url() }));

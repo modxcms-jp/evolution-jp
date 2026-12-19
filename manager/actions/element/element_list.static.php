@@ -70,7 +70,7 @@ $nav = $pager->render($links, [
 ]);
 // まとめての操作（a=144）。できる操作が 1 つでもあるときだけ、行にチェックボックスを付け、選んだときの帯にボタンを並べる
 $operations = $rows ? EvoElementOperation::available($type) : [];
-$columns = EvoElementList::columns($type, evo()->hasPermission($definition['permissions']['delete']));
+$columns = EvoElementList::columns($type);
 if ($operations) {
     array_unshift($columns, EvoListSelection::column('batch[]'));
     foreach ($rows as &$row) {
@@ -81,6 +81,9 @@ if ($operations) {
 $table = new DataTable($columns, [
     'id' => 'element-list',
     'tableClass' => 'grid',
+    'rowAttributes' => function (array $row) use ($type) {
+        return EvoElementList::rowAttributes($type, $row);
+    },
     'emptyMessage' => $filtered
         ? sprintf(lang('element_list_no_match'), lang($definition['title']))
         : lang('no_results'),
@@ -114,6 +117,41 @@ if ($operations) {
     $tableHtml = '<form method="post" action="index.php">' . $tableHtml
         . '<div data-selection-actions="batch[]"><ul class="actionButtons">' . $buttons . '</ul></div></form>';
 }
+
+// 行のメニュー（EvoContextMenu.bindRows()。項目はリソースの一覧と同じ ContextMenu）。確認の文の {name} は element-list.js が名前に置き換える
+$menuHtml = '';
+$menuScript = '';
+if ($rows) {
+    include_once MODX_CORE_PATH . 'controls/contextmenu.php';
+    $menuId = 'element-menu';
+    $state = EvoElementList::returnParams($type);
+    $menuOps = [];
+    foreach (EvoElementList::menuOperations($type) as $name => $operation) {
+        $menuOps[$name] = [
+            'url' => EvoFormFlow::url(['a' => 144, 'type' => $type, 'op' => $name] + $state),
+            'confirm' => sprintf(lang($operation['confirm_one']), '{name}'),
+            'title' => lang($operation['label']),
+        ];
+    }
+    $cm = new ContextMenu($menuId, 160);
+    $cm->addItems(EvoElementList::menuItems($type), 'EvoElementList.menu');
+    $menuHtml = $cm->render();
+    $menuScript = sprintf(
+        '<script type="text/javascript">EvoElementList.initMenu(%s);</script>',
+        js_value([
+            'menuId' => $menuId,
+            'rtl' => globalv('modx_textdir') === 'rtl',
+            'hide' => EvoElementList::menuHide($type),
+            'edit' => EvoFormFlow::url(['a' => EvoFormFlow::screen($type, 'edit')]),
+            'duplicate' => [
+                'url' => EvoFormFlow::url(['a' => $definition['actions']['duplicate'], 'return' => 'list'] + $state),
+                'confirm' => sprintf(lang('element_list_confirm_duplicate'), '{name}'),
+                'title' => lang('duplicate'),
+            ],
+            'ops' => $menuOps,
+        ])
+    );
+}
 ?>
     <script type="text/javascript" src="<?= manager_asset('media/script/data-table.js') ?>"></script>
     <script type="text/javascript" src="<?= manager_asset('media/script/element-list.js') ?>"></script>
@@ -137,6 +175,8 @@ if ($operations) {
         <div class="sectionBody" data-element-list="<?= hsc($type) ?>">
             <div><?= lang($list['intro']) ?></div>
             <div class="list-toolbar"><?= $tools . $nav ?></div>
+            <?= $menuScript ?>
+            <?= $menuHtml ?>
             <?= $tableHtml ?>
             <?php if ($nav !== '') { ?>
                 <div class="list-pager-bottom"><?= $nav ?></div>

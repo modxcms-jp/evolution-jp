@@ -49,6 +49,22 @@ class ContextMenu
         $this->i++;
     }
 
+    /**
+     * 項目の配列（key・text・icon・separator）をまとめて足す。項目は $handler('<key>') を呼ぶ
+     *
+     * @param array[] $items DocumentMenu::items() と同じ形（key は呼び出し側が決める固定の文字列）
+     * @param string $handler 項目を選んだときに呼ぶ JS の関数（キーを 1 つ受ける）
+     */
+    public function addItems(array $items, string $handler)
+    {
+        foreach ($items as $item) {
+            if ($item['separator']) {
+                $this->addSeparator();
+            }
+            $this->addItem($item['text'], sprintf("js:%s('%s')", $handler, $item['key']), $item['icon'], 0, $item['key']);
+        }
+    }
+
     public function addSeparator()
     {
         $this->html .= "
