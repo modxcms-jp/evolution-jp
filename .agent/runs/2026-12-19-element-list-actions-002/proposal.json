@@ -1,0 +1,13 @@
+{
+    "version": 1,
+    "plan_id": "2026-12-19-element-list-actions",
+    "run_id": "2026-12-19-element-list-actions-002",
+    "skill": "exec-plan-runner",
+    "generated_at": "2026-12-19T22:43:18+09:00",
+    "status": "proposed",
+    "source_files": [
+        "learning.json",
+        "pruning.json"
+    ],
+    "changes": []
+}

@@ -1,0 +1,38 @@
+{
+    "version": 1,
+    "plan_id": "2026-12-19-element-list-actions",
+    "run_id": "2026-12-19-element-list-actions-001",
+    "skill": "exec-plan-runner",
+    "generated_at": "2026-12-19T22:45:00+09:00",
+    "status": "applied",
+    "source_files": [
+        "learning.json",
+        "pruning.json"
+    ],
+    "changes": [
+        {
+            "id": "change-087",
+            "action": "add",
+            "target": "assets/docs/method-index.md",
+            "summary": "文書を並べる SQL の絞り込みは、文書グループと許可する範囲（allowed_parents）の両方を見る documentScopeCondition() を使う。method-index.md の「一覧の SQL を、開ける文書に絞る」の行が documentAccessCondition() を同列に挙げていて、新しい画面がそちらを選んだ。行を分けて、文書グループだけを見る場面を書く",
+            "source_ref": "finding-001",
+            "confidence": "high"
+        },
+        {
+            "id": "change-088",
+            "action": "add",
+            "target": ".agent/agents/tester.md",
+            "summary": "一覧や表を変えるときは、検証の表に行が 0 件の状態（検索の結果が無い、最後の 1 件を消したあと）を入れる。行があるときだけ確かめて、0 件の一覧に操作のボタンが残る不具合を見逃した",
+            "source_ref": "finding-002",
+            "confidence": "high"
+        },
+        {
+            "id": "change-089",
+            "action": "add",
+            "target": ".agent/agents/worker.md",
+            "summary": "計画の「本人の判断」に画面の文言（ボタンの名前など）があるときは、言い換えずにその文を使う。M2 で「残りの N 件を削除」が別の文になり、確かめで直した",
+            "source_ref": "finding-003",
+            "confidence": "medium"
+        }
+    ]
+}
