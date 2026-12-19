@@ -195,7 +195,7 @@
 ## テンプレートの削除の断りが、画面の枠の無い英語の文で出る
 
 - **発見日**: 2026-12-19
-- **発見元**: エレメントの一覧を表にし、一覧から削除できるようにする ExecPlan（`.agent/plans/2026-12-19-element-list-table.md`、#2090）
+- **発見元**: エレメントの一覧を表にし、一覧から削除できるようにする ExecPlan（`.agent/plans/archive/2026-12-19-element-list-table.md`、#2090）
 - **ファイル**: `manager/processors/template/delete_template.processor.php`（使用中・既定のテンプレートの断り）、`manager/processors/tmplvars/delete_tmplvars.processor.php`（値のある TV の確認の画面）
 - **課題**: テンプレートの削除は、文書が使っているときと既定のテンプレート（`default_template`）のときに、`This template is in use. ...`・`This template is set as the default template. ...` という英語の文を `echo` して `exit` する。言語ファイルを通らず、見出し・ボタン・戻り先も無い。シェルの中では、その文だけが本文（`#mainPane`）に入り、利用者はメニューかブラウザの「戻る」で戻るしかない。TV の確認の画面は画面の形をしているが、キャンセルがいつも編集画面へ戻る（一覧から削除したときも一覧へ戻らない）。#2090 で一覧から削除できるようにすると、編集画面を開かずにこの断りに当たる機会が増える
 - **改善案**: 断りの文を言語ファイルに置き、`alert()->setError()` の知らせ（`EvoDialog`）か、`manager()->noticeDialog()` を積んで一覧へ戻す形にする。使用中の文書の一覧は、TV の確認の画面と同じ形の画面にそろえる（開けない文書の数の知らせ `resources_hidden_by_permission` は残す）。キャンセルの行き先は、来た画面（一覧か編集画面）に合わせる

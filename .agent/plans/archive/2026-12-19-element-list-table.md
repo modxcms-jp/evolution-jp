@@ -11,7 +11,7 @@
 - [x] (2026-12-19) M0: 検証環境・利用者・データの用意と、main の動きの記録
 - [x] (2026-12-19) M1: 表・検索・絞り込み・並べ替え・ページ送り → PR 1（Issue に紐づけないブランチ）
 - [x] (2026-12-19) M2: 一覧からの削除・削除のあとの戻り先・編集中の確かめ → PR 2（Issue に紐づけたブランチ）
-- [ ] M3: docs・smoke.js・通しの検証は済み（2026-12-19）。残りはお試し環境での本人の確認 → PR 2 の後半
+- [x] (2026-12-19) M3: docs・smoke.js・通しの検証・お試し環境での本人の確認 → PR 2 の後半
 
 ## Surprises & Discoveries
 
@@ -95,6 +95,16 @@
 - 2026-12-19 / 本人 / 決定: 登録日時・更新日時の列はこの計画に入れず、#2091 で扱う（DB に列が無い）。既存のエレメントの日時は補わない。
 
 ## Outcomes & Retrospective
+
+2026-12-19 に 2 本の PR（#2316・#2318）で main に入った。5 種類の一覧が表になり、名前・説明・内容・ID での検索、カテゴリーでの絞り込み、並べ替え、ページ送り、1 件ずつの削除ができる。表の部品は、大きすぎるページ番号で最後のページを出すようになった（ほかの一覧とサイト側の表も同じ）。
+
+- 残り:
+  - 複数選択・まとめての操作・行のメニューを、リソースの一覧と同じにする（#2319）。
+  - 登録日時・更新日時の記録と表示（#2091）。
+  - モジュール管理の右クリックのメニューからの削除は、画面上のクリックでは確かめていない（メニューが呼ぶ処理を直接動かして確かめた）。
+- 振り返り:
+  - 削除の処理を変える計画で、同じ処理を通るモジュールの削除（a=110）を挙げていなかった。変える処理の呼び出し元を `manager/index.php` から引いて、すべて表に入れておけば気づけた。
+  - 削除のあとに一覧へ戻れない不具合を、単体テストと `smoke.js` の両方が見逃す作りだった。単体テストは bootstrap が部品を先に読んでいて、`smoke.js` は行が消えたことしか見ていなかった。見つけたのは、push の前の自己レビュー。
 
 ## Context and Orientation
 
@@ -410,7 +420,7 @@ DB の一般ログを表に取り（`docker exec evo-validate-2090-db mariadb -u
 - 先行: #2089（閉じている。計画は `.agent/plans/archive/2026-12-18-element-type-screens.md`）。後続: #2091（最終更新日時。この計画の `EvoElementList` の列と並べ替えのキーに足す）。
 - 関連: #1513（エレメントの本文の検索。`EvoElementTypes` の定義と `inactive` を使う。本文の列はそちらで 1 か所にする）、#1911（使われていないエレメント）、#1622・#1624（削除・保存の共通化。閉じている）、#1743（ロックの廃止。閉じている）。
 - マイルストーン: 未決（1.4 を推奨。Decision Log）。
-- PR 1: #2316（2026-12-19 に main へマージ済み）。PR 2 の base は main。
+- PR 1: #2316、PR 2: #2318（どちらも 2026-12-19 に main へマージ済み）。
 - ブランチ: `feat/2090-element-table-search`（PR 1。Issue に紐づけない）、`feat/2090-element-list-table`（PR 2。Issue に紐づけ済み。この計画のコミットがある）。
 - 主なファイル: `manager/includes/element_types.class.inc.php`、`manager/includes/element_list.class.inc.php`、`manager/actions/element/element_list.static.php`、`manager/processors/element/delete_element.processor.php`、`manager/processors/tmplvars/delete_tmplvars.processor.php`、`manager/includes/controls/data_table.class.php`、`manager/media/style/common/shell.css`、`manager/includes/lang/ja.php`・`en.php`、`tests/Unit/ElementTypesTest.php`、`tests/Unit/ElementListTest.php`（新規）、`tests/Unit/DataTablePagerTest.php`（新規）、`.github/validation/smoke.js`、`assets/docs/data-table.md`・`permissions.md`・`method-index.md`・`deprecations.md`。
 - 想定するコミットの単位:

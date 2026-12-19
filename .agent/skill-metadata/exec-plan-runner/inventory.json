@@ -671,6 +671,22 @@
             "added_at": "2026-12-19T12:40:00+09:00",
             "last_used_at": "2026-12-19T12:40:00+09:00",
             "source": "2026-05-06-evo-system-upgrade-command-001"
+        },
+        {
+            "id": "change-085",
+            "location": ".agent/agents/planner.md",
+            "status": "adopted",
+            "added_at": "2026-12-19T18:40:00+09:00",
+            "last_used_at": "2026-12-19T18:40:00+09:00",
+            "source": "2026-12-19-element-list-table-001"
+        },
+        {
+            "id": "change-086",
+            "location": ".agent/agents/tester.md",
+            "status": "adopted",
+            "added_at": "2026-12-19T18:40:00+09:00",
+            "last_used_at": "2026-12-19T18:40:00+09:00",
+            "source": "2026-12-19-element-list-table-001"
         }
     ]
 }
