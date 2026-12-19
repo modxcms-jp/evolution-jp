@@ -198,6 +198,18 @@ if (!window.EvoDataTable) {
             renderSelection(bar);
         });
 
+        // 一括操作のボタンの欄（data-selection-actions）のあるフォームは、チェックボックスなどでの Enter では送らない
+        // （既定の送信ボタンが無く、先頭の有効なボタンが押されたことになるため）。ボタン・リンクの Enter は通常どおり
+        document.addEventListener('keydown', function (e) {
+            if (e.key !== 'Enter' || !(e.target instanceof Element) || e.target.closest('button, a, textarea, input[type=submit], input[type=button]')) {
+                return;
+            }
+            const form = e.target.closest('form');
+            if (form && form.querySelector('[data-selection-actions]')) {
+                e.preventDefault();
+            }
+        });
+
         document.addEventListener('click', function (e) {
             const link = window.Evo.closest(e, '[data-selection-action]');
             const bar = link ? link.closest('[data-selection]') : null;

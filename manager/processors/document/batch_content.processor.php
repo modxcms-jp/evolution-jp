@@ -21,22 +21,12 @@ if (!$permitted) {
     alert()->dumpError();
 }
 
-// 一部だけを操作しないよう、1 つでも整数として読めなければ全体を止める
-$raw = postv('batch');
-if (!is_array($raw) || !$raw) {
+include_once(MODX_CORE_PATH . 'controls/list_selection.class.php');
+// 一部だけを操作しないよう、1 つでも整数として読めなければ全体を止める（空の配列で返る）
+$ids = EvoListSelection::postedIds('batch[]');
+if (!$ids) {
     alert()->setError(2);
     alert()->dumpError();
-}
-$ids = [];
-foreach ($raw as $v) {
-    $v = to_intvar($v);
-    if (!$v) {
-        alert()->setError(2);
-        alert()->dumpError();
-    }
-    if (!in_array($v, $ids, true)) {
-        $ids[] = $v;
-    }
 }
 
 include_once(MODX_CORE_PATH . 'controls/child_document_list_state.class.php');
