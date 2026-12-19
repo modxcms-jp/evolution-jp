@@ -96,7 +96,7 @@
 関係する Issue:
 
 - #485（CLI インストーラー、開いている。ExecPlan なし）: `php evo.php install` と、インストールの処理を画面とセッションから切り離す共通化。この計画は、そのうちアップグレードと共有する手順を先に作る。新規インストールの並べ方の移動・CLI の `install` コマンド・インストール状態の判定は #485 に残る。
-- #668（`system:upgrade`、開いている。ExecPlan `.agent/plans/2026-05-06-evo-system-upgrade-command.md`）: リリースの取得・バックアップ・ファイルの差し替えを CLI で行う。今の計画は最後にブラウザのアップデーターを案内するが、2026-10-18 の本人の決定で「DB の更新まで CLI で終える」に改める予定。この計画のあとは、差し替えのあとに `migrate` と同じ `EvoSetup::upgrade()` を呼べばよい（#668 の着手時に計画を直す）。
+- #668（`system:upgrade`、開いている。ExecPlan `.agent/plans/archive/2026-12-19-evo-system-upgrade-command.md`）: リリースの取得・バックアップ・ファイルの差し替えを CLI で行う。今の計画は最後にブラウザのアップデーターを案内するが、2026-10-18 の本人の決定で「DB の更新まで CLI で終える」に改める予定。この計画のあとは、差し替えのあとに `migrate` と同じ `EvoSetup::upgrade()` を呼べばよい（#668 の着手時に計画を直す）。
 - #586（要素の正本をファイルへ、開いている）: 要素の本体がファイルの正本になれば、要素の入れ直しの手順は要らなくなる。`EvoSetup` では要素の手順を 1 つのメソッドに閉じ込めておき、そのとき外す。表とイベント名の手順は残る。
 - #2075（閉じた）: `EvoElementInstaller` と manifest.json。この計画はそのまま使う。
 - #1750（閉じた）: ログイン履歴の表 `manager_login_log`。#2277 の再現で表が無かったもの。
@@ -334,7 +334,7 @@ M2 の完了条件（CLI でアップデーターと同じになること）。
 - PR の分け方:
   - 本線: M1・M2・M3 を 1 本の PR にする（ブランチ `fix/2277-cli-upgrade-steps`、`Closes #2277`）。M1 → M2 → M3 の順に進め、コミットは段ごとに分ける
   - 保険の M0（作らなかった）: M1〜M3 の PR が今日中にマージできないと分かったときだけ、main から別のブランチ（例: `fix/2277-cli-migrate-version-guard`。`gh issue develop` で Issue に紐づける）で小さい PR を作る（`Refs #2277`）。先にマージされたら、本線のブランチを main に合わせ、M2 で `migrate.php` の止める部分を外す（判定の部分は M0 のものを使う）
-- 関連 Issue: #485・#668・#586（Context and Orientation）。#668 の ExecPlan（`.agent/plans/2026-05-06-evo-system-upgrade-command.md`）は、着手するときに「最後にブラウザのアップデーターを案内する」を「`EvoSetup::upgrade()` を呼ぶ」に直す
+- 関連 Issue: #485・#668・#586（Context and Orientation）。#668 の ExecPlan（`.agent/plans/archive/2026-12-19-evo-system-upgrade-command.md`）は、着手するときに「最後にブラウザのアップデーターを案内する」を「`EvoSetup::upgrade()` を呼ぶ」に直す
 - 想定するコミットの単位:
   1. `refactor(install): アップデーターの手順を EvoSetup に移す`（M1。`config_file`・`htaccess`・`setup` のクラス、`install/` の書き換え、単体テスト。本文に `Refs #2277`）
   2. `fix(update): アップデート待ちの判定に、DB と本体のバージョンの違いを足す`（M2 の 0）
