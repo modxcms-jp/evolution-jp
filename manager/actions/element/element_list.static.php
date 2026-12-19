@@ -81,11 +81,8 @@ if ($operations) {
 $table = new DataTable($columns, [
     'id' => 'element-list',
     'tableClass' => 'grid',
-    'rowAttributes' => function (array $row) use ($definition) {
-        return [
-            'data-title' => $row['name'],
-            'data-inactive' => isset($definition['inactive']) && (string) $row['inactive'] === $definition['inactive']['value'] ? 1 : 0,
-        ];
+    'rowAttributes' => function (array $row) use ($type) {
+        return EvoElementList::rowAttributes($type, $row);
     },
     'emptyMessage' => $filtered
         ? sprintf(lang('element_list_no_match'), lang($definition['title']))
@@ -125,7 +122,6 @@ if ($operations) {
 $menuHtml = '';
 $menuScript = '';
 if ($rows) {
-    global $modx_textdir;
     include_once MODX_CORE_PATH . 'controls/contextmenu.php';
     $menuId = 'element-menu';
     $state = EvoElementList::returnParams($type);
@@ -144,12 +140,12 @@ if ($rows) {
         '<script type="text/javascript">EvoElementList.initMenu(%s);</script>',
         js_value([
             'menuId' => $menuId,
-            'rtl' => $modx_textdir === 'rtl',
+            'rtl' => globalv('modx_textdir') === 'rtl',
             'hide' => EvoElementList::menuHide($type),
             'edit' => EvoFormFlow::url(['a' => EvoFormFlow::screen($type, 'edit')]),
             'duplicate' => [
                 'url' => EvoFormFlow::url(['a' => $definition['actions']['duplicate'], 'return' => 'list'] + $state),
-                'confirm' => lang('confirm_duplicate_record'),
+                'confirm' => sprintf(lang('element_list_confirm_duplicate'), '{name}'),
                 'title' => lang('duplicate'),
             ],
             'ops' => $menuOps,

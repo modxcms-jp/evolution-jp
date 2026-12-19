@@ -439,6 +439,15 @@ final class EvoElementList
         return implode(' AND ', $conditions);
     }
 
+    /** 表の行（tr）に付ける属性。行のメニューが読む data-title（確認の文の名前）と data-inactive（使われていないとき 1） */
+    public static function rowAttributes(string $type, array $row): array
+    {
+        return [
+            'data-title' => (string) $row['name'],
+            'data-inactive' => self::isInactive(self::definition($type), $row) ? 1 : 0,
+        ];
+    }
+
     /** 行が inactive の条件に合う（使われていない）か。inactive の無い種類は常に false */
     private static function isInactive(array $definition, array $row): bool
     {

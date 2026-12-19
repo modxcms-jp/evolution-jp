@@ -162,6 +162,13 @@ final class ElementListTest extends TestCase
         }
     }
 
+    public function testRowAttributesCarryTitleAndInactive(): void
+    {
+        $this->assertSame(['data-title' => 'a', 'data-inactive' => 1], EvoElementList::rowAttributes('plugin', ['name' => 'a', 'inactive' => '1']));
+        $this->assertSame(['data-title' => 'a', 'data-inactive' => 0], EvoElementList::rowAttributes('plugin', ['name' => 'a', 'inactive' => '0']));
+        $this->assertSame(['data-title' => 'a', 'data-inactive' => 0], EvoElementList::rowAttributes('snippet', ['name' => 'a']));
+    }
+
     public function testMenuHideTurnsOnlyTheStatusOperationsOffForTheirOwnState(): void
     {
         $this->assertSame(

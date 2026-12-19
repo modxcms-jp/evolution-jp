@@ -308,6 +308,7 @@ return [
     "editor_css_path_title" => 'CSSファイルへのパス',
     "element" => '外部ファイル',
     "element_list_category_all" => 'すべてのカテゴリー',
+    "element_list_confirm_duplicate" => '「%s」を複製しますか？',
     "element_list_confirm_delete" => '「%s」を削除しますか？',
     "element_list_confirm_delete_tmplvar" => '「%s」と、保存されている値をすべて削除しますか？',
     "element_list_no_match" => '条件に合う%sはありません。',

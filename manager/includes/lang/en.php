@@ -306,6 +306,7 @@ return [
     "editor_css_path_title" => 'Path to CSS file',
     "element" => 'Element',
     "element_list_category_all" => 'All categories',
+    "element_list_confirm_duplicate" => 'Duplicate "%s"?',
     "element_list_confirm_delete" => 'Delete "%s"?',
     "element_list_confirm_delete_tmplvar" => 'Delete "%s" and all of its saved values?',
     "element_list_no_match" => 'No %s match the filter.',
