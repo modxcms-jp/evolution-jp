@@ -111,6 +111,7 @@
   - 差し替えの最中は、`pcntl` があれば SIGINT・SIGTERM・SIGHUP を無視する。`pcntl` が無い環境のために、手で戻す手順を README に書く。
   - 巻き戻せたときは、作業用のディレクトリを消す。`backup/` の無い古い作業用のディレクトリは、次の実行が消す。
   - ファイルマネージャーの守る場所に `temp/upgrade` を足す（控えに `config.inc.php` が入るため）。
+- 2026-12-19 / 本人: 差し替え前のファイルの控えは、`.htpasswd`・`php.ini`・`.user.ini` も含めて元の形のまま残す（PR #2313 のレビューの指摘）。フォルダーの名前が推測できず、フォルダーを移すだけで戻せるため。`assets/docs/file-storage.md` の決まり 5 に例外として書く。採らなかった案: 3 種類だけ `EvoGuardedFile` の形に変える（手で戻す手順が増える）。
 
 ## Outcomes & Retrospective
 
