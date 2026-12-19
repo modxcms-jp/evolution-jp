@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/element_properties_form.class.inc.php';
 require_once __DIR__ . '/element_category.class.inc.php';
+require_once __DIR__ . '/controls/data_table.class.php';
 
 /**
  * エレメントの一覧の状態・取得・表の列の 1 か所（種類ごとの違いは EvoElementTypes の title・inactive・list）。
@@ -117,13 +118,7 @@ final class EvoElementList
     /** 今のリクエストの page・orderby・orderdir を読み、絞り込みを引き継ぐリンクを作る */
     public static function links(string $type, array $filters): DataTableLinks
     {
-        $params = ['a' => EvoFormFlow::screen($type, 'close')];
-        if ($filters['q'] !== '') {
-            $params['q'] = $filters['q'];
-        }
-        if ($filters['category'] !== null) {
-            $params['category'] = $filters['category'];
-        }
+        $params = ['a' => EvoFormFlow::screen($type, 'close')] + self::filterParams($filters);
         return DataTableLinks::fromRequest('index.php', $params, array_keys(self::sortColumns($type)));
     }
 
@@ -199,21 +194,32 @@ final class EvoElementList
      */
     public static function returnParams(string $type): array
     {
+        // 一覧の定義が無い種類（モジュール）は、状態を持たない
+        if (!isset(EvoElementTypes::get($type)['list'])) {
+            return [];
+        }
         $filters = self::filters();
         $links = self::links($type, $filters);
-        $params = [];
-        if ($filters['q'] !== '') {
-            $params['q'] = $filters['q'];
-        }
-        if ($filters['category'] !== null) {
-            $params['category'] = $filters['category'];
-        }
+        $params = self::filterParams($filters);
         if ($links->page() >= 1) {
             $params['page'] = $links->page();
         }
         if ($links->orderby() !== '') {
             $params['orderby'] = $links->orderby();
             $params['orderdir'] = $links->orderdir();
+        }
+        return $params;
+    }
+
+    /** URL に載せる絞り込み（q・category のうち値のあるもの） */
+    private static function filterParams(array $filters): array
+    {
+        $params = [];
+        if ($filters['q'] !== '') {
+            $params['q'] = $filters['q'];
+        }
+        if ($filters['category'] !== null) {
+            $params['category'] = $filters['category'];
         }
         return $params;
     }

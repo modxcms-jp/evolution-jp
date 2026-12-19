@@ -126,6 +126,20 @@ final class ElementListTest extends TestCase
         }
     }
 
+    public function testModuleHasNoListState(): void
+    {
+        $saved = $_GET;
+        try {
+            $_GET = ['q' => 'abc', 'page' => '3'];
+            $this->assertSame([], EvoElementList::returnParams('module'));
+            $this->assertSame('index.php?a=106&refresh=menu', EvoElementList::returnUrl('module'));
+            $_GET = [];
+            $this->assertSame('index.php?a=106&refresh=menu', EvoElementList::returnUrl('module'));
+        } finally {
+            $_GET = $saved;
+        }
+    }
+
     public function testDeleteColumnEscapesNameAndKeepsState(): void
     {
         global $_lang;

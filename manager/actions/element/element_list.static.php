@@ -3,7 +3,6 @@ if (!isset($modx) || !evo()->isLoggedin()) {
     exit;
 }
 require_once MODX_CORE_PATH . 'element_list.class.inc.php';
-include_once MODX_CORE_PATH . 'controls/data_table.class.php';
 
 // 種類ごとの一覧（テンプレート・テンプレート変数・チャンク・スニペット・プラグイン）。画面の番号から種類を引く。
 // 入口の権限は manager/index.php が ManagerAPI::ROUTE_OPERATIONS で確かめている
