@@ -102,10 +102,36 @@ function check(name, ok, detail = '') {
         await page.keyboard.press('Tab');
         check('右上のユーザーのメニュー: Tab で閉じる', !(await userMenuOpen()));
         // 既存の右クリックのメニュー（ツリー）が今までどおり開く
+        // ↑ で開くと、末尾の項目にフォーカスが移る（開いたあとのフォーカスの移動で上書きされない）
+        await page.locator('#supplementalNav .supplementalNav__button').focus();
+        await page.keyboard.press('ArrowUp');
+        await page.waitForTimeout(200);
+        check('右上のユーザーのメニュー: ↑ で開くと末尾の項目にフォーカス', await page.evaluate(() => {
+            const items = [...document.querySelectorAll('#evoUserMenu [role="menuitem"]')];
+            return document.activeElement === items[items.length - 1];
+        }));
+        await page.keyboard.press('Escape');
         await page.locator('#treePane [oncontextmenu]').first().click({ button: 'right' });
         await page.waitForTimeout(300);
         check('ツリーの右クリックメニューが開く', await page.evaluate(() => getComputedStyle(document.getElementById('mx_contextmenu')).visibility === 'visible'));
         await page.mouse.click(700, 500);
+        // popover="manual" の行メニュー（子リソースの一覧）: 行のアイコンを押すと開き、別の行では開いたまま動き、外を押すと閉じる
+        await page.goto(config.manager + 'index.php?a=120&id=0');
+        await waitForIdle(page);
+        const rowIcons = page.locator('[data-table="children"] img[data-row-menu]');
+        const rowMenuState = () => page.evaluate(() => {
+            const m = document.getElementById('cntxm');
+            const r = m.getBoundingClientRect();
+            return { open: m.matches(':popover-open'), top: Math.round(r.top) };
+        });
+        await rowIcons.nth(0).click();
+        const first = await rowMenuState();
+        await rowIcons.nth(1).click();
+        const second = await rowMenuState();
+        await page.mouse.click(900, 700);
+        const after = await rowMenuState();
+        check('行メニュー（子リソースの一覧）: 開き、別の行で開いたまま動き、外を押すと閉じる',
+            first.open && second.open && second.top !== first.top && !after.open, JSON.stringify({ first, second, after }));
         const pfRes = await page.goto(config.manager + 'index.php?a=74');
         await waitForIdle(page);
         check('プロフィール(a=74): パスワード変更(a=28)のボタンがある', pfRes.status() === 200 && await page.locator('#mainPane #actions a[href="index.php?a=28"]').count() === 1);

@@ -35,6 +35,12 @@
         margin: 0;
     }
 
+    /* ボタンで開くメニュー: ボタンの下端からの間隔と、ボタンの端からはみ出させる幅（context-menu.js が読む。px で書く） */
+    .contextMenu[data-menu-button] {
+        --evo-menu-gap: var(--context-menu-button-gap, 14px);
+        --evo-menu-overhang: var(--context-menu-button-overhang, 12px);
+    }
+
     #mx_contextmenu {
         width: 180px;
         height: auto;

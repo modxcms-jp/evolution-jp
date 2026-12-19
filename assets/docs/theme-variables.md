@@ -176,6 +176,7 @@
 | `--context-menu-item-color` / `--context-menu-item-radius` | 項目の文字の色・角（見出しの角も同じ） | `--gray-900` / `0` |
 | `--context-menu-item-hover-bg` / `--context-menu-item-hover-color` / `--context-menu-item-hover-border-color` | 乗せたときの地・文字の色・枠の色 | `#dde4eb` / `--color-text-primary` / `#fdfdfd #fdfdfd #dcdcdc` |
 | `--context-menu-item-disabled-color` | 使えない項目の文字の色 | `#787878` |
+| `--context-menu-button-gap` / `--context-menu-button-overhang` | ボタンで開くメニュー（右上のユーザーのメニューなど）の、ボタンの下端からの間隔と、ボタンの端からのはみ出し（px で書く。`context-menu.js` が読む） | `14px` / `12px` |
 | `--context-menu-separator` | 区切り線（`background` に入れるので、グラデーションも書ける） | `silver` |
 
 既定値は RevoClassic の値。

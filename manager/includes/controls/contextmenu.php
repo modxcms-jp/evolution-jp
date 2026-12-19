@@ -14,6 +14,7 @@ class ContextMenu
     private $id;
     private $width;
     private $forButton = false;
+    private static $assetsLoaded = false;
 
     public function __construct($id = 'cntxm', $width = 120)
     {
@@ -106,10 +107,17 @@ class ContextMenu
 
     public function render()
     {
+        // 部品の JS・CSS は 1 ページで 1 回だけ出す（header.inc.php を通らないモジュールでも使えるように。JS は二重に読んでも 1 回だけ登録する）
+        $assets = '';
+        if (!self::$assetsLoaded) {
+            self::$assetsLoaded = true;
+            $assets = '<link rel="stylesheet" type="text/css" href="' . hsc(manager_asset('media/style/common/context-menu.css')) . '" />'
+                . '<script src="' . hsc(manager_asset('media/script/context-menu.js')) . '"></script>';
+        }
         $attrs = $this->forButton
             ? " role='menu' popover='auto' data-menu-button"
             : " popover='manual'";
-        return "<div id='" . hsc($this->id) . "' class='contextMenu'{$attrs} style='min-width:{$this->width}px'>{$this->html}</div>";
+        return $assets . "<div id='" . hsc($this->id) . "' class='contextMenu'{$attrs} style='min-width:{$this->width}px'>{$this->html}</div>";
     }
 
     public function getClientScriptObject()

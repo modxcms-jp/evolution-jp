@@ -218,7 +218,6 @@ require_once MODX_CORE_PATH . 'element_list.class.inc.php';
 
             <div id="supplementalNav">
                 <?php
-                $charset = $modx_manager_charset;
                 $supplementalNavItems = [];
 
                 // 右上のユーザーのメニュー（共通のメニュー ContextMenu のボタン版）。項目の出し分けは今までと同じ

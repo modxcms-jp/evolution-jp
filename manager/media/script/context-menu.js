@@ -3,19 +3,22 @@
  *
  * 2 通りの開き方がある。
  * - 右クリック・行のアイコン（popover="manual"）: 画面の JS が EvoContextMenu.show(id, x, y) で座標に出す。
- *   閉じるのは、メニューの外のクリック（このファイルが document で受ける）か EvoContextMenu.hide(id)。
+ *   閉じるのは、どこかのクリック（メニューの中を含む。このファイルが document で受ける）か EvoContextMenu.hide(id)。
+ *   メニューの要素は ContextMenu::render() が popover="manual" で出す（要素の style を直接変えて出す書き方は使えない）。
  * - ボタン（popover="auto"、data-menu-button）: ボタンの popovertarget で開閉する（ボタンをもう一度押すと閉じる）。
  *   ボタンの下に出し、Esc・外のクリックで閉じ（ブラウザーが担う）、ウィンドウの大きさが変わるか iframe（TinyMCE の本文など）を押しても閉じる。
  *   キーボード: ボタンで ↓・↑ で開く。開くと先頭の項目にフォーカスし、↑↓・Home・End で動き、Esc でボタンに戻り、Tab で閉じる。
  *
- * シェルは画面を開き直すたびにスクリプトを動かし直す。header.inc.php が 1 回だけ読み、登録も 1 回だけにする。
+ * シェルは画面を開き直すたびにスクリプトを動かし直すので、登録は 1 回だけにする（二重に読んでも害はない）。
+ * header.inc.php が読むほか、ContextMenu::render() も出す（ヘッダーを通らないモジュールでも使えるように）。
  */
 if (!window.EvoContextMenu) {
     window.EvoContextMenu = (function () {
-        // ボタンの下端からメニューまでの間隔（上のメニューの帯の下端に重ならない値）と、
-        // ボタンの端からメニューの端をはみ出させる幅（メニューの枠と角の丸みをボタンの縁にそろえる）
-        var BUTTON_GAP = 14;
-        var BUTTON_OVERHANG = 12;
+        // ボタンの下端からメニューまでの間隔と、ボタンの端からメニューの端をはみ出させる幅は、
+        // context-menu.css の --evo-menu-gap・--evo-menu-overhang（テーマは --context-menu-button-gap・--context-menu-button-overhang で変える。px で書く）
+        function px(menu, name) {
+            return parseFloat(getComputedStyle(menu).getPropertyValue(name)) || 0;
+        }
 
         function get(id) {
             return document.getElementById(id);
@@ -37,9 +40,6 @@ if (!window.EvoContextMenu) {
             var menu = get(id);
             if (!menu) {
                 return;
-            }
-            if (!menu.hasAttribute('popover')) {
-                menu.setAttribute('popover', 'manual');
             }
             if (!isOpen(menu)) {
                 menu.showPopover();
@@ -84,14 +84,16 @@ if (!window.EvoContextMenu) {
                 return;
             }
             var rect = button.getBoundingClientRect();
+            var gap = px(menu, '--evo-menu-gap');
+            var overhang = px(menu, '--evo-menu-overhang');
             var rtl = getComputedStyle(document.documentElement).direction === 'rtl';
-            menu.style.top = Math.round(rect.bottom + BUTTON_GAP) + 'px';
+            menu.style.top = Math.round(rect.bottom + gap) + 'px';
             if (rtl) {
-                menu.style.left = Math.max(0, Math.round(rect.left - BUTTON_OVERHANG)) + 'px';
+                menu.style.left = Math.max(0, Math.round(rect.left - overhang)) + 'px';
                 menu.style.right = 'auto';
             } else {
                 menu.style.left = 'auto';
-                menu.style.right = Math.max(0, Math.round(document.documentElement.clientWidth - rect.right - BUTTON_OVERHANG)) + 'px';
+                menu.style.right = Math.max(0, Math.round(document.documentElement.clientWidth - rect.right - overhang)) + 'px';
             }
         }, true);
 
@@ -104,7 +106,8 @@ if (!window.EvoContextMenu) {
             if (button) {
                 button.setAttribute('aria-expanded', e.newState === 'open' ? 'true' : 'false');
             }
-            if (e.newState === 'open') {
+            // キーボードで開いたときは、開く側がフォーカスを動かしている（↑ なら末尾）。すでにメニューの中にあれば何もしない
+            if (e.newState === 'open' && !menu.contains(document.activeElement)) {
                 var list = items(menu);
                 if (list.length) {
                     list[0].focus();
