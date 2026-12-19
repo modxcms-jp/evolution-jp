@@ -37,8 +37,9 @@
 
     /* ボタンで開くメニュー: ボタンの下端からの間隔と、ボタンの端からはみ出させる幅（context-menu.js が読む。px で書く） */
     .contextMenu[data-menu-below] {
-        --evo-menu-gap: var(--context-menu-button-gap, 14px);
-        --evo-menu-overhang: var(--context-menu-button-overhang, 12px);
+        --evo-menu-gap: var(--context-menu-button-gap, 0px);
+        --evo-menu-overhang: var(--context-menu-button-overhang, 0px);
+        font-weight: normal;
     }
 
     #mx_contextmenu {
@@ -86,16 +87,9 @@
         cursor: default;
     }
 
-    /* リンクの項目（ボタンで開くメニュー）。下線を付けず、キーボードのフォーカスも乗せたときと同じ見た目にする */
+    /* リンクの項目（ボタンで開くメニュー）。下線を付けない（フォーカスの見た目は項目の共通の規則） */
     a.cntxMnuItem:any-link {
         text-decoration: none;
-    }
-
-    a.cntxMnuItem:focus-visible {
-        border-color: var(--context-menu-item-hover-border-color, #fdfdfd #fdfdfd #dcdcdc);
-        background: var(--context-menu-item-hover-bg, #dde4eb);
-        color: var(--context-menu-item-hover-color, var(--color-text-primary, #333));
-        outline: none;
     }
 
     /* 押せない行（バージョンの表示など） */

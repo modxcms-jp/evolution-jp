@@ -28,6 +28,14 @@ class ContextMenu
     /**
      * ボタンで開くメニューにする（開き方は EvoContextMenu の data-menu-button）
      */
+    /**
+     * 部品の JS・CSS を、すでに出したものとして印を立てる（header.inc.php が全体のページで呼ぶ。render() は出さない）
+     */
+    public static function markAssetsLoaded()
+    {
+        self::$assetsLoaded = true;
+    }
+
     public function forButton()
     {
         $this->forButton = true;
@@ -124,9 +132,10 @@ class ContextMenu
 
     public function render()
     {
-        // 部品の JS・CSS は 1 ページで 1 回だけ出す（header.inc.php を通らないモジュールでも使えるように。JS は二重に読んでも 1 回だけ登録する）
+        // 部品の JS・CSS は、header.inc.php を通る全体のページ（markAssetsLoaded()）と、断片の応答（読み込み済みのページに差し込まれる）では出さない。
+        // header.inc.php を通らないモジュール（完全な HTML を出すもの）では、1 ページで 1 回だけ出す。JS は二重に読んでも 1 回だけ登録する
         $assets = '';
-        if (!self::$assetsLoaded) {
+        if (!self::$assetsLoaded && !evoIsPaneResponse()) {
             self::$assetsLoaded = true;
             $assets = '<link rel="stylesheet" type="text/css" href="' . hsc(manager_asset('media/style/common/context-menu.css')) . '" />'
                 . '<script src="' . hsc(manager_asset('media/script/context-menu.js')) . '"></script>';

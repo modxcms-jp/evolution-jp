@@ -250,7 +250,6 @@ function check(name, ok, detail = '') {
         await userBtn.click();
         await page.keyboard.press('Tab');
         check('右上のユーザーのメニュー: Tab で閉じる', !(await userMenuOpen()));
-        // 既存の右クリックのメニュー（ツリー）が今までどおり開く
         // ↑ で開くと、末尾の項目にフォーカスが移る（開いたあとのフォーカスの移動で上書きされない）
         await page.locator('#supplementalNav .supplementalNav__button').focus();
         await page.keyboard.press('ArrowUp');
@@ -265,6 +264,7 @@ function check(name, ok, detail = '') {
             return document.activeElement === items[items.length - 2];
         }));
         await page.keyboard.press('Escape');
+        // 既存の右クリックのメニュー（ツリー）が今までどおり開く
         await page.locator('#treePane [oncontextmenu]').first().click({ button: 'right' });
         await page.waitForTimeout(300);
         check('ツリーの右クリックメニューが開く', await page.evaluate(() => getComputedStyle(document.getElementById('mx_contextmenu')).visibility === 'visible'));

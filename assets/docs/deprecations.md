@@ -601,7 +601,7 @@ PR・Issue: #2287
 
 共通のメニュー（PHP の `ContextMenu`、JS の `EvoContextMenu`。`manager-components.md`）を、popover で開く形にし、ボタンを押して開くメニューにも使えるようにした。右上のユーザーのメニューがその 1 つ。警告: なし。ツリーの右クリックメニュー（`#mx_contextmenu`）は、開閉をツリーの JS が持ち、項目の出し分け（`applyState()`）だけこの部品を使うので、変えていない。
 
-- 管理画面は popover に対応したブラウザー（Chrome・Edge 114 以降、Firefox 125 以降、Safari 17 以降）が前提。古いブラウザーでは、右上のメニューと、一覧などの右クリックメニューが開かない（`README.md` の動作要件）
+- 管理画面は popover に対応したブラウザー（Chrome・Edge 114 以降、Firefox 125 以降、Safari 17 以降）が前提。古いブラウザーでは、メニューが隠れずに出たままになり、操作できない（`README.md` の動作要件）
 - `ContextMenu::render()` は、メニューの要素を `popover="manual"` で出す（`visibility:hidden` の `style` は無い）。コンストラクターの第 3 引数 `$visible` は無くなった
 - 外のモジュール・プラグインが、`render()` の結果を JS で要素の `style`（`style.visibility = 'visible'`・`style.left`・`style.top`）を直接変えて出していると、メニューが出なくなる（1.3 までの本体と同じ書き方）。`EvoContextMenu.open(メニューの要素, {x, y, opener})`（`x`・`y` はビューポート基準の座標。位置・画面の中への収め方・フォーカス・キー操作・外を押したときに閉じる動きを部品が持つ）と `EvoContextMenu.hide(id)` に替える。表の行から開く画面は `EvoContextMenu.bindRows()`（`context-menu.js` の先頭のコメント）。`EvoContextMenu.get(id)` は今までどおり要素を返す。`document` に自分で閉じる処理を足さなくてよい
 - `ContextMenu::render()` は、部品の JS（`context-menu.js`）と CSS も一緒に出す（1 ページで 1 回）。管理画面のヘッダー（`header.inc.php`）を通らない、完全な HTML を出すモジュールでも使える。JS は二重に読み込まれても 1 回だけ登録する

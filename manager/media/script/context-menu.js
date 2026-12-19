@@ -31,6 +31,11 @@ if (!window.EvoContextMenu) {
             });
         }
 
+        // キーボード（Enter・Space）で押したクリックか。座標を持たない（Chromium は detail が 0、Firefox は座標が 0・0）
+        api.isKeyboardClick = function (e) {
+            return e.detail === 0 || (e.clientX === 0 && e.clientY === 0);
+        };
+
         api.get = function (id) {
             return document.getElementById(id);
         };
@@ -217,7 +222,7 @@ if (!window.EvoContextMenu) {
                 const el = e.target.closest('button[data-row-menu]');
                 if (el) {
                     // Enter・Space で押したクリックは座標を持たない（detail が 0）
-                    show(e, el, e.detail === 0);
+                    show(e, el, api.isKeyboardClick(e));
                 }
             });
 
@@ -299,6 +304,14 @@ if (!window.EvoContextMenu) {
                 toggleButton(button);
                 return;
             }
+            close(false);
+        });
+
+        // 右クリック（ツリーなど）・シェルが画面を替えたとき（戻る・進む）も閉じる
+        document.addEventListener('contextmenu', function () {
+            close(false);
+        });
+        document.addEventListener('evoshell:load', function () {
             close(false);
         });
 

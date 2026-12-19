@@ -139,6 +139,9 @@
     }
 
     #supplementalNav {
+        /* ユーザーのメニュー（共通のメニュー）の位置: ボタンの下端からの間隔と、ボタンの端からのはみ出し */
+        --context-menu-button-gap: 14px;
+        --context-menu-button-overhang: 12px;
         position: absolute;
         /* 項目より 4px 上に置き、下のサブメニューの帯との間を空ける */
         top: calc(var(--topnav-padding-top, 12px) - 4px);

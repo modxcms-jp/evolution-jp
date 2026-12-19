@@ -57,7 +57,13 @@ echo $cm->render();
         contextm.children[0].style.display = canExecute ? '' : 'none';
         contextm.children[1].style.display = canExecute ? 'none' : '';
         e = e || window.event;
-        EvoContextMenu.open(contextm, {x: e.clientX, y: e.clientY, rtl: <?= $modx_textdir === 'rtl' ? 'true' : 'false' ?>, opener: e.target.closest('button, a')});
+        var opener = e.target.closest('button, a');
+        EvoContextMenu.open(contextm, {
+            x: e.clientX, y: e.clientY,
+            anchor: EvoContextMenu.isKeyboardClick(e) ? opener : null,
+            rtl: <?= $modx_textdir === 'rtl' ? 'true' : 'false' ?>,
+            opener: opener
+        });
 
         if (e.stopPropagation) {
             e.stopPropagation();
