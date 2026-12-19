@@ -90,6 +90,17 @@ function check(name, ok, detail = '') {
             badFull.status() === 200 && badFullTables === 1 && !/Fatal error|Parse error|SQL syntax/.test(badFullText),
             JSON.stringify({ status: badFull.status(), tables: badFullTables }));
 
+        // 行が出る並べ替え（TV の並べ替え順・プラグインとチャンクの状態）が、エラーにならず表で開く
+        for (const url of ['index.php?a=139&orderby=rank&orderdir=desc', 'index.php?a=140&orderby=status', 'index.php?a=142&orderby=status']) {
+            const sortRes = await page.goto(config.manager + url);
+            await waitForIdle(page);
+            const sortTables = await page.locator('#mainPane [data-element-list] table').count();
+            const sortText = await page.content();
+            check(`一覧 ${url}: 並べ替えて表が出る`,
+                sortRes.status() === 200 && sortTables === 1 && !/Fatal error|Parse error|SQL syntax/.test(sortText),
+                JSON.stringify({ status: sortRes.status(), tables: sortTables }));
+        }
+
         // 2-3. 上のメニュー（manager/frames/menu.php の $tabs）。管理者は 7 つのタブが出て、タブごとに 1 つの項目が出る。
         // 名前ではなく href で見る（表示名を変えても直さなくてよい）
         const menu = await page.evaluate(() => {

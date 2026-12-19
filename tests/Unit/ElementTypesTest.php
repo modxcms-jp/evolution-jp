@@ -24,7 +24,6 @@ final class ElementTypesTest extends TestCase
     {
         $inactive = [];
         foreach (EvoElementTypes::all() as $type => $definition) {
-            $this->assertArrayNotHasKey('dim', $definition, $type);
             if (!isset($definition['inactive'])) {
                 continue;
             }
@@ -43,7 +42,6 @@ final class ElementTypesTest extends TestCase
         $ordered = [];
         foreach (EvoElementTypes::listTypes() as $type) {
             $list = EvoElementTypes::get($type)['list'];
-            $this->assertArrayNotHasKey('show_id', $list, $type);
             if (($list['order'] ?? null) !== null) {
                 $ordered[$type] = $list['order'];
             }

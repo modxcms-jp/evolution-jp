@@ -82,6 +82,25 @@ final class ElementListTest extends TestCase
         $this->assertSame('category ASC, name ASC, e.id ASC', EvoElementList::orderBy('chunk', '', 'asc', ''));
     }
 
+    public function testColumnSortKeysAreAllowed(): void
+    {
+        global $_lang;
+        $saved = $_lang;
+        $_lang = ['_' => '_']; // lang() が $modx を作らないよう、空でない辞書を置く（無いキーはキーのまま返る）
+        try {
+            foreach (EvoElementTypes::listTypes() as $type) {
+                $allowed = array_keys(EvoElementList::sortColumns($type));
+                foreach (EvoElementList::columns($type) as $column) {
+                    if (isset($column['sort'])) {
+                        $this->assertContains($column['sort'], $allowed, $type);
+                    }
+                }
+            }
+        } finally {
+            $_lang = $saved;
+        }
+    }
+
     public function testUnknownTypeThrows(): void
     {
         $this->expectException(InvalidArgumentException::class);

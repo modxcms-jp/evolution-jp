@@ -548,7 +548,7 @@ PR・Issue: #2130
 | 「チャンク」タブ（`#tabChunks`） | チャンク一覧 `index.php?a=140` | `[data-element-list="chunk"]` |
 | 「スニペット」タブ（`#tabSnippets`） | スニペット一覧 `index.php?a=141` | `[data-element-list="snippet"]` |
 | 「プラグイン」タブ（`#tabPlugins`） | プラグイン一覧 `index.php?a=142` | `[data-element-list="plugin"]` |
-| 「エレメント一覧」タブ（`#tabCategory`。全種類をカテゴリー別に並べ、カテゴリーの削除リンクがあった） | カテゴリー一覧 `index.php?a=143`（カテゴリーの名前・種類ごとのエレメントの数・名前の変更・削除。エレメントは種類ごとの一覧にカテゴリー別に並ぶ） | `[data-element-categories]` |
+| 「エレメント一覧」タブ（`#tabCategory`。全種類をカテゴリー別に並べ、カテゴリーの削除リンクがあった） | カテゴリー一覧 `index.php?a=143`（カテゴリーの名前・種類ごとのエレメントの数・名前の変更・削除。エレメントは種類ごとの一覧に並び、既定ではカテゴリー名の順） | `[data-element-categories]` |
 
 - `index.php?a=76` は、ほかの存在しない `a` と同じ扱い（「まだ実装されていない機能」の画面）になる。転送はしない。ブックマークと、外のプラグイン・モジュールのリンクは、上の表の番号に直す。プラグインが `OnManagerMainFrameHeaderHTMLBlock` などで画面の番号 76 を見ている枝は、動かなくなる
 - タブの id（`#elementsPane` と、表の 6 つの `#tab…`）と JS の変数 `tpElements` は無くなった。外のテーマの CSS・プラグインの JS は、表の属性（`<div class="sectionBody" data-element-list="template">` など）で選ぶ。一覧の中身は `DataTable` の表（`[data-table="element-list"]`。ID・名前・カテゴリー・説明の列と、検索・カテゴリーの絞り込み・並べ替え・ページ送り）になり、カテゴリーごとの入れ子の `ul` は無くなった（外側の `data-element-list` は同じ）
