@@ -352,6 +352,15 @@ fieldset.tab-page {
     text-decoration: line-through;
 }
 
+/* テーマの「.grid a { color }」（層の外）に負けないよう、表の中は詳細度を上げる（エレメントの一覧・ユーザー管理のブロック中のユーザー） */
+.grid .unpublished a {
+    color: var(--tree-unpublished-color, #b68282);
+}
+
+.grid .disabledPlugin a {
+    color: var(--disabled-plugin-color, #aaa);
+}
+
 /* 汎用のクラス */
 /* 編集画面の入力欄（theme-variables.md の「フォーム部品」）。テーマの入力欄の規則と詳細度で張り合うので、層に入れない */
 /* TV の欄は、テーマの欄の地に関係なく白い地にする */

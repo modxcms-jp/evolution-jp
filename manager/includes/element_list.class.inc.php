@@ -101,18 +101,9 @@ final class EvoElementList
     public static function orderBy(string $type, string $orderby, string $orderdir, string $q = ''): string
     {
         $columns = self::sortColumns($type);
-        if (isset($columns[$orderby])) {
-            $expressions = $columns[$orderby];
-            $expressions[0] .= $orderdir === 'desc' ? ' DESC' : ' ASC';
-        } else {
-            $expressions = ['category ASC'];
-            $order = self::definition($type)['list']['order'] ?? null;
-            if ($order !== null) {
-                $expressions[] = "e.{$order['field']} ASC";
-            }
-            $expressions[] = 'name ASC';
-            $expressions[] = 'e.id ASC';
-        }
+        $allowed = isset($columns[$orderby]);
+        $expressions = $columns[$allowed ? $orderby : 'category'];
+        $expressions[0] .= $allowed && $orderdir === 'desc' ? ' DESC' : ' ASC';
         if (ctype_digit($q)) {
             array_unshift($expressions, 'e.id=' . (int) $q . ' DESC');
         }
@@ -213,8 +204,9 @@ final class EvoElementList
                 'html' => true,
                 'format' => function ($value, array $row) use ($type, $definition) {
                     $link = '<a href="' . hsc(self::editUrl($type, $row['id'])) . '">' . hsc((string) $value) . '</a>';
-                    $class = self::inactiveClass($definition, $row);
-                    return $class === '' ? $link : '<span class="' . hsc($class) . '">' . $link . '</span>';
+                    return self::isInactive($definition, $row)
+                        ? '<span class="' . hsc($definition['inactive']['class']) . '">' . $link . '</span>'
+                        : $link;
                 },
             ],
             ['key' => 'category', 'label' => lang('categories'), 'sort' => 'category'],
@@ -244,8 +236,9 @@ final class EvoElementList
                 'label' => lang('element_list_status'),
                 'sort' => 'status',
                 'class' => 'is-shrink',
-                'format' => function ($value) use ($inactive) {
-                    return (string) $value === $inactive['value'] ? lang($inactive['label']) : '';
+                'sortFirst' => $inactive['value'] === '1' ? 'desc' : 'asc', // 無効・非公開が最初のクリックで先頭に来る向き
+                'format' => function ($value, array $row) use ($definition, $inactive) {
+                    return self::isInactive($definition, $row) ? lang($inactive['label']) : '';
                 },
             ];
         }
@@ -293,14 +286,11 @@ final class EvoElementList
         return implode(' AND ', $conditions);
     }
 
-    /** inactive の条件に合う行の class。合わなければ（inactive の無い種類も）空文字 */
-    private static function inactiveClass(array $definition, array $row): string
+    /** 行が inactive の条件に合う（使われていない）か。inactive の無い種類は常に false */
+    private static function isInactive(array $definition, array $row): bool
     {
         $inactive = $definition['inactive'] ?? null;
-        if ($inactive === null || (string) ($row['inactive'] ?? '') !== $inactive['value']) {
-            return '';
-        }
-        return $inactive['class'];
+        return $inactive !== null && (string) ($row['inactive'] ?? '') === $inactive['value'];
     }
 
     /** 編集画面の URL。エスケープ前の文字列 */
