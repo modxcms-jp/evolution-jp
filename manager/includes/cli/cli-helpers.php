@@ -303,3 +303,74 @@ function cli_export_snapshot_mysqldump($path, array $tables, array $structureOnl
     }
     return true;
 }
+
+/**
+ * InnoDB でない本体の表があるときの文（migrate の出来事の表示と、cli_upgrade_preflight() が使う）
+ */
+function cli_innodb_message(array $tables): string
+{
+    return 'These core tables are not InnoDB: ' . implode(', ', $tables) . '. '
+        . 'Convert them to InnoDB with the installer (install/) before running php evo.php migrate.';
+}
+
+/**
+ * migrate が upgrade() の前に行う、サイトの今の状態で決まる確かめ（何も変えない）。migrate と system:upgrade が呼ぶ。
+ * 最初に当たった問題の文を返す。問題が無ければ null。
+ * $convertUtf8mb4 は --convert-utf8mb4（true）・--skip-utf8mb4（false）の選択。選ばなかったときは null
+ */
+function cli_upgrade_preflight(?bool $convertUtf8mb4): ?string
+{
+    // baseline を通していない DB は、Web のアップデーター（install/）で上げる（EvoMigrator::requiresInstaller()）
+    try {
+        $requiresInstaller = (new EvoMigrator())->requiresInstaller();
+    } catch (Throwable $e) {
+        return 'Error: ' . $e->getMessage();
+    }
+    if ($requiresInstaller) {
+        return 'This database has not been upgraded with the installer yet. '
+            . 'Upgrade it with the installer (install/) instead of php evo.php migrate.';
+    }
+
+    // InnoDB でない本体の表が残っていれば、upgrade() も同じ確かめで中断する
+    $prefix = (string) db()->table_prefix;
+    $nonInnodbTables = EvoSetup::nonInnodbTables($prefix);
+    if ($nonInnodbTables) {
+        return cli_innodb_message($nonInnodbTables);
+    }
+
+    // utf8mb4 への変換は時間がかかり、text 系の列の型が広がって戻せないので、対象の表があるときは選ばせる
+    $utf8mb4Targets = EvoSetup::utf8mb4Targets($prefix);
+    if ($utf8mb4Targets === null) {
+        return 'Error: could not list the tables to convert to utf8mb4: ' . db()->getLastError();
+    }
+    if ($utf8mb4Targets && $convertUtf8mb4 === null) {
+        return 'These core tables are not utf8mb4_general_ci: ' . implode(', ', $utf8mb4Targets) . ".\n"
+            . "Run php evo.php migrate again with one of these options:\n"
+            . "  --convert-utf8mb4  convert them to utf8mb4_general_ci (takes time on a large site; text columns get wider and it cannot be undone)\n"
+            . '  --skip-utf8mb4     leave them as they are';
+    }
+
+    if (!EvoSetup::configWritable()) {
+        return 'manager/includes/config.inc.php is not writable by this user. '
+            . 'Run php evo.php migrate as the user of the web server, or fix the owner of the file.';
+    }
+
+    return null;
+}
+
+/**
+ * スナップショットの書き手（EvoBackupManager::createSnapshot() の 'writer'）。管理画面のスナップショットと同じ中身にする
+ * （プレフィックスのテーブルだけ、ルーチンとトリガーなし、ログの表は構造だけ）。$driver は mysqldump か php
+ */
+function cli_snapshot_writer(string $driver): callable
+{
+    return function ($path, array $tables, array $structureOnly) use ($driver) {
+        if (!$tables) {
+            cli_usage('Error: no tables found with the configured prefix.');
+        }
+        if ($driver === 'php') {
+            return EvoSqlDump::writeFile($path, $tables, ['drop' => true, 'structureOnly' => $structureOnly]);
+        }
+        return cli_export_snapshot_mysqldump($path, $tables, $structureOnly);
+    };
+}
