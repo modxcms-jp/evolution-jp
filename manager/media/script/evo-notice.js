@@ -5,10 +5,11 @@
  * EvoNotice.show(message, options)
  * - message: 文字列。文字として出す（HTML にしない）
  * - 3 秒で消える。× で閉じられる。乗せている間・中にフォーカスがある間は消さない
- * - options.action: 知らせの中に表示するボタン 1 つ（「元に戻す」など）。{label, post} か {label, onClick}
+ * - options.action: 知らせの中に表示するボタン 1 つ（「元に戻す」など）。{label, post}
  *   - label: ボタンの文字。文字として表示する
  *   - post: 押したときに POST する URL（EvoCsrf.post()。CSRF トークンが付く）
- *   - onClick: 押したときに呼ぶ関数（post の代わり）
+ *   押すとボタンを押せなくし（二度押しで 2 回送らない）、送ってから知らせを閉じる。
+ *   未保存の確認でキャンセルされて送らなかったときは、知らせを残してボタンを押せる状態に戻す
  *   ボタンを持つ知らせは 10 秒で消える。F8 でボタンへフォーカスを移せる（フォーカスがある間は消えない）。
  *   フォーカスが中にあるときの Esc は、知らせを閉じてフォーカスを元の場所へ戻す
  */
@@ -132,12 +133,15 @@
         button.setAttribute('aria-keyshortcuts', ACTION_KEY);
         button.title = String(action.label) + ' (' + ACTION_KEY + ')';
         button.addEventListener('click', function () {
-            close(item);
-            if (typeof action.onClick === 'function') {
-                action.onClick();
-            } else if (action.post) {
-                window.EvoCsrf.post(action.post);
+            if (button.disabled) {
+                return;
             }
+            button.disabled = true;
+            if (window.EvoCsrf.post(action.post) === false) {
+                button.disabled = false;
+                return;
+            }
+            close(item);
         });
         return button;
     }

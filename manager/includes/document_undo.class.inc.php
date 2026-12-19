@@ -22,7 +22,7 @@ final class EvoDocumentUndo
     /**
      * 移動したことを、「元に戻す」のボタンつきで知らせる
      *
-     * @param array $origins 文書の ID => ['parent' => 移す前の親, 'menuindex' => 移す前の並び順]（DocAPI の move() の origins）
+     * @param array $origins 文書の ID => ['parent' => 移す前の親, 'menuindex' => 移す前の並び順, 'editedby' => 移す前の editedby]（DocAPI の move() の origins）
      * @param int $movedTo 移動先
      */
     public static function noticeMoved(array $origins, int $movedTo): void
@@ -39,12 +39,12 @@ final class EvoDocumentUndo
     {
         $docs = [];
         $rs = db()->select(
-            'id, deletedon',
+            'id, parent, deletedon',
             '[+prefix+]site_content',
             sprintf('id IN (%s) AND deleted=1', implode(',', array_map('intval', $ids)))
         );
         while ($row = db()->getRow($rs)) {
-            $docs[(int)$row['id']] = (int)$row['deletedon'];
+            $docs[(int)$row['id']] = ['parent' => (int)$row['parent'], 'deletedon' => (int)$row['deletedon']];
         }
         if (!$docs) {
             manager()->notice(lang('notice_deleted'));
@@ -56,14 +56,18 @@ final class EvoDocumentUndo
     /**
      * 移動を控えて、番号を返す
      *
-     * @param array $origins 文書の ID => ['parent' => 移す前の親, 'menuindex' => 移す前の並び順]
+     * @param array $origins 文書の ID => ['parent' => 移す前の親, 'menuindex' => 移す前の並び順, 'editedby' => 移す前の editedby]
      * @param int $movedTo 移動先
      */
     public static function rememberMove(array $origins, int $movedTo): string
     {
         $docs = [];
         foreach ($origins as $id => $origin) {
-            $docs[(int)$id] = ['parent' => (int)$origin['parent'], 'menuindex' => (int)$origin['menuindex']];
+            $docs[(int)$id] = [
+                'parent' => (int)$origin['parent'],
+                'menuindex' => (int)$origin['menuindex'],
+                'editedby' => (int)$origin['editedby'],
+            ];
         }
         return self::remember(['kind' => 'move', 'docs' => $docs, 'to' => $movedTo]);
     }
@@ -115,15 +119,18 @@ final class EvoDocumentUndo
     }
 
     /**
-     * 控えの操作を元に戻す。先に全件を確かめ、1 件でも戻せなければ何も変えない。キャッシュの消去まで行う
+     * 控えの操作を元に戻す。キャッシュの消去まで行う。
+     * 先に全件を確かめ、1 件でも戻せなければ何も変えない。確かめを通ったあとに途中で止まったとき
+     * （プラグインが止めた・更新に失敗した）は、そこまでに戻した文書は戻ったままになる
      *
      * @param array $entry take() の控え
-     * @return array ['error' => 戻せなかった理由（空なら戻した）, 'parent' => 戻した文書の親（戻り先の一覧）,
-     *     'docs' => 戻した文書の ID]
+     * @return array ['error' => 戻せなかった理由（空なら戻した）, 'parent' => 操作の前の親（戻り先の一覧）,
+     *     'docs' => 実際に戻した文書の ID]
      */
     public static function undo(array $entry): array
     {
         evo()->loadExtension('DocAPI');
+        $parent = (int)(reset($entry['docs'])['parent'] ?? 0);
         $ids = array_keys($entry['docs']);
         $rows = [];
         if ($ids) {
@@ -144,13 +151,13 @@ final class EvoDocumentUndo
             }
         }
         if (!$ids || $changed) {
-            return self::result(sprintf(lang('undo_changed'), implode(', ', $changed)));
+            return self::result(sprintf(lang('notice_undo_changed'), implode(', ', $changed)), $parent);
         }
-        $result = $entry['kind'] === 'move' ? self::undoMove($entry) : self::undoTrash($entry, $rows);
+        $result = $entry['kind'] === 'move' ? self::undoMove($entry) : self::undoTrash($entry);
         if ($result['docs']) {
             evo()->clearCache();
         }
-        return $result;
+        return self::result($result['error'], $parent, $result['docs']);
     }
 
     /**
@@ -184,12 +191,12 @@ final class EvoDocumentUndo
     }
 
     /** 文書が、操作した直後のままか（移動: 親が移動先のまま。削除: 同じときにゴミ箱へ移したまま） */
-    private static function isAsLeft(array $entry, array $row, $before): bool
+    private static function isAsLeft(array $entry, array $row, array $before): bool
     {
         if ($entry['kind'] === 'move') {
             return (int)$row['parent'] === (int)$entry['to'];
         }
-        return (int)$row['deleted'] === 1 && (int)$row['deletedon'] === (int)$before;
+        return (int)$row['deleted'] === 1 && (int)$row['deletedon'] === $before['deletedon'];
     }
 
     private static function result(string $error, int $parent = 0, array $docs = []): array
@@ -197,16 +204,16 @@ final class EvoDocumentUndo
         return ['error' => $error, 'parent' => $parent, 'docs' => $docs];
     }
 
-    /** 元の親ごとにまとめて、元の親と並び順へ移し直す。確かめは通常の移動（a=52）と同じ */
+    /** 元の親ごとにまとめて、元の親・並び順・editedby へ移し直す。確かめは通常の移動（a=52）と同じ */
     private static function undoMove(array $entry): array
     {
         $to = (int)$entry['to'];
         $groups = [];
         foreach ($entry['docs'] as $id => $origin) {
-            $groups[$origin['parent']][$id] = $origin['menuindex'];
+            $groups[$origin['parent']][$id] = $origin;
         }
-        foreach ($groups as $parent => $menuindexes) {
-            $ids = array_keys($menuindexes);
+        foreach ($groups as $parent => $origins) {
+            $ids = array_keys($origins);
             $denial = manager()->moveDenial($ids, $parent, $to);
             if ($denial['message'] !== '') {
                 return self::result($denial['message']);
@@ -218,21 +225,21 @@ final class EvoDocumentUndo
             }
         }
         $done = [];
-        foreach ($groups as $parent => $menuindexes) {
-            $moved = evo()->doc->move(array_keys($menuindexes), $parent, $menuindexes);
+        foreach ($groups as $parent => $origins) {
+            $moved = evo()->doc->move(array_keys($origins), $parent, $origins);
+            $done = array_merge($done, $moved['moved']);
             if ($moved['error'] !== '') {
-                return self::result($moved['error'], 0, $done ?: array_keys($menuindexes));
+                return self::result($moved['error'], 0, $done);
             }
-            $done = array_merge($done, array_keys($menuindexes));
         }
-        return self::result('', (int)array_key_first($groups), $done);
+        return self::result('', 0, $done);
     }
 
     /** ゴミ箱から戻す。確かめと戻す処理は、ゴミ箱から戻す操作（a=63）と同じ（子孫も一緒に戻る） */
-    private static function undoTrash(array $entry, array $rows): array
+    private static function undoTrash(array $entry): array
     {
         $plans = [];
-        foreach ($entry['docs'] as $id => $deletedon) {
+        foreach ($entry['docs'] as $id => $before) {
             if (!manager()->isDocumentInScope($id)) {
                 return self::result(sprintf('%s (ID:%d)', lang('access_permission_denied'), $id));
             }
@@ -244,13 +251,18 @@ final class EvoDocumentUndo
             $plans[$id] = $check;
         }
         $done = [];
+        // 先に戻した文書と一緒に戻った文書（親と子を両方選んで削除したときの子など）。もう一度は戻さない（イベントを 2 回発火させない）
+        $restored = [];
         foreach ($plans as $id => $check) {
-            $warning = evo()->doc->restore($id, $check['children'], $check['ancestors']);
-            if ($warning !== '') {
-                return self::result(sprintf('ID:%d %s', $id, $warning), 0, $done);
+            if (!isset($restored[$id])) {
+                $warning = evo()->doc->restore($id, $check['children'], $check['ancestors']);
+                if ($warning !== '') {
+                    return self::result(sprintf('ID:%d %s', $id, $warning), 0, $done);
+                }
+                $restored += array_fill_keys(array_merge([$id], $check['children'], $check['ancestors']), true);
             }
             $done[] = $id;
         }
-        return self::result('', (int)$rows[$done[0]]['parent'], $done);
+        return self::result('', 0, $done);
     }
 }

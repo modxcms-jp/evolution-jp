@@ -12,7 +12,7 @@ include_once MODX_CORE_PATH . 'controls/child_document_list_state.class.php';
 // 戻せなかったときは、移った先の画面のダイアログで知らせる（値は文字として表示する）
 $entry = EvoDocumentUndo::take(get_strvar('token'));
 if (!$entry) {
-    manager()->noticeDialog(hsc(lang('undo_expired')), lang('undo_failed_title'));
+    manager()->noticeDialog(hsc(lang('notice_undo_expired')), lang('notice_undo_failed_title'));
     header('Location: index.php?a=2&refresh=tree');
     return;
 }
@@ -26,11 +26,12 @@ $result = EvoDocumentUndo::undo($entry);
 EvoDocumentUndo::writeLog($entry, $result['docs']);
 
 if ($result['error'] !== '') {
-    manager()->noticeDialog(hsc($result['error']), lang('undo_failed_title'));
+    // 理由の中の改行は、EvoDialog が <br> にする
+    manager()->noticeDialog(hsc($result['error']), lang('notice_undo_failed_title'));
 } else {
     manager()->notice(lang('notice_undone'));
 }
-// 戻り先は、ゴミ箱から戻す操作（a=63）と同じ（親の一覧。ルートの文書はダッシュボード）
+// 戻り先は、戻せたときも戻せなかったときも、操作の前の親の一覧（ルートの文書はダッシュボード。ゴミ箱から戻す a=63 と同じ）
 if ($result['parent']) {
     header('Location: ' . ChildDocumentListState::returnUrl($result['parent']));
 } else {

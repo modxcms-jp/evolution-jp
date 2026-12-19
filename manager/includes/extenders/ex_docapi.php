@@ -1659,27 +1659,32 @@ class DocAPI
      *
      * @param int[] $ids 確かめたあとの文書
      * @param int $parent 移動先
-     * @param array $menuindexes 文書の ID => 並び順（移動を取り消すときの、元の並び順）。
-     *     指定のない文書は、渡した順に移動先の末尾へ置く（auto_menuindex がオフなら 0 から）
-     * @return array ['error' => 途中で失敗した理由（空なら移した）,
-     *     'origins' => [文書の ID => ['parent' => 移す前の親, 'menuindex' => 移す前の並び順]]]
+     * @param array $restore 移動を取り消すときの、元の値。文書の ID => ['menuindex' => 並び順, 'editedby' => editedby]（origins の形）。
+     *     指定のない文書は、渡した順に移動先の末尾へ置き（auto_menuindex がオフなら 0 から）、editedby はログイン中の利用者にする
+     * @return array ['error' => 途中で失敗した理由（空なら移した）, 'moved' => 実際に移した文書の ID,
+     *     'origins' => [文書の ID => ['parent' => 移す前の親, 'menuindex' => 移す前の並び順, 'editedby' => 移す前の editedby]]]
      */
-    public function move(array $ids, $parent, array $menuindexes = [])
+    public function move(array $ids, $parent, array $restore = [])
     {
         $ids = array_values(array_unique(array_map('intval', $ids)));
         $parent = (int)$parent;
         $origins = [];
-        $rs = db()->select('id, parent, menuindex', '[+prefix+]site_content', sprintf('id IN (%s)', implode(',', $ids)));
+        $moved = [];
+        $rs = db()->select('id, parent, menuindex, editedby', '[+prefix+]site_content', sprintf('id IN (%s)', implode(',', $ids)));
         if (!$rs) {
-            return ['error' => "An error occured while attempting to find the resources' current parents.", 'origins' => []];
+            return ['error' => "An error occured while attempting to find the resources' current parents.", 'moved' => [], 'origins' => []];
         }
         while ($row = db()->getRow($rs)) {
-            $origins[(int)$row['id']] = ['parent' => (int)$row['parent'], 'menuindex' => (int)$row['menuindex']];
+            $origins[(int)$row['id']] = [
+                'parent' => (int)$row['parent'],
+                'menuindex' => (int)$row['menuindex'],
+                'editedby' => (int)$row['editedby'],
+            ];
         }
 
         // 移動先を先にフォルダーにしておく（あとの更新が途中で止まっても、子が入った親が isfolder=0 のままにならない）
         if (!$this->markAsFolder($parent)) {
-            return ['error' => 'An error occured while attempting to change the new parent to a folder.', 'origins' => []];
+            return ['error' => 'An error occured while attempting to change the new parent to a folder.', 'moved' => [], 'origins' => []];
         }
 
         $next = 0;
@@ -1692,25 +1697,27 @@ class DocAPI
         foreach ($ids as $id) {
             $fields = [
                 'parent' => $parent,
-                'editedby' => $userId,
-                'menuindex' => isset($menuindexes[$id]) ? (int)$menuindexes[$id] : $next++,
+                'editedby' => isset($restore[$id]) ? (int)$restore[$id]['editedby'] : $userId,
+                'menuindex' => isset($restore[$id]) ? (int)$restore[$id]['menuindex'] : $next++,
             ];
             if (!db()->update($fields, '[+prefix+]site_content', where('id', '=', $id))) {
                 return [
                     'error' => 'An error occured while attempting to move the resource to the new parent.',
+                    'moved' => $moved,
                     'origins' => $origins,
                 ];
             }
+            $moved[] = $id;
         }
 
         // 子が残らない元の親は、フォルダーでなくする
         foreach (array_unique(array_column($origins, 'parent')) as $oldParent) {
             $error = $this->unmarkEmptyFolder($oldParent);
             if ($error !== '') {
-                return ['error' => $error, 'origins' => $origins];
+                return ['error' => $error, 'moved' => $moved, 'origins' => $origins];
             }
         }
-        return ['error' => '', 'origins' => $origins];
+        return ['error' => '', 'moved' => $moved, 'origins' => $origins];
     }
 
     /**

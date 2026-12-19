@@ -219,12 +219,13 @@ function check(name, ok, detail = '') {
         sql(`DELETE FROM ${moduleTable} WHERE name='${smokeModule}'`);
 
         // 2-2f. リソースの削除・移動のあとの知らせの「元に戻す」（a=145）。親 2 件と子・孫を SQL で作り、子リソースの一覧（a=120）の
-        // 行のメニューから削除 → 「元に戻す」で子孫ごと戻る、移動（a=52）→「元に戻す」で元の親と並び順に戻る。
+        // 行のメニューから削除 → 「元に戻す」で子孫ごと戻る、移動（a=52）→「元に戻す」で元の親と並び順に戻る、2 行を選んで一括の削除 → 「元に戻す」で戻る。
+        // 「元に戻す」は続けて 2 回押し、POST が 1 本だけ出ることも見る（二度押しで「もう元に戻せません」にならない）。
         // シェルの移動と全体の読み込みの両方で行う
         const contentTable = `${config.tablePrefix}site_content`;
-        const undoIds = '99901,99902,99903,99904';
+        const undoIds = '99901,99902,99903,99904,99905';
         const undoState = () => sql(`SELECT GROUP_CONCAT(CONCAT(id,':',parent,':',menuindex,':',deleted) ORDER BY id SEPARATOR ' ') FROM ${contentTable} WHERE id IN (${undoIds})`);
-        const undoStart = '99901:0:90:0 99902:99901:3:0 99903:99902:0:0 99904:0:91:0';
+        const undoStart = '99901:0:90:0 99902:99901:3:0 99903:99902:0:0 99904:0:91:0 99905:99901:5:0';
         const pressUndo = async () => {
             const posts = [];
             const onUndo = r => { if (r.request().method() === 'POST' && /[?&]a=145(&|$)/.test(r.url())) { posts.push(r.status()); } };
@@ -232,7 +233,15 @@ function check(name, ok, detail = '') {
             await page.waitForSelector('#evoNotice .evo-notice-action', { timeout: 15000 }).catch(() => {});
             await waitForIdle(page);
             const label = await page.locator('#evoNotice .evo-notice-action').last().textContent().catch(() => '');
-            await page.locator('#evoNotice .evo-notice-action').last().click().catch(() => {});
+            await page.evaluate(() => {
+                const buttons = document.querySelectorAll('#evoNotice .evo-notice-action');
+                const button = buttons[buttons.length - 1];
+                if (button) {
+                    button.click();
+                    button.click();
+                }
+            });
+            await page.waitForFunction(() => Array.from(document.querySelectorAll('#evoNotice .evo-notice-message')).length > 0 && !document.querySelector('#evoNotice .evo-notice-action'), null, { timeout: 15000 }).catch(() => {});
             await page.waitForSelector('#mainPane tbody button[data-row-menu="99902"]', { timeout: 15000 }).catch(() => {});
             await waitForIdle(page);
             page.off('response', onUndo);
@@ -244,7 +253,8 @@ function check(name, ok, detail = '') {
                 (99901, 'document', 'text/html', 'smoke undo A', 0, 1, 90, 0, 'smoke-undo-a', ''),
                 (99902, 'document', 'text/html', 'smoke undo A-1', 99901, 1, 3, 0, 'smoke-undo-a-1', ''),
                 (99903, 'document', 'text/html', 'smoke undo A-1-1', 99902, 0, 0, 0, 'smoke-undo-a-1-1', ''),
-                (99904, 'document', 'text/html', 'smoke undo B', 0, 0, 91, 0, 'smoke-undo-b', '')`);
+                (99904, 'document', 'text/html', 'smoke undo B', 0, 0, 91, 0, 'smoke-undo-b', ''),
+                (99905, 'document', 'text/html', 'smoke undo A-2', 99901, 0, 5, 0, 'smoke-undo-a-2', '')`);
             const openList = async () => {
                 if (full) {
                     await page.goto(config.manager + 'index.php?a=120&id=99901');
@@ -266,8 +276,8 @@ function check(name, ok, detail = '') {
             const trashed = undoState();
             const undoneTrash = await pressUndo();
             check(`リソースの削除 → 知らせの「元に戻す」で子孫ごと戻る（${mode}）`,
-                trashed === '99901:0:90:0 99902:99901:3:1 99903:99902:0:1 99904:0:91:0' && undoState() === undoStart
-                && undoneTrash.label !== '' && undoneTrash.posts.includes(302) && /a=120&id=99901/.test(page.url())
+                trashed === '99901:0:90:0 99902:99901:3:1 99903:99902:0:1 99904:0:91:0 99905:99901:5:0' && undoState() === undoStart
+                && undoneTrash.label !== '' && undoneTrash.posts.join() === '302' && await page.locator('dialog.evo-dialog[open]').count() === 0 && /a=120&id=99901/.test(page.url())
                 && !/Fatal error|Uncaught|Parse error|Warning:/.test(await page.content()),
                 JSON.stringify({ trashed, after: undoState(), undoneTrash, url: page.url() }));
 
@@ -282,10 +292,26 @@ function check(name, ok, detail = '') {
             const moved = undoState();
             const undoneMove = await pressUndo();
             check(`リソースの移動 → 知らせの「元に戻す」で元の親と並び順に戻る（${mode}）`,
-                moved === '99901:0:90:0 99902:99904:1:0 99903:99902:0:0 99904:0:91:0' && undoState() === undoStart
-                && undoneMove.label !== '' && undoneMove.posts.includes(302) && /a=120&id=99901/.test(page.url())
+                moved === '99901:0:90:0 99902:99904:1:0 99903:99902:0:0 99904:0:91:0 99905:99901:5:0' && undoState() === undoStart
+                && undoneMove.label !== '' && undoneMove.posts.join() === '302' && /a=120&id=99901/.test(page.url())
                 && !/Fatal error|Uncaught|Parse error|Warning:/.test(await page.content()),
                 JSON.stringify({ moved, after: undoState(), undoneMove, url: page.url() }));
+
+            await openList();
+            for (const id of [99902, 99905]) {
+                await page.locator(`#mainPane tbody input[name="batch[]"][value="${id}"]`).check();
+            }
+            await page.locator('button[data-batch-op="delete"]').click();
+            await page.waitForSelector('dialog.evo-dialog[open]', { timeout: 15000 }).catch(() => {});
+            await clickAlertOk(page);
+            await page.waitForSelector('#evoNotice .evo-notice-action', { timeout: 15000 }).catch(() => {});
+            const batchTrashed = undoState();
+            const undoneBatch = await pressUndo();
+            check(`リソースの一括の削除 → 知らせの「元に戻す」で選んだ分と子孫が戻る（${mode}）`,
+                batchTrashed === '99901:0:90:0 99902:99901:3:1 99903:99902:0:1 99904:0:91:0 99905:99901:5:1' && undoState() === undoStart
+                && undoneBatch.label !== '' && undoneBatch.posts.join() === '302' && /a=120&id=99901/.test(page.url())
+                && !/Fatal error|Uncaught|Parse error|Warning:/.test(await page.content()),
+                JSON.stringify({ batchTrashed, after: undoState(), undoneBatch, url: page.url() }));
         }
         sql(`DELETE FROM ${contentTable} WHERE id IN (${undoIds})`);
 

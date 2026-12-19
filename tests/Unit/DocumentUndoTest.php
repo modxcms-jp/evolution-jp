@@ -27,10 +27,10 @@ final class DocumentUndoTest extends TestCase
 
     public function testRememberedMoveIsTakenOnce(): void
     {
-        $token = EvoDocumentUndo::rememberMove([5 => ['parent' => '2', 'menuindex' => '3']], 8);
+        $token = EvoDocumentUndo::rememberMove([5 => ['parent' => '2', 'menuindex' => '3', 'editedby' => '7']], 8);
         $this->assertMatchesRegularExpression('/\A[0-9a-f]{32}\z/', $token);
         $this->assertSame(
-            ['kind' => 'move', 'docs' => [5 => ['parent' => 2, 'menuindex' => 3]], 'to' => 8],
+            ['kind' => 'move', 'docs' => [5 => ['parent' => 2, 'menuindex' => 3, 'editedby' => 7]], 'to' => 8],
             EvoDocumentUndo::take($token)
         );
         $this->assertNull(EvoDocumentUndo::take($token));
@@ -38,7 +38,7 @@ final class DocumentUndoTest extends TestCase
 
     public function testUnknownOrEmptyTokenIsNull(): void
     {
-        EvoDocumentUndo::rememberMove([5 => ['parent' => 2, 'menuindex' => 3]], 8);
+        EvoDocumentUndo::rememberMove([5 => ['parent' => 2, 'menuindex' => 3, 'editedby' => 1]], 8);
         $this->assertNull(EvoDocumentUndo::take(''));
         $this->assertNull(EvoDocumentUndo::take(str_repeat('0', 32)));
         $this->assertCount(1, $_SESSION['DocumentUndo']);
@@ -46,8 +46,8 @@ final class DocumentUndoTest extends TestCase
 
     public function testTokensDifferAndEachKeepsItsOwnEntry(): void
     {
-        $first = EvoDocumentUndo::rememberMove([5 => ['parent' => 2, 'menuindex' => 3]], 8);
-        $second = EvoDocumentUndo::rememberMove([6 => ['parent' => 0, 'menuindex' => 1]], 9);
+        $first = EvoDocumentUndo::rememberMove([5 => ['parent' => 2, 'menuindex' => 3, 'editedby' => 1]], 8);
+        $second = EvoDocumentUndo::rememberMove([6 => ['parent' => 0, 'menuindex' => 1, 'editedby' => 1]], 9);
         $this->assertNotSame($first, $second);
         $this->assertSame(9, EvoDocumentUndo::take($second)['to']);
         $this->assertSame(8, EvoDocumentUndo::take($first)['to']);
@@ -57,7 +57,7 @@ final class DocumentUndoTest extends TestCase
     {
         $tokens = [];
         for ($i = 1; $i <= 12; $i++) {
-            $tokens[] = EvoDocumentUndo::rememberMove([$i => ['parent' => 0, 'menuindex' => 0]], 100);
+            $tokens[] = EvoDocumentUndo::rememberMove([$i => ['parent' => 0, 'menuindex' => 0, 'editedby' => 1]], 100);
         }
         $this->assertCount(10, $_SESSION['DocumentUndo']);
         $this->assertNull(EvoDocumentUndo::take($tokens[0]));

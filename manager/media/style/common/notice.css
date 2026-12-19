@@ -63,6 +63,12 @@
         text-decoration: none;
     }
 
+    .evo-notice-action:disabled {
+        opacity: .6;
+        text-decoration: none;
+        cursor: default;
+    }
+
     .evo-notice-close {
         flex: none;
         margin: -2px 0 0;
