@@ -26,9 +26,6 @@ class ContextMenu
     }
 
     /**
-     * ボタンで開くメニューにする（開き方は EvoContextMenu の data-menu-button）
-     */
-    /**
      * 部品の JS・CSS を、すでに出したものとして印を立てる（header.inc.php が全体のページで呼ぶ。render() は出さない）
      */
     public static function markAssetsLoaded()
@@ -36,6 +33,9 @@ class ContextMenu
         self::$assetsLoaded = true;
     }
 
+    /**
+     * ボタンで開くメニューにする（開き方は EvoContextMenu の data-menu-button）
+     */
     public function forButton()
     {
         $this->forButton = true;
@@ -121,6 +121,15 @@ class ContextMenu
             $title !== '' ? ' title="' . hsc($title) . '"' : '',
             hsc($text)
         );
+    }
+
+    /**
+     * メニューの見出し（選んだ対象の名前など）。文字は開くときに JS が .cntxMnuTitle の textContent へ入れる。
+     * 項目の出し分け（EvoContextMenu.applyState()）は、見出しを項目に数えない
+     */
+    public function addTitle()
+    {
+        $this->html .= "<div class='cntxMnuTitle' role='none'>&nbsp;</div>";
     }
 
     public function addSeparator()
