@@ -13,10 +13,15 @@ final class EvoElementTypes
      * - label: エラーメッセージに出す名前
      * - title: 種類の名前の言語キー（一覧の見出し・カテゴリー別の一覧の「(種類)」）
      * - inactive: 使われていない状態（プラグインの無効・チャンクの非公開だけ）。field の値が value（文字列で比べる）のとき、
-     *   一覧の行に class を付けて薄く出し、label（状態の文言の言語キー）を状態の列に出す
+     *   一覧の行に class を付けて薄く出し、label（状態の文言の言語キー）を状態の列に出す。
+     *   operations は一覧からまとめて切り替える操作（名前 => label（ボタンの言語キー）・confirm（確認の文の言語キー）・
+     *   notice（済んだ知らせの言語キー）・value（field に書く値）・refresh（済んだあと管理画面ごと読み直すか））、
+     *   unique_active は有効にするとき有効なものどうしの同じ名前を断るか、
+     *   scheduled は公開日・公開終了日（pub_date・unpub_date）を持ち、切り替えで矛盾する日付を外すか
      * - list: 種類ごとの一覧（EvoElementList）の違い（モジュールには無い。listTypes() が返す種類）。
      *   order は並びの名前の前に足す列と、その列の見出しの言語キー（field・label。無ければ null）、
      *   confirm_delete は一覧からの削除の確認の文の言語キー（%s に名前が入る）、
+     *   confirm_delete_batch は一覧でまとめて削除するときの確認の文の言語キー（operations() が使う）、
      *   title は一覧の画面の名前（見出し・メニュー・ダッシュボード）の言語キー、intro は画面の説明の言語キー、
      *   new_label は新規作成のボタンの言語キー、icon はダッシュボードの画像の名前
      *   （$_style のキー icons_<名前>_large と、共通の画像 32x/<名前>.png）、
@@ -50,6 +55,7 @@ final class EvoElementTypes
                     'title' => 'snippet_list', 'intro' => 'snippet_management_msg',
                     'new_label' => 'new_snippet', 'icon' => 'snippet',
                     'confirm_delete' => 'element_list_confirm_delete',
+                    'confirm_delete_batch' => 'element_op_confirm_delete',
                 ],
                 'permissions' => [
                     'new' => 'new_snippet', 'edit' => 'edit_snippet',
@@ -73,12 +79,26 @@ final class EvoElementTypes
                 'name_field' => 'name',
                 'label' => 'chunk',
                 'title' => 'manage_htmlsnippets',
-                'inactive' => ['field' => 'published', 'value' => '0', 'class' => 'unpublished', 'label' => 'page_data_unpublished'],
+                'inactive' => [
+                    'field' => 'published', 'value' => '0', 'class' => 'unpublished', 'label' => 'page_data_unpublished',
+                    'operations' => [
+                        'publish' => [
+                            'label' => 'publish_resource', 'confirm' => 'element_op_confirm_publish',
+                            'notice' => 'notice_element_published', 'value' => 1,
+                        ],
+                        'unpublish' => [
+                            'label' => 'unpublish_resource', 'confirm' => 'element_op_confirm_unpublish',
+                            'notice' => 'notice_element_unpublished', 'value' => 0,
+                        ],
+                    ],
+                    'scheduled' => true,
+                ],
                 'list' => [
                     'order' => null,
                     'title' => 'chunk_list', 'intro' => 'htmlsnippet_management_msg',
                     'new_label' => 'new_htmlsnippet', 'icon' => 'chunk',
                     'confirm_delete' => 'element_list_confirm_delete',
+                    'confirm_delete_batch' => 'element_op_confirm_delete',
                 ],
                 'permissions' => [
                     'new' => 'new_chunk', 'edit' => 'edit_chunk',
@@ -102,12 +122,26 @@ final class EvoElementTypes
                 'name_field' => 'name',
                 'label' => 'plugin',
                 'title' => 'manage_plugins',
-                'inactive' => ['field' => 'disabled', 'value' => '1', 'class' => 'disabledPlugin', 'label' => 'disabled'],
+                'inactive' => [
+                    'field' => 'disabled', 'value' => '1', 'class' => 'disabledPlugin', 'label' => 'disabled',
+                    'operations' => [
+                        'enable' => [
+                            'label' => 'element_op_enable', 'confirm' => 'element_op_confirm_enable',
+                            'notice' => 'notice_element_enabled', 'value' => 0, 'refresh' => true,
+                        ],
+                        'disable' => [
+                            'label' => 'element_op_disable', 'confirm' => 'element_op_confirm_disable',
+                            'notice' => 'notice_element_disabled', 'value' => 1, 'refresh' => true,
+                        ],
+                    ],
+                    'unique_active' => true,
+                ],
                 'list' => [
                     'order' => null,
                     'title' => 'plugin_list', 'intro' => 'plugin_management_msg',
                     'new_label' => 'new_plugin', 'icon' => 'plugin',
                     'confirm_delete' => 'element_list_confirm_delete',
+                    'confirm_delete_batch' => 'element_op_confirm_delete',
                     'extra_actions' => [
                         ['label' => 'plugin_priority', 'action' => 100, 'permission' => 'save_plugin', 'modal' => true],
                     ],
@@ -177,6 +211,7 @@ final class EvoElementTypes
                     'title' => 'template_list', 'intro' => 'template_management_msg',
                     'new_label' => 'new_template', 'icon' => 'template',
                     'confirm_delete' => 'element_list_confirm_delete',
+                    'confirm_delete_batch' => 'element_op_confirm_delete',
                 ],
                 'permissions' => [
                     'new' => 'new_template', 'edit' => 'edit_template',
@@ -209,6 +244,7 @@ final class EvoElementTypes
                     'title' => 'tmplvar_list', 'intro' => 'tmplvars_management_msg',
                     'new_label' => 'new_tmplvars', 'icon' => 'tmplvar',
                     'confirm_delete' => 'element_list_confirm_delete_tmplvar',
+                    'confirm_delete_batch' => 'element_op_confirm_delete_tmplvar',
                 ],
                 'permissions' => [
                     'new' => 'new_template', 'edit' => 'edit_template',
@@ -251,6 +287,37 @@ final class EvoElementTypes
             }
         }
         return $types;
+    }
+
+    /**
+     * 一覧からまとめて行える操作（名前 => 定義）。ボタンの並び順（カテゴリー・状態の切り替え・削除）。
+     * 一覧の定義が無い種類（モジュール）は空の配列。
+     * 定義のキー: label・confirm・notice（言語キー）、value（状態の切り替えで field に書く値）、
+     * cache（済んだあと evo()->clearCache() するか）、refresh（済んだあと、その種類の refresh を戻り先に付けるか）、
+     * danger（警告色にして右端へ寄せるか）
+     *
+     * @return array<string, array>
+     */
+    public static function operations(string $type): array
+    {
+        $definition = self::get($type);
+        if (!isset($definition['list'])) {
+            return [];
+        }
+        $operations = [
+            'category' => [
+                'label' => 'element_op_category', 'confirm' => 'element_op_confirm_category',
+                'notice' => 'notice_element_category', 'cache' => false, 'refresh' => false,
+            ],
+        ];
+        foreach ($definition['inactive']['operations'] ?? [] as $name => $operation) {
+            $operations[$name] = $operation + ['cache' => true, 'refresh' => false];
+        }
+        $operations['delete'] = [
+            'label' => 'delete', 'confirm' => $definition['list']['confirm_delete_batch'],
+            'notice' => 'notice_element_deleted', 'cache' => true, 'refresh' => true, 'danger' => true,
+        ];
+        return $operations;
     }
 
     /**

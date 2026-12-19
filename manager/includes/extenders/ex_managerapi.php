@@ -507,6 +507,34 @@ class ManagerAPI
     }
 
     /**
+     * editLockedBy() を、複数の対象について 1 回の問い合わせで引く（一覧からのまとめての操作が使う）。
+     * 自分の行は除く。同じ id を複数の利用者が開いているときは、最初に見つかった利用者
+     *
+     * @param int $action 編集の画面のアクション番号
+     * @param int[] $ids 編集している対象の id
+     * @return array<int, string> id => 利用者の username（編集中のものだけ）
+     */
+    public function editLocks(int $action, array $ids): array
+    {
+        $ids = array_values(array_unique(array_map('intval', $ids)));
+        if (!$ids) {
+            return [];
+        }
+        $rs = db()->select(
+            'id, username',
+            '[+prefix+]active_users',
+            sprintf("action='%d' AND internalKey!=%d AND id IN (%s)", $action, (int) evo()->getLoginUserID(), implode(',', $ids))
+        );
+        $locks = [];
+        while ($row = db()->getRow($rs)) {
+            if (!isset($locks[(int) $row['id']])) {
+                $locks[(int) $row['id']] = (string) $row['username'];
+            }
+        }
+        return $locks;
+    }
+
+    /**
      * 管理画面の利用者のパスワードを保存用のハッシュにする（作り方は EvoPasswordPolicy::hash()）
      */
     public function hashPassword($password)

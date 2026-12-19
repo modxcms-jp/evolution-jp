@@ -2,6 +2,7 @@
 if (!isset($modx) || !evo()->isLoggedin()) {
     exit;
 }
+require_once MODX_CORE_PATH . 'element_operation.class.inc.php';
 if (!evo()->hasPermission(EvoElementTypes::get('template')['permissions']['delete'])) {
     alert()->setError(3);
     alert()->dumpError();
@@ -14,7 +15,7 @@ if (!$id) {
 
 // 使用中かの判定は権限で絞らず全件で行い、一覧に出す行だけ開ける文書に絞る
 $where = sprintf('template=%d AND deleted=0', $id);
-$limit = db()->count(db()->select('id', '[+prefix+]site_content', $where));
+$limit = EvoElementOperation::templatesInUse([$id])[$id] ?? 0;
 if ($limit > 0) {
     $accessCond = manager()->documentAccessCondition('');
     $rs = db()->select(
@@ -33,7 +34,7 @@ if ($limit > 0) {
     exit;
 }
 
-if ($id == config('default_template')) {
+if (EvoElementOperation::isDefaultTemplate($id)) {
     echo "This template is set as the default template. Please choose a different default template in the MODx configuration before deleting this template.<br />";
     exit;
 }

@@ -3,6 +3,7 @@ if (!isset($modx) || !evo()->isLoggedin()) {
     exit;
 }
 require_once MODX_CORE_PATH . 'element_list.class.inc.php';
+require_once MODX_CORE_PATH . 'element_operation.class.inc.php';
 if (!evo()->hasPermission(EvoElementTypes::get('tmplvar')['permissions']['delete'])) {
     alert()->setError(3);
     alert()->dumpError();
@@ -17,14 +18,11 @@ if (!get_boolvar('force')) {
     $field = 'sc.id, sc.pagetitle,sc.description';
     $from = '[+prefix+]site_content sc INNER JOIN [+prefix+]site_tmplvar_contentvalues stcv ON stcv.contentid=sc.id';
     $where = sprintf('stcv.tmplvarid=%d', $id);
-    $rs = db()->select($field, $from, $where);
-    $count = db()->count($rs);
+    $count = EvoElementOperation::tmplvarUsage([$id])[$id] ?? 0;
     if ($count > 0) {
-        // 使用中かの判定（$count）は全件で行い、一覧の行だけ開ける文書に絞る
+        // 値があるかの判定（$count）は全件で行い、一覧の行だけ開ける文書に絞る
         $accessCond = manager()->documentAccessCondition('sc');
-        if ($accessCond !== '') {
-            $rs = db()->select($field, $from, "{$where} AND {$accessCond}");
-        }
+        $rs = db()->select($field, $from, $accessCond !== '' ? "{$where} AND {$accessCond}" : $where);
         include_once(MODX_MANAGER_PATH . 'actions/header.inc.php');
         ?>
         <script type="text/javascript">
