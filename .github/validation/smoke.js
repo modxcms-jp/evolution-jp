@@ -259,6 +259,11 @@ function check(name, ok, detail = '') {
             const items = [...document.querySelectorAll('#evoUserMenu [role="menuitem"]')];
             return document.activeElement === items[items.length - 1];
         }));
+        await page.keyboard.press('ArrowUp');
+        check('右上のユーザーのメニュー: ↑ で 1 つ前の項目へ動く', await page.evaluate(() => {
+            const items = [...document.querySelectorAll('#evoUserMenu [role="menuitem"]')];
+            return document.activeElement === items[items.length - 2];
+        }));
         await page.keyboard.press('Escape');
         await page.locator('#treePane [oncontextmenu]').first().click({ button: 'right' });
         await page.waitForTimeout(300);

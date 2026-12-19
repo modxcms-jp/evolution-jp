@@ -120,7 +120,7 @@ if (!window.EvoContextMenu) {
         //   rtl: 右から左に書く言語。押した位置の左側に出す
         //   opener: 閉じたときにフォーカスを戻す要素
         //   focus: 'last' なら末尾の項目へ、それ以外は最初の項目へフォーカスを移す
-        // ボタンのメニュー（data-menu-button。ContextMenu::forButton()）は、anchor（ボタン）の下に、ボタンの端にそろえて出す。
+        // ボタンのメニュー（ContextMenu::forButton()。メニューの要素に data-menu-below）は、anchor（ボタン）の下に、ボタンの端にそろえて出す。
         // 下と横にはみ出すぶんだけ画面の中へ戻す
         api.open = function (menu, opts) {
             close(false);
@@ -131,7 +131,7 @@ if (!window.EvoContextMenu) {
             const origin = menu.getBoundingClientRect();
             let x;
             let y;
-            if (opts.anchor && menu.hasAttribute('data-menu-button')) {
+            if (opts.anchor && menu.hasAttribute('data-menu-below')) {
                 // 間隔とはみ出しは context-menu.css の --evo-menu-gap・--evo-menu-overhang（px）
                 const style = getComputedStyle(menu);
                 const gap = parseFloat(style.getPropertyValue('--evo-menu-gap')) || 0;

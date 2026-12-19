@@ -131,7 +131,7 @@ class ContextMenu
             $assets = '<link rel="stylesheet" type="text/css" href="' . hsc(manager_asset('media/style/common/context-menu.css')) . '" />'
                 . '<script src="' . hsc(manager_asset('media/script/context-menu.js')) . '"></script>';
         }
-        $button = $this->forButton ? ' data-menu-button' : '';
+        $button = $this->forButton ? ' data-menu-below' : '';
         return $assets . "<div id='" . hsc($this->id) . "' class='contextMenu' role='menu' popover='manual'{$button} style='min-width:{$this->width}px'>{$this->html}</div>";
     }
 

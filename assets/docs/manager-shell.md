@@ -58,7 +58,7 @@
 - 項目は、権限で出し分ける（出さない項目は `false` になり、出す項目が 1 つも無いタブは出ない）。判定は `permissions.md`。権限を見ない項目は「ダッシュボード」と「サイトを表示」だけ
 - 残るタブの id（`limenu<番号>`・`menu<番号>`）は番号を変えず、無くしたタブの番号（7）はほかに使い回さない（外のテーマが id で選んでいても、別のタブに当たらないように）。本体の CSS・JS はタブの id を見ない
 - タブは、サイト（1）・エレメント（2）・モジュール（3）・ユーザー（4）・ツール（5）・レポート（6）の 6 つ（括弧は id の番号）。id 7（以前の「ユーザー」。自分のプロフィールとパスワード変更）は無くした。項目の一覧は書き写さない（`menu.php` を正とする）
-- 右上は、ユーザーのアイコンと名前のボタン（`.supplementalNav__button`）を押すと開くメニュー（共通のメニュー `ContextMenu`・`EvoContextMenu` のボタン版。`manager-components.md`）にまとめた。中身はプロフィール（a=74）・パスワード変更（a=28）（どちらも `change_password` のある人だけ）・ヘルプ（`help` のある人だけ）・ログアウト・本体のバージョン。メニューは popover（トップレイヤー）なので、`#topMenu` の `overflow: hidden` で切れない。部品の JS（`context-menu.js`）は `header.inc.php` が 1 回だけ読み、イベントは `document` で受ける（シェルがメニューを取り直しても動く）
+- 右上は、ユーザーのアイコンと名前のボタン（`.supplementalNav__button`）を押すと開くメニュー（共通のメニュー `ContextMenu`・`EvoContextMenu` のボタン版。`manager-components.md`）にまとめた。中身はプロフィール（a=74）・パスワード変更（a=28）（どちらも `change_password` のある人だけ）・ヘルプ（`help` のある人だけ）・ログアウト・本体のバージョン。メニューは popover（トップレイヤー）なので、`#topMenu` の `overflow: hidden` で切れない。部品の JS（`context-menu.js`）は `header.inc.php` が読み（`ContextMenu::render()` も出す。登録は 1 回だけ）、イベントは `document` で受ける（シェルがメニューを取り直しても動く）
 - 独自の画面は、モジュールにすると「モジュール」のタブに出る。メニューに項目を足すイベントは無い
 
 ## 画面の差し替えと入力の保護
@@ -149,6 +149,6 @@ frameset の名前やしくみが残っているが、理由があって残し�
 - **完全な削除**の処理は `DocAPI`（`evo()->doc`、`manager/includes/extenders/ex_docapi.php`）にある。`purgeCheck($id)` が 1 件の対象（そのリソースと子孫）を集めて消せるかを確かめ、`purge($ids)` が消す（結び付いた表の行の削除と `OnBeforeEmptyTrash`・`OnEmptyTrash`。1 件でも、`trashedIds()` の全件でも同じ）。`remove_content.processor.php` は、リクエストの受け取り・権限の確かめ・キャッシュの消去・戻り先だけを持つ。ゴミ箱に無い子孫（個別に復活させたものなど）が 1 つでもあれば、何も消さずに断る（`cannot_purge_live_child`）。確認には、子があるとき `confirm_purge_resource_children` の行を足す
 - **リソースの状態**（公開・ゴミ箱・下書きの有無）での出し分けは、表の `hide` 列を `EvoDocumentActions.config.menu` として JS へ渡し、メニューを開く直前に当てはめる。当てはめる規則は `EvoContextMenu.applyState(メニューの要素, hide, 状態)`（`context-menu.js`）の 1 つで、ツリーは `EvoDocumentActions.applyMenuState(メニューの要素, {published, deleted, draft})`（権限の `canPublish` を足して `applyState()` を呼ぶだけ）、一覧は `EvoContextMenu.bindRows()` が呼ぶ。項目の要素は `data-menu-item="<キー>"` を持つ。`display` を書くのは `hide` の決まりがある項目だけで、決まりの無い項目と、外部のプラグインが足した項目（`data-menu-item` の無い要素）の `display` は書かない（プラグインが隠した項目を出し直さない）。前後に出ている項目が無い区切り線は隠す（プラグインが足した項目も出ている項目に数え、`#nameHolder` は数えない）
 - **状態の渡し方**: ツリーは `showPopup()` の引数、一覧は行（`tr`）の `data-published`・`data-deleted`・`data-draft`・`data-title`・`data-preview-url`・`data-has-children`（`DataTable` の `rowAttributes`）
-- **開閉・位置・キーボード**は `EvoContextMenu`（`context-menu.js`）が持ち、一覧の行メニューは `bindRows()` で使う。押した位置に出し、下と横にはみ出すぶんだけ画面の中へ戻す（右から左に書く言語では、押した位置の左側）。メニューキー・Enter で開いたときは、押した要素の下に出す。開くと最初の項目へフォーカスし、↑↓・Home・End で移り、Enter・Space で実行、Esc・Tab で閉じて開いた要素へフォーカスを戻す。行のアイコンは `button[data-row-menu]`（`data-table.md`）
+- **開閉・位置・キーボード**は `EvoContextMenu`（`context-menu.js`。popover で開く）が持ち、一覧の行メニューは `bindRows()` で使う。押した位置に出し、下と横にはみ出すぶんだけ画面の中へ戻す（右から左に書く言語では、押した位置の左側）。メニューキー・Enter で開いたときは、押した要素の下に出す。開くと最初の項目へフォーカスし、↑↓・Home・End で移り、Enter・Space で実行、Esc・Tab で閉じて開いた要素へフォーカスを戻す。行のアイコンは `button[data-row-menu]`（`data-table.md`）
 - **描く部品と、押したあとの処理**は入口ごとに持つ。ツリーは `tree.php` の `menuHandler()`、一覧は `document-actions.js` の `EvoDocumentActions.menu()` がキーで分ける。項目を足したら両方に処理を足す
 - ツリーの項目の id（`item<キー>`。`item27`・`itemcreateDraft` など）と `showPopup()`・`menuHandler()`・`hideMenu()`・`itemToChange` は、外部のプラグインが触れている可能性があるので変えない
