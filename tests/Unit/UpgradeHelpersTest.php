@@ -382,7 +382,7 @@ final class UpgradeHelpersTest extends TestCase
         $this->put('p/d/a.txt');
         chmod($this->dir . '/p/d/a.txt', 0600);
         chmod($this->dir . '/p/d', 0700);
-        upgrade_normalize_modes($this->dir . '/p', 0755, 0644);
+        $this->assertSame([], upgrade_normalize_modes($this->dir . '/p', 0755, 0644, filegroup($this->dir . '/p')));
         $this->assertSame(0644, fileperms($this->dir . '/p/d/a.txt') & 0777);
         $this->assertSame(0755, fileperms($this->dir . '/p/d') & 0777);
         $this->assertSame(0755, fileperms($this->dir . '/p') & 0777);
@@ -396,5 +396,21 @@ final class UpgradeHelpersTest extends TestCase
         $this->put('up/other-dir/a.txt');
         $this->put('up/.lock');
         $this->assertSame([$this->dir . "/up/20261219-101500-{$token}"], upgrade_stale_workdirs($this->dir . '/up'));
+    }
+
+    public function testPutFileLeavesALinkWhoseContentIsTheSame(): void
+    {
+        $this->put('src/define-path.php', 'same');
+        $this->put('real/define-path.php', 'same');
+        mkdir($this->dir . '/site');
+        symlink($this->dir . '/real/define-path.php', $this->dir . '/site/define-path.php');
+        $journal = [];
+        $this->assertFalse(upgrade_put_file($this->dir . '/src/define-path.php', $this->dir . '/site/define-path.php', $this->dir . '/backup', 'root/define-path.php', $journal));
+        $this->assertSame([], $journal);
+        $this->assertTrue(is_link($this->dir . '/site/define-path.php'));
+
+        file_put_contents($this->dir . '/real/define-path.php', 'different');
+        $this->expectException(RuntimeException::class);
+        upgrade_put_file($this->dir . '/src/define-path.php', $this->dir . '/site/define-path.php', $this->dir . '/backup', 'root/define-path.php', $journal);
     }
 }

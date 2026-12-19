@@ -593,23 +593,42 @@ function upgrade_link_conflicts($baseDir, array $rels)
 }
 
 /**
- * 展開したディレクトリの下のモードを、umask 任せにせず、ディレクトリは $dirMode、ファイルは $fileMode にそろえる
+ * 展開したディレクトリの下のモードを、umask 任せにせず、ディレクトリは $dirMode、ファイルは $fileMode にそろえる。
+ * $gid があれば、グループもそろえる。合わせられなかったパスを返す
  */
-function upgrade_normalize_modes($dir, $dirMode, $fileMode)
+function upgrade_normalize_modes($dir, $dirMode, $fileMode, $gid = null)
 {
     $dir = rtrim($dir, '/');
+    $groupFailed = [];
     $iterator = new RecursiveIteratorIterator(
         new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS),
         RecursiveIteratorIterator::SELF_FIRST
     );
+    $items = [$dir => true];
     foreach ($iterator as $item) {
-        if ($item->isLink()) {
-            continue;
+        if (!$item->isLink()) {
+            $items[$item->getPathname()] = $item->isDir();
         }
-        chmod($item->getPathname(), $item->isDir() ? $dirMode : $fileMode);
     }
-    chmod($dir, $dirMode);
+    foreach ($items as $path => $isDir) {
+        chmod($path, $isDir ? $dirMode : $fileMode);
+        if ($gid !== null && filegroup($path) !== $gid && !@chgrp($path, $gid)) {
+            $groupFailed[] = $path;
+        }
+    }
     clearstatcache();
+    return $groupFailed;
+}
+
+/**
+ * 新しく作ったファイル・ディレクトリのグループを、親のディレクトリに合わせる（合わせられなくても続ける）
+ */
+function upgrade_inherit_group($path)
+{
+    $group = filegroup(dirname($path));
+    if ($group !== false && filegroup($path) !== $group) {
+        @chgrp($path, $group);
+    }
 }
 
 /**
@@ -780,6 +799,7 @@ function upgrade_make_parents($dir, array &$journal)
         throw new RuntimeException("Cannot create the directory {$dir}");
     }
     chmod($dir, $mode);
+    upgrade_inherit_group($dir);
 }
 
 /**
@@ -789,13 +809,14 @@ function upgrade_make_parents($dir, array &$journal)
  */
 function upgrade_put_file($src, $dst, $backupDir, $rel, array &$journal)
 {
+    // 中身が同じなら、リンクでも何もしない（リンクは保たれる）
+    if (is_file($dst) && hash_file('sha256', $src) === hash_file('sha256', $dst)) {
+        return false;
+    }
     if (is_link($dst) || (file_exists($dst) && !is_file($dst))) {
         throw new RuntimeException("Not a regular file: {$dst}");
     }
     if (is_file($dst)) {
-        if (hash_file('sha256', $src) === hash_file('sha256', $dst)) {
-            return false;
-        }
         $backup = rtrim($backupDir, '/') . '/' . $rel;
         if (!is_dir(dirname($backup)) && !mkdir(dirname($backup), 0755, true)) {
             throw new RuntimeException("Cannot create the backup directory of {$rel}");
@@ -815,6 +836,7 @@ function upgrade_put_file($src, $dst, $backupDir, $rel, array &$journal)
         throw new RuntimeException("Cannot write {$dst}");
     }
     chmod($dst, fileperms($src) & 0777);
+    upgrade_inherit_group($dst);
     return true;
 }
 

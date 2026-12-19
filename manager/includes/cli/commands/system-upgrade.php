@@ -311,10 +311,16 @@ try {
             throw new RuntimeException("The extracted file does not match the zip: {$name}");
         }
     }
-    // 展開したものの権限を、umask 任せにせず、今の manager/ と manager/index.php に合わせる
-    $dirMode = fileperms($base . 'manager') & 0777;
-    $fileMode = is_file($base . 'manager/index.php') ? fileperms($base . 'manager/index.php') & 0777 : 0644;
-    upgrade_normalize_modes($packageDir, $dirMode, $fileMode);
+    // 展開したものの権限を、umask 任せにせず、ファイルは 0644・ディレクトリは 0755 を土台にする。
+    // 今の manager/ がグループ書き込み可なら、グループの書き込みだけ足す。グループは今の manager/ に合わせる
+    $groupWrite = (fileperms($base . 'manager') & 0020) ? 0020 : 0;
+    $dirMode = 0755 | $groupWrite;
+    $fileMode = 0644 | $groupWrite;
+    $managerGroup = filegroup($base . 'manager');
+    $groupFailed = upgrade_normalize_modes($packageDir, $dirMode, $fileMode, $managerGroup === false ? null : $managerGroup);
+    if ($groupFailed) {
+        cli_err('Warning: could not set the group of the new files to the group of manager/ (' . count($groupFailed) . ' file(s)). They are readable by everyone, but check the group if the web server cannot read them.');
+    }
     foreach ($required as $file) {
         if (!is_file($packageDir . '/' . $file)) {
             throw new RuntimeException("The package does not contain {$file}");
@@ -479,6 +485,12 @@ if (!$assumeYes) {
 }
 
 // ---- 9. DB のバックアップを取る ----
+$backup = new EvoBackupManager();
+if ($backup->createSnapshot($backup->store()->autoFilename('pre-upgrade-'), ['writer' => cli_snapshot_writer($driver)]) === false) {
+    cli_usage('Error: failed to write the database snapshot in ' . $backup->store()->dir());
+}
+$dbBackup = $backup->createdPath();
+// backup/ は、DB のスナップショットのあとに作る（backup/ が無い作業用のディレクトリは、次の実行が消す）
 $backupDir = $upgradeWorkDir . '/backup';
 if (!mkdir($backupDir, 0755)) {
     cli_usage("Cannot create {$backupDir}");
@@ -487,11 +499,6 @@ if (!mkdir($backupDir, 0755)) {
 if ($dropped && file_put_contents($backupDir . '/not-carried-over.txt', implode("\n", $dropped) . "\n") === false) {
     cli_usage('Cannot write ' . $backupDir . '/not-carried-over.txt');
 }
-$backup = new EvoBackupManager();
-if ($backup->createSnapshot($backup->store()->autoFilename('pre-upgrade-'), ['writer' => cli_snapshot_writer($driver)]) === false) {
-    cli_usage('Error: failed to write the database snapshot in ' . $backup->store()->dir());
-}
-$dbBackup = $backup->createdPath();
 $sourceLabel = $releaseTag !== null ? $releaseTag : $source;
 $upgradeContext = [
     'from' => $currentVersion,
