@@ -36,16 +36,12 @@ if (!window.EvoDocumentActions) {
             purge: {confirm: 'confirm_purge_resource', children: 'confirm_purge_resource_children'}
         };
 
-        // 右クリックメニューの項目 key（DocumentMenu のキー）を、リソースの状態 state で出すか。
-        // state は published・deleted・draft（下書きがある）の真偽値。決まりは DocumentMenu の表の hide 列にあり、当てはめるのは
-        // EvoContextMenu.itemShown()（context-menu.js）。条件は利用者の権限（canPublish）も見られる
+        // 項目を出すかを決める条件の値。リソースの状態 state（published・deleted・draft（下書きがある）の真偽値）に、
+        // 利用者の権限（canPublish）を足す。決まりは DocumentMenu の表の hide 列にあり、当てはめるのは
+        // EvoContextMenu.applyState()（context-menu.js）
         function menuFacts(state) {
             return Object.assign({canPublish: window.EvoDocumentActions.config.menu.canPublish}, state);
         }
-
-        window.EvoDocumentActions.itemShown = function (key, state) {
-            return window.EvoContextMenu.itemShown(window.EvoDocumentActions.config.menu.hide, key, menuFacts(state));
-        };
 
         // メニューの要素 menu の項目を、リソースの状態 state で出し分ける（出し分けの規則は EvoContextMenu.applyState()）。
         // ツリー（tree.php の showPopup()）が開く直前に呼ぶ。一覧の行メニューは bindRows() が同じ規則で当てる

@@ -170,15 +170,17 @@ if (!window.EvoContextMenu) {
                 }
             });
 
+            // メニューキー・Shift+F10 の contextmenu は、target がフォーカスのある要素。button は Chromium が -1、
+            // Firefox が 0（座標は Chromium が要素の中央）。マウスの右クリックは 2。macOS の Ctrl+クリックは button 0 で ctrlKey が真
             root.addEventListener('contextmenu', function (e) {
+                const viaKey = e.button === -1 || (e.button === 0 && !e.ctrlKey);
                 let el = e.target.closest('[data-row-menu]');
-                // メニューキー・Shift+F10 は、フォーカスのある要素（リンクの中にアイコンやタイトルがある）から開く
-                const viaKey = e.button === 0 || (e.clientX === 0 && e.clientY === 0);
-                const focused = document.activeElement;
-                if (viaKey && focused && root.contains(focused)) {
-                    el = focused.closest('[data-row-menu]') || focused.querySelector('[data-row-menu]') || el;
+                if (!el && viaKey) {
+                    // フォーカスのあるリンク・ボタンの中のアイコンやタイトルから開く（マウスでは、そこ以外の右クリックは標準のメニュー）
+                    const link = e.target.closest('a, button');
+                    el = link && root.contains(link) ? link.querySelector('[data-row-menu]') : null;
                 }
-                if (el) {
+                if (el && root.contains(el)) {
                     show(e, el, viaKey);
                 }
             });
@@ -228,7 +230,7 @@ if (!window.EvoContextMenu) {
             }
             if (target) {
                 e.preventDefault();
-                target.focus({preventScroll: true});
+                target.focus();
             }
         });
 

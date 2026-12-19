@@ -21,7 +21,7 @@ final class DocumentMenu
      *   setting: 有効なときだけ項目を出す設定名（無ければ常に出す）
      *   hide:    リソースの状態で隠す条件の並び。どれか 1 つの条件のキーがすべて状態と一致したら隠す。
      *            状態のキーは published・deleted・draft（下書きがある）・canPublish（利用者に publish_document の権限がある）。
-     *            当てはめるのは document-actions.js の EvoDocumentActions.itemShown()
+     *            当てはめるのは context-menu.js の EvoContextMenu.applyState()
      */
     private const ITEMS = [
         '27' => [
