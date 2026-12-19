@@ -1664,10 +1664,11 @@ class MODIFIERS
                 if ($firstLine === false) {
                     $firstLine = $text;
                 }
+                $pageSize = (int) $opt;
                 return DataTableSettings::render($text, [
                     'delimiter' => strpos($firstLine, "\t") !== false ? "\t" : ',',
-                    'pageSize' => $opt,
-                ], 'mdf' . ($key === '' ? '' : '_' . preg_replace('/[^A-Za-z0-9_-]/', '_', $key)));
+                    'pageSize' => $pageSize,
+                ], $pageSize > 0 && $key !== '' ? "mdf_{$key}" : 'mdf');
             case 'rotate':
             case 'evenodd':
                 if (strpos($opt, ',') === false) {

@@ -20,7 +20,7 @@
       },
       "expect": {
         "status": 200,
-        "body": "<div class=\"gridwrap\"><div class=\"data-table\" data-table=\"mdf_tagreg_dg_a\"><table><tbody>\n<tr><td>a1</td><td>x1</td></tr>\n<tr><td>b1</td><td>x2</td></tr>\n<tr><td>c1</td><td>x3</td></tr>\n</tbody></table></div></div>"
+        "body": "<div class=\"gridwrap\"><div class=\"data-table\" data-table=\"mdf\"><table><tbody>\n<tr><td>a1</td><td>x1</td></tr>\n<tr><td>b1</td><td>x2</td></tr>\n<tr><td>c1</td><td>x3</td></tr>\n</tbody></table></div></div>"
       }
     },
     {
@@ -34,7 +34,7 @@
       },
       "expect": {
         "status": 200,
-        "body": "<div class=\"gridwrap\"><div class=\"data-table\" data-table=\"mdf_tagreg_dg_a\"><table><tbody>\n<tr><td>a1</td><td>x1</td></tr>\n<tr><td>b1</td><td>x2</td></tr>\n<tr><td>c1</td><td>x3</td></tr>\n</tbody></table></div></div>"
+        "body": "<div class=\"gridwrap\"><div class=\"data-table\" data-table=\"mdf\"><table><tbody>\n<tr><td>a1</td><td>x1</td></tr>\n<tr><td>b1</td><td>x2</td></tr>\n<tr><td>c1</td><td>x3</td></tr>\n</tbody></table></div></div>"
       }
     },
     {
@@ -48,7 +48,7 @@
       },
       "expect": {
         "status": 200,
-        "body": "<div class=\"gridwrap\"><div class=\"data-table\" data-table=\"mdf_tagreg_dg_a\"><table><tbody>\n<tr><td>a1</td><td>x1</td></tr>\n<tr><td>b1</td><td>x2</td></tr>\n<tr><td>c1</td><td>x3</td></tr>\n</tbody></table></div></div>"
+        "body": "<div class=\"gridwrap\"><div class=\"data-table\" data-table=\"mdf\"><table><tbody>\n<tr><td>a1</td><td>x1</td></tr>\n<tr><td>b1</td><td>x2</td></tr>\n<tr><td>c1</td><td>x3</td></tr>\n</tbody></table></div></div>"
       }
     },
     {
@@ -62,7 +62,7 @@
       },
       "expect": {
         "status": 200,
-        "body": "<div class=\"gridwrap\"><div class=\"data-table\" data-table=\"mdf_tagreg_dg_a\"><table><tbody>\n<tr><td>a1</td><td>x1</td></tr>\n<tr><td>b1</td><td>x2</td></tr>\n<tr><td>c1</td><td>x3</td></tr>\n</tbody></table></div></div>"
+        "body": "<div class=\"gridwrap\"><div class=\"data-table\" data-table=\"mdf\"><table><tbody>\n<tr><td>a1</td><td>x1</td></tr>\n<tr><td>b1</td><td>x2</td></tr>\n<tr><td>c1</td><td>x3</td></tr>\n</tbody></table></div></div>"
       }
     }
   ]
