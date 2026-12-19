@@ -1657,16 +1657,18 @@ class MODIFIERS
                 return $opt;
             case 'datagrid':
                 include_once(MODX_CORE_PATH . 'controls/data_table.class.php');
-                // 見出し行なし・ページ送りなし（全件）。1 行目にタブがあればタブ区切り、無ければカンマ区切り
+                // 見出し行なし。:datagrid(20) なら 20 件ずつのページ送り、件数なし・0 以下・数でない値は全件
+                // （DataTableSettings の pageSize の決まり）。1 行目にタブがあればタブ区切り、無ければカンマ区切り
                 $text = trim($value);
                 $firstLine = strstr($text, "\n", true);
                 if ($firstLine === false) {
                     $firstLine = $text;
                 }
+                $pageSize = (int) $opt;
                 return DataTableSettings::render($text, [
                     'delimiter' => strpos($firstLine, "\t") !== false ? "\t" : ',',
-                    'pageSize' => 0,
-                ], 'mdf');
+                    'pageSize' => $pageSize,
+                ], $pageSize > 0 && $key !== '' ? "mdf_{$key}" : 'mdf');
             case 'rotate':
             case 'evenodd':
                 if (strpos($opt, ',') === false) {

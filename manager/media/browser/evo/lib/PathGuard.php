@@ -39,6 +39,9 @@ class PathGuard
             $protected[] = rtrim($dir, '/');
         }
 
+        // system:upgrade のバックアップ（config.inc.php などを含む）と作業用のディレクトリ
+        $protected[] = base_path() . 'temp/upgrade';
+
         if (!$modx->hasPermission('save_plugin')) {
             $protected[] = base_path() . 'assets/plugins';
         }

@@ -24,17 +24,14 @@ foreach ($args as $arg) {
 $migrator = new EvoMigrator();
 
 // baseline を通していない DB は、Web のアップデーター（install/）で上げる（EvoMigrator::requiresInstaller()）
+$problem = cli_baseline_problem('migrate');
+if ($problem !== null) {
+    cli_usage($problem);
+}
 try {
-    $requiresInstaller = $migrator->requiresInstaller();
     $pendingMigrations = $migrator->pending();
 } catch (Throwable $e) {
     cli_usage('Error: ' . $e->getMessage());
-}
-if ($requiresInstaller) {
-    cli_usage(
-        'This database has not been upgraded with the installer yet. '
-        . 'Upgrade it with the installer (install/) instead of php evo.php migrate.'
-    );
 }
 
 // アップデート待ち（未適用のマイグレーションがある、または settings_version が本体のバージョンと違う）でなければ、何もしない
@@ -52,46 +49,25 @@ if ($missingFiles) {
     );
 }
 
-// InnoDB でない本体の表が残っていれば、upgrade() も同じ確かめで中断する。ほかの確かめより先に知らせるため、ここでも見る
-$prefix = (string) db()->table_prefix;
-$nonInnodbTables = EvoSetup::nonInnodbTables($prefix);
-if ($nonInnodbTables) {
-    migrate_print_event(['step' => 'innodb', 'status' => 'failed', 'data' => ['tables' => $nonInnodbTables]]);
-    exit(1);
-}
-
-// 時差から時間帯を決められないサイトは、直し方を利用者が選ぶ。移し替えのマイグレーションが止まるときと同じ文を、
-// 手前のマイグレーションを流す前に出す
-if (in_array(EvoOffsetTimezone::MIGRATION_ID, $pendingMigrations, true)) {
-    $offsetPending = EvoOffsetTimezone::pendingChoice();
-    if ($offsetPending !== null) {
-        cli_usage(EvoOffsetTimezone::failureMessage(
-            $offsetPending['offset'],
-            $offsetPending['timezone'],
-            $prefix . 'system_settings'
-        ));
+// InnoDB でない表、時差の直し方、utf8mb4 の選択、config.inc.php への書き込み（system:upgrade と共通）。この順に見る
+$problem = cli_upgrade_preflight($convertUtf8mb4, 'migrate', static function () use ($pendingMigrations): ?string {
+    // 時差から時間帯を決められないサイトは、直し方を利用者が選ぶ。移し替えのマイグレーションが止まるときと同じ文を、
+    // 手前のマイグレーションを流す前に出す
+    if (!in_array(EvoOffsetTimezone::MIGRATION_ID, $pendingMigrations, true)) {
+        return null;
     }
-}
-
-// utf8mb4 への変換は時間がかかり、text 系の列の型が広がって戻せないので、対象の表があるときは選ばせる
-$utf8mb4Targets = EvoSetup::utf8mb4Targets($prefix);
-if ($utf8mb4Targets === null) {
-    cli_usage('Error: could not list the tables to convert to utf8mb4: ' . db()->getLastError());
-}
-if ($utf8mb4Targets && $convertUtf8mb4 === null) {
-    cli_usage(
-        'These core tables are not utf8mb4_general_ci: ' . implode(', ', $utf8mb4Targets) . ".\n"
-        . "Run php evo.php migrate again with one of these options:\n"
-        . "  --convert-utf8mb4  convert them to utf8mb4_general_ci (takes time on a large site; text columns get wider and it cannot be undone)\n"
-        . '  --skip-utf8mb4     leave them as they are'
+    $offsetPending = EvoOffsetTimezone::pendingChoice();
+    if ($offsetPending === null) {
+        return null;
+    }
+    return EvoOffsetTimezone::failureMessage(
+        $offsetPending['offset'],
+        $offsetPending['timezone'],
+        (string) db()->table_prefix . 'system_settings'
     );
-}
-
-if (!EvoSetup::configWritable()) {
-    cli_usage(
-        'manager/includes/config.inc.php is not writable by this user. '
-        . 'Run php evo.php migrate as the user of the web server, or fix the owner of the file.'
-    );
+});
+if ($problem !== null) {
+    cli_usage($problem);
 }
 
 $setup = new EvoSetup(static function (string $message, array $context, string $level): void {
@@ -131,10 +107,7 @@ function migrate_print_event(array $event): void
     switch ($event['step']) {
         case 'innodb':
             if ($status === 'failed') {
-                cli_err(
-                    'These core tables are not InnoDB: ' . implode(', ', $data['tables']) . '. '
-                    . 'Convert them to InnoDB with the installer (install/) before running php evo.php migrate.'
-                );
+                cli_err(cli_innodb_message($data['tables']));
             }
             return;
 
