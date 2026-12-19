@@ -820,6 +820,9 @@ switch (manager()->action) {
     case 142: // プラグイン一覧
         include_once($action_path . 'element/element_list.static.php');
         break;
+    case 144: // エレメントの一覧からの、まとめての操作（削除・カテゴリーの変更・有効と無効・公開と非公開）
+        include_once($prc_path . 'element/element_operation.processor.php');
+        break;
     case 143: // カテゴリー一覧（名前の変更・削除）
         include_once($action_path . 'element/category_list.static.php');
         break;
@@ -921,6 +924,7 @@ switch (manager()->action) {
     case 2:
     case 998:
     case 999:
+    case 144: // 1 件ごとに、element_operation.processor.php が ID と名前つきで書く
         break;
     default:
         if (!$isRawSystemLogRequest) {

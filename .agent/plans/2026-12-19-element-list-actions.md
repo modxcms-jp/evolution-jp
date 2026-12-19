@@ -12,7 +12,7 @@
 - [x] (2026-12-19) 本人の判断を反映（Decision Log の「本人の判断」）
 - [x] (2026-12-19) M0: 検証環境・利用者・データの用意と、main の動きの記録
 - [x] (2026-12-19) M1: 共通の部品（行のメニューの開閉とキーボード・選択の設定・手で切り替えたときの日付）→ PR 1
-- [ ] M2: まとめての操作（a=144・確認の画面・帯）→ PR 2
+- [x] (2026-12-19) M2: まとめての操作（a=144・確認の画面・帯）→ PR 2
 - [ ] M3: 行のメニュー・「削除」の列の廃止・docs・通しの検証 → PR 3（Issue に紐づけたブランチ）
 
 ## Surprises & Discoveries
@@ -37,6 +37,10 @@
 - (M1) メニューキー・Shift+F10 の `contextmenu` は、Chromium では `button` が -1、Firefox では 0 で届く。座標では見分けられない（Chromium は要素の中央）。行は `document.activeElement` でなく `e.target` から探す。
 - (M1) Playwright の Firefox は、メニューキーで `contextmenu` を出さない。実機の Firefox のメニューキーは未確認（合成したイベントで、コードの判定までを確かめた）。アイコンに Tab で移って Enter で開く経路は、Chromium と Firefox の両方で確かめた。
 - (M1) 検証の記録を並走で流すと、Doc Manager の公開と予約の反映が競り合って結果が揺れる。DB を変える記録は単独で流す。
+- (M2) 一覧が 0 件のとき、帯は出ないのに操作の欄だけが表の下に残った（`DataTable` は ID が空だと帯を作らず、`data-table.js` が欄を帯へ移せない）。行が無いときは操作の定義を空にする。
+- (M2) `documentAccessCondition()` は文書グループだけで絞り、許可する範囲（`allowed_parents`）を見ない。文書を並べる所は `documentScopeCondition()` を使う。1 件ずつの TV・テンプレートの削除とテンプレートの編集画面にも、以前から同じ不足があった。
+- (M2) 一括の削除の途中で SQL が失敗すると、`messageQuit()` が 500 の画面を出して `exit` する（`error_reporting` の値によらない）。プラグインの例外は `evalPlugin()` が受けるので、`try/finally` では済んだ分の後始末ができない。
+- (M2) プラグインの同名の判定は、PHP で名前を正規化すると DB の照合と食い違う。比較は SQL の自己結合で DB に任せる（保存の `elementNameExists()` と同じ結果）。
 
 ## Decision Log
 
@@ -57,7 +61,7 @@
 
     | 種類 | `operations` | そのほか |
     | --- | --- | --- |
-    | プラグイン | `enable`（`disabled`=0）・`disable`（1） | `unique_active` が真（有効にするとき、有効なものどうしの同名を断る） |
+    | プラグイン | `enable`（`disabled`=0）・`disable`（1） | `EvoElementOperation::CHECKS` の `plugin`/`enable`（有効にするとき、有効なものどうしの同名を断る） |
     | チャンク | `publish`（`published`=1）・`unpublish`（0） | `scheduled` が真（予約の日付も直す） |
     | ほか 3 種類 | なし | — |
 
@@ -74,11 +78,13 @@
 - **行のメニューの共通化**: 開く・閉じる・位置・キーボード・状態での出し分けを `context-menu.js`（`EvoContextMenu`）に置く。リソースの一覧は `document-actions.js` のその部分をこれに替え、文書の確認・警告・番号の表は `document-actions.js` に残す。エレメントの確認と送信は、新しい `element-list.js` が、PHP の渡す表を引く。モジュール管理（対象外）・ユーザー管理は変えない。
 - **気づけるようにする手当て**: リソースの一覧と同じ開き方のままにし、アイコンをボタン（`<button type="button">`）にして、`title` と `aria-label` に「操作メニュー」を付ける。リソースの一覧のアイコンも同じ形にする。画面に説明文は足さない。
 - **確認の画面**は a=144 がその場で返す（TV の今の確認の画面と同じ作り。`header.inc.php`・`footer.inc.php` を自分で読む）。続けるボタンは、残りの ID と `force=1` を同じ URL へ POST する。`force` が飛ばすのは TV の値の確認だけで、消せないものの判定は毎回やり直す。操作できるものが 1 件も無いときは画面を出さず、理由を `noticeDialog()` で出して一覧へ戻す。
-- **TV の値**: 確認の画面に、TV ごとの「値のあるリソースの数」と、開けるリソースへのリンクを先頭の 10 件、残りは「ほか N 件」で出す。数は権限で絞らず、リンクは今と同じ `documentAccessCondition()` で絞る。1 件ずつの経路の画面（全件を並べる）は変えない。
+- **TV の値**: 確認の画面に、TV ごとの「値のあるリソースの数」と、開けるリソースへのリンクを先頭の 10 件、残りは「ほか N 件」で出す。数は権限で絞らず、リンクは `documentScopeCondition()`（文書グループと許可する範囲）で絞る。1 件ずつの経路の画面（全件を並べる）は変えない。
 - **知らせ**: 成功は `notice()`（「3 件のチャンクを削除しました。」）、断りと失敗は `noticeDialog()`。プラグインの削除・有効・無効は、戻り先に `refresh=reload` を付ける（`returnUrl()`）。プラグインのカテゴリーの変更には付けない（`<head>` の出力が変わらない）。
 - **複製**: 一覧のメニューは `index.php?a=<今の複製の番号>&id=<id>&return=list&<一覧の状態>` を送る。`duplicate_element.processor.php` は `get_choicevar('return', ['list'], '')` が `list` のときだけ「複製しました。」を積んで `returnUrl()` へ移る。印が無ければ今のまま。一覧の状態の有無では見分けられない（絞り込みなしの 1 ページ目では何も付かない）ので、印を付ける。
 - **管理操作ログ**: 1 件ごとに 1 行書く。削除は今の削除の番号（21・25・80・104・303）と ID と名前、ほかは 144 と ID と名前で、文に操作の名前を入れる。書いたあと `exit` し、`index.php` の末尾の ID の無い 1 行は書かない。一覧からの 1 件の削除で ID が残らなくなるのを防ぐため。
 - 行のメニューの項目は「編集・複製｜状態の切り替え｜削除」。押せない操作は、権限によるものはメニューに入れず、今の状態に合わないもの（有効なプラグインの「有効にする」）は開くときに隠す。
+- (2026-12-19 / Claude) 1 件ずつの経路のうち、TV の削除（a=303）の値のある文書の一覧と、テンプレートの削除（a=21）・テンプレートの編集画面の使用中の文書の一覧は、`documentAccessCondition()` から `documentScopeCondition()` に替えた。許可する範囲（`allowed_parents`）の外の文書のタイトルが出ていたため（`assets/docs/permissions.md` の文書を並べる画面の決まり）。件数は全件のまま。「1 件ずつの経路は変えない」の例外で、範囲を絞らない利用者の見え方は変わらない。
+- (2026-12-19 / Claude) 一括の削除の途中で止まったとき（SQL の失敗・プラグインの exit）は、`register_shutdown_function()` で済んだ分の `clearCache()` を呼ぶ。止まったときの画面は 1 件ずつの削除と同じ 500 のままで、知らせは出ない。
 
 ## Outcomes & Retrospective
 
@@ -179,7 +185,7 @@ TV では、続けて「次のテンプレート変数には値があります�
 | キー | 文 |
 | --- | --- |
 | `row_menu` | 操作メニュー |
-| `element_op_enable`・`element_op_disable` | 有効にする・無効にする（チャンクは今の `publish_resource`・`unpublish_resource`） |
+| `element_op_enable`・`element_op_disable` | 有効にする・無効にする（チャンクは `element_op_publish`・`element_op_unpublish`。公開する・非公開にする） |
 | `element_op_category`・`element_op_category_choose` | カテゴリーを変更・カテゴリーを選択 |
 | `element_op_confirm_delete`・`_tmplvar` | 選んだ %1$d 件の%2$sを削除しますか？・選んだ %1$d 件のテンプレート変数と、保存されている値をすべて削除しますか？ |
 | `element_op_confirm_enable`・`_disable`・`_publish`・`_unpublish`・`_category` | 選んだ %1$d 件の%2$sを有効にしますか？ など。カテゴリーは「…のカテゴリーを「%3$s」に変更しますか？」 |
@@ -353,7 +359,7 @@ TV では、続けて「次のテンプレート変数には値があります�
 
 ## Interfaces and Dependencies
 
-- 足すもの: a=144、`EvoElementOperation`、`EvoListSelection`、`EvoElementTypes::operations()` と定義のキー（`inactive` の `operations`・`unique_active`・`scheduled`）、`EvoElementList::ids()`・`menuItems()`・`icon()`、`ManagerAPI::editLocks()`、`EvoPublishSchedule::manualDates()`、`ContextMenu::addItems()`、JS の `EvoContextMenu.bindRows()`・`applyState()`・`EvoElementList.init()`・`EvoCsrf.post()` の `opts.fields`、複製の引数 `return=list`。
+- 足すもの: a=144、`EvoElementOperation`、`EvoListSelection`、`EvoElementTypes::operations()` と定義のキー（`inactive` の `operations`・`scheduled`）、`EvoElementList::ids()`・`menuItems()`・`icon()`、`ManagerAPI::editLocks()`、`EvoPublishSchedule::manualDates()`、`ContextMenu::addItems()`、JS の `EvoContextMenu.bindRows()`・`applyState()`・`EvoElementList.init()`・`EvoCsrf.post()` の `opts.fields`、複製の引数 `return=list`。
 - 無くなるもの: 一覧の「削除」の列、`EvoElementList::count()`。どちらも 1.4 で入ったもので、1.3 系には無い。
 - 変えないもの: 今の番号・権限・イベント、`ManagerAPI::deleteElement()`・`duplicateElement()`、`EvoDocumentActions.applyMenuState()` の名前と引数、ツリーの項目の id と関数、DB のスキーマ、設定キー。
 - DocumentParser の `executeParser()`・`prepareResponse()`・`parseDocumentSource()`・`postProcess()` には影響しない。公開側に届くのは、`clearCache()` を通した状態の変化だけ。

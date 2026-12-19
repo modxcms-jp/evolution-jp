@@ -95,4 +95,86 @@ final class ElementTypesTest extends TestCase
         $this->assertSame(['caption', 'default_text', 'elements'], EvoElementTypes::contentFields('tmplvar'));
         $this->assertSame([], EvoElementTypes::contentFields('unknown'));
     }
+
+    public function testOperationsByType(): void
+    {
+        $this->assertSame(['category', 'delete'], array_keys(EvoElementTypes::operations('template')));
+        $this->assertSame(['category', 'delete'], array_keys(EvoElementTypes::operations('tmplvar')));
+        $this->assertSame(['category', 'delete'], array_keys(EvoElementTypes::operations('snippet')));
+        $this->assertSame(['category', 'enable', 'disable', 'delete'], array_keys(EvoElementTypes::operations('plugin')));
+        $this->assertSame(['category', 'publish', 'unpublish', 'delete'], array_keys(EvoElementTypes::operations('chunk')));
+    }
+
+    public function testModuleAndUnknownTypeHaveNoOperations(): void
+    {
+        $this->assertSame([], EvoElementTypes::operations('module'));
+        $this->assertSame([], EvoElementTypes::operations('unknown'));
+    }
+
+    public function testStatusOperationsWriteTheInactiveField(): void
+    {
+        foreach (['plugin', 'chunk'] as $type) {
+            $inactive = EvoElementTypes::get($type)['inactive'];
+            $values = [];
+            foreach ($inactive['operations'] as $name => $operation) {
+                $values[$name] = (string) $operation['value'];
+            }
+            // 一方は inactive の値を書き、もう一方は戻す
+            $this->assertContains($inactive['value'], $values, $type);
+            $this->assertCount(2, array_unique($values), $type);
+        }
+    }
+
+    public function testRefreshAndCacheFlags(): void
+    {
+        $plugin = EvoElementTypes::operations('plugin');
+        $this->assertTrue($plugin['enable']['refresh']);
+        $this->assertTrue($plugin['disable']['refresh']);
+        $this->assertTrue($plugin['delete']['refresh']);
+        $this->assertFalse($plugin['category']['refresh']);
+        $this->assertFalse($plugin['category']['cache']);
+        $this->assertTrue($plugin['delete']['cache']);
+        $chunk = EvoElementTypes::operations('chunk');
+        $this->assertFalse($chunk['publish']['refresh']);
+        $this->assertTrue($chunk['publish']['cache']);
+    }
+
+    public function testOperationLanguageKeysExistInBothLanguages(): void
+    {
+        $lang = [
+            'ja' => require __DIR__ . '/../../manager/includes/lang/ja.php',
+            'en' => require __DIR__ . '/../../manager/includes/lang/en.php',
+        ];
+        foreach (EvoElementTypes::listTypes() as $type) {
+            foreach (EvoElementTypes::operations($type) as $name => $operation) {
+                foreach (['label', 'confirm', 'notice', 'title', 'continue', 'continue_all'] as $key) {
+                    if (!isset($operation[$key]) && $key === 'continue_all') {
+                        continue;
+                    }
+                    $this->assertArrayHasKey($key, $operation, "{$type}/{$name}/{$key}");
+                    foreach ($lang as $code => $values) {
+                        $this->assertArrayHasKey($operation[$key], $values, "{$code}/{$type}/{$name}/{$key}");
+                    }
+                }
+            }
+        }
+    }
+
+    public function testOnlyChunkIsScheduled(): void
+    {
+        $scheduled = [];
+        foreach (EvoElementTypes::all() as $type => $definition) {
+            if (!empty($definition['inactive']['scheduled'])) {
+                $scheduled[] = $type;
+            }
+        }
+        $this->assertSame(['chunk'], $scheduled);
+    }
+
+    public function testBatchDeleteConfirmKeyIsDefinedForEveryListType(): void
+    {
+        foreach (EvoElementTypes::listTypes() as $type) {
+            $this->assertNotEmpty(EvoElementTypes::get($type)['list']['confirm_delete_batch'] ?? '', $type);
+        }
+    }
 }

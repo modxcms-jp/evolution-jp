@@ -147,6 +147,53 @@ function check(name, ok, detail = '') {
             sql(`DELETE FROM ${chunkTable} WHERE name='${smokeChunk}'`);
         }
 
+        // 2-2e. 一覧からのまとめての操作（a=144）。チャンクを SQL で 2 件作り、2 行を選んで非公開 → 削除（どちらも確認の OK）。
+        // 応答の 302・着いた一覧（検索語つき）の表・エラーの文字列が無いことも見る。シェルの移動と全体の読み込みの両方で行う
+        const batchNames = ['smoke_batch_a', 'smoke_batch_b'];
+        const batchRows = () => page.locator('#mainPane [data-element-list="chunk"] tbody input[name="batch[]"]');
+        for (const full of [false, true]) {
+            sql(`DELETE FROM ${chunkTable} WHERE name LIKE 'smoke_batch_%'`);
+            for (const name of batchNames) {
+                sql(`INSERT INTO ${chunkTable} (name, description, snippet, published, category) VALUES ('${name}', 'smoke', 'x', 1, 0)`);
+            }
+            const batchUrl = 'index.php?a=140&q=smoke_batch_';
+            if (full) {
+                await page.goto(config.manager + batchUrl);
+                await waitForIdle(page);
+            } else {
+                await page.evaluate(u => EvoShell.navigate(u), batchUrl);
+                await page.waitForSelector('#mainPane [data-element-list="chunk"] table', { timeout: 15000 });
+            }
+            const batchPosts = [];
+            const onBatchResponse = r => { if (r.request().method() === 'POST' && /[?&]a=144(&|$)/.test(r.url())) { batchPosts.push(r.status()); } };
+            page.on('response', onBatchResponse);
+            const operate = async op => {
+                await page.waitForSelector('#mainPane [data-element-list="chunk"] tbody input[name="batch[]"]', { timeout: 15000 });
+                for (const box of await batchRows().all()) {
+                    await box.check();
+                }
+                await page.locator(`#mainPane button[data-element-op="${op}"]`).click();
+                await page.waitForSelector('dialog.evo-dialog[open]', { timeout: 15000 }).catch(() => {});
+                const ok = await clickAlertOk(page);
+                await page.waitForURL(/a=140/, { timeout: 15000 }).catch(() => {});
+                await waitForIdle(page);
+                return ok;
+            };
+            const hiddenOk = await operate('unpublish');
+            const unpublished = sql(`SELECT COUNT(*) FROM ${chunkTable} WHERE name LIKE 'smoke_batch_%' AND published=0`);
+            const tablesAfterHide = await page.locator('#mainPane [data-element-list="chunk"] table').count();
+            const deletedOk = await operate('delete');
+            page.off('response', onBatchResponse);
+            const remaining = sql(`SELECT COUNT(*) FROM ${chunkTable} WHERE name LIKE 'smoke_batch_%'`);
+            const opButtons = await page.locator('#mainPane button[data-element-op]').count();
+            const batchError = /Fatal error|Uncaught|Parse error|Warning:/.test(await page.content());
+            check(`一覧 a=140: 2 行を選んで非公開 → 削除できる（${full ? '全体の読み込み' : 'シェルの移動'}）`,
+                hiddenOk && deletedOk && unpublished === '2' && remaining === '0' && tablesAfterHide === 1 && opButtons === 0
+                && batchPosts.length === 2 && batchPosts.every(code => code === 302) && /a=140&q=smoke_batch_/.test(page.url()) && !batchError,
+                JSON.stringify({ hiddenOk, deletedOk, unpublished, remaining, opButtons, tablesAfterHide, batchPosts, batchError, url: page.url() }));
+        }
+        sql(`DELETE FROM ${chunkTable} WHERE name LIKE 'smoke_batch_%'`);
+
         // 2-2d. モジュールの削除（a=110）も同じ処理を通る。一覧の定義が無い種類でも、モジュール管理（a=106）へ戻る
         const moduleTable = `${config.tablePrefix}site_modules`;
         const smokeModule = 'smoke_delete_module';

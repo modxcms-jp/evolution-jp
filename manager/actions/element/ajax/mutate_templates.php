@@ -9,9 +9,9 @@ if (get_intvar('id')) {
 
 function get_resources_byajax($id)
 {
-    // 文書グループによる絞り込み（判定は ManagerAPI::documentAccessCondition()）
+    // 利用者が扱える範囲（文書グループと許可する範囲）による絞り込み（判定は ManagerAPI::documentScopeCondition()）
     $where = "template='" . $id . "'";
-    $accessCond = manager()->documentAccessCondition('');
+    $accessCond = manager()->documentScopeCondition('');
     if ($accessCond !== '') {
         $where .= ' AND ' . $accessCond;
     }

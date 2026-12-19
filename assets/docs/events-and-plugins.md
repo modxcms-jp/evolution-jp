@@ -28,6 +28,13 @@
 - リッチテキストのエディタ（TinyMCE など）は、内容が変わったら元の欄（textarea）へ bubbles の `input` イベントを送る。日本語などの変換中は送らず、確定（`compositionend`）で送る。composition イベント（`compositionstart` / `compositionend`）も元の欄へ送る（フォーム側が変換中かを普通の欄と同じ処理で判定できる）。iframe の中の変更はフォームから見えないため、フォームの `input` を拾う仕組み（ライブプレビューの自動更新など）はこれに頼る。
 - テンプレートへデータを渡す場合は `$modx->setPlaceholder()` を用いてプレースホルダーに値を仕込み、標準の解析サイクルに乗せる。
 
+## エレメントの一覧からの操作（a=144）で動くイベント
+
+エレメントの一覧（a=138〜142）の行を選んで行う、まとめての操作（`manager/processors/element/element_operation.processor.php`、`EvoElementOperation`）で動くイベントは次のとおり。
+
+- **削除**: 1 件の削除と同じイベント（`OnBefore…FormDelete`・`On…FormDelete`）を、1 件ごとに「前 → 削除 → 後」の順で動かす。キャッシュの消去は、最後に 1 回だけ。
+- **カテゴリーの変更・状態の切り替え（プラグインの有効・無効、チャンクの公開・非公開）**: 保存のイベント（`OnBefore…FormSave`・`On…FormSave`）も、そのほかのイベントも動かさない。編集画面の入力が送られている前提のプラグインが、空の値で動くおそれがあるため。保存のたびに控えを取るプラグインは、一覧での切り替え・変更を記録しない。状態の切り替えは、保存と同じくキャッシュを消す。カテゴリーの変更は消さない（`cache_sync.class.php` がカテゴリーを読まないため）。
+
 ## プラグインが失敗したとき
 
 - 管理画面（ログイン後）: エラーの画面（`messageQuit()` の画面、捕まえられなかった例外、Fatal の後の表示）に、セーフモードのボタンが出る（プラグインの権限のある人だけ。`manager_safe_mode_button_html()`）。プラグインの権限が無い人には、詳細の代わりに「管理者に連絡」の案内（日時・エラーの番号 = システムログの trace_id・開いた画面と、管理画面のトップへの通常のリンク、「ログアウト」のボタン）だけを出す（`manager_error_guide_html()`）。権限の無い人には、`manager/index.php` の要求では PHP の標準のエラー表示（パス入り）も出さない（`manager_sync_error_display()` が `display_errors` を切る）。ボタンは `<form>` を出さず、押したときに body 直下へフォームを作って送る（`manager_error_post_button_html()`。編集画面のフォームの途中に出ても入れ子にならず、保存が動かない）。案内のログアウトは、その要求だけプラグインを止める（ログイン中の要求に限る。`manager_is_logout_without_plugins_request()`。`OnGetConfig`・`OnBeforeManagerLogout`・`OnManagerLogout` も動かない）。セーフモードの間は、その人の管理画面の要求でプラグインを動かさない。セーフモードは `manager/index.php` の `getSettings()` より前に効くので、`OnGetConfig` のプラグインも止まる（`manager_sync_safe_mode()`）。アップデート待ちのときも、セーフモードに入ればアップデーターへ進める。

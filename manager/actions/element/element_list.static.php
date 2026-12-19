@@ -3,6 +3,8 @@ if (!isset($modx) || !evo()->isLoggedin()) {
     exit;
 }
 require_once MODX_CORE_PATH . 'element_list.class.inc.php';
+require_once MODX_CORE_PATH . 'element_operation.class.inc.php';
+require_once MODX_CORE_PATH . 'controls/list_selection.class.php';
 
 // 種類ごとの一覧（テンプレート・テンプレート変数・チャンク・スニペット・プラグイン）。画面の番号から種類を引く。
 // 入口の権限は manager/index.php が ManagerAPI::ROUTE_OPERATIONS で確かめている
@@ -16,8 +18,9 @@ $list = $definition['list'];
 // 一覧の状態（q・category・page・orderby・orderdir）は URL だけで決め、画面状態には覚えない。絞り込みと 1 ページ分の取得は SQL で行う
 $filters = EvoElementList::filters();
 $links = EvoElementList::links($type, $filters);
+$allIds = EvoElementList::ids($type, $filters);
 $pager = new DataTablePager(
-    EvoElementList::count($type, $filters),
+    count($allIds),
     (int) evo()->config('number_of_results') ?: 20,
     $links->page()
 );
@@ -65,14 +68,55 @@ $nav = $pager->render($links, [
     'first' => lang('pagination_table_first'),
     'last' => lang('pagination_table_last'),
 ]);
-$table = new DataTable(EvoElementList::columns($type, evo()->hasPermission($definition['permissions']['delete'])), [
+// まとめての操作（a=144）。できる操作が 1 つでもあるときだけ、行にチェックボックスを付け、選んだときの帯にボタンを並べる
+$operations = $rows ? EvoElementOperation::available($type) : [];
+$columns = EvoElementList::columns($type, evo()->hasPermission($definition['permissions']['delete']));
+if ($operations) {
+    array_unshift($columns, EvoListSelection::column('batch[]'));
+    foreach ($rows as &$row) {
+        $row['checkbox'] = sprintf('<input type="checkbox" name="batch[]" value="%d">', (int) $row['id']);
+    }
+    unset($row);
+}
+$table = new DataTable($columns, [
     'id' => 'element-list',
     'tableClass' => 'grid',
     'emptyMessage' => $filtered
         ? sprintf(lang('element_list_no_match'), lang($definition['title']))
         : lang('no_results'),
+    'selection' => $operations ? EvoListSelection::options('batch[]', $allIds) : null,
 ]);
+$tableHtml = $table->render($rows, $links);
+if ($operations) {
+    // ボタンごとの送り先は formaction。確認は element-list.js が data-confirm の文（{n}・{category} を置き換える）で行う
+    $state = EvoElementList::returnParams($type);
+    $noun = lang($definition['title']);
+    $buttons = '';
+    foreach ($operations as $name => $operation) {
+        if ($name === 'category') {
+            $buttons .= '<li><select name="to_category" data-element-category aria-label="' . hsc(lang($operation['label'])) . '">';
+            foreach (EvoElementList::categoryTargets() as $value => $label) {
+                $buttons .= '<option value="' . hsc((string) $value) . '">' . hsc($label) . '</option>';
+            }
+            $buttons .= '</select></li>';
+        }
+        $buttons .= sprintf(
+            '<li%s><button type="submit" formaction="%s" data-element-op="%s" data-confirm="%s" data-confirm-title="%s"%s>%s</button></li>',
+            !empty($operation['danger']) ? ' class="is-danger"' : '',
+            hsc(EvoFormFlow::url(['a' => 144, 'type' => $type, 'op' => $name] + $state)),
+            hsc($name),
+            hsc(sprintf(lang($operation['confirm']), '{n}', hsc($noun), '{category}')),
+            hsc(lang($operation['label'])),
+            $name === 'category' ? ' disabled' : '',
+            hsc(lang($operation['label']))
+        );
+    }
+    $tableHtml = '<form method="post" action="index.php">' . $tableHtml
+        . '<div data-selection-actions="batch[]"><ul class="actionButtons">' . $buttons . '</ul></div></form>';
+}
 ?>
+    <script type="text/javascript" src="<?= manager_asset('media/script/data-table.js') ?>"></script>
+    <script type="text/javascript" src="<?= manager_asset('media/script/element-list.js') ?>"></script>
     <h1><?= hsc(lang($list['title'])) ?></h1>
 
     <div id="actions">
@@ -93,7 +137,7 @@ $table = new DataTable(EvoElementList::columns($type, evo()->hasPermission($defi
         <div class="sectionBody" data-element-list="<?= hsc($type) ?>">
             <div><?= lang($list['intro']) ?></div>
             <div class="list-toolbar"><?= $tools . $nav ?></div>
-            <?= $table->render($rows, $links) ?>
+            <?= $tableHtml ?>
             <?php if ($nav !== '') { ?>
                 <div class="list-pager-bottom"><?= $nav ?></div>
             <?php } ?>
