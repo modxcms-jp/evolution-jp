@@ -28,13 +28,13 @@
             "source": "2026-10-16-orchestration-runner-001"
         },
         "__summary": {
-            "seen_runs": 82,
-            "used_runs": 82,
-            "helped_runs": 82,
+            "seen_runs": 84,
+            "used_runs": 84,
+            "helped_runs": 84,
             "conflicted_runs": 0,
             "stale_runs": 0,
             "archived_runs": 0,
-            "active_runs": 64
+            "active_runs": 66
         },
         "change-004": {
             "seen_runs": 1,
@@ -746,6 +746,24 @@
             "stale_runs": 0,
             "last_used_at": "2026-12-19T00:30:00+09:00",
             "source": "2026-12-17-cli-upgrade-steps-001"
+        },
+        "change-083": {
+            "seen_runs": 1,
+            "used_runs": 1,
+            "helped_runs": 1,
+            "conflicted_runs": 0,
+            "stale_runs": 0,
+            "last_used_at": "2026-12-19T12:40:00+09:00",
+            "source": "2026-05-06-evo-system-upgrade-command-001"
+        },
+        "change-084": {
+            "seen_runs": 1,
+            "used_runs": 1,
+            "helped_runs": 1,
+            "conflicted_runs": 0,
+            "stale_runs": 0,
+            "last_used_at": "2026-12-19T12:40:00+09:00",
+            "source": "2026-05-06-evo-system-upgrade-command-001"
         }
     }
 }

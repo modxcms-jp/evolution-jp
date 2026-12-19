@@ -115,6 +115,16 @@
 
 ## Outcomes & Retrospective
 
+2026-12-19 に PR #2313 で main に入った。`php evo.php system:upgrade` の 1 回で、リリースの取得から DB の更新と同梱の要素の入れ直しまでを終えられる。失敗したときの自動の巻き戻し、強制終了のあとに手で戻す手順、PHP 7.4 での動作まで、使い捨ての環境で確かめた。
+
+- 残り:
+  - 1.4 系のリリースがまだ無いので、実際のリリースの zip での差し替えは確かめていない。次の版を出すときに確かめる。
+  - Windows のサーバーでは確かめていない。
+  - サイトのファイル一式の zip（`--backup-zip`）は #2310。
+- 振り返り:
+  - 引き継ぐファイルの漏れ、シンボリックリンク、権限とグループ、書き込めないファイルは、計画に表が無く、自己レビューで見つかった。サイト側の状態の違いを計画の段階で表にしておけば、直しの往復を減らせた。
+  - 起動の処理（`check_phpvar()`）の変更で、公開側だけに警告が出た。公開側は `index.php` が先に `version.inc.php` を読むので、管理画面・CLI と経路が違う。worker の確認は CLI とページの応答だけで、サーバーのログを見ていなかった。
+
 ## Context and Orientation
 
 ### 用語
@@ -449,14 +459,14 @@ PR は 1 本にし、Issue に紐づけた `feat/668-system-upgrade` から `mai
 
 Issue の更新はメインのセッションが行う。題名は `evo system:upgrade コマンドで、本体のアップデートを CLI だけで終えられるようにする`。本文は次のコマンドで取り出せる（4 文字の字下げを外して出す）。
 
-    awk '/^#### 本文/{f=1;next} /^## /{f=0} f' .agent/plans/2026-05-06-evo-system-upgrade-command.md | sed 's/^    //' | sed '/./,$!d'
+    awk '/^#### 本文/{f=1;next} /^## /{f=0} f' .agent/plans/archive/2026-12-19-evo-system-upgrade-command.md | sed 's/^    //' | sed '/./,$!d'
 
 #### 本文
 
     ## 概要
     本体のアップデート（リリースの取得、DB とファイルのバックアップ、ファイルの差し替え、DB の更新、同梱の要素の入れ直し）を、`php evo.php system:upgrade` の 1 回で終えられるようにする。
 
-    正本はこの Issue と ExecPlan（`.agent/plans/2026-05-06-evo-system-upgrade-command.md`）。
+    正本はこの Issue と ExecPlan（`.agent/plans/archive/2026-12-19-evo-system-upgrade-command.md`）。
 
     ## 背景
     更新の作業が手作業に頼っていて手順のミスが起きやすく、元に戻す手段もはっきりしていなかった。
@@ -477,7 +487,7 @@ Issue の更新はメインのセッションが行う。題名は `evo system:u
     - 手で直した同梱の要素を見分けて残すこと
 
     ## ExecPlan
-    `.agent/plans/2026-05-06-evo-system-upgrade-command.md`
+    `.agent/plans/archive/2026-12-19-evo-system-upgrade-command.md`
 
     ## メモ
     - 2026-10-31: 前提の誤りを受けて ExecPlan を作り直した（#980）。GitHub の Latest は使わず、同じ系列から選ぶ。`install/` も差し替える。公開側のメンテナンス表示は `update_guard.php` に任せる
