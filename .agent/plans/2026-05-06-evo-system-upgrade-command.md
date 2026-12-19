@@ -437,6 +437,7 @@ PR は 1 本にし、Issue に紐づけた `feat/668-system-upgrade` から `mai
 
 - Issue: #668
 - ブランチ: `feat/668-system-upgrade`（`gh issue develop` で Issue に紐づけ済み）
+- PR: #2313
 - 親: #2076（インストール・アップデート・要素管理基盤の再整備）
 - 実装: `manager/includes/cli/commands/system-upgrade.php`（新規）、`manager/includes/cli/cli-helpers.php`、`manager/includes/cli/commands/migrate.php`、`manager/includes/cli/commands/db-snapshot.php`、`manager/includes/version.inc.php`、`manager/includes/initialize.functions.inc.php`
 - ドキュメント: `manager/includes/cli/README.md`、`assets/docs/migrations.md`
