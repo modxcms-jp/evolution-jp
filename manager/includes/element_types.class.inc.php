@@ -302,14 +302,6 @@ final class EvoElementTypes
     }
 
     /**
-     * 削除のあとの移動先（一覧の画面）。エスケープ前の文字列
-     */
-    public static function deletedUrl($type)
-    {
-        return EvoFormFlow::closeUrl($type, self::refreshQuery($type));
-    }
-
-    /**
      * 複製のあとの移動先（複製してできたエレメントの編集の画面）。エスケープ前の文字列
      */
     public static function duplicatedUrl($type, $newId)

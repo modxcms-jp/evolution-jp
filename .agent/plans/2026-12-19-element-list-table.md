@@ -10,8 +10,8 @@
 - [x] (2026-12-19) 本人の判断 4 つ（表の列・1 ページの件数・範囲外のページ番号・文言）を計画に反映。どれもおすすめの案（Decision Log の「決まったこと」）
 - [x] (2026-12-19) M0: 検証環境・利用者・データの用意と、main の動きの記録
 - [x] (2026-12-19) M1: 表・検索・絞り込み・並べ替え・ページ送り → PR 1（Issue に紐づけないブランチ）
-- [ ] M2: 一覧からの削除・削除のあとの戻り先・編集中の確かめ → PR 2（Issue に紐づけたブランチ）
-- [ ] M3: docs・smoke.js・通しの検証・お試し環境 → PR 2 の後半
+- [x] (2026-12-19) M2: 一覧からの削除・削除のあとの戻り先・編集中の確かめ → PR 2（Issue に紐づけたブランチ）
+- [ ] M3: docs・smoke.js・通しの検証は済み（2026-12-19）。残りはお試し環境での本人の確認 → PR 2 の後半
 
 ## Surprises & Discoveries
 
@@ -31,6 +31,11 @@
 - (M1) 一覧を表（`.grid`）にすると、SakuraFlow・AromaHop・RubberWhite の `.grid a { color }` が、非公開・無効の名前を薄く出す規則に勝ってしまう。`common/theme-base.css` に `.grid .unpublished a`・`.grid .disabledPlugin a` を足した。ユーザー管理（a=75）のブロック中のユーザーも、この 3 テーマでは main で薄く出ていなかったので、一緒に直る。
 - (M1) M0 の記録は、実装と同時に進めるため、作業ツリーではなく main の写し（`evo-validate-2090m`）で取った。記録と道具は `<work>` の `README.txt` にまとめた。既定の並び・開ける画面・編集画面からの削除の着き先は、修正後も main と同じ。
 - (M1) 発行した SQL 161 文は、MySQL 5.7・8.0・8.4、MariaDB 10.6・11.4 で同じ結果になった（`name`・`category` の別名の ORDER BY を含む）。
+- (M2) 削除の処理（`delete_element.processor.php`）は表の部品（`controls/data_table.class.php`）を読んでおらず、戻り先を作るところで `Class "DataTableLinks" not found` になった。行は消えたあとなので、行だけを見る確かめでは分からない。単体テストは `tests/bootstrap.php` が部品を別に読んでいたので通っていた。`element_list.class.inc.php` が自分で読む形にし、bootstrap の読み込みは消した。
+- (M2) モジュールの削除（a=110）も同じ処理を通る。計画は 5 種類の番号だけを挙げていて、見落としていた。一覧の定義（`list`）が無い種類は状態を持たず、戻り先は今までと同じ `index.php?a=106&refresh=menu`。編集中の確かめはモジュールにも効く。
+- (M2) `smoke.js` の削除の確かめは、行が消えたことに加えて、応答の 302・着いた一覧の表・エラーの文字列が無いことを見る。シェルは、処理が途中で落ちた POST でも URL を元の画面のままにするため。
+- (M2) 子リソースの一覧からの削除はごみ箱へ入れるだけで、行は一覧に残る。「最後のページの最後の 1 件を消すと 1 つ前のページ」は、この一覧では起きない。
+- (M3) 配布 zip は main より 1,148 バイト増（1.749 MiB）。PHP 7.4 と MySQL 5.7 の環境でも `smoke.js` は 29 件すべて通る。
 
 ## Decision Log
 
@@ -405,6 +410,7 @@ DB の一般ログを表に取り（`docker exec evo-validate-2090-db mariadb -u
 - 先行: #2089（閉じている。計画は `.agent/plans/archive/2026-12-18-element-type-screens.md`）。後続: #2091（最終更新日時。この計画の `EvoElementList` の列と並べ替えのキーに足す）。
 - 関連: #1513（エレメントの本文の検索。`EvoElementTypes` の定義と `inactive` を使う。本文の列はそちらで 1 か所にする）、#1911（使われていないエレメント）、#1622・#1624（削除・保存の共通化。閉じている）、#1743（ロックの廃止。閉じている）。
 - マイルストーン: 未決（1.4 を推奨。Decision Log）。
+- PR 1: #2316（2026-12-19 に main へマージ済み）。PR 2 の base は main。
 - ブランチ: `feat/2090-element-table-search`（PR 1。Issue に紐づけない）、`feat/2090-element-list-table`（PR 2。Issue に紐づけ済み。この計画のコミットがある）。
 - 主なファイル: `manager/includes/element_types.class.inc.php`、`manager/includes/element_list.class.inc.php`、`manager/actions/element/element_list.static.php`、`manager/processors/element/delete_element.processor.php`、`manager/processors/tmplvars/delete_tmplvars.processor.php`、`manager/includes/controls/data_table.class.php`、`manager/media/style/common/shell.css`、`manager/includes/lang/ja.php`・`en.php`、`tests/Unit/ElementTypesTest.php`、`tests/Unit/ElementListTest.php`（新規）、`tests/Unit/DataTablePagerTest.php`（新規）、`.github/validation/smoke.js`、`assets/docs/data-table.md`・`permissions.md`・`method-index.md`・`deprecations.md`。
 - 想定するコミットの単位:

@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/element_properties_form.class.inc.php';
 require_once __DIR__ . '/element_category.class.inc.php';
+require_once __DIR__ . '/controls/data_table.class.php';
 
 /**
  * エレメントの一覧の状態・取得・表の列の 1 か所（種類ごとの違いは EvoElementTypes の title・inactive・list）。
@@ -117,13 +118,7 @@ final class EvoElementList
     /** 今のリクエストの page・orderby・orderdir を読み、絞り込みを引き継ぐリンクを作る */
     public static function links(string $type, array $filters): DataTableLinks
     {
-        $params = ['a' => EvoFormFlow::screen($type, 'close')];
-        if ($filters['q'] !== '') {
-            $params['q'] = $filters['q'];
-        }
-        if ($filters['category'] !== null) {
-            $params['category'] = $filters['category'];
-        }
+        $params = ['a' => EvoFormFlow::screen($type, 'close')] + self::filterParams($filters);
         return DataTableLinks::fromRequest('index.php', $params, array_keys(self::sortColumns($type)));
     }
 
@@ -193,10 +188,54 @@ final class EvoElementList
     }
 
     /**
-     * 表の列の定義（DataTable）。ID・名前・カテゴリー・説明、TV は並べ替え順、プラグインとチャンクは状態の列が続く。
+     * 一覧へ戻る URL に足す今の状態（q・category・page・orderby・orderdir のうち値のあるもの）。
+     * どれも型つきヘルパーと許可リストを通した値で、リクエストの値をそのまま返さない。page は頼まれた番号のままで、
+     * 範囲を直すのは行き先の一覧の DataTablePager
+     */
+    public static function returnParams(string $type): array
+    {
+        // 一覧の定義が無い種類（モジュール）は、状態を持たない
+        if (!isset(EvoElementTypes::get($type)['list'])) {
+            return [];
+        }
+        $filters = self::filters();
+        $links = self::links($type, $filters);
+        $params = self::filterParams($filters);
+        if ($links->page() >= 1) {
+            $params['page'] = $links->page();
+        }
+        if ($links->orderby() !== '') {
+            $params['orderby'] = $links->orderby();
+            $params['orderdir'] = $links->orderdir();
+        }
+        return $params;
+    }
+
+    /** URL に載せる絞り込み（q・category のうち値のあるもの） */
+    private static function filterParams(array $filters): array
+    {
+        $params = [];
+        if ($filters['q'] !== '') {
+            $params['q'] = $filters['q'];
+        }
+        if ($filters['category'] !== null) {
+            $params['category'] = $filters['category'];
+        }
+        return $params;
+    }
+
+    /** 削除のあとの移動先（その種類の一覧。今の状態と、プラグインの refresh を引き継ぐ）。エスケープ前の文字列 */
+    public static function returnUrl(string $type): string
+    {
+        return EvoFormFlow::closeUrl($type, EvoElementTypes::refreshQuery($type) + self::returnParams($type));
+    }
+
+    /**
+     * 表の列の定義（DataTable）。ID・名前・カテゴリー・説明、TV は並べ替え順、プラグインとチャンクは状態、
+     * $canDelete なら削除のリンクの列が続く（削除の権限があるかは呼び出し側が決める）。
      * 見出しの sort は sortColumns() のキーと同じ
      */
-    public static function columns(string $type): array
+    public static function columns(string $type, bool $canDelete = false): array
     {
         $definition = self::definition($type);
         $columns = [
@@ -243,6 +282,27 @@ final class EvoElementList
                 'sortFirst' => $inactive['value'] === '1' ? 'desc' : 'asc', // 無効・非公開が最初のクリックで先頭に来る向き
                 'format' => function ($value, array $row) use ($definition, $inactive) {
                     return self::isInactive($definition, $row) ? lang($inactive['label']) : '';
+                },
+            ];
+        }
+        if ($canDelete) {
+            $state = self::returnParams($type);
+            $columns[] = [
+                'key' => 'delete',
+                'label' => lang('delete'),
+                'html' => true,
+                'class' => 'is-shrink',
+                'format' => function ($value, array $row) use ($type, $definition, $state) {
+                    // 確認の文は HTML として出る（EvoDialog）ので、名前は先に hsc() し、文全体を属性として hsc() する
+                    $message = sprintf(lang($definition['list']['confirm_delete']), hsc((string) $row['name']));
+                    $url = EvoFormFlow::url(['a' => $definition['actions']['delete'], 'id' => (int) $row['id']] + $state);
+                    return sprintf(
+                        '<a href="%s" data-evo-post data-evo-confirm="%s" data-evo-confirm-title="%s">%s</a>',
+                        hsc($url),
+                        hsc($message),
+                        hsc(lang('delete')),
+                        hsc(lang('delete'))
+                    );
                 },
             ];
         }

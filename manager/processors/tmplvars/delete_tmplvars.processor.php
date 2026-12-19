@@ -2,6 +2,7 @@
 if (!isset($modx) || !evo()->isLoggedin()) {
     exit;
 }
+require_once MODX_CORE_PATH . 'element_list.class.inc.php';
 if (!evo()->hasPermission(EvoElementTypes::get('tmplvar')['permissions']['delete'])) {
     alert()->setError(3);
     alert()->dumpError();
@@ -28,7 +29,7 @@ if (!get_boolvar('force')) {
         ?>
         <script type="text/javascript">
             function deletedocument() {
-                EvoCsrf.post("index.php?id=<?= $id;?>&a=303&force=1");
+                EvoCsrf.post(<?= js_literal(EvoFormFlow::url(['id' => $id, 'a' => 303, 'force' => 1] + EvoElementList::returnParams('tmplvar'))) ?>);
             }
         </script>
         <h1><?= lang('tmplvars') ?></h1>
