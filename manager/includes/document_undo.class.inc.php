@@ -259,7 +259,7 @@ final class EvoDocumentUndo
                 if ($warning !== '') {
                     return self::result(sprintf('ID:%d %s', $id, $warning), 0, $done);
                 }
-                $restored += array_fill_keys(array_merge([$id], $check['children'], $check['ancestors']), true);
+                $restored += array_fill_keys(array_merge([$id], $check['children']), true);
             }
             $done[] = $id;
         }
