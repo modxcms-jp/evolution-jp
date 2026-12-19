@@ -106,6 +106,7 @@ final class EvoElementOperation
     /**
      * 操作を実行する。ids は problems() を通ったもの。1 件ずつ実行し、戻り値が false の件（削除の SQL の失敗）で止める。
      * 1 件でも変えていて、定義の cache が真なら、最後に clearCache() を 1 回だけ呼ぶ
+     * （途中で SQL の失敗やプラグインの exit により最後まで行かなかったときは、終了時に呼ぶ）。
      *
      * @param int[] $ids
      * @param int $category カテゴリーの変更の移し先（0 はカテゴリーなし）
@@ -118,6 +119,7 @@ final class EvoElementOperation
         $operation = EvoElementTypes::operations($type)[$op];
         $names = self::names($type, $ids);
         $done = 0;
+        $finished = false;
         foreach ($ids as $id) {
             if ($op === 'delete') {
                 $ok = manager()->deleteElement($type, $id);
@@ -133,11 +135,19 @@ final class EvoElementOperation
             if (!$ok) {
                 break;
             }
-            $done++;
+            if (!$done++ && $operation['cache']) {
+                // SQL の失敗やプラグインの exit で最後まで行かなくても、済んだ分のキャッシュは消す
+                register_shutdown_function(static function () use (&$finished) {
+                    if (!$finished) {
+                        evo()->clearCache();
+                    }
+                });
+            }
             if ($onDone !== null) {
                 $onDone($id, $names[$id] ?? '');
             }
         }
+        $finished = true;
         if ($done && $operation['cache']) {
             evo()->clearCache();
         }
