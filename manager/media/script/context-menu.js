@@ -17,7 +17,7 @@
 // メニューの要素は rootEl の中に 1 つだけ作って使い回す（rootEl は、ダイアログの中など、開く画面の中の要素）。項目を選ぶと、メニューを閉じてから onSelect を呼ぶ。
 // 使い方（ボタン）: <button type="button" data-menu-button="<メニューの id>" aria-haspopup="menu" aria-expanded="false">。
 // ContextMenu::forButton() で作ったメニューを、ボタンの下に出す（もう一度押すと閉じる。ボタンで ↓・↑ を押しても開く。↑ は末尾の項目から）。
-// 閉じるのは、どこかのクリック（メニューの中を含む）・Esc・Tab・メニューの外のスクロール・ウィンドウの大きさの変更・画面やモーダルが替わったとき・iframe（TinyMCE の本文など）を押したとき。
+// 閉じるのは、どこかのクリック（メニューの中を含む）・Esc・Tab・scrollEl（下の open() の説明）のスクロール・ウィンドウの大きさの変更・画面やモーダルが替わったとき・iframe（TinyMCE の本文など）を押したとき。
 // シェルは画面を開き直すたびにスクリプトを動かし直す。登録は 1 回だけにする（二重に読んでも害はない）。
 // header.inc.php が読むほか、ContextMenu::render() も出す（ヘッダーを通らないモジュールでも使えるように）。
 if (!window.EvoContextMenu) {
@@ -133,6 +133,7 @@ if (!window.EvoContextMenu) {
         //   rtl: 右から左に書く言語。押した位置の左側に出す
         //   opener: 閉じたときにフォーカスを戻す要素
         //   focus: 'last' なら末尾の項目へ、それ以外は最初の項目へフォーカスを移す
+        //   scrollEl: これをスクロールしたら閉じる（開いたときの位置から動いたときだけ。メニューを開く前後の、選んだ行を見せるためのスクロールで閉じないように）
         // ボタンのメニュー（ContextMenu::forButton()。メニューの要素に data-menu-below）は、anchor（ボタン）の下に、ボタンの端にそろえて出す。
         // 下と横にはみ出すぶんだけ画面の中へ戻す
         api.open = function (menu, opts) {
@@ -166,7 +167,13 @@ if (!window.EvoContextMenu) {
             y = Math.max(0, Math.min(y, maxY));
             menu.style.left = (x - origin.left) + 'px';
             menu.style.top = (y - origin.top) + 'px';
-            current = {menu: menu, opener: opts.opener || null};
+            current = {
+                menu: menu,
+                opener: opts.opener || null,
+                scrollEl: opts.scrollEl || null,
+                scrollTop: opts.scrollEl ? opts.scrollEl.scrollTop : 0,
+                scrollLeft: opts.scrollEl ? opts.scrollEl.scrollLeft : 0
+            };
             if (current.opener && current.opener.hasAttribute('aria-expanded')) {
                 current.opener.setAttribute('aria-expanded', 'true');
             }
@@ -362,10 +369,10 @@ if (!window.EvoContextMenu) {
             });
         });
 
-        // メニューの外がスクロールしたら、位置がずれるので閉じる（スクロールは document に届かないので、取り込みの段階で受ける）。
-        // メニュー自身のスクロール（低い画面）では閉じない
+        // scrollEl を渡して開いたメニューは、その要素が開いた位置から動いたら閉じる（スクロールは document に届かないので、取り込みの段階で受ける）
         document.addEventListener('scroll', function (e) {
-            if (current && !(e.target instanceof Node && current.menu.contains(e.target))) {
+            if (current && current.scrollEl === e.target
+                && (current.scrollEl.scrollTop !== current.scrollTop || current.scrollEl.scrollLeft !== current.scrollLeft)) {
                 close(false);
             }
         }, true);

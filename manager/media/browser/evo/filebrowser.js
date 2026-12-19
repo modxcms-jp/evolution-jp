@@ -1230,6 +1230,7 @@ function init(root, entry, behaviors) {
             var isMulti = itemEl.getAttribute('data-kind') === 'file' && state.selection.size > 1;
             opts.label = isMulti ? t('fb_selected_count', state.selection.size) : itemEl.getAttribute('data-name');
         }
+        opts.scrollEl = dropzoneEl;
         EvoContextMenu.openItems(root, items, opts);
     });
 
