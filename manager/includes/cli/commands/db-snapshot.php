@@ -27,16 +27,8 @@ if (!$store->ensureDir()) {
     cli_usage('Error: cannot create or write directory ' . $store->dir());
 }
 
-// 管理画面のスナップショットと同じ中身にする（プレフィックスのテーブルだけ、ルーチンとトリガーなし、ログの表は構造だけ）
-$writer = function ($path, array $tables, array $structureOnly) use ($driver) {
-    if (!$tables) {
-        cli_usage('Error: no tables found with the configured prefix.');
-    }
-    if ($driver === 'php') {
-        return EvoSqlDump::writeFile($path, $tables, ['drop' => true, 'structureOnly' => $structureOnly]);
-    }
-    return cli_export_snapshot_mysqldump($path, $tables, $structureOnly);
-};
+// 管理画面のスナップショットと同じ中身にする
+$writer = cli_snapshot_writer($driver);
 if ($backup->createSnapshot('', ['writer' => $writer, 'keep' => $maxGenerations]) === false) {
     cli_usage('Error: failed to write backup in ' . $store->dir());
 }
