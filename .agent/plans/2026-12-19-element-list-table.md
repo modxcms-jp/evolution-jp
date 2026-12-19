@@ -7,7 +7,7 @@
 ## Progress
 
 - [x] (2026-12-19) 計画の作成（今の作りの調査・設計）
-- [ ] 本人の判断（Decision Log の「要確認」4 つ）を計画に反映する。答えが出るまで M1 の実装に入らない（列と文言が決まらないと、言語キー・テスト・docs の直しが重なるため）
+- [x] (2026-12-19) 本人の判断 4 つ（表の列・1 ページの件数・範囲外のページ番号・文言）を計画に反映。どれもおすすめの案（Decision Log の「決まったこと」）
 - [ ] M0: 検証環境・利用者・データの用意と、main の動きの記録
 - [ ] M1: 表・検索・絞り込み・並べ替え・ページ送り → PR 1（Issue に紐づけないブランチ）
 - [ ] M2: 一覧からの削除・削除のあとの戻り先・編集中の確かめ → PR 2（Issue に紐づけたブランチ）
@@ -19,7 +19,7 @@
 - Issue の「無効・非公開・ロック表示」のロックは、#1743 で `locked` の列ごと無くなった。残る種類固有の状態は、無効のプラグイン（`disabled=1`）と非公開のチャンク（`published=0`）の 2 つ（定義の `dim`）。
 - 削除の処理（`manager/processors/element/delete_element.processor.php`）は、ほかの利用者が編集中かを確かめない。今は編集画面を開くときに `openElementForm()` がエラー 5 で止めるので、削除のボタンに届く前に守られている。一覧から削除できるようにすると、この守りを通らずに消せる。
 - テンプレートの削除（`manager/processors/template/delete_template.processor.php`）は、使用中のときと既定のテンプレートのときに、画面の枠の無い英語の文（`This template is in use. ...`）を `echo` して止まる。シェルの中では、その文だけが `#mainPane` に入る。テンプレート変数（`manager/processors/tmplvars/delete_tmplvars.processor.php`）は、値があると確認の画面を出し、「削除」で `force=1` を付けて送り直す。確認の画面のキャンセルは編集画面へ戻る。どれも編集画面からの削除と同じ経路で、一覧から消しても同じものが出る。`assets/docs/core-issues.md` に書いた。
-- `DataTablePager`（`manager/includes/controls/data_table.class.php` 111〜116 行）は、範囲外のページ番号（0・総ページ数より大きい）を 1 ページ目にする（`assets/docs/data-table.md` の「URL の引数」）。最後のページの最後の 1 件を消して同じページ番号で戻ると、1 ページ目に飛ぶ。子リソースの一覧（a=120）も今そうなっている。
+- `DataTablePager`（`manager/includes/controls/data_table.class.php` 111〜116 行）は、範囲外のページ番号（0・総ページ数より大きい）を 1 ページ目にする（`assets/docs/data-table.md` の「URL の引数」）。最後のページの最後の 1 件を消して同じページ番号で戻ると、1 ページ目に飛ぶ。子リソースの一覧（a=120）も今そうなっている。本人の判断 3 で、この部品の決まりを「最後のページを出す」に変える。呼び出し側は 9 か所で、どれも行とページ送りを pager の `offset()`・`limit()`・`render()` から作る（頼んだページ番号で別の計算をしない）ので、書き換えずに追随する。修飾子 `:datagrid`（`manager/includes/extenders/ex_modifiers.php` の `case 'datagrid'`）は `pageSize` 0 で、ページ送りが無いので影響を受けない。`tests/` に `DataTablePager` の単体テストは無い。
 - `ChildDocumentListState`（`manager/includes/controls/child_document_list_state.class.php`）が、検索語 `q`・ページ・並べ替えの読み方と戻り先を 1 か所に持つ前例。数字だけの検索語は ID の一致も見て先頭に並べ、LIKE の `%`・`_`・`\` は `addcslashes()` で無害化してから `db()->escape()` する。
 - モジュール管理（a=106、`modules.static.php`）は `DataTable` を使うが、検索語の引数は `search` で検索の欄は無く、並べ替えも無い。Issue の決まり（`q`・`orderby` の許可リスト・`orderdir`）に合う前例は a=120 とログイン履歴（a=136、`manager/actions/report/login_history.static.php`）。
 - 一覧から POST で消す前例はカテゴリー一覧（a=143、`category_list.static.php` 48〜64 行）。`DataTable` の列に `<a href="index.php?a=501&amp;catId=…" data-evo-post data-evo-confirm="…" data-evo-confirm-title="…">` を出す。`EvoCsrf.post()` は URL のクエリを残したまま POST するので（`manager/media/script/csrf.js` の `post`）、処理の側は戻り先の状態を `getv()` で読める。
@@ -35,7 +35,7 @@
     - `dim` を `inactive` に改名し、`label`（状態の文言の言語キー）を足す。プラグインは `['field' => 'disabled', 'value' => '1', 'class' => 'disabledPlugin', 'label' => 'disabled']`、チャンクは `['field' => 'published', 'value' => '0', 'class' => 'unpublished', 'label' => 'page_data_unpublished']`。根拠: 「薄く出す」は見た目の名前で、#1513 の「使っていないもの」の絞り込みと、この Issue の状態の列・並べ替えが同じ値を使う。使っているのは `EvoElementList` と `tests/Unit/ElementTypesTest.php` だけ。
     - `list.order` を、列の名前の文字列から `['field' => 'rank', 'label' => 'tmplvars_rank']` に替える（テンプレート変数だけ）。既定の並びに足す列と、表の列・並べ替えのキーを 1 つの値から作る。
     - `list.show_id` を消す。ID は 5 種類とも列で出す。
-    - `list.confirm_delete`（削除の確認の文の言語キー。要確認 4 の答えで中身が決まる）を足す。
+    - `list.confirm_delete`（削除の確認の文の言語キー。値は Decision Log の「判断 1・4 の中身」）を足す。
     - 検索する列（名前の列 `name_field` と `description`、数字だけなら id）と並べ替えのキーは、5 種類で同じ形なので定義に書かず、`EvoElementList` が `name_field`・`list.order`・`inactive` から作る。
     - 本文の列は足さない。この Issue では使わず、`manifest.body_field` に同じ値がある（テンプレート変数は null）。#1513 で要るときに、`manifest` の外へ出して 1 か所にする。
 - 2026-12-19 / Claude（planner）/ 決定: 一覧の状態（`q`・`category`・`page`・`orderby`・`orderdir`）の読み方・件数・行の取得・表の列・戻り先の URL を `EvoElementList` の 1 か所に置き、画面（`element_list.static.php`）と削除の処理の両方が使う（`assets/docs/data-table.md` の「戻り先で状態を引き継ぐ」。前例は `ChildDocumentListState`）。新しいクラスは作らない（`EvoElementList` が「一覧の取得と描画の 1 か所」として #2089 で作られているため）。
@@ -65,28 +65,24 @@
 - 2026-12-19 / Claude（planner）/ 決定: テンプレートの一覧の説明 `template_management_msg` から「カッコ内の数字はテンプレートIDです。」を消す（英語も同じ文を消す）。ほかの 4 つの説明は、表に合わない文が無いかを M1 で読んで、あれば同じく直す。
 - 2026-12-19 / Claude（planner）/ 決定: PR は 2 本。PR 1 は表・検索・絞り込み・並べ替え・ページ送り（削除はまだ編集画面から）。PR 2 は一覧からの削除と戻り先・編集中の確かめ・docs・smoke.js の残り。PR 1 だけでも使える形で、使い勝手の大きな変化（表になる）を先にお試し環境で見てもらえる。PR 1 は Issue に紐づけないブランチから出す（紐づいたブランチの PR は、本文が `Refs` でもマージで Issue を閉じるため。`.agent/agents/planner.md`）。
 - 2026-12-19 / Claude（planner）/ 推奨（未決）: Issue #2090 のマイルストーンは付いていない。1.4 を推奨する（#2089 が 1.4 で、a=138〜142 は 1.3 系に無い）。
-- 2026-12-19 / 要確認 1（表の列）: 列の並びと、状態の出し方を本人に聞く。
-    - 案 A（おすすめ）: 5 種類とも「ID・名前・カテゴリー・説明・削除」。テンプレート変数は説明のあとに「並べ替え順」、プラグインとチャンクは説明のあとに「状態」の列を足し、無効・非公開の行にだけ「無効」「非公開」と出す（名前は今と同じく薄く出す）。「状態」で並べ替えると、無効・非公開のものがまとまる。
-    - 案 B: 「状態」の列を作らず、今と同じく名前を薄く出すだけにする。列が 1 つ減るが、無効・非公開のものをまとめて見られない。
-    - 案 C: モジュール管理と同じ形にする。プラグインは「無効」の列に「はい」か「-」、チャンクは「非公開」の列に「はい」か「-」。
-    - どの案でも、削除の列は「削除」の見出しに「削除」のリンク（カテゴリー一覧と同じ）。削除の権限が無い人には列ごと出さない。
-- 2026-12-19 / 要確認 2（1 ページの件数）:
-    - 案 A（おすすめ）: グローバル設定の「結果の件数」（`number_of_results`。既定 20。ユーザー管理・モジュール管理・子リソースの一覧と同じ）。
-    - 案 B: 50 件に決める（設定では変えられない）。
-    - 案 C: 100 件に決める（設定では変えられない）。
-- 2026-12-19 / 要確認 3（削除のあとのページ）: 最後のページの最後の 1 件を消すと、同じページ番号では行が無くなる。
-    - 案 A（おすすめ）: 表の部品の決まりを「範囲外のページ番号は最後のページを出す」に変える（`DataTablePager`。0 以下は今と同じく 1 ページ目）。エレメントの一覧は 1 つ前のページに戻る。子リソースの一覧・ユーザー管理・モジュール管理・ログイン履歴・システムログ・検索、サイト側の表（TV の表の出力・修飾子 `:datagrid`）でも、大きすぎるページ番号の URL が 1 ページ目でなく最後のページになる。
-    - 案 B: エレメントの一覧だけ、削除の処理で件数を数え直して、最後のページに直した番号で戻る。ほかの一覧は今のまま（最後の 1 件を消すと 1 ページ目に戻る）。
-    - 案 C: 今の決まりのまま、1 ページ目に戻る。
-- 2026-12-19 / 要確認 4（文言）: 次の案でよいか。
-    - 検索の欄の中の薄い字: 「名前・説明・IDで絞り込み」
-    - カテゴリーの選択: 先頭に「すべてのカテゴリー」「カテゴリーなし」、各カテゴリーは「Navigation (3)」のように件数つき
-    - 条件に合うものが無いとき: 「条件に合うチャンクはありません。」（種類の名前が入る）。1 件も無い種類では今と同じ「何もありません」
-    - 削除の確認: 名前を入れて「「header」を削除しますか？」。テンプレート変数は「「price」と、保存されている値をすべて削除しますか？」。見出しは「削除」
-    - 状態の列（要確認 1 が A のとき）: 見出し「状態」、値は「無効」（プラグイン）・「非公開」（チャンク）
-    - 案 A（おすすめ）: 上のとおり。
-    - 案 B: 削除の確認だけ、今の編集画面と同じ文（「このチャンクを削除しますか？」。名前は入らない）にする。言語キーが 2 つ減る。
-    - 案 C: 直したい所を書いてもらう。
+- 決まったこと（2026-12-19、本人の判断）: 計画のときに「要確認」として聞いた 4 つ。どれもおすすめの案。
+    1. 表の列: 5 種類とも「ID・名前・カテゴリー・説明・削除」。テンプレート変数は説明のあとに「並べ替え順」、プラグインとチャンクは説明のあとに「状態」の列を足し、無効・非公開の行にだけ「無効」「非公開」と出す（名前は今と同じく薄く出す）。「状態」で並べ替えると、無効・非公開のものがまとまる。削除の列は「削除」の見出しに「削除」のリンク（カテゴリー一覧と同じ）で、削除の権限が無い人には列ごと出さない。
+    2. 1 ページの件数: グローバル設定の「結果の件数」（`number_of_results`。既定 20。ユーザー管理・モジュール管理・子リソースの一覧と同じ）。
+    3. 範囲外のページ番号: 表の部品の決まりを「総ページ数より大きいページ番号は最後のページを出す」に変える（`DataTablePager`。0 以下は今と同じく 1 ページ目）。エレメントの一覧で最後のページの最後の 1 件を消すと、1 つ前のページに戻る。同じ部品を使うほかの表（子リソースの一覧・ユーザー管理・Web ユーザー管理・モジュール管理・管理操作ログ・ログイン履歴・検索・リソースセレクター、サイト側の TV の表の出力・`getHTMLGrid()`）も、大きすぎるページ番号で最後のページを出す。聞いたときは修飾子 `:datagrid` も挙げたが、ページ送りが無い（`pageSize` 0）ので、実際には変わらない。
+    4. 文言: 案のとおり。検索の欄の薄い字「名前・説明・IDで絞り込み」。カテゴリーの選択は先頭に「すべてのカテゴリー」「カテゴリーなし」、各カテゴリーは「Navigation (3)」のように件数つき。条件に合うものが無いときは「条件に合うチャンクはありません。」（種類の名前が入る。1 件も無い種類では今と同じ「何もありません」）。削除の確認は名前を入れて「「header」を削除しますか？」、テンプレート変数は「「price」と、保存されている値をすべて削除しますか？」、見出しは「削除」。状態の列の見出しは「状態」、値は「無効」（プラグイン）・「非公開」（チャンク）。
+- 2026-12-19 / Claude（planner）/ 決定（判断 1・4 の中身）: 言語キー。新しいキーは 6 つで、日本語と英語の両方に足す。
+
+    | 用途 | キー | 日本語 | 英語 |
+    | --- | --- | --- | --- |
+    | 検索の欄の薄い字 | `element_list_search_placeholder` | 名前・説明・IDで絞り込み | Filter by name, description or ID |
+    | カテゴリーの「すべて」 | `element_list_category_all` | すべてのカテゴリー | All categories |
+    | 条件に合わない | `element_list_no_match` | 条件に合う%sはありません。 | No %s match the filter. |
+    | 状態の列の見出し | `element_list_status` | 状態 | Status |
+    | 削除の確認 | `element_list_confirm_delete` | 「%s」を削除しますか？ | Delete "%s"? |
+    | 削除の確認（TV） | `element_list_confirm_delete_tmplvar` | 「%s」と、保存されている値をすべて削除しますか？ | Delete "%s" and all of its saved values? |
+
+    `%s` には、条件に合わないときは種類の名前（`lang($def['title'])`）、削除の確認では `hsc()` した名前を入れる。今あるキーを使うもの: 列の見出しの `id`・`name`・`categories`・`description`・`tmplvars_rank`・`delete`、「カテゴリーなし」の `no_category`、状態の値の `disabled`・`page_data_unpublished`（定義の `inactive.label`）、1 件も無いときの `no_results`、確認の見出しの `delete`。`list.confirm_delete` は、テンプレート変数が `element_list_confirm_delete_tmplvar`、ほかの 4 種類が `element_list_confirm_delete`。
+- 2026-12-19 / Claude（planner）/ 決定（判断 3 の中身）: ページ番号を直すのは `DataTablePager::__construct()` の 1 か所だけにする。呼び出し側 9 か所（`grep -rn "new DataTablePager" manager assets`）は、どれも `offset()`・`limit()`・`page()`・`render()` を pager から取るので、書き換えずに最後のページの行とページ送りを出す（2026-12-19 に読んで確かめた）。URL に載ったページ番号（`DataTableLinks::page()`）は今と同じく頼まれた値のままで、子リソースの一覧の戻り先（`ChildDocumentListState::returnParams()`）もそのまま引き継ぐ。行き先の画面で pager が直す。
 
 ## Outcomes & Retrospective
 
@@ -143,7 +139,7 @@ Decision Log の 1 つ目のとおり、`dim` → `inactive`（`label` を足す
 - `sortColumns(string $type): array`: 許可リストのキー => ORDER BY の式（Decision Log の表）。`orderBy(string $type, string $orderby, string $orderdir, string $q): string`: 許可リストに無ければ既定の並び。数字だけの `q` なら先頭に `e.id=<int> DESC`。この 2 つは DB に触れない（単体テストで確かめる）。
 - `links(string $type, array $filters): DataTableLinks`: `DataTableLinks::fromRequest('index.php', ['a' => <一覧の番号>] + 空でない filters, array_keys(sortColumns($type)))`。
 - `count(string $type, array $filters): int` と `rows(string $type, array $filters, string $orderBy, int $offset, int $limit): array`: 共通の FROM（`[+prefix+]<表> e LEFT JOIN [+prefix+]categories c ON e.category = c.id`）と WHERE（`where(string $type, array $filters): string`。`q` は `addcslashes($q, '\\%_')` を `db()->escape()`、`category` は `(int)`）。列は今の `rows()` と同じ（`inactive.field`・`list.order.field`・`manifest_path` を含む）。`limit` が 0 なら LIMIT を付けない。
-- `columns(string $type, DataTableLinks $links): array`: `DataTable` の列の定義（要確認 1 の答えの列）。名前の列は編集画面へのリンクと `inactive` の class、説明の列は今と同じ 3 つの関数、削除の列は M2。
+- `columns(string $type, DataTableLinks $links): array`: `DataTable` の列の定義（判断 1 の列。ID・名前・カテゴリー・説明、TV は並べ替え順、プラグインとチャンクは状態。見出しは並べ替えのキーと合わせて `sort` を付ける）。名前の列は編集画面へのリンクと `inactive` の class、説明の列は今と同じ 3 つの関数、削除の列は M2。
 - `returnParams(string $type): array`: 今のリクエストの `q`・`category`・`page`（1 以上）・`orderby`（許可リスト）・`orderdir` のうち、値のあるもの。`returnUrl(string $type): string`: `EvoFormFlow::closeUrl($type, EvoElementTypes::refreshQuery($type) + returnParams($type))`（M2）。
 - `renderType()` と今の `rows(string $type)` は消す（使うのは一覧の画面だけ）。
 
@@ -156,19 +152,19 @@ Decision Log の 1 つ目のとおり、`dim` → `inactive`（`label` を足す
     表（DataTable、id は "element-list"。0 件の文言は、絞り込み中なら「条件に合う…」、そうでなければ no_results）
     <div class="list-pager-bottom"> 下のページ送り </div>（ページ送りがあるときだけ）
 
-ページ送りの文言は a=106 と同じ（`pagination_label`・`pagination_table_first`・`pagination_table_last`）。1 ページの件数は要確認 2 の答え。
+ページ送りの文言は a=106 と同じ（`pagination_label`・`pagination_table_first`・`pagination_table_last`）。1 ページの件数は `(int) evo()->config('number_of_results') ?: 20`（判断 2。a=106 と同じ読み方）。
 
 ### 削除（M2）
 
 - 列: `permissions.delete` がある人にだけ、`<a href="<削除の番号の URL + id + returnParams>" data-evo-post data-evo-confirm="<list.confirm_delete の文>" data-evo-confirm-title="<delete>">削除</a>`。URL は `EvoFormFlow::url(['a' => $def['actions']['delete'], 'id' => (int) $id] + returnParams)` を `hsc()`。
 - 処理: `delete_element.processor.php` に編集中の確かめ（Decision Log）を足し、戻り先を `EvoElementList::returnUrl($type)` にする。`delete_tmplvars.processor.php` の確認の画面の `force=1` の URL に `EvoElementList::returnParams('tmplvar')` を足す（`EvoFormFlow::url()` で組み、`js_literal()` で JS に入れる）。
-- ページ: 要確認 3 の答え。A なら `DataTablePager` の constructor で、総ページ数より大きい番号を最後のページにし、`data-table.md` の「URL の引数」を直す。B なら `returnUrl()` が `count()` で数え直して `page` を最後のページ以下にする。
+- ページ（判断 3）: `DataTablePager` の constructor で、総ページ数より大きい番号を最後のページにする。削除の処理は頼まれたページ番号のまま戻し、一覧の pager が最後のページに直す（削除の処理で数え直さない）。`data-table.md` の決まりと、同じ部品を使うほかの表の確かめは M2・M3。
 
 ### PR の分け方
 
 - PR 1（M1。ブランチ `feat/2090-element-table-search`。Issue に紐づけない。`feat/2090-element-list-table` の計画のコミットから切る。base は `main`。本文に `Refs #2090`）: 定義・`EvoElementList` の取得と状態・画面の表と検索・CSS・言語ファイル・単体テスト・smoke.js の表の項目。
 - PR 2（M2・M3。Issue に紐づけた `feat/2090-element-list-table`。PR 1 のコミットを含め、base は PR 1 のブランチ。PR 1 のマージ後に base を `main` へ替える。本文に `Closes #2090`）: 削除の列・削除の処理・ページの決まり・docs・smoke.js の削除の項目・通しの検証。
-- PR のタイトルと本文は `.github/codex-pr-rules.md` に従う。互換に関わる変更（`dim` の改名は内部、要確認 3 が A ならページ送りの決まりの変更）を本文の `備考` に書く。
+- PR のタイトルと本文は `.github/codex-pr-rules.md` に従う。互換に関わる変更（判断 3 のページ送りの決まりの変更。管理画面のほかの一覧とサイト側の表にも効く）を PR 2 の本文の `備考` に書く。`dim` の改名は内部のもので、外には出ない。
 
 ## Concrete Steps
 
@@ -200,16 +196,17 @@ Decision Log の 1 つ目のとおり、`dim` → `inactive`（`label` を足す
 4. main の動きを記録する。
     - 編集: `<work>/capture-main.js`（`.github/validation/lib.js` の `login()`・`shellState()` を使う）。8 人それぞれで、a=138〜142 を全体の読み込みで開き、開けたか（エラー 3 か）・`#actions` のリンクの `href` と文言・一覧の行の名前と順を JSON にする。`admin` で、5 種類の編集画面からの削除の着き先（応答の `Location` と、着いた画面の URL）を記録する（使っていないものを 1 件ずつ作って消す）。使用中のテンプレート・既定のテンプレート・値のある TV の削除の画面の本文も記録する。
     - 実行: `EVO_VALIDATE_NAME=evo-validate-2090 NODE_PATH=<work>/pw/node_modules node <work>/capture-main.js > <work>/main.json`
-5. DB を控える: `docker exec -w /var/www/html evo-validate-2090-app php evo.php db:export > <work>/db-main.sql`（引数は `manager/includes/cli/README.md` で確かめる）。
+5. ほかの表のページ送りを記録する（判断 3 の比べる基準）。Validation and Acceptance の「範囲外のページ番号（ほかの表）」の表のデータ（Web ユーザー 4 人・モジュール 4 つ・子が 7 件以上ある文書・`datagrid` の TV と値・`gridtest` のスニペットと文書）を足して `<work>/fixture.sql` に追記し、`number_of_results`・`number_of_logs` を 3 にして、表の各行の URL（範囲の中の `page=2` と範囲外の `page=999`）の行の 1 列目とページ送りの `aria-current` を `<work>/pager-main.json` に取る（main では `page=999` が 1 ページ目になることも記録に残る）。設定を戻す。
+6. DB を控える: `docker exec -w /var/www/html evo-validate-2090-app php evo.php db:export > <work>/db-main.sql`（引数は `manager/includes/cli/README.md` で確かめる）。
 
 ### M1: 表・検索・絞り込み・並べ替え・ページ送り（PR 1）
 
 1. ブランチ: `git -C <worktree> switch -c feat/2090-element-table-search`（`feat/2090-element-list-table` の計画のコミットから。Issue に紐づけない）。
-2. 編集: `manager/includes/element_types.class.inc.php`。Plan of Work の「定義」。`list.confirm_delete` の値は要確認 4 の答えで決めたキー。
+2. 編集: `manager/includes/element_types.class.inc.php`。Plan of Work の「定義」。`list.confirm_delete` の値は Decision Log の「判断 1・4 の中身」のキー。
 3. 編集: `manager/includes/element_list.class.inc.php`。Plan of Work の「一覧の 1 か所」のうち、`returnUrl()` と削除の列を除く全部。`renderType()` と旧 `rows()` を消す。docblock の「1 か所」の一覧を直す。
 4. 編集: `manager/actions/element/element_list.static.php`。Plan of Work の「画面」。`include_once MODX_CORE_PATH . 'controls/data_table.class.php'` を足す。
 5. 編集: `manager/media/style/common/shell.css`。入力欄の幅の規則（828 行の `.resources-list-head .child-list-tools > input.list-search`）を `.child-list-tools > input.list-search` でも効くようにし（詳細度が下がってテーマの `:has(+ …)` の規則に負けないかを、7 テーマで見る）、`select` の高さを入力欄にそろえる規則を足す。注釈の「子リソースの一覧と検索結果」の一覧にエレメントの一覧を足す。
-6. 編集: `manager/includes/lang/ja.php`・`en.php`。要確認 4 の答えのキー（検索の欄の薄い字・「すべてのカテゴリー」・条件に合わないとき・状態の見出し・削除の確認）を足し、`template_management_msg` の ID の文を消す。
+6. 編集: `manager/includes/lang/ja.php`・`en.php`。Decision Log の「判断 1・4 の中身」の表の 6 つのキーを足し、`template_management_msg` の ID の文を消す。
     - 実行: `docker run --rm -v "$PWD":/w -w /w php:8.3-cli php .github/scripts/lang-key-lint.php` → 違反なし。
 7. 編集: `tests/Unit/ElementTypesTest.php`。`dim` の確かめを `inactive`（`field`・`value`・`class`・`label` がそろう、プラグインとチャンクだけ）に、`show_id` の確かめを消し、`list.order` が TV だけで `field`・`label` を持つことに直す。新規: `tests/Unit/ElementListTest.php`。`sortColumns()` が 5 種類とも `id`・`name`・`category` を持ち、`rank` は TV だけ、`status` はプラグインとチャンクだけ。`orderBy()` が、許可リストに無い値・空文字で既定の並びを返し、`desc` で向きが変わり、どの場合も最後が `e.id`、`q` が `12` なら先頭が `e.id=12 DESC`、`12a` なら付かない。`tests/bootstrap.php` に `element_list.class.inc.php` の読み込みが要れば足す（クラスの先頭の `require_once` が `lang()` などを呼ばないことを確かめる）。
     - 実行: `assets/docs/testing.md` の「実行」の 2 行（`composer:2 install` と `php:7.4-cli vendor/bin/phpunit`）→ 全部通る。`php:8.5-cli` でも通る。
@@ -226,17 +223,20 @@ Decision Log の 1 つ目のとおり、`dim` → `inactive`（`label` を足す
 3. 編集: `manager/processors/element/delete_element.processor.php`。id の確かめのあとに編集中の確かめ、戻り先を `EvoElementList::returnUrl($type)` に。先頭で `element_list.class.inc.php` を `require_once`。
 4. 編集: `manager/includes/element_types.class.inc.php`。`deletedUrl()` を消す（`grep -rn deletedUrl manager assets tests` で呼び出しが無いことを確かめる）。
 5. 編集: `manager/processors/tmplvars/delete_tmplvars.processor.php`。確認の画面の `force=1` の URL を `EvoFormFlow::url(['id' => $id, 'a' => 303, 'force' => 1] + EvoElementList::returnParams('tmplvar'))` にし、`js_literal()` で JS に入れる。
-6. 要確認 3 の答え。A: `manager/includes/controls/data_table.class.php` の `DataTablePager::__construct()` で、`$requestedPage > pageCount()` を `pageCount()` にする（0 以下は 1）。`tests/Unit/` に `DataTablePager` の範囲の単体テスト（無ければ新規 `DataTablePagerTest.php`）。`grep -rn "new DataTablePager" manager assets` の呼び出し側に、範囲外で 1 ページ目を前提にした処理が無いことを確かめる。B: `EvoElementList::returnUrl()` で `count()` から最後のページを出し、`page` をそれ以下にする。
+6. 判断 3（大きすぎるページ番号は最後のページ）。
+    - 編集: `manager/includes/controls/data_table.class.php` の `DataTablePager::__construct()`。`$requestedPage < 1` は 1、`$requestedPage > pageCount()` は `pageCount()`、それ以外はそのまま。`DataTablePager` の docblock に決まりを 1 行書く。
+    - 編集（新規）: `tests/Unit/DataTablePagerTest.php`（`tests/bootstrap.php` に `controls/data_table.class.php` の読み込みが無ければ足す）。45 件・20 件ずつで、頼んだページ 0・-1・1・2・3・4・999 が 1・1・1・2・3・3・3、`offset()` が 0・0・0・20・40・40・40。0 件では 999 も 1（`pageCount()` が 1）。`perPage` 0 では 999 も 1 で `limit()` が 0。
+    - 確かめ: 呼び出し側 9 か所（`grep -rn "new DataTablePager" manager assets`。`resources_list.static.php`・`user_management.static.php`・`web_user_management.static.php`・`modules.static.php`・`search.static.php`・`logging.static.php`・`login_history.static.php`・`resource_selector.static.php`・`data_table.class.php` の `DataTableSettings::render()`）を読み直し、どれも行の取得とページ送りを pager の `offset()`・`limit()`・`render()` から作っていて、頼んだページ番号で別の計算をしていないことを確かめる（計画の時点では 9 か所ともそうなっている）。増えた呼び出しがあれば、同じく確かめて Validation の「範囲外のページ番号（ほかの表）」に行を足す。
 7. 実行: `php -l`（触った PHP 全部）と PHPUnit（7.4 と 8.5）が通る。
-8. Validation and Acceptance の「削除」「削除のあとのページ」「編集画面からの削除（main と同じ）」「権限（削除）」を確かめる。
+8. Validation and Acceptance の「削除」「削除のあとのページ」「範囲外のページ番号（ほかの表）」「編集画面からの削除（main と同じ）」「権限（削除）」を確かめる。ほかの表の範囲の中のページは `<work>/pager-main.json` と比べる。
 
 ### M3: docs・smoke.js・通しの検証・お試し環境（PR 2 の後半）
 
 1. 編集: `.github/validation/smoke.js`。`admin` で、チャンクを 1 つ作り（`EvoCsrf.post` ではなく SQL で入れてよい）、a=140 の一覧から削除のリンクを押して `EvoDialog` の OK を押し、a=140 に戻って行が無いことを見る。全体の読み込みでも 1 回。main のコードでは FAIL になることを確かめる。
 2. 編集: docs。
     - `assets/docs/permissions.md` 174 行の段に、一覧の削除の列が `permissions.delete`（`delete_template` など。TV はテンプレートの権限）の人にだけ出ること、削除の処理が先頭で同じ権限と、ほかの利用者の編集中を確かめることを足す。
-    - `assets/docs/data-table.md`: 要確認 3 が A なら「URL の引数」の `page` を直す。
-    - `assets/docs/deprecations.md`: 要確認 3 が A なら「1.4 で変えたもの」に、範囲外のページ番号の扱い（管理画面の一覧とサイト側の表）を書く。
+    - `assets/docs/data-table.md`（判断 3）: 「URL の引数」の表の `page` を「ページ番号。0 以下・読めない値は 1 ページ目、総ページ数より大きいものは最後のページ（一覧の最後の行を消して同じページ番号で戻ったときに、1 つ前のページを出すため）」に直す。「サイト側の表」の「ページ送り」の段に、`{$id}_page` も同じ決まりで、総ページ数より大きい番号は最後のページを出すこと、修飾子 `:datagrid` はページ送りが無い（`pageSize` 0）ので関係しないことを足す。「戻り先で状態を引き継ぐ」の段に、処理の側でページ番号を数え直さず、行き先の一覧の pager が直すことを足す。
+    - `assets/docs/deprecations.md`（判断 3）: 「1.4 で消した・変えたもの」に節「表のページ番号の範囲」を足す。管理画面の一覧（子リソース・ユーザー管理・Web ユーザー管理・モジュール管理・管理操作ログ・ログイン履歴・検索・リソースセレクター・エレメントの一覧）とサイト側の表（TV の出力ウィジェット `datagrid`・`getHTMLGrid()`）で、総ページ数より大きいページ番号は 1 ページ目でなく最後のページを出すようになったこと。警告: なし。
     - `assets/docs/method-index.md`: 削除のあとの戻り先（`EvoElementList::returnUrl()`）を足す。
     - 実行: `/doc-audit` と `doc-ref-lint.php` → `0 violations`。
 3. 通しの検証（Validation and Acceptance の全部）。PHP 7.4 の環境と `EVO_DB_IMAGE=mysql:5.7` の環境で、`smoke.js` と「表と検索」の a=140 の行を 1 回ずつ通す（`environment.md` の「ほかの PHP の版で検証するとき」「DB の版を変える」）。結果は PR 2 の本文の `確認手順` に表で書く。
@@ -260,8 +260,8 @@ Decision Log の 1 つ目のとおり、`dim` → `inactive`（`label` を足す
 
 | 操作 | 期待 |
 | --- | --- |
-| 一覧を開く | 表に、要確認 1 の答えの列が出る。並びは今の一覧と同じ（カテゴリー名・TV は並べ替え順・名前・id）。`main.json` の行の名前の順と同じ |
-| 無効のプラグイン・非公開のチャンク | 名前が薄く出る（今と同じ class）。要確認 1 が A なら「状態」に「無効」「非公開」 |
+| 一覧を開く | 表に、ID・名前・カテゴリー・説明の列（TV は並べ替え順、プラグインとチャンクは状態も）が出る。並びは今の一覧と同じ（カテゴリー名・TV は並べ替え順・名前・id）。`main.json` の行の名前の順と同じ |
+| 無効のプラグイン・非公開のチャンク | 名前が薄く出る（今と同じ class）。「状態」に「無効」「非公開」。ほかの行の「状態」は空 |
 | 説明 | 版・説明・「動かない」の知らせが今と同じ |
 | `q=header`（チャンク） | 名前か説明に `header` を含むものだけ。検索の欄に `header` が残る。ページ送りのリンクと並べ替えのリンクに `q=header` が付く |
 | `q=100%_off` | その名前の 1 件だけ（`%`・`_` が文字として扱われる） |
@@ -272,7 +272,7 @@ Decision Log の 1 つ目のとおり、`dim` → `inactive`（`label` を足す
 | `category=99999` | 0 件。「条件に合う…」の文言 |
 | 見出し「名前」を押す | 名前の昇順、もう一度で降順。`th[aria-sort]` が付く。`q`・`category` は残り、ページは 1 |
 | 見出し「並べ替え順」（TV）・「状態」（プラグイン・チャンク） | その値の順。同じ値の中は名前の順 |
-| チャンクの 2 ページ目・3 ページ目 | 20 件・20 件・5 件（要確認 2 が A のとき）。上下のページ送りが同じ |
+| チャンクの 2 ページ目・3 ページ目 | 20 件・20 件・5 件（「結果の件数」が既定の 20 のとき）。上下のページ送りが同じ。「結果の件数」を 10 にすると 5 ページになる |
 | 検索してから「絞り込みを解除」 | `q`・`category` が外れ、並べ替えは残る |
 | 並べ替えてから「既定の並び順に戻す」 | `orderby`・`orderdir` が外れ、`q` は残る |
 | スニペットを全部消した DB | 表に「何もありません」。エラーにならない |
@@ -285,7 +285,7 @@ Decision Log の 1 つ目のとおり、`dim` → `inactive`（`label` を足す
 | `orderdir=sideways`・`orderdir=`（`orderby=name` と一緒に） | 昇順 |
 | `orderby=rank`（チャンク）・`orderby=status`（テンプレート） | 既定の並び（その種類の許可リストに無い） |
 | `page=0`・`page=-1`・`page=abc`・`page=` | 1 ページ目 |
-| `page=999` | 要確認 3 の答え（A なら最後のページ、B・C なら 1 ページ目） |
+| `page=999`（M2 で確かめる。M1 の時点では 1 ページ目） | 最後のページ（3 ページ目）。ページ送りの「3」に `aria-current="page"` |
 | `category=abc`・`category=-1`・`category=`・`category[]=1` | すべてのカテゴリー |
 | `q=`・`q[]=x` | 絞り込みなし |
 | `q=' OR 1=1 -- ` | 0 件（文字として探す）。SQL のエラーが無い |
@@ -327,7 +327,7 @@ DB の一般ログを表に取り（`docker exec evo-validate-2090-db mariadb -u
 
 | 操作 | 期待 |
 | --- | --- |
-| 削除のリンクを押す | `EvoDialog` の確認（要確認 4 の文。名前に `<b>` を含むものでもタグにならない）。キャンセルでは何も起きない |
+| 削除のリンクを押す | `EvoDialog` の確認（見出し「削除」、本文「「<名前>」を削除しますか？」、TV は「「<名前>」と、保存されている値をすべて削除しますか？」。名前に `<b>` を含むものでもタグにならない）。キャンセルでは何も起きない |
 | OK | 行が消え、同じ一覧に戻る。`q`・`category`・`orderby`・`orderdir`・`page` が残る。関連の表の行も消える（TV は `site_tmplvar_contentvalues`・`site_tmplvar_templates`・`site_tmplvar_access`、テンプレートは `site_tmplvar_templates`、プラグインは `site_plugin_events`）。削除の前後のイベント（`OnBefore…FormDelete`・`On…FormDelete`）が 1 回ずつ動く（テスト用のプラグインでシステムログに書いて確かめる） |
 | プラグインを消す | 管理画面ごと読み直され（`refresh=reload`）、一覧の状態は残る |
 | 使用中のテンプレート・既定のテンプレート | 今と同じ文で止まり、行は残る（`main.json` と同じ本文） |
@@ -335,12 +335,35 @@ DB の一般ログを表に取り（`docker exec evo-validate-2090-db mariadb -u
 | ほかの利用者（`u_nogroup`）がそのチャンクの編集画面を開いているあいだに、`admin` が一覧から消す | エラー 5（「u_nogroup さんが チャンク を編集中です。」）。行は残る。`u_nogroup` が画面を閉じたあと（`active_users` の行が消えたあと）は消せる |
 | 同じ利用者が別のタブで編集画面を開いたまま、一覧から消す | 消せる（自分は除く） |
 
+### 範囲外のページ番号（ほかの表。M2。判断 3 の影響）
+
+`DataTablePager` を使うほかの表が、大きすぎるページ番号で最後のページを出し、範囲の中のページ番号では main と同じであることを確かめる。件数を少なくして複数ページにするため、`number_of_results` と `number_of_logs` を一時的に 3 にする（`environment.md` の「設定を変えて確かめる」。終わったら戻す）。`admin` で開く。範囲の中のページの比べる基準は、M0 の 5 で main のコードから取った `<work>/pager-main.json`。
+
+| 表 | 開く URL（範囲外） | 期待（範囲外） | 範囲の中（`page=2`） |
+| --- | --- | --- | --- |
+| 子リソースの一覧（a=120） | `index.php?a=120&id=<子が 7 件以上ある文書>&page=999` | 最後のページの行。ページ送りの最後の番号に `aria-current` | main と同じ行 |
+| 子リソースの一覧で、最後のページの最後の 1 件を一覧から削除（ごみ箱へ） | 削除の確認で OK | 1 つ前のページ（main は 1 ページ目） | — |
+| 検索の結果を絞った子リソースの一覧 | `…&q=<語>&page=999` | 絞った結果の最後のページ。`q` は残る | main と同じ |
+| ユーザー管理（a=75） | `index.php?a=75&page=999` | 最後のページ（利用者 8 人・3 件ずつで 3 ページ目） | main と同じ |
+| Web ユーザー管理（a=99） | `index.php?a=99&page=999`（Web ユーザーを 4 人以上入れておく） | 最後のページ | main と同じ |
+| モジュール管理（a=106） | `index.php?a=106&page=999`（モジュールを 4 つ以上） | 最後のページ。`listmode=1`（全件）では 1 ページで、ページ送りが無い（main と同じ） | main と同じ |
+| 管理操作ログ（a=13） | 検索してから `page=999` を足す | 最後のページ | main と同じ |
+| ログイン履歴（a=136） | `index.php?a=136&page=999` | 最後のページ | main と同じ |
+| 検索（a=71） | 何件も当たる語で検索してから `page=999` を足す | 最後のページ | main と同じ |
+| リソースセレクター（a=84。TV の「リソースの選択」から開く別窓） | 一覧の URL に `page=999` を足す | 最後のページ | main と同じ |
+| エレメントの一覧（a=138〜142） | `page=999` | 最後のページ（「不正な値・空文字」の表） | — |
+| サイト側: TV の出力ウィジェット `datagrid`（ページの行数 `psize` を 2、5 行以上の値） | 文書の URL に `?tv<TV 名>_page=999` | 最後のページの行 | main と同じ |
+| サイト側: `getHTMLGrid()`（検証用のスニペット `gridtest`: `return db()->getHTMLGrid('SELECT id, pagetitle FROM ' . db()->getFullTableName('site_content') . ' ORDER BY id', ['id' => 'g', 'pageSize' => 2]);` を置いた文書） | `?g_page=999` | 最後のページの行 | main と同じ |
+| サイト側: 修飾子 `:datagrid`（`pageSize` 0。ページ送りなし） | `?mdf_page=999` | 全件の表。ページ送りが無い（main と同じ。この変更の影響を受けない） | — |
+
+どの表でも、`page=0`・`page=-1`・`page=abc` は 1 ページ目（main と同じ）、0 件のときは今と同じ空の表示で、ページ送りが無い。サイト側の 3 つは、ページのキャッシュを消してから（`php evo.php cache:clear`）確かめる。応答とシステムログに PHP の警告・SQL のエラーが無い。
+
 ### 削除のあとのページ（M2。チャンク 45 件、20 件ずつ）
 
 | 操作 | 期待 |
 | --- | --- |
 | 3 ページ目（5 件）の 1 件を消す | 3 ページ目（4 件） |
-| 3 ページ目が 1 件だけのとき、その 1 件を消す | 要確認 3: A・B なら 2 ページ目、C なら 1 ページ目 |
+| 3 ページ目が 1 件だけのとき、その 1 件を消す | 2 ページ目（戻り先の URL は `page=3` のままで、一覧の pager が 2 ページ目に直す） |
 | `q=header&page=1` で、当たる 1 件だけを消す | 「条件に合う…」の 0 件の表。`q` は残る |
 | 1 件しか無い種類で、その 1 件を消す | 「何もありません」 |
 
@@ -356,7 +379,7 @@ DB の一般ログを表に取り（`docker exec evo-validate-2090-db mariadb -u
 
 - 5 種類すべてで検索・絞り込み・ソート・ページ移動ができる → 「表と検索」「不正な値・空文字」。
 - 絞り込みやページ移動で不要な種類・全件を取得しない → 「取得の範囲」。
-- 一覧から削除でき、権限のない操作や不正なリクエストは拒否される → 「削除」「権限」の直接の要求。
+- 一覧から削除でき、権限のない操作や不正なリクエストは拒否される → 「削除」「削除のあとのページ」「権限」の直接の要求。削除のあとのページの決まりを変えたことで、ほかの表が壊れていないこと → 「範囲外のページ番号（ほかの表）」。
 - 既存の作成・編集・保存・削除の導線、種類固有の表示を維持する → 「編集画面からの削除」「権限」の作成・実行順のボタン、「表と検索」の無効・非公開。
 - 管理者・制限付きロール、データなし・複数ページ、各テーマで動作を確認する → 「権限」「表と検索」のスニペット 0 件とチャンクのページ送り、「テーマ」。
 
@@ -364,6 +387,7 @@ DB の一般ログを表に取り（`docker exec evo-validate-2090-db mariadb -u
 
 - PR 1 と PR 2 は別のブランチなので、M2 で詰まっても PR 1 はそのまま出せる。
 - 検証環境の DB は `<work>/db-main.sql` を戻せば M0 の直後に戻る（`docker exec -i evo-validate-2090-db mariadb -uuser -ppassword evodb < <work>/db-main.sql`。利用者と足したデータを含む）。削除の確かめは何度でもやり直せる。
+- ほかの表の確かめで `number_of_results`・`number_of_logs` を 3 にしたら、終わったあと元の値に戻す（`REPLACE INTO modx_system_settings …` のあと `php evo.php cache:clear`）。
 - 編集中の確かめのあと `active_users` に行が残ったら、`DELETE FROM modx_active_users WHERE internalKey=<u_nogroup の id>` で消す。
 - 途中で止めるときは、Progress と Decision Log を更新し、どの手順まで済んだかを書く。ブランチを切り替えたあとは数秒待つ（OPcache が古いコードを返すことがある）。
 - 実装と検証が済んだら、完了を告げて本人の確認を待つ。アーカイブなどの完了処理は、`.agent/PLANS.md` の「完了処理プロトコル」に従い、Issue が閉じて本人の確認が取れてから行う。
@@ -376,17 +400,17 @@ DB の一般ログを表に取り（`docker exec evo-validate-2090-db mariadb -u
 - 関連: #1513（エレメントの本文の検索。`EvoElementTypes` の定義と `inactive` を使う。本文の列はそちらで 1 か所にする）、#1911（使われていないエレメント）、#1622・#1624（削除・保存の共通化。閉じている）、#1743（ロックの廃止。閉じている）。
 - マイルストーン: 未決（1.4 を推奨。Decision Log）。
 - ブランチ: `feat/2090-element-table-search`（PR 1。Issue に紐づけない）、`feat/2090-element-list-table`（PR 2。Issue に紐づけ済み。この計画のコミットがある）。
-- 主なファイル: `manager/includes/element_types.class.inc.php`、`manager/includes/element_list.class.inc.php`、`manager/actions/element/element_list.static.php`、`manager/processors/element/delete_element.processor.php`、`manager/processors/tmplvars/delete_tmplvars.processor.php`、`manager/includes/controls/data_table.class.php`（要確認 3 が A のとき）、`manager/media/style/common/shell.css`、`manager/includes/lang/ja.php`・`en.php`、`tests/Unit/ElementTypesTest.php`、`tests/Unit/ElementListTest.php`（新規）、`.github/validation/smoke.js`、`assets/docs/data-table.md`・`permissions.md`・`method-index.md`・`deprecations.md`。
+- 主なファイル: `manager/includes/element_types.class.inc.php`、`manager/includes/element_list.class.inc.php`、`manager/actions/element/element_list.static.php`、`manager/processors/element/delete_element.processor.php`、`manager/processors/tmplvars/delete_tmplvars.processor.php`、`manager/includes/controls/data_table.class.php`、`manager/media/style/common/shell.css`、`manager/includes/lang/ja.php`・`en.php`、`tests/Unit/ElementTypesTest.php`、`tests/Unit/ElementListTest.php`（新規）、`tests/Unit/DataTablePagerTest.php`（新規）、`.github/validation/smoke.js`、`assets/docs/data-table.md`・`permissions.md`・`method-index.md`・`deprecations.md`。
 - 想定するコミットの単位:
     - M1: `feat(element): エレメントの一覧を表にし、検索・絞り込み・並べ替え・ページ送りを足す`（`element_types`・`element_list`・`element_list.static.php`・`shell.css`・言語ファイル）／`test(element): 一覧の並べ替えの許可リストと定義の形を確かめる`（`tests/`）／`test(validation): スモークテストにエレメントの一覧の不正な引数を足す`／`docs: エレメントの一覧の状態の読み方を表の部品の資料に足す`
-    - M2: `feat(element): エレメントの一覧から削除できるようにする`（`element_list`・`delete_element`・`delete_tmplvars`・`element_types`）／`fix(element): ほかの利用者が編集中のエレメントを削除しない`（`delete_element`）／（要確認 3 が A）`fix(data-table): 範囲外のページ番号は最後のページを出す`（`data_table.class.php`・`tests/`）
+    - M2: `feat(element): エレメントの一覧から削除できるようにする`（`element_list`・`delete_element`・`delete_tmplvars`・`element_types`）／`fix(element): ほかの利用者が編集中のエレメントを削除しない`（`delete_element`）／`feat(data-table): 大きすぎるページ番号は最後のページを出す`（`data_table.class.php`・`tests/`）
     - M3: `test(validation): スモークテストに一覧からの削除を足す`／`docs: エレメントの一覧からの削除を権限の資料に反映する`
 
 ## Interfaces and Dependencies
 
-- 足すもの: `EvoElementList::KEYWORD_MAX_LENGTH`・`filters()`・`sortColumns()`・`orderBy()`・`links()`・`count()`・`rows()`（引数が変わる）・`columns()`・`returnParams()`・`returnUrl()`、定義のキー `inactive`（`dim` の改名と `label`）・`list.confirm_delete`、URL の引数 `q`・`category`・`page`・`orderby`・`orderdir`（a=138〜142）、言語キー（要確認 4 の答え）。
+- 足すもの: `EvoElementList::KEYWORD_MAX_LENGTH`・`filters()`・`sortColumns()`・`orderBy()`・`links()`・`count()`・`rows()`（引数が変わる）・`columns()`・`returnParams()`・`returnUrl()`、定義のキー `inactive`（`dim` の改名と `label`）・`list.confirm_delete`、URL の引数 `q`・`category`・`page`・`orderby`・`orderdir`（a=138〜142）、言語キー 6 つ（`element_list_*`。Decision Log の表）。
 - 無くなるもの: `EvoElementList::renderType()`、`EvoElementTypes::deletedUrl()`、定義のキー `dim`・`list.show_id`、一覧の `ul` の入れ子の HTML（中身は `DataTable` の表。外側の `[data-element-list="<種類>"]` は残る）。
-- 変わるもの: `list.order` の形（文字列 → `field`・`label`）、削除の処理の戻り先（状態を引き継ぐ）と編集中の確かめ、テンプレートの一覧の説明の文、要確認 3 が A なら `DataTablePager` の範囲外の扱い。
+- 変わるもの: `list.order` の形（文字列 → `field`・`label`）、削除の処理の戻り先（状態を引き継ぐ）と編集中の確かめ、テンプレートの一覧の説明の文、`DataTablePager` の大きすぎるページ番号の扱い（1 ページ目 → 最後のページ。管理画面とサイト側の全部の表）。
 - 変えないもの: 画面の番号と入口の権限（`ROUTE_OPERATIONS`）、メニュー・ダッシュボード（`entrances()`）、新規・編集・保存・複製の画面と処理、削除の処理の番号・権限・イベント・関連の表・キャッシュの削除、カテゴリー一覧（a=143）、モジュール管理（a=106）、DB のスキーマ。
 - DocumentParser（`executeParser()`・`prepareResponse()`・`parseDocumentSource()`・`postProcess()`）には影響しない。管理画面の一覧と削除の処理だけを変える。キャッシュは、削除の処理が今と同じく `evo()->clearCache()` する。
-- 外部への影響: 一覧の中の HTML（`ul` → `table`）は 1.4 で新しく作った画面のもので、1.3 系には無い。要確認 3 が A なら、サイト側の表（TV の出力・`:datagrid`）の大きすぎるページ番号の扱いが変わる。
+- 外部への影響: 一覧の中の HTML（`ul` → `table`）は 1.4 で新しく作った画面のもので、1.3 系には無い。サイト側の表（TV の出力ウィジェット `datagrid`・`getHTMLGrid()`。修飾子 `:datagrid` はページ送りが無いので変わらない）で、大きすぎるページ番号（`<id>_page`）の URL が、1 ページ目でなく最後のページを出す。ページのキャッシュは引数ごとに別なので、古いキャッシュは次の更新まで前の中身のまま。`deprecations.md` に書く。
