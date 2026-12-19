@@ -9,7 +9,7 @@ require_once __DIR__ . '/controls/data_table.class.php';
  *
  * - filters(): 絞り込み（q・category）の読み方。links(): page・orderby・orderdir と、状態を引き継ぐ URL
  * - sortColumns() / orderBy(): 並べ替えの許可リストと ORDER BY（DB に触れない）
- * - count() / rows(): 絞り込みに合う件数と、その種類の 1 ページ分の行（SQL で絞る）
+ * - ids() / rows(): 絞り込みに合う全件の id（件数は count($ids)）と、その種類の 1 ページ分の行（SQL で絞る）
  * - columns(): DataTable の列。categoryChoices(): カテゴリーの選択肢
  * - entrances(): 今の利用者が開ける種類ごとの一覧の画面（メニュー・ダッシュボードのアイコンが使う）
  *
@@ -137,10 +137,35 @@ final class EvoElementList
         return $choices;
     }
 
-    /** 絞り込みに合う件数 */
-    public static function count(string $type, array $filters): int
+    /**
+     * まとめて移す先のカテゴリーの選択肢。値（to_category）=> 文言。先頭は選んでいない状態（空文字）、
+     * 続けて「カテゴリーなし」（0）と全カテゴリー（名前の順）。文言はエスケープ前
+     *
+     * @return array<int|string, string>
+     */
+    public static function categoryTargets(): array
     {
-        return (int) db()->getValue(db()->select('COUNT(*)', self::from($type), self::where($type, $filters)));
+        $choices = ['' => lang('element_op_category_choose'), 0 => lang('no_category')];
+        foreach (EvoElementCategory::rows([]) as $category) {
+            $choices[$category['id']] = $category['name'];
+        }
+        return $choices;
+    }
+
+    /**
+     * 絞り込みに合う全件の id（並びは付けない）。件数は count($ids)。
+     * 「この一覧のすべてを選択」の値と、ページ送りの件数に使う
+     *
+     * @return int[]
+     */
+    public static function ids(string $type, array $filters): array
+    {
+        $rs = db()->select('e.id', self::from($type), self::where($type, $filters));
+        $ids = [];
+        while ($row = db()->getRow($rs)) {
+            $ids[] = (int) $row['id'];
+        }
+        return $ids;
     }
 
     /**
@@ -224,10 +249,16 @@ final class EvoElementList
         return $params;
     }
 
-    /** 削除のあとの移動先（その種類の一覧。今の状態と、プラグインの refresh を引き継ぐ）。エスケープ前の文字列 */
-    public static function returnUrl(string $type): string
+    /**
+     * 削除などのあとの移動先（その種類の一覧。今の状態を引き継ぐ）。エスケープ前の文字列。
+     * $refresh が真なら、プラグインの refresh（管理画面ごと読み直す）も付ける。<head> の出力が変わらない操作は付けない
+     */
+    public static function returnUrl(string $type, bool $refresh = true): string
     {
-        return EvoFormFlow::closeUrl($type, EvoElementTypes::refreshQuery($type) + self::returnParams($type));
+        return EvoFormFlow::closeUrl(
+            $type,
+            ($refresh ? EvoElementTypes::refreshQuery($type) : []) + self::returnParams($type)
+        );
     }
 
     /**

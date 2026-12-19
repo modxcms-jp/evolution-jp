@@ -123,6 +123,7 @@ $GLOBALS['action_list'] = [
     '141' => 'Viewing snippets',
     '142' => 'Viewing plugins',
     '143' => 'Viewing categories',
+    '144' => 'Changing elements from the list',
 
     '300' => 'Create Template Variable',
     '301' => 'Edit Template Variable',

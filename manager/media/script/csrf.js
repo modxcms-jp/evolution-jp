@@ -62,7 +62,8 @@
             return url + (String(url).indexOf('?') === -1 ? '?' : '&') + FIELD_NAME + '=' + encodeURIComponent(token);
         },
         // url へ POST する。パラメータは url のクエリのまま送り、本文はトークンだけにする。
-        // シェルの中では EvoShell.submit() で #mainPane に表示する。opts.fullPage が true なら画面全体を移す
+        // シェルの中では EvoShell.submit() で #mainPane に表示する。opts.fullPage が true なら画面全体を移す。
+        // opts.fields（[名前, 値] の組の配列）は、本文に hidden として足す（batch[] など、同じ名前を何度も足せる）
         post: function (url, opts) {
             var form = document.createElement('form');
             form.method = 'post';
@@ -73,6 +74,13 @@
             field.name = FIELD_NAME;
             field.value = getToken();
             form.appendChild(field);
+            ((opts && opts.fields) || []).forEach(function (pair) {
+                var extra = document.createElement('input');
+                extra.type = 'hidden';
+                extra.name = pair[0];
+                extra.value = pair[1];
+                form.appendChild(extra);
+            });
 
             var inShell = document.body && document.body.classList.contains('evo-shell')
                 && window.EvoShell && typeof window.EvoShell.submit === 'function';
