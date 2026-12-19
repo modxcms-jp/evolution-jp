@@ -26,6 +26,7 @@
 | TinyMCE 7 の設定 `tinymce7_template_category`（「チャンクのカテゴリー」。カテゴリーの名前の文字列） | なし（警告なしで 1.4 で廃止） | 1.4 | `tinymce7_template_category_id`（カテゴリーの id。設定画面でカテゴリーを選ぶ。下の「1.4 で消した・変えたもの」） |
 | 言語の名前 `japanese-utf8`・`english`（言語ファイルの名前と、設定 `manager_language` の値） | 設定値の変更には警告なし | 1.4 | 言語のコード `ja`・`en`（下の「1.4 で消した・変えたもの」） |
 | Ditto・eForm の `&language` の旧い言語の名前（`japanese-utf8`・`japanese-euc`・`english`） | 1.4 | 未定 | `ja`・`en` |
+| 設定 `session.cookie.lifetime`（`config('session.cookie.lifetime')`）、`init::cookieExpiration()`、`$_SESSION['modx.mgr.session.cookie.lifetime']`・`['modx.web.session.cookie.lifetime']` | なし（警告なしで 1.4 で廃止） | 1.4 | `remember_login_days`（「ログイン状態を維持する日数」。下の「1.4 で消した・変えたもの」）。どれも読む処理がなかった |
 | `config.inc.php` の `$https_port`（`init::is_ssl()` のポートの比較） | なし（警告なしで 1.4 で廃止） | 1.4 | なし（もともと効いていなかった。https を常にしたいときは `fixed_site_url` を `https://` で書く。下の「1.4 で消した・変えたもの」） |
 | グローバル設定 `topmenu_site`・`topmenu_element`・`topmenu_security`・`topmenu_user`・`topmenu_tools`・`topmenu_reports`（画面の「メニュー」。`[(topmenu_site)]`・`config('topmenu_site')` など） | なし（警告なしで 1.4 で廃止） | 1.4 | なし（メニューは本体が決める。項目を隠すのはロールの権限。下の「1.4 で消した・変えたもの」） |
 
@@ -75,6 +76,21 @@ TopicPath 2.0.4（2023-12）で引数の名前を `&stopIds` に変えたあと�
 ## 1.4 で消した・変えたもの
 
 非推奨の期間を置かずに、1.4 で消した・動きを変えたもの。「警告」が「なし」のものは、使われても記録を残さない。
+
+### 表のページ番号の範囲
+
+管理画面の一覧（子リソース・ユーザー管理・Web ユーザー管理・モジュール管理・管理操作ログ・ログイン履歴・検索・リソースセレクター・エレメントの一覧）とサイト側の表（TV の出力ウィジェット `datagrid`・件数を書いた修飾子 `:datagrid(20)`・`getHTMLGrid()`）で、総ページ数より大きいページ番号は、1 ページ目でなく最後のページを出すようになった。一覧の最後の行を消して同じページ番号で戻ったときに、1 つ前のページを出すため。0 以下・読めない値は今までどおり 1 ページ目。件数なしの `:datagrid` はページ送りが無いので変わらない。サイト側のページのキャッシュは引数ごとに別なので、古いキャッシュは次の更新まで前の中身のまま。警告: なし。
+
+### セッションの寿命
+
+セッションの cookie は、ブラウザーを閉じるまでにした（1.3 までは 30 日。1.2.6J 以前から）。サーバー側のセッションは、サーバーの `session.gc_maxlifetime`（既定は 24 分ほど）に任せ、MODX は書き換えない（1.3 は、サーバー側のファイルを 30 日残すよう書き換えていた）。警告: なし。
+
+- サーバーの `session.gc_maxlifetime` を長くしていたサイトは、1.2 まではブラウザーを閉じてもログインが残った。1.4 では、管理画面も会員（ウェブユーザー）も、ブラウザーを閉じた時点で切れる
+- `session.gc_maxlifetime`（サーバーの PHP の設定。php.ini など。決め方はサーバーによって違う）を長くして延びるのは、ブラウザーを開いている間の放置の時間だけ。cookie の寿命は本体が 0 に固定するので、`session.cookie_lifetime` は効かない
+- 閉じたあとも残したい管理画面の利用者は、ログイン状態の維持（`remember-login.md`）を使う。会員のログインを閉じたあとも残す方法は、今は無い
+- `extra.config.php` の `ini_set('session.*')` は効かない。通常の経路では、`extra.config.php` はセッションを始めたあとに読まれ、セッションが有効な間の `session.*` の `ini_set()` は false を返す。キャッシュを返す早い返しの経路では、`extra.config.php` は読まれない
+
+PR・Issue: #1893。設定 `session.cookie.lifetime` の削除は、下の「session.cookie.lifetime」を参照
 
 ### server_offset_time
 
@@ -536,10 +552,10 @@ PR・Issue: #2130
 | 「チャンク」タブ（`#tabChunks`） | チャンク一覧 `index.php?a=140` | `[data-element-list="chunk"]` |
 | 「スニペット」タブ（`#tabSnippets`） | スニペット一覧 `index.php?a=141` | `[data-element-list="snippet"]` |
 | 「プラグイン」タブ（`#tabPlugins`） | プラグイン一覧 `index.php?a=142` | `[data-element-list="plugin"]` |
-| 「エレメント一覧」タブ（`#tabCategory`。全種類をカテゴリー別に並べ、カテゴリーの削除リンクがあった） | カテゴリー一覧 `index.php?a=143`（カテゴリーの名前・種類ごとのエレメントの数・名前の変更・削除。エレメントは種類ごとの一覧にカテゴリー別に並ぶ） | `[data-element-categories]` |
+| 「エレメント一覧」タブ（`#tabCategory`。全種類をカテゴリー別に並べ、カテゴリーの削除リンクがあった） | カテゴリー一覧 `index.php?a=143`（カテゴリーの名前・種類ごとのエレメントの数・名前の変更・削除。エレメントは種類ごとの一覧に並び、既定ではカテゴリー名の順） | `[data-element-categories]` |
 
 - `index.php?a=76` は、ほかの存在しない `a` と同じ扱い（「まだ実装されていない機能」の画面）になる。転送はしない。ブックマークと、外のプラグイン・モジュールのリンクは、上の表の番号に直す。プラグインが `OnManagerMainFrameHeaderHTMLBlock` などで画面の番号 76 を見ている枝は、動かなくなる
-- タブの id（`#elementsPane` と、表の 6 つの `#tab…`）と JS の変数 `tpElements` は無くなった。外のテーマの CSS・プラグインの JS は、表の属性（`<div class="sectionBody" data-element-list="template">` など）で選ぶ
+- タブの id（`#elementsPane` と、表の 6 つの `#tab…`）と JS の変数 `tpElements` は無くなった。外のテーマの CSS・プラグインの JS は、表の属性（`<div class="sectionBody" data-element-list="template">` など）で選ぶ。一覧の中身は `DataTable` の表（`[data-table="element-list"]`。ID・名前・カテゴリー・説明の列と、検索・カテゴリーの絞り込み・並べ替え・ページ送り）になり、カテゴリーごとの入れ子の `ul` は無くなった（外側の `data-element-list` は同じ）
 - 保存して閉じる・削除・キャンセルのあとは、その種類の一覧へ戻る（前は a=76）。カテゴリーの名前の変更（`index.php?a=502`。POST と CSRF トークンが要る）と削除のあとはカテゴリー一覧（a=143）へ戻る。名前の変更は、空・45 文字を超える・ほかのカテゴリーと同じ名前のとき保存せず、ダイアログで知らせる。キャッシュは消さない（カテゴリー名はキャッシュに入らない）。TinyMCE 7 の「チャンクのカテゴリー」は id で持つので、名前を変えても外れない（下の「TinyMCE 7 の「チャンクのカテゴリー」」）。同梱のエレメントのアップデートで、変えたカテゴリー名が元に戻ることがある（#2295）
 - 一覧の「〜を作成」ボタンは、新規作成の権限（`new_template` など）がある人にだけ出る。前は、編集の権限だけの人にも出て、押すと権限のエラーになった
 - メニューの項目 `element_management` は無くなり、`template_list`・`tmplvar_list`・`chunk_list`・`snippet_list`・`plugin_list`・`category_list`（カテゴリー一覧。メニューの表示名は「カテゴリー」）の 6 つになった。メニューの項目と並びは本体が決める（設定 `topmenu_element` は廃止した。下の「管理画面のメニューの設定（topmenu_*）」）。独自の並びにしていたサイトも、アップデートのあとは本体の並びで、メニュー「エレメント」に 5 つの一覧とカテゴリー一覧が出る
@@ -551,6 +567,14 @@ PR・Issue: #2130
 - 言語キー `element_management`（「エレメント管理」）・`element_categories`（「エレメント一覧」）・`category_msg` は消した。カテゴリー一覧の言語キーは `category_list`（見出し）・`categories`（メニューの表示名）
 
 PR・Issue: #2089
+
+### session.cookie.lifetime
+
+設定 `session.cookie.lifetime` を消した。警告: なし。あわせて `init::cookieExpiration()` と、セッションの値 `modx.mgr.session.cookie.lifetime`・`modx.web.session.cookie.lifetime` も消した。どれも、設定を書き込むか定義があるだけで、値を読む処理がなかった（設定の画面にも出ていなかった）ので、サイトの動きは変わらない。アップデートのマイグレーション（`retire_session_cookie_lifetime_setting`）が、設定の行を消す（値はアップデートのログに残す）。
+
+代わりは、ログイン画面の「ログイン状態を維持する」と、その日数の設定 `remember_login_days`（`remember-login.md`）。
+
+PR・Issue: #1893
 
 ### 管理画面のメニューの設定（topmenu_*）
 
@@ -575,13 +599,13 @@ PR・Issue: #2287
 
 ### 共通のメニュー（ContextMenu・EvoContextMenu）
 
-共通のメニュー（PHP の `ContextMenu`、JS の `EvoContextMenu`。`manager-components.md`）を、popover で開く形にし、ボタンを押して開くメニューにも使えるようにした。右上のユーザーのメニューがその 1 つ。警告: なし。ツリーの右クリックメニュー（`#mx_contextmenu`）は、この部品を使っていないので変えていない。
+共通のメニュー（PHP の `ContextMenu`、JS の `EvoContextMenu`。`manager-components.md`）を、popover で開く形にし、ボタンを押して開くメニューにも使えるようにした。右上のユーザーのメニューがその 1 つ。警告: なし。ツリーの右クリックメニュー（`#mx_contextmenu`）は、開閉をツリーの JS が持ち、項目の出し分け（`applyState()`）だけこの部品を使うので、変えていない。
 
 - 管理画面は popover に対応したブラウザー（Chrome・Edge 114 以降、Firefox 125 以降、Safari 17 以降）が前提。古いブラウザーでは、右上のメニューと、一覧などの右クリックメニューが開かない（`README.md` の動作要件）
 - `ContextMenu::render()` は、メニューの要素を `popover="manual"` で出す（`visibility:hidden` の `style` は無い）。コンストラクターの第 3 引数 `$visible` は無くなった
-- 外のモジュール・プラグインが、`render()` の結果を JS で要素の `style`（`style.visibility = 'visible'`・`style.left`・`style.top`）を直接変えて出していると、メニューが出なくなる（1.3 までの本体と同じ書き方）。`EvoContextMenu.show(id, x, y)`（`x`・`y` はビューポート基準の座標）と `EvoContextMenu.hide(id)` に替える。`EvoContextMenu.get(id)` は今までどおり要素を返す。どこかを押すと閉じる動きは部品が持つので、`document` に自分で閉じる処理を足さなくてよい
+- 外のモジュール・プラグインが、`render()` の結果を JS で要素の `style`（`style.visibility = 'visible'`・`style.left`・`style.top`）を直接変えて出していると、メニューが出なくなる（1.3 までの本体と同じ書き方）。`EvoContextMenu.open(メニューの要素, {x, y, opener})`（`x`・`y` はビューポート基準の座標。位置・画面の中への収め方・フォーカス・キー操作・外を押したときに閉じる動きを部品が持つ）と `EvoContextMenu.hide(id)` に替える。表の行から開く画面は `EvoContextMenu.bindRows()`（`context-menu.js` の先頭のコメント）。`EvoContextMenu.get(id)` は今までどおり要素を返す。`document` に自分で閉じる処理を足さなくてよい
 - `ContextMenu::render()` は、部品の JS（`context-menu.js`）と CSS も一緒に出す（1 ページで 1 回）。管理画面のヘッダー（`header.inc.php`）を通らない、完全な HTML を出すモジュールでも使える。JS は二重に読み込まれても 1 回だけ登録する
-- ボタンで開くメニューは `ContextMenu::forButton()`・`addLink()`・`addLabel()`・`buttonAttributes()` で作る。ボタンの下に出す間隔と、ボタンの端からのはみ出しは、テーマが `--context-menu-button-gap`・`--context-menu-button-overhang`（px）で変える（`theme-variables.md`）
+- ボタンで開くメニューは `ContextMenu::forButton()`・`addLink()`・`addLabel()`・`buttonAttributes()` で作る。ボタンには `buttonAttributes()` の属性（`data-menu-button`）を付ける。ボタンの下に出す間隔と、ボタンの端からのはみ出しは、テーマが `--context-menu-button-gap`・`--context-menu-button-overhang`（px）で変える（`theme-variables.md`）
 
 PR・Issue: #2287
 
@@ -596,6 +620,7 @@ PR・Issue: #2287
 | `$modx->input_get()`・`input_post()`・`input_any()`・`input_cookie()` | 定義が無いので、呼ぶと空文字を返す。警告: システムログに「Call undefined method」（type 3）を 1 要求に 1 件 | `getv()`・`postv()`・`anyv()`・`cookiev()`、型つきの `get_` / `post_` / `any_` ヘルパー（`request-input.md`） | #1111 |
 | `loadExtension('MakeTable')`・`$modx->table`（`MakeTable`） | `loadExtension()` が `false` を返し、`$modx->table` は空文字になる（`$modx->table->…()` は PHP のエラー）。警告: `$modx->table` を読んだときのシステムログのみ | 表側は `datagrid`（TV の出力ウィジェット・修飾子）、`db()->getHTMLGrid()`。独自の表は `DataTable`（`data-table.md`） | #1160・#1087 |
 | `DataGrid`・`DataSetPager`（`manager/includes/controls/`） | クラスのファイルを消した。直接使うコードは動かない。警告: なし | 同上。表側の出力の変化（行の class・ページ送りの引数名など）は `data-table.md` の「サイト側の表」 | #1216・#1087 |
+| 修飾子 `:datagrid` のページ送り | 1.2 は 20 件ずつのページ送りが出た。1.3 は件数の指定がなく、全件を出す（ページ送りなし）。警告: なし | 1.2 と同じように分けるときは `[*tv名:datagrid(20)*]` と件数を書く（1.4 で追加。`data-table.md` の「サイト側の表」）。0 以下・数でない値は全件 | #1087・#2311 |
 | `loadExtension('EXPORT_SITE')`（クラス `EXPORT_SITE`、`$modx->export`） | `loadExtension()` が `false` を返す。警告: なし | `EvoSiteExporter`・`EvoSiteExportJob`、`php evo.php export:site` | #910 |
 | `top.mainMenu.reloadPane()`・`doRefresh()`（管理画面の JS） | 関数が無い。呼ぶと JS のエラーになる。再読み込みを求める URL の引数も `r=1`・`r=2`・`r=3`・`r=9`・`r=10` から `refresh=tree`・`menu`・`all`・`page` に変わり、`r` は読まない。戻さない（#1824 の決定）。警告: なし | `EvoShell.refresh()`、リダイレクト先の URL に `refresh` を付ける（`manager-shell.md`） | #1296・#1824 |
 | ログインの「ユーザー名:roleid=N」（`login.processor.functions.php`） | ユーザー名の後ろに `:roleid=N` を付けると、ロール 1 のユーザーが、そのセッションだけロール N の権限で入る動き。管理画面はリクエストごとにロールを DB から読み直す（`refreshMgrPermissions()`、#46）ので、ログイン直後の次のリクエストから効かなくなっていた。#1821 でコードを消した。警告: なし | ロールを変えて確かめるときは、そのロールのユーザーでログインする | #1821・#46 |

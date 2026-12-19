@@ -1,0 +1,22 @@
+{
+    "version": 1,
+    "plan_id": "2026-12-17-cli-upgrade-steps",
+    "run_id": "2026-12-17-cli-upgrade-steps-001",
+    "skill": "exec-plan-runner",
+    "generated_at": "2026-12-19T00:30:00+09:00",
+    "request_ref": "learning-request.json",
+    "outcome": "success_with_rework",
+    "findings": [
+        {
+            "id": "finding-001",
+            "kind": "validation_gap",
+            "summary": "検証環境の設定（php.ini の時間帯など）によって、ふだん通らない経路がある。計画の段階で、その経路を通る値の組み合わせを表にしておくと、レビューより前に気づける",
+            "evidence": [
+                "trace.jsonl"
+            ],
+            "suggested_action": "update_skill",
+            "target": ".agent/agents/planner.md",
+            "confidence": "medium"
+        }
+    ]
+}

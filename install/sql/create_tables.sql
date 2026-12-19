@@ -68,6 +68,25 @@ CREATE TABLE IF NOT EXISTS `{PREFIX}manager_login_log`
     KEY `ip` (`ip`)
 ) {TABLE_OPTION} COMMENT ='Contains a record of each manager login attempt.';
 
+CREATE TABLE IF NOT EXISTS `{PREFIX}manager_login_tokens`
+(
+    `id`                  int(10)      NOT NULL AUTO_INCREMENT,
+    `internalKey`         int(10)      NOT NULL DEFAULT '0',
+    `selector`            char(24)     NOT NULL DEFAULT '',
+    `validator_hash`      char(64)     NOT NULL DEFAULT '',
+    `prev_validator_hash` char(64)     NOT NULL DEFAULT '',
+    `rotated_at`          int(20)      NOT NULL DEFAULT '0',
+    `created_at`          int(20)      NOT NULL DEFAULT '0',
+    `last_used_at`        int(20)      NOT NULL DEFAULT '0',
+    `expires_at`          int(20)      NOT NULL DEFAULT '0',
+    `ip`                  varchar(45)  NOT NULL DEFAULT '',
+    `user_agent`          varchar(255) NOT NULL DEFAULT '',
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `selector` (`selector`),
+    KEY `internalKey` (`internalKey`),
+    KEY `expires_at` (`expires_at`)
+) {TABLE_OPTION} COMMENT ='Contains hashed tokens that keep a manager user logged in.';
+
 CREATE TABLE IF NOT EXISTS `{PREFIX}manager_users`
 (
     `id`       int(10)      NOT NULL AUTO_INCREMENT,

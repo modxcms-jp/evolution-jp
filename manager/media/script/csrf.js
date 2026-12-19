@@ -39,6 +39,20 @@
 
     window.EvoCsrf = {
         token: getToken,
+        // ログインし直してセッションが変わったとき、画面に残っているトークンを差し替える
+        // （<meta name="csrf-token"> と、文書の中の input[name="csrf_token"]）
+        replaceToken: function (token) {
+            if (!token) {
+                return;
+            }
+            var meta = document.querySelector('meta[name="csrf-token"]');
+            if (meta) {
+                meta.setAttribute('content', token);
+            }
+            document.querySelectorAll('input[name="' + FIELD_NAME + '"]').forEach(function (field) {
+                field.value = token;
+            });
+        },
         // 非推奨。URL に csrf_token を付ける（PHP の csrfUrl() と同じ形）。状態を変える操作は GET では受け付けないので、post() を使う
         url: function (url) {
             var token = getToken();
@@ -48,7 +62,8 @@
             return url + (String(url).indexOf('?') === -1 ? '?' : '&') + FIELD_NAME + '=' + encodeURIComponent(token);
         },
         // url へ POST する。パラメータは url のクエリのまま送り、本文はトークンだけにする。
-        // シェルの中では EvoShell.submit() で #mainPane に表示する。opts.fullPage が true なら画面全体を移す
+        // シェルの中では EvoShell.submit() で #mainPane に表示する。opts.fullPage が true なら画面全体を移す。
+        // opts.fields（[名前, 値] の組の配列）は、本文に hidden として足す（batch[] など、同じ名前を何度も足せる）
         post: function (url, opts) {
             var form = document.createElement('form');
             form.method = 'post';
@@ -59,6 +74,13 @@
             field.name = FIELD_NAME;
             field.value = getToken();
             form.appendChild(field);
+            ((opts && opts.fields) || []).forEach(function (pair) {
+                var extra = document.createElement('input');
+                extra.type = 'hidden';
+                extra.name = pair[0];
+                extra.value = pair[1];
+                form.appendChild(extra);
+            });
 
             var inShell = document.body && document.body.classList.contains('evo-shell')
                 && window.EvoShell && typeof window.EvoShell.submit === 'function';

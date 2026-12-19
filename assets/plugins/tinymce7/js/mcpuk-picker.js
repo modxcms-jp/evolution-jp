@@ -607,7 +607,7 @@
       form.append('type', 'images');
       form.append('kind', upload.kind);
       form.append('id', upload.id);
-      form.append('csrf_token', upload.csrfToken);
+      form.append('csrf_token', (global.EvoCsrf && global.EvoCsrf.token()) || upload.csrfToken);
       form.append('files[]', blobInfo.blob(), uploadName(blobInfo));
 
       const xhr = new global.XMLHttpRequest();

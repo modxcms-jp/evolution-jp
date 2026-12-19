@@ -2946,13 +2946,19 @@ trait DocumentParserSubParserTrait
     }
 
     /*
-     * バインドで読まない置き場所（スナップショットの保存先と、以前の置き場所）の実パスの一覧。
+     * バインドで読まない置き場所（スナップショットの保存先と、以前の置き場所、temp/upgrade/）の実パスの一覧。
      * 小文字にそろえ、末尾に / を付けて返す。存在しない場所は含めない。
      */
     function getBindDenyDirs()
     {
         include_once MODX_CORE_PATH . 'snapshot_store.class.inc.php';
-        return (new EvoSnapshotStore())->denyDirs();
+        $dirs = (new EvoSnapshotStore())->denyDirs();
+        // system:upgrade のバックアップ（config.inc.php などを含む）と作業用のディレクトリ
+        $upgrade = realpath(MODX_BASE_PATH . 'temp/upgrade');
+        if ($upgrade !== false && is_dir($upgrade)) {
+            $dirs[] = strtolower(rtrim(str_replace('\\', '/', $upgrade), '/')) . '/';
+        }
+        return $dirs;
     }
 
     /*

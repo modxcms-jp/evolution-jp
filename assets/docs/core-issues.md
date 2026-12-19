@@ -158,21 +158,30 @@
 ## URL のトークン（auth_token）によるログインが、ログインの処理の確かめを通らない
 
 - **発見日**: 2026-12-14
-- **発見元**: 管理画面へのログインを 1 回ごとに記録する ExecPlan（`.agent/plans/2026-12-14-manager-login-history.md`、#1750）
+- **発見元**: 管理画面へのログインを 1 回ごとに記録する ExecPlan（`.agent/plans/archive/2026-12-19-manager-login-history.md`、#1750）
 - **ファイル**: `manager/includes/document.parser.class.inc.php`（`DocumentParser::token_auth()`）、`manager/processors/login.processor.functions.php`
 - **課題**: 管理画面へのログインの入口は 2 つある。フォームからのログイン（`login.processor.php`）は、ブロック（`isUserBlocked()`）・IP アドレスの制限（`allowed_ip`）・曜日の制限（`allowed_days`）・`OnManagerAuthentication` を通る。URL の `auth_token` とユーザー設定 `auth_token` を照合する `token_auth()` は、これらを確かめずにセッションを作る。そのため、ブロック中や、IP・曜日の制限の外のユーザーでも、トークンを知っていればログインできる。セッションに入れる値（`mgrShortname` など）を組み立てる処理も、2 か所に書き写されている
 - **改善案**: ログインを成立させる処理（確かめとセッションの組み立て）を 1 か所のクラスに寄せ、2 つの入口はそれを呼ぶ。トークンの入口でも、ブロックと IP・曜日の制限を同じ判定で確かめる。トークンの仕組みそのものは、#1893（ログイン状態を維持するトークン）で作りを決めるので、それに合わせる
-- **状況**: #2236 で、トークンの入口にもブロックと IP・曜日の制限の確かめを足した（確かめは `helpers.php` に共通化）。`OnManagerAuthentication` を通らない点と、セッションの組み立ての重複は残る
+- **状況**: #2236 で、トークンの入口にもブロックと IP・曜日の制限の確かめを足した（確かめは `helpers.php` に共通化）。セッションの組み立てとログイン名の cookie は `EvoManagerLogin::establish()`・`rememberUsername()`（`manager/includes/manager_login.class.inc.php`）に寄せた。残るのは `OnManagerAuthentication` を通らない点
 - **関連 Issue**: #2236。#1893・#1750
 
 ## 表の定義が install/ にあり、CLI のアップグレードにも install/ が要る
 
 - **発見日**: 2026-12-17
-- **発見元**: CLI の migrate でアップデーターの残りの手順まで行う ExecPlan（`.agent/plans/2026-12-17-cli-upgrade-steps.md`、#2277）
+- **発見元**: CLI の migrate でアップデーターの残りの手順まで行う ExecPlan（`.agent/plans/archive/2026-12-19-cli-upgrade-steps.md`、#2277）
 - **ファイル**: `install/sql/create_tables.sql`・`install/sql/system_eventnames.sql`・`install/tpl/config.inc.tpl`・`install/sqlParser.class.php`・`install/convert2utf8mb4.php`
 - **課題**: 表の定義（表を作るのは `create_tables.sql` だけ、の決まり）・イベント名・設定ファイルの雛形と、それを流す部品が `install/` にある。アップグレードの処理を CLI から呼べるようにしても、`install/` を消したサイト（アップデーターのあとに消すのが既定の案内）では流せず、CLI の `php evo.php migrate` は `install/` を置くよう案内して止まる。本体の動きに要る定義が、インストーラーの置き場所に依存している
 - **改善案**: 表の定義・イベント名・設定ファイルの雛形と `SqlParser` を `manager/includes/` の下へ移し、Web のインストーラーと CLI の両方から読む。新規インストールの処理を共通にする #485 で、置き場所をあわせて決める。配布物の構成（`.github/scripts/release-required-files.txt`）と、古い版のタグから表の定義を読む検証の道具（`.github/validation/upgrade-fixture.js`）は、タグごとの元のパスを持っているので、移しても読み分けられることを確かめる
 - **関連 Issue**: #2277・#485
+
+## WebLogin の rememberme（ログインの記憶）が働いていない
+
+- **発見日**: 2026-12-17
+- **発見元**: 「ログイン状態を維持」をトークンで行う ExecPlan（`.agent/plans/archive/2026-12-18-remember-login-token.md`、#1893）
+- **ファイル**: `assets/snippets/weblogin/snippet.weblogin.php`（`$cookieKey`）、`assets/snippets/weblogin/weblogin.inc.php`（`$cookieSet`）、`assets/snippets/weblogin/weblogin.processor.inc.php`（`rememberme`）、`assets/snippets/weblogin/weblogin.js`
+- **課題**: 同梱のログインフォームには、hidden の `rememberme` を切り替えるチェックボックスの仕組み（`[+rememberme+]`・`[+checkbox+]`）がある。受け取った `rememberme` は、`OnBeforeWebLogin`・`OnWebAuthentication`・`OnWebLogin` に渡すだけで、イベントのほかに値を使う処理がない（セッションの値 `modx.web.session.cookie.lifetime` への書き込みは、読む処理がなかったので #1893 で消した）。チェックの状態を決める `$cookieSet` を作る処理も、cookie の名前に使うはずだった `$cookieKey` を使う処理もない。そのため、チェックを付けても付けなくても、ウェブユーザーのログインの長さは変わらない（セッションの寿命で決まる）
+- **改善案**: ウェブユーザーにも「ログイン状態を維持」が必要なら、#1893 で作る `EvoCookieToken`（cookie に識別子、DB にはハッシュだけ）の上に、ウェブユーザー用の表と、公開側での自動のログインを追加する。必要なければ、働いていない `rememberme` の入力と変数を削除する
+- **関連 Issue**: #1893（管理画面の分だけを作る。ウェブユーザーには広げないと決めた）
 
 ## 画面の番号（a）の登録が何か所にも分かれている
 
@@ -182,3 +191,12 @@
 - **課題**: 画面を 1 つ足すと、番号を最大で 7 か所に書く（状態を変える処理の番号は、`csrfProtectedActions()` にも書く）。画面にヘッダーとフッターを付けるかは、`manager/index.php` の 2 つの一覧（`switch` の前と後ろ）が別々に持っている。片方に書き漏らしても、シェルの中の移動（断片の応答）では気づかず、URL を直接開いたとき（ページ全体の読み込み）だけ壊れる。今も 2 つの一覧は合っていない。スタイルガイド（a=201。`manager/actions/report/styleguide.static.php`）はヘッダーの一覧にだけあり、ページ全体で開くとフッター（`</main>`・`</body>`・`</html>` と `evoRenderPaneFooterExtras()`）が出ない。`setView()` の一覧（直前の画面の URL を覚える番号）も別に持っていて、足し忘れると、エラーの知らせ（`alert()->dumpError()`）を閉じたあとの行き先が、直前の画面にならない。廃止した画面の番号も消し残しやすく、a=95（HTML のインポート）は、`switch` から消えたあとも 2 つの一覧・`setView()`・`actionlist.inc.php` に残っている
 - **改善案**: 番号ごとの定義（読むファイル・ヘッダーとフッターを付けるか・直前の画面として覚えるか・操作ログの名前）を 1 つの表にまとめ、`manager/index.php`・`setView()`・`actionlist.inc.php` がそれを読む。入口の権限（`ROUTE_OPERATIONS`）と戻り先（`EvoFormFlow::SCREENS`）は役割が別なので、表を分けたままでよい。まとめるまでは、新しい画面の確かめを、シェルの移動と全体の読み込みの両方で行う
 - **関連 Issue**: #2089（a=138〜142 を足し、a=143 をカテゴリー一覧にして、a=76 を消す。表にはまとめない）
+
+## テンプレートの削除の断りが、画面の枠の無い英語の文で出る
+
+- **発見日**: 2026-12-19
+- **発見元**: エレメントの一覧を表にし、一覧から削除できるようにする ExecPlan（`.agent/plans/archive/2026-12-19-element-list-table.md`、#2090。#2319 で一覧の「削除」の列を行のメニューにした）
+- **ファイル**: `manager/processors/template/delete_template.processor.php`（使用中・既定のテンプレートの断り）、`manager/processors/tmplvars/delete_tmplvars.processor.php`（値のある TV の確認の画面）。どちらも編集画面からの削除
+- **課題**: テンプレートの削除は、文書が使っているときと既定のテンプレート（`default_template`）のときに、`This template is in use. ...`・`This template is set as the default template. ...` という英語の文を `echo` して `exit` する。言語ファイルを通らず、見出し・ボタン・戻り先も無い。シェルの中では、その文だけが本文（`#mainPane`）に入り、利用者はメニューかブラウザの「戻る」で戻るしかない。TV の確認の画面は画面の形をしているが、キャンセルは編集画面へ戻る。一覧の行のメニューの削除は a=144 の処理（確認の画面を持つ）を通るので、この断りには当たらず、残るのは編集画面の「削除」ボタンからの削除だけになる
+- **改善案**: 断りの文を言語ファイルに置き、`alert()->setError()` の知らせ（`EvoDialog`）か、`manager()->noticeDialog()` を積んで一覧へ戻す形にする。使用中の文書の一覧は、TV の確認の画面と同じ形の画面にそろえる（開けない文書の数の知らせ `resources_hidden_by_permission` は残す）。
+- **関連 Issue**: なし（#2090・#2319 では編集画面からの削除を今の動きのまま残す）

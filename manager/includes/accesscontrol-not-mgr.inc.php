@@ -123,7 +123,11 @@ evo()->setPlaceholder(
     'remember_me',
     cookiev('modx_remember_manager') ? 'checked="checked"' : ''
 );
-evo()->setPlaceholder('remember_username', lang("remember_username"));
+require_once MODX_CORE_PATH . 'remember_login.class.inc.php';
+evo()->setPlaceholder(
+    'remember_username',
+    EvoRememberLogin::enabled() ? lang('remember_login') : lang('remember_username')
+);
 evo()->setPlaceholder('login_button', lang("login_button"));
 // login.js が、ログインの処理が失敗したとき（500 など）に出す文。<script> の data- 属性に入れる
 evo()->setPlaceholder('login_request_failed', hsc(lang('login_request_failed')));

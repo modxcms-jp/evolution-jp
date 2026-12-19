@@ -198,6 +198,7 @@ class EvoMigrator
             'documentgroup_names',
             'manager_log',
             'manager_login_log',
+            'manager_login_tokens',
             'manager_users',
             'member_groups',
             'membergroup_access',

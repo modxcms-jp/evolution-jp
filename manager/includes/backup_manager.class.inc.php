@@ -54,7 +54,7 @@ class EvoBackupManager
             $tables = array_values(array_intersect($tables, self::contentTables()));
         }
         // ログの表は、無ければ作るだけにし、データは入れない（戻した先の履歴を消さない）
-        $structureOnly = self::logTables();
+        $structureOnly = self::structureOnlyTables();
         $writer = $options['writer'] ?? null;
         $saved = $this->save($name, function ($path) use ($writer, $tables, $structureOnly) {
             if ($writer !== null) {
@@ -156,10 +156,13 @@ class EvoBackupManager
         ]);
     }
 
-    // スナップショットに構造だけを入れる表。event_log は今は作らないが、古い版から上げたサイトには残っている
-    private static function logTables(): array
+    // スナップショットに構造だけを入れる表（ログと、ログインを保つトークン）。event_log は今は作らないが、古い版から上げたサイトには残っている
+    private static function structureOnlyTables(): array
     {
-        return array_map([EvoDbTables::class, 'name'], ['event_log', 'manager_log', 'manager_login_log', 'system_cache']);
+        return array_map(
+            [EvoDbTables::class, 'name'],
+            ['event_log', 'manager_log', 'manager_login_log', 'manager_login_tokens', 'system_cache']
+        );
     }
 
     /**

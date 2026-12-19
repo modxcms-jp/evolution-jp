@@ -28,13 +28,13 @@
             "source": "2026-10-16-orchestration-runner-001"
         },
         "__summary": {
-            "seen_runs": 80,
-            "used_runs": 80,
-            "helped_runs": 80,
+            "seen_runs": 89,
+            "used_runs": 89,
+            "helped_runs": 89,
             "conflicted_runs": 0,
             "stale_runs": 0,
             "archived_runs": 0,
-            "active_runs": 54
+            "active_runs": 70
         },
         "change-004": {
             "seen_runs": 1,
@@ -728,6 +728,87 @@
             "stale_runs": 0,
             "last_used_at": "2026-12-18T14:20:00+09:00",
             "source": "2026-12-17-element-type-screens-001"
+        },
+        "change-081": {
+            "seen_runs": 1,
+            "used_runs": 1,
+            "helped_runs": 1,
+            "conflicted_runs": 0,
+            "stale_runs": 0,
+            "last_used_at": "2026-12-18T23:55:00+09:00",
+            "source": "2026-12-17-remember-login-token-001"
+        },
+        "change-082": {
+            "seen_runs": 1,
+            "used_runs": 1,
+            "helped_runs": 1,
+            "conflicted_runs": 0,
+            "stale_runs": 0,
+            "last_used_at": "2026-12-19T00:30:00+09:00",
+            "source": "2026-12-17-cli-upgrade-steps-001"
+        },
+        "change-083": {
+            "seen_runs": 1,
+            "used_runs": 1,
+            "helped_runs": 1,
+            "conflicted_runs": 0,
+            "stale_runs": 0,
+            "last_used_at": "2026-12-19T12:40:00+09:00",
+            "source": "2026-05-06-evo-system-upgrade-command-001"
+        },
+        "change-084": {
+            "seen_runs": 1,
+            "used_runs": 1,
+            "helped_runs": 1,
+            "conflicted_runs": 0,
+            "stale_runs": 0,
+            "last_used_at": "2026-12-19T12:40:00+09:00",
+            "source": "2026-05-06-evo-system-upgrade-command-001"
+        },
+        "change-085": {
+            "seen_runs": 1,
+            "used_runs": 1,
+            "helped_runs": 1,
+            "conflicted_runs": 0,
+            "stale_runs": 0,
+            "last_used_at": "2026-12-19T18:40:00+09:00",
+            "source": "2026-12-19-element-list-table-001"
+        },
+        "change-086": {
+            "seen_runs": 1,
+            "used_runs": 1,
+            "helped_runs": 1,
+            "conflicted_runs": 0,
+            "stale_runs": 0,
+            "last_used_at": "2026-12-19T18:40:00+09:00",
+            "source": "2026-12-19-element-list-table-001"
+        },
+        "change-087": {
+            "seen_runs": 1,
+            "used_runs": 1,
+            "helped_runs": 1,
+            "conflicted_runs": 0,
+            "stale_runs": 0,
+            "last_used_at": "2026-12-19T22:45:00+09:00",
+            "source": "2026-12-19-element-list-actions-001"
+        },
+        "change-088": {
+            "seen_runs": 1,
+            "used_runs": 1,
+            "helped_runs": 1,
+            "conflicted_runs": 0,
+            "stale_runs": 0,
+            "last_used_at": "2026-12-19T22:45:00+09:00",
+            "source": "2026-12-19-element-list-actions-001"
+        },
+        "change-089": {
+            "seen_runs": 1,
+            "used_runs": 1,
+            "helped_runs": 1,
+            "conflicted_runs": 0,
+            "stale_runs": 0,
+            "last_used_at": "2026-12-19T22:45:00+09:00",
+            "source": "2026-12-19-element-list-actions-001"
         }
     }
 }

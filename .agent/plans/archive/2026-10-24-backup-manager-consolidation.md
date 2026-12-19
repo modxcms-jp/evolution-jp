@@ -232,6 +232,6 @@ M1 でクラスを作り、M2〜M3 で呼び出し側を順に置き換える。
 - `Mysqldumper`: `createDump()` / `getTableNames()` / `setDBtables()` は残す（`db:export --driver=php` が使う）。`dumpToFile($path)` を足した。`import_sql()` / `getSettings()` / `restoreSettings()` は消す。呼び出し元が無くなった `dumpSql()`（M2）と `snapshot()`（M3）も消した
 - `EvoBackupManager`: 公開メソッドは M1 の一覧のとおり。定数 `KEEP`（残す世代の数、10）・`HTACCESS`（保存先の `.htaccess` の中身。インストーラーも参照する）・`AUTO_NAME_PATTERN`（自動の名前の判定）を持つ
 - CLI: `cli_export_database()` に `$options`（`['routines' => false]` で `--skip-triggers`）を足した。`cli_export_database_file()` を新設し、一時ファイルに書いてから `rename()` する（`db:backup` と `db:import` の復元前スナップショットが使う）
-- `evo system-upgrade` コマンド（`.agent/plans/2026-05-06-evo-system-upgrade-command.md`）は、DB のバックアップを `temp/backup/migrate/` に置く設計。`files()` と `prune()` は保存先の直下の `*.sql` だけを見るので、影響しない
+- `evo system-upgrade` コマンド（`.agent/plans/archive/2026-12-19-evo-system-upgrade-command.md`）は、DB のバックアップを `temp/backup/migrate/` に置く設計。`files()` と `prune()` は保存先の直下の `*.sql` だけを見るので、影響しない
 - 前提: #889（「SQL を直接実行」の廃止と、復元を管理者だけにする変更）が main に入っていること。着手前に、PR #890 がマージ済みかを確かめる
 - 範囲外: `Mysqldumper` のエスケープ方式（PDO 移行で扱う）、nginx で `.htaccess` が効かない件の根本的な対策、検証環境のイメージ（`manager/docker/Dockerfile`）に mysqldump を入れること

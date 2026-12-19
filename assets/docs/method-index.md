@@ -40,7 +40,8 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | 文書の状態を変えてよいか（ゴミ箱・公開・完全削除の前） | `manager()->isDocumentInScope($id)` | `assets/docs/permissions.md` の「ManagerAPI の判定」 |
 | 編集画面・新規作成の画面を開けるか | `manager()->documentEditorDenial($id)`・`canCreateDocumentUnder($parent)` | `assets/docs/permissions.md` の「ManagerAPI の判定」 |
 | ロールの権限を、権限の依存の表に合わせる（足さずに外す。DB には触れない） | `manager()->normalizeRolePermissions($permissions)`（外した権限名は `removed`）。表そのものは `permissionDependencies()` | `assets/docs/permissions.md` の「権限の依存（PERMISSION_DEPENDENCIES）」 |
-| 一覧の SQL を、開ける文書に絞る | `manager()->documentScopeCondition($alias)`・`documentAccessCondition($alias)` | `assets/docs/permissions.md` の「ManagerAPI の判定」 |
+| 一覧の SQL を、開ける文書に絞る（管理画面に文書の題名・件数を並べる） | `manager()->documentScopeCondition($alias)`（文書グループと、許可するリソースの範囲の両方） | `assets/docs/permissions.md` の「ManagerAPI の判定」 |
+| 一覧の SQL を、文書グループだけで絞る（許可するリソースの範囲は見ない） | `manager()->documentAccessCondition($alias)`。範囲を別に絞る所（ツリーは `allowedDocsCondition()` を足す）か、範囲を問わない所（公開側のスニペット・パーサー）で使う | `assets/docs/permissions.md` の「ManagerAPI の判定」 |
 | 許可するリソースの範囲の中か | `manager()->isInAllowedParents($id)`（保存の判定）・`isContainAllowed($id)`（表示だけ） | `assets/docs/permissions.md` の「許可するリソース（allowed_parents）」 |
 
 ## 文書の状態を変える
@@ -84,6 +85,11 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | 設定値から、定義の既定値と同じものを除く（同じ値は未設定にする） | `EvoElementProperties::withoutDefaultValues($values, $definitions)`。今の列の文字列を新しい定義に合わせるときは `EvoElementProperties::adaptValues($stored, $newDefinitions)`（貼り付けと、既存の manifest.json につなぐ生成が使う） | 各 docblock |
 | 生成した manifest.json に書く定義（既定値を外したもの。空の既定値だけ残る）と、DB の values に残す値を決める | `EvoElementManifestWriter::prepare($definitions, $values)` | 各 docblock |
 | 一覧の説明の前に版を置く | `element_version_html($version)`（`helpers.php`。説明は `element_description_html()`） | 各 docblock |
+| エレメントの一覧（a=138〜142）の、絞り込みに合う全件の id（件数は `count($ids)`）と 1 ページ分の行（SQL で絞る）・URL の状態・並べ替え・表の列 | `EvoElementList::ids($type, $filters)`・`rows($type, $filters, $orderBy, $offset, $limit)`・`filters()`・`links($type, $filters)`・`orderBy()`・`columns($type)` | `data-table.md` の「戻り先で状態を引き継ぐ」 |
+| エレメントを一覧から消したあとの戻り先（今の絞り込み・ページ・並べ替えと、プラグインの refresh を引き継ぐ） | `EvoElementList::returnUrl($type, $refresh = true)`（足す引数だけは `returnParams($type)`） | `data-table.md` の「戻り先で状態を引き継ぐ」 |
+| エレメントの一覧の行のメニューの項目・隠す条件・アイコンの画像 | `EvoElementList::menuItems($type)`・`menuHide($type)`・`menuOperations($type)`・`icon($type)`（メニューへの足し方は `ContextMenu::addItems()`） | `data-table.md` |
+| エレメントの一覧からのまとめての操作（削除・カテゴリーの変更・有効と無効・公開と非公開）の、できる操作・操作できない id と理由・実行 | `EvoElementOperation::available($type)`・`problems($type, $op, $ids)`・`run($type, $op, $ids, $category, $onDone)`（操作の一覧は `EvoElementTypes::operations($type)`。編集中の複数の対象は `manager()->editLocks($action, $ids)`） | `permissions.md`・`events-and-plugins.md` |
+| エレメントの検索が「内容」として探す列（本文の列。テンプレート変数は見出し・既定値・オプション値） | `EvoElementTypes::contentFields($type)` | 各 docblock |
 | 同梱の要素（manifest.json・旧い雛形）を DB に登録・更新する（インストーラー・CLI・マイグレーションから） | `EvoElementInstaller`（`manager/includes/element_installer.class.inc.php`）の `catalog()` → `plan($catalog, $isUpgrade)` → `install($manifest, $options)`。失敗は `EvoElementInstallException`。インストーラーの選択から入れるかを決めるのは `EvoElementInstaller::isSelected()` | `element-manifest.md` の「インストーラー」 |
 
 ## 下書きを扱う
@@ -135,6 +141,16 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | 旧い言語の名前（`japanese-utf8`・`english`）を言語のコードに読み替える | `legacy_language_code($name)` | 旧い名前なら `ja`・`en`、ほかは空文字。実行時の読み替えの表はここだけ（マイグレーションは流れた時点の表を自分で持つ）。使うのはアップデート中の 2 画面と、Ditto・eForm の `&language`（`snippet_language_param()` が警告も残す）だけで、ほかには広げない |
 | 管理画面の言語の一覧（設定の選択肢） | `EvoSettingsForm::languages()` | `[コード => 各ファイルの language_name]` |
 
+## 管理画面へのログインを扱う
+
+入口の正本は `manager/includes/manager_login.class.inc.php` の docblock。IP・曜日の制限は `helpers.php` の `managerLoginRestriction()`・`managerLoginDenialReason()`。
+
+| やりたいこと | 使うもの | 違い・注意 |
+| --- | --- | --- |
+| 管理画面へのログインを成立させる（セッションの組み立て・user_attributes の更新） | `EvoManagerLogin::establish($user)` | `$user` は `getUserInfo()`・`getUserFromName()` の行。`remove_locks` の権限があれば、active_users の古いロックも消す。フォームのログインとトークンのログインが共通で使う。ログイン名の cookie は `EvoManagerLogin::rememberUsername($username, $remember)` |
+| ログイン状態の維持のトークンを発行・取り消す・自動でログインする | `EvoRememberLogin::issue($userId)`・`forget()`・`revokeAll($userId)`・`attempt()` | 管理画面のユーザーだけ。https のときだけ働く（`EvoRememberLogin::enabled()`）。パスワードの変更・ブロック・削除では `revokeAll()`、自分のセッションを続けるときは先に `forget()`。`remember-login.md` |
+| 管理画面へのログインの IP・曜日の制限を確かめる | `managerLoginRestriction($allowedIp, $allowedDays, $remoteAddr, $weekday)` | フォームのログインとトークンのログインが共通で使う。ブロックは `isUserBlocked()`。トークン側の入口は `managerLoginDenialReason($userId)` |
+
 ## ログイン履歴を扱う
 
 使い方の正本は `EvoLoginLog` の docblock と `assets/docs/login-history.md`。
@@ -142,6 +158,5 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | やりたいこと | 使うもの | 違い・注意 |
 | --- | --- | --- |
 | 管理画面へのログインの試みを 1 行記録する | `EvoLoginLog::record($reason, $internalKey, $username)` | 理由は `EvoLoginLog::REASONS` の鍵。表がなくても止まらない。ログインの処理では `recordLoginAttempt()` が記録と古い行の削除をまとめる |
-| 管理画面へのログインの IP・曜日の制限を確かめる | `managerLoginRestriction($allowedIp, $allowedDays, $remoteAddr, $weekday)` | フォームのログインとトークンのログインが共通で使う。ブロックは `isUserBlocked()`。トークン側の入口は `managerLoginDenialReason($userId)` |
 | 画面と CLI の絞り込みの条件を組む | `EvoLoginLog::where($filters)`（`count()`・`rows()` が使う） | 条件を画面と CLI に書き写さない |
 | ユーザーのよく使う場所（IP アドレスごとの初回・最終・回数） | `EvoLoginLog::places($internalKey)` | ログインに成功した行だけから作る |

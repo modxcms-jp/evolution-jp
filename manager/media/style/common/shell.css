@@ -792,7 +792,7 @@ body.evo-shell input.evo-submitting-trigger {
     cursor: pointer;
 }
 
-/* 一覧の上の行。子リソースの一覧（resources_list.static.php）の上の 2 行と、検索（search.static.php）の結果の上の行。
+/* 一覧の上の行。子リソースの一覧（resources_list.static.php）の上の 2 行と、検索（search.static.php）の結果の上の行、エレメントの一覧（element_list.static.php）の検索とページ送りの行。
    .resources-list-head（子リソースの一覧だけ）: パンくずと検索。.list-toolbar: 作成のボタンか件数と、ページ送り。
    狭いときは右のものが下に回り込む。.list-pager-bottom: 表の下のページ送り（右寄せ）。テーマの ul.actionButtons・.resources-topic-path・.pagination の余白は行の中で 0 にして揃える */
 .resources-list-head,
@@ -825,11 +825,22 @@ body.evo-shell input.evo-submitting-trigger {
 }
 /* 余白は gap に任せる。テーマの「ul.actionButtons の直前の子に margin-bottom」の規則（:has(+ ...)、詳細度 (0,2,1)）が
    入力欄に当たり、stretch の高さから引かれるので、それより高い詳細度 (0,3,1) で 0 にする */
-.resources-list-head .child-list-tools > input.list-search {
+:is(.resources-list-head, .list-toolbar) .child-list-tools > input.list-search {
     margin: 0;
     box-sizing: border-box;
     height: auto;
     width: 16em;
+    max-width: 100%;
+}
+/* エレメントの一覧は、欄の案内（名前・説明・内容・IDで絞り込み）が収まる幅にする */
+.list-toolbar .child-list-tools > input.list-search {
+    width: 16.6em;
+}
+/* エレメントの一覧のカテゴリーの選択は、入力欄と同じ高さにそろえる */
+:is(.resources-list-head, .list-toolbar) .child-list-tools > select {
+    margin: 0;
+    box-sizing: border-box;
+    height: auto;
     max-width: 100%;
 }
 .child-list-tools ul.actionButtons li {

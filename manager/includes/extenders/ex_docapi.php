@@ -2,6 +2,7 @@
 
 $this->doc = new DocAPI;
 require_once MODX_CORE_PATH . 'special_pages.class.inc.php';
+require_once MODX_CORE_PATH . 'publish_schedule.class.inc.php';
 
 // 文書の作成・更新・削除と、編集画面の値の整形・権限の確認（evo()->doc）。文書を扱うコードはこちらを使う。
 // ex_documentapi.php の Document クラスは本体から使われておらず、非推奨（#1085）
@@ -1624,13 +1625,7 @@ class DocAPI
                 'publishedon' => $now,
                 'editedon' => $now,
                 'editedby' => (int)evo()->getLoginUserID(),
-            ];
-            if ($doc && $now < (int)$doc['pub_date']) {
-                $field['pub_date'] = 0;
-            }
-            if ($doc && (int)$doc['unpub_date'] < $now) {
-                $field['unpub_date'] = 0;
-            }
+            ] + EvoPublishSchedule::manualDates(true, (int)($doc['pub_date'] ?? 0), (int)($doc['unpub_date'] ?? 0), $now);
             if (!db()->update($field, '[+prefix+]site_content', 'id=' . $id)) {
                 exit('An error occured while attempting to publish the document.');
             }
@@ -1660,10 +1655,7 @@ class DocAPI
                 'publishedon' => 0,
                 'editedon' => $now,
                 'editedby' => (int)evo()->getLoginUserID(),
-            ];
-            if ($doc && (int)$doc['pub_date'] < $now) {
-                $field['pub_date'] = 0;
-            }
+            ] + EvoPublishSchedule::manualDates(false, (int)($doc['pub_date'] ?? 0), 0, $now);
             if (!db()->update($field, '[+prefix+]site_content', 'id=' . $id)) {
                 exit('An error occured while attempting to unpublish the document.');
             }

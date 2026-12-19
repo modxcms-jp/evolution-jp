@@ -88,3 +88,16 @@
     color: color-mix(in srgb, var(--color-error, #c62828) 70%, #000);
     border-color: currentColor;
 }
+/* カテゴリーの変更先の選択欄は、ボタンと同じ高さで並べる（高さの下限は forms.css の --control-height で、ボタンと共通） */
+.selection-dock ul.actionButtons > li > select {
+    box-sizing: border-box;
+    min-height: var(--control-height, 32px);
+    max-width: 100%;
+    margin: 0;
+    font-family: inherit;
+    line-height: inherit;
+}
+.selection-dock ul.actionButtons button:disabled {
+    cursor: not-allowed;
+    opacity: .5;
+}

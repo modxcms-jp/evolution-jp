@@ -564,6 +564,14 @@ return [
                         'showIf' => ['use_captcha', '1'],
                     ],
                     [
+                        'key' => 'remember_login_days',
+                        'type' => 'text',
+                        'size' => 3,
+                        'label' => lang('remember_login_days_title'),
+                        'desc' => lang('remember_login_days_message'),
+                        'after' => lang('remember_login_days_unit'),
+                    ],
+                    [
                         'key' => 'login_log_keep_days',
                         'type' => 'text',
                         'size' => 5,

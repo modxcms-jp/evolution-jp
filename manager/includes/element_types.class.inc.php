@@ -12,14 +12,21 @@ final class EvoElementTypes
      * - name_field: 名前の列
      * - label: エラーメッセージに出す名前
      * - title: 種類の名前の言語キー（一覧の見出し・カテゴリー別の一覧の「(種類)」）
-     * - dim: 一覧で行を薄く出す条件（プラグインとチャンクだけ）。field の値が value（文字列で比べる）のとき、行に class を付ける
+     * - inactive: 使われていない状態（プラグインの無効・チャンクの非公開だけ）。field の値が value（文字列で比べる）のとき、
+     *   一覧の行に class を付けて薄く出し、label（状態の文言の言語キー）を状態の列に出す。
+     *   operations は一覧からまとめて切り替える操作（名前 => label（ボタンの言語キー）・confirm（確認の文の言語キー）・
+     *   notice（済んだ知らせの言語キー）・confirm_one（行のメニューの 1 件の確認の文。%s に名前）・icon（行のメニューの画像の $_style のキー）・title（確認の画面の見出し）・continue（混ざったときの続けるボタン）の言語キー・value（field に書く値）・refresh（済んだあと管理画面ごと読み直すか））、
+     *   scheduled は公開日・公開終了日（pub_date・unpub_date）を持ち、切り替えで矛盾する日付を外すか
      * - list: 種類ごとの一覧（EvoElementList）の違い（モジュールには無い。listTypes() が返す種類）。
-     *   show_id は名前の前に [ID] を出すか、order は並びの名前の前に足す列（無ければ null）、
+     *   order は並びの名前の前に足す列と、その列の見出しの言語キー（field・label。無ければ null）、
+     *   confirm_delete は一覧からの削除の確認の文の言語キー（%s に名前が入る）、
+     *   confirm_delete_batch は一覧でまとめて削除するときの確認の文の言語キー（operations() が使う）、
      *   title は一覧の画面の名前（見出し・メニュー・ダッシュボード）の言語キー、intro は画面の説明の言語キー、
      *   new_label は新規作成のボタンの言語キー、icon はダッシュボードの画像の名前
      *   （$_style のキー icons_<名前>_large と、共通の画像 32x/<名前>.png）、
      *   extra_actions はその種類だけのボタン（label は言語キー、action は画面の番号、permission は要る権限、
      *   modal はモーダルで開くか）。一覧の画面の番号は EvoFormFlow の close
+     * - search_fields: 検索が内容として探す列（テンプレート変数だけ。ほかは manifest.body_field。読むのは contentFields()）
      * - permissions: new（新規の画面）・edit（編集の画面）・delete（削除）・duplicate（複製）に要る権限
      * - events: before_delete・after_delete のイベント名
      * - actions: delete・duplicate のアクション番号
@@ -43,9 +50,11 @@ final class EvoElementTypes
                 'label' => 'snippet',
                 'title' => 'manage_snippets',
                 'list' => [
-                    'show_id' => false, 'order' => null,
+                    'order' => null,
                     'title' => 'snippet_list', 'intro' => 'snippet_management_msg',
                     'new_label' => 'new_snippet', 'icon' => 'snippet',
+                    'confirm_delete' => 'element_list_confirm_delete',
+                    'confirm_delete_batch' => 'element_op_confirm_delete',
                 ],
                 'permissions' => [
                     'new' => 'new_snippet', 'edit' => 'edit_snippet',
@@ -69,11 +78,30 @@ final class EvoElementTypes
                 'name_field' => 'name',
                 'label' => 'chunk',
                 'title' => 'manage_htmlsnippets',
-                'dim' => ['field' => 'published', 'value' => '0', 'class' => 'unpublished'],
+                'inactive' => [
+                    'field' => 'published', 'value' => '0', 'class' => 'unpublished', 'label' => 'page_data_unpublished',
+                    'operations' => [
+                        'publish' => [
+                            'label' => 'element_op_publish', 'confirm' => 'element_op_confirm_publish',
+                            'notice' => 'notice_element_published', 'value' => 1,
+                            'icon' => 'icons_publish_document', 'confirm_one' => 'element_op_confirm_one_publish',
+                            'title' => 'element_op_title_publish', 'continue' => 'element_op_continue_publish',
+                        ],
+                        'unpublish' => [
+                            'label' => 'element_op_unpublish', 'confirm' => 'element_op_confirm_unpublish',
+                            'notice' => 'notice_element_unpublished', 'value' => 0,
+                            'icon' => 'icons_unpublish_resource', 'confirm_one' => 'element_op_confirm_one_unpublish',
+                            'title' => 'element_op_title_unpublish', 'continue' => 'element_op_continue_unpublish',
+                        ],
+                    ],
+                    'scheduled' => true,
+                ],
                 'list' => [
-                    'show_id' => false, 'order' => null,
+                    'order' => null,
                     'title' => 'chunk_list', 'intro' => 'htmlsnippet_management_msg',
                     'new_label' => 'new_htmlsnippet', 'icon' => 'chunk',
+                    'confirm_delete' => 'element_list_confirm_delete',
+                    'confirm_delete_batch' => 'element_op_confirm_delete',
                 ],
                 'permissions' => [
                     'new' => 'new_chunk', 'edit' => 'edit_chunk',
@@ -97,11 +125,29 @@ final class EvoElementTypes
                 'name_field' => 'name',
                 'label' => 'plugin',
                 'title' => 'manage_plugins',
-                'dim' => ['field' => 'disabled', 'value' => '1', 'class' => 'disabledPlugin'],
+                'inactive' => [
+                    'field' => 'disabled', 'value' => '1', 'class' => 'disabledPlugin', 'label' => 'disabled',
+                    'operations' => [
+                        'enable' => [
+                            'label' => 'element_op_enable', 'confirm' => 'element_op_confirm_enable',
+                            'notice' => 'notice_element_enabled', 'value' => 0, 'refresh' => true,
+                            'icon' => 'icons_publish_document', 'confirm_one' => 'element_op_confirm_one_enable',
+                            'title' => 'element_op_title_enable', 'continue' => 'element_op_continue_enable',
+                        ],
+                        'disable' => [
+                            'label' => 'element_op_disable', 'confirm' => 'element_op_confirm_disable',
+                            'notice' => 'notice_element_disabled', 'value' => 1, 'refresh' => true,
+                            'icon' => 'icons_unpublish_resource', 'confirm_one' => 'element_op_confirm_one_disable',
+                            'title' => 'element_op_title_disable', 'continue' => 'element_op_continue_disable',
+                        ],
+                    ],
+                ],
                 'list' => [
-                    'show_id' => false, 'order' => null,
+                    'order' => null,
                     'title' => 'plugin_list', 'intro' => 'plugin_management_msg',
                     'new_label' => 'new_plugin', 'icon' => 'plugin',
+                    'confirm_delete' => 'element_list_confirm_delete',
+                    'confirm_delete_batch' => 'element_op_confirm_delete',
                     'extra_actions' => [
                         ['label' => 'plugin_priority', 'action' => 100, 'permission' => 'save_plugin', 'modal' => true],
                     ],
@@ -167,9 +213,11 @@ final class EvoElementTypes
                 'label' => 'template',
                 'title' => 'manage_templates',
                 'list' => [
-                    'show_id' => true, 'order' => null,
+                    'order' => null,
                     'title' => 'template_list', 'intro' => 'template_management_msg',
                     'new_label' => 'new_template', 'icon' => 'template',
+                    'confirm_delete' => 'element_list_confirm_delete',
+                    'confirm_delete_batch' => 'element_op_confirm_delete',
                 ],
                 'permissions' => [
                     'new' => 'new_template', 'edit' => 'edit_template',
@@ -195,10 +243,14 @@ final class EvoElementTypes
                 'name_field' => 'name',
                 'label' => 'template variable',
                 'title' => 'tmplvars',
+                // 一覧の検索が内容として探す列（見出し・既定値・入力時のオプション値）。本文の列を持つ種類は書かない（contentFields()）
+                'search_fields' => ['caption', 'default_text', 'elements'],
                 'list' => [
-                    'show_id' => true, 'order' => 'rank',
+                    'order' => ['field' => 'rank', 'label' => 'tmplvars_rank'],
                     'title' => 'tmplvar_list', 'intro' => 'tmplvars_management_msg',
                     'new_label' => 'new_tmplvars', 'icon' => 'tmplvar',
+                    'confirm_delete' => 'element_list_confirm_delete_tmplvar',
+                    'confirm_delete_batch' => 'element_op_confirm_delete_tmplvar',
                 ],
                 'permissions' => [
                     'new' => 'new_template', 'edit' => 'edit_template',
@@ -244,6 +296,41 @@ final class EvoElementTypes
     }
 
     /**
+     * 一覧からまとめて行える操作（名前 => 定義）。ボタンの並び順（カテゴリー・状態の切り替え・削除）。
+     * 一覧の定義が無い種類（モジュール）は空の配列。
+     * 定義のキー: label・confirm・confirm_one・notice・title・continue（言語キー）、icon（$_style のキー）、value（状態の切り替えで field に書く値）、
+     * cache（済んだあと evo()->clearCache() するか）、refresh（済んだあと、その種類の refresh を戻り先に付けるか）、
+     * danger（警告色にして右端へ寄せるか）、continue_all（混ざっていない確認の画面の続けるボタン。削除だけ）
+     *
+     * @return array<string, array>
+     */
+    public static function operations(string $type): array
+    {
+        $definition = self::get($type);
+        if (!isset($definition['list'])) {
+            return [];
+        }
+        $operations = [
+            'category' => [
+                'label' => 'element_op_category', 'confirm' => 'element_op_confirm_category',
+                'notice' => 'notice_element_category', 'cache' => false, 'refresh' => false,
+                'title' => 'element_op_title_category', 'continue' => 'element_op_continue_category',
+            ],
+        ];
+        foreach ($definition['inactive']['operations'] ?? [] as $name => $operation) {
+            $operations[$name] = $operation + ['cache' => true, 'refresh' => false];
+        }
+        $operations['delete'] = [
+            'label' => 'delete', 'confirm' => $definition['list']['confirm_delete_batch'],
+            'notice' => 'notice_element_deleted', 'cache' => true, 'refresh' => true, 'danger' => true,
+            'icon' => 'icons_delete', 'confirm_one' => $definition['list']['confirm_delete'],
+            'title' => 'element_op_title_delete', 'continue' => 'element_op_continue_delete',
+            'continue_all' => 'element_op_continue_all_delete',
+        ];
+        return $operations;
+    }
+
+    /**
      * 一覧の画面の番号（EvoFormFlow の close）から種類を引く。一覧を持つ種類の番号でなければ null
      */
     public static function typeByListAction(int $action): ?string
@@ -265,19 +352,30 @@ final class EvoElementTypes
     }
 
     /**
+     * 検索が「内容」として探す列。定義に search_fields があればそれ（テンプレート変数）、無ければ本文の列
+     * （manifest.body_field）の 1 つ。モジュールも返す。エレメントの内容を探す処理は、列をここから取る
+     *
+     * @return string[]
+     */
+    public static function contentFields(string $type): array
+    {
+        $definition = self::get($type);
+        if ($definition === null) {
+            return [];
+        }
+        if (isset($definition['search_fields'])) {
+            return $definition['search_fields'];
+        }
+        $body = $definition['manifest']['body_field'] ?? null;
+        return $body === null ? [] : [$body];
+    }
+
+    /**
      * manifest.json の種類ごとの定義。無い種類は null
      */
     public static function manifest($type)
     {
         return self::all()[$type]['manifest'] ?? null;
-    }
-
-    /**
-     * 削除のあとの移動先（一覧の画面）。エスケープ前の文字列
-     */
-    public static function deletedUrl($type)
-    {
-        return EvoFormFlow::closeUrl($type, self::refreshQuery($type));
     }
 
     /**

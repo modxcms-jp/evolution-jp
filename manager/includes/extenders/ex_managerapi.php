@@ -507,6 +507,34 @@ class ManagerAPI
     }
 
     /**
+     * editLockedBy() を、複数の対象について 1 回の問い合わせで引く（一覧からのまとめての操作が使う）。
+     * 自分の行は除く。同じ id を複数の利用者が開いているときは、最初に見つかった利用者
+     *
+     * @param int $action 編集の画面のアクション番号
+     * @param int[] $ids 編集している対象の id
+     * @return array<int, string> id => 利用者の username（編集中のものだけ）
+     */
+    public function editLocks(int $action, array $ids): array
+    {
+        $ids = array_values(array_unique(array_map('intval', $ids)));
+        if (!$ids) {
+            return [];
+        }
+        $rs = db()->select(
+            'id, username',
+            '[+prefix+]active_users',
+            sprintf("action='%d' AND internalKey!=%d AND id IN (%s)", $action, (int) evo()->getLoginUserID(), implode(',', $ids))
+        );
+        $locks = [];
+        while ($row = db()->getRow($rs)) {
+            if (!isset($locks[(int) $row['id']])) {
+                $locks[(int) $row['id']] = (string) $row['username'];
+            }
+        }
+        return $locks;
+    }
+
+    /**
      * 管理画面の利用者のパスワードを保存用のハッシュにする（作り方は EvoPasswordPolicy::hash()）
      */
     public function hashPassword($password)
@@ -1454,6 +1482,15 @@ class ManagerAPI
     }
 
     /**
+     * パスワードのハッシュの指紋。セッション（mgrPasswordStamp）に持たせ、パスワードを変えたとき、
+     * ほかの端末のセッションを切るために refreshMgrPermissions() が比べる（自分のパスワードを変えたときは、続けるセッションの指紋を save_password.processor.php が、ログアウトへ進むセッションの指紋を save_user.functions.php の updateUser() が入れ直す）
+     */
+    public static function passwordStamp(string $passwordHash): string
+    {
+        return substr(hash('sha256', $passwordHash), 0, 16);
+    }
+
+    /**
      * ロール設定の変更をログインし直さずに反映するため、管理画面のリクエストごとにロールの権限を読み直す。
      * ユーザーが削除された・管理者がブロックした（期限つきを含む）ときは、管理画面のセッションを破棄して false を返す。
      * 失敗回数による一時ロック（blockeduntil が未来で、failedlogincount が failed_login_attempts 以上。isTemporaryLoginLock()）は、ログインを止めるだけで、開いているセッションは切らない（管理者が自分で解除できるように）
@@ -1467,7 +1504,7 @@ class ManagerAPI
         }
         $row = db()->getRow(
             db()->select(
-                'mu.id, ua.role, ua.blocked, ua.blockeduntil, ua.blockedafter, ua.failedlogincount',
+                'mu.id, mu.password, ua.role, ua.blocked, ua.blockeduntil, ua.blockedafter, ua.failedlogincount',
                 [
                     '[+prefix+]manager_users mu',
                     'LEFT JOIN [+prefix+]user_attributes ua ON ua.internalKey=mu.id'
@@ -1479,6 +1516,23 @@ class ManagerAPI
             session_unset();
             @session_destroy();
             return false;
+        }
+        // ログイン状態を維持するトークンで始まったセッション（行が取り消されたら切る）と、パスワードの変更（ほかの端末のセッションを切る）
+        $stamp = self::passwordStamp((string) $row['password']);
+        $savedStamp = sessionv('mgrPasswordStamp');
+        if (sessionv('mgrLoginTokenId')) {
+            require_once MODX_CORE_PATH . 'remember_login.class.inc.php';
+        }
+        if (
+            (sessionv('mgrLoginTokenId') && !EvoRememberLogin::sessionStillValid())
+            || ($savedStamp && $savedStamp !== $stamp)
+        ) {
+            session_unset();
+            @session_destroy();
+            return false;
+        }
+        if (!$savedStamp) {
+            sessionv('*mgrPasswordStamp', $stamp);
         }
         // 属性の行が無いユーザーはロールが無いので、権限は今のまま
         if ($row['role'] === null) {

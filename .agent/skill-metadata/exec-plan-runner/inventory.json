@@ -639,6 +639,78 @@
             "added_at": "2026-12-18T14:20:00+09:00",
             "last_used_at": "2026-12-18T14:20:00+09:00",
             "source": "2026-12-17-element-type-screens-001"
+        },
+        {
+            "id": "change-081",
+            "location": ".agent/agents/planner.md",
+            "status": "adopted",
+            "added_at": "2026-12-18T23:55:00+09:00",
+            "last_used_at": "2026-12-18T23:55:00+09:00",
+            "source": "2026-12-17-remember-login-token-001"
+        },
+        {
+            "id": "change-082",
+            "location": ".agent/agents/planner.md",
+            "status": "adopted",
+            "added_at": "2026-12-19T00:30:00+09:00",
+            "last_used_at": "2026-12-19T00:30:00+09:00",
+            "source": "2026-12-17-cli-upgrade-steps-001"
+        },
+        {
+            "id": "change-083",
+            "location": ".agent/agents/planner.md",
+            "status": "adopted",
+            "added_at": "2026-12-19T12:40:00+09:00",
+            "last_used_at": "2026-12-19T12:40:00+09:00",
+            "source": "2026-05-06-evo-system-upgrade-command-001"
+        },
+        {
+            "id": "change-084",
+            "location": ".agent/agents/planner.md",
+            "status": "adopted",
+            "added_at": "2026-12-19T12:40:00+09:00",
+            "last_used_at": "2026-12-19T12:40:00+09:00",
+            "source": "2026-05-06-evo-system-upgrade-command-001"
+        },
+        {
+            "id": "change-085",
+            "location": ".agent/agents/planner.md",
+            "status": "adopted",
+            "added_at": "2026-12-19T18:40:00+09:00",
+            "last_used_at": "2026-12-19T18:40:00+09:00",
+            "source": "2026-12-19-element-list-table-001"
+        },
+        {
+            "id": "change-086",
+            "location": ".agent/agents/tester.md",
+            "status": "adopted",
+            "added_at": "2026-12-19T18:40:00+09:00",
+            "last_used_at": "2026-12-19T18:40:00+09:00",
+            "source": "2026-12-19-element-list-table-001"
+        },
+        {
+            "id": "change-087",
+            "location": "assets/docs/method-index.md",
+            "status": "adopted",
+            "added_at": "2026-12-19T22:45:00+09:00",
+            "last_used_at": "2026-12-19T22:45:00+09:00",
+            "source": "2026-12-19-element-list-actions-001"
+        },
+        {
+            "id": "change-088",
+            "location": ".agent/agents/tester.md",
+            "status": "adopted",
+            "added_at": "2026-12-19T22:45:00+09:00",
+            "last_used_at": "2026-12-19T22:45:00+09:00",
+            "source": "2026-12-19-element-list-actions-001"
+        },
+        {
+            "id": "change-089",
+            "location": ".agent/agents/worker.md",
+            "status": "adopted",
+            "added_at": "2026-12-19T22:45:00+09:00",
+            "last_used_at": "2026-12-19T22:45:00+09:00",
+            "source": "2026-12-19-element-list-actions-001"
         }
     ]
 }

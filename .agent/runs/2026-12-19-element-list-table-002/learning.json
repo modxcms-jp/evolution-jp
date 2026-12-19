@@ -1,0 +1,10 @@
+{
+    "version": 1,
+    "plan_id": "2026-12-19-element-list-table",
+    "run_id": "2026-12-19-element-list-table-002",
+    "skill": "exec-plan-runner",
+    "generated_at": "2026-12-19T16:22:17+09:00",
+    "request_ref": "learning-request.json",
+    "outcome": "partial",
+    "findings": []
+}

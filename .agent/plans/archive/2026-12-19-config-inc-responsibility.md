@@ -69,6 +69,9 @@
 
 ## Outcomes & Retrospective
 
+- (2026-12-14) M1〜M4 を PR #2238 で入れ、#2130 はそのマージで閉じた。`config.inc.php` の読み込みを `EvoConfigFile` に集め、テンプレートを値だけにした。
+- 見つかった `$https_port` が効いていない件（Surprises）は、PR #2252 で消した。
+
 ## Context and Orientation
 
 用語:
@@ -97,7 +100,7 @@
 
 `DocumentParser` のうち影響するのはコンストラクター（`loadExtension('DBAPI')`）だけで、`executeParser()`・`prepareResponse()`・`parseDocumentSource()`・`postProcess()` は変わらない。キャッシュ（ページキャッシュ・`basicConfig.php`・`siteCache.idx.php`）は設定ファイルを含まないので、無効化の条件は変わらない。
 
-関連する計画: `.agent/plans/2026-05-06-evo-system-upgrade-command.md`（`extra.config.php` を引き継ぐファイルの一覧に持つ。この計画の後でも置き場所は同じ）、`.agent/plans/2026-07-08-pdo-migration-dbapi-refactor.md`（`ex_dbapi.php` と `$database_type` に触れる。先にこの計画が入ったら、`EvoConfigFile::load()` の値を使う形に合わせる）。
+関連する計画: `.agent/plans/archive/2026-12-19-evo-system-upgrade-command.md`（`extra.config.php` を引き継ぐファイルの一覧に持つ。この計画の後でも置き場所は同じ）、`.agent/plans/2026-07-08-pdo-migration-dbapi-refactor.md`（`ex_dbapi.php` と `$database_type` に触れる。先にこの計画が入ったら、`EvoConfigFile::load()` の値を使う形に合わせる）。
 
 ## Plan of Work
 

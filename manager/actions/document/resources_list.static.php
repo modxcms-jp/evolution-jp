@@ -9,6 +9,7 @@ if (!hasPermission('view_document')) {
     alert()->dumpError();
 }
 include_once(MODX_CORE_PATH . 'controls/child_document_list_state.class.php');
+include_once(MODX_CORE_PATH . 'controls/list_selection.class.php');
 
 $id = get_intvar('id');
 if (!ChildDocumentListState::canOpen($id)) {
@@ -220,7 +221,7 @@ if (!$numRecords) {
 
     $columns = [];
     if ($canBatch) {
-        $columns[] = ['key' => 'checkbox', 'label' => '<input type="checkbox" data-select-all="batch[]" aria-label="' . hsc(lang('select_all')) . '">', 'labelHtml' => true, 'html' => true, 'class' => 'is-shrink'];
+        $columns[] = EvoListSelection::column('batch[]');
     }
     $columns = array_merge($columns, [
         ['key' => 'docid', 'label' => lang('id'), 'class' => 'is-shrink', 'sort' => 'id', 'sortFirst' => 'desc'],
@@ -247,20 +248,7 @@ if (!$numRecords) {
         'rowAttributes' => function (array $row) {
             return $row['menuState'];
         },
-        'selection' => $canBatch ? [
-            'name' => 'batch[]',
-            'ids' => $allChildIds,
-            // 全件を batch[] の hidden で送ると max_input_vars を超えたぶんを PHP が黙って切り捨てる。
-            // 上限は ini の値から、フォームのほかの値（parent・csrf_token・送信ボタンなど）の余裕 50 を引いた数
-            'max' => max(0, (int) ini_get('max_input_vars') - 50),
-            'labels' => [
-                'selected' => lang('data_table_selected'),
-                'page' => lang('data_table_selected_page'),
-                'all' => lang('data_table_select_all_in_list'),
-                'allSelected' => lang('data_table_selected_all_in_list'),
-                'clear' => lang('data_table_clear_selection'),
-            ],
-        ] : null,
+        'selection' => $canBatch ? EvoListSelection::options('batch[]', $allChildIds) : null,
     ]);
     $nav = $pager->render($links, [
         'label' => lang('pagination_label'),
@@ -363,9 +351,6 @@ echo get_jscript($menuId, $withLiveChildren ?? []);
             <?php
             // 1 行目: パンくず（今どのフォルダか。0 件でも出す）と検索。検索は別のフォームなので、表のフォームの外に置く
             echo '<div class="resources-list-head">' . getTopicPath($id) . $listTools . '</div>';
-            // チェックボックスなどでの Enter では送らない（既定の送信ボタンが無く、先頭の有効なボタン＝移動や公開が押されたことになるため）。
-            // フォームの属性に置くので、シェルの画面遷移で要素が作り直されても重ならない。ボタン・リンクの Enter は通常どおり
-            $enterGuard = hsc("if (event.key === 'Enter' && !event.target.closest('button, a, textarea, input[type=submit], input[type=button]')) { event.preventDefault(); }");
             // 2 行目: 作成のボタン（表に子を足す操作）とページ送り。0 件でも作成のボタンは出す
             $createButtons = '';
             if (manager()->canCreateDocumentUnder($id)) {
@@ -382,7 +367,7 @@ echo get_jscript($menuId, $withLiveChildren ?? []);
             // 中身が無いとき（作成の権限が無く、ページ送りも無い）は出さない
             $toolbar = ($createButtons . $navTop) !== '' ? '<div class="list-toolbar">' . $createButtons . $navTop . '</div>' : '';
             echo <<< EOT
-<form name="mutate" id="mutate" class="content" method="post" enctype="multipart/form-data" action="index.php" onkeydown="{$enterGuard}">
+<form name="mutate" id="mutate" class="content" method="post" enctype="multipart/form-data" action="index.php">
 <input type="hidden" name="parent" value="{$id}" />
 {$toolbar}
 {$children_output}
@@ -420,7 +405,9 @@ function getIcon($doc)
 {
     $doc['iconpath'] = _getIconPath($doc);
 
-    $tpl = '<img src="[+iconpath+]" data-row-menu="[+id+]" />';
+    $doc['rowMenuLabel'] = hsc(lang('row_menu'));
+
+    $tpl = '<button type="button" data-row-menu="[+id+]" aria-haspopup="menu" title="[+rowMenuLabel+]" aria-label="[+rowMenuLabel+]"><img src="[+iconpath+]" alt="" /></button>';
     return parseText($tpl, $doc);
 }
 
@@ -621,18 +608,7 @@ function getTopicPath($id)
 function getContextMenu($cm)
 {
     include_once(MODX_CORE_PATH . 'controls/document_menu.class.php');
-    foreach (DocumentMenu::items() as $item) {
-        if ($item['separator']) {
-            $cm->addSeparator();
-        }
-        $cm->addItem(
-            $item['text'],
-            sprintf("js:EvoDocumentActions.menu('%s')", $item['key']),
-            $item['icon'],
-            0,
-            $item['key']
-        );
-    }
+    $cm->addItems(DocumentMenu::items(), 'EvoDocumentActions.menu');
     return $cm->render();
 }
 

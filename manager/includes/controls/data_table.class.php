@@ -101,6 +101,8 @@ final class DataTableLinks
 
 /**
  * ページ数・SQL の LIMIT/OFFSET を計算し、ページ送りを描く。
+ * 頼まれたページ番号は、0 以下なら 1 ページ目、総ページ数より大きければ最後のページにする
+ * （一覧の最後の行を消して同じページ番号で戻ったときに、1 つ前のページを出すため）。
  */
 final class DataTablePager
 {
@@ -112,7 +114,7 @@ final class DataTablePager
     {
         $this->total = max(0, $total);
         $this->perPage = max(0, $perPage);
-        $this->page = ($requestedPage >= 1 && $requestedPage <= $this->pageCount()) ? $requestedPage : 1;
+        $this->page = min(max(1, $requestedPage), $this->pageCount());
     }
 
     public function page(): int

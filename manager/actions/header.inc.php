@@ -54,6 +54,7 @@ require_once MODX_MANAGER_PATH . 'media/browser/evo/lib/BrowserModules.php';
     <!-- jQuery 置き換え用の共通部品（Evo.ready / Evo.fetch / Evo.post） -->
     <script type="text/javascript" src="<?= manager_asset('media/script/evo.js') ?>"></script>
     <script type="text/javascript" src="<?= manager_asset('media/script/shell.js') ?>"></script>
+    <!-- 右クリックメニューの部品。document-actions.js とツリー（applyState()）が使うので、先に読む -->
     <script type="text/javascript" src="<?= manager_asset('media/script/context-menu.js') ?>"></script>
     <!-- 削除の入口（ツリーの右クリックメニュー・投稿画面・リソースの画面・一覧）が共通で使う -->
     <script type="text/javascript" src="<?= manager_asset('media/script/document-actions.js') ?>"></script>
@@ -72,6 +73,8 @@ require_once MODX_MANAGER_PATH . 'media/browser/evo/lib/BrowserModules.php';
             EvoShell.networkErrorMessage = <?= js_literal(lang('shell_network_error')) ?>;
             EvoShell.sessionExpiredMessage = <?= js_literal(lang('shell_session_expired')) ?>;
             EvoShell.saveRejectedMessage = <?= js_literal(lang('shell_save_rejected')) ?>;
+            EvoShell.sessionLostMessage = <?= js_literal(lang('shell_session_lost')) ?>;
+            EvoShell.sessionRenewedMessage = <?= js_literal(lang('shell_session_renewed')) ?>;
         }
         EvoDialog.cancelLabel = <?= js_literal(lang('cancel')) ?>;
         EvoDialog.closeLabel = <?= js_literal(lang('close')) ?>;

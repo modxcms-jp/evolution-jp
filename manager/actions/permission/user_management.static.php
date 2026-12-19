@@ -51,8 +51,9 @@ echo $cm->render();
 
     function showContentMenu(id, e) {
         selectedItem = id;
-        EvoContextMenu.show(contextm.id, e.clientX, e.clientY);
-        e.cancelBubble = true;
+        EvoContextMenu.open(contextm, {x: e.clientX, y: e.clientY, opener: e.target.closest('button, a')});
+        // 同じクリックが document に届いて、すぐ閉じないようにする
+        e.stopPropagation();
         return false;
     }
 

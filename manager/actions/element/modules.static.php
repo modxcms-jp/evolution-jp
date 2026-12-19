@@ -57,8 +57,7 @@ echo $cm->render();
         contextm.children[0].style.display = canExecute ? '' : 'none';
         contextm.children[1].style.display = canExecute ? 'none' : '';
         e = e || window.event;
-        // 右から左に書く言語では、メニューを左へずらす
-        EvoContextMenu.show(contextm.id, e.clientX<?= $modx_textdir === 'rtl' ? '-190' : ''; ?>, e.clientY);
+        EvoContextMenu.open(contextm, {x: e.clientX, y: e.clientY, rtl: <?= $modx_textdir === 'rtl' ? 'true' : 'false' ?>, opener: e.target.closest('button, a')});
 
         if (e.stopPropagation) {
             e.stopPropagation();

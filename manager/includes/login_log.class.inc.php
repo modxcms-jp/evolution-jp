@@ -33,6 +33,7 @@ class EvoLoginLog
         'plugin' => self::RESULT_SUCCESS,
         'reset_link' => self::RESULT_SUCCESS,
         'auth_token' => self::RESULT_SUCCESS,
+        'remember_token' => self::RESULT_SUCCESS,
         'wrong_password' => self::RESULT_FAILURE,
         'unknown_user' => self::RESULT_FAILURE,
         'blocked' => self::RESULT_FAILURE,
@@ -42,6 +43,7 @@ class EvoLoginLog
         'day_denied' => self::RESULT_FAILURE,
         'reset_link_invalid' => self::RESULT_FAILURE,
         'invalid_token' => self::RESULT_FAILURE,
+        'remember_token_reused' => self::RESULT_FAILURE,
     ];
 
     /**

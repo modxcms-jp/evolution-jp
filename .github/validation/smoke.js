@@ -3,7 +3,7 @@
 // 失敗が 1 件でもあれば終了コード 1 を返す
 const { chromium } = require('playwright');
 const {
-    config, newPage, waitForIdle, login, shellState, isSafeModeLogin, clearMail, latestMail,
+    config, newPage, waitForIdle, login, shellState, isSafeModeLogin, clearMail, latestMail, sql, clickAlertOk,
 } = require('./lib');
 
 const results = [];
@@ -69,6 +69,155 @@ function check(name, ok, detail = '') {
                 JSON.stringify({ status: fullRes.status(), mainPane: fs.mainPane, topMenu: fs.topMenu, list: inPane }));
         }
 
+        // 2-2b. 一覧の URL の引数（検索・カテゴリー・並べ替え・ページ）に不正な値が来ても、表のまま開く（エラーにならない）
+        const badListUrl = 'index.php?a=140&q=zzz-not-found&category=0&orderby=bogus&orderdir=sideways&page=abc';
+        const badListPattern = /[?&]a=140&q=zzz-not-found/;
+        const [badRes] = await Promise.all([
+            page.waitForResponse(x => badListPattern.test(x.url()) && x.request().resourceType() === 'fetch', { timeout: 15000 }),
+            page.evaluate(u => EvoShell.navigate(u), badListUrl),
+        ]);
+        const badBody = await badRes.text();
+        await page.waitForSelector('#mainPane [data-element-list="chunk"] table', { timeout: 15000 }).catch(() => {});
+        const badTables = await page.locator('#mainPane [data-element-list="chunk"] table').count();
+        check('一覧 a=140: 不正な引数でも、シェルの移動で表が出る',
+            badRes.status() === 200 && badTables === 1 && !/Fatal error|Parse error|SQL syntax/.test(badBody),
+            JSON.stringify({ status: badRes.status(), tables: badTables }));
+        const badFull = await page.goto(config.manager + badListUrl);
+        await waitForIdle(page);
+        const badFullTables = await page.locator('#mainPane [data-element-list="chunk"] table').count();
+        const badFullText = await page.content();
+        check('一覧 a=140: 不正な引数でも、全体の読み込みで表が出る',
+            badFull.status() === 200 && badFullTables === 1 && !/Fatal error|Parse error|SQL syntax/.test(badFullText),
+            JSON.stringify({ status: badFull.status(), tables: badFullTables }));
+
+        // 行が出る並べ替え（TV の並べ替え順・プラグインとチャンクの状態）が、エラーにならず表で開く
+        for (const url of ['index.php?a=139&orderby=rank&orderdir=desc', 'index.php?a=140&orderby=status', 'index.php?a=142&orderby=status']) {
+            const sortRes = await page.goto(config.manager + url);
+            await waitForIdle(page);
+            const sortTables = await page.locator('#mainPane [data-element-list] table').count();
+            const sortText = await page.content();
+            check(`一覧 ${url}: 並べ替えて表が出る`,
+                sortRes.status() === 200 && sortTables === 1 && !/Fatal error|Parse error|SQL syntax/.test(sortText),
+                JSON.stringify({ status: sortRes.status(), tables: sortTables }));
+        }
+
+        // 内容にだけ含まれる語（サンプルの TopicPath のコードの中の BreadcrumbList。名前・説明には無い）で、内容の検索が当たる
+        const contentRes = await page.goto(config.manager + 'index.php?a=141&q=BreadcrumbList');
+        await waitForIdle(page);
+        const contentRows = await page.locator('#mainPane [data-element-list="snippet"] tbody a', { hasText: 'TopicPath' }).count();
+        const contentText = await page.content();
+        check('一覧 a=141: 内容にだけ含まれる語で当たる',
+            contentRes.status() === 200 && contentRows === 1 && !/Fatal error|Parse error|SQL syntax/.test(contentText),
+            JSON.stringify({ status: contentRes.status(), rows: contentRows }));
+
+        // 2-2c. 一覧からの削除（チャンクを SQL で 1 件作り、行のメニューの「削除」 → 確認のダイアログの OK）。
+        // 消えたあとも同じ一覧（検索語つき）に戻ること。シェルの移動で開いた一覧と、全体の読み込みで開いた一覧の両方で行う
+        const chunkTable = `${config.tablePrefix}site_htmlsnippets`;
+        const smokeChunk = 'smoke_delete_chunk';
+        const rowLink = () => page.locator('#mainPane [data-element-list="chunk"] tbody a', { hasText: smokeChunk });
+        for (const full of [false, true]) {
+            sql(`DELETE FROM ${chunkTable} WHERE name='${smokeChunk}'`);
+            sql(`INSERT INTO ${chunkTable} (name, description, snippet, published, category) VALUES ('${smokeChunk}', 'smoke', 'x', 1, 0)`);
+            const listUrl = 'index.php?a=140&q=' + smokeChunk;
+            if (full) {
+                await page.goto(config.manager + listUrl);
+                await waitForIdle(page);
+            } else {
+                await page.evaluate(u => EvoShell.navigate(u), listUrl);
+                await page.waitForSelector('#mainPane [data-element-list="chunk"] table', { timeout: 15000 });
+            }
+            const before = await rowLink().count();
+            const posts = [];
+            const onResponse = r => { if (r.request().method() === 'POST' && /[?&]a=144(&|$)/.test(r.url())) { posts.push(r.status()); } };
+            page.on('response', onResponse);
+            await page.locator('#mainPane [data-element-list="chunk"] tbody button[data-row-menu]').first().click();
+            await page.locator('#element-menu [data-menu-item="delete"]').click();
+            await page.waitForSelector('dialog.evo-dialog[open]', { timeout: 15000 }).catch(() => {});
+            const clicked = await clickAlertOk(page);
+            await page.waitForURL(/a=140/, { timeout: 15000 }).catch(() => {});
+            await waitForIdle(page);
+            page.off('response', onResponse);
+            const after = await rowLink().count();
+            const tables = await page.locator('#mainPane [data-element-list="chunk"] table').count();
+            const errorText = /Fatal error|Uncaught|Parse error/.test(await page.content());
+            const left = sql(`SELECT COUNT(*) FROM ${chunkTable} WHERE name='${smokeChunk}'`);
+            check(`一覧 a=140: 行のメニューの削除で消え、同じ一覧に戻る（${full ? '全体の読み込み' : 'シェルの移動'}）`,
+                before === 1 && clicked && after === 0 && left === '0' && /a=140/.test(page.url()) && page.url().includes('q=' + smokeChunk)
+                && posts.includes(302) && tables === 1 && !errorText,
+                JSON.stringify({ before, clicked, after, left, posts, tables, errorText, url: page.url() }));
+            sql(`DELETE FROM ${chunkTable} WHERE name='${smokeChunk}'`);
+        }
+
+        // 2-2e. 一覧からのまとめての操作（a=144）。チャンクを SQL で 2 件作り、2 行を選んで非公開 → 削除（どちらも確認の OK）。
+        // 応答の 302・着いた一覧（検索語つき）の表・エラーの文字列が無いことも見る。シェルの移動と全体の読み込みの両方で行う
+        const batchNames = ['smoke_batch_a', 'smoke_batch_b'];
+        const batchRows = () => page.locator('#mainPane [data-element-list="chunk"] tbody input[name="batch[]"]');
+        for (const full of [false, true]) {
+            sql(`DELETE FROM ${chunkTable} WHERE name LIKE 'smoke_batch_%'`);
+            for (const name of batchNames) {
+                sql(`INSERT INTO ${chunkTable} (name, description, snippet, published, category) VALUES ('${name}', 'smoke', 'x', 1, 0)`);
+            }
+            const batchUrl = 'index.php?a=140&q=smoke_batch_';
+            if (full) {
+                await page.goto(config.manager + batchUrl);
+                await waitForIdle(page);
+            } else {
+                await page.evaluate(u => EvoShell.navigate(u), batchUrl);
+                await page.waitForSelector('#mainPane [data-element-list="chunk"] table', { timeout: 15000 });
+            }
+            const batchPosts = [];
+            const onBatchResponse = r => { if (r.request().method() === 'POST' && /[?&]a=144(&|$)/.test(r.url())) { batchPosts.push(r.status()); } };
+            page.on('response', onBatchResponse);
+            const operate = async op => {
+                await page.waitForSelector('#mainPane [data-element-list="chunk"] tbody input[name="batch[]"]', { timeout: 15000 });
+                for (const box of await batchRows().all()) {
+                    await box.check();
+                }
+                await page.locator(`#mainPane button[data-element-op="${op}"]`).click();
+                await page.waitForSelector('dialog.evo-dialog[open]', { timeout: 15000 }).catch(() => {});
+                const ok = await clickAlertOk(page);
+                await page.waitForURL(/a=140/, { timeout: 15000 }).catch(() => {});
+                await waitForIdle(page);
+                return ok;
+            };
+            const hiddenOk = await operate('unpublish');
+            const unpublished = sql(`SELECT COUNT(*) FROM ${chunkTable} WHERE name LIKE 'smoke_batch_%' AND published=0`);
+            const tablesAfterHide = await page.locator('#mainPane [data-element-list="chunk"] table').count();
+            const deletedOk = await operate('delete');
+            page.off('response', onBatchResponse);
+            const remaining = sql(`SELECT COUNT(*) FROM ${chunkTable} WHERE name LIKE 'smoke_batch_%'`);
+            const opButtons = await page.locator('#mainPane button[data-element-op]').count();
+            const batchError = /Fatal error|Uncaught|Parse error|Warning:/.test(await page.content());
+            check(`一覧 a=140: 2 行を選んで非公開 → 削除できる（${full ? '全体の読み込み' : 'シェルの移動'}）`,
+                hiddenOk && deletedOk && unpublished === '2' && remaining === '0' && tablesAfterHide === 1 && opButtons === 0
+                && batchPosts.length === 2 && batchPosts.every(code => code === 302) && /a=140&q=smoke_batch_/.test(page.url()) && !batchError,
+                JSON.stringify({ hiddenOk, deletedOk, unpublished, remaining, opButtons, tablesAfterHide, batchPosts, batchError, url: page.url() }));
+        }
+        sql(`DELETE FROM ${chunkTable} WHERE name LIKE 'smoke_batch_%'`);
+
+        // 2-2d. モジュールの削除（a=110）も同じ処理を通る。一覧の定義が無い種類でも、モジュール管理（a=106）へ戻る
+        const moduleTable = `${config.tablePrefix}site_modules`;
+        const smokeModule = 'smoke_delete_module';
+        sql(`DELETE FROM ${moduleTable} WHERE name='${smokeModule}'`);
+        sql(`INSERT INTO ${moduleTable} (name, description) VALUES ('${smokeModule}', 'smoke')`);
+        const moduleId = sql(`SELECT id FROM ${moduleTable} WHERE name='${smokeModule}'`);
+        await page.goto(config.manager + 'index.php?a=106');
+        await waitForIdle(page);
+        const modulePosts = [];
+        const onModuleResponse = r => { if (r.request().method() === 'POST' && /[?&]a=110(&|$)/.test(r.url())) { modulePosts.push(r.status()); } };
+        page.on('response', onModuleResponse);
+        await page.evaluate(id => EvoCsrf.post('index.php?a=110&id=' + id), moduleId);
+        await page.waitForURL(/a=106/, { timeout: 15000 }).catch(() => {});
+        await waitForIdle(page);
+        page.off('response', onModuleResponse);
+        const moduleLeft = sql(`SELECT COUNT(*) FROM ${moduleTable} WHERE name='${smokeModule}'`);
+        const moduleTables = await page.locator('#mainPane [data-table="modules"]').count();
+        const moduleError = /Fatal error|Uncaught|Parse error/.test(await page.content());
+        check('モジュール a=110: 削除してモジュール管理に戻る',
+            moduleLeft === '0' && modulePosts.includes(302) && /a=106/.test(page.url()) && moduleTables === 1 && !moduleError,
+            JSON.stringify({ moduleLeft, modulePosts, moduleTables, moduleError, url: page.url() }));
+        sql(`DELETE FROM ${moduleTable} WHERE name='${smokeModule}'`);
+
         // 2-3. 上のメニュー（manager/frames/menu.php の $tabs）。管理者は 6 つのタブが出て、タブごとに 1 つの項目が出る。
         // 名前ではなく href で見る（表示名を変えても直さなくてよい）
         const menu = await page.evaluate(() => {
@@ -118,7 +267,7 @@ function check(name, ok, detail = '') {
         // popover="manual" の行メニュー（子リソースの一覧）: 行のアイコンを押すと開き、別の行では開いたまま動き、外を押すと閉じる
         await page.goto(config.manager + 'index.php?a=120&id=0');
         await waitForIdle(page);
-        const rowIcons = page.locator('[data-table="children"] img[data-row-menu]');
+        const rowIcons = page.locator('[data-table="children"] button[data-row-menu]');
         const rowMenuState = () => page.evaluate(() => {
             const m = document.getElementById('cntxm');
             const r = m.getBoundingClientRect();

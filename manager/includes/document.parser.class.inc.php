@@ -1342,65 +1342,28 @@ class DocumentParser
             return false;
         }
 
-        session_regenerate_id(true);
+        require_once MODX_CORE_PATH . 'manager_login.class.inc.php';
+        EvoManagerLogin::establish($user);
 
-        $_SESSION['usertype'] = 'manager'; // user is a backend user
-
-        // get permissions
-        $_SESSION['mgrShortname'] = $user['username'];
-        $_SESSION['mgrFullname'] = $user['fullname'];
-        $_SESSION['mgrEmail'] = $user['email'];
-        $_SESSION['mgrValidated'] = 1;
-        $_SESSION['mgrInternalKey'] = $userid;
-        $_SESSION['mgrFailedlogins'] = $user['failedlogincount'];
-        $_SESSION['mgrLogincount'] = $user['logincount']; // login count
-        $_SESSION['mgrRole'] = $user['role'];
-        if (!$this->manager) {
-            $this->loadExtension('ManagerAPI');
-        }
-        $_SESSION['mgrPermissions'] = $this->manager->getMgrPermissions($user['role']);
-        // successful login so reset fail count and update key values
-        db()->update(
-            [
-                'failedlogincount' => 0,
-                'logincount' => $user['logincount'] + 1,
-                'lastlogin' => $user['thislogin'],
-                'thislogin' => request_time(),
-                'sessionid' => session_id()
-            ],
-            $this->getFullTableName('user_attributes'),
-            'internalKey=' . (int)$userid
-        );
-
-        $_SESSION['mgrLastlogin'] = request_time();
-        // 表側のセッションの古い作成時刻を引き継がず、インストール前のセッション判定に切られないようにする
-        $_SESSION['modx.session.created.time'] = request_time();
-        $_SESSION['mgrDocgroups'] = $this->manager->getMgrDocgroups($userid);
-
-        $_SESSION['modx.mgr.session.cookie.lifetime'] = get_strvar('rememberme')
-            ? (int)($this->config['session.cookie.lifetime'] ?? 0)
-            : 0
-        ;
-        setcookie(
-            'modx_remember_manager',
-            $user['username'],
-            [
-                'expires' => get_strvar('rememberme')
-                    ? (int) strtotime('+1 month')
-                    : request_time() - 3600,
-                'path' => MODX_BASE_URL,
-                'domain' => '',
-                'secure' => init::is_ssl(),
-                'httponly' => true,
-                'samesite' => 'Lax' // クロスサイト保護に推奨
-            ]
-        );
+        EvoManagerLogin::rememberUsername((string) $user['username'], (bool) get_strvar('rememberme'));
 
         $this->recordLoginAttempt('auth_token', (int) $userid, (string) $user['username']);
+    }
 
-        if ($this->hasPermission('remove_locks')) {
-            $this->manager->remove_locks();
+    /**
+     * セッションが切れた管理画面の GET の要求を、ログイン状態の維持の cookie でログインし直す（#1893）。
+     * cookie の名前の式の正本は EvoRememberLogin::cookieName()。クラスを読まずに判定するため、ここにも書く
+     */
+    private function rememberLogin()
+    {
+        if (sessionv('mgrValidated') || !is_get()) {
+            return;
         }
+        if (cookiev('__Secure-' . session_name() . '_remember') === null) {
+            return;
+        }
+        require_once MODX_CORE_PATH . 'remember_login.class.inc.php';
+        EvoRememberLogin::attempt();
     }
 
     /**
@@ -1482,6 +1445,7 @@ class DocumentParser
         $this->applySiteTimezone();
         // サイトのタイムゾーンと設定を読んだあとで、ユーザーの設定（getUserConfig()）を読む前に動かす（曜日の判定とブロックの分類が設定に頼るため）
         $this->token_auth();
+        $this->rememberLogin();
 
         $this->config['base_path'] = MODX_BASE_PATH;
         $this->config['core_path'] = MODX_CORE_PATH;
