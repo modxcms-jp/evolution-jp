@@ -1,0 +1,33 @@
+{
+    "version": 1,
+    "plan_id": "2026-12-19-element-list-table",
+    "run_id": "2026-12-19-element-list-table-001",
+    "skill": "exec-plan-runner",
+    "generated_at": "2026-12-19T18:40:00+09:00",
+    "request_ref": "learning-request.json",
+    "outcome": "success_with_rework",
+    "findings": [
+        {
+            "id": "finding-001",
+            "kind": "missing_instruction",
+            "summary": "既存の処理を変える計画では、その処理を通る入口（manager/index.php の case、include する側）を grep ですべて挙げ、対象の種類以外のもの（例: エレメントの削除の処理を通るモジュール）も検証の表に入れる",
+            "evidence": [
+                "trace.jsonl"
+            ],
+            "suggested_action": "update_skill",
+            "target": ".agent/agents/planner.md",
+            "confidence": "high"
+        },
+        {
+            "id": "finding-002",
+            "kind": "validation_gap",
+            "summary": "保存・削除などの操作の確かめは、DB の行の変化だけで合格にせず、応答の番号（302 など）、着いた画面に中身が出ていること、エラーの文字列が無いことまで見る。単体テストの bootstrap で、本体が自分で読むべきファイルを代わりに読まない",
+            "evidence": [
+                "trace.jsonl"
+            ],
+            "suggested_action": "update_skill",
+            "target": ".agent/agents/tester.md",
+            "confidence": "high"
+        }
+    ]
+}
