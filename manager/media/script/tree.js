@@ -25,7 +25,6 @@
     // #treePane の data-tree-config（tree.php の $treeConfig）。ツリーの部品を読み直すと新しくなる
     var treeConfig = null;
 
-    var rpcNode = null;
     // 右クリックメニューを開いた行のリソース（EvoDocumentActions.fromRow() の doc）
     var menuDocument = null;
 
@@ -148,51 +147,54 @@
         document.getElementById('floater').style.display = open ? 'block' : 'none';
     }
 
-    function buildTreeRequestUrl(params) {
-        return 'index.php?' + new URLSearchParams(params).toString();
+    function readTreeResponse(response) {
+        if (!response.ok) {
+            throw new Error('tree request failed: HTTP ' + response.status);
+        }
+        return response.text();
     }
 
-    function loadTreeRequest(params, callback, onError) {
-        fetch(buildTreeRequestUrl(params), { credentials: 'same-origin' })
-            .then(function (response) {
-                if (!response.ok) {
-                    throw new Error('tree request failed: HTTP ' + response.status);
-                }
-                return response.text();
-            })
-            .then(callback)
-            .catch(function (error) {
-                console.error(error);
-                if (onError) {
-                    onError(error);
-                }
-            });
+    // フォルダーの子の行を取る
+    function fetchTreeRows(params) {
+        return Evo.fetch('index.php?a=1&f=nodes&' + new URLSearchParams(params)).then(readTreeResponse);
     }
 
-    function sendTreeRequest(url) {
-        fetch(url, { credentials: 'same-origin' })
-            .then(function (response) {
-                if (!response.ok) {
-                    throw new Error('tree request failed: HTTP ' + response.status);
-                }
-            })
-            .catch(function (error) {
-                console.error(error);
-            });
+    // 根の行を取る・開閉の状態を保存する（manager/frames/nodes.php）
+    function postTree(data) {
+        return Evo.post('index.php?a=1&f=nodes', data).then(readTreeResponse);
     }
 
-    // 根から描き直す。expandAll は 0: 閉じて、1: 全部開いて、2: セッションの開閉状態で開いて
-    function loadTreeRoot(expandAll, params, done) {
-        rpcNode = document.getElementById('treeRoot');
-        loadTreeRequest(Object.assign({
-            "a": "1",
-            "f": "nodes",
-            "parent": "0",
-            "expandAll": expandAll
-        }, params), function (response) {
-            rpcLoadData(response);
-            done(response);
-        });
+    // 開いているフォルダーの ID。also は、これから開くフォルダー。
+    // 根を描き終えるまでは送らない（空で上書きすると、セッションに覚えてある開閉が消える）
+    function treeFolderState(also) {
+        return treeRootState() ? {opened: openedTreeNodes().map(treeNodeId).concat(also || []).join()} : {};
+    }
+
+    function saveFolderState() {
+        if (treeRootState()) {
+            postTree(Object.assign({savestateonly: 1}, treeFolderState())).catch(console.error);
+        }
+    }
+
+    // 根から描き直す。今の開閉を同じ要求で保存し、そのとおりに開いて描く（まだ描いていなければ、セッションの状態で）。
+    // done には、描き直す前に選んでいた行の名前のセレクターを渡す
+    function loadTreeRoot(params, done) {
+        var root = document.getElementById('treeRoot');
+        postTree(Object.assign(treeFolderState(), params)).then(function (html) {
+            var selected = selectedTreeLabelSelector();
+            root.innerHTML = html;
+            // メニューの「読み込み中」（menu.php の reloadtree()）
+            var elm = document.getElementById('buildText');
+            if (elm) {
+                elm.innerHTML = '';
+                elm.style.display = 'none';
+            }
+            syncTrash();
+            syncTreeToggleAll();
+            if (done) {
+                done(selected);
+            }
+        }).catch(console.error);
     }
 
     // 件数超過で省略したリソースの続きを読み込み、「残り N 件を表示」ノードと置き換える
@@ -201,17 +203,10 @@
             return;
         }
         moreNode.loading = true;
-        loadTreeRequest({
-            "a": "1",
-            "f": "nodes",
-            "parent": moreNode.closest('.tree-node').dataset.id,
-            "offset": moreNode.dataset.offset
-        }, function (response) {
-            if (response.indexOf('mx_loginbox') !== -1) {
-                // セッション切れ
-                top.location = 'index.php';
-                return;
-            }
+        fetchTreeRows({
+            parent: moreNode.closest('.tree-node').dataset.id,
+            offset: moreNode.dataset.offset
+        }).then(function (response) {
             // 続きまで出した箱の印。描き直すときに、同じ件数の続きを出す（refreshTreeInPlace()）
             moreNode.parentNode.dataset.moreLoaded = '1';
             // 本文の文書がこの中にあるとして選んでいた行なら、読み込んだあとで選び直す
@@ -235,29 +230,11 @@
                     selectPaneDocument();
                 }
             });
-        }, function () {
+        }).catch(function (error) {
+            console.error(error);
             // 失敗したらもう一度押せるようにする
             moreNode.loading = false;
         });
-    }
-
-    function rpcLoadData(response) {
-        rpcNode.innerHTML = response;
-        // シェルではメニューと同一document。フレーム時代のtop.mainMenu.documentは不要
-        var elm = document.getElementById('buildText');
-        if (elm) {
-            elm.innerHTML = '';
-            elm.style.display = 'none';
-        }
-        syncTrash();
-
-        // check if our payload contains the login form :)
-        if (document.getElementById('mx_loginbox')) {
-            // yep! the seession has timed out
-            rpcNode.innerHTML = '';
-            top.location = 'index.php';
-        }
-        syncTreeToggleAll();
     }
 
     // 子の行の入れ物を高さ 0 との間で短く広げ縮めする。広げるのは aria-expanded を変えたあと（終われば、隠すかは CSS が決める）。
@@ -361,15 +338,9 @@
             // 取得中に開き直したときは、取得を重ねず、応答を待つ
             box.dataset.loading = '1';
             // 失敗したら何もしない（閉じて開けば、取り直す）
-            drawn = Evo.fetch(buildTreeRequestUrl({
-                "a": "1",
-                "f": "nodes",
-                "parent": node.dataset.id
-            }))
-                .then(function (response) {
-                    return response.ok ? response.text() : null;
-                })
-                .catch(function () {
+            drawn = fetchTreeRows({parent: node.dataset.id})
+                .catch(function (error) {
+                    console.error(error);
                     return null;
                 })
                 .then(function (html) {
@@ -438,22 +409,22 @@
         }
     }
 
-    // すべて展開・折りたたむ: 描き直したあと、開閉の状態をセッションへ保存する
+    // すべて展開: どこが開いたかは描き直すまで分からないので、そのあとで保存する
     function expandTree() {
-        loadTreeRoot(1, {}, function () {
+        loadTreeRoot({expandAll: 1}, function () {
             selectPaneDocument();
             saveFolderState();
         });
     }
 
     function collapseTree() {
-        loadTreeRoot(0, {}, saveFolderState);
+        loadTreeRoot({opened: ''});
     }
 
-    // セッションの開閉状態でノードを読み込む（EvoResourceTree.init() が呼ぶ）。
+    // ツリーを取り直す（EvoResourceTree.init() と、メニュー・ツリーの「ツリーを再読み込み」が呼ぶ）。
     // 保存のあとの読み直しもここを通るので、本文で開いている文書を選び直す
     function restoreTree() {
-        loadTreeRoot(2, {}, revealPaneDocument);
+        loadTreeRoot({}, revealPaneDocument);
     }
 
     // 本文で開いている文書（#mainPane の [data-tree-document]。親は根から順に [data-tree-parents]）を返す
@@ -611,8 +582,7 @@
         if (!label) {
             return;
         }
-        clearTreeSelection();
-        label.classList.add('treeNodeSelected');
+        selectTreeLabel(label);
         scrollTreeRowIntoView(more);
     }
 
@@ -657,17 +627,29 @@
         });
     }
 
-    function selectTreeLabel(elSel) {
+    // label: 行の名前か、「残り N 件を表示」
+    function selectTreeLabel(label) {
         clearTreeSelection();
-        elSel.className = "treeNodeSelected";
+        label.classList.remove('treeNode');
+        label.classList.add('treeNodeSelected');
+    }
+
+    // 選んでいる行の名前を、描き直したあとに探すためのセレクター。選んでいなければ空
+    function selectedTreeLabelSelector() {
+        var selected = document.querySelector('#treeRoot span.treeNodeSelected');
+        if (!selected) {
+            return '';
+        }
+        var row = selected.closest('.tree-row');
+        var node = treeRowNode(row);
+        return node ? '#' + node.id + ' > .tree-row > .treeNode' : '#' + row.parentNode.id + ' > .moreNode > .emptyNode';
     }
 
     function updateTree() {
         var form = document.sortFrm;
-        loadTreeRoot(2, {
-            "dt": form.dt.value,
-            "tree_sortby": form.sortby.value,
-            "tree_sortdir": form.sortdir.value
+        loadTreeRoot({
+            tree_sortby: form.sortby.value,
+            tree_sortdir: form.sortdir.value
         }, selectPaneDocument);
     }
 
@@ -710,7 +692,7 @@
         button.setAttribute('aria-pressed', open ? 'true' : 'false');
         syncTrash();
 
-        loadTreeRoot(2, {"tree_trash_open": open ? "1" : "0"}, selectPaneDocument);
+        loadTreeRoot({tree_trash_open: open ? 1 : 0}, selectPaneDocument);
     }
 
     function emptyTrash() {
@@ -719,18 +701,6 @@
                 EvoCsrf.post("index.php?a=64");
             }
         });
-    }
-
-    // 開いているフォルダーの ID を並べた、開閉状態の引数
-    function getFolderState() {
-        return '&opened=' + openedTreeNodes().map(treeNodeId).join('|');
-    }
-
-    // 根を描き終えるまでは保存しない（空で上書きすると、覚えてある開閉が消える）
-    function saveFolderState() {
-        if (treeRootState()) {
-            sendTreeRequest('index.php?a=1&f=nodes&savestateonly=1' + getFolderState());
-        }
     }
 
     // 小窓の外を押したら閉じる（開くボタンは、押すたびに開け閉めする）
@@ -1052,32 +1022,8 @@
             return id + ':' + shown[id];
         }).join('|');
 
-        // 開閉の状態は、保存し終えてから取り直す（取り直しはセッションの状態で開く）。移した先も開く
-        return Evo.fetch('index.php?a=1&f=nodes&savestateonly=1' + getFolderState() + '|' + (opts.revealIn || 0)).then(function (response) {
-            return response.text();
-        }).then(function () {
-            return Evo.fetch(buildTreeRequestUrl({
-                "a": "1",
-                "f": "nodes",
-                "parent": "0",
-                "expandAll": "2",
-                "shown": shownParam
-            }));
-        }).then(function (response) {
-            if (!response.ok) {
-                throw new Error('tree request failed: HTTP ' + response.status);
-            }
-            return response.text();
-        }).then(function (html) {
-            var selected = document.querySelector('#treeRoot span.treeNodeSelected');
-            var selectedRow = selected ? selected.closest('.tree-row') : null;
-            var selectedNode = treeRowNode(selectedRow);
-            // 「残り N 件を表示」の行を選んだ見た目にしているとき（selectPaneDocument()）の、その箱
-            var selectedMore = selectedRow && !selectedNode ? selectedRow.parentNode.id : '';
-
+        loadTreeRoot(Object.assign({shown: shownParam}, treeFolderState(opts.revealIn)), function (selected) {
             // 中身を 1 回で差し替えるので、#treePane のスクロールの位置はそのまま残る
-            rpcNode = document.getElementById('treeRoot');
-            rpcLoadData(html);
             Object.keys(shown).forEach(function (id) {
                 var box = document.getElementById('c' + id);
                 if (box) {
@@ -1085,15 +1031,9 @@
                 }
             });
 
-            var span = selectedNode
-                ? document.querySelector('#' + selectedNode.id + ' > .tree-row > span.treeNode')
-                : null;
-            if (span) {
-                selectTreeLabel(span);
-            }
-            var moreLabel = selectedMore ? document.querySelector('#' + selectedMore + ' > .moreNode > .emptyNode') : null;
-            if (moreLabel) {
-                moreLabel.classList.add('treeNodeSelected');
+            var label = selected ? document.querySelector(selected) : null;
+            if (label) {
+                selectTreeLabel(label);
             }
             if (opts.reveal) {
                 // 続きの中にあって行が無ければ、「残り N 件を表示」の行を見せる
@@ -1109,8 +1049,6 @@
                     });
                 }
             }
-        }).catch(function (error) {
-            console.error(error);
         });
     }
 

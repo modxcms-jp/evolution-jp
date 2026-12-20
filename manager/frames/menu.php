@@ -189,8 +189,7 @@ require_once MODX_CORE_PATH . 'element_list.class.inc.php';
                     elm.innerHTML = <?= js_literal("&nbsp;&nbsp;<img src='" . hsc(style('icons_loading_doc_tree')) . "' />&nbsp;" . hsc(stripcslashes(lang('loading_doc_tree')))) ?>;
                     elm.style.display = '';
                 }
-                top.tree.saveFolderState(); // save folder state
-                setTimeout('top.tree.restoreTree()', 100);
+                top.tree.restoreTree();
             }
 
             function reloadmenu() {

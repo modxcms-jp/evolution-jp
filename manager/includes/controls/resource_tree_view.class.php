@@ -43,17 +43,17 @@ EOT;
     private const FROM = '[+prefix+]site_content AS sc'
         . " LEFT JOIN [+prefix+]site_revision rev on rev.elmid = sc.id AND (rev.status='draft' OR rev.status='standby') AND rev.element='resource'";
 
-    /** @var int 1: すべて展開、2: $opened のフォルダーを開く、0: 開かない */
-    private $expandAll;
-    /** @var int[] 開いているフォルダーの ID */
+    /** @var array<int, int> 開いて描くフォルダーの ID（キー） */
     private $opened;
+    /** @var bool すべて展開する */
+    private $expandAll;
     /** @var array<int, int> 「残り N 件を表示」で続きまで出していた親の ID と、その件数 */
     private $shownRows;
 
-    public function __construct(int $expandAll = 0, array $opened = [], array $shownRows = [])
+    public function __construct(array $opened = [], bool $expandAll = false, array $shownRows = [])
     {
+        $this->opened = array_flip($opened);
         $this->expandAll = $expandAll;
-        $this->opened = $opened;
         $this->shownRows = $shownRows;
     }
 
@@ -188,7 +188,7 @@ EOT;
             $id = (int)$row['id'];
             // 子の無いフォルダは開かない（開いた状態として保存されてしまう）
             $open = $row['isfolder'] && $row['has_children']
-                && ($this->expandAll === 1 || ($this->expandAll === 2 && in_array($id, $this->opened)));
+                && ($this->expandAll || isset($this->opened[$id]));
             $node = $this->node($this->placeholders($row, $open));
             // プラグインが行を丸ごと替えて、子の入る場所が無くなった行には、子を出さない
             if ($open && strpos($node, self::CHILDREN_MARK) !== false) {
