@@ -8,7 +8,7 @@
 | 部品 | 描く場所 | ルート要素 |
 | --- | --- | --- |
 | メニュー | `manager/frames/menu.php` | `<header id="topMenu">` |
-| ツリー | `manager/frames/tree.php`（ノードは `manager/frames/nodes.php`） | `<aside id="treePane">` |
+| ツリー | `manager/frames/tree.php`（行は `manager/frames/nodes.php`。問い合わせと HTML は `manager/includes/controls/resource_tree_view.class.php` の `ResourceTreeView`） | `<aside id="treePane">` |
 | 本文 | 各アクション | `<main id="mainPane">`（`header.inc.php` が開き、`footer.inc.php` が閉じる） |
 
 - `manager/actions/header.inc.php` が、メニューとツリーを部品として読み込み、本文の前に描く。`?chromeless=1` の画面と QuickManager の埋め込みでは、メニューとツリーを描かない（body に `evo-shell` が付かない）。
@@ -24,9 +24,9 @@
 - メニューとツリーの読み直しは `EvoShell.reloadMenu()` / `EvoShell.reloadTree()`。`index.php?a=1&f=menu|tree` を断片として取り直し、部品のルート要素ごと差し替える。部品の中の `<script>` だけが実行し直される。
 - 保存後の読み直しの受け口は `EvoShell.refresh(target)` 1 つ。processor が戻り先の URL に付ける `refresh` を、画面の移動のとき `shell.js` が読んで呼ぶ。`target` の値と意味は `manager/includes/form_flow.class.inc.php` の docblock を正とする（`page` は管理画面のトップ（`index.php`）を読み直す。`reload` は戻り先の画面を、断片を差し込まずに `refresh` を除いた URL で管理画面ごと読み直す。モーダルの中の保存なら今のページの URL。`<head>` に出るプラグインの出力（`OnManagerMainFrameHeaderHTMLBlock`）を反映するため、プラグインの保存・削除・複製に付く。reload だけは、応答の差し込みの前に `request()` が見る。保存した画面で応答を受けたとき（未保存の印を消して、確認なしで読み直す）と、モーダルの中の保存（印を残す）は、その場で読み直す。応答が届く前に、あとから別の画面の移動を始めていたときは、すぐには読み直さず印だけ立て、最後の移動の応答が届いたところで、その移動先を読み直す（移動がすでに終わっていれば、今の画面を読み直す）。この 2 つは未保存の印を残すので、入力中なら beforeunload の確認が出る。どれも `refresh` と `#` を除いた URL。画面の script が `EvoShell.refresh('reload')` を直接呼んだときも、今の画面を印を残して読み直す。読み直した画面で知らせを出すので、`reload` の応答は知らせを読まない）。画面の script から `EvoShell.refresh()` を直接呼ぶ使い方もある（`refresh_site.dynamic.php`、`wait.static.php`）。全体の読み込み（再読み込み・URL の直打ち）では `refresh` を読まない。シェルの画面でなければ（`chromeless`・QuickManager）何もしない。
 - リソースの保存（`manager/processors/document/save_resource.processor.php`）は、ツリーの見た目が変わるときだけ戻り先に `refresh=tree` を付ける。新しいリソースはいつも付ける。更新では、保存の前と、`OnDocFormSave` まで終えたあとに `ResourceTree::nodeState()`（`manager/includes/controls/resource_tree.class.php`）を DB から読み、違えば付ける。比べるのは次の 3 つ。
-  - `site_content` の行から、ツリーに出ない列（`ResourceTree::UNSHOWN_COLUMNS`）を除いたもの。出る列を並べるのではなく出ない列を決めているので、表に無い列（あとから足した列も）は、変われば読み直す。ツリー（`nodes.php`・`tree.php`・`tree.js`）に新しく出す列がこの表にあれば、表から外す。場面によって出る列は `nodeState()` が戻す（`content` はウェブリンクのリンク先、`editedon` は `resource_tree_node_name` で名前にしているとき）
+  - `site_content` の行から、ツリーに出ない列（`ResourceTree::UNSHOWN_COLUMNS`）を除いたもの。出る列を並べるのではなく出ない列を決めているので、表に無い列（あとから足した列も）は、変われば読み直す。ツリー（`ResourceTreeView`・`tree.php`・`tree.js`）に新しく出す列がこの表にあれば、表から外す。場面によって出る列は `nodeState()` が戻す（`content` はウェブリンクのリンク先、`editedon` は `resource_tree_node_name` で名前にしているとき）
   - 文書グループ
-  - 同じ親の文書の ID を、ツリーの並べ方で並べたもの。並べ方の正本は `ResourceTree::orderBy()` で、ツリーの描画（`nodes.php` の `getNodes()`）と同じものを使う。`editedon` は保存のたびに変わるので行では比べず、並びに効いたか（更新日時順のとき、並べ替えの値が同じ兄弟の中で前へ出たとき）をこの順で見る
+  - 同じ親の文書の ID を、ツリーの並べ方で並べたもの。並べ方の正本は `ResourceTree::orderBy()` で、ツリーの描画（`ResourceTreeView`）と同じものを使う。`editedon` は保存のたびに変わるので行では比べず、並びに効いたか（更新日時順のとき、並べ替えの値が同じ兄弟の中で前へ出たとき）をこの順で見る
 - 保存でツリーを読み直さない（拾わない）のは次のとき。プラグインが `OnManagerNodePrerender`・`OnManagerNodeRender` で、ツリーに出ない値（説明・テンプレート・テンプレート変数の値・ほかの表の値など）を行に出しているとき。プラグインが `OnDocFormSave` でほかの文書の値（兄弟の題名など）を変えたとき（同じ親の中の並びが変わる分は、兄弟の順で拾う）。子を持つのにフォルダになっていない親（取り込みなどで食い違ったデータ）が、子の保存でフォルダに変わるとき
 - 削除・復元・移動・複製・公開・非公開・一括の変更・下書きの処理は、いつも `refresh=tree` を付ける（`ChildDocumentListState::returnUrl()` は既定で付ける）
 - `a=1&f=tree` / `f=menu` を全体の読み込みで開くと（URL の直打ち・古いブックマーク）、管理画面のトップへ移る。部品は単独のページとしては出さない。
@@ -34,11 +34,11 @@
 - 本文で開いている文書をツリーで選ぶ。`#mainPane` の中の要素に `data-tree-document="<文書の ID>"` と `data-tree-parents="<根から順の親の ID をカンマで>"` を付けると、`tree.js` の `revealPaneDocument()` が、閉じている親のフォルダを根の側から順に開き（開閉状態も保存する）、その文書のノードを選んで、ツリーの中で見えるところまでスクロールする。リソース一覧から開いたときや URL を直接開いたときのため。呼ぶのは、シェルでの画面の移動（`evoshell:load`）・全体の読み込み・ツリーの読み直し（`restoreTree()`。保存のあとも通る）のとき。並べ替え・削除済みの表示の切り替え・すべて展開では、親を開かずに見えていれば選ぶだけ。すべて折りたたむときは選び直さない。今付けているのは文書の編集画面（`manager/actions/document/mutate_content/_template.tpl` の form。値は `functions.php` の `tree_document_attr()`）。文書が直接の親の中の「残り N 件を表示」で省かれているときは、続きを自動では読み込まず、その行を選んだ見た目にして、この中にあることだけを示す（数千件のフォルダでツリーを重くしないため。続きを読むかは利用者が決める）。利用者がその行を押して続きを読み込んだら、文書が出てくれば文書を、まだ先なら新しい「残り」の行を選び直す。続きの行は、フォルダを開くときと同じ動き（`tree.php` の `slideTreeBox()`。動きを減らす設定では動かさない）で広げ、動き終わってからフォルダの箱の直下へ並べ直して選び直す。親がツリーに無いとき（権限で見えない）は、そこで止める。
 - 開いているリソースのフォルダだけを開く切り替え（`#treeAutoCollapse`。アイコンは `style('auto_collapse_tree')`、`common/images/icons/tree_focus.svg`）。既定はオンで、ブラウザーの保存領域（`evo.tree.autoCollapse`。オンは `1`、オフは `0`）にブラウザーごとに覚える（値が無ければオン。読み書きは `try/catch`。使えなくてもツリーを読み直すまでは効く）。状態は `aria-pressed` を正とし、`syncTreeAutoCollapse()` がツリーを描いたときに保存領域から戻す。オンのときは、`revealPaneDocument()` が親を開き終えたあと（画面の移動・全体の読み込み・`restoreTree()` のあと）に `collapseTreeToDocument()` が、開いている文書の親（根まで）と文書自身（フォルダのとき）を残して、ほかのフォルダを閉じる。見えているいちばん外側のフォルダだけを `slideTreeBox()` で閉じ、中は動かさず閉じた状態にして、開閉の状態を 1 回保存し（`saveFolderState()`）、閉じ終えたら今選ばれている行を見せ直す（選び直しはしない）。閉じるのは、親がすべて開いていて、親が 1 つ以上ある（根直下の文書は、その行がある）ときだけ。文書の行が「残り N 件を表示」で省かれていても、親が開けていれば閉じ、省略の行を見せる。リソースの画面でないとき、親がツリーに無いとき、根直下の文書の行が無いときは何もしない（手で開いたフォルダは、次にリソースの画面へ移るまで閉じない）。オンにした瞬間は `revealPaneDocument()` を呼んで今のリソースに合わせ、オフにしても開閉は変えない。
 - ドラッグでの移動・並べ替え。行をつかんで別の行の上に落とすと、そのリソースの子にする（子のないページでも同じ）。サイト名の行と、ツリーの下の空いた場所は、ルートへの移動。ツリーの並びが `menuindex` のときは、行の間に落とすとその位置へ入れる（同じ親の中でも、別の親の間でも）。
-  - 分担: つかむ・印（`is-drop-into`・`is-drop-before`・`is-drop-after`）・行を避けさせる・閉じたフォルダーの上で 700 ミリ秒待って開く・端での縦の送りは `manager/media/script/tree-dnd.js`（`EvoTreeDnd.bind(rules)`）。どの行を動かせるか・どこに落とせるか・落としたあとの処理は、`tree.js` の `resourceTreeDragRules`。リスナーは `document` に 1 回だけ登録し、`draggable` は押した瞬間に付けて離したら外すので、行の HTML（`nodes.php`）には足さない。
-  - つかめないのは、`move_document` などが無い利用者（`can('document.move')`）、移動先・親・リンク先を選ぶ画面のあいだ（`tree.ca`）、ゴミ箱の行、権限の外の行。落とせないのは、自分と子孫・今の親・ゴミ箱の行・権限の外の行。権限の外の印は、`nodes.php` が `.tree-row` に付ける `is-out-of-scope`（文書グループで届かない、許可するリソースの範囲の外）。最後の確かめはサーバーが行う。
-  - 行の間: 行の縦の上 4 分の 1 は前、下 4 分の 1 は後ろ、真ん中は「その子にする」（`tree.js` の `treeGapTarget()`）。並びは、`nodes.php` がツリーの根に付ける `#treeSortState` の `data-sort`（`ResourceTree::sortKey()`）で見る。`menuindex` 以外の並びでは、行の全体が「その子にする」になる。
+  - 分担: つかむ・印（`is-drop-into`・`is-drop-before`・`is-drop-after`）・行を避けさせる・閉じたフォルダーの上で 700 ミリ秒待って開く・端での縦の送りは `manager/media/script/tree-dnd.js`（`EvoTreeDnd.bind(rules)`）。どの行を動かせるか・どこに落とせるか・落としたあとの処理は、`tree.js` の `resourceTreeDragRules`。リスナーは `document` に 1 回だけ登録し、`draggable` は押した瞬間に付けて離したら外すので、行の HTML（`ResourceTreeView`）には足さない。
+  - つかめないのは、`move_document` などが無い利用者（`can('document.move')`）、移動先・親・リンク先を選ぶ画面のあいだ（`tree.ca`）、ゴミ箱の行、権限の外の行。落とせないのは、自分と子孫・今の親・ゴミ箱の行・権限の外の行。権限の外の印は、`ResourceTreeView` が `.tree-row` に付ける `is-out-of-scope`（文書グループで届かない、許可するリソースの範囲の外）。最後の確かめはサーバーが行う。
+  - 行の間: 行の縦の上 4 分の 1 は前、下 4 分の 1 は後ろ、真ん中は「その子にする」（`tree.js` の `treeGapTarget()`）。並びは、`ResourceTreeView::rootMarks()` がツリーの根に付ける `#treeSortState` の `data-sort`（`ResourceTree::sortKey()`）で見る。`menuindex` 以外の並びでは、行の全体が「その子にする」になる。
     - 開いているフォルダーの下側は、最初の子の前。開いているフォルダーが並びの最後にあるとき、その後ろへは閉じてから落とす。
-    - 続きを読み込む形のフォルダーでは、フォルダーはフォルダーどうし、ページはページどうしの間だけに入る（境目に `nodes.php` が `data-tree-split` を付ける。フォルダーの行は `.tree-row` の `is-folder` で見分け、子の無いフォルダーにも付く。境目をまたぐと、番号の順と画面の並びが合わない）。
+    - 続きを読み込む形のフォルダーでは、フォルダーはフォルダーどうし、ページはページどうしの間だけに入る（境目に `ResourceTreeView` が `data-tree-split` を付ける。フォルダーの行は `.tree-row` の `is-folder` で見分け、子の無いフォルダーにも付く。境目をまたぐと、番号の順と画面の並びが合わない）。
     - プラグインが行の HTML を替えて `.tree-row` が無くなった行は、落とす先にならない。その行の前後の線も、線を付ける行が無ければ出ない。
     - 見せ方: 線の上下の 3 行ずつを `transform` で避けさせ（線に近い行から 5px・3.3px・1.7px。140 ミリ秒）、開いた隙間に線を引く。行の高さと並びは変えない。どの行を指しているかは、避ける前の位置で判定する（避けた位置で判定すると、境目で揺れ続ける）。`prefers-reduced-motion` では避けずに線だけを引く。量と時間は `tree.css` の `--tree-drop-shift`・`--tree-drop-time`、行の数は `tree-dnd.js` の `SHIFT_ROWS`。
     - 移したあと、入った行を短く目立たせる（`is-placed`。「その子にする」と「元に戻す」も同じ）。
@@ -146,7 +146,7 @@ frameset 時代のコードは、`top.main`・`parent.tree`・`top.mainMenu` の
 - 互換の名前を使わない。画面の移動・メニューやツリーの読み直しは `EvoShell` の API（`go`・`navigate`・`reloadTree`・`reloadMenu`・`refresh`・`closeModal`）を使う。
 - 例外は `window.tree` だけ。ツリーの状態 `ca` を変える API は `EvoShell` に無いので、`window.tree` を使う。`top.`・`parent.` を付けずに書き、無いとき（`chromeless`・QuickManager の埋め込み）は何もしない（例: `manager/media/style/common/jscripts.tpl` の `enableParentSelection()`）。
 
-互換の名前は、外部のプラグイン・モジュール・テーマのために残す。本体の中には、まだ `top.`・`parent.` の書き方で使っている箇所がある（`manager/frames/nodes.php` のノードの `onclick`、`move_document.dynamic.php`・`move_document.processor.php`、同梱の docmanager など）。これらを書き換えても、互換の名前は消さない。消すときは、外部への影響を Issue で調べてから決める。
+互換の名前は、外部のプラグイン・モジュール・テーマのために残す。本体の中には、まだ `top.`・`parent.` の書き方で使っている箇所がある（`ResourceTreeView` のツリーの行の `onclick`、`move_document.dynamic.php`・`move_document.processor.php`、同梱の docmanager など）。これらを書き換えても、互換の名前は消さない。消すときは、外部への影響を Issue で調べてから決める。
 
 ## タイトル（`<title>`）
 
@@ -179,4 +179,4 @@ frameset の名前やしくみが残っているが、理由があって残し�
 - **状態の渡し方**: ツリーは `showPopup()` の引数、一覧は行（`tr`）の `data-published`・`data-deleted`・`data-draft`・`data-title`・`data-preview-url`・`data-has-children`（`DataTable` の `rowAttributes`）
 - **開閉・位置・キーボード**は `EvoContextMenu`（`context-menu.js`。popover で開く）が持ち、一覧の行メニューは `bindRows()` で使う。押した位置に出し、下と横にはみ出すぶんだけ画面の中へ戻す（右から左に書く言語では、押した位置の左側）。メニューキー・Enter で開いたときは、押した要素の下に出す。開くと最初の項目へフォーカスし、↑↓・Home・End で移り、Enter・Space で実行、Esc・Tab で閉じて開いた要素へフォーカスを戻す。行のアイコンは `button[data-row-menu]`（`data-table.md`）
 - **描く部品**は 1 つ（`ContextMenu`。ツリーは `new ContextMenu('mx_contextmenu', 180)` に `addTitle()`・`addItems()`。見出しの文字は `showPopup()` が `.cntxMnuTitle` に入れる）。**押したあとの処理**は入口ごとに持つ。ツリーは `tree.php` の `menuHandler()`、一覧は `document-actions.js` の `EvoDocumentActions.menu()` がキーで分ける。項目を足したら両方に処理を足す
-- ツリーの `showPopup()`・`menuHandler()`・`itemToChange`（グローバルの変数）は、`nodes.php` の行の `onclick`・`onmousedown` が使うので、名前を変えない。項目は `data-menu-item="<キー>"` で探す（`#item<キー>` の id・`#nameHolder`・`hideMenu()` は無くなった。`deprecations.md` の「ツリーとファイルブラウザーのメニュー」）。`showPopup()` は開いた右クリックを `document` へ届かせない（`stopPropagation()`。届くと共通のメニューが閉じる）
+- ツリーの `showPopup()`・`menuHandler()`・`itemToChange`（グローバルの変数）は、`ResourceTreeView` の行の `onclick`・`onmousedown` が使うので、名前を変えない。項目は `data-menu-item="<キー>"` で探す（`#item<キー>` の id・`#nameHolder`・`hideMenu()` は無くなった。`deprecations.md` の「ツリーとファイルブラウザーのメニュー」）。`showPopup()` は開いた右クリックを `document` へ届かせない（`stopPropagation()`。届くと共通のメニューが閉じる）
