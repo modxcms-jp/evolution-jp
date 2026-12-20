@@ -1,0 +1,33 @@
+{
+    "version": 1,
+    "plan_id": "2026-12-20-retire-topmenu-settings",
+    "run_id": "2026-12-20-retire-topmenu-settings-001",
+    "skill": "exec-plan-runner",
+    "generated_at": "2026-12-20T15:40:00+09:00",
+    "request_ref": "learning-request.json",
+    "outcome": "success",
+    "findings": [
+        {
+            "id": "finding-001",
+            "kind": "missing_instruction",
+            "summary": "画面に出す数字や値は、それだけを見て何の値か分かるように書く（右上のメニューのバージョンは「1.4.0」だけでは伝わらず、「MODX Evolution 1.4.0」にした）。囲みや位置で伝わるはず、と考えない",
+            "evidence": [
+                "trace.jsonl"
+            ],
+            "suggested_action": "update_skill",
+            "target": "assets/docs/ui-wording.md",
+            "confidence": "high"
+        },
+        {
+            "id": "finding-002",
+            "kind": "missing_instruction",
+            "summary": "画面に新しい部品（メニュー・ポップオーバーなど）が要るときは、その画面だけの作りを計画しない。ほかの画面でも要るかを先に見て、共通の部品を広げる形で計画する",
+            "evidence": [
+                "trace.jsonl"
+            ],
+            "suggested_action": "update_skill",
+            "target": ".agent/agents/planner.md",
+            "confidence": "high"
+        }
+    ]
+}

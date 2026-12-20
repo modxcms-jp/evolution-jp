@@ -727,6 +727,22 @@
             "added_at": "2026-12-20T12:00:00+09:00",
             "last_used_at": "2026-12-20T12:00:00+09:00",
             "source": "2026-12-20-element-timestamps-001"
+        },
+        {
+            "id": "change-092",
+            "location": "assets/docs/ui-wording.md",
+            "status": "adopted",
+            "added_at": "2026-12-20T15:40:00+09:00",
+            "last_used_at": "2026-12-20T15:40:00+09:00",
+            "source": "2026-12-20-retire-topmenu-settings-001"
+        },
+        {
+            "id": "change-093",
+            "location": ".agent/agents/planner.md",
+            "status": "adopted",
+            "added_at": "2026-12-20T15:40:00+09:00",
+            "last_used_at": "2026-12-20T15:40:00+09:00",
+            "source": "2026-12-20-retire-topmenu-settings-001"
         }
     ]
 }
