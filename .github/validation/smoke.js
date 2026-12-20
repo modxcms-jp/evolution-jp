@@ -364,6 +364,7 @@ function check(name, ok, detail = '') {
         const treeState = () => sql(`SELECT GROUP_CONCAT(CONCAT(id,':',parent,':',menuindex,':',isfolder) ORDER BY id SEPARATOR ' ') FROM ${contentTable} WHERE id IN (${treeIds})`);
         const treeStart = '99911:0:90:1 99912:99911:3:0 99913:99911:4:1 99914:99913:0:0 99915:0:91:0 99916:0:92:1 99917:99916:0:0 99918:0:93:0';
         const treeRow = id => page.locator(`#node${id} > .tree-row`);
+        const treeToggle = id => treeRow(id).locator('.tree-toggle');
         const activeUser = () => sql(`SELECT CONCAT(action,':',id) FROM ${config.tablePrefix}active_users WHERE username='${config.adminUser}'`);
         const treeView = () => page.evaluate(() => ({
             opened: [...document.querySelectorAll('#treeRoot .tree-children')].filter(b => b.style.display === 'block').map(b => b.id).join(','),
@@ -418,7 +419,7 @@ function check(name, ok, detail = '') {
         await page.goto(config.manager + 'index.php?a=27&id=99918');
         await waitForIdle(page);
         for (const id of [99911, 99913, 99916]) {
-            await page.locator(`#s${id}`).click();
+            await treeToggle(id).click();
             await page.waitForSelector(`#c${id} .tree-row`, { timeout: 15000 }).catch(() => {});
         }
         await waitForIdle(page);
@@ -698,7 +699,7 @@ function check(name, ok, detail = '') {
         // ツリーを押して、投稿画面の親・移動の画面の移動先を選ぶ。自分と子孫は断り、ほかは入る
         const pickTreeRow = async id => {
             if (!await treeRow(id).isVisible()) {
-                await page.locator('#s99911').click();
+                await treeToggle(99911).click();
                 await treeRow(id).waitFor({ timeout: 15000 });
             }
             await treeRow(id).locator(':scope > span').click();
@@ -757,7 +758,7 @@ function check(name, ok, detail = '') {
             await page.evaluate(([by, dir]) => {
                 document.sortFrm.sortby.value = by;
                 document.sortFrm.sortdir.value = dir;
-                updateTree();
+                tree.updateTree();
             }, [by, dir]);
             await waitForIdle(page);
         };
@@ -771,7 +772,7 @@ function check(name, ok, detail = '') {
             await openTreeDocument(id);
             for (const folder of [99911, 99916]) {
                 if (!await page.locator(`#c${folder}`).isVisible()) {
-                    await page.locator(`#s${folder}`).click();
+                    await treeToggle(folder).click();
                     await page.waitForSelector(`#c${folder} .tree-row`, { timeout: 15000 }).catch(() => {});
                 }
             }
@@ -1022,7 +1023,7 @@ function check(name, ok, detail = '') {
         }));
         await page.keyboard.press('Escape');
         // ツリーの右クリックメニュー（共通のメニュー）: 右クリックで開き、項目に見出しがあり、Esc で閉じる
-        await page.locator('#treePane [oncontextmenu]').first().click({ button: 'right' });
+        await page.locator('#treeRoot .treeNode').first().click({ button: 'right' });
         await page.waitForTimeout(300);
         check('ツリーの右クリックメニューが開く（popover・見出し・項目）', await page.evaluate(() => {
             const m = document.getElementById('mx_contextmenu');
@@ -1030,6 +1031,37 @@ function check(name, ok, detail = '') {
         }));
         await page.keyboard.press('Escape');
         check('ツリーの右クリックメニュー: Esc で閉じる', await page.evaluate(() => !document.getElementById('mx_contextmenu').matches(':popover-open')));
+        // 行のどこでも（＋－の上でも）右クリックで開き、フォルダーは開閉しない
+        const treeMenuTitle = () => page.evaluate(() => {
+            const m = document.getElementById('mx_contextmenu');
+            return m.matches(':popover-open') ? m.querySelector('.cntxMnuTitle').textContent : '';
+        });
+        const firstFolder = page.locator('#treeRoot > .tree-node:has(> .tree-children)').first();
+        const folderTitle = await firstFolder.getAttribute('data-title');
+        const folderBoxStyle = () => firstFolder.locator(':scope > .tree-children').getAttribute('style');
+        const folderBefore = await folderBoxStyle();
+        await firstFolder.locator(':scope > .tree-row > .tree-toggle').click({ button: 'right' });
+        const toggleMenu = await treeMenuTitle();
+        await page.keyboard.press('Escape');
+        const folderRow = await firstFolder.locator(':scope > .tree-row').boundingBox();
+        await page.mouse.click(folderRow.x + folderRow.width - 3, folderRow.y + folderRow.height / 2, { button: 'right' });
+        const blankMenu = await treeMenuTitle();
+        await page.keyboard.press('Escape');
+        check('ツリーの右クリックメニュー: ＋－や行の空いた所でも、その行のメニューが開き、開閉は変わらない',
+            folderTitle !== '' && toggleMenu === folderTitle && blankMenu === folderTitle && await folderBoxStyle() === folderBefore,
+            JSON.stringify({ folderTitle, toggleMenu, blankMenu }));
+        // 並べ替えの小窓の「並べ替え」は、ツリーだけを取り直す
+        const sortUrl = page.url();
+        const sortRequests = [];
+        const onSortRequest = request => { if (/index\.php/.test(request.url())) { sortRequests.push(new URL(request.url()).searchParams.get('f')); } };
+        page.on('request', onSortRequest);
+        await page.locator('#treeSort').click();
+        await page.locator('#button7').click();
+        await waitForIdle(page);
+        page.off('request', onSortRequest);
+        check('ツリーの並べ替えの小窓: 「並べ替え」で小窓が閉じ、URL と本文は変わらない',
+            page.url() === sortUrl && sortRequests.join() === 'nodes' && !(await page.locator('#floater').isVisible()),
+            JSON.stringify({ url: page.url(), sortRequests }));
         // ファイルブラウザー（ファイル管理 a=31）の右クリックメニュー: 共通のメニューで開き、Esc で閉じる
         await page.goto(config.manager + 'index.php?a=31');
         await waitForIdle(page);
