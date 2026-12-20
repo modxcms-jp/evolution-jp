@@ -428,8 +428,9 @@ function check(name, ok, detail = '') {
         check('ファイルブラウザーの右クリックメニュー: Esc で閉じる', !(await fbMenuOpen()));
         // click を止める部品（フォルダーの木の開閉・行の操作）や中クリックでも閉じる。押し下げだけで確かめる
         await page.locator('.evo-fb-item').first().click({ button: 'right' });
+        // 押すのは同じ行の左端（メニューは押した位置の右に出る）。一覧がスクロールすると、別の理由で閉じてしまう
+        await page.locator('.evo-fb-item').first().hover({ position: { x: 5, y: 5 } });
         const fbReopened = await fbMenuOpen();
-        await page.locator('.evo-fb-item').last().hover();
         await page.mouse.down({ button: 'middle' });
         const fbClosed = !(await fbMenuOpen());
         await page.mouse.up({ button: 'middle' });
