@@ -48,7 +48,7 @@
 リソースを移動・削除すると、「移動しました。」「削除しました。」の知らせに「元に戻す」が付く。対象は、移動（a=52。1 件・一覧からの複数）、ツリーのドラッグでの移動（a=146）、削除（a=6。編集画面のボタン・行のメニュー・ツリーの右クリックメニュー）、一覧からの一括の削除（a=121 の `op=delete`）。仕組みは `EvoDocumentUndo`（`manager/includes/document_undo.class.inc.php`）の 1 か所にある。
 
 - 操作した処理は、済んだあとに `EvoDocumentUndo::noticeMoved($origins, $movedTo)`（`$origins` は DocAPI の `move()` が返す、移す前の親と並び順）か `EvoDocumentUndo::noticeTrashed($ids)` を呼ぶ。リソースを移動する入口を追加するときも、`manager()->moveDenial()` → `evo()->doc->moveAliasConflicts()` → `evo()->doc->move()` → `noticeMoved()` の同じ並びにする。画面を移らずに JSON で返す入口（a=146）は、最後に `noticeMoved()` の代わりに `rememberMove()` で控え、番号を付けた URL を返す
-- 戻す入口は a=145（`manager/processors/document/undo_document.processor.php`）の 1 つ。POST と CSRF トークンが必要（GET は 405）。`format=json` を付けると、画面を移らずに結果を JSON（`ok`・`message`・`title`・`reload`・`id`・`from`・`to`）で返す。戻す処理と確かめは同じ。ツリーのドラッグの知らせが使い、本文で開いている別の画面の入力を残す
+- 戻す入口は a=145（`manager/processors/document/undo_document.processor.php`）の 1 つ。POST と CSRF トークンが必要（GET は 405）。`format=json` を付けると、画面を移らずに結果を JSON（`ok`・`message`・`title`・`reload`・`EvoDocumentUndo::placement()` の移動後の値）で返す。戻す処理と確かめは同じ。ツリーのドラッグの知らせが使い、本文で開いている別の画面の入力を残す
 - 戻すための情報（移動は、文書ごとの移す前の親・並び順・`editedby` と移動先。削除は、文書ごとの親と `deletedon`）は、セッション（`DocumentUndo`）に控える。ブラウザへ渡すのは、控えを引く番号（32 桁の乱数。URL の `token`）だけで、文書の ID や戻し先はリクエストから受け取らない。番号を書き換えても、自分のセッションの控えにないものは動かせない。番号は 1 回だけ使え、控えは新しいものから 10 件まで残す
 - 戻すときの確かめは、通常の操作と同じものを通す
     - 削除: ロールの `delete_document`、文書と一緒に戻る子孫・先祖の `isDocumentInScope()`、`restoreCheck()` → `restore()`（ゴミ箱から戻す a=63 と同じ。一緒に削除した子孫も戻り、`OnBeforeDocFormUnDelete`・`OnDocFormUnDelete` が発火する）

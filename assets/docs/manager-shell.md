@@ -36,9 +36,13 @@
 - ドラッグでの移動。行をつかんで別の行の上に落とすと、そのリソースの子にする（子のないページでも同じ）。サイト名の行と、ツリーの下の空いた場所は、ルートへの移動。
   - 分担: つかむ・印（`is-drop-into`）・閉じたフォルダーの上で 700 ミリ秒待って開く・端での縦の送りは `manager/media/script/tree-dnd.js`（`EvoTreeDnd.bind(rules)`）。どの行を動かせるか・どこに落とせるか・落としたあとの処理は、`tree.js` の `resourceTreeDragRules`。リスナーは `document` に 1 回だけ登録し、`draggable` は押した瞬間に付けて離したら外すので、行の HTML（`nodes.php`）には足さない。
   - つかめないのは、`move_document` などが無い利用者（`can('document.move')`）、移動先・親・リンク先を選ぶ画面のあいだ（`tree.ca`）、ゴミ箱の行、権限の外の行。落とせないのは、自分と子孫・今の親・ゴミ箱の行・権限の外の行。権限の外の印は、`nodes.php` が `.tree-row` に付ける `is-out-of-scope`（文書グループで届かない、許可するリソースの範囲の外）。最後の確かめはサーバーが行う。
-  - 置く処理は a=146（`manager/processors/document/place_document.processor.php`）。POST の `id`・`parent`・`from`（ツリーに見えていた今の親）を受け、JSON（`ok`・`message`・`undo`・`warning`・`reload`）を返す。断ったときも HTTP 200 で `ok: false`。今の親が `from` と違う（ほかの人が先に動かした）ときは `reload: true` で断り、ツリーを取り直させる。ほかの人が投稿画面で開いているリソースは断る。
+  - 置く処理は a=146（`manager/processors/document/place_document.processor.php`）。POST の `id`・`parent`・`from`（ツリーに見えていた今の親）を受け、JSON（`ok`・`message`・`undo`・`warning`・`reload`）を返す。断ったときも HTTP 200 で `ok: false`。今の親が `from` と違う（ほかの人が先に動かした）とき・移動先が完全に削除されているときは `reload: true` で断り、ツリーを取り直させる。ほかの人が投稿画面で開いているリソースは断る。
   - 公開側の URL が変わったら、知らせに添える。落とした先に初めて子ができたとき・元の親に子がなくなったときは、その親の URL も末尾が変わるので、名前を出す。比べるのは `evo()->doc->urlPaths()` で、`OnMakeUrl` のプラグインが作る URL の変化は知らせない。
-  - 本文: 動かしたリソースの投稿画面・情報（a=3）と、元の親・新しい親・そのリソースの一覧（a=120）だけを取り直す（`EvoShell.reloadPane()`）。ほかの画面は触らない。動かすリソースを投稿画面で書きかけのとき（`EvoShell.isPaneDirty()`）は、動かさずに知らせる（保存すると元の場所へ戻るため）。
+  - 本文: 動かしたリソース・元の親・新しい親の、投稿画面（a=27）・情報（a=3）・一覧（a=120）だけを取り直す（`EvoShell.reloadPane()`）。ほかの画面は触らない。次のときは取り直さない。
+    - 画面の移動・保存の応答を待っているとき（`EvoShell.isPaneLoading()`）。取り直すと、その結果を捨ててしまう。
+    - 書きかけのとき（`EvoShell.isPaneDirty()`）。取り直しの応答を待つあいだに入力が始まったときも、差し替えない。
+  - 投稿画面の欄は、取り直すかどうかに関わらず、先に応答の値へ合わせる（`tree.js` の `syncPaneFields()`）。動かしたリソースなら親・親の表示名・並び順、元の親・新しい親なら `isfolder`。古い値のまま保存すると、元の場所やフォルダーの状態へ戻るため。未保存の印（`documentDirty`）は変えない。値は a=146・a=145 の JSON が持つ（`EvoDocumentUndo::placement()`）。
+  - 動かすリソースそのものを投稿画面で書きかけのときは、動かさずに知らせる。
   - ツリーからの操作（`ManagerAPI::PANE_KEEPING_ACTIONS`。a=145・146）は、`active_users` の行を置き換えず、`lasthit` だけを進める（`manager/includes/accesscontrol.inc.php`）。置き換えると、本文で編集しているリソースの編集中の印が消える。画面を移らない操作を足したら、この一覧にも足す。
   - 分かっている限界: ツリーの文字は、ドラッグでは選べない（コピーは投稿画面から）。
 - ツリーの取り直しは 2 通り。`restoreTree()` は、本文で開いている文書の親を開き、切り替え（`#treeAutoCollapse`）がオンならほかのフォルダを閉じる。`refreshTreeInPlace()` は、開いているフォルダ・縦のスクロール・選んでいる行・「残り N 件を表示」で出した行を残したまま取り直す（ドラッグのあと）。続きの行は、`a=1&f=nodes` の `shown=<親の ID>:<件数>|…` で件数を渡す。`EvoShell.reloadPane()` で本文を取り直したとき（`evoshell:load` の `detail.reloaded` が `true`）も、フォルダの開閉を変えない。
