@@ -613,11 +613,41 @@ PR・Issue: #2287
 
 リソースツリーの右クリックメニュー（`manager/frames/tree.php`）と、ファイルブラウザーの右クリックメニュー（`manager/media/browser/evo/`）が持っていた、自前の表示・位置・閉じ方・キー操作を消し、共通のメニュー（`ContextMenu`・`EvoContextMenu`）に移した。項目・権限と状態での出し分け・押したときの動作は変えていない。見た目と閉じ方は、一覧の行メニューと同じになる（メニューの外を押す・Esc・Tab・ウィンドウの大きさの変更で閉じる。ファイルブラウザーは、一覧をスクロールしても閉じる）。警告: なし。
 
-- ツリーのメニュー: 要素は今までどおり `#mx_contextmenu` だが、中が変わった。見出しは `#nameHolder` でなく `.cntxMnuTitle`、項目は `div.menuLink#item<キー>` でなく `div.cntxMnuItem[data-menu-item="<キー>"]`、区切りは `.seperator` でなく `.cntxMnuSeparator`。`visibility` で出し入れせず、popover で開く。外のテーマ・プラグインが、これらの id・class を CSS や JS で選んでいる場合は、新しい名前に書き直す（項目を隠すなら `data-menu-item` を探す）。`hideMenu()`（`tree.js`）・`dopopup()`・`_rc` は無くなった。メニューを閉じるのは `EvoContextMenu.hide('mx_contextmenu')`。`showPopup()`・`menuHandler()`・`itemToChange` は残している
+- ツリーのメニュー: 要素は今までどおり `#mx_contextmenu` だが、中が変わった。見出しは `#nameHolder` でなく `.cntxMnuTitle`、項目は `div.menuLink#item<キー>` でなく `div.cntxMnuItem[data-menu-item="<キー>"]`、区切りは `.seperator` でなく `.cntxMnuSeparator`。`visibility` で出し入れせず、popover で開く。外のテーマ・プラグインが、これらの id・class を CSS や JS で選んでいる場合は、新しい名前に書き直す（項目を隠すなら `data-menu-item` を探す）。`hideMenu()`（`tree.js`）・`dopopup()`・`_rc` は無くなった。メニューを閉じるのは `EvoContextMenu.hide('mx_contextmenu')`
 - ファイルブラウザーのメニュー: `.evo-fb-contextmenu`・`.evo-fb-contextmenu-item`・`.evo-fb-contextmenu-danger`（`filebrowser.css`）と、自前のメニューの JS（`createContextMenu()`。`filebrowser.js` の import 元）を消した。メニューは `.contextMenu`・`.cntxMnuItem`（削除などは `.cntxMnuDanger`）。ファイルブラウザーを単独のページ（`BrowserView::standalonePage()`）で出す外のコードは、`context-menu.js` を一緒に読む（本体のページは読み込み済み）
 - 色は `--context-menu-*`（`theme-variables.md`）。ファイルブラウザーのメニューの色・角・影も、テーマの値にそろう
 
 PR・Issue: #2306
+
+### リソースツリーの行の HTML と JS の名前
+
+左のリソースツリーの行（`ResourceTreeView`）を、1 つのひな形と `data-*` 属性にし、クリックと右クリックを `#treePane` の 1 か所で受けるようにした。行を押したときの動きは変えていない。右クリックのメニューは、行のどこでも（＋－の上でも）開く。警告: なし。
+
+行を探す・値を読む書き方は、次のように替える。`id="node12"`（行と子を包む要素）・`id="c12"`（子の入れ物）・`.tree-row`・`.treeNode`・`.treeNodeSelected` と、状態の class（`publishedNode` など）は残る。
+
+| 無くなったもの | 代わり |
+| --- | --- |
+| 属性 `p`（親の ID） | `#node12` の `data-parent` |
+| `id="s12"`（＋－の画像） | `#node12 > .tree-row > .tree-toggle` |
+| `id="p12"`・`id="f12"`（行のアイコン） | `#node12 > .tree-row > .tree-node-icon` |
+| 行の `onclick`・`onmousedown`・`oncontextmenu` の中の値 | `#node12` の `data-id`・`data-title`・`data-preview-url`・`data-published`・`data-deleted`・`data-draft`・`data-has-children`・`data-screen`（押したときに開く画面の番号） |
+| `itemToChange`・`selectedObjectName`・`selectedObjectDeleted`・`selectedObjectUrl` などの変数 | 行の `data-*` |
+| `openedArray`・`showPopup()`・`menuHandler()`・`treeAction()`・`toggleNode()`・`setSelected()`・`loadMoreNodes()`・`showSorter()` など、`tree.js` の関数と変数 | なし（内部のもの） |
+| `updateTree()`・`restoreTree()`・`expandTree()`・`collapseTree()`・`saveFolderState()`（`tree.` を付けない書き方） | `tree.updateTree()` のように `tree.` を付ける |
+| `tree.resizeTree()` | なし（何もしない関数だった） |
+| `tree.ca` の値 `docinfo`・`doclist` | `open`（開く画面は行の `data-screen` が決める） |
+
+`tree.ca`・`tree.updateTree()`・`tree.restoreTree()`・`tree.saveFolderState()`・`tree.expandTree()`・`tree.collapseTree()`・`tree.reload()` と、選ぶ画面が用意する `setMoveValue()`・`setParent()`・`setLink()` は、今までどおり使える。
+
+`OnManagerNodePrerender`・`OnManagerNodeRender` のプラグインは、使える値が変わった（今の一覧と、行を丸ごと替えるときに要る形は `events-and-plugins.md` の「リソースツリーのイベント」）。
+
+- `icon`・`nodetitleDisplay`・`alt` などを `$modx->event->cm->setParam()` で替えるものは、そのまま動く
+- `ca`・`pid`・`fid`・`indent`・`private_status`・`_style_tree_plusnode`・`_style_tree_minusnode` は渡らない
+- `pagetitle`・`url` は、引用符つきの JS の文字列ではなく、HTML の属性に入れる値（エスケープ済み）になった
+- ひな形（`tpl`）や行を、前の行の HTML を写して丸ごと替えるものは、行は出るが、押しても何も起きない。新しい形に書き直す
+- `OnManagerNodeRender` に渡る行は、開いているフォルダーでも閉じた HTML になった
+
+PR・Issue: #2341
 
 ## 1.3 で消した・変えたもの
 
