@@ -372,7 +372,8 @@ function check(name, ok, detail = '') {
             dirty: window.documentDirty,
         }));
         // 行の名前をつかみ、落とす先の行の真ん中まで動かして離す。離す直前の印（is-drop-into）の付いた行を返す
-        const dragTreeRow = async (id, toId) => {
+        // settle: false なら、応答を待たずに戻る
+        const dragTreeRow = async (id, toId, { settle = true } = {}) => {
             const from = await treeRow(id).locator(':scope > span').boundingBox();
             const to = await treeRow(toId).locator(':scope > span').boundingBox();
             await page.mouse.move(from.x + 12, from.y + from.height / 2);
@@ -386,7 +387,9 @@ function check(name, ok, detail = '') {
             const dragging = await page.evaluate(() => document.querySelectorAll('#treeHolder .is-dragging').length);
             const mark = await page.evaluate(() => [...document.querySelectorAll('#treeHolder .is-drop-into')].map(r => r.parentNode.id).join(','));
             await page.mouse.up();
-            await waitForIdle(page);
+            if (settle) {
+                await waitForIdle(page);
+            }
             return { dragging, mark };
         };
         const treeNotice = () => page.evaluate(() => [...document.querySelectorAll('#evoNotice .evo-notice:not(.is-leaving) .evo-notice-message')].map(n => n.textContent).join('/'));
@@ -483,14 +486,114 @@ function check(name, ok, detail = '') {
                 unreadable: await post({ id: 99912, parent: 'x', from: 99911 }),
                 outdated: await post({ id: 99912, parent: 99916, from: 99915 }),
                 loop: await post({ id: 99911, parent: 99914, from: 0 }),
+                gone: await post({ id: 99912, parent: 99919, from: 99911 }),
             };
         });
         check('ツリーのドラッグ: GET・トークンなし・読めない値・古い親・循環を断り、何も変えない',
             placeDirect.get === 405 && placeDirect.undoGet === 405 && placeDirect.undoUnknown === false && placeDirect.noToken === 403
             && !placeDirect.unreadable.ok && !placeDirect.outdated.ok && placeDirect.outdated.reload === true && !placeDirect.loop.ok
+            && !placeDirect.gone.ok && placeDirect.gone.reload === true
             && treeState() === treeStart,
             JSON.stringify({ placeDirect, state: treeState() }));
         page.off('response', onTreePost);
+        await page.evaluate(() => { window.documentDirty = false; });
+
+        // 置く処理の応答が届く前後の、本文の操作。応答を止めておき、順を決めてから届ける
+        const holdResponse = async pattern => {
+            let release;
+            let arrived;
+            const gate = new Promise(resolve => { release = resolve; });
+            const reached = new Promise(resolve => { arrived = resolve; });
+            await page.route(pattern, async route => {
+                const response = await route.fetch();
+                arrived();
+                await gate;
+                await route.fulfill({ response });
+            }, { times: 1 });
+            return { release, reached };
+        };
+        const openTreeDocument = async id => {
+            await page.goto(config.manager + 'index.php?a=27&id=' + id);
+            await waitForIdle(page);
+            await clearTreeNotice();
+        };
+        const treeForm = () => page.evaluate(() => {
+            const f = document.querySelector('#mainPane form[data-tree-document]').elements;
+            return {
+                title: f.pagetitle.value, parent: f.parent.value, label: document.getElementById('parentName').textContent.trim(),
+                menuindex: f.menuindex.value, isfolder: f.isfolder.value, folderChecked: f.isfoldercheck.checked,
+                folderFixed: f.isfoldercheck.disabled, dirty: window.documentDirty,
+            };
+        });
+        const saveTreeDocument = async () => {
+            await page.locator('#save a').click();
+            await waitForIdle(page);
+        };
+
+        await openTreeDocument(99912);
+        const heldPlace = await holdResponse(/[?&]a=146(&|$)/);
+        const heldScreen = await holdResponse(/[?&]a=27&id=99918(&|$)/);
+        await dragTreeRow(99912, 99916, { settle: false });
+        await heldPlace.reached;
+        await treeRow(99918).locator(':scope > span').click();
+        await heldScreen.reached;
+        const placedWhileOpening = page.waitForSelector('#evoNotice .evo-notice-action', { timeout: 10000 }).catch(() => null);
+        heldPlace.release();
+        await placedWhileOpening;
+        await page.waitForTimeout(200);
+        heldScreen.release();
+        await waitForIdle(page);
+        const openedNext = { url: page.url(), title: (await treeForm()).title };
+        check('ツリーのドラッグ: 応答を待つあいだに押した別の行の画面が開く',
+            /a=27&id=99918/.test(openedNext.url) && openedNext.title === 'smoke tree D' && treeState() === treeStart.replace('99912:99911:3:0', '99912:99916:1:0'),
+            JSON.stringify({ openedNext, state: treeState() }));
+        await page.locator('#evoNotice .evo-notice-action').last().click();
+        await waitForIdle(page);
+
+        await openTreeDocument(99912);
+        const heldTyping = await holdResponse(/[?&]a=146(&|$)/);
+        await dragTreeRow(99912, 99916, { settle: false });
+        await heldTyping.reached;
+        await page.locator('#mainPane [name="pagetitle"]').fill('smoke tree A-1 edited');
+        heldTyping.release();
+        await waitForIdle(page);
+        const typedForm = await treeForm();
+        await saveTreeDocument();
+        check('ツリーのドラッグ: 応答を待つあいだに入力を始めたら、入力を残して親と並び順の欄を合わせ、更新しても元へ戻らない',
+            typedForm.title === 'smoke tree A-1 edited' && typedForm.dirty === true && typedForm.parent === '99916'
+            && typedForm.label === '99916 (smoke tree C)' && typedForm.menuindex === '1'
+            && treeState() === treeStart.replace('99912:99911:3:0', '99912:99916:1:0')
+            && sql(`SELECT pagetitle FROM ${contentTable} WHERE id=99912`) === 'smoke tree A-1 edited',
+            JSON.stringify({ typedForm, state: treeState() }));
+        sql(`UPDATE ${contentTable} SET parent=99911, menuindex=3 WHERE id=99912`);
+
+        // 元の親を開いたまま、最後の子を外へ出す。書きかけなら欄だけを合わせ、書きかけでなければ取り直す
+        const emptied = treeStart.replace('99915:0:91:0', '99915:0:91:1').replace('99916:0:92:1', '99916:0:92:0').replace('99917:99916:0:0', '99917:99915:1:0');
+        await openTreeDocument(99916);
+        await page.locator('#mainPane [name="pagetitle"]').fill('smoke tree C edited');
+        await dragTreeRow(99917, 99915);
+        const emptiedForm = await treeForm();
+        await page.locator('#evoNotice .evo-notice-action').last().click();
+        await waitForIdle(page);
+        const refilledForm = await treeForm();
+        await clearTreeNotice();
+        await dragTreeRow(99917, 99915);
+        await saveTreeDocument();
+        const emptiedState = treeState();
+        await openTreeDocument(99915);
+        await page.evaluate(() => { document.querySelector('#mainPane form[data-tree-document]').dataset.smokeOld = '1'; });
+        await dragTreeRow(99917, 99916);
+        const reloadedForm = await treeForm();
+        const paneReloaded = await page.locator('#mainPane form[data-smoke-old]').count() === 0;
+        await saveTreeDocument();
+        check('ツリーのドラッグ: 元の親の投稿画面も、子がなくなったことに合わせ、更新してもフォルダーに戻らない',
+            emptiedForm.title === 'smoke tree C edited' && emptiedForm.dirty === true
+            && emptiedForm.isfolder === '0' && !emptiedForm.folderChecked && !emptiedForm.folderFixed
+            && refilledForm.title === 'smoke tree C edited' && refilledForm.isfolder === '1' && refilledForm.folderChecked && refilledForm.folderFixed
+            && emptiedState === emptied
+            && paneReloaded && reloadedForm.dirty === false && reloadedForm.isfolder === '0' && !reloadedForm.folderFixed
+            && treeState().replace('99917:99916:1:0', '99917:99916:0:0') === treeStart,
+            JSON.stringify({ emptiedForm, refilledForm, emptiedState, paneReloaded, reloadedForm, state: treeState() }));
         await page.evaluate(() => { window.documentDirty = false; });
         sql(`DELETE FROM ${contentTable} WHERE id IN (${treeIds})`);
         await page.setViewportSize(treeViewport);
