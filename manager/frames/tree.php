@@ -441,95 +441,18 @@ if (is_array($evtOut)) {
             selectTreeNode(doc_id);
         }
 
-        // Context menu stuff
-        function menuHandler(action) {
-            switch (action) {
-                case '3' : // view
-                    setActiveFromContextMenu(itemToChange);
-                    EvoShell.navigate("index.php?a=3&id=" + itemToChange);
-                    break;
-                case '27' : // edit
-                    setActiveFromContextMenu(itemToChange);
-                    EvoShell.navigate("index.php?a=27&id=" + itemToChange);
-                    break;
-                case 'createDraft' : // createt draft
-                    setActiveFromContextMenu(itemToChange);
-                    EvoShell.navigate("index.php?a=132&id=" + itemToChange);
-                    break
-                case 'editDraft' : // edit draft
-                    setActiveFromContextMenu(itemToChange);
-                    EvoShell.navigate("index.php?a=131&id=" + itemToChange);
-                    break
-                case '4' : // new Resource
-                    setActiveFromContextMenu(itemToChange);
-                    EvoShell.navigate("index.php?a=4&pid=" + itemToChange);
-                    break;
-                case '51' : // move
-                    setActiveFromContextMenu(itemToChange);
-                    EvoShell.navigate("index.php?a=51&id=" + itemToChange);
-                    break;
-                case '72' : // new Weblink
-                    setActiveFromContextMenu(itemToChange);
-                    EvoShell.navigate("index.php?a=72&pid=" + itemToChange);
-                    break;
-                case '94' : // duplicate
-                    EvoDocumentActions.run('duplicate', [Number(itemToChange)], function () {
-                        setActiveFromContextMenu(itemToChange);
-                        EvoCsrf.post("index.php?a=94&id=" + itemToChange);
-                    }, {title: selectedObjectName});
-                    break;
-                case '6' : // delete
-                    if (selectedObjectDeleted == 0) {
-                        EvoDocumentActions.run('delete', [Number(itemToChange)], function () {
-                            EvoCsrf.post("index.php?a=6&id=" + itemToChange);
-                        }, {hasChildren: selectedObjectHasChildren, title: selectedObjectName});
-                    } else {
-                        EvoDialog.alert(Evo.escapeHtml("'" + selectedObjectName + "' ") + <?= js_literal(stripcslashes(lang('already_deleted'))) ?>, '', null, {icon: 'warning'});
-                    }
-                    break;
-                case '63' : // undelete
-                    if (selectedObjectDeleted == 0) {
-                        EvoDialog.alert(Evo.escapeHtml("'" + selectedObjectName + "' ") + <?= js_literal(stripcslashes(lang('not_deleted'))) ?>, '', null, {icon: 'warning'});
-                    } else {
-                        EvoDocumentActions.run('undelete', [Number(itemToChange)], function () {
-                            EvoCsrf.post("index.php?a=63&id=" + itemToChange);
-                        }, {title: selectedObjectName});
-                    }
-                    break;
-                case '64' : // delete
-                    if (selectedObjectDeleted == 1) {
-                        // ゴミ箱のこのリソースを、子孫ごと完全に削除する
-                        EvoDocumentActions.run('purge', [Number(itemToChange)], function () {
-                            EvoCsrf.post("index.php?a=64&id=" + itemToChange);
-                        }, {hasChildren: selectedObjectHasChildren, title: selectedObjectName});
-                    } else {
-                        EvoDialog.alert(Evo.escapeHtml("'" + selectedObjectName + "' ") + <?= js_literal(stripcslashes(lang('not_deleted'))) ?>, '', null, {icon: 'warning'});
-                    }
-                    break;
-                case '61' : // publish
-                    EvoDocumentActions.run('publish', [Number(itemToChange)], function () {
-                        setActiveFromContextMenu(itemToChange);
-                        EvoCsrf.post("index.php?a=61&id=" + itemToChange);
-                    }, {title: selectedObjectName});
-                    break;
-                case '62' : // unpublish
-                    EvoDocumentActions.run('unpublish', [Number(itemToChange)], function () {
-                        setActiveFromContextMenu(itemToChange);
-                        EvoCsrf.post("index.php?a=62&id=" + itemToChange);
-                    }, {title: selectedObjectName});
-                    break;
-                case 'pv' : // preview
-                    setActiveFromContextMenu(itemToChange);
-                    window.open(selectedObjectUrl, 'previeWin'); //re-use 'new' window
-                    break;
-                case '120' : // resources list
-                    setActiveFromContextMenu(itemToChange);
-                    EvoShell.navigate("index.php?a=120&id=" + itemToChange);
-                    break;
-
-                default :
-                    alert('Unknown operation command.');
-            }
+        // 右クリックメニューの項目（処理は一覧の行メニューと同じ EvoDocumentActions.perform()）。
+        // 移る・送る前に、その行を選んだ見た目にする。削除・復元・完全な削除では選ばない
+        function menuHandler(key) {
+            var id = itemToChange;
+            EvoDocumentActions.perform(key, {
+                id: id,
+                title: selectedObjectName,
+                previewUrl: selectedObjectUrl,
+                hasChildren: selectedObjectHasChildren
+            }, '', ['6', '63', '64'].indexOf(key) !== -1 ? null : function () {
+                setActiveFromContextMenu(id);
+            });
         }
 
     </script>
