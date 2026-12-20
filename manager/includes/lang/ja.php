@@ -1736,6 +1736,7 @@ return [
     "notice_url_changed" => 'URL が変わりました。',
     "notice_url_changed_also" => '「%s」の URL も変わりました。',
     "notice_url_changed_parent" => '「%s」の URL が変わりました。',
+    "notice_placed_at_end" => '落とした位置には入れられず、末尾に入りました。',
     "notice_reordered" => '並べ替えました。',
     "notice_deleted" => '削除しました。',
     "notice_undo" => '元に戻す',

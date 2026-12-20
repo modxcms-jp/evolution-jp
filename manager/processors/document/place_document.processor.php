@@ -90,16 +90,21 @@ function placeDocument(int $id, ?int $parent, ?int $from, ?int $ref, string $sid
     if ($moved['moved']) {
         evo()->clearCache();
     }
-    $error = $moved['error'] !== '' ? $moved['error'] : ($placed['error'] ?? '');
-    if ($error !== '') {
-        return placeDocumentDenied($error, true);
+    if ($moved['error'] !== '') {
+        return placeDocumentDenied($moved['error'], true);
+    }
+    // 移したあとに位置だけを決められなかったときは、移動の成功として扱い（「元に戻す」も出す）、末尾に入ったことを添える
+    $atEnd = $placed !== null && $placed['error'] !== '';
+    if ($atEnd) {
+        $placed = null;
     }
     $changed = array_diff_assoc(evo()->doc->urlPaths($watched), $before);
 
     $result = placedDocument(
         $rows[$id],
         $parent,
-        placeDocumentMessage($id, $changed, array_column($rows, 'pagetitle', 'id')),
+        placeDocumentMessage($id, $changed, array_column($rows, 'pagetitle', 'id'))
+            . ($atEnd ? lang('notice_placed_at_end') : ''),
         $moved['origins'],
         $placed
     );
@@ -140,7 +145,7 @@ function reorderDocument(array $row, int $ref, string $side): array
  *
  * @param array $row 動かしたリソースの、動かす前の行
  * @param array $origins 動かす前の値（DocAPI の move() の origins の形）
- * @param array|null $placed 行の間に入れたときの、placeBeside() の結果
+ * @param array|null $placed 行の間に入れたときの、placeBeside() の結果（入れられなかったときは null）
  */
 function placedDocument(array $row, int $parent, string $message, array $origins, ?array $placed): array
 {

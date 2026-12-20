@@ -1724,6 +1724,7 @@ class DocAPI
      * 文書を、同じ親の文書 $refId のすぐ前か後ろへ並べ替える（menuindex の更新）。前・後ろはリソースツリーの並びでの向きで、
      * 並びが menuindex のときだけ使える。番号の決め方は EvoSiblingOrder。ほかの兄弟は必要な分だけ番号をずらす
      * （見えない兄弟も含む。ずらした兄弟の editedby・editedon は変えない）。
+     * 失敗したときは、ずらした兄弟の番号を戻すので、並びは変わらない。
      * イベントはない。権限の確かめ（並べ替えでも、親の下に置ける権限）とキャッシュの消去は呼び出し側が行う
      *
      * @param int $id 並べ替える文書
@@ -1762,13 +1763,18 @@ class DocAPI
         $plan = EvoSiblingOrder::plan($siblings, $at, $sort === 'menuindex DESC', $current);
         // 途中で止まっても兄弟の順が崩れないよう、遠い側（ずらす量の小さいほう）から書く
         ksort($plan['shift']);
+        $done = [];
         foreach ($plan['shift'] as $delta => $shifted) {
             if (!$this->shiftMenuindex(array_keys($shifted), $delta)) {
-                return $failed;
+                break;
             }
+            $done[$delta] = $shifted;
         }
         $fields = ['menuindex' => $plan['menuindex'], 'editedby' => (int)evo()->getLoginUserID()];
-        if (!db()->update($fields, '[+prefix+]site_content', 'id=' . $id)) {
+        if (count($done) < count($plan['shift']) || !db()->update($fields, '[+prefix+]site_content', 'id=' . $id)) {
+            foreach (array_reverse($done, true) as $delta => $shifted) {
+                $this->shiftMenuindex(array_keys($shifted), -$delta);
+            }
             return $failed;
         }
         return ['error' => '', 'changed' => true] + $plan;

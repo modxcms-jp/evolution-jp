@@ -1734,6 +1734,7 @@ return [
     "notice_url_changed" => ' The URL changed.',
     "notice_url_changed_also" => ' The URL of "%s" also changed.',
     "notice_url_changed_parent" => ' The URL of "%s" changed.',
+    "notice_placed_at_end" => ' It could not be placed at the drop position, so it was added at the end.',
     "notice_reordered" => 'Reordered.',
     "notice_deleted" => 'Deleted.',
     "notice_undo" => 'Undo',
