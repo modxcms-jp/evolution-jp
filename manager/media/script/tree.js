@@ -97,7 +97,7 @@
         var label = event.target.closest('.treeNode, .treeNodeSelected');
         if (event.target.closest('.moreNode .emptyNode')) {
             loadMoreNodes(row);
-        } else if (event.target.closest('.rootNode')) {
+        } else if (event.target.closest('.tree-root-row .rootNode')) {
             activateTreeRow(row.dataset);
         } else if (!node) {
             return;
@@ -885,7 +885,7 @@
         var el = node;
         do {
             el = forward ? el.nextElementSibling : el.previousElementSibling;
-        } while (el && !/^node\d+$/.test(el.id));
+        } while (el && !el.dataset.id);
         return el;
     }
 
@@ -902,7 +902,7 @@
         var box = document.getElementById('c' + treeNodeId(ref));
         if (side === 'after' && box && isTreeBoxOpen(box)) {
             // 開いているフォルダーの下側は、最初の子の前
-            ref = box.querySelector(':scope > [id^="node"]');
+            ref = box.querySelector(':scope > [data-id]');
             side = 'before';
             if (!ref) {
                 return null;
