@@ -86,18 +86,16 @@
             });
         }
 
-        // その高さにある行と、行の中の縦の位置。字下げの余白や、避けて開いた隙間の上でも、同じ高さの行を返す
+        // その高さにある行と、行の中の縦の位置。字下げの余白や、避けて開いた隙間の上でも、同じ高さの行を返す。
+        // 行と行の間の細い余白では、すぐ下の行の上端とみなす。どの行とも決められない高さ（プラグインが別の HTML に替えた行の上など）は null
         function rowAt(event, pane) {
             const y = event.clientY;
-            function at(row) {
-                const rect = row ? restingRect(row) : null;
-                return rect && rect.height && y >= rect.top && y < rect.bottom
-                    ? { row: row, ratio: (y - rect.top) / rect.height }
-                    : null;
-            }
-            const direct = at(element(event.target).closest(rules.row));
+            const direct = element(event.target).closest(rules.row);
             if (direct) {
-                return direct;
+                const rect = restingRect(direct);
+                if (rect.height && y >= rect.top && y < rect.bottom) {
+                    return { row: direct, ratio: (y - rect.top) / rect.height };
+                }
             }
             const rows = visibleRows(pane);
             // 見た目の位置で、下端が y より下にある最初の行を探す。避けている量は行の高さより小さいので、答えはその前後 1 行の中にある
@@ -111,16 +109,26 @@
                     low = middle + 1;
                 }
             }
-            return at(rows[low]) || at(rows[low - 1]) || at(rows[low + 1]) || { row: null, ratio: 0 };
+            for (let i = Math.max(low - 1, 0); i <= low + 1 && i < rows.length; i++) {
+                const rect = restingRect(rows[i]);
+                if (y >= rect.bottom) {
+                    continue;
+                }
+                if (y >= rect.top) {
+                    return { row: rows[i], ratio: (y - rect.top) / rect.height };
+                }
+                if (i === 0) {
+                    break;
+                }
+                return rect.top - y < rect.height / 2 ? { row: rows[i], ratio: 0 } : null;
+            }
+            return { row: null, ratio: 0 };
         }
 
         function targetAt(event) {
             const pane = paneOf(event.target);
-            if (!pane || inBar(event.target)) {
-                return { row: null, target: null };
-            }
-            const at = rowAt(event, pane);
-            return { row: at.row, target: rules.target(dragged, at.row, at.ratio) };
+            const at = !pane || inBar(event.target) ? null : rowAt(event, pane);
+            return at ? { row: at.row, target: rules.target(dragged, at.row, at.ratio) } : { row: null, target: null };
         }
 
         // 線の上下の行を避けさせる。rows は [行, 避ける量] の並び（空ならすべて元に戻す）
@@ -162,11 +170,13 @@
             if (marked) {
                 marked.row.classList.remove('is-drop-' + marked.place);
             }
-            marked = target;
+            marked = null;
+            shiftRows(target && target.place !== 'into' ? rowsAround(target) : []);
             if (target) {
                 target.row.classList.add('is-drop-' + target.place);
+                // 付け終えてから覚える。途中で例外になっても、次に印を外すところでまた落ちないように
+                marked = target;
             }
-            shiftRows(target && target.place !== 'into' ? rowsAround(target) : []);
         }
 
         function waitToOpen(row) {

@@ -684,8 +684,9 @@ function treeSort() {
     return state ? state.getAttribute('data-sort') : '';
 }
 
+// ノードの行。プラグイン（OnManagerNodePrerender・OnManagerNodeRender）が別の HTML に替えていれば null
 function treeNodeRow(node) {
-    return node.querySelector(':scope > .tree-row');
+    return node ? node.querySelector(':scope > .tree-row') : null;
 }
 
 // 同じ箱の、すぐ次（前）のリソースのノード
@@ -697,19 +698,12 @@ function treeSiblingNode(node, forward) {
     return el;
 }
 
-// 続きを読み込む形の箱では、フォルダーが先、ページが後に並ぶ（境目は nodes.php の data-tree-split）。境目の前後が同じ側か
-function isSameTreeSplitSide(from, ref) {
-    var box = ref.closest('.tree-children');
-    var split = box ? box.querySelector(':scope > [data-tree-split]') : null;
-    if (!split) {
-        return true;
-    }
-    function isPage(node) {
-        return box === node.closest('.tree-children')
-            ? !!(split.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING)
-            : treeNodeRow(node).classList.contains('is-leaf');
-    }
-    return isPage(from) === isPage(ref);
+// 続きを読み込む形の箱では、フォルダーが先、ページが後に並ぶ（nodes.php が境目に data-tree-split を付ける）。
+// その箱では、フォルダーどうし・ページどうしの間だけに入れられる
+function isSameTreeSplitSide(fromRow, refRow) {
+    var box = refRow.closest('.tree-children');
+    return !box || !box.querySelector(':scope > [data-tree-split]')
+        || fromRow.classList.contains('is-leaf') === refRow.classList.contains('is-leaf');
 }
 
 // 行の間への差し込み。ref のノードの前（before）か後ろ（after）に入れる。入れられない・今の場所と変わらないなら null
@@ -724,15 +718,19 @@ function treeGapTarget(from, ref, side) {
         }
     }
     var parent = treeNodeParentId(ref);
-    var parentNode = parent ? document.getElementById('node' + parent) : null;
-    if (from.contains(ref) || treeSiblingNode(ref, side === 'after') === from || !isSameTreeSplitSide(from, ref)
-        || (parent ? !parentNode || isTreeRowFixed(treeNodeRow(parentNode)) : !tree.placement.canUseRoot)) {
-        return null;
-    }
+    var parentRow = parent ? treeNodeRow(document.getElementById('node' + parent)) : null;
     // 同じ隙間は、上の行からでも下の行からでも、同じ 1 本の線にする（下の行の前。箱の最後だけは上の行の後ろ）
     var next = side === 'before' ? ref : treeSiblingNode(ref, true);
+    var row = treeNodeRow(next || ref);
+    var fromRow = treeNodeRow(from);
+    var refRow = treeNodeRow(ref);
+    if (!row || !fromRow || !refRow || from.contains(ref) || treeSiblingNode(ref, side === 'after') === from
+        || !isSameTreeSplitSide(fromRow, refRow)
+        || (parent ? !parentRow || isTreeRowFixed(parentRow) : !tree.placement.canUseRoot)) {
+        return null;
+    }
     return {
-        row: treeNodeRow(next || ref),
+        row: row,
         place: next ? 'before' : 'after',
         parent: parent,
         ref: treeNodeId(ref),
@@ -980,8 +978,8 @@ function shownTreeRows(into, inserted) {
 // options.inserted: 別の親から、行の間へ入れたとき true
 function refreshTreeInPlace(options) {
     var opts = options || {};
-    var arrived = opts.inserted ? document.getElementById('node' + opts.reveal) : null;
-    var shown = shownTreeRows(opts.revealIn || 0, !!arrived && treeNodeRow(arrived).classList.contains('is-leaf'));
+    var arrived = opts.inserted ? treeNodeRow(document.getElementById('node' + opts.reveal)) : null;
+    var shown = shownTreeRows(opts.revealIn || 0, !!arrived && arrived.classList.contains('is-leaf'));
     var shownParam = Object.keys(shown).map(function (id) {
         return id + ':' + shown[id];
     }).join('|');
