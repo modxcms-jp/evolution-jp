@@ -45,7 +45,7 @@
 
 ### 行の値
 
-`OnManagerNodePrerender` の中で `$modx->event->cm->setParam('名前', 値)` と書くと、その行の値が変わる（読むのは `$modx->event->params['名前']`）。`$modx->event->vars` や、変数 `$icon` などを書き換えても変わらない。どれも HTML としてそのまま出るので、変える値は `hsc_for_tpl()` でエスケープしてから渡す。
+`OnManagerNodePrerender` の中で `$modx->event->cm->setParam('名前', 値)` と書くと、その行の値が変わる（読むのは `$modx->event->params['名前']`）。`$modx->event->vars` や、変数 `$icon` などを書き換えても変わらない。値は HTML としてそのまま出るので、値に入れる題名などの文字を `hsc_for_tpl()` でエスケープする（`nodetitleDisplay` のような HTML の値では、中に入れる文字だけ。タグごと通すと、タグが文字で出る）。
 
 | 名前 | 中身 |
 | --- | --- |
@@ -73,7 +73,7 @@ if ($modx->event->name === 'OnManagerNodePrerender' && $modx->event->params['id'
 }
 ```
 
-`OnManagerNodeRender` には、上の値に加えて、できた行の HTML が `node` で渡る。一部を変えるときは、変えた `node` を返す。
+`OnManagerNodeRender` には、上の値に加えて、できた行の HTML が `node` で渡る。一部を変えるときは、変えた `node` を返す。返した HTML は、プラグインの分がすべてつながって出る。2 つのプラグインが行を返すと、同じ行が 2 つ出るので、行を返すプラグインは 1 つにする。値を変えるだけなら、`OnManagerNodePrerender` の `setParam()` を使う。
 
 ```php
 if ($modx->event->name === 'OnManagerNodeRender') {

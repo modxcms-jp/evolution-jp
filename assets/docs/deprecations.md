@@ -635,7 +635,7 @@ PR・Issue: #2306
 | `openedArray`・`showPopup()`・`menuHandler()`・`treeAction()`・`toggleNode()`・`setSelected()`・`loadMoreNodes()`・`showSorter()` など、`tree.js` の関数と変数 | なし（内部のもの） |
 | `updateTree()`・`restoreTree()`・`expandTree()`・`collapseTree()`・`saveFolderState()`（`tree.` を付けない書き方） | `tree.updateTree()` のように `tree.` を付ける |
 | `tree.resizeTree()` | なし（何もしない関数だった） |
-| `tree.ca` の値 `docinfo`・`doclist` | `open`（開く画面は行の `data-screen` が決める） |
+| `tree.ca` の値 `docinfo`・`doclist` | `open`（開く画面は行の `data-screen` が決める）。`docinfo`・`doclist` を入れると、行を押しても開かない |
 
 `tree.ca`・`tree.updateTree()`・`tree.restoreTree()`・`tree.saveFolderState()`・`tree.expandTree()`・`tree.collapseTree()`・`tree.reload()` と、選ぶ画面が用意する `setMoveValue()`・`setParent()`・`setLink()` は、今までどおり使える。
 
