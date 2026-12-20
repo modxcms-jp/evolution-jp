@@ -1,5 +1,6 @@
-// 右クリックメニュー（manager/includes/controls/contextmenu.php の ContextMenu）の部品。
-// 開閉・位置・キーボード・状態での項目の出し分け・表の行からの開き方（bindRows）を持つ。
+// 共通のメニュー（manager/includes/controls/contextmenu.php の ContextMenu）の部品。popover（popover="manual"）で開く。
+// 開閉・位置・キーボード・状態での項目の出し分け・表の行からの開き方（bindRows）・ボタンからの開き方を持つ。
+// メニューの要素は ContextMenu::render() が出す。要素の style を直接変えて出す書き方は使えない（open()・hide() を使う）。
 // 使い方（行のメニュー）:
 //   Evo.ready(function () {
 //       EvoContextMenu.bindRows({
@@ -11,7 +12,11 @@
 //       });
 //   });
 // 開く要素は表の中の button[data-row-menu="<id>"]（クリック）と、[data-row-menu]（右クリック・メニューキー）。
-// シェルは画面を開き直すたびにスクリプトを動かし直すので、登録は 1 回だけにする。
+// 使い方（ボタン）: <button type="button" data-menu-button="<メニューの id>" aria-haspopup="menu" aria-expanded="false">。
+// ContextMenu::forButton() で作ったメニューを、ボタンの下に出す（もう一度押すと閉じる。ボタンで ↓・↑ を押しても開く。↑ は末尾の項目から）。
+// 閉じるのは、どこかのクリック（メニューの中を含む）・Esc・Tab・ウィンドウの大きさの変更・iframe（TinyMCE の本文など）を押したとき。
+// シェルは画面を開き直すたびにスクリプトを動かし直す。登録は 1 回だけにする（二重に読んでも害はない）。
+// header.inc.php が読むほか、ContextMenu::render() も出す（ヘッダーを通らないモジュールでも使えるように）。
 if (!window.EvoContextMenu) {
     window.EvoContextMenu = {};
     (function () {
@@ -26,6 +31,11 @@ if (!window.EvoContextMenu) {
             });
         }
 
+        // キーボード（Enter・Space）で押したクリックか。座標を持たない（Chromium は detail が 0、Firefox は座標が 0・0）
+        api.isKeyboardClick = function (e) {
+            return e.detail === 0 || (e.clientX === 0 && e.clientY === 0);
+        };
+
         api.get = function (id) {
             return document.getElementById(id);
         };
@@ -35,11 +45,21 @@ if (!window.EvoContextMenu) {
             if (!menu) {
                 return;
             }
-            menu.style.visibility = 'hidden';
+            if (menu.matches(':popover-open')) {
+                menu.hidePopover();
+            }
             if (current && current.menu === menu) {
-                current = null;
+                release();
             }
         };
+
+        // 開いている印（aria-expanded）を戻して、今開いているメニューを空にする
+        function release() {
+            if (current.opener && current.opener.hasAttribute('aria-expanded')) {
+                current.opener.setAttribute('aria-expanded', 'false');
+            }
+            current = null;
+        }
 
         // 開いているメニューを閉じる。focusOpener が真なら、開いた要素へフォーカスを戻す
         function close(focusOpener) {
@@ -47,8 +67,11 @@ if (!window.EvoContextMenu) {
                 return;
             }
             const opener = current.opener;
-            current.menu.style.visibility = 'hidden';
-            current = null;
+            const menu = current.menu;
+            release();
+            if (menu.matches(':popover-open')) {
+                menu.hidePopover();
+            }
             if (focusOpener && opener && opener.isConnected) {
                 opener.focus();
             }
@@ -101,15 +124,27 @@ if (!window.EvoContextMenu) {
         //   anchor: 押した要素。メニューキー・Enter で開くときに、この要素の下に出す
         //   rtl: 右から左に書く言語。押した位置の左側に出す
         //   opener: 閉じたときにフォーカスを戻す要素
-        // 下と横にはみ出すぶんだけ画面の中へ戻し、最初の項目へフォーカスを移す
+        //   focus: 'last' なら末尾の項目へ、それ以外は最初の項目へフォーカスを移す
+        // ボタンのメニュー（ContextMenu::forButton()。メニューの要素に data-menu-below）は、anchor（ボタン）の下に、ボタンの端にそろえて出す。
+        // 下と横にはみ出すぶんだけ画面の中へ戻す
         api.open = function (menu, opts) {
             close(false);
+            // 位置を測るため、先に開いて原点に置く（popover は閉じていると大きさが 0）
             menu.style.left = '0px';
             menu.style.top = '0px';
+            menu.showPopover();
             const origin = menu.getBoundingClientRect();
             let x;
             let y;
-            if (opts.anchor) {
+            if (opts.anchor && menu.hasAttribute('data-menu-below')) {
+                // 間隔とはみ出しは context-menu.css の --evo-menu-gap・--evo-menu-overhang（px）
+                const style = getComputedStyle(menu);
+                const gap = parseFloat(style.getPropertyValue('--evo-menu-gap')) || 0;
+                const overhang = parseFloat(style.getPropertyValue('--evo-menu-overhang')) || 0;
+                const rect = opts.anchor.getBoundingClientRect();
+                x = opts.rtl ? rect.left - overhang : rect.right + overhang - origin.width;
+                y = rect.bottom + gap;
+            } else if (opts.anchor) {
                 const rect = opts.anchor.getBoundingClientRect();
                 x = opts.rtl ? rect.right - origin.width : rect.left;
                 y = rect.bottom;
@@ -123,13 +158,34 @@ if (!window.EvoContextMenu) {
             y = Math.max(0, Math.min(y, maxY));
             menu.style.left = (x - origin.left) + 'px';
             menu.style.top = (y - origin.top) + 'px';
-            menu.style.visibility = 'visible';
             current = {menu: menu, opener: opts.opener || null};
-            const first = itemsOf(menu)[0];
-            if (first) {
-                first.focus({preventScroll: true});
+            if (current.opener && current.opener.hasAttribute('aria-expanded')) {
+                current.opener.setAttribute('aria-expanded', 'true');
+            }
+            const list = itemsOf(menu);
+            const target = opts.focus === 'last' ? list[list.length - 1] : list[0];
+            if (target) {
+                target.focus({preventScroll: true});
             }
         };
+
+        // ボタンで開くメニュー。もう一度押すと閉じる
+        function toggleButton(button, focus) {
+            const menu = api.get(button.dataset.menuButton);
+            if (!menu) {
+                return;
+            }
+            if (current && current.menu === menu && focus === undefined) {
+                close(false);
+                return;
+            }
+            api.open(menu, {
+                anchor: button,
+                rtl: getComputedStyle(document.documentElement).direction === 'rtl',
+                opener: button,
+                focus: focus
+            });
+        }
 
         // 表の中の行のメニューを開く。cfg は上の使い方の通り。同じ表に 2 回付けない
         api.bindRows = function (cfg) {
@@ -166,7 +222,7 @@ if (!window.EvoContextMenu) {
                 const el = e.target.closest('button[data-row-menu]');
                 if (el) {
                     // Enter・Space で押したクリックは座標を持たない（detail が 0）
-                    show(e, el, e.detail === 0);
+                    show(e, el, api.isKeyboardClick(e));
                 }
             });
 
@@ -188,6 +244,12 @@ if (!window.EvoContextMenu) {
 
         // 開いているメニューの中のキー操作
         document.addEventListener('keydown', function (e) {
+            const button = e.target.closest ? e.target.closest('[data-menu-button]') : null;
+            if (button && (!current || current.opener !== button) && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+                e.preventDefault();
+                toggleButton(button, e.key === 'ArrowUp' ? 'last' : 'first');
+                return;
+            }
             if (!current || !current.menu.contains(document.activeElement)) {
                 return;
             }
@@ -234,9 +296,36 @@ if (!window.EvoContextMenu) {
             }
         });
 
-        // 外のクリックで閉じる（メニューを開いたクリックは stopPropagation で、ここへ届かない）
-        document.addEventListener('click', function () {
+        // どこかのクリックで閉じる（メニューの中を含む。行のメニューを開いたクリックは stopPropagation で、ここへ届かない）。
+        // ボタンのメニューは、ボタンのクリックで開閉する
+        document.addEventListener('click', function (e) {
+            const button = e.target.closest ? e.target.closest('[data-menu-button]') : null;
+            if (button) {
+                toggleButton(button);
+                return;
+            }
             close(false);
+        });
+
+        // 右クリック（ツリーなど）・シェルが画面を替えたとき（戻る・進む）も閉じる
+        document.addEventListener('contextmenu', function () {
+            close(false);
+        });
+        document.addEventListener('evoshell:load', function () {
+            close(false);
+        });
+
+        window.addEventListener('resize', function () {
+            close(false);
+        });
+
+        // iframe の中を押しても、親のページには click が届かない。フォーカスが iframe に移ったら閉じる
+        window.addEventListener('blur', function () {
+            setTimeout(function () {
+                if (document.activeElement && document.activeElement.tagName === 'IFRAME') {
+                    close(false);
+                }
+            }, 0);
         });
     })();
 }

@@ -109,6 +109,7 @@ $_country_lang = userFormCountries();
                     <?= lang('update') ?>
                 </a>
             </li>
+            <li><a href="index.php?a=28" onclick="EvoShell.go(this.getAttribute('href')); return false;"><?= lang('change_password') ?></a></li>
             <li><a href="#" onclick="EvoShell.go('index.php?a=2');"><?= lang('cancel') ?></a></li>
         </ul>
     </div>

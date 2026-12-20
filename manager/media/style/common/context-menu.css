@@ -1,5 +1,5 @@
 /*
- * 右クリックメニュー。ツリーのメニュー（#mx_contextmenu、tree.php）と、一覧の操作メニュー（.contextMenu、controls/contextmenu.php）は同じ見た目にする。
+ * 共通のメニュー（右クリック・ボタンで開く）。ツリーのメニュー（#mx_contextmenu、tree.php）と、一覧の操作メニュー（.contextMenu、controls/contextmenu.php）は同じ見た目にする。
  * 幅・行の高さ・余白は全テーマ共通。地・枠・角・影・色はテーマが :root の --context-menu-* で決める（theme-variables.md の「右クリックメニュー」）。
  * 既定値は RevoClassic の値。
  */
@@ -25,6 +25,21 @@
     /* 一覧の操作メニューは、項目が折り返さない幅にする（呼び出し側の幅は最小の幅） */
     .contextMenu {
         width: max-content;
+    }
+
+    /* popover で開く（トップレイヤー）。位置は context-menu.js が left・top に書く。
+       ブラウザーの既定（中央寄せの inset: 0・margin: auto）を打ち消す */
+    .contextMenu[popover] {
+        position: fixed;
+        inset: auto;
+        margin: 0;
+    }
+
+    /* ボタンで開くメニュー: ボタンの下端からの間隔と、ボタンの端からはみ出させる幅（context-menu.js が読む。px で書く） */
+    .contextMenu[data-menu-below] {
+        --evo-menu-gap: var(--context-menu-button-gap, 0px);
+        --evo-menu-overhang: var(--context-menu-button-overhang, 0px);
+        font-weight: normal;
     }
 
     #mx_contextmenu {
@@ -69,6 +84,20 @@
 
     :is(#mx_contextmenu .menuLinkDisabled, .cntxMnuItemDisabled) {
         color: var(--context-menu-item-disabled-color, #787878);
+        cursor: default;
+    }
+
+    /* リンクの項目（ボタンで開くメニュー）。下線を付けない（フォーカスの見た目は項目の共通の規則） */
+    a.cntxMnuItem:any-link {
+        text-decoration: none;
+    }
+
+    /* 押せない行（バージョンの表示など） */
+    .cntxMnuLabel {
+        padding: var(--space-1, 4px) var(--space-3, 12px);
+        color: var(--context-menu-item-color, var(--gray-900, #222));
+        font-size: .9em;
+        opacity: .6;
         cursor: default;
     }
 

@@ -439,7 +439,7 @@ return [
     "folder" => 'Folder',
     "fmp_link_invalid" => 'This password reset link is invalid or has expired. Please request a new one.',
     "forgot_password_email_fine_print" => '* The URL above will expire once you change your password or after today.',
-    "forgot_password_email_instructions" => 'From there you will be able to change your password from the My Account menu.',
+    "forgot_password_email_instructions" => 'You can then change your password on the page that opens.',
     "forgot_password_email_intro" => 'A request has been made to change the password on your account.',
     "forgot_password_email_link" => 'Click here to complete the process.',
     "forgot_your_password" => 'Forgot your password?',
@@ -564,7 +564,7 @@ return [
     "manager_error_guide_message" => 'An error occurred in the manager. Please contact the site administrator.',
     "manager_error_guide_trace_id" => 'Error ID',
     "manager_lockout_message" => 'You are currently logged into the Content Manager. If you would like to close your login session please click the "Logout" button. <p />To go to your startup or home page click the "Home" button.',
-    "manager_permissions" => 'Manager Permissions',
+    "manager_permissions" => 'User Groups',
     "manager_safe_mode_button_disable" => 'Disable Safe Mode',
     "manager_safe_mode_button_enable" => 'View in Safe Mode',
     "manager_safe_mode_nav_disable" => 'Disable Safe Mode',
@@ -1125,7 +1125,6 @@ return [
     "use_alias_path_title" => 'Use Friendly URL alias path',
     "use_editor_message" => 'Enable editing with a Rich Text Editor (RTE). This setting applies to all Resources, but can be overridden in the User settings.',
     "use_editor_title" => 'Enable editor',
-    "user" => 'User',
     "user_block" => 'Blocked',
     "user_blockedafter" => 'Blocked After',
     "user_blockeduntil" => 'Blocked Until',
@@ -1160,7 +1159,7 @@ return [
     "user_use_config" => 'Use System Configuration Setting',
     "user_zip" => 'Zip',
     "username" => 'Username',
-    "users" => 'Security',
+    "users" => 'Users',
     "value" => 'Value',
     "view" => 'View',
     "view_logging" => 'Manager Actions',
@@ -1172,7 +1171,7 @@ return [
     "web_access_permissions" => 'Web access permissions',
     "web_access_permissions_user_groups" => 'Web User groups',
     "web_access_permissions_users_in_group" => 'Web Users in group:',
-    "web_permissions" => 'Web Permissions',
+    "web_permissions" => 'Web User Groups',
     "web_user_management_msg" => 'Choose the web User you wish to edit. Web Users are those Users who are only allowed to log into the web site',
     "web_user_management_title" => 'Web Users',
     "web_user_title" => 'Create/edit Web User',
@@ -1422,7 +1421,7 @@ return [
     "tree_pin" => 'Pin the tree pane width (stop narrowing it automatically)',
 
 
-    "resources_list" => 'Resources List',
+    "resources_list" => 'Resources',
 
 
     "template_parent" => 'Template parent',
@@ -1792,4 +1791,10 @@ return [
     "element_prop_error_bad_name" => '"%1$s" cannot be used as a name. Use a name that starts with a letter or _ and has only letters, digits, _, . and - (up to %2$d characters).',
     "element_prop_error_duplicate" => '"%s" is already used as a name.',
     "element_prop_error_empty_name" => 'A row has a value but no name.',
+    "menu_site" => 'Site',
+    "menu_site_schedule" => 'Publishing Schedule',
+    "menu_user_manage" => 'Manager Users',
+    "menu_web_user_manage" => 'Web Users',
+    "menu_role_manage" => 'Roles',
+    "menu_module_management" => 'Edit Modules',
 ];

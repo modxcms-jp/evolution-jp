@@ -14,7 +14,8 @@
 - [x] (2026-12-18) M0: main のメニューの出力を 7 人分記録する（`main-menu.json`）・main の DB を控える
 - [x] (2026-12-18) M1: メニューの定義を `menu.php` の 1 か所にし、設定の画面・保存・既定値・言語キーを消し、マイグレーションを足す（メニューの HTML は main と同じ）
 - [x] (2026-12-18) M2（PR 1 のブランチ `feat/2287-retire-topmenu-core` は作成済み、push と PR は未）: 設定の廃止の docs・検証のスクリプト・通しの検証 → PR 1
-- [ ] M3: メニューのタブの名前・項目名・並びの見直し（案 B）・お試し環境 → PR 2
+- [x] (2026-12-18) M3（実装・検証・docs。お試し環境は渡し済みでレビュー待ち）: メニューのタブの名前・項目名・並びの見直し（案 B）・お試し環境 → PR 2
+- [x] (2026-12-19) M3 の追加（本人の判断）: 右上のユーザーのメニュー（アイコン・名前のボタンを押すと開く。プロフィール・パスワード変更・ヘルプ・ログアウト・バージョン）を、共通のメニューの部品（`ContextMenu`・`EvoContextMenu`）を広げて popover で作った。main の #2319 の作り（`bindRows()`・`open()`・キーボード）を正にして載せ直した
 
 ## Surprises & Discoveries
 
@@ -63,6 +64,13 @@
 - 2026-12-18 / Claude（planner）/ 決定: `assets/docs/migrations.md` の「利用者の設定を上書きしない」に、廃止した設定の行は値を問わず消し、既定値と違う値は元の値を警告で残す、という例外を書き足す。xhtml_urls（「いいえ」を選んだサイトの値も消した）で既にそうしているが、決まりに書かれていない。
 - 2026-12-18 / Claude（planner）/ 決定: `assets/docs/core-issues.md` には足さない。メニューとダッシュボードが同じ画面の入口の権限を別々に書いている点（例: バックアップは両方が `hasPermission('bk_manager')`）は見つけたが、権限の整理は 1.4 の権限の作業（#1357 の続き）の範囲で扱う。
 - 要確認（M1 で確かめる）: `setup-site.js` で入れたサンプルのサイトに、有効なモジュールがあるか（`php evo.php db:query "SELECT id,name,disabled FROM modx_site_modules"`）。無ければ M0 の 2 で 1 つ足す（「モジュール」のタブを出すため）。
+
+- 2026-12-19 / 本人 / 決定（右上のユーザーのメニュー）: 右上のユーザー名のリンク・ヘルプ・ログアウト・バージョンの表示を、ユーザーのアイコンと名前のボタンにまとめ、押すと開くメニュー（プロフィール・パスワード変更・ヘルプ・ログアウト・バージョン）にする。項目の出し分けは変えない（プロフィール・パスワード変更は `change_password`、ヘルプは `help`）。
+- 2026-12-19 / 本人 / 決定（共通のメニューの部品）: メニューを出す場面はほかにもあるので、右上のためだけの部品は作らず、今の共通の部品 `ContextMenu`・`EvoContextMenu` を広げる。右クリックに加えて「ボタンを押して開く（ボタンの下に出す）」形を足し、popover で開く。ファイルブラウザーの自前のメニュー（`manager/media/browser/evo/js/contextmenu.js`）を移すのは別の Issue。
+- 2026-12-19 / 本人 / 決定（互換）: 外のモジュール・プラグインが `render()` の結果を JS で `style` を直接変えて出す古い書き方への互換は持たない。`deprecations.md` の「共通のメニュー（ContextMenu・EvoContextMenu）」で、`EvoContextMenu.open()`・`hide()` への直し方を知らせる。
+- 2026-12-19 / 本人 / 決定: `ContextMenu::render()` が JS（`context-menu.js`）と CSS も出す。ただし `header.inc.php` を通る全体のページと、断片の応答では出さない（`ContextMenu::markAssetsLoaded()`）。ヘッダーを通らない、完全な HTML を出すモジュールでも使えるため。
+- 2026-12-19 / 本人 / 決定: 古いブラウザーは考えない。popover に対応した今のブラウザー（Chrome・Edge 114 以降、Firefox 125 以降、Safari 17 以降）を `README.md` の動作要件に書く。
+- 2026-12-19 / Claude / 決定: main の #2090・#2319（`e64d27092` など。行のメニューの開閉・位置・出し分け・キーボードを `EvoContextMenu` に共通化）が先に同じ部品を作り直していたので、その作り（`bindRows()`・`open()`・`applyState()`・キー操作）を正にして、popover での開閉とボタンで開く形（`data-menu-button`）をその上に載せた。同じ機能を重ねて持たない。ユーザー・ウェブユーザー・モジュールの一覧は、main の `open()` に替えた（位置は押した位置の +10px で、画面の中に収める）。
 
 ## Outcomes & Retrospective
 
@@ -293,6 +301,7 @@ DocumentParser（`executeParser()` などの公開側の流れ）には影響し
 - どの利用者にも、出る項目の行き先（`href`）の集合が main と同じ（権限の出し分けが変わらない）。
 - 画面の見出し（a=75・99・86・106・70 など）とダッシュボードの文言は main と同じ（メニュー用のキーを足した項目）。
 - シェルの動き（`aria-current`・`--shell-menu-height`）が、「既定の設定のサイトでメニューが変わらない」と同じく動く。同梱の 7 テーマで、幅 1024px と 1280px のときにタブが重ならない（画面写真）。
+- 右上のユーザーのメニューが、ボタンで開閉でき（もう一度押すと閉じる・Esc・Tab）、キーボードだけで選べ、項目が権限どおり。右クリックのメニュー（子リソースの一覧・ユーザー・モジュール・ツリー）が main と同じ項目・開閉で動く。
 - `smoke.js` が全部 PASS。`lang-key-lint.php` が違反なし。
 
 ### Issue のやることとの対応
@@ -377,5 +386,5 @@ DocumentParser（`executeParser()` などの公開側の流れ）には影響し
 ## Interfaces and Dependencies
 
 - 無くなるもの: グローバル設定 `topmenu_site`・`topmenu_element`・`topmenu_security`・`topmenu_user`・`topmenu_tools`・`topmenu_reports`（`config('topmenu_*')` は null、`[(topmenu_*)]` は空）、グローバル設定の小見出し「メニュー」、設定の行の型 `topmenu`（`EvoSettingsForm`）、`setModifiedConfig()`（`save_settings.processor.php`）、`menu.php` の関数 `buildMenu()`、言語キー `settings_section_menu`・`topmenu_items_title`・`topmenu_items_message`、`20261218_100000_split_element_menu.php` の警告。M3 で、タブ 1 つ（id 7）。
-- 足すもの: マイグレーション `<ID>_retire_topmenu_settings`。M3 で、メニュー用の言語キー `menu_*`（見出しと共用のキーの項目の分）。プロフィールの画面の「パスワード変更」のボタン。
-- 変えないもの: 項目ごとの権限の判定と行き先、画面の見出し、`EvoElementList::entrances()`、`ManagerAPI` の権限の表、`EvoShell.reloadMenu()`、モジュールのタブの作り、ダッシュボード、DB のスキーマ、イベント（メニューに項目を足すイベントは作らない）。M1・M2 では、メニューの HTML（タブの id・並び・名前・項目の HTML）も変えない。
+- 足すもの: 共通のメニューの、ボタンで開く形（`ContextMenu::forButton()`・`addLink()`・`addLabel()`・`buttonAttributes()`・`markAssetsLoaded()`、`EvoContextMenu` の `data-menu-button`）と popover での開閉、右上のユーザーのメニュー、テーマの変数 `--context-menu-button-gap`・`--context-menu-button-overhang`、README の動作要件のブラウザー。マイグレーション `<ID>_retire_topmenu_settings`。M3 で、メニュー用の言語キー `menu_*`（見出しと共用のキーの項目の分）。プロフィールの画面の「パスワード変更」のボタン。
+- 変えないもの: ツリーの `#mx_contextmenu`、項目ごとの権限の判定と行き先、画面の見出し、`EvoElementList::entrances()`、`ManagerAPI` の権限の表、`EvoShell.reloadMenu()`、モジュールのタブの作り、ダッシュボード、DB のスキーマ、イベント（メニューに項目を足すイベントは作らない）。M1・M2 では、メニューの HTML（タブの id・並び・名前・項目の HTML）も変えない。
