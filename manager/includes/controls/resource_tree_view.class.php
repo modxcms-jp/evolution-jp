@@ -56,7 +56,7 @@ final class ResourceTreeView
             return $count ? $this->rows($result, $indent) : $this->emptyRow();
         }
 
-        $output = $this->rows($this->select('isfolder=1 AND ' . $where), $indent, $mode === 'container_only');
+        $output = $this->rows($this->select('isfolder=1 AND ' . $where, '', $mode === 'container_only'), $indent);
         if ($mode === 'container_only') {
             return $output;
         }
@@ -112,7 +112,8 @@ final class ResourceTreeView
         return $limit < $count ? 'too_many' : '';
     }
 
-    private function select(string $where, string $limit = '')
+    /** $withChildFolders: 子のフォルダーの有無（has_child_folders）も取る。フォルダーだけを出すときの、開閉のアイコンに使う */
+    private function select(string $where, string $limit = '', bool $withChildFolders = false)
     {
         $access = manager()->documentAccessCondition('sc');
         evo()->loadExtension('REVISION');
@@ -126,17 +127,29 @@ final class ResourceTreeView
             // 右クリックメニューの確認に出す、操作に巻き込まれる子の有無を行ごとに 1 回の問い合わせで取る。
             // 条件の正本は DocAPI: 削除（ゴミ箱に無いリソース）では削除していない子（idsWithLiveChildren()）、
             // 完全に削除（ゴミ箱のリソース）ではすべての子（idsWithChildren()）
-            sprintf(
-                "EXISTS(SELECT 1 FROM %s AS ch WHERE ch.parent=sc.id AND (sc.deleted='1' OR ch.deleted='0')) AS has_affected_children",
-                db()->getFullTableName('site_content')
-            ),
+            $this->childExists("AND (sc.deleted='1' OR ch.deleted='0')") . ' AS has_affected_children',
+            // ツリーに出る子の有無。無いフォルダーは、開閉のアイコンの無い行にする
+            $this->childExists($this->visibleCondition('ch')) . ' AS has_children',
         ];
+        if ($withChildFolders) {
+            $fields[] = $this->childExists('AND ch.isfolder=1 ' . $this->visibleCondition('ch')) . ' AS has_child_folders';
+        }
         // ノード名を日付にするときは、ツリーの行の問い合わせで日付も取る（文書ごとに getDocumentObject() を呼ばない）
         $nameField = config('resource_tree_node_name');
         if (in_array($nameField, self::DATE_FIELDS, true)) {
             $fields[] = sprintf('sc.%s AS node_date', $nameField);
         }
         return db()->select($fields, self::FROM, $where, ResourceTree::orderBy(), $limit);
+    }
+
+    /** 行（sc）の子（ch）の中に、条件に合うものがあるかを返す SQL の式 */
+    private function childExists(string $condition): string
+    {
+        return sprintf(
+            'EXISTS(SELECT 1 FROM %s AS ch WHERE ch.parent=sc.id %s)',
+            db()->getFullTableName('site_content'),
+            $condition
+        );
     }
 
     private function childrenWhere(int $parent): string
@@ -162,13 +175,13 @@ final class ResourceTreeView
      * （判定は ManagerAPI::documentAccessCondition()。tree_show_protected は表示だけの設定で、
      * 開けない文書は has_access=0 の印つきで出す）。削除済みは ResourceTree::showsDeleted() のときだけ含める
      */
-    private function visibleCondition(): string
+    private function visibleCondition(string $alias = 'sc'): string
     {
-        $access = config('tree_show_protected') ? '' : manager()->documentAccessCondition('sc');
-        return ($access === '' ? '' : 'AND ' . $access) . (ResourceTree::showsDeleted() ? '' : ' AND sc.deleted=0');
+        $access = config('tree_show_protected') ? '' : manager()->documentAccessCondition($alias);
+        return ($access === '' ? '' : 'AND ' . $access) . (ResourceTree::showsDeleted() ? '' : " AND {$alias}.deleted=0");
     }
 
-    private function rows($result, int $indent, bool $containerOnly = false): string
+    private function rows($result, int $indent): string
     {
         $output = '';
         $ph = [];
@@ -181,7 +194,7 @@ final class ResourceTreeView
                 continue;
             }
 
-            $hasChildren = $this->hasChildren($id);
+            $hasChildren = (bool)$row['has_children'];
             $ph['fid'] = "'f{$id}'";
             $ph['indent'] = $indent + 1;
             $ph['private_status'] = ($row['privateweb'] == 1 || $row['privatemgr'] == 1) ? '1' : '0';
@@ -192,9 +205,7 @@ final class ResourceTreeView
             $open = $hasChildren
                 && ($this->expandAll === 1 || ($this->expandAll === 2 && in_array($id, $this->opened)));
             $sign = $open ? 'minusnode' : 'plusnode';
-            $ph["_style_tree_{$sign}"] = style(
-                $containerOnly && !$this->hasChildFolders($id) ? 'tree_blanknode' : "tree_{$sign}"
-            );
+            $ph["_style_tree_{$sign}"] = style(($row['has_child_folders'] ?? true) ? "tree_{$sign}" : 'tree_blanknode');
             $output .= $this->node($hasChildren ? $this->folderTemplate($open) : $this->pageTemplate(), $ph);
             if ($open) {
                 if ($this->expandAll === 1) {
@@ -204,17 +215,6 @@ final class ResourceTreeView
             }
         }
         return $output;
-    }
-
-    private function hasChildren($id): bool
-    {
-        $where = sprintf('sc.parent=%d %s', (int)$id, $this->visibleCondition());
-        return db()->count(db()->select('sc.id', '[+prefix+]site_content AS sc', $where, '', '1')) > 0;
-    }
-
-    private function hasChildFolders($id): bool
-    {
-        return db()->count(db()->select('sc.id', self::FROM, 'isfolder=1 AND ' . $this->childrenWhere((int)$id))) > 0;
     }
 
     /** 行のひな形に差し込む値。OnManagerNodePrerender・OnManagerNodeRender にも渡る */
