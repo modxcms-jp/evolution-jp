@@ -80,11 +80,21 @@ final class EvoUrlPathConflict
 
     /**
      * 保存・移動・複製のあとに、ぶつかるリソースがあれば、次の画面で警告のダイアログを 1 つ出す（処理は通す）。
-     * 複数のリソースがぶつかるときは、1 つのダイアログに、リソースごとの文言を並べる。
      *
      * @param int[] $ids 調べるリソースの ID（子孫は調べない）
      */
     public static function noticeForDocuments(array $ids): void
+    {
+        manager()->noticeDialog(self::messagesForDocuments($ids), lang('notice_url_conflict_title'));
+    }
+
+    /**
+     * ぶつかるリソースの警告の文（HTML。見出しは notice_url_conflict_title）。ぶつからなければ空文字。
+     * 複数のリソースがぶつかるときは、リソースごとの文言を並べる
+     *
+     * @param int[] $ids 調べるリソースの ID（子孫は調べない）
+     */
+    public static function messagesForDocuments(array $ids): string
     {
         $messages = [];
         foreach ($ids as $id) {
@@ -98,9 +108,6 @@ final class EvoUrlPathConflict
             }
             $messages[] = sprintf(lang('notice_url_conflict_' . $conflict['kind']), ...$args);
         }
-        if (!$messages) {
-            return;
-        }
-        manager()->noticeDialog(implode('<br><br>', $messages), lang('notice_url_conflict_title'));
+        return implode('<br><br>', $messages);
     }
 }

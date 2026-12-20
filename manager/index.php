@@ -589,6 +589,9 @@ switch (manager()->action) {
     case 145: // 移動・削除を元に戻す（知らせの「元に戻す」）
         include_once($prc_path . 'document/undo_document.processor.php');
         break;
+    case 146: // リソースを別の親の下へ置く（リソースツリーのドラッグ）
+        include_once($prc_path . 'document/place_document.processor.php');
+        break;
     case 61: // get the processor for publishing content
         include_once($prc_path . 'document/publish_content.processor.php');
         break;
@@ -929,6 +932,7 @@ switch (manager()->action) {
     case 999:
     case 144: // 1 件ごとに、element_operation.processor.php が ID と名前つきで書く
     case 145: // 1 件ごとに、undo_document.processor.php が ID と名前つきで書く
+    case 146: // 動かしたときだけ、place_document.processor.php が ID と名前つきで書く
         break;
     default:
         if (!$isRawSystemLogRequest) {

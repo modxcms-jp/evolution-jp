@@ -1721,6 +1721,47 @@ class DocAPI
     }
 
     /**
+     * 文書の公開側の URL（サイトのルートからの相対。エンコードしない）を、DB に保存されている値から組み立てる。
+     * 移動などの前後で URL が変わったかを、同じ要求の中で比べるためのもの（makeUrl() は結果を要求のあいだ覚えるので、
+     * 変わったあとの URL を返さない）。組み立て方は makeUrl() と同じ。OnMakeUrl のプラグインが作る URL は見ない。
+     * 画面に URL を出すときは makeUrl() を使う
+     *
+     * @param int[] $ids
+     * @return array<int, string> ID => URL。フレンドリー URL が無効なら空（URL は ID だけで決まり、変わらない）。
+     *     サイトの開始ページ・外部の URL へのウェブリンク・存在しない文書は、入れない（場所によって変わる URL を持たない）
+     */
+    public function urlPaths(array $ids): array
+    {
+        if (!evo()->config('friendly_urls')) {
+            return [];
+        }
+        $useAlias = (bool)evo()->config('friendly_alias_urls');
+        $usePath = $useAlias && evo()->config('use_alias_path') == '1';
+        $paths = [];
+        foreach (array_unique(array_map('intval', $ids)) as $id) {
+            $row = db()->getRow(db()->select('alias, parent, isfolder, type, content', '[+prefix+]site_content', 'id=' . $id));
+            if (!$row || $id === (int)evo()->config('site_start')) {
+                continue;
+            }
+            if ($row['type'] === 'reference' && !preg_match('@^(\[~)?[0-9]+(~\])?$@', trim($row['content']))) {
+                continue;
+            }
+            $alias = $useAlias && $row['alias'] !== '' ? $row['alias'] : (string)$id;
+            $path = evo()->config('friendly_url_prefix') . $alias
+                . evo()->friendlyUrlSuffix($id, $alias, (int)$row['isfolder'] === 1);
+            $ancestors = $usePath ? manager()->getAncestorIds($id) : [];
+            foreach ($ancestors as $ancestor) {
+                $ancestorAlias = (string)db()->getValue(
+                    db()->select("IF(alias='', id, alias)", '[+prefix+]site_content', 'id=' . (int)$ancestor)
+                );
+                $path = $ancestorAlias . '/' . $path;
+            }
+            $paths[$id] = $path;
+        }
+        return $paths;
+    }
+
+    /**
      * 文書を公開し、キャッシュを消してから、1 件ずつ OnDocPublished（type=manual）を発火する（予約の公開と同じ順）。
      * 未来の公開日と、過ぎた公開終了日は外す
      *
