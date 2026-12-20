@@ -83,10 +83,12 @@ if ($expandAll == 1) {
     );
 }
 
-// ツリーの根を描くときは、ゴミ箱の件数の印を付ける。tree.js の rpcLoadData() が根を描き直すたびに
+// ツリーの根を描くときは、並びとゴミ箱の件数の印を付ける。tree.js の rpcLoadData() が根を描き直すたびに
 // この印でゴミ箱のボタンと帯を決めるので、すべて展開・折りたたむ・読み直しのどれでも付ける。
 // 空になったら、開いていたゴミ箱も閉じる
 if (get_intvar('parent') === 0) {
+    // ツリーの並びの印。tree.js は、menuindex の順のときだけ、行の間に落とせるようにする
+    $output .= sprintf('<span id="treeSortState" hidden data-sort="%s"></span>', hsc(ResourceTree::sortKey()));
     $trashCount = ResourceTree::trashCount();
     if ($trashCount > 0) {
         $output .= sprintf('<span id="binFull" hidden data-count="%d"></span>', $trashCount);
@@ -345,6 +347,8 @@ function getNodes($indent, $parent = 0, $expandAll=null, $output = '', $offset =
     endwhile;
 
     if ($container_status === 'too_many') {
+        // フォルダーとページの境目の印。ここをまたぐと番号の順と画面の並びが合わないので、tree.js はそれぞれの中だけで並べ替えさせる
+        $output .= '<span hidden data-tree-split></span>';
         $output .= empty($shownRows[$parent])
             ? moreNode($indent, $parent, 0, $remaining)
             : getNodes($indent, $parent, 0, '', 0, $shownRows[$parent]);

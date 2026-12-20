@@ -96,6 +96,91 @@
         inset-block-end: -2px;
     }
 
+    /* 行の間に落とすとき。線の上下の行を、レイアウトを変えずに避けさせ（量は tree-dnd.js が渡す）、開いた隙間に線を引く。
+       線は行に付くので、行が避けた分だけ逆へ動かし、隙間の真ん中に止める。動きを減らす設定では、避けずに線だけを引く */
+    #treeHolder {
+        --tree-drop-shift: 0px;
+        --tree-drop-time: 140ms;
+    }
+
+    .tree-row:is(.is-drop-before, .is-drop-after) {
+        --tree-drop-line-shift: calc(var(--tree-drop-shift) * -1);
+        position: relative;
+    }
+
+    .tree-row.is-drop-after {
+        --tree-drop-line-shift: var(--tree-drop-shift);
+    }
+
+    .tree-row:is(.is-drop-before, .is-drop-after)::before,
+    .tree-row:is(.is-drop-before, .is-drop-after)::after {
+        content: "";
+        position: absolute;
+        inset-inline: 0;
+        height: 0;
+        border-block-start: var(--border-medium, 2px) solid var(--color-primary, #375665);
+        transform: translateY(var(--tree-drop-line-shift));
+        animation: tree-drop-line var(--tree-drop-time) ease-out;
+        pointer-events: none;
+    }
+
+    /* 線の始まりの丸。どの階層に入るかを示す */
+    .tree-row:is(.is-drop-before, .is-drop-after)::before {
+        inset-inline: -6px auto;
+        width: 2px;
+        height: 2px;
+        border: var(--border-medium, 2px) solid var(--color-primary, #375665);
+        border-radius: 50%;
+    }
+
+    .tree-row.is-drop-before::after {
+        inset-block-start: -1px;
+    }
+
+    .tree-row.is-drop-before::before {
+        inset-block-start: -3px;
+    }
+
+    .tree-row.is-drop-after::after {
+        inset-block-end: -1px;
+    }
+
+    .tree-row.is-drop-after::before {
+        inset-block-end: -3px;
+    }
+
+    @keyframes tree-drop-line {
+        from {
+            opacity: 0;
+            transform: none;
+        }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        #treeHolder {
+            --tree-drop-shift: 5px;
+        }
+
+        #treeHolder :is(.tree-row, .tree-root-row) {
+            transition: transform var(--tree-drop-time) ease-out;
+        }
+
+        #treeHolder .is-drop-shift {
+            transform: translateY(calc(var(--drop-shift) * var(--tree-drop-shift)));
+        }
+    }
+
+    /* 移したあと、入った行を短く目立たせる */
+    .tree-row.is-placed {
+        animation: tree-row-placed 1.6s ease-out;
+    }
+
+    @keyframes tree-row-placed {
+        0%, 40% {
+            background-color: color-mix(in srgb, var(--color-primary, #375665) 28%, transparent);
+        }
+    }
+
     /* 並べ替えの枠（tree.php の #floater） */
     #floater {
         display: none;

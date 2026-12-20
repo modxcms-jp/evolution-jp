@@ -1,6 +1,6 @@
 /**
- * ツリーの行をドラッグして、別の行の上に落とす動き。jQuery には依存しない。
- * 持つのは動きだけ（行をつかむ・落とす先の印・待って開く・端での縦の送り）。どの行を動かせるか・どこに落とせるか・
+ * ツリーの行をドラッグして、別の行の上や行の間に落とす動き。jQuery には依存しない。
+ * 持つのは動きだけ（行をつかむ・落とす先の印・行を避けさせる・待って開く・端での縦の送り）。どの行を動かせるか・どこに落とせるか・
  * 落としたら何をするかは、使う側が rules の関数で渡す（リソースツリーは tree.js の resourceTreeDragRules）。
  *
  * EvoTreeDnd.bind(rules)
@@ -10,9 +10,12 @@
  * - rules.type: dataTransfer に入れる独自の種類。text/plain は入れない（本文の入力欄に落としたときに文字が入るため）
  * - rules.value(row): dataTransfer に入れる値
  * - rules.canDrag(row): つかんでよい行か
- * - rules.target(dragged, row, ratio): 落とす先。{row: 印を付ける行, place: 'into', ほか自由} を返し、落とせなければ null。
+ * - rules.target(dragged, row, ratio): 落とす先。{row: 印を付ける行, place, ほか自由} を返し、落とせなければ null。
  *   row は乗っている行（行の無い、ツリーの下の空いた場所では null）、ratio は行の中の縦の位置（上端 0 〜 下端 1）。
- *   place は印のクラス（is-drop-<place>）になる
+ *   place は印のクラス（is-drop-<place>）になる: into は行の上、before・after は行の前・後ろの線。
+ *   before・after のときは、線の上下の数行を避けさせて隙間を開ける。避ける量は --drop-shift（下向きが正。線に近い行ほど 1 に近い）で
+ *   行に渡し、長さと動きは CSS の is-drop-shift が決める。行の位置の判定は、避ける前の位置で行う
+ *   （避けた位置で判定すると、境目で前後に揺れ続ける）
  * - rules.canOpen(row)・rules.open(row): 閉じたフォルダーの上で待ったときに開く
  * - rules.drop(dragged, target): 落としたとき。target は rules.target() が返したもの
  *
@@ -32,6 +35,8 @@
     const EDGE = 32;
     const SPEED_MIN = 60;
     const SPEED_MAX = 720;
+    // 行の間に落とすときに避ける行の数（線の上と下にそれぞれ）。線から離れるほど小さく避け、外側の行に重ならないようにする
+    const SHIFT_ROWS = 3;
 
     function bind(rules) {
         // 押している行（draggable を付けた行）と、押した画像（行ではなく画像のドラッグが始まらないようにした画像）
@@ -39,7 +44,9 @@
         let armedImage = null;
         // ドラッグしている行
         let dragged = null;
+        // 印を付けている落とす先と、避けさせている行（行 => 避ける量）
         let marked = null;
+        let shifted = new Map();
         let openTimer = null;
         let openRow = null;
         let frame = 0;
@@ -64,18 +71,47 @@
             return !!el && !!el.closest(rules.bar);
         }
 
-        // 乗っている行。字下げの余白の上では、同じ高さにある行を返す
+        // 行の、避ける前（CSS の transform が掛かる前）の縦の範囲。動いている途中でも、今ずれている量を引いて求める
+        function restingRect(row) {
+            const rect = row.getBoundingClientRect();
+            const transform = getComputedStyle(row).transform;
+            const shift = transform === 'none' ? 0 : new DOMMatrixReadOnly(transform).m42;
+            return { top: rect.top - shift, bottom: rect.bottom - shift, height: rect.height };
+        }
+
+        // 見えている行（閉じたフォルダーの中の行を除く）を、上から順に
+        function visibleRows(pane) {
+            return Array.prototype.filter.call(pane.querySelectorAll(rules.row), function (row) {
+                return row.offsetHeight > 0;
+            });
+        }
+
+        // その高さにある行と、行の中の縦の位置。字下げの余白や、避けて開いた隙間の上でも、同じ高さの行を返す
         function rowAt(event, pane) {
-            const direct = element(event.target).closest(rules.row);
+            const y = event.clientY;
+            function at(row) {
+                const rect = row ? restingRect(row) : null;
+                return rect && rect.height && y >= rect.top && y < rect.bottom
+                    ? { row: row, ratio: (y - rect.top) / rect.height }
+                    : null;
+            }
+            const direct = at(element(event.target).closest(rules.row));
             if (direct) {
                 return direct;
             }
-            const rect = pane.getBoundingClientRect();
-            const rtl = getComputedStyle(pane).direction === 'rtl';
-            const x = rtl ? rect.right - pane.clientWidth + 16 : rect.left + pane.clientWidth - 16;
-            const beside = document.elementFromPoint(x, event.clientY);
-            const row = beside ? beside.closest(rules.row) : null;
-            return row && pane.contains(row) ? row : null;
+            const rows = visibleRows(pane);
+            // 見た目の位置で、下端が y より下にある最初の行を探す。避けている量は行の高さより小さいので、答えはその前後 1 行の中にある
+            let low = 0;
+            let high = rows.length;
+            while (low < high) {
+                const middle = (low + high) >> 1;
+                if (rows[middle].getBoundingClientRect().bottom > y) {
+                    high = middle;
+                } else {
+                    low = middle + 1;
+                }
+            }
+            return at(rows[low]) || at(rows[low - 1]) || at(rows[low + 1]) || { row: null, ratio: 0 };
         }
 
         function targetAt(event) {
@@ -83,31 +119,54 @@
             if (!pane || inBar(event.target)) {
                 return { row: null, target: null };
             }
-            const row = rowAt(event, pane);
-            let ratio = 0;
-            if (row) {
-                const rect = row.getBoundingClientRect();
-                ratio = rect.height ? Math.min(Math.max((event.clientY - rect.top) / rect.height, 0), 1) : 0;
-            }
-            return { row: row, target: rules.target(dragged, row, ratio) };
+            const at = rowAt(event, pane);
+            return { row: at.row, target: rules.target(dragged, at.row, at.ratio) };
         }
 
-        function clearMark() {
-            if (marked) {
-                marked.row.classList.remove('is-drop-' + marked.place);
-                marked = null;
-            }
+        // 線の上下の行を避けさせる。rows は [行, 避ける量] の並び（空ならすべて元に戻す）
+        function shiftRows(rows) {
+            const next = new Map(rows);
+            shifted.forEach(function (amount, row) {
+                if (!next.has(row)) {
+                    row.classList.remove('is-drop-shift');
+                    row.style.removeProperty('--drop-shift');
+                }
+            });
+            next.forEach(function (amount, row) {
+                row.classList.add('is-drop-shift');
+                row.style.setProperty('--drop-shift', amount);
+            });
+            shifted = next;
         }
 
+        function rowsAround(target) {
+            const rows = visibleRows(target.row.closest(rules.pane));
+            const below = rows.indexOf(target.row) + (target.place === 'after' ? 1 : 0);
+            const around = [];
+            for (let i = 0; i < SHIFT_ROWS; i++) {
+                const amount = Number((1 - i / SHIFT_ROWS).toFixed(2));
+                [[rows[below - 1 - i], -amount], [rows[below + i], amount]].forEach(function (item) {
+                    if (item[0]) {
+                        around.push(item);
+                    }
+                });
+            }
+            return around;
+        }
+
+        // 落とす先の印を付け替える。同じ場所を指しているあいだは何もしない（動きをやり直さない）
         function mark(target) {
             if (marked && target && marked.row === target.row && marked.place === target.place) {
                 return;
             }
-            clearMark();
+            if (marked) {
+                marked.row.classList.remove('is-drop-' + marked.place);
+            }
+            marked = target;
             if (target) {
                 target.row.classList.add('is-drop-' + target.place);
-                marked = target;
             }
+            shiftRows(target && target.place !== 'into' ? rowsAround(target) : []);
         }
 
         function waitToOpen(row) {
@@ -165,7 +224,7 @@
         }
 
         function leave() {
-            clearMark();
+            mark(null);
             waitToOpen(null);
             stopScroll();
         }
@@ -223,7 +282,7 @@
             row.classList.add('is-dragging');
         });
 
-        document.addEventListener('dragover', function (event) {
+        function hover(event) {
             if (!dragged) {
                 return;
             }
@@ -241,7 +300,8 @@
                 event.dataTransfer.dropEffect = 'move';
             }
             mark(at.target);
-            waitToOpen(at.row);
+            // 行の間を指しているあいだに開くと、指している場所が動いてしまう
+            waitToOpen(at.target && at.target.place !== 'into' ? null : at.row);
             pointerY = event.clientY;
             if (!frame) {
                 frameTime = performance.now();
@@ -249,7 +309,12 @@
                 lastTop = document.querySelector(rules.pane).scrollTop;
                 frame = window.requestAnimationFrame(step);
             }
-        });
+        }
+
+        // Chromium は、下の要素が変わったとき dragover でなく dragenter だけを出し、それが受け入れられていないと、離しても drop にならない。
+        // 行が避けて下の要素が入れ替わった直後に離しても落とせるよう、どちらでも同じに受ける
+        document.addEventListener('dragenter', hover);
+        document.addEventListener('dragover', hover);
 
         // 箱の外へ出たとき。窓の外と、本文のエディターの iframe の中では、この文書に dragover が届かない
         document.addEventListener('dragleave', function (event) {

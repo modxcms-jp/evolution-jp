@@ -647,8 +647,9 @@ if (!window.treeRevealBound) {
     });
 }
 
-// ---- ドラッグでの移動 ----
-// 行をつかんで別の行の上に落とすと、そのリソースの子にする（サーバーは a=146。place_document.processor.php）。
+// ---- ドラッグでの移動・並べ替え ----
+// 行をつかんで別の行の上に落とすと、そのリソースの子にする。ツリーの並びが menuindex のときは、行の間に落とすとその位置へ入れる
+// （サーバーは a=146。place_document.processor.php）。
 // つかむ・印・待って開く・端での縦の送りは tree-dnd.js が持ち、ここはリソースの決まりと、落としたあとの処理を持つ。
 // 利用者の権限と文言は tree.php が tree.placement に入れる（ツリーの部品を読み直すと新しくなる）
 
@@ -674,6 +675,71 @@ function isTreeRowFixed(row) {
     return row.classList.contains('is-out-of-scope') || !!row.querySelector('.deletedNode, .protectedNode');
 }
 
+// 行の間に落とすとみなす、行の上端・下端からの割合。残りの真ん中は「その子にする」
+var TREE_GAP_RATIO = 0.25;
+
+// ツリーの並び（例: menuindex ASC）。根を描いたときの印（nodes.php）から読む
+function treeSort() {
+    var state = document.getElementById('treeSortState');
+    return state ? state.getAttribute('data-sort') : '';
+}
+
+function treeNodeRow(node) {
+    return node.querySelector(':scope > .tree-row');
+}
+
+// 同じ箱の、すぐ次（前）のリソースのノード
+function treeSiblingNode(node, forward) {
+    var el = node;
+    do {
+        el = forward ? el.nextElementSibling : el.previousElementSibling;
+    } while (el && !/^node\d+$/.test(el.id));
+    return el;
+}
+
+// 続きを読み込む形の箱では、フォルダーが先、ページが後に並ぶ（境目は nodes.php の data-tree-split）。境目の前後が同じ側か
+function isSameTreeSplitSide(from, ref) {
+    var box = ref.closest('.tree-children');
+    var split = box ? box.querySelector(':scope > [data-tree-split]') : null;
+    if (!split) {
+        return true;
+    }
+    function isPage(node) {
+        return box === node.closest('.tree-children')
+            ? !!(split.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING)
+            : treeNodeRow(node).classList.contains('is-leaf');
+    }
+    return isPage(from) === isPage(ref);
+}
+
+// 行の間への差し込み。ref のノードの前（before）か後ろ（after）に入れる。入れられない・今の場所と変わらないなら null
+function treeGapTarget(from, ref, side) {
+    var box = document.getElementById('c' + treeNodeId(ref));
+    if (side === 'after' && box && isTreeBoxOpen(box)) {
+        // 開いているフォルダーの下側は、最初の子の前
+        ref = box.querySelector(':scope > [id^="node"]');
+        side = 'before';
+        if (!ref) {
+            return null;
+        }
+    }
+    var parent = treeNodeParentId(ref);
+    var parentNode = parent ? document.getElementById('node' + parent) : null;
+    if (from.contains(ref) || treeSiblingNode(ref, side === 'after') === from || !isSameTreeSplitSide(from, ref)
+        || (parent ? !parentNode || isTreeRowFixed(treeNodeRow(parentNode)) : !tree.placement.canUseRoot)) {
+        return null;
+    }
+    // 同じ隙間は、上の行からでも下の行からでも、同じ 1 本の線にする（下の行の前。箱の最後だけは上の行の後ろ）
+    var next = side === 'before' ? ref : treeSiblingNode(ref, true);
+    return {
+        row: treeNodeRow(next || ref),
+        place: next ? 'before' : 'after',
+        parent: parent,
+        ref: treeNodeId(ref),
+        side: side
+    };
+}
+
 var resourceTreeDragRules = {
     pane: '#treePane',
     bar: '.tree-toolbar',
@@ -690,7 +756,7 @@ var resourceTreeDragRules = {
             && treeRowNode(row) !== null
             && !isTreeRowFixed(row);
     },
-    target: function (dragged, row) {
+    target: function (dragged, row, ratio) {
         var from = treeRowNode(dragged);
         // サイト名の行と、ツリーの下の空いた場所は、ルートへの移動
         if (!row || row.classList.contains('tree-root-row')) {
@@ -700,6 +766,9 @@ var resourceTreeDragRules = {
                 : null;
         }
         var node = treeRowNode(row);
+        if (node && treeSort().indexOf('menuindex ') === 0 && (ratio < TREE_GAP_RATIO || ratio >= 1 - TREE_GAP_RATIO)) {
+            return treeGapTarget(from, node, ratio < TREE_GAP_RATIO ? 'before' : 'after');
+        }
         // 自分自身と子孫（#node の入れ子で分かる）、今の親、動かせない行には落とせない
         if (!node || from.contains(node) || treeNodeId(node) === treeNodeParentId(from) || isTreeRowFixed(row)) {
             return null;
@@ -717,7 +786,7 @@ var resourceTreeDragRules = {
     },
     drop: function (dragged, target) {
         var node = treeRowNode(dragged);
-        placeTreeNode(dragged, treeNodeId(node), treeNodeParentId(node), target.parent);
+        placeTreeNode(dragged, treeNodeId(node), treeNodeParentId(node), target);
     }
 };
 
@@ -749,22 +818,30 @@ function showTreePlacementError(result) {
     }
 }
 
-function placeTreeNode(row, id, from, to) {
+// target: 落とした先（resourceTreeDragRules.target() が返したもの）。ref があれば、行の間への差し込み
+function placeTreeNode(row, id, from, target) {
     if (isPaneEditing(id)) {
         EvoDialog.alert(Evo.escapeHtml(tree.placement.text.unsaved), '', null, {icon: 'warning'});
         return;
     }
     row.classList.add('is-busy');
-    postTreePlacement('index.php?a=146', {id: id, parent: to, from: from}).then(function (result) {
+    var data = {id: id, parent: target.parent, from: from};
+    if (target.ref) {
+        Object.assign(data, {ref: target.ref, side: target.side, sort: treeSort()});
+    }
+    postTreePlacement('index.php?a=146', data).then(function (result) {
         row.classList.remove('is-busy');
         if (!result.ok) {
             showTreePlacementError(result);
             return;
         }
         if (!result.message) {
+            if (result.reload) {
+                refreshTreeInPlace();
+            }
             return;
         }
-        showTreePlacement(result);
+        showTreePlacement(result, !!target.ref);
         EvoNotice.show(result.message, {action: {
             label: result.undoLabel,
             onPress: function () {
@@ -797,13 +874,14 @@ function undoTreePlacement(id, url) {
     });
 }
 
-// 動いたあとのツリーと本文を新しくする。result の形は EvoDocumentUndo::placement()（document_undo.class.inc.php）
-function showTreePlacement(result) {
+// 動いたあとのツリーと本文を新しくする。result の形は EvoDocumentUndo::placement()（document_undo.class.inc.php）。
+// inserted: 行の間に入れたとき true
+function showTreePlacement(result, inserted) {
     if (result.to) {
         openedArray[result.to] = 1;
     }
     syncPaneAfterPlacement(result);
-    refreshTreeInPlace({reveal: result.id, revealIn: result.to});
+    refreshTreeInPlace({reveal: result.id, revealIn: result.to, inserted: inserted && result.from !== result.to});
 }
 
 // 本文が、動いたリソースに関わる画面なら新しくする。ほかの画面は触らない（書きかけの入力を残す）
@@ -838,12 +916,13 @@ function syncPaneFields(result) {
                 label.textContent = result.to + ' (' + result.parentTitle + ')';
             }
         }
-        if (fields.menuindex) {
-            if (fields.menuindex.value === fields.menuindex.defaultValue) {
-                fields.menuindex.value = result.menuindex;
-            }
-            fields.menuindex.defaultValue = result.menuindex;
+    }
+    // 並び順は、並べ替えで番号がずれた兄弟も合わせる
+    if (doc.id in result.menuindex && fields.menuindex) {
+        if (fields.menuindex.value === fields.menuindex.defaultValue) {
+            fields.menuindex.value = result.menuindex[doc.id];
         }
+        fields.menuindex.defaultValue = result.menuindex[doc.id];
     }
     // 子のあるリソースは、フォルダーのチェックを外せない（fields.php の fieldIsfolder() と同じ）
     if (doc.id in result.isfolder && fields.isfolder && fields.isfoldercheck) {
@@ -875,9 +954,9 @@ function treePathTo(id) {
     return path;
 }
 
-// 「残り N 件を表示」で続きまで出した箱ごとの、出しているページの数。移した先（into）は、すべて出していれば 1 件増やして、
-// 動かした行が「残り N 件」に入らないようにする
-function shownTreeRows(into) {
+// 「残り N 件を表示」で続きまで出した箱ごとの、出しているページの数。移した先（into）は、すべて出しているか、
+// ページを出している行の間に入れた（inserted）なら 1 件増やして、動かした行や最後の行が「残り N 件」に入らないようにする
+function shownTreeRows(into, inserted) {
     var shown = {};
     document.querySelectorAll('#treeRoot .tree-children').forEach(function (box) {
         var id = parseInt(box.id.slice(1), 10);
@@ -885,7 +964,7 @@ function shownTreeRows(into) {
             return;
         }
         var count = box.querySelectorAll('div[p="' + id + '"] > .tree-row.is-leaf').length;
-        if (id === into && !box.querySelector(':scope > .moreNode')) {
+        if (id === into && (inserted || !box.querySelector(':scope > .moreNode'))) {
             count++;
         }
         if (count) {
@@ -897,10 +976,12 @@ function shownTreeRows(into) {
 
 // ツリーを、見えている状態のまま取り直す（開いているフォルダー・縦のスクロール・選んでいる行・出した続きを残す）。
 // restoreTree() と違い、本文の文書の親を開く処理と、ほかのフォルダーを閉じる処理を通さない。
-// options.reveal: 取り直したあとで見せる行の ID。options.revealIn: その親
+// options.reveal: 取り直したあとで見せ、短く目立たせる行の ID。options.revealIn: その親。
+// options.inserted: 別の親から、行の間へ入れたとき true
 function refreshTreeInPlace(options) {
     var opts = options || {};
-    var shown = shownTreeRows(opts.revealIn || 0);
+    var arrived = opts.inserted ? document.getElementById('node' + opts.reveal) : null;
+    var shown = shownTreeRows(opts.revealIn || 0, !!arrived && treeNodeRow(arrived).classList.contains('is-leaf'));
     var shownParam = Object.keys(shown).map(function (id) {
         return id + ':' + shown[id];
     }).join('|');
@@ -950,10 +1031,16 @@ function refreshTreeInPlace(options) {
         }
         if (opts.reveal) {
             // 続きの中にあって行が無ければ、「残り N 件を表示」の行を見せる
-            var row = document.querySelector('#node' + opts.reveal + ' > .tree-row')
-                || document.querySelector('#c' + (opts.revealIn || 0) + ' > .moreNode');
+            var placed = document.querySelector('#node' + opts.reveal + ' > .tree-row');
+            var row = placed || document.querySelector('#c' + (opts.revealIn || 0) + ' > .moreNode');
             if (row) {
                 scrollTreeRowIntoView(row);
+            }
+            if (placed) {
+                placed.classList.add('is-placed');
+                placed.addEventListener('animationend', function () {
+                    placed.classList.remove('is-placed');
+                });
             }
         }
     }).catch(function (error) {
