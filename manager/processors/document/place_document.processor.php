@@ -29,7 +29,7 @@ function placeDocument(int $id, ?int $parent, ?int $from): array
         $rows[(int)$row['id']] = $row;
     }
     // ほかの人が先に動かした・削除したときは、ツリーの見た目が古い
-    if (!isset($rows[$id]) || (int)$rows[$id]['parent'] !== $from) {
+    if (!isset($rows[$id]) || (int)$rows[$id]['parent'] !== $from || ($parent && !isset($rows[$parent]))) {
         return placeDocumentDenied(lang('tree_place_outdated'), true);
     }
     if ($rows[$id]['deleted'] || !empty($rows[$parent]['deleted'])) {
