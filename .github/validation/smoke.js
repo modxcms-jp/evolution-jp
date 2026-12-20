@@ -371,21 +371,28 @@ function check(name, ok, detail = '') {
             input: document.querySelector('#mainPane [name="pagetitle"]').value,
             dirty: window.documentDirty,
         }));
-        // 行の名前をつかみ、落とす先の行の真ん中まで動かして離す。離す直前の印（is-drop-into）の付いた行を返す
-        // settle: false なら、応答を待たずに戻る
-        const dragTreeRow = async (id, toId, { settle = true } = {}) => {
+        // 行の名前をつかみ、落とす先の行の中の縦の位置 at（上端 0 〜 下端 1。真ん中は「子にする」）まで動かす
+        const holdTreeRow = async (id, toId, at = 0.5) => {
             const from = await treeRow(id).locator(':scope > span').boundingBox();
-            const to = await treeRow(toId).locator(':scope > span').boundingBox();
+            const to = await treeRow(toId).boundingBox();
+            const x = (await treeRow(toId).locator(':scope > span').boundingBox()).x + 12;
+            const y = to.y + to.height * at;
             await page.mouse.move(from.x + 12, from.y + from.height / 2);
             await page.mouse.down();
             await page.mouse.move(from.x + 18, from.y + from.height / 2, { steps: 3 });
-            await page.mouse.move(to.x + 12, to.y + to.height / 2, { steps: 6 });
+            await page.mouse.move(x, y, { steps: 6 });
             // dragover は間を空けて届くので、最後の位置の印になるまで待つ
             await page.waitForTimeout(300);
-            await page.mouse.move(to.x + 14, to.y + to.height / 2);
+            await page.mouse.move(x + 2, y);
             await page.waitForTimeout(100);
+        };
+        // 動かして離す。離す直前の印（is-drop-into・before・after）の付いた行を返す。settle: false なら、応答を待たずに戻る
+        const treeMark = () => page.evaluate(() => [...document.querySelectorAll('#treeHolder :is(.is-drop-into, .is-drop-before, .is-drop-after)')]
+            .map(r => r.parentNode.id + (/is-drop-(before|after)/.exec(r.className) || ['', ''])[1].replace(/^./, ':$&')).join(','));
+        const dragTreeRow = async (id, toId, { settle = true, at = 0.5 } = {}) => {
+            await holdTreeRow(id, toId, at);
             const dragging = await page.evaluate(() => document.querySelectorAll('#treeHolder .is-dragging').length);
-            const mark = await page.evaluate(() => [...document.querySelectorAll('#treeHolder .is-drop-into')].map(r => r.parentNode.id).join(','));
+            const mark = await treeMark();
             await page.mouse.up();
             if (settle) {
                 await waitForIdle(page);
@@ -688,6 +695,241 @@ function check(name, ok, detail = '') {
             JSON.stringify({ emptiedForm, refilledForm, emptiedState, paneReloaded, reloadedForm, state: treeState() }));
         await page.evaluate(() => { window.documentDirty = false; });
         sql(`DELETE FROM ${contentTable} WHERE id IN (${treeIds})`);
+
+        // 2-2i. リソースツリーの行の間に落とす並べ替え。99920 は、ツリーに出ないゴミ箱の兄弟
+        const orderIds = '99911,99912,99913,99914,99915,99916,99917,99918,99919,99920';
+        const orderState = () => sql(`SELECT GROUP_CONCAT(CONCAT(id,':',parent,':',menuindex) ORDER BY id SEPARATOR ' ') FROM ${contentTable} WHERE id IN (${orderIds}) AND parent>0`);
+        const orderStart = '99912:99911:0 99913:99911:1 99914:99911:1 99915:99911:9 99917:99916:0 99918:99916:0 99919:99916:0 99920:99916:0';
+        const childRows = id => page.evaluate(i => [...document.querySelectorAll(`#c${i} > [id^="node"]`)].map(n => n.id.slice(4)).join(','), id);
+        const resetOrder = () => sql(`REPLACE INTO ${contentTable} (id, type, contentType, pagetitle, parent, isfolder, menuindex, published, deleted, alias, content) VALUES
+            (99911, 'document', 'text/html', 'smoke order P', 0, 1, 90, 1, 0, 'smoke-order-p', ''),
+            (99912, 'document', 'text/html', 'smoke order A', 99911, 0, 0, 1, 0, 'smoke-order-a', ''),
+            (99913, 'document', 'text/html', 'smoke order B', 99911, 0, 1, 1, 0, 'smoke-order-b', ''),
+            (99914, 'document', 'text/html', 'smoke order C', 99911, 0, 1, 1, 0, 'smoke-order-c', ''),
+            (99915, 'document', 'text/html', 'smoke order D', 99911, 0, 9, 1, 0, 'smoke-order-d', ''),
+            (99916, 'document', 'text/html', 'smoke order Q', 0, 1, 91, 1, 0, 'smoke-order-q', ''),
+            (99917, 'document', 'text/html', 'smoke order Q-1', 99916, 0, 0, 1, 0, 'smoke-order-q-1', ''),
+            (99918, 'document', 'text/html', 'smoke order Q-2', 99916, 0, 0, 1, 0, 'smoke-order-q-2', ''),
+            (99919, 'document', 'text/html', 'smoke order Q-3', 99916, 0, 0, 1, 0, 'smoke-order-q-3', ''),
+            (99920, 'document', 'text/html', 'smoke order Q-4', 99916, 0, 0, 1, 1, 'smoke-order-q-4', '')`);
+        const sortTree = async (by, dir) => {
+            await page.evaluate(([by, dir]) => {
+                document.sortFrm.sortby.value = by;
+                document.sortFrm.sortdir.value = dir;
+                updateTree();
+            }, [by, dir]);
+            await waitForIdle(page);
+        };
+        const pressTreeUndo = async which => {
+            await page.locator('#evoNotice .evo-notice-action')[which]().click();
+            await waitForIdle(page);
+        };
+        // 番号を初めに戻して投稿画面を開き、2 つのフォルダーを開く（画面を開くと、ほかのフォルダーは閉じる）
+        const openOrder = async id => {
+            resetOrder();
+            await openTreeDocument(id);
+            for (const folder of [99911, 99916]) {
+                if (!await page.locator(`#c${folder}`).isVisible()) {
+                    await page.locator(`#s${folder}`).click();
+                    await page.waitForSelector(`#c${folder} .tree-row`, { timeout: 15000 }).catch(() => {});
+                }
+            }
+            await waitForIdle(page);
+        };
+        await page.setViewportSize({ width: 1280, height: 900 });
+        await openOrder(99913);
+
+        // 指した場所でマウスを止めているあいだ、印と避けた行が付いたり消えたりしない。Esc で元に戻る
+        await holdTreeRow(99915, 99913, 0.1);
+        const gapOpen = await page.evaluate(() => {
+            const row = id => document.querySelector(`#node${id} > .tree-row`);
+            const shift = id => new DOMMatrix(getComputedStyle(row(id)).transform).m42;
+            return { above: shift(99912), below: shift(99913), mark: row(99913).className };
+        });
+        const gapFlips = [];
+        for (const at of [0.02, 0.2, 0.24, 0.27, 0.74, 0.77, 0.98]) {
+            const box = await page.evaluate(() => {
+                const row = document.querySelector('#node99913 > .tree-row');
+                const rect = row.getBoundingClientRect();
+                return { x: rect.x + 60, y: rect.y - new DOMMatrix(getComputedStyle(row).transform).m42, height: rect.height };
+            });
+            await page.mouse.move(box.x, box.y + box.height * at, { steps: 2 });
+            await page.waitForTimeout(250);
+            await page.evaluate(() => {
+                window.smokeFlips = 0;
+                window.smokeObserver = new MutationObserver(list => { window.smokeFlips += list.length; });
+                window.smokeObserver.observe(document.getElementById('treeRoot'), { subtree: true, attributes: true, attributeFilter: ['class'] });
+            });
+            for (let i = 0; i < 8; i++) {
+                await page.mouse.move(box.x + i % 2, box.y + box.height * at);
+                await page.waitForTimeout(40);
+            }
+            gapFlips.push(await page.evaluate(() => { window.smokeObserver.disconnect(); return window.smokeFlips; }));
+        }
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(300);
+        const gapClosed = await page.evaluate(() => ({
+            marks: document.querySelectorAll('#treeHolder :is(.is-drop-into, .is-drop-before, .is-drop-after, .is-drop-shift, .is-dragging)').length,
+            moved: [...document.querySelectorAll('#treeHolder .tree-row')].filter(r => getComputedStyle(r).transform !== 'none').length,
+        }));
+        await page.mouse.up();
+        await waitForIdle(page);
+        check('ツリーの並べ替え: 行の間を指すと前後の行が避け、止めても揺れず、Esc で元に戻る',
+            gapOpen.above < -3 && gapOpen.below > 3 && /is-drop-before/.test(gapOpen.mark) && gapFlips.every(n => n === 0)
+            && gapClosed.marks === 0 && gapClosed.moved === 0 && orderState() === orderStart,
+            JSON.stringify({ gapOpen, gapFlips, gapClosed, state: orderState() }));
+
+        // サイト名の行と最初の行の間の余白では、最初の行の前になる
+        const firstNode = await page.evaluate(() => document.querySelector('#treeRoot > [id^="node"]').id.slice(4));
+        await holdTreeRow(99917, firstNode, -0.1);
+        const topMark = await treeMark();
+        await page.keyboard.press('Escape');
+        await page.mouse.up();
+        check('ツリーの並べ替え: サイト名の行と最初の行の間の余白でも、最初の行の前の線が出る', topMark === `node${firstNode}:before`, JSON.stringify({ topMark, firstNode }));
+
+        // プラグインが行の HTML を替えて .tree-row が無くなった行（C）の隣と上を指しても、あとのドラッグが動く
+        const treeErrors = [];
+        const onTreeError = e => treeErrors.push(e.message);
+        page.on('pageerror', onTreeError);
+        await page.evaluate(() => {
+            document.getElementById('node99914').innerHTML = '<div style="height: 18px">custom</div>';
+        });
+        await holdTreeRow(99915, 99913, 0.9);
+        const besideCustom = await treeMark();
+        const customBox = await page.locator('#node99914').boundingBox();
+        await page.mouse.move(customBox.x + 40, customBox.y + 5, { steps: 2 });
+        await page.waitForTimeout(200);
+        const onCustom = await treeMark();
+        await page.keyboard.press('Escape');
+        await page.mouse.up();
+        await holdTreeRow(99915, 99913, 0.1);
+        const afterCustom = await treeMark();
+        await page.keyboard.press('Escape');
+        await page.mouse.up();
+        page.off('pageerror', onTreeError);
+        check('ツリーの並べ替え: .tree-row の無い行の隣を指しても例外にならず、次のドラッグができる',
+            besideCustom === '' && onCustom === '' && afterCustom === 'node99913:before' && treeErrors.length === 0 && orderState() === orderStart,
+            JSON.stringify({ besideCustom, onCustom, afterCustom, treeErrors, state: orderState() }));
+        await openOrder(99913);
+
+        // 本文で、番号がずれる兄弟（B）を書きかけのまま並べ替える
+        await page.locator('#mainPane [name="pagetitle"]').fill('smoke order B edited');
+        sql(`UPDATE ${contentTable} SET editedon=1000000000, editedby=7 WHERE parent=99911`);
+        const reordered = await dragTreeRow(99915, 99912, { at: 0.9 });
+        const placedRow = await page.locator('#node99915 > .tree-row.is-placed').count();
+        const reorderedState = orderStart.replace('99913:99911:1', '99913:99911:2').replace('99914:99911:1', '99914:99911:2').replace('99915:99911:9', '99915:99911:1');
+        const siblingEdits = sql(`SELECT GROUP_CONCAT(DISTINCT CONCAT(editedon,':',editedby)) FROM ${contentTable} WHERE id IN (99912,99913,99914)`);
+        const shiftedForm = await treeForm();
+        check('ツリーの並べ替え: 同じ親の行の間に落とすと、その位置に入る。同じ番号の兄弟は一緒にずれ、兄弟の更新日時と編集者は変わらない',
+            reordered.mark === 'node99913:before' && orderState() === reorderedState && await childRows(99911) === '99912,99915,99913,99914'
+            && await treeNotice() === '並べ替えました。' && placedRow === 1
+            && siblingEdits === '1000000000:7',
+            JSON.stringify({ reordered, placedRow, siblingEdits, state: orderState(), rows: await childRows(99911), notice: await treeNotice() }));
+        await pressTreeUndo('last');
+        const unshiftedForm = await treeForm();
+        const reorderUndone = orderState();
+        await dragTreeRow(99915, 99913, { at: 0.1 });
+        await saveTreeDocument();
+        check('ツリーの並べ替え: 番号がずれた兄弟の投稿画面も合わせ、更新しても並びが戻らない。「元に戻す」で全部の番号が戻る',
+            shiftedForm.menuindex === '2' && shiftedForm.title === 'smoke order B edited' && shiftedForm.dirty === true
+            && reorderUndone === orderStart && unshiftedForm.menuindex === '1'
+            && orderState() === reorderedState && sql(`SELECT pagetitle FROM ${contentTable} WHERE id=99913`) === 'smoke order B edited',
+            JSON.stringify({ shiftedForm, unshiftedForm, reorderUndone, state: orderState() }));
+
+        // 並べ替えの応答が届く前に、番号がずれる兄弟（B）の「更新」を押す
+        await openOrder(99913);
+        treeSaves.length = 0;
+        page.on('request', onTreeSave);
+        const heldOrder = await holdResponse(/[?&]a=146(&|$)/);
+        await dragTreeRow(99915, 99913, { at: 0.1, settle: false });
+        await heldOrder.reached;
+        await page.locator('#mainPane [name="pagetitle"]').fill('smoke order B held');
+        const savedOnReorder = await saveWhileHeld(heldOrder);
+        page.off('request', onTreeSave);
+        check('ツリーの並べ替え: 応答の前に、番号がずれる兄弟の「更新」を押しても、前の番号に戻らない',
+            isHeldOnce(savedOnReorder) && orderState() === reorderedState
+            && sql(`SELECT pagetitle FROM ${contentTable} WHERE id=99913`) === 'smoke order B held',
+            JSON.stringify({ savedOnReorder, state: orderState() }));
+
+        await openOrder(99917);
+        const crossed = await dragTreeRow(99914, 99918, { at: 0.1 });
+        const crossedState = orderState();
+        const crossedRows = await childRows(99916);
+        const crossedNotice = await treeNotice();
+        await pressTreeUndo('last');
+        check('ツリーの並べ替え: 別の親の、番号がすべて 0 の行の間に落とすと、親と位置が変わる。「元に戻す」で、見えない兄弟の番号も戻る',
+            crossed.mark === 'node99918:before'
+            && crossedState === '99912:99911:0 99913:99911:1 99914:99916:1 99915:99911:9 99917:99916:0 99918:99916:2 99919:99916:2 99920:99916:2'
+            && crossedRows === '99917,99914,99918,99919' && crossedNotice === '移動しました。URL が変わりました。' && orderState() === orderStart,
+            JSON.stringify({ crossed, crossedState, crossedRows, crossedNotice, state: orderState() }));
+
+        // 続けて 2 回。古いほうは先には戻せないがボタンは残り、新しいほうを戻したあとで戻せる
+        await clearTreeNotice();
+        await dragTreeRow(99915, 99913, { at: 0.1 });
+        await dragTreeRow(99914, 99912, { at: 0.1 });
+        const twiceState = orderState();
+        await pressTreeUndo('first');
+        const olderText = await page.locator('dialog.evo-dialog[open] .evo-dialog-message').textContent({ timeout: 5000 }).catch(() => '');
+        await clickAlertOk(page);
+        const olderState = orderState();
+        const keptUndo = await page.locator('#evoNotice .evo-notice:not(.is-leaving) .evo-notice-action:enabled').count();
+        await pressTreeUndo('last');
+        const newerState = orderState();
+        await pressTreeUndo('first');
+        const bothState = orderState();
+        // 兄弟をずらさない並べ替えでも、あとから番号が変わっていたら戻さない
+        await openOrder(99917);
+        await dragTreeRow(99912, 99915, { at: 0.1 });
+        const unshiftedState = orderState();
+        sql(`UPDATE ${contentTable} SET menuindex=5 WHERE id=99912`);
+        await pressTreeUndo('last');
+        await clickAlertOk(page);
+        check('ツリーの並べ替え: 2 回並べ替えたあと、古いほうは先に戻せず、新しいほうを戻したあとなら戻せる',
+            /変更されています/.test(olderText) && olderState === twiceState && twiceState !== reorderedState && newerState === reorderedState && keptUndo === 2 && bothState === orderStart
+            && unshiftedState === orderStart.replace('99912:99911:0', '99912:99911:2') && orderState() === orderStart.replace('99912:99911:0', '99912:99911:5'),
+            JSON.stringify({ twiceState, olderText, olderState, keptUndo, newerState, bothState, unshiftedState, state: orderState() }));
+
+        resetOrder();
+        await sortTree('menuindex', 'DESC');
+        const descRows = await childRows(99911);
+        const descDrop = await dragTreeRow(99915, 99914, { at: 0.1 });
+        const descState = orderState();
+        check('ツリーの並べ替え: 降順の表示でも、落とした位置に入る',
+            descRows === '99915,99913,99914,99912' && descDrop.mark === 'node99914:before' && await childRows(99911) === '99913,99915,99914,99912'
+            && descState === orderStart.replace('99913:99911:1', '99913:99911:3').replace('99915:99911:9', '99915:99911:2'),
+            JSON.stringify({ descRows, descDrop, descState, rows: await childRows(99911) }));
+
+        resetOrder();
+        // 向きだけが違う並びからの要求（画面は昇順のまま、別のタブで降順に変えた）
+        const otherDirection = await page.evaluate(async () => (await Evo.post('index.php?a=146',
+            { id: 99915, parent: 99911, from: 99911, ref: 99913, side: 'before', sort: 'menuindex ASC' })).json());
+        await sortTree('pagetitle', 'ASC');
+        await holdTreeRow(99915, 99913, 0.1);
+        const titleMark = await treeMark();
+        await page.keyboard.press('Escape');
+        await page.mouse.up();
+        const placeBesideDirect = await page.evaluate(async () => {
+            const post = async data => (await Evo.post('index.php?a=146', data)).json();
+            const data = { id: 99915, parent: 99911, from: 99911, ref: 99913, side: 'before', sort: 'menuindex ASC' };
+            const stale = await post(data);
+            return { stale, title: await post({ ...data, sort: 'pagetitle ASC' }) };
+        });
+        await sortTree('menuindex', 'ASC');
+        Object.assign(placeBesideDirect, await page.evaluate(async () => {
+            const post = async data => (await Evo.post('index.php?a=146', data)).json();
+            const data = { id: 99915, parent: 99911, from: 99911, ref: 99913, side: 'before', sort: 'menuindex ASC' };
+            return {
+                noSide: await post({ ...data, side: '' }), badRef: await post({ ...data, ref: 'x' }),
+                otherParent: await post({ ...data, ref: 99917 }), itself: await post({ ...data, ref: 99915 }),
+            };
+        }));
+        check('ツリーの並べ替え: タイトル順では線が出ず「子にする」になる。画面と違う並び・読めない値・別の親の隣は断り、何も変えない',
+            titleMark === 'node99913' && placeBesideDirect.stale.reload === true && otherDirection.ok === false && otherDirection.reload === true && Object.values(placeBesideDirect).every(r => r.ok === false)
+            && orderState() === orderStart,
+            JSON.stringify({ titleMark, otherDirection, placeBesideDirect, state: orderState() }));
+        await clearTreeNotice();
+        await page.evaluate(() => { window.documentDirty = false; });
+        sql(`DELETE FROM ${contentTable} WHERE id IN (${orderIds})`);
         await page.setViewportSize(treeViewport);
 
         // 2-3. 上のメニュー（manager/frames/menu.php の $tabs）。管理者は 6 つのタブが出て、タブごとに 1 つの項目が出る。

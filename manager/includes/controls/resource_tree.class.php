@@ -22,19 +22,28 @@ final class ResourceTree
         'editedon',
     ];
 
-    /** ツリーの ORDER BY（site_content の別名は sc）。セッションの選択、無ければ既定の設定。選択肢に無い列は menuindex */
-    public static function orderBy(): string
+    /**
+     * ツリーの並び（「列 向き」。例: menuindex ASC）。セッションの選択、無ければ既定の設定。選択肢に無い列は menuindex。
+     * ツリーの根の印（nodes.php の #treeSortState）に出し、行の間に落とす処理（a=146）が、画面とサーバーで同じかを確かめる
+     */
+    public static function sortKey(): string
     {
         $sortby = sessionv('tree_sortby', config('resource_tree_sortby_default', 'menuindex'));
         if (!in_array($sortby, self::SORT_COLUMNS, true)) {
             $sortby = 'menuindex';
         }
         $sortdir = sessionv('tree_sortdir', 'asc');
-        $sortdir = is_string($sortdir) && strtoupper($sortdir) === 'DESC' ? 'DESC' : 'ASC';
-        $orderby = sprintf('sc.%s %s', $sortby, $sortdir);
+        return $sortby . (is_string($sortdir) && strtoupper($sortdir) === 'DESC' ? ' DESC' : ' ASC');
+    }
+
+    /** ツリーの ORDER BY（site_content の別名は sc） */
+    public static function orderBy(): string
+    {
+        $sort = self::sortKey();
+        $orderby = 'sc.' . $sort;
 
         // Folder sorting gets special setup ;) Add menuindex and pagetitle
-        if ($sortby === 'isfolder') {
+        if (strpos($sort, 'isfolder ') === 0) {
             $orderby .= ', sc.menuindex ASC';
         }
         // 続きの読み込み（LIMIT）で順序が揺れないよう、一意なキーで並びを確定させる

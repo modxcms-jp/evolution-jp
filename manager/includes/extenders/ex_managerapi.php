@@ -1944,10 +1944,12 @@ class ManagerAPI
      * 循環と存在（invalidParentMessage()）、ドキュメントグループ（evo()->checkPermissions()）、
      * 許可するリソースの範囲（isInAllowedParents()）の順に確かめる。
      * 親がルート（0）のときは、文書グループの確認の代わりに canPlaceAtRoot() で決める。
-     * 親が今の親から変わるときだけ呼ぶ（範囲の頂点の文書の今の親は範囲の外のため）。
+     * 編集画面の保存のように親が変わらないこともある処理では、親が変わるときだけ呼ぶ
+     * （範囲の頂点の文書の今の親は範囲の外なので、呼ぶと保存できなくなる）。
+     * 兄弟の並び順も書き換える並べ替え（a=146）は、親が変わらなくても呼ぶ（範囲の頂点の文書は並べ替えられない）。
      *
      * @param int[] $docIds 親を変える文書。新規作成・取り込みなら空配列
-     * @param int $parentId 新しい親の ID
+     * @param int $parentId 新しい親の ID（並べ替えでは今の親）
      * @return string
      */
     public function parentChangeDeniedMessage(array $docIds, $parentId)

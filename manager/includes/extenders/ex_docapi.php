@@ -1721,6 +1721,76 @@ class DocAPI
     }
 
     /**
+     * 文書を、同じ親の文書 $refId のすぐ前か後ろへ並べ替える（menuindex の更新）。前・後ろはリソースツリーの並びでの向きで、
+     * 並びが menuindex のときだけ使える。番号の決め方は EvoSiblingOrder。ほかの兄弟は必要な分だけ番号をずらす
+     * （見えない兄弟も含む。ずらした兄弟の editedby・editedon は変えない）。
+     * イベントはない。権限の確かめ（並べ替えでも、親の下に置ける権限）とキャッシュの消去は呼び出し側が行う
+     *
+     * @param int $id 並べ替える文書
+     * @param int $refId 隣にする文書
+     * @param bool $after $refId の後ろなら true、前なら false
+     * @return array ['error' => 失敗した理由（空なら並べ替えた）, 'changed' => 番号を書き換えたか,
+     *     'menuindex' => 文書の新しい番号, 'shift' => [ずらした量 => [兄弟の ID => 元の番号]]]
+     */
+    public function placeBeside(int $id, int $refId, bool $after): array
+    {
+        require_once MODX_CORE_PATH . 'controls/resource_tree.class.php';
+        require_once MODX_CORE_PATH . 'sibling_order.class.inc.php';
+
+        $failed = ['error' => lang('tree_place_failed'), 'changed' => false, 'menuindex' => 0, 'shift' => []];
+        $sort = ResourceTree::sortKey();
+        if ($id === $refId || strpos($sort, 'menuindex ') !== 0) {
+            return $failed;
+        }
+        $parent = (int)db()->getValue(db()->select('parent', '[+prefix+]site_content', 'id=' . $refId));
+        $siblings = [];
+        $rs = db()->select('sc.id, sc.menuindex', '[+prefix+]site_content AS sc', 'sc.parent=' . $parent, ResourceTree::orderBy());
+        while ($row = db()->getRow($rs)) {
+            $siblings[(int)$row['id']] = (int)$row['menuindex'];
+        }
+        if (!isset($siblings[$id], $siblings[$refId])) {
+            return $failed;
+        }
+        $current = $siblings[$id];
+        $order = array_keys($siblings);
+        if (array_search($id, $order, true) === array_search($refId, $order, true) + ($after ? 1 : -1)) {
+            return ['error' => '', 'changed' => false, 'menuindex' => $current, 'shift' => []];
+        }
+
+        unset($siblings[$id]);
+        $at = array_search($refId, array_keys($siblings), true) + ($after ? 1 : 0);
+        $plan = EvoSiblingOrder::plan($siblings, $at, $sort === 'menuindex DESC', $current);
+        // 途中で止まっても兄弟の順が崩れないよう、遠い側（ずらす量の小さいほう）から書く
+        ksort($plan['shift']);
+        foreach ($plan['shift'] as $delta => $shifted) {
+            if (!$this->shiftMenuindex(array_keys($shifted), $delta)) {
+                return $failed;
+            }
+        }
+        $fields = ['menuindex' => $plan['menuindex'], 'editedby' => (int)evo()->getLoginUserID()];
+        if (!db()->update($fields, '[+prefix+]site_content', 'id=' . $id)) {
+            return $failed;
+        }
+        return ['error' => '', 'changed' => true] + $plan;
+    }
+
+    /**
+     * 文書の並び順の番号を $delta だけずらす。並べ替え（placeBeside()）と、その取り消し（EvoDocumentUndo）が使う
+     *
+     * @param int[] $ids
+     * @param int $delta 戻すときは負
+     * @return bool
+     */
+    public function shiftMenuindex(array $ids, int $delta): bool
+    {
+        return !$ids || (bool)db()->update(
+            sprintf('menuindex=menuindex%+d', $delta),
+            '[+prefix+]site_content',
+            sprintf('id IN (%s)', implode(',', array_map('intval', $ids)))
+        );
+    }
+
+    /**
      * 文書の公開側の URL（サイトのルートからの相対。エンコードしない）を、DB に保存されている値から組み立てる。
      * 移動などの前後で URL が変わったかを、同じ要求の中で比べるためのもの（makeUrl() は結果を要求のあいだ覚えるので、
      * 変わったあとの URL を返さない）。組み立て方は makeUrl() と同じ。OnMakeUrl のプラグインが作る URL は見ない。

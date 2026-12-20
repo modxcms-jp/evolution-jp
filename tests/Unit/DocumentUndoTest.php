@@ -36,6 +36,37 @@ final class DocumentUndoTest extends TestCase
         $this->assertNull(EvoDocumentUndo::take($token));
     }
 
+    public function testPlacedMoveKeepsTheNumbersOfShiftedSiblings(): void
+    {
+        $shift = [2 => [6 => 0, 7 => 0], 1 => [8 => 2]];
+        $token = EvoDocumentUndo::rememberMove(
+            [5 => ['parent' => 2, 'menuindex' => 3, 'editedby' => 7]],
+            8,
+            ['error' => '', 'changed' => true, 'menuindex' => 1, 'shift' => $shift]
+        );
+        $this->assertSame(
+            [
+                'kind' => 'move',
+                'docs' => [5 => ['parent' => 2, 'menuindex' => 3, 'editedby' => 7]],
+                'to' => 8,
+                'menuindex' => 1,
+                'shift' => $shift,
+            ],
+            EvoDocumentUndo::take($token)
+        );
+    }
+
+    public function testPutBackEntryCanBeTakenAgain(): void
+    {
+        $older = EvoDocumentUndo::rememberMove([5 => ['parent' => 2, 'menuindex' => 3, 'editedby' => 1]], 8);
+        $newer = EvoDocumentUndo::rememberMove([6 => ['parent' => 2, 'menuindex' => 4, 'editedby' => 1]], 8);
+        $entry = EvoDocumentUndo::take($older);
+        EvoDocumentUndo::putBack($older, $entry);
+        $this->assertSame([6], array_keys(EvoDocumentUndo::take($newer)['docs']));
+        $this->assertSame($entry, EvoDocumentUndo::take($older));
+        $this->assertNull(EvoDocumentUndo::take($older));
+    }
+
     public function testUnknownOrEmptyTokenIsNull(): void
     {
         EvoDocumentUndo::rememberMove([5 => ['parent' => 2, 'menuindex' => 3, 'editedby' => 1]], 8);

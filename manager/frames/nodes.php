@@ -83,10 +83,12 @@ if ($expandAll == 1) {
     );
 }
 
-// ツリーの根を描くときは、ゴミ箱の件数の印を付ける。tree.js の rpcLoadData() が根を描き直すたびに
+// ツリーの根を描くときは、並びとゴミ箱の件数の印を付ける。tree.js の rpcLoadData() が根を描き直すたびに
 // この印でゴミ箱のボタンと帯を決めるので、すべて展開・折りたたむ・読み直しのどれでも付ける。
 // 空になったら、開いていたゴミ箱も閉じる
 if (get_intvar('parent') === 0) {
+    // ツリーの並びの印。tree.js は、menuindex の順のときだけ、行の間に落とせるようにする
+    $output .= sprintf('<span id="treeSortState" hidden data-sort="%s"></span>', hsc(ResourceTree::sortKey()));
     $trashCount = ResourceTree::trashCount();
     if ($trashCount > 0) {
         $output .= sprintf('<span id="binFull" hidden data-count="%d"></span>', $trashCount);
@@ -210,8 +212,10 @@ function getNodes($indent, $parent = 0, $expandAll=null, $output = '', $offset =
         $ph['id'] = $id;
         $ph['hasdraft'] = !empty($hasDraft) ? 1 : 0;
         $ph['haschildren'] = (int)$hasAffectedChildren;
-        // 動かせない・移動先にできない行の印（文書グループで届かない、許可するリソースの範囲の外）。tree.js のドラッグが見る
-        $ph['scopeclass'] = $hasAccess && manager()->isInAllowedDocs($id) ? '' : ' is-out-of-scope';
+        // tree.js のドラッグが見る行の印。is-folder: フォルダー（子が無くて、ページと同じ形で出す行も）。
+        // is-out-of-scope: 動かせない・移動先にできない行（文書グループで届かない、許可するリソースの範囲の外）
+        $ph['rowclass'] = ($isfolder ? ' is-folder' : '')
+            . ($hasAccess && manager()->isInAllowedDocs($id) ? '' : ' is-out-of-scope');
 
         $draftDisplay = '';
         if ($modx->config('enable_draft')) {
@@ -345,6 +349,8 @@ function getNodes($indent, $parent = 0, $expandAll=null, $output = '', $offset =
     endwhile;
 
     if ($container_status === 'too_many') {
+        // フォルダーとページの境目の印。ここをまたぐと番号の順と画面の並びが合わないので、tree.js はそれぞれの中だけで並べ替えさせる
+        $output .= '<span hidden data-tree-split></span>';
         $output .= empty($shownRows[$parent])
             ? moreNode($indent, $parent, 0, $remaining)
             : getNodes($indent, $parent, 0, '', 0, $shownRows[$parent]);
@@ -361,7 +367,7 @@ function tplPageNode()
 	id="node[+id+]"
 	p="[+parent+]"
 	style="white-space: nowrap;"
-><div class="tree-row is-leaf[+scopeclass+]"><img
+><div class="tree-row is-leaf[+rowclass+]"><img
 	id="p[+id+]"
 	title="[+_lang_click_to_context+]"
 	class="tree-node-icon"
@@ -384,7 +390,7 @@ EOT;
 function tplFopenNode()
 {
     $src = <<< EOT
-<div id="node[+id+]" p="[+parent+]" style="white-space: nowrap;"><div class="tree-row[+scopeclass+]"><img
+<div id="node[+id+]" p="[+parent+]" style="white-space: nowrap;"><div class="tree-row[+rowclass+]"><img
 	id="s[+id+]"
 	style="cursor:pointer;"
 	src="[+_style_tree_minusnode+]"
@@ -413,7 +419,7 @@ EOT;
 function tplFcloseNode()
 {
     $src = <<< EOT
-<div id="node[+id+]" p="[+parent+]" style="white-space: nowrap;"><div class="tree-row[+scopeclass+]"><img
+<div id="node[+id+]" p="[+parent+]" style="white-space: nowrap;"><div class="tree-row[+rowclass+]"><img
 	id="s[+id+]"
 	style="cursor: pointer"
 	src="[+_style_tree_plusnode+]"
