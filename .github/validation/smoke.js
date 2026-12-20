@@ -876,18 +876,27 @@ function check(name, ok, detail = '') {
             document.sortFrm.sortdir.value = d;
             tree.updateTree();
         }, [by, dir]);
-        hold = await holdRoot();
-        await startSort('pagetitle', 'DESC');
-        await hold.arrived;
-        await treeToggle(99911).click();
-        await startSort('id', 'ASC');
-        await hold.release();
-        const sorted = { drawn: await page.evaluate(() => document.querySelector('#treeRoot [data-tree-state]').dataset.sort), open: await openFolders() };
-        await reloadTop();
-        sorted.reloaded = await page.evaluate(() => document.querySelector('#treeRoot [data-tree-state]').dataset.sort);
-        sorted.form = await page.evaluate(() => document.sortFrm.sortby.value + ' ' + document.sortFrm.sortdir.value);
-        check('ツリーの並べ替え: 続けて 2 回変えると、あとの並びで描いて覚える',
-            sorted.drawn === 'id ASC' && sorted.reloaded === 'id ASC' && sorted.form === 'id ASC' && sorted.open === '', JSON.stringify(sorted));
+        // 先の要求の応答を、あとの要求の行を描いてから届ける。待つあいだに開閉したとき（取り直す）と、しないとき
+        const sorted = {};
+        for (const [first, last, toggle] of [[['pagetitle', 'DESC'], ['id', 'ASC'], true], [['id', 'DESC'], ['pagetitle', 'ASC'], false]]) {
+            hold = await holdRoot();
+            await startSort(...first);
+            await hold.arrived;
+            if (toggle) {
+                await treeToggle(99911).click();
+            }
+            await startSort(...last);
+            await page.waitForFunction(by => document.querySelector('#treeRoot [data-tree-state]').dataset.sort === by, last.join(' '), { timeout: 10000 }).catch(() => {});
+            await hold.release();
+            const result = { drawn: await page.evaluate(() => document.querySelector('#treeRoot [data-tree-state]').dataset.sort), open: await openFolders() };
+            await reloadTop();
+            result.reloaded = await page.evaluate(() => document.querySelector('#treeRoot [data-tree-state]').dataset.sort);
+            result.form = await page.evaluate(() => document.sortFrm.sortby.value + ' ' + document.sortFrm.sortdir.value);
+            sorted[toggle ? '開閉あり' : '開閉なし'] = result;
+            sorted[toggle ? '開閉あり' : '開閉なし'].ok = [result.drawn, result.reloaded, result.form].every(v => v === last.join(' ')) && result.open === '';
+        }
+        check('ツリーの並べ替え: 続けて 2 回変えると、あとの並びで描いて覚える（先の応答が遅れても、待つあいだに開閉しても）',
+            Object.values(sorted).every(r => r.ok), JSON.stringify(sorted));
         page.off('request', onRootPost);
         await startSort(...sortBefore);
         await page.waitForTimeout(400);
