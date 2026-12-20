@@ -14,8 +14,8 @@ $trashOpen = $trashCount > 0 && sessionv('tree_trash_open');
 [$sortby, $sortdir] = explode(' ', ResourceTree::sortKey());
 sessionv('*tree_sortby', sessionv('tree_sortby') ?: $sortby);
 sessionv('*tree_sortdir', sessionv('tree_sortdir') ?: $sortdir);
-// 開いているフォルダーが無ければ、許可するリソースの範囲までの祖先を開いたことにする
-if (!sessionv('openedArray')) {
+// 開閉をまだ覚えていなければ、許可するリソースの範囲までの祖先を開いたことにする（すべて閉じた空の状態は、そのまま使う）
+if (sessionv('openedArray') === null) {
     sessionv('*openedArray', config('allowed_parents') ? manager()->allowedParentAncestorIds() : []);
 }
 
