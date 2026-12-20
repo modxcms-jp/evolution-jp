@@ -160,31 +160,45 @@
         return Evo.post('index.php?a=1&f=nodes', data).then(readTreeResponse);
     }
 
-    // 開いているフォルダーの ID。also は、これから開くフォルダー。
-    // 根を描き終えるまでは送らない（空で上書きすると、セッションに覚えてある開閉が消える）
-    function treeFolderState(also) {
-        return treeRootState() ? {opened: rows.openNodes().map(treeNodeId).concat(also || []).join()} : {};
+    // 開いているフォルダーの ID（カンマ区切り）。根を描き終えるまでは null で、送らない
+    // （空で上書きすると、セッションに覚えてある開閉が消える）
+    function openedFolderIds() {
+        return treeRootState() ? rows.openNodes().map(treeNodeId).join() : null;
     }
 
     function saveFolderState() {
-        if (treeRootState()) {
-            postTree(Object.assign({savestateonly: 1}, treeFolderState())).catch(console.error);
+        var opened = openedFolderIds();
+        if (opened !== null) {
+            postTree({savestateonly: 1, opened: opened}).catch(console.error);
         }
     }
 
+    // 最後に始めた根の描き直し。古い要求の応答は描かない
+    var rootRequest = 0;
+
     // 根から描き直す。今の開閉を同じ要求で保存し、そのとおりに開いて描く（まだ描いていなければ、セッションの状態で）。
-    // done には、描き直す前に選んでいた行の名前のセレクターを渡す。also は treeFolderState() と同じ
-    function loadTreeRoot(params, done, also) {
+    // once: この 1 回だけ送る値（すべて展開・並べ替え・ゴミ箱の開閉。サーバーが覚えるので、取り直すときは送らない）。
+    // draw.shown: 続きまで出す件数（nodes.php の shown）。draw.also: 開いて描くフォルダーを足す。
+    // done には、描き直す前に選んでいた行の名前のセレクターを渡す
+    function loadTreeRoot(once, done, draw) {
         var root = document.getElementById('treeRoot');
-        var sent = treeFolderState().opened;
-        postTree(Object.assign(treeFolderState(also), params)).then(function (html) {
-            if (!root.isConnected) {
-                // 待つあいだに、ツリーの部品ごと読み直された。新しい部品は init() が描く
+        var request = ++rootRequest;
+        var opened = openedFolderIds();
+        var data = {};
+        if (draw && draw.shown) {
+            data.shown = draw.shown;
+        }
+        if (opened !== null) {
+            data.opened = [opened, draw && draw.also].filter(Boolean).join();
+        }
+        postTree(Object.assign(data, once)).then(function (html) {
+            if (!root.isConnected || request !== rootRequest) {
+                // 待つあいだに、ツリーの部品ごと読み直された（新しい部品は init() が描く）か、あとの描き直しが始まった
                 return;
             }
-            if (sent !== undefined && sent !== treeFolderState().opened) {
+            if (opened !== null && opened !== openedFolderIds()) {
                 // 待つあいだに開閉された。届いた行は古いので、今の開閉で取り直す
-                loadTreeRoot(params, done, also);
+                loadTreeRoot({}, done, draw);
                 return;
             }
             var selected = selectedTreeLabelSelector();
@@ -255,8 +269,13 @@
         });
     }
 
+    // すべて折りたたむ: 描いてあれば、その場で閉じて保存する（描き直しを待つあいだの開閉と食い違わない）
     function collapseTree() {
-        loadTreeRoot({opened: ''});
+        if (treeRootState()) {
+            rows.close(rows.openNodes());
+        } else {
+            loadTreeRoot({opened: ''});
+        }
     }
 
     // ツリーを取り直す（EvoResourceTree.init() と、メニュー・ツリーの「ツリーを再読み込み」が呼ぶ）。
@@ -815,7 +834,7 @@
             return id + ':' + shown[id];
         }).join('|');
 
-        loadTreeRoot({shown: shownParam}, function (selected) {
+        loadTreeRoot({}, function (selected) {
             // 中身を 1 回で差し替えるので、#treePane のスクロールの位置はそのまま残る
             Object.keys(shown).forEach(function (id) {
                 var box = document.getElementById('c' + id);
@@ -842,7 +861,7 @@
                     });
                 }
             }
-        }, opts.revealIn);
+        }, {shown: shownParam, also: opts.revealIn});
     }
 
     EvoTreeDnd.bind(resourceTreeDragRules);
