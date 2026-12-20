@@ -19,7 +19,7 @@
 ## Progress
 
 - [x] (2026-12-20) 今の作り・外から使われうるもの・過去の版の調査、計画の作成
-- [ ] 本人の答え（Q1〜Q6）。段階 1・2 は答えを待たずに始められる。段階 3 は Q1〜Q4・Q6、段階 5 は Q5 が要る
+- [x] (2026-12-20) 本人の答え（Q1〜Q6）。すべて A
 - [ ] #2339・#2340 が main に入る（前提）
 - [ ] 段階 1: サーバー側の整理
 - [ ] 段階 2: JS をファイルへ、編集画面の側へ
@@ -48,58 +48,16 @@
 
 ## Decision Log
 
-### 本人に決めてほしいこと（2026-12-20 に出した。未回答）
+### 本人が決めたこと（2026-12-20）
 
-サイトの独自のプラグイン・モジュールが使っているかもしれない名前と、見た目・操作の変わるところ。どれも、やめるものは `assets/docs/deprecations.md` とリリースノートに書く。
+やめるものは `assets/docs/deprecations.md` とリリースノートに書く。
 
-**Q1. 行の HTML の中から呼んでいた JS の名前（段階 3）**
-
-`showPopup()`・`menuHandler()`・`treeAction()`・`toggleNode()`・`setSelected()`・`itemToChange`・`selectedObjectName`・`openedArray` などは、行の `onclick` をやめると本体では使わなくなる。`updateTree()` のような、`tree.` を付けずに呼ぶ書き方も同じ。
-
-例: 右クリックメニューに「このページを印刷」を足し、押すと `itemToChange` の番号のページを開くプラグインがあるサイトでは、その項目を押しても何も起きなくなる。直すには、番号を `document.getElementById('mx_contextmenu').dataset.documentId` から読む形に書き換える（新しく用意する）。
-
-- A（おすすめ）: 全部やめ、代わりの取り方を 1 つ用意して告知する
-- B: `itemToChange` と `selectedObjectName` だけ残す（メニューを開くたびに値を入れる。行を押し下げただけでは入らない）
-- C: 今の名前を全部残す（古い作りを裏で持ち続けるので、作り直しの意味が薄れる）
-
-**Q2. プラグインが行の見た目を変えるイベント（段階 3）**
-
-`OnManagerNodePrerender`・`OnManagerNodeRender` は残し、アイコン（`icon`）・名前（`nodetitleDisplay`）・説明（`alt`）・番号・親・公開状態を変える書き方はそのまま動く。変わるのは、行のひな形（`tpl`）の中身と、`onclick` のための値（`ca`・`pid`・`fid`・`indent`・`_style_tree_plusnode` など）。
-
-例: 特定のページのアイコンを差し替えるプラグインは、そのまま動く。1.2 の行の HTML を写して `tpl` を丸ごと置き換えるプラグインでは、行は出るが、押しても開かない。
-
-- A（おすすめ）: 新しい形に変える。イベントで使える値の一覧を、初めて docs に書く
-- B: 行のイベントを使うプラグインがあるサイトでは、古い行の HTML も出せるようにする（ひな形と JS が 2 通り残る）
-
-**Q3. 行を探すための目印（段階 3）**
-
-`id="node12"`（行のまとまり）と `id="c12"`（子の入れ物）は残す。やめるのは、親の番号を持つ独自の属性 `p`、`id="s12"`（＋－）・`id="p12"`・`id="f12"`（アイコン）。
-
-例: ツリーで選んだページの親を `getAttribute('p')` でたどる自作モジュールがあるサイトでは、親が取れず、そのモジュールの確かめが効かなくなる。直すには `data-parent` を読む。
-
-- A（おすすめ）: `data-*` 属性に一本化する
-- B: `p` だけ残す（行ごとに 1 つ属性が増えるだけで、費用は小さい）
-
-**Q4. ほかの画面からツリーを動かす名前 `window.tree`（段階 3）**
-
-`tree.ca`（行を押したときの動き）・`updateTree`・`restoreTree`・`saveFolderState`・`expandTree`・`collapseTree`・`reload` は残す。`tree.resizeTree()` は、フレームのころの大きさ合わせの名前で、今は何もしない。
-
-例: `top.tree.resizeTree()` を呼ぶ古いコードがあるサイトでは、そこでエラーになり、続きの処理が止まる。1.2.6J で呼んでいたのは、今は無い本体のフレームの HTML だけだった。
-
-- A（おすすめ）: `resizeTree` だけやめ、ほかは全部残す
-- B: `resizeTree` も残す
-
-**Q5. 矢印キーで行を移ったときの本文（段階 5）**
-
-- A（おすすめ）: 矢印では印だけが動き、Enter で開く。開いたあとも印はツリーに残り、続けて移れる。未保存の確認が、移るたびに出ることがない
-- B: 矢印で移るたびに、そのページを本文に開く
-
-**Q6. 右クリックでメニューが出る範囲（段階 3）**
-
-今はアイコンと名前の上だけ。＋－の上での右クリックは、メニューではなく開閉になる。名前の右の余白では、ブラウザーのメニューが出る。
-
-- A（おすすめ）: 行のどこを右クリックしても、そのページのメニューが出る。＋－の左クリックは今までどおり開閉
-- B: 今のまま
+- **Q1. 行の HTML の中から呼んでいた JS の名前はやめる**（段階 3）。`showPopup()`・`menuHandler()`・`treeAction()`・`toggleNode()`・`setSelected()`・`itemToChange`・`selectedObjectName`・`openedArray` など。`updateTree()` のような、`tree.` を付けずに呼ぶ書き方も同じ。本人の見立ては「公開の推奨 API ではなかったはず」で、使っているのも `tree.php` と `nodes.php` の中だけ（同梱のプラグイン・モジュールには無い）。内部の名前として扱い、同じ名前の別名も、代わりの読み方も用意しない。
+- **Q2. プラグインが行の見た目を変えるイベントは、新しい行の形だけにする**（段階 3）。`OnManagerNodePrerender`・`OnManagerNodeRender` は残し、アイコン（`icon`）・名前（`nodetitleDisplay`）・説明（`alt`）・番号・親・公開状態を変える書き方はそのまま動く。変わるのは、ひな形（`tpl`）の中身と、`onclick` のための値（`ca`・`pid`・`fid`・`indent`・`_style_tree_plusnode` など）。古い行の HTML を写して `tpl` を丸ごと替えるプラグインは、行は出るが押しても開かない。イベントで使える値の一覧と書き換え方を docs に書く。
+- **Q3. 行を探すための属性は `data-*` にそろえる**（段階 3）。`id="node12"`・`id="c12"` は残し、属性 `p` と `id="s12"`・`id="p12"`・`id="f12"` をやめる。対応表を docs に書く。
+- **Q4. `tree.resizeTree()` をやめる**（段階 3）。`tree.ca`・`updateTree`・`restoreTree`・`saveFolderState`・`expandTree`・`collapseTree`・`reload` は残す。
+- **Q5. 矢印キーでは印だけが動き、Enter で開く**（段階 5）。開いたあとも印はツリーに残り、続けて移れる。
+- **Q6. 右クリックのメニューは、行のどこでも出す**（段階 3）。＋－の左クリックは今までどおり開閉。
 
 ### 内部の作り（2026-12-20、計画の担当が決めた）
 
@@ -183,7 +141,7 @@
 | `#binFull`・`#treeSortState` | `#binFull`（印だけ。件数なし） | `#binFull`（件数つき） | なし | まとめる。ゴミ箱のボタンを本体が合わせるためだけの隠れた印なので、聞かない |
 | `OnManagerTreeInit`・`TreePrerender`・`TreeRender` | あり | あり | なし | 残す。出る場所も同じ |
 | `OnManagerNodePrerender`・`NodeRender` | あり | あり（`spacer`・`pad` は 1.3 で無くなった） | なし | 形を変えて残す（Q2） |
-| `#mx_contextmenu` と `data-menu-item` | あり | 中は 1.4 で変更済み | なし | 残す。`data-document-id` を足す |
+| `#mx_contextmenu` と `data-menu-item` | あり | 中は 1.4 で変更済み | なし | 残す |
 | `a=1&f=nodes` の引数 | あり | あり | `tree.js` だけ | 内部のもの。変える |
 
 `1.3.1J` の列の根拠は、`git show release-1.3.1J:manager/frames/{tree,nodes}.php`。行の `onclick` の形と `itemToChange` などの名前は、1.2.6J から 1.3.1J まで変わっていない。
@@ -289,7 +247,7 @@
 
 画面を開くたびに動く `jscripts.tpl:8-10` の `saveFolderState()` は、開閉のたびに保存されているので段階 4 で消す。段階 2 では残す。
 
-### 段階 3: 行の HTML と操作の受け方（Q1〜Q4・Q6 の答えが要る）
+### 段階 3: 行の HTML と操作の受け方
 
 | コミット | 変えるファイル | 期待する結果 |
 | --- | --- | --- |
@@ -307,7 +265,7 @@
 | `refactor(manager): ツリーの動きとリソースの決まりを分ける` | `evo-tree.js`・`resource-tree.js`（新規）、`tree.js`（削除）、`tree.php` | `grep -nE "index\.php|menuindex|mainPane" manager/media/script/evo-tree.js` が 0 件 |
 | `docs: …` | `manager-components.md`（`EvoTree` を一覧に足す）、`manager-shell.md`、`tree.js` を指す docblock | `git grep "tree\.js"` に、ファイルブラウザーの `js/tree.js` だけが残る |
 
-### 段階 5: キーボードと読み上げ（Q5 の答えが要る）
+### 段階 5: キーボードと読み上げ
 
 | コミット | 変えるファイル | 期待する結果 |
 | --- | --- | --- |
@@ -413,7 +371,7 @@
 
 - 外部のライブラリは足さない。PHP 7.4・MySQL 5.7 で動く書き方にする
 - 足すもの（PHP）: `ResourceTreeView`（`children(int $parent, int $level, …): string`、`more(int $parent, int $offset): string`、`root(): string`）、`ResourceTree::sortOptions(): array`
-- 足すもの（JS）: `EvoTree.create(rules)`（返すもの: `open(id)`・`close(ids)`・`isOpen(node)`・`openedIds()`・`select(id)`・`isInside(id, ancestorId)`・`setRows(html)`）、`EvoResourceTree.init()`、`EvoDocumentActions.perform(key, doc, returnQuery)`、`tree.isInside(id, ancestorId)`、イベント `evotree:placed`、`#mx_contextmenu` の `data-document-id`
+- 足すもの（JS）: `EvoTree.create(rules)`（返すもの: `open(id)`・`close(ids)`・`isOpen(node)`・`openedIds()`・`select(id)`・`isInside(id, ancestorId)`・`setRows(html)`）、`EvoResourceTree.init()`、`EvoDocumentActions.perform(key, doc, returnQuery)`、`tree.isInside(id, ancestorId)`、イベント `evotree:placed`
 - 変えるもの: 行の HTML、`OnManagerNodePrerender`・`OnManagerNodeRender` の値（Q2。`pagetitle` と `url` は、引用符つきの JS の文字列から、属性に入れるための HTML エスケープ済みの値になる）、`a=1&f=nodes` の開閉の保存（GET → POST）
 - 無くすもの: `manager/media/script/tree.js`（段階 4）、Q1・Q3・Q4 の名前
 - 変えないもの: `tree-dnd.js` の `EvoTreeDnd.bind(rules)`、`tree.ca` と選ぶ画面の 3 つの関数、`EvoShell.reloadTree()`、`data-tree-document`・`data-tree-parents`、a=145・146 の要求と応答、`DocumentMenu` の表、localStorage の `evo.tree.autoCollapse`
