@@ -179,14 +179,18 @@
     var rootDrawn = 0;
 
     // 根から描き直す。今の開閉を同じ要求で保存し、そのとおりに開いて描く（まだ描いていなければ、セッションの状態で）。
-    // once: この 1 回だけ送る値（すべて展開・並べ替え・ゴミ箱の開閉。サーバーが覚えるので、取り直すときは送らない）。
-    // draw.shown: 続きまで出す件数（nodes.php の shown）。draw.also: 開いて描くフォルダーを足す。
+    // once: この 1 回だけ送る値（並べ替え・ゴミ箱の開閉。サーバーが覚えるので、取り直すときは送らない）。
+    // draw は描くための値で、取り直すときも送る。draw.expandAll: すべて展開する。draw.shown: 続きまで出す件数（nodes.php の shown）。
+    // draw.also: 開いて描くフォルダーを足す。
     // done には、描き直す前に選んでいた行の名前のセレクターを渡す
     function loadTreeRoot(once, done, draw) {
         var root = document.getElementById('treeRoot');
         var request = ++rootRequest;
         var opened = openedFolderIds();
         var data = {};
+        if (draw && draw.expandAll) {
+            data.expandAll = 1;
+        }
         if (draw && draw.shown) {
             data.shown = draw.shown;
         }
@@ -259,7 +263,7 @@
         var expand = document.getElementById('treeExpand');
         var collapse = document.getElementById('treeCollapse');
         // 閉じたフォルダーの中で開いているものは、見えていないので数えない
-        var anyOpen = !!document.querySelector('#treeRoot .tree-row[aria-expanded="true"]:not([aria-expanded="false"] ~ .tree-children *)');
+        var anyOpen = !!document.querySelector('#treeRoot .tree-row[aria-expanded="true"]:not(.tree-node > .tree-row[aria-expanded="false"] ~ .tree-children *)');
         var focused = document.activeElement;
         // 出し分けは <td> で行う（<a> の display をテーマが決めていても、両方出てしまわないように）
         collapse.parentNode.hidden = !anyOpen;
@@ -273,10 +277,10 @@
 
     // すべて展開: どこが開いたかは描き直すまで分からないので、そのあとで保存する
     function expandTree() {
-        loadTreeRoot({expandAll: 1}, function () {
+        loadTreeRoot({}, function () {
             selectPaneDocument();
             saveFolderState();
-        });
+        }, {expandAll: 1});
     }
 
     // すべて折りたたむ: 描いてあれば、その場で閉じて保存する（描き直しを待つあいだの開閉と食い違わない）
