@@ -149,7 +149,6 @@ if (is_array($evtOut)) {
                                     <option value="<?= $dir ?>"<?= sessionv('tree_sortdir') === $dir ? ' selected' : '' ?>><?= lang($label) ?></option>
                                 <?php } ?>
                             </select>
-                            <input type="hidden" name="dt" value="<?= hsc(get_strvar('dt')) ?>"/>
                         </td>
                         <td width="1%"><a
                             href="#"

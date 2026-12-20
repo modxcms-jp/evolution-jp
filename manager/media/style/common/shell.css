@@ -314,8 +314,9 @@ body.evo-shell #treeRoot {
     padding-inline-start: 1.39em;
 }
 
-/* 閉じているフォルダーの子。閉じる動きの途中だけ、evo-tree.js が display を足して見せておく */
-#treeRoot .tree-row[aria-expanded="false"] ~ .tree-children {
+/* 閉じているフォルダーの子（EvoTree の部品の決まり。どこに置いたツリーでも効く）。
+   閉じる動きの途中だけ、evo-tree.js が inline の display で見せておく */
+.tree-node > .tree-row[aria-expanded="false"] ~ .tree-children {
     display: none;
 }
 

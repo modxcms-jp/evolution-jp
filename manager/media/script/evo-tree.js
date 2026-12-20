@@ -35,8 +35,9 @@
     // onDone: 動き終わったら呼ぶ（動かさないときもすぐ呼ぶ。途中で別の動きに切り替わったときは呼ばない）
     function slide(box, open, fromEmpty, onDone) {
         const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        // 途中から向きを変えるので、動いている最中の値を先に測ってから止める。
+        // 閉じるときは CSS がもう隠しているので、測る前に見せる（止めると消えるので、下でもう一度見せる）
         box.style.display = 'block';
-        // 途中から向きを変えるので、動いている最中の値を先に測ってから止める
         const measured = !fromEmpty && (!open || !!box.slideCancel);
         const from = measured ? box.getBoundingClientRect().height : 0;
         const fromOpacity = measured ? parseFloat(getComputedStyle(box).opacity) : 0;
@@ -86,9 +87,9 @@
         return node ? node.querySelector(':scope > .tree-row') : null;
     }
 
-    // 子の行の入れ物。プラグインが作り直した行では、ノードの直下とは限らず、無いこともある
+    // 子の行の入れ物。ノードの直下で、.tree-row の後ろに置く（閉じたときに隠す CSS と同じ決まり）。プラグインが作り直した行では、無いこともある
     function boxOf(node) {
-        return node.querySelector('.tree-children');
+        return node.querySelector(':scope > .tree-children');
     }
 
     // true・false。開閉できないノードでは null

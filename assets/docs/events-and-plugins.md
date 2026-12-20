@@ -99,7 +99,7 @@ if ($modx->event->name === 'OnManagerNodeRender') {
 
 - `.tree-row` は `#node12` のすぐ下に置く。`.tree-toggle` は押すと開閉、`.tree-node-icon` は押すとメニュー、`.treeNode` は押すと `data-screen` の画面を開く
 - 開いているかは、`.tree-row` の `aria-expanded` だけで決まる。`tpl` では `<div class="tree-row[+rowclass+]"[+expanded+]>` と書く
-- 子の入れ物 `#c12` は、`.tree-row` の後ろに並べる（`aria-expanded="false"` のとき、CSS が隠す）。`tpl` では `[+children+]` と書く。`node` を組み立て直すときは `children` の値を入れる。開いているフォルダーでは、この中の印（`<!--tree-children-->`）が、イベントのあとで子の行に置き換わる。印が無ければ、子は出ない
+- 子の入れ物 `#c12` は、`#node12` のすぐ下で、`.tree-row` の後ろに並べる（`aria-expanded="false"` のとき、CSS が隠す）。`tpl` では `[+children+]` と書く。`node` を組み立て直すときは `children` の値を入れる。開いているフォルダーでは、この中の印（`<!--tree-children-->`）が、イベントのあとで子の行に置き換わる。印が無ければ、子は出ない
 - 属性の値は `hsc()`、`tpl` に直接書くときは `hsc_for_tpl()` でエスケープする
 
 ## エレメントの一覧からの操作（a=144）で動くイベント
