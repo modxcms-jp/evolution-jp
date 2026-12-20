@@ -761,6 +761,7 @@ function check(name, ok, detail = '') {
         await page.evaluate(() => { tree.collapseTree(); });
         await waitForIdle(page);
         await reloadTop();
+        savedUrls.length = 0;
         const restored = { collapsed: await openFolders() };
         await toggleTree(99911);
         await toggleTree(99913);
@@ -776,9 +777,10 @@ function check(name, ok, detail = '') {
             JSON.stringify({ restored, savedUrls }));
         // 根の応答を止める・失敗させる。そのあいだの保存と画面の移動で、覚えてある開閉を消さない
         const kept = {};
+        const nodesUrl = u => /f=nodes/.test(u.href);
         for (const [name, reply] of [['遅い', null], ['失敗', { status: 500, body: 'error' }]]) {
             let held = 0;
-            await page.route(u => /f=nodes/.test(u.href), async route => {
+            const holdOnce = async route => {
                 if (held || !rootRequest(route.request())) {
                     await route.fallback();
                     return;
@@ -787,7 +789,8 @@ function check(name, ok, detail = '') {
                 if (reply) {
                     await route.fulfill(reply);
                 }
-            });
+            };
+            await page.route(nodesUrl, holdOnce);
             await page.goto(config.manager + 'index.php?a=2');
             await page.waitForFunction(() => window.tree && window.EvoShell && document.readyState === 'complete');
             await page.waitForTimeout(300);
@@ -795,7 +798,9 @@ function check(name, ok, detail = '') {
             await page.waitForURL(/a=27/, { timeout: 15000 });
             await page.waitForTimeout(500);
             const rows = await page.locator('#treeRoot .tree-row').count();
+            // 止めた要求は、画面を移ると取り消される。そのあとで外す（先に外すと、止めた応答が届いてしまう）
             await reloadTop();
+            await page.unroute(nodesUrl, holdOnce);
             kept[name] = [held, rows, await openFolders()].join(' ');
         }
         check('ツリーの開閉: 描き終える前・読み込みの失敗のあとに画面を移っても、開閉が消えない',
@@ -808,6 +813,85 @@ function check(name, ok, detail = '') {
         check('ツリーの開閉: 閉じたフォルダーの中で開いていたものは、読み直すと忘れる（もう一度読み直しても、見えていたとおり）',
             afterReopen === '99911' && await openFolders() === '99911', JSON.stringify({ afterReopen, after: await openFolders() }));
         page.off('request', onFolderSave);
+
+        // 根の応答を 1 回だけ止める（サーバーには届けて、応答を返すのを release() まで待たせる）
+        const holdRoot = async () => {
+            let release;
+            let reached;
+            const gate = new Promise(resolve => { release = resolve; });
+            const arrived = new Promise(resolve => { reached = resolve; });
+            let held = false;
+            const handler = async route => {
+                if (held || !rootRequest(route.request())) {
+                    await route.fallback();
+                    return;
+                }
+                held = true;
+                reached();
+                const response = await route.fetch();
+                await gate;
+                await route.fulfill({ response });
+            };
+            await page.route(nodesUrl, handler);
+            return {
+                arrived,
+                release: async () => {
+                    release();
+                    await page.waitForTimeout(400);
+                    await waitForIdle(page);
+                    await page.unroute(nodesUrl, handler);
+                },
+            };
+        };
+        const rootPosts = [];
+        const onRootPost = r => { if (rootRequest(r)) { rootPosts.push(r.postData()); } };
+        page.on('request', onRootPost);
+        // 描き直しを待つあいだに開いたフォルダーは、届いた（古い）行で閉じず、今の開閉で取り直す
+        let hold = await holdRoot();
+        rootPosts.length = 0;
+        await page.evaluate(() => { tree.restoreTree(); });
+        await hold.arrived;
+        await treeToggle(99913).click();
+        await hold.release();
+        const whileHeld = { posts: rootPosts.length, open: await openFolders() };
+        await reloadTop();
+        whileHeld.reloaded = await openFolders();
+        check('ツリーの開閉: 根の描き直しを待つあいだに開いたフォルダーは、取り直して開いたまま残る',
+            whileHeld.posts === 2 && whileHeld.open === '99911,99913' && whileHeld.reloaded === '99911,99913', JSON.stringify(whileHeld));
+        // 「すべて折りたたむ」のすぐあとに＋を押すと、そのフォルダーだけが開く（折りたたむ要求を送り直して閉じない）
+        hold = await holdRoot();
+        await page.evaluate(() => { tree.collapseTree(); });
+        await Promise.race([hold.arrived, page.waitForTimeout(300)]);
+        await treeToggle(99911).click();
+        await hold.release();
+        const afterCollapse = { open: await openFolders() };
+        await reloadTop();
+        afterCollapse.reloaded = await openFolders();
+        check('ツリーの開閉: 「すべて折りたたむ」のすぐあとに＋を押したフォルダーだけが開いている',
+            afterCollapse.open === '99911' && afterCollapse.reloaded === '99911', JSON.stringify(afterCollapse));
+        // 並べ替えを続けて 2 回変えると、あとのほうで描いて覚える（先の要求の応答が遅れても、取り直しても、先の並びに戻らない）
+        const sortBefore = await page.evaluate(() => [document.sortFrm.sortby.value, document.sortFrm.sortdir.value]);
+        const startSort = (by, dir) => page.evaluate(([b, d]) => {
+            document.sortFrm.sortby.value = b;
+            document.sortFrm.sortdir.value = d;
+            tree.updateTree();
+        }, [by, dir]);
+        hold = await holdRoot();
+        await startSort('pagetitle', 'DESC');
+        await hold.arrived;
+        await treeToggle(99911).click();
+        await startSort('id', 'ASC');
+        await hold.release();
+        const sorted = { drawn: await page.evaluate(() => document.querySelector('#treeRoot [data-tree-state]').dataset.sort), open: await openFolders() };
+        await reloadTop();
+        sorted.reloaded = await page.evaluate(() => document.querySelector('#treeRoot [data-tree-state]').dataset.sort);
+        sorted.form = await page.evaluate(() => document.sortFrm.sortby.value + ' ' + document.sortFrm.sortdir.value);
+        check('ツリーの並べ替え: 続けて 2 回変えると、あとの並びで描いて覚える',
+            sorted.drawn === 'id ASC' && sorted.reloaded === 'id ASC' && sorted.form === 'id ASC' && sorted.open === '', JSON.stringify(sorted));
+        page.off('request', onRootPost);
+        await startSort(...sortBefore);
+        await page.waitForTimeout(400);
+        await waitForIdle(page);
 
         // 全角の ＜ ＞ は、ツリーでは半角で出る。[+children+] は、行のひな形で題名より後ろにあるタグ（前にあるタグは、エスケープが無くても化けない）。
         // 接続の文字コードに左右されないよう、16 進で入れる
