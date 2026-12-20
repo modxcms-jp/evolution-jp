@@ -687,16 +687,52 @@ function check(name, ok, detail = '') {
             && gapClosed.marks === 0 && gapClosed.moved === 0 && orderState() === orderStart,
             JSON.stringify({ gapOpen, gapFlips, gapClosed, state: orderState() }));
 
+        // サイト名の行と最初の行の間の余白では、最初の行の前になる
+        const firstNode = await page.evaluate(() => document.querySelector('#treeRoot > [id^="node"]').id.slice(4));
+        await holdTreeRow(99917, firstNode, -0.1);
+        const topMark = await treeMark();
+        await page.keyboard.press('Escape');
+        await page.mouse.up();
+        check('ツリーの並べ替え: サイト名の行と最初の行の間の余白でも、最初の行の前の線が出る', topMark === `node${firstNode}:before`, JSON.stringify({ topMark, firstNode }));
+
+        // プラグインが行の HTML を替えて .tree-row が無くなった行（C）の隣と上を指しても、あとのドラッグが動く
+        const treeErrors = [];
+        const onTreeError = e => treeErrors.push(e.message);
+        page.on('pageerror', onTreeError);
+        await page.evaluate(() => {
+            document.getElementById('node99914').innerHTML = '<div style="height: 18px">custom</div>';
+        });
+        await holdTreeRow(99915, 99913, 0.9);
+        const besideCustom = await treeMark();
+        const customBox = await page.locator('#node99914').boundingBox();
+        await page.mouse.move(customBox.x + 40, customBox.y + 5, { steps: 2 });
+        await page.waitForTimeout(200);
+        const onCustom = await treeMark();
+        await page.keyboard.press('Escape');
+        await page.mouse.up();
+        await holdTreeRow(99915, 99913, 0.1);
+        const afterCustom = await treeMark();
+        await page.keyboard.press('Escape');
+        await page.mouse.up();
+        page.off('pageerror', onTreeError);
+        check('ツリーの並べ替え: .tree-row の無い行の隣を指しても例外にならず、次のドラッグができる',
+            besideCustom === '' && onCustom === '' && afterCustom === 'node99913:before' && treeErrors.length === 0 && orderState() === orderStart,
+            JSON.stringify({ besideCustom, onCustom, afterCustom, treeErrors, state: orderState() }));
+        await openOrder(99913);
+
         // 本文で、番号がずれる兄弟（B）を書きかけのまま並べ替える
         await page.locator('#mainPane [name="pagetitle"]').fill('smoke order B edited');
+        sql(`UPDATE ${contentTable} SET editedon=1000000000, editedby=7 WHERE parent=99911`);
         const reordered = await dragTreeRow(99915, 99912, { at: 0.9 });
         const placedRow = await page.locator('#node99915 > .tree-row.is-placed').count();
         const reorderedState = orderStart.replace('99913:99911:1', '99913:99911:2').replace('99914:99911:1', '99914:99911:2').replace('99915:99911:9', '99915:99911:1');
+        const siblingEdits = sql(`SELECT GROUP_CONCAT(DISTINCT CONCAT(editedon,':',editedby)) FROM ${contentTable} WHERE id IN (99912,99913,99914)`);
         const shiftedForm = await treeForm();
-        check('ツリーの並べ替え: 同じ親の行の間に落とすと、その位置に入る。同じ番号の兄弟は一緒にずれる',
+        check('ツリーの並べ替え: 同じ親の行の間に落とすと、その位置に入る。同じ番号の兄弟は一緒にずれ、兄弟の更新日時と編集者は変わらない',
             reordered.mark === 'node99913:before' && orderState() === reorderedState && await childRows(99911) === '99912,99915,99913,99914'
-            && await treeNotice() === '並べ替えました。' && placedRow === 1,
-            JSON.stringify({ reordered, placedRow, state: orderState(), rows: await childRows(99911), notice: await treeNotice() }));
+            && await treeNotice() === '並べ替えました。' && placedRow === 1
+            && siblingEdits === '1000000000:7',
+            JSON.stringify({ reordered, placedRow, siblingEdits, state: orderState(), rows: await childRows(99911), notice: await treeNotice() }));
         await pressTreeUndo('last');
         const unshiftedForm = await treeForm();
         const reorderUndone = orderState();
@@ -720,7 +756,7 @@ function check(name, ok, detail = '') {
             && crossedRows === '99917,99914,99918,99919' && crossedNotice === '移動しました。URL が変わりました。' && orderState() === orderStart,
             JSON.stringify({ crossed, crossedState, crossedRows, crossedNotice, state: orderState() }));
 
-        // 続けて 2 回。古いほうからは戻せず、新しいほうからなら両方戻る
+        // 続けて 2 回。古いほうは先には戻せないがボタンは残り、新しいほうを戻したあとで戻せる
         await clearTreeNotice();
         await dragTreeRow(99915, 99913, { at: 0.1 });
         await dragTreeRow(99914, 99912, { at: 0.1 });
@@ -729,12 +765,10 @@ function check(name, ok, detail = '') {
         const olderText = await page.locator('dialog.evo-dialog[open] .evo-dialog-message').textContent({ timeout: 5000 }).catch(() => '');
         await clickAlertOk(page);
         const olderState = orderState();
+        const keptUndo = await page.locator('#evoNotice .evo-notice:not(.is-leaving) .evo-notice-action:enabled').count();
         await pressTreeUndo('last');
         const newerState = orderState();
-        await openOrder(99917);
-        await dragTreeRow(99915, 99913, { at: 0.1 });
-        await dragTreeRow(99914, 99912, { at: 0.1 });
-        await pressTreeUndo('last');
+        await pressTreeUndo('first');
         const bothState = orderState();
         // 兄弟をずらさない並べ替えでも、あとから番号が変わっていたら戻さない
         await openOrder(99917);
@@ -743,10 +777,10 @@ function check(name, ok, detail = '') {
         sql(`UPDATE ${contentTable} SET menuindex=5 WHERE id=99912`);
         await pressTreeUndo('last');
         await clickAlertOk(page);
-        check('ツリーの並べ替え: 2 回並べ替えたあと、古いほうは戻せず、新しいほうは戻せる',
-            /変更されています/.test(olderText) && olderState === twiceState && twiceState !== reorderedState && newerState === reorderedState && bothState === reorderedState
+        check('ツリーの並べ替え: 2 回並べ替えたあと、古いほうは先に戻せず、新しいほうを戻したあとなら戻せる',
+            /変更されています/.test(olderText) && olderState === twiceState && twiceState !== reorderedState && newerState === reorderedState && keptUndo === 2 && bothState === orderStart
             && unshiftedState === orderStart.replace('99912:99911:0', '99912:99911:2') && orderState() === orderStart.replace('99912:99911:0', '99912:99911:5'),
-            JSON.stringify({ twiceState, olderText, olderState, newerState, bothState, unshiftedState, state: orderState() }));
+            JSON.stringify({ twiceState, olderText, olderState, keptUndo, newerState, bothState, unshiftedState, state: orderState() }));
 
         resetOrder();
         await sortTree('menuindex', 'DESC');
