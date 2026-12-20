@@ -30,6 +30,8 @@
     let latestIsReload = false;
     // 保存の応答（refresh=reload）が、あとから始めた要求より遅れて届いたときの印。最後の要求の応答が届いたところで、その移動先を読み直す
     const pendingReload = { main: false, modal: false };
+    // 本文の POST の送信を待たせる Promise（EvoShell.holdSubmit()）。待つものが無ければ null
+    let submitHold = null;
 
     function resolveUrl(url) {
         return new URL(url, window.location.href).href;
@@ -756,6 +758,43 @@
         });
     }
 
+    // 画面を差し替える要求の番号を進める。返す関数は、そのあとに別の要求が始まっていなければ true を返す
+    function takeTurn(slot, reloaded) {
+        const generation = ++generations[slot];
+        latestDone[slot] = false;
+        if (slot === 'main') {
+            latestIsReload = !!reloaded;
+        }
+        return function () {
+            return generation === generations[slot];
+        };
+    }
+
+    // submitHold が終わってから send() で送る。待つあいだも、保存の応答を待っているときと同じに数える。
+    // 待つあいだに別の画面を始めたか、フォームが文書から外れたら送らない。まだ保存していないので、
+    // 未保存の印を立てておき、画面を移る前に確認が出るようにする
+    function sendAfterHold(form, send) {
+        startWork();
+        const isLatest = takeTurn('main');
+        const state = submittingForms.get(form);
+        const wasDirty = window.documentDirty;
+        window.documentDirty = true;
+        state.held = true;
+        return submitHold.then(function () {
+            state.held = false;
+            stopWork();
+            if (!isLatest()) {
+                return null;
+            }
+            if (!form.isConnected) {
+                latestDone.main = true;
+                return null;
+            }
+            window.documentDirty = wasDirty;
+            return send();
+        });
+    }
+
     // targetが'modal'の場合、断片はEvoShellモーダルへ差し込む(#mainPaneやhistoryは触らない)。
     // 画面を差し替えるのは、最後に始めた要求の応答だけ。POSTは中断しないが、その後に別の画面を始めていれば、
     // 結果の画面では上書きしない（サーバーの処理は終わっている。結果の画面と、その中の知らせは出ない）
@@ -764,16 +803,9 @@
         const isModalTarget = target === 'modal';
         const isPost = options.method === 'POST';
         const slot = isModalTarget ? 'modal' : 'main';
-        const generation = ++generations[slot];
-        latestDone[slot] = false;
-        if (!isModalTarget) {
-            latestIsReload = !!reloaded;
-        }
+        const isLatest = takeTurn(slot, reloaded);
         // モーダルの保存を始めたときの本体の番号。応答が古くなったとき、その間に本体で何も始めていないかを見る
         const mainAtStart = generations.main;
-        const isLatest = function () {
-            return generation === generations[slot];
-        };
         const headers = Object.assign({ 'X-Requested-With': 'XMLHttpRequest', 'X-Evo-Shell': '1' }, options.headers || {});
         // 通信の失敗（fetch と本文の受信）だけをここで扱う。結果を適用中の例外は、通信失敗にしない
         const onNetworkFailure = function () {
@@ -1012,7 +1044,7 @@
             return !!window.documentDirty;
         },
 
-        // 本文で、画面の移動・保存の応答を待っているか（reloadPane() は数えない。取り直しは、あとのものだけが要る）
+        // 本文で、画面の移動・保存の応答を待っているか（holdSubmit() で待たせている保存も数える。reloadPane() は数えない。取り直しは、あとのものだけが要る）
         isPaneLoading: function () {
             return !latestDone.main && !latestIsReload;
         },
@@ -1022,6 +1054,18 @@
         // evoshell:load の detail.reloaded が true になる（ツリーは、開いているフォルダーをそのままにする）
         reloadPane: function () {
             request(withoutRefreshParam(currentUrl), { method: 'GET' }, false, undefined, true);
+        },
+
+        // promise が終わる（失敗も含む）まで、本文のフォームの POST を送らずに待たせる。そのあいだに押された保存は、
+        // 終わった時点の欄の値で送る。本文の欄を書き換える処理の応答を待つときに使う。
+        // モーダルのフォーム・GET・本文の外のフォーム（EvoCsrf.post()）は待たせない
+        holdSubmit: function (promise) {
+            const hold = Promise.allSettled([submitHold, promise]).then(function () {
+                if (submitHold === hold) {
+                    submitHold = null;
+                }
+            });
+            submitHold = hold;
         },
 
         navigate: function (url, opts) {
@@ -1049,10 +1093,13 @@
 
         submit: function (form, submitter) {
             if (submittingForms.has(form)) {
+                // 待たせているあいだにもう一度押されると、画面の側が未保存の印を消している
+                if (submittingForms.get(form).held) {
+                    window.documentDirty = true;
+                }
                 return;
             }
             const method = (form.getAttribute('method') || 'GET').toUpperCase();
-            const formData = getFormData(form, submitter);
             // モーダル内フォームはhistory/#mainPaneに触れず、モーダル自身を差し替える。
             // action未指定(自己送信)はページのURLではなくモーダルコンテンツのURLへ送る
             const isModalForm = !!form.closest('#evoShellModal');
@@ -1069,7 +1116,7 @@
                 if (!isModalForm && !confirmIfDirty()) {
                     return;
                 }
-                const params = new URLSearchParams(formData);
+                const params = new URLSearchParams(getFormData(form, submitter));
                 const url = action.split('?')[0] + '?' + params.toString();
                 request(url, { method: 'GET' }, push, target);
                 return;
@@ -1080,13 +1127,16 @@
             const clear = function () {
                 setSubmitting(form, false);
             };
+            const send = function () {
+                return request(action, {
+                    method: 'POST',
+                    body: getFormData(form, submitter),
+                    headers: { 'X-CSRF-Token': getCsrfToken() }
+                }, push, target);
+            };
             try {
                 setSubmitting(form, true, submitter);
-                request(action, {
-                    method: 'POST',
-                    body: formData,
-                    headers: { 'X-CSRF-Token': getCsrfToken() }
-                }, push, target).then(clear, function (e) {
+                (submitHold && form.closest('#mainPane') ? sendAfterHold(form, send) : send()).then(clear, function (e) {
                     clear();
                     throw e;
                 });
