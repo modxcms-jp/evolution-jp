@@ -2029,7 +2029,22 @@ class ManagerAPI
     public function isContainAllowed($id)
     {
         $id = (int)$id;
-        if ($id <= 0 || !evo()->conf_var('allowed_parents')) {
+        return $id <= 0
+            || $this->isInAllowedDocs($id)
+            || in_array($id, $this->allowedParentAncestorIds(), true);
+    }
+
+    /**
+     * 文書が、許可するリソースの範囲の中か（範囲の頂点の祖先は含まない）。isInAllowedParents() と同じ答えを、
+     * 行ごとに DB へ問い合わせずに、getUserAllowedDocs() の集合（リクエスト内でキャッシュ）で返す。
+     * 表示用（ツリーの行を動かせるかの印）。保存の判定は鮮度が要るので isInAllowedParents() を使う
+     *
+     * @param int $id
+     * @return bool
+     */
+    public function isInAllowedDocs($id): bool
+    {
+        if (!evo()->conf_var('allowed_parents')) {
             return true;
         }
         $allowed = $this->getAllowedParentIds();
@@ -2040,8 +2055,7 @@ class ManagerAPI
             return false;
         }
         $this->getUserAllowedDocs();
-        return isset($this->allowedDocIdsCache[2][$id])
-            || in_array($id, $this->allowedParentAncestorIds(), true);
+        return isset($this->allowedDocIdsCache[2][(int)$id]);
     }
 
     /**

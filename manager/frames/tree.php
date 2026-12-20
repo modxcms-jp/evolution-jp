@@ -298,6 +298,7 @@ if (!sessionv('tree_sortdir')) {
         }
 
     </script>
+    <script src="<?= manager_asset('media/script/tree-dnd.js') ?>"></script>
     <script src="<?= manager_asset('media/script/tree.js') ?>"></script>
 <aside id="treePane">
 <?php
@@ -586,6 +587,16 @@ if (is_array($evtOut)) {
         updateTree: updateTree,
         reload: function () { EvoShell.reloadTree(); }
     });
+    // ドラッグでの移動（tree.js の resourceTreeDragRules）で使う、利用者の権限と文言
+    tree.placement = {
+        canMove: <?= manager()->can('document.move') ? 'true' : 'false' ?>,
+        canUseRoot: <?= manager()->canUseRootAsParent() ? 'true' : 'false' ?>,
+        text: {
+            failed: <?= js_literal(lang('tree_place_failed')) ?>,
+            unsaved: <?= js_literal(lang('tree_place_unsaved')) ?>,
+            undoUnsaved: <?= js_literal(lang('tree_undo_unsaved')) ?>
+        }
+    };
     // ノードを読み込む。全体の読み込みでも、シェルの部分再取得（#treePane内のscriptだけが実行される）でも、ここで1回だけ行う。
     // ツリーの断片を開けない利用者（ManagerAPI::ROUTE_OPERATIONS の 1/nodes）は読み込まない
 <?php if (manager()->canOpenRoute(1, 'nodes')) { ?>

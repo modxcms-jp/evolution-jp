@@ -68,6 +68,20 @@
         text-decoration: none;
     }
 
+    /* ドラッグでの移動（tree-dnd.js）。つかんでいる行・処理を待っている行と、落とすとその子になる行 */
+    :is(.tree-row, .tree-root-row):is(.is-dragging, .is-busy) {
+        opacity: .5;
+    }
+
+    .tree-row.is-busy {
+        cursor: progress;
+    }
+
+    :is(.tree-row, .tree-root-row).is-drop-into {
+        outline: var(--border-medium, 2px) solid var(--color-primary, #375665);
+        outline-offset: -2px;
+    }
+
     /* 並べ替えの枠（tree.php の #floater） */
     #floater {
         display: none;

@@ -66,6 +66,8 @@ function loadMoreNodes(el, indent, parent, offset) {
             top.location = 'index.php';
             return;
         }
+        // 続きまで出した箱の印。描き直すときに、同じ件数の続きを出す（refreshTreeInPlace()）
+        moreNode.parentNode.dataset.moreLoaded = '1';
         // 本文の文書がこの中にあるとして選んでいた行なら、読み込んだあとで選び直す
         var wasSelected = !!moreNode.querySelector('.treeNodeSelected');
         // 続きの行をいったん 1 つの箱に入れ、フォルダを開くときと同じ動きで広げる。
@@ -632,10 +634,306 @@ if (document.readyState === 'loading') {
 // ツリーの部品を読み直すとこのファイルも読み直されるので、登録は 1 回だけにする
 if (!window.treeRevealBound) {
     window.treeRevealBound = true;
-    document.addEventListener('evoshell:load', function () {
+    document.addEventListener('evoshell:load', function (event) {
+        // 同じ画面の取り直し（EvoShell.reloadPane()）では、開いているフォルダーを変えない
+        if (event.detail && event.detail.reloaded) {
+            selectPaneDocument();
+            return;
+        }
         revealPaneDocument();
     });
     document.addEventListener('DOMContentLoaded', function () {
         revealPaneDocument();
     });
+}
+
+// ---- ドラッグでの移動 ----
+// 行をつかんで別の行の上に落とすと、そのリソースの子にする（サーバーは a=146。place_document.processor.php）。
+// つかむ・印・待って開く・端での縦の送りは tree-dnd.js が持ち、ここはリソースの決まりと、落としたあとの処理を持つ。
+// 利用者の権限と文言は tree.php が tree.placement に入れる（ツリーの部品を読み直すと新しくなる）
+
+// 置く処理・元に戻す処理の応答を待っているか。待っているあいだは、次のドラッグを始めない
+var treePlacing = false;
+
+// 行のノード（#node<ID>）。「残り N 件を表示」の行・サイト名の行など、リソースでない行は null
+function treeRowNode(row) {
+    var node = row ? row.parentNode : null;
+    return node && /^node\d+$/.test(node.id) ? node : null;
+}
+
+function treeNodeId(node) {
+    return parseInt(node.id.slice(4), 10);
+}
+
+function treeNodeParentId(node) {
+    return parseInt(node.getAttribute('p'), 10) || 0;
+}
+
+// ゴミ箱にある・文書グループで届かない・許可するリソースの範囲の外の行。動かせず、移動先にもできない（最後の確かめはサーバー）
+function isTreeRowFixed(row) {
+    return row.classList.contains('is-out-of-scope') || !!row.querySelector('.deletedNode, .protectedNode');
+}
+
+var resourceTreeDragRules = {
+    pane: '#treePane',
+    bar: '.tree-toolbar',
+    row: '#treeHolder .tree-row, #treeHolder .tree-root-row',
+    type: 'application/x-evo-resource',
+    value: function (row) {
+        return treeNodeId(treeRowNode(row));
+    },
+    canDrag: function (row) {
+        // 行を押したときの動きが「開く」のときだけ（移動先・親・リンク先を選ぶ画面のあいだは動かさない）
+        return !treePlacing
+            && tree.placement.canMove
+            && ['open', 'docinfo', 'doclist'].indexOf(tree.ca) !== -1
+            && treeRowNode(row) !== null
+            && !isTreeRowFixed(row);
+    },
+    target: function (dragged, row) {
+        var from = treeRowNode(dragged);
+        // サイト名の行と、ツリーの下の空いた場所は、ルートへの移動
+        if (!row || row.classList.contains('tree-root-row')) {
+            var rootRow = document.querySelector('#treeHolder .tree-root-row');
+            return rootRow && tree.placement.canUseRoot && treeNodeParentId(from) !== 0
+                ? {row: rootRow, place: 'into', parent: 0}
+                : null;
+        }
+        var node = treeRowNode(row);
+        // 自分自身と子孫（#node の入れ子で分かる）、今の親、動かせない行には落とせない
+        if (!node || from.contains(node) || treeNodeId(node) === treeNodeParentId(from) || isTreeRowFixed(row)) {
+            return null;
+        }
+        return {row: row, place: 'into', parent: treeNodeId(node)};
+    },
+    canOpen: function (row) {
+        var node = treeRowNode(row);
+        var box = node ? document.getElementById('c' + treeNodeId(node)) : null;
+        return !!box && !isTreeBoxOpen(box) && box.dataset.loading !== '1' && !row.classList.contains('is-dragging');
+    },
+    open: function (row) {
+        var id = treeNodeId(treeRowNode(row));
+        toggleNode(document.getElementById('s' + id), treeNodeIndent(document.getElementById('c' + id)), id, 0, 0);
+    },
+    drop: function (dragged, target) {
+        var node = treeRowNode(dragged);
+        placeTreeNode(dragged, treeNodeId(node), treeNodeParentId(node), target.parent);
+    }
+};
+
+// 本文でそのリソースを編集していて、保存していない変更があるか。あれば、動かすと書きかけの画面が古い場所のままになる
+function isPaneEditing(id) {
+    var doc = paneDocument();
+    return doc !== null && doc.id === id && EvoShell.isPaneDirty();
+}
+
+// 置く処理（a=146）・元に戻す処理（a=145 の format=json）を送り、結果のオブジェクトで解決する Promise を返す。
+// JSON でない応答（エラー、プラグインの exit）は、動かせなかったものとして扱う
+function postTreePlacement(url, data) {
+    treePlacing = true;
+    return Evo.post(url, data).then(function (response) {
+        return response.json();
+    }).catch(function (error) {
+        console.error(error);
+        return {ok: false, message: tree.placement.text.failed, reload: true};
+    }).then(function (result) {
+        treePlacing = false;
+        return result;
+    });
+}
+
+function showTreePlacementError(result) {
+    EvoDialog.alert(Evo.escapeHtml(result.message), result.title || '', null, {icon: 'warning'});
+    if (result.reload) {
+        refreshTreeInPlace();
+    }
+}
+
+function placeTreeNode(row, id, from, to) {
+    if (isPaneEditing(id)) {
+        EvoDialog.alert(Evo.escapeHtml(tree.placement.text.unsaved), '', null, {icon: 'warning'});
+        return;
+    }
+    row.classList.add('is-busy');
+    postTreePlacement('index.php?a=146', {id: id, parent: to, from: from}).then(function (result) {
+        row.classList.remove('is-busy');
+        if (!result.ok) {
+            showTreePlacementError(result);
+            return;
+        }
+        if (!result.message) {
+            return;
+        }
+        showTreePlacement(result);
+        EvoNotice.show(result.message, {action: {
+            label: result.undoLabel,
+            onPress: function () {
+                return undoTreePlacement(id, result.undo);
+            }
+        }});
+        if (result.warning) {
+            EvoDialog.alert(result.warning.message, result.warning.title, null, {icon: 'warning'});
+        }
+    });
+}
+
+// 知らせの「元に戻す」。送らなかったときは false（知らせを残す）。送ったあとは、戻せなくても番号をもう使えないので true
+function undoTreePlacement(id, url) {
+    if (treePlacing) {
+        return false;
+    }
+    if (isPaneEditing(id)) {
+        EvoDialog.alert(Evo.escapeHtml(tree.placement.text.undoUnsaved), '', null, {icon: 'warning'});
+        return false;
+    }
+    return postTreePlacement(url).then(function (result) {
+        if (result.ok) {
+            showTreePlacement(result);
+            EvoNotice.show(result.message);
+        } else {
+            showTreePlacementError(result);
+        }
+        return true;
+    });
+}
+
+// 動いたあとのツリーと本文を新しくする。result は {id, from: 元の親, to: 新しい親}
+function showTreePlacement(result) {
+    if (result.to) {
+        openedArray[result.to] = 1;
+    }
+    syncPaneAfterPlacement(result);
+    refreshTreeInPlace({reveal: result.id, revealIn: result.to});
+}
+
+// 本文が、動いたリソースに関わる画面なら新しくする。ほかの画面は触らない（書きかけの入力を残す）
+function syncPaneAfterPlacement(result) {
+    var params = new URL(window.location.href).searchParams;
+    var action = params.get('a');
+    var shown = parseInt(params.get('id'), 10) || 0;
+    var related = (action === '27' || action === '3')
+        ? shown === result.id
+        : action === '120' && [result.id, result.from, result.to].indexOf(shown) !== -1;
+    if (related && !EvoShell.isPaneDirty()) {
+        EvoShell.reloadPane();
+        return;
+    }
+    // 子孫の編集画面は、ツリーで選ぶための親の並びだけを直す
+    var doc = paneDocument();
+    var index = doc ? doc.parents.indexOf(result.id) : -1;
+    if (!doc || (index === -1 && doc.id !== result.id)) {
+        return;
+    }
+    var parents = treePathTo(result.to);
+    if (parents) {
+        document.querySelector('#mainPane [data-tree-document]').setAttribute(
+            'data-tree-parents',
+            parents.concat(index === -1 ? [] : doc.parents.slice(index)).join(',')
+        );
+    }
+}
+
+// ルートから $id までの ID の並び（$id を含む。ルートは空）。途中の行がツリーに無ければ null
+function treePathTo(id) {
+    var path = [];
+    while (id) {
+        var node = document.getElementById('node' + id);
+        if (!node) {
+            return null;
+        }
+        path.unshift(id);
+        id = treeNodeParentId(node);
+    }
+    return path;
+}
+
+// 「残り N 件を表示」で続きまで出した箱ごとの、出しているページの数。移した先（into）は、すべて出していれば 1 件増やして、
+// 動かした行が「残り N 件」に入らないようにする
+function shownTreeRows(into) {
+    var shown = {};
+    document.querySelectorAll('#treeRoot .tree-children').forEach(function (box) {
+        var id = parseInt(box.id.slice(1), 10);
+        if (!isTreeBoxOpen(box) || (id !== into && box.dataset.moreLoaded !== '1')) {
+            return;
+        }
+        var count = box.querySelectorAll('div[p="' + id + '"] > .tree-row.is-leaf').length;
+        if (id === into && !box.querySelector(':scope > .moreNode')) {
+            count++;
+        }
+        if (count) {
+            shown[id] = count;
+        }
+    });
+    return shown;
+}
+
+// ツリーを、見えている状態のまま取り直す（開いているフォルダー・縦のスクロール・選んでいる行・出した続きを残す）。
+// restoreTree() と違い、本文の文書の親を開く処理と、ほかのフォルダーを閉じる処理を通さない。
+// options.reveal: 取り直したあとで見せる行の ID。options.revealIn: その親
+function refreshTreeInPlace(options) {
+    var opts = options || {};
+    var shown = shownTreeRows(opts.revealIn || 0);
+    var shownParam = Object.keys(shown).map(function (id) {
+        return id + ':' + shown[id];
+    }).join('|');
+
+    // 開閉の状態は、保存し終えてから取り直す（取り直しはセッションの状態で開く）
+    return Evo.fetch('index.php?a=1&f=nodes&savestateonly=1' + getFolderState()).then(function (response) {
+        return response.text();
+    }).then(function () {
+        return Evo.fetch(buildTreeRequestUrl({
+            "a": "1",
+            "f": "nodes",
+            "indent": "1",
+            "parent": "0",
+            "expandAll": "2",
+            "shown": shownParam
+        }));
+    }).then(function (response) {
+        if (!response.ok) {
+            throw new Error('tree request failed: HTTP ' + response.status);
+        }
+        return response.text();
+    }).then(function (html) {
+        var selected = document.querySelector('#treeRoot span.treeNodeSelected');
+        var selectedRow = selected ? selected.closest('.tree-row') : null;
+        var selectedNode = treeRowNode(selectedRow);
+        // 「残り N 件を表示」の行を選んだ見た目にしているとき（selectPaneDocument()）の、その箱
+        var selectedMore = selectedRow && !selectedNode ? selectedRow.parentNode.id : '';
+
+        // 中身を 1 回で差し替えるので、#treePane のスクロールの位置はそのまま残る
+        rpcLoadData(html, document.getElementById('treeRoot'));
+        Object.keys(shown).forEach(function (id) {
+            var box = document.getElementById('c' + id);
+            if (box) {
+                box.dataset.moreLoaded = '1';
+            }
+        });
+
+        var span = selectedNode
+            ? document.querySelector('#' + selectedNode.id + ' > .tree-row > span.treeNode')
+            : null;
+        if (span) {
+            setSelected(span);
+        }
+        var moreLabel = selectedMore ? document.querySelector('#' + selectedMore + ' > .moreNode > .emptyNode') : null;
+        if (moreLabel) {
+            moreLabel.classList.add('treeNodeSelected');
+        }
+        if (opts.reveal) {
+            // 続きの中にあって行が無ければ、「残り N 件を表示」の行を見せる
+            var row = document.querySelector('#node' + opts.reveal + ' > .tree-row')
+                || document.querySelector('#c' + (opts.revealIn || 0) + ' > .moreNode');
+            if (row) {
+                scrollTreeRowIntoView(row);
+            }
+        }
+    }).catch(function (error) {
+        console.error(error);
+    });
+}
+
+if (!window.treeDragBound) {
+    window.treeDragBound = true;
+    EvoTreeDnd.bind(resourceTreeDragRules);
 }
