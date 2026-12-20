@@ -35,6 +35,9 @@ if ($warning !== '') {
 }
 
 evo()->clearCache();
+// 「元に戻す」のボタンつきで知らせる（戻す処理は a=145。assets/docs/manager-notice.md）
+require_once MODX_CORE_PATH . 'document_undo.class.inc.php';
+EvoDocumentUndo::noticeTrashed([$id]);
 $pid = db()->getValue(db()->select('parent', '[+prefix+]site_content', 'id=' . $id));
 include_once(MODX_CORE_PATH . 'controls/child_document_list_state.class.php');
 if ($pid !== '0') {

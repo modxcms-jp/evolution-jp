@@ -52,6 +52,7 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | --- | --- | --- |
 | 作る・更新する | `create()`・`update()`（TV は `saveTV()`） | 各 docblock |
 | ゴミ箱へ移す・戻す | `trashCheck()` → `trash()`、`restoreCheck()` → `restore()` | `assets/docs/deprecations.md` の「DocAPI の delete()」 |
+| 移動する（親を変える） | `manager()->moveDenial()`（移せるか）→ `moveAliasConflicts()`（エイリアスの重なり）→ `move()`。知らせと「元に戻す」は `EvoDocumentUndo::noticeMoved()` | `assets/docs/manager-notice.md` の「元に戻す（リソースの移動・削除）」 |
 | 完全に削除する | `purgeCheck()` → `purge()`（全件は `trashedIds()` を渡す） | `assets/docs/manager-shell.md` の「リソースの右クリックメニュー」 |
 | 公開・非公開にする | `publish()`・`unpublish()`（公開し直してよいかは `manager()->canPublishDocument()`） | 各 docblock |
 

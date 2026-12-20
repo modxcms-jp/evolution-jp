@@ -36,29 +36,6 @@ if ($new_parent === null) {
     alert()->setError(602);
     alert()->dumpError();
 }
-// 自分自身・子孫・存在しないリソースへは移動しない（複数移動ではすべてのリソースについて確かめる）
-// 権限のエラーや「新しい親を選んでください」より先に、自分自身・子孫のエラーを出すため、親が変わるかに関わらずここで確かめる
-$invalid_parent = manager()->invalidParentMessage($doc_ids, $new_parent);
-if ($invalid_parent !== '') {
-    alertAndQuit($invalid_parent, $doc_ids);
-}
-
-// 移動するリソースそれぞれについても、操作できるかを確かめる
-if (config('use_udperms') == 1) {
-    foreach ($doc_ids as $v) {
-        if (!evo()->checkPermissions($v)) {
-            accessDenied('access_permission_denied');
-        }
-    }
-}
-
-// 許可するリソースの範囲の外の文書は止める（移動先の確認は、親が変わるときに下でまとめて行う）
-foreach ($doc_ids as $v) {
-    if (!manager()->isInAllowedParents($v)) {
-        accessDenied('access_permission_denied');
-    }
-}
-
 $rs = db()->select(
     'parent',
     '[+prefix+]site_content',
@@ -69,13 +46,18 @@ if (!$rs) {
 }
 $current_parent = (int) db()->getValue($rs);
 
-// 親が変わるときは、移動先に置けるかを確かめる
-// （自分自身・子孫・存在しない親、ルートに置けるか・文書グループ、許可するリソースの範囲。複数移動では全件）
-if ($current_parent != $new_parent) {
-    $denied = manager()->parentChangeDeniedMessage($doc_ids, $new_parent);
-    if ($denied !== '') {
-        alertAndQuit($denied, $doc_ids);
-    }
+// 移動の処理は DocAPI の moveAliasConflicts()・move()、確かめは manager()->moveDenial()。
+// ここは、リクエストの受け取り・ロールの権限・断ったときの戻り先・キャッシュの消去・済んだあとの行き先だけを持つ
+evo()->loadExtension('DocAPI');
+
+// 自分自身・子孫・存在しない移動先、移動するリソースを操作できるか、親が変わるときは移動先に置けるか
+// （ルートに置けるか・文書グループ・許可するリソースの範囲。複数移動では全件）
+$denial = manager()->moveDenial($doc_ids, $new_parent, $current_parent);
+if ($denial['forbidden']) {
+    accessDenied('access_permission_denied');
+}
+if ($denial['message'] !== '') {
+    alertAndQuit($denial['message'], $doc_ids);
 }
 
 if ($current_parent == $new_parent) {
@@ -87,7 +69,7 @@ if ($current_parent == $new_parent) {
 }
 
 // 先に全件のエイリアスの重なりを確かめる。1 件でも重なれば、何も変えずに止める
-$duplicates = findDuplicateAliases($doc_ids, $new_parent);
+$duplicates = evo()->doc->moveAliasConflicts($doc_ids, $new_parent);
 if ($duplicates) {
     $messages = [];
     foreach ($duplicates as $d) {
@@ -101,92 +83,16 @@ if ($duplicates) {
     exit;
 }
 
-// 移動先を先にフォルダーにしておく（あとの更新が途中で止まっても、子が入った親が isfolder=0 のままにならない）
-$rs = db()->update(
-    'isfolder=1',
-    '[+prefix+]site_content',
-    "id='" . $new_parent . "'"
-);
-if (!$rs) {
-    alertAndQuit(
-        'An error occured while attempting to change the new parent to a folder.',
-        $doc_ids
-    );
-    exit;
-}
-
-// 移動する文書の元の親（移動の後に、子が残らない親の isfolder を直す）
-$old_parents = [];
-$rs = db()->select(
-    'DISTINCT parent',
-    '[+prefix+]site_content',
-    sprintf('id IN (%s)', implode(',', $doc_ids))
-);
-if (!$rs) {
-    alertAndQuit(
-        "An error occured while attempting to find the resources' current parents.",
-        $doc_ids
-    );
-    exit;
-}
-while ($row = db()->getRow($rs)) {
-    $old_parents[] = (int) $row['parent'];
-}
-
-// increase menu index
-if (evo()->config('auto_menuindex') === null || evo()->config('auto_menuindex')) {
-    $menuindex = db()->getValue(
-            db()->select(
-                'max(menuindex)',
-                '[+prefix+]site_content',
-                "parent='" . $new_parent . "'"
-            )
-        ) + 1;
-} else {
-    $menuindex = 0;
-}
-
-$user_id = evo()->getLoginUserID();
-foreach ($doc_ids as $v) {
-    update_parentid($v, $new_parent, $user_id, $menuindex);
-    $menuindex++;
-}
-
-// finished moving the resource, now check to see if the old_parent should no longer be a folder.
-foreach ($old_parents as $old_parent) {
-    $rs = db()->select(
-        'count(*) as count',
-        '[+prefix+]site_content',
-        "parent='" . $old_parent . "'"
-    );
-    if (!$rs) {
-        alertAndQuit(
-            "An error occured while attempting to find the old parents' children.",
-            $doc_ids
-        );
-        exit;
-    }
-
-    $row = db()->getRow($rs);
-    if (!$row['count']) {
-        $rs = db()->update(
-            'isfolder=0',
-            '[+prefix+]site_content',
-            sprintf("id='%s'", $old_parent)
-        );
-        if (!$rs) {
-            alertAndQuit(
-                'An error occured while attempting to change the old parent to a regular resource.',
-                $doc_ids
-            );
-            exit;
-        }
-    }
+$moved = evo()->doc->move($doc_ids, $new_parent);
+if ($moved['error'] !== '') {
+    alertAndQuit($moved['error'], $doc_ids);
 }
 
 evo()->clearCache();
 
-manager()->notice(lang('notice_moved'));
+// 「元に戻す」のボタンつきで知らせる（戻す処理は a=145。assets/docs/manager-notice.md）
+require_once MODX_CORE_PATH . 'document_undo.class.inc.php';
+EvoDocumentUndo::noticeMoved($moved['origins'], $new_parent);
 // 移動後の URL が実在のファイル・フォルダーとぶつかるなら警告する（移動は通す）
 require_once MODX_CORE_PATH . 'url_path_conflict.class.inc.php';
 EvoUrlPathConflict::noticeForDocuments($doc_ids);
@@ -228,52 +134,4 @@ function alertAndQuit($string, array $docIds)
         "javascript:parent.tree.ca='open';window.location.href='index.php?a=51&" . $query . "';"
     );
     exit;
-}
-
-// 移動先で同じエイリアスになる文書を返す。移動先にすでにある文書との重なりと、移動する文書どうしの重なりを、
-// DB の照合順序で 1 度に見る。移動する文書どうしの組は、先に出てきた文書を相手として、あとの文書だけを返す
-function findDuplicateAliases($doc_ids, $new_parent)
-{
-    if (evo()->config('allow_duplicate_alias')) {
-        return [];
-    }
-    $moving_ids = implode(',', $doc_ids);
-    $duplicates = [];
-    foreach ($doc_ids as $i => $doc_id) {
-        $alias = (string) db()->getValue(
-            db()->select("IF(alias='', id, alias) AS alias", '[+prefix+]site_content', "id='{$doc_id}'")
-        );
-        $alias_sql = db()->escape($alias);
-        $rs = db()->select(
-            'id',
-            '[+prefix+]site_content',
-            "((parent='{$new_parent}' AND id NOT IN ({$moving_ids})) OR (id IN ({$moving_ids}) AND id<>'{$doc_id}'))"
-            . " AND (alias='{$alias_sql}' OR (alias='' AND id='{$alias_sql}'))"
-        );
-        while ($row = db()->getRow($rs)) {
-            $pos = array_search((int) $row['id'], $doc_ids, true);
-            if ($pos !== false && $i < $pos) {
-                continue; // 組の相手があとに出てくる文書は、その文書のほうで返す
-            }
-            $duplicates[] = ['doc_id' => $doc_id, 'target_id' => $row['id'], 'alias' => $alias];
-            break;
-        }
-    }
-    return $duplicates;
-}
-
-function update_parentid($doc_id, $new_parent, $user_id, $menuindex)
-{
-    $rs = db()->update(
-        [
-            'parent' => $new_parent,
-            'editedby' => $user_id,
-            'menuindex' => $menuindex
-        ],
-        '[+prefix+]site_content',
-        sprintf("id='%s'", $doc_id)
-    );
-    if (!$rs) {
-        exit("An error occured while attempting to move the resource to the new parent.");
-    }
 }

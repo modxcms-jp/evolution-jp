@@ -63,7 +63,8 @@
         },
         // url へ POST する。パラメータは url のクエリのまま送り、本文はトークンだけにする。
         // シェルの中では EvoShell.submit() で #mainPane に表示する。opts.fullPage が true なら画面全体を移す。
-        // opts.fields（[名前, 値] の組の配列）は、本文に hidden として足す（batch[] など、同じ名前を何度も足せる）
+        // opts.fields（[名前, 値] の組の配列）は、本文に hidden として足す（batch[] など、同じ名前を何度も足せる）。
+        // 送ったら true、未保存の確認でキャンセルされて送らなかったら false を返す
         post: function (url, opts) {
             var form = document.createElement('form');
             form.method = 'post';
@@ -88,14 +89,15 @@
                 // EvoShell.submit() は未保存の確認をせずに画面を差し替えるため、navigate() と同じく先に確かめる。
                 // 画面全体を移すときは、ブラウザの beforeunload で確かめる
                 if (typeof window.EvoShell.confirmIfDirty === 'function' && !window.EvoShell.confirmIfDirty()) {
-                    return;
+                    return false;
                 }
                 window.EvoShell.submit(form);
-                return;
+                return true;
             }
             form.setAttribute('data-no-ajax', '');
             document.body.appendChild(form);
             formSubmit.call(form);
+            return true;
         }
     };
 

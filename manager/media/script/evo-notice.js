@@ -2,14 +2,24 @@
  * 管理画面の知らせ（トースト）。操作が済んだことを、操作を止めずに短く出す。jQuery には依存しない。
  * 決まり・置き場所・サーバー側から出す方法・ダイアログとの使い分けは assets/docs/manager-notice.md を正本とする。
  *
- * EvoNotice.show(message)
+ * EvoNotice.show(message, options)
  * - message: 文字列。文字として出す（HTML にしない）
  * - 3 秒で消える。× で閉じられる。乗せている間・中にフォーカスがある間は消さない
+ * - options.action: 知らせの中に表示するボタン 1 つ（「元に戻す」など）。{label, post}
+ *   - label: ボタンの文字。文字として表示する
+ *   - post: 押したときに POST する URL（EvoCsrf.post()。CSRF トークンが付く）
+ *   押すとボタンを押せなくし（二度押しで 2 回送らない）、送ってから知らせを閉じる。
+ *   未保存の確認でキャンセルされて送らなかったときは、知らせを残してボタンを押せる状態に戻す
+ *   ボタンを持つ知らせは 10 秒で消える。F8 でボタンへフォーカスを移せる（フォーカスがある間は消えない）。
+ *   フォーカスが中にあるときの Esc は、知らせを閉じてフォーカスを元の場所へ戻す
  */
 (function () {
     'use strict';
 
     const DURATION = 3000;
+    // ボタンを持つ知らせ（読んで、押すまでの時間が必要）
+    const ACTION_DURATION = 10000;
+    const ACTION_KEY = 'F8';
     // ボタンの並び（無ければ本文の欄の上端）との間
     const GAP = 8;
 
@@ -17,6 +27,8 @@
     let observer = null;
     // 領域を作った直後のフレームの間は true（読み上げに空の領域を先に見せるため、中身はこの間を避けて入れる）
     let settling = false;
+    // F8 でボタンへ移る前にフォーカスがあった要素（Esc で戻す）
+    let returnFocus = null;
 
     function measureTop() {
         const pane = document.getElementById('mainPane');
@@ -79,7 +91,7 @@
         window.setTimeout(remove, 400);
     }
 
-    function append(item) {
+    function append(item, duration) {
         getRegion().appendChild(item);
         let timer = null;
         let hovered = false;
@@ -92,7 +104,7 @@
             }
             timer = window.setTimeout(function () {
                 close(item);
-            }, DURATION);
+            }, duration);
         };
         item.addEventListener('mouseenter', function () {
             hovered = true;
@@ -113,7 +125,29 @@
         update();
     }
 
-    function show(message) {
+    function actionButton(item, action) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'evo-notice-action';
+        button.textContent = String(action.label);
+        button.setAttribute('aria-keyshortcuts', ACTION_KEY);
+        button.title = String(action.label) + ' (' + ACTION_KEY + ')';
+        button.addEventListener('click', function () {
+            if (button.disabled) {
+                return;
+            }
+            button.disabled = true;
+            if (window.EvoCsrf.post(action.post) === false) {
+                button.disabled = false;
+                return;
+            }
+            close(item);
+        });
+        return button;
+    }
+
+    function show(message, options) {
+        const action = options && options.action;
         const item = document.createElement('div');
         item.className = 'evo-notice';
 
@@ -121,6 +155,10 @@
         text.className = 'evo-notice-message';
         text.textContent = String(message);
         item.appendChild(text);
+
+        if (action) {
+            item.appendChild(actionButton(item, action));
+        }
 
         const button = document.createElement('button');
         button.type = 'button';
@@ -133,16 +171,45 @@
         });
         item.appendChild(button);
 
+        const duration = action ? ACTION_DURATION : DURATION;
         getRegion();
         if (settling) {
             window.requestAnimationFrame(function () {
-                append(item);
+                append(item, duration);
             });
         } else {
-            append(item);
+            append(item, duration);
         }
         return item;
     }
+
+    // F8: いちばん新しい知らせのボタンへフォーカスを移す。Esc: フォーカスのある知らせを閉じ、フォーカスを元の場所へ戻す
+    document.addEventListener('keydown', function (event) {
+        if (!region || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+            return;
+        }
+        if (event.key === ACTION_KEY) {
+            const buttons = region.querySelectorAll('.evo-notice:not(.is-leaving) .evo-notice-action');
+            if (!buttons.length) {
+                return;
+            }
+            event.preventDefault();
+            if (!region.contains(document.activeElement)) {
+                returnFocus = document.activeElement;
+            }
+            buttons[buttons.length - 1].focus();
+            return;
+        }
+        if (event.key !== 'Escape' || !region.contains(document.activeElement)) {
+            return;
+        }
+        event.preventDefault();
+        close(document.activeElement.closest('.evo-notice'));
+        if (returnFocus && returnFocus.isConnected) {
+            returnFocus.focus();
+        }
+        returnFocus = null;
+    });
 
     const EvoNotice = {
         // header.inc.php が言語に合わせて上書きする
