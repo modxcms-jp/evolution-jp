@@ -17,7 +17,7 @@
 // メニューの要素は rootEl の中に 1 つだけ作って使い回す（rootEl は、ダイアログの中など、開く画面の中の要素）。項目を選ぶと、メニューを閉じてから onSelect を呼ぶ。
 // 使い方（ボタン）: <button type="button" data-menu-button="<メニューの id>" aria-haspopup="menu" aria-expanded="false">。
 // ContextMenu::forButton() で作ったメニューを、ボタンの下に出す（もう一度押すと閉じる。ボタンで ↓・↑ を押しても開く。↑ は末尾の項目から）。
-// 閉じるのは、どこかのクリック（メニューの中を含む）・Esc・Tab・scrollEl（下の open() の説明）のスクロール・ウィンドウの大きさの変更・画面やモーダルが替わったとき・iframe（TinyMCE の本文など）を押したとき。
+// 閉じるのは、メニューの外の押し下げ・どこかのクリック（メニューの中を含む）・Esc・Tab・scrollEl（下の open() の説明）のスクロール・ウィンドウの大きさの変更・画面やモーダルが替わったとき・iframe（TinyMCE の本文など）を押したとき。
 // シェルは画面を開き直すたびにスクリプトを動かし直す。登録は 1 回だけにする（二重に読んでも害はない）。
 // header.inc.php が読むほか、ContextMenu::render() も出す（ヘッダーを通らないモジュールでも使えるように）。
 if (!window.EvoContextMenu) {
@@ -81,7 +81,7 @@ if (!window.EvoContextMenu) {
                 menu.hidePopover();
             }
             if (focusOpener && opener && opener.isConnected) {
-                opener.focus();
+                opener.focus({preventScroll: true});
             }
         }
 
@@ -347,6 +347,14 @@ if (!window.EvoContextMenu) {
                 target.focus();
             }
         });
+
+        // メニューの外を押し下げたら閉じる。click を止める部品（stopPropagation）やドラッグ・中クリックでも閉じるように、取り込みの段階で受ける。
+        // ボタンのメニューは、ここで閉じると続く click で開き直すので、ボタンの click に任せる
+        document.addEventListener('mousedown', function (e) {
+            if (current && !current.menu.contains(e.target) && !(e.target.closest && e.target.closest('[data-menu-button]'))) {
+                close(false);
+            }
+        }, true);
 
         // どこかのクリックで閉じる（メニューの中を含む。行のメニューを開いたクリックは stopPropagation で、ここへ届かない）。
         // ボタンのメニューは、ボタンのクリックで開閉する

@@ -9,6 +9,8 @@
         position: absolute;
         z-index: 10000;
         box-sizing: border-box;
+        /* 項目が折り返さない幅にする（呼び出し側の幅は最小の幅） */
+        width: max-content;
         margin: 0;
         padding: 4px;
         /* 低い画面では、画面に収まる高さにして縦にスクロールする（シェルの画面はスクロールしない） */
@@ -21,11 +23,6 @@
         background: var(--context-menu-bg, var(--color-surface, #fff));
         box-shadow: var(--context-menu-shadow, var(--shadow-xl, 2px 2px 15px #eaeaea));
         line-height: 1.4;
-    }
-
-    /* 項目が折り返さない幅にする（呼び出し側の幅は最小の幅） */
-    .contextMenu {
-        width: max-content;
     }
 
     /* popover で開く（トップレイヤー）。位置は context-menu.js が left・top に書く。

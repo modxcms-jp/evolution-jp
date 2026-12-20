@@ -611,7 +611,7 @@ PR・Issue: #2287
 
 ### ツリーとファイルブラウザーのメニュー
 
-リソースツリーの右クリックメニュー（`manager/frames/tree.php`）と、ファイルブラウザーの右クリックメニュー（`manager/media/browser/evo/`）が持っていた、自前の表示・位置・閉じ方・キー操作を消し、共通のメニュー（`ContextMenu`・`EvoContextMenu`）に移した。項目・権限と状態での出し分け・押したときの動作は変えていない。見た目と閉じ方は、一覧の行メニューと同じになる（開いたあとにメニューの外をスクロールしても閉じる）。警告: なし。
+リソースツリーの右クリックメニュー（`manager/frames/tree.php`）と、ファイルブラウザーの右クリックメニュー（`manager/media/browser/evo/`）が持っていた、自前の表示・位置・閉じ方・キー操作を消し、共通のメニュー（`ContextMenu`・`EvoContextMenu`）に移した。項目・権限と状態での出し分け・押したときの動作は変えていない。見た目と閉じ方は、一覧の行メニューと同じになる（メニューの外を押す・Esc・Tab・ウィンドウの大きさの変更で閉じる。ファイルブラウザーは、一覧をスクロールしても閉じる）。警告: なし。
 
 - ツリーのメニュー: 要素は今までどおり `#mx_contextmenu` だが、中が変わった。見出しは `#nameHolder` でなく `.cntxMnuTitle`、項目は `div.menuLink#item<キー>` でなく `div.cntxMnuItem[data-menu-item="<キー>"]`、区切りは `.seperator` でなく `.cntxMnuSeparator`。`visibility` で出し入れせず、popover で開く。外のテーマ・プラグインが、これらの id・class を CSS や JS で選んでいる場合は、新しい名前に書き直す（項目を隠すなら `data-menu-item` を探す）。`hideMenu()`（`tree.js`）・`dopopup()`・`_rc` は無くなった。メニューを閉じるのは `EvoContextMenu.hide('mx_contextmenu')`。`showPopup()`・`menuHandler()`・`itemToChange` は残している
 - ファイルブラウザーのメニュー: `.evo-fb-contextmenu`・`.evo-fb-contextmenu-item`・`.evo-fb-contextmenu-danger`（`filebrowser.css`）と、自前のメニューの JS（`createContextMenu()`。`filebrowser.js` の import 元）を消した。メニューは `.contextMenu`・`.cntxMnuItem`（削除などは `.cntxMnuDanger`）。ファイルブラウザーを単独のページ（`BrowserView::standalonePage()`）で出す外のコードは、`context-menu.js` を一緒に読む（本体のページは読み込み済み）

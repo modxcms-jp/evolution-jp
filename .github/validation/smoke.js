@@ -424,7 +424,16 @@ function check(name, ok, detail = '') {
             return !!m && m.matches(':popover-open') && m.querySelectorAll('[role="menuitem"]').length > 0 && m.contains(document.activeElement);
         }));
         await page.keyboard.press('Escape');
-        check('ファイルブラウザーの右クリックメニュー: Esc で閉じる', await page.evaluate(() => !document.querySelector('.contextMenu[data-menu-items]').matches(':popover-open')));
+        const fbMenuOpen = () => page.evaluate(() => document.querySelector('.contextMenu[data-menu-items]').matches(':popover-open'));
+        check('ファイルブラウザーの右クリックメニュー: Esc で閉じる', !(await fbMenuOpen()));
+        // click を止める部品（フォルダーの木の開閉・行の操作）や中クリックでも閉じる。押し下げだけで確かめる
+        await page.locator('.evo-fb-item').first().click({ button: 'right' });
+        const fbReopened = await fbMenuOpen();
+        await page.locator('.evo-fb-item').last().hover();
+        await page.mouse.down({ button: 'middle' });
+        const fbClosed = !(await fbMenuOpen());
+        await page.mouse.up({ button: 'middle' });
+        check('ファイルブラウザーの右クリックメニュー: 外を押し下げると閉じる', fbReopened && fbClosed, JSON.stringify({ fbReopened, fbClosed }));
         // popover="manual" の行メニュー（子リソースの一覧）: 行のアイコンを押すと開き、別の行では開いたまま動き、外を押すと閉じる
         await page.goto(config.manager + 'index.php?a=120&id=0');
         await waitForIdle(page);
