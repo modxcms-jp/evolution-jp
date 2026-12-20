@@ -987,7 +987,7 @@ function isPaneEditing(id) {
 
 // 置く処理（a=146）・元に戻す処理（a=145 の format=json）を送り、onResult の返り値で解決する Promise を返す。
 // JSON でない応答（エラー、プラグインの exit）は、動かせなかったものとして扱う。
-// 結果は onResult で処理する。本文の保存は、onResult が本文の欄を合わせる（syncPaneFields()）まで待たせる
+// 結果は onResult で処理する。本文の保存は、onResult が終わる（evotree:placed で本文の欄が合う）まで待たせる
 function postTreePlacement(url, data, onResult) {
     treePlacing = true;
     var done = Evo.post(url, data).then(function (response) {
@@ -1073,14 +1073,22 @@ function showTreePlacement(result, inserted) {
     if (result.to) {
         openedArray[result.to] = 1;
     }
+    // 取り直さない・取り直しが間に合わないときも保存で古い場所へ戻らないように、投稿画面が先に欄を合わせる（document-form.js）
+    document.dispatchEvent(new CustomEvent('evotree:placed', {detail: {
+        id: result.id,
+        from: result.from,
+        to: result.to,
+        parentTitle: result.parentTitle,
+        path: treePathTo(result.to),
+        menuindex: result.menuindex,
+        isfolder: result.isfolder
+    }}));
     syncPaneAfterPlacement(result);
     refreshTreeInPlace({reveal: result.id, revealIn: result.to, inserted: inserted && result.from !== result.to});
 }
 
 // 本文が、動いたリソースに関わる画面なら新しくする。ほかの画面は触らない（書きかけの入力を残す）
 function syncPaneAfterPlacement(result) {
-    // 取り直さない・取り直しが間に合わないときも、保存で古い場所へ戻らないように、先に欄を合わせる
-    syncPaneFields(result);
     var params = new URL(window.location.href).searchParams;
     var shown = parseInt(params.get('id'), 10) || 0;
     if (['3', '27', '120'].indexOf(params.get('a')) === -1 || [result.id, result.from, result.to].indexOf(shown) === -1) {
@@ -1089,47 +1097,6 @@ function syncPaneAfterPlacement(result) {
     // 別の画面への移動・保存の応答を待っているときに取り直すと、その結果を捨ててしまう
     if (!EvoShell.isPaneLoading() && !EvoShell.isPaneDirty()) {
         EvoShell.reloadPane();
-    }
-}
-
-// 本文の投稿画面の欄のうち、移動で変わった値（親・並び順・フォルダーかどうか・ツリーで選ぶための親の並び）を、
-// 応答の値に合わせる。利用者が変えた欄は残し、未保存の印（documentDirty）は変えない
-function syncPaneFields(result) {
-    var doc = paneDocument();
-    if (!doc) {
-        return;
-    }
-    var form = document.querySelector('#mainPane [data-tree-document]');
-    var fields = form.elements || {};
-    if (doc.id === result.id) {
-        if (fields.parent && fields.parent.value === String(result.from)) {
-            fields.parent.value = result.to;
-            var label = document.getElementById('parentName');
-            if (label) {
-                label.textContent = result.to + ' (' + result.parentTitle + ')';
-            }
-        }
-    }
-    // 並び順は、並べ替えで番号がずれた兄弟も合わせる
-    if (doc.id in result.menuindex && fields.menuindex) {
-        if (fields.menuindex.value === fields.menuindex.defaultValue) {
-            fields.menuindex.value = result.menuindex[doc.id];
-        }
-        fields.menuindex.defaultValue = result.menuindex[doc.id];
-    }
-    // 子のあるリソースは、フォルダーのチェックを外せない（fields.php の fieldIsfolder() と同じ）
-    if (doc.id in result.isfolder && fields.isfolder && fields.isfoldercheck) {
-        fields.isfolder.value = result.isfolder[doc.id];
-        fields.isfoldercheck.checked = fields.isfoldercheck.disabled = result.isfolder[doc.id] === 1;
-    }
-
-    var index = doc.parents.indexOf(result.id);
-    var parents = index === -1 && doc.id !== result.id ? null : treePathTo(result.to);
-    if (parents) {
-        form.setAttribute(
-            'data-tree-parents',
-            parents.concat(index === -1 ? [] : doc.parents.slice(index)).join(',')
-        );
     }
 }
 

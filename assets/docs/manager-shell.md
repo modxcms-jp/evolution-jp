@@ -49,7 +49,7 @@
   - 本文: 動かしたリソース・元の親・新しい親の、投稿画面（a=27）・情報（a=3）・一覧（a=120）だけを取り直す（`EvoShell.reloadPane()`）。ほかの画面は触らない。次のときは取り直さない。
     - 画面の移動・保存の応答を待っているとき（`EvoShell.isPaneLoading()`）。取り直すと、その結果を捨ててしまう。
     - 書きかけのとき（`EvoShell.isPaneDirty()`）。取り直しの応答を待つあいだに入力が始まったときも、差し替えない。
-  - 投稿画面の欄は、取り直すかどうかに関わらず、先に応答の値へ合わせる（`tree.js` の `syncPaneFields()`）。動かしたリソースなら親・親の表示名・並び順、並べ替えで番号がずれた兄弟なら並び順、元の親・新しい親なら `isfolder`。古い値のまま保存すると、元の場所やフォルダーの状態へ戻るため。未保存の印（`documentDirty`）は変えない。値は a=146・a=145 の JSON が持つ（`EvoDocumentUndo::placement()`）。
+  - 投稿画面の欄は、取り直すかどうかに関わらず、先に応答の値へ合わせる（`manager/media/script/document-form.js`）。`tree.js` が `document` に出すイベント `evotree:placed` を受け、その場で合わせ終える（`await` や `setTimeout` を挟むと、待たせてある保存が古い値のまま送られる）。`detail` は `{id, from, to, parentTitle, path, menuindex, isfolder}`（`path` は根から新しい親までの ID。ツリーに無ければ `null`）。ツリーは、本文にどの画面が開いているかを見ない。動かしたリソースなら親・親の表示名・並び順、並べ替えで番号がずれた兄弟なら並び順、元の親・新しい親なら `isfolder`。古い値のまま保存すると、元の場所やフォルダーの状態へ戻るため。未保存の印（`documentDirty`）は変えない。値は a=146・a=145 の JSON が持つ（`EvoDocumentUndo::placement()`）。
   - 応答を待つあいだに本文で押した保存は、欄を合わせ終えてから送る（`EvoShell.holdSubmit()`）。動かせなかったときも、欄をそのままにして送る。
   - 動かすリソースそのものを投稿画面で書きかけのときは、動かさずに知らせる。
   - ツリーからの操作（`ManagerAPI::PANE_KEEPING_ACTIONS`。a=145・146）は、`active_users` の行を置き換えず、`lasthit` だけを進める（`manager/includes/accesscontrol.inc.php`）。置き換えると、本文で編集しているリソースの編集中の印が消える。画面を移らない操作を足したら、この一覧にも足す。
