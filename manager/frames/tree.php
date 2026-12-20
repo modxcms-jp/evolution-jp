@@ -5,10 +5,6 @@ if (!isset($modx) || !evo()->isLoggedin()) {
 
 $esc_request = getv() ? db()->escape(getv()) : [];
 
-$resourceTreeNodeName = config('resource_tree_node_name', '');
-$fieldtype = is_string($resourceTreeNodeName) && strpos($resourceTreeNodeName, 'edon') !== false
-    ? 'date'
-    : 'str';
 // ゴミ箱。開いているか（セッション tree_trash_open）はログアウトまで覚え、空なら閉じる。
 // 描き直したあとの見た目は tree.js の syncTrash() が根の印（nodes.php）にそろえる
 include_once MODX_CORE_PATH . 'controls/resource_tree.class.php';
@@ -18,283 +14,42 @@ $trashOpen = $trashCount > 0 && sessionv('tree_trash_open');
 [$sortby, $sortdir] = explode(' ', ResourceTree::sortKey());
 sessionv('*tree_sortby', sessionv('tree_sortby') ?: $sortby);
 sessionv('*tree_sortdir', sessionv('tree_sortdir') ?: $sortdir);
+// 開いているフォルダーが無ければ、許可するリソースの範囲までの祖先を開いたことにする
+if (!sessionv('openedArray')) {
+    sessionv('*openedArray', config('allowed_parents') ? manager()->allowedParentAncestorIds() : []);
+}
 
-// シェルの部品（header.inc.php が描く。再読み込みは shell.js の reloadPartial）。単独のページとしては出さない
+// tree.js の EvoResourceTree.init() に渡す値。文言は、言語ファイルの \n を改行に戻してから渡す
+$treeConfig = [
+    'opened' => array_values(array_filter(array_map('intval', sessionv('openedArray')))),
+    // ツリーの断片を開けない利用者（ManagerAPI::ROUTE_OPERATIONS の 1/nodes）は、行を読み込まない
+    'canLoad' => manager()->canOpenRoute(1, 'nodes'),
+    'canMove' => manager()->can('document.move'),
+    'canUseRoot' => manager()->canUseRootAsParent(),
+    'rtl' => $modx_textdir === 'rtl',
+    'signOpen' => style('tree_minusnode'),
+    'signClosed' => style('tree_plusnode'),
+    'trashIcon' => style('empty_recycle_bin'),
+    'trashIconEmpty' => style('empty_recycle_bin_empty'),
+    'text' => array_map('stripcslashes', [
+        'trash' => lang('tree_show_deleted'),
+        'trashEmpty' => lang('empty_recycle_bin_empty'),
+        'trashCount' => lang('tree_trash_count'),
+        'confirmEmptyTrash' => lang('confirm_empty_trash'),
+        'parentFailed' => lang('unable_set_parent'),
+        'linkFailed' => lang('unable_set_link'),
+        'placeFailed' => lang('tree_place_failed'),
+        'placeUnsaved' => lang('tree_place_unsaved'),
+        'undoUnsaved' => lang('tree_undo_unsaved'),
+    ]),
+];
+
+// シェルの部品（header.inc.php が描く。再読み込みは shell.js の reloadPartial）。単独のページとしては出さない。
+// tree.js は #treePane の外に置き、ページを読んだときに 1 回だけ動かす。OnManagerTreeInit などの出力の script から window.tree が使えるように、先に読む
 ?>
-    <script>
-        // 旧フレーム参照(top.tree / parent.tree)の互換API。状態(ca)とツリー操作の窓口
-        window.tree = window.tree || {};
-        tree.ca = "open";
-
-        // preload images
-        var i = new Image(18, 18);
-        i.src = <?= js_literal(style('tree_page')) ?>;
-        i = new Image(18, 18);
-        i.src = <?= js_literal(style('tree_globe')) ?>;
-        i = new Image(18, 18);
-        i.src = <?= js_literal(style('tree_minusnode')) ?>;
-        i = new Image(18, 18);
-        i.src = <?= js_literal(style('tree_plusnode')) ?>;
-        i = new Image(18, 18);
-        i.src = <?= js_literal(style('tree_folderopen')) ?>;
-        i = new Image(18, 18);
-        i.src = <?= js_literal(style('tree_folder')) ?>;
-
-
-        var rpcNode = null;
-        var selectedObject = 0;
-        var selectedObjectDeleted = 0;
-        var selectedObjectName = "";
-        var selectedObjectHasChildren = false;
-
-        var openedArray = [];
-        <?php
-        if (!sessionv('openedArray')) {
-            if(config('allowed_parents')) {
-                $_SESSION['openedArray'] = manager()->allowedParentAncestorIds();
-            } else {
-                $_SESSION['openedArray'] = [];
-            }
-        }
-
-        if (sessionv('openedArray')) {
-            foreach (sessionv('openedArray') as $i=>$v) {
-                $v = (int)$v;
-                if(!$v) {
-                    continue;
-                }
-                echo sprintf("openedArray[%d] = 1;\n", $v);
-            }
-        }
-        ?>
-
-        // ツリーの右クリックメニュー（共通のメニュー ContextMenu。開閉・位置・キーボードは EvoContextMenu）を開く
-        function showPopup(id, title, pub, del, draft, hasChildren, e) {
-            var mnu = document.getElementById('mx_contextmenu');
-            if (!mnu) {
-                return false;
-            }
-            // 項目は、リソースの状態で出し分ける（決まりは一覧の行メニューと同じ DocumentMenu の表）
-            EvoDocumentActions.applyMenuState(mnu, {published: pub == 1, deleted: del == 1, draft: draft == 1});
-            mnu.querySelector('.cntxMnuTitle').textContent = title || '\u00a0';
-            itemToChange = id;
-            selectedObjectName = title;
-            selectedObjectHasChildren = hasChildren == 1;
-            EvoContextMenu.open(mnu, {
-                x: e.clientX > 0 ? e.clientX : e.pageX,
-                y: e.clientY > 0 ? e.clientY : e.pageY,
-                rtl: <?= $modx_textdir === 'rtl' ? 'true' : 'false' ?>
-            });
-            // 同じクリック・右クリックが document に届いて、すぐ閉じないようにする
-            e.stopPropagation();
-            return false;
-        }
-
-        // 子の行の入れ物(#c<id>)を高さ 0 との間で短く広げ縮めする。
-        // 終わったら height / opacity / overflow を外し、今までと同じ素の状態に戻す。
-        // onDone: 動き終わったら呼ぶ（動かさないときもすぐ呼ぶ。途中で別の動きに切り替わったときは呼ばない）
-        var TREE_SLIDE_MS = 180;
-        function slideTreeBox(box, open, fromEmpty, onDone) {
-            var reduce = window.matchMedia
-                && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-            // 途中から向きを変えるので、動いている最中の値を先に測ってから止める
-            var visible = box.style.display === 'block';
-            // fromEmpty: 取得したばかりの行を、高さ 0 から広げる
-            var from = visible && !fromEmpty ? box.getBoundingClientRect().height : 0;
-            var fromOpacity = visible && !fromEmpty ? parseFloat(getComputedStyle(box).opacity) : 0;
-            if (box.slideCancel) box.slideCancel();
-
-            function reset() {
-                box.classList.remove('treeSlide');
-                box.style.height = '';
-                box.style.opacity = '';
-                box.style.overflow = '';
-                delete box.slideCancel;
-            }
-            function finish() {
-                if (box.slideCancel) box.slideCancel();
-                if (!open) box.style.display = 'none';
-                delete box.dataset.closing;
-                if (onDone) onDone();
-            }
-
-            if (open) {
-                delete box.dataset.closing;
-                box.style.display = 'block';
-            } else {
-                box.dataset.closing = '1';
-            }
-
-            var to = open ? box.scrollHeight : 0;
-            if (reduce || (from === 0 && to === 0)) {
-                finish();
-                return;
-            }
-
-            var timer = null;
-            function onEnd(e) {
-                if (e.target === box && e.propertyName === 'height') finish();
-            }
-            box.slideCancel = function () {
-                clearTimeout(timer);
-                box.removeEventListener('transitionend', onEnd);
-                reset();
-            };
-
-            box.style.overflow = 'hidden';
-            box.style.height = from + 'px';
-            box.style.opacity = fromOpacity;
-            void box.offsetHeight; // 開始の状態を確定させてから目的の値へ
-            box.classList.add('treeSlide');
-            box.style.height = to + 'px';
-            box.style.opacity = open ? 1 : 0;
-            box.addEventListener('transitionend', onEnd);
-            // transitionend が来なかったときの保険
-            timer = setTimeout(finish, TREE_SLIDE_MS + 120);
-        }
-
-        function setTreeSign(id, open) {
-            var signImg = document.getElementById('s' + id);
-            if (signImg) {
-                signImg.src = open ? <?= js_literal(style('tree_minusnode')) ?> : <?= js_literal(style('tree_plusnode')) ?>;
-            }
-        }
-
-        // フォルダを閉じた状態として覚える（開閉の印と openedArray）。箱の表示は呼び出し側が決める
-        function markTreeFolderClosed(id) {
-            setTreeSign(id, false);
-            openedArray[id] = 0;
-        }
-
-        // 開いたときは、子が描けたら true で解決する Promise を返す（閉じた・取れなかったときは false）。
-        // ノードの onclick は戻り値を使わない。tree.js の revealPaneDocument() が親を順に開くのに使う
-        function toggleNode(node, indent, id, expandAll, privatenode) {
-            privatenode = (!privatenode || privatenode == '0') ? '0' : '1';
-            var box = document.getElementById('c' + id);
-            var rpcNodeText;
-
-            var opened = Promise.resolve(false);
-
-            if (isTreeBoxOpen(box)) {
-                // collapse
-                markTreeFolderClosed(id);
-                slideTreeBox(box, false);
-            } else {
-                // expand
-                setTreeSign(id, true);
-
-                rpcNodeText = box.innerHTML;
-                openedArray[id] = 1;
-
-                if (box.dataset.loading === '1') {
-                    // 取得中に開き直したときは、取得を重ねず、応答を待つ
-                    box.style.display = 'block';
-                } else if (rpcNodeText == '') {
-                    box.dataset.loading = '1';
-                    var folderState = getFolderState();
-                    var params = new URLSearchParams({
-                        "a": "1",
-                        "f": "nodes",
-                        "indent": indent,
-                        "parent": id,
-                        "expandAll": expandAll + folderState
-                    });
-                    // 失敗時は従来どおり何もしない
-                    opened = Evo.fetch('index.php?' + params.toString())
-                        .then(function (response) {
-                            return response.ok ? response.text() : null;
-                        })
-                        .then(function (html) {
-                            delete box.dataset.loading;
-                            if (html === null) return false;
-                            // 取得中に別の操作があっても、この行へ差し込む
-                            rpcLoadData(html, box);
-                            // 取得中に閉じられていたら、閉じたままにする
-                            if (openedArray[id] != 1) {
-                                box.style.display = 'none';
-                                syncTreeToggleAll();
-                                return false;
-                            }
-                            slideTreeBox(box, true, true);
-                            return true;
-                        })
-                        .catch(function () {
-                            delete box.dataset.loading;
-                            return false;
-                        });
-                    box.style.display = 'block';
-                } else {
-                    slideTreeBox(box, true);
-                    opened = Promise.resolve(true);
-                }
-            }
-
-            Evo.fetch(
-                'index.php?a=1&f=nodes&savestateonly=1' + getFolderState()
-            ).catch(function () {});
-            syncTreeToggleAll();
-            return opened;
-        }
-
-        function emptyTrash() {
-            EvoDialog.confirm(<?= js_literal(stripcslashes(lang('confirm_empty_trash'))) ?>, '', function (ok) {
-                if (ok) {
-                    EvoCsrf.post("index.php?a=64");
-                }
-            });
-        }
-
-        // ゴミ箱のボタンの文言とアイコン（tree.js の syncTrash() が使う）
-        tree.trashText = {
-            full: <?= js_literal(lang('tree_show_deleted')) ?>,
-            empty: <?= js_literal(lang('empty_recycle_bin_empty')) ?>,
-            count: <?= js_literal(lang('tree_trash_count')) ?>,
-            iconFull: <?= js_literal(style('empty_recycle_bin')) ?>,
-            iconEmpty: <?= js_literal(style('empty_recycle_bin_empty')) ?>
-        };
-
-        currSorterState = "none";
-
-        function treeAction(id, name) {
-            if (tree.ca == "move") {
-                try {
-                    main.setMoveValue(id, name);
-                } catch (oException) {
-                    alert(<?= js_literal(stripcslashes(lang('unable_set_parent'))) ?>);
-                }
-            }
-            if (tree.ca == "open" || tree.ca == "docinfo" || tree.ca == "doclist") {
-                if (id == 0) {
-                    // do nothing?
-                    EvoShell.navigate("index.php?a=120");
-                } else if (tree.ca == "docinfo") {
-                    EvoShell.navigate("index.php?a=3&id=" + id);
-                } else if (tree.ca == "doclist") {
-                    EvoShell.navigate("index.php?a=120&id=" + id);
-                } else {
-                    EvoShell.navigate("index.php?a=27&id=" + id);
-                }
-            }
-            if (tree.ca == "parent") {
-                try {
-                    main.setParent(id, name);
-                } catch (oException) {
-                    alert(<?= js_literal(stripcslashes(lang('unable_set_parent'))) ?>);
-                }
-            }
-            if (tree.ca == "link") {
-                try {
-                    main.setLink(id);
-                } catch (oException) {
-                    alert(<?= js_literal(stripcslashes(lang('unable_set_link'))) ?>);
-                }
-            }
-        }
-
-    </script>
     <script src="<?= manager_asset('media/script/tree-dnd.js') ?>"></script>
     <script src="<?= manager_asset('media/script/tree.js') ?>"></script>
-<aside id="treePane">
+<aside id="treePane" data-tree-config="<?= hsc(js_value($treeConfig)) ?>">
 <?php
 // invoke OnTreePrerender event
 $evtOut = evo()->invokeEvent('OnManagerTreeInit', $esc_request);
@@ -318,7 +73,6 @@ if (is_array($evtOut)) {
                             <td><a href="#" role="button" class="treeButton" id="treeAutoCollapse" aria-pressed="false"
                                     onclick="toggleTreeAutoCollapse();return false;"
                                     title="<?= lang('tree_auto_collapse') ?>"><?= style('auto_collapse_tree') ?></a>
-                                <script>syncTreeAutoCollapse();</script>
                             </td>
                             <?php if (manager()->canCreateDocumentUnder(0)) { ?>
                                 <td><a href="#" class="treeButton" id="treeNewResource"
@@ -352,7 +106,6 @@ if (is_array($evtOut)) {
                                 <td class="tree-pin-cell"><a href="#" role="button" class="treeButton" id="treePin" aria-pressed="false"
                                         onclick="EvoShell.toggleTreePin();return false;"
                                         title="<?= lang('tree_pin') ?>"><?= style('pin_tree') ?></a>
-                                    <script>EvoShell.syncTreePin();</script>
                                 </td>
                             <?php } ?>
                             <td><a href="#" class="treeButton" id="treeHide" onclick="top.mainMenu.hideTreeFrame(true);"
@@ -435,27 +188,6 @@ if (is_array($evtOut)) {
         ?>
     </div>
 
-    <script type="text/javascript">
-        // Set 'treeNodeSelected' class on document node when editing via Context Menu
-        function setActiveFromContextMenu(doc_id) {
-            selectTreeNode(doc_id);
-        }
-
-        // 右クリックメニューの項目（処理は一覧の行メニューと同じ EvoDocumentActions.perform()）。
-        // 移る・送る前に、その行を選んだ見た目にする。削除・復元・完全な削除では選ばない
-        function menuHandler(key) {
-            var id = itemToChange;
-            EvoDocumentActions.perform(key, {
-                id: id,
-                title: selectedObjectName,
-                previewUrl: selectedObjectUrl,
-                hasChildren: selectedObjectHasChildren
-            }, '', ['6', '63', '64'].indexOf(key) !== -1 ? null : function () {
-                setActiveFromContextMenu(id);
-            });
-        }
-
-    </script>
     <?php
     // 右クリックメニュー。項目は DocumentMenu の表から描く（一覧の行メニューと同じ定義）。押すと menuHandler('<キー>') を呼ぶ
     include_once(MODX_CORE_PATH . 'controls/contextmenu.php');
@@ -466,32 +198,5 @@ if (is_array($evtOut)) {
     echo $treeMenu->render();
     ?>
 </div>
-<script>
-    // 旧フレーム参照(top.tree.X)互換のためツリー操作関数を公開する
-    window.tree = window.tree || {};
-    Object.assign(window.tree, {
-        saveFolderState: saveFolderState,
-        restoreTree: restoreTree,
-        resizeTree: resizeTree,
-        expandTree: expandTree,
-        collapseTree: collapseTree,
-        updateTree: updateTree,
-        reload: function () { EvoShell.reloadTree(); }
-    });
-    // ドラッグでの移動（tree.js の resourceTreeDragRules）で使う、利用者の権限と文言
-    tree.placement = {
-        canMove: <?= manager()->can('document.move') ? 'true' : 'false' ?>,
-        canUseRoot: <?= manager()->canUseRootAsParent() ? 'true' : 'false' ?>,
-        text: {
-            failed: <?= js_literal(lang('tree_place_failed')) ?>,
-            unsaved: <?= js_literal(lang('tree_place_unsaved')) ?>,
-            undoUnsaved: <?= js_literal(lang('tree_undo_unsaved')) ?>
-        }
-    };
-    // ノードを読み込む。全体の読み込みでも、シェルの部分再取得（#treePane内のscriptだけが実行される）でも、ここで1回だけ行う。
-    // ツリーの断片を開けない利用者（ManagerAPI::ROUTE_OPERATIONS の 1/nodes）は読み込まない
-<?php if (manager()->canOpenRoute(1, 'nodes')) { ?>
-    restoreTree();
-<?php } ?>
-</script>
+<script>EvoResourceTree.init();</script>
 </aside>

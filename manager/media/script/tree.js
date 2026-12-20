@@ -1,3 +1,113 @@
+// リソースツリー（manager/frames/tree.php の #treePane）の動き。ページを読んだときに 1 回だけ動く（部品の読み直しでは動き直さない）。
+// 行の HTML は manager/includes/controls/resource_tree_view.class.php の ResourceTreeView
+
+// 旧フレーム参照(top.tree / parent.tree)の互換API。状態(ca)とツリー操作の窓口
+window.tree = {
+    ca: 'open',
+    saveFolderState: saveFolderState,
+    restoreTree: restoreTree,
+    resizeTree: resizeTree,
+    expandTree: expandTree,
+    collapseTree: collapseTree,
+    updateTree: updateTree,
+    reload: function () {
+        EvoShell.reloadTree();
+    }
+};
+
+// #treePane の data-tree-config（tree.php の $treeConfig）。ツリーの部品を読み直すと新しくなる
+var treeConfig = null;
+
+var rpcNode = null;
+// 押した行の値。行の onmousedown と showPopup() が入れ、右クリックメニューの処理が読む
+var itemToChange = 0;
+var selectedObject = 0;
+var selectedObjectDeleted = 0;
+var selectedObjectName = "";
+var selectedObjectUrl = "";
+var selectedObjectHasChildren = false;
+// 開いているフォルダー（ID => 1）。閉じたものは 0
+var openedArray = [];
+var currSorterState = "none";
+
+window.EvoResourceTree = {
+    // ツリーの部品を描いたとき（全体の読み込みでも、部品の読み直しでも）に、tree.php の最後で呼ぶ
+    init: function () {
+        var config = JSON.parse(document.getElementById('treePane').dataset.treeConfig);
+        if (!treeConfig) {
+            config.opened.forEach(function (id) {
+                openedArray[id] = 1;
+            });
+            // 初めて開く・閉じるときに、アイコンが遅れて出ないようにする
+            [config.signOpen, config.signClosed].forEach(function (src) {
+                new Image().src = src;
+            });
+        }
+        treeConfig = config;
+        syncTreeAutoCollapse();
+        EvoShell.syncTreePin();
+        if (config.canLoad) {
+            restoreTree();
+        }
+    }
+};
+
+// 行・サイト名を押したとき。移動先・親・リンク先を選ぶ画面（tree.ca を変える）のあいだは、その画面が window に置いた関数へ渡す
+function treeAction(id, name) {
+    var picker = {move: 'setMoveValue', parent: 'setParent', link: 'setLink'}[tree.ca];
+    var screen = {open: 27, docinfo: 3, doclist: 120}[tree.ca];
+    if (picker) {
+        try {
+            main[picker](id, name);
+        } catch (oException) {
+            alert(tree.ca === 'link' ? treeConfig.text.linkFailed : treeConfig.text.parentFailed);
+        }
+    } else if (screen) {
+        EvoShell.navigate('index.php?a=' + (id == 0 ? '120' : screen + '&id=' + id));
+    }
+}
+
+// ツリーの右クリックメニュー（共通のメニュー ContextMenu。開閉・位置・キーボードは EvoContextMenu）を開く
+function showPopup(id, title, pub, del, draft, hasChildren, e) {
+    var mnu = document.getElementById('mx_contextmenu');
+    if (!mnu) {
+        return false;
+    }
+    // 項目は、リソースの状態で出し分ける（決まりは一覧の行メニューと同じ DocumentMenu の表）
+    EvoDocumentActions.applyMenuState(mnu, {published: pub == 1, deleted: del == 1, draft: draft == 1});
+    mnu.querySelector('.cntxMnuTitle').textContent = title || '\u00a0';
+    itemToChange = id;
+    selectedObjectName = title;
+    selectedObjectHasChildren = hasChildren == 1;
+    EvoContextMenu.open(mnu, {
+        x: e.clientX > 0 ? e.clientX : e.pageX,
+        y: e.clientY > 0 ? e.clientY : e.pageY,
+        rtl: treeConfig.rtl
+    });
+    // 同じクリック・右クリックが document に届いて、すぐ閉じないようにする
+    e.stopPropagation();
+    return false;
+}
+
+// Set 'treeNodeSelected' class on document node when editing via Context Menu
+function setActiveFromContextMenu(doc_id) {
+    selectTreeNode(doc_id);
+}
+
+// 右クリックメニューの項目（処理は一覧の行メニューと同じ EvoDocumentActions.perform()）。
+// 移る・送る前に、その行を選んだ見た目にする。削除・復元・完全な削除では選ばない
+function menuHandler(key) {
+    var id = itemToChange;
+    EvoDocumentActions.perform(key, {
+        id: id,
+        title: selectedObjectName,
+        previewUrl: selectedObjectUrl,
+        hasChildren: selectedObjectHasChildren
+    }, '', ['6', '63', '64'].indexOf(key) !== -1 ? null : function () {
+        setActiveFromContextMenu(id);
+    });
+}
+
 // ツリー領域(#treePane)のサイズはシェルのCSSが決める。tree.resizeTree() を呼ぶ外部のコードのために名前だけ残す
 function resizeTree() {
 }
@@ -11,11 +121,7 @@ function hideSorter() {
 }
 
 function buildTreeRequestUrl(params) {
-    var query = Object.keys(params).map(function (key) {
-        return encodeURIComponent(key) + '=' + encodeURIComponent(params[key]);
-    }).join('&');
-
-    return 'index.php?' + query;
+    return 'index.php?' + new URLSearchParams(params).toString();
 }
 
 function loadTreeRequest(params, callback, onError) {
@@ -45,6 +151,21 @@ function sendTreeRequest(url) {
         .catch(function (error) {
             console.error(error);
         });
+}
+
+// 根から描き直す。expandAll は 0: 閉じて、1: 全部開いて、2: セッションの開閉状態で開いて
+function loadTreeRoot(expandAll, params, done) {
+    rpcNode = document.getElementById('treeRoot');
+    loadTreeRequest(Object.assign({
+        "a": "1",
+        "f": "nodes",
+        "indent": "1",
+        "parent": "0",
+        "expandAll": expandAll
+    }, params), function (response) {
+        rpcLoadData(response);
+        done(response);
+    });
 }
 
 // 件数超過で省略したリソースの続きを読み込み、「残り N 件を表示」ノードと置き換える
@@ -123,6 +244,146 @@ function rpcLoadData(response, node) {
     syncTreeToggleAll();
 }
 
+// 子の行の入れ物(#c<id>)を高さ 0 との間で短く広げ縮めする。
+// 終わったら height / opacity / overflow を外し、今までと同じ素の状態に戻す。
+// onDone: 動き終わったら呼ぶ（動かさないときもすぐ呼ぶ。途中で別の動きに切り替わったときは呼ばない）
+var TREE_SLIDE_MS = 180;
+function slideTreeBox(box, open, fromEmpty, onDone) {
+    var reduce = window.matchMedia
+        && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // 途中から向きを変えるので、動いている最中の値を先に測ってから止める
+    var visible = box.style.display === 'block';
+    // fromEmpty: 取得したばかりの行を、高さ 0 から広げる
+    var from = visible && !fromEmpty ? box.getBoundingClientRect().height : 0;
+    var fromOpacity = visible && !fromEmpty ? parseFloat(getComputedStyle(box).opacity) : 0;
+    if (box.slideCancel) box.slideCancel();
+
+    function reset() {
+        box.classList.remove('treeSlide');
+        box.style.height = '';
+        box.style.opacity = '';
+        box.style.overflow = '';
+        delete box.slideCancel;
+    }
+    function finish() {
+        if (box.slideCancel) box.slideCancel();
+        if (!open) box.style.display = 'none';
+        delete box.dataset.closing;
+        if (onDone) onDone();
+    }
+
+    if (open) {
+        delete box.dataset.closing;
+        box.style.display = 'block';
+    } else {
+        box.dataset.closing = '1';
+    }
+
+    var to = open ? box.scrollHeight : 0;
+    if (reduce || (from === 0 && to === 0)) {
+        finish();
+        return;
+    }
+
+    var timer = null;
+    function onEnd(e) {
+        if (e.target === box && e.propertyName === 'height') finish();
+    }
+    box.slideCancel = function () {
+        clearTimeout(timer);
+        box.removeEventListener('transitionend', onEnd);
+        reset();
+    };
+
+    box.style.overflow = 'hidden';
+    box.style.height = from + 'px';
+    box.style.opacity = fromOpacity;
+    void box.offsetHeight; // 開始の状態を確定させてから目的の値へ
+    box.classList.add('treeSlide');
+    box.style.height = to + 'px';
+    box.style.opacity = open ? 1 : 0;
+    box.addEventListener('transitionend', onEnd);
+    // transitionend が来なかったときの保険
+    timer = setTimeout(finish, TREE_SLIDE_MS + 120);
+}
+
+function setTreeSign(id, open) {
+    var signImg = document.getElementById('s' + id);
+    if (signImg) {
+        signImg.src = open ? treeConfig.signOpen : treeConfig.signClosed;
+    }
+}
+
+// フォルダを閉じた状態として覚える（開閉の印と openedArray）。箱の表示は呼び出し側が決める
+function markTreeFolderClosed(id) {
+    setTreeSign(id, false);
+    openedArray[id] = 0;
+}
+
+// 開いたときは、子が描けたら true で解決する Promise を返す（閉じた・取れなかったときは false）。
+// ノードの onclick は戻り値を使わない。revealPaneDocument() が親を順に開くのに使う
+function toggleNode(node, indent, id, expandAll, privatenode) {
+    var box = document.getElementById('c' + id);
+    var opened = Promise.resolve(false);
+
+    if (isTreeBoxOpen(box)) {
+        // collapse
+        markTreeFolderClosed(id);
+        slideTreeBox(box, false);
+    } else {
+        // expand
+        setTreeSign(id, true);
+
+        openedArray[id] = 1;
+
+        if (box.dataset.loading === '1') {
+            // 取得中に開き直したときは、取得を重ねず、応答を待つ
+            box.style.display = 'block';
+        } else if (box.innerHTML === '') {
+            box.dataset.loading = '1';
+            // 失敗したら何もしない
+            opened = Evo.fetch(buildTreeRequestUrl({
+                "a": "1",
+                "f": "nodes",
+                "indent": indent,
+                "parent": id,
+                "expandAll": expandAll + getFolderState()
+            }))
+                .then(function (response) {
+                    return response.ok ? response.text() : null;
+                })
+                .then(function (html) {
+                    delete box.dataset.loading;
+                    if (html === null) return false;
+                    // 取得中に別の操作があっても、この行へ差し込む
+                    rpcLoadData(html, box);
+                    // 取得中に閉じられていたら、閉じたままにする
+                    if (openedArray[id] != 1) {
+                        box.style.display = 'none';
+                        syncTreeToggleAll();
+                        return false;
+                    }
+                    slideTreeBox(box, true, true);
+                    return true;
+                })
+                .catch(function () {
+                    delete box.dataset.loading;
+                    return false;
+                });
+            box.style.display = 'block';
+        } else {
+            slideTreeBox(box, true);
+            opened = Promise.resolve(true);
+        }
+    }
+
+    Evo.fetch(
+        'index.php?a=1&f=nodes&savestateonly=1' + getFolderState()
+    ).catch(function () {});
+    syncTreeToggleAll();
+    return opened;
+}
+
 // 開いているフォルダの箱か（閉じる動きの途中のものは閉じている扱い）
 function isTreeBoxOpen(box) {
     return box.style.display === 'block' && box.dataset.closing !== '1';
@@ -164,18 +425,9 @@ function syncTreeToggleAll() {
 // すべて展開・折りたたむ: 描き直したあと、開閉状態（openedArray）をそろえてセッションへ保存する。
 // 保存しないと、次に開閉状態を送るとき（編集画面を開くなど）に古い状態で上書きされ、ツリーを読み直すと元に戻る
 function expandTree() {
-    var root = document.getElementById('treeRoot');
-    rpcNode = root;
-    loadTreeRequest({
-        "a": "1",
-        "f": "nodes",
-        "indent": "1",
-        "parent": "0",
-        "expandAll": "1"
-    }, function (response) {
-        rpcLoadData(response, root);
+    loadTreeRoot(1, {}, function () {
         selectPaneDocument();
-        var state = root ? root.querySelector('[data-tree-opened]') : null;
+        var state = document.querySelector('#treeRoot [data-tree-opened]');
         if (!state) {
             return;
         }
@@ -191,16 +443,7 @@ function expandTree() {
 }
 
 function collapseTree() {
-    var root = document.getElementById('treeRoot');
-    rpcNode = root;
-    loadTreeRequest({
-        "a": "1",
-        "f": "nodes",
-        "indent": "1",
-        "parent": "0",
-        "expandAll": "0"
-    }, function (response) {
-        rpcLoadData(response, root);
+    loadTreeRoot(0, {}, function (response) {
         if (response.indexOf('mx_loginbox') !== -1) {
             // セッション切れ（rpcLoadData がログイン画面へ移す）
             return;
@@ -216,20 +459,10 @@ function resetFolderState() {
     }
 }
 
-// セッションの開閉状態でノードを読み込む（tree.php の部品の初期化で呼ぶ）。
+// セッションの開閉状態でノードを読み込む（EvoResourceTree.init() が呼ぶ）。
 // 保存のあとの読み直しもここを通るので、本文で開いている文書を選び直す
 function restoreTree() {
-    rpcNode = document.getElementById('treeRoot');
-    loadTreeRequest({
-        "a": "1",
-        "f": "nodes",
-        "indent": "1",
-        "parent": "0",
-        "expandAll": "2"
-    }, function (response) {
-        rpcLoadData(response);
-        revealPaneDocument();
-    });
+    loadTreeRoot(2, {}, revealPaneDocument);
 }
 
 // 本文で開いている文書（#mainPane の [data-tree-document]。親は根から順に [data-tree-parents]）を返す
@@ -311,7 +544,7 @@ function setTreeAutoCollapseButton(on) {
     button.classList.toggle('is-active', on);
 }
 
-// ツリーを描いたとき（tree.php の部品の初期化）に、覚えている切り替えをボタンへ戻す。覚えていなければオン
+// ツリーを描いたとき（EvoResourceTree.init()）に、覚えている切り替えをボタンへ戻す。覚えていなければオン
 function syncTreeAutoCollapse() {
     var on = true;
     try {
@@ -503,24 +736,12 @@ function setSelected(elSel) {
 }
 
 function updateTree() {
-    rpcNode = document.getElementById('treeRoot');
-    var dt = document.sortFrm.dt.value;
-    var t_sortby = document.sortFrm.sortby.value;
-    var t_sortdir = document.sortFrm.sortdir.value;
-
-    loadTreeRequest({
-        "a": "1",
-        "f": "nodes",
-        "indent": "1",
-        "parent": "0",
-        "expandAll": "2",
-        "dt": dt,
-        "tree_sortby": t_sortby,
-        "tree_sortdir": t_sortdir
-    }, function (response) {
-        rpcLoadData(response);
-        selectPaneDocument();
-    });
+    var form = document.sortFrm;
+    loadTreeRoot(2, {
+        "dt": form.dt.value,
+        "tree_sortby": form.sortby.value,
+        "tree_sortdir": form.sortdir.value
+    }, selectPaneDocument);
 }
 
 // ゴミ箱のボタンと帯を、根の印（nodes.php の #binFull と件数）とボタンの aria-pressed にそろえる。
@@ -533,18 +754,18 @@ function syncTrash() {
     }
     var bin = document.getElementById('binFull');
     var count = bin ? parseInt(bin.getAttribute('data-count'), 10) || 0 : 0;
-    var text = tree.trashText;
+    var text = treeConfig.text;
     var open = count > 0 && button.getAttribute('aria-pressed') === 'true';
 
     button.className = count > 0 ? 'treeButton' : 'treeButtonDisabled';
     button.classList.toggle('is-active', open);
     button.setAttribute('aria-pressed', open ? 'true' : 'false');
     button.setAttribute('aria-disabled', count > 0 ? 'false' : 'true');
-    button.title = count > 0 ? text.full : text.empty;
-    button.innerHTML = count > 0 ? text.iconFull : text.iconEmpty;
+    button.title = count > 0 ? text.trash : text.trashEmpty;
+    button.innerHTML = count > 0 ? treeConfig.trashIcon : treeConfig.trashIconEmpty;
 
     panel.hidden = !open;
-    panel.querySelector('.tree-trash-count').textContent = text.count.replace('%s', String(count));
+    panel.querySelector('.tree-trash-count').textContent = text.trashCount.replace('%s', String(count));
 }
 
 // ゴミ箱を開け閉めする。開いている間は削除済みもツリーに出し、空にする帯を出す（ログアウトまで覚える）
@@ -557,38 +778,26 @@ function toggleTrash() {
     button.setAttribute('aria-pressed', open ? 'true' : 'false');
     syncTrash();
 
-    rpcNode = document.getElementById('treeRoot');
-    loadTreeRequest({
-        "a": "1",
-        "f": "nodes",
-        "indent": "1",
-        "parent": "0",
-        "expandAll": "2",
-        "tree_trash_open": open ? "1" : "0"
-    }, function (response) {
-        rpcLoadData(response);
-        selectPaneDocument();
+    loadTreeRoot(2, {"tree_trash_open": open ? "1" : "0"}, selectPaneDocument);
+}
+
+function emptyTrash() {
+    EvoDialog.confirm(treeConfig.text.confirmEmptyTrash, '', function (ok) {
+        if (ok) {
+            EvoCsrf.post("index.php?a=64");
+        }
     });
 }
 
-//Raymond: added getFolderState,saveFolderState
+// 開いているフォルダーの ID を並べた、開閉状態の引数
 function getFolderState() {
-    if (openedArray == [0]) {
-        return "&opened=";
-    }
-    oarray = "&opened=";
-    for (key in openedArray) {
-        if (openedArray[key] == 1) {
-            oarray += key + "|";
-        }
-    }
-    return oarray.replace(/\|$/, '');
+    return '&opened=' + Object.keys(openedArray).filter(function (id) {
+        return openedArray[id] == 1;
+    }).join('|');
 }
 
 function saveFolderState() {
-    var folderState = getFolderState();
-    var url = 'index.php?a=1&f=nodes&savestateonly=1' + folderState;
-    sendTreeRequest(url);
+    sendTreeRequest('index.php?a=1&f=nodes&savestateonly=1' + getFolderState());
 }
 
 function showSorter(event) {
@@ -604,54 +813,36 @@ function showSorter(event) {
     }
 }
 
-function initTreeSorterHandlers() {
-    document.addEventListener('click', function (event) {
-        var floater = document.getElementById('floater');
-        if (!floater || currSorterState === "none") {
-            return;
-        }
-        if (floater.contains(event.target)) {
-            return;
-        }
-        hideSorter();
-    });
-
+// 小窓の外を押したら閉じる
+document.addEventListener('click', function (event) {
     var floater = document.getElementById('floater');
-    if (floater) {
-        floater.addEventListener('click', function (event) {
-            event.stopPropagation();
-        });
+    if (floater && currSorterState !== "none" && !floater.contains(event.target)) {
+        hideSorter();
     }
-}
+});
 
-if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initTreeSorterHandlers, { once: true });
-} else {
-    initTreeSorterHandlers();
-}
+// 小窓の中のクリックは、外側（シェルのリンクの処理など）へ渡さない
+document.addEventListener('DOMContentLoaded', function () {
+    document.getElementById('floater').addEventListener('click', function (event) {
+        event.stopPropagation();
+    });
+});
 
-// シェルで画面を移ったとき・ページ全体を読んだときに、本文の文書をツリーで選ぶ。
-// ツリーの部品を読み直すとこのファイルも読み直されるので、登録は 1 回だけにする
-if (!window.treeRevealBound) {
-    window.treeRevealBound = true;
-    document.addEventListener('evoshell:load', function (event) {
-        // 同じ画面の取り直し（EvoShell.reloadPane()）では、開いているフォルダーを変えない
-        if (event.detail && event.detail.reloaded) {
-            selectPaneDocument();
-            return;
-        }
-        revealPaneDocument();
-    });
-    document.addEventListener('DOMContentLoaded', function () {
-        revealPaneDocument();
-    });
-}
+// シェルで画面を移ったとき・ページ全体を読んだときに、本文の文書をツリーで選ぶ
+document.addEventListener('evoshell:load', function (event) {
+    // 同じ画面の取り直し（EvoShell.reloadPane()）では、開いているフォルダーを変えない
+    if (event.detail && event.detail.reloaded) {
+        selectPaneDocument();
+        return;
+    }
+    revealPaneDocument();
+});
+document.addEventListener('DOMContentLoaded', revealPaneDocument);
 
 // ---- ドラッグでの移動・並べ替え ----
 // 行をつかんで別の行の上に落とすと、そのリソースの子にする。ツリーの並びが menuindex のときは、行の間に落とすとその位置へ入れる
 // （サーバーは a=146。place_document.processor.php）。
 // つかむ・印・待って開く・端での縦の送りは tree-dnd.js が持ち、ここはリソースの決まりと、落としたあとの処理を持つ。
-// 利用者の権限と文言は tree.php が tree.placement に入れる（ツリーの部品を読み直すと新しくなる）
 
 // 置く処理・元に戻す処理の応答を待っているか。待っているあいだは、次のドラッグを始めない
 var treePlacing = false;
@@ -726,7 +917,7 @@ function treeGapTarget(from, ref, side) {
     var refRow = treeNodeRow(ref);
     if (!row || !fromRow || !refRow || from.contains(ref) || treeSiblingNode(ref, side === 'after') === from
         || !isSameTreeSplitSide(fromRow, refRow)
-        || (parent ? !parentRow || isTreeRowFixed(parentRow) : !tree.placement.canUseRoot)) {
+        || (parent ? !parentRow || isTreeRowFixed(parentRow) : !treeConfig.canUseRoot)) {
         return null;
     }
     return {
@@ -749,7 +940,7 @@ var resourceTreeDragRules = {
     canDrag: function (row) {
         // 行を押したときの動きが「開く」のときだけ（移動先・親・リンク先を選ぶ画面のあいだは動かさない）
         return !treePlacing
-            && tree.placement.canMove
+            && treeConfig.canMove
             && ['open', 'docinfo', 'doclist'].indexOf(tree.ca) !== -1
             && treeRowNode(row) !== null
             && !isTreeRowFixed(row);
@@ -759,7 +950,7 @@ var resourceTreeDragRules = {
         // サイト名の行と、ツリーの下の空いた場所は、ルートへの移動
         if (!row || row.classList.contains('tree-root-row')) {
             var rootRow = document.querySelector('#treeHolder .tree-root-row');
-            return rootRow && tree.placement.canUseRoot && treeNodeParentId(from) !== 0
+            return rootRow && treeConfig.canUseRoot && treeNodeParentId(from) !== 0
                 ? {row: rootRow, place: 'into', parent: 0}
                 : null;
         }
@@ -803,7 +994,7 @@ function postTreePlacement(url, data, onResult) {
         return response.json();
     }).catch(function (error) {
         console.error(error);
-        return {ok: false, message: tree.placement.text.failed, reload: true};
+        return {ok: false, message: treeConfig.text.placeFailed, reload: true};
     }).then(function (result) {
         treePlacing = false;
         return onResult(result);
@@ -822,7 +1013,7 @@ function showTreePlacementError(result) {
 // target: 落とした先（resourceTreeDragRules.target() が返したもの）。ref があれば、行の間への差し込み
 function placeTreeNode(row, id, from, target) {
     if (isPaneEditing(id)) {
-        EvoDialog.alert(Evo.escapeHtml(tree.placement.text.unsaved), '', null, {icon: 'warning'});
+        EvoDialog.alert(Evo.escapeHtml(treeConfig.text.placeUnsaved), '', null, {icon: 'warning'});
         return;
     }
     row.classList.add('is-busy');
@@ -862,7 +1053,7 @@ function undoTreePlacement(id, url) {
         return false;
     }
     if (isPaneEditing(id)) {
-        EvoDialog.alert(Evo.escapeHtml(tree.placement.text.undoUnsaved), '', null, {icon: 'warning'});
+        EvoDialog.alert(Evo.escapeHtml(treeConfig.text.undoUnsaved), '', null, {icon: 'warning'});
         return false;
     }
     return postTreePlacement(url, {}, function (result) {
@@ -1050,7 +1241,4 @@ function refreshTreeInPlace(options) {
     });
 }
 
-if (!window.treeDragBound) {
-    window.treeDragBound = true;
-    EvoTreeDnd.bind(resourceTreeDragRules);
-}
+EvoTreeDnd.bind(resourceTreeDragRules);

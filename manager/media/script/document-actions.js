@@ -44,7 +44,7 @@ if (!window.EvoDocumentActions) {
         }
 
         // メニューの要素 menu の項目を、リソースの状態 state で出し分ける（出し分けの規則は EvoContextMenu.applyState()）。
-        // ツリー（tree.php の showPopup()）が開く直前に呼ぶ。一覧の行メニューは bindRows() が同じ規則で当てる
+        // ツリー（tree.js の showPopup()）が開く直前に呼ぶ。一覧の行メニューは bindRows() が同じ規則で当てる
         window.EvoDocumentActions.applyMenuState = function (menu, state) {
             window.EvoContextMenu.applyState(menu, window.EvoDocumentActions.config.menu.hide, menuFacts(state));
         };
