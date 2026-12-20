@@ -25,6 +25,9 @@ final class ResourceTreeView
         'image/png' => 'tree_page_png',
     ];
 
+    /** 開いているフォルダーの行の、子が入る場所。プラグインに閉じた HTML を渡したあとで、子の行に置き換える */
+    private const CHILDREN_MARK = '<!--tree-children-->';
+
     private const FROM = '[+prefix+]site_content AS sc'
         . " LEFT JOIN [+prefix+]site_revision rev on rev.elmid = sc.id AND (rev.status='draft' OR rev.status='standby') AND rev.element='resource'";
 
@@ -150,7 +153,7 @@ final class ResourceTreeView
         return sprintf("parent='%d' %s GROUP BY sc.id,rev.status", $parent, $this->visibleCondition());
     }
 
-    /** 省略の対象になる、フォルダーでない子。表示を許可されたリソースだけに絞る（node() の isContainAllowed() と同じ判定になる） */
+    /** 省略の対象になる、フォルダーでない子。表示を許可されたリソースだけに絞る（rows() の isContainAllowed() と同じ判定になる） */
     private function pagesWhere(int $parent): string
     {
         $allowed = manager()->allowedDocsCondition('sc');
@@ -177,11 +180,12 @@ final class ResourceTreeView
     private function rows($result, int $indent): string
     {
         $output = '';
-        $ph = [];
         while ($row = db()->getRow($result)) {
-            // 前の行の値（フォルダーだけの fid・indent など）も残す。プラグインに渡る値に入っている
-            $ph = $this->placeholders($row) + $ph;
             $id = $row['id'];
+            if (!manager()->isContainAllowed($id)) {
+                continue;
+            }
+            $ph = $this->placeholders($row);
             if (!$row['isfolder']) {
                 $output .= $this->node($this->pageTemplate(), $ph);
                 continue;
@@ -194,18 +198,20 @@ final class ResourceTreeView
             if ($hasChildren && !in_array(config('tree_page_click'), [27, 3])) {
                 $ph['ca'] = 'doclist';
             }
-            // 子の無いフォルダは開かない（開くと閉じタグが余って入れ子が崩れ、開いた状態として保存もされてしまう）
+            // 子の無いフォルダは開かない（開いた状態として保存されてしまう）
             $open = $hasChildren
                 && ($this->expandAll === 1 || ($this->expandAll === 2 && in_array($id, $this->opened)));
             $sign = $open ? 'minusnode' : 'plusnode';
             $ph["_style_tree_{$sign}"] = style(($row['has_child_folders'] ?? true) ? "tree_{$sign}" : 'tree_blanknode');
-            $output .= $this->node($hasChildren ? $this->folderTemplate($open) : $this->pageTemplate(), $ph);
-            if ($open) {
+            $node = $this->node($hasChildren ? $this->folderTemplate($open) : $this->pageTemplate(), $ph);
+            // プラグインが行を丸ごと替えて、子の入る場所が無くなった行には、子を出さない
+            if ($open && strpos($node, self::CHILDREN_MARK) !== false) {
                 if ($this->expandAll === 1) {
                     $this->expanded[] = (int)$id;
                 }
-                $output .= $this->children((int)$id, $indent + 1) . '</div></div>';
+                $node = str_replace(self::CHILDREN_MARK, $this->children((int)$id, $indent + 1), $node);
             }
+            $output .= $node;
         }
         return $output;
     }
@@ -333,9 +339,6 @@ final class ResourceTreeView
     /** ひな形に値を差し込む。プラグインは、ひな形と値（Prerender）・できた行（Render）を差し替えられる */
     private function node(string $tpl, array $param): string
     {
-        if (!manager()->isContainAllowed($param['id'])) {
-            return '';
-        }
         $event = evo()->event;
         $param['tpl'] = &$tpl;
         $event->vars = &$param;
@@ -407,7 +410,7 @@ EOT;
     {
         $cursor = $open ? 'cursor:pointer;' : 'cursor: pointer';
         $sign = $open ? 'minusnode' : 'plusnode';
-        $display = $open ? 'display:block;">' : 'display:none;"></div></div>';
+        $display = $open ? 'display:block;">' . self::CHILDREN_MARK : 'display:none;">';
         return <<<EOT
 <div id="node[+id+]" p="[+parent+]" style="white-space: nowrap;"><div class="tree-row[+rowclass+]"><img
 	id="s[+id+]"
@@ -429,7 +432,7 @@ EOT;
 	onmousedown="itemToChange=[+id+]; selectedObjectName=[+pagetitle+]; selectedObjectDeleted=[+deleted+]; selectedObjectUrl=[+url+];"
 	oncontextmenu="document.getElementById([+fid+]).onclick(event);return false;"
 	title="[+alt+]"
->[+draftDisplay+][+nodetitleDisplay+]</span>[+pageIdDisplay+]</div><div id="c[+id+]" class="tree-children" style="{$display}
+>[+draftDisplay+][+nodetitleDisplay+]</span>[+pageIdDisplay+]</div><div id="c[+id+]" class="tree-children" style="{$display}</div></div>
 
 EOT;
     }
