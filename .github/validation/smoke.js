@@ -513,12 +513,19 @@ function check(name, ok, detail = '') {
             let arrived;
             const gate = new Promise(resolve => { release = resolve; });
             const reached = new Promise(resolve => { arrived = resolve; });
+            // 受けるのは 1 回だけ。times: 1 で外すと、Chromium では外す瞬間に出たほかの要求がサーバーへ届かないまま残るので、外さずに素通しする
+            let held = false;
             await page.route(pattern, async route => {
+                if (held) {
+                    await route.fallback();
+                    return;
+                }
+                held = true;
                 const answer = reply || { response: await route.fetch() };
                 arrived();
                 await gate;
                 await route.fulfill(answer);
-            }, { times: 1 });
+            });
             return { release, reached };
         };
         const openTreeDocument = async id => {
@@ -736,6 +743,19 @@ function check(name, ok, detail = '') {
             && moveRefusals.every(Boolean) && moveRefusals[0] !== moveRefusals[1] && refusedTarget === '' && pickedTarget === '99916',
             JSON.stringify({ refusals, refusedParent, pickedParent, moveRefusals, refusedTarget, pickedTarget }));
         await page.evaluate(() => { window.documentDirty = false; });
+
+        // 全角の ＜ ＞ は、ツリーでは半角で出る。[+children+] は、行のひな形で題名より後ろにあるタグ（前にあるタグは、エスケープが無くても化けない）。
+        // 接続の文字コードに左右されないよう、16 進で入れる
+        sql(`UPDATE ${contentTable} SET pagetitle=CONVERT(0x${Buffer.from('＜b＞[+id+][+children+]').toString('hex')} USING utf8mb4) WHERE id=99918`);
+        await page.goto(config.manager + 'index.php?a=2');
+        await waitForIdle(page);
+        const trickyTitle = await page.evaluate(() => {
+            const node = document.getElementById('node99918');
+            const title = node.querySelector('.tree-node-title');
+            return { text: title.textContent, elements: title.children.length, data: node.dataset.title };
+        });
+        check('ツリーの題名: 全角の記号やひな形のタグを含む題名が、文字のまま出る',
+            trickyTitle.text === '<b>[+id+][+children+]' && trickyTitle.elements === 0 && trickyTitle.data === '＜b＞[+id+][+children+]', JSON.stringify(trickyTitle));
         sql(`DELETE FROM ${contentTable} WHERE id IN (${treeIds})`);
 
         // 2-2i. リソースツリーの行の間に落とす並べ替え。99920 は、ツリーに出ないゴミ箱の兄弟
