@@ -62,11 +62,11 @@ foreach (explode('|', get_strvar('shown')) as $pair) {
 }
 
 $view = new ResourceTreeView(get_intvar('expandAll'), array_map('intval', sessionv('openedArray') ?: []), $shownRows);
-echo $view->children($parent), $view->expandedMark();
+echo $view->children($parent);
 
 if ($parent === 0) {
     $trashCount = ResourceTree::trashCount();
-    echo ResourceTreeView::rootMarks($trashCount);
+    echo ResourceTreeView::rootMark($trashCount);
     // 空になったら、開いていたゴミ箱も閉じる
     if ($trashCount === 0 && sessionv('tree_trash_open')) {
         sessionv('*tree_trash_open', 0);

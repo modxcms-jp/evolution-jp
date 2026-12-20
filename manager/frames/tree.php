@@ -21,7 +21,6 @@ if (!sessionv('openedArray')) {
 
 // tree.js の EvoResourceTree.init() に渡す値。文言は、言語ファイルの \n を改行に戻してから渡す
 $treeConfig = [
-    'opened' => array_values(array_filter(array_map('intval', sessionv('openedArray')))),
     // ツリーの断片を開けない利用者（ManagerAPI::ROUTE_OPERATIONS の 1/nodes）は、行を読み込まない
     'canLoad' => manager()->canOpenRoute(1, 'nodes'),
     'canMove' => manager()->can('document.move'),

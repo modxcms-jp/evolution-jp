@@ -31,7 +31,7 @@ final class ResourceTree
 
     /**
      * ツリーの並び（「列 向き」。例: menuindex ASC）。セッションの選択、無ければ既定の設定。選択肢に無い列は menuindex。
-     * ツリーの根の印（ResourceTreeView::rootMarks() の #treeSortState）に出し、行の間に落とす処理（a=146）が、画面とサーバーで同じかを確かめる
+     * ツリーの根の印（ResourceTreeView::rootMark() の data-sort）に出し、行の間に落とす処理（a=146）が、画面とサーバーで同じかを確かめる
      */
     public static function sortKey(): string
     {
