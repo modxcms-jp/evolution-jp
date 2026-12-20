@@ -26,6 +26,8 @@
     const generations = { main: 0, modal: 0 };
     // 最後に始めた要求が終わったか（モーダルを閉じたときは、最後の要求が無いので終わった扱い）
     const latestDone = { main: true, modal: true };
+    // 本体で最後に始めた要求が、同じ画面の取り直し（reloadPane()）か
+    let latestIsReload = false;
     // 保存の応答（refresh=reload）が、あとから始めた要求より遅れて届いたときの印。最後の要求の応答が届いたところで、その移動先を読み直す
     const pendingReload = { main: false, modal: false };
 
@@ -764,6 +766,9 @@
         const slot = isModalTarget ? 'modal' : 'main';
         const generation = ++generations[slot];
         latestDone[slot] = false;
+        if (!isModalTarget) {
+            latestIsReload = !!reloaded;
+        }
         // モーダルの保存を始めたときの本体の番号。応答が古くなったとき、その間に本体で何も始めていないかを見る
         const mainAtStart = generations.main;
         const isLatest = function () {
@@ -993,6 +998,11 @@
         isPaneDirty: function () {
             commitFocusedField(document.getElementById('mainPane'));
             return !!window.documentDirty;
+        },
+
+        // 本文で、画面の移動・保存の応答を待っているか（reloadPane() は数えない。取り直しは、あとのものだけが要る）
+        isPaneLoading: function () {
+            return !latestDone.main && !latestIsReload;
         },
 
         // 本文の画面を、履歴を積まずに今の URL で取り直す。未保存の確認は出さないので、呼ぶ前に isPaneDirty() で確かめる。

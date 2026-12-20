@@ -814,7 +814,8 @@ function syncPaneAfterPlacement(result) {
     var related = (action === '27' || action === '3')
         ? shown === result.id
         : action === '120' && [result.id, result.from, result.to].indexOf(shown) !== -1;
-    if (related && !EvoShell.isPaneDirty()) {
+    // 別の画面への移動・保存の応答を待っているときに取り直すと、その結果を捨ててしまう
+    if (related && !EvoShell.isPaneLoading() && !EvoShell.isPaneDirty()) {
         EvoShell.reloadPane();
         return;
     }
