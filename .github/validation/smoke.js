@@ -367,7 +367,7 @@ function check(name, ok, detail = '') {
         const treeToggle = id => treeRow(id).locator('.tree-toggle');
         const activeUser = () => sql(`SELECT CONCAT(action,':',id) FROM ${config.tablePrefix}active_users WHERE username='${config.adminUser}'`);
         const treeView = () => page.evaluate(() => ({
-            opened: [...document.querySelectorAll('#treeRoot .tree-children')].filter(b => b.style.display === 'block').map(b => b.id).join(','),
+            opened: [...document.querySelectorAll('#treeRoot .tree-row[aria-expanded="true"]')].map(r => r.parentNode.id).join(','),
             scroll: document.getElementById('treePane').scrollTop,
             input: document.querySelector('#mainPane [name="pagetitle"]').value,
             dirty: window.documentDirty,
@@ -744,6 +744,71 @@ function check(name, ok, detail = '') {
             JSON.stringify({ refusals, refusedParent, pickedParent, moveRefusals, refusedTarget, pickedTarget }));
         await page.evaluate(() => { window.documentDirty = false; });
 
+        // 2-2h-2. フォルダーの開閉の復元。A（99911）の中の A-2（99913）で見る。本文が文書の画面だと親が自動で開くので、トップ（a=2）で確かめる
+        const rootRequest = r => r.method() === 'POST' && /[?&]f=nodes/.test(r.url()) && !/savestateonly/.test(r.postData() || '');
+        const savedUrls = [];
+        const onFolderSave = r => { if (/[?&]f=nodes/.test(r.url()) && /savestateonly/.test(r.url() + r.postData())) { savedUrls.push(r.method() + ' ' + new URL(r.url()).search); } };
+        page.on('request', onFolderSave);
+        const reloadTop = async () => {
+            await page.goto(config.manager + 'index.php?a=2');
+            await page.waitForSelector('#node99911', { timeout: 15000 });
+            await waitForIdle(page);
+        };
+        const toggleTree = async id => { await treeToggle(id).click(); await page.waitForTimeout(400); await waitForIdle(page); };
+        // 開いているフォルダーのうち、中が見えているもの
+        const openFolders = () => page.evaluate(() => [99911, 99913].filter(id => document.querySelector(`#node${id} > .tree-row[aria-expanded="true"]`)
+            && document.getElementById('c' + id).offsetParent && document.querySelector(`#c${id} .tree-row`)).join());
+        await page.evaluate(() => { tree.collapseTree(); });
+        await waitForIdle(page);
+        await reloadTop();
+        const restored = { collapsed: await openFolders() };
+        await toggleTree(99911);
+        await toggleTree(99913);
+        await reloadTop();
+        restored.reloaded = await openFolders();
+        await toggleTree(99911);
+        restored.closed = await openFolders();
+        await toggleTree(99911);
+        restored.reopened = await openFolders();
+        check('ツリーの開閉: 読み直しても開いたまま。閉じてすぐ開くと、中のフォルダーも開いている',
+            restored.collapsed === '' && restored.reloaded === '99911,99913' && restored.closed === '' && restored.reopened === '99911,99913'
+            && savedUrls.length === 4 && savedUrls.every(u => u === 'POST ?a=1&f=nodes'),
+            JSON.stringify({ restored, savedUrls }));
+        // 根の応答を止める・失敗させる。そのあいだの保存と画面の移動で、覚えてある開閉を消さない
+        const kept = {};
+        for (const [name, reply] of [['遅い', null], ['失敗', { status: 500, body: 'error' }]]) {
+            let held = 0;
+            await page.route(u => /f=nodes/.test(u.href), async route => {
+                if (held || !rootRequest(route.request())) {
+                    await route.fallback();
+                    return;
+                }
+                held++;
+                if (reply) {
+                    await route.fulfill(reply);
+                }
+            });
+            await page.goto(config.manager + 'index.php?a=2');
+            await page.waitForFunction(() => window.tree && window.EvoShell && document.readyState === 'complete');
+            await page.waitForTimeout(300);
+            await page.evaluate(() => { tree.saveFolderState(); EvoShell.navigate('index.php?a=27&id=99918'); });
+            await page.waitForURL(/a=27/, { timeout: 15000 });
+            await page.waitForTimeout(500);
+            const rows = await page.locator('#treeRoot .tree-row').count();
+            await reloadTop();
+            kept[name] = [held, rows, await openFolders()].join(' ');
+        }
+        check('ツリーの開閉: 描き終える前・読み込みの失敗のあとに画面を移っても、開閉が消えない',
+            Object.values(kept).every(v => v === '1 0 99911,99913'), JSON.stringify(kept));
+        await toggleTree(99911);
+        await reloadTop();
+        await toggleTree(99911);
+        const afterReopen = await openFolders();
+        await reloadTop();
+        check('ツリーの開閉: 閉じたフォルダーの中で開いていたものは、読み直すと忘れる（もう一度読み直しても、見えていたとおり）',
+            afterReopen === '99911' && await openFolders() === '99911', JSON.stringify({ afterReopen, after: await openFolders() }));
+        page.off('request', onFolderSave);
+
         // 全角の ＜ ＞ は、ツリーでは半角で出る。[+children+] は、行のひな形で題名より後ろにあるタグ（前にあるタグは、エスケープが無くても化けない）。
         // 接続の文字コードに左右されないよう、16 進で入れる
         sql(`UPDATE ${contentTable} SET pagetitle=CONVERT(0x${Buffer.from('＜b＞[+id+][+children+]').toString('hex')} USING utf8mb4) WHERE id=99918`);
@@ -1058,8 +1123,8 @@ function check(name, ok, detail = '') {
         });
         const firstFolder = page.locator('#treeRoot > .tree-node:has(> .tree-children)').first();
         const folderTitle = await firstFolder.getAttribute('data-title');
-        const folderBoxStyle = () => firstFolder.locator(':scope > .tree-children').getAttribute('style');
-        const folderBefore = await folderBoxStyle();
+        const folderExpanded = () => firstFolder.locator(':scope > .tree-row').getAttribute('aria-expanded');
+        const folderBefore = await folderExpanded();
         await firstFolder.locator(':scope > .tree-row > .tree-toggle').click({ button: 'right' });
         const toggleMenu = await treeMenuTitle();
         await page.keyboard.press('Escape');
@@ -1068,7 +1133,7 @@ function check(name, ok, detail = '') {
         const blankMenu = await treeMenuTitle();
         await page.keyboard.press('Escape');
         check('ツリーの右クリックメニュー: ＋－や行の空いた所でも、その行のメニューが開き、開閉は変わらない',
-            folderTitle !== '' && toggleMenu === folderTitle && blankMenu === folderTitle && await folderBoxStyle() === folderBefore,
+            folderTitle !== '' && toggleMenu === folderTitle && blankMenu === folderTitle && await folderExpanded() === folderBefore,
             JSON.stringify({ folderTitle, toggleMenu, blankMenu }));
         // 並べ替えの小窓の「並べ替え」は、ツリーだけを取り直す
         const sortUrl = page.url();
