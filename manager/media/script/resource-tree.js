@@ -173,8 +173,10 @@
         }
     }
 
-    // 最後に始めた根の描き直し。古い要求の応答は描かない
+    // 根の描き直しの要求の番号（rootRequest は最後に始めたもの、rootDrawn は最後に描いたもの）。
+    // あとの要求の行を描いたあとに届いた、前の要求の応答は描かない
     var rootRequest = 0;
+    var rootDrawn = 0;
 
     // 根から描き直す。今の開閉を同じ要求で保存し、そのとおりに開いて描く（まだ描いていなければ、セッションの状態で）。
     // once: この 1 回だけ送る値（すべて展開・並べ替え・ゴミ箱の開閉。サーバーが覚えるので、取り直すときは送らない）。
@@ -192,8 +194,15 @@
             data.opened = [opened, draw && draw.also].filter(Boolean).join();
         }
         postTree(Object.assign(data, once)).then(function (html) {
-            if (!root.isConnected || request !== rootRequest) {
-                // 待つあいだに、ツリーの部品ごと読み直された（新しい部品は init() が描く）か、あとの描き直しが始まった
+            if (!root.isConnected) {
+                // 待つあいだに、ツリーの部品ごと読み直された。新しい部品は init() が描く
+                return;
+            }
+            if (request < rootDrawn) {
+                // あとの要求の行を、もう描いた
+                if (done) {
+                    done(selectedTreeLabelSelector());
+                }
                 return;
             }
             if (opened !== null && opened !== openedFolderIds()) {
@@ -202,6 +211,7 @@
                 return;
             }
             var selected = selectedTreeLabelSelector();
+            rootDrawn = request;
             root.innerHTML = html;
             // メニューの「読み込み中」（menu.php の reloadtree()）
             var elm = document.getElementById('buildText');
