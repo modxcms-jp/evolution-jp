@@ -36,6 +36,7 @@
 
 - サーバー側: `manager()->notice($message, ['label' => ボタンの文字, 'post' => 押したときに POST する URL])`。押すと `EvoCsrf.post()` で送る（CSRF トークンが付く）。送り先は状態を変える操作なので、`csrfProtectedActions()`（`manager/includes/csrf_token.php`）に載せる
 - JS: `EvoNotice.show(message, {action: {label, post}})`
+- JS（本文の画面を移さない処理）: `post` の代わりに `onPress`（関数）を渡す。`EvoNotice.show(message, {action: {label, onPress}})`。`onPress` は `true`・`false` か、それで解決する Promise を返す。`false`（送らなかった・失敗した）なら、知らせを残してボタンを押せる状態に戻す。使っているのは、リソースツリーのドラッグの「元に戻す」（`tree.js` の `undoTreePlacement()`）
 - 10 秒で消える（読んで、押すまでの時間が必要なため）。乗せている間・中にフォーカスがある間は消さないのは、文だけの知らせと同じ
 - 押すとボタンを押せなくし（二度押しで 2 回送らない）、送ってから知らせを閉じる。未保存の確認でキャンセルされて送らなかったとき（`EvoCsrf.post()` が `false` を返す）は、知らせを残し、ボタンを押せる状態に戻す
 - キーボードでは F8 で、いちばん新しい知らせのボタンへフォーカスが移る（`#evoNotice` は body の最後にあり、Tab では遠いため。ボタンには `aria-keyshortcuts="F8"` と、`title` に「元に戻す (F8)」が付く）。Enter・Space で押す。フォーカスが知らせの中にあるときの Esc は、知らせを閉じて、フォーカスを F8 の前の場所へ戻す。ボタンを持つ知らせがないときの F8 は何もしない
@@ -44,10 +45,10 @@
 
 ## 元に戻す（リソースの移動・削除）
 
-リソースを移動・削除すると、「移動しました。」「削除しました。」の知らせに「元に戻す」が付く。対象は、移動（a=52。1 件・一覧からの複数）、削除（a=6。編集画面のボタン・行のメニュー・ツリーの右クリックメニュー）、一覧からの一括の削除（a=121 の `op=delete`）。仕組みは `EvoDocumentUndo`（`manager/includes/document_undo.class.inc.php`）の 1 か所にある。
+リソースを移動・削除すると、「移動しました。」「削除しました。」の知らせに「元に戻す」が付く。対象は、移動（a=52。1 件・一覧からの複数）、ツリーのドラッグでの移動（a=146）、削除（a=6。編集画面のボタン・行のメニュー・ツリーの右クリックメニュー）、一覧からの一括の削除（a=121 の `op=delete`）。仕組みは `EvoDocumentUndo`（`manager/includes/document_undo.class.inc.php`）の 1 か所にある。
 
-- 操作した処理は、済んだあとに `EvoDocumentUndo::noticeMoved($origins, $movedTo)`（`$origins` は DocAPI の `move()` が返す、移す前の親と並び順）か `EvoDocumentUndo::noticeTrashed($ids)` を呼ぶ。リソースを移動する入口を追加するとき（ツリーのドラッグなど）も、`manager()->moveDenial()` → `evo()->doc->move()` → `noticeMoved()` の同じ並びにする
-- 戻す入口は a=145（`manager/processors/document/undo_document.processor.php`）の 1 つ。POST と CSRF トークンが必要（GET は 405）
+- 操作した処理は、済んだあとに `EvoDocumentUndo::noticeMoved($origins, $movedTo)`（`$origins` は DocAPI の `move()` が返す、移す前の親と並び順）か `EvoDocumentUndo::noticeTrashed($ids)` を呼ぶ。リソースを移動する入口を追加するときも、`manager()->moveDenial()` → `evo()->doc->moveAliasConflicts()` → `evo()->doc->move()` → `noticeMoved()` の同じ並びにする。画面を移らずに JSON で返す入口（a=146）は、最後に `noticeMoved()` の代わりに `rememberMove()` で控え、番号を付けた URL を返す
+- 戻す入口は a=145（`manager/processors/document/undo_document.processor.php`）の 1 つ。POST と CSRF トークンが必要（GET は 405）。`format=json` を付けると、画面を移らずに結果を JSON（`ok`・`message`・`title`・`reload`・`EvoDocumentUndo::placement()` の移動後の値）で返す。戻す処理と確かめは同じ。ツリーのドラッグの知らせが使い、本文で開いている別の画面の入力を残す
 - 戻すための情報（移動は、文書ごとの移す前の親・並び順・`editedby` と移動先。削除は、文書ごとの親と `deletedon`）は、セッション（`DocumentUndo`）に控える。ブラウザへ渡すのは、控えを引く番号（32 桁の乱数。URL の `token`）だけで、文書の ID や戻し先はリクエストから受け取らない。番号を書き換えても、自分のセッションの控えにないものは動かせない。番号は 1 回だけ使え、控えは新しいものから 10 件まで残す
 - 戻すときの確かめは、通常の操作と同じものを通す
     - 削除: ロールの `delete_document`、文書と一緒に戻る子孫・先祖の `isDocumentInScope()`、`restoreCheck()` → `restore()`（ゴミ箱から戻す a=63 と同じ。一緒に削除した子孫も戻り、`OnBeforeDocFormUnDelete`・`OnDocFormUnDelete` が発火する）

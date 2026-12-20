@@ -68,6 +68,34 @@
         text-decoration: none;
     }
 
+    /* ドラッグでの移動（tree-dnd.js）。つかんでいる行・処理を待っている行と、落とすとその子になる行 */
+    :is(.tree-row, .tree-root-row):is(.is-dragging, .is-busy) {
+        opacity: .5;
+    }
+
+    .tree-row.is-busy {
+        cursor: progress;
+    }
+
+    /* アイコンは行の上端と左端に詰まっているので、枠の上と左の線は行の外へ出して、アイコンに重ねない */
+    :is(.tree-row, .tree-root-row).is-drop-into {
+        position: relative;
+    }
+
+    :is(.tree-row, .tree-root-row).is-drop-into::after {
+        content: "";
+        position: absolute;
+        inset-block: -2px 0;
+        inset-inline: -6px 0;
+        border: var(--border-medium, 2px) solid var(--color-primary, #375665);
+        pointer-events: none;
+    }
+
+    /* サイト名の行は、高さがアイコンと同じ */
+    .tree-root-row.is-drop-into::after {
+        inset-block-end: -2px;
+    }
+
     /* 並べ替えの枠（tree.php の #floater） */
     #floater {
         display: none;

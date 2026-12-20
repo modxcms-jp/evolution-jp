@@ -5,11 +5,13 @@
  * EvoNotice.show(message, options)
  * - message: 文字列。文字として出す（HTML にしない）
  * - 3 秒で消える。× で閉じられる。乗せている間・中にフォーカスがある間は消さない
- * - options.action: 知らせの中に表示するボタン 1 つ（「元に戻す」など）。{label, post}
+ * - options.action: 知らせの中に表示するボタン 1 つ（「元に戻す」など）。{label, post} か {label, onPress}
  *   - label: ボタンの文字。文字として表示する
- *   - post: 押したときに POST する URL（EvoCsrf.post()。CSRF トークンが付く）
- *   押すとボタンを押せなくし（二度押しで 2 回送らない）、送ってから知らせを閉じる。
- *   未保存の確認でキャンセルされて送らなかったときは、知らせを残してボタンを押せる状態に戻す
+ *   - post: 押したときに POST する URL（EvoCsrf.post()。CSRF トークンが付く。本文の画面は応答の画面へ移る）
+ *   - onPress: 押したときに呼ぶ関数（本文の画面を移さない処理）。true・false か、それで解決する Promise を返す
+ *   押すとボタンを押せなくし（二度押しで 2 回送らない）、済んだら知らせを閉じる。
+ *   post が未保存の確認でキャンセルされて送らなかったときと、onPress が false を返した（失敗した）ときは、
+ *   知らせを残してボタンを押せる状態に戻す
  *   ボタンを持つ知らせは 10 秒で消える。F8 でボタンへフォーカスを移せる（フォーカスがある間は消えない）。
  *   フォーカスが中にあるときの Esc は、知らせを閉じてフォーカスを元の場所へ戻す
  */
@@ -137,11 +139,21 @@
                 return;
             }
             button.disabled = true;
-            if (window.EvoCsrf.post(action.post) === false) {
-                button.disabled = false;
+            const settle = function (done) {
+                if (done === false) {
+                    button.disabled = false;
+                    return;
+                }
+                close(item);
+            };
+            if (typeof action.onPress !== 'function') {
+                settle(window.EvoCsrf.post(action.post));
                 return;
             }
-            close(item);
+            Promise.resolve(action.onPress()).then(settle, function (error) {
+                console.error(error);
+                settle(false);
+            });
         });
         return button;
     }

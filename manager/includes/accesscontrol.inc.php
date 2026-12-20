@@ -93,7 +93,14 @@ if (is_post()) {
     checkCsrfToken();
 }
 
-if (manager()->action != 1) {
+if (in_array((int) manager()->action, ManagerAPI::PANE_KEEPING_ACTIONS, true)) {
+    // 本文の画面を移らない操作。編集中の印（action と id）を残し、最後に使った時刻だけを進める
+    db()->update(
+        ['lasthit' => (int) serverv('REQUEST_TIME', time())],
+        '[+prefix+]active_users',
+        where('internalKey', '=', (int) evo()->getLoginUserID())
+    );
+} elseif (manager()->action != 1) {
     // DBAPI は値を呼び出し側で安全化する取り決め。数値は整数化し、SQL に入る値は組み立ての直前にまとめてエスケープする
     $fields = [
         'internalKey' => (int) evo()->getLoginUserID(),
@@ -116,6 +123,8 @@ if (manager()->action != 1) {
         echo "error replacing into active users! SQL: " . $sql . "\n" . db()->getLastError();
         exit;
     }
+}
+if (manager()->action != 1) {
     sessionv('*mgrDocgroups', manager()->getMgrDocgroups(evo()->getLoginUserID()));
 }
 

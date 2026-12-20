@@ -31,6 +31,13 @@ class ManagerAPI
     private const ELEMENT_TYPES = ['template', 'tmplvar', 'snippet', 'chunk', 'plugin', 'module'];
 
     /**
+     * 本文の画面を移らずに、ツリーから送る操作の番号（145: 移動・削除を元に戻す、146: リソースを置く）。
+     * active_users は利用者ごとに 1 行で、ふつうの要求はその行を今の action と id で置き換える。この操作で置き換えると、
+     * 本文で編集しているリソースの編集中の印が消え、ほかの人が同じリソースを開けてしまうので、置き換えない（accesscontrol.inc.php）
+     */
+    public const PANE_KEEPING_ACTIONS = [145, 146];
+
+    /**
      * 操作 → 必要なロールの権限。ロールの権限の組み合わせの正（can() が引く）。
      * 'all' はすべて、'any' はどれか 1 つ（両方あれば、'all' のすべてと 'any' のどれか）。
      * 'any_operation' は、この表のほかの操作のどれか 1 つが通ること（種類ごとの組み合わせを写さずに束ねる）。
@@ -2022,7 +2029,22 @@ class ManagerAPI
     public function isContainAllowed($id)
     {
         $id = (int)$id;
-        if ($id <= 0 || !evo()->conf_var('allowed_parents')) {
+        return $id <= 0
+            || $this->isInAllowedDocs($id)
+            || in_array($id, $this->allowedParentAncestorIds(), true);
+    }
+
+    /**
+     * 文書が、許可するリソースの範囲の中か（範囲の頂点の祖先は含まない）。isInAllowedParents() と同じ答えを、
+     * 行ごとに DB へ問い合わせずに、getUserAllowedDocs() の集合（リクエスト内でキャッシュ）で返す。
+     * 表示用（ツリーの行を動かせるかの印）。保存の判定は鮮度が要るので isInAllowedParents() を使う
+     *
+     * @param int $id
+     * @return bool
+     */
+    public function isInAllowedDocs($id): bool
+    {
+        if (!evo()->conf_var('allowed_parents')) {
             return true;
         }
         $allowed = $this->getAllowedParentIds();
@@ -2033,8 +2055,7 @@ class ManagerAPI
             return false;
         }
         $this->getUserAllowedDocs();
-        return isset($this->allowedDocIdsCache[2][$id])
-            || in_array($id, $this->allowedParentAncestorIds(), true);
+        return isset($this->allowedDocIdsCache[2][(int)$id]);
     }
 
     /**

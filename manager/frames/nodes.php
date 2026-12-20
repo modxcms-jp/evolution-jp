@@ -43,7 +43,7 @@ if ($trashOpen !== null) {
     sessionv('*tree_trash_open', $trashOpen ? 1 : 0);
 }
 
-global $opened, $opened2;
+global $opened, $opened2, $shownRows;
 
 if (sessionv('openedArray')) {
     $openedArray = sessionv('openedArray');
@@ -62,6 +62,15 @@ if (get_strvar('offset') !== '') {
     // 件数超過で省略したリソースの続き
     echo getNodes(get_intvar('indent'), get_intvar('parent'), 0, '', get_intvar('offset'));
     exit;
+}
+
+// 「残り N 件を表示」で続きまで出していた親と、その件数（tree.js の refreshTreeInPlace()。形は <親の ID>:<件数>|…）。
+// 描き直したときも、同じ件数の続きを出す
+$shownRows = [];
+foreach (explode('|', get_strvar('shown')) as $pair) {
+    if (preg_match('/\A([1-9][0-9]{0,9}):([1-9][0-9]{0,9})\z/', $pair, $m)) {
+        $shownRows[(int)$m[1]] = (int)$m[2];
+    }
 }
 
 $output = getNodes(get_intvar('indent'), get_intvar('parent'), $expandAll);
@@ -88,10 +97,11 @@ if (get_intvar('parent') === 0) {
 
 echo $output;
 
-function getNodes($indent, $parent = 0, $expandAll=null, $output = '', $offset = null)
+// $offset を渡すと、件数超過で省略したリソースの続きを $offset 件目から返す。$length はその件数（省略時は limit_by_container）
+function getNodes($indent, $parent = 0, $expandAll=null, $output = '', $offset = null, $length = null)
 {
     global $modx;
-    global $modx_textdir, $opened, $opened2;
+    global $modx_textdir, $opened, $opened2, $shownRows;
 
     if ($parent == '') {
         $parent = 0;
@@ -126,11 +136,12 @@ function getNodes($indent, $parent = 0, $expandAll=null, $output = '', $offset =
     $where = sprintf("parent='%d' %s GROUP BY sc.id,rev.status", $parent, $access);
 
     if ($offset !== null) {
-        // 省略した非コンテナを limit_by_container 件ずつ返す
+        // 省略した非コンテナを limit_by_container 件ずつ（$length があればその件数）返す
         $limit = (int)config('limit_by_container');
         if ($parent == 0 || $limit <= 0) {
             return '';
         }
+        $limit = $length ?? $limit;
         $where = sprintf('isfolder=0 %s AND %s', allowed_docs_condition(), $where);
         $remaining = db()->count(db()->select('sc.id', $from, $where)) - $offset - $limit;
         $result = db()->select(
@@ -199,6 +210,8 @@ function getNodes($indent, $parent = 0, $expandAll=null, $output = '', $offset =
         $ph['id'] = $id;
         $ph['hasdraft'] = !empty($hasDraft) ? 1 : 0;
         $ph['haschildren'] = (int)$hasAffectedChildren;
+        // 動かせない・移動先にできない行の印（文書グループで届かない、許可するリソースの範囲の外）。tree.js のドラッグが見る
+        $ph['scopeclass'] = $hasAccess && manager()->isInAllowedDocs($id) ? '' : ' is-out-of-scope';
 
         $draftDisplay = '';
         if ($modx->config('enable_draft')) {
@@ -332,7 +345,9 @@ function getNodes($indent, $parent = 0, $expandAll=null, $output = '', $offset =
     endwhile;
 
     if ($container_status === 'too_many') {
-        $output .= moreNode($indent, $parent, 0, $remaining);
+        $output .= empty($shownRows[$parent])
+            ? moreNode($indent, $parent, 0, $remaining)
+            : getNodes($indent, $parent, 0, '', 0, $shownRows[$parent]);
     } elseif ($container_status === 'more') {
         $output .= moreNode($indent, $parent, $offset + $hasChild, $remaining);
     }
@@ -346,7 +361,7 @@ function tplPageNode()
 	id="node[+id+]"
 	p="[+parent+]"
 	style="white-space: nowrap;"
-><div class="tree-row is-leaf"><img
+><div class="tree-row is-leaf[+scopeclass+]"><img
 	id="p[+id+]"
 	title="[+_lang_click_to_context+]"
 	class="tree-node-icon"
@@ -369,7 +384,7 @@ EOT;
 function tplFopenNode()
 {
     $src = <<< EOT
-<div id="node[+id+]" p="[+parent+]" style="white-space: nowrap;"><div class="tree-row"><img
+<div id="node[+id+]" p="[+parent+]" style="white-space: nowrap;"><div class="tree-row[+scopeclass+]"><img
 	id="s[+id+]"
 	style="cursor:pointer;"
 	src="[+_style_tree_minusnode+]"
@@ -398,7 +413,7 @@ EOT;
 function tplFcloseNode()
 {
     $src = <<< EOT
-<div id="node[+id+]" p="[+parent+]" style="white-space: nowrap;"><div class="tree-row"><img
+<div id="node[+id+]" p="[+parent+]" style="white-space: nowrap;"><div class="tree-row[+scopeclass+]"><img
 	id="s[+id+]"
 	style="cursor: pointer"
 	src="[+_style_tree_plusnode+]"
