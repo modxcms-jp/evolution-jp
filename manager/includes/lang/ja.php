@@ -1744,7 +1744,7 @@ return [
     "notice_undo_failed_title" => '元に戻せませんでした',
     "notice_undo_expired" => 'この操作は、もう元に戻せません。',
     "notice_undo_changed" => '操作のあとに、リソース（ID: %s）が変更されています。',
-    // リソースツリーのドラッグでの移動（manager/processors/document/place_document.processor.php・tree.js）
+    // リソースツリーのドラッグでの移動（manager/processors/document/place_document.processor.php・resource-tree.js）
     "tree_place_failed" => '移動できませんでした。ツリーを読み込み直しました。',
     "tree_place_outdated" => 'このリソースは、別の操作で移動または削除されています。ツリーを読み込み直しました。',
     "tree_place_sort_changed" => 'ツリーの並びが変わっています。ツリーを読み込み直しました。',

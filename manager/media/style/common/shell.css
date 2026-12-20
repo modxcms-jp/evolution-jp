@@ -314,7 +314,7 @@ body.evo-shell #treeRoot {
     padding-inline-start: 1.39em;
 }
 
-/* 閉じているフォルダーの子。閉じる動きの途中だけ、tree.js が display を足して見せておく */
+/* 閉じているフォルダーの子。閉じる動きの途中だけ、evo-tree.js が display を足して見せておく */
 #treeRoot .tree-row[aria-expanded="false"] ~ .tree-children {
     display: none;
 }
@@ -727,7 +727,7 @@ body.evo-shell input.evo-submitting-trigger {
     }
 }
 
-/* リソースツリーのフォルダの開閉。高さと不透明度は tree.js が付け外しする */
+/* リソースツリーのフォルダの開閉。高さと不透明度は evo-tree.js が付け外しする */
 .treeSlide {
     transition: height .18s ease-out, opacity .18s ease-out;
 }

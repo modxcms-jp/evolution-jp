@@ -34,7 +34,7 @@ if (!window.EvoMoveDocument) {
             return !message;
         }
 
-        // ツリーのクリックから呼ばれる（tree.js の activateTreeRow() が window.setMoveValue を呼ぶ）
+        // ツリーのクリックから呼ばれる（resource-tree.js の activateTreeRow() が window.setMoveValue を呼ぶ）
         function setMoveValue(pId, pName) {
             const f = form();
             if (!f) {

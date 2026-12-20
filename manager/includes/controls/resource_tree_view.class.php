@@ -72,7 +72,7 @@ EOT;
         }
 
         $output = $this->rows($this->select('isfolder=1 AND ' . $where));
-        // フォルダーとページの境目の印。ここをまたぐと番号の順と画面の並びが合わないので、tree.js はそれぞれの中だけで並べ替えさせる
+        // フォルダーとページの境目の印。ここをまたぐと番号の順と画面の並びが合わないので、resource-tree.js はそれぞれの中だけで並べ替えさせる
         $output .= '<span hidden data-tree-split></span>';
         return $output . (empty($this->shownRows[$parent])
             ? $this->moreRow(0, $this->countPages($parent))
@@ -94,7 +94,7 @@ EOT;
 
     /**
      * ツリーの根の応答の終わりに付ける印（並びとゴミ箱の件数）。
-     * tree.js は、menuindex の順のときだけ行の間に落とせるようにし、根を描き直すたびにゴミ箱のボタンと帯を合わせる。
+     * resource-tree.js は、menuindex の順のときだけ行の間に落とせるようにし、根を描き直すたびにゴミ箱のボタンと帯を合わせる。
      * この印が無いあいだは、根を描き終えていないとみなして、開閉を保存しない
      */
     public static function rootMark(int $trashCount): string
@@ -227,11 +227,11 @@ EOT;
             'hasdraft' => $draft ? 1 : 0,
             'haschildren' => (int)$row['has_affected_children'],
             'screen' => $click == 3 ? 3 : ($expandable && $click != 27 ? 120 : 27),
-            // is-leaf: ＋－の無い行。ほかは tree.js のドラッグが見る印。is-folder: フォルダー（子が無くて、ページと同じ形で出す行も）。
+            // is-leaf: ＋－の無い行。ほかは resource-tree.js のドラッグが見る印。is-folder: フォルダー（子が無くて、ページと同じ形で出す行も）。
             // is-out-of-scope: 動かせない・移動先にできない行（文書グループで届かない、許可するリソースの範囲の外）
             'rowclass' => ($expandable ? '' : ' is-leaf') . ($row['isfolder'] ? ' is-folder' : '')
                 . ($row['has_access'] && manager()->isInAllowedDocs($id) ? '' : ' is-out-of-scope'),
-            // 開いているか。子の入れ物を隠すのも、開閉を保存するのも、この属性で決まる（shell.css・tree.js）
+            // 開いているか。子の入れ物を隠すのも、開閉を保存するのも、この属性で決まる（shell.css・evo-tree.js・resource-tree.js）
             'expanded' => $expandable ? sprintf(' aria-expanded="%s"', $open ? 'true' : 'false') : '',
             'toggle' => $expandable ? $this->toggle($row, $open) : '',
             'icon' => $this->icon($row),

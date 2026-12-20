@@ -1,5 +1,5 @@
 <?php
-// リソースを別の親の下や、行の間へ置く（a=146）。リソースツリーのドラッグ（manager/media/script/tree.js の placeTreeNode()）から POST で来る。
+// リソースを別の親の下や、行の間へ置く（a=146）。リソースツリーのドラッグ（manager/media/script/resource-tree.js の placeTreeNode()）から POST で来る。
 // POST: id（動かすリソース）、parent（置く先。0 はルート）、from（ツリーに見えていた今の親）。
 // 行の間へ入れるときは、ref（隣の行のリソース）・side（before・after。ref の前か後ろか）・sort（画面のツリーの並び）も来る。
 // 画面は移らず、結果を JSON で返す。断ったときも HTTP 200 で、ok: false と理由（message）を返す。reload: true なら、ツリーが古いので取り直させる。

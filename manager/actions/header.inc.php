@@ -97,7 +97,7 @@ require_once MODX_MANAGER_PATH . 'media/browser/evo/lib/BrowserModules.php';
             if (treeopen === 0 && window.mainMenu) mainMenu.hideTreeFrame();
             // tree.ca は既定(開く)へここで戻さない。Evo.ready は画面のスクリプトより後に動き、
             // 移動などの画面が設定した値を上書きしてしまう。戻すのは shell.js の applyFragment()
-            // (画面のスクリプトより前) と media/script/tree.js (ツリーの読み込み時) が行う
+            // (画面のスクリプトより前) と media/script/resource-tree.js (ツリーの読み込み時) が行う
         });
 
         // 編集系アクションで入力変更時にdocumentDirtyを立てる。

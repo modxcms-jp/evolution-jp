@@ -1,7 +1,7 @@
 /**
  * ツリーの行をドラッグして、別の行の上や行の間に落とす動き。jQuery には依存しない。
  * 持つのは動きだけ（行をつかむ・落とす先の印・行を避けさせる・待って開く・端での縦の送り）。どの行を動かせるか・どこに落とせるか・
- * 落としたら何をするかは、使う側が rules の関数で渡す（リソースツリーは tree.js の resourceTreeDragRules）。
+ * 落としたら何をするかは、使う側が rules の関数で渡す（リソースツリーは resource-tree.js の resourceTreeDragRules）。
  *
  * EvoTreeDnd.bind(rules)
  * - rules.pane: 縦にスクロールする箱のセレクター。この外には落とせない

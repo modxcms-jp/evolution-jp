@@ -17,7 +17,7 @@ final class ResourceTree
     ];
 
     /**
-     * ツリーに出ない site_content の列（ResourceTreeView・tree.php・tree.js が読まない）。
+     * ツリーに出ない site_content の列（ResourceTreeView・tree.php・resource-tree.js が読まない）。
      * ここに無い列は、ツリーに出るものとして扱う（知らない列が変わったら読み直す側に倒す）。
      * 場面によって出る列は nodeState() が戻す: content はウェブリンクのリンク先、editedon はツリーの名前にしているとき。
      * editedon が並びに効く分は、列の値ではなく兄弟の順（nodeState() の siblings）で見る

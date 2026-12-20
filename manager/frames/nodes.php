@@ -15,7 +15,7 @@ if (evo()->getLoginUserType() !== 'manager') {
 include_once MODX_CORE_PATH . 'controls/resource_tree.class.php';
 include_once MODX_CORE_PATH . 'controls/resource_tree_view.class.php';
 
-// 根の描き直しと開閉の保存は POST、フォルダーの子と続きの読み込みは GET で来る（tree.js）。
+// 根の描き直しと開閉の保存は POST、フォルダーの子と続きの読み込みは GET で来る（resource-tree.js）。
 // 開いているフォルダーの ID（空なら、すべて閉じている）。付いていなければ、覚えてある状態のまま描く
 if (postv('opened') !== null) {
     sessionv('*openedArray', post_idsvar('opened'));
@@ -33,7 +33,7 @@ if (post_strvar('tree_sortdir')) {
     sessionv('*tree_sortdir', post_strvar('tree_sortdir'));
 }
 
-// ゴミ箱のボタンで開け閉めした状態（tree.js の toggleTrash()）。ログアウトまで覚える
+// ゴミ箱のボタンで開け閉めした状態（resource-tree.js の toggleTrash()）。ログアウトまで覚える
 $trashOpen = post_boolvar('tree_trash_open', null);
 if ($trashOpen !== null) {
     sessionv('*tree_trash_open', $trashOpen ? 1 : 0);
@@ -47,7 +47,7 @@ if (get_strvar('offset') !== '') {
     exit;
 }
 
-// 「残り N 件を表示」で続きまで出していた親と、その件数（tree.js の refreshTreeInPlace()。形は <親の ID>:<件数>|…）。
+// 「残り N 件を表示」で続きまで出していた親と、その件数（resource-tree.js の refreshTreeInPlace()。形は <親の ID>:<件数>|…）。
 // 描き直したときも、同じ件数の続きを出す
 $shownRows = [];
 foreach (explode('|', post_strvar('shown')) as $pair) {
