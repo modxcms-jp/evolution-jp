@@ -445,7 +445,7 @@ function selectPaneDocument() {
     scrollTreeRowIntoView(more);
 }
 
-// フォルダの子を取るときの indent（nodes.php の getNodes() が根を 1、その子のフォルダを 2 として数える）
+// フォルダの子を取るときの indent（ResourceTreeView::children() が根を 1、その子のフォルダを 2 として数える）
 function treeNodeIndent(box) {
     var indent = 2;
     for (var el = box.parentNode; el && el.id !== 'treeRoot'; el = el.parentNode) {

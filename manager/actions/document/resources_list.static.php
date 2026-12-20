@@ -134,7 +134,7 @@ if (!$numRecords) {
         $f['has_access'] = sprintf('MAX(IF(%s, 1, 0))', $accessCond);
     }
     $f[] = 'rev.status';
-    // 予約の採用に失敗した下書きかどうか（ツリー manager/frames/nodes.php と同じ。status は素の列のまま）
+    // 予約の採用に失敗した下書きかどうか（ツリー ResourceTreeView と同じ。status は素の列のまま）
     $f[] = REVISION::failedSelectExpr('sc');
     $where = [];
     $where[] = "sc.parent='" . $id . "'";
@@ -188,7 +188,7 @@ if (!$numRecords) {
         if ($accessCond === '') {
             $doc['has_access'] = 1;
         }
-        // 行メニューが開くときに読む行の状態（値は DataTable が出すときにエスケープする）。下書きの有無はツリー（nodes.php）と同じ見方
+        // 行メニューが開くときに読む行の状態（値は DataTable が出すときにエスケープする）。下書きの有無はツリー（ResourceTreeView）と同じ見方
         $menuState = [
             'data-published' => (int) $doc['published'],
             'data-deleted' => (int) $doc['deleted'],

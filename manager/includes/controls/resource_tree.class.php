@@ -1,16 +1,23 @@
 <?php
 
 /**
- * リソースツリー（manager/frames/nodes.php）の見え方の知識: 並べ方、文書の行の見た目・位置を決める値、ゴミ箱。
- * ツリーの描画（tree.php・nodes.php）と、保存のあとにツリーを読み直すかの判定（save_resource.processor.php）が使う。
+ * リソースツリーの見え方の知識: 並べ方、文書の行の見た目・位置を決める値、ゴミ箱。行の HTML は ResourceTreeView。
+ * ツリーの描画（tree.php・nodes.php・ResourceTreeView）と、保存のあとにツリーを読み直すかの判定（save_resource.processor.php）が使う。
  */
 final class ResourceTree
 {
-    /** ツリーの並べ替えに使える列（ツリーの「並べ替え」の選択肢） */
-    private const SORT_COLUMNS = ['isfolder', 'pagetitle', 'id', 'menuindex', 'createdon', 'editedon'];
+    /** ツリーの並べ替えに使える列と、「並べ替え」の小窓に出す名前（言語のキー） */
+    private const SORT_COLUMNS = [
+        'isfolder' => 'folder',
+        'pagetitle' => 'pagetitle',
+        'id' => 'id',
+        'menuindex' => 'resource_opt_menu_index',
+        'createdon' => 'createdon',
+        'editedon' => 'editedon',
+    ];
 
     /**
-     * ツリーに出ない site_content の列（nodes.php・tree.php・tree.js が読まない）。
+     * ツリーに出ない site_content の列（ResourceTreeView・tree.php・tree.js が読まない）。
      * ここに無い列は、ツリーに出るものとして扱う（知らない列が変わったら読み直す側に倒す）。
      * 場面によって出る列は nodeState() が戻す: content はウェブリンクのリンク先、editedon はツリーの名前にしているとき。
      * editedon が並びに効く分は、列の値ではなく兄弟の順（nodeState() の siblings）で見る
@@ -24,16 +31,22 @@ final class ResourceTree
 
     /**
      * ツリーの並び（「列 向き」。例: menuindex ASC）。セッションの選択、無ければ既定の設定。選択肢に無い列は menuindex。
-     * ツリーの根の印（nodes.php の #treeSortState）に出し、行の間に落とす処理（a=146）が、画面とサーバーで同じかを確かめる
+     * ツリーの根の印（ResourceTreeView::rootMarks() の #treeSortState）に出し、行の間に落とす処理（a=146）が、画面とサーバーで同じかを確かめる
      */
     public static function sortKey(): string
     {
         $sortby = sessionv('tree_sortby', config('resource_tree_sortby_default', 'menuindex'));
-        if (!in_array($sortby, self::SORT_COLUMNS, true)) {
+        if (!isset(self::SORT_COLUMNS[$sortby])) {
             $sortby = 'menuindex';
         }
         $sortdir = sessionv('tree_sortdir', 'asc');
         return $sortby . (is_string($sortdir) && strtoupper($sortdir) === 'DESC' ? ' DESC' : ' ASC');
+    }
+
+    /** 「並べ替え」の小窓の選択肢（列 => 画面に出す名前） */
+    public static function sortOptions(): array
+    {
+        return array_map('lang', self::SORT_COLUMNS);
     }
 
     /** ツリーの ORDER BY（site_content の別名は sc） */
