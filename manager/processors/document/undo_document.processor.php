@@ -38,11 +38,15 @@ EvoDocumentUndo::writeLog($entry, $result['docs']);
 
 if ($asJson) {
     $undone = $result['error'] === '';
-    undoDocumentJson($undone, $undone ? lang('notice_undone') : $result['error'], [
-        'id' => (int)array_key_first($entry['docs']),
-        'from' => (int)($entry['to'] ?? $result['parent']),
-        'to' => $result['parent'],
-    ]);
+    undoDocumentJson(
+        $undone,
+        $undone ? lang('notice_undone') : $result['error'],
+        EvoDocumentUndo::placement(
+            (int)array_key_first($entry['docs']),
+            (int)($entry['to'] ?? $result['parent']),
+            $result['parent']
+        )
+    );
     return;
 }
 

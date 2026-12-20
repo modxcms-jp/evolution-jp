@@ -859,6 +859,10 @@
                             reloadWhole(isModalTarget ? window.location.href : finalUrl, true);
                             return;
                         }
+                        if (reloaded && EvoShell.isPaneDirty()) {
+                            stopWork();
+                            return;
+                        }
                         // refresh=reload（プラグインの保存のあとなど）は、断片を差し込まずに管理画面ごと読み直す。
                         // <head> に出る部品（OnManagerMainFrameHeaderHTMLBlock の出力など）は、全体の読み込みでしか作り直されない
                         if (isReloadResponse) {
@@ -995,8 +999,16 @@
 
         // 本文の画面に、保存していない変更があるか。フォーカス中の欄の入力を確定（blur）させてから見る
         // （モーダルやダイアログは見ない。それも含めて見るときは hasUnsavedWork()）
+        // 未保存なら画面が残るので、入力を続けられるようにフォーカスを元の欄へ戻す
         isPaneDirty: function () {
-            commitFocusedField(document.getElementById('mainPane'));
+            const pane = document.getElementById('mainPane');
+            const el = document.activeElement;
+            if (!window.documentDirty) {
+                commitFocusedField(pane);
+                if (window.documentDirty && pane.contains(el)) {
+                    el.focus({ preventScroll: true });
+                }
+            }
             return !!window.documentDirty;
         },
 
@@ -1006,6 +1018,7 @@
         },
 
         // 本文の画面を、履歴を積まずに今の URL で取り直す。未保存の確認は出さないので、呼ぶ前に isPaneDirty() で確かめる。
+        // 応答を待つあいだに入力が始まっていたら、差し替えずに入力を残す。
         // evoshell:load の detail.reloaded が true になる（ツリーは、開いているフォルダーをそのままにする）
         reloadPane: function () {
             request(withoutRefreshParam(currentUrl), { method: 'GET' }, false, undefined, true);

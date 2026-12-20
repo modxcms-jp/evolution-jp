@@ -79,10 +79,7 @@ function placeDocument(int $id, ?int $parent, ?int $from): array
         'message' => placeDocumentMessage($id, $changed, array_column($rows, 'pagetitle', 'id')),
         'undo' => 'index.php?a=' . EvoDocumentUndo::ACTION . '&format=json&token=' . $token,
         'undoLabel' => lang('notice_undo'),
-        'id' => $id,
-        'from' => $from,
-        'to' => $parent,
-    ];
+    ] + EvoDocumentUndo::placement($id, $from, $parent);
 
     // 移動後の URL が実在のファイル・フォルダーとぶつかるなら警告する（移動は通す）
     require_once MODX_CORE_PATH . 'url_path_conflict.class.inc.php';

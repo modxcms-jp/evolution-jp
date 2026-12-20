@@ -797,7 +797,7 @@ function undoTreePlacement(id, url) {
     });
 }
 
-// 動いたあとのツリーと本文を新しくする。result は {id, from: 元の親, to: 新しい親}
+// 動いたあとのツリーと本文を新しくする。result の形は EvoDocumentUndo::placement()（document_undo.class.inc.php）
 function showTreePlacement(result) {
     if (result.to) {
         openedArray[result.to] = 1;
@@ -808,26 +808,53 @@ function showTreePlacement(result) {
 
 // 本文が、動いたリソースに関わる画面なら新しくする。ほかの画面は触らない（書きかけの入力を残す）
 function syncPaneAfterPlacement(result) {
+    // 取り直さない・取り直しが間に合わないときも、保存で古い場所へ戻らないように、先に欄を合わせる
+    syncPaneFields(result);
     var params = new URL(window.location.href).searchParams;
-    var action = params.get('a');
     var shown = parseInt(params.get('id'), 10) || 0;
-    var related = (action === '27' || action === '3')
-        ? shown === result.id
-        : action === '120' && [result.id, result.from, result.to].indexOf(shown) !== -1;
+    if (['3', '27', '120'].indexOf(params.get('a')) === -1 || [result.id, result.from, result.to].indexOf(shown) === -1) {
+        return;
+    }
     // 別の画面への移動・保存の応答を待っているときに取り直すと、その結果を捨ててしまう
-    if (related && !EvoShell.isPaneLoading() && !EvoShell.isPaneDirty()) {
+    if (!EvoShell.isPaneLoading() && !EvoShell.isPaneDirty()) {
         EvoShell.reloadPane();
-        return;
     }
-    // 子孫の編集画面は、ツリーで選ぶための親の並びだけを直す
+}
+
+// 本文の投稿画面の欄のうち、移動で変わった値（親・並び順・フォルダーかどうか・ツリーで選ぶための親の並び）を、
+// 応答の値に合わせる。利用者が変えた欄は残し、未保存の印（documentDirty）は変えない
+function syncPaneFields(result) {
     var doc = paneDocument();
-    var index = doc ? doc.parents.indexOf(result.id) : -1;
-    if (!doc || (index === -1 && doc.id !== result.id)) {
+    if (!doc) {
         return;
     }
-    var parents = treePathTo(result.to);
+    var form = document.querySelector('#mainPane [data-tree-document]');
+    var fields = form.elements || {};
+    if (doc.id === result.id) {
+        if (fields.parent && fields.parent.value === String(result.from)) {
+            fields.parent.value = result.to;
+            var label = document.getElementById('parentName');
+            if (label) {
+                label.textContent = result.to + ' (' + result.parentTitle + ')';
+            }
+        }
+        if (fields.menuindex) {
+            if (fields.menuindex.value === fields.menuindex.defaultValue) {
+                fields.menuindex.value = result.menuindex;
+            }
+            fields.menuindex.defaultValue = result.menuindex;
+        }
+    }
+    // 子のあるリソースは、フォルダーのチェックを外せない（fields.php の fieldIsfolder() と同じ）
+    if (doc.id in result.isfolder && fields.isfolder && fields.isfoldercheck) {
+        fields.isfolder.value = result.isfolder[doc.id];
+        fields.isfoldercheck.checked = fields.isfoldercheck.disabled = result.isfolder[doc.id] === 1;
+    }
+
+    var index = doc.parents.indexOf(result.id);
+    var parents = index === -1 && doc.id !== result.id ? null : treePathTo(result.to);
     if (parents) {
-        document.querySelector('#mainPane [data-tree-document]').setAttribute(
+        form.setAttribute(
             'data-tree-parents',
             parents.concat(index === -1 ? [] : doc.parents.slice(index)).join(',')
         );

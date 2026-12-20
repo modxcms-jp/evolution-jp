@@ -72,6 +72,37 @@ final class EvoDocumentUndo
         return self::remember(['kind' => 'move', 'docs' => $docs, 'to' => $movedTo]);
     }
 
+    /**
+     * 移動したあとの値。画面を移らずに JSON で返す入口（a=146、a=145 の format=json）が応答に入れ、
+     * ツリーと、本文で開いている投稿画面の欄を合わせるのに使う（tree.js の syncPaneFields()）
+     *
+     * @param int $id 移動した文書
+     * @param int $from 元の親
+     * @param int $to 新しい親
+     * @return array ['id', 'from', 'to', 'parentTitle' => 新しい親の題名（ルートはサイト名）, 'menuindex' => 並び順,
+     *     'isfolder' => [元の親・新しい親の ID => 0|1]（ルートは入れない）]
+     */
+    public static function placement(int $id, int $from, int $to): array
+    {
+        $rows = [];
+        $rs = db()->select(
+            'id, pagetitle, menuindex, isfolder',
+            '[+prefix+]site_content',
+            sprintf('id IN (%d,%d,%d)', $id, $from, $to)
+        );
+        while ($row = db()->getRow($rs)) {
+            $rows[(int)$row['id']] = $row;
+        }
+        return [
+            'id' => $id,
+            'from' => $from,
+            'to' => $to,
+            'parentTitle' => $to ? ($rows[$to]['pagetitle'] ?? '') : config('site_name'),
+            'menuindex' => (int)($rows[$id]['menuindex'] ?? 0),
+            'isfolder' => array_map('intval', array_column(array_diff_key($rows, [$id => '']), 'isfolder', 'id')),
+        ];
+    }
+
     private static function remember(array $entry): string
     {
         $token = bin2hex(random_bytes(16));
