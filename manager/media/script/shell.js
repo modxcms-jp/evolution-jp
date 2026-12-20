@@ -1006,7 +1006,7 @@
             setTreeNarrowOff(!isTreeNarrowOff());
         },
 
-        // ピンの押された状態を、止めているか（body の tree-narrow-off）に合わせる。ツリーを読み直したときは tree.php が呼ぶ
+        // ピンの押された状態を、止めているか（body の tree-narrow-off）に合わせる。ツリーを読み直したときは tree.js の EvoResourceTree.init() が呼ぶ
         syncTreePin: function () {
             syncTreePin();
         },

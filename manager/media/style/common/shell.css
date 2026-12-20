@@ -722,7 +722,7 @@ body.evo-shell input.evo-submitting-trigger {
     }
 }
 
-/* リソースツリーのフォルダの開閉。高さと不透明度は tree.php が付け外しする */
+/* リソースツリーのフォルダの開閉。高さと不透明度は tree.js が付け外しする */
 .treeSlide {
     transition: height .18s ease-out, opacity .18s ease-out;
 }

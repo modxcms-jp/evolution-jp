@@ -80,7 +80,7 @@ final class EvoDocumentUndo
 
     /**
      * 移動したあとの値。画面を移らずに JSON で返す入口（a=146、a=145 の format=json）が応答に入れ、
-     * ツリーと、本文で開いている投稿画面の欄を合わせるのに使う（tree.js の syncPaneFields()）
+     * ツリーと、本文で開いている投稿画面の欄を合わせるのに使う（document-form.js）
      *
      * @param int $id 移動した文書
      * @param int $from 元の親
