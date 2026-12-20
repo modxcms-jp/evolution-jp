@@ -3,7 +3,7 @@
 // 失敗が 1 件でもあれば終了コード 1 を返す
 const { chromium } = require('playwright');
 const {
-    config, newPage, waitForIdle, login, shellState, isSafeModeLogin, clearMail, latestMail, sql, clickAlertOk,
+    config, newPage, waitForIdle, login, shellState, isSafeModeLogin, clearMail, latestMail, sql, clickAlertOk, refreshCache,
 } = require('./lib');
 
 const results = [];
@@ -967,6 +967,157 @@ function check(name, ok, detail = '') {
         });
         check('ツリーの題名: 全角の記号やひな形のタグを含む題名が、文字のまま出る',
             trickyTitle.text === '<b>[+id+][+children+]' && trickyTitle.elements === 0 && trickyTitle.data === '＜b＞[+id+][+children+]', JSON.stringify(trickyTitle));
+
+        // 2-2h-3. リソースツリーのキー操作と読み上げ（evo-tree.js）。矢印キーではフォーカスだけが動き、Enter で行を押したのと同じになる。
+        // 開いたあとも、フォーカスはツリーに残る。Tab で止まる行は 1 つ。描き直し・ドラッグ・続きの読み込み・閉じたあとも、同じ行（無ければ親）に残る
+        const isFirefox = browser.browserType().name() === 'firefox';
+        // フォーカスのある行（番号。サイト名の行は root、「残り N 件を表示」は more）と、開いていれば +、閉じていれば -
+        const treeFocus = () => page.evaluate(() => {
+            const el = document.activeElement;
+            const name = el.matches('.tree-root-row') ? 'root' : el.matches('.moreNode') ? 'more' : el.parentNode.dataset.id || el.id || el.tagName;
+            return name + ({ true: '+', false: '-' }[el.getAttribute('aria-expanded')] || '');
+        });
+        const treeKey = async key => {
+            await page.keyboard.press(key);
+            await page.waitForTimeout(250);
+            await waitForIdle(page);
+        };
+        // フォーカスのある行が、ボタンの帯の下に見えているか
+        const focusShown = () => page.evaluate(() => {
+            const pane = document.getElementById('treePane').getBoundingClientRect();
+            const bar = document.querySelector('.tree-toolbar').getBoundingClientRect();
+            const row = document.activeElement.getBoundingClientRect();
+            return row.top >= bar.bottom - 1 && row.bottom <= pane.bottom + 1;
+        });
+        const tabStops = () => page.evaluate(() => document.querySelectorAll('[role="tree"] [tabindex="0"]').length);
+        await page.goto(config.manager + 'index.php?a=2');
+        await waitForIdle(page);
+        await page.evaluate(() => { tree.collapseTree(); });
+        await waitForIdle(page);
+        await page.locator('#treeHide').focus();
+        await treeKey('Tab');
+        const keyWalk = { tab: await treeFocus(), stops: await tabStops(), path: [] };
+        for (const key of ['End', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowRight', 'ArrowRight', 'ArrowDown', 'ArrowRight', 'ArrowRight',
+            'ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'End', 'Home']) {
+            await treeKey(key);
+            keyWalk.path.push(await treeFocus() + (await focusShown() ? '' : '(hidden)'));
+        }
+        keyWalk.stopsAfter = await tabStops();
+        check('ツリーのキー操作: Tab でサイト名の行に入り、上下・左右・Home・End で表のとおりに移る。行はボタンの帯の下に見える',
+            keyWalk.tab === 'root' && keyWalk.stops === 1 && keyWalk.stopsAfter === 1
+            && keyWalk.path.join() === '99918,99916-,99915,99911-,99911+,99912,99913-,99913+,99914,99913+,99913-,99911+,99911-,root,99918,root',
+            JSON.stringify(keyWalk));
+
+        // 読み上げ: tree の中に、深さ・開閉・選択の付いた treeitem が出る
+        await page.evaluate(() => { tree.collapseTree(); });
+        await openTreeDocument(99914);
+        const ariaTree = await page.locator('[role="tree"]').ariaSnapshot({ timeout: 5000 }).catch(() => '');
+        const ariaLine = name => (ariaTree.split('\n').find(line => line.includes(`treeitem "${name}`)) || '').trim();
+        const ariaRows = { a: ariaLine('smoke tree A ['), a2: ariaLine('smoke tree A-2 ['), a21: ariaLine('smoke tree A-2-1 ['), c: ariaLine('smoke tree C') };
+        check('ツリーの読み上げ: tree の中に、深さ・開閉・選択の付いた treeitem が出る（アイコンは名前に入らない）',
+            /^- tree "[^"]+"/.test(ariaTree) && /^- treeitem "[^"]+" \[level=1\]/.test((ariaTree.split('\n')[1] || '').trim())
+            && ariaRows.a === '- treeitem "smoke tree A [99911]" [expanded] [level=2]:' && ariaRows.a2 === '- treeitem "smoke tree A-2 [99913]" [expanded] [level=3]:'
+            && ariaRows.a21 === '- treeitem "smoke tree A-2-1 [99914]" [level=4] [selected]' && /^- treeitem "smoke tree C[^"]* \[99916\]" \[level=2\]$/.test(ariaRows.c),
+            JSON.stringify(ariaRows));
+
+        // Enter は行を押したのと同じ。開いたあともフォーカスは行に残り、続けて下で次の行へ移る
+        await page.locator('#node99913 > .tree-row').focus();
+        await treeKey('ArrowUp');
+        await treeKey('Enter');
+        const entered = { url: page.url(), at: await treeFocus(), selected: await page.locator('#node99912 > .tree-row').getAttribute('aria-selected') };
+        await treeKey('ArrowDown');
+        entered.next = await treeFocus();
+        check('ツリーのキー操作: Enter で行の画面が開き、フォーカスは行に残る。続けて下で次の行へ移る',
+            /a=27&id=99912(&|$)/.test(entered.url) && entered.at === '99912' && entered.selected === 'true' && entered.next === '99913-',
+            JSON.stringify(entered));
+
+        // 書きかけの画面で Enter: 今の確認が出て、取りやめるとフォーカスは行に残る
+        await page.locator('#mainPane [name="pagetitle"]').fill('smoke tree A-1 typed');
+        await page.locator('#node99915 > .tree-row').focus();
+        const asked = [];
+        page.once('dialog', dialog => { asked.push(dialog.type()); return dialog.dismiss(); });
+        await treeKey('Enter');
+        const stayed = { asked, url: page.url(), at: await treeFocus(), title: await page.locator('#mainPane [name="pagetitle"]').inputValue() };
+        await page.evaluate(() => { window.documentDirty = false; });
+        check('ツリーのキー操作: 書きかけの画面で Enter を押すと確認が出て、取りやめるとフォーカスは行に残る',
+            stayed.asked.join() === 'confirm' && /a=27&id=99912(&|$)/.test(stayed.url) && stayed.at === '99915' && stayed.title === 'smoke tree A-1 typed',
+            JSON.stringify(stayed));
+
+        // メニューキー・Shift+F10 で、その行のメニューが名前の下に出る（はみ出す分は上へ戻るので、横の位置で見る）。Esc で閉じると行に戻り、開いたフォルダーは開いたまま。
+        // Playwright の Firefox はキーから contextmenu を出さないので、Firefox が出すもの（button 0）を行に送る
+        const treeMenuByKey = async key => {
+            if (isFirefox) {
+                await page.evaluate(() => document.activeElement.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 0 })));
+            } else {
+                await page.keyboard.press(key);
+            }
+            await page.waitForTimeout(200);
+            const opened = await page.evaluate(() => {
+                const menu = document.getElementById('mx_contextmenu');
+                const label = document.querySelector('#node99911 > .tree-row > span').getBoundingClientRect();
+                return {
+                    open: menu.matches(':popover-open'), title: menu.querySelector('.cntxMnuTitle').textContent,
+                    inMenu: menu.contains(document.activeElement), atLabel: Math.abs(menu.getBoundingClientRect().left - label.left) < 2,
+                };
+            });
+            await page.keyboard.press('Escape');
+            return { ...opened, back: await treeFocus(), closed: await page.evaluate(() => !document.getElementById('mx_contextmenu').matches(':popover-open')) };
+        };
+        await page.locator('#node99911 > .tree-row').focus();
+        const keyMenus = [await treeMenuByKey('ContextMenu'), await treeMenuByKey('Shift+F10')];
+        check('ツリーのキー操作: メニューキー・Shift+F10 で行のメニューが名前の位置に出て、Esc で閉じると行に戻る（開閉は変わらない）',
+            keyMenus.every(m => m.open && m.title === 'smoke tree A' && m.inMenu && m.atLabel && m.back === '99911+' && m.closed),
+            JSON.stringify(keyMenus));
+
+        // 描き直し・まとめて閉じる・ドラッグのあとも、フォーカスは同じ行（閉じたら、見えている親）に残る
+        await page.locator('#node99912 > .tree-row').focus();
+        await page.evaluate(() => { tree.restoreTree(); });
+        await page.waitForTimeout(300);
+        await waitForIdle(page);
+        const focusKept = { redrawn: await treeFocus() };
+        await page.evaluate(() => { tree.collapseTree(); });
+        focusKept.collapsed = await treeFocus();
+        await page.locator('#node99918 > .tree-row').focus();
+        const beforeDrop = treeState();
+        const keptDrop = await dragTreeRow(99918, 99916);
+        focusKept.dropped = await treeFocus();
+        focusKept.inside = await page.locator('#c99916 > #node99918').count();
+        focusKept.stops = await tabStops();
+        await page.locator('#evoNotice .evo-notice-action').last().click();
+        await waitForIdle(page);
+        await clearTreeNotice();
+        check('ツリーのキー操作: 描き直し・まとめて閉じる・ドラッグのあとも、同じ行（閉じたら見えている親）にフォーカスが残る',
+            focusKept.redrawn === '99912' && focusKept.collapsed === '99911-' && keptDrop.mark === 'node99916' && focusKept.dropped === '99918'
+            && focusKept.inside === 1 && focusKept.stops === 1 && treeState() === beforeDrop,
+            JSON.stringify({ focusKept, keptDrop, state: treeState() }));
+
+        // 「残り N 件を表示」の行も移れて、Enter で読み込むと、増えた最初の行へ移る
+        sql(`UPDATE ${config.tablePrefix}system_settings SET setting_value='1' WHERE setting_name='limit_by_container'`);
+        await refreshCache(page);
+        await page.goto(config.manager + 'index.php?a=2');
+        await waitForIdle(page);
+        await page.locator('#node99911 > .tree-row').focus();
+        const moreWalk = [];
+        for (const key of ['ArrowRight', 'ArrowDown', 'ArrowDown', 'Enter']) {
+            await treeKey(key);
+            moreWalk.push(await treeFocus());
+        }
+        const moreLevel = await page.evaluate(() => document.activeElement.getAttribute('aria-level'));
+        sql(`UPDATE ${config.tablePrefix}system_settings SET setting_value='100' WHERE setting_name='limit_by_container'`);
+        await refreshCache(page);
+        check('ツリーのキー操作: 「残り N 件を表示」の行へ移れ、Enter で読み込むと増えた最初の行へ移る',
+            moreWalk.join() === '99911+,99913-,more,99912' && moreLevel === '3', JSON.stringify({ moreWalk, moreLevel }));
+
+        // マウスで押した行にもフォーカスが移るが、:focus-visible にはならない（枠が出ない）。キーで移ると枠が出る
+        await page.goto(config.manager + 'index.php?a=2');
+        await waitForIdle(page);
+        await treeRow(99915).locator(':scope > span').click();
+        await waitForIdle(page);
+        const clicked = await page.evaluate(() => [document.activeElement.parentNode.id, document.activeElement.matches(':focus-visible')]);
+        await treeKey('ArrowUp');
+        const keyed = await page.evaluate(() => [document.activeElement.parentNode.id, document.activeElement.matches(':focus-visible')]);
+        check('ツリーのキー操作: マウスで押した行は枠が出ず、キーで移ると枠が出る',
+            clicked.join() === 'node99915,false' && keyed.join() === 'node99911,true', JSON.stringify({ clicked, keyed }));
         sql(`DELETE FROM ${contentTable} WHERE id IN (${treeIds})`);
 
         // 2-2i. リソースツリーの行の間に落とす並べ替え。99920 は、ツリーに出ないゴミ箱の兄弟
