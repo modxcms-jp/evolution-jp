@@ -212,8 +212,10 @@ function getNodes($indent, $parent = 0, $expandAll=null, $output = '', $offset =
         $ph['id'] = $id;
         $ph['hasdraft'] = !empty($hasDraft) ? 1 : 0;
         $ph['haschildren'] = (int)$hasAffectedChildren;
-        // 動かせない・移動先にできない行の印（文書グループで届かない、許可するリソースの範囲の外）。tree.js のドラッグが見る
-        $ph['scopeclass'] = $hasAccess && manager()->isInAllowedDocs($id) ? '' : ' is-out-of-scope';
+        // tree.js のドラッグが見る行の印。is-folder: フォルダー（子が無くて、ページと同じ形で出す行も）。
+        // is-out-of-scope: 動かせない・移動先にできない行（文書グループで届かない、許可するリソースの範囲の外）
+        $ph['rowclass'] = ($isfolder ? ' is-folder' : '')
+            . ($hasAccess && manager()->isInAllowedDocs($id) ? '' : ' is-out-of-scope');
 
         $draftDisplay = '';
         if ($modx->config('enable_draft')) {
@@ -365,7 +367,7 @@ function tplPageNode()
 	id="node[+id+]"
 	p="[+parent+]"
 	style="white-space: nowrap;"
-><div class="tree-row is-leaf[+scopeclass+]"><img
+><div class="tree-row is-leaf[+rowclass+]"><img
 	id="p[+id+]"
 	title="[+_lang_click_to_context+]"
 	class="tree-node-icon"
@@ -388,7 +390,7 @@ EOT;
 function tplFopenNode()
 {
     $src = <<< EOT
-<div id="node[+id+]" p="[+parent+]" style="white-space: nowrap;"><div class="tree-row[+scopeclass+]"><img
+<div id="node[+id+]" p="[+parent+]" style="white-space: nowrap;"><div class="tree-row[+rowclass+]"><img
 	id="s[+id+]"
 	style="cursor:pointer;"
 	src="[+_style_tree_minusnode+]"
@@ -417,7 +419,7 @@ EOT;
 function tplFcloseNode()
 {
     $src = <<< EOT
-<div id="node[+id+]" p="[+parent+]" style="white-space: nowrap;"><div class="tree-row[+scopeclass+]"><img
+<div id="node[+id+]" p="[+parent+]" style="white-space: nowrap;"><div class="tree-row[+rowclass+]"><img
 	id="s[+id+]"
 	style="cursor: pointer"
 	src="[+_style_tree_plusnode+]"

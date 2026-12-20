@@ -703,7 +703,7 @@ function treeSiblingNode(node, forward) {
 function isSameTreeSplitSide(fromRow, refRow) {
     var box = refRow.closest('.tree-children');
     return !box || !box.querySelector(':scope > [data-tree-split]')
-        || fromRow.classList.contains('is-leaf') === refRow.classList.contains('is-leaf');
+        || fromRow.classList.contains('is-folder') === refRow.classList.contains('is-folder');
 }
 
 // 行の間への差し込み。ref のノードの前（before）か後ろ（after）に入れる。入れられない・今の場所と変わらないなら null
@@ -961,7 +961,7 @@ function shownTreeRows(into, inserted) {
         if (!isTreeBoxOpen(box) || (id !== into && box.dataset.moreLoaded !== '1')) {
             return;
         }
-        var count = box.querySelectorAll('div[p="' + id + '"] > .tree-row.is-leaf').length;
+        var count = box.querySelectorAll('div[p="' + id + '"] > .tree-row:not(.is-folder)').length;
         if (id === into && (inserted || !box.querySelector(':scope > .moreNode'))) {
             count++;
         }
@@ -979,7 +979,7 @@ function shownTreeRows(into, inserted) {
 function refreshTreeInPlace(options) {
     var opts = options || {};
     var arrived = opts.inserted ? treeNodeRow(document.getElementById('node' + opts.reveal)) : null;
-    var shown = shownTreeRows(opts.revealIn || 0, !!arrived && arrived.classList.contains('is-leaf'));
+    var shown = shownTreeRows(opts.revealIn || 0, !!arrived && !arrived.classList.contains('is-folder'));
     var shownParam = Object.keys(shown).map(function (id) {
         return id + ':' + shown[id];
     }).join('|');
