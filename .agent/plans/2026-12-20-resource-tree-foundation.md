@@ -369,7 +369,7 @@
 - 前提: #2339・#2340（#2334 の段階 1・2）のマージ
 - 待っているもの: #2334 の段階 3（名前の変更）、#2328（エレメントのツリー）
 - 対象外: #2335（アイコンの描き直し）、#2328 の中身、ファイルブラウザーのフォルダーのツリー（`manager/media/browser/evo/js/tree.js`。別の部品で、独立したページでも動く）
-- ブランチ: 段階 1 は `refactor/2341-tree-foundation`（PR #2342）、段階 2 は `refactor/2341-tree-scripts`（PR #2345）、段階 3 は `refactor/2341-tree-rows`（段階 2 の上に積む）。どれも Issue に紐づけない
+- ブランチ: 段階 1 は `refactor/2341-tree-foundation`（PR #2342）、段階 2 は `refactor/2341-tree-scripts`（PR #2345）、段階 3 は `refactor/2341-tree-rows`（PR #2346）、段階 4 は `refactor/2341-tree-state`（段階 3 の上に積む）。どれも Issue に紐づけない
 - #2334 の計画の段階 3 は、`menuHandler()`・`itemToChange`・`span.treeNodeSelected` を前提に書いてある。この計画の段階 5 のあとで、`EvoDocumentActions.perform()`・`data-*`・`EvoTree` の選んでいる行に読み替えて直す
 
 未確認のこと: Firefox で `draggable` の付いた行を押したときのフォーカス（段階 5 の初めに確かめる）。`aria-owns` で結んだ入れ子を、NVDA と Firefox が正しい深さで読むか（読まなければ、深さは `aria-level` が持つので、入れ子を `role="none"` で包む）。開閉の保存が URL の長さで断られる件数。Vimium が Esc を横取りするか（右クリックメニューを閉じる操作に関わる。今も同じ）。
