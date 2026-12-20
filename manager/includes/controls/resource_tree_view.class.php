@@ -26,7 +26,6 @@ final class ResourceTreeView
     ];
 
     private const FROM = '[+prefix+]site_content AS sc'
-        . ' LEFT JOIN [+prefix+]document_groups dg on dg.document = sc.id'
         . " LEFT JOIN [+prefix+]site_revision rev on rev.elmid = sc.id AND (rev.status='draft' OR rev.status='standby') AND rev.element='resource'";
 
     /** @var int 1: すべて展開、2: $opened のフォルダーを開く、0: 開かない */
@@ -49,17 +48,17 @@ final class ResourceTreeView
     public function children(int $parent, int $indent): string
     {
         $where = $this->childrenWhere($parent);
+        $limit = $this->limit($parent);
+        if ($limit === 0) {
+            return $this->rows($this->select('isfolder=1 AND ' . $where, '', true), $indent);
+        }
         $result = $this->select($where);
         $count = db()->count($result);
-        $mode = $this->limitMode($parent, $count);
-        if ($mode === '') {
+        if ($limit === null || $count <= $limit) {
             return $count ? $this->rows($result, $indent) : $this->emptyRow();
         }
 
-        $output = $this->rows($this->select('isfolder=1 AND ' . $where, '', $mode === 'container_only'), $indent);
-        if ($mode === 'container_only') {
-            return $output;
-        }
+        $output = $this->rows($this->select('isfolder=1 AND ' . $where), $indent);
         // フォルダーとページの境目の印。ここをまたぐと番号の順と画面の並びが合わないので、tree.js はそれぞれの中だけで並べ替えさせる
         $output .= '<span hidden data-tree-split></span>';
         return $output . (empty($this->shownRows[$parent])
@@ -99,17 +98,11 @@ final class ResourceTreeView
             . ($trashCount > 0 ? sprintf('<span id="binFull" hidden data-count="%d"></span>', $trashCount) : '');
     }
 
-    /** 省略のしかた。'': 全部出す、container_only: フォルダーだけ、too_many: フォルダーと「残り N 件を表示」 */
-    private function limitMode(int $parent, int $count): string
+    /** ページを省略し始める件数。null: 省略しない、0: フォルダーだけを出す */
+    private function limit(int $parent): ?int
     {
         $limit = config('limit_by_container');
-        if ($parent === 0 || $limit === '' || config('tree_page_click') == 27) {
-            return '';
-        }
-        if ($limit == 0) {
-            return 'container_only';
-        }
-        return $limit < $count ? 'too_many' : '';
+        return $parent === 0 || $limit === '' || config('tree_page_click') == 27 ? null : (int)$limit;
     }
 
     /** $withChildFolders: 子のフォルダーの有無（has_child_folders）も取る。フォルダーだけを出すときの、開閉のアイコンに使う */
@@ -120,7 +113,7 @@ final class ResourceTreeView
         $fields = [
             'DISTINCT sc.id,pagetitle,menutitle,parent,isfolder,published,deleted',
             'type,menuindex,hidemenu,alias,contentType,privateweb,privatemgr',
-            $access === '' ? '1 AS has_access' : sprintf('MAX(IF(%s, 1, 0)) AS has_access', $access),
+            $access === '' ? '1 AS has_access' : sprintf('IF(%s, 1, 0) AS has_access', $access),
             'rev.status AS status',
             // 予約の採用に失敗した下書きかどうか（status は素の列のまま。式にすると ONLY_FULL_GROUP_BY で DISTINCT の ORDER BY が通らない）
             REVISION::failedSelectExpr('sc'),
@@ -287,6 +280,9 @@ final class ResourceTreeView
 
     private function draftIcon($draft): string
     {
+        if (!$draft) {
+            return '';
+        }
         $icons = ['draft' => 'tree_draft', 'standby' => 'icons_date', 'failed' => 'tree_draft_failed'];
         if (!isset($icons[$draft])) {
             return '';
