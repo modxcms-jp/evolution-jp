@@ -52,7 +52,6 @@ if (!sessionv('tree_sortdir')) {
         var selectedObjectDeleted = 0;
         var selectedObjectName = "";
         var selectedObjectHasChildren = false;
-        var _rc = 0; // added to fix onclick body event from closing ctx menu
 
         var openedArray = [];
         <?php
@@ -75,40 +74,26 @@ if (!sessionv('tree_sortdir')) {
         }
         ?>
 
+        // ツリーの右クリックメニュー（共通のメニュー ContextMenu。開閉・位置・キーボードは EvoContextMenu）を開く
         function showPopup(id, title, pub, del, draft, hasChildren, e) {
-            var x, y
             var mnu = document.getElementById('mx_contextmenu');
+            if (!mnu) {
+                return false;
+            }
             // 項目は、リソースの状態で出し分ける（決まりは一覧の行メニューと同じ DocumentMenu の表）
             EvoDocumentActions.applyMenuState(mnu, {published: pub == 1, deleted: del == 1, draft: draft == 1});
-            // position:fixed のためビューポート座標をそのまま使う
-            x = e.clientX > 0 ? e.clientX : e.pageX;
-            y = e.clientY > 0 ? e.clientY : e.pageY;
-            var viewportHeight = window.innerHeight;
-            if (y + mnu.offsetHeight > viewportHeight) {
-                // make sure context menu is within viewport
-                y = Math.max(0, viewportHeight - mnu.offsetHeight - 5);
-            }
+            mnu.querySelector('.cntxMnuTitle').textContent = title || '\u00a0';
             itemToChange = id;
             selectedObjectName = title;
             selectedObjectHasChildren = hasChildren == 1;
-            dopopup(x + 5, y);
-            e.cancelBubble = true;
+            EvoContextMenu.open(mnu, {
+                x: e.clientX > 0 ? e.clientX : e.pageX,
+                y: e.clientY > 0 ? e.clientY : e.pageY,
+                rtl: <?= $modx_textdir === 'rtl' ? 'true' : 'false' ?>
+            });
+            // 同じクリック・右クリックが document に届いて、すぐ閉じないようにする
+            e.stopPropagation();
             return false;
-        }
-
-        function dopopup(x, y) {
-            x = x<?= $modx_textdir === 'rtl' ? '-190' : '';?>;
-            var mnu = document.getElementById('mx_contextmenu');
-            var nameHolder = document.getElementById('nameHolder');
-            if (mnu) {
-                mnu.style.left = x + 'px'; //offset menu to the left if rtl is selected
-                mnu.style.top = y + 'px';
-            }
-            if (nameHolder) nameHolder.textContent = selectedObjectName;
-
-            if (mnu) mnu.style.visibility = 'visible';
-            _rc = 1;
-            setTimeout("_rc = 0;", 100);
         }
 
         // 子の行の入れ物(#c<id>)を高さ 0 との間で短く広げ縮めする。
@@ -315,13 +300,6 @@ if (!sessionv('tree_sortdir')) {
     </script>
     <script src="<?= manager_asset('media/script/tree.js') ?>"></script>
 <aside id="treePane">
-    <script>
-        // フレーム時代のbody onclick相当。コンテキストメニューを閉じる
-        if (!window.__treeHideMenuBound) {
-            window.__treeHideMenuBound = true;
-            document.addEventListener('click', function () { hideMenu(); });
-        }
-    </script>
 <?php
 // invoke OnTreePrerender event
 $evtOut = evo()->invokeEvent('OnManagerTreeInit', $esc_request);
@@ -586,25 +564,15 @@ if (is_array($evtOut)) {
         }
 
     </script>
-    <!-- Contextual Menu Popup Code -->
-    <div id="mx_contextmenu" onselectstart="return false;">
-        <div id="nameHolder">&nbsp;</div>
-        <?php
-        // 項目は DocumentMenu の表から描く（一覧の行メニューと同じ定義）。id は「item<キー>」
-        include_once(MODX_CORE_PATH . 'controls/document_menu.class.php');
-        foreach (DocumentMenu::items() as $item) {
-            if ($item['separator']) {
-                echo '<div class="seperator"></div>';
-            }
-            echo sprintf(
-                '<div class="menuLink" id="item%1$s" data-menu-item="%1$s" onclick="menuHandler(\'%1$s\'); hideMenu();"><img src="%2$s" />%3$s</div>',
-                hsc($item['key']),
-                hsc($item['icon']),
-                $item['text']
-            );
-        }
-        ?>
-    </div>
+    <?php
+    // 右クリックメニュー。項目は DocumentMenu の表から描く（一覧の行メニューと同じ定義）。押すと menuHandler('<キー>') を呼ぶ
+    include_once(MODX_CORE_PATH . 'controls/contextmenu.php');
+    include_once(MODX_CORE_PATH . 'controls/document_menu.class.php');
+    $treeMenu = new ContextMenu('mx_contextmenu', 180);
+    $treeMenu->addTitle();
+    $treeMenu->addItems(DocumentMenu::items(), 'menuHandler');
+    echo $treeMenu->render();
+    ?>
 </div>
 <script>
     // 旧フレーム参照(top.tree.X)互換のためツリー操作関数を公開する

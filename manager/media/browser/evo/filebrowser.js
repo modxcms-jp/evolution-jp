@@ -33,7 +33,6 @@ import { createGrid } from './js/grid.js';
 import { createSelection } from './js/selection.js';
 import { createUpload } from './js/upload.js';
 import { createMoveDialog, createPreview } from './js/dialogs.js';
-import { createContextMenu } from './js/contextmenu.js';
 import { createDownload } from './js/download.js';
 import { createImageEditor } from './js/imageEditor.js';
 import { createPrefs } from './js/prefs.js';
@@ -778,7 +777,7 @@ function init(root, entry, behaviors) {
     //   once  真なら、押し続け(auto-repeat)では run を呼ばない(既定の動きは止める)
     // 合う行があれば preventDefault() する。無ければ何もしない(ブラウザの既定の動きのまま)。
     // 共通の条件(行ごとには書かない): すでに preventDefault された・変換中・入力欄の中・開いているダイアログがある・右クリックメニューが開いているときは受けない。
-    // ダイアログ(js/overlay.js の Esc)・右クリックメニュー(js/contextmenu.js)・名前の変更の入力欄(js/grid.js)・テキストと画像の編集は、
+    // ダイアログ(js/overlay.js の Esc)・右クリックメニュー(共通のメニュー context-menu.js)・名前の変更の入力欄(js/grid.js)・テキストと画像の編集は、
     // 開いている間フォーカスを持つ部品が自分でキーを受けるので、一覧の表には書かない。
     // リスナーは root にだけ付ける(root が消えれば一緒に消える。document・window に付けると、画面を開き直すたびに残って重なる)
 
@@ -1012,7 +1011,7 @@ function init(root, entry, behaviors) {
         if (e.target.closest('input, textarea, select, [contenteditable]')) {
             return;
         }
-        if (root.querySelector('.evo-fb-overlay[open]') || contextMenu.isOpen()) {
+        if (root.querySelector('.evo-fb-overlay[open]') || EvoContextMenu.isOpen()) {
             return;
         }
         var binding = KEY_BINDINGS.find(function (b) {
@@ -1163,8 +1162,7 @@ function init(root, entry, behaviors) {
 
     // --- 右クリックメニュー ---
     // 項目は既存の処理(ボタンと同じ関数)を呼ぶだけ。対象は右クリックした所で決める。
-
-    var contextMenu = createContextMenu({ rootEl: root, scrollEl: dropzoneEl });
+    // 開閉・位置・キー操作は管理画面の共通のメニュー(EvoContextMenu.openItems()。manager/media/script/context-menu.js)に任せる。
 
     function contextMenuItems(itemEl) {
         if (!itemEl) {
@@ -1210,28 +1208,30 @@ function init(root, entry, behaviors) {
             return;
         }
         e.preventDefault();
+        // 共通のメニューは document の contextmenu で閉じるので、開いたこの右クリックを document へ届かせない
+        e.stopPropagation();
         var itemEl = e.target.closest('.evo-fb-item');
-        var x = e.clientX;
-        var y = e.clientY;
-        // メニューキー・Shift+F10 のときは座標が無いので、フォーカス中の要素の位置に出す
-        if (e.button !== 2 && x === 0 && y === 0) {
+        var opts = { x: e.clientX, y: e.clientY };
+        // メニューキー・Shift+F10 のときは座標が無いので、フォーカス中の行の下(行が無ければ一覧の左上)に出す
+        if (e.button !== 2 && opts.x === 0 && opts.y === 0) {
             var focused = document.activeElement;
             var anchor = focused && dropzoneEl.contains(focused) ? focused : null;
             itemEl = anchor ? anchor.closest('.evo-fb-item') : null;
-            var rect = (anchor || dropzoneEl).getBoundingClientRect();
-            x = rect.left + 8;
-            y = rect.top + 8;
+            if (itemEl) {
+                opts = { anchor: itemEl };
+            } else {
+                var rect = dropzoneEl.getBoundingClientRect();
+                opts = { x: rect.left + 8, y: rect.top + 8 };
+            }
         }
         var items = contextMenuItems(itemEl);
-        if (items.length === 0) {
-            return;
-        }
-        var label = t('fb_context_menu');
+        opts.label = t('fb_context_menu');
         if (itemEl) {
             var isMulti = itemEl.getAttribute('data-kind') === 'file' && state.selection.size > 1;
-            label = isMulti ? t('fb_selected_count', state.selection.size) : itemEl.getAttribute('data-name');
+            opts.label = isMulti ? t('fb_selected_count', state.selection.size) : itemEl.getAttribute('data-name');
         }
-        contextMenu.open(x, y, items, label);
+        opts.scrollEl = dropzoneEl;
+        EvoContextMenu.openItems(root, items, opts);
     });
 
     tree.renderRoot();

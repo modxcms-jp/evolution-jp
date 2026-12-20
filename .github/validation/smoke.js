@@ -405,11 +405,36 @@ function check(name, ok, detail = '') {
             return document.activeElement === items[items.length - 2];
         }));
         await page.keyboard.press('Escape');
-        // 既存の右クリックのメニュー（ツリー）が今までどおり開く
+        // ツリーの右クリックメニュー（共通のメニュー）: 右クリックで開き、項目に見出しがあり、Esc で閉じる
         await page.locator('#treePane [oncontextmenu]').first().click({ button: 'right' });
         await page.waitForTimeout(300);
-        check('ツリーの右クリックメニューが開く', await page.evaluate(() => getComputedStyle(document.getElementById('mx_contextmenu')).visibility === 'visible'));
-        await page.mouse.click(700, 500);
+        check('ツリーの右クリックメニューが開く（popover・見出し・項目）', await page.evaluate(() => {
+            const m = document.getElementById('mx_contextmenu');
+            return m.matches(':popover-open') && !!m.querySelector('.cntxMnuTitle') && m.querySelectorAll('[data-menu-item]').length > 0;
+        }));
+        await page.keyboard.press('Escape');
+        check('ツリーの右クリックメニュー: Esc で閉じる', await page.evaluate(() => !document.getElementById('mx_contextmenu').matches(':popover-open')));
+        // ファイルブラウザー（ファイル管理 a=31）の右クリックメニュー: 共通のメニューで開き、Esc で閉じる
+        await page.goto(config.manager + 'index.php?a=31');
+        await waitForIdle(page);
+        await page.locator('.evo-fb-item').first().click({ button: 'right' });
+        await page.waitForTimeout(300);
+        check('ファイルブラウザーの右クリックメニューが開く（共通のメニュー）', await page.evaluate(() => {
+            const m = document.querySelector('.contextMenu[data-menu-items]');
+            return !!m && m.matches(':popover-open') && m.querySelectorAll('[role="menuitem"]').length > 0 && m.contains(document.activeElement);
+        }));
+        await page.keyboard.press('Escape');
+        const fbMenuOpen = () => page.evaluate(() => document.querySelector('.contextMenu[data-menu-items]').matches(':popover-open'));
+        check('ファイルブラウザーの右クリックメニュー: Esc で閉じる', !(await fbMenuOpen()));
+        // click を止める部品（フォルダーの木の開閉・行の操作）や中クリックでも閉じる。押し下げだけで確かめる
+        await page.locator('.evo-fb-item').first().click({ button: 'right' });
+        // 押すのは同じ行の左端（メニューは押した位置の右に出る）。一覧がスクロールすると、別の理由で閉じてしまう
+        await page.locator('.evo-fb-item').first().hover({ position: { x: 5, y: 5 } });
+        const fbReopened = await fbMenuOpen();
+        await page.mouse.down({ button: 'middle' });
+        const fbClosed = !(await fbMenuOpen());
+        await page.mouse.up({ button: 'middle' });
+        check('ファイルブラウザーの右クリックメニュー: 外を押し下げると閉じる', fbReopened && fbClosed, JSON.stringify({ fbReopened, fbClosed }));
         // popover="manual" の行メニュー（子リソースの一覧）: 行のアイコンを押すと開き、別の行では開いたまま動き、外を押すと閉じる
         await page.goto(config.manager + 'index.php?a=120&id=0');
         await waitForIdle(page);

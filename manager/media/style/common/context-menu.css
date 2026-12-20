@@ -1,13 +1,16 @@
 /*
- * 共通のメニュー（右クリック・ボタンで開く）。ツリーのメニュー（#mx_contextmenu、tree.php）と、一覧の操作メニュー（.contextMenu、controls/contextmenu.php）は同じ見た目にする。
+ * 共通のメニュー（右クリック・ボタンで開く。.contextMenu、controls/contextmenu.php の ContextMenu と context-menu.js の openItems()）。
+ * ツリー・一覧の操作メニュー・右上のユーザーのメニュー・ファイルブラウザーのメニューは、すべてこの見た目にする。
  * 幅・行の高さ・余白は全テーマ共通。地・枠・角・影・色はテーマが :root の --context-menu-* で決める（theme-variables.md の「右クリックメニュー」）。
  * 既定値は RevoClassic の値。
  */
 @layer evo-components {
-    :is(#mx_contextmenu, .contextMenu) {
+    .contextMenu {
         position: absolute;
         z-index: 10000;
         box-sizing: border-box;
+        /* 項目が折り返さない幅にする（呼び出し側の幅は最小の幅） */
+        width: max-content;
         margin: 0;
         padding: 4px;
         /* 低い画面では、画面に収まる高さにして縦にスクロールする（シェルの画面はスクロールしない） */
@@ -20,11 +23,6 @@
         background: var(--context-menu-bg, var(--color-surface, #fff));
         box-shadow: var(--context-menu-shadow, var(--shadow-xl, 2px 2px 15px #eaeaea));
         line-height: 1.4;
-    }
-
-    /* 一覧の操作メニューは、項目が折り返さない幅にする（呼び出し側の幅は最小の幅） */
-    .contextMenu {
-        width: max-content;
     }
 
     /* popover で開く（トップレイヤー）。位置は context-menu.js が left・top に書く。
@@ -42,14 +40,16 @@
         font-weight: normal;
     }
 
-    #mx_contextmenu {
-        width: 180px;
-        height: auto;
-        visibility: hidden;
+    /* 項目を開くたびに作るメニュー（openItems()）。幅は最小の幅を決める */
+    .contextMenu[data-menu-items] {
+        min-width: 160px;
     }
 
-    /* 見出し（選んだ項目の名前） */
-    #mx_contextmenu #nameHolder {
+    /* 見出し（選んだ項目の名前）。長い名前でメニューを広げず、メニューの幅に収めて省略する */
+    .cntxMnuTitle {
+        width: 0;
+        min-width: 100%;
+        box-sizing: border-box;
         margin-bottom: 4px;
         padding: 6px 12px;
         overflow: hidden;
@@ -65,7 +65,7 @@
     }
 
     /* 項目。乗せたときに枠が出ても位置がずれないよう、いつも透明の枠を持つ */
-    :is(#mx_contextmenu :is(.menuLink, .menuLinkDisabled), .cntxMnuItem, .cntxMnuItemOver, .cntxMnuItemDisabled) {
+    :is(.cntxMnuItem, .cntxMnuItemOver, .cntxMnuItemDisabled) {
         display: block;
         padding: 6px 12px;
         border: 1px solid transparent;
@@ -76,13 +76,13 @@
         transition: background-color .15s ease, color .15s ease;
     }
 
-    :is(#mx_contextmenu .menuLink:hover, .cntxMnuItem:hover, .cntxMnuItem:focus-visible, .cntxMnuItemOver) {
+    :is(.cntxMnuItem:hover, .cntxMnuItem:focus-visible, .cntxMnuItemOver) {
         border-color: var(--context-menu-item-hover-border-color, #fdfdfd #fdfdfd #dcdcdc);
         background: var(--context-menu-item-hover-bg, #dde4eb);
         color: var(--context-menu-item-hover-color, var(--color-text-primary, #333));
     }
 
-    :is(#mx_contextmenu .menuLinkDisabled, .cntxMnuItemDisabled) {
+    .cntxMnuItemDisabled {
         color: var(--context-menu-item-disabled-color, #787878);
         cursor: default;
     }
@@ -102,15 +102,20 @@
     }
 
     /* 項目のアイコン。使えるときも薄くし、乗せたときだけ濃くする */
-    :is(#mx_contextmenu :is(.menuLink, .menuLinkDisabled), .cntxMnuItem, .cntxMnuItemOver, .cntxMnuItemDisabled) img {
+    :is(.cntxMnuItem, .cntxMnuItemOver, .cntxMnuItemDisabled) img {
         margin: 0;
         margin-inline-end: 8px;
         vertical-align: middle;
         opacity: .4;
     }
 
-    :is(#mx_contextmenu .menuLink:hover, .cntxMnuItem:hover, .cntxMnuItem:focus-visible, .cntxMnuItemOver) img {
+    :is(.cntxMnuItem:hover, .cntxMnuItem:focus-visible, .cntxMnuItemOver) img {
         opacity: 1;
+    }
+
+    /* 取り返しのつかない操作（削除など）の項目 */
+    .cntxMnuItem.cntxMnuDanger {
+        color: var(--color-error, #900);
     }
 
     /* キーボードで選んだ項目は、枠の代わりに浮かせた見た目（乗せたときと同じ）だけで示す */
@@ -119,7 +124,7 @@
     }
 
     /* 区切り線 */
-    :is(#mx_contextmenu .seperator, .cntxMnuSeparator) {
+    .cntxMnuSeparator {
         height: 1px;
         margin: 4px 8px;
         overflow: hidden;

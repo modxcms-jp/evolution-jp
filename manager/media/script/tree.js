@@ -2,14 +2,6 @@
 function resizeTree() {
 }
 
-function hideMenu() {
-    if (_rc) return false;
-    var contextMenu = document.getElementById('mx_contextmenu');
-    if (contextMenu) {
-        contextMenu.style.visibility = 'hidden';
-    }
-}
-
 function hideSorter() {
     currSorterState = "none";
     var floater = document.getElementById('floater');

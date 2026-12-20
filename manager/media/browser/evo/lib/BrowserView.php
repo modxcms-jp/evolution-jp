@@ -334,6 +334,7 @@ class BrowserView
     <link rel="stylesheet" href="../../style/common/selection-dock.css?<?= asset_version(MODX_MANAGER_PATH . 'media/style/common/selection-dock.css') ?>">
     <link rel="stylesheet" href="filebrowser.css?<?= asset_version(MODX_MANAGER_PATH . 'media/browser/evo/filebrowser.css') ?>">
     <script src="../../script/evo-dialog.js?<?= asset_version(MODX_MANAGER_PATH . 'media/script/evo-dialog.js') ?>"></script>
+    <script src="../../script/context-menu.js?<?= asset_version(MODX_MANAGER_PATH . 'media/script/context-menu.js') ?>"></script>
 </head>
 <body class="evo-fb-standalone">
 <?= self::markup($jsConfig, $extras) ?>

@@ -12,9 +12,12 @@
 //       });
 //   });
 // 開く要素は表の中の button[data-row-menu="<id>"]（クリック）と、[data-row-menu]（右クリック・メニューキー）。
+// 使い方（項目が開くたびに変わるメニュー。ファイルブラウザー）:
+//   EvoContextMenu.openItems(rootEl, [{label: '開く', onSelect: fn, danger: false}], {x, y, anchor, label, opener});
+// メニューの要素は rootEl の中に 1 つだけ作って使い回す（rootEl は、ダイアログの中など、開く画面の中の要素）。項目を選ぶと、メニューを閉じてから onSelect を呼ぶ。
 // 使い方（ボタン）: <button type="button" data-menu-button="<メニューの id>" aria-haspopup="menu" aria-expanded="false">。
 // ContextMenu::forButton() で作ったメニューを、ボタンの下に出す（もう一度押すと閉じる。ボタンで ↓・↑ を押しても開く。↑ は末尾の項目から）。
-// 閉じるのは、どこかのクリック（メニューの中を含む）・Esc・Tab・ウィンドウの大きさの変更・iframe（TinyMCE の本文など）を押したとき。
+// 閉じるのは、メニューの外の押し下げ・どこかのクリック（メニューの中を含む）・Esc・Tab・scrollEl（下の open() の説明）のスクロール・ウィンドウの大きさの変更・画面やモーダルが替わったとき・iframe（TinyMCE の本文など）を押したとき。
 // シェルは画面を開き直すたびにスクリプトを動かし直す。登録は 1 回だけにする（二重に読んでも害はない）。
 // header.inc.php が読むほか、ContextMenu::render() も出す（ヘッダーを通らないモジュールでも使えるように）。
 if (!window.EvoContextMenu) {
@@ -34,6 +37,11 @@ if (!window.EvoContextMenu) {
         // キーボード（Enter・Space）で押したクリックか。座標を持たない（Chromium は detail が 0、Firefox は座標が 0・0）
         api.isKeyboardClick = function (e) {
             return e.detail === 0 || (e.clientX === 0 && e.clientY === 0);
+        };
+
+        // メニューが開いているか
+        api.isOpen = function () {
+            return current !== null;
         };
 
         api.get = function (id) {
@@ -73,7 +81,7 @@ if (!window.EvoContextMenu) {
                 menu.hidePopover();
             }
             if (focusOpener && opener && opener.isConnected) {
-                opener.focus();
+                opener.focus({preventScroll: true});
             }
         }
 
@@ -90,18 +98,18 @@ if (!window.EvoContextMenu) {
         // メニューの要素 menu の項目（[data-menu-item="<key>"]）を、状態 facts で出し分ける。
         // display を書くのは、hide に決まりがある項目だけ。決まりの無い項目と、印の無い項目（外部のプラグインが足したもの）の
         // display は書かない（プラグインが隠した項目を出し直さない）。
-        // 区切り線（.seperator・.cntxMnuSeparator）は、前後に出ている項目があるときだけ出す。
-        // 出ている項目には印の無い項目も数え、見出し（#nameHolder）は数えない
+        // 区切り線（.cntxMnuSeparator）は、前後に出ている項目があるときだけ出す。
+        // 出ている項目には印の無い項目も数え、見出し（.cntxMnuTitle）は数えない
         api.applyState = function (menu, hide, facts) {
             let separator = null;
             let seen = false;
             Array.from(menu.children).forEach(function (el) {
-                if (el.matches('.seperator, .cntxMnuSeparator')) {
+                if (el.matches('.cntxMnuSeparator')) {
                     el.style.display = 'none';
                     separator = seen ? el : null;
                     return;
                 }
-                if (el.id === 'nameHolder') {
+                if (el.matches('.cntxMnuTitle')) {
                     return;
                 }
                 const key = el.dataset.menuItem;
@@ -125,6 +133,7 @@ if (!window.EvoContextMenu) {
         //   rtl: 右から左に書く言語。押した位置の左側に出す
         //   opener: 閉じたときにフォーカスを戻す要素
         //   focus: 'last' なら末尾の項目へ、それ以外は最初の項目へフォーカスを移す
+        //   scrollEl: これをスクロールしたら閉じる（開いたときの位置から動いたときだけ。メニューを開く前後の、選んだ行を見せるためのスクロールで閉じないように）
         // ボタンのメニュー（ContextMenu::forButton()。メニューの要素に data-menu-below）は、anchor（ボタン）の下に、ボタンの端にそろえて出す。
         // 下と横にはみ出すぶんだけ画面の中へ戻す
         api.open = function (menu, opts) {
@@ -158,7 +167,13 @@ if (!window.EvoContextMenu) {
             y = Math.max(0, Math.min(y, maxY));
             menu.style.left = (x - origin.left) + 'px';
             menu.style.top = (y - origin.top) + 'px';
-            current = {menu: menu, opener: opts.opener || null};
+            current = {
+                menu: menu,
+                opener: opts.opener || null,
+                scrollEl: opts.scrollEl || null,
+                scrollTop: opts.scrollEl ? opts.scrollEl.scrollTop : 0,
+                scrollLeft: opts.scrollEl ? opts.scrollEl.scrollLeft : 0
+            };
             if (current.opener && current.opener.hasAttribute('aria-expanded')) {
                 current.opener.setAttribute('aria-expanded', 'true');
             }
@@ -167,6 +182,43 @@ if (!window.EvoContextMenu) {
             if (target) {
                 target.focus({preventScroll: true});
             }
+        };
+
+        // 項目の配列 items（{label, onSelect, danger}）から、rootEl の中のメニューを作り直して開く。opts は open() と同じ（label はメニューの aria-label）。
+        // 項目が無いときは開かない。opener を渡さないときは、今フォーカスのある要素へ、閉じたときにフォーカスを戻す
+        api.openItems = function (rootEl, items, opts) {
+            close(false);
+            if (!items.length) {
+                return;
+            }
+            let menu = rootEl.querySelector(':scope > .contextMenu[data-menu-items]');
+            if (!menu) {
+                menu = document.createElement('div');
+                menu.className = 'contextMenu';
+                menu.setAttribute('role', 'menu');
+                menu.setAttribute('popover', 'manual');
+                menu.setAttribute('data-menu-items', '');
+                rootEl.appendChild(menu);
+            }
+            menu.textContent = '';
+            menu.setAttribute('aria-label', opts.label || '');
+            items.forEach(function (item) {
+                const el = document.createElement('div');
+                el.className = 'cntxMnuItem' + (item.danger ? ' cntxMnuDanger' : '');
+                el.setAttribute('role', 'menuitem');
+                el.tabIndex = -1;
+                el.textContent = item.label;
+                el.addEventListener('click', function () {
+                    // 項目の処理（prompt やダイアログ）のフォーカス移動を邪魔しないよう、先に閉じてフォーカスを戻す
+                    close(true);
+                    item.onSelect();
+                });
+                menu.appendChild(el);
+            });
+            api.open(menu, Object.assign({
+                rtl: getComputedStyle(document.documentElement).direction === 'rtl',
+                opener: document.activeElement
+            }, opts));
         };
 
         // ボタンで開くメニュー。もう一度押すと閉じる
@@ -296,6 +348,14 @@ if (!window.EvoContextMenu) {
             }
         });
 
+        // メニューの外を押し下げたら閉じる。click を止める部品（stopPropagation）やドラッグ・中クリックでも閉じるように、取り込みの段階で受ける。
+        // ボタンのメニューは、ここで閉じると続く click で開き直すので、ボタンの click に任せる
+        document.addEventListener('mousedown', function (e) {
+            if (current && !current.menu.contains(e.target) && !(e.target.closest && e.target.closest('[data-menu-button]'))) {
+                close(false);
+            }
+        }, true);
+
         // どこかのクリックで閉じる（メニューの中を含む。行のメニューを開いたクリックは stopPropagation で、ここへ届かない）。
         // ボタンのメニューは、ボタンのクリックで開閉する
         document.addEventListener('click', function (e) {
@@ -307,13 +367,23 @@ if (!window.EvoContextMenu) {
             close(false);
         });
 
-        // 右クリック（ツリーなど）・シェルが画面を替えたとき（戻る・進む）も閉じる
+        // 右クリック（ツリーなど）・シェルが画面やモーダルを替えたとき（戻る・進む）も閉じる
         document.addEventListener('contextmenu', function () {
             close(false);
         });
-        document.addEventListener('evoshell:load', function () {
-            close(false);
+        ['evoshell:load', 'evoshell:unload', 'evoshell:modalclose'].forEach(function (name) {
+            document.addEventListener(name, function () {
+                close(false);
+            });
         });
+
+        // scrollEl を渡して開いたメニューは、その要素が開いた位置から動いたら閉じる（スクロールは document に届かないので、取り込みの段階で受ける）
+        document.addEventListener('scroll', function (e) {
+            if (current && current.scrollEl === e.target
+                && (current.scrollEl.scrollTop !== current.scrollTop || current.scrollEl.scrollLeft !== current.scrollLeft)) {
+                close(false);
+            }
+        }, true);
 
         window.addEventListener('resize', function () {
             close(false);
