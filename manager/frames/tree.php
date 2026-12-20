@@ -14,16 +14,10 @@ $fieldtype = is_string($resourceTreeNodeName) && strpos($resourceTreeNodeName, '
 include_once MODX_CORE_PATH . 'controls/resource_tree.class.php';
 $trashCount = ResourceTree::trashCount();
 $trashOpen = $trashCount > 0 && sessionv('tree_trash_open');
-if (!sessionv('tree_sortby')) {
-    sessionv('*tree_sortby', tree_sortby_default(
-        config('resource_tree_sortby_default','menuindex')
-    ));
-}
-if (!sessionv('tree_sortdir')) {
-    sessionv('*tree_sortdir', tree_sortdir_default(
-        config('resource_tree_sortdir_default','ASC')
-    ));
-}
+// 並べ替えをまだ選んでいなければ、既定の並びを選んだことにする
+[$sortby, $sortdir] = explode(' ', ResourceTree::sortKey());
+sessionv('*tree_sortby', sessionv('tree_sortby') ?: $sortby);
+sessionv('*tree_sortdir', sessionv('tree_sortdir') ?: $sortdir);
 
 // シェルの部品（header.inc.php が描く。再読み込みは shell.js の reloadPartial）。単独のページとしては出さない
 ?>
@@ -389,44 +383,18 @@ if (is_array($evtOut)) {
                     <tr>
                         <td style="padding-left: 10px;padding-top: 1px;" colspan="2">
                             <select name="sortby">
-                                <option
-                                    value="isfolder"
-                                    <?= isSelectedTreeSortby('isfolder') ?>
-                                ><?= lang('folder') ?></option>
-                                <option
-                                    value="pagetitle"
-                                    <?= isSelectedTreeSortby('pagetitle') ?>
-                                ><?= lang('pagetitle') ?></option>
-                                <option
-                                    value="id"
-                                    <?= isSelectedTreeSortby('id') ?>
-                                ><?= lang('id') ?></option>
-                                <option
-                                    value="menuindex"
-                                    <?= isSelectedTreeSortby('menuindex') ?>
-                                ><?= lang('resource_opt_menu_index') ?></option>
-                                <option
-                                    value="createdon"
-                                    <?= isSelectedTreeSortby('createdon') ?>
-                                ><?= lang('createdon') ?></option>
-                                <option
-                                    value="editedon"
-                                    <?= isSelectedTreeSortby('editedon') ?>
-                                ><?= lang('editedon') ?></option>
+                                <?php foreach (ResourceTree::sortOptions() as $column => $label) { ?>
+                                    <option value="<?= $column ?>"<?= sessionv('tree_sortby') === $column ? ' selected' : '' ?>><?= $label ?></option>
+                                <?php } ?>
                             </select>
                         </td>
                     </tr>
                     <tr>
                         <td width="99%" style="padding-left: 10px;padding-top: 1px;">
                             <select name="sortdir">
-                                <option
-                                    value="DESC"
-                                    <?= isSelectedTreeSortDir('DESC') ?>
-                                ><?= lang('sort_desc') ?></option>
-                                <option
-                                    value="ASC"
-                                    <?= isSelectedTreeSortDir('ASC') ?>
-                                ><?= lang('sort_asc') ?></option>
+                                <?php foreach (['DESC' => 'sort_desc', 'ASC' => 'sort_asc'] as $dir => $label) { ?>
+                                    <option value="<?= $dir ?>"<?= sessionv('tree_sortdir') === $dir ? ' selected' : '' ?>><?= lang($label) ?></option>
+                                <?php } ?>
                             </select>
                             <input type="hidden" name="dt" value="<?= hsc(get_strvar('dt')) ?>"/>
                         </td>
@@ -604,47 +572,3 @@ if (is_array($evtOut)) {
 <?php } ?>
 </script>
 </aside>
-<?php
-function select($cond = false)
-{
-    return ($cond) ? ' selected="selected"' : '';
-}
-
-function isSelectedTreeSortby($name) {
-    if($name === 'menuindex' && !sessionv('tree_sortby')) {
-        return 'selected';
-    }
-    if(sessionv('tree_sortby')!==$name) {
-        return null;
-    }
-    return 'selected';
-}
-
-function isSelectedTreeSortDir($direction) {
-    if($direction === 'ASC' && !sessionv('tree_sortdir')) {
-        return 'selected';
-    }
-    if(sessionv('tree_sortdir')!==$direction) {
-        return null;
-    }
-    return 'selected';
-}
-
-function tree_sortby_default($field_name) {
-    $names = ['isfolder','pagetitle','id','menuindex','createdon','editedon'];
-    return in_array($field_name, $names)
-        ? $field_name
-        : 'menuindex';
-}
-
-function tree_sortdir_default($field_name) {
-    $names  = [
-        'isfolder'  => 'DESC',
-        'pagetitle' => 'ASC',
-        'id'        => 'ASC',
-        'menuindex' => 'ASC',
-        'createdon' => 'DESC',
-        'editedon'  => 'DESC',
-    ];
-    return isset($names[$field_name]) ? $names[$field_name] : 'ASC';
-}
