@@ -173,10 +173,20 @@
     }
 
     // 根から描き直す。今の開閉を同じ要求で保存し、そのとおりに開いて描く（まだ描いていなければ、セッションの状態で）。
-    // done には、描き直す前に選んでいた行の名前のセレクターを渡す
-    function loadTreeRoot(params, done) {
+    // done には、描き直す前に選んでいた行の名前のセレクターを渡す。also は treeFolderState() と同じ
+    function loadTreeRoot(params, done, also) {
         var root = document.getElementById('treeRoot');
-        postTree(Object.assign(treeFolderState(), params)).then(function (html) {
+        var sent = treeFolderState().opened;
+        postTree(Object.assign(treeFolderState(also), params)).then(function (html) {
+            if (!root.isConnected) {
+                // 待つあいだに、ツリーの部品ごと読み直された。新しい部品は init() が描く
+                return;
+            }
+            if (sent !== undefined && sent !== treeFolderState().opened) {
+                // 待つあいだに開閉された。届いた行は古いので、今の開閉で取り直す
+                loadTreeRoot(params, done, also);
+                return;
+            }
             var selected = selectedTreeLabelSelector();
             root.innerHTML = html;
             // メニューの「読み込み中」（menu.php の reloadtree()）
@@ -805,7 +815,7 @@
             return id + ':' + shown[id];
         }).join('|');
 
-        loadTreeRoot(Object.assign({shown: shownParam}, treeFolderState(opts.revealIn)), function (selected) {
+        loadTreeRoot({shown: shownParam}, function (selected) {
             // 中身を 1 回で差し替えるので、#treePane のスクロールの位置はそのまま残る
             Object.keys(shown).forEach(function (id) {
                 var box = document.getElementById('c' + id);
@@ -832,7 +842,7 @@
                     });
                 }
             }
-        });
+        }, opts.revealIn);
     }
 
     EvoTreeDnd.bind(resourceTreeDragRules);
