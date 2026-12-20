@@ -45,16 +45,16 @@
 
 ## 元に戻す（リソースの移動・削除）
 
-リソースを移動・削除すると、「移動しました。」「削除しました。」の知らせに「元に戻す」が付く。対象は、移動（a=52。1 件・一覧からの複数）、ツリーのドラッグでの移動（a=146）、削除（a=6。編集画面のボタン・行のメニュー・ツリーの右クリックメニュー）、一覧からの一括の削除（a=121 の `op=delete`）。仕組みは `EvoDocumentUndo`（`manager/includes/document_undo.class.inc.php`）の 1 か所にある。
+リソースを移動・削除すると、「移動しました。」「削除しました。」の知らせに「元に戻す」が付く。対象は、移動（a=52。1 件・一覧からの複数）、ツリーのドラッグでの移動・並べ替え（a=146）、削除（a=6。編集画面のボタン・行のメニュー・ツリーの右クリックメニュー）、一覧からの一括の削除（a=121 の `op=delete`）。仕組みは `EvoDocumentUndo`（`manager/includes/document_undo.class.inc.php`）の 1 か所にある。
 
-- 操作した処理は、済んだあとに `EvoDocumentUndo::noticeMoved($origins, $movedTo)`（`$origins` は DocAPI の `move()` が返す、移す前の親と並び順）か `EvoDocumentUndo::noticeTrashed($ids)` を呼ぶ。リソースを移動する入口を追加するときも、`manager()->moveDenial()` → `evo()->doc->moveAliasConflicts()` → `evo()->doc->move()` → `noticeMoved()` の同じ並びにする。画面を移らずに JSON で返す入口（a=146）は、最後に `noticeMoved()` の代わりに `rememberMove()` で控え、番号を付けた URL を返す
+- 操作した処理は、済んだあとに `EvoDocumentUndo::noticeMoved($origins, $movedTo)`（`$origins` は DocAPI の `move()` が返す、移す前の親と並び順）か `EvoDocumentUndo::noticeTrashed($ids)` を呼ぶ。リソースを移動する入口を追加するときも、`manager()->moveDenial()` → `evo()->doc->moveAliasConflicts()` → `evo()->doc->move()` → `noticeMoved()` の同じ並びにする。画面を移らずに JSON で返す入口（a=146）は、最後に `noticeMoved()` の代わりに `rememberMove()` で控え、番号を付けた URL を返す。行の間に入れたときは `placeBeside()` の結果も渡す
 - 戻す入口は a=145（`manager/processors/document/undo_document.processor.php`）の 1 つ。POST と CSRF トークンが必要（GET は 405）。`format=json` を付けると、画面を移らずに結果を JSON（`ok`・`message`・`title`・`reload`・`EvoDocumentUndo::placement()` の移動後の値）で返す。戻す処理と確かめは同じ。ツリーのドラッグの知らせが使い、本文で開いている別の画面の入力を残す
-- 戻すための情報（移動は、文書ごとの移す前の親・並び順・`editedby` と移動先。削除は、文書ごとの親と `deletedon`）は、セッション（`DocumentUndo`）に控える。ブラウザへ渡すのは、控えを引く番号（32 桁の乱数。URL の `token`）だけで、文書の ID や戻し先はリクエストから受け取らない。番号を書き換えても、自分のセッションの控えにないものは動かせない。番号は 1 回だけ使え、控えは新しいものから 10 件まで残す
+- 戻すための情報（移動は、文書ごとの移す前の親・並び順・`editedby` と移動先。行の間に入れたときは、入れたあとの並び順と、ずらした兄弟の元の並び順も。削除は、文書ごとの親と `deletedon`）は、セッション（`DocumentUndo`）に控える。ブラウザへ渡すのは、控えを引く番号（32 桁の乱数。URL の `token`）だけで、文書の ID や戻し先はリクエストから受け取らない。番号を書き換えても、自分のセッションの控えにないものは動かせない。番号は 1 回だけ使え、控えは新しいものから 10 件まで残す
 - 戻すときの確かめは、通常の操作と同じものを通す
     - 削除: ロールの `delete_document`、文書と一緒に戻る子孫・先祖の `isDocumentInScope()`、`restoreCheck()` → `restore()`（ゴミ箱から戻す a=63 と同じ。一緒に削除した子孫も戻り、`OnBeforeDocFormUnDelete`・`OnDocFormUnDelete` が発火する）
-    - 移動: ロールの `move_document`・`edit_document`、`manager()->moveDenial()`（自分自身・子孫・存在しない親、文書と戻し先の文書グループ・許可するリソースの範囲）、エイリアスの重なり（`moveAliasConflicts()`）、`move()`（移動 a=52 と同じ。元の親と、移す前の並び順・`editedby` へ戻す）
+    - 移動: ロールの `move_document`・`edit_document`、`manager()->moveDenial()`（自分自身・子孫・存在しない親、文書と戻し先の文書グループ・許可するリソースの範囲）、エイリアスの重なり（`moveAliasConflicts()`）、`move()`（移動 a=52 と同じ。元の親と、移す前の並び順・`editedby` へ戻す）。行の間に入れたときは、続けて、ずらした兄弟の番号も元に戻す（`shiftMenuindex()`）
 - 戻せなかったときは、移った先の画面のダイアログで理由を知らせる（`manager()->noticeDialog()`。見出しは `notice_undo_failed_title`）。先の確かめで止めたときは何も変えない。途中で止まったとき（プラグインが止めた・更新に失敗した）は、そこまで戻る
-- 操作のあとに、対象の文書がほかの操作で変えられていたら、戻さない（`notice_undo_changed`。移動: 親が移動先のままでない。削除: ゴミ箱にない・`deletedon` が違う（戻されてから削除し直された）・完全に削除されている）。複数の文書は先に全件を確かめ、1 件でも戻せなければ何も変えない。控えにない番号（使ったあと・ほかの人の番号）は `notice_undo_expired`。親と子を両方選んで削除したときは、親と一緒に戻った子をもう一度は戻さない（復元のイベントを 2 回発火させない。先祖として一緒に戻った文書は、選ばれていれば改めて戻し、その子孫も戻す）
+- 操作のあとに、対象の文書がほかの操作で変えられていたら、戻さない（`notice_undo_changed`。移動: 親が移動先のままでない。行の間に入れたときは、並び順が入れたあとのままでない・ずらした兄弟の親か並び順が変わっている、も含む（続けて 2 回並べ替えたら、新しいほうから順に戻せる）。削除: ゴミ箱にない・`deletedon` が違う（戻されてから削除し直された）・完全に削除されている）。複数の文書は先に全件を確かめ、1 件でも戻せなければ何も変えない。控えにない番号（使ったあと・ほかの人の番号）は `notice_undo_expired`。親と子を両方選んで削除したときは、親と一緒に戻った子をもう一度は戻さない（復元のイベントを 2 回発火させない。先祖として一緒に戻った文書は、選ばれていれば改めて戻し、その子孫も戻す）
 - 戻したあとは、キャッシュを消し、「元に戻しました。」を知らせる。行き先は、戻せたときも戻せなかったときも、控えにある操作の前の親の一覧（`refresh=tree` つき。一覧の `page`・並べ替え・`q` を引き継ぐ。`ChildDocumentListState::returnUrl()`。親がルートならダッシュボード。ゴミ箱から戻す a=63 と同じ）。控えにない番号のときはダッシュボード。管理操作ログには、実際に戻した文書 1 件ごとに a=145 で ID と名前を書く（途中で止まったときは、そこまでに戻した文書だけ）
 
 ## 置き場所と読み上げ
