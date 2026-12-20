@@ -339,7 +339,8 @@
 
     // finalUrl はアドレスバーと履歴に残すURL、screenUrl は表示する画面のURL（省略時は finalUrl）。
     // リダイレクトしないPOSTの結果では、アドレスバーは元の画面のまま、表示するのは操作の結果の画面になる
-    function applyFragment(html, finalUrl, push, screenUrl) {
+    // reloaded は、同じ画面の取り直し（EvoShell.reloadPane()）のとき true
+    function applyFragment(html, finalUrl, push, screenUrl, reloaded) {
         const pane = document.getElementById('mainPane');
         if (!pane) {
             fullReload(finalUrl);
@@ -386,7 +387,7 @@
             updateDocumentTitle();
             handleRefreshParam(finalUrl);
             scrollPaneToHash(finalUrl);
-            document.dispatchEvent(new CustomEvent('evoshell:load', { detail: { url: finalUrl, screenUrl: screenUrl || finalUrl } }));
+            document.dispatchEvent(new CustomEvent('evoshell:load', { detail: { url: finalUrl, screenUrl: screenUrl || finalUrl, reloaded: !!reloaded } }));
         });
     }
 
@@ -756,7 +757,7 @@
     // targetが'modal'の場合、断片はEvoShellモーダルへ差し込む(#mainPaneやhistoryは触らない)。
     // 画面を差し替えるのは、最後に始めた要求の応答だけ。POSTは中断しないが、その後に別の画面を始めていれば、
     // 結果の画面では上書きしない（サーバーの処理は終わっている。結果の画面と、その中の知らせは出ない）
-    function request(url, options, push, target) {
+    function request(url, options, push, target, reloaded) {
         startWork();
         const isModalTarget = target === 'modal';
         const isPost = options.method === 'POST';
@@ -867,7 +868,7 @@
                                 }
                                 applyModalFragment(text, finalUrl);
                             } else {
-                                applyFragment(text, finalUrl, push && !keepUrl, screenUrl);
+                                applyFragment(text, finalUrl, push && !keepUrl, screenUrl, reloaded);
                             }
                         } else if (isPost && response.status === 403 && /^text\/plain/i.test(response.headers.get('Content-Type') || '')) {
                             // CSRFトークンの不一致（ログインし直したあとの保存など）の、文字だけの 403。
@@ -985,6 +986,19 @@
             }
             commitFocusedField(document.body);
             return !!window.documentDirty;
+        },
+
+        // 本文の画面に、保存していない変更があるか。フォーカス中の欄の入力を確定（blur）させてから見る
+        // （モーダルやダイアログは見ない。それも含めて見るときは hasUnsavedWork()）
+        isPaneDirty: function () {
+            commitFocusedField(document.getElementById('mainPane'));
+            return !!window.documentDirty;
+        },
+
+        // 本文の画面を、履歴を積まずに今の URL で取り直す。未保存の確認は出さないので、呼ぶ前に isPaneDirty() で確かめる。
+        // evoshell:load の detail.reloaded が true になる（ツリーは、開いているフォルダーをそのままにする）
+        reloadPane: function () {
+            request(withoutRefreshParam(currentUrl), { method: 'GET' }, false, undefined, true);
         },
 
         navigate: function (url, opts) {
