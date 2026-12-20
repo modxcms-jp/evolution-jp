@@ -711,6 +711,22 @@
             "added_at": "2026-12-19T22:45:00+09:00",
             "last_used_at": "2026-12-19T22:45:00+09:00",
             "source": "2026-12-19-element-list-actions-001"
+        },
+        {
+            "id": "change-090",
+            "location": ".agent/agents/worker.md",
+            "status": "adopted",
+            "added_at": "2026-12-20T12:00:00+09:00",
+            "last_used_at": "2026-12-20T12:00:00+09:00",
+            "source": "2026-12-20-element-timestamps-001"
+        },
+        {
+            "id": "change-091",
+            "location": ".claude/skills/adaptive-validation-runner/references/environment.md",
+            "status": "adopted",
+            "added_at": "2026-12-20T12:00:00+09:00",
+            "last_used_at": "2026-12-20T12:00:00+09:00",
+            "source": "2026-12-20-element-timestamps-001"
         }
     ]
 }
