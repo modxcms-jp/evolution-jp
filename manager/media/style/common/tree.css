@@ -77,9 +77,23 @@
         cursor: progress;
     }
 
+    /* アイコンは行の上端と左端に詰まっているので、枠の上と左の線は行の外へ出して、アイコンに重ねない */
     :is(.tree-row, .tree-root-row).is-drop-into {
-        outline: var(--border-medium, 2px) solid var(--color-primary, #375665);
-        outline-offset: -2px;
+        position: relative;
+    }
+
+    :is(.tree-row, .tree-root-row).is-drop-into::after {
+        content: "";
+        position: absolute;
+        inset-block: -2px 0;
+        inset-inline: -6px 0;
+        border: var(--border-medium, 2px) solid var(--color-primary, #375665);
+        pointer-events: none;
+    }
+
+    /* サイト名の行は、高さがアイコンと同じ */
+    .tree-root-row.is-drop-into::after {
+        inset-block-end: -2px;
     }
 
     /* 並べ替えの枠（tree.php の #floater） */
