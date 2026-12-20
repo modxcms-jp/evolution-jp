@@ -173,9 +173,9 @@ if (is_array($evtOut)) {
             echo implode("\n", $evtOut);
         }
         ?>
-        <div>
-            <div class="tree-root-row" data-id="0" data-title="<?= hsc(config('site_name')) ?>" data-screen="120"><?= style('tree_showtree') ?>&nbsp;<span class="rootNode"><b><?= hsc(config('site_name')) ?></b></span></div>
-            <div id="treeRoot"></div>
+        <div role="tree" aria-label="<?= hsc(config('site_name')) ?>">
+            <div class="tree-root-row" role="treeitem" aria-level="1" aria-owns="treeRoot" tabindex="0" data-id="0" data-title="<?= hsc(config('site_name')) ?>" data-screen="120"><?= style('tree_showtree') ?>&nbsp;<span class="rootNode"><b><?= hsc(config('site_name')) ?></b></span></div>
+            <div id="treeRoot" role="group"></div>
         </div>
         <?php
         // invoke OnTreeRender event

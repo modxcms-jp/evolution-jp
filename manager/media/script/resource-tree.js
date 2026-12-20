@@ -25,8 +25,9 @@
     // #treePane の data-tree-config（tree.php の $treeConfig）。ツリーの部品を読み直すと新しくなる
     var treeConfig = null;
 
-    // 右クリックメニューを開いた行のリソース（EvoDocumentActions.fromRow() の doc）
+    // 右クリックメニューを開いた行のリソース（EvoDocumentActions.fromRow() の doc）と、その行
     var menuDocument = null;
+    var menuRow = null;
 
     // 開閉・選択などの動き
     var rows = EvoTree.create({
@@ -57,6 +58,7 @@
             treeConfig = config;
             // 部品を読み直すと #treePane ごと替わるので、新しいほうに付ける
             pane.addEventListener('click', onTreeClick);
+            document.getElementById('mx_contextmenu').addEventListener('beforetoggle', returnFromTreeMenu);
             rows.bind();
             syncTreeAutoCollapse();
             EvoShell.syncTreePin();
@@ -124,18 +126,25 @@
         }
     }
 
-    // 右クリックメニュー（共通のメニュー ContextMenu。開閉・位置・キーボードは EvoContextMenu）を開く
-    function openTreeMenu(node, event) {
+    // 右クリックメニュー（共通のメニュー ContextMenu。開閉・位置・キーボードは EvoContextMenu）を開く。
+    // at は押した位置か、メニューキーのときの名前の要素（evo-tree.js）
+    function openTreeMenu(node, at) {
         var menu = document.getElementById('mx_contextmenu');
+        menuRow = rows.rowOf(node);
         var target = EvoDocumentActions.fromRow(treeNodeId(node), node.dataset);
         menuDocument = target.doc;
         // 項目は、リソースの状態で出し分ける（決まりは一覧の行メニューと同じ DocumentMenu の表）
         EvoDocumentActions.applyMenuState(menu, target.state);
         menu.querySelector('.cntxMnuTitle').textContent = target.doc.title || '\u00a0';
-        EvoContextMenu.open(menu, {x: event.clientX, y: event.clientY, rtl: treeConfig.rtl});
-        event.preventDefault();
-        // 同じクリック・右クリックが document に届いて、すぐ閉じないようにする
-        event.stopPropagation();
+        EvoContextMenu.open(menu, Object.assign({rtl: treeConfig.rtl}, at));
+    }
+
+    // メニューを閉じるとき、フォーカスがメニューの中にあれば（Esc・Tab・項目の実行）、開いた行へ戻す。
+    // EvoContextMenu の opener には行を渡さない（開閉の印として、フォルダーの aria-expanded を書き換えてしまう）
+    function returnFromTreeMenu(event) {
+        if (event.newState === 'closed' && this.contains(document.activeElement) && menuRow && menuRow.isConnected) {
+            menuRow.focus({preventScroll: true});
+        }
     }
 
     // 並べ替えの小窓
@@ -216,7 +225,7 @@
             }
             var selected = selectedTreeLabelSelector();
             rootDrawn = request;
-            root.innerHTML = html;
+            rows.setRows(html);
             // メニューの「読み込み中」（menu.php の reloadtree()）
             var elm = document.getElementById('buildText');
             if (elm) {

@@ -63,6 +63,22 @@
         cursor: default;
     }
 
+    /* キーボードで移った行（evo-tree.js）。枠は行の名前に付け、名前の無い行（プラグインが替えた行）は行に付ける。
+       マウスで押したときは :focus-visible にならないので出ない */
+    :is(.tree-row, .tree-root-row):focus-visible {
+        outline: 2px solid var(--button-focus-ring-color, var(--color-text-primary, #333));
+        outline-offset: -2px;
+    }
+
+    :is(.tree-row, .tree-root-row):focus-visible:has(> span) {
+        outline: none;
+    }
+
+    :is(.tree-row, .tree-root-row):focus-visible > span {
+        outline: 2px solid var(--button-focus-ring-color, var(--color-text-primary, #333));
+        outline-offset: 1px;
+    }
+
     /* 「残り N 件を表示」は押せる */
     .moreNode .emptyNode {
         cursor: pointer;
