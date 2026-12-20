@@ -284,7 +284,7 @@ require_once MODX_CORE_PATH . 'element_list.class.inc.php';
                 }
                 $userMenu->addLink(lang('logout'), 'index.php?a=8', true);
                 $userMenu->addSeparator();
-                $userMenu->addLabel($modx_version, config('site_name') . ' – ' . $modx_full_appname);
+                $userMenu->addLabel("MODX {$modx_branch} {$modx_version}", config('site_name') . ' – ' . $modx_full_appname);
 
                 $supplementalNavItems[] = sprintf(
                     '<span class="supplementalNav__item supplementalNav__item--user">'

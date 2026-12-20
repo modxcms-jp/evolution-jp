@@ -240,8 +240,10 @@ function check(name, ok, detail = '') {
         const um = await page.evaluate(() => ({
             expanded: document.querySelector('.supplementalNav__button').getAttribute('aria-expanded'),
             hrefs: [...document.querySelectorAll('#evoUserMenu [role="menuitem"]')].map(a => a.getAttribute('href')),
+            label: document.querySelector('#evoUserMenu .cntxMnuLabel').textContent,
         }));
         check('右上のユーザーのメニュー: 開くと a=74・a=28・ログアウト(a=8)が並ぶ', await userMenuOpen() && um.expanded === 'true' && ['index.php?a=74', 'index.php?a=28', 'index.php?a=8'].every(h => um.hrefs.includes(h)), JSON.stringify(um));
+        check('右上のユーザーのメニュー: 製品名とバージョンが出る', /^MODX \S+ \d+\.\d+/.test(um.label), um.label);
         await userBtn.click();
         check('右上のユーザーのメニュー: ボタンをもう一度押すと閉じる', !(await userMenuOpen()) && await userBtn.getAttribute('aria-expanded') === 'false');
         await userBtn.click();
