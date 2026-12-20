@@ -129,7 +129,7 @@ frameset 時代のコードは、`top.main`・`parent.tree`・`top.mainMenu` の
 | 名前 | 中身 | 用意している場所 |
 | --- | --- | --- |
 | `window.main` | 自分の window（`window.main = window`） | `manager/actions/header.inc.php` |
-| `window.tree` | ツリーの状態（`ca`）と操作（`saveFolderState`・`restoreTree`・`expandTree`・`collapseTree`・`updateTree`・`reload`・`resizeTree`） | `manager/media/script/tree.js` |
+| `window.tree` | ツリーの状態（`ca`）と操作（`saveFolderState`・`restoreTree`・`expandTree`・`collapseTree`・`updateTree`・`reload`・`resizeTree`・`isInside`） | `manager/media/script/tree.js` |
 | `window.mainMenu` | メニューの操作（`reloadtree`・`reloadmenu`・`hideTreeFrame`・`defaultTreeFrame`・`removeLocks`・`showWin`・`keepMeAlive`・`work`・`stopWork` など） | `manager/frames/menu.php` |
 
 - `target="main"` のリンク・フォームは、`target` の無いものと同じに扱う（`shell.js` の `hasOwnTarget()`）。完全な HTML に差し替わった画面にはシェルが無いので、`header.inc.php` が最上位の窓（iframe を除く）の `window.name` を `main` にしておく。差し替えても同じ窓なので名前は残り、モジュールの `target="main"` はそのタブへ届く（管理画面を経ずに URL を直接開いたタブでは届かず、新しいタブが開く）。
@@ -138,6 +138,7 @@ frameset 時代のコードは、`top.main`・`parent.tree`・`top.mainMenu` の
 - シェルの中に置いた iframe（TinyMCE のダイアログなど）では、iframe 自身の window には `tree`・`mainMenu` が無いが、`parent`・`top` からはシェルのものに届く。
 - QuickManager が公開側のページに埋め込んだ編集画面では、`parent`・`top` が公開側のページを指すので、届かない（自分の window にも無い）。
 - `window.tree` は、ツリーの状態 `ca` を持つ。ツリーのノードを押したときの動き（開く・移動先にする・親にする・リンク先にする）は `ca` で決まり、移動・親の選択・リンク先の選択の画面が書き換える。画面を移るたびに `shell.js` が `open` に戻す。
+- 移動先・親を選ぶ画面が、自分の子孫を断るときは `tree.isInside(id, ancestorId)` で確かめる（行の親を画面の側でたどらない）。最後の確かめはサーバーが行う。
 - `tree.resizeTree()` は何もしない。ツリーの大きさはシェルの CSS が決める。外部のコードが呼んでも壊れないよう、名前だけ残している。
 
 ### 決まり

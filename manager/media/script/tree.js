@@ -12,6 +12,12 @@ window.tree = {
     updateTree: updateTree,
     reload: function () {
         EvoShell.reloadTree();
+    },
+    // リソース id が ancestorId の子孫か（行の入れ子で見る）。移動先・親を選ぶ画面が、自分の子孫を断るのに使う
+    isInside: function (id, ancestorId) {
+        var ancestor = document.getElementById('node' + ancestorId);
+        var node = document.getElementById('node' + id);
+        return !!ancestor && ancestor !== node && ancestor.contains(node);
     }
 };
 

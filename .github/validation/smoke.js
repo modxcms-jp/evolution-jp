@@ -694,6 +694,47 @@ function check(name, ok, detail = '') {
             && treeState().replace('99917:99916:1:0', '99917:99916:0:0') === treeStart,
             JSON.stringify({ emptiedForm, refilledForm, emptiedState, paneReloaded, reloadedForm, state: treeState() }));
         await page.evaluate(() => { window.documentDirty = false; });
+
+        // ツリーを押して、投稿画面の親・移動の画面の移動先を選ぶ。自分と子孫は断り、ほかは入る
+        const pickTreeRow = async id => {
+            if (!await treeRow(id).isVisible()) {
+                await page.locator('#s99911').click();
+                await treeRow(id).waitFor({ timeout: 15000 });
+            }
+            await treeRow(id).locator(':scope > span').click();
+            await page.waitForTimeout(200);
+        };
+        await openTreeDocument(99911);
+        const refusals = [];
+        const onRefusal = dialog => { refusals.push(dialog.message()); return dialog.accept(); };
+        page.on('dialog', onRefusal);
+        await page.evaluate(() => enableParentSelection(true));
+        for (const id of [99911, 99912]) {
+            await pickTreeRow(id);
+        }
+        const refusedParent = (await treeForm()).parent;
+        await pickTreeRow(99916);
+        page.off('dialog', onRefusal);
+        const pickedParent = await treeForm();
+        await page.evaluate(() => { window.documentDirty = false; });
+        await page.goto(config.manager + 'index.php?a=51&id=99911');
+        await waitForIdle(page);
+        const moveRefusals = [];
+        for (const id of [99911, 99912]) {
+            await pickTreeRow(id);
+            moveRefusals.push(await page.locator('dialog.evo-dialog[open] .evo-dialog-message').textContent({ timeout: 5000 }).catch(() => ''));
+            await clickAlertOk(page);
+        }
+        const moveTarget = () => page.evaluate(() => document.querySelector('[data-move-form]').elements.new_parent.value);
+        const refusedTarget = await moveTarget();
+        await pickTreeRow(99916);
+        const pickedTarget = await moveTarget();
+        check('ツリーで親・移動先を選ぶ: 自分と子孫は断り、ほかのリソースは入る',
+            refusals.length === 2 && refusals[0] !== refusals[1] && refusedParent === '0'
+            && pickedParent.parent === '99916' && pickedParent.label === '99916 (smoke tree C edited)' && pickedParent.dirty === true
+            && moveRefusals.every(Boolean) && moveRefusals[0] !== moveRefusals[1] && refusedTarget === '' && pickedTarget === '99916',
+            JSON.stringify({ refusals, refusedParent, pickedParent, moveRefusals, refusedTarget, pickedTarget }));
+        await page.evaluate(() => { window.documentDirty = false; });
         sql(`DELETE FROM ${contentTable} WHERE id IN (${treeIds})`);
 
         // 2-2i. リソースツリーの行の間に落とす並べ替え。99920 は、ツリーに出ないゴミ箱の兄弟

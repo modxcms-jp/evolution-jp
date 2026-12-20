@@ -540,7 +540,7 @@
         if (!allowParentSelection) {
             EvoShell.go("index.php?a=3&id=" + pId);
         } else {
-            if (pId === 0 || checkParentChildRelation(pId, pName)) {
+            if (pId === 0 || checkParentChildRelation(pId)) {
                 documentDirty = true;
                 document.mutate.parent.value = pId;
                 var elm = document.getElementById('parentName');
@@ -567,25 +567,16 @@
         );
     }
 
-    // check if the selected parent is a child of this document
-    function checkParentChildRelation(pId, pName) {
+    // 自分自身と子孫は親にできない
+    function checkParentChildRelation(pId) {
         const id = document.mutate.id.value;
-        const tdoc = document; // シェルではツリーと同一document
-        let pn = tdoc.getElementById("node" + pId);
-        if (!pn) return false;
-        if (pn.id.substr(4) === id) {
+        if (String(pId) === id) {
             alert([+lang_illegal_parent_self+]);
             return false;
-        } else {
-            while (pn.getAttribute("p") > 0) {
-                pId = pn.getAttribute("p");
-                pn = tdoc.getElementById("node" + pId);
-                if (!pn) break;
-                if (pn.id.substr(4) === id) {
-                    alert([+lang_illegal_parent_child+]);
-                    return false;
-                }
-            }
+        }
+        if (window.tree.isInside(pId, id)) {
+            alert([+lang_illegal_parent_child+]);
+            return false;
         }
         return true;
     }

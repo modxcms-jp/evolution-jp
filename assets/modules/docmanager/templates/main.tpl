@@ -52,30 +52,14 @@
         document.newdocumentparent.submit();
     }
 
+    // 並べ替える親を選ぶ（ツリーのクリックから呼ばれる）
     function setMoveValue(pId, pName) {
-        if (!pId || checkParentChildRelation(pId, pName)) {
-            document.newdocumentparent.new_parent.value = pId;
-            const label = document.getElementById('parentName');
-            const id = document.createElement('strong');
-            id.textContent = pId;
-            label.textContent = 'Parent: ';
-            label.append(id, ' (' + pName + ')');
-        }
-    }
-
-    function checkParentChildRelation(pId, pName) {
-        const id = document.newdocumentparent.id.value;
-        const tdoc = document; // シェルではツリーと同一document
-        let pn = tdoc.getElementById("node" + pId);
-        if (!pn) return false;
-        while (pn.p > 0) {
-            pn = tdoc.getElementById("node" + pn.p);
-            if (pn.id.substr(4) === id) {
-                alert("Illegal Parent");
-                return false;
-            }
-        }
-        return true;
+        document.newdocumentparent.new_parent.value = pId;
+        const label = document.getElementById('parentName');
+        const id = document.createElement('strong');
+        id.textContent = pId;
+        label.textContent = 'Parent: ';
+        label.append(id, ' (' + pName + ')');
     }
 
     // フォームは画面の差し替えで消えるので、リスナーは積み重ならない
