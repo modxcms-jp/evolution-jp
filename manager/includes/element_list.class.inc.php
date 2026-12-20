@@ -133,7 +133,7 @@ final class EvoElementList
 
     /**
      * 並べ替えのキー（URL の orderby の許可リスト）=> ORDER BY の式の並び。
-     * 先頭の式だけが orderdir に従い、残りは昇順で順を決め切る。DB には触れない
+     * 向き（ASC・DESC）を書いていない最初の式が orderdir に従い、残りは向きを書いて順を決め切る。DB には触れない
      *
      * @return array<string, string[]>
      */
@@ -153,11 +153,14 @@ final class EvoElementList
         if (isset($definition['inactive'])) {
             $columns['status'] = array_merge(["e.{$definition['inactive']['field']}"], $tail);
         }
+        if (EvoElementTypes::hasTimestamps($type)) {
+            $columns['editedon'] = ['e.editedon=0 ASC', 'e.editedon', 'name ASC', 'e.id ASC'];
+        }
         return $columns;
     }
 
     /**
-     * ORDER BY の中身。orderby が許可リストに無い（空を含む）ときは既定の並び（カテゴリー名・list.order・名前・id）。
+     * ORDER BY の中身。向き（ASC・DESC）を書いていない最初の式が orderdir に従う（editedon の「記録が無いものを最後に」は向きを書いた式で、昇順でも降順でも最後に回る）。orderby が許可リストに無い（空を含む）ときは既定の並び（カテゴリー名・list.order・名前・id）。
      * q が半角数字だけなら、id が一致した行を先頭にする。続けて、並べ替えの指定が無いときだけ、$nameMatch
      * （名前に検索語を含む条件の式。nameMatch() が作る。空なら付けない）に合う行を先にする。DB には触れない
      */
@@ -166,7 +169,12 @@ final class EvoElementList
         $columns = self::sortColumns($type);
         $allowed = isset($columns[$orderby]);
         $expressions = $columns[$allowed ? $orderby : 'category'];
-        $expressions[0] .= $allowed && $orderdir === 'desc' ? ' DESC' : ' ASC';
+        foreach ($expressions as $i => $expression) {
+            if (!preg_match('/ (ASC|DESC)$/', $expression)) {
+                $expressions[$i] .= $allowed && $orderdir === 'desc' ? ' DESC' : ' ASC';
+                break;
+            }
+        }
         if (!$allowed && $nameMatch !== '') {
             array_unshift($expressions, "({$nameMatch}) DESC");
         }
@@ -234,7 +242,7 @@ final class EvoElementList
      *
      * 各行の列: id・name（名前の列の別名）・description・version・category（カテゴリー名。
      * 無ければ no_category の文言）・category_id（無ければ NULL）、list.order の列（TV の rank）、
-     * inactive の列（inactive の別名。値は定義の field の値）、requires を書ける種類は manifest_path
+     * inactive の列（inactive の別名。値は定義の field の値）、timestamps のある種類は editedon、requires を書ける種類は manifest_path
      *
      * @return array[]
      */
@@ -255,6 +263,9 @@ final class EvoElementList
         }
         if (isset($definition['inactive'])) {
             $fields[] = "e.{$definition['inactive']['field']} AS inactive";
+        }
+        if (EvoElementTypes::hasTimestamps($type)) {
+            $fields[] = 'e.editedon';
         }
         if (in_array('requires', $definition['manifest']['keys'], true)) {
             $fields[] = 'e.manifest_path';
@@ -323,7 +334,7 @@ final class EvoElementList
     }
 
     /**
-     * 表の列の定義（DataTable）。ID・名前・カテゴリー・説明、TV は並べ替え順、プラグインとチャンクは状態。
+     * 表の列の定義（DataTable）。ID・名前・カテゴリー・説明、TV は並べ替え順、プラグインとチャンクは状態、timestamps のある種類は右端に更新日時（editedon。0 は「-」）。
      * 名前の列は、行のメニューを開くアイコンのボタンと、名前のリンク（どちらも data-row-menu）。
      * 見出しの sort は sortColumns() のキーと同じ
      */
@@ -378,6 +389,19 @@ final class EvoElementList
                 'sortFirst' => $inactive['value'] === '1' ? 'desc' : 'asc', // 無効・非公開が最初のクリックで先頭に来る向き
                 'format' => function ($value, array $row) use ($definition, $inactive) {
                     return self::isInactive($definition, $row) ? lang($inactive['label']) : '';
+                },
+            ];
+        }
+        if (EvoElementTypes::hasTimestamps($type)) {
+            $columns[] = [
+                'key' => 'editedon',
+                'label' => lang('editedon'),
+                'sort' => 'editedon',
+                'class' => 'is-shrink',
+                'sortFirst' => 'desc',
+                'html' => true,
+                'format' => function ($value) {
+                    return (int) $value ? '<span class="nowrap">' . hsc(evo()->toDateFormat((int) $value)) . '</span>' : '-';
                 },
             ];
         }

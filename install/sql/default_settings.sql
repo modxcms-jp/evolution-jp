@@ -27,7 +27,7 @@ INSERT IGNORE INTO `{PREFIX}system_settings`
 -- Default Site Template
 
 INSERT INTO `{PREFIX}site_templates` 
-(id, templatename, description, editor_type, category, icon, template_type, content) VALUES ('1','Minimal Template','Default minimal empty template (content returned only)','0','0','','0','[*content*]');
+(id, templatename, description, editor_type, category, icon, template_type, createdon, content) VALUES ('1','Minimal Template','Default minimal empty template (content returned only)','0','0','','0',{DATE_NOW},'[*content*]');
 
 
 -- Default Site Documents
