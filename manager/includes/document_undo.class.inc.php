@@ -142,6 +142,12 @@ final class EvoDocumentUndo
         return $entry;
     }
 
+    /** take() で取り出した控えを、同じ番号で戻す。何も変えずに断ったあと、もう一度使えるようにするため */
+    public static function putBack(string $token, array $entry): void
+    {
+        sessionv('*' . self::SESSION_KEY, sessionv(self::SESSION_KEY, []) + [$token => $entry]);
+    }
+
     private static function notice(string $message, string $token): void
     {
         include_once MODX_CORE_PATH . 'controls/child_document_list_state.class.php';
@@ -169,7 +175,7 @@ final class EvoDocumentUndo
      *
      * @param array $entry take() の控え
      * @return array ['error' => 戻せなかった理由（空なら戻した）, 'parent' => 操作の前の親（戻り先の一覧）,
-     *     'docs' => 実際に戻した文書の ID]
+     *     'docs' => 実際に戻した文書の ID, 'changed' => あとの操作で変わっていたので、何も変えずに断ったか]
      */
     public static function undo(array $entry): array
     {
@@ -198,13 +204,13 @@ final class EvoDocumentUndo
             $changed = self::changedSiblings($entry);
         }
         if (!$ids || $changed) {
-            return self::result(sprintf(lang('notice_undo_changed'), implode(', ', $changed)), $parent);
+            return self::result(sprintf(lang('notice_undo_changed'), implode(', ', $changed)), $parent) + ['changed' => true];
         }
         $result = $entry['kind'] === 'move' ? self::undoMove($entry) : self::undoTrash($entry);
         if ($result['docs']) {
             evo()->clearCache();
         }
-        return self::result($result['error'], $parent, $result['docs']);
+        return self::result($result['error'], $parent, $result['docs']) + ['changed' => false];
     }
 
     /**

@@ -56,6 +56,17 @@ final class DocumentUndoTest extends TestCase
         );
     }
 
+    public function testPutBackEntryCanBeTakenAgain(): void
+    {
+        $older = EvoDocumentUndo::rememberMove([5 => ['parent' => 2, 'menuindex' => 3, 'editedby' => 1]], 8);
+        $newer = EvoDocumentUndo::rememberMove([6 => ['parent' => 2, 'menuindex' => 4, 'editedby' => 1]], 8);
+        $entry = EvoDocumentUndo::take($older);
+        EvoDocumentUndo::putBack($older, $entry);
+        $this->assertSame([6], array_keys(EvoDocumentUndo::take($newer)['docs']));
+        $this->assertSame($entry, EvoDocumentUndo::take($older));
+        $this->assertNull(EvoDocumentUndo::take($older));
+    }
+
     public function testUnknownOrEmptyTokenIsNull(): void
     {
         EvoDocumentUndo::rememberMove([5 => ['parent' => 2, 'menuindex' => 3, 'editedby' => 1]], 8);

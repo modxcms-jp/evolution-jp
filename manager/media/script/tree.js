@@ -852,7 +852,8 @@ function placeTreeNode(row, id, from, target) {
     });
 }
 
-// 知らせの「元に戻す」。送らなかったときは false（知らせを残す）。送ったあとは、戻せなくても番号をもう使えないので true
+// 知らせの「元に戻す」。送らなかったときと、あとの操作で変わっていて何も戻さなかったとき（retry。
+// 新しいほうを先に戻せば、また戻せる）は false（知らせを残す）。ほかは、戻せなくても番号をもう使えないので true
 function undoTreePlacement(id, url) {
     if (treePlacing) {
         return false;
@@ -868,7 +869,7 @@ function undoTreePlacement(id, url) {
         } else {
             showTreePlacementError(result);
         }
-        return true;
+        return !result.retry;
     });
 }
 

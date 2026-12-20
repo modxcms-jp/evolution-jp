@@ -13,7 +13,8 @@ include_once MODX_CORE_PATH . 'controls/child_document_list_state.class.php';
 $asJson = get_choicevar('format', ['json'], '') === 'json';
 
 // 戻せなかったときは、移った先の画面のダイアログで知らせる（値は文字として表示する）
-$entry = EvoDocumentUndo::take(get_strvar('token'));
+$token = get_strvar('token');
+$entry = EvoDocumentUndo::take($token);
 if (!$entry) {
     if ($asJson) {
         undoDocumentJson(false, lang('notice_undo_expired'));
@@ -37,6 +38,12 @@ $result = EvoDocumentUndo::undo($entry);
 EvoDocumentUndo::writeLog($entry, $result['docs']);
 
 if ($asJson) {
+    if ($result['changed']) {
+        // 続けて 2 回動かしたときの古いほうなど。新しいほうを戻したあとで、もう一度押せるように、控えとボタンを残す
+        EvoDocumentUndo::putBack($token, $entry);
+        undoDocumentJson(false, $result['error'], ['retry' => true]);
+        return;
+    }
     $undone = $result['error'] === '';
     undoDocumentJson(
         $undone,
@@ -66,7 +73,8 @@ if ($result['parent']) {
 
 /**
  * 結果を JSON で返す。形は a=146（place_document.processor.php）と同じで、戻せなかったときは見出し（title）も付ける。
- * 戻せなかったときは、ほかの操作で変わっていることがあるので、ツリーを取り直させる（reload）
+ * 戻せなかったときは、ほかの操作で変わっていることがあるので、ツリーを取り直させる（reload）。
+ * retry: true なら、番号をあとでもう一度使える
  */
 function undoDocumentJson(bool $ok, string $message, array $extra = []): void
 {
