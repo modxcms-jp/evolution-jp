@@ -928,6 +928,7 @@ class ManagerAPI
             $row[$def['guid_field']] = $this->createGuid();
         }
 
+        $row += EvoElementTypes::stampFields($type, true);
         $newId = (int) db()->insert(db()->escape($row), $table);
         if (!$newId) {
             return false;

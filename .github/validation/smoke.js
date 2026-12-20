@@ -182,6 +182,7 @@ function check(name, ok, detail = '') {
             };
             const hiddenOk = await operate('unpublish');
             const unpublished = sql(`SELECT COUNT(*) FROM ${chunkTable} WHERE name LIKE 'smoke_batch_%' AND published=0`);
+            const stamped = sql(`SELECT COUNT(*) FROM ${chunkTable} WHERE name LIKE 'smoke_batch_%' AND editedon<>0`);
             const tablesAfterHide = await page.locator('#mainPane [data-element-list="chunk"] table').count();
             const deletedOk = await operate('delete');
             page.off('response', onBatchResponse);
@@ -189,11 +190,52 @@ function check(name, ok, detail = '') {
             const opButtons = await page.locator('#mainPane button[data-element-op]').count();
             const batchError = /Fatal error|Uncaught|Parse error|Warning:/.test(await page.content());
             check(`一覧 a=140: 2 行を選んで非公開 → 削除できる（${full ? '全体の読み込み' : 'シェルの移動'}）`,
-                hiddenOk && deletedOk && unpublished === '2' && remaining === '0' && tablesAfterHide === 1 && opButtons === 0
+                hiddenOk && deletedOk && unpublished === '2' && stamped === '2' && remaining === '0' && tablesAfterHide === 1 && opButtons === 0
                 && batchPosts.length === 2 && batchPosts.every(code => code === 302) && /a=140&q=smoke_batch_/.test(page.url()) && !batchError,
-                JSON.stringify({ hiddenOk, deletedOk, unpublished, remaining, opButtons, tablesAfterHide, batchPosts, batchError, url: page.url() }));
+                JSON.stringify({ hiddenOk, deletedOk, unpublished, stamped, remaining, opButtons, tablesAfterHide, batchPosts, batchError, url: page.url() }));
         }
         sql(`DELETE FROM ${chunkTable} WHERE name LIKE 'smoke_batch_%'`);
+
+        // 2-2f. 一覧の更新日時。記録の無い行（editedon が 0）は、昇順でも降順でも最後に回り、セルは「-」。
+        // 編集画面には更新日時の行があり、作成日時（0）の行は無い。シェルの移動と全体の読み込みの両方で行う
+        sql(`DELETE FROM ${chunkTable} WHERE name LIKE 'smoke_ts_%'`);
+        sql(`INSERT INTO ${chunkTable} (name, description, snippet, published, category, createdon, editedon) VALUES ('smoke_ts_a', 'smoke', 'x', 1, 0, 0, 0), ('smoke_ts_b', 'smoke', 'x', 1, 0, 0, 1700000000)`);
+        const stampId = sql(`SELECT id FROM ${chunkTable} WHERE name='smoke_ts_b'`);
+        for (const full of [false, true]) {
+            const results = {};
+            for (const dir of ['desc', 'asc']) {
+                const stampUrl = `index.php?a=140&q=smoke_ts_&orderby=editedon&orderdir=${dir}`;
+                if (full) {
+                    await page.goto(config.manager + stampUrl);
+                    await waitForIdle(page);
+                } else {
+                    await page.evaluate(u => EvoShell.navigate(u), stampUrl);
+                    await page.waitForURL(new RegExp(`orderdir=${dir}`), { timeout: 15000 });
+                    await waitForIdle(page);
+                    await page.waitForSelector('#mainPane [data-element-list="chunk"] tbody tr', { timeout: 15000 });
+                }
+                results[dir] = await page.locator('#mainPane [data-element-list="chunk"] tbody tr').evaluateAll(trs => trs.map(tr => ({
+                    name: tr.dataset.title,
+                    cell: tr.querySelector('td:last-child').textContent.trim(),
+                })));
+            }
+            const editUrl = `index.php?a=78&id=${stampId}`;
+            if (full) {
+                await page.goto(config.manager + editUrl);
+                await waitForIdle(page);
+            } else {
+                await page.evaluate(u => EvoShell.navigate(u), editUrl);
+                await page.waitForSelector('#mainPane [data-field="editedon"]', { timeout: 15000 }).catch(() => {});
+            }
+            const editedonRow = await page.locator('#mainPane [data-field="editedon"]').count();
+            const createdonRow = await page.locator('#mainPane [data-field="createdon"]').count();
+            const stampError = /Fatal error|Uncaught|Parse error|Warning:/.test(await page.content());
+            const ordered = ['desc', 'asc'].every(dir => results[dir].length === 2 && results[dir][0].name === 'smoke_ts_b' && results[dir][1].name === 'smoke_ts_a' && results[dir][1].cell === '-' && results[dir][0].cell !== '-');
+            check(`一覧 a=140: 更新日時の並べ替えで記録の無い行が最後・編集画面に更新日時の行（${full ? '全体の読み込み' : 'シェルの移動'}）`,
+                ordered && editedonRow === 1 && createdonRow === 0 && !stampError,
+                JSON.stringify({ results, editedonRow, createdonRow, stampError }));
+        }
+        sql(`DELETE FROM ${chunkTable} WHERE name LIKE 'smoke_ts_%'`);
 
         // 2-2d. モジュールの削除（a=110）も同じ処理を通る。一覧の定義が無い種類でも、モジュール管理（a=106）へ戻る
         const moduleTable = `${config.tablePrefix}site_modules`;
@@ -218,7 +260,7 @@ function check(name, ok, detail = '') {
             JSON.stringify({ moduleLeft, modulePosts, moduleTables, moduleError, url: page.url() }));
         sql(`DELETE FROM ${moduleTable} WHERE name='${smokeModule}'`);
 
-        // 2-2f. リソースの削除・移動のあとの知らせの「元に戻す」（a=145）。親 2 件と子・孫を SQL で作り、子リソースの一覧（a=120）の
+        // 2-2g. リソースの削除・移動のあとの知らせの「元に戻す」（a=145）。親 2 件と子・孫を SQL で作り、子リソースの一覧（a=120）の
         // 行のメニューから削除 → 「元に戻す」で子孫ごと戻る、移動（a=52）→「元に戻す」で元の親と並び順に戻る、2 行を選んで一括の削除 → 「元に戻す」で戻る。
         // 「元に戻す」は続けて 2 回押し、POST が 1 本だけ出ることも見る（二度押しで「もう元に戻せません」にならない）。
         // シェルの移動と全体の読み込みの両方で行う
@@ -315,7 +357,7 @@ function check(name, ok, detail = '') {
         }
         sql(`DELETE FROM ${contentTable} WHERE id IN (${undoIds})`);
 
-        // 2-3. 上のメニュー（manager/frames/menu.php の $tabs）。管理者は 7 つのタブが出て、タブごとに 1 つの項目が出る。
+        // 2-3. 上のメニュー（manager/frames/menu.php の $tabs）。管理者は 6 つのタブが出て、タブごとに 1 つの項目が出る。
         // 名前ではなく href で見る（表示名を変えても直さなくてよい）
         const menu = await page.evaluate(() => {
             const tabs = [...document.querySelectorAll('#nav > li')].map(li => li.id);
@@ -324,12 +366,70 @@ function check(name, ok, detail = '') {
                 tabs,
                 items: {
                     site: has(1, 'index.php?a=71'), elements: has(2, 'index.php?a=31'), modules: has(3, 'index.php?a=106'),
-                    users: has(4, 'index.php?a=75'), user: has(7, 'index.php?a=74'), tools: has(5, 'index.php?a=17'),
+                    users: has(4, 'index.php?a=75'), tools: has(5, 'index.php?a=17'),
                     reports: has(6, 'index.php?a=53'),
                 },
             };
         });
-        check('メニュー: 管理者に 7 つのタブが並ぶ', menu.tabs.join(',') === 'limenu1,limenu2,limenu3,limenu4,limenu7,limenu5,limenu6', menu.tabs.join(','));
+        check('メニュー: 管理者に 6 つのタブが並ぶ', menu.tabs.join(',') === 'limenu1,limenu2,limenu3,limenu4,limenu5,limenu6', menu.tabs.join(','));
+        // 右上のユーザーのメニュー（共通のメニュー EvoContextMenu のボタン版）: 開く・もう一度押すと閉じる・Esc・Tab で閉じる。項目は a=74・a=28・ログアウト(a=8)
+        const userBtn = page.locator('#supplementalNav .supplementalNav__button');
+        const userMenuOpen = () => page.evaluate(() => document.getElementById('evoUserMenu').matches(':popover-open'));
+        await userBtn.click();
+        const um = await page.evaluate(() => ({
+            expanded: document.querySelector('.supplementalNav__button').getAttribute('aria-expanded'),
+            hrefs: [...document.querySelectorAll('#evoUserMenu [role="menuitem"]')].map(a => a.getAttribute('href')),
+            label: document.querySelector('#evoUserMenu .cntxMnuLabel').textContent,
+        }));
+        check('右上のユーザーのメニュー: 開くと a=74・a=28・ログアウト(a=8)が並ぶ', await userMenuOpen() && um.expanded === 'true' && ['index.php?a=74', 'index.php?a=28', 'index.php?a=8'].every(h => um.hrefs.includes(h)), JSON.stringify(um));
+        check('右上のユーザーのメニュー: 製品名とバージョンが出る', /^MODX \S+ \d+\.\d+/.test(um.label), um.label);
+        await userBtn.click();
+        check('右上のユーザーのメニュー: ボタンをもう一度押すと閉じる', !(await userMenuOpen()) && await userBtn.getAttribute('aria-expanded') === 'false');
+        await userBtn.click();
+        await page.keyboard.press('Escape');
+        check('右上のユーザーのメニュー: Esc で閉じてボタンに戻る', !(await userMenuOpen()) && await page.evaluate(() => document.activeElement.classList.contains('supplementalNav__button')));
+        await userBtn.click();
+        await page.keyboard.press('Tab');
+        check('右上のユーザーのメニュー: Tab で閉じる', !(await userMenuOpen()));
+        // ↑ で開くと、末尾の項目にフォーカスが移る（開いたあとのフォーカスの移動で上書きされない）
+        await page.locator('#supplementalNav .supplementalNav__button').focus();
+        await page.keyboard.press('ArrowUp');
+        await page.waitForTimeout(200);
+        check('右上のユーザーのメニュー: ↑ で開くと末尾の項目にフォーカス', await page.evaluate(() => {
+            const items = [...document.querySelectorAll('#evoUserMenu [role="menuitem"]')];
+            return document.activeElement === items[items.length - 1];
+        }));
+        await page.keyboard.press('ArrowUp');
+        check('右上のユーザーのメニュー: ↑ で 1 つ前の項目へ動く', await page.evaluate(() => {
+            const items = [...document.querySelectorAll('#evoUserMenu [role="menuitem"]')];
+            return document.activeElement === items[items.length - 2];
+        }));
+        await page.keyboard.press('Escape');
+        // 既存の右クリックのメニュー（ツリー）が今までどおり開く
+        await page.locator('#treePane [oncontextmenu]').first().click({ button: 'right' });
+        await page.waitForTimeout(300);
+        check('ツリーの右クリックメニューが開く', await page.evaluate(() => getComputedStyle(document.getElementById('mx_contextmenu')).visibility === 'visible'));
+        await page.mouse.click(700, 500);
+        // popover="manual" の行メニュー（子リソースの一覧）: 行のアイコンを押すと開き、別の行では開いたまま動き、外を押すと閉じる
+        await page.goto(config.manager + 'index.php?a=120&id=0');
+        await waitForIdle(page);
+        const rowIcons = page.locator('[data-table="children"] button[data-row-menu]');
+        const rowMenuState = () => page.evaluate(() => {
+            const m = document.getElementById('cntxm');
+            const r = m.getBoundingClientRect();
+            return { open: m.matches(':popover-open'), top: Math.round(r.top) };
+        });
+        await rowIcons.nth(0).click();
+        const first = await rowMenuState();
+        await rowIcons.nth(1).click();
+        const second = await rowMenuState();
+        await page.mouse.click(900, 700);
+        const after = await rowMenuState();
+        check('行メニュー（子リソースの一覧）: 開き、別の行で開いたまま動き、外を押すと閉じる',
+            first.open && second.open && second.top !== first.top && !after.open, JSON.stringify({ first, second, after }));
+        const pfRes = await page.goto(config.manager + 'index.php?a=74');
+        await waitForIdle(page);
+        check('プロフィール(a=74): パスワード変更(a=28)のボタンがある', pfRes.status() === 200 && await page.locator('#mainPane #actions a[href="index.php?a=28"]').count() === 1);
         check('メニュー: タブごとの項目が出る（href で確かめる）', Object.values(menu.items).every(Boolean), JSON.stringify(menu.items));
         await page.context().close();
 

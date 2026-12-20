@@ -17,6 +17,7 @@ final class EvoElementTypes
      *   operations は一覧からまとめて切り替える操作（名前 => label（ボタンの言語キー）・confirm（確認の文の言語キー）・
      *   notice（済んだ知らせの言語キー）・confirm_one（行のメニューの 1 件の確認の文。%s に名前）・icon（行のメニューの画像の $_style のキー）・title（確認の画面の見出し）・continue（混ざったときの続けるボタン）の言語キー・value（field に書く値）・refresh（済んだあと管理画面ごと読み直すか））、
      *   scheduled は公開日・公開終了日（pub_date・unpub_date）を持ち、切り替えで矛盾する日付を外すか
+     * - timestamps: 作成日時・更新日時（createdon・editedon）を行に記録する種類か（モジュールは持たない）。記録する経路と時刻は stampFields()
      * - list: 種類ごとの一覧（EvoElementList）の違い（モジュールには無い。listTypes() が返す種類）。
      *   order は並びの名前の前に足す列と、その列の見出しの言語キー（field・label。無ければ null）、
      *   confirm_delete は一覧からの削除の確認の文の言語キー（%s に名前が入る）、
@@ -46,6 +47,7 @@ final class EvoElementTypes
         return [
             'snippet' => [
                 'table' => 'site_snippets',
+                'timestamps' => true,
                 'name_field' => 'name',
                 'label' => 'snippet',
                 'title' => 'manage_snippets',
@@ -75,6 +77,7 @@ final class EvoElementTypes
             ],
             'chunk' => [
                 'table' => 'site_htmlsnippets',
+                'timestamps' => true,
                 'name_field' => 'name',
                 'label' => 'chunk',
                 'title' => 'manage_htmlsnippets',
@@ -122,6 +125,7 @@ final class EvoElementTypes
             ],
             'plugin' => [
                 'table' => 'site_plugins',
+                'timestamps' => true,
                 'name_field' => 'name',
                 'label' => 'plugin',
                 'title' => 'manage_plugins',
@@ -209,6 +213,7 @@ final class EvoElementTypes
             ],
             'template' => [
                 'table' => 'site_templates',
+                'timestamps' => true,
                 'name_field' => 'templatename',
                 'label' => 'template',
                 'title' => 'manage_templates',
@@ -240,6 +245,7 @@ final class EvoElementTypes
             ],
             'tmplvar' => [
                 'table' => 'site_tmplvars',
+                'timestamps' => true,
                 'name_field' => 'name',
                 'label' => 'template variable',
                 'title' => 'tmplvars',
@@ -341,6 +347,36 @@ final class EvoElementTypes
             }
         }
         return null;
+    }
+
+    /** 作成日時・更新日時（createdon・editedon）を行に記録する種類か（定義の timestamps） */
+    public static function hasTimestamps(string $type): bool
+    {
+        return !empty(self::get($type)['timestamps']);
+    }
+
+    /**
+     * 行に書く作成日時・更新日時（createdon・editedon）。記録する種類（timestamps）でなければ空の配列。
+     * 値は request_time()（同じ要求の中では同じ値）。書き込みの経路は、この配列を行の配列へ足すだけにする。
+     * 記録するのは、行を新しく入れるとき（$created）と、利用者が行を保存・複製・状態の切り替え・manifest.json の生成をするとき（$edited）。
+     * 予約の反映・カテゴリーの削除・名前の変更に伴う書き換え・アップデーターの上書きと無効化は足さない
+     *
+     * @return array<string, int>
+     */
+    public static function stampFields(string $type, bool $created, bool $edited = true): array
+    {
+        if (!self::hasTimestamps($type)) {
+            return [];
+        }
+        $now = (int) request_time();
+        $fields = [];
+        if ($created) {
+            $fields['createdon'] = $now;
+        }
+        if ($edited) {
+            $fields['editedon'] = $now;
+        }
+        return $fields;
     }
 
     /**

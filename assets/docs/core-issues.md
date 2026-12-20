@@ -200,3 +200,12 @@
 - **課題**: テンプレートの削除は、文書が使っているときと既定のテンプレート（`default_template`）のときに、`This template is in use. ...`・`This template is set as the default template. ...` という英語の文を `echo` して `exit` する。言語ファイルを通らず、見出し・ボタン・戻り先も無い。シェルの中では、その文だけが本文（`#mainPane`）に入り、利用者はメニューかブラウザの「戻る」で戻るしかない。TV の確認の画面は画面の形をしているが、キャンセルは編集画面へ戻る。一覧の行のメニューの削除は a=144 の処理（確認の画面を持つ）を通るので、この断りには当たらず、残るのは編集画面の「削除」ボタンからの削除だけになる
 - **改善案**: 断りの文を言語ファイルに置き、`alert()->setError()` の知らせ（`EvoDialog`）か、`manager()->noticeDialog()` を積んで一覧へ戻す形にする。使用中の文書の一覧は、TV の確認の画面と同じ形の画面にそろえる（開けない文書の数の知らせ `resources_hidden_by_permission` は残す）。
 - **関連 Issue**: なし（#2090・#2319 では編集画面からの削除を今の動きのまま残す）
+
+## モジュールの作成日時・更新日時の扱いが、ほかのエレメントと違う
+
+- **発見日**: 2026-12-20
+- **発見元**: エレメントの作成日時・更新日時を記録する ExecPlan（`.agent/plans/archive/2026-12-20-element-timestamps.md`、#2091）
+- **ファイル**: `manager/includes/element_types.class.inc.php`（module の `copy_fields` に `createdon`・`editedon`）、`manager/processors/module/save_module.processor.php`（`time()`）、`manager/includes/element_installer.class.inc.php`（`installModule()`）、`manager/actions/element/mutate_module.dynamic.php`
+- **課題**: モジュールの表は `createdon`・`editedon` を持つが、複製（a=111）は元のモジュールの日時をそのまま写す（新しい行の作成日時が元の行の日時になる）。インストーラーが入れたモジュールは両方 0 のまま。保存は `time()` で、ほかの記録（`request_time()`）と時刻の取り方が違う。編集画面には日時を出さない。#2091 でテンプレート・TV・チャンク・スニペット・プラグインは、種類の定義の `timestamps` と `EvoElementTypes::stampFields()` に記録の決まりを寄せたが、モジュールは Issue の対象外として今のまま残した
+- **改善案**: モジュールの定義にも `timestamps` を付け、`copy_fields` から `createdon`・`editedon` を外し、`save_module.processor.php` の日時を `stampFields()` に替える。インストーラーの新しい行も同じメソッドを通す。編集画面の行は `EvoElementPropertiesForm::render()` が出すようになる。モジュール管理（a=106）とメニューの並び（`editedon DESC`）はそのまま使える
+- **関連 Issue**: #2091

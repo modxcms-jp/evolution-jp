@@ -585,8 +585,27 @@ PR・Issue: #1893
 - 既定の設定のサイト: メニューは変わらない
 - 独自の値にしていたサイト: アップデートのあとは本体の並びになる。たとえば「ツール」を「グローバル設定 → バックアップ」の順にしていたサイトは、本体の並びに戻る。値から外して隠していた項目（「エクスポート」「ウェブユーザー管理」など）は、その権限があれば出る（「ダッシュボード」「サイトを表示」は権限を見ないので、必ず出る）。値を空にして隠していたタブ（「レポート」など）も出る。隠したい項目は、ロールの権限で外す
 - モジュールの名前を「ツール」などのタブの値に書いていたサイト: そのモジュールは「モジュール」のタブにだけ出る
+- メニューのタブと項目の名前・並びを見直した。画面の見出し（a=75・99・86・106・70 など）とダッシュボードの文言は変えていない。項目の行き先と権限の出し分けも変えていない
+    - タブ: 「メイン」→「サイト」（id 1）、「権限管理」→「ユーザー」（id 4）。タブ「ユーザー」（id 7。「プロフィール」「パスワード変更」の 2 項目）は無くなった。`limenu7`・`menu7` の id は使わない。本体のテーマはタブの id を見ていないが、外のテーマが id で選んでいれば効かなくなる
+    - 移った項目: 「公開状態の一覧」はレポート（id 6）からサイト（id 1）へ（「公開スケジュール」）、「ロックを解除」は権限管理（id 4）からツール（id 5。「バックアップ・リストア」「エクスポート」の次）へ
+    - 名前: 「リソース一覧」→「リソース」、「ユーザー管理」→「ユーザー」、「ウェブユーザー管理」→「ウェブユーザー」、「ロール管理」→「ロール」、「グループ管理」→「ユーザーグループ」、「グループ管理（ウェブ）」→「ウェブユーザーグループ」、「モジュール管理」→「モジュールの編集」
+    - プロフィール（a=74）とパスワード変更（a=28）は、右上のユーザーのメニューから開く（権限 `change_password`。これまでの条件と同じ）。パスワード変更は、プロフィールの画面の「パスワード変更」のボタンからも開ける
+    - 右上の形: ユーザー名のリンク・「ヘルプ」「ログアウト」・バージョンの表示を、ユーザーのアイコンと名前のボタンにまとめ、押すと開くメニュー（プロフィール・パスワード変更・ヘルプ・ログアウト・バージョン）にした。項目の出し分けは変えていない。メニューは共通のメニュー（下の「共通のメニュー（ContextMenu・EvoContextMenu）」）で、popover で開く。外のテーマの CSS で、`.supplementalNav__item--help`・`--logout`・`--version`・`.supplementalNav__version-label` を選んでいれば効かなくなる（`#supplementalNav` と `--user` は残る）。`#supplementalNav a` の色の規則は、メニューの中のリンク（`role="menuitem"`）にも当たりうる（本体の `topmenu.css` は除いてある）
+    - 言語キー: `user` を消した（メニューのタブ「ユーザー」だけが使っていた）。`users`・`resources_list`・`manager_permissions`・`web_permissions` は値を変えた（英語は `Security` → `Users` など）。見出しやダッシュボードと共用のキーは変えず、メニュー用に `menu_site`・`menu_site_schedule`・`menu_user_manage`・`menu_web_user_manage`・`menu_role_manage`・`menu_module_management` を足した。メニューの表示名を言語ファイルの上書きなどで変えていたサイトは、新しい名前で書き直す
 - メニューに項目を足す入口（イベント）は無い。独自の画面は、モジュールにすると「モジュール」のタブに出る
 - アップデートの前に開いていたグローバル設定の画面から保存すると、`topmenu_*` の行が戻ることがある。どのコードも読まないので、メニューには効かない（`core-issues.md` の「グローバル設定の保存が、送られたキーをすべて保存する」）
+
+PR・Issue: #2287
+
+### 共通のメニュー（ContextMenu・EvoContextMenu）
+
+共通のメニュー（PHP の `ContextMenu`、JS の `EvoContextMenu`。`manager-components.md`）を、popover で開く形にし、ボタンを押して開くメニューにも使えるようにした。右上のユーザーのメニューがその 1 つ。警告: なし。ツリーの右クリックメニュー（`#mx_contextmenu`）は、開閉をツリーの JS が持ち、項目の出し分け（`applyState()`）だけこの部品を使うので、変えていない。
+
+- 管理画面は popover に対応したブラウザー（Chrome・Edge 114 以降、Firefox 125 以降、Safari 17 以降）が前提。古いブラウザーでは、メニューが隠れずに出たままになり、操作できない（`README.md` の動作要件）
+- `ContextMenu::render()` は、メニューの要素を `popover="manual"` で出す（`visibility:hidden` の `style` は無い）。コンストラクターの第 3 引数 `$visible` は無くなった
+- 外のモジュール・プラグインが、`render()` の結果を JS で要素の `style`（`style.visibility = 'visible'`・`style.left`・`style.top`）を直接変えて出していると、メニューが出なくなる（1.3 までの本体と同じ書き方）。`EvoContextMenu.open(メニューの要素, {x, y, opener})`（`x`・`y` はビューポート基準の座標。位置・画面の中への収め方・フォーカス・キー操作・外を押したときに閉じる動きを部品が持つ）と `EvoContextMenu.hide(id)` に替える。表の行から開く画面は `EvoContextMenu.bindRows()`（`context-menu.js` の先頭のコメント）。`EvoContextMenu.get(id)` は今までどおり要素を返す。`document` に自分で閉じる処理を足さなくてよい
+- `ContextMenu::render()` は、部品の JS（`context-menu.js`）と CSS も一緒に出す（1 ページで 1 回）。管理画面のヘッダー（`header.inc.php`）を通らない、完全な HTML を出すモジュールでも使える。JS は二重に読み込まれても 1 回だけ登録する
+- ボタンで開くメニューは `ContextMenu::forButton()`・`addLink()`・`addLabel()`・`buttonAttributes()` で作る。ボタンには `buttonAttributes()` の属性（`data-menu-button`）を付ける。ボタンの下に出す間隔と、ボタンの端からのはみ出しは、テーマが `--context-menu-button-gap`・`--context-menu-button-overhang`（px）で変える（`theme-variables.md`）
 
 PR・Issue: #2287
 

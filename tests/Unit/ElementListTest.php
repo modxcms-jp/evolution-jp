@@ -51,7 +51,7 @@ final class ElementListTest extends TestCase
         );
     }
 
-    public function testOrderDirectionAppliesToFirstExpressionOnly(): void
+    public function testOrderDirectionAppliesToFirstExpressionWithoutDirection(): void
     {
         $this->assertSame('name ASC, e.id ASC', EvoElementList::orderBy('chunk', 'name', 'asc'));
         $this->assertSame('name DESC, e.id ASC', EvoElementList::orderBy('chunk', 'name', 'desc'));
@@ -159,6 +159,35 @@ final class ElementListTest extends TestCase
             $this->assertStringNotContainsString('<b>', $html);
         } finally {
             [$_lang, $_style] = $saved;
+        }
+    }
+
+    public function testEditedonSortsUnrecordedRowsLastInBothDirections(): void
+    {
+        foreach (EvoElementTypes::listTypes() as $type) {
+            $this->assertArrayHasKey('editedon', EvoElementList::sortColumns($type), $type);
+        }
+        $this->assertSame('e.editedon=0 ASC, e.editedon DESC, name ASC, e.id ASC', EvoElementList::orderBy('chunk', 'editedon', 'desc'));
+        $this->assertSame('e.editedon=0 ASC, e.editedon ASC, name ASC, e.id ASC', EvoElementList::orderBy('chunk', 'editedon', 'asc'));
+        $this->assertSame('e.editedon=0 ASC, e.editedon DESC, name ASC, e.id ASC', EvoElementList::orderBy('plugin', 'editedon', 'desc'));
+        $this->assertSame('e.id=5 DESC, e.editedon=0 ASC, e.editedon DESC, name ASC, e.id ASC', EvoElementList::orderBy('snippet', 'editedon', 'desc', '5'));
+    }
+
+    public function testEditedonColumnShowsDashForZero(): void
+    {
+        global $_lang;
+        $saved = $_lang;
+        $_lang = ['_' => '_', 'editedon' => '更新日時'];
+        try {
+            $columns = EvoElementList::columns('snippet');
+            $column = end($columns);
+            $this->assertSame('editedon', $column['key']);
+            $this->assertSame('editedon', $column['sort']);
+            $this->assertSame('desc', $column['sortFirst']);
+            $this->assertSame('-', $column['format'](0, ['editedon' => '0']));
+            $this->assertSame('-', $column['format']('0', []));
+        } finally {
+            $_lang = $saved;
         }
     }
 

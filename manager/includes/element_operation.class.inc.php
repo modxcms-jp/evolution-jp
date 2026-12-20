@@ -127,7 +127,7 @@ final class EvoElementOperation
                 $ok = db()->update(['category' => $category], "[+prefix+]{$definition['table']}", where('id', '=', $id));
             } else {
                 $ok = db()->update(
-                    db()->escape(self::statusFields($definition, $operation, $id)),
+                    db()->escape(self::statusFields($definition, $operation, $id) + EvoElementTypes::stampFields($type, false)),
                     "[+prefix+]{$definition['table']}",
                     where('id', '=', $id)
                 );

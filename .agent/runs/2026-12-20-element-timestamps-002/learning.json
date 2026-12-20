@@ -1,0 +1,10 @@
+{
+    "version": 1,
+    "plan_id": "2026-12-20-element-timestamps",
+    "run_id": "2026-12-20-element-timestamps-002",
+    "skill": "exec-plan-runner",
+    "generated_at": "2026-12-20T11:45:09+09:00",
+    "request_ref": "learning-request.json",
+    "outcome": "partial",
+    "findings": []
+}
