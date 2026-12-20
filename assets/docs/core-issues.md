@@ -204,7 +204,7 @@
 ## モジュールの作成日時・更新日時の扱いが、ほかのエレメントと違う
 
 - **発見日**: 2026-12-20
-- **発見元**: エレメントの作成日時・更新日時を記録する ExecPlan（`.agent/plans/2026-12-20-element-timestamps.md`、#2091）
+- **発見元**: エレメントの作成日時・更新日時を記録する ExecPlan（`.agent/plans/archive/2026-12-20-element-timestamps.md`、#2091）
 - **ファイル**: `manager/includes/element_types.class.inc.php`（module の `copy_fields` に `createdon`・`editedon`）、`manager/processors/module/save_module.processor.php`（`time()`）、`manager/includes/element_installer.class.inc.php`（`installModule()`）、`manager/actions/element/mutate_module.dynamic.php`
 - **課題**: モジュールの表は `createdon`・`editedon` を持つが、複製（a=111）は元のモジュールの日時をそのまま写す（新しい行の作成日時が元の行の日時になる）。インストーラーが入れたモジュールは両方 0 のまま。保存は `time()` で、ほかの記録（`request_time()`）と時刻の取り方が違う。編集画面には日時を出さない。#2091 でテンプレート・TV・チャンク・スニペット・プラグインは、種類の定義の `timestamps` と `EvoElementTypes::stampFields()` に記録の決まりを寄せたが、モジュールは Issue の対象外として今のまま残した
 - **改善案**: モジュールの定義にも `timestamps` を付け、`copy_fields` から `createdon`・`editedon` を外し、`save_module.processor.php` の日時を `stampFields()` に替える。インストーラーの新しい行も同じメソッドを通す。編集画面の行は `EvoElementPropertiesForm::render()` が出すようになる。モジュール管理（a=106）とメニューの並び（`editedon DESC`）はそのまま使える
