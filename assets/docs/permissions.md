@@ -220,7 +220,7 @@
 | `canAccessTmplvar($tmplvarId)` | 1 つの TV を扱えるか |
 | `canOpenDocumentEditor($docId)` | 文書の編集画面（a=27）を開けるか。許可するリソースの範囲（`isInAllowedParents()`）・`view_document` の権限・文書グループ（`canAccessDocument()`）の順に見る。QuickManager のボタンの表示と TV の保存が使う。開けない理由を返す `documentEditorDenial($docId)`（`invalid_id`・`out_of_range`・`no_permission`・`document_group` のどれか、開けるなら空文字）が正で、編集画面の入口（a=27・131・132。理由ごとにエラーの出し方を変える）も同じ判定を使う |
 | `isDocumentInScope($docId)` | 文書グループの権限（`checkPermissions()`）と許可するリソースの範囲（`isInAllowedParents()`）で、その文書を操作できるか。文書の状態を変える処理（ゴミ箱へ移す・戻す・公開・非公開・完全に削除。a=6・63・61・62・121・64、削除の「元に戻す」の a=145）が、DocAPI を呼ぶ前に確かめる（DocAPI の `trash()`・`restore()`・`publish()`・`unpublish()`・`purge()` は利用者の権限を見ない） |
-| `moveDenial($docIds, $parentId, $currentParentId)` | 文書を今の親から別の親へ移せるか。循環と存在（`invalidParentMessage()`）、移す文書の `isDocumentInScope()`、親が変わるときは移動先に置けるか（`parentChangeDeniedMessage()`）の順に見て、移せない理由（`message`）と、移す文書を操作する権限がないこと（`forbidden`）を返す。移動の処理（a=52）と、移動の「元に戻す」（a=145。`EvoDocumentUndo`）が、DocAPI の `move()` の前に確かめる（ロールの `move_document`・`edit_document` は呼び出し側） |
+| `moveDenial($docIds, $parentId, $currentParentId)` | 文書を今の親から別の親へ移せるか。循環と存在（`invalidParentMessage()`）、移す文書の `isDocumentInScope()`、親が変わるときは移動先に置けるか（`parentChangeDeniedMessage()`）の順に見て、移せない理由（`message`）と、移す文書を操作する権限がないこと（`forbidden`）を返す。移動の処理（a=52）、ツリーのドラッグでの移動（a=146）、移動の「元に戻す」（a=145。`EvoDocumentUndo`）が、DocAPI の `move()` の前に確かめる（ロールの `move_document`・`edit_document` は呼び出し側） |
 | `movedDocumentsDenial($plan)` | ゴミ箱へ移す・戻すときに一緒に動く文書（`trashCheck()`・`restoreCheck()` が返す子孫 `children` と、戻すときにゴミ箱にある先祖 `ancestors`）が、すべて `isDocumentInScope()` の中か。外のものがあれば止める理由（`access_permission_denied` と ID）を返す。管理画面のゴミ箱の操作（a=6・63・121、削除の「元に戻す」の a=145）と Doc Manager の一括変更が、選んだ文書の確かめのあとに使う。1 件でも外なら何も変えずに止める |
 | `documentScopeCondition($alias)` | `isDocumentInScope()` を SQL の条件式にしたもの（`documentAccessCondition()` と `allowedDocsCondition()` を AND でつなぐ。前に `AND` を付けない。絞らないなら空文字）。文書を並べる画面が、開けない文書を出さないために使う（管理画面の検索 `manager/actions/main/search.static.php` の結果・件数・「文字として含むもの」の件数、予約の一覧 `manager/actions/report/site_schedule.static.php`、システム情報の最近の文書 `sysinfo.static.php`、Doc Manager の一括変更の対象と並べ替えの一覧） |
 | `canPublishDocument($docId)` | 文書を公開してよいか。`view_unpublished` が無い利用者は、自分が公開した文書（`publishedby`）だけ。公開の処理（a=61・121）と Doc Manager の一括の公開が使う |
@@ -230,7 +230,7 @@
 | `documentGroupDeletionImpact($groupId)` | 文書グループを消すと起きること（非公開でなくなる文書の数・両側の結びつき・TV の制限。印の節） |
 | `documentGroupDeleteDenial($groupId)` | 文書グループを削除してよいか（両側に結びつきがあれば両方の権限が要る。印の節） |
 | `isAllowroot()` | `udperms_allowroot` の設定を管理者の判定込みで返す（`bypassesDocumentGroups()` または `udperms_allowroot`）。`use_udperms` は見ないので、ルートに置けるかの判定には使わず `canPlaceAtRoot()` を使う |
-| `canUseRootAsParent()` | ルートを親にできるか。`canPlaceAtRoot()` と `isInAllowedParents(0)` の両方。新規作成の権限は見ない。`canCreateDocumentUnder()`・`parentChangeDeniedMessage()`・親の選択・移動の画面が使う |
+| `canUseRootAsParent()` | ルートを親にできるか。`canPlaceAtRoot()` と `isInAllowedParents(0)` の両方。新規作成の権限は見ない。`canCreateDocumentUnder()`・`parentChangeDeniedMessage()`・親の選択・移動の画面・ツリーのドラッグが使う |
 | `canPlaceAtRoot()` | 文書をルート（親が 0）に置いてよいか（`use_udperms` が無効、または `isAllowroot()`）。許可するリソースの範囲（`isInAllowedParents(0)`）は混ぜない別の判定 |
 | `isInAllowedParents($id)` ほか | 許可するリソースの範囲の判定（次の節） |
 | `isAdmin()` | 定義は「管理者」の判定の節。同じ式を書き写さずにこれを呼ぶ |
@@ -280,7 +280,8 @@
 | --- | --- | --- |
 | `isInAllowedParents($id)` | 1 つの文書が範囲の中か。祖先を `getAncestorIds()` で DB の親からたどる | 文書の編集画面の入口（`documentEditorDenial()` 経由）・`canOpenDocumentEditor()`・`canCreateDocumentUnder()`・文書の情報（`manager/actions/document/document_data.static.php`）・リソース一覧のボタン・戻り先・パンくず（`manager/actions/document/resources_list.static.php`）・文書を変える処理（保存・移動・複製・公開の切り替え・削除・元に戻す・ドラフトの保存と公開など。`manager/processors/document/` 以下）・移動先の親の確認（`parentChangeDeniedMessage()`） |
 | `allowedDocsCondition($alias)` | 範囲の中の文書に絞る SQL の条件式（前に `AND` を付けない。制限なしなら空文字）。許可した親から子孫の ID を集めて `IN` で絞る | ツリーの子の問い合わせ（`manager/frames/nodes.php`）・親の選択・`documentScopeCondition()`（管理画面の検索・予約の一覧・システム情報・Doc Manager） |
-| `getUserAllowedDocs()` | 範囲の中の文書の ID の配列。戻り値は 3 通りで、制限なしは `[]`、正しい ID が 1 つも無いときは `''`、それ以外は ID の配列（リクエスト内でキャッシュ） | `allowedDocsCondition()`・`isContainAllowed()` |
+| `isInAllowedDocs($id)` | 範囲の中か（頂点へたどる途中の祖先は含まない）。答えは `isInAllowedParents()` と同じで、行ごとには問い合わせない（`getUserAllowedDocs()` のキャッシュを見る）。表示用 | ツリーの行の `is-out-of-scope`（ドラッグで動かせない・落とせない印）・`isContainAllowed()` |
+| `getUserAllowedDocs()` | 範囲の中の文書の ID の配列。戻り値は 3 通りで、制限なしは `[]`、正しい ID が 1 つも無いときは `''`、それ以外は ID の配列（リクエスト内でキャッシュ） | `allowedDocsCondition()`・`isInAllowedDocs()` |
 | `isContainAllowed($id)` | ツリー・一覧に出してよいか。範囲の中、または範囲の頂点へたどる途中の祖先なら true。行ごとには問い合わせない（最初の 1 回だけ `getUserAllowedDocs()` と `allowedParentAncestorIds()` が読んでキャッシュする） | ツリーとリソース一覧の行 |
 | `allowedParentAncestorIds()` | 許可した親それぞれの祖先の ID（ツリーに出す・初期に開くために使う） | ツリーの初期表示（`manager/frames/tree.php`）・`isContainAllowed()` |
 | `isAllowed($id)` | `isInAllowedParents()` と同じ判定。`$id` が 0 のときはリクエストの `pid` を見る（`pid` が無ければ true）。外部のコードが使うことがあるので残している | 新しいコードは `isInAllowedParents()` を使う |
