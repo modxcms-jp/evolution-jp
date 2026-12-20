@@ -58,6 +58,7 @@
 | `published`・`deleted`・`hasdraft`・`haschildren` | 公開・ゴミ箱・下書きがある・操作に巻き込まれる子がある（`1` か `0`）。メニューの項目と、確認の文を決める |
 | `screen` | 行を押したときに開く画面の番号（`27` 編集・`3` 文書の情報・`120` 子の一覧） |
 | `rowclass` | 行の class に足す文字（先頭に空白。`is-leaf`＝＋－が無い、`is-folder`＝フォルダー、`is-out-of-scope`＝動かせない） |
+| `expanded` | 行に足す属性（先頭に空白。子のあるフォルダーで ` aria-expanded="true"` か `"false"`。ページでは空） |
 | `id`・`parent` | 番号と、親の番号 |
 | `toggle`・`children` | ＋－の画像と、子の入れ物の HTML（ページでは空） |
 | `_lang_click_to_context` | アイコンにマウスを乗せたときの説明 |
@@ -84,20 +85,21 @@ if ($modx->event->name === 'OnManagerNodeRender') {
 
 ### 行を丸ごと替えるときに要る形
 
-`tpl` を替えるか、`OnManagerNodeRender` で別の HTML を返す。押す・右クリック・開閉・ドラッグは、次の形の要素を見て動く。無い部分の動きは無くなる（＋－と子の入れ物は、両方を置くか、両方を無くす）。
+`tpl` を替えるか、`OnManagerNodeRender` で別の HTML を返す。押す・右クリック・開閉・ドラッグは、次の形の要素を見て動く。無い部分の動きは無くなる（`aria-expanded`・＋－・子の入れ物は、全部を置くか、全部を無くす）。
 
 ```html
 <div id="node12" class="tree-node" data-id="12" data-parent="3" data-title="名前" data-preview-url="http://…/12.html"
      data-published="1" data-deleted="0" data-draft="0" data-has-children="1" data-screen="27">
-  <div class="tree-row is-folder">
+  <div class="tree-row is-folder" aria-expanded="false">
     <img class="tree-toggle" src="…"><img class="tree-node-icon" src="…"><span class="treeNode">名前 [12]</span>
   </div>
-  <div id="c12" class="tree-children" style="display:none;"></div>
+  <div id="c12" class="tree-children"></div>
 </div>
 ```
 
 - `.tree-row` は `#node12` のすぐ下に置く。`.tree-toggle` は押すと開閉、`.tree-node-icon` は押すとメニュー、`.treeNode` は押すと `data-screen` の画面を開く
-- 子の入れ物 `#c12` は、`tpl` では `[+children+]` と書く。`node` を組み立て直すときは `children` の値を入れる。開いているフォルダーでは、この中の印（`<!--tree-children-->`）が、イベントのあとで子の行に置き換わる。印が無ければ、子は出ない
+- 開いているかは、`.tree-row` の `aria-expanded` だけで決まる。`tpl` では `<div class="tree-row[+rowclass+]"[+expanded+]>` と書く
+- 子の入れ物 `#c12` は、`.tree-row` の後ろに並べる（`aria-expanded="false"` のとき、CSS が隠す）。`tpl` では `[+children+]` と書く。`node` を組み立て直すときは `children` の値を入れる。開いているフォルダーでは、この中の印（`<!--tree-children-->`）が、イベントのあとで子の行に置き換わる。印が無ければ、子は出ない
 - 属性の値は `hsc()`、`tpl` に直接書くときは `hsc_for_tpl()` でエスケープする
 
 ## エレメントの一覧からの操作（a=144）で動くイベント

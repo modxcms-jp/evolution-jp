@@ -36,7 +36,7 @@
 
 - サーバー側: `manager()->notice($message, ['label' => ボタンの文字, 'post' => 押したときに POST する URL])`。押すと `EvoCsrf.post()` で送る（CSRF トークンが付く）。送り先は状態を変える操作なので、`csrfProtectedActions()`（`manager/includes/csrf_token.php`）に載せる
 - JS: `EvoNotice.show(message, {action: {label, post}})`
-- JS（本文の画面を移さない処理）: `post` の代わりに `onPress`（関数）を渡す。`EvoNotice.show(message, {action: {label, onPress}})`。`onPress` は `true`・`false` か、それで解決する Promise を返す。`false`（送らなかった・失敗した）なら、知らせを残してボタンを押せる状態に戻す。使っているのは、リソースツリーのドラッグの「元に戻す」（`tree.js` の `undoTreePlacement()`）
+- JS（本文の画面を移さない処理）: `post` の代わりに `onPress`（関数）を渡す。`EvoNotice.show(message, {action: {label, onPress}})`。`onPress` は `true`・`false` か、それで解決する Promise を返す。`false`（送らなかった・失敗した）なら、知らせを残してボタンを押せる状態に戻す。使っているのは、リソースツリーのドラッグの「元に戻す」（`resource-tree.js` の `undoTreePlacement()`）
 - 10 秒で消える（読んで、押すまでの時間が必要なため）。乗せている間・中にフォーカスがある間は消さないのは、文だけの知らせと同じ
 - 押すとボタンを押せなくし（二度押しで 2 回送らない）、送ってから知らせを閉じる。未保存の確認でキャンセルされて送らなかったとき（`EvoCsrf.post()` が `false` を返す）は、知らせを残し、ボタンを押せる状態に戻す
 - キーボードでは F8 で、いちばん新しい知らせのボタンへフォーカスが移る（`#evoNotice` は body の最後にあり、Tab では遠いため。ボタンには `aria-keyshortcuts="F8"` と、`title` に「元に戻す (F8)」が付く）。Enter・Space で押す。フォーカスが知らせの中にあるときの Esc は、知らせを閉じて、フォーカスを F8 の前の場所へ戻す。ボタンを持つ知らせがないときの F8 は何もしない
