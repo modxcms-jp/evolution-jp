@@ -25,6 +25,18 @@ final class ResourceTreeView
         'image/png' => 'tree_page_png',
     ];
 
+    /**
+     * 行のひな形。値は placeholders()。プラグインから見た形は assets/docs/events-and-plugins.md の「リソースツリーのイベント」。
+     * data 属性は、子リソースの一覧の行（resources_list.static.php）と同じ名前。data-screen は、押したときに開く画面（action の番号）
+     */
+    private const TEMPLATE = <<<'EOT'
+<div id="node[+id+]" class="tree-node" data-id="[+id+]" data-parent="[+parent+]" data-title="[+pagetitle+]" data-preview-url="[+url+]"
+ data-published="[+published+]" data-deleted="[+deleted+]" data-draft="[+hasdraft+]" data-has-children="[+haschildren+]" data-screen="[+screen+]">
+<div class="tree-row[+rowclass+]">[+toggle+]<img class="tree-node-icon" src="[+icon+]" title="[+_lang_click_to_context+]"
+><span class="treeNode" title="[+alt+]">[+draftDisplay+][+nodetitleDisplay+]</span>[+pageIdDisplay+]</div>[+children+]</div>
+
+EOT;
+
     /** 開いているフォルダーの行の、子が入る場所。プラグインに閉じた HTML を渡したあとで、子の行に置き換える */
     private const CHILDREN_MARK = '<!--tree-children-->';
 
@@ -47,30 +59,30 @@ final class ResourceTreeView
         $this->shownRows = $shownRows;
     }
 
-    /** $parent の子の行。$indent は $parent の深さ（根は 1） */
-    public function children(int $parent, int $indent): string
+    /** $parent の子の行 */
+    public function children(int $parent): string
     {
         $where = $this->childrenWhere($parent);
         $limit = $this->limit($parent);
         if ($limit === 0) {
-            return $this->rows($this->select('isfolder=1 AND ' . $where, '', true), $indent);
+            return $this->rows($this->select('isfolder=1 AND ' . $where, '', true));
         }
         $result = $this->select($where);
         $count = db()->count($result);
         if ($limit === null || $count <= $limit) {
-            return $count ? $this->rows($result, $indent) : $this->emptyRow();
+            return $count ? $this->rows($result) : $this->emptyRow();
         }
 
-        $output = $this->rows($this->select('isfolder=1 AND ' . $where), $indent);
+        $output = $this->rows($this->select('isfolder=1 AND ' . $where));
         // フォルダーとページの境目の印。ここをまたぐと番号の順と画面の並びが合わないので、tree.js はそれぞれの中だけで並べ替えさせる
         $output .= '<span hidden data-tree-split></span>';
         return $output . (empty($this->shownRows[$parent])
-            ? $this->moreRow($indent, $parent, 0, $this->countPages($parent))
-            : $this->more($parent, $indent, 0, $this->shownRows[$parent]));
+            ? $this->moreRow(0, $this->countPages($parent))
+            : $this->more($parent, 0, $this->shownRows[$parent]));
     }
 
     /** 件数超過で省略したページの続きを $offset 件目から返す。$length はその件数（省略時は limit_by_container） */
-    public function more(int $parent, int $indent, int $offset, ?int $length = null): string
+    public function more(int $parent, int $offset, ?int $length = null): string
     {
         $limit = (int)config('limit_by_container');
         if ($parent === 0 || $limit <= 0) {
@@ -79,8 +91,7 @@ final class ResourceTreeView
         $limit = $length ?? $limit;
         $remaining = $this->countPages($parent) - $offset - $limit;
         $result = $this->select($this->pagesWhere($parent), sprintf('%d,%d', $offset, $limit));
-        return $this->rows($result, $indent)
-            . $this->moreRow($indent, $parent, $offset + db()->count($result), $remaining);
+        return $this->rows($result) . $this->moreRow($offset + db()->count($result), $remaining);
     }
 
     /** すべて展開で開いたフォルダーの ID。tree.js の expandTree() が開閉状態（openedArray）に入れて保存する */
@@ -177,79 +188,83 @@ final class ResourceTreeView
         return ($access === '' ? '' : 'AND ' . $access) . (ResourceTree::showsDeleted() ? '' : " AND {$alias}.deleted=0");
     }
 
-    private function rows($result, int $indent): string
+    private function rows($result): string
     {
         $output = '';
         while ($row = db()->getRow($result)) {
-            $id = $row['id'];
-            if (!manager()->isContainAllowed($id)) {
+            if (!manager()->isContainAllowed($row['id'])) {
                 continue;
             }
-            $ph = $this->placeholders($row);
-            if (!$row['isfolder']) {
-                $output .= $this->node($this->pageTemplate(), $ph);
-                continue;
-            }
-
-            $hasChildren = (bool)$row['has_children'];
-            $ph['fid'] = "'f{$id}'";
-            $ph['indent'] = $indent + 1;
-            $ph['private_status'] = ($row['privateweb'] == 1 || $row['privatemgr'] == 1) ? '1' : '0';
-            if ($hasChildren && !in_array(config('tree_page_click'), [27, 3])) {
-                $ph['ca'] = 'doclist';
-            }
+            $id = (int)$row['id'];
             // 子の無いフォルダは開かない（開いた状態として保存されてしまう）
-            $open = $hasChildren
+            $open = $row['isfolder'] && $row['has_children']
                 && ($this->expandAll === 1 || ($this->expandAll === 2 && in_array($id, $this->opened)));
-            $sign = $open ? 'minusnode' : 'plusnode';
-            $ph["_style_tree_{$sign}"] = style(($row['has_child_folders'] ?? true) ? "tree_{$sign}" : 'tree_blanknode');
-            $node = $this->node($hasChildren ? $this->folderTemplate($open) : $this->pageTemplate(), $ph);
+            $node = $this->node($this->placeholders($row, $open));
             // プラグインが行を丸ごと替えて、子の入る場所が無くなった行には、子を出さない
             if ($open && strpos($node, self::CHILDREN_MARK) !== false) {
                 if ($this->expandAll === 1) {
-                    $this->expanded[] = (int)$id;
+                    $this->expanded[] = $id;
                 }
-                $node = str_replace(self::CHILDREN_MARK, $this->children((int)$id, $indent + 1), $node);
+                $node = str_replace(self::CHILDREN_MARK, $this->children($id), $node);
             }
             $output .= $node;
         }
         return $output;
     }
 
-    /** 行のひな形に差し込む値。OnManagerNodePrerender・OnManagerNodeRender にも渡る */
-    private function placeholders(array $row): array
+    /**
+     * 行のひな形に差し込む値。OnManagerNodePrerender・OnManagerNodeRender にも渡る。
+     * 題名・URL などの文字は、値の中の [+id+] などがひな形のタグとして置き換わらないように、hsc_for_tpl() で入れる
+     */
+    private function placeholders(array $row, bool $open): array
     {
         $id = $row['id'];
         $draft = $row['adopt_failed'] ? 'failed' : $row['status'];
+        // 子の入れ物と＋－があるフォルダー。子の無いフォルダーは、ページと同じ形で出す
+        $expandable = $row['isfolder'] && $row['has_children'];
+        $click = config('tree_page_click');
         $title = sprintf(
             '<span class="%s tree-node-title">%s</span>',
             $this->nodeClass($row),
-            mb_convert_kana($this->nodeTitle($row), 'Kas')
+            hsc_for_tpl(mb_convert_kana($this->nodeTitle($row), 'Kas'))
         );
         $number = sprintf('<span>[%s%s]</span>', globalv('modx_textdir') === 'rtl' ? '&rlm;' : '', $id);
 
         return [
             'id' => $id,
-            'hasdraft' => $draft ? 1 : 0,
-            'haschildren' => (int)$row['has_affected_children'],
-            // tree.js のドラッグが見る行の印。is-folder: フォルダー（子が無くて、ページと同じ形で出す行も）。
-            // is-out-of-scope: 動かせない・移動先にできない行（文書グループで届かない、許可するリソースの範囲の外）
-            'rowclass' => ($row['isfolder'] ? ' is-folder' : '')
-                . ($row['has_access'] && manager()->isInAllowedDocs($id) ? '' : ' is-out-of-scope'),
-            'alt' => $this->alt($row),
             'parent' => $row['parent'],
-            'pagetitle' => hsc(js_literal($row['pagetitle'])),
-            'url' => hsc(js_literal(evo()->makeUrl($id, '', '', 'full'))),
+            'pagetitle' => hsc_for_tpl($row['pagetitle']),
+            'url' => hsc_for_tpl(evo()->makeUrl($id, '', '', 'full')),
             'published' => $row['published'],
             'deleted' => $row['deleted'],
+            'hasdraft' => $draft ? 1 : 0,
+            'haschildren' => (int)$row['has_affected_children'],
+            'screen' => $click == 3 ? 3 : ($expandable && $click != 27 ? 120 : 27),
+            // is-leaf: ＋－の無い行。ほかは tree.js のドラッグが見る印。is-folder: フォルダー（子が無くて、ページと同じ形で出す行も）。
+            // is-out-of-scope: 動かせない・移動先にできない行（文書グループで届かない、許可するリソースの範囲の外）
+            'rowclass' => ($expandable ? '' : ' is-leaf') . ($row['isfolder'] ? ' is-folder' : '')
+                . ($row['has_access'] && manager()->isInAllowedDocs($id) ? '' : ' is-out-of-scope'),
+            'toggle' => $expandable ? $this->toggle($row, $open) : '',
+            'icon' => $this->icon($row),
+            '_lang_click_to_context' => lang('click_to_context'),
+            'alt' => $this->alt($row),
+            'draftDisplay' => config('enable_draft') ? $this->draftIcon($draft) : '',
             'nodetitleDisplay' => sessionv('tree_sortby') === 'id' ? "{$number} {$title}" : "{$title} {$number}",
             'pageIdDisplay' => '',
-            'draftDisplay' => config('enable_draft') ? $this->draftIcon($draft) : '',
-            '_lang_click_to_context' => lang('click_to_context'),
-            'pid' => "'p{$id}'",
-            'icon' => $this->icon($row),
-            'ca' => config('tree_page_click') == 3 ? 'docinfo' : 'open',
+            'children' => $expandable ? sprintf(
+                '<div id="c%s" class="tree-children" style="display:%s;">%s</div>',
+                $id,
+                $open ? 'block' : 'none',
+                $open ? self::CHILDREN_MARK : ''
+            ) : '',
         ];
+    }
+
+    /** ＋－。フォルダーだけを出すときに、子のフォルダーが無ければ、幅だけを取る画像にする */
+    private function toggle(array $row, bool $open): string
+    {
+        $icon = ($row['has_child_folders'] ?? true) ? ($open ? 'tree_minusnode' : 'tree_plusnode') : 'tree_blanknode';
+        return sprintf('<img class="tree-toggle" src="%s">&nbsp;', style($icon));
     }
 
     private function nodeTitle(array $row): string
@@ -270,7 +285,7 @@ final class ResourceTreeView
         } elseif (in_array($source, self::DATE_FIELDS, true)) {
             $title = $row['node_date'] ? evo()->toDateFormat($row['node_date']) : '- - -';
         }
-        return evo()->hsc(str_replace(["\r\n", "\n", "\r"], ' ', $title));
+        return str_replace(["\r\n", "\n", "\r"], ' ', $title);
     }
 
     private function nodeClass(array $row): string
@@ -326,7 +341,7 @@ final class ResourceTreeView
     /** 行にマウスを乗せたときの説明 */
     private function alt(array $row): string
     {
-        return hsc(implode("\n", [
+        return hsc_for_tpl(implode("\n", [
             "[{$row['id']}] ",
             lang('alias') . ': ' . ($row['alias'] ?: '-'),
             lang('resource_opt_menu_index') . ': ' . $row['menuindex'],
@@ -337,8 +352,9 @@ final class ResourceTreeView
     }
 
     /** ひな形に値を差し込む。プラグインは、ひな形と値（Prerender）・できた行（Render）を差し替えられる */
-    private function node(string $tpl, array $param): string
+    private function node(array $param): string
     {
+        $tpl = self::TEMPLATE;
         $event = evo()->event;
         $param['tpl'] = &$tpl;
         $event->vars = &$param;
@@ -356,17 +372,15 @@ final class ResourceTreeView
         return is_array($output) ? implode("\n", $output) : '';
     }
 
-    private function moreRow(int $indent, int $parent, int $offset, int $remaining): string
+    private function moreRow(int $offset, int $remaining): string
     {
         if ($remaining <= 0) {
             return '';
         }
         return sprintf(
-            '<div class="moreNode tree-row is-leaf" style="white-space:nowrap;"><img src="%s">&nbsp;<span class="emptyNode" style="cursor:pointer;" onclick="loadMoreNodes(this,%d,%d,%d);">%s</span></div>',
-            style('tree_deletedpage'),
-            $indent,
-            $parent,
+            '<div class="moreNode tree-row is-leaf" data-offset="%d"><img src="%s">&nbsp;<span class="emptyNode">%s</span></div>',
             $offset,
+            style('tree_deletedpage'),
             str_replace('[+count+]', $remaining, lang('tree_show_more'))
         );
     }
@@ -374,66 +388,9 @@ final class ResourceTreeView
     private function emptyRow(): string
     {
         return sprintf(
-            '<div class="tree-row is-leaf" style="white-space:nowrap;"><img src="%s">&nbsp;<span class="emptyNode">%s</span></div>',
+            '<div class="tree-row is-leaf"><img src="%s">&nbsp;<span class="emptyNode">%s</span></div>',
             style('tree_deletedpage'),
             lang('empty_folder')
         );
-    }
-
-    private function pageTemplate(): string
-    {
-        return <<<'EOT'
-<div
-	id="node[+id+]"
-	p="[+parent+]"
-	style="white-space: nowrap;"
-><div class="tree-row is-leaf[+rowclass+]"><img
-	id="p[+id+]"
-	title="[+_lang_click_to_context+]"
-	class="tree-node-icon"
-	src="[+icon+]"
-	onclick="showPopup([+id+],[+pagetitle+],[+published+],[+deleted+],[+hasdraft+],[+haschildren+],event);return false;"
-	oncontextmenu="this.onclick(event);return false;"
-	onmousedown="itemToChange=[+id+]; selectedObjectName=[+pagetitle+]; selectedObjectDeleted=[+deleted+]; selectedObjectUrl=[+url+]"
-/><span
-	p="[+parent+]"
-	onclick="if(parent.tree.ca=='open'||parent.tree.ca=='docinfo'||parent.tree.ca=='doclist') parent.tree.ca='[+ca+]';treeAction([+id+], [+pagetitle+]); setSelected(this);"
-	class="treeNode"
-	onmousedown="itemToChange=[+id+]; selectedObjectName=[+pagetitle+]; selectedObjectDeleted=[+deleted+]; selectedObjectUrl=[+url+];"
-	oncontextmenu="document.getElementById([+pid+]).onclick(event);return false;"
-	title="[+alt+]">[+draftDisplay+][+nodetitleDisplay+]</span>[+pageIdDisplay+]</div></div>
-
-EOT;
-    }
-
-    private function folderTemplate(bool $open): string
-    {
-        $cursor = $open ? 'cursor:pointer;' : 'cursor: pointer';
-        $sign = $open ? 'minusnode' : 'plusnode';
-        $display = $open ? 'display:block;">' . self::CHILDREN_MARK : 'display:none;">';
-        return <<<EOT
-<div id="node[+id+]" p="[+parent+]" style="white-space: nowrap;"><div class="tree-row[+rowclass+]"><img
-	id="s[+id+]"
-	style="{$cursor}"
-	src="[+_style_tree_{$sign}+]"
-	onclick="toggleNode(this,[+indent+],[+id+],0,[+private_status+]); return false;"
-	oncontextmenu="this.onclick(event); return false;"
-/>&nbsp;<img
-	id="f[+id+]"
-	title="[+_lang_click_to_context+]"
-	class="tree-node-icon"
-	src="[+icon+]"
-	onclick="showPopup([+id+],[+pagetitle+],[+published+],[+deleted+],[+hasdraft+],[+haschildren+],event);return false;"
-	oncontextmenu="this.onclick(event);return false;"
-	onmousedown="itemToChange=[+id+]; selectedObjectName=[+pagetitle+]; selectedObjectDeleted=[+deleted+]; selectedObjectUrl=[+url+];"
-/><span
-	onclick="if(parent.tree.ca=='open'||parent.tree.ca=='docinfo'||parent.tree.ca=='doclist') parent.tree.ca='[+ca+]';treeAction([+id+], [+pagetitle+]); setSelected(this);"
-	class="treeNode"
-	onmousedown="itemToChange=[+id+]; selectedObjectName=[+pagetitle+]; selectedObjectDeleted=[+deleted+]; selectedObjectUrl=[+url+];"
-	oncontextmenu="document.getElementById([+fid+]).onclick(event);return false;"
-	title="[+alt+]"
->[+draftDisplay+][+nodetitleDisplay+]</span>[+pageIdDisplay+]</div><div id="c[+id+]" class="tree-children" style="{$display}</div></div>
-
-EOT;
     }
 }

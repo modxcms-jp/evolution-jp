@@ -298,8 +298,8 @@ body.evo-shell #treeRoot {
     margin-top: var(--space-1, 4px);
 }
 
-/* サイト名の行（アイコンとサイト名）は、ツリーの項目（nodes.php の行の white-space: nowrap）と同じく、ツリーの幅を狭めても折り返さない */
-#treeHolder .tree-root-row {
+/* ツリーの行とサイト名の行は、ツリーの幅を狭めても折り返さない */
+#treeHolder :is(.tree-node, .tree-row, .tree-root-row) {
     white-space: nowrap;
 }
 
@@ -352,8 +352,8 @@ body.evo-shell #treeRoot {
     text-overflow: ellipsis;
 }
 
-/* ツリーの行のアイコン（押すと右クリックメニュー）。乗ったときに地を付ける */
-.tree-node-icon {
+/* ＋－と、ツリーの行のアイコン（押すと右クリックメニュー）。アイコンは、乗ったときに地を付ける */
+:is(.tree-toggle, .tree-node-icon) {
     cursor: pointer;
 }
 

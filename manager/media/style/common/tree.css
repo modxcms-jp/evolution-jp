@@ -63,6 +63,11 @@
         cursor: default;
     }
 
+    /* 「残り N 件を表示」は押せる */
+    .moreNode .emptyNode {
+        cursor: pointer;
+    }
+
     .notInMenuNode {
         color: var(--tree-not-in-menu-color, #777);
         text-decoration: none;
