@@ -357,6 +357,144 @@ function check(name, ok, detail = '') {
         }
         sql(`DELETE FROM ${contentTable} WHERE id IN (${undoIds})`);
 
+        // 2-2h. リソースツリーのドラッグでの移動（a=146）と、知らせの「元に戻す」（a=145 の format=json）。
+        // 本文で別のリソースを書きかけのまま動かし、書きかけの入力・編集中の印（active_users）・開いているフォルダー・
+        // ツリーのスクロールが変わらないことも見る
+        const treeIds = '99911,99912,99913,99914,99915,99916,99917,99918';
+        const treeState = () => sql(`SELECT GROUP_CONCAT(CONCAT(id,':',parent,':',menuindex,':',isfolder) ORDER BY id SEPARATOR ' ') FROM ${contentTable} WHERE id IN (${treeIds})`);
+        const treeStart = '99911:0:90:1 99912:99911:3:0 99913:99911:4:1 99914:99913:0:0 99915:0:91:0 99916:0:92:1 99917:99916:0:0 99918:0:93:0';
+        const treeRow = id => page.locator(`#node${id} > .tree-row`);
+        const activeUser = () => sql(`SELECT CONCAT(action,':',id) FROM ${config.tablePrefix}active_users WHERE username='${config.adminUser}'`);
+        const treeView = () => page.evaluate(() => ({
+            opened: [...document.querySelectorAll('#treeRoot .tree-children')].filter(b => b.style.display === 'block').map(b => b.id).join(','),
+            scroll: document.getElementById('treePane').scrollTop,
+            input: document.querySelector('#mainPane [name="pagetitle"]').value,
+            dirty: window.documentDirty,
+        }));
+        // 行の名前をつかみ、落とす先の行の真ん中まで動かして離す。離す直前の印（is-drop-into）の付いた行を返す
+        const dragTreeRow = async (id, toId) => {
+            const from = await treeRow(id).locator(':scope > span').boundingBox();
+            const to = await treeRow(toId).locator(':scope > span').boundingBox();
+            await page.mouse.move(from.x + 12, from.y + from.height / 2);
+            await page.mouse.down();
+            await page.mouse.move(from.x + 18, from.y + from.height / 2, { steps: 3 });
+            await page.mouse.move(to.x + 12, to.y + to.height / 2, { steps: 6 });
+            // dragover は間を空けて届くので、最後の位置の印になるまで待つ
+            await page.waitForTimeout(300);
+            await page.mouse.move(to.x + 14, to.y + to.height / 2);
+            await page.waitForTimeout(100);
+            const dragging = await page.evaluate(() => document.querySelectorAll('#treeHolder .is-dragging').length);
+            const mark = await page.evaluate(() => [...document.querySelectorAll('#treeHolder .is-drop-into')].map(r => r.parentNode.id).join(','));
+            await page.mouse.up();
+            await waitForIdle(page);
+            return { dragging, mark };
+        };
+        const treeNotice = () => page.evaluate(() => [...document.querySelectorAll('#evoNotice .evo-notice:not(.is-leaving) .evo-notice-message')].map(n => n.textContent).join('/'));
+        const clearTreeNotice = () => page.evaluate(() => document.querySelectorAll('#evoNotice .evo-notice').forEach(n => n.remove()));
+        const treePosts = [];
+        const onTreePost = r => { const m = /[?&]a=(145|146)(&|$)/.exec(r.url()); if (r.request().method() === 'POST' && m) { treePosts.push(`${m[1]}:${r.status()}`); } };
+        sql(`DELETE FROM ${contentTable} WHERE id IN (${treeIds})`);
+        sql(`INSERT INTO ${contentTable} (id, type, contentType, pagetitle, parent, isfolder, menuindex, published, alias, content) VALUES
+            (99911, 'document', 'text/html', 'smoke tree A', 0, 1, 90, 1, 'smoke-tree-a', ''),
+            (99912, 'document', 'text/html', 'smoke tree A-1', 99911, 0, 3, 1, 'smoke-tree-a-1', ''),
+            (99913, 'document', 'text/html', 'smoke tree A-2', 99911, 1, 4, 1, 'smoke-tree-a-2', ''),
+            (99914, 'document', 'text/html', 'smoke tree A-2-1', 99913, 0, 0, 1, 'smoke-tree-a-2-1', ''),
+            (99915, 'document', 'text/html', 'smoke tree B', 0, 0, 91, 1, 'smoke-tree-b', ''),
+            (99916, 'document', 'text/html', 'smoke tree C', 0, 1, 92, 1, 'smoke-tree-c', ''),
+            (99917, 'document', 'text/html', 'smoke tree C-1', 99916, 0, 0, 1, 'smoke-tree-c-1', ''),
+            (99918, 'document', 'text/html', 'smoke tree D', 0, 0, 93, 1, 'smoke-tree-d', '')`);
+        const treeViewport = page.viewportSize();
+        await page.setViewportSize({ width: 1280, height: 380 });
+        await page.goto(config.manager + 'index.php?a=27&id=99918');
+        await waitForIdle(page);
+        for (const id of [99911, 99913, 99916]) {
+            await page.locator(`#s${id}`).click();
+            await page.waitForSelector(`#c${id} .tree-row`, { timeout: 15000 }).catch(() => {});
+        }
+        await waitForIdle(page);
+        await page.evaluate(() => {
+            document.getElementById('treePane').scrollTop = 100000;
+            const title = document.querySelector('#mainPane [name="pagetitle"]');
+            title.value = 'smoke tree D edited';
+            title.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+        const treeBefore = await treeView();
+        page.on('response', onTreePost);
+
+        const dropInto = await dragTreeRow(99912, 99916);
+        const treeAfter = await treeView();
+        const treeMoved = treeState();
+        check('ツリーのドラッグ: 開いたフォルダーの上に落とすと、その子の末尾に入る',
+            dropInto.dragging === 1 && dropInto.mark === 'node99916' && treePosts.join() === '146:200'
+            && treeMoved === treeStart.replace('99912:99911:3:0', '99912:99916:1:0')
+            && await page.locator('#c99916 > #node99912').isVisible() && await treeNotice() === '移動しました。URL が変わりました。',
+            JSON.stringify({ dropInto, treePosts, treeMoved, notice: await treeNotice() }));
+        check('ツリーのドラッグ: 開いているフォルダー・スクロール・本文の書きかけ・編集中の印が変わらない',
+            treeBefore.opened.split(',').length >= 3 && treeBefore.scroll > 0 && treeBefore.dirty === true
+            && JSON.stringify(treeAfter) === JSON.stringify(treeBefore) && activeUser() === '27:99918',
+            JSON.stringify({ treeBefore, treeAfter, activeUser: activeUser() }));
+
+        treePosts.length = 0;
+        await page.locator('#evoNotice .evo-notice-action').last().click();
+        await waitForIdle(page);
+        const treeUndone = await treeView();
+        check('ツリーのドラッグ: 「元に戻す」で元の親と並び順に戻り、本文は移らない',
+            treePosts.join() === '145:200' && treeState() === treeStart && (await treeNotice()).endsWith('元に戻しました。')
+            && JSON.stringify(treeUndone) === JSON.stringify(treeBefore) && /a=27&id=99918/.test(page.url()) && activeUser() === '27:99918'
+            && await page.locator('#c99911 > #node99912').isVisible(),
+            JSON.stringify({ treePosts, state: treeState(), notice: await treeNotice(), treeUndone, url: page.url(), activeUser: activeUser() }));
+
+        treePosts.length = 0;
+        await clearTreeNotice();
+        await dragTreeRow(99917, 99915);
+        check('ツリーのドラッグ: 子のないページの上に落とすと、フォルダーになって開き、落とした先と元の親の URL も知らせる',
+            treeState() === treeStart.replace('99915:0:91:0', '99915:0:91:1').replace('99916:0:92:1', '99916:0:92:0').replace('99917:99916:0:0', '99917:99915:1:0')
+            && await page.locator('#c99915 > #node99917').isVisible()
+            && await treeNotice() === '移動しました。URL が変わりました。「smoke tree C」の URL も変わりました。「smoke tree B」の URL も変わりました。',
+            JSON.stringify({ state: treeState(), notice: await treeNotice() }));
+        await page.locator('#evoNotice .evo-notice-action').last().click();
+        await waitForIdle(page);
+
+        treePosts.length = 0;
+        const dropChild = await dragTreeRow(99911, 99914);
+        check('ツリーのドラッグ: 自分の子孫の上では印が出ず、落としても何も起きない',
+            dropChild.dragging === 1 && dropChild.mark === '' && treePosts.length === 0 && treeState() === treeStart,
+            JSON.stringify({ dropChild, treePosts, state: treeState() }));
+
+        sql(`REPLACE INTO ${config.tablePrefix}active_users (internalKey, username, lasthit, id, action, ip) VALUES (99990, 'smoke-other', UNIX_TIMESTAMP(), 99912, '27', '127.0.0.1')`);
+        await clearTreeNotice();
+        await dragTreeRow(99912, 99916);
+        const lockedText = await page.locator('dialog.evo-dialog[open] .evo-dialog-message').textContent({ timeout: 5000 }).catch(() => '');
+        check('ツリーのドラッグ: ほかの人が編集中のリソースは断る',
+            treePosts.join() === '146:200' && /smoke-other さんが編集中です/.test(lockedText) && treeState() === treeStart && await treeNotice() === '',
+            JSON.stringify({ treePosts, lockedText, state: treeState() }));
+        await clickAlertOk(page);
+        sql(`DELETE FROM ${config.tablePrefix}active_users WHERE internalKey=99990`);
+
+        // 画面の印に頼らない、サーバーの確かめ
+        const placeDirect = await page.evaluate(async () => {
+            const post = async data => (await Evo.post('index.php?a=146', data)).json();
+            const undo = await Evo.post('index.php?a=145&format=json&token=' + '0'.repeat(32));
+            return {
+                get: (await fetch('index.php?a=146&id=99912&parent=99916&from=99911')).status,
+                undoGet: (await fetch('index.php?a=145&format=json')).status,
+                undoUnknown: (await undo.json()).ok,
+                noToken: (await fetch('index.php?a=146', { method: 'POST', headers: { 'X-CSRF-Token': 'x' }, body: new URLSearchParams({ id: 99912, parent: 99916, from: 99911 }) })).status,
+                unreadable: await post({ id: 99912, parent: 'x', from: 99911 }),
+                outdated: await post({ id: 99912, parent: 99916, from: 99915 }),
+                loop: await post({ id: 99911, parent: 99914, from: 0 }),
+            };
+        });
+        check('ツリーのドラッグ: GET・トークンなし・読めない値・古い親・循環を断り、何も変えない',
+            placeDirect.get === 405 && placeDirect.undoGet === 405 && placeDirect.undoUnknown === false && placeDirect.noToken === 403
+            && !placeDirect.unreadable.ok && !placeDirect.outdated.ok && placeDirect.outdated.reload === true && !placeDirect.loop.ok
+            && treeState() === treeStart,
+            JSON.stringify({ placeDirect, state: treeState() }));
+        page.off('response', onTreePost);
+        await page.evaluate(() => { window.documentDirty = false; });
+        sql(`DELETE FROM ${contentTable} WHERE id IN (${treeIds})`);
+        await page.setViewportSize(treeViewport);
+
         // 2-3. 上のメニュー（manager/frames/menu.php の $tabs）。管理者は 6 つのタブが出て、タブごとに 1 つの項目が出る。
         // 名前ではなく href で見る（表示名を変えても直さなくてよい）
         const menu = await page.evaluate(() => {
