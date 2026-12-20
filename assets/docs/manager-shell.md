@@ -42,6 +42,7 @@
     - 画面の移動・保存の応答を待っているとき（`EvoShell.isPaneLoading()`）。取り直すと、その結果を捨ててしまう。
     - 書きかけのとき（`EvoShell.isPaneDirty()`）。取り直しの応答を待つあいだに入力が始まったときも、差し替えない。
   - 投稿画面の欄は、取り直すかどうかに関わらず、先に応答の値へ合わせる（`tree.js` の `syncPaneFields()`）。動かしたリソースなら親・親の表示名・並び順、元の親・新しい親なら `isfolder`。古い値のまま保存すると、元の場所やフォルダーの状態へ戻るため。未保存の印（`documentDirty`）は変えない。値は a=146・a=145 の JSON が持つ（`EvoDocumentUndo::placement()`）。
+  - 応答を待つあいだに本文で押した保存は、欄を合わせ終えてから送る（`EvoShell.holdSubmit()`）。動かせなかったときも、欄をそのままにして送る。
   - 動かすリソースそのものを投稿画面で書きかけのときは、動かさずに知らせる。
   - ツリーからの操作（`ManagerAPI::PANE_KEEPING_ACTIONS`。a=145・146）は、`active_users` の行を置き換えず、`lasthit` だけを進める（`manager/includes/accesscontrol.inc.php`）。置き換えると、本文で編集しているリソースの編集中の印が消える。画面を移らない操作を足したら、この一覧にも足す。
   - 分かっている限界: ツリーの文字は、ドラッグでは選べない（コピーは投稿画面から）。
@@ -84,6 +85,10 @@
 - モーダルを閉じたときの背後の取り直しは、背後が未保存なら行わない（書きかけが消えるため）。モーダルで保存した内容は、背後を保存し直すか開き直すと反映される。
 - POST の通信失敗・セッション切れ（`X-Evo-Login`）・CSRF トークンの不一致（`text/plain` の 403）では、画面を変えず入力を残し、EvoDialog で知らせ、未保存の印を立てる。文は言語キー `shell_network_error`・`shell_session_expired`・`shell_save_rejected`・`shell_session_renewed`・`shell_session_lost` で、`header.inc.php` が `EvoShell` に渡す。セッション切れ・トークンの不一致のときは、先に `reportRejectedPost()` がメニューの `mainMenu.keepMeAlive({quiet: true})`（`manager/frames/menu.php`）を呼ぶ。ログイン状態の維持（`remember-login.md`）で同じユーザーのログインが戻っていれば、画面のトークン（`EvoCsrf.replaceToken()`）を差し替え、`shell_session_renewed`（もう一度保存してください）で知らせる。保存は自動でやり直さない。戻らなければ `shell_session_expired`・`shell_save_rejected`（別のタブでログインしてから、この画面に戻って保存する）で知らせる。5xx と HTML のエラー応答は、これまでどおり応答で画面を置き換える（PHP の致命的なエラー画面とセーフモードの案内のボタンを見せるため。この場合、入力は残らない）。
 - `keepMeAlive()` は 60 秒ごと・タブが見える状態に戻ったとき・回線が戻ったとき（後ろの 2 つは、前の確かめから 5 秒以内なら省く。登録は `window.__keepAliveEventsBound` で 1 回だけ）に `session_keepalive.php` を呼ぶ。応答が `renewed` なら画面のトークンを差し替える（JS の設定に写した CSRF トークンは使わず、送る時点で `EvoCsrf.token()` を読む）。HTTP エラー・空の応答・JSON でない応答は `'error'`（何もしない。5 秒の省略にも掛けない）。セッションがなく、入力中の作業（`EvoShell.hasUnsavedWork()`。`window.documentDirty`・モーダル・`dialog[open]` のどれかがあれば、フォーカスを動かさずに真。どれも無いときだけ、フォーカス中の欄を blur で確定してから `documentDirty` を見直す）があるときは、画面を開き直さず `shell_session_lost` を 1 回だけ知らせる（入力を失わないため）。なければ `EvoShell.refresh('page')` で管理画面を開き直す。
+- `EvoShell.holdSubmit(promise)` は、`promise` が終わる（失敗も含む）まで、本文（`#mainPane`）のフォームの POST を待たせ、終わった時点の欄の値で送る。本文の欄を書き換える処理の応答を待つときに使う。`promise` には、応答を待つところから欄を書き換え終えるまでを含める。
+  - 待つあいだも「送信中」の見た目を出し、同じフォームは二重に送らず、`isPaneLoading()` は `true` を返す。
+  - 待つあいだは、まだ保存していないので未保存の印を立てる。別の画面へ移ろうとすると確認が出て、移れば送らない。
+  - モーダルのフォーム・GET・本文の外のフォーム（`EvoCsrf.post()`）は待たせない。
 - `request()` は、本体（`#mainPane`）とモーダルを別に数えた番号を付け、最後に始めた要求の応答だけで画面を差し替える。古い応答は捨てる。POST は中断しないが、その後に別の画面を始めていれば、結果の画面で上書きしない（サーバーの処理は終わっている。結果の画面と、その中の知らせは出ない。ツリー・メニューの `refresh` だけ行う）。モーダルを閉じたときも番号を進め、遅れて届いた応答でモーダルを開き直さない。モーダルの保存の応答が閉じたあとに届いたときは、背後が未保存でなく、その間に本体で別の画面を始めていなければ背後を取り直し、別のモーダルが開いていれば、それを閉じるときの取り直しに任せる。
 - 番号の対象外: ダウンロード（`Content-Disposition: attachment` の応答は番号によらず保存するが、番号は進めるので、その前に始めた遷移は捨てられる）・アップロード・ツリーとメニューの部分更新（`reloadPartial()`）。
 - 「処理中」の表示は、始めた `request()` の数が 0 に戻るまで出す。

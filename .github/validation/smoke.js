@@ -498,17 +498,18 @@ function check(name, ok, detail = '') {
         page.off('response', onTreePost);
         await page.evaluate(() => { window.documentDirty = false; });
 
-        // 置く処理の応答が届く前後の、本文の操作。応答を止めておき、順を決めてから届ける
-        const holdResponse = async pattern => {
+        // 置く処理の応答が届く前後の、本文の操作。応答を止めておき、順を決めてから届ける。
+        // reply を渡すと、サーバーへ送らずにその応答を返す
+        const holdResponse = async (pattern, reply) => {
             let release;
             let arrived;
             const gate = new Promise(resolve => { release = resolve; });
             const reached = new Promise(resolve => { arrived = resolve; });
             await page.route(pattern, async route => {
-                const response = await route.fetch();
+                const answer = reply || { response: await route.fetch() };
                 arrived();
                 await gate;
-                await route.fulfill({ response });
+                await route.fulfill(answer);
             }, { times: 1 });
             return { release, reached };
         };
@@ -566,6 +567,97 @@ function check(name, ok, detail = '') {
             && sql(`SELECT pagetitle FROM ${contentTable} WHERE id=99912`) === 'smoke tree A-1 edited',
             JSON.stringify({ typedForm, state: treeState() }));
         sql(`UPDATE ${contentTable} SET parent=99911, menuindex=3 WHERE id=99912`);
+
+        // 応答が届く前に「更新」を押す。欄を合わせてから 1 回だけ送る。断られた・失敗したときも送り、
+        // 待つあいだに別の行を押したら、確認のあと、移れば送らず、とどまれば送る
+        const treeSaves = [];
+        const onTreeSave = r => {
+            if (r.method() === 'POST' && !/[?&]a=14[56](&|$)/.test(r.url()) && /name="pagetitle"/.test(r.postData() || '')) {
+                treeSaves.push(r.url());
+            }
+        };
+        const heldSave = () => page.evaluate(() => ({
+            loading: EvoShell.isPaneLoading(), dirty: window.documentDirty,
+            busy: !!document.querySelector('#mainPane form[data-tree-document].evo-submitting'),
+        }));
+        const treeTitle = () => sql(`SELECT pagetitle FROM ${contentTable} WHERE id=99912`);
+        const saveWhileHeld = async held => {
+            await held.reached;
+            await page.locator('#save a').click();
+            await page.waitForTimeout(200);
+            const state = { ...await heldSave(), sent: treeSaves.length };
+            held.release();
+            await waitForIdle(page);
+            return { ...state, total: treeSaves.length, title: treeTitle(), tree: treeState() };
+        };
+        const isHeldOnce = s => s.loading && s.dirty && s.busy && s.sent === 0 && s.total === 1;
+        const treeMovedState = treeStart.replace('99912:99911:3:0', '99912:99916:1:0');
+        page.on('request', onTreeSave);
+
+        await openTreeDocument(99912);
+        const heldSaving = await holdResponse(/[?&]a=146(&|$)/);
+        await dragTreeRow(99912, 99916, { settle: false });
+        await heldSaving.reached;
+        await page.locator('#mainPane [name="pagetitle"]').fill('smoke tree held 1');
+        const savedOnMove = await saveWhileHeld(heldSaving);
+        check('ツリーのドラッグ: 応答の前に「更新」を押すと、欄を合わせてから 1 回だけ送り、元の場所へ戻らない',
+            isHeldOnce(savedOnMove) && savedOnMove.title === 'smoke tree held 1' && savedOnMove.tree === treeMovedState,
+            JSON.stringify(savedOnMove));
+
+        sql(`UPDATE ${contentTable} SET parent=99911, menuindex=3 WHERE id=99912`);
+        await openTreeDocument(99912);
+        await dragTreeRow(99912, 99916);
+        treeSaves.length = 0;
+        const heldUndo = await holdResponse(/[?&]a=145(&|$)/);
+        await page.locator('#evoNotice .evo-notice-action').last().click();
+        const savedOnUndo = await saveWhileHeld(heldUndo);
+        check('ツリーのドラッグ: 「元に戻す」の応答の前に「更新」を押しても、戻した場所のまま保存する',
+            isHeldOnce(savedOnUndo) && savedOnUndo.tree === treeStart, JSON.stringify(savedOnUndo));
+
+        const savedOnFailure = [];
+        for (const [title, reply] of [
+            ['smoke tree held 2', { status: 200, contentType: 'application/json', body: '{"ok":false,"message":"refused"}' }],
+            ['smoke tree held 3', { status: 500, contentType: 'text/html', body: 'error' }],
+        ]) {
+            await openTreeDocument(99912);
+            treeSaves.length = 0;
+            const heldFailure = await holdResponse(/[?&]a=146(&|$)/, reply);
+            await dragTreeRow(99912, 99916, { settle: false });
+            await heldFailure.reached;
+            await page.locator('#mainPane [name="pagetitle"]').fill(title);
+            savedOnFailure.push(await saveWhileHeld(heldFailure));
+            await clickAlertOk(page);
+        }
+        check('ツリーのドラッグ: 移動が断られた・失敗したときも、待たせた「更新」を送る',
+            savedOnFailure.every((s, i) => isHeldOnce(s) && s.title === `smoke tree held ${i + 2}` && s.tree === treeStart),
+            JSON.stringify(savedOnFailure));
+
+        const leftWhileHeld = {};
+        for (const leave of [false, true]) {
+            await openTreeDocument(99912);
+            treeSaves.length = 0;
+            const heldLeaving = await holdResponse(/[?&]a=146(&|$)/);
+            await dragTreeRow(99912, 99916, { settle: false });
+            await heldLeaving.reached;
+            await page.locator('#mainPane [name="pagetitle"]').fill(`smoke tree leave ${leave}`);
+            // 2 回押すと、画面の側が未保存の印を消す。そのあとでも確認が出る
+            await page.evaluate(() => { document.querySelector('#save a').click(); document.querySelector('#save a').click(); });
+            let asked = 0;
+            page.once('dialog', dialog => { asked++; return leave ? dialog.accept() : dialog.dismiss(); });
+            await treeRow(99918).locator(':scope > span').click();
+            await page.waitForTimeout(200);
+            heldLeaving.release();
+            await waitForIdle(page);
+            leftWhileHeld[leave] = { asked, total: treeSaves.length, title: treeTitle(), tree: treeState(), url: page.url() };
+            sql(`UPDATE ${contentTable} SET parent=99911, menuindex=3 WHERE id=99912`);
+        }
+        page.off('request', onTreeSave);
+        check('ツリーのドラッグ: 「更新」を待たせているあいだに別の行を押すと確認が出る。とどまれば 1 回だけ送り、移れば送らない',
+            leftWhileHeld.false.asked === 1 && leftWhileHeld.false.total === 1 && leftWhileHeld.false.title === 'smoke tree leave false'
+            && leftWhileHeld.true.asked === 1 && leftWhileHeld.true.total === 0 && leftWhileHeld.true.title === 'smoke tree leave false'
+            && /a=27&id=99918/.test(leftWhileHeld.true.url)
+            && [leftWhileHeld.false, leftWhileHeld.true].every(s => s.tree === treeMovedState),
+            JSON.stringify(leftWhileHeld));
 
         // 元の親を開いたまま、最後の子を外へ出す。書きかけなら欄だけを合わせ、書きかけでなければ取り直す
         const emptied = treeStart.replace('99915:0:91:0', '99915:0:91:1').replace('99916:0:92:1', '99916:0:92:0').replace('99917:99916:0:0', '99917:99915:1:0');

@@ -727,19 +727,22 @@ function isPaneEditing(id) {
     return doc !== null && doc.id === id && EvoShell.isPaneDirty();
 }
 
-// 置く処理（a=146）・元に戻す処理（a=145 の format=json）を送り、結果のオブジェクトで解決する Promise を返す。
-// JSON でない応答（エラー、プラグインの exit）は、動かせなかったものとして扱う
-function postTreePlacement(url, data) {
+// 置く処理（a=146）・元に戻す処理（a=145 の format=json）を送り、onResult の返り値で解決する Promise を返す。
+// JSON でない応答（エラー、プラグインの exit）は、動かせなかったものとして扱う。
+// 結果は onResult で処理する。本文の保存は、onResult が本文の欄を合わせる（syncPaneFields()）まで待たせる
+function postTreePlacement(url, data, onResult) {
     treePlacing = true;
-    return Evo.post(url, data).then(function (response) {
+    var done = Evo.post(url, data).then(function (response) {
         return response.json();
     }).catch(function (error) {
         console.error(error);
         return {ok: false, message: tree.placement.text.failed, reload: true};
     }).then(function (result) {
         treePlacing = false;
-        return result;
+        return onResult(result);
     });
+    EvoShell.holdSubmit(done);
+    return done;
 }
 
 function showTreePlacementError(result) {
@@ -755,7 +758,7 @@ function placeTreeNode(row, id, from, to) {
         return;
     }
     row.classList.add('is-busy');
-    postTreePlacement('index.php?a=146', {id: id, parent: to, from: from}).then(function (result) {
+    postTreePlacement('index.php?a=146', {id: id, parent: to, from: from}, function (result) {
         row.classList.remove('is-busy');
         if (!result.ok) {
             showTreePlacementError(result);
@@ -786,7 +789,7 @@ function undoTreePlacement(id, url) {
         EvoDialog.alert(Evo.escapeHtml(tree.placement.text.undoUnsaved), '', null, {icon: 'warning'});
         return false;
     }
-    return postTreePlacement(url).then(function (result) {
+    return postTreePlacement(url, {}, function (result) {
         if (result.ok) {
             showTreePlacement(result);
             EvoNotice.show(result.message);
