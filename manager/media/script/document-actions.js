@@ -1,4 +1,4 @@
-// 文書の操作（編集・移動・複製・削除・公開・非公開・削除の取り消し・完全に削除）の確認と、右クリックメニューの状態での出し分けの設定、子リソースの一覧の行メニューの項目の処理。
+// 文書の操作（編集・移動・複製・削除・公開・非公開・削除の取り消し・完全に削除）の確認と、右クリックメニューの状態での出し分けと、項目を押したあとの処理。
 // メニューの開閉・位置・キーボードは context-menu.js（EvoContextMenu）。
 // header.inc.php が全画面で読み込む。ツリーの右クリックメニュー・投稿画面・リソースの画面・一覧の行メニュー・一覧の一括操作が、
 // 確認とトップページなどの警告を operations の表から引く（入口ごとに確認の文言や if を持たない）。
@@ -44,7 +44,7 @@ if (!window.EvoDocumentActions) {
         }
 
         // メニューの要素 menu の項目を、リソースの状態 state で出し分ける（出し分けの規則は EvoContextMenu.applyState()）。
-        // ツリー（tree.php の showPopup()）が開く直前に呼ぶ。一覧の行メニューは bindRows() が同じ規則で当てる
+        // ツリー（tree.js の showPopup()）が開く直前に呼ぶ。一覧の行メニューは bindRows() が同じ規則で当てる
         window.EvoDocumentActions.applyMenuState = function (menu, state) {
             window.EvoContextMenu.applyState(menu, window.EvoDocumentActions.config.menu.hide, menuFacts(state));
         };
@@ -122,7 +122,7 @@ if (!window.EvoDocumentActions) {
             }
         };
 
-        // 戻り先（今のページ・並べ替え・検索語）を残して POST する操作。キーは action の番号、値は operations の名前
+        // 右クリックメニューの項目のうち、確かめてから POST する操作。キーは action の番号、値は operations の名前
         const postMenuActions = {
             94: 'duplicate',
             61: 'publish',
@@ -132,46 +132,35 @@ if (!window.EvoDocumentActions) {
             64: 'purge'
         };
 
-        // 一覧の行メニューの項目（resources_list.static.php の getContextMenu() が onclick から呼ぶ）。key は DocumentMenu のキー
-        window.EvoDocumentActions.menu = function (key) {
-            if (!menuConfig) {
-                return;
-            }
-            const id = selected.id;
+        // 右クリックメニューの項目を押したあとの処理（ツリーと一覧で同じ）。
+        // key: DocumentMenu のキー / doc: 対象のリソース（id・title・previewUrl・hasChildren）/
+        // returnQuery: 操作のあとの戻り先に足すクエリ（一覧の今のページ・並べ替え・検索語）/
+        // before: 移る・送る・窓を開く直前に呼ぶ（確認で取りやめたら呼ばない）
+        window.EvoDocumentActions.perform = function (key, doc, returnQuery, before) {
             const a = String(key);
+            const id = Number(doc.id);
+            const start = before || function () {};
             if (postMenuActions[a]) {
-                window.EvoDocumentActions.run(
-                    postMenuActions[a],
-                    [id],
-                    function () {
-                        EvoCsrf.post(documentUrl(a, id, menuConfig.returnQuery));
-                    },
-                    {hasChildren: selected.hasChildren, title: selected.title}
-                );
+                window.EvoDocumentActions.run(postMenuActions[a], [id], function () {
+                    start();
+                    EvoCsrf.post(documentUrl(a, id, returnQuery));
+                }, {hasChildren: doc.hasChildren, title: doc.title});
                 return;
             }
-            switch (a) {
-                case '27':  // edit
-                case '3':   // view
-                case '120': // children list
-                    EvoShell.go(documentUrl(a, id));
-                    break;
-                case '51': // move
-                    EvoShell.go(documentUrl(a, id, menuConfig.returnQuery));
-                    break;
-                case '4':  // new document
-                case '72': // new weblink
-                    EvoShell.go('index.php?a=' + a + '&pid=' + id);
-                    break;
-                case 'createDraft':
-                    EvoShell.go(documentUrl(132, id));
-                    break;
-                case 'editDraft':
-                    EvoShell.go(documentUrl(131, id));
-                    break;
-                case 'pv': // preview（ツリーと同じ窓を使い回す）
-                    window.open(selected.previewUrl, 'previeWin');
-                    break;
+            start();
+            if (a === 'pv') { // preview（同じ窓を使い回す）
+                window.open(doc.previewUrl, 'previeWin');
+            } else if (a === '4' || a === '72') { // new document・new weblink
+                EvoShell.go('index.php?a=' + a + '&pid=' + id);
+            } else { // edit・view・children list・move・下書き
+                EvoShell.go(documentUrl({createDraft: 132, editDraft: 131}[a] || a, id, a === '51' ? returnQuery : ''));
+            }
+        };
+
+        // 一覧の行メニューの項目（resources_list.static.php の getContextMenu() が onclick から呼ぶ）
+        window.EvoDocumentActions.menu = function (key) {
+            if (menuConfig) {
+                window.EvoDocumentActions.perform(key, selected, menuConfig.returnQuery);
             }
         };
 

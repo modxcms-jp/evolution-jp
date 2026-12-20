@@ -5,9 +5,8 @@
  * リソースツリー（manager/frames/tree.php）と子リソースの一覧（manager/actions/document/resources_list.static.php）が、
  * この表から同じ項目を描く。
  *
- * 権限や出し分けを変えるときは ITEMS だけを直す。描く部品と、押したあとの処理は入口ごとに持つ:
- * ツリーは tree.php の menuHandler()、一覧は document-actions.js の EvoDocumentActions.menu() がキーで分ける。
- * 項目を足したら、ITEMS に加えて、この両方に処理を足す（assets/docs/manager-shell.md の「リソースの右クリックメニュー」）。
+ * 権限や出し分けを変えるときは ITEMS だけを直す。
+ * 項目を足したら、ITEMS に加えて、押したあとの処理を document-actions.js の EvoDocumentActions.perform() に足す（assets/docs/manager-shell.md の「リソースの右クリックメニュー」）。
  */
 final class DocumentMenu
 {

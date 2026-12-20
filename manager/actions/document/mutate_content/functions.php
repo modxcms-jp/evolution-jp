@@ -738,6 +738,7 @@ function getJScripts($docid)
         $ph['lang_' . $key] = js_literal(stripcslashes(lang($key)));
     }
     $ph['browser_js_ver'] = asset_version(MODX_MANAGER_PATH . 'media/browser/browser.js');
+    $ph['document_form_js_ver'] = asset_version(MODX_MANAGER_PATH . 'media/script/document-form.js');
     $ph['id'] = $docid;
     $ph['cancelUrl'] = js_literal(getCancelUrl($docid));
     // 削除の確認に「サブリソースも…」の行を出すかは、isfolder ではなく実際の子の有無で決める

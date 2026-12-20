@@ -18,33 +18,23 @@ if (!window.EvoMoveDocument) {
             label.append(id, ' (' + pName + ')');
         }
 
-        // 選んだ移動先が、移動するリソース（複数移動ではそのどれか）自身か子孫なら止める。
-        // ツリーのノードは親を独自の属性 p に持つので getAttribute で読む
+        // 選んだ移動先が、移動するリソース（複数移動ではそのどれか）自身か子孫なら止める
         function checkParentChildRelation(pId) {
             const f = form();
             const ids = f.elements.id.value.split(',');
-            let pn = document.getElementById('node' + pId);
-            if (!pn) {
-                return false;
+            let message = '';
+            if (ids.includes(String(pId))) {
+                message = f.dataset.illegalParentSelf;
+            } else if (ids.some(function (id) { return window.tree.isInside(pId, id); })) {
+                message = f.dataset.illegalParentChild;
             }
-            if (ids.includes(pn.id.substr(4))) {
-                EvoDialog.alert(f.dataset.illegalParentSelf, '', null, {icon: 'warning'});
-                return false;
+            if (message) {
+                EvoDialog.alert(message, '', null, {icon: 'warning'});
             }
-            while (pn.getAttribute('p') > 0) {
-                pn = document.getElementById('node' + pn.getAttribute('p'));
-                if (!pn) {
-                    break;
-                }
-                if (ids.includes(pn.id.substr(4))) {
-                    EvoDialog.alert(f.dataset.illegalParentChild, '', null, {icon: 'warning'});
-                    return false;
-                }
-            }
-            return true;
+            return !message;
         }
 
-        // ツリーのクリックから呼ばれる（tree.php の treeAction が main.setMoveValue を呼ぶ）
+        // ツリーのクリックから呼ばれる（tree.js の treeAction() が main.setMoveValue を呼ぶ）
         function setMoveValue(pId, pName) {
             const f = form();
             if (!f) {
