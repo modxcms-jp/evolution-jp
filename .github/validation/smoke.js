@@ -836,6 +836,21 @@ function check(name, ok, detail = '') {
             && orderState() === reorderedState && sql(`SELECT pagetitle FROM ${contentTable} WHERE id=99913`) === 'smoke order B edited',
             JSON.stringify({ shiftedForm, unshiftedForm, reorderUndone, state: orderState() }));
 
+        // 並べ替えの応答が届く前に、番号がずれる兄弟（B）の「更新」を押す
+        await openOrder(99913);
+        treeSaves.length = 0;
+        page.on('request', onTreeSave);
+        const heldOrder = await holdResponse(/[?&]a=146(&|$)/);
+        await dragTreeRow(99915, 99913, { at: 0.1, settle: false });
+        await heldOrder.reached;
+        await page.locator('#mainPane [name="pagetitle"]').fill('smoke order B held');
+        const savedOnReorder = await saveWhileHeld(heldOrder);
+        page.off('request', onTreeSave);
+        check('ツリーの並べ替え: 応答の前に、番号がずれる兄弟の「更新」を押しても、前の番号に戻らない',
+            isHeldOnce(savedOnReorder) && orderState() === reorderedState
+            && sql(`SELECT pagetitle FROM ${contentTable} WHERE id=99913`) === 'smoke order B held',
+            JSON.stringify({ savedOnReorder, state: orderState() }));
+
         await openOrder(99917);
         const crossed = await dragTreeRow(99914, 99918, { at: 0.1 });
         const crossedState = orderState();
