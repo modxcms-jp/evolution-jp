@@ -858,49 +858,102 @@ function check(name, ok, detail = '') {
         whileHeld.reloaded = await openFolders();
         check('ツリーの開閉: 根の描き直しを待つあいだに開いたフォルダーは、取り直して開いたまま残る',
             whileHeld.posts === 2 && whileHeld.open === '99911,99913' && whileHeld.reloaded === '99911,99913', JSON.stringify(whileHeld));
-        // 「すべて折りたたむ」のすぐあとに＋を押すと、そのフォルダーだけが開く（折りたたむ要求を送り直して閉じない）
+        const rootParams = () => rootPosts.map(body => Object.fromEntries(new URLSearchParams(body || '')));
+        // 「すべて展開」の応答を待つあいだに閉じても、取り直しでも展開を送り、全部開いて保存する
         hold = await holdRoot();
-        await page.evaluate(() => { tree.collapseTree(); });
-        await Promise.race([hold.arrived, page.waitForTimeout(300)]);
+        rootPosts.length = 0;
+        await page.evaluate(() => { tree.expandTree(); });
+        await hold.arrived;
         await treeToggle(99911).click();
         await hold.release();
-        const afterCollapse = { open: await openFolders() };
+        const expanded = { posts: rootParams().map(p => p.expandAll || ''), open: await openFolders() };
         await reloadTop();
-        afterCollapse.reloaded = await openFolders();
-        check('ツリーの開閉: 「すべて折りたたむ」のすぐあとに＋を押したフォルダーだけが開いている',
-            afterCollapse.open === '99911' && afterCollapse.reloaded === '99911', JSON.stringify(afterCollapse));
-        // 並べ替えを続けて 2 回変えると、あとのほうで描いて覚える（先の要求の応答が遅れても、取り直しても、先の並びに戻らない）
+        expanded.reloaded = await openFolders();
+        check('ツリーの開閉: 「すべて展開」の応答を待つあいだに開閉しても、全部開いて、保存も全部',
+            expanded.posts.join() === '1,1' && expanded.open === '99911,99913' && expanded.reloaded === '99911,99913', JSON.stringify(expanded));
+        // 「すべて折りたたむ」は、描き直さずにその場で閉じて保存する
+        const collapseSaves = [];
+        const onCollapseSave = r => { if (/[?&]f=nodes/.test(r.url()) && /savestateonly/.test(r.postData() || '')) { collapseSaves.push(r.postData()); } };
+        page.on('request', onCollapseSave);
+        rootPosts.length = 0;
+        await page.evaluate(() => { tree.collapseTree(); });
+        const collapsed = { now: await openFolders() };
+        await page.waitForTimeout(400);
+        await waitForIdle(page);
+        page.off('request', onCollapseSave);
+        Object.assign(collapsed, { roots: rootPosts.length, saves: collapseSaves });
+        await reloadTop();
+        collapsed.reloaded = await openFolders();
+        check('ツリーの開閉: 「すべて折りたたむ」は、その場で閉じて保存する（根を描き直さない）',
+            collapsed.now === '' && collapsed.roots === 0 && collapseSaves.join() === 'savestateonly=1&opened=' && collapsed.reloaded === '', JSON.stringify(collapsed));
         const sortBefore = await page.evaluate(() => [document.sortFrm.sortby.value, document.sortFrm.sortdir.value]);
         const startSort = (by, dir) => page.evaluate(([b, d]) => {
             document.sortFrm.sortby.value = b;
             document.sortFrm.sortdir.value = d;
             tree.updateTree();
         }, [by, dir]);
-        // 先の要求の応答を、あとの要求の行を描いてから届ける。待つあいだに開閉したとき（取り直す）と、しないとき
-        const sorted = {};
-        for (const [first, last, toggle] of [[['pagetitle', 'DESC'], ['id', 'ASC'], true], [['id', 'DESC'], ['pagetitle', 'ASC'], false]]) {
-            hold = await holdRoot();
-            await startSort(...first);
-            await hold.arrived;
-            if (toggle) {
-                await treeToggle(99911).click();
-            }
-            await startSort(...last);
-            await page.waitForFunction(by => document.querySelector('#treeRoot [data-tree-state]').dataset.sort === by, last.join(' '), { timeout: 10000 }).catch(() => {});
-            await hold.release();
-            const result = { drawn: await page.evaluate(() => document.querySelector('#treeRoot [data-tree-state]').dataset.sort), open: await openFolders() };
-            await reloadTop();
-            result.reloaded = await page.evaluate(() => document.querySelector('#treeRoot [data-tree-state]').dataset.sort);
-            result.form = await page.evaluate(() => document.sortFrm.sortby.value + ' ' + document.sortFrm.sortdir.value);
-            sorted[toggle ? '開閉あり' : '開閉なし'] = result;
-            sorted[toggle ? '開閉あり' : '開閉なし'].ok = [result.drawn, result.reloaded, result.form].every(v => v === last.join(' ')) && result.open === '';
-        }
-        check('ツリーの並べ替え: 続けて 2 回変えると、あとの並びで描いて覚える（先の応答が遅れても、待つあいだに開閉しても）',
-            Object.values(sorted).every(r => r.ok), JSON.stringify(sorted));
+        const drawnSort = () => page.evaluate(() => document.querySelector('#treeRoot [data-tree-state]').dataset.sort);
+        // 並べ替えの応答を待つあいだに開閉すると、今の開閉で取り直す。取り直しの要求は並べ替えを送り直さない（サーバーが覚えている）
+        hold = await holdRoot();
+        rootPosts.length = 0;
+        await startSort('pagetitle', 'DESC');
+        await hold.arrived;
+        await treeToggle(99911).click();
+        await hold.release();
+        const resorted = { posts: rootParams().map(p => p.tree_sortby || ''), drawn: await drawnSort(), open: await openFolders() };
+        await reloadTop();
+        Object.assign(resorted, { reloaded: await drawnSort(), reopened: await openFolders() });
+        check('ツリーの並べ替え: 応答を待つあいだに開閉すると、並べ替えを送り直さずに取り直し、並びと開閉が残る',
+            resorted.posts.join() === 'pagetitle,' && resorted.drawn === 'pagetitle DESC' && resorted.reloaded === 'pagetitle DESC'
+            && resorted.open === '99911' && resorted.reopened === '99911', JSON.stringify(resorted));
+        // 続けて 2 回変え、先の要求の応答を、あとの要求の行を描いてから届ける。先の応答は描かない
+        hold = await holdRoot();
+        await startSort('id', 'DESC');
+        await hold.arrived;
+        await startSort('pagetitle', 'ASC');
+        await page.waitForFunction(() => document.querySelector('#treeRoot [data-tree-state]').dataset.sort === 'pagetitle ASC', null, { timeout: 10000 }).catch(() => {});
+        await hold.release();
+        const sorted = { drawn: await drawnSort() };
+        await reloadTop();
+        sorted.reloaded = await drawnSort();
+        sorted.form = await page.evaluate(() => document.sortFrm.sortby.value + ' ' + document.sortFrm.sortdir.value);
+        check('ツリーの並べ替え: 続けて 2 回変えると、遅れて届いた先の応答は描かず、あとの並びで描いて覚える',
+            [sorted.drawn, sorted.reloaded, sorted.form].every(v => v === 'pagetitle ASC'), JSON.stringify(sorted));
         page.off('request', onRootPost);
         await startSort(...sortBefore);
         await page.waitForTimeout(400);
         await waitForIdle(page);
+
+        // 許可するリソース（allowed_parents）のある利用者。開閉を覚えていなければ範囲までの祖先を開く。
+        // すべて閉じた（空の）開閉は、部品や画面を読み直しても閉じたまま（覚えていないのと同じに扱わない）
+        const scopedId = 99991;
+        const dropScoped = () => sql(`DELETE FROM ${config.tablePrefix}manager_users WHERE id=${scopedId}; DELETE FROM ${config.tablePrefix}user_attributes WHERE internalKey=${scopedId}; DELETE FROM ${config.tablePrefix}user_settings WHERE user=${scopedId}`);
+        dropScoped();
+        sql(`INSERT INTO ${config.tablePrefix}manager_users (id, username, password) VALUES (${scopedId}, 'smoke-scoped', MD5('${config.adminPassword.replace(/'/g, "''")}'));
+            INSERT INTO ${config.tablePrefix}user_attributes (internalKey, fullname, role, email) VALUES (${scopedId}, 'smoke scoped', 1, 'smoke-scoped@example.com');
+            INSERT INTO ${config.tablePrefix}user_settings (user, setting_name, setting_value) VALUES (${scopedId}, 'allowed_parents', '99913')`);
+        const scopedPage = await login(browser, 'smoke-scoped', config.adminPassword);
+        const scopedOpen = () => scopedPage.evaluate(() => [...document.querySelectorAll('#treeRoot .tree-row[aria-expanded="true"]')].map(r => r.parentNode.dataset.id).join());
+        const scopedTop = async () => {
+            await scopedPage.goto(config.manager + 'index.php?a=2');
+            await scopedPage.waitForSelector('#treeRoot [data-tree-state]', { state: 'attached', timeout: 15000 });
+            await waitForIdle(scopedPage);
+        };
+        await scopedTop();
+        const scoped = { first: await scopedOpen() };
+        await scopedPage.evaluate(() => { tree.collapseTree(); });
+        await scopedPage.waitForTimeout(400);
+        await waitForIdle(scopedPage);
+        await scopedPage.evaluate(() => { EvoShell.reloadTree(); });
+        await scopedPage.waitForTimeout(1000);
+        await waitForIdle(scopedPage);
+        scoped.partial = await scopedOpen();
+        await scopedTop();
+        scoped.reloaded = await scopedOpen();
+        await scopedPage.context().close();
+        dropScoped();
+        check('ツリーの開閉: 許可するリソースのある利用者が「すべて折りたたむ」と、部品や画面を読み直しても祖先が閉じたまま',
+            scoped.first === '99911' && scoped.partial === '' && scoped.reloaded === '', JSON.stringify(scoped));
 
         // 全角の ＜ ＞ は、ツリーでは半角で出る。[+children+] は、行のひな形で題名より後ろにあるタグ（前にあるタグは、エスケープが無くても化けない）。
         // 接続の文字コードに左右されないよう、16 進で入れる
