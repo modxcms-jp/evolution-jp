@@ -20,8 +20,8 @@
 
 - [x] (2026-12-20) 今の作り・外から使われうるもの・過去の版の調査、計画の作成
 - [x] (2026-12-20) 本人の答え（Q1〜Q6）。すべて A
-- [ ] #2339・#2340 が main に入る（前提）
-- [ ] 段階 1: サーバー側の整理
+- [x] (2026-12-20) #2339・#2340 が main に入った（前提）
+- [x] (2026-12-20) 段階 1: サーバー側の整理。4 ファイルで 1,444 → 1,199 行。`record-nodes` は 399 組で差 0（PHP 7.4 + MySQL 5.7 でも）。約 990 行を全部開くと SELECT は 319 → 240
 - [ ] 段階 2: JS をファイルへ、編集画面の側へ
 - [ ] 段階 3: 行の HTML と操作の受け方
 - [ ] 段階 4: 状態とファイルの分け方
@@ -32,7 +32,10 @@
 行番号は 80cfe8bac（#2340 の先端）のもの。
 
 - **開いたフォルダーの行は、プラグインに閉じていない HTML を渡している。** `tplFopenNode()` は `<div id="c12">` を開いたまま終わり、`getNodes()` が子を足してから `</div></div>` を付ける（`nodes.php:323-342`）。`OnManagerNodeRender` で行を丸ごと替えるプラグインは、閉じたフォルダーでは動き、開いたフォルダーでは入れ子が崩れる。段階 3 で、どちらも閉じた HTML を渡す。
-- **イベントの値を変える方法は、引数ではなく `$modx->event->vars`。** `parseNode()` が `$modx->event->vars = &$param` として渡す（`nodes.php:638-640`）。プラグインの中の `$icon` や `$tpl` は写しなので、書き換えても効かない。`ph` という引数は無い。この約束は docs のどこにも書かれていない。
+- **行のイベントの値を変える方法は、`$modx->event->cm->setParam('icon', …)`。** `$modx->event->vars` を書き換えても、`invokeEvent()` が渡した元の値へ戻すので効かない（段階 1 で `icon`・`nodetitleDisplay`・`tpl` を確かめた。計画を作ったときの記述は誤りだった）。プラグインの中の `$icon` や `$tpl` も写しなので効かない。`ph` という引数は無い。この約束は docs のどこにも書かれていない。
+- **フォルダーの行の値（`fid`・`indent` など）が、同じ親のあとの行のイベントにも残って渡る。** 段階 3 で、行ごとに値を作り直して無くす。
+- **許可するリソースの範囲の外のフォルダーを開いた状態で描くと、行は出ないのに `</div></div>` だけが出る。** 段階 3 で、行をいつも閉じた HTML にすると直る。
+- **並べ替えの既定の向きは、列の種類によらずいつも昇順。** 段階 1 で消した `tree_sortdir_default()` は、日付の列を新しい順にする表を持っていたが、列の名前でなく向きの設定を渡していて効いていなかった。動きは変えない。
 - **本家（Evolution CMS）のツリーのプラグインは、今でもこの本体では動かない。** 2026-12-20 に GitHub の公開コードをイベント名で検索した。行のイベントを使う公開のプラグイン（evocms-directory・collections）は、`ph` を受け取って `serialize()` した文字列を返す。この本体では、返した文字列がそのまま行の前に出てしまう。この本体向けの公開のプラグインは見つからなかった。非公開のサイト独自のものは調べようがない。
 - **開閉の保存は GET の URL に全部の ID を並べる**（`tree.js:575-592`）。ID が 5 桁なら、開いたフォルダーが 1,300 を超えるあたりで URL が 8KB に届き、Apache の既定では断られる計算になる（未確認）。段階 4 で POST の本文に移す。
 - **フォルダーを開く要求は、開閉の状態を `expandAll` の値の中に紛れ込ませている**（`tree.php:206`）。`0&opened=1|2` という値になり、`get_intvar()` が読めずに 0 になるので、たまたま動いている。
@@ -254,7 +257,7 @@
 | `refactor(manager)!: ツリーの行を 1 つのひな形と data 属性にする` | `resource_tree_view.class.php`、`tree.php`、`tree.js`、`tree-dnd.js` の使う側、`jscripts.tpl`・`move-document.js`、`tree.css`・`shell.css` | 応答に `onclick=`・`onmousedown=`・`oncontextmenu=` が 0 件。行の意味の差が 0。`tree.php` も 0 件 |
 | `fix(manager): 開いたフォルダーの行も、閉じた HTML をプラグインへ渡す` | `resource_tree_view.class.php` | 下のプラグインの表 |
 | `test(validation): …` | `smoke.js`（`#s<ID>` → `#node<ID> > .tree-row > .tree-toggle`、`[oncontextmenu]` → `.treeNode`、`updateTree()` → `tree.updateTree()`） | 全部 PASS |
-| `docs: …` | `deprecations.md`（やめた名前と書き換え方）、`events-and-plugins.md`（ツリーの 5 つのイベントと、`$modx->event->vars` の値の一覧。今は記述が無い）、`manager-shell.md`（143・145・177・178 行目あたりの「名前を変えない」を直す） | |
+| `docs: …` | `deprecations.md`（やめた名前と書き換え方）、`events-and-plugins.md`（ツリーの 5 つのイベントと、`$modx->event->cm->setParam()` で変えられる値の一覧。今は記述が無い）、`manager-shell.md`（143・145・177・178 行目あたりの「名前を変えない」を直す） | |
 
 ### 段階 4: 状態とファイルの分け方
 
@@ -306,8 +309,8 @@
 
 | プラグイン | 段階 1・2 | 段階 3 から |
 | --- | --- | --- |
-| `$modx->event->vars['icon']` を替える | 変わらない | 変わらない |
-| `$modx->event->vars['nodetitleDisplay']` に印を足す | 変わらない | 変わらない |
+| `$modx->event->cm->setParam('icon', …)` で替える | 変わらない | 変わらない |
+| `$modx->event->cm->setParam('nodetitleDisplay', …)` で印を足す | 変わらない | 変わらない |
 | `OnManagerNodePrerender` で HTML を返す（行の前に出る） | 変わらない | 変わらない |
 | `OnManagerNodeRender` で `node` の一部を置き換えて返す | 変わらない | 開いたフォルダーでも、閉じた HTML が渡る |
 | `OnManagerNodeRender` で行を丸ごと替える | 開いたフォルダーで入れ子が崩れる（今と同じ） | 崩れない。その行の子は出ない |
