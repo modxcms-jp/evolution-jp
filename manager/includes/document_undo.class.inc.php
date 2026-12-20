@@ -58,8 +58,10 @@ final class EvoDocumentUndo
      *
      * @param array $origins 文書の ID => ['parent' => 移す前の親, 'menuindex' => 移す前の並び順, 'editedby' => 移す前の editedby]
      * @param int $movedTo 移動先
+     * @param array|null $placed 行の間に入れたときの、DocAPI の placeBeside() の結果（menuindex・shift）。
+     *     控えておくと、戻すときに、ずらした兄弟の番号も元に戻す
      */
-    public static function rememberMove(array $origins, int $movedTo): string
+    public static function rememberMove(array $origins, int $movedTo, ?array $placed = null): string
     {
         $docs = [];
         foreach ($origins as $id => $origin) {
@@ -69,7 +71,11 @@ final class EvoDocumentUndo
                 'editedby' => (int)$origin['editedby'],
             ];
         }
-        return self::remember(['kind' => 'move', 'docs' => $docs, 'to' => $movedTo]);
+        $entry = ['kind' => 'move', 'docs' => $docs, 'to' => $movedTo];
+        if ($placed !== null) {
+            $entry += ['menuindex' => (int)$placed['menuindex'], 'shift' => $placed['shift']];
+        }
+        return self::remember($entry);
     }
 
     /**
@@ -79,27 +85,34 @@ final class EvoDocumentUndo
      * @param int $id 移動した文書
      * @param int $from 元の親
      * @param int $to 新しい親
-     * @return array ['id', 'from', 'to', 'parentTitle' => 新しい親の題名（ルートはサイト名）, 'menuindex' => 並び順,
+     * @param array $shift 番号をずらした（戻した）兄弟。[ずらした量 => [兄弟の ID => 元の番号]]
+     * @return array ['id', 'from', 'to', 'parentTitle' => 新しい親の題名（ルートはサイト名）,
+     *     'menuindex' => [文書・ずらした兄弟の ID => 今の並び順],
      *     'isfolder' => [元の親・新しい親の ID => 0|1]（ルートは入れない）]
      */
-    public static function placement(int $id, int $from, int $to): array
+    public static function placement(int $id, int $from, int $to, array $shift = []): array
     {
+        $numbered = [$id];
+        foreach ($shift as $shifted) {
+            $numbered = array_merge($numbered, array_keys($shifted));
+        }
         $rows = [];
         $rs = db()->select(
             'id, pagetitle, menuindex, isfolder',
             '[+prefix+]site_content',
-            sprintf('id IN (%d,%d,%d)', $id, $from, $to)
+            sprintf('id IN (%s)', implode(',', array_map('intval', array_merge($numbered, [$from, $to]))))
         );
         while ($row = db()->getRow($rs)) {
             $rows[(int)$row['id']] = $row;
         }
+        $parents = array_intersect_key($rows, [$from => '', $to => '']);
         return [
             'id' => $id,
             'from' => $from,
             'to' => $to,
             'parentTitle' => $to ? ($rows[$to]['pagetitle'] ?? '') : config('site_name'),
-            'menuindex' => (int)($rows[$id]['menuindex'] ?? 0),
-            'isfolder' => array_map('intval', array_column(array_diff_key($rows, [$id => '']), 'isfolder', 'id')),
+            'menuindex' => array_map('intval', array_column(array_intersect_key($rows, array_flip($numbered)), 'menuindex', 'id')),
+            'isfolder' => array_map('intval', array_column($parents, 'isfolder', 'id')),
         ];
     }
 
@@ -166,7 +179,7 @@ final class EvoDocumentUndo
         $rows = [];
         if ($ids) {
             $rs = db()->select(
-                'id, parent, deleted, deletedon',
+                'id, parent, menuindex, deleted, deletedon',
                 '[+prefix+]site_content',
                 sprintf('id IN (%s)', implode(',', array_map('intval', $ids)))
             );
@@ -180,6 +193,9 @@ final class EvoDocumentUndo
             if (!isset($rows[$id]) || !self::isAsLeft($entry, $rows[$id], $before)) {
                 $changed[] = $id;
             }
+        }
+        if (!$changed && !empty($entry['shift'])) {
+            $changed = self::changedSiblings($entry);
         }
         if (!$ids || $changed) {
             return self::result(sprintf(lang('notice_undo_changed'), implode(', ', $changed)), $parent);
@@ -221,13 +237,37 @@ final class EvoDocumentUndo
         }
     }
 
-    /** 文書が、操作した直後のままか（移動: 親が移動先のまま。削除: 同じときにゴミ箱へ移したまま） */
+    /** 文書が、操作した直後のままか（移動: 親と、控えていれば並び順が移したあとのまま。削除: 同じときにゴミ箱へ移したまま） */
     private static function isAsLeft(array $entry, array $row, array $before): bool
     {
         if ($entry['kind'] === 'move') {
-            return (int)$row['parent'] === (int)$entry['to'];
+            return (int)$row['parent'] === (int)$entry['to']
+                && (!isset($entry['menuindex']) || (int)$row['menuindex'] === $entry['menuindex']);
         }
         return (int)$row['deleted'] === 1 && (int)$row['deletedon'] === $before['deletedon'];
+    }
+
+    /** 並べ替えでずらした兄弟のうち、あとから親か並び順が変わった文書の ID。知らせに出すので、5 件までにする */
+    private static function changedSiblings(array $entry): array
+    {
+        $expected = [];
+        foreach ($entry['shift'] as $delta => $shifted) {
+            foreach ($shifted as $id => $menuindex) {
+                $expected[(int)$id] = $menuindex + $delta;
+            }
+        }
+        $rs = db()->select(
+            'id, menuindex',
+            '[+prefix+]site_content',
+            sprintf('parent=%d AND id IN (%s)', $entry['to'], implode(',', array_keys($expected)))
+        );
+        while ($row = db()->getRow($rs)) {
+            if ((int)$row['menuindex'] === $expected[(int)$row['id']]) {
+                unset($expected[(int)$row['id']]);
+            }
+        }
+        $ids = array_keys($expected);
+        return count($ids) > 5 ? array_merge(array_slice($ids, 0, 5), ['…']) : $ids;
     }
 
     private static function result(string $error, int $parent = 0, array $docs = []): array
@@ -235,7 +275,7 @@ final class EvoDocumentUndo
         return ['error' => $error, 'parent' => $parent, 'docs' => $docs];
     }
 
-    /** 元の親ごとにまとめて、元の親・並び順・editedby へ移し直す。確かめは通常の移動（a=52）と同じ */
+    /** 元の親ごとにまとめて、元の親・並び順・editedby へ移し直し、ずらした兄弟の番号も戻す。確かめは通常の移動（a=52）と同じ */
     private static function undoMove(array $entry): array
     {
         $to = (int)$entry['to'];
@@ -261,6 +301,14 @@ final class EvoDocumentUndo
             $done = array_merge($done, $moved['moved']);
             if ($moved['error'] !== '') {
                 return self::result($moved['error'], 0, $done);
+            }
+        }
+        // 途中で止まっても兄弟の順が崩れないよう、近い側（ずらした量の大きいほう）から戻す
+        $shift = $entry['shift'] ?? [];
+        krsort($shift);
+        foreach ($shift as $delta => $shifted) {
+            if (!evo()->doc->shiftMenuindex(array_keys($shifted), -$delta)) {
+                return self::result(lang('tree_place_failed'), 0, $done);
             }
         }
         return self::result('', 0, $done);

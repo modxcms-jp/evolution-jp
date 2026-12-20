@@ -2,7 +2,7 @@
 // リソースの移動・削除を元に戻す（a=145）。知らせ（トースト）の「元に戻す」から POST で来る。
 // GET: token（操作のときにセッションへ控えた番号。1 回だけ使える）、一覧の page・orderby・q（戻り先に引き継ぐ）。
 // 何を戻すかは控えから読み、リクエストからは受け取らない。戻す処理と確かめは EvoDocumentUndo（document_undo.class.inc.php）。
-// format=json のときは、画面を移らずに結果を JSON で返す（ツリーのドラッグでの移動。tree.js の undoTreePlacement()）
+// format=json のときは、画面を移らずに結果を JSON で返す（ツリーのドラッグでの移動・並べ替え。tree.js の undoTreePlacement()）
 if (!isset($modx) || !evo()->isLoggedin()) {
     exit;
 }
@@ -44,7 +44,8 @@ if ($asJson) {
         EvoDocumentUndo::placement(
             (int)array_key_first($entry['docs']),
             (int)($entry['to'] ?? $result['parent']),
-            $result['parent']
+            $result['parent'],
+            $entry['shift'] ?? []
         )
     );
     return;

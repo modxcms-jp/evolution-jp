@@ -1736,6 +1736,7 @@ return [
     "notice_url_changed" => 'URL が変わりました。',
     "notice_url_changed_also" => '「%s」の URL も変わりました。',
     "notice_url_changed_parent" => '「%s」の URL が変わりました。',
+    "notice_reordered" => '並べ替えました。',
     "notice_deleted" => '削除しました。',
     "notice_undo" => '元に戻す',
     "notice_undone" => '元に戻しました。',
@@ -1745,6 +1746,7 @@ return [
     // リソースツリーのドラッグでの移動（manager/processors/document/place_document.processor.php・tree.js）
     "tree_place_failed" => '移動できませんでした。ツリーを読み込み直しました。',
     "tree_place_outdated" => 'このリソースは、別の操作で移動または削除されています。ツリーを読み込み直しました。',
+    "tree_place_sort_changed" => 'ツリーの並びが変わっています。ツリーを読み込み直しました。',
     "tree_place_deleted" => 'ゴミ箱にあるリソースは移動できません。移動先にもできません。',
     "tree_place_locked" => '%s さんが編集中です。編集が終わってから移動してください。',
     "tree_place_unsaved" => 'このリソースには、保存していない変更があります。保存してから移動してください。',

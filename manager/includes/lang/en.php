@@ -1734,6 +1734,7 @@ return [
     "notice_url_changed" => ' The URL changed.',
     "notice_url_changed_also" => ' The URL of "%s" also changed.',
     "notice_url_changed_parent" => ' The URL of "%s" changed.',
+    "notice_reordered" => 'Reordered.',
     "notice_deleted" => 'Deleted.',
     "notice_undo" => 'Undo',
     "notice_undone" => 'Undone.',
@@ -1743,6 +1744,7 @@ return [
     // Moving by dragging in the resource tree (manager/processors/document/place_document.processor.php, tree.js)
     "tree_place_failed" => 'Could not move the Resource. The tree has been reloaded.',
     "tree_place_outdated" => 'This Resource was moved or deleted by another operation. The tree has been reloaded.',
+    "tree_place_sort_changed" => 'The sort order of the tree has changed. The tree has been reloaded.',
     "tree_place_deleted" => 'A Resource in the trash cannot be moved, or be used as the destination.',
     "tree_place_locked" => '%s is currently editing this Resource. Please move it after the editing is finished.',
     "tree_place_unsaved" => 'This Resource has unsaved changes. Please save it before moving it.',
