@@ -53,6 +53,7 @@ if (manager()->elementNameExists('template', $rawName, $formId)) {
 
 $field['category'] = manager()->resolveElementCategory(post_intvar('categoryid'), post_strvar('newcategory'));
 
+$field += EvoElementTypes::stampFields('template', $isNew);
 if ($isNew) {
     $savedId = db()->insert(db()->escape($field), $tbl_site_templates);
     if (!$savedId) {

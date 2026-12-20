@@ -174,7 +174,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                         'body' => ob_get_clean(),
                     ]);
 
-                    // 識別子・バージョン・manifest.json の場所（要素そのものの情報）
+                    // 識別子・バージョン・manifest.json の場所・作成日時・更新日時（要素そのものの情報）
                     echo EvoElementPropertiesForm::render('snippet', $storedRow);
 
                     $snippetErrorReporting = entity('error_reporting', EvoErrorReporting::INHERIT);

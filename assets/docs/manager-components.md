@@ -10,7 +10,8 @@
 | --- | --- | --- | --- |
 | 画面の差し替え・モーダルで別の画面を開く・保存の送信 | `EvoShell` | `manager/media/script/shell.js`・`manager/media/style/common/shell.css` | `manager-shell.md` |
 | 知らせる・確かめる・入力を求める（操作を止める） | `EvoDialog`（サーバー側から次の画面に積む形は `manager()->noticeDialog()`） | `manager/media/script/evo-dialog.js` | `manager-dialog.md`・`manager-notice.md` |
-| 済んだことを短く知らせる（操作を止めない） | `EvoNotice`・`manager()->notice()` | `manager/media/script/evo-notice.js`・`manager/media/style/common/notice.css` | `manager-notice.md` |
+| 済んだことを短く知らせる（操作を止めない）。取り消しのボタン（「元に戻す」）を 1 つ持てる | `EvoNotice`・`manager()->notice()` | `manager/media/script/evo-notice.js`・`manager/media/style/common/notice.css` | `manager-notice.md` |
+| リソースの移動・削除の「元に戻す」（操作の控え・知らせ・戻す処理） | `EvoDocumentUndo`（PHP） | `manager/includes/document_undo.class.inc.php` | `manager-notice.md`（元に戻す（リソースの移動・削除）） |
 | 説明の吹き出し | `EvoTooltip` | `manager/media/script/evo-tooltip.js` | 先頭の docblock |
 | 文書の削除・公開などの確認と実行（入口が共通で使う） | `EvoDocumentActions` | `manager/media/script/document-actions.js` | `manager-shell.md`（文書の操作の設定） |
 | 一覧の選択の設定（文言・上限）・見出しのチェックボックスの列・選んだ ID の受け取り | `EvoListSelection`（PHP） | `manager/includes/controls/list_selection.class.php` | `data-table.md`（選択の帯） |

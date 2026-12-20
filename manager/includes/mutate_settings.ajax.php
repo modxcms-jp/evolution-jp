@@ -48,7 +48,7 @@ switch (postv('action')) {
     case 'disableplugin':
         $pluginId = post_intvar('id');
         if ($pluginId && evo()->hasPermission('save_plugin')) {
-            $rs = db()->update(['disabled' => 1], '[+prefix+]site_plugins', "id='{$pluginId}'");
+            $rs = db()->update(['disabled' => 1] + EvoElementTypes::stampFields('plugin', false), '[+prefix+]site_plugins', "id='{$pluginId}'");
         }
         break;
     case 'deleteplugin':

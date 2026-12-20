@@ -179,6 +179,8 @@ CREATE TABLE IF NOT EXISTS `{PREFIX}site_htmlsnippets`
     `snippet`     mediumtext,
     `manifest_path` varchar(255) NULL DEFAULT NULL COMMENT 'Path of manifest.json from the site root',
     `version`     varchar(64)  NOT NULL DEFAULT '' COMMENT 'Version of the definition when the row was registered',
+    `createdon`   int(11)      NOT NULL DEFAULT '0' COMMENT 'Unix time the row was created (0: unknown)',
+    `editedon`    int(11)      NOT NULL DEFAULT '0' COMMENT 'Unix time a user last changed the row (0: unknown)',
     PRIMARY KEY (`id`)
 ) {TABLE_OPTION} COMMENT ='Contains the site chunks.';
 
@@ -237,6 +239,8 @@ CREATE TABLE IF NOT EXISTS `{PREFIX}site_plugins`
     `moduleguid`  varchar(32)  NOT NULL DEFAULT '' COMMENT 'GUID of module from which to import shared parameters',
     `manifest_path` varchar(255) NULL DEFAULT NULL COMMENT 'Path of manifest.json from the site root',
     `version`     varchar(64)  NOT NULL DEFAULT '' COMMENT 'Version of the definition when the row was registered',
+    `createdon`   int(11)      NOT NULL DEFAULT '0' COMMENT 'Unix time the row was created (0: unknown)',
+    `editedon`    int(11)      NOT NULL DEFAULT '0' COMMENT 'Unix time a user last changed the row (0: unknown)',
     PRIMARY KEY (`id`)
 ) {TABLE_OPTION} COMMENT ='Contains the site plugins.';
 
@@ -262,6 +266,8 @@ CREATE TABLE IF NOT EXISTS `{PREFIX}site_snippets`
     `moduleguid`  varchar(32)  NOT NULL DEFAULT '' COMMENT 'GUID of module from which to import shared parameters',
     `manifest_path` varchar(255) NULL DEFAULT NULL COMMENT 'Path of manifest.json from the site root',
     `version`     varchar(64)  NOT NULL DEFAULT '' COMMENT 'Version of the definition when the row was registered',
+    `createdon`   int(11)      NOT NULL DEFAULT '0' COMMENT 'Unix time the row was created (0: unknown)',
+    `editedon`    int(11)      NOT NULL DEFAULT '0' COMMENT 'Unix time a user last changed the row (0: unknown)',
     PRIMARY KEY (`id`)
 ) {TABLE_OPTION} COMMENT ='Contains the site snippets.';
 
@@ -278,6 +284,8 @@ CREATE TABLE IF NOT EXISTS `{PREFIX}site_templates`
     `parent`        int(10)      NOT NULL DEFAULT '0',
     `manifest_path` varchar(255) NULL DEFAULT NULL COMMENT 'Path of manifest.json from the site root',
     `version`     varchar(64)  NOT NULL DEFAULT '' COMMENT 'Version of the definition when the row was registered',
+    `createdon`   int(11)      NOT NULL DEFAULT '0' COMMENT 'Unix time the row was created (0: unknown)',
+    `editedon`    int(11)      NOT NULL DEFAULT '0' COMMENT 'Unix time a user last changed the row (0: unknown)',
     PRIMARY KEY (`id`)
 ) {TABLE_OPTION} COMMENT ='Contains the site templates.';
 
@@ -340,6 +348,8 @@ CREATE TABLE IF NOT EXISTS `{PREFIX}site_tmplvars`
     `default_text`   text,
     `manifest_path` varchar(255) NULL DEFAULT NULL COMMENT 'Path of manifest.json from the site root',
     `version`     varchar(64)  NOT NULL DEFAULT '' COMMENT 'Version of the definition when the row was registered',
+    `createdon`   int(11)      NOT NULL DEFAULT '0' COMMENT 'Unix time the row was created (0: unknown)',
+    `editedon`    int(11)      NOT NULL DEFAULT '0' COMMENT 'Unix time a user last changed the row (0: unknown)',
     PRIMARY KEY (`id`),
     KEY `indx_rank` (`rank`)
 ) {TABLE_OPTION} COMMENT ='Site Template Variables';

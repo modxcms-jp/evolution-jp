@@ -107,6 +107,7 @@ $field = [
     'editor_type' => entity('editor_type'),
     'category' => entity('category')
 ];
+$field += EvoElementTypes::stampFields('chunk', $isNew);
 if ($isNew) {
     $savedId = db()->insert(db()->escape($field), '[+prefix+]site_htmlsnippets');
     if (!$savedId) {

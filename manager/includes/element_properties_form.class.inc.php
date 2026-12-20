@@ -26,9 +26,10 @@ final class EvoElementPropertiesForm
     }
 
     /**
-     * 要素そのものの情報（識別子・バージョン・manifest.json の場所）の行の HTML を返す。編集画面の表（table）の中の
+     * 要素そのものの情報（識別子・バージョン・manifest.json の場所・作成日時・更新日時）の行の HTML を返す。編集画面の表（table）の中の
      * カテゴリー・説明の近くに置く（スニペット・プラグイン・モジュールは「設定」タブ。プロパティの表には含めない）。
-     * manifest.json と結びついているか、バージョンがあるときだけ出す。無ければ空文字。
+     * 識別子・バージョン・場所の行は、manifest.json と結びついているか、バージョンがあるときだけ出す。
+     * 作成日時・更新日時の行は、timestampRows() の条件（記録する種類の、保存済みの要素）で出す。どちらも無ければ空文字。
      *
      * @param string $type EvoElementTypes の種類
      * @param array $row DB から読んだ要素の行（properties・manifest_path・version）
@@ -37,7 +38,32 @@ final class EvoElementPropertiesForm
     {
         $info = EvoElementProperties::inspect($row);
         return self::metaRows($info, self::versionOf($info, $row))
+            . self::timestampRows($type, $row)
             . self::generateRow($type, $row, $info);
+    }
+
+    /**
+     * 作成日時・更新日時の行（記録する種類で、保存済みの行だけ。新規の画面には出さない）。
+     * 作成日時が 0（記録が無い）なら行ごと出さない。更新日時は 0 なら「-」。読み取り専用で開いた画面にも出す
+     */
+    private static function timestampRows(string $type, array $row): string
+    {
+        if (!EvoElementTypes::hasTimestamps($type) || (int) ($row['id'] ?? 0) < 1) {
+            return '';
+        }
+        $html = '';
+        foreach (['createdon', 'editedon'] as $field) {
+            $time = (int) ($row[$field] ?? 0);
+            if ($time === 0 && $field === 'createdon') {
+                continue;
+            }
+            $html .= EvoFieldRow::render([
+                'field' => $field,
+                'label' => hsc(lang($field)),
+                'body' => hsc($time ? evo()->toDateFormat($time) : '-'),
+            ]);
+        }
+        return $html;
     }
 
     /**
