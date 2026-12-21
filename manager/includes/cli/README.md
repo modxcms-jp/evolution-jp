@@ -108,7 +108,7 @@ php evo.php skill:sync --skill=issue-resolver
 
 - `config.inc.php` を書き直すと `$lastInstallTime` が変わるので、ログイン中の管理者はログインし直しになります。開発中にマイグレーションを 1 本足して流すだけでも起きます。
 - 次のときは、何も変えずに、理由を標準エラーに表示して終了コード 1 で終わります。
-  - 1.0.0J より古い DB（`site_plugin_events` に `priority` の列が無い）: `This database is from a version older than 1.0.0J and cannot be upgraded to this version. ...`。Web のアップデーターと同じ確かめで、このバージョンへは上げられません。前のサイトのファイルに戻してください。
+  - 1.0.0J より古い DB（`site_plugin_events` に `priority` の列が無い）: `This database is from a version older than 1.0.0J and cannot be upgraded to this version. ...`。Web のアップデーターと同じ確かめで、このバージョンへは上げられません。前のサイトのファイルに戻してください。キャッシュの索引（`temp/cache/siteCache.idx.php`）が無いときは、この確かめに届く前に起動処理のエラー（`Error`）で止まります（#2368 で直します）。
   - InnoDB でない本体の表が残っているのに、`--convert-innodb` を付けていない: `These core tables are not InnoDB: ...` と、表ごとの大きさと合計、`--convert-innodb` の案内を表示します。変換は省けません（変換しないで進むオプションはありません）。
   - `--convert-innodb` を付けたが、DB で InnoDB が使えない: `InnoDB is not available on this database server. ...`。
   - 時差（`server_offset_time`）と PHP の時間帯から時間帯を決められない（時差を時間帯へ移し替えるマイグレーションが未適用のサイトだけ）のに、`--offset-timezone` を付けていない: `Cannot decide site_timezone ...` と、判定に使った時差と PHP の時間帯、そのサイトで選べる `--offset-timezone` の値を表示します（下の「時差の直し方（`--offset-timezone`）」）。そのサイトで選べない値を付けたときは、`--offset-timezone=<値> does not apply to this site.` に続けて同じ文を表示します。
