@@ -3,19 +3,26 @@
 use PHPUnit\Framework\TestCase;
 
 /**
- * utf8mb4 への変換の対象の選び方（#2351）。
+ * utf8mb4 への変換の見立て（#2351）。
  * 文字セットがすでに utf8mb4 で照合順序だけが違う表（MySQL 8 の既定の utf8mb4_0900_ai_ci、utf8mb4_bin など）を
- * 対象に数えて、migrate とアップデーターが変換を選ばせていた
+ * 対象に数えて、migrate とアップデーターが変換を選ばせていた。
+ * 変換するときは、照合順序が混ざらないよう、utf8mb4 の表の照合順序もそろえる
  */
 final class Utf8mb4TargetsTest extends TestCase
 {
+    private static function row(string $name, ?string $collation, ?string $charset): array
+    {
+        return ['TABLE_NAME' => $name, 'TABLE_COLLATION' => $collation, 'CHARACTER_SET_NAME' => $charset];
+    }
+
     /**
      * @dataProvider tableProvider
      */
-    public function testNonUtf8mb4Tables(?string $collation, ?string $charset, bool $expected): void
+    public function testConvertTargets(?string $collation, ?string $charset, bool $expected): void
     {
-        $rows = [['TABLE_NAME' => 'modx_site_content', 'TABLE_COLLATION' => $collation, 'CHARACTER_SET_NAME' => $charset]];
-        $this->assertSame($expected ? ['modx_site_content'] : [], EvoMigrator::nonUtf8mb4Tables($rows));
+        $plan = EvoMigrator::utf8mb4Plan([self::row('modx_site_content', $collation, $charset)]);
+        $this->assertSame($expected ? ['modx_site_content'] : [], $plan['convert']);
+        $this->assertSame([], $plan['align']);
     }
 
     public static function tableProvider(): array
@@ -29,17 +36,31 @@ final class Utf8mb4TargetsTest extends TestCase
             'utf8 on MySQL 8.0.28' => ['utf8_general_ci', 'utf8mb3', true],
             'utf8 on MySQL 5.7' => ['utf8_general_ci', 'utf8', true],
             'latin1' => ['latin1_swedish_ci', 'latin1', true],
+            'charset cannot be determined' => ['unknown_ci', null, true],
             'table that cannot be opened' => [null, null, false],
         ];
     }
 
-    public function testKeepsOrderOfRows(): void
+    public function testMixedSiteAlignsUtf8mb4TablesWhenConverting(): void
     {
-        $rows = [
-            ['TABLE_NAME' => 'modx_categories', 'TABLE_COLLATION' => 'utf8mb3_general_ci', 'CHARACTER_SET_NAME' => 'utf8mb3'],
-            ['TABLE_NAME' => 'modx_site_content', 'TABLE_COLLATION' => 'utf8mb4_0900_ai_ci', 'CHARACTER_SET_NAME' => 'utf8mb4'],
-            ['TABLE_NAME' => 'modx_system_settings', 'TABLE_COLLATION' => 'latin1_swedish_ci', 'CHARACTER_SET_NAME' => 'latin1'],
-        ];
-        $this->assertSame(['modx_categories', 'modx_system_settings'], EvoMigrator::nonUtf8mb4Tables($rows));
+        $plan = EvoMigrator::utf8mb4Plan([
+            self::row('modx_categories', 'utf8mb3_general_ci', 'utf8mb3'),
+            self::row('modx_site_content', 'utf8mb4_0900_ai_ci', 'utf8mb4'),
+            self::row('modx_site_templates', 'utf8mb4_general_ci', 'utf8mb4'),
+            self::row('modx_system_settings', 'latin1_swedish_ci', 'latin1'),
+            self::row('modx_user_settings', 'utf8mb4_unicode_ci', 'utf8mb4'),
+            self::row('modx_web_users', null, null),
+        ]);
+        $this->assertSame(['modx_categories', 'modx_system_settings'], $plan['convert']);
+        $this->assertSame(['modx_site_content', 'modx_user_settings'], $plan['align']);
+    }
+
+    public function testCollationOnlySiteChangesNothing(): void
+    {
+        $plan = EvoMigrator::utf8mb4Plan([
+            self::row('modx_site_content', 'utf8mb4_0900_ai_ci', 'utf8mb4'),
+            self::row('modx_user_settings', 'utf8mb4_bin', 'utf8mb4'),
+        ]);
+        $this->assertSame(['convert' => [], 'align' => []], $plan);
     }
 }

@@ -80,29 +80,41 @@ class convert2utf8mb4 {
     }
 
     /**
-     * utf8mb4 への変換の対象の表（文字セットが utf8mb4 でない本体の表。照合順序だけが違う表は含めない）。
-     * 選び方の正本は EvoMigrator::nonUtf8mb4CoreTables()。読めなければ null
+     * utf8mb4 への変換の見立て（EvoMigrator::utf8mb4Plan()）。読めなければ null
+     *
+     * @return array|null ['convert' => 文字セットが utf8mb4 でない表, 'align' => 照合順序だけをそろえる表]
+     */
+    public function getPlan($prefix)
+    {
+        return EvoMigrator::utf8mb4CorePlan((string) $prefix);
+    }
+
+    /**
+     * 変換が要る理由の表（文字セットが utf8mb4 でない本体の表）。読めなければ null
      *
      * @return string[]|null
      */
     public function getTablesToConvert($prefix)
     {
-        return EvoMigrator::nonUtf8mb4CoreTables((string) $prefix);
+        $plan = $this->getPlan($prefix);
+        return $plan === null ? null : $plan['convert'];
     }
 
     /**
-     * 対象の表（getTablesToConvert()）を utf8mb4_general_ci に変換する
+     * getPlan() の convert と align の表を utf8mb4_general_ci に変換する（convert が無ければ何もしない）
      *
      * @return string[] 変換した表の名前（対象の一覧を読めなければ空）
      */
     public function convertTablesWithPrefix($prefix)
     {
-        $tables = $this->getTablesToConvert($prefix);
+        $plan = $this->getPlan($prefix);
 
-        if ($tables === null) {
+        if ($plan === null) {
             return [];
         }
 
+        $tables = array_merge($plan['convert'], $plan['align']);
+        sort($tables);
         foreach ($tables as $tableName) {
             db()->exec(
                 sprintf(

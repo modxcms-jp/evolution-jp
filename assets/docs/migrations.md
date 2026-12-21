@@ -33,7 +33,7 @@ CLI の使い方の詳細は [`manager/includes/cli/README.md`](../../manager/in
 3. ランナー（未適用のマイグレーションを流す。この時点では記録しない）
 4. `install/sql/create_tables.sql`（`CREATE TABLE IF NOT EXISTS`。新しい表を作る）
 5. イベント名の同期（`install/sql/system_eventnames.sql`）
-6. utf8mb4 への変換（Web はオプション画面の選択、CLI は `--convert-utf8mb4` / `--skip-utf8mb4`）。文字セットが utf8mb4 でない本体の表（utf8・latin1 など）を `utf8mb4_general_ci` に変換する。文字セットがすでに utf8mb4 で照合順序だけが違う表（MySQL 8 の既定の `utf8mb4_0900_ai_ci`、`utf8mb4_bin` など）は、対象にせず、知らせもしない。日本語は正しく入り、変換すると並び順や比較が変わって戻せないため。対象の選び方は `EvoMigrator::nonUtf8mb4CoreTables()` の 1 か所で、Web の選択の表示・CLI の止まる条件・変換の処理が同じこれを使う
+6. utf8mb4 への変換（Web はオプション画面の選択、CLI は `--convert-utf8mb4` / `--skip-utf8mb4`）。変換を選ばせるのは、文字セットが utf8mb4 でない本体の表（utf8・latin1 など）があるときだけ。変換すると、その表に加えて、照合順序が `utf8mb4_general_ci` でない本体の表もそろえ、すべて `utf8mb4_general_ci` にする（一部だけ変えると、表をまたいで比べる SQL が Illegal mix of collations になるため）。Web と CLI は、変換する表と、照合順序だけをそろえる表を分けて挙げる。文字セットがすでにすべて utf8mb4 で照合順序だけが違うサイト（MySQL 8 の既定の `utf8mb4_0900_ai_ci`、`utf8mb4_bin` など）は、選ばせず、表も DB の既定も変えない。日本語は正しく入り、変えると並び順や比較が変わって戻せないため。見立ての正本は `EvoMigrator::utf8mb4Plan()` の 1 か所で、Web の一覧・CLI の止まる条件・変換の処理が同じこれを使う
 7. ここまでの SQL に失敗があれば、ここで終える
 8. `config.inc.php` の書き直し
 9. 同梱の要素の入れ直し
@@ -82,14 +82,14 @@ Web と CLI の違いは、`upgrade()` に渡すオプション（utf8mb4 への
 
 接続の `SET CHARACTER SET utf8mb4` は、`character_set_connection` を DB の既定の文字セットにする。DB の既定が latin1 などのままだと、表が utf8mb4 でも日本語が `?` で保存される。そのため、DB の既定を utf8mb4 にする処理を `convert2utf8mb4::convertDb()` の 1 つに置き、2 か所から呼ぶ。
 
-- 既存のサイトを上げるときの変換（上の手順 6。`EvoSetup::convertToUtf8mb4()`）: 利用者が変換を選び、`site_content.content` の文字セットが utf8mb4 でないとき、`ALTER DATABASE ... COLLATE utf8mb4_general_ci` にする
+- 既存のサイトを上げるときの変換（上の手順 6。`EvoSetup::convertToUtf8mb4()`）: 利用者が変換を選び、表を 1 つでも変えたとき（DB の既定がすでに `utf8mb4_general_ci` なら何もしない）、`ALTER DATABASE ... COLLATE utf8mb4_general_ci` にする
 - 新規インストール: 選んだ文字セットが utf8mb4 で、DB の既定がそうでないとき、表を作る前に、選んだ照合順序で既定を utf8mb4 にする（`prepareDatabaseDefaultForInstall()`）。既定がすでに utf8mb4 なら何もしない（照合順序も変えない）。この変更は既存の表に影響せず、これから作る表の既定だけが変わる
 
 `convertDb()` は `ALTER DATABASE` だけを行い、成否を返す。接続の文字セットには触れない。更新の変換では、接続は `config.inc.php` の文字セットで済んでいて、`db()->charset` はセッションの値（表の照合順序から割り出した値）なので、ここで接続をやり直すと、接続が途中から別の文字セットになりうる。新規インストールだけが、変更が成功したあとに `DBAPI::applyConnectionCharset()`（`connect()` と同じ処理）で `SET CHARACTER SET` をやり直し、`character_set_connection` を新しい既定にそろえる。変更の前後の既定はインストールのログに残る。`ALTER DATABASE` の権限が無いなど変更できないときは、インストールを止めず、結果の画面とログで知らせる。
 
 既定を変えると、この DB に `SET CHARACTER SET` でつなぐ接続の文字セットも変わる（同じ DB を共用している別のサイトを含む）。既存の表の中身は変わらない。
 
-アップデートで変換を断ったサイトや、権限が無くて変えられなかったサイトは、ダッシュボードの設定チェック（`config_check.inc.php`）が、`config.inc.php` で Unicode の接続を指定しているのに `@@character_set_connection` が Unicode でないときに警告する。直し方は、DB の管理者が `ALTER DATABASE` を実行すること。表がすでに utf8mb4 のサイト（1.2 で新規インストールしたもの、照合順序だけが違うものなど）は、更新の変換では DB の既定が変わらないので、この警告が残りうる。接続の方法（`SET NAMES` への変更など）は、今動いているサイトの動きが変わるため変えない。
+アップデートで変換を断ったサイトや、権限が無くて変えられなかったサイトは、ダッシュボードの設定チェック（`config_check.inc.php`）が、`config.inc.php` で Unicode の接続を指定しているのに `@@character_set_connection` が Unicode でないときに警告する。直し方は、DB の管理者が `ALTER DATABASE` を実行すること。表がすでに utf8mb4 のサイト（1.2 で新規インストールしたもの、照合順序だけが違うものなど）は、更新の変換で表を変えないので DB の既定も変わらず、この警告が残りうる。接続の方法（`SET NAMES` への変更など）は、今動いているサイトの動きが変わるため変えない。
 
 ## マイグレーションの書き方
 

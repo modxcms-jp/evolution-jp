@@ -194,6 +194,7 @@ $_lang['utf8mb4_conversion_title'] = 'データベースの文字セット変換
 $_lang['utf8mb4_conversion_enable'] = 'アップデート時に既存のutf8テーブルをutf8mb4へ変換する';
 $_lang['utf8mb4_conversion_skip'] = '変換せず、utf8のままにする';
 $_lang['utf8mb4_conversion_tables_intro'] = '変換するテーブル:';
+$_lang['utf8mb4_conversion_align_intro'] = '照合順序だけを utf8mb4_general_ci にそろえるテーブル（文字セットはすでに utf8mb4。照合順序が混ざると、テーブルをまたぐ検索でエラーになるため）:';
 $_lang['utf8mb4_conversion_tables_none'] = '変換するテーブルはありません。';
 $_lang['database_default_charset_failed'] = 'データベースの既定の文字セットを utf8mb4 に変更できませんでした（権限が足りない可能性があります）。このままだと、日本語などが「?」で保存されるおそれがあります。データベースの管理者に、次の SQL の実行を依頼してください: ALTER DATABASE `%s` CHARACTER SET utf8mb4 COLLATE %s';
 

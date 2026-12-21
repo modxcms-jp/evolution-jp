@@ -354,14 +354,19 @@ function cli_upgrade_preflight(?bool $convertUtf8mb4, $command = 'migrate', ?cal
         }
     }
 
-    // utf8mb4 への変換は時間がかかり、text 系の列の型が広がって戻せないので、対象の表があるときは選ばせる。
-    // 文字セットがすでに utf8mb4 で照合順序だけが違う表は対象でない（EvoMigrator::nonUtf8mb4Tables()）
-    $utf8mb4Targets = EvoSetup::utf8mb4Targets($prefix);
-    if ($utf8mb4Targets === null) {
+    // utf8mb4 への変換は時間がかかり、text 系の列の型が広がって戻せないので、文字セットが utf8mb4 でない表があるときは選ばせる。
+    // 照合順序だけが違う表しか無ければ選ばせない（変換しても何も変えない）。選び方は EvoMigrator::utf8mb4Plan()
+    $utf8mb4Plan = EvoSetup::utf8mb4Plan($prefix);
+    if ($utf8mb4Plan === null) {
         return 'Error: could not list the tables to convert to utf8mb4: ' . db()->getLastError();
     }
-    if ($utf8mb4Targets && $convertUtf8mb4 === null) {
-        return 'These core tables are not utf8mb4: ' . implode(', ', $utf8mb4Targets) . ".\n"
+    if ($utf8mb4Plan['convert'] && $convertUtf8mb4 === null) {
+        $align = $utf8mb4Plan['align']
+            ? 'Converting also changes the collation of these utf8mb4 core tables to utf8mb4_general_ci: '
+                . implode(', ', $utf8mb4Plan['align']) . ".\n"
+            : '';
+        return 'These core tables are not utf8mb4: ' . implode(', ', $utf8mb4Plan['convert']) . ".\n"
+            . $align
             . "Run php evo.php {$command} again with one of these options:\n"
             . "  --convert-utf8mb4  convert them to utf8mb4_general_ci (takes time on a large site; text columns get wider and it cannot be undone)\n"
             . '  --skip-utf8mb4     leave them as they are';

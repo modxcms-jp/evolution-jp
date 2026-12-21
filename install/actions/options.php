@@ -136,6 +136,8 @@ TPL;
     return evo()->parseText($tpl, $ph);
 }
 
+// 変換を選ばせるのは、文字セットが utf8mb4 でない表があるときだけ（EvoMigrator::utf8mb4Plan()）。
+// 変換で照合順序だけをそろえる表（align）も、別の一覧で知らせる。見立てを読めなければ、本体の表をすべて挙げる
 function get_utf8mb4_conversion_details()
 {
     $details = [
@@ -146,49 +148,37 @@ function get_utf8mb4_conversion_details()
 
     include_once MODX_SETUP_PATH . 'convert2utf8mb4.php';
 
-    if (class_exists('convert2utf8mb4')) {
-        $tables = [];
-        $prefix = sessionv('table_prefix', '');
-        $converter = new convert2utf8mb4();
-        $canDetermine = false;
-
-        if ($prefix !== '' && method_exists($converter, 'getTablesToConvert')) {
-            $result = $converter->getTablesToConvert($prefix);
-            if ($result !== null) {
-                $tables = $result;
-                $canDetermine = true;
-            }
-        }
-
-        if (!$tables && !$canDetermine && method_exists('convert2utf8mb4', 'getTargetTables')) {
-            $tables = convert2utf8mb4::getTargetTables();
-            if ($prefix !== '') {
-                $tables = array_map(function ($table) use ($prefix) {
-                    return $prefix . $table;
-                }, $tables);
-            }
-        }
-
-        if ($tables) {
-            $items = [];
-            foreach ($tables as $table) {
-                $items[] = sprintf(
-                    '<li>%s</li>',
-                    htmlspecialchars($table, ENT_QUOTES, 'UTF-8')
-                );
-            }
-            $details['table_list_html'] = sprintf(
-                '<p>%s</p><ul class="utf8mb4-table-list">%s</ul>',
-                lang('utf8mb4_conversion_tables_intro'),
-                implode('', $items)
-            );
-            $details['has_tables'] = true;
-        }
-
-        $details['tables'] = $tables;
+    $prefix = sessionv('table_prefix', '');
+    $plan = $prefix !== '' ? (new convert2utf8mb4())->getPlan($prefix) : null;
+    if ($plan === null) {
+        $plan = [
+            'convert' => array_map(static function ($table) use ($prefix) {
+                return $prefix . $table;
+            }, convert2utf8mb4::getTargetTables()),
+            'align' => [],
+        ];
     }
 
+    if ($plan['convert']) {
+        $details['table_list_html'] = utf8mb4_table_list_html(lang('utf8mb4_conversion_tables_intro'), $plan['convert']);
+        if ($plan['align']) {
+            $details['table_list_html'] .= utf8mb4_table_list_html(lang('utf8mb4_conversion_align_intro'), $plan['align']);
+        }
+        $details['has_tables'] = true;
+    }
+
+    $details['tables'] = $plan['convert'];
+
     return $details;
+}
+
+function utf8mb4_table_list_html($intro, array $tables)
+{
+    $items = [];
+    foreach ($tables as $table) {
+        $items[] = sprintf('<li>%s</li>', hsc_for_tpl($table));
+    }
+    return sprintf('<p>%s</p><ul class="utf8mb4-table-list">%s</ul>', hsc_for_tpl($intro), implode('', $items));
 }
 
 function block_convert_innodb_notice($ph)

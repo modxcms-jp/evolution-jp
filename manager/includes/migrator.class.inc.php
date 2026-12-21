@@ -275,12 +275,11 @@ class EvoMigrator
     }
 
     /**
-     * 本体の表のうち、文字セットが utf8mb4 でないもの（utf8mb4 への変換の対象。表名は接頭辞つき、名前の順）。
-     * 選び方は nonUtf8mb4Tables()
+     * 本体の表の utf8mb4 への変換の見立て（表名は接頭辞つき、名前の順）。選び方は utf8mb4Plan()
      *
-     * @return string[]|null 読めなければ null
+     * @return array|null ['convert' => string[], 'align' => string[]]。読めなければ null
      */
-    public static function nonUtf8mb4CoreTables(string $prefix): ?array
+    public static function utf8mb4CorePlan(string $prefix): ?array
     {
         $rs = db()->query(
             EvoMigrationHelper::tableCharsetQuery(sprintf(
@@ -297,26 +296,39 @@ class EvoMigrator
         while ($row = db()->getRow($rs)) {
             $rows[] = $row;
         }
-        return self::nonUtf8mb4Tables($rows);
+        return self::utf8mb4Plan($rows);
     }
 
     /**
-     * EvoMigrationHelper::tableCharsetQuery() の行から、文字セットが utf8mb4 でない表の名前を選ぶ。
-     * utf8mb4 で照合順序だけが違う表（utf8mb4_0900_ai_ci・utf8mb4_bin など）は選ばない。日本語は正しく入り、
-     * 変換すると並び順や比較が変わって戻せないため。照合順序の無い表（開けない表など）も選ばない
+     * EvoMigrationHelper::tableCharsetQuery() の行から、utf8mb4 への変換で変える表を選ぶ。
      *
-     * @return string[]
+     * - convert: 文字セットが utf8mb4 でない表。変換が要る理由で、利用者に変換を選ばせるのはこれがあるときだけ
+     * - align: 文字セットは utf8mb4 で、照合順序が utf8mb4_general_ci でない表。convert があるときだけ、
+     *   変換で照合順序を utf8mb4_general_ci にそろえる（一部だけ変えると、表をまたいで比べる SQL が
+     *   Illegal mix of collations になるため）。convert が無ければ空で、照合順序だけが違うサイトは何も変えない
+     *
+     * 照合順序の無い表（開けない表など）は選ばない。照合順序があって文字セットを求められない表は convert に入れる
+     *
+     * @return array{convert: string[], align: string[]}
      */
-    public static function nonUtf8mb4Tables(array $rows): array
+    public static function utf8mb4Plan(array $rows): array
     {
-        $tables = [];
+        $plan = ['convert' => [], 'align' => []];
         foreach ($rows as $row) {
-            if ((string) $row['TABLE_COLLATION'] === '' || $row['CHARACTER_SET_NAME'] === 'utf8mb4') {
+            $collation = (string) $row['TABLE_COLLATION'];
+            if ($collation === '') {
                 continue;
             }
-            $tables[] = $row['TABLE_NAME'];
+            if ($row['CHARACTER_SET_NAME'] !== 'utf8mb4') {
+                $plan['convert'][] = $row['TABLE_NAME'];
+            } elseif ($collation !== 'utf8mb4_general_ci') {
+                $plan['align'][] = $row['TABLE_NAME'];
+            }
         }
-        return $tables;
+        if (!$plan['convert']) {
+            $plan['align'] = [];
+        }
+        return $plan;
     }
 
     /**

@@ -93,13 +93,13 @@ final class EvoSetup
     }
 
     /**
-     * utf8mb4 への変換の対象になる本体の表（文字セットが utf8mb4 でないもの）。一覧を読めなければ null
+     * utf8mb4 への変換の見立て（EvoMigrator::utf8mb4Plan()）。convert があるときだけ変換を選ばせる。一覧を読めなければ null
      *
-     * @return string[]|null
+     * @return array|null ['convert' => 文字セットが utf8mb4 でない表, 'align' => 変換で照合順序だけをそろえる表]
      */
-    public static function utf8mb4Targets(string $prefix): ?array
+    public static function utf8mb4Plan(string $prefix): ?array
     {
-        return self::utf8mb4Converter()->getTablesToConvert($prefix);
+        return self::utf8mb4Converter()->getPlan($prefix);
     }
 
     /**
@@ -231,17 +231,15 @@ final class EvoSetup
     }
 
     /**
-     * 文字セットが utf8mb4 でない本体の表（utf8mb4Targets()）を utf8mb4_general_ci に変換し、DB の既定の文字セットもそろえる。
-     * 文字セットがすでに utf8mb4 の表は、照合順序が違っても変えない。
+     * utf8mb4 への変換。文字セットが utf8mb4 でない本体の表があるときだけ、それと、照合順序が utf8mb4_general_ci でない
+     * 本体の表を utf8mb4_general_ci にし（utf8mb4Plan()）、DB の既定もそろえる。変える表が無ければ何も変えない。
      *
      * data:
      * - reason: 変換しなかった理由（skipped のとき。utf8mb4_unavailable・no_default_charset）
-     * - database_default: 既定を変えようとしたときの changeDatabaseDefault() の出来事（site_content.content が utf8mb4 でないときだけ）
+     * - database_default: 既定を変えようとしたときの changeDatabaseDefault() の出来事（表を変え、既定が utf8mb4_general_ci でないときだけ）
      * - database_converted: DB の既定を変えようとして失敗していないか（変える必要が無かったときも真）
      * - tables: 変換した表の名前
      * - charset・collation: 変換のあとの値（config.inc.php に書く）
-     *
-     * @throws RuntimeException 照合順序を読めないとき
      */
     public function convertToUtf8mb4(): array
     {
@@ -255,18 +253,13 @@ final class EvoSetup
             return self::event('convert_utf8mb4', 'skipped', ['reason' => 'no_default_charset']);
         }
 
-        $collation = self::currentCollation();
-        if (!$collation) {
-            throw new RuntimeException('Failed to get collation');
-        }
-
-        // 表がすでに utf8mb4 のサイト（照合順序だけが違うものを含む）は、DB の既定も変えない
         $data = ['database_default' => null, 'database_converted' => true];
-        if (self::charsetOf($collation) !== 'utf8mb4') {
+        $data['tables'] = $convert->convertTablesWithPrefix((string) db()->table_prefix);
+        // 表を変えたサイトは、本体の表が utf8mb4_general_ci にそろうので、これから作る表の既定もそろえる
+        if ($data['tables'] && $convert->getDefaultCollation() !== 'utf8mb4_general_ci') {
             $data['database_default'] = $this->changeDatabaseDefault('utf8mb4_general_ci');
             $data['database_converted'] = $data['database_default']['status'] === 'ok';
         }
-        $data['tables'] = $convert->convertTablesWithPrefix((string) db()->table_prefix);
         $data['charset'] = 'utf8mb4';
         $data['collation'] = 'utf8mb4_general_ci';
 
