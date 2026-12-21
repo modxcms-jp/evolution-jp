@@ -90,7 +90,7 @@ if ($modx->event->name === 'OnManagerNodeRender') {
 ```html
 <div id="node12" class="tree-node" data-id="12" data-parent="3" data-title="名前" data-preview-url="http://…/12.html"
      data-published="1" data-deleted="0" data-draft="0" data-has-children="1" data-screen="27">
-  <div class="tree-row is-folder" role="treeitem" aria-selected="false" tabindex="-1" aria-expanded="false" aria-owns="c12">
+  <div class="tree-row is-folder" role="treeitem" tabindex="-1" aria-expanded="false" aria-owns="c12">
     <img class="tree-toggle" src="…" alt=""><img class="tree-node-icon" src="…" alt="" aria-hidden="true"><span class="treeNode">名前 [12]</span>
   </div>
   <div id="c12" class="tree-children" role="group"></div>
@@ -98,8 +98,8 @@ if ($modx->event->name === 'OnManagerNodeRender') {
 ```
 
 - `.tree-row` は `#node12` のすぐ下に置く。`.tree-toggle` は押すと開閉、`.tree-node-icon` は押すとメニュー、`.treeNode` は押すと `data-screen` の画面を開く
-- 開いているかは、`.tree-row` の `aria-expanded` だけで決まる。`tpl` では `<div class="tree-row[+rowclass+]" role="treeitem" aria-selected="false" tabindex="-1"[+expanded+]>` と書く
-- キーで移れるのは `role="treeitem"` の行で、Enter・Space で押すのは行の直下の `span`。`tabindex` の無い行には、キーでも押してもフォーカスが移らない。`aria-level` は書かない（描いたときに `evo-tree.js` が入れ子から付ける）
+- 開いているかは、`.tree-row` の `aria-expanded` だけで決まる。`tpl` では `<div class="tree-row[+rowclass+]" role="treeitem" tabindex="-1"[+expanded+]>` と書く
+- キーで移れるのは `role="treeitem"` の行で、Enter・Space で押すのは行の直下の `span`。`aria-level` は書かない（深さは、行と子の入れ物の入れ子からブラウザーが決める）。`aria-current` は `evo-tree.js` が付ける
 - 子の入れ物 `#c12` は、`#node12` のすぐ下で、`.tree-row` の後ろに並べる（`aria-expanded="false"` のとき、CSS が隠す）。`tpl` では `[+children+]` と書く。`node` を組み立て直すときは `children` の値を入れる。開いているフォルダーでは、この中の印（`<!--tree-children-->`）が、イベントのあとで子の行に置き換わる。印が無ければ、子は出ない
 - 属性の値は `hsc()`、`tpl` に直接書くときは `hsc_for_tpl()` でエスケープする
 
