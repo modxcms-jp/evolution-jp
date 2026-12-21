@@ -21,7 +21,7 @@
 管理ユーザーは `user_attributes.role` で 1 つのロール（`user_roles` の 1 行）を持つ。ロールの列は次のとおり。
 
 - `id`・`name`・`description`
-- 権限の列 69 個（`int(1)`、1 が許可。`save_password` だけ `int(11)`。定義は `install/sql/create_tables.sql`）
+- 権限の列 69 個（`int(1)`、1 が許可。`save_password` だけ `int(11)`。定義は `manager/includes/setup/create_tables.sql`）
 
 権限はロールごとの真偽の並びで、権限どうしの階層は持たない。「権限 A を持つには権限 B が要る」という依存だけを、ManagerAPI の表 `PERMISSION_DEPENDENCIES` が持つ（「権限の依存」の節）。ある権限を持っても、関連する別の権限が自動で付くことはない。要る権限が無い権限は、保存で外れる。
 

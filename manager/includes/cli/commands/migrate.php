@@ -41,14 +41,6 @@ if (!$migrator->updatePending()) {
 }
 
 // ここから upgrade() を呼ぶまでの確かめは、何も変えずに止める
-$missingFiles = EvoSetup::installerFilesMissing();
-if ($missingFiles) {
-    cli_usage(
-        'These files of the installer are missing: ' . implode(', ', $missingFiles) . '. '
-        . 'Put the install/ directory of the package back and run php evo.php migrate again.'
-    );
-}
-
 // InnoDB でない表、時差の直し方、utf8mb4 の選択、config.inc.php への書き込み（system:upgrade と共通）。この順に見る
 $problem = cli_upgrade_preflight($convertUtf8mb4, 'migrate', static function () use ($pendingMigrations): ?string {
     // 時差から時間帯を決められないサイトは、直し方を利用者が選ぶ。移し替えのマイグレーションが止まるときと同じ文を、

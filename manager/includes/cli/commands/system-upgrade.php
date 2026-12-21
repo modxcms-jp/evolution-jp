@@ -30,7 +30,7 @@ Replaced: manager/ and install/ (whole directories), the files in the top direct
 and the files of the package under assets/ (files you added to assets/ stay).
 Not touched: content/, temp/ and .htaccess. Site files such as manager/includes/config.inc.php,
 manager/.htaccess and the theme config.php are carried over to the new manager/.
-install/ is removed again after the update if the site had none before.
+install/ is replaced only when the site has it.
 Never replaced to an older or the same version.
 
 To undo: put back the files from temp/upgrade/<name>/backup/ and restore the pre-upgrade- snapshot
@@ -100,11 +100,12 @@ register_shutdown_function('upgrade_on_shutdown');
 
 // ---- 3. 事前の確かめ（サイトの状態） ----
 $base = MODX_BASE_PATH;
+$hadInstall = is_dir($base . 'install');
 if (!is_file($base . 'manager/includes/config.inc.php')) {
     cli_usage('This site is not installed yet (manager/includes/config.inc.php is missing).');
 }
 if ((new EvoMigrator())->updatePending()) {
-    cli_usage('This site has an unfinished update. Finish it with php evo.php migrate (or the updater, install/) first.');
+    cli_usage('This site has an unfinished update. Finish it with php evo.php migrate' . ($hadInstall ? ' (or the updater, install/)' : '') . ' first.');
 }
 if (!function_exists('passthru') || PHP_BINARY === '') {
     cli_usage('passthru() or PHP_BINARY is not available. php evo.php migrate has to run in another process after the files are replaced.');
@@ -132,7 +133,7 @@ foreach (['manager', 'install'] as $linkName) {
     }
 }
 $writeTargets = [$base, $base . 'manager', $base . 'assets'];
-if (is_dir($base . 'install')) {
+if ($hadInstall) {
     $writeTargets[] = $base . 'install';
 }
 foreach ($writeTargets as $dir) {
@@ -277,10 +278,7 @@ try {
         $zip->close();
         cli_usage("Unsafe entry in zip: {$unsafe}");
     }
-    $required = array_merge(
-        ['manager/includes/version.inc.php', 'index.php', 'evo.php', 'install/index.php'],
-        EvoSetup::INSTALLER_FILES
-    );
+    $required = ['manager/includes/version.inc.php', 'index.php', 'evo.php', 'install/index.php'];
     $layoutProblem = upgrade_check_zip_layout($entryNames, $required);
     if ($layoutProblem !== null) {
         $zip->close();
@@ -348,12 +346,7 @@ try {
         cli_usage("{$newVersion} needs PHP {$phpMin} or higher, but this server runs PHP " . PHP_VERSION . '.');
     }
 
-    // migrate が止まる条件（InnoDB でない表・utf8mb4 の選択など）を、差し替えの前に確かめる。
-    // utf8mb4 の確かめは install/convert2utf8mb4.php を読む。install/ の無いサイトでは、展開した配布物のものを先に読み込む
-    // （EvoSetup は、クラスが読み込み済みなら install/ を読みに行かない）
-    if (!is_file($base . 'install/convert2utf8mb4.php')) {
-        include_once $packageDir . '/install/convert2utf8mb4.php';
-    }
+    // migrate が止まる条件（InnoDB でない表・utf8mb4 の選択など）を、差し替えの前に確かめる
     $problem = cli_baseline_problem('system:upgrade') ?? cli_upgrade_preflight($convertUtf8mb4, 'system:upgrade');
     if ($problem !== null) {
         cli_usage($problem);
@@ -393,9 +386,9 @@ try {
         array_map(static function ($f) {
             return 'manager/' . $f;
         }, upgrade_list_files($packageDir . '/manager')),
-        array_map(static function ($f) {
+        $hadInstall ? array_map(static function ($f) {
             return 'install/' . $f;
-        }, upgrade_list_files($packageDir . '/install'))
+        }, upgrade_list_files($packageDir . '/install')) : []
     );
     $dropped = array_values(array_diff($siteFiles, $packageFiles));
 
@@ -440,7 +433,7 @@ $upgradeStrict = false;
 // ---- 8. 確認を取る ----
 cli_out("Upgrade: {$currentVersion} -> {$newVersion}");
 cli_out('Source: ' . ($releaseTag !== null ? "GitHub release {$releaseTag}" : $source));
-cli_out('Will replace: manager/ and install/ (whole directories), the files in the top directory, and the package files under assets/');
+cli_out('Will replace: ' . ($hadInstall ? 'manager/ and install/ (whole directories)' : 'manager/ (whole directory)') . ', the files in the top directory, and the package files under assets/');
 cli_out('Will not touch: content/, temp/, .htaccess and the files you added to assets/');
 if ($changedRoot) {
     cli_out('Top directory files to overwrite: ' . implode(', ', $changedRoot));
@@ -449,7 +442,7 @@ if ($changedRoot) {
     }
 }
 cli_out('Files under assets/ to write: ' . count($changedAssets));
-cli_out('Carried over to the new manager/ and install/: ' . ($carried ? count($carried) . ' file(s)' : '(none)'));
+cli_out('Carried over to the new ' . ($hadInstall ? 'manager/ and install/' : 'manager/') . ': ' . ($carried ? count($carried) . ' file(s)' : '(none)'));
 foreach (array_slice($carried, 0, 20) as $rel) {
     cli_out('  ' . $rel);
 }
@@ -460,7 +453,7 @@ foreach ($carryWarnings as $rel) {
     cli_err("Warning: could not set the group of {$rel} to the original one.");
 }
 if ($dropped) {
-    cli_out('Not carried over (in the current manager/ or install/, not in the new version): ' . count($dropped) . ' file(s)');
+    cli_out('Not carried over (in the current ' . ($hadInstall ? 'manager/ or install/' : 'manager/') . ', not in the new version): ' . count($dropped) . ' file(s)');
     foreach (array_slice($dropped, 0, 20) as $rel) {
         cli_out('  ' . $rel);
     }
@@ -522,16 +515,14 @@ if (function_exists('pcntl_signal')) {
 }
 cli_out('Replacing the files. Do not stop the command until it finishes.');
 try {
-    $hadInstall = is_dir($base . 'install');
-
     upgrade_move_dir($base . 'manager', $backupDir . '/manager', $upgradeJournal);
     upgrade_move_dir($packageDir . '/manager', $base . 'manager', $upgradeJournal);
     cli_out('Replaced manager/');
     if ($hadInstall) {
         upgrade_move_dir($base . 'install', $backupDir . '/install', $upgradeJournal);
+        upgrade_move_dir($packageDir . '/install', $base . 'install', $upgradeJournal);
+        cli_out('Replaced install/');
     }
-    upgrade_move_dir($packageDir . '/install', $base . 'install', $upgradeJournal);
-    cli_out('Replaced install/');
 
     $rootWritten = 0;
     $wroteDefinePath = false;
@@ -565,19 +556,19 @@ $code = upgrade_run_migrate($convertUtf8mb4);
 $relBackup = 'temp/upgrade/' . $upgradeName . '/backup/';
 if ($code !== 0) {
     cli_err('The files were replaced, but the database update did not finish.');
-    cli_err('Fix the cause and run php evo.php migrate again, or open install/?action=mode after the URL of the site and finish with the updater.');
+    cli_err(
+        'Fix the cause and run php evo.php migrate again'
+        . ($hadInstall ? ', or open install/?action=mode after the URL of the site and finish with the updater.' : '.')
+    );
     cli_err("To go back to {$currentVersion}, put back the files from {$relBackup} and restore the snapshot {$dbBackup} from the backup manager of the manager.");
     exit(1);
-}
-if (!$hadInstall && !upgrade_rmdir($base . 'install')) {
-    cli_err('Warning: could not remove install/. Remove it by hand.');
 }
 cli_out("Upgrade finished: {$currentVersion} -> {$newVersion}.");
 if ($wroteDefinePath) {
     cli_out("define-path.php was overwritten. If it had MODX_SITE_URL or other settings of yours, put them back from {$relBackup}root/define-path.php.");
 }
 if ($dropped) {
-    cli_out(count($dropped) . " file(s) of the old manager/ and install/ were not carried over (the list is in {$relBackup}not-carried-over.txt).");
+    cli_out(count($dropped) . ' file(s) of the old ' . ($hadInstall ? 'manager/ and install/' : 'manager/') . " were not carried over (the list is in {$relBackup}not-carried-over.txt).");
 }
 cli_out("Backups: files in {$relBackup}, database snapshot {$dbBackup} (restore it from the backup manager of the manager).");
 cli_out("When the site works well, temp/upgrade/{$upgradeName}/ and the snapshot can be removed.");

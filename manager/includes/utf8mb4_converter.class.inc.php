@@ -1,7 +1,7 @@
 <?php
-require_once MODX_CORE_PATH . 'migrator.class.inc.php';
+require_once __DIR__ . '/migrator.class.inc.php';
 
-class convert2utf8mb4 {
+class EvoUtf8mb4Converter {
     private $config_path;
 
     public function __construct()
@@ -74,29 +74,14 @@ class convert2utf8mb4 {
         return db()->getValue($rs);
     }
 
-    public static function getTargetTables()
-    {
-        return EvoMigrator::coreTables();
-    }
-
     /**
-     * utf8mb4 への変換の見立て（EvoMigrator::utf8mb4Plan()）。読めなければ null
-     *
-     * @return array|null ['convert' => 文字セットが utf8mb4 でない表, 'align' => 照合順序だけをそろえる表]
-     */
-    public function getPlan($prefix)
-    {
-        return EvoMigrator::utf8mb4CorePlan((string) $prefix);
-    }
-
-    /**
-     * getPlan() の convert と align の表を utf8mb4_general_ci に変換する（convert が無ければ何もしない）
+     * EvoMigrator::utf8mb4CorePlan() の convert と align の表を utf8mb4_general_ci に変換する（convert が無ければ何もしない）
      *
      * @return string[] 変換した表の名前（対象の一覧を読めなければ空）
      */
     public function convertTablesWithPrefix($prefix)
     {
-        $plan = $this->getPlan($prefix);
+        $plan = EvoMigrator::utf8mb4CorePlan((string) $prefix);
 
         if ($plan === null) {
             return [];

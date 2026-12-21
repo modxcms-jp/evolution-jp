@@ -1820,7 +1820,7 @@ class ManagerAPI
      * 文書グループを削除する
      *
      * 文書グループは管理側・Web 側で共通の表なので、どちらの画面から消しても
-     * 文書グループの id を持つ表（install/sql/create_tables.sql）のうち
+     * 文書グループの id を持つ表（manager/includes/setup/create_tables.sql）のうち
      * document_groups・documentgroup_names・membergroup_access・webgroup_access の行を消す。
      * TV の制限（site_tmplvar_access）は detachTmplvarAccess() で外す。そのグループだけに限っていた TV は
      * 管理者だけが使える制限（TMPLVAR_ACCESS_NO_GROUP）になり、全員に開かない。必要なら TV の編集画面で制限を付け直す。
@@ -2700,7 +2700,7 @@ class ManagerAPI
      * 「届く」TV: site_tmplvar_access に行が無い、または所属のグループの行がある。
      * 副問い合わせは外側の行を参照しない（相関なし）。別名があってもなくても同じ式で、
      * どの問い合わせにも入れられる。site_tmplvar_access.tmplvarid は NOT NULL
-     * （install/sql/create_tables.sql）なので、NOT IN が NULL で崩れることは無い
+     * （manager/includes/setup/create_tables.sql）なので、NOT IN が NULL で崩れることは無い
      *
      * @param string $alias site_tmplvars の別名（呼ぶ側の固定の文字列。別名が無い問い合わせは空）
      * @return string

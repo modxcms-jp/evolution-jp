@@ -15,7 +15,7 @@ class EvoLoginLog
     const RESULT_SUCCESS = 'success';
     const RESULT_FAILURE = 'failure';
 
-    // 列の長さ（文字数。install/sql/create_tables.sql の定義と同じ）
+    // 列の長さ（文字数。manager/includes/setup/create_tables.sql の定義と同じ）
     const USERNAME_MAX = 255;
     const USER_AGENT_MAX = 255;
 

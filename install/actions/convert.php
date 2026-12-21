@@ -1,9 +1,6 @@
 <?php
 // アップデーターの変換の段。InnoDB でない本体の表を、画面の JS が 1 表ずつ convert.innodb.php に送って変換する
-require_once MODX_SETUP_PATH . 'convert2innodb.php';
-
-$converter = new convert2innodb();
-$tables = sessionv('is_upgradeable') ? $converter->getTablesToConvert((string) db()->table_prefix) : [];
+$tables = sessionv('is_upgradeable') ? EvoMigrator::nonInnodbCoreTables((string) db()->table_prefix) : [];
 
 $convertPh = ph();
 $convertPh['title'] = lang('convert_title');

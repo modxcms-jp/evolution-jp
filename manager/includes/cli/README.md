@@ -89,14 +89,14 @@ php evo.php skill:sync --skill=issue-resolver
 - CLI の処理中に画面から「最初からやり直す」を押したときも同じで、CLI は譲ります。CLI は自分が始めたジョブだけを進め、別のジョブに替わったと分かったら終了コード 1 で止まります。
 
 `health:check` はシステム要件と主要設定の簡易健全性チェックを表示します。`Database migrations`（未適用のマイグレーション）と `Database upgraded to this version`（DB の `settings_version` と本体のバージョンの違い）のどちらかが `FAIL` なら、サイトはアップデート待ちです。`install/` が残っていると `[INFO] Install directory` を表示します（終了コードは 0 のまま。ページの URL とぶつかりうるため、不要なら消してください。アップデート待ちのあいだは表示しません）。
-`migrate` は、サイトがアップデート待ち（`manager/includes/migrations/` に未適用のマイグレーションがある、または DB の `settings_version` が本体のバージョンと違う）のときに、Web のアップデーター（`install/`）と同じ手順を最後まで行います。1.3.0J 以降のサイトは、ファイルを差し替えたあと、このコマンドだけで上げられます。開発中に足したマイグレーションを流すときも同じです。
+`migrate` は、サイトがアップデート待ち（`manager/includes/migrations/` に未適用のマイグレーションがある、または DB の `settings_version` が本体のバージョンと違う）のときに、Web のアップデーター（`install/`）と同じ手順を最後まで行います。1.3.0J 以降のサイトは、ファイルを差し替えたあと、このコマンドだけで上げられます（`install/` を消したサイトも同じです）。開発中に足したマイグレーションを流すときも同じです。
 - 使い方: `php evo.php migrate [--convert-utf8mb4|--skip-utf8mb4]`。ウェブサーバーと同じユーザーで実行してください（`config.inc.php` を書き直し、キャッシュのファイルを消すため。別のユーザーで動かすと、書き直したファイルの所有者が変わり、ウェブ側から書けなくなることがあります）。
 - アップデート待ちでなければ、`Nothing to migrate.` と表示して何もしません（終了コード 0）。
-- 行う手順は、マイグレーション → `install/sql/create_tables.sql`（足りない表を作る）→ イベント名の同期 → utf8mb4 への変換 → `config.inc.php` の書き直し → 同梱の要素の入れ直し → 非公開の印の計算し直し → メールの文面の補い・管理画面のテーマの切り替え・`settings_version` の更新・マイグレーションの記録 → キャッシュの後片付け、です（順序の正本は `EvoSetup::upgrade()`）。手順ごとに 1 行ずつ表示します。
+- 行う手順は、マイグレーション → `manager/includes/setup/create_tables.sql`（足りない表を作る）→ イベント名の同期 → utf8mb4 への変換 → `config.inc.php` の書き直し → 同梱の要素の入れ直し → 非公開の印の計算し直し → メールの文面の補い・管理画面のテーマの切り替え・`settings_version` の更新・マイグレーションの記録 → キャッシュの後片付け、です（順序の正本は `EvoSetup::upgrade()`）。手順ごとに 1 行ずつ表示します。
 
   ```
   Applied 20261214_120000_add_login_history_menu
-  Created missing tables (install/sql/create_tables.sql)
+  Created missing tables (manager/includes/setup/create_tables.sql)
   Synchronized event names
   Rewrote manager/includes/config.inc.php
   Element snippet eForm: upgraded (1.5.1)
@@ -109,7 +109,6 @@ php evo.php skill:sync --skill=issue-resolver
 - `config.inc.php` を書き直すと `$lastInstallTime` が変わるので、ログイン中の管理者はログインし直しになります。開発中にマイグレーションを 1 本足して流すだけでも起きます。
 - 次のときは、何も変えずに、理由を標準エラーに表示して終了コード 1 で終わります。
   - `00000000_baseline` が記録されていない（記録の表が無い DB を含む。1.2 系以前の DB）: `This database has not been upgraded with the installer yet. ...`。Web のアップデーター（`install/`）で上げてください。baseline のファイルがまだ無いときは、この確認では止めません。
-  - `install/` の要るファイル（`sqlParser.class.php`・`convert2utf8mb4.php`・`sql/create_tables.sql`・`sql/system_eventnames.sql`・`tpl/config.inc.tpl`）が無い: `These files of the installer are missing: ...`。配布物の `install/` を置いてからやり直してください。
   - InnoDB でない本体の表が残っている: `These core tables are not InnoDB: ...`。変換は Web のアップデーターだけが行います。
   - 時差（`server_offset_time`）と PHP の時間帯から時間帯を決められない（時差を時間帯へ移し替えるマイグレーションが未適用のサイトだけ）: `Cannot decide site_timezone ...` と、直し方の `php evo.php db:query ...` を表示します。どれかを実行してから、もう一度流してください。CLI は直し方を選びません（Web のアップデーターはオプション画面で選べます）。
   - 文字セットが utf8mb4 でない本体の表（utf8・latin1 など）があるのに、`--convert-utf8mb4` も `--skip-utf8mb4` も付けていない: `These core tables are not utf8mb4: ...` と、2 つの選択肢を表示します。照合順序が `utf8mb4_general_ci` でない utf8mb4 の表もあれば、変換でそろえる表として `Converting also changes the collation of these utf8mb4 core tables to utf8mb4_general_ci: ...` も表示します。`--convert-utf8mb4` は変換します（大きなサイトでは時間がかかり、text 系の列の型が広がって戻せません）。`--skip-utf8mb4` は変換せずに進みます。対象の表が無ければ、どちらも付けずに進みます。本体の表の文字セットがすべて utf8mb4 で照合順序だけが違うサイト（MySQL 8 の既定の `utf8mb4_0900_ai_ci`、`utf8mb4_bin` など）は止まらず、`--convert-utf8mb4` を付けても表を変えません（[`assets/docs/migrations.md`](../../../assets/docs/migrations.md) の「仕組みの全体」の手順 6）。2 つを同時に付けたとき・知らない引数は、使い方を表示して終了コード 1 です。
@@ -126,7 +125,7 @@ php evo.php skill:sync --skill=issue-resolver
 - 使い方: `php evo.php system:upgrade [--tag=<tag> | --zip=<path>] [--yes] [--driver=mysqldump|php] [--convert-utf8mb4|--skip-utf8mb4]`。`--help` で、使い方と差し替えの対象を表示します。`migrate` と同じく、ウェブサーバーと同じユーザーで実行してください（`manager/` の持ち主と違うと止まります）。
 - 取るリリース: 引数なしは、GitHub のリリースのうち、今の版と同じ系列（`X.Y`）で今より新しい最新の正式版です。無ければ `Already up to date: ...` と表示して終了コード 0 です。系列をまたぐ更新は、版を指定したとき（`--tag=release-1.5.0`、または `--zip`）だけ行います。今の版以下には差し替えません。`--zip` は、手元の配布 zip を使います（通信しません。`SHA-256:` を表示するだけで照合はしません）。GitHub から取ったときは、リリースの sha256 と照合します。
 - 次のときは、何も変えずに、理由を表示して終了コード 1 で止まります（確認の問い合わせより前）。
-  - アップデート待ち（未適用のマイグレーションがある、`settings_version` が本体の版と違う）、`migrate` が止まる条件（baseline が無い・InnoDB でない表・utf8mb4 の選択が要る・`config.inc.php` に書けない）。案内は `php evo.php system:upgrade` で書かれます。
+  - アップデート待ち（未適用のマイグレーションがある、`settings_version` が本体の版と違う。`php evo.php migrate` で終えるよう案内し、`install/` のあるサイトにはアップデーターも添えます）、`migrate` が止まる条件（baseline が無い・InnoDB でない表・utf8mb4 の選択が要る・`config.inc.php` に書けない）。案内は `php evo.php system:upgrade` で書かれます。
   - `manager/`・`install/` がシンボリックリンク（`rename()` で入れ替えるため。実ディレクトリにしてから）。
   - 書き換えるルートのファイルと `assets/` のファイルが書けない、またはその新規の親が書けない。
   - 書き換えるファイルが、またはその親（`assets/` 自体を除く）がシンボリックリンク。
@@ -134,15 +133,15 @@ php evo.php skill:sync --skill=issue-resolver
 - 前の実行が確認の問い合わせの途中で終わって残した作業用のディレクトリ（`backup/` が無いもの）は、次の実行が消します。`backup/` があるものには触れません。
 - 確認: 差し替えの対象・上書きするファイル・引き継ぐファイル・引き継がないファイルを表示して、`Continue? [y/N]` と聞きます。`--yes` で省けます。標準入力が端末でなければ、`--yes` が無いと `Refusing to continue without confirmation. ...` と表示して終了コード 1 で止まります。
 - バックアップ: DB は、管理画面のバックアップ管理と同じ形のスナップショット `pre-upgrade-...` に取ります。`--driver=mysqldump`（既定）は `mysqldump` が要ります。無い環境では、確認の前に止まるので、`--driver=php` を付けてください。ファイルは `temp/upgrade/<名前>/backup/` に取ります。
-- 差し替える物: `manager/` と `install/`（丸ごと入れ替え）、配布物の直下のファイル、配布物の `assets/` のファイル。`content/`・`temp/`・`.htaccess`、利用者が `assets/` に足したファイルには触れません。
-- 引き継ぐファイル（新しい `manager/`・`install/` へコピーします。モードとグループは元のまま。ほかの新しいファイルは、ファイル 0644・ディレクトリ 0755 を土台に、今の `manager/` がグループ書き込み可ならグループの書き込みを足し、グループを今の `manager/` に合わせます。合わせられなければ警告して続けます）: `manager/includes/config.inc.php`・`extra.config.php`・`manager/includes/controls/phpmailer/config.inc.php`・`manager/.htaccess`・`manager/.htpasswd`・`manager/php.ini`・`manager/.user.ini`・各テーマの `config.php`・`install/install-config.php`、配布物に同名のフォルダが無い独自のテーマ（`manager/media/style/<名前>/` をフォルダごと）。これ以外で、新しい版に無い古い `manager/`・`install/` のファイルは引き継ぎません。確認の画面に先頭の 20 件と件数を出し、全件を `backup/not-carried-over.txt` に書きます。完了時に件数と場所を表示します。
-- `install/` が無いサイトでも動きます。差し替えの間だけ配布物の `install/` を置き、`migrate` が済んで実行前に無かったときは、`install/` を消します。
+- 差し替える物: `manager/` と `install/`（丸ごと入れ替え。`install/` はサイトにあるときだけ）、配布物の直下のファイル、配布物の `assets/` のファイル。`content/`・`temp/`・`.htaccess`、利用者が `assets/` に足したファイルには触れません。
+- 引き継ぐファイル（新しい `manager/`・`install/`（サイトにあるときだけ）へコピーします。モードとグループは元のまま。ほかの新しいファイルは、ファイル 0644・ディレクトリ 0755 を土台に、今の `manager/` がグループ書き込み可ならグループの書き込みを足し、グループを今の `manager/` に合わせます。合わせられなければ警告して続けます）: `manager/includes/config.inc.php`・`extra.config.php`・`manager/includes/controls/phpmailer/config.inc.php`・`manager/.htaccess`・`manager/.htpasswd`・`manager/php.ini`・`manager/.user.ini`・各テーマの `config.php`・`install/install-config.php`、配布物に同名のフォルダが無い独自のテーマ（`manager/media/style/<名前>/` をフォルダごと）。これ以外で、新しい版に無い古い `manager/`・`install/` のファイルは引き継ぎません。確認の画面に先頭の 20 件と件数を出し、全件を `backup/not-carried-over.txt` に書きます。完了時に件数と場所を表示します。`install/` の無いサイトでは、差し替えの対象・引き継ぐ先・引き継がないファイルの文に `install/` を出しません。
+- `install/` が無いサイトでも動きます。`install/` は置きません（`migrate` は `install/` を読みません）。
 - 差し替えが終わると、新しいコードの `php evo.php migrate` を別のプロセスで続けて動かします（`--convert-utf8mb4`・`--skip-utf8mb4` を渡せます）。`migrate` が止まる条件は、差し替えの前に確かめます。
 - 差し替えの最中（数秒）は、Ctrl+C・切断・`kill` で止めないでください。`pcntl` 拡張があれば、この間だけ `SIGINT`・`SIGTERM`・`SIGHUP` を無視します。
 - 失敗したとき:
   - 差し替えの前（取得・確認・バックアップ）: サイトのファイルは変わりません。作業用のディレクトリは消えます。
   - 差し替えの最中: ファイルを自動で元に戻し、`Rolled back. ...` と表示して終了コード 1 で終わります（DB はまだ変えていません）。戻し終えると、作業用のディレクトリは消えます。戻しきれなかった項目はパスを表示し、作業用のディレクトリを残します。
-  - `migrate` の失敗: ファイルは新しい版のまま止まり、公開側はアップデート待ち（503）です。原因を直して `php evo.php migrate` をやり直すか、サイトの URL の後ろに `install/?action=mode` を付けて開いて、アップデーターで進めてください。元の版へ戻すときは、`backup/` のファイル（下の手順 1・2）と、バックアップ管理の「スナップショット」タブからの復元（手順 4）の両方を行います。
+  - `migrate` の失敗: ファイルは新しい版のまま止まり、公開側はアップデート待ち（503）です。原因を直して `php evo.php migrate` をやり直してください（`install/` のあるサイトは、サイトの URL の後ろに `install/?action=mode` を付けて開いて、アップデーターで進めることもできます）。元の版へ戻すときは、`backup/` のファイル（下の手順 1・2）と、バックアップ管理の「スナップショット」タブからの復元（手順 4）の両方を行います。
   - 成功したときと `migrate` に失敗したときは、`temp/upgrade/<名前>/backup/` を残します。問題が無ければ、その `temp/upgrade/<名前>/` と `pre-upgrade-` のスナップショットは消してかまいません。
 - 途中で強制終了したとき（`kill -9`、電源断など）の戻し方: `temp/upgrade/<名前>/backup/` を見ます。DB は、`migrate` が始まる前なら変わっていません。サイトのルートで、次のように戻します（`<名前>` は実際の名前）。
   1. `manager/` と `install/`。新しい版へ入れ替わっていたら、新しい方をどけて、控えを戻します。入れ替えの前で止まったときは、`backup/manager/` が無いので何もしません。

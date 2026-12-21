@@ -88,7 +88,7 @@
 
 - **発見日**: 2026-10-26
 - **発見元**: マイグレーション機構の ExecPlan の着手前の調査
-- **ファイル**: `install/convert2utf8mb4.php`、`install/sql/create_tables.sql`
+- **ファイル**: `manager/includes/utf8mb4_converter.class.inc.php`、`manager/includes/setup/create_tables.sql`
 - **課題**: 1.0.x の新規インストールは `TYPE=MyISAM` で表を作っていた。今の新規インストールは DB の既定（InnoDB）で作るが、アップデーターの utf8mb4 への変換は文字セットだけを変え、エンジンは変えない。古いサイトだけ MyISAM のまま残り、索引の長さの上限（1000 バイト）やトランザクションの有無が新規インストールと違う。
 - **改善案**: エンジンをそろえる処理を、利用者が選べる変換としてアップデーターに足すか、マイグレーションで行う。大きな表では時間がかかるので、事前に件数と所要時間の目安を示す。
 - **関連 Issue**: #2020（マイグレーション機構の #667 では非対象として切り出した）
@@ -150,7 +150,7 @@
 
 - **発見日**: 2026-12-07
 - **発見元**: 権限の作りを見直す ExecPlan（`.agent/plans/2026-11-11-permission-model-review.md`、#1357）の M6（権限の依存）の計画
-- **ファイル**: `manager/processors/permission/save_role.processor.php`（保存する列の一覧を 1 行の文字列で持つ）、`manager/actions/permission/mutate_role.dynamic.php`（`render_form()` の呼び出しの並び。群・表示名・オンで固定かを持つ）、`install/sql/create_tables.sql`（`user_roles` の列）、`install/sql/default_settings.sql`・`default_settings_custom.sql`（既定のロールの値）、`manager/includes/migrations/00000000_baseline.php`（足す列の一覧）
+- **ファイル**: `manager/processors/permission/save_role.processor.php`（保存する列の一覧を 1 行の文字列で持つ）、`manager/actions/permission/mutate_role.dynamic.php`（`render_form()` の呼び出しの並び。群・表示名・オンで固定かを持つ）、`manager/includes/setup/create_tables.sql`（`user_roles` の列）、`install/sql/default_settings.sql`・`default_settings_custom.sql`（既定のロールの値）、`manager/includes/migrations/00000000_baseline.php`（足す列の一覧）
 - **課題**: 権限（`user_roles` の列）の一覧の正が無く、権限を足す・消すたびに、保存の処理と編集画面の両方を手で合わせている。保存の一覧から漏れると、画面で付けても保存されない。編集画面から漏れると、保存で 0 に書き直される（`edit_parser`・`save_parser` はこの形で、画面に出ず保存で 0 になる）。権限の表示名を出したい場所（設定の確認でロールの権限を知らせるなど）は、編集画面の中の言語キーを引けないので、列名をそのまま出すしかない
 - **改善案**: 権限の一覧（列名・群・表示名の言語キー・オンで固定か）を ManagerAPI の定数 1 つに置き（#1357 の `OPERATION_PERMISSIONS`・`PERMISSION_DEPENDENCIES` の隣）、保存の処理・編集画面・設定の確認がそれを読む。列の定義（`create_tables.sql`）と既定の値・マイグレーションは別に残る（SQL とマイグレーションの決まり）が、単体確認で定数と `create_tables.sql` の列を突き合わせられる
 - **関連 Issue**: #1357（M6 では一覧を増やさず、依存のある権限だけの表を足す）
@@ -165,14 +165,15 @@
 - **状況**: #2236 で、トークンの入口にもブロックと IP・曜日の制限の確かめを足した（確かめは `helpers.php` に共通化）。セッションの組み立てとログイン名の cookie は `EvoManagerLogin::establish()`・`rememberUsername()`（`manager/includes/manager_login.class.inc.php`）に寄せた。残るのは `OnManagerAuthentication` を通らない点
 - **関連 Issue**: #2236。#1893・#1750
 
-## 表の定義が install/ にあり、CLI のアップグレードにも install/ が要る
+## 表の定義が install/ にあり、CLI のアップグレードにも install/ が要る [解決済] 2026-12-21（#2352）
 
 - **発見日**: 2026-12-17
 - **発見元**: CLI の migrate でアップデーターの残りの手順まで行う ExecPlan（`.agent/plans/archive/2026-12-19-cli-upgrade-steps.md`、#2277）
-- **ファイル**: `install/sql/create_tables.sql`・`install/sql/system_eventnames.sql`・`install/tpl/config.inc.tpl`・`install/sqlParser.class.php`・`install/convert2utf8mb4.php`
+- **ファイル**: `manager/includes/setup/create_tables.sql`・`manager/includes/setup/system_eventnames.sql`・`manager/includes/setup/config.inc.tpl`・`manager/includes/sql_parser.class.inc.php`・`manager/includes/utf8mb4_converter.class.inc.php`
 - **課題**: 表の定義（表を作るのは `create_tables.sql` だけ、の決まり）・イベント名・設定ファイルの雛形と、それを流す部品が `install/` にある。アップグレードの処理を CLI から呼べるようにしても、`install/` を消したサイト（アップデーターのあとに消すのが既定の案内）では流せず、CLI の `php evo.php migrate` は `install/` を置くよう案内して止まる。本体の動きに要る定義が、インストーラーの置き場所に依存している
 - **改善案**: 表の定義・イベント名・設定ファイルの雛形と `SqlParser` を `manager/includes/` の下へ移し、Web のインストーラーと CLI の両方から読む。新規インストールの処理を共通にする #485 で、置き場所をあわせて決める。配布物の構成（`.github/scripts/release-required-files.txt`）と、古い版のタグから表の定義を読む検証の道具（`.github/validation/upgrade-fixture.js`）は、タグごとの元のパスを持っているので、移しても読み分けられることを確かめる
-- **関連 Issue**: #2277・#485
+- **対応**: 表の定義・イベント名・設定ファイルの雛形を `manager/includes/setup/` に、SQL を流すクラスと utf8mb4・InnoDB への変換のクラスを `manager/includes/` に置き、Web のインストーラー・アップデーターと CLI が同じものを読むようにした。`php evo.php migrate` は `install/` が無くても止まらない
+- **関連 Issue**: #2352・#2277・#485
 
 ## WebLogin の rememberme（ログインの記憶）が働いていない
 

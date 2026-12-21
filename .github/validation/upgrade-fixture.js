@@ -12,7 +12,7 @@
 //   verify-upgrade <label>      php evo.php migrate のあとの DB と公開側を確かめる（落ちた確認は ::error::<label>: ... で出す）
 //   verify-utf8mb4 <label>      --convert-utf8mb4 のあと、表・列の照合順序と config.inc.php の接続の文字セットを確かめる
 //   overlay <ref>               app コンテナがマウントしている作業ツリー（古い版）に、<ref> を配布 zip と同じ形で上書きする
-//   create-tables               install/sql/create_tables.sql を、インストーラと同じ置き換えで流す
+//   create-tables               manager/includes/setup/create_tables.sql を、インストーラと同じ置き換えで流す
 //   snapshot <out>              列と索引の定義を TSV に書く
 //   diff <ref> <target>         2 つの snapshot を比べる（違いがあれば終了コード 1）
 //
@@ -39,7 +39,9 @@ function quote(value) {
 
 // --- build ---
 
-// そのタグの CREATE TABLE を持つファイル（1.0.0J〜1.0.6J / 1.0.7J〜1.0.16J / 1.0.17J 以降）
+const CREATE_TABLES = 'manager/includes/setup/create_tables.sql';
+
+// そのタグの CREATE TABLE を持つファイル（1.0.0J〜1.0.6J / 1.0.7J〜1.0.16J / 1.0.17J〜1.3.x / 1.4.0 以降）
 function ddlPath(tag) {
     const m = /^(\d+)\.(\d+)\.(\d+)/.exec(tag);
     if (!m) {
@@ -52,7 +54,11 @@ function ddlPath(tag) {
     if (major === 1 && minor === 0 && patch <= 16) {
         return 'install/sql/both_createtables.sql';
     }
-    return 'install/sql/create_tables.sql';
+    return gitHas(`release-${tag}`, CREATE_TABLES) ? CREATE_TABLES : 'install/sql/create_tables.sql';
+}
+
+function gitHas(ref, file) {
+    return spawnSync('git', ['cat-file', '-e', `${ref}:${file}`], { stdio: 'ignore' }).status === 0;
 }
 
 function gitShow(ref, file) {
@@ -215,7 +221,7 @@ function adaptData(data, columns) {
     return { data: adapted, dropped: [...new Set(dropped)] };
 }
 
-// 文字セット。utf8mb3 は古いサイトのまま、utf8mb4 は installer の convert2utf8mb4 で変換済みのサイト
+// 文字セット。utf8mb3 は古いサイトのまま、utf8mb4 はアップデートの utf8mb4 への変換（EvoUtf8mb4Converter）で変換済みのサイト
 // （照合順序は EvoSetup::convertToUtf8mb4() と同じ utf8mb4_general_ci）。
 // 照合順序は両方とも書く。古いサイトは MySQL 5.x の utf8 の既定 utf8_general_ci で作られている。
 // 書かないと DB の既定になり、MariaDB 11 では utf8mb3_uca1400_ai_ci という古いサイトに無い形になる
@@ -497,7 +503,7 @@ function cmdRecordMigrations(args) {
 // - settings_version が、本体の版（manager/includes/version.inc.php の $modx_version）になっている
 // - manager_login_log の表がある（アップグレード前に無かった表を create_tables.sql が作った）
 // - 同梱のプラグイン・スニペット・モジュールが、assets/ の manifest.json の版で登録されている（新規も、古い版からの更新も）
-// - system_eventnames が install/sql/system_eventnames.sql と同じ（旧名の行が今の名前になっている）
+// - system_eventnames が manager/includes/setup/system_eventnames.sql と同じ（旧名の行が今の名前になっている）
 // - 廃止した設定 topmenu_*（管理画面のメニュー）の行が残っていない（#2287）
 // - 公開側のトップが 200
 const ELEMENT_TABLES = { plugin: 'site_plugins', snippet: 'site_snippets', module: 'site_modules' };
@@ -562,7 +568,7 @@ async function cmdVerifyUpgrade(args) {
     check('同梱の要素の manifest が 1 つ以上ある', elements > 0);
 
     // イベント名（同梱の一覧と同じ。1 行は ('id','name','service','groupname')）
-    const eventSql = fs.readFileSync('install/sql/system_eventnames.sql', 'utf8');
+    const eventSql = fs.readFileSync('manager/includes/setup/system_eventnames.sql', 'utf8');
     const expected = new Map();
     for (const m of eventSql.matchAll(/^\('(\d+)','([^']*)'/gm)) {
         expected.set(m[1], m[2]);
@@ -675,16 +681,16 @@ async function cmdOverlay(args) {
 // --- create-tables ---
 
 function cmdCreateTables() {
-    const file = 'install/sql/create_tables.sql';
+    const file = CREATE_TABLES;
     if (!fs.existsSync(file)) {
         fail(`${file} が無い。リポジトリのルートで実行する`);
     }
-    // インストーラ（install/sqlParser.class.php）と同じ置き換え。文字セットは utf8mb4 / utf8mb4_general_ci
+    // インストーラ（EvoSqlParser）と同じ置き換え。文字セットは utf8mb4 / utf8mb4_general_ci
     const text = fs.readFileSync(file, 'utf8')
         .split('{TABLE_OPTION}').join('CHARSET=utf8mb4 COLLATE utf8mb4_general_ci')
         .split('{PREFIX}').join(PREFIX);
     runSql(text, 'create_tables.sql の実行');
-    console.log('create-tables: install/sql/create_tables.sql を流した');
+    console.log(`create-tables: ${file} を流した`);
 }
 
 // --- snapshot ---

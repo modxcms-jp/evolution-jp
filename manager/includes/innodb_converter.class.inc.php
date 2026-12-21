@@ -1,11 +1,11 @@
 <?php
-require_once MODX_CORE_PATH . 'migrator.class.inc.php';
+require_once __DIR__ . '/migrator.class.inc.php';
 
 /**
- * 本体の MyISAM の表を InnoDB に変換する（アップデーターの変換の段が、1 表ずつ convert.innodb.php 経由で呼ぶ）。
+ * 本体の MyISAM の表を InnoDB に変換する（Web の変換の段と CLI が、1 表ずつ呼ぶ）。
  * 本体の表かどうかの判定は EvoMigrator::coreTables() が正本
  */
-class convert2innodb {
+class EvoInnodbConverter {
     // ALTER の失敗の原因
     const CAUSE_DISK = 'disk';
     const CAUSE_PRIVILEGE = 'privilege';
@@ -29,15 +29,6 @@ class convert2innodb {
             return false;
         }
         return in_array(strtoupper((string) db()->getValue($rs)), ['YES', 'DEFAULT'], true);
-    }
-
-    /**
-     * 本体の表のうち InnoDB でないもの。[['name' => 接頭辞つきの表名, 'bytes' => DATA_LENGTH + INDEX_LENGTH], ...]
-     * 読めなければ null
-     */
-    public function getTablesToConvert($prefix)
-    {
-        return EvoMigrator::nonInnodbCoreTables($prefix);
     }
 
     /**
@@ -177,7 +168,7 @@ class convert2innodb {
     }
 
     /**
-     * 変換中の表の中の進み。読めないときは percent が null で、理由の文を unavailable_reason に入れる
+     * 変換中の表の中の進み。読めないときは percent が null で、理由のコード（privilege・disabled・stages）を unavailable_reason に入れる
      *
      * @param array|null $running findRunning() の結果
      * @return array ['percent' => float|null, 'unavailable_reason' => string]
@@ -195,16 +186,16 @@ class convert2innodb {
 
     private function mysqlStageProgress($processId)
     {
-        $unavailable = function ($key) {
-            return ['percent' => null, 'unavailable_reason' => lang($key)];
+        $unavailable = function ($reason) {
+            return ['percent' => null, 'unavailable_reason' => $reason];
         };
 
         $enabled = db()->query("SELECT @@performance_schema AS ps", false);
         if (!$enabled) {
-            return $unavailable('innodb_progress_unavailable_privilege');
+            return $unavailable('privilege');
         }
         if (!(int) db()->getValue($enabled)) {
-            return $unavailable('innodb_progress_unavailable_disabled');
+            return $unavailable('disabled');
         }
 
         $rs = db()->query(
@@ -218,7 +209,7 @@ class convert2innodb {
             false
         );
         if (!$rs) {
-            return $unavailable('innodb_progress_unavailable_privilege');
+            return $unavailable('privilege');
         }
         $row = db()->getRow($rs);
         if ($row) {
@@ -235,10 +226,10 @@ class convert2innodb {
             false
         );
         if (!$rs) {
-            return $unavailable('innodb_progress_unavailable_privilege');
+            return $unavailable('privilege');
         }
         if (!(int) db()->getValue($rs)) {
-            return $unavailable('innodb_progress_unavailable_stages');
+            return $unavailable('stages');
         }
         $rs = db()->query(
             "SELECT COUNT(*) FROM performance_schema.setup_consumers "
@@ -246,10 +237,10 @@ class convert2innodb {
             false
         );
         if (!$rs) {
-            return $unavailable('innodb_progress_unavailable_privilege');
+            return $unavailable('privilege');
         }
         if (!(int) db()->getValue($rs)) {
-            return $unavailable('innodb_progress_unavailable_stages');
+            return $unavailable('stages');
         }
         // 記録は有効だが、まだ見積もりが出ていない
         return ['percent' => null, 'unavailable_reason' => ''];

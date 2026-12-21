@@ -49,6 +49,7 @@ $allow = [
     '.claude/skills/adaptive-validation-runner/references/upgrade-fixtures.md' => [
         'install/setup.sql' => '1.0.0J〜1.0.6J にだけあったファイル',
         'install/sql/both_createtables.sql' => '1.0.7J〜1.0.16J にだけあったファイル',
+        'install/sql/create_tables.sql' => '1.0.17J〜1.3.x にあったファイル（タグから読む）',
     ],
     '.claude/skills/doc-maintainer/SKILL.md' => [
         'doc-maintainer/SKILL.md' => 'パス表記ゆれの例',
@@ -99,6 +100,12 @@ $allow = [
         '&config=assets/my/wf.php' => 'Wayfinder の &config の書き方の例',
         'configs/breadcrumb.class.inc.php' => 'Wayfinder の消したファイル',
         'configs/bootstrap-navbar.config.php' => 'Wayfinder の消した設定ファイル',
+        'install/sql/create_tables.sql' => 'manager/includes/setup/ へ移した前の場所（マイグレーション 20261221_100000_remove_install_setup_files が消す）',
+        'install/sql/system_eventnames.sql' => 'manager/includes/setup/ へ移した前の場所（マイグレーション 20261221_100000_remove_install_setup_files が消す）',
+        'install/tpl/config.inc.tpl' => 'manager/includes/setup/ へ移した前の場所（マイグレーション 20261221_100000_remove_install_setup_files が消す）',
+        'install/sqlParser.class.php' => 'manager/includes/ へ移した前の場所（マイグレーション 20261221_100000_remove_install_setup_files が消す）',
+        'install/convert2utf8mb4.php' => 'manager/includes/ へ移した前の場所（マイグレーション 20261221_100000_remove_install_setup_files が消す）',
+        'install/convert2innodb.php' => 'manager/includes/ へ移した前の場所（リリースには入っていない）',
     ],
     'assets/docs/element-manifest.md' => [
         'configs/default.config.php' => 'Ditto・Wayfinder の消した設定ファイル（サイトの側にあった）',

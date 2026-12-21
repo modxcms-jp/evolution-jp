@@ -14,7 +14,7 @@
 <uf> build 1.0.0J                      # 2. <work>/fixture-1.0.0J.sql を作る
 <uf> load <work>/fixture-1.0.0J.sql    # 3. 検証用 DB を古い版の DB に置き換える
 <uf> migrate                           # 4. （M3 以降）ランナーを流す
-<uf> create-tables                     #    install/sql/create_tables.sql を流す
+<uf> create-tables                     #    manager/includes/setup/create_tables.sql を流す
 <uf> snapshot <work>/after.tsv         # 5. 上げた後の形
 <uf> diff <work>/ref.tsv <work>/after.tsv
 ```
@@ -28,9 +28,9 @@
 | `migrate` | アップデーターと同じく、CLI のガード（`EvoMigrator::requiresInstaller()`）を通さずに、作業ツリーのランナーを流す。アプリのコンテナで `manager/includes/cli/bootstrap.php` を読み込んでから `(new EvoMigrator())->run()` を呼ぶ。適用した ID を `Applied <ID>` で 1 行ずつ出し、失敗は ID とエラーを出して終了コード 1。キャッシュは消さない（`system_cache` の無い古い DB では `clearCache()` が処理ごと止めるため） |
 | `record-migrations <tag>` | `release-<tag>` の `manager/includes/migrations/` のファイルを、マイグレーションの記録の表に「適用済み」として入れる（表は `EvoMigrator::ensureTable()` で作る）。1.3.0J 以降のサイト（baseline を通して記録した DB）の再現で、CLI の `php evo.php migrate` が止まらないために要る。そのタグにランナー（`migrator.class.inc.php`）が無ければ（1.2 系以前）、何も記録せず終了コード 2。ランナーがあるのにファイルが 0 本なら失敗 |
 | `verify-utf8mb4 <label>` | `php evo.php migrate --convert-utf8mb4` のあとを確かめる。接頭辞つきの表と文字列の列に `utf8mb4_general_ci` 以外が 0 件、`config.inc.php` の `database_connection_charset` が `utf8mb4`。落ちた確認は `::error::<label>: ...`、1 つでも落ちれば終了コード 1 |
-| `verify-upgrade <label>` | `php evo.php migrate` のあとを確かめる。`settings_version` が `version.inc.php` の版、`manager_login_log` の表がある、同梱のプラグイン（無効でない行）・スニペット・モジュールの版が `assets/` の `manifest.json` と同じ、`system_eventnames` が `install/sql/system_eventnames.sql` と同じ、公開側のトップが 200。落ちた確認は `::error::<label>: <確認の名前>` で出し、1 つでも落ちれば終了コード 1 |
+| `verify-upgrade <label>` | `php evo.php migrate` のあとを確かめる。`settings_version` が `version.inc.php` の版、`manager_login_log` の表がある、同梱のプラグイン（無効でない行）・スニペット・モジュールの版が `assets/` の `manifest.json` と同じ、`system_eventnames` が `manager/includes/setup/system_eventnames.sql` と同じ、公開側のトップが 200。落ちた確認は `::error::<label>: <確認の名前>` で出し、1 つでも落ちれば終了コード 1 |
 | `overlay <ref>` | app コンテナがマウントしている作業ツリー（古い版を入れたもの）に、`<ref>` を配布 zip と同じ形（`git archive`）で上書きする。新しい版に無いファイルは消さない（利用者が zip を上書きで展開するのと同じ）。今いる作業ツリーがマウントされていれば止まる（作業中の変更を消さないため）。上書きしたあと、OPcache が読み直すのを待つ。古い版のコードから上げるとき（「古い版のコードから上げる」）に使う |
-| `create-tables` | `install/sql/create_tables.sql` を、インストーラ（`install/sqlParser.class.php`）と同じ置き換え（`{PREFIX}`、`{TABLE_OPTION}` を `CHARSET=utf8mb4 COLLATE utf8mb4_general_ci`）で流す。アップデーターの順（ランナー → `create_tables.sql`）を手で再現するときに使う |
+| `create-tables` | `manager/includes/setup/create_tables.sql` を、インストーラ（`EvoSqlParser`）と同じ置き換え（`{PREFIX}`、`{TABLE_OPTION}` を `CHARSET=utf8mb4 COLLATE utf8mb4_general_ci`）で流す。アップデーターの順（ランナー → `create_tables.sql`）を手で再現するときに使う |
 | `snapshot <out>` | 列と索引の定義を、1 行 1 項目の TSV に書く |
 | `diff <ref> <target>` | 2 つの `snapshot` を比べる。違いがあれば終了コード 1、無ければ 0。`<ref>` に無い表は「残す表」として別に数え、違いには入れない |
 
@@ -57,7 +57,7 @@ EVO_VALIDATE_NAME=<名前> EVO_BIND_IP=<アドレス> EVO_WORK_DIR=<work> \
 | | 道具の `migrate` | CLI の `php evo.php migrate` |
 | --- | --- | --- |
 | 行うこと | ランナー（`EvoMigrator::run()`）だけ。1 本ずつ記録する | アップデート待ちのとき、アップデーターと同じ手順（`EvoSetup::upgrade()`）を最後まで行う。マイグレーションの記録は、すべての手順のあとでまとめて行う |
-| ガード | 通さない | 通る。baseline が記録されていない DB・InnoDB でない本体の表が残る DB・`install/` の要るファイルが無い・utf8mb4 の対象の表があるのに選択肢が無い・`config.inc.php` を書けない、のどれかで、何も変えずに終了コード 1 |
+| ガード | 通さない | 通る。baseline が記録されていない DB・InnoDB でない本体の表が残る DB・utf8mb4 の対象の表があるのに選択肢が無い・`config.inc.php` を書けない、のどれかで、何も変えずに終了コード 1 |
 | キャッシュ | 消さない | 最後の後片付けで消す |
 
 夜間の確認（`.github/validation/ci-upgrade.sh`）は、タグによって上げ方を分ける。
@@ -117,7 +117,8 @@ rm -rf temp/logs/system/*
 | --- | --- |
 | 1.0.0J〜1.0.6J | `install/setup.sql`（CREATE TABLE のあとの `upgrade-able[[` の ALTER の塊は使わない） |
 | 1.0.7J〜1.0.16J | `install/sql/both_createtables.sql` |
-| 1.0.17J 以降 | `install/sql/create_tables.sql` |
+| 1.0.17J〜1.3.x | `install/sql/create_tables.sql` |
+| 1.4.0 以降 | `manager/includes/setup/create_tables.sql`（タグにこのファイルがあれば、こちらを読む） |
 
 `build` は CREATE TABLE の文だけを使い、同じ表が 2 回出てきたら最初のものを使う。次の置き換えをする。
 

@@ -3,7 +3,7 @@
 // MySQL Dump Parser
 // SNUFFKIN/ Alex 2004
 
-class SqlParser
+class EvoSqlParser
 {
     public $prefix, $mysqlErrors;
     public $installFailed = false;
@@ -19,11 +19,8 @@ class SqlParser
     {
     }
 
-    private function file_get_sql_contents($filename)
+    private function file_get_sql_contents($path)
     {
-        $path = strpos($filename, '/') === false
-            ? MODX_BASE_PATH . 'install/sql/' . $filename
-            : MODX_BASE_PATH . $filename;
         if (!is_file($path)) {
             $this->mysqlErrors[] = [
                 'error' => sprintf("File '%s' not found", $path)
@@ -34,9 +31,9 @@ class SqlParser
         return file_get_contents($path);
     }
 
-    public function intoDB($filename)
+    public function intoDB($path)
     {
-        $idata = $this->file_get_sql_contents($filename);
+        $idata = $this->file_get_sql_contents($path);
         if (!$idata) {
             return false;
         }

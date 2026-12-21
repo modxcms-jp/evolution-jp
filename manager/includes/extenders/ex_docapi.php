@@ -11,7 +11,7 @@ class DocAPI
     // 値が複数になる TV の型。選ばなかったときは、項目が送られないので空として扱う
     const MULTI_VALUE_TV_TYPES = ['checkbox', 'listbox-multiple', 'custom_tv'];
 
-    // 文字数に上限のある列（install/sql/create_tables.sql の定義と同じ）。値は [警告に出す項目名の言語キー, 上限の文字数]
+    // 文字数に上限のある列（manager/includes/setup/create_tables.sql の定義と同じ）。値は [警告に出す項目名の言語キー, 上限の文字数]
     const FIELD_LENGTH_LIMITS = [
         'pagetitle' => ['resource_title', 255],
         'longtitle' => ['long_title', 255],
