@@ -16,7 +16,7 @@
 ## Progress
 
 - [x] (2026-12-21) 今の作り・外から使われうるもの・過去の版の配布物の調査、計画の作成
-- [ ] 本人の答え（「本人に聞くこと」の Q1）
+- [x] (2026-12-21) 本人の答え: Q1 は消す、1.2 系以前の DB の CLI 対応は別の Issue（起票済み。#2352 の次、#2353 の前）
 - [ ] 段階 1: 定義とクラスをコアへ移す（PR 1）
 - [ ] 段階 2: CLI の `--convert-innodb`（PR 2。#2352 を閉じる）
 
@@ -36,16 +36,16 @@
 - **`convert2utf8mb4::getPlan()`・`getTargetTables()`、`convert2innodb::getTablesToConvert()` は、`EvoMigrator` のメソッドをそのまま返すだけ**（`install/convert2utf8mb4.php:79-91`、`install/convert2innodb.php:37-40`）。呼ぶ側は `EvoSetup::utf8mb4Plan()`（すでにある）と `EvoMigrator::nonInnodbCoreTables()`・`coreTables()` を直に呼べる。
 - **`system:upgrade` は、`install/` の無いサイトにも、差し替えのあいだ配布物の `install/` を置き、`migrate` のあとで消している**（`system-upgrade.php:525-534, 572-574`）。`migrate` が `install/` を読まなくなれば、置く必要が無い。
 - **`EvoMigrator::requiresInstaller()` のコメント（`migrator.class.inc.php:172-179`）は、CLI が baseline を通していない DB を断る理由に、InnoDB への変換が画面だけにあることを挙げている。** もう 1 つの理由は「CLI で上げて確かめた範囲が 1.3.0J からだけ」で、段階 2 のあとも残る。1.2 系以前の DB は、時差の直し方（`EvoOffsetTimezone`）を CLI で選ぶ手段も無い（止まって `db:query` の 1 行を案内するだけ。`offset_timezone.class.inc.php:221-251`）。
-- **GitHub の公開コードを `sqlParser.class.php`・`convert2utf8mb4`・`config.inc.tpl` で検索した（2026-12-21）。** この本体の `install/` のファイルを読む外の拡張は見つからなかった。当たったのは、ほかの CMS（TestLink・Etomite・本家 Evolution の派生）自身のインストーラーと、この本体を丸ごと持つサイトのリポジトリ（modx.jp のサイト）だけ。後者は、新しい配布物で上げると、古い場所のファイルが消える（下の Q1）。
+- **GitHub の公開コードを `sqlParser.class.php`・`convert2utf8mb4`・`config.inc.tpl` で検索した（2026-12-21）。** この本体の `install/` のファイルを読む外の拡張は見つからなかった。当たったのは、ほかの CMS（TestLink・Etomite・本家 Evolution の派生）自身のインストーラーと、この本体を丸ごと持つサイトのリポジトリ（modx.jp のサイト）だけ。後者は、新しい配布物で上げると、古い場所のファイルが消える（Decision Log の Q1）。
 - **nightly の `ci-upgrade.sh` は、1.2 系以前のタグを、検証の道具の `migrate` と `create-tables` で上げている**（`.github/validation/ci-upgrade.sh:76-90`）。`create-tables` は作業ツリーの `install/sql/create_tables.sql` を読む（`upgrade-fixture.js:677-688`）。`verify-upgrade` も `install/sql/system_eventnames.sql` を読む（同 `:565`）。段階 1 で読む先を変える。古いタグから表の定義を取り出す `ddlPath()`（同 `:42-56`）は、タグの中のパスなので、1.3.x までは今のまま `install/sql/create_tables.sql`。
 - 配布 zip の中身を確かめる一覧（`.github/scripts/release-required-files.txt`）に `install/sql/create_tables.sql` がある。`.gitattributes` には `install/` も `manager/includes/` も `export-ignore` が無いので、移した先はそのまま配布 zip に入る（変える行は無い）。
 - `manager/includes/.htaccess` は `deny from all`。`.htaccess` を読まないサーバーでは、移した SQL と雛形はテキストとして読めるが、どちらも公開しているソースと同じで、サイトの値を含まない（`assets/docs/file-storage.md` の決まり 5 に当たらない）。今の `install/` に置いてあるのと同じ。
 
 ## Decision Log
 
-### 本人に聞くこと（実装の前に）
+### 本人が決めたこと（2026-12-21）
 
-**Q1. 古い場所に残ったファイルを、アップデートで消すか**（段階 1）
+**Q1. 古い場所に残ったファイルは、アップデートで消す**（段階 1）
 
 例: 1.3.3J のサイトに、1.4 の zip を FTP で上書きする。新しい版の `install/` にはもう無いので、次の 5 つが 1.3.3J の中身のまま残る。新しい版はどれも読まない。
 
@@ -55,8 +55,9 @@
     install/sql/system_eventnames.sql
     install/tpl/config.inc.tpl
 
-- **消す（推奨）**: アップデートのマイグレーションが消す（言語ファイルの古い名前を消した #2144 と同じ仕組み。`EvoRetiredFiles`）。`install/` を消していないサイトだけが対象で、`install/` のほかのファイルには触らない。消せないとき（持ち主が違うなど）は、アップデートは止めずにシステムログに警告を残し、グローバル設定の確認の「残っているファイル」に出す。`install/tpl/config.inc.tpl` を手で書き換えていたサイトでも消える（その書き換えは、今も zip の上書きで消えていて、効いていない）
-- **残す**: 読まれないファイルが `install/` に残る。設定の確認にも出ない。`install/` ごと消せば消える。古い定義を見て「この表の形が正しい」と誤解する余地が残る
+アップデートのマイグレーションが消す（言語ファイルの古い名前を消した #2144 と同じ仕組み。`EvoRetiredFiles`）。`install/` を消していないサイトだけが対象で、`install/` のほかのファイルには触らない。消せないとき（持ち主が違うなど）は、アップデートは止めずにシステムログに警告を残し、グローバル設定の確認の「残っているファイル」に出す。`install/tpl/config.inc.tpl` を手で書き換えていたサイトでも消える（その書き換えは、今も zip の上書きで消えていて、効いていない）。採らなかった案: 残す（読まれないファイルが残り、古い定義を見て「この表の形が正しい」と誤解する余地が残る）。
+
+**Q2. baseline を通していない DB（1.2 系以前）を CLI で上げる件は、別の Issue（起票済み）にする。** #2352 の次、#2353 の前に行う。理由は下の「計画の担当が決めたこと」の該当の項。
 
 ### 計画の担当が決めたこと（2026-12-21）
 
@@ -79,12 +80,12 @@
 - **`EvoInnodbConverter` は文言を持たない。** `tableProgress()` の `unavailable_reason` は理由のコード（`privilege`・`disabled`・`stages`、無ければ空文字）を返す。`install/convert.innodb.php` が `lang('innodb_progress_unavailable_' . $code)` にしてから JSON にする。JSON の形と画面の JS は変えない。
 - **`EvoSetup::INSTALLER_FILES`・`installerFilesMissing()` と、`migrate` の「These files of the installer are missing」の確かめは消す**（Issue の案のとおり）。代わりのコアのファイルの確かめは足さない。`manager/` の中のファイルが欠けるのは `manager/` の上書きの失敗で、そのときは `create_tables.sql` を流す手順が `File '…' not found` で失敗の出来事になり、マイグレーションは記録されずに残る（流し直せる）。止める確かめを増やすほどの場面ではない。
 - **`system:upgrade` は、`install/` の無いサイトに `install/` を置かない。** あるサイトは今までどおり丸ごと入れ替える。配布物に求めるファイル（`$required`）からは `EvoSetup::INSTALLER_FILES` を外し、`manager/includes/version.inc.php`・`index.php`・`evo.php`・`install/index.php` だけにする（`install/index.php` は、`install/` のあるサイトの入れ替えに要る）。展開した配布物の `install/convert2utf8mb4.php` を先に読む回り道（`system-upgrade.php:351-356`）は消す。
-- **古い場所のファイルを消すのは、マイグレーション 1 本**（Q1 で「消す」のとき）。`EvoRetiredFiles::groups()` に `setup_files_2352_install`（`dir` は `install/`、`files` は上の 5 つ）を足し、`make:migration remove_install_setup_files` で作ったマイグレーションが `$m->removeRetiredFiles('setup_files_2352_install')` を呼ぶ。`install/` が無い・リンクのサイトでは何もしない（`EvoRetiredFiles::existing()`）。`install/sql/`・`install/tpl/` は、ほかのファイルが残るので消えない（`kept` が真になるだけ）。
+- **古い場所のファイルを消すのは、マイグレーション 1 本**（Q1）。`EvoRetiredFiles::groups()` に `setup_files_2352_install`（`dir` は `install/`、`files` は上の 5 つ）を足し、`make:migration remove_install_setup_files` で作ったマイグレーションが `$m->removeRetiredFiles('setup_files_2352_install')` を呼ぶ。`install/` が無い・リンクのサイトでは何もしない（`EvoRetiredFiles::existing()`）。`install/sql/`・`install/tpl/` は、ほかのファイルが残るので消えない（`kept` が真になるだけ）。
 - **InnoDB への変換の CLI のオプションは `--convert-innodb` の 1 つだけ**（段階 2）。名前は `--convert-utf8mb4` にそろえる。`--skip-innodb` は作らない。utf8mb4 は変換しなくても上げられるが、InnoDB は変換しないと `EvoSetup::upgrade()` が中断する（変換は省けない。Web の変換の段も省けない）。止まり方は utf8mb4 にそろえる: 変換が要るのにオプションが無ければ、何も変えずに止まり、対象の表と次に打つコマンドを出す。要らないサイトで付けても何もしない（エラーにしない）。
 - **CLI の変換は `EvoSetup::upgrade()` の外、その前で行う**（段階 2）。Web も、変換の段（`action=convert`）で `upgrade()` の前に済ませている。CLI では 1 表ずつ経過を出したいが、`upgrade()` は出来事を最後にまとめて返すので、中に入れると大きな表の変換のあいだ何も出ない。`upgrade()` の並びと、InnoDB でない表が残れば中断する確かめは変えない。
 - **1 表の変換（ロック・確かめ直し・ALTER）は `EvoInnodbConverter::convertExclusive($prefix, $table)` の 1 つにする**（段階 2）。今は `install/convert.innodb.php:52-125` の `convertInnodbConvert()` にあり、CLI でも同じロック（`GET_LOCK()` の名前 `lockName()`）を使って、Web の変換の段と重ならないようにする。戻り値は `['status' => converted|busy|failed|invalid, 'table', 'seconds', 'error', 'cause', 'already' => bool, 'converting' => 表名|null]`。ログと文言（`hint`）は呼ぶ側（Web はインストールのログと `lang('innodb_cause_*')`、CLI はシステムログと英語の文）。Web の入口は、ロックを取る前に `session_write_close()` する（今はロックのあと。セッションに書くものは無いので、早めても同じ）。
 - **`system:upgrade` の `--convert-innodb` は、`migrate` へ渡すだけ**（段階 2）。差し替えの前の確かめ（今のコード）では、オプションがあれば InnoDB でない表で止めず、InnoDB が使えるかだけを見る。変換は差し替えのあとの `migrate`（新しいコード）が行う。utf8mb4 と同じ渡し方で、変換の処理を 2 か所に持たない。採らなかった案: 差し替えの前に `system:upgrade` が変換する（失敗しても古いファイルのまま残る利点はあるが、変換の入口が増える。InnoDB の表は古いコードでも動くので、差し替えのあとに失敗しても、原因を直して `migrate --convert-innodb` をやり直せば進む）。
-- **baseline を通していない DB（1.2 系以前）を CLI で上げる見直しは、この Issue に入れない。** 別の Issue（#2352 の後）にする。段階 2 で InnoDB の理由は無くなるが、残る理由（CLI で確かめた範囲が 1.3.0J から、時差の直し方を CLI で選べない）を片付けるには、`ci-upgrade.sh` の 1.2 系以前の脚を本体の `migrate` に替えて全タグで通すことと、時差の直し方のオプション（`--offset-timezone=<直し方>` のようなもの）が要り、この Issue の「置き場所」とは別の作業になる。`requiresInstaller()` のコメントは、段階 2 で残る理由だけに直す。
+- **baseline を通していない DB（1.2 系以前）を CLI で上げる見直しは、この Issue に入れない。** 別の Issue（起票済み。#2352 の次、#2353 の前。本人が決めた Q2）にする。段階 2 で InnoDB の理由は無くなるが、残る理由（CLI で確かめた範囲が 1.3.0J から、時差の直し方を CLI で選べない）を片付けるには、`ci-upgrade.sh` の 1.2 系以前の脚を本体の `migrate` に替えて全タグで通すことと、時差の直し方のオプション（`--offset-timezone=<直し方>` のようなもの）が要り、この Issue の「置き場所」とは別の作業になる。`requiresInstaller()` のコメントは、段階 2 で残る理由だけに直す。
 - **1 段階 1 PR。** 段階 1 は、ファイルを移して読む先を替えるだけで、利用者の手順は増えない（`install/` が要らなくなるだけ）。段階 2 は新しいオプションで、確かめる場面（MyISAM・ロック・失敗）が別。分けると、段階 1 の差分が「移しただけ」と読める。段階 1 の PR は Issue に紐づけないブランチ（`refactor/2352-move-setup-files`）から、段階 2 の PR は `gh issue develop` で紐づけたブランチ（`refactor/2352-setup-files-to-core`）から出す（紐づいたブランチの PR は、マージで Issue を閉じるため）。段階 1 がマージされる前に段階 2 を出すときは、段階 2 の PR の base を段階 1 のブランチにする。
 - **CLI の文は英語**（ほかの CLI の文と同じ）。Web の文言（`install/langs/`）は変えない。
 - **コメントに移した経緯を書かない。** 「install/ から移した」のような文は、コミットと PR に書く。docs には今の置き場所だけを書く。
@@ -128,7 +129,7 @@
 
 ## Plan of Work
 
-段階 1 では、ファイルを `git mv` で移し、クラス名と読む先を替える。動きは変えない（出来事の `file` の文字列と、`system:upgrade` が `install/` を置かないことだけが変わる）。読む先を 1 か所ずつ替えるので、「`install/` のパスを読むコードが `install/` の外に残っていない」ことを `git grep` で確かめられる。古い場所のファイルは、Q1 の答えに従ってマイグレーションで消す。docs と検証の道具のパスも同じ PR で直す（doc-ref-lint が参照切れを落とすため）。
+段階 1 では、ファイルを `git mv` で移し、クラス名と読む先を替える。動きは変えない（出来事の `file` の文字列と、`system:upgrade` が `install/` を置かないことだけが変わる）。読む先を 1 か所ずつ替えるので、「`install/` のパスを読むコードが `install/` の外に残っていない」ことを `git grep` で確かめられる。古い場所のファイルは、Q1 のとおりマイグレーションで消す。docs と検証の道具のパスも同じ PR で直す（doc-ref-lint が参照切れを落とすため）。
 
 段階 2 では、CLI の確かめ（`cli_upgrade_preflight()`）に InnoDB の選択を足し、すべての確かめが通ってから、`migrate` が 1 表ずつ変換して、そのあと `upgrade()` を呼ぶ。1 表の変換は Web の入口から `EvoInnodbConverter::convertExclusive()` へ移し、Web と CLI が同じロックと確かめ直しを使う。
 
@@ -176,14 +177,14 @@
 8. CLI:
    - `manager/includes/cli/commands/migrate.php:43-50` を消す
    - `manager/includes/cli/commands/system-upgrade.php`: `$required` から `EvoSetup::INSTALLER_FILES` を外す。`:351-356` の読み込みを消す（`:357` の確かめは残す）。`$hadInstall = is_dir($base . 'install');` を手順 3（`:134` の前）へ移し、`install/` の入れ替え・`upgrade_list_files($packageDir . '/install')`・確認の文（`Will replace:`・`Carried over to the new manager/ and install/`）・`Replaced install/`・最後の `upgrade_rmdir($base . 'install')` を、`$hadInstall` のときだけにする。`$usage` の「install/ is removed again after the update if the site had none before.」を「install/ is replaced only when the site has it.」に
-9. retired_files（Q1 が「消す」のとき）: `manager/includes/retired_files.class.inc.php` の `groups()` の末尾に、上の Decision Log のグループを足す（コメントは「#2352 で manager/includes/ へ移した、1.0.0J〜1.3.3J が配布した定義とクラス」の 1 行）。
+9. retired_files（Q1）: `manager/includes/retired_files.class.inc.php` の `groups()` の末尾に、上の Decision Log のグループを足す（コメントは「#2352 で manager/includes/ へ移した、1.0.0J〜1.3.3J が配布した定義とクラス」の 1 行）。
 
         <evo> make:migration remove_install_setup_files
 
    できたファイルを `return static function (EvoMigrationHelper $m) { $m->removeRetiredFiles('setup_files_2352_install'); };` にし、docblock に、消すものと、`install/` が無いサイトでは何もしないことを書く（`20261214_110000_remove_old_language_files.php` と同じ書き方）。
 10. コメントと docs、検証の道具のパスを書き換える（「Context and Orientation」の一覧）。
     - `migrations.md`: 構成の表の「最終形の定義」を `manager/includes/setup/create_tables.sql`・`system_eventnames.sql` に。「表の定義などは `install/` にあるので、CLI で上げるときも `install/` が要る」を消し、「`install/` を消したサイトも CLI で上げられる」に。`convert2utf8mb4::convertDb()` を `EvoUtf8mb4Converter::convertDb()` に
-    - `deprecations.md`: 「1.4 で消した・変えたもの」に「インストーラーの表の定義・雛形・クラスの場所」の節を足し、上の移す先の表（クラス名を含む）と、古い場所のファイルの扱い（Q1 の答え）を書く。`:109` の `install/tpl/config.inc.tpl` は「設定ファイルの雛形」に言い換える
+    - `deprecations.md`: 「1.4 で消した・変えたもの」に「インストーラーの表の定義・雛形・クラスの場所」の節を足し、上の移す先の表（クラス名を含む）と、古い場所のファイルをアップデートで消すこと（Q1）を書く。`:109` の `install/tpl/config.inc.tpl` は「設定ファイルの雛形」に言い換える
     - `core-issues.md:170-175`（表の定義が install/ にある）: 見出しに `[解決済] 2026-12-xx（#2352）` を付け、ファイルの行を新しい場所に。`:91` は新しいパスに
     - `cli/README.md:112` の行を消し、`:92`・`:95`・`:99`・`:139` を新しい動きに
     - `upgrade-fixtures.md`: `create-tables`・`verify-upgrade` の説明を新しいパスに。「タグと CREATE TABLE の元」の表は「1.0.17J〜1.3.x: `install/sql/create_tables.sql`」「1.4.0 以降: `manager/includes/setup/create_tables.sql`」
@@ -243,7 +244,7 @@ PR: タイトル `refactor(setup): アップデートが読む定義と変換の
 - `docs: CLI の InnoDB への変換を書く`（手順 7）
 - `test: --convert-innodb のコマンドと変換の失敗の原因を確かめる`（手順 8）
 
-PR: タイトル `feat(cli): MyISAM の表を CLI で InnoDB へ変換して上げられるようにする`、本文に `Closes #2352`。PR を出す前に、別の Issue（baseline を通していない DB を CLI で上げる）の起票を、メインのセッションに頼む（Decision Log）。
+PR: タイトル `feat(cli): MyISAM の表を CLI で InnoDB へ変換して上げられるようにする`、本文に `Closes #2352`。
 
 ### 配布 zip の大きさ（両方の段階）
 
@@ -323,7 +324,7 @@ Web の変換の段（`install/convert.innodb.php`）の `op=status` は、MySQL
 - Issue: #2352
 - 関連: #2353（雛形に設置場所を足す。この計画の `EvoConfigFile::templatePath()` の上に）・#2277（Web と CLI の共通化）・#668（`system:upgrade`）・#485（CLI のインストーラー）・#2351（utf8mb4 の判定。PR #2361）・#2020（InnoDB への変換）
 - ブランチ: 段階 1 `refactor/2352-move-setup-files`（紐づけない）、段階 2 `refactor/2352-setup-files-to-core`（`gh issue develop` で紐づけ済み。この計画のコミットもここ）
-- 別に起票する Issue（メインのセッションに頼む）: 「baseline を通していない DB（1.2 系以前）を CLI の migrate で上げられるようにする」。#2352 の後。中身は Decision Log の該当の項
+- 別の Issue（起票済み）: 「baseline を通していない DB（1.2 系以前）を CLI の migrate で上げられるようにする」。#2352 の次、#2353 の前。中身は Decision Log の Q2 と該当の項
 - 想定のコミットと PR の題は各段階の Concrete Steps の末尾
 - 実装と検証が済んだら、先に「ExecPlan の実装と検証が完了した」ことを告げ、本人の確認のあとで `.agent/PLANS.md` の「完了処理プロトコル」に従ってアーカイブする
 
