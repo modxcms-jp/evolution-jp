@@ -500,6 +500,218 @@ function cli_base_url_value(string $value): ?string
 }
 
 /**
+ * EvoSetup の出来事を 1 行ずつ出す（migrate と install が使う）。失敗と警告は標準エラーへ出す。出すものが無い出来事は何も出さない
+ */
+function cli_print_setup_event(array $event): void
+{
+    $data = $event['data'];
+    $status = $event['status'];
+
+    switch ($event['step']) {
+        case 'innodb':
+            if ($status === 'failed') {
+                cli_err(cli_innodb_message($data['tables']));
+            }
+            return;
+
+        case 'offset_timezone':
+            if ($status === 'ok') {
+                cli_out("Applied the fix for server_offset_time ({$data['choice']}, site_timezone: {$data['site_timezone']})");
+            } elseif ($status === 'skipped' && isset($data['choice'])) {
+                // 当てる必要があったのに DB を書けなかった
+                cli_err("Warning: could not apply the fix for server_offset_time ({$data['choice']}, site_timezone: {$data['site_timezone']})");
+            }
+            return;
+
+        case 'migrations':
+            foreach ($data['applied'] as $id) {
+                cli_out("Applied {$id}");
+            }
+            if ($status === 'failed') {
+                $target = $data['failed'] !== null ? "Migration {$data['failed']} failed" : 'Migration failed';
+                cli_err("{$target}: {$data['error']}");
+            }
+            return;
+
+        case 'create_tables':
+            if ($status === 'ok') {
+                cli_out("Created missing tables ({$data['file']})");
+            }
+            return;
+
+        case 'event_names':
+            if ($status === 'ok') {
+                cli_out('Synchronized event names');
+            }
+            return;
+
+        case 'database_default':
+            if ($status === 'failed') {
+                cli_err(
+                    "Warning: could not change the default charset of the database {$data['database']} "
+                    . "to utf8mb4 ({$data['collation']}): {$data['error']}"
+                );
+            }
+            return;
+
+        case 'convert_utf8mb4':
+            if ($status === 'skipped') {
+                cli_err("Warning: skipped the conversion to utf8mb4 ({$data['reason']})");
+                return;
+            }
+            if ($data['database_default'] !== null) {
+                cli_print_setup_event($data['database_default']);
+            }
+            foreach ($data['tables'] as $table) {
+                cli_out("Converted {$table} to utf8mb4_general_ci");
+            }
+            return;
+
+        case 'database':
+            if ($status === 'failed') {
+                foreach ($data['errors'] as $error) {
+                    cli_err('SQL failed: ' . $error['error'] . (isset($error['sql']) ? ' -- ' . $error['sql'] : ''));
+                }
+            }
+            return;
+
+        case 'write_config':
+            // 書けなかったときの中身（DB のパスワードを含む）は出さない
+            if ($status === 'failed') {
+                cli_err('Failed to write manager/includes/config.inc.php');
+                return;
+            }
+            cli_out('Rewrote manager/includes/config.inc.php');
+            return;
+
+        case 'elements':
+            foreach ($data['types'] as $type => $entries) {
+                foreach ($entries['skipped'] as $skipped) {
+                    $reasons = $skipped['reasons'] ? ' (' . implode(' / ', $skipped['reasons']) . ')' : '';
+                    cli_err("Warning: element {$type} {$skipped['path']} was left out: {$skipped['message']}{$reasons}");
+                }
+                foreach ($entries['items'] as $item) {
+                    $label = "Element {$type} {$item['name']}";
+                    if ($item['status'] === 'failed') {
+                        cli_err("{$label}: failed: {$item['message']}");
+                    } elseif ($item['status'] === 'body_missing') {
+                        cli_err("Warning: {$label}: skipped: {$item['message']}");
+                    } else {
+                        cli_out("{$label}: {$item['status']}" . ($item['version'] !== '' ? " ({$item['version']})" : ''));
+                    }
+                }
+            }
+            return;
+
+        case 'private_flags':
+            cli_out('Recalculated private flags of documents');
+            return;
+
+        case 'mail_texts':
+            if ($status === 'failed') {
+                cli_err("Warning: could not add the mail text settings: {$data['error']}");
+            } elseif (!empty($data['settings'])) {
+                cli_out('Added mail text settings: ' . implode(', ', $data['settings']));
+            }
+            return;
+
+        case 'manager_theme':
+            if ($status === 'warning') {
+                cli_err(
+                    "Warning: did not switch the manager theme from {$data['from']} to {$data['to']}: "
+                    . ($data['result'] === 'missing' ? "manager/media/style/{$data['to']}/ is missing" : $data['error'])
+                );
+            } elseif ($status === 'ok' && $data['result'] === 'switched') {
+                cli_out(sprintf(
+                    'Switched the manager theme from %s to %s (system setting: %s, users: %d)',
+                    $data['from'],
+                    $data['to'],
+                    $data['system'] ? 'yes' : 'no',
+                    $data['users']
+                ));
+            }
+            return;
+
+        case 'settings_version':
+            if ($status === 'failed') {
+                cli_err("Failed to update settings_version: {$data['error']}");
+                return;
+            }
+            cli_out("Updated settings_version to {$data['version']}");
+            return;
+
+        case 'record_migrations':
+            if ($status === 'failed') {
+                cli_err("Failed to record the migrations: {$data['error']}");
+            } elseif ($status === 'ok' && $data['migrations']) {
+                $count = count($data['migrations']);
+                cli_out(sprintf('Recorded %d migration%s', $count, $count === 1 ? '' : 's'));
+            }
+            return;
+
+        case 'htaccess':
+            if (isset($data['base_url'])) {
+                cli_print_htaccess($data['result'], $data['base_url']);
+                return;
+            }
+            if ($status === 'warning') {
+                cli_err(
+                    'Warning: .htaccess '
+                    . ($data['result'] === EvoHtaccess::MISSING ? 'is missing. To place it' : 'has no rewrite rules. To add them')
+                    . ', run php evo.php migrate --base-url=<URL path of this site, e.g. / or /sub/>.'
+                    . ' Ignore this on nginx or IIS, which do not use .htaccess.'
+                );
+            }
+            return;
+
+        case 'cleanup':
+            if (!empty($data['left'])) {
+                cli_err('Warning: could not remove ' . count($data['left']) . ' file(s) under assets/cache/');
+            }
+            cli_out('Cleared cache');
+            return;
+    }
+}
+
+/**
+ * --base-url を渡したときの .htaccess の結果（EvoSetup::ensureHtaccess() の result）を出す。置けない・足せないときは標準エラーへ。
+ * RewriteBase は EvoHtaccess::ensure() が書くのと同じ形（/sub/ なら /sub）で出す
+ */
+function cli_print_htaccess(string $result, string $baseUrl): void
+{
+    $rewriteBase = '/' . trim($baseUrl, '/');
+    switch ($result) {
+        case EvoHtaccess::PLACED:
+            cli_out("Placed .htaccess from sample.htaccess (RewriteBase {$rewriteBase})");
+            return;
+        case EvoHtaccess::ADDED:
+            cli_out("Added the rewrite rules to .htaccess (RewriteBase {$rewriteBase})");
+            return;
+        case EvoHtaccess::EXISTS:
+            cli_out('.htaccess already has the rewrite rules (not changed)');
+            return;
+        case EvoHtaccess::NO_SAMPLE:
+            cli_err(
+                'Warning: .htaccess is missing and sample.htaccess was not found. '
+                . "Put sample.htaccess from the release and run php evo.php migrate --base-url={$baseUrl} again."
+            );
+            return;
+        case EvoHtaccess::NO_REWRITE:
+            cli_err(
+                'Warning: could not add the rewrite rules to .htaccess. '
+                . "Add the lines from # BEGIN MODX to # END MODX of sample.htaccess with RewriteBase {$rewriteBase}."
+            );
+            return;
+        case EvoHtaccess::FAILED_PLACE:
+            cli_err('Warning: could not rename sample.htaccess to .htaccess.');
+            return;
+        case EvoHtaccess::FAILED_WRITE:
+            cli_err("Warning: placed .htaccess but could not set RewriteBase {$rewriteBase} in it. Set it yourself.");
+            return;
+    }
+}
+
+/**
  * migrate の、時差の直し方の確かめ（何も変えない）。問題の文を返す。無ければ null。
  * 移し替えのマイグレーションが未適用で、時差と PHP の時間帯から時間帯を決められないサイト（EvoOffsetTimezone::pendingChoice()）だけを見る。
  * $choice は --offset-timezone の値。選んでいなければ、直し方を並べた文（移し替えのマイグレーションが止まるときと同じ文に、
