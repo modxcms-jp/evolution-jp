@@ -38,6 +38,9 @@ php evo.php login:history --result=failure --ip=203.0.113.10 --json
 php evo.php login:places --user=1
 php evo.php db:console
 php evo.php make:command cache:clear
+php evo.php install --admin-user=admin --admin-email=admin@example.com --base-url=/
+php evo.php install --check --admin-user=admin --admin-email=admin@example.com
+php evo.php install --help
 php evo.php system:upgrade --help
 php evo.php migrate
 php evo.php migrate --base-url=/sub/
@@ -90,6 +93,78 @@ php evo.php skill:sync --skill=issue-resolver
 - CLI の処理中に画面から「最初からやり直す」を押したときも同じで、CLI は譲ります。CLI は自分が始めたジョブだけを進め、別のジョブに替わったと分かったら終了コード 1 で止まります。
 
 `health:check` はシステム要件と主要設定の簡易健全性チェックを表示します。`Database migrations`（未適用のマイグレーション）と `Database upgraded to this version`（DB の `settings_version` と本体のバージョンの違い）のどちらかが `FAIL` なら、サイトはアップデート待ちです。`install/` が残っていると `[INFO] Install directory` を表示します（終了コードは 0 のまま。ページの URL とぶつかりうるため、不要なら消してください。アップデート待ちのあいだは表示しません）。
+`install` は、新規インストールをブラウザーなしで行います。Web のインストーラー（`install/`）と同じ確かめ（`EvoInstallPreflight`）と手順の並び（`EvoSetup::install()`）を通るので、入る DB の中身・`config.inc.php`・作られるディレクトリは Web と同じです。対話の入力は無く、足りない値があれば名前を並べて止まります。`install/` を置かないサイトでも使えます。
+- 使い方: `php evo.php install [--db-host=<host>] [--db-name=<name>] [--db-user=<user>] [--table-prefix=<prefix>] [--collation=<collation>] [--language=<code>] --admin-user=<name> --admin-email=<email> [--sample-data] [--site-url=<url>] [--base-url=<path>] [--check]`。ウェブサーバーと同じユーザー（`manager/` の持ち主）で、サイトの直下で動かします。持ち主と違うユーザー（`root` など）で動かすと、作った設定ファイルやキャッシュをウェブサーバーが書けなくなるので、`manager/ is owned by ...` で止まります。
+- 値の渡し方は「オプション > 環境変数（`.env` を含む）> 既定値」の順です。DB の値の環境変数は、`config.inc.php` が実行のたびに読む名前と同じです。
+
+  | 値 | オプション | 環境変数 | 既定 |
+  | --- | --- | --- | --- |
+  | DB のホスト | `--db-host` | `DB_HOST` | `localhost` |
+  | DB の名前 | `--db-name` | `DB_DATABASE` | 必須 |
+  | DB のユーザー | `--db-user` | `DB_USERNAME` | 必須 |
+  | DB のパスワード | 受けない | `DB_PASSWORD` | 必須（パスワードの無いユーザーは空の値で置く） |
+  | 接頭辞 | `--table-prefix` | `TABLE_PREFIX` | `modx_`（英数字と `_`。末尾の `_` は補う。空は使えない） |
+  | 照合順序 | `--collation` | | `utf8mb4_general_ci`（Web の画面の選択肢と同じものだけ） |
+  | 管理画面の言語 | `--language` | | `ja`（`manager/includes/lang/<コード>.php` がある言語） |
+  | 管理者のログイン名・メール | `--admin-user`・`--admin-email` | | 必須 |
+  | 管理者のパスワード | 受けない | `EVO_ADMIN_PASSWORD` | 必須（管理画面と同じ決まり。読んだら環境から消し、子のプロセスへ渡さない） |
+
+- パスワードはオプションでは受けません（`--db-password=` などは、環境変数を案内して止まります）。シェルの履歴とプロセスの一覧に残るためです。手で動かすときは `read -rs EVO_ADMIN_PASSWORD; export EVO_ADMIN_PASSWORD` のように入れます。Docker では `docker compose exec -e EVO_ADMIN_PASSWORD app php evo.php install ...`（`-e` には名前だけを書く）。管理者のパスワードは `.env` に書かないでください（`.env` はサイトの直下にあり、Web から開けないことをサーバーの設定に頼るため）。
+- オプションの値が同じ値の環境変数と違うときは、`Warning: DB_HOST is set to 'db' in the environment. The site will use it instead of --db-host=127.0.0.1 when it runs.` のように警告します（止めません）。`config.inc.php` は実行のたびに環境変数を優先するので、インストールだけが別の DB に向くためです。
+- `--sample-data` でサンプルサイトを入れます。同梱の要素は、Web のオプションの画面の初めの選択と同じ（すべて）で、選ぶオプションはありません。
+- `--site-url` を渡したときだけ、サイトの URL（`fixed_site_url`）に入れます（CLI はアクセスされたホストを知らないため。`.env` に `SITE_URL` があれば入れません）。`--base-url` を渡したときだけ、`migrate` と同じく `.htaccess` を置く・書き換えの規則を足します。渡さず `.htaccess` が無い・規則が無いときは、`php evo.php migrate --base-url=<path>` で置けることを警告で案内します。
+- サイトの状態ごとの扱い（`config.inc.php` に `$lastInstallTime` があるかで分けます。どれも、止まるときは何も変えません）:
+
+  | サイトの状態 | 扱い | 終了コード |
+  | --- | --- | --- |
+  | DB が無い | 作ってから入れる（`Created database evodb (utf8mb4_general_ci)`。DB のユーザーに作る権限が無ければ `Could not create database ...`） | 0 |
+  | DB に接頭辞の表が無い、または接頭辞の表がどれも空（前のインストールが途中で止まった残り） | 入れる | 0 |
+  | 接頭辞の表に行がある（`config.inc.php` は無い） | `Table prefix modx_ is already used in database evodb. ...` | 1 |
+  | 入っている | `Already installed (database evodb, table prefix modx_). Nothing was changed.` | 0 |
+  | 入っているがアップデート待ち | `... Run php evo.php migrate. Nothing was changed.` | 1 |
+  | `config.inc.php` はあるが、DB につながらない・必須の表が欠ける | `manager/includes/config.inc.php exists, but ... Remove it to install again, or restore the database.` | 1 |
+
+  入っているかを見る前に、値を読みます。入っているサイトでも、足りない値があれば `Missing values: ...` で止まります。
+- `--check` は確かめだけを行い、DB もファイルも変えません。行ごとに `[OK]`（標準出力）か `[FAIL]`（標準エラー）を出し、すべて通れば `Ready to install.` で終了コード 0 です。インストールが作るディレクトリとキャッシュのファイル（`temp/export/` など）がまだ無いだけなら、作れるかを見て `will be created` の行で通します。`--check` を付けないときは、通らなかった行だけを出して終了コード 1 で止まります。
+
+  ```
+  [OK] PHP 8.4.27 (mysqli, mbstring)
+  [OK] Database server db (11.8.10-MariaDB-ubu2404)
+  [OK] temp/cache/ is writable
+  [OK] temp/export/ will be created
+  ...
+  [OK] manager/includes/config.inc.php can be written
+  [OK] InnoDB is available
+  [OK] Manager language ja
+  [OK] Collation utf8mb4_general_ci
+  [OK] Database evodb exists (table prefix modx_ is free)
+  [OK] Administrator admin <admin@example.com>
+  Ready to install.
+  ```
+
+- 入れるときは、手順ごとに 1 行ずつ出します（警告とエラーは標準エラー）。最後に `Installed MODX <バージョン> (database evodb, table prefix modx_). Log in to manager/ as admin.` を出し、`install/` が残っていれば `Note: install/ is still there. Remove it if you do not use the web installer.` を添えます（消しはしません）。
+
+  ```
+  Created database evodb (utf8mb4_general_ci)
+  Created tables (manager/includes/setup/create_tables.sql)
+  Installed default settings
+  Synchronized event names
+  Wrote manager/includes/config.inc.php
+  Set fixed_site_url to https://example.com/
+  Element snippet Ditto: installed (2.1.4+r2)
+  ...
+  Recalculated private flags of documents
+  Added mail text settings: websignupemail_message, webpwdreminder_message
+  Recorded all migrations as applied
+  Placed .htaccess from sample.htaccess (RewriteBase /)
+  Cleared cache
+  Installed MODX 1.4.0 (database evodb, table prefix modx_). Log in to manager/ as admin.
+  ```
+
+- 途中で失敗したときは `Installation did not finish. See the install log: <パス>` を出して終了コード 1 です。SQL の失敗では、この実行で作った表だけを消し、`config.inc.php` は書きません（Web と同じ）。`config.inc.php` を書いたあとの失敗（要素・サンプル）は、マイグレーションが記録されずアップデート待ちのまま残るので、原因を直して `php evo.php migrate` で仕上げます。経過はインストールのログ（`temp/logs/install/`）に Web と同じ形で残ります。システム設定は保存しません（`settings_version` は `0` のまま。Web と同じく、初めのログインでシステム設定へ案内します）。
+- 終了コードは 0（入れた・入っていた・`--check` が通った）と 1（それ以外）だけです。使い方の誤り（知らない引数・同じ指定の重ね・値の無いオプション・形の誤った `--base-url`・`--site-url`）も 1 です。`--force` のような入れ直しのオプションはありません（既存の表を消さない）。
+- インストール前のサイト（`config.inc.php` が無い）でほかのコマンドを動かすと、`This site is not installed. Run php evo.php install (see php evo.php install --help).` を標準エラーに出して終了コード 1 で止まります。`config.inc.php` の DB につながらないときも、`Cannot access db` を標準エラーに出して終了コード 1 です。
+
 `migrate` は、サイトがアップデート待ち（`manager/includes/migrations/` に未適用のマイグレーションがある、または DB の `settings_version` が本体のバージョンと違う）のときに、Web のアップデーター（`install/`）と同じ手順を最後まで行います。1.0.0J 以降のサイトは、ファイルを差し替えたあと、このコマンドだけで上げられます（`install/` を消したサイトも同じです）。開発中に足したマイグレーションを流すときも同じです。
 - 使い方: `php evo.php migrate [--convert-utf8mb4|--skip-utf8mb4] [--convert-innodb] [--offset-timezone=keep|shift|tokyo|php] [--base-url=<path>]`。ウェブサーバーと同じユーザーで実行してください（`config.inc.php` を書き直し、キャッシュのファイルを消すため。別のユーザーで動かすと、書き直したファイルの所有者が変わり、ウェブ側から書けなくなることがあります）。
 - アップデート待ちでなければ、`Nothing to migrate.` と表示して何もしません（終了コード 0）。`--base-url` を付けたときだけ、続けて `.htaccess` の手順（下の「`.htaccess`（`--base-url`）」）を行います。
