@@ -12,6 +12,8 @@ manager/includes/setup.class.inc.php
 manager/includes/setup/create_tables.sql
 manager/includes/setup/system_eventnames.sql
 manager/includes/setup/config.inc.tpl
+manager/includes/setup/default_settings.sql
+manager/includes/setup/sample_data.sql
 manager/includes/sql_parser.class.inc.php
 manager/includes/utf8mb4_converter.class.inc.php
 manager/includes/innodb_converter.class.inc.php

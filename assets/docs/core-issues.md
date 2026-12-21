@@ -150,7 +150,7 @@
 
 - **発見日**: 2026-12-07
 - **発見元**: 権限の作りを見直す ExecPlan（`.agent/plans/2026-11-11-permission-model-review.md`、#1357）の M6（権限の依存）の計画
-- **ファイル**: `manager/processors/permission/save_role.processor.php`（保存する列の一覧を 1 行の文字列で持つ）、`manager/actions/permission/mutate_role.dynamic.php`（`render_form()` の呼び出しの並び。群・表示名・オンで固定かを持つ）、`manager/includes/setup/create_tables.sql`（`user_roles` の列）、`install/sql/default_settings.sql`・`default_settings_custom.sql`（既定のロールの値）、`manager/includes/migrations/00000000_baseline.php`（足す列の一覧）
+- **ファイル**: `manager/processors/permission/save_role.processor.php`（保存する列の一覧を 1 行の文字列で持つ）、`manager/actions/permission/mutate_role.dynamic.php`（`render_form()` の呼び出しの並び。群・表示名・オンで固定かを持つ）、`manager/includes/setup/create_tables.sql`（`user_roles` の列）、`manager/includes/setup/default_settings.sql`・`default_settings_custom.sql`（既定のロールの値）、`manager/includes/migrations/00000000_baseline.php`（足す列の一覧）
 - **課題**: 権限（`user_roles` の列）の一覧の正が無く、権限を足す・消すたびに、保存の処理と編集画面の両方を手で合わせている。保存の一覧から漏れると、画面で付けても保存されない。編集画面から漏れると、保存で 0 に書き直される（`edit_parser`・`save_parser` はこの形で、画面に出ず保存で 0 になる）。権限の表示名を出したい場所（設定の確認でロールの権限を知らせるなど）は、編集画面の中の言語キーを引けないので、列名をそのまま出すしかない
 - **改善案**: 権限の一覧（列名・群・表示名の言語キー・オンで固定か）を ManagerAPI の定数 1 つに置き（#1357 の `OPERATION_PERMISSIONS`・`PERMISSION_DEPENDENCIES` の隣）、保存の処理・編集画面・設定の確認がそれを読む。列の定義（`create_tables.sql`）と既定の値・マイグレーションは別に残る（SQL とマイグレーションの決まり）が、単体確認で定数と `create_tables.sql` の列を突き合わせられる
 - **関連 Issue**: #1357（M6 では一覧を増やさず、依存のある権限だけの表を足す）

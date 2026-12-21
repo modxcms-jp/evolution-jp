@@ -106,6 +106,9 @@ $allow = [
         'install/sqlParser.class.php' => 'manager/includes/ へ移した前の場所（マイグレーション 20261221_100000_remove_install_setup_files が消す）',
         'install/convert2utf8mb4.php' => 'manager/includes/ へ移した前の場所（マイグレーション 20261221_100000_remove_install_setup_files が消す）',
         'install/convert2innodb.php' => 'manager/includes/ へ移した前の場所（リリースには入っていない）',
+        'install/sql/default_settings.sql' => 'manager/includes/setup/ へ移した前の場所（マイグレーション 20261222_100000_remove_install_sql_files が消す）',
+        'install/sql/default_settings_custom.sql' => 'manager/includes/setup/ へ移した前の場所（マイグレーション 20261222_100000_remove_install_sql_files が消す）',
+        'install/sql/sample_data.sql' => 'manager/includes/setup/ へ移した前の場所（マイグレーション 20261222_100000_remove_install_sql_files が消す）',
     ],
     'assets/docs/element-manifest.md' => [
         'configs/default.config.php' => 'Ditto・Wayfinder の消した設定ファイル（サイトの側にあった）',
@@ -119,6 +122,9 @@ $allow = [
     ],
     'assets/docs/migrations.md' => [
         'manager/includes/version_mismatch_guard.php' => '1.2 系の index.php が読むファイル（今の main には無い）',
+    ],
+    'assets/docs/permissions.md' => [
+        'install/sql/default_settings.sql' => '1.0.20J〜1.2.6J の配布物の場所（今は manager/includes/setup/）',
     ],
     'assets/docs/site-url.md' => [
         'temp/cache/basicConfig.php' => 'キャッシュの書き出し先（実行時に作る）',

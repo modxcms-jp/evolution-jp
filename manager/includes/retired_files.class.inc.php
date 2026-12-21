@@ -342,6 +342,15 @@ class EvoRetiredFiles
                     'tpl/config.inc.tpl',
                 ],
             ],
+            // #485 で manager/includes/setup/ へ移した、新規インストールだけが読む初期データの SQL。1.0.17J〜1.3.x が配布した
+            'install_sql_485' => [
+                'dir' => 'install/',
+                'files' => [
+                    'sql/default_settings.sql',
+                    'sql/default_settings_custom.sql',
+                    'sql/sample_data.sql',
+                ],
+            ],
         ];
     }
 

@@ -23,6 +23,7 @@ CLI の使い方の詳細は [`manager/includes/cli/README.md`](../../manager/in
 | 補助 | `manager/includes/migration_helper.class.inc.php` | マイグレーションの関数に渡される `EvoMigrationHelper` |
 | CLI | `php evo.php migrate` / `migrate:status` / `make:migration` | 使い方は CLI の README |
 | 最終形の定義 | `manager/includes/setup/create_tables.sql`、`manager/includes/setup/system_eventnames.sql` | 表の定義とイベント名。毎回そろえる。新規インストールもアップデートも、ここだけを読む |
+| 新規インストールの初期データ | `manager/includes/setup/default_settings.sql`、`manager/includes/setup/default_settings_custom.sql`、`manager/includes/setup/sample_data.sql` | システム設定・管理者・ロール・最初の文書とテンプレートの初期値と、サンプルサイトの文書。新規インストールだけが読む（アップデートは読まない） |
 
 `system_eventnames.sql` に同梱のイベントを足すときは、1000 より小さい空き番号を使う。1001 以上は AUTO_INCREMENT で利用者の独自イベントに割り当てられる領域なので、同梱では使わない。
 

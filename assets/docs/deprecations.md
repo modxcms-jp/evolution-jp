@@ -669,6 +669,21 @@ PR・Issue: #2341
 
 PR・Issue: #2352
 
+### 新規インストールの初期データの SQL の場所
+
+新規インストールだけが読む初期データの SQL を、`install/sql/` から `manager/includes/setup/` へ移した。名前と中身は変えていない。警告: なし。古い場所に新しいファイルを読むだけのファイルは置いていない。
+
+| 前の場所 | 今の場所 |
+| --- | --- |
+| `install/sql/default_settings.sql` | `manager/includes/setup/default_settings.sql` |
+| `install/sql/default_settings_custom.sql` | `manager/includes/setup/default_settings_custom.sql` |
+| `install/sql/sample_data.sql` | `manager/includes/setup/sample_data.sql` |
+
+- 上書きで更新したサイトに古い場所のファイル（1.0.17J〜1.3.x が配布した）が残っていれば、アップデートのマイグレーション（`20261222_100000_remove_install_sql_files`）が消す。`install/` のほかのファイルには触らない。消せなかったときはアップデートを止めず、システムログに警告を残し、グローバル設定の確認の「残っているファイル」に出す
+- `install/sql/default_settings_custom.sql` に手を入れて新規インストールの初期値を変えていたときは、同じ変更を `manager/includes/setup/default_settings_custom.sql` に入れ直す（古い場所のファイルは、アップデートで消える）
+
+PR・Issue: #485
+
 ### リソースツリーの見た目
 
 左のリソースツリーの行を、名前を囲む箱から、欄の幅いっぱいの帯に替えた（`theme-variables.md` の「ツリー」）。警告: なし。
