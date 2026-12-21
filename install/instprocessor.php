@@ -90,7 +90,7 @@ foreach ($result['events'] as $event) {
 if (!$result['finished']) {
     // 何も変えずに中断したとき（InnoDB でない表が残る）と、SQL の失敗のあと作った表を片付けたとき
     // （片付けの出来事が結果を出している）のほかは、途中まで変えている
-    if (!$install_aborted && end($result['events'])['step'] !== 'cleanup_tables') {
+    if (!$install_aborted && !in_array('cleanup_tables', array_column($result['events'], 'step'), true)) {
         printf('<p>%s</p>', lang('some_tables_not_updated'));
     }
     return;

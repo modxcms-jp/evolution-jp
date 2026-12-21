@@ -26,16 +26,23 @@ final class EvoInstallLog
      */
     public static function write(string $message, array $context = []): void
     {
-        $entry = '[' . date('Y-m-d H:i:s') . "] {$message}";
+        $entry = self::entry(date('Y-m-d H:i:s'), $message, $context);
+        if (!self::append($entry)[1]) {
+            error_log($entry);
+        }
+    }
+
+    /**
+     * 1 行の記録。文脈は JSON（Unicode と / はそのまま）、JSON にできなければ var_export() の形
+     */
+    public static function entry(string $timestamp, string $message, array $context = []): string
+    {
+        $entry = "[{$timestamp}] {$message}";
         if ($context) {
             $encoded = json_encode($context, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
             $entry .= $encoded !== false ? " {$encoded}" : ' ' . var_export($context, true);
         }
-        $entry .= PHP_EOL;
-
-        if (!self::append($entry)[1]) {
-            error_log($entry);
-        }
+        return $entry . PHP_EOL;
     }
 
     /**
