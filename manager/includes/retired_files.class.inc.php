@@ -321,7 +321,7 @@ class EvoRetiredFiles
                     'japanese-utf8.inc.php',
                 ],
             ],
-            // #2352 で manager/includes/ へ移した、1.0.0J〜1.3.3J が配布した定義とクラス
+            // #2352 で manager/includes/ へ移した、1.0.0J〜1.3.x が配布した定義とクラス
             'setup_files_2352_install' => [
                 'dir' => 'install/',
                 'files' => [

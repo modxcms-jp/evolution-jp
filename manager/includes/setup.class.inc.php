@@ -200,7 +200,7 @@ final class EvoSetup
     public function changeDatabaseDefault(string $collation): array
     {
         $data = ['database' => db()->dbase, 'collation' => $collation];
-        if (self::utf8mb4Converter()->convertDb($collation)) {
+        if ((new EvoUtf8mb4Converter())->convertDb($collation)) {
             return self::event('database_default', 'ok', $data);
         }
         $data['error'] = db()->conn->error;
@@ -225,7 +225,7 @@ final class EvoSetup
     public function convertToUtf8mb4(): array
     {
         $this->log('Converting database to utf8mb4');
-        $convert = self::utf8mb4Converter();
+        $convert = new EvoUtf8mb4Converter();
 
         if (!$convert->isAvailable()) {
             return self::event('convert_utf8mb4', 'skipped', ['reason' => 'utf8mb4_unavailable']);
@@ -745,11 +745,6 @@ final class EvoSetup
         $parser->intoDB(__DIR__ . '/setup/' . $file);
         $errors = array_slice((array) $parser->mysqlErrors, $before);
         return [$errors ? 'failed' : 'ok', ['file' => "manager/includes/setup/{$file}", 'errors' => $errors]];
-    }
-
-    private static function utf8mb4Converter(): EvoUtf8mb4Converter
-    {
-        return new EvoUtf8mb4Converter();
     }
 
     private static function event(string $step, string $status, array $data = []): array

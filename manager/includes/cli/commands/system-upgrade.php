@@ -100,11 +100,12 @@ register_shutdown_function('upgrade_on_shutdown');
 
 // ---- 3. 事前の確かめ（サイトの状態） ----
 $base = MODX_BASE_PATH;
+$hadInstall = is_dir($base . 'install');
 if (!is_file($base . 'manager/includes/config.inc.php')) {
     cli_usage('This site is not installed yet (manager/includes/config.inc.php is missing).');
 }
 if ((new EvoMigrator())->updatePending()) {
-    cli_usage('This site has an unfinished update. Finish it with php evo.php migrate (or the updater, install/) first.');
+    cli_usage('This site has an unfinished update. Finish it with php evo.php migrate' . ($hadInstall ? ' (or the updater, install/)' : '') . ' first.');
 }
 if (!function_exists('passthru') || PHP_BINARY === '') {
     cli_usage('passthru() or PHP_BINARY is not available. php evo.php migrate has to run in another process after the files are replaced.');
@@ -131,7 +132,6 @@ foreach (['manager', 'install'] as $linkName) {
         cli_usage("{$linkName}/ is a symbolic link. The directories are swapped with rename(), which would replace the link and break the backup. Make it a real directory first.");
     }
 }
-$hadInstall = is_dir($base . 'install');
 $writeTargets = [$base, $base . 'manager', $base . 'assets'];
 if ($hadInstall) {
     $writeTargets[] = $base . 'install';
@@ -453,7 +453,7 @@ foreach ($carryWarnings as $rel) {
     cli_err("Warning: could not set the group of {$rel} to the original one.");
 }
 if ($dropped) {
-    cli_out('Not carried over (in the current manager/ or install/, not in the new version): ' . count($dropped) . ' file(s)');
+    cli_out('Not carried over (in the current ' . ($hadInstall ? 'manager/ or install/' : 'manager/') . ', not in the new version): ' . count($dropped) . ' file(s)');
     foreach (array_slice($dropped, 0, 20) as $rel) {
         cli_out('  ' . $rel);
     }
@@ -568,7 +568,7 @@ if ($wroteDefinePath) {
     cli_out("define-path.php was overwritten. If it had MODX_SITE_URL or other settings of yours, put them back from {$relBackup}root/define-path.php.");
 }
 if ($dropped) {
-    cli_out(count($dropped) . " file(s) of the old manager/ and install/ were not carried over (the list is in {$relBackup}not-carried-over.txt).");
+    cli_out(count($dropped) . ' file(s) of the old ' . ($hadInstall ? 'manager/ and install/' : 'manager/') . " were not carried over (the list is in {$relBackup}not-carried-over.txt).");
 }
 cli_out("Backups: files in {$relBackup}, database snapshot {$dbBackup} (restore it from the backup manager of the manager).");
 cli_out("When the site works well, temp/upgrade/{$upgradeName}/ and the snapshot can be removed.");
