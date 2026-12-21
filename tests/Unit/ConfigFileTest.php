@@ -225,7 +225,7 @@ PHP;
                 'dbase' => 'DB_DATABASE',
                 'table_prefix' => 'TABLE_PREFIX',
             ],
-            EvoConfigFile::templateEnvNames(__DIR__ . '/../../install/tpl/config.inc.tpl')
+            EvoConfigFile::templateEnvNames(EvoConfigFile::templatePath())
         );
     }
 
@@ -242,7 +242,7 @@ PHP;
             'lastInstallTime' => 1700000000,
         ];
         // env() は helpers.php のもの。テストの環境には DB_HOST などが無いので、既定値（書いた値）が返る
-        $template = file_get_contents(__DIR__ . '/../../install/tpl/config.inc.tpl');
+        $template = file_get_contents(EvoConfigFile::templatePath());
         $this->write('config.inc.php', EvoConfigFile::build($template, $values));
         $this->assertSame($values, EvoConfigFile::read($this->dir . 'config.inc.php'));
     }
