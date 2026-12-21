@@ -635,7 +635,7 @@ final class UpgradeHelpersTest extends TestCase
         }
         $this->put('site/a.txt', 'a');
         $scan = upgrade_backup_scan($this->dir . '/site', []);
-        // 集めたあとで消えたファイル（読めない）は、close() で失敗する
+        // 集めたあとで消えたファイルは、zip に足す前の確かめで止まる（Cannot read）
         unlink($this->dir . '/site/a.txt');
         $zipFile = $this->dir . '/site-files.zip';
         $this->assertNotNull(upgrade_backup_zip($this->dir . '/site', $scan, $zipFile));

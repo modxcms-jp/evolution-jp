@@ -44,6 +44,9 @@ To undo: put back the files from temp/upgrade/<name>/backup/ and restore the pre
 from the backup manager of the manager.
 TXT;
 
+// --backup-zip の zip について、確認の画面と終わりの案内で出す一文
+const UPGRADE_BACKUP_ZIP_SECRET_NOTE = 'It contains manager/includes/config.inc.php (the database password). Remove it from the server once you have downloaded it.';
+
 // ---- 1. 引数 ----
 $tag = null;
 $zipPath = null;
@@ -536,6 +539,7 @@ if ($backupZipFile !== '') {
     cli_out('Zip of the site files will be made: temp/upgrade/' . $upgradeName . '/' . basename($backupZipFile)
         . ' (' . count($backupScan['files']) . ' files, ' . $backupScan['bytes'] . ' bytes before compression)');
     cli_out('  Not in the zip: ' . ($existingExcludes ? implode(', ', $existingExcludes) : '(none)'));
+    cli_out('  ' . UPGRADE_BACKUP_ZIP_SECRET_NOTE);
     if ($backupScan['skipped']) {
         cli_err('Warning: not in the zip (symbolic links and special files): ' . count($backupScan['skipped']));
         foreach (array_slice($backupScan['skipped'], 0, 20) as $rel) {
@@ -558,10 +562,14 @@ if (!$assumeYes) {
 // ---- 9. サイトのファイル一式の zip と DB のバックアップを取る ----
 // zip は DB のスナップショットより前に作る（作れなければ、スナップショットを残さずに止まる。作業用のディレクトリごと消える）
 if ($backupZipFile !== '') {
-    cli_out('Making the zip of the site files ...');
+    cli_out('Making the zip of the site files (' . count($backupScan['files']) . ' files) ...');
     $zipError = upgrade_backup_zip($base, $backupScan, $backupZipFile);
     if ($zipError !== null) {
         cli_usage('Error: failed to make the zip of the site files. ' . $zipError);
+    }
+    // 中は PHP のソースと config.inc.php の平文。持ち主（コマンドを動かした利用者）だけが読めるようにする
+    if (!@chmod($backupZipFile, 0600)) {
+        cli_err('Warning: could not change the permissions of the zip to 0600. Check them: ' . $backupZipFile);
     }
     cli_out('Zip of the site files: ' . $backupZipFile . ' (' . filesize($backupZipFile) . ' bytes)');
 }
@@ -653,6 +661,7 @@ if ($code !== 0) {
     cli_err("To go back to {$currentVersion}, put back the files from {$relBackup} and restore the snapshot {$dbBackup} from the backup manager of the manager.");
     if ($backupZipFile !== '') {
         cli_err('The zip of the site files before the upgrade: ' . $backupZipFile);
+        cli_err(UPGRADE_BACKUP_ZIP_SECRET_NOTE);
     }
     exit(1);
 }
@@ -666,7 +675,7 @@ if ($dropped) {
 cli_out("Backups: files in {$relBackup}, database snapshot {$dbBackup} (restore it from the backup manager of the manager).");
 if ($backupZipFile !== '') {
     cli_out("Zip of the site files before the upgrade: {$backupZipFile}");
-    cli_out('It contains manager/includes/config.inc.php (the database password). Remove it from the server once you have downloaded it.');
+    cli_out(UPGRADE_BACKUP_ZIP_SECRET_NOTE);
 }
 cli_out("When the site works well, temp/upgrade/{$upgradeName}/ and the snapshot can be removed.");
 
