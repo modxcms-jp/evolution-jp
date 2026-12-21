@@ -50,7 +50,7 @@
 4. インストール完了後はセキュリティのために `install/` ディレクトリを削除します。
 5. 管理画面にログインし、必要なシステム設定やユーザー権限を整備してください。
 
-ブラウザーを使わずに、CLI で入れることもできます（2〜3 の代わり）。ウェブサーバーと同じユーザーで、サイトの直下で動かします。パスワードは環境変数で渡します（DB のパスワードは `DB_PASSWORD`、管理者のパスワードは `EVO_ADMIN_PASSWORD`）。値と動きの詳細は `manager/includes/cli/README.md` の `install` の段落を見てください。
+ブラウザーを使わずに、CLI で入れることもできます（2〜3 の代わり）。ウェブサーバーと同じユーザーで、サイトの直下で動かします。パスワードは環境変数で渡します（DB のパスワードは `DB_PASSWORD`、管理者のパスワードは `EVO_ADMIN_PASSWORD`）。ウェブサーバーのユーザーが別のときは、`sudo -u <ユーザー> --preserve-env=DB_PASSWORD,EVO_ADMIN_PASSWORD php evo.php install ...` のように、パスワードの環境変数を引き継いで動かします。値と動きの詳細は `manager/includes/cli/README.md` の `install` の段落を見てください。
 
 ```bash
 read -rs DB_PASSWORD; export DB_PASSWORD

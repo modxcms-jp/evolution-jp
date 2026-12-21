@@ -501,11 +501,10 @@ function cli_base_url_value(string $value): ?string
 
 /**
  * EvoSetup の出来事を 1 行ずつ出す（migrate と install が使う）。失敗と警告は標準エラーへ出す。出すものが無い出来事は何も出さない。
- * $command は動かしているコマンド（install は新規インストールの文にする）
+ * $fresh は新規インストール（install）の文にするか
  */
-function cli_print_setup_event(array $event, string $command = 'migrate'): void
+function cli_print_setup_event(array $event, bool $fresh = false): void
 {
-    $fresh = $command === 'install';
     $data = $event['data'];
     $status = $event['status'];
 
@@ -594,7 +593,7 @@ function cli_print_setup_event(array $event, string $command = 'migrate'): void
                 return;
             }
             if ($data['database_default'] !== null) {
-                cli_print_setup_event($data['database_default'], $command);
+                cli_print_setup_event($data['database_default'], $fresh);
             }
             foreach ($data['tables'] as $table) {
                 cli_out("Converted {$table} to utf8mb4_general_ci");
@@ -798,8 +797,7 @@ function cli_install_flags(): array
 /**
  * php evo.php install の引数と環境変数を読む。順は「オプション > 環境変数 > 既定値」。
  * $env は環境変数の名前 => 値（設定されているものだけ。空の値も値として使う）。
- * 戻り値は cli_install_values() のキーの値（無ければ null）と、sample_data・check（bool）、
- * sources（値ごとの出どころ: option・env・default。無ければ null）。
+ * 戻り値は cli_install_values() のキーの値（無ければ null）と、sample_data・check（bool）。
  * base_url は cli_base_url_value() でそろえた値、site_url は init::normalize_site_url() でそろえた値（パスは base_url、無ければ /）。
  * 知らない引数・同じ指定の重ね・値の無いオプション・パスワードのオプション・使えない --base-url と --site-url は InvalidArgumentException
  */
@@ -828,8 +826,9 @@ function cli_install_args(array $args, array $env): array
             $parsed[$flags[$arg]] = true;
             continue;
         }
+        // 値は出さない（パスワードを打ち間違えた引数などを、端末やログに残さない）
         if (!isset($options[$name])) {
-            throw new InvalidArgumentException("Invalid argument: {$arg}");
+            throw new InvalidArgumentException("Invalid argument: {$name}");
         }
         $key = $options[$name];
         if (array_key_exists($key, $given)) {
@@ -842,19 +841,14 @@ function cli_install_args(array $args, array $env): array
         $given[$key] = $value;
     }
 
-    $parsed['sources'] = [];
     foreach ($spec as $key => $def) {
         if (array_key_exists($key, $given)) {
-            [$value, $source] = [$given[$key], 'option'];
+            $parsed[$key] = $given[$key];
         } elseif ($def['env'] !== null && isset($env[$def['env']])) {
-            [$value, $source] = [(string) $env[$def['env']], 'env'];
-        } elseif ($def['default'] !== null) {
-            [$value, $source] = [$def['default'], 'default'];
+            $parsed[$key] = (string) $env[$def['env']];
         } else {
-            [$value, $source] = [null, null];
+            $parsed[$key] = $def['default'];
         }
-        $parsed[$key] = $value;
-        $parsed['sources'][$key] = $source;
     }
 
     if ($parsed['base_url'] !== null) {
@@ -925,25 +919,21 @@ function cli_install_env_warnings(array $values, array $env): array
 }
 
 /**
- * サイトの状態の判定（何も変えない）。$facts:
- * - config_installed (bool): manager/includes/config.inc.php に $lastInstallTime がある
- * - connected (bool): config.inc.php の値で DB につながり、DB を選べた（config_installed のときだけ見る）
- * - required_tables (bool): 必須の表がそろう（同上）
- * - update_pending (bool): アップデート待ち（同上）
- * - database_state (?string): 入力の DB の EvoInstallPreflight::databaseState()（config_installed でないときだけ見る）
+ * config.inc.php に $lastInstallTime があるサイトの状態の判定（何も変えない）。$facts:
+ * - connected (bool): config.inc.php の値で DB につながり、DB を選べた
+ * - required_tables (bool): 必須の表がそろう
+ * - update_pending (bool): アップデート待ち
+ * （config.inc.php の無いサイトは、確かめの行で EvoInstallPreflight::databaseState() を見る）
  *
- * @return string install（入れてよい）・prefix_in_use（接頭辞の表に行がある）・installed（入っている）・
- *                update_pending（入っているがアップデート待ち）・broken（config.inc.php はあるが、DB につながらない・必須の表が欠ける）
+ * @return string installed（入っている）・update_pending（入っているがアップデート待ち）・
+ *                broken（config.inc.php はあるが、DB につながらない・必須の表が欠ける）
  */
 function cli_install_state(array $facts): string
 {
-    if (!empty($facts['config_installed'])) {
-        if (empty($facts['connected']) || empty($facts['required_tables'])) {
-            return 'broken';
-        }
-        return !empty($facts['update_pending']) ? 'update_pending' : 'installed';
+    if (empty($facts['connected']) || empty($facts['required_tables'])) {
+        return 'broken';
     }
-    return ($facts['database_state'] ?? null) === 'in_use' ? 'prefix_in_use' : 'install';
+    return !empty($facts['update_pending']) ? 'update_pending' : 'installed';
 }
 
 /**
@@ -961,8 +951,10 @@ function cli_owner_problem(string $basePath, string $command): ?string
     }
     $owner = posix_getpwuid($ownerId);
     $ownerName = $owner ? $owner['name'] : (string) $ownerId;
+    // sudo は既定で環境変数を引き継がないので、install はパスワードの環境変数を渡す形で案内する
+    $preserve = $command === 'install' ? ' --preserve-env=DB_PASSWORD,EVO_ADMIN_PASSWORD' : '';
     return "manager/ is owned by {$ownerName}, not by the user running this command. "
-        . "Run it as that user, e.g. sudo -u {$ownerName} php evo.php {$command}.";
+        . "Run it as that user, e.g. sudo -u {$ownerName}{$preserve} php evo.php {$command} ...";
 }
 
 /**

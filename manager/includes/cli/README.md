@@ -94,7 +94,7 @@ php evo.php skill:sync --skill=issue-resolver
 
 `health:check` はシステム要件と主要設定の簡易健全性チェックを表示します。`Database migrations`（未適用のマイグレーション）と `Database upgraded to this version`（DB の `settings_version` と本体のバージョンの違い）のどちらかが `FAIL` なら、サイトはアップデート待ちです。`install/` が残っていると `[INFO] Install directory` を表示します（終了コードは 0 のまま。ページの URL とぶつかりうるため、不要なら消してください。アップデート待ちのあいだは表示しません）。
 `install` は、新規インストールをブラウザーなしで行います。Web のインストーラー（`install/`）と同じ確かめ（`EvoInstallPreflight`）と手順の並び（`EvoSetup::install()`）を通るので、入る DB の中身・`config.inc.php`・作られるディレクトリは Web と同じです。対話の入力は無く、足りない値があれば名前を並べて止まります。`install/` を置かないサイトでも使えます。
-- 使い方: `php evo.php install [--db-host=<host>] [--db-name=<name>] [--db-user=<user>] [--table-prefix=<prefix>] [--collation=<collation>] [--language=<code>] --admin-user=<name> --admin-email=<email> [--sample-data] [--site-url=<url>] [--base-url=<path>] [--check]`。ウェブサーバーと同じユーザー（`manager/` の持ち主）で、サイトの直下で動かします。持ち主と違うユーザー（`root` など）で動かすと、作った設定ファイルやキャッシュをウェブサーバーが書けなくなるので、`manager/ is owned by ...` で止まります。
+- 使い方: `php evo.php install [--db-host=<host>] [--db-name=<name>] [--db-user=<user>] [--table-prefix=<prefix>] [--collation=<collation>] [--language=<code>] --admin-user=<name> --admin-email=<email> [--sample-data] [--site-url=<url>] [--base-url=<path>] [--check]`。ウェブサーバーと同じユーザー（`manager/` の持ち主）で、サイトの直下で動かします。持ち主と違うユーザー（`root` など）で動かすと、作った設定ファイルやキャッシュをウェブサーバーが書けなくなるので、`manager/ is owned by ...` で止まります。別のユーザーのシェルから動かすときは、`sudo` が環境変数を引き継がないので、パスワードの環境変数を渡します（`sudo -u www-data --preserve-env=DB_PASSWORD,EVO_ADMIN_PASSWORD php evo.php install ...`）。
 - 値の渡し方は「オプション > 環境変数（`.env` を含む）> 既定値」の順です。DB の値の環境変数は、`config.inc.php` が実行のたびに読む名前と同じです。
 
   | 値 | オプション | 環境変数 | 既定 |

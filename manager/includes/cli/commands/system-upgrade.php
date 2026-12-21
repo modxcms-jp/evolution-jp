@@ -135,16 +135,9 @@ if (!class_exists('ZipArchive')) {
 if ($zipPath === null && (!ini_get('allow_url_fopen') || !in_array('https', stream_get_wrappers(), true))) {
     cli_usage('allow_url_fopen and the https stream (openssl) are needed to fetch a release from GitHub. Use --zip=<path> instead.');
 }
-if (function_exists('posix_geteuid') && function_exists('posix_getpwuid')) {
-    $ownerId = @fileowner($base . 'manager');
-    if ($ownerId !== false && posix_geteuid() !== $ownerId) {
-        $owner = posix_getpwuid($ownerId);
-        $ownerName = $owner ? $owner['name'] : (string) $ownerId;
-        cli_usage(
-            "manager/ is owned by {$ownerName}, not by the user running this command. "
-            . "Run it as that user, e.g. sudo -u {$ownerName} php evo.php system:upgrade"
-        );
-    }
+$ownerProblem = cli_owner_problem($base, 'system:upgrade');
+if ($ownerProblem !== null) {
+    cli_usage($ownerProblem);
 }
 foreach (['manager', 'install'] as $linkName) {
     if (is_link($base . $linkName)) {

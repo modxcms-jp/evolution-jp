@@ -100,7 +100,7 @@ if ($inputProblem !== '') {
         : ['ok' => false, 'text' => "Collation {$collation} is not available on this database server. Use one of: " . implode(', ', $collations)];
 
     $dbState = EvoInstallPreflight::databaseState($dbName, $prefix);
-    $rows[] = install_database_row(cli_install_state(['database_state' => $dbState]), $dbState, $dbName, $prefix, $collation);
+    $rows[] = install_database_row($dbState, $dbName, $prefix, $collation);
 }
 
 $adminProblem = EvoInstallPreflight::adminProblem($input['admin_user'], $input['admin_email'], $input['admin_password']);
@@ -185,7 +185,7 @@ try {
         'htaccess' => $input['base_url'] !== null ? ['base_url' => $input['base_url'], 'server_software' => ''] : null,
     ]);
     foreach ($result['events'] as $event) {
-        cli_print_setup_event($event, 'install');
+        cli_print_setup_event($event, true);
     }
 } catch (Throwable $e) {
     // 受け手（registerErrorHandlers()）はログに書くだけで何も出さないので、ここで捕まえて出す
@@ -198,9 +198,17 @@ try {
     cli_usage("Installation did not finish. See the install log: {$logPath}");
 }
 
-if (!$result['finished'] || $result['errors'] > 0) {
+if (!$result['finished']) {
     EvoInstallLog::write('Installation did not finish (CLI)', ['errors' => $result['errors']]);
     cli_usage("Installation did not finish. See the install log: {$logPath}");
+}
+// 最後まで進んだがエラーがあった（config.inc.php を書けない・要素の失敗）。マイグレーションは記録されず、アップデート待ちのまま
+if ($result['errors'] > 0) {
+    EvoInstallLog::write('Installation finished with errors (CLI)', ['errors' => $result['errors']]);
+    cli_usage(
+        "Installation finished with errors. See the install log: {$logPath}\n"
+        . 'Fix the errors above and run php evo.php migrate to finish it.'
+    );
 }
 EvoInstallLog::write('Installation finished (CLI)');
 
@@ -270,7 +278,7 @@ function install_report_installed(array $config): void
     $dbName = trim((string) $config['dbase'], '`');
     $prefix = (string) $config['table_prefix'];
     $host = (string) $config['database_server'];
-    $facts = ['config_installed' => true, 'connected' => false, 'required_tables' => false, 'update_pending' => false];
+    $facts = ['connected' => false, 'required_tables' => false, 'update_pending' => false];
     if (EvoInstallPreflight::connect($host, (string) $config['database_user'], (string) $config['database_password'])
         && $dbName !== '' && @db()->select_db($dbName)) {
         $facts['connected'] = true;
@@ -300,11 +308,11 @@ function install_report_installed(array $config): void
 }
 
 /**
- * 入力の DB の状態の行（cli_install_state() の判定と EvoInstallPreflight::databaseState()）
+ * 入力の DB の状態の行（EvoInstallPreflight::databaseState()）
  */
-function install_database_row(string $state, string $dbState, string $dbName, string $prefix, string $collation): array
+function install_database_row(string $dbState, string $dbName, string $prefix, string $collation): array
 {
-    if ($state === 'prefix_in_use') {
+    if ($dbState === 'in_use') {
         return ['ok' => false, 'text' => "Table prefix {$prefix} is already used in database {$dbName}. "
             . 'Use another --table-prefix or another database.'];
     }

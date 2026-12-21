@@ -28,15 +28,11 @@ final class InstallArgsTest extends TestCase
         );
 
         $this->assertSame('127.0.0.1', $parsed['db_host']);
-        $this->assertSame('option', $parsed['sources']['db_host']);
         $this->assertSame('evodb', $parsed['db_name']);
-        $this->assertSame('env', $parsed['sources']['db_name']);
         $this->assertSame('modx_', $parsed['table_prefix']);
-        $this->assertSame('default', $parsed['sources']['table_prefix']);
         $this->assertSame('utf8mb4_general_ci', $parsed['collation']);
         $this->assertSame('ja', $parsed['language']);
         $this->assertNull($parsed['db_user']);
-        $this->assertNull($parsed['sources']['db_user']);
         $this->assertNull($parsed['site_url']);
         $this->assertNull($parsed['base_url']);
         $this->assertFalse($parsed['sample_data']);
@@ -64,7 +60,6 @@ final class InstallArgsTest extends TestCase
         $parsed = cli_install_args([], ['DB_PASSWORD' => '']);
 
         $this->assertSame('', $parsed['db_password']);
-        $this->assertSame('env', $parsed['sources']['db_password']);
         $this->assertNotContains('DB_PASSWORD', cli_install_missing($parsed));
     }
 
@@ -84,6 +79,8 @@ final class InstallArgsTest extends TestCase
             'db password option' => [['--db-password=x'], 'Pass passwords in environment variables: DB_PASSWORD, EVO_ADMIN_PASSWORD.'],
             'admin password option' => [['--admin-password=x'], 'Pass passwords in environment variables'],
             'unknown' => [['--force'], 'Invalid argument: --force'],
+            // 値は出さない
+            'unknown with value' => [['--db-pass=secret'], 'Invalid argument: --db-pass'],
             'positional' => [['admin'], 'Invalid argument: admin'],
             'twice' => [['--admin-user=a', '--admin-user=b'], '--admin-user is given more than once'],
             'flag twice' => [['--check', '--check'], 'Invalid argument: --check'],
@@ -92,6 +89,16 @@ final class InstallArgsTest extends TestCase
             'base url with host' => [['--base-url=http://x/'], 'Invalid --base-url'],
             'bad site url' => [['--site-url=:bad'], 'Invalid --site-url'],
         ];
+    }
+
+    public function testUnknownArgumentMessageDoesNotShowTheValue(): void
+    {
+        try {
+            cli_install_args(['--db-pass=secret'], []);
+            $this->fail('InvalidArgumentException was not thrown');
+        } catch (InvalidArgumentException $e) {
+            $this->assertStringNotContainsString('secret', $e->getMessage());
+        }
     }
 
     public function testMissingValuesAreNamedByOptionAndEnvironment(): void
@@ -140,12 +147,8 @@ final class InstallArgsTest extends TestCase
 
     public static function states(): array
     {
-        $installed = ['config_installed' => true, 'connected' => true, 'required_tables' => true, 'update_pending' => false];
+        $installed = ['connected' => true, 'required_tables' => true, 'update_pending' => false];
         return [
-            'no database' => [['database_state' => 'missing'], 'install'],
-            'free' => [['database_state' => 'free'], 'install'],
-            'leftover' => [['database_state' => 'leftover'], 'install'],
-            'in use' => [['database_state' => 'in_use'], 'prefix_in_use'],
             'installed' => [$installed, 'installed'],
             'update pending' => [['update_pending' => true] + $installed, 'update_pending'],
             'cannot connect' => [['connected' => false] + $installed, 'broken'],
