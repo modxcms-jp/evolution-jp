@@ -18,7 +18,8 @@ CLI は対話を出さない。選ぶ必要があるのにオプションが無�
 - [x] (2026-12-21) 今の作り（`requiresInstaller()`・baseline・Web のアップデーターの各段・CLI の確かめ・検証の道具）の調査、計画の作成
 - [x] (2026-12-21) 本人の決定: Q1 は (a) `--offset-timezone=keep|shift|tokyo|php`、Q2 は (b) 管理画面の文に CLI を書き足す（Artifacts and Notes の「本人が決めたこと」）
 - [x] (2026-12-21) 段階 1: `--offset-timezone`（PR 1。紐づけないブランチ `feat/2362-offset-timezone-option`）。実装・docs・O1〜O14 の検証まで。PHPUnit（7.4・8.5）445 件が通る。配布 zip は main より 1,382 バイト大きい（1,884,873 → 1,886,255）
-- [ ] 段階 2: baseline の止めを外す（PR 2。紐づけたブランチ `feat/2362-cli-upgrade-old-db`。#2362 を閉じる）
+- [x] (2026-12-21) 段階 2 の実装・docs・検証（V1〜V13・K・M）。PHPUnit（7.4・8.5）446 件が通る。配布 zip は main より 1,401 バイト大きい（1,884,873 → 1,886,274。段階 1 のブランチより 185 バイト小さい）
+- [ ] 段階 2: V7 の扱い（1.0.0J より古い DB で、キャッシュの索引が無いと起動処理が先に `Error` を出して終了コード 0 で止まる。Surprises）を決める。PR 2 を出す（紐づけたブランチ `feat/2362-cli-upgrade-old-db`。#2362 を閉じる）
 
 ## Surprises & Discoveries
 
@@ -43,6 +44,15 @@ CLI は対話を出さない。選ぶ必要があるのにオプションが無�
   - 1.3.3J のフィクスチャのように、移し替えが済んだのに `server_offset_time` の行が残り `site_timezone` の行が無い DB では、`pendingChoice()` が値を返す。`upgrade()` に値を渡すと移し替えの外で直し方を当ててしまうので、`migrate` は移し替えが未適用のときだけ値を渡す。
   - 1.3.3J のフィクスチャは、移し替えを記録済みにしたまま `server_offset_time` の行（0）が残り、`site_timezone` の行が無い（データが 1 つで、移し替えを流していないため）。`--offset-timezone` は無視され、付けないときと出力・表の形が同じ（O12）。
   - Web のアップデーターで `shift` を選んだ結果（O13）は、CLI の `--offset-timezone=shift`（O8）と同じ（`pub_date` が 32400 減る、`site_timezone` が `Asia/Tokyo`、`server_offset_time` の行が無い）。オプションの画面のいちばん近い予約の日時も、CLI の止まる文の `Nearest scheduled publishing ...` と同じ値になる。
+- **段階 2 の検証で分かったこと**（mariadb:11 + PHP 8.4。K は PHP 7.4.33 + MySQL 5.7.44）
+  - **V7: 1.0.0J より古い DB では、キャッシュの索引（`temp/cache/siteCache.idx.php`）が無いと、`migrate` の確かめに届く前に起動処理が止まる。** 起動処理の `getSettings()` がキャッシュを作り直し、`cache_sync.class.php:644` の `ORDER BY sysevt.name,pe.priority` が `Unknown column 'pe.priority'` で失敗する。標準出力に `Error` とだけ出て（改行なし）、**終了コードは 0**。DB は変わらない（表の形・全表の CHECKSUM・記録の表とも同じ）。システムログには SQL のエラーが残る。キャッシュの索引があれば（同じ DB で先に `health:check` を流して作った状態）、`migrate` の確かめに届き、`This database is from a version older than 1.0.0J ...` で終了コード 1、DB は変わらない。本物の 1.0.0J より前のサイトはキャッシュを `assets/cache/` に置いていたので、ファイルを差し替えた直後は索引が無く、前者になる。終了コード 0 は、起動処理の SQL のエラー全般（`messageQuit()`）の作りで、`migrate` に固有ではない。起動処理（`manager/includes/cli/bootstrap.php`）・`messageQuit()` はこの計画の範囲の外なので、扱いは未決（Progress）
+  - V8: V7 の DB（索引なし）で `/install/?action=mode` と `/install/` を開くと、今と同じ「このバージョンからはアップデートできません」の画面（`upgrade_old_db_not_supported` の文）。`EvoMigrator::isUnsupportedOldDb()` を通る。DB は変わらない
+  - V6: 1.2.6J を mariadb:11 に新規に入れると、表はすでに InnoDB・utf8mb4_general_ci なので、`overlay` のあとの `migrate` はオプションなしで終わる（baseline を含む 47 本、終了コード 0）。古い `config.inc.php`（`date_default_timezone_set('Asia/Tokyo')` と `include_once __DIR__ . '/initialize.inc.php'` を含む）と古い `temp/cache/siteCache.idx.php` のまま起動できた。2 回目は `Nothing to migrate.`、管理画面にログインできる、PHP のエラーログに警告なし、システムログ（出どころ `Upgrade`）に error なし
+  - V4: `ci-upgrade.sh` の全タグが `すべてのタグで成功`。1.0.0J〜1.2.6J の 36 本（utf8mb3・utf8mb4）が `-- 本体の php evo.php migrate --convert-innodb で上げる` を通り、`verify-upgrade` も通る。`--convert-innodb` は InnoDB の表だけのタグ（1.2.0J 以降）では何もしない
+  - V5: 1.0.0J・1.0.20J・1.2.6J（utf8mb3）で、Web のアップデーター（既定の選択。InnoDB への変換の段・utf8mb4 への変換）と `migrate --convert-innodb --convert-utf8mb4` の結果が同じ（`snapshot` の差 0 件、「データの比べ方」の 9 本と表のエンジン・照合順序が同じ）。`system_settings` の `recent_update`（時刻）も外して比べる
+  - V9・V11・M は、段階 1 のコード（`overlay` した 2 つ目の環境）と並べた。V9（1.3.0J・1.3.3J）は出力・標準エラー・設定の値が同じ。V11 は、同じ版の zip では版の確かめ（`not newer than the installed version`）で止まり、差し替えの前の確かめ（`cli_upgrade_preflight()`）に届かない。段階 2 の配布 zip の `version.inc.php` だけを 1.4.1 に書き換えた zip を `--driver=php` で渡し、確認の問い合わせ（`Refusing to continue without confirmation`）まで進むこと、出力が段階 1 と同じことを確かめた（1.3.0J を上げたサイト）。1.2.6J を上げたサイトでも同じところまで進む（段階 1 では 1.2.6J を上げられないので比べていない）
+  - M: `manager_language` の行が無いサイトで、段階 2 は `ja` の言語ファイルの文面（`system_email_websignup`・`system_email_webreminder` と MD5 が同じ）を入れる。段階 1 は英語の文面を入れていた（1.3.0J のフィクスチャで並べた）
+  - V12・V13: `install/` を退避すると、settings の権限のある管理者には 503 で足した文が出る（`manager_language` が `japanese-utf8` なら日本語、`english` なら英語）。権限の無いロールと公開側は今と同じ文で、`evo.php` を含まない。`install/` を戻すと `/install/` へ 302
 
 ## Decision Log
 
@@ -62,6 +72,7 @@ CLI は対話を出さない。選ぶ必要があるのにオプションが無�
 - 2026-12-21 / planner: **`migrate` が終わったあと `install/` が残ることは、この計画で扱わない。** 1.3 以降の CLI の更新と同じで、`php evo.php health-check` が知らせる（`health-check.php:70`）。
 - 2026-12-21 / planner: **状態確認の画面のディレクトリの確かめ（Surprises の 4）は扱わない。** 1.2 系以前に固有の差ではない。要るなら別の Issue にする。
 - 2026-12-21 / worker（段階 1）: **CLI が受け取れる値の一覧は `EvoOffsetTimezone::ALL_CHOICES` に置く。** 引数を読む時点（`cli_migrate_args()`）では DB を見ないので、組み合わせごとの `choices()` は使えない。CLI に別の名前の表を持たず、クラスの定数を使い、使い方の文もこれから作る。直し方ごとの説明は `choiceTable()` の `description` の列に置き、DB の変更と同じ 1 か所で持つ。
+- 2026-12-21 / worker（段階 2）: **`assets/docs/migrations.md` の「ファイルだけを差し替えて `install/` を置かないと」の段落の、管理画面の案内の説明にも `php evo.php migrate` を足す。** 足した文（`update_upload_installer_message`）の説明で、Concrete Steps の 9 の行（`:203-205`）の外だが、同じ節の同じ事実の説明なので合わせた。`upgrade-fixtures.md` の `record-migrations` の行の「`migrate` が止まらないために要る」も、記録が無いと baseline から流す、に直した
 - 2026-12-21 / worker（段階 1）: **そのサイトで選べない値の文は、`does not apply to this site.` の 1 行に、付けなかったときと同じ文（`failureMessage()` と `scheduleHint()`）を続ける。** 選べる値だけを出す別の形を作らない。
 
 ## Outcomes & Retrospective
