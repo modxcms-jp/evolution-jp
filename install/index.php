@@ -84,7 +84,7 @@ if ($action === 'mode') {
 $_lang = includeLang(lang_name());
 
 // 1.0.0J より古い DB は新しいファイルで管理画面にログインできないので、認証より前に止める（DB はまだ変えていない）
-if (sessionv('is_upgradeable') && isUnsupportedOldDb()) {
+if (sessionv('is_upgradeable') && EvoMigrator::isUnsupportedOldDb()) {
     renderUnsupportedOldDb();
 }
 

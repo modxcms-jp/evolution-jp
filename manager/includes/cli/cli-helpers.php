@@ -362,27 +362,9 @@ function cli_innodb_failure_hint(string $cause, string $rerun): string
 }
 
 /**
- * baseline を通していない DB（1.2 系以前）か。Web のアップデーター（install/）で上げる必要があるときの文を返す。無ければ null。
- * $command は、案内に出す、今動かしているコマンドの名前（migrate・system:upgrade）
- */
-function cli_baseline_problem($command = 'migrate'): ?string
-{
-    try {
-        $requiresInstaller = (new EvoMigrator())->requiresInstaller();
-    } catch (Throwable $e) {
-        return 'Error: ' . $e->getMessage();
-    }
-    if ($requiresInstaller) {
-        return 'This database has not been upgraded with the installer yet. '
-            . "Upgrade it with the installer (install/) instead of php evo.php {$command}.";
-    }
-    return null;
-}
-
-/**
  * migrate が upgrade() の前に行う、サイトの今の状態で決まる確かめ（何も変えない）。migrate と system:upgrade が呼ぶ。
  * InnoDB → $afterInnodb（あれば） → utf8mb4 の選択 → config.inc.php の書き込み、の順に見て、最初に当たった問題の文を返す。
- * 問題が無ければ null。baseline の確かめは cli_baseline_problem()。
+ * 問題が無ければ null。
  * $convertUtf8mb4 は --convert-utf8mb4（true）・--skip-utf8mb4（false）の選択。選ばなかったときは null。
  * $convertInnodb は --convert-innodb。真なら InnoDB でない表では止めず、InnoDB が使えるかだけを見る（変換は migrate が、確かめのあとで行う）。
  * $command は、案内に出す、今動かしているコマンドの名前。$afterInnodb は、問題の文か null を返す関数（migrate の時差の確かめ。cli_offset_timezone_problem()）
