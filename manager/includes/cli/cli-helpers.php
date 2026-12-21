@@ -385,7 +385,7 @@ function cli_baseline_problem($command = 'migrate'): ?string
  * 問題が無ければ null。baseline の確かめは cli_baseline_problem()。
  * $convertUtf8mb4 は --convert-utf8mb4（true）・--skip-utf8mb4（false）の選択。選ばなかったときは null。
  * $convertInnodb は --convert-innodb。真なら InnoDB でない表では止めず、InnoDB が使えるかだけを見る（変換は migrate が、確かめのあとで行う）。
- * $command は、案内に出す、今動かしているコマンドの名前。$afterInnodb は、問題の文か null を返す関数（migrate の時差の確かめ）
+ * $command は、案内に出す、今動かしているコマンドの名前。$afterInnodb は、問題の文か null を返す関数（migrate の時差の確かめ。cli_offset_timezone_problem()）
  */
 function cli_upgrade_preflight(?bool $convertUtf8mb4, bool $convertInnodb, $command = 'migrate', ?callable $afterInnodb = null): ?string
 {
@@ -433,6 +433,74 @@ function cli_upgrade_preflight(?bool $convertUtf8mb4, bool $convertInnodb, $comm
     }
 
     return null;
+}
+
+/**
+ * php evo.php migrate の引数を読む。
+ * convert_utf8mb4 は --convert-utf8mb4（true）・--skip-utf8mb4（false）・選ばない（null）、convert_innodb は --convert-innodb、
+ * offset_timezone は --offset-timezone=<値>（EvoOffsetTimezone::ALL_CHOICES のどれか。選ばないなら null）。
+ * 知らない引数、同じ指定を重ねたとき、utf8mb4 の 2 つの選択を同時に付けたとき、--offset-timezone の値が無い・知らない値のときは
+ * InvalidArgumentException（そのサイトで選べる値かは、DB を見る cli_offset_timezone_problem() が確かめる）
+ *
+ * @return array{convert_utf8mb4: ?bool, convert_innodb: bool, offset_timezone: ?string}
+ */
+function cli_migrate_args(array $args): array
+{
+    $parsed = ['convert_utf8mb4' => null, 'convert_innodb' => false, 'offset_timezone' => null];
+    $prefix = '--offset-timezone=';
+    foreach ($args as $arg) {
+        $arg = (string) $arg;
+        if ($arg === '--convert-innodb' && !$parsed['convert_innodb']) {
+            $parsed['convert_innodb'] = true;
+            continue;
+        }
+        if ($arg === '--convert-utf8mb4' && $parsed['convert_utf8mb4'] === null) {
+            $parsed['convert_utf8mb4'] = true;
+            continue;
+        }
+        if ($arg === '--skip-utf8mb4' && $parsed['convert_utf8mb4'] === null) {
+            $parsed['convert_utf8mb4'] = false;
+            continue;
+        }
+        if (strpos($arg, $prefix) === 0 && $parsed['offset_timezone'] === null) {
+            $value = substr($arg, strlen($prefix));
+            if (in_array($value, EvoOffsetTimezone::ALL_CHOICES, true)) {
+                $parsed['offset_timezone'] = $value;
+                continue;
+            }
+        }
+        throw new InvalidArgumentException("Invalid argument: {$arg}");
+    }
+    return $parsed;
+}
+
+/**
+ * migrate の、時差の直し方の確かめ（何も変えない）。問題の文を返す。無ければ null。
+ * 移し替えのマイグレーションが未適用で、時差と PHP の時間帯から時間帯を決められないサイト（EvoOffsetTimezone::pendingChoice()）だけを見る。
+ * $choice は --offset-timezone の値。選んでいなければ、直し方を並べた文（移し替えのマイグレーションが止まるときと同じ文に、
+ * 予約の日時の 1 行を足す）。そのサイトで選べない値なら、その旨に続けて同じ文。要らないサイトでは $choice を見ない
+ */
+function cli_offset_timezone_problem(?string $choice, array $pendingMigrations): ?string
+{
+    if (!in_array(EvoOffsetTimezone::MIGRATION_ID, $pendingMigrations, true)) {
+        return null;
+    }
+    $pending = EvoOffsetTimezone::pendingChoice();
+    if ($pending === null) {
+        return null;
+    }
+    if ($choice !== null && in_array($choice, EvoOffsetTimezone::choices($pending), true)) {
+        return null;
+    }
+    $message = EvoOffsetTimezone::failureMessage($pending['offset'], $pending['timezone']);
+    $hint = EvoOffsetTimezone::scheduleHint($pending);
+    if ($hint !== '') {
+        $message .= "\n" . $hint;
+    }
+    if ($choice !== null) {
+        $message = "--offset-timezone={$choice} does not apply to this site.\n" . $message;
+    }
+    return $message;
 }
 
 /**
@@ -985,9 +1053,10 @@ function upgrade_migrate_command($php, $evo, $convertUtf8mb4, bool $convertInnod
 }
 
 /**
- * migrate に渡すオプションの並び。$convertUtf8mb4 は --convert-utf8mb4（true）・--skip-utf8mb4（false）・選ばない（null）
+ * migrate に渡すオプションの並び。$convertUtf8mb4 は --convert-utf8mb4（true）・--skip-utf8mb4（false）・選ばない（null）。
+ * $offsetTimezone は --offset-timezone の値（選ばないなら null）
  */
-function upgrade_migrate_options($convertUtf8mb4, bool $convertInnodb): array
+function upgrade_migrate_options($convertUtf8mb4, bool $convertInnodb, ?string $offsetTimezone = null): array
 {
     $options = [];
     if ($convertUtf8mb4 === true) {
@@ -998,14 +1067,17 @@ function upgrade_migrate_options($convertUtf8mb4, bool $convertInnodb): array
     if ($convertInnodb) {
         $options[] = '--convert-innodb';
     }
+    if ($offsetTimezone !== null) {
+        $options[] = '--offset-timezone=' . $offsetTimezone;
+    }
     return $options;
 }
 
 /**
  * やり直しの案内に出す php evo.php migrate のコマンド（受け取ったオプションを付ける）
  */
-function cli_migrate_rerun($convertUtf8mb4, bool $convertInnodb): string
+function cli_migrate_rerun($convertUtf8mb4, bool $convertInnodb, ?string $offsetTimezone = null): string
 {
-    $options = upgrade_migrate_options($convertUtf8mb4, $convertInnodb);
+    $options = upgrade_migrate_options($convertUtf8mb4, $convertInnodb, $offsetTimezone);
     return 'php evo.php migrate' . ($options ? ' ' . implode(' ', $options) : '');
 }

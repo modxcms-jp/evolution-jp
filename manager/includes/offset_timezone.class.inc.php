@@ -2,9 +2,11 @@
 
 /**
  * 時差の設定 server_offset_time から、サイトのタイムゾーン site_timezone を決める（#1852・#2025・#2048）。
- * 移し替えのマイグレーション（MIGRATION_ID）と、アップデーターのオプションの画面（install/actions/options.php）が使う。
+ * 移し替えのマイグレーション（MIGRATION_ID）、アップデーターのオプションの画面（install/actions/options.php）、
+ * CLI の php evo.php migrate の --offset-timezone が使う。
  * 名前を決められるかの判定は resolve() の 1 か所。決められない組み合わせでは、マイグレーションは止まり、
- * アップデーターではその組み合わせのときだけ直し方を選ばせ、マイグレーションの前に当てる（choiceTable()）。
+ * アップデーターではその組み合わせのときだけ直し方を選ばせ、CLI では --offset-timezone で受け取り、マイグレーションの前に当てる。
+ * 選べる直し方の正本は choiceTable()。
  * - 時差が時間帯として表せない（PHP が Asia/Tokyo のまま時差 +9 で UTC+18 になる、など）
  *   - KEEP: 予約の日時は動かさない。時差は二重に足されていたとみなし、時差を 0 にする（site_timezone は PHP の時間帯）
  *   - SHIFT: 予約の日時から時差を引く（site_timezone は PHP の時間帯）
@@ -21,6 +23,19 @@ final class EvoOffsetTimezone
     const TOKYO = 'tokyo';
     const PHP = 'php';
     const DEFAULT_TIMEZONE = 'Asia/Tokyo';
+    /**
+     * どこかの組み合わせで選べる直し方のすべて（CLI が受け取れる値）。組み合わせごとに選べるものは choices()
+     */
+    const ALL_CHOICES = [self::KEEP, self::SHIFT, self::TOKYO, self::PHP];
+    /**
+     * CLI の文に出す、直し方ごとの説明。%s は choiceTable() の site_timezone
+     */
+    const CHOICE_DESCRIPTIONS = [
+        self::KEEP => 'keep the schedule dates as they are and set the time offset to 0 (site_timezone: %s)',
+        self::SHIFT => 'subtract the offset from the schedule dates (site_timezone: %s)',
+        self::TOKYO => 'use %s as site_timezone',
+        self::PHP => 'use %s as site_timezone',
+    ];
 
     /**
      * 移し替えの基準にする PHP の時間帯。DocumentParser がサイトのタイムゾーンに切り替えたあとなら、切り替える前のもの
@@ -216,42 +231,77 @@ final class EvoOffsetTimezone
     }
 
     /**
-     * マイグレーションが止まるときの文（CLI で止まったときの直し方を含む）
+     * 時差と PHP の時間帯から site_timezone を決められないときの文（英語。行を改行で区切る）。
+     * 決められない理由と、選べる直し方（choices() の順に、php evo.php migrate の --offset-timezone の値と説明）を並べる。
+     * 移し替えのマイグレーションが止まるときと、CLI の migrate が流す前に止まるときに使う。DB は読まない
      */
-    public static function failureMessage(int $offset, string $tz, string $settingsTable): string
+    public static function failureMessage(int $offset, string $tz): string
     {
-        $insert = 'php evo.php db:query "INSERT INTO ' . $settingsTable
-            . ' (setting_name, setting_value) VALUES (\'site_timezone\', \'%s\')"';
         if ($offset === 0) {
-            return sprintf(
+            $reason = sprintf(
                 'Cannot decide site_timezone: the time offset is 0 and the PHP timezone is %s, '
-                . 'which may only be the PHP default (date.timezone is not set). '
-                . 'Choose one of the following and run "php evo.php migrate" again (in the updater, choose it on the options screen): '
-                . '(a) use %s: ' . $insert . ' (b) use %s: ' . $insert,
-                $tz,
-                self::DEFAULT_TIMEZONE,
-                self::DEFAULT_TIMEZONE,
-                $tz,
+                . 'which may only be the PHP default (date.timezone is not set).',
                 $tz
             );
+        } else {
+            $phpOffset = self::phpOffsetSeconds($tz);
+            $reason = sprintf(
+                'Cannot decide site_timezone: the time offset %s hours added to the PHP timezone %s (UTC%s) '
+                . 'gives UTC%s, which is not a timezone.',
+                self::formatOffset($offset),
+                $tz,
+                self::formatOffset($phpOffset),
+                self::formatOffset($phpOffset + $offset)
+            );
         }
-        $phpOffset = self::phpOffsetSeconds($tz);
+
+        $table = self::choiceTable(['offset' => $offset, 'timezone' => $tz]);
+        $options = [];
+        foreach (array_keys($table) as $choice) {
+            $options['--offset-timezone=' . $choice] = sprintf(self::CHOICE_DESCRIPTIONS[$choice], $table[$choice]['site_timezone']);
+        }
+        $width = max(array_map('strlen', array_keys($options)));
+        $lines = [
+            $reason,
+            'Run php evo.php migrate again with one of these options (in the updater, choose it on the options screen):',
+        ];
+        foreach ($options as $option => $description) {
+            $lines[] = '  ' . str_pad($option, $width) . '  ' . $description;
+        }
+        return implode("\n", $lines);
+    }
+
+    /**
+     * 直し方ごとの、いちばん近い予約がアップデートのあとに動く日時の 1 行（英語。アップデーターのオプションの画面と同じ材料）。
+     * 時差 0 なら予約の日時は動かないので空文字。DB を読む（nearestSchedules()）ので、CLI の止まる文だけに足す
+     *
+     * @param array{offset: int, timezone: string} $pending pendingChoice() の値
+     */
+    public static function scheduleHint(array $pending): string
+    {
+        $offset = (int)$pending['offset'];
+        if ($offset === 0) {
+            return '';
+        }
+        $tz = (string)$pending['timezone'];
+        $now = time();
+        $format = static function (?int $time) use ($tz, $now): string {
+            if ($time === null) {
+                return 'none';
+            }
+            // 今以前になる予約は、アップデートのあと最初のアクセスで動く
+            if ($time <= $now) {
+                return 'right after the update';
+            }
+            return (new DateTime('@' . $time))->setTimezone(new DateTimeZone($tz))->format('Y/m/d H:i');
+        };
+        $nearest = self::nearestSchedules($offset);
         return sprintf(
-            'Cannot decide site_timezone from the offset (%d seconds, offset %d, timezone %s). '
-            . 'The offset %s hours added to the PHP timezone %s (UTC%s) gives UTC%s, which is not a timezone. '
-            . 'Choose one of the following and run "php evo.php migrate" again (in the updater, choose it on the options screen): '
-            . '(a) keep the schedule dates as they are: php evo.php db:query "UPDATE %s SET setting_value=\'0\' WHERE setting_name=\'server_offset_time\'" and ' . $insert . ' '
-            . '(b) subtract the offset from the schedule dates: ' . $insert,
-            $phpOffset + $offset,
-            $offset,
-            $tz,
-            self::formatOffset($offset),
-            $tz,
-            self::formatOffset($phpOffset),
-            self::formatOffset($phpOffset + $offset),
-            $settingsTable,
-            $tz,
-            $tz
+            'Nearest scheduled publishing after the update: %s %s, %s %s',
+            self::KEEP,
+            $format($nearest[self::KEEP]),
+            self::SHIFT,
+            $format($nearest[self::SHIFT])
         );
     }
 
