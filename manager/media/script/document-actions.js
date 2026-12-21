@@ -44,9 +44,23 @@ if (!window.EvoDocumentActions) {
         }
 
         // メニューの要素 menu の項目を、リソースの状態 state で出し分ける（出し分けの規則は EvoContextMenu.applyState()）。
-        // ツリー（tree.js の showPopup()）が開く直前に呼ぶ。一覧の行メニューは bindRows() が同じ規則で当てる
+        // ツリー（resource-tree.js の openTreeMenu()）が開く直前に呼ぶ。一覧の行メニューは bindRows() が同じ規則で当てる
         window.EvoDocumentActions.applyMenuState = function (menu, state) {
             window.EvoContextMenu.applyState(menu, window.EvoDocumentActions.config.menu.hide, menuFacts(state));
+        };
+
+        // 行の data 属性（ツリーの行と、一覧の tr で同じ名前）から、perform() に渡すリソース（doc）と、項目の出し分けに使う状態（state）を作る
+        window.EvoDocumentActions.fromRow = function (id, data) {
+            return {
+                doc: {id: id, title: data.title, previewUrl: data.previewUrl, hasChildren: data.hasChildren === '1'},
+                state: {
+                    published: data.published === '1',
+                    deleted: data.deleted === '1',
+                    draft: data.draft === '1',
+                    // 子の有無を持たない行（プラグインが替えた行）では、子があるとみなして項目を隠さない
+                    hasChildren: data.hasChildren !== '0'
+                }
+            };
         };
 
         // 一覧の行メニューの設定（resources_list.static.php が initChildMenu() で渡す）
@@ -175,15 +189,9 @@ if (!window.EvoDocumentActions) {
                     rtl: config.rtl,
                     hide: window.EvoDocumentActions.config.menu.hide,
                     onOpen: function (id, row) {
-                        const data = row.dataset;
-                        selected = {id: id, title: data.title, previewUrl: data.previewUrl, hasChildren: data.hasChildren === '1'};
-                        return menuFacts({
-                            published: data.published === '1',
-                            deleted: data.deleted === '1',
-                            draft: data.draft === '1',
-                            // 子の有無を持たない行（プラグインが替えた行）では、子があるとみなして項目を隠さない
-                            hasChildren: data.hasChildren !== '0'
-                        });
+                        const target = window.EvoDocumentActions.fromRow(id, row.dataset);
+                        selected = target.doc;
+                        return menuFacts(target.state);
                     }
                 });
             });

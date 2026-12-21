@@ -1212,8 +1212,8 @@ function init(root, entry, behaviors) {
         e.stopPropagation();
         var itemEl = e.target.closest('.evo-fb-item');
         var opts = { x: e.clientX, y: e.clientY };
-        // メニューキー・Shift+F10 のときは座標が無いので、フォーカス中の行の下(行が無ければ一覧の左上)に出す
-        if (e.button !== 2 && opts.x === 0 && opts.y === 0) {
+        // メニューキー・Shift+F10 のときは、フォーカス中の行の下(行が無ければ一覧の左上)に出す
+        if (EvoContextMenu.isKeyboardContextMenu(e)) {
             var focused = document.activeElement;
             var anchor = focused && dropzoneEl.contains(focused) ? focused : null;
             itemEl = anchor ? anchor.closest('.evo-fb-item') : null;

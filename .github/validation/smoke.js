@@ -3,7 +3,7 @@
 // 失敗が 1 件でもあれば終了コード 1 を返す
 const { chromium } = require('playwright');
 const {
-    config, newPage, waitForIdle, login, shellState, isSafeModeLogin, clearMail, latestMail, sql, clickAlertOk,
+    config, newPage, waitForIdle, login, shellState, isSafeModeLogin, clearMail, latestMail, sql, clickAlertOk, refreshCache,
 } = require('./lib');
 
 const results = [];
@@ -364,15 +364,18 @@ function check(name, ok, detail = '') {
         const treeState = () => sql(`SELECT GROUP_CONCAT(CONCAT(id,':',parent,':',menuindex,':',isfolder) ORDER BY id SEPARATOR ' ') FROM ${contentTable} WHERE id IN (${treeIds})`);
         const treeStart = '99911:0:90:1 99912:99911:3:0 99913:99911:4:1 99914:99913:0:0 99915:0:91:0 99916:0:92:1 99917:99916:0:0 99918:0:93:0';
         const treeRow = id => page.locator(`#node${id} > .tree-row`);
+        const treeToggle = id => treeRow(id).locator('.tree-toggle');
         const activeUser = () => sql(`SELECT CONCAT(action,':',id) FROM ${config.tablePrefix}active_users WHERE username='${config.adminUser}'`);
         const treeView = () => page.evaluate(() => ({
-            opened: [...document.querySelectorAll('#treeRoot .tree-children')].filter(b => b.style.display === 'block').map(b => b.id).join(','),
+            opened: [...document.querySelectorAll('#treeRoot .tree-row[aria-expanded="true"]')].map(r => r.parentNode.id).join(','),
             scroll: document.getElementById('treePane').scrollTop,
             input: document.querySelector('#mainPane [name="pagetitle"]').value,
             dirty: window.documentDirty,
         }));
         // 行の名前をつかみ、落とす先の行の中の縦の位置 at（上端 0 〜 下端 1。真ん中は「子にする」）まで動かす
+        // フォルダーの開閉の動き（.treeSlide）のあいだは下の行が動くので、終わってから位置を測る
         const holdTreeRow = async (id, toId, at = 0.5) => {
+            await page.waitForFunction(() => !document.querySelector('#treeHolder .treeSlide'), null, { timeout: 5000 });
             const from = await treeRow(id).locator(':scope > span').boundingBox();
             const to = await treeRow(toId).boundingBox();
             const x = (await treeRow(toId).locator(':scope > span').boundingBox()).x + 12;
@@ -418,7 +421,7 @@ function check(name, ok, detail = '') {
         await page.goto(config.manager + 'index.php?a=27&id=99918');
         await waitForIdle(page);
         for (const id of [99911, 99913, 99916]) {
-            await page.locator(`#s${id}`).click();
+            await treeToggle(id).click();
             await page.waitForSelector(`#c${id} .tree-row`, { timeout: 15000 }).catch(() => {});
         }
         await waitForIdle(page);
@@ -512,12 +515,19 @@ function check(name, ok, detail = '') {
             let arrived;
             const gate = new Promise(resolve => { release = resolve; });
             const reached = new Promise(resolve => { arrived = resolve; });
+            // 受けるのは 1 回だけ。times: 1 で外すと、Chromium では外す瞬間に出たほかの要求がサーバーへ届かないまま残るので、外さずに素通しする
+            let held = false;
             await page.route(pattern, async route => {
+                if (held) {
+                    await route.fallback();
+                    return;
+                }
+                held = true;
                 const answer = reply || { response: await route.fetch() };
                 arrived();
                 await gate;
                 await route.fulfill(answer);
-            }, { times: 1 });
+            });
             return { release, reached };
         };
         const openTreeDocument = async id => {
@@ -698,7 +708,7 @@ function check(name, ok, detail = '') {
         // ツリーを押して、投稿画面の親・移動の画面の移動先を選ぶ。自分と子孫は断り、ほかは入る
         const pickTreeRow = async id => {
             if (!await treeRow(id).isVisible()) {
-                await page.locator('#s99911').click();
+                await treeToggle(99911).click();
                 await treeRow(id).waitFor({ timeout: 15000 });
             }
             await treeRow(id).locator(':scope > span').click();
@@ -735,6 +745,489 @@ function check(name, ok, detail = '') {
             && moveRefusals.every(Boolean) && moveRefusals[0] !== moveRefusals[1] && refusedTarget === '' && pickedTarget === '99916',
             JSON.stringify({ refusals, refusedParent, pickedParent, moveRefusals, refusedTarget, pickedTarget }));
         await page.evaluate(() => { window.documentDirty = false; });
+
+        // 2-2h-2. フォルダーの開閉の復元。A（99911）の中の A-2（99913）で見る。本文が文書の画面だと親が自動で開くので、トップ（a=2）で確かめる
+        const rootRequest = r => r.method() === 'POST' && /[?&]f=nodes/.test(r.url()) && !/savestateonly/.test(r.postData() || '');
+        const savedUrls = [];
+        const onFolderSave = r => { if (/[?&]f=nodes/.test(r.url()) && /savestateonly/.test(r.url() + r.postData())) { savedUrls.push(r.method() + ' ' + new URL(r.url()).search); } };
+        page.on('request', onFolderSave);
+        const reloadTop = async () => {
+            await page.goto(config.manager + 'index.php?a=2');
+            await page.waitForSelector('#node99911', { timeout: 15000 });
+            await waitForIdle(page);
+        };
+        const toggleTree = async id => { await treeToggle(id).click(); await page.waitForTimeout(400); await waitForIdle(page); };
+        // 開いているフォルダーのうち、中が見えているもの
+        const openFolders = () => page.evaluate(() => [99911, 99913].filter(id => document.querySelector(`#node${id} > .tree-row[aria-expanded="true"]`)
+            && document.getElementById('c' + id).offsetParent && document.querySelector(`#c${id} .tree-row`)).join());
+        await page.evaluate(() => { tree.collapseTree(); });
+        await waitForIdle(page);
+        await reloadTop();
+        savedUrls.length = 0;
+        const restored = { collapsed: await openFolders() };
+        await toggleTree(99911);
+        await toggleTree(99913);
+        await reloadTop();
+        restored.reloaded = await openFolders();
+        await toggleTree(99911);
+        restored.closed = await openFolders();
+        await toggleTree(99911);
+        restored.reopened = await openFolders();
+        check('ツリーの開閉: 読み直しても開いたまま。閉じてすぐ開くと、中のフォルダーも開いている',
+            restored.collapsed === '' && restored.reloaded === '99911,99913' && restored.closed === '' && restored.reopened === '99911,99913'
+            && savedUrls.length === 4 && savedUrls.every(u => u === 'POST ?a=1&f=nodes'),
+            JSON.stringify({ restored, savedUrls }));
+        // 根の応答を止める・失敗させる。そのあいだの保存と画面の移動で、覚えてある開閉を消さない
+        const kept = {};
+        const nodesUrl = u => /f=nodes/.test(u.href);
+        for (const [name, reply] of [['遅い', null], ['失敗', { status: 500, body: 'error' }]]) {
+            let held = 0;
+            const holdOnce = async route => {
+                if (held || !rootRequest(route.request())) {
+                    await route.fallback();
+                    return;
+                }
+                held++;
+                if (reply) {
+                    await route.fulfill(reply);
+                }
+            };
+            await page.route(nodesUrl, holdOnce);
+            await page.goto(config.manager + 'index.php?a=2');
+            await page.waitForFunction(() => window.tree && window.EvoShell && document.readyState === 'complete');
+            await page.waitForTimeout(300);
+            await page.evaluate(() => { tree.saveFolderState(); EvoShell.navigate('index.php?a=27&id=99918'); });
+            await page.waitForURL(/a=27/, { timeout: 15000 });
+            await page.waitForTimeout(500);
+            const rows = await page.locator('#treeRoot .tree-row').count();
+            // 止めた要求は、画面を移ると取り消される。そのあとで外す（先に外すと、止めた応答が届いてしまう）
+            await reloadTop();
+            await page.unroute(nodesUrl, holdOnce);
+            kept[name] = [held, rows, await openFolders()].join(' ');
+        }
+        check('ツリーの開閉: 描き終える前・読み込みの失敗のあとに画面を移っても、開閉が消えない',
+            Object.values(kept).every(v => v === '1 0 99911,99913'), JSON.stringify(kept));
+        await toggleTree(99911);
+        await reloadTop();
+        await toggleTree(99911);
+        const afterReopen = await openFolders();
+        await reloadTop();
+        check('ツリーの開閉: 閉じたフォルダーの中で開いていたものは、読み直すと忘れる（もう一度読み直しても、見えていたとおり）',
+            afterReopen === '99911' && await openFolders() === '99911', JSON.stringify({ afterReopen, after: await openFolders() }));
+        page.off('request', onFolderSave);
+
+        // 根の応答を 1 回だけ止める（サーバーには届けて、応答を返すのを release() まで待たせる）
+        const holdRoot = async () => {
+            let release;
+            let reached;
+            const gate = new Promise(resolve => { release = resolve; });
+            const arrived = new Promise(resolve => { reached = resolve; });
+            let held = false;
+            const handler = async route => {
+                if (held || !rootRequest(route.request())) {
+                    await route.fallback();
+                    return;
+                }
+                held = true;
+                reached();
+                const response = await route.fetch();
+                await gate;
+                await route.fulfill({ response });
+            };
+            await page.route(nodesUrl, handler);
+            return {
+                arrived,
+                release: async () => {
+                    release();
+                    await page.waitForTimeout(400);
+                    await waitForIdle(page);
+                    await page.unroute(nodesUrl, handler);
+                },
+            };
+        };
+        const rootPosts = [];
+        const onRootPost = r => { if (rootRequest(r)) { rootPosts.push(r.postData()); } };
+        page.on('request', onRootPost);
+        // 描き直しを待つあいだに開いたフォルダーは、届いた（古い）行で閉じず、今の開閉で取り直す
+        let hold = await holdRoot();
+        rootPosts.length = 0;
+        await page.evaluate(() => { tree.restoreTree(); });
+        await hold.arrived;
+        await treeToggle(99913).click();
+        await hold.release();
+        const whileHeld = { posts: rootPosts.length, open: await openFolders() };
+        await reloadTop();
+        whileHeld.reloaded = await openFolders();
+        check('ツリーの開閉: 根の描き直しを待つあいだに開いたフォルダーは、取り直して開いたまま残る',
+            whileHeld.posts === 2 && whileHeld.open === '99911,99913' && whileHeld.reloaded === '99911,99913', JSON.stringify(whileHeld));
+        const rootParams = () => rootPosts.map(body => Object.fromEntries(new URLSearchParams(body || '')));
+        // 「すべて展開」の応答を待つあいだに閉じても、取り直しでも展開を送り、全部開いて保存する
+        hold = await holdRoot();
+        rootPosts.length = 0;
+        await page.evaluate(() => { tree.expandTree(); });
+        await hold.arrived;
+        await treeToggle(99911).click();
+        await hold.release();
+        const expanded = { posts: rootParams().map(p => p.expandAll || ''), open: await openFolders() };
+        await reloadTop();
+        expanded.reloaded = await openFolders();
+        check('ツリーの開閉: 「すべて展開」の応答を待つあいだに開閉しても、全部開いて、保存も全部',
+            expanded.posts.join() === '1,1' && expanded.open === '99911,99913' && expanded.reloaded === '99911,99913', JSON.stringify(expanded));
+        // 「すべて折りたたむ」は、描き直さずにその場で閉じて保存する
+        const collapseSaves = [];
+        const onCollapseSave = r => { if (/[?&]f=nodes/.test(r.url()) && /savestateonly/.test(r.postData() || '')) { collapseSaves.push(r.postData()); } };
+        page.on('request', onCollapseSave);
+        rootPosts.length = 0;
+        await page.evaluate(() => { tree.collapseTree(); });
+        const collapsed = { now: await openFolders() };
+        await page.waitForTimeout(400);
+        await waitForIdle(page);
+        page.off('request', onCollapseSave);
+        Object.assign(collapsed, { roots: rootPosts.length, saves: collapseSaves });
+        await reloadTop();
+        collapsed.reloaded = await openFolders();
+        check('ツリーの開閉: 「すべて折りたたむ」は、その場で閉じて保存する（根を描き直さない）',
+            collapsed.now === '' && collapsed.roots === 0 && collapseSaves.join() === 'savestateonly=1&opened=' && collapsed.reloaded === '', JSON.stringify(collapsed));
+        const sortBefore = await page.evaluate(() => [document.sortFrm.sortby.value, document.sortFrm.sortdir.value]);
+        const startSort = (by, dir) => page.evaluate(([b, d]) => {
+            document.sortFrm.sortby.value = b;
+            document.sortFrm.sortdir.value = d;
+            tree.updateTree();
+        }, [by, dir]);
+        const drawnSort = () => page.evaluate(() => document.querySelector('#treeRoot [data-tree-state]').dataset.sort);
+        // 並べ替えの応答を待つあいだに開閉すると、今の開閉で取り直す。取り直しの要求は並べ替えを送り直さない（サーバーが覚えている）
+        hold = await holdRoot();
+        rootPosts.length = 0;
+        await startSort('pagetitle', 'DESC');
+        await hold.arrived;
+        await treeToggle(99911).click();
+        await hold.release();
+        const resorted = { posts: rootParams().map(p => p.tree_sortby || ''), drawn: await drawnSort(), open: await openFolders() };
+        await reloadTop();
+        Object.assign(resorted, { reloaded: await drawnSort(), reopened: await openFolders() });
+        check('ツリーの並べ替え: 応答を待つあいだに開閉すると、並べ替えを送り直さずに取り直し、並びと開閉が残る',
+            resorted.posts.join() === 'pagetitle,' && resorted.drawn === 'pagetitle DESC' && resorted.reloaded === 'pagetitle DESC'
+            && resorted.open === '99911' && resorted.reopened === '99911', JSON.stringify(resorted));
+        // 続けて 2 回変え、先の要求の応答を、あとの要求の行を描いてから届ける。先の応答は描かない
+        hold = await holdRoot();
+        await startSort('id', 'DESC');
+        await hold.arrived;
+        await startSort('pagetitle', 'ASC');
+        await page.waitForFunction(() => document.querySelector('#treeRoot [data-tree-state]').dataset.sort === 'pagetitle ASC', null, { timeout: 10000 }).catch(() => {});
+        await hold.release();
+        const sorted = { drawn: await drawnSort() };
+        await reloadTop();
+        sorted.reloaded = await drawnSort();
+        sorted.form = await page.evaluate(() => document.sortFrm.sortby.value + ' ' + document.sortFrm.sortdir.value);
+        check('ツリーの並べ替え: 続けて 2 回変えると、遅れて届いた先の応答は描かず、あとの並びで描いて覚える',
+            [sorted.drawn, sorted.reloaded, sorted.form].every(v => v === 'pagetitle ASC'), JSON.stringify(sorted));
+        page.off('request', onRootPost);
+        await startSort(...sortBefore);
+        await page.waitForTimeout(400);
+        await waitForIdle(page);
+
+        // 許可するリソース（allowed_parents）のある利用者。開閉を覚えていなければ範囲までの祖先を開く。
+        // すべて閉じた（空の）開閉は、部品や画面を読み直しても閉じたまま（覚えていないのと同じに扱わない）
+        const scopedId = 99991;
+        const dropScoped = () => sql(`DELETE FROM ${config.tablePrefix}manager_users WHERE id=${scopedId}; DELETE FROM ${config.tablePrefix}user_attributes WHERE internalKey=${scopedId}; DELETE FROM ${config.tablePrefix}user_settings WHERE user=${scopedId}`);
+        dropScoped();
+        sql(`INSERT INTO ${config.tablePrefix}manager_users (id, username, password) VALUES (${scopedId}, 'smoke-scoped', MD5('${config.adminPassword.replace(/'/g, "''")}'));
+            INSERT INTO ${config.tablePrefix}user_attributes (internalKey, fullname, role, email) VALUES (${scopedId}, 'smoke scoped', 1, 'smoke-scoped@example.com');
+            INSERT INTO ${config.tablePrefix}user_settings (user, setting_name, setting_value) VALUES (${scopedId}, 'allowed_parents', '99913')`);
+        const scopedPage = await login(browser, 'smoke-scoped', config.adminPassword);
+        const scopedOpen = () => scopedPage.evaluate(() => [...document.querySelectorAll('#treeRoot .tree-row[aria-expanded="true"]')].map(r => r.parentNode.dataset.id).join());
+        const scopedTop = async () => {
+            await scopedPage.goto(config.manager + 'index.php?a=2');
+            await scopedPage.waitForSelector('#treeRoot [data-tree-state]', { state: 'attached', timeout: 15000 });
+            await waitForIdle(scopedPage);
+        };
+        await scopedTop();
+        const scoped = { first: await scopedOpen() };
+        await scopedPage.evaluate(() => { tree.collapseTree(); });
+        await scopedPage.waitForTimeout(400);
+        await waitForIdle(scopedPage);
+        await scopedPage.evaluate(() => { EvoShell.reloadTree(); });
+        await scopedPage.waitForTimeout(1000);
+        await waitForIdle(scopedPage);
+        scoped.partial = await scopedOpen();
+        await scopedTop();
+        scoped.reloaded = await scopedOpen();
+        await scopedPage.context().close();
+        dropScoped();
+        check('ツリーの開閉: 許可するリソースのある利用者が「すべて折りたたむ」と、部品や画面を読み直しても祖先が閉じたまま',
+            scoped.first === '99911' && scoped.partial === '' && scoped.reloaded === '', JSON.stringify(scoped));
+
+        // 全角の ＜ ＞ は、ツリーでは半角で出る。[+children+] は、行のひな形で題名より後ろにあるタグ（前にあるタグは、エスケープが無くても化けない）。
+        // 接続の文字コードに左右されないよう、16 進で入れる
+        sql(`UPDATE ${contentTable} SET pagetitle=CONVERT(0x${Buffer.from('＜b＞[+id+][+children+]').toString('hex')} USING utf8mb4) WHERE id=99918`);
+        await page.goto(config.manager + 'index.php?a=2');
+        await waitForIdle(page);
+        const trickyTitle = await page.evaluate(() => {
+            const node = document.getElementById('node99918');
+            const title = node.querySelector('.tree-node-title');
+            return { text: title.textContent, elements: title.children.length, data: node.dataset.title };
+        });
+        check('ツリーの題名: 全角の記号やひな形のタグを含む題名が、文字のまま出る',
+            trickyTitle.text === '<b>[+id+][+children+]' && trickyTitle.elements === 0 && trickyTitle.data === '＜b＞[+id+][+children+]', JSON.stringify(trickyTitle));
+
+        // 2-2h-3. リソースツリーのキー操作と読み上げ（evo-tree.js）。矢印キーではフォーカスだけが動き、Enter で行を押したのと同じになる。
+        // 開いたあとも、フォーカスはツリーに残る。Tab で止まる行は 1 つ。描き直し・ドラッグ・続きの読み込み・閉じたあとも、同じ行（無ければ親）に残る
+        const isFirefox = browser.browserType().name() === 'firefox';
+        // フォーカスのある行（番号。サイト名の行は root、「残り N 件を表示」は more）と、開いていれば +、閉じていれば -
+        const treeFocus = () => page.evaluate(() => {
+            const el = document.activeElement;
+            const name = el.matches('.tree-root-row') ? 'root' : el.matches('.moreNode') ? 'more' : el.parentNode.dataset.id || el.id || el.tagName;
+            return name + ({ true: '+', false: '-' }[el.getAttribute('aria-expanded')] || '');
+        });
+        const treeKey = async key => {
+            await page.keyboard.press(key);
+            await page.waitForTimeout(250);
+            await waitForIdle(page);
+        };
+        // フォーカスのある行が、ボタンの帯の下に見えているか
+        const focusShown = () => page.evaluate(() => {
+            const pane = document.getElementById('treePane').getBoundingClientRect();
+            const bar = document.querySelector('.tree-toolbar').getBoundingClientRect();
+            const row = document.activeElement.getBoundingClientRect();
+            return row.top >= bar.bottom - 1 && row.bottom <= pane.bottom + 1;
+        });
+        const tabStops = () => page.evaluate(() => document.querySelectorAll('[role="tree"] [tabindex="0"]').length);
+        // ブラウザーの読み上げの木の、tree と treeitem の行（role "名前" level=深さ expanded=開閉、フォーカスのある行に *）。深さは aria-level でなく入れ子から決まる
+        const axTree = async () => {
+            const snap = await page.accessibility.snapshot({ root: await page.$('[role="tree"]'), interestingOnly: false });
+            const lines = [];
+            const walk = n => {
+                if (['tree', 'treeitem'].includes(n.role)) {
+                    lines.push(`${n.role} "${(n.name || '').trim()}"${n.level ? ` level=${n.level}` : ''}${n.expanded !== undefined ? ` expanded=${n.expanded}` : ''}${n.focused ? ' *' : ''}`);
+                }
+                (n.children || []).forEach(walk);
+            };
+            walk(snap);
+            return lines;
+        };
+        await page.goto(config.manager + 'index.php?a=2');
+        await waitForIdle(page);
+        await page.evaluate(() => { tree.collapseTree(); });
+        await waitForIdle(page);
+        await page.locator('#treeHide').focus();
+        await treeKey('Tab');
+        const keyWalk = { tab: await treeFocus(), stops: await tabStops(), path: [] };
+        for (const key of ['End', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowRight', 'ArrowRight', 'ArrowDown', 'ArrowRight', 'ArrowRight',
+            'ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'End', 'Home']) {
+            await treeKey(key);
+            keyWalk.path.push(await treeFocus() + (await focusShown() ? '' : '(hidden)'));
+        }
+        keyWalk.stopsAfter = await tabStops();
+        check('ツリーのキー操作: Tab でサイト名の行に入り、上下・左右・Home・End で表のとおりに移る。行はボタンの帯の下に見える',
+            keyWalk.tab === 'root+' && keyWalk.stops === 1 && keyWalk.stopsAfter === 1
+            && keyWalk.path.join() === '99918,99916-,99915,99911-,99911+,99912,99913-,99913+,99914,99913+,99913-,99911+,99911-,root+,99918,root+',
+            JSON.stringify(keyWalk));
+
+        // 読み上げ: tree の中に、深さ・開閉の付いた treeitem が出る。本文に開いている文書の行だけが aria-current="page"
+        await page.evaluate(() => { tree.collapseTree(); });
+        await openTreeDocument(99914);
+        const ax = await axTree().catch(e => [String(e)]);
+        const axLine = name => ax.find(line => line.startsWith(`treeitem "${name}`)) || '';
+        const siteName = sql(`SELECT setting_value FROM ${config.tablePrefix}system_settings WHERE setting_name='site_name'`);
+        const ariaRows = {
+            tree: ax[0], root: ax[1], a: axLine('smoke tree A ['), a2: axLine('smoke tree A-2 ['), a21: axLine('smoke tree A-2-1 ['), c: axLine('smoke tree C'),
+            current: await page.evaluate(() => [...document.querySelectorAll('[role="tree"] [aria-current]')].map(r => r.parentNode.id + '=' + r.getAttribute('aria-current')).join()),
+        };
+        check('ツリーの読み上げ: tree の中に、深さ・開閉の付いた treeitem が出て（名前に子やアイコンの説明が混ざらない）、本文の文書の行だけが aria-current',
+            /^tree "[^"]+"$/.test(ariaRows.tree) && ariaRows.tree !== `tree "${siteName}"` && ariaRows.root === `treeitem "${siteName}" level=1 expanded=true`
+            && ariaRows.a === 'treeitem "smoke tree A [99911]" level=2 expanded=true' && ariaRows.a2 === 'treeitem "smoke tree A-2 [99913]" level=3 expanded=true'
+            && ariaRows.a21 === 'treeitem "smoke tree A-2-1 [99914]" level=4' && /^treeitem "smoke tree C[^"]* \[99916\]" level=2( expanded=false)?$/.test(ariaRows.c)
+            && ariaRows.current === 'node99914=page',
+            JSON.stringify({ ariaRows, siteName }));
+
+        // Enter は行を押したのと同じ。開いたあともフォーカスは行に残り、続けて下で次の行へ移る
+        await page.locator('#node99913 > .tree-row').focus();
+        await treeKey('ArrowUp');
+        await treeKey('Enter');
+        const entered = { url: page.url(), at: await treeFocus(), current: await page.locator('#node99912 > .tree-row').getAttribute('aria-current') };
+        await treeKey('ArrowDown');
+        entered.next = await treeFocus();
+        check('ツリーのキー操作: Enter で行の画面が開き、フォーカスは行に残る。続けて下で次の行へ移る',
+            /a=27&id=99912(&|$)/.test(entered.url) && entered.at === '99912' && entered.current === 'page' && entered.next === '99913-',
+            JSON.stringify(entered));
+
+        // 書きかけの画面で Enter: 今の確認が出て、取りやめるとフォーカスは行に残る
+        await page.locator('#mainPane [name="pagetitle"]').fill('smoke tree A-1 typed');
+        await page.locator('#node99915 > .tree-row').focus();
+        const asked = [];
+        page.once('dialog', dialog => { asked.push(dialog.type()); return dialog.dismiss(); });
+        await treeKey('Enter');
+        const stayed = { asked, url: page.url(), at: await treeFocus(), title: await page.locator('#mainPane [name="pagetitle"]').inputValue() };
+        await page.evaluate(() => { window.documentDirty = false; });
+        check('ツリーのキー操作: 書きかけの画面で Enter を押すと確認が出て、取りやめるとフォーカスは行に残る',
+            stayed.asked.join() === 'confirm' && /a=27&id=99912(&|$)/.test(stayed.url) && stayed.at === '99915' && stayed.title === 'smoke tree A-1 typed',
+            JSON.stringify(stayed));
+
+        // メニューキー・Shift+F10 で、その行のメニューが名前の下に出る（はみ出す分は上へ戻るので、横の位置で見る）。Esc で閉じると行に戻り、開いたフォルダーは開いたまま。
+        // Playwright の Firefox はキーから contextmenu を出さないので、Firefox が出すもの（button 0）を行に送る
+        const treeMenuByKey = async key => {
+            if (isFirefox) {
+                await page.evaluate(() => document.activeElement.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 0 })));
+            } else {
+                await page.keyboard.press(key);
+            }
+            await page.waitForTimeout(200);
+            const opened = await page.evaluate(() => {
+                const menu = document.getElementById('mx_contextmenu');
+                const label = document.querySelector('#node99911 > .tree-row > span').getBoundingClientRect();
+                return {
+                    open: menu.matches(':popover-open'), title: menu.querySelector('.cntxMnuTitle').textContent,
+                    inMenu: menu.contains(document.activeElement), atLabel: Math.abs(menu.getBoundingClientRect().left - label.left) < 2,
+                };
+            });
+            await page.keyboard.press('Escape');
+            return { ...opened, back: await treeFocus(), closed: await page.evaluate(() => !document.getElementById('mx_contextmenu').matches(':popover-open')) };
+        };
+        await page.locator('#node99911 > .tree-row').focus();
+        const keyMenus = [await treeMenuByKey('ContextMenu'), await treeMenuByKey('Shift+F10')];
+        check('ツリーのキー操作: メニューキー・Shift+F10 で行のメニューが名前の位置に出て、Esc で閉じると行に戻る（開閉は変わらない）',
+            keyMenus.every(m => m.open && m.title === 'smoke tree A' && m.inMenu && m.atLabel && m.back === '99911+' && m.closed),
+            JSON.stringify(keyMenus));
+
+        // メニューを Tab・項目の Enter・項目のマウスのクリックで閉じても、行に戻る（項目は「リソース情報」。本文が替わるだけ）
+        const openKeyMenu = async () => {
+            if (isFirefox) {
+                await page.evaluate(() => document.activeElement.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 0 })));
+            } else {
+                await page.keyboard.press('Shift+F10');
+            }
+            await page.waitForTimeout(200);
+        };
+        const menuItem = key => page.locator(`#mx_contextmenu [data-menu-item="${key}"]`);
+        const menuCloses = {};
+        await page.locator('#node99912 > .tree-row').focus();
+        await openKeyMenu();
+        await treeKey('Tab');
+        menuCloses.tab = await treeFocus();
+        await openKeyMenu();
+        await menuItem('3').focus();
+        await treeKey('Enter');
+        menuCloses.enter = [await treeFocus(), /a=3&id=99912(&|$)/.test(page.url())];
+        await openKeyMenu();
+        await menuItem('3').click();
+        await page.waitForTimeout(250);
+        await waitForIdle(page);
+        menuCloses.click = await treeFocus();
+        check('ツリーのキー操作: メニューを Tab・項目の Enter・項目のクリックで閉じても、フォーカスは開いた行に戻る',
+            menuCloses.tab === '99912' && menuCloses.enter.join() === '99912,true' && menuCloses.click === '99912', JSON.stringify(menuCloses));
+
+        // メニューの公開・非公開は、応答（refresh=tree）でツリーの部品ごと読み直す。読み直したあとも、フォーカスは同じ行に戻る
+        await page.locator('#node99918 > .tree-row').focus();
+        const wasPublished = await page.locator('#node99918').getAttribute('data-published');
+        await openKeyMenu();
+        await menuItem(wasPublished === '1' ? '62' : '61').focus();
+        await page.keyboard.press('Enter');
+        await page.locator('dialog[open] .evo-dialog-ok').click();
+        await page.waitForFunction(p => document.getElementById('node99918')?.dataset.published !== p, wasPublished, { timeout: 10000 }).catch(() => {});
+        await page.waitForTimeout(300);
+        await waitForIdle(page);
+        const reloadedFocus = { at: await treeFocus(), published: await page.locator('#node99918').getAttribute('data-published'), stops: await tabStops() };
+        sql(`UPDATE ${contentTable} SET published=${wasPublished === '1' ? 1 : 0} WHERE id=99918`);
+        check('ツリーのキー操作: メニューキーから公開・非公開を実行し、ツリーが読み直されても、フォーカスは同じ行に戻る',
+            reloadedFocus.at === '99918' && reloadedFocus.published !== wasPublished && reloadedFocus.stops === 1, JSON.stringify({ wasPublished, reloadedFocus }));
+
+        // 逆向き: 行からフォーカスを外して（本文の空いた所を押したのと同じ）body にいるときは、ツリーを読み直しても行へ引き戻さない
+        await page.locator('#node99918 > .tree-row').focus();
+        await page.evaluate(() => document.activeElement.blur());
+        await page.waitForTimeout(100);
+        await page.evaluate(() => { EvoShell.reloadTree(); });
+        await page.waitForFunction(() => !!document.querySelector('#node99918 > .tree-row'), null, { timeout: 10000 }).catch(() => {});
+        await page.waitForTimeout(500);
+        await waitForIdle(page);
+        const blurredFocus = await page.evaluate(() => document.activeElement === document.body ? 'BODY' : (document.activeElement.parentNode.id || document.activeElement.tagName));
+        check('ツリーのキー操作: 行からフォーカスが外れて body にいるときは、ツリーを読み直しても行へ引き戻さない', blurredFocus === 'BODY', blurredFocus);
+
+        // マウスでメニューの項目を押して確認（EvoDialog）を開き、取りやめると、メニューを開いた要素へフォーカスが戻る（ツリーの行・一覧の行のボタン）。
+        // 右上のユーザーのメニューのリンクを押したあとも、メニューのボタンに戻る
+        const focusName = () => page.evaluate(() => {
+            const el = document.activeElement;
+            return el === document.body ? 'BODY' : el.matches('.tree-row') ? 'tree:' + el.parentNode.dataset.id : el.dataset.rowMenu ? 'list:' + el.dataset.rowMenu : el.dataset.menuButton ? 'menu-button' : el.tagName;
+        });
+        const mouseMenus = {};
+        await treeRow(99918).locator('.tree-node-icon').click();
+        await page.waitForTimeout(200);
+        await menuItem('6').click();
+        await page.locator('dialog[open] .evo-dialog-message').waitFor({ timeout: 5000 });
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(300);
+        mouseMenus.tree = await focusName();
+        await page.goto(config.manager + 'index.php?a=120&id=99911');
+        await waitForIdle(page);
+        await page.locator('button[data-row-menu="99912"]').click();
+        await page.waitForTimeout(200);
+        await page.locator('[role="menu"]:popover-open [data-menu-item="6"]').click();
+        await page.locator('dialog[open] .evo-dialog-message').waitFor({ timeout: 5000 });
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(300);
+        mouseMenus.list = await focusName();
+        await page.locator('[data-menu-button]').first().click();
+        await page.waitForTimeout(200);
+        await page.locator('[role="menu"]:popover-open a[href*="a=9"]').click();
+        await page.waitForTimeout(300);
+        await waitForIdle(page);
+        mouseMenus.user = [await focusName(), /a=9(&|$)/.test(page.url())];
+        check('メニュー: マウスで項目を押したあと、フォーカスはメニューを開いた要素に戻る（確認を取りやめたとき・リンクで移ったとき）',
+            mouseMenus.tree === 'tree:99918' && mouseMenus.list === 'list:99912' && mouseMenus.user.join() === 'menu-button,true', JSON.stringify(mouseMenus));
+
+        // 描き直し・まとめて閉じる・ドラッグのあとも、フォーカスは同じ行（閉じたら、見えている親）に残る
+        await page.locator('#node99912 > .tree-row').focus();
+        await page.evaluate(() => { tree.restoreTree(); });
+        await page.waitForTimeout(300);
+        await waitForIdle(page);
+        const focusKept = { redrawn: await treeFocus() };
+        await page.evaluate(() => { tree.collapseTree(); });
+        focusKept.collapsed = await treeFocus();
+        await page.locator('#node99918 > .tree-row').focus();
+        const beforeDrop = treeState();
+        const keptDrop = await dragTreeRow(99918, 99916);
+        focusKept.dropped = await treeFocus();
+        focusKept.inside = await page.locator('#c99916 > #node99918').count();
+        focusKept.stops = await tabStops();
+        await page.locator('#evoNotice .evo-notice-action').last().click();
+        await waitForIdle(page);
+        await clearTreeNotice();
+        check('ツリーのキー操作: 描き直し・まとめて閉じる・ドラッグのあとも、同じ行（閉じたら見えている親）にフォーカスが残る',
+            focusKept.redrawn === '99912' && focusKept.collapsed === '99911-' && keptDrop.mark === 'node99916' && focusKept.dropped === '99918'
+            && focusKept.inside === 1 && focusKept.stops === 1 && treeState() === beforeDrop,
+            JSON.stringify({ focusKept, keptDrop, state: treeState() }));
+
+        // 「残り N 件を表示」の行も移れて、Enter で読み込むと、増えた最初の行へ移る
+        const moreWalk = [];
+        let moreLevel = null;
+        const limitBefore = sql(`SELECT setting_value FROM ${config.tablePrefix}system_settings WHERE setting_name='limit_by_container'`);
+        try {
+            sql(`UPDATE ${config.tablePrefix}system_settings SET setting_value='1' WHERE setting_name='limit_by_container'`);
+            await refreshCache(page);
+            await page.goto(config.manager + 'index.php?a=2');
+            await waitForIdle(page);
+            await page.locator('#node99911 > .tree-row').focus();
+            for (const key of ['ArrowRight', 'ArrowDown', 'ArrowDown', 'Enter']) {
+                await treeKey(key);
+                moreWalk.push(await treeFocus());
+            }
+            moreLevel = (await axTree()).find(line => line.endsWith(' *')) || '';
+        } finally {
+            sql(`UPDATE ${config.tablePrefix}system_settings SET setting_value='${limitBefore.replace(/'/g, "''")}' WHERE setting_name='limit_by_container'`);
+            await refreshCache(page);
+        }
+        check('ツリーのキー操作: 「残り N 件を表示」の行へ移れ、Enter で読み込むと増えた最初の行へ移る',
+            moreWalk.join() === '99911+,99913-,more,99912' && /^treeitem "[^"]*\[99912\]" level=3 \*$/.test(moreLevel), JSON.stringify({ moreWalk, moreLevel }));
+
+        // マウスで押した行にもフォーカスが移るが、:focus-visible にはならない（枠が出ない）。キーで移ると枠が出る
+        await page.goto(config.manager + 'index.php?a=2');
+        await waitForIdle(page);
+        await treeRow(99915).locator(':scope > span').click();
+        await waitForIdle(page);
+        const clicked = await page.evaluate(() => [document.activeElement.parentNode.id, document.activeElement.matches(':focus-visible')]);
+        await treeKey('ArrowUp');
+        const keyed = await page.evaluate(() => [document.activeElement.parentNode.id, document.activeElement.matches(':focus-visible')]);
+        check('ツリーのキー操作: マウスで押した行は枠が出ず、キーで移ると枠が出る',
+            clicked.join() === 'node99915,false' && keyed.join() === 'node99911,true', JSON.stringify({ clicked, keyed }));
         sql(`DELETE FROM ${contentTable} WHERE id IN (${treeIds})`);
 
         // 2-2i. リソースツリーの行の間に落とす並べ替え。99920 は、ツリーに出ないゴミ箱の兄弟
@@ -757,7 +1250,7 @@ function check(name, ok, detail = '') {
             await page.evaluate(([by, dir]) => {
                 document.sortFrm.sortby.value = by;
                 document.sortFrm.sortdir.value = dir;
-                updateTree();
+                tree.updateTree();
             }, [by, dir]);
             await waitForIdle(page);
         };
@@ -771,7 +1264,7 @@ function check(name, ok, detail = '') {
             await openTreeDocument(id);
             for (const folder of [99911, 99916]) {
                 if (!await page.locator(`#c${folder}`).isVisible()) {
-                    await page.locator(`#s${folder}`).click();
+                    await treeToggle(folder).click();
                     await page.waitForSelector(`#c${folder} .tree-row`, { timeout: 15000 }).catch(() => {});
                 }
             }
@@ -1022,7 +1515,7 @@ function check(name, ok, detail = '') {
         }));
         await page.keyboard.press('Escape');
         // ツリーの右クリックメニュー（共通のメニュー）: 右クリックで開き、項目に見出しがあり、Esc で閉じる
-        await page.locator('#treePane [oncontextmenu]').first().click({ button: 'right' });
+        await page.locator('#treeRoot .treeNode').first().click({ button: 'right' });
         await page.waitForTimeout(300);
         check('ツリーの右クリックメニューが開く（popover・見出し・項目）', await page.evaluate(() => {
             const m = document.getElementById('mx_contextmenu');
@@ -1030,6 +1523,37 @@ function check(name, ok, detail = '') {
         }));
         await page.keyboard.press('Escape');
         check('ツリーの右クリックメニュー: Esc で閉じる', await page.evaluate(() => !document.getElementById('mx_contextmenu').matches(':popover-open')));
+        // 行のどこでも（＋－の上でも）右クリックで開き、フォルダーは開閉しない
+        const treeMenuTitle = () => page.evaluate(() => {
+            const m = document.getElementById('mx_contextmenu');
+            return m.matches(':popover-open') ? m.querySelector('.cntxMnuTitle').textContent : '';
+        });
+        const firstFolder = page.locator('#treeRoot > .tree-node:has(> .tree-children)').first();
+        const folderTitle = await firstFolder.getAttribute('data-title');
+        const folderExpanded = () => firstFolder.locator(':scope > .tree-row').getAttribute('aria-expanded');
+        const folderBefore = await folderExpanded();
+        await firstFolder.locator(':scope > .tree-row > .tree-toggle').click({ button: 'right' });
+        const toggleMenu = await treeMenuTitle();
+        await page.keyboard.press('Escape');
+        const folderRow = await firstFolder.locator(':scope > .tree-row').boundingBox();
+        await page.mouse.click(folderRow.x + folderRow.width - 3, folderRow.y + folderRow.height / 2, { button: 'right' });
+        const blankMenu = await treeMenuTitle();
+        await page.keyboard.press('Escape');
+        check('ツリーの右クリックメニュー: ＋－や行の空いた所でも、その行のメニューが開き、開閉は変わらない',
+            folderTitle !== '' && toggleMenu === folderTitle && blankMenu === folderTitle && await folderExpanded() === folderBefore,
+            JSON.stringify({ folderTitle, toggleMenu, blankMenu }));
+        // 並べ替えの小窓の「並べ替え」は、ツリーだけを取り直す
+        const sortUrl = page.url();
+        const sortRequests = [];
+        const onSortRequest = request => { if (/index\.php/.test(request.url())) { sortRequests.push(new URL(request.url()).searchParams.get('f')); } };
+        page.on('request', onSortRequest);
+        await page.locator('#treeSort').click();
+        await page.locator('#button7').click();
+        await waitForIdle(page);
+        page.off('request', onSortRequest);
+        check('ツリーの並べ替えの小窓: 「並べ替え」で小窓が閉じ、URL と本文は変わらない',
+            page.url() === sortUrl && sortRequests.join() === 'nodes' && !(await page.locator('#floater').isVisible()),
+            JSON.stringify({ url: page.url(), sortRequests }));
         // ファイルブラウザー（ファイル管理 a=31）の右クリックメニュー: 共通のメニューで開き、Esc で閉じる
         await page.goto(config.manager + 'index.php?a=31');
         await waitForIdle(page);

@@ -298,8 +298,8 @@ body.evo-shell #treeRoot {
     margin-top: var(--space-1, 4px);
 }
 
-/* サイト名の行（アイコンとサイト名）は、ツリーの項目（nodes.php の行の white-space: nowrap）と同じく、ツリーの幅を狭めても折り返さない */
-#treeHolder .tree-root-row {
+/* ツリーの行とサイト名の行は、ツリーの幅を狭めても折り返さない */
+#treeHolder :is(.tree-node, .tree-row, .tree-root-row) {
     white-space: nowrap;
 }
 
@@ -314,6 +314,12 @@ body.evo-shell #treeRoot {
     padding-inline-start: 1.39em;
 }
 
+/* 閉じているフォルダーの子（EvoTree の部品の決まり。どこに置いたツリーでも効く）。
+   閉じる動きの途中だけ、evo-tree.js が inline の display で見せておく */
+.tree-node > .tree-row[aria-expanded="false"] ~ .tree-children {
+    display: none;
+}
+
 /* ツリーの項目の文字の部分。乗ったとき・選んでいるときの枠と余白を、ふだんから（枠は透明で）確保し、
    乗っても行の高さと文字の位置が変わらないようにする。枠の色・地・角はテーマの .treeNodeSelected, .treeNode:hover が決める */
 #treeRoot :is(.treeNode, .treeNodeSelected) {
@@ -322,7 +328,8 @@ body.evo-shell #treeRoot {
     border-style: solid;
 }
 
-#treeRoot .treeNode:not(:hover) {
+/* キーで移った行（:focus-visible）の名前は、枠の色を tree.css が決める */
+#treeRoot .treeNode:not(:hover, .tree-row:focus-visible > *) {
     border-color: transparent;
 }
 
@@ -352,8 +359,8 @@ body.evo-shell #treeRoot {
     text-overflow: ellipsis;
 }
 
-/* ツリーの行のアイコン（押すと右クリックメニュー）。乗ったときに地を付ける */
-.tree-node-icon {
+/* ＋－と、ツリーの行のアイコン（押すと右クリックメニュー）。アイコンは、乗ったときに地を付ける */
+:is(.tree-toggle, .tree-node-icon) {
     cursor: pointer;
 }
 
@@ -722,7 +729,7 @@ body.evo-shell input.evo-submitting-trigger {
     }
 }
 
-/* リソースツリーのフォルダの開閉。高さと不透明度は tree.js が付け外しする */
+/* リソースツリーのフォルダの開閉。高さと不透明度は evo-tree.js が付け外しする */
 .treeSlide {
     transition: height .18s ease-out, opacity .18s ease-out;
 }

@@ -1533,7 +1533,7 @@ function asset_version($absPath)
 }
 
 /**
- * 管理画面（manager/）からの相対パスに版を付ける。例: manager_asset('media/script/tree.js')
+ * 管理画面（manager/）からの相対パスに版を付ける。例: manager_asset('media/script/resource-tree.js')
  * URL の前置き（MODX_MANAGER_URL など）は呼び出し側が付ける。
  */
 function manager_asset($path)

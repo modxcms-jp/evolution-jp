@@ -23,9 +23,9 @@
 - [x] (2026-12-20) #2339・#2340 が main に入った（前提）
 - [x] (2026-12-20) 段階 1: サーバー側の整理。4 ファイルで 1,444 → 1,199 行。`record-nodes` は 399 組で差 0（PHP 7.4 + MySQL 5.7 でも）。約 990 行を全部開くと SELECT は 319 → 240
 - [x] (2026-12-21) 段階 2: JS をファイルへ、編集画面の側へ。`tree.php` は 574 → 202 行、全体で 210 行減。`record-screen` は 427 操作で、差は `tree.updateTree` が見えるようになった 2 つと、直す前からある揺れ 1 つ
-- [ ] 段階 3: 行の HTML と操作の受け方
-- [ ] 段階 4: 状態とファイルの分け方
-- [ ] 段階 5: キーボードと読み上げ（#2341 を閉じる）
+- [x] (2026-12-21) 段階 3: 行の HTML と操作の受け方。約 990 行の応答は 1,340,003 → 760,577 バイト。`record-nodes` 638 組・`record-screen` 427 操作で、違いは決めた変更と直した不具合だけ。7 テーマの画像 90 枚の差は 0
+- [x] (2026-12-21) 段階 4: 状態とファイルの分け方。`tree.js` 1,210 行 → `evo-tree.js` 261 ＋ `resource-tree.js` 約 880 行。`manager/` で −87 行（見込みの −220 に届かなかった。部品の約束の docblock と、描き終える前・待つあいだの扱いが要った）。開いたフォルダー 1,500 でも保存できる。「すべて折りたたむ」は、描いてあれば描き直さずにその場で閉じる
+- [x] (2026-12-21) 段階 5: キーボードと読み上げ（#2341 を閉じる）。`evo-tree.js` が約 +240 行（見込みは全体で +110）。フォーカスの管理・キー・読み直しのあとの戻しが要った。`aria-level` は付けない（`aria-owns` の入れ子で Chromium・Firefox の読み上げの木が正しい深さになる）。選択は `aria-selected` でなく、本文の文書の行の `aria-current="page"`。メニューを閉じたときに開いた要素へフォーカスを戻すのは `context-menu.js` が受け持ち、開閉の印は `aria-haspopup` のある要素にだけ付ける
 
 ## Surprises & Discoveries
 
@@ -35,6 +35,11 @@
 - **行のイベントの値を変える方法は、`$modx->event->cm->setParam('icon', …)`。** `$modx->event->vars` を書き換えても、`invokeEvent()` が渡した元の値へ戻すので効かない（段階 1 で `icon`・`nodetitleDisplay`・`tpl` を確かめた。計画を作ったときの記述は誤りだった）。プラグインの中の `$icon` や `$tpl` も写しなので効かない。`ph` という引数は無い。この約束は docs のどこにも書かれていない。
 - **フォルダーの行の値（`fid`・`indent` など）が、同じ親のあとの行のイベントにも残って渡る。** 段階 3 で、行ごとに値を作り直して無くす。
 - **並べ替えの小窓で「並べ替え」を押すと、URL に `#` が付き、本文も取り直される。** 小窓の click の `stopPropagation()` のせいで、シェルが `href="#"` を止められない。前からの不具合で、段階 2 では残した。段階 3 で、クリックを 1 か所で受けるときに直す。
+- **右クリックメニューの項目には `onclick`・`onmouseover`・`onmouseout` が残る。** ツリー・一覧・エレメントで共通の `contextmenu.php` が出す。ツリーだけの問題ではないので、この計画では変えない。
+- **`indent` の引数と `treeNodeIndent()` は段階 3 で無くした。** 段階 5 の `aria-level` は、行の入れ子から深さを求める。
+- **smoke の「ツリーのドラッグ」がまれに 15 秒待って落ちたのは、Playwright の `route` を `times: 1` で外していたため。** 外す瞬間に出たほかの要求が、Chromium では送られずに残る。`route` を外さず、2 回目から `route.fallback()` で素通しにした（段階 3）。
+- **`tree.php` は、セッションの開閉が空（すべて閉じた）でもキー無しと同じに扱い、`allowed_parents` のある利用者で祖先を開き直していた。** 段階 4 で、キー無しのときだけ既定を使うように直した。
+- **根の描き直しを待つあいだの操作は、要求に番号を付けて扱う。** あとの要求の行が先に描かれたら、前の応答は描かない。待つあいだに開閉したら、並べ替え・ゴミ箱（サーバーが覚える値）は送らず、すべて展開（描くための値）と今の開閉で取り直す。
 - **許可するリソースの範囲の外のフォルダーを開いた状態で描くと、行は出ないのに `</div></div>` だけが出る。** 段階 3 で、行をいつも閉じた HTML にすると直る。
 - **並べ替えの既定の向きは、列の種類によらずいつも昇順。** 段階 1 で消した `tree_sortdir_default()` は、日付の列を新しい順にする表を持っていたが、列の名前でなく向きの設定を渡していて効いていなかった。動きは変えない。
 - **本家（Evolution CMS）のツリーのプラグインは、今でもこの本体では動かない。** 2026-12-20 に GitHub の公開コードをイベント名で検索した。行のイベントを使う公開のプラグイン（evocms-directory・collections）は、`ph` を受け取って `serialize()` した文字列を返す。この本体では、返した文字列がそのまま行の前に出てしまう。この本体向けの公開のプラグインは見つからなかった。非公開のサイト独自のものは調べようがない。
@@ -88,7 +93,7 @@
   - `data-*` の名前は、子リソースの一覧の行（`resources_list.static.php`。`manager-shell.md:175`）と同じにする。メニューを押したあとの処理を 1 つにできる
   - `data-screen` は、押したときに開く画面（27・3・120）。今の `[+ca+]`（open・docinfo・doclist）の代わりで、決めるのは今までどおり PHP
   - `aria-expanded` は、子のあるフォルダーにだけ付ける
-  - 属性の値は `hsc()`。ひな形は `parseText()` を通るが、差し込んだ値は解析し直されない（`document.parser.class.inc.php:5222-`）
+  - 属性の値は `hsc_for_tpl()`。`parseText()` は、差し込んだ値の中の `[+id+]` も置き換えるため（段階 3 で確かめた。`hsc()` だけだと、題名の `[+id+]` が番号になる）
   - 子の入れ物は、行の中ではなく隣に置き、`aria-owns` で結ぶ。行だけにフォーカスの枠が付き、今の入れ子・字下げの CSS・`tree-dnd.js` がそのまま使える。WAI-ARIA の手引きの Navigation Treeview の例と同じ形
 - **見た目の class は残す**（`treeNode`・`treeNodeSelected`・`publishedNode`・`unpublishedNode`・`deletedNode`・`notInMenuNode`・`protectedNode`・`emptyNode`・`rootNode`・`tree-row`・`tree-children`・`tree-node-title`）。外のテーマの CSS が選ぶ名前なので、変えて得るものが無い。選んでいる行で `treeNode` を `treeNodeSelected` に替える今の形も残す。乗せたときの色の詳細度（`tree.css:30-43`）がこれを前提にしている。
 - **状態の置き場所は、それぞれ 1 つ。** 選んでいる行は class、フォーカスのある行は `tabindex="0"`、開いているかは `aria-expanded`。JS の写し（`openedArray`・`data-closing`・箱の `display`）は持たない。箱を隠すのは CSS（`aria-expanded="false"` の隣の `.tree-children` を隠す。動いている間の `.treeSlide` は除く）。セッションに保存する値は、その場で `aria-expanded="true"` の行から作る。
@@ -366,10 +371,12 @@
 - 前提: #2339・#2340（#2334 の段階 1・2）のマージ
 - 待っているもの: #2334 の段階 3（名前の変更）、#2328（エレメントのツリー）
 - 対象外: #2335（アイコンの描き直し）、#2328 の中身、ファイルブラウザーのフォルダーのツリー（`manager/media/browser/evo/js/tree.js`。別の部品で、独立したページでも動く）
-- ブランチ: 段階 1 は `refactor/2341-tree-foundation`（PR #2342）、段階 2 は `refactor/2341-tree-scripts`（段階 1 の上に積む）。どれも Issue に紐づけない
+- ブランチ: 段階 1 は `refactor/2341-tree-foundation`（PR #2342）、段階 2 は `refactor/2341-tree-scripts`（PR #2345）、段階 3 は `refactor/2341-tree-rows`（PR #2346）、段階 4 は `refactor/2341-tree-state`（PR #2347）、段階 5 は `feat/2341-tree-keyboard`（段階 4 の上に積む。Issue に紐づけない。最後の PR で Closes を書いても、紐づけていないのでマージまで閉じない）。どれも Issue に紐づけない
 - #2334 の計画の段階 3 は、`menuHandler()`・`itemToChange`・`span.treeNodeSelected` を前提に書いてある。この計画の段階 5 のあとで、`EvoDocumentActions.perform()`・`data-*`・`EvoTree` の選んでいる行に読み替えて直す
 
-未確認のこと: Firefox で `draggable` の付いた行を押したときのフォーカス（段階 5 の初めに確かめる）。`aria-owns` で結んだ入れ子を、NVDA と Firefox が正しい深さで読むか（読まなければ、深さは `aria-level` が持つので、入れ子を `role="none"` で包む）。開閉の保存が URL の長さで断られる件数。Vimium が Esc を横取りするか（右クリックメニューを閉じる操作に関わる。今も同じ）。
+段階 5 で確かめたこと: `aria-owns` の入れ子は、Chromium（CDP の読み上げの木）と Firefox で正しい深さになった（WebKit は Playwright の読み上げの木に役割が出ず、確かめられない）。Firefox の smoke の通しは、段階 4 の先端でも同じ所（`#node99917` 待ち、画像の要求の止まり）で止まる。前からの不安定さ。
+
+未確認のこと: Firefox で `draggable` の付いた行を押したときのフォーカス（段階 5 の初めに確かめる）。`aria-owns` で結んだ入れ子を、NVDA と Firefox が正しい深さで読むか（読まなければ、深さは `aria-level` が持つので、入れ子を `role="none"` で包む）。Vimium が Esc を横取りするか（右クリックメニューを閉じる操作に関わる。今も同じ）。
 
 ## Interfaces and Dependencies
 

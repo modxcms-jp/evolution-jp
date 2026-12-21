@@ -773,6 +773,7 @@ return [
     "resource_summary_help" => 'Type a brief summary of the Resource',
     "resource_title" => 'Title',
     "resource_title_help" => 'Enter the name/title of the Resource. Avoid using backslashes in the name.',
+    "resource_tree" => 'Site Tree',
     "resource_to_be_moved" => 'Resource to be moved',
     "resource_type" => 'Resource Type',
     "resource_type_message" => 'Weblinks reference Resources on the Internet including another MODX Resource, an external page, or an image or other file on the Internet. Weblinks should have a text/html Internet Media Type and Inline Content-Disposition.',
@@ -1742,7 +1743,7 @@ return [
     "notice_undo_failed_title" => 'Could not undo',
     "notice_undo_expired" => 'This operation can no longer be undone.',
     "notice_undo_changed" => 'The Resource (ID: %s) has been changed since the operation.',
-    // Moving by dragging in the resource tree (manager/processors/document/place_document.processor.php, tree.js)
+    // Moving by dragging in the resource tree (manager/processors/document/place_document.processor.php, resource-tree.js)
     "tree_place_failed" => 'Could not move the Resource. The tree has been reloaded.',
     "tree_place_outdated" => 'This Resource was moved or deleted by another operation. The tree has been reloaded.',
     "tree_place_sort_changed" => 'The sort order of the tree has changed. The tree has been reloaded.',
