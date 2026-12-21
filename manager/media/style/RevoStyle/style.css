@@ -154,8 +154,6 @@
     /* Component Colors - Tree */
     --color-tree-published: var(--color-text-primary);
     --color-tree-unpublished: var(--gray-500);
-    --color-tree-hover-bg: #ffffcc;
-    --color-tree-selected-bg: #acce;
 
     /* Component Colors - Forms */
     --color-input-bg: #fff;
@@ -213,7 +211,6 @@
     /* ツリー（common/tree.css） */
     --tree-bg: var(--gray-100) url(../common/images/misc/subnav.png);
     --tree-shadow: inset -2px 2px 6px 0px rgba(0, 0, 0, 0.1);
-    --tree-node-hover-border-color: var(--gray-400);
     --tree-floater-border-color: var(--gray-400);
 
     /* タブ（common/tabs.css） */

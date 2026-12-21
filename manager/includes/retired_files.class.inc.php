@@ -234,6 +234,16 @@ class EvoRetiredFiles
                     'common/images/misc/ajax-loader.gif',
                 ],
             ],
+            // リソースツリーの開閉の＋－の画像（style() の tree_plusnode・tree_minusnode・tree_blanknode）。1.2.0J〜1.3.x が配布した。
+            // 開閉の印を tree.css が描く山形にした（#2356）
+            'tree_sign_images' => [
+                'dir' => 'manager/media/style/common/images/tree/',
+                'files' => [
+                    'empty.png',
+                    'minusnode.png',
+                    'plusnode.png',
+                ],
+            ],
             // 同梱の要素の旧い雛形（先頭の DocBlock に定義を書いたもの）。1.0.0J〜1.3.x が配布した。定義は各要素のディレクトリの
             // manifest.json に移した（#2075）。残ると、アップデーターが旧い雛形を外から入れた要素として二重に読む
             'element_install_base' => [

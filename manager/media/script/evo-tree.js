@@ -9,12 +9,12 @@
  *     <div id="treeRoot" role="group">                                      ← rules.root
  *       <div class="tree-node" data-id="<鍵>">
  *         <div class="tree-row" role="treeitem" aria-expanded="false" aria-owns="c<鍵>" tabindex="-1">
- *           <img class="tree-toggle" alt=""><img class="tree-node-icon" alt=""><span class="treeNode">名前</span></div>
+ *           <span class="tree-toggle" aria-hidden="true"></span><img class="tree-node-icon" alt=""><span class="treeNode">名前</span></div>
  *         <div id="c<鍵>" class="tree-children" role="group"></div>
  *       </div>
  *     </div>
  *   </div>
- * 開いているかは aria-expanded だけが持つ（閉じた .tree-children は shell.css が隠す）。選んでいる見た目は名前の class の treeNodeSelected。
+ * 開いているかは aria-expanded だけが持つ（閉じた .tree-children は shell.css が隠し、.tree-toggle の向きは tree.css が変える）。選んでいる見た目は名前の class の treeNodeSelected。
  * rules.current() の鍵の行には aria-current="page" を付ける（行を描くたびと markCurrent() のとき）。
  * 行の子は、行のすぐ後ろの role="group" に入れる（aria-owns でも結ぶ）。深さは、この入れ子からブラウザーが決めるので aria-level は書かない。
  * キーで移れる行は role="treeitem" の行で、Tab で止まる行は tabindex="0" の 1 つだけ（ほかは -1）。押すのは行の直下の span（名前）
@@ -27,7 +27,6 @@
  * - rules.pane: 縦にスクロールする箱のセレクター
  * - rules.bar: 箱の上端に貼り付いたボタンの帯のセレクター（行を見せるとき、この下に隠れないようにする）
  * - rules.root: 根の行の入れ物（role="group"）のセレクター。これを含む role="tree" の要素がツリー
- * - rules.sign(open): ＋－の画像の URL
  * - rules.load(node): 子の行の HTML で解決する Promise を返す
  * - rules.changed(): 開閉が変わったとき。まとめて閉じたときも 1 回
  * - rules.activate(node): 名前を押したとき（このあと、その行を選んだ見た目にする）
@@ -165,7 +164,7 @@
         return false;
     }
 
-    // 行の名前（押すと行を押したのと同じになる部分）。aria-hidden の span（サイト名の行の画像など）は名前でない
+    // 行の名前（押すと行を押したのと同じになる部分）。aria-hidden の span（開閉の印・サイト名の行の画像）は名前でない
     function labelOf(row) {
         return row.querySelector(':scope > span:not([aria-hidden])');
     }
@@ -189,10 +188,7 @@
         let rebound = false;
 
         function setExpanded(node, open) {
-            const row = rowOf(node);
-            row.setAttribute('aria-expanded', open ? 'true' : 'false');
-            const sign = row.querySelector('.tree-toggle');
-            if (sign) sign.src = rules.sign(open);
+            rowOf(node).setAttribute('aria-expanded', open ? 'true' : 'false');
         }
 
         function openNodes() {
@@ -532,7 +528,7 @@
 
         document.addEventListener('focusin', onDocumentFocusIn);
 
-        return {bind, nodeOf, rowOf, boxOf, isOpen, canOpen, isLoading, openNodes, open, close, replaceRow, setRows, selectedRow, select, markCurrent, scrollTo};
+        return {bind, nodeOf, rowOf, boxOf, labelOf, isOpen, canOpen, isLoading, openNodes, open, close, replaceRow, setRows, selectedRow, select, markCurrent, scrollTo};
     }
 
     window.EvoTree = {create: create};
