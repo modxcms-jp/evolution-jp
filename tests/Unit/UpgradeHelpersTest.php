@@ -644,6 +644,25 @@ final class UpgradeHelpersTest extends TestCase
         $this->assertNotNull(upgrade_backup_zip($this->dir . '/site', $scan, $this->dir . '/no-such-dir/site-files.zip'));
     }
 
+    public function testBackupZipReportsTheReasonWhenItCannotBeWritten(): void
+    {
+        if (!class_exists('ZipArchive')) {
+            $this->markTestSkipped('the zip extension is not available');
+        }
+        if (function_exists('posix_geteuid') && posix_geteuid() === 0) {
+            $this->markTestSkipped('root can write everywhere');
+        }
+        $this->put('site/a.txt', 'a');
+        mkdir($this->dir . '/out');
+        $scan = upgrade_backup_scan($this->dir . '/site', []);
+        chmod($this->dir . '/out', 0555);
+        // PHP 7.4 でも理由が出る（close() に失敗したあとの getStatusString() は使えない）
+        $error = upgrade_backup_zip($this->dir . '/site', $scan, $this->dir . '/out/site-files.zip');
+        chmod($this->dir . '/out', 0755);
+        $this->assertStringStartsWith('Cannot write the zip: ', (string) $error);
+        $this->assertFileDoesNotExist($this->dir . '/out/site-files.zip');
+    }
+
     private function sorted(array $values): array
     {
         sort($values);

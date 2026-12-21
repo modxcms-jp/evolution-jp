@@ -981,10 +981,15 @@ function upgrade_backup_zip($baseDir, array $scan, $zipFile)
             }
         }
     }
-    // addFile() はファイルを close() のときに読むので、読めない・書けない（空きが無いなど）は close() の戻り値に出る
-    if ($failed === null && !@$zip->close()) {
-        $failed = 'Cannot write the zip: ' . $zip->getStatusString();
-    } elseif ($failed !== null) {
+    // addFile() はファイルを close() のときに読むので、読めない・書けない（空きが無いなど）は close() の戻り値に出る。
+    // 理由は close() の警告から取る（PHP 7.4 では、close() に失敗したあとの getStatusString() が使えない）
+    if ($failed === null) {
+        error_clear_last();
+        if (!@$zip->close()) {
+            $error = error_get_last();
+            $failed = 'Cannot write the zip' . ($error ? ': ' . preg_replace('/^ZipArchive::close\(\): /', '', $error['message']) : '.');
+        }
+    } else {
         $zip->unchangeAll();
         @$zip->close();
     }
