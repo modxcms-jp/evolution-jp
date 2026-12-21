@@ -475,10 +475,14 @@ function render_setup_event(array $event)
                     $data['result'] === 'missing' ? 'revostyle_switch_missing' : 'revostyle_switch_failed'
                 )));
             }
-            if ($event['status'] === 'ok' && $data['result'] === 'switched') {
-                return sprintf('<p>%s</p>', hsc(lang('revostyle_switched')));
+            if ($event['status'] !== 'ok' || $data['result'] !== 'switched') {
+                return '';
             }
-            return '';
+            $html = $data['system'] ? sprintf('<p>%s</p>', hsc(lang('revostyle_switched'))) : '';
+            if ($data['users'] > 0) {
+                $html .= sprintf('<p>%s</p>', hsc(sprintf(lang('revostyle_switched_users'), $data['users'])));
+            }
+            return $html;
 
         case 'settings_version':
         case 'record_migrations':

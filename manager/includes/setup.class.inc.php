@@ -701,27 +701,31 @@ final class EvoSetup
     }
 
     /**
-     * 管理画面のテーマが RevoStyle のサイトを AuroraFlow に切り替える（#2358）。対象でなければ skipped で、ログにも書かない。
-     * data の result: switched（切り替えた）・declined（利用者が切り替えないことを選んだ）・missing（切り替え先のフォルダーが無い）・
-     * failed（書き込めなかった）。missing と failed は warning で、アップデートは止めない
+     * 管理画面のテーマが RevoStyle のサイトを AuroraFlow に切り替える（#2358）。システム設定とユーザーごとの設定の両方を替える。
+     * 対象でなければ skipped で、ログにも書かない。
+     * data の result: switched（切り替えた。system はシステム設定を替えたか、users は替えたユーザーの数）・
+     * declined（利用者が切り替えないことを選んだ）・missing（切り替え先のフォルダーが無い）・failed（読み書きの失敗。error 付き）。
+     * missing と failed は warning で、アップデートは止めない
      */
     private function switchRevoStyle(bool $switch): array
     {
-        if (!EvoRevoStyleSwitch::pending()) {
-            return self::event('manager_theme', 'skipped');
-        }
         $data = ['from' => EvoRevoStyleSwitch::FROM, 'to' => EvoRevoStyleSwitch::TO];
-        if (!$switch) {
-            $this->log('Kept the manager theme as chosen', $data);
-            return self::event('manager_theme', 'ok', $data + ['result' => 'declined']);
-        }
-        if (!EvoRevoStyleSwitch::targetAvailable()) {
-            $this->log('Did not switch the manager theme: the theme folder is missing', $data, 'error');
-            return self::event('manager_theme', 'warning', $data + ['result' => 'missing']);
-        }
-        if (!EvoRevoStyleSwitch::apply()) {
-            $this->log('Failed to switch the manager theme', $data + ['error' => db()->getLastError()], 'error');
-            return self::event('manager_theme', 'warning', $data + ['result' => 'failed']);
+        try {
+            if (!EvoRevoStyleSwitch::pending()) {
+                return self::event('manager_theme', 'skipped');
+            }
+            if (!$switch) {
+                $this->log('Kept the manager theme as chosen', $data);
+                return self::event('manager_theme', 'ok', $data + ['result' => 'declined']);
+            }
+            if (!EvoRevoStyleSwitch::targetAvailable()) {
+                $this->log('Did not switch the manager theme: the theme folder is missing', $data, 'error');
+                return self::event('manager_theme', 'warning', $data + ['result' => 'missing']);
+            }
+            $data += EvoRevoStyleSwitch::apply();
+        } catch (Throwable $e) {
+            $this->log('Failed to switch the manager theme', $data + ['error' => $e->getMessage()], 'error');
+            return self::event('manager_theme', 'warning', $data + ['result' => 'failed', 'error' => $e->getMessage()]);
         }
         $this->log('Switched the manager theme', $data);
         return self::event('manager_theme', 'ok', $data + ['result' => 'switched']);

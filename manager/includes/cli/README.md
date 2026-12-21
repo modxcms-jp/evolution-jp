@@ -117,7 +117,7 @@ php evo.php skill:sync --skill=issue-resolver
   - 記録や一覧を読めない（マイグレーションの ID が 100 文字を超えるなど）: `Error: ...`。
 - マイグレーションは、すべての手順が済んでからまとめて記録します。途中で失敗したら（マイグレーションの失敗は `Migration <ID> failed: <エラー>`）、標準エラーに表示して終了コード 1 で終わり、何も記録しません。公開側はアップデート待ち（503）のままです。原因を直してもう一度流すと、最初からやり直します（マイグレーションは何度流してもよいように書かれています）。
 - `.htaccess` は書き換えません（CLI ではサイトの設置場所が分からないため）。無い・書き換えの規則が無いときは `Warning: .htaccess ...` を標準エラーに表示します（終了コードは 0 のまま）。管理画面でフレンドリー URL をオンにしてシステム設定を保存するか、Web のアップデーターを通してください。
-- 管理画面のテーマが RevoStyle のサイト（`settings_version` が 1.3.3 以前）は、聞かずに AuroraFlow に変更し、`Switched the manager theme from RevoStyle to AuroraFlow` を表示します（Web のアップデーターはオプション画面で選べます）。AuroraFlow のフォルダーが無いときは変更せず、`Warning: did not switch the manager theme ...` を標準エラーに表示します（終了コードは 0 のまま）。条件は [`assets/docs/migrations.md`](../../../assets/docs/migrations.md) の「RevoStyle から AuroraFlow への切り替え」です。
+- 管理画面のテーマが RevoStyle のサイト（`settings_version` が 1.3.3 以前。システム設定かユーザーごとの設定）は、聞かずに AuroraFlow に変更し、`Switched the manager theme from RevoStyle to AuroraFlow (system setting: yes, users: 2)` を表示します（Web のアップデーターはオプション画面で選べます）。AuroraFlow のフォルダーがないとき・設定を読み書きできないときは変更せず、`Warning: did not switch the manager theme ...` を標準エラーに表示します（終了コードは 0 のまま）。条件は [`assets/docs/migrations.md`](../../../assets/docs/migrations.md) の「RevoStyle から AuroraFlow への切り替え」です。
 - 同梱の要素は、Web のアップデーターのオプション画面の初めの選択と同じものを入れ直します（利用者が無効にしたプラグインは入れません）。時差の直し方は選べません（決められないサイトでは、上のとおり何も変えずに止まります）。
 - 進行はシステムログ（出どころ `Upgrade`）に残ります。`config.inc.php` を書けなかったときも、中身（DB のパスワードを含む）は表示しません。
 - マイグレーションの部分は、同時に 2 回走らないよう `GET_LOCK()` を使い、30 秒待っても取れなければ失敗にします（そのあとの手順のあいだはロックを持ちません）。

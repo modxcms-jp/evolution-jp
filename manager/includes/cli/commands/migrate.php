@@ -215,12 +215,16 @@ function migrate_print_event(array $event): void
             if ($status === 'warning') {
                 cli_err(
                     "Warning: did not switch the manager theme from {$data['from']} to {$data['to']}: "
-                    . ($data['result'] === 'missing'
-                        ? "manager/media/style/{$data['to']}/ is missing"
-                        : 'could not update the system setting manager_theme')
+                    . ($data['result'] === 'missing' ? "manager/media/style/{$data['to']}/ is missing" : $data['error'])
                 );
             } elseif ($status === 'ok' && $data['result'] === 'switched') {
-                cli_out("Switched the manager theme from {$data['from']} to {$data['to']}");
+                cli_out(sprintf(
+                    'Switched the manager theme from %s to %s (system setting: %s, users: %d)',
+                    $data['from'],
+                    $data['to'],
+                    $data['system'] ? 'yes' : 'no',
+                    $data['users']
+                ));
             }
             return;
 

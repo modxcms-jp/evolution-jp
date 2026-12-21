@@ -46,12 +46,12 @@ Web と CLI の違いは、`upgrade()` に渡すオプション（utf8mb4 への
 
 ### RevoStyle から AuroraFlow への切り替え
 
-`settings_version` が 1.3.3 以前で、システム設定の `manager_theme` が `RevoStyle` のサイトは、管理画面のテーマを `AuroraFlow` に切り替える（#2358）。判定は `EvoRevoStyleSwitch::pending()`（`manager/includes/revostyle_switch.class.inc.php`）の 1 か所で、オプションの画面の出し分けと `upgrade()` が使う。`settings_version` が `'0'` か空のサイトは、版が分からないので対象にしない（「アップデート待ちの判定」と同じ見方）。ユーザーごとの設定（`user_settings`）は変えない。
+`settings_version` が 1.3.3 以前で、`manager_theme` が `RevoStyle` のサイト（システム設定か、ユーザーごとの設定（`user_settings`）のどちらか）は、管理画面のテーマを `AuroraFlow` に切り替える（#2358）。替えるのは、システム設定と、`RevoStyle` を選んでいるユーザーごとの設定の両方。判定は `EvoRevoStyleSwitch::pending()`（`manager/includes/revostyle_switch.class.inc.php`）の 1 か所で、オプションの画面の出し分けと `upgrade()` が使う。
 
-- Web: オプションの画面で、変更するか・しないかを選ぶ（既定は変更する）
-- CLI: 聞かずに変更し、`Switched the manager theme from RevoStyle to AuroraFlow` を出してシステムログに残す
+- Web: オプションの画面で、変更するか・しないかを 1 つの問いで選ぶ（既定は変更する）。オプションの画面を通らずに処理の画面へ来たときは変更しない
+- CLI: 聞かずに変更し、`Switched the manager theme from RevoStyle to AuroraFlow (system setting: yes, users: 2)` のように、システム設定を替えたかと替えたユーザーの数を表示して、システムログに残す
 
-`AuroraFlow` のフォルダー（`style.php`）が無いときは変更せず、警告を出して先へ進む。上げたあとは `settings_version` が上がるので、変更しないを選んだサイトにも二度は聞かない。
+`AuroraFlow` のフォルダー（`style.php`）がないとき、設定を読み書きできないときは変更せず、警告を表示して先へ進む。上げたあとは `settings_version` が上がるので、変更しないを選んだサイトにも二度は聞かない。
 
 ランナーを先に流すのは、列の長さを縮める処理（`alias` 245、`name` 191）を utf8mb4 への変換より前に済ませないと、索引の長さの上限で変換が失敗するため、また、古い形の `site_revision` を baseline が消してから `create_tables.sql` が今の形で作るため。
 
