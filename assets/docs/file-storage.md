@@ -18,7 +18,7 @@
 
 ## ログのファイルの形
 
-ログは `temp/logs/<種類>/YYYY/MM/` に、1 日 1 ファイルで置く。種類は `system`（システムログ。JSON Lines）と `install`（インストールのログ）。名前の決まりと、書く先のファイルの用意と追記は `EvoLogFile`（`manager/includes/log_file.class.inc.php`）が受け持つ。
+ログは `temp/logs/<種類>/YYYY/MM/` に、1 日 1 ファイルで置く。種類は `system`（システムログ。JSON Lines）と `install`（インストールのログ）。名前の決まりと、書く先のファイルの用意と追記は `EvoLogFile`（`manager/includes/log_file.class.inc.php`）が受け持つ。インストールのログの書き手は `EvoInstallLog`（`manager/includes/install_log.class.inc.php`。1 行の形・PHP のエラーを書く受け手）で、ファイルは `EvoLogFile` で用意する。
 
 - ファイルの名前は `<種類>-YYYY-MM-DD.<乱数 32 桁>.php`（例 `system-2026-12-16.0f3a…c9.php`）。乱数は 16 バイトの 16 進（小文字）で、その日の最初の記録を書くときに決まり、その日のあいだは同じファイルに追記する
 - 1 行目は `<?php __halt_compiler(); ?>`（`EvoGuardedFile::GUARD`）で、2 行目からが記録。URL で開かれると、PHP として何も出力せずに終わる。PHP として動かないサーバーでも、名前を推測できない

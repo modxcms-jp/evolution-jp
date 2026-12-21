@@ -18,6 +18,16 @@ final class EvoDbTables
     }
 
     /**
+     * 接頭辞の付いた表の名前。一覧を読めなければ null（問い合わせの失敗で処理を止めない。
+     * 前からある表と見分けられないときに何もしない、と決める呼び出し元のため）
+     */
+    public static function listNames(): ?array
+    {
+        $rows = self::query(false);
+        return $rows === null ? null : array_column($rows, 'Name');
+    }
+
+    /**
      * 接頭辞の付いた表の SHOW TABLE STATUS の行。
      * 空にしてよい表の Rows は、見積もりではなく COUNT(*) の数に差し替える（空にするかを決める画面で使うため）
      */
@@ -130,15 +140,18 @@ final class EvoDbTables
         );
     }
 
-    private static function query(): array
+    /**
+     * $watchError が偽なら、問い合わせの失敗で止めずに null を返す
+     */
+    private static function query(bool $watchError = true): ?array
     {
         $rs = db()->query(sprintf(
             "SHOW TABLE STATUS FROM `%s` LIKE '%s%%'",
             db()->dbase,
             db()->escape(self::likeLiteral((string) db()->table_prefix))
-        ));
+        ), $watchError);
         if (!$rs) {
-            return [];
+            return $watchError ? [] : null;
         }
         $rows = [];
         while ($row = db()->getRow($rs)) {

@@ -532,35 +532,6 @@ function lang_name()
     return sessionv('install_language', browser_lang());
 }
 
-/**
- * 新規インストールで、表を作る前に呼ぶ。選んだ文字セットが utf8mb4 で、DB の既定がそうでないとき、既定を utf8mb4 にする
- * （既定が latin1 などのままだと、接続の character_set_connection がそれになり、日本語が ? で保存される）
- *
- * @return array|null 既定を変えようとしたときの EvoSetup::changeDatabaseDefault() の出来事。変える必要が無ければ null
- */
-function prepareDatabaseDefaultForInstall(EvoSetup $setup)
-{
-    if (sessionv('database_charset') !== 'utf8mb4') {
-        return null;
-    }
-    $convert = new EvoUtf8mb4Converter();
-    if ($convert->getDefaultCharset() === 'utf8mb4') {
-        return null;
-    }
-    $before = [$convert->getDefaultCharset(), $convert->getDefaultCollation()];
-    $event = $setup->changeDatabaseDefault(sessionv('database_collation'));
-    if ($event['status'] === 'failed') {
-        return $event;
-    }
-    // SET CHARACTER SET は character_set_connection を DB の既定にするので、変えたあとの既定でやり直す
-    db()->applyConnectionCharset();
-    log_install_event('Changed the database default charset to utf8mb4', [
-        'from' => $before,
-        'to' => ['utf8mb4', sessionv('database_collation')]
-    ]);
-    return $event;
-}
-
 // インストーラが $_SESSION に書く作業用のキー（SSOT）。アップデート後にログインを保つとき、これだけを消す
 // インストーラで $_SESSION に新しいキーを書くときは、ここにも足す
 function installerSessionKeys()
