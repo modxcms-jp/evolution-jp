@@ -13,7 +13,7 @@
 
     #treeHolder {
         height: 100%;
-        padding: 6px 8px 0 12px;
+        padding: 6px 0 0;
         line-height: 1.3em;
         cursor: default;
     }

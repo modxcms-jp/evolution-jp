@@ -304,7 +304,7 @@ body.evo-shell #treeRoot {
 }
 
 /* ツリーの行（.tree-row）とサイト名の行（.tree-root-row）の並び。行は幅いっぱいの帯で、開閉の印・アイコン・名前を横に並べ、縦の真ん中にそろえる。
-   帯の地・角・フォーカスの枠と、開閉の印の形は tree.css が描く。帯の左右の余白（6px）・開閉の印の幅（16px）・間（4px）が、下の字下げと縦線の位置の基になる */
+   帯の左右の端は、上のボタンの帯の端にそろう（#treeHolder は左右の余白を持たない）。帯の地・角・フォーカスの枠と、開閉の印の形は tree.css が描く。帯の左右の余白（6px）・開閉の印の幅（16px）・間（4px）が、下の字下げと縦線の位置の基になる */
 #treeHolder :is(.tree-row, .tree-root-row) {
     display: flex;
     align-items: center;
@@ -312,7 +312,6 @@ body.evo-shell #treeRoot {
     box-sizing: border-box;
     min-height: 24px;
     margin-block: 1px;
-    margin-inline-end: 6px;
     padding-inline: 6px;
 }
 
