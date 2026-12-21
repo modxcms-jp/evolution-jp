@@ -172,11 +172,9 @@ if (is_array($evtOut)) {
         if (is_array($evtOut)) {
             echo implode("\n", $evtOut);
         }
-        // サイト名の行の画像。名前はサイト名の文字だけにする（テーマの画像に alt が無ければ空の alt を足す）
-        $rootIcon = preg_replace('/<img(?![^>]*\salt=)/i', '<img alt=""', (string) style('tree_showtree'), 1);
         ?>
         <div role="tree" aria-label="<?= hsc(lang('resource_tree')) ?>">
-            <div class="tree-root-row" role="treeitem" aria-expanded="true" aria-owns="treeRoot" tabindex="0" data-id="0" data-title="<?= hsc(config('site_name')) ?>" data-screen="120"><?= $rootIcon ?>&nbsp;<span class="rootNode"><b><?= hsc(config('site_name')) ?></b></span></div>
+            <div class="tree-root-row" role="treeitem" aria-expanded="true" aria-owns="treeRoot" tabindex="0" data-id="0" data-title="<?= hsc(config('site_name')) ?>" data-screen="120"><span aria-hidden="true"><?= style('tree_showtree') ?></span>&nbsp;<span class="rootNode"><b><?= hsc(config('site_name')) ?></b></span></div>
             <div id="treeRoot" role="group"></div>
         </div>
         <?php

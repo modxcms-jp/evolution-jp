@@ -70,11 +70,11 @@
         outline-offset: -2px;
     }
 
-    :is(.tree-row, .tree-root-row):focus-visible:has(> span) {
+    :is(.tree-row, .tree-root-row):focus-visible:has(> span:not([aria-hidden])) {
         outline: none;
     }
 
-    :is(.tree-row, .tree-root-row):focus-visible > span {
+    :is(.tree-row, .tree-root-row):focus-visible > span:not([aria-hidden]) {
         outline: 2px solid var(--button-focus-ring-color, var(--color-text-primary, #333));
         outline-offset: 1px;
     }

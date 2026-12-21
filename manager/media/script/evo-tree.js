@@ -33,8 +33,8 @@
  * - rules.activate(node): 名前を押したとき（このあと、その行を選んだ見た目にする）
  * - rules.menu(node, at): アイコンを押したとき・行を右クリックしたとき・メニューキー。at は、押した位置 {x, y} か、キーのとき {anchor: 名前の要素}
  * - rules.current(): 今開いている（本文に出ている）ノードの鍵。無ければ null
- * ツリーの箱ごと描き直したとき（bind() のあとの最初の setRows()）、フォーカスが body に落ちていれば、最後にフォーカスのあった行（無ければ見えている親）へ戻す。
- * ツリーの外へフォーカスが移ったら、その行は忘れる
+ * ツリーの箱ごと描き直したとき（bind() のあとの最初の setRows()）、フォーカスのあった行が置き換えで消えて body に落ちていれば、その行（無ければ見えている親）へ戻す。
+ * ツリーの外へフォーカスが移ったとき・行が残ったままフォーカスが外れたとき（本文の空いた所を押した、など）は、その行を忘れる
  * 返すものは、最後の return の一覧。node は省けず、無い行（null）を渡してよいのは rowOf()・isOpen()・canOpen()
  */
 (function () {
@@ -165,9 +165,9 @@
         return false;
     }
 
-    // 行の名前（押すと行を押したのと同じになる部分）
+    // 行の名前（押すと行を押したのと同じになる部分）。aria-hidden の span（サイト名の行の画像など）は名前でない
     function labelOf(row) {
-        return row.querySelector(':scope > span');
+        return row.querySelector(':scope > span:not([aria-hidden])');
     }
 
     // 行と、その親の行のノードの鍵（近い順）。描き直したあとに同じ行を探すのに使う。ノードでない行は飛ばす
@@ -446,7 +446,7 @@
             menu(node, event, viaKey ? {anchor: labelOf(row) || row} : {x: event.clientX, y: event.clientY});
         }
 
-        // フォーカスのあった行を覚える（ツリーの外へ移ったら忘れる）
+        // フォーカスのあった行を覚える（ツリーの外へ移ったら忘れる）。メニューの項目などから戻ってきたときは、また覚える
         function onDocumentFocusIn(event) {
             const root = document.querySelector(rules.root);
             const tree = root && treeOf();
@@ -457,6 +457,21 @@
                 setTabStop(row);
                 lastFocus = keysOf(row);
             }
+        }
+
+        // 行からフォーカスが外れたあと、行が残っていて、フォーカスがどこにも無ければ（body）忘れる。
+        // 行が置き換えで消えたとき（ツリーの読み直し）は覚えたままにし、描き直したあとに戻す
+        function onFocusOut(event) {
+            const row = event.target;
+            if (!row.matches(ITEM)) {
+                return;
+            }
+            setTimeout(function () {
+                const active = document.activeElement;
+                if (row.isConnected && (!active || active === document.body)) {
+                    lastFocus = null;
+                }
+            }, 0);
         }
 
         // キーの割り当ては先頭の説明のとおり。文字キーでの頭出しはしない（入力欄の外の文字キーを使う拡張機能とぶつかる）
@@ -511,6 +526,7 @@
             pane.addEventListener('click', onClick);
             pane.addEventListener('contextmenu', onContextMenu);
             pane.addEventListener('keydown', onKeyDown);
+            pane.addEventListener('focusout', onFocusOut);
             rebound = true;
         }
 
