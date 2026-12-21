@@ -90,9 +90,9 @@ php evo.php skill:sync --skill=issue-resolver
 
 `health:check` はシステム要件と主要設定の簡易健全性チェックを表示します。`Database migrations`（未適用のマイグレーション）と `Database upgraded to this version`（DB の `settings_version` と本体のバージョンの違い）のどちらかが `FAIL` なら、サイトはアップデート待ちです。`install/` が残っていると `[INFO] Install directory` を表示します（終了コードは 0 のまま。ページの URL とぶつかりうるため、不要なら消してください。アップデート待ちのあいだは表示しません）。
 `migrate` は、サイトがアップデート待ち（`manager/includes/migrations/` に未適用のマイグレーションがある、または DB の `settings_version` が本体のバージョンと違う）のときに、Web のアップデーター（`install/`）と同じ手順を最後まで行います。1.3.0J 以降のサイトは、ファイルを差し替えたあと、このコマンドだけで上げられます（`install/` を消したサイトも同じです）。開発中に足したマイグレーションを流すときも同じです。
-- 使い方: `php evo.php migrate [--convert-utf8mb4|--skip-utf8mb4]`。ウェブサーバーと同じユーザーで実行してください（`config.inc.php` を書き直し、キャッシュのファイルを消すため。別のユーザーで動かすと、書き直したファイルの所有者が変わり、ウェブ側から書けなくなることがあります）。
+- 使い方: `php evo.php migrate [--convert-utf8mb4|--skip-utf8mb4] [--convert-innodb]`。ウェブサーバーと同じユーザーで実行してください（`config.inc.php` を書き直し、キャッシュのファイルを消すため。別のユーザーで動かすと、書き直したファイルの所有者が変わり、ウェブ側から書けなくなることがあります）。
 - アップデート待ちでなければ、`Nothing to migrate.` と表示して何もしません（終了コード 0）。
-- 行う手順は、マイグレーション → `manager/includes/setup/create_tables.sql`（足りない表を作る）→ イベント名の同期 → utf8mb4 への変換 → `config.inc.php` の書き直し → 同梱の要素の入れ直し → 非公開の印の計算し直し → メールの文面の補い・管理画面のテーマの切り替え・`settings_version` の更新・マイグレーションの記録 → キャッシュの後片付け、です（順序の正本は `EvoSetup::upgrade()`）。手順ごとに 1 行ずつ表示します。
+- 行う手順は、マイグレーション → `manager/includes/setup/create_tables.sql`（足りない表を作る）→ イベント名の同期 → utf8mb4 への変換 → `config.inc.php` の書き直し → 同梱の要素の入れ直し → 非公開の印の計算し直し → メールの文面の補い・管理画面のテーマの切り替え・`settings_version` の更新・マイグレーションの記録 → キャッシュの後片付け、です（順序の正本は `EvoSetup::upgrade()`）。手順ごとに 1 行ずつ表示します。`--convert-innodb` を付けたときは、その前に InnoDB でない本体の表を 1 表ずつ InnoDB に変換し、表ごとに `Converting modx_site_content to InnoDB (1.2 MB) ...` と `Converted modx_site_content (3.41 s)` を表示します（下の「InnoDB への変換」）。
 
   ```
   Applied 20261214_120000_add_login_history_menu
@@ -109,7 +109,8 @@ php evo.php skill:sync --skill=issue-resolver
 - `config.inc.php` を書き直すと `$lastInstallTime` が変わるので、ログイン中の管理者はログインし直しになります。開発中にマイグレーションを 1 本足して流すだけでも起きます。
 - 次のときは、何も変えずに、理由を標準エラーに表示して終了コード 1 で終わります。
   - `00000000_baseline` が記録されていない（記録の表が無い DB を含む。1.2 系以前の DB）: `This database has not been upgraded with the installer yet. ...`。Web のアップデーター（`install/`）で上げてください。baseline のファイルがまだ無いときは、この確認では止めません。
-  - InnoDB でない本体の表が残っている: `These core tables are not InnoDB: ...`。変換は Web のアップデーターだけが行います。
+  - InnoDB でない本体の表が残っているのに、`--convert-innodb` を付けていない: `These core tables are not InnoDB: ...` と、表ごとの大きさと合計、`--convert-innodb` の案内を表示します。変換は省けません（変換しないで進むオプションはありません）。
+  - `--convert-innodb` を付けたが、DB で InnoDB が使えない: `InnoDB is not available on this database server. ...`。
   - 時差（`server_offset_time`）と PHP の時間帯から時間帯を決められない（時差を時間帯へ移し替えるマイグレーションが未適用のサイトだけ）: `Cannot decide site_timezone ...` と、直し方の `php evo.php db:query ...` を表示します。どれかを実行してから、もう一度流してください。CLI は直し方を選びません（Web のアップデーターはオプション画面で選べます）。
   - 文字セットが utf8mb4 でない本体の表（utf8・latin1 など）があるのに、`--convert-utf8mb4` も `--skip-utf8mb4` も付けていない: `These core tables are not utf8mb4: ...` と、2 つの選択肢を表示します。照合順序が `utf8mb4_general_ci` でない utf8mb4 の表もあれば、変換でそろえる表として `Converting also changes the collation of these utf8mb4 core tables to utf8mb4_general_ci: ...` も表示します。`--convert-utf8mb4` は変換します（大きなサイトでは時間がかかり、text 系の列の型が広がって戻せません）。`--skip-utf8mb4` は変換せずに進みます。対象の表が無ければ、どちらも付けずに進みます。本体の表の文字セットがすべて utf8mb4 で照合順序だけが違うサイト（MySQL 8 の既定の `utf8mb4_0900_ai_ci`、`utf8mb4_bin` など）は止まらず、`--convert-utf8mb4` を付けても表を変えません（[`assets/docs/migrations.md`](../../../assets/docs/migrations.md) の「仕組みの全体」の手順 6）。2 つを同時に付けたとき・知らない引数は、使い方を表示して終了コード 1 です。
   - `manager/includes/config.inc.php` を書けない: `manager/includes/config.inc.php is not writable by this user. ...`。
@@ -120,12 +121,16 @@ php evo.php skill:sync --skill=issue-resolver
 - 同梱の要素は、Web のアップデーターのオプション画面の初めの選択と同じものを入れ直します（利用者が無効にしたプラグインは入れません）。時差の直し方は選べません（決められないサイトでは、上のとおり何も変えずに止まります）。
 - 進行はシステムログ（出どころ `Upgrade`）に残ります。`config.inc.php` を書けなかったときも、中身（DB のパスワードを含む）は表示しません。
 - マイグレーションの部分は、同時に 2 回走らないよう `GET_LOCK()` を使い、30 秒待っても取れなければ失敗にします（そのあとの手順のあいだはロックを持ちません）。
+- InnoDB への変換（`--convert-innodb`）: 上の確かめ（時差・utf8mb4 の選択・`config.inc.php` への書き込み）がすべて通ってから変換します（確かめで止まるときは、表を変えません）。変換の要らないサイトで付けても何もしません。表の変換には時間がかかり、その表と同じ大きさの空きが要ります。先にバックアップ（`php evo.php db:snapshot`）を取ってください。中身と、Web のアップデーターの変換の段との関係は [`assets/docs/migrations.md`](../../../assets/docs/migrations.md) の「テーブルのエンジン（InnoDB）」です。
+  - ほかの変換（Web の変換の段や、別の `migrate --convert-innodb`）が動いていると、`Another conversion to InnoDB is running ...` と表示して終了コード 1 で止まります。済んでからやり直してください。
+  - 変換に失敗すると、`Failed to convert <表> to InnoDB: <エラー>` と原因ごとの直し方を標準エラーに表示して終了コード 1 で止まり、マイグレーションは流しません。それまでに済んだ表は InnoDB のまま残り、失敗した表は元のままです。原因を直して `php evo.php migrate --convert-innodb` をやり直すと、残りの表から続きます。
+  - 変換した表は、システムログ（出どころ `Upgrade`）に `Converted table to InnoDB`、失敗は `Failed to convert table to InnoDB` で残ります。
 
 `system:upgrade` は、リリースの取得からファイルの差し替え、`migrate` まで、本体のアップデートを 1 回で終えます。このコマンドを含む版（1.4 以降）が入ったサイトから使えます（1.3 系以前のサイトは、手で 1.4 へ上げてください）。手順の位置づけは [`assets/docs/migrations.md`](../../../assets/docs/migrations.md) の「利用者がアップデートするとき」です。
-- 使い方: `php evo.php system:upgrade [--tag=<tag> | --zip=<path>] [--yes] [--driver=mysqldump|php] [--convert-utf8mb4|--skip-utf8mb4]`。`--help` で、使い方と差し替えの対象を表示します。`migrate` と同じく、ウェブサーバーと同じユーザーで実行してください（`manager/` の持ち主と違うと止まります）。
+- 使い方: `php evo.php system:upgrade [--tag=<tag> | --zip=<path>] [--yes] [--driver=mysqldump|php] [--convert-utf8mb4|--skip-utf8mb4] [--convert-innodb]`。`--help` で、使い方と差し替えの対象を表示します。`migrate` と同じく、ウェブサーバーと同じユーザーで実行してください（`manager/` の持ち主と違うと止まります）。
 - 取るリリース: 引数なしは、GitHub のリリースのうち、今の版と同じ系列（`X.Y`）で今より新しい最新の正式版です。無ければ `Already up to date: ...` と表示して終了コード 0 です。系列をまたぐ更新は、版を指定したとき（`--tag=release-1.5.0`、または `--zip`）だけ行います。今の版以下には差し替えません。`--zip` は、手元の配布 zip を使います（通信しません。`SHA-256:` を表示するだけで照合はしません）。GitHub から取ったときは、リリースの sha256 と照合します。
 - 次のときは、何も変えずに、理由を表示して終了コード 1 で止まります（確認の問い合わせより前）。
-  - アップデート待ち（未適用のマイグレーションがある、`settings_version` が本体の版と違う。`php evo.php migrate` で終えるよう案内し、`install/` のあるサイトにはアップデーターも添えます）、`migrate` が止まる条件（baseline が無い・InnoDB でない表・utf8mb4 の選択が要る・`config.inc.php` に書けない）。案内は `php evo.php system:upgrade` で書かれます。
+  - アップデート待ち（未適用のマイグレーションがある、`settings_version` が本体の版と違う。`php evo.php migrate` で終えるよう案内し、`install/` のあるサイトにはアップデーターも添えます）、`migrate` が止まる条件（baseline が無い・InnoDB でない表があるのに `--convert-innodb` が無い・`--convert-innodb` を付けたが InnoDB が使えない・utf8mb4 の選択が要る・`config.inc.php` に書けない）。案内は `php evo.php system:upgrade` で書かれます。
   - `manager/`・`install/` がシンボリックリンク（`rename()` で入れ替えるため。実ディレクトリにしてから）。
   - 書き換えるルートのファイルと `assets/` のファイルが書けない、またはその新規の親が書けない。
   - 書き換えるファイルが、またはその親（`assets/` 自体を除く）がシンボリックリンク。
@@ -136,7 +141,7 @@ php evo.php skill:sync --skill=issue-resolver
 - 差し替える物: `manager/` と `install/`（丸ごと入れ替え。`install/` はサイトにあるときだけ）、配布物の直下のファイル、配布物の `assets/` のファイル。`content/`・`temp/`・`.htaccess`、利用者が `assets/` に足したファイルには触れません。
 - 引き継ぐファイル（新しい `manager/`・`install/`（サイトにあるときだけ）へコピーします。モードとグループは元のまま。ほかの新しいファイルは、ファイル 0644・ディレクトリ 0755 を土台に、今の `manager/` がグループ書き込み可ならグループの書き込みを足し、グループを今の `manager/` に合わせます。合わせられなければ警告して続けます）: `manager/includes/config.inc.php`・`extra.config.php`・`manager/includes/controls/phpmailer/config.inc.php`・`manager/.htaccess`・`manager/.htpasswd`・`manager/php.ini`・`manager/.user.ini`・各テーマの `config.php`・`install/install-config.php`、配布物に同名のフォルダが無い独自のテーマ（`manager/media/style/<名前>/` をフォルダごと）。これ以外で、新しい版に無い古い `manager/`・`install/` のファイルは引き継ぎません。確認の画面に先頭の 20 件と件数を出し、全件を `backup/not-carried-over.txt` に書きます。完了時に件数と場所を表示します。`install/` の無いサイトでは、差し替えの対象・引き継ぐ先・引き継がないファイルの文に `install/` を出しません。
 - `install/` が無いサイトでも動きます。`install/` は置きません（`migrate` は `install/` を読みません）。
-- 差し替えが終わると、新しいコードの `php evo.php migrate` を別のプロセスで続けて動かします（`--convert-utf8mb4`・`--skip-utf8mb4` を渡せます）。`migrate` が止まる条件は、差し替えの前に確かめます。
+- 差し替えが終わると、新しいコードの `php evo.php migrate` を別のプロセスで続けて動かします（`--convert-utf8mb4`・`--skip-utf8mb4`・`--convert-innodb` を渡せます）。`migrate` が止まる条件は、差し替えの前に確かめます。InnoDB への変換は、差し替えのあとの `migrate` が行います（変換に失敗したときは、下の「`migrate` の失敗」と同じで、原因を直して `php evo.php migrate --convert-innodb` をやり直します）。
 - 差し替えの最中（数秒）は、Ctrl+C・切断・`kill` で止めないでください。`pcntl` 拡張があれば、この間だけ `SIGINT`・`SIGTERM`・`SIGHUP` を無視します。
 - 失敗したとき:
   - 差し替えの前（取得・確認・バックアップ）: サイトのファイルは変わりません。作業用のディレクトリは消えます。
