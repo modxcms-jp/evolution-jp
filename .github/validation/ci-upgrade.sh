@@ -7,11 +7,12 @@
 # - EVO_VALIDATE_NAME は呼び出し側が渡す
 # - 失敗したタグは集めて、最後にまとめて終了コード 1 にする（1 つ落ちても残りを流す）
 # 手順は references/upgrade-fixtures.md（スキル）と同じ。2 回目の migrate で変化が無いことも確かめる。
-# タグによって上げ方が 2 通りある（record-migrations が、そのタグのコードが記録していたマイグレーションを入れられるかで決まる）:
-# - 1.3.0J 以降（マイグレーションのランナーを持つ版）: 記録を入れ、本体の php evo.php migrate（EvoSetup::upgrade()。
-#   Web のアップデーターと同じ手順）で上げる。上げたあとを verify-upgrade で確かめ、新規インストールとの表の違いも比べる
-# - 1.2 系以前: 記録が無い DB は CLI の migrate が止まる（Web のアップデーターの役）ので、検証の道具の
-#   migrate（ランナーだけ）と create-tables で、アップデーターの順を手で再現する
+# どのタグも本体の php evo.php migrate（EvoSetup::upgrade()。Web のアップデーターと同じ手順）で上げ、上げたあとを
+# verify-upgrade で確かめ、新規インストールとの表の違いも比べる。record-migrations が、そのタグのコードが記録していた
+# マイグレーションを入れられるかで、付けるオプションが変わる:
+# - 1.3.0J 以降（マイグレーションのランナーを持つ版）: 記録を入れてから上げる
+# - 1.2 系以前（記録が無い DB）: --convert-innodb を付けて上げる（MyISAM で作られた 1.0.0J〜1.1.0J の表を InnoDB へ変換する。
+#   InnoDB の表だけのタグでは何もしない）
 # - 1.3.0J の utf8mb3 だけは、続けて --convert-utf8mb4 で上げる脚も通す（upgrade_with_conversion。Web のアップデーターの既定）
 set -euo pipefail
 
@@ -25,14 +26,18 @@ uf() { node .github/validation/upgrade-fixture.js "$@"; }
 
 # アプリのコンテナで本体の CLI を流す（EVO_APP_CONTAINER が無ければ lib.js と同じ <EVO_VALIDATE_NAME>-app）
 evo() { docker exec -w /var/www/html "${EVO_APP_CONTAINER:-${EVO_VALIDATE_NAME:?EVO_VALIDATE_NAME が無い}-app}" php evo.php "$@"; }
+# キャッシュの索引を消す（1.2 系以前のサイトは、ファイルを差し替えた直後は今の版の索引を持たないので、起動処理が古い DB から作り直す）
+drop_cache_index() { docker exec -w /var/www/html "${EVO_APP_CONTAINER:-${EVO_VALIDATE_NAME:?EVO_VALIDATE_NAME が無い}-app}" sh -c 'rm -f temp/cache/*.idx.php'; }
 
-# php evo.php migrate（EvoSetup::upgrade()）で上げて確かめる。utf8mb3 のフィクスチャは変換を見送る
+# php evo.php migrate（EvoSetup::upgrade()）で上げて確かめる。3 つ目以降の引数は migrate にそのまま足す。
+# utf8mb3 のフィクスチャは変換を見送る
 # （変換は text 系の列を広げ、新規インストールの形と列の型が変わるため、diff の対象にならない。変換はこの脚では確かめず、upgrade_with_conversion で確かめる）
 upgrade_with_cli() {
     local tag="$1" charset="$2" second rc=0
-    local options=()
+    shift 2
+    local options=("$@")
     if [ "$charset" = "utf8mb3" ]; then
-        options=(--skip-utf8mb4)
+        options+=(--skip-utf8mb4)
     fi
     evo migrate ${options[@]+"${options[@]}"} || rc=$?
     if [ "$rc" -ne 0 ]; then
@@ -73,22 +78,6 @@ upgrade_with_conversion() {
     fi
 }
 
-# 検証の道具で、ランナーと create_tables.sql を手で流して上げる（1.2 系以前）
-upgrade_with_runner() {
-    local tag="$1" charset="$2" second
-    uf migrate
-    uf create-tables
-    uf snapshot "$work/after.tsv"
-    uf diff "$work/ref.tsv" "$work/after.tsv"
-
-    second="$(uf migrate)"
-    echo "$second"
-    if [ "$second" != "Nothing to migrate." ]; then
-        echo "::error::${tag} ${charset}: 2 回目の migrate で変化があった"
-        return 1
-    fi
-}
-
 upgrade_tag() {
     local tag="$1" charset suffix rc
     for charset in utf8mb3 utf8mb4; do
@@ -106,8 +95,9 @@ upgrade_tag() {
             echo "-- 本体の php evo.php migrate で上げる"
             upgrade_with_cli "$tag" "$charset"
         elif [ "$rc" -eq 2 ]; then
-            echo "-- 検証の道具のランナーで上げる"
-            upgrade_with_runner "$tag" "$charset"
+            echo "-- 本体の php evo.php migrate --convert-innodb で上げる"
+            drop_cache_index
+            upgrade_with_cli "$tag" "$charset" --convert-innodb
         else
             echo "::error::${tag} ${charset}: マイグレーションの記録を入れられなかった"
             return 1

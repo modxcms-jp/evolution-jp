@@ -170,19 +170,12 @@ class EvoMigrator
     }
 
     /**
-     * baseline を通していない DB か。baseline のファイルがあり、まだ適用していなければ true
-     * （記録の表が無い DB も baseline が未適用と見なす）。
-     * CLI の migrate は、この DB では止まり、Web のアップデーター（install/）へ案内する。
-     * CLI で上げて確かめた範囲が 1.3.0J からだけで、1.2 系以前の DB で要ることのある時差の直し方（EvoOffsetTimezone）も
-     * CLI では選べないため。
-     * 記録を読めないときは例外を投げる
+     * 1.0.0J より古い DB か。この DB は、今のコードの起動時のクエリが止まるので上げない（Web のアップデーターと CLI の migrate が呼ぶ）。
+     * 1.0.0J からある列で見分ける（site_plugin_events.priority はキャッシュの再生成で読む）
      */
-    public function requiresInstaller(): bool
+    public static function isUnsupportedOldDb(): bool
     {
-        if (!in_array(self::BASELINE_ID, $this->all(), true)) {
-            return false;
-        }
-        return !isset($this->applied()[self::BASELINE_ID]);
+        return !db()->fieldExists('priority', '[+prefix+]site_plugin_events');
     }
 
     /**

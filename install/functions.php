@@ -211,13 +211,6 @@ function guardInstallerRequest()
  *
  * @return int アップグレード可能なら1、新規インストールなら0
  */
-// 1.0.0J より古い DB は、新しいファイルを置いた時点で起動時のクエリが止まるので、直接アップデートさせない。
-// 1.0.0J からある列で見分ける（site_plugin_events.priority はキャッシュの再生成で読む）
-function isUnsupportedOldDb()
-{
-    return !db()->fieldExists('priority', '[+prefix+]site_plugin_events');
-}
-
 function isUpGradeable()
 {
     error_reporting(E_ALL & ~E_NOTICE);

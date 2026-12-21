@@ -20,12 +20,14 @@ $offsetTimezone = $parsedArgs['offset_timezone'];
 
 $migrator = new EvoMigrator();
 
-// baseline を通していない DB は、Web のアップデーター（install/）で上げる（EvoMigrator::requiresInstaller()）
-$problem = cli_baseline_problem('migrate');
-if ($problem !== null) {
-    cli_usage($problem);
-}
+// 1.0.0J より古い DB は上げない（Web のアップデーターと同じ確かめ）
 try {
+    if (EvoMigrator::isUnsupportedOldDb()) {
+        cli_usage(
+            'This database is from a version older than 1.0.0J and cannot be upgraded to this version. '
+            . 'The database has not been changed. Restore the previous site files.'
+        );
+    }
     $pendingMigrations = $migrator->pending();
 } catch (Throwable $e) {
     cli_usage('Error: ' . $e->getMessage());
@@ -67,6 +69,8 @@ try {
         // 時差の直し方は、移し替えのマイグレーションが未適用のときだけ渡す（選べない値は上の確かめで止めている）。
         // 移し替えが済んだサイトに時差の行が残っていても、選んだ値を当てない
         'offset_timezone_choice' => in_array(EvoOffsetTimezone::MIGRATION_ID, $pendingMigrations, true) ? $offsetTimezone : null,
+        // 設定にメールの文面が無いときに入れる文の言語。manager_language の行が無いサイトでは、設定の既定値（管理画面の言語と同じ）
+        'manager_language' => (string) evo()->config('manager_language', ''),
     ]);
 } catch (Throwable $e) {
     cli_usage('Error: ' . $e->getMessage());

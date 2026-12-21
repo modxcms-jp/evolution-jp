@@ -6,7 +6,7 @@
 //                               （既定の出力先は $EVO_WORK_DIR/fixture-<tag>.sql。utf8mb4 は -utf8mb4 が付く）
 //   load <file>                 検証用 DB の接頭辞つきの表をすべて消してから、フィクスチャを流し込む
 //                               （EVO_VALIDATE_NAME か EVO_DB_CONTAINER が必須）
-//   migrate                     CLI のガード（requiresInstaller）を通さずに、作業ツリーのランナーを流す
+//   migrate                     作業ツリーのランナーだけを流す（EvoSetup::upgrade() のほかの手順は通さない）
 //   record-migrations <tag>     release-<tag> のマイグレーションのファイルを、適用済みとして記録の表に入れる
 //                               （1.3.0J 以降のサイトの再現。ランナーが無いタグは何もせず終了コード 2）
 //   verify-upgrade <label>      php evo.php migrate のあとの DB と公開側を確かめる（落ちた確認は ::error::<label>: ... で出す）
@@ -387,9 +387,9 @@ function cmdLoad(args) {
 
 // --- migrate ---
 
-// CLI の起動処理（manager/includes/cli/bootstrap.php）を読み込み、ガードを通さずにランナーを流す。
+// CLI の起動処理（manager/includes/cli/bootstrap.php）を読み込み、ランナーだけを流す
+// （php evo.php migrate が行う確かめと残りの手順は通さない。baseline などを直すときの手作業の確かめに使う）。
 // キャッシュは消さない（system_cache の無い古い DB では clearCache() が処理ごと止めるため）。
-// ランナーだけを流す（php evo.php migrate が行う残りの手順は行わない）。
 // 出力は Applied <ID> / Nothing to migrate.、失敗は終了コード 1
 const MIGRATE_PHP = `
 define('EVO_CLI', true);

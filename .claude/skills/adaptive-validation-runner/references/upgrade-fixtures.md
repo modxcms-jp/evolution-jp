@@ -25,8 +25,8 @@
 | --- | --- |
 | `build <tag> [--out <file>] [--charset utf8mb3\|utf8mb4]` | `git show release-<tag>:<path>` で CREATE TABLE を取り出し、`upgrade-fixture-data.sql` を足して SQL を作る。出力先は `$EVO_WORK_DIR/fixture-<tag>.sql`（`--charset utf8mb4` は `fixture-<tag>-utf8mb4.sql`。作業用ディレクトリはリポジトリの外に置く）。元の文にある CREATE TABLE を 1 つでも取り出せなければ止まる。データの列は、そのタグの CREATE TABLE に合わせて外す（「フィクスチャのデータ」）。文字セットは「タグと CREATE TABLE の元」を見る |
 | `load <file>` | 接頭辞（`EVO_TABLE_PREFIX`、既定 `modx_`）の表をすべて消してから、ファイルを流し込む。`EVO_VALIDATE_NAME`（か `EVO_DB_CONTAINER`）が無いと止まる（既定のコンテナ名で別のセッションの表を消さないため）。消す前に、対象のコンテナ名と表の数を出す。管理者（ID 1）のパスワードは、流し込む前の DB の値を引き継ぐので、`admin` / `Passw0rd!2026` でログインできる |
-| `migrate` | アップデーターと同じく、CLI のガード（`EvoMigrator::requiresInstaller()`）を通さずに、作業ツリーのランナーを流す。アプリのコンテナで `manager/includes/cli/bootstrap.php` を読み込んでから `(new EvoMigrator())->run()` を呼ぶ。適用した ID を `Applied <ID>` で 1 行ずつ出し、失敗は ID とエラーを出して終了コード 1。キャッシュは消さない（`system_cache` の無い古い DB では `clearCache()` が処理ごと止めるため） |
-| `record-migrations <tag>` | `release-<tag>` の `manager/includes/migrations/` のファイルを、マイグレーションの記録の表に「適用済み」として入れる（表は `EvoMigrator::ensureTable()` で作る）。1.3.0J 以降のサイト（baseline を通して記録した DB）の再現で、CLI の `php evo.php migrate` が止まらないために要る。そのタグにランナー（`migrator.class.inc.php`）が無ければ（1.2 系以前）、何も記録せず終了コード 2。ランナーがあるのにファイルが 0 本なら失敗 |
+| `migrate` | 作業ツリーのランナーだけを流す（CLI の `php evo.php migrate` の確かめと、`EvoSetup::upgrade()` のほかの手順は通さない）。アプリのコンテナで `manager/includes/cli/bootstrap.php` を読み込んでから `(new EvoMigrator())->run()` を呼ぶ。適用した ID を `Applied <ID>` で 1 行ずつ出し、失敗は ID とエラーを出して終了コード 1。キャッシュは消さない（`system_cache` の無い古い DB では `clearCache()` が処理ごと止めるため） |
+| `record-migrations <tag>` | `release-<tag>` の `manager/includes/migrations/` のファイルを、マイグレーションの記録の表に「適用済み」として入れる（表は `EvoMigrator::ensureTable()` で作る）。1.3.0J 以降のサイト（baseline を通して記録した DB）の再現に使う（記録が無いと、`php evo.php migrate` は 1.2 系以前の DB と同じく baseline から流す）。そのタグにランナー（`migrator.class.inc.php`）が無ければ（1.2 系以前）、何も記録せず終了コード 2。ランナーがあるのにファイルが 0 本なら失敗 |
 | `verify-utf8mb4 <label>` | `php evo.php migrate --convert-utf8mb4` のあとを確かめる。接頭辞つきの表と文字列の列に `utf8mb4_general_ci` 以外が 0 件、`config.inc.php` の `database_connection_charset` が `utf8mb4`。落ちた確認は `::error::<label>: ...`、1 つでも落ちれば終了コード 1 |
 | `verify-upgrade <label>` | `php evo.php migrate` のあとを確かめる。`settings_version` が `version.inc.php` の版、`manager_login_log` の表がある、同梱のプラグイン（無効でない行）・スニペット・モジュールの版が `assets/` の `manifest.json` と同じ、`system_eventnames` が `manager/includes/setup/system_eventnames.sql` と同じ、公開側のトップが 200。落ちた確認は `::error::<label>: <確認の名前>` で出し、1 つでも落ちれば終了コード 1 |
 | `overlay <ref>` | app コンテナがマウントしている作業ツリー（古い版を入れたもの）に、`<ref>` を配布 zip と同じ形（`git archive`）で上書きする。新しい版に無いファイルは消さない（利用者が zip を上書きで展開するのと同じ）。今いる作業ツリーがマウントされていれば止まる（作業中の変更を消さないため）。上書きしたあと、OPcache が読み直すのを待つ。古い版のコードから上げるとき（「古い版のコードから上げる」）に使う |
@@ -57,19 +57,19 @@ EVO_VALIDATE_NAME=<名前> EVO_BIND_IP=<アドレス> EVO_WORK_DIR=<work> \
 | | 道具の `migrate` | CLI の `php evo.php migrate` |
 | --- | --- | --- |
 | 行うこと | ランナー（`EvoMigrator::run()`）だけ。1 本ずつ記録する | アップデート待ちのとき、アップデーターと同じ手順（`EvoSetup::upgrade()`）を最後まで行う。マイグレーションの記録は、すべての手順のあとでまとめて行う |
-| ガード | 通さない | 通る。baseline が記録されていない DB・InnoDB でない本体の表が残るのに `--convert-innodb` が無い DB・utf8mb4 の対象の表があるのに選択肢が無い・`config.inc.php` を書けない、のどれかで、何も変えずに終了コード 1 |
+| ガード | 通さない | 通る。1.0.0J より古い DB・InnoDB でない本体の表が残るのに `--convert-innodb` が無い DB・utf8mb4 の対象の表があるのに選択肢が無い・`config.inc.php` を書けない、のどれかで、何も変えずに終了コード 1 |
 | キャッシュ | 消さない | 最後の後片付けで消す |
 
-夜間の確認（`.github/validation/ci-upgrade.sh`）は、タグによって上げ方を分ける。
+夜間の確認（`.github/validation/ci-upgrade.sh`）は、どのタグも本体の `php evo.php migrate`（`EvoSetup::upgrade()`）で上げて `verify-upgrade` で確かめる。utf8mb3 のフィクスチャは `--skip-utf8mb4` で上げる（変換は text 系の列を広げ、新規インストールと列の型が変わるため、`diff` と両立しない）。タグによって付けるオプションが変わる。
 
-- 1.3.0J 以降: `record-migrations` で記録を入れ、本体の `php evo.php migrate`（`EvoSetup::upgrade()`）で上げて `verify-upgrade` で確かめる。utf8mb3 のフィクスチャは `--skip-utf8mb4` で上げる（変換は text 系の列を広げ、新規インストールと列の型が変わるため、`diff` と両立しない）。ランナーだけを流す確認は、1.2 系以前の経路と同じ baseline の確認になり二重になるので、この版からは CLI の経路だけにする
-- 1.2 系以前: 記録が無い DB を CLI の `migrate` が止める（Web のアップデーターの役）ので、道具の `migrate` と `create-tables` でアップデーターの順を手で再現する
+- 1.3.0J 以降: `record-migrations` で記録を入れてから上げる
+- 1.2 系以前: 記録の無い DB のまま、`--convert-innodb` を付けて上げる（1.0.0J〜1.1.0J は MyISAM で作られる。InnoDB の表だけのタグでは何もしない）。baseline は `upgrade()` の中のランナーが流す
 - どちらも、上げたあとに `diff` で新規インストールと比べ、2 回目の `migrate` が `Nothing to migrate.` だけを出すことを確かめる
 - 変換: 1.3.0J の utf8mb3 だけは、続けて `--convert-utf8mb4` で上げる脚も通し、`verify-utf8mb4` で確かめる（表の差は取らない）
 - 1.3.x の脚のデータ: 記録の表に baseline を入れてあるが、データは baseline より前の形のまま（baseline は流さない）。`manager_language` を `ja` に移すことの確認は、baseline を流す 1.2 系以前の経路だけで行う
 - タグの選び方: ランナーが入った最初の 1.3.0J と、最新のリリース。最新は毎週のリリースで差し替える（`upgrade-tags.txt` の冒頭）
 
-古い版の DB にランナーだけを流す確認は、道具の `migrate` を使う。CLI は、1.3.0J 以降のサイトを Web のアップデーターの代わりに上げるときと、開発中に足したマイグレーションを流すときに使う（CLI の README の `migrate`）。
+古い版の DB にランナーだけを流す確認（baseline を直すときなど）は、道具の `migrate` を使う。CLI は、1.0.0J 以降のサイトを Web のアップデーターの代わりに上げるときと、開発中に足したマイグレーションを流すときに使う（CLI の README の `migrate`）。
 
 ### load した直後は管理画面に入れないことがある
 

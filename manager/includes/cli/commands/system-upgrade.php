@@ -353,7 +353,7 @@ try {
     }
 
     // migrate が止まる条件（InnoDB でない表・utf8mb4 の選択など）を、差し替えの前に確かめる
-    $problem = cli_baseline_problem('system:upgrade') ?? cli_upgrade_preflight($convertUtf8mb4, $convertInnodb, 'system:upgrade');
+    $problem = cli_upgrade_preflight($convertUtf8mb4, $convertInnodb, 'system:upgrade');
     if ($problem !== null) {
         cli_usage($problem);
     }
