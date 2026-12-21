@@ -131,6 +131,8 @@ if (sessionv('is_upgradeable')) {
     $result = $setup->upgrade([
         'convert_utf8mb4' => (bool) sessionv('convert_to_utf8mb4', 1),
         'offset_timezone_choice' => (string) sessionv('offset_timezone_choice', ''),
+        // オプションの画面で聞いたサイトだけ値がある。聞いていなければ切り替えない
+        'switch_revostyle' => (bool) sessionv('switch_revostyle', 0),
         'elements' => $selectedElements,
         'manager_language' => (string) sessionv('managerlanguage', ''),
         'htaccess' => ['base_url' => MODX_BASE_URL, 'server_software' => serverv('SERVER_SOFTWARE', '')],
@@ -464,6 +466,21 @@ function render_setup_event(array $event)
                         $html .= ok(hsc($item['name']), lang($item['status']));
                     }
                 }
+            }
+            return $html;
+
+        case 'manager_theme':
+            if ($event['status'] === 'warning') {
+                return sprintf('<p><span class="notok">%s</span></p>', hsc(lang(
+                    $data['result'] === 'missing' ? 'revostyle_switch_missing' : 'revostyle_switch_failed'
+                )));
+            }
+            if ($event['status'] !== 'ok' || $data['result'] !== 'switched') {
+                return '';
+            }
+            $html = $data['system'] ? sprintf('<p>%s</p>', hsc(lang('revostyle_switched'))) : '';
+            if ($data['users'] > 0) {
+                $html .= sprintf('<p>%s</p>', hsc(sprintf(lang('revostyle_switched_users'), $data['users'])));
             }
             return $html;
 

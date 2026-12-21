@@ -9,6 +9,7 @@
     [+convert_innodb_notice+]
     [+convert_utf8mb4_option+]
     [+offset_timezone_option+]
+    [+revostyle_switch_option+]
     [+install_sample_site+]
 
     <p class="buttonlinks">

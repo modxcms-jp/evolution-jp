@@ -578,7 +578,7 @@ function installerSessionKeys()
         'database_collation', 'database_charset',
         'adminname', 'adminemail', 'adminpass', 'adminpassconfirm', 'adminpass_hash', 'managerlanguage',
         'chkagree', 'installdata',
-        'convert_to_utf8mb4', 'offset_timezone_choice', 'installer_cleanup',
+        'convert_to_utf8mb4', 'offset_timezone_choice', 'switch_revostyle', 'installer_cleanup',
     ], EvoElementInstaller::TYPES);
 }
 

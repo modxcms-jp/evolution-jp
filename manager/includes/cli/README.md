@@ -92,7 +92,7 @@ php evo.php skill:sync --skill=issue-resolver
 `migrate` は、サイトがアップデート待ち（`manager/includes/migrations/` に未適用のマイグレーションがある、または DB の `settings_version` が本体のバージョンと違う）のときに、Web のアップデーター（`install/`）と同じ手順を最後まで行います。1.3.0J 以降のサイトは、ファイルを差し替えたあと、このコマンドだけで上げられます。開発中に足したマイグレーションを流すときも同じです。
 - 使い方: `php evo.php migrate [--convert-utf8mb4|--skip-utf8mb4]`。ウェブサーバーと同じユーザーで実行してください（`config.inc.php` を書き直し、キャッシュのファイルを消すため。別のユーザーで動かすと、書き直したファイルの所有者が変わり、ウェブ側から書けなくなることがあります）。
 - アップデート待ちでなければ、`Nothing to migrate.` と表示して何もしません（終了コード 0）。
-- 行う手順は、マイグレーション → `install/sql/create_tables.sql`（足りない表を作る）→ イベント名の同期 → utf8mb4 への変換 → `config.inc.php` の書き直し → 同梱の要素の入れ直し → 非公開の印の計算し直し → メールの文面の補い・`settings_version` の更新・マイグレーションの記録 → キャッシュの後片付け、です（順序の正本は `EvoSetup::upgrade()`）。手順ごとに 1 行ずつ表示します。
+- 行う手順は、マイグレーション → `install/sql/create_tables.sql`（足りない表を作る）→ イベント名の同期 → utf8mb4 への変換 → `config.inc.php` の書き直し → 同梱の要素の入れ直し → 非公開の印の計算し直し → メールの文面の補い・管理画面のテーマの切り替え・`settings_version` の更新・マイグレーションの記録 → キャッシュの後片付け、です（順序の正本は `EvoSetup::upgrade()`）。手順ごとに 1 行ずつ表示します。
 
   ```
   Applied 20261214_120000_add_login_history_menu
@@ -117,6 +117,7 @@ php evo.php skill:sync --skill=issue-resolver
   - 記録や一覧を読めない（マイグレーションの ID が 100 文字を超えるなど）: `Error: ...`。
 - マイグレーションは、すべての手順が済んでからまとめて記録します。途中で失敗したら（マイグレーションの失敗は `Migration <ID> failed: <エラー>`）、標準エラーに表示して終了コード 1 で終わり、何も記録しません。公開側はアップデート待ち（503）のままです。原因を直してもう一度流すと、最初からやり直します（マイグレーションは何度流してもよいように書かれています）。
 - `.htaccess` は書き換えません（CLI ではサイトの設置場所が分からないため）。無い・書き換えの規則が無いときは `Warning: .htaccess ...` を標準エラーに表示します（終了コードは 0 のまま）。管理画面でフレンドリー URL をオンにしてシステム設定を保存するか、Web のアップデーターを通してください。
+- 管理画面のテーマが RevoStyle のサイト（`settings_version` が 1.3.3 以前。システム設定かユーザーごとの設定）は、聞かずに AuroraFlow に変更し、`Switched the manager theme from RevoStyle to AuroraFlow (system setting: yes, users: 2)` を表示します（Web のアップデーターはオプション画面で選べます）。AuroraFlow のフォルダーがないとき・設定を読み書きできないときは変更せず、`Warning: did not switch the manager theme ...` を標準エラーに表示します（終了コードは 0 のまま）。条件は [`assets/docs/migrations.md`](../../../assets/docs/migrations.md) の「RevoStyle から AuroraFlow への切り替え」です。
 - 同梱の要素は、Web のアップデーターのオプション画面の初めの選択と同じものを入れ直します（利用者が無効にしたプラグインは入れません）。時差の直し方は選べません（決められないサイトでは、上のとおり何も変えずに止まります）。
 - 進行はシステムログ（出どころ `Upgrade`）に残ります。`config.inc.php` を書けなかったときも、中身（DB のパスワードを含む）は表示しません。
 - マイグレーションの部分は、同時に 2 回走らないよう `GET_LOCK()` を使い、30 秒待っても取れなければ失敗にします（そのあとの手順のあいだはロックを持ちません）。
