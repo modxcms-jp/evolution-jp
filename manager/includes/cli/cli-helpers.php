@@ -847,6 +847,149 @@ function upgrade_rmdir($path)
 }
 
 /**
+ * サイトのファイル一式の zip（--backup-zip）から除くフォルダーを、$baseDir からの相対パス（末尾に /）にそろえる。
+ * サイトの外・サイトのフォルダーそのもの・.. を含むものは除く。$dirs は絶対パス（無いフォルダーも可）
+ */
+function upgrade_backup_excludes($baseDir, array $dirs)
+{
+    $baseDir = rtrim(str_replace('\\', '/', $baseDir), '/') . '/';
+    $realBase = realpath($baseDir);
+    $realBase = $realBase === false ? null : rtrim(str_replace('\\', '/', $realBase), '/') . '/';
+    $result = [];
+    foreach ($dirs as $dir) {
+        $dir = rtrim(str_replace('\\', '/', (string) $dir), '/') . '/';
+        $rel = null;
+        if (strpos($dir, $baseDir) === 0) {
+            $rel = substr($dir, strlen($baseDir));
+        } elseif ($realBase !== null && ($real = realpath($dir)) !== false) {
+            $real = rtrim(str_replace('\\', '/', $real), '/') . '/';
+            if (strpos($real, $realBase) === 0) {
+                $rel = substr($real, strlen($realBase));
+            }
+        }
+        if ($rel === null || $rel === '' || in_array('..', explode('/', $rel), true) || in_array('.', explode('/', rtrim($rel, '/')), true)) {
+            continue;
+        }
+        $result[] = $rel;
+    }
+    $result = array_values(array_unique($result));
+    sort($result);
+    return $result;
+}
+
+/**
+ * サイトのファイル一式の zip に入れるものを集める。$excludes（upgrade_backup_excludes() の値）のフォルダーには入らない。
+ * シンボリックリンクはたどらず、ふつうのファイルでないものと合わせて skipped に入れる。
+ * 返す値: files（ファイルの相対パス）、empty_dirs（入れるものが無いフォルダー。末尾に /）、
+ * skipped（入れないリンクなど）、unreadable（読めないファイル・フォルダー）、bytes（files の大きさの合計）
+ */
+function upgrade_backup_scan($baseDir, array $excludes)
+{
+    $result = ['files' => [], 'empty_dirs' => [], 'skipped' => [], 'unreadable' => [], 'bytes' => 0];
+    upgrade_backup_scan_dir(rtrim($baseDir, '/') . '/', '', $excludes, $result);
+    return $result;
+}
+
+/**
+ * upgrade_backup_scan() の中身。$rel は $baseDir からの相対パス（'' か、末尾に /）
+ */
+function upgrade_backup_scan_dir($baseDir, $rel, array $excludes, array &$result)
+{
+    $entries = @scandir($baseDir . $rel);
+    if ($entries === false) {
+        $result['unreadable'][] = $rel;
+        return;
+    }
+    $included = 0;
+    foreach ($entries as $name) {
+        if ($name === '.' || $name === '..') {
+            continue;
+        }
+        $path = $rel . $name;
+        $full = $baseDir . $path;
+        if (in_array($path . '/', $excludes, true)) {
+            continue;
+        }
+        if (is_link($full)) {
+            $result['skipped'][] = $path;
+            continue;
+        }
+        if (is_dir($full)) {
+            upgrade_backup_scan_dir($baseDir, $path . '/', $excludes, $result);
+            $included++;
+            continue;
+        }
+        if (!is_file($full)) {
+            $result['skipped'][] = $path;
+            continue;
+        }
+        if (!is_readable($full)) {
+            $result['unreadable'][] = $path;
+            continue;
+        }
+        $result['files'][] = $path;
+        $result['bytes'] += (int) filesize($full);
+        $included++;
+    }
+    if ($included === 0 && $rel !== '') {
+        $result['empty_dirs'][] = $rel;
+    }
+}
+
+/**
+ * upgrade_backup_scan() で集めたものを $zipFile に書く。zip の中のパスはサイトのフォルダーからの相対パス
+ * （配布 zip と同じく、上にフォルダーを置かない）で、ファイルの権限も入れる。
+ * 書けたら null、書けなければ理由を返す（作りかけの zip は残さない）
+ */
+function upgrade_backup_zip($baseDir, array $scan, $zipFile)
+{
+    $baseDir = rtrim($baseDir, '/') . '/';
+    if (!class_exists('ZipArchive')) {
+        return 'The zip extension (ZipArchive) is not available.';
+    }
+    if (file_exists($zipFile)) {
+        return "{$zipFile} already exists.";
+    }
+    $zip = new ZipArchive();
+    $opened = $zip->open($zipFile, ZipArchive::CREATE | ZipArchive::EXCL);
+    if ($opened !== true) {
+        return "Cannot create {$zipFile} (ZipArchive error {$opened}).";
+    }
+    $failed = null;
+    foreach ($scan['empty_dirs'] as $dir) {
+        if (!$zip->addEmptyDir(rtrim($dir, '/'))) {
+            $failed = "Cannot add {$dir}";
+            break;
+        }
+    }
+    if ($failed === null) {
+        foreach ($scan['files'] as $rel) {
+            // 集めたあとで消えた・読めなくなったファイル。PHP 8 の addFile() は警告も出すので、先に確かめて理由を返す
+            if (!is_file($baseDir . $rel) || !is_readable($baseDir . $rel) || !$zip->addFile($baseDir . $rel, $rel)) {
+                $failed = "Cannot read {$rel}";
+                break;
+            }
+            $mode = @fileperms($baseDir . $rel);
+            if ($mode !== false) {
+                $zip->setExternalAttributesName($rel, ZipArchive::OPSYS_UNIX, ($mode & 0xFFFF) << 16);
+            }
+        }
+    }
+    // addFile() はファイルを close() のときに読むので、読めない・書けない（空きが無いなど）は close() の戻り値に出る
+    if ($failed === null && !@$zip->close()) {
+        $failed = 'Cannot write the zip: ' . $zip->getStatusString();
+    } elseif ($failed !== null) {
+        $zip->unchangeAll();
+        @$zip->close();
+    }
+    if ($failed !== null) {
+        @unlink($zipFile);
+        return $failed;
+    }
+    return null;
+}
+
+/**
  * 通信の応答の状態（200 など）。最後の HTTP/ の行で見る（リダイレクトのあとの行）。無ければ 0
  */
 function upgrade_http_status(array $headers)
