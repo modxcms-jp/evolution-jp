@@ -78,7 +78,8 @@ try {
     // .htaccess は書き換えない（CLI ではサイトの設置場所が分からず、RewriteBase を誤るため）。状態だけが出来事で返る。
     // 時差の直し方は渡さない（上の確かめで、選ぶ必要のあるサイトは止めている）
     $result = $setup->upgrade([
-        // 対象の表が無いときは、Web の既定と同じく行う（DB の既定の文字セットをそろえる）
+        // 選ばなかったとき（文字セットが utf8mb4 でない表が無く、上の確かめで止まらなかったとき）は、Web の既定と同じく変換の手順を通す。
+        // 変える表が無いので、表も DB の既定も変わらない
         'convert_utf8mb4' => $convertUtf8mb4 ?? true,
         // 管理画面のテーマが RevoStyle のサイトは、聞かずに AuroraFlow へ切り替える（Web はオプションの画面で聞く）
         'switch_revostyle' => true,

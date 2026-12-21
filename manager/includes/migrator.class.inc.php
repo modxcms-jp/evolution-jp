@@ -275,6 +275,63 @@ class EvoMigrator
     }
 
     /**
+     * 本体の表の utf8mb4 への変換の見立て（表名は接頭辞つき、名前の順）。選び方は utf8mb4Plan()
+     *
+     * @return array|null ['convert' => string[], 'align' => string[]]。読めなければ null
+     */
+    public static function utf8mb4CorePlan(string $prefix): ?array
+    {
+        $rs = db()->query(
+            EvoMigrationHelper::tableCharsetQuery(sprintf(
+                "t.TABLE_SCHEMA = '%s' AND t.TABLE_NAME IN (%s)",
+                db()->escape(db()->dbase),
+                self::coreTableNamesIn($prefix)
+            )) . ' ORDER BY t.TABLE_NAME',
+            false
+        );
+        if (!$rs) {
+            return null;
+        }
+        $rows = [];
+        while ($row = db()->getRow($rs)) {
+            $rows[] = $row;
+        }
+        return self::utf8mb4Plan($rows);
+    }
+
+    /**
+     * EvoMigrationHelper::tableCharsetQuery() の行から、utf8mb4 への変換で変える表を選ぶ。
+     *
+     * - convert: 文字セットが utf8mb4 でない表。変換が要る理由で、利用者に変換を選ばせるのはこれがあるときだけ
+     * - align: 文字セットは utf8mb4 で、照合順序が utf8mb4_general_ci でない表。convert があるときだけ、
+     *   変換で照合順序を utf8mb4_general_ci にそろえる（一部だけ変えると、表をまたいで比べる SQL が
+     *   Illegal mix of collations になるため）。convert が無ければ空で、照合順序だけが違うサイトは何も変えない
+     *
+     * 照合順序の無い表（開けない表など）は選ばない。照合順序があって文字セットを求められない表は convert に入れる
+     *
+     * @return array{convert: string[], align: string[]}
+     */
+    public static function utf8mb4Plan(array $rows): array
+    {
+        $plan = ['convert' => [], 'align' => []];
+        foreach ($rows as $row) {
+            $collation = (string) $row['TABLE_COLLATION'];
+            if ($collation === '') {
+                continue;
+            }
+            if ($row['CHARACTER_SET_NAME'] !== 'utf8mb4') {
+                $plan['convert'][] = $row['TABLE_NAME'];
+            } elseif ($collation !== 'utf8mb4_general_ci') {
+                $plan['align'][] = $row['TABLE_NAME'];
+            }
+        }
+        if (!$plan['convert']) {
+            $plan['align'] = [];
+        }
+        return $plan;
+    }
+
+    /**
      * InnoDB でない本体の表が残っているか。
      * 読めないときは、止めない側（false）に倒す
      */
