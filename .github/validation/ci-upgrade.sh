@@ -26,6 +26,8 @@ uf() { node .github/validation/upgrade-fixture.js "$@"; }
 
 # アプリのコンテナで本体の CLI を流す（EVO_APP_CONTAINER が無ければ lib.js と同じ <EVO_VALIDATE_NAME>-app）
 evo() { docker exec -w /var/www/html "${EVO_APP_CONTAINER:-${EVO_VALIDATE_NAME:?EVO_VALIDATE_NAME が無い}-app}" php evo.php "$@"; }
+# キャッシュの索引を消す（1.2 系以前のサイトは、ファイルを差し替えた直後は今の版の索引を持たないので、起動処理が古い DB から作り直す）
+drop_cache_index() { docker exec -w /var/www/html "${EVO_APP_CONTAINER:-${EVO_VALIDATE_NAME:?EVO_VALIDATE_NAME が無い}-app}" sh -c 'rm -f temp/cache/*.idx.php'; }
 
 # php evo.php migrate（EvoSetup::upgrade()）で上げて確かめる。3 つ目以降の引数は migrate にそのまま足す。
 # utf8mb3 のフィクスチャは変換を見送る
@@ -94,6 +96,7 @@ upgrade_tag() {
             upgrade_with_cli "$tag" "$charset"
         elif [ "$rc" -eq 2 ]; then
             echo "-- 本体の php evo.php migrate --convert-innodb で上げる"
+            drop_cache_index
             upgrade_with_cli "$tag" "$charset" --convert-innodb
         else
             echo "::error::${tag} ${charset}: マイグレーションの記録を入れられなかった"
