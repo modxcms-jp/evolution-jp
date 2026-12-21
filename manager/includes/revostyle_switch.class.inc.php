@@ -1,5 +1,6 @@
 <?php
 
+require_once __DIR__ . '/migration_helper.class.inc.php';
 require_once __DIR__ . '/migrator.class.inc.php';
 require_once __DIR__ . '/version_requirement.class.inc.php';
 
@@ -18,7 +19,8 @@ final class EvoRevoStyleSwitch
 
     /**
      * settings_version と、RevoStyle を使っているか（システム設定かユーザーごとの設定のどちらか）から、切り替えの対象かを決める。
-     * settings_version が '0' か空（設定を一度も保存していない）のサイトは 1.3.3 以前なので対象にする
+     * settings_version が '0' か空のサイトはバージョンが分からない（新規インストールのあと設定を保存していないサイトも含む）ので、
+     * 1.3.3 以前とみなして対象にする
      */
     public static function applies(string $settingsVersion, bool $usesFrom): bool
     {
@@ -37,7 +39,8 @@ final class EvoRevoStyleSwitch
      */
     public static function pending(): bool
     {
-        $usesFrom = self::systemTheme() === self::FROM || self::userCount() > 0;
+        $m = new EvoMigrationHelper();
+        $usesFrom = $m->setting('manager_theme') === self::FROM || self::userCount($m) > 0;
         return self::applies((new EvoMigrator())->settingsVersion(), $usesFrom);
     }
 
@@ -57,18 +60,29 @@ final class EvoRevoStyleSwitch
      */
     public static function apply(): array
     {
-        $system = self::systemTheme() === self::FROM;
-        $users = self::userCount();
+        $m = new EvoMigrationHelper();
+        $system = $m->setting('manager_theme') === self::FROM;
+        $users = self::userCount($m);
+        $to = db()->escape(self::TO);
         // 片方だけ替わった状態を残さない
-        self::query('START TRANSACTION');
+        $m->exec('START TRANSACTION');
         try {
             if ($system) {
-                self::update('system_settings', "setting_name='manager_theme'");
+                $m->exec(sprintf(
+                    "UPDATE %s SET setting_value='%s' WHERE setting_name='manager_theme'",
+                    $m->table('system_settings'),
+                    $to
+                ));
             }
             if ($users > 0) {
-                self::update('user_settings', self::userWhere());
+                $m->exec(sprintf(
+                    "UPDATE %s SET setting_value='%s' WHERE %s",
+                    $m->table('user_settings'),
+                    $to,
+                    self::userWhere()
+                ));
             }
-            self::query('COMMIT');
+            $m->exec('COMMIT');
         } catch (Throwable $e) {
             db()->query('ROLLBACK', false);
             throw $e;
@@ -76,48 +90,19 @@ final class EvoRevoStyleSwitch
         return ['system' => $system, 'users' => $users];
     }
 
-    private static function update(string $table, string $where): void
-    {
-        self::query(sprintf(
-            "UPDATE %s SET setting_value='%s' WHERE %s",
-            db()->getFullTableName($table),
-            db()->escape(self::TO),
-            $where
-        ));
-    }
-
-    /** システム設定の manager_theme。行が無ければ null（既定のテーマ） */
-    private static function systemTheme(): ?string
-    {
-        $row = db()->getRow(self::query(
-            'SELECT setting_value FROM ' . db()->getFullTableName('system_settings') . " WHERE setting_name='manager_theme'"
-        ), 'assoc');
-        return $row ? (string) $row['setting_value'] : null;
-    }
-
     /** ユーザーごとの設定で RevoStyle を選んでいるユーザーの数 */
-    private static function userCount(): int
+    private static function userCount(EvoMigrationHelper $m): int
     {
-        $row = db()->getRow(self::query(
-            'SELECT COUNT(*) AS n FROM ' . db()->getFullTableName('user_settings') . ' WHERE ' . self::userWhere()
-        ), 'assoc');
-        return (int) ($row['n'] ?? 0);
+        $rows = $m->rows(sprintf(
+            'SELECT COUNT(*) AS n FROM %s WHERE %s',
+            $m->table('user_settings'),
+            self::userWhere()
+        ));
+        return (int) ($rows[0]['n'] ?? 0);
     }
 
     private static function userWhere(): string
     {
         return "setting_name='manager_theme' AND setting_value='" . db()->escape(self::FROM) . "'";
-    }
-
-    /**
-     * 失敗したら例外を投げる（DBAPI の既定の query() は、失敗するとその場で処理を終えるため）
-     */
-    private static function query(string $sql)
-    {
-        $rs = db()->query($sql, false);
-        if ($rs === false) {
-            throw new RuntimeException('Query failed: ' . db()->getLastError());
-        }
-        return $rs;
     }
 }
