@@ -66,7 +66,7 @@ if (!window.EvoContextMenu) {
                 return;
             }
             if (current && current.menu === menu) {
-                close('inside');
+                close(true);
             } else if (menu.matches(':popover-open')) {
                 menu.hidePopover();
             }
@@ -80,11 +80,10 @@ if (!window.EvoContextMenu) {
             current = null;
         }
 
-        // 開いているメニューを閉じる。focus は、開いた要素（opener）へフォーカスを戻すか:
-        //   'opener': 戻す（Esc・Tab・Enter）
-        //   'inside': フォーカスがメニューの中にあるときだけ戻す（項目を押した・スクロールなど。閉じるとフォーカスの行き場が無くなる）
-        //   'none': 戻さない（メニューの外を押した・別のメニューを開く）
-        function close(focus) {
+        // 開いているメニューを閉じる。returnFocus が真なら、フォーカスがメニューの中にあるとき、開いた要素（opener）へ戻す
+        // （Esc・Tab・Enter・項目を押した・スクロールなど。閉じるとフォーカスの行き場が無くなる）。
+        // 偽なら戻さない（メニューの外を押した・別のメニューを開く）
+        function close(returnFocus) {
             if (!current) {
                 return;
             }
@@ -95,7 +94,7 @@ if (!window.EvoContextMenu) {
             if (menu.matches(':popover-open')) {
                 menu.hidePopover();
             }
-            if ((focus === 'opener' || (focus === 'inside' && inside)) && opener && opener.isConnected) {
+            if (returnFocus && inside && opener && opener.isConnected) {
                 opener.focus({preventScroll: true});
             }
         }
@@ -152,7 +151,7 @@ if (!window.EvoContextMenu) {
         // ボタンのメニュー（ContextMenu::forButton()。メニューの要素に data-menu-below）は、anchor（ボタン）の下に、ボタンの端にそろえて出す。
         // 下と横にはみ出すぶんだけ画面の中へ戻す
         api.open = function (menu, opts) {
-            close('none');
+            close(false);
             // 位置を測るため、先に開いて原点に置く（popover は閉じていると大きさが 0）
             menu.style.left = '0px';
             menu.style.top = '0px';
@@ -202,7 +201,7 @@ if (!window.EvoContextMenu) {
         // 項目の配列 items（{label, onSelect, danger}）から、rootEl の中のメニューを作り直して開く。opts は open() と同じ（label はメニューの aria-label）。
         // 項目が無いときは開かない。opener を渡さないときは、今フォーカスのある要素へ、閉じたときにフォーカスを戻す
         api.openItems = function (rootEl, items, opts) {
-            close('none');
+            close(false);
             if (!items.length) {
                 return;
             }
@@ -225,7 +224,7 @@ if (!window.EvoContextMenu) {
                 el.textContent = item.label;
                 el.addEventListener('click', function () {
                     // 項目の処理（prompt やダイアログ）のフォーカス移動を邪魔しないよう、先に閉じてフォーカスを戻す
-                    close('opener');
+                    close(true);
                     item.onSelect();
                 });
                 menu.appendChild(el);
@@ -243,7 +242,7 @@ if (!window.EvoContextMenu) {
                 return;
             }
             if (current && current.menu === menu && focus === undefined) {
-                close('none');
+                close(false);
                 return;
             }
             api.open(menu, {
@@ -340,18 +339,18 @@ if (!window.EvoContextMenu) {
                     // 開いたキーの押しっぱなし（リピート）で、最初の項目を実行しない
                     if (index !== -1 && !e.repeat) {
                         e.preventDefault();
-                        close('opener');
+                        close(true);
                         items[index].click();
                     }
                     return;
                 case 'Escape':
                     e.preventDefault();
-                    close('opener');
+                    close(true);
                     return;
                 case 'Tab':
                     // 次の要素へは移らせず、開いた要素へ戻す
                     e.preventDefault();
-                    close('opener');
+                    close(true);
                     return;
                 default:
                     return;
@@ -366,7 +365,7 @@ if (!window.EvoContextMenu) {
         // ボタンのメニューは、ここで閉じると続く click で開き直すので、ボタンの click に任せる
         document.addEventListener('mousedown', function (e) {
             if (current && !current.menu.contains(e.target) && !(e.target.closest && e.target.closest('[data-menu-button]'))) {
-                close('none');
+                close(false);
             }
         }, true);
 
@@ -378,16 +377,16 @@ if (!window.EvoContextMenu) {
                 toggleButton(button);
                 return;
             }
-            close('inside');
+            close(true);
         });
 
         // 右クリック（ツリーなど）・シェルが画面やモーダルを替えたとき（戻る・進む）も閉じる
         document.addEventListener('contextmenu', function () {
-            close('none');
+            close(false);
         });
         ['evoshell:load', 'evoshell:unload', 'evoshell:modalclose'].forEach(function (name) {
             document.addEventListener(name, function () {
-                close('inside');
+                close(true);
             });
         });
 
@@ -395,19 +394,19 @@ if (!window.EvoContextMenu) {
         document.addEventListener('scroll', function (e) {
             if (current && current.scrollEl === e.target
                 && (current.scrollEl.scrollTop !== current.scrollTop || current.scrollEl.scrollLeft !== current.scrollLeft)) {
-                close('inside');
+                close(true);
             }
         }, true);
 
         window.addEventListener('resize', function () {
-            close('inside');
+            close(true);
         });
 
         // iframe の中を押しても、親のページには click が届かない。フォーカスが iframe に移ったら閉じる
         window.addEventListener('blur', function () {
             setTimeout(function () {
                 if (document.activeElement && document.activeElement.tagName === 'IFRAME') {
-                    close('none');
+                    close(false);
                 }
             }, 0);
         });
