@@ -57,7 +57,7 @@ https のときだけ働く。`EvoRememberLogin::enabled()` が、設定 `rememb
 
 ## 表
 
-`manager_login_tokens`（定義は `install/sql/create_tables.sql`）。
+`manager_login_tokens`（定義は `manager/includes/setup/create_tables.sql`）。
 
 | 列 | 内容 |
 | --- | --- |

@@ -22,7 +22,7 @@ CLI の使い方の詳細は [`manager/includes/cli/README.md`](../../manager/in
 | ランナー | `manager/includes/migrator.class.inc.php` | 未適用を名前順に流して記録する。`GET_LOCK()` で同時に 2 回走らせない（30 秒待って取れなければ失敗）。アップデーターは、流してから記録するまでのあいだはロックを持たない（記録は重なっても壊れない） |
 | 補助 | `manager/includes/migration_helper.class.inc.php` | マイグレーションの関数に渡される `EvoMigrationHelper` |
 | CLI | `php evo.php migrate` / `migrate:status` / `make:migration` | 使い方は CLI の README |
-| 最終形の定義 | `install/sql/create_tables.sql`、`install/sql/system_eventnames.sql` | 表の定義とイベント名。毎回そろえる |
+| 最終形の定義 | `manager/includes/setup/create_tables.sql`、`manager/includes/setup/system_eventnames.sql` | 表の定義とイベント名。毎回そろえる。新規インストールもアップデートも、ここだけを読む |
 
 `system_eventnames.sql` に同梱のイベントを足すときは、1000 より小さい空き番号を使う。1001 以上は AUTO_INCREMENT で利用者の独自イベントに割り当てられる領域なので、同梱では使わない。
 
@@ -31,8 +31,8 @@ CLI の使い方の詳細は [`manager/includes/cli/README.md`](../../manager/in
 1. InnoDB でない本体の表の確かめ（残っていれば、何も変えずに中断する。変換は Web のアップデーターの「変換の段」だけが行う。下の「テーブルのエンジン（InnoDB）」）
 2. 時差の直し方の適用（時差と PHP の時間帯から時間帯を決められないサイトで、直し方が渡されたときだけ。Web はオプション画面の選択を渡す。CLI は渡さず、こうしたサイトでは流す前に止まる）
 3. ランナー（未適用のマイグレーションを流す。この時点では記録しない）
-4. `install/sql/create_tables.sql`（`CREATE TABLE IF NOT EXISTS`。新しい表を作る）
-5. イベント名の同期（`install/sql/system_eventnames.sql`）
+4. `manager/includes/setup/create_tables.sql`（`CREATE TABLE IF NOT EXISTS`。新しい表を作る）
+5. イベント名の同期（`manager/includes/setup/system_eventnames.sql`）
 6. utf8mb4 への変換（Web はオプション画面の選択、CLI は `--convert-utf8mb4` / `--skip-utf8mb4`）。変換を選ばせるのは、文字セットが utf8mb4 でない本体の表（utf8・latin1 など）があるときだけ。変換すると、その表に加えて、照合順序が `utf8mb4_general_ci` でない本体の表もそろえ、すべて `utf8mb4_general_ci` にする（一部だけ変えると、表をまたいで比べる SQL が Illegal mix of collations になるため）。Web と CLI は、変換する表と、照合順序だけをそろえる表を分けて挙げる。文字セットがすでにすべて utf8mb4 で照合順序だけが違うサイト（MySQL 8 の既定の `utf8mb4_0900_ai_ci`、`utf8mb4_bin` など）は、選ばせず、表も DB の既定も変えない。日本語は正しく入り、変えると並び順や比較が変わって戻せないため。見立ての正本は `EvoMigrator::utf8mb4Plan()` の 1 か所で、Web の一覧・CLI の止まる条件・変換の処理が同じこれを使う
 7. ここまでの SQL に失敗があれば、ここで終える
 8. `config.inc.php` の書き直し
@@ -42,7 +42,7 @@ CLI の使い方の詳細は [`manager/includes/cli/README.md`](../../manager/in
 12. エラーが無ければ、`.htaccess` の確かめ（Web は無ければ置き、規則が無ければ足す。CLI は書き換えずに、無い・規則が無いときに警告する）
 13. キャッシュの後片付け
 
-Web と CLI の違いは、`upgrade()` に渡すオプション（utf8mb4 への変換・時差の直し方・入れ直す要素の選択・`.htaccess` を書き換えるか・RevoStyle を切り替えるか）と、結果の出し方（画面か、1 行ずつの表示か）、ログの書き先（インストールのログか、システムログか）だけ。手順のメソッドは画面に何も出さず、セッションも読まない。表の定義などは `install/` にあるので、CLI で上げるときも `install/` が要る。
+Web と CLI の違いは、`upgrade()` に渡すオプション（utf8mb4 への変換・時差の直し方・入れ直す要素の選択・`.htaccess` を書き換えるか・RevoStyle を切り替えるか）と、結果の出し方（画面か、1 行ずつの表示か）、ログの書き先（インストールのログか、システムログか）だけ。手順のメソッドは画面に何も出さず、セッションも読まない。手順が読む表の定義・イベント名・`config.inc.php` の雛形と、SQL を流すクラス（`EvoSqlParser`）・utf8mb4 と InnoDB への変換のクラス（`EvoUtf8mb4Converter`・`EvoInnodbConverter`）は `manager/includes/` にあるので、`install/` を消したサイトも CLI で上げられる。
 
 ### RevoStyle から AuroraFlow への切り替え
 
@@ -61,7 +61,7 @@ Web と CLI の違いは、`upgrade()` に渡すオプション（utf8mb4 への
 
 ### テーブルのエンジン（InnoDB）
 
-本体のテーブル（`EvoMigrator::coreTables()` の 38 個。接頭辞つき）は InnoDB（`ROW_FORMAT=DYNAMIC`）にそろえる。新規インストールは、`create_tables.sql` の各表を `sqlParser` が InnoDB で作り、記録の表（`ensureTable()`）も InnoDB で作る。MyISAM の表が残る古いサイトは、アップデーターが、マイグレーションを流す前に InnoDB に変換する。そのため、マイグレーションは必ず InnoDB の本体の表の上で流れる。
+本体のテーブル（`EvoMigrator::coreTables()` の 38 個。接頭辞つき）は InnoDB（`ROW_FORMAT=DYNAMIC`）にそろえる。新規インストールは、`create_tables.sql` の各表を `EvoSqlParser` が InnoDB で作り、記録の表（`ensureTable()`）も InnoDB で作る。MyISAM の表が残る古いサイトは、アップデーターが、マイグレーションを流す前に InnoDB に変換する。そのため、マイグレーションは必ず InnoDB の本体の表の上で流れる。
 
 - **変換の段**: アップデーターの状態確認（summary）と実行（install）のあいだに、InnoDB でない本体の表があるときだけ入る専用の段（`action=convert`）。オプションの画面には、変換する表の数・表ごとの大きさと合計・時間の目安が知らせとして出る（選ぶ欄は無い。変換は省けない）。画面は表を 1 つずつ `install/convert.innodb.php`（JSON の入口。`op=convert` で 1 表を変換、`op=status` で残りと進みを読む）に送り、プログレスバー（済んだ表の大きさの割合）と、済んだ表・残りの表を出す。全部済むと実行の段へ自動で進む。ブラウザを閉じても、アップデーターを開き直せば残りの表から続く。
 - **表の中の進み**: 変換中の表の進みは、読める DB だけ出る。全体のバーは済んだ表の大きさの割合なので、大きな表を変換しているあいだは止まって見える。その間の進みは、別の「このテーブルの中の進み」で出る（MariaDB は段階が変わると 0% に戻ることがある）。
@@ -80,7 +80,7 @@ Web と CLI の違いは、`upgrade()` に渡すオプション（utf8mb4 への
 
 ### DB の既定の文字セット
 
-接続の `SET CHARACTER SET utf8mb4` は、`character_set_connection` を DB の既定の文字セットにする。DB の既定が latin1 などのままだと、表が utf8mb4 でも日本語が `?` で保存される。そのため、DB の既定を utf8mb4 にする処理を `convert2utf8mb4::convertDb()` の 1 つに置き、2 か所から呼ぶ。
+接続の `SET CHARACTER SET utf8mb4` は、`character_set_connection` を DB の既定の文字セットにする。DB の既定が latin1 などのままだと、表が utf8mb4 でも日本語が `?` で保存される。そのため、DB の既定を utf8mb4 にする処理を `EvoUtf8mb4Converter::convertDb()` の 1 つに置き、2 か所から呼ぶ。
 
 - 既存のサイトを上げるときの変換（上の手順 6。`EvoSetup::convertToUtf8mb4()`）: 利用者が変換を選び、表を 1 つでも変えたとき（DB の既定がすでに `utf8mb4_general_ci` なら何もしない）、`ALTER DATABASE ... COLLATE utf8mb4_general_ci` にする
 - 新規インストール: 選んだ文字セットが utf8mb4 で、DB の既定がそうでないとき、表を作る前に、選んだ照合順序で既定を utf8mb4 にする（`prepareDatabaseDefaultForInstall()`）。既定がすでに utf8mb4 なら何もしない（照合順序も変えない）。この変更は既存の表に影響せず、これから作る表の既定だけが変わる
@@ -202,13 +202,12 @@ settings 権限のある人がいないと、管理画面からはアップデ�
 手順 2 の代わりに、CLI の `php evo.php migrate` でも上げられる。アップデート待ちのときに、アップデーターと同じ手順を最後まで行う（使い方と表示は CLI の README）。baseline が記録済みのサイト（1.3.0J 以降）が対象で、開発中に足したマイグレーションを流すときも同じコマンドを使う。次のときは、何も変えずに止まる。
 
 - baseline が記録されていない DB（1.2 系以前）: Web のアップデーターで上げる。InnoDB への変換が要ることが多く、CLI で上げて確かめた範囲も 1.3.0J からだけのため
-- `install/` の要るファイルが無い: 表の定義などが `install/` にあるため。配布物の `install/` を置いてやり直す
 - InnoDB でない本体の表が残っている: 表名を出す。変換は Web のアップデーターの変換の段だけが行う
 - 時差と PHP の時間帯から時間帯を決められない（移し替えのマイグレーションが未適用のサイトだけ）: 直し方の `php evo.php db:query ...` を含む文を出す。どれかを実行してから流し直す
 - utf8mb4 への変換の対象の表（文字セットが utf8mb4 でない本体の表。上の手順 6）があるのに、`--convert-utf8mb4` も `--skip-utf8mb4` も付けていない: 変換は時間がかかり、text 系の列の型が広がって戻せない（下の「既知の差」）ので、選ばせる。対象が無ければ何も付けずに進む
 - `config.inc.php` を書けない: ウェブサーバーと同じユーザーで実行する
 
-手順 1 と 2 は、`php evo.php system:upgrade` でまとめて行える（このコマンドを含む版、1.4 以降が入ったサイトから）。リリースの取得、DB とファイルのバックアップ、`manager/`・`install/`・ルートのファイル・`assets/` の差し替え、続けて新しいコードの `php evo.php migrate`（手順 2 の代わり）まで行い、途中で失敗したらファイルを自動で戻す。`install/` が無いサイトでも動き、終わると `install/` を消す。使い方・オプション・戻し方は CLI の README（`manager/includes/cli/README.md`）を参照する。手順の正本はこの節に残し、README には繰り返さない。
+手順 1 と 2 は、`php evo.php system:upgrade` でまとめて行える（このコマンドを含む版、1.4 以降が入ったサイトから）。リリースの取得、DB とファイルのバックアップ、`manager/`・`install/`・ルートのファイル・`assets/` の差し替え、続けて新しいコードの `php evo.php migrate`（手順 2 の代わり）まで行い、途中で失敗したらファイルを自動で戻す。`install/` は、サイトにあるときだけ差し替える（無いサイトには置かない）。使い方・オプション・戻し方は CLI の README（`manager/includes/cli/README.md`）を参照する。手順の正本はこの節に残し、README には繰り返さない。
 
 CLI は `.htaccess` を書き換えない（サイトの設置場所が分からず、`RewriteBase` を誤るため）。無い・書き換えの規則が無いときは警告を出すので、管理画面でフレンドリー URL をオンにしてシステム設定を保存するか、Web のアップデーターを通す。管理画面のテーマが RevoStyle のサイトは、聞かずに AuroraFlow に変更する（上の「RevoStyle から AuroraFlow への切り替え」）。時差の直し方と入れ直す要素は選べない（要素は Web のオプション画面の既定と同じで、利用者が無効にしたプラグインは入れない。時差を決められないサイトでは、何も流す前に、移し替えのマイグレーションが止まるときと同じ直し方を含む文（`EvoOffsetTimezone::failureMessage()`）で止まる。既定の直し方を黙って当てない）。
 

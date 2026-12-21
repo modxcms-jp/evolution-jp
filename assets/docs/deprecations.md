@@ -106,7 +106,7 @@ PR・Issue: #1893。設定 `session.cookie.lifetime` の削除は、下の「ses
 - 下書きの中身（`site_revision.content` にシリアライズした `pub_date`・`unpub_date` とチェックサム）も、同じく時差を引く。採用・復元で `site_content` に書き戻されるため
 - アップデートが途中で止まっても、やり直すと続きから進む（二重に引かない）
 - 戻せない値: 保存のたびにずれた予約の日時と、過去に予約公開した文書の公開日時（`publishedon`）。「公開日を自動で入れる」（`auto_pub_date`）で入った過去の公開日（`pub_date`。公開した本当の時刻が入っていた）も、時差を引くので、その分早く表示される（予約の動きには影響しない。`publishedon` はそのまま）
-- `install/tpl/config.inc.tpl` の `date_default_timezone_set('Asia/Tokyo')` を外した（アップデーターが `config.inc.php` を書き直すので、既存のサイトからも消える）。`extra.config.php` でタイムゾーンを設定していたサイトは、移し替えのときの値が `site_timezone` に入り、以後は設定が優先する
+- 設定ファイルの雛形の `date_default_timezone_set('Asia/Tokyo')` を外した（アップデーターが `config.inc.php` を書き直すので、既存のサイトからも消える）。`extra.config.php` でタイムゾーンを設定していたサイトは、移し替えのときの値が `site_timezone` に入り、以後は設定が優先する
 
 PR・Issue: #1852・#2025・#2048
 
@@ -648,6 +648,26 @@ PR・Issue: #2306
 - `OnManagerNodeRender` に渡る行は、開いているフォルダーでも閉じた HTML になった
 
 PR・Issue: #2341
+
+### インストーラーの表の定義・雛形・クラスの場所
+
+アップデートが読む表の定義・イベント名・設定ファイルの雛形と、SQL を流すクラス・utf8mb4 への変換のクラス・InnoDB への変換のクラスを、`install/` から `manager/includes/` へ移した。警告: なし。古い場所に新しいファイルを読むだけのファイルや、古いクラス名の別名は置いていない。`install/` を消したサイトでも `php evo.php migrate` で上げられ、`php evo.php system:upgrade` は `install/` の無いサイトに `install/` を置かなくなった。
+
+| 前の場所 | 今の場所 | クラス名 |
+| --- | --- | --- |
+| `install/sql/create_tables.sql` | `manager/includes/setup/create_tables.sql` | — |
+| `install/sql/system_eventnames.sql` | `manager/includes/setup/system_eventnames.sql` | — |
+| `install/tpl/config.inc.tpl` | `manager/includes/setup/config.inc.tpl`（`EvoConfigFile::templatePath()`） | — |
+| `install/sqlParser.class.php` | `manager/includes/sql_parser.class.inc.php` | `SqlParser` → `EvoSqlParser` |
+| `install/convert2utf8mb4.php` | `manager/includes/utf8mb4_converter.class.inc.php` | `convert2utf8mb4` → `EvoUtf8mb4Converter` |
+| `install/convert2innodb.php` | `manager/includes/innodb_converter.class.inc.php` | `convert2innodb` → `EvoInnodbConverter` |
+
+- `EvoSqlParser::intoDB()` は SQL のファイルの絶対パスを受け取る（ファイル名だけを渡すと `install/sql/` から読む動きは無い）
+- `convert2utf8mb4` の `getPlan()`・`getTargetTables()` と `convert2innodb` の `getTablesToConvert()` は無い。`EvoSetup::utf8mb4Plan()`・`EvoMigrator::coreTables()`・`EvoMigrator::nonInnodbCoreTables()` を使う
+- `EvoInnodbConverter::tableProgress()` の `unavailable_reason` は、文言ではなく理由のコード（`privilege`・`disabled`・`stages`）を返す
+- 上書きで更新したサイトに古い場所のファイル（上の表の前の場所のうち `install/convert2innodb.php` を除く 5 つ。1.3.x までが配布した）が残っていれば、アップデートのマイグレーション（`20261221_100000_remove_install_setup_files`）が消す。`install/` のほかのファイルには触らない。消せなかったときはアップデートを止めず、システムログに警告を残し、グローバル設定の確認の「残っているファイル」に出す。`install/tpl/config.inc.tpl` を手で書き換えていたサイトでも消える（書き換えは、これまでも配布物の上書きで消えていた）
+
+PR・Issue: #2352
 
 ## 1.3 で消した・変えたもの
 
