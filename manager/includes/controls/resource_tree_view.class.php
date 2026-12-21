@@ -32,8 +32,8 @@ final class ResourceTreeView
     private const TEMPLATE = <<<'EOT'
 <div id="node[+id+]" class="tree-node" data-id="[+id+]" data-parent="[+parent+]" data-title="[+pagetitle+]" data-preview-url="[+url+]"
  data-published="[+published+]" data-deleted="[+deleted+]" data-draft="[+hasdraft+]" data-has-children="[+haschildren+]" data-screen="[+screen+]">
-<div class="tree-row[+rowclass+]"[+expanded+]>[+toggle+]<img class="tree-node-icon" src="[+icon+]" title="[+_lang_click_to_context+]"
-><span class="treeNode" title="[+alt+]">[+draftDisplay+][+nodetitleDisplay+]</span>[+pageIdDisplay+]</div>[+children+]</div>
+<div class="tree-row[+rowclass+]" role="treeitem" tabindex="-1"[+expanded+]>[+toggle+]<img class="tree-node-icon" src="[+icon+]" alt=""
+ aria-hidden="true" title="[+_lang_click_to_context+]"><span class="treeNode" title="[+alt+]">[+draftDisplay+][+nodetitleDisplay+]</span>[+pageIdDisplay+]</div>[+children+]</div>
 
 EOT;
 
@@ -231,8 +231,9 @@ EOT;
             // is-out-of-scope: 動かせない・移動先にできない行（文書グループで届かない、許可するリソースの範囲の外）
             'rowclass' => ($expandable ? '' : ' is-leaf') . ($row['isfolder'] ? ' is-folder' : '')
                 . ($row['has_access'] && manager()->isInAllowedDocs($id) ? '' : ' is-out-of-scope'),
-            // 開いているか。子の入れ物を隠すのも、開閉を保存するのも、この属性で決まる（shell.css・evo-tree.js・resource-tree.js）
-            'expanded' => $expandable ? sprintf(' aria-expanded="%s"', $open ? 'true' : 'false') : '',
+            // 開いているか。子の入れ物を隠すのも、開閉を保存するのも、この属性で決まる（shell.css・evo-tree.js・resource-tree.js）。
+            // aria-owns は、行のすぐ後ろに置く子の入れ物を、読み上げで行の子にする
+            'expanded' => $expandable ? sprintf(' aria-expanded="%s" aria-owns="c%s"', $open ? 'true' : 'false', $id) : '',
             'toggle' => $expandable ? $this->toggle($row, $open) : '',
             'icon' => $this->icon($row),
             '_lang_click_to_context' => lang('click_to_context'),
@@ -241,7 +242,7 @@ EOT;
             'nodetitleDisplay' => sessionv('tree_sortby') === 'id' ? "{$number} {$title}" : "{$title} {$number}",
             'pageIdDisplay' => '',
             'children' => $expandable ? sprintf(
-                '<div id="c%s" class="tree-children">%s</div>',
+                '<div id="c%s" class="tree-children" role="group">%s</div>',
                 $id,
                 $open ? self::CHILDREN_MARK : ''
             ) : '',
@@ -252,7 +253,7 @@ EOT;
     private function toggle(array $row, bool $open): string
     {
         $icon = ($row['has_child_folders'] ?? true) ? ($open ? 'tree_minusnode' : 'tree_plusnode') : 'tree_blanknode';
-        return sprintf('<img class="tree-toggle" src="%s">&nbsp;', style($icon));
+        return sprintf('<img class="tree-toggle" src="%s" alt="">&nbsp;', style($icon));
     }
 
     private function nodeTitle(array $row): string
@@ -296,8 +297,8 @@ EOT;
         if (!isset($icons[$draft])) {
             return '';
         }
-        $title = $draft === 'failed' ? sprintf(' title="%s"', hsc(lang('tree_draft_adopt_failed'))) : '';
-        return sprintf('&nbsp;<img src="%s"%s>&nbsp;', style($icons[$draft]), $title);
+        $title = $draft === 'failed' ? hsc(lang('tree_draft_adopt_failed')) : '';
+        return sprintf('&nbsp;<img src="%s" alt="%s"%s>&nbsp;', style($icons[$draft]), $title, $title === '' ? '' : " title=\"{$title}\"");
     }
 
     private function icon(array $row)
@@ -366,7 +367,7 @@ EOT;
             return '';
         }
         return sprintf(
-            '<div class="moreNode tree-row is-leaf" data-offset="%d"><img src="%s">&nbsp;<span class="emptyNode">%s</span></div>',
+            '<div class="moreNode tree-row is-leaf" role="treeitem" tabindex="-1" data-offset="%d"><img src="%s" alt="">&nbsp;<span class="emptyNode">%s</span></div>',
             $offset,
             style('tree_deletedpage'),
             str_replace('[+count+]', $remaining, lang('tree_show_more'))
@@ -376,7 +377,7 @@ EOT;
     private function emptyRow(): string
     {
         return sprintf(
-            '<div class="tree-row is-leaf"><img src="%s">&nbsp;<span class="emptyNode">%s</span></div>',
+            '<div class="tree-row is-leaf"><img src="%s" alt="">&nbsp;<span class="emptyNode">%s</span></div>',
             style('tree_deletedpage'),
             lang('empty_folder')
         );

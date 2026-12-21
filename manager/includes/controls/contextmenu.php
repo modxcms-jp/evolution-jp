@@ -66,7 +66,7 @@ class ContextMenu
         } else {
             $action = "EvoShell.go('{$action}')";
         }
-        $action = " onmouseover=\"this.className='cntxMnuItemOver';\" onmouseout=\"this.className='cntxMnuItem';\" onclick=\"{$action}; EvoContextMenu.hide('{$this->id}');\"";
+        $action = " onmouseover=\"this.className='cntxMnuItemOver';\" onmouseout=\"this.className='cntxMnuItem';\" onclick=\"EvoContextMenu.hide('{$this->id}'); {$action};\"";
         if ($disabled) {
             $action = "";
         }

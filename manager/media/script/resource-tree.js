@@ -40,7 +40,11 @@
             syncTreeToggleAll();
         },
         activate: node => activateTreeRow(node.dataset),
-        menu: openTreeMenu
+        menu: openTreeMenu,
+        current: function () {
+            var doc = paneDocument();
+            return doc ? doc.id : null;
+        }
     });
 
     window.EvoResourceTree = {
@@ -124,18 +128,16 @@
         }
     }
 
-    // 右クリックメニュー（共通のメニュー ContextMenu。開閉・位置・キーボードは EvoContextMenu）を開く
-    function openTreeMenu(node, event) {
+    // 右クリックメニュー（共通のメニュー ContextMenu。開閉・位置・キーボードは EvoContextMenu）を開く。
+    // at は押した位置か、メニューキーのときの名前の要素（evo-tree.js）。閉じたら行へフォーカスを戻す
+    function openTreeMenu(node, at) {
         var menu = document.getElementById('mx_contextmenu');
         var target = EvoDocumentActions.fromRow(treeNodeId(node), node.dataset);
         menuDocument = target.doc;
         // 項目は、リソースの状態で出し分ける（決まりは一覧の行メニューと同じ DocumentMenu の表）
         EvoDocumentActions.applyMenuState(menu, target.state);
         menu.querySelector('.cntxMnuTitle').textContent = target.doc.title || '\u00a0';
-        EvoContextMenu.open(menu, {x: event.clientX, y: event.clientY, rtl: treeConfig.rtl});
-        event.preventDefault();
-        // 同じクリック・右クリックが document に届いて、すぐ閉じないようにする
-        event.stopPropagation();
+        EvoContextMenu.open(menu, Object.assign({rtl: treeConfig.rtl, opener: rows.rowOf(node)}, at));
     }
 
     // 並べ替えの小窓
@@ -216,7 +218,7 @@
             }
             var selected = selectedTreeLabelSelector();
             rootDrawn = request;
-            root.innerHTML = html;
+            rows.setRows(html);
             // メニューの「読み込み中」（menu.php の reloadtree()）
             var elm = document.getElementById('buildText');
             if (elm) {
@@ -548,6 +550,7 @@
 
     // シェルで画面を移ったとき・ページ全体を読んだときに、本文の文書をツリーで選ぶ
     document.addEventListener('evoshell:load', function (event) {
+        rows.markCurrent();
         // 同じ画面の取り直し（EvoShell.reloadPane()）では、開いているフォルダーを変えない
         if (event.detail && event.detail.reloaded) {
             selectPaneDocument();

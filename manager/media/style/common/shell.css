@@ -328,7 +328,8 @@ body.evo-shell #treeRoot {
     border-style: solid;
 }
 
-#treeRoot .treeNode:not(:hover) {
+/* キーで移った行（:focus-visible）の名前は、枠の色を tree.css が決める */
+#treeRoot .treeNode:not(:hover, .tree-row:focus-visible > *) {
     border-color: transparent;
 }
 
