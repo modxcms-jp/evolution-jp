@@ -278,6 +278,8 @@ final class UpgradeHelpersTest extends TestCase
         $this->assertSame("'/usr/bin/php' '/var/www/evo.php' migrate", upgrade_migrate_command('/usr/bin/php', '/var/www/evo.php', null));
         $this->assertStringEndsWith(' migrate --convert-utf8mb4', upgrade_migrate_command('php', 'evo.php', true));
         $this->assertStringEndsWith(' migrate --skip-utf8mb4', upgrade_migrate_command('php', 'evo.php', false));
+        $this->assertStringEndsWith(' migrate --convert-utf8mb4 --convert-innodb', upgrade_migrate_command('php', 'evo.php', true, true));
+        $this->assertStringEndsWith(' migrate --convert-innodb', upgrade_migrate_command('php', 'evo.php', null, true));
     }
 
     public function testStatusLineIsTheHttpLineNotTheLastHeader(): void
