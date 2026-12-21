@@ -48,7 +48,7 @@ $state = EvoInstallPreflight::databaseState($db_name, $table_prefix);
 if ($state === 'in_use') {
     exit(databaseTestResult(false, lang('status_failed_table_prefix_already_in_use')));
 }
-if ($state === 'missing' && !EvoInstallPreflight::createDatabase($db_name, $db_charset, $db_collation)) {
+if ($state === 'missing' && !EvoInstallPreflight::createDatabase($db_name, $db_collation)) {
     exit(databaseTestResult(false, lang('status_failed_could_not_create_database')));
 }
 

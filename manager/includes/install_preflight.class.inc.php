@@ -12,13 +12,15 @@ require_once __DIR__ . '/snapshot_store.class.inc.php';
  * Web のインストーラーの接続の画面（install/connection.*test.php）と事前の確かめの画面（install/actions/summary.php）が使う。
  *
  * - どのメソッドも画面に何も出さず、セッションも読まない。結果は値で返し、文にするのは呼ぶ側（言語のキーは呼ぶ側が選ぶ）
- * - 読むだけのもの（requiredTablesExist()・databaseState()・checks() など）と、変えるもの（createDatabase()・prepareDirectories()）を分ける
+ * - DB とファイルを変えるのは createDatabase()（DB を作る）と prepareDirectories()（ディレクトリとキャッシュのファイルを作る）。
+ *   ほかは中身を変えない。ただし connect()・databaseState() は接続の先と選ぶ DB を変え、
+ *   checks() は config.inc.php が無ければ仮の中身で作って書き込めるかを見て、消す
  * - 手順（DB とファイルを変えるもの）と並びは EvoSetup が持つ
  */
 final class EvoInstallPreflight
 {
-    // 接頭辞に使える文字。表の一覧の部品（EvoDbTables）が扱える名前と同じ
-    private const PREFIX_PATTERN = '/\A[0-9A-Za-z_]+\z/';
+    // 接頭辞に使える文字（空も可）。表の一覧の部品（EvoDbTables）が扱える名前と同じ
+    private const PREFIX_PATTERN = '/\A[0-9A-Za-z_]*\z/';
 
     /**
      * システムの動作に必須の表。1 つでも欠けていれば、アップデートでなく新規インストールとみなす
@@ -59,7 +61,7 @@ final class EvoInstallPreflight
     }
 
     /**
-     * DB サーバーへつなぎ直す（DB は選ばない）。前の接続は閉じる。
+     * DB サーバーへつなぎ直す（DB は選ばない。前に決めた DB 名も空にする）。前の接続は閉じる。
      * 空の値は空のまま使い、保存済みの接続先の値に戻さない
      */
     public static function connect(string $host, string $user, string $password, int $timeout = 2): bool
@@ -69,6 +71,7 @@ final class EvoInstallPreflight
             db()->conn->close();
             db()->conn = null;
         }
+        db()->dbase = '';
         db()->hostname = $host;
         db()->username = $user;
         db()->password = $password;
@@ -109,7 +112,7 @@ final class EvoInstallPreflight
     }
 
     /**
-     * 入力の接頭辞をそろえる（前後の空白を除き、末尾の _ を 1 つにする。空は空のまま）
+     * 入力の接頭辞をそろえる（前後の空白を除き、末尾の _ を 1 つにする。空は空のまま使う）
      */
     public static function normalizePrefix(string $prefix): string
     {
@@ -127,20 +130,20 @@ final class EvoInstallPreflight
      */
     public static function inputProblem(string $dbName, string $collation, string $prefix): string
     {
-        if (!preg_match('/\A[A-Za-z0-9_$-]{1,64}\z/', $dbName)) {
+        if (!self::validDbName($dbName)) {
             return 'db_name';
         }
-        if (!preg_match('/\A[A-Za-z0-9_]{1,64}\z/', $collation)) {
+        if (!self::validCollation($collation)) {
             return 'collation';
         }
-        if (!preg_match(self::PREFIX_PATTERN, $prefix)) {
+        if (!self::validPrefix($prefix)) {
             return 'prefix';
         }
         return '';
     }
 
     /**
-     * DB と接頭辞の状態。inputProblem() を通った値で呼ぶ。
+     * DB と接頭辞の状態。inputProblem() を通った値で呼ぶ（通らない値は InvalidArgumentException）。
      * 状態を見るために DB を選び、接続の DB 名と接頭辞をこの値にする（DB の中身は変えない）
      *
      * @return string 'missing'（DB を選べない）・'free'（接頭辞の site_content が無い）・
@@ -149,6 +152,9 @@ final class EvoInstallPreflight
      */
     public static function databaseState(string $dbName, string $prefix): string
     {
+        if (!self::validDbName($dbName) || !self::validPrefix($prefix)) {
+            throw new InvalidArgumentException('Invalid database name or table prefix');
+        }
         if (!@db()->select_db($dbName)) {
             return 'missing';
         }
@@ -174,14 +180,17 @@ final class EvoInstallPreflight
     }
 
     /**
-     * DB を作る。inputProblem() を通った値で呼ぶ
+     * DB を作る（文字セットは照合順序の頭の部分）。inputProblem() を通った値で呼ぶ（通らない値は InvalidArgumentException）
      */
-    public static function createDatabase(string $dbName, string $charset, string $collation): bool
+    public static function createDatabase(string $dbName, string $collation): bool
     {
+        if (!self::validDbName($dbName) || !self::validCollation($collation)) {
+            throw new InvalidArgumentException('Invalid database name or collation');
+        }
         return (bool) @db()->conn->query(sprintf(
             "CREATE DATABASE `%s` CHARACTER SET '%s' COLLATE %s",
             db()->escape($dbName),
-            db()->escape($charset),
+            db()->escape(EvoSetup::charsetOf($collation)),
             db()->escape($collation)
         ));
     }
@@ -225,9 +234,9 @@ final class EvoInstallPreflight
     }
 
     /**
-     * 事前の確かめ（読むだけ）。prepareDirectories() のあとに呼ぶ。
+     * 事前の確かめ。prepareDirectories() のあとに呼ぶ。
      * 「〜があるか」の行は、無いときだけ入る（あれば次の「書き込めるか」の行で足りる）。
-     * config.inc.php が無いときは、仮の中身で作って書き込めるかを見て、消す
+     * config.inc.php が無いときは、仮の中身で作って書き込めるかを見て、消す（ディレクトリとファイルはほかに変えない）
      *
      * @return array<int, array{key: string, ok: bool}> key は install/langs/ の言語のキー。並びは画面に出す順
      */
@@ -301,18 +310,36 @@ final class EvoInstallPreflight
         if (trim($email) === '') {
             return 'email';
         }
-        return self::passwordProblem($password, [$username, $email]);
+        $reason = self::passwordProblem($password, [$username, $email]);
+        return $reason === '' ? '' : 'password_' . $reason;
     }
 
     /**
      * 管理者のパスワードの誤り（決まりは管理画面と同じ EvoPasswordPolicy）。$words は含めてはいけない値（ログイン名・メールアドレス）
      *
-     * @return string '' か 'password_<EvoPasswordPolicy::check() の理由>'
+     * @return string '' か EvoPasswordPolicy::check() の理由
      */
     public static function passwordProblem(string $password, array $words): string
     {
-        $reason = EvoPasswordPolicy::check($password, array_map('strval', $words));
-        return $reason === '' ? '' : 'password_' . $reason;
+        return EvoPasswordPolicy::check($password, array_map('strval', $words));
+    }
+
+    // DB 名に使える文字（`$`・`-` も可）
+    private static function validDbName(string $dbName): bool
+    {
+        return (bool) preg_match('/\A[A-Za-z0-9_$-]{1,64}\z/', $dbName);
+    }
+
+    // 照合順序の名前の形（頭に文字セットの名前があること）
+    private static function validCollation(string $collation): bool
+    {
+        return (bool) preg_match('/\A[A-Za-z0-9_]{1,64}\z/', $collation)
+            && EvoSetup::charsetOf($collation) !== '';
+    }
+
+    private static function validPrefix(string $prefix): bool
+    {
+        return (bool) preg_match(self::PREFIX_PATTERN, $prefix);
     }
 
     /**

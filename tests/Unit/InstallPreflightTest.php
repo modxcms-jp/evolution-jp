@@ -51,7 +51,8 @@ final class InstallPreflightTest extends TestCase
             '照合順序の引用符' => ['evodb', "utf8mb4_general_ci'", 'modx_', 'collation'],
             '接頭辞の -' => ['evodb', 'utf8mb4_general_ci', 'my-site_', 'prefix'],
             '接頭辞の $' => ['evodb', 'utf8mb4_general_ci', 'a$_', 'prefix'],
-            '接頭辞が空' => ['evodb', 'utf8mb4_general_ci', '', 'prefix'],
+            '接頭辞が空は通る' => ['evodb', 'utf8mb4_general_ci', '', ''],
+            '照合順序に文字セットが無い' => ['evodb', '_general_ci', 'modx_', 'collation'],
             'DB 名を先に見る' => ['', '', '', 'db_name'],
         ];
     }
@@ -106,16 +107,193 @@ final class InstallPreflightTest extends TestCase
     public function testPasswordProblemUsesWords(): void
     {
         $this->assertSame('', EvoInstallPreflight::passwordProblem('Passw0rd!2026', ['', '']));
-        $this->assertSame('password_context', EvoInstallPreflight::passwordProblem('owner@example.com', ['', 'owner@example.com']));
+        $this->assertSame('context', EvoInstallPreflight::passwordProblem('owner@example.com', ['', 'owner@example.com']));
     }
 
-    public function testRequiredTablesHavePrefixPlaceholder(): void
+    /**
+     * @dataProvider databaseStates
+     */
+    public function testDatabaseState(bool $selectable, bool $siteContent, ?array $tables, array $rowTables, string $expected): void
     {
-        $tables = EvoInstallPreflight::requiredTables();
-        $this->assertContains('[+prefix+]system_settings', $tables);
-        $this->assertContains('[+prefix+]site_content', $tables);
-        foreach ($tables as $table) {
-            $this->assertStringStartsWith('[+prefix+]', $table);
+        $db = $this->fakeDb();
+        $db->selectable = $selectable;
+        $db->siteContent = $siteContent;
+        $db->tables = $tables;
+        $db->rowTables = $rowTables;
+        $this->assertSame($expected, EvoInstallPreflight::databaseState('evodb', 'modx_'));
+        if ($selectable) {
+            $this->assertSame('evodb', $db->dbname);
+            $this->assertSame('modx_', $db->table_prefix);
         }
+    }
+
+    public function databaseStates(): array
+    {
+        return [
+            'DB を選べない' => [false, false, [], [], 'missing'],
+            '接頭辞の site_content が無い' => [true, false, [], [], 'free'],
+            '表があり、どれも空' => [true, true, ['modx_site_content', 'modx_system_settings'], [], 'leftover'],
+            '表のどれかに行がある' => [true, true, ['modx_site_content', 'modx_system_settings'], ['modx_system_settings'], 'in_use'],
+            '一覧を読めない' => [true, true, null, [], 'in_use'],
+            '中身を確かめられない表がある' => [true, true, ['modx_site_content', 'modx_broken'], [], 'in_use'],
+        ];
+    }
+
+    /**
+     * @dataProvider invalidStateInputs
+     */
+    public function testDatabaseStateRejectsInvalidNames(string $dbName, string $prefix): void
+    {
+        $db = $this->fakeDb();
+        $this->expectException(InvalidArgumentException::class);
+        try {
+            EvoInstallPreflight::databaseState($dbName, $prefix);
+        } finally {
+            $this->assertSame([], $db->queries);
+        }
+    }
+
+    public function invalidStateInputs(): array
+    {
+        return [
+            'DB 名' => ['evo`db', 'modx_'],
+            '接頭辞' => ['evodb', "modx'_"],
+        ];
+    }
+
+    public function testCreateDatabaseUsesTheCharsetOfTheCollation(): void
+    {
+        $db = $this->fakeDb();
+        $this->assertTrue(EvoInstallPreflight::createDatabase('evo485_new', 'utf8mb4_unicode_ci'));
+        $this->assertSame(
+            ["CREATE DATABASE `evo485_new` CHARACTER SET 'utf8mb4' COLLATE utf8mb4_unicode_ci"],
+            $db->conn->queries
+        );
+    }
+
+    /**
+     * @dataProvider invalidCreateInputs
+     */
+    public function testCreateDatabaseRejectsInvalidNames(string $dbName, string $collation): void
+    {
+        $db = $this->fakeDb();
+        $this->expectException(InvalidArgumentException::class);
+        try {
+            EvoInstallPreflight::createDatabase($dbName, $collation);
+        } finally {
+            $this->assertSame([], $db->conn->queries);
+        }
+    }
+
+    public function invalidCreateInputs(): array
+    {
+        return [
+            'DB 名' => ['evo;db', 'utf8mb4_general_ci'],
+            '照合順序' => ['evodb', 'utf8mb4_general_ci; DROP'],
+            '文字セットが無い' => ['evodb', '_bin'],
+        ];
+    }
+
+    /** @var mixed */
+    private $savedModx;
+
+    protected function tearDown(): void
+    {
+        if ($this->savedModx !== null) {
+            $GLOBALS['modx'] = $this->savedModx[0];
+        }
+    }
+
+    // DB には触れず、問い合わせの文で結果を返すだけの仮の db()
+    private function fakeDb()
+    {
+        $this->savedModx = [$GLOBALS['modx'] ?? null];
+        $db = new class {
+            public $dbase = '';
+            public $dbname = '';
+            public $table_prefix = '';
+            public $selectable = true;
+            public $siteContent = false;
+            public $tables = [];
+            public $rowTables = [];
+            public $queries = [];
+            public $conn;
+            private $pending = [];
+
+            public function __construct()
+            {
+                $this->dbname = &$this->dbase;
+                $this->conn = new class {
+                    public $queries = [];
+
+                    public function query($sql)
+                    {
+                        $this->queries[] = $sql;
+                        return true;
+                    }
+                };
+            }
+
+            public function select_db($name)
+            {
+                $this->queries[] = "USE {$name}";
+                return $this->selectable;
+            }
+
+            public function tableExists($table)
+            {
+                $this->queries[] = "EXISTS {$table}";
+                return $this->siteContent ? 1 : 0;
+            }
+
+            public function query($sql, $watchError = true)
+            {
+                $this->queries[] = $sql;
+                if (strpos($sql, 'SHOW TABLE STATUS') === 0) {
+                    if ($this->tables === null) {
+                        return false;
+                    }
+                    $this->pending = array_map(static function ($name) {
+                        return ['Name' => $name];
+                    }, $this->tables);
+                    return 'list';
+                }
+                if (preg_match('/FROM `([^`]+)`/', $sql, $m)) {
+                    if ($m[1] === 'modx_broken') {
+                        return false;
+                    }
+                    return in_array($m[1], $this->rowTables, true) ? 'rows' : 'empty';
+                }
+                return false;
+            }
+
+            public function getRow($rs)
+            {
+                return array_shift($this->pending) ?: false;
+            }
+
+            public function count($rs)
+            {
+                return $rs === 'rows' ? 1 : 0;
+            }
+
+            public function freeResult($rs)
+            {
+            }
+
+            public function escape($value)
+            {
+                return $value;
+            }
+        };
+        $GLOBALS['modx'] = new class ($db) {
+            public $db;
+
+            public function __construct($db)
+            {
+                $this->db = $db;
+            }
+        };
+        return $db;
     }
 }

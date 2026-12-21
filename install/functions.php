@@ -525,15 +525,15 @@ function installerAdminPasswordError($password, $confirm)
     if ($password !== $confirm) {
         return lang('alert_adminpassword_mismatch');
     }
-    $problem = EvoInstallPreflight::passwordProblem($password, [
+    $reason = EvoInstallPreflight::passwordProblem($password, [
         (string) sessionv('adminname', ''),
         (string) sessionv('adminemail', ''),
     ]);
-    if ($problem === '') {
+    if ($reason === '') {
         return '';
     }
     return sprintf(
-        lang('password_error_' . substr($problem, strlen('password_'))),
+        lang('password_error_' . $reason),
         EvoPasswordPolicy::MIN_LENGTH,
         EvoPasswordPolicy::MAX_BYTES,
         EvoPasswordPolicy::RECOMMENDED_LENGTH
