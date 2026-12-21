@@ -174,10 +174,10 @@ if (sessionv('is_upgradeable')) {
     echo render_setup_event($setup->createTables($sqlParser));
 
     log_install_event('Installing default settings');
-    $sqlParser->intoDB(MODX_SETUP_PATH . 'sql/default_settings.sql');
-    if (is_file(MODX_SETUP_PATH . 'sql/default_settings_custom.sql')) {
+    $sqlParser->intoDB(MODX_CORE_PATH . 'setup/default_settings.sql');
+    if (is_file(MODX_CORE_PATH . 'setup/default_settings_custom.sql')) {
         log_install_event('Installing custom default settings');
-        $sqlParser->intoDB(MODX_SETUP_PATH . 'sql/default_settings_custom.sql');
+        $sqlParser->intoDB(MODX_CORE_PATH . 'setup/default_settings_custom.sql');
     }
 
     // 失敗したときは、イベント名の同期と適用済みの記録に進まない（欠けたテーブルへの書き込みで、エラーが重なるため）
@@ -259,7 +259,7 @@ if (sessionv('is_upgradeable')) {
     if (sessionv('installdata') == 1) {
         echo "<p>" . lang('installing_demo_site');
         log_install_event('Installing demo site data');
-        $sqlParser->intoDB(MODX_SETUP_PATH . 'sql/sample_data.sql');
+        $sqlParser->intoDB(MODX_CORE_PATH . 'setup/sample_data.sql');
         if ($sqlParser->installFailed == true) {
             $errors += 1;
             log_install_event('Demo site installation failed', ['errors' => $sqlParser->mysqlErrors]);
