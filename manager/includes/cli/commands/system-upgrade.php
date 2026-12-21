@@ -30,7 +30,7 @@ Replaced: manager/ and install/ (whole directories), the files in the top direct
 and the files of the package under assets/ (files you added to assets/ stay).
 Not touched: content/, temp/ and .htaccess. Site files such as manager/includes/config.inc.php,
 manager/.htaccess and the theme config.php are carried over to the new manager/.
-install/ is removed again after the update if the site had none before.
+install/ is replaced only when the site has it.
 Never replaced to an older or the same version.
 
 To undo: put back the files from temp/upgrade/<name>/backup/ and restore the pre-upgrade- snapshot
@@ -131,8 +131,9 @@ foreach (['manager', 'install'] as $linkName) {
         cli_usage("{$linkName}/ is a symbolic link. The directories are swapped with rename(), which would replace the link and break the backup. Make it a real directory first.");
     }
 }
+$hadInstall = is_dir($base . 'install');
 $writeTargets = [$base, $base . 'manager', $base . 'assets'];
-if (is_dir($base . 'install')) {
+if ($hadInstall) {
     $writeTargets[] = $base . 'install';
 }
 foreach ($writeTargets as $dir) {
@@ -385,9 +386,9 @@ try {
         array_map(static function ($f) {
             return 'manager/' . $f;
         }, upgrade_list_files($packageDir . '/manager')),
-        array_map(static function ($f) {
+        $hadInstall ? array_map(static function ($f) {
             return 'install/' . $f;
-        }, upgrade_list_files($packageDir . '/install'))
+        }, upgrade_list_files($packageDir . '/install')) : []
     );
     $dropped = array_values(array_diff($siteFiles, $packageFiles));
 
@@ -432,7 +433,7 @@ $upgradeStrict = false;
 // ---- 8. 確認を取る ----
 cli_out("Upgrade: {$currentVersion} -> {$newVersion}");
 cli_out('Source: ' . ($releaseTag !== null ? "GitHub release {$releaseTag}" : $source));
-cli_out('Will replace: manager/ and install/ (whole directories), the files in the top directory, and the package files under assets/');
+cli_out('Will replace: ' . ($hadInstall ? 'manager/ and install/ (whole directories)' : 'manager/ (whole directory)') . ', the files in the top directory, and the package files under assets/');
 cli_out('Will not touch: content/, temp/, .htaccess and the files you added to assets/');
 if ($changedRoot) {
     cli_out('Top directory files to overwrite: ' . implode(', ', $changedRoot));
@@ -441,7 +442,7 @@ if ($changedRoot) {
     }
 }
 cli_out('Files under assets/ to write: ' . count($changedAssets));
-cli_out('Carried over to the new manager/ and install/: ' . ($carried ? count($carried) . ' file(s)' : '(none)'));
+cli_out('Carried over to the new ' . ($hadInstall ? 'manager/ and install/' : 'manager/') . ': ' . ($carried ? count($carried) . ' file(s)' : '(none)'));
 foreach (array_slice($carried, 0, 20) as $rel) {
     cli_out('  ' . $rel);
 }
@@ -514,16 +515,14 @@ if (function_exists('pcntl_signal')) {
 }
 cli_out('Replacing the files. Do not stop the command until it finishes.');
 try {
-    $hadInstall = is_dir($base . 'install');
-
     upgrade_move_dir($base . 'manager', $backupDir . '/manager', $upgradeJournal);
     upgrade_move_dir($packageDir . '/manager', $base . 'manager', $upgradeJournal);
     cli_out('Replaced manager/');
     if ($hadInstall) {
         upgrade_move_dir($base . 'install', $backupDir . '/install', $upgradeJournal);
+        upgrade_move_dir($packageDir . '/install', $base . 'install', $upgradeJournal);
+        cli_out('Replaced install/');
     }
-    upgrade_move_dir($packageDir . '/install', $base . 'install', $upgradeJournal);
-    cli_out('Replaced install/');
 
     $rootWritten = 0;
     $wroteDefinePath = false;
@@ -557,12 +556,12 @@ $code = upgrade_run_migrate($convertUtf8mb4);
 $relBackup = 'temp/upgrade/' . $upgradeName . '/backup/';
 if ($code !== 0) {
     cli_err('The files were replaced, but the database update did not finish.');
-    cli_err('Fix the cause and run php evo.php migrate again, or open install/?action=mode after the URL of the site and finish with the updater.');
+    cli_err(
+        'Fix the cause and run php evo.php migrate again'
+        . ($hadInstall ? ', or open install/?action=mode after the URL of the site and finish with the updater.' : '.')
+    );
     cli_err("To go back to {$currentVersion}, put back the files from {$relBackup} and restore the snapshot {$dbBackup} from the backup manager of the manager.");
     exit(1);
-}
-if (!$hadInstall && !upgrade_rmdir($base . 'install')) {
-    cli_err('Warning: could not remove install/. Remove it by hand.');
 }
 cli_out("Upgrade finished: {$currentVersion} -> {$newVersion}.");
 if ($wroteDefinePath) {
