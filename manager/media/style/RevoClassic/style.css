@@ -156,7 +156,6 @@
 
     /* Component Colors - Tree & Tables */
     --color-tree-bg: var(--gray-100);
-    --color-tree-selected: #FFFFFF;
     --color-tree-border: var(--gray-400);
     --color-tree-unpublished: #B68282;
     --color-tree-deleted: #A52A2A;
@@ -207,8 +206,6 @@
     /* ツリー（common/tree.css） */
     --tree-bg: var(--color-tree-bg) url(../common/images/misc/subnav.png);
     --tree-shadow: var(--shadow-inset);
-    --tree-node-hover-bg: var(--color-tree-selected);
-    --tree-node-hover-border-color: var(--color-tree-border);
     --tree-published-color: var(--color-tree-published);
     --tree-unpublished-color: var(--color-tree-unpublished);
     --tree-deleted-color: var(--color-tree-deleted);

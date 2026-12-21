@@ -669,6 +669,17 @@ PR・Issue: #2341
 
 PR・Issue: #2352
 
+### リソースツリーの見た目
+
+左のリソースツリーの行を、名前を囲む箱から、欄の幅いっぱいの帯に替えた（`theme-variables.md` の「ツリー」）。警告: なし。
+
+- テーマの変数 `--tree-node-hover-border-color`・`--tree-node-selected-border-color` を消した。`--tree-node-hover-bg`・`--tree-node-selected-bg`・`--tree-node-radius` は、名前の箱でなく行の帯に効く
+- 開閉の＋－の画像のキー（`style('tree_plusnode')`・`tree_minusnode`・`tree_blanknode`）と画像（ツリーの画像の plusnode・minusnode・empty の png）を消した。開閉の印は tree.css が描く山形。既存のサイトに残る画像は、アップデートのマイグレーションが消す（`EvoRetiredFiles` の `tree_sign_images`）。外のテーマ・プラグインで開閉の印が要るときは、`.tree-toggle` を CSS で描く
+- 行の `.tree-toggle` は `img` でなく `<span aria-hidden="true">` になった。行の直下と名前の中は `flex` で並ぶ。行の中の画像に付けた余白（`#treeRoot div img` など）や、名前の `.treeNode`・`.treeNodeSelected` に付けた枠・地を当てる規則は消した
+- 名前の後ろの番号の `span` に、class `tree-node-id` が付いた
+
+PR・Issue: #2356
+
 ## 1.3 で消した・変えたもの
 
 非推奨の期間を置かずに、1.3 で消した・動きを変えたもの。サイトのスニペット・プラグイン・テンプレート・モジュールが使っていると影響する。「警告」が「なし」のものは、使われても記録を残さない。動きは 1.2 系（1.2.6J）との差で、実装を読んで確かめた。

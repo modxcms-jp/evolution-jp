@@ -33,7 +33,6 @@
         pane: '#treePane',
         bar: '.tree-toolbar',
         root: '#treeRoot',
-        sign: open => open ? treeConfig.signOpen : treeConfig.signClosed,
         load: node => fetchTreeRows({parent: node.dataset.id}),
         changed: function () {
             saveFolderState();
@@ -51,20 +50,13 @@
         // ツリーの部品を描いたとき（全体の読み込みでも、部品の読み直しでも）に、tree.php の最後で呼ぶ
         init: function () {
             var pane = document.getElementById('treePane');
-            var config = JSON.parse(pane.dataset.treeConfig);
-            if (!treeConfig) {
-                // 初めて開く・閉じるときに、アイコンが遅れて出ないようにする
-                [config.signOpen, config.signClosed].forEach(function (src) {
-                    new Image().src = src;
-                });
-            }
-            treeConfig = config;
+            treeConfig = JSON.parse(pane.dataset.treeConfig);
             // 部品を読み直すと #treePane ごと替わるので、新しいほうに付ける
             pane.addEventListener('click', onTreeClick);
             rows.bind();
             syncTreeAutoCollapse();
             EvoShell.syncTreePin();
-            if (config.canLoad) {
+            if (treeConfig.canLoad) {
                 restoreTree();
             }
         },
@@ -462,11 +454,11 @@
     // 文書のノードを選んだ見た目にし、ツリーの中で見えていなければスクロールして見せる。ノードが無ければ false
     function selectTreeNode(id) {
         var row = rows.rowOf(document.getElementById('node' + id));
-        var span = row ? row.querySelector(':scope > span') : null;
-        if (!span) {
+        var label = row ? rows.labelOf(row) : null;
+        if (!label) {
             return false;
         }
-        rows.select(span);
+        rows.select(label);
         rows.scrollTo(row);
         return true;
     }

@@ -262,8 +262,8 @@
     --tree-bg: rgba(253, 253, 251, 0.32);
     --tree-node-color: #3A6A40;
     --tree-node-hover-bg: rgba(234, 252, 207, 0.7);
-    --tree-node-hover-border-color: rgba(255, 255, 255, 0.6);
     --tree-node-hover-color: #2E5535;
+    --tree-id-color: #546458;
     --tree-node-radius: 4px;
     --tree-published-color: #3A6A40;
     --tree-unpublished-color: #B07070;

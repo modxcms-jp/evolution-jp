@@ -1,8 +1,8 @@
 /*
  * ツリーの欄（tree.php・nodes.php）の見た目。行の並びと字下げは shell.css が決める。
- * 欄の余白・書体・行の高さは全テーマ共通。地・行の色・乗せたときと選んでいるときの見た目・状態の色は、
+ * 欄の余白・行の高さは全テーマ共通で、書体は管理画面の本文の書体を受け継ぐ。地・行の色・乗せたときと選んでいるときの帯・縦線・状態の色は、
  * テーマが :root の --tree-* で決める（theme-variables.md の「ツリー」）。
- * 既定値は RevoStyle・SoftSlate の値。
+ * 既定値は、帯と縦線は文字の色・テーマの色（--color-primary）を薄めた色、ほかは RevoStyle・SoftSlate の値。
  */
 @layer evo-components {
     div.treeframebody {
@@ -13,13 +13,12 @@
 
     #treeHolder {
         height: 100%;
-        padding: 6px 8px 0 12px;
-        font-family: Arial, "Helvetica Neue", Helvetica, Meiryo, "Hiragino Kaku Gothic Pro", sans-serif;
+        padding: 6px 0 0;
         line-height: 1.3em;
         cursor: default;
     }
 
-    /* 行の名前。枠の太さは shell.css が決め、ここでは色だけを決める */
+    /* 行の名前 */
     :is(.rootNode, .treeNode, .treeNodeSelected, .emptyNode) {
         width: auto;
         margin-inline-end: 0;
@@ -27,19 +26,70 @@
         cursor: pointer;
     }
 
-    /* 乗せたときと選んでいるときは、:is() でまとめない（:hover の詳細度が選んでいるときにも付き、後ろの状態の色に勝ってしまう） */
-    .treeNode:hover {
-        border-color: var(--tree-node-hover-border-color, #ccc);
-        border-radius: var(--tree-node-radius, 0);
-        background-color: var(--tree-node-hover-bg, #fff);
+    /* 行の帯（VS Code のエクスプローラーと同じ形）。乗せたときは文字の色を薄めた地、選んでいる行（名前が .treeNodeSelected）はテーマの色を薄めた地。
+       キーで移れない行（空のフォルダーの「空です」の行）は、乗せても地を付けない。
+       乗せたときの規則は :where() で詳細度を (0,1,0) にし、選んでいる行の規則より弱くする。選んでいる行に乗せても選んでいる地のまま */
+    :is(.tree-row, .tree-root-row) {
+        border-radius: var(--tree-node-radius, 4px);
+    }
+
+    :where(:is(.tree-row, .tree-root-row)[role="treeitem"]):hover {
+        background-color: var(--tree-node-hover-bg, color-mix(in srgb, currentColor 5%, transparent));
+    }
+
+    .tree-row:hover > .treeNode {
         color: var(--tree-node-hover-color, var(--tree-node-color, #000));
     }
 
+    :is(.tree-row, .tree-root-row):has(> .treeNodeSelected) {
+        background-color: var(--tree-node-selected-bg, color-mix(in srgb, var(--color-primary, #375665) 24%, transparent));
+    }
+
     .treeNodeSelected {
-        border-radius: var(--tree-node-radius, 0);
-        border-color: var(--tree-node-selected-border-color, var(--tree-node-hover-border-color, #ccc));
-        background-color: var(--tree-node-selected-bg, var(--tree-node-hover-bg, #fff));
         color: var(--tree-node-selected-color, var(--tree-node-hover-color, var(--tree-node-color, #000)));
+    }
+
+    /* 番号（[12]）。名前より薄い色にする */
+    .tree-node-id {
+        color: var(--tree-id-color, color-mix(in srgb, currentColor 80%, transparent));
+    }
+
+    /* 子の入れ物の端の縦線（字下げの線）。位置は shell.css */
+    #treeRoot .tree-children {
+        border-inline-start: 1px solid var(--tree-guide-color, color-mix(in srgb, currentColor 15%, transparent));
+    }
+
+    /* 開閉の印（細い山形）。閉じているときは右向き（右から左に書く言語では左向き）、開くと下向きに回す。色は名前の色を薄めた色 */
+    .tree-toggle {
+        background-color: var(--tree-node-color, #000);
+        opacity: .7;
+        /* 印の形。テーマの変数ではない。接頭辞なしの mask の一括指定は Chrome・Edge 120 からなので、動作要件の 114〜119 のために -webkit-mask も書く */
+        --tree-toggle-shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 4l4 4-4 4' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+        -webkit-mask: var(--tree-toggle-shape) center / 16px 16px no-repeat;
+        mask: var(--tree-toggle-shape) center / 16px 16px no-repeat;
+    }
+
+    /* 子のフォルダーが無いフォルダー（フォルダーだけを出すとき）は、幅だけを取る */
+    .tree-toggle.is-empty {
+        background: none;
+    }
+
+    [aria-expanded="true"] > .tree-toggle {
+        transform: rotate(90deg);
+    }
+
+    [dir="rtl"] .tree-toggle {
+        transform: scaleX(-1);
+    }
+
+    [dir="rtl"] [aria-expanded="true"] > .tree-toggle {
+        transform: scaleX(-1) rotate(90deg);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .tree-toggle {
+            transition: transform .15s ease-out;
+        }
     }
 
     /* 行の状態。選んでいる行の色より後ろに書き、状態の色が勝つようにする（乗せたときは、詳細度の高い乗せたときの色が勝つ） */
@@ -63,28 +113,11 @@
         cursor: default;
     }
 
-    /* キーボードで移った行（evo-tree.js）。枠は行の名前に付け、名前の無い行（プラグインが替えた行）は行に付ける。
+    /* キーボードで移った行（evo-tree.js）。帯に 1px の枠を内側に付ける（上下の行にはみ出さない）。サイト名の行も同じ。
        マウスで押したときは :focus-visible にならないので出ない */
     :is(.tree-row, .tree-root-row):focus-visible {
         outline: 1px solid var(--button-focus-ring-color, var(--color-text-primary, #333));
         outline-offset: -1px;
-    }
-
-    :is(.tree-row, .tree-root-row):focus-visible:has(> span:not([aria-hidden])) {
-        outline: none;
-    }
-
-    /* 名前がもともと持つ 1px の枠（選んだ行・マウスを乗せた行と同じ）の色を替える。枠を重ねず、上下の行にはみ出さない */
-    :is(.tree-row, .tree-root-row):focus-visible > span:not([aria-hidden]) {
-        border-color: var(--button-focus-ring-color, var(--color-text-primary, #333));
-        border-radius: var(--tree-node-radius, 0);
-    }
-
-    /* サイト名の行の名前は枠の場所を持たないので、同じ太さの outline で示す（配置は変えない） */
-    .tree-root-row:focus-visible > span:not([aria-hidden]) {
-        outline: 1px solid var(--button-focus-ring-color, var(--color-text-primary, #333));
-        outline-offset: 1px;
-        border-radius: var(--tree-node-radius, 0);
     }
 
     /* 「残り N 件を表示」は押せる */
@@ -106,7 +139,7 @@
         cursor: progress;
     }
 
-    /* アイコンは行の上端と左端に詰まっているので、枠の上と左の線は行の外へ出して、アイコンに重ねない */
+    /* 落とすとその子になる行は、帯を枠で囲む */
     :is(.tree-row, .tree-root-row).is-drop-into {
         position: relative;
     }
@@ -114,15 +147,10 @@
     :is(.tree-row, .tree-root-row).is-drop-into::after {
         content: "";
         position: absolute;
-        inset-block: -2px 0;
-        inset-inline: -6px 0;
+        inset: 0;
         border: var(--border-medium, 2px) solid var(--color-primary, #375665);
+        border-radius: inherit;
         pointer-events: none;
-    }
-
-    /* サイト名の行は、高さがアイコンと同じ */
-    .tree-root-row.is-drop-into::after {
-        inset-block-end: -2px;
     }
 
     /* 行の間に落とすとき。線の上下の行を、レイアウトを変えずに避けさせ（量は tree-dnd.js が渡す）、開いた隙間に線を引く。
