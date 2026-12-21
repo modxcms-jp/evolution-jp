@@ -79,35 +79,19 @@ class convert2utf8mb4 {
         return EvoMigrator::coreTables();
     }
 
+    /**
+     * utf8mb4 への変換の対象の表（文字セットが utf8mb4 でない本体の表。照合順序だけが違う表は含めない）。
+     * 選び方の正本は EvoMigrator::nonUtf8mb4CoreTables()。読めなければ null
+     *
+     * @return string[]|null
+     */
     public function getTablesToConvert($prefix)
     {
-        $rs = db()->select(
-            'TABLE_NAME',
-            'INFORMATION_SCHEMA.TABLES',
-            [
-                sprintf(
-                    "TABLE_SCHEMA = '%s' AND TABLE_NAME IN (%s)",
-                    db()->escape(db()->dbase),
-                    EvoMigrator::coreTableNamesIn($prefix)
-                ),
-                "AND TABLE_COLLATION != 'utf8mb4_general_ci'"
-            ]
-        );
-
-        if (!$rs) {
-            return null;
-        }
-
-        $tables = [];
-        while ($row = db()->getRow($rs)) {
-            $tables[] = $row['TABLE_NAME'];
-        }
-
-        return $tables;
+        return EvoMigrator::nonUtf8mb4CoreTables((string) $prefix);
     }
 
     /**
-     * 対象の表を utf8mb4_general_ci に変換する
+     * 対象の表（getTablesToConvert()）を utf8mb4_general_ci に変換する
      *
      * @return string[] 変換した表の名前（対象の一覧を読めなければ空）
      */

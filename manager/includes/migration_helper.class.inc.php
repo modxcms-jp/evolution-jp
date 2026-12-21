@@ -270,28 +270,38 @@ class EvoMigrationHelper
     }
 
     /**
-     * 表の文字セットと照合順序。表が無ければ null。表があるのに文字セットを求められなければ例外
+     * 表の名前（TABLE_NAME）・照合順序（TABLE_COLLATION）・文字セット（CHARACTER_SET_NAME）を引く SELECT。
+     * $where は INFORMATION_SCHEMA.TABLES（別名 t）への条件（値はエスケープ済みで渡す）
      *
      * 文字セットは INFORMATION_SCHEMA.COLLATIONS で引く。そこに載らない照合順序だけ、名前の最初の「_」までを
      * INFORMATION_SCHEMA.CHARACTER_SETS で引く。MariaDB 10.10 以降の文字セットに依らない照合順序は、
      * COLLATIONS に文字セットなしの名前（utf8mb4_uca1400_ai_ci は uca1400_ai_ci）で載るため。
      * 名前の頭だけで決めないのは、MySQL 8.0.28〜8.0.29 で照合順序が utf8_general_ci のまま、文字セットが utf8mb3 になるため
+     */
+    public static function tableCharsetQuery(string $where): string
+    {
+        return 'SELECT t.TABLE_NAME, t.TABLE_COLLATION, COALESCE(c.CHARACTER_SET_NAME, cs.CHARACTER_SET_NAME) AS CHARACTER_SET_NAME'
+            . ' FROM INFORMATION_SCHEMA.TABLES t'
+            . ' LEFT JOIN INFORMATION_SCHEMA.COLLATIONS c ON c.COLLATION_NAME = t.TABLE_COLLATION'
+            . ' LEFT JOIN INFORMATION_SCHEMA.CHARACTER_SETS cs'
+            . " ON cs.CHARACTER_SET_NAME = SUBSTRING_INDEX(t.TABLE_COLLATION, '_', 1)"
+            . ' WHERE ' . $where;
+    }
+
+    /**
+     * 表の文字セットと照合順序（文字セットの求め方は tableCharsetQuery()）。
+     * 表が無ければ null。表があるのに文字セットを求められなければ例外
      *
      * @return array|null ['charset' => 文字セット, 'collation' => 照合順序]
      */
     public function tableCollation($table): ?array
     {
         $this->assertName($table);
-        $rows = $this->rows(sprintf(
-            'SELECT t.TABLE_COLLATION, COALESCE(c.CHARACTER_SET_NAME, cs.CHARACTER_SET_NAME) AS CHARACTER_SET_NAME'
-            . ' FROM INFORMATION_SCHEMA.TABLES t'
-            . ' LEFT JOIN INFORMATION_SCHEMA.COLLATIONS c ON c.COLLATION_NAME = t.TABLE_COLLATION'
-            . ' LEFT JOIN INFORMATION_SCHEMA.CHARACTER_SETS cs'
-            . " ON cs.CHARACTER_SET_NAME = SUBSTRING_INDEX(t.TABLE_COLLATION, '_', 1)"
-            . " WHERE t.TABLE_SCHEMA='%s' AND t.TABLE_NAME='%s'",
+        $rows = $this->rows(self::tableCharsetQuery(sprintf(
+            "t.TABLE_SCHEMA='%s' AND t.TABLE_NAME='%s'",
             db()->escape(db()->config['dbase']),
             db()->escape(db()->config['table_prefix'] . $table)
-        ));
+        )));
         if (!$rows) {
             return null;
         }

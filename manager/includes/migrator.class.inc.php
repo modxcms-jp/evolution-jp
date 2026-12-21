@@ -275,6 +275,51 @@ class EvoMigrator
     }
 
     /**
+     * 本体の表のうち、文字セットが utf8mb4 でないもの（utf8mb4 への変換の対象。表名は接頭辞つき、名前の順）。
+     * 選び方は nonUtf8mb4Tables()
+     *
+     * @return string[]|null 読めなければ null
+     */
+    public static function nonUtf8mb4CoreTables(string $prefix): ?array
+    {
+        $rs = db()->query(
+            EvoMigrationHelper::tableCharsetQuery(sprintf(
+                "t.TABLE_SCHEMA = '%s' AND t.TABLE_NAME IN (%s)",
+                db()->escape(db()->dbase),
+                self::coreTableNamesIn($prefix)
+            )) . ' ORDER BY t.TABLE_NAME',
+            false
+        );
+        if (!$rs) {
+            return null;
+        }
+        $rows = [];
+        while ($row = db()->getRow($rs)) {
+            $rows[] = $row;
+        }
+        return self::nonUtf8mb4Tables($rows);
+    }
+
+    /**
+     * EvoMigrationHelper::tableCharsetQuery() の行から、文字セットが utf8mb4 でない表の名前を選ぶ。
+     * utf8mb4 で照合順序だけが違う表（utf8mb4_0900_ai_ci・utf8mb4_bin など）は選ばない。日本語は正しく入り、
+     * 変換すると並び順や比較が変わって戻せないため。照合順序の無い表（開けない表など）も選ばない
+     *
+     * @return string[]
+     */
+    public static function nonUtf8mb4Tables(array $rows): array
+    {
+        $tables = [];
+        foreach ($rows as $row) {
+            if ((string) $row['TABLE_COLLATION'] === '' || $row['CHARACTER_SET_NAME'] === 'utf8mb4') {
+                continue;
+            }
+            $tables[] = $row['TABLE_NAME'];
+        }
+        return $tables;
+    }
+
+    /**
      * InnoDB でない本体の表が残っているか。
      * 読めないときは、止めない側（false）に倒す
      */
