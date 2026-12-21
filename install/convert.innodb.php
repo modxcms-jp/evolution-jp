@@ -51,67 +51,35 @@ convertInnodbRespond(['status' => 'invalid', 'error' => 'Unknown operation.'], 4
 function convertInnodbConvert(EvoInnodbConverter $converter, $prefix)
 {
     $table = post_textvar('table', '');
-    $tables = EvoMigrator::nonInnodbCoreTables($prefix);
-    if ($tables === null) {
-        convertInnodbRespond(['status' => 'failed', 'table' => $table, 'error' => db()->getLastError(), 'cause' => 'other'], 500);
-    }
 
-    $names = array_column($tables, 'name');
-    if (!in_array($table, $names, true)) {
-        // 本体の表で、もう InnoDB なら、時間切れのあとのやり直しなので変換済みとして返す
-        if ($converter->isCoreTable($prefix, $table)) {
-            convertInnodbRespond(['status' => 'converted', 'table' => $table, 'seconds' => 0, 'already' => true]);
-        }
-        convertInnodbRespond(['status' => 'invalid', 'table' => $table, 'error' => 'Not a core table.'], 400);
-    }
-
-    ignore_user_abort(true);
-    @set_time_limit(0);
-
-    // 変換を 1 本に限る。取れなければ、ほかの変換が動いている
-    $lockName = db()->escape(EvoInnodbConverter::lockName());
-    // 1 = 取れた / 0 = ほかが持っている / NULL・問い合わせの失敗 = 判定できない（busy にせず失敗として返す）
-    $locked = db()->query("SELECT GET_LOCK('{$lockName}', 0)", false);
-    $got = $locked ? db()->getValue($locked) : null;
-    if ($got === null || $got === false) {
-        convertInnodbRespond([
-            'status' => 'failed',
-            'table' => $table,
-            'error' => db()->getLastError() ?: 'GET_LOCK returned NULL.',
-            'cause' => 'other',
-            'hint' => lang('innodb_cause_other'),
-        ]);
-    }
-    if ((int) $got !== 1) {
-        $running = $converter->findRunning($prefix);
-        convertInnodbRespond(['status' => 'busy', 'table' => $table, 'converting' => $running ? $running['table'] : null]);
-    }
-
-    // ロックを待つあいだに、ほかの変換が済ませていることがある
-    $current = EvoMigrator::nonInnodbCoreTables($prefix);
-    if ($current !== null && !in_array($table, array_column($current, 'name'), true)) {
-        db()->query("SELECT RELEASE_LOCK('{$lockName}')", false);
-        convertInnodbRespond(['status' => 'converted', 'table' => $table, 'seconds' => 0, 'already' => true]);
-    }
-
-    // セッションを放す（放さないと、同じセッションの status が変換の終わりまで待たされる）
+    // セッションを放す（放さないと、同じセッションの status が変換の終わりまで待たされる）。セッションに書くものは無い
     session_write_close();
 
-    log_install_event('Converting table to InnoDB', ['table' => $table]);
-    $result = $converter->convertTable($table);
-    db()->query("SELECT RELEASE_LOCK('{$lockName}')", false);
+    $result = $converter->convertExclusive($prefix, $table, static function ($table) {
+        log_install_event('Converting table to InnoDB', ['table' => $table]);
+    });
 
-    if ($result['ok']) {
+    if ($result['status'] === 'converted') {
+        if ($result['already']) {
+            convertInnodbRespond(['status' => 'converted', 'table' => $table, 'seconds' => 0, 'already' => true]);
+        }
         log_install_event('Converted table to InnoDB', ['table' => $table, 'seconds' => $result['seconds']]);
         convertInnodbRespond(['status' => 'converted', 'table' => $table, 'seconds' => $result['seconds']]);
     }
+    if ($result['status'] === 'busy') {
+        convertInnodbRespond(['status' => 'busy', 'table' => $table, 'converting' => $result['converting']]);
+    }
+    if ($result['status'] === 'invalid') {
+        convertInnodbRespond(['status' => 'invalid', 'table' => $table, 'error' => $result['error']], 400);
+    }
 
+    $hint = lang('innodb_cause_' . $result['cause']);
     log_install_event('Failed to convert table to InnoDB', [
         'table' => $table,
         'seconds' => $result['seconds'],
         'error' => $result['error'],
         'cause' => $result['cause'],
-        'hint' => lang('innodb_cause_' . $result['cause'])
+        'hint' => $hint
     ]);
     convertInnodbRespond([
         'status' => 'failed',
@@ -119,7 +87,7 @@ function convertInnodbConvert(EvoInnodbConverter $converter, $prefix)
         'seconds' => $result['seconds'],
         'error' => $result['error'],
         'cause' => $result['cause'],
-        'hint' => lang('innodb_cause_' . $result['cause'])
+        'hint' => $hint
     ]);
 }
 

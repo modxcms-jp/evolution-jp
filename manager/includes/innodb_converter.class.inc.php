@@ -45,6 +45,85 @@ class EvoInnodbConverter {
     }
 
     /**
+     * 1 つの本体の表を、ほかの変換と重ならないように変換する（Web の変換の段と CLI の migrate --convert-innodb が呼ぶ）。
+     * ロック（lockName()）を待たずに取り、取れたら InnoDB でないかを読み直してから変換する。ログと利用者への文は呼ぶ側が持つ。
+     * $beforeConvert は、ALTER を始める直前に表名を受け取って呼ぶ関数（経過の表示やログ）
+     *
+     * status: converted（already が真なら、もう InnoDB だった） / busy（ほかの変換が動いている。converting はその表名か null） /
+     * failed（error と cause。cause は convertTable() と同じ） / invalid（本体の表でない）
+     *
+     * @return array ['status' => string, 'table' => string, 'seconds' => float, 'error' => string, 'cause' => string,
+     *                'already' => bool, 'converting' => string|null]
+     */
+    public function convertExclusive(string $prefix, string $table, ?callable $beforeConvert = null): array
+    {
+        $result = function ($status, array $values = []) use ($table) {
+            return $values + [
+                'status' => $status,
+                'table' => $table,
+                'seconds' => 0,
+                'error' => '',
+                'cause' => '',
+                'already' => false,
+                'converting' => null,
+            ];
+        };
+
+        $tables = EvoMigrator::nonInnodbCoreTables($prefix);
+        if ($tables === null) {
+            return $result('failed', ['error' => db()->getLastError(), 'cause' => self::CAUSE_OTHER]);
+        }
+        if (!in_array($table, array_column($tables, 'name'), true)) {
+            // 本体の表で、もう InnoDB なら、時間切れのあとのやり直しなどなので変換済みとして返す
+            if ($this->isCoreTable($prefix, $table)) {
+                return $result('converted', ['already' => true]);
+            }
+            return $result('invalid', ['error' => 'Not a core table.']);
+        }
+
+        ignore_user_abort(true);
+        @set_time_limit(0);
+
+        // 変換を 1 本に限る。取れなければ、ほかの変換が動いている
+        $lockName = db()->escape(self::lockName());
+        // 1 = 取れた / 0 = ほかが持っている / NULL・問い合わせの失敗 = 判定できない（busy にせず失敗として返す）
+        $locked = db()->query("SELECT GET_LOCK('{$lockName}', 0)", false);
+        $got = $locked ? db()->getValue($locked) : null;
+        if ($got === null || $got === false) {
+            return $result('failed', [
+                'error' => db()->getLastError() ?: 'GET_LOCK returned NULL.',
+                'cause' => self::CAUSE_OTHER,
+            ]);
+        }
+        if ((int) $got !== 1) {
+            $running = $this->findRunning($prefix);
+            return $result('busy', ['converting' => $running ? $running['table'] : null]);
+        }
+
+        // ロックを待つあいだに、ほかの変換が済ませていることがある
+        $current = EvoMigrator::nonInnodbCoreTables($prefix);
+        if ($current !== null && !in_array($table, array_column($current, 'name'), true)) {
+            db()->query("SELECT RELEASE_LOCK('{$lockName}')", false);
+            return $result('converted', ['already' => true]);
+        }
+
+        if ($beforeConvert !== null) {
+            $beforeConvert($table);
+        }
+        $converted = $this->convertTable($table);
+        db()->query("SELECT RELEASE_LOCK('{$lockName}')", false);
+
+        if ($converted['ok']) {
+            return $result('converted', ['seconds' => $converted['seconds']]);
+        }
+        return $result('failed', [
+            'seconds' => $converted['seconds'],
+            'error' => $converted['error'],
+            'cause' => $converted['cause'],
+        ]);
+    }
+
+    /**
      * 1 つの表を変換し、エンジンを読み直して確かめる
      *
      * @return array ['ok' => bool, 'seconds' => float, 'error' => string, 'cause' => 'disk'|'privilege'|'row_size'|'crashed'|'other']
