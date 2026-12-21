@@ -7,9 +7,14 @@
 require_once MODX_CORE_PATH . 'migrator.class.inc.php';
 require_once MODX_CORE_PATH . 'setup.class.inc.php';
 
-$usage = 'Usage: php evo.php migrate [--convert-utf8mb4|--skip-utf8mb4]';
+$usage = 'Usage: php evo.php migrate [--convert-utf8mb4|--skip-utf8mb4] [--convert-innodb]';
 $convertUtf8mb4 = null;
+$convertInnodb = false;
 foreach ($args as $arg) {
+    if ($arg === '--convert-innodb' && !$convertInnodb) {
+        $convertInnodb = true;
+        continue;
+    }
     if ($arg === '--convert-utf8mb4' && $convertUtf8mb4 === null) {
         $convertUtf8mb4 = true;
         continue;
@@ -42,7 +47,7 @@ if (!$migrator->updatePending()) {
 
 // ここから upgrade() を呼ぶまでの確かめは、何も変えずに止める
 // InnoDB でない表、時差の直し方、utf8mb4 の選択、config.inc.php への書き込み（system:upgrade と共通）。この順に見る
-$problem = cli_upgrade_preflight($convertUtf8mb4, 'migrate', static function () use ($pendingMigrations): ?string {
+$problem = cli_upgrade_preflight($convertUtf8mb4, $convertInnodb, 'migrate', static function () use ($pendingMigrations): ?string {
     // 時差から時間帯を決められないサイトは、直し方を利用者が選ぶ。移し替えのマイグレーションが止まるときと同じ文を、
     // 手前のマイグレーションを流す前に出す
     if (!in_array(EvoOffsetTimezone::MIGRATION_ID, $pendingMigrations, true)) {
@@ -60,6 +65,11 @@ $problem = cli_upgrade_preflight($convertUtf8mb4, 'migrate', static function () 
 });
 if ($problem !== null) {
     cli_usage($problem);
+}
+
+// 確かめがすべて通ってから、upgrade() の前に変換する（upgrade() は InnoDB でない表が残ると中断する）
+if ($convertInnodb) {
+    migrate_convert_innodb((string) db()->table_prefix);
 }
 
 $setup = new EvoSetup(static function (string $message, array $context, string $level): void {
@@ -89,6 +99,60 @@ if ($result['aborted'] || $result['errors'] > 0) {
         cli_err('No migration was recorded. Fix the error and run php evo.php migrate again.');
     }
     exit(1);
+}
+
+/**
+ * InnoDB でない本体の表を 1 表ずつ InnoDB に変換し、経過を出す。Web の変換の段と同じロックを使い、重なれば止まる。
+ * 失敗したら止まる（済んだ表は InnoDB のまま残り、やり直すと残りの表から続く）
+ */
+function migrate_convert_innodb(string $prefix): void
+{
+    $tables = EvoMigrator::nonInnodbCoreTables($prefix);
+    if ($tables === null) {
+        cli_usage('Error: could not list the tables to convert to InnoDB: ' . db()->getLastError());
+    }
+
+    $converter = new EvoInnodbConverter();
+    foreach ($tables as $table) {
+        $name = $table['name'];
+        $size = evo()->nicesize($table['bytes']);
+        $result = $converter->convertExclusive($prefix, $name, static function () use ($name, $size): void {
+            cli_out("Converting {$name} to InnoDB ({$size}) ...");
+        });
+
+        if ($result['status'] === 'converted') {
+            if ($result['already']) {
+                continue;
+            }
+            evo()->logEvent(0, 1, 'Converted table to InnoDB', 'Upgrade', [
+                'table' => $name,
+                'bytes' => $table['bytes'],
+                'seconds' => $result['seconds'],
+            ]);
+            cli_out("Converted {$name} ({$result['seconds']} s)");
+            continue;
+        }
+
+        if ($result['status'] === 'busy') {
+            $running = $result['converting'] !== null ? " (table {$result['converting']})" : '';
+            cli_usage(
+                "Another conversion to InnoDB is running{$running}. "
+                . 'Wait until it finishes and run php evo.php migrate --convert-innodb again.'
+            );
+        }
+
+        // invalid は一覧から渡すので起きないが、来たら失敗と同じに扱う
+        $cause = $result['cause'] ?: EvoInnodbConverter::CAUSE_OTHER;
+        evo()->logEvent(0, 3, 'Failed to convert table to InnoDB', 'Upgrade', [
+            'table' => $name,
+            'status' => $result['status'],
+            'seconds' => $result['seconds'],
+            'error' => $result['error'],
+            'cause' => $cause,
+        ]);
+        cli_err("Failed to convert {$name} to InnoDB: {$result['error']}");
+        cli_usage(cli_innodb_failure_hint($cause));
+    }
 }
 
 /**
