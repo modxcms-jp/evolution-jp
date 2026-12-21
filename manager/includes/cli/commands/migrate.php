@@ -86,7 +86,7 @@ foreach ($result['events'] as $event) {
 
 if ($result['aborted'] || $result['errors'] > 0) {
     if (!$result['aborted']) {
-        cli_err('No migration was recorded. Fix the error and run php evo.php migrate again.');
+        cli_err('No migration was recorded. Fix the error and run ' . cli_migrate_rerun($convertUtf8mb4, $convertInnodb, $offsetTimezone, $baseUrl) . ' again.');
     }
     exit(1);
 }

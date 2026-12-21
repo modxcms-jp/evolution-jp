@@ -470,8 +470,8 @@ function cli_migrate_args(array $args): array
  * --base-url（サイトの設置場所。MODX_BASE_URL と同じ形）の値をそろえる。前後の / を補い、/ か /<区切り>/.../ にして返す
  * （sub・/sub は /sub/）。使えない値は null。
  * 区切りに使えるのは A-Z a-z 0-9 . _ ~ - だけで、. と .. の区切り、空の区切り（//）、スキームやホスト、空の値は使えない。
- * 値は .htaccess の RewriteBase の行に書き、system:upgrade は引用せずにシェルのコマンドの文字列で migrate に渡すので、
- * 改行や、sh と Windows の cmd で特別な意味を持つ文字を入れさせない
+ * 値は .htaccess の RewriteBase の行に書き、system:upgrade はシェルのコマンドの文字列で migrate に渡すので、
+ * 改行や、sh と Windows の cmd で特別な意味を持つ文字を入れさせない（Windows の escapeshellarg() は % と ! を空白に替える）
  */
 function cli_base_url_value(string $value): ?string
 {
@@ -1069,12 +1069,12 @@ function upgrade_dir_not_empty($dir)
 }
 
 /**
- * 差し替えのあとに、新しいコードで動かす php evo.php migrate のコマンドの文字列。
- * オプションは引用しない（$baseUrl は cli_base_url_value() でそろえた値で、シェルで特別な意味を持つ文字を含まない）
+ * 差し替えのあとに、新しいコードで動かす php evo.php migrate のコマンドの文字列（passthru() に渡す）。
+ * オプションも 1 つずつ引用する
  */
 function upgrade_migrate_command($php, $evo, $convertUtf8mb4, bool $convertInnodb = false, ?string $baseUrl = null)
 {
-    $options = upgrade_migrate_options($convertUtf8mb4, $convertInnodb, null, $baseUrl);
+    $options = array_map('escapeshellarg', upgrade_migrate_options($convertUtf8mb4, $convertInnodb, null, $baseUrl));
     return escapeshellarg($php) . ' ' . escapeshellarg($evo) . ' migrate' . ($options ? ' ' . implode(' ', $options) : '');
 }
 

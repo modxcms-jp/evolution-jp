@@ -121,7 +121,10 @@ if (!is_file($base . 'manager/includes/config.inc.php')) {
     cli_usage('This site is not installed yet (manager/includes/config.inc.php is missing).');
 }
 if ((new EvoMigrator())->updatePending()) {
-    cli_usage('This site has an unfinished update. Finish it with php evo.php migrate' . ($hadInstall ? ' (or the updater, install/)' : '') . ' first.');
+    cli_usage(
+        'This site has an unfinished update. Finish it with ' . cli_migrate_rerun($convertUtf8mb4, $convertInnodb, null, $baseUrl)
+        . ($hadInstall ? ' (or the updater, install/)' : '') . ' first.'
+    );
 }
 if (!function_exists('passthru') || PHP_BINARY === '') {
     cli_usage('passthru() or PHP_BINARY is not available. php evo.php migrate has to run in another process after the files are replaced.');
@@ -222,6 +225,9 @@ try {
             $release = upgrade_pick_release($releases, $currentVersion);
             if ($release === null) {
                 cli_out("Already up to date: {$currentVersion} is the latest release in the {$currentSeries} series.");
+                if ($baseUrl !== null) {
+                    cli_out('To place .htaccess, run ' . cli_migrate_rerun(null, false, null, $baseUrl) . '.');
+                }
                 return;
             }
         }

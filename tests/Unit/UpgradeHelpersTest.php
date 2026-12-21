@@ -277,15 +277,15 @@ final class UpgradeHelpersTest extends TestCase
     public function testMigrateCommand(): void
     {
         $this->assertSame("'/usr/bin/php' '/var/www/evo.php' migrate", upgrade_migrate_command('/usr/bin/php', '/var/www/evo.php', null));
-        $this->assertStringEndsWith(' migrate --convert-utf8mb4', upgrade_migrate_command('php', 'evo.php', true));
-        $this->assertStringEndsWith(' migrate --skip-utf8mb4', upgrade_migrate_command('php', 'evo.php', false));
-        $this->assertStringEndsWith(' migrate --convert-utf8mb4 --convert-innodb', upgrade_migrate_command('php', 'evo.php', true, true));
-        $this->assertStringEndsWith(' migrate --convert-innodb', upgrade_migrate_command('php', 'evo.php', null, true));
+        $this->assertStringEndsWith(" migrate '--convert-utf8mb4'", upgrade_migrate_command('php', 'evo.php', true));
+        $this->assertStringEndsWith(" migrate '--skip-utf8mb4'", upgrade_migrate_command('php', 'evo.php', false));
+        $this->assertStringEndsWith(" migrate '--convert-utf8mb4' '--convert-innodb'", upgrade_migrate_command('php', 'evo.php', true, true));
+        $this->assertStringEndsWith(" migrate '--convert-innodb'", upgrade_migrate_command('php', 'evo.php', null, true));
         $this->assertStringEndsWith(
-            ' migrate --convert-utf8mb4 --convert-innodb --base-url=/sub/',
+            " migrate '--convert-utf8mb4' '--convert-innodb' '--base-url=/sub/'",
             upgrade_migrate_command('php', 'evo.php', true, true, '/sub/')
         );
-        $this->assertStringEndsWith(' migrate --base-url=/', upgrade_migrate_command('php', 'evo.php', null, false, '/'));
+        $this->assertStringEndsWith(" migrate '--base-url=/'", upgrade_migrate_command('php', 'evo.php', null, false, '/'));
     }
 
     public function testMigrateRerunCarriesTheGivenOptions(): void
