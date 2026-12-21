@@ -8,7 +8,7 @@ require_once MODX_CORE_PATH . 'migrator.class.inc.php';
 require_once MODX_CORE_PATH . 'setup.class.inc.php';
 
 $usage = 'Usage: php evo.php migrate [--convert-utf8mb4|--skip-utf8mb4] [--convert-innodb] [--offset-timezone='
-    . implode('|', EvoOffsetTimezone::ALL_CHOICES) . ']';
+    . implode('|', EvoOffsetTimezone::ALL_CHOICES) . '] [--base-url=<path>]';
 try {
     $parsedArgs = cli_migrate_args($args);
 } catch (InvalidArgumentException $e) {
@@ -17,6 +17,8 @@ try {
 $convertUtf8mb4 = $parsedArgs['convert_utf8mb4'];
 $convertInnodb = $parsedArgs['convert_innodb'];
 $offsetTimezone = $parsedArgs['offset_timezone'];
+// サイトの設置場所。渡したときだけ、Web のアップデーターと同じく .htaccess を置く・規則を足す
+$baseUrl = $parsedArgs['base_url'];
 
 $migrator = new EvoMigrator();
 
@@ -33,9 +35,13 @@ try {
     cli_usage('Error: ' . $e->getMessage());
 }
 
-// アップデート待ち（未適用のマイグレーションがある、または settings_version が本体のバージョンと違う）でなければ、何もしない
+// アップデート待ち（未適用のマイグレーションがある、または settings_version が本体のバージョンと違う）でなければ、DB は変えない。
+// --base-url を渡したときは .htaccess の手順だけを行う（警告を見て渡し直したときに置けるように）
 if (!$migrator->updatePending()) {
     cli_out('Nothing to migrate.');
+    if ($baseUrl !== null) {
+        migrate_print_event(migrate_setup()->ensureHtaccess($baseUrl, ''));
+    }
     return;
 }
 
@@ -51,16 +57,11 @@ if ($problem !== null) {
 
 // 確かめがすべて通ってから、upgrade() の前に変換する（upgrade() は InnoDB でない表が残ると中断する）
 if ($convertInnodb) {
-    migrate_convert_innodb((string) db()->table_prefix, cli_migrate_rerun($convertUtf8mb4, true, $offsetTimezone));
+    migrate_convert_innodb((string) db()->table_prefix, cli_migrate_rerun($convertUtf8mb4, true, $offsetTimezone, $baseUrl));
 }
 
-$setup = new EvoSetup(static function (string $message, array $context, string $level): void {
-    evo()->logEvent(0, $level === 'error' ? 3 : 1, $message, 'Upgrade', $context);
-});
-
 try {
-    // .htaccess は書き換えない（CLI ではサイトの設置場所が分からず、RewriteBase を誤るため）。状態だけが出来事で返る
-    $result = $setup->upgrade([
+    $result = migrate_setup()->upgrade([
         // 選ばなかったとき（文字セットが utf8mb4 でない表が無く、上の確かめで止まらなかったとき）は、Web の既定と同じく変換の手順を通す。
         // 変える表が無いので、表も DB の既定も変わらない
         'convert_utf8mb4' => $convertUtf8mb4 ?? true,
@@ -71,6 +72,9 @@ try {
         'offset_timezone_choice' => in_array(EvoOffsetTimezone::MIGRATION_ID, $pendingMigrations, true) ? $offsetTimezone : null,
         // 設定にメールの文面が無いときに入れる文の言語。manager_language の行が無いサイトでは、設定の既定値（管理画面の言語と同じ）
         'manager_language' => (string) evo()->config('manager_language', ''),
+        // CLI はサイトの設置場所を知らないので、--base-url を渡したときだけ .htaccess を置く・規則を足す（RewriteBase を誤らないため）。
+        // 渡さなければ書き換えず、状態だけが出来事で返る。CLI は IIS を見分けられないので server_software は空
+        'htaccess' => $baseUrl !== null ? ['base_url' => $baseUrl, 'server_software' => ''] : null,
     ]);
 } catch (Throwable $e) {
     cli_usage('Error: ' . $e->getMessage());
@@ -82,9 +86,19 @@ foreach ($result['events'] as $event) {
 
 if ($result['aborted'] || $result['errors'] > 0) {
     if (!$result['aborted']) {
-        cli_err('No migration was recorded. Fix the error and run php evo.php migrate again.');
+        cli_err('No migration was recorded. Fix the error and run ' . cli_migrate_rerun($convertUtf8mb4, $convertInnodb, $offsetTimezone, $baseUrl) . ' again.');
     }
     exit(1);
+}
+
+/**
+ * アップデートの手順（ログはシステムログの Upgrade に残す）
+ */
+function migrate_setup(): EvoSetup
+{
+    return new EvoSetup(static function (string $message, array $context, string $level): void {
+        evo()->logEvent(0, $level === 'error' ? 3 : 1, $message, 'Upgrade', $context);
+    });
 }
 
 /**
@@ -292,10 +306,16 @@ function migrate_print_event(array $event): void
             return;
 
         case 'htaccess':
+            if (isset($data['base_url'])) {
+                migrate_print_htaccess($data['result'], $data['base_url']);
+                return;
+            }
             if ($status === 'warning') {
                 cli_err(
-                    'Warning: .htaccess ' . ($data['result'] === EvoHtaccess::MISSING ? 'is missing' : 'has no rewrite rules')
-                    . '. Save the system settings with friendly URLs on in the manager, or run the updater (install/).'
+                    'Warning: .htaccess '
+                    . ($data['result'] === EvoHtaccess::MISSING ? 'is missing. To place it' : 'has no rewrite rules. To add them')
+                    . ', run php evo.php migrate --base-url=<URL path of this site, e.g. / or /sub/>.'
+                    . ' Ignore this on nginx or IIS, which do not use .htaccess.'
                 );
             }
             return;
@@ -305,6 +325,44 @@ function migrate_print_event(array $event): void
                 cli_err('Warning: could not remove ' . count($data['left']) . ' file(s) under assets/cache/');
             }
             cli_out('Cleared cache');
+            return;
+    }
+}
+
+/**
+ * --base-url を渡したときの .htaccess の結果（EvoSetup::ensureHtaccess() の result）を出す。置けない・足せないときは標準エラーへ。
+ * RewriteBase は EvoHtaccess::ensure() が書くのと同じ形（/sub/ なら /sub）で出す
+ */
+function migrate_print_htaccess(string $result, string $baseUrl): void
+{
+    $rewriteBase = '/' . trim($baseUrl, '/');
+    switch ($result) {
+        case EvoHtaccess::PLACED:
+            cli_out("Placed .htaccess from sample.htaccess (RewriteBase {$rewriteBase})");
+            return;
+        case EvoHtaccess::ADDED:
+            cli_out("Added the rewrite rules to .htaccess (RewriteBase {$rewriteBase})");
+            return;
+        case EvoHtaccess::EXISTS:
+            cli_out('.htaccess already has the rewrite rules (not changed)');
+            return;
+        case EvoHtaccess::NO_SAMPLE:
+            cli_err(
+                'Warning: .htaccess is missing and sample.htaccess was not found. '
+                . "Put sample.htaccess from the release and run php evo.php migrate --base-url={$baseUrl} again."
+            );
+            return;
+        case EvoHtaccess::NO_REWRITE:
+            cli_err(
+                'Warning: could not add the rewrite rules to .htaccess. '
+                . "Add the lines from # BEGIN MODX to # END MODX of sample.htaccess with RewriteBase {$rewriteBase}."
+            );
+            return;
+        case EvoHtaccess::FAILED_PLACE:
+            cli_err('Warning: could not rename sample.htaccess to .htaccess.');
+            return;
+        case EvoHtaccess::FAILED_WRITE:
+            cli_err("Warning: placed .htaccess but could not set RewriteBase {$rewriteBase} in it. Set it yourself.");
             return;
     }
 }

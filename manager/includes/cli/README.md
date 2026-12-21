@@ -40,6 +40,7 @@ php evo.php db:console
 php evo.php make:command cache:clear
 php evo.php system:upgrade --help
 php evo.php migrate
+php evo.php migrate --base-url=/sub/
 php evo.php migrate:status
 php evo.php make:migration add_example_column
 php evo.php skill:init --plan=2026-05-02-agent-skill-growth-loop --skill=issue-resolver
@@ -90,8 +91,8 @@ php evo.php skill:sync --skill=issue-resolver
 
 `health:check` はシステム要件と主要設定の簡易健全性チェックを表示します。`Database migrations`（未適用のマイグレーション）と `Database upgraded to this version`（DB の `settings_version` と本体のバージョンの違い）のどちらかが `FAIL` なら、サイトはアップデート待ちです。`install/` が残っていると `[INFO] Install directory` を表示します（終了コードは 0 のまま。ページの URL とぶつかりうるため、不要なら消してください。アップデート待ちのあいだは表示しません）。
 `migrate` は、サイトがアップデート待ち（`manager/includes/migrations/` に未適用のマイグレーションがある、または DB の `settings_version` が本体のバージョンと違う）のときに、Web のアップデーター（`install/`）と同じ手順を最後まで行います。1.0.0J 以降のサイトは、ファイルを差し替えたあと、このコマンドだけで上げられます（`install/` を消したサイトも同じです）。開発中に足したマイグレーションを流すときも同じです。
-- 使い方: `php evo.php migrate [--convert-utf8mb4|--skip-utf8mb4] [--convert-innodb] [--offset-timezone=keep|shift|tokyo|php]`。ウェブサーバーと同じユーザーで実行してください（`config.inc.php` を書き直し、キャッシュのファイルを消すため。別のユーザーで動かすと、書き直したファイルの所有者が変わり、ウェブ側から書けなくなることがあります）。
-- アップデート待ちでなければ、`Nothing to migrate.` と表示して何もしません（終了コード 0）。
+- 使い方: `php evo.php migrate [--convert-utf8mb4|--skip-utf8mb4] [--convert-innodb] [--offset-timezone=keep|shift|tokyo|php] [--base-url=<path>]`。ウェブサーバーと同じユーザーで実行してください（`config.inc.php` を書き直し、キャッシュのファイルを消すため。別のユーザーで動かすと、書き直したファイルの所有者が変わり、ウェブ側から書けなくなることがあります）。
+- アップデート待ちでなければ、`Nothing to migrate.` と表示して何もしません（終了コード 0）。`--base-url` を付けたときだけ、続けて `.htaccess` の手順（下の「`.htaccess`（`--base-url`）」）を行います。
 - 行う手順は、マイグレーション → `manager/includes/setup/create_tables.sql`（足りない表を作る）→ イベント名の同期 → utf8mb4 への変換 → `config.inc.php` の書き直し → 同梱の要素の入れ直し → 非公開の印の計算し直し → メールの文面の補い・管理画面のテーマの切り替え・`settings_version` の更新・マイグレーションの記録 → キャッシュの後片付け、です（順序の正本は `EvoSetup::upgrade()`）。手順ごとに 1 行ずつ表示します。`--convert-innodb` を付けたときは、その前に InnoDB でない本体の表を 1 表ずつ InnoDB に変換し、表ごとに `Converting modx_site_content to InnoDB (1.2 MB) ...` と `Converted modx_site_content (3.41 s)` を表示します（下の「InnoDB への変換」）。
 
   ```
@@ -116,7 +117,13 @@ php evo.php skill:sync --skill=issue-resolver
   - `manager/includes/config.inc.php` を書けない: `manager/includes/config.inc.php is not writable by this user. ...`。
   - 記録や一覧を読めない（マイグレーションの ID が 100 文字を超えるなど）: `Error: ...`。
 - マイグレーションは、すべての手順が済んでからまとめて記録します。途中で失敗したら（マイグレーションの失敗は `Migration <ID> failed: <エラー>`）、標準エラーに表示して終了コード 1 で終わり、何も記録しません。公開側はアップデート待ち（503）のままです。原因を直してもう一度流すと、最初からやり直します（マイグレーションは何度流してもよいように書かれています）。
-- `.htaccess` は書き換えません（CLI ではサイトの設置場所が分からないため）。無い・書き換えの規則が無いときは `Warning: .htaccess ...` を標準エラーに表示します（終了コードは 0 のまま）。管理画面でフレンドリー URL をオンにしてシステム設定を保存するか、Web のアップデーターを通してください。
+- `.htaccess`（`--base-url`）: CLI はサイトの設置場所（URL のパス。直下なら `/`、`https://example.com/sub/` に置いたら `/sub/`）を知らないので、`--base-url=<設置場所>` を付けたときだけ、Web のアップデーターと同じく `.htaccess` を置く・書き換えの規則を足します。アップデート待ちでなくても、この手順だけを行います（警告を見てから付け直したときに置けるように）。
+  - `.htaccess` が無いときは `sample.htaccess` の名前を `.htaccess` に変え、`RewriteBase` を設置場所にして `Placed .htaccess from sample.htaccess (RewriteBase /sub)` を表示します。書き換えの規則（`RewriteEngine`）が無い `.htaccess` には、`sample.htaccess` の `# BEGIN MODX`〜`# END MODX` の部分を末尾に足して `Added the rewrite rules to .htaccess (RewriteBase /sub)` を表示します。
+  - 規則が既にある `.htaccess` は変えず、`.htaccess already has the rewrite rules (not changed)` を表示します。`RewriteBase` が渡した値と違っても合わせません（合わせるのは管理画面のシステム設定の保存です。Web のアップデーターと同じ）。
+  - 置けない・足せないとき（`sample.htaccess` が無い、書き込めない）は `Warning: ...` と直し方を標準エラーに表示します（終了コードは 0 のまま。アップデートは済みます）。
+  - 値は `/`・`/sub/`・`/a/b/` の形です（`sub`・`/sub` は `/sub/` にそろえます）。フォルダの名前に使えるのは英数字と `.`・`_`・`~`・`-` だけです。`.`・`..`・空の区切り（`//`）・`http://` などのスキームやホスト・空の値・2 回付けたときは、何も変えずに使い方を表示して終了コード 1 です。日本語などの名前のフォルダに置いたサイトは、管理画面でフレンドリー URL をオンにしてシステム設定を保存すると置けます。
+  - 値は設定やファイルには保存しません。CLI は IIS を見分けられないので、IIS のサイトにも `.htaccess` を置きます（IIS は読まないので害はありません）。
+  - 付けないときは書き換えず、無い・書き換えの規則が無いときに `Warning: .htaccess is missing. To place it, run php evo.php migrate --base-url=<URL path of this site, e.g. / or /sub/>. ...` を標準エラーに表示します（終了コードは 0 のまま）。nginx・IIS のサイト（`.htaccess` を使わない）や、書き換えの規則をバーチャルホストなどに書いたサイトでは無視してかまいません。
 - 管理画面のテーマが RevoStyle のサイト（`settings_version` が 1.3.3 以前。システム設定かユーザーごとの設定）は、聞かずに AuroraFlow に変更し、`Switched the manager theme from RevoStyle to AuroraFlow (system setting: yes, users: 2)` を表示します（Web のアップデーターはオプション画面で選べます）。AuroraFlow のフォルダーがないとき・設定を読み書きできないときは変更せず、`Warning: did not switch the manager theme ...` を標準エラーに表示します（終了コードは 0 のまま）。条件は [`assets/docs/migrations.md`](../../../assets/docs/migrations.md) の「RevoStyle から AuroraFlow への切り替え」です。
 - 同梱の要素は、Web のアップデーターのオプション画面の初めの選択と同じものを入れ直します（利用者が無効にしたプラグインは入れません）。
 - 時差の直し方（`--offset-timezone`）: 時差と PHP の時間帯から時間帯を決められないサイトで、Web のアップデーターのオプション画面と同じ直し方を選びます。値は Web の選択肢と同じで、選べるものはサイトで決まります（手順の中の位置は [`assets/docs/migrations.md`](../../../assets/docs/migrations.md) の「仕組みの全体」の「時差の直し方の適用」）。選んだ直し方を当てると `Applied the fix for server_offset_time (shift, site_timezone: Asia/Tokyo)` を表示します。DB に書けずに当てられなかったときは `Warning: could not apply the fix for server_offset_time ...` を標準エラーに表示します。移し替えのマイグレーションが済んだサイトでは、値を渡しません。
@@ -132,7 +139,7 @@ php evo.php skill:sync --skill=issue-resolver
   - 変換した表は、システムログ（出どころ `Upgrade`）に `Converted table to InnoDB`、失敗は `Failed to convert table to InnoDB` で残ります。
 
 `system:upgrade` は、リリースの取得からファイルの差し替え、`migrate` まで、本体のアップデートを 1 回で終えます。このコマンドを含む版（1.4 以降）が入ったサイトから使えます（1.3 系以前のサイトは、手で 1.4 へ上げてください）。手順の位置づけは [`assets/docs/migrations.md`](../../../assets/docs/migrations.md) の「利用者がアップデートするとき」です。
-- 使い方: `php evo.php system:upgrade [--tag=<tag> | --zip=<path>] [--yes] [--driver=mysqldump|php] [--convert-utf8mb4|--skip-utf8mb4] [--convert-innodb]`。`--help` で、使い方と差し替えの対象を表示します。`migrate` と同じく、ウェブサーバーと同じユーザーで実行してください（`manager/` の持ち主と違うと止まります）。
+- 使い方: `php evo.php system:upgrade [--tag=<tag> | --zip=<path>] [--yes] [--driver=mysqldump|php] [--convert-utf8mb4|--skip-utf8mb4] [--convert-innodb] [--base-url=<path>]`。`--help` で、使い方と差し替えの対象を表示します。`migrate` と同じく、ウェブサーバーと同じユーザーで実行してください（`manager/` の持ち主と違うと止まります）。
 - 取るリリース: 引数なしは、GitHub のリリースのうち、今の版と同じ系列（`X.Y`）で今より新しい最新の正式版です。無ければ `Already up to date: ...` と表示して終了コード 0 です。系列をまたぐ更新は、版を指定したとき（`--tag=release-1.5.0`、または `--zip`）だけ行います。今の版以下には差し替えません。`--zip` は、手元の配布 zip を使います（通信しません。`SHA-256:` を表示するだけで照合はしません）。GitHub から取ったときは、リリースの sha256 と照合します。
 - 次のときは、何も変えずに、理由を表示して終了コード 1 で止まります（確認の問い合わせより前）。
   - アップデート待ち（未適用のマイグレーションがある、`settings_version` が本体の版と違う。`php evo.php migrate` で終えるよう案内し、`install/` のあるサイトにはアップデーターも添えます）、`migrate` が止まる条件（InnoDB でない表があるのに `--convert-innodb` が無い・`--convert-innodb` を付けたが InnoDB が使えない・utf8mb4 の選択が要る・`config.inc.php` に書けない）。案内は `php evo.php system:upgrade` で書かれます。
@@ -146,7 +153,7 @@ php evo.php skill:sync --skill=issue-resolver
 - 差し替える物: `manager/` と `install/`（丸ごと入れ替え。`install/` はサイトにあるときだけ）、配布物の直下のファイル、配布物の `assets/` のファイル。`content/`・`temp/`・`.htaccess`、利用者が `assets/` に足したファイルには触れません。
 - 引き継ぐファイル（新しい `manager/`・`install/`（サイトにあるときだけ）へコピーします。モードとグループは元のまま。ほかの新しいファイルは、ファイル 0644・ディレクトリ 0755 を土台に、今の `manager/` がグループ書き込み可ならグループの書き込みを足し、グループを今の `manager/` に合わせます。合わせられなければ警告して続けます）: `manager/includes/config.inc.php`・`extra.config.php`・`manager/includes/controls/phpmailer/config.inc.php`・`manager/.htaccess`・`manager/.htpasswd`・`manager/php.ini`・`manager/.user.ini`・各テーマの `config.php`・`install/install-config.php`、配布物に同名のフォルダが無い独自のテーマ（`manager/media/style/<名前>/` をフォルダごと）。これ以外で、新しい版に無い古い `manager/`・`install/` のファイルは引き継ぎません。確認の画面に先頭の 20 件と件数を出し、全件を `backup/not-carried-over.txt` に書きます。完了時に件数と場所を表示します。`install/` の無いサイトでは、差し替えの対象・引き継ぐ先・引き継がないファイルの文に `install/` を出しません。
 - `install/` が無いサイトでも動きます。`install/` は置きません（`migrate` は `install/` を読みません）。
-- 差し替えが終わると、新しいコードの `php evo.php migrate` を別のプロセスで続けて動かします（`--convert-utf8mb4`・`--skip-utf8mb4`・`--convert-innodb` を渡せます）。`migrate` が止まる条件は、差し替えの前に確かめます。InnoDB への変換は、差し替えのあとの `migrate` が行います（変換に失敗したときは、下の「`migrate` の失敗」と同じで、原因を直して `php evo.php migrate --convert-innodb` をやり直します）。
+- 差し替えが終わると、新しいコードの `php evo.php migrate` を別のプロセスで続けて動かします（`--convert-utf8mb4`・`--skip-utf8mb4`・`--convert-innodb`・`--base-url` を渡せます。`--base-url` を付けると、差し替えのあとの `migrate` が `.htaccess` を置く・規則を足します。値の決まりは `migrate` と同じで、使えない値は何も取得せずに使い方を表示して終了コード 1 です。新しい版が無いとき（`Already up to date`）とアップデート待ちで止まるときは、`.htaccess` を置くために流す `php evo.php migrate --base-url=<値>` を案内します）。`migrate` が止まる条件は、差し替えの前に確かめます。InnoDB への変換は、差し替えのあとの `migrate` が行います（変換に失敗したときは、下の「`migrate` の失敗」と同じで、原因を直して `php evo.php migrate --convert-innodb` をやり直します）。
 - 差し替えの最中（数秒）は、Ctrl+C・切断・`kill` で止めないでください。`pcntl` 拡張があれば、この間だけ `SIGINT`・`SIGTERM`・`SIGHUP` を無視します。
 - 失敗したとき:
   - 差し替えの前（取得・確認・バックアップ）: サイトのファイルは変わりません。作業用のディレクトリは消えます。

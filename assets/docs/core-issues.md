@@ -210,3 +210,12 @@
 - **課題**: モジュールの表は `createdon`・`editedon` を持つが、複製（a=111）は元のモジュールの日時をそのまま写す（新しい行の作成日時が元の行の日時になる）。インストーラーが入れたモジュールは両方 0 のまま。保存は `time()` で、ほかの記録（`request_time()`）と時刻の取り方が違う。編集画面には日時を出さない。#2091 でテンプレート・TV・チャンク・スニペット・プラグインは、種類の定義の `timestamps` と `EvoElementTypes::stampFields()` に記録の決まりを寄せたが、モジュールは Issue の対象外として今のまま残した
 - **改善案**: モジュールの定義にも `timestamps` を付け、`copy_fields` から `createdon`・`editedon` を外し、`save_module.processor.php` の日時を `stampFields()` に替える。インストーラーの新しい行も同じメソッドを通す。編集画面の行は `EvoElementPropertiesForm::render()` が出すようになる。モジュール管理（a=106）とメニューの並び（`editedon DESC`）はそのまま使える
 - **関連 Issue**: #2091
+
+## グローバル設定の「ベースURL」（base_url）が実行時に使われない
+
+- **発見日**: 2026-12-22
+- **発見元**: CLI のアップデートで .htaccess を置けるようにする ExecPlan（`.agent/plans/2026-12-21-cli-base-url.md`、#2353）の、CLI から通る道の洗い出し
+- **ファイル**: `manager/includes/settings_form.definition.inc.php`（`base_url` の欄）、`manager/includes/lang/ja.php`・`en.php`（`base_url_message`）、`manager/includes/document.parser.class.inc.php`（`getSettings()`）、`manager/includes/cache_sync.class.php`（`publishBasicConfig()` の `$base_url`）、`manager/includes/backup_manager.class.inc.php`・`sql_dump.class.inc.php`（`base_url` の行の置き換え）
+- **課題**: システム設定の「ベースURL」は、DB の値を欄に出して保存する（行が無ければ `default.config.php` の `MODX_BASE_URL`）。説明は「MODXの設置ディレクトリです。空なら自動で決めますが、値を書いておくことをおすすめします」だが、`getSettings()` は DB の値を読んだあと `config['base_url']` を必ず `MODX_BASE_URL`（リクエストから決めた値）で上書きするので、書いた値はどこにも効かない。`publishBasicConfig()` が `basicConfig.php` に書き出す `$base_url` も、読むところが無い。画面は DB の値を出して保存し直すので、サイトを別の場所へ動かすと古い値が残り続ける。CLI のように設置場所を知らない入口が、この値を設置場所として使うこともできない
+- **改善案**: 欄を、書き込めない表示（今の設置場所と `[(base_url)]` の使い方）に替えるか外し、`basicConfig.php` の `$base_url` の書き出しをやめる。DB の行は残っていても害が無いので、消すかは空の行だけにするかを含めて別に決める（`backup_manager`・`sql_dump` の置き換えは、行が残る古いダンプのために残す）。将来 CLI に設置場所の正本を作るときも、この設定を流用しない
+- **関連 Issue**: #2353
