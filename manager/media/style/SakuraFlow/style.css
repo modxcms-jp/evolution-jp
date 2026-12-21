@@ -252,8 +252,6 @@
 
     /* ツリー（common/tree.css） */
     --tree-bg: transparent;
-    --tree-node-hover-bg: var(--color-surface);
-    --tree-node-hover-border-color: var(--gray-400);
     --tree-published-color: var(--color-text-dark);
     --tree-not-in-menu-color: var(--gray-700);
     --tree-floater-border-color: var(--gray-400);

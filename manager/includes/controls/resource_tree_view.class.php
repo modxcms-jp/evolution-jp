@@ -109,7 +109,7 @@ EOT;
         return $parent === 0 || $limit === '' || config('tree_page_click') == 27 ? null : (int)$limit;
     }
 
-    /** $withChildFolders: 子のフォルダーの有無（has_child_folders）も取る。フォルダーだけを出すときの、開閉のアイコンに使う */
+    /** $withChildFolders: 子のフォルダーの有無（has_child_folders）も取る。フォルダーだけを出すときの、開閉の印に使う */
     private function select(string $where, string $limit = '', bool $withChildFolders = false)
     {
         $access = manager()->documentAccessCondition('sc');
@@ -125,7 +125,7 @@ EOT;
             // 条件の正本は DocAPI: 削除（ゴミ箱に無いリソース）では削除していない子（idsWithLiveChildren()）、
             // 完全に削除（ゴミ箱のリソース）ではすべての子（idsWithChildren()）
             $this->childExists("AND (sc.deleted='1' OR ch.deleted='0')") . ' AS has_affected_children',
-            // ツリーに出る子の有無。無いフォルダーは、開閉のアイコンの無い行にする
+            // ツリーに出る子の有無。無いフォルダーは、開閉の印の無い行にする
             $this->childExists($this->visibleCondition('ch')) . ' AS has_children',
         ];
         if ($withChildFolders) {
@@ -207,7 +207,7 @@ EOT;
     {
         $id = $row['id'];
         $draft = $row['adopt_failed'] ? 'failed' : $row['status'];
-        // 子の入れ物と＋－があるフォルダー。子の無いフォルダーは、ページと同じ形で出す
+        // 子の入れ物と開閉の印があるフォルダー。子の無いフォルダーは、ページと同じ形で出す
         $expandable = $row['isfolder'] && $row['has_children'];
         $click = config('tree_page_click');
         $title = sprintf(
@@ -215,7 +215,7 @@ EOT;
             $this->nodeClass($row),
             hsc_for_tpl(mb_convert_kana($this->nodeTitle($row), 'Kas'))
         );
-        $number = sprintf('<span>[%s%s]</span>', globalv('modx_textdir') === 'rtl' ? '&rlm;' : '', $id);
+        $number = sprintf('<span class="tree-node-id">[%s%s]</span>', globalv('modx_textdir') === 'rtl' ? '&rlm;' : '', $id);
 
         return [
             'id' => $id,
@@ -227,14 +227,14 @@ EOT;
             'hasdraft' => $draft ? 1 : 0,
             'haschildren' => (int)$row['has_affected_children'],
             'screen' => $click == 3 ? 3 : ($expandable && $click != 27 ? 120 : 27),
-            // is-leaf: ＋－の無い行。ほかは resource-tree.js のドラッグが見る印。is-folder: フォルダー（子が無くて、ページと同じ形で出す行も）。
+            // is-leaf: 開閉の印の無い行。ほかは resource-tree.js のドラッグが見る印。is-folder: フォルダー（子が無くて、ページと同じ形で出す行も）。
             // is-out-of-scope: 動かせない・移動先にできない行（文書グループで届かない、許可するリソースの範囲の外）
             'rowclass' => ($expandable ? '' : ' is-leaf') . ($row['isfolder'] ? ' is-folder' : '')
                 . ($row['has_access'] && manager()->isInAllowedDocs($id) ? '' : ' is-out-of-scope'),
             // 開いているか。子の入れ物を隠すのも、開閉を保存するのも、この属性で決まる（shell.css・evo-tree.js・resource-tree.js）。
             // aria-owns は、行のすぐ後ろに置く子の入れ物を、読み上げで行の子にする
             'expanded' => $expandable ? sprintf(' aria-expanded="%s" aria-owns="c%s"', $open ? 'true' : 'false', $id) : '',
-            'toggle' => $expandable ? $this->toggle($row, $open) : '',
+            'toggle' => $expandable ? $this->toggle($row) : '',
             'icon' => $this->icon($row),
             '_lang_click_to_context' => lang('click_to_context'),
             'alt' => $this->alt($row),
@@ -249,11 +249,13 @@ EOT;
         ];
     }
 
-    /** ＋－。フォルダーだけを出すときに、子のフォルダーが無ければ、幅だけを取る画像にする */
-    private function toggle(array $row, bool $open): string
+    /**
+     * 開閉の印（山形。形と向きは tree.css が行の aria-expanded から描く）。押すと開閉する（evo-tree.js）が、キー操作は行が受け持つので、button にせず読み上げにも出さない。
+     * フォルダーだけを出すときに、子のフォルダーが無ければ、幅だけを取る（is-empty）
+     */
+    private function toggle(array $row): string
     {
-        $icon = ($row['has_child_folders'] ?? true) ? ($open ? 'tree_minusnode' : 'tree_plusnode') : 'tree_blanknode';
-        return sprintf('<img class="tree-toggle" src="%s" alt="">&nbsp;', style($icon));
+        return sprintf('<span class="tree-toggle%s" aria-hidden="true"></span>', ($row['has_child_folders'] ?? true) ? '' : ' is-empty');
     }
 
     private function nodeTitle(array $row): string
@@ -298,7 +300,7 @@ EOT;
             return '';
         }
         $title = $draft === 'failed' ? hsc(lang('tree_draft_adopt_failed')) : '';
-        return sprintf('&nbsp;<img src="%s" alt="%s"%s>&nbsp;', style($icons[$draft]), $title, $title === '' ? '' : " title=\"{$title}\"");
+        return sprintf('<img src="%s" alt="%s"%s>', style($icons[$draft]), $title, $title === '' ? '' : " title=\"{$title}\"");
     }
 
     private function icon(array $row)
@@ -367,7 +369,7 @@ EOT;
             return '';
         }
         return sprintf(
-            '<div class="moreNode tree-row is-leaf" role="treeitem" tabindex="-1" data-offset="%d"><img src="%s" alt="">&nbsp;<span class="emptyNode">%s</span></div>',
+            '<div class="moreNode tree-row is-leaf" role="treeitem" tabindex="-1" data-offset="%d"><img src="%s" alt=""><span class="emptyNode">%s</span></div>',
             $offset,
             style('tree_deletedpage'),
             str_replace('[+count+]', $remaining, lang('tree_show_more'))
@@ -377,7 +379,7 @@ EOT;
     private function emptyRow(): string
     {
         return sprintf(
-            '<div class="tree-row is-leaf"><img src="%s" alt="">&nbsp;<span class="emptyNode">%s</span></div>',
+            '<div class="tree-row is-leaf"><img src="%s" alt=""><span class="emptyNode">%s</span></div>',
             style('tree_deletedpage'),
             lang('empty_folder')
         );

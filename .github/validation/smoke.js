@@ -376,9 +376,13 @@ function check(name, ok, detail = '') {
         // フォルダーの開閉の動き（.treeSlide）のあいだは下の行が動くので、終わってから位置を測る
         const holdTreeRow = async (id, toId, at = 0.5) => {
             await page.waitForFunction(() => !document.querySelector('#treeHolder .treeSlide'), null, { timeout: 5000 });
-            const from = await treeRow(id).locator(':scope > span').boundingBox();
+            // 縦の狭い画面では、つかむ行・落とす先の行が欄の外や端に来る。端の近くではドラッグ中に欄が自動でスクロールして
+            // 落とす位置がずれるので、落とす先の行を欄の中ほどへスクロールしておく
+            await treeRow(id).scrollIntoViewIfNeeded();
+            await treeRow(toId).evaluate(row => row.scrollIntoView({ block: 'center' }));
+            const from = await treeRow(id).locator(':scope > span:not([aria-hidden])').boundingBox();
             const to = await treeRow(toId).boundingBox();
-            const x = (await treeRow(toId).locator(':scope > span').boundingBox()).x + 12;
+            const x = (await treeRow(toId).locator(':scope > span:not([aria-hidden])').boundingBox()).x + 12;
             const y = to.y + to.height * at;
             await page.mouse.move(from.x + 12, from.y + from.height / 2);
             await page.mouse.down();
@@ -553,7 +557,7 @@ function check(name, ok, detail = '') {
         const heldScreen = await holdResponse(/[?&]a=27&id=99918(&|$)/);
         await dragTreeRow(99912, 99916, { settle: false });
         await heldPlace.reached;
-        await treeRow(99918).locator(':scope > span').click();
+        await treeRow(99918).locator(':scope > span:not([aria-hidden])').click();
         await heldScreen.reached;
         const placedWhileOpening = page.waitForSelector('#evoNotice .evo-notice-action', { timeout: 10000 }).catch(() => null);
         heldPlace.release();
@@ -661,7 +665,7 @@ function check(name, ok, detail = '') {
             await page.evaluate(() => { document.querySelector('#save a').click(); document.querySelector('#save a').click(); });
             let asked = 0;
             page.once('dialog', dialog => { asked++; return leave ? dialog.accept() : dialog.dismiss(); });
-            await treeRow(99918).locator(':scope > span').click();
+            await treeRow(99918).locator(':scope > span:not([aria-hidden])').click();
             await page.waitForTimeout(200);
             heldLeaving.release();
             await waitForIdle(page);
@@ -711,7 +715,7 @@ function check(name, ok, detail = '') {
                 await treeToggle(99911).click();
                 await treeRow(id).waitFor({ timeout: 15000 });
             }
-            await treeRow(id).locator(':scope > span').click();
+            await treeRow(id).locator(':scope > span:not([aria-hidden])').click();
             await page.waitForTimeout(200);
         };
         await openTreeDocument(99911);
@@ -1074,7 +1078,7 @@ function check(name, ok, detail = '') {
             await page.waitForTimeout(200);
             const opened = await page.evaluate(() => {
                 const menu = document.getElementById('mx_contextmenu');
-                const label = document.querySelector('#node99911 > .tree-row > span').getBoundingClientRect();
+                const label = document.querySelector('#node99911 > .tree-row > span:not([aria-hidden])').getBoundingClientRect();
                 return {
                     open: menu.matches(':popover-open'), title: menu.querySelector('.cntxMnuTitle').textContent,
                     inMenu: menu.contains(document.activeElement), atLabel: Math.abs(menu.getBoundingClientRect().left - label.left) < 2,
@@ -1221,7 +1225,7 @@ function check(name, ok, detail = '') {
         // マウスで押した行にもフォーカスが移るが、:focus-visible にはならない（枠が出ない）。キーで移ると枠が出る
         await page.goto(config.manager + 'index.php?a=2');
         await waitForIdle(page);
-        await treeRow(99915).locator(':scope > span').click();
+        await treeRow(99915).locator(':scope > span:not([aria-hidden])').click();
         await waitForIdle(page);
         const clicked = await page.evaluate(() => [document.activeElement.parentNode.id, document.activeElement.matches(':focus-visible')]);
         await treeKey('ArrowUp');

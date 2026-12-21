@@ -148,22 +148,26 @@
 
 ## ツリー
 
-ツリーの欄（`manager/frames/tree.php`・`nodes.php`）の見た目は、`manager/media/style/common/tree.css`（`@layer evo-components`）が描く。行の並びと字下げ、行の枠の太さは `common/shell.css` が決める。欄の余白・書体・行の高さは全テーマ共通。テーマは `:root` で下の変数の値を決め、ツリーの規則を書かない。
+ツリーの欄（`manager/frames/tree.php`・`nodes.php`）の見た目は、`manager/media/style/common/tree.css`（`@layer evo-components`）が描く。行の並び（`flex`）・高さ（24px）・字下げは `common/shell.css` が決める。欄の余白・行の高さは全テーマ共通で、書体は管理画面の本文の書体（大きさは `--font-size-base`）を受け継ぐ。テーマは `:root` で下の変数の値を決め、ツリーの規則を書かない。
+
+行は、欄の幅いっぱいの角の丸い帯（VS Code のエクスプローラーと同じ形）。乗せた行と選んでいる行は帯に地を付け、キーで移った行（`:focus-visible`）は帯の内側に 1px の枠（`--button-focus-ring-color`）を付ける。開閉の印は CSS で描く細い山形で、開くと 90 度回る（右から左に書く言語では向きが逆）。子の入れ物の端に縦線を引く。帯・縦線・番号の既定値は、文字の色とテーマの色（`--color-primary`）を `color-mix()` で半透明にした色で、欄の地に重なる。地の暗いテーマでも、帯は地の色に少し色が付くだけなので、文字は読める。テーマが帯の地を決めるときは、名前の文字との対比を 4.5:1 以上に保つ。
 
 | 変数 | 意味 | 既定値（tree.css） |
 | --- | --- | --- |
 | `--tree-bg` / `--tree-shadow` | 欄（`div.treeframebody`）の地・影 | `#f7f7f7` / なし |
 | `--tree-pane-border` | 欄と本文の境目（`shell.css` の `#treePane` の右の枠） | `3px solid #f7f7f7` |
-| `--tree-node-color` | 行の名前の文字の色 | `#000` |
-| `--tree-node-hover-bg` / `--tree-node-hover-border-color` / `--tree-node-hover-color` / `--tree-node-radius` | 乗せたときの地・枠の色・文字の色・角 | `#fff` / `#ccc` / `--tree-node-color` / `0` |
-| `--tree-node-selected-bg` / `--tree-node-selected-border-color` / `--tree-node-selected-color` | 選んでいる行の地・枠の色・文字の色 | 乗せたときと同じ |
+| `--tree-node-color` | 行の名前の文字の色。開閉の印も、この色（不透明度 0.7）で描く | `#000` |
+| `--tree-node-hover-bg` / `--tree-node-hover-color` / `--tree-node-radius` | 乗せた行の帯の地・名前の文字の色と、帯の角 | 文字の色を 8% に薄めた色 / `--tree-node-color` / `4px` |
+| `--tree-node-selected-bg` / `--tree-node-selected-color` | 選んでいる行の帯の地・名前の文字の色 | `--color-primary`（`#375665`）を 15% に薄めた色 / 乗せたときの文字の色 |
+| `--tree-id-color` | 名前の後ろの番号（`[12]`）の文字の色 | 名前の文字の色を 72% に薄めた色 |
+| `--tree-guide-color` | 子の入れ物の端の縦線の色 | 文字の色を 15% に薄めた色 |
 | `--tree-published-color` / `--tree-unpublished-color` / `--tree-deleted-color` / `--tree-empty-color` / `--tree-not-in-menu-color` | 行の状態の文字の色（公開・非公開・削除済み・子の無いフォルダ・メニューに出さない） | `#222` / `#b68282` / `#a52a2a` / `#aaa` / `#777` |
 | `--tree-button-color` / `--tree-button-radius` | ツリー上部のボタン（`.treeButton`）の文字の色・角 | `--color-text-primary`（`#333`）/ `0` |
 | `--tree-button-hover-border-color` / `--tree-button-hover-bg` | ボタンに乗せたときと、押したままのボタン（`.treeButton.is-active`。削除済みリソースの表示）の枠の色・地 | `#88939e` / `--color-surface`（`#fff`） |
 | `--tree-button-disabled-color` | 使えないボタン（`.treeButtonDisabled`）の文字の色 | `--gray-700`（`#777`） |
 | `--tree-floater-border-color` | 並べ替えの枠（`#floater`）の枠の色 | `#ccc` |
 
-既定値は RevoStyle・SoftSlate の値。
+色を薄めて作る既定値（帯・番号・縦線）のほかは、RevoStyle・SoftSlate の値。
 
 ## 右クリックメニュー
 

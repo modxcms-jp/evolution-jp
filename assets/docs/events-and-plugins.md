@@ -50,17 +50,17 @@
 | 名前 | 中身 |
 | --- | --- |
 | `icon` | 行のアイコンの画像の URL |
-| `nodetitleDisplay` | 名前と番号の HTML（`<span class="publishedNode tree-node-title">名前</span> <span>[12]</span>`） |
+| `nodetitleDisplay` | 名前と番号の HTML（`<span class="publishedNode tree-node-title">名前</span> <span class="tree-node-id">[12]</span>`） |
 | `alt` | 名前にマウスを乗せたときの説明 |
 | `draftDisplay` | 名前の前の、下書き・予約の印の HTML（無ければ空） |
 | `pageIdDisplay` | 名前の後ろに足す HTML（ふだんは空） |
 | `pagetitle`・`url` | 題名と、ページの URL。右クリックのメニューと、移動先・親の欄で使う |
 | `published`・`deleted`・`hasdraft`・`haschildren` | 公開・ゴミ箱・下書きがある・操作に巻き込まれる子がある（`1` か `0`）。メニューの項目と、確認の文を決める |
 | `screen` | 行を押したときに開く画面の番号（`27` 編集・`3` 文書の情報・`120` 子の一覧） |
-| `rowclass` | 行の class に足す文字（先頭に空白。`is-leaf`＝＋－が無い、`is-folder`＝フォルダー、`is-out-of-scope`＝動かせない） |
+| `rowclass` | 行の class に足す文字（先頭に空白。`is-leaf`＝開閉の印が無い、`is-folder`＝フォルダー、`is-out-of-scope`＝動かせない） |
 | `expanded` | 行に足す属性（先頭に空白。子のあるフォルダーで ` aria-expanded="true"` か `"false"` と、子の入れ物を結ぶ ` aria-owns="c12"`。ページでは空） |
 | `id`・`parent` | 番号と、親の番号 |
-| `toggle`・`children` | ＋－の画像と、子の入れ物の HTML（ページでは空） |
+| `toggle`・`children` | 開閉の印（`<span class="tree-toggle" aria-hidden="true"></span>`。形は CSS が描く）と、子の入れ物の HTML（ページでは空） |
 | `_lang_click_to_context` | アイコンにマウスを乗せたときの説明 |
 | `tpl` | 行のひな形。上の値を `[+icon+]` のように書く |
 
@@ -85,19 +85,20 @@ if ($modx->event->name === 'OnManagerNodeRender') {
 
 ### 行を丸ごと替えるときに要る形
 
-`tpl` を替えるか、`OnManagerNodeRender` で別の HTML を返す。押す・右クリック・開閉・ドラッグ・キー操作は、次の形の要素を見て動く。無い部分の動きは無くなる（`aria-expanded`・`aria-owns`・＋－・子の入れ物は、全部を置くか、全部を無くす）。
+`tpl` を替えるか、`OnManagerNodeRender` で別の HTML を返す。押す・右クリック・開閉・ドラッグ・キー操作は、次の形の要素を見て動く。無い部分の動きは無くなる（`aria-expanded`・`aria-owns`・開閉の印・子の入れ物は、全部を置くか、全部を無くす）。
 
 ```html
 <div id="node12" class="tree-node" data-id="12" data-parent="3" data-title="名前" data-preview-url="http://…/12.html"
      data-published="1" data-deleted="0" data-draft="0" data-has-children="1" data-screen="27">
   <div class="tree-row is-folder" role="treeitem" tabindex="-1" aria-expanded="false" aria-owns="c12">
-    <img class="tree-toggle" src="…" alt=""><img class="tree-node-icon" src="…" alt="" aria-hidden="true"><span class="treeNode">名前 [12]</span>
+    <span class="tree-toggle" aria-hidden="true"></span><img class="tree-node-icon" src="…" alt="" aria-hidden="true"><span class="treeNode">名前 [12]</span>
   </div>
   <div id="c12" class="tree-children" role="group"></div>
 </div>
 ```
 
 - `.tree-row` は `#node12` のすぐ下に置く。`.tree-toggle` は押すと開閉、`.tree-node-icon` は押すとメニュー、`.treeNode` は押すと `data-screen` の画面を開く
+- 行の直下は `flex` で横に並ぶ（`shell.css`）。名前（`aria-hidden` の無い `span`）の中も `flex` で並ぶので、要素の間の空白の文字は出ない（間は CSS が空ける）。開閉の印の向き（`aria-expanded`）・帯の地（名前が `.treeNodeSelected` の行）は CSS が決める
 - 開いているかは、`.tree-row` の `aria-expanded` だけで決まる。`tpl` では `<div class="tree-row[+rowclass+]" role="treeitem" tabindex="-1"[+expanded+]>` と書く
 - キーで移れるのは `role="treeitem"` の行で、Enter・Space で押すのは行の直下の `span`（`aria-hidden` の付いたものを除く）。`aria-level` は書かない（深さは、行と子の入れ物の入れ子からブラウザーが決める）。`aria-current` は `evo-tree.js` が付ける
 - 子の入れ物 `#c12` は、`#node12` のすぐ下で、`.tree-row` の後ろに並べる（`aria-expanded="false"` のとき、CSS が隠す）。`tpl` では `[+children+]` と書く。`node` を組み立て直すときは `children` の値を入れる。開いているフォルダーでは、この中の印（`<!--tree-children-->`）が、イベントのあとで子の行に置き換わる。印が無ければ、子は出ない

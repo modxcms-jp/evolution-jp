@@ -220,10 +220,8 @@
     /* ツリー（common/tree.css） */
     --tree-bg: #f6f8fa;
     --tree-node-hover-bg: var(--color-accent-soft);
-    --tree-node-hover-border-color: transparent;
     --tree-node-radius: var(--radius-sm);
     --tree-node-selected-bg: var(--color-accent-softer);
-    --tree-node-selected-border-color: rgba(29, 111, 165, 0.35);
     --tree-node-selected-color: var(--color-heading);
     --tree-published-color: var(--color-text-dark);
     --tree-not-in-menu-color: var(--gray-700);
