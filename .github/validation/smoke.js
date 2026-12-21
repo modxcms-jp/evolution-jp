@@ -990,6 +990,19 @@ function check(name, ok, detail = '') {
             return row.top >= bar.bottom - 1 && row.bottom <= pane.bottom + 1;
         });
         const tabStops = () => page.evaluate(() => document.querySelectorAll('[role="tree"] [tabindex="0"]').length);
+        // ブラウザーの読み上げの木の、tree と treeitem の行（role "名前" level=深さ expanded=開閉、フォーカスのある行に *）。深さは aria-level でなく入れ子から決まる
+        const axTree = async () => {
+            const snap = await page.accessibility.snapshot({ root: await page.$('[role="tree"]'), interestingOnly: false });
+            const lines = [];
+            const walk = n => {
+                if (['tree', 'treeitem'].includes(n.role)) {
+                    lines.push(`${n.role} "${(n.name || '').trim()}"${n.level ? ` level=${n.level}` : ''}${n.expanded !== undefined ? ` expanded=${n.expanded}` : ''}${n.focused ? ' *' : ''}`);
+                }
+                (n.children || []).forEach(walk);
+            };
+            walk(snap);
+            return lines;
+        };
         await page.goto(config.manager + 'index.php?a=2');
         await waitForIdle(page);
         await page.evaluate(() => { tree.collapseTree(); });
@@ -1004,31 +1017,36 @@ function check(name, ok, detail = '') {
         }
         keyWalk.stopsAfter = await tabStops();
         check('ツリーのキー操作: Tab でサイト名の行に入り、上下・左右・Home・End で表のとおりに移る。行はボタンの帯の下に見える',
-            keyWalk.tab === 'root' && keyWalk.stops === 1 && keyWalk.stopsAfter === 1
-            && keyWalk.path.join() === '99918,99916-,99915,99911-,99911+,99912,99913-,99913+,99914,99913+,99913-,99911+,99911-,root,99918,root',
+            keyWalk.tab === 'root+' && keyWalk.stops === 1 && keyWalk.stopsAfter === 1
+            && keyWalk.path.join() === '99918,99916-,99915,99911-,99911+,99912,99913-,99913+,99914,99913+,99913-,99911+,99911-,root+,99918,root+',
             JSON.stringify(keyWalk));
 
-        // 読み上げ: tree の中に、深さ・開閉・選択の付いた treeitem が出る
+        // 読み上げ: tree の中に、深さ・開閉の付いた treeitem が出る。本文に開いている文書の行だけが aria-current="page"
         await page.evaluate(() => { tree.collapseTree(); });
         await openTreeDocument(99914);
-        const ariaTree = await page.locator('[role="tree"]').ariaSnapshot({ timeout: 5000 }).catch(() => '');
-        const ariaLine = name => (ariaTree.split('\n').find(line => line.includes(`treeitem "${name}`)) || '').trim();
-        const ariaRows = { a: ariaLine('smoke tree A ['), a2: ariaLine('smoke tree A-2 ['), a21: ariaLine('smoke tree A-2-1 ['), c: ariaLine('smoke tree C') };
-        check('ツリーの読み上げ: tree の中に、深さ・開閉・選択の付いた treeitem が出る（アイコンは名前に入らない）',
-            /^- tree "[^"]+"/.test(ariaTree) && /^- treeitem "[^"]+" \[level=1\]/.test((ariaTree.split('\n')[1] || '').trim())
-            && ariaRows.a === '- treeitem "smoke tree A [99911]" [expanded] [level=2]:' && ariaRows.a2 === '- treeitem "smoke tree A-2 [99913]" [expanded] [level=3]:'
-            && ariaRows.a21 === '- treeitem "smoke tree A-2-1 [99914]" [level=4] [selected]' && /^- treeitem "smoke tree C[^"]* \[99916\]" \[level=2\]$/.test(ariaRows.c),
-            JSON.stringify(ariaRows));
+        const ax = await axTree().catch(e => [String(e)]);
+        const axLine = name => ax.find(line => line.startsWith(`treeitem "${name}`)) || '';
+        const siteName = sql(`SELECT setting_value FROM ${config.tablePrefix}system_settings WHERE setting_name='site_name'`);
+        const ariaRows = {
+            tree: ax[0], root: ax[1], a: axLine('smoke tree A ['), a2: axLine('smoke tree A-2 ['), a21: axLine('smoke tree A-2-1 ['), c: axLine('smoke tree C'),
+            current: await page.evaluate(() => [...document.querySelectorAll('[role="tree"] [aria-current]')].map(r => r.parentNode.id + '=' + r.getAttribute('aria-current')).join()),
+        };
+        check('ツリーの読み上げ: tree の中に、深さ・開閉の付いた treeitem が出て（名前に子やアイコンの説明が混ざらない）、本文の文書の行だけが aria-current',
+            /^tree "[^"]+"$/.test(ariaRows.tree) && ariaRows.tree !== `tree "${siteName}"` && ariaRows.root === `treeitem "${siteName}" level=1 expanded=true`
+            && ariaRows.a === 'treeitem "smoke tree A [99911]" level=2 expanded=true' && ariaRows.a2 === 'treeitem "smoke tree A-2 [99913]" level=3 expanded=true'
+            && ariaRows.a21 === 'treeitem "smoke tree A-2-1 [99914]" level=4' && /^treeitem "smoke tree C[^"]* \[99916\]" level=2( expanded=false)?$/.test(ariaRows.c)
+            && ariaRows.current === 'node99914=page',
+            JSON.stringify({ ariaRows, siteName }));
 
         // Enter は行を押したのと同じ。開いたあともフォーカスは行に残り、続けて下で次の行へ移る
         await page.locator('#node99913 > .tree-row').focus();
         await treeKey('ArrowUp');
         await treeKey('Enter');
-        const entered = { url: page.url(), at: await treeFocus(), selected: await page.locator('#node99912 > .tree-row').getAttribute('aria-selected') };
+        const entered = { url: page.url(), at: await treeFocus(), current: await page.locator('#node99912 > .tree-row').getAttribute('aria-current') };
         await treeKey('ArrowDown');
         entered.next = await treeFocus();
         check('ツリーのキー操作: Enter で行の画面が開き、フォーカスは行に残る。続けて下で次の行へ移る',
-            /a=27&id=99912(&|$)/.test(entered.url) && entered.at === '99912' && entered.selected === 'true' && entered.next === '99913-',
+            /a=27&id=99912(&|$)/.test(entered.url) && entered.at === '99912' && entered.current === 'page' && entered.next === '99913-',
             JSON.stringify(entered));
 
         // 書きかけの画面で Enter: 今の確認が出て、取りやめるとフォーカスは行に残る
@@ -1069,6 +1087,48 @@ function check(name, ok, detail = '') {
             keyMenus.every(m => m.open && m.title === 'smoke tree A' && m.inMenu && m.atLabel && m.back === '99911+' && m.closed),
             JSON.stringify(keyMenus));
 
+        // メニューを Tab・項目の Enter・項目のマウスのクリックで閉じても、行に戻る（項目は「リソース情報」。本文が替わるだけ）
+        const openKeyMenu = async () => {
+            if (isFirefox) {
+                await page.evaluate(() => document.activeElement.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 0 })));
+            } else {
+                await page.keyboard.press('Shift+F10');
+            }
+            await page.waitForTimeout(200);
+        };
+        const menuItem = key => page.locator(`#mx_contextmenu [data-menu-item="${key}"]`);
+        const menuCloses = {};
+        await page.locator('#node99912 > .tree-row').focus();
+        await openKeyMenu();
+        await treeKey('Tab');
+        menuCloses.tab = await treeFocus();
+        await openKeyMenu();
+        await menuItem('3').focus();
+        await treeKey('Enter');
+        menuCloses.enter = [await treeFocus(), /a=3&id=99912(&|$)/.test(page.url())];
+        await openKeyMenu();
+        await menuItem('3').click();
+        await page.waitForTimeout(250);
+        await waitForIdle(page);
+        menuCloses.click = await treeFocus();
+        check('ツリーのキー操作: メニューを Tab・項目の Enter・項目のクリックで閉じても、フォーカスは開いた行に戻る',
+            menuCloses.tab === '99912' && menuCloses.enter.join() === '99912,true' && menuCloses.click === '99912', JSON.stringify(menuCloses));
+
+        // メニューの公開・非公開は、応答（refresh=tree）でツリーの部品ごと読み直す。読み直したあとも、フォーカスは同じ行に戻る
+        await page.locator('#node99918 > .tree-row').focus();
+        const wasPublished = await page.locator('#node99918').getAttribute('data-published');
+        await openKeyMenu();
+        await menuItem(wasPublished === '1' ? '62' : '61').focus();
+        await page.keyboard.press('Enter');
+        await page.locator('dialog[open] .evo-dialog-ok').click();
+        await page.waitForFunction(p => document.getElementById('node99918')?.dataset.published !== p, wasPublished, { timeout: 10000 }).catch(() => {});
+        await page.waitForTimeout(300);
+        await waitForIdle(page);
+        const reloadedFocus = { at: await treeFocus(), published: await page.locator('#node99918').getAttribute('data-published'), stops: await tabStops() };
+        sql(`UPDATE ${contentTable} SET published=${wasPublished === '1' ? 1 : 0} WHERE id=99918`);
+        check('ツリーのキー操作: メニューキーから公開・非公開を実行し、ツリーが読み直されても、フォーカスは同じ行に戻る',
+            reloadedFocus.at === '99918' && reloadedFocus.published !== wasPublished && reloadedFocus.stops === 1, JSON.stringify({ wasPublished, reloadedFocus }));
+
         // 描き直し・まとめて閉じる・ドラッグのあとも、フォーカスは同じ行（閉じたら、見えている親）に残る
         await page.locator('#node99912 > .tree-row').focus();
         await page.evaluate(() => { tree.restoreTree(); });
@@ -1092,21 +1152,26 @@ function check(name, ok, detail = '') {
             JSON.stringify({ focusKept, keptDrop, state: treeState() }));
 
         // 「残り N 件を表示」の行も移れて、Enter で読み込むと、増えた最初の行へ移る
-        sql(`UPDATE ${config.tablePrefix}system_settings SET setting_value='1' WHERE setting_name='limit_by_container'`);
-        await refreshCache(page);
-        await page.goto(config.manager + 'index.php?a=2');
-        await waitForIdle(page);
-        await page.locator('#node99911 > .tree-row').focus();
         const moreWalk = [];
-        for (const key of ['ArrowRight', 'ArrowDown', 'ArrowDown', 'Enter']) {
-            await treeKey(key);
-            moreWalk.push(await treeFocus());
+        let moreLevel = null;
+        const limitBefore = sql(`SELECT setting_value FROM ${config.tablePrefix}system_settings WHERE setting_name='limit_by_container'`);
+        try {
+            sql(`UPDATE ${config.tablePrefix}system_settings SET setting_value='1' WHERE setting_name='limit_by_container'`);
+            await refreshCache(page);
+            await page.goto(config.manager + 'index.php?a=2');
+            await waitForIdle(page);
+            await page.locator('#node99911 > .tree-row').focus();
+            for (const key of ['ArrowRight', 'ArrowDown', 'ArrowDown', 'Enter']) {
+                await treeKey(key);
+                moreWalk.push(await treeFocus());
+            }
+            moreLevel = (await axTree()).find(line => line.endsWith(' *')) || '';
+        } finally {
+            sql(`UPDATE ${config.tablePrefix}system_settings SET setting_value='${limitBefore.replace(/'/g, "''")}' WHERE setting_name='limit_by_container'`);
+            await refreshCache(page);
         }
-        const moreLevel = await page.evaluate(() => document.activeElement.getAttribute('aria-level'));
-        sql(`UPDATE ${config.tablePrefix}system_settings SET setting_value='100' WHERE setting_name='limit_by_container'`);
-        await refreshCache(page);
         check('ツリーのキー操作: 「残り N 件を表示」の行へ移れ、Enter で読み込むと増えた最初の行へ移る',
-            moreWalk.join() === '99911+,99913-,more,99912' && moreLevel === '3', JSON.stringify({ moreWalk, moreLevel }));
+            moreWalk.join() === '99911+,99913-,more,99912' && /^treeitem "[^"]*\[99912\]" level=3 \*$/.test(moreLevel), JSON.stringify({ moreWalk, moreLevel }));
 
         // マウスで押した行にもフォーカスが移るが、:focus-visible にはならない（枠が出ない）。キーで移ると枠が出る
         await page.goto(config.manager + 'index.php?a=2');
