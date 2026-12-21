@@ -17,7 +17,7 @@
 
 - [x] (2026-12-21) 今の作り・外から使われうるもの・過去の版の配布物の調査、計画の作成
 - [x] (2026-12-21) 本人の答え: Q1 は消す、1.2 系以前の DB の CLI 対応は別の Issue（起票済み。#2352 の次、#2353 の前）
-- [ ] 段階 1: 定義とクラスをコアへ移す（PR 1）
+- [x] (2026-12-21) 段階 1: 定義とクラスをコアへ移す（PR 1。ブランチ `refactor/2352-move-setup-files`）。検証の表の A〜K、PHPUnit（7.4・8.5）、lint、配布 zip（main 比 +401 バイト、`release-archive-check.sh` 0 件）を通した。結果は下の「段階 1 の検証で分かったこと」
 - [ ] 段階 2: CLI の `--convert-innodb`（PR 2。#2352 を閉じる）
 
 ## Surprises & Discoveries
@@ -40,6 +40,18 @@
 - **nightly の `ci-upgrade.sh` は、1.2 系以前のタグを、検証の道具の `migrate` と `create-tables` で上げている**（`.github/validation/ci-upgrade.sh:76-90`）。`create-tables` は作業ツリーの `install/sql/create_tables.sql` を読む（`upgrade-fixture.js:677-688`）。`verify-upgrade` も `install/sql/system_eventnames.sql` を読む（同 `:565`）。段階 1 で読む先を変える。古いタグから表の定義を取り出す `ddlPath()`（同 `:42-56`）は、タグの中のパスなので、1.3.x までは今のまま `install/sql/create_tables.sql`。
 - 配布 zip の中身を確かめる一覧（`.github/scripts/release-required-files.txt`）に `install/sql/create_tables.sql` がある。`.gitattributes` には `install/` も `manager/includes/` も `export-ignore` が無いので、移した先はそのまま配布 zip に入る（変える行は無い）。
 - `manager/includes/.htaccess` は `deny from all`。`.htaccess` を読まないサーバーでは、移した SQL と雛形はテキストとして読めるが、どちらも公開しているソースと同じで、サイトの値を含まない（`assets/docs/file-storage.md` の決まり 5 に当たらない）。今の `install/` に置いてあるのと同じ。
+
+段階 1 の検証で分かったこと（2026-12-21。mariadb:11 + PHP 8.4、K は mysql:5.7 + PHP 7.4）:
+
+- **`system:upgrade` の文が、`install/` を置かないサイトでも `install/` を前提にしていた。** 確認の `Will replace: manager/ and install/ ...`・`Carried over to the new manager/ and install/` と、`migrate` が失敗したときの「`install/?action=mode` を開いてアップデーターで進める」案内。計画の手順 8 に挙がった文に加えて、この 2 つも `$hadInstall` で出し分けた（`install/` の無いサイトには「`php evo.php migrate` をやり直す」だけを出す）。CLI の README の同じ文も合わせた。
+- **`deprecations.md` の新しい節は古い場所のパスを書くので、doc-ref-lint の allow が要った。** 計画は「`upgrade-fixtures.md` のほかは allow を増やさない」としていたが、古い場所を書く節（`db-backup.php` と同じ扱い）として、`deprecations.md` に 6 件を足した。
+- **`upgrade-fixtures.md` の道具と CLI の違いの表にも「`install/` の要るファイルが無い」が残っていた**（計画の一覧に無かった）。消した。
+- **`make:migration` は使わず、`20261221_100000_remove_install_setup_files.php` を手で置いた**（中身は計画どおり。名前の形は `make:migration` と同じ）。
+- **F（消せない）**: `install/sql` を 0555 にすると、`install/sql/` の 2 つだけが残り、ほかの 3 つは消えた（`count: 3` の情報と、残った 2 つを挙げた警告の 2 行がシステムログに出る）。`migrate` は終了コード 0 で、標準出力には何も出ない（知らせはログと設定の確認だけ。Q1 のとおり）。グローバル設定の確認（ホーム）に `install/sql/create_tables.sql` が出た。
+- **G（リンク）**: `install/` を作業ツリーの中の別の場所へのシンボリックリンクにした（コンテナの中で解決できる相対のリンク）。5 つともリンク先に残り、ログも出なかった。
+- **K の A（新規インストール）は、MariaDB の基準と比べると 125 件の違いが出る**（既定値の表し方など、DB の違い）。同じ PHP 7.4 + MySQL 5.7 で main を新規インストールした形と比べ、違い 0 を確かめた。
+- **MySQL 5.7 で、Web の変換の段の `op=status` が表の中の進みを読めない理由の文を返すことを、段階 1 でも確かめた。** 1.3.3J のフィクスチャの 3 表を MyISAM にしてアップデーターを通したとき、変換中の `op=status` が `unavailable_reason` に「performance_schema を読む権限がありません」の文（`innodb_progress_unavailable_privilege`）を返した。理由のコードを入口で文言にする形が動いている。3 表とも InnoDB になり、`verify-upgrade` が通った。
+- `element-version-lint.php` は、検証用のイメージに git が無く動かせなかった。この段階は同梱の要素（`assets/`）に触れていない。
 
 ## Decision Log
 
