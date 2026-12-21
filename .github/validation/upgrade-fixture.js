@@ -756,9 +756,11 @@ function dataValue(value) {
 // 伏せる値: 整数・DATETIME・TIMESTAMP の列と、数字だけの文字列の値で、--since から書き出す時刻までのもの（<time>）、
 // MASK_COLUMNS、MASK_ROWS
 function cmdDataSnapshot(args) {
-    const sinceOpt = takeOption(args, '--since');
+    // --since <秒> と --since=<秒> のどちらも受ける
+    const eq = args.findIndex(a => a.startsWith('--since='));
+    const sinceOpt = eq === -1 ? takeOption(args, '--since') : args.splice(eq, 1)[0].slice('--since='.length);
     const out = args[0];
-    if (!out || (sinceOpt !== null && !/^\d+$/.test(sinceOpt))) {
+    if (!out || args.length > 1 || (sinceOpt !== null && !/^\d+$/.test(sinceOpt))) {
         fail('使い方: data-snapshot <out> [--since <UNIX 秒>]');
     }
     const since = sinceOpt === null ? null : Number(sinceOpt);
