@@ -35,8 +35,7 @@ return static function (EvoMigrationHelper $m) {
         $name = EvoOffsetTimezone::resolve($offset, $tz);
         if ($name === null) {
             throw new EvoMigrationException(
-                // 案内のシェルの 1 行に入れるので、バッククォートで囲まない名前を渡す
-                EvoOffsetTimezone::failureMessage($offset, $tz, db()->table_prefix . 'system_settings'),
+                EvoOffsetTimezone::failureMessage($offset, $tz),
                 ['offset' => $offset, 'timezone' => $tz, 'seconds' => EvoOffsetTimezone::phpOffsetSeconds($tz) + $offset]
             );
         }

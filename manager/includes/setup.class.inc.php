@@ -532,6 +532,7 @@ final class EvoSetup
      * @param array $options
      *   - convert_utf8mb4 (bool): 本体の表を utf8mb4 に変換するか。省くと変換しない
      *   - offset_timezone_choice (?string): 時差の直し方（EvoOffsetTimezone::choices() のどれか。選べない値は既定の直し方）。
+     *     Web はオプションの画面の選択、CLI は --offset-timezone の値を渡す（CLI は選べない値を、呼ぶ前の確かめで止める）。
      *     null か省くと直し方を当てない（時差から時間帯を決められないサイトでは、移し替えのマイグレーションが
      *     直し方を含む文で止まる。利用者が選んでいないのに、既定を黙って当てないため）
      *   - elements (?array): 入れ直す要素。種類 => 名前の配列。null か省くと selectedByDefault() に従う
@@ -668,7 +669,12 @@ final class EvoSetup
             return self::event('offset_timezone', 'skipped');
         }
         $chosen = EvoOffsetTimezone::chosen($pending, $choice);
-        $data = ['offset' => $pending['offset'], 'timezone' => $pending['timezone'], 'choice' => $chosen];
+        $data = [
+            'offset' => $pending['offset'],
+            'timezone' => $pending['timezone'],
+            'choice' => $chosen,
+            'site_timezone' => EvoOffsetTimezone::siteTimezoneFor($pending, $chosen),
+        ];
         if (!EvoOffsetTimezone::applyChoice($chosen, $pending)) {
             return self::event('offset_timezone', 'skipped', $data);
         }

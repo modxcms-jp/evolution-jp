@@ -7,24 +7,16 @@
 require_once MODX_CORE_PATH . 'migrator.class.inc.php';
 require_once MODX_CORE_PATH . 'setup.class.inc.php';
 
-$usage = 'Usage: php evo.php migrate [--convert-utf8mb4|--skip-utf8mb4] [--convert-innodb]';
-$convertUtf8mb4 = null;
-$convertInnodb = false;
-foreach ($args as $arg) {
-    if ($arg === '--convert-innodb' && !$convertInnodb) {
-        $convertInnodb = true;
-        continue;
-    }
-    if ($arg === '--convert-utf8mb4' && $convertUtf8mb4 === null) {
-        $convertUtf8mb4 = true;
-        continue;
-    }
-    if ($arg === '--skip-utf8mb4' && $convertUtf8mb4 === null) {
-        $convertUtf8mb4 = false;
-        continue;
-    }
+$usage = 'Usage: php evo.php migrate [--convert-utf8mb4|--skip-utf8mb4] [--convert-innodb] [--offset-timezone='
+    . implode('|', EvoOffsetTimezone::ALL_CHOICES) . ']';
+try {
+    $parsedArgs = cli_migrate_args($args);
+} catch (InvalidArgumentException $e) {
     cli_usage($usage);
 }
+$convertUtf8mb4 = $parsedArgs['convert_utf8mb4'];
+$convertInnodb = $parsedArgs['convert_innodb'];
+$offsetTimezone = $parsedArgs['offset_timezone'];
 
 $migrator = new EvoMigrator();
 
@@ -46,22 +38,10 @@ if (!$migrator->updatePending()) {
 }
 
 // ここから upgrade() を呼ぶまでの確かめは、何も変えずに止める
-// InnoDB でない表、時差の直し方、utf8mb4 の選択、config.inc.php への書き込み（system:upgrade と共通）。この順に見る
-$problem = cli_upgrade_preflight($convertUtf8mb4, $convertInnodb, 'migrate', static function () use ($pendingMigrations): ?string {
-    // 時差から時間帯を決められないサイトは、直し方を利用者が選ぶ。移し替えのマイグレーションが止まるときと同じ文を、
-    // 手前のマイグレーションを流す前に出す
-    if (!in_array(EvoOffsetTimezone::MIGRATION_ID, $pendingMigrations, true)) {
-        return null;
-    }
-    $offsetPending = EvoOffsetTimezone::pendingChoice();
-    if ($offsetPending === null) {
-        return null;
-    }
-    return EvoOffsetTimezone::failureMessage(
-        $offsetPending['offset'],
-        $offsetPending['timezone'],
-        (string) db()->table_prefix . 'system_settings'
-    );
+// InnoDB でない表、時差の直し方（--offset-timezone）、utf8mb4 の選択、config.inc.php への書き込み（system:upgrade と共通）。この順に見る。
+// 時差の直し方は、移し替えのマイグレーションが止まるより前に、手前のマイグレーションを流さずに確かめる
+$problem = cli_upgrade_preflight($convertUtf8mb4, $convertInnodb, 'migrate', static function () use ($offsetTimezone, $pendingMigrations): ?string {
+    return cli_offset_timezone_problem($offsetTimezone, $pendingMigrations);
 });
 if ($problem !== null) {
     cli_usage($problem);
@@ -69,7 +49,7 @@ if ($problem !== null) {
 
 // 確かめがすべて通ってから、upgrade() の前に変換する（upgrade() は InnoDB でない表が残ると中断する）
 if ($convertInnodb) {
-    migrate_convert_innodb((string) db()->table_prefix, cli_migrate_rerun($convertUtf8mb4, true));
+    migrate_convert_innodb((string) db()->table_prefix, cli_migrate_rerun($convertUtf8mb4, true, $offsetTimezone));
 }
 
 $setup = new EvoSetup(static function (string $message, array $context, string $level): void {
@@ -77,14 +57,16 @@ $setup = new EvoSetup(static function (string $message, array $context, string $
 });
 
 try {
-    // .htaccess は書き換えない（CLI ではサイトの設置場所が分からず、RewriteBase を誤るため）。状態だけが出来事で返る。
-    // 時差の直し方は渡さない（上の確かめで、選ぶ必要のあるサイトは止めている）
+    // .htaccess は書き換えない（CLI ではサイトの設置場所が分からず、RewriteBase を誤るため）。状態だけが出来事で返る
     $result = $setup->upgrade([
         // 選ばなかったとき（文字セットが utf8mb4 でない表が無く、上の確かめで止まらなかったとき）は、Web の既定と同じく変換の手順を通す。
         // 変える表が無いので、表も DB の既定も変わらない
         'convert_utf8mb4' => $convertUtf8mb4 ?? true,
         // 管理画面のテーマが RevoStyle のサイトは、聞かずに AuroraFlow へ切り替える（Web はオプションの画面で聞く）
         'switch_revostyle' => true,
+        // 時差の直し方は、移し替えのマイグレーションが未適用のときだけ渡す（選べない値は上の確かめで止めている）。
+        // 移し替えが済んだサイトに時差の行が残っていても、選んだ値を当てない
+        'offset_timezone_choice' => in_array(EvoOffsetTimezone::MIGRATION_ID, $pendingMigrations, true) ? $offsetTimezone : null,
     ]);
 } catch (Throwable $e) {
     cli_usage('Error: ' . $e->getMessage());
@@ -172,7 +154,10 @@ function migrate_print_event(array $event): void
 
         case 'offset_timezone':
             if ($status === 'ok') {
-                cli_out("Applied the fix for server_offset_time ({$data['choice']}, {$data['timezone']})");
+                cli_out("Applied the fix for server_offset_time ({$data['choice']}, site_timezone: {$data['site_timezone']})");
+            } elseif ($status === 'skipped' && isset($data['choice'])) {
+                // 当てる必要があったのに DB を書けなかった
+                cli_err("Warning: could not apply the fix for server_offset_time ({$data['choice']}, site_timezone: {$data['site_timezone']})");
             }
             return;
 

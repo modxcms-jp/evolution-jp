@@ -4,6 +4,7 @@ use PHPUnit\Framework\TestCase;
 
 require_once __DIR__ . '/../../manager/includes/version_requirement.class.inc.php';
 require_once __DIR__ . '/../../manager/includes/cli/cli-helpers.php';
+require_once __DIR__ . '/../../manager/includes/offset_timezone.class.inc.php';
 
 /**
  * php evo.php system:upgrade の判定（#668）。版の比べ・系列・リリースの選択・zip の項目の確かめ・引き継ぐファイル。
@@ -289,6 +290,55 @@ final class UpgradeHelpersTest extends TestCase
         $this->assertSame('php evo.php migrate --convert-innodb', cli_migrate_rerun(null, true));
         $this->assertSame('php evo.php migrate --convert-utf8mb4 --convert-innodb', cli_migrate_rerun(true, true));
         $this->assertSame('php evo.php migrate --skip-utf8mb4 --convert-innodb', cli_migrate_rerun(false, true));
+        $this->assertSame('php evo.php migrate --offset-timezone=shift', cli_migrate_rerun(null, false, 'shift'));
+        $this->assertSame(
+            'php evo.php migrate --convert-utf8mb4 --convert-innodb --offset-timezone=tokyo',
+            cli_migrate_rerun(true, true, 'tokyo')
+        );
+    }
+
+    public function testMigrateArgsReadsTheOptions(): void
+    {
+        $this->assertSame(
+            ['convert_utf8mb4' => null, 'convert_innodb' => false, 'offset_timezone' => null],
+            cli_migrate_args([])
+        );
+        $this->assertSame(
+            ['convert_utf8mb4' => true, 'convert_innodb' => true, 'offset_timezone' => 'keep'],
+            cli_migrate_args(['--offset-timezone=keep', '--convert-innodb', '--convert-utf8mb4'])
+        );
+        $this->assertSame(
+            ['convert_utf8mb4' => false, 'convert_innodb' => false, 'offset_timezone' => null],
+            cli_migrate_args(['--skip-utf8mb4'])
+        );
+        foreach (['keep', 'shift', 'tokyo', 'php'] as $value) {
+            $this->assertSame($value, cli_migrate_args(['--offset-timezone=' . $value])['offset_timezone']);
+        }
+    }
+
+    /**
+     * @dataProvider invalidMigrateArgs
+     */
+    public function testMigrateArgsRejectsInvalidArguments(array $args): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        cli_migrate_args($args);
+    }
+
+    public static function invalidMigrateArgs(): array
+    {
+        return [
+            'unknown argument' => [['--foo']],
+            'unknown value' => [['--offset-timezone=foo']],
+            'empty value' => [['--offset-timezone=']],
+            'value as the next argument' => [['--offset-timezone', 'keep']],
+            'upper case value' => [['--offset-timezone=KEEP']],
+            'offset timezone twice' => [['--offset-timezone=keep', '--offset-timezone=keep']],
+            'offset timezone twice with different values' => [['--offset-timezone=keep', '--offset-timezone=shift']],
+            'convert innodb twice' => [['--convert-innodb', '--convert-innodb']],
+            'both utf8mb4 choices' => [['--convert-utf8mb4', '--skip-utf8mb4']],
+            'utf8mb4 twice' => [['--skip-utf8mb4', '--skip-utf8mb4']],
+        ];
     }
 
     public function testStatusLineIsTheHttpLineNotTheLastHeader(): void
