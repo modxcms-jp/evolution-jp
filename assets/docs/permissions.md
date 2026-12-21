@@ -61,7 +61,7 @@
 | 2 | ウェブマスター | すべて。ロールを編集できるので、必要に応じて自分を昇格できる。最初に作る管理ユーザーのロール |
 | 3 | 投稿担当者 | 文書の作成・編集・保存・移動・公開・削除、未公開の文書を見る、予約、キャッシュの更新、ファイル管理、チャンクの編集・保存、モジュールの実行、ロックの解除など。利用者・ロール・グループ・設定の権限は無い（`access_permissions`・`web_access_permissions`・`save_role` も無い） |
 
-古いサイト（`manager/includes/setup/default_settings_custom.sql` を使わなかった、またはその前に作ったサイト）では、id 2 が `Editor`、id 3 が `Publisher` のことがある。`Editor` の権限は投稿担当者と同じ。`Publisher` は、`Editor` に利用者・Web ユーザー・テンプレート・設定・バックアップなどを加えたもので、`access_permissions`・`web_access_permissions`・`save_role` は無い。
+古いサイト（インストールのときに `default_settings_custom.sql`（1.0.17J から配布）を使わなかった、またはそれより前に作ったサイト）では、id 2 が `Editor`、id 3 が `Publisher` のことがある。`Editor` の権限は投稿担当者と同じ。`Publisher` は、`Editor` に利用者・Web ユーザー・テンプレート・設定・バックアップなどを加えたもので、`access_permissions`・`web_access_permissions`・`save_role` は無い。
 
 アップグレードのとき、`user_roles` に権限の列が足されると、そのときの値は id 1 のロールにだけ 1 で入る（`manager/includes/migrations/00000000_baseline.php`）。id 1 が無ければ作る。
 

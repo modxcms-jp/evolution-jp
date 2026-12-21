@@ -7,7 +7,7 @@
 //    管理画面がシステム設定へ誘導される（#484 より前の版では、表側もメンテナンス画面(503)になる）
 // 4. --editor で、権限の弱いユーザー editor（ロール3 投稿担当者、パスワードは管理者と同じ）を作る
 //
-// --no-settings は 1・2 だけを行って終える（3・4 と公開側の確かめをしない）。インストール直後の DB とファイルを、
+// --no-settings は 1・2 だけを行って終える（3・4 と公開側の確かめをしない）。インストール済みのサイトでは止まり、--editor とは一緒に使えない。インストール直後の DB とファイルを、
 // 別の版のインストールと比べるときに使う（upgrade-fixture.js data-snapshot。保存すると settings_version などが変わる）
 //
 // インストール済みかどうかは DB のテーブルで判定する。manager/includes/config.inc.php が残っていて DB が空のとき
@@ -26,6 +26,10 @@ const withSample = process.argv.includes('--sample');
 const withEditor = process.argv.includes('--editor');
 const reinstall = process.argv.includes('--reinstall');
 const noSettings = process.argv.includes('--no-settings');
+if (noSettings && withEditor) {
+    console.error('使い方: --no-settings と --editor は一緒に使えない（--no-settings はインストールだけで終える）');
+    process.exit(1);
+}
 // 対象の作業ツリー（app コンテナのマウント元）。main の先頭で resolveRoot() が決める
 let ROOT;
 let CONFIG_INC;
@@ -245,6 +249,10 @@ function settle(mainError, closeError, restoreError) {
     try {
         await waitForDb();
         if (checkInstallState()) {
+            if (noSettings) {
+                // インストール直後の状態を比べるための指定なので、入れ済みのサイトをそのまま使わない
+                throw new Error('--no-settings はインストール済みのサイトでは使えない（DB を空にしてから流す）');
+            }
             console.log('installer: インストール済みのため省略');
         } else {
             await runInstaller(browser);

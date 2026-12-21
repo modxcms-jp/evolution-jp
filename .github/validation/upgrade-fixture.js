@@ -730,15 +730,21 @@ function cmdSnapshot(args) {
 
 // --- data-snapshot ---
 
-// インストールのたびに変わる値を伏せる（表.列 => 伏せた値）。時刻の列は別に、--since から書き出すまでの値を <time> にする。
+// インストールのたびに変わる値を伏せる（表.列 => 値から伏せた値を返す関数。null を返したら伏せない）。
+// 時刻の列は別に、--since から書き出すまでの値を <time> にする。
+// 伏せても、形の違い（ハッシュの方式・コスト、空の値など）は残す。
 // 足すときは、同じコードで 2 回入れて差が 0 になるかで確かめる（references/upgrade-fixtures.md）
 const MASK_COLUMNS = {
-    // ハッシュは塩で毎回変わる。照合はスモークのログインで確かめる
-    'manager_users.password': '<hash>',
+    // ハッシュは塩で毎回変わる。方式とコスト（$2y$10 など）だけを残す。照合はスモークのログインで確かめる
+    'manager_users.password': value => {
+        const m = /^(\$2[abxy]\$\d+|\$argon2\w+\$v=\d+\$[^$]+)\$/.exec(String(value));
+        return m ? `<hash:${m[1]}>` : null;
+    },
 };
-// 特定の行の値を伏せる（[表, 行を見分ける列, その値, 伏せる列, 伏せた値]）
+// 特定の行の値を伏せる（[表, 行を見分ける列, その値, 伏せる列, 伏せる値の形, 伏せた値]）。形に合わない値は伏せない
 const MASK_ROWS = [
-    ['system_settings', 'setting_name', 'site_id', 'setting_value', '<id>'],
+    // uniqid('') の 13 桁の 16 進
+    ['system_settings', 'setting_name', 'site_id', 'setting_value', /^[0-9a-f]{13}$/, '<id>'],
 ];
 
 const INT_TYPES = new Set(['tinyint', 'smallint', 'mediumint', 'int', 'integer', 'bigint']);
@@ -808,12 +814,14 @@ function cmdDataSnapshot(args) {
             const fields = [name];
             for (const c of cols) {
                 let value = row[c.column];
-                const masked = MASK_COLUMNS[`${name}.${c.column}`];
-                const rowMask = MASK_ROWS.find(m => m[0] === name && m[3] === c.column && row[m[1]] === m[2]);
-                if (masked !== undefined) {
+                const maskColumn = MASK_COLUMNS[`${name}.${c.column}`];
+                const masked = maskColumn && value !== null ? maskColumn(value) : null;
+                const rowMask = MASK_ROWS.find(m => m[0] === name && m[3] === c.column && row[m[1]] === m[2]
+                    && typeof value === 'string' && m[4].test(value));
+                if (masked !== null) {
                     value = masked;
                 } else if (rowMask) {
-                    value = rowMask[4];
+                    value = rowMask[5];
                 } else if (INT_TYPES.has(c.type) && isRecent(value)) {
                     value = '<time>';
                 } else if (typeof value === 'string' && /^\d+$/.test(value) && isRecent(Number(value))) {
