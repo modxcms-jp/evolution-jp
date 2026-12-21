@@ -1,20 +1,22 @@
-// 検証環境のサイトをヘッドレスで新規インストールし、すぐ確認に使える状態にする。
-//   NODE_PATH=<作業用>/node_modules node .github/validation/setup-site.js [--sample] [--editor] [--reinstall] [--no-settings]
+// 検証環境のサイトを新規インストールし、すぐ確認に使える状態にする。
+//   NODE_PATH=<作業用>/node_modules node .github/validation/setup-site.js [--sample] [--editor] [--reinstall] [--no-settings] [--web]
 //
-// 1. install/install-config.php を一時的に置き、インストーラーを最後まで進める（--sample でサンプルサイトも入れる）
-// 2. install-config.php を消す
-// 3. 管理者でログインし、システム設定(a=17)を一度保存する。保存するまで settings_version が 0 のままで、
+// 1. php evo.php install で入れる（--sample でサンプルサイトも入れる）。管理者のパスワードは環境変数で渡す。
+//    サイトの URL は検証環境のアドレス、設置場所は /（.htaccess を置く）
+//    --web のときは、install/install-config.php を一時的に置いて Web のインストーラーを最後まで進め、終わったら消す。
+//    php evo.php install が無い版（古い版を比べるために入れるとき）は、黙って Web に切り替えず、--web を付けるよう案内して止まる
+// 2. 管理者でログインし、システム設定(a=17)を一度保存する。保存するまで settings_version が 0 のままで、
 //    管理画面がシステム設定へ誘導される（#484 より前の版では、表側もメンテナンス画面(503)になる）
-// 4. --editor で、権限の弱いユーザー editor（ロール3 投稿担当者、パスワードは管理者と同じ）を作る
+// 3. --editor で、権限の弱いユーザー editor（ロール3 投稿担当者、パスワードは管理者と同じ）を作る
 //
-// --no-settings は 1・2 だけを行って終える（3・4 と公開側の確かめをしない）。インストール済みのサイトでは止まり、--editor とは一緒に使えない。インストール直後の DB とファイルを、
+// --no-settings は 1 だけを行って終える（2・3 と公開側の確かめをしない）。インストール済みのサイトでは止まり、--editor とは一緒に使えない。インストール直後の DB とファイルを、
 // 別の版のインストールと比べるときに使う（upgrade-fixture.js data-snapshot。保存すると settings_version などが変わる）
 //
 // インストール済みかどうかは DB のテーブルで判定する。manager/includes/config.inc.php が残っていて DB が空のとき
 // （down -v で DB だけ消した場合など）は止める。--reinstall を付けると config.inc.php を退避して入れ直す。
 // config.inc.php の確認と sample.htaccess の書き戻しは、カレントディレクトリやスクリプトの場所でなく、
 // app コンテナが /var/www/html にマウントしている作業ツリーに対して行う。どのディレクトリから実行してもよい
-// sample.htaccess は、インストーラーとシステム設定の保存のどちらでも .htaccess へ名前が変わる
+// sample.htaccess は、インストール（CLI・Web）とシステム設定の保存のどちらでも .htaccess へ名前が変わる
 // (EvoHtaccess::ensure())。開始時に中身と git status を控え、終わりに書き戻して、git status が開始時と同じか確かめる
 const fs = require('fs');
 const path = require('path');
@@ -26,6 +28,7 @@ const withSample = process.argv.includes('--sample');
 const withEditor = process.argv.includes('--editor');
 const reinstall = process.argv.includes('--reinstall');
 const noSettings = process.argv.includes('--no-settings');
+const viaWeb = process.argv.includes('--web');
 if (noSettings && withEditor) {
     console.error('使い方: --no-settings と --editor は一緒に使えない（--no-settings はインストールだけで終える）');
     process.exit(1);
@@ -86,6 +89,43 @@ function checkInstallState() {
     fs.renameSync(CONFIG_INC, backup);
     console.log(`${CONFIG_INC}: ${backup} へ退避した`);
     return false;
+}
+
+// php evo.php install で入れる。DB の値は app コンテナの環境変数（DB_HOST など）から入る。
+// 管理者のパスワードは docker exec -e に名前だけを渡し、値はこのプロセスの環境から渡す（コマンドの行に値を書かない）
+function runCliInstaller() {
+    try {
+        appExec(['test', '-f', 'manager/includes/cli/commands/install.php']);
+    } catch (e) {
+        throw new Error('この版には php evo.php install が無い。Web のインストーラーで入れるときは --web を付ける');
+    }
+    const args = [
+        'exec', '-w', '/var/www/html', '-e', 'EVO_ADMIN_PASSWORD', config.appContainer,
+        'php', 'evo.php', 'install',
+        `--admin-user=${config.adminUser}`,
+        `--admin-email=${config.adminEmail}`,
+        `--table-prefix=${config.tablePrefix}`,
+        '--language=ja',
+        `--site-url=${config.base}/`,
+        '--base-url=/',
+    ];
+    if (withSample) {
+        args.push('--sample-data');
+    }
+    try {
+        const out = execFileSync('docker', args, {
+            env: { ...process.env, EVO_ADMIN_PASSWORD: config.adminPassword },
+            stdio: ['ignore', 'pipe', 'pipe'],
+        }).toString();
+        process.stdout.write(out.replace(/^/gm, '  '));
+    } catch (e) {
+        const out = `${e.stdout || ''}${e.stderr || ''}`.trim();
+        throw new Error(`php evo.php install が失敗した（終了コード ${e.status}）:\n${out}`);
+    }
+    if (!hasTables()) {
+        throw new Error('php evo.php install は成功したが、テーブルが作られていない');
+    }
+    console.log('installer (CLI): 完了');
 }
 
 async function runInstaller(browser) {
@@ -255,7 +295,11 @@ function settle(mainError, closeError, restoreError) {
             }
             console.log('installer: インストール済みのため省略');
         } else {
-            await runInstaller(browser);
+            if (viaWeb) {
+                await runInstaller(browser);
+            } else {
+                runCliInstaller();
+            }
         }
         if (noSettings) {
             console.log('settings: --no-settings のため保存しない');

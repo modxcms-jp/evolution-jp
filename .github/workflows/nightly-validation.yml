@@ -27,7 +27,7 @@ env:
   EVO_VALIDATE_NAME: evo-ci
 
 jobs:
-  # 新規インストール → 公開側の表示 → ログイン → スモーク → health:check → migrate:status → タグの展開の回帰テスト。
+  # 新規インストール（php evo.php install）→ 公開側の表示 → ログイン → スモーク → health:check → migrate:status → タグの展開の回帰テスト。
   # 最新の組み合わせと、動作要件の下限（PHP 7.4・MySQL 5.7）を 1 本ずつ
   install_smoke:
     name: install-smoke (${{ matrix.name }})
@@ -75,7 +75,7 @@ jobs:
           docker logs "${EVO_VALIDATE_NAME}-db" --tail 50 || true
           tail -n 50 temp/logs/system/*/*/* 2>/dev/null || true
 
-  # 配布 zip（release.yml と同じ build-release-zip.sh）を別のディレクトリに展開してインストールし、スモークを流す。
+  # 配布 zip（release.yml と同じ build-release-zip.sh）を別のディレクトリに展開して Web のインストーラーで入れ、スモークを流す。
   # 配布物に入らないファイル（.github/・manager/docker/ など）に頼っていないかを確かめる
   dist_zip:
     runs-on: ubuntu-latest
@@ -98,8 +98,9 @@ jobs:
       - name: Start containers
         run: docker compose -f compose.yml -f .github/validation/compose.validation.yml up -d --build
 
+      # 利用者に近い配布物では、Web のインストーラーを通す（ほかの脚は php evo.php install）
       - name: Install site
-        run: node .github/validation/setup-site.js --sample --editor
+        run: node .github/validation/setup-site.js --web --sample --editor
 
       - name: Verify
         run: bash .github/validation/ci-verify.sh
