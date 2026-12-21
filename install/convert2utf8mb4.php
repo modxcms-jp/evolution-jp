@@ -90,17 +90,6 @@ class convert2utf8mb4 {
     }
 
     /**
-     * 変換が要る理由の表（文字セットが utf8mb4 でない本体の表）。読めなければ null
-     *
-     * @return string[]|null
-     */
-    public function getTablesToConvert($prefix)
-    {
-        $plan = $this->getPlan($prefix);
-        return $plan === null ? null : $plan['convert'];
-    }
-
-    /**
      * getPlan() の convert と align の表を utf8mb4_general_ci に変換する（convert が無ければ何もしない）
      *
      * @return string[] 変換した表の名前（対象の一覧を読めなければ空）
