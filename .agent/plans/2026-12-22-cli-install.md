@@ -37,7 +37,7 @@
 
 - [x] (2026-12-22) 調査（Web のインストールで行う処理の洗い出し、CLI の起動の道筋、検証の道具）、計画の作成。入口の決まりは推奨の案で書き、Decision Log の「本人に聞くこと」に並べた
 - [ ] 本人の答え（Q1〜Q6）。推奨と違う答えがあれば、段階 4 の Concrete Steps と Validation の該当の行だけを書き換える（段階 1〜3 は答えに依らないので、答えを待たずに進めてよい）
-- [ ] 段階 1: 初期データの SQL を移す（PR 1。ブランチ `refactor/485-install-sql-to-core`）
+- [x] (2026-12-22) 段階 1: 初期データの SQL を移す（PR 1。ブランチ `refactor/485-install-sql-to-core`）。SQL の移動・古い場所を消すマイグレーション（`20261222_100000_remove_install_sql_files`）・比べる道具（`data-snapshot`・`--no-settings`）。基準は main（adf4306fd）で取り、検証の表の A〜H を通した（A・B・H は基準との差が新しいマイグレーションの記録の 1 行だけ。Surprises）。PHPUnit（7.4・8.5）474 件、`.github/scripts/*.php` 0 件、PHP の警告 0、配布 zip +1,020 バイト、`release-archive-check.sh` 0 件
 - [ ] 段階 2: 新規インストールの並びとインストールのログをコアへ（PR 2。ブランチ `refactor/485-install-steps-to-core`）
 - [ ] 段階 3: 事前の確かめと DB の準備をコアへ（PR 3。ブランチ `refactor/485-install-preflight`）
 - [ ] 段階 4: `php evo.php install`（PR 4。ブランチ `feat/485-cli-install`。#485 を閉じる）
@@ -60,6 +60,9 @@
 - **`install/installProc.inc.php` というファイルは無い。** `installProc.inc.php` は、事前の確かめ（`summary.php:221-224`）が `temp/cache/` に書く印で、管理画面のログインを 5 分止める（`accesscontrol.inc.php:176-205`）。実行の段の後片付け（`EvoSetup::cleanupCaches()`）が消す。CLI のインストールは 1 つのプロセスで終わるので書かない（D19）。
 - **システム設定の保存に、インストールに要る副作用は残っていない。** 保存（`manager/processors/save_settings.processor.php`）がするのは、ファイルの置き場所（`content/images`・`files`・`media`）・エクスポート先・スナップショットの置き場所のディレクトリを作ること（`:38-66`。どれも事前の確かめが同じ既定の場所に作る）、`config.inc.php` を 0444 にすること（実行の段が 0404 にする）、`.htaccess`（実行の段が置く）、`settings_version` を本体の版にすること。`settings_version` が `'0'` のままでも公開側は 200 で、管理画面が初めのログインでシステム設定へ案内するだけ（`manager/actions/main/welcome.static.php:15-20`）。「設定を一度保存する」はインストールの完了の条件ではない。CLI も Web と同じく `'0'` のまま残す。
 - **今の比べる道具（`upgrade-fixture.js snapshot`）は、表の列と索引だけを比べ、行の中身を比べない。** 「Web のインストールの結果が変わらない」を確かめるには、行の中身を書き出す道具が要る（段階 1、D17）。`setup-site.js` はインストールのあとシステム設定を保存する（`settings_version` などが変わる）ので、保存しないで止める指定も要る。
+- **（段階 1）新規インストールの結果は、基準（main）とマイグレーションの記録の行だけが違う。** 新規インストールは本体のマイグレーションをすべて適用済みとして記録する（`markAllApplied()`）ので、段階 1 で足した `20261222_100000_remove_install_sql_files` の行（`migrations	applied_at=<time>	id=20261222_100000_remove_install_sql_files`）が増える。段階 2 以降も、基準との `diff` はこの 1 行（とその段階で足したマイグレーションの行）を除いて 0 を期待する。サンプルあり・PHP 7.4 + MySQL 5.7 でも同じ
+- **（段階 1）`data-snapshot` で伏せる値は、計画の 3 つのほかに「数字だけの文字列で、`--since` からの時刻」が要った。** `system_settings` の `recent_update` が UNIX 秒を文字列で持つ。足したあと、同じ main のコードで 2 回入れて差 0 を確かめた（サンプルなし・ありとも）。`site_modules.guid` などは毎回同じで、伏せなくてよかった。サイトの URL（`fixed_site_url`）は伏せないので、比べる 2 つは同じアドレスで入れるか、アドレスを置き換えて比べる（段階 1 では並走のためアドレスを分け、`sed` で置き換えて比べた）
+- **（段階 1）基準のファイルは、作業用の場所（リポジトリの外）の `refs/` に置いた**（`ref-base.*`・`ref-sample.*` は mariadb:11 + PHP 8.4、`h-ref-base.*`・`h-ref-sample.*` は MySQL 5.7 + PHP 7.4。`.tsv`・`.config`・`.files`・`.installlog`）。作業用の場所なので消えていたら、「基準の取り方」で取り直す
 - **`EvoSqlParser::intoDB()` は、DB の版が 5.0 より古いと `exit()` で終わる**（`sql_parser.class.inc.php:41-43`。CLI では終了コード 0）。動作要件（MySQL 5.7 以上）より古い DB では接続の確かめを通らないので、この計画では触らない。
 
 ## Decision Log
