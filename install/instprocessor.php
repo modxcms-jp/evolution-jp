@@ -422,7 +422,8 @@ function render_setup_event(array $event)
             $html .= $data['tables']
                 ? sprintf(
                     '<p>%s collation have been changed to utf8mb4_general_ci. %d tables have been converted.</p>',
-                    $data['database_converted'] ? 'Database and tables' : 'Tables',
+                    // DB の既定は、表が utf8mb4 でないときだけ変える（database_default が null なら変えていない）
+                    $data['database_default'] !== null && $data['database_converted'] ? 'Database and tables' : 'Tables',
                     count($data['tables'])
                 )
                 : '<p>utf8mb4_general_ciに変換されたテーブルはありません。</p>';
