@@ -373,7 +373,9 @@ function check(name, ok, detail = '') {
             dirty: window.documentDirty,
         }));
         // 行の名前をつかみ、落とす先の行の中の縦の位置 at（上端 0 〜 下端 1。真ん中は「子にする」）まで動かす
+        // フォルダーの開閉の動き（.treeSlide）のあいだは下の行が動くので、終わってから位置を測る
         const holdTreeRow = async (id, toId, at = 0.5) => {
+            await page.waitForFunction(() => !document.querySelector('#treeHolder .treeSlide'), null, { timeout: 5000 });
             const from = await treeRow(id).locator(':scope > span').boundingBox();
             const to = await treeRow(toId).boundingBox();
             const x = (await treeRow(toId).locator(':scope > span').boundingBox()).x + 12;
