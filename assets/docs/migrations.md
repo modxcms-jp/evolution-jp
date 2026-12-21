@@ -38,11 +38,20 @@ CLI の使い方の詳細は [`manager/includes/cli/README.md`](../../manager/in
 8. `config.inc.php` の書き直し
 9. 同梱の要素の入れ直し
 10. 全文書の非公開の印（`privateweb`・`privatemgr`）の計算し直し
-11. エラーが無ければ、メールの文面の設定の補い、`settings_version` の更新、流したマイグレーションの記録（`recordApplied()`）。記録するまではアップデート待ちのままなので、公開側は止まったまま
+11. エラーが無ければ、メールの文面の設定の補い、管理画面のテーマの切り替え（下の「RevoStyle から AuroraFlow への切り替え」）、`settings_version` の更新、流したマイグレーションの記録（`recordApplied()`）。記録するまではアップデート待ちのままなので、公開側は止まったまま
 12. エラーが無ければ、`.htaccess` の確かめ（Web は無ければ置き、規則が無ければ足す。CLI は書き換えずに、無い・規則が無いときに警告する）
 13. キャッシュの後片付け
 
-Web と CLI の違いは、`upgrade()` に渡すオプション（utf8mb4 への変換・時差の直し方・入れ直す要素の選択・`.htaccess` を書き換えるか）と、結果の出し方（画面か、1 行ずつの表示か）、ログの書き先（インストールのログか、システムログか）だけ。手順のメソッドは画面に何も出さず、セッションも読まない。表の定義などは `install/` にあるので、CLI で上げるときも `install/` が要る。
+Web と CLI の違いは、`upgrade()` に渡すオプション（utf8mb4 への変換・時差の直し方・入れ直す要素の選択・`.htaccess` を書き換えるか・RevoStyle を切り替えるか）と、結果の出し方（画面か、1 行ずつの表示か）、ログの書き先（インストールのログか、システムログか）だけ。手順のメソッドは画面に何も出さず、セッションも読まない。表の定義などは `install/` にあるので、CLI で上げるときも `install/` が要る。
+
+### RevoStyle から AuroraFlow への切り替え
+
+`settings_version` が 1.3.3 以前で、システム設定の `manager_theme` が `RevoStyle` のサイトは、管理画面のテーマを `AuroraFlow` に切り替える（#2358）。判定は `EvoRevoStyleSwitch::pending()`（`manager/includes/revostyle_switch.class.inc.php`）の 1 か所で、オプションの画面の出し分けと `upgrade()` が使う。`settings_version` が `'0'` か空のサイトは、版が分からないので対象にしない（「アップデート待ちの判定」と同じ見方）。ユーザーごとの設定（`user_settings`）は変えない。
+
+- Web: オプションの画面で、変更するか・しないかを選ぶ（既定は変更する）
+- CLI: 聞かずに変更し、`Switched the manager theme from RevoStyle to AuroraFlow` を出してシステムログに残す
+
+`AuroraFlow` のフォルダー（`style.php`）が無いときは変更せず、警告を出して先へ進む。上げたあとは `settings_version` が上がるので、変更しないを選んだサイトにも二度は聞かない。
 
 ランナーを先に流すのは、列の長さを縮める処理（`alias` 245、`name` 191）を utf8mb4 への変換より前に済ませないと、索引の長さの上限で変換が失敗するため、また、古い形の `site_revision` を baseline が消してから `create_tables.sql` が今の形で作るため。
 
@@ -201,7 +210,7 @@ settings 権限のある人がいないと、管理画面からはアップデ�
 
 手順 1 と 2 は、`php evo.php system:upgrade` でまとめて行える（このコマンドを含む版、1.4 以降が入ったサイトから）。リリースの取得、DB とファイルのバックアップ、`manager/`・`install/`・ルートのファイル・`assets/` の差し替え、続けて新しいコードの `php evo.php migrate`（手順 2 の代わり）まで行い、途中で失敗したらファイルを自動で戻す。`install/` が無いサイトでも動き、終わると `install/` を消す。使い方・オプション・戻し方は CLI の README（`manager/includes/cli/README.md`）を参照する。手順の正本はこの節に残し、README には繰り返さない。
 
-CLI は `.htaccess` を書き換えない（サイトの設置場所が分からず、`RewriteBase` を誤るため）。無い・書き換えの規則が無いときは警告を出すので、管理画面でフレンドリー URL をオンにしてシステム設定を保存するか、Web のアップデーターを通す。時差の直し方と入れ直す要素は選べない（要素は Web のオプション画面の既定と同じで、利用者が無効にしたプラグインは入れない。時差を決められないサイトでは、何も流す前に、移し替えのマイグレーションが止まるときと同じ直し方を含む文（`EvoOffsetTimezone::failureMessage()`）で止まる。既定の直し方を黙って当てない）。
+CLI は `.htaccess` を書き換えない（サイトの設置場所が分からず、`RewriteBase` を誤るため）。無い・書き換えの規則が無いときは警告を出すので、管理画面でフレンドリー URL をオンにしてシステム設定を保存するか、Web のアップデーターを通す。管理画面のテーマが RevoStyle のサイトは、聞かずに AuroraFlow に変更する（上の「RevoStyle から AuroraFlow への切り替え」）。時差の直し方と入れ直す要素は選べない（要素は Web のオプション画面の既定と同じで、利用者が無効にしたプラグインは入れない。時差を決められないサイトでは、何も流す前に、移し替えのマイグレーションが止まるときと同じ直し方を含む文（`EvoOffsetTimezone::failureMessage()`）で止まる。既定の直し方を黙って当てない）。
 
 ## 止まったとき
 

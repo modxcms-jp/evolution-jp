@@ -17,6 +17,10 @@ if (sessionv('prevAction') === 'options') {
             $offsetChoices = EvoOffsetTimezone::choices($offsetPending);
             sessionv('*offset_timezone_choice', post_choicevar('offset_timezone_choice', $offsetChoices, $offsetChoices[0]));
         }
+        require_once MODX_CORE_PATH . 'revostyle_switch.class.inc.php';
+        if (EvoRevoStyleSwitch::pending()) {
+            sessionv('*switch_revostyle', post_strvar('switch_revostyle', '1') === '0' ? 0 : 1);
+        }
     }
 }
 

@@ -6,6 +6,7 @@ require_once __DIR__ . '/filesystem.class.inc.php';
 require_once __DIR__ . '/htaccess.class.inc.php';
 require_once __DIR__ . '/migrator.class.inc.php';
 require_once __DIR__ . '/offset_timezone.class.inc.php';
+require_once __DIR__ . '/revostyle_switch.class.inc.php';
 
 /**
  * インストールとアップデートの手順（assets/docs/migrations.md）。
@@ -543,7 +544,8 @@ final class EvoSetup
      *
      * 並び: InnoDB でない本体の表の確かめ → 時差の直し方の適用 → マイグレーション（記録しない）→ create_tables.sql →
      * イベント名の同期 → utf8mb4 への変換 → ここまでの SQL の確かめ → config.inc.php の書き直し → 同梱の要素の入れ直し →
-     * 非公開の印の計算し直し → メールの文面の補い・settings_version の更新・マイグレーションの記録 → .htaccess → 後片付け。
+     * 非公開の印の計算し直し → メールの文面の補い・管理画面のテーマの切り替え・settings_version の更新・マイグレーションの記録 →
+     * .htaccess → 後片付け。
      *
      * 途中で終えるのは次のとき（後片付けもしない。マイグレーションは記録されず、アップデート待ちのまま残る）:
      * - InnoDB でない本体の表が残る（何も変えていない。aborted が真）
@@ -558,6 +560,8 @@ final class EvoSetup
      *     直し方を含む文で止まる。利用者が選んでいないのに、既定を黙って当てないため）
      *   - elements (?array): 入れ直す要素。種類 => 名前の配列。null か省くと selectedByDefault() に従う
      *   - manager_language (?string): system_settings に manager_language が無いときに、メールの文面に使う言語
+     *   - switch_revostyle (bool): 管理画面のテーマが RevoStyle のサイトを AuroraFlow に切り替えるか
+     *     （対象かどうかは EvoRevoStyleSwitch::pending()）。省くと切り替えない
      *   - htaccess (?array): ['base_url' => サイトの設置場所, 'server_software' => serverv('SERVER_SOFTWARE')]。
      *     null か省くと .htaccess を書き換えず、状態だけを出来事にする
      * @return array{aborted: bool, finished: bool, errors: int, events: array}
@@ -641,6 +645,8 @@ final class EvoSetup
 
         if ($result['errors'] === 0) {
             $result['events'][] = $this->seedMailTexts((string) ($options['manager_language'] ?? ''));
+            // settings_version を上げる前に判定する（上げたあとは対象でなくなる）
+            $result['events'][] = $this->switchRevoStyle(!empty($options['switch_revostyle']));
             $result['events'][] = $event = $this->updateSettingsVersion();
             if ($event['status'] !== 'failed') {
                 $result['events'][] = $event = $this->recordMigrations(new EvoMigrator(), $migration['data']['applied']);
@@ -692,6 +698,33 @@ final class EvoSetup
         }
         $this->log('Applied the chosen fix for server_offset_time', $data);
         return self::event('offset_timezone', 'ok', $data);
+    }
+
+    /**
+     * 管理画面のテーマが RevoStyle のサイトを AuroraFlow に切り替える（#2358）。対象でなければ skipped で、ログにも書かない。
+     * data の result: switched（切り替えた）・declined（利用者が切り替えないことを選んだ）・missing（切り替え先のフォルダーが無い）・
+     * failed（書き込めなかった）。missing と failed は warning で、アップデートは止めない
+     */
+    private function switchRevoStyle(bool $switch): array
+    {
+        if (!EvoRevoStyleSwitch::pending()) {
+            return self::event('manager_theme', 'skipped');
+        }
+        $data = ['from' => EvoRevoStyleSwitch::FROM, 'to' => EvoRevoStyleSwitch::TO];
+        if (!$switch) {
+            $this->log('Kept the manager theme as chosen', $data);
+            return self::event('manager_theme', 'ok', $data + ['result' => 'declined']);
+        }
+        if (!EvoRevoStyleSwitch::targetAvailable()) {
+            $this->log('Did not switch the manager theme: the theme folder is missing', $data, 'error');
+            return self::event('manager_theme', 'warning', $data + ['result' => 'missing']);
+        }
+        if (!EvoRevoStyleSwitch::apply()) {
+            $this->log('Failed to switch the manager theme', $data + ['error' => db()->getLastError()], 'error');
+            return self::event('manager_theme', 'warning', $data + ['result' => 'failed']);
+        }
+        $this->log('Switched the manager theme', $data);
+        return self::event('manager_theme', 'ok', $data + ['result' => 'switched']);
     }
 
     /**

@@ -80,6 +80,8 @@ try {
     $result = $setup->upgrade([
         // 対象の表が無いときは、Web の既定と同じく行う（DB の既定の文字セットをそろえる）
         'convert_utf8mb4' => $convertUtf8mb4 ?? true,
+        // 管理画面のテーマが RevoStyle のサイトは、聞かずに AuroraFlow へ切り替える（Web はオプションの画面で聞く）
+        'switch_revostyle' => true,
     ]);
 } catch (Throwable $e) {
     cli_usage('Error: ' . $e->getMessage());
@@ -206,6 +208,19 @@ function migrate_print_event(array $event): void
                 cli_err("Warning: could not add the mail text settings: {$data['error']}");
             } elseif (!empty($data['settings'])) {
                 cli_out('Added mail text settings: ' . implode(', ', $data['settings']));
+            }
+            return;
+
+        case 'manager_theme':
+            if ($status === 'warning') {
+                cli_err(
+                    "Warning: did not switch the manager theme from {$data['from']} to {$data['to']}: "
+                    . ($data['result'] === 'missing'
+                        ? "manager/media/style/{$data['to']}/ is missing"
+                        : 'could not update the system setting manager_theme')
+                );
+            } elseif ($status === 'ok' && $data['result'] === 'switched') {
+                cli_out("Switched the manager theme from {$data['from']} to {$data['to']}");
             }
             return;
 
