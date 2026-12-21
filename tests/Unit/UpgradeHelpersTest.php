@@ -596,6 +596,25 @@ final class UpgradeHelpersTest extends TestCase
         $this->assertSame(['a.txt'], $scan['files']);
     }
 
+    /**
+     * 読めるが入れない（実行の権限の無い）フォルダーは、中の項目の属性が取れない。
+     * リンクなどとして飛ばさず、読めないものにして止める（ファイルの欠けた zip を作らない）
+     */
+    public function testBackupScanReportsAFolderThatCannotBeEntered(): void
+    {
+        if (function_exists('posix_geteuid') && posix_geteuid() === 0) {
+            $this->markTestSkipped('root can enter every folder');
+        }
+        $this->put('site/a.txt');
+        $this->put('site/noexec/b.txt');
+        chmod($this->dir . '/site/noexec', 0644);
+        $scan = upgrade_backup_scan($this->dir . '/site', []);
+        chmod($this->dir . '/site/noexec', 0755);
+        $this->assertSame(['noexec/'], $scan['unreadable']);
+        $this->assertSame([], $scan['skipped']);
+        $this->assertSame(['a.txt'], $scan['files']);
+    }
+
     public function testBackupZipKeepsPathsAndModes(): void
     {
         if (!class_exists('ZipArchive')) {

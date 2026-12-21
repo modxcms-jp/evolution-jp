@@ -886,6 +886,7 @@ function upgrade_backup_excludes($baseDir, array $dirs)
 /**
  * サイトのファイル一式の zip に入れるものを集める。$excludes（upgrade_backup_excludes() の値）のフォルダーには入らない。
  * シンボリックリンクはたどらず、ふつうのファイルでないものと合わせて skipped に入れる。
+ * 属性を取れないもの・入れないフォルダー・読めないファイルは unreadable に入れる（欠けた zip を作らないよう、呼ぶ側が止める）。
  * 返す値: files（ファイルの相対パス）、empty_dirs（入れるものが無いフォルダー。末尾に /）、
  * skipped（入れないリンクなど）、unreadable（読めないファイル・フォルダー）、bytes（files の大きさの合計）
  */
@@ -916,16 +917,25 @@ function upgrade_backup_scan_dir($baseDir, $rel, array $excludes, array &$result
         if (in_array($path . '/', $excludes, true)) {
             continue;
         }
-        if (is_link($full)) {
-            $result['skipped'][] = $path;
+        // 属性を取れないもの（入れないフォルダーの中の項目など）は、種類が分からないので読めないものにする
+        $stat = @lstat($full);
+        if ($stat === false) {
+            $result['unreadable'][] = $path;
             continue;
         }
-        if (is_dir($full)) {
+        $type = $stat['mode'] & 0170000;
+        if ($type === 0040000) {
+            // 名前は読めても、入れない（実行の権限の無い）フォルダーは、中の項目を読めない
+            if (!is_executable($full)) {
+                $result['unreadable'][] = $path . '/';
+                continue;
+            }
             upgrade_backup_scan_dir($baseDir, $path . '/', $excludes, $result);
             $included++;
             continue;
         }
-        if (!is_file($full)) {
+        if ($type !== 0100000) {
+            // シンボリックリンク・FIFO・ソケットなど
             $result['skipped'][] = $path;
             continue;
         }
@@ -934,7 +944,7 @@ function upgrade_backup_scan_dir($baseDir, $rel, array $excludes, array &$result
             continue;
         }
         $result['files'][] = $path;
-        $result['bytes'] += (int) filesize($full);
+        $result['bytes'] += (int) $stat['size'];
         $included++;
     }
     if ($included === 0 && $rel !== '') {
