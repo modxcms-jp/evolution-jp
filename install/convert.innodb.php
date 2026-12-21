@@ -15,7 +15,6 @@ $modx = new DocumentParser;
 
 require_once(MODX_BASE_PATH . 'manager/includes/default.config.php');
 require_once(MODX_BASE_PATH . 'install/functions.php');
-require_once(MODX_BASE_PATH . 'install/convert2innodb.php');
 
 includeLang(post_choicevar('language', get_langs(), getOption('install_language')));
 
@@ -38,7 +37,7 @@ if (!db()->isConnected()) {
     convertInnodbRespond(['status' => 'failed', 'error' => 'Database is not connected.', 'cause' => 'other'], 500);
 }
 
-$converter = new convert2innodb();
+$converter = new EvoInnodbConverter();
 $prefix = db()->table_prefix;
 $op = is_post() ? post_choicevar('op', ['convert'], '') : get_choicevar('op', ['status'], '');
 
@@ -49,10 +48,10 @@ if ($op === 'convert') {
 }
 convertInnodbRespond(['status' => 'invalid', 'error' => 'Unknown operation.'], 400);
 
-function convertInnodbConvert(convert2innodb $converter, $prefix)
+function convertInnodbConvert(EvoInnodbConverter $converter, $prefix)
 {
     $table = post_textvar('table', '');
-    $tables = $converter->getTablesToConvert($prefix);
+    $tables = EvoMigrator::nonInnodbCoreTables($prefix);
     if ($tables === null) {
         convertInnodbRespond(['status' => 'failed', 'table' => $table, 'error' => db()->getLastError(), 'cause' => 'other'], 500);
     }
@@ -70,7 +69,7 @@ function convertInnodbConvert(convert2innodb $converter, $prefix)
     @set_time_limit(0);
 
     // 変換を 1 本に限る。取れなければ、ほかの変換が動いている
-    $lockName = db()->escape(convert2innodb::lockName());
+    $lockName = db()->escape(EvoInnodbConverter::lockName());
     // 1 = 取れた / 0 = ほかが持っている / NULL・問い合わせの失敗 = 判定できない（busy にせず失敗として返す）
     $locked = db()->query("SELECT GET_LOCK('{$lockName}', 0)", false);
     $got = $locked ? db()->getValue($locked) : null;
@@ -89,7 +88,7 @@ function convertInnodbConvert(convert2innodb $converter, $prefix)
     }
 
     // ロックを待つあいだに、ほかの変換が済ませていることがある
-    $current = $converter->getTablesToConvert($prefix);
+    $current = EvoMigrator::nonInnodbCoreTables($prefix);
     if ($current !== null && !in_array($table, array_column($current, 'name'), true)) {
         db()->query("SELECT RELEASE_LOCK('{$lockName}')", false);
         convertInnodbRespond(['status' => 'converted', 'table' => $table, 'seconds' => 0, 'already' => true]);
@@ -124,9 +123,9 @@ function convertInnodbConvert(convert2innodb $converter, $prefix)
     ]);
 }
 
-function convertInnodbStatus(convert2innodb $converter, $prefix)
+function convertInnodbStatus(EvoInnodbConverter $converter, $prefix)
 {
-    $remaining = $converter->getTablesToConvert($prefix);
+    $remaining = EvoMigrator::nonInnodbCoreTables($prefix);
     if ($remaining === null) {
         convertInnodbRespond(['status' => 'failed', 'error' => db()->getLastError(), 'cause' => 'other'], 500);
     }
@@ -138,6 +137,9 @@ function convertInnodbStatus(convert2innodb $converter, $prefix)
     $progress = ['percent' => null, 'unavailable_reason' => ''];
     if ($running) {
         $progress = $converter->tableProgress($running);
+        if ($progress['unavailable_reason'] !== '') {
+            $progress['unavailable_reason'] = lang('innodb_progress_unavailable_' . $progress['unavailable_reason']);
+        }
     }
 
     convertInnodbRespond([

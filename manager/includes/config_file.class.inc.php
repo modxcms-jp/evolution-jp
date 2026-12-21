@@ -11,7 +11,7 @@
  *   （ex_dbapi.php）で、DB に接続する前
  * - defaults() は、アップデーターが設定ファイルを書き直すときに使う。.env・extra.config.php を通す前の、
  *   ファイルに書かれた値（env() の既定値か、シングルクォートのリテラル）を返す。PHP は実行しない
- * - 書くときは、テンプレート（install/tpl/config.inc.tpl）を build() で値に置き換える。
+ * - 書くときは、テンプレート（templatePath()）を build() で値に置き換える。
  *   テンプレートが env() で包んでいる変数は templateEnvNames() で読む
  * - 読む関数の中には KEYS の変数のほかにローカル変数を置かない。$this・$modx は渡さない
  */
@@ -39,6 +39,14 @@ final class EvoConfigFile
     public static function exists(): bool
     {
         return is_file(self::path());
+    }
+
+    /**
+     * 設定ファイルのテンプレート。インストーラーとアップデートが build() で値に置き換えて書く
+     */
+    public static function templatePath(): string
+    {
+        return __DIR__ . '/setup/config.inc.tpl';
     }
 
     /**

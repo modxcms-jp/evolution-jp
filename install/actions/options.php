@@ -146,15 +146,13 @@ function get_utf8mb4_conversion_details()
         'has_tables' => false,
     ];
 
-    include_once MODX_SETUP_PATH . 'convert2utf8mb4.php';
-
-    $prefix = sessionv('table_prefix', '');
-    $plan = $prefix !== '' ? (new convert2utf8mb4())->getPlan($prefix) : null;
+    $prefix = (string) sessionv('table_prefix', '');
+    $plan = $prefix !== '' ? EvoSetup::utf8mb4Plan($prefix) : null;
     if ($plan === null) {
         $plan = [
             'convert' => array_map(static function ($table) use ($prefix) {
                 return $prefix . $table;
-            }, convert2utf8mb4::getTargetTables()),
+            }, EvoMigrator::coreTables()),
             'align' => [],
         ];
     }
@@ -183,8 +181,7 @@ function utf8mb4_table_list_html($intro, array $tables)
 
 function block_convert_innodb_notice($ph)
 {
-    require_once MODX_SETUP_PATH . 'convert2innodb.php';
-    $tables = (new convert2innodb())->getTablesToConvert((string) sessionv('table_prefix', ''));
+    $tables = EvoMigrator::nonInnodbCoreTables((string) sessionv('table_prefix', ''));
     if (!$tables) {
         return '';
     }

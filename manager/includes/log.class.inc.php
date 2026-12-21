@@ -2,7 +2,7 @@
 
 class logHandler
 {
-    // manager_log の列の長さ（文字数。install/sql/create_tables.sql の定義と同じ）。
+    // manager_log の列の長さ（文字数。manager/includes/setup/create_tables.sql の定義と同じ）。
     // 厳格な SQL モードでは長すぎる値の INSERT が SQL のエラー（500）になるので、書く前に切り詰める
     const USERNAME_MAX = 255;
     const ITEMID_MAX = 10;

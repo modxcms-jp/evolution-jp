@@ -194,8 +194,7 @@ echo sprintf(
 );
 
 // 本体の表は InnoDB で作る・InnoDB に変換するので、InnoDB が使えない DB は、ここで止める（新規インストールもアップデートも）
-require_once MODX_SETUP_PATH . 'convert2innodb.php';
-if (!(new convert2innodb())->isAvailable()) {
+if (!(new EvoInnodbConverter())->isAvailable()) {
     echo p(echo_failed() . ' ' . lang('checking_innodb') . '</p><p><strong>' . lang('innodb_unavailable_note') . '</strong>');
     $errors += 1;
 } else {

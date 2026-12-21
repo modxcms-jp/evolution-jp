@@ -5,7 +5,7 @@
  * topmenu_reports が旧既定値のままのときだけ今の既定値にする（変えた値は残す。設定 topmenu_* は 20261219_100000_retire_topmenu_settings が消す）。
  *
  * このマイグレーションがあることで、既存のサイトがアップデーターへ送られ、
- * install/sql/create_tables.sql が表 manager_login_log を作る（表はここでは作らない）。
+ * manager/includes/setup/create_tables.sql が表 manager_login_log を作る（表はここでは作らない）。
  * 2 回目は、書き換える値がないので何もしない。
  */
 return static function (EvoMigrationHelper $m) {

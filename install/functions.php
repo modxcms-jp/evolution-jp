@@ -549,8 +549,7 @@ function prepareDatabaseDefaultForInstall(EvoSetup $setup)
     if (sessionv('database_charset') !== 'utf8mb4') {
         return null;
     }
-    include_once MODX_SETUP_PATH . 'convert2utf8mb4.php';
-    $convert = new convert2utf8mb4();
+    $convert = new EvoUtf8mb4Converter();
     if ($convert->getDefaultCharset() === 'utf8mb4') {
         return null;
     }

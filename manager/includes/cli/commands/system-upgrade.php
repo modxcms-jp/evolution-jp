@@ -277,10 +277,7 @@ try {
         $zip->close();
         cli_usage("Unsafe entry in zip: {$unsafe}");
     }
-    $required = array_merge(
-        ['manager/includes/version.inc.php', 'index.php', 'evo.php', 'install/index.php'],
-        EvoSetup::INSTALLER_FILES
-    );
+    $required = ['manager/includes/version.inc.php', 'index.php', 'evo.php', 'install/index.php'];
     $layoutProblem = upgrade_check_zip_layout($entryNames, $required);
     if ($layoutProblem !== null) {
         $zip->close();
@@ -348,12 +345,7 @@ try {
         cli_usage("{$newVersion} needs PHP {$phpMin} or higher, but this server runs PHP " . PHP_VERSION . '.');
     }
 
-    // migrate が止まる条件（InnoDB でない表・utf8mb4 の選択など）を、差し替えの前に確かめる。
-    // utf8mb4 の確かめは install/convert2utf8mb4.php を読む。install/ の無いサイトでは、展開した配布物のものを先に読み込む
-    // （EvoSetup は、クラスが読み込み済みなら install/ を読みに行かない）
-    if (!is_file($base . 'install/convert2utf8mb4.php')) {
-        include_once $packageDir . '/install/convert2utf8mb4.php';
-    }
+    // migrate が止まる条件（InnoDB でない表・utf8mb4 の選択など）を、差し替えの前に確かめる
     $problem = cli_baseline_problem('system:upgrade') ?? cli_upgrade_preflight($convertUtf8mb4, 'system:upgrade');
     if ($problem !== null) {
         cli_usage($problem);

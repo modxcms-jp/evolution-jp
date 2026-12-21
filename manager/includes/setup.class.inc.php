@@ -4,9 +4,12 @@ require_once __DIR__ . '/config_file.class.inc.php';
 require_once __DIR__ . '/element_installer.class.inc.php';
 require_once __DIR__ . '/filesystem.class.inc.php';
 require_once __DIR__ . '/htaccess.class.inc.php';
+require_once __DIR__ . '/innodb_converter.class.inc.php';
 require_once __DIR__ . '/migrator.class.inc.php';
 require_once __DIR__ . '/offset_timezone.class.inc.php';
 require_once __DIR__ . '/revostyle_switch.class.inc.php';
+require_once __DIR__ . '/sql_parser.class.inc.php';
+require_once __DIR__ . '/utf8mb4_converter.class.inc.php';
 
 /**
  * インストールとアップデートの手順（assets/docs/migrations.md）。
@@ -18,19 +21,10 @@ require_once __DIR__ . '/revostyle_switch.class.inc.php';
  *   $level は info か error（失敗の記録）
  * - アップデートの手順の並びは upgrade() の 1 か所だけに書く。呼ぶ側ごとの違いは upgrade() のオプションで受ける
  * - 新規インストールの並べ方は install/instprocessor.php にあり、アップデートと共有する手順でここのメソッドを呼ぶ
- * - 表の定義などは install/ にある（INSTALLER_FILES）。パスは MODX_BASE_PATH から組み立てる
+ * - 表の定義・イベント名は manager/includes/setup/、config.inc.php の雛形は EvoConfigFile::templatePath()
  */
 final class EvoSetup
 {
-    /** 手順が読む install/ のファイル（サイトのルートからの相対パス） */
-    const INSTALLER_FILES = [
-        'install/sqlParser.class.php',
-        'install/convert2utf8mb4.php',
-        'install/sql/create_tables.sql',
-        'install/sql/system_eventnames.sql',
-        'install/tpl/config.inc.tpl',
-    ];
-
     /** @var callable|null */
     private $log;
 
@@ -40,18 +34,6 @@ final class EvoSetup
     }
 
     // ---- 何も変えない確かめ ----
-
-    /**
-     * INSTALLER_FILES のうち、無いもの
-     *
-     * @return string[]
-     */
-    public static function installerFilesMissing(): array
-    {
-        return array_values(array_filter(self::INSTALLER_FILES, static function (string $file): bool {
-            return !is_file(MODX_BASE_PATH . $file);
-        }));
-    }
 
     /**
      * site_content.content の照合順序。読めなければ null
@@ -99,7 +81,7 @@ final class EvoSetup
      */
     public static function utf8mb4Plan(string $prefix): ?array
     {
-        return self::utf8mb4Converter()->getPlan($prefix);
+        return EvoMigrator::utf8mb4CorePlan($prefix);
     }
 
     /**
@@ -148,12 +130,11 @@ final class EvoSetup
     }
 
     /**
-     * create_tables.sql などを流す SqlParser。接頭辞は今の接続のもの、表の文字セットと照合順序は引数のもの
+     * create_tables.sql などを流す EvoSqlParser。接頭辞は今の接続のもの、表の文字セットと照合順序は引数のもの
      */
-    public static function sqlParser(string $charset, string $collation): SqlParser
+    public static function sqlParser(string $charset, string $collation): EvoSqlParser
     {
-        include_once MODX_BASE_PATH . 'install/sqlParser.class.php';
-        $parser = new SqlParser();
+        $parser = new EvoSqlParser();
         $parser->prefix = db()->table_prefix;
         $parser->adminname = '';
         $parser->connection_charset = $charset;
@@ -179,7 +160,7 @@ final class EvoSetup
             'table_prefix' => $config['table_prefix'] ?? null,
         ];
         $envNames = array_diff_key(
-            EvoConfigFile::templateEnvNames(self::configTemplatePath()),
+            EvoConfigFile::templateEnvNames(EvoConfigFile::templatePath()),
             ['database_connection_charset' => true]
         );
         return array_merge($values, EvoConfigFile::defaults(EvoConfigFile::path(), $envNames));
@@ -187,13 +168,13 @@ final class EvoSetup
 
     // ---- 手順（新規インストールと共有） ----
 
-    public function createTables(SqlParser $parser): array
+    public function createTables(EvoSqlParser $parser): array
     {
         $this->log('Creating database tables');
         return self::event('create_tables', ...self::intoDb($parser, 'create_tables.sql'));
     }
 
-    public function syncEventNames(SqlParser $parser): array
+    public function syncEventNames(EvoSqlParser $parser): array
     {
         $result = self::intoDb($parser, 'system_eventnames.sql');
         $this->log('Synchronized system event names');
@@ -203,7 +184,7 @@ final class EvoSetup
     /**
      * ここまでに $parser で流した SQL の結果。1 つでも失敗していれば failed（data の errors に、エラーと SQL の組）
      */
-    public function databaseResult(SqlParser $parser): array
+    public function databaseResult(EvoSqlParser $parser): array
     {
         if ($parser->installFailed) {
             $this->log('Database installation failed', ['errors' => $parser->mysqlErrors], 'error');
@@ -270,7 +251,7 @@ final class EvoSetup
     }
 
     /**
-     * config.inc.php を、テンプレート（install/tpl/config.inc.tpl）から書く。lastInstallTime は書いた時刻にする。
+     * config.inc.php を、テンプレート（EvoConfigFile::templatePath()）から書く。lastInstallTime は書いた時刻にする。
      * 書く前に 0666 に戻し、書いたあと 0404 にする。
      * 書けなかったときは、data の content に書くはずだった中身を入れる（DB のパスワードを含む。ログには書かない）
      *
@@ -279,7 +260,7 @@ final class EvoSetup
     public function writeConfig(array $values): array
     {
         $values['lastInstallTime'] = time();
-        $content = EvoConfigFile::build(file_get_contents(self::configTemplatePath()), $values);
+        $content = EvoConfigFile::build(file_get_contents(EvoConfigFile::templatePath()), $values);
         $path = EvoConfigFile::path();
         @chmod($path, 0666);
         $saved = @file_put_contents($path, $content);
@@ -758,26 +739,17 @@ final class EvoSetup
     /**
      * SQL のファイルを流し、[status, data] を返す。このファイルで増えたエラーだけを data の errors に入れる
      */
-    private static function intoDb(SqlParser $parser, string $file): array
+    private static function intoDb(EvoSqlParser $parser, string $file): array
     {
         $before = count((array) $parser->mysqlErrors);
-        $parser->intoDB($file);
+        $parser->intoDB(__DIR__ . '/setup/' . $file);
         $errors = array_slice((array) $parser->mysqlErrors, $before);
-        return [$errors ? 'failed' : 'ok', ['file' => "install/sql/{$file}", 'errors' => $errors]];
+        return [$errors ? 'failed' : 'ok', ['file' => "manager/includes/setup/{$file}", 'errors' => $errors]];
     }
 
-    private static function utf8mb4Converter(): convert2utf8mb4
+    private static function utf8mb4Converter(): EvoUtf8mb4Converter
     {
-        // 読み込み済みなら読まない（system:upgrade は、install/ の無いサイトで展開した配布物のものを先に読み込む）
-        if (!class_exists('convert2utf8mb4', false)) {
-            include_once MODX_BASE_PATH . 'install/convert2utf8mb4.php';
-        }
-        return new convert2utf8mb4();
-    }
-
-    private static function configTemplatePath(): string
-    {
-        return MODX_BASE_PATH . 'install/tpl/config.inc.tpl';
+        return new EvoUtf8mb4Converter();
     }
 
     private static function event(string $step, string $status, array $data = []): array
