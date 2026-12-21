@@ -16,15 +16,15 @@
 | 段階 | すること | 利用者から見た違い |
 | --- | --- | --- |
 | 1 | `migrate` と `system:upgrade` に `--base-url=<設置場所>` を足す。渡したときだけ、Web のアップデーターと同じ `.htaccess` の手順（`EvoSetup::ensureHtaccess()`）を通す。渡さないときは今までどおり書き換えずに警告し、警告の文でこのオプションを案内する | `.htaccess` が無い・規則が無いサイトも、CLI だけで Web のアップデーターと同じ状態にできる |
-| 2 | CLI 全体が設置場所とサイトの URL を知る正本を決める | **やらない（推奨）**。CLI から通る道で設置場所が結果を変えるのは段階 1 の `.htaccess` だけで、ほかは既にオプションがある（`export:site --site-url`）か、使われない値・表示だけ。本人の確認待ち（Decision Log の Q2） |
+| 2 | CLI 全体が設置場所とサイトの URL を知る正本を決める | **やらない**（本人の決定。Decision Log の Q2）。CLI から通る道で設置場所が結果を変えるのは段階 1 の `.htaccess` だけで、ほかは既にオプションがある（`export:site --site-url`）か、使われない値・表示だけ |
 
 ## Progress
 
 - [x] (2026-12-22) 調査（CLI のコマンドごとに、`MODX_BASE_URL`・`MODX_SITE_URL`・`base_url`・`site_url` が効く場所の洗い出し）、計画の作成
-- [ ] 本人の答え（Decision Log の Q1〜Q4）。答えを「本人が決めたこと」に書き、違う選択なら Plan of Work・Concrete Steps・検証の表を直す
+- [x] (2026-12-22) 本人の決定: Q1 は (b) 済んだあとも効く、Q2 は (a) 段階 2 はやらない、Q3 は (a) CLI のサイトの URL は今のまま、Q4 は計画の案の文（Decision Log の「本人が決めたこと」）
 - [ ] 段階 1 の実装（Concrete Steps の 1〜6）
 - [ ] 段階 1 の検証（Validation and Acceptance の表すべて）
-- [ ] PR を出す（Artifacts and Notes のブランチ。Q2 が「やらない」なら #2353 を閉じる）
+- [ ] PR を出す（Artifacts and Notes のブランチ。#2353 を閉じる）
 
 ## Surprises & Discoveries
 
@@ -41,39 +41,14 @@
 
 ## Decision Log
 
-### 本人に聞くこと（実装の前に。2026-12-22 時点で未回答）
+### 本人が決めたこと（2026-12-22。変えない）
 
-**Q1. `.htaccess` を置かせるオプションの形と、アップデートが済んだあとの扱い**
-
-名前はどれも `--base-url`（Issue の案。`MODX_BASE_URL`・`[(base_url)]`・設定の「ベースURL」と同じ言葉。`--base-path` は `MODX_BASE_PATH`（サーバーのフォルダのパス）と紛れ、`--rewrite-base` は `.htaccess` の外で使うときに意味が合わないので採らない）。値は `/`・`/sub/`・`/a/b/`（`sub`・`/sub` は `/sub/` にそろえる）。
-
-- **(a) Issue の案のまま**: `migrate`・`system:upgrade` は、アップデート待ちのときだけ `--base-url` を使う。済んだあとに `.htaccess` を置きたいときは、管理画面でシステム設定を保存する（今の案内と同じ）。
-  例: アップデートの最後に `Warning: .htaccess is missing ...` が出た → もう一度 `php evo.php migrate --base-url=/sub/` を流しても `Nothing to migrate.` だけで、`.htaccess` はできない。
-- **(b) 済んだあとも効く（推奨）**: (a) に加えて、アップデート待ちでないときに `--base-url` を付けた `migrate` は、`Nothing to migrate.` のあと `.htaccess` の手順だけを行う。警告の文で `php evo.php migrate --base-url=<設置場所>` を案内でき、CLI だけで片付く。
+- **Q1. `.htaccess` を置かせるオプション: (b) 済んだあとも効く。** オプションは `migrate`・`system:upgrade` の `--base-url=<設置場所>`。値は `/`・`/sub/`・`/a/b/`（`sub`・`/sub` は `/sub/` にそろえる）。アップデート待ちのときは `upgrade()` の `.htaccess` の手順に使い、アップデート待ちでないときも、`migrate` は `Nothing to migrate.` のあと `.htaccess` の手順だけを行う（置く・規則を足す）。警告の文でこのオプションを案内し、CLI だけで片付ける。
   例: `php evo.php migrate --base-url=/sub/` → `Nothing to migrate.` に続けて `Placed .htaccess from sample.htaccess (RewriteBase /sub)`。
-- **(c) `.htaccess` 専用のコマンド**: `php evo.php htaccess:ensure --base-url=/sub/` を足し、いつでも使えるようにする。`migrate`・`system:upgrade` は今までどおり書き換えず、警告の文でこのコマンドを案内する（アップデートの 1 回では片付かず、2 つ目のコマンドが要る）。管理画面の設定の保存と同じく、既にある `.htaccess` の `RewriteBase` を合わせることもできる（サイトを動かしたあとにも使える）。
-
-推奨の理由: (b) はオプションの名前が 1 つで、Issue の案（`migrate` に渡す）と食い違わず、警告から CLI だけで片付く。(c) は役目が分かれてきれいだが、新しいコマンドの名前と動きを決めることになり、`system:upgrade` を 1 回で終えたい目標から遠い。
-
-**Q2. 段階 2（CLI 全体が設置場所とサイトの URL を知る正本）をやるか**
-
-- **(a) やらない（推奨）**: 洗い出しの表のとおり、CLI で設置場所が結果を変えるのは `.htaccess`（段階 1）だけ。`export:site` は `--site-url` があり、`content:extract-datauri` は古い形の値のときだけ、ほかは使われない値か表示だけ。Issue は段階 1 の PR で閉じる。
-- **(b) `config.inc.php` に設置場所を持たせる（Issue のコメントの案）**: 雛形（`manager/includes/setup/config.inc.tpl`）に `$base_url = env('BASE_URL', '/sub/');` の行を足し、Web のインストーラー・アップデーターがそのときの `MODX_BASE_URL` を書く。`migrate --base-url` は値を書き込む（一度だけ渡せばよい）。CLI はこの値で設置場所を決め、サイトの URL も Web と同じ決まりで作る。
-  要るもの: `EvoConfigFile::KEYS` に足す、CLI の起動（`manager/includes/cli/bootstrap.php`）で `.env` と `config.inc.php` を `MODX_BASE_URL` を決める前に読む（今は `DocumentParser` のコンストラクターで読む）、`config.inc.php` を書き直すと `$lastInstallTime` が変わり管理者がログインし直しになる（`migrate --base-url` を単独で流したときも）、サイトを動かすと古い値が残るので Web の設定の点検で食い違いを知らせる。
-  例: `/sub/` から `/` へ動かしたサイトで、点検をしないまま CLI で `.htaccess` を置くと `RewriteBase /sub` になり、フレンドリー URL のページが 404 になる。
-- **(c) どのコマンドでも `--base-url`・`--site-url` を受け取る**: 正本は作らず、要るときに毎回渡す。今要るコマンドは `migrate`（段階 1）と `export:site`（`--site-url` が既にある）だけなので、(a) と実質同じになる。
-
-**Q3. CLI のサイトの URL を、Web と同じ決まり（`.env` の `SITE_URL`・システム設定の「サイトのURL」）で決めるか（Q2 が (a) のとき）**
-
-今は CLI だけ `http://localhost/` に決め打ち（`bootstrap.php:56-58`）で、Issue のコメントでは不具合として直してよいとしている。
-
-- **(a) 今のまま（推奨）**: `config:show site_url` は `http://localhost/`。`export:site` の取得先は今までどおり `--site-url` で明示する（README の記述のまま）。
-- **(b) ホストだけ Web と同じにする**: `bootstrap.php` の `MODX_SITE_URL` の決め打ちを外し、Web と同じ `init::get_site_url()` で決める（設置場所は `/` のまま）。
-  例: 「サイトのURL」が `https://example.com/` の直下のサイトは、`export:site` を `--site-url` なしで `https://example.com/...` から取得できる。`/sub/` のサイトは `https://example.com/...`（親のサイト）を取りに行くので、今までどおり `--site-url=https://example.com/sub/` が要る。サイトのURL が `http://localhost:8181/` で、コンテナの中の 80 番で動かしている Docker の環境では、今まで `--site-url` なしで動いていた取得が失敗する。
-
-推奨の理由: 直したときの得は直下のサイトの `export:site` の既定だけで、サブディレクトリのサイトが黙って別のサイトを書き出す危うさと、今動いている Docker の手順が壊れることのほうが重い。CLI は明示のオプションで渡す方針にも合う。
-
-**Q4. 出力の文（Q1 が (b) のとき）**
+  採らなかった案: (a) アップデート待ちのときだけ効く（警告を見て渡し直しても `Nothing to migrate.` で終わる）、(c) 専用のコマンド `htaccess:ensure`（アップデートの 1 回で片付かない）。名前は `MODX_BASE_URL`・`[(base_url)]` と同じ言葉にし、`--base-path`（`MODX_BASE_PATH` と紛れる）・`--rewrite-base`（`.htaccess` の外で意味が合わない）は採らない。
+- **Q2. 段階 2（CLI 全体が設置場所とサイトの URL を知る正本）: (a) やらない。** Issue は段階 1 の PR で閉じる。採らなかった案: (b) `config.inc.php` に `$base_url` を持たせる（起動の読み込み順の変更、`$lastInstallTime` が変わってログインし直しになる、サイトを動かすと古い値が残り `RewriteBase /sub` のような誤りを置く）、(c) どのコマンドでも `--base-url`・`--site-url` を受け取る（今要るのは `migrate` と `export:site` だけで、(a) と実質同じ）。
+- **Q3. CLI のサイトの URL: (a) 今のまま。** CLI は `http://localhost/` の決め打ち（`bootstrap.php:56-58`）を変えない。`config:show site_url` は `http://localhost/`、`export:site` の取得先は今までどおり `--site-url` で明示する。採らなかった案: (b) ホストだけ Web と同じにする（サブディレクトリのサイトでは `export:site` が親のサイトのページを取りに行き、コンテナの中から設定の URL のポートに届かない Docker の環境では今動いている既定の取得が失敗する）。
+- **Q4. 出力の文: 下の案で決定**（本人の代わりに、調整役が内部の判断として決めた）。今の警告にある「管理画面でフレンドリー URL をオンにしてシステム設定を保存」の案内は外す。
 
 標準出力（成功）:
 
@@ -89,19 +64,17 @@
 - 名前を変えられない: `Warning: could not rename sample.htaccess to .htaccess.`
 - `RewriteBase` を書けない: `Warning: placed .htaccess but could not set RewriteBase /sub in it. Set it yourself.`
 
-選択肢: (a) この文でよい（推奨）／(b) 直すところを指示する。今の警告にある「管理画面でフレンドリー URL をオンにしてシステム設定を保存」の案内は、CLI で片付く道ができるので外した（残すなら (b) で）。
-
 ### 内部の判断（2026-12-22、計画の作成時）
 
 - **D1. 段階 1 は 1 つの PR にする。** `--base-url` の読み取り・`migrate` と `system:upgrade` の受け渡し・出力・docs は互いに依存し、分けると途中の版で `system:upgrade` が知らないオプションを `migrate` に渡せない。
 - **D2. `--base-url` の値の決まり。** 前後の `/` を補って `/` か `/<区切り>/.../` にそろえる（`save_settings.processor.php:209-213` の `base_url` と同じそろえ方）。区切りは `[A-Za-z0-9._~-]+` だけで、`.`・`..` の区切り、空の区切り（`//`）、スキームやホスト（`http://`）、空の値（`--base-url=`）は使い方の誤りとして終了コード 1（何も変えない）。理由: 値は `.htaccess` の `RewriteBase` の行に書くので改行などを入れさせない。`system:upgrade` はシェルの文字列で `migrate` に渡す（Surprises）ので、sh と cmd で特別な意味の無い文字に絞る（Windows の `escapeshellarg()` は `%`・`!` を空白に替えるので `%` も外す）。日本語などのフォルダ名に置いたサイトは使えないが、管理画面の設定の保存で置ける（README に書く）。同じ指定を 2 回付けたら誤り（ほかのオプションと同じ）。
 - **D3. CLI では `server_software` を空で渡す。** IIS を見分けられないが、置かれた `.htaccess` を IIS は読まないので害が無い。見分けるためのオプションは足さない。
 - **D4. 既にある `.htaccess` の `RewriteBase` は合わせない**（`EvoHtaccess::ensure()` の `$rewrite_base = false`。Web のアップデーターと同じ）。渡した値と違っても触らず、比べる処理も足さない。合わせるのは今までどおり管理画面の設定の保存。
-- **D5. 値はどこにも残さない**（DB・`config.inc.php`・ファイル）。残すのは Q2 の (b) を選んだときだけ。
+- **D5. 値はどこにも残さない**（DB・`config.inc.php`・ファイル）。段階 2（Q2 の (b)）は採らなかった。
 - **D6. 値の読み取りとそろえ方は `cli-helpers.php` の 1 つの関数に置き、`migrate` と `system:upgrade` が共有する。** CLI の入力の決まりなので `EvoHtaccess` には置かない。`upgrade_migrate_command()` の引用はそのまま（値を D2 で絞るので要らない。変えると既存のテストの期待が変わるだけ）。
 - **D7. `ensureHtaccess()` の出来事とログに渡した設置場所を足す**（`data` と `Checked .htaccess` のログの文脈に `base_url`）。Web のインストーラー（`install/instprocessor.php:308-333`）は `data['result']` だけを読むので影響しない。
 - **D8. 設定の「ベースURL」（DB の `base_url`）を CLI の既定にしない。** 実行時に使われず、サイトを動かすと古い値が残る（Surprises）。
-- **D9. `content:extract-datauri` の古い形の `rb_base_url` は、この計画では直さない。** 起きる条件が狭く、直すには CLI が設置場所を知る必要がある（Q2 の (b)）。Q2 で (a) なら、Issue は起こさず Surprises の記録に留める（外から入らない値への守りを足さない）。
+- **D9. `content:extract-datauri` の古い形の `rb_base_url` は、この計画では直さない。** 起きる条件が狭く、直すには CLI が設置場所を知る必要がある（Q2 の (b)。採らなかった）。Issue は起こさず Surprises の記録に留める（外から入らない値への守りを足さない）。
 - **D10. `--base-url` は `.htaccess` の手順にだけ使う。** CLI の `MODX_BASE_URL`（`bootstrap.php:53-55`）は `/` のまま。起動の前に引数を読む作りにすると、全コマンドの起動の順が変わる（段階 2 の範囲）。
 - **D11. `upgrade()` の中では、今までどおりエラーが無いときだけ `.htaccess` の手順を通す**（Web と同じ。`setup.class.inc.php:640`）。
 
@@ -149,7 +122,7 @@ Web と共有するが CLI から通らない所（判定から外した根拠�
 
 ## Plan of Work
 
-段階 1 だけを行う（Q2 が (a) の前提。(b) を選んだら、この計画に段階 2 を足して直す）。
+段階 1 だけを行う（Q2 の決定。段階 2 はやらない）。
 
 `--base-url` の値は `cli-helpers.php` の新しい関数 1 つ（`cli_base_url_value()`）で読み、`migrate` の引数（`cli_migrate_args()`）と `system:upgrade` の引数の両方がそれを使う。`migrate` は値があれば `upgrade()` に `htaccess` を渡し（Web のアップデーターと同じ手順を通る）、アップデート待ちでないときも値があれば `ensureHtaccess()` だけを呼ぶ（Q1 の (b)）。`system:upgrade` は値を `upgrade_migrate_options()` に渡し、差し替えのあとの `migrate` とやり直しの案内に付ける。出力は `migrate_print_event()` の `case 'htaccess'` の 1 か所で、`data['base_url']` があるか（渡したか）で文を分ける。
 
@@ -256,7 +229,7 @@ Web と共有するが CLI から通らない所（判定から外した根拠�
 
 - Issue: #2353
 - 親の流れ: CLI のアップデートの Issue の順 #2351 → #2352 → #2362（済み）→ #2353 → #2310 → #485 → #669
-- ブランチ: `feat/2353-cli-base-url`（`gh issue develop` で Issue に紐づけ済み）。Q2 が (a) なら、段階 1 の PR をこのブランチから出し、#2353 を閉じる。Q2 で (b) を選んだら、段階 1 は紐づけないブランチ（例 `feat/2353-cli-htaccess-base-url`）から出し、最後の段をこのブランチから出す（紐づいたブランチの PR は、本文が `Refs` でもマージで Issue を閉じるため）
+- ブランチ: `feat/2353-cli-base-url`（`gh issue develop` で Issue に紐づけ済み）。段階 1 の PR をこのブランチから出し、#2353 を閉じる（Q2 で段階 2 をやらないと決めたので、PR は 1 本）
 - 課題の記録: `assets/docs/core-issues.md` の「グローバル設定の「ベースURL」（base_url）が実行時に使われない」
 - 関わるファイル: `manager/includes/cli/cli-helpers.php`・`manager/includes/cli/commands/migrate.php`・`manager/includes/cli/commands/system-upgrade.php`・`manager/includes/setup.class.inc.php`・`tests/Unit/UpgradeHelpersTest.php`・`manager/includes/cli/README.md`・`assets/docs/migrations.md`・`assets/docs/global-settings.md`・`.claude/skills/adaptive-validation-runner/references/environment.md`
 
