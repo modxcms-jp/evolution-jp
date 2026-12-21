@@ -39,6 +39,18 @@ if (!window.EvoContextMenu) {
             return e.detail === 0 || (e.clientX === 0 && e.clientY === 0);
         };
 
+        // メニューキー・Shift+F10 の contextmenu か（target はフォーカスのある要素）。
+        // マウスの右クリックは button が 2、macOS の Ctrl+クリックは 0 で ctrlKey が真。キーは、ブラウザーによって -1 か 0
+        api.isKeyboardContextMenu = function (e) {
+            return e.button === -1 || (e.button === 0 && !e.ctrlKey);
+        };
+
+        // opener の開閉の印（aria-expanded）を書き換えてよいか。メニューを開くボタン（aria-haspopup）だけ。
+        // ツリーの行など、ほかの意味で aria-expanded を持つ要素は書き換えない
+        function marksOpen(opener) {
+            return !!opener && opener.hasAttribute('aria-haspopup') && opener.hasAttribute('aria-expanded');
+        }
+
         // メニューが開いているか
         api.isOpen = function () {
             return current !== null;
@@ -53,34 +65,37 @@ if (!window.EvoContextMenu) {
             if (!menu) {
                 return;
             }
-            if (menu.matches(':popover-open')) {
-                menu.hidePopover();
-            }
             if (current && current.menu === menu) {
-                release();
+                close('inside');
+            } else if (menu.matches(':popover-open')) {
+                menu.hidePopover();
             }
         };
 
         // 開いている印（aria-expanded）を戻して、今開いているメニューを空にする
         function release() {
-            if (current.opener && current.opener.hasAttribute('aria-expanded')) {
+            if (marksOpen(current.opener)) {
                 current.opener.setAttribute('aria-expanded', 'false');
             }
             current = null;
         }
 
-        // 開いているメニューを閉じる。focusOpener が真なら、開いた要素へフォーカスを戻す
-        function close(focusOpener) {
+        // 開いているメニューを閉じる。focus は、開いた要素（opener）へフォーカスを戻すか:
+        //   'opener': 戻す（Esc・Tab・Enter）
+        //   'inside': フォーカスがメニューの中にあるときだけ戻す（項目を押した・スクロールなど。閉じるとフォーカスの行き場が無くなる）
+        //   'none': 戻さない（メニューの外を押した・別のメニューを開く）
+        function close(focus) {
             if (!current) {
                 return;
             }
             const opener = current.opener;
             const menu = current.menu;
+            const inside = menu.contains(document.activeElement);
             release();
             if (menu.matches(':popover-open')) {
                 menu.hidePopover();
             }
-            if (focusOpener && opener && opener.isConnected) {
+            if ((focus === 'opener' || (focus === 'inside' && inside)) && opener && opener.isConnected) {
                 opener.focus({preventScroll: true});
             }
         }
@@ -131,13 +146,13 @@ if (!window.EvoContextMenu) {
         //   x・y: 押した位置（ビューポートの座標）。anchor を渡したときは使わない
         //   anchor: 押した要素。メニューキー・Enter で開くときに、この要素の下に出す
         //   rtl: 右から左に書く言語。押した位置の左側に出す
-        //   opener: 閉じたときにフォーカスを戻す要素
+        //   opener: 閉じたときにフォーカスを戻す要素。aria-haspopup と aria-expanded を持つ要素（メニューのボタン）なら、開いているあいだ aria-expanded を true にする
         //   focus: 'last' なら末尾の項目へ、それ以外は最初の項目へフォーカスを移す
         //   scrollEl: これをスクロールしたら閉じる（開いたときの位置から動いたときだけ。メニューを開く前後の、選んだ行を見せるためのスクロールで閉じないように）
         // ボタンのメニュー（ContextMenu::forButton()。メニューの要素に data-menu-below）は、anchor（ボタン）の下に、ボタンの端にそろえて出す。
         // 下と横にはみ出すぶんだけ画面の中へ戻す
         api.open = function (menu, opts) {
-            close(false);
+            close('none');
             // 位置を測るため、先に開いて原点に置く（popover は閉じていると大きさが 0）
             menu.style.left = '0px';
             menu.style.top = '0px';
@@ -174,7 +189,7 @@ if (!window.EvoContextMenu) {
                 scrollTop: opts.scrollEl ? opts.scrollEl.scrollTop : 0,
                 scrollLeft: opts.scrollEl ? opts.scrollEl.scrollLeft : 0
             };
-            if (current.opener && current.opener.hasAttribute('aria-expanded')) {
+            if (marksOpen(current.opener)) {
                 current.opener.setAttribute('aria-expanded', 'true');
             }
             const list = itemsOf(menu);
@@ -187,7 +202,7 @@ if (!window.EvoContextMenu) {
         // 項目の配列 items（{label, onSelect, danger}）から、rootEl の中のメニューを作り直して開く。opts は open() と同じ（label はメニューの aria-label）。
         // 項目が無いときは開かない。opener を渡さないときは、今フォーカスのある要素へ、閉じたときにフォーカスを戻す
         api.openItems = function (rootEl, items, opts) {
-            close(false);
+            close('none');
             if (!items.length) {
                 return;
             }
@@ -210,7 +225,7 @@ if (!window.EvoContextMenu) {
                 el.textContent = item.label;
                 el.addEventListener('click', function () {
                     // 項目の処理（prompt やダイアログ）のフォーカス移動を邪魔しないよう、先に閉じてフォーカスを戻す
-                    close(true);
+                    close('opener');
                     item.onSelect();
                 });
                 menu.appendChild(el);
@@ -228,7 +243,7 @@ if (!window.EvoContextMenu) {
                 return;
             }
             if (current && current.menu === menu && focus === undefined) {
-                close(false);
+                close('none');
                 return;
             }
             api.open(menu, {
@@ -278,10 +293,9 @@ if (!window.EvoContextMenu) {
                 }
             });
 
-            // メニューキー・Shift+F10 の contextmenu は、target がフォーカスのある要素。button は Chromium が -1、
-            // Firefox が 0（座標は Chromium が要素の中央）。マウスの右クリックは 2。macOS の Ctrl+クリックは button 0 で ctrlKey が真
+            // メニューキー・Shift+F10 の contextmenu は、target がフォーカスのある要素
             root.addEventListener('contextmenu', function (e) {
-                const viaKey = e.button === -1 || (e.button === 0 && !e.ctrlKey);
+                const viaKey = api.isKeyboardContextMenu(e);
                 let el = e.target.closest('[data-row-menu]');
                 if (!el && viaKey) {
                     // フォーカスのあるリンク・ボタンの中のアイコンやタイトルから開く（マウスでは、そこ以外の右クリックは標準のメニュー）
@@ -326,18 +340,18 @@ if (!window.EvoContextMenu) {
                     // 開いたキーの押しっぱなし（リピート）で、最初の項目を実行しない
                     if (index !== -1 && !e.repeat) {
                         e.preventDefault();
-                        close(true);
+                        close('opener');
                         items[index].click();
                     }
                     return;
                 case 'Escape':
                     e.preventDefault();
-                    close(true);
+                    close('opener');
                     return;
                 case 'Tab':
                     // 次の要素へは移らせず、開いた要素へ戻す
                     e.preventDefault();
-                    close(true);
+                    close('opener');
                     return;
                 default:
                     return;
@@ -352,7 +366,7 @@ if (!window.EvoContextMenu) {
         // ボタンのメニューは、ここで閉じると続く click で開き直すので、ボタンの click に任せる
         document.addEventListener('mousedown', function (e) {
             if (current && !current.menu.contains(e.target) && !(e.target.closest && e.target.closest('[data-menu-button]'))) {
-                close(false);
+                close('none');
             }
         }, true);
 
@@ -364,16 +378,16 @@ if (!window.EvoContextMenu) {
                 toggleButton(button);
                 return;
             }
-            close(false);
+            close('inside');
         });
 
         // 右クリック（ツリーなど）・シェルが画面やモーダルを替えたとき（戻る・進む）も閉じる
         document.addEventListener('contextmenu', function () {
-            close(false);
+            close('none');
         });
         ['evoshell:load', 'evoshell:unload', 'evoshell:modalclose'].forEach(function (name) {
             document.addEventListener(name, function () {
-                close(false);
+                close('inside');
             });
         });
 
@@ -381,19 +395,19 @@ if (!window.EvoContextMenu) {
         document.addEventListener('scroll', function (e) {
             if (current && current.scrollEl === e.target
                 && (current.scrollEl.scrollTop !== current.scrollTop || current.scrollEl.scrollLeft !== current.scrollLeft)) {
-                close(false);
+                close('inside');
             }
         }, true);
 
         window.addEventListener('resize', function () {
-            close(false);
+            close('inside');
         });
 
         // iframe の中を押しても、親のページには click が届かない。フォーカスが iframe に移ったら閉じる
         window.addEventListener('blur', function () {
             setTimeout(function () {
                 if (document.activeElement && document.activeElement.tagName === 'IFRAME') {
-                    close(false);
+                    close('none');
                 }
             }, 0);
         });
