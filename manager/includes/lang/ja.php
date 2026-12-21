@@ -775,6 +775,7 @@ return [
     "resource_summary_help" => 'リソースの要約を入力します。リソース変数：[*introtext*]',
     "resource_title" => 'リソース名',
     "resource_title_help" => '管理画面のリソースツリーで表示されるため短めにするといいでしょう。バックスラッシュは使用できません（リソース変数：[*pagetitle*]）',
+    "resource_tree" => 'リソースツリー',
     "resource_to_be_moved" => '移動するリソース',
     "resource_type" => 'リソースタイプ',
     "resource_type_message" => '「ウェブリンク」は、ネット上のリソース（ウェブページや画像・各種ファイルなど）をリソースとして扱います。コンテントタイプは「text/html」、「リソースの出力」は「ブラウザー内に通常表示」としてください。',

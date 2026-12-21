@@ -32,7 +32,7 @@ final class ResourceTreeView
     private const TEMPLATE = <<<'EOT'
 <div id="node[+id+]" class="tree-node" data-id="[+id+]" data-parent="[+parent+]" data-title="[+pagetitle+]" data-preview-url="[+url+]"
  data-published="[+published+]" data-deleted="[+deleted+]" data-draft="[+hasdraft+]" data-has-children="[+haschildren+]" data-screen="[+screen+]">
-<div class="tree-row[+rowclass+]" role="treeitem" aria-selected="false" tabindex="-1"[+expanded+]>[+toggle+]<img class="tree-node-icon" src="[+icon+]" alt=""
+<div class="tree-row[+rowclass+]" role="treeitem" tabindex="-1"[+expanded+]>[+toggle+]<img class="tree-node-icon" src="[+icon+]" alt=""
  aria-hidden="true" title="[+_lang_click_to_context+]"><span class="treeNode" title="[+alt+]">[+draftDisplay+][+nodetitleDisplay+]</span>[+pageIdDisplay+]</div>[+children+]</div>
 
 EOT;
@@ -367,7 +367,7 @@ EOT;
             return '';
         }
         return sprintf(
-            '<div class="moreNode tree-row is-leaf" role="treeitem" aria-selected="false" tabindex="-1" data-offset="%d"><img src="%s" alt="">&nbsp;<span class="emptyNode">%s</span></div>',
+            '<div class="moreNode tree-row is-leaf" role="treeitem" tabindex="-1" data-offset="%d"><img src="%s" alt="">&nbsp;<span class="emptyNode">%s</span></div>',
             $offset,
             style('tree_deletedpage'),
             str_replace('[+count+]', $remaining, lang('tree_show_more'))

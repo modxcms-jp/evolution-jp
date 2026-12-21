@@ -773,6 +773,7 @@ return [
     "resource_summary_help" => 'Type a brief summary of the Resource',
     "resource_title" => 'Title',
     "resource_title_help" => 'Enter the name/title of the Resource. Avoid using backslashes in the name.',
+    "resource_tree" => 'Site Tree',
     "resource_to_be_moved" => 'Resource to be moved',
     "resource_type" => 'Resource Type',
     "resource_type_message" => 'Weblinks reference Resources on the Internet including another MODX Resource, an external page, or an image or other file on the Internet. Weblinks should have a text/html Internet Media Type and Inline Content-Disposition.',

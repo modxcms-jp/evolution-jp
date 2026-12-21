@@ -1,21 +1,22 @@
 /**
- * 開閉できる行の木（ツリー）の動き。jQuery には依存しない。
- * 持つのは動きだけ（開閉・選んだ見た目・行のクリックの振り分け・行を見せるスクロール・フォーカスとキー操作・行の深さ）。
+ * 開閉できる行の木（ツリー）の動き。jQuery には依存しない。メニューキーの見分けに EvoContextMenu（context-menu.js）を使う。
+ * 持つのは動きだけ（開閉・選んだ見た目・行のクリックの振り分け・行を見せるスクロール・フォーカスとキー操作・読み上げの印）。
  * 行が何を表すか、子をどこから取るか、押したら何をするかは、使う側が rules の関数で渡す（リソースツリーは resource-tree.js）。ドラッグは tree-dnd.js。
  *
  * 行の HTML（1 件を「ノード」と呼ぶ）。子の無いノードには、aria-expanded・aria-owns・.tree-toggle・.tree-children が無い:
  *   <div role="tree" aria-label="…">
- *     <div role="treeitem" aria-level="1" aria-owns="treeRoot" tabindex="0">サイト名など（ノードでない行も置ける）</div>
+ *     <div role="treeitem" aria-expanded="true" aria-owns="treeRoot" tabindex="0">サイト名など（ノードでない行も置ける）</div>
  *     <div id="treeRoot" role="group">                                      ← rules.root
  *       <div class="tree-node" data-id="<鍵>">
- *         <div class="tree-row" role="treeitem" aria-expanded="false" aria-selected="false" aria-owns="c<鍵>" tabindex="-1">
+ *         <div class="tree-row" role="treeitem" aria-expanded="false" aria-owns="c<鍵>" tabindex="-1">
  *           <img class="tree-toggle" alt=""><img class="tree-node-icon" alt=""><span class="treeNode">名前</span></div>
  *         <div id="c<鍵>" class="tree-children" role="group"></div>
  *       </div>
  *     </div>
  *   </div>
- * 開いているかは aria-expanded だけが持つ（閉じた .tree-children は shell.css が隠す）。選んでいる行は class の treeNodeSelected と aria-selected。
- * 行の子は、行のすぐ後ろの role="group" に入れる（aria-owns でも結ぶ）。aria-level は、描いたときにここで入れ子から付ける。
+ * 開いているかは aria-expanded だけが持つ（閉じた .tree-children は shell.css が隠す）。選んでいる見た目は名前の class の treeNodeSelected。
+ * rules.current() の鍵の行には aria-current="page" を付ける（行を描くたびと markCurrent() のとき）。
+ * 行の子は、行のすぐ後ろの role="group" に入れる（aria-owns でも結ぶ）。深さは、この入れ子からブラウザーが決めるので aria-level は書かない。
  * キーで移れる行は role="treeitem" の行で、Tab で止まる行は tabindex="0" の 1 つだけ（ほかは -1）。押すのは行の直下の span（名前）
  *
  * キー（行にフォーカスがあるとき。Shift+F10 のほかは、修飾キーと一緒なら何もしない）:
@@ -31,6 +32,9 @@
  * - rules.changed(): 開閉が変わったとき。まとめて閉じたときも 1 回
  * - rules.activate(node): 名前を押したとき（このあと、その行を選んだ見た目にする）
  * - rules.menu(node, at): アイコンを押したとき・行を右クリックしたとき・メニューキー。at は、押した位置 {x, y} か、キーのとき {anchor: 名前の要素}
+ * - rules.current(): 今開いている（本文に出ている）ノードの鍵。無ければ null
+ * ツリーの箱ごと描き直したとき（bind() のあとの最初の setRows()）、フォーカスが body に落ちていれば、最後にフォーカスのあった行（無ければ見えている親）へ戻す。
+ * ツリーの外へフォーカスが移ったら、その行は忘れる
  * 返すものは、最後の return の一覧。node は省けず、無い行（null）を渡してよいのは rowOf()・isOpen()・canOpen()
  */
 (function () {
@@ -161,29 +165,29 @@
         return false;
     }
 
-    // 入れ物の直下の行の深さ（入れ物を持つ行の 1 つ下）
-    function levelIn(group) {
-        const owner = ownerOf(group);
-        return owner ? Number(owner.getAttribute('aria-level')) + 1 : 1;
-    }
-
-    // el の中の行に、深さ level から aria-level を付ける。入れ物の中は 1 つ深い（行の中には入らない）
-    function setLevels(el, level) {
-        Array.from(el.children).forEach(function (child) {
-            if (child.matches(ITEM)) {
-                child.setAttribute('aria-level', level);
-            } else {
-                setLevels(child, child.matches('[role="group"]') ? level + 1 : level);
-            }
-        });
-    }
-
     // 行の名前（押すと行を押したのと同じになる部分）
     function labelOf(row) {
         return row.querySelector(':scope > span');
     }
 
+    // 行と、その親の行のノードの鍵（近い順）。描き直したあとに同じ行を探すのに使う。ノードでない行は飛ばす
+    function keysOf(row) {
+        const keys = [];
+        for (; row; row = parentRow(row)) {
+            const node = nodeOf(row);
+            if (node) {
+                keys.push(node.dataset.id);
+            }
+        }
+        return keys;
+    }
+
     function create(rules) {
+        // 最後にフォーカスのあった行の keysOf()。ツリーの外へ移ったら null
+        let lastFocus = null;
+        // 箱を描き直した（bind() を呼んだ）あと、まだ行を描いていない
+        let rebound = false;
+
         function setExpanded(node, open) {
             const row = rowOf(node);
             row.setAttribute('aria-expanded', open ? 'true' : 'false');
@@ -209,7 +213,7 @@
                 drawn = rules.load(node).then(function (html) {
                     delete box.dataset.loading;
                     box.innerHTML = html;
-                    setLevels(box, levelIn(box));
+                    markCurrent();
                     if (!isOpen(node)) {
                         return false;
                     }
@@ -252,11 +256,10 @@
         function replaceRow(row, html, onDone) {
             const focused = row === document.activeElement;
             const stop = row.getAttribute('tabindex') === '0';
-            const level = Number(row.getAttribute('aria-level')) || 1;
             const batch = document.createElement('div');
             batch.innerHTML = html;
             row.replaceWith(batch);
-            setLevels(batch, level);
+            markCurrent();
             const first = batch.querySelector(ITEM);
             if (stop && first) {
                 setTabStop(first);
@@ -276,20 +279,21 @@
             });
         }
 
-        // 根の行を html で描き直す。Tab で止まる行（とフォーカス）は、同じ鍵の行、無ければ見えている近い親に残す
+        // 根の行を html で描き直す。Tab で止まる行（とフォーカス）は、同じ鍵の行、無ければ見えている近い親に残す。
+        // 箱ごと描き直したあとの最初なら、body に落ちたフォーカスを、最後にフォーカスのあった行へ戻す
         function setRows(html) {
             const root = document.querySelector(rules.root);
             const stop = root.querySelector(ITEM + '[tabindex="0"]');
-            const focused = !!stop && stop === document.activeElement;
-            const keys = [];
-            for (let row = stop; row; row = parentRow(row)) {
-                const node = nodeOf(row);
-                if (node) {
-                    keys.push(node.dataset.id);
-                }
+            let focused = !!stop && stop === document.activeElement;
+            let keys = keysOf(stop);
+            const active = document.activeElement;
+            if (rebound && lastFocus && (!active || active === document.body)) {
+                keys = lastFocus;
+                focused = true;
             }
+            rebound = false;
             root.innerHTML = html;
-            setLevels(root, levelIn(root));
+            markCurrent();
             keys.some(function (key) {
                 const row = rowOf(root.querySelector('[data-id="' + CSS.escape(key) + '"]'));
                 if (row) {
@@ -314,15 +318,25 @@
                     el.classList.add('treeNode');
                 }
             });
-            document.querySelectorAll(rules.root + ' [aria-selected="true"]').forEach(el => el.setAttribute('aria-selected', 'false'));
             label.classList.remove('treeNode');
             label.classList.add('treeNodeSelected');
             const row = label.closest(ITEM);
-            if (row) {
-                row.setAttribute('aria-selected', 'true');
-                if (!treeOf().contains(document.activeElement) && !isHidden(row)) {
-                    setTabStop(row);
+            if (row && !treeOf().contains(document.activeElement) && !isHidden(row)) {
+                setTabStop(row);
+            }
+        }
+
+        // rules.current() の行に aria-current="page" を付ける（ほかの行からは外す）
+        function markCurrent() {
+            const key = rules.current();
+            const row = key === null ? null : rowOf(document.querySelector(rules.root + ' [data-id="' + CSS.escape(String(key)) + '"]'));
+            document.querySelectorAll(rules.root + ' [aria-current]').forEach(function (other) {
+                if (other !== row) {
+                    other.removeAttribute('aria-current');
                 }
+            });
+            if (row) {
+                row.setAttribute('aria-current', 'page');
             }
         }
 
@@ -421,22 +435,27 @@
             }
         }
 
-        // 行のどこでもメニューを出す。メニューキー・Shift+F10 の contextmenu は、フォーカスのある行に来る。
-        // button は Chromium が -1、Firefox が 0（マウスの右クリックは 2。macOS の Ctrl+クリックは 0 で ctrlKey が真）
+        // 行のどこでもメニューを出す。メニューキー・Shift+F10 の contextmenu は、フォーカスのある行に来る
         function onContextMenu(event) {
             const row = event.target.closest('.tree-row');
             const node = nodeOf(row);
             if (!node) {
                 return;
             }
-            const viaKey = event.button === -1 || (event.button === 0 && !event.ctrlKey);
+            const viaKey = EvoContextMenu.isKeyboardContextMenu(event);
             menu(node, event, viaKey ? {anchor: labelOf(row) || row} : {x: event.clientX, y: event.clientY});
         }
 
-        function onFocusIn(event) {
+        // フォーカスのあった行を覚える（ツリーの外へ移ったら忘れる）
+        function onDocumentFocusIn(event) {
+            const root = document.querySelector(rules.root);
+            const tree = root && treeOf();
             const row = event.target;
-            if (row.matches(ITEM) && treeOf().contains(row)) {
+            if (!tree || !tree.contains(row)) {
+                lastFocus = null;
+            } else if (row.matches(ITEM)) {
                 setTabStop(row);
+                lastFocus = keysOf(row);
             }
         }
 
@@ -492,10 +511,12 @@
             pane.addEventListener('click', onClick);
             pane.addEventListener('contextmenu', onContextMenu);
             pane.addEventListener('keydown', onKeyDown);
-            pane.addEventListener('focusin', onFocusIn);
+            rebound = true;
         }
 
-        return {bind, nodeOf, rowOf, boxOf, isOpen, canOpen, isLoading, openNodes, open, close, replaceRow, setRows, selectedRow, select, scrollTo};
+        document.addEventListener('focusin', onDocumentFocusIn);
+
+        return {bind, nodeOf, rowOf, boxOf, isOpen, canOpen, isLoading, openNodes, open, close, replaceRow, setRows, selectedRow, select, markCurrent, scrollTo};
     }
 
     window.EvoTree = {create: create};
