@@ -52,6 +52,7 @@ CLI は対話を出さない。選ぶ必要があるのにオプションが無�
   - V5: 1.0.0J・1.0.20J・1.2.6J（utf8mb3）で、Web のアップデーター（既定の選択。InnoDB への変換の段・utf8mb4 への変換）と `migrate --convert-innodb --convert-utf8mb4` の結果が同じ（`snapshot` の差 0 件、「データの比べ方」の 9 本と表のエンジン・照合順序が同じ）。`system_settings` の `recent_update`（時刻）も外して比べる
   - V9・V11・M は、段階 1 のコード（`overlay` した 2 つ目の環境）と並べた。V9（1.3.0J・1.3.3J）は出力・標準エラー・設定の値が同じ。V11 は、同じ版の zip では版の確かめ（`not newer than the installed version`）で止まり、差し替えの前の確かめ（`cli_upgrade_preflight()`）に届かない。段階 2 の配布 zip の `version.inc.php` だけを 1.4.1 に書き換えた zip を `--driver=php` で渡し、確認の問い合わせ（`Refusing to continue without confirmation`）まで進むこと、出力が段階 1 と同じことを確かめた（1.3.0J を上げたサイト）。1.2.6J を上げたサイトでも同じところまで進む（段階 1 では 1.2.6J を上げられないので比べていない）
   - M: `manager_language` の行が無いサイトで、段階 2 は `ja` の言語ファイルの文面（`system_email_websignup`・`system_email_webreminder` と MD5 が同じ）を入れる。段階 1 は英語の文面を入れていた（1.3.0J のフィクスチャで並べた）
+  - `smoke.js` は、ツリーのドラッグの「元の親を開いたまま、最後の子を外へ出す」の手前（47 件 PASS のあと）で `locator('#node99917 > .tree-row')` の待ち時間切れになることがある。同じ環境・同じファイルの組み合わせ（段階 1 のファイルに段階 2 の `migrator.class.inc.php` だけを重ねたもの）で、通る回（103 件 PASS）と止まる回があり、この変更とは関係のない揺れと判断した（段階 1 のコードで 2 回通り、段階 2 のコードと混ぜた組み合わせで 6 回止まり 1 回通った。止まるまでの 47 件の出力は、通る回と同じ）。段階 2 の変更はツリーに触れない
   - V12・V13: `install/` を退避すると、settings の権限のある管理者には 503 で足した文が出る（`manager_language` が `japanese-utf8` なら日本語、`english` なら英語）。権限の無いロールと公開側は今と同じ文で、`evo.php` を含まない。`install/` を戻すと `/install/` へ 302
 
 ## Decision Log
