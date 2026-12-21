@@ -872,9 +872,15 @@ function upgrade_backup_excludes($baseDir, array $dirs)
         }
         $result[] = $rel;
     }
-    $result = array_values(array_unique($result));
     sort($result);
-    return $result;
+    // ほかの除くフォルダーの中にあるもの（content/ の中の content/images/ など）は、並べない
+    $outer = [];
+    foreach ($result as $rel) {
+        if (!$outer || strpos($rel, end($outer)) !== 0) {
+            $outer[] = $rel;
+        }
+    }
+    return $outer;
 }
 
 /**

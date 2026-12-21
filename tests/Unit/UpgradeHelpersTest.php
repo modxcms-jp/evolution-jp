@@ -530,7 +530,8 @@ final class UpgradeHelpersTest extends TestCase
     }
 
     /**
-     * --backup-zip（#2310）の除く場所。サイトの外・サイトそのもの・.. を含むものは入れず、リンクの先がサイトの中なら相対パスにする
+     * --backup-zip（#2310）の除く場所。サイトの外・サイトそのもの・.. を含むもの・ほかの除く場所の中にあるものは入れず、
+     * リンクの先がサイトの中なら相対パスにする
      */
     public function testBackupExcludes(): void
     {
@@ -545,6 +546,8 @@ final class UpgradeHelpersTest extends TestCase
                 $site . '/content/',
                 $site . '/assets/cache',
                 $site . '/temp/',
+                $site . '/content/images',
+                $site . '/content-x/../content/files',
                 $site,
                 $site . '/../outside',
                 $this->dir . '/outside',
