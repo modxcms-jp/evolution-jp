@@ -139,7 +139,7 @@ php evo.php skill:sync --skill=issue-resolver
   - 変換した表は、システムログ（出どころ `Upgrade`）に `Converted table to InnoDB`、失敗は `Failed to convert table to InnoDB` で残ります。
 
 `system:upgrade` は、リリースの取得からファイルの差し替え、`migrate` まで、本体のアップデートを 1 回で終えます。このコマンドを含む版（1.4 以降）が入ったサイトから使えます（1.3 系以前のサイトは、手で 1.4 へ上げてください）。手順の位置づけは [`assets/docs/migrations.md`](../../../assets/docs/migrations.md) の「利用者がアップデートするとき」です。
-- 使い方: `php evo.php system:upgrade [--tag=<tag> | --zip=<path>] [--yes] [--driver=mysqldump|php] [--convert-utf8mb4|--skip-utf8mb4] [--convert-innodb] [--base-url=<path>]`。`--help` で、使い方と差し替えの対象を表示します。`migrate` と同じく、ウェブサーバーと同じユーザーで実行してください（`manager/` の持ち主と違うと止まります）。
+- 使い方: `php evo.php system:upgrade [--tag=<tag> | --zip=<path>] [--yes] [--driver=mysqldump|php] [--convert-utf8mb4|--skip-utf8mb4] [--convert-innodb] [--base-url=<path>] [--backup-zip]`。`--help` で、使い方と差し替えの対象を表示します。`migrate` と同じく、ウェブサーバーと同じユーザーで実行してください（`manager/` の持ち主と違うと止まります）。
 - 取るリリース: 引数なしは、GitHub のリリースのうち、今の版と同じ系列（`X.Y`）で今より新しい最新の正式版です。無ければ `Already up to date: ...` と表示して終了コード 0 です。系列をまたぐ更新は、版を指定したとき（`--tag=release-1.5.0`、または `--zip`）だけ行います。今の版以下には差し替えません。`--zip` は、手元の配布 zip を使います（通信しません。`SHA-256:` を表示するだけで照合はしません）。GitHub から取ったときは、リリースの sha256 と照合します。
 - 次のときは、何も変えずに、理由を表示して終了コード 1 で止まります（確認の問い合わせより前）。
   - アップデート待ち（未適用のマイグレーションがある、`settings_version` が本体の版と違う。`php evo.php migrate` で終えるよう案内し、`install/` のあるサイトにはアップデーターも添えます）、`migrate` が止まる条件（InnoDB でない表があるのに `--convert-innodb` が無い・`--convert-innodb` を付けたが InnoDB が使えない・utf8mb4 の選択が要る・`config.inc.php` に書けない）。案内は `php evo.php system:upgrade` で書かれます。
@@ -150,6 +150,11 @@ php evo.php skill:sync --skill=issue-resolver
 - 前の実行が確認の問い合わせの途中で終わって残した作業用のディレクトリ（`backup/` が無いもの）は、次の実行が消します。`backup/` があるものには触れません。
 - 確認: 差し替えの対象・上書きするファイル・引き継ぐファイル・引き継がないファイルを表示して、`Continue? [y/N]` と聞きます。`--yes` で省けます。標準入力が端末でなければ、`--yes` が無いと `Refusing to continue without confirmation. ...` と表示して終了コード 1 で止まります。
 - バックアップ: DB は、管理画面のバックアップ管理と同じ形のスナップショット `pre-upgrade-...` に取ります。`--driver=mysqldump`（既定）は `mysqldump` が要ります。無い環境では、確認の前に止まるので、`--driver=php` を付けてください。ファイルは `temp/upgrade/<名前>/backup/` に取ります。
+- サイトのファイル一式の zip（`--backup-zip`）: 付けたときだけ、確認のあと、DB のスナップショットより前に `temp/upgrade/<名前>/site-files-<今の版>.zip` を作ります。FTP で取り出して、サイトのフォルダーに上書きすれば、差し替える前のファイルに戻せる形です（zip の中は、配布 zip と同じくサイトのフォルダーからの相対パスで、上にフォルダーを置きません。ファイルの権限も入ります）。
+  - 入れないもの: `temp/`、`content/`、`assets/cache/`（古い版のキャッシュの置き場所）、ファイルピッカーの置き場所（`rb_base_dir`）と `assets/` の下の `images/`・`media/`・`files/`、DB のスナップショットの置き場所（`snapshot_path`・`temp/backup/`・`assets/backup/`）。サイトの外を指す設定は見ません。確認の画面に、入れないフォルダーのうちサイトにあるものと、ファイルの数・圧縮前の大きさを出します。
+  - シンボリックリンク（と、ふつうのファイルでないもの）はたどらず、入れません。あれば件数と先頭の 20 件を警告に出して続けます。
+  - 次のときは、確認の前に、何も変えずに終了コード 1 で止まります: `zip` 拡張が無い、読めないファイル・フォルダーがある（先頭の 20 件を出します）、空きが足りない。作っている最中に失敗したとき（書けない、空きが尽きたなど）も、DB のスナップショットを取らず、差し替えに進まずに終了コード 1 で止まり、作業用のディレクトリは消えます。
+  - zip には `manager/includes/config.inc.php`（DB のパスワード）も入ります。置き場所の守りは `backup/` と同じです（[`assets/docs/file-storage.md`](../../../assets/docs/file-storage.md) の決まり 5）。取り出したら、サーバーから消してください。新しい版が無いとき（`Already up to date`）や、差し替えの前に止まったときは作りません。
 - 差し替える物: `manager/` と `install/`（丸ごと入れ替え。`install/` はサイトにあるときだけ）、配布物の直下のファイル、配布物の `assets/` のファイル。`content/`・`temp/`・`.htaccess`、利用者が `assets/` に足したファイルには触れません。
 - 引き継ぐファイル（新しい `manager/`・`install/`（サイトにあるときだけ）へコピーします。モードとグループは元のまま。ほかの新しいファイルは、ファイル 0644・ディレクトリ 0755 を土台に、今の `manager/` がグループ書き込み可ならグループの書き込みを足し、グループを今の `manager/` に合わせます。合わせられなければ警告して続けます）: `manager/includes/config.inc.php`・`extra.config.php`・`manager/includes/controls/phpmailer/config.inc.php`・`manager/.htaccess`・`manager/.htpasswd`・`manager/php.ini`・`manager/.user.ini`・各テーマの `config.php`・`install/install-config.php`、配布物に同名のフォルダが無い独自のテーマ（`manager/media/style/<名前>/` をフォルダごと）。これ以外で、新しい版に無い古い `manager/`・`install/` のファイルは引き継ぎません。確認の画面に先頭の 20 件と件数を出し、全件を `backup/not-carried-over.txt` に書きます。完了時に件数と場所を表示します。`install/` の無いサイトでは、差し替えの対象・引き継ぐ先・引き継がないファイルの文に `install/` を出しません。
 - `install/` が無いサイトでも動きます。`install/` は置きません（`migrate` は `install/` を読みません）。
