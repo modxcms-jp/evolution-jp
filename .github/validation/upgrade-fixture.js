@@ -14,6 +14,8 @@
 //   overlay <ref>               app コンテナがマウントしている作業ツリー（古い版）に、<ref> を配布 zip と同じ形で上書きする
 //   create-tables               manager/includes/setup/create_tables.sql を、インストーラと同じ置き換えで流す
 //   snapshot <out>              列と索引の定義を TSV に書く
+//   data-snapshot <out> [--since <UNIX 秒>]
+//                               接頭辞つきの表の行の中身を TSV に書く（毎回変わる値は伏せる。インストールの結果を版どうしで比べる）
 //   diff <ref> <target>         2 つの snapshot を比べる（違いがあれば終了コード 1）
 //
 // 使い方と、比べる項目・比べない項目は references/upgrade-fixtures.md を見る。
@@ -726,6 +728,111 @@ function cmdSnapshot(args) {
     console.log(`snapshot: ${out}（列 ${columns.split('\n').length} 行、索引 ${indexes ? indexes.split('\n').length : 0} 行）`);
 }
 
+// --- data-snapshot ---
+
+// インストールのたびに変わる値を伏せる（表.列 => 伏せた値）。時刻の列は別に、--since から書き出すまでの値を <time> にする。
+// 足すときは、同じコードで 2 回入れて差が 0 になるかで確かめる（references/upgrade-fixtures.md）
+const MASK_COLUMNS = {
+    // ハッシュは塩で毎回変わる。照合はスモークのログインで確かめる
+    'manager_users.password': '<hash>',
+};
+// 特定の行の値を伏せる（[表, 行を見分ける列, その値, 伏せる列, 伏せた値]）
+const MASK_ROWS = [
+    ['system_settings', 'setting_name', 'site_id', 'setting_value', '<id>'],
+];
+
+const INT_TYPES = new Set(['tinyint', 'smallint', 'mediumint', 'int', 'integer', 'bigint']);
+const TIME_TYPES = new Set(['datetime', 'timestamp']);
+
+// 値を 1 行の TSV に置ける形にする（\ とタブ・改行を書き換える。NULL は <null>）
+function dataValue(value) {
+    if (value === null) {
+        return '<null>';
+    }
+    return String(value).replace(/\\/g, '\\\\').replace(/\t/g, '\\t').replace(/\n/g, '\\n').replace(/\r/g, '\\r');
+}
+
+// 比べる項目: 接頭辞つきの表のすべての行の、すべての列の値。表は名前順、行は主キーの順（無ければ全列の順）、列は名前順。
+// 伏せる値: 整数・DATETIME・TIMESTAMP の列と、数字だけの文字列の値で、--since から書き出す時刻までのもの（<time>）、
+// MASK_COLUMNS、MASK_ROWS
+function cmdDataSnapshot(args) {
+    const sinceOpt = takeOption(args, '--since');
+    const out = args[0];
+    if (!out || (sinceOpt !== null && !/^\d+$/.test(sinceOpt))) {
+        fail('使い方: data-snapshot <out> [--since <UNIX 秒>]');
+    }
+    const since = sinceOpt === null ? null : Number(sinceOpt);
+    const until = Math.floor(Date.now() / 1000) + 1;
+    const isRecent = n => since !== null && Number.isInteger(n) && n >= since && n <= until;
+    const tables = prefixedTables().sort();
+    if (!tables.length) {
+        fail(`接頭辞 ${PREFIX} の表が無い`);
+    }
+    const lines = [];
+    let rowCount = 0;
+    for (const table of tables) {
+        const name = table.slice(PREFIX.length);
+        const cols = sql(
+            'SELECT COLUMN_NAME, DATA_TYPE FROM information_schema.COLUMNS '
+            + `WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=${quote(table)} ORDER BY COLUMN_NAME`
+        ).split('\n').map(line => {
+            const [column, type] = line.split('\t');
+            return { column, type };
+        });
+        const pk = sql(
+            'SELECT COLUMN_NAME FROM information_schema.KEY_COLUMN_USAGE '
+            + `WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=${quote(table)} AND CONSTRAINT_NAME='PRIMARY' ORDER BY ORDINAL_POSITION`
+        );
+        const order = (pk ? pk.split('\n') : cols.map(c => c.column)).map(c => `\`${c}\``).join(', ');
+        // 1 行を 1 つの JSON にする（値の改行やタブも 1 行に収まる）。時刻の列は UNIX 秒も添える
+        const pairs = [];
+        for (const c of cols) {
+            pairs.push(quote(c.column), `\`${c.column}\``);
+            if (TIME_TYPES.has(c.type)) {
+                pairs.push(quote('#ts#' + c.column), `UNIX_TIMESTAMP(\`${c.column}\`)`);
+            }
+        }
+        const res = spawnSync('docker', [
+            'exec', config.dbContainer, dbClient(), ...DB_ARGS, '-N', '-r',
+            '-e', `SELECT JSON_OBJECT(${pairs.join(', ')}) FROM \`${table}\` ORDER BY ${order}`,
+        ], { maxBuffer: 256 * 1024 * 1024 });
+        if (res.status !== 0) {
+            process.stderr.write(res.stderr);
+            fail(`${table} の行を読めなかった（${dbClient()} の終了コード ${res.status}）`);
+        }
+        const rows = res.stdout.toString('utf8').split('\n').filter(line => line !== '');
+        for (const json of rows) {
+            const row = JSON.parse(json);
+            const fields = [name];
+            for (const c of cols) {
+                let value = row[c.column];
+                const masked = MASK_COLUMNS[`${name}.${c.column}`];
+                const rowMask = MASK_ROWS.find(m => m[0] === name && m[3] === c.column && row[m[1]] === m[2]);
+                if (masked !== undefined) {
+                    value = masked;
+                } else if (rowMask) {
+                    value = rowMask[4];
+                } else if (INT_TYPES.has(c.type) && isRecent(value)) {
+                    value = '<time>';
+                } else if (typeof value === 'string' && /^\d+$/.test(value) && isRecent(Number(value))) {
+                    // 文字列の列に入れた UNIX 秒（system_settings の recent_update など）
+                    value = '<time>';
+                } else if (TIME_TYPES.has(c.type) && value !== null && isRecent(Math.floor(Number(row['#ts#' + c.column])))) {
+                    value = '<time>';
+                } else {
+                    value = dataValue(value);
+                }
+                fields.push(`${c.column}=${value}`);
+            }
+            lines.push(fields.join('\t'));
+        }
+        rowCount += rows.length;
+    }
+    fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
+    fs.writeFileSync(out, lines.join('\n') + '\n');
+    console.log(`data-snapshot: ${out}（表 ${tables.length}、行 ${rowCount}${since === null ? '' : `、${since} 以降の時刻を伏せた`}）`);
+}
+
 // --- diff ---
 
 // TSV を { 'column\t表\t名前': '値...', ... } にする。表ごとの一覧も返す
@@ -839,9 +946,10 @@ const commands = {
     overlay: cmdOverlay,
     'create-tables': cmdCreateTables,
     snapshot: cmdSnapshot,
+    'data-snapshot': cmdDataSnapshot,
     diff: cmdDiff,
 };
 if (!commands[command]) {
-    fail('使い方: upgrade-fixture.js <build|load|migrate|record-migrations|verify-upgrade|verify-utf8mb4|overlay|create-tables|snapshot|diff> ...（冒頭のコメントを見る）');
+    fail('使い方: upgrade-fixture.js <build|load|migrate|record-migrations|verify-upgrade|verify-utf8mb4|overlay|create-tables|snapshot|data-snapshot|diff> ...（冒頭のコメントを見る）');
 }
 Promise.resolve(commands[command](rest)).catch(e => fail(e.message));

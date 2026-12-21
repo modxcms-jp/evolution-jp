@@ -1,11 +1,14 @@
 // 検証環境のサイトをヘッドレスで新規インストールし、すぐ確認に使える状態にする。
-//   NODE_PATH=<作業用>/node_modules node .github/validation/setup-site.js [--sample] [--editor] [--reinstall]
+//   NODE_PATH=<作業用>/node_modules node .github/validation/setup-site.js [--sample] [--editor] [--reinstall] [--no-settings]
 //
 // 1. install/install-config.php を一時的に置き、インストーラーを最後まで進める（--sample でサンプルサイトも入れる）
 // 2. install-config.php を消す
 // 3. 管理者でログインし、システム設定(a=17)を一度保存する。保存するまで settings_version が 0 のままで、
 //    管理画面がシステム設定へ誘導される（#484 より前の版では、表側もメンテナンス画面(503)になる）
 // 4. --editor で、権限の弱いユーザー editor（ロール3 投稿担当者、パスワードは管理者と同じ）を作る
+//
+// --no-settings は 1・2 だけを行って終える（3・4 と公開側の確かめをしない）。インストール直後の DB とファイルを、
+// 別の版のインストールと比べるときに使う（upgrade-fixture.js data-snapshot。保存すると settings_version などが変わる）
 //
 // インストール済みかどうかは DB のテーブルで判定する。manager/includes/config.inc.php が残っていて DB が空のとき
 // （down -v で DB だけ消した場合など）は止める。--reinstall を付けると config.inc.php を退避して入れ直す。
@@ -22,6 +25,7 @@ const { config, sleep, sql, appExec, mountedRoot, newPage, login, refreshCache }
 const withSample = process.argv.includes('--sample');
 const withEditor = process.argv.includes('--editor');
 const reinstall = process.argv.includes('--reinstall');
+const noSettings = process.argv.includes('--no-settings');
 // 対象の作業ツリー（app コンテナのマウント元）。main の先頭で resolveRoot() が決める
 let ROOT;
 let CONFIG_INC;
@@ -245,14 +249,18 @@ function settle(mainError, closeError, restoreError) {
         } else {
             await runInstaller(browser);
         }
-        await saveSystemSettings(browser);
-        if (withEditor) {
-            createEditor();
+        if (noSettings) {
+            console.log('settings: --no-settings のため保存しない');
+        } else {
+            await saveSystemSettings(browser);
+            if (withEditor) {
+                createEditor();
+            }
+            const front = await fetch(config.base + '/', { headers: { 'Accept-Language': 'ja' } });
+            console.log('front:', front.status);
+            console.log(`\n管理画面: ${config.manager}  ${config.adminUser} / ${config.adminPassword}`);
+            console.log(`mailpit: ${config.mailpit}/`);
         }
-        const front = await fetch(config.base + '/', { headers: { 'Accept-Language': 'ja' } });
-        console.log('front:', front.status);
-        console.log(`\n管理画面: ${config.manager}  ${config.adminUser} / ${config.adminPassword}`);
-        console.log(`mailpit: ${config.mailpit}/`);
     } catch (e) {
         mainError = e;
     }
