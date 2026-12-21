@@ -305,12 +305,60 @@ function cli_export_snapshot_mysqldump($path, array $tables, array $structureOnl
 }
 
 /**
- * InnoDB でない本体の表があるときの文（migrate の出来事の表示と、cli_upgrade_preflight() が使う）
+ * InnoDB でない本体の表があるときの文（cli_upgrade_preflight() と、migrate の出来事の表示が使う）。
+ * $tables は EvoMigrator::nonInnodbCoreTables() の ['name', 'bytes'] の並びか、表名の並び。表名だけのときは大きさと注意を出さない
  */
 function cli_innodb_message(array $tables, $command = 'migrate'): string
 {
-    return 'These core tables are not InnoDB: ' . implode(', ', $tables) . '. '
-        . "Convert them to InnoDB with the installer (install/) before running php evo.php {$command}.";
+    $names = [];
+    $total = 0;
+    $withSize = true;
+    foreach ($tables as $table) {
+        if (!is_array($table)) {
+            $names[] = $table;
+            $withSize = false;
+            continue;
+        }
+        $names[] = $table['name'] . ' (' . evo()->nicesize($table['bytes']) . ')';
+        $total += $table['bytes'];
+    }
+    $message = 'These core tables are not InnoDB: ' . implode(', ', $names) . '.'
+        . ($withSize ? ' Total: ' . evo()->nicesize($total) . '.' : '') . "\n"
+        . "Run php evo.php {$command} again with --convert-innodb to convert them to InnoDB (ALTER TABLE ... ENGINE=InnoDB ROW_FORMAT=DYNAMIC).";
+    if ($withSize) {
+        $message .= "\nIt takes time on large tables, and converting a table needs free disk space for a full copy of it.";
+        // system:upgrade は差し替えの前にスナップショットを取る
+        if ($command === 'migrate') {
+            $message .= ' Take a backup first (php evo.php db:snapshot).';
+        }
+    }
+    return $message;
+}
+
+/**
+ * InnoDB への変換に失敗したときの直し方（EvoInnodbConverter::classifyError() の原因ごと）。Web の innodb_cause_* と同じ趣旨。
+ * $rerun はやり直すコマンド（cli_migrate_rerun()）
+ */
+function cli_innodb_failure_hint(string $cause, string $rerun): string
+{
+    $again = "then run {$rerun} again.";
+    switch ($cause) {
+        case EvoInnodbConverter::CAUSE_DISK:
+            return 'The database server may be out of disk space. Free up space on the disk that holds the database '
+                . "(converting a table needs room for a full copy of it), {$again}";
+        case EvoInnodbConverter::CAUSE_PRIVILEGE:
+            return 'The database user may lack the privilege to alter tables. '
+                . "Grant ALTER (and CREATE, INSERT, DROP) on this database to the user, {$again}";
+        case EvoInnodbConverter::CAUSE_ROW_SIZE:
+            return 'The table may have a row or an index that is too large for InnoDB. '
+                . "Check the error message for the column or index concerned, shorten it, {$again} "
+                . 'If the message is about a key or index length (error 1071, 1709 or 1478), the server setting '
+                . '(such as innodb_large_prefix or innodb_default_row_format) may also be the cause.';
+        case EvoInnodbConverter::CAUSE_CRASHED:
+            return "The table may be marked as crashed (it cannot be opened). Run REPAIR TABLE on it, {$again}";
+    }
+    return 'Check the error message and the system log (php evo.php log:search "InnoDB" --level=error), '
+        . "fix the cause, {$again} Tables that are already converted are skipped.";
 }
 
 /**
@@ -336,15 +384,22 @@ function cli_baseline_problem($command = 'migrate'): ?string
  * InnoDB → $afterInnodb（あれば） → utf8mb4 の選択 → config.inc.php の書き込み、の順に見て、最初に当たった問題の文を返す。
  * 問題が無ければ null。baseline の確かめは cli_baseline_problem()。
  * $convertUtf8mb4 は --convert-utf8mb4（true）・--skip-utf8mb4（false）の選択。選ばなかったときは null。
+ * $convertInnodb は --convert-innodb。真なら InnoDB でない表では止めず、InnoDB が使えるかだけを見る（変換は migrate が、確かめのあとで行う）。
  * $command は、案内に出す、今動かしているコマンドの名前。$afterInnodb は、問題の文か null を返す関数（migrate の時差の確かめ）
  */
-function cli_upgrade_preflight(?bool $convertUtf8mb4, $command = 'migrate', ?callable $afterInnodb = null): ?string
+function cli_upgrade_preflight(?bool $convertUtf8mb4, bool $convertInnodb, $command = 'migrate', ?callable $afterInnodb = null): ?string
 {
-    // InnoDB でない本体の表が残っていれば、upgrade() も同じ確かめで中断する
+    // InnoDB でない本体の表が残っていれば、upgrade() も同じ確かめで中断する。一覧を読めないときは止めない（upgrade() も同じ）
     $prefix = (string) db()->table_prefix;
-    $nonInnodbTables = EvoSetup::nonInnodbTables($prefix);
+    $nonInnodbTables = EvoMigrator::nonInnodbCoreTables($prefix);
     if ($nonInnodbTables) {
-        return cli_innodb_message($nonInnodbTables, $command);
+        if (!$convertInnodb) {
+            return cli_innodb_message($nonInnodbTables, $command);
+        }
+        if (!(new EvoInnodbConverter())->isAvailable()) {
+            return 'InnoDB is not available on this database server. '
+                . 'Enable the InnoDB storage engine on the server, then run php evo.php ' . $command . ' --convert-innodb again.';
+        }
     }
 
     if ($afterInnodb !== null) {
@@ -923,13 +978,34 @@ function upgrade_dir_not_empty($dir)
 /**
  * 差し替えのあとに、新しいコードで動かす php evo.php migrate のコマンドの文字列
  */
-function upgrade_migrate_command($php, $evo, $convertUtf8mb4)
+function upgrade_migrate_command($php, $evo, $convertUtf8mb4, bool $convertInnodb = false)
 {
-    $command = escapeshellarg($php) . ' ' . escapeshellarg($evo) . ' migrate';
+    $options = upgrade_migrate_options($convertUtf8mb4, $convertInnodb);
+    return escapeshellarg($php) . ' ' . escapeshellarg($evo) . ' migrate' . ($options ? ' ' . implode(' ', $options) : '');
+}
+
+/**
+ * migrate に渡すオプションの並び。$convertUtf8mb4 は --convert-utf8mb4（true）・--skip-utf8mb4（false）・選ばない（null）
+ */
+function upgrade_migrate_options($convertUtf8mb4, bool $convertInnodb): array
+{
+    $options = [];
     if ($convertUtf8mb4 === true) {
-        $command .= ' --convert-utf8mb4';
+        $options[] = '--convert-utf8mb4';
     } elseif ($convertUtf8mb4 === false) {
-        $command .= ' --skip-utf8mb4';
+        $options[] = '--skip-utf8mb4';
     }
-    return $command;
+    if ($convertInnodb) {
+        $options[] = '--convert-innodb';
+    }
+    return $options;
+}
+
+/**
+ * やり直しの案内に出す php evo.php migrate のコマンド（受け取ったオプションを付ける）
+ */
+function cli_migrate_rerun($convertUtf8mb4, bool $convertInnodb): string
+{
+    $options = upgrade_migrate_options($convertUtf8mb4, $convertInnodb);
+    return 'php evo.php migrate' . ($options ? ' ' . implode(' ', $options) : '');
 }

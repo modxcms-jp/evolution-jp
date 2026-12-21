@@ -173,8 +173,8 @@ class EvoMigrator
      * baseline を通していない DB か。baseline のファイルがあり、まだ適用していなければ true
      * （記録の表が無い DB も baseline が未適用と見なす）。
      * CLI の migrate は、この DB では止まり、Web のアップデーター（install/）へ案内する。
-     * 1.2 系以前の DB は InnoDB への変換（アップデーターの画面だけが行う）が要ることが多く、
-     * CLI で上げて確かめた範囲も 1.3.0J からだけのため。
+     * CLI で上げて確かめた範囲が 1.3.0J からだけで、1.2 系以前の DB で要ることのある時差の直し方（EvoOffsetTimezone）も
+     * CLI では選べないため。
      * 記録を読めないときは例外を投げる
      */
     public function requiresInstaller(): bool

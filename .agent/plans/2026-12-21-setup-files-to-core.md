@@ -18,7 +18,8 @@
 - [x] (2026-12-21) 今の作り・外から使われうるもの・過去の版の配布物の調査、計画の作成
 - [x] (2026-12-21) 本人の答え: Q1 は消す、1.2 系以前の DB の CLI 対応は別の Issue（起票済み。#2352 の次、#2353 の前）
 - [x] (2026-12-21) 段階 1: 定義とクラスをコアへ移す（PR 1。ブランチ `refactor/2352-move-setup-files`）。検証の表の A〜K、PHPUnit（7.4・8.5）、lint、配布 zip（main 比 +401 バイト、`release-archive-check.sh` 0 件）を通した。結果は下の「段階 1 の検証で分かったこと」
-- [ ] 段階 2: CLI の `--convert-innodb`（PR 2。#2352 を閉じる）
+- [x] (2026-12-21) 段階 2: CLI の `--convert-innodb`（PR 2。#2352 を閉じる）。手順 1〜8 を実装し、検証の表の A〜I、PHPUnit（7.4・8.5。427 件）、`php -l`（7.4・8.5）、lint、配布 zip（段階 1 比 +2,486 バイト、`release-archive-check.sh` 0 件）を通した。結果は下の「段階 2 の検証で分かったこと」
+- [ ] PR 2 を出す（段階 1 のマージ前なら base は `refactor/2352-move-setup-files`）
 
 ## Surprises & Discoveries
 
@@ -52,6 +53,17 @@
 - **K の A（新規インストール）は、MariaDB の基準と比べると 125 件の違いが出る**（既定値の表し方など、DB の違い）。同じ PHP 7.4 + MySQL 5.7 で main を新規インストールした形と比べ、違い 0 を確かめた。
 - **MySQL 5.7 で、Web の変換の段の `op=status` が表の中の進みを読めない理由の文を返すことを、段階 1 でも確かめた。** 1.3.3J のフィクスチャの 3 表を MyISAM にしてアップデーターを通したとき、変換中の `op=status` が `unavailable_reason` に「performance_schema を読む権限がありません」の文（`innodb_progress_unavailable_privilege`）を返した。理由のコードを入口で文言にする形が動いている。3 表とも InnoDB になり、`verify-upgrade` が通った。
 - `element-version-lint.php` は、検証用のイメージに git が無く動かせなかった。この段階は同梱の要素（`assets/`）に触れていない。
+
+段階 2 の検証で分かったこと（2026-12-21。A〜H は mariadb:11 + PHP 8.4、I と H の `system:upgrade` は mysql:5.7 + PHP 7.4）:
+
+- **`convertExclusive()` に、ALTER の直前に呼ぶ関数（`$beforeConvert`）を足した。** 計画の引数は `($prefix, $table)` だけだったが、Web のインストールのログの `Converting table to InnoDB` と、CLI の `Converting <表> to InnoDB (<大きさ>) ...` は、ロックが取れて変換を始めるときだけ出したい（busy や済んでいたときに出さない）。呼ぶ側が文とログを持つ形は変えていない。
+- **Web の入口の応答は、表の一覧を読めないときだけ HTTP 500 から 200 に変わった。** 応答の JSON の形（`status`・`table`・`error`・`cause`・`hint`）は同じで、画面の JS は HTTP の番号を見ずに JSON の `status` で分けている（`convert.tpl` の `request()`）。`invalid` は今までどおり 400。あわせて、ロックの取得の失敗と一覧の読み込みの失敗も、`Failed to convert table to InnoDB` としてインストールのログに残り、`hint` が付くようになった（今までは ALTER の失敗だけ）。
+- **D（ロック中）**: ALTER の動いていない接続がロックだけを持つと、変換中の表が分からないので `Another conversion to InnoDB is running.` と表名なしで出る。G（Web の変換の段の ALTER 中）では `(table modx_site_content)` が付いた。
+- **E（壊れた表）**: `.MYI` を書き換えるだけでは、MariaDB が開いたままの表を使い続けて変換が通ってしまう。root で `FLUSH TABLES` してから書き換え、もう一度 `FLUSH TABLES` すると、`Incorrect file format 'modx_system_cache'`（原因は `crashed`）で止まった。大きさは `0 B` と出る（壊れた表は INFORMATION_SCHEMA が大きさを読めない）。`REPAIR TABLE modx_system_cache USE_FRM` のあと、残りの 1 表から続いて最後まで進んだ。
+- **終了コードの見え方**: 検証のシェルで `docker exec ... php evo.php migrate ...; echo $?` と出力をそのまま流すと、止まる場面でも `0` と出ることがあった。コンテナの中の `sh -c '...; echo $?'`、出力をファイルへ向けたとき、`docker compose exec -T` では、いつも `1`。コマンドの側の終了コードは `1` で、検証の道具の側の見え方の違い。終了コードは `bash -c` の中で `${PIPESTATUS[0]}` を見て確かめた。
+- **F（Web の変換の段）**: MariaDB で `site_content`（256 MB）の変換中に、表の中の進み（`このテーブルの中の進み: 0%`）が出て、表ごとの記録がインストールのログに残り、実行の段まで進んだ（`verify-upgrade` が通る）。MySQL 5.7（512 MB）では、`op=status` が段階 1 と同じく `performance_schema を読む権限がありません` の文を返した。
+- **H（`system:upgrade`）**: オプションなしは差し替えの前に止まり（`version.inc.php` の中身が変わらない）、案内は `Run php evo.php system:upgrade again with --convert-innodb`。`--convert-innodb --skip-utf8mb4 --yes --driver=php` は、差し替えのあとの `migrate` の出力に 3 表の `Converting ...` が出て、`Upgrade finished: 1.4.0 -> 1.4.1.`。`install/` の無いサイトで行った。
+- `.claude/skills/adaptive-validation-runner/references/upgrade-fixtures.md` の道具と CLI の違いの表の「ガード」の行は、「InnoDB でない本体の表が残る DB」で止まると書いている。`--convert-innodb` が無ければ止まるので誤りではないが、オプションには触れていない（計画の書き換えの一覧に無く、変えていない）。
 
 ## Decision Log
 
@@ -96,7 +108,7 @@
 - **InnoDB への変換の CLI のオプションは `--convert-innodb` の 1 つだけ**（段階 2）。名前は `--convert-utf8mb4` にそろえる。`--skip-innodb` は作らない。utf8mb4 は変換しなくても上げられるが、InnoDB は変換しないと `EvoSetup::upgrade()` が中断する（変換は省けない。Web の変換の段も省けない）。止まり方は utf8mb4 にそろえる: 変換が要るのにオプションが無ければ、何も変えずに止まり、対象の表と次に打つコマンドを出す。要らないサイトで付けても何もしない（エラーにしない）。
 - **CLI の変換は `EvoSetup::upgrade()` の外、その前で行う**（段階 2）。Web も、変換の段（`action=convert`）で `upgrade()` の前に済ませている。CLI では 1 表ずつ経過を出したいが、`upgrade()` は出来事を最後にまとめて返すので、中に入れると大きな表の変換のあいだ何も出ない。`upgrade()` の並びと、InnoDB でない表が残れば中断する確かめは変えない。
 - **1 表の変換（ロック・確かめ直し・ALTER）は `EvoInnodbConverter::convertExclusive($prefix, $table)` の 1 つにする**（段階 2）。今は `install/convert.innodb.php:52-125` の `convertInnodbConvert()` にあり、CLI でも同じロック（`GET_LOCK()` の名前 `lockName()`）を使って、Web の変換の段と重ならないようにする。戻り値は `['status' => converted|busy|failed|invalid, 'table', 'seconds', 'error', 'cause', 'already' => bool, 'converting' => 表名|null]`。ログと文言（`hint`）は呼ぶ側（Web はインストールのログと `lang('innodb_cause_*')`、CLI はシステムログと英語の文）。Web の入口は、ロックを取る前に `session_write_close()` する（今はロックのあと。セッションに書くものは無いので、早めても同じ）。
-- **`system:upgrade` の `--convert-innodb` は、`migrate` へ渡すだけ**（段階 2）。差し替えの前の確かめ（今のコード）では、オプションがあれば InnoDB でない表で止めず、InnoDB が使えるかだけを見る。変換は差し替えのあとの `migrate`（新しいコード）が行う。utf8mb4 と同じ渡し方で、変換の処理を 2 か所に持たない。採らなかった案: 差し替えの前に `system:upgrade` が変換する（失敗しても古いファイルのまま残る利点はあるが、変換の入口が増える。InnoDB の表は古いコードでも動くので、差し替えのあとに失敗しても、原因を直して `migrate --convert-innodb` をやり直せば進む）。
+- **`system:upgrade` の `--convert-innodb` は、`migrate` へ渡すだけ**（段階 2）。差し替えの前の確かめ（今のコード）では、オプションがあれば InnoDB でない表で止めず、InnoDB が使えるかだけを見る。変換は差し替えのあとの `migrate`（新しいコード）が行う。utf8mb4 と同じ渡し方で、変換の処理を 2 か所に持たない。採らなかった案: 差し替えの前に `system:upgrade` が変換する（失敗しても古いファイルのまま残る利点はあるが、変換の入口が増える。InnoDB の表は古いコードでも動くので、差し替えのあとに失敗しても、原因を直して `migrate --convert-innodb` をやり直せば進む）。差し替えのあとに変換するので、変換のあいだ公開側がアップデート待ち（503）で止まる時間が延びるが、`system:upgrade` を使える 1.4 以降のサイトは本体の表がすでに InnoDB なので、実質起きない。
 - **baseline を通していない DB（1.2 系以前）を CLI で上げる見直しは、この Issue に入れない。** 別の Issue（起票済み。#2352 の次、#2353 の前。本人が決めた Q2）にする。段階 2 で InnoDB の理由は無くなるが、残る理由（CLI で確かめた範囲が 1.3.0J から、時差の直し方を CLI で選べない）を片付けるには、`ci-upgrade.sh` の 1.2 系以前の脚を本体の `migrate` に替えて全タグで通すことと、時差の直し方のオプション（`--offset-timezone=<直し方>` のようなもの）が要り、この Issue の「置き場所」とは別の作業になる。`requiresInstaller()` のコメントは、段階 2 で残る理由だけに直す。
 - **1 段階 1 PR。** 段階 1 は、ファイルを移して読む先を替えるだけで、利用者の手順は増えない（`install/` が要らなくなるだけ）。段階 2 は新しいオプションで、確かめる場面（MyISAM・ロック・失敗）が別。分けると、段階 1 の差分が「移しただけ」と読める。段階 1 の PR は Issue に紐づけないブランチ（`refactor/2352-move-setup-files`）から、段階 2 の PR は `gh issue develop` で紐づけたブランチ（`refactor/2352-setup-files-to-core`）から出す（紐づいたブランチの PR は、マージで Issue を閉じるため）。段階 1 がマージされる前に段階 2 を出すときは、段階 2 の PR の base を段階 1 のブランチにする。
 - **CLI の文は英語**（ほかの CLI の文と同じ）。Web の文言（`install/langs/`）は変えない。
@@ -346,7 +358,7 @@ Web の変換の段（`install/convert.innodb.php`）の `op=status` は、MySQL
 
 - `EvoSqlParser`（`manager/includes/sql_parser.class.inc.php`）: 公開の値は今の `SqlParser` と同じ（`prefix`・`mysqlErrors`・`installFailed`・`adminname`・`adminemail`・`adminpassHash`・`connection_charset`・`connection_collation`・`managerlanguage`）。`intoDB(string $path): bool` は絶対パス
 - `EvoUtf8mb4Converter`（`manager/includes/utf8mb4_converter.class.inc.php`）: `isAvailable()`・`updateConfigIncPhp()`・`isUtf8mb4Configured()`・`convertDb($collation)`・`getDefaultCharset()`・`getDefaultCollation()`・`convertTablesWithPrefix($prefix)`
-- `EvoInnodbConverter`（`manager/includes/innodb_converter.class.inc.php`）: `lockName()`・`isAvailable()`・`isCoreTable()`・`convertTable()`・`classifyError()`・`findRunning()`・`tableProgress()`（`unavailable_reason` はコード）。段階 2 で `convertExclusive(string $prefix, string $table): array`
+- `EvoInnodbConverter`（`manager/includes/innodb_converter.class.inc.php`）: `lockName()`・`isAvailable()`・`isCoreTable()`・`convertTable()`・`classifyError()`・`findRunning()`・`tableProgress()`（`unavailable_reason` はコード）。段階 2 で `convertExclusive(string $prefix, string $table, ?callable $beforeConvert = null): array`
 - `EvoConfigFile::templatePath(): string`
 - `EvoSetup`: `INSTALLER_FILES`・`installerFilesMissing()` が無くなる。`sqlParser()` は `EvoSqlParser` を返す。出来事の `create_tables`・`event_names` の `data.file` は `manager/includes/setup/<名前>`
 - 表の定義・イベント名: `manager/includes/setup/create_tables.sql`・`system_eventnames.sql`（新規インストールもアップデートもここだけを読む）
