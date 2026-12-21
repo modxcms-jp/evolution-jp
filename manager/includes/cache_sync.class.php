@@ -600,13 +600,13 @@ class synccache
     {
         global $modx;
 
-        $rs = db()->select(
-            'name,snippet',
-            '[+prefix+]site_htmlsnippets',
-            "`published`='1'"
-        );
+        // published 列はアップデーターで足す（1.0.6J 以前の DB には無い）。DB の更新前でも動くよう、列を指定せずに読む
+        $rs = db()->select('*', '[+prefix+]site_htmlsnippets');
         $modx->chunkCache = [];
         while ($row = db()->getRow($rs)) {
+            if ((string) ($row['published'] ?? 1) !== '1') {
+                continue;
+            }
             $modx->chunkCache[$row['name']] = $row['snippet'];
         }
     }
