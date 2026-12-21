@@ -205,9 +205,11 @@ docker run --rm --entrypoint php <イメージ名> -m          # 拡張がそろ
 
 ```bash
 docker compose -f compose.yml -f <work>/.github/validation/compose.validation.yml up -d --build
-NODE_PATH=<work>/pw/node_modules node <work>/.github/validation/setup-site.js --sample --editor
+NODE_PATH=<work>/pw/node_modules node <work>/.github/validation/setup-site.js --web --sample --editor
 NODE_PATH=<work>/pw/node_modules node <work>/.claude/skills/adaptive-validation-runner/scripts/smoke-1.2.js
 ```
+
+1.2 系には `php evo.php install` が無いので、`setup-site.js` には `--web` を付ける（Web のインストーラーで入れる）。
 
 - **管理画面はフレームセット**: ログイン後は `frame[name="main"]` などのフレームセットで、シェル（`#mainPane`）は無い。`lib.js` の `login()` はどちらでも通る。`smoke.js` と `shellState()` はシェル前提なので使えず、代わりに `smoke-1.2.js` を使う
 - **バージョンを切り替えたら、システム設定を保存し直す**（1.2 系のコードの話。main は上の項のとおり `settings_version` で止めない）: DB の `settings_version` とコードの版が食い違うと、表側がメンテナンス画面（503）になる。修正前（1.2.xJ のタグ）と修正後を行き来するたびに、`setup-site.js`（インストール済みなら設定の保存だけ行う）を流し直す

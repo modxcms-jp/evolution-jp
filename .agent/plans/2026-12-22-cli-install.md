@@ -82,6 +82,7 @@
 - **（段階 4）`docker exec` の外で見る終了コードは、やはり揺れる。** 同じ呼び出しで、中の `bash` では 1、外の `$?` では 0 になった。終了コードはすべて、コンテナの中の `bash -c '...; echo "exit=$?"'` で見た（作業用の場所の `s4/evo.sh`）
 - **（段階 4）`--check` は何も作らないので、`EvoInstallPreflight::checks()` の「〜があるか」の行は、まだ入れていない作業ツリーでは落ちる**（`temp/export/` などは、事前の確かめの画面を開くまで無い）。CLI の行にするところ（`cli_install_check_rows()`）で、`prepareDirectories()` が作るものに限り、いちばん近いある親に書き込めるなら `will be created` の行で通す。`--check` を付けないときも、確かめ（何も作らない）→ DB の作成 → `prepareDirectories()` → 作れるとみなさずに `checks()` を確かめ直す、の順で、Web の「用意 → 確かめ」と同じ結果になる
 - **（段階 4）DB を作る N・M は、Docker の検証環境では D12 の警告も出る**（環境変数 `DB_DATABASE=evodb` と `--db-name` が違う）。M で入れたサイトは、`config.inc.php` が実行のたびに `DB_DATABASE` を優先して空の `evodb` を見るので、続けて `install` を流すと「`config.inc.php` はあるが必須の表が欠ける」で止まる。警告のとおりの動き
+- **（段階 4）`gotoSetup()` と `ex_dbapi.php` の接続の失敗の CLI の分かれ道は、単体テストにしていない。** どちらも `exit(1)` でプロセスを終えるので、PHPUnit の中で呼ぶとテストの実行ごと終わる（`tests/bootstrap.php` の決まり）。どちらも `DocumentParser` を作る途中（`ex_dbapi.php` の読み込み）で通り、DB と設定ファイルの状態に頼るので、`@runInSeparateProcess` でも組み立てられない。検証の表の V（設定ファイルが無い）と W（DB を止める）で、標準エラーの文と終了コード 1 を確かめた
 - **（段階 4）表の無い DB で `php evo.php db:tables` などを動かすと、`Error` とだけ出て終了コード 0 になる**（`messageQuit()` の CLI の扱い。J の確かめの途中で見た）。この計画の前からの動きで、触っていない
 - **（段階 4）実行するユーザーの確かめ（D11）は、`system-upgrade.php` の中の確かめと同じ中身を `cli_owner_problem()` として `cli-helpers.php` に置き、`install` だけが呼ぶ。** `system-upgrade.php` は段階 4 のファイルの一覧に無いので替えていない（同じ確かめが 2 か所にある）。R（`-u root`）で止まり、root の持ち物のファイル・ディレクトリが 1 つもできないこと（AC）、X（`-u $(id -u)`）で入ることを確かめた
 - **`EvoSqlParser::intoDB()` は、DB の版が 5.0 より古いと `exit()` で終わる**（`sql_parser.class.inc.php:41-43`。CLI では終了コード 0）。動作要件（MySQL 5.7 以上）より古い DB では接続の確かめを通らないので、この計画では触らない。
@@ -236,6 +237,7 @@ DB のホスト・接頭辞・照合順序・サンプルなしは、Web の画�
 - **D26. `--site-url` のパスは `--base-url`（無ければ `/`）に合わせる**（`init::normalize_site_url()` の 2 つ目の引数。Web が `MODX_BASE_URL` を渡すのと同じ）。サイトの URL はホストだけが使われる（`site-url.md`）
 - **D27. 新規インストールのマイグレーションの記録の行は `Recorded all migrations as applied`。** `markAllApplied()` は数を返さないので、計画の例の `Recorded 31 migrations` にはしない。`create_tables`・`write_config` の行も、`cli_print_setup_event()` の 2 つ目の引数（`install`）で新規の文（`Created tables`・`Wrote`）にし、`migrate` の出力は変えない
 - **D28. 入っているサイトかは、値を読んで足りない値を確かめたあとに見る**（Concrete Steps の 2 → 4 の順）。入っているサイトで値を何も渡さずに動かすと、`Already installed` でなく `Missing values` で止まる
+- **D30. 夜間の検証でのインストールの道の分担**（段階 4 の自己レビューで決め直した。D16 の夜間の検証の分担を置き換える）: `install_smoke` の standard（mariadb:11 + 標準の PHP）とアップグレード（`upgrade`）は `php evo.php install`、`install_smoke` の lower-bound（PHP 7.4 + MySQL 5.7）と配布 zip（`dist_zip`）は Web のインストーラー（`--web`）。Web は上限と下限の両方、CLI は標準の版とアップグレードの土台で毎晩通る。脚ごとの道は matrix の `install` の値（`EVO_INSTALL_PATH`）で渡す
 - **D29. `--check` の行は、`[OK]` を標準出力、`[FAIL]` を標準エラーへ出す**（Q5 の「警告とエラーは標準エラーへ」）。PHP の版の行は、起動（`bootstrap.php`）が mysqli・mbstring を確かめたあとなので、常に `[OK]`
 
 ## Outcomes & Retrospective
