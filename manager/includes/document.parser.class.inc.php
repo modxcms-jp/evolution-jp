@@ -239,7 +239,7 @@ class DocumentParser
         if ($this->isLoggedIn()) {
             ini_set('display_errors', 1);
         }
-        if (!defined('MODX_SETUP_PATH')) {
+        if (!init::in_installer()) {
             // 種類で絞らずに受ける。E_NOTICE・E_DEPRECATED は phpError() が控えて PHP の標準の処理へ渡す
             set_error_handler([&$this, 'phpError']);
         }
@@ -7055,7 +7055,7 @@ class DocumentParser
     {
         // インストール中は DB の設定が無いので読まない。それ以外は DB から読み、
         // 読み込みの最中（getSettings() の途中で呼ばれたとき）だけ既定値で答える
-        if (!$this->config && !defined('MODX_SETUP_PATH')) {
+        if (!$this->config && !init::in_installer()) {
             $this->loadSettingsIfEmpty();
         }
         if (!$this->config) {

@@ -75,7 +75,10 @@ include_once MODX_BASE_PATH . 'manager/includes/document.parser.class.inc.php';
 $modx = new DocumentParser;
 $modx->mstart = memory_get_usage();
 $modx->error_reporting = 1;
-$modx->getSettings();
+// install は DB につながずに起動する（evo.php が EVO_CLI_INSTALL を決める）。設定はインストールのあとにできる
+if (!defined('EVO_CLI_INSTALL')) {
+    $modx->getSettings();
+}
 
 define('EVO_CLI_PATH', __DIR__ . '/');
 define('EVO_CLI_COMMANDS_PATH', EVO_CLI_PATH . 'commands/');

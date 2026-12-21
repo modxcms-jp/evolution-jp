@@ -6,6 +6,11 @@ $modx = $this;
 $this->db = new DBAPI;
 require_once MODX_CORE_PATH . 'config_file.class.inc.php';
 
+// php evo.php install は、設定ファイルがあってもここではつながない（コマンドが状態を確かめてから自分でつなぐ）
+if (defined('EVO_CLI_INSTALL')) {
+    return true;
+}
+
 $config = EvoConfigFile::load();
 $rs = true;
 if (!$config || !$config['lastInstallTime']) {

@@ -15,10 +15,16 @@ if (!is_file($bootstrap)) {
     exit(1);
 }
 
-require $bootstrap;
-
 $command = $argv[1] ?? 'help';
 $args = array_slice($argv, 2);
+
+// install は、起動で DB につながず設定も読まない（config.inc.php が無い・DB につながらないサイトでも、状態を説明して止まれるように）。
+// 接続はコマンドが自分で行う
+if ($command === 'install') {
+    define('EVO_CLI_INSTALL', true);
+}
+
+require $bootstrap;
 
 $commandFile = EVO_CLI_COMMANDS_PATH . str_replace(':', '-', $command) . '.php';
 if (is_file($commandFile)) {
