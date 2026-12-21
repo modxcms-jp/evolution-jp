@@ -57,7 +57,7 @@ EVO_VALIDATE_NAME=<名前> EVO_BIND_IP=<アドレス> EVO_WORK_DIR=<work> \
 | | 道具の `migrate` | CLI の `php evo.php migrate` |
 | --- | --- | --- |
 | 行うこと | ランナー（`EvoMigrator::run()`）だけ。1 本ずつ記録する | アップデート待ちのとき、アップデーターと同じ手順（`EvoSetup::upgrade()`）を最後まで行う。マイグレーションの記録は、すべての手順のあとでまとめて行う |
-| ガード | 通さない | 通る。baseline が記録されていない DB・InnoDB でない本体の表が残る DB・`install/` の要るファイルが無い・utf8mb4 の対象の表があるのに選択肢が無い・`config.inc.php` を書けない、のどれかで、何も変えずに終了コード 1 |
+| ガード | 通さない | 通る。baseline が記録されていない DB・InnoDB でない本体の表が残る DB・utf8mb4 の対象の表があるのに選択肢が無い・`config.inc.php` を書けない、のどれかで、何も変えずに終了コード 1 |
 | キャッシュ | 消さない | 最後の後片付けで消す |
 
 夜間の確認（`.github/validation/ci-upgrade.sh`）は、タグによって上げ方を分ける。
