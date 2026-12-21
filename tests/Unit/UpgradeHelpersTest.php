@@ -281,6 +281,11 @@ final class UpgradeHelpersTest extends TestCase
         $this->assertStringEndsWith(' migrate --skip-utf8mb4', upgrade_migrate_command('php', 'evo.php', false));
         $this->assertStringEndsWith(' migrate --convert-utf8mb4 --convert-innodb', upgrade_migrate_command('php', 'evo.php', true, true));
         $this->assertStringEndsWith(' migrate --convert-innodb', upgrade_migrate_command('php', 'evo.php', null, true));
+        $this->assertStringEndsWith(
+            ' migrate --convert-utf8mb4 --convert-innodb --base-url=/sub/',
+            upgrade_migrate_command('php', 'evo.php', true, true, '/sub/')
+        );
+        $this->assertStringEndsWith(' migrate --base-url=/', upgrade_migrate_command('php', 'evo.php', null, false, '/'));
     }
 
     public function testMigrateRerunCarriesTheGivenOptions(): void
@@ -295,22 +300,29 @@ final class UpgradeHelpersTest extends TestCase
             'php evo.php migrate --convert-utf8mb4 --convert-innodb --offset-timezone=tokyo',
             cli_migrate_rerun(true, true, 'tokyo')
         );
+        $this->assertSame('php evo.php migrate --base-url=/sub/', cli_migrate_rerun(null, false, null, '/sub/'));
+        $this->assertSame(
+            'php evo.php migrate --convert-innodb --offset-timezone=keep --base-url=/a/b/',
+            cli_migrate_rerun(null, true, 'keep', '/a/b/')
+        );
     }
 
     public function testMigrateArgsReadsTheOptions(): void
     {
         $this->assertSame(
-            ['convert_utf8mb4' => null, 'convert_innodb' => false, 'offset_timezone' => null],
+            ['convert_utf8mb4' => null, 'convert_innodb' => false, 'offset_timezone' => null, 'base_url' => null],
             cli_migrate_args([])
         );
         $this->assertSame(
-            ['convert_utf8mb4' => true, 'convert_innodb' => true, 'offset_timezone' => 'keep'],
+            ['convert_utf8mb4' => true, 'convert_innodb' => true, 'offset_timezone' => 'keep', 'base_url' => null],
             cli_migrate_args(['--offset-timezone=keep', '--convert-innodb', '--convert-utf8mb4'])
         );
         $this->assertSame(
-            ['convert_utf8mb4' => false, 'convert_innodb' => false, 'offset_timezone' => null],
+            ['convert_utf8mb4' => false, 'convert_innodb' => false, 'offset_timezone' => null, 'base_url' => null],
             cli_migrate_args(['--skip-utf8mb4'])
         );
+        $this->assertSame('/sub/', cli_migrate_args(['--base-url=/sub/'])['base_url']);
+        $this->assertSame('/sub/', cli_migrate_args(['--convert-innodb', '--base-url=sub'])['base_url']);
         foreach (['keep', 'shift', 'tokyo', 'php'] as $value) {
             $this->assertSame($value, cli_migrate_args(['--offset-timezone=' . $value])['offset_timezone']);
         }
@@ -338,6 +350,48 @@ final class UpgradeHelpersTest extends TestCase
             'convert innodb twice' => [['--convert-innodb', '--convert-innodb']],
             'both utf8mb4 choices' => [['--convert-utf8mb4', '--skip-utf8mb4']],
             'utf8mb4 twice' => [['--skip-utf8mb4', '--skip-utf8mb4']],
+            'base url twice' => [['--base-url=/a/', '--base-url=/b/']],
+            'base url twice with the same value' => [['--base-url=/a/', '--base-url=/a/']],
+            'empty base url' => [['--base-url=']],
+            'base url with a host' => [['--base-url=http://x/']],
+            'base url as the next argument' => [['--base-url', '/sub/']],
+        ];
+    }
+
+    /**
+     * @dataProvider baseUrlValues
+     */
+    public function testBaseUrlValue(string $value, ?string $expected): void
+    {
+        $this->assertSame($expected, cli_base_url_value($value));
+    }
+
+    public static function baseUrlValues(): array
+    {
+        return [
+            'root' => ['/', '/'],
+            'sub' => ['/sub/', '/sub/'],
+            'without slashes' => ['sub', '/sub/'],
+            'without the last slash' => ['/sub', '/sub/'],
+            'without the first slash' => ['sub/', '/sub/'],
+            'two levels' => ['/a/b/', '/a/b/'],
+            'tilde' => ['/~user/', '/~user/'],
+            'dot in a name' => ['/a.b_c-d/', '/a.b_c-d/'],
+            'empty' => ['', null],
+            'double slash' => ['//', null],
+            'empty segment' => ['/a//b/', null],
+            'parent' => ['/a/../b/', null],
+            'current' => ['/./', null],
+            'url' => ['http://example.com/sub/', null],
+            'space' => ['/a b/', null],
+            'semicolon' => ['/a;b/', null],
+            'dollar' => ['/a$b/', null],
+            'percent' => ['/a%20b/', null],
+            'quote' => ["/a'b/", null],
+            'double quote' => ['/a"b/', null],
+            'newline' => ["/a\nb/", null],
+            'trailing newline' => ["/sub\n", null],
+            'japanese' => ['/日本/', null],
         ];
     }
 

@@ -13,6 +13,7 @@ require_once MODX_CORE_PATH . 'backup_manager.class.inc.php';
 
 $usage = <<<'TXT'
 Usage: php evo.php system:upgrade [--tag=<tag> | --zip=<path>] [--yes] [--driver=mysqldump|php] [--convert-utf8mb4 | --skip-utf8mb4] [--convert-innodb]
+       [--base-url=<path>]
 
 Fetches a newer release of the same series (X.Y) from GitHub, verifies it, backs up the database and the files
 that are replaced, replaces the files and runs php evo.php migrate with the new code.
@@ -26,6 +27,7 @@ Options:
   --convert-utf8mb4    Passed to php evo.php migrate
   --skip-utf8mb4       Passed to php evo.php migrate
   --convert-innodb     Passed to php evo.php migrate
+  --base-url=<path>    Passed to php evo.php migrate (places .htaccess with this RewriteBase)
 
 Replaced: manager/ and install/ (whole directories), the files in the top directory of the package,
 and the files of the package under assets/ (files you added to assets/ stay).
@@ -45,6 +47,7 @@ $assumeYes = false;
 $driver = 'mysqldump';
 $convertUtf8mb4 = null;
 $convertInnodb = false;
+$baseUrl = null;
 foreach ($args as $arg) {
     if ($arg === '--help' || $arg === '-h') {
         cli_out($usage);
@@ -82,6 +85,13 @@ foreach ($args as $arg) {
     }
     if ($arg === '--convert-innodb' && !$convertInnodb) {
         $convertInnodb = true;
+        continue;
+    }
+    if (strpos($arg, '--base-url=') === 0 && $baseUrl === null) {
+        $baseUrl = cli_base_url_value(substr($arg, strlen('--base-url=')));
+        if ($baseUrl === null) {
+            cli_usage($usage);
+        }
         continue;
     }
     cli_usage($usage);
@@ -556,14 +566,14 @@ upgrade_restore_signals();
 @unlink($upgradeWorkDir . '/package.zip');
 upgrade_rmdir($upgradeWorkDir . '/package');
 cli_out("Files replaced. Running php evo.php migrate with {$newVersion} ...");
-$code = upgrade_run_migrate($convertUtf8mb4, $convertInnodb);
+$code = upgrade_run_migrate($convertUtf8mb4, $convertInnodb, $baseUrl);
 
 // ---- 13. 結果を出して終える ----
 $relBackup = 'temp/upgrade/' . $upgradeName . '/backup/';
 if ($code !== 0) {
     cli_err('The files were replaced, but the database update did not finish.');
     cli_err(
-        'Fix the cause and run ' . cli_migrate_rerun($convertUtf8mb4, $convertInnodb) . ' again'
+        'Fix the cause and run ' . cli_migrate_rerun($convertUtf8mb4, $convertInnodb, null, $baseUrl) . ' again'
         . ($hadInstall ? ', or open install/?action=mode after the URL of the site and finish with the updater.' : '.')
     );
     cli_err("To go back to {$currentVersion}, put back the files from {$relBackup} and restore the snapshot {$dbBackup} from the backup manager of the manager.");
@@ -623,10 +633,10 @@ function upgrade_restore_signals()
 /**
  * 新しいコードの php evo.php migrate を別のプロセスで動かす。出力はそのまま見せ、終了コードを返す
  */
-function upgrade_run_migrate($convertUtf8mb4, bool $convertInnodb)
+function upgrade_run_migrate($convertUtf8mb4, bool $convertInnodb, ?string $baseUrl)
 {
     $code = 1;
-    passthru(upgrade_migrate_command(PHP_BINARY, MODX_BASE_PATH . 'evo.php', $convertUtf8mb4, $convertInnodb), $code);
+    passthru(upgrade_migrate_command(PHP_BINARY, MODX_BASE_PATH . 'evo.php', $convertUtf8mb4, $convertInnodb, $baseUrl), $code);
     return (int) $code;
 }
 

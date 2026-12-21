@@ -447,18 +447,18 @@ final class EvoSetup
 
     /**
      * フレンドリー URL は標準。.htaccess が無ければ sample.htaccess から置き、既存の .htaccess に書き換えの規則が無ければ
-     * 目印で囲んで末尾に足す（EvoHtaccess::ensure()）。data の result は EvoHtaccess の結果の定数。
+     * 目印で囲んで末尾に足す（EvoHtaccess::ensure()）。data の result は EvoHtaccess の結果の定数、base_url は渡した設置場所。
      * 置けない・足せないとき（リンクが 404 になる）は warning
      *
-     * @param string $baseUrl サイトの設置場所（MODX_BASE_URL）
+     * @param string $baseUrl サイトの設置場所（Web は MODX_BASE_URL、CLI は --base-url の値）
      * @param string $serverSoftware serverv('SERVER_SOFTWARE')
      */
     public function ensureHtaccess(string $baseUrl, string $serverSoftware): array
     {
         $result = EvoHtaccess::ensure(MODX_BASE_PATH, $baseUrl, false, $serverSoftware);
-        $this->log('Checked .htaccess', ['result' => $result]);
+        $this->log('Checked .htaccess', ['result' => $result, 'base_url' => $baseUrl]);
         $fine = [EvoHtaccess::PLACED, EvoHtaccess::EXISTS, EvoHtaccess::SKIPPED, EvoHtaccess::ADDED];
-        return self::event('htaccess', in_array($result, $fine, true) ? 'ok' : 'warning', ['result' => $result]);
+        return self::event('htaccess', in_array($result, $fine, true) ? 'ok' : 'warning', ['result' => $result, 'base_url' => $baseUrl]);
     }
 
     /**
@@ -540,7 +540,8 @@ final class EvoSetup
      *   - switch_revostyle (bool): 管理画面のテーマが RevoStyle のサイトを AuroraFlow に切り替えるか
      *     （対象かどうかは EvoRevoStyleSwitch::pending()）。省くと切り替えない
      *   - htaccess (?array): ['base_url' => サイトの設置場所, 'server_software' => serverv('SERVER_SOFTWARE')]。
-     *     null か省くと .htaccess を書き換えず、状態だけを出来事にする
+     *     CLI の migrate は --base-url を渡したときだけ、その値と空の server_software を渡す（CLI は IIS を見分けられないが、
+     *     IIS は .htaccess を読まないので害が無い）。null か省くと .htaccess を書き換えず、状態だけを出来事にする
      * @return array{aborted: bool, finished: bool, errors: int, events: array}
      *   finished は、最後の後片付けまで進んだか（errors があっても真になりうる）
      * @throws RuntimeException 照合順序を読めないとき

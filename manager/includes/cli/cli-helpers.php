@@ -420,16 +420,19 @@ function cli_upgrade_preflight(?bool $convertUtf8mb4, bool $convertInnodb, $comm
 /**
  * php evo.php migrate の引数を読む。
  * convert_utf8mb4 は --convert-utf8mb4（true）・--skip-utf8mb4（false）・選ばない（null）、convert_innodb は --convert-innodb、
- * offset_timezone は --offset-timezone=<値>（EvoOffsetTimezone::ALL_CHOICES のどれか。選ばないなら null）。
- * 知らない引数、同じ指定を重ねたとき、utf8mb4 の 2 つの選択を同時に付けたとき、--offset-timezone の値が無い・知らない値のときは
- * InvalidArgumentException（そのサイトで選べる値かは、DB を見る cli_offset_timezone_problem() が確かめる）
+ * offset_timezone は --offset-timezone=<値>（EvoOffsetTimezone::ALL_CHOICES のどれか。選ばないなら null）、
+ * base_url は --base-url=<設置場所>（cli_base_url_value() でそろえた値。選ばないなら null）。
+ * 知らない引数、同じ指定を重ねたとき、utf8mb4 の 2 つの選択を同時に付けたとき、--offset-timezone の値が無い・知らない値のとき、
+ * --base-url の値が使えないときは InvalidArgumentException
+ * （そのサイトで選べる時差の直し方かは、DB を見る cli_offset_timezone_problem() が確かめる）
  *
- * @return array{convert_utf8mb4: ?bool, convert_innodb: bool, offset_timezone: ?string}
+ * @return array{convert_utf8mb4: ?bool, convert_innodb: bool, offset_timezone: ?string, base_url: ?string}
  */
 function cli_migrate_args(array $args): array
 {
-    $parsed = ['convert_utf8mb4' => null, 'convert_innodb' => false, 'offset_timezone' => null];
+    $parsed = ['convert_utf8mb4' => null, 'convert_innodb' => false, 'offset_timezone' => null, 'base_url' => null];
     $prefix = '--offset-timezone=';
+    $baseUrlPrefix = '--base-url=';
     foreach ($args as $arg) {
         $arg = (string) $arg;
         if ($arg === '--convert-innodb' && !$parsed['convert_innodb']) {
@@ -451,9 +454,49 @@ function cli_migrate_args(array $args): array
                 continue;
             }
         }
+        if (strpos($arg, $baseUrlPrefix) === 0 && $parsed['base_url'] === null) {
+            $value = cli_base_url_value(substr($arg, strlen($baseUrlPrefix)));
+            if ($value !== null) {
+                $parsed['base_url'] = $value;
+                continue;
+            }
+        }
         throw new InvalidArgumentException("Invalid argument: {$arg}");
     }
     return $parsed;
+}
+
+/**
+ * --base-url（サイトの設置場所。MODX_BASE_URL と同じ形）の値をそろえる。前後の / を補い、/ か /<区切り>/.../ にして返す
+ * （sub・/sub は /sub/）。使えない値は null。
+ * 区切りに使えるのは A-Z a-z 0-9 . _ ~ - だけで、. と .. の区切り、空の区切り（//）、スキームやホスト、空の値は使えない。
+ * 値は .htaccess の RewriteBase の行に書き、system:upgrade は引用せずにシェルのコマンドの文字列で migrate に渡すので、
+ * 改行や、sh と Windows の cmd で特別な意味を持つ文字を入れさせない
+ */
+function cli_base_url_value(string $value): ?string
+{
+    if ($value === '/') {
+        return '/';
+    }
+    if ($value === '') {
+        return null;
+    }
+    $path = $value;
+    if ($path[0] === '/') {
+        $path = substr($path, 1);
+    }
+    if ($path !== '' && substr($path, -1) === '/') {
+        $path = substr($path, 0, -1);
+    }
+    if ($path === '') {
+        return null;
+    }
+    foreach (explode('/', $path) as $segment) {
+        if ($segment === '.' || $segment === '..' || !preg_match('/^[A-Za-z0-9._~-]+$/D', $segment)) {
+            return null;
+        }
+    }
+    return '/' . $path . '/';
 }
 
 /**
@@ -1026,19 +1069,20 @@ function upgrade_dir_not_empty($dir)
 }
 
 /**
- * 差し替えのあとに、新しいコードで動かす php evo.php migrate のコマンドの文字列
+ * 差し替えのあとに、新しいコードで動かす php evo.php migrate のコマンドの文字列。
+ * オプションは引用しない（$baseUrl は cli_base_url_value() でそろえた値で、シェルで特別な意味を持つ文字を含まない）
  */
-function upgrade_migrate_command($php, $evo, $convertUtf8mb4, bool $convertInnodb = false)
+function upgrade_migrate_command($php, $evo, $convertUtf8mb4, bool $convertInnodb = false, ?string $baseUrl = null)
 {
-    $options = upgrade_migrate_options($convertUtf8mb4, $convertInnodb);
+    $options = upgrade_migrate_options($convertUtf8mb4, $convertInnodb, null, $baseUrl);
     return escapeshellarg($php) . ' ' . escapeshellarg($evo) . ' migrate' . ($options ? ' ' . implode(' ', $options) : '');
 }
 
 /**
  * migrate に渡すオプションの並び。$convertUtf8mb4 は --convert-utf8mb4（true）・--skip-utf8mb4（false）・選ばない（null）。
- * $offsetTimezone は --offset-timezone の値（選ばないなら null）
+ * $offsetTimezone は --offset-timezone の値、$baseUrl は --base-url の値（どちらも、選ばないなら null）
  */
-function upgrade_migrate_options($convertUtf8mb4, bool $convertInnodb, ?string $offsetTimezone = null): array
+function upgrade_migrate_options($convertUtf8mb4, bool $convertInnodb, ?string $offsetTimezone = null, ?string $baseUrl = null): array
 {
     $options = [];
     if ($convertUtf8mb4 === true) {
@@ -1052,14 +1096,17 @@ function upgrade_migrate_options($convertUtf8mb4, bool $convertInnodb, ?string $
     if ($offsetTimezone !== null) {
         $options[] = '--offset-timezone=' . $offsetTimezone;
     }
+    if ($baseUrl !== null) {
+        $options[] = '--base-url=' . $baseUrl;
+    }
     return $options;
 }
 
 /**
  * やり直しの案内に出す php evo.php migrate のコマンド（受け取ったオプションを付ける）
  */
-function cli_migrate_rerun($convertUtf8mb4, bool $convertInnodb, ?string $offsetTimezone = null): string
+function cli_migrate_rerun($convertUtf8mb4, bool $convertInnodb, ?string $offsetTimezone = null, ?string $baseUrl = null): string
 {
-    $options = upgrade_migrate_options($convertUtf8mb4, $convertInnodb, $offsetTimezone);
+    $options = upgrade_migrate_options($convertUtf8mb4, $convertInnodb, $offsetTimezone, $baseUrl);
     return 'php evo.php migrate' . ($options ? ' ' . implode(' ', $options) : '');
 }
