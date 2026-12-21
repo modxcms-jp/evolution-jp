@@ -34,7 +34,7 @@
     }
 
     :where(.tree-row, .tree-root-row)[role="treeitem"]:hover {
-        background-color: var(--tree-node-hover-bg, color-mix(in srgb, currentColor 8%, transparent));
+        background-color: var(--tree-node-hover-bg, color-mix(in srgb, currentColor 5%, transparent));
     }
 
     .tree-row:hover > .treeNode {
@@ -42,7 +42,7 @@
     }
 
     :is(.tree-row, .tree-root-row):has(> .treeNodeSelected) {
-        background-color: var(--tree-node-selected-bg, color-mix(in srgb, var(--color-primary, #375665) 15%, transparent));
+        background-color: var(--tree-node-selected-bg, color-mix(in srgb, var(--color-primary, #375665) 24%, transparent));
     }
 
     .treeNodeSelected {
@@ -51,7 +51,7 @@
 
     /* 番号（[12]）。名前より薄い色にする */
     .tree-node-id {
-        color: var(--tree-id-color, color-mix(in srgb, currentColor 72%, transparent));
+        color: var(--tree-id-color, color-mix(in srgb, currentColor 80%, transparent));
     }
 
     /* 子の入れ物の端の縦線（字下げの線）。位置は shell.css */

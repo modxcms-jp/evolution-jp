@@ -157,9 +157,9 @@
 | `--tree-bg` / `--tree-shadow` | 欄（`div.treeframebody`）の地・影 | `#f7f7f7` / なし |
 | `--tree-pane-border` | 欄と本文の境目（`shell.css` の `#treePane` の右の枠） | `3px solid #f7f7f7` |
 | `--tree-node-color` | 行の名前の文字の色。開閉の印も、この色（不透明度 0.7）で描く | `#000` |
-| `--tree-node-hover-bg` / `--tree-node-hover-color` / `--tree-node-radius` | 乗せた行の帯の地・名前の文字の色と、帯の角 | 文字の色を 8% に薄めた色 / `--tree-node-color` / `4px` |
-| `--tree-node-selected-bg` / `--tree-node-selected-color` | 選んでいる行の帯の地・名前の文字の色 | `--color-primary`（`#375665`）を 15% に薄めた色 / 乗せたときの文字の色 |
-| `--tree-id-color` | 名前の後ろの番号（`[12]`）の文字の色 | 名前の文字の色を 72% に薄めた色 |
+| `--tree-node-hover-bg` / `--tree-node-hover-color` / `--tree-node-radius` | 乗せた行の帯の地・名前の文字の色と、帯の角 | 文字の色を 5% に薄めた色 / `--tree-node-color` / `4px` |
+| `--tree-node-selected-bg` / `--tree-node-selected-color` | 選んでいる行の帯の地・名前の文字の色 | `--color-primary`（`#375665`）を 24% に薄めた色 / 乗せたときの文字の色 |
+| `--tree-id-color` | 名前の後ろの番号（`[12]`）の文字の色 | 名前の文字の色を 80% に薄めた色 |
 | `--tree-guide-color` | 子の入れ物の端の縦線の色 | 文字の色を 15% に薄めた色 |
 | `--tree-published-color` / `--tree-unpublished-color` / `--tree-deleted-color` / `--tree-empty-color` / `--tree-not-in-menu-color` | 行の状態の文字の色（公開・非公開・削除済み・子の無いフォルダ・メニューに出さない） | `#222` / `#b68282` / `#a52a2a` / `#aaa` / `#777` |
 | `--tree-button-color` / `--tree-button-radius` | ツリー上部のボタン（`.treeButton`）の文字の色・角 | `--color-text-primary`（`#333`）/ `0` |

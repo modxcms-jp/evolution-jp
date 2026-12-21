@@ -79,7 +79,6 @@ if (!function_exists('apply_manager_style_defaults')) {
         $_style['pin_tree'] = '<img src="' . $icon_path . 'pin.svg" />';
 
         // Tree Icons
-        $_style['tree_blanknode'] = $tree_path . 'empty.png';
         $_style['tree_deletedpage'] = $tree_path . 'deletedpage.png';
         $_style['tree_folder'] = $tree_path . 'folder.png';
         $_style['tree_deletedfolder'] = $tree_path . 'deletedfolder.png';
@@ -88,7 +87,6 @@ if (!function_exists('apply_manager_style_defaults')) {
         $_style['tree_folderopen_secure'] = $tree_path . 'application_double_key.png';
         $_style['tree_globe'] = $tree_path . 'globe.png';
         $_style['tree_linkgo'] = $tree_path . 'link_go.png';
-        $_style['tree_minusnode'] = $tree_path . 'minusnode.png';
         $_style['tree_page'] = $tree_path . 'page.png';
         $_style['tree_page_home'] = $tree_path . 'application_home.png';
         $_style['tree_page_404'] = $tree_path . 'application_404.png';
@@ -106,7 +104,6 @@ if (!function_exists('apply_manager_style_defaults')) {
         $_style['tree_page_jpg'] = $tree_path . 'picture.png';
         $_style['tree_page_png'] = $tree_path . 'picture.png';
         $_style['tree_page_gif'] = $tree_path . 'picture.png';
-        $_style['tree_plusnode'] = $tree_path . 'plusnode.png';
         $_style['tree_showtree'] = '<img src="' . $tree_path . 'sitemap.png" />';
         $_style['tree_weblink'] = $tree_path . 'link_go.png';
         $_style['tree_draft'] = $tree_path . 'pencil.png';
