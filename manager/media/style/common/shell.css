@@ -303,15 +303,52 @@ body.evo-shell #treeRoot {
     white-space: nowrap;
 }
 
-/* ツリーの字下げ。子の項目は親の .tree-children の中に入るので、入れ物の余白が深さの分だけ重なる。
-   ＋－の無い行（ページ・続きを読む・空のフォルダ）は、＋－の画像と後ろの空白の分だけ右に寄せ、フォルダのアイコンと揃える
-   （＋－の画像は幅 18px で、下の規則で 6px 詰めるので、寄せる幅は 12px と空白 1 つ） */
-#treeRoot .tree-row.is-leaf {
-    padding-inline-start: calc(12px + 0.278em);
+/* ツリーの行（.tree-row）とサイト名の行（.tree-root-row）の並び。行は幅いっぱいの帯で、開閉の印・アイコン・名前を横に並べ、縦の真ん中にそろえる。
+   帯の左右の端は、上のボタンの帯の端にそろう（#treeHolder は左右の余白を持たない）。帯の地・角・フォーカスの枠と、開閉の印の形は tree.css が描く。帯の左右の余白（6px）・開閉の印の幅（16px）・間（4px）が、下の字下げと縦線の位置の基になる */
+#treeHolder :is(.tree-row, .tree-root-row) {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    box-sizing: border-box;
+    min-height: 22px;
+    padding-inline: 6px;
 }
 
+/* 帯は名前の端まで伸ばす（長い名前は、ツリーの欄を横にスクロールして見る）。題名を省略する設定では、欄の幅に収める（下の is-trim-title） */
+#treeHolder:not(.is-trim-title) :is(.tree-row, .tree-root-row) {
+    min-width: max-content;
+}
+
+/* 行の画像（アイコン・続きの行の印）と、aria-hidden の span（開閉の印・サイト名の行の画像）は縮めない */
+#treeHolder :is(.tree-row, .tree-root-row) > :is(img, span[aria-hidden]) {
+    display: flex;
+    flex: none;
+}
+
+/* 開閉の印。押せる所を行の高さいっぱいにとる */
+#treeHolder .tree-toggle {
+    width: 16px;
+    align-self: stretch;
+}
+
+/* 名前（行の直下の、aria-hidden の無い span）。下書きの印・題名・番号を横に並べ、間を空白 1 つ分にする（中の空白の文字は flex で消える） */
+#treeHolder :is(.tree-row, .tree-root-row) > span:not([aria-hidden]) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.278em;
+    min-width: 0;
+}
+
+/* 開閉の印の無い行（ページ・続きの行・空のフォルダー）は、印と間の分だけ右に寄せ、アイコンをフォルダーのアイコンとそろえる */
+#treeRoot .tree-row.is-leaf {
+    padding-inline-start: calc(6px + 16px + 4px);
+}
+
+/* ツリーの字下げ。子の項目は親の .tree-children の中に入るので、入れ物の余白が深さの分だけ重なる。
+   入れ物の端の縦線（tree.css）を、親の行の開閉の印の真ん中（帯の余白 6px ＋ 印の半分 8px）に置く。1 段の字下げは、余白 13px・縦線 1px・内側 1px の 15px */
 #treeRoot .tree-children {
-    padding-inline-start: 1.39em;
+    margin-inline-start: 13px;
+    padding-inline-start: 1px;
 }
 
 /* 閉じているフォルダーの子（EvoTree の部品の決まり。どこに置いたツリーでも効く）。
@@ -320,46 +357,20 @@ body.evo-shell #treeRoot {
     display: none;
 }
 
-/* ツリーの項目の文字の部分。乗ったとき・選んでいるときの枠と余白を、ふだんから（枠は透明で）確保し、
-   乗っても行の高さと文字の位置が変わらないようにする。枠の色・地・角はテーマの .treeNodeSelected, .treeNode:hover が決める */
-#treeRoot :is(.treeNode, .treeNodeSelected) {
-    padding: 0 4px;
-    border-width: 1px;
-    border-style: solid;
-}
-
-/* キーで移った行（:focus-visible）の名前は、枠の色を tree.css が決める */
-#treeRoot .treeNode:not(:hover, .tree-row:focus-visible > *) {
-    border-color: transparent;
-}
-
-/* ツリーの行の画像（＋－・アイコン）。＋－の画像は右側に余白を含むので、画像を 6px ずつ前に詰める */
-#treeRoot div img {
-    margin: 0;
-    margin-inline-start: -6px;
+/* プラグインが替えた行（.tree-row の無い行）の画像は、文字の真ん中にそろえる */
+#treeRoot .tree-node img {
     vertical-align: middle;
 }
 
 /* 設定「リソースツリーのタイトルを省略」がオンのとき（#treeHolder.is-trim-title）、名前をツリーの幅で「…」にする。
-   後ろの ID（[12] など）は残すため、行と、押せる部分（span.treeNode など）を横並びにして、名前だけを縮める */
-#treeHolder.is-trim-title .tree-row {
-    display: flex;
-    align-items: center;
-}
-
-#treeHolder.is-trim-title .tree-row > span {
-    display: inline-flex;
-    gap: 0.278em;
-    min-width: 0;
-}
-
+   後ろの ID（[12] など）は残し、題名だけを縮める */
 #treeHolder.is-trim-title .tree-node-title {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
-/* ＋－と、ツリーの行のアイコン（押すと右クリックメニュー）。アイコンは、乗ったときに地を付ける */
+/* 開閉の印と、ツリーの行のアイコン（押すと右クリックメニュー）。アイコンは、乗ったときに地を付ける */
 :is(.tree-toggle, .tree-node-icon) {
     cursor: pointer;
 }
@@ -372,16 +383,6 @@ body.evo-shell #treeRoot {
 body.evo-shell #treeHolder {
     height: auto;
     overflow: visible;
-}
-
-/*
- * ツリーの行のアイコン（＋/－・フォルダ・ページ）の縦位置を、日本語の文字の絵の中心に合わせる。
- * 各テーマの vertical-align: middle は「ベースライン＋小文字xの高さの半分」に中心を置くため、
- * 日本語では文字より下がって見える。行の高さが変わらないよう、位置だけを文字の大きさに比例して上げる。
- */
-body.evo-shell #treeRoot div img {
-    position: relative;
-    top: -.08em;
 }
 
 /* ツリー上部のボタンの並び。スクロールする箱は #treePane なので、その上端に貼り付ける。

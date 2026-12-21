@@ -284,8 +284,6 @@
     --tree-bg: linear-gradient(180deg, #fafafa 0%, #f3f4f6 100%);
     --tree-shadow: inset -1px 0 0 rgba(0, 0, 0, 0.04);
     --tree-node-color: var(--color-gray-950);
-    --tree-node-hover-bg: var(--color-surface);
-    --tree-node-hover-border-color: var(--color-border-default);
     --tree-published-color: var(--color-tree-published);
     --tree-unpublished-color: var(--color-tree-unpublished);
     --tree-deleted-color: var(--color-tree-deleted);

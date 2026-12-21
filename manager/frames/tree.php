@@ -26,8 +26,6 @@ $treeConfig = [
     'canMove' => manager()->can('document.move'),
     'canUseRoot' => manager()->canUseRootAsParent(),
     'rtl' => $modx_textdir === 'rtl',
-    'signOpen' => style('tree_minusnode'),
-    'signClosed' => style('tree_plusnode'),
     'trashIcon' => style('empty_recycle_bin'),
     'trashIconEmpty' => style('empty_recycle_bin_empty'),
     'text' => array_map('stripcslashes', [
@@ -174,7 +172,7 @@ if (is_array($evtOut)) {
         }
         ?>
         <div role="tree" aria-label="<?= hsc(lang('resource_tree')) ?>">
-            <div class="tree-root-row" role="treeitem" aria-expanded="true" aria-owns="treeRoot" tabindex="0" data-id="0" data-title="<?= hsc(config('site_name')) ?>" data-screen="120"><span aria-hidden="true"><?= style('tree_showtree') ?></span>&nbsp;<span class="rootNode"><b><?= hsc(config('site_name')) ?></b></span></div>
+            <div class="tree-root-row" role="treeitem" aria-expanded="true" aria-owns="treeRoot" tabindex="0" data-id="0" data-title="<?= hsc(config('site_name')) ?>" data-screen="120"><span aria-hidden="true"><?= style('tree_showtree') ?></span><span class="rootNode"><b><?= hsc(config('site_name')) ?></b></span></div>
             <div id="treeRoot" role="group"></div>
         </div>
         <?php

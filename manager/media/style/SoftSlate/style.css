@@ -222,12 +222,10 @@
 
     /* ツリー（common/tree.css） */
     --tree-bg: #eef2f6;
-    --tree-node-hover-bg: rgba(61, 79, 93, 0.07);
-    --tree-node-hover-border-color: transparent;
+    --tree-node-hover-bg: rgba(61, 79, 93, 0.05);
     --tree-node-hover-color: #0f172a;
     --tree-node-radius: var(--radius-md);
-    --tree-node-selected-bg: rgba(61, 79, 93, 0.14);
-    --tree-node-selected-border-color: rgba(61, 79, 93, 0.45);
+    --tree-node-selected-bg: rgba(61, 79, 93, 0.2);
     --tree-pane-border: 1px solid var(--color-frame);
 
     /* タブ（common/tabs.css） */
