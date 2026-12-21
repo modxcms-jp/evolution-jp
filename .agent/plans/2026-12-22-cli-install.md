@@ -38,7 +38,7 @@
 - [x] (2026-12-22) 調査（Web のインストールで行う処理の洗い出し、CLI の起動の道筋、検証の道具）、計画の作成。入口の決まりは推奨の案で書き、Decision Log の「本人に聞くこと」に並べた
 - [ ] 本人の答え（Q1〜Q6）。推奨と違う答えがあれば、段階 4 の Concrete Steps と Validation の該当の行だけを書き換える（段階 1〜3 は答えに依らないので、答えを待たずに進めてよい）
 - [x] (2026-12-22) 段階 1: 初期データの SQL を移す（PR 1。ブランチ `refactor/485-install-sql-to-core`）。SQL の移動・古い場所を消すマイグレーション（`20261222_100000_remove_install_sql_files`）・比べる道具（`data-snapshot`・`--no-settings`）。基準は main（adf4306fd）で取り、検証の表の A〜H を通した（A・B・H は基準との差が新しいマイグレーションの記録の 1 行だけ。Surprises）。PHPUnit（7.4・8.5）474 件、`.github/scripts/*.php` 0 件、PHP の警告 0、配布 zip +1,020 バイト、`release-archive-check.sh` 0 件
-- [ ] 段階 2: 新規インストールの並びとインストールのログをコアへ（PR 2。ブランチ `refactor/485-install-steps-to-core`）
+- [x] (2026-12-22) 段階 2: 新規インストールの並びとインストールのログをコアへ（PR 2。ブランチ `refactor/485-install-steps-to-core`）。`EvoInstallLog`・`EvoSetup::install()` と新規インストールだけの手順 7 つ・`EvoDbTables::listNames()`。Web の実行の段は、アップデートと新規の出来事の出し方を 1 つにまとめた。検証の表の A〜G を通した（A・B・G は基準との差が段階 1 のマイグレーションの記録の 1 行だけ（段階 2 はマイグレーションを足していない）。結果の画面の HTML（CSRF の値を除く）とインストールのログの文の並びが main と同じ。C は画面・残る表（`modx_site_content` だけ）・`config.inc.php` が無いこと・ログが main と同じ。E・F は `verify-upgrade` が通り、main との差が段階 1 のマイグレーションの 1 本だけ。G は PHP 7.4 + MySQL 5.7 で取り直した main と A・C が同じ）。表に無い場面として、サンプルの SQL の失敗（`sample_data.sql` に無い表への INSERT を足す）も 7.4 + 5.7 で main と画面・ログ・DB が同じ。PHPUnit（7.4・8.5）474 件、`.github/scripts/*.php` 0 件、PHP の警告 0、配布 zip は段階 1 から +1,561 バイト（main から +2,581）、`release-archive-check.sh` 0 件
 - [ ] 段階 3: 事前の確かめと DB の準備をコアへ（PR 3。ブランチ `refactor/485-install-preflight`）
 - [ ] 段階 4: `php evo.php install`（PR 4。ブランチ `feat/485-cli-install`。#485 を閉じる）
 - [ ] PR 4 のマージのあと、「ExecPlan の実装と検証が完了した」ことを告げ、本人の確認のあとで `.agent/PLANS.md` の「完了処理プロトコル」に従う
@@ -64,6 +64,10 @@
 - **（段階 1）`data-snapshot` で伏せる値は、計画の 3 つのほかに「数字だけの文字列で、`--since` からの時刻」が要った。** `system_settings` の `recent_update` が UNIX 秒を文字列で持つ。足したあと、同じ main のコードで 2 回入れて差 0 を確かめた（サンプルなし・ありとも）。`site_modules.guid` などは毎回同じで、伏せなくてよかった。サイトの URL（`fixed_site_url`）は伏せないので、比べる 2 つは同じアドレスで入れるか、アドレスを置き換えて比べる（段階 1 では並走のためアドレスを分け、`sed` で置き換えて比べた）
 - **（段階 1）1.0.20J〜1.2.6J から上げたサイトでは、`install/sql/` が消えずに残る。** これらの版は `install/sql/fix_settings.php` も配布していて、どの `EvoRetiredFiles` の組にも入っていない。1.2.6J のフィクスチャに古い `install/sql/` の 5 つを置いて `migrate` で上げ、`create_tables.sql`（組 `setup_files_2352_install`）と 3 つ（`install_sql_485`）が消え、`fix_settings.php` だけが残って、どちらのログも `folder_kept: true` になることを確かめた。設定の確認の「残っているファイル」にも出ない。この計画では扱わない
 - **（段階 1）基準のファイルは、作業用の場所（リポジトリの外）の `refs/` に置いた**（`ref-base.*`・`ref-sample.*` は mariadb:11 + PHP 8.4、`h-ref-base.*`・`h-ref-sample.*` は MySQL 5.7 + PHP 7.4。`.tsv`・`.config`・`.files`・`.installlog`）。作業用の場所なので消えていたら、「基準の取り方」で取り直す
+- **（段階 2）`EvoDbTables::names()` は、問い合わせに失敗すると `messageQuit()` で止まる**（`db()->query()` の第 2 引数が既定の真）。計画の「`names()` は `listNames()` の `?? []`」にすると、バックアップの画面などで失敗が空の一覧に化けて黙るので、`names()` の動きは変えず、内部の `query()` に止めるかどうかの引数を足して、`listNames()` だけが止めずに null を返す形にした
+- **（段階 2）D23 の要確認（`SHOW TABLE STATUS` の重さ）は、差が見えなかった。** 場面 C（失敗のあと表を片付ける。一覧を 2 回読む）の、インストーラーを通す時間（ブラウザーの操作を含む）は main 5.9 秒・段階 2 5.7〜5.8 秒
+- **（段階 2）計画のファイルの一覧に無い 3 か所が、新規インストールの並びを `install/instprocessor.php` と書いていた。** `assets/docs/element-manifest.md`（要素の入れ方の段落）、`install/setup.info.php` の冒頭のコメント（実行の段が `$elementPlan` を読むと書いていた。もう読まない）、`manager/includes/log_file.class.inc.php` の冒頭のコメント（インストールのログの書き手）。古いままにしないよう、同じコミットで直した。`assets/docs/migrations.md` の「DB の既定の文字セット」の節も、移した関数の名前（`prepareDatabaseDefaultForInstall()` → `EvoSetup::prepareDatabaseDefault()`）を直した
+- **（段階 2）サンプルの SQL の失敗の文は、main ではエラーと SQL を `hsc()` を通さずに出していた**（テーブルの作成の失敗の文は通していた）。同じ関数（`render_sql_errors()`）で出すようにしたので、どちらも通る。画面に見える文は同じ（`<b>&x</b>` を含む INSERT で確かめた。`strip_tags()` のあとの `&` が `&amp;` になるだけ）
 - **`EvoSqlParser::intoDB()` は、DB の版が 5.0 より古いと `exit()` で終わる**（`sql_parser.class.inc.php:41-43`。CLI では終了コード 0）。動作要件（MySQL 5.7 以上）より古い DB では接続の確かめを通らないので、この計画では触らない。
 
 ## Decision Log
