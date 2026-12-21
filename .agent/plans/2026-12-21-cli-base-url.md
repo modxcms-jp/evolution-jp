@@ -22,8 +22,8 @@
 
 - [x] (2026-12-22) 調査（CLI のコマンドごとに、`MODX_BASE_URL`・`MODX_SITE_URL`・`base_url`・`site_url` が効く場所の洗い出し）、計画の作成
 - [x] (2026-12-22) 本人の決定: Q1 は (b) 済んだあとも効く、Q2 は (a) 段階 2 はやらない、Q3 は (a) CLI のサイトの URL は今のまま、Q4 は計画の案の文（Decision Log の「本人が決めたこと」）
-- [ ] 段階 1 の実装（Concrete Steps の 1〜6）
-- [ ] 段階 1 の検証（Validation and Acceptance の表すべて）
+- [x] (2026-12-22) 段階 1 の実装（Concrete Steps の 1〜6）。コミットは `feat(cli): migrate と system:upgrade に --base-url を足し、.htaccess を置けるようにする` と `docs(cli): migrate の --base-url と .htaccess の扱いを書く`
+- [x] (2026-12-22) 段階 1 の検証（Validation and Acceptance の表すべて。R1〜R10・S1〜S4・U1・U2・W1・L1・L2 が期待どおり。U1 は Surprises のとおり古い版に見せて確かめた）。PHPUnit は 7.4・8.5 とも 474 件が通り、変えた PHP のファイルは 7.4・8.5 の `php -l` が通り、`.github/scripts/*.php` の lint も通った（`element-version-lint.php` は php のイメージに git が無く動かせない。要素は変えていない）。配布 zip は main の 1,886,316 バイトから 1,887,842 バイト（+1,526 バイト）。`release-archive-check.sh` は 0 件
 - [ ] PR を出す（Artifacts and Notes のブランチ。#2353 を閉じる）
 
 ## Surprises & Discoveries
@@ -38,6 +38,9 @@
 - **CLI のサイトの URL を Web と同じ決まり（`.env` の `SITE_URL`・システム設定の「サイトのURL」）にすると、サブディレクトリのサイトでは別のサイトを取りに行く。** 「サイトのURL」はパスを持たない（`site-url.md`）ので、CLI はホストだけ正しく、設置場所は `/` のままになる。`export:site` を `--site-url` なしで動かすと、`/sub/` のサイトの文書を、同じホストの直下（親のサイト）の URL で取得し、相手が 200 を返せば、そのページを書き出してしまう。今の `http://localhost/` でも、本番のサーバーでは既定のバーチャルホスト（別のサイト）を取りに行くので、危うさの種類は変わらない。直下のサイトでは、設定の URL に届く環境なら `--site-url` が要らなくなる。Docker などで、設定の URL のポートにコンテナの中から届かない環境（ホストの 8181 番をコンテナの 80 番へつなぐ、など）では、今まで `--site-url` なしで動いていた取得が失敗するようになる（Q3）。
 - **`content:extract-datauri` は、古い形の `rb_base_url` をサブディレクトリのサイトで使っていると、本文に入れる画像の URL が Web と変わる。** 画像の URL の頭は `BrowserConfig::urlPrefix()`（`manager/media/browser/evo/lib/BrowserConfig.php:77-95`）が `init::normalize_rb_base_url(rb_base_url, site_url, MODX_BASE_URL)` で決める。既定の `content/` のような相対の値は Web と CLI で同じ。`/sub/` のサイトで値が `/sub/content/` のとき、Web は `content/`、CLI は `sub/content/`（サイトの直下からの相対になり、画像が出ない）。`http://example.com/sub/content/` のときは、CLI はホストが違うのでそのまま絶対 URL で入れる（画像は出る）。設置パスを含む値は、1.2 系までの設定の保存がそのまま残したもの（1.0.0J のインストーラーの既定は `assets/`）で、狭い。段階 2 をやらないなら残る（D9）。
 - **CLI は IIS を見分けられない。** Web は `SERVER_SOFTWARE` に `IIS` があれば `.htaccess` を置かない（`htaccess.class.inc.php:49-51`）。CLI には `SERVER_SOFTWARE` が無い。`--base-url` を渡した IIS のサイトには `.htaccess` が置かれるが、IIS は読まないので害は無い（D3）。
+
+- **U1 の想定（差し替えのあとの `migrate` が `Nothing to migrate.` を出す）は、そのままでは作れない。** `system:upgrade` は今の版以下には差し替えない（同じ版の zip は使えない）。古い版に見せる（環境 B の `version.inc.php` と DB の `settings_version` を `1.3.99` にする）と、差し替えのあとは版が違うのでアップデート待ちになり、`migrate` は `upgrade()` を通して、その中の `.htaccess` の手順で `Placed .htaccess from sample.htaccess (RewriteBase /sub)` を出した（終了コード 0。実際のアップデートと同じ道）。アップデート待ちでないときの道は S4 で確かめた。
+- **ホストに `zip` が無いと `build-release-zip.sh` は動かない。** 配布 zip は `node:22-bookworm` のコンテナで `zip` を入れて作った。
 
 ## Decision Log
 
