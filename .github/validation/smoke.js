@@ -1129,6 +1129,49 @@ function check(name, ok, detail = '') {
         check('ツリーのキー操作: メニューキーから公開・非公開を実行し、ツリーが読み直されても、フォーカスは同じ行に戻る',
             reloadedFocus.at === '99918' && reloadedFocus.published !== wasPublished && reloadedFocus.stops === 1, JSON.stringify({ wasPublished, reloadedFocus }));
 
+        // 逆向き: 行からフォーカスを外して（本文の空いた所を押したのと同じ）body にいるときは、ツリーを読み直しても行へ引き戻さない
+        await page.locator('#node99918 > .tree-row').focus();
+        await page.evaluate(() => document.activeElement.blur());
+        await page.waitForTimeout(100);
+        await page.evaluate(() => { EvoShell.reloadTree(); });
+        await page.waitForFunction(() => !!document.querySelector('#node99918 > .tree-row'), null, { timeout: 10000 }).catch(() => {});
+        await page.waitForTimeout(500);
+        await waitForIdle(page);
+        const blurredFocus = await page.evaluate(() => document.activeElement === document.body ? 'BODY' : (document.activeElement.parentNode.id || document.activeElement.tagName));
+        check('ツリーのキー操作: 行からフォーカスが外れて body にいるときは、ツリーを読み直しても行へ引き戻さない', blurredFocus === 'BODY', blurredFocus);
+
+        // マウスでメニューの項目を押して確認（EvoDialog）を開き、取りやめると、メニューを開いた要素へフォーカスが戻る（ツリーの行・一覧の行のボタン）。
+        // 右上のユーザーのメニューのリンクを押したあとも、メニューのボタンに戻る
+        const focusName = () => page.evaluate(() => {
+            const el = document.activeElement;
+            return el === document.body ? 'BODY' : el.matches('.tree-row') ? 'tree:' + el.parentNode.dataset.id : el.dataset.rowMenu ? 'list:' + el.dataset.rowMenu : el.dataset.menuButton ? 'menu-button' : el.tagName;
+        });
+        const mouseMenus = {};
+        await treeRow(99918).locator('.tree-node-icon').click();
+        await page.waitForTimeout(200);
+        await menuItem('6').click();
+        await page.locator('dialog[open] .evo-dialog-message').waitFor({ timeout: 5000 });
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(300);
+        mouseMenus.tree = await focusName();
+        await page.goto(config.manager + 'index.php?a=120&id=99911');
+        await waitForIdle(page);
+        await page.locator('button[data-row-menu="99912"]').click();
+        await page.waitForTimeout(200);
+        await page.locator('[role="menu"]:popover-open [data-menu-item="6"]').click();
+        await page.locator('dialog[open] .evo-dialog-message').waitFor({ timeout: 5000 });
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(300);
+        mouseMenus.list = await focusName();
+        await page.locator('[data-menu-button]').first().click();
+        await page.waitForTimeout(200);
+        await page.locator('[role="menu"]:popover-open a[href*="a=9"]').click();
+        await page.waitForTimeout(300);
+        await waitForIdle(page);
+        mouseMenus.user = [await focusName(), /a=9(&|$)/.test(page.url())];
+        check('メニュー: マウスで項目を押したあと、フォーカスはメニューを開いた要素に戻る（確認を取りやめたとき・リンクで移ったとき）',
+            mouseMenus.tree === 'tree:99918' && mouseMenus.list === 'list:99912' && mouseMenus.user.join() === 'menu-button,true', JSON.stringify(mouseMenus));
+
         // 描き直し・まとめて閉じる・ドラッグのあとも、フォーカスは同じ行（閉じたら、見えている親）に残る
         await page.locator('#node99912 > .tree-row').focus();
         await page.evaluate(() => { tree.restoreTree(); });
