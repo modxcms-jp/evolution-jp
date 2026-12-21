@@ -17,7 +17,7 @@ CLI は対話を出さない。選ぶ必要があるのにオプションが無�
 
 - [x] (2026-12-21) 今の作り（`requiresInstaller()`・baseline・Web のアップデーターの各段・CLI の確かめ・検証の道具）の調査、計画の作成
 - [x] (2026-12-21) 本人の決定: Q1 は (a) `--offset-timezone=keep|shift|tokyo|php`、Q2 は (b) 管理画面の文に CLI を書き足す（Artifacts and Notes の「本人が決めたこと」）
-- [ ] 段階 1: `--offset-timezone`（PR 1。紐づけないブランチ `feat/2362-offset-timezone-option`）
+- [x] (2026-12-21) 段階 1: `--offset-timezone`（PR 1。紐づけないブランチ `feat/2362-offset-timezone-option`）。実装・docs・O1〜O14 の検証まで。PHPUnit（7.4・8.5）445 件が通る。配布 zip は main より 1,382 バイト大きい（1,884,873 → 1,886,255）
 - [ ] 段階 2: baseline の止めを外す（PR 2。紐づけたブランチ `feat/2362-cli-upgrade-old-db`。#2362 を閉じる）
 
 ## Surprises & Discoveries
@@ -37,6 +37,11 @@ CLI は対話を出さない。選ぶ必要があるのにオプションが無�
 - **1.0.0J より古い DB では、CLI の起動処理が先に止まるかもしれない。** 起動処理の `getSettings()` は、`siteCache.idx.php` が無ければ作り直し（`document.parser.class.inc.php:1460-1466`）、そこでプラグインのイベントの表を読む。`priority` の列が無い DB では、`migrate` の確かめに届く前に SQL のエラーで止まる可能性がある（要確認。V8 で確かめる）。
 - **`system:upgrade` の `cli_baseline_problem()` は働いていない。** `system-upgrade.php:113` が先に `updatePending()` で止める（baseline が未適用なら必ずアップデート待ち）。`system:upgrade` は 1.4 以降のサイトだけが使うので、`--offset-timezone` を渡す必要も無い（1.4 のコードは移し替えのマイグレーションを含み、`system:upgrade` はアップデート待ちのサイトでは動かない）。
 - **CLI はメールの文面の言語の代わり（`manager_language`）を渡していない**（`migrate.php:81-89`。Web は `instprocessor.php:131` でインストーラーの言語を渡す）。`system_settings` に `manager_language` の行が無いサイトだけの差で、CLI は英語の文面を入れる（`seedMailTexts('')` → `getLexicon('en')`）。行が無いサイトの管理画面は既定の `ja`（`default.config.php:39`）で動くので、CLI は既定の値を渡すほうが合う。
+- **段階 1 の検証で分かったこと**（mariadb:11 + PHP 8.4。1.3.0J・1.3.3J のフィクスチャ、utf8mb3 なので `--skip-utf8mb4` を付けた）
+  - `docker exec <app> php -d date.timezone=UTC evo.php migrate` で、判定に使う PHP の時間帯を変えられる（O2 の文に `UTC` が出る）。今の `config.inc.php` は時間帯を書かないので、`-d` が起動処理より先に効く。
+  - 選んだ直し方の表示 `Applied the fix for server_offset_time (<直し方>, <時間帯>)` の時間帯は、判定に使った PHP の時間帯で、入れた `site_timezone` ではない。`tokyo` を選ぶと `(tokyo, UTC)` と出て `site_timezone` は `Asia/Tokyo` になる（O4）。計画どおり表示は変えていない。
+  - 1.3.3J のフィクスチャは、移し替えを記録済みにしたまま `server_offset_time` の行（0）が残り、`site_timezone` の行が無い（データが 1 つで、移し替えを流していないため）。`--offset-timezone` は無視され、付けないときと出力・表の形が同じ（O12）。
+  - Web のアップデーターで `shift` を選んだ結果（O13）は、CLI の `--offset-timezone=shift`（O8）と同じ（`pub_date` が 32400 減る、`site_timezone` が `Asia/Tokyo`、`server_offset_time` の行が無い）。オプションの画面のいちばん近い予約の日時も、CLI の止まる文の `Nearest scheduled publishing ...` と同じ値になる。
 
 ## Decision Log
 
@@ -55,6 +60,8 @@ CLI は対話を出さない。選ぶ必要があるのにオプションが無�
 - 2026-12-21 / planner: **管理画面の「データベースの更新が必要です」の文に CLI を書き足すのは段階 2**（本人が Q2 で (b) に決めた）。どの版から上げるサイトにも CLI が当てはまるのは、baseline の止めを外したあとなので、段階 1 で足すと 1.2 系以前のサイトに誤った案内になる。文言は `manager/includes/lang/ja.php`・`en.php` の `update_upload_installer_message` の後ろに足すだけで、キーは増やさない（出す場所は `manager/index.php:120` の 1 か所。`hsc()` を通るので、文の中のコマンドはバッククォートで囲まない）。公開側のメンテナンスの表示（`update_in_progress_site_message`）と、権限の無い人への文（`update_in_progress_message`）は変えない。
 - 2026-12-21 / planner: **`migrate` が終わったあと `install/` が残ることは、この計画で扱わない。** 1.3 以降の CLI の更新と同じで、`php evo.php health-check` が知らせる（`health-check.php:70`）。
 - 2026-12-21 / planner: **状態確認の画面のディレクトリの確かめ（Surprises の 4）は扱わない。** 1.2 系以前に固有の差ではない。要るなら別の Issue にする。
+- 2026-12-21 / worker（段階 1）: **CLI が受け取れる値の一覧は `EvoOffsetTimezone::ALL_CHOICES` に置く。** 引数を読む時点（`cli_migrate_args()`）では DB を見ないので、組み合わせごとの `choices()` は使えない。CLI に別の名前の表を持たず、クラスの定数を使い、使い方の文もこれから作る。直し方ごとの説明（`CHOICE_DESCRIPTIONS`）も同じクラスに置き、文に出す `site_timezone` は `choiceTable()` から取る。
+- 2026-12-21 / worker（段階 1）: **そのサイトで選べない値の文は、`does not apply to this site.` の 1 行に、付けなかったときと同じ文（`failureMessage()` と `scheduleHint()`）を続ける。** 選べる値だけを出す別の形を作らない。
 
 ## Outcomes & Retrospective
 
