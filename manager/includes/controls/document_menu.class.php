@@ -19,7 +19,7 @@ final class DocumentMenu
      *   perms:   操作の表に無い、ほかに要る権限（すべて要る）。operation と perms のどちらかが欠ければ項目を出さない
      *   setting: 有効なときだけ項目を出す設定名（無ければ常に出す）
      *   hide:    リソースの状態で隠す条件の並び。どれか 1 つの条件のキーがすべて状態と一致したら隠す。
-     *            状態のキーは published・deleted・draft（下書きがある）・canPublish（利用者に publish_document の権限がある）。
+     *            状態のキーは published・deleted・draft（下書きがある）・hasChildren（削除の確認に出す子がある）・canPublish（利用者に publish_document の権限がある）。
      *            当てはめるのは context-menu.js の EvoContextMenu.applyState()
      */
     private const ITEMS = [
@@ -31,6 +31,7 @@ final class DocumentMenu
         '120' => [
             'group' => 'edit', 'lang' => 'view_child_resources_in_container', 'icon' => 'icons_table',
             'perms' => ['view_document'],
+            'hide' => [['hasChildren' => false]],
         ],
         '4' => [
             'group' => 'edit', 'lang' => 'create_resource_here', 'icon' => 'icons_new_document',

@@ -80,7 +80,7 @@ function showPopup(id, title, pub, del, draft, hasChildren, e) {
         return false;
     }
     // 項目は、リソースの状態で出し分ける（決まりは一覧の行メニューと同じ DocumentMenu の表）
-    EvoDocumentActions.applyMenuState(mnu, {published: pub == 1, deleted: del == 1, draft: draft == 1});
+    EvoDocumentActions.applyMenuState(mnu, {published: pub == 1, deleted: del == 1, draft: draft == 1, hasChildren: hasChildren == 1});
     mnu.querySelector('.cntxMnuTitle').textContent = title || '\u00a0';
     itemToChange = id;
     selectedObjectName = title;
