@@ -36,7 +36,7 @@ if (!window.EvoDocumentActions) {
             purge: {confirm: 'confirm_purge_resource', children: 'confirm_purge_resource_children'}
         };
 
-        // 項目を出すかを決める条件の値。リソースの状態 state（published・deleted・draft（下書きがある）の真偽値）に、
+        // 項目を出すかを決める条件の値。リソースの状態 state（published・deleted・draft（下書きがある）・hasChildren の真偽値）に、
         // 利用者の権限（canPublish）を足す。決まりは DocumentMenu の表の hide 列にあり、当てはめるのは
         // EvoContextMenu.applyState()（context-menu.js）
         function menuFacts(state) {
@@ -53,7 +53,13 @@ if (!window.EvoDocumentActions) {
         window.EvoDocumentActions.fromRow = function (id, data) {
             return {
                 doc: {id: id, title: data.title, previewUrl: data.previewUrl, hasChildren: data.hasChildren === '1'},
-                state: {published: data.published === '1', deleted: data.deleted === '1', draft: data.draft === '1'}
+                state: {
+                    published: data.published === '1',
+                    deleted: data.deleted === '1',
+                    draft: data.draft === '1',
+                    // 子の有無を持たない行（プラグインが替えた行）では、子があるとみなして項目を隠さない
+                    hasChildren: data.hasChildren !== '0'
+                }
             };
         };
 
