@@ -563,7 +563,7 @@ $relBackup = 'temp/upgrade/' . $upgradeName . '/backup/';
 if ($code !== 0) {
     cli_err('The files were replaced, but the database update did not finish.');
     cli_err(
-        'Fix the cause and run php evo.php migrate again'
+        'Fix the cause and run ' . cli_migrate_rerun($convertUtf8mb4, $convertInnodb) . ' again'
         . ($hadInstall ? ', or open install/?action=mode after the URL of the site and finish with the updater.' : '.')
     );
     cli_err("To go back to {$currentVersion}, put back the files from {$relBackup} and restore the snapshot {$dbBackup} from the backup manager of the manager.");

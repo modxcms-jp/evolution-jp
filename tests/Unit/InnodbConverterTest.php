@@ -3,6 +3,7 @@
 use PHPUnit\Framework\TestCase;
 
 require_once __DIR__ . '/../../manager/includes/innodb_converter.class.inc.php';
+require_once __DIR__ . '/../../manager/includes/cli/cli-helpers.php';
 
 /**
  * InnoDB への変換の失敗の原因の見分け（#2352）。Web の変換の段と CLI の migrate --convert-innodb が、原因ごとに直し方を出す
@@ -15,6 +16,25 @@ final class InnodbConverterTest extends TestCase
     public function testClassifyError(int $errno, string $message, string $cause): void
     {
         $this->assertSame($cause, EvoInnodbConverter::classifyError($errno, $message));
+    }
+
+    public function testFailureHintTellsTheCommandToRunAgain(): void
+    {
+        $causes = [
+            EvoInnodbConverter::CAUSE_DISK,
+            EvoInnodbConverter::CAUSE_PRIVILEGE,
+            EvoInnodbConverter::CAUSE_ROW_SIZE,
+            EvoInnodbConverter::CAUSE_CRASHED,
+            EvoInnodbConverter::CAUSE_OTHER,
+        ];
+        foreach ($causes as $cause) {
+            $this->assertStringContainsString(
+                'then run php evo.php migrate --skip-utf8mb4 --convert-innodb again.',
+                cli_innodb_failure_hint($cause, cli_migrate_rerun(false, true)),
+                $cause
+            );
+        }
+        $this->assertStringContainsString('REPAIR TABLE', cli_innodb_failure_hint(EvoInnodbConverter::CAUSE_CRASHED, 'php evo.php migrate --convert-innodb'));
     }
 
     public static function errorProvider(): array

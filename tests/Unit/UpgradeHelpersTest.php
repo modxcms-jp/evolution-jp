@@ -282,6 +282,15 @@ final class UpgradeHelpersTest extends TestCase
         $this->assertStringEndsWith(' migrate --convert-innodb', upgrade_migrate_command('php', 'evo.php', null, true));
     }
 
+    public function testMigrateRerunCarriesTheGivenOptions(): void
+    {
+        $this->assertSame('php evo.php migrate', cli_migrate_rerun(null, false));
+        $this->assertSame('php evo.php migrate --skip-utf8mb4', cli_migrate_rerun(false, false));
+        $this->assertSame('php evo.php migrate --convert-innodb', cli_migrate_rerun(null, true));
+        $this->assertSame('php evo.php migrate --convert-utf8mb4 --convert-innodb', cli_migrate_rerun(true, true));
+        $this->assertSame('php evo.php migrate --skip-utf8mb4 --convert-innodb', cli_migrate_rerun(false, true));
+    }
+
     public function testStatusLineIsTheHttpLineNotTheLastHeader(): void
     {
         $this->assertSame(

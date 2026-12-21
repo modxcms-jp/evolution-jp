@@ -326,18 +326,22 @@ function cli_innodb_message(array $tables, $command = 'migrate'): string
         . ($withSize ? ' Total: ' . evo()->nicesize($total) . '.' : '') . "\n"
         . "Run php evo.php {$command} again with --convert-innodb to convert them to InnoDB (ALTER TABLE ... ENGINE=InnoDB ROW_FORMAT=DYNAMIC).";
     if ($withSize) {
-        $message .= "\nIt takes time on large tables, and converting a table needs free disk space for a full copy of it. "
-            . 'Take a backup first (php evo.php db:snapshot).';
+        $message .= "\nIt takes time on large tables, and converting a table needs free disk space for a full copy of it.";
+        // system:upgrade は差し替えの前にスナップショットを取る
+        if ($command === 'migrate') {
+            $message .= ' Take a backup first (php evo.php db:snapshot).';
+        }
     }
     return $message;
 }
 
 /**
- * InnoDB への変換に失敗したときの直し方（EvoInnodbConverter::classifyError() の原因ごと）。Web の innodb_cause_* と同じ趣旨
+ * InnoDB への変換に失敗したときの直し方（EvoInnodbConverter::classifyError() の原因ごと）。Web の innodb_cause_* と同じ趣旨。
+ * $rerun はやり直すコマンド（cli_migrate_rerun()）
  */
-function cli_innodb_failure_hint(string $cause): string
+function cli_innodb_failure_hint(string $cause, string $rerun): string
 {
-    $again = 'then run php evo.php migrate --convert-innodb again.';
+    $again = "then run {$rerun} again.";
     switch ($cause) {
         case EvoInnodbConverter::CAUSE_DISK:
             return 'The database server may be out of disk space. Free up space on the disk that holds the database '
@@ -976,14 +980,32 @@ function upgrade_dir_not_empty($dir)
  */
 function upgrade_migrate_command($php, $evo, $convertUtf8mb4, bool $convertInnodb = false)
 {
-    $command = escapeshellarg($php) . ' ' . escapeshellarg($evo) . ' migrate';
+    $options = upgrade_migrate_options($convertUtf8mb4, $convertInnodb);
+    return escapeshellarg($php) . ' ' . escapeshellarg($evo) . ' migrate' . ($options ? ' ' . implode(' ', $options) : '');
+}
+
+/**
+ * migrate に渡すオプションの並び。$convertUtf8mb4 は --convert-utf8mb4（true）・--skip-utf8mb4（false）・選ばない（null）
+ */
+function upgrade_migrate_options($convertUtf8mb4, bool $convertInnodb): array
+{
+    $options = [];
     if ($convertUtf8mb4 === true) {
-        $command .= ' --convert-utf8mb4';
+        $options[] = '--convert-utf8mb4';
     } elseif ($convertUtf8mb4 === false) {
-        $command .= ' --skip-utf8mb4';
+        $options[] = '--skip-utf8mb4';
     }
     if ($convertInnodb) {
-        $command .= ' --convert-innodb';
+        $options[] = '--convert-innodb';
     }
-    return $command;
+    return $options;
+}
+
+/**
+ * やり直しの案内に出す php evo.php migrate のコマンド（受け取ったオプションを付ける）
+ */
+function cli_migrate_rerun($convertUtf8mb4, bool $convertInnodb): string
+{
+    $options = upgrade_migrate_options($convertUtf8mb4, $convertInnodb);
+    return 'php evo.php migrate' . ($options ? ' ' . implode(' ', $options) : '');
 }

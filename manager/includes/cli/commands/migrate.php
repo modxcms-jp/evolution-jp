@@ -69,7 +69,7 @@ if ($problem !== null) {
 
 // 確かめがすべて通ってから、upgrade() の前に変換する（upgrade() は InnoDB でない表が残ると中断する）
 if ($convertInnodb) {
-    migrate_convert_innodb((string) db()->table_prefix);
+    migrate_convert_innodb((string) db()->table_prefix, cli_migrate_rerun($convertUtf8mb4, true));
 }
 
 $setup = new EvoSetup(static function (string $message, array $context, string $level): void {
@@ -105,7 +105,7 @@ if ($result['aborted'] || $result['errors'] > 0) {
  * InnoDB でない本体の表を 1 表ずつ InnoDB に変換し、経過を出す。Web の変換の段と同じロックを使い、重なれば止まる。
  * 失敗したら止まる（済んだ表は InnoDB のまま残り、やり直すと残りの表から続く）
  */
-function migrate_convert_innodb(string $prefix): void
+function migrate_convert_innodb(string $prefix, string $rerun): void
 {
     $tables = EvoMigrator::nonInnodbCoreTables($prefix);
     if ($tables === null) {
@@ -137,7 +137,7 @@ function migrate_convert_innodb(string $prefix): void
             $running = $result['converting'] !== null ? " (table {$result['converting']})" : '';
             cli_usage(
                 "Another conversion to InnoDB is running{$running}. "
-                . 'Wait until it finishes and run php evo.php migrate --convert-innodb again.'
+                . "Wait until it finishes and run {$rerun} again."
             );
         }
 
@@ -151,7 +151,7 @@ function migrate_convert_innodb(string $prefix): void
             'cause' => $cause,
         ]);
         cli_err("Failed to convert {$name} to InnoDB: {$result['error']}");
-        cli_usage(cli_innodb_failure_hint($cause));
+        cli_usage(cli_innodb_failure_hint($cause, $rerun));
     }
 }
 
