@@ -28,6 +28,78 @@
 - リッチテキストのエディタ（TinyMCE など）は、内容が変わったら元の欄（textarea）へ bubbles の `input` イベントを送る。日本語などの変換中は送らず、確定（`compositionend`）で送る。composition イベント（`compositionstart` / `compositionend`）も元の欄へ送る（フォーム側が変換中かを普通の欄と同じ処理で判定できる）。iframe の中の変更はフォームから見えないため、フォームの `input` を拾う仕組み（ライブプレビューの自動更新など）はこれに頼る。
 - テンプレートへデータを渡す場合は `$modx->setPlaceholder()` を用いてプレースホルダーに値を仕込み、標準の解析サイクルに乗せる。
 
+## リソースツリーのイベント
+
+管理画面の左のリソースツリー（`manager/frames/tree.php`・`nodes.php`）で動くイベント。返した HTML（`$modx->event->output()`）の出る場所が違う。
+
+| イベント | 動くとき | 出る場所 |
+| --- | --- | --- |
+| `OnManagerTreeInit` | ツリーの枠を描くとき | 枠（`#treePane`）の先頭。上のボタンより前 |
+| `OnManagerTreePrerender` | 同じ | サイト名の行の前 |
+| `OnManagerTreeRender` | 同じ | ツリーの後ろ |
+| `OnManagerNodePrerender` | 行を 1 つ描くたび（ひな形に値を入れる前） | その行の前 |
+| `OnManagerNodeRender` | 行を 1 つ描くたび（値を入れたあと） | その行の代わり（何も返さなければ、元の行のまま） |
+
+- 枠の 3 つには、URL のクエリの値が渡る。出した `<script>` からは `window.tree`（`tree.ca`・`tree.updateTree()` など。`manager-shell.md`）が使える
+- 行の 2 つには、次の値が渡る。行はフォルダーを開くたびに描くので、行ごとに DB へ問い合わせる処理は避ける
+
+### 行の値
+
+`OnManagerNodePrerender` の中で `$modx->event->cm->setParam('名前', 値)` と書くと、その行の値が変わる（読むのは `$modx->event->params['名前']`）。`$modx->event->vars` や、変数 `$icon` などを書き換えても変わらない。値は HTML としてそのまま出るので、値に入れる題名などの文字を `hsc_for_tpl()` でエスケープする（`nodetitleDisplay` のような HTML の値では、中に入れる文字だけ。タグごと通すと、タグが文字で出る）。
+
+| 名前 | 中身 |
+| --- | --- |
+| `icon` | 行のアイコンの画像の URL |
+| `nodetitleDisplay` | 名前と番号の HTML（`<span class="publishedNode tree-node-title">名前</span> <span>[12]</span>`） |
+| `alt` | 名前にマウスを乗せたときの説明 |
+| `draftDisplay` | 名前の前の、下書き・予約の印の HTML（無ければ空） |
+| `pageIdDisplay` | 名前の後ろに足す HTML（ふだんは空） |
+| `pagetitle`・`url` | 題名と、ページの URL。右クリックのメニューと、移動先・親の欄で使う |
+| `published`・`deleted`・`hasdraft`・`haschildren` | 公開・ゴミ箱・下書きがある・操作に巻き込まれる子がある（`1` か `0`）。メニューの項目と、確認の文を決める |
+| `screen` | 行を押したときに開く画面の番号（`27` 編集・`3` 文書の情報・`120` 子の一覧） |
+| `rowclass` | 行の class に足す文字（先頭に空白。`is-leaf`＝＋－が無い、`is-folder`＝フォルダー、`is-out-of-scope`＝動かせない） |
+| `id`・`parent` | 番号と、親の番号 |
+| `toggle`・`children` | ＋－の画像と、子の入れ物の HTML（ページでは空） |
+| `_lang_click_to_context` | アイコンにマウスを乗せたときの説明 |
+| `tpl` | 行のひな形。上の値を `[+icon+]` のように書く |
+
+例: 名前に印を足し、アイコンを替える。
+
+```php
+if ($modx->event->name === 'OnManagerNodePrerender' && $modx->event->params['id'] == 12) {
+    $title = $modx->event->params['nodetitleDisplay'];
+    $modx->event->cm->setParam('nodetitleDisplay', $title . ' ★');
+    $modx->event->cm->setParam('icon', 'media/style/common/images/icons/information.png');
+}
+```
+
+`OnManagerNodeRender` には、上の値に加えて、できた行の HTML が `node` で渡る。一部を変えるときは、変えた `node` を返す。返した HTML は、プラグインの分がすべてつながって出る。2 つのプラグインが行を返すと、同じ行が 2 つ出るので、行を返すプラグインは 1 つにする。値を変えるだけなら、`OnManagerNodePrerender` の `setParam()` を使う。
+
+```php
+if ($modx->event->name === 'OnManagerNodeRender') {
+    $node = $modx->event->params['node'];
+    $modx->event->output(str_replace('class="tree-node"', 'class="tree-node my-node"', $node));
+}
+```
+
+### 行を丸ごと替えるときに要る形
+
+`tpl` を替えるか、`OnManagerNodeRender` で別の HTML を返す。押す・右クリック・開閉・ドラッグは、次の形の要素を見て動く。無い部分の動きは無くなる（＋－と子の入れ物は、両方を置くか、両方を無くす）。
+
+```html
+<div id="node12" class="tree-node" data-id="12" data-parent="3" data-title="名前" data-preview-url="http://…/12.html"
+     data-published="1" data-deleted="0" data-draft="0" data-has-children="1" data-screen="27">
+  <div class="tree-row is-folder">
+    <img class="tree-toggle" src="…"><img class="tree-node-icon" src="…"><span class="treeNode">名前 [12]</span>
+  </div>
+  <div id="c12" class="tree-children" style="display:none;"></div>
+</div>
+```
+
+- `.tree-row` は `#node12` のすぐ下に置く。`.tree-toggle` は押すと開閉、`.tree-node-icon` は押すとメニュー、`.treeNode` は押すと `data-screen` の画面を開く
+- 子の入れ物 `#c12` は、`tpl` では `[+children+]` と書く。`node` を組み立て直すときは `children` の値を入れる。開いているフォルダーでは、この中の印（`<!--tree-children-->`）が、イベントのあとで子の行に置き換わる。印が無ければ、子は出ない
+- 属性の値は `hsc()`、`tpl` に直接書くときは `hsc_for_tpl()` でエスケープする
+
 ## エレメントの一覧からの操作（a=144）で動くイベント
 
 エレメントの一覧（a=138〜142）の行を選んで行う、まとめての操作（行のメニューの削除・状態の切り替えは、1 件だけを同じ処理に渡すので、同じイベントが動く。行のメニューの複製は、編集画面からの複製と同じ処理（`duplicate_element.processor.php`）で、イベントも同じ）（`manager/processors/element/element_operation.processor.php`、`EvoElementOperation`）で動くイベントは次のとおり。

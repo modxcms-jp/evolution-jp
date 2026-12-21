@@ -64,36 +64,36 @@ if (is_array($evtOut)) {
                 <td>
                     <table cellpadding="0" cellspacing="0" border="0">
                         <tr>
-                            <td><a href="#" class="treeButton" id="treeExpand" onclick="expandTree();return false;"
+                            <td><a href="#" class="treeButton" id="treeExpand" data-tree-action="expand"
                                     title="<?= lang('expand_tree') ?>"><?= style('expand_tree') ?></a>
                             </td>
-                            <td hidden><a href="#" class="treeButton" id="treeCollapse" onclick="collapseTree();return false;"
+                            <td hidden><a href="#" class="treeButton" id="treeCollapse" data-tree-action="collapse"
                                     title="<?= lang('collapse_tree') ?>"><?= style('collapse_tree') ?></a>
                             </td>
                             <td><a href="#" role="button" class="treeButton" id="treeAutoCollapse" aria-pressed="false"
-                                    onclick="toggleTreeAutoCollapse();return false;"
+                                    data-tree-action="auto-collapse"
                                     title="<?= lang('tree_auto_collapse') ?>"><?= style('auto_collapse_tree') ?></a>
                             </td>
                             <?php if (manager()->canCreateDocumentUnder(0)) { ?>
                                 <td><a href="#" class="treeButton" id="treeNewResource"
-                                        onclick="EvoShell.navigate('index.php?a=4');return false;"
+                                        data-tree-action="new-document"
                                         title="<?= lang('add_resource') ?>"><?= style('add_doc_tree') ?></a>
                                 </td>
                                 <td><a href="#" class="treeButton" id="treeNewWeblink"
-                                        onclick="EvoShell.navigate('index.php?a=72');return false;"
+                                        data-tree-action="new-weblink"
                                         title="<?= lang('add_weblink') ?>"><?= style('add_weblink_tree') ?></a>
                                 </td>
                             <?php } ?>
-                            <td><a href="#" class="treeButton" id="treeRefresh" onclick="top.mainMenu.reloadtree();"
+                            <td><a href="#" class="treeButton" id="treeRefresh" data-tree-action="refresh"
                                     title="<?= lang('refresh_tree') ?>"><?= style('refresh_tree') ?></a>
                             </td>
-                            <td><a href="#" class="treeButton" id="treeSort" onclick="showSorter(event);return false;"
+                            <td><a href="#" class="treeButton" id="treeSort" data-tree-action="sorter"
                                     title="<?= lang('sort_tree') ?>"><?= style('sort_tree') ?></a></td>
                             <td><a href="#" role="button" id="treeTrash"
                                     class="<?= $trashCount ? 'treeButton' : 'treeButtonDisabled' ?><?= $trashOpen ? ' is-active' : '' ?>"
                                     aria-pressed="<?= $trashOpen ? 'true' : 'false' ?>"
                                     aria-disabled="<?= $trashCount ? 'false' : 'true' ?>" aria-controls="treeTrashPanel"
-                                    onclick="toggleTrash();return false;"
+                                    data-tree-action="trash"
                                     title="<?= lang($trashCount ? 'tree_show_deleted' : 'empty_recycle_bin_empty') ?>"><?= style($trashCount ? 'empty_recycle_bin' : 'empty_recycle_bin_empty') ?></a>
                             </td>
                         </tr>
@@ -104,11 +104,11 @@ if (is_array($evtOut)) {
                         <tr>
                             <?php if (manager_tree_narrow()) { ?>
                                 <td class="tree-pin-cell"><a href="#" role="button" class="treeButton" id="treePin" aria-pressed="false"
-                                        onclick="EvoShell.toggleTreePin();return false;"
+                                        data-tree-action="pin"
                                         title="<?= lang('tree_pin') ?>"><?= style('pin_tree') ?></a>
                                 </td>
                             <?php } ?>
-                            <td><a href="#" class="treeButton" id="treeHide" onclick="top.mainMenu.hideTreeFrame(true);"
+                            <td><a href="#" class="treeButton" id="treeHide" data-tree-action="hide"
                                     title="<?= lang('hide_tree') ?>"><?= style('hide_tree') ?></a></td>
                         </tr>
                     </table>
@@ -119,7 +119,7 @@ if (is_array($evtOut)) {
         <div id="treeTrashPanel" class="tree-trash-panel"<?= $trashOpen ? '' : ' hidden' ?>>
             <span class="tree-trash-count" role="status"><?= hsc(sprintf(lang('tree_trash_count'), $trashCount)) ?></span>
             <?php if (evo()->hasPermission('empty_trash')) { ?>
-                <button type="button" class="button tree-trash-empty" onclick="emptyTrash();"><?= lang('empty_recycle_bin') ?></button>
+                <button type="button" class="button tree-trash-empty" data-tree-action="empty-trash"><?= lang('empty_recycle_bin') ?></button>
             <?php } ?>
         </div>
 
@@ -127,7 +127,7 @@ if (is_array($evtOut)) {
             <button
                 type="button"
                 class="tree-sorter-close"
-                onclick="hideSorter();return false;"
+                data-tree-action="close-sorter"
                 aria-label="<?= htmlspecialchars(lang('close'), ENT_QUOTES, $modx_manager_charset) ?>"
                 title="<?= htmlspecialchars(lang('close'), ENT_QUOTES, $modx_manager_charset) ?>"
             >×</button>
@@ -156,7 +156,7 @@ if (is_array($evtOut)) {
                             class="treeButton"
                             id="button7"
                             style="text-align:right"
-                            onclick="updateTree();hideSorter();"
+                            data-tree-action="sort"
                             title="<?= lang('sort_tree') ?>"
                         ><?= lang('sort_tree') ?></a>
                         </td>
@@ -175,8 +175,7 @@ if (is_array($evtOut)) {
         }
         ?>
         <div>
-            <div class="tree-root-row"><?= style('tree_showtree') ?>&nbsp;<span class="rootNode"
-                    onclick="treeAction(0, <?= hsc(js_literal(config('site_name'))) ?>);"><b><?= hsc(config('site_name')) ?></b></span></div>
+            <div class="tree-root-row" data-id="0" data-title="<?= hsc(config('site_name')) ?>" data-screen="120"><?= style('tree_showtree') ?>&nbsp;<span class="rootNode"><b><?= hsc(config('site_name')) ?></b></span></div>
             <div id="treeRoot"></div>
         </div>
         <?php
@@ -189,12 +188,12 @@ if (is_array($evtOut)) {
     </div>
 
     <?php
-    // 右クリックメニュー。項目は DocumentMenu の表から描く（一覧の行メニューと同じ定義）。押すと menuHandler('<キー>') を呼ぶ
+    // 右クリックメニュー。項目は DocumentMenu の表から描く（一覧の行メニューと同じ定義）。押すと EvoResourceTree.menu('<キー>') を呼ぶ
     include_once(MODX_CORE_PATH . 'controls/contextmenu.php');
     include_once(MODX_CORE_PATH . 'controls/document_menu.class.php');
     $treeMenu = new ContextMenu('mx_contextmenu', 180);
     $treeMenu->addTitle();
-    $treeMenu->addItems(DocumentMenu::items(), 'menuHandler');
+    $treeMenu->addItems(DocumentMenu::items(), 'EvoResourceTree.menu');
     echo $treeMenu->render();
     ?>
 </div>

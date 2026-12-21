@@ -22,7 +22,8 @@
   - 手を入れられない外部のライブラリの本体: `data-shell-once="<本体が作るグローバル変数の名前>"` を付ける（例: `<script src="…/tinymce.min.js?…" data-shell-once="tinymce">`。TinyMCE 7 は `ScriptFactory::scriptTag()` の第 2 引数）。読めてその変数が出来たら、変数がそのままのあいだは、シェルの中で画面を移っても読み直さない。読めなかったとき（変数が出来ないとき）や、別のスクリプトが同じ名前の変数を作り直したときは、次に訪れたときにまた読む。
   - `data-shell-once` を付けてよいのは、読んだときに画面の要素に触らず、定義と窓への登録だけをするもの。画面の要素を拾って初期化するスクリプトに付けると、2 回目からの訪問で初期化されない。
 - メニューとツリーの読み直しは `EvoShell.reloadMenu()` / `EvoShell.reloadTree()`。`index.php?a=1&f=menu|tree` を断片として取り直し、部品のルート要素ごと差し替える。部品の中の `<script>` だけが実行し直される。
-- ツリーの JS は `manager/media/script/tree.js`（ドラッグは `tree-dnd.js`）。`tree.php` が `#treePane` の前で読むので、ページを読んだときに 1 回だけ動く。`tree.php` に残る JS は、最後の `EvoResourceTree.init()` の 1 行で、ツリーの部品を読み直したときもここで合わせ直す。文言・アイコンの URL・権限・開いているフォルダーは、`tree.php` が `#treePane` の `data-tree-config`（JSON）で渡す。`window.tree` は、ツリーのイベント（`OnManagerTreeInit`・`OnManagerTreePrerender`・`OnManagerTreeRender`）で出した `<script>` からも使える。
+- ツリーの JS は `manager/media/script/tree.js`（ドラッグは `tree-dnd.js`）。`tree.php` が `#treePane` の前で読むので、ページを読んだときに 1 回だけ動く。`tree.php` に残る JS は、最後の `EvoResourceTree.init()` の 1 行で、ツリーの部品を読み直したときもここで合わせ直す。文言・アイコンの URL・権限・開いているフォルダーは、`tree.php` が `#treePane` の `data-tree-config`（JSON）で渡す。`window.tree` は、ツリーのイベント（`events-and-plugins.md` の「リソースツリーのイベント」）で出した `<script>` からも使える。
+- ツリーの行の値（番号・親・題名・公開状態・押したときに開く画面など）は、行の要素 `#node<ID>` の `data-*` 属性にある。行には `onclick` を書かず、クリックと右クリックは `tree.js` が `#treePane` で受けて振り分ける（`onTreeClick()`・`onTreeContextMenu()`）。ツリーの上のボタンは `data-tree-action="<名前>"` で、動きは `tree.js` の `treeActions` の表に書く。
 - 保存後の読み直しの受け口は `EvoShell.refresh(target)` 1 つ。processor が戻り先の URL に付ける `refresh` を、画面の移動のとき `shell.js` が読んで呼ぶ。`target` の値と意味は `manager/includes/form_flow.class.inc.php` の docblock を正とする（`page` は管理画面のトップ（`index.php`）を読み直す。`reload` は戻り先の画面を、断片を差し込まずに `refresh` を除いた URL で管理画面ごと読み直す。モーダルの中の保存なら今のページの URL。`<head>` に出るプラグインの出力（`OnManagerMainFrameHeaderHTMLBlock`）を反映するため、プラグインの保存・削除・複製に付く。reload だけは、応答の差し込みの前に `request()` が見る。保存した画面で応答を受けたとき（未保存の印を消して、確認なしで読み直す）と、モーダルの中の保存（印を残す）は、その場で読み直す。応答が届く前に、あとから別の画面の移動を始めていたときは、すぐには読み直さず印だけ立て、最後の移動の応答が届いたところで、その移動先を読み直す（移動がすでに終わっていれば、今の画面を読み直す）。この 2 つは未保存の印を残すので、入力中なら beforeunload の確認が出る。どれも `refresh` と `#` を除いた URL。画面の script が `EvoShell.refresh('reload')` を直接呼んだときも、今の画面を印を残して読み直す。読み直した画面で知らせを出すので、`reload` の応答は知らせを読まない）。画面の script から `EvoShell.refresh()` を直接呼ぶ使い方もある（`refresh_site.dynamic.php`、`wait.static.php`）。全体の読み込み（再読み込み・URL の直打ち）では `refresh` を読まない。シェルの画面でなければ（`chromeless`・QuickManager）何もしない。
 - リソースの保存（`manager/processors/document/save_resource.processor.php`）は、ツリーの見た目が変わるときだけ戻り先に `refresh=tree` を付ける。新しいリソースはいつも付ける。更新では、保存の前と、`OnDocFormSave` まで終えたあとに `ResourceTree::nodeState()`（`manager/includes/controls/resource_tree.class.php`）を DB から読み、違えば付ける。比べるのは次の 3 つ。
   - `site_content` の行から、ツリーに出ない列（`ResourceTree::UNSHOWN_COLUMNS`）を除いたもの。出る列を並べるのではなく出ない列を決めているので、表に無い列（あとから足した列も）は、変われば読み直す。ツリー（`ResourceTreeView`・`tree.php`・`tree.js`）に新しく出す列がこの表にあれば、表から外す。場面によって出る列は `nodeState()` が戻す（`content` はウェブリンクのリンク先、`editedon` は `resource_tree_node_name` で名前にしているとき）
@@ -129,7 +130,7 @@ frameset 時代のコードは、`top.main`・`parent.tree`・`top.mainMenu` の
 | 名前 | 中身 | 用意している場所 |
 | --- | --- | --- |
 | `window.main` | 自分の window（`window.main = window`） | `manager/actions/header.inc.php` |
-| `window.tree` | ツリーの状態（`ca`）と操作（`saveFolderState`・`restoreTree`・`expandTree`・`collapseTree`・`updateTree`・`reload`・`resizeTree`・`isInside`） | `manager/media/script/tree.js` |
+| `window.tree` | ツリーの状態（`ca`）と操作（`saveFolderState`・`restoreTree`・`expandTree`・`collapseTree`・`updateTree`・`reload`・`isInside`） | `manager/media/script/tree.js` |
 | `window.mainMenu` | メニューの操作（`reloadtree`・`reloadmenu`・`hideTreeFrame`・`defaultTreeFrame`・`removeLocks`・`showWin`・`keepMeAlive`・`work`・`stopWork` など） | `manager/frames/menu.php` |
 
 - `target="main"` のリンク・フォームは、`target` の無いものと同じに扱う（`shell.js` の `hasOwnTarget()`）。完全な HTML に差し替わった画面にはシェルが無いので、`header.inc.php` が最上位の窓（iframe を除く）の `window.name` を `main` にしておく。差し替えても同じ窓なので名前は残り、モジュールの `target="main"` はそのタブへ届く（管理画面を経ずに URL を直接開いたタブでは届かず、新しいタブが開く）。
@@ -139,7 +140,6 @@ frameset 時代のコードは、`top.main`・`parent.tree`・`top.mainMenu` の
 - QuickManager が公開側のページに埋め込んだ編集画面では、`parent`・`top` が公開側のページを指すので、届かない（自分の window にも無い）。
 - `window.tree` は、ツリーの状態 `ca` を持つ。ツリーのノードを押したときの動き（開く・移動先にする・親にする・リンク先にする）は `ca` で決まり、移動・親の選択・リンク先の選択の画面が書き換える。画面を移るたびに `shell.js` が `open` に戻す。
 - 移動先・親を選ぶ画面が、自分の子孫を断るときは `tree.isInside(id, ancestorId)` で確かめる（行の親を画面の側でたどらない）。最後の確かめはサーバーが行う。
-- `tree.resizeTree()` は何もしない。ツリーの大きさはシェルの CSS が決める。外部のコードが呼んでも壊れないよう、名前だけ残している。
 
 ### 決まり
 
@@ -148,7 +148,7 @@ frameset 時代のコードは、`top.main`・`parent.tree`・`top.mainMenu` の
 - 互換の名前を使わない。画面の移動・メニューやツリーの読み直しは `EvoShell` の API（`go`・`navigate`・`reloadTree`・`reloadMenu`・`refresh`・`closeModal`）を使う。
 - 例外は `window.tree` だけ。ツリーの状態 `ca` を変える API は `EvoShell` に無いので、`window.tree` を使う。`top.`・`parent.` を付けずに書き、無いとき（`chromeless`・QuickManager の埋め込み）は何もしない（例: `manager/media/style/common/jscripts.tpl` の `enableParentSelection()`）。
 
-互換の名前は、外部のプラグイン・モジュール・テーマのために残す。本体の中には、まだ `top.`・`parent.` の書き方で使っている箇所がある（`ResourceTreeView` のツリーの行の `onclick`、`move_document.dynamic.php`・`move_document.processor.php`、同梱の docmanager など）。これらを書き換えても、互換の名前は消さない。消すときは、外部への影響を Issue で調べてから決める。
+互換の名前は、外部のプラグイン・モジュール・テーマのために残す。本体の中には、まだ `top.`・`parent.` の書き方で使っている箇所がある（`move_document.dynamic.php`・`move_document.processor.php`、同梱の docmanager など）。これらを書き換えても、互換の名前は消さない。消すときは、外部への影響を Issue で調べてから決める。
 
 ## タイトル（`<title>`）
 
@@ -173,12 +173,12 @@ frameset の名前やしくみが残っているが、理由があって残し�
 
 ## リソースの右クリックメニュー
 
-リソースツリーの右クリックメニュー（`manager/frames/tree.php` の `#mx_contextmenu`。共通のメニュー `ContextMenu` で、アイコンか名前のクリック・右クリックで開く）と、子リソースの一覧（`a=120`）の行メニュー（`manager/actions/document/resources_list.static.php` の `getContextMenu()`）は、同じ項目を出す。項目の定義は `manager/includes/controls/document_menu.class.php` の `DocumentMenu::ITEMS` の 1 か所にあり、項目を足す・権限や出し分けを変えるときはこの表だけを直す（列の意味は表の docblock）。
+リソースツリーの右クリックメニュー（`manager/frames/tree.php` の `#mx_contextmenu`。共通のメニュー `ContextMenu` で、アイコンのクリックか行の右クリックで開く）と、子リソースの一覧（`a=120`）の行メニュー（`manager/actions/document/resources_list.static.php` の `getContextMenu()`）は、同じ項目を出す。項目の定義は `manager/includes/controls/document_menu.class.php` の `DocumentMenu::ITEMS` の 1 か所にあり、項目を足す・権限や出し分けを変えるときはこの表だけを直す（列の意味は表の docblock）。
 
 - **権限・設定**（`operation`・`perms`・`setting`）で出さない項目は、PHP がメニューに入れない（`DocumentMenu::items()`）。文書の操作の権限の組み合わせは `operation` に書いた名前で `ManagerAPI::can()` の表から引き（`permissions.md`）、表に無い権限（`view_document`・`empty_trash`）だけを `perms` に書く。1 件の完全な削除（`a=64&id=<id>`）の処理側（`remove_content.processor.php`）も、同じ表から `DocumentMenu::permitted('64')` で断る
 - **完全な削除**の処理は `DocAPI`（`evo()->doc`、`manager/includes/extenders/ex_docapi.php`）にある。`purgeCheck($id)` が 1 件の対象（そのリソースと子孫）を集めて消せるかを確かめ、`purge($ids)` が消す（結び付いた表の行の削除と `OnBeforeEmptyTrash`・`OnEmptyTrash`。1 件でも、`trashedIds()` の全件でも同じ）。`remove_content.processor.php` は、リクエストの受け取り・権限の確かめ・キャッシュの消去・戻り先だけを持つ。ゴミ箱に無い子孫（個別に復活させたものなど）が 1 つでもあれば、何も消さずに断る（`cannot_purge_live_child`）。確認には、子があるとき `confirm_purge_resource_children` の行を足す
 - **リソースの状態**（公開・ゴミ箱・下書きの有無）での出し分けは、表の `hide` 列を `EvoDocumentActions.config.menu` として JS へ渡し、メニューを開く直前に当てはめる。当てはめる規則は `EvoContextMenu.applyState(メニューの要素, hide, 状態)`（`context-menu.js`）の 1 つで、ツリーは `EvoDocumentActions.applyMenuState(メニューの要素, {published, deleted, draft})`（権限の `canPublish` を足して `applyState()` を呼ぶだけ）、一覧は `EvoContextMenu.bindRows()` が呼ぶ。項目の要素は `data-menu-item="<キー>"` を持つ。`display` を書くのは `hide` の決まりがある項目だけで、決まりの無い項目と、外部のプラグインが足した項目（`data-menu-item` の無い要素）の `display` は書かない（プラグインが隠した項目を出し直さない）。前後に出ている項目が無い区切り線は隠す（プラグインが足した項目も出ている項目に数え、見出し `.cntxMnuTitle` は数えない）
-- **状態の渡し方**: ツリーは `showPopup()` の引数、一覧は行（`tr`）の `data-published`・`data-deleted`・`data-draft`・`data-title`・`data-preview-url`・`data-has-children`（`DataTable` の `rowAttributes`）
+- **状態の渡し方**: 行の `data-published`・`data-deleted`・`data-draft`・`data-title`・`data-preview-url`・`data-has-children`。ツリー（`#node<ID>`）と一覧（`tr`。`DataTable` の `rowAttributes`）で同じ名前で、`EvoDocumentActions.fromRow()` が読む
 - **開閉・位置・キーボード**は `EvoContextMenu`（`context-menu.js`。popover で開く）が持ち、一覧の行メニューは `bindRows()` で使う。押した位置に出し、下と横にはみ出すぶんだけ画面の中へ戻す（右から左に書く言語では、押した位置の左側）。メニューキー・Enter で開いたときは、押した要素の下に出す。開くと最初の項目へフォーカスし、↑↓・Home・End で移り、Enter・Space で実行、Esc・Tab で閉じて開いた要素へフォーカスを戻す。行のアイコンは `button[data-row-menu]`（`data-table.md`）
-- **描く部品**は 1 つ（`ContextMenu`。ツリーは `new ContextMenu('mx_contextmenu', 180)` に `addTitle()`・`addItems()`。見出しの文字は `showPopup()` が `.cntxMnuTitle` に入れる）。**押したあとの処理**も 1 つ（`document-actions.js` の `EvoDocumentActions.perform(キー, リソース, 戻り先のクエリ, 直前に呼ぶ関数)`）。一覧は `EvoDocumentActions.menu()` が戻り先のクエリを付けて呼び、ツリーは `menuHandler()` が、移る・送る直前にその行を選んでから呼ぶ（削除・復元・完全な削除では選ばない）。項目を足したら `perform()` に処理を足す（キーが action の番号で、`id` だけで開く画面なら足さなくてよい）
-- ツリーの `showPopup()`・`menuHandler()`・`itemToChange`（グローバルの変数）は、`ResourceTreeView` の行の `onclick`・`onmousedown` が使うので、名前を変えない。項目は `data-menu-item="<キー>"` で探す（`#item<キー>` の id・`#nameHolder`・`hideMenu()` は無くなった。`deprecations.md` の「ツリーとファイルブラウザーのメニュー」）。`showPopup()` は開いた右クリックを `document` へ届かせない（`stopPropagation()`。届くと共通のメニューが閉じる）
+- **描く部品**は 1 つ（`ContextMenu`。ツリーは `new ContextMenu('mx_contextmenu', 180)` に `addTitle()`・`addItems()`。見出しの文字は `tree.js` の `openTreeMenu()` が `.cntxMnuTitle` に入れる）。**押したあとの処理**も 1 つ（`document-actions.js` の `EvoDocumentActions.perform(キー, リソース, 戻り先のクエリ, 直前に呼ぶ関数)`）。一覧は `EvoDocumentActions.menu()` が戻り先のクエリを付けて呼び、ツリーは `EvoResourceTree.menu()` が、移る・送る直前にその行を選んでから呼ぶ（削除・復元・完全な削除では選ばない）。項目を足したら `perform()` に処理を足す（キーが action の番号で、`id` だけで開く画面なら足さなくてよい）
+- ツリーの行は、どこを右クリックしてもメニューが開く（アイコンは左クリックでも）。`tree.js` が開いたクリックを `document` へ届かせない（`stopPropagation()`。届くと共通のメニューが閉じる）。項目は `data-menu-item="<キー>"` で探す

@@ -45,11 +45,10 @@ if ($trashOpen !== null) {
 }
 
 $parent = get_intvar('parent');
-$indent = get_intvar('indent');
 
 if (get_strvar('offset') !== '') {
     // 件数超過で省略したリソースの続き
-    echo (new ResourceTreeView())->more($parent, $indent, get_intvar('offset'));
+    echo (new ResourceTreeView())->more($parent, get_intvar('offset'));
     exit;
 }
 
@@ -63,7 +62,7 @@ foreach (explode('|', get_strvar('shown')) as $pair) {
 }
 
 $view = new ResourceTreeView(get_intvar('expandAll'), array_map('intval', sessionv('openedArray') ?: []), $shownRows);
-echo $view->children($parent, $indent), $view->expandedMark();
+echo $view->children($parent), $view->expandedMark();
 
 if ($parent === 0) {
     $trashCount = ResourceTree::trashCount();
