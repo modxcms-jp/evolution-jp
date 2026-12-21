@@ -44,11 +44,8 @@ final class OffsetTimezoneTest extends TestCase
         $this->assertStringNotContainsString('db:query', EvoOffsetTimezone::failureMessage(32400, 'Asia/Tokyo'));
     }
 
-    public function testEveryChoiceHasADescription(): void
+    public function testAllChoicesAreTheChoicesOfBothCases(): void
     {
-        foreach (EvoOffsetTimezone::ALL_CHOICES as $choice) {
-            $this->assertArrayHasKey($choice, EvoOffsetTimezone::CHOICE_DESCRIPTIONS);
-        }
         $this->assertSame(
             EvoOffsetTimezone::ALL_CHOICES,
             array_merge(
@@ -56,6 +53,17 @@ final class OffsetTimezoneTest extends TestCase
                 EvoOffsetTimezone::choices(['offset' => 0, 'timezone' => 'UTC'])
             )
         );
+    }
+
+    public function testSiteTimezoneForTheChoice(): void
+    {
+        $zero = ['offset' => 0, 'timezone' => 'UTC'];
+        $this->assertSame('Asia/Tokyo', EvoOffsetTimezone::siteTimezoneFor($zero, 'tokyo'));
+        $this->assertSame('UTC', EvoOffsetTimezone::siteTimezoneFor($zero, 'php'));
+        $this->assertNull(EvoOffsetTimezone::siteTimezoneFor($zero, 'keep'));
+        $offset = ['offset' => 32400, 'timezone' => 'Asia/Tokyo'];
+        $this->assertSame('Asia/Tokyo', EvoOffsetTimezone::siteTimezoneFor($offset, 'shift'));
+        $this->assertNull(EvoOffsetTimezone::siteTimezoneFor($offset, 'php'));
     }
 
     public function testScheduleHintIsEmptyWithZeroOffset(): void

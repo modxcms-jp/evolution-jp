@@ -27,15 +27,6 @@ final class EvoOffsetTimezone
      * どこかの組み合わせで選べる直し方のすべて（CLI が受け取れる値）。組み合わせごとに選べるものは choices()
      */
     const ALL_CHOICES = [self::KEEP, self::SHIFT, self::TOKYO, self::PHP];
-    /**
-     * CLI の文に出す、直し方ごとの説明。%s は choiceTable() の site_timezone
-     */
-    const CHOICE_DESCRIPTIONS = [
-        self::KEEP => 'keep the schedule dates as they are and set the time offset to 0 (site_timezone: %s)',
-        self::SHIFT => 'subtract the offset from the schedule dates (site_timezone: %s)',
-        self::TOKYO => 'use %s as site_timezone',
-        self::PHP => 'use %s as site_timezone',
-    ];
 
     /**
      * 移し替えの基準にする PHP の時間帯。DocumentParser がサイトのタイムゾーンに切り替えたあとなら、切り替える前のもの
@@ -130,22 +121,48 @@ final class EvoOffsetTimezone
     }
 
     /**
-     * 直し方ごとに当てる DB の変更。zero_offset は server_offset_time を 0 にするか、site_timezone は入れる名前
+     * 選んだ直し方で入れる site_timezone の名前。選べない直し方なら null
+     */
+    public static function siteTimezoneFor(array $pending, string $choice): ?string
+    {
+        $table = self::choiceTable($pending);
+        return isset($table[$choice]) ? $table[$choice]['site_timezone'] : null;
+    }
+
+    /**
+     * 直し方ごとに当てる DB の変更と、CLI の文に出す説明。zero_offset は server_offset_time を 0 にするか、site_timezone は入れる名前、
+     * description は説明（英語。%s は site_timezone）
      *
-     * @return array<string, array{zero_offset: bool, site_timezone: string}>
+     * @return array<string, array{zero_offset: bool, site_timezone: string, description: string}>
      */
     private static function choiceTable(array $pending): array
     {
         $tz = (string)$pending['timezone'];
         if ((int)$pending['offset'] === 0) {
             return [
-                self::TOKYO => ['zero_offset' => false, 'site_timezone' => self::DEFAULT_TIMEZONE],
-                self::PHP => ['zero_offset' => false, 'site_timezone' => $tz],
+                self::TOKYO => [
+                    'zero_offset' => false,
+                    'site_timezone' => self::DEFAULT_TIMEZONE,
+                    'description' => 'use %s as site_timezone',
+                ],
+                self::PHP => [
+                    'zero_offset' => false,
+                    'site_timezone' => $tz,
+                    'description' => 'use %s as site_timezone',
+                ],
             ];
         }
         return [
-            self::KEEP => ['zero_offset' => true, 'site_timezone' => $tz],
-            self::SHIFT => ['zero_offset' => false, 'site_timezone' => $tz],
+            self::KEEP => [
+                'zero_offset' => true,
+                'site_timezone' => $tz,
+                'description' => 'keep the schedule dates as they are and set the time offset to 0 (site_timezone: %s)',
+            ],
+            self::SHIFT => [
+                'zero_offset' => false,
+                'site_timezone' => $tz,
+                'description' => 'subtract the offset from the schedule dates (site_timezone: %s)',
+            ],
         ];
     }
 
@@ -257,8 +274,8 @@ final class EvoOffsetTimezone
 
         $table = self::choiceTable(['offset' => $offset, 'timezone' => $tz]);
         $options = [];
-        foreach (array_keys($table) as $choice) {
-            $options['--offset-timezone=' . $choice] = sprintf(self::CHOICE_DESCRIPTIONS[$choice], $table[$choice]['site_timezone']);
+        foreach ($table as $choice => $row) {
+            $options['--offset-timezone=' . $choice] = sprintf($row['description'], $row['site_timezone']);
         }
         $width = max(array_map('strlen', array_keys($options)));
         $lines = [

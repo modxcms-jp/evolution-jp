@@ -669,7 +669,12 @@ final class EvoSetup
             return self::event('offset_timezone', 'skipped');
         }
         $chosen = EvoOffsetTimezone::chosen($pending, $choice);
-        $data = ['offset' => $pending['offset'], 'timezone' => $pending['timezone'], 'choice' => $chosen];
+        $data = [
+            'offset' => $pending['offset'],
+            'timezone' => $pending['timezone'],
+            'choice' => $chosen,
+            'site_timezone' => EvoOffsetTimezone::siteTimezoneFor($pending, $chosen),
+        ];
         if (!EvoOffsetTimezone::applyChoice($chosen, $pending)) {
             return self::event('offset_timezone', 'skipped', $data);
         }

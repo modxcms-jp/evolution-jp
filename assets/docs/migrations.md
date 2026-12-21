@@ -29,7 +29,7 @@ CLI の使い方の詳細は [`manager/includes/cli/README.md`](../../manager/in
 既存のサイトを上げる手順の並びは `EvoSetup::upgrade()`（`manager/includes/setup.class.inc.php`）の 1 か所にあり、Web のアップデーター（`install/`）と CLI の `php evo.php migrate` が同じこの処理を呼ぶ。順序は次のとおり。
 
 1. InnoDB でない本体の表の確かめ（残っていれば、何も変えずに中断する。変換はこの手順の外、その前に行う。Web はアップデーターの「変換の段」、CLI は `--convert-innodb`。下の「テーブルのエンジン（InnoDB）」）
-2. 時差の直し方の適用（時差と PHP の時間帯から時間帯を決められないサイトで、直し方が渡されたときだけ。Web はオプション画面の選択、CLI は `--offset-timezone` の値を渡す。値は `EvoOffsetTimezone::choices()` の `keep`・`shift`（時差があるとき）、`tokyo`・`php`（時差 0 で PHP の時間帯が Asia/Tokyo でないとき）。CLI で付けていない・そのサイトで選べない値のときは、流す前に止まる）
+2. 時差の直し方の適用（時差と PHP の時間帯から時間帯を決められないサイトで、直し方が渡されたときだけ。Web はオプション画面の選択、CLI は `--offset-timezone` の値を渡す（`manager/includes/cli/README.md`））
 3. ランナー（未適用のマイグレーションを流す。この時点では記録しない）
 4. `manager/includes/setup/create_tables.sql`（`CREATE TABLE IF NOT EXISTS`。新しい表を作る）
 5. イベント名の同期（`manager/includes/setup/system_eventnames.sql`）

@@ -64,8 +64,9 @@ try {
         'convert_utf8mb4' => $convertUtf8mb4 ?? true,
         // 管理画面のテーマが RevoStyle のサイトは、聞かずに AuroraFlow へ切り替える（Web はオプションの画面で聞く）
         'switch_revostyle' => true,
-        // 時差の直し方。選べない値は上の確かめで止めている。要らないサイトでは upgrade() が当てない
-        'offset_timezone_choice' => $offsetTimezone,
+        // 時差の直し方は、移し替えのマイグレーションが未適用のときだけ渡す（選べない値は上の確かめで止めている）。
+        // 移し替えが済んだサイトに時差の行が残っていても、選んだ値を当てない
+        'offset_timezone_choice' => in_array(EvoOffsetTimezone::MIGRATION_ID, $pendingMigrations, true) ? $offsetTimezone : null,
     ]);
 } catch (Throwable $e) {
     cli_usage('Error: ' . $e->getMessage());
@@ -153,7 +154,10 @@ function migrate_print_event(array $event): void
 
         case 'offset_timezone':
             if ($status === 'ok') {
-                cli_out("Applied the fix for server_offset_time ({$data['choice']}, {$data['timezone']})");
+                cli_out("Applied the fix for server_offset_time ({$data['choice']}, site_timezone: {$data['site_timezone']})");
+            } elseif ($status === 'skipped' && isset($data['choice'])) {
+                // 当てる必要があったのに DB を書けなかった
+                cli_err("Warning: could not apply the fix for server_offset_time ({$data['choice']}, site_timezone: {$data['site_timezone']})");
             }
             return;
 
