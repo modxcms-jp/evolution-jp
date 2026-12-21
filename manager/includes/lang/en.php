@@ -1742,7 +1742,7 @@ return [
     "notice_undo_failed_title" => 'Could not undo',
     "notice_undo_expired" => 'This operation can no longer be undone.',
     "notice_undo_changed" => 'The Resource (ID: %s) has been changed since the operation.',
-    // Moving by dragging in the resource tree (manager/processors/document/place_document.processor.php, tree.js)
+    // Moving by dragging in the resource tree (manager/processors/document/place_document.processor.php, resource-tree.js)
     "tree_place_failed" => 'Could not move the Resource. The tree has been reloaded.',
     "tree_place_outdated" => 'This Resource was moved or deleted by another operation. The tree has been reloaded.',
     "tree_place_sort_changed" => 'The sort order of the tree has changed. The tree has been reloaded.',

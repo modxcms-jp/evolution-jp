@@ -32,7 +32,7 @@ final class ResourceTreeView
     private const TEMPLATE = <<<'EOT'
 <div id="node[+id+]" class="tree-node" data-id="[+id+]" data-parent="[+parent+]" data-title="[+pagetitle+]" data-preview-url="[+url+]"
  data-published="[+published+]" data-deleted="[+deleted+]" data-draft="[+hasdraft+]" data-has-children="[+haschildren+]" data-screen="[+screen+]">
-<div class="tree-row[+rowclass+]">[+toggle+]<img class="tree-node-icon" src="[+icon+]" title="[+_lang_click_to_context+]"
+<div class="tree-row[+rowclass+]"[+expanded+]>[+toggle+]<img class="tree-node-icon" src="[+icon+]" title="[+_lang_click_to_context+]"
 ><span class="treeNode" title="[+alt+]">[+draftDisplay+][+nodetitleDisplay+]</span>[+pageIdDisplay+]</div>[+children+]</div>
 
 EOT;
@@ -43,19 +43,17 @@ EOT;
     private const FROM = '[+prefix+]site_content AS sc'
         . " LEFT JOIN [+prefix+]site_revision rev on rev.elmid = sc.id AND (rev.status='draft' OR rev.status='standby') AND rev.element='resource'";
 
-    /** @var int 1: すべて展開、2: $opened のフォルダーを開く、0: 開かない */
-    private $expandAll;
-    /** @var int[] 開いているフォルダーの ID */
+    /** @var array<int, int> 開いて描くフォルダーの ID（キー） */
     private $opened;
+    /** @var bool すべて展開する */
+    private $expandAll;
     /** @var array<int, int> 「残り N 件を表示」で続きまで出していた親の ID と、その件数 */
     private $shownRows;
-    /** @var int[] すべて展開で開いたフォルダーの ID */
-    private $expanded = [];
 
-    public function __construct(int $expandAll = 0, array $opened = [], array $shownRows = [])
+    public function __construct(array $opened = [], bool $expandAll = false, array $shownRows = [])
     {
+        $this->opened = array_flip($opened);
         $this->expandAll = $expandAll;
-        $this->opened = $opened;
         $this->shownRows = $shownRows;
     }
 
@@ -74,7 +72,7 @@ EOT;
         }
 
         $output = $this->rows($this->select('isfolder=1 AND ' . $where));
-        // フォルダーとページの境目の印。ここをまたぐと番号の順と画面の並びが合わないので、tree.js はそれぞれの中だけで並べ替えさせる
+        // フォルダーとページの境目の印。ここをまたぐと番号の順と画面の並びが合わないので、resource-tree.js はそれぞれの中だけで並べ替えさせる
         $output .= '<span hidden data-tree-split></span>';
         return $output . (empty($this->shownRows[$parent])
             ? $this->moreRow(0, $this->countPages($parent))
@@ -94,22 +92,14 @@ EOT;
         return $this->rows($result) . $this->moreRow($offset + db()->count($result), $remaining);
     }
 
-    /** すべて展開で開いたフォルダーの ID。tree.js の expandTree() が開閉状態（openedArray）に入れて保存する */
-    public function expandedMark(): string
-    {
-        return $this->expandAll === 1
-            ? sprintf('<span hidden data-tree-opened="%s"></span>', implode(',', $this->expanded))
-            : '';
-    }
-
     /**
-     * ツリーの根に付ける、並びとゴミ箱の件数の印。
-     * tree.js は、menuindex の順のときだけ行の間に落とせるようにし、根を描き直すたびにゴミ箱のボタンと帯を合わせる
+     * ツリーの根の応答の終わりに付ける印（並びとゴミ箱の件数）。
+     * resource-tree.js は、menuindex の順のときだけ行の間に落とせるようにし、根を描き直すたびにゴミ箱のボタンと帯を合わせる。
+     * この印が無いあいだは、根を描き終えていないとみなして、開閉を保存しない
      */
-    public static function rootMarks(int $trashCount): string
+    public static function rootMark(int $trashCount): string
     {
-        return sprintf('<span id="treeSortState" hidden data-sort="%s"></span>', hsc(ResourceTree::sortKey()))
-            . ($trashCount > 0 ? sprintf('<span id="binFull" hidden data-count="%d"></span>', $trashCount) : '');
+        return sprintf('<div hidden data-tree-state data-sort="%s" data-trash="%d"></div>', hsc(ResourceTree::sortKey()), $trashCount);
     }
 
     /** ページを省略し始める件数。null: 省略しない、0: フォルダーだけを出す */
@@ -198,13 +188,10 @@ EOT;
             $id = (int)$row['id'];
             // 子の無いフォルダは開かない（開いた状態として保存されてしまう）
             $open = $row['isfolder'] && $row['has_children']
-                && ($this->expandAll === 1 || ($this->expandAll === 2 && in_array($id, $this->opened)));
+                && ($this->expandAll || isset($this->opened[$id]));
             $node = $this->node($this->placeholders($row, $open));
             // プラグインが行を丸ごと替えて、子の入る場所が無くなった行には、子を出さない
             if ($open && strpos($node, self::CHILDREN_MARK) !== false) {
-                if ($this->expandAll === 1) {
-                    $this->expanded[] = $id;
-                }
                 $node = str_replace(self::CHILDREN_MARK, $this->children($id), $node);
             }
             $output .= $node;
@@ -240,10 +227,12 @@ EOT;
             'hasdraft' => $draft ? 1 : 0,
             'haschildren' => (int)$row['has_affected_children'],
             'screen' => $click == 3 ? 3 : ($expandable && $click != 27 ? 120 : 27),
-            // is-leaf: ＋－の無い行。ほかは tree.js のドラッグが見る印。is-folder: フォルダー（子が無くて、ページと同じ形で出す行も）。
+            // is-leaf: ＋－の無い行。ほかは resource-tree.js のドラッグが見る印。is-folder: フォルダー（子が無くて、ページと同じ形で出す行も）。
             // is-out-of-scope: 動かせない・移動先にできない行（文書グループで届かない、許可するリソースの範囲の外）
             'rowclass' => ($expandable ? '' : ' is-leaf') . ($row['isfolder'] ? ' is-folder' : '')
                 . ($row['has_access'] && manager()->isInAllowedDocs($id) ? '' : ' is-out-of-scope'),
+            // 開いているか。子の入れ物を隠すのも、開閉を保存するのも、この属性で決まる（shell.css・evo-tree.js・resource-tree.js）
+            'expanded' => $expandable ? sprintf(' aria-expanded="%s"', $open ? 'true' : 'false') : '',
             'toggle' => $expandable ? $this->toggle($row, $open) : '',
             'icon' => $this->icon($row),
             '_lang_click_to_context' => lang('click_to_context'),
@@ -252,9 +241,8 @@ EOT;
             'nodetitleDisplay' => sessionv('tree_sortby') === 'id' ? "{$number} {$title}" : "{$title} {$number}",
             'pageIdDisplay' => '',
             'children' => $expandable ? sprintf(
-                '<div id="c%s" class="tree-children" style="display:%s;">%s</div>',
+                '<div id="c%s" class="tree-children">%s</div>',
                 $id,
-                $open ? 'block' : 'none',
                 $open ? self::CHILDREN_MARK : ''
             ) : '',
         ];

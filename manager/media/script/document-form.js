@@ -1,5 +1,5 @@
 // 投稿画面の欄を、ツリーでの移動・並べ替え（と「元に戻す」）の結果に合わせる。古い値のまま保存すると、元の場所やフォルダーの状態へ戻るため。
-// tree.js が出すイベント evotree:placed を受けて、その場で合わせ終える（待たせてある保存は、このあとに送られる。EvoShell.holdSubmit()）。
+// resource-tree.js が出すイベント evotree:placed を受けて、その場で合わせ終える（待たせてある保存は、このあとに送られる。EvoShell.holdSubmit()）。
 // detail: id（動かしたリソース）・from / to（元の親・新しい親）・parentTitle・path（根から新しい親までの ID。ツリーに無ければ null）・
 //   menuindex / isfolder（変わったリソースの ID => 値）
 // シェルは画面を開き直すたびにスクリプトを動かし直すので、登録は 1 回だけにする。

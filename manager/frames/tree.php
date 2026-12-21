@@ -6,7 +6,7 @@ if (!isset($modx) || !evo()->isLoggedin()) {
 $esc_request = getv() ? db()->escape(getv()) : [];
 
 // ゴミ箱。開いているか（セッション tree_trash_open）はログアウトまで覚え、空なら閉じる。
-// 描き直したあとの見た目は tree.js の syncTrash() が根の印（nodes.php）にそろえる
+// 描き直したあとの見た目は resource-tree.js の syncTrash() が根の印（nodes.php）にそろえる
 include_once MODX_CORE_PATH . 'controls/resource_tree.class.php';
 $trashCount = ResourceTree::trashCount();
 $trashOpen = $trashCount > 0 && sessionv('tree_trash_open');
@@ -14,14 +14,13 @@ $trashOpen = $trashCount > 0 && sessionv('tree_trash_open');
 [$sortby, $sortdir] = explode(' ', ResourceTree::sortKey());
 sessionv('*tree_sortby', sessionv('tree_sortby') ?: $sortby);
 sessionv('*tree_sortdir', sessionv('tree_sortdir') ?: $sortdir);
-// 開いているフォルダーが無ければ、許可するリソースの範囲までの祖先を開いたことにする
-if (!sessionv('openedArray')) {
+// 開閉をまだ覚えていなければ、許可するリソースの範囲までの祖先を開いたことにする（すべて閉じた空の状態は、そのまま使う）
+if (sessionv('openedArray') === null) {
     sessionv('*openedArray', config('allowed_parents') ? manager()->allowedParentAncestorIds() : []);
 }
 
-// tree.js の EvoResourceTree.init() に渡す値。文言は、言語ファイルの \n を改行に戻してから渡す
+// resource-tree.js の EvoResourceTree.init() に渡す値。文言は、言語ファイルの \n を改行に戻してから渡す
 $treeConfig = [
-    'opened' => array_values(array_filter(array_map('intval', sessionv('openedArray')))),
     // ツリーの断片を開けない利用者（ManagerAPI::ROUTE_OPERATIONS の 1/nodes）は、行を読み込まない
     'canLoad' => manager()->canOpenRoute(1, 'nodes'),
     'canMove' => manager()->can('document.move'),
@@ -45,10 +44,11 @@ $treeConfig = [
 ];
 
 // シェルの部品（header.inc.php が描く。再読み込みは shell.js の reloadPartial）。単独のページとしては出さない。
-// tree.js は #treePane の外に置き、ページを読んだときに 1 回だけ動かす。OnManagerTreeInit などの出力の script から window.tree が使えるように、先に読む
+// スクリプトは #treePane の外に置き、ページを読んだときに 1 回だけ動かす。OnManagerTreeInit などの出力の script から window.tree が使えるように、先に読む
 ?>
     <script src="<?= manager_asset('media/script/tree-dnd.js') ?>"></script>
-    <script src="<?= manager_asset('media/script/tree.js') ?>"></script>
+    <script src="<?= manager_asset('media/script/evo-tree.js') ?>"></script>
+    <script src="<?= manager_asset('media/script/resource-tree.js') ?>"></script>
 <aside id="treePane" data-tree-config="<?= hsc(js_value($treeConfig)) ?>">
 <?php
 // invoke OnTreePrerender event
@@ -149,7 +149,6 @@ if (is_array($evtOut)) {
                                     <option value="<?= $dir ?>"<?= sessionv('tree_sortdir') === $dir ? ' selected' : '' ?>><?= lang($label) ?></option>
                                 <?php } ?>
                             </select>
-                            <input type="hidden" name="dt" value="<?= hsc(get_strvar('dt')) ?>"/>
                         </td>
                         <td width="1%"><a
                             href="#"

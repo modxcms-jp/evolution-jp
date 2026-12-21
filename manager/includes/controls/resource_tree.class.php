@@ -17,7 +17,7 @@ final class ResourceTree
     ];
 
     /**
-     * ツリーに出ない site_content の列（ResourceTreeView・tree.php・tree.js が読まない）。
+     * ツリーに出ない site_content の列（ResourceTreeView・tree.php・resource-tree.js が読まない）。
      * ここに無い列は、ツリーに出るものとして扱う（知らない列が変わったら読み直す側に倒す）。
      * 場面によって出る列は nodeState() が戻す: content はウェブリンクのリンク先、editedon はツリーの名前にしているとき。
      * editedon が並びに効く分は、列の値ではなく兄弟の順（nodeState() の siblings）で見る
@@ -31,7 +31,7 @@ final class ResourceTree
 
     /**
      * ツリーの並び（「列 向き」。例: menuindex ASC）。セッションの選択、無ければ既定の設定。選択肢に無い列は menuindex。
-     * ツリーの根の印（ResourceTreeView::rootMarks() の #treeSortState）に出し、行の間に落とす処理（a=146）が、画面とサーバーで同じかを確かめる
+     * ツリーの根の印（ResourceTreeView::rootMark() の data-sort）に出し、行の間に落とす処理（a=146）が、画面とサーバーで同じかを確かめる
      */
     public static function sortKey(): string
     {

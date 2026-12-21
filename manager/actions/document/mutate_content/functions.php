@@ -772,7 +772,7 @@ function file_get_tpl($path)
     return tpl_read($path, tpl_base_dir());
 }
 
-// ツリーでこの文書を選ぶための、文書の ID と根から順の親の ID。manager/media/script/tree.js の revealPaneDocument() が読む。
+// ツリーでこの文書を選ぶための、文書の ID と根から順の親の ID。manager/media/script/resource-tree.js の revealPaneDocument() が読む。
 // ゴミ箱を開くと削除済みの文書もツリーに出るので、削除済みもたどる getAncestorIds() を使う（getParentIds() は削除済みをたどらない）
 function tree_document_attr($id)
 {
