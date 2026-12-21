@@ -148,7 +148,7 @@
 
 ## ツリー
 
-ツリーの欄（`manager/frames/tree.php`・`nodes.php`）の見た目は、`manager/media/style/common/tree.css`（`@layer evo-components`）が描く。行の並び（`flex`）・高さ（24px）・字下げは `common/shell.css` が決める。欄の余白・行の高さは全テーマ共通で、書体は管理画面の本文の書体（大きさは `--font-size-base`）を受け継ぐ。テーマは `:root` で下の変数の値を決め、ツリーの規則を書かない。
+ツリーの欄（`manager/frames/tree.php`・`nodes.php`）の見た目は、`manager/media/style/common/tree.css`（`@layer evo-components`）が描く。行の並び（`flex`）・高さ（22px）・字下げ（1 段 15px）は `common/shell.css` が決める。欄の余白・行の高さは全テーマ共通で、書体は管理画面の本文の書体（大きさは `--font-size-base`）を受け継ぐ。テーマは `:root` で下の変数の値を決め、ツリーの規則を書かない。
 
 行は、欄の幅いっぱいの角の丸い帯（VS Code のエクスプローラーと同じ形）。乗せた行と選んでいる行は帯に地を付け、キーで移った行（`:focus-visible`）は帯の内側に 1px の枠（`--button-focus-ring-color`）を付ける。開閉の印は CSS で描く細い山形で、開くと 90 度回る（右から左に書く言語では向きが逆）。子の入れ物の端に縦線を引く。帯・縦線・番号の既定値は、文字の色とテーマの色（`--color-primary`）を `color-mix()` で半透明にした色で、欄の地に重なる。地の暗いテーマでも、帯は地の色に少し色が付くだけなので、文字は読める。テーマが帯の地を決めるときは、名前と番号の文字の色との対比を、ふだん・乗せたとき・選んでいるときのどの地でも 4.5:1 以上に保つ。この比は名前と番号の色に限り、状態の色（`--tree-unpublished-color` など）には当てていない。
 

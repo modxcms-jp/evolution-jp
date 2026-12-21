@@ -310,8 +310,7 @@ body.evo-shell #treeRoot {
     align-items: center;
     gap: 4px;
     box-sizing: border-box;
-    min-height: 24px;
-    margin-block: 1px;
+    min-height: 22px;
     padding-inline: 6px;
 }
 
@@ -346,10 +345,10 @@ body.evo-shell #treeRoot {
 }
 
 /* ツリーの字下げ。子の項目は親の .tree-children の中に入るので、入れ物の余白が深さの分だけ重なる。
-   入れ物の端の縦線（tree.css）を、親の行の開閉の印の真ん中（帯の余白 6px ＋ 印の半分 8px）に置く */
+   入れ物の端の縦線（tree.css）を、親の行の開閉の印の真ん中（帯の余白 6px ＋ 印の半分 8px）に置く。1 段の字下げは、余白 13px・縦線 1px・内側 1px の 15px */
 #treeRoot .tree-children {
     margin-inline-start: 13px;
-    padding-inline-start: 6px;
+    padding-inline-start: 1px;
 }
 
 /* 閉じているフォルダーの子（EvoTree の部品の決まり。どこに置いたツリーでも効く）。
