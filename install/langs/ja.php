@@ -165,6 +165,7 @@ $_lang["status_checking_database"] = 'データベースとTableプレフィッ�
 $_lang["status_connecting"] = ' データベースホストへの接続: ';
 $_lang["status_failed"] = '接続できません';
 $_lang["status_failed_could_not_create_database"] = 'データベースが存在しないか、作成できません';
+$_lang["status_failed_invalid_table_prefix"] = 'Tableプレフィックスには半角英数字と _ だけを使用できます。';
 $_lang["status_failed_table_prefix_already_in_use"] = 'このTableプレフィックスはすでに使われています。既存のTableを削除するか、別のプレフィックスを指定してください。';
 $_lang["status_passed"] = '問題ありません';
 $_lang["status_passed_database_created"] = 'データベースを作成しました。';

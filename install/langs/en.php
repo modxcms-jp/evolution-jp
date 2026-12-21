@@ -165,6 +165,7 @@ $_lang["status_checking_database"] = 'Checking database: ';
 $_lang["status_connecting"] = ' Connection to host: ';
 $_lang["status_failed"] = 'failed!';
 $_lang["status_failed_could_not_create_database"] = 'failed - could not create database';
+$_lang["status_failed_invalid_table_prefix"] = 'failed - table prefix can contain only letters, numbers and _';
 $_lang["status_failed_table_prefix_already_in_use"] = 'failed - table prefix already in use!';
 $_lang["status_passed"] = 'passed - database selected';
 $_lang["status_passed_database_created"] = 'passed - database created';

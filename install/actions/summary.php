@@ -36,169 +36,15 @@ if (sessionv('test') != 1) {
     $errors += 1;
 }
 
-// check directories
-// cache exists?
-if (!is_dir(rtrim(MODX_CACHE_PATH, '/')) && !mkd(MODX_CACHE_PATH)) {
-    echo p(echo_failed() . lang('checking_if_cache_exist'));
-    $errors += 1;
+// 使うディレクトリを用意してから確かめる（EvoInstallPreflight）
+foreach (EvoInstallPreflight::prepareDirectories()['failed'] as $path) {
+    echo echo_failed(hsc($path));
 }
-
-// cache writable?
-if (!is_writable(rtrim(MODX_CACHE_PATH, '/'))) {
-    $_ = echo_failed();
-    $errors += 1;
-} else {
-    $_ = echo_ok();
-    mkd(MODX_CACHE_PATH . 'rss');
-}
-echo p($_ . lang('checking_if_cache_writable'));
-
-if (is_writable(rtrim(MODX_CACHE_PATH, '/'))) {
-    // cache files writable?
-    if (!is_file(MODX_CACHE_PATH . 'siteCache.idx.php')) {
-        // make an attempt to create the file
-        file_put_contents(MODX_CACHE_PATH . 'siteCache.idx.php', '<?php //MODX site cache file ?>');
-    }
-    if (!is_writable(MODX_CACHE_PATH . 'siteCache.idx.php')) {
-        $_ =  echo_failed();
-        $errors += 1;
-    } else $_ =  echo_ok();
-    echo p($_ . lang('checking_if_cache_file_writable'));
-
-    file_put_contents(MODX_CACHE_PATH . 'basicConfig.php', '<?php $cacheRefreshTime=0; ?>');
-
-    if (!is_writable(MODX_CACHE_PATH . 'basicConfig.php')) {
-        $_ = echo_failed();
-        $errors += 1;
-    } else $_ = echo_ok();
-    echo p($_ . lang('checking_if_cache_file2_writable'));
-}
-
-if (!is_dir(MODX_BASE_PATH . 'assets/images')) {
-    if (!is_dir(MODX_BASE_PATH . 'content')) {
-        echo p(echo_failed() . lang('checking_if_content_exists'));
+foreach (EvoInstallPreflight::checks() as $check) {
+    if (!$check['ok']) {
         $errors += 1;
     }
-
-    // cache writable?
-    $dir_images = MODX_BASE_PATH . 'content/images';
-    $dir_files  = MODX_BASE_PATH . 'content/files';
-    $dir_media  = MODX_BASE_PATH . 'content/media';
-
-    if (!is_writable(MODX_BASE_PATH . 'content')) {
-        $_ = echo_failed();
-        $errors += 1;
-    } else {
-        $_ = echo_ok();
-        mkd($dir_images);
-        mkd($dir_files);
-        mkd($dir_media);
-    }
-    echo p($_ . lang('checking_if_content_writable'));
-
-    if (is_writable(MODX_BASE_PATH . 'content')) {
-        if (!is_dir($dir_images) || !is_dir($dir_files) || !is_dir($dir_media)) {
-            echo p(echo_failed() . lang('checking_if_images_exist'));
-            $errors += 1;
-        } else {
-            // File Browser directories writable?
-            if (!is_writable($dir_images) || !is_writable($dir_files) || !is_writable($dir_media)) {
-                $_ = echo_failed();
-                $errors += 1;
-            } else {
-                $_ = echo_ok();
-            }
-            echo p($_ . lang('checking_if_images_writable'));
-        }
-    }
-}
-
-if (!is_dir(MODX_BASE_PATH . 'temp')) {
-    echo p(echo_failed() . lang('checking_if_temp_exists'));
-    $errors += 1;
-}
-
-// cache writable?
-
-require_once MODX_BASE_PATH . 'manager/includes/snapshot_store.class.inc.php';
-if (!is_writable(MODX_BASE_PATH . 'temp')) {
-    $_ = echo_failed();
-    $errors += 1;
-} else {
-    $_ = echo_ok();
-    mkd(MODX_BASE_PATH . 'temp/export');
-    mkd(rtrim(EvoSnapshotStore::defaultDir(), '/'));
-    if (is_dir(EvoSnapshotStore::defaultDir()) && is_writable(EvoSnapshotStore::defaultDir())) {
-        EvoSnapshotStore::protect(EvoSnapshotStore::defaultDir());
-    }
-}
-echo p($_ . lang('checking_if_temp_writable'));
-
-if (is_writable(MODX_BASE_PATH . 'temp')) {
-    if (!is_dir(MODX_BASE_PATH . 'temp/export')) {
-        echo p(echo_failed() . lang('checking_if_export_exists'));
-        $errors += 1;
-    }
-
-    // export writable?
-    if (!is_writable(MODX_BASE_PATH . 'temp/export')) {
-        $_ = echo_failed();
-        $errors += 1;
-    } else $_ = echo_ok();
-    echo p($_ . lang('checking_if_export_writable'));
-
-    // backup exists?
-    if (!is_dir(EvoSnapshotStore::defaultDir())) {
-        $errors += 1;
-        echo p(echo_failed() . lang('checking_if_backup_exists'));
-    }
-
-    // backup writable?
-    if (!is_writable(EvoSnapshotStore::defaultDir())) {
-        $_ = echo_failed();
-        $errors += 1;
-    } else $_ = echo_ok();
-    echo p($_ . lang('checking_if_backup_writable'));
-}
-
-// config.inc.php writable?
-$config_path = MODX_BASE_PATH . 'manager/includes/config.inc.php';
-
-// 無ければ仮の中身で作って書き込めるか確かめ、確かめたら消す。
-// 本当の設定は instprocessor.php が書く。残すと、インストールが途中で失敗したときに中身のない設定ファイルになる
-$isPlaceholder = false;
-if (!is_file($config_path)) {
-    $isPlaceholder = @file_put_contents($config_path, '<?php //MODX configuration file ?>') !== false;
-}
-
-$isWriteable = EvoSetup::configWritable();
-if ($isPlaceholder) {
-    @unlink($config_path);
-}
-if (!$isWriteable) {
-    if ($_SESSION['is_upgradeable'] == 0) {
-        $_ = echo_failed() . '</p><p><strong>' . lang('config_permissions_note') . '</strong>';
-    } else {
-        $_ = echo_failed() . '</p><p><strong>' . lang('config_permissions_upg_note') . '</strong>';
-    }
-    $errors += 1;
-} else  $_ = echo_ok();
-echo p($_ . lang('checking_if_config_exist_and_writable'));
-
-echo sprintf(
-    '<p>%s %s <strong>%s%s </strong></p>',
-    echo_ok(),
-    lang('checking_sql_version'),
-    lang('sql_version_is'),
-    $modx->db->getVersion()
-);
-
-// 本体の表は InnoDB で作る・InnoDB に変換するので、InnoDB が使えない DB は、ここで止める（新規インストールもアップデートも）
-if (!(new EvoInnodbConverter())->isAvailable()) {
-    echo p(echo_failed() . ' ' . lang('checking_innodb') . '</p><p><strong>' . lang('innodb_unavailable_note') . '</strong>');
-    $errors += 1;
-} else {
-    echo p(echo_ok() . ' ' . lang('checking_innodb'));
+    echo summaryCheckRow($check, $isUpgrade);
 }
 
 // 時差の移し替えで直し方を選んだとき（オプションの画面）は、選んだものを示す
@@ -327,29 +173,31 @@ function echo_failed($msg = NULL)
     return '<span class="notok">' . $msg . '</span>';
 }
 
-function mkd($path)
+/**
+ * 事前の確かめの 1 行（EvoInstallPreflight::checks() の 1 つ）。
+ * 設定ファイルと InnoDB は失敗のときに案内を添え、InnoDB の行の前には DB のバージョンを示す
+ */
+function summaryCheckRow(array $check, $isUpgrade)
 {
-    $rs = false;
-    if (!is_dir($path)) {
-        $rs = mkdir($path, 0777, true);
-        if ($rs) {
-            chmod($path, 0777);
-            clearstatcache(); // ディレクトリ作成後のキャッシュをクリア
+    $mark = $check['ok'] ? echo_ok() : echo_failed();
+    if ($check['key'] === 'checking_if_config_exist_and_writable') {
+        if (!$check['ok']) {
+            $mark .= '</p><p><strong>' . lang($isUpgrade ? 'config_permissions_upg_note' : 'config_permissions_note') . '</strong>';
         }
+        return p($mark . lang($check['key']));
     }
-
-    if (!is_file($path . '/index.html')) {
-        $rs = file_put_contents($path . '/index.html', '');
-        if ($rs) {
-            chmod($path . '/index.html', 0666);
-            clearstatcache(); // ファイル作成後のキャッシュをクリア
-        }
-        if (!is_writable($path . '/index.html')) {
-            echo echo_failed($path); // エラーメッセージを改善するために、エラー抑制を削除
-        }
+    if ($check['key'] === 'checking_innodb') {
+        $version = sprintf(
+            '<p>%s %s <strong>%s%s </strong></p>',
+            echo_ok(),
+            lang('checking_sql_version'),
+            lang('sql_version_is'),
+            db()->getVersion()
+        );
+        $note = $check['ok'] ? '' : '</p><p><strong>' . lang('innodb_unavailable_note') . '</strong>';
+        return $version . p($mark . ' ' . lang($check['key']) . $note);
     }
-
-    return $rs;
+    return p($mark . lang($check['key']));
 }
 
 function p($str)

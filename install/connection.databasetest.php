@@ -27,60 +27,29 @@ sessionv('*database_server', $database_server);
 sessionv('*database_user', $database_user);
 sessionv('*database_password', $database_password);
 
-// 既存の接続をクリア
-if (db()->conn) {
-    db()->conn->close();
-    db()->conn = null;
-}
 // 空の欄は空のまま使い、保存済みの接続情報に戻さない
-db()->hostname = (string) $database_server;
-db()->username = (string) $database_user;
-db()->password = (string) $database_password;
-
-$connected = db()->connect(
-    $database_server,
-    $database_user,
-    $database_password,
-    '',
-    2
-);
-if (!$connected) {
+if (!EvoInstallPreflight::connect((string) $database_server, (string) $database_user, (string) $database_password)) {
     exit(databaseTestResult(false, lang('status_failed')));
 }
 
-$db_name              = trim(post_textvar('dbase', ''), '`');
-if ($db_name === '') {
+$db_name = trim(post_textvar('dbase', ''), '`');
+$table_prefix = EvoInstallPreflight::normalizePrefix(post_textvar('table_prefix', ''));
+$db_collation = trim(post_textvar('database_collation', ''));
+$db_charset = EvoSetup::charsetOf($db_collation);
+
+$problem = EvoInstallPreflight::inputProblem($db_name, $db_collation, $table_prefix);
+if ($problem !== '') {
+    exit(databaseTestResult(false, lang(
+        $problem === 'prefix' ? 'status_failed_invalid_table_prefix' : 'status_failed_could_not_create_database'
+    )));
+}
+
+$state = EvoInstallPreflight::databaseState($db_name, $table_prefix);
+if ($state === 'in_use') {
+    exit(databaseTestResult(false, lang('status_failed_table_prefix_already_in_use')));
+}
+if ($state === 'missing' && !EvoInstallPreflight::createDatabase($db_name, $db_charset, $db_collation)) {
     exit(databaseTestResult(false, lang('status_failed_could_not_create_database')));
-}
-
-$table_prefix         = trim(post_textvar('table_prefix', ''));
-if ($table_prefix) {
-    $table_prefix = rtrim($table_prefix, '_') . '_';
-}
-$db_collation         = trim(post_textvar('database_collation', ''));
-$underscorePos        = strpos($db_collation, '_');
-$db_charset           = $underscorePos !== false ? substr($db_collation, 0, $underscorePos) : $db_collation;
-
-if (!isValidDbIdentifier($db_name) || !isValidCharsetName($db_charset) || !isValidCollationName($db_collation)) {
-    exit(
-        databaseTestResult(false, lang('status_failed_could_not_create_database'))
-    );
-}
-
-if (@db()->select_db($db_name)) {
-    if (isAlreadyInUse($db_name, $table_prefix)) {
-        exit(
-            databaseTestResult(false, lang('status_failed_table_prefix_already_in_use'))
-        );
-    }
-    $msg = lang('status_passed');
-} else {
-    if (!createDB($db_name, $db_charset, $db_collation)) {
-        exit(
-            databaseTestResult(false, lang('status_failed_could_not_create_database'))
-        );
-    }
-    $msg = lang('status_passed_database_created');
 }
 
 sessionv('*dbase', $db_name);
@@ -88,50 +57,7 @@ sessionv('*table_prefix', $table_prefix);
 sessionv('*database_collation', $db_collation);
 sessionv('*database_charset', $db_charset);
 
-echo databaseTestResult(true, $msg);
-
-
-function createDB($db_name, $db_charset, $db_collation)
-{
-    $query = sprintf(
-        "CREATE DATABASE `%s` CHARACTER SET '%s' COLLATE %s",
-        db()->escape($db_name),
-        db()->escape($db_charset),
-        db()->escape($db_collation)
-    );
-    return @db()->conn->query($query);
-}
-
-function isValidDbIdentifier($value)
-{
-    return is_string($value)
-        && preg_match('/^[A-Za-z0-9_\\$-]{1,64}$/', $value);
-}
-
-function isValidCharsetName($value)
-{
-    return is_string($value)
-        && preg_match('/^[A-Za-z0-9_]{1,64}$/', $value);
-}
-
-function isValidCollationName($value)
-{
-    return is_string($value)
-        && preg_match('/^[A-Za-z0-9_]{1,64}$/', $value);
-}
-
-function isAlreadyInUse($db_name, $table_prefix)
-{
-    global $modx;
-    $modx->db->dbname       = db()->escape($db_name);
-    $modx->db->table_prefix = db()->escape($table_prefix);
-    if (!db()->tableExists('[+prefix+]site_content')) {
-        return false;
-    }
-    // テーブルがあっても、どれも空なら失敗したインストールの残りとみなし、やり直しを通す
-    // （空のテーブルには、やり直しでそのまま初期データを入れられる）
-    return prefixedTablesHaveRows($table_prefix);
-}
+echo databaseTestResult(true, lang($state === 'missing' ? 'status_passed_database_created' : 'status_passed'));
 
 /**
  * DB のテストの結果。接続のテスト（connection.servertest.php）と同じく、見出しと結果を 1 つの枠に入れる。
