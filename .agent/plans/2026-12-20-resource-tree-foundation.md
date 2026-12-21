@@ -25,7 +25,7 @@
 - [x] (2026-12-21) 段階 2: JS をファイルへ、編集画面の側へ。`tree.php` は 574 → 202 行、全体で 210 行減。`record-screen` は 427 操作で、差は `tree.updateTree` が見えるようになった 2 つと、直す前からある揺れ 1 つ
 - [x] (2026-12-21) 段階 3: 行の HTML と操作の受け方。約 990 行の応答は 1,340,003 → 760,577 バイト。`record-nodes` 638 組・`record-screen` 427 操作で、違いは決めた変更と直した不具合だけ。7 テーマの画像 90 枚の差は 0
 - [x] (2026-12-21) 段階 4: 状態とファイルの分け方。`tree.js` 1,210 行 → `evo-tree.js` 261 ＋ `resource-tree.js` 約 880 行。`manager/` で −87 行（見込みの −220 に届かなかった。部品の約束の docblock と、描き終える前・待つあいだの扱いが要った）。開いたフォルダー 1,500 でも保存できる。「すべて折りたたむ」は、描いてあれば描き直さずにその場で閉じる
-- [ ] 段階 5: キーボードと読み上げ（#2341 を閉じる）
+- [x] (2026-12-21) 段階 5: キーボードと読み上げ（#2341 を閉じる）。`evo-tree.js` が約 +240 行（見込みは全体で +110）。フォーカスの管理・キー・読み直しのあとの戻しが要った。`aria-level` は付けない（`aria-owns` の入れ子で Chromium・Firefox の読み上げの木が正しい深さになる）。選択は `aria-selected` でなく、本文の文書の行の `aria-current="page"`。メニューを閉じたときに開いた要素へフォーカスを戻すのは `context-menu.js` が受け持ち、開閉の印は `aria-haspopup` のある要素にだけ付ける
 
 ## Surprises & Discoveries
 
@@ -373,6 +373,8 @@
 - 対象外: #2335（アイコンの描き直し）、#2328 の中身、ファイルブラウザーのフォルダーのツリー（`manager/media/browser/evo/js/tree.js`。別の部品で、独立したページでも動く）
 - ブランチ: 段階 1 は `refactor/2341-tree-foundation`（PR #2342）、段階 2 は `refactor/2341-tree-scripts`（PR #2345）、段階 3 は `refactor/2341-tree-rows`（PR #2346）、段階 4 は `refactor/2341-tree-state`（PR #2347）、段階 5 は `feat/2341-tree-keyboard`（段階 4 の上に積む。Issue に紐づけない。最後の PR で Closes を書いても、紐づけていないのでマージまで閉じない）。どれも Issue に紐づけない
 - #2334 の計画の段階 3 は、`menuHandler()`・`itemToChange`・`span.treeNodeSelected` を前提に書いてある。この計画の段階 5 のあとで、`EvoDocumentActions.perform()`・`data-*`・`EvoTree` の選んでいる行に読み替えて直す
+
+段階 5 で確かめたこと: `aria-owns` の入れ子は、Chromium（CDP の読み上げの木）と Firefox で正しい深さになった（WebKit は Playwright の読み上げの木に役割が出ず、確かめられない）。Firefox の smoke の通しは、段階 4 の先端でも同じ所（`#node99917` 待ち、画像の要求の止まり）で止まる。前からの不安定さ。
 
 未確認のこと: Firefox で `draggable` の付いた行を押したときのフォーカス（段階 5 の初めに確かめる）。`aria-owns` で結んだ入れ子を、NVDA と Firefox が正しい深さで読むか（読まなければ、深さは `aria-level` が持つので、入れ子を `role="none"` で包む）。Vimium が Esc を横取りするか（右クリックメニューを閉じる操作に関わる。今も同じ）。
 
