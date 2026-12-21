@@ -11,12 +11,12 @@ CLI は対話を出さない。選ぶ必要があるのにオプションが無�
 | 段階 | すること | 利用者から見た違い |
 | --- | --- | --- |
 | 1 | `migrate` に時差の直し方のオプション `--offset-timezone=<直し方>` を足す。止まるときの文を、`db:query` の SQL の案内から、このオプションの案内に替える | 時差から時間帯を決められないサイト（1.3.0J からの更新でも起きる）が、SQL を手で流さずに CLI だけで上げられる |
-| 2 | baseline を通していない DB で止める確かめ（`requiresInstaller()`）を消し、1.0.0J より古い DB を止める確かめを CLI にも置く。夜間の検証の 1.2 系以前の脚を、本体の `migrate` で上げる形に替える | 1.0.0J〜1.2.6J のサイトも、ファイルを差し替えたあと `php evo.php migrate` で上げられる |
+| 2 | baseline を通していない DB で止める確かめ（`requiresInstaller()`）を消し、1.0.0J より古い DB を止める確かめを CLI にも置く。夜間の検証の 1.2 系以前の脚を、本体の `migrate` で上げる形に替える。管理画面の「データベースの更新が必要です」の文に `php evo.php migrate` を添える | 1.0.0J〜1.2.6J のサイトも、ファイルを差し替えたあと `php evo.php migrate` で上げられる。`install/` の無いサイトの管理者に CLI の道が示される |
 
 ## Progress
 
 - [x] (2026-12-21) 今の作り（`requiresInstaller()`・baseline・Web のアップデーターの各段・CLI の確かめ・検証の道具）の調査、計画の作成
-- [ ] 本人の答え（下の「本人に聞くこと」の Q1・Q2）
+- [x] (2026-12-21) 本人の決定: Q1 は (a) `--offset-timezone=keep|shift|tokyo|php`、Q2 は (b) 管理画面の文に CLI を書き足す（Artifacts and Notes の「本人が決めたこと」）
 - [ ] 段階 1: `--offset-timezone`（PR 1。紐づけないブランチ `feat/2362-offset-timezone-option`）
 - [ ] 段階 2: baseline の止めを外す（PR 2。紐づけたブランチ `feat/2362-cli-upgrade-old-db`。#2362 を閉じる）
 
@@ -42,7 +42,7 @@ CLI は対話を出さない。選ぶ必要があるのにオプションが無�
 
 - 2026-12-21 / planner: **ExecPlan を作る。** アップグレードの処理と CLI のオプション（利用者が打つコマンド）を変え、夜間の検証の上げ方も変わる。`exec-plan` スキルの「作る側に寄せる」（インストーラ・アップグレードの処理を変える、互換に影響する）に当たる。
 - 2026-12-21 / planner: **2 段階・2 PR。** 段階 1（時差のオプション）は 1.3.0J からの更新にも効き、baseline の止めと関係なく確かめられる。段階 2 は夜間の検証の形を変え、確かめる場面（古いタグ・本物の 1.2.6J・古い PHP と DB）が別。段階 1 の PR は Issue に紐づけないブランチ `feat/2362-offset-timezone-option` から、段階 2 の PR は `gh issue develop` で紐づけたブランチ `feat/2362-cli-upgrade-old-db` から出す（紐づいたブランチの PR は、マージで Issue を閉じるため）。段階 1 がマージされる前に段階 2 を出すときは、段階 2 の PR の base を段階 1 のブランチにする。
-- 2026-12-21 / planner: **オプションの値は Web の選択肢の値（`EvoOffsetTimezone::choices()`）をそのまま使う**（Q1 の推奨）。`keep`・`shift`（時差があるとき）、`tokyo`・`php`（時差 0 で PHP の時間帯が Asia/Tokyo でないとき）。選べる値の正本は `choiceTable()` の 1 か所で、CLI に別の名前の表を持たない。
+- 2026-12-21 / planner: **オプションの値は Web の選択肢の値（`EvoOffsetTimezone::choices()`）をそのまま使う**（本人が Q1 で (a) に決めた）。`keep`・`shift`（時差があるとき）、`tokyo`・`php`（時差 0 で PHP の時間帯が Asia/Tokyo でないとき）。選べる値の正本は `choiceTable()` の 1 か所で、CLI に別の名前の表を持たない。
 - 2026-12-21 / planner: **そのサイトに当てはまらない値は止める。** たとえば時差 0 のサイトに `--offset-timezone=keep` を付けたときは、何も変えずに「このサイトでは `tokyo` か `php`」と出して終了コード 1。Web の `EvoOffsetTimezone::chosen()` は当てはまらない値を既定に読み替えるが、CLI でそれをすると利用者の打った値と違う直し方を黙って当てることになる。4 つのどれでもない値（打ち間違い）は、使い方を出して終了コード 1。
 - 2026-12-21 / planner: **要らないサイトで付けても何もしない**（エラーにしない）。`--convert-innodb` と同じ。時差の移し替えが済んだサイト、時差から時間帯を決められるサイトでは無視する。
 - 2026-12-21 / planner: **止まる文から `db:query` の SQL を消す**（互換を重ねない）。オプションで同じことができるので、手で SQL を流す道を残さない。`EvoOffsetTimezone::failureMessage()` は、移し替えのマイグレーションが止まるときにも使う（Web では、選ぶ必要のあるサイトでは必ず選ばせているので、実際に出るのは CLI だけ）。文は英語（ほかの CLI の文と同じ）。
@@ -52,6 +52,7 @@ CLI は対話を出さない。選ぶ必要があるのにオプションが無�
 - 2026-12-21 / planner: **1.0.0J より古い DB の判定はコアに置く**（段階 2）。`install/functions.php:216` の `isUnsupportedOldDb()` の中身を `EvoMigrator::isUnsupportedOldDb(): bool`（static）へ移し、インストーラーの入口（`install/index.php:87`）と `migrate` が同じこれを呼ぶ。`install/functions.php` の関数は消す（呼ぶ側は 1 か所）。
 - 2026-12-21 / planner: **CLI はメールの文面の言語の代わりに、設定の既定値を渡す**（段階 2）。`'manager_language' => (string) evo()->config('manager_language', '')`。行が無いサイトでは `default.config.php` の `ja` が届く（要確認: 起動処理の `getSettings()` のあとの `evo()->config()` が既定値を含むこと。`document.parser.class.inc.php:1393-1401`）。
 - 2026-12-21 / planner: **夜間の検証の 1.2 系以前の脚は、本体の `migrate` で上げる**（段階 2）。`record-migrations` が終了コード 2（ランナーの無い版）を返したタグは、`upgrade_with_cli` に `--convert-innodb` を足して呼ぶ（MyISAM のタグ 1.0.0J〜1.1.0J で要る。要らないタグでは何もしない）。`upgrade_with_runner` は消す。検証の道具の `migrate`・`create-tables` は、ランナーだけを流す手作業の確かめ（baseline を直すとき）のために残す。
+- 2026-12-21 / planner: **管理画面の「データベースの更新が必要です」の文に CLI を書き足すのは段階 2**（本人が Q2 で (b) に決めた）。どの版から上げるサイトにも CLI が当てはまるのは、baseline の止めを外したあとなので、段階 1 で足すと 1.2 系以前のサイトに誤った案内になる。文言は `manager/includes/lang/ja.php`・`en.php` の `update_upload_installer_message` の後ろに足すだけで、キーは増やさない（出す場所は `manager/index.php:120` の 1 か所。`hsc()` を通るので、文の中のコマンドはバッククォートで囲まない）。公開側のメンテナンスの表示（`update_in_progress_site_message`）と、権限の無い人への文（`update_in_progress_message`）は変えない。
 - 2026-12-21 / planner: **`migrate` が終わったあと `install/` が残ることは、この計画で扱わない。** 1.3 以降の CLI の更新と同じで、`php evo.php health-check` が知らせる（`health-check.php:70`）。
 - 2026-12-21 / planner: **状態確認の画面のディレクトリの確かめ（Surprises の 4）は扱わない。** 1.2 系以前に固有の差ではない。要るなら別の Issue にする。
 
@@ -140,15 +141,19 @@ CLI は対話を出さない。選ぶ必要があるのにオプションが無�
    - `upgrade_with_cli` が追加のオプションを受け取れるようにする（3 つ目以降の引数を `evo migrate` に足す）
    - `:108-110` の終了コード 2 の枝を `upgrade_with_cli "$tag" "$charset" --convert-innodb` にし、`upgrade_with_runner` を消す。冒頭のコメントの「1.2 系以前」の説明を、本体の `migrate`（`--convert-innodb` を付ける。MyISAM の 1.0.0J〜1.1.0J で要る）に書き直す
 7. `.github/validation/upgrade-fixture.js`: `migrate` の副コマンドの説明（`:390` 付近のコメント）から「CLI のガードを通さずに」の理由を、「ランナーだけを流す（`upgrade()` のほかの手順を通さない）」に直す
-8. docs
+8. 管理画面の文言（Q2）
+   - `manager/includes/lang/ja.php:1528` の `update_upload_installer_message` を `データベースの更新が必要です。アップデーター（install/ フォルダー）をサイトに置いて実行してください。サーバーにログインできる場合は、php evo.php migrate でも更新できます。` にする
+   - `manager/includes/lang/en.php:1526` の同じキーを `The database needs to be updated. Upload the updater (the install/ folder) to the site and run it. If you can log in to the server, you can also update it with php evo.php migrate.` にする
+   - 表記は `assets/docs/ui-wording.md` に合わせる。`lang-key-lint.php` を流す
+9. docs
    - `.claude/skills/adaptive-validation-runner/references/upgrade-fixtures.md`: `migrate` の行（`:28`）、「道具と CLI の違い」の表のガードの行、夜間の確認の「1.2 系以前」の箇条、「古い版の DB にランナーだけを流す確認は…」の段落
    - `manager/includes/cli/README.md:92`（「1.3.0J 以降のサイトは」→ 1.0.0J 以降）・`:111`（baseline で止まる箇条を、1.0.0J より古い DB で止まる箇条に）・`:133`（`system:upgrade` が止まる条件から baseline を消す）
    - `assets/docs/migrations.md:203-205`（対象を 1.0.0J 以降にし、baseline の箇条を 1.0.0J より古い DB に替える）
    - コメント: `migrate.php:31`、`migrator.class.inc.php` の `requiresInstaller()` を参照している箇所（`grep -rn requiresInstaller` で 0 件になること。`.agent/plans/archive/` は除く）
    - `/doc-audit` を流す
-9. 実行: PHPUnit（7.4・8.5）、`php -l`（7.4・8.5）、下の「検証」の段階 2 の表
+10. 実行: PHPUnit（7.4・8.5）、`php -l`（7.4・8.5）、下の「検証」の段階 2 の表
 
-推奨コミット: `feat(cli): 1.2 系以前の DB も migrate で上げられるようにする`（1〜5）、`ci(validation): 1.2 系以前のタグも本体の migrate で上げる`（6〜7）、`docs: 1.0.0J 以降の DB を CLI で上げる手順に直す`（8）。
+推奨コミット: `feat(cli): 1.2 系以前の DB も migrate で上げられるようにする`（1〜5）、`ci(validation): 1.2 系以前のタグも本体の migrate で上げる`（6〜7）、`feat(manager): データベースの更新の案内に php evo.php migrate を添える`（8）、`docs: 1.0.0J 以降の DB を CLI で上げる手順に直す`（9）。
 
 ## Validation and Acceptance
 
@@ -194,6 +199,8 @@ CLI は対話を出さない。選ぶ必要があるのにオプションが無�
 | V9 | 1.3.0J・1.3.3J（記録あり） | `<uf> record-migrations <tag>` → `migrate --skip-utf8mb4` | main と同じ出力・同じ結果（`verify-upgrade`・`diff`） |
 | V10 | 上がったサイト | `migrate` | `Nothing to migrate.`、終了コード 0 |
 | V11 | `system:upgrade` | 上がったサイトで `php evo.php system:upgrade --zip=<段階 2 の配布 zip>`（`.github/scripts/build-release-zip.sh` で作る） | 差し替えの前の確かめが今と同じに通る（baseline の確かめを消しても変わらない） |
+| V12 | 管理画面の案内（Q2） | 1.2.6J のフィクスチャを入れ、作業ツリーの `install/` を退避（`mv install <work>/install.bak`、終わったら戻す）。管理者でログインして `GET /manager/`（`upgrade-fixtures.md` の curl の 2 回。`Accept-Language: ja` と `en` の両方。言語は `manager_language` で決まるので、`en` は設定の行を `en` にして見る） | 503 で、本文に足した文（ja は「サーバーにログインできる場合は、php evo.php migrate でも更新できます。」、en は「If you can log in to the server, …」）が出る。`install/` を戻すと、今と同じく `/install/` へ 302 |
+| V13 | 管理画面の案内（権限なし・公開側） | V12 の状態で、`settings` の権限が無いユーザーでログインして `GET /manager/`、ログインせずに `GET /` | どちらも今と同じ文（`update_in_progress_message`・`update_in_progress_site_message`）。CLI の文は出ない |
 | K | PHP 7.4 + MySQL 5.7 | 1.0.20J・1.2.6J のフィクスチャで V3 と同じ手順 | V3 と同じ |
 | M | `manager_language` の行が無いサイト | 1.2.6J のフィクスチャから `DELETE FROM modx_system_settings WHERE setting_name IN ('manager_language','websignupemail_message','webpwdreminder_message')`（メールの文面の行は `EvoSettingsForm::MAIL_TEXT_LANG_KEYS`、`settings_form.class.inc.php:23-26`）→ `migrate --skip-utf8mb4` | `Added mail text settings: websignupemail_message, webpwdreminder_message` が出て、入った文面が `ja` の言語ファイルの文（`system_email_websignup`・`system_email_webreminder`）と同じ |
 
@@ -211,7 +218,7 @@ CLI は対話を出さない。選ぶ必要があるのにオプションが無�
 
 列の名前は、そのときの今の形（新規インストール）で確かめてから使う（要確認）。Web のアップデーターは作業ツリーのルートに `.htaccess` を置くことがあるので、Web の脚の前に有無を控え、終わったら元に戻す（CLI は置かないので、ファイルの差は比べない）。Web のアップデーターを進める Playwright の手順は、作業用ディレクトリ（リポジトリの外）に置く使い捨てのスクリプトで行う: ログイン（`upgrade-fixtures.md` の「load した直後は管理画面に入れないことがある」の 1 回目）→ `/install/?action=mode` → 次へ → オプション（既定のまま）→ 状態確認 → 変換の段があれば終わるまで待つ → 実行 → 結果の画面に `installation_successful` の文。
 
-完了の条件: 段階 1 の O1〜O14、段階 2 の V1〜V11・K・M がすべて期待どおり。PHPUnit（7.4・8.5）、`php -l`（7.4・8.5）、lint が通る。配布 zip の大きさを main と比べ、差を PR に書く（`.github/scripts/build-release-zip.sh`）。
+完了の条件: 段階 1 の O1〜O14、段階 2 の V1〜V13・K・M がすべて期待どおり。PHPUnit（7.4・8.5）、`php -l`（7.4・8.5）、lint が通る。配布 zip の大きさを main と比べ、差を PR に書く（`.github/scripts/build-release-zip.sh`）。
 
 ## Idempotence and Recovery
 
@@ -227,14 +234,10 @@ CLI は対話を出さない。選ぶ必要があるのにオプションが無�
 - ブランチ: 段階 1 `feat/2362-offset-timezone-option`（紐づけない）、段階 2 `feat/2362-cli-upgrade-old-db`（`gh issue develop` で紐づけ済み）
 - 前の計画: `.agent/plans/2026-12-21-setup-files-to-core.md`（Decision Log の「baseline を通していない DB（1.2 系以前）を CLI で上げる見直しは、この Issue に入れない」）
 
-本人に聞くこと:
+本人が決めたこと（2026-12-21）:
 
-- **Q1. 時差の直し方のオプションの名前と値。** 時差 +9 時間、PHP の時間帯が Asia/Tokyo のサイト（予約の日時の扱いを選ぶ必要がある）を CLI で上げるときに打つコマンドが変わる。
-  - (a) 1 つのオプションで、値は Web の選択肢と同じ（推奨）: `php evo.php migrate --offset-timezone=shift`。時差 0 のサイトは `--offset-timezone=tokyo`／`--offset-timezone=php`。そのサイトで選べない値（時差 0 のサイトに `shift` など）は止まって選べる値を出す
-  - (b) 場面ごとに別のオプション: 時差があるサイトは `--schedule-dates=keep|shift`、時差 0 のサイトは `--site-timezone=tokyo|php`。名前で意味は分かりやすいが、どちらを付けるかを利用者が先に見分ける必要がある（止まる文が教える）
-- **Q2. 管理画面の「データベースの更新が必要です」の文（`install/` が無いサイトで、`settings` の権限がある人に出る）に、CLI を書き足すか。** 今は「アップデーター（install/ フォルダー）をサイトに置いて実行してください」だけ（`manager/includes/lang/ja.php:1528` の `update_upload_installer_message`）。
-  - (a) 変えない。シェルを使えないレンタルサーバーの利用者も見る文なので、置く手順だけを示す
-  - (b) 足す: 「…実行してください。サーバーにログインできる場合は、`php evo.php migrate` でも更新できます。」。この計画で 1.2 系以前のサイトも CLI で上げられるようになるので、どの版から上げるサイトにも当てはまる
+- **Q1. 時差の直し方のオプションの名前と値: (a)。** オプションは 1 つの `--offset-timezone=keep|shift|tokyo|php` で、値は Web の選択肢（`EvoOffsetTimezone::choices()`）と同じ。例: 時差 +9 時間・PHP の時間帯が Asia/Tokyo のサイトは `php evo.php migrate --offset-timezone=shift`、時差 0 のサイトは `--offset-timezone=tokyo`／`--offset-timezone=php`。そのサイトで選べない値は、止まって選べる値を出す。採らなかった案 (b) は、場面ごとに別のオプション（`--schedule-dates=keep|shift` と `--site-timezone=tokyo|php`）
+- **Q2. 管理画面の「データベースの更新が必要です」の文に CLI を書き足す: (b)。** `install/` が無いサイトで `settings` の権限がある人に出る文（`update_upload_installer_message`）の後ろに、「サーバーにログインできる場合は、php evo.php migrate でも更新できます。」を足す。段階 2 で入れる（Decision Log）
 
 ## Interfaces and Dependencies
 
@@ -243,5 +246,6 @@ CLI は対話を出さない。選ぶ必要があるのにオプションが無�
 - `EvoMigrator`: `requiresInstaller()` を消し、`isUnsupportedOldDb(): bool`（static）を足す
 - `manager/includes/cli/cli-helpers.php`: `cli_migrate_args(array $args): array`・`cli_offset_timezone_problem(?string $choice, array $pendingMigrations): ?string` を足す。`upgrade_migrate_options()`・`cli_migrate_rerun()` に `?string $offsetTimezone = null` を足す。`cli_baseline_problem()` を消す
 - インストーラー: `install/functions.php` の `isUnsupportedOldDb()` を消し、`install/index.php` が `EvoMigrator::isUnsupportedOldDb()` を呼ぶ。画面と文言は変えない
+- 管理画面の言語ファイル: `update_upload_installer_message`（ja・en）の文を足す。キーは増やさない
 - 検証: `.github/validation/ci-upgrade.sh`（夜間の `nightly-validation.yml` の upgrade ジョブが使う）、`.github/validation/upgrade-fixture.js`
 - release/1.3.x には入れない（`EvoSetup` が無く、`migrate` の作りが違う）
