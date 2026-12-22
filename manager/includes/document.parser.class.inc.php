@@ -14,10 +14,12 @@ require_once(__DIR__ . '/system.event.class.inc.php');
 require_once(__DIR__ . '/logger.class.php');
 require_once MODX_CORE_PATH . 'error_reporting.class.inc.php';
 require_once(__DIR__ . '/traits/document.parser.subparser.trait.php');
+require_once(__DIR__ . '/traits/document.parser.tv.trait.php');
 
 class DocumentParser
 {
     use DocumentParserSubParserTrait;
+    use DocumentParserTvTrait;
 
     // ページのキャッシュのファイルの先頭に置く終了の行（直接開かれたときに中身を出さない）。index.php の早い返しも同じ文字列で照合する
     const PAGE_CACHE_GUARD = '<?php header("HTTP/1.0 404 Not Found");exit; ?>';
@@ -1193,17 +1195,6 @@ class DocumentParser
             $array[$i] = $prefix . trim($v);
         }
         return implode($delim, $array);
-    }
-
-    // "a, b,,c" => ['a','b','c']; drops anything that is not a plain column name
-    private function columnNames($list)
-    {
-        return array_values(array_filter(
-            array_map('trim', explode(',', (string)$list)),
-            function ($v) {
-                return preg_match('/^[a-z_][a-z0-9_]*$/i', $v) === 1;
-            }
-        ));
     }
 
     public function getMicroTime()
@@ -5515,183 +5506,6 @@ class DocumentParser
         return strtr($format, $replacements);
     }
 
-    #::::::::::::::::::::::::::::::::::::::::
-    # Added By: Raymond Irving - MODx
-    #
-
-    // Modified by Raymond for TV - Orig Modified by Apodigm - DocVars
-    # returns a single TV record. $idnames - can be an id or name that belongs the template that the current document is using
-    public function getTemplateVar($idname = '', $fields = '*', $docid = '', $published = 1)
-    {
-        if ($idname == '') {
-            return false;
-        }
-
-        $result = $this->getTemplateVars([$idname], $fields, $docid, $published, '', '');
-        return ($result != false) ? $result['0'] : false;
-    }
-
-    # returns an array of TV records. $idnames - can be an id or name that belongs the template that the current document is using
-    public function getTemplateVars($idnames = '*', $fields = '*', $docid = '', $published = 1, $sort = 'rank', $dir = 'ASC')
-    {
-        // get document record
-        if ($docid === '' && $this->documentIdentifier) {
-            $docid = $this->documentIdentifier;
-        }
-
-        // プレビューのテンプレートを当てるのは、プレビュー中の文書だけ（ほかの文書は自分のテンプレートの TV を引く）
-        if (array_get($this->previewObject, 'template') && $docid == $this->documentIdentifier) {
-            $resource = $this->getDocument($docid, '*', null); //Ignore published when the preview.
-            $resource['template'] = $this->previewObject['template'];
-        } elseif ($docid == $this->documentIdentifier) {
-            $resource = $this->documentObject;
-        } else {
-            $resource = $this->getDocument($docid, '*', $published);
-        }
-
-        if (!$resource) {
-            return false;
-        }
-        // "tv1,tv2" is a list of names (the SQL below matches a single name otherwise)
-        if (is_string($idnames) && $idnames !== '*' && strpos($idnames, ',') !== false) {
-            $idnames = array_values(array_filter(array_map('trim', explode(',', $idnames)), 'strlen'));
-            if (!$idnames) {
-                return false;
-            }
-        }
-        // names to match the built-in fields (pagetitle etc.); $idnames is quoted for SQL below
-        $names = is_array($idnames) ? $idnames : explode(',', (string)$idnames);
-        if (!$resource['template']) {
-            $result = [];
-            foreach ($resource as $key => $value) {
-                // TVs merged into documentObject are arrays: not built-in fields
-                if (is_array($value)) {
-                    continue;
-                }
-                if ($idnames === '*' || in_array($key, $names)) {
-                    $result[] = ['name' => $key, 'value' => $value];
-                }
-            }
-            return $result;
-        }
-
-        // column names only ("*", "" or anything else falls back to all columns)
-        $columns = $this->columnNames($fields);
-        $fields = sprintf(
-            "%s, IF(tvc.value!='',tvc.value,tv.default_text) as value",
-            $columns ? $this->join(',', $columns, 'tv.') : 'tv.*'
-        );
-        $sort = $this->columnNames($sort);
-        $dir = strtoupper(trim((string)$dir)) === 'DESC' ? 'DESC' : 'ASC';
-
-        if (is_array($idnames) && !empty($idnames)) {
-            // every element is a tv.name; positive integers are also looked up as tv.id
-            // (a TV can be named with digits only, e.g. "2024")
-            $ids = [];
-            $tvNames = [];
-            foreach ($idnames as $idname) {
-                if (preg_match('@^[1-9][0-9]*$@', (string)$idname)) {
-                    $ids[] = (int)$idname;
-                }
-                $tvNames[] = db()->escape($idname);
-            }
-            $conditions = [];
-            if ($ids) {
-                $conditions[] = sprintf('tv.id IN (%s)', implode(',', $ids));
-            }
-            if ($tvNames) {
-                $conditions[] = sprintf("tv.name IN ('%s')", implode("','", $tvNames));
-            }
-            $where = sprintf('(%s)', implode(' OR ', $conditions));
-        } elseif ($idnames === '*') {
-            $where = 'tv.id<>0';
-        } elseif (preg_match('@^[1-9][0-9]*$@', $idnames)) {
-            $where = sprintf('tv.id=%s', $idnames);
-        } elseif (strpos($idnames, "'") === 0) {
-            $where = sprintf("tv.name IN (%s)", $idnames);
-        } else {
-            $where = sprintf("tv.name='%s'", db()->escape($idnames));
-        }
-
-        $result = [];
-        $rs = db()->select(
-            $fields,
-            [
-                '[+prefix+]site_tmplvars tv',
-                'INNER JOIN [+prefix+]site_tmplvar_templates tvtpl  ON tvtpl.tmplvarid = tv.id',
-                sprintf(
-                    "LEFT JOIN [+prefix+]site_tmplvar_contentvalues tvc ON tvc.tmplvarid=tv.id AND tvc.contentid='%d'",
-                    (int)$docid
-                )
-            ],
-            sprintf('%s AND tvtpl.templateid=%d', $where, (int)$resource['template']),
-            $sort ? sprintf('%s %s', $this->join(',', $sort, 'tv.'), $dir) : ''
-        );
-        while ($row = db()->getRow($rs)) {
-            $result[] = $row;
-        }
-
-        // get default/built-in template variables
-        ksort($resource);
-        foreach ($resource as $key => $value) {
-            // TVs merged into documentObject are arrays and come from the query above
-            if (is_array($value)) {
-                continue;
-            }
-            if ($idnames === '*' || in_array($key, $names)) {
-                $result[] = ['name' => $key, 'value' => $value];
-            }
-        }
-        return $result;
-    }
-
-    # returns an associative array containing TV rendered output values. $idnames - can be an id or name that belongs the template that the current document is using
-    function getTemplateVarOutput($idnames = '*', $docid = '', $published = 1, $sep = '')
-    {
-        if (is_array($idnames) && empty($idnames)) {
-            return false;
-        }
-
-        if (is_string($idnames) && strpos($idnames, ',') !== false) {
-            $idnames = explode(',', $idnames);
-        }
-        $vars = ($idnames == '*' || is_array($idnames)) ? $idnames : [$idnames];
-        if (!preg_match('@^[1-9][0-9]*$@', $docid)) {
-            $docid = $this->documentIdentifier;
-        }
-        $result = $this->getTemplateVars($vars, '*', $docid, $published, '', ''); // remove sort for speed
-        if ($result == false) {
-            return false;
-        }
-
-        $output = [];
-        foreach ($result as $row) {
-            if (!empty($this->previewObject[$row['name']]) && $docid == $this->documentIdentifier) {
-                //Load preview
-                $row['value'] = $this->previewObject[$row['name']];
-            }
-
-            // built-in fields (pagetitle etc.) have no display format
-            if (!isset($row['type']) && !is_array($row['value'])) {
-                $output[$row['name']] = $row['value'];
-                continue;
-            }
-
-            if (!is_array($row['value'])) {
-                $row['docid'] = $docid;
-                if (isset($row['sep'])) {
-                    $row['sep'] = $row['sep'];
-                }
-                $output[$row['name']] = $this->tvProcessor($row);
-            } else {
-                $row['value']['docid'] = $docid;
-                $row['value']['sep'] = $sep;
-                $output[$row['name']] = $this->tvProcessor($row['value']);
-            }
-        }
-        return $output;
-    }
-
     # returns the full table name based on db settings
     public function getFullTableName($tbl)
     {
@@ -6118,123 +5932,6 @@ class DocumentParser
             $parameter[$k] = str_replace(['%3D', '%26'], ['=', '&'], $v);
         }
         return $parameter;
-    }
-
-    /*
-    * Template Variable Display Format
-    * Created by Raymond Irving Feb, 2005
-    */
-    // Added by Raymond 20-Jan-2005
-    public function tvProcessor($value, $format = '', $paramstring = '', $name = '', $tvtype = '', $docid = '', $sep = '')
-    {
-        $modx = &$this;
-
-        if (is_array($value)) {
-            if (isset($value['docid'])) {
-                $docid = $value['docid'];
-            }
-            if (isset($value['sep'])) {
-                $sep = $value['sep'];
-            }
-            $format = $value['display'];
-            $paramstring = $value['display_params'];
-            $name = $value['name'];
-            $tvtype = $value['type'];
-            $value = $value['value'];
-        }
-        // process any TV commands in value
-        $docid = (int)$docid ? (int)$docid : $this->documentIdentifier;
-        switch ($tvtype) {
-            case 'dropdown':
-            case 'listbox':
-            case 'listbox-multiple':
-            case 'checkbox':
-            case 'option':
-                // バインディングが無効のときは、コマンドにあたる値だけをほかの型と同じ扱いにする。
-                // コマンドにあたらない @ で始まる値は、そのまま残す
-                $bindings_enabled = $this->config('enable_bindings') == 1;
-                $src = $bindings_enabled ? $tvtype : 'docform';
-                $values = explode('||', $value);
-                foreach ($values as $i => $v) {
-                    if (strpos($v, '<?php') === 0) {
-                        $v = "@@EVAL\n" . substr($v, 6);
-                    }
-                    if (strpos($v, '@') !== 0) {
-                        continue;
-                    }
-                    if (!$bindings_enabled) {
-                        $command = $this->splitTVCommand($v);
-                        if ($command[0] === null) {
-                            continue;
-                        }
-                    }
-                    $values[$i] = $this->ProcessTVCommand($v, $name, $docid, $src);
-                }
-                $value = implode('||', $values);
-                break;
-            default:
-                $src = 'docform';
-                if (strpos($value, '@') === 0) {
-                    $value = $this->ProcessTVCommand($value, $name, $docid, $src);
-                }
-        }
-
-        $params = [];
-        if ($paramstring) {
-            $cp = explode('&', $paramstring);
-            foreach ($cp as $v) {
-                $ar = explode('=', trim($v));
-                if (!is_array($ar) || count($ar) != 2) {
-                    continue;
-                }
-                if (strpos($ar[1], '%') !== false) {
-                    $params[$ar[0]] = $this->decodeParamValue($ar[1]);
-                } else {
-                    $params[$ar[0]] = $ar[1];
-                }
-            }
-        }
-
-        if (!$value) {
-            if ($format !== 'custom_widget' && $format !== 'richtext' && $format !== 'datagrid') {
-                return $value;
-            }
-
-            if ($format === 'datagrid' && ($params['egmsg'] ?? '') === '') {
-                return '';
-            }
-        }
-
-        $id = "tv{$name}";
-        $o = '';
-        switch ($format) {
-            case 'image':
-            case 'delim': // display as delimitted list
-            case 'string':
-            case 'date':
-            case 'dateonly':
-            case 'hyperlink':
-            case 'htmltag':
-            case 'richtext':
-            case 'unixtime':
-            case 'datagrid':
-            case 'htmlentities':
-            case 'custom_widget':
-                $o = include MODX_CORE_PATH . 'docvars/outputfilter/' . $format . '.inc.php';
-                break;
-            default:
-                if (db()->isResult($value)) {
-                    $value = $this->parseInput($value);
-                }
-                if ($tvtype === 'checkbox' || $tvtype === 'listbox-multiple') {
-                    // add separator
-                    $value = explode('||', $value);
-                    $value = implode($sep, $value);
-                }
-                $o = $value;
-                break;
-        }
-        return $o;
     }
 
     // $breakTags が true なら、修飾子を 1 つ当てるたびに結果のタグの記号を崩す（リクエストの値のタグで使う）
