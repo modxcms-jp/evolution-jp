@@ -1303,28 +1303,6 @@ trait DocumentParserSubParserTrait
             $modx->documentMap[] = [$row['parent'] => $row['id']];
         }
     }
-
-    function setAliasListing()
-    {
-        global $modx;
-
-        $aliasListingCachePath = MODX_CACHE_PATH . 'aliasListing.siteCache.idx.php';
-        if (!$modx->aliasListing && is_file($aliasListingCachePath)) {
-            $aliases = include $aliasListingCachePath;
-            if ($aliases) {
-                $modx->aliasListing = $aliases;
-            }
-        }
-
-        $documentMapCachePath = MODX_CACHE_PATH . 'documentMap.siteCache.idx.php';
-        if (!$modx->documentMap && is_file($documentMapCachePath)) {
-            $documentMap = include MODX_CACHE_PATH . 'documentMap.siteCache.idx.php';
-            if ($documentMap) {
-                $modx->documentMap = $documentMap;
-            }
-        }
-        return false;
-    }
 }
 
 if (!class_exists('SubParser')) {
