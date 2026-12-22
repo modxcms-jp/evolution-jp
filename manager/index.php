@@ -592,6 +592,9 @@ switch (manager()->action) {
     case 146: // リソースを別の親の下へ置く（リソースツリーのドラッグ）
         include_once($prc_path . 'document/place_document.processor.php');
         break;
+    case 147: // リソースの名前を変える（リソースツリーの「名前を変更」）
+        include_once($prc_path . 'document/rename_document.processor.php');
+        break;
     case 61: // get the processor for publishing content
         include_once($prc_path . 'document/publish_content.processor.php');
         break;
@@ -933,6 +936,7 @@ switch (manager()->action) {
     case 144: // 1 件ごとに、element_operation.processor.php が ID と名前つきで書く
     case 145: // 1 件ごとに、undo_document.processor.php が ID と名前つきで書く
     case 146: // 動かしたときだけ、place_document.processor.php が ID と名前つきで書く
+    case 147: // 変えたときだけ、rename_document.processor.php が ID と名前つきで書く
         break;
     default:
         if (!$isRawSystemLogRequest) {

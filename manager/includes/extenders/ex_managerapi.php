@@ -31,11 +31,11 @@ class ManagerAPI
     private const ELEMENT_TYPES = ['template', 'tmplvar', 'snippet', 'chunk', 'plugin', 'module'];
 
     /**
-     * 本文の画面を移らずに、ツリーから送る操作の番号（145: 移動・削除を元に戻す、146: リソースを置く）。
+     * 本文の画面を移らずに、ツリーから送る操作の番号（145: 移動・削除を元に戻す、146: リソースを置く、147: リソースの名前を変える）。
      * active_users は利用者ごとに 1 行で、ふつうの要求はその行を今の action と id で置き換える。この操作で置き換えると、
      * 本文で編集しているリソースの編集中の印が消え、ほかの人が同じリソースを開けてしまうので、置き換えない（accesscontrol.inc.php）
      */
-    public const PANE_KEEPING_ACTIONS = [145, 146];
+    public const PANE_KEEPING_ACTIONS = [145, 146, 147];
 
     /**
      * 操作 → 必要なロールの権限。ロールの権限の組み合わせの正（can() が引く）。
@@ -57,6 +57,8 @@ class ManagerAPI
         'document.duplicate' => ['all' => ['new_document', 'save_document']],
         // 移動。画面 a=51 は move・save、処理 a=52 は move・edit を求め、a=51 から a=52 へ続けて通る（公開の権限は要らない）
         'document.move' => ['all' => ['move_document', 'save_document', 'edit_document']],
+        // ツリーでの名前の変更（a=147）。編集画面を開いて保存するのと同じ権限。公開済みのリソースでも、公開の権限は要らない
+        'document.rename' => ['all' => ['edit_document', 'save_document']],
         // 公開・非公開（a=61・62、一括の a=121 の publish・unpublish）
         'document.publish' => ['all' => ['save_document', 'publish_document']],
         // 削除・元に戻す（a=6・63、一括の a=121 の delete）

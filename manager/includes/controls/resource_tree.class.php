@@ -29,6 +29,33 @@ final class ResourceTree
         'editedon',
     ];
 
+    /** 日付を名前にできる列（設定 resource_tree_node_name） */
+    private const DATE_FIELDS = ['createdon', 'editedon', 'publishedon', 'pub_date', 'unpub_date'];
+
+    /** ツリーの名前に日付を出す設定か（日付は、ツリーの「名前を変更」では変えられない） */
+    public static function namesByDate(): bool
+    {
+        return in_array(config('resource_tree_node_name'), self::DATE_FIELDS, true);
+    }
+
+    /**
+     * ツリーの「名前を変更」で変える列（pagetitle・menutitle・alias）。ツリーに出ている名前（ResourceTreeView の nodeTitle()）の元の列で、
+     * メニュータイトルが空の行は、出ている題名のほうを変える。日付を出す設定では null
+     *
+     * @param array $row site_content の行（menutitle を使う）
+     */
+    public static function renameField(array $row): ?string
+    {
+        if (self::namesByDate()) {
+            return null;
+        }
+        $source = config('resource_tree_node_name');
+        if ($source === 'alias' || ($source === 'menutitle' && $row['menutitle'])) {
+            return $source;
+        }
+        return 'pagetitle';
+    }
+
     /**
      * ツリーの並び（「列 向き」。例: menuindex ASC）。セッションの選択、無ければ既定の設定。選択肢に無い列は menuindex。
      * ツリーの根の印（ResourceTreeView::rootMark() の data-sort）に出し、行の間に落とす処理（a=146）が、画面とサーバーで同じかを確かめる
