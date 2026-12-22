@@ -1847,7 +1847,7 @@ class DocAPI
             $this->markAsFolder($changes['parent']);
             $this->unmarkEmptyFolder($current['parent']);
         }
-        $inSiteCache = array_intersect_key($changes, ['published' => 1, 'alias' => 1, 'parent' => 1]);
+        $inSiteCache = array_intersect_key($changes, ['published' => 1, 'alias' => 1, 'parent' => 1, 'isfolder' => 1]);
         evo()->clearCache(['target' => $inSiteCache ? 'sitecache' : 'pagecache']);
 
         evo()->event->vars = ['mode' => 'upd', 'id' => $id];

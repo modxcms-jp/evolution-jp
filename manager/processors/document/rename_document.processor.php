@@ -88,6 +88,11 @@ function renameDocument(int $id): array
     $result['parent'] = (int)$row['parent'];
     // 開いている投稿画面の欄を合わせるための、変わった項目（document-form.js）
     $result['fields'] = array_diff_assoc(array_diff_key($row, ['parent' => 0]), $rowBefore);
+    // プラグインが親を変えたときは、移動と同じく親の欄も合わせる
+    if ($result['parent'] !== $target['parent']) {
+        require_once MODX_CORE_PATH . 'document_undo.class.inc.php';
+        $result['placement'] = EvoDocumentUndo::placement($id, $target['parent'], $result['parent']);
+    }
     $result['message'] = lang('notice_renamed')
         . (evo()->doc->urlPaths([$id]) !== $before ? lang('notice_url_changed') : '');
     // 変えたあとの URL が実在のファイル・フォルダーとぶつかるなら警告する（変更は通す）

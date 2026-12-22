@@ -781,10 +781,8 @@
         });
     }
 
-    // 動いたあとのツリーと本文を新しくする。result の形は EvoDocumentUndo::placement()（document_undo.class.inc.php）。
-    // inserted: 行の間に入れたとき true
-    function showTreePlacement(result, inserted) {
-        // 取り直さない・取り直しが間に合わないときも保存で古い場所へ戻らないように、投稿画面が先に欄を合わせる（document-form.js）
+    // 投稿画面に、欄を動いたあとの値へ合わせさせる（document-form.js）。result の形は showTreePlacement() と同じ
+    function syncPlacedFields(result) {
         document.dispatchEvent(new CustomEvent('evotree:placed', {detail: {
             id: result.id,
             from: result.from,
@@ -794,6 +792,13 @@
             menuindex: result.menuindex,
             isfolder: result.isfolder
         }}));
+    }
+
+    // 動いたあとのツリーと本文を新しくする。result の形は EvoDocumentUndo::placement()（document_undo.class.inc.php）。
+    // inserted: 行の間に入れたとき true
+    function showTreePlacement(result, inserted) {
+        // 取り直さない・取り直しが間に合わないときも保存で古い場所へ戻らないように、投稿画面が先に欄を合わせる
+        syncPlacedFields(result);
         syncPaneAfterChange([result.id, result.from, result.to]);
         refreshTreeInPlace({reveal: result.id, revealIn: result.to, inserted: inserted && result.from !== result.to});
     }
@@ -952,7 +957,10 @@
     function showRenamed(result) {
         // 取り直さないとき（応答を待つあいだに書き始めたなど）も、保存で前の名前へ戻らないように、投稿画面が先に欄を合わせる（document-form.js）
         document.dispatchEvent(new CustomEvent('evotree:renamed', {detail: {id: result.id, fields: result.fields}}));
-        syncPaneAfterChange([result.id, result.parent]);
+        if (result.placement) {
+            syncPlacedFields(result.placement);
+        }
+        syncPaneAfterChange([result.id, result.parent].concat(result.placement ? result.placement.from : []));
         refreshTreeInPlace({reveal: result.id, revealIn: result.parent});
         EvoNotice.show(result.message);
         if (result.warning) {
