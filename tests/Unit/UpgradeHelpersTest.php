@@ -540,7 +540,15 @@ final class UpgradeHelpersTest extends TestCase
         symlink($this->dir . '/site/content', $this->dir . '/link-to-content');
         $site = $this->dir . '/site';
         $this->assertSame(
-            ['assets/cache/', 'content/', 'temp/'],
+            [
+                '.env',
+                'assets/cache/',
+                'content/',
+                'manager/includes/config.inc.php',
+                'manager/includes/controls/phpmailer/config.inc.php',
+                'manager/includes/extra.config.php',
+                'temp/',
+            ],
             upgrade_backup_excludes($site . '/', [
                 $site . '/temp',
                 $site . '/content/',
@@ -578,6 +586,43 @@ final class UpgradeHelpersTest extends TestCase
         $this->assertSame(['linked.php'], $scan['skipped']);
         $this->assertSame([], $scan['unreadable']);
         $this->assertSame(strlen('index') + strlen('rules') + strlen('secret') + strlen('abc'), $scan['bytes']);
+    }
+
+    /**
+     * パスワードの入る設定のファイルは、除く場所を渡さなくても必ず除く。.env で始まる別の名前のフォルダーは除かない
+     */
+    public function testBackupZipLeavesOutTheFilesWithPasswords(): void
+    {
+        if (!class_exists('ZipArchive')) {
+            $this->markTestSkipped('the zip extension is not available');
+        }
+        $this->put('site/index.php', 'index');
+        $this->put('site/.env', 'DB_PASSWORD=secret');
+        $this->put('site/.envs/keep.txt', 'keep');
+        $this->put('site/manager/includes/config.inc.php', 'secret');
+        $this->put('site/manager/includes/extra.config.php', 'secret');
+        $this->put('site/manager/includes/controls/phpmailer/config.inc.php', 'secret');
+        $this->put('site/manager/includes/version.inc.php', 'version');
+        $site = $this->dir . '/site';
+        $excludes = upgrade_backup_excludes($site, []);
+        foreach (UPGRADE_BACKUP_SECRET_FILES as $rel) {
+            $this->assertContains($rel, $excludes);
+        }
+        $scan = upgrade_backup_scan($site, $excludes);
+        $zipFile = $this->dir . '/site-files.zip';
+        $this->assertNull(upgrade_backup_zip($site, $scan, $zipFile));
+        $zip = new ZipArchive();
+        $this->assertTrue($zip->open($zipFile));
+        $names = [];
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $names[] = $zip->getNameIndex($i);
+        }
+        $zip->close();
+        // 除いたファイルしか無いフォルダーは、空のフォルダーとして入る
+        $this->assertSame(
+            ['.envs/keep.txt', 'index.php', 'manager/includes/controls/phpmailer/', 'manager/includes/version.inc.php'],
+            $this->sorted($names)
+        );
     }
 
     public function testBackupScanReportsUnreadable(): void

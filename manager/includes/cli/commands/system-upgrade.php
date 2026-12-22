@@ -30,8 +30,10 @@ Options:
   --convert-innodb     Passed to php evo.php migrate
   --base-url=<path>    Passed to php evo.php migrate (places .htaccess with this RewriteBase)
   --backup-zip         Before replacing, also make a zip of the site files in temp/upgrade/<name>/.
-                       Not in the zip: temp/, content/, assets/cache/, the images, media and files folders
-                       and the snapshot folders. Stops without replacing when the zip cannot be made
+                       Not in the zip: temp/, content/, assets/cache/, the images, media and files folders,
+                       the snapshot folders, and the files with passwords (manager/includes/config.inc.php,
+                       extra.config.php, the phpmailer config.inc.php and .env), which are carried over or not
+                       touched. Stops without replacing when the zip cannot be made
 
 Replaced: manager/ and install/ (whole directories), the files in the top directory of the package,
 and the files of the package under assets/ (files you added to assets/ stay).
@@ -45,7 +47,7 @@ from the backup manager of the manager.
 TXT;
 
 // --backup-zip の zip について、確認の画面と終わりの案内で出す一文
-const UPGRADE_BACKUP_ZIP_SECRET_NOTE = 'It contains manager/includes/config.inc.php (the database password). Remove it from the server once you have downloaded it.';
+const UPGRADE_BACKUP_ZIP_SECRET_NOTE = 'Remove the zip from the server once you have downloaded it.';
 
 // ---- 1. 引数 ----
 $tag = null;
@@ -567,7 +569,7 @@ if ($backupZipFile !== '') {
     if ($zipError !== null) {
         cli_usage('Error: failed to make the zip of the site files. ' . $zipError);
     }
-    // 中は PHP のソースと config.inc.php の平文。持ち主（コマンドを動かした利用者）だけが読めるようにする
+    // 中は PHP のソースと、利用者が置いたファイル（.htpasswd など）。持ち主（コマンドを動かした利用者）だけが読めるようにする
     if (!@chmod($backupZipFile, 0600)) {
         cli_err('Warning: could not change the permissions of the zip to 0600. Check them: ' . $backupZipFile);
     }

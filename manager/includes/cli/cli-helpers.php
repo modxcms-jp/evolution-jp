@@ -847,8 +847,21 @@ function upgrade_rmdir($path)
 }
 
 /**
- * サイトのファイル一式の zip（--backup-zip）から除くフォルダーを、$baseDir からの相対パス（末尾に /）にそろえる。
- * サイトの外・サイトのフォルダーそのもの・.. を含むものは除く。$dirs は絶対パス（無いフォルダーも可）
+ * サイトのファイル一式の zip（--backup-zip）に入れない、秘密の値（DB・SMTP のパスワードなど）を含む設定のファイル
+ * （サイトのフォルダーからの相対パス）。system:upgrade は、これらを差し替えない（manager/ の下のものは新しい manager/ へ
+ * 引き継ぎ、.env には触らない）ので、戻すときは今のファイルをそのまま使う
+ */
+const UPGRADE_BACKUP_SECRET_FILES = [
+    '.env',
+    'manager/includes/config.inc.php',
+    'manager/includes/extra.config.php',
+    'manager/includes/controls/phpmailer/config.inc.php',
+];
+
+/**
+ * サイトのファイル一式の zip（--backup-zip）から除く場所を、$baseDir からの相対パスにそろえる。
+ * フォルダーは末尾に / を付け、UPGRADE_BACKUP_SECRET_FILES のファイル（末尾に / なし）を必ず加える。
+ * サイトの外・サイトのフォルダーそのもの・.. を含むフォルダーは除く。$dirs は絶対パス（無いフォルダーも可）
  */
 function upgrade_backup_excludes($baseDir, array $dirs)
 {
@@ -872,11 +885,13 @@ function upgrade_backup_excludes($baseDir, array $dirs)
         }
         $result[] = $rel;
     }
+    $result = array_merge($result, UPGRADE_BACKUP_SECRET_FILES);
     sort($result);
     // ほかの除くフォルダーの中にあるもの（content/ の中の content/images/ など）は、並べない
     $outer = [];
     foreach ($result as $rel) {
-        if (!$outer || strpos($rel, end($outer)) !== 0) {
+        $last = end($outer);
+        if ($last === false || substr($last, -1) !== '/' || strpos($rel, $last) !== 0) {
             $outer[] = $rel;
         }
     }
@@ -884,7 +899,7 @@ function upgrade_backup_excludes($baseDir, array $dirs)
 }
 
 /**
- * サイトのファイル一式の zip に入れるものを集める。$excludes（upgrade_backup_excludes() の値）のフォルダーには入らない。
+ * サイトのファイル一式の zip に入れるものを集める。$excludes（upgrade_backup_excludes() の値）のフォルダーには入らず、そのファイルは入れない。
  * シンボリックリンクはたどらず、ふつうのファイルでないものと合わせて skipped に入れる。
  * 属性を取れないもの・入れないフォルダー・読めないファイルは unreadable に入れる（欠けた zip を作らないよう、呼ぶ側が止める）。
  * 返す値: files（ファイルの相対パス）、empty_dirs（入れるものが無いフォルダー。末尾に /）、
@@ -914,7 +929,7 @@ function upgrade_backup_scan_dir($baseDir, $rel, array $excludes, array &$result
         }
         $path = $rel . $name;
         $full = $baseDir . $path;
-        if (in_array($path . '/', $excludes, true)) {
+        if (in_array($path . '/', $excludes, true) || in_array($path, $excludes, true)) {
             continue;
         }
         // 属性を取れないもの（入れないフォルダーの中の項目など）は、種類が分からないので読めないものにする
