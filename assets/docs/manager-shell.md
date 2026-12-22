@@ -73,7 +73,7 @@
 - **名前の変更**: ツリーの行で F2 を押すか、右クリックの「名前を変更」を選ぶと、名前の場所が入力欄になる。Enter か欄の外のクリックで保存し、Esc で取りやめる。空か同じ名前なら何も送らない。
   - F2 の対象は、フォーカスのある行。フォーカスがツリーにも本文にもないときは、選んでいる行（本文で開いているリソース）。本文の欄にフォーカスがあるとき・ダイアログやモーダルを開いているときは何もしない。
   - 変える項目は、ツリーに表示している名前の元の列（設定 `resource_tree_node_name`）。決めるのは `ResourceTree::renameField()` の 1 か所で、メニュータイトルが空の行は題名、日付を表示する設定では変えられない（項目も出ない）。
-  - 処理は a=147（`manager/processors/document/rename_document.processor.php`）。GET で変える項目と保存されている値を返し、POST（`op=save`・`id`・`field`・`value`）で保存する。応答は JSON（`ok`・`message`・`warning`・`reload`）。権限は `document.rename` と `isDocumentInScope()`。ほかの人が編集中・ゴミ箱の中・公開の権限がなく下書きがあるリソースは断る。
+  - 処理は a=147（`manager/processors/document/rename_document.processor.php`）。GET で変える項目と保存されている値を返し、POST（`op=save`・`id`・`field`・`value`）で保存する。応答は JSON（`ok`・`message`・`warning`・`reload`）。権限は `document.rename` と `isDocumentInScope()`。ほかの人が編集中・ゴミ箱の中のリソースと、編集画面を開けないリソース（公開の権限がなく下書きがある、`view_unpublished` がなくほかの人が最後に編集した未公開のもの。`ManagerAPI::canOpenUnpublished()`）は断る。
   - 保存は `DocAPI::rename()`。整形・エイリアスの重複の確かめ・イベントは編集画面の保存と同じ（`events-and-plugins.md` の「ツリーでの名前の変更で動くイベント」）。
   - 本文がそのリソースか親の画面なら取り直す。取り直さないときのために、投稿画面の欄を先に合わせる（イベント `evotree:renamed`。`detail` は `{id, fields}`。`document-form.js`）。応答を待つあいだに押した保存は、そのあとに送る。投稿画面で書きかけのときは、名前の変更を始めずに知らせる。「元に戻す」は付けない（もう一度変えれば戻せる）。
 - ツリーの取り直しは 2 通り。`restoreTree()` は、本文で開いている文書の親を開き、切り替え（`#treeAutoCollapse`）がオンならほかのフォルダを閉じる。`refreshTreeInPlace()` は、開いているフォルダ・縦のスクロール・選んでいる行・「残り N 件を表示」で出した行を残したまま取り直す（ドラッグのあと）。続きの行は、`a=1&f=nodes` の `shown=<親の ID>:<件数>|…` で件数を渡す。`EvoShell.reloadPane()` で本文を取り直したとき（`evoshell:load` の `detail.reloaded` が `true`）も、フォルダの開閉を変えない。

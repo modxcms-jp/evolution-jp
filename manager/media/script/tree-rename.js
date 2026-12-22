@@ -27,6 +27,8 @@
         // 保存の応答を待っているか・閉じたか
         let saving = false;
         let closed = false;
+        // 保存を断られた値
+        let refused = null;
 
         function close(byKey) {
             closed = true;
@@ -41,7 +43,8 @@
                 return;
             }
             // ツリーが描き直されて、欄ごと無くなっていれば、何も送らない
-            if (!input.isConnected || value === '' || value === rules.value.trim()) {
+            // 断られた値のまま欄の外を押したときも、同じ警告を繰り返さずに取りやめる
+            if (!input.isConnected || value === '' || value === rules.value.trim() || (!byKey && value === refused)) {
                 close(byKey);
                 return;
             }
@@ -52,6 +55,8 @@
                 input.readOnly = false;
                 if (saved) {
                     close(byKey);
+                } else {
+                    refused = value;
                 }
             });
         }
@@ -80,8 +85,10 @@
         });
         input.addEventListener('blur', function () {
             // 別のウィンドウへ移ったときは、戻ったときに続けられるように残す
-            if (document.hasFocus()) {
-                commit(false);
+            // 保存できない理由のダイアログが開いて外れたとき（まだ saving）も残す
+            if (document.hasFocus() && !saving) {
+                // ツリーの描き直しで欄が外れるとき、Chromium は外す前に blur を出す。外れたあとに確かめて、書きかけの名前を送らない
+                setTimeout(() => commit(false), 0);
             }
         });
 

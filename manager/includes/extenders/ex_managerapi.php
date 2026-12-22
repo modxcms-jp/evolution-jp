@@ -506,6 +506,17 @@ class ManagerAPI
     }
 
     /**
+     * 未公開の文書の編集画面を開けるか。view_unpublished が無い利用者は、自分が最後に編集したものだけを開ける
+     *
+     * @param mixed $published 文書の published
+     * @param mixed $editedby 文書の editedby
+     */
+    public function canOpenUnpublished($published, $editedby): bool
+    {
+        return $published || evo()->hasPermission('view_unpublished') || evo()->getLoginUserID() == $editedby;
+    }
+
+    /**
      * editLockedBy() を、複数の対象について 1 回の問い合わせで引く（一覧からのまとめての操作が使う）。
      * 自分の行は除く。同じ id を複数の利用者が開いているときは、最初に見つかった利用者
      *

@@ -663,16 +663,14 @@ function mergeReloadValues($docObject)
 
 function checkViewUnpubDocPerm($published, $editedby)
 {
-    if (manager()->action != 27 || hasPermission('view_unpublished') || $published) {
+    if (manager()->action != 27 || manager()->canOpenUnpublished($published, $editedby)) {
         return;
     }
 
-    if (evo()->getLoginUserID() != $editedby) {
-        global $modx;
-        $modx->config['remember_last_tab'] = 0;
-        alert()->setError(3);
-        alert()->dumpError();
-    }
+    global $modx;
+    $modx->config['remember_last_tab'] = 0;
+    alert()->setError(3);
+    alert()->dumpError();
 }
 
 // increase menu index if this is a new document

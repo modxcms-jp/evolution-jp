@@ -23,13 +23,16 @@ function renameTarget(int $id): array
     if (!manager()->can('document.rename')) {
         return renameDenied(lang('access_permission_denied'));
     }
-    $row = db()->getRow(db()->select('id, parent, pagetitle, menutitle, alias, deleted', '[+prefix+]site_content', 'id=' . $id));
+    $row = db()->getRow(db()->select('id, parent, pagetitle, menutitle, alias, deleted, published, editedby', '[+prefix+]site_content', 'id=' . $id));
     if (!$row) {
         return renameDenied(lang('tree_place_outdated'), true);
     }
     evo()->loadExtension('REVISION');
     // 下書きのあるリソースは、公開の権限が無ければ編集画面を開けない（DocumentMenu の「編集」を隠す条件と同じ）
-    if (!manager()->isDocumentInScope($id) || (!evo()->hasPermission('publish_document') && evo()->revision->getRevisionStatus($id) !== 'nodraft')) {
+    if (!manager()->isDocumentInScope($id)
+        || !manager()->canOpenUnpublished($row['published'], $row['editedby'])
+        || (!evo()->hasPermission('publish_document') && evo()->revision->getRevisionStatus($id) !== 'nodraft')
+    ) {
         return renameDenied(lang('access_permission_denied'));
     }
     if ($row['deleted']) {

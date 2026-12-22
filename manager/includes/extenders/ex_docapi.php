@@ -1813,7 +1813,7 @@ class DocAPI
                 return ['error' => $error, 'changed' => false];
             }
         }
-        if ($fields[$field] === (string)$current[$field]) {
+        if (!$this->changedValues($current, $fields)) {
             return $unchanged;
         }
         $tooLong = $this->tooLongReason($fields);

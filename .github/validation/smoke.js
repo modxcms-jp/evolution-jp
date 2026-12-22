@@ -1662,6 +1662,29 @@ function check(name, ok, detail = '') {
                     saved(99932, 'pagetitle,longtitle') === 'smoke renamed late|smoke long', saved(99932, 'pagetitle,longtitle'));
                 sql(`UPDATE ${table} SET pagetitle='smoke renamed & <b>1</b>' WHERE id=99932`);
 
+                // 入力中にツリーが描き直されたら、書きかけの名前を送らない
+                const postsBeforeRedraw = posts.length;
+                await startRename(99932);
+                await input.fill('smoke half');
+                await page.evaluate(() => EvoShell.reloadTree());
+                await page.waitForTimeout(800);
+                check('ツリーの名前の変更: 入力中にツリーが描き直されても、書きかけの名前を保存しない',
+                    posts.length === postsBeforeRedraw && await input.count() === 0 && saved(99932, 'pagetitle') === 'smoke renamed & <b>1</b>');
+
+                // 下書きの画面を開いているときは、下書きの題名の欄を変えない
+                const draft = 'a:1:{s:9:"pagetitle";s:11:"smoke draft";}';
+                sql(`INSERT INTO ${config.tablePrefix}site_revision (elmid, element, status, content) VALUES (99932, 'resource', 'draft', '${draft}')`);
+                await page.goto(config.manager + 'index.php?a=131&id=99932');
+                await waitForIdle(page);
+                const draftTitle = () => page.locator('#mainPane [name="pagetitle"]').inputValue();
+                const draftBefore = await draftTitle();
+                await startRename(99932);
+                await submit('smoke renamed & <b>1</b>!');
+                check('ツリーの名前の変更: 下書きの画面を開いたまま変えても、下書きの題名の欄は変わらない',
+                    draftBefore === 'smoke draft' && await draftTitle() === draftBefore && saved(99932, 'pagetitle') === 'smoke renamed & <b>1</b>!',
+                    JSON.stringify({ draftBefore, after: await draftTitle() }));
+                sql(`DELETE FROM ${config.tablePrefix}site_revision WHERE elmid=99932; UPDATE ${table} SET pagetitle='smoke renamed & <b>1</b>' WHERE id=99932`);
+
                 await nameBy('alias');
                 await clearNotice();
                 const aliasShown = await startRename(99932);
@@ -1673,13 +1696,22 @@ function check(name, ok, detail = '') {
                 const duplicateText = await alertText();
                 await clickAlertOk(page);
                 const refocused = await input.evaluate(el => el === document.activeElement && el.value).catch(() => null);
+                // 断られた値のまま欄の外を押すと、もう一度送らずに取りやめる
+                const postsBefore = posts.length;
+                await input.evaluate(el => el.blur());
+                await page.waitForTimeout(300);
+                const givenUp = await input.count() === 0 && posts.length === postsBefore;
+                await startRename(99933);
+                await submit('smoke-rename-b');
+                await startRename(99933);
                 await submit('smoke-rename-b/');
+                const slashOnly = saved(99933, 'alias,isfolder');
                 await startRename(99933);
                 await submit('smoke-renamed-b/');
                 check('ツリーの名前の変更: エイリアスの表示では .html のない値が入り、編集画面と同じ整形で保存して URL の変化を知らせる。重なるエイリアスは断って欄へ戻る',
                     aliasShown === 'smoke-rename-a-1' && aliasSaved === 'smoke-renamed.css|text/css|smoke renamed & <b>1</b>' && aliasNotice === '名前を変更しました。URL が変わりました。'
-                    && /smoke-rename-a/.test(duplicateText) && refocused === 'smoke-rename-a' && saved(99933, 'alias,isfolder') === 'smoke-renamed-b|1',
-                    JSON.stringify({ aliasShown, aliasSaved, aliasNotice, duplicateText, refocused, b: saved(99933, 'alias,isfolder') }));
+                    && /smoke-rename-a/.test(duplicateText) && refocused === 'smoke-rename-a' && givenUp && slashOnly === 'smoke-rename-b|1' && saved(99933, 'alias,isfolder') === 'smoke-renamed-b|1',
+                    JSON.stringify({ aliasShown, aliasSaved, aliasNotice, duplicateText, refocused, givenUp, slashOnly, b: saved(99933, 'alias,isfolder') }));
 
                 await nameBy('menutitle');
                 const menuShown = await startRename(99932);

@@ -46,7 +46,8 @@ if (!window.EvoDocumentForm) {
     // ツリーでの名前の変更に合わせる。detail: id（リソース）・fields（変わった項目の名前 => 値。題名・エイリアスと、一緒に変わった contentType・isfolder）
     document.addEventListener('evotree:renamed', function (event) {
         const form = document.querySelector('#mainPane form[data-tree-document]');
-        if (!form || Number(form.dataset.treeDocument) !== event.detail.id) {
+        // 下書きの画面の欄は、下書きの値なので変えない（送り先が a=5 のフォームだけが、公開側の文書を保存する）
+        if (!form || Number(form.dataset.treeDocument) !== event.detail.id || form.elements.a.value !== '5') {
             return;
         }
         Object.entries(event.detail.fields).forEach(function ([name, value]) {
