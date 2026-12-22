@@ -1789,7 +1789,7 @@ class DocAPI
         if (!evo()->config('friendly_urls')) {
             return [];
         }
-        $useAlias = (bool)evo()->config('friendly_alias_urls');
+        $useAlias = !evo()->friendlyUrlUsesId();
         $usePath = $useAlias && evo()->config('use_alias_path') == '1';
         $paths = [];
         foreach (array_unique(array_map('intval', $ids)) as $id) {
