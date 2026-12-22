@@ -13,7 +13,7 @@
 - [x] (2026-12-18) 着手の条件 1・2: #1893 の PR がすべて main に入った
 - [x] (2026-12-23) main `fa7b7ca74` で対応表を突き合わせた（340 メソッド。増えた 4 を足した）
 - [x] (2026-12-23) PR 1: 下ごしらえ（`recDebugInfo()` のファイル名の判定）・段階 0・段階 1 `tv`・段階 2 `log-error`・段階 3 `utility` と `misc`
-- [ ] PR 2: 段階 0・段階 4 `url-alias`・段階 5 `document-tree`・段階 6 `element-exec`
+- [x] (2026-12-23) PR 2: 段階 0・段階 4 `url-alias`・段階 5 `document-tree`・段階 6 `element-exec`
 - [ ] PR 3: 段階 0・段階 7 `tag-parse`・段階 8 `request-response`（#2074 の実装より前に main へ）
 - [ ] PR 4: 段階 0・段階 9 `auth-user`・段階 10 `cache-config`・段階 11 subparser のトレイトの廃止と片付け（`Closes #2059`）
 
