@@ -4855,7 +4855,7 @@ class DocumentParser
             if (!$alias) {
                 $al = $this->getAliasListing($orgId ? $orgId : $id);
                 $alias = $orgId ? $orgId : $id;
-                if ($this->config('friendly_alias_urls')) {
+                if (!$this->friendlyUrlUsesId()) {
                     if (!$al || !$al['alias']) {
                         return false;
                     }
@@ -4938,6 +4938,15 @@ class DocumentParser
         $cached[$cacheKey] = $url;
 
         return $url;
+    }
+
+    /**
+     * フレンドリー URL の文書の部分に、エイリアスでなく文書の ID を使うか（friendly_alias_urls が「いいえ」）。
+     * makeUrl() は親のパスを付けずに <ID> の URL を作り、getIdFromAlias() はそれを ID で引く
+     */
+    private function friendlyUrlUsesId()
+    {
+        return $this->config('friendly_urls') && !$this->config('friendly_alias_urls');
     }
 
     /**
@@ -6366,6 +6375,15 @@ class DocumentParser
         }
 
         if ($this->config('use_alias_path')) {
+            // makeUrl() の <ID> の URL は親のパスを持たないので、親をたどらずに ID で引く（無ければエイリアスのパスとして探す）
+            if ($this->friendlyUrlUsesId() && preg_match('@\A[1-9][0-9]*\z@', $aliasPath)) {
+                $docId = $this->undeletedDocumentId($aliasPath);
+                if ($docId) {
+                    $cache[$aliasPath] = $docId;
+                    return $docId;
+                }
+            }
+
             if (strpos($aliasPath, '/') !== false) {
                 $_a = explode('/', $aliasPath);
             } else {
@@ -6417,25 +6435,36 @@ class DocumentParser
             'parent, menuindex'
         );
         $row = db()->getRow($rs);
-        if (!$row) {
-            if (!alias_as_docid($aliasPath)) {
-                return false;
-            }
-            $rs = db()->select(
-                'id',
-                '[+prefix+]site_content',
-                [
-                    where('id', '=', alias_as_docid($aliasPath)),
-                    'AND deleted=0'
-                ]
-            );
-            $row = db()->getRow($rs);
+        if ($row) {
+            $docId = $row['id'];
+        } elseif (alias_as_docid($aliasPath)) {
+            $docId = $this->undeletedDocumentId(alias_as_docid($aliasPath));
+        } else {
+            return false;
         }
+        if (!$docId) {
+            return false;
+        }
+
+        $cache[$aliasPath] = $docId;
+        return $docId;
+    }
+
+    private function undeletedDocumentId($id)
+    {
+        $rs = db()->select(
+            'id',
+            '[+prefix+]site_content',
+            [
+                where('id', '=', (int) $id),
+                'AND deleted=0'
+            ]
+        );
+        $row = db()->getRow($rs);
         if (!$row) {
             return false;
         }
 
-        $cache[$aliasPath] = $row['id'];
         return $row['id'];
     }
 
