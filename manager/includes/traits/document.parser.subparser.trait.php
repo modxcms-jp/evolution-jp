@@ -653,7 +653,7 @@ trait DocumentParserSubParserTrait
                 unset($backtrace[$i]['type']);
                 $backtrace[$i]['function'] = '$modx->' . $v['function'] . '()';
             } elseif (isset($v['class'])) {
-                if (strpos(array_get($v, 'file', ''), 'document.parser.class.inc.php') !== false) {
+                if (preg_match('~[/\\\\]document\.parser\.[a-z.-]+\.php$~', array_get($v, 'file', ''))) {
                     unset($backtrace[$i]['file']);
                 }
                 unset($backtrace[$i]['class']);
