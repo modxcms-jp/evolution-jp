@@ -1,9 +1,9 @@
 // 検証環境の基本動作を確かめるスモークテスト。個別の確認スクリプトを書くときの見本も兼ねる。
 //   NODE_PATH=<作業用>/node_modules node .github/validation/smoke.js
-// 失敗が 1 件でもあれば終了コード 1 を返す
-const { chromium } = require('playwright');
+// 失敗が 1 件でもあれば終了コード 1 を返す。EVO_BROWSER=firefox で Firefox でも流せる（既定は chromium）
+const { [process.env.EVO_BROWSER || 'chromium']: browserType } = require('playwright');
 const {
-    config, newPage, waitForIdle, login, shellState, isSafeModeLogin, clearMail, latestMail, sql, clickAlertOk, refreshCache,
+    config, newPage, waitForIdle, login, shellState, isSafeModeLogin, clearMail, latestMail, sql, clickAlertOk, refreshCache, sleep,
 } = require('./lib');
 
 const results = [];
@@ -13,7 +13,7 @@ function check(name, ok, detail = '') {
 }
 
 (async () => {
-    const browser = await chromium.launch({ headless: true });
+    const browser = await browserType.launch({ headless: true });
     try {
         // 1. 表側
         const front = await fetch(config.base + '/', { headers: { 'Accept-Language': 'ja' } });
@@ -683,6 +683,11 @@ function check(name, ok, detail = '') {
         // 元の親を開いたまま、最後の子を外へ出す。書きかけなら欄だけを合わせ、書きかけでなければ取り直す
         const emptied = treeStart.replace('99915:0:91:0', '99915:0:91:1').replace('99916:0:92:1', '99916:0:92:0').replace('99917:99916:0:0', '99917:99915:1:0');
         await openTreeDocument(99916);
+        // 前の節で最後に開いた文書（99918）に合わせて、99916 が閉じていることがある
+        if (!await treeRow(99917).isVisible()) {
+            await treeToggle(99916).click();
+            await treeRow(99917).waitFor({ timeout: 15000 });
+        }
         await page.locator('#mainPane [name="pagetitle"]').fill('smoke tree C edited');
         await dragTreeRow(99917, 99915);
         const emptiedForm = await treeForm();
@@ -708,6 +713,36 @@ function check(name, ok, detail = '') {
             && treeState().replace('99917:99916:1:0', '99917:99916:0:0') === treeStart,
             JSON.stringify({ emptiedForm, refilledForm, emptiedState, paneReloaded, reloadedForm, state: treeState() }));
         await page.evaluate(() => { window.documentDirty = false; });
+
+        // 続けて開閉したとき、先の保存がサーバーに遅れて届いても、最後の開閉が残る（#2381）。
+        // 文書の画面を開くとその文書に合わせて閉じるので、文書でない画面で見る
+        await page.goto(config.manager + 'index.php?a=2');
+        await waitForIdle(page);
+        const openedTreeRows = () => page.evaluate(() => [...document.querySelectorAll('#treeRoot .tree-row[aria-expanded="true"]')].map(r => r.parentNode.id).join(','));
+        for (const id of (await openedTreeRows()).split(',').filter(Boolean).reverse()) {
+            await page.locator(`#${id} > .tree-row .tree-toggle`).click();
+            await waitForIdle(page);
+        }
+        let lateSaves = 0;
+        const isTreeSave = url => /[?&]a=1&f=nodes/.test(url.href);
+        await page.route(isTreeSave, async route => {
+            if (/savestateonly/.test(route.request().postData() || '') && lateSaves++ === 0) {
+                await sleep(1500);
+            }
+            await route.continue();
+        });
+        for (const id of [99911, 99916]) {
+            await treeToggle(id).click();
+            await page.locator(`#c${id} .tree-row`).first().waitFor({ timeout: 15000 });
+        }
+        const openedBefore = await openedTreeRows();
+        await waitForIdle(page);
+        await page.unroute(isTreeSave);
+        await page.goto(config.manager + 'index.php?a=2');
+        await waitForIdle(page);
+        check('ツリーの開閉: 先の保存が遅れて届いても、読み直したあとに最後の開閉が残る',
+            lateSaves > 0 && openedBefore === 'node99911,node99916' && await openedTreeRows() === openedBefore,
+            JSON.stringify({ lateSaves, openedBefore, openedAfter: await openedTreeRows() }));
 
         // ツリーを押して、投稿画面の親・移動の画面の移動先を選ぶ。自分と子孫は断り、ほかは入る
         const pickTreeRow = async id => {
