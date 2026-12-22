@@ -778,59 +778,6 @@ trait DocumentParserSubParserTrait
 
         $modx->getSettings();
     }
-
-    function mergeInlineFilter($content)
-    {
-        global $modx;
-
-        if (strpos($content, '[+@') === false) {
-            return $content;
-        }
-
-        $fstart = $modx->getMicroTime();
-
-        $matches = $modx->getTagsFromContent($content, '[+@', '+]');
-        if (!$matches) {
-            return $content;
-        }
-
-        $replace = [];
-        foreach ($matches['1'] as $i => $key) {
-            $delim = substr($key, 0, 1);
-            switch ($delim) {
-                case '"':
-                case '`':
-                case "'":
-                    if (substr_count($key, $delim) == 1) {
-                        break;
-                    }
-                    $key = substr($key, 1);
-                    [$body, $remain] = explode($delim, $key, 2);
-                    $key = str_replace(':', hash('crc32b', ':'), $body) . $remain;
-            }
-            if (strpos($key, ':') !== false) {
-                [$key, $modifiers] = explode(':', $key, 2);
-            } else {
-                $modifiers = false;
-            }
-            if (strpos($key, hash('crc32b', ':')) !== false) {
-                $key = str_replace(hash('crc32b', ':'), ':', $key);
-            }
-            $value = $key;
-            if ($modifiers !== false) {
-                evo()->loadExtension('MODIFIERS');
-                $value = $modx->filter->phxFilter($key, $value, $modifiers);
-            }
-            $replace[$i] = $value;
-        }
-
-        $content = str_replace($matches['0'], $replace, $content);
-        if ($modx->debug) {
-            $_ = implode(', ', $matches['0']);
-            $modx->addLogEntry('$modx->' . __FUNCTION__ . "[{$_}]", $fstart);
-        }
-        return $content;
-    }
 }
 
 if (!class_exists('SubParser')) {
