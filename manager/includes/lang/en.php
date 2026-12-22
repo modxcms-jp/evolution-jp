@@ -120,6 +120,8 @@ return [
     "configcheck_cache_msg" => 'MODX cannot write to the cache directory. MODX will still function as expected, but no caching will take place. To solve this, make the /_cache/ directory writable.',
     "configcheck_configinc" => 'Config file still writable',
     "configcheck_configinc_msg" => 'Very naughty people could potentially wreak some havoc on your site and everything associated with it. <strong>Really.</strong> Please make your config file  (/manager/includes/config.inc.php) read only!',
+    "configcheck_dotenv" => '.env may be readable from outside',
+    "configcheck_dotenv_msg" => 'There is a .env file in the site root. Open <a href="[+url+]" target="_blank" rel="noopener">[+url+]</a> and make sure that its contents are not shown. If they are shown, anyone can read the passwords and other values in it. On an Apache server, add this line right after "RewriteEngine On" in the .htaccess file in the site root: <code>[+rule+]</code><br />If there is no "RewriteEngine On" line, add the whole content of sample.htaccess instead (if there is no .htaccess file, copy sample.htaccess to create it).<br />On nginx and other servers, deny access to files that start with "." in the server configuration.<br />After changing the settings, open the URL again to check.',
     "configcheck_errorpage_deleted" => 'The document set as the Error page in the Configuration is deleted.',
     "configcheck_errorpage_missing" => 'The document set as the Error page in the Configuration does not exist.',
     "configcheck_errorpage_unavailable" => 'Your site\'s Error page is not available.',

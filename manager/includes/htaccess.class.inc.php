@@ -6,6 +6,7 @@
  *
  * 本体が書くのは、sample.htaccess の目印（# BEGIN MODX 〜 # END MODX）で囲んだ部分だけ。
  * 既存の .htaccess に書き換えの規則が無いときは、その部分を末尾に足す。
+ * 目印の前にある、「.」で始まるファイルを止める規則は、新しく置くときだけ入り、既存の .htaccess には追加しない（設定チェックが知らせる）。
  * 目印の無い場所に利用者が書いた規則（自分で書いた RewriteEngine など）には触らない。
  */
 class EvoHtaccess
@@ -23,6 +24,9 @@ class EvoHtaccess
     const MARKER_BEGIN = '# BEGIN MODX';
     const MARKER_END = '# END MODX';
 
+    /** 「.」で始まるファイルとフォルダー（.env など。.well-known は除く）を外から開けないようにする規則。sample.htaccess と同じ行 */
+    const DOTFILE_RULE = 'RewriteRule (^|/)\.(?!well-known(/|$)) - [F]';
+
     /**
      * .htaccess の今の状態を、書き換えずに返す
      *
@@ -36,6 +40,25 @@ class EvoHtaccess
             return self::MISSING;
         }
         return strpos((string) file_get_contents($htaccess), 'RewriteEngine') === false ? self::NO_REWRITE : self::EXISTS;
+    }
+
+    /**
+     * 「.」で始まるファイルを止める規則（DOTFILE_RULE）が .htaccess で効いていて、サーバーが .htaccess を読む種類か。
+     * RewriteEngine On の行がない .htaccess では、規則の行があっても効かない。
+     * サーバーの設定で止めているかどうかは分からない
+     *
+     * @param string $base_path .htaccess があるディレクトリ（MODX_BASE_PATH）
+     * @param string $server_software serverv('SERVER_SOFTWARE')
+     */
+    public static function blocksDotFiles($base_path, $server_software)
+    {
+        $htaccess = $base_path . '.htaccess';
+        if (!preg_match('/Apache|LiteSpeed/i', (string) $server_software) || !is_file($htaccess)) {
+            return false;
+        }
+        $content = (string) file_get_contents($htaccess);
+        return preg_match('/^[ \t]*RewriteEngine[ \t]+on[ \t]*\r?$/mi', $content) === 1
+            && preg_match('@^[ \t]*' . preg_quote(self::DOTFILE_RULE, '@') . '[ \t]*\r?$@m', $content) === 1;
     }
 
     /**
