@@ -316,7 +316,7 @@ class synccache
         }
 
         if (!evo()->saveToFile($this->cachePath . 'basicConfig.php', implode("\n", $content))) {
-            exit(sprintf('Cannot open file (%sbasicConfig.php)', $this->cachePath));
+            exit_with_error(sprintf('Cannot open file (%sbasicConfig.php)', $this->cachePath));
         }
     }
 
@@ -479,7 +479,7 @@ class synccache
 
 
         if (!evo()->saveToFile($this->cachePath . 'siteCache.idx.php', $content)) {
-            exit(sprintf('siteCache.idx.php - %s', lang('file_not_saved')));
+            exit_with_error(sprintf('siteCache.idx.php - %s', lang('file_not_saved')));
         }
 
         if (evo()->config('legacy_cache')) {
@@ -525,8 +525,8 @@ class synccache
             return;
         }
 
-        if (!defined('IN_MANAGER_MODE')) {
-            exit(sprintf('%s - %s', $cache_path, lang('file_not_saved')));
+        if (PHP_SAPI === 'cli' || !defined('IN_MANAGER_MODE')) {
+            exit_with_error(sprintf('%s - %s', $cache_path, lang('file_not_saved')));
         }
 
         header('Content-Type: text/html; charset=' . evo()->config('modx_charset', 'utf-8'));

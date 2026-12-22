@@ -131,6 +131,14 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | ファイルを消す（既に無ければ成功。並行の要求とぶつかっても止めない） | `Filesystem::unlinkIfExists($path, &$reason)` | まだあるのに消せなければ false で、警告の文を `$reason` に入れる。警告は外へ出さない。ログは呼び出し側で残す（キャッシュの消去は 1 回につき 1 件） |
 | フォルダーを中身ごと消す | `Filesystem::deleteTree($path, &$failures)` | シンボリックリンクはリンクだけ消す（`assets/docs/file-storage.md`）。失敗したパスは `$failures` に集める |
 
+## エラーで止める
+
+| やりたいこと | 使うもの | 違い・注意 |
+| --- | --- | --- |
+| 文を出して処理を止める（コマンドに限らない、起動や共通の処理から） | `exit_with_error($message, $webOutput)` | CLI では標準エラーに出して終了コード 1。Web では `$webOutput`（省くと `$message`）を出す。`exit('文')` は CLI で標準出力に出て終了コード 0 になるので使わない |
+| CLI のコマンドの中で、使い方の誤りなどで止める | `cli_usage($message, $code)` | `manager/includes/cli/cli-helpers.php`。起動処理（`bootstrap.php`）の最後で読み込むので、それより前の処理からは使えない |
+| 中身つきのエラーを出して止める（システムログにも残す） | `evo()->messageQuit($msg, $query)` | Web は管理画面のエラーの表示・ログインしていなければ `Error`。CLI は中身を文字で標準エラーに出して終了コード 1（文は `message_quit_cli_text()`） |
+
 ## 言語ファイルを読む
 
 言語のコード（`ja`・`en`。設定 `manager_language` の値）と言語ファイルの決まりは `assets/docs/deprecations.md` の「言語の名前」。

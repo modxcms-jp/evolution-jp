@@ -582,6 +582,11 @@ trait DocumentParserSubParserTrait
         ];
         $modx->logEvent(0, $error_level, $logMessage, $title, $logContext);
 
+        // CLI では画面の HTML の代わりに、中身を文字で標準エラーへ出して終了コード 1 で止める
+        if (PHP_SAPI === 'cli') {
+            exit_with_error(message_quit_cli_text($title, $logContext['error'], EvoLogger::traceId()));
+        }
+
         // Set 500 response header
         if (2 < $error_level && $modx->event->name !== 'OnWebPageComplete') {
             if (!headers_sent()) {

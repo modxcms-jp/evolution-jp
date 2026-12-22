@@ -553,6 +553,55 @@ function manager_retry_login_form_without_plugins()
     return true;
 }
 
+// エラーで処理を止める。CLI では文を標準エラーへ出し、終了コード 1 で終える
+// （exit('文') は標準出力に出て終了コード 0 になり、スクリプトや CI が失敗と分からないため）。
+// Web では $webOutput（無ければ $message）を出して止める。CLI のコマンドの中は cli_usage()（assets/docs/method-index.md の「エラーで止める」）
+function exit_with_error(string $message, ?string $webOutput = null)
+{
+    if (PHP_SAPI === 'cli') {
+        fwrite(STDERR, rtrim($message, "\n") . "\n");
+        exit(1);
+    }
+    exit($webOutput ?? $message);
+}
+
+// messageQuit() が CLI で標準エラーへ出す文。HTML でなく文字だけで、値はシステムログの error と同じもの。
+// $traceId はシステムログの記録と突き合わせる番号
+function message_quit_cli_text(string $title, array $error, string $traceId = ''): string
+{
+    $lines = ['Error: ' . trim((string) ($error['message'] ?? ''))];
+    $add = static function ($label, $value) use (&$lines) {
+        $value = trim((string) $value);
+        if ($value !== '') {
+            $lines[] = "{$label}: {$value}";
+        }
+    };
+
+    $add('Context', $title);
+    $query = (string) ($error['query'] ?? '');
+    $add('Query', $query);
+    $lastQuery = (string) ($error['last_query'] ?? '');
+    if ($lastQuery !== $query) {
+        $add('Last query', $lastQuery);
+    }
+    if (!empty($error['number'])) {
+        $add('PHP error', sprintf('%s[%s]', $error['type'] ?? '', $error['number']));
+    }
+    $file = (string) ($error['file'] ?? '');
+    $line = (int) ($error['line'] ?? 0);
+    if ($file !== '') {
+        $add('File', $line ? "{$file}:{$line}" : $file);
+    } elseif ($line) {
+        $add('Line', $line);
+    }
+    $add('Source', $error['source'] ?? '');
+    if ($traceId !== '') {
+        $add('Trace ID', "{$traceId} (see the system log)");
+    }
+
+    return implode("\n", $lines) . "\n";
+}
+
 function parseText($tpl, $ph, $left = '[+', $right = '+]', $execModifier = false)
 {
     if (evo()) {

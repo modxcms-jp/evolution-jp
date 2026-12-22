@@ -6710,10 +6710,9 @@ class DocumentParser
             return false;
         }
 
-        // CLI ではリダイレクトが効かず、exit() の文も標準出力に混ざって終了コード 0 になるので、標準エラーと 1 で止める
+        // CLI ではリダイレクトが効かないので、インストールの手順を案内して止める
         if (PHP_SAPI === 'cli') {
-            fwrite(STDERR, "This site is not installed. Run php evo.php install (see php evo.php install --help).\n");
-            exit(1);
+            exit_with_error('This site is not installed. Run php evo.php install (see php evo.php install --help).');
         }
 
         if (is_file(MODX_BASE_PATH . 'install/index.php')) {
