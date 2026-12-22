@@ -1618,12 +1618,17 @@ class DocAPI
             $alias = (string)db()->getValue(
                 db()->select("IF(alias='', id, alias) AS alias", '[+prefix+]site_content', 'id=' . $id)
             );
-            $aliasSql = db()->escape($alias);
+            $same = sprintf("alias='%s'", db()->escape($alias));
+            // エイリアスが空の文書の URL は ID になる。文字列のまま id と比べると、MySQL が「31-foo」を 31 と読む
+            $aliasId = alias_as_docid($alias);
+            if ($aliasId) {
+                $same = sprintf("(%s OR (alias='' AND id=%d))", $same, $aliasId);
+            }
             $rs = db()->select(
                 'id',
                 '[+prefix+]site_content',
                 "((parent={$parent} AND id NOT IN ({$movingIds})) OR (id IN ({$movingIds}) AND id<>{$id}))"
-                . " AND (alias='{$aliasSql}' OR (alias='' AND id='{$aliasSql}'))"
+                . " AND {$same}"
             );
             while ($row = db()->getRow($rs)) {
                 $pos = array_search((int)$row['id'], $ids, true);

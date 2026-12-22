@@ -355,6 +355,29 @@ function check(name, ok, detail = '') {
                 && !/Fatal error|Uncaught|Parse error|Warning:/.test(await page.content()),
                 JSON.stringify({ batchTrashed, after: undoState(), undoneBatch, url: page.url() }));
         }
+        // 移動先にエイリアスが空の文書（URL は ID の 99905）があるとき、エイリアスが 99905 の文書だけを断り、数字で始まるだけの 99905-foo は移せる
+        const moveWithAlias = async alias => {
+            sql(`UPDATE ${contentTable} SET parent=99901, menuindex=3, alias='${alias}' WHERE id=99902`);
+            sql(`UPDATE ${contentTable} SET parent=99904, alias='' WHERE id=99905`);
+            await page.goto(config.manager + 'index.php?a=51&id=99902');
+            await page.waitForSelector('#mainPane [data-move-form]', { timeout: 15000 }).catch(() => {});
+            await waitForIdle(page);
+            await page.evaluate(() => { document.querySelector('[data-move-form]').elements.new_parent.value = '99904'; });
+            // 断る知らせはブラウザーの alert()
+            let denied = false;
+            const onDialog = d => { denied = true; d.accept(); };
+            page.on('dialog', onDialog);
+            await page.locator('#mainPane [data-move-action="save"]').click();
+            for (let i = 0; i < 60 && !denied && !await page.locator('#evoNotice .evo-notice-action').count().catch(() => 0); i++) {
+                await page.waitForTimeout(250);
+            }
+            await waitForIdle(page);
+            page.off('dialog', onDialog);
+            return `${denied ? '断る' : '移す'}:${sql(`SELECT parent FROM ${contentTable} WHERE id=99902`)}`;
+        };
+        const movedAliases = { '99905-foo': await moveWithAlias('99905-foo'), '99905': await moveWithAlias('99905') };
+        check('リソースの移動: エイリアスが移動先の文書の ID で始まるだけなら移し、ID と同じなら断る',
+            movedAliases['99905-foo'] === '移す:99904' && movedAliases['99905'] === '断る:99901', JSON.stringify(movedAliases));
         sql(`DELETE FROM ${contentTable} WHERE id IN (${undoIds})`);
 
         // 2-2h. リソースツリーのドラッグでの移動（a=146）と、知らせの「元に戻す」（a=145 の format=json）。
