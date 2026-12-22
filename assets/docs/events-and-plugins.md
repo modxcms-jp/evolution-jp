@@ -111,6 +111,14 @@ if ($modx->event->name === 'OnManagerNodeRender') {
 - **削除**: 1 件の削除と同じイベント（`OnBefore…FormDelete`・`On…FormDelete`）を、1 件ごとに「前 → 削除 → 後」の順で動かす。キャッシュの消去は、最後に 1 回だけ。
 - **カテゴリーの変更・状態の切り替え（プラグインの有効・無効、チャンクの公開・非公開）**: 保存のイベント（`OnBefore…FormSave`・`On…FormSave`）も、そのほかのイベントも動かさない。編集画面の入力が送られている前提のプラグインが、空の値で動くおそれがあるため。保存のたびに控えを取るプラグインは、一覧での切り替え・変更を記録しない。状態の切り替えは、保存と同じくキャッシュを消す。カテゴリーの変更は消さない（`cache_sync.class.php` がカテゴリーを読まないため）。
 
+## ツリーでの名前の変更で動くイベント
+
+リソースツリーの「名前を変更」（a=147。`DocAPI::rename()`）は、編集画面の保存（a=5）と同じイベントを同じ順で呼ぶ。エイリアスを変えるときは `OnStripAlias` も動く。
+
+- `OnBeforeDocFormSave`: `mode`（`upd`）・`id`・`doc_vars`・`tv_vars`。`doc_vars` は保存されている行の全項目で、名前だけが新しい値。`tv_vars` は、テンプレートの TV のうち、その利用者が変えられるものの保存されている値（TV の ID => 値。保存されていなければ `false`）。プラグインが変えた項目・TV・親も保存する
+- `OnDocFormSave`: `mode`（`upd`）・`id`
+- 編集画面のフォームは送られないので、`$_POST` に本文や TV の値はない。値は `doc_vars`・`tv_vars` から読む
+
 ## プラグインが失敗したとき
 
 - 管理画面（ログイン後）: エラーの画面（`messageQuit()` の画面、捕まえられなかった例外、Fatal の後の表示）に、セーフモードのボタンが出る（プラグインの権限のある人だけ。`manager_safe_mode_button_html()`）。プラグインの権限が無い人には、詳細の代わりに「管理者に連絡」の案内（日時・エラーの番号 = システムログの trace_id・開いた画面と、管理画面のトップへの通常のリンク、「ログアウト」のボタン）だけを出す（`manager_error_guide_html()`）。権限の無い人には、`manager/index.php` の要求では PHP の標準のエラー表示（パス入り）も出さない（`manager_sync_error_display()` が `display_errors` を切る）。ボタンは `<form>` を出さず、押したときに body 直下へフォームを作って送る（`manager_error_post_button_html()`。編集画面のフォームの途中に出ても入れ子にならず、保存が動かない）。案内のログアウトは、その要求だけプラグインを止める（ログイン中の要求に限る。`manager_is_logout_without_plugins_request()`。`OnGetConfig`・`OnBeforeManagerLogout`・`OnManagerLogout` も動かない）。セーフモードの間は、その人の管理画面の要求でプラグインを動かさない。セーフモードは `manager/index.php` の `getSettings()` より前に効くので、`OnGetConfig` のプラグインも止まる（`manager_sync_safe_mode()`）。アップデート待ちのときも、セーフモードに入ればアップデーターへ進める。
