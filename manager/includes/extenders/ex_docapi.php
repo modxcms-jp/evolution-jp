@@ -735,21 +735,7 @@ class DocAPI
             $form_v['richtext'] = 0;
         }
 
-        $pos = strrpos($form_v['alias'], '.');
-        if ($pos !== false && $form_v['contentType'] === 'text/html') {
-            $ext = substr($form_v['alias'], $pos);
-            if ($ext === '.xml') {
-                $form_v['contentType'] = 'text/xml';
-            } elseif ($ext === '.rss') {
-                $form_v['contentType'] = 'application/rss+xml';
-            } elseif ($ext === '.css') {
-                $form_v['contentType'] = 'text/css';
-            } elseif ($ext === '.js') {
-                $form_v['contentType'] = 'text/javascript';
-            } elseif ($ext === '.txt') {
-                $form_v['contentType'] = 'text/plain';
-            }
-        }
+        $form_v = $this->applyAliasEnding($form_v);
 
         if ($form_v['type'] === 'reference') {
             $form_v['content'] = $this->referenceContentForSave($form_v['content']);
@@ -761,11 +747,6 @@ class DocAPI
             } else {
                 $form_v['pagetitle'] = lang('untitled_resource');
             }
-        }
-
-        if (substr($form_v['alias'], -1) === '/') {
-            $form_v['alias'] = $this->stripFolderSlash($form_v['alias']);
-            $form_v['isfolder'] = 1;
         }
 
         $tooLong = $this->tooLongReason($form_v);
@@ -892,6 +873,28 @@ class DocAPI
             return [manager()->get_alias_num_in_folder($id, $parent), 0];
         }
         return [$alias, 0];
+    }
+
+    // エイリアスの終わりの形で決まる項目を決める。拡張子（.css など）なら contentType、末尾が / ならフォルダーにして / を外す
+    // （末尾が / のときは、拡張子とみなさない）
+    private function applyAliasEnding($form_v)
+    {
+        $types = [
+            '.xml' => 'text/xml',
+            '.rss' => 'application/rss+xml',
+            '.css' => 'text/css',
+            '.js' => 'text/javascript',
+            '.txt' => 'text/plain',
+        ];
+        $pos = strrpos($form_v['alias'], '.');
+        if ($pos !== false && $form_v['contentType'] === 'text/html') {
+            $form_v['contentType'] = $types[substr($form_v['alias'], $pos)] ?? 'text/html';
+        }
+        if (substr($form_v['alias'], -1) === '/') {
+            $form_v['alias'] = $this->stripFolderSlash($form_v['alias']);
+            $form_v['isfolder'] = 1;
+        }
+        return $form_v;
     }
 
     // 保存されるときの形のエイリアス（末尾が / なら外す。更新では friendly_url_suffix も外す）
