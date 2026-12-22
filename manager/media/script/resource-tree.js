@@ -149,9 +149,17 @@
         return Evo.fetch('index.php?a=1&f=nodes&' + new URLSearchParams(params)).then(readTreeResponse);
     }
 
-    // 根の行を取る・開閉の状態を保存する（manager/frames/nodes.php）
+    // 根の行を取る・開閉の状態を保存する（manager/frames/nodes.php）。
+    // どちらもサーバーに覚えてある開閉を書き換えるので、前の要求が終わってから送る。
+    // 並べて送ると届く順が入れ替わり、古い開閉が残ることがある
+    var lastTreePost = Promise.resolve();
+
     function postTree(data) {
-        return Evo.post('index.php?a=1&f=nodes', data).then(readTreeResponse);
+        var post = lastTreePost.then(function () {
+            return Evo.post('index.php?a=1&f=nodes', data);
+        }).then(readTreeResponse);
+        lastTreePost = post.catch(function () {});
+        return post;
     }
 
     // 開いているフォルダーの ID（カンマ区切り）。根を描き終えるまでは null で、送らない

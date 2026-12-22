@@ -59,7 +59,12 @@ const pendingRequests = new WeakMap();
 function trackRequests(ctx) {
     const pending = new Set();
     pendingRequests.set(ctx, pending);
-    ctx.on('request', req => pending.add(req));
+    // 画像は数えない。Firefox では、読み込みの途中で要素が消えた画像の終わりが届かず、待ちきれなくなる
+    ctx.on('request', req => {
+        if (req.resourceType() !== 'image') {
+            pending.add(req);
+        }
+    });
     // 応答が届いたら終わりと数える（本文を読まない fetch は、requestfinished が来ない）
     ctx.on('response', res => pending.delete(res.request()));
     ctx.on('requestfailed', req => pending.delete(req));
