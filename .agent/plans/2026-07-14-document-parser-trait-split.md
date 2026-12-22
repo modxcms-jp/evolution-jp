@@ -66,10 +66,10 @@
   - #2074（タグのパーサーの刷新）は保留中。`parseDocumentSource()` を含む PR 3 を、#2074 の実装より前に main へ入れる。#2074 が先に動き出したら、PR 3 を PR 2 より先に出す（段階 7・8 は段階 1〜6 に依存しない。重なるのは本体の先頭の `require_once` と `use` の行だけ）。
   - #2089（PR #2292）はパーサーに触れない（PR のファイルの一覧で確かめた）。順の制約は無い。
   - #1357（権限の作りの見直し、1.4）が `checkPermissions()`・`managerBypassesDocumentGroups()` を直す作業を始めていたら、PR 4 はその PR のマージを待つ。
-- 2026-12-18 (Claude): PR は 4 本。1 本に段階 2〜3 個（移す行は 1 本あたり 2,500〜3,000 行）。移しただけの差分は `git diff --color-moved` で読めるが、1 本に全部を入れると Codex のレビューと手元の確かめが重くなる。段階ごとの 11 本は、着手の条件（#1893）の境目と合わない。PR 1〜3 は Issue に紐づけないブランチから `Refs #2059` で出し、PR 4 を紐づけたブランチ `refactor/2059-parser-traits` から `Closes #2059` で出す（紐づけたブランチの PR は、本文が `Refs` でもマージで Issue を閉じるため）。前の PR がマージ前なら、次の PR はそのブランチを base にして積む。
+- 2026-12-18 (Claude): PR は 4 本。1 本に段階 2〜3 個（移す行は 1 本あたり 2,500〜3,000 行）。移しただけの差分は `git diff --color-moved` で読めるが、1 本に全部を入れると Codex のレビューと手元の確かめが重くなる。段階ごとの 11 本は、着手の条件（#1893）の境目と合わない。PR 1〜3 は Issue に紐づけないブランチから `Refs #2059` で出し、PR 4 を紐づけたブランチ `refactor/2059-parser-traits` から `Closes #2059` で出す（2026-12-23 に `-4` へ改めた。紐づけたブランチの PR は、本文が `Refs` でもマージで Issue を閉じるため）。前の PR がマージ前なら、次の PR はそのブランチを base にして積む。
 - 2026-12-18 (Claude): 比べる道具（下の `parser-methods.php`）はリポジトリに入れず、作業用のディレクトリに置く。Issue の対象外に「テストを新しく作ること」があり、分割が終われば使わない。基準の一覧は、PR ごとに、その PR の base のコミットで作り直す（main が進むと、ほかの PR がメソッドを足すため）。
 - 2026-12-18 (Claude): 要求ごとに読むファイルが 11 本増える（`require_once`）。OPcache があれば差は無く、無くても読む行の合計は同じで、増えるのはファイルを開く回数だけ。条件付き GET の早い返し（`index.php:82-` の `conditional_get.inc.php`）はパーサーを読む前に返るので影響しない。段階 11 で表側の応答の時間を前後で測り、差が揺れの範囲に収まることを確かめる。
-- 2026-12-18 (Claude): docs とコードのコメントのファイルの名前は、そのメソッドを移す段階のコミットで直す（段階 11 で一度に直すと、途中の main で docs が古くなる）。`AGENTS.md` の DocumentParser の節と `assets/docs/architecture.md` は、段階 8（`executeParser()` などを移す）で直す。
+- 2026-12-18 (Claude): docs とコードのコメントのファイルの名前は、そのメソッドを移す段階のコミットで直す（段階 11 で一度に直すと、途中の main で docs が古くなる）。`AGENTS.md` の DocumentParser の節と `assets/docs/architecture.md` は、段階 8（`executeParser()` などを移す）で直す（2026-12-23 に PR 4 へ改めた）。
 
 ### 本人の判断（2026-12-18 に (a) に決まった）
 
@@ -169,8 +169,8 @@ PR の base で、この表に無いメソッドが増えていたら（段階 0
 
 - PR 1（`Refs #2059`、ブランチ `refactor/2059-parser-traits-1`、base main）: 下ごしらえのコミット、段階 1・2・3
 - PR 2（`Refs #2059`、ブランチ `refactor/2059-parser-traits-2`）: 段階 4・5・6
-- PR 3（`Refs #2059`、ブランチ `refactor/2059-parser-traits-3`）: 段階 7・8（`AGENTS.md`・`architecture.md` の DocumentParser の記述もここで直す）
-- PR 4（`Closes #2059`、ブランチ `refactor/2059-parser-traits`）: 段階 9・10・11
+- PR 3（`Refs #2059`、ブランチ `refactor/2059-parser-traits-3`）: 段階 7・8
+- PR 4（`Closes #2059`、ブランチ `refactor/2059-parser-traits-4`）: 段階 9・10・11（`AGENTS.md`・`architecture.md` の DocumentParser の記述もここで直す）
 
 段階の順は、依存の少ない小さな責務から始め、本丸の `tag-parse`・`request-response` を PR 3 にまとめ、#1893 と重なる `auth-user`・`cache-config` を最後に回す。1 段階 = 1 コミット。
 
@@ -357,7 +357,7 @@ PR ごとに、最後の段階の確かめのあと、`.github/codex-pr-rules.md
 
 PR 4 のマージで、次がすべて見えれば完了。
 
-1. `manager/includes/traits/` にトレイトが 11 本あり、`document.parser.subparser.trait.php` が無い。本体は定数・プロパティ・`__get`・`__call`・`__construct`・`loadExtension` だけ（約 900 行）。
+1. `manager/includes/traits/` にトレイトが 11 本あり、`document.parser.subparser.trait.php` が無い。本体は定数・プロパティ・`__get`・`__call`・`__construct`・`loadExtension` だけ（359 行）。
 2. PR 1 の段階 0 から PR 4 の段階 11 まで、各 PR の `signatures` と `bodies` の差が無い（メソッドの集合・可視性・引数・本文が分ける前と同じ。PR の間に main で変わったメソッドは、その PR の base の一覧で比べている）。`placement` の `DUPLICATE` が 0。
 3. `php evo.php help` がコマンドの一覧を出し、`smoke.js`・`tag-regression.js`・`patrol.js` がすべて通る。
 4. 公開側のトップ・フレンドリー URL のページ・404、管理画面のログイン・ダッシュボード・文書の編集（TV の欄）・システムログ・グローバル設定が、分ける前と同じに動く。
@@ -377,7 +377,7 @@ PR 4 のマージで、次がすべて見えれば完了。
 
 - Issue: #2059
 - PR: PR 1 は #2395、PR 2 は #2396、PR 3 は #2397、PR 4 はブランチ `refactor/2059-parser-traits-4`（前の PR のブランチを base にして積む）
-- ブランチ: `refactor/2059-parser-traits`（`gh issue develop` で Issue に紐づけ済み。この計画の記録と PR 4 に使う）。PR 1〜3 は紐づけないブランチ `refactor/2059-parser-traits-1`〜`-3`
+- ブランチ: `refactor/2059-parser-traits`（`gh issue develop` で Issue に紐づけ済み。計画の最初の記録だけに使った）。PR 1〜4 は紐づけないブランチ `refactor/2059-parser-traits-1`〜`-4`
 - 対象: `manager/includes/document.parser.class.inc.php`、`manager/includes/traits/`（`document.parser.subparser.trait.php` は消す）、`manager/includes/retired_files.class.inc.php`、`manager/includes/migrations/`
 - 直す docs: `AGENTS.md`（DocumentParser の節）、`assets/docs/architecture.md`、`drafts.md`、`password-policy.md`、`permissions.md`、`core-issues.md`、`testing.md`、`deprecations.md`
 - 検証の道具: `.github/validation/smoke.js`・`tag-regression.js`・`lib.js`、`.github/scripts/security-lint.php`・`doc-ref-lint.php`、`tests/`（PHPUnit）、作業用の `<work>/parser-methods.php`・`<work>/patrol.js`

@@ -253,7 +253,7 @@
 | `managerBypassesDocumentGroups()` | 公開側で、管理画面にログイン中の利用者が絞り込みを受けないか（`isLoggedIn('mgr')` かつ `bypassesDocumentGroups()`）。ログインしていなければ ManagerAPI を読み込まない。`use_udperms` は見ない（`privateweb` の判定に使う） |
 | `getDocumentObject()`・`getDocuments()`・`getPageInfo()`・`getAllChildren()`・`getActiveChildren()`・`getDocumentChildren()` | 取得の関数。管理画面側（`isFrontend()` が偽）の分岐は `documentAccessCondition()`、公開側の分岐は `privateweb` と `managerBypassesDocumentGroups()` を使う。公開側で絞り込みを外す関数は、関数ごとに違う（課題の節） |
 
-ページキャッシュの読み込みの確認（`manager/includes/document.parser.class.inc.php`）も、公開側の分岐と同じく `managerBypassesDocumentGroups()` を使う。
+ページキャッシュの読み込みの確認（`manager/includes/traits/document.parser.cache-config.trait.php` の `getCache()`）も、公開側の分岐と同じく `managerBypassesDocumentGroups()` を使う。
 
 ### ルートに置けるか
 
