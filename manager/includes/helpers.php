@@ -1071,7 +1071,7 @@ function uparent($docid = null, $top = 0)
 
 /**
  * URL のエイリアスの部分を文書の ID として読むときの ID。数字だけ（先頭が 0 でない）なら int、違えば 0。
- * エイリアスで文書が見つからないとき、URL はこの ID の文書に当たる（DocumentParser::getIdFromAlias()）。
+ * URL はこの ID の文書に当たる。friendly_alias_urls が「いいえ」ならエイリアスより先に、「はい」ならエイリアスで見つからないとき（DocumentParser::getIdFromUriPath()）。
  * そのため、エイリアスが空の文書の URL と重なるのもこの値のときだけ（DocAPI::findDuplicateAlias()）
  */
 function alias_as_docid($alias): int
