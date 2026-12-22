@@ -254,7 +254,8 @@ class DocAPI
     /**
      * 同じエイリアスを使う別の文書の ID を返す（無ければ 0）。保存の処理（save_resource.processor.php の
      * _check_duplicate_alias()）と同じ条件で、use_alias_path が有効なら同じ親の下だけ確かめる。
-     * ID がこのエイリアスと同じで、エイリアスが空の文書も重複とみなす（その文書の URL がこのエイリアスになるため）。
+     * エイリアスが数字だけ（alias_as_docid()）なら、その数字を ID に持ち、エイリアスが空の文書も重複とみなす
+     * （その文書の URL がこのエイリアスになるため）。
      * どちらも $id の文書自身は除く（新規の文書は $id が 0 か空で、除く文書はない）
      */
     public function findDuplicateAlias($id, $alias, $parent)
@@ -272,12 +273,13 @@ class DocAPI
                 1
             )
         );
-        if ($docid < 1) {
+        $aliasId = alias_as_docid($alias);
+        if ($docid < 1 && $aliasId) {
             $docid = db()->getValue(
                 db()->select(
                     'id',
                     '[+prefix+]site_content',
-                    sprintf("%s AND alias='' AND id='%s'", $others, db()->escape($alias)),
+                    sprintf("%s AND alias='' AND id=%d", $others, $aliasId),
                     '',
                     1
                 )
