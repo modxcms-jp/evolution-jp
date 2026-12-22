@@ -438,39 +438,29 @@ class ManagerAPI
         return $alias;
     }
 
+    /**
+     * 「フォルダ内の連番」（automatic_alias=2）のエイリアスを返す。同じ親の数字のエイリアスの最大値に 1 を足し、
+     * 重複の確かめ（DocAPI::findDuplicateAlias()）に当たる番号は飛ばす
+     */
     public function get_alias_num_in_folder($id = '0', $parent = '0')
     {
-        $rs = db()->select(
-            'MAX(cast(alias as SIGNED))',
-            '[+prefix+]site_content',
-            sprintf(
-                "id<>'%s' AND parent='%s' AND alias REGEXP '^[0-9]+$'",
-                (int)$id,
-                (int)$parent
-            )
-        );
-        $_ = db()->getValue($rs);
-        if (empty($_)) {
-            $_ = 0;
-        }
-        $_++;
-        while (!isset($noduplex)) {
-            $rs = db()->select(
-                'id',
+        $max = db()->getValue(
+            db()->select(
+                'MAX(cast(alias as SIGNED))',
                 '[+prefix+]site_content',
                 sprintf(
-                    "id='%s' AND parent=%s AND alias=''",
-                    $_,
+                    "id<>%d AND parent=%d AND alias REGEXP '^[0-9]+$'",
+                    (int)$id,
                     (int)$parent
                 )
-            );
-            if (db()->count($rs) == 0) {
-                $noduplex = true;
-            } else {
-                $_++;
-            }
+            )
+        );
+        evo()->loadExtension('DocAPI');
+        $number = (int)$max + 1;
+        while (evo()->doc->findDuplicateAlias($id, (string)$number, $parent)) {
+            $number++;
         }
-        return $_;
+        return $number;
     }
 
     public function modx_move_uploaded_file($tmp_path, $target_path)
