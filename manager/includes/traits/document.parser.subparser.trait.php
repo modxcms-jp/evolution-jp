@@ -248,25 +248,6 @@ trait DocumentParserSubParserTrait
         $modx->sendForward($dist, 'HTTP/1.1 403 Forbidden');
     }
 
-    function getSnippetId()
-    {
-        global $modx;
-        if ($modx->currentSnippet) {
-            $snip = db()->escape($modx->currentSnippet);
-            $rs = db()->select('id', '[+prefix+]site_snippets', "name='{$snip}'", '', 1);
-            $row = @ db()->getRow($rs);
-            if ($row['id']) {
-                return $row['id'];
-            }
-        }
-        return 0;
-    }
-
-    function getSnippetName()
-    {
-        return evo()->currentSnippet;
-    }
-
     # Change current web user's password - returns true if successful, oterhwise return error message
     function changeWebUserPassword($oldPwd, $newPwd)
     {
@@ -321,44 +302,6 @@ trait DocumentParserSubParserTrait
         }
 
         return 'Incorrect password.';
-    }
-
-    # add an event listner to a plugin - only for use within the current execution cycle
-    function addEventListener($evtName, $pluginName)
-    {
-        global $modx;
-        if (!$evtName || !$pluginName) {
-            return false;
-        }
-
-        if (!isset($modx->pluginEvent[$evtName])) {
-            $modx->pluginEvent[$evtName] = [];
-        }
-        return array_push($modx->pluginEvent[$evtName], $pluginName); // return array count
-    }
-
-    # remove event listner - only for use within the current execution cycle
-    function removeEventListener($evtName, $pluginName = '')
-    {
-        global $modx;
-
-        if (!$evtName) {
-            return false;
-        }
-
-        if ($pluginName == '') {
-            unset ($modx->pluginEvent[$evtName]);
-            return true;
-        }
-
-        foreach ($modx->pluginEvent[$evtName] as $key => $val) {
-            if ($modx->pluginEvent[$evtName][$key] == $pluginName) {
-                unset ($modx->pluginEvent[$evtName][$key]);
-                return true;
-            }
-        }
-
-        return false;
     }
 
     function regClientCSS($src, $media = '')
