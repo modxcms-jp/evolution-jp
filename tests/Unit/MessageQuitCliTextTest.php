@@ -4,7 +4,9 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * #2368: CLI で messageQuit() に入ったときに標準エラーへ出す文。
- * HTML の表でなく文字だけで、システムログの error と同じ値（メッセージ・SQL・場所）と、ログと突き合わせる trace_id を出す
+ * HTML の表でなく文字だけで、システムログの error と同じ値（メッセージ・SQL・場所）と、ログと突き合わせる trace_id を出す。
+ * 止めるのは exit_with_error() で、CLI では標準エラーと終了コード 1（exit('文') は標準出力と終了コード 0 になっていた）。
+ * messageQuit() の CLI の分岐そのものは $modx が要るので、ここでは確かめない
  */
 final class MessageQuitCliTextTest extends TestCase
 {
@@ -62,6 +64,25 @@ final class MessageQuitCliTextTest extends TestCase
             . "Trace ID: abc123 (see the system log)\n",
             $text
         );
+    }
+
+    public function testExitWithErrorWritesToStderrAndExitsWithOneOnCli(): void
+    {
+        $helpers = var_export(realpath(__DIR__ . '/../../manager/includes/helpers.php'), true);
+        $process = proc_open(
+            [PHP_BINARY, '-r', "require {$helpers}; exit_with_error('x');"],
+            [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            $pipes
+        );
+        $stdout = stream_get_contents($pipes[1]);
+        $stderr = stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        $code = proc_close($process);
+
+        $this->assertSame('', $stdout);
+        $this->assertSame("x\n", $stderr);
+        $this->assertSame(1, $code);
     }
 
     public function testEmptyValuesAreOmitted(): void
