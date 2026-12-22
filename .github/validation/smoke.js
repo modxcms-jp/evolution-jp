@@ -1600,6 +1600,57 @@ function check(name, ok, detail = '') {
         await waitForIdle(page);
         check('プロフィール(a=74): パスワード変更(a=28)のボタンがある', pfRes.status() === 200 && await page.locator('#mainPane #actions a[href="index.php?a=28"]').count() === 1);
         check('メニュー: タブごとの項目が出る（href で確かめる）', Object.values(menu.items).every(Boolean), JSON.stringify(menu.items));
+
+        // 2-4. フレンドリー URL で、エイリアスを使わず（friendly_alias_urls=0）エイリアスのパスを使う（use_alias_path=1）とき、
+        // [~id~] の URL（<ID>.html・フォルダーは <ID>/）が、親のある文書でもその文書を開く（#2379）。削除した文書と存在しない ID は 404。
+        // 最上位の文書のエイリアスが別の文書の ID と同じでも、[~id~] の URL はその ID の文書を開く
+        const urlIds = '99921,99922,99923,99924,99925,99926';
+        const urlSettings = {
+            friendly_urls: '1', friendly_alias_urls: '0', use_alias_path: '1',
+            make_folders: '1', friendly_url_prefix: '', friendly_url_suffix: '.html', link_tag_url: 'abs',
+        };
+        const setSetting = (name, value) => sql(`UPDATE ${config.tablePrefix}system_settings SET setting_value='${value.replace(/'/g, "''")}' WHERE setting_name='${name}'`);
+        const urlSettingsBefore = Object.keys(urlSettings).map(name => [name, sql(`SELECT setting_value FROM ${config.tablePrefix}system_settings WHERE setting_name='${name}'`)]);
+        const idUrls = {};
+        try {
+            sql(`DELETE FROM ${contentTable} WHERE id IN (${urlIds})`);
+            sql(`INSERT INTO ${contentTable} (id, type, contentType, pagetitle, parent, isfolder, published, deleted, alias, template, content) VALUES
+                (99921, 'document', 'text/html', 'smoke url top', 0, 1, 1, 0, 'smoke-url-top', 0, 'smoke-url:99921'),
+                (99922, 'document', 'text/html', 'smoke url mid', 99921, 1, 1, 0, 'smoke-url-mid', 0, 'smoke-url:99922'),
+                (99923, 'document', 'text/html', 'smoke url leaf', 99922, 0, 1, 0, 'smoke-url-leaf', 0, 'smoke-url:99923'),
+                (99924, 'document', 'text/html', 'smoke url deleted', 99922, 0, 1, 1, 'smoke-url-deleted', 0, 'smoke-url:99924'),
+                (99925, 'document', 'text/html', 'smoke url numeric alias', 0, 0, 1, 0, '99923', 0, 'smoke-url:99925'),
+                (99926, 'document', 'text/html', 'smoke url links', 0, 0, 1, 0, 'smoke-url-links', 0,
+                    '<i>99921=[~99921~]</i><i>99922=[~99922~]</i><i>99923=[~99923~]</i><i>99924=[~99924~]</i><i>99925=[~99925~]</i><i>99929=[~99929~]</i>')`);
+            Object.entries(urlSettings).forEach(([name, value]) => setSetting(name, value));
+            await refreshCache(page);
+            const links = await (await fetch(config.base + '/index.php?id=99926', { headers: { 'Accept-Language': 'ja' } })).text();
+            for (const [, id, url] of links.matchAll(/<i>(\d+)=([^<]*)<\/i>/g)) {
+                // 2 回開き、2 回めは URL と文書の対応の DB のキャッシュ（docid_by_uri）から引く
+                const opened = [];
+                for (let n = 0; n < 2; n++) {
+                    const res = await fetch(new URL(url, config.base), { headers: { 'Accept-Language': 'ja' }, redirect: 'manual' });
+                    const text = await res.text();
+                    opened.push(`${res.status}:${(text.match(/smoke-url:\d+/) || ['-'])[0]}`);
+                }
+                idUrls[id] = `${url} ${opened.join(',')}`;
+            }
+        } finally {
+            sql(`DELETE FROM ${contentTable} WHERE id IN (${urlIds})`);
+            urlSettingsBefore.forEach(([name, value]) => setSetting(name, value));
+            await refreshCache(page);
+        }
+        const expectedIdUrls = {
+            99921: '/99921/ 200:smoke-url:99921,200:smoke-url:99921',
+            99922: '/99922/ 200:smoke-url:99922,200:smoke-url:99922',
+            99923: '/99923.html 200:smoke-url:99923,200:smoke-url:99923',
+            99924: '/99924.html 404:-,404:-',
+            99925: '/99925.html 200:smoke-url:99925,200:smoke-url:99925',
+            99929: '/99929.html 404:-,404:-',
+        };
+        check('フレンドリー URL（エイリアスを使わず、エイリアスのパスを使う）: [~id~] の URL が、親のある文書でもその文書を開く。削除・存在しない ID は 404',
+            JSON.stringify(idUrls) === JSON.stringify(expectedIdUrls), JSON.stringify(idUrls));
+
         await page.context().close();
 
         // 3. パスワード変更リクエストのメール（mailpit で受け取る）
