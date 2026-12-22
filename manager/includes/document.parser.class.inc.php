@@ -6517,16 +6517,16 @@ class DocumentParser
                     )
                 );
                 if (!db()->count($rs)) {
-                    if (!preg_match('@^[1-9][0-9]*$@', db()->escape($alias))) {
+                    if (!alias_as_docid($alias)) {
                         return false;
                     }
                     $rs = db()->select(
                         'id',
                         '[+prefix+]site_content',
                         sprintf(
-                            "deleted=0 AND parent='%s' AND id='%s'",
+                            "deleted=0 AND parent='%s' AND id=%d",
                             $parent,
-                            db()->escape($alias)
+                            alias_as_docid($alias)
                         )
                     );
                 }
@@ -6551,14 +6551,14 @@ class DocumentParser
         );
         $row = db()->getRow($rs);
         if (!$row) {
-            if (!preg_match('@^[1-9][0-9]*$@', db()->escape($aliasPath))) {
+            if (!alias_as_docid($aliasPath)) {
                 return false;
             }
             $rs = db()->select(
                 'id',
                 '[+prefix+]site_content',
                 [
-                    where('id', '=', $aliasPath),
+                    where('id', '=', alias_as_docid($aliasPath)),
                     'AND deleted=0'
                 ]
             );
