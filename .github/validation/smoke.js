@@ -1601,12 +1601,12 @@ function check(name, ok, detail = '') {
         check('プロフィール(a=74): パスワード変更(a=28)のボタンがある', pfRes.status() === 200 && await page.locator('#mainPane #actions a[href="index.php?a=28"]').count() === 1);
         check('メニュー: タブごとの項目が出る（href で確かめる）', Object.values(menu.items).every(Boolean), JSON.stringify(menu.items));
 
-        // 2-4. フレンドリー URL で、エイリアスを使わず（friendly_alias_urls=0）エイリアスのパスを使う（use_alias_path=1）とき、
+        // 2-4. フレンドリー URL で、エイリアスを使わない（friendly_alias_urls=0）とき、エイリアスのパス（use_alias_path）の 1・0 のどちらでも、
         // [~id~] の URL（<ID>.html・フォルダーは <ID>/）が、親のある文書でもその文書を開く（#2379）。削除した文書と存在しない ID は 404。
         // 最上位の文書のエイリアスが別の文書の ID と同じでも、[~id~] の URL はその ID の文書を開く
         const urlIds = '99921,99922,99923,99924,99925,99926';
         const urlSettings = {
-            friendly_urls: '1', friendly_alias_urls: '0', use_alias_path: '1',
+            friendly_urls: '1', friendly_alias_urls: '0', use_alias_path: '',
             make_folders: '1', friendly_url_prefix: '', friendly_url_suffix: '.html', link_tag_url: 'abs',
         };
         const setSetting = (name, value) => sql(`UPDATE ${config.tablePrefix}system_settings SET setting_value='${value.replace(/'/g, "''")}' WHERE setting_name='${name}'`);
@@ -1623,17 +1623,21 @@ function check(name, ok, detail = '') {
                 (99926, 'document', 'text/html', 'smoke url links', 0, 0, 1, 0, 'smoke-url-links', 0,
                     '<i>99921=[~99921~]</i><i>99922=[~99922~]</i><i>99923=[~99923~]</i><i>99924=[~99924~]</i><i>99925=[~99925~]</i><i>99929=[~99929~]</i>')`);
             Object.entries(urlSettings).forEach(([name, value]) => setSetting(name, value));
-            await refreshCache(page);
-            const links = await (await fetch(config.base + '/index.php?id=99926', { headers: { 'Accept-Language': 'ja' } })).text();
-            for (const [, id, url] of links.matchAll(/<i>(\d+)=([^<]*)<\/i>/g)) {
-                // 2 回開き、2 回めは URL と文書の対応の DB のキャッシュ（docid_by_uri）から引く
-                const opened = [];
-                for (let n = 0; n < 2; n++) {
-                    const res = await fetch(new URL(url, config.base), { headers: { 'Accept-Language': 'ja' }, redirect: 'manual' });
-                    const text = await res.text();
-                    opened.push(`${res.status}:${(text.match(/smoke-url:\d+/) || ['-'])[0]}`);
+            for (const aliasPath of ['1', '0']) {
+                setSetting('use_alias_path', aliasPath);
+                await refreshCache(page);
+                const links = await (await fetch(config.base + '/index.php?id=99926', { headers: { 'Accept-Language': 'ja' } })).text();
+                idUrls[aliasPath] = {};
+                for (const [, id, url] of links.matchAll(/<i>(\d+)=([^<]*)<\/i>/g)) {
+                    // 2 回開き、2 回めは URL と文書の対応の DB のキャッシュ（docid_by_uri）から引く
+                    const opened = [];
+                    for (let n = 0; n < 2; n++) {
+                        const res = await fetch(new URL(url, config.base), { headers: { 'Accept-Language': 'ja' }, redirect: 'manual' });
+                        const text = await res.text();
+                        opened.push(`${res.status}:${(text.match(/smoke-url:\d+/) || ['-'])[0]}`);
+                    }
+                    idUrls[aliasPath][id] = `${url} ${opened.join(',')}`;
                 }
-                idUrls[id] = `${url} ${opened.join(',')}`;
             }
         } finally {
             sql(`DELETE FROM ${contentTable} WHERE id IN (${urlIds})`);
@@ -1648,8 +1652,8 @@ function check(name, ok, detail = '') {
             99925: '/99925.html 200:smoke-url:99925,200:smoke-url:99925',
             99929: '/99929.html 404:-,404:-',
         };
-        check('フレンドリー URL（エイリアスを使わず、エイリアスのパスを使う）: [~id~] の URL が、親のある文書でもその文書を開く。削除・存在しない ID は 404',
-            JSON.stringify(idUrls) === JSON.stringify(expectedIdUrls), JSON.stringify(idUrls));
+        check('フレンドリー URL（エイリアスを使わない。エイリアスのパスは 1・0）: [~id~] の URL が、親のある文書でもその文書を開く。削除・存在しない ID は 404',
+            ['1', '0'].every(aliasPath => JSON.stringify(idUrls[aliasPath]) === JSON.stringify(expectedIdUrls)), JSON.stringify(idUrls));
 
         await page.context().close();
 

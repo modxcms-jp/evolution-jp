@@ -6507,16 +6507,16 @@ class DocumentParser
             return $this->config('site_start');
         }
 
-        if ($this->config('use_alias_path')) {
-            // makeUrl() の <ID> の URL は親のパスを持たないので、親をたどらずに ID で引く（無ければエイリアスのパスとして探す）
-            if ($this->friendlyUrlUsesId() && preg_match('@\A[1-9][0-9]*\z@', $aliasPath)) {
-                $docId = $this->undeletedDocumentId($aliasPath);
-                if ($docId) {
-                    $cache[$aliasPath] = $docId;
-                    return $docId;
-                }
+        // makeUrl() が作る <ID> の URL は、親のパスもエイリアスも持たないので、まず ID で引く（無ければエイリアスとして探す）
+        if ($this->friendlyUrlUsesId() && alias_as_docid($aliasPath)) {
+            $docId = $this->undeletedDocumentId(alias_as_docid($aliasPath));
+            if ($docId) {
+                $cache[$aliasPath] = $docId;
+                return $docId;
             }
+        }
 
+        if ($this->config('use_alias_path')) {
             if (strpos($aliasPath, '/') !== false) {
                 $_a = explode('/', $aliasPath);
             } else {
