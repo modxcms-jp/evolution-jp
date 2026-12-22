@@ -56,7 +56,24 @@ Web と CLI の違いは、`upgrade()` に渡すオプション（utf8mb4 への
 
 ランナーを先に流すのは、列の長さを縮める処理（`alias` 245、`name` 191）を utf8mb4 への変換より前に済ませないと、索引の長さの上限で変換が失敗するため、また、古い形の `site_revision` を baseline が消してから `create_tables.sql` が今の形で作るため。
 
-新規インストールでは、ランナーでマイグレーションを流さず、すべてを適用済みとして記録する（`markAllApplied()`）。記録は既存のサイトを上げるときと同じく、エラーが無いときだけ行う。新規インストールの並べ方は `install/instprocessor.php` にあり、共有する手順（表の作成・イベント名・`config.inc.php`・要素・非公開の印・メールの文面・`.htaccess`・後片付け）で `EvoSetup` のメソッドを呼ぶ。新規インストールの DB は最初から最終形なので、流す必要がない。
+新規インストールでは、ランナーでマイグレーションを流さず、すべてを適用済みとして記録する（`markAllApplied()`）。記録は既存のサイトを上げるときと同じく、エラーが無いときだけ行う。新規インストールの DB は最初から最終形なので、流す必要がない。新規インストールの手順の並びは `EvoSetup::install()` の 1 か所にあり、Web のインストーラーの実行の段が、画面で選んだ値を渡して呼ぶ。順序は次のとおり。
+
+1. 同梱の要素の見立て
+2. DB の既定の文字セット（下の「DB の既定の文字セット」）
+3. `manager/includes/setup/create_tables.sql`
+4. 初期設定（`default_settings.sql`、あれば `default_settings_custom.sql`）
+5. ここまでに失敗が無ければ、イベント名の同期
+6. ここまでの SQL に失敗があれば、この実行で作った表だけを消して終える（前からあった表には触れない。表の一覧を読めなければ何も消さない）。`config.inc.php` は書かない
+7. `config.inc.php` を書く（書けなければエラーに数えて先へ進む）
+8. `site_id` と、呼ぶ側が渡したときだけサイトの URL（`fixed_site_url`。Web はインストールしたときの URL で、`.env` で `SITE_URL` を決めているときは渡さない）
+9. 同梱の要素
+10. サンプルサイトを選んだときは `sample_data.sql`。失敗したら、ここで終える
+11. 全文書の非公開の印の計算し直し
+12. エラーが無ければ、メールの文面の設定の補いと、すべてのマイグレーションの記録（`markAllApplied()`）。`settings_version` は `'0'`（未保存）のまま
+13. エラーが無ければ、`.htaccess` の確かめ（Web はアップデートと同じく、無ければ置き、規則が無ければ足す）
+14. キャッシュの後片付け
+
+途中で終えたとき（手順 6・10・12 の記録の失敗）は、後片付けをしない。手順 10 と 12 で終えたサイトは、マイグレーションが記録されずアップデート待ちのまま残る（手順 7 で書けていれば `config.inc.php` も残る）。
 
 ランナーは、キャッシュを消さない。消すのは `EvoSetup` の後片付け（`cleanupCaches()`。Web のインストーラー・アップデーターも CLI の `migrate` も、最後に通る）。時刻を過ぎた予約を次の公開側のリクエストで反映させる形で消す（`clearCache(['reflectDueSchedules' => true])`。`assets/docs/cache-mechanism.md` の「TTL と失効」）。
 
@@ -85,7 +102,7 @@ Web と CLI の違いは、`upgrade()` に渡すオプション（utf8mb4 への
 接続の `SET CHARACTER SET utf8mb4` は、`character_set_connection` を DB の既定の文字セットにする。DB の既定が latin1 などのままだと、表が utf8mb4 でも日本語が `?` で保存される。そのため、DB の既定を utf8mb4 にする処理を `EvoUtf8mb4Converter::convertDb()` の 1 つに置き、2 か所から呼ぶ。
 
 - 既存のサイトを上げるときの変換（上の手順 6。`EvoSetup::convertToUtf8mb4()`）: 利用者が変換を選び、表を 1 つでも変えたとき（DB の既定がすでに `utf8mb4_general_ci` なら何もしない）、`ALTER DATABASE ... COLLATE utf8mb4_general_ci` にする
-- 新規インストール: 選んだ文字セットが utf8mb4 で、DB の既定がそうでないとき、表を作る前に、選んだ照合順序で既定を utf8mb4 にする（`prepareDatabaseDefaultForInstall()`）。既定がすでに utf8mb4 なら何もしない（照合順序も変えない）。この変更は既存の表に影響せず、これから作る表の既定だけが変わる
+- 新規インストール: 選んだ文字セットが utf8mb4 で、DB の既定がそうでないとき、表を作る前に、選んだ照合順序で既定を utf8mb4 にする（`EvoSetup::prepareDatabaseDefault()`）。既定がすでに utf8mb4 なら何もしない（照合順序も変えない）。この変更は既存の表に影響せず、これから作る表の既定だけが変わる
 
 `convertDb()` は `ALTER DATABASE` だけを行い、成否を返す。接続の文字セットには触れない。更新の変換では、接続は `config.inc.php` の文字セットで済んでいて、`db()->charset` はセッションの値（表の照合順序から割り出した値）なので、ここで接続をやり直すと、接続が途中から別の文字セットになりうる。新規インストールだけが、変更が成功したあとに `DBAPI::applyConnectionCharset()`（`connect()` と同じ処理）で `SET CHARACTER SET` をやり直し、`character_set_connection` を新しい既定にそろえる。変更の前後の既定はインストールのログに残る。`ALTER DATABASE` の権限が無いなど変更できないときは、インストールを止めず、結果の画面とログで知らせる。
 

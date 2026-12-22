@@ -3,6 +3,7 @@ ini_set('display_errors', 1);
 
 require_once MODX_BASE_PATH . 'manager/includes/config_file.class.inc.php';
 require_once MODX_BASE_PATH . 'manager/includes/element_installer.class.inc.php';
+require_once MODX_BASE_PATH . 'manager/includes/install_log.class.inc.php';
 require_once MODX_BASE_PATH . 'manager/includes/setup.class.inc.php';
 
 function getOption($fieldName)
@@ -531,35 +532,6 @@ function lang_name()
     return sessionv('install_language', browser_lang());
 }
 
-/**
- * 新規インストールで、表を作る前に呼ぶ。選んだ文字セットが utf8mb4 で、DB の既定がそうでないとき、既定を utf8mb4 にする
- * （既定が latin1 などのままだと、接続の character_set_connection がそれになり、日本語が ? で保存される）
- *
- * @return array|null 既定を変えようとしたときの EvoSetup::changeDatabaseDefault() の出来事。変える必要が無ければ null
- */
-function prepareDatabaseDefaultForInstall(EvoSetup $setup)
-{
-    if (sessionv('database_charset') !== 'utf8mb4') {
-        return null;
-    }
-    $convert = new EvoUtf8mb4Converter();
-    if ($convert->getDefaultCharset() === 'utf8mb4') {
-        return null;
-    }
-    $before = [$convert->getDefaultCharset(), $convert->getDefaultCollation()];
-    $event = $setup->changeDatabaseDefault(sessionv('database_collation'));
-    if ($event['status'] === 'failed') {
-        return $event;
-    }
-    // SET CHARACTER SET は character_set_connection を DB の既定にするので、変えたあとの既定でやり直す
-    db()->applyConnectionCharset();
-    log_install_event('Changed the database default charset to utf8mb4', [
-        'from' => $before,
-        'to' => ['utf8mb4', sessionv('database_collation')]
-    ]);
-    return $event;
-}
-
 // インストーラが $_SESSION に書く作業用のキー（SSOT）。アップデート後にログインを保つとき、これだけを消す
 // インストーラで $_SESSION に新しいキーを書くときは、ここにも足す
 function installerSessionKeys()
@@ -664,61 +636,8 @@ function installerAdminPasswordError($password, $confirm)
     );
 }
 
-// インストールのログ（temp/logs/install/）のファイル。実行の段（instprocessor.php）と JSON の入口の両方から使う。
-// ファイルの名前と形はシステムログと同じ（EvoLogFile。先頭の行が PHP の処理を終える、名前に乱数の入った .php）。
-// 用意できなければ ''
-function install_log_path()
-{
-    return install_log_write('')[0];
-}
-
-// ログの用意（ファイルを回す）から追記までを、EvoLogFile の鍵の中で行う。[パス, 書けたか]
-function install_log_write($entry)
-{
-    require_once MODX_BASE_PATH . 'manager/includes/log_file.class.inc.php';
-
-    $root = rtrim(MODX_BASE_PATH, '/') . '/temp/logs/install/';
-    $directory = $root . date('Y/m') . '/';
-    if (!is_dir($directory)) {
-        @mkdir($directory, 0775, true);
-    }
-    install_ensure_logs_htaccess();
-
-    $result = EvoLogFile::append($directory, 'install', date('Y-m-d'), install_log_max_bytes(), $root . '.lock', $entry);
-    return [$result[2] ? $result[0] : '', $result[2]];
-}
-
-function install_ensure_logs_htaccess()
-{
-    $root = rtrim(MODX_BASE_PATH, '/') . '/temp/logs/';
-    if (!is_dir($root) || !is_writable($root)) {
-        return;
-    }
-
-    $htaccess = $root . '.htaccess';
-    if (!is_file($htaccess)) {
-        @file_put_contents($htaccess, "Require all denied\nDeny from all\n", LOCK_EX);
-    }
-}
-
-function install_log_max_bytes()
-{
-    return 104857600;
-}
-
+// インストールのログ（temp/logs/install/）に書く。実行の段（instprocessor.php）と JSON の入口の両方から使う
 function log_install_event($message, array $context = [])
 {
-    $timestamp = date('Y-m-d H:i:s');
-    $entry = "[{$timestamp}] {$message}";
-
-    if ($context) {
-        $encoded = json_encode($context, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-        $entry .= $encoded !== false ? " {$encoded}" : ' ' . var_export($context, true);
-    }
-
-    $entry .= PHP_EOL;
-
-    if (!install_log_write($entry)[1]) {
-        error_log($entry);
-    }
+    EvoInstallLog::write((string) $message, $context);
 }

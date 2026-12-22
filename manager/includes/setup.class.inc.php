@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . '/config_file.class.inc.php';
+require_once __DIR__ . '/db_tables.class.inc.php';
 require_once __DIR__ . '/element_installer.class.inc.php';
 require_once __DIR__ . '/filesystem.class.inc.php';
 require_once __DIR__ . '/htaccess.class.inc.php';
@@ -20,8 +21,8 @@ require_once __DIR__ . '/utf8mb4_converter.class.inc.php';
  * - ログは、コンストラクターに渡した関数（`function (string $message, array $context, string $level): void`）に書く。
  *   $level は info か error（失敗の記録）
  * - アップデートの手順の並びは upgrade() の 1 か所だけに書く。呼ぶ側ごとの違いは upgrade() のオプションで受ける
- * - 新規インストールの並べ方は install/instprocessor.php にあり、アップデートと共有する手順でここのメソッドを呼ぶ
- * - 表の定義・イベント名は manager/includes/setup/、config.inc.php の雛形は EvoConfigFile::templatePath()
+ * - 新規インストールの手順の並びは install() の 1 か所だけに書く。呼ぶ側ごとの違いは install() のオプションで受ける
+ * - 表の定義・イベント名・初期データは manager/includes/setup/、config.inc.php の雛形は EvoConfigFile::templatePath()
  */
 final class EvoSetup
 {
@@ -513,6 +514,271 @@ final class EvoSetup
         return self::event('cleanup', 'ok', $data);
     }
 
+    // ---- 手順（新規インストールだけ） ----
+
+    /**
+     * 表を作る前に呼ぶ。選んだ文字セットが utf8mb4 で、DB の既定がそうでないとき、既定を utf8mb4 にする
+     * （既定が latin1 などのままだと、接続の character_set_connection がそれになり、日本語が ? で保存される）
+     *
+     * @return array|null 既定を変えようとしたときの changeDatabaseDefault() の出来事。変える必要が無ければ null
+     */
+    public function prepareDatabaseDefault(string $charset, string $collation): ?array
+    {
+        if ($charset !== 'utf8mb4') {
+            return null;
+        }
+        $convert = new EvoUtf8mb4Converter();
+        if ($convert->getDefaultCharset() === 'utf8mb4') {
+            return null;
+        }
+        $before = [$convert->getDefaultCharset(), $convert->getDefaultCollation()];
+        $event = $this->changeDatabaseDefault($collation);
+        if ($event['status'] === 'failed') {
+            return $event;
+        }
+        // SET CHARACTER SET は character_set_connection を DB の既定にするので、変えたあとの既定でやり直す
+        db()->applyConnectionCharset();
+        $this->log('Changed the database default charset to utf8mb4', [
+            'from' => $before,
+            'to' => ['utf8mb4', $collation],
+        ]);
+        return $event;
+    }
+
+    /**
+     * システム設定・管理者・ロールなどの初期値（default_settings.sql と、あれば default_settings_custom.sql）。
+     * data の files は流したファイル、errors はこの手順で増えたエラー（databaseResult() と同じ形）
+     */
+    public function installDefaultSettings(EvoSqlParser $parser): array
+    {
+        $this->log('Installing default settings');
+        $results = [self::intoDb($parser, 'default_settings.sql')[1]];
+        if (is_file(__DIR__ . '/setup/default_settings_custom.sql')) {
+            $this->log('Installing custom default settings');
+            $results[] = self::intoDb($parser, 'default_settings_custom.sql')[1];
+        }
+        $data = [
+            'files' => array_column($results, 'file'),
+            'errors' => array_merge([], ...array_column($results, 'errors')),
+        ];
+        return self::event('default_settings', $data['errors'] ? 'failed' : 'ok', $data);
+    }
+
+    /**
+     * サイトを見分ける値（site_id）を作る
+     */
+    public function recordSiteId(): array
+    {
+        $this->log('Creating site_id for fresh installation');
+        db()->replace(
+            ['setting_name' => 'site_id', 'setting_value' => uniqid('')],
+            '[+prefix+]system_settings'
+        );
+        return self::event('site_id', 'ok');
+    }
+
+    /**
+     * サイトの URL（fixed_site_url）を書く。空なら書かない（skipped）。
+     * 値は呼ぶ側が決める（Web はインストールしたときの URL。.env で SITE_URL を決めているときは空を渡す）
+     */
+    public function recordSiteUrl(string $url): array
+    {
+        if ($url === '') {
+            return self::event('site_url', 'skipped');
+        }
+        $this->log('Setting fixed_site_url for fresh installation', ['url' => $url]);
+        db()->replace(
+            ['setting_name' => 'fixed_site_url', 'setting_value' => db()->escape($url)],
+            '[+prefix+]system_settings'
+        );
+        return self::event('site_url', 'ok', ['url' => $url]);
+    }
+
+    /**
+     * サンプルサイトの文書とテンプレート（sample_data.sql）。data の errors はこの手順で増えたエラー（databaseResult() と同じ形）
+     */
+    public function installSampleData(EvoSqlParser $parser): array
+    {
+        $this->log('Installing demo site data');
+        [$status, $data] = self::intoDb($parser, 'sample_data.sql');
+        if ($status === 'failed') {
+            $this->log('Demo site installation failed', ['errors' => $parser->mysqlErrors], 'error');
+        } else {
+            $this->log('Demo site installation completed successfully');
+        }
+        return self::event('sample_data', $status, $data);
+    }
+
+    /**
+     * SQL に失敗したとき、この実行で作った表だけを消す（前からあった表には触れない）。
+     * 作った表が残ると、やり直しの接続のテストで接頭辞の重複になるため。
+     *
+     * data: left（消せなかった表）・skipped（表の一覧を読めず、前からあった表と見分けられないので何も消さなかったか）
+     *
+     * @param string[]|null $before 表を作る前の EvoDbTables::listNames()
+     */
+    public function removeCreatedTables(?array $before): array
+    {
+        $after = EvoDbTables::listNames();
+        if ($before === null || $after === null) {
+            $this->log('Skipped removing tables: could not list tables');
+            return self::event('cleanup_tables', 'skipped', ['left' => [], 'skipped' => true]);
+        }
+        $left = [];
+        foreach (array_diff($after, $before) as $table) {
+            if (!db()->query(sprintf('DROP TABLE IF EXISTS `%s`', str_replace('`', '``', $table)), false)) {
+                $left[] = $table;
+            }
+        }
+        $this->log('Removed tables created by the failed installation', ['left' => $left]);
+        return self::event('cleanup_tables', $left ? 'warning' : 'ok', ['left' => $left, 'skipped' => false]);
+    }
+
+    /**
+     * 本体のマイグレーションをすべて適用済みとして記録する（新規インストールの DB は最初から最終形なので、流さない）。
+     * 記録が済むとアップデート待ちが解けるので、必須の処理がすべて成功したあとに呼ぶ
+     */
+    public function recordAllMigrations(): array
+    {
+        try {
+            (new EvoMigrator())->markAllApplied();
+        } catch (Throwable $e) {
+            $this->log('Failed to record migrations', ['error' => $e->getMessage()], 'error');
+            return self::event('record_migrations', 'failed', ['error' => $e->getMessage()]);
+        }
+        $this->log('Recorded migrations as applied for fresh installation');
+        return self::event('record_migrations', 'ok');
+    }
+
+    // ---- 新規インストールの並べ方 ----
+
+    /**
+     * 空の DB（か、接頭辞の表がどれも空の DB）に、表・初期データ・config.inc.php・同梱の要素を作る。
+     * Web のインストーラーの実行の段が呼ぶ。
+     *
+     * 並び: 同梱の要素の見立て → DB の既定の文字セット → create_tables.sql → 初期設定（default_settings.sql と
+     * default_settings_custom.sql）→ イベント名の同期（ここまでに失敗が無いときだけ）→ ここまでの SQL の確かめ →
+     * config.inc.php → site_id → fixed_site_url → 同梱の要素 → サンプルサイト → 非公開の印の計算し直し →
+     * メールの文面の補い・マイグレーションの記録 → .htaccess → 後片付け。
+     * settings_version は '0'（未保存）のまま残す。
+     *
+     * 途中で終えるのは次のとき（後片付けもしない。errors に数える）:
+     * - SQL の失敗（この実行で作った表だけを消す。removeCreatedTables()。config.inc.php は書かない）
+     * - サンプルサイトの失敗、マイグレーションの記録の失敗（マイグレーションは記録されずアップデート待ちのまま残る。
+     *   config.inc.php は、書けていれば残る）
+     *
+     * config.inc.php を書けない・要素の DB の書き込みの失敗は、errors に数えて先へ進む（マイグレーションは記録しない）。
+     *
+     * @param array $options
+     *   - charset (string)・collation (string): 表の文字セットと照合順序
+     *   - admin (array): 管理者の username・email・password_hash（EvoPasswordPolicy::hash() の値）
+     *   - manager_language (string): 管理画面の言語（初期設定とメールの文面に使う）
+     *   - config (array): config.inc.php に書く DB の値（database_server・database_user・database_password・dbase・
+     *     table_prefix）。database_type と database_connection_charset はここで足す
+     *   - sample_data (bool): サンプルサイトを入れるか
+     *   - elements (?array): 入れる要素。種類 => 名前の配列（sample_data なら installSet に sample を持つ要素、
+     *     どちらでも base を持つ要素も入る）。null か省くと selectedByDefault() に従う
+     *   - site_url (?string): fixed_site_url に書く値。null か空なら書かない
+     *   - htaccess (?array): upgrade() と同じ。null か省くと .htaccess を書き換えず、状態だけを出来事にする
+     * @return array{finished: bool, errors: int, events: array}
+     *   finished は、最後の後片付けまで進んだか（errors があっても真になりうる）
+     */
+    public function install(array $options): array
+    {
+        $result = ['finished' => false, 'errors' => 0, 'events' => []];
+        $charset = (string) ($options['charset'] ?? '');
+        $collation = (string) ($options['collation'] ?? '');
+        $language = (string) ($options['manager_language'] ?? '');
+        $withSample = !empty($options['sample_data']);
+
+        $installer = new EvoElementInstaller();
+        $plan = $this->elementPlan($installer, false);
+
+        $parser = self::sqlParser($charset, $collation);
+        $admin = $options['admin'] ?? [];
+        $parser->adminname = (string) ($admin['username'] ?? '');
+        $parser->adminpassHash = (string) ($admin['password_hash'] ?? '');
+        $parser->adminemail = (string) ($admin['email'] ?? '');
+        $parser->managerlanguage = $language;
+
+        $event = $this->prepareDatabaseDefault($charset, $collation);
+        if ($event !== null) {
+            $result['events'][] = $event;
+        }
+
+        // 失敗したときに、この実行で作った表だけを片付けられるよう、前からある表を控える
+        $tablesBefore = EvoDbTables::listNames();
+
+        $result['events'][] = $this->createTables($parser);
+        $result['events'][] = $this->installDefaultSettings($parser);
+        // 失敗したときは、イベント名の同期に進まない（欠けた表への書き込みで、エラーが重なるため）
+        if (!$parser->installFailed) {
+            $result['events'][] = $this->syncEventNames($parser);
+        }
+        $result['events'][] = $event = $this->databaseResult($parser);
+        if ($event['status'] === 'failed') {
+            $result['errors'] += 1;
+            $result['events'][] = $this->removeCreatedTables($tablesBefore);
+            return $result;
+        }
+
+        $result['events'][] = $event = $this->writeConfig(($options['config'] ?? []) + [
+            'database_type' => 'mysqli',
+            'database_connection_charset' => $charset,
+        ]);
+        if ($event['status'] === 'failed') {
+            $result['errors'] += 1;
+        }
+
+        $result['events'][] = $this->recordSiteId();
+        $result['events'][] = $this->recordSiteUrl((string) ($options['site_url'] ?? ''));
+
+        $names = $options['elements'] ?? null;
+        $result['events'][] = $event = $this->installElements(
+            $installer,
+            $plan,
+            static function (array $item) use ($names, $withSample): bool {
+                if (!is_array($names)) {
+                    return self::selectedByDefault($item);
+                }
+                $selected = $names[$item['manifest']->type()] ?? [];
+                return EvoElementInstaller::isSelected($item['manifest'], is_array($selected) ? $selected : [], false, $withSample);
+            }
+        );
+        $result['errors'] += $event['data']['failures'];
+
+        if ($withSample) {
+            $result['events'][] = $event = $this->installSampleData($parser);
+            if ($event['status'] === 'failed') {
+                $result['errors'] += 1;
+                $this->log('Installation halted after demo data failure', [], 'error');
+                return $result;
+            }
+        }
+
+        $result['events'][] = $this->recalcPrivateFlags();
+
+        if ($result['errors'] === 0) {
+            $result['events'][] = $this->seedMailTexts($language);
+            $result['events'][] = $event = $this->recordAllMigrations();
+            if ($event['status'] === 'failed') {
+                $result['errors'] += 1;
+                return $result;
+            }
+        } else {
+            $this->log('Migrations were not recorded because the installation had errors', ['errors' => $result['errors']], 'error');
+            $result['events'][] = self::event('record_migrations', 'skipped', ['errors' => $result['errors']]);
+        }
+
+        if ($result['errors'] === 0) {
+            $result['events'][] = $this->htaccessEvent($options['htaccess'] ?? null);
+        }
+
+        $result['events'][] = $this->cleanupCaches();
+        $result['finished'] = true;
+        return $result;
+    }
+
     // ---- アップデートの並べ方 ----
 
     /**
@@ -639,15 +905,22 @@ final class EvoSetup
         }
 
         if ($result['errors'] === 0) {
-            $htaccess = $options['htaccess'] ?? null;
-            $result['events'][] = is_array($htaccess)
-                ? $this->ensureHtaccess((string) ($htaccess['base_url'] ?? '/'), (string) ($htaccess['server_software'] ?? ''))
-                : $this->htaccessState();
+            $result['events'][] = $this->htaccessEvent($options['htaccess'] ?? null);
         }
 
         $result['events'][] = $this->cleanupCaches();
         $result['finished'] = true;
         return $result;
+    }
+
+    /**
+     * install()・upgrade() の htaccess のオプションに従い、.htaccess を確かめる（null なら書き換えずに状態だけ）
+     */
+    private function htaccessEvent(?array $htaccess): array
+    {
+        return is_array($htaccess)
+            ? $this->ensureHtaccess((string) ($htaccess['base_url'] ?? '/'), (string) ($htaccess['server_software'] ?? ''))
+            : $this->htaccessState();
     }
 
     private function checkInnodb(string $prefix): array
