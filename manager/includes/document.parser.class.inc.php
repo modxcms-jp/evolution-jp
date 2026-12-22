@@ -498,7 +498,7 @@ class DocumentParser
             return $docId;
         }
 
-        $docId = $this->getIdFromAlias($this->_treatAliasPath($urlWithoutQuery));
+        $docId = $this->getIdFromUriPath($this->_treatAliasPath($urlWithoutQuery));
 
         if (!$docId) {
             return 0;
@@ -4855,7 +4855,7 @@ class DocumentParser
             if (!$alias) {
                 $al = $this->getAliasListing($orgId ? $orgId : $id);
                 $alias = $orgId ? $orgId : $id;
-                if ($this->config('friendly_alias_urls')) {
+                if (!$this->friendlyUrlUsesId()) {
                     if (!$al || !$al['alias']) {
                         return false;
                     }
@@ -4938,6 +4938,15 @@ class DocumentParser
         $cached[$cacheKey] = $url;
 
         return $url;
+    }
+
+    /**
+     * フレンドリー URL の文書の部分に、エイリアスでなく文書の ID を使うか（friendly_alias_urls が「いいえ」）。
+     * makeUrl() は親のパスを付けずに <ID> の URL を作り、getIdFromUriPath() はそれを ID で引く
+     */
+    public function friendlyUrlUsesId()
+    {
+        return $this->config('friendly_urls') && !$this->config('friendly_alias_urls');
     }
 
     /**
@@ -6384,16 +6393,16 @@ class DocumentParser
                     )
                 );
                 if (!db()->count($rs)) {
-                    if (!preg_match('@^[1-9][0-9]*$@', db()->escape($alias))) {
+                    if (!alias_as_docid($alias)) {
                         return false;
                     }
                     $rs = db()->select(
                         'id',
                         '[+prefix+]site_content',
                         sprintf(
-                            "deleted=0 AND parent='%s' AND id='%s'",
+                            "deleted=0 AND parent='%s' AND id=%d",
                             $parent,
-                            db()->escape($alias)
+                            alias_as_docid($alias)
                         )
                     );
                 }
@@ -6417,25 +6426,36 @@ class DocumentParser
             'parent, menuindex'
         );
         $row = db()->getRow($rs);
-        if (!$row) {
-            if (!preg_match('@^[1-9][0-9]*$@', db()->escape($aliasPath))) {
-                return false;
-            }
-            $rs = db()->select(
-                'id',
-                '[+prefix+]site_content',
-                [
-                    where('id', '=', $aliasPath),
-                    'AND deleted=0'
-                ]
-            );
-            $row = db()->getRow($rs);
+        if ($row) {
+            $docId = $row['id'];
+        } elseif (alias_as_docid($aliasPath)) {
+            $docId = $this->undeletedDocumentId(alias_as_docid($aliasPath));
+        } else {
+            return false;
         }
+        if (!$docId) {
+            return false;
+        }
+
+        $cache[$aliasPath] = $docId;
+        return $docId;
+    }
+
+    private function undeletedDocumentId($id)
+    {
+        $rs = db()->select(
+            'id',
+            '[+prefix+]site_content',
+            [
+                where('id', '=', (int) $id),
+                'AND deleted=0'
+            ]
+        );
+        $row = db()->getRow($rs);
         if (!$row) {
             return false;
         }
 
-        $cache[$aliasPath] = $row['id'];
         return $row['id'];
     }
 
@@ -6452,7 +6472,25 @@ class DocumentParser
         if (substr($url, 0, 4) === 'http') {
             $url = preg_replace('@^' . preg_quote(MODX_SITE_URL, '@') . '@', '', $url);
         }
-        return $this->getIdFromAlias(trim($url, '/'));
+        return $this->getIdFromUriPath(trim($url, '/'));
+    }
+
+    /**
+     * URL のパス（接頭辞・接尾辞を外したもの）の文書の ID。
+     * makeUrl() が作る <ID> の URL は親のパスもエイリアスも持たないので、friendlyUrlUsesId() のときは先に ID で引き、
+     * 無ければエイリアスのパスとして探す（getIdFromAlias()）
+     */
+    private function getIdFromUriPath($path)
+    {
+        $docId = alias_as_docid(trim($path, '/'));
+        if ($docId && $this->friendlyUrlUsesId()) {
+            $found = $this->undeletedDocumentId($docId);
+            if ($found) {
+                return $found;
+            }
+        }
+
+        return $this->getIdFromAlias($path);
     }
 
     /*
