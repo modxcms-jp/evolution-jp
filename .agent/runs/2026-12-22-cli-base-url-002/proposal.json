@@ -1,0 +1,13 @@
+{
+    "version": 1,
+    "plan_id": "2026-12-22-cli-base-url",
+    "run_id": "2026-12-22-cli-base-url-002",
+    "skill": "exec-plan-runner",
+    "generated_at": "2026-12-23T02:21:05+09:00",
+    "status": "proposed",
+    "source_files": [
+        "learning.json",
+        "pruning.json"
+    ],
+    "changes": []
+}

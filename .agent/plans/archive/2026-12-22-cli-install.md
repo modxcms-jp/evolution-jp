@@ -36,12 +36,12 @@
 ## Progress
 
 - [x] (2026-12-22) 調査（Web のインストールで行う処理の洗い出し、CLI の起動の道筋、検証の道具）、計画の作成。入口の決まりは推奨の案で書き、Decision Log の「本人に聞くこと」に並べた
-- [ ] 本人の答え（Q1〜Q6）。推奨と違う答えがあれば、段階 4 の Concrete Steps と Validation の該当の行だけを書き換える（段階 1〜3 は答えに依らないので、答えを待たずに進めてよい）
+- [x] (2026-12-22) 本人の答え（Q1〜Q6）は記録が無い。推奨の案で作り、PR 4（#2375）の「備考」に確認待ちと書いてマージされた。推奨と違う答えがあれば、段階 4 の Concrete Steps と Validation の該当の行だけを書き換える（段階 1〜3 は答えに依らないので、答えを待たずに進めてよい）
 - [x] (2026-12-22) 段階 1: 初期データの SQL を移す（PR 1。ブランチ `refactor/485-install-sql-to-core`）。SQL の移動・古い場所を消すマイグレーション（`20261222_100000_remove_install_sql_files`）・比べる道具（`data-snapshot`・`--no-settings`）。基準は main（adf4306fd）で取り、検証の表の A〜H を通した（A・B・H は基準との差が新しいマイグレーションの記録の 1 行だけ。Surprises）。PHPUnit（7.4・8.5）474 件、`.github/scripts/*.php` 0 件、PHP の警告 0、配布 zip +1,020 バイト、`release-archive-check.sh` 0 件
 - [x] (2026-12-22) 段階 2: 新規インストールの並びとインストールのログをコアへ（PR 2。ブランチ `refactor/485-install-steps-to-core`）。`EvoInstallLog`・`EvoSetup::install()` と新規インストールだけの手順 7 つ・`EvoDbTables::listNames()`。Web の実行の段は、アップデートと新規の出来事の出し方を 1 つにまとめた。検証の表の A〜G を通した（A・B・G は基準との差が段階 1 のマイグレーションの記録の 1 行だけ（段階 2 はマイグレーションを足していない）。結果の画面の HTML（CSRF の値を除く）とインストールのログの文の並びが main と同じ。C は画面・残る表（`modx_site_content` だけ）・`config.inc.php` が無いこと・ログが main と同じ。E・F は `verify-upgrade` が通り、main との差が段階 1 のマイグレーションの 1 本だけ。G は PHP 7.4 + MySQL 5.7 で取り直した main と A・C が同じ）。表に無い場面として、サンプルの SQL の失敗（`sample_data.sql` に無い表への INSERT を足す）も 7.4 + 5.7 で main と画面・ログ・DB が同じ。PHPUnit（7.4・8.5）474 件、`.github/scripts/*.php` 0 件、PHP の警告 0、配布 zip は段階 1 から +1,561 バイト（main から +2,581）、`release-archive-check.sh` 0 件
 - [x] (2026-12-22) 段階 3: 事前の確かめと DB の準備をコアへ（PR 3。ブランチ `refactor/485-install-preflight`）。`EvoInstallPreflight`（計画のメソッドと `passwordProblem()`。Surprises）。自己レビューで、`createDatabase()`・`databaseState()` が頭で名前を確かめる（通らなければ `InvalidArgumentException`）、`createDatabase()` の文字セットを照合順序から作る、`connect()` が DB 名を空にする、を直し、`databaseState()`・`createDatabase()` の単体テストを仮の `db()` で足した。`release-required-files.txt` に `install_log.class.inc.php`・`install_preflight.class.inc.php` を足した。Web の接続のテスト 2 つ・事前の確かめ・`isUpGradeable()`・`installerAdminPasswordError()` はこれを呼ぶ。検証の表の A〜M を通した（A・B は基準との差が段階 1 のマイグレーションの記録の 1 行だけ。C・D・E・F・G・I・J・K・L は main（adf4306fd）の画面と並べて同じ。H は DB 名の誤りが main と同じ文、接頭辞 `my-site_` が新しい文で DB は変わらない、空の接頭辞は main と同じく通る（本人の決定。D14）。J は作られたディレクトリと権限も main と同じ。L はアップデートの画面と事前の確かめの行が main と同じで、Web のアップデーターを最後まで通して `verify-upgrade` が通る。M は PHP 7.4 + MySQL 5.7 で A・D・I が main と同じ）。PHPUnit（7.4・8.5）532 件、`.github/scripts/*.php` 0 件（`element-version-lint.php` は release のタグを読む検査で、検証のコンテナからは作業ツリーの git のタグを読めず動かしていない。段階 3 は要素の版に触れていない）、PHP の警告 0、配布 zip は段階 2 から +2,305 バイト（main から +4,983。自己レビューの直しのあと。計画の目安の +2 KiB を 257 バイト超えるのは、名前の確かめを足したクラスの増え）、`release-archive-check.sh` 0 件（22 パス）。直しのあと E・F・G・H を main と並べ直し、A・B の基準との差も変わらないことを確かめた
 - [x] (2026-12-22) 段階 4: `php evo.php install`（PR 4。ブランチ `feat/485-cli-install`。#485 を閉じる）。Q1〜Q6 は本人の答えがまだ無いので推奨の案で作った。答えで変わる決まり（オプションの名前・環境変数・既定値・必須か）は `cli-helpers.php` の `cli_install_values()` の 1 か所にあり、読み取り・足りない値・環境変数との違いの警告・使い方の文はここから作る（状態ごとの終了コードは `install.php` の `install_report_installed()`、フラグは `cli_install_flags()`）。入口（`EVO_CLI_INSTALL`・`init::in_installer()`。D7 の grep で印の場所はほかに増えていなかった）、`gotoSetup()`・`ex_dbapi.php` の CLI の分かれ道、出来事の出し方の移動（`cli_print_setup_event()`・`cli_print_htaccess()`・`cli_print_sql_errors()`）、`commands/install.php`、`InstallArgsTest`（26 件）、`setup-site.js` の既定の CLI と `--web`、夜間の検証の配布 zip の脚に `--web`、ドキュメント。検証の表の A〜AC を通した（Surprises の段階 4 の項）。PHPUnit（7.4・8.5）558 件、`php -l`（7.4・8.5）、`.github/scripts/*.php` 0 件（`element-version-lint.php` は git のある `composer:2` のコンテナで流した）、PHP の警告 0（app の 3 つのコンテナのログとインストールのログ）、配布 zip は段階 3 から +11,123 バイト（main から +16,106。計画の目安の +12 KiB 前後）、`release-archive-check.sh` 0 件（22 パス）
-- [ ] PR 4 のマージのあと、「ExecPlan の実装と検証が完了した」ことを告げ、本人の確認のあとで `.agent/PLANS.md` の「完了処理プロトコル」に従う
+- [x] (2026-12-23) PR 4 のマージのあと、「ExecPlan の実装と検証が完了した」ことを告げ、本人の確認のあとで `.agent/PLANS.md` の「完了処理プロトコル」に従う
 
 ## Surprises & Discoveries
 
@@ -207,7 +207,7 @@ DB のホスト・接頭辞・照合順序・サンプルなしは、Web の画�
 ### 内部の判断（2026-12-22、計画の作成時。Claude）
 
 - **D1. 段階の分け方と順。** 先に Web だけが使う形で処理をコアへ移し（段階 1〜3）、それぞれで Web のインストールの結果が変わらないことを確かめてから、CLI を足す（段階 4）。CLI を先に作ると、Web とコアの両方に同じ処理が並ぶ期間ができ、どちらが正しいかを比べる手段も無い。段階 2（実行の段）と段階 3（その前の画面）は、触る画面のファイルが別で、確かめる場面も別なので分ける。代わりの案: 1 つの PR にまとめる（差分が 2,000 行を超え、Web の結果が変わったときにどの移動が原因か分からない）。
-- **D2. 初期データの SQL の置き場所は `manager/includes/setup/`**（#2352 で表の定義を移した場所。`.agent/plans/2026-12-21-setup-files-to-core.md` の判断で「#485 で同じ所に足す」とした）。`install/` を置かずに配るサイト（Web のインストーラーを最初から公開しない運用）でも、CLI でインストールできるようにする。古い場所に残るファイルは、#2352 と同じく `EvoRetiredFiles` の一覧とマイグレーション 1 本で消す（利用者が手を入れた `default_settings_custom.sql` が消えることは、`deprecations.md` に書く）。名前と中身は変えない。
+- **D2. 初期データの SQL の置き場所は `manager/includes/setup/`**（#2352 で表の定義を移した場所。`.agent/plans/archive/2026-12-21-setup-files-to-core.md` の判断で「#485 で同じ所に足す」とした）。`install/` を置かずに配るサイト（Web のインストーラーを最初から公開しない運用）でも、CLI でインストールできるようにする。古い場所に残るファイルは、#2352 と同じく `EvoRetiredFiles` の一覧とマイグレーション 1 本で消す（利用者が手を入れた `default_settings_custom.sql` が消えることは、`deprecations.md` に書く）。名前と中身は変えない。
 - **D3. 新規インストールの並びは `EvoSetup::install(array $options)` の 1 か所に置く**（アップデートの `upgrade()` と対）。Web と CLI の違いは、渡すオプション（管理者・言語・要素の選択・サンプル・サイトの URL・`.htaccess`）と、出来事の出し方だけにする。今の並び（`install/instprocessor.php:156-312`）と、失敗したときの止め方（SQL の失敗はこの実行で作った表だけを消して止める、設定ファイルを書けなくても先へ進めて記録はしない、サンプルの失敗はそこで止める）を、そのまま移す。止め方を変えるのはこの計画の外。
 - **D4. 事前の確かめと DB の準備は、新しいクラス `EvoInstallPreflight`（`manager/includes/install_preflight.class.inc.php`）に置く。** `EvoSetup` は手順（DB とファイルを変えるもの）と並びを持ち、もう 768 行ある。確かめ（読むだけ）と準備（ディレクトリと DB を作る）は、Web の 3 つの画面と CLI の `--check` が使う別の役割なので、別のクラスにする。代わりの案: `EvoSetup` に足す（1,100 行を超え、読むだけのメソッドと変えるメソッドが混ざる）。
 - **D5. CLI のインストールも、インストールのログ（`temp/logs/install/`）に書く。** システムログは、設定が空で DB につながっていると設定を読みに行く（Surprises）。書き手は `EvoInstallLog`（`manager/includes/install_log.class.inc.php`）に移し、Web の `log_install_event()` はこれを呼ぶだけにする（`install/convert.innodb.php` などの呼び出しは変えない）。PHP のエラーをログに書く受け手（`instprocessor.php:27-91`）も同じクラスへ移し、CLI のインストールでも付ける。
@@ -241,6 +241,12 @@ DB のホスト・接頭辞・照合順序・サンプルなしは、Web の画�
 - **D29. `--check` の行は、`[OK]` を標準出力、`[FAIL]` を標準エラーへ出す**（Q5 の「警告とエラーは標準エラーへ」）。PHP の版の行は、起動（`bootstrap.php`）が mysqli・mbstring を確かめたあとなので、常に `[OK]`
 
 ## Outcomes & Retrospective
+
+2026-12-22 に完了した。PR は 4 本（#2372・#2373・#2374・#2375）で、Issue #485 は閉じた。
+
+- できたこと: `php evo.php install` で、Web の画面を開かずに新規インストールできるようにした。初期データの SQL・手順・事前の確かめは、Web のインストーラーと同じコアの処理を通る。
+- 残したこと: 入力の決まり（Q1〜Q6）は推奨の案で作ってマージした。本人の答えの記録は無い。変えるときに直す場所は `cli-helpers.php` の `cli_install_values()` の 1 か所。
+- 学び: 検証の道具と CI の入口を CLI に替えたとき、それまで通していた確かめ（下限の版での Web のインストーラーなど）が抜けかけた。自己レビューで見つけて戻した。
 
 ## Context and Orientation
 
@@ -432,7 +438,7 @@ PR の題: `feat(cli): php evo.php install を足す`（`Closes #485`）。
 
 ### 配布 zip の大きさ（各段階）
 
-`.github/scripts/build-release-zip.sh` で配布 zip を作り（ホストに `zip` が無ければ `node:22-bookworm` のコンテナで。コマンドは `.agent/plans/2026-12-21-setup-files-to-core.md` の「配布 zip の大きさ」と同じ）、main と比べる。期待: 段階 1 はほぼ 0（移すだけ。マイグレーション 1 本）、段階 2・3 は +2 KiB 以内（クラスが増え、`install/` から同じだけ減る）、段階 4 は +12 KiB 前後（コマンドと補助の関数）。+20 KiB を超えたら理由を PR に書く。`bash .github/scripts/release-archive-check.sh <zip>` が 0 件。
+`.github/scripts/build-release-zip.sh` で配布 zip を作り（ホストに `zip` が無ければ `node:22-bookworm` のコンテナで。コマンドは `.agent/plans/archive/2026-12-21-setup-files-to-core.md` の「配布 zip の大きさ」と同じ）、main と比べる。期待: 段階 1 はほぼ 0（移すだけ。マイグレーション 1 本）、段階 2・3 は +2 KiB 以内（クラスが増え、`install/` から同じだけ減る）、段階 4 は +12 KiB 前後（コマンドと補助の関数）。+20 KiB を超えたら理由を PR に書く。`bash .github/scripts/release-archive-check.sh <zip>` が 0 件。
 
 ## Validation and Acceptance
 

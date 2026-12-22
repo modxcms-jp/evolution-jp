@@ -24,7 +24,7 @@
 - [x] (2026-12-22) 本人の決定: Q1 は (b) 済んだあとも効く、Q2 は (a) 段階 2 はやらない、Q3 は (a) CLI のサイトの URL は今のまま、Q4 は計画の案の文（Decision Log の「本人が決めたこと」）
 - [x] (2026-12-22) 段階 1 の実装（Concrete Steps の 1〜6）。コミットは `feat(cli): migrate と system:upgrade に --base-url を足し、.htaccess を置けるようにする` と `docs(cli): migrate の --base-url と .htaccess の扱いを書く`
 - [x] (2026-12-22) 段階 1 の検証（Validation and Acceptance の表すべて。R1〜R10・S1〜S4・U1・U2・W1・L1・L2 が期待どおり。U1 は Surprises のとおり古い版に見せて確かめた）。PHPUnit は 7.4・8.5 とも 474 件が通り、変えた PHP のファイルは 7.4・8.5 の `php -l` が通り、`.github/scripts/*.php` の lint も通った（`element-version-lint.php` は php のイメージに git が無く動かせない。要素は変えていない）。配布 zip は main の 1,886,316 バイトから 1,887,842 バイト（+1,526 バイト）。`release-archive-check.sh` は 0 件
-- [ ] PR を出す（Artifacts and Notes のブランチ。#2353 を閉じる）
+- [x] (2026-12-22) PR を出す（#2370。マージ済み）
 
 ## Surprises & Discoveries
 
@@ -83,7 +83,11 @@
 
 ## Outcomes & Retrospective
 
-実装後に記載。
+2026-12-22 に完了した。PR は #2370 で、Issue #2353 は閉じた。
+
+- できたこと: `migrate`・`system:upgrade` に `--base-url` を足し、CLI だけのアップデートでも `.htaccess` を置けるようにした。
+- 計画から変わったこと: 本人の決定で段階 2 は行わず、PR は 1 本にした。
+- 学び: CLI のオプションは、使わない場面で渡されたときと、失敗のあとにやり直すときの案内まで決めておく。#2366 とこの計画の 2 回、同じ指摘を受けた。
 
 ## Context and Orientation
 
@@ -102,7 +106,7 @@
 - CLI: `manager/includes/cli/commands/migrate.php` は `htaccess` を渡さない（62-78）。出来事の表示は `migrate_print_event()` の `case 'htaccess'`（294-300）で、警告の文は `... Save the system settings with friendly URLs on in the manager, or run the updater (install/).`。
 - 引数: `cli_migrate_args()`（`manager/includes/cli/cli-helpers.php:429`）が `convert_utf8mb4`・`convert_innodb`・`offset_timezone` を返し、知らない引数は `InvalidArgumentException`。`system:upgrade`（`manager/includes/cli/commands/system-upgrade.php:41-94`）は自分で引数を読み、差し替えのあと `upgrade_run_migrate()` → `upgrade_migrate_command()`（`cli-helpers.php:1031`）→ `upgrade_migrate_options()`（1041）で新しいコードの `migrate` を別のプロセスで動かす。やり直しの案内は `cli_migrate_rerun()`（1061）。
 - 単体テスト: `tests/Unit/UpgradeHelpersTest.php`（`testMigrateCommand`・`testMigrateRerunCarriesTheGivenOptions`・`testMigrateArgsReadsTheOptions`・`testMigrateArgsRejectsInvalidArguments`）、`tests/Unit/HtaccessTest.php`。
-- `system:upgrade` はまだどのリリースにも入っていない（`.agent/plans/2026-12-21-setup-files-to-core.md` の Surprises）。古い `system:upgrade` が `--base-url` を知らない問題は、このコマンドを含む最初のリリースより前に入れれば起きない。
+- `system:upgrade` はまだどのリリースにも入っていない（`.agent/plans/archive/2026-12-21-setup-files-to-core.md` の Surprises）。古い `system:upgrade` が `--base-url` を知らない問題は、このコマンドを含む最初のリリースより前に入れれば起きない。
 
 ### CLI から通る道の洗い出し（2026-12-22）
 

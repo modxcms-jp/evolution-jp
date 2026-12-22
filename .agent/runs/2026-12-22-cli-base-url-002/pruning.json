@@ -1,0 +1,12 @@
+{
+    "version": 1,
+    "plan_id": "2026-12-22-cli-base-url",
+    "run_id": "2026-12-22-cli-base-url-002",
+    "skill": "exec-plan-runner",
+    "generated_at": "2026-12-23T02:21:05+09:00",
+    "budget": {
+        "skill_md_max_lines": 200,
+        "max_loaded_references": 3
+    },
+    "items": []
+}
