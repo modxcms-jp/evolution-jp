@@ -8,7 +8,7 @@ NIST SP 800-63B-4（Section 3.1.1 Passwords）に基づく段階的な改善と�
 | 何を | どこで |
 | --- | --- |
 | 文字数・バイト数・自動生成の文字数と文字集合・推測されやすい値の判定・ハッシュの作り方と照合・差し戻しで残さない項目名 | `manager/includes/password_policy.class.inc.php`（`EvoPasswordPolicy`）。管理画面の言語や DB に頼らないので、インストーラーからも読む |
-| 管理画面のエラー文（理由の名前 → 言語ファイルの文） | `ex_managerapi.php` の `passwordError()`。インストーラーは `install/functions.php` の `installerAdminPasswordError()` |
+| 管理画面のエラー文（理由の名前 → 言語ファイルの文） | `ex_managerapi.php` の `passwordError()`。インストーラーは `install/functions.php` の `installerAdminPasswordError()`（理由の判定は `EvoInstallPreflight::passwordProblem()`。管理者の値をまとめて確かめるのは `EvoInstallPreflight::adminProblem()`） |
 | 保存用のハッシュ | `manager()->hashPassword()`（中身は `EvoPasswordPolicy::hash()`）。インストーラーの管理者は `install/functions.php` の `installerTakeAdminPassword()` が `EvoPasswordPolicy::hash()` を直に使う |
 | 画面の行（HTML） | `manager/actions/permission/mutate_user/user_form_rows.php` の `userFormPasswordRow()` |
 | 画面の動き（JS） | `manager/media/script/password-field.js`（`EvoPasswordField`）。決まりの数と文字集合は `EvoPasswordPolicy::clientConfig()` を `js_value()` で受ける |

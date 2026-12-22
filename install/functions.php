@@ -4,6 +4,7 @@ ini_set('display_errors', 1);
 require_once MODX_BASE_PATH . 'manager/includes/config_file.class.inc.php';
 require_once MODX_BASE_PATH . 'manager/includes/element_installer.class.inc.php';
 require_once MODX_BASE_PATH . 'manager/includes/install_log.class.inc.php';
+require_once MODX_BASE_PATH . 'manager/includes/install_preflight.class.inc.php';
 require_once MODX_BASE_PATH . 'manager/includes/setup.class.inc.php';
 
 function getOption($fieldName)
@@ -69,103 +70,6 @@ function is_iis()
     return strpos($_SERVER['SERVER_SOFTWARE'], 'IIS') ? true : false;
 }
 
-/**
- * 主要テーブルのリストを取得
- *
- * システムの動作に必須のテーブルを返す。
- * これらのテーブルが1つでも欠けている場合は新規インストールとみなす。
- *
- * @return array アップグレード判定に使用する主要テーブルのリスト
- */
-function getRequiredTables()
-{
-    return [
-        '[+prefix+]system_settings',    // グローバル設定（最も基本的なテーブル）
-        '[+prefix+]site_content',       // リソース
-        '[+prefix+]site_templates',     // テンプレート
-        '[+prefix+]site_snippets',      // スニペット
-        '[+prefix+]site_plugins',       // プラグイン
-        '[+prefix+]site_tmplvars',      // テンプレート変数
-        '[+prefix+]site_htmlsnippets'   // チャンク
-    ];
-}
-
-/**
- * 主要テーブルがすべて存在するかチェック
- *
- * @return bool すべてのテーブルが存在する場合true
- */
-function checkAllTablesExist()
-{
-    if (!db()->isConnected()) {
-        return false;
-    }
-
-    // DB名が設定されていない場合はfalse
-    if (!db()->dbname) {
-        return false;
-    }
-
-    // エラーを抑制してテーブル存在確認
-    foreach (getRequiredTables() as $table) {
-        try {
-            if (!db()->tableExists($table)) {
-                return false;
-            }
-        } catch (Exception $e) {
-            // テーブル確認に失敗した場合もfalse
-            return false;
-        }
-    }
-
-    return true;
-}
-
-/**
- * 接頭辞が付いたテーブルの名前を返す（接頭辞の _ や % は文字どおりに一致させる）
- *
- * @param string $table_prefix
- * @return array|null 一覧を取得できなかったときは null
- */
-function prefixedTables($table_prefix)
-{
-    $like = str_replace(['\\', '_', '%'], ['\\\\', '\\_', '\\%'], $table_prefix);
-    $rs = db()->query(sprintf("SHOW TABLES LIKE '%s%%'", db()->escape($like)), false);
-    if (!$rs) {
-        return null;
-    }
-    $tables = [];
-    while ($row = db()->getRow($rs, 'num')) {
-        $tables[] = $row[0];
-    }
-    return $tables;
-}
-
-/**
- * 接頭辞が付いたテーブルのどれかに、1行でもデータが入っているか
- * 中身を確かめられなかったテーブルがあるときも、入っているものとみなす
- *
- * @param string $table_prefix
- * @return bool
- */
-function prefixedTablesHaveRows($table_prefix)
-{
-    $tables = prefixedTables($table_prefix);
-    if ($tables === null) {
-        return true;
-    }
-    foreach ($tables as $table) {
-        $rs = db()->query(
-            sprintf('SELECT 1 FROM `%s` LIMIT 1', str_replace('`', '``', $table)),
-            false
-        );
-        if (!$rs || db()->count($rs)) {
-            return true;
-        }
-    }
-    return false;
-}
-
 function managerConfigExists()
 {
     return EvoConfigFile::exists();
@@ -208,7 +112,7 @@ function guardInstallerRequest()
 /**
  * アップグレード可能かどうかを判定
  *
- * 判定ルール: 主要テーブルが存在すればアップグレード、存在しなければ新規インストール
+ * 判定ルール: 主要テーブル（EvoInstallPreflight::requiredTables()）が存在すればアップグレード、存在しなければ新規インストール
  *
  * @return int アップグレード可能なら1、新規インストールなら0
  */
@@ -244,7 +148,7 @@ function isUpGradeable()
     db()->connect();
 
     // 主要テーブルの存在確認 - これだけが判定基準
-    if (!checkAllTablesExist()) {
+    if (!EvoInstallPreflight::requiredTablesExist()) {
         return 0;
     }
 
@@ -621,7 +525,7 @@ function installerAdminPasswordError($password, $confirm)
     if ($password !== $confirm) {
         return lang('alert_adminpassword_mismatch');
     }
-    $reason = EvoPasswordPolicy::check($password, [
+    $reason = EvoInstallPreflight::passwordProblem($password, [
         (string) sessionv('adminname', ''),
         (string) sessionv('adminemail', ''),
     ]);

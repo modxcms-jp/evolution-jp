@@ -21,17 +21,8 @@ if (!$host) {
     ));
 }
 
-// 既存の接続を強制的にクリア（connect() は isConnected() チェックで既存接続があると即座に return true してしまう）
-if (db()->conn) {
-    db()->conn->close();
-    db()->conn = null;
-}
-
-// 明示的に接続情報を渡す（タイムアウト2秒）。空の欄は空のまま使い、保存済みの接続情報に戻さない
-db()->hostname = (string) $host;
-db()->username = (string) $username;
-db()->password = (string) $password;
-$connected = db()->connect($host, $username, $password, '', 2);
+// 空の欄は空のまま使い、保存済みの接続情報に戻さない
+$connected = EvoInstallPreflight::connect((string) $host, (string) $username, (string) $password);
 
 // connect() の戻り値をチェック（isConnected() ではなく）
 if (!$connected) {
@@ -55,48 +46,18 @@ echo sprintf(
     lang('status_connecting') . $output
 );
 
-$script = '<script>
+?>
+<script>
 (function() {
-    const characters = {' . getCollations() . "};
+    const collations = <?= js_value(EvoInstallPreflight::installableCollations()) ?>;
     const sel = document.getElementById('collation');
 
-    for (const [value, name] of Object.entries(characters)) {
+    for (const value of collations) {
         const opt = document.createElement('option');
         opt.value = value;
-        opt.text = name;
+        opt.text = value;
         opt.selected = (value === 'utf8mb4_general_ci');
         sel.appendChild(opt);
     }
 })();
-</script>";
-echo $script;
-
-function getCollations()
-{
-    $rs = db()->query("SHOW COLLATION LIKE 'utf8%'");
-    $collations = [];
-    while ($row = db()->getRow($rs)) {
-        if (isSafeCollation($row['Collation'])) {
-            $collations[] = sprintf("%s:'%s'", $row['Collation'], $row['Collation']);
-        }
-        //$row['Charset'];
-    }
-    return implode(',', $collations);
-}
-
-function isSafeCollation($collation)
-{
-    if (strpos($collation, '_general_c') !== false) {
-        return true;
-    }
-
-    if (strpos($collation, '_unicode_c') !== false) {
-        return true;
-    }
-
-    if (strpos($collation, '_bin') !== false) {
-        return true;
-    }
-
-    return false;
-}
+</script>

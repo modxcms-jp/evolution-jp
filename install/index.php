@@ -75,7 +75,7 @@ if ($action === 'mode') {
     sessionv('*is_upgradeable', 0);
 } elseif (db()->isConnected() && sessionv('dbase')) {
     // DB接続済み かつ DB名が設定されている場合のみテーブル確認
-    sessionv('*is_upgradeable', checkAllTablesExist() ? 1 : 0);
+    sessionv('*is_upgradeable', EvoInstallPreflight::requiredTablesExist() ? 1 : 0);
 } else {
     // それ以外は新規インストール
     sessionv('*is_upgradeable', 0);

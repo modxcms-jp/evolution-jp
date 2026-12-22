@@ -9,6 +9,8 @@ install/index.php
 install/instprocessor.php
 manager/includes/config_file.class.inc.php
 manager/includes/setup.class.inc.php
+manager/includes/install_log.class.inc.php
+manager/includes/install_preflight.class.inc.php
 manager/includes/setup/create_tables.sql
 manager/includes/setup/system_eventnames.sql
 manager/includes/setup/config.inc.tpl
