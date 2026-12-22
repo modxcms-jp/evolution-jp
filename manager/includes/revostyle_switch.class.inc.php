@@ -79,7 +79,8 @@ final class EvoRevoStyleSwitch
 
     /**
      * RevoStyle になっている manager_theme を、システム設定とユーザーごとの設定の両方で切り替え先にする。
-     * 1 つのトランザクションで替える。読み書きに失敗したら、何も替えずに例外を投げる
+     * 1 つのトランザクションで替える。読み書きに失敗したら、何も替えずに例外を投げる。
+     * トランザクションの効かない MyISAM の表では、システム設定だけ替わって残ることがある（残りは、CLI の migrate をもう一度実行すれば替わる）
      *
      * @return array{system: bool, users: int} system はシステム設定を替えたか、users は替えたユーザーの数
      */
