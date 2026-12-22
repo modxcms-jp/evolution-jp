@@ -74,6 +74,15 @@ if (sessionv('is_upgradeable')) {
         $ph['has_offset_timezone_option'] = 1;
     }
 }
+$ph['revostyle_switch_option'] = '';
+$ph['has_revostyle_switch_option'] = 0;
+if (sessionv('is_upgradeable')) {
+    require_once MODX_CORE_PATH . 'revostyle_switch.class.inc.php';
+    if (EvoRevoStyleSwitch::pending()) {
+        $ph['revostyle_switch_option'] = block_revostyle_switch_option($ph) . "\n";
+        $ph['has_revostyle_switch_option'] = 1;
+    }
+}
 $ph['object_list'] = show_object_list($ph) . "\n";
 
 echo evo()->parseText(
@@ -90,7 +99,8 @@ function show_object_list($ph)
     );
     if (trim($objects) === '') {
         // 「$lastInstallTime だけを更新する」の文は、下に選ぶ欄があるときは出さない（選ぶ欄と食い違う）
-        if (empty($ph['has_utf8mb4_conversion_option']) && !empty($ph['has_offset_timezone_option'])) {
+        if (empty($ph['has_utf8mb4_conversion_option'])
+            && (!empty($ph['has_offset_timezone_option']) || !empty($ph['has_revostyle_switch_option']))) {
             return '';
         }
         $langKey = !empty($ph['has_utf8mb4_conversion_option']) ? 'no_update_options_with_utf8mb4' : 'no_update_options';
@@ -197,6 +207,24 @@ TPL;
     $ph['convert_checked'] = $convert ? 'checked' : '';
     $ph['skip_checked'] = $convert ? '' : 'checked';
     $ph['utf8mb4_conversion_table_list'] = $utf8mb4Details['table_list_html'];
+    return evo()->parseText($tpl, $ph);
+}
+
+// 管理画面のテーマが RevoStyle のサイト（EvoRevoStyleSwitch::pending()）だけ、AuroraFlow に切り替えるかを聞く（#2358）。既定は切り替える
+function block_revostyle_switch_option($ph)
+{
+    $switch = sessionv('switch_revostyle', 1);
+
+    $tpl = <<< TPL
+<h3>[+revostyle_switch_title+]</h3>
+<p>[+revostyle_switch_explain+]</p>
+<p>
+    <label><input type="radio" name="switch_revostyle" value="1" [+switch_checked+] />&nbsp;[+revostyle_switch_enable+]</label><br />
+    <label><input type="radio" name="switch_revostyle" value="0" [+keep_checked+] />&nbsp;[+revostyle_switch_keep+]</label>
+</p>
+TPL;
+    $ph['switch_checked'] = $switch ? 'checked' : '';
+    $ph['keep_checked'] = $switch ? '' : 'checked';
     return evo()->parseText($tpl, $ph);
 }
 
