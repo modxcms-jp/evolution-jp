@@ -15,7 +15,7 @@
 - [x] (2026-12-23) PR 1: 下ごしらえ（`recDebugInfo()` のファイル名の判定）・段階 0・段階 1 `tv`・段階 2 `log-error`・段階 3 `utility` と `misc`
 - [x] (2026-12-23) PR 2: 段階 0・段階 4 `url-alias`・段階 5 `document-tree`・段階 6 `element-exec`
 - [x] (2026-12-23) PR 3: 段階 0・段階 7 `tag-parse`・段階 8 `request-response`（#2074 の実装より前に main へ）
-- [ ] PR 4: 段階 0・段階 9 `auth-user`・段階 10 `cache-config`・段階 11 subparser のトレイトの廃止と片付け（`Closes #2059`）
+- [x] (2026-12-23) PR 4: 段階 0・段階 9 `auth-user`・段階 10 `cache-config`・段階 11 subparser のトレイトの廃止と片付け（`Closes #2059`）
 
 ## Surprises & Discoveries
 
@@ -41,6 +41,7 @@
 - 2026-12-23 (Claude): 移す作業は手で切り貼りせず、PHP の字句解析（`token_get_all()`）でメソッドを直前のコメントごと切り出すスクリプト（作業用。リポジトリに入れない）で行う。写し間違いが起きず、途中で main が進んでも同じ手順でやり直せる。
 - 2026-12-23 (Claude): `smoke.js` の通し（約 6 分）は段階ごとでなく、PR の最後の段階で 1 回流す。段階ごとには、一覧の比較・構文・lint・`patrol.js`・`tag-regression.js`・`evo.php health:check`・システムログを見る。移しただけであることは `bodies` の比較で決まり、画面の確かめは組み合わせの壊れを見るためのものなので。
 - 2026-12-23 (Claude): `AGENTS.md`・`architecture.md` は段階 8 でなく PR 4 で直す。書くトレイトの一覧が、実際のファイルとそろうのが PR 4 のため。
+- 2026-12-23 (Claude): PR 4 は、紐づけたブランチ `refactor/2059-parser-traits` でなく、続きの `refactor/2059-parser-traits-4` から `Closes #2059` で出す。紐づけたブランチは 2026-12-18 の main から分かれていて、積んだ PR の先頭に使えないため。base が main に切り替わってからマージすれば、本文の `Closes` で Issue は閉じる。
 - 2026-12-23 (Claude): 増えた 4 つの置き場所。`friendlyUrlUsesId`・`undeletedDocumentId`・`getIdFromUriPath` は URL から文書を引く処理なので `url-alias`、`rememberLogin` は前に決めたとおり `auth-user`。
 - 2026-12-23 (Claude): #1893 が済んだので PR 4 の待ちは無い。PR は計画どおり 4 本に分け、前の PR のブランチを base にして積む。
 
@@ -78,6 +79,9 @@
    - (c) release/1.3.x にも同じ分割を入れ、構造をそろえる。cherry-pick はそのまま通るが、保守のブランチに約 1 万行の移動が入り、「大きい修正は main で 1 週使ってから」の扱いになる。
 
 ## Outcomes & Retrospective
+
+- (2026-12-23) 4 本の PR まで実装した（マージ待ち）。本体は 359 行（定数・プロパティ・`__get`・`__call`・`__construct`・`loadExtension`）になり、336 メソッドが 11 本のトレイトに分かれた。全段階で `signatures`・`bodies` に差は無い。
+- 表側のトップと 404 の応答の中央値（50 回）は、main が 4.7 / 4.8 ms、分けたあとが 4.6 / 4.9 ms で、差は揺れの範囲（OPcache が有効な検証環境）。
 
 ## Context and Orientation
 
@@ -372,6 +376,7 @@ PR 4 のマージで、次がすべて見えれば完了。
 ## Artifacts and Notes
 
 - Issue: #2059
+- PR: PR 1 は #2395、PR 2 は #2396、PR 3 は #2397、PR 4 はブランチ `refactor/2059-parser-traits-4`（前の PR のブランチを base にして積む）
 - ブランチ: `refactor/2059-parser-traits`（`gh issue develop` で Issue に紐づけ済み。この計画の記録と PR 4 に使う）。PR 1〜3 は紐づけないブランチ `refactor/2059-parser-traits-1`〜`-3`
 - 対象: `manager/includes/document.parser.class.inc.php`、`manager/includes/traits/`（`document.parser.subparser.trait.php` は消す）、`manager/includes/retired_files.class.inc.php`、`manager/includes/migrations/`
 - 直す docs: `AGENTS.md`（DocumentParser の節）、`assets/docs/architecture.md`、`drafts.md`、`password-policy.md`、`permissions.md`、`core-issues.md`、`testing.md`、`deprecations.md`
