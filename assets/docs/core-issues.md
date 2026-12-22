@@ -214,7 +214,7 @@
 ## グローバル設定の「ベースURL」（base_url）が実行時に使われない
 
 - **発見日**: 2026-12-22
-- **発見元**: CLI のアップデートで .htaccess を置けるようにする ExecPlan（`.agent/plans/2026-12-21-cli-base-url.md`、#2353）の、CLI から通る道の洗い出し
+- **発見元**: CLI のアップデートで .htaccess を置けるようにする ExecPlan（`.agent/plans/archive/2026-12-22-cli-base-url.md`、#2353）の、CLI から通る道の洗い出し
 - **ファイル**: `manager/includes/settings_form.definition.inc.php`（`base_url` の欄）、`manager/includes/lang/ja.php`・`en.php`（`base_url_message`）、`manager/includes/document.parser.class.inc.php`（`getSettings()`）、`manager/includes/cache_sync.class.php`（`publishBasicConfig()` の `$base_url`）、`manager/includes/backup_manager.class.inc.php`・`sql_dump.class.inc.php`（`base_url` の行の置き換え）
 - **課題**: システム設定の「ベースURL」は、DB の値を欄に出して保存する（行が無ければ `default.config.php` の `MODX_BASE_URL`）。説明は「MODXの設置ディレクトリです。空なら自動で決めますが、値を書いておくことをおすすめします」だが、`getSettings()` は DB の値を読んだあと `config['base_url']` を必ず `MODX_BASE_URL`（リクエストから決めた値）で上書きするので、書いた値はどこにも効かない。`publishBasicConfig()` が `basicConfig.php` に書き出す `$base_url` も、読むところが無い。画面は DB の値を出して保存し直すので、サイトを別の場所へ動かすと古い値が残り続ける。CLI のように設置場所を知らない入口が、この値を設置場所として使うこともできない
 - **改善案**: 欄を、書き込めない表示（今の設置場所と `[(base_url)]` の使い方）に替えるか外し、`basicConfig.php` の `$base_url` の書き出しをやめる。DB の行は残っていても害が無いので、消すかは空の行だけにするかを含めて別に決める（`backup_manager`・`sql_dump` の置き換えは、行が残る古いダンプのために残す）。将来 CLI に設置場所の正本を作るときも、この設定を流用しない
@@ -223,7 +223,7 @@
 ## インストール前のサイトや DB につながらないとき、CLI が何も出さずに終了コード 0 で終わる [解決済] 2026-12-22（#485）
 
 - **発見日**: 2026-12-22
-- **発見元**: CLI のインストーラーの ExecPlan（`.agent/plans/2026-12-22-cli-install.md`、#485）の、CLI の起動の道筋の調べ
+- **発見元**: CLI のインストーラーの ExecPlan（`.agent/plans/archive/2026-12-22-cli-install.md`、#485）の、CLI の起動の道筋の調べ
 - **ファイル**: `manager/includes/extenders/ex_dbapi.php`（設定ファイルが無いときの `gotoSetup()` の呼び出し、接続の失敗の `exit('Cannot access db ...')`）、`manager/includes/document.parser.class.inc.php`（`gotoSetup()`）、`manager/includes/cli/bootstrap.php`
 - **課題**: 設定ファイル（`manager/includes/` の `config.inc.php`）が無い（または `$lastInstallTime` が無い）サイトで `php evo.php <コマンド>` を動かすと、`DocumentParser` を作る途中で `gotoSetup()` に入る。CLI の `SCRIPT_NAME` は `/evo.php` なので、`install/index.php` があれば `header('Location: ...')`（CLI では何もしない）のあと `exit()`、無ければ `exit('Not installed.')` で終わり、どちらも終了コード 0。検証用のイメージで `php evo.php help`・`php evo.php db:tables` が出力なしの終了コード 0 になることを確かめた。DB に接続できないときの `exit('Cannot access db ...')` も、標準出力に出して終了コード 0 になる。CI やスクリプトから CLI を動かすと、失敗に気づけない
 - **改善案**: `gotoSetup()` と `ex_dbapi.php` の接続の失敗に CLI の分かれ道を足し、標準エラーに理由（インストールしていないなら `php evo.php install` の案内）を出して終了コード 1 にする。Web の動き（リダイレクト・文）は変えない

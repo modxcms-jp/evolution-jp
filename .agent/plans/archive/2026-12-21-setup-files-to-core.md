@@ -19,7 +19,7 @@
 - [x] (2026-12-21) 本人の答え: Q1 は消す、1.2 系以前の DB の CLI 対応は別の Issue（起票済み。#2352 の次、#2353 の前）
 - [x] (2026-12-21) 段階 1: 定義とクラスをコアへ移す（PR 1。ブランチ `refactor/2352-move-setup-files`）。検証の表の A〜K、PHPUnit（7.4・8.5）、lint、配布 zip（main 比 +401 バイト、`release-archive-check.sh` 0 件）を通した。結果は下の「段階 1 の検証で分かったこと」
 - [x] (2026-12-21) 段階 2: CLI の `--convert-innodb`（PR 2。#2352 を閉じる）。手順 1〜8 を実装し、検証の表の A〜I、PHPUnit（7.4・8.5。427 件）、`php -l`（7.4・8.5）、lint、配布 zip（段階 1 比 +2,486 バイト、`release-archive-check.sh` 0 件）を通した。結果は下の「段階 2 の検証で分かったこと」
-- [ ] PR 2 を出す（段階 1 のマージ前なら base は `refactor/2352-move-setup-files`）
+- [x] (2026-12-21) PR 2 を出す（#2366。マージ済み。段階 1 は #2365）
 
 ## Surprises & Discoveries
 
@@ -115,6 +115,12 @@
 - **コメントに移した経緯を書かない。** 「install/ から移した」のような文は、コミットと PR に書く。docs には今の置き場所だけを書く。
 
 ## Outcomes & Retrospective
+
+2026-12-21 に完了した。PR は 2 本（#2365・#2366）で、Issue #2352 は閉じた。
+
+- できたこと: アップデートで読む表の定義・雛形・変換のクラスをコアへ移し、`install/` が無いサイトでも CLI の `migrate` が動くようにした。`migrate`・`system:upgrade` に `--convert-innodb` を足した。
+- 計画から変わったこと: 無し。baseline を通していない DB を CLI で上げる件は、計画のとおり別の Issue（#2362）で行った。
+- 学び: インストーラーが読むファイルを移すと、配布物の必須ファイルの一覧（`.github/scripts/release-required-files.txt`）も変わる。この計画に続く #485 でも同じ漏れが出た。
 
 ## Context and Orientation
 

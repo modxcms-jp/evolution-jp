@@ -743,6 +743,38 @@
             "added_at": "2026-12-20T15:40:00+09:00",
             "last_used_at": "2026-12-20T15:40:00+09:00",
             "source": "2026-12-20-retire-topmenu-settings-001"
+        },
+        {
+            "id": "change-094",
+            "location": ".agent/agents/worker.md",
+            "status": "adopted",
+            "added_at": "2026-12-23T02:30:00+09:00",
+            "last_used_at": "2026-12-23T02:30:00+09:00",
+            "source": "2026-12-21-setup-files-to-core-001"
+        },
+        {
+            "id": "change-095",
+            "location": ".claude/skills/adaptive-validation-runner/references/upgrade-fixtures.md",
+            "status": "adopted",
+            "added_at": "2026-12-23T02:31:00+09:00",
+            "last_used_at": "2026-12-23T02:31:00+09:00",
+            "source": "2026-12-21-cli-upgrade-old-db-001"
+        },
+        {
+            "id": "change-096",
+            "location": ".agent/agents/worker.md",
+            "status": "adopted",
+            "added_at": "2026-12-23T02:32:00+09:00",
+            "last_used_at": "2026-12-23T02:32:00+09:00",
+            "source": "2026-12-22-cli-base-url-001"
+        },
+        {
+            "id": "change-097",
+            "location": ".agent/agents/planner.md",
+            "status": "adopted",
+            "added_at": "2026-12-23T02:33:00+09:00",
+            "last_used_at": "2026-12-23T02:33:00+09:00",
+            "source": "2026-12-22-cli-install-001"
         }
     ]
 }

@@ -1,0 +1,22 @@
+{
+    "version": 1,
+    "plan_id": "2026-12-22-cli-install",
+    "run_id": "2026-12-22-cli-install-001",
+    "skill": "exec-plan-runner",
+    "generated_at": "2026-12-23T02:33:00+09:00",
+    "status": "proposed",
+    "source_files": [
+        "learning.json",
+        "pruning.json"
+    ],
+    "changes": [
+        {
+            "id": "change-097",
+            "action": "add",
+            "target": ".agent/agents/planner.md",
+            "summary": "検証の道具や CI の入口を差し替えるときは、差し替える前に、今の入口が通している確かめ（PHP・DB の版、Web と CLI、対象の系列）の一覧を作り、差し替えたあとも全部が残るかを比べる",
+            "source_ref": "finding-001",
+            "confidence": "high"
+        }
+    ]
+}

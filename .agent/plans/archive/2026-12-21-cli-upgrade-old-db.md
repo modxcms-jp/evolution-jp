@@ -20,7 +20,7 @@ CLI は対話を出さない。選ぶ必要があるのにオプションが無�
 - [x] (2026-12-21) 段階 1: `--offset-timezone`（PR 1。紐づけないブランチ `feat/2362-offset-timezone-option`）。実装・docs・O1〜O14 の検証まで。PHPUnit（7.4・8.5）445 件が通る。配布 zip は main より 1,382 バイト大きい（1,884,873 → 1,886,255）
 - [x] (2026-12-21) 段階 2 の実装・docs・検証（V1〜V13・K・M）。PHPUnit（7.4・8.5）446 件が通る。配布 zip は main より 1,401 バイト大きい（1,884,873 → 1,886,274。段階 1 のブランチより 185 バイト小さい）
 - [x] (2026-12-21) 段階 2: V7 の扱いは #2368 に分けた（Decision Log）。自己レビューの指摘で、1.0.0J〜1.0.6J の DB をキャッシュの索引なしで上げると起動処理が止まる不具合（`reloadChunks()` の `published`）を直した（Surprises）
-- [ ] 段階 2: PR 2 を出す（紐づけたブランチ `feat/2362-cli-upgrade-old-db`。#2362 を閉じる）
+- [x] (2026-12-21) 段階 2: PR 2 を出す（#2369。マージ済み。段階 1 は #2367）
 
 ## Surprises & Discoveries
 
@@ -80,6 +80,12 @@ CLI は対話を出さない。選ぶ必要があるのにオプションが無�
 - 2026-12-21 / worker（段階 1）: **そのサイトで選べない値の文は、`does not apply to this site.` の 1 行に、付けなかったときと同じ文（`failureMessage()` と `scheduleHint()`）を続ける。** 選べる値だけを出す別の形を作らない。
 
 ## Outcomes & Retrospective
+
+2026-12-21 に完了した。PR は 2 本（#2367・#2369）で、Issue #2362 は閉じた。
+
+- できたこと: 1.0.0J 以降の DB を `php evo.php migrate` だけで上げられるようにした。時差の直し方は `--offset-timezone` で選べる。
+- 残したこと: 1.0.0J より古い DB で、キャッシュの索引が無いと起動処理で止まる件は #2368。
+- 学び: 前の版のキャッシュの索引が残ったまま確かめていて、1.0.0J〜1.0.6J の DB が起動処理で止まることを、自己レビューまで見つけられなかった。
 
 ## Context and Orientation
 
@@ -255,7 +261,7 @@ CLI は対話を出さない。選ぶ必要があるのにオプションが無�
 - Issue: #2362
 - 関連: #2352（install/ の定義をコアへ・`--convert-innodb`。閉）、#2351（utf8mb4 の判定。閉）、#2353（設置場所。この計画の次）、#2277（Web と CLI の手順の共通化）、#2025・#2048（時差の移し替え）
 - ブランチ: 段階 1 `feat/2362-offset-timezone-option`（紐づけない）、段階 2 `feat/2362-cli-upgrade-old-db`（`gh issue develop` で紐づけ済み）
-- 前の計画: `.agent/plans/2026-12-21-setup-files-to-core.md`（Decision Log の「baseline を通していない DB（1.2 系以前）を CLI で上げる見直しは、この Issue に入れない」）
+- 前の計画: `.agent/plans/archive/2026-12-21-setup-files-to-core.md`（Decision Log の「baseline を通していない DB（1.2 系以前）を CLI で上げる見直しは、この Issue に入れない」）
 
 本人が決めたこと（2026-12-21）:
 
