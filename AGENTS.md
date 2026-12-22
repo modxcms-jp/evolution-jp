@@ -131,7 +131,7 @@ fix(db): 実行直前でエスケープ処理を統一
 
 ## DocumentParser
 
-中心: `manager/includes/document.parser.class.inc.php`
+中心: `manager/includes/document.parser.class.inc.php`（プロパティと起動）と、責務ごとのトレイト `manager/includes/traits/document.parser.*.trait.php`（一覧は `assets/docs/architecture.md` の「DocumentParser のファイル」）
 実装時は `executeParser()` / `prepareResponse()` / `parseDocumentSource()` / `postProcess()` のどこに影響するかを必ず明示する。
 
 ---

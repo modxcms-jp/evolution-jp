@@ -3,7 +3,7 @@
 ## 主要エントリポイント
 
 - `index.php` がフロントコントローラとして動作し、`define-path.php` のロード後に `DocumentParser` を生成して `executeParser()` を呼び出します。ここで静的キャッシュの判定や初期タイミングの計測が行われます。
-- `DocumentParser`（`manager/includes/document.parser.class.inc.php`）がフロントエンド表示・管理画面判定・イベント発行・キャッシュ制御を一手に担います。
+- `DocumentParser`（`manager/includes/document.parser.class.inc.php`）がフロントエンド表示・管理画面判定・イベント発行・キャッシュ制御を一手に担います。メソッドは責務ごとのトレイトに分かれています（下の「DocumentParser のファイル」）。
 
 ## リクエストライフサイクル
 
@@ -14,6 +14,26 @@
 4. **テンプレート組み立て**: TV をドキュメントオブジェクトへマージし、`parseDocumentSource()` がテンプレート内の MODX タグを段階的に解析します。
 5. **出力**: `outputContent()` が登録済みスクリプトの注入、`OnLogPageHit`/`OnWebPagePrerender` の発火、レスポンス出力を担当し、`postProcess()` を遅延実行として登録します。
 6. **後処理**: `postProcess()` がキャッシュエントリを生成し、セキュリティメタデータを付与した上でユーザーエージェント別に書き出し、最後に `OnWebPageComplete` を発火します。
+
+## DocumentParser のファイル
+
+クラスの本体（`manager/includes/document.parser.class.inc.php`）は、プロパティと `__construct()`・`loadExtension()` などの起動だけを持ちます。ほかのメソッドは `manager/includes/traits/document.parser.<名前>.trait.php` にあり、本体が先頭で読み込んで `use` します。どのトレイトも同じオブジェクトの状態を共有し、互いの private のメソッドも呼べます。
+
+| 名前 | 入れるもの |
+| --- | --- |
+| `request-response` | 要求の受け取りから出力まで（`executeParser()`・`prepareResponse()`・`outputContent()`・`postProcess()`）、転送、エラーページ、スクリプトの登録 |
+| `tag-parse` | タグの解析（`parseDocumentSource()`・`merge*Content()`）、チャンク、プレースホルダー、修飾子 |
+| `element-exec` | スニペットとプラグインの実行、イベント（`invokeEvent()`）、引数の解析 |
+| `document-tree` | 文書の取得、親子、プレビューの下書き |
+| `url-alias` | URL の組み立て、URL・エイリアスから文書を引く処理 |
+| `auth-user` | ログイン、権限、文書グループ、利用者の情報 |
+| `cache-config` | キャッシュ、設定値、公開状態の更新 |
+| `tv` | テンプレート変数の値、入力欄、`@` の束縛 |
+| `log-error` | ログ、PHP のエラー、メール |
+| `utility` | 対象の責務を持たない道具（文字列・日付・ファイル・言語ファイル） |
+| `misc` | 分類できない古いメソッド。新しいものは入れない |
+
+メソッドを足すときは、扱う対象の責務のトレイトに置きます。1 つのトレイトからだけ呼ぶ private のメソッドは、呼ぶ側と同じトレイトに置きます。
 
 ## 設定ファイル（config.inc.php）と起動の順
 
