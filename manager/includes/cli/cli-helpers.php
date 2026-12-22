@@ -15,6 +15,7 @@ function cli_kv($key, $value)
     echo $key . '=' . json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n";
 }
 
+// コマンドの中で止める。起動や共通の処理から止めるときは exit_with_error()（assets/docs/method-index.md の「エラーで止める」）
 function cli_usage($message, $code = 1)
 {
     cli_err($message);

@@ -32,12 +32,10 @@ $this->db->table_prefix = $config['table_prefix'];
 
 $rs = $this->db->connect();
 if (!$rs) {
-    // CLI では exit() の文が標準出力に出て終了コード 0 になるので、標準エラーと 1 で止める
-    if (PHP_SAPI === 'cli') {
-        fwrite(STDERR, 'Cannot access db' . ($this->db->connectError ? ': ' . $this->db->connectError : '') . "\n");
-        exit(1);
-    }
-    exit('Cannot access db' . ($this->db->connectError ? ': ' . hsc($this->db->connectError) : ''));
+    exit_with_error(
+        'Cannot access db' . ($this->db->connectError ? ': ' . $this->db->connectError : ''),
+        'Cannot access db' . ($this->db->connectError ? ': ' . hsc($this->db->connectError) : '')
+    );
 }
 // alias for backward compatibility
 $this->dbConfig = &$this->db->config;

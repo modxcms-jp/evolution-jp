@@ -58,6 +58,8 @@ php evo.php skill:sync --skill=issue-resolver
 注意: シェル展開が必要な記号（`*` など）を含む場合は引用符で囲むことを推奨します。
 `db:count`・`db:describe`・`db:export --tables=` の表の名前は、接頭辞の付いた名前でも、接頭辞を除いた名前でも渡せます。このサイトの表（接頭辞の付いた表）のうち、渡した名前のとおりの表があればそれを、無ければ接頭辞を付けた名前の表を使います。どちらも無ければエラーで終わります。
 
+コマンドの途中で SQL のエラーなど、処理を止めるエラー（`messageQuit()`）に当たると、中身を文字で標準エラーに出して終了コード 1 で終わります（標準出力には何も足しません）。1 行目が `Error: <メッセージ>` で、続けて分かる項目だけを `Context:`（どこで起きたか）・`Query:`（失敗した SQL）・`Last query:`・`PHP error:`・`File:`・`Source:`・`Trace ID:` の行で出します。同じ内容はシステムログにも残り、`php evo.php log:search <Trace ID>` で探せます。
+
 `db:tables --pattern=` は `LIKE` で評価されます。`db:count --where=` は生 SQL をそのまま渡すため、条件に空白がある場合は引用符で囲んでください。
 `db:export` はデフォルトで `mysqldump` を使用します。`mysqldump` が利用できない環境では `--driver=php` で組み込みの PHP ダンパーに切り替えられます。`--output` なしで実行すると SQL が標準出力へ流れるため、必要に応じてリダイレクトしてください。標準出力へは書きながら流すので、途中で失敗したときは途中までの SQL が出たあと、終了コード 1 で終わります（`mysqldump` と同じ）。
 `db:snapshot` は管理画面のバックアップ管理と同じ保存先へ SQL スナップショットを保存します。中身は管理画面のスナップショットと同じです（ログの表は構造だけ）。保存先はグローバル設定の「ファイル」タブの「スナップショットの保存先」（`snapshot_path`。既定は `temp/backup/`、相対パスはサイトのフォルダから）です。サイトのフォルダの外を指しているときや、作れない・書き込めないときは、別の場所に切り替えずにエラーで終わります（`db:import` も、復元の前の控えを取れないので何もしません）。
@@ -184,7 +186,7 @@ php evo.php skill:sync --skill=issue-resolver
 
 - `config.inc.php` を書き直すと `$lastInstallTime` が変わるので、ログイン中の管理者はログインし直しになります。開発中にマイグレーションを 1 本足して流すだけでも起きます。
 - 次のときは、何も変えずに、理由を標準エラーに表示して終了コード 1 で終わります。
-  - 1.0.0J より古い DB（`site_plugin_events` に `priority` の列が無い）: `This database is from a version older than 1.0.0J and cannot be upgraded to this version. ...`。Web のアップデーターと同じ確かめで、このバージョンへは上げられません。前のサイトのファイルに戻してください。キャッシュの索引（`temp/cache/siteCache.idx.php`）が無いときは、この確かめに届く前に起動処理のエラー（`Error`）で止まります（#2368 で直します）。
+  - 1.0.0J より古い DB（`site_plugin_events` に `priority` の列が無い）: `This database is from a version older than 1.0.0J and cannot be upgraded to this version. ...`。Web のアップデーターと同じ確かめで、このバージョンへは上げられません。前のサイトのファイルに戻してください。キャッシュの索引（`temp/cache/siteCache.idx.php`）が無いときは、この確かめに届く前に起動処理の SQL のエラー（`Error: Execution of a query to the database failed - Unknown column 'pe.priority' in 'ORDER BY'`）を標準エラーに出して終了コード 1 で止まります（DB は変わりません）。
   - InnoDB でない本体の表が残っているのに、`--convert-innodb` を付けていない: `These core tables are not InnoDB: ...` と、表ごとの大きさと合計、`--convert-innodb` の案内を表示します。変換は省けません（変換しないで進むオプションはありません）。
   - `--convert-innodb` を付けたが、DB で InnoDB が使えない: `InnoDB is not available on this database server. ...`。
   - 時差（`server_offset_time`）と PHP の時間帯から時間帯を決められない（時差を時間帯へ移し替えるマイグレーションが未適用のサイトだけ）のに、`--offset-timezone` を付けていない: `Cannot decide site_timezone ...` と、判定に使った時差と PHP の時間帯、そのサイトで選べる `--offset-timezone` の値を表示します（下の「時差の直し方（`--offset-timezone`）」）。そのサイトで選べない値を付けたときは、`--offset-timezone=<値> does not apply to this site.` に続けて同じ文を表示します。
