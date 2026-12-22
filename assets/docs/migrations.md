@@ -39,7 +39,7 @@ CLI の使い方の詳細は [`manager/includes/cli/README.md`](../../manager/in
 
 新規インストールでは、ランナーでマイグレーションを流さず、すべてを適用済みとして記録する（`markAllApplied()`）。記録は上のアップデーターと同じく、最後の手順で、エラーが無いときだけ行う。新規インストールの DB は最初から最終形なので、流す必要がない。
 
-ランナーは、キャッシュを消さない。消すのは呼び出し側（インストーラは最後に、CLI の `migrate` は適用か失敗のあとに）。どちらも、時刻を過ぎた予約を次の公開側のリクエストで反映させる形で消す（`clearCache(['reflectDueSchedules' => true])`。`assets/docs/cache-mechanism.md` の「TTL と失効」）。
+ランナーは、キャッシュを消さない。消すのは呼び出し側（インストーラは最後に、CLI の `migrate` は適用・テーマの変更・失敗のあとに）。どちらも、時刻を過ぎた予約を次の公開側のリクエストで反映させる形で消す（`clearCache(['reflectDueSchedules' => true])`。`assets/docs/cache-mechanism.md` の「TTL と失効」）。
 
 ### RevoStyle から AuroraFlow への切り替え
 
@@ -48,7 +48,7 @@ CLI の使い方の詳細は [`manager/includes/cli/README.md`](../../manager/in
 - アップデーター: オプションの画面で、変更するか・しないかを選ぶ（既定は変更する）。オプションの画面を通らずに処理の画面へ来たときは変更しない
 - CLI の `migrate`: 聞かずに変更し、システム設定を替えたかと、替えたユーザーの数を表示して、システムログに残す。変更したときは `settings_version` もコードの版へ上げる
 
-`AuroraFlow` のフォルダー（`style.php`）がないとき、設定を読み書きできないときは変更せず、警告を表示して先へ進む。変更したあとは `settings_version` が上がっているので、RevoStyle を選び直しても次のアップデートでは変わらない。変更しないを選んだサイトにも二度は聞かない。
+`AuroraFlow` のフォルダー（`style.php`）がないとき、設定を読み書きできないときは変更せず、警告を表示して先へ進む。変更したあとは `settings_version` が上がっているので、RevoStyle を選び直しても次のアップデートでは変わらない。変更しないを選んだサイトにも二度は聞かない。CLI は、変更しなかったときは `settings_version` を上げないので、グローバル設定を一度も保存しないまま、あとで RevoStyle を選んだユーザーのテーマは、次の `migrate` で一度だけ変わる。
 
 ### DB の既定の文字セット
 
