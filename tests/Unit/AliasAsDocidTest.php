@@ -4,7 +4,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * #2377: エイリアスの重複の確かめ（DocAPI::findDuplicateAlias()）が、エイリアスが空の文書の URL と重なるとみなすのは、
- * URL を文書に結びつける側（DocumentParser::getIdFromAlias()）が ID として探すエイリアスだけ。
+ * URL を文書に結びつける側（DocumentParser::getIdFromUriPath()）が ID として探すエイリアスだけ。
  * 「31-foo」を文字列のまま id と比べると、DB が先頭の数字に読み替えて文書 31 と重なるとみなしていた
  */
 final class AliasAsDocidTest extends TestCase
