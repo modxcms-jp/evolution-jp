@@ -1668,6 +1668,39 @@ function check(name, ok, detail = '') {
         check('フレンドリー URL（接頭辞つき）: [~id~] の URL が、最上位の文書・フォルダー・その中の文書を開く',
             Object.entries(prefixUrls).every(([id, expected]) => idUrls.prefix[id] === expected), JSON.stringify(idUrls.prefix));
 
+        // 2-5. 「フォルダ内の連番」（automatic_alias=2）で新しい文書に入る番号が、エイリアスの重複の範囲（use_alias_path が 1 なら同じ親、
+        // 0 ならサイト全体）で、ほかの文書のエイリアスにも、エイリアスが空の文書の ID にも重ならない（#2378）
+        const aliasSettings = { friendly_urls: '1', automatic_alias: '2', use_alias_path: '' };
+        const aliasSettingsBefore = Object.keys(aliasSettings).map(name => [name, sql(`SELECT setting_value FROM ${config.tablePrefix}system_settings WHERE setting_name='${name}'`)]);
+        const aliasNumbers = {};
+        try {
+            sql(`DELETE FROM ${contentTable} WHERE id IN (${urlIds})`);
+            sql(`INSERT INTO ${contentTable} (id, type, contentType, pagetitle, parent, isfolder, published, alias, template, content) VALUES
+                (99921, 'document', 'text/html', 'smoke alias A', 0, 1, 1, 'smoke-alias-a', 0, ''),
+                (99922, 'document', 'text/html', 'smoke alias A-1', 99921, 0, 1, '99924', 0, ''),
+                (99923, 'document', 'text/html', 'smoke alias B', 0, 1, 1, 'smoke-alias-b', 0, ''),
+                (99924, 'document', 'text/html', 'smoke alias B-1', 99923, 0, 1, '99923', 0, ''),
+                (99925, 'document', 'text/html', 'smoke alias empty', 0, 0, 1, '', 0, ''),
+                (99926, 'document', 'text/html', 'smoke alias A-2', 99921, 0, 1, '', 0, '')`);
+            Object.entries(aliasSettings).forEach(([name, value]) => setSetting(name, value));
+            for (const aliasPath of ['1', '0']) {
+                setSetting('use_alias_path', aliasPath);
+                await refreshCache(page);
+                aliasNumbers[aliasPath] = {};
+                for (const parent of [99921, 99923]) {
+                    await page.goto(config.manager + 'index.php?a=4&pid=' + parent);
+                    aliasNumbers[aliasPath][parent] = await page.locator('#mainPane [name="alias"]').inputValue();
+                }
+            }
+        } finally {
+            sql(`DELETE FROM ${contentTable} WHERE id IN (${urlIds})`);
+            aliasSettingsBefore.forEach(([name, value]) => setSetting(name, value));
+            await refreshCache(page);
+        }
+        check('フォルダ内の連番のエイリアス: 重複の範囲で、ほかの文書のエイリアスとも、エイリアスが空の文書の ID とも重ならない',
+            JSON.stringify(aliasNumbers) === JSON.stringify({ 1: { 99921: '99925', 99923: '99924' }, 0: { 99921: '99927', 99923: '99927' } }),
+            JSON.stringify(aliasNumbers));
+
         await page.context().close();
 
         // 3. パスワード変更リクエストのメール（mailpit で受け取る）
