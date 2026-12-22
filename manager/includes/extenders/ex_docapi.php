@@ -253,47 +253,37 @@ class DocAPI
 
     /**
      * 同じエイリアスを使う別の文書の ID を返す（無ければ 0）。保存の処理（save_resource.processor.php の
-     * _check_duplicate_alias()）と同じ条件で、use_alias_path が有効なら同じ親の下だけ確かめる
+     * _check_duplicate_alias()）と同じ条件で、use_alias_path が有効なら同じ親の下だけ確かめる。
+     * ID がこのエイリアスと同じで、エイリアスが空の文書も重複とみなす（その文書の URL がこのエイリアスになるため）。
+     * どちらも $id の文書自身は除く（新規の文書は $id が 0 か空で、除く文書はない）
      */
     public function findDuplicateAlias($id, $alias, $parent)
     {
+        $others = sprintf('id<>%d', (int) $id);
         if (evo()->config('use_alias_path')) {
-            $docid = db()->getValue(
+            $others .= sprintf(' AND parent=%d', (int) $parent);
+        }
+        $docid = db()->getValue(
+            db()->select(
                 'id',
                 '[+prefix+]site_content',
-                sprintf(
-                    "id!='%s' AND alias='%s' AND parent=%s LIMIT 1",
-                    (int)$id,
-                    db()->escape($alias),
-                    (int)$parent
-                )
-            );
-            if ($docid < 1) {
-                $docid = db()->getValue(
+                sprintf("%s AND alias='%s'", $others, db()->escape($alias)),
+                '',
+                1
+            )
+        );
+        if ($docid < 1) {
+            $docid = db()->getValue(
+                db()->select(
                     'id',
                     '[+prefix+]site_content',
-                    sprintf(
-                        "id='%s' AND alias='' AND parent='%s'",
-                        db()->escape($alias),
-                        (int)$parent
-                    )
-                );
-            }
-            return (int)$docid;
+                    sprintf("%s AND alias='' AND id='%s'", $others, db()->escape($alias)),
+                    '',
+                    1
+                )
+            );
         }
-        $docid = db()->getValue(db()->select(
-            'id',
-            '[+prefix+]site_content',
-            sprintf("id!='%s' AND alias='%s' LIMIT 1", (int)$id, db()->escape($alias))
-        ));
-        if ($docid < 1) {
-            $docid = db()->getValue(db()->select(
-                'id',
-                '[+prefix+]site_content',
-                sprintf("id='%s' AND alias=''", db()->escape($alias))
-            ));
-        }
-        return (int)$docid;
+        return (int) $docid;
     }
 
     /**
