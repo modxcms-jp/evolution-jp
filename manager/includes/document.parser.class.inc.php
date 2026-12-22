@@ -561,31 +561,23 @@ class DocumentParser
         return db()->truncate('[+prefix+]system_cache');
     }
 
+    /**
+     * URL のパスから friendly_url_prefix と friendly_url_suffix を外し、エイリアス（か ID）のパスにする。
+     * makeUrl() は <親のパス>/<接頭辞><エイリアス><接尾辞か /> の形に組み立てるので、接頭辞は最後の部分だけに付く
+     */
     private function _treatAliasPath($q)
     {
-        $pos = strrpos($q, '/');
-        if ($pos) {
-            $path = substr($q, 0, $pos);
-            $alias = substr($q, $pos + 1);
-        } else {
-            $path = '';
-            $alias = $q;
+        $prefix = (string)$this->config('friendly_url_prefix');
+        $suffix = (string)$this->config('friendly_url_suffix');
+        if ($suffix !== '') {
+            $q = preg_replace('@' . preg_quote($suffix, '@') . '\z@', '', $q);
+        }
+        $path = trim($q, '/');
+        if ($prefix !== '') {
+            $path = preg_replace('@(\A|/)' . preg_quote($prefix, '@') . '(?=[^/]+\z)@', '$1', $path);
         }
 
-        $prefix = $this->config('friendly_url_prefix');
-        $suffix = $this->config('friendly_url_suffix');
-        if ($prefix && strpos($q, $prefix) !== false) {
-            $alias = preg_replace('@^' . preg_quote($prefix, '@') . '@', '', $alias);
-        }
-        if ($suffix && strpos($q, $suffix) !== false) {
-            $alias = preg_replace('@' . preg_quote($suffix, '@') . '$@', '', $alias);
-        }
-
-        if ($pos) {
-            return "{$path}/{$alias}";
-        }
-
-        return $alias;
+        return $path;
     }
 
     private function getRequestQ($uri)
@@ -6594,18 +6586,14 @@ class DocumentParser
 
     public function getIdFromUrl($url = '')
     {
-        $url = preg_replace(
-            '@' . preg_quote((string)$this->config('friendly_url_suffix'), '@') . '$@',
-            '',
-            trim($url)
-        );
+        $url = trim($url);
         if (strpos($url, '/') === 0) {
             $url = preg_replace('@^' . preg_quote(MODX_BASE_URL, '@') . '@', '', $url);
         }
         if (substr($url, 0, 4) === 'http') {
             $url = preg_replace('@^' . preg_quote(MODX_SITE_URL, '@') . '@', '', $url);
         }
-        return $this->getIdFromUriPath(trim($url, '/'));
+        return $this->getIdFromUriPath($this->_treatAliasPath($url));
     }
 
     /**

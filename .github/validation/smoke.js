@@ -1603,7 +1603,8 @@ function check(name, ok, detail = '') {
 
         // 2-4. フレンドリー URL で、エイリアスを使わない（friendly_alias_urls=0）とき、エイリアスのパス（use_alias_path）の 1・0 のどちらでも、
         // [~id~] の URL（<ID>.html・フォルダーは <ID>/）が、親のある文書でもその文書を開く（#2379）。削除した文書と存在しない ID は 404。
-        // 最上位の文書のエイリアスが別の文書の ID と同じでも、[~id~] の URL はその ID の文書を開く
+        // 最上位の文書のエイリアスが別の文書の ID と同じでも、[~id~] の URL はその ID の文書を開く。
+        // エイリアスを使い、接頭辞（friendly_url_prefix）を付けたときも、最上位の文書・フォルダー・その中の文書を開く（#2382）
         const urlIds = '99921,99922,99923,99924,99925,99926';
         const urlSettings = {
             friendly_urls: '1', friendly_alias_urls: '0', use_alias_path: '',
@@ -1622,12 +1623,15 @@ function check(name, ok, detail = '') {
                 (99925, 'document', 'text/html', 'smoke url numeric alias', 0, 0, 1, 0, '99923', 0, 'smoke-url:99925'),
                 (99926, 'document', 'text/html', 'smoke url links', 0, 0, 1, 0, 'smoke-url-links', 0,
                     '<i>99921=[~99921~]</i><i>99922=[~99922~]</i><i>99923=[~99923~]</i><i>99924=[~99924~]</i><i>99925=[~99925~]</i><i>99929=[~99929~]</i>')`);
-            Object.entries(urlSettings).forEach(([name, value]) => setSetting(name, value));
-            for (const aliasPath of ['1', '0']) {
-                setSetting('use_alias_path', aliasPath);
+            for (const [name, change] of Object.entries({
+                1: { use_alias_path: '1' },
+                0: { use_alias_path: '0' },
+                prefix: { friendly_alias_urls: '1', use_alias_path: '1', friendly_url_prefix: 'smoke-' },
+            })) {
+                Object.entries({ ...urlSettings, ...change }).forEach(([key, value]) => setSetting(key, value));
                 await refreshCache(page);
                 const links = await (await fetch(config.base + '/index.php?id=99926', { headers: { 'Accept-Language': 'ja' } })).text();
-                idUrls[aliasPath] = {};
+                idUrls[name] = {};
                 for (const [, id, url] of links.matchAll(/<i>(\d+)=([^<]*)<\/i>/g)) {
                     // 2 回開き、2 回めは URL と文書の対応の DB のキャッシュ（docid_by_uri）から引く
                     const opened = [];
@@ -1636,7 +1640,7 @@ function check(name, ok, detail = '') {
                         const text = await res.text();
                         opened.push(`${res.status}:${(text.match(/smoke-url:\d+/) || ['-'])[0]}`);
                     }
-                    idUrls[aliasPath][id] = `${url} ${opened.join(',')}`;
+                    idUrls[name][id] = `${url} ${opened.join(',')}`;
                 }
             }
         } finally {
@@ -1654,6 +1658,15 @@ function check(name, ok, detail = '') {
         };
         check('フレンドリー URL（エイリアスを使わない。エイリアスのパスは 1・0）: [~id~] の URL が、親のある文書でもその文書を開く。削除・存在しない ID は 404',
             ['1', '0'].every(aliasPath => JSON.stringify(idUrls[aliasPath]) === JSON.stringify(expectedIdUrls)), JSON.stringify(idUrls));
+
+        const prefixUrls = {
+            99921: '/smoke-smoke-url-top/ 200:smoke-url:99921,200:smoke-url:99921',
+            99922: '/smoke-url-top/smoke-smoke-url-mid/ 200:smoke-url:99922,200:smoke-url:99922',
+            99923: '/smoke-url-top/smoke-url-mid/smoke-smoke-url-leaf.html 200:smoke-url:99923,200:smoke-url:99923',
+            99925: '/smoke-99923.html 200:smoke-url:99925,200:smoke-url:99925',
+        };
+        check('フレンドリー URL（接頭辞つき）: [~id~] の URL が、最上位の文書・フォルダー・その中の文書を開く',
+            Object.entries(prefixUrls).every(([id, expected]) => idUrls.prefix[id] === expected), JSON.stringify(idUrls.prefix));
 
         // 2-5. 「フォルダ内の連番」（automatic_alias=2）で新しい文書に入る番号が、エイリアスの重複の範囲（use_alias_path が 1 なら同じ親、
         // 0 ならサイト全体）で、ほかの文書のエイリアスにも、エイリアスが空の文書の ID にも重ならない（#2378）
