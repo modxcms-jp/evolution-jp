@@ -81,6 +81,7 @@
 ## Outcomes & Retrospective
 
 - (2026-12-23) 4 本の PR まで実装した（マージ待ち）。本体は 359 行（定数・プロパティ・`__get`・`__call`・`__construct`・`loadExtension`）になり、336 メソッドが 11 本のトレイトに分かれた。全段階で `signatures`・`bodies` に差は無い。
+- 1.3.3J のコードと DB に PR 4 のコードを上書きし、`php evo.php migrate` で上げた。古いトレイトは消え、`migrate:status` は 49 applied・0 pending、2 回目は変化なし、`verify-upgrade` も通った。消せない権限のときの知らせは確かめていない（既存の `removeRetiredFiles()` の処理をそのまま使う）。
 - 表側のトップと 404 の応答の中央値（50 回）は、main が 4.7 / 4.8 ms、分けたあとが 4.6 / 4.9 ms で、差は揺れの範囲（OPcache が有効な検証環境）。
 
 ## Context and Orientation
