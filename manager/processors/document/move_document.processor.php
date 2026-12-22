@@ -236,12 +236,17 @@ function findDuplicateAliases($doc_ids, $new_parent)
         $alias = (string) db()->getValue(
             db()->select("IF(alias='', id, alias) AS alias", '[+prefix+]site_content', "id='{$doc_id}'")
         );
-        $alias_sql = db()->escape($alias);
+        $same = sprintf("alias='%s'", db()->escape($alias));
+        // エイリアスが空の文書の URL は ID になる。文字列のまま id と比べると、MySQL が「31-foo」を 31 と読む
+        $alias_id = alias_as_docid($alias);
+        if ($alias_id) {
+            $same = sprintf("(%s OR (alias='' AND id=%d))", $same, $alias_id);
+        }
         $rs = db()->select(
             'id',
             '[+prefix+]site_content',
             "((parent='{$new_parent}' AND id NOT IN ({$moving_ids})) OR (id IN ({$moving_ids}) AND id<>'{$doc_id}'))"
-            . " AND (alias='{$alias_sql}' OR (alias='' AND id='{$alias_sql}'))"
+            . " AND {$same}"
         );
         while ($row = db()->getRow($rs)) {
             $pos = array_search((int) $row['id'], $doc_ids, true);
