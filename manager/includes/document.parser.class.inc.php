@@ -23,6 +23,7 @@ require_once(__DIR__ . '/traits/document.parser.document-tree.trait.php');
 require_once(__DIR__ . '/traits/document.parser.element-exec.trait.php');
 require_once(__DIR__ . '/traits/document.parser.tag-parse.trait.php');
 require_once(__DIR__ . '/traits/document.parser.request-response.trait.php');
+require_once(__DIR__ . '/traits/document.parser.auth-user.trait.php');
 
 class DocumentParser
 {
@@ -36,6 +37,7 @@ class DocumentParser
     use DocumentParserElementExecTrait;
     use DocumentParserTagParseTrait;
     use DocumentParserRequestResponseTrait;
+    use DocumentParserAuthUserTrait;
 
     // ページのキャッシュのファイルの先頭に置く終了の行（直接開かれたときに中身を出さない）。index.php の早い返しも同じ文字列で照合する
     const PAGE_CACHE_GUARD = '<?php header("HTTP/1.0 404 Not Found");exit; ?>';
@@ -431,80 +433,6 @@ class DocumentParser
         $cache->buildCache($this);
     }
 
-    private function token_auth()
-    {
-        $authToken = get_strvar('auth_token');
-        if (!$authToken) {
-            return null;
-        }
-        if (!$this->db) {
-            $this->loadExtension('DBAPI');
-        }
-        $rs = db()->select(
-            'user',
-            '[+prefix+]user_settings',
-            [
-                where('setting_name', '=', 'auth_token'),
-                'AND',
-                where('setting_value', '=', db()->escape($authToken))
-            ]
-        );
-        if (!$rs) {
-            return false;
-        }
-        $userid = db()->getValue($rs);
-        // トークンに一致するユーザーがいなければ、セッションに触れる前に終える
-        if (!$userid) {
-            $this->recordLoginAttempt('invalid_token', 0, '');
-            return false;
-        }
-        $user = $this->getUserINfo($userid);
-        if (!$user) {
-            $this->recordLoginAttempt('invalid_token', 0, '');
-            return false;
-        }
-
-        // フォームのログインと同じ確かめ（ブロック・IP・曜日）を通らなければ、セッションを作らない
-        $denial = managerLoginDenialReason($userid);
-        if ($denial) {
-            $this->recordLoginAttempt($denial, (int) $userid, (string) $user['username']);
-            return false;
-        }
-
-        require_once MODX_CORE_PATH . 'manager_login.class.inc.php';
-        EvoManagerLogin::establish($user);
-
-        EvoManagerLogin::rememberUsername((string) $user['username'], (bool) get_strvar('rememberme'));
-
-        $this->recordLoginAttempt('auth_token', (int) $userid, (string) $user['username']);
-    }
-
-    /**
-     * セッションが切れた管理画面の GET の要求を、ログイン状態の維持の cookie でログインし直す（#1893）。
-     * cookie の名前の式の正本は EvoRememberLogin::cookieName()。クラスを読まずに判定するため、ここにも書く
-     */
-    private function rememberLogin()
-    {
-        if (sessionv('mgrValidated') || !is_get()) {
-            return;
-        }
-        if (cookiev('__Secure-' . session_name() . '_remember') === null) {
-            return;
-        }
-        require_once MODX_CORE_PATH . 'remember_login.class.inc.php';
-        EvoRememberLogin::attempt();
-    }
-
-    /**
-     * token_auth() のログインの試みをログイン履歴に残す（トークンが無い要求では、記録のクラスを読まない）。
-     * 設定を読む前に動くので、古い行の削除（EvoLoginLog::prune()）はここでは呼ばない
-     */
-    private function recordLoginAttempt($reason, $internalKey, $username)
-    {
-        require_once MODX_CORE_PATH . 'login_log.class.inc.php';
-        EvoLoginLog::record($reason, $internalKey, $username);
-    }
-
     /**
      * 設定がまだ読まれていなければ DB から読み込む（「設定が空なら読む」の唯一の入口）。
      * 読み込みは 1 リクエストで 1 回だけ試す。読み込みの最中に config() が呼ばれたときや、
@@ -701,151 +629,6 @@ class DocumentParser
         }
         $cache[$uid] = $config;
         return $config;
-    }
-
-    // check for manager login session
-    public function isLoggedIn($context = 'mgr')
-    {
-        if (stripos($context, 'm') === 0) {
-            return $this->session('mgrValidated');
-        }
-        if (stripos($context, 'w') === 0) {
-            return $this->session('webValidated');
-        }
-        return false;
-    }
-
-    public function getUserFromName($username)
-    {
-        // 2 つの表に同じ名前の列 id がある。ユーザーの ID は manager_users.id なので、後ろに書いて読む
-        $field = 'ua.*, mu.id, mu.username, mu.password';
-        $from = [
-            '[+prefix+]manager_users mu',
-            'LEFT JOIN [+prefix+]user_attributes ua ON ua.internalKey=mu.id'
-        ];
-        $rs = db()->select(
-            $field,
-            $from,
-            sprintf("BINARY mu.username='%s'", db()->escape($username))
-        );
-
-        $total = db()->count($rs);
-
-        if (!$total && config('login_by') !== 'username' && strpos($username, '@') !== false) {
-            $rs = db()->select(
-                $field,
-                $from,
-                sprintf("BINARY ua.email='%s'", db()->escape($username))
-            );
-            $total = db()->count($rs);
-        }
-
-        if ($total != 1) {
-            return false;
-        }
-
-        return db()->getRow($rs);
-    }
-
-    public function checkSession()
-    {
-        return $this->isLoggedin();
-    }
-
-    private function verifyBearerToken() {
-        // エクスポートは専用のヘッダー X-Evo-Export-Token で送る（Authorization は Basic 認証に使うため）。
-        // 無ければ、これまでどおり Authorization: Bearer を見る。本体のエクスポートはもう送らないが、saveBearerToken() は public で、
-        // 外部のツールが発行して Bearer で取りに来ている場合があるので残す（Basic 認証の場所では Authorization が使えない点に注意）
-        $token = trim((string)serverv('HTTP_X_EVO_EXPORT_TOKEN'));
-        if ($token === '') {
-            $auth = $this->getAuthorizationHeader();
-            if ($auth === '' || !preg_match('/Bearer\s+(.+)/', $auth, $matches)) {
-                return false;
-            }
-            $token = $matches[1];
-        }
-
-        $rs = db()->select(
-            'setting_value',
-            '[+prefix+]system_settings',
-            where('setting_name', '=', 'bearer_token')
-        );
-        $hashedBearerToken = db()->getValue($rs);
-        if (!$hashedBearerToken) {
-            return false;
-        }
-
-        $rs = db()->select(
-            'setting_value',
-            '[+prefix+]system_settings',
-            where('setting_name', '=', 'bearer_token_expire')
-        );
-        $bearerTokenExpire = db()->getValue($rs);
-        if (!$bearerTokenExpire || $bearerTokenExpire < request_time()) {
-            return false;
-        }
-
-        return hash_equals((string)$hashedBearerToken, hash('sha256', $token));
-    }
-
-    /**
-     * リクエストの Authorization ヘッダーを返す。無ければ空文字列。
-     * getallheaders() は送られたとおりの大文字小文字で返すので、名前は区別せずに探す。
-     * PHP-FPM などでは Authorization が PHP に渡らず、$_SERVER にだけ入ることがある。
-     */
-    private function getAuthorizationHeader()
-    {
-        if (function_exists('getallheaders')) {
-            foreach ((array)getallheaders() as $name => $value) {
-                if (strcasecmp($name, 'authorization') === 0 && $value !== '') {
-                    return (string)$value;
-                }
-            }
-        }
-        foreach (['HTTP_AUTHORIZATION', 'REDIRECT_HTTP_AUTHORIZATION'] as $key) {
-            $value = serverv($key);
-            if ($value) {
-                return (string)$value;
-            }
-        }
-        return '';
-    }
-
-    /**
-     * ベアラートークンを取り消す（期限を過去にし、ハッシュを空にする）。
-     */
-    public function revokeBearerToken()
-    {
-        db()->save(
-            ['setting_name' => 'bearer_token', 'setting_value' => ''],
-            '[+prefix+]system_settings',
-            where('setting_name', '=', 'bearer_token')
-        );
-        db()->save(
-            ['setting_name' => 'bearer_token_expire', 'setting_value' => request_time() - 1],
-            '[+prefix+]system_settings',
-            where('setting_name', '=', 'bearer_token_expire')
-        );
-    }
-
-    public function saveBearerToken($token, $expire = null)
-    {
-        // トークンは乱数なので、遅いハッシュは要らず sha256 で保存する
-        $hashedToken = hash('sha256', (string)$token);
-        if (!$expire) {
-            $expire = request_time() + 60 * 60 * 24 * 30; // 30 days
-        }
-
-        db()->save(
-            ['setting_name' => 'bearer_token', 'setting_value' => $hashedToken],
-            '[+prefix+]system_settings',
-            where('setting_name', '=', 'bearer_token')
-        );
-        db()->save(
-            ['setting_name' => 'bearer_token_expire', 'setting_value' => $expire],
-            '[+prefix+]system_settings',
-            where('setting_name', '=', 'bearer_token_expire')
-        );
     }
 
     private function getCache($id)
@@ -1067,121 +850,9 @@ class DocumentParser
         }
     }
 
-    # Returns true if user has the currect permission
-    function hasPermission($key = null)
-    {
-
-        if ($this->session('mgrPermissions')) {
-            if (!$key) {
-                return print_r(sessionv('mgrPermissions'), true);
-            }
-            return ($this->session('mgrPermissions.' . $key) == 1);
-        }
-        return false;
-    }
-
-    /**
-     * 公開側で、管理画面にログイン中の利用者が文書グループの絞り込みを受けないか（#1338）。
-     * 定義は ManagerAPI::bypassesDocumentGroups()。ログインしていない閲覧では ManagerAPI を読み込まない。
-     * 公開側の privateweb の判定に使い、use_udperms は見ない（管理画面側は ManagerAPI::documentAccessCondition()）
-     *
-     * @return bool
-     */
-    public function managerBypassesDocumentGroups()
-    {
-        return (bool)$this->isLoggedIn('mgr') && manager()->bypassesDocumentGroups();
-    }
-
     public function getConfig($name = '', $default = '')
     {
         return $this->config($name, $default);
-    }
-
-    # returns the virtual relative path to the cache folder
-    # Returns current user id
-    public function getLoginUserID($context = '')
-    {
-        if ($context && sessionv("{$context}Validated")) {
-            return sessionv("{$context}InternalKey");
-        }
-
-        if ($this->isFrontend() && sessionv('webValidated')) {
-            return sessionv('webInternalKey');
-        }
-
-        if ($this->isBackend() && sessionv('mgrValidated')) {
-            return sessionv('mgrInternalKey', 0);
-        }
-
-        return false;
-    }
-
-    # Returns an array of document groups that current user is assigned to.
-    # This function will first return the web user doc groups when running from frontend otherwise it will return manager user's docgroup
-    # Set $resolveIds to true to return the document group names
-    public function getUserDocGroups($resolveIds = false)
-    {
-        $dg = []; // add so
-        $dgn = [];
-
-        if (sessionv('webDocgroups') && sessionv('webValidated') && $this->isFrontend()) {
-            $dg = sessionv('webDocgroups');
-            if (sessionv('webDocgrpNames')) {
-                $dgn = sessionv('webDocgrpNames'); //add so
-            }
-        }
-
-        if (
-            sessionv('mgrDocgroups') && sessionv('mgrValidated')
-            && ($this->isBackend() || config('allow_mgr2web'))
-        ) {
-            $dg = array_merge($dg, sessionv('mgrDocgroups'));
-            if (sessionv('mgrDocgrpNames')) {
-                $dgn = array_merge($dgn, sessionv('mgrDocgrpNames'));
-            }
-        }
-
-        if (!$resolveIds) {
-            return $dg;
-        }
-
-        if (!$dg || $dgn) {
-            return $dgn; // add so
-        }
-
-        if (!$dg || !is_array($dg)) {
-            return false;
-        }
-
-        $ds = db()->select(
-            'name',
-            '[+prefix+]documentgroup_names',
-            where_in('id', $dg)
-        );
-
-        $dgn = [];
-        $i = 1;
-        while ($row = db()->getRow($ds)) {
-            $dgn[$i] = $row['name'];
-            $i++;
-        }
-        // cache docgroup names to session
-        if ($this->isFrontend()) {
-            $_SESSION['webDocgrpNames'] = $dgn;
-        } else {
-            $_SESSION['mgrDocgrpNames'] = $dgn;
-        }
-        return $dgn;
-    }
-
-    public function getDocGroups()
-    {
-        return $this->getUserDocGroups();
-    }
-
-    public function changePassword($o, $n)
-    {
-        return $this->changeWebUserPassword($o, $n);
     }
 
     public function config($key = null, $default = null)

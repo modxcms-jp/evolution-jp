@@ -159,7 +159,7 @@
 
 - **発見日**: 2026-12-14
 - **発見元**: 管理画面へのログインを 1 回ごとに記録する ExecPlan（`.agent/plans/archive/2026-12-19-manager-login-history.md`、#1750）
-- **ファイル**: `manager/includes/document.parser.class.inc.php`（`DocumentParser::token_auth()`）、`manager/processors/login.processor.functions.php`
+- **ファイル**: `manager/includes/traits/document.parser.auth-user.trait.php`（`DocumentParser::token_auth()`）、`manager/processors/login.processor.functions.php`
 - **課題**: 管理画面へのログインの入口は 2 つある。フォームからのログイン（`login.processor.php`）は、ブロック（`isUserBlocked()`）・IP アドレスの制限（`allowed_ip`）・曜日の制限（`allowed_days`）・`OnManagerAuthentication` を通る。URL の `auth_token` とユーザー設定 `auth_token` を照合する `token_auth()` は、これらを確かめずにセッションを作る。そのため、ブロック中や、IP・曜日の制限の外のユーザーでも、トークンを知っていればログインできる。セッションに入れる値（`mgrShortname` など）を組み立てる処理も、2 か所に書き写されている
 - **改善案**: ログインを成立させる処理（確かめとセッションの組み立て）を 1 か所のクラスに寄せ、2 つの入口はそれを呼ぶ。トークンの入口でも、ブロックと IP・曜日の制限を同じ判定で確かめる。トークンの仕組みそのものは、#1893（ログイン状態を維持するトークン）で作りを決めるので、それに合わせる
 - **状況**: #2236 で、トークンの入口にもブロックと IP・曜日の制限の確かめを足した（確かめは `helpers.php` に共通化）。セッションの組み立てとログイン名の cookie は `EvoManagerLogin::establish()`・`rememberUsername()`（`manager/includes/manager_login.class.inc.php`）に寄せた。残るのは `OnManagerAuthentication` を通らない点
