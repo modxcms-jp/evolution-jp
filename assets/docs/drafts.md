@@ -63,7 +63,7 @@
 
 ### 予約の時刻の採用（`updatePublishStatus()` → `updateDraft()`）
 
-`DocumentParser::updateDraft()`（`manager/includes/traits/document.parser.subparser.trait.php`）。時刻を過ぎたあとの最初の要求（公開側・管理画面側のどちらも）が、`status='standby'` で `pub_date` が来た行を 1 行ずつ処理する。
+`DocumentParser::updateDraft()`（`manager/includes/traits/document.parser.document-tree.trait.php`）。時刻を過ぎたあとの最初の要求（公開側・管理画面側のどちらも）が、`status='standby'` で `pub_date` が来た行を 1 行ずつ処理する。
 
 1. `REVISION::claimForAdoption()` で、行を先に失敗の状態（理由 `interrupted`）にする。1 文の UPDATE で、変わった行が 1 でなければ、ほかの要求が先に取ったので飛ばす。この切り替えが、同時に来た要求が同じ下書きを 2 回採用しないためのロックになる。採用の途中で SQL のエラーなどで止まっても、行はもう予約でないので次の要求は試さず、理由 `interrupted` が残る
 2. 取った行を `internalKey` で読み直し、その中身で採用する
