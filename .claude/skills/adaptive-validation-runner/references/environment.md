@@ -119,10 +119,11 @@ DB の `time_zone` は `+14:00` を受け付けない（MariaDB の上限は `+1
 - **利用者に目視で渡している環境で、速さを測らない**: 利用者の操作（エクスポートの開始やキャッシュの削除など）と重なると、所要時間が倍近くぶれる。速さを比べるときは、利用者に操作を控えてもらうか別の環境を立て、同じ条件（`cache:clear` のあと全件など）で交互に測ってから判断する
 - **利用者の目視のために別の PR の修正を重ねるときは、作業ブランチに重ねない**: `git merge --no-commit` で作業ブランチに一時的に重ねると、その間は修正をコミットできず（マージのコミットになる）、外す・重ねるを繰り返すことになる。確認用のブランチ（例: `check/<名前>`）を作業ブランチから切って重ね、環境はそのブランチで動かす。作業ブランチの修正は、確認用のブランチに取り込み直して見せる
 - **インストール直後は `settings_version` が `0` のまま**: システム設定（`a=17`）を一度保存すると現在の版に更新される。`settings_version` は「システム設定を保存した版、またはアップデーターで上げた版」（アップデーターは更新のときに現在の版へ上げる）で、`0` か空のあいだは、ログインすると管理画面がシステム設定へ案内する（設定画面の案内文もこのときだけ出る）。`0` か空は、アップデート待ちの判定では違いとして扱わない。公開側（503）と管理画面の入口（アップデーターへ送る）の判定は `EvoMigrator::updatePending()` の 1 つだけで、未適用のマイグレーションがあるか、`settings_version`（`0`・空を除く）が本体のバージョンと違えば待ちになる（`assets/docs/migrations.md` の「アップデート待ちの判定」）。新規インストール直後も、アップデーターか `php evo.php migrate` で上げた直後も、設定を保存しなくても公開側は 200 になる。DB を別の版の状態に戻したとき（古い版のフィクスチャの load、版の違うスナップショットの復元）は、待ちになる。`setup-site.js` は保存まで済ませる
-- **新規インストールには `install/install-config.php` が要る**: `setup-site.js` は一時的に置き、終わったら消す
-- **インストール直後の状態を比べるときは `setup-site.js --no-settings`**: インストーラーを通したあと、システム設定の保存（`settings_version` などが変わる）・`--editor`・公開側の確かめをせずに終える。インストール済みのサイトでは止まり（終了コード 1）、`--editor` と一緒には使えない。行の中身は `upgrade-fixture.js data-snapshot`（`upgrade-fixtures.md`）で書き出す
+- **`setup-site.js` は `php evo.php install` で入れる**: 管理者の値は `lib.js` の既定（パスワードは `docker exec -e EVO_ADMIN_PASSWORD` に名前だけを渡し、値は環境から）、DB の値は app コンテナの環境変数（`DB_HOST` など）、サイトの URL は検証環境のアドレス、`--base-url=/`（`.htaccess` を置く）。`--web` を付けると Web のインストーラー（`install/`）を Playwright で通す（Web のインストーラーを確かめるとき、Web の結果と比べるとき）。`php evo.php install` が無い版（古い版を比べるために入れるとき）では、黙って Web に切り替えず、`--web` を付けるよう案内して止まる
+- **Web のインストーラーには `install/install-config.php` が要る**: `setup-site.js --web` は一時的に置き、終わったら消す（CLI のときは置かない）
+- **インストール直後の状態を比べるときは `setup-site.js --no-settings`**: インストール（CLI か `--web`）のあと、システム設定の保存（`settings_version` などが変わる）・`--editor`・公開側の確かめをせずに終える。インストール済みのサイトでは止まり（終了コード 1）、`--editor` と一緒には使えない。行の中身は `upgrade-fixture.js data-snapshot`（`upgrade-fixtures.md`）で書き出す
 - **インストールすると作業ツリーに `manager/includes/config.inc.php` ができる**（git の無視対象）。`down -v` で DB だけ消すと、設定ファイルだけが残ってサイトが 500 になる。`setup-site.js` は DB のテーブルでインストール済みかを判定し、この状態なら止まる。開発者自身の設定ファイルを消さないよう、`--reinstall` を付けたときだけ退避（`config.inc.php.bak-<時刻>`）して入れ直す
-- **インストーラーもシステム設定の保存も CLI の `migrate --base-url` も、`sample.htaccess` を `.htaccess` に名前を変える**（`EvoHtaccess::ensure()`。フレンドリーURLのため）。作業ツリーに削除差分が残る。CLI で置いたときは `setup-site.js` が書き戻さないので、`git restore sample.htaccess` で戻す。`setup-site.js` は開始時（インストーラーより前）に中身と `git status --porcelain -- sample.htaccess` の値を控え、終わり（失敗したときも）に書き戻して、`git status` の値が開始時と同じか確かめる（違えば失敗にする。開始時に手元の変更があっても、それは残る）。対象の作業ツリー（`config.inc.php` の確認も同じ）は、カレントやスクリプトの場所でなく、app コンテナが `/var/www/html` にマウントしている場所（`docker inspect`）から決めるので、どのディレクトリのスクリプトをどこから動かしてもよい。コンテナが立っていなければ止まる。開始時に `sample.htaccess` が無ければ書き戻さず、`git restore` で戻す手を添えて警告する。書き戻しや確認の失敗が、インストールなど元のエラーを隠すことはない（元のエラーを投げ、書き戻し側は別に出す）。`git checkout` で戻すと作業中の未コミットの変更が失われるため使わない。`.htaccess` は git の無視対象
+- **インストーラーも `php evo.php install --base-url` も、システム設定の保存も CLI の `migrate --base-url` も、`sample.htaccess` を `.htaccess` に名前を変える**（`EvoHtaccess::ensure()`。フレンドリーURLのため）。作業ツリーに削除差分が残る。`setup-site.js` を通さずに CLI で置いたときは書き戻されないので、`git restore sample.htaccess` で戻す。`setup-site.js` は開始時（インストーラーより前）に中身と `git status --porcelain -- sample.htaccess` の値を控え、終わり（失敗したときも）に書き戻して、`git status` の値が開始時と同じか確かめる（違えば失敗にする。開始時に手元の変更があっても、それは残る）。対象の作業ツリー（`config.inc.php` の確認も同じ）は、カレントやスクリプトの場所でなく、app コンテナが `/var/www/html` にマウントしている場所（`docker inspect`）から決めるので、どのディレクトリのスクリプトをどこから動かしてもよい。コンテナが立っていなければ止まる。開始時に `sample.htaccess` が無ければ書き戻さず、`git restore` で戻す手を添えて警告する。書き戻しや確認の失敗が、インストールなど元のエラーを隠すことはない（元のエラーを投げ、書き戻し側は別に出す）。`git checkout` で戻すと作業中の未コミットの変更が失われるため使わない。`.htaccess` は git の無視対象
 - **キャッシュは `php evo.php cache:clear` か「サイトをリフレッシュ」（`a=26`）で作り直す**: どちらもその場で作り直す。`temp/cache/*.php` を直接消しても、`siteCache.idx.php`（プラグインのイベント表）が無ければ次のアクセスで作り直す（#501 より前の版は作り直さず、FMP などのプラグインが動かなくなる。表側は 200 のままなので気づきにくい）
 - **ブランチを切り替えた直後は古いコードが動くことがある**: OPcache は `revalidate_freq=2`。切り替えてから数秒待ってから確かめる
 - **管理画面は `Accept-Language` が無いと 404**: curl でも Playwright でも付ける（`lib.js` の `newPage()` は付けている）
@@ -204,9 +205,11 @@ docker run --rm --entrypoint php <イメージ名> -m          # 拡張がそろ
 
 ```bash
 docker compose -f compose.yml -f <work>/.github/validation/compose.validation.yml up -d --build
-NODE_PATH=<work>/pw/node_modules node <work>/.github/validation/setup-site.js --sample --editor
+NODE_PATH=<work>/pw/node_modules node <work>/.github/validation/setup-site.js --web --sample --editor
 NODE_PATH=<work>/pw/node_modules node <work>/.claude/skills/adaptive-validation-runner/scripts/smoke-1.2.js
 ```
+
+1.2 系には `php evo.php install` が無いので、`setup-site.js` には `--web` を付ける（Web のインストーラーで入れる）。
 
 - **管理画面はフレームセット**: ログイン後は `frame[name="main"]` などのフレームセットで、シェル（`#mainPane`）は無い。`lib.js` の `login()` はどちらでも通る。`smoke.js` と `shellState()` はシェル前提なので使えず、代わりに `smoke-1.2.js` を使う
 - **バージョンを切り替えたら、システム設定を保存し直す**（1.2 系のコードの話。main は上の項のとおり `settings_version` で止めない）: DB の `settings_version` とコードの版が食い違うと、表側がメンテナンス画面（503）になる。修正前（1.2.xJ のタグ）と修正後を行き来するたびに、`setup-site.js`（インストール済みなら設定の保存だけ行う）を流し直す

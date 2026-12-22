@@ -267,10 +267,17 @@ class init
         return $relative === '' ? '/' : $relative . '/';
     }
 
+    // インストーラの中か（Web のインストーラー・アップデーター、CLI の php evo.php install）。
+    // DB の設定を読まない・エラーの受け手を付けない・システムログを片付けない、の印
+    public static function in_installer()
+    {
+        return defined('MODX_SETUP_PATH') || defined('EVO_CLI_INSTALL');
+    }
+
     // インストーラの中か、まだインストールしていない（設定ファイルが無い）
     public static function is_installing()
     {
-        return defined('MODX_SETUP_PATH')
+        return static::in_installer()
             || (defined('MODX_BASE_PATH') && !is_file(MODX_BASE_PATH . 'manager/includes/config.inc.php'));
     }
 

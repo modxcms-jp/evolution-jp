@@ -500,6 +500,538 @@ function cli_base_url_value(string $value): ?string
 }
 
 /**
+ * EvoSetup の出来事を 1 行ずつ出す（migrate と install が使う）。失敗と警告は標準エラーへ出す。出すものが無い出来事は何も出さない。
+ * $fresh は新規インストール（install）の文にするか
+ */
+function cli_print_setup_event(array $event, bool $fresh = false): void
+{
+    $data = $event['data'];
+    $status = $event['status'];
+
+    switch ($event['step']) {
+        case 'innodb':
+            if ($status === 'failed') {
+                cli_err(cli_innodb_message($data['tables']));
+            }
+            return;
+
+        case 'offset_timezone':
+            if ($status === 'ok') {
+                cli_out("Applied the fix for server_offset_time ({$data['choice']}, site_timezone: {$data['site_timezone']})");
+            } elseif ($status === 'skipped' && isset($data['choice'])) {
+                // 当てる必要があったのに DB を書けなかった
+                cli_err("Warning: could not apply the fix for server_offset_time ({$data['choice']}, site_timezone: {$data['site_timezone']})");
+            }
+            return;
+
+        case 'migrations':
+            foreach ($data['applied'] as $id) {
+                cli_out("Applied {$id}");
+            }
+            if ($status === 'failed') {
+                $target = $data['failed'] !== null ? "Migration {$data['failed']} failed" : 'Migration failed';
+                cli_err("{$target}: {$data['error']}");
+            }
+            return;
+
+        case 'create_tables':
+            if ($status === 'ok') {
+                cli_out(($fresh ? 'Created tables' : 'Created missing tables') . " ({$data['file']})");
+            }
+            return;
+
+        // 失敗は database の出来事がまとめて出す
+        case 'default_settings':
+            if ($status === 'ok') {
+                cli_out('Installed default settings');
+            }
+            return;
+
+        case 'site_url':
+            if ($status === 'ok') {
+                cli_out("Set fixed_site_url to {$data['url']}");
+            }
+            return;
+
+        case 'sample_data':
+            if ($status === 'failed') {
+                cli_print_sql_errors($data['errors']);
+                return;
+            }
+            cli_out('Installed the sample site');
+            return;
+
+        // SQL の失敗のあと、この実行で作った表を消した結果
+        case 'cleanup_tables':
+            if ($data['skipped']) {
+                cli_err('Warning: could not list the tables, so the tables created by this run were not removed.');
+            } elseif ($data['left']) {
+                cli_err('Warning: could not remove these tables created by this run: ' . implode(', ', $data['left']));
+            } else {
+                cli_out('Removed the tables created by this run');
+            }
+            return;
+
+        case 'event_names':
+            if ($status === 'ok') {
+                cli_out('Synchronized event names');
+            }
+            return;
+
+        case 'database_default':
+            if ($status === 'failed') {
+                cli_err(
+                    "Warning: could not change the default charset of the database {$data['database']} "
+                    . "to utf8mb4 ({$data['collation']}): {$data['error']}"
+                );
+            }
+            return;
+
+        case 'convert_utf8mb4':
+            if ($status === 'skipped') {
+                cli_err("Warning: skipped the conversion to utf8mb4 ({$data['reason']})");
+                return;
+            }
+            if ($data['database_default'] !== null) {
+                cli_print_setup_event($data['database_default'], $fresh);
+            }
+            foreach ($data['tables'] as $table) {
+                cli_out("Converted {$table} to utf8mb4_general_ci");
+            }
+            return;
+
+        case 'database':
+            if ($status === 'failed') {
+                cli_print_sql_errors($data['errors']);
+            }
+            return;
+
+        case 'write_config':
+            // 書けなかったときの中身（DB のパスワードを含む）は出さない
+            if ($status === 'failed') {
+                cli_err('Failed to write manager/includes/config.inc.php');
+                return;
+            }
+            cli_out(($fresh ? 'Wrote' : 'Rewrote') . ' manager/includes/config.inc.php');
+            return;
+
+        case 'elements':
+            foreach ($data['types'] as $type => $entries) {
+                foreach ($entries['skipped'] as $skipped) {
+                    $reasons = $skipped['reasons'] ? ' (' . implode(' / ', $skipped['reasons']) . ')' : '';
+                    cli_err("Warning: element {$type} {$skipped['path']} was left out: {$skipped['message']}{$reasons}");
+                }
+                foreach ($entries['items'] as $item) {
+                    $label = "Element {$type} {$item['name']}";
+                    if ($item['status'] === 'failed') {
+                        cli_err("{$label}: failed: {$item['message']}");
+                    } elseif ($item['status'] === 'body_missing') {
+                        cli_err("Warning: {$label}: skipped: {$item['message']}");
+                    } else {
+                        cli_out("{$label}: {$item['status']}" . ($item['version'] !== '' ? " ({$item['version']})" : ''));
+                    }
+                }
+            }
+            return;
+
+        case 'private_flags':
+            cli_out('Recalculated private flags of documents');
+            return;
+
+        case 'mail_texts':
+            if ($status === 'failed') {
+                cli_err("Warning: could not add the mail text settings: {$data['error']}");
+            } elseif (!empty($data['settings'])) {
+                cli_out('Added mail text settings: ' . implode(', ', $data['settings']));
+            }
+            return;
+
+        case 'manager_theme':
+            if ($status === 'warning') {
+                cli_err(
+                    "Warning: did not switch the manager theme from {$data['from']} to {$data['to']}: "
+                    . ($data['result'] === 'missing' ? "manager/media/style/{$data['to']}/ is missing" : $data['error'])
+                );
+            } elseif ($status === 'ok' && $data['result'] === 'switched') {
+                cli_out(sprintf(
+                    'Switched the manager theme from %s to %s (system setting: %s, users: %d)',
+                    $data['from'],
+                    $data['to'],
+                    $data['system'] ? 'yes' : 'no',
+                    $data['users']
+                ));
+            }
+            return;
+
+        case 'settings_version':
+            if ($status === 'failed') {
+                cli_err("Failed to update settings_version: {$data['error']}");
+                return;
+            }
+            cli_out("Updated settings_version to {$data['version']}");
+            return;
+
+        case 'record_migrations':
+            if ($status === 'failed') {
+                cli_err("Failed to record the migrations: {$data['error']}");
+            } elseif ($status === 'ok' && $fresh) {
+                // 新規インストールは、本体のマイグレーションをすべて適用済みとして記録する（流さない）
+                cli_out('Recorded all migrations as applied');
+            } elseif ($status === 'ok' && $data['migrations']) {
+                $count = count($data['migrations']);
+                cli_out(sprintf('Recorded %d migration%s', $count, $count === 1 ? '' : 's'));
+            }
+            return;
+
+        case 'htaccess':
+            if (isset($data['base_url'])) {
+                cli_print_htaccess($data['result'], $data['base_url']);
+                return;
+            }
+            if ($status === 'warning') {
+                cli_err(
+                    'Warning: .htaccess '
+                    . ($data['result'] === EvoHtaccess::MISSING ? 'is missing. To place it' : 'has no rewrite rules. To add them')
+                    . ', run php evo.php migrate --base-url=<URL path of this site, e.g. / or /sub/>.'
+                    . ' Ignore this on nginx or IIS, which do not use .htaccess.'
+                );
+            }
+            return;
+
+        case 'cleanup':
+            if (!empty($data['left'])) {
+                cli_err('Warning: could not remove ' . count($data['left']) . ' file(s) under assets/cache/');
+            }
+            cli_out('Cleared cache');
+            return;
+    }
+}
+
+/**
+ * SQL の失敗（EvoSqlParser の mysqlErrors の、error と sql の組）を標準エラーへ出す
+ */
+function cli_print_sql_errors(array $errors): void
+{
+    foreach ($errors as $error) {
+        cli_err('SQL failed: ' . $error['error'] . (isset($error['sql']) ? ' -- ' . $error['sql'] : ''));
+    }
+}
+
+/**
+ * --base-url を渡したときの .htaccess の結果（EvoSetup::ensureHtaccess() の result）を出す。置けない・足せないときは標準エラーへ。
+ * RewriteBase は EvoHtaccess::ensure() が書くのと同じ形（/sub/ なら /sub）で出す
+ */
+function cli_print_htaccess(string $result, string $baseUrl): void
+{
+    $rewriteBase = '/' . trim($baseUrl, '/');
+    switch ($result) {
+        case EvoHtaccess::PLACED:
+            cli_out("Placed .htaccess from sample.htaccess (RewriteBase {$rewriteBase})");
+            return;
+        case EvoHtaccess::ADDED:
+            cli_out("Added the rewrite rules to .htaccess (RewriteBase {$rewriteBase})");
+            return;
+        case EvoHtaccess::EXISTS:
+            cli_out('.htaccess already has the rewrite rules (not changed)');
+            return;
+        case EvoHtaccess::NO_SAMPLE:
+            cli_err(
+                'Warning: .htaccess is missing and sample.htaccess was not found. '
+                . "Put sample.htaccess from the release and run php evo.php migrate --base-url={$baseUrl} again."
+            );
+            return;
+        case EvoHtaccess::NO_REWRITE:
+            cli_err(
+                'Warning: could not add the rewrite rules to .htaccess. '
+                . "Add the lines from # BEGIN MODX to # END MODX of sample.htaccess with RewriteBase {$rewriteBase}."
+            );
+            return;
+        case EvoHtaccess::FAILED_PLACE:
+            cli_err('Warning: could not rename sample.htaccess to .htaccess.');
+            return;
+        case EvoHtaccess::FAILED_WRITE:
+            cli_err("Warning: placed .htaccess but could not set RewriteBase {$rewriteBase} in it. Set it yourself.");
+            return;
+    }
+}
+
+// ---- php evo.php install の値と判定（DB とファイルに触れない関数は、tests/Unit/InstallArgsTest.php で確かめる） ----
+
+/**
+ * php evo.php install が受ける値。オプションの名前・環境変数の名前・既定値・必須かは、ここだけに書く
+ * （cli_install_args()・cli_install_missing()・cli_install_env_warnings()・使い方の文が読む）。
+ * - option が null の値はオプションで受けない（パスワード。シェルの履歴とプロセスの一覧に残るため）
+ * - env はオプションが無いときに読む環境変数（.env を含む）。DB の値は config.inc.php が実行のたびに読む名前と同じ
+ * - default が null の値は既定値が無い
+ *
+ * @return array<string, array{option: ?string, env: ?string, default: ?string, required: bool}>
+ */
+function cli_install_values(): array
+{
+    return [
+        'db_host' => ['option' => '--db-host', 'env' => 'DB_HOST', 'default' => 'localhost', 'required' => false],
+        'db_name' => ['option' => '--db-name', 'env' => 'DB_DATABASE', 'default' => null, 'required' => true],
+        'db_user' => ['option' => '--db-user', 'env' => 'DB_USERNAME', 'default' => null, 'required' => true],
+        'db_password' => ['option' => null, 'env' => 'DB_PASSWORD', 'default' => null, 'required' => true],
+        'table_prefix' => ['option' => '--table-prefix', 'env' => 'TABLE_PREFIX', 'default' => 'modx_', 'required' => false],
+        'collation' => ['option' => '--collation', 'env' => null, 'default' => 'utf8mb4_general_ci', 'required' => false],
+        'language' => ['option' => '--language', 'env' => null, 'default' => 'ja', 'required' => false],
+        'admin_user' => ['option' => '--admin-user', 'env' => null, 'default' => null, 'required' => true],
+        'admin_email' => ['option' => '--admin-email', 'env' => null, 'default' => null, 'required' => true],
+        'admin_password' => ['option' => null, 'env' => 'EVO_ADMIN_PASSWORD', 'default' => null, 'required' => true],
+        'site_url' => ['option' => '--site-url', 'env' => null, 'default' => null, 'required' => false],
+        'base_url' => ['option' => '--base-url', 'env' => null, 'default' => null, 'required' => false],
+    ];
+}
+
+/**
+ * php evo.php install の値のないオプション（付ければ真）
+ *
+ * @return array<string, string> オプション => 戻り値のキー
+ */
+function cli_install_flags(): array
+{
+    return ['--sample-data' => 'sample_data', '--check' => 'check'];
+}
+
+/**
+ * php evo.php install の引数と環境変数を読む。順は「オプション > 環境変数 > 既定値」。
+ * $env は環境変数の名前 => 値（設定されているものだけ。空の値も値として使う）。
+ * 戻り値は cli_install_values() のキーの値（無ければ null）と、sample_data・check（bool）。
+ * base_url は cli_base_url_value() でそろえた値、site_url は init::normalize_site_url() でそろえた値（パスは base_url、無ければ /）。
+ * 知らない引数・同じ指定の重ね・値の無いオプション・パスワードのオプション・使えない --base-url と --site-url は InvalidArgumentException
+ */
+function cli_install_args(array $args, array $env): array
+{
+    $spec = cli_install_values();
+    $flags = cli_install_flags();
+    $options = [];
+    foreach ($spec as $key => $def) {
+        if ($def['option'] !== null) {
+            $options[$def['option']] = $key;
+        }
+    }
+
+    $given = [];
+    $parsed = array_fill_keys(array_values($flags), false);
+    foreach ($args as $arg) {
+        $arg = (string) $arg;
+        $name = strpos($arg, '=') !== false ? substr($arg, 0, strpos($arg, '=')) : $arg;
+        if (stripos($name, 'password') !== false) {
+            throw new InvalidArgumentException(
+                "Do not pass passwords as options ({$name}). Pass passwords in environment variables: DB_PASSWORD, EVO_ADMIN_PASSWORD."
+            );
+        }
+        if (isset($flags[$arg]) && !$parsed[$flags[$arg]]) {
+            $parsed[$flags[$arg]] = true;
+            continue;
+        }
+        // 値は出さない（パスワードを打ち間違えた引数などを、端末やログに残さない）
+        if (!isset($options[$name])) {
+            throw new InvalidArgumentException("Invalid argument: {$name}");
+        }
+        $key = $options[$name];
+        if (array_key_exists($key, $given)) {
+            throw new InvalidArgumentException("{$name} is given more than once");
+        }
+        $value = substr($arg, strlen($name) + 1);
+        if ($name === $arg || $value === '') {
+            throw new InvalidArgumentException("{$name} needs a value ({$name}=<value>)");
+        }
+        $given[$key] = $value;
+    }
+
+    foreach ($spec as $key => $def) {
+        if (array_key_exists($key, $given)) {
+            $parsed[$key] = $given[$key];
+        } elseif ($def['env'] !== null && isset($env[$def['env']])) {
+            $parsed[$key] = (string) $env[$def['env']];
+        } else {
+            $parsed[$key] = $def['default'];
+        }
+    }
+
+    if ($parsed['base_url'] !== null) {
+        $baseUrl = cli_base_url_value($parsed['base_url']);
+        if ($baseUrl === null) {
+            throw new InvalidArgumentException("Invalid --base-url: {$parsed['base_url']} (use the URL path of the site, e.g. / or /sub/)");
+        }
+        $parsed['base_url'] = $baseUrl;
+    }
+    if ($parsed['site_url'] !== null) {
+        $siteUrl = init::normalize_site_url($parsed['site_url'], $parsed['base_url'] ?? '/');
+        if ($siteUrl === '') {
+            throw new InvalidArgumentException("Invalid --site-url: {$parsed['site_url']} (e.g. https://example.com/)");
+        }
+        $parsed['site_url'] = $siteUrl;
+    }
+    return $parsed;
+}
+
+/**
+ * 必須の値のうち無いものの名前（オプションか環境変数。両方で受ける値は「--db-name (or DB_DATABASE)」の形）
+ *
+ * @param array $values cli_install_args() の戻り値
+ * @return string[]
+ */
+function cli_install_missing(array $values): array
+{
+    $missing = [];
+    foreach (cli_install_values() as $key => $def) {
+        if (!$def['required'] || ($values[$key] ?? null) !== null) {
+            continue;
+        }
+        if ($def['option'] === null) {
+            $missing[] = $def['env'];
+        } elseif ($def['env'] === null) {
+            $missing[] = $def['option'];
+        } else {
+            $missing[] = "{$def['option']} (or {$def['env']})";
+        }
+    }
+    return $missing;
+}
+
+/**
+ * インストールに使う値が、同じ値の環境変数と違うときの警告。config.inc.php は実行のたびに環境変数を優先するので、
+ * インストールだけが別の DB・接頭辞に向く。パスワードは比べない（文に値を出さないため）
+ *
+ * @param array $values インストールに使う値（接頭辞はそろえたあとの値）
+ * @param array $env 環境変数の名前 => 値
+ * @return string[]
+ */
+function cli_install_env_warnings(array $values, array $env): array
+{
+    $warnings = [];
+    foreach (cli_install_values() as $key => $def) {
+        if ($def['option'] === null || $def['env'] === null || !isset($env[$def['env']])) {
+            continue;
+        }
+        $value = (string) ($values[$key] ?? '');
+        $envValue = (string) $env[$def['env']];
+        if ($value === $envValue) {
+            continue;
+        }
+        $warnings[] = "Warning: {$def['env']} is set to '{$envValue}' in the environment. "
+            . "The site will use it instead of {$def['option']}={$value} when it runs.";
+    }
+    return $warnings;
+}
+
+/**
+ * config.inc.php に $lastInstallTime があるサイトの状態の判定（何も変えない）。$facts:
+ * - connected (bool): config.inc.php の値で DB につながり、DB を選べた
+ * - required_tables (bool): 必須の表がそろう
+ * - update_pending (bool): アップデート待ち
+ * （config.inc.php の無いサイトは、確かめの行で EvoInstallPreflight::databaseState() を見る）
+ *
+ * @return string installed（入っている）・update_pending（入っているがアップデート待ち）・
+ *                broken（config.inc.php はあるが、DB につながらない・必須の表が欠ける）
+ */
+function cli_install_state(array $facts): string
+{
+    if (empty($facts['connected']) || empty($facts['required_tables'])) {
+        return 'broken';
+    }
+    return !empty($facts['update_pending']) ? 'update_pending' : 'installed';
+}
+
+/**
+ * 実行するユーザーが manager/ の持ち主と違うときの文。同じとき・確かめられない環境（posix が無い）は null。
+ * 別のユーザーで作ったファイル（設定ファイル・キャッシュなど）を、ウェブサーバーが書けなくなるため
+ */
+function cli_owner_problem(string $basePath, string $command): ?string
+{
+    if (!function_exists('posix_geteuid') || !function_exists('posix_getpwuid')) {
+        return null;
+    }
+    $ownerId = @fileowner(rtrim($basePath, '/') . '/manager');
+    if ($ownerId === false || posix_geteuid() === $ownerId) {
+        return null;
+    }
+    $owner = posix_getpwuid($ownerId);
+    $ownerName = $owner ? $owner['name'] : (string) $ownerId;
+    // sudo は既定で環境変数を引き継がないので、install はパスワードの環境変数を渡す形で案内する
+    $preserve = $command === 'install' ? ' --preserve-env=DB_PASSWORD,EVO_ADMIN_PASSWORD' : '';
+    return "manager/ is owned by {$ownerName}, not by the user running this command. "
+        . "Run it as that user, e.g. sudo -u {$ownerName}{$preserve} php evo.php {$command} ...";
+}
+
+/**
+ * EvoInstallPreflight::adminProblem() の結果の文。'' なら ''
+ */
+function cli_install_admin_message(string $problem): string
+{
+    $messages = [
+        'username' => 'The administrator login name (--admin-user) is empty.',
+        'email' => 'The administrator email (--admin-email) is empty.',
+        'password_invalid' => 'EVO_ADMIN_PASSWORD must be valid UTF-8 without control characters.',
+        'password_too_short' => 'EVO_ADMIN_PASSWORD is too short. Use at least ' . EvoPasswordPolicy::MIN_LENGTH . ' characters.',
+        'password_too_long' => 'EVO_ADMIN_PASSWORD is too long. Use at most ' . EvoPasswordPolicy::MAX_BYTES . ' bytes.',
+        'password_context' => 'EVO_ADMIN_PASSWORD must not be the same as the login name or the email.',
+        'password_common' => 'EVO_ADMIN_PASSWORD is a simple pattern (such as a repeated or sequential string). Use another password.',
+    ];
+    if ($problem === '') {
+        return '';
+    }
+    return $messages[$problem] ?? "The administrator values are not accepted ({$problem}).";
+}
+
+/**
+ * 事前の確かめ（EvoInstallPreflight::checks()）の行を、CLI の行にする。
+ * --check は何も作らないので、インストールが作るもの（prepareDirectories() が作るディレクトリとキャッシュのファイル）が
+ * まだ無いだけの行は、作れるなら「作る」の行にして通し、そのあとの同じ場所の行は出さない。
+ * 作れるかは $creatable（パスを受け、いちばん近いある親のディレクトリに書き込めるか。テストで差し替える）、
+ * 無いかは $exists で見る（「〜があるか」の行は、無いときだけ失敗になるので見ない）。パスはサイトの直下からの相対
+ *
+ * @param array $checks EvoInstallPreflight::checks() の戻り値
+ * @param string $backupDir スナップショットの既定の置き場所（サイトの直下からの相対。末尾の / なし）
+ * @return array<int, array{ok: bool, text: string}>
+ */
+function cli_install_check_rows(array $checks, string $backupDir, callable $exists, callable $creatable): array
+{
+    // 言語のキー => [場所, 文, prepareDirectories() が作るか]
+    $map = [
+        'checking_if_cache_exist' => ['temp/cache', 'temp/cache/ exists', true],
+        'checking_if_cache_writable' => ['temp/cache', 'temp/cache/ is writable', true],
+        'checking_if_cache_file_writable' => ['temp/cache/siteCache.idx.php', 'temp/cache/siteCache.idx.php is writable', true],
+        'checking_if_cache_file2_writable' => ['temp/cache/basicConfig.php', 'temp/cache/basicConfig.php is writable', true],
+        'checking_if_content_exists' => ['content', 'content/ exists', false],
+        'checking_if_content_writable' => ['content', 'content/ is writable', false],
+        'checking_if_images_exist' => ['content/images', 'content/images/, content/files/, content/media/ exist', true],
+        'checking_if_images_writable' => ['content/images', 'content/images/, content/files/, content/media/ are writable', false],
+        'checking_if_temp_exists' => ['temp', 'temp/ exists', false],
+        'checking_if_temp_writable' => ['temp', 'temp/ is writable', false],
+        'checking_if_export_exists' => ['temp/export', 'temp/export/ exists', true],
+        'checking_if_export_writable' => ['temp/export', 'temp/export/ is writable', true],
+        'checking_if_backup_exists' => [$backupDir, "{$backupDir}/ exists", true],
+        'checking_if_backup_writable' => [$backupDir, "{$backupDir}/ is writable", true],
+        'checking_if_config_exist_and_writable' => ['manager/includes/config.inc.php', 'manager/includes/config.inc.php can be written', false],
+        'checking_innodb' => [null, 'InnoDB is available', false],
+    ];
+    $rows = [];
+    $toCreate = [];
+    foreach ($checks as $check) {
+        [$path, $text, $created] = $map[$check['key']] ?? [null, $check['key'], false];
+        if ($check['ok']) {
+            $rows[] = ['ok' => true, 'text' => $text];
+            continue;
+        }
+        if ($path !== null && isset($toCreate[$path])) {
+            continue;
+        }
+        $existsRow = (bool) preg_match('/_exists?\z/', $check['key']);
+        if ($created && ($existsRow || !$exists($path)) && $creatable($path)) {
+            $toCreate[$path] = true;
+            $rows[] = ['ok' => true, 'text' => preg_replace('/ (exists?|is writable)\z/', ' will be created', $text)];
+            continue;
+        }
+        $rows[] = ['ok' => false, 'text' => $text];
+    }
+    return $rows;
+}
+
+/**
  * migrate の、時差の直し方の確かめ（何も変えない）。問題の文を返す。無ければ null。
  * 移し替えのマイグレーションが未適用で、時差と PHP の時間帯から時間帯を決められないサイト（EvoOffsetTimezone::pendingChoice()）だけを見る。
  * $choice は --offset-timezone の値。選んでいなければ、直し方を並べた文（移し替えのマイグレーションが止まるときと同じ文に、

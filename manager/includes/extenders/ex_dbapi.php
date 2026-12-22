@@ -6,6 +6,11 @@ $modx = $this;
 $this->db = new DBAPI;
 require_once MODX_CORE_PATH . 'config_file.class.inc.php';
 
+// php evo.php install は、設定ファイルがあってもここではつながない（コマンドが状態を確かめてから自分でつなぐ）
+if (defined('EVO_CLI_INSTALL')) {
+    return true;
+}
+
 $config = EvoConfigFile::load();
 $rs = true;
 if (!$config || !$config['lastInstallTime']) {
@@ -27,6 +32,11 @@ $this->db->table_prefix = $config['table_prefix'];
 
 $rs = $this->db->connect();
 if (!$rs) {
+    // CLI では exit() の文が標準出力に出て終了コード 0 になるので、標準エラーと 1 で止める
+    if (PHP_SAPI === 'cli') {
+        fwrite(STDERR, 'Cannot access db' . ($this->db->connectError ? ': ' . $this->db->connectError : '') . "\n");
+        exit(1);
+    }
     exit('Cannot access db' . ($this->db->connectError ? ': ' . hsc($this->db->connectError) : ''));
 }
 // alias for backward compatibility

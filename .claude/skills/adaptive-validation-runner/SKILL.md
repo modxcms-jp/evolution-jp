@@ -6,7 +6,7 @@ description: 改修後の動作確認を、AIが自分で環境を立てて最�
 # Adaptive Validation Runner
 
 本題の確認は CLI を既定とし、ブラウザは CLI で判定できないときだけ使う。
-ただし検証環境の準備（`.github/validation/setup-site.js`）とスモークテスト（`.github/validation/smoke.js`）は、ヘッドレス Chromium を使う。
+ただし検証環境の準備（`.github/validation/setup-site.js`。インストールは `php evo.php install`、システム設定の保存はブラウザー）とスモークテスト（`.github/validation/smoke.js`）は、ヘッドレス Chromium を使う。
 検証環境が無ければ、このスキルの手順と同梱スクリプトで立ち上げ、確認が終わったら片付ける。
 
 ## モード
@@ -38,7 +38,7 @@ description: 改修後の動作確認を、AIが自分で環境を立てて最�
 1. `compose.yml` に `.github/validation/compose.validation.yml` を重ね、プロジェクト名 `${EVO_VALIDATE_NAME:-evo-validate}` で起動する（DB は mariadb:11、DB・SMTP のポートは外に出さない）
    - 起動の前に、同じ名前の環境がほかの作業ツリーで動いていないか確かめる。並走中のセッションがあり得るときは、`EVO_VALIDATE_NAME` と `EVO_BIND_IP`（127.0.0.2 など）を変える（`references/environment.md` の「並走するとき」）。ほかのセッションの環境は止めない・消さない
 2. Playwright は作業用ディレクトリへ入れ、`NODE_PATH` で解決させる（リポジトリに `node_modules` を作らない）
-3. `.github/validation/setup-site.js` でインストールからシステム設定の保存まで済ませる（`--sample` でサンプルサイト、`--editor` で権限の弱いユーザー）
+3. `.github/validation/setup-site.js` でインストール（`php evo.php install`。Web のインストーラーを通すときは `--web`）からシステム設定の保存まで済ませる（`--sample` でサンプルサイト、`--editor` で権限の弱いユーザー）
 4. `.github/validation/smoke.js` が全 PASS することを確かめてから、本題の確認に入る
 5. DB の版の互換に関わる変更（SQL の書き方・索引・文字セット・マイグレーション）やアップデートの通し確認では、動作要件の下限の MySQL 5.7 でも確かめる（`EVO_DB_IMAGE=mysql:5.7`。`references/environment.md` の「DB の版を変える」）
 6. 1.2 系（保守ブランチ・リリースタグ）で確かめるときは、`references/environment.md` の「1.2 系（保守ブランチ・リリースタグ）で検証するとき」に従い、`.github/validation/smoke.js` の代わりに `scripts/smoke-1.2.js` を使う

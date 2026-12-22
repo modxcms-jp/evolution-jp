@@ -239,7 +239,7 @@ class DocumentParser
         if ($this->isLoggedIn()) {
             ini_set('display_errors', 1);
         }
-        if (!defined('MODX_SETUP_PATH')) {
+        if (!init::in_installer()) {
             // 種類で絞らずに受ける。E_NOTICE・E_DEPRECATED は phpError() が控えて PHP の標準の処理へ渡す
             set_error_handler([&$this, 'phpError']);
         }
@@ -6710,6 +6710,12 @@ class DocumentParser
             return false;
         }
 
+        // CLI ではリダイレクトが効かず、exit() の文も標準出力に混ざって終了コード 0 になるので、標準エラーと 1 で止める
+        if (PHP_SAPI === 'cli') {
+            fwrite(STDERR, "This site is not installed. Run php evo.php install (see php evo.php install --help).\n");
+            exit(1);
+        }
+
         if (is_file(MODX_BASE_PATH . 'install/index.php')) {
             header(
                 sprintf('Location: %sinstall/index.php?action=mode', MODX_SITE_URL)
@@ -7049,7 +7055,7 @@ class DocumentParser
     {
         // インストール中は DB の設定が無いので読まない。それ以外は DB から読み、
         // 読み込みの最中（getSettings() の途中で呼ばれたとき）だけ既定値で答える
-        if (!$this->config && !defined('MODX_SETUP_PATH')) {
+        if (!$this->config && !init::in_installer()) {
             $this->loadSettingsIfEmpty();
         }
         if (!$this->config) {

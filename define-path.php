@@ -9,6 +9,8 @@ if (!is_writable(MODX_BASE_PATH . 'temp/')) {
     }
     die($message);
 }
-if (!is_dir(MODX_CACHE_PATH)) {
+// php evo.php install は、実行するユーザーを確かめてから自分で作る（EvoInstallPreflight::prepareDirectories()）。
+// 起動で作ると、持ち主と違うユーザー（root など）で動かしたときに、ウェブサーバーが書けないディレクトリが残る
+if (!is_dir(MODX_CACHE_PATH) && !defined('EVO_CLI_INSTALL')) {
     mkdir(MODX_CACHE_PATH);
 }

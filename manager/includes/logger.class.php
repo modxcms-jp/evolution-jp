@@ -124,7 +124,7 @@ class EvoLogger
      */
     private function purgeExpiredLogs(): void
     {
-        if (self::$purging || defined('MODX_SETUP_PATH') || !evo()) {
+        if (self::$purging || !evo() || init::in_installer()) {
             return;
         }
 
