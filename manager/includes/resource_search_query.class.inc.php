@@ -226,7 +226,7 @@ class ResourceSearchQuery
 
     /**
      * ID か URL を、リソースの ID に引き直す。http/https・www の有無・?id=12 の形・サイトの基準のパスの扱いはここ 1 か所で決める
-     * （getIdFromUrl() 自体は、ウェブリンクの保存でも使うので変えない）。
+     * （ウェブリンクの保存でも使う getIdFromUrl() には足さない。接頭辞・接尾辞を外すのは getIdFromUrl() の側）。
      * 数字ならそのまま ID。URL なら、このサイトの URL かサイト内のパスとして、?id=12 の形はその ID、ほかはエイリアスのパスから引く。
      *
      * @return array{id: int, error: string} 引けなかったときは id が 0 で、error に理由（言語のキー）
