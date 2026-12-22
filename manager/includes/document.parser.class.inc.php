@@ -498,7 +498,7 @@ class DocumentParser
             return $docId;
         }
 
-        $docId = $this->getIdFromAlias($this->_treatAliasPath($urlWithoutQuery));
+        $docId = $this->getIdFromUriPath($this->_treatAliasPath($urlWithoutQuery));
 
         if (!$docId) {
             return 0;
@@ -4942,9 +4942,9 @@ class DocumentParser
 
     /**
      * フレンドリー URL の文書の部分に、エイリアスでなく文書の ID を使うか（friendly_alias_urls が「いいえ」）。
-     * makeUrl() は親のパスを付けずに <ID> の URL を作り、getIdFromAlias() はそれを ID で引く
+     * makeUrl() は親のパスを付けずに <ID> の URL を作り、getIdFromUriPath() はそれを ID で引く
      */
-    private function friendlyUrlUsesId()
+    public function friendlyUrlUsesId()
     {
         return $this->config('friendly_urls') && !$this->config('friendly_alias_urls');
     }
@@ -6374,15 +6374,6 @@ class DocumentParser
             return $this->config('site_start');
         }
 
-        // makeUrl() が作る <ID> の URL は、親のパスもエイリアスも持たないので、まず ID で引く（無ければエイリアスとして探す）
-        if ($this->friendlyUrlUsesId() && alias_as_docid($aliasPath)) {
-            $docId = $this->undeletedDocumentId(alias_as_docid($aliasPath));
-            if ($docId) {
-                $cache[$aliasPath] = $docId;
-                return $docId;
-            }
-        }
-
         if ($this->config('use_alias_path')) {
             if (strpos($aliasPath, '/') !== false) {
                 $_a = explode('/', $aliasPath);
@@ -6481,7 +6472,25 @@ class DocumentParser
         if (substr($url, 0, 4) === 'http') {
             $url = preg_replace('@^' . preg_quote(MODX_SITE_URL, '@') . '@', '', $url);
         }
-        return $this->getIdFromAlias(trim($url, '/'));
+        return $this->getIdFromUriPath(trim($url, '/'));
+    }
+
+    /**
+     * URL のパス（接頭辞・接尾辞を外したもの）の文書の ID。
+     * makeUrl() が作る <ID> の URL は親のパスもエイリアスも持たないので、friendlyUrlUsesId() のときは先に ID で引き、
+     * 無ければエイリアスのパスとして探す（getIdFromAlias()）
+     */
+    private function getIdFromUriPath($path)
+    {
+        $docId = alias_as_docid(trim($path, '/'));
+        if ($docId && $this->friendlyUrlUsesId()) {
+            $found = $this->undeletedDocumentId($docId);
+            if ($found) {
+                return $found;
+            }
+        }
+
+        return $this->getIdFromAlias($path);
     }
 
     /*
