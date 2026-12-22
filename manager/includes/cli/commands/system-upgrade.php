@@ -10,10 +10,11 @@ require_once MODX_CORE_PATH . 'version_requirement.class.inc.php';
 require_once MODX_CORE_PATH . 'guarded_file.class.inc.php';
 require_once MODX_CORE_PATH . 'snapshot_store.class.inc.php';
 require_once MODX_CORE_PATH . 'backup_manager.class.inc.php';
+require_once MODX_MANAGER_PATH . 'media/browser/evo/lib/BrowserConfig.php';
 
 $usage = <<<'TXT'
 Usage: php evo.php system:upgrade [--tag=<tag> | --zip=<path>] [--yes] [--driver=mysqldump|php] [--convert-utf8mb4 | --skip-utf8mb4] [--convert-innodb]
-       [--base-url=<path>]
+       [--base-url=<path>] [--backup-zip]
 
 Fetches a newer release of the same series (X.Y) from GitHub, verifies it, backs up the database and the files
 that are replaced, replaces the files and runs php evo.php migrate with the new code.
@@ -28,6 +29,11 @@ Options:
   --skip-utf8mb4       Passed to php evo.php migrate
   --convert-innodb     Passed to php evo.php migrate
   --base-url=<path>    Passed to php evo.php migrate (places .htaccess with this RewriteBase)
+  --backup-zip         Before replacing, also make a zip of the site files in temp/upgrade/<name>/.
+                       Not in the zip: temp/, content/, assets/cache/, the images, media and files folders,
+                       the snapshot folders, and the files with passwords (manager/includes/config.inc.php,
+                       extra.config.php, the phpmailer config.inc.php and .env), which are carried over or not
+                       touched. Stops without replacing when the zip cannot be made
 
 Replaced: manager/ and install/ (whole directories), the files in the top directory of the package,
 and the files of the package under assets/ (files you added to assets/ stay).
@@ -40,6 +46,9 @@ To undo: put back the files from temp/upgrade/<name>/backup/ and restore the pre
 from the backup manager of the manager.
 TXT;
 
+// --backup-zip の zip について、確認の画面と終わりの案内で出す一文
+const UPGRADE_BACKUP_ZIP_SECRET_NOTE = 'Remove the zip from the server once you have downloaded it.';
+
 // ---- 1. 引数 ----
 $tag = null;
 $zipPath = null;
@@ -48,6 +57,7 @@ $driver = 'mysqldump';
 $convertUtf8mb4 = null;
 $convertInnodb = false;
 $baseUrl = null;
+$backupZip = false;
 foreach ($args as $arg) {
     if ($arg === '--help' || $arg === '-h') {
         cli_out($usage);
@@ -92,6 +102,10 @@ foreach ($args as $arg) {
         if ($baseUrl === null) {
             cli_usage($usage);
         }
+        continue;
+    }
+    if ($arg === '--backup-zip' && !$backupZip) {
+        $backupZip = true;
         continue;
     }
     cli_usage($usage);
@@ -447,6 +461,39 @@ try {
         }
         cli_usage(count($unwritable) . ' file(s) in total. Fix the permissions or run as the owner of the files.');
     }
+
+    // サイトのファイル一式の zip（--backup-zip）に入れるものを、確認の問い合わせの前に集めて確かめる
+    $backupZipFile = '';
+    $backupScan = null;
+    $backupExcludes = [];
+    if ($backupZip) {
+        $rbBaseDir = rtrim(str_replace('[(base_path)]', $base, (string) evo()->config('rb_base_dir', '')), '/');
+        $mediaDirs = [];
+        foreach (BrowserConfig::TYPES as $type) {
+            if ($rbBaseDir !== '') {
+                $mediaDirs[] = $rbBaseDir . '/' . $type;
+            }
+            $mediaDirs[] = $base . 'assets/' . $type;
+        }
+        $backupExcludes = upgrade_backup_excludes($base, array_merge(
+            [$base . 'temp', $base . 'content', $base . 'assets/cache'],
+            $mediaDirs,
+            (new EvoSnapshotStore())->guardedDirs()
+        ));
+        $backupScan = upgrade_backup_scan($base, $backupExcludes);
+        if ($backupScan['unreadable']) {
+            cli_err('These files or folders cannot be read, so the zip of the site files cannot be made:');
+            foreach (array_slice($backupScan['unreadable'], 0, 20) as $rel) {
+                cli_err('  ' . $rel);
+            }
+            cli_usage(count($backupScan['unreadable']) . ' in total. Fix the permissions, or run without --backup-zip.');
+        }
+        $free = disk_free_space($upgradeWorkDir);
+        if ($free !== false && $free < $backupScan['bytes'] + $unpacked) {
+            throw new RuntimeException('Not enough free disk space for the zip of the site files (the site files are ' . $backupScan['bytes'] . ' bytes before compression).');
+        }
+        $backupZipFile = $upgradeWorkDir . '/site-files-' . preg_replace('/[^0-9A-Za-z._-]/', '', $currentVersion) . '.zip';
+    }
 } catch (Throwable $e) {
     cli_usage('Error: ' . $e->getMessage());
 }
@@ -487,6 +534,21 @@ if ($dropped) {
     cli_out('All of them will be listed in temp/upgrade/' . $upgradeName . '/backup/not-carried-over.txt');
 }
 cli_out("Backups will be kept in temp/upgrade/{$upgradeName}/backup/ (files) and in a pre-upgrade- snapshot (database).");
+if ($backupZipFile !== '') {
+    $existingExcludes = array_values(array_filter($backupExcludes, static function ($rel) use ($base) {
+        return file_exists($base . $rel);
+    }));
+    cli_out('Zip of the site files will be made: temp/upgrade/' . $upgradeName . '/' . basename($backupZipFile)
+        . ' (' . count($backupScan['files']) . ' files, ' . $backupScan['bytes'] . ' bytes before compression)');
+    cli_out('  Not in the zip: ' . ($existingExcludes ? implode(', ', $existingExcludes) : '(none)'));
+    cli_out('  ' . UPGRADE_BACKUP_ZIP_SECRET_NOTE);
+    if ($backupScan['skipped']) {
+        cli_err('Warning: not in the zip (symbolic links and special files): ' . count($backupScan['skipped']));
+        foreach (array_slice($backupScan['skipped'], 0, 20) as $rel) {
+            cli_err('  ' . $rel);
+        }
+    }
+}
 cli_out('Then php evo.php migrate runs with the new code.');
 
 if (!$assumeYes) {
@@ -499,7 +561,20 @@ if (!$assumeYes) {
     }
 }
 
-// ---- 9. DB のバックアップを取る ----
+// ---- 9. サイトのファイル一式の zip と DB のバックアップを取る ----
+// zip は DB のスナップショットより前に作る（作れなければ、スナップショットを残さずに止まる。作業用のディレクトリごと消える）
+if ($backupZipFile !== '') {
+    cli_out('Making the zip of the site files (' . count($backupScan['files']) . ' files) ...');
+    $zipError = upgrade_backup_zip($base, $backupScan, $backupZipFile);
+    if ($zipError !== null) {
+        cli_usage('Error: failed to make the zip of the site files. ' . $zipError);
+    }
+    // 中は PHP のソースと、利用者が置いたファイル（.htpasswd など）。持ち主（コマンドを動かした利用者）だけが読めるようにする
+    if (!@chmod($backupZipFile, 0600)) {
+        cli_err('Warning: could not change the permissions of the zip to 0600. Check them: ' . $backupZipFile);
+    }
+    cli_out('Zip of the site files: ' . $backupZipFile . ' (' . filesize($backupZipFile) . ' bytes)');
+}
 $backup = new EvoBackupManager();
 if ($backup->createSnapshot($backup->store()->autoFilename('pre-upgrade-'), ['writer' => cli_snapshot_writer($driver)]) === false) {
     cli_usage('Error: failed to write the database snapshot in ' . $backup->store()->dir());
@@ -522,6 +597,9 @@ $upgradeContext = [
     'db_backup' => $dbBackup,
     'backup_dir' => $backupDir,
 ];
+if ($backupZipFile !== '') {
+    $upgradeContext['backup_zip'] = $backupZipFile;
+}
 cli_out('Database snapshot: ' . $dbBackup);
 // ロガーの読み込みなどを差し替えの前に済ませる（差し替えのあとは古い manager/ のクラスを読み込まない）
 evo()->logEvent(0, 1, 'system:upgrade started', 'system:upgrade', $upgradeContext);
@@ -583,6 +661,10 @@ if ($code !== 0) {
         . ($hadInstall ? ', or open install/?action=mode after the URL of the site and finish with the updater.' : '.')
     );
     cli_err("To go back to {$currentVersion}, put back the files from {$relBackup} and restore the snapshot {$dbBackup} from the backup manager of the manager.");
+    if ($backupZipFile !== '') {
+        cli_err('The zip of the site files before the upgrade: ' . $backupZipFile);
+        cli_err(UPGRADE_BACKUP_ZIP_SECRET_NOTE);
+    }
     exit(1);
 }
 cli_out("Upgrade finished: {$currentVersion} -> {$newVersion}.");
@@ -593,6 +675,10 @@ if ($dropped) {
     cli_out(count($dropped) . ' file(s) of the old ' . ($hadInstall ? 'manager/ and install/' : 'manager/') . " were not carried over (the list is in {$relBackup}not-carried-over.txt).");
 }
 cli_out("Backups: files in {$relBackup}, database snapshot {$dbBackup} (restore it from the backup manager of the manager).");
+if ($backupZipFile !== '') {
+    cli_out("Zip of the site files before the upgrade: {$backupZipFile}");
+    cli_out(UPGRADE_BACKUP_ZIP_SECRET_NOTE);
+}
 cli_out("When the site works well, temp/upgrade/{$upgradeName}/ and the snapshot can be removed.");
 
 /**
