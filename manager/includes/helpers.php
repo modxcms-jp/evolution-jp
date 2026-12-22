@@ -1076,8 +1076,7 @@ function uparent($docid = null, $top = 0)
  */
 function alias_as_docid($alias): int
 {
-    $alias = (string) $alias;
-    return preg_match('/^[1-9][0-9]*$/', $alias) ? (int) $alias : 0;
+    return to_intvar((string) $alias);
 }
 
 function exprintf()
