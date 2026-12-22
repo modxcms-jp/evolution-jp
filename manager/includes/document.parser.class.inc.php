@@ -15,11 +15,13 @@ require_once(__DIR__ . '/logger.class.php');
 require_once MODX_CORE_PATH . 'error_reporting.class.inc.php';
 require_once(__DIR__ . '/traits/document.parser.subparser.trait.php');
 require_once(__DIR__ . '/traits/document.parser.tv.trait.php');
+require_once(__DIR__ . '/traits/document.parser.log-error.trait.php');
 
 class DocumentParser
 {
     use DocumentParserSubParserTrait;
     use DocumentParserTvTrait;
+    use DocumentParserLogErrorTrait;
 
     // ページのキャッシュのファイルの先頭に置く終了の行（直接開かれたときに中身を出さない）。index.php の早い返しも同じ文字列で照合する
     const PAGE_CACHE_GUARD = '<?php header("HTTP/1.0 404 Not Found");exit; ?>';
@@ -2545,15 +2547,6 @@ class DocumentParser
             $currentId = $this->getParentID($currentId);
         }
         return $docId;
-    }
-
-    public function addLogEntry($fname, $fstart)
-    {
-        $tend = $this->getMicroTime();
-        $totaltime = $tend - $fstart;
-        $fname = $this->htmlspecialchars($fname);
-        $msg = sprintf('%2.4fs, %s', $totaltime, $fname);
-        $this->functionLog[] = $msg;
     }
 
     public function mergeSettingsContent($content, $ph = false)
@@ -6042,70 +6035,6 @@ class DocumentParser
     public function parsePlaceholder($src = '', $ph = [], $left = '[+', $right = '+]', $mode = 'ph')
     {
         return $this->parseText($src, $ph, $left, $right, $mode);
-    }
-
-
-    /***************************************************************************************/
-    /* End of API functions                                       */
-    /***************************************************************************************/
-
-    public function phpError($nr, $text, $file, $line)
-    {
-        // E_NOTICE・E_DEPRECATED はここでは扱わず、PHP の標準の処理へ渡す（error_get_last() に残る）。
-        // エレメントの実行中なら、その時点で報告する設定だったか（@ で抑えていれば false）を控え、
-        // 実行後に shouldProcessBufferedError() が記録するかを決める
-        if ($nr === E_NOTICE || $nr === E_DEPRECATED) {
-            if (is_array($this->currentErrorContext)) {
-                $this->currentErrorContext['notedError'] = [
-                    'type' => $nr,
-                    'message' => $text,
-                    'file' => $file,
-                    'line' => $line,
-                    'reported' => (error_reporting() & $nr) !== 0,
-                ];
-            }
-            return false;
-        }
-        // CLI環境であれば処理をスキップ
-        if (php_sapi_name() == 'cli') {
-            return true;
-        }
-        // PHP 8 では @ を付けても error_reporting() は 0 にならない（4437 などになる）ため、ビットで判定する
-        if ($nr == 0 || !(error_reporting() & $nr)) {
-            return true;
-        }
-        if ($this->stopOnNotice == false) {
-            switch ($nr) {
-                case E_NOTICE:
-                case E_USER_NOTICE:
-                    if ($this->error_reporting <= 2) {
-                        return true;
-                    }
-                    break;
-                case E_DEPRECATED:
-                case E_USER_DEPRECATED:
-                    if ($this->error_reporting <= 1) {
-                        return true;
-                    }
-                    break;
-                default:
-                    if ($this->error_reporting === 0) {
-                        return true;
-                    }
-            }
-        }
-
-        if (is_readable($file)) {
-            $source = file($file);
-            $source = $source[$line - 1];
-        } else {
-            $source = '';
-        } //Error $nr in $file at $line: <div><code>$source</code></div>
-        $result = $this->messageQuit('PHP Parse Error', '', true, $nr, $file, $source, $text, $line);
-        if ($result === false) {
-            exit();
-        }
-        return $result;
     }
 
     public function mergeRegisteredClientScripts($content)
