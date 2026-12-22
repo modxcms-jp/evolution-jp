@@ -14,7 +14,7 @@
 - [x] (2026-12-23) main `fa7b7ca74` で対応表を突き合わせた（340 メソッド。増えた 4 を足した）
 - [x] (2026-12-23) PR 1: 下ごしらえ（`recDebugInfo()` のファイル名の判定）・段階 0・段階 1 `tv`・段階 2 `log-error`・段階 3 `utility` と `misc`
 - [x] (2026-12-23) PR 2: 段階 0・段階 4 `url-alias`・段階 5 `document-tree`・段階 6 `element-exec`
-- [ ] PR 3: 段階 0・段階 7 `tag-parse`・段階 8 `request-response`（#2074 の実装より前に main へ）
+- [x] (2026-12-23) PR 3: 段階 0・段階 7 `tag-parse`・段階 8 `request-response`（#2074 の実装より前に main へ）
 - [ ] PR 4: 段階 0・段階 9 `auth-user`・段階 10 `cache-config`・段階 11 subparser のトレイトの廃止と片付け（`Closes #2059`）
 
 ## Surprises & Discoveries
@@ -40,6 +40,7 @@
 
 - 2026-12-23 (Claude): 移す作業は手で切り貼りせず、PHP の字句解析（`token_get_all()`）でメソッドを直前のコメントごと切り出すスクリプト（作業用。リポジトリに入れない）で行う。写し間違いが起きず、途中で main が進んでも同じ手順でやり直せる。
 - 2026-12-23 (Claude): `smoke.js` の通し（約 6 分）は段階ごとでなく、PR の最後の段階で 1 回流す。段階ごとには、一覧の比較・構文・lint・`patrol.js`・`tag-regression.js`・`evo.php health:check`・システムログを見る。移しただけであることは `bodies` の比較で決まり、画面の確かめは組み合わせの壊れを見るためのものなので。
+- 2026-12-23 (Claude): `AGENTS.md`・`architecture.md` は段階 8 でなく PR 4 で直す。書くトレイトの一覧が、実際のファイルとそろうのが PR 4 のため。
 - 2026-12-23 (Claude): 増えた 4 つの置き場所。`friendlyUrlUsesId`・`undeletedDocumentId`・`getIdFromUriPath` は URL から文書を引く処理なので `url-alias`、`rememberLogin` は前に決めたとおり `auth-user`。
 - 2026-12-23 (Claude): #1893 が済んだので PR 4 の待ちは無い。PR は計画どおり 4 本に分け、前の PR のブランチを base にして積む。
 
