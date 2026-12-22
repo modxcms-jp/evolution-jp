@@ -911,55 +911,39 @@ class DocAPI
 
     /**
      * 同じエイリアスの別の文書の ID を返す（無ければ 0）。use_alias_path が有効なら同じ親の中、無効なら全体で探す。
-     * ID がこのエイリアスと同じで、エイリアスが空の文書も重複とみなす。
+     * エイリアスが数字だけ（alias_as_docid()）なら、その数字を ID に持ち、エイリアスが空の文書も重複とみなす
+     * （その文書の URL がこのエイリアスになるため）。
+     * どちらも $id の文書自身は除く（新規の文書は $id が 0 か空で、除く文書はない）。
      * allow_duplicate_alias の設定はここでは見ない（呼ぶ側で確かめる）
      */
     public function findDuplicateAlias($id, $alias, $parent)
     {
+        $others = sprintf('id<>%d', (int) $id);
         if (evo()->config('use_alias_path')) {
-            $docid = db()->getValue(
+            $others .= sprintf(' AND parent=%d', (int) $parent);
+        }
+        $docid = db()->getValue(
+            db()->select(
                 'id',
                 '[+prefix+]site_content',
-                sprintf(
-                    "id!='%s' AND alias='%s' AND parent=%s LIMIT 1",
-                    (int) $id,
-                    db()->escape($alias),
-                    (int) $parent
-                )
-            );
-            if ($docid < 1) {
-                $docid = db()->getValue(
-                    'id',
-                    '[+prefix+]site_content',
-                    sprintf(
-                        "id='%s' AND alias='' AND parent='%s'",
-                        db()->escape($alias),
-                        (int) $parent
-                    )
-                );
-            }
-            return (int)$docid;
-        }
-        $rs = db()->select(
-            'id',
-            '[+prefix+]site_content',
-            sprintf(
-                "id!='%s' AND alias='%s' LIMIT 1",
-                (int) $id,
-                db()->escape($alias)
+                sprintf("%s AND alias='%s'", $others, db()->escape($alias)),
+                '',
+                1
             )
         );
-        $docid = db()->getValue($rs);
-        if ($docid < 1) {
+        $aliasId = alias_as_docid($alias);
+        if ($docid < 1 && $aliasId) {
             $docid = db()->getValue(
                 db()->select(
                     'id',
                     '[+prefix+]site_content',
-                    sprintf("id='%s' AND alias=''", db()->escape($alias))
+                    sprintf("%s AND alias='' AND id=%d", $others, $aliasId),
+                    '',
+                    1
                 )
             );
         }
-        return (int)$docid;
+        return (int) $docid;
     }
 
     // エイリアスの重複の警告の文（findDuplicateAlias() が見つけた文書の ID と、重複したエイリアス）
