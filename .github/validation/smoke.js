@@ -1571,7 +1571,7 @@ function check(name, ok, detail = '') {
             sql(`DELETE FROM ${table} WHERE id IN (${renameIds})`);
             sql(`INSERT INTO ${table} (id, type, contentType, pagetitle, menutitle, parent, isfolder, menuindex, published, publishedon, editedon, editedby, alias, content) VALUES
                 (99931, 'document', 'text/html', 'smoke rename A', '', 0, 1, 95, 1, 1000, 1000, 0, 'smoke-rename-a', ''),
-                (99932, 'document', 'text/html', 'smoke rename ＡＢＣ', 'smoke menu', 99931, 0, 0, 1, 1000, 1000, 0, 'smoke-rename-a-1', ''),
+                (99932, 'document', 'text/html', CONVERT(0x${Buffer.from('smoke rename ＡＢＣ').toString('hex')} USING utf8mb4), 'smoke menu', 99931, 0, 0, 1, 1000, 1000, 0, 'smoke-rename-a-1', ''),
                 (99933, 'document', 'text/html', 'smoke rename B', '', 0, 0, 96, 1, 1000, 1000, 0, 'smoke-rename-b', '')`);
             page.on('request', onPost);
             try {
