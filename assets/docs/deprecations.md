@@ -736,6 +736,7 @@ PR・Issue: #2335・#2363
 - 右上のユーザーのボタンのアイコンは、`img` でなく、文字の色で塗る `.supplementalNav__icon` になった（`icons_user` は一覧などで使う）
 - メニューの使える項目と、ボタンの中の画像を薄くする CSS（`opacity`）をやめた
 - `manager_welcome_tpl` で差し替えたダッシュボードのテンプレートに `[+style_icons_path+]error.png` があると、設定の確認の警告の画像が出なくなる。`[+configcheck_icon+]` に替える
+- ダッシュボードの MODX のロゴと、その画像（`common/images/misc/` の logo の png）を無くした。差し替えたテンプレートがロゴを出しているサイトのために、既存のサイトに残る画像は消さない
 
 PR・Issue: #2357
 
