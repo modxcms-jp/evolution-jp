@@ -266,7 +266,7 @@
 
   // ---- 色付け ----
 
-  // 名前と引数の境目。document.parser.class.inc.php の _getSplitPosition を写したもの（0 は境目にしない）。
+  // 名前と引数の境目。document.parser.element-exec.trait.php の _getSplitPosition を写したもの（0 は境目にしない）。
   // 名前は空白を含んでよく、? ・改行・&（直前が空白ならその空白）で切る。フィルター（: のあと）では ? が無ければ空白でも切る
   function splitPosition(str) {
     let closeOpt = '';
