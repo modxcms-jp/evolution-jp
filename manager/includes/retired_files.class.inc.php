@@ -249,6 +249,9 @@ class EvoRetiredFiles
                 'dir' => 'manager/media/style/common/images/tree/',
                 'files' => [
                     'application.png',
+                    'application_double.png',
+                    'application_html.png',
+                    'page-html.png',
                     'application_404.png',
                     'application_css.png',
                     'application_css_secure.png',

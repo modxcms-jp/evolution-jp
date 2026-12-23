@@ -718,7 +718,7 @@ PR・Issue: #2356
 | `tree_page_html` | `tree_page` |
 | `tree_draft` | `tree_badge_draft`（重ねる印。ほかに `tree_badge_private`・`tree_badge_scheduled`） |
 
-- `common/images/tree/` の PNG は、同じフォルダーの SVG に替わった。既存のサイトに残る PNG は、アップデートのマイグレーションが消す（`EvoRetiredFiles` の `tree_png_icons`）。自前の `images/tree/` を持つテーマは、`page.svg` のような同じ名前の画像を置くとそれが使われ、無いものは共通の画像になる
+- `common/images/tree/` の PNG は、同じフォルダーの SVG に替わった。既存のサイトに残る PNG は、アップデートのマイグレーションが消す（`EvoRetiredFiles` の `tree_png_icons`）。自前の `images/tree/` を持つテーマは、`page.svg` のような同じ名前の画像を置くとそれが使われ、無いものは共通の画像になる（Doc Manager の並べ替えの画面だけは、`images/tree/` があればその中の画像だけを使う）
 - ツリーの行の `.tree-node-icon` は、`img` でなく、画像と印を包む `span` になった。`draftDisplay` には、予約の採用に失敗した下書きの印だけが入る。印は `badges` に入る（`events-and-plugins.md` の「行の値」）
 - 「残り N 件を表示」と空のフォルダーの行の画像は無くなった
 - 状態の字の色の既定値を濃くし、非公開は斜体でも表す（`theme-variables.md` の「ツリー」）
