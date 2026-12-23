@@ -406,11 +406,17 @@
         }
 
         // 押した行へフォーカスを移す（ドラッグできる行では、Firefox が押し下げで移さないことがある）。
+        // 箱の空いた所を押したら、Tab で止まる行へ移す（続けて矢印キーで操作できるように）。ボタンの帯と、プラグインが足したリンクや欄では移さない。
         // マウスで移したフォーカスには、:focus-visible の枠が出ない
         function onClick(event) {
             const item = event.target.closest(ITEM);
             if (item && item !== document.activeElement && treeOf().contains(item)) {
                 item.focus({preventScroll: true});
+            } else if (!item && !event.target.closest(rules.bar + ', a, button, input, select, textarea, label, [tabindex]')) {
+                const stop = treeOf().querySelector(ITEM + '[tabindex="0"]');
+                if (stop) {
+                    stop.focus({preventScroll: true});
+                }
             }
             const node = nodeOf(event.target.closest('.tree-row'));
             const label = event.target.closest('.treeNode, .treeNodeSelected');

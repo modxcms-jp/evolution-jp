@@ -1290,6 +1290,24 @@ function check(name, ok, detail = '') {
         const keyed = await page.evaluate(() => [document.activeElement.parentNode.id, document.activeElement.matches(':focus-visible')]);
         check('ツリーのキー操作: マウスで押した行は枠が出ず、キーで移ると枠が出る',
             clicked.join() === 'node99915,false' && keyed.join() === 'node99911,true', JSON.stringify({ clicked, keyed }));
+        // ツリーの空いた所を押すと、フォーカスが Tab で止まる行へ移り、続けて矢印キーで動ける。ボタンの帯では移らない
+        const treeSpace = await page.evaluate(() => {
+            const pane = document.getElementById('treePane').getBoundingClientRect();
+            return { x: pane.left + pane.width / 2, y: pane.bottom - 30, last: [...document.querySelectorAll('#treeHolder .tree-row')].pop().getBoundingClientRect().bottom };
+        });
+        const focusedRow = () => page.evaluate(() => document.activeElement.closest('#treePane [role="treeitem"]')?.parentNode.id || document.activeElement.tagName);
+        const blurRow = () => page.evaluate(() => document.activeElement.blur());
+        await blurRow();
+        await page.locator('#treePane .tree-toolbar').click({ position: { x: 2, y: 2 } });
+        const fromBar = await focusedRow();
+        await blurRow();
+        await page.mouse.click(treeSpace.x, treeSpace.y);
+        const fromSpace = await focusedRow();
+        await treeKey('ArrowDown');
+        const spaceThenDown = await focusedRow();
+        check('ツリーのキー操作: 空いた所を押すと行にフォーカスが移り、矢印キーで動ける。ボタンの帯では移らない',
+            treeSpace.y > treeSpace.last && fromBar === 'BODY' && fromSpace === 'node99911' && spaceThenDown !== fromSpace && spaceThenDown.startsWith('node'),
+            JSON.stringify({ treeSpace, fromBar, fromSpace, spaceThenDown }));
         sql(`DELETE FROM ${contentTable} WHERE id IN (${treeIds})`);
 
         // 2-2i. リソースツリーの行の間に落とす並べ替え。99920 は、ツリーに出ないゴミ箱の兄弟
