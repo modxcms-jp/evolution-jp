@@ -12,37 +12,28 @@
             <script type="text/javascript">tpPane.addTabPage(document.getElementById("tabhome"));</script>
             <div class="sectionHeader">[+site_name+]</div>
             <div class="sectionBody">
-                <table>
-                    <tr>
-                        <td width="120" align="center" valign="top">
-                            <img src='[+style_misc_path+]logo.png' alt='[+logo_slogan+]'/>
-                        </td>
-                        <td valign="top">
-                            [+OnManagerWelcomeHome+]
-                            <div class="dashboard-buttons">
-                                [+iconNewDoc+]
-                                [+iconResources+]
-                                [+iconSearch+]
-                                [+iconHelp+]
-                            </div>
-                            <div class="dashboard-buttons">
-                                [+iconElements+]
-                            </div>
-                            <div class="dashboard-buttons">
-                                [+iconFileManager+]
-                                [+UserManagerIcon+]
-                                [+WebUserManagerIcon+]
-                            </div>
-                            <div class="dashboard-buttons">
-                                [+iconSettings+]
-                                [+BackupIcon+]
-                                [+iconEventLog+]
-                                [+iconSysInfo+]
-                            </div>
-                            <!--+Modules+-->
-                        </td>
-                    </tr>
-                </table>
+                [+OnManagerWelcomeHome+]
+                <div class="dashboard-buttons">
+                    [+iconNewDoc+]
+                    [+iconResources+]
+                    [+iconSearch+]
+                    [+iconHelp+]
+                </div>
+                <div class="dashboard-buttons">
+                    [+iconElements+]
+                </div>
+                <div class="dashboard-buttons">
+                    [+iconFileManager+]
+                    [+UserManagerIcon+]
+                    [+WebUserManagerIcon+]
+                </div>
+                <div class="dashboard-buttons">
+                    [+iconSettings+]
+                    [+BackupIcon+]
+                    [+iconEventLog+]
+                    [+iconSysInfo+]
+                </div>
+                <!--+Modules+-->
             </div>
         </div>
         <!-- system check -->
