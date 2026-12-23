@@ -69,20 +69,27 @@ export function renderBreadcrumb(el, escapedType, folder, onNavigate) {
     });
 }
 
+// アイコン。形は images/icons/ の SVG と同じ(16 の枠に線 1.25)で、線は文字の色になる。大きく出すときは線を細くする
+function lineIcon(path, size, attrs) {
+    return '<svg viewBox="0 0 16 16" width="' + size + '" height="' + size + '" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="' +
+        (size > 24 ? '.85' : '1.25') + '" stroke-linecap="round" stroke-linejoin="round"' + (attrs || '') + '><path d="' + path + '"/></svg>';
+}
+
+// フォルダーだけ塗る(色は filebrowser.css の .evo-fb-folder-icon)
 export function folderIcon(size) {
-    return '<svg viewBox="0 0 24 24" width="' + size + '" height="' + size + '" aria-hidden="true"><path fill="currentColor" d="M10 4H2v16h20V6H12z"/></svg>';
+    return lineIcon('M1.75 3.75c0-.55.45-1 1-1h3.4l1.5 1.75h5.6c.55 0 1 .45 1 1v6.75c0 .55-.45 1-1 1H2.75c-.55 0-1-.45-1-1z', size, ' class="evo-fb-folder-icon"');
 }
 
 export function fileIcon(size) {
-    return '<svg viewBox="0 0 24 24" width="' + size + '" height="' + size + '" aria-hidden="true"><path fill="currentColor" d="M6 2h9l5 5v15H6zm8 1.5V8h4.5z"/></svg>';
+    return lineIcon('M4 1.75h5.2L12.5 5v9.25h-8.5zM9 1.9V5.2h3.4M6 8h4.5M6 10.5h4.5', size);
 }
 
-export const ICON_TREE_ARROW = '<svg viewBox="0 0 24 24" width="12" height="12"><path fill="currentColor" d="M9 5l8 7-8 7z"/></svg>';
+export const ICON_TREE_ARROW = lineIcon('M6 3.5 10.5 8 6 12.5', 12);
 // 名前の変更: 入力欄の枠を、文字のカーソル(I の形)が横切る形。ペン(中身の編集)と見分けられるようにする
-export const ICON_RENAME = '<svg viewBox="0 0 24 24" width="14" height="14"><path fill="currentColor" d="M2 7h11v2H4v6h9v2H2zm17 0h3v10h-3v-2h1V9h-1zM13 3h6v2h-2v14h2v2h-6v-2h2V5h-2z"/></svg>';
-export const ICON_DELETE = '<svg viewBox="0 0 24 24" width="14" height="14"><path fill="currentColor" d="M6 7h12l-1 14H7zm3-3h6l1 2H8zM4 6h16v2H4z"/></svg>';
+export const ICON_RENAME = lineIcon('M2 4.5h7M2 11.5h7M2 4.5v7M11.5 2.5v11M10 2.5h3M10 13.5h3M4.5 8h3', 14);
+export const ICON_DELETE = lineIcon('M2.5 4.25h11M6 4.25V2.5h4v1.75M4 4.25l.7 9.5h6.6l.7-9.5M6.75 6.75v4.5M9.25 6.75v4.5', 14);
 // 開く: 四角から右上へ出る矢印
-export const ICON_OPEN = '<svg viewBox="0 0 24 24" width="14" height="14"><path fill="currentColor" d="M14 3h7v7h-2V6.41l-8.29 8.3-1.42-1.42L17.59 5H14zM5 5h6v2H7v10h10v-4h2v6H5z"/></svg>';
+export const ICON_OPEN = lineIcon('M9 2.5h4.5V7M13.25 2.75 7.5 8.5M6.5 3.5H2.75v9.75h9.75V9.5', 14);
 // ダウンロード: 下向きの矢印と受け皿
-export const ICON_DOWNLOAD = '<svg viewBox="0 0 24 24" width="14" height="14"><path fill="currentColor" d="M11 3h2v9.17l3.59-3.58L18 10l-6 6-6-6 1.41-1.41L11 12.17zM5 18h14v2H5z"/></svg>';
-export const ICON_PREVIEW = '<svg viewBox="0 0 24 24" width="14" height="14"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19zm-6 0A4.5 4.5 0 1114 9.5 4.5 4.5 0 019.5 14z"/></svg>';
+export const ICON_DOWNLOAD = lineIcon('M8 2v7.75M4.75 6.75 8 10l3.25-3.25M2.5 11v2.5h11V11', 14);
+export const ICON_PREVIEW = lineIcon('M7 2.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9zM10.3 10.3l3.4 3.4', 14);

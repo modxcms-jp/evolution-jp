@@ -145,7 +145,7 @@ final class ElementListTest extends TestCase
         global $_lang, $_style;
         $saved = [$_lang, $_style];
         $_lang = ['_' => '_', 'row_menu' => '操作メニュー'];
-        $_style = ['icons_chunk_large' => 'icon.png'];
+        $_style = ['icons_chunk' => 'icon.svg'];
         try {
             $columns = EvoElementList::columns('chunk');
             $this->assertNotContains('delete', array_column($columns, 'key'));

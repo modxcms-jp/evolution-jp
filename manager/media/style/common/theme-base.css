@@ -196,9 +196,15 @@ optgroup option {
     line-height: 16px;
 }
 
-#buildText img,
-#workText img {
+#buildText .evo-loading-spinner,
+#workText .evo-loading-spinner {
+    width: 12px;
+    height: 12px;
     margin: 0 5px;
+    border-width: 2px;
+    border-color: currentColor;
+    border-right-color: transparent;
+    vertical-align: -2px;
 }
 
 /* 読み込み中の表示（header.inc.php） */
@@ -380,7 +386,7 @@ input#datefrom.DatePicker,
 input#dateto.DatePicker {
     width: 150px;
     padding: 3px 3px 3px 24px;
-    background: var(--datepicker-icon, url(../common/images/misc/date-icon.png)) no-repeat 4px center var(--color-surface, #fff);
+    background: var(--datepicker-icon, url(../common/images/icons/calendar.svg)) no-repeat 4px center var(--color-surface, #fff);
 }
 
 input:focus.DatePicker,
@@ -389,7 +395,7 @@ input:focus.DatePicker,
 #webUserPane input:focus.DatePicker,
 input#datefrom:focus.DatePicker,
 input#dateto:focus.DatePicker {
-    background-image: var(--datepicker-icon-focus, url(../common/images/misc/date-icon-focus.png));
+    background-image: var(--datepicker-icon-focus, url(../common/images/icons/calendar_focus.svg));
     cursor: text;
 }
 
@@ -439,11 +445,11 @@ form input.hidden {
 .actionButtons img {
     vertical-align: top;
     margin-top: 1px;
-    opacity: .7;
 }
 
-.actionButtons a:hover img {
-    opacity: 1;
+/* 後ろに字があるときだけ間をあける（字の無いボタンの絵を中央からずらさない） */
+.actionButtons :is(a, button):has(> img) {
+    gap: 4px;
 }
 
 .actionButtons span.and {

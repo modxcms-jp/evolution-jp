@@ -239,8 +239,6 @@
     /* 編集画面のフォーム（common/forms.css） */
     --readonly-bg: var(--gray-150);
     --comment-color: #999;
-    --datepicker-icon: url(../common/images/misc/datenofocus.gif);
-    --datepicker-icon-focus: url(../common/images/misc/datefocus.gif);
 
     /* セクション（common/sections.css） */
     --section-header-padding: 5px 10px 5px 15px;

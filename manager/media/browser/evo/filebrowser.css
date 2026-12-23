@@ -315,6 +315,12 @@
     color: var(--color-text-inverse, #fff);
 }
 
+.evo-fb-folder-icon {
+    flex: none;
+    fill: #e3b04b;
+    stroke: #8a6410;
+}
+
 .evo-fb-tree-toggle svg {
     transition: transform var(--transition-fast, 0.15s ease-in-out);
 }
@@ -688,6 +694,11 @@
     width: 28px;
     height: 28px;
     flex: 0 0 auto;
+}
+
+.evo-fb-grid--list .evo-fb-thumb svg {
+    width: 24px;
+    height: 24px;
 }
 
 .evo-fb-grid--list .evo-fb-name {

@@ -186,7 +186,7 @@ require_once MODX_CORE_PATH . 'element_list.class.inc.php';
             function reloadtree() {
                 var elm = document.getElementById('buildText');
                 if (elm) {
-                    elm.innerHTML = <?= js_literal("&nbsp;&nbsp;<img src='" . hsc(style('icons_loading_doc_tree')) . "' />&nbsp;" . hsc(stripcslashes(lang('loading_doc_tree')))) ?>;
+                    elm.innerHTML = <?= js_literal("&nbsp;&nbsp;<span class='evo-loading-spinner' aria-hidden='true'></span>&nbsp;" . hsc(stripcslashes(lang('loading_doc_tree')))) ?>;
                     elm.style.display = '';
                 }
                 top.tree.restoreTree();
@@ -195,7 +195,7 @@ require_once MODX_CORE_PATH . 'element_list.class.inc.php';
             function reloadmenu() {
                 var elm = document.getElementById('buildText');
                 if (elm) {
-                    elm.innerHTML = <?= js_literal("&nbsp;&nbsp;<img src='" . hsc(style('icons_working')) . "' />&nbsp;" . hsc(stripcslashes(lang('loading_menu')))) ?>;
+                    elm.innerHTML = <?= js_literal("&nbsp;&nbsp;<span class='evo-loading-spinner' aria-hidden='true'></span>&nbsp;" . hsc(stripcslashes(lang('loading_menu')))) ?>;
                     elm.style.display = '';
                 }
                 EvoShell.reloadMenu();
@@ -205,7 +205,7 @@ require_once MODX_CORE_PATH . 'element_list.class.inc.php';
             // These functions are used for showing the user the system is working
             window.work = function() {
                 var workText = document.getElementById('workText');
-                if (workText) workText.innerHTML = <?= js_literal('&nbsp;<img src="' . hsc(style('icons_working')) . '" />&nbsp;' . hsc(stripcslashes(lang('working')))) ?>;
+                if (workText) workText.innerHTML = <?= js_literal('&nbsp;<span class="evo-loading-spinner" aria-hidden="true"></span>&nbsp;' . hsc(stripcslashes(lang('working')))) ?>;
             }
 
             window.stopWork = function() {
@@ -287,9 +287,8 @@ require_once MODX_CORE_PATH . 'element_list.class.inc.php';
 
                 $supplementalNavItems[] = sprintf(
                     '<span class="supplementalNav__item supplementalNav__item--user">'
-                    . '<button type="button" class="supplementalNav__button" %s><img src="%s" alt="" width="16" height="16">%s</button>%s</span>',
+                    . '<button type="button" class="supplementalNav__button" %s><span class="supplementalNav__icon" aria-hidden="true"></span>%s</button>%s</span>',
                     $userMenu->buttonAttributes(),
-                    hsc(style('icons_user')),
                     hsc($modx->getLoginUserName()),
                     $userMenu->render()
                 );

@@ -32,7 +32,7 @@ final class DocumentMenu
             'hide' => [['draft' => true, 'canPublish' => false]],
         ],
         'rename' => [
-            'group' => 'edit', 'lang' => 'rename', 'icon' => 'icons_edit_document',
+            'group' => 'edit', 'lang' => 'rename', 'icon' => 'icons_rename',
             'operation' => 'document.rename', 'place' => 'tree',
             'hide' => [['deleted' => true], ['draft' => true, 'canPublish' => false]],
         ],

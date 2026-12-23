@@ -60,7 +60,7 @@ function userFormProfileRows(array $data, array $countries): string
     <input type="text" id="dob" name="dob" class="DatePicker"
         value="<?= manager()->dateInputValue($data['dob'] ?? null, 'dateOnly') ?>">
     <a class="clickable-label" data-clear-date="dob"><img
-            src="<?= manager_style_image_path('icons') ?>cal_nodate.gif"
+            src="<?= style('icons_cal_nodate') ?>"
             alt="<?= lang('remove_date') ?>"></a>
     <?php
     $html .= EvoFieldRow::render([
@@ -206,7 +206,7 @@ function userFormPasswordRow(string $state, array $o = []): string
                 </div>
                 <div class="form-text" id="passwordSettingRule">
                     <?= hsc(sprintf(lang('password_rule'), EvoPasswordPolicy::MIN_LENGTH, EvoPasswordPolicy::RECOMMENDED_LENGTH)) ?>
-                    <img src="<?= hsc(style('icons_tooltip_over')) ?>" class="tooltip" tabindex="0"
+                    <img src="<?= hsc(style('icons_tooltip')) ?>" class="tooltip" tabindex="0"
                         title="<?= hsc(sprintf(lang('password_rule_detail'), EvoPasswordPolicy::MAX_BYTES)) ?>"
                         alt="<?= hsc(sprintf(lang('password_rule_detail'), EvoPasswordPolicy::MAX_BYTES)) ?>" />
                 </div>
@@ -386,7 +386,7 @@ function userFormLoginStateRows(array $data): string
             value="<?= manager()->dateInputValue($data[$name] ?? null) ?>"
             readonly="readonly">
         <a class="clickable-label" data-clear-date="<?= $name ?>"><img
-                src="<?= manager_style_image_path('icons') ?>cal_nodate.gif"
+                src="<?= style('icons_cal_nodate') ?>"
                 alt="<?= lang('remove_date') ?>" /></a>
         <?php
         $html .= EvoFieldRow::render([

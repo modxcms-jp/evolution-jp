@@ -60,22 +60,24 @@ if (!function_exists('apply_manager_style_defaults')) {
         if ($config['iconSysInfo'] == 1) iconSysInfo();
         if ($config['iconHelp'] == 1) iconHelp();
 
-        $icon_path = manager_style_image_path('icons');
-        $misc_path = manager_style_image_path('misc');
-
-        // Tree Menu Toolbar
-        $_style['add_doc_tree'] = '<img src="' . $icon_path . 'page_add.png" />';
-        $_style['add_weblink_tree'] = '<img src="' . $icon_path . 'link_add.png" />';
-        $_style['collapse_tree'] = '<img src="' . $icon_path . 'arrow_up.png" />';
-        $_style['empty_recycle_bin'] = '<img src="' . $icon_path . 'trash_full.png" />';
-        $_style['empty_recycle_bin_empty'] = '<img src="' . $icon_path . 'trash.png" />';
-        $_style['expand_tree'] = '<img src="' . $icon_path . 'arrow_down.png" />';
-        $_style['hide_tree'] = '<img src="' . $icon_path . 'application_side_contract.png" />';
-        $_style['refresh_tree'] = '<img src="' . $icon_path . 'refresh.png" />';
-        $_style['show_tree'] = $icon_path . 'application_side_expand.png';
-        $_style['sort_tree'] = '<img src="' . $icon_path . 'sort.png" />';
-        $_style['auto_collapse_tree'] = '<img src="' . $icon_path . 'tree_focus.svg" />';
-        $_style['pin_tree'] = '<img src="' . $icon_path . 'pin.svg" />';
+        // ツリーの上のボタンの帯
+        foreach (
+            [
+                'add_doc_tree' => 'document_add',
+                'add_weblink_tree' => 'weblink_add',
+                'collapse_tree' => 'collapse',
+                'expand_tree' => 'expand',
+                'auto_collapse_tree' => 'tree_focus',
+                'empty_recycle_bin' => 'trash_full',
+                'empty_recycle_bin_empty' => 'trash',
+                'refresh_tree' => 'refresh',
+                'sort_tree' => 'sort',
+                'pin_tree' => 'pin',
+                'hide_tree' => 'pane_hide',
+            ] as $key => $file
+        ) {
+            $_style[$key] = '<img src="' . manager_style_image_file("icons/{$file}.svg") . '" alt="" />';
+        }
 
         // リソースのアイコン（ResourceIcon）。自前の images/ を持つテーマに無い画像は、共通の画像を使う
         foreach (
@@ -104,68 +106,68 @@ if (!function_exists('apply_manager_style_defaults')) {
             $_style[$key] = manager_style_image_file("tree/{$file}.svg");
         }
         $_style['tree_showtree'] = '<img src="' . manager_style_image_file('tree/sitemap.svg') . '" />';
-        $_style['tree_draft_failed'] = $icon_path . 'error.png';
 
-        // Icons
-        $_style['icons_add'] = $icon_path . 'add.png';
-        $_style['icons_cal'] = $icon_path . 'cal.gif';
-        $_style['icons_cal_nodate'] = $icon_path . 'cal_nodate.gif';
-        $_style['icons_cancel'] = $icon_path . 'stop.png';
-        $_style['icons_close'] = $icon_path . 'stop.png';
-        $_style['icons_delete'] = $icon_path . 'delete.png';
-        $_style['icons_delete_document'] = $icon_path . 'delete.png';
-        $_style['icons_delete_complete'] = $icon_path . 'trash_full.png';
-        $_style['icons_resource_overview'] = $icon_path . 'page_white_magnify.png';
-        $_style['icons_resource_duplicate'] = $icon_path . 'page_white_copy.png';
-        $_style['icons_edit_document'] = $icon_path . 'write.png';
-        $_style['icons_email'] = $icon_path . 'email.png';
-        $_style['icons_folder'] = $icon_path . 'folder.png';
-        $_style['icons_home'] = $icon_path . 'home.gif';
-        $_style['icons_information'] = $icon_path . 'information.png';
-        $_style['icons_loading_doc_tree'] = $icon_path . 'information.png';
-        $_style['icons_modules'] = $icon_path . '32x/modules.gif';
-        $_style['icons_move_document'] = $icon_path . 'page_white_go.png';
-        $_style['icons_new_document'] = $icon_path . 'page_white_add.png';
-        $_style['icons_new_weblink'] = $icon_path . 'world_link.png';
-        $_style['icons_preview_resource'] = $icon_path . 'page_white_magnify.png';
-        $_style['icons_publish_document'] = $icon_path . 'clock_play.png';
-        $_style['icons_refresh'] = $icon_path . 'refresh.png';
-        $_style['icons_save'] = $icon_path . 'save.png';
-        $_style['icons_set_parent'] = $icon_path . 'stick.gif';
-        $_style['icons_table'] = $icon_path . 'table.gif';
-        $_style['icons_undelete_resource'] = $icon_path . 'b092.gif';
-        $_style['icons_unpublish_resource'] = $icon_path . 'clock_stop.png';
-        $_style['icons_user'] = $icon_path . 'vcard.png';
-        $_style['icons_view_document'] = $icon_path . 'context_view.gif';
-        $_style['icons_weblink'] = $icon_path . 'world_link.png';
-        $_style['icons_working'] = $icon_path . 'exclamation.png';
-        $_style['sort'] = $icon_path . 'sort.png';
-        $_style['icons_date'] = $icon_path . 'date.gif';
+        // メニュー・ボタンの小さいアイコン（16×16。灰色の線で、消す操作だけ赤）
+        foreach (
+            [
+                'tree_draft_failed' => 'warning',
+                'sort' => 'sort',
+                'icons_cal_nodate' => 'calendar_clear',
+                'icons_delete' => 'delete',
+                'icons_delete_complete' => 'delete_complete',
+                'icons_edit_document' => 'edit',
+                'icons_information' => 'info',
+                'icons_lock' => 'lock',
+                'icons_move_document' => 'document_move',
+                'icons_new_document' => 'document_add',
+                'icons_preview_resource' => 'preview',
+                'icons_publish_document' => 'publish',
+                'icons_refresh' => 'refresh',
+                'icons_rename' => 'rename',
+                'icons_resource_duplicate' => 'duplicate',
+                'icons_run' => 'run',
+                'icons_save' => 'download',
+                'icons_set_parent' => 'pick',
+                'icons_table' => 'list',
+                'icons_tooltip' => 'help',
+                'icons_undelete_resource' => 'restore',
+                'icons_unpublish_resource' => 'unpublish',
+                'icons_user' => 'user',
+                'icons_weblink' => 'weblink',
+            ] as $key => $file
+        ) {
+            $_style[$key] = manager_style_image_file("icons/{$file}.svg");
+        }
 
-        // Indicators
-        $_style['icons_tooltip'] = $icon_path . 'b02.gif';
-        $_style['icons_tooltip_over'] = $icon_path . 'b02_trans.gif';
-
-        // Large Icons
-        $_style['icons_backup_large'] = $icon_path . '32x/backup.png';
-        $_style['icons_modules_large'] = $icon_path . '32x/modules.gif';
-        $_style['icons_resources_large'] = $icon_path . '32x/resources.png';
-        $_style['icons_elements_large'] = $icon_path . '32x/elements.png';
-        // 種類ごとの一覧のアイコン（EvoElementTypes の list.icon）。テーマに画像が無ければ共通の画像（manager_style_image_file()）
+        // ダッシュボードの大きいアイコン（32×32。種類ごとの色と薄い塗り）
+        foreach (
+            [
+                'icons_newdoc_large' => 'newdoc',
+                'icons_resources_large' => 'resources',
+                'icons_search_large' => 'search',
+                'icons_modules' => 'modules',
+                'icons_modules_large' => 'modules',
+                'icons_files_large' => 'files',
+                'icons_settings_large' => 'settings',
+                'icons_log_large' => 'log',
+                'icons_sysinfo_large' => 'info',
+                'icons_security_large' => 'users',
+                'icons_webusers_large' => 'users',
+                'icons_backup_large' => 'backup',
+                'icons_help_large' => 'help',
+            ] as $key => $file
+        ) {
+            $_style[$key] = manager_style_image_file("icons/large/{$file}.svg");
+        }
+        // 種類ごとの一覧のアイコン（EvoElementTypes の list.icon）。大きいほうはダッシュボード、小さいほうは一覧の行
         foreach (EvoElementTypes::listTypes() as $type) {
             $name = EvoElementTypes::get($type)['list']['icon'];
-            $_style["icons_{$name}_large"] = manager_style_image_file("icons/32x/{$name}.png");
+            $_style["icons_{$name}_large"] = manager_style_image_file("icons/large/{$name}.svg");
+            $_style["icons_{$name}"] = manager_style_image_file("icons/{$name}.svg");
         }
-        $_style['icons_security_large'] = $icon_path . '32x/users.png';
-        $_style['icons_webusers_large'] = $icon_path . '32x/users.png';
-        $_style['icons_sysinfo_large'] = $icon_path . '32x/info.png';
-        $_style['icons_search_large'] = $icon_path . '32x/search.png';
-        $_style['icons_log_large'] = $icon_path . '32x/log.png';
-        $_style['icons_files_large'] = $icon_path . '32x/files.png';
-        $_style['icons_help_large'] = $icon_path . '32x/help.png';
 
         // Miscellaneous
         $_style['ajax_loader'] = '<p>' . lang('loading_page') . '</p><p><span class="evo-loading-spinner" aria-hidden="true"></span></p>';
-        $_style['tx'] = $misc_path . '_tx_.gif';
+        $_style['tx'] = manager_style_image_path('misc') . '_tx_.gif';
     }
 }

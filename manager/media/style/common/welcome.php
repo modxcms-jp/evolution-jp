@@ -1,8 +1,6 @@
 <?php
 if (!isset($modx) || !evo()->isLoggedin()) exit;
 
-$GLOBALS['style_images_path'] = manager_style_image_path();
-
 function iconElements()
 {
     global $modx;
@@ -30,7 +28,7 @@ function iconNewDoc()
 
     if (!manager_is_dashboard_action()) return;
     if (manager()->canCreateDocumentUnder(0)) {
-        $ph['imgsrc'] = 'icons/32x/newdoc.png';
+        $ph['imgsrc'] = manager_style_image_file('icons/large/newdoc.svg');
         $ph['action'] = 'index.php?a=4';
         $ph['title'] = lang('add_resource');
         $modx->setPlaceholder('iconNewDoc', $modx->parseText(icontpl(), $ph));
@@ -43,7 +41,7 @@ function iconSettings()
 
     if (!manager_is_dashboard_action()) return;
     if (evo()->hasPermission('settings')) {
-        $ph['imgsrc'] = 'icons/32x/settings.png';
+        $ph['imgsrc'] = manager_style_image_file('icons/large/settings.svg');
         $ph['action'] = 'index.php?a=17';
         $ph['title'] = lang('edit_settings');
         $modx->setPlaceholder('iconSettings', $modx->parseText(icontpl(), $ph));
@@ -56,7 +54,7 @@ function iconResources()
 
     if (!manager_is_dashboard_action()) return;
     if (evo()->hasPermission('view_document')) {
-        $ph['imgsrc'] = 'icons/32x/resources.png';
+        $ph['imgsrc'] = manager_style_image_file('icons/large/resources.svg');
         $ph['action'] = 'index.php?a=120';
         $ph['title'] = lang('view_child_resources_in_container');
         $modx->setPlaceholder('iconResources', $modx->parseText(icontpl(), $ph));
@@ -69,7 +67,7 @@ function iconHelp()
 
     if (!manager_is_dashboard_action()) return;
     if (evo()->hasPermission('help')) {
-        $ph['imgsrc'] = 'icons/32x/help.png';
+        $ph['imgsrc'] = manager_style_image_file('icons/large/help.svg');
         $ph['action'] = 'index.php?a=9';
         $ph['title'] = lang('help');
         $modx->setPlaceholder('iconHelp', $modx->parseText(icontpl(), $ph));
@@ -82,7 +80,7 @@ function iconFileManager()
 
     if (!manager_is_dashboard_action()) return;
     if (evo()->hasPermission('file_manager')) {
-        $ph['imgsrc'] = 'icons/32x/files.png';
+        $ph['imgsrc'] = manager_style_image_file('icons/large/files.svg');
         $ph['action'] = 'index.php?a=31';
         $ph['title'] = lang('manage_files');
         $modx->setPlaceholder('iconFileManager', $modx->parseText(icontpl(), $ph));
@@ -95,7 +93,7 @@ function iconEventLog()
 
     if (!manager_is_dashboard_action()) return;
     if (evo()->hasPermission('view_eventlog')) {
-        $ph['imgsrc'] = 'icons/32x/log.png';
+        $ph['imgsrc'] = manager_style_image_file('icons/large/log.svg');
         $ph['action'] = 'index.php?a=114';
         $ph['title'] = lang('eventlog');
         $modx->setPlaceholder('iconEventLog', $modx->parseText(icontpl(), $ph));
@@ -108,7 +106,7 @@ function iconSysInfo()
 
     if (!manager_is_dashboard_action()) return;
     if (evo()->hasPermission('logs')) {
-        $ph['imgsrc'] = 'icons/32x/info.png';
+        $ph['imgsrc'] = manager_style_image_file('icons/large/info.svg');
         $ph['action'] = 'index.php?a=53';
         $ph['title'] = lang('view_sysinfo');
         $modx->setPlaceholder('iconSysInfo', $modx->parseText(icontpl(), $ph));
@@ -121,7 +119,7 @@ function iconSearch()
 
     if (!manager_is_dashboard_action()) return;
     if (!manager()->canOpenRoute(71)) return;
-    $ph['imgsrc'] = 'icons/32x/search.png';
+    $ph['imgsrc'] = manager_style_image_file('icons/large/search.svg');
     $ph['action'] = 'index.php?a=71';
     $ph['title'] = lang('search_resource');
     $modx->setPlaceholder('iconSearch', $modx->parseText(icontpl(), $ph));
@@ -280,7 +278,5 @@ TPL;
 
 function icontpl()
 {
-    global $style_images_path;
-
-    return '<span class="dashboard-button"><a class="dashboard-link" href="[+action+]"><img src="' . $style_images_path . '[+imgsrc+]" />[+title+]</a></span>' . "\n";
+    return '<span class="dashboard-button"><a class="dashboard-link" href="[+action+]"><img src="[+imgsrc+]" />[+title+]</a></span>' . "\n";
 }

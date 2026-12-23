@@ -29,7 +29,7 @@ $form_elements = '<textarea name="elements" maxlength="65535" style="width:400px
 
 $tooltip_tpl = '<img src="[+src+]" title="[+title+]" alt="[+alt+]" class="tooltip" tabindex="0" onclick="alert(this.alt);" />';
 $ph = [];
-$ph['src'] = style('icons_tooltip_over');
+$ph['src'] = style('icons_tooltip');
 $ph['title'] = lang('tmplvars_input_option_msg');
 $ph['alt'] = lang('tmplvars_input_option_msg');
 $tooltip_input_option = $modx->parseText($tooltip_tpl, $ph);

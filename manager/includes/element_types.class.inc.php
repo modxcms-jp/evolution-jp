@@ -24,7 +24,7 @@ final class EvoElementTypes
      *   confirm_delete_batch は一覧でまとめて削除するときの確認の文の言語キー（operations() が使う）、
      *   title は一覧の画面の名前（見出し・メニュー・ダッシュボード）の言語キー、intro は画面の説明の言語キー、
      *   new_label は新規作成のボタンの言語キー、icon はダッシュボードの画像の名前
-     *   （$_style のキー icons_<名前>_large と、共通の画像 32x/<名前>.png）、
+     *   （$_style のキー icons_<名前>_large と、共通の画像 icons/large/<名前>.svg）、
      *   extra_actions はその種類だけのボタン（label は言語キー、action は画面の番号、permission は要る権限、
      *   modal はモーダルで開くか）。一覧の画面の番号は EvoFormFlow の close
      * - search_fields: 検索が内容として探す列（テンプレート変数だけ。ほかは manifest.body_field。読むのは contentFields()）

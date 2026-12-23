@@ -187,6 +187,15 @@
         transition: color .15s ease;
     }
 
+    /* アイコンは images/icons/user.svg を、文字の色で塗る（地の色がテーマで違うため） */
+    #supplementalNav .supplementalNav__icon {
+        width: 16px;
+        height: 16px;
+        background: currentColor;
+        -webkit-mask: url(images/icons/user.svg) center / contain no-repeat;
+        mask: url(images/icons/user.svg) center / contain no-repeat;
+    }
+
     #supplementalNav .supplementalNav__button::after {
         content: "";
         border: 4px solid transparent;

@@ -56,13 +56,13 @@ final class EvoElementList
     }
 
     /**
-     * 種類の画像のパス（ダッシュボードのアイコンと、一覧の行のメニューを開くアイコンが共有する）。
+     * 種類の画像のパス（ダッシュボードの大きいアイコン。一覧の行の小さいアイコンは style('icons_<名前>')）。
      * テーマが $_style で画像を指定していればそれを、無ければテーマか共通の画像（判定は manager_style_image_file()）
      */
     public static function icon(string $type): string
     {
         $icon = self::definition($type)['list']['icon'];
-        return style("icons_{$icon}_large") ?: manager_style_image_file("icons/32x/{$icon}.png");
+        return style("icons_{$icon}_large") ?: manager_style_image_file("icons/large/{$icon}.svg");
     }
 
     /**
@@ -352,7 +352,7 @@ final class EvoElementList
                     $id = (int) $row['id'];
                     $label = hsc(lang('row_menu'));
                     $button = '<button type="button" data-row-menu="' . $id . '" aria-haspopup="menu" title="' . $label
-                        . '" aria-label="' . $label . '"><img src="' . hsc(self::icon($type)) . '" width="16" height="16" alt=""></button>';
+                        . '" aria-label="' . $label . '"><img src="' . hsc(style("icons_{$definition['list']['icon']}")) . '" width="16" height="16" alt=""></button>';
                     $link = '<a href="' . hsc(self::editUrl($type, $id)) . '" data-row-menu="' . $id . '">' . hsc((string) $value) . '</a>';
                     return $button . (self::isInactive($definition, $row)
                         ? '<span class="' . hsc($definition['inactive']['class']) . '">' . $link . '</span>'

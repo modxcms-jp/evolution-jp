@@ -23,8 +23,8 @@ include_once(MODX_CORE_PATH . 'controls/contextmenu.php');
 $cm = new ContextMenu("cntxm", 150);
 // 実行のメニューは、モジュールごとに実行してよいか（ManagerAPI::canExecuteModule()）が違うので、
 // 実行できる項目と実行できない（無効の）項目を並べ、showContentMenu() が行ごとに切り替える
-$cm->addItem(lang("run_module"), "js:menuAction(1)", style('icons_save'), 0);
-$cm->addItem(lang("run_module"), "js:menuAction(1)", style('icons_save'), 1);
+$cm->addItem(lang("run_module"), "js:menuAction(1)", style('icons_run'), 0);
+$cm->addItem(lang("run_module"), "js:menuAction(1)", style('icons_run'), 1);
 $cm->addSeparator();
 $cm->addItem(
     lang("edit"),

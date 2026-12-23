@@ -34,9 +34,6 @@ $modx->setPlaceholder('info', lang('info'));
 
 // setup icons
 if (manager()->canCreateDocumentUnder(0)) {
-    if (!isset($_style['icons_newdoc_large'])) {
-        $_style['icons_newdoc_large'] = MODX_MANAGER_URL . 'media/style/common/images/icons/32x/newdoc.png';
-    }
     $src = get_icon(lang('add_resource'), 4, style('icons_newdoc_large'), lang('add_resource'));
     $modx->setPlaceholder('NewDocIcon', $src);
 }
@@ -80,18 +77,12 @@ if (evo()->hasPermission('bk_manager')) {
     $modx->setPlaceholder('BackupIcon', $src);
 }
 if (evo()->hasPermission('help')) {
-    if (!isset($_style['icons_help_large'])) {
-        $_style['icons_help_large'] = MODX_MANAGER_URL . 'media/style/common/images/icons/32x/help.png';
-    }
     $src = get_icon(lang('help'), 9, style('icons_help_large'), lang('help'));
     $modx->setPlaceholder('HelpIcon', $src);
 }
 
 
 if (evo()->hasPermission('file_manager')) {
-    if (!isset($_style['icons_files_large'])) {
-        $_style['icons_files_large'] = MODX_MANAGER_URL . 'media/style/common/images/icons/32x/files.png';
-    }
     $src = get_icon(lang('manage_files'), 31, style('icons_files_large'), lang('manage_files'));
     $modx->setPlaceholder('FileManagerIcon', $src);
 }
@@ -104,21 +95,12 @@ if (manager()->can('webuser.edit')) {
     $modx->setPlaceholder('WebUserManagerIcon', $src);
 }
 if (evo()->hasPermission('view_eventlog')) {
-    if (!isset($_style['icons_log_large'])) {
-        $_style['icons_log_large'] = MODX_MANAGER_URL . 'media/style/common/images/icons/32x/log.png';
-    }
     $src = get_icon(lang('eventlog'), 114, style('icons_log_large'), lang('eventlog'));
     $modx->setPlaceholder('EventLogIcon', $src);
 }
 if (evo()->hasPermission('logs')) {
-    if (!isset($_style['icons_sysinfo_large'])) {
-        $_style['icons_sysinfo_large'] = MODX_MANAGER_URL . 'media/style/common/images/icons/32x/info.png';
-    }
     $src = get_icon(lang('view_sysinfo'), 53, style('icons_sysinfo_large'), lang('view_sysinfo'));
     $modx->setPlaceholder('SysInfoIcon', $src);
-}
-if (!isset($_style['icons_search_large'])) {
-    $_style['icons_search_large'] = MODX_MANAGER_URL . 'media/style/common/images/icons/32x/search.png';
 }
 if (manager()->canOpenRoute(71)) {
     $src = get_icon(lang('search_resource'), 71, style('icons_search_large'), lang('search_resource'));
@@ -126,9 +108,6 @@ if (manager()->canOpenRoute(71)) {
 }
 
 if (evo()->hasPermission('settings')) {
-    if (!isset($_style['icons_settings_large'])) {
-        $_style['icons_settings_large'] = MODX_MANAGER_URL . 'media/style/common/images/icons/32x/settings.png';
-    }
     $src = get_icon(lang('edit_settings'), 17, style('icons_settings_large'), lang('edit_settings'));
     $modx->setPlaceholder('SettingsIcon', $src);
 }
@@ -162,6 +141,7 @@ if (
 
     $modx->setPlaceholder('settings_config', lang('warning'));
     $modx->setPlaceholder('configcheck_title', lang('configcheck_title'));
+    $modx->setPlaceholder('configcheck_icon', manager_style_image_file('icons/warning.svg'));
     if ($config_check_results) {
         $modx->setPlaceholder('config_check_results', $config_check_results);
         $modx->setPlaceholder('config_display', 'block');

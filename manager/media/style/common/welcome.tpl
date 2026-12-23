@@ -51,7 +51,7 @@
             <script type="text/javascript">tpPane.addTabPage(document.getElementById("tabcheck"));</script>
             <div class="sectionHeader">[+configcheck_title+]</div>
             <div class="sectionBody">
-                <img src="[+style_icons_path+]error.png"/>
+                <img src="[+configcheck_icon+]" alt=""/>
                 [+config_check_results+]
             </div>
         </div>

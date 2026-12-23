@@ -101,16 +101,11 @@
         cursor: default;
     }
 
-    /* 項目のアイコン。使えるときも薄くし、乗せたときだけ濃くする */
+    /* 項目のアイコン */
     :is(.cntxMnuItem, .cntxMnuItemOver, .cntxMnuItemDisabled) img {
         margin: 0;
         margin-inline-end: 8px;
         vertical-align: middle;
-        opacity: .4;
-    }
-
-    :is(.cntxMnuItem:hover, .cntxMnuItem:focus-visible, .cntxMnuItemOver) img {
-        opacity: 1;
     }
 
     /* 取り返しのつかない操作（削除など）の項目 */
