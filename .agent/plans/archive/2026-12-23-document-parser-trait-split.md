@@ -80,8 +80,11 @@
 
 ## Outcomes & Retrospective
 
-- (2026-12-23) 4 本の PR まで実装した（マージ待ち）。本体は 359 行（定数・プロパティ・`__get`・`__call`・`__construct`・`loadExtension`）になり、336 メソッドが 11 本のトレイトに分かれた。全段階で `signatures`・`bodies` に差は無い。
+2026-12-23 に完了した。PR は 4 本（#2395〜#2398）で、Issue #2059 は閉じた。
+
+- できたこと: 本体は 359 行（定数・プロパティ・`__get`・`__call`・`__construct`・`loadExtension`）になり、336 メソッドが 11 本のトレイトに分かれた。全段階で `signatures`・`bodies` に差は無い。
 - 1.3.3J のコードと DB に PR 4 のコードを上書きし、`php evo.php migrate` で上げた。古いトレイトは消え、`migrate:status` は 49 applied・0 pending、2 回目は変化なし、`verify-upgrade` も通った。消せない権限のときの知らせは確かめていない（既存の `removeRetiredFiles()` の処理をそのまま使う）。
+- 学び: docs の直しをメソッドの名前で探したため、ファイルの名前だけを書いた説明が古いまま残った。自己レビューで見つけて直した。自己レビューは PR 1〜3 を出したあとになった。
 - 表側のトップと 404 の応答の中央値（50 回）は、main が 4.7 / 4.8 ms、分けたあとが 4.6 / 4.9 ms で、差は揺れの範囲（OPcache が有効な検証環境）。
 
 ## Context and Orientation
@@ -377,7 +380,7 @@ PR 4 のマージで、次がすべて見えれば完了。
 ## Artifacts and Notes
 
 - Issue: #2059
-- PR: PR 1 は #2395、PR 2 は #2396、PR 3 は #2397、PR 4 はブランチ `refactor/2059-parser-traits-4`（前の PR のブランチを base にして積む）
+- PR: PR 1 は #2395、PR 2 は #2396、PR 3 は #2397、PR 4 は #2398
 - ブランチ: `refactor/2059-parser-traits`（`gh issue develop` で Issue に紐づけ済み。計画の最初の記録だけに使った）。PR 1〜4 は紐づけないブランチ `refactor/2059-parser-traits-1`〜`-4`
 - 対象: `manager/includes/document.parser.class.inc.php`、`manager/includes/traits/`（`document.parser.subparser.trait.php` は消す）、`manager/includes/retired_files.class.inc.php`、`manager/includes/migrations/`
 - 直す docs: `AGENTS.md`（DocumentParser の節）、`assets/docs/architecture.md`、`drafts.md`、`password-policy.md`、`permissions.md`、`core-issues.md`、`testing.md`、`deprecations.md`

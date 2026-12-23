@@ -28,13 +28,13 @@
             "source": "2026-10-16-orchestration-runner-001"
         },
         "__summary": {
-            "seen_runs": 97,
-            "used_runs": 97,
-            "helped_runs": 97,
+            "seen_runs": 100,
+            "used_runs": 100,
+            "helped_runs": 100,
             "conflicted_runs": 0,
             "stale_runs": 0,
             "archived_runs": 0,
-            "active_runs": 82
+            "active_runs": 86
         },
         "change-004": {
             "seen_runs": 1,
@@ -881,6 +881,33 @@
             "stale_runs": 0,
             "last_used_at": "2026-12-23T02:33:00+09:00",
             "source": "2026-12-22-cli-install-001"
+        },
+        "change-100": {
+            "seen_runs": 1,
+            "used_runs": 1,
+            "helped_runs": 1,
+            "conflicted_runs": 0,
+            "stale_runs": 0,
+            "last_used_at": "2026-12-23T15:31:00+09:00",
+            "source": "2026-12-23-document-parser-trait-split-001"
+        },
+        "change-098": {
+            "seen_runs": 1,
+            "used_runs": 1,
+            "helped_runs": 1,
+            "conflicted_runs": 0,
+            "stale_runs": 0,
+            "last_used_at": "2026-12-23T15:30:00+09:00",
+            "source": "2026-12-23-resource-tree-drag-rename-001"
+        },
+        "change-099": {
+            "seen_runs": 1,
+            "used_runs": 1,
+            "helped_runs": 1,
+            "conflicted_runs": 0,
+            "stale_runs": 0,
+            "last_used_at": "2026-12-23T15:30:00+09:00",
+            "source": "2026-12-23-resource-tree-drag-rename-001"
         }
     }
 }

@@ -177,7 +177,7 @@
 
 関わる設定: `tree_page_click`（押したときの画面。auto・27・3）、`limit_by_container`（「残り N 件」にする件数。既定 100、空なら全部、0 ならフォルダーだけ）、`resource_tree_node_name`（行に出す項目）、`tree_show_protected`、`manager_treepane_trim_title`、`enable_draft`、`resource_tree_show_deleted_default`、`manager_tree_narrow`（細いツリー）、`allowed_parents`（利用者ごとの、許可するリソースの範囲）。
 
-関連する docs: `assets/docs/manager-shell.md`（ツリーの節・「frameset 時代の名前の互換」・「リソースの右クリックメニュー」）、`deprecations.md`、`events-and-plugins.md`、`manager-components.md`、`permissions.md`、`theme-variables.md`。前の段階の計画は `.agent/plans/2026-12-20-resource-tree-drag-rename.md`。
+関連する docs: `assets/docs/manager-shell.md`（ツリーの節・「frameset 時代の名前の互換」・「リソースの右クリックメニュー」）、`deprecations.md`、`events-and-plugins.md`、`manager-components.md`、`permissions.md`、`theme-variables.md`。前の段階の計画は `.agent/plans/archive/2026-12-23-resource-tree-drag-rename.md`。
 
 ## Plan of Work
 
