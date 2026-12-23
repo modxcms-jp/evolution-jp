@@ -112,7 +112,7 @@ function duplicateDocument($docid, $parent = null, $_toplevel = 0, $reset_alias 
 
     // Change the author
     $content['createdby'] = evo()->getLoginUserID();
-    $content['createdon'] = time();
+    $content['createdon'] = request_time();
     // 新規作成と同じに、複製した利用者が編集したものにする（view_unpublished が無くても、自分の複製を開ける）
     $content['editedby'] = $content['createdby'];
     $content['editedon'] = $content['createdon'];

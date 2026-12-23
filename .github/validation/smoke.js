@@ -1028,8 +1028,8 @@ function check(name, ok, detail = '') {
         dropLimited();
         sql(`INSERT INTO ${config.tablePrefix}manager_users (id, username, password) VALUES (${limitedId}, 'smoke-limited', MD5('${config.adminPassword.replace(/'/g, "''")}'));
             INSERT INTO ${config.tablePrefix}user_attributes (internalKey, fullname, role, email) VALUES (${limitedId}, 'smoke limited', ${limitedId}, 'smoke-limited@example.com');
-            INSERT INTO ${config.tablePrefix}user_roles (id, name, description, frames, home, view_document, new_document, edit_document, save_document, move_document, view_unpublished)
-                VALUES (${limitedId}, 'smoke limited', '', 1, 1, 1, 1, 1, 1, 1, 0);
+            INSERT INTO ${config.tablePrefix}user_roles (id, name, description, frames, home, view_document, new_document, edit_document, save_document, move_document, publish_document, view_unpublished)
+                VALUES (${limitedId}, 'smoke limited', '', 1, 1, 1, 1, 1, 1, 1, 1, 0);
             INSERT INTO ${contentTable} (id, type, contentType, pagetitle, parent, isfolder, menuindex, published, createdon, editedon, editedby, template, alias, content) VALUES
                 (99951, 'document', 'text/html', 'smoke from', 0, 1, 97, 1, 1000, 1000, 1, 0, 'smoke-from', ''),
                 (99952, 'document', 'text/html', 'smoke others', 99951, 0, 0, 0, 1000, 1000, 1, 0, 'smoke-others', ''),
@@ -1070,7 +1070,7 @@ function check(name, ok, detail = '') {
         // 公開中のものを、自分で非公開にして保存したあとも、続けて保存できる
         await limitedSave(99955, 'smoke to', { parent: 0, published: 0 });
         await limitedSave(99955, 'changed to', { parent: 0, published: 0 });
-        limited.closed = sql(`SELECT CONCAT(pagetitle,':',editedby) FROM ${contentTable} WHERE id=99955`);
+        limited.closed = sql(`SELECT CONCAT(pagetitle,':',published,':',editedby) FROM ${contentTable} WHERE id=99955`);
         // 公開中のものを非公開にする保存が、エイリアスの重なりで差し戻されても、編集画面に戻れる
         await limitedSave(99954, 'rejected', { published: 0, alias: 'smoke-others' });
         limited.rejected = await limitedPage.evaluate(async () => (await (await fetch('index.php?a=27&id=99954')).text()).includes('id="mutate"'));
@@ -1090,7 +1090,7 @@ function check(name, ok, detail = '') {
         const limitedMoved = '99952:99951:smoke others 99953:99955:changed own 99954:99955:smoke public';
         check('未公開のリソース: 見る権限の無い利用者は、ほかの人が最後に編集したものを開けず、保存も移動も複製もできない。自分が編集したものと公開中のものはできる',
             limited.othersForm === 0 && limited.ownForm === 1 && limited.saved === limitedSaved && limited.movedTogether === limitedSaved
-            && limited.copiedOthers === '0' && limited.copiedOwn === '1' && limited.copyOpens && limited.closed === `changed to:${limitedId}` && limited.rejected
+            && limited.copiedOthers === '0' && limited.copiedOwn === '1' && limited.copyOpens && limited.closed === `changed to:0:${limitedId}` && limited.rejected
             && limited.others === false && limited.own === true && limited.moved === limitedMoved && limited.undo === false && limited.undone === limitedMoved,
             JSON.stringify(limited));
 
