@@ -157,12 +157,7 @@
     /* Component Colors - Tree & Tables */
     --color-tree-bg: var(--gray-100);
     --color-tree-border: var(--gray-400);
-    --color-tree-unpublished: #B68282;
-    --color-tree-deleted: #A52A2A;
     --color-tree-published: #222;
-    --color-tree-empty: #aaa;
-    --color-tree-not-in-menu: var(--gray-700);
-    --color-tree-protected: #77d;
 
     /* Component Colors - Table Rows */
     --color-row-highlight: #D9E7C2;
@@ -207,10 +202,6 @@
     --tree-bg: var(--color-tree-bg) url(../common/images/misc/subnav.png);
     --tree-shadow: var(--shadow-inset);
     --tree-published-color: var(--color-tree-published);
-    --tree-unpublished-color: var(--color-tree-unpublished);
-    --tree-deleted-color: var(--color-tree-deleted);
-    --tree-empty-color: var(--color-tree-empty);
-    --tree-not-in-menu-color: var(--color-tree-not-in-menu);
     --tree-floater-border-color: var(--color-tree-border);
 
     /* タブ（common/tabs.css） */
@@ -224,8 +215,7 @@
     --section-box-bg: var(--color-surface);
 
     /* 表・状態表示・メッセージなど（common/theme-base.css・tables.css） */
-    --tree-protected-color: var(--color-tree-protected);
-    --disabled-plugin-color: var(--color-tree-empty);
+    --disabled-plugin-color: #aaa;
 }
 
 body#mainpane {

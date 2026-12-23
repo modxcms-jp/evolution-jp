@@ -253,7 +253,8 @@
     /* ツリー（common/tree.css） */
     --tree-bg: transparent;
     --tree-published-color: var(--color-text-dark);
-    --tree-not-in-menu-color: var(--gray-700);
+    --tree-empty-color: #644a5b;
+    --tree-not-in-menu-color: #644a5b;
     --tree-floater-border-color: var(--gray-400);
     --tree-pane-border: 3px solid rgba(255, 255, 255, 0.6);
 

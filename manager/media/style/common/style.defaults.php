@@ -61,7 +61,6 @@ if (!function_exists('apply_manager_style_defaults')) {
         if ($config['iconHelp'] == 1) iconHelp();
 
         $icon_path = manager_style_image_path('icons');
-        $tree_path = manager_style_image_path('tree');
         $misc_path = manager_style_image_path('misc');
 
         // Tree Menu Toolbar
@@ -78,47 +77,34 @@ if (!function_exists('apply_manager_style_defaults')) {
         $_style['auto_collapse_tree'] = '<img src="' . $icon_path . 'tree_focus.svg" />';
         $_style['pin_tree'] = '<img src="' . $icon_path . 'pin.svg" />';
 
-        // Tree Icons
-        $_style['tree_deletedpage'] = $tree_path . 'deletedpage.png';
-        $_style['tree_folder'] = $tree_path . 'folder.png';
-        $_style['tree_deletedfolder'] = $tree_path . 'deletedfolder.png';
-        $_style['tree_folderopen'] = $tree_path . 'folderopen.png';
-        $_style['tree_folder_secure'] = $tree_path . 'application_double_key.png';
-        $_style['tree_folderopen_secure'] = $tree_path . 'application_double_key.png';
-        $_style['tree_globe'] = $tree_path . 'globe.png';
-        $_style['tree_linkgo'] = $tree_path . 'link_go.png';
-        $_style['tree_page'] = $tree_path . 'page.png';
-        $_style['tree_page_home'] = $tree_path . 'application_home.png';
-        $_style['tree_page_404'] = $tree_path . 'application_404.png';
-        $_style['tree_page_hourglass'] = $tree_path . 'application_hourglass.png';
-        $_style['tree_page_info'] = $tree_path . 'application_info.png';
-        $_style['tree_page_blank'] = $tree_path . 'application.png';
-        $_style['tree_page_css'] = $tree_path . 'application_css.png';
-        $_style['tree_page_html'] = $tree_path . 'page.png';
-        $_style['tree_page_xml'] = $tree_path . 'application_xml.png';
-        $_style['tree_page_js'] = $tree_path . 'application_js.png';
-        $_style['tree_page_rss'] = $tree_path . 'application_rss.png';
-        $_style['tree_page_pdf'] = $tree_path . 'application_pdf.png';
-        $_style['tree_page_word'] = $tree_path . 'application_word.png';
-        $_style['tree_page_excel'] = $tree_path . 'application_excel.png';
-        $_style['tree_page_jpg'] = $tree_path . 'picture.png';
-        $_style['tree_page_png'] = $tree_path . 'picture.png';
-        $_style['tree_page_gif'] = $tree_path . 'picture.png';
-        $_style['tree_showtree'] = '<img src="' . $tree_path . 'sitemap.png" />';
-        $_style['tree_weblink'] = $tree_path . 'link_go.png';
-        $_style['tree_draft'] = $tree_path . 'pencil.png';
+        // リソースのアイコン（ResourceIcon）。自前の images/ を持つテーマに無い画像は、共通の画像を使う
+        foreach (
+            [
+                'tree_folder' => 'folder',
+                'tree_page' => 'page',
+                'tree_page_home' => 'home',
+                'tree_page_404' => 'error',
+                'tree_page_unavailable' => 'unavailable',
+                'tree_page_unauthorized' => 'unauthorized',
+                'tree_page_css' => 'css',
+                'tree_page_xml' => 'xml',
+                'tree_page_js' => 'js',
+                'tree_page_rss' => 'rss',
+                'tree_page_pdf' => 'pdf',
+                'tree_page_word' => 'word',
+                'tree_page_excel' => 'excel',
+                'tree_page_image' => 'image',
+                'tree_weblink' => 'link',
+                // 右下に重ねる印
+                'tree_badge_private' => 'badge_private',
+                'tree_badge_draft' => 'badge_draft',
+                'tree_badge_scheduled' => 'badge_scheduled',
+            ] as $key => $file
+        ) {
+            $_style[$key] = manager_style_image_file("tree/{$file}.svg");
+        }
+        $_style['tree_showtree'] = '<img src="' . manager_style_image_file('tree/sitemap.svg') . '" />';
         $_style['tree_draft_failed'] = $icon_path . 'error.png';
-
-        $_style['tree_page_secure'] = $tree_path . 'application_key.png';
-        $_style['tree_page_blank_secure'] = $tree_path . 'application_html_secure.png';
-        $_style['tree_page_css_secure'] = $tree_path . 'application_css_secure.png';
-        $_style['tree_page_html_secure'] = $tree_path . 'application_html_secure.png';
-        $_style['tree_page_xml_secure'] = $tree_path . 'application_xml_secure.png';
-        $_style['tree_page_js_secure'] = $tree_path . 'application_js_secure.png';
-        $_style['tree_page_rss_secure'] = $tree_path . 'application_rss_secure.png';
-        $_style['tree_page_pdf_secure'] = $tree_path . 'application_pdf_secure.png';
-        $_style['tree_page_word_secure'] = $tree_path . 'application_word_secure.png';
-        $_style['tree_page_excel_secure'] = $tree_path . 'application_excel_secure.png';
 
         // Icons
         $_style['icons_add'] = $icon_path . 'add.png';

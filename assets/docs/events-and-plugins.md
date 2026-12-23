@@ -50,9 +50,11 @@
 | 名前 | 中身 |
 | --- | --- |
 | `icon` | 行のアイコンの画像の URL |
+| `badges` | アイコンに重ねる印の HTML（限定公開の鍵・下書きの鉛筆・公開の予約待ちの時計。無ければ空） |
+| `iconclass` | アイコンの class に足す文字（先頭に空白。公開していない・削除済みで ` is-dimmed`） |
 | `nodetitleDisplay` | 名前と番号の HTML（`<span class="publishedNode tree-node-title">名前</span> <span class="tree-node-id">[12]</span>`） |
 | `alt` | 名前にマウスを乗せたときの説明 |
-| `draftDisplay` | 名前の前の、下書き・予約の印の HTML（無ければ空） |
+| `draftDisplay` | 名前の前の、予約の採用に失敗した下書きの印の HTML（無ければ空） |
 | `pageIdDisplay` | 名前の後ろに足す HTML（ふだんは空） |
 | `pagetitle`・`url` | 題名と、ページの URL。右クリックのメニューと、移動先・親の欄で使う |
 | `published`・`deleted`・`hasdraft`・`haschildren` | 公開・ゴミ箱・下書きがある・操作に巻き込まれる子がある（`1` か `0`）。メニューの項目と、確認の文を決める |
@@ -91,7 +93,7 @@ if ($modx->event->name === 'OnManagerNodeRender') {
 <div id="node12" class="tree-node" data-id="12" data-parent="3" data-title="名前" data-preview-url="http://…/12.html"
      data-published="1" data-deleted="0" data-draft="0" data-has-children="1" data-screen="27">
   <div class="tree-row is-folder" role="treeitem" tabindex="-1" aria-expanded="false" aria-owns="c12">
-    <span class="tree-toggle" aria-hidden="true"></span><img class="tree-node-icon" src="…" alt="" aria-hidden="true"><span class="treeNode">名前 [12]</span>
+    <span class="tree-toggle" aria-hidden="true"></span><span class="tree-node-icon resource-icon" aria-hidden="true"><img src="…" alt=""></span><span class="treeNode">名前 [12]</span>
   </div>
   <div id="c12" class="tree-children" role="group"></div>
 </div>

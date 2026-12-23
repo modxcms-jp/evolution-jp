@@ -9,7 +9,7 @@
  *     <div id="treeRoot" role="group">                                      ← rules.root
  *       <div class="tree-node" data-id="<鍵>">
  *         <div class="tree-row" role="treeitem" aria-expanded="false" aria-owns="c<鍵>" tabindex="-1">
- *           <span class="tree-toggle" aria-hidden="true"></span><img class="tree-node-icon" alt=""><span class="treeNode">名前</span></div>
+ *           <span class="tree-toggle" aria-hidden="true"></span><span class="tree-node-icon" aria-hidden="true"><img alt=""></span><span class="treeNode">名前</span></div>
  *         <div id="c<鍵>" class="tree-children" role="group"></div>
  *       </div>
  *     </div>

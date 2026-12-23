@@ -10,6 +10,7 @@ if (!hasPermission('view_document')) {
 }
 include_once(MODX_CORE_PATH . 'controls/child_document_list_state.class.php');
 include_once(MODX_CORE_PATH . 'controls/list_selection.class.php');
+include_once(MODX_CORE_PATH . 'controls/resource_icon.class.php');
 
 $id = get_intvar('id');
 if (!ChildDocumentListState::canOpen($id)) {
@@ -200,7 +201,7 @@ if (!$numRecords) {
         $doc = hsc($doc);
 
         $doc['icon'] = getIcon($doc);
-        $doc['statusIcon'] = getStatusIcon($doc['status']);
+        $doc['statusIcon'] = $doc['status'] === 'failed' ? getDraftFailedIcon() : '';
         $doc['link'] = $doc['isfolder'] ? "index.php?a=120&amp;id=" . $docid : "index.php?a=27&amp;id={$docid}";
         $doc['title'] = getTitle($doc);
         $doc['description'] = getDescription($doc);
@@ -394,20 +395,15 @@ function getTitle($doc)
 {
     $doc['class'] = _getClasses($doc);
     $tpl = '<span [+class+] data-row-menu="[+id+]">[+pagetitle+]</span>';
-    $title = parseText($tpl, $doc);
-    if ($doc['type'] === 'reference') {
-        return sprintf('<img src="%s" /> ', style('tree_weblink')) . $title;
-    }
-    return $title;
+    return parseText($tpl, $doc);
 }
 
 function getIcon($doc)
 {
-    $doc['iconpath'] = _getIconPath($doc);
-
+    $doc['resourceIcon'] = ResourceIcon::html($doc);
     $doc['rowMenuLabel'] = hsc(lang('row_menu'));
 
-    $tpl = '<button type="button" data-row-menu="[+id+]" aria-haspopup="menu" title="[+rowMenuLabel+]" aria-label="[+rowMenuLabel+]"><img src="[+iconpath+]" alt="" /></button>';
+    $tpl = '<button type="button" data-row-menu="[+id+]" aria-haspopup="menu" title="[+rowMenuLabel+]" aria-label="[+rowMenuLabel+]">[+resourceIcon+]</button>';
     return parseText($tpl, $doc);
 }
 
@@ -465,27 +461,13 @@ function getEditedon($editedon)
     return '-';
 }
 
-function getStatusIcon($status)
+/** 予約の採用に失敗した下書きの印。ふつうの下書きと予約待ちは、アイコンに重ねる印（ResourceIcon）で表す */
+function getDraftFailedIcon()
 {
     if (!config('enable_draft')) {
         return '';
     }
-
-    $tpl = '&nbsp;<img src="%s">&nbsp;';
-    switch ($status) {
-        case 'draft'   :
-            return sprintf($tpl, style('tree_draft'));
-        case 'standby' :
-            return sprintf($tpl, style('icons_date'));
-        case 'failed'  :
-            return sprintf(
-                '&nbsp;<img src="%s" title="%s">&nbsp;',
-                style('tree_draft_failed'),
-                hsc(lang('tree_draft_adopt_failed'))
-            );
-        default        :
-            return '';
-    }
+    return sprintf('&nbsp;<img src="%s" title="%s">&nbsp;', style('tree_draft_failed'), hsc(lang('tree_draft_adopt_failed')));
 }
 
 function getStatus($doc)
@@ -496,31 +478,6 @@ function getStatus($doc)
         return parseText('<span class="unpublishedDoc">[+page_data_unpublished+]</span>', $_lang);
     }
     return parseText('<span class="publishedDoc">[+page_data_published+]</span>', $_lang);
-}
-
-function _getIconPath($doc)
-{
-    switch ($doc['id']) {
-        case evo()->config('site_start')           :
-            return style('tree_page_home');
-        case evo()->config('error_page', evo()->config('site_start'))           :
-            return style('tree_page_404');
-        case evo()->config('unauthorized_page')    :
-            return style('tree_page_info');
-        case evo()->config('site_unavailable_page'):
-            return style('tree_page_hourglass');
-    }
-
-    if (!$doc['isfolder']) {
-        if ($doc['privatemgr'] == 1) {
-            return style('tree_page_html_secure');
-        }
-        return style('tree_page_html');
-    }
-    if ($doc['privatemgr'] == 1) {
-        return style('tree_folderopen_secure');
-    }
-    return style('tree_folder');
 }
 
 // $withLiveChildren: 一覧のリソース（ほかのページの分も含む）のうち、削除していない子を持つものの ID（一括の削除の確認に使う）

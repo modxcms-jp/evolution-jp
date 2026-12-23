@@ -61,27 +61,27 @@
     }
 
     #mainPane ul.sortableList li.noChildren {
-        background-image: url([+style_tree_path+]page.png);
+        background-image: url([+style_tree_path+]page.svg);
     }
 
     #mainPane ul.sortableList li.hasChildren {
-        background-image: url([+style_tree_path+]folder.png);
+        background-image: url([+style_tree_path+]folder.svg);
     }
 
     #mainPane ul.sortableList li.homeNode {
-        background-image: url([+style_tree_path+]application_home.png);
+        background-image: url([+style_tree_path+]home.svg);
     }
 
     #mainPane ul.sortableList li.unavailableNode {
-        background-image: url([+style_tree_path+]application_hourglass.png);
+        background-image: url([+style_tree_path+]unavailable.svg);
     }
 
     #mainPane ul.sortableList li.unauthorizedNode {
-        background-image: url([+style_tree_path+]application_hourglass.png);
+        background-image: url([+style_tree_path+]unauthorized.svg);
     }
 
     #mainPane ul.sortableList li.errorNode {
-        background-image: url([+style_tree_path+]application_404.png);
+        background-image: url([+style_tree_path+]error.svg);
     }
 
     #mainPane ul.sortableList li.inMenuNode {font-weight:bold;}

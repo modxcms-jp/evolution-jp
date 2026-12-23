@@ -150,7 +150,7 @@
 
 ツリーの欄（`manager/frames/tree.php`・`nodes.php`）の見た目は、`manager/media/style/common/tree.css`（`@layer evo-components`）が描く。行の並び（`flex`）・高さ（22px）・字下げ（1 段 15px）は `common/shell.css` が決める。欄の余白・行の高さは全テーマ共通で、書体は管理画面の本文の書体（大きさは `--font-size-base`）を受け継ぐ。テーマは `:root` で下の変数の値を決め、ツリーの規則を書かない。
 
-行は、欄の幅いっぱいの角の丸い帯（VS Code のエクスプローラーと同じ形）。乗せた行と選んでいる行は帯に地を付け、キーで移った行（`:focus-visible`）は帯の内側に 1px の枠（`--button-focus-ring-color`）を付ける。開閉の印は CSS で描く細い山形で、開くと 90 度回る（右から左に書く言語では向きが逆）。子の入れ物の端に縦線を引く。帯・縦線・番号の既定値は、文字の色とテーマの色（`--color-primary`）を `color-mix()` で半透明にした色で、欄の地に重なる。地の暗いテーマでも、帯は地の色に少し色が付くだけなので、文字は読める。テーマが帯の地を決めるときは、名前と番号の文字の色との対比を、ふだん・乗せたとき・選んでいるときのどの地でも 4.5:1 以上に保つ。この比は名前と番号の色に限り、状態の色（`--tree-unpublished-color` など）には当てていない。
+行は、欄の幅いっぱいの角の丸い帯（VS Code のエクスプローラーと同じ形）。乗せた行と選んでいる行は帯に地を付け、キーで移った行（`:focus-visible`）は帯の内側に 1px の枠（`--button-focus-ring-color`）を付ける。開閉の印は CSS で描く細い山形で、開くと 90 度回る（右から左に書く言語では向きが逆）。子の入れ物の端に縦線を引く。帯・縦線・番号の既定値は、文字の色とテーマの色（`--color-primary`）を `color-mix()` で半透明にした色で、欄の地に重なる。地の暗いテーマでも、帯は地の色に少し色が付くだけなので、文字は読める。テーマが帯の地を決めるときは、名前と番号の文字の色との対比を、ふだん・乗せたとき・選んでいるときのどの地でも 4.5:1 以上に保つ。状態の色（`--tree-unpublished-color` など）も同じ比を保つ。地に画像を重ねるテーマ（RevoClassic・RevoStyle）では、`--tree-bg` の色でなく、画面に出た地の色で測る。
 
 | 変数 | 意味 | 既定値（tree.css） |
 | --- | --- | --- |
@@ -161,13 +161,13 @@
 | `--tree-node-selected-bg` / `--tree-node-selected-color` | 選んでいる行の帯の地・名前の文字の色 | `--color-primary`（`#375665`）を 24% に薄めた色 / 乗せたときの文字の色 |
 | `--tree-id-color` | 名前の後ろの番号（`[12]`）の文字の色 | 名前の文字の色を 80% に薄めた色 |
 | `--tree-guide-color` | 子の入れ物の端の縦線の色 | 文字の色を 15% に薄めた色 |
-| `--tree-published-color` / `--tree-unpublished-color` / `--tree-deleted-color` / `--tree-empty-color` / `--tree-not-in-menu-color` | 行の状態の文字の色（公開・非公開・削除済み・子の無いフォルダ・メニューに出さない） | `#222` / `#b68282` / `#a52a2a` / `#aaa` / `#777` |
+| `--tree-published-color` / `--tree-unpublished-color` / `--tree-deleted-color` / `--tree-empty-color` / `--tree-not-in-menu-color` | 行の状態の文字の色（公開・非公開・削除済み・子の無いフォルダ・メニューに出さない） | `#222` / `#713838` / `#8f1f1f` / `#424b55` / `#424b55` |
 | `--tree-button-color` / `--tree-button-radius` | ツリー上部のボタン（`.treeButton`）の文字の色・角 | `--color-text-primary`（`#333`）/ `0` |
 | `--tree-button-hover-border-color` / `--tree-button-hover-bg` | ボタンに乗せたときと、押したままのボタン（`.treeButton.is-active`。削除済みリソースの表示）の枠の色・地 | `#88939e` / `--color-surface`（`#fff`） |
 | `--tree-button-disabled-color` | 使えないボタン（`.treeButtonDisabled`）の文字の色 | `--gray-700`（`#777`） |
 | `--tree-floater-border-color` | 並べ替えの枠（`#floater`）の枠の色 | `#ccc` |
 
-色を薄めて作る既定値（帯・番号・縦線）のほかは、RevoStyle・SoftSlate の値。
+色を薄めて作る既定値（帯・番号・縦線）と状態の色のほかは、RevoStyle・SoftSlate の値。
 
 ## 右クリックメニュー
 
@@ -290,7 +290,7 @@
 | `--split-display` | 編集画面の区切りの線（`.form-divider`）を見せるか（見せないテーマは `none`。変数の名前は外のテーマが使いうるので、class を変えても残す） | `block` |
 | `--okmsg-border-color` | 成功のメッセージ（`.okmsg`）の枠の色（地は `--color-success-bg`。notice.css の知らせも同じ） | `--color-success-light` |
 | `--color-error-bg` | 失敗のメッセージ（`.errmsg`）の地の色（枠は `--color-error`） | `#fff0f0` |
-| `--overhead-warning-color` / `--access-private-color` / `--label-disabled-color` / `--resource-description-color` / `--tree-protected-color` / `--disabled-plugin-color` | 状態を色で示す文字の色 | `#990033` / `#821517` / `#ccc` / `#777` / `#77d` / `#aaa` |
+| `--overhead-warning-color` / `--access-private-color` / `--label-disabled-color` / `--resource-description-color` / `--tree-protected-color` / `--disabled-plugin-color` | 状態を色で示す文字の色 | `#990033` / `#821517` / `#ccc` / `#777` / `#40409c` / `#aaa` |
 | `--dashboard-link-color` / `--dashboard-link-hover-color` | ダッシュボードのボタンの名前の色・乗せたときの色 | `--gray-900` / `gray` |
 
 ## 新しいテーマを作るとき

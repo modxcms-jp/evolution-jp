@@ -224,7 +224,6 @@
     --tree-node-selected-bg: rgba(29, 111, 165, 0.22);
     --tree-node-selected-color: var(--color-heading);
     --tree-published-color: var(--color-text-dark);
-    --tree-not-in-menu-color: var(--gray-700);
     --tree-floater-border-color: var(--gray-400);
     --tree-pane-border: 1px solid var(--color-card-border);
 

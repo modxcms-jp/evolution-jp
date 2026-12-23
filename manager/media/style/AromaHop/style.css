@@ -266,10 +266,8 @@
     --tree-id-color: #546458;
     --tree-node-radius: 4px;
     --tree-published-color: #3A6A40;
-    --tree-unpublished-color: #B07070;
-    --tree-deleted-color: #A05050;
-    --tree-empty-color: #8DC78A;
-    --tree-not-in-menu-color: #5A9A5E;
+    --tree-empty-color: #3b6340;
+    --tree-not-in-menu-color: #3b6340;
     --tree-floater-border-color: var(--gray-400);
     --tree-pane-border: 3px solid rgba(255, 255, 255, 0.6);
 
@@ -343,7 +341,6 @@
     --overhead-warning-color: var(--color-error);
     --label-disabled-color: var(--gray-600);
     --resource-description-color: var(--gray-800);
-    --tree-protected-color: #6080A0;
     --preloader-radius: var(--radius-xl);
     --searchbar-border-color: rgba(255, 255, 255, 0.5);
     --searchbar-bg: linear-gradient(135deg, rgba(250, 255, 244, 0.9) 0%, rgba(247, 255, 222, 0.85) 100%);

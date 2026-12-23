@@ -153,7 +153,6 @@
 
     /* Component Colors - Tree */
     --color-tree-published: var(--color-text-primary);
-    --color-tree-unpublished: var(--gray-500);
 
     /* Component Colors - Forms */
     --color-input-bg: #fff;
