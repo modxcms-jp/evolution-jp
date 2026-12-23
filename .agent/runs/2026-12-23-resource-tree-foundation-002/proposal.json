@@ -1,0 +1,13 @@
+{
+    "version": 1,
+    "plan_id": "2026-12-23-resource-tree-foundation",
+    "run_id": "2026-12-23-resource-tree-foundation-002",
+    "skill": "exec-plan-runner",
+    "generated_at": "2026-12-23T18:03:32+09:00",
+    "status": "proposed",
+    "source_files": [
+        "learning.json",
+        "pruning.json"
+    ],
+    "changes": []
+}

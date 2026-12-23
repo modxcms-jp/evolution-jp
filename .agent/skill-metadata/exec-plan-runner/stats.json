@@ -28,13 +28,13 @@
             "source": "2026-10-16-orchestration-runner-001"
         },
         "__summary": {
-            "seen_runs": 100,
-            "used_runs": 100,
-            "helped_runs": 100,
+            "seen_runs": 102,
+            "used_runs": 102,
+            "helped_runs": 102,
             "conflicted_runs": 0,
             "stale_runs": 0,
             "archived_runs": 0,
-            "active_runs": 86
+            "active_runs": 88
         },
         "change-004": {
             "seen_runs": 1,
@@ -908,6 +908,24 @@
             "stale_runs": 0,
             "last_used_at": "2026-12-23T15:30:00+09:00",
             "source": "2026-12-23-resource-tree-drag-rename-001"
+        },
+        "change-101": {
+            "seen_runs": 1,
+            "used_runs": 1,
+            "helped_runs": 1,
+            "conflicted_runs": 0,
+            "stale_runs": 0,
+            "last_used_at": "2026-12-23T18:00:00+09:00",
+            "source": "2026-12-23-resource-tree-foundation-001"
+        },
+        "change-102": {
+            "seen_runs": 1,
+            "used_runs": 1,
+            "helped_runs": 1,
+            "conflicted_runs": 0,
+            "stale_runs": 0,
+            "last_used_at": "2026-12-23T18:00:00+09:00",
+            "source": "2026-12-23-resource-tree-foundation-001"
         }
     }
 }

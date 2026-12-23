@@ -157,6 +157,13 @@
 
 ## Outcomes & Retrospective
 
+2026-12-23 に完了処理をした。PR は 5 本（#2342・#2345・#2346・#2347・#2349）で、Issue #2341 は閉じた。
+
+- できたこと: ツリーの動き（`evo-tree.js`）とリソースの決まり（`resource-tree.js`）が分かれ、行の HTML は 1 つのひな形になった。矢印キーで移れ、読み上げソフトにもツリーだと伝わる。その場での名前の変更（#2334 の段階 3）は、この土台の上に入った。
+- 見込みとの違い: 行数は見込みほど減らなかった（段階 4 は −220 の見込みに対して −87、段階 5 は +110 に対して `evo-tree.js` だけで約 +240）。部品の約束の説明と、描き終える前・読み直しのあとの扱いが要った。
+- 残り: エレメントのツリー（#2328）は、時期を本人が決めるまで着手しない。下調べは Issue のコメントにある。
+- 学び: イベントの値の変え方は、計画の記述が誤りで、段階 1 で動かして初めてわかった。smoke のまれな失敗は、製品ではなく検証のスクリプトの書き方が原因だった。
+
 ## Context and Orientation
 
 用語:
@@ -371,7 +378,7 @@
 - 前提: #2339・#2340（#2334 の段階 1・2）のマージ
 - 待っているもの: #2334 の段階 3（名前の変更）、#2328（エレメントのツリー）
 - 対象外: #2335（アイコンの描き直し）、#2328 の中身、ファイルブラウザーのフォルダーのツリー（`manager/media/browser/evo/js/tree.js`。別の部品で、独立したページでも動く）
-- ブランチ: 段階 1 は `refactor/2341-tree-foundation`（PR #2342）、段階 2 は `refactor/2341-tree-scripts`（PR #2345）、段階 3 は `refactor/2341-tree-rows`（PR #2346）、段階 4 は `refactor/2341-tree-state`（PR #2347）、段階 5 は `feat/2341-tree-keyboard`（段階 4 の上に積む。Issue に紐づけない。最後の PR で Closes を書いても、紐づけていないのでマージまで閉じない）。どれも Issue に紐づけない
+- ブランチ: 段階 1 は `refactor/2341-tree-foundation`（PR #2342）、段階 2 は `refactor/2341-tree-scripts`（PR #2345）、段階 3 は `refactor/2341-tree-rows`（PR #2346）、段階 4 は `refactor/2341-tree-state`（PR #2347）、段階 5 は `feat/2341-tree-keyboard`（PR #2349。段階 4 の上に積む。Issue に紐づけない。最後の PR で Closes を書いても、紐づけていないのでマージまで閉じない）。どれも Issue に紐づけない
 - #2334 の計画の段階 3 は、`menuHandler()`・`itemToChange`・`span.treeNodeSelected` を前提に書いてある。この計画の段階 5 のあとで、`EvoDocumentActions.perform()`・`data-*`・`EvoTree` の選んでいる行に読み替えて直す
 
 段階 5 で確かめたこと: `aria-owns` の入れ子は、Chromium（CDP の読み上げの木）と Firefox で正しい深さになった（WebKit は Playwright の読み上げの木に役割が出ず、確かめられない）。Firefox の smoke の通しは、段階 4 の先端でも同じ所（`#node99917` 待ち、画像の要求の止まり）で止まる。前からの不安定さ。

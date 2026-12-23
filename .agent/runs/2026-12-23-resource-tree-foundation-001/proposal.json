@@ -1,0 +1,30 @@
+{
+    "version": 1,
+    "plan_id": "2026-12-23-resource-tree-foundation",
+    "run_id": "2026-12-23-resource-tree-foundation-001",
+    "skill": "exec-plan-runner",
+    "generated_at": "2026-12-23T18:00:00+09:00",
+    "status": "proposed",
+    "source_files": [
+        "learning.json",
+        "pruning.json"
+    ],
+    "changes": [
+        {
+            "id": "change-101",
+            "action": "add",
+            "target": ".agent/agents/tester.md",
+            "summary": "検証のスクリプトで Playwright の route を 1 回だけ使うときは、times: 1 で外さず、2 回目から route.fallback() で素通しにする。外す瞬間に出たほかの要求が Chromium では送られずに残り、まれに待ちの時間切れで失敗する（前例は .github/validation/smoke.js）",
+            "source_ref": "finding-001",
+            "confidence": "high"
+        },
+        {
+            "id": "change-102",
+            "action": "add",
+            "target": ".agent/agents/planner.md",
+            "summary": "計画に「この値はこう渡る」と書くときは、コードを読んだだけの推測と、動かして確かめた事実を分ける。プラグインのイベントの値の変え方（$modx->event->vars の書き換え）は計画の記述が誤りで、段階 1 で動かして初めてわかった",
+            "source_ref": "finding-002",
+            "confidence": "high"
+        }
+    ]
+}
