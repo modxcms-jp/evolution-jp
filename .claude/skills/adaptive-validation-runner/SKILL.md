@@ -40,6 +40,7 @@ description: 改修後の動作確認を、AIが自分で環境を立てて最�
 2. Playwright は作業用ディレクトリへ入れ、`NODE_PATH` で解決させる（リポジトリに `node_modules` を作らない）
 3. `.github/validation/setup-site.js` でインストール（`php evo.php install`。Web のインストーラーを通すときは `--web`）からシステム設定の保存まで済ませる（`--sample` でサンプルサイト、`--editor` で権限の弱いユーザー）
 4. `.github/validation/smoke.js` が全 PASS することを確かめてから、本題の確認に入る
+   - `smoke.js` が途中で止まったときは、一時データ（ID が 99900 番台の行など）が DB に残り、次の実行で関係の無い項目が失敗する。流し直す前に、残った行を消すか環境を入れ直す
 5. DB の版の互換に関わる変更（SQL の書き方・索引・文字セット・マイグレーション）やアップデートの通し確認では、動作要件の下限の MySQL 5.7 でも確かめる（`EVO_DB_IMAGE=mysql:5.7`。`references/environment.md` の「DB の版を変える」）
 6. 1.2 系（保守ブランチ・リリースタグ）で確かめるときは、`references/environment.md` の「1.2 系（保守ブランチ・リリースタグ）で検証するとき」に従い、`.github/validation/smoke.js` の代わりに `scripts/smoke-1.2.js` を使う
 
