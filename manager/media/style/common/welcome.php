@@ -2,7 +2,6 @@
 if (!isset($modx) || !evo()->isLoggedin()) exit;
 
 $GLOBALS['style_images_path'] = manager_style_image_path();
-$GLOBALS['style_tree_path'] = manager_style_image_path('tree');
 
 function iconElements()
 {
@@ -219,7 +218,7 @@ TPL;
 
 function tabOnlineUser()
 {
-    global $modx, $_lang, $style_tree_path;
+    global $modx, $_lang;
 
     if (!manager_is_dashboard_action()) return;
     $ph = $_lang;
@@ -234,7 +233,7 @@ function tabOnlineUser()
         $tr = [];
         while ($row = db()->getRow($rs)) {
             $currentaction = getAction($row['action'], $row['id']);
-            $webicon = ($row['internalKey'] < 0) ? '<img src="' . $style_tree_path . 'globe.png" alt="Web user" />' : '';
+            $webicon = ($row['internalKey'] < 0) ? '<img src="' . manager_style_image_file('tree/link.svg') . '" alt="Web user" />' : '';
             $tr[] = sprintf(
                 "<tr><td><b>%s</b></td><td>%s&nbsp;%d</td><td>%s</td><td>%s</td><td>%s</td></tr>",
                 hsc($row['username']),

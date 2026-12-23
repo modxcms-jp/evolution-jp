@@ -2,7 +2,7 @@
  * ツリーの欄（tree.php・nodes.php）の見た目。行の並びと字下げは shell.css が決める。
  * 欄の余白・行の高さは全テーマ共通で、書体は管理画面の本文の書体を受け継ぐ。地・行の色・乗せたときと選んでいるときの帯・縦線・状態の色は、
  * テーマが :root の --tree-* で決める（theme-variables.md の「ツリー」）。
- * 既定値は、帯と縦線は文字の色・テーマの色（--color-primary）を薄めた色、ほかは RevoStyle・SoftSlate の値。
+ * 既定値は、帯と縦線は文字の色・テーマの色（--color-primary）を薄めた色、状態の色は 7 つのテーマのどの地でも 4.5:1 以上になる色、ほかは RevoStyle・SoftSlate の値。
  */
 @layer evo-components {
     div.treeframebody {
@@ -92,15 +92,58 @@
         }
     }
 
+    /* リソースのアイコン（ResourceIcon）。限定公開・下書き・公開の予約待ちの印を右下に重ねる。印が 2 つのときは、後ろのものを右上に置く。
+       ツリーのほか、子リソースの一覧と検索結果でも使う */
+    .resource-icon {
+        position: relative;
+        display: inline-block;
+        flex: none;
+        width: 16px;
+        height: 16px;
+        vertical-align: -3px;
+    }
+
+    .resource-icon > img {
+        display: block;
+        width: 16px;
+        height: 16px;
+    }
+
+    .resource-icon.is-dimmed > img:first-child {
+        opacity: .55;
+    }
+
+    .resource-icon > .resource-icon__badge {
+        position: absolute;
+        top: 7px;
+        left: 7px;
+        width: 11px;
+        height: 11px;
+    }
+
+    .resource-icon__badge + .resource-icon__badge {
+        top: -4px;
+    }
+
+    /* 子リソースの一覧の、行のメニューのボタンの中。印が題名に付かないように空ける */
+    [data-row-menu] > .resource-icon {
+        margin-inline-end: 4px;
+    }
+
     /* 行の状態。選んでいる行の色より後ろに書き、状態の色が勝つようにする（乗せたときは、詳細度の高い乗せたときの色が勝つ） */
     /* .unpublished a は、ツリーの外の一覧（チャンク一覧・エレメント一覧の非公開のチャンク、ユーザー管理のブロック中のユーザー）でも使う */
     .unpublishedNode,
     .unpublished a {
-        color: var(--tree-unpublished-color, #b68282);
+        color: var(--tree-unpublished-color, #713838);
+    }
+
+    /* 色だけに頼らず、字の形でも分かるようにする */
+    .unpublishedNode {
+        font-style: italic;
     }
 
     .deletedNode {
-        color: var(--tree-deleted-color, #a52a2a);
+        color: var(--tree-deleted-color, #8f1f1f);
         text-decoration: line-through;
     }
 
@@ -109,7 +152,7 @@
     }
 
     .emptyNode {
-        color: var(--tree-empty-color, #aaa);
+        color: var(--tree-empty-color, #424b55);
         cursor: default;
     }
 
@@ -126,7 +169,7 @@
     }
 
     .notInMenuNode {
-        color: var(--tree-not-in-menu-color, #777);
+        color: var(--tree-not-in-menu-color, #424b55);
         text-decoration: none;
     }
 

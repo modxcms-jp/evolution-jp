@@ -703,6 +703,28 @@ PR・Issue: #485
 
 PR・Issue: #2356
 
+### リソースのアイコン
+
+リソースツリー・子リソースの一覧・検索結果のアイコンを SVG で描き直し、限定公開・下書き・公開の予約待ちを、アイコンに重ねる印で表すようにした。画像と印を選ぶ処理は `ResourceIcon`（`manager/includes/controls/resource_icon.class.php`）の 1 か所にまとめた。警告: なし。
+
+- `style()` のキーのうち、鍵付きの `tree_*_secure`、`tree_deletedpage`・`tree_deletedfolder`・`tree_folderopen`・`tree_globe`・`tree_page_blank`・`tree_page_html`・`tree_linkgo`・`tree_draft` を消した。名前を替えたのは次のとおり
+
+| 前 | 今 |
+| --- | --- |
+| `tree_page_hourglass` | `tree_page_unavailable` |
+| `tree_page_info` | `tree_page_unauthorized` |
+| `tree_page_jpg`・`tree_page_png`・`tree_page_gif` | `tree_page_image` |
+| `tree_linkgo` | `tree_weblink` |
+| `tree_page_html` | `tree_page` |
+| `tree_draft` | `tree_badge_draft`（重ねる印。ほかに `tree_badge_private`・`tree_badge_scheduled`） |
+
+- `common/images/tree/` の PNG は、同じフォルダーの SVG に替わった。既存のサイトに残る PNG は、アップデートのマイグレーションが消す（`EvoRetiredFiles` の `tree_png_icons`）。自前の `images/tree/` を持つテーマは、`page.svg` のような同じ名前の画像を置くとそれが使われ、無いものは共通の画像になる
+- ツリーの行の `.tree-node-icon` は、`img` でなく、画像と印を包む `span` になった。`draftDisplay` には、予約の採用に失敗した下書きの印だけが入る。印は `badges` に入る（`events-and-plugins.md` の「行の値」）
+- 「残り N 件を表示」と空のフォルダーの行の画像は無くなった
+- 状態の字の色の既定値を濃くし、非公開は斜体でも表す（`theme-variables.md` の「ツリー」）
+
+PR・Issue: #2335・#2363
+
 ## 1.3 で消した・変えたもの
 
 非推奨の期間を置かずに、1.3 で消した・動きを変えたもの。サイトのスニペット・プラグイン・テンプレート・モジュールが使っていると影響する。「警告」が「なし」のものは、使われても記録を残さない。動きは 1.2 系（1.2.6J）との差で、実装を読んで確かめた。

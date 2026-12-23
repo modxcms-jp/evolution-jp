@@ -1,27 +1,12 @@
 <?php
 
+require_once __DIR__ . '/resource_icon.class.php';
+
 /**
  * リソースツリーの行を問い合わせて HTML にする（manager/frames/nodes.php が使う）。並びと見え方の決まりは ResourceTree
  */
 final class ResourceTreeView
 {
-    /** コンテントタイプごとのアイコン（$_style の名前）。画像のほかは、限定公開のとき _secure の付くほうを使う */
-    private const ICONS = [
-        'application/rss+xml' => 'tree_page_rss',
-        'application/pdf' => 'tree_page_pdf',
-        'application/vnd.ms-word' => 'tree_page_word',
-        'application/vnd.ms-excel' => 'tree_page_excel',
-        'text/css' => 'tree_page_css',
-        'text/html' => 'tree_page_html',
-        'text/xml' => 'tree_page_xml',
-        'text/javascript' => 'tree_page_js',
-    ];
-    private const IMAGE_ICONS = [
-        'image/gif' => 'tree_page_gif',
-        'image/jpg' => 'tree_page_jpg',
-        'image/png' => 'tree_page_png',
-    ];
-
     /**
      * 行のひな形。値は placeholders()。プラグインから見た形は assets/docs/events-and-plugins.md の「リソースツリーのイベント」。
      * data 属性は、子リソースの一覧の行（resources_list.static.php）と同じ名前。data-screen は、押したときに開く画面（action の番号）
@@ -29,8 +14,8 @@ final class ResourceTreeView
     private const TEMPLATE = <<<'EOT'
 <div id="node[+id+]" class="tree-node" data-id="[+id+]" data-parent="[+parent+]" data-title="[+pagetitle+]" data-preview-url="[+url+]"
  data-published="[+published+]" data-deleted="[+deleted+]" data-draft="[+hasdraft+]" data-has-children="[+haschildren+]" data-screen="[+screen+]">
-<div class="tree-row[+rowclass+]" role="treeitem" tabindex="-1"[+expanded+]>[+toggle+]<img class="tree-node-icon" src="[+icon+]" alt=""
- aria-hidden="true" title="[+_lang_click_to_context+]"><span class="treeNode" title="[+alt+]">[+draftDisplay+][+nodetitleDisplay+]</span>[+pageIdDisplay+]</div>[+children+]</div>
+<div class="tree-row[+rowclass+]" role="treeitem" tabindex="-1"[+expanded+]>[+toggle+]<span class="tree-node-icon resource-icon[+iconclass+]"
+ aria-hidden="true" title="[+_lang_click_to_context+]"><img src="[+icon+]" alt="">[+badges+]</span><span class="treeNode" title="[+alt+]">[+draftDisplay+][+nodetitleDisplay+]</span>[+pageIdDisplay+]</div>[+children+]</div>
 
 EOT;
 
@@ -113,7 +98,7 @@ EOT;
         evo()->loadExtension('REVISION');
         $fields = [
             'DISTINCT sc.id,pagetitle,menutitle,parent,isfolder,published,deleted',
-            'type,menuindex,hidemenu,alias,contentType,privateweb,privatemgr',
+            'type,menuindex,hidemenu,alias,contentType,privateweb,privatemgr,sc.pub_date',
             $access === '' ? '1 AS has_access' : sprintf('IF(%s, 1, 0) AS has_access', $access),
             'rev.status AS status',
             // 予約の採用に失敗した下書きかどうか（status は素の列のまま。式にすると ONLY_FULL_GROUP_BY で DISTINCT の ORDER BY が通らない）
@@ -232,10 +217,12 @@ EOT;
             // aria-owns は、行のすぐ後ろに置く子の入れ物を、読み上げで行の子にする
             'expanded' => $expandable ? sprintf(' aria-expanded="%s" aria-owns="c%s"', $open ? 'true' : 'false', $id) : '',
             'toggle' => $expandable ? $this->toggle($row) : '',
-            'icon' => $this->icon($row),
+            'icon' => ResourceIcon::src($row),
+            'iconclass' => ResourceIcon::isDimmed($row) ? ' is-dimmed' : '',
+            'badges' => ResourceIcon::badgesHtml($row),
             '_lang_click_to_context' => lang('click_to_context'),
             'alt' => $this->alt($row),
-            'draftDisplay' => config('enable_draft') ? $this->draftIcon($draft) : '',
+            'draftDisplay' => config('enable_draft') && $row['adopt_failed'] ? $this->draftFailedIcon() : '',
             'nodetitleDisplay' => sessionv('tree_sortby') === 'id' ? "{$number} {$title}" : "{$title} {$number}",
             'pageIdDisplay' => '',
             'children' => $expandable ? sprintf(
@@ -287,43 +274,11 @@ EOT;
         return ($row['hidemenu'] == 1 ? 'notInMenuNode' : 'publishedNode') . ($row['has_access'] ? '' : ' protectedNode');
     }
 
-    private function draftIcon($draft): string
+    /** 予約の採用に失敗した下書きの印。ふつうの下書きと予約待ちは、アイコンに重ねる印（ResourceIcon）で表す */
+    private function draftFailedIcon(): string
     {
-        if (!$draft) {
-            return '';
-        }
-        $icons = ['draft' => 'tree_draft', 'standby' => 'icons_date', 'failed' => 'tree_draft_failed'];
-        if (!isset($icons[$draft])) {
-            return '';
-        }
-        $title = $draft === 'failed' ? hsc(lang('tree_draft_adopt_failed')) : '';
-        return sprintf('<img src="%s" alt="%s"%s>', style($icons[$draft]), $title, $title === '' ? '' : " title=\"{$title}\"");
-    }
-
-    private function icon(array $row)
-    {
-        if ($row['type'] === 'reference') {
-            return style('tree_linkgo');
-        }
-        $special = [
-            'site_start' => 'tree_page_home',
-            'error_page' => 'tree_page_404',
-            'site_unavailable_page' => 'tree_page_hourglass',
-            'unauthorized_page' => 'tree_page_info',
-        ];
-        foreach ($special as $setting => $icon) {
-            if ($row['id'] == config($setting)) {
-                return style($icon);
-            }
-        }
-        $private = $row['privateweb'] || $row['privatemgr'];
-        if ($row['isfolder']) {
-            return style($private ? 'tree_folderopen_secure' : 'tree_folder');
-        }
-        $type = $row['contentType'];
-        $secure = $private ? '_secure' : '';
-        return style(self::IMAGE_ICONS[$type] ?? (self::ICONS[$type] ?? 'tree_page') . $secure)
-            ?? style('tree_page' . $secure);
+        $title = hsc(lang('tree_draft_adopt_failed'));
+        return sprintf('<img src="%s" alt="%s" title="%s">', style('tree_draft_failed'), $title, $title);
     }
 
     /** 行にマウスを乗せたときの説明 */
@@ -366,9 +321,8 @@ EOT;
             return '';
         }
         return sprintf(
-            '<div class="moreNode tree-row is-leaf" role="treeitem" tabindex="-1" data-offset="%d"><img src="%s" alt=""><span class="emptyNode">%s</span></div>',
+            '<div class="moreNode tree-row is-leaf" role="treeitem" tabindex="-1" data-offset="%d"><span class="emptyNode">%s</span></div>',
             $offset,
-            style('tree_deletedpage'),
             str_replace('[+count+]', $remaining, lang('tree_show_more'))
         );
     }
@@ -376,8 +330,7 @@ EOT;
     private function emptyRow(): string
     {
         return sprintf(
-            '<div class="tree-row is-leaf"><img src="%s" alt=""><span class="emptyNode">%s</span></div>',
-            style('tree_deletedpage'),
+            '<div class="tree-row is-leaf"><span class="emptyNode">%s</span></div>',
             lang('empty_folder')
         );
     }

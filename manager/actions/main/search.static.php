@@ -5,6 +5,7 @@ if (!isset($modx) || !evo()->isLoggedin()) {
 unset($_SESSION['itemname']); // clear this, because it's only set for logging purposes
 
 include_once MODX_CORE_PATH . 'resource_search_query.class.inc.php';
+include_once MODX_CORE_PATH . 'controls/resource_icon.class.php';
 
 /*
  * 検索の入力。ふだんは 1 つの欄（q）と「本文も探す」だけで、「詳しく検索」を開くと欄ごとの条件と絞り込みが出る。
@@ -376,7 +377,7 @@ if (getv('submitok')) {
     $pager = new DataTablePager($total, (int) config('number_of_results') ?: 20, $links->page());
     $rs = db()->select(
         // 本文は抜粋に使う先頭だけを取る（大きな本文を全件ぶん読まない）
-        'id, contenttype, pagetitle, longtitle, description, SUBSTRING(content, 1, 5000) AS content_head, deleted, published, isfolder, type',
+        'id, contentType, pagetitle, longtitle, description, SUBSTRING(content, 1, 5000) AS content_head, deleted, published, pub_date, isfolder, type, privateweb, privatemgr',
         '[+prefix+]site_content',
         implode(' and ', $where),
         $orderby,
@@ -412,32 +413,8 @@ if (getv('submitok')) {
                 // 件数は表の上の行（ページ送りの左）に出す
                 $count = sprintf(lang('search_results_returned_msg'), $total);
 
-                // icons by content type
-                $icons = [
-                    'application/rss+xml' => style('tree_page_rss'),
-                    'application/pdf' => style('tree_page_pdf'),
-                    'application/vnd.ms-word' => style('tree_page_word'),
-                    'application/vnd.ms-excel' => style('tree_page_excel'),
-                    'text/css' => style('tree_page_css'),
-                    'text/html' => style('tree_page_html'),
-                    'text/plain' => style('tree_page'),
-                    'text/xml' => style('tree_page_xml'),
-                    'text/javascript' => style('tree_page_js'),
-                    'image/gif' => style('tree_page_gif'),
-                    'image/jpg' => style('tree_page_jpg'),
-                    'image/png' => style('tree_page_png')
-                ];
-
                 $rows = [];
                 while ($row = db()->getRow($rs)) {
-                    // figure out the icon for the document...
-                    if ($row['type'] === 'reference') {
-                        $row['icon'] = style('tree_linkgo');
-                    } elseif ($row['isfolder'] == 0) {
-                        $row['icon'] = $icons[$row['contenttype']] ?? style('tree_page_html');
-                    } else {
-                        $row['icon'] = style('tree_folder');
-                    }
                     $rows[] = $row;
                 }
 
@@ -526,10 +503,10 @@ if (getv('submitok')) {
                             'format' => function ($value, array $row) use ($action, $wrapNode, $snippet, $highlight) {
                                 $id = (int) $row['id'];
                                 $title = sprintf(
-                                    '<a class="search-hit-title" href="index.php?a=%s&amp;id=%d"><img src="%s" alt="" /> %s</a>',
+                                    '<a class="search-hit-title" href="index.php?a=%s&amp;id=%d">%s %s</a>',
                                     $action,
                                     $id,
-                                    hsc($row['icon']),
+                                    ResourceIcon::html($row),
                                     $highlight((string) $value)
                                 );
                                 if ($row['isfolder'] == 1) {

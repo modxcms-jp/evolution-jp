@@ -344,7 +344,7 @@ fieldset.tab-page {
 }
 
 .protectedNode {
-    color: var(--tree-protected-color, #77d);
+    color: var(--tree-protected-color, #40409c);
 }
 
 .disabledPlugin a {
@@ -354,7 +354,7 @@ fieldset.tab-page {
 
 /* テーマの「.grid a { color }」（層の外）に負けないよう、表の中は詳細度を上げる（エレメントの一覧・ユーザー管理のブロック中のユーザー） */
 .grid .unpublished a {
-    color: var(--tree-unpublished-color, #b68282);
+    color: var(--tree-unpublished-color, #713838);
 }
 
 .grid .disabledPlugin a {

@@ -18,6 +18,7 @@ require_once $includes . 'element_list.class.inc.php';
 require_once $includes . 'element_operation.class.inc.php';
 require_once $includes . 'publish_schedule.class.inc.php';
 require_once $includes . 'controls/list_selection.class.php';
+require_once $includes . 'controls/resource_icon.class.php';
 require_once $includes . 'htaccess.class.inc.php';
 require_once $includes . 'config_file.class.inc.php';
 require_once $includes . 'migrator.class.inc.php';

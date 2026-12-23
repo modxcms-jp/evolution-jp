@@ -319,7 +319,7 @@ body.evo-shell #treeRoot {
     min-width: max-content;
 }
 
-/* 行の画像（アイコン・続きの行の印）と、aria-hidden の span（開閉の印・サイト名の行の画像）は縮めない */
+/* プラグインが置いた画像と、aria-hidden の span（開閉の印・アイコン・サイト名の行の画像）は縮めない */
 #treeHolder :is(.tree-row, .tree-root-row) > :is(img, span[aria-hidden]) {
     display: flex;
     flex: none;
@@ -353,7 +353,7 @@ body.evo-shell #treeRoot {
     padding: 0 4px;
 }
 
-/* 開閉の印の無い行（ページ・続きの行・空のフォルダー）は、印と間の分だけ右に寄せ、アイコンをフォルダーのアイコンとそろえる */
+/* 開閉の印の無い行（ページ・続きの行・空のフォルダー）は、印と間の分だけ右に寄せ、アイコン（続きの行・空のフォルダーでは字）をフォルダーのアイコンとそろえる */
 #treeRoot .tree-row.is-leaf {
     padding-inline-start: calc(6px + 16px + 4px);
 }
@@ -925,7 +925,6 @@ body.evo-shell input.evo-submitting-trigger {
 .search-empty, .search-target-error { margin: 0; padding: var(--space-1, 4px) 0; }
 /* 結果の 1 件（Google の検索結果の形）。タイトル・URL・抜粋 */
 .search-hit-title { font-size: 1.1em; font-weight: bold; }
-.search-hit-title img { vertical-align: -3px; }
 .search-hit-sub { margin-left: var(--space-2, 8px); font-size: 0.85em; font-weight: normal; }
 .search-hit-url { margin-top: var(--space-1, 4px); font-size: 0.85em; color: var(--color-success, #2f7d32); word-break: break-all; }
 .search-hit-url img { vertical-align: -3px; }
