@@ -729,8 +729,8 @@ PR・Issue: #2335・#2363
 
 ツリーの上のボタンの帯・メニュー・ダッシュボード・各画面のボタン・ファイルブラウザーのアイコンを、リソースのアイコンと同じ線の SVG で描き直した。小さいアイコン（16×16）は灰色で、消す操作だけ赤。ダッシュボードの大きいアイコン（32×32）は、種類ごとの色と薄い塗りを付けた。警告: なし。
 
-- `common/images/icons/` の PNG・GIF と `32x/` のフォルダー、`common/images/misc/` の日付の欄の画像（`date-icon.png`・`date-icon-focus.png`・`datefocus.gif`・`datenofocus.gif`）は無くなった。既存のサイトに残る画像は、アップデートのマイグレーションが消す（`EvoRetiredFiles` の `manager_icon_images`）。モジュールのアイコンやプラグインのメニューに `media/style/common/images/icons/information.png` のようなパスを書いていると、画像が出なくなる。`info.svg` のような今の画像か、サイト側に置いた画像に替える
-- 自前の `images/icons/` を持つテーマは、`edit.svg` や `large/newdoc.svg` のような同じ名前の画像を置くとそれが使われ、無いものは共通の画像になる（判定は `manager_style_image_file()`。キーと画像の名前の対応は `manager/media/style/common/style.defaults.php`）
+- `common/images/icons/` の PNG・GIF と `32x/` のフォルダー、`common/images/misc/` の日付の欄の画像（`date-icon.png`・`date-icon-focus.png`・`datefocus.gif`・`datenofocus.gif`）は無くなった。既存のサイトに残る画像は、アップデートのマイグレーションが消す（`EvoRetiredFiles` の `manager_icon_images`）。モジュールのアイコンやプラグインのメニューに `media/style/common/images/icons/` の PNG・GIF（information の png など）のパスを書いていると、画像が出なくなる。`info.svg` のような今の画像か、サイト側に置いた画像に替える
+- 自前の `images/icons/` を持つテーマは、`edit.svg` や、`large/` の中の `newdoc.svg` のような同じ名前の画像を置くとそれが使われ、無いものは共通の画像になる（判定は `manager_style_image_file()`。キーと画像の名前の対応は `manager/media/style/common/style.defaults.php`）
 - 使っていなかった `style()` のキーを消した: `show_tree`・`icons_add`・`icons_cal`・`icons_cancel`・`icons_close`・`icons_date`・`icons_delete_document`・`icons_elements_large`・`icons_email`・`icons_folder`・`icons_home`・`icons_new_weblink`・`icons_resource_overview`・`icons_view_document`
 - `icons_tooltip_over` は `icons_tooltip` にまとめた。`icons_loading_doc_tree`・`icons_working` は消し、上部のメニューの「処理中」は CSS の輪（`.evo-loading-spinner`）にした
 - 右上のユーザーのボタンのアイコンは、`img` でなく、文字の色で塗る `.supplementalNav__icon` になった（`icons_user` は一覧などで使う）
