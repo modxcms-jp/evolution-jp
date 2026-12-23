@@ -1,4 +1,4 @@
-// 投稿画面の欄を、ツリーでの移動・並べ替え（と「元に戻す」）の結果に合わせる。古い値のまま保存すると、元の場所やフォルダーの状態へ戻るため。
+// 投稿画面の欄を、ツリーでの移動・並べ替え（と「元に戻す」）・名前の変更の結果に合わせる。古い値のまま保存すると、元の場所やフォルダーの状態へ戻るため。
 // resource-tree.js が出すイベント evotree:placed を受けて、その場で合わせ終える（待たせてある保存は、このあとに送られる。EvoShell.holdSubmit()）。
 // detail: id（動かしたリソース）・from / to（元の親・新しい親）・parentTitle・path（根から新しい親までの ID。ツリーに無ければ null）・
 //   menuindex / isfolder（変わったリソースの ID => 値）
@@ -41,5 +41,27 @@ if (!window.EvoDocumentForm) {
         if (placed.path && (id === placed.id || index !== -1)) {
             form.dataset.treeParents = placed.path.concat(index === -1 ? [] : parents.slice(index)).join(',');
         }
+    });
+
+    // ツリーでの名前の変更に合わせる。detail: id（リソース）・fields（変わった項目の名前 => 値。題名・エイリアスと、一緒に変わった contentType・isfolder）
+    document.addEventListener('evotree:renamed', function (event) {
+        const form = document.querySelector('#mainPane form[data-tree-document]');
+        // 下書きの画面の欄は、下書きの値なので変えない（送り先が a=5 のフォームだけが、公開側の文書を保存する）
+        if (!form || Number(form.dataset.treeDocument) !== event.detail.id || form.elements.a.value !== '5') {
+            return;
+        }
+        Object.entries(event.detail.fields).forEach(function ([name, value]) {
+            const field = form.elements[name];
+            if (!field) {
+                return;
+            }
+            // 利用者が変えた欄は残す
+            if (field.options ? Array.from(field.options).every(o => o.selected === o.defaultSelected) : field.value === field.defaultValue) {
+                field.value = value;
+            }
+            if (name === 'isfolder' && form.elements.isfoldercheck) {
+                form.elements.isfoldercheck.checked = value === '1';
+            }
+        });
     });
 }

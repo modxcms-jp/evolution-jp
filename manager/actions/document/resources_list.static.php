@@ -608,7 +608,7 @@ function getTopicPath($id)
 function getContextMenu($cm)
 {
     include_once(MODX_CORE_PATH . 'controls/document_menu.class.php');
-    $cm->addItems(DocumentMenu::items(), 'EvoDocumentActions.menu');
+    $cm->addItems(DocumentMenu::items('list'), 'EvoDocumentActions.menu');
     return $cm->render();
 }
 

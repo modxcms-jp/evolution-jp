@@ -24,6 +24,7 @@ $treeConfig = [
     // ツリーの断片を開けない利用者（ManagerAPI::ROUTE_OPERATIONS の 1/nodes）は、行を読み込まない
     'canLoad' => manager()->canOpenRoute(1, 'nodes'),
     'canMove' => manager()->can('document.move'),
+    'canRename' => manager()->can('document.rename') && !ResourceTree::namesByDate(),
     'canUseRoot' => manager()->canUseRootAsParent(),
     'rtl' => $modx_textdir === 'rtl',
     'trashIcon' => style('empty_recycle_bin'),
@@ -37,6 +38,8 @@ $treeConfig = [
         'linkFailed' => lang('unable_set_link'),
         'placeFailed' => lang('tree_place_failed'),
         'placeUnsaved' => lang('tree_place_unsaved'),
+        'renameFailed' => lang('tree_rename_failed'),
+        'renameUnsaved' => lang('tree_rename_unsaved'),
         'undoUnsaved' => lang('tree_undo_unsaved'),
     ]),
 ];
@@ -46,6 +49,7 @@ $treeConfig = [
 ?>
     <script src="<?= manager_asset('media/script/tree-dnd.js') ?>"></script>
     <script src="<?= manager_asset('media/script/evo-tree.js') ?>"></script>
+    <script src="<?= manager_asset('media/script/tree-rename.js') ?>"></script>
     <script src="<?= manager_asset('media/script/resource-tree.js') ?>"></script>
 <aside id="treePane" data-tree-config="<?= hsc(js_value($treeConfig)) ?>">
 <?php
@@ -190,7 +194,7 @@ if (is_array($evtOut)) {
     include_once(MODX_CORE_PATH . 'controls/document_menu.class.php');
     $treeMenu = new ContextMenu('mx_contextmenu', 180);
     $treeMenu->addTitle();
-    $treeMenu->addItems(DocumentMenu::items(), 'EvoResourceTree.menu');
+    $treeMenu->addItems(DocumentMenu::items('tree'), 'EvoResourceTree.menu');
     echo $treeMenu->render();
     ?>
 </div>

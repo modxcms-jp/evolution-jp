@@ -735,21 +735,7 @@ class DocAPI
             $form_v['richtext'] = 0;
         }
 
-        $pos = strrpos($form_v['alias'], '.');
-        if ($pos !== false && $form_v['contentType'] === 'text/html') {
-            $ext = substr($form_v['alias'], $pos);
-            if ($ext === '.xml') {
-                $form_v['contentType'] = 'text/xml';
-            } elseif ($ext === '.rss') {
-                $form_v['contentType'] = 'application/rss+xml';
-            } elseif ($ext === '.css') {
-                $form_v['contentType'] = 'text/css';
-            } elseif ($ext === '.js') {
-                $form_v['contentType'] = 'text/javascript';
-            } elseif ($ext === '.txt') {
-                $form_v['contentType'] = 'text/plain';
-            }
-        }
+        $form_v = $this->applyAliasEnding($form_v);
 
         if ($form_v['type'] === 'reference') {
             $form_v['content'] = $this->referenceContentForSave($form_v['content']);
@@ -761,11 +747,6 @@ class DocAPI
             } else {
                 $form_v['pagetitle'] = lang('untitled_resource');
             }
-        }
-
-        if (substr($form_v['alias'], -1) === '/') {
-            $form_v['alias'] = $this->stripFolderSlash($form_v['alias']);
-            $form_v['isfolder'] = 1;
         }
 
         $tooLong = $this->tooLongReason($form_v);
@@ -892,6 +873,28 @@ class DocAPI
             return [manager()->get_alias_num_in_folder($id, $parent), 0];
         }
         return [$alias, 0];
+    }
+
+    // エイリアスの終わりの形で決まる項目を決める。拡張子（.css など）なら contentType、末尾が / ならフォルダーにして / を外す
+    // （末尾が / のときは、拡張子とみなさない）
+    private function applyAliasEnding($form_v)
+    {
+        $types = [
+            '.xml' => 'text/xml',
+            '.rss' => 'application/rss+xml',
+            '.css' => 'text/css',
+            '.js' => 'text/javascript',
+            '.txt' => 'text/plain',
+        ];
+        $pos = strrpos($form_v['alias'], '.');
+        if ($pos !== false && $form_v['contentType'] === 'text/html') {
+            $form_v['contentType'] = $types[substr($form_v['alias'], $pos)] ?? 'text/html';
+        }
+        if (substr($form_v['alias'], -1) === '/') {
+            $form_v['alias'] = $this->stripFolderSlash($form_v['alias']);
+            $form_v['isfolder'] = 1;
+        }
+        return $form_v;
     }
 
     // 保存されるときの形のエイリアス（末尾が / なら外す。更新では friendly_url_suffix も外す）
@@ -1777,6 +1780,134 @@ class DocAPI
             '[+prefix+]site_content',
             sprintf('id IN (%s)', implode(',', array_map('intval', $ids)))
         );
+    }
+
+    /**
+     * 文書の名前（題名・メニュータイトル・エイリアスのどれか 1 つ）だけを変えて保存する。リソースツリーの「名前を変更」（a=147）が使う。
+     * 値の整形・重複と長さの確かめ・イベント（OnBeforeDocFormSave・OnDocFormSave）・キャッシュの消去は、編集画面の保存と同じ決まりで行う。
+     * イベントに渡す doc_vars は保存する文書の全項目、tv_vars はテンプレート変数の今の値で、プラグインが変えた分も保存する。
+     * 公開の状態と日付は変えない。権限・編集中の人の確かめは呼び出し側が行う
+     *
+     * @param int $id
+     * @param string $field pagetitle・menutitle・alias のどれか（ResourceTree::renameField()）
+     * @param string $value 新しい名前。前後の空白は除き、改行は空白にする。空なら何も変えない
+     * @return array ['error' => 保存しなかった理由（空なら成功）, 'changed' => 何か変わったか]
+     */
+    public function rename(int $id, string $field, string $value): array
+    {
+        $failed = ['error' => lang('tree_rename_failed'), 'changed' => false];
+        $unchanged = ['error' => '', 'changed' => false];
+        $current = db()->getRow(db()->select('*', '[+prefix+]site_content', 'id=' . $id));
+        if (!$current || !in_array($field, ['pagetitle', 'menutitle', 'alias'], true)) {
+            return $failed;
+        }
+        $value = trim(str_replace(["\r\n", "\n", "\r"], ' ', $value));
+        if ($value === '') {
+            return $unchanged;
+        }
+
+        $fields = [$field => $value];
+        if ($field === 'alias') {
+            [$fields, $error] = $this->renamedAliasFields($current, $value);
+            if ($error !== '') {
+                return ['error' => $error, 'changed' => false];
+            }
+        }
+        if (!$this->changedValues($current, $fields)) {
+            return $unchanged;
+        }
+        $tooLong = $this->tooLongReason($fields);
+        if ($tooLong) {
+            return ['error' => $tooLong['message'], 'changed' => false];
+        }
+
+        $tmplvars = $this->storedTmplvars($id, $current['template']);
+        $param = ['mode' => 'upd', 'id' => $id, 'doc_vars' => $fields + $current, 'tv_vars' => $tmplvars];
+        evo()->invokeEvent('OnBeforeDocFormSave', $param);
+
+        $changes = $this->changedValues($current, $param['doc_vars']);
+        $changedTmplvars = $this->changedValues($tmplvars, $param['tv_vars']);
+        if (!$changes && !$changedTmplvars) {
+            return $unchanged;
+        }
+        if (isset($changes['parent'])) {
+            $error = $this->renamedParentError($id, (int)$changes['parent'], (string)$param['doc_vars']['alias']);
+            if ($error !== '') {
+                return ['error' => $error, 'changed' => false];
+            }
+        }
+        // 変わった項目が TV だけでも、編集日時と編集者は更新する
+        if (!$this->update($changes, $id, '', false)) {
+            return $failed;
+        }
+        if ($changedTmplvars) {
+            $this->saveTmplvars($id, $changedTmplvars);
+        }
+        if (isset($changes['parent'])) {
+            $this->markAsFolder($changes['parent']);
+            $this->unmarkEmptyFolder($current['parent']);
+        }
+        $inSiteCache = array_intersect_key($changes, ['published' => 1, 'alias' => 1, 'parent' => 1, 'isfolder' => 1]);
+        evo()->clearCache(['target' => $inSiteCache ? 'sitecache' : 'pagecache']);
+
+        evo()->event->vars = ['mode' => 'upd', 'id' => $id];
+        evo()->invokeEvent('OnDocFormSave', evo()->event->vars);
+        return ['error' => '', 'changed' => true];
+    }
+
+    // 名前の変更で、エイリアスから決まる項目（alias・contentType・isfolder）を編集画面の保存と同じ決まりで作る。返り値は [項目, 理由]
+    private function renamedAliasFields(array $current, string $value): array
+    {
+        // 使える文字が無いと空になる。空のまま渡すと、自動のエイリアス（automatic_alias）に置き換わる
+        if ((string)evo()->stripAlias($value) === '') {
+            return [[], lang('tree_rename_bad_alias')];
+        }
+        [$alias, $duplicateId] = $this->aliasForSave($current['id'], $value, $current['parent'], $current['pagetitle'], 'edit');
+        if ($duplicateId) {
+            return [[], $this->duplicateAliasMessage($duplicateId, $alias)];
+        }
+        $fields = $this->applyAliasEnding([
+            'alias' => $alias,
+            'contentType' => $current['contentType'],
+            'isfolder' => $current['isfolder'],
+        ]);
+        $fields['alias'] = (string)$this->stripFriendlyUrlSuffix($fields['alias']);
+        return [$fields, $fields['alias'] === '' ? lang('tree_rename_bad_alias') : ''];
+    }
+
+    // 名前の変更の途中で OnBeforeDocFormSave のプラグインが親を変えたとき、その親の下に置けない理由（置けるなら空）
+    private function renamedParentError(int $id, int $parent, string $alias): string
+    {
+        $message = manager()->invalidParentMessage([$id], $parent);
+        if ($message !== '' || $alias === '' || !evo()->config('friendly_urls')
+            || !evo()->config('use_alias_path') || evo()->config('allow_duplicate_alias')) {
+            return $message;
+        }
+        $duplicateId = $this->findDuplicateAlias($id, $alias, $parent);
+        return $duplicateId ? $this->duplicateAliasMessage($duplicateId, $alias) : '';
+    }
+
+    // 今の利用者が変えられる TV の、保存されている値（TV の id => 値。保存されていなければ false）。saveTmplvars() に渡せる形
+    private function storedTmplvars(int $id, $template): array
+    {
+        $stored = [];
+        $rs = db()->select('tmplvarid, value', '[+prefix+]site_tmplvar_contentvalues', 'contentid=' . $id);
+        while ($row = db()->getRow($rs)) {
+            $stored[$row['tmplvarid']] = $row['value'];
+        }
+        $values = [];
+        foreach ($this->templateTmplvars($template) as $row) {
+            $values[$row['id']] = $stored[$row['id']] ?? false;
+        }
+        return $values;
+    }
+
+    // $after のうち、$before と値が違うもの（DB の値は文字列なので、文字列で比べる。false と空文字は同じとみなす）
+    private function changedValues(array $before, array $after): array
+    {
+        return array_filter($after, function ($value, $key) use ($before) {
+            return !array_key_exists($key, $before) || (string)$value !== (string)$before[$key];
+        }, ARRAY_FILTER_USE_BOTH);
     }
 
     /**

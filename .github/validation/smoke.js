@@ -1290,6 +1290,27 @@ function check(name, ok, detail = '') {
         const keyed = await page.evaluate(() => [document.activeElement.parentNode.id, document.activeElement.matches(':focus-visible')]);
         check('ツリーのキー操作: マウスで押した行は枠が出ず、キーで移ると枠が出る',
             clicked.join() === 'node99915,false' && keyed.join() === 'node99911,true', JSON.stringify({ clicked, keyed }));
+        // ツリーの空いた所を押すと、フォーカスが Tab で止まる行へ移り、続けて矢印キーで動ける。ボタンの帯では移らない
+        const smokeViewport = page.viewportSize();
+        await page.setViewportSize({ width: smokeViewport.width, height: 1200 });
+        const treeSpace = await page.evaluate(() => {
+            const pane = document.getElementById('treePane').getBoundingClientRect();
+            return { x: pane.left + pane.width / 2, y: pane.bottom - 30, last: [...document.querySelectorAll('#treeHolder .tree-row')].pop().getBoundingClientRect().bottom };
+        });
+        const focusedRow = () => page.evaluate(() => document.activeElement.closest('#treePane [role="treeitem"]')?.parentNode.id || document.activeElement.tagName);
+        const blurRow = () => page.evaluate(() => document.activeElement.blur());
+        await blurRow();
+        await page.evaluate(() => document.querySelector('#treePane .tree-toolbar').click());
+        const fromBar = await focusedRow();
+        await blurRow();
+        await page.mouse.click(treeSpace.x, treeSpace.y);
+        const fromSpace = await focusedRow();
+        await treeKey('ArrowDown');
+        const spaceThenDown = await focusedRow();
+        await page.setViewportSize(smokeViewport);
+        check('ツリーのキー操作: 空いた所を押すと行にフォーカスが移り、矢印キーで動ける。ボタンの帯では移らない',
+            treeSpace.y > treeSpace.last && fromBar === 'BODY' && fromSpace === 'node99911' && spaceThenDown !== fromSpace && spaceThenDown.startsWith('node'),
+            JSON.stringify({ treeSpace, fromBar, fromSpace, spaceThenDown }));
         sql(`DELETE FROM ${contentTable} WHERE id IN (${treeIds})`);
 
         // 2-2i. リソースツリーの行の間に落とす並べ替え。99920 は、ツリーに出ないゴミ箱の兄弟
@@ -1527,6 +1548,264 @@ function check(name, ok, detail = '') {
         await page.evaluate(() => { window.documentDirty = false; });
         sql(`DELETE FROM ${contentTable} WHERE id IN (${orderIds})`);
         await page.setViewportSize(treeViewport);
+
+        // 2-2j. リソースツリーでの名前の変更（a=147）。99932 は開いたフォルダー（99931）の中のページ
+        {
+            const table = config.tablePrefix + 'site_content';
+            const renameIds = '99931,99932,99933';
+            const row = id => page.locator(`#node${id} > .tree-row`);
+            const label = id => row(id).locator(':scope > span:not([aria-hidden])');
+            const input = page.locator('#treePane input.tree-rename');
+            const saved = (id, columns) => sql(`SELECT CONCAT_WS('|',${columns}) FROM ${table} WHERE id=${id}`);
+            const notice = () => page.evaluate(() => [...document.querySelectorAll('#evoNotice .evo-notice:not(.is-leaving) .evo-notice-message')].map(n => n.textContent).join('/'));
+            const clearNotice = () => page.evaluate(() => document.querySelectorAll('#evoNotice .evo-notice').forEach(n => n.remove()));
+            const alertText = () => page.locator('dialog.evo-dialog[open] .evo-dialog-message').textContent({ timeout: 5000 }).catch(() => '');
+            const posts = [];
+            const onPost = r => { if (/[?&]a=147(&|$)/.test(r.url()) && r.method() === 'POST') { posts.push(1); } };
+            // 行にフォーカスを置いて F2 を押し、入力欄が出たら今の値を返す（出なければ null）
+            const startRename = async id => {
+                await row(id).focus();
+                await page.keyboard.press('F2');
+                return input.waitFor({ timeout: 5000 }).then(() => input.inputValue(), () => null);
+            };
+            const submit = async (value, key = 'Enter') => {
+                await input.fill(value);
+                await page.keyboard.press(key);
+                await waitForIdle(page);
+            };
+            // ツリーに出す名前の設定を変えて開き直す
+            const nameBy = async column => {
+                sql(`REPLACE INTO ${config.tablePrefix}system_settings (setting_name, setting_value) VALUES ('resource_tree_node_name', '${column}')`);
+                await refreshCache(page);
+                await open(99933);
+            };
+            const open = async id => {
+                await page.goto(config.manager + 'index.php?a=3&id=' + id);
+                await waitForIdle(page);
+                if (await row(99931).getAttribute('aria-expanded') === 'false') {
+                    await row(99931).locator('.tree-toggle').click();
+                }
+                await row(99932).waitFor({ timeout: 15000 });
+                await waitForIdle(page);
+            };
+            const nodeNameBefore = sql(`SELECT setting_value FROM ${config.tablePrefix}system_settings WHERE setting_name='resource_tree_node_name'`) || 'pagetitle';
+            sql(`DELETE FROM ${table} WHERE id IN (${renameIds})`);
+            sql(`INSERT INTO ${table} (id, type, contentType, pagetitle, menutitle, parent, isfolder, menuindex, published, publishedon, editedon, editedby, alias, content) VALUES
+                (99931, 'document', 'text/html', 'smoke rename A', '', 0, 1, 95, 1, 1000, 1000, 0, 'smoke-rename-a', ''),
+                (99932, 'document', 'text/html', CONVERT(0x${Buffer.from('smoke rename ＡＢＣ').toString('hex')} USING utf8mb4), 'smoke menu', 99931, 0, 0, 1, 1000, 1000, 0, 'smoke-rename-a-1', ''),
+                (99933, 'document', 'text/html', 'smoke rename B', '', 0, 0, 96, 1, 1000, 1000, 0, 'smoke-rename-b', '')`);
+            page.on('request', onPost);
+            try {
+                await nameBy('pagetitle');
+                const rowHeight = () => row(99932).evaluate(el => el.offsetHeight);
+                const heightBefore = await rowHeight();
+                const titleShown = await startRename(99932);
+                const looks = { sameHeight: await rowHeight() === heightBefore, labelHidden: !await label(99932).isVisible() };
+                await submit('  smoke renamed & <b>1</b> ');
+                check('ツリーの名前の変更: F2 で保存されている題名（全角のまま）が入り、Enter で保存して知らせる。編集日時と編集者は今の操作、公開日はそのまま',
+                    titleShown === 'smoke rename ＡＢＣ' && looks.sameHeight && looks.labelHidden && posts.length === 1
+                    && saved(99932, 'pagetitle,menutitle,alias,publishedon,editedon>1000,editedby>0') === 'smoke renamed & <b>1</b>|smoke menu|smoke-rename-a-1|1000|1|1'
+                    && (await label(99932).textContent()).includes('smoke renamed & <b>1</b>') && await notice() === '名前を変更しました。'
+                    && await input.count() === 0 && await row(99932).evaluate(el => el === document.activeElement),
+                    JSON.stringify({ titleShown, looks, posts: posts.length, row: saved(99932, 'pagetitle,menutitle,alias,publishedon,editedon,editedby'), notice: await notice() }));
+
+                posts.length = 0;
+                await clearNotice();
+                await startRename(99932);
+                await submit('smoke cancelled', 'Escape');
+                await startRename(99932);
+                await submit('smoke renamed & <b>1</b>');
+                await startRename(99932);
+                await submit('   ');
+                await startRename(99932);
+                await page.evaluate(() => document.querySelector('.tree-rename').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true })));
+                const composing = await input.count();
+                await page.keyboard.press('Escape');
+                check('ツリーの名前の変更: Esc・同じ名前・空では何も送らず、日本語の変換を確定する Enter では欄を閉じない',
+                    posts.length === 0 && composing === 1 && await input.count() === 0 && await label(99932).isVisible()
+                    && saved(99932, 'pagetitle') === 'smoke renamed & <b>1</b>' && await notice() === '',
+                    JSON.stringify({ posts: posts.length, composing, title: saved(99932, 'pagetitle') }));
+
+                // 右クリックの「名前を変更」と、欄の外を押したときの確定
+                await label(99933).click({ button: 'right' });
+                await page.locator('#mx_contextmenu [data-menu-item="rename"]').click();
+                await input.waitFor({ timeout: 5000 });
+                await input.click();
+                const kept = await input.count();
+                await input.fill('smoke renamed B');
+                await page.locator('#mainPane').click({ position: { x: 300, y: 5 } });
+                await waitForIdle(page);
+                check('ツリーの名前の変更: 右クリックの「名前を変更」で始まり、欄の中のクリックでは閉じず、外を押すと保存して本文の画面も新しくなる',
+                    kept === 1 && saved(99933, 'pagetitle') === 'smoke renamed B' && (await page.locator('#mainPane').textContent()).includes('smoke renamed B') && /a=3&id=99933/.test(page.url()),
+                    JSON.stringify({ kept, title: saved(99933, 'pagetitle'), url: page.url() }));
+
+                // 選んでいる行のクリック（リソースとフォルダー）。ほかの行のダブルクリックと、選んでいる行での Enter は開くだけ
+                const clickShown = async id => {
+                    // 前のクリックとまとめてダブルクリックと数えられないように、間を空ける
+                    await page.waitForTimeout(700);
+                    await label(id).click();
+                    const value = await input.waitFor({ timeout: 5000 }).then(() => input.inputValue(), () => null);
+                    await page.keyboard.press('Escape');
+                    return value;
+                };
+                await label(99932).dblclick();
+                await waitForIdle(page);
+                await row(99932).focus();
+                await page.keyboard.press('Enter');
+                await waitForIdle(page);
+                await page.waitForTimeout(500);
+                const openedOnly = await input.count() === 0;
+                const clickUrl = page.url();
+                const byClick = await clickShown(99932);
+                await page.waitForTimeout(700);
+                await label(99931).click();
+                await waitForIdle(page);
+                const folderOpened = /a=120&id=99931/.test(page.url()) && await input.count() === 0;
+                const folderByClick = await clickShown(99931);
+                check('ツリーの名前の変更: 選んでいる行のクリックで始まり（フォルダーも）、ほかの行のダブルクリックと Enter では開くだけ',
+                    openedOnly && /a=27&id=99932/.test(clickUrl) && byClick === 'smoke renamed & <b>1</b>' && folderOpened && folderByClick === 'smoke rename A',
+                    JSON.stringify({ openedOnly, clickUrl, byClick, folderOpened, folderByClick, url: page.url() }));
+
+                // 本文の欄にフォーカスがあるときの F2 と、未保存・編集中・ゴミ箱
+                await page.goto(config.manager + 'index.php?a=27&id=99933');
+                await waitForIdle(page);
+                await page.locator('#mainPane [name="pagetitle"]').focus();
+                await page.keyboard.press('F2');
+                await page.waitForTimeout(500);
+                const fromPane = await input.count();
+                await page.locator('#mainPane [name="pagetitle"]').fill('smoke unsaved');
+                await row(99933).focus();
+                await page.keyboard.press('F2');
+                const unsavedText = await alertText();
+                await clickAlertOk(page);
+                await page.evaluate(() => { window.documentDirty = false; });
+                sql(`REPLACE INTO ${config.tablePrefix}active_users (internalKey, username, lasthit, id, action, ip) VALUES (99990, 'smoke-other', UNIX_TIMESTAMP(), 99931, '27', '127.0.0.1')`);
+                await row(99931).focus();
+                await page.keyboard.press('F2');
+                const lockedText = await alertText();
+                await clickAlertOk(page);
+                sql(`DELETE FROM ${config.tablePrefix}active_users WHERE internalKey=99990`);
+                check('ツリーの名前の変更: 本文の欄の F2 では始まらず、保存していない変更があるとき・ほかの人が編集中のときは断る',
+                    fromPane === 0 && /保存していない変更があります/.test(unsavedText) && /smoke-other さんが編集中です/.test(lockedText) && await input.count() === 0,
+                    JSON.stringify({ fromPane, unsavedText, lockedText }));
+
+                // 応答を待つあいだに投稿画面へ書き始めても、欄の名前が新しくなり、続けて押した保存で前の名前へ戻らない
+                await page.goto(config.manager + 'index.php?a=27&id=99932');
+                await waitForIdle(page);
+                await page.route(/[?&]a=147$/, async route => { await sleep(1200); await route.continue(); });
+                await startRename(99932);
+                await input.fill('smoke renamed late');
+                await page.keyboard.press('Enter');
+                await page.evaluate(() => {
+                    const field = document.querySelector('#mainPane [name="longtitle"]');
+                    field.value = 'smoke long';
+                    field.dispatchEvent(new Event('change', { bubbles: true }));
+                });
+                await page.evaluate(() => document.querySelector('#mainPane form[data-tree-document]').requestSubmit());
+                await waitForIdle(page);
+                await page.waitForFunction(() => !window.documentDirty, null, { timeout: 15000 }).catch(() => {});
+                await waitForIdle(page);
+                await page.unroute(/[?&]a=147$/);
+                check('ツリーの名前の変更: 応答を待つあいだに投稿画面を書いて保存しても、前の名前へ戻らない',
+                    saved(99932, 'pagetitle,longtitle') === 'smoke renamed late|smoke long', saved(99932, 'pagetitle,longtitle'));
+                sql(`UPDATE ${table} SET pagetitle='smoke renamed & <b>1</b>' WHERE id=99932`);
+
+                // 入力中にツリーが描き直されたら、書きかけの名前を送らない
+                const postsBeforeRedraw = posts.length;
+                await startRename(99932);
+                await input.fill('smoke half');
+                await page.evaluate(() => EvoShell.reloadTree());
+                await page.waitForTimeout(800);
+                check('ツリーの名前の変更: 入力中にツリーが描き直されても、書きかけの名前を保存しない',
+                    posts.length === postsBeforeRedraw && await input.count() === 0 && saved(99932, 'pagetitle') === 'smoke renamed & <b>1</b>');
+
+                // 下書きの画面を開いているときは、下書きの題名の欄を変えない
+                const draft = 'a:1:{s:9:"pagetitle";s:11:"smoke draft";}';
+                sql(`INSERT INTO ${config.tablePrefix}site_revision (elmid, element, status, content) VALUES (99932, 'resource', 'draft', '${draft}')`);
+                await page.goto(config.manager + 'index.php?a=131&id=99932');
+                await waitForIdle(page);
+                const draftTitle = () => page.locator('#mainPane [name="pagetitle"]').inputValue();
+                const draftBefore = await draftTitle();
+                await startRename(99932);
+                await submit('smoke renamed & <b>1</b>!');
+                check('ツリーの名前の変更: 下書きの画面を開いたまま変えても、下書きの題名の欄は変わらない',
+                    draftBefore === 'smoke draft' && await draftTitle() === draftBefore && saved(99932, 'pagetitle') === 'smoke renamed & <b>1</b>!',
+                    JSON.stringify({ draftBefore, after: await draftTitle() }));
+                sql(`DELETE FROM ${config.tablePrefix}site_revision WHERE elmid=99932; UPDATE ${table} SET pagetitle='smoke renamed & <b>1</b>' WHERE id=99932`);
+
+                await nameBy('alias');
+                await clearNotice();
+                const aliasShown = await startRename(99932);
+                await submit('smoke-renamed.css');
+                const aliasNotice = await notice();
+                const aliasSaved = saved(99932, 'alias,contentType,pagetitle');
+                await startRename(99933);
+                await submit('smoke-rename-a');
+                const duplicateText = await alertText();
+                await clickAlertOk(page);
+                const refocused = await input.evaluate(el => el === document.activeElement && el.value).catch(() => null);
+                // 断られた値のまま欄の外を押すと、もう一度送らずに取りやめる
+                const postsBefore = posts.length;
+                await input.evaluate(el => el.blur());
+                await page.waitForTimeout(300);
+                const givenUp = await input.count() === 0 && posts.length === postsBefore;
+                await startRename(99933);
+                await submit('smoke-rename-b');
+                await startRename(99933);
+                await submit('smoke-rename-b/');
+                const slashOnly = saved(99933, 'alias,isfolder');
+                await startRename(99933);
+                await submit('smoke-renamed-b/');
+                check('ツリーの名前の変更: エイリアスの表示では .html のない値が入り、編集画面と同じ整形で保存して URL の変化を知らせる。重なるエイリアスは断って欄へ戻る',
+                    aliasShown === 'smoke-rename-a-1' && aliasSaved === 'smoke-renamed.css|text/css|smoke renamed & <b>1</b>' && aliasNotice === '名前を変更しました。URL が変わりました。'
+                    && /smoke-rename-a/.test(duplicateText) && refocused === 'smoke-rename-a' && givenUp && slashOnly === 'smoke-rename-b|1' && saved(99933, 'alias,isfolder') === 'smoke-renamed-b|1',
+                    JSON.stringify({ aliasShown, aliasSaved, aliasNotice, duplicateText, refocused, givenUp, slashOnly, b: saved(99933, 'alias,isfolder') }));
+
+                await nameBy('menutitle');
+                const menuShown = await startRename(99932);
+                await submit('smoke menu 2');
+                const emptyMenuShown = await startRename(99933);
+                await submit('smoke title B2');
+                check('ツリーの名前の変更: メニュータイトルの表示では、出ているほう（空なら題名）が変わる',
+                    menuShown === 'smoke menu' && saved(99932, 'menutitle,pagetitle') === 'smoke menu 2|smoke renamed & <b>1</b>'
+                    && emptyMenuShown === 'smoke renamed B' && saved(99933, 'menutitle,pagetitle') === '|smoke title B2',
+                    JSON.stringify({ menuShown, a: saved(99932, 'menutitle,pagetitle'), emptyMenuShown, b: saved(99933, 'menutitle,pagetitle') }));
+
+                await nameBy('editedon');
+                await row(99933).focus();
+                await page.keyboard.press('F2');
+                await page.waitForTimeout(500);
+                const dateInput = await input.count();
+                const dateMenu = await page.locator('#mx_contextmenu [data-menu-item="rename"]').count();
+                await nameBy('pagetitle');
+                const treeMenu = await page.locator('#mx_contextmenu [data-menu-item="rename"]').count();
+                sql(`UPDATE ${table} SET deleted=1 WHERE id=99933`);
+                const direct = await page.evaluate(async () => {
+                    const post = async (data, headers) => {
+                        const r = await fetch('index.php?a=147', { method: 'POST', headers: headers || { 'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content }, body: new URLSearchParams(data) });
+                        return r.status === 200 ? (await r.json()).ok : r.status;
+                    };
+                    const data = { op: 'save', id: 99932, field: 'pagetitle', value: 'smoke direct' };
+                    return [
+                        (await fetch('index.php?a=147&op=save&id=99932&field=pagetitle&value=x')).status,
+                        await post(data, { 'X-CSRF-Token': 'x' }), await post({ ...data, field: 'alias' }), await post({ ...data, field: 'content' }),
+                        await post({ ...data, id: 99933 }), await post({ ...data, id: 999999 }), await post({ ...data, value: 'x'.repeat(256) }),
+                    ];
+                });
+                await page.goto(config.manager + 'index.php?a=120&id=99931');
+                await waitForIdle(page);
+                const listMenu = await page.locator('#mainPane [data-menu-item="rename"]').count();
+                check('ツリーの名前の変更: 日付の表示では始まらず項目もない。子リソースの一覧のメニューには出ない。GET での保存・トークン違い・違う項目・ゴミ箱・無い ID・長すぎる名前は断る',
+                    dateInput === 0 && dateMenu === 0 && treeMenu === 1 && listMenu === 0
+                    && direct.join() === '405,403,false,false,false,false,false' && saved(99932, 'pagetitle') === 'smoke renamed & <b>1</b>',
+                    JSON.stringify({ dateInput, dateMenu, treeMenu, listMenu, direct }));
+            } finally {
+                page.off('request', onPost);
+                sql(`UPDATE ${config.tablePrefix}system_settings SET setting_value='${nodeNameBefore}' WHERE setting_name='resource_tree_node_name'`);
+                sql(`DELETE FROM ${table} WHERE id IN (${renameIds})`);
+                await refreshCache(page);
+            }
+        }
 
         // 2-3. 上のメニュー（manager/frames/menu.php の $tabs）。管理者は 6 つのタブが出て、タブごとに 1 つの項目が出る。
         // 名前ではなく href で見る（表示名を変えても直さなくてよい）

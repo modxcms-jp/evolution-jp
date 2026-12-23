@@ -5,9 +5,6 @@
  */
 final class ResourceTreeView
 {
-    /** 日付を名前にできる列（設定 resource_tree_node_name） */
-    private const DATE_FIELDS = ['createdon', 'editedon', 'publishedon', 'pub_date', 'unpub_date'];
-
     /** コンテントタイプごとのアイコン（$_style の名前）。画像のほかは、限定公開のとき _secure の付くほうを使う */
     private const ICONS = [
         'application/rss+xml' => 'tree_page_rss',
@@ -133,7 +130,7 @@ EOT;
         }
         // ノード名を日付にするときは、ツリーの行の問い合わせで日付も取る（文書ごとに getDocumentObject() を呼ばない）
         $nameField = config('resource_tree_node_name');
-        if (in_array($nameField, self::DATE_FIELDS, true)) {
+        if (ResourceTree::namesByDate()) {
             $fields[] = sprintf('sc.%s AS node_date', $nameField);
         }
         return db()->select($fields, self::FROM, $where, ResourceTree::orderBy(), $limit);
@@ -273,7 +270,7 @@ EOT;
                 $title .= config('friendly_url_suffix');
             }
             $title = config('friendly_url_prefix') . $title;
-        } elseif (in_array($source, self::DATE_FIELDS, true)) {
+        } elseif (ResourceTree::namesByDate()) {
             $title = $row['node_date'] ? evo()->toDateFormat($row['node_date']) : '- - -';
         }
         return str_replace(["\r\n", "\n", "\r"], ' ', $title);

@@ -1,12 +1,14 @@
 <?php
 
+require_once __DIR__ . '/resource_tree.class.php';
+
 /**
  * リソースの右クリックメニューの項目の定義。
  * リソースツリー（manager/frames/tree.php）と子リソースの一覧（manager/actions/document/resources_list.static.php）が、
  * この表から同じ項目を描く。
  *
  * 権限や出し分けを変えるときは ITEMS だけを直す。
- * 項目を足したら、ITEMS に加えて、押したあとの処理を document-actions.js の EvoDocumentActions.perform() に足す（assets/docs/manager-shell.md の「リソースの右クリックメニュー」）。
+ * 項目を足したら、ITEMS に加えて、押したあとの処理を document-actions.js の EvoDocumentActions.perform() に足す（ツリーだけの項目は resource-tree.js の EvoResourceTree.menu()。assets/docs/manager-shell.md の「リソースの右クリックメニュー」）。
  */
 final class DocumentMenu
 {
@@ -18,6 +20,7 @@ final class DocumentMenu
      *   operation: 要る操作（ManagerAPI の can() に渡す名前。権限の組み合わせは ManagerAPI の OPERATION_PERMISSIONS が正）
      *   perms:   操作の表に無い、ほかに要る権限（すべて要る）。operation と perms のどちらかが欠ければ項目を出さない
      *   setting: 有効なときだけ項目を出す設定名（無ければ常に出す）
+     *   place:   この場所のメニューだけに出す（items() の引数。無ければどこでも出す）
      *   hide:    リソースの状態で隠す条件の並び。どれか 1 つの条件のキーがすべて状態と一致したら隠す。
      *            状態のキーは published・deleted・draft（下書きがある）・hasChildren（削除の確認に出す子がある）・canPublish（利用者に publish_document の権限がある）。
      *            当てはめるのは context-menu.js の EvoContextMenu.applyState()
@@ -27,6 +30,11 @@ final class DocumentMenu
             'group' => 'edit', 'lang' => 'edit_resource', 'icon' => 'icons_edit_document',
             'operation' => 'document.edit',
             'hide' => [['draft' => true, 'canPublish' => false]],
+        ],
+        'rename' => [
+            'group' => 'edit', 'lang' => 'rename', 'icon' => 'icons_edit_document',
+            'operation' => 'document.rename', 'place' => 'tree',
+            'hide' => [['deleted' => true], ['draft' => true, 'canPublish' => false]],
         ],
         '120' => [
             'group' => 'edit', 'lang' => 'view_child_resources_in_container', 'icon' => 'icons_table',
@@ -115,16 +123,21 @@ final class DocumentMenu
     }
 
     /**
-     * 今の利用者に出す項目を、並び順で返す。
+     * 今の利用者に出す項目を、並び順で返す。ツリーの名前が日付の設定では、名前を変えられないので rename を出さない。
      * 各要素は key（文字列）・text（文言。言語ファイルの値のまま）・icon（画像の URL）・separator（この項目の前に区切り線を引くか）
+     *
+     * @param string $place メニューを出す場所。tree（リソースツリー）・list（子リソースの一覧）
      */
-    public static function items(): array
+    public static function items(string $place): array
     {
         $items = [];
         $group = null;
         foreach (self::ITEMS as $key => $item) {
             $key = (string) $key;
-            if (!self::permitted($key)) {
+            if (($item['place'] ?? $place) !== $place || !self::permitted($key)) {
+                continue;
+            }
+            if ($key === 'rename' && ResourceTree::namesByDate()) {
                 continue;
             }
             $items[] = [

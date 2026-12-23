@@ -339,6 +339,20 @@ body.evo-shell #treeRoot {
     min-width: 0;
 }
 
+/* 名前の変更（tree-rename.js）。名前を隠して、同じ場所に入力欄を置く。行の高さは変えない */
+#treeHolder .tree-row > span[hidden]:not([aria-hidden]) {
+    display: none;
+}
+
+#treeHolder .tree-row > input.tree-rename {
+    flex: 1 1 0;
+    width: 0;
+    min-width: 8em;
+    height: 22px;
+    min-height: 0; /* forms.css の入力欄の高さを打ち消す */
+    padding: 0 4px;
+}
+
 /* 開閉の印の無い行（ページ・続きの行・空のフォルダー）は、印と間の分だけ右に寄せ、アイコンをフォルダーのアイコンとそろえる */
 #treeRoot .tree-row.is-leaf {
     padding-inline-start: calc(6px + 16px + 4px);

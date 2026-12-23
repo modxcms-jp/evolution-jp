@@ -46,7 +46,7 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 
 ## 文書の状態を変える
 
-`evo()->doc`（DocAPI、`manager/includes/extenders/ex_docapi.php`）を使う。どれも利用者の権限は見ないので、呼ぶ前に `isDocumentInScope()` などで確かめる。キャッシュの消去は呼び出し側で行う。
+`evo()->doc`（DocAPI、`manager/includes/extenders/ex_docapi.php`）を使う。どれも利用者の権限は見ないので、呼ぶ前に `isDocumentInScope()` などで確かめる。キャッシュの消去は、`create()`・`update()`・`rename()` のほかは呼び出し側で行う。
 
 | やりたいこと | 使うもの | 詳しくは |
 | --- | --- | --- |
@@ -54,6 +54,7 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | ゴミ箱へ移す・戻す | `trashCheck()` → `trash()`、`restoreCheck()` → `restore()` | `assets/docs/deprecations.md` の「DocAPI の delete()」 |
 | 移動する（親を変える） | `manager()->moveDenial()`（移せるか）→ `moveAliasConflicts()`（エイリアスの重なり）→ `move()`。知らせと「元に戻す」は `EvoDocumentUndo::noticeMoved()` | `assets/docs/manager-notice.md` の「元に戻す（リソースの移動・削除）」 |
 | 同じ親の中で並べ替える（`menuindex`） | `placeBeside($id, $refId, $after)`（隣の文書の前か後ろへ。必要な兄弟だけ番号をずらす）。番号の計算だけなら `EvoSiblingOrder::plan()` | docblock・`assets/docs/manager-shell.md` のドラッグの項 |
+| 名前（題名・メニュータイトル・エイリアスのどれか 1 つ）だけを変えて保存する | `rename($id, $field, $value)`。イベントとキャッシュの消去まで行う | docblock・`assets/docs/manager-shell.md` の「名前の変更」 |
 | 移動などの前後で、公開側の URL が変わったかを比べる | `urlPaths($ids)`（保存されている値から組み立てる。`makeUrl()` は結果を要求のあいだ覚えるので、同じ要求の中では比べられない） | docblock |
 | 完全に削除する | `purgeCheck()` → `purge()`（全件は `trashedIds()` を渡す） | `assets/docs/manager-shell.md` の「リソースの右クリックメニュー」 |
 | 公開・非公開にする | `publish()`・`unpublish()`（公開し直してよいかは `manager()->canPublishDocument()`） | 各 docblock |

@@ -1,5 +1,5 @@
 // リソースツリー（manager/frames/tree.php の #treePane）の決まり。ページを読んだときに 1 回だけ動く（部品の読み直しでは動き直さない）。
-// 開閉・選択・クリックの振り分けは evo-tree.js、ドラッグの動きは tree-dnd.js が持つ。行の HTML は manager/includes/controls/resource_tree_view.class.php の ResourceTreeView
+// 開閉・選択・クリックの振り分けは evo-tree.js、ドラッグの動きは tree-dnd.js、名前の入力欄の動きは tree-rename.js が持つ。行の HTML は manager/includes/controls/resource_tree_view.class.php の ResourceTreeView
 (function () {
     'use strict';
 
@@ -38,7 +38,13 @@
             saveFolderState();
             syncTreeToggleAll();
         },
-        activate: node => activateTreeRow(node.dataset),
+        activate: function (node, event) {
+            if (!isRenameClick(node, event)) {
+                activateTreeRow(node.dataset);
+            } else if (event.detail === 1) {
+                startRename(node);
+            }
+        },
         menu: openTreeMenu,
         current: function () {
             var doc = paneDocument();
@@ -62,8 +68,13 @@
         },
         // 右クリックメニューの項目（tree.php の #mx_contextmenu）。処理は一覧の行メニューと同じ EvoDocumentActions.perform()。
         // 移る・送る前に、その行を選んだ見た目にする。削除・復元・完全な削除では選ばない
+        // 「名前を変更」はツリーだけの項目で、ここで処理する
         menu: function (key) {
             var id = menuDocument.id;
+            if (key === 'rename') {
+                startRename(document.getElementById('node' + id));
+                return;
+            }
             EvoDocumentActions.perform(key, menuDocument, '', ['6', '63', '64'].indexOf(key) !== -1 ? null : function () {
                 selectTreeNode(id);
             });
@@ -565,7 +576,7 @@
     // （サーバーは a=146。place_document.processor.php）。
     // つかむ・印・待って開く・端での縦の送りは tree-dnd.js が持ち、ここはリソースの決まりと、落としたあとの処理を持つ。
 
-    // 置く処理・元に戻す処理の応答を待っているか。待っているあいだは、次のドラッグを始めない
+    // 置く処理・元に戻す処理・名前を変える処理の応答を待っているか。待っているあいだは、次のドラッグと名前の変更を始めない
     var treePlacing = false;
 
     function treeNodeId(node) {
@@ -651,6 +662,7 @@
             return !treePlacing
                 && treeConfig.canMove
                 && tree.ca === 'open'
+                && !row.querySelector('.tree-rename')
                 && rows.nodeOf(row) !== null
                 && !isTreeRowFixed(row);
         },
@@ -692,16 +704,16 @@
         return doc !== null && doc.id === id && EvoShell.isPaneDirty();
     }
 
-    // 置く処理（a=146）・元に戻す処理（a=145 の format=json）を送り、onResult の返り値で解決する Promise を返す。
-    // JSON でない応答（エラー、プラグインの exit）は、動かせなかったものとして扱う。
+    // 置く処理（a=146）・元に戻す処理（a=145 の format=json）・名前を変える処理（a=147）を送り、onResult の返り値で解決する Promise を返す。
+    // JSON でない応答（エラー、プラグインの exit）は、できなかったものとして failed の文を出す。
     // 結果は onResult で処理する。本文の保存は、onResult が終わる（evotree:placed で本文の欄が合う）まで待たせる
-    function postTreePlacement(url, data, onResult) {
+    function postTreePlacement(url, data, failed, onResult) {
         treePlacing = true;
         var done = Evo.post(url, data).then(function (response) {
             return response.json();
         }).catch(function (error) {
             console.error(error);
-            return {ok: false, message: treeConfig.text.placeFailed, reload: true};
+            return {ok: false, message: failed, reload: true};
         }).then(function (result) {
             treePlacing = false;
             return onResult(result);
@@ -710,8 +722,9 @@
         return done;
     }
 
-    function showTreePlacementError(result) {
-        EvoDialog.alert(Evo.escapeHtml(result.message), result.title || '', null, {icon: 'warning'});
+    // closed: ダイアログを閉じたら呼ぶ（省ける）
+    function showTreePlacementError(result, closed) {
+        EvoDialog.alert(Evo.escapeHtml(result.message), result.title || '', closed || null, {icon: 'warning'});
         if (result.reload) {
             refreshTreeInPlace();
         }
@@ -728,7 +741,7 @@
         if (target.ref) {
             Object.assign(data, {ref: target.ref, side: target.side, sort: treeSort()});
         }
-        postTreePlacement('index.php?a=146', data, function (result) {
+        postTreePlacement('index.php?a=146', data, treeConfig.text.placeFailed, function (result) {
             row.classList.remove('is-busy');
             if (!result.ok) {
                 showTreePlacementError(result);
@@ -763,7 +776,7 @@
             EvoDialog.alert(Evo.escapeHtml(treeConfig.text.undoUnsaved), '', null, {icon: 'warning'});
             return false;
         }
-        return postTreePlacement(url, {}, function (result) {
+        return postTreePlacement(url, {}, treeConfig.text.placeFailed, function (result) {
             if (result.ok) {
                 showTreePlacement(result);
                 EvoNotice.show(result.message);
@@ -774,10 +787,8 @@
         });
     }
 
-    // 動いたあとのツリーと本文を新しくする。result の形は EvoDocumentUndo::placement()（document_undo.class.inc.php）。
-    // inserted: 行の間に入れたとき true
-    function showTreePlacement(result, inserted) {
-        // 取り直さない・取り直しが間に合わないときも保存で古い場所へ戻らないように、投稿画面が先に欄を合わせる（document-form.js）
+    // 投稿画面に、欄を動いたあとの値へ合わせさせる（document-form.js）。result の形は showTreePlacement() と同じ
+    function syncPlacedFields(result) {
         document.dispatchEvent(new CustomEvent('evotree:placed', {detail: {
             id: result.id,
             from: result.from,
@@ -787,15 +798,26 @@
             menuindex: result.menuindex,
             isfolder: result.isfolder
         }}));
-        syncPaneAfterPlacement(result);
+    }
+
+    // 動いたあとのツリーと本文を新しくする。result の形は EvoDocumentUndo::placement()（document_undo.class.inc.php）。
+    // inserted: 行の間に入れたとき true
+    function showTreePlacement(result, inserted) {
+        // 取り直さない・取り直しが間に合わないときも保存で古い場所へ戻らないように、投稿画面が先に欄を合わせる
+        syncPlacedFields(result);
+        syncPaneAfterChange([result.id, result.from, result.to]);
         refreshTreeInPlace({reveal: result.id, revealIn: result.to, inserted: inserted && result.from !== result.to});
     }
 
-    // 本文が、動いたリソースに関わる画面なら新しくする。ほかの画面は触らない（書きかけの入力を残す）
-    function syncPaneAfterPlacement(result) {
+    // 本文がリソースの画面（概要・編集・子リソースの一覧）なら、そのリソースの ID。ほかの画面では null
+    function shownDocumentId() {
         var params = new URL(window.location.href).searchParams;
-        var shown = parseInt(params.get('id'), 10) || 0;
-        if (['3', '27', '120'].indexOf(params.get('a')) === -1 || [result.id, result.from, result.to].indexOf(shown) === -1) {
+        return ['3', '27', '120'].indexOf(params.get('a')) === -1 ? null : parseInt(params.get('id'), 10) || 0;
+    }
+
+    // 本文が、動いた・名前の変わったリソース（ids。親も含める）の画面なら新しくする。ほかの画面は触らない（書きかけの入力を残す）
+    function syncPaneAfterChange(ids) {
+        if (ids.indexOf(shownDocumentId()) === -1) {
             return;
         }
         // 別の画面への移動・保存の応答を待っているときに取り直すと、その結果を捨ててしまう
@@ -882,4 +904,109 @@
     }
 
     EvoTreeDnd.bind(resourceTreeDragRules);
+
+    // ---- 名前の変更 ----
+    // F2・選んでいる行のクリック・右クリックの「名前を変更」で、行の名前を入力欄に替える（欄の動きは tree-rename.js）。変えるのは、ツリーに出ている名前の元の項目
+    // （題名・メニュータイトル・エイリアス）。どの項目かと今の値は、始めるときにサーバーから取る（a=147。rename_document.processor.php）。
+    // 行に出ている文字は、保存されている値と違うことがある（エイリアスの .html、全角・半角など）
+
+    function startRename(node) {
+        var row = rows.rowOf(node);
+        if (!row || !treeConfig.canRename || treePlacing || tree.ca !== 'open' || document.querySelector('#treePane .tree-rename')) {
+            return;
+        }
+        var id = treeNodeId(node);
+        if (isPaneEditing(id)) {
+            EvoDialog.alert(Evo.escapeHtml(treeConfig.text.renameUnsaved), '', null, {icon: 'warning'});
+            return;
+        }
+        // 今の値を取るあいだも、ドラッグと次の名前の変更を始めない
+        treePlacing = true;
+        row.classList.add('is-busy');
+        Evo.fetch('index.php?a=147&id=' + id).then(response => response.json()).catch(function (error) {
+            console.error(error);
+            return {ok: false, message: treeConfig.text.renameFailed, reload: true};
+        }).then(function (target) {
+            treePlacing = false;
+            row.classList.remove('is-busy');
+            if (!target.ok) {
+                showTreePlacementError(target);
+            } else if (row.isConnected) {
+                openRenameInput(row, target);
+            }
+        });
+    }
+
+    function openRenameInput(row, target) {
+        var editor = EvoTreeRename.start({
+            label: rows.labelOf(row),
+            name: target.label,
+            value: target.value,
+            commit: function (value) {
+                var data = {op: 'save', id: target.id, field: target.field, value: value};
+                return postTreePlacement('index.php?a=147', data, treeConfig.text.renameFailed, function (result) {
+                    if (!result.ok) {
+                        showTreePlacementError(result, () => editor.focus());
+                        return false;
+                    }
+                    if (result.message) {
+                        showRenamed(result);
+                    }
+                    return true;
+                });
+            },
+            done: function (byKey) {
+                // キーで閉じたら行へ戻す。欄の外を押したときは、押した所のフォーカスを奪わない
+                if (byKey && row.isConnected) {
+                    row.focus({preventScroll: true});
+                }
+            }
+        });
+    }
+
+    function showRenamed(result) {
+        // 取り直さないとき（応答を待つあいだに書き始めたなど）も、保存で前の名前へ戻らないように、投稿画面が先に欄を合わせる（document-form.js）
+        document.dispatchEvent(new CustomEvent('evotree:renamed', {detail: {id: result.id, fields: result.fields}}));
+        if (result.placement) {
+            syncPlacedFields(result.placement);
+        }
+        syncPaneAfterChange([result.id, result.parent].concat(result.placement ? result.placement.from : []));
+        refreshTreeInPlace({reveal: result.id, revealIn: result.parent});
+        EvoNotice.show(result.message);
+        if (result.warning) {
+            EvoDialog.alert(result.warning.message, result.warning.title, null, {icon: 'warning'});
+        }
+    }
+
+    // 名前の変更として扱うクリックか。本文で開いていて、選んでいる行をマウスで押したとき（ダブルクリックの 2 回目も含む。
+    // 開き直しも、2 度目の開始もしないため）。Enter・Space（detail が 0）とゴミ箱の中のリソースは、開く動きのまま
+    function isRenameClick(node, event) {
+        return event.detail > 0 && treeConfig.canRename && tree.ca === 'open' && node.dataset.deleted !== '1'
+            && rows.selectedRow() === rows.rowOf(node) && shownDocumentId() === treeNodeId(node);
+    }
+
+    // F2 で名前を変える行。フォーカスのある行、無ければ選んでいる行（本文で開いているリソース）
+    function renameTargetNode() {
+        var active = document.activeElement;
+        var pane = document.getElementById('treePane');
+        if (active && active !== document.body && !pane.contains(active)) {
+            return null;
+        }
+        var row = active && active.matches('#treeRoot .tree-row') ? active : rows.selectedRow();
+        return row && row.offsetHeight ? rows.nodeOf(row) : null;
+    }
+
+    document.addEventListener('keydown', function (event) {
+        if (event.key !== 'F2' || event.defaultPrevented || event.repeat
+            || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+            || !document.getElementById('treePane')
+            || document.querySelector('dialog[open], #evoShellModalOverlay:not(.hidden)')) {
+            return;
+        }
+        var node = renameTargetNode();
+        if (node) {
+            event.preventDefault();
+            startRename(node);
+        }
+    });
 })();
