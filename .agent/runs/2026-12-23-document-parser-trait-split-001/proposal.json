@@ -1,0 +1,22 @@
+{
+    "version": 1,
+    "plan_id": "2026-12-23-document-parser-trait-split",
+    "run_id": "2026-12-23-document-parser-trait-split-001",
+    "skill": "exec-plan-runner",
+    "generated_at": "2026-12-23T15:31:00+09:00",
+    "status": "proposed",
+    "source_files": [
+        "learning.json",
+        "pruning.json"
+    ],
+    "changes": [
+        {
+            "id": "change-100",
+            "action": "add",
+            "target": ".agent/agents/worker.md",
+            "summary": "処理やメソッドの置き場所を移すときは、docs とコメントをメソッドの名前だけでなく、移す元のファイルの名前でも検索する。メソッドの名前を書かずにファイルだけを指した説明が古いまま残る（doc-ref-lint はファイルの有無しか見ない）",
+            "source_ref": "finding-001",
+            "confidence": "high"
+        }
+    ]
+}

@@ -775,6 +775,30 @@
             "added_at": "2026-12-23T02:33:00+09:00",
             "last_used_at": "2026-12-23T02:33:00+09:00",
             "source": "2026-12-22-cli-install-001"
+        },
+        {
+            "id": "change-098",
+            "location": ".claude/skills/adaptive-validation-runner/SKILL.md",
+            "status": "adopted",
+            "added_at": "2026-12-23T15:30:00+09:00",
+            "last_used_at": "2026-12-23T15:30:00+09:00",
+            "source": "2026-12-23-resource-tree-drag-rename-001"
+        },
+        {
+            "id": "change-099",
+            "location": ".agent/agents/tester.md",
+            "status": "adopted",
+            "added_at": "2026-12-23T15:30:00+09:00",
+            "last_used_at": "2026-12-23T15:30:00+09:00",
+            "source": "2026-12-23-resource-tree-drag-rename-001"
+        },
+        {
+            "id": "change-100",
+            "location": ".agent/agents/worker.md",
+            "status": "adopted",
+            "added_at": "2026-12-23T15:31:00+09:00",
+            "last_used_at": "2026-12-23T15:31:00+09:00",
+            "source": "2026-12-23-document-parser-trait-split-001"
         }
     ]
 }

@@ -1,0 +1,30 @@
+{
+    "version": 1,
+    "plan_id": "2026-12-23-resource-tree-drag-rename",
+    "run_id": "2026-12-23-resource-tree-drag-rename-001",
+    "skill": "exec-plan-runner",
+    "generated_at": "2026-12-23T15:30:00+09:00",
+    "status": "proposed",
+    "source_files": [
+        "learning.json",
+        "pruning.json"
+    ],
+    "changes": [
+        {
+            "id": "change-098",
+            "action": "add",
+            "target": ".claude/skills/adaptive-validation-runner/SKILL.md",
+            "summary": "smoke.js が途中で止まったときは、一時データ（ID が 99900 番台の行など）が DB に残り、次の実行で関係の無い項目が失敗する。流し直す前に、残った行を消すか環境を入れ直す",
+            "source_ref": "finding-001",
+            "confidence": "high"
+        },
+        {
+            "id": "change-099",
+            "action": "add",
+            "target": ".agent/agents/tester.md",
+            "summary": "検証のスクリプトの SQL に日本語や全角の文字を直に書かない。CONVERT(0x<16 進> USING utf8mb4) の形で渡す（MySQL 5.7 のクライアントは latin1 でつながり、文字が化ける）",
+            "source_ref": "finding-002",
+            "confidence": "high"
+        }
+    ]
+}
