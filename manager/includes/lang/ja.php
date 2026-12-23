@@ -122,6 +122,8 @@ return [
     "configcheck_cache_msg" => 'キャッシュファイルを更新できません。MODXは動作しますが、キャッシュが利用できないためレスポンスが悪化します。/cache/ ディレクトリを書き込み可能にしてください。',
     "configcheck_configinc" => '設定ファイルがまだ書き込み可能になっています',
     "configcheck_configinc_msg" => '設定ファイルが書き込み可能なため、第三者に書き換えられるおそれがあります。/manager/includes/config.inc.php のパーミッションを444などにして、書き込めないようにしてください。',
+    "configcheck_dotenv" => '.env を外から開けるおそれがあります',
+    "configcheck_dotenv_msg" => 'サイトのルートに .env があります。<a href="[+url+]" target="_blank" rel="noopener">[+url+]</a> を開いて、中身が表示されないことを確認してください。表示される場合は、.env に書いたパスワードなどを誰でも読めます。Apache のサーバーでは、サイトのルートの .htaccess の「RewriteEngine On」の次の行に、次の 1 行を追加してください: <code>[+rule+]</code><br />「RewriteEngine On」の行がないときは、代わりに sample.htaccess の内容をすべて追加してください（.htaccess がないときは、sample.htaccess をコピーして作成してください）。<br />nginx などでは、「.」で始まるファイルへのアクセスを、サーバーの設定で拒否してください。<br />設定を変更したら、もう一度開いて確認してください。',
     "configcheck_errorpage_deleted" => 'グローバル設定の「エラーページ」に指定した文書は削除されています。',
     "configcheck_errorpage_missing" => 'グローバル設定の「エラーページ」に指定した文書がありません。',
     "configcheck_errorpage_unavailable" => '設定した「エラーページ」は利用できません',

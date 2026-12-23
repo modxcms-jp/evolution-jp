@@ -16,6 +16,28 @@
 
 `temp/thumbs/` には、ファイルブラウザが見せる範囲（管理モードではファイル管理のルート）の画像の縮小版が入る。サムネイルの名前は `<元ファイルのパスの md5>_<更新時刻>_v<版>` で、作り方を変えたら `ThumbnailService::CACHE_VERSION` を上げる（JPEG は EXIF の Orientation を反映して作る）。版はサムネイルの URL（`v`）にも入るので、ブラウザーのキャッシュも切り替わる。アップロードを `image_limit_width` に縮小して保存するときも、同じく向きを反映する（上限は向き反映後の幅で判定。縮小しない画像は元のファイルのまま置く）。向きの読み取りは exif 拡張が前提で、無い環境では反映しない（README の動作要件）。
 
+## `.env` と「.」で始まるファイル
+
+`.env` はサイトのルート（`MODX_BASE_PATH`）に置く。多くのサイトではここが公開フォルダーなので、サーバーが止めなければ `https://example.com/.env` で中身がそのまま読める。Apache の既定で止まるのは `.ht` で始まるファイルだけ。
+
+- **新しいサイト**: `sample.htaccess` の先頭に、`.well-known` を除く「.」で始まるファイルとフォルダーを 403 にする規則がある（`EvoHtaccess::DOTFILE_RULE` と同じ行）。インストーラーが `.htaccess` を置くときに入る
+- **既存のサイト**: 本体は既存の `.htaccess` にこの規則を追加しない。サイトのルートに `.env` があり、`.htaccess` にこの行か `RewriteEngine On` の行がない（または Apache・LiteSpeed 以外の）ときは、管理画面の設定チェックが、開いて確かめる URL と追加する規則を知らせる（`settings` の権限がある人だけ）。サーバーの設定で止めているかは本体から分からないので、確かめたあとは「次からこの警告を表示しない」で非表示にする
+- **Apache・LiteSpeed**: `.htaccess` の `RewriteEngine On` の次の行に追加する。フレンドリー URL の規則より前に置く。`RewriteEngine On` の行がない `.htaccess` では規則が効かないので、代わりに `sample.htaccess` の内容をすべて追加する
+
+  ```apache
+  RewriteRule (^|/)\.(?!well-known(/|$)) - [F]
+  ```
+
+- **nginx**（`.htaccess` を読まない）: `server` の中に追加する
+
+  ```nginx
+  location ~ /\.(?!well-known(?:/|$)) {
+      deny all;
+  }
+  ```
+
+どちらも、追加したあとに `https://<サイト>/.env` を開いて、403 か 404 になることを確かめる。規則を追加できないサーバーでは、`.env` に秘密の値（DB のパスワードなど）を書かない。DB の接続の値は `config.inc.php` に、処理で決めたい値は同じディレクトリ（`manager/includes/`）の `extra.config.php` に書ける（どちらも PHP なので、URL で開いても中身は表示されない）。
+
 ## ログのファイルの形
 
 ログは `temp/logs/<種類>/YYYY/MM/` に、1 日 1 ファイルで置く。種類は `system`（システムログ。JSON Lines）と `install`（インストールのログ）。名前の決まりと、書く先のファイルの用意と追記は `EvoLogFile`（`manager/includes/log_file.class.inc.php`）が受け持つ。インストールのログの書き手は `EvoInstallLog`（`manager/includes/install_log.class.inc.php`。1 行の形・PHP のエラーを書く受け手）で、ファイルは `EvoLogFile` で用意する。

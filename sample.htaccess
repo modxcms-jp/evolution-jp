@@ -1,3 +1,7 @@
+# 「.」で始まるファイルとフォルダー（.env・.git など）を外から開けないようにする（.well-known は除く）
+RewriteEngine On
+RewriteRule (^|/)\.(?!well-known(/|$)) - [F]
+
 # BEGIN MODX
 RewriteEngine On
 RewriteBase /

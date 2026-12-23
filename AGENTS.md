@@ -159,7 +159,7 @@ fix(db): 実行直前でエスケープ処理を統一
 | `element-manifest.md`   | 要素の manifest.json・プロパティの定義と設定値 |
 | `request-input.md`      | リクエスト値 |
 | `deprecations.md`       | 非推奨の機能・警告の残し方 |
-| `file-storage.md`       | ファイルの置き場所・シンボリックリンクの決まり・ログのファイルの形 |
+| `file-storage.md`       | ファイルの置き場所・シンボリックリンクの決まり・`.env` の守り方・ログのファイルの形 |
 | `manager-shell.md`      | 管理画面のシェル・frameset 互換の名前 |
 | `manager-components.md` | 管理画面の共通の部品の一覧・新しい部品を足すときの決まり |
 | `manager-dialog.md`     | 管理画面のダイアログ（EvoDialog） |

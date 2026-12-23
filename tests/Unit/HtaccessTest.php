@@ -104,4 +104,35 @@ final class HtaccessTest extends TestCase
         $this->assertSame(EvoHtaccess::EXISTS, EvoHtaccess::state($this->dir));
         $this->assertSame("RewriteEngine On\n", file_get_contents($this->dir . '.htaccess'));
     }
+
+    public function testDotFileRuleIsPlacedOnlyInNewHtaccess(): void
+    {
+        $this->sample();
+        $this->assertFalse(EvoHtaccess::blocksDotFiles($this->dir, 'Apache'));
+        EvoHtaccess::ensure($this->dir, '/blog/', false, 'Apache');
+        $this->assertTrue(EvoHtaccess::blocksDotFiles($this->dir, 'Apache/2.4.62 (Debian)'));
+        $this->assertTrue(EvoHtaccess::blocksDotFiles($this->dir, 'LiteSpeed'));
+        $this->assertFalse(EvoHtaccess::blocksDotFiles($this->dir, 'nginx/1.26.0'));
+        // RewriteBase を書き換えても、目印の前の規則は残る
+        EvoHtaccess::ensure($this->dir, '/sub/', true, 'Apache');
+        $this->assertTrue(EvoHtaccess::blocksDotFiles($this->dir, 'Apache'));
+    }
+
+    public function testDotFileRuleIsNotAddedToExistingHtaccess(): void
+    {
+        $this->sample();
+        file_put_contents($this->dir . '.htaccess', "Options -Indexes\n");
+        $this->assertSame(EvoHtaccess::ADDED, EvoHtaccess::ensure($this->dir, '/', false, 'Apache'));
+        $this->assertFalse(EvoHtaccess::blocksDotFiles($this->dir, 'Apache'));
+        // コメントにした行は、効いていないとみなす
+        file_put_contents($this->dir . '.htaccess', "RewriteEngine On\n# " . EvoHtaccess::DOTFILE_RULE . "\n");
+        $this->assertFalse(EvoHtaccess::blocksDotFiles($this->dir, 'Apache'));
+        file_put_contents($this->dir . '.htaccess', "RewriteEngine On\r\n  " . EvoHtaccess::DOTFILE_RULE . "\r\n");
+        $this->assertTrue(EvoHtaccess::blocksDotFiles($this->dir, 'Apache'));
+        // RewriteEngine On がなければ、規則は効かない
+        foreach (['', "RewriteEngine Off\n", "# RewriteEngine On\n"] as $engine) {
+            file_put_contents($this->dir . '.htaccess', $engine . EvoHtaccess::DOTFILE_RULE . "\n");
+            $this->assertFalse(EvoHtaccess::blocksDotFiles($this->dir, 'Apache'));
+        }
+    }
 }

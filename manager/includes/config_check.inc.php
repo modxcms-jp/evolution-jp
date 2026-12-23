@@ -5,6 +5,7 @@ if (!defined('IN_MANAGER_MODE') || IN_MANAGER_MODE != 'true') {
 
 require_once MODX_CORE_PATH . 'special_pages.class.inc.php';
 require_once MODX_CORE_PATH . 'retired_files.class.inc.php';
+require_once MODX_CORE_PATH . 'htaccess.class.inc.php';
 
 class ConfigCheck {
     private $warnings = '';
@@ -147,6 +148,26 @@ class ConfigCheck {
             $msg .= '<br />' . sprintf($this->_lang['configcheck_hide_warning'], hsc('role_permission_removals'));
         }
         return '<span id="role_permission_removals_warning_wrapper">' . $msg . "</span>\n";
+    }
+
+    /**
+     * サイトのルートの .env を外から開けるおそれがあるときの警告。開いて確かめる URL と、.htaccess に追加する規則を知らせる。
+     * 設定を変えられる人にだけ表示する。サーバーの設定で止めているサイトは見分けられないので、警告を非表示にできるようにする。表示しないときは空文字
+     */
+    private function dotenvWarning() {
+        if (evo()->config('_hide_configcheck_dotenv') || !evo()->hasPermission('settings')) {
+            return '';
+        }
+        if (!is_file(MODX_BASE_PATH . '.env')
+            || EvoHtaccess::blocksDotFiles(MODX_BASE_PATH, serverv('SERVER_SOFTWARE', ''))) {
+            return '';
+        }
+        $msg = evo()->parseText(
+            $this->_lang['configcheck_dotenv_msg'],
+            ['url' => hsc_for_tpl(MODX_SITE_URL . '.env'), 'rule' => hsc_for_tpl(EvoHtaccess::DOTFILE_RULE)]
+        );
+        return '<span id="dotenv_warning_wrapper">' . $msg . '<br />'
+            . sprintf($this->_lang['configcheck_hide_warning'], hsc('dotenv')) . "</span>\n";
     }
 
     /**
@@ -293,6 +314,14 @@ class ConfigCheck {
             $warnings[] = [
                 'title' => 'configcheck_configinc',
                 'message' => $output
+            ];
+        }
+
+        $dotenv = $this->dotenvWarning();
+        if ($dotenv !== '') {
+            $warnings[] = [
+                'title' => 'configcheck_dotenv',
+                'message' => $dotenv
             ];
         }
 
