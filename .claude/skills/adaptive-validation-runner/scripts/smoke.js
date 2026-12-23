@@ -88,6 +88,42 @@ function check(name, ok, detail = '') {
         };
         check('フレンドリー URL（エイリアスを使わない。エイリアスのパスは 1・0）: [~id~] の URL が、親のある文書でもその文書を開く。削除・存在しない ID は 404',
             ['1', '0'].every(aliasPath => JSON.stringify(idUrls[aliasPath]) === JSON.stringify(expectedIdUrls)), JSON.stringify(idUrls));
+
+        // 2-3. リソースの移動: 移動先にエイリアスが空の文書（URL は ID の 99922）があるとき、エイリアスが 99922 の文書だけを断り、
+        // 数字で始まるだけの 99922-foo は移せる（#2386）
+        const moveWithAlias = async alias => {
+            sql(`DELETE FROM ${contentTable} WHERE id IN (${urlIds})`);
+            sql(`INSERT INTO ${contentTable} (id, type, contentType, pagetitle, parent, isfolder, published, alias, template, content) VALUES
+                (99921, 'document', 'text/html', 'smoke move folder', 0, 1, 1, 'smoke-move-folder', 0, ''),
+                (99922, 'document', 'text/html', 'smoke move empty', 99921, 0, 1, '', 0, ''),
+                (99923, 'document', 'text/html', 'smoke move', 0, 0, 1, '${alias}', 0, '')`);
+            await page.goto(config.manager + 'index.php?a=51&id=99923');
+            await page.waitForSelector('[data-move-form]', { timeout: 15000 });
+            await page.evaluate(() => { document.querySelector('[data-move-form]').elements.new_parent.value = '99921'; });
+            // 断る知らせはブラウザーの alert()
+            let denied = false;
+            const onDialog = d => { denied = true; d.accept(); };
+            page.on('dialog', onDialog);
+            await page.locator('[data-move-action="save"]').click();
+            const parent = () => sql(`SELECT parent FROM ${contentTable} WHERE id=99923`);
+            for (let n = 0; n < 60 && !denied && parent() === '0'; n++) {
+                await page.waitForTimeout(250);
+            }
+            await page.waitForTimeout(1000); // 保存・断りのあとの画面の移動が落ち着くのを待つ
+            page.off('dialog', onDialog);
+            return `${denied ? '断る' : '移す'}:${parent()}`;
+        };
+        const movedAliases = {};
+        try {
+            for (const alias of ['99922-foo', '99922']) {
+                movedAliases[alias] = await moveWithAlias(alias);
+            }
+        } finally {
+            sql(`DELETE FROM ${contentTable} WHERE id IN (${urlIds})`);
+        }
+        check('リソースの移動: エイリアスが移動先の文書の ID で始まるだけなら移し、ID と同じなら断る',
+            movedAliases['99922-foo'] === '移す:99921' && movedAliases['99922'] === '断る:0', JSON.stringify(movedAliases));
+
         await page.context().close();
 
         // 3. パスワード変更リクエストのメール（mailpit で受け取る）
