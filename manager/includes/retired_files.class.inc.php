@@ -351,6 +351,13 @@ class EvoRetiredFiles
                     'sql/sample_data.sql',
                 ],
             ],
+            // #2059 で責務ごとのトレイトに分けた、パーサーの古いトレイト。1.2.0J〜1.3.x が配布した
+            'parser_subparser_trait_2059' => [
+                'dir' => 'manager/includes/traits/',
+                'files' => [
+                    'document.parser.subparser.trait.php',
+                ],
+            ],
         ];
     }
 

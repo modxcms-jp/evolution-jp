@@ -141,7 +141,7 @@
 
 - **発見日**: 2026-11-10
 - **発見元**: 文書グループの絞り込みを受けない管理者の条件をそろえる ExecPlan（`.agent/plans/archive/2026-11-10-docgroup-admin-bypass.md`、#1338）
-- **ファイル**: `manager/includes/traits/document.parser.document-tree.trait.php`（`getDocumentObject()`・`getDocuments()`・`getPageInfo()`・`getAllChildren()`・`getActiveChildren()`・`getDocumentChildren()`）、`manager/includes/document.parser.class.inc.php`（ページキャッシュの読み込みの確認）
+- **ファイル**: `manager/includes/traits/document.parser.document-tree.trait.php`（`getDocumentObject()`・`getDocuments()`・`getPageInfo()`・`getAllChildren()`・`getActiveChildren()`・`getDocumentChildren()`）、`manager/includes/traits/document.parser.cache-config.trait.php`（`getCache()`。ページキャッシュの読み込みの確認）
 - **課題**: 公開側（`privateweb`。Web 側で非公開）の絞り込みを、管理画面にログインした管理者に外すかどうかが関数ごとに違う。`getDocumentObject()`・`getDocuments()`・`getAllChildren()`・キャッシュの読み込みの確認は外し（`getAllChildren()` は所属に関係なく外す）、`getPageInfo()`・`getActiveChildren()`・`getDocumentChildren()` は外さない。同じ文書が、ページとしては見えるのにメニューや一覧には出ない、といった食い違いになる。外す関数の結果は、「ログイン時のキャッシュ」（`disable_cache_at_login`）を無効にしたサイトでは、キャッシュする部品の出力ごとページキャッシュに入り、ログインしていない訪問者にも出うる
 - **改善案**: 公開側の取得の条件を、管理画面側と同じく 1 か所（`privateweb` と Web 側の所属と管理者の判定から式を返すメソッド）にまとめ、各関数はそれを使う。外す向きにそろえるなら、外した結果がページキャッシュに入らないようにする（外したリクエストではページキャッシュを書かない、など）。外さない向きにそろえるなら、管理者がログインしたまま非公開のページを確かめる手段（プレビューなど）を別に用意する
 - **関連 Issue**: なし（新規候補。#1338 で、管理者の判定を「ロールの ID が 1」から `ManagerAPI::bypassesDocumentGroups()`（`isAdmin()` または `save_role`）に置き換えた。公開側の扱いをそろえる向きはここで決める）
@@ -159,7 +159,7 @@
 
 - **発見日**: 2026-12-14
 - **発見元**: 管理画面へのログインを 1 回ごとに記録する ExecPlan（`.agent/plans/archive/2026-12-19-manager-login-history.md`、#1750）
-- **ファイル**: `manager/includes/document.parser.class.inc.php`（`DocumentParser::token_auth()`）、`manager/processors/login.processor.functions.php`
+- **ファイル**: `manager/includes/traits/document.parser.auth-user.trait.php`（`DocumentParser::token_auth()`）、`manager/processors/login.processor.functions.php`
 - **課題**: 管理画面へのログインの入口は 2 つある。フォームからのログイン（`login.processor.php`）は、ブロック（`isUserBlocked()`）・IP アドレスの制限（`allowed_ip`）・曜日の制限（`allowed_days`）・`OnManagerAuthentication` を通る。URL の `auth_token` とユーザー設定 `auth_token` を照合する `token_auth()` は、これらを確かめずにセッションを作る。そのため、ブロック中や、IP・曜日の制限の外のユーザーでも、トークンを知っていればログインできる。セッションに入れる値（`mgrShortname` など）を組み立てる処理も、2 か所に書き写されている
 - **改善案**: ログインを成立させる処理（確かめとセッションの組み立て）を 1 か所のクラスに寄せ、2 つの入口はそれを呼ぶ。トークンの入口でも、ブロックと IP・曜日の制限を同じ判定で確かめる。トークンの仕組みそのものは、#1893（ログイン状態を維持するトークン）で作りを決めるので、それに合わせる
 - **状況**: #2236 で、トークンの入口にもブロックと IP・曜日の制限の確かめを足した（確かめは `helpers.php` に共通化）。セッションの組み立てとログイン名の cookie は `EvoManagerLogin::establish()`・`rememberUsername()`（`manager/includes/manager_login.class.inc.php`）に寄せた。残るのは `OnManagerAuthentication` を通らない点
@@ -215,7 +215,7 @@
 
 - **発見日**: 2026-12-22
 - **発見元**: CLI のアップデートで .htaccess を置けるようにする ExecPlan（`.agent/plans/archive/2026-12-22-cli-base-url.md`、#2353）の、CLI から通る道の洗い出し
-- **ファイル**: `manager/includes/settings_form.definition.inc.php`（`base_url` の欄）、`manager/includes/lang/ja.php`・`en.php`（`base_url_message`）、`manager/includes/document.parser.class.inc.php`（`getSettings()`）、`manager/includes/cache_sync.class.php`（`publishBasicConfig()` の `$base_url`）、`manager/includes/backup_manager.class.inc.php`・`sql_dump.class.inc.php`（`base_url` の行の置き換え）
+- **ファイル**: `manager/includes/settings_form.definition.inc.php`（`base_url` の欄）、`manager/includes/lang/ja.php`・`en.php`（`base_url_message`）、`manager/includes/traits/document.parser.cache-config.trait.php`（`getSettings()`）、`manager/includes/cache_sync.class.php`（`publishBasicConfig()` の `$base_url`）、`manager/includes/backup_manager.class.inc.php`・`sql_dump.class.inc.php`（`base_url` の行の置き換え）
 - **課題**: システム設定の「ベースURL」は、DB の値を欄に出して保存する（行が無ければ `default.config.php` の `MODX_BASE_URL`）。説明は「MODXの設置ディレクトリです。空なら自動で決めますが、値を書いておくことをおすすめします」だが、`getSettings()` は DB の値を読んだあと `config['base_url']` を必ず `MODX_BASE_URL`（リクエストから決めた値）で上書きするので、書いた値はどこにも効かない。`publishBasicConfig()` が `basicConfig.php` に書き出す `$base_url` も、読むところが無い。画面は DB の値を出して保存し直すので、サイトを別の場所へ動かすと古い値が残り続ける。CLI のように設置場所を知らない入口が、この値を設置場所として使うこともできない
 - **改善案**: 欄を、書き込めない表示（今の設置場所と `[(base_url)]` の使い方）に替えるか外し、`basicConfig.php` の `$base_url` の書き出しをやめる。DB の行は残っていても害が無いので、消すかは空の行だけにするかを含めて別に決める（`backup_manager`・`sql_dump` の置き換えは、行が残る古いダンプのために残す）。将来 CLI に設置場所の正本を作るときも、この設定を流用しない
 - **関連 Issue**: #2353

@@ -684,6 +684,14 @@ PR・Issue: #2352
 
 PR・Issue: #485
 
+### SubParser クラス
+
+パーサーのメソッドを責務ごとのトレイトに分け（#2059）、非推奨だった `SubParser` クラスと、トレイト `DocumentParserSubParserTrait`（`manager/includes/traits/` の `document.parser.subparser.trait.php`）を消した。警告: なし。
+
+- `new SubParser()` は使えない。代わりは `evo()` のメソッド（同じ名前で、同じ動き）
+- `$modx->loadExtension('SubParser')` と `$modx->sub` は、今までどおり使える
+- 上書きで更新したサイトに残る古いファイルは、マイグレーションが消す
+
 ### リソースツリーの見た目
 
 左のリソースツリーの行を、名前を囲む箱から、欄の幅いっぱいの帯に替えた（`theme-variables.md` の「ツリー」）。警告: なし。
