@@ -1020,11 +1020,11 @@ function check(name, ok, detail = '') {
             scoped.first === '99911' && scoped.partial === '' && scoped.reloaded === '', JSON.stringify(scoped));
 
         // 未公開のリソースを見る権限（view_unpublished）の無い利用者。ほかの人が最後に編集した未公開のリソースは、
-        // 編集画面と同じく、保存（a=5）・ドラッグでの移動（a=146）・移動の画面（a=52）・移動の「元に戻す」（a=145）でも断る
+        // 編集画面と同じく、保存（a=5）・ドラッグでの移動（a=146）・移動の画面（a=52）・移動の「元に戻す」（a=145）・複製（a=94）でも断る
         const limitedId = 99992;
         const limitedIds = '99951,99952,99953,99954,99955';
         const dropLimited = () => sql(`DELETE FROM ${config.tablePrefix}manager_users WHERE id=${limitedId}; DELETE FROM ${config.tablePrefix}user_attributes WHERE internalKey=${limitedId};
-            DELETE FROM ${config.tablePrefix}user_roles WHERE id=${limitedId}; DELETE FROM ${contentTable} WHERE id IN (${limitedIds})`);
+            DELETE FROM ${config.tablePrefix}user_roles WHERE id=${limitedId}; DELETE FROM ${contentTable} WHERE id IN (${limitedIds}) OR createdby=${limitedId}`);
         dropLimited();
         sql(`INSERT INTO ${config.tablePrefix}manager_users (id, username, password) VALUES (${limitedId}, 'smoke-limited', MD5('${config.adminPassword.replace(/'/g, "''")}'));
             INSERT INTO ${config.tablePrefix}user_attributes (internalKey, fullname, role, email) VALUES (${limitedId}, 'smoke limited', ${limitedId}, 'smoke-limited@example.com');
@@ -1043,14 +1043,15 @@ function check(name, ok, detail = '') {
         limited.othersForm = await limitedPage.locator('form#mutate').count();
         await limitedPage.goto(config.manager + 'index.php?a=27&id=99953');
         limited.ownForm = await limitedPage.locator('form#mutate').count();
-        const limitedSave = (id, title) => limitedPage.evaluate(async ([id, title]) => {
+        const limitedSave = (id, title, more = {}) => limitedPage.evaluate(async ([id, title, more]) => {
             const data = new FormData(document.querySelector('form#mutate'));
             data.set('id', id);
             data.set('pagetitle', title);
             // 流用したフォームのエイリアスのままだと、重なりで断られて、権限の確かめまで見られない
             data.set('alias', 'smoke-saved-' + id);
-            await fetch('index.php', { method: 'POST', body: data });
-        }, [id, title]);
+            Object.keys(more).forEach(name => data.set(name, more[name]));
+            return (await fetch('index.php', { method: 'POST', body: data })).status;
+        }, [id, title, more]);
         await limitedSave(99952, 'changed others');
         await limitedSave(99953, 'changed own');
         limited.saved = limitedState();
@@ -1058,6 +1059,21 @@ function check(name, ok, detail = '') {
             const text = await (await Evo.post(url, data)).text();
             try { return JSON.parse(text); } catch (e) { return null; }
         }, [url, data]);
+        // 複製: 開けないもの（子も含む）は断る。自分が開けるものは複製でき、すぐに開ける
+        const limitedCopies = () => sql(`SELECT COUNT(*) FROM ${contentTable} WHERE createdby=${limitedId}`);
+        await limitedPage.evaluate(async () => { for (const id of [99952, 99951]) { await Evo.post('index.php?a=94&id=' + id, {}); } });
+        limited.copiedOthers = limitedCopies();
+        await limitedPage.evaluate(async () => { await Evo.post('index.php?a=94&id=99953', {}); });
+        limited.copiedOwn = limitedCopies();
+        const limitedCopy = sql(`SELECT MAX(id) FROM ${contentTable} WHERE createdby=${limitedId}`);
+        limited.copyOpens = await limitedPage.evaluate(async id => (await (await fetch('index.php?a=27&id=' + id)).text()).includes('id="mutate"'), limitedCopy);
+        // 公開中のものを、自分で非公開にして保存したあとも、続けて保存できる
+        await limitedSave(99955, 'smoke to', { parent: 0, published: 0 });
+        await limitedSave(99955, 'changed to', { parent: 0, published: 0 });
+        limited.closed = sql(`SELECT CONCAT(pagetitle,':',editedby) FROM ${contentTable} WHERE id=99955`);
+        // 公開中のものを非公開にする保存が、エイリアスの重なりで差し戻されても、編集画面に戻れる
+        await limitedSave(99954, 'rejected', { published: 0, alias: 'smoke-others' });
+        limited.rejected = await limitedPage.evaluate(async () => (await (await fetch('index.php?a=27&id=99954')).text()).includes('id="mutate"'));
         await limitedPost('index.php?a=52', { id: '99953,99952', new_parent: 99955 });
         limited.movedTogether = limitedState();
         limited.others = (await limitedPost('index.php?a=146', { id: 99952, parent: 99955, from: 99951 })).ok;
@@ -1072,8 +1088,9 @@ function check(name, ok, detail = '') {
         dropLimited();
         const limitedSaved = '99952:99951:smoke others 99953:99951:changed own 99954:99951:smoke public';
         const limitedMoved = '99952:99951:smoke others 99953:99955:changed own 99954:99955:smoke public';
-        check('未公開のリソース: 見る権限の無い利用者は、ほかの人が最後に編集したものを開けず、保存も移動もできない。自分が編集したものと公開中のものはできる',
+        check('未公開のリソース: 見る権限の無い利用者は、ほかの人が最後に編集したものを開けず、保存も移動も複製もできない。自分が編集したものと公開中のものはできる',
             limited.othersForm === 0 && limited.ownForm === 1 && limited.saved === limitedSaved && limited.movedTogether === limitedSaved
+            && limited.copiedOthers === '0' && limited.copiedOwn === '1' && limited.copyOpens && limited.closed === `changed to:${limitedId}` && limited.rejected
             && limited.others === false && limited.own === true && limited.moved === limitedMoved && limited.undo === false && limited.undone === limitedMoved,
             JSON.stringify(limited));
 

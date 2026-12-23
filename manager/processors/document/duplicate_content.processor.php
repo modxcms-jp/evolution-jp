@@ -21,12 +21,16 @@ $source = db()->getRow(
 );
 $parentOfSource = (int)($source['parent'] ?? 0);
 
+evo()->loadExtension('DocAPI');
+
 // check permissions on the document
 if (
     !$modx->checkPermissions($id, true)
     || ($parentOfSource == 0 && !manager()->canPlaceAtRoot())
     || !manager()->isInAllowedParents($id)
     || !manager()->isInAllowedParents($parentOfSource)
+    // 複製した文書は編集画面で開けるので、編集画面を開けない未公開の文書が 1 つでもあれば（一緒に複製する子孫も）全体を止める
+    || !manager()->canOpenUnpublishedAll(array_merge([$id], array_keys(evo()->doc->descendants($id), false, true)))
 ) {
     include(MODX_MANAGER_PATH . 'actions/header.inc.php');
     ?>
@@ -45,7 +49,6 @@ if (!$source) {
 }
 
 // Run the duplicator
-evo()->loadExtension('DocAPI');
 $newid = duplicateDocument($id);
 $modx->clearCache();
 
@@ -110,9 +113,9 @@ function duplicateDocument($docid, $parent = null, $_toplevel = 0, $reset_alias 
     // Change the author
     $content['createdby'] = evo()->getLoginUserID();
     $content['createdon'] = time();
-    // Remove other modification times
-    $content['editedby'] = 0;
-    $content['editedon'] = 0;
+    // 新規作成と同じに、複製した利用者が編集したものにする（view_unpublished が無くても、自分の複製を開ける）
+    $content['editedby'] = $content['createdby'];
+    $content['editedon'] = $content['createdon'];
     $content['deleted'] = 0;
     $content['deletedby'] = 0;
     $content['deletedon'] = 0;

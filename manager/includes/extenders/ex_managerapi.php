@@ -507,7 +507,7 @@ class ManagerAPI
 
     /**
      * 未公開の文書の編集画面を開けるか。view_unpublished が無い利用者は、自分が最後に編集したものだけを開ける。
-     * 編集画面（a=27）・名前の変更（a=147）・保存（a=5）が同じ条件で断る。移動は canOpenUnpublishedAll()
+     * 編集画面（a=27）・名前の変更（a=147）・保存（a=5）が同じ条件で断る。移動と複製は canOpenUnpublishedAll()
      *
      * @param mixed $published 文書の published
      * @param mixed $editedby 文書の editedby
@@ -518,11 +518,12 @@ class ManagerAPI
     }
 
     /**
-     * canOpenUnpublished() を、複数の文書について 1 回の問い合わせで確かめる。1 つでも開けなければ false
+     * canOpenUnpublished() を、複数の文書について 1 回の問い合わせで確かめる。1 つでも開けなければ false。
+     * 移動（moveDenial()）と、子孫も含めた複製（a=94）が使う
      *
      * @param int[] $docIds
      */
-    private function canOpenUnpublishedAll(array $docIds): bool
+    public function canOpenUnpublishedAll(array $docIds): bool
     {
         if (!$docIds || evo()->hasPermission('view_unpublished')) {
             return true;
@@ -1998,7 +1999,7 @@ class ManagerAPI
 
     /**
      * $docIds を今の親 $currentParentId から $parentId へ移せないとき、その理由を返す。移せるなら message は空文字。
-     * 移動（a=52）と移動の取り消し（EvoDocumentUndo）が、DocAPI の move() の前に確かめる（ロールの権限は呼び出し側）。
+     * 移動（a=52）・ツリーのドラッグ（a=146）・移動の取り消し（EvoDocumentUndo）が、DocAPI の move() の前に確かめる（ロールの権限は呼び出し側）。
      * 循環と存在（invalidParentMessage()）、移す文書を操作できるか（isDocumentInScope()）、未公開なら編集画面を開けるか
      * （canOpenUnpublishedAll()）、親が変わるときは移動先に置けるか（parentChangeDeniedMessage()）の順に確かめる
      *
