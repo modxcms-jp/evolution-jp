@@ -1076,9 +1076,13 @@ function check(name, ok, detail = '') {
         await limitedPost('index.php?a=130', { id: 99952 });
         await limitedPost('index.php?a=129', { id: 99953, publishoption: 'now' });
         limited.adopted = limitedDrafts() + ' ' + limitedState();
-        // すでに未公開のものを「非公開」にしても、最後に編集した人は変わらない（変わると、開けるようになる）
+        // すでに未公開のものを「非公開」にしても、最後に編集した人は変わらない（変わると、開けるようになる）。公開中のものは非公開になる
         await limitedPost('index.php?a=62&id=99952', {});
-        limited.editor = sql(`SELECT editedby FROM ${contentTable} WHERE id=99952`);
+        await limitedPost('index.php?a=62&id=99954', {});
+        limited.editor = sql(`SELECT GROUP_CONCAT(CONCAT(published,':',editedby) ORDER BY id) FROM ${contentTable} WHERE id IN (99952,99954)`);
+        sql(`UPDATE ${contentTable} SET published=1, editedby=1 WHERE id=99954`);
+        // 新規作成の画面に ID を付けても、開けないものの中身は出ない
+        limited.newForms = [await limitedOpens('index.php?a=4&id=99952'), await limitedOpens('index.php?a=4&id=99953'), await limitedOpens('index.php?a=4')].join();
         sql(`UPDATE ${contentTable} SET pagetitle='changed own' WHERE id=99953`);
         // 複製: 開けないもの（子も含む）は断る。自分が開けるものは複製でき、すぐに開ける
         const limitedCopies = () => sql(`SELECT COUNT(*) FROM ${contentTable} WHERE createdby=${limitedId}`);
@@ -1112,7 +1116,8 @@ function check(name, ok, detail = '') {
         check('未公開のリソース: 見る権限の無い利用者は、ほかの人が最後に編集したものを開けず、保存も移動も複製も、下書きの保存や採用もできない。自分が編集したものと公開中のものはできる',
             limited.othersForm === 0 && limited.ownForm === 1 && limited.saved === limitedSaved && limited.movedTogether === limitedSaved
             && limited.copiedOthers === '0' && limited.copiedOwn === '1' && limited.copyOpens && limited.closed === `changed to:0:${limitedId}` && limited.rejected
-            && limited.draftForms === 'false,false,true,true' && limited.drafts === '99953:draft' && limited.editor === '1'
+            && limited.draftForms === 'false,false,true,true' && limited.drafts === '99953:draft' && limited.editor === `0:1,0:${limitedId}`
+            && limited.newForms === 'false,true,true'
             && limited.adopted === '99952:standby 99952:99951:smoke others 99953:99951:draft own 99954:99951:smoke public'
             && limited.others === false && limited.own === true && limited.moved === limitedMoved && limited.undo === false && limited.undone === limitedMoved,
             JSON.stringify(limited));
