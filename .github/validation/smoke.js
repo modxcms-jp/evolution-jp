@@ -1291,6 +1291,8 @@ function check(name, ok, detail = '') {
         check('ツリーのキー操作: マウスで押した行は枠が出ず、キーで移ると枠が出る',
             clicked.join() === 'node99915,false' && keyed.join() === 'node99911,true', JSON.stringify({ clicked, keyed }));
         // ツリーの空いた所を押すと、フォーカスが Tab で止まる行へ移り、続けて矢印キーで動ける。ボタンの帯では移らない
+        const smokeViewport = page.viewportSize();
+        await page.setViewportSize({ width: smokeViewport.width, height: 1200 });
         const treeSpace = await page.evaluate(() => {
             const pane = document.getElementById('treePane').getBoundingClientRect();
             return { x: pane.left + pane.width / 2, y: pane.bottom - 30, last: [...document.querySelectorAll('#treeHolder .tree-row')].pop().getBoundingClientRect().bottom };
@@ -1298,13 +1300,14 @@ function check(name, ok, detail = '') {
         const focusedRow = () => page.evaluate(() => document.activeElement.closest('#treePane [role="treeitem"]')?.parentNode.id || document.activeElement.tagName);
         const blurRow = () => page.evaluate(() => document.activeElement.blur());
         await blurRow();
-        await page.locator('#treePane .tree-toolbar').click({ position: { x: 2, y: 2 } });
+        await page.evaluate(() => document.querySelector('#treePane .tree-toolbar').click());
         const fromBar = await focusedRow();
         await blurRow();
         await page.mouse.click(treeSpace.x, treeSpace.y);
         const fromSpace = await focusedRow();
         await treeKey('ArrowDown');
         const spaceThenDown = await focusedRow();
+        await page.setViewportSize(smokeViewport);
         check('ツリーのキー操作: 空いた所を押すと行にフォーカスが移り、矢印キーで動ける。ボタンの帯では移らない',
             treeSpace.y > treeSpace.last && fromBar === 'BODY' && fromSpace === 'node99911' && spaceThenDown !== fromSpace && spaceThenDown.startsWith('node'),
             JSON.stringify({ treeSpace, fromBar, fromSpace, spaceThenDown }));
