@@ -287,7 +287,7 @@ function checkDocPermission($id)
 {
     // get the document, but only if it already exists
     if (postedMode() === 'edit') {
-        $rs = db()->select('parent', '[+prefix+]site_content', "id='{$id}'");
+        $rs = db()->select('parent, published, editedby', '[+prefix+]site_content', "id='{$id}'");
         $total = db()->count($rs);
         if ($total > 1) {
             alert()->setError(6);
@@ -299,7 +299,10 @@ function checkDocPermission($id)
         $existingDocument = db()->getRow($rs);
 
         // 保存しようとしている文書そのものにアクセスできるか
-        if (!evo()->checkPermissions($id)) {
+        if (
+            !evo()->checkPermissions($id)
+            || !manager()->canOpenUnpublished($existingDocument['published'], $existingDocument['editedby'])
+        ) {
             evo()->webAlertAndQuit(lang('access_permission_denied'), 'index.php?a=2');
         }
 

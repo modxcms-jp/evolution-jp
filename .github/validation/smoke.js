@@ -1019,6 +1019,81 @@ function check(name, ok, detail = '') {
         check('ツリーの開閉: 許可するリソースのある利用者が「すべて折りたたむ」と、部品や画面を読み直しても祖先が閉じたまま',
             scoped.first === '99911' && scoped.partial === '' && scoped.reloaded === '', JSON.stringify(scoped));
 
+        // 未公開のリソースを見る権限（view_unpublished）の無い利用者。ほかの人が最後に編集した未公開のリソースは、
+        // 編集画面と同じく、保存（a=5）・ドラッグでの移動（a=146）・移動の画面（a=52）・移動の「元に戻す」（a=145）・複製（a=94）でも断る
+        const limitedId = 99992;
+        const limitedIds = '99951,99952,99953,99954,99955';
+        const dropLimited = () => sql(`DELETE FROM ${config.tablePrefix}manager_users WHERE id=${limitedId}; DELETE FROM ${config.tablePrefix}user_attributes WHERE internalKey=${limitedId};
+            DELETE FROM ${config.tablePrefix}user_roles WHERE id=${limitedId}; DELETE FROM ${contentTable} WHERE id IN (${limitedIds}) OR createdby=${limitedId}`);
+        dropLimited();
+        sql(`INSERT INTO ${config.tablePrefix}manager_users (id, username, password) VALUES (${limitedId}, 'smoke-limited', MD5('${config.adminPassword.replace(/'/g, "''")}'));
+            INSERT INTO ${config.tablePrefix}user_attributes (internalKey, fullname, role, email) VALUES (${limitedId}, 'smoke limited', ${limitedId}, 'smoke-limited@example.com');
+            INSERT INTO ${config.tablePrefix}user_roles (id, name, description, frames, home, view_document, new_document, edit_document, save_document, move_document, publish_document, view_unpublished)
+                VALUES (${limitedId}, 'smoke limited', '', 1, 1, 1, 1, 1, 1, 1, 1, 0);
+            INSERT INTO ${contentTable} (id, type, contentType, pagetitle, parent, isfolder, menuindex, published, createdon, editedon, editedby, template, alias, content) VALUES
+                (99951, 'document', 'text/html', 'smoke from', 0, 1, 97, 1, 1000, 1000, 1, 0, 'smoke-from', ''),
+                (99952, 'document', 'text/html', 'smoke others', 99951, 0, 0, 0, 1000, 1000, 1, 0, 'smoke-others', ''),
+                (99953, 'document', 'text/html', 'smoke own', 99951, 0, 1, 0, 1000, 1000, ${limitedId}, 0, 'smoke-own', ''),
+                (99954, 'document', 'text/html', 'smoke public', 99951, 0, 2, 1, 1000, 1000, 1, 0, 'smoke-public', ''),
+                (99955, 'document', 'text/html', 'smoke to', 0, 1, 98, 1, 1000, 1000, 1, 0, 'smoke-to', '')`);
+        const limitedState = () => sql(`SELECT GROUP_CONCAT(CONCAT(id,':',parent,':',pagetitle) ORDER BY id SEPARATOR ' ') FROM ${contentTable} WHERE id IN (99952,99953,99954)`);
+        const limitedPage = await login(browser, 'smoke-limited', config.adminPassword);
+        const limited = {};
+        await limitedPage.goto(config.manager + 'index.php?a=27&id=99952');
+        limited.othersForm = await limitedPage.locator('form#mutate').count();
+        await limitedPage.goto(config.manager + 'index.php?a=27&id=99953');
+        limited.ownForm = await limitedPage.locator('form#mutate').count();
+        const limitedSave = (id, title, more = {}) => limitedPage.evaluate(async ([id, title, more]) => {
+            const data = new FormData(document.querySelector('form#mutate'));
+            data.set('id', id);
+            data.set('pagetitle', title);
+            // 流用したフォームのエイリアスのままだと、重なりで断られて、権限の確かめまで見られない
+            data.set('alias', 'smoke-saved-' + id);
+            Object.keys(more).forEach(name => data.set(name, more[name]));
+            return (await fetch('index.php', { method: 'POST', body: data })).status;
+        }, [id, title, more]);
+        await limitedSave(99952, 'changed others');
+        await limitedSave(99953, 'changed own');
+        limited.saved = limitedState();
+        const limitedPost = (url, data) => limitedPage.evaluate(async ([url, data]) => {
+            const text = await (await Evo.post(url, data)).text();
+            try { return JSON.parse(text); } catch (e) { return null; }
+        }, [url, data]);
+        // 複製: 開けないもの（子も含む）は断る。自分が開けるものは複製でき、すぐに開ける
+        const limitedCopies = () => sql(`SELECT COUNT(*) FROM ${contentTable} WHERE createdby=${limitedId}`);
+        await limitedPage.evaluate(async () => { for (const id of [99952, 99951]) { await Evo.post('index.php?a=94&id=' + id, {}); } });
+        limited.copiedOthers = limitedCopies();
+        await limitedPage.evaluate(async () => { await Evo.post('index.php?a=94&id=99953', {}); });
+        limited.copiedOwn = limitedCopies();
+        const limitedCopy = sql(`SELECT MAX(id) FROM ${contentTable} WHERE createdby=${limitedId}`);
+        limited.copyOpens = await limitedPage.evaluate(async id => (await (await fetch('index.php?a=27&id=' + id)).text()).includes('id="mutate"'), limitedCopy);
+        // 公開中のものを、自分で非公開にして保存したあとも、続けて保存できる
+        await limitedSave(99955, 'smoke to', { parent: 0, published: 0 });
+        await limitedSave(99955, 'changed to', { parent: 0, published: 0 });
+        limited.closed = sql(`SELECT CONCAT(pagetitle,':',published,':',editedby) FROM ${contentTable} WHERE id=99955`);
+        // 公開中のものを非公開にする保存が、エイリアスの重なりで差し戻されても、編集画面に戻れる
+        await limitedSave(99954, 'rejected', { published: 0, alias: 'smoke-others' });
+        limited.rejected = await limitedPage.evaluate(async () => (await (await fetch('index.php?a=27&id=99954')).text()).includes('id="mutate"'));
+        await limitedPost('index.php?a=52', { id: '99953,99952', new_parent: 99955 });
+        limited.movedTogether = limitedState();
+        limited.others = (await limitedPost('index.php?a=146', { id: 99952, parent: 99955, from: 99951 })).ok;
+        limited.own = (await limitedPost('index.php?a=146', { id: 99953, parent: 99955, from: 99951 })).ok;
+        const limitedMove = await limitedPost('index.php?a=146', { id: 99954, parent: 99955, from: 99951 });
+        limited.moved = limitedState();
+        // 動かしたあとで、ほかの人が非公開にして保存した
+        sql(`UPDATE ${contentTable} SET published=0, editedby=1 WHERE id=99954`);
+        limited.undo = (await limitedPost(limitedMove.undo, {})).ok;
+        limited.undone = limitedState();
+        await limitedPage.context().close();
+        dropLimited();
+        const limitedSaved = '99952:99951:smoke others 99953:99951:changed own 99954:99951:smoke public';
+        const limitedMoved = '99952:99951:smoke others 99953:99955:changed own 99954:99955:smoke public';
+        check('未公開のリソース: 見る権限の無い利用者は、ほかの人が最後に編集したものを開けず、保存も移動も複製もできない。自分が編集したものと公開中のものはできる',
+            limited.othersForm === 0 && limited.ownForm === 1 && limited.saved === limitedSaved && limited.movedTogether === limitedSaved
+            && limited.copiedOthers === '0' && limited.copiedOwn === '1' && limited.copyOpens && limited.closed === `changed to:0:${limitedId}` && limited.rejected
+            && limited.others === false && limited.own === true && limited.moved === limitedMoved && limited.undo === false && limited.undone === limitedMoved,
+            JSON.stringify(limited));
+
         // 全角の ＜ ＞ は、ツリーでは半角で出る。[+children+] は、行のひな形で題名より後ろにあるタグ（前にあるタグは、エスケープが無くても化けない）。
         // 接続の文字コードに左右されないよう、16 進で入れる
         sql(`UPDATE ${contentTable} SET pagetitle=CONVERT(0x${Buffer.from('＜b＞[+id+][+children+]').toString('hex')} USING utf8mb4) WHERE id=99918`);

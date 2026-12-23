@@ -47,6 +47,9 @@ $tvTemplate = doc('template');
 $tmplVars = getTmplvars(any_intvar('id'), $tvTemplate);
 $docObject += $tmplVars;
 
+// 保存（a=5）と同じに、保存されている値で確かめる（差し戻しの入力を重ねる前）
+checkViewUnpubDocPerm(doc('published'), doc('editedby'));// Only a=27
+
 manager()->saveFormValues();
 $docObject = mergeReloadValues($docObject);
 
@@ -70,8 +73,6 @@ if ((int)doc('template') !== (int)$tvTemplate) {
 
 global $template; // For plugins (ManagerManager etc...)
 $template = doc('template');
-
-checkViewUnpubDocPerm(doc('published'), doc('editedby'));// Only a=27
 
 sessionv('*itemname', doc('pagetitle'));
 
