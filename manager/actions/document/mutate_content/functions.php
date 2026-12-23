@@ -511,10 +511,10 @@ function abort_if_document_form_denied($id)
         abort_if_invalid_id(anyv('id'), true);
         // 開けない理由の判定は ManagerAPI の documentEditorDenial()（QuickManager と同じ）。理由ごとに出し分ける
         $denial = manager()->documentEditorDenial($id);
-        if ($denial === 'no_permission' && $i == 27) {
+        if (in_array($denial, ['no_permission', 'unpublished'], true) && $i == 27) {
             $modx->config['remember_last_tab'] = 0;
         }
-        if ($i == 27 && in_array($denial, ['', 'document_group'], true)) {
+        if ($i == 27 && in_array($denial, ['', 'document_group', 'unpublished'], true)) {
             // 範囲と view_document を通った後（文書グループの確認の前）にロックを外す
             manager()->remove_locks('27');
         }
@@ -526,8 +526,8 @@ function abort_if_document_form_denied($id)
             alert()->dumpError();
         }
     } elseif ($i == 72 || $i == 4) {
-        // 新規作成。作成先の親の範囲は保存の処理が確かめる。id を付けた要求は文書を読むので、その文書の範囲をここで確かめる
-        if ((int)$id && !manager()->isInAllowedParents($id)) {
+        // 新規作成。作成先の親の範囲は保存の処理が確かめる。id を付けた要求は文書を読んで欄に出すので、編集画面と同じ条件で確かめる
+        if ((int)$id && !manager()->canOpenDocumentEditor($id)) {
             alert()->setError(3);
             alert()->dumpError();
         }
@@ -659,18 +659,6 @@ function mergeReloadValues($docObject)
             : '';
     }
     return $docObject;
-}
-
-function checkViewUnpubDocPerm($published, $editedby)
-{
-    if (manager()->action != 27 || manager()->canOpenUnpublished($published, $editedby)) {
-        return;
-    }
-
-    global $modx;
-    $modx->config['remember_last_tab'] = 0;
-    alert()->setError(3);
-    alert()->dumpError();
 }
 
 // increase menu index if this is a new document

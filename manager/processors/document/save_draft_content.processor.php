@@ -15,12 +15,8 @@ if (!$id) {
     alert()->dumpError();
     return;
 }
-if (!evo()->checkPermissions($id)) {
-    alert()->setError(3);
-    alert()->dumpError();
-    return;
-}
-if (!manager()->isInAllowedParents($id)) {
+// 下書きの画面（a=131）と同じ条件
+if (!manager()->canOpenDocumentEditor($id)) {
     alert()->setError(3, lang('access_permission_denied'));
     alert()->dumpError();
     return;

@@ -1983,7 +1983,7 @@ class DocAPI
 
     /**
      * 文書を非公開にし、1 件ずつ OnDocUnPublished（type=manual）を発火してから、キャッシュを消す。
-     * 過ぎた公開日は外す（予約の反映で公開し直さないように）
+     * 過ぎた公開日は外す（予約の反映で公開し直さないように）。すでに未公開の文書は、何も変えず、イベントも出さない
      *
      * @param array $ids 確かめたあとの文書の ID（unpublishCheck() が理由を返すものは渡さない）
      */
@@ -1992,14 +1992,18 @@ class DocAPI
         $ids = array_values(array_unique(array_map('intval', $ids)));
         $now = request_time();
         foreach ($ids as $id) {
-            $doc = db()->getRow(db()->select('pub_date', '[+prefix+]site_content', 'id=' . $id));
+            $doc = db()->getRow(db()->select('published, pub_date', '[+prefix+]site_content', 'id=' . $id));
+            // すでに未公開なら、最後に編集した人も変えない（未公開の文書を開けるかは editedby で決まる）
+            if (!$doc || !(int)$doc['published']) {
+                continue;
+            }
             $field = [
                 'published' => 0,
                 'publishedby' => 0,
                 'publishedon' => 0,
                 'editedon' => $now,
                 'editedby' => (int)evo()->getLoginUserID(),
-            ] + EvoPublishSchedule::manualDates(false, (int)($doc['pub_date'] ?? 0), 0, $now);
+            ] + EvoPublishSchedule::manualDates(false, (int)$doc['pub_date'], 0, $now);
             if (!db()->update($field, '[+prefix+]site_content', 'id=' . $id)) {
                 exit('An error occured while attempting to unpublish the document.');
             }

@@ -14,11 +14,8 @@ if (!$docid) {
     alert()->setError(2);
     alert()->dumpError();
 }
-if (!evo()->checkPermissions($docid)) {
-    alert()->setError(3);
-    alert()->dumpError();
-}
-if (!manager()->isInAllowedParents($docid)) {
+// 下書きの画面（a=131）と同じ条件
+if (!manager()->canOpenDocumentEditor($docid)) {
     alert()->setError(3, lang('access_permission_denied'));
     alert()->dumpError();
 }

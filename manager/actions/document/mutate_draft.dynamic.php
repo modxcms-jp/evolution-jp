@@ -65,8 +65,6 @@ $modx->event->vars = [];
 global $template; // For plugins (ManagerManager etc...)
 $template = doc('template');
 
-checkViewUnpubDocPerm(doc('published'), doc('editedby')); // Only a=27
-
 sessionv('*itemname', doc('pagetitle'));
 
 $body = [];
