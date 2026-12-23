@@ -72,7 +72,7 @@
 if ($modx->event->name === 'OnManagerNodePrerender' && $modx->event->params['id'] == 12) {
     $title = $modx->event->params['nodetitleDisplay'];
     $modx->event->cm->setParam('nodetitleDisplay', $title . ' ★');
-    $modx->event->cm->setParam('icon', 'media/style/common/images/icons/information.png');
+    $modx->event->cm->setParam('icon', 'media/style/common/images/icons/info.svg');
 }
 ```
 

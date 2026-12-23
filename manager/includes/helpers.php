@@ -1564,7 +1564,7 @@ function manager_style_image_path($subdir = '')
  * テーマの画像 1 つのパス（manager/ からの相対）。自前の images/ を持つテーマにそのファイルが無ければ、共通の画像のパスを返す。
  * 本体があとから足した画像を、足す前に作られたテーマでも出すために使う
  *
- * @param string $file images/ からの相対パス（例: icons/32x/template.png）
+ * @param string $file images/ からの相対パス（例: icons/large/template.svg）
  */
 function manager_style_image_file(string $file): string
 {

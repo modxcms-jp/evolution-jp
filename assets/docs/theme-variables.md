@@ -106,7 +106,7 @@
 | --- | --- | --- |
 | `--mutate-field-title-color` | 欄の名前の文字の色（太さは `bold`）。全画面の見出し（文書・設定・ユーザーなど）で同じ | `--color-warning` |
 | `--comment-color` / `--comment-p-color` | 説明の文字の色（`p.comment` は `.9em`） | `--gray-500` / `--comment-color` |
-| `--datepicker-icon` / `--datepicker-icon-focus` | 日付の欄のカレンダーのアイコン（`url()`）。ふだんと入力中 | `common/images/misc/date-icon.png` / `date-icon-focus.png` |
+| `--datepicker-icon` / `--datepicker-icon-focus` | 日付の欄のカレンダーのアイコン（`url()`）。ふだんと入力中 | `common/images/icons/calendar.svg` / `calendar_focus.svg` |
 | `--readonly-bg` | 読み取り専用の欄の地 | `#eee` |
 
 ## ページの見出し

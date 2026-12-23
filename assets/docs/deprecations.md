@@ -560,7 +560,7 @@ PR・Issue: #2130
 - 一覧の「〜を作成」ボタンは、新規作成の権限（`new_template` など）がある人にだけ出る。前は、編集の権限だけの人にも出て、押すと権限のエラーになった
 - メニューの項目 `element_management` は無くなり、`template_list`・`tmplvar_list`・`chunk_list`・`snippet_list`・`plugin_list`・`category_list`（カテゴリー一覧。メニューの表示名は「カテゴリー」）の 6 つになった。メニューの項目と並びは本体が決める（設定 `topmenu_element` は廃止した。下の「管理画面のメニューの設定（topmenu_*）」）。独自の並びにしていたサイトも、アップデートのあとは本体の並びで、メニュー「エレメント」に 5 つの一覧とカテゴリー一覧が出る
 - ダッシュボードの「エレメント管理」のアイコンは無くなり、`[+iconElements+]` と旧式の `[+ResourcesIcon+]` は、開ける一覧のアイコン（種類ごとの 5 つ。権限で出し分ける。カテゴリー一覧はメニューだけで、アイコンは無い）を並べて出す。プレースホルダの名前とテーマの設定 `iconElements` は変えていないので、`manager_welcome_tpl` で差し替えたテンプレートは書き換えなくてよい（アイコンが 1 つから最大 5 つに増える）。同梱の `welcome.tpl` は、`[+iconElements+]` を独立した行にした
-- ダッシュボードの種類ごとのアイコンは、32×32 の画像 `template.png`・`tmplvar.png`・`chunk.png`・`snippet.png`・`plugin.png`（`elements.png` はダッシュボードで使わなくなった）。自前の `images/` を持つテーマは、`images/icons/32x/` にその名前の画像を置くとテーマの画像が使われ、置かなければ共通の画像（`media/style/common/images/icons/32x/`）が使われる（判定は `manager_style_image_file()`。`[+iconElements+]` と `[+ResourcesIcon+]` のどちらも同じ）。`$_style` には、同じ判定で決めたパスが `icons_template_large`・`icons_tmplvar_large`・`icons_chunk_large`・`icons_snippet_large`・`icons_plugin_large` として入る
+- ダッシュボードの種類ごとのアイコンは、32×32 の画像 `template.svg`・`tmplvar.svg`・`chunk.svg`・`snippet.svg`・`plugin.svg`（`elements.png` は無くなった）。自前の `images/` を持つテーマは、`images/icons/large/` にその名前の画像を置くとテーマの画像が使われ、置かなければ共通の画像（`media/style/common/images/icons/large/`）が使われる（判定は `manager_style_image_file()`。`[+iconElements+]` と `[+ResourcesIcon+]` のどちらも同じ）。`$_style` には、同じ判定で決めたパスが `icons_template_large`・`icons_tmplvar_large`・`icons_chunk_large`・`icons_snippet_large`・`icons_plugin_large` として入る
 - 自前の `welcome.php` を持つ外のテーマは、`iconElements()` が `index.php?a=76` を直書きしていると、アイコンの行き先が「まだ実装されていない機能」の画面になる。共通の `welcome.php`（`manager/media/style/common/welcome.php`）と同じく、`EvoElementList::entrances()` を回してアイコンを並べる形に直す（返すのは種類ごとの 5 つ）
 - 権限が無くてアイコンが 1 つも出ない行（`<div class="dashboard-buttons">` の中が空）は、出さなくなった
 - 英語の言語キー `delete_category` を、確認の文（`Are you sure you want to delete this category name?`）からリンクの名前（`Delete category name`）に変えた（日本語は「カテゴリー名を削除」のまま）。確認の文は `confirm_delete_category`
@@ -724,6 +724,20 @@ PR・Issue: #2356
 - 状態の字の色の既定値を濃くし、非公開は斜体でも表す（`theme-variables.md` の「ツリー」）
 
 PR・Issue: #2335・#2363
+
+### ツリー以外のアイコン
+
+ツリーの上のボタンの帯・メニュー・ダッシュボード・各画面のボタン・ファイルブラウザーのアイコンを、リソースのアイコンと同じ線の SVG で描き直した。小さいアイコン（16×16）は灰色で、消す操作だけ赤。ダッシュボードの大きいアイコン（32×32）は、種類ごとの色と薄い塗りを付けた。警告: なし。
+
+- `common/images/icons/` の PNG・GIF と `32x/` のフォルダー、`common/images/misc/` の日付の欄の画像（`date-icon.png`・`date-icon-focus.png`・`datefocus.gif`・`datenofocus.gif`）は無くなった。既存のサイトに残る画像は、アップデートのマイグレーションが消す（`EvoRetiredFiles` の `manager_icon_images`）。モジュールのアイコンやプラグインのメニューに `media/style/common/images/icons/` の PNG・GIF（information の png など）のパスを書いていると、画像が出なくなる。`info.svg` のような今の画像か、サイト側に置いた画像に替える
+- 自前の `images/icons/` を持つテーマは、`edit.svg` や、`large/` の中の `newdoc.svg` のような同じ名前の画像を置くとそれが使われ、無いものは共通の画像になる（判定は `manager_style_image_file()`。キーと画像の名前の対応は `manager/media/style/common/style.defaults.php`）
+- 使っていなかった `style()` のキーを消した: `show_tree`・`icons_add`・`icons_cal`・`icons_cancel`・`icons_close`・`icons_date`・`icons_delete_document`・`icons_elements_large`・`icons_email`・`icons_folder`・`icons_home`・`icons_new_weblink`・`icons_resource_overview`・`icons_view_document`
+- `icons_tooltip_over` は `icons_tooltip` にまとめた。`icons_loading_doc_tree`・`icons_working` は消し、上部のメニューの「処理中」は CSS の輪（`.evo-loading-spinner`）にした
+- 右上のユーザーのボタンのアイコンは、`img` でなく、文字の色で塗る `.supplementalNav__icon` になった（`icons_user` は一覧などで使う）
+- メニューの使える項目と、ボタンの中の画像を薄くする CSS（`opacity`）をやめた
+- `manager_welcome_tpl` で差し替えたダッシュボードのテンプレートに `[+style_icons_path+]error.png` があると、設定の確認の警告の画像が出なくなる。`[+configcheck_icon+]` に替える
+
+PR・Issue: #2357
 
 ## 1.3 で消した・変えたもの
 

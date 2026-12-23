@@ -122,6 +122,11 @@
         color: var(--button-primary-color, var(--color-text-inverse, #fff));
     }
 
+    /* 灰色の線のアイコンは濃い地に沈むので、白くする */
+    :is(.button.primary, .actionButtons :is(li.primary a, a.primary, a.default)) img {
+        filter: brightness(0) invert(1);
+    }
+
     :is(.button.primary, .actionButtons :is(li.primary a, a.primary, a.default)):hover {
         border-color: var(--button-primary-hover-border-color, var(--button-primary-border-color, transparent));
         background: var(--button-primary-hover-bg, var(--color-primary-hover-start, var(--color-primary, #375665)));
@@ -174,15 +179,15 @@
         cursor: not-allowed;
     }
 
-    /* 既定値に戻すボタン（要素のプロパティの表。element-properties.js）。アイコンは images/icons/undo.svg を、リンクの色で塗る。
+    /* 既定値に戻すボタン（要素のプロパティの表。element-properties.js）。アイコンは images/icons/restore.svg を、リンクの色で塗る。
        既定値と違う行だけ出す（hidden を付けたものは出さない） */
     .evo-prop-reset {
         width: 16px;
         height: 16px;
         margin-left: var(--space-1, 4px);
         background: var(--color-link, #3b6ea5);
-        -webkit-mask: url(images/icons/undo.svg) center / contain no-repeat;
-        mask: url(images/icons/undo.svg) center / contain no-repeat;
+        -webkit-mask: url(images/icons/restore.svg) center / contain no-repeat;
+        mask: url(images/icons/restore.svg) center / contain no-repeat;
         vertical-align: middle;
     }
 
