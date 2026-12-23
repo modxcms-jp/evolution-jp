@@ -1047,6 +1047,8 @@ function check(name, ok, detail = '') {
             const data = new FormData(document.querySelector('form#mutate'));
             data.set('id', id);
             data.set('pagetitle', title);
+            // 流用したフォームのエイリアスのままだと、重なりで断られて、権限の確かめまで見られない
+            data.set('alias', 'smoke-saved-' + id);
             await fetch('index.php', { method: 'POST', body: data });
         }, [id, title]);
         await limitedSave(99952, 'changed others');
