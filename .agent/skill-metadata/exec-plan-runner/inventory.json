@@ -799,6 +799,22 @@
             "added_at": "2026-12-23T15:31:00+09:00",
             "last_used_at": "2026-12-23T15:31:00+09:00",
             "source": "2026-12-23-document-parser-trait-split-001"
+        },
+        {
+            "id": "change-101",
+            "location": ".agent/agents/tester.md",
+            "status": "adopted",
+            "added_at": "2026-12-23T18:00:00+09:00",
+            "last_used_at": "2026-12-23T18:00:00+09:00",
+            "source": "2026-12-23-resource-tree-foundation-001"
+        },
+        {
+            "id": "change-102",
+            "location": ".agent/agents/planner.md",
+            "status": "adopted",
+            "added_at": "2026-12-23T18:00:00+09:00",
+            "last_used_at": "2026-12-23T18:00:00+09:00",
+            "source": "2026-12-23-resource-tree-foundation-001"
         }
     ]
 }
