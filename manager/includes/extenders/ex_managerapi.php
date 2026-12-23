@@ -361,7 +361,7 @@ class ManagerAPI
 
     /**
      * 未公開の文書の編集画面を開けるか。view_unpublished が無い利用者は、自分が最後に編集したものだけを開ける。
-     * 編集画面（a=27）と保存（a=5）が使う。ID で確かめるときは canOpenUnpublishedAll()
+     * 保存（a=5）が使う。ID で確かめるときは canOpenUnpublishedAll()
      *
      * @param mixed $published 文書の published
      * @param mixed $editedby 文書の editedby
@@ -373,7 +373,7 @@ class ManagerAPI
 
     /**
      * canOpenUnpublished() を、複数の文書について 1 回の問い合わせで確かめる。1 つでも開けなければ false。
-     * 移動（a=52）と、子孫も含めた複製（a=94）が使う
+     * 編集・下書きの画面と下書きの処理・移動（a=52）・子孫も含めた複製（a=94）が使う
      *
      * @param int[] $docIds
      */

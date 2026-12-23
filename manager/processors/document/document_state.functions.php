@@ -191,6 +191,10 @@ function docUnpublishExecute($id)
 {
     $id = (int)$id;
     $doc = db()->getObject('site_content', "id='{$id}'");
+    // view_unpublished の無い利用者は、すでに未公開の文書を何も変えない（未公開の文書を開けるかは editedby で決まる）
+    if (!$doc->published && !evo()->hasPermission('view_unpublished')) {
+        return;
+    }
     $field = ['published' => 0];
     if ($doc->pub_date < time()) {
         $field['pub_date'] = 0;

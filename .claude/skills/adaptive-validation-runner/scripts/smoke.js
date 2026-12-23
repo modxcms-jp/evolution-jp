@@ -125,11 +125,12 @@ function check(name, ok, detail = '') {
             movedAliases['99922-foo'] === '移す:99921' && movedAliases['99922'] === '断る:0', JSON.stringify(movedAliases));
 
         // 2-4. 未公開のリソースを見る権限（view_unpublished）の無い利用者。ほかの人が最後に編集した未公開のリソースは、
-        // 編集画面と同じく、保存（a=5）・移動（a=52）・複製（a=94）でも断る
+        // 編集画面と同じく、保存（a=5）・移動（a=52）・複製（a=94）・下書き（a=128〜134）でも断る
         const limitedId = 99992;
         const limitedIds = '99951,99952,99953,99954,99955';
         const dropLimited = () => sql(`DELETE FROM ${config.tablePrefix}manager_users WHERE id=${limitedId}; DELETE FROM ${config.tablePrefix}user_attributes WHERE internalKey=${limitedId};
-            DELETE FROM ${config.tablePrefix}user_roles WHERE id=${limitedId}; DELETE FROM ${contentTable} WHERE id IN (${limitedIds}) OR createdby=${limitedId}`);
+            DELETE FROM ${config.tablePrefix}user_roles WHERE id=${limitedId}; DELETE FROM ${contentTable} WHERE id IN (${limitedIds}) OR createdby=${limitedId};
+            DELETE FROM ${config.tablePrefix}site_revision WHERE elmid IN (${limitedIds})`);
         const limited = {};
         try {
             dropLimited();
@@ -164,6 +165,31 @@ function check(name, ok, detail = '') {
             const limitedPost = (url, data) => limitedPage.evaluate(async ([url, data]) => {
                 await (await Evo.post(url, data)).text();
             }, [url, data]);
+            // 下書き: 画面・保存・採用・採用の画面・削除・予約の取り消しも、開けないものは断る。自分が編集したものは、下書きを保存して採用できる
+            const limitedDrafts = () => sql(`SELECT COALESCE(GROUP_CONCAT(CONCAT(elmid,':',status) ORDER BY elmid), '') FROM ${config.tablePrefix}site_revision WHERE elmid IN (${limitedIds})`);
+            const limitedOpens = url => limitedPage.evaluate(async url => (await (await fetch(url)).text()).includes('id="mutate"'), url);
+            const limitedDraft = (id, title) => limitedPost('index.php?a=128', { id, parent: 99951, pagetitle: title, content: 'draft', stay: '' });
+            limited.draftForms = [await limitedOpens('index.php?a=131&id=99952'), await limitedOpens('index.php?a=133&id=99952'),
+                await limitedOpens('index.php?a=131&id=99953'), await limitedOpens('index.php?a=133&id=99953')].join();
+            await limitedDraft(99952, 'draft others');
+            await limitedDraft(99953, 'draft own');
+            limited.drafts = limitedDrafts();
+            // ほかの人が作った下書き（予約中）
+            sql(`REPLACE INTO ${config.tablePrefix}site_revision (element, elmid, version, status, content, pub_date) SELECT element, 99952, version, 'standby', content, 2000000000 FROM ${config.tablePrefix}site_revision WHERE elmid=99953`);
+            await limitedPost('index.php?a=134&id=99952', {});
+            await limitedPost('index.php?a=129', { id: 99952, publishoption: 'now' });
+            await limitedPost('index.php?a=130', { id: 99952 });
+            await limitedPost('index.php?a=129', { id: 99953, publishoption: 'now' });
+            limited.adopted = limitedDrafts() + ' ' + limitedState();
+            // すでに未公開のものを「非公開」にしても、最後に編集した人は変わらない（変わると、開けるようになる）。公開中のものは非公開になる
+            await limitedPost('index.php?a=62&id=99952', {});
+            await limitedPost('index.php?a=62&id=99954', {});
+            limited.editor = sql(`SELECT GROUP_CONCAT(CONCAT(published,':',editedby) ORDER BY id) FROM ${contentTable} WHERE id IN (99952,99954)`);
+            sql(`UPDATE ${contentTable} SET published=1, editedby=1 WHERE id=99954`);
+            // 新規作成の画面に ID を付けても、開けないものの中身は出ない
+            limited.newForms = [await limitedOpens('index.php?a=4&id=99952'), await limitedOpens('index.php?a=4&id=99953'), await limitedOpens('index.php?a=4')].join();
+            // 採用で最後に編集した人と題名が変わるので、このあとの確かめの前提に戻す
+            sql(`UPDATE ${contentTable} SET pagetitle='changed own', published=0, editedby=${limitedId} WHERE id=99953`);
             // 複製: 開けないもの（子も含む）は断る。自分が開けるものは複製でき、すぐに開ける
             const limitedCopies = () => sql(`SELECT COUNT(*) FROM ${contentTable} WHERE createdby=${limitedId}`);
             await limitedPost('index.php?a=94&id=99952', {});
@@ -187,9 +213,12 @@ function check(name, ok, detail = '') {
             dropLimited();
         }
         const limitedSaved = '99952:99951:smoke others 99953:99951:changed own 99954:99951:smoke public';
-        check('未公開のリソース: 見る権限の無い利用者は、ほかの人が最後に編集したものを開けず、保存も移動も複製もできない。自分が編集したものと公開中のものはできる',
+        check('未公開のリソース: 見る権限の無い利用者は、ほかの人が最後に編集したものを開けず、保存も移動も複製も、下書きの保存や採用もできない。自分が編集したものと公開中のものはできる',
             limited.othersForm === 0 && limited.ownForm === 1 && limited.saved === limitedSaved && limited.movedTogether === limitedSaved
             && limited.copiedOthers === '0' && limited.copiedOwn === '1' && limited.copyOpens && limited.closed === `changed to:0:${limitedId}`
+            && limited.draftForms === 'false,false,true,true' && limited.drafts === '99953:draft' && limited.editor === `0:1,0:${limitedId}`
+            && limited.newForms === 'false,true,true'
+            && limited.adopted === '99952:standby 99952:99951:smoke others 99953:99951:draft own 99954:99951:smoke public'
             && limited.moved === '99952:99951:smoke others 99953:99955:changed own 99954:99955:smoke public',
             JSON.stringify(limited));
 

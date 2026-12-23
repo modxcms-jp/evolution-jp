@@ -49,9 +49,6 @@ $tvTemplate = doc('template');
 $tmplVars = getTmplvars(request_intvar('id'), $tvTemplate, $docgrp);
 $docObject += $tmplVars;
 
-// 保存（a=5）と同じに、保存されている値で確かめる（差し戻しの入力を重ねる前）
-checkViewUnpubDocPerm(doc('published'), doc('editedby'));// Only a=27
-
 manager()->saveFormValues();
 $docObject = mergeReloadValues($docObject);
 

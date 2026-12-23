@@ -563,6 +563,13 @@ function checkPermissions($id)
         alert()->setError(3);
         alert()->dumpError();
     }
+
+    // 編集・下書きの画面と、id を付けた新規作成（文書を読んで欄に出す）は、保存されている値で同じ条件を確かめる
+    if ((int)$id && !manager()->canOpenUnpublishedAll([$id])) {
+        $modx->config['remember_last_tab'] = 0;
+        alert()->setError(3);
+        alert()->dumpError();
+    }
 }
 
 function checkDocLock($id)
@@ -688,18 +695,6 @@ function mergeReloadValues($docObject)
             : '';
     }
     return $docObject;
-}
-
-function checkViewUnpubDocPerm($published, $editedby)
-{
-    if (manager()->action != 27 || manager()->canOpenUnpublished($published, $editedby)) {
-        return;
-    }
-
-    global $modx;
-    $modx->config['remember_last_tab'] = 0;
-    alert()->setError(3);
-    alert()->dumpError();
 }
 
 // increase menu index if this is a new document
