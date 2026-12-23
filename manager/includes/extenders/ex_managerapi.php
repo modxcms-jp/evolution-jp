@@ -360,6 +360,42 @@ class ManagerAPI
     }
 
     /**
+     * 未公開の文書の編集画面を開けるか。view_unpublished が無い利用者は、自分が最後に編集したものだけを開ける。
+     * 編集画面（a=27）と保存（a=5）が使う。ID で確かめるときは canOpenUnpublishedAll()
+     *
+     * @param mixed $published 文書の published
+     * @param mixed $editedby 文書の editedby
+     */
+    public function canOpenUnpublished($published, $editedby): bool
+    {
+        return $published || evo()->hasPermission('view_unpublished') || evo()->getLoginUserID() == $editedby;
+    }
+
+    /**
+     * canOpenUnpublished() を、複数の文書について 1 回の問い合わせで確かめる。1 つでも開けなければ false。
+     * 移動（a=52）と、子孫も含めた複製（a=94）が使う
+     *
+     * @param int[] $docIds
+     */
+    public function canOpenUnpublishedAll(array $docIds): bool
+    {
+        if (!$docIds || evo()->hasPermission('view_unpublished')) {
+            return true;
+        }
+        $rs = db()->select(
+            'published, editedby',
+            '[+prefix+]site_content',
+            sprintf('id IN (%s)', implode(',', array_map('intval', $docIds)))
+        );
+        while ($row = db()->getRow($rs)) {
+            if (!$this->canOpenUnpublished($row['published'], $row['editedby'])) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
      * 管理画面の利用者のパスワードを保存用のハッシュにする（作り方は EvoPasswordPolicy::hash()）
      */
     public function hashPassword($password)
