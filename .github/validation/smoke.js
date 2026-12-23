@@ -1618,6 +1618,33 @@ function check(name, ok, detail = '') {
                     kept === 1 && saved(99933, 'pagetitle') === 'smoke renamed B' && (await page.locator('#mainPane').textContent()).includes('smoke renamed B') && /a=3&id=99933/.test(page.url()),
                     JSON.stringify({ kept, title: saved(99933, 'pagetitle'), url: page.url() }));
 
+                // 選んでいる行のクリック（リソースとフォルダー）。ほかの行のダブルクリックと、選んでいる行での Enter は開くだけ
+                const clickShown = async id => {
+                    // 前のクリックとまとめてダブルクリックと数えられないように、間を空ける
+                    await page.waitForTimeout(700);
+                    await label(id).click();
+                    const value = await input.waitFor({ timeout: 5000 }).then(() => input.inputValue(), () => null);
+                    await page.keyboard.press('Escape');
+                    return value;
+                };
+                await label(99932).dblclick();
+                await waitForIdle(page);
+                await row(99932).focus();
+                await page.keyboard.press('Enter');
+                await waitForIdle(page);
+                await page.waitForTimeout(500);
+                const openedOnly = await input.count() === 0;
+                const clickUrl = page.url();
+                const byClick = await clickShown(99932);
+                await page.waitForTimeout(700);
+                await label(99931).click();
+                await waitForIdle(page);
+                const folderOpened = /a=120&id=99931/.test(page.url()) && await input.count() === 0;
+                const folderByClick = await clickShown(99931);
+                check('ツリーの名前の変更: 選んでいる行のクリックで始まり（フォルダーも）、ほかの行のダブルクリックと Enter では開くだけ',
+                    openedOnly && /a=27&id=99932/.test(clickUrl) && byClick === 'smoke renamed & <b>1</b>' && folderOpened && folderByClick === 'smoke rename A',
+                    JSON.stringify({ openedOnly, clickUrl, byClick, folderOpened, folderByClick, url: page.url() }));
+
                 // 本文の欄にフォーカスがあるときの F2 と、未保存・編集中・ゴミ箱
                 await page.goto(config.manager + 'index.php?a=27&id=99933');
                 await waitForIdle(page);

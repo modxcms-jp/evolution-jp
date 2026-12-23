@@ -38,7 +38,13 @@
             saveFolderState();
             syncTreeToggleAll();
         },
-        activate: node => activateTreeRow(node.dataset),
+        activate: function (node, event) {
+            if (!isRenameClick(node, event)) {
+                activateTreeRow(node.dataset);
+            } else if (event.detail === 1) {
+                startRename(node);
+            }
+        },
         menu: openTreeMenu,
         current: function () {
             var doc = paneDocument();
@@ -803,11 +809,15 @@
         refreshTreeInPlace({reveal: result.id, revealIn: result.to, inserted: inserted && result.from !== result.to});
     }
 
+    // 本文がリソースの画面（概要・編集・子リソースの一覧）なら、そのリソースの ID。ほかの画面では null
+    function shownDocumentId() {
+        var params = new URL(window.location.href).searchParams;
+        return ['3', '27', '120'].indexOf(params.get('a')) === -1 ? null : parseInt(params.get('id'), 10) || 0;
+    }
+
     // 本文が、動いた・名前の変わったリソース（ids。親も含める）の画面なら新しくする。ほかの画面は触らない（書きかけの入力を残す）
     function syncPaneAfterChange(ids) {
-        var params = new URL(window.location.href).searchParams;
-        var shown = parseInt(params.get('id'), 10) || 0;
-        if (['3', '27', '120'].indexOf(params.get('a')) === -1 || ids.indexOf(shown) === -1) {
+        if (ids.indexOf(shownDocumentId()) === -1) {
             return;
         }
         // 別の画面への移動・保存の応答を待っているときに取り直すと、その結果を捨ててしまう
@@ -896,7 +906,7 @@
     EvoTreeDnd.bind(resourceTreeDragRules);
 
     // ---- 名前の変更 ----
-    // F2 か右クリックの「名前を変更」で、行の名前を入力欄に替える（欄の動きは tree-rename.js）。変えるのは、ツリーに出ている名前の元の項目
+    // F2・選んでいる行のクリック・右クリックの「名前を変更」で、行の名前を入力欄に替える（欄の動きは tree-rename.js）。変えるのは、ツリーに出ている名前の元の項目
     // （題名・メニュータイトル・エイリアス）。どの項目かと今の値は、始めるときにサーバーから取る（a=147。rename_document.processor.php）。
     // 行に出ている文字は、保存されている値と違うことがある（エイリアスの .html、全角・半角など）
 
@@ -966,6 +976,13 @@
         if (result.warning) {
             EvoDialog.alert(result.warning.message, result.warning.title, null, {icon: 'warning'});
         }
+    }
+
+    // 名前の変更として扱うクリックか。本文で開いていて、選んでいる行をマウスで押したとき（ダブルクリックの 2 回目も含む。
+    // 開き直しも、2 度目の開始もしないため）。Enter・Space（detail が 0）とゴミ箱の中のリソースは、開く動きのまま
+    function isRenameClick(node, event) {
+        return event.detail > 0 && treeConfig.canRename && tree.ca === 'open' && node.dataset.deleted !== '1'
+            && rows.selectedRow() === rows.rowOf(node) && shownDocumentId() === treeNodeId(node);
     }
 
     // F2 で名前を変える行。フォーカスのある行、無ければ選んでいる行（本文で開いているリソース）
