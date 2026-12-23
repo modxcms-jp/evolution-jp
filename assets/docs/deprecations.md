@@ -734,7 +734,8 @@ PR・Issue: #2335・#2363
 - 使っていなかった `style()` のキーを消した: `show_tree`・`icons_add`・`icons_cal`・`icons_cancel`・`icons_close`・`icons_date`・`icons_delete_document`・`icons_elements_large`・`icons_email`・`icons_folder`・`icons_home`・`icons_new_weblink`・`icons_resource_overview`・`icons_view_document`
 - `icons_tooltip_over` は `icons_tooltip` にまとめた。`icons_loading_doc_tree`・`icons_working` は消し、上部のメニューの「処理中」は CSS の輪（`.evo-loading-spinner`）にした
 - 右上のユーザーのボタンのアイコンは、`img` でなく、文字の色で塗る `.supplementalNav__icon` になった（`icons_user` は一覧などで使う）
-- メニューの項目とボタンの帯の中の画像を薄くする CSS（`opacity`）をやめた
+- メニューの使える項目と、ボタンの中の画像を薄くする CSS（`opacity`）をやめた
+- `manager_welcome_tpl` で差し替えたダッシュボードのテンプレートに `[+style_icons_path+]error.png` があると、設定の確認の警告の画像が出なくなる。`[+configcheck_icon+]` に替える
 
 PR・Issue: #2357
 

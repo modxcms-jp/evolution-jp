@@ -122,6 +122,11 @@
         color: var(--button-primary-color, var(--color-text-inverse, #fff));
     }
 
+    /* 灰色の線のアイコンは濃い地に沈むので、白くする */
+    :is(.button.primary, .actionButtons :is(li.primary a, a.primary, a.default)) img {
+        filter: brightness(0) invert(1);
+    }
+
     :is(.button.primary, .actionButtons :is(li.primary a, a.primary, a.default)):hover {
         border-color: var(--button-primary-hover-border-color, var(--button-primary-border-color, transparent));
         background: var(--button-primary-hover-bg, var(--color-primary-hover-start, var(--color-primary, #375665)));

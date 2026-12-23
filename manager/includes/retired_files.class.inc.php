@@ -285,7 +285,7 @@ class EvoRetiredFiles
                     'sitemap.png',
                 ],
             ],
-            // ツリー以外のアイコンの PNG・GIF。1.2.0J〜1.3.x が配布した。common/images/icons/ の SVG にした（#2357）
+            // ツリー以外のアイコンと、使わなくなった misc/ などの画像。1.2.0J〜1.3.x が配布した。アイコンは common/images/icons/ の SVG にした（#2357）
             'manager_icon_images' => [
                 'dir' => 'manager/media/style/common/images/',
                 'files' => [
@@ -377,6 +377,13 @@ class EvoRetiredFiles
                     'misc/date-icon.png',
                     'misc/datefocus.gif',
                     'misc/datenofocus.gif',
+                    'misc/ed_save.gif',
+                    'misc/lock.gif',
+                    'misc/locked.gif',
+                    'misc/mainbg.gif',
+                    'misc/minus.gif',
+                    'misc/plus.gif',
+                    '_session.gif',
                 ],
             ],
             // 同梱の要素の旧い雛形（先頭の DocBlock に定義を書いたもの）。1.0.0J〜1.3.x が配布した。定義は各要素のディレクトリの

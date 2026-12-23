@@ -108,6 +108,10 @@
         vertical-align: middle;
     }
 
+    .cntxMnuItemDisabled img {
+        opacity: .4;
+    }
+
     /* 取り返しのつかない操作（削除など）の項目 */
     .cntxMnuItem.cntxMnuDanger {
         color: var(--color-error, #900);
