@@ -1020,11 +1020,12 @@ function check(name, ok, detail = '') {
             scoped.first === '99911' && scoped.partial === '' && scoped.reloaded === '', JSON.stringify(scoped));
 
         // 未公開のリソースを見る権限（view_unpublished）の無い利用者。ほかの人が最後に編集した未公開のリソースは、
-        // 編集画面と同じく、保存（a=5）・ドラッグでの移動（a=146）・移動の画面（a=52）・移動の「元に戻す」（a=145）・複製（a=94）でも断る
+        // 編集画面と同じく、保存（a=5）・ドラッグでの移動（a=146）・移動の画面（a=52）・移動の「元に戻す」（a=145）・複製（a=94）・下書き（a=128〜134）でも断る
         const limitedId = 99992;
         const limitedIds = '99951,99952,99953,99954,99955';
         const dropLimited = () => sql(`DELETE FROM ${config.tablePrefix}manager_users WHERE id=${limitedId}; DELETE FROM ${config.tablePrefix}user_attributes WHERE internalKey=${limitedId};
-            DELETE FROM ${config.tablePrefix}user_roles WHERE id=${limitedId}; DELETE FROM ${contentTable} WHERE id IN (${limitedIds}) OR createdby=${limitedId}`);
+            DELETE FROM ${config.tablePrefix}user_roles WHERE id=${limitedId}; DELETE FROM ${contentTable} WHERE id IN (${limitedIds}) OR createdby=${limitedId};
+            DELETE FROM ${config.tablePrefix}site_revision WHERE elmid IN (${limitedIds})`);
         dropLimited();
         sql(`INSERT INTO ${config.tablePrefix}manager_users (id, username, password) VALUES (${limitedId}, 'smoke-limited', MD5('${config.adminPassword.replace(/'/g, "''")}'));
             INSERT INTO ${config.tablePrefix}user_attributes (internalKey, fullname, role, email) VALUES (${limitedId}, 'smoke limited', ${limitedId}, 'smoke-limited@example.com');
@@ -1059,6 +1060,26 @@ function check(name, ok, detail = '') {
             const text = await (await Evo.post(url, data)).text();
             try { return JSON.parse(text); } catch (e) { return null; }
         }, [url, data]);
+        // 下書き: 画面・保存・採用・採用の画面・削除・予約の取り消しも、開けないものは断る。自分が編集したものは、下書きを保存して採用できる
+        const limitedDrafts = () => sql(`SELECT COALESCE(GROUP_CONCAT(CONCAT(elmid,':',status) ORDER BY elmid), '') FROM ${config.tablePrefix}site_revision WHERE elmid IN (${limitedIds})`);
+        const limitedOpens = url => limitedPage.evaluate(async url => (await (await fetch(url)).text()).includes('id="mutate"'), url);
+        const limitedDraft = (id, title) => limitedPost('index.php?a=128', { id, pagetitle: title, content: 'draft', stay: '' });
+        limited.draftForms = [await limitedOpens('index.php?a=131&id=99952'), await limitedOpens('index.php?a=133&id=99952'),
+            await limitedOpens('index.php?a=131&id=99953'), await limitedOpens('index.php?a=133&id=99953')].join();
+        await limitedDraft(99952, 'draft others');
+        await limitedDraft(99953, 'draft own');
+        limited.drafts = limitedDrafts();
+        // ほかの人が作った下書き（予約中）
+        sql(`REPLACE INTO ${config.tablePrefix}site_revision (element, elmid, version, status, content, pub_date) SELECT element, 99952, version, 'standby', content, 2000000000 FROM ${config.tablePrefix}site_revision WHERE elmid=99953`);
+        await limitedPost('index.php?a=134&id=99952', {});
+        await limitedPost('index.php?a=129', { id: 99952, publishoption: 'now' });
+        await limitedPost('index.php?a=130', { id: 99952 });
+        await limitedPost('index.php?a=129', { id: 99953, publishoption: 'now' });
+        limited.adopted = limitedDrafts() + ' ' + limitedState();
+        // すでに未公開のものを「非公開」にしても、最後に編集した人は変わらない（変わると、開けるようになる）
+        await limitedPost('index.php?a=62&id=99952', {});
+        limited.editor = sql(`SELECT editedby FROM ${contentTable} WHERE id=99952`);
+        sql(`UPDATE ${contentTable} SET pagetitle='changed own' WHERE id=99953`);
         // 複製: 開けないもの（子も含む）は断る。自分が開けるものは複製でき、すぐに開ける
         const limitedCopies = () => sql(`SELECT COUNT(*) FROM ${contentTable} WHERE createdby=${limitedId}`);
         await limitedPage.evaluate(async () => { for (const id of [99952, 99951]) { await Evo.post('index.php?a=94&id=' + id, {}); } });
@@ -1088,9 +1109,11 @@ function check(name, ok, detail = '') {
         dropLimited();
         const limitedSaved = '99952:99951:smoke others 99953:99951:changed own 99954:99951:smoke public';
         const limitedMoved = '99952:99951:smoke others 99953:99955:changed own 99954:99955:smoke public';
-        check('未公開のリソース: 見る権限の無い利用者は、ほかの人が最後に編集したものを開けず、保存も移動も複製もできない。自分が編集したものと公開中のものはできる',
+        check('未公開のリソース: 見る権限の無い利用者は、ほかの人が最後に編集したものを開けず、保存も移動も複製も、下書きの保存や採用もできない。自分が編集したものと公開中のものはできる',
             limited.othersForm === 0 && limited.ownForm === 1 && limited.saved === limitedSaved && limited.movedTogether === limitedSaved
             && limited.copiedOthers === '0' && limited.copiedOwn === '1' && limited.copyOpens && limited.closed === `changed to:0:${limitedId}` && limited.rejected
+            && limited.draftForms === 'false,false,true,true' && limited.drafts === '99953:draft' && limited.editor === '1'
+            && limited.adopted === '99952:standby 99952:99951:smoke others 99953:99951:draft own 99954:99951:smoke public'
             && limited.others === false && limited.own === true && limited.moved === limitedMoved && limited.undo === false && limited.undone === limitedMoved,
             JSON.stringify(limited));
 

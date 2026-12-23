@@ -15,6 +15,11 @@ if (!$docid) {
     alert()->setError(2);
     alert()->dumpError();
 }
+// 下書きの画面（a=131）・採用の処理（a=129）と同じ条件
+if (!manager()->canOpenDocumentEditor($docid)) {
+    alert()->setError(3, lang('access_permission_denied'));
+    alert()->dumpError();
+}
 
 include_once(MODX_MANAGER_PATH . 'actions/document/mutate_content/functions.php');
 

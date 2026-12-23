@@ -511,10 +511,10 @@ function abort_if_document_form_denied($id)
         abort_if_invalid_id(anyv('id'), true);
         // 開けない理由の判定は ManagerAPI の documentEditorDenial()（QuickManager と同じ）。理由ごとに出し分ける
         $denial = manager()->documentEditorDenial($id);
-        if ($denial === 'no_permission' && $i == 27) {
+        if (in_array($denial, ['no_permission', 'unpublished'], true) && $i == 27) {
             $modx->config['remember_last_tab'] = 0;
         }
-        if ($i == 27 && in_array($denial, ['', 'document_group'], true)) {
+        if ($i == 27 && in_array($denial, ['', 'document_group', 'unpublished'], true)) {
             // 範囲と view_document を通った後（文書グループの確認の前）にロックを外す
             manager()->remove_locks('27');
         }
@@ -659,18 +659,6 @@ function mergeReloadValues($docObject)
             : '';
     }
     return $docObject;
-}
-
-function checkViewUnpubDocPerm($published, $editedby)
-{
-    if (manager()->action != 27 || manager()->canOpenUnpublished($published, $editedby)) {
-        return;
-    }
-
-    global $modx;
-    $modx->config['remember_last_tab'] = 0;
-    alert()->setError(3);
-    alert()->dumpError();
 }
 
 // increase menu index if this is a new document

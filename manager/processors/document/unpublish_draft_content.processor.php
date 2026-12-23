@@ -13,11 +13,8 @@ if (!$id) {
 	alert()->setError(2);
 	alert()->dumpError();
 }
-if (!$modx->checkPermissions($id)) {
-	alert()->setError(3);
-	alert()->dumpError();
-}
-if (!manager()->isInAllowedParents($id)) {
+// 下書きの画面（a=131）と同じ条件
+if (!manager()->canOpenDocumentEditor($id)) {
 	alert()->setError(3, lang('access_permission_denied'));
 	alert()->dumpError();
 }

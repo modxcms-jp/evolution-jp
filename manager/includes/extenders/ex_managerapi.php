@@ -507,7 +507,7 @@ class ManagerAPI
 
     /**
      * 未公開の文書の編集画面を開けるか。view_unpublished が無い利用者は、自分が最後に編集したものだけを開ける。
-     * 編集画面（a=27）・名前の変更（a=147）・保存（a=5）が同じ条件で断る。移動と複製は canOpenUnpublishedAll()
+     * 保存（a=5）と名前の変更（a=147）が使う。ID で確かめるときは canOpenUnpublishedAll()
      *
      * @param mixed $published 文書の published
      * @param mixed $editedby 文書の editedby
@@ -519,7 +519,7 @@ class ManagerAPI
 
     /**
      * canOpenUnpublished() を、複数の文書について 1 回の問い合わせで確かめる。1 つでも開けなければ false。
-     * 移動（moveDenial()）と、子孫も含めた複製（a=94）が使う
+     * 編集・下書きの画面（documentEditorDenial()）・移動（moveDenial()）・子孫も含めた複製（a=94）が使う
      *
      * @param int[] $docIds
      */
@@ -2653,11 +2653,12 @@ class ManagerAPI
 
     /**
      * 文書の編集画面（a=27・131・132）を開けない理由を返す。開けるなら空文字。
-     * 理由の順は、許可するリソースの範囲（isInAllowedParents()）、view_document の権限、文書グループ（canAccessDocument()）。
+     * 理由の順は、許可するリソースの範囲（isInAllowedParents()）、view_document の権限、文書グループ（canAccessDocument()）、
+     * 未公開の文書を開けるか（canOpenUnpublishedAll()。保存されている値で見る）。
      * 入口は理由ごとにエラーの出し方を変える。リクエストの値は読まない
      *
      * @param int|string $docId
-     * @return string 'invalid_id'|'out_of_range'|'no_permission'|'document_group'|''
+     * @return string 'invalid_id'|'out_of_range'|'no_permission'|'document_group'|'unpublished'|''
      */
     public function documentEditorDenial($docId)
     {
@@ -2674,12 +2675,16 @@ class ManagerAPI
         if (!$this->canAccessDocument($docId)) {
             return 'document_group';
         }
+        if (!$this->canOpenUnpublishedAll([$docId])) {
+            return 'unpublished';
+        }
         return '';
     }
 
     /**
      * 文書の編集画面を、この利用者が開けるか（documentEditorDenial() が空か）。
-     * 保存できるかは save_document（呼ぶ側が見る）。QuickManager のボタンの表示と TV の保存が使う
+     * 保存できるかは save_document（呼ぶ側が見る）。QuickManager のボタンの表示と TV の保存、
+     * 下書きの保存・採用・削除・予約の取り消し（a=128・129・130・134）と採用の画面（a=133）が使う
      *
      * @param int|string $docId
      * @return bool
