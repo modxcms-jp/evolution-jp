@@ -1,272 +1,399 @@
-# ExecPlan: DocumentParser の責務別トレイト分割
+# ExecPlan: DocumentParser を責務ごとのトレイトに分け直す
 
 ## Purpose / Big Picture
 
-約9,200行に肥大化したパーサー本体2ファイル（`document.parser.class.inc.php` 約6,350行 + `document.parser.subparser.trait.php` 約2,870行。行数は2026-10-13時点）を責務別のトレイト11本へ機械的に再編し、変更対象の特定・レビュー・AI実装の精度を上げる。外部から見た `$modx` のAPI（メソッド名・シグネチャ・挙動）は一切変えない。
+パーサー本体の 2 ファイル（`manager/includes/document.parser.class.inc.php` 7,253 行と `manager/includes/traits/document.parser.subparser.trait.php` 3,367 行。2026-12-18 の main `56c690f0c` で数えた）を、責務ごとのトレイト 11 本へ移す。直す場所を探す・差分を読む・AI が実装するときに、開くファイルが責務で決まるようにする。外から見た `$modx` の API（メソッドの名前・可視性・static・引数・既定値・処理）は変えない。
 
 ## Progress
 
-- [ ] (2026-07-14) M0: メソッド棚卸しベースラインの作成（コード変更なし）
-- [ ] (2026-07-14) M1: `tv` トレイト分離（TVコマンド・フォーム描画・atBind）
-- [ ] (2026-07-14) M2: `log-error` トレイト分離（logEvent・messageQuit・sendmail 等）
-- [ ] (2026-07-14) M3: `utility` / `misc` 受け皿トレイト分離
-- [ ] (2026-07-14) M4: `url-alias` トレイト分離
-- [ ] (2026-07-14) M5: `auth-user` トレイト分離
-- [ ] (2026-07-14) M6: `cache-config` トレイト分離
-- [ ] (2026-07-14) M7: `document-tree` トレイト分離
-- [ ] (2026-07-14) M8: `element-exec` トレイト分離
-- [ ] (2026-07-14) M9: `tag-parse` トレイト分離
-- [ ] (2026-07-14) M10: `request-response` トレイト分離 + subparser トレイト廃止
+- [x] (2026-07-14) 初版（対応表・11 本の構成・段階の順）
+- [x] (2026-10-13) 自己レビュー: 比べる道具を grep から PHP の Reflection に替えた
+- [x] (2026-12-18) main `56c690f0c` で対応表を作り直した（336 メソッド。消えた 14・増えた 69 を反映）。#1893・#2089・#2074 との並走、着手の条件、PR の分け方、今の検証の道具（`.github/validation/`・`.github/scripts/`・`tests/`）に合わせた
+- [x] (2026-12-18) 本人の判断: 1.3.x へ持っていく直しの扱い。(a) に決まった（#2059 のコメント）
+- [x] (2026-12-18) 着手の条件 1・2: #1893 の PR がすべて main に入った
+- [x] (2026-12-23) main `fa7b7ca74` で対応表を突き合わせた（340 メソッド。増えた 4 を足した）
+- [x] (2026-12-23) PR 1: 下ごしらえ（`recDebugInfo()` のファイル名の判定）・段階 0・段階 1 `tv`・段階 2 `log-error`・段階 3 `utility` と `misc`
+- [ ] PR 2: 段階 0・段階 4 `url-alias`・段階 5 `document-tree`・段階 6 `element-exec`
+- [ ] PR 3: 段階 0・段階 7 `tag-parse`・段階 8 `request-response`（#2074 の実装より前に main へ）
+- [ ] PR 4: 段階 0・段階 9 `auth-user`・段階 10 `cache-config`・段階 11 subparser のトレイトの廃止と片付け（`Closes #2059`）
 
 ## Surprises & Discoveries
 
-- 計画時点の調査より: 現行の `DocumentParserSubParserTrait` は「責務」ではなく「使用頻度が低い関数」という基準で切り離された歴史的経緯を持つ（コミット 211420ad9）。責務が混在しているのは必然であり、本計画で解消する。
-- レビュー指摘で判明: `document.parser.subparser.trait.php` の末尾に `@deprecated` 注記付きの `SubParser` クラスが定義されており、`DocumentParserSubParserTrait` を `use` している。トレイト廃止時にファイルごと削除するとこのクラスも消えるが、リポジトリ内に呼び出し箇所は無く、ユーザー判断によりこのクラスの後方互換は維持しない（詳細はDecision Log）。
-- PHPのトレイトはコンパイル時にクラスへ平坦化されるため、トレイトAの private メソッドをトレイトBやクラス本体から呼べる。よって可視性の変更なしに純粋なメソッド移動だけで分割できる。
-- `evo` CLI の bootstrap（`manager/includes/cli/bootstrap.php` 69–70行）が `new DocumentParser` を実行するため、トレイトのメソッド名衝突（クラス合成時のFatal Error）を CLI 起動だけで検出できる。
-- 2026-10-13 自己レビューで判明: (1) 当初のシグネチャ比較 grep は複数行にまたがる宣言（`renderFormElement`・`getDocuments` 等11件）を拾えず、可視性変更を見逃すため、PHP Reflection による出力へ置き換えた。合成チェックと同じ `require` で動く。(2) 計画作成後に main で private ヘルパー `isHtmlMail`（`sendmail` 専用）が追加されたため、帰属ルール (2) に従い `log-error` へ追記した。
+- (2026-07-14) `DocumentParserSubParserTrait` は「責務」ではなく「使う頻度が低い関数」という基準で切り出したもの（コミット `211420ad9`）。責務が混ざっているのはそのため。
+- (2026-07-14) PHP のトレイトは、使うクラスへ平らに展開される。トレイト A の private メソッドを、トレイト B やクラスの本体から呼べる。可視性を変えずに、メソッドを移すだけで分けられる。
+- (2026-12-18) 2026-10-13 の 282 メソッドが 336 になった（本体 241・subparser 95）。Reflection（下の道具）で数えた。
+  - 消えた 14: `checkCache`・`checkPreview`・`getAbsolutePath`・`getAliasPath`・`getBaseTime`・`getCachePath`・`getUaType`（`38673f4d4`、2026-11-08。使われていないコードの削除）、`getAliasFromID`（`5182e975d`、2026-11-17）、`input_get`・`input_post`・`input_any`・`input_cookie`（`f56ac1ec5`、2026-11-06）、`is_int`（`102cd4699`、2026-11-06）、`mapErrorReportingLevelToMask`（`8728c397c`、2026-11-22。`EvoErrorReporting` へ移った）。
+  - 増えた 69（本体に残す `__get`・`__call`・`__construct`・`loadExtension` は除く）: 下の対応表に入れた。まとまりは、展開の循環の検出（`withExpansion` など 17。タグの解析）、要素の実行の確かめ（`refuseElement` など 7）、文書のプレビューの下書き（`storePreviewDraft` など 7）、`@FILE` の束縛とサイトのパスの解決（`resolveSitePath` など 8）、言語ファイル（`getLexicon` など 4）、設定とタイムゾーン（`systemConfig` など 5）、Bearer トークン（`revokeBearerToken` など 3）、ファイルの権限（`newFilePermissions` など 4）、URL（`friendlyUrlSuffix` など 5）。
+  - 2026-10-13 の対応表で「本体」「sub」と書いた行は、消えた 14 を除き、今も同じファイルにある（`56c690f0c` で突き合わせた）。
+- (2026-12-18) クラスの定数 `PAGE_CACHE_GUARD`・`PASS_PREPROCESSES` はトレイトへ移せない（トレイトの定数は PHP 8.2 から。下限は 7.4）。本体に残し、トレイトのメソッドからは今と同じ `self::` で読む。`PASS_PREPROCESSES` はメソッドの名前を文字列で持つ（`'withoutConditionalTagsContent'` など）が、`$this->{$name}()` で呼ぶので置き場所に関係しない。
+- (2026-12-18) 本体とトレイトに同じ名前のメソッドがあると、エラーにならず本体の側が黙って勝つ（トレイトどうしの重なりだけが Fatal error）。移したあと本体から消し忘れても、起動・`compose` の確かめでは気づけない。下の道具の `placement` で重なりを出す。
+- (2026-12-18) `__FILE__`・`__DIR__`・`__LINE__`・`__METHOD__`・`__CLASS__` は、2 ファイルのメソッドの中で使っていない（`__FUNCTION__` はメソッド名なので移しても同じ）。ただし `recDebugInfo()`（subparser）は、バックトレースの行を「呼び出し元のファイル名が `document.parser.class.inc.php` を含むか」で見分けて `file` を消している。移したあとはトレイトのファイルから呼ぶ行が増え、デバッグの記録（`$modx->debug` のときだけ）に `file` が残る。PR 1 の下ごしらえで判定を広げる（Decision Log）。
+- (2026-12-18) docs から subparser のファイルを指している所が 4 つある: `assets/docs/drafts.md:66`（`updateDraft()`）、`assets/docs/password-policy.md:52`（`changeWebUserPassword()`）、`assets/docs/core-issues.md:44`（`logEvent`）・`:144`（文書の取得の関数）。本体のファイルを指すのは `AGENTS.md:134`（DocumentParser の節）、`assets/docs/architecture.md`、`assets/docs/permissions.md:254`、`assets/docs/testing.md:63`、`assets/docs/core-issues.md:100`・`:162`。コードのコメントでは `assets/plugins/tinymce7/js/tag-assist.js:269`（`_getSplitPosition` の写し）。`doc-ref-lint` はファイルの有無だけを見るので、メソッドの置き場所の古さには気づかない。
+- (2026-12-18) 上書きで更新したサイトには、消した `document.parser.subparser.trait.php` が残る。どこからも読まれないが、`assets/docs/migrations.md` の決まり（「配布から外したファイルは、一覧に足して消す」）に従い、`EvoRetiredFiles` とマイグレーションで消す。
+- (2026-12-18) release/1.3.x へは、12-07 からの 11 日でパーサーの 2 ファイルを直すコミットが約 10 件入っている（`git log --since=2026-12-07 origin/release/1.3.x -- <2 ファイル>`）。分けたあとは、main の直しを cherry-pick すると、移した先のファイルと元のファイルが合わず衝突する。
+- (2026-12-18) `smoke.js` が見るのは、表側のトップ・管理画面のシェル・メール・パスワードの再設定だけ。段階ごとの画面の確かめには足りないので、作業用の巡回のスクリプト（Concrete Steps）を足して使う。
+- (2026-12-18) #1893 の PR 1（#2291、ブランチ `refactor/1893-manager-login`）でも、メソッドの一覧（シグネチャ）は main と同じ。変わるのは `token_auth()` の中身だけ。#1893 の PR 2 は `token_auth()` の 1 行を消し、`getSettings()` に `$this->rememberLogin();` を足し、`token_auth()` の後ろに private の `rememberLogin()` を足す（#1893 の ExecPlan `.agent/plans/2026-12-17-remember-login-token.md` の段階 2・3。そのブランチにある）。PR 3・4 はパーサーに触れない。
+
+- (2026-12-23) main `fa7b7ca74` では 340 メソッド。対応表に無いのは `friendlyUrlUsesId`・`undeletedDocumentId`・`getIdFromUriPath`・`rememberLogin` の 4 つで、消えたものは無い。写しの上で全段階を通しで移し、`signatures`・`bodies` に差が無く、`lines` の差が足した宣言の行だけになることを先に確かめた。
 
 ## Decision Log
 
-- 2026-07-14 (yamamoto/Claude): クラス分解ではなくトレイト分割を採用。`$modx` の public メソッドは manager/actions・プラグイン・モジュール等から広く直接呼ばれ（例: `renderFormElement` は5箇所以上）、約100個の public プロパティを全メソッド群が共有するため、別クラスへの抽出は互換性リスクが大きい。トレイトなら同一オブジェクト上の状態共有を保ったまま物理ファイルだけ分けられる。
-- 2026-07-14 (yamamoto/Claude): 責務トレイト9本 + 受け皿2本（`utility` = 薄い汎用ヘルパー、`misc` = 分類不能なレガシー）の計11ファイル構成とする。`misc` 所属メソッドは将来の deprecation 候補として明示する。
-- 2026-07-14 (yamamoto/Claude): レガシー `SubParser` クラス（`@deprecated`、`document.parser.subparser.trait.php` 末尾で定義）の後方互換は維持しない。ユーザー判断: リポジトリ内に `SubParser` クラスを直接参照するプラグインは無く（grep確認済み）、仮に外部に存在しても無視してよいと明示指示があったため、M10ではファイルごと単純に削除する（レビューでCodexから互換維持の指摘があったが、この判断により対応不要とした）。
-- 2026-07-14 (yamamoto/Claude): `DocumentParserSubParserTrait` は全メソッド移動後に廃止（ファイル削除 + `use` 文と `require_once` の除去）。ただし `loadExtension('subparser')` の互換シム（`document.parser.class.inc.php` 内の `case 'subparser': return true;`）はレガシープラグイン互換のため残す。トレイト名 `DocumentParserSubParserTrait` への参照はリポジトリ内に本体クラス以外存在しないことを確認済み。
-- 2026-07-14 (yamamoto/Claude): 帰属判定ルールを次のとおり固定する。(1) public メソッドは後述のマッピング表に従う。(2) private ヘルパーは唯一の呼び出し元と同じトレイトに置く。(3) 複数トレイトから呼ばれる private ヘルパーは `utility` へ移す。ルール適用でマッピング表と異なる帰属になった場合は本 Decision Log に追記する。
-- 2026-07-14 (yamamoto/Claude): 着手順は「独立性が高く依存が少ない順」とし、本丸の `tag-parse` / `request-response` を最後に回す。各マイルストーン = 1コミットで、失敗時の切り戻しを容易にする。
+- 2026-12-23 (Claude): 移す作業は手で切り貼りせず、PHP の字句解析（`token_get_all()`）でメソッドを直前のコメントごと切り出すスクリプト（作業用。リポジトリに入れない）で行う。写し間違いが起きず、途中で main が進んでも同じ手順でやり直せる。
+- 2026-12-23 (Claude): `smoke.js` の通し（約 6 分）は段階ごとでなく、PR の最後の段階で 1 回流す。段階ごとには、一覧の比較・構文・lint・`patrol.js`・`tag-regression.js`・`evo.php health:check`・システムログを見る。移しただけであることは `bodies` の比較で決まり、画面の確かめは組み合わせの壊れを見るためのものなので。
+- 2026-12-23 (Claude): 増えた 4 つの置き場所。`friendlyUrlUsesId`・`undeletedDocumentId`・`getIdFromUriPath` は URL から文書を引く処理なので `url-alias`、`rememberLogin` は前に決めたとおり `auth-user`。
+- 2026-12-23 (Claude): #1893 が済んだので PR 4 の待ちは無い。PR は計画どおり 4 本に分け、前の PR のブランチを base にして積む。
+
+- 2026-07-14 (yamamoto/Claude): 別のクラスへ切り出さず、トレイトに分ける。`$modx` の public メソッドは管理画面の処理・プラグイン・モジュールから広く直接呼ばれ、約 100 個の public のプロパティをすべてのメソッドが共有している。トレイトなら同じオブジェクトの状態を共有したまま、ファイルだけを分けられる。
+- 2026-07-14 (yamamoto/Claude): 責務のトレイト 9 本と受け皿 2 本（`utility` = 責務を持たない薄い道具、`misc` = 分けられない古いもの。将来の非推奨の候補）の 11 本にする。
+- 2026-07-14 (yamamoto、本人の判断): `@deprecated` の `SubParser` クラス（subparser のファイルの末尾）の互換は保たない。リポジトリに直接使う所は無く、外にあっても考えなくてよいと本人が明示した。ファイルごと消す。`loadExtension('subparser')` の `case 'subparser': return true;` は残す（`manager/includes/tmplvars.inc.php` などが `loadExtension('SubParser')` を呼ぶ）。
+- 2026-07-14 (yamamoto/Claude): 置き場所の決まり。(1) 対応表にあるメソッドは表に従う。(2) 1 つのトレイトからだけ呼ばれる private のメソッドは、呼ぶ側と同じトレイトに置く。(3) は 2026-12-18 に改めた（下）。表と違う置き場所にしたら Decision Log に書く。
+- 2026-12-18 (Claude): 決まり (3) を「複数のトレイトから呼ばれる private・protected のメソッドは、扱う対象の責務のトレイトに置く。`utility` へ寄せるのは、対象の責務が無い汎用のもの（ファイル・文字列・日付）だけ」に改めた。旧 (3)（複数から呼ばれるものは `utility`）のままだと、`aliasPathBelow`（URL）・`insertedValue`（タグの解析）・`managerBypassesDocumentGroups`（権限）などが `utility` に集まり、受け皿が責務の混ざった塊に戻る。トレイトの間の呼び出しは問題なく動く。
+- 2026-12-18 (Claude): 増えた 69 の置き場所のうち、迷うものの判断。
+  - 文書のプレビュー: 下書きを置く・読む・消す（`storePreviewDraft`・`loadPreviewDraft`・`purgePreviewDrafts`・`previewDraftPolicy`）は文書のデータなので `document-tree`（`getDocumentObject()`・`updateDraft()` と同じ）。要求の値を見る `isPreviewRequest`・`hasPreviewParam`・`hasPreviewDraftParam` は `request-response`。
+  - `@FILE` の束縛の確かめ（`findBindFile`・`getBindDenyDirs`・`isBindDeniedPath`・`resolveBindFilePath`・`resolveBindDirPath`）は `tv`（`atBindFile()` と同じ）。サイトの下のパスの解決（`resolveSitePath`・`resolvePathUnderRoot`・`resolveFileUnderDir`）は、修飾子（`ex_modifiers.php`）や Ditto・Wayfinder も使う汎用のものなので `utility`。
+  - 言語ファイル（`getLexicon`・`readLexiconFile`・`languageFile`・`isLanguageCode`）は、`loadLexicon` と同じ `utility`。
+  - `breakTagDelimiters`・`breakTagDelimitersRecursive` はタグの記号を崩す処理なので `tag-parse`（呼ぶ側の `sanitize_gpc` は `request-response`）。`resetExpansions` も展開の状態なので `tag-parse`（呼ぶ側は `sendForward`）。
+  - `managerBypassesDocumentGroups` は文書グループの権限の判定なので `auth-user`（`getUserDocGroups` と同じ）。
+  - `ensureDir`（protected。`mkdir` の道具）は `utility`、`isNotFoundResponse`（protected。応答の状態）は `request-response`。
+- 2026-12-18 (Claude): トレイトは 11 本のまま増やさない（Issue の到達条件）。プレビューの下書き・パスの解決・言語ファイルは独立したトレイトにもできるが、上の置き場所で責務は読める。必要になったら、この分割のあとに、そのまとまりだけを動かす。
+- 2026-12-18 (Claude): PR 1 の最初のコミットで、`recDebugInfo()` のファイル名の判定を、本体と `manager/includes/traits/document.parser.*.trait.php` の両方に当たる形にする（例: `preg_match('~/manager/includes/(traits/)?document\.parser\.[a-z.-]+\.php$~', $file)`）。移したあともデバッグの記録が今と同じ形になる。subparser のファイルから呼ぶ行も `file` が消えるようになるが、デバッグの記録だけの差なので受け入れる。段階のコミットを「移しただけ」に保つため、段階 1 とは別のコミットにする。
+- 2026-12-18 (Claude): 上書きで更新したサイトに残る `document.parser.subparser.trait.php` は、段階 11 で `EvoRetiredFiles::groups()` に足し、新しいマイグレーションの `removeRetiredFiles()` で消す（`assets/docs/migrations.md` の決まり）。`SubParser` クラスを消すことは `assets/docs/deprecations.md` の「1.4 で消した・変えたもの」に書き、PR 4 に `breaking change` のラベルを付ける（`.github/codex-pr-rules.md`）。
+- 2026-12-18 (Claude): 着手の条件と順。
+  - PR 1〜3 は、#2291（#1893 の PR 1）が main に入ってから始める。#2291 は同じファイルの `token_auth()` を書き換える。先に入れておけば、基準の一覧（段階 0）がその変更を含み、#2291 の側も大きな移動の上に積み直さずに済む。PR 1〜3 は `token_auth()`・`getSettings()` とその近くのメソッドを動かさない（近くにあるのは `auth-user` と `cache-config` のものだけ。一番近い `get_static_pages`・`setSiteCache` も `token_auth()` の差分の範囲から離れている）ので、#1893 の PR 2 と並んで進んでも、git の 3 方向のマージで衝突しない見込み。
+  - PR 4（`auth-user`・`cache-config` と subparser の廃止）は、#1893 の PR 2 が main に入ってから始める。PR 2 が `token_auth()`・`getSettings()` を直し、`rememberLogin()` を足す。先に移すと、#1893 の側が直しを移した先のファイルへ手で当て直すことになる。`rememberLogin()` は決まり (2) で `auth-user` に置く。#1893 の PR 3・4 はパーサーに触れないので待たない。
+  - #2074（タグのパーサーの刷新）は保留中。`parseDocumentSource()` を含む PR 3 を、#2074 の実装より前に main へ入れる。#2074 が先に動き出したら、PR 3 を PR 2 より先に出す（段階 7・8 は段階 1〜6 に依存しない。重なるのは本体の先頭の `require_once` と `use` の行だけ）。
+  - #2089（PR #2292）はパーサーに触れない（PR のファイルの一覧で確かめた）。順の制約は無い。
+  - #1357（権限の作りの見直し、1.4）が `checkPermissions()`・`managerBypassesDocumentGroups()` を直す作業を始めていたら、PR 4 はその PR のマージを待つ。
+- 2026-12-18 (Claude): PR は 4 本。1 本に段階 2〜3 個（移す行は 1 本あたり 2,500〜3,000 行）。移しただけの差分は `git diff --color-moved` で読めるが、1 本に全部を入れると Codex のレビューと手元の確かめが重くなる。段階ごとの 11 本は、着手の条件（#1893）の境目と合わない。PR 1〜3 は Issue に紐づけないブランチから `Refs #2059` で出し、PR 4 を紐づけたブランチ `refactor/2059-parser-traits` から `Closes #2059` で出す（紐づけたブランチの PR は、本文が `Refs` でもマージで Issue を閉じるため）。前の PR がマージ前なら、次の PR はそのブランチを base にして積む。
+- 2026-12-18 (Claude): 比べる道具（下の `parser-methods.php`）はリポジトリに入れず、作業用のディレクトリに置く。Issue の対象外に「テストを新しく作ること」があり、分割が終われば使わない。基準の一覧は、PR ごとに、その PR の base のコミットで作り直す（main が進むと、ほかの PR がメソッドを足すため）。
+- 2026-12-18 (Claude): 要求ごとに読むファイルが 11 本増える（`require_once`）。OPcache があれば差は無く、無くても読む行の合計は同じで、増えるのはファイルを開く回数だけ。条件付き GET の早い返し（`index.php:82-` の `conditional_get.inc.php`）はパーサーを読む前に返るので影響しない。段階 11 で表側の応答の時間を前後で測り、差が揺れの範囲に収まることを確かめる。
+- 2026-12-18 (Claude): docs とコードのコメントのファイルの名前は、そのメソッドを移す段階のコミットで直す（段階 11 で一度に直すと、途中の main で docs が古くなる）。`AGENTS.md` の DocumentParser の節と `assets/docs/architecture.md` は、段階 8（`executeParser()` などを移す）で直す。
+
+### 本人の判断（2026-12-18 に (a) に決まった）
+
+1. 分けたあと、release/1.3.x へ持っていくパーサーの直しをどうするか。今は週に数件、main の直しを cherry-pick している。分けたあとの main の直しは、移した先のファイルの差分になるので、1.3.x の元のファイルへは cherry-pick で当たらない。
+   - (a) 推奨: 予定どおり main だけを分ける。1.3.x へ持っていくときは、衝突したメソッドの差分を、1.3.x の元のファイルの同じメソッドへ手で当てる（メソッドの本文は移す前と同じなので、当てる場所は名前で決まる）。手間は直し 1 件ごとに数分増える。
+   - (b) 1.3.x の保守でパーサーの直しを持っていかなくなるまで、着手を待つ。手間は増えないが、#2074 も同じだけ待つ。
+   - (c) release/1.3.x にも同じ分割を入れ、構造をそろえる。cherry-pick はそのまま通るが、保守のブランチに約 1 万行の移動が入り、「大きい修正は main で 1 週使ってから」の扱いになる。
 
 ## Outcomes & Retrospective
 
-実装後に記載。
-
 ## Context and Orientation
 
-対象はEvolution CMS JP Editionのフロントエンド/管理画面共通のコアクラス `DocumentParser`（グローバル変数 `$modx` としてスニペット・プラグイン・管理画面コードから参照されるオブジェクト）。
+`DocumentParser` は、公開側の表示と管理画面の両方で使う中心のクラス。グローバルの `$modx`（`evo()` で取る）の正体で、スニペット・プラグイン・管理画面のコードが直接メソッドを呼ぶ。
 
-- `manager/includes/document.parser.class.inc.php` — クラス本体（約6,350行）。プロパティ宣言、マジックメソッド（`__get` / `__call`）、`__construct`、`loadExtension` に加え、リクエスト処理からユーティリティまで約190メソッドが同居。
-- `manager/includes/traits/document.parser.subparser.trait.php` — 既存トレイト（約2,870行、約80メソッド）。本計画で解体・廃止する。
-- `manager/includes/cli/bootstrap.php` — `evo` CLI の起動処理。`DocumentParser` を require して `new` するため合成チェックに使える。
+- `manager/includes/document.parser.class.inc.php`: クラスの本体（7,253 行・241 メソッド）。先頭で `initialize.inc.php` などと `traits/document.parser.subparser.trait.php` を `require_once` し、クラスの最初で `use DocumentParserSubParserTrait;` と書く。定数 2 つ、プロパティ（約 100）、`__get`・`__call`・`__construct`・`loadExtension` と、要求の処理から道具までのメソッドが同居している。
+- `manager/includes/traits/document.parser.subparser.trait.php`: 今あるただ 1 つのトレイト（3,367 行・95 メソッド）。末尾で `if (!class_exists('SubParser'))` の中に `@deprecated` の `SubParser` クラスを定義している。この計画で消す。
+- 本体を読む入口: `index.php:158`、`manager/index.php:38`、`manager/includes/cli/bootstrap.php:74`（`php evo.php` が `new DocumentParser` する）、`install/` の 4 ファイル、`manager/media/browser/evo/` の 2 ファイル、`assets/plugins/tinymce7/` の 2 ファイルなど。どれも本体のファイルだけを読むので、トレイトの `require_once` を本体の先頭に足せば足りる（オートローダーは無い）。
+- 移したあとの本体に残るもの: 定数、プロパティ、`__get`・`__call`・`__construct`・`loadExtension`（約 900 行の見込み）。
 
-本計画が触れる範囲: `executeParser` / `parseDocumentSource` / `prepareResponse` / `postProcess` を含む、ドキュメント処理フェーズ全体のメソッドが移動対象になる。ただし全マイルストーンともファイルを跨いだ**メソッドの移動のみ**であり、呼び出し順・ロジック・シグネチャ・可視性は変更しない。
+DocumentParser の処理への影響: `executeParser()`・`prepareResponse()`・`parseDocumentSource()`・`postProcess()` を含むほぼすべてのメソッドが、置かれるファイルだけ変わる。呼ぶ順・処理・シグネチャ・可視性は変えない。キャッシュの作り・鍵・無効化の条件も変わらない。
 
 用語:
 
-- トレイト (trait): PHPの言語機能。クラスにメソッド群を「コピーして混ぜ込む」仕組みで、`use トレイト名;` と書くとそのクラス自身のメソッドとして振る舞う。多重継承の代替。
-- スニペット/チャンク/TV: Evolution CMSのコンテンツ部品。スニペット=PHPコード片、チャンク=HTML断片、TV(テンプレート変数)=ドキュメントに付く追加フィールド。
-- サブパーサ (subparser): 過去に「使用頻度の低い関数」を分離した既存トレイトの通称。本計画で廃止される。
-
-前提条件: PHPがホストにあれば構文チェックと合成チェックは可能（確認済み: PHP 8.3）。DBを伴う実機確認は `docker compose exec app php evo.php ...` で行う（`AGENTS.md` 106行参照。ホスト直実行は mysqli 不在で失敗する）。テストスイートとオートローダーは存在しないため、検証は本計画のコマンド群で担保する。
+- トレイト (trait): PHP の言語の機能。`trait 名前 { メソッド }` と書いたものを、クラスの中で `use 名前;` と書くと、そのメソッドがクラス自身のメソッドとして働く。
+- Reflection: PHP が持つ、クラスのメソッドの一覧や引数を実行中に調べる仕組み（`ReflectionClass`）。
+- 段階 0 の基準の一覧: 移す前のメソッドの「シグネチャ」「本文のハッシュ」「置き場所」と、2 ファイルの行の並べ替え。移したあとに同じものを作って比べる。
+- スニペット・チャンク・TV（テンプレート変数）・プラグイン: サイトの部品。スニペットは PHP のコード片、チャンクは HTML の断片、TV は文書に付ける追加の項目、プラグインはイベントで動く PHP。
 
 ## Plan of Work
 
-方針は「振る舞い変更ゼロの機械的メソッド移動」。各マイルストーンで新しいトレイトファイルを1〜2本作り、マッピング表に列挙したメソッドを本体クラスと既存 subparser トレイトから**そのまま切り取って**貼り付ける。ロジック・シグネチャ・可視性・コメントは変更しない。本体クラスには `use` 文と `require_once` を追加する。全マイルストーン完了後、本体クラスに残るのはプロパティ宣言・`__get`・`__call`・`__construct`・`loadExtension` のみ（約500行想定）。
+方針は「処理を変えず、メソッドを移すだけ」。段階ごとに新しいトレイトのファイルを 1 本（段階 3 は 2 本）作り、対応表のメソッドを本体と subparser から、直前のコメント（doc コメントと `//` のコメント）ごと切り取って貼る。書き換えない。本体には `require_once` と `use` を 1 行ずつ足す。PR 1 の最初にだけ、`recDebugInfo()` の判定を直す 1 コミットを置く（Decision Log）。
 
-新ファイルの規約（既存の命名に踏襲）:
+新しいファイルの決まり（今の subparser に合わせる）:
 
 - 置き場所: `manager/includes/traits/`
-- ファイル名: `document.parser.<ドメイン>.trait.php`（例: `document.parser.tv.trait.php`）
-- トレイト名: `DocumentParser<Domain>Trait`（例: `DocumentParserTvTrait`）
-- 先頭は `<?php` とトレイト宣言のみ。名前空間・use宣言は既存に合わせて使わない。
+- ファイル名: `document.parser.<責務>.trait.php`（例: `document.parser.tv.trait.php`）
+- トレイト名: `DocumentParser<責務>Trait`（例: `DocumentParserTvTrait`。`url-alias` は `DocumentParserUrlAliasTrait`）
+- 中身: `<?php`、空行、`trait DocumentParser<責務>Trait`、`{`、メソッド、`}`。名前空間と `use` の宣言は書かない。メソッドの並びは、本体から来たものを本体での順に、続けて subparser から来たものを subparser での順に（下の表の並び）
+- 本体の先頭: 今の `require_once(__DIR__ . '/traits/document.parser.subparser.trait.php');` の下に、段階の順で `require_once(__DIR__ . '/traits/document.parser.<責務>.trait.php');` を足す。クラスの `use DocumentParserSubParserTrait;` の下に `use DocumentParser<責務>Trait;` を 1 行ずつ足す
 
-### メソッドマッピング表（帰属の正本）
+### 対応表（置き場所の正本。`56c690f0c` で作り直した）
 
-各トレイトに移すメソッドを列挙する。「本体」= document.parser.class.inc.php、「sub」= subparser トレイト由来。
+「本体」は `document.parser.class.inc.php`、「sub」は subparser のトレイト。並びは今のファイルの中の順。数はメソッドの数と、移す行の合計（メソッドの宣言から閉じ括弧まで）。
 
-1. `document.parser.request-response.trait.php` — `DocumentParserRequestResponseTrait`
-   本体: executeParser, treatRequestUri, removeTrackingParameters, getDocumentIdentifier, _treatAliasPath, getRequestQ, sanitizeVars, sanitize_gpc, flattenToString, setUaType, getUaType, genQsHash, prepareResponse, _getTemplateCode, mergeScripts, outputContent, RecoveryEscapedTags, _getEscapedTags, parseNonCachedSnippets, postProcess, logPostProcessThrowable, normalizeTraceFrames, checkPreview, checkSiteStatus, get_static_pages, gotoSetup, reload, output, mergeRegisteredClientScripts, mergeRegisteredClientStartupScripts, getRegisteredClientScripts, getRegisteredClientStartupScripts
-   sub: sendRedirect, sendForward, sendUnavailablePage, sendErrorPage, sendUnauthorizedPage, webAlertAndQuit, getPreviewObject, regClientCSS, regClientScript, regClientStartupHTMLBlock, regClientHTMLBlock, regClientStartupScript
+1. 段階 1 `document.parser.tv.trait.php` — `DocumentParserTvTrait`（36・約 1,270 行）
+   本体: columnNames, getTemplateVar, getTemplateVars, getTemplateVarOutput, tvProcessor
+   sub: ProcessTVCommand, splitTVCommand, getExtention, decodeParamValue, parseInput, getUnixtimeFromDateString, renderFormElement, rendarFormText, rendarFormTextarea, rendarFormUrl, rendarFormDate, rendarFormSelect, rendarFormCheckbox, rendarFormRadio, rendarFormImage, rendarFormFile, rendarFormHidden, rendarFormCustom, custom_tv_tpl, ParseInputOptions, splitOption, isSelected, resolveBindFilePath, resolveBindDirPath, isBindDeniedPath, getBindDenyDirs, findBindFile, atBind, atBindFile, atBindUrl, atBindInclude
 
-2. `document.parser.tag-parse.trait.php` — `DocumentParserTagParseTrait`
-   本体: getTagsFromContent, _getTagsFromContent, escaped_content, mergeDocumentContent, splitKeyAndFilter, getReadableValue, _contextValue, inheritDocId, mergeSettingsContent, mergeChunkContent, mergePlaceholderContent, mergeCommentedTagsContent, ignoreCommentedTagsContent, escapeLiteralTagsContent, mergeConditionalTagsContent, _prepareCTag, _parseCTagCMD, mergeBenchmarkContent, parseDocumentSource, _getSGVar, isSuperGlobalAccessor, fetchSuperGlobalValue, convertBracketToDot, getSuperGlobalSource, getChunk, hasChunk, _return_chunk_value, parseChunk, parseText, parseList, parsePlaceholder, cleanUpMODXTags, applyFilter, addFilter, ph, setPh, getPlaceholder, setPlaceholder, toPlaceholders, toPlaceholder
-   sub: mergeInlineFilter
-
-3. `document.parser.element-exec.trait.php` — `DocumentParserElementExecTrait`
-   本体: evalPlugin, evalSnippet, resolveErrorReportingLevel, mapErrorReportingLevelToMask, enterErrorContext, leaveErrorContext, shouldProcessBufferedError, processBufferedError, handleElementThrowable, evalSnippets, runSnippet, _get_snip_result, getParamsFromString, _getSplitPosition, _split_snip_call, _getSnippetObject, setSnippetCache, getPluginCache, getPluginCode, getPluginProperties, setPluginCache, invokeEvent, removeAllEventListener, parseProperties, addSnippet, addChunk
-   sub: getSnippetId, getSnippetName, addEventListener, removeEventListener
-
-4. `document.parser.document-tree.trait.php` — `DocumentParserDocumentTreeTrait`
-   本体: getDocumentObject, getParentIds, hasChildren, getSiblingIds, getSiblings, getChildIds, getDocuments, getDocument, getField, getPageInfo, getParent, doc, get_docfield_type
-   sub: getDocumentChildrenTVars, getDocumentChildrenTVarOutput, getAllChildren, getActiveChildren, getDocumentChildren, updateDraft, setdocumentMap
-
-5. `document.parser.url-alias.trait.php` — `DocumentParserUrlAliasTrait`
-   本体: getAliasListing, setAliasListingByParent, getAliasFromID, getParentID, setParentIDByParent, getAliasPath, getUltimateParentId, makeUrl, rewriteUrls, _getReferenceListing, stripAlias, getIdFromAlias, getIdFromUrl
-   sub: setAliasListing
-
-6. `document.parser.auth-user.trait.php` — `DocumentParserAuthUserTrait`
-   本体: token_auth, verifyBearerToken, saveBearerToken, isLoggedIn, getUserFromName, checkSession, hasPermission, getLoginUserID, getUserDocGroups, getDocGroups, changePassword
-   sub: changeWebUserPassword, checkPermissions, isMemberOfWebGroup, getWebUserInfo, getUserInfo, getLoginUserName, getLoginUserType, genTokenString
-
-7. `document.parser.cache-config.trait.php` — `DocumentParserCacheConfigTrait`
-   本体: saveDBCache, getDBCache, purgeDBCache, getSiteCache, setSiteCache, checkCache, getCache, updatePublishStatus, getSettings, getWebUserSettings, getUserConfig, getConfig, config, setConfig, saveConfig, conf_var
-   sub: clearCache, setCacheRefreshTime, setOption, getOption, regOption
-
-8. `document.parser.tv.trait.php` — `DocumentParserTvTrait`
-   本体: getTemplateVar, getTemplateVars, getTemplateVarOutput, tvProcessor
-   sub: ProcessTVCommand, splitTVCommand, getExtention, decodeParamValue, parseInput, getUnixtimeFromDateString, renderFormElement, rendarFormText, rendarFormTextarea, rendarFormUrl, rendarFormDate, rendarFormSelect, rendarFormCheckbox, rendarFormRadio, rendarFormImage, rendarFormFile, rendarFormHidden, rendarFormCustom, custom_tv_tpl, ParseInputOptions, splitOption, isSelected, atBind, atBindFile, atBindUrl, atBindInclude
-
-9. `document.parser.log-error.trait.php` — `DocumentParserLogErrorTrait`
-   本体: phpError, addLogEntry
+2. 段階 2 `document.parser.log-error.trait.php` — `DocumentParserLogErrorTrait`（11・約 735 行）
+   本体: addLogEntry, phpError
    sub: sendmail, isHtmlMail, rotate_log, addLog, logEvent, messageQuit, recDebugInfo, get_backtrace, normalizeLogMessage
 
-10. `document.parser.utility.trait.php` — `DocumentParserUtilityTrait`（受け皿: 薄い汎用ヘルパー）
-    本体: join, getMicroTime, getAbsolutePath, is_int, isInt, isBackend, isFrontend, toDateFormat, toTimeStamp, mb_strftime, getFullTableName, getManagerPath, getCachePath, stripTags, nicesize, saveToFile, setBaseTime, getBaseTime, htmlspecialchars, hsc, move_uploaded_file, sanitizeUploadedFilename, sanitizeFilename, resizeImage, input_get, input_post, input_cookie, input_any, server, server_var, session, session_var, global_var, html_tag, real_ip
-    sub: getMimeType, loadLexicon
+3. 段階 3 `document.parser.utility.trait.php` — `DocumentParserUtilityTrait`（受け皿。41・約 780 行）
+   本体: join, getMicroTime, isBackend, isFrontend, toDateFormat, toTimeStamp, parseDateInput, mb_strftime, getFullTableName, getManagerPath, stripTags, nicesize, ensureDir, saveToFile, setBaseTime, isInt, htmlspecialchars, hsc, newFilePermissions, newFolderPermissions, newPermissions, move_uploaded_file, sanitizeUploadedFilename, sanitizeFilename, resizeImage, server, server_var, session, session_var, global_var, html_tag, real_ip
+   sub: getMimeType, loadLexicon, isLanguageCode, languageFile, getLexicon, readLexiconFile, resolveSitePath, resolvePathUnderRoot, resolveFileUnderDir
 
-11. `document.parser.misc.trait.php` — `DocumentParserMiscTrait`（受け皿: レガシー・将来のdeprecation候補）
-    本体: dbConnect, dbQuery, recordCount, fetchRow, affectedRows, insertId, dbClose, putChunk
-    sub: snapshot, getVersionData
+   段階 3 `document.parser.misc.trait.php` — `DocumentParserMiscTrait`（受け皿・将来の非推奨の候補。10・約 75 行）
+   本体: dbConnect, dbQuery, recordCount, fetchRow, affectedRows, insertId, dbClose, putChunk
+   sub: snapshot, getVersionData
+
+4. 段階 4 `document.parser.url-alias.trait.php` — `DocumentParserUrlAliasTrait`（20・約 700 行）
+   本体: getAliasListing, aliasPathUnderParent, aliasPathBelow, setAliasListingByParent, getParentID, setParentIDByParent, getUltimateParentId, _getReferenceListing, makeUrl, friendlyUrlSuffix, rewriteUrls, makeLinkTagUrl, isLinkTagAfterPath, stripAlias, getIdFromAlias, getIdFromUrl, friendlyUrlUsesId, undeletedDocumentId, getIdFromUriPath
+   sub: setAliasListing
+
+5. 段階 5 `document.parser.document-tree.trait.php` — `DocumentParserDocumentTreeTrait`（26・約 1,005 行）
+   本体: getDocumentObject, getParentIds, hasChildren, getSiblingIds, getSiblings, getChildIds, collectChildIds, buildChildIds, getDocuments, getDocument, getField, getPageInfo, getParent, doc, get_docfield_type
+   sub: getDocumentChildrenTVars, getDocumentChildrenTVarOutput, getAllChildren, getActiveChildren, getDocumentChildren, previewDraftPolicy, storePreviewDraft, loadPreviewDraft, purgePreviewDrafts, updateDraft, setdocumentMap
+
+6. 段階 6 `document.parser.element-exec.trait.php` — `DocumentParserElementExecTrait`（36・約 985 行）
+   本体: evalPlugin, castBooleanParams, evalSnippet, lastElementError, resolveErrorReportingLevel, enterErrorContext, leaveErrorContext, shouldProcessBufferedError, processBufferedError, handleElementThrowable, evalSnippets, enterSnippet, leaveSnippet, runSnippet, _get_snip_result, getParamsFromString, _getSplitPosition, _split_snip_call, _getSnippetObject, setSnippetCache, getPluginCache, removeAllEventListener, invokeEvent, getPluginCode, getPluginProperties, setPluginCache, runtimeProperties, refuseElement, elementRow, parseProperties, addSnippet, addChunk
+   sub: getSnippetId, getSnippetName, addEventListener, removeEventListener
+
+7. 段階 7 `document.parser.tag-parse.trait.php` — `DocumentParserTagParseTrait`（58・約 1,470 行）
+   本体: breakTagDelimiters, getTagsFromContent, _getTagsFromContent, escaped_content, mergeDocumentContent, splitKeyAndFilter, getReadableValue, _contextValue, inheritDocId, mergeSettingsContent, withExpansion, insertedValue, forgetInsertedValues, insertedTrailTo, withCachedSnippetTags, preprocessPass, withoutConditionalTagsContent, parsableTags, reportExpansionCycle, resetExpansions, noteExpansionCrossing, withChunkExpansion, mergeChunkContent, mergePlaceholderContent, mergeCommentedTagsContent, ignoreCommentedTagsContent, escapeLiteralTagsContent, mergeConditionalTagsContent, _prepareCTag, _parseCTagCMD, mergeBenchmarkContent, _getSGVar, breakTagDelimitersRecursive, splitRawModifier, isSuperGlobalAccessor, superGlobalName, matchSuperGlobal, fetchSuperGlobalValue, convertBracketToDot, getSuperGlobalSource, parseDocumentSource, getChunk, hasChunk, _return_chunk_value, parseChunk, parseText, parseList, ph, setPh, getPlaceholder, setPlaceholder, toPlaceholders, toPlaceholder, applyFilter, addFilter, cleanUpMODXTags, parsePlaceholder
+   sub: mergeInlineFilter
+
+8. 段階 8 `document.parser.request-response.trait.php` — `DocumentParserRequestResponseTrait`（49・約 1,280 行）
+   本体: isPreviewRequest, hasPreviewParam, hasPreviewDraftParam, executeParser, useDocCacheForQuery, treatRequestUri, removeTrackingParameters, getDocumentIdentifier, _treatAliasPath, getRequestQ, sanitizeVars, setUaType, genQsHash, prepareResponse, _getTemplateCode, mergeScripts, normalizeSiteStartUrl, outputContent, RecoveryEscapedTags, _getEscapedTags, parseNonCachedSnippets, postProcess, logPostProcessThrowable, normalizeTraceFrames, sanitize_gpc, flattenToString, get_static_pages, checkSiteStatus, mergeRegisteredClientScripts, mergeRegisteredClientStartupScripts, getRegisteredClientScripts, getRegisteredClientStartupScripts, gotoSetup, reload, output
+   sub: sendRedirect, sendForward, sendUnavailablePage, isNotFoundResponse, exitIfErrorPageFailed, sendErrorPage, sendUnauthorizedPage, regClientCSS, regClientScript, regClientStartupHTMLBlock, regClientHTMLBlock, regClientStartupScript, webAlertAndQuit, getPreviewObject
+
+9. 段階 9 `document.parser.auth-user.trait.php` — `DocumentParserAuthUserTrait`（24・約 550 行）
+   本体: token_auth, rememberLogin, recordLoginAttempt, isLoggedIn, getUserFromName, checkSession, verifyBearerToken, getAuthorizationHeader, revokeBearerToken, saveBearerToken, hasPermission, managerBypassesDocumentGroups, getLoginUserID, getUserDocGroups, getDocGroups, changePassword
+   sub: changeWebUserPassword, checkPermissions, isMemberOfWebGroup, getWebUserInfo, getUserInfo, getLoginUserName, getLoginUserType, genTokenString
+
+10. 段階 10 `document.parser.cache-config.trait.php` — `DocumentParserCacheConfigTrait`（25・約 650 行）
+    本体: saveDBCache, getDBCache, purgeDBCache, getSiteCache, setSiteCache, loadSettingsIfEmpty, defaultSettings, isTimezoneName, applySiteTimezone, getSettings, getWebUserSettings, getUserConfig, getCache, updatePublishStatus, getConfig, config, systemConfig, setConfig, saveConfig, conf_var
+    sub: clearCache, setCacheRefreshTime, setOption, getOption, regOption
+
+本体に残す: `__get`, `__call`, `__construct`, `loadExtension`。合計 336 + 4 = 340（`fa7b7ca74` の全メソッド）。
+
+PR の base で、この表に無いメソッドが増えていたら（段階 0 の `placement` で見つける）、決まり (2)・(3) で置き場所を決め、表と Decision Log に足してから移す。表にあって base に無いメソッドは、表から消して Surprises に書く。
+
+### PR と段階
+
+- PR 1（`Refs #2059`、ブランチ `refactor/2059-parser-traits-1`、base main）: 下ごしらえのコミット、段階 1・2・3
+- PR 2（`Refs #2059`、ブランチ `refactor/2059-parser-traits-2`）: 段階 4・5・6
+- PR 3（`Refs #2059`、ブランチ `refactor/2059-parser-traits-3`）: 段階 7・8（`AGENTS.md`・`architecture.md` の DocumentParser の記述もここで直す）
+- PR 4（`Closes #2059`、ブランチ `refactor/2059-parser-traits`）: 段階 9・10・11
+
+段階の順は、依存の少ない小さな責務から始め、本丸の `tag-parse`・`request-response` を PR 3 にまとめ、#1893 と重なる `auth-user`・`cache-config` を最後に回す。1 段階 = 1 コミット。
 
 ## Concrete Steps
 
-作業ブランチはマイルストーンごとに main（または統合ブランチ）から切り、1マイルストーン=1コミットとする。
+以下、リポジトリ（作業ツリー）のルートで実行する。`<work>` はリポジトリの外の作業用ディレクトリ（例: `~/work/evo-2059`）。PHP はホストのものを使わず、`php:7.4-cli`（下限）の公式イメージで動かす。
 
-### M0: 棚卸しベースライン作成（コード変更なし）
+### 準備: 比べる道具（PR ごとに 1 回）
 
-実行コマンド（リポジトリルートで実行。以降のマイルストーンでも同じコマンドを使う）:
+`<work>/parser-methods.php` を次の内容で作る。`DocumentParser` を読み込んで、3 つの一覧のどれかを出す。
 
-    grep -hoE 'function +&?[a-zA-Z0-9_]+' \
-      manager/includes/document.parser.class.inc.php \
-      manager/includes/traits/*.trait.php \
-      | sed 's/function *&*//' | sort | uniq -c > /tmp/parser-methods-baseline.txt
-    wc -l /tmp/parser-methods-baseline.txt
-
-    php <<'PHP' | sort > /tmp/parser-signatures-baseline.txt
     <?php
+    // php parser-methods.php <リポジトリのルート> <signatures|bodies|placement>
+    // signatures: 全メソッドのシグネチャ（可視性・static・参照返し・名前・引数・既定値・戻り値の型）
+    // bodies    : 「メソッド名<TAB>doc コメントと本文の行の sha1」。移しただけなら変わらない
+    // placement : 「メソッド名<TAB>置き場所（DocumentParser かトレイト名）」。2 か所にあれば DUPLICATE の行を足す
+    $root = rtrim($argv[1], '/');
+    $mode = $argv[2] ?? 'signatures';
     define('MODX_API_MODE', true);
-    require 'manager/includes/document.parser.class.inc.php';
-    foreach ((new ReflectionClass('DocumentParser'))->getMethods() as $m) {
-        $params = [];
-        foreach ($m->getParameters() as $p) {
-            $params[] = ($p->hasType() ? $p->getType() . ' ' : '')
-                . ($p->isPassedByReference() ? '&' : '')
-                . ($p->isVariadic() ? '...' : '')
-                . '$' . $p->getName()
-                . ($p->isDefaultValueAvailable() ? ' = ' . json_encode($p->getDefaultValue()) : '');
+    define('MODX_BASE_PATH', $root . '/');
+    define('MODX_BASE_URL', '/');
+    define('MODX_SITE_URL', 'http://localhost/');
+    require $root . '/manager/includes/document.parser.class.inc.php';
+    $class = new ReflectionClass('DocumentParser');
+    $typeName = function (ReflectionType $t) {
+        return ($t->allowsNull() && $t->getName() !== 'mixed' ? '?' : '') . $t->getName();
+    };
+    $lines = [];
+    if ($mode === 'signatures') {
+        foreach ($class->getMethods() as $m) {
+            $params = [];
+            foreach ($m->getParameters() as $p) {
+                $params[] = ($p->hasType() ? $typeName($p->getType()) . ' ' : '')
+                    . ($p->isPassedByReference() ? '&' : '') . ($p->isVariadic() ? '...' : '')
+                    . '$' . $p->getName()
+                    . ($p->isDefaultValueAvailable() ? ' = ' . json_encode($p->getDefaultValue()) : '');
+            }
+            $lines[] = implode(' ', Reflection::getModifierNames($m->getModifiers())) . ' '
+                . ($m->returnsReference() ? '&' : '') . $m->getName()
+                . '(' . implode(', ', $params) . ')'
+                . ($m->hasReturnType() ? ': ' . $typeName($m->getReturnType()) : '');
         }
-        echo implode(' ', Reflection::getModifierNames($m->getModifiers())), ' ',
-            ($m->returnsReference() ? '&' : ''), $m->getName(),
-            '(', implode(', ', $params), ')',
-            ($m->hasReturnType() ? ': ' . $m->getReturnType() : ''), "\n";
+    } elseif ($mode === 'bodies') {
+        foreach ($class->getMethods() as $m) {
+            $src = file($m->getFileName());
+            $body = implode('', array_slice($src, $m->getStartLine() - 1, $m->getEndLine() - $m->getStartLine() + 1));
+            $lines[] = $m->getName() . "\t" . sha1((string)$m->getDocComment() . "\n" . $body);
+        }
+    } else {
+        $seen = [];
+        foreach ($class->getMethods() as $m) {
+            if ($m->getFileName() === $class->getFileName()) {
+                $seen[$m->getName()][] = 'DocumentParser';
+            }
+        }
+        foreach ($class->getTraits() as $trait) {
+            foreach ($trait->getMethods() as $m) {
+                $seen[$m->getName()][] = $trait->getName();
+            }
+        }
+        foreach ($seen as $name => $where) {
+            $lines[] = $name . "\t" . implode(',', $where);
+            if (count($where) > 1) {
+                $lines[] = 'DUPLICATE ' . $name;
+            }
+        }
     }
-    PHP
-    wc -l /tmp/parser-signatures-baseline.txt
+    sort($lines);
+    echo implode("\n", $lines), "\n";
 
-期待される観測結果: 1本目は約280行のメソッド名一覧（各行の先頭カウントはすべて 1。2 があればその時点で重複定義であり調査が必要）。grep のためコメントや文字列内の `function` も拾う（例: コメント中の `will`、`webAlertAndQuit` 内の JS 関数 `__alertQuit`）が、前後比較には影響しない。2本目は PHP Reflection で出力したシグネチャ一覧（可視性・static修飾・参照返し・引数・既定値・戻り値型）で、メソッド名だけでは検出できない可視性変更やシグネチャ変更を比較するための基準にする。grep と違い複数行にまたがる宣言（`renderFormElement` 等）も1行で出力される（2026-10-13時点で282行）。両ファイルを以降の全マイルストーンで比較基準にする。
+一覧を出すコマンド（`<label>` は `before` か `after`）:
 
-### M1〜M10 共通手順（マイルストーンごとに繰り返す）
+    for mode in signatures bodies placement; do
+      docker run --rm -v "$PWD":/app:ro -v <work>:/w php:7.4-cli \
+        php -d display_errors=stderr /w/parser-methods.php /app $mode > <work>/$mode-<label>.txt
+    done
+    cat manager/includes/document.parser.class.inc.php manager/includes/traits/*.php \
+      | sed -e 's/[[:space:]]*$//' -e '/^$/d' | sort > <work>/lines-<label>.txt
 
-1. 編集対象: `manager/includes/traits/document.parser.<ドメイン>.trait.php` を新規作成し、マッピング表のメソッドを本体クラス・subparser トレイトから doc コメントごと切り取って移す。移動のみで書き換えない。
-2. 編集対象: `manager/includes/document.parser.class.inc.php` — ファイル先頭の require 群に `require_once(__DIR__ . '/traits/document.parser.<ドメイン>.trait.php');` を追加し、クラス冒頭の `use DocumentParserSubParserTrait;` の並びに `use DocumentParser<Domain>Trait;` を追加する。
-3. 構文チェック:
+期待: 標準エラーに何も出ず、`signatures` と `bodies` は同じ行数（`56c690f0c` では 336 行）。`placement` に `DUPLICATE` が無い。`56c690f0c` での `signatures` の sha1 は参考に `<work>` に残しておく。
 
-       php -l manager/includes/document.parser.class.inc.php
-       php -l manager/includes/traits/document.parser.<ドメイン>.trait.php
-       php -l manager/includes/traits/document.parser.subparser.trait.php
+検証環境は `.claude/skills/adaptive-validation-runner/references/environment.md` の「起動からスモークテストまで」で立て、サンプルサイトを入れておく（`setup-site.js --sample --editor`）。コンテナの名前は `evo-validate-app`（`EVO_VALIDATE_NAME` を変えたらそれに合わせる）。
 
-   期待: すべて「No syntax errors detected」。
+作業用の巡回のスクリプト `<work>/patrol.js`（リポジトリに入れない）を作る。`lib.js` の `login()` で管理画面に入り、次の URL を開いて、HTTP のステータスと、本文に `Fatal error`・`Parse error`・`Warning:`・`Deprecated:`・`MODX Parse Error` が無いことを確かめ、1 行ずつ `PASS`/`FAIL` を出す。
 
-4. 合成チェック（トレイトのメソッド名衝突を検出）:
+- 表側: `/`（200）、トップの本文にある同じサイトのリンクを最大 20 件（200）、`/no-such-page-2059`（404）
+- 管理画面: `index.php?a=2`（ダッシュボード）、`a=3&id=1`（文書の情報）、`a=27&id=1`（文書の編集。TV の入力欄）、`a=120`（文書の一覧）、`a=114`（システムログ）、`a=17`（グローバル設定）、`a=70`（予約の一覧）
 
-       php -r "define('MODX_API_MODE', true); require 'manager/includes/document.parser.class.inc.php'; echo class_exists('DocumentParser') ? 'compose OK' : 'NG';"
+実行は `NODE_PATH=<work>/pw/node_modules node <work>/patrol.js`。スクリプトの先頭で `require('<リポジトリのルート>/.github/validation/lib')` を読む。
 
-   期待: `compose OK`。Fatal error が出た場合はメソッドの二重定義（移動漏れ・消し漏れ）。
+### 下ごしらえ（PR 1 の最初のコミット）
 
-5. 棚卸し比較: M0と同じ2本のコマンド（grep と Reflection）をそれぞれ `/tmp/parser-methods-after.txt` / `/tmp/parser-signatures-after.txt` に出力し、
+1. 編集: `manager/includes/traits/document.parser.subparser.trait.php` の `recDebugInfo()` の `strpos(array_get($v, 'file', ''), 'document.parser.class.inc.php') !== false` を、本体とパーサーのトレイトの両方に当たる判定にする（Decision Log）。
+2. 確かめ: `php -l`（7.4）。`$modx->debug` を立てる設定は無いので、検証環境に `OnWebPageInit` で `evo()->debug = true;` とするだけの一時のプラグインを作り、表側のトップを 1 回開く。`php evo.php log:tail --lines=3 --json` の、題名が `Debug log` の記録の `backtrace` に、本体から呼んだ `DBAPI` などの行の `file` が出ない（main と同じ）。確かめたらプラグインを消す。
+3. コミット: `refactor(parser): デバッグ情報のバックトレースで、パーサーのトレイトから呼ぶ行もファイル名を省く`
 
-       diff /tmp/parser-methods-baseline.txt /tmp/parser-methods-after.txt
-       diff /tmp/parser-signatures-baseline.txt /tmp/parser-signatures-after.txt
+### 段階 0: 基準の一覧（PR ごとに、その PR の base の上で。下ごしらえのある PR 1 はそのコミットのあと）
 
-   期待: いずれも差分なし（メソッドの総数・名前・重複数に加え、可視性・static修飾・引数リストまで分割前と完全一致）。差分が出た場合は可視性やシグネチャを変更してしまっている可能性があるため移動作業をやり直す。
+1. 準備の一覧を `<label>` = `before` で出す。
+2. `cut -f1 <work>/placement-before.txt` を上の対応表と突き合わせ、表に無いメソッド・表にあって無いメソッドを Decision Log・Surprises に書き、表を直す（計画のファイルの変更なので、その PR の最初のコミットに含める）。
+3. 検証環境で `node .github/validation/tag-regression.js` と `NODE_PATH=<work>/pw/node_modules node .github/validation/smoke.js` と `patrol.js` を流し、すべて通ることを確かめる（base で通らないものがあれば、分割の前の問題として切り分ける）。
 
-6. トレイト帰属確認: 当該マイルストーンでマッピング表に列挙したメソッド名について、新トレイトファイルに全て存在し、旧ファイル（本体クラス・subparserトレイト）から消えていることを確認する。
+### 段階 1〜10 の共通の手順（段階ごとに繰り返す）
 
-       # 例: M1(tv)の場合、マッピング表の該当メソッド名を1行ずつ書いた一時ファイルを用意して
-       while read -r m; do grep -q "function &*$m(" manager/includes/traits/document.parser.tv.trait.php || echo "MISSING: $m"; done < /tmp/milestone-methods.txt
-       while read -r m; do grep -l "function &*$m(" manager/includes/document.parser.class.inc.php manager/includes/traits/document.parser.subparser.trait.php 2>/dev/null && echo "STILL IN OLD LOCATION: $m"; done < /tmp/milestone-methods.txt
+1. 編集: `manager/includes/traits/document.parser.<責務>.trait.php` を作り、対応表のその段階のメソッドを、直前の doc コメントと `//` のコメントごと切り取って貼る。インデント（スペース 4 つ）を含め、1 文字も書き換えない。
+2. 編集: `manager/includes/document.parser.class.inc.php` の先頭に `require_once`、クラスの最初に `use` を足す（Plan of Work の決まり）。
+3. 構文: 新しいファイルと本体と subparser を `docker run --rm -v "$PWD":/app:ro php:7.4-cli php -l /app/<パス>` で確かめる。検証環境（PHP 8.4）でも `docker exec -w /var/www/html evo-validate-app php -l <パス>`。期待: すべて `No syntax errors detected`。
+4. 一覧の比較: 準備の一覧を `<label>` = `after` で出し、比べる。
 
-   期待: どちらの出力も空（全メソッドが意図したトレイトに帰属し、旧ファイルに残っていない）。
+       diff <work>/signatures-before.txt <work>/signatures-after.txt
+       diff <work>/bodies-before.txt <work>/bodies-after.txt
+       diff <work>/lines-before.txt <work>/lines-after.txt
+       grep -c DUPLICATE <work>/placement-after.txt
+       grep -P '\tDocumentParser<責務>Trait$' <work>/placement-after.txt | cut -f1 | sort > <work>/moved.txt
 
-7. 実機スモークテスト（DBを伴うフルブート）:
+   期待: `signatures` と `bodies` は差が無い（可視性・引数・本文・doc コメントが移す前と同じ）。`lines` の差は、足した行（`> <?php`、`> trait DocumentParser<責務>Trait`、`> {`、`> }`、`> use DocumentParser<責務>Trait;`、`> require_once(__DIR__ . '/traits/document.parser.<責務>.trait.php');`）だけ。`DUPLICATE` は 0。`moved.txt` は、対応表のその段階のメソッド名を並べ替えたものと一致する。
 
-       docker compose exec app php evo.php help
+5. 置き場所の参照: その段階で移したメソッドの名前で、docs とコードのコメントの古い置き場所を探し、移した先のファイルに直す。
 
-   期待: コマンド一覧が表示される（bootstrap が `new DocumentParser` に成功した証拠）。加えてブラウザでフロントページ表示と管理画面ログインを確認する。マイルストーン固有の確認点は下記。
+       grep -rnE "document\.parser\.(class\.inc|subparser\.trait)\.php" AGENTS.md assets/docs .claude/skills .codex/skills manager assets/plugins/tinymce7/js \
+         --include=*.md --include=*.php --include=*.js | grep -E "<移したメソッド名を | でつないだもの>"
 
-8. コミットして次のマイルストーンへ。
+   期待: 移したメソッドの置き場所を本体・subparser と書いた行が残らない（`.agent/plans/` の過去の計画は直さない）。
 
-### マイルストーン固有のスモーク確認点
+6. リポジトリの lint（CI と同じもの）:
 
-- M1 (tv): 管理画面でドキュメント編集画面を開き、TV入力フォーム（テキスト・日付・セレクト等）が描画されること。
-- M2 (log-error): 管理画面「システムイベントログ」が表示され、既存ログが読めること。
-- M3 (utility/misc): フロントページの日付表示等が正常なこと。
-- M4 (url-alias): フレンドリーURLでのページ遷移とリンク書き換え（`rewriteUrls`）が機能すること。
-- M5 (auth-user): 管理画面のログアウト→ログインが通ること。
-- M6 (cache-config): 管理画面「サイトキャッシュを削除」実行後もフロントが表示されること。
-- M7 (document-tree): 管理画面のドキュメントツリーが表示され、子ドキュメント一覧系スニペット（Ditto等が有れば）が動くこと。
-- M8 (element-exec): スニペット・プラグインを含むページが描画されること。
-- M9 (tag-parse): チャンク・プレースホルダ・条件タグを含むページが描画されること。
-- M10 (request-response): フロント表示・404/未認可ページ・リダイレクトが機能すること。
+       docker run --rm -v "$PWD":/app:ro -w /app php:7.4-cli php .github/scripts/security-lint.php
+       docker run --rm -v "$PWD":/app:ro -w /app php:7.4-cli php .github/scripts/doc-ref-lint.php
 
-### M10 の追加手順（subparser 廃止）
+   期待: どちらも `0 violations`。security-lint は `manager/includes/` の下を見るので、移したコードの行末の `// security-lint: ignore` もそのまま効く。
 
-`document.parser.subparser.trait.php` の末尾には `@deprecated` 注記付きの `SubParser` クラスが定義されており、`DocumentParserSubParserTrait` を `use` している。このクラスの後方互換は維持しない（Decision Log 参照: リポジトリ内に直接参照箇所は無く、ユーザー判断により対応不要）。ファイルごと削除する。
+7. 全体の起動と画面: コードを替えてから 3 秒待ち（OPcache が古いファイルを返すため。`lib.js` の `waitForCodeReload()` と同じ理由）、検証環境で次を流す。
 
-1. 残メソッドをすべて移動後、`manager/includes/traits/document.parser.subparser.trait.php` にメソッドが残っていないことを確認してファイルを削除する（`SubParser` クラス定義も含めて削除する）。
-2. 編集対象: `manager/includes/document.parser.class.inc.php` — `require_once(__DIR__ . '/traits/document.parser.subparser.trait.php');` の行と `use DocumentParserSubParserTrait;` を削除する。
-3. `loadExtension()` 内の `case 'subparser': return true;` は互換シムとして**残す**（レガシープラグインが `$modx->loadExtension('SubParser')` を呼ぶ可能性があるため）。
-4. 削除後の最終検証（このコミット単体で壊れていないことを確認する）:
+       docker exec -w /var/www/html evo-validate-app php evo.php help
+       docker exec -w /var/www/html evo-validate-app php evo.php health:check
+       NODE_PATH=<work>/pw/node_modules node .github/validation/smoke.js
+       node .github/validation/tag-regression.js
+       NODE_PATH=<work>/pw/node_modules node <work>/patrol.js
+       docker exec -w /var/www/html evo-validate-app php evo.php log:tail --level=error --lines=20
 
-       php -l manager/includes/document.parser.class.inc.php
-       php -r "define('MODX_API_MODE', true); require 'manager/includes/document.parser.class.inc.php'; echo class_exists('DocumentParser') ? 'compose OK' : 'NG';"
-       docker compose exec app php evo.php help
+   期待: `help` がコマンドの一覧を出す（`new DocumentParser` ができた）。`health:check` が段階 0 と同じ結果。`smoke.js`・`tag-regression.js`（`testing.md` の決まりで、パーサーを変える PR は手元で流す）・`patrol.js` がすべて `PASS`、終了コード 0。システムログの error が段階 0 から増えていない。下の段階ごとの確かめも行う。
 
-   期待: `php -l` は「No syntax errors detected」、合成チェックは `compose OK`、`php evo.php help` はコマンド一覧を表示する。
+8. コミット（Artifacts and Notes のメッセージ）。次の段階へ。
 
-5. 参照残りの最終確認:
+### 段階ごとの確かめ（共通の手順 7 に足す）
 
-       grep -rln "DocumentParserSubParserTrait" --include="*.php" .
-       find manager/includes/traits -name "document.parser.subparser.trait.php"
+- 段階 1 `tv`: `patrol.js` の `a=27&id=1` で TV の入力欄が描かれる。サンプルサイトに TV が無ければ、管理画面で種類の違う TV（テキスト・日付・チェックボックス・画像）を 1 つずつ作ってテンプレートに割り当て、編集画面で欄が出ること、`@FILE` の束縛の値が表側に出ることを見る。
+- 段階 2 `log-error`: `smoke.js` のメールの確認（`sendmail()`）が通る。`a=114` にログが並ぶ。存在しないスニペットを呼ぶ文書を開いたあと `php evo.php log:tail --lines=5` に記録が増える。
+- 段階 3 `utility`・`misc`: 管理画面が日本語で出る（`getLexicon()`）。ファイルピッカーで画像を 1 つ上げられる（`move_uploaded_file()`・`newFilePermissions()`）。
+- 段階 4 `url-alias`: `patrol.js` のリンクの巡回（フレンドリー URL の解決と `[~id~]` の書き換え）。`tag-regression.js` のリンクのタグのケース。
+- 段階 5 `document-tree`: 管理画面のツリーが開く。文書の編集画面の「プレビュー」で、保存していない本文が出る（`storePreviewDraft()`・`loadPreviewDraft()`）。`tag-regression.js` の Ditto のケース。予約の採用（`updateDraft()`）は `assets/docs/drafts.md` の手順で 1 件。
+- 段階 6 `element-exec`: `tag-regression.js` のスニペット・eForm のケース。文書を保存して、`OnDocFormSave` などのプラグインが動く（サンプルのプラグインの出力やログで見る）。
+- 段階 7 `tag-parse`: `tag-regression.js` の全ケース（循環・修飾子・条件分岐・プレースホルダー）。
+- 段階 8 `request-response`: `patrol.js` の 404、非公開の文書の未認可のページ、ウェブリンクの文書の転送、表側の 2 回目の取得（ページキャッシュ）。`tag-regression.js` の `cached` の比較。
+- 段階 9 `auth-user`: 管理画面のログアウト（`a=8`）とログイン、権限の弱いユーザー（`setup-site.js --editor` のもの）で権限の無い画面が断られる、HTML 出力（`a=83`。Bearer トークンの発行・照合・取り消し）。#1893 の PR 2 が入っていれば、その計画の段階 3 の自動のログインの確かめを 1 つ。
+- 段階 10 `cache-config`: 「サイトをリフレッシュ」（`a=26`）と `php evo.php cache:clear` のあと表側が出る。グローバル設定を 1 つ変えて保存し、`[(設定名)]` の出力が変わる。
 
-   期待: いずれも該当なし。
+### 段階 11: subparser のトレイトを消し、片付ける
+
+1. 段階 10 のあと、`manager/includes/traits/document.parser.subparser.trait.php` にメソッドが残っていないことを確かめる（`placement-after.txt` に `DocumentParserSubParserTrait` が無い）。
+2. 削除: そのファイル（末尾の `SubParser` クラスごと）。編集: 本体からその `require_once` と `use DocumentParserSubParserTrait;` を消す。`loadExtension()` の `case 'subparser':` は残す。
+3. 上書きで更新したサイトの片付け: `manager/includes/retired_files.class.inc.php` の `groups()` に、`dir` = `manager/includes/traits/`、`files` = `document.parser.subparser.trait.php` の組を足し（名前は `parser_subparser_trait_2059` など）、`manager/includes/migrations/<日時>_remove_parser_subparser_trait.php` で `$m->removeRetiredFiles('<その名前>')` を呼ぶ（`20261126_120000_remove_old_file_browser.php` と同じ形。`assets/docs/migrations.md` の「ファイル」）。
+4. docs: `assets/docs/deprecations.md` の「1.4 で消した・変えたもの」に `SubParser` クラスと subparser のトレイトのファイルを消したことを書く（代わり: `evo()` のメソッドをそのまま呼ぶ）。共通の手順 5 の grep で、`document.parser.subparser.trait.php` を指す行が `.agent/plans/` 以外に残っていないこと。
+5. 確かめ: 共通の手順 3・6・7。加えて、
+
+       grep -rn "DocumentParserSubParserTrait" --include=*.php .
+       ls manager/includes/traits/
+
+   期待: grep は何も出ない。`traits/` に 11 本のファイルだけがある。`loadExtension('SubParser')` が `true` を返す（`docker exec -w /var/www/html evo-validate-app php -r "define('MODX_API_MODE', true); include 'index.php'; var_dump(evo()->loadExtension('SubParser'));"`）。
+
+6. アップデートの確かめ: `references/upgrade-fixtures.md`（adaptive-validation-runner スキル）の「古い版のコードから上げる」で main の 1 つ前のコードから上げ、`php evo.php migrate:status` が新しいマイグレーションを済みにし、`manager/includes/traits/document.parser.subparser.trait.php` が消えている。消せない権限にしたときは、システムログと設定の確認の画面に出る。
+7. 応答の時間: 段階 0（PR 1 の base）と段階 11 のあとで、表側のトップを `curl -s -o /dev/null -w '%{time_total}\n'` で 50 回取り、中央値の差が揺れの範囲（数 ms）に収まる。
+8. 単体テスト（`assets/docs/testing.md` の「実行」）:
+
+       docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/w -w /w php:7.4-cli vendor/bin/phpunit
+
+   期待: 段階 0 と同じ数のテストが通る（パーサーのテストは無いが、`tests/bootstrap.php` が読むファイルが壊れていないことを見る）。PR 1〜3 でも PR を出す前に 1 回流す。
+
+### PR を出す
+
+PR ごとに、最後の段階の確かめのあと、`.github/codex-pr-rules.md` に従ってタイトルと本文を書く。本文の `確認手順` には、段階 0 と最後の段階の `signatures`・`bodies` の差が無いこと（行数）、`lines` の差が足した行だけであること、`smoke.js`・`tag-regression.js`・`patrol.js`・PHPUnit の結果を書く。レビューの案内として `git diff --color-moved=dimmed-zebra --color-moved-ws=allow-indentation-change origin/main...` を添える。PR 1〜3 は紐づけないブランチを `git push origin HEAD:refs/heads/refactor/2059-parser-traits-<n>` で作って出す。
 
 ## Validation and Acceptance
 
-全マイルストーン完了時点で、次のすべてが観察できれば完了とする。
+PR 4 のマージで、次がすべて見えれば完了。
 
-1. `manager/includes/traits/` に新トレイト11ファイルが存在し、`document.parser.subparser.trait.php` が存在しない。
-2. `manager/includes/document.parser.class.inc.php` が概ね500行程度（プロパティ・マジックメソッド・コンストラクタ・loadExtension のみ）。
-3. M0ベースラインとの棚卸し diff（メソッド名一覧・シグネチャ一覧の両方）が空（公開APIのメソッド集合・可視性・シグネチャが分割前と完全一致）。
-4. `docker compose exec app php evo.php help` がコマンド一覧を表示する。
-5. ブラウザで、フロントページ表示・管理画面ログイン・ドキュメント編集画面のTVフォーム描画・システムイベントログ表示がすべて分割前と同様に動作する。
+1. `manager/includes/traits/` にトレイトが 11 本あり、`document.parser.subparser.trait.php` が無い。本体は定数・プロパティ・`__get`・`__call`・`__construct`・`loadExtension` だけ（約 900 行）。
+2. PR 1 の段階 0 から PR 4 の段階 11 まで、各 PR の `signatures` と `bodies` の差が無い（メソッドの集合・可視性・引数・本文が分ける前と同じ。PR の間に main で変わったメソッドは、その PR の base の一覧で比べている）。`placement` の `DUPLICATE` が 0。
+3. `php evo.php help` がコマンドの一覧を出し、`smoke.js`・`tag-regression.js`・`patrol.js` がすべて通る。
+4. 公開側のトップ・フレンドリー URL のページ・404、管理画面のログイン・ダッシュボード・文書の編集（TV の欄）・システムログ・グローバル設定が、分ける前と同じに動く。
+5. 1.3 の版から上げたサイトで、残っていた `document.parser.subparser.trait.php` がアップデートで消える。
+6. `loadExtension('SubParser')` を呼ぶ古いプラグインがそのまま動く（`true` が返る）。
+
+満たしたら、実装と検証の完了を告げ、本人の確認を取ってから `.agent/PLANS.md` の「完了処理プロトコル」（#2059 が閉じたことの確認、`archive/` への移動）を行う。
 
 ## Idempotence and Recovery
 
-- 各マイルストーンは独立コミットなので、問題発生時は `git revert <コミット>` または `git reset --hard HEAD~1`（未push時）で丸ごと戻せる。トレイト分割は状態を持たないため、戻した後に再実行しても副作用はない。
-- 途中中断時の現在地確認: `ls manager/includes/traits/` で作成済みトレイトを数え、Progress のチェック状態と突き合わせる。合成チェックのワンライナー（Concrete Steps 手順4）が `compose OK` を返せばその時点のツリーは健全。
-- 棚卸しベースライン `/tmp/parser-methods-baseline.txt` が消えた場合は、分割開始前のコミットを `git stash` / `git worktree` 等で参照して M0 のコマンドを再実行すれば再生成できる。
+- 段階ごとに 1 コミットなので、問題があれば `git revert <コミット>`（push 前なら、そのコミットを作り直す）で戻せる。移しただけなので、戻してやり直しても DB やキャッシュに何も残らない。
+- 途中で止めたときの現在地: `ls manager/includes/traits/` で作ったトレイトを数え、Progress と突き合わせる。`<work>` の `before` の一覧が消えていたら、その PR の base のコミットを別の作業ツリー（`git worktree add <work>/base <base のコミット>`）に出して、準備のコマンドを `/app` をそこに向けて流せば作り直せる。
+- main が進んでから再開するときは、ブランチを main に積み直し（衝突は本体の先頭の `require_once`・`use` の並びだけの見込み）、段階 0 からやり直す。積み直しで main 側の直しが移す前のメソッドに入っていたら、その直しを移した先のメソッドへ当て、`bodies` の比較は積み直したあとの base で取り直す。
+- マイグレーション（段階 11）は、消すファイルが無ければ何もしない。2 回流しても同じ。
 
 ## Artifacts and Notes
 
 - Issue: #2059
-- 対象: `manager/includes/document.parser.class.inc.php`, `manager/includes/traits/document.parser.subparser.trait.php`（廃止）
-- 検証補助: `manager/includes/cli/bootstrap.php`（69–70行で `new DocumentParser`）, `compose.yml`（appサービス）
-- 関連ドキュメント: `AGENTS.md`（コミット規約・docker実行）, `assets/docs/architecture.md`
-- 想定コミット単位（Conventional Commits・日本語）:
-  - M1: `refactor(parser): TV関連メソッドをDocumentParserTvTraitへ分離`
-  - M2: `refactor(parser): ログ・エラー処理をDocumentParserLogErrorTraitへ分離`
-  - M3: `refactor(parser): 汎用ヘルパーをutility/miscトレイトへ分離`
-  - M4: `refactor(parser): URL・エイリアス処理をDocumentParserUrlAliasTraitへ分離`
-  - M5: `refactor(parser): 認証・ユーザー処理をDocumentParserAuthUserTraitへ分離`
-  - M6: `refactor(parser): キャッシュ・設定処理をDocumentParserCacheConfigTraitへ分離`
-  - M7: `refactor(parser): ドキュメントツリー取得をDocumentParserDocumentTreeTraitへ分離`
-  - M8: `refactor(parser): エレメント実行処理をDocumentParserElementExecTraitへ分離`
-  - M9: `refactor(parser): タグ解析処理をDocumentParserTagParseTraitへ分離`
-  - M10: `refactor(parser): リクエスト処理を分離しsubparserトレイトを廃止`
+- ブランチ: `refactor/2059-parser-traits`（`gh issue develop` で Issue に紐づけ済み。この計画の記録と PR 4 に使う）。PR 1〜3 は紐づけないブランチ `refactor/2059-parser-traits-1`〜`-3`
+- 対象: `manager/includes/document.parser.class.inc.php`、`manager/includes/traits/`（`document.parser.subparser.trait.php` は消す）、`manager/includes/retired_files.class.inc.php`、`manager/includes/migrations/`
+- 直す docs: `AGENTS.md`（DocumentParser の節）、`assets/docs/architecture.md`、`drafts.md`、`password-policy.md`、`permissions.md`、`core-issues.md`、`testing.md`、`deprecations.md`
+- 検証の道具: `.github/validation/smoke.js`・`tag-regression.js`・`lib.js`、`.github/scripts/security-lint.php`・`doc-ref-lint.php`、`tests/`（PHPUnit）、作業用の `<work>/parser-methods.php`・`<work>/patrol.js`
+- 関係する計画: #1893 `.agent/plans/2026-12-17-remember-login-token.md`（ブランチ `feat/1893-remember-login-token`。PR 1 は #2291）
+- 想定するコミット:
+  - 下ごしらえ: `refactor(parser): デバッグ情報のバックトレースで、パーサーのトレイトから呼ぶ行もファイル名を省く`
+  - 段階 1: `refactor(parser): TV の処理を DocumentParserTvTrait に移す`
+  - 段階 2: `refactor(parser): ログとエラーの処理を DocumentParserLogErrorTrait に移す`
+  - 段階 3: `refactor(parser): 汎用の道具を DocumentParserUtilityTrait と DocumentParserMiscTrait に移す`
+  - 段階 4: `refactor(parser): URL と別名の処理を DocumentParserUrlAliasTrait に移す`
+  - 段階 5: `refactor(parser): 文書の取得と文書の木を DocumentParserDocumentTreeTrait に移す`
+  - 段階 6: `refactor(parser): 要素の実行を DocumentParserElementExecTrait に移す`
+  - 段階 7: `refactor(parser): タグの解析を DocumentParserTagParseTrait に移す`
+  - 段階 8: `refactor(parser): 要求と応答の処理を DocumentParserRequestResponseTrait に移す`
+  - 段階 9: `refactor(parser): 認証と利用者の処理を DocumentParserAuthUserTrait に移す`
+  - 段階 10: `refactor(parser): キャッシュと設定の処理を DocumentParserCacheConfigTrait に移す`
+  - 段階 11: `refactor(parser): subparser のトレイトを消し、上書きで更新したサイトからも消す`
 
 ## Interfaces and Dependencies
 
-- 外部インターフェースは `$modx`（DocumentParserインスタンス）の public メソッド群であり、本計画では**一切変更しない**。スニペット・プラグイン・モジュール・manager/actions からの呼び出しはすべて従来どおり動く。
-- オートローダーは存在しないため、トレイトの読み込みは `document.parser.class.inc.php` 先頭の `require_once` 群で行う（既存方式の踏襲）。
-- `loadExtension('subparser')` はレガシー互換シムとして維持する。extenders（DBAPI・ManagerAPI 等）の仕組みには手を入れない。
-- レガシー `SubParser` クラス（`@deprecated`）の後方互換は対象外とする。ユーザー判断により、`new SubParser()` する外部連携（存在確認なし）は考慮しない。
-- 依存タスクなし。ただし本計画進行中は同2ファイルへの他の変更とコンフリクトしやすいため、並行作業がある場合はマイルストーン境界でリベースする。
+- 外に見えるのは `$modx`（`evo()`）の public メソッドで、名前・シグネチャ・処理は変えない。スニペット・プラグイン・モジュール・管理画面からの呼び出しはそのまま動く。`DocumentParser` を継承するコードも、メソッドの集合が同じなので影響しない。
+- 変わるもの: PHP のエラーの画面やシステムログに出るファイル名と行番号（移した先のトレイトのファイルになる）。`SubParser` クラスが無くなる（本人の判断）。
+- トレイトの読み込みは本体の先頭の `require_once`（オートローダーは無い）。extenders（`DBAPI`・`ManagerAPI` など）の仕組みは変えない。
+- 依存（GitHub の blocked by には載せない。順の条件）: PR 1〜3 は #2291 のあと、PR 4 は #1893 の PR 2 のあと。#2074 は PR 3 のあと。
+- 動作要件の下限（PHP 7.4）: トレイトに定数・`readonly`・列挙を使わない。比べる道具も `php:7.4-cli` で動かす。

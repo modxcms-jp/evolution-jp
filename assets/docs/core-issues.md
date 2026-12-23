@@ -41,7 +41,7 @@
 - **発見日**: 2026-02-11
 - **解決日**: 2026-04-29
 - **発見元**: CLI self-bootstrap プラン（旧DBログ表示の方針検討時）
-- **ファイル**: `manager/includes/traits/document.parser.subparser.trait.php` (logEvent メソッド)
+- **ファイル**: `manager/includes/traits/document.parser.log-error.trait.php` (logEvent メソッド)
 - **課題**: `event_log` テーブルの `description` カラムに HTML タグが混入していた。呼び出し元が管理画面表示を前提として HTML を含むメッセージを渡していたため、CLI やAPI で消費する際に `strip_tags` 等の後処理が必要だった。
 - **対応**: システムログをJSONLines形式のファイル保存へ移行し、旧DBログ用の表示・削除・エクスポート入口を削除した。CLI は `log:tail` / `log:search` で構造化ログを扱う。
 - **関連 Issue**: なし（システムログ機構の改修で解決した）
@@ -97,7 +97,7 @@
 
 - **発見日**: 2026-10-31
 - **発見元**: ファイルブラウザの KCFinder 級拡張（#678）と、削除の失敗が表示されない不具合（#969）
-- **ファイル**: `manager/includes/document.parser.class.inc.php`（`set_error_handler()` と `phpError()`）、`manager/media/browser/evo/api.php`
+- **ファイル**: `manager/includes/document.parser.class.inc.php`（`set_error_handler()`）、`manager/includes/traits/document.parser.log-error.trait.php`（`phpError()`）、`manager/media/browser/evo/api.php`
 - **課題**: `MODX_API_MODE` で動く API でも、PHP の警告（`unlink()`・`filesize()` の Permission denied など）を DocumentParser のエラーハンドラーが拾い、HTML のエラーページを出して HTTP 500 で止まる。`display_errors=Off` でも起きる。そのため、API が JSON の `errors` を返すはずの分岐に届かず、画面はエラーを読めない
   - ファイルブラウザでは、削除（#969、#988 で修正）、壊れたシンボリックリンクがあるフォルダの一覧、コピーで繰り返し問題になり、そのたびに `@` と戻り値の確認で個別に避けた
 - **改善案**: API の入口で警告を例外か JSON のエラーに変える、またはエラーハンドラーが API（`MODX_API_MODE`、または JSON を返すリクエスト）では HTML を出さずに記録だけにする。それまでは、API のファイル操作は戻り値を確かめ、警告で止まらないように書く
