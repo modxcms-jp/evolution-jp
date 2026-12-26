@@ -1828,10 +1828,9 @@ return [
     "element_prop_error_bad_name" => '「%1$s」は名前に使えません。英字か _ で始まり、英数字・_・.・- だけの名前にしてください（%2$d 字まで）。',
     "element_prop_error_duplicate" => '「%s」は、すでにある名前です。',
     "element_prop_error_empty_name" => '値だけが入っていて、名前が空の行があります。',
-    "menu_site" => 'サイト',
+    "system_menu" => 'システム',
     "menu_site_schedule" => '公開スケジュール',
     "menu_user_manage" => 'ユーザー',
     "menu_web_user_manage" => 'ウェブユーザー',
     "menu_role_manage" => 'ロール',
-    "menu_module_management" => 'モジュールの編集',
 ];

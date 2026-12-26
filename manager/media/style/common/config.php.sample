@@ -18,7 +18,4 @@ return [
     'iconEventLog' => 1,
     'iconSysInfo' => 1,
     'iconHelp' => 1,
-
-    // メニューの高さ（px）。システム設定の値がこれより小さいときに上書きする（既定は 86。RevoStyle は 58）
-    'manager_menu_height' => 86,
 ];

@@ -1826,10 +1826,9 @@ return [
     "element_prop_error_bad_name" => '"%1$s" cannot be used as a name. Use a name that starts with a letter or _ and has only letters, digits, _, . and - (up to %2$d characters).',
     "element_prop_error_duplicate" => '"%s" is already used as a name.',
     "element_prop_error_empty_name" => 'A row has a value but no name.',
-    "menu_site" => 'Site',
+    "system_menu" => 'System',
     "menu_site_schedule" => 'Publishing Schedule',
     "menu_user_manage" => 'Manager Users',
     "menu_web_user_manage" => 'Web Users',
     "menu_role_manage" => 'Roles',
-    "menu_module_management" => 'Edit Modules',
 ];

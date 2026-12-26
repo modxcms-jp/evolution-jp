@@ -1361,7 +1361,7 @@ class ManagerAPI
     /**
      * その種類のエレメントの管理を開けるか（新規作成か編集のどちらかの権限がある）。
      * 使う場所: 種類ごとの一覧の入口（a=138〜142。ROUTE_OPERATIONS）、カテゴリー一覧（a=143）に数を出す種類
-     * （category_list.static.php）、メニューのモジュールの管理（frames/menu.php）、サイドバーのモジュールの区画（ManagerSidebar）、ダッシュボードのモジュールのアイコン
+     * （category_list.static.php）、サイドバーのモジュールの区画（ManagerSidebar）、ダッシュボードのモジュールのアイコン
      * （main/welcome.static.php）、モジュール管理（a=106。element/modules.static.php）の画面。
      * exec_module だけのロールは a=106 を開けず、メニューのモジュールの一覧から実行する
      *
@@ -1430,7 +1430,7 @@ class ManagerAPI
 
     /**
      * 実行してよいモジュールの一覧（無効のモジュールは含めない）。canExecuteModule() で絞る。
-     * 使う場所: メインメニュー（frames/menu.php）・サイドバーのモジュールの区画（ManagerSidebar）・ダッシュボード（main/welcome.static.php）
+     * 使う場所: サイドバーのモジュールの区画（ManagerSidebar）・ダッシュボード（main/welcome.static.php）
      *
      * @return array[] id・name・icon の行の配列（editedon の新しい順）
      */

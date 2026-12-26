@@ -396,10 +396,9 @@ function manager_safe_mode_request_fields()
 
 // 切り替えたあとは管理画面のトップへ移すので、シェル（shell.js）に横取りさせず画面全体で送る（data-no-ajax）。
 // エラーの表示は #mainPane の断片や、ファイルブラウザなどの iframe の中に出ることがあるため、送り先は最上位の画面にする（target="_top"）
-function manager_safe_mode_toggle_form($label, $className = '', $style = '')
+function manager_safe_mode_toggle_form($label, $className = '')
 {
     $classAttr = $className !== '' ? ' class="' . hsc($className) . '"' : '';
-    $styleAttr = $style !== '' ? ' style="' . hsc($style) . '"' : '';
 
     $hiddenHtml = '';
     foreach (manager_safe_mode_request_fields() as $name => $value) {
@@ -407,19 +406,18 @@ function manager_safe_mode_toggle_form($label, $className = '', $style = '')
     }
 
     return sprintf(
-        '<form method="post" action="%s" style="display:inline;" target="_top" data-no-ajax>'
+        '<form method="post" action="%s" target="_top" data-no-ajax>'
         . '%s'
-        . '<button type="submit"%s%s>%s</button>'
+        . '<button type="submit"%s>%s</button>'
         . '</form>',
         hsc(MODX_MANAGER_URL . 'index.php'),
         $hiddenHtml,
         $classAttr,
-        $styleAttr,
         hsc($label)
     );
 }
 
-// ナビにはセーフモード中だけ「解除」を出す。セーフモードに入る入口は、エラーの表示のボタン（manager_safe_mode_button_html()）
+// ヘッダーにはセーフモード中だけ「解除」を出す。セーフモードに入る入口は、エラーの表示のボタン（manager_safe_mode_button_html()）
 function manager_safe_mode_nav_item_html()
 {
     if (sessionv('safeMode') != 1 || !manager_safe_mode_can_toggle()) {
@@ -427,11 +425,10 @@ function manager_safe_mode_nav_item_html()
     }
 
     return sprintf(
-        '<span class="supplementalNav__item supplementalNav__item--safe-mode">%s</span>',
+        '<div class="top-menu__safe-mode">%s</div>',
         manager_safe_mode_toggle_form(
             lang('manager_safe_mode_nav_disable'),
-            'supplementalNav__link',
-            'background:none;border:0;padding:0;color:inherit;cursor:pointer;font:inherit;'
+            'top-menu__item'
         )
     );
 }

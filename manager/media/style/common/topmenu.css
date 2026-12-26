@@ -1,222 +1,107 @@
 /*
- * 上のメニュー（menu.php の #Navcontainer・#nav・ul.subnav）と、右上のユーザー情報（#topbar・#supplementalNav）。
- * 余白と項目・サブメニューの高さは全テーマ共通。細いメニューの RevoStyle と、下線を帯の下端に置く下線の型のテーマは、高さの変数を変える。
- * 型（タブ・ピル・下線）の違いと色は、テーマが #topMenu か :root の --topnav-* で決める（theme-variables.md の「上のメニュー」）。
- * 一部のテーマにしかない飾り（すりガラスの効果、文字の影など）は、テーマの規則に書く。
+ * ヘッダー（manager/frames/menu.php の #topMenu）。1 段に、左からサイト名・サイトを表示・処理中の表示・システム・ユーザーを並べる。
+ * 高さ（--shell-menu-height）は shell.css が決める。並び・余白は全テーマ共通。
+ * 地は #topMenu、項目の色と角は --topnav-* で、テーマが決める（theme-variables.md の「ヘッダー」）。
  * 既定値は RevoClassic の値。
  */
 @layer evo-components {
-    #Navcontainer {
-        position: relative;
-        /* 段の高さは、shell-menu.js の fitMenuHeight() がサブメニューの帯の下端に合わせる */
-        padding: var(--topnav-padding-top, 12px) 16px calc(var(--subnav-height, 26px) + 2 * var(--topnav-subnav-padding-y, 6px) + 2px);
-        color: var(--topnav-link-color, #e1f1f4);
-        text-shadow: none;
-    }
-
-    #nav {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: flex-end;
-        gap: 8px 4px;
-        margin: 0;
-        padding: 0;
-        list-style: none;
-    }
-
-    #nav > li {
-        margin: 0;
-        padding: 0;
-        list-style: none;
-    }
-
-    /* 項目。下の枠の太さは、下線の型のテーマが --topnav-underline-width で太くする */
-    #nav > li > a {
+    #topMenu {
         display: flex;
         align-items: center;
+        gap: 4px;
         box-sizing: border-box;
-        height: var(--topnav-item-height, 32px);
-        padding: 0 16px;
-        border: var(--topnav-item-border-width, 1px) solid transparent;
-        border-bottom-width: var(--topnav-underline-width, 1px);
-        border-radius: var(--topnav-item-radius, 6px 6px 0 0);
-        background: transparent;
-        color: var(--topnav-item-color, var(--topnav-link-color, #e1f1f4));
-        font-weight: var(--topnav-item-font-weight, normal);
-        text-decoration: none;
-        white-space: nowrap;
-        transition: color .2s ease, background-color .2s ease, border-color .2s ease;
+        padding-inline: 8px;
+        color: var(--topnav-link-color, #e1f1f4);
+        /* メニュー（共通のメニュー）の、ボタンの下端からの間隔 */
+        --context-menu-button-gap: 6px;
     }
 
-    #nav > li > a:is(:hover, :active, :focus-visible) {
-        border-color: var(--topnav-link-hover-border-color, var(--topnav-border, #10475a));
+    /* 項目（リンクとボタン） */
+    #topMenu .top-menu__item {
+        display: flex;
+        flex: none;
+        align-items: center;
+        gap: 8px;
+        box-sizing: border-box;
+        height: 32px;
+        margin: 0;
+        padding: 0 10px;
+        border: 0;
+        border-radius: var(--topnav-item-radius, 4px);
+        background: transparent;
+        box-shadow: none;
+        color: var(--topnav-link-color, #e1f1f4);
+        font: inherit;
+        font-weight: var(--topnav-item-font-weight, normal);
+        text-decoration: none;
+        text-shadow: none;
+        white-space: nowrap;
+        cursor: pointer;
+        transition: color .2s ease, background-color .2s ease;
+    }
+
+    #topMenu .top-menu__item:is(:hover, :focus-visible, [aria-expanded="true"]) {
         background: var(--topnav-link-hover-bg, #195a70);
         color: var(--topnav-link-hover-color, #fff);
     }
 
-    /* 選んでいる項目。タブの型では、下の枠を透明にしてサブメニューの帯とつなげる */
-    #nav > li.active > a {
-        position: relative;
-        z-index: 2;
-        border-color: var(--topnav-link-active-border-color, var(--topnav-border, #10475a) var(--topnav-link-active-bg, #1b2e37) transparent);
-        background: var(--topnav-link-active-bg, #1b2e37);
-        color: var(--topnav-link-hover-color, #fff);
-        font-weight: var(--topnav-link-active-font-weight, var(--topnav-item-font-weight, normal));
+    #topMenu .top-menu__item:focus-visible {
+        outline: 2px solid currentColor;
+        outline-offset: -2px;
     }
 
-    /* サブメニューの帯。選んでいる項目の下に、横いっぱいに出す */
-    #nav > li > ul.subnav {
-        display: none;
-        position: absolute;
-        inset-inline: 0;
-        /* タブの型では項目の下端に 1px 重ね、帯の上の枠を、選んでいる項目（重なりの順が上）で隠す。項目と帯がつながって見える */
-        top: calc(var(--topnav-padding-top, 12px) + var(--topnav-item-height, 32px) - var(--topnav-subnav-overlap, 1px));
-        z-index: 1;
-        box-sizing: border-box;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 0 4px;
-        margin: 0;
-        padding: var(--topnav-subnav-padding-y, 6px) 16px;
-        border-block: 1px solid;
-        border-block-color: var(--topnav-subnav-border-color, var(--topnav-border, #10475a));
-        background: var(--topnav-subnav-bg, var(--topnav-link-active-bg, #1b2e37));
-        box-shadow: var(--topnav-subnav-shadow, none);
-        list-style: none;
-    }
-
-    #nav > li.active > ul.subnav {
-        display: flex;
-    }
-
-    #nav > li > ul.subnav > li {
-        margin: 0;
-        padding: 0;
-        list-style: none;
-    }
-
-    #nav > li > ul.subnav a {
-        display: flex;
-        align-items: center;
-        box-sizing: border-box;
-        height: var(--subnav-height, 26px);
-        padding: 0 16px;
-        border-bottom: var(--topnav-underline-width, 0) solid transparent;
-        border-radius: var(--topnav-sublink-radius, 999px);
-        background: transparent;
-        color: var(--topnav-sublink-color, #f1fbfc);
-        font-weight: var(--topnav-sublink-font-weight, normal);
-        text-decoration: none;
-        white-space: nowrap;
-        cursor: pointer;
-        transition: color .2s ease, background-color .2s ease, border-color .2s ease;
-    }
-
-    #nav > li > ul.subnav a:is(:hover, :focus-visible) {
-        border-bottom-color: var(--topnav-sublink-hover-border-color, transparent);
-        background: var(--topnav-sublink-hover-bg, #184753);
-        color: var(--topnav-sublink-hover-color, var(--topnav-link-hover-color, #fff));
-    }
-
-    #nav > li > ul.subnav a:active {
-        color: var(--topnav-sublink-pressed-color, #d9edf1);
-    }
-
-    /* 表示中の画面に対応する項目（shell-menu.js が aria-current を付ける） */
-    #nav > li > ul.subnav a[aria-current="page"] {
-        border-bottom-color: var(--topnav-sublink-hover-border-color, transparent);
-        background: var(--topnav-sublink-hover-bg, #184753);
-        color: var(--topnav-sublink-hover-color, var(--topnav-link-hover-color, #fff));
+    /* 長いサイト名は、ほかの項目を押し出さずに省略する */
+    #topMenu .top-menu__home {
+        flex: 0 1 auto;
+        min-width: 36px;
         font-weight: bold;
     }
 
-    /* 右上のユーザー情報（menu.php の #topbar・#supplementalNav）。上のメニューの項目の段に置き、右端にそろえる */
-    #topbar {
-        position: relative;
-        margin: 0;
-        padding: 0;
-        color: var(--color-text-primary, inherit);
+    .top-menu__label {
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 
-    #supplementalNav {
-        /* ユーザーのメニュー（共通のメニュー）の位置: ボタンの下端からの間隔と、ボタンの端からのはみ出し */
-        --context-menu-button-gap: 14px;
-        --context-menu-button-overhang: 12px;
-        position: absolute;
-        /* 項目より 4px 上に置き、下のサブメニューの帯との間を空ける */
-        top: calc(var(--topnav-padding-top, 12px) - 4px);
-        inset-inline-end: 16px;
-        z-index: 111;
-        display: flex;
-        align-items: center;
-        column-gap: 12px;
-        box-sizing: border-box;
-        height: var(--topnav-item-height, 32px);
-        margin: 0;
-        padding: 0 var(--supplemental-nav-padding-x, 18px);
-        border: 1px solid var(--supplemental-nav-border-color, transparent);
-        border-radius: 999px;
-        background: var(--supplemental-nav-bg, linear-gradient(180deg, rgba(15, 23, 24, .4), rgba(16, 35, 37, .4)));
-        box-shadow: var(--supplemental-nav-shadow, none);
-        color: var(--supplemental-nav-color, var(--topnav-link-color, #e1f1f4));
-        font-weight: 500;
-        line-height: 1;
-    }
-
-    #supplementalNav .supplementalNav__item {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        white-space: nowrap;
-    }
-
-    /* ユーザーのメニューのボタン（アイコン・名前・▼）。メニューは context-menu.css の共通のメニュー */
-    #supplementalNav .supplementalNav__button {
-        display: flex;
-        align-items: center;
-        gap: var(--space-2, 8px);
-        margin: 0;
-        padding: 0;
-        border: 0;
-        background: none;
-        color: var(--supplemental-nav-link-color, #aab1b9);
-        font: inherit;
-        font-weight: var(--supplemental-nav-link-font-weight, bold);
-        line-height: 1;
-        cursor: pointer;
-        transition: color .15s ease;
-    }
-
-    /* アイコンは images/icons/user.svg を、文字の色で塗る（地の色がテーマで違うため） */
-    #supplementalNav .supplementalNav__icon {
-        width: 16px;
-        height: 16px;
-        background: currentColor;
-        -webkit-mask: url(images/icons/user.svg) center / contain no-repeat;
-        mask: url(images/icons/user.svg) center / contain no-repeat;
-    }
-
-    #supplementalNav .supplementalNav__button::after {
+    .top-menu__button::after {
         content: "";
         border: 4px solid transparent;
         border-top-color: currentColor;
         border-bottom-width: 0;
     }
 
-    #supplementalNav .supplementalNav__button:is(:hover, :focus-visible, [aria-expanded="true"]) {
-        color: var(--supplemental-nav-link-hover-color, #fff);
+    /* アイコンは images/icons/ の SVG を、文字の色で塗る（地の色がテーマで違うため） */
+    .top-menu__icon {
+        flex: none;
+        width: 16px;
+        height: 16px;
+        background: currentColor;
+        -webkit-mask: var(--top-menu-icon) center / contain no-repeat;
+        mask: var(--top-menu-icon) center / contain no-repeat;
     }
 
-    #supplementalNav a:any-link:not([role="menuitem"]) {
-        margin: 0;
-        padding: 0;
-        color: var(--supplemental-nav-link-color, #aab1b9);
-        font-weight: var(--supplemental-nav-link-font-weight, bold);
-        text-decoration: none;
-        transition: color .15s ease;
+    .top-menu__icon--home { --top-menu-icon: url(images/icons/home.svg); }
+    .top-menu__icon--external { --top-menu-icon: url(images/icons/external.svg); }
+    .top-menu__icon--settings { --top-menu-icon: url(images/icons/settings.svg); }
+    .top-menu__icon--user { --top-menu-icon: url(images/icons/user.svg); }
+
+    /* 処理中の表示。空いた幅を受け持ち、右の項目を端に寄せる */
+    #statusbar {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-align: end;
+        white-space: nowrap;
     }
 
-    #supplementalNav a:any-link:not([role="menuitem"]):is(:hover, :focus-visible) {
-        color: var(--supplemental-nav-link-hover-color, #fff);
+    #topMenu .top-menu__safe-mode {
+        flex: none;
+        margin-inline-end: 8px;
+    }
+
+    /* 狭い画面では、サイト名のほかはアイコンだけにする */
+    @media (max-width: 640px) {
+        #topMenu .top-menu__item:not(.top-menu__home) > .top-menu__label {
+            display: none;
+        }
     }
 }

@@ -180,14 +180,7 @@ optgroup option {
     font-weight: normal;
 }
 
-/* 上のメニューの右の状態表示（menu.php の #statusbar）。文字の色はテーマが --statusbar-text-color で決める */
-#statusbar {
-    position: absolute;
-    inset-inline-end: 0;
-    top: 36px;
-    z-index: 1000;
-}
-
+/* ヘッダーの処理中の表示（menu.php の #statusbar）。文字の色はテーマが --statusbar-text-color で決める */
 #buildText,
 #workText {
     margin: 0 15px;
@@ -474,11 +467,7 @@ form input.hidden {
     text-align: end;
 }
 
-/* 上部・ツリー */
-#topbar * {
-    vertical-align: middle;
-}
-
+/* ツリー */
 #treeMenu * {
     vertical-align: middle;
 }

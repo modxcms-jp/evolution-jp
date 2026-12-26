@@ -121,30 +121,15 @@
 | `--page-title-radius` / `--page-title-padding` / `--page-title-shadow` | 角・内側の余白・影 | `4px` / `8px` / なし |
 | `--page-title-draft-bg` / `--page-title-draft-border-color` | 下書きを編集している画面の帯（`h1.draft`）の地と枠の色 | `#f4e2c3` / `--page-title-border-color` |
 
-## 上のメニュー
+## ヘッダー
 
-上のメニュー（`manager/frames/menu.php` の `#Navcontainer`・`#nav`・`ul.subnav`）と右上のユーザー情報（`#topbar`・`#supplementalNav`）は、`manager/media/style/common/topmenu.css`（`@layer evo-components`）が描く。上の余白（12px）・左右の余白（16px）・項目の左右の余白（16px）・項目の間・サブメニューの帯の位置は全テーマ共通。テーマは `#topMenu`（または `:root`）で下の変数の値を決め、`#nav`・`#supplementalNav` の規則を書かない。ユーザー情報の項目の間（12px）と縦の位置（上のメニューの項目と同じ高さ）も全テーマ共通。一部のテーマにしかない飾り（すりガラスの効果、文字の影など）は、同じセレクタの規則をテーマに書く。メニューの段の高さは、`shell-menu.js` の `fitMenuHeight()` がサブメニューの帯の下端に合わせる。
-
-型（タブ・ピル・下線）は、角と枠の色の組み合わせで決める。タブの型は、選んでいる項目の下の枠を透明にし、帯を項目に 1px 重ねて、サブメニューの帯とつなげる。下線の型は、`--topnav-underline-width` を太くし、乗せたときと選んでいるときに下の枠だけに色を付ける。
+ヘッダー（`manager/frames/menu.php` の `#topMenu`）の項目は、`manager/media/style/common/topmenu.css`（`@layer evo-components`）が描く。並び・高さ・余白は全テーマ共通。テーマは `#topMenu` の規則で地・下の線・影と、下の変数の値を決める。項目（`.top-menu__item`）の規則は書かない。
 
 | 変数 | 意味 | 既定値（topmenu.css） |
 | --- | --- | --- |
-| `--topnav-item-height` / `--subnav-height` / `--topnav-padding-top` | 項目の高さ・サブメニューの項目の高さ・上の余白。細いメニューの RevoStyle だけが小さくする | `32px` / `26px` / `12px` |
-| `--topnav-subnav-padding-y` | サブメニューの帯の上下の余白（選んでいる項目の地と帯の端との間）。下線の型（AromaHop・SakuraFlow）は、下線を帯の下端に置くため `--subnav-height: 32px` とこれを `3px` にする。RevoStyle も `3px` | `6px` |
-| `--topnav-link-color` / `--topnav-item-color` | メニューの文字の色・項目の文字の色 | `#e1f1f4` / `--topnav-link-color` |
-| `--topnav-item-radius` / `--topnav-item-font-weight` / `--topnav-underline-width` | 項目の角・文字の太さ・下の枠の太さ（サブメニューの項目にも使う。既定ではサブメニューの項目は下の枠を持たない） | `6px 6px 0 0` / `normal` / `1px` |
-| `--topnav-item-border-width` / `--topnav-subnav-overlap` | 項目の上と左右の枠の太さ・サブメニューの帯を項目に重ねる幅。下線の型は、どちらも 0 にする（下線の端を四角にし、帯の上の枠に重ねない） | `1px` / `1px` |
-| `--topnav-link-hover-color` / `--topnav-link-hover-bg` / `--topnav-link-hover-border-color` | 乗せたときの文字の色・地・枠の色 | `#fff` / `#195a70` / `--topnav-border` |
-| `--topnav-link-active-bg` / `--topnav-link-active-border-color` / `--topnav-link-active-font-weight` | 選んでいる項目の地・枠の色（上・左右・下）・文字の太さ | `#1b2e37` / `--topnav-border --topnav-link-active-bg transparent` / `--topnav-item-font-weight` |
-| `--topnav-subnav-bg` / `--topnav-subnav-border-color` / `--topnav-subnav-shadow` | サブメニューの帯の地・上と下の枠の色・影 | `--topnav-link-active-bg` / `--topnav-border` / なし |
-| `--topnav-sublink-color` / `--topnav-sublink-radius` / `--topnav-sublink-font-weight` | サブメニューの項目の文字の色・角・文字の太さ | `#f1fbfc` / `999px` / `normal` |
-| `--topnav-sublink-hover-bg` / `--topnav-sublink-hover-color` / `--topnav-sublink-hover-border-color` | サブメニューの項目に乗せたとき（と表示中の画面の項目）の地・文字の色・下の枠の色 | `#184753` / `--topnav-link-hover-color` / `transparent` |
-| `--topnav-sublink-pressed-color` | サブメニューの項目を押しているときの文字の色 | `#d9edf1` |
-| `--supplemental-nav-bg` / `--supplemental-nav-border-color` / `--supplemental-nav-shadow` / `--supplemental-nav-padding-x` | 右上のユーザー情報（`#supplementalNav`）の地・枠の色・影・左右の余白。地を持たないテーマは、左右の余白を 0 にする | 半透明の暗いグラデーション / `transparent` / なし / `18px` |
-| `--supplemental-nav-color` | ユーザー情報の、リンクでない文字（セーフモードの切り替えなど）の色 | `--topnav-link-color` |
-| `--supplemental-nav-link-color` / `--supplemental-nav-link-font-weight` / `--supplemental-nav-link-hover-color` | ユーザー情報のリンクと、ユーザーのメニューのボタン（アイコン・名前）の色・太さ・乗せたときの色 | `#aab1b9` / `bold` / `#fff` |
-
-既定値は RevoClassic の値。
+| `--topnav-link-color` | 項目の文字とアイコンの色 | `#e1f1f4` |
+| `--topnav-link-hover-color` / `--topnav-link-hover-bg` | 乗せたとき・メニューを開いているときの、文字の色と地 | `#fff` / `#195a70` |
+| `--topnav-item-radius` / `--topnav-item-font-weight` | 項目の角・文字の太さ | `4px` / `normal` |
 
 ## ツリー
 
@@ -190,7 +175,7 @@
 | `--context-menu-item-color` / `--context-menu-item-radius` | 項目の文字の色・角（見出しの角も同じ） | `--gray-900` / `0` |
 | `--context-menu-item-hover-bg` / `--context-menu-item-hover-color` / `--context-menu-item-hover-border-color` | 乗せたときの地・文字の色・枠の色 | `#dde4eb` / `--color-text-primary` / `#fdfdfd #fdfdfd #dcdcdc` |
 | `--context-menu-item-disabled-color` | 使えない項目の文字の色 | `#787878` |
-| `--context-menu-button-gap` / `--context-menu-button-overhang` | ボタンで開くメニュー（右上のユーザーのメニューなど）の、ボタンの下端からの間隔と、ボタンの端からのはみ出し（px で書く。`context-menu.js` が読む） | `0px` / `0px`（右上のユーザーのメニューは `topmenu.css` の `#supplementalNav` が `14px` / `12px` にする） |
+| `--context-menu-button-gap` / `--context-menu-button-overhang` | ボタンで開くメニュー（右上のユーザーのメニューなど）の、ボタンの下端からの間隔と、ボタンの端からのはみ出し（px で書く。`context-menu.js` が読む） | `0px` / `0px`（ヘッダーのメニューは `topmenu.css` の `#topMenu` が間隔を `6px` にする） |
 | `--context-menu-separator` | 区切り線（`background` に入れるので、グラデーションも書ける） | `silver` |
 
 既定値は RevoClassic の値。
@@ -294,7 +279,7 @@
 | 変数 | 意味 | 既定値 |
 | --- | --- | --- |
 | `--grid-border-collapse` / `--grid-radius` / `--grid-shadow` | 表の枠の重ね方・角・影（角を丸めるときは `separate`） | `collapse` / `0` / なし |
-| `--statusbar-text-color` | 上のメニューの右の状態表示（`#buildText`・`#workText`）の文字の色 | `#fff` |
+| `--statusbar-text-color` | ヘッダーの処理中の表示（`#buildText`・`#workText`）の文字の色 | `#fff` |
 | `--preloader-radius` / `--preloader-border-color` | 読み込み中の表示の角・枠の色 | `12px` / `--gray-500` |
 | `--searchbar-bg` / `--searchbar-border-color` / `--searchbar-radius` | リソースの選択の検索の帯の地・枠の色・角 | `#dbdbdb` / `silver` / `0` |
 | `--fieldset-tab-page-border-color` | `fieldset.tab-page` の枠の色。設定の表の行の間の点線は `--color-border-default` | `--gray-200` |

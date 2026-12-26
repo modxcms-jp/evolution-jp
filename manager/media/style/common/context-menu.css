@@ -92,6 +92,19 @@
         text-decoration: none;
     }
 
+    /* 表示中の画面を開く項目 */
+    a.cntxMnuItem[aria-current="page"] {
+        font-weight: bold;
+    }
+
+    /* 項目のまとまりの見出し */
+    .cntxMnuHeading {
+        padding: 4px 13px;
+        color: var(--context-menu-item-color, var(--gray-900, #222));
+        opacity: .7;
+        cursor: default;
+    }
+
     /* 押せない行（バージョンの表示など） */
     .cntxMnuLabel {
         padding: var(--space-1, 4px) var(--space-3, 12px);

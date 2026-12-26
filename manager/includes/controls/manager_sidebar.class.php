@@ -39,17 +39,15 @@ class ManagerSidebar
     }
 
     /**
-     * 帯を出すか。切り替える区画が 1 つだけの利用者には出さない
+     * 帯を出すか。使えるものが 1 つ（リソースの区画）だけの利用者には出さない
      */
     public static function isBarVisible(array $items): bool
     {
-        return count(array_filter($items, static function ($item) {
-            return $item['type'] === 'view';
-        })) > 1;
+        return count($items) > 1;
     }
 
     /**
-     * モジュールの区画を使えるか（上のメニューの「モジュール」のタブと同じ条件）
+     * モジュールの区画を使えるか
      */
     public static function hasModules(): bool
     {

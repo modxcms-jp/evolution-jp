@@ -1,13 +1,13 @@
 # 管理画面のシェル
 
-管理画面は、メニュー・ツリー・本文を 1 つのページに描く「シェル」でできている。frameset は使わない（AGENTS.md の移行ルール）。
+管理画面は、ヘッダー・ツリー・本文を 1 つのページに描く「シェル」でできている。frameset は使わない（AGENTS.md の移行ルール）。
 この文書は、シェルの組み立てと、frameset 時代のコードのために残している互換の名前の決まりを書く。画面の JS から別の画面へ移る書き方は `jquery-migration.md` の「画面の JS から別の画面へ移る」を正本とする。
 
 ## 組み立て
 
 | 部品 | 描く場所 | ルート要素 |
 | --- | --- | --- |
-| メニュー | `manager/frames/menu.php`（動きは `manager/media/script/shell-menu.js`） | `<header id="topMenu">` |
+| ヘッダー | `manager/frames/menu.php`（動きは `manager/media/script/shell-menu.js`） | `<header id="topMenu">` |
 | 縦の帯 | `manager/frames/activity_bar.php`（項目は `ManagerSidebar::items()`。動きは `manager/media/script/sidebar.js`） | `<nav id="evoActivityBar">` |
 | サイドバー | `header.inc.php` | `<div id="evoSidebar">`（中に区画を置く） |
 | エレメントの区画 | `manager/frames/elements.php`（行は `manager/frames/element_nodes.php`。動きは `manager/media/script/element-tree.js`） | `<section id="elementPane">` |
@@ -15,9 +15,9 @@
 | ツリー | `manager/frames/tree.php`（行は `manager/frames/nodes.php`。問い合わせと HTML は `manager/includes/controls/resource_tree_view.class.php` の `ResourceTreeView`） | `<aside id="treePane">` |
 | 本文 | 各アクション | `<main id="mainPane">`（`header.inc.php` が開き、`footer.inc.php` が閉じる） |
 
-- `manager/actions/header.inc.php` が、メニュー・縦の帯・ツリー・エレメントの区画・モジュールの区画を部品として読み込み、本文の前に描く。`?chromeless=1` の画面と QuickManager の埋め込みでは、これらの部品を描かない（body に `evo-shell` が付かない）。
+- `manager/actions/header.inc.php` が、ヘッダー・縦の帯・ツリー・エレメントの区画・モジュールの区画を部品として読み込み、本文の前に描く。`?chromeless=1` の画面と QuickManager の埋め込みでは、これらの部品を描かない（body に `evo-shell` が付かない）。
 - 左の欄の幅・開閉・「細くする」設定・本文との境目の線は、サイドバー `#evoSidebar` が受け持つ。縦のスクロールは、中の区画（`data-sidebar-view` を持つ直下の要素）がする。部品の読み直しは区画だけを差し替え、`#evoSidebar` は残る。
-- メニューの JS に渡す文言は、`#topMenu` の `data-menu-text`（JSON）に出す。`shell-menu.js` はページを読んだときに 1 回だけ動く。メニューの読み直しで動くのは `#topMenu` の中の script だけなので、描き直したあとの初期化はそこから `initMenuState()` を呼ぶ。
+- ヘッダーの JS に渡す文言は、`#topMenu` の `data-menu-text`（JSON）に出す。`shell-menu.js` はページを読んだときに 1 回だけ動く。
 - 画面の移動は `manager/media/script/shell.js`（`EvoShell`）が受け持つ。`X-Evo-Shell: 1` を付けて要求し、`#mainPane` だけを差し替える（応答は `X-Evo-Pane: 1` の断片）。
 - 完全な HTML（`<html>`）を返す画面（外部のモジュールなど。`a=112`）は、`replaceDocument()` が文書ごと差し替える。GET で画面を移るときは `pushState` で応答先の URL を積み、直前の管理画面の項目を残す（リダイレクトしない POST・戻る／進むでは `replaceState`）。差し替えると `document.open()` で window のリスナーが消えるので、`popstate` を受け、URL（ハッシュを除く）が変わったら `location.reload()` する。戻るでその URL の管理画面を読み直し、進むでは読み直した管理画面のシェルが `navigate()` で取り直す。どちらもモジュールは 1 回だけ動く。断片を返すモジュール（同梱の docmanager など）はシェルの中に出る。ただし、モジュールの画面を全体で読み込んだあと（F5、モジュールの中でリンク・フォームで移ってから戻ったとき）の「戻る」では、読み込んだ画面に `popstate` のリスナーが無いので、URL だけが変わって管理画面に戻らない（F5 で戻る）。
 - 差し替えた断片の `<script>` を実行し終わるまで、`#mainPane`（シェルのモーダルでは `#evoShellModalBody`）に `evo-pane-pending` を付けて隠す（`opacity: 0`）。`src` のある `<script>` の読み込みを待つ間に、タブの組み立てなど JS で整える前の HTML が一瞬描かれるのを防ぐ。非同期で後から整う部品（TinyMCE の初期化など）は待たない。
@@ -27,7 +27,7 @@
   - 自前のスクリプト: スクリプト自身が確かめて、2 回目は何もしない（例: `if (!window.EvoDataTable)`。`data-table.js`・`mcpuk-picker.js`）。
   - 手を入れられない外部のライブラリの本体: `data-shell-once="<本体が作るグローバル変数の名前>"` を付ける（例: `<script src="…/tinymce.min.js?…" data-shell-once="tinymce">`。TinyMCE 7 は `ScriptFactory::scriptTag()` の第 2 引数）。読めてその変数が出来たら、変数がそのままのあいだは、シェルの中で画面を移っても読み直さない。読めなかったとき（変数が出来ないとき）や、別のスクリプトが同じ名前の変数を作り直したときは、次に訪れたときにまた読む。
   - `data-shell-once` を付けてよいのは、読んだときに画面の要素に触らず、定義と窓への登録だけをするもの。画面の要素を拾って初期化するスクリプトに付けると、2 回目からの訪問で初期化されない。
-- メニューとツリーの読み直しは `EvoShell.reloadMenu()` / `EvoShell.reloadTree()`。`index.php?a=1&f=menu|tree|activity_bar|modules` を断片として取り直し、部品のルート要素ごと差し替える。部品の中の `<script>` だけが実行し直される。
+- ヘッダーとツリーの読み直しは `EvoShell.reloadMenu()` / `EvoShell.reloadTree()`。`index.php?a=1&f=menu|tree|activity_bar|modules` を断片として取り直し、部品のルート要素ごと差し替える。部品の中の `<script>` だけが実行し直される。
 - ツリーの JS は 4 つ（`manager/media/script/`）。開閉・選択・行のクリックの振り分け・キー操作は `evo-tree.js`（`EvoTree.create(rules)`）、ドラッグの動きは `tree-dnd.js`（`EvoTreeDnd.bind(rules)`）、名前の入力欄の動きは `tree-rename.js`（`EvoTreeRename.start(rules)`）で、どれも行が何を表すかを知らない。要求・行を押したときの画面・ツリーの上のボタン・本文との連動など、リソースの決まりは `resource-tree.js`。`tree.php` が `#treePane` の前で読むので、ページを読んだときに 1 回だけ動く。`tree.php` に残る JS は、最後の `EvoResourceTree.init()` の 1 行で、ツリーの部品を読み直したときもここで合わせ直す。文言・アイコンの URL・権限は、`tree.php` が `#treePane` の `data-tree-config`（JSON）で渡す。`window.tree` は、ツリーのイベント（`events-and-plugins.md` の「リソースツリーのイベント」）で出した `<script>` からも使える。
 - ツリーの行の値（番号・親・題名・公開状態・押したときに開く画面など）は、行の要素 `#node<ID>` の `data-*` 属性にある。行には `onclick` を書かず、クリック・右クリック・キーは `#treePane` で受けて振り分ける（リソースの行は `evo-tree.js`、ほかの行とボタンは `resource-tree.js` の `onTreeClick()`）。ツリーの上のボタンは `data-tree-action="<名前>"` で、動きは `resource-tree.js` の `treeActions` の表に書く。
 - キー操作と読み上げ。ツリーは `role="tree"`（`tree.php` の、サイト名の行と `#treeRoot` を包む要素。名前は言語の文言 `resource_tree`）、行は `role="treeitem"`、子の入れ物は `role="group"` で、サイト名の行が深さ 1（いつも開いている）。深さは、行と子の入れ物の入れ子（`aria-owns`）からブラウザーが決める（`aria-level` は書かない）。開いているかは `aria-expanded`。本文に開いている文書（`paneDocument()`）の行だけに `aria-current="page"` を付け、選んだ見た目（`treeNodeSelected`）は読み上げに出さない。キーの割り当ては `evo-tree.js` の先頭の説明を正とする。
@@ -106,7 +106,7 @@
 
 左端の縦の帯で、サイドバーに出す区画（リソース・エレメント・モジュール）を切り替える。区切り線の下は、本文に画面を開くリンク（ファイル・検索）。
 
-- 帯の項目・並び・権限は `ManagerSidebar::items()`（`manager/includes/controls/manager_sidebar.class.php`）の 1 か所で決める。条件は上のメニューの同じ項目とそろえる。切り替える区画が 1 つだけの利用者には帯を出さない（`#evoActivityBar` は `hidden` で残し、メニューの読み直しで出せるようにする）
+- 帯の項目・並び・権限は `ManagerSidebar::items()`（`manager/includes/controls/manager_sidebar.class.php`）の 1 か所で決める。検索とファイル管理の入口は帯だけなので、使えるものがリソースの区画のほかに 1 つでもあれば帯を出す。無ければ出さない（`#evoActivityBar` は `hidden` で残し、`reloadMenu()` で出せるようにする）
 - 区画を足すときは、`items()` に `view` を足し、`header.inc.php` で `#evoSidebar` の中に `data-sidebar-view="<キー>"` の要素を `hidden` で出し、中の最後の script で `EvoSidebar.sync()` を呼ぶ。部品として読み直すなら、`manager/index.php` の `a=1` の `f` にも足す
 - 切り替えは `hidden` を付け外しするだけで、DOM は残す。ツリーの開閉はそのままで、スクロールの位置は `sidebar.js` が区画ごとに控えて戻す。ほかの区画を出しているあいだに開いた文書の行は、リソースに戻したときに見せる（イベント `evosidebar:shown`。`detail` は `{view}`）。選んだ区画はブラウザーの保存領域（`evo.shell.sidebarView`）に覚える
 - 出している区画のボタンをもう一度押すとサイドバーを閉じる。閉じているときにボタンを押すと、その区画で開く
@@ -130,15 +130,16 @@
 - 本文に編集画面・一覧の画面を開いているあいだは、その行を選ぶ。初めて開いたエレメントでは、上の行を開いて見える所まで動かす
 - エレメントの画面へ送信した応答が届いたら（イベント `evoshell:posted`。`detail` は `{screenUrl}`）、行を取り直す。区画を隠しているあいだなら、出したときに取り直す
 
-## 上のメニュー
+## ヘッダー
 
-メニューのタブと項目の並びは、`manager/frames/menu.php` の `$tabs` の 1 か所で決める。設定は無い（`topmenu_*` は廃止した。`deprecations.md`）。
+1 段で、左からサイト名（ダッシュボードを開く）・サイトを表示・処理中の表示・「システム」・ユーザーを並べる。描くのは `manager/frames/menu.php`。設定は無い。
 
-- 項目は、権限で出し分ける（出さない項目は `false` になり、出す項目が 1 つも無いタブは出ない）。判定は `permissions.md`。権限を見ない項目は「ダッシュボード」と「サイトを表示」だけ
-- 残るタブの id（`limenu<番号>`・`menu<番号>`）は番号を変えず、無くしたタブの番号（7）はほかに使い回さない（外のテーマが id で選んでいても、別のタブに当たらないように）。本体の CSS・JS はタブの id を見ない
-- タブは、サイト（1）・エレメント（2）・モジュール（3）・ユーザー（4）・ツール（5）・レポート（6）の 6 つ（括弧は id の番号）。id 7（以前の「ユーザー」。自分のプロフィールとパスワード変更）は無くした。項目の一覧は書き写さない（`menu.php` を正とする）
-- 右上は、ユーザーのアイコンと名前のボタン（`.supplementalNav__button`）を押すと開くメニュー（共通のメニュー `ContextMenu`・`EvoContextMenu` のボタン版。`manager-components.md`）にまとめた。中身はプロフィール（a=74）・パスワード変更（a=28）（どちらも `change_password` のある人だけ）・ヘルプ（`help` のある人だけ）・ログアウト・本体のバージョン。メニューは popover（トップレイヤー）なので、`#topMenu` の `overflow: hidden` で切れない。部品の JS（`context-menu.js`）は `header.inc.php` が読み（`ContextMenu::render()` も出す。登録は 1 回だけ）、イベントは `document` で受ける（シェルがメニューを取り直しても動く）
-- 独自の画面は、モジュールにすると「モジュール」のタブに出る。メニューに項目を足すイベントは無い
+- 「システム」のメニューの項目・並び・権限は `ManagerSystemMenu::groups()`（`manager/includes/controls/manager_system_menu.class.php`）の 1 か所で決める。項目の無いまとまりは出さず、1 つも無ければボタンも出さない。判定は `permissions.md`
+- 日常の画面の入口はヘッダーに置かない。検索・ファイル管理は縦の帯、エレメントとモジュールはサイドバーの区画、リソース一覧と公開スケジュールはツリーの上の「…」（`#evoResourceMenu`。`tree.php`）にある
+- 「システム」とユーザーのメニューは、共通のメニュー（`ContextMenu`・`EvoContextMenu` のボタン版。`manager-components.md`）で描く。popover（トップレイヤー）なので、`#topMenu` の `overflow: hidden` で切れない
+- 表示中の画面を開く項目には、`sidebar.js` が `aria-current="page"` を付ける（帯・モジュールの一覧と同じ処理）
+- 高さは `shell.css` の `--shell-menu-height`（44px）。幅 640px 以下では、サイト名のほかはアイコンだけになる
+- 独自の画面は、モジュールにするとモジュールの区画に出る。ヘッダーに項目を足すイベントは無い
 
 ## 画面の差し替えと入力の保護
 
@@ -160,7 +161,7 @@
 
 ## body 直下の要素
 
-シェルの body（`body.evo-shell`）はグリッドで、メニュー・ツリー・本文の 3 つを並べる。ほかの body 直下の要素は、ライブラリが足すオーバーレイなどでレイアウトが崩れないよう、本文の領域に重ねた幅 0・高さ 0 の要素になる（`manager/media/style/common/shell.css` の `body.evo-shell > :not(...)`）。
+シェルの body（`body.evo-shell`）はグリッドで、ヘッダー・縦の帯・サイドバー・本文を並べる。ほかの body 直下の要素は、ライブラリが足すオーバーレイなどでレイアウトが崩れないよう、本文の領域に重ねた幅 0・高さ 0 の要素になる（`manager/media/style/common/shell.css` の `body.evo-shell > :not(...)`）。
 
 - 画面の部品は `#mainPane` の中に置く。body 直下に要素を足すと、幅 0 になって見えない（`position: fixed` でも、幅を決めていなければ潰れる）。
 - 例外は、この規則の `:not(...)` に並べたものだけ（`#preLoader`・`#evoShellModalOverlay`・ダイアログの `.evo-dialog`・ツールチップの `#evoTooltip`・ツリーの幅を変えるつまみの `#evoTreeResizer`・権限の無い人へのエラーの案内 `.evo-error-guide`・知らせ（トースト）の `#evoNotice`）。`.evo-error-guide` は、#mainPane より前の失敗では body 直下に出るので、本文の領域に置く。`#evoNotice` は、#mainPane を差し替えても残すため body 直下に置く（`manager-notice.md`）。ダイアログは自前で作らず `EvoDialog` を使う（`manager-dialog.md`）。body 直下に置くしかない部品を本体に足すときは、この規則に足して理由をコメントに書く。
@@ -184,7 +185,7 @@ frameset 時代のコードは、`top.main`・`parent.tree`・`top.mainMenu` の
 | --- | --- | --- |
 | `window.main` | 自分の window（`window.main = window`） | `manager/actions/header.inc.php` |
 | `window.tree` | ツリーの状態（`ca`）と操作（`saveFolderState`・`restoreTree`・`expandTree`・`collapseTree`・`updateTree`・`reload`・`isInside`） | `manager/media/script/resource-tree.js` |
-| `window.mainMenu` | メニューの操作（`reloadtree`・`reloadmenu`・`hideTreeFrame`・`defaultTreeFrame`・`removeLocks`・`showWin`・`keepMeAlive`・`work`・`stopWork` など） | `manager/media/script/shell-menu.js` |
+| `window.mainMenu` | ヘッダーとツリーの操作（`reloadtree`・`reloadmenu`・`hideTreeFrame`・`defaultTreeFrame`・`keepMeAlive`・`work`・`stopWork`） | `manager/media/script/shell-menu.js` |
 
 - `target="main"` のリンク・フォームは、`target` の無いものと同じに扱う（`shell.js` の `hasOwnTarget()`）。完全な HTML に差し替わった画面にはシェルが無いので、`header.inc.php` が最上位の窓（iframe を除く）の `window.name` を `main` にしておく。差し替えても同じ窓なので名前は残り、モジュールの `target="main"` はそのタブへ届く（管理画面を経ずに URL を直接開いたタブでは届かず、新しいタブが開く）。
 - シェルでは `top`・`parent` も自分の window を指すので、`top.tree` や `parent.mainMenu` と書いたコードも同じものに届く。

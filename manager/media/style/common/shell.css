@@ -1,9 +1,13 @@
 /*
  * 管理画面シェルレイアウト (frameset代替)
- * 上部メニュー / 左ツリー / メインコンテンツをCSS Gridで配置する。
+ * ヘッダー / 左ツリー / メインコンテンツをCSS Gridで配置する。
  * テーマのstyle.cssより後に読み込み、配置に関する指定だけを上書きする。
- * 寸法は header.inc.php が出力するCSS変数 (--shell-menu-height / --shell-tree-width) で制御する。
+ * ツリーの幅は header.inc.php が出力するCSS変数 (--shell-tree-width) で制御する。
  */
+
+:root {
+    --shell-menu-height: 44px;
+}
 
 body.evo-shell {
     /* ツリーの欄の幅。覚えた幅（shell.js）が画面の幅の半分を超えるときは、半分に収める（小さい画面で開いたときや、ウィンドウを縮めたとき） */
@@ -12,7 +16,7 @@ body.evo-shell {
     /* 縦の帯の幅。帯を出さないときは 0 */
     --shell-bar-width: 0px;
     display: grid;
-    grid-template-rows: var(--shell-menu-height, 58px) 1fr;
+    grid-template-rows: var(--shell-menu-height) 1fr;
     grid-template-columns: var(--shell-bar-width) var(--shell-tree-column) minmax(0, 1fr);
     grid-template-areas:
         "menu menu menu"
@@ -156,7 +160,7 @@ body.evo-shell > #preLoader .preLoaderText {
    開いているときはツリーの右の端に重ね、ドラッグで --shell-tree-width を変える。閉じているときは左端の帯になる（下の tree-hidden） */
 body.evo-shell > #evoTreeResizer {
     position: fixed;
-    top: var(--shell-menu-height, 58px);
+    top: var(--shell-menu-height);
     bottom: 0;
     inset-inline-start: calc(var(--shell-bar-width) + var(--shell-tree-column) - 4px);
     width: 8px;
@@ -493,7 +497,7 @@ body.evo-shell .contextMenu {
    コンテンツへ重なるレイヤーとして、メニュー直下の右端へ固定する */
 body.evo-shell #mainPane #actions {
     position: fixed;
-    top: calc(var(--shell-menu-height, 58px) + var(--space-2, 8px));
+    top: calc(var(--shell-menu-height) + var(--space-2, 8px));
     inset-inline-end: var(--space-4, 16px);
     z-index: 100;
     width: max-content;
