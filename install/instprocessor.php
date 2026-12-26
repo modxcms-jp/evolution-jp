@@ -506,6 +506,24 @@ if ($errors == 0) {
     try {
         $migrator = new EvoMigrator();
         if (sessionv('is_upgradeable')) {
+            // 管理画面のテーマが RevoStyle のサイトを AuroraFlow に切り替える。settings_version を上げると対象でなくなるので、その前に行う。
+            // オプションの画面で聞いたサイトだけ switch_revostyle がある。聞いていなければ切り替えない
+            require_once MODX_CORE_PATH . 'revostyle_switch.class.inc.php';
+            $themeSwitch = EvoRevoStyleSwitch::run((bool) sessionv('switch_revostyle', 0));
+            if ($themeSwitch['result'] !== 'skipped') {
+                log_install_event('Checked the switch of the manager theme from RevoStyle to AuroraFlow', $themeSwitch);
+            }
+            if ($themeSwitch['result'] === 'missing' || $themeSwitch['result'] === 'failed') {
+                printf('<p><span class="notok">%s</span></p>', hsc(lang("revostyle_switch_{$themeSwitch['result']}")));
+            } elseif ($themeSwitch['result'] === 'switched') {
+                if ($themeSwitch['system']) {
+                    printf('<p>%s</p>', hsc(lang('revostyle_switched')));
+                }
+                if ($themeSwitch['users'] > 0) {
+                    printf('<p>%s</p>', hsc(sprintf(lang('revostyle_switched_users'), $themeSwitch['users'])));
+                }
+            }
+
             // settings_version（設定を保存した版、またはアップデーターで上げた版。ようこそ画面の判定に使う）を今の版にする。新規インストールは '0'（未保存）のまま残す。
             // 記録の前に書くので、失敗したときは未適用のまま残り、再実行できる
             $settingsVersion = (string) evo()->getVersionData('version');
