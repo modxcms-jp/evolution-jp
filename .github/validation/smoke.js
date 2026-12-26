@@ -2190,9 +2190,52 @@ function check(name, ok, detail = '') {
                 check('エレメントツリーのメニュー: 編集中のエレメントの状態は変えず、入力を残す', warned === 1 && typed === 'typing' && chunk() === `1/${catId}`, JSON.stringify({ warned, typed, db: chunk() }));
                 await page.evaluate(() => { window.documentDirty = false; });
 
-                // プラグインの切り替えは、画面ごと読み直してから知らせる
+                // 応答を待つあいだに別の画面へ移っても、その画面を捨てない
+                await page.route(/a=144/, async route => {
+                    await new Promise(resolve => setTimeout(resolve, 700));
+                    await route.continue();
+                });
+                await page.route(/a=78.*id=|id=.*a=78/, async route => {
+                    await new Promise(resolve => setTimeout(resolve, 1200));
+                    await route.continue();
+                });
+                await pick(row, 'unpublish');
+                await page.click('dialog[open] .evo-dialog-ok');
+                await page.click(`#elementRoot [data-id="chunk:${copyId}"] .treeNode`);
+                await page.waitForTimeout(2200);
+                await waitForIdle(page);
+                await page.unroute(/a=144/);
+                await page.unroute(/a=78.*id=|id=.*a=78/);
+                const landed = await page.evaluate(() => document.querySelector('#mainPane form[name="mutate"]').elements.id.value);
+                check('エレメントツリーのメニュー: 応答を待つあいだに開いた画面を残す', landed === copyId && chunk() === `0/${catId}`, JSON.stringify({ landed, copyId, db: chunk() }));
+
+                // 保存のエラーで差し戻された入力を重ねた編集画面では、documentDirty が true
+                await page.evaluate(() => {
+                    window.smokeOldPage = true;
+                    const form = document.querySelector('#mainPane form[name="mutate"]');
+                    form.elements.name.value = 'smoke_menu <b>x</b>';
+                    EvoShell.submit(form);
+                });
+                await page.waitForFunction(() => !window.smokeOldPage && !!document.querySelector('#mainPane form[name="mutate"]'));
+                await waitForIdle(page);
+                const returned = await page.evaluate(() => ({ dirty: window.documentDirty, name: document.querySelector('#mainPane form[name="mutate"]').elements.name.value }));
+                check('エレメントの編集: 保存のエラーで差し戻された入力があると、documentDirty が true になる', returned.dirty === true && returned.name === 'smoke_menu <b>x</b>', JSON.stringify(returned));
+                await page.evaluate(() => { window.documentDirty = false; });
+
+                // できない操作は理由を出し、閉じると行へフォーカスが戻る
+                sql(`REPLACE INTO ${plugins} (id,name,description,plugincode,disabled,category) VALUES (${pluginId + 1},'smoke_menu_plugin','','',0,0)`);
                 await page.click('#elementRoot [data-id="plugin"] .tree-toggle');
                 await page.waitForSelector(pluginRow);
+                await pick(pluginRow, 'enable');
+                await accept();
+                const refused = await page.locator('dialog[open].evo-dialog-alert').count();
+                await accept();
+                const focused = await page.evaluate(() => document.activeElement.closest('.tree-node')?.dataset.id);
+                const still = sql(`SELECT disabled FROM ${plugins} WHERE id=${pluginId}`);
+                check('エレメントツリーのメニュー: できない操作は何も変えず、閉じると行へ戻る', refused === 1 && still === '1' && focused === `plugin:${pluginId}`, JSON.stringify({ refused, still, focused }));
+                sql(`DELETE FROM ${plugins} WHERE id=${pluginId + 1}`);
+
+                // プラグインの切り替えは、画面ごと読み直してから知らせる
                 await pick(pluginRow, 'enable');
                 await page.evaluate(() => { window.smokeOldPage = true; });
                 await page.click('dialog[open] .evo-dialog-ok');
@@ -2203,7 +2246,7 @@ function check(name, ok, detail = '') {
                 check('エレメントツリーのメニュー: プラグインを有効にすると、読み直した画面で知らせる', disabled === '0' && reloaded.page && !reloaded.dimmed, JSON.stringify({ disabled, reloaded }));
             } finally {
                 sql(`DELETE FROM ${chunks} WHERE id=${chunkId} OR name LIKE '%smoke_menu%'`);
-                sql(`DELETE FROM ${plugins} WHERE id=${pluginId}`);
+                sql(`DELETE FROM ${plugins} WHERE id IN (${pluginId},${pluginId + 1})`);
                 sql(`DELETE FROM ${categories} WHERE id=${catId}`);
                 await page.evaluate(() => {
                     window.documentDirty = false;

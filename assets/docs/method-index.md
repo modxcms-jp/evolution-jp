@@ -91,7 +91,7 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | 一覧の説明の前に版を置く | `element_version_html($version)`（`helpers.php`。説明は `element_description_html()`） | 各 docblock |
 | エレメントの一覧（a=138〜142）の、絞り込みに合う全件の id（件数は `count($ids)`）と 1 ページ分の行（SQL で絞る）・URL の状態・並べ替え・表の列 | `EvoElementList::ids($type, $filters)`・`rows($type, $filters, $orderBy, $offset, $limit)`・`filters()`・`links($type, $filters)`・`orderBy()`・`columns($type)` | `data-table.md` の「戻り先で状態を引き継ぐ」 |
 | エレメントを一覧から消したあとの戻り先（今の絞り込み・ページ・並べ替えと、プラグインの refresh を引き継ぐ） | `EvoElementList::returnUrl($type, $refresh = true)`（足す引数だけは `returnParams($type)`） | `data-table.md` の「戻り先で状態を引き継ぐ」 |
-| エレメントの一覧の行のメニューの項目・隠す条件・アイコンの画像 | `EvoElementList::menuItems($type)`・`menuHide($type)`・`menuOperations($type)`・`icon($type)`（メニューへの足し方は `ContextMenu::addItems()`） | `data-table.md` |
+| エレメントの一覧の行のメニューの項目・隠す条件・アイコンの画像 | `EvoElementList::menuItems($type, $menuOperations)`・`menuHide($type)`・`menuOperations($type)`（一覧）・`treeMenuOperations($type)`（エレメントツリー）・`icon($type)`（メニューへの足し方は `ContextMenu::addItems()`） | `data-table.md` |
 | エレメントの一覧からのまとめての操作（削除・カテゴリーの変更・有効と無効・公開と非公開）の、できる操作・操作できない id と理由・実行 | `EvoElementOperation::available($type)`・`problems($type, $op, $ids)`・`run($type, $op, $ids, $category, $onDone)`（操作の一覧は `EvoElementTypes::operations($type)`。編集中の複数の対象は `manager()->editLocks($action, $ids)`） | `permissions.md`・`events-and-plugins.md` |
 | エレメントの行に書く作成日時・更新日時（記録する種類か・新しい行と利用者の操作で足す値。記録する経路と記録しない経路は docblock） | `EvoElementTypes::stampFields($type, $created, $edited = true)`（種類の定義の `timestamps`。呼び出しは保存・複製・a=144・a=118・a=137・`EvoElementInstaller`） | `data-table.md`・`element-manifest.md` |
 | エレメントの検索が「内容」として探す列（本文の列。テンプレート変数は見出し・既定値・オプション値） | `EvoElementTypes::contentFields($type)` | 各 docblock |

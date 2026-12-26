@@ -1774,6 +1774,10 @@ if (!function_exists('evoRenderPaneFooterExtras')) {
         // 保存のあとなどに積んだ知らせ（トースト。ManagerAPI::notice()）
         echo manager()->renderNotices();
 
+        if (manager()->elementFormRestored()) {
+            echo '<script>documentDirty = true;</script>';
+        }
+
         if (in_array(manager()->action, [85, 27, 4, 72, 131, 132, 133, 74, 13, 11, 12, 77, 78, 87, 88], true)) {
             echo manager()->loadDatePicker(
                 $modx->config(

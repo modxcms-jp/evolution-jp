@@ -321,7 +321,7 @@ return [
     "element_selector_msg" => '下のリストからエレメントを選択して「挿入」ボタンをクリックします。',
     "element_selector_title" => 'エレメントセレクター',
     "element_tree_empty" => 'まだありません',
-    "element_tree_failed" => '操作できませんでした。エレメントを読み直しました。',
+    "element_tree_failed" => '操作できませんでした。',
     "element_tree_refresh" => 'エレメントを読み直す',
     "element_tree_unsaved" => '保存していない変更があります。保存してから操作してください。',
     "elements" => 'エレメント',

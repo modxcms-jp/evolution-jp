@@ -176,39 +176,51 @@
         show(node);
     }
 
-    function warn(message) {
-        window.EvoDialog.alert(window.Evo.escapeHtml(message), '', null, { icon: 'warning' });
+    // closed: ダイアログを閉じたら呼ぶ（省ける）
+    function warn(message, closed) {
+        window.EvoDialog.alert(window.Evo.escapeHtml(message), '', closed || null, { icon: 'warning' });
+    }
+
+    // 本文の入力か、待っている移動・保存の結果が、取り直すと失われるか
+    function isPaneBusy() {
+        return window.EvoShell.isPaneLoading() || window.EvoShell.isPaneDirty();
     }
 
     // 操作を送る。JSON でない応答（権限が無い、プラグインの exit など）は、できなかったものとして扱う
     function send(node, operation, data, reveal) {
         const { id: key, type } = node.dataset;
+        const row = rows.rowOf(node);
         busy = true;
-        rows.rowOf(node).classList.add('is-busy');
+        row.classList.add('is-busy');
         window.Evo.post(operation.url, data).then(response => response.json()).catch(function (error) {
             console.error(error);
             return { ok: false, message: config.text.failed };
         }).then(function (result) {
             busy = false;
-            if (result.reload) {
+            row.classList.remove('is-busy');
+            if (!result.ok) {
+                // 開いているあいだに行を置き換えると、閉じたときにフォーカスが戻る行が無くなる
+                warn(result.message, () => refresh());
+                return;
+            }
+            if (result.reload && !isPaneBusy()) {
                 window.location.reload();
                 return;
             }
             // 移す・増やす操作では、その行を見せる
-            refresh(result.ok && reveal ? (result.id ? type + ':' + result.id : key) : undefined);
-            if (!result.ok) {
-                warn(result.message);
-                return;
+            refresh(reveal ? (result.id ? type + ':' + result.id : key) : undefined);
+            // reload の知らせは、次に描く画面で出る
+            if (!result.reload) {
+                window.EvoNotice.show(result.message);
+                refreshPane(type, key);
             }
-            window.EvoNotice.show(result.message);
-            refreshPane(type, key);
         });
     }
 
-    // 本文が、このエレメントの編集・この種類の一覧・カテゴリーの一覧なら、新しくする。入力中なら触らない
+    // 本文が、このエレメントの編集・この種類の一覧・カテゴリーの一覧なら、新しくする。入力中・移動や保存の応答待ちなら触らない
     function refreshPane(type, key) {
         const action = Number(new URL(screenUrl, window.location.href).searchParams.get('a'));
-        if (([key, type].includes(currentKey()) || action === config.screens[0]) && !window.EvoShell.isPaneDirty()) {
+        if (([key, type].includes(currentKey()) || action === config.screens[0]) && !isPaneBusy()) {
             window.EvoShell.reloadPane();
         }
     }
@@ -225,7 +237,6 @@
         }).catch(function (error) {
             console.error(error);
             warn(config.text.failed);
-            refresh();
         });
     }
 
@@ -241,7 +252,7 @@
         }
         const operation = config.menu[node.dataset.type].operations[name];
         // 開いている編集画面をあとで保存すると、ここでの変更が古い値に戻る。画面ごと読み直す操作では、どの画面の入力も消える
-        if (name !== 'duplicate' && (operation.reload || currentKey() === node.dataset.id) && window.EvoShell.isPaneDirty()) {
+        if (name !== 'duplicate' && (operation.reload || currentKey() === node.dataset.id) && isPaneBusy()) {
             warn(config.text.unsaved);
             return;
         }

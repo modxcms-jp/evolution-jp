@@ -267,7 +267,7 @@
 
 /* 素の要素の規則。部品の CSS（evo-components）の規則が勝つよう、土台の層に入れる */
 @layer evo-base {
-    select:not(.evo-dialog-input) {
+    select {
         border: 0;
         background: #fcfcfc;
         cursor: pointer;
