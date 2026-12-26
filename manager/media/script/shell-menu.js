@@ -55,7 +55,7 @@ function markCurrentMenu(url) {
         link.removeAttribute('aria-current');
         if (matched || !action || action === '2') return;
         var href = link.getAttribute('href');
-        if (href.indexOf('javascript:') === 0) return;
+        if (link.protocol !== 'http:' && link.protocol !== 'https:') return;
         var params = new URL(href, window.location.href).searchParams;
         if (params.get('a') !== action) return;
         for (var [key, value] of params) {
