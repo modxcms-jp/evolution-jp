@@ -215,6 +215,7 @@ if (!$evoShellChromeless) {
     // サイドバー。幅・開閉・細くする設定はこの箱が受け持ち、中の区画（data-sidebar-view）がそれぞれスクロールする（shell.css）
     echo '<div id="evoSidebar">' . "\n";
     $evoShellIncludePartial(MODX_MANAGER_PATH . 'frames/tree.php');
+    $evoShellIncludePartial(MODX_MANAGER_PATH . 'frames/elements.php');
     $evoShellIncludePartial(MODX_MANAGER_PATH . 'frames/modules.php');
     echo '</div>' . "\n";
     unset($evoShellIncludePartial);

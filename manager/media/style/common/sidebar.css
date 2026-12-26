@@ -82,6 +82,7 @@
     }
 
     .activity-bar__icon--resources { --sidebar-icon: url(images/icons/resources.svg); }
+    .activity-bar__icon--elements { --sidebar-icon: url(images/icons/elements.svg); }
     .activity-bar__icon--files { --sidebar-icon: url(images/icons/folder.svg); }
     .activity-bar__icon--search { --sidebar-icon: url(images/icons/search.svg); }
     .activity-bar__icon--modules,
@@ -114,6 +115,43 @@
         font: inherit;
         font-weight: bold;
         cursor: pointer;
+    }
+
+    #elementHolder {
+        padding-block-start: 6px;
+        line-height: 1.3em;
+        cursor: default;
+    }
+
+    /* 行の右端のリンク（種類の行の「＋」）。行に乗せたときと、行にフォーカスがあるときに出す */
+    .tree-row-action {
+        flex: none;
+        width: 18px;
+        margin-inline-start: auto;
+        border-radius: var(--tree-button-radius, 0);
+        font-size: 1.25em;
+        line-height: 18px;
+        text-align: center;
+        opacity: 0;
+    }
+
+    a.tree-row-action:any-link {
+        color: var(--tree-node-color, #000);
+        text-decoration: none;
+    }
+
+    .tree-row:is(:hover, :focus) > .tree-row-action {
+        opacity: 1;
+    }
+
+    .tree-row-action:hover {
+        background: var(--tree-button-hover-bg, var(--color-surface, #fff));
+    }
+
+    @media (hover: none) {
+        .tree-row-action {
+            opacity: 1;
+        }
     }
 
     .sidebar-list {

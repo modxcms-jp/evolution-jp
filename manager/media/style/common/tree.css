@@ -55,7 +55,7 @@
     }
 
     /* 子の入れ物の端の縦線（字下げの線）。位置は shell.css */
-    #treeRoot .tree-children {
+    :is(#treeRoot, #elementRoot) .tree-children {
         border-inline-start: 1px solid var(--tree-guide-color, color-mix(in srgb, currentColor 15%, transparent));
     }
 

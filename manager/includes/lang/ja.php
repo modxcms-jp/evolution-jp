@@ -320,6 +320,8 @@ return [
     "element_name_required" => '%sの名前を入力してください。',
     "element_selector_msg" => '下のリストからエレメントを選択して「挿入」ボタンをクリックします。',
     "element_selector_title" => 'エレメントセレクター',
+    "element_tree_empty" => 'まだありません',
+    "element_tree_refresh" => 'エレメントを読み直す',
     "elements" => 'エレメント',
     "email" => 'メールアドレス',
     "email_sent" => 'パスワード再発行メールを送信しました。',

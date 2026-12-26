@@ -1,5 +1,7 @@
 <?php
 
+require_once MODX_CORE_PATH . 'element_list.class.inc.php';
+
 /**
  * 左の縦の帯（manager/frames/activity_bar.php）とサイドバーの区画の決まり。
  * 帯に並べるものと、その順・権限は items() の表 1 か所で決める
@@ -21,6 +23,9 @@ class ManagerSidebar
         $items = [
             'resources' => ['type' => 'view', 'label' => lang('resource'), 'pane' => 'treePane'],
         ];
+        if (EvoElementList::entrances()) {
+            $items['elements'] = ['type' => 'view', 'label' => lang('elements'), 'pane' => 'elementPane'];
+        }
         if (self::hasModules()) {
             $items['modules'] = ['type' => 'view', 'label' => lang('modules'), 'pane' => 'modulePane'];
         }

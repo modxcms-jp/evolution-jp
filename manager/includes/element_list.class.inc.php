@@ -12,14 +12,14 @@ require_once __DIR__ . '/controls/data_table.class.php';
  * - sortColumns() / orderBy(): 並べ替えの許可リストと ORDER BY（DB に触れない）
  * - ids() / rows(): 絞り込みに合う全件の id（件数は count($ids)）と、その種類の 1 ページ分の行（SQL で絞る）
  * - columns(): DataTable の列。categoryChoices(): カテゴリーの選択肢
- * - entrances(): 今の利用者が開ける種類ごとの一覧の画面（メニュー・ダッシュボードのアイコンが使う）
+ * - entrances(): 今の利用者が開ける種類ごとの一覧の画面（メニュー・ダッシュボードのアイコン・サイドバーのエレメントツリーが使う）
  *
  * 出力する値は、出す直前にこのクラスで hsc() する。
  * 状態を持たない静的クラス。
  */
 final class EvoElementList
 {
-    /** 一覧の画面を並べる順（メニュー・ダッシュボード） */
+    /** 一覧の画面を並べる順（メニュー・ダッシュボード・エレメントツリー） */
     private const ENTRANCE_TYPES = ['template', 'tmplvar', 'chunk', 'snippet', 'plugin'];
 
     /** 検索語の長さの上限（子リソースの一覧の ChildDocumentListState::KEYWORD_MAX_LENGTH と同じ） */
@@ -53,6 +53,14 @@ final class EvoElementList
             ];
         }
         return $entrances;
+    }
+
+    /** 新規作成の画面の URL（エスケープ前）。今の利用者に新規作成の権限が無ければ null */
+    public static function newUrl(string $type): ?string
+    {
+        return evo()->hasPermission(self::definition($type)['permissions']['new'])
+            ? EvoFormFlow::url(['a' => EvoFormFlow::screen($type, 'new')])
+            : null;
     }
 
     /**
@@ -473,14 +481,14 @@ final class EvoElementList
     }
 
     /** 行が inactive の条件に合う（使われていない）か。inactive の無い種類は常に false */
-    private static function isInactive(array $definition, array $row): bool
+    public static function isInactive(array $definition, array $row): bool
     {
         $inactive = $definition['inactive'] ?? null;
         return $inactive !== null && (string) ($row['inactive'] ?? '') === $inactive['value'];
     }
 
     /** 編集画面の URL。エスケープ前の文字列 */
-    private static function editUrl(string $type, $id): string
+    public static function editUrl(string $type, $id): string
     {
         return EvoFormFlow::url(['id' => (int) $id, 'a' => EvoFormFlow::screen($type, 'edit')]);
     }
