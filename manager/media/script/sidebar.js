@@ -133,8 +133,13 @@
     }
 
     // 引き出しの外側（shell.css の body::after の幕）を押したとき。幕は疑似要素なので、target は body になる
+    // 中で押して外で離したとき（文字をなぞって選ぶなど）も click の target は body になるので、押し始めた所も見る
+    let pressedOutside = false;
+    document.addEventListener('pointerdown', function (e) {
+        pressedOutside = e.target === document.body;
+    }, true);
     document.addEventListener('click', function (e) {
-        if (e.target === document.body) {
+        if (pressedOutside && e.target === document.body) {
             closeDrawer();
         }
     });

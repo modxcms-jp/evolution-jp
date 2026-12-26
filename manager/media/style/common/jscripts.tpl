@@ -533,6 +533,7 @@
         }
     }
 
+    // 選べない行なら false を返す（resource-tree.js の activateTreeRow()）
     function setParent(pId, pName) {
         if (!allowParentSelection) {
             EvoShell.go("index.php?a=3&id=" + pId);
@@ -544,6 +545,8 @@
                 if (elm) {
                     elm.textContent = pId + " (" + pName + ")";
                 }
+            } else {
+                return false;
             }
         }
     }

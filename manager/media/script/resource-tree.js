@@ -14,11 +14,13 @@
         },
         // 移動先・親・リンク先をツリーから選ぶ画面が値を入れたら、サイドバーをリソースに切り替える
         set ca(mode) {
+            var changed = treeClickMode !== mode;
             treeClickMode = mode;
             if (TREE_PICKERS[mode]) {
                 EvoSidebar.show('resources');
             }
-            if (mode === 'move') {
+            // DocManager はクリックのたびに同じ値を入れ直すので、変わったときだけ開く
+            if (changed && mode === 'move') {
                 EvoSidebar.openDrawer();
             }
         },
@@ -138,9 +140,10 @@
         var picker = TREE_PICKERS[tree.ca];
         if (picker) {
             try {
-                window[picker](id, data.title);
-                // 選んだ結果は本文に出る
-                EvoSidebar.closeDrawer();
+                // 選んだ結果は本文に出る。選べない行だった（false）ときは、選び直せるよう開いたままにする
+                if (window[picker](id, data.title) !== false) {
+                    EvoSidebar.closeDrawer();
+                }
             } catch (oException) {
                 alert(tree.ca === 'link' ? treeConfig.text.linkFailed : treeConfig.text.parentFailed);
             }

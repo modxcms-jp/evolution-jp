@@ -2393,11 +2393,25 @@ function check(name, ok, detail = '') {
         await page.waitForURL(/a=(3|27)&/);
         await waitForIdle(page);
         drawer.moved = await drawerState();
+        // 移動先を選ぶ画面では開いて始まり、選べない行（自分自身）では閉じず、選ぶと閉じる
+        const drawerIds = await page.evaluate(() => [...document.querySelectorAll('#treeRoot .tree-node')].slice(0, 2).map(node => node.dataset.id));
+        await page.goto(config.manager + 'index.php?a=51&id=' + drawerIds[0]);
+        await waitForIdle(page);
+        drawer.pick = await drawerState();
+        await page.locator(`#node${drawerIds[0]} > .tree-row .treeNode, #node${drawerIds[0]} > .tree-row .treeNodeSelected`).first().click();
+        await page.locator('dialog[open]').waitFor({ timeout: 5000 });
+        await page.keyboard.press('Escape');
+        drawer.refused = await drawerState();
+        await page.locator(`#node${drawerIds[1]} > .tree-row .treeNode`).click();
+        drawer.picked = await drawerState();
+        await page.goto(config.manager + 'index.php?a=53');
+        await waitForIdle(page);
         await page.setViewportSize(drawerViewport);
         drawer.back = await drawerState();
         check('狭い幅のサイドバー: 本文に重ねて開き、外側・Esc・画面の移動で閉じ、広げると元に戻る',
             drawer.start === 'closed:apart:58' && drawer.open === 'open:over:58'
-            && [drawer.outside, drawer.escape, drawer.moved].every(state => state === drawer.start)
+            && [drawer.outside, drawer.escape, drawer.moved, drawer.picked].every(state => state === drawer.start)
+            && drawer.pick === drawer.open && drawer.refused === drawer.open
             && drawer.wide.startsWith('open:apart') && drawer.back === drawer.wide, JSON.stringify(drawer));
         await page.goto(config.manager);
         await waitForIdle(page);

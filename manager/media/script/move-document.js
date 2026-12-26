@@ -34,7 +34,7 @@ if (!window.EvoMoveDocument) {
             return !message;
         }
 
-        // ツリーのクリックから呼ばれる（resource-tree.js の activateTreeRow() が window.setMoveValue を呼ぶ）
+        // ツリーのクリックから呼ばれる（resource-tree.js の activateTreeRow() が window.setMoveValue を呼ぶ）。選べない行なら false を返す
         function setMoveValue(pId, pName) {
             const f = form();
             if (!f) {
@@ -42,11 +42,12 @@ if (!window.EvoMoveDocument) {
             }
             if (pId === 0 && f.dataset.rootAllowed !== '1') {
                 EvoDialog.alert(f.dataset.parentDenied, '', null, {icon: 'warning'});
-                return;
+                return false;
             }
-            if (pId === 0 || checkParentChildRelation(pId)) {
-                showParent(pId, pName);
+            if (pId !== 0 && !checkParentChildRelation(pId)) {
+                return false;
             }
+            showParent(pId, pName);
         }
 
         // ツリーで省略されたリソースも移動先にできるよう、タイトルか ID で検索して選ぶ。

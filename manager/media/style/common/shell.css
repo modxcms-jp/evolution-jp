@@ -341,7 +341,8 @@ body.evo-shell.sidebar-drawer.tree-animating.tree-hidden > #evoSidebar {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    body.evo-shell.sidebar-drawer.tree-animating > #evoSidebar {
+    body.evo-shell.sidebar-drawer.tree-animating > #evoSidebar,
+    body.evo-shell.sidebar-drawer.tree-animating.tree-hidden > #evoSidebar {
         animation: none;
     }
 }
