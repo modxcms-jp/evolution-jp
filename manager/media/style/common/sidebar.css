@@ -8,8 +8,7 @@
         display: flex;
         flex-direction: column;
         align-items: stretch;
-        gap: 2px;
-        padding: 4px 0;
+        padding: 0;
         overflow: hidden auto;
         scrollbar-width: none;
         border-inline-end: 1px solid var(--activity-bar-border-color, color-mix(in srgb, var(--color-text-primary, #333) 14%, transparent));
@@ -24,7 +23,8 @@
         justify-content: center;
         box-sizing: border-box;
         width: 100%;
-        height: 42px;
+        /* 1 つ目のボタンが、右のヘッダーと同じ高さで並ぶ */
+        height: var(--shell-menu-height);
         margin: 0;
         padding: 0;
         border: 0;
