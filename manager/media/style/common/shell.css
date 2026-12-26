@@ -215,7 +215,7 @@ body.evo-shell.tree-hidden > #evoSidebar {
     border-inline-end-width: 0;
 }
 
-/* 利用者の操作でツリーを隠す・表示するとき（menu.php が tree-animating を付ける）、列の幅を短く動かす。
+/* 利用者の操作でツリーを隠す・表示するとき（shell-menu.js が tree-animating を付ける）、列の幅を短く動かす。
    急に消えたり広がったりして不具合に見えないように。隠すときは、縮め終わってから見えなくする */
 body.evo-shell.tree-animating {
     transition: grid-template-columns 0.2s ease;

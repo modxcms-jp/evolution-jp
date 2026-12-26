@@ -8,12 +8,12 @@ function menuText(key) {
     return menu && menu.dataset.menuText ? JSON.parse(menu.dataset.menuText)[key] : '';
 }
 
-// 処理中の印（回る輪と文言）を出す
-function showProgress(el, text) {
+// 処理中の印（回る輪と文言）を出す。lead は輪の前の空白
+function showProgress(el, text, lead) {
     var spinner = document.createElement('span');
     spinner.className = 'evo-loading-spinner';
     spinner.setAttribute('aria-hidden', 'true');
-    el.replaceChildren('\u00a0', spinner, '\u00a0' + text);
+    el.replaceChildren(lead || '\u00a0', spinner, '\u00a0' + text);
 }
 
 function initMenuState() {
@@ -196,7 +196,7 @@ function defaultTreeFrame(animate) {
 function reloadtree() {
     var elm = document.getElementById('buildText');
     if (elm) {
-        showProgress(elm, menuText('loadingTree'));
+        showProgress(elm, menuText('loadingTree'), '\u00a0\u00a0');
         elm.style.display = '';
     }
     top.tree.restoreTree();
@@ -205,7 +205,7 @@ function reloadtree() {
 function reloadmenu() {
     var elm = document.getElementById('buildText');
     if (elm) {
-        showProgress(elm, menuText('loadingMenu'));
+        showProgress(elm, menuText('loadingMenu'), '\u00a0\u00a0');
         elm.style.display = '';
     }
     EvoShell.reloadMenu();

@@ -123,7 +123,7 @@
 
 ## 上のメニュー
 
-上のメニュー（`manager/frames/menu.php` の `#Navcontainer`・`#nav`・`ul.subnav`）と右上のユーザー情報（`#topbar`・`#supplementalNav`）は、`manager/media/style/common/topmenu.css`（`@layer evo-components`）が描く。上の余白（12px）・左右の余白（16px）・項目の左右の余白（16px）・項目の間・サブメニューの帯の位置は全テーマ共通。テーマは `#topMenu`（または `:root`）で下の変数の値を決め、`#nav`・`#supplementalNav` の規則を書かない。ユーザー情報の項目の間（12px）と縦の位置（上のメニューの項目と同じ高さ）も全テーマ共通。一部のテーマにしかない飾り（すりガラスの効果、文字の影など）は、同じセレクタの規則をテーマに書く。メニューの段の高さは、`menu.php` の `fitMenuHeight()` がサブメニューの帯の下端に合わせる。
+上のメニュー（`manager/frames/menu.php` の `#Navcontainer`・`#nav`・`ul.subnav`）と右上のユーザー情報（`#topbar`・`#supplementalNav`）は、`manager/media/style/common/topmenu.css`（`@layer evo-components`）が描く。上の余白（12px）・左右の余白（16px）・項目の左右の余白（16px）・項目の間・サブメニューの帯の位置は全テーマ共通。テーマは `#topMenu`（または `:root`）で下の変数の値を決め、`#nav`・`#supplementalNav` の規則を書かない。ユーザー情報の項目の間（12px）と縦の位置（上のメニューの項目と同じ高さ）も全テーマ共通。一部のテーマにしかない飾り（すりガラスの効果、文字の影など）は、同じセレクタの規則をテーマに書く。メニューの段の高さは、`shell-menu.js` の `fitMenuHeight()` がサブメニューの帯の下端に合わせる。
 
 型（タブ・ピル・下線）は、角と枠の色の組み合わせで決める。タブの型は、選んでいる項目の下の枠を透明にし、帯を項目に 1px 重ねて、サブメニューの帯とつなげる。下線の型は、`--topnav-underline-width` を太くし、乗せたときと選んでいるときに下の枠だけに色を付ける。
 

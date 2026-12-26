@@ -230,7 +230,7 @@
             var selected = selectedTreeLabelSelector();
             rootDrawn = request;
             rows.setRows(html);
-            // メニューの「読み込み中」（menu.php の reloadtree()）
+            // メニューの「読み込み中」（shell-menu.js の reloadtree()）
             var elm = document.getElementById('buildText');
             if (elm) {
                 elm.innerHTML = '';
