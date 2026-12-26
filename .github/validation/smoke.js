@@ -2244,6 +2244,26 @@ function check(name, ok, detail = '') {
                 const disabled = sql(`SELECT disabled FROM ${plugins} WHERE id=${pluginId}`);
                 const reloaded = await page.evaluate(sel => ({ page: !window.smokeOldPage, dimmed: !!document.querySelector(sel + ' .unpublishedNode') }), pluginRow);
                 check('エレメントツリーのメニュー: プラグインを有効にすると、読み直した画面で知らせる', disabled === '0' && reloaded.page && !reloaded.dimmed, JSON.stringify({ disabled, reloaded }));
+
+                // 応答を待つあいだに移ったら、移った先を読み直す
+                await page.route(/a=144/, async route => {
+                    await new Promise(resolve => setTimeout(resolve, 500));
+                    await route.continue();
+                });
+                await page.route(/a=78/, async route => {
+                    await new Promise(resolve => setTimeout(resolve, 1500));
+                    await route.continue();
+                });
+                await pick(pluginRow, 'disable');
+                await page.evaluate(() => { window.smokeOldPage = true; });
+                await page.click('dialog[open] .evo-dialog-ok');
+                await page.click(`${row} .treeNode, ${row} .treeNodeSelected`);
+                await page.waitForFunction(() => !window.smokeOldPage && !!document.querySelector('#evoNotice > *'), null, { timeout: 15000 }).catch(() => {});
+                await waitForIdle(page);
+                await page.unroute(/a=144/);
+                await page.unroute(/a=78/);
+                const moving = await page.evaluate(() => ({ page: !window.smokeOldPage, id: new URLSearchParams(location.search).get('id'), notice: document.querySelectorAll('#evoNotice > *').length }));
+                check('エレメントツリーのメニュー: 移っている途中でプラグインを切り替えると、移った先を読み直して知らせる', moving.page && moving.id === String(chunkId) && moving.notice === 1, JSON.stringify(moving));
             } finally {
                 sql(`DELETE FROM ${chunks} WHERE id=${chunkId} OR name LIKE '%smoke_menu%'`);
                 sql(`DELETE FROM ${plugins} WHERE id IN (${pluginId},${pluginId + 1})`);

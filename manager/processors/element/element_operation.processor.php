@@ -5,7 +5,7 @@
 // 操作できないもの（使用中・編集中など）が混ざるときと、値のあるテンプレート変数を消すときは、何も変えずに確認の画面を出す。
 // format=json を付けると、画面を移らずに結果を JSON（ok・message・reload）で返す（エレメントツリーの行のメニュー。element-tree.js）。
 // このときは確認の画面を出さず、操作できないものが 1 つでもあれば、何も変えずに理由を返す（削除には使わない）。
-// reload: true なら、知らせは画面ごと読み直したあとに出る。
+// reload: true なら、受け取った側が管理画面ごと読み直して、message を知らせる。
 // 管理操作ログは 1 件ごとに書くので、index.php の末尾の ID の無い 1 行は書かない（index.php の記録しない番号）
 if (!isset($modx) || !evo()->isLoggedin()) {
     exit;
@@ -178,12 +178,7 @@ if ($asJson) {
         elementOperationJson(false, sprintf(lang('element_op_stopped'), count($operable), $done));
         return;
     }
-    $message = sprintf(lang($operation['notice']), $done, $noun);
-    $reload = !empty($operation['refresh']);
-    if ($reload) {
-        manager()->notice($message);
-    }
-    elementOperationJson(true, $message, $reload);
+    elementOperationJson(true, sprintf(lang($operation['notice']), $done, $noun), !empty($operation['refresh']));
     return;
 }
 if ($done < count($operable)) {

@@ -7,6 +7,9 @@
     // 開いている行の鍵（ブラウザーごと）
     const OPEN_KEY = 'evo.shell.elementTreeOpen';
 
+    // 画面ごと読み直したあとに出す知らせ
+    const NOTICE_KEY = 'evo.shell.elementTreeNotice';
+
     let config = null;
     // 表示中の画面の URL。リダイレクトしない POST では、アドレスバーと違う
     let screenUrl = window.location.href;
@@ -203,14 +206,13 @@
                 warn(result.message, () => refresh());
                 return;
             }
-            if (result.reload && !isPaneBusy()) {
-                window.location.reload();
-                return;
-            }
             // 移す・増やす操作では、その行を見せる
             refresh(reveal ? (result.id ? type + ':' + result.id : key) : undefined);
-            // reload の知らせは、次に描く画面で出る
-            if (!result.reload) {
+            if (result.reload) {
+                // 移っている途中の画面が使い切らないように、知らせはサーバーに積まない
+                sessionStorage.setItem(NOTICE_KEY, result.message);
+                window.EvoShell.reloadAll();
+            } else {
                 window.EvoNotice.show(result.message);
                 refreshPane(type, key);
             }
@@ -312,6 +314,11 @@
         init: function () {
             config = JSON.parse(document.getElementById('elementPane').dataset.treeConfig);
             rows.bind();
+            const notice = sessionStorage.getItem(NOTICE_KEY);
+            if (notice !== null) {
+                sessionStorage.removeItem(NOTICE_KEY);
+                window.Evo.ready(() => window.EvoNotice.show(notice));
+            }
         },
         menu: runMenu
     };
