@@ -205,7 +205,7 @@
 - モジュールの画面から呼ぶ Ajax も、モジュールの実行（a=112）に POST して、この判定を通す。モジュールのフォルダーに a=112 を通らない入口のファイルを置かない（例: Doc Manager の TV の入力欄の読み込みは、`assets/modules/docmanager/bootstrap.php` の `dmAction=templatevars`）
 - モジュールを実行できても、文書を変える操作は文書の権限で確かめる。Doc Manager の一括変更（`assets/modules/docmanager/classes/dm_backend.class.php`）は、項目ごとに要る操作（テンプレート・TV・並べ替え・ほかの項目・日付・作成者は `document.save`、公開・非公開は `document.publish`、ゴミ箱へ移す・戻すは `document.delete`）を `can()` で確かめ、対象を `documentScopeCondition()` で開ける文書に絞る（開けない文書は外して件数を知らせる）。公開・非公開・ゴミ箱へ移す・戻すは、管理画面の一括の操作（a=121）・ゴミ箱から戻す操作（a=63）と同じく DocAPI の確かめ（`canPublishDocument()`・`unpublishCheck()`・`trashCheck()`・`restoreCheck()`。一緒に動く子孫・先祖は `movedDocumentsDenial()`）と操作（`publish()`・`unpublish()`・`trash()`・`restore()`）を使い、イベントも DocAPI が出す。1 件でも確かめで止まれば何も変えない。状態を変えるのは今の値と違う文書だけ
 
-モジュール管理（a=106）は、作成・編集できる人だけが開く。入口（ヘッダーの「システム」・ダッシュボードのアイコン）も、画面そのもの（`modules.static.php`）の先頭の確かめも `canManageElement('module')`（`new_module` か `edit_module`）。`exec_module` だけのロール（投稿担当者など）は a=106 を開けず、モジュールはメニューの一覧から実行する。
+モジュール管理（a=106）は、作成・編集できる人だけが開く。入口（サイドバーのモジュールの区画の「…」・ダッシュボードのアイコン）も、画面そのもの（`modules.static.php`）の先頭の確かめも `canManageElement('module')`（`new_module` か `edit_module`）。`exec_module` だけのロール（投稿担当者など）は a=106 を開けず、モジュールはサイドバーのモジュールの区画から実行する。
 
 ### ManagerAPI の判定
 

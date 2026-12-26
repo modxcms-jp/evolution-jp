@@ -122,7 +122,6 @@
     /* Color - Accent */
     --accent-blue: #4a7ba7;
     --accent-blue-dark: #3d6686;
-    --accent-blue-hover: #0366d6;
 
     /* Color - Tree Nodes */
     --color-tree-published: #222;
@@ -150,7 +149,6 @@
     --clean-button-bg-active: #e9ecef;
     --clean-border: #e1e4e8;
     --clean-bg-secondary: #f0f2f5;
-    --clean-text-secondary: #586069;
 
     /* Spacing */
     --space-1: 4px;

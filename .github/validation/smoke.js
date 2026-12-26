@@ -2279,6 +2279,8 @@ function check(name, ok, detail = '') {
 
         // 2-3. ヘッダーは 1 段で、管理者は、どの画面にもヘッダー・帯・サイドバーのどれかから行ける。名前ではなく URL で見る
         // エレメントの各一覧（a=138〜142）は、エレメントツリーの種類の行（data-url）から開く
+        await page.locator('#evoActivityBar [data-sidebar-show="elements"]').click();
+        await page.locator('#elementRoot [data-id="plugin"]').waitFor({ timeout: 10000 });
         const entries = await page.evaluate(() => {
             const urls = [...document.querySelectorAll('#topMenu a[href], #evoActivityBar a[href], #evoSidebar a[href]')].map(a => a.getAttribute('href'))
                 .concat([...document.querySelectorAll('#elementRoot [data-url], #treePane [data-screen]')].map(el => el.dataset.url || 'index.php?a=' + el.dataset.screen));
@@ -2292,14 +2294,23 @@ function check(name, ok, detail = '') {
             };
         });
         check('ヘッダー: 管理者は、すべての画面にヘッダー・帯・サイドバーから行ける', entries.missing.length === 0 && entries.home && entries.site && entries.add, JSON.stringify(entries));
+        await page.evaluate(() => { localStorage.removeItem('evo.shell.sidebarView'); });
+        await page.goto(config.manager);
+        await waitForIdle(page);
         const headerRow = await page.evaluate(() => {
             const bottom = document.getElementById('topMenu').getBoundingClientRect().bottom;
             const tops = [...document.querySelectorAll('#topMenu .top-menu__item')].map(el => Math.round(el.getBoundingClientRect().top));
             return { bottom, main: document.getElementById('mainPane').getBoundingClientRect().top, rows: new Set(tops).size, items: tops.length };
         });
         check('ヘッダー: 項目が 1 段に並び、本文と重ならない', headerRow.rows === 1 && headerRow.items === 4 && headerRow.bottom <= headerRow.main, JSON.stringify(headerRow));
-        // 「システム」から画面を開くと、その項目に aria-current が付く。ロックの解除は確認が出て、取りやめると何も送らない
+        // ヘッダーを読み直したあとも、「システム」から画面を開くと、その項目に aria-current が付く。ロックの解除は確認が出て、取りやめると何も送らない
         const systemBtn = page.locator('#topMenu [data-menu-button="evoSystemMenu"]');
+        await page.evaluate(() => {
+            window.smokeOldHeader = document.getElementById('topMenu');
+            EvoShell.reloadMenu();
+        });
+        await page.waitForFunction(() => document.getElementById('topMenu') && document.getElementById('topMenu') !== window.smokeOldHeader);
+        await waitForIdle(page);
         await systemBtn.click();
         await page.locator('#evoSystemMenu a[href="index.php?a=53"]').click();
         await page.waitForURL(/a=53/);
