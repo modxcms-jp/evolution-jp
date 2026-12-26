@@ -2064,6 +2064,19 @@ function check(name, ok, detail = '') {
                 const opened = await state();
                 check('エレメントツリー: 名前を押すと編集画面を開き、その行を選ぶ', opened.action === '78' && opened.current === `chunk:${loose}` && opened.selected === `chunk:${loose}`, JSON.stringify(opened));
 
+                // カテゴリーを開け閉めしても、種類を閉じて取り直しても、開いている画面の行を選んだまま
+                await page.click(`#elementRoot [data-id="chunk:c${catId}"] > .tree-row .treeNode`);
+                const afterCategory = await state();
+                await page.click('#elementRoot [data-id="chunk"] > .tree-row > .tree-toggle');
+                await page.waitForTimeout(400);
+                await page.click('#elementRefresh');
+                await page.waitForFunction(() => !document.querySelector('#elementRoot [data-id^="chunk:"]'));
+                await page.click('#elementRoot [data-id="chunk"] > .tree-row > .tree-toggle');
+                await page.waitForSelector(keyOf(loose));
+                const afterReopen = await state();
+                await page.click(`#elementRoot [data-id="chunk:c${catId}"] > .tree-row .treeNode`);
+                check('エレメントツリー: 開け閉めしても、開いている画面の行を選んだまま', [afterCategory, afterReopen].every(s => s.selected === `chunk:${loose}`) && afterCategory.open === `chunk,chunk:c${catId}`, JSON.stringify({ afterCategory, afterReopen }));
+
                 // 保存すると、新しい名前になる
                 await page.evaluate(() => {
                     const form = document.querySelector('#mainPane form[name="mutate"]');

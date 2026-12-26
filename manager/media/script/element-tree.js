@@ -22,15 +22,20 @@
         bar: '.tree-toolbar',
         root: '#elementRoot',
         load: node => fetchRows({ type: node.dataset.id, opened: openKeys().join() }),
+        loaded: selectCurrent,
         changed: saveOpen,
         activate: function (node) {
             if (node.dataset.url) {
                 window.EvoShell.navigate(node.dataset.url);
-            } else if (rows.isOpen(node)) {
+                return true;
+            }
+            // カテゴリーには画面が無いので開閉だけをし、開いている画面の行を選んだままにする
+            if (rows.isOpen(node)) {
                 rows.close([node]);
             } else {
                 rows.open(node);
             }
+            return false;
         },
         current: currentKey
     });
@@ -84,11 +89,17 @@
     // 行を取り直す。開閉とスクロールの位置は残す
     function refresh() {
         const id = ++requestId;
+        const opened = openKeys().join();
         const key = currentKey();
         const reveal = key !== null && key !== revealed;
         stale = false;
-        fetchRows({ opened: openKeys().join(), reveal: reveal ? key : '' }).then(function (html) {
+        fetchRows({ opened: opened, reveal: reveal ? key : '' }).then(function (html) {
             if (id !== requestId) {
+                return;
+            }
+            if (openKeys().join() !== opened) {
+                // 待つあいだに開閉された
+                refresh();
                 return;
             }
             rows.setRows(html);
@@ -99,16 +110,27 @@
         });
     }
 
+    // 表示中の画面の行だけを、選んだ見た目にする。行が無ければ null
+    function selectCurrent() {
+        const key = currentKey();
+        const node = key === null ? null : nodeOfKey(key);
+        if (node) {
+            rows.select(rows.labelOf(rows.rowOf(node)));
+        } else {
+            document.querySelectorAll('#elementRoot .treeNodeSelected').forEach(el => el.classList.replace('treeNodeSelected', 'treeNode'));
+        }
+        return node;
+    }
+
     // 表示中の画面の行を選ぶ。初めて見せる行なら、上の行を開いて見える所まで動かす。fresh: 取り直した直後
     function follow(fresh) {
         const key = currentKey();
         rows.markCurrent();
-        document.querySelectorAll('#elementRoot .treeNodeSelected').forEach(el => el.classList.replace('treeNodeSelected', 'treeNode'));
+        const node = selectCurrent();
         if (key === null) {
             revealed = null;
             return;
         }
-        const node = nodeOfKey(key);
         if (!node) {
             // 閉じている種類の中など、まだ取っていない行
             if (!fresh && key !== revealed) {
@@ -116,7 +138,6 @@
             }
             return;
         }
-        rows.select(rows.labelOf(rows.rowOf(node)));
         if (key === revealed) {
             return;
         }

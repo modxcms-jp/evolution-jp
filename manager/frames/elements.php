@@ -13,12 +13,12 @@ $elementTreeConfig = ['edit' => [], 'list' => [], 'screens' => [EvoFormFlow::scr
 $elementMenu = (new ContextMenu('evoElementMenu', 180))->forButton();
 $hasElementMenu = false;
 foreach ($elementTypes as $type) {
-    $new = EvoFormFlow::screen($type, 'new');
+    $newUrl = EvoElementList::newUrl($type);
     $elementTreeConfig['edit'][$type] = EvoFormFlow::screen($type, 'edit');
     $elementTreeConfig['list'][$type] = EvoFormFlow::screen($type, 'close');
-    $elementTreeConfig['screens'][] = $new;
-    if (manager()->canOpenRoute($new)) {
-        $elementMenu->addLink(lang(EvoElementTypes::get($type)['list']['new_label']), EvoFormFlow::url(['a' => $new]));
+    $elementTreeConfig['screens'][] = EvoFormFlow::screen($type, 'new');
+    if ($newUrl !== null) {
+        $elementMenu->addLink(lang(EvoElementTypes::get($type)['list']['new_label']), $newUrl);
         $hasElementMenu = true;
     }
 }

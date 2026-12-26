@@ -28,8 +28,9 @@
  * - rules.bar: 箱の上端に貼り付いたボタンの帯のセレクター（行を見せるとき、この下に隠れないようにする）
  * - rules.root: 根の行の入れ物（role="group"）のセレクター。これを含む role="tree" の要素がツリー
  * - rules.load(node): 子の行の HTML で解決する Promise を返す
+ * - rules.loaded(node): 省ける。rules.load() の行を描いたとき
  * - rules.changed(): 開閉が変わったとき。まとめて閉じたときも 1 回
- * - rules.activate(node, event): 名前を押したとき（このあと、その行を選んだ見た目にする）。event は click（Enter・Space では event.detail が 0）
+ * - rules.activate(node, event): 名前を押したとき（このあと、その行を選んだ見た目にする。false を返すと、選んだ見た目を変えない）。event は click（Enter・Space では event.detail が 0）
  * - rules.menu(node, at): 省くと、アイコンは名前と同じ動きになり、右クリックはブラウザーのメニューのまま。アイコンを押したとき・行を右クリックしたとき・メニューキー。at は、押した位置 {x, y} か、キーのとき {anchor: 名前の要素}
  * - rules.current(): 今開いている（本文に出ている）ノードの鍵。無ければ null
  * ツリーの箱ごと描き直したとき（bind() のあとの最初の setRows()）、フォーカスのあった行が置き換えで消えて body に落ちていれば、その行（無ければ見えている親）へ戻す。
@@ -210,6 +211,9 @@
                     delete box.dataset.loading;
                     box.innerHTML = html;
                     markCurrent();
+                    if (rules.loaded) {
+                        rules.loaded(node);
+                    }
                     if (!isOpen(node)) {
                         return false;
                     }
@@ -433,8 +437,9 @@
             } else if (rules.menu && event.target.closest('.tree-node-icon')) {
                 menu(node, event, {x: event.clientX, y: event.clientY});
             } else if (label) {
-                rules.activate(node, event);
-                select(label);
+                if (rules.activate(node, event) !== false) {
+                    select(label);
+                }
             }
         }
 

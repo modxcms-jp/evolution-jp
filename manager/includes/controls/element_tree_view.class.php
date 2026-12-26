@@ -121,11 +121,11 @@ final class ElementTreeView
     /** 種類の行の右端の「＋」。マウス用で、キーボードでは見出しの「…」のメニューから作る */
     private function newLink(string $type): string
     {
-        $action = EvoFormFlow::screen($type, 'new');
-        if (!manager()->canOpenRoute($action)) {
+        $url = EvoElementList::newUrl($type);
+        if ($url === null) {
             return '';
         }
-        return '<a class="tree-row-action" href="' . hsc(EvoFormFlow::url(['a' => $action])) . '" tabindex="-1" aria-hidden="true" title="'
+        return '<a class="tree-row-action" href="' . hsc($url) . '" tabindex="-1" aria-hidden="true" title="'
             . hsc(lang(EvoElementTypes::get($type)['list']['new_label'])) . '">+</a>';
     }
 
