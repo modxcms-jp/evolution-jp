@@ -398,7 +398,21 @@ input[type="button"] {
    Used in: Configuration tables, data grids
    ============================================================================ */
 
-/* -------------------------[ Welcome Page ]--- */
+/* ダッシュボード。枠はタブにつながるパネルの 1 つだけにし、中は見出しの下線で区切る */
+#welcomePane {
+    --tab-page-border: 1px solid #ccc;
+    --tab-page-radius: 0 0 4px 4px;
+    --section-header-shadow: none;
+    --section-header-text-shadow: none;
+    --section-header-bg: none;
+    --section-header-border: 0;
+    --section-header-border-bottom: 1px solid #e5e5e5;
+    --section-header-radius: 0;
+    --section-header-padding: 0 0 12px;
+    --section-body-bg: none;
+    --section-body-border: 0;
+    --section-body-padding: 12px 0 0;
+}
 
 .sectionBody .tab-page {
     padding: 15px 15px 20px !important;

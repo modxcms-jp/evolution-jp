@@ -195,7 +195,7 @@ function get_icon($title, $action, $icon_path, $alt = '')
     if (preg_match('@^[1-9][0-9]*$@', $action)) {
         $action = (int)$action === 2 ? './' : 'index.php?a=' . $action;
     }
-    $icon = '<a class="dashboard-link" href="' . $action . '" alt="' . $alt . '"><img src="' . $icon_path . '" />' . $title . "</a>\n";
+    $icon = '<a class="dashboard-link" href="' . $action . '" alt="' . $alt . '"><img src="' . $icon_path . '" alt="" />' . $title . "</a>\n";
     return '<span class="dashboard-button">' . $icon . '</span>';
 }
 

@@ -309,7 +309,7 @@
 
     /* ダッシュボード（common/theme-base.css） */
     --dashboard-link-color: var(--color-text-dark);
-    --dashboard-link-hover-color: var(--color-primary);
+    --dashboard-link-hover-color: var(--color-primary-dark);
 
     /* 表・状態表示・メッセージなど（common/theme-base.css・tables.css） */
     --grid-border-collapse: separate;

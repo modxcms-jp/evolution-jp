@@ -11,7 +11,7 @@ function iconElements()
     $icons = '';
     foreach (EvoElementList::entrances() as $entrance) {
         $icons .= sprintf(
-            '<span class="dashboard-button"><a class="dashboard-link" href="%s"><img src="%s" />%s</a></span>' . "\n",
+            '<span class="dashboard-button"><a class="dashboard-link" href="%s"><img src="%s" alt="" />%s</a></span>' . "\n",
             hsc($entrance['url']),
             hsc($entrance['icon']),
             hsc($entrance['title'])
@@ -278,5 +278,5 @@ TPL;
 
 function icontpl()
 {
-    return '<span class="dashboard-button"><a class="dashboard-link" href="[+action+]"><img src="[+imgsrc+]" />[+title+]</a></span>' . "\n";
+    return '<span class="dashboard-button"><a class="dashboard-link" href="[+action+]"><img src="[+imgsrc+]" alt="" />[+title+]</a></span>' . "\n";
 }
