@@ -24,7 +24,7 @@ Evolution CMS JP Edition の開発ワークフロー。
 4. 規約チェック: No jQuery / No Frames / Helpers First / Secure SQL
 
 ### /validate
-1. 構文チェック: `find . -path "./vendor" -prune -o -name "*.php" -exec php -l {} +`
+1. 構文チェック: 変えた PHP ファイルに、検証用イメージの `php` で 1 ファイルずつ `php -l` を通す（`AGENTS.md` の「検証環境」）
 2. エラー時は最大3回まで自律修正・再チェック
 3. ブラウザ確認が必要な項目をリストアップし、`adaptive-validation-runner` スキル（`/verify-live`）で実環境を立てて確認する
 

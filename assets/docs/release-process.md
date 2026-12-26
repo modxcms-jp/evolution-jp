@@ -442,7 +442,7 @@ GitHub の Releases ページから該当リリースを開き、「Edit release
 | 1.4 以降（`main`） | `J` なし。`version.inc.php` の `$modx_version`・タグ・配布 zip の名前をそろえる | `1.4.0`・`release-1.4.0`・`evo-release-1.4.0.zip` |
 | 1.3 系の修正版（`release/1.3.x`）・それ以前 | `J` を付けたまま | `1.3.2J`・`release-1.3.2J`・`evo-release-1.3.2J.zip` |
 
-- タグと zip の名前は `J` の有無で処理を分けていない（`release.yml`・`build-release-zip.sh` はタグ名をそのまま使う）。保守ブランチの CI も同じスクリプトで動く
+- タグと zip の名前は `J` の有無で処理を分けていない（`main` の `release.yml`・`build-release-zip.sh` も、`git archive` で直接 zip を作る `release/1.3.x` の `release.yml` も、タグ名をそのまま使う）
 - 本体の版を比べる処理は、`J` の有無のどちらでも読めるようにし、`J` を外す所は 1 か所にまとめる（`EvoVersionRequirement::withoutJ()`（`manager/includes/version_requirement.class.inc.php`）が正で、manifest.json の `requires` の比べもこれを使う。`.github/scripts/element-version-lint.php` の `coreVersionOf()` も、このファイルを読み込んで呼ぶ）
 
 `manager/includes/version.inc.php` の `$modx_version` は、開発中から次に出す版の番号にしておく（`main` は `1.4.0`、`release/1.3.x` は次の修正版の `1.3.3J`）。リリースを出したら、すぐ次の番号に上げる。`$modx_release_date` はリリースのときに更新する。正式版の前の版は配布しない（タグも GitHub の Release も作らない）。
