@@ -269,6 +269,88 @@ body.evo-shell.tree-animating > #evoTreeResizer {
     }
 }
 
+/* 幅が狭いとき（sidebar.js が body に sidebar-drawer を付ける）は、サイドバーを本文に重ねて出す引き出しにする。
+   本文の位置は開閉で変えず、閉じているときの帯（14px）の分だけ右に置いたままにする */
+body.evo-shell.sidebar-drawer {
+    --shell-tree-rail-width: 14px;
+    grid-template-columns: var(--shell-bar-width) var(--shell-tree-rail-width) minmax(0, 1fr);
+}
+
+/* 重ねる順は、本文の中のタブ（tabs.css の 999）より前、知らせ・モーダルより後ろ */
+body.evo-shell.sidebar-drawer > #evoSidebar {
+    position: fixed;
+    top: var(--shell-menu-height);
+    bottom: 0;
+    inset-inline-start: var(--shell-bar-width);
+    width: var(--shell-tree-full);
+    box-sizing: border-box;
+    z-index: 1010;
+    /* サイドバーの地が透けるテーマでも、下の本文が見えないよう、ページの地（shell.js の copyPageBackground()）を敷く */
+    background-color: var(--shell-page-bg-color, transparent);
+    background-image: var(--shell-page-bg-image, none);
+    background-position: var(--shell-page-bg-position, 0 0);
+    background-size: var(--shell-page-bg-size, auto);
+    background-repeat: var(--shell-page-bg-repeat, repeat);
+    background-attachment: fixed;
+    box-shadow: 0 0 16px rgb(0 0 0 / .3);
+}
+
+body.evo-shell.sidebar-drawer > #evoTreeResizer {
+    z-index: 1020;
+}
+
+/* 開いているあいだ、本文を覆う幕。押すと閉じる（sidebar.js）。本文の中の iframe の上でも押せるよう、要素の上に重ねる */
+body.evo-shell.sidebar-drawer:not(.tree-hidden)::after {
+    content: "";
+    position: fixed;
+    inset: var(--shell-menu-height) 0 0;
+    inset-inline-start: var(--shell-bar-width);
+    z-index: 1000;
+    background: rgb(0 0 0 / .3);
+}
+
+/* 開閉の動き。帯の下から滑り出すように見せる */
+body.evo-shell.sidebar-drawer > #evoActivityBar {
+    position: relative;
+    z-index: 1030;
+}
+
+body.evo-shell.sidebar-drawer.tree-animating > #evoSidebar {
+    --drawer-from: -100%;
+    animation: sidebar-drawer-in .2s ease;
+}
+
+[dir="rtl"] body.evo-shell.sidebar-drawer.tree-animating > #evoSidebar {
+    --drawer-from: 100%;
+}
+
+body.evo-shell.sidebar-drawer.tree-animating.tree-hidden > #evoSidebar {
+    animation: sidebar-drawer-out .2s ease forwards;
+}
+
+@keyframes sidebar-drawer-in {
+    from {
+        transform: translateX(var(--drawer-from));
+    }
+}
+
+@keyframes sidebar-drawer-out {
+    to {
+        transform: translateX(var(--drawer-from));
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body.evo-shell.sidebar-drawer.tree-animating > #evoSidebar {
+        animation: none;
+    }
+}
+
+/* ツリーを細くするのは広い幅のときだけなので、引き出しではピンを出さない */
+body.evo-shell.sidebar-drawer .tree-pin-cell {
+    display: none;
+}
+
 /* 設定で、ツリーペインを細くして本文を広く使う（設定 manager_tree_narrow。header.inc.php が body に tree-narrow と、幅を割る数 --shell-tree-narrow を出す）。
    ツリーを広く見せたい画面（#mainPane の中に data-shell-tree="full" がある。ダッシュボードとリソースの移動）は今までの幅にする。
    ツリーに乗る・キーボードでフォーカスすると、元の幅に戻して本文を右へ押し出す（本文を隠さない）。境目のつまみに乗っただけでは広げず、
@@ -504,7 +586,7 @@ body.evo-shell #mainPane #actions {
     max-width: calc(100% - var(--shell-bar-width) - var(--shell-tree-column) - 2 * var(--space-4, 16px));
 }
 
-body.evo-shell.tree-hidden #mainPane #actions {
+body.evo-shell:is(.tree-hidden, .sidebar-drawer) #mainPane #actions {
     max-width: calc(100% - var(--shell-bar-width) - 2 * var(--space-4, 16px));
 }
 

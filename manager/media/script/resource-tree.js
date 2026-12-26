@@ -18,6 +18,9 @@
             if (TREE_PICKERS[mode]) {
                 EvoSidebar.show('resources');
             }
+            if (mode === 'move') {
+                EvoSidebar.openDrawer();
+            }
         },
         saveFolderState: saveFolderState,
         restoreTree: restoreTree,
@@ -136,6 +139,8 @@
         if (picker) {
             try {
                 window[picker](id, data.title);
+                // 選んだ結果は本文に出る
+                EvoSidebar.closeDrawer();
             } catch (oException) {
                 alert(tree.ca === 'link' ? treeConfig.text.linkFailed : treeConfig.text.parentFailed);
             }

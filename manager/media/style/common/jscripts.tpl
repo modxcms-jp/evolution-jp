@@ -498,6 +498,7 @@
         if (b) {
             document.images["llock"].src = opened;
             allowLinkSelection = true;
+            EvoSidebar.openDrawer();
         } else {
             document.images["llock"].src = closed;
             allowLinkSelection = false;
@@ -525,6 +526,7 @@
         if (b) {
             document.images["plock"].src = opened;
             allowParentSelection = true;
+            EvoSidebar.openDrawer();
         } else {
             document.images["plock"].src = closed;
             allowParentSelection = false;
