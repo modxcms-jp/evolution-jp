@@ -19,10 +19,9 @@ Evolution CMS JP Edition の開発ワークフロー。
 
 ### /work
 1. `AGENTS.md` のドキュメントマップから関連ファイルを特定
-2. ExecPlan を伴うタスクの初回着手時は `docker compose exec <app-service> php evo.php skill:init --plan=<plan_id> --skill=project-worker` で run を初期化する
-3. 複雑なタスクはステップごとの計画を提示
-4. `AGENTS.md` の規約を厳守して実装
-5. 規約チェック: No jQuery / No Frames / Helpers First / Secure SQL
+2. 複雑なタスクはステップごとの計画を提示
+3. `AGENTS.md` の規約を厳守して実装
+4. 規約チェック: No jQuery / No Frames / Helpers First / Secure SQL
 
 ### /validate
 1. 構文チェック: `find . -path "./vendor" -prune -o -name "*.php" -exec php -l {} +`
@@ -33,7 +32,7 @@ Evolution CMS JP Edition の開発ワークフロー。
 作業完了報告を以下の形式で出力:
 - 実施タスク / 変更内容 / 検証結果 / 次のアクション
 
-ExecPlan を伴うタスクの完了時は、`.agent/PLANS.md` の「完了処理プロトコル」のスキル成長ループに従う。
+ExecPlan を伴うタスクの完了時は、`.agent/PLANS.md` の「完了処理プロトコル」に従う。
 コミットや push が妥当な区切りに達している場合は、最後に「コミットして push しますか？ はい・いいえ」と1問だけ確認し、`はい` の場合のみ実行する。
 
 ## 意思決定の閾値

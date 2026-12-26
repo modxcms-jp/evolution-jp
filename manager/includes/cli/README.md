@@ -46,13 +46,6 @@ php evo.php migrate
 php evo.php migrate --base-url=/sub/
 php evo.php migrate:status
 php evo.php make:migration add_example_column
-php evo.php skill:init --plan=2026-05-02-agent-skill-growth-loop --skill=issue-resolver
-php evo.php skill:validate --run-dir=.agent/runs/2026-05-02-agent-skill-growth-loop-001
-php evo.php skill:complete --run-dir=.agent/runs/2026-05-02-agent-skill-growth-loop-001
-php evo.php skill:status --skill=issue-resolver
-php evo.php skill:prune --skill=issue-resolver
-php evo.php skill:archive --run-dir=.agent/runs/2026-05-02-agent-skill-growth-loop-001
-php evo.php skill:sync --skill=issue-resolver
 ```
 
 注意: シェル展開が必要な記号（`*` など）を含む場合は引用符で囲むことを推奨します。
@@ -299,27 +292,7 @@ php evo.php skill:sync --skill=issue-resolver
 - 以前の `Preserved ...` の行は表示しません。
 - `mysqldump` が必要です。
 
-`skill:init` は `.agent/runs/<run_id>/` と `.agent/skill-metadata/<skill>/` の初期ファイルを生成します。
-`skill:validate` は run scaffold と skill metadata の JSON 契約を確認します。
-ExecPlan 完了後は `skill:complete` を実行し、validate と `learning-request.json` 完了更新、次 run scaffold 準備をまとめて行います。
-`skill:complete` は validate、`learning-request.json` の完了更新、次 run scaffold の準備をまとめて実行します。skill 本体への反映は自動ではなく、`learning.json` / `proposal.json` を確認した上でエージェントまたは人が判断します。
-`skill:status` は run の一覧と `learning-request.json` / `proposal.json` の状態を表示します。
-`skill:prune` は `stats.json` と `history.jsonl` から stale 候補を抽出します。
-`skill:archive` は完了済み run を `archive/` へ移し、`proposal.json` を `archived` に更新します。
-`skill:sync` は run と archive を再集計し、`inventory.json` / `stats.json` / `history.jsonl` を更新します。
 ホスト側で `php evo.php` が `mysqli` 不在になる環境では、`docker compose exec <app-service> php evo.php ...` を使ってください。
-
-## スキル自己成長コマンド運用メモ
-
-- `skill:*` 系コマンドの契約は `manager/includes/cli/skill-lib.php` を SSOT とする。
-- `--plan` / `--run-id` / `--skill` は識別子形式（`[A-Za-z0-9][A-Za-z0-9._-]*`）のみ許可。
-- `skill` 名に `templates` は使えない（予約名）。
-- `run` ディレクトリの予約名は `templates` / `archive`。
-- `skill:validate --strict` は `trace.jsonl` と metadata (`history.jsonl` 含む) の存在を必須チェックする。
-- `learning-request.json` の `evidence` は許可済みファイルのみ指定でき、最低 `trace.jsonl` を含める。
-- `trigger=user_feedback` の run は `evidence` に `chat.md` が必要で、`--strict` では実ファイル存在も検証される。
-- 推奨フロー: `skill:complete` → `skill:archive` → `skill:sync` → `skill:prune`。
-- `skill:validate` / `skill:complete` は `--run-dir` に加え `--plan` + `--run-id` 指定でも実行できる。
 
 ## 追加したコマンドの場所
 

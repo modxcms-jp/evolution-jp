@@ -25,7 +25,7 @@ description: GitHub の Issue から次のタスクを選び（`/next-task`）�
 | explorer | `.agent/agents/explorer.md` | なし |
 | planner | `.agent/agents/planner.md` | `.agent/plans/` と `assets/docs/core-issues.md` だけ |
 | worker | `.agent/agents/worker.md` | 割り当てたファイルだけ。コミットまで行い、push はしない |
-| tester | `.agent/agents/tester.md` | 渡されたときのテスト追加と `.agent/runs/` だけ。本体のコードは変えない。コミットはしない（足したテストはメインがコミットする） |
+| tester | `.agent/agents/tester.md` | 渡されたときのテスト追加と、渡された記録先だけ。本体のコードは変えない。コミットはしない（足したテストはメインがコミットする） |
 | reviewer | `.agent/agents/reviewer.md` | なし。ファイルにも GitHub にも書かない |
 
 役割を別のエージェントに分けられるランタイムでは、各役割をそれぞれのエージェントに任せる。Claude Code での割り当て（モデル・effort・格上げのしかた）は `.claude/agents/README.md` を正本とする。
@@ -169,7 +169,6 @@ Codex のレビューは、PR を開いたときと「@codex review」のコメ�
 | 場所 | 省く確認 | runner での扱い |
 |---|---|---|
 | `.claude/skills/project-worker/SKILL.md` の `/handoff` | 「コミットして push しますか？」 | worker がコミットし、メインが push する |
-| `.claude/skills/project-worker/SKILL.md` の `/work` 手順 2 | 初回着手時の `skill:init` | 行わない。スキル成長ループは `/finish-task` で `.agent/PLANS.md` に従って行う |
 | `.claude/skills/issue-resolver/SKILL.md` の規則 4・14 と `implement-fix` の手順 1 | 調査報告へのエンジニア承認 | 承認を待たずに実装へ進む。調査の結果は PR 本文に書く。直し方が Issue の案と違えば止まる |
 | `.claude/skills/exec-plan/SKILL.md` の `/create-plan` 手順 7 と「明示指示が必要」の規則 | 実装・ブランチ作成・コミット・PR 作成の前の明示指示 | runner の呼び出しを明示指示とみなす。ExecPlan を新しく作る必要が出たら止まる |
 | `.claude/skills/review-agent/SKILL.md` の規則 11・12 と `/resolve-review` のステップ 2・5・6 | 対応方針、push、GitHub への返信と resolved 化の確認 | 確認せずに進める。push と GitHub への書き込みはメインが行う |
@@ -180,7 +179,7 @@ Codex のレビューは、PR を開いたときと「@codex review」のコメ�
 
 省かないもの:
 
-- `.agent/PLANS.md` の完了処理プロトコルの、完了処理の前のユーザー確認と、スキル成長ループの中の学びをスキルへ反映するかの確認
+- `.agent/PLANS.md` の完了処理プロトコルの、完了処理の前のユーザー確認と、学びを反映するかの確認
 - 不変条件
 - 止まる条件
 
@@ -244,12 +243,6 @@ PR がマージされたあとの片付けと完了処理を行う。完了処�
    git fetch origin
    ROOT=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)") && git worktree add --no-track -b docs/finish-<YYYY-MM-DD>-<短い名前> "$ROOT/.claude/worktrees/finish-<短い名前>" origin/main
    ```
-6. そのワークツリーで、ExecPlan のアーカイブとスキル成長ループを `.agent/PLANS.md` のとおりに行う。スキル成長ループは省かない。次の順に行う。
-   - 完了処理用のワークツリーをマウントした検証環境を、ほかと重ならない `EVO_VALIDATE_NAME`・`EVO_BIND_IP` で立てる（`EVO_VALIDATE_NAME=<名前> EVO_BIND_IP=<アドレス> docker compose --project-directory <完了処理用のワークツリー> -f <完了処理用のワークツリー>/compose.yml -f <完了処理用のワークツリー>/.github/validation/compose.validation.yml up -d --build`）。シェルの状態はコマンドをまたいで残らないので、`setup-site.js` と片付け（`down -v --rmi local`）のコマンドにも、同じ値を毎回先頭に付ける。起動の前に、`.claude/skills/adaptive-validation-runner/references/environment.md` の「並走するとき」の確認を行う。
-   - その環境に `setup-site.js` でインストールする。インストールしていないと、`php evo.php` のコマンドは `This site is not installed. ...` を出して終了コード 1 で止まる。`setup-site.js` はコンテナがマウントしているワークツリー（完了処理用のワークツリー）の `sample.htaccess` を書き戻すので、カレントやスクリプトの場所は問わない。
-   - アプリのコンテナで `php evo.php skill:init` → `skill:status` → `skill:complete --strict` を行う（`docker exec -w /var/www/html <名前>-app php evo.php …`）。`learning.json`・`proposal.json`・`trace.jsonl` は、`skill:complete` の前にメインが書く（書式は `.agent/runs/README.md` とテンプレート）。
-   - 前例どおり、次の run の雛形（`skill:complete` が作る）と `.agent/skill-metadata/<スキル名>/` も残す（`skill:sync` で更新する）。
-   - 学びをスキルへ反映するかの確認は省かない。反映すると決まったものは、完了処理とは別の PR で入れる。
-   - 終わったら検証環境を片付け、追跡外の `manager/includes/config.inc.php` を消す。
+6. そのワークツリーで、ExecPlan のアーカイブと学びの提案を `.agent/PLANS.md` のとおりに行う。
 7. コミットしてブランチを push し、PR を作る（不変条件 1 の例外。マージは本人の指示で行う）。PR がマージされたら、完了処理用のワークツリーを `git worktree remove` で片付ける。
 8. 完了処理まで終えたことを告げ、`/next-task` の候補を挙げて終える。

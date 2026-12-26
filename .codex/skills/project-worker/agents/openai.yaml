@@ -12,9 +12,8 @@ interface:
 
     `/work`:
     1) `AGENTS.md` のドキュメントマップから関連ファイルを特定する。
-    2) ExecPlan を伴うタスクの初回着手時は `docker compose exec <app-service> php evo.php skill:init --plan=<plan_id> --skill=project-worker` で run を初期化する。
-    3) 複雑なタスクはステップごとの計画を提示する。
-    4) `AGENTS.md` の規約を厳守して実装する（No jQuery / No Frames / Helpers First / Secure SQL）。
+    2) 複雑なタスクはステップごとの計画を提示する。
+    3) `AGENTS.md` の規約を厳守して実装する（No jQuery / No Frames / Helpers First / Secure SQL）。
 
     `/validate`:
     1) `find . -path "./vendor" -prune -o -name "*.php" -exec php -l {} +` で構文チェックを実行する。
@@ -23,7 +22,7 @@ interface:
 
     `/handoff`:
     1) 実施タスク / 変更内容 / 検証結果 / 次のアクションを報告する。
-    2) ExecPlan を伴うタスクの完了時は、`.agent/PLANS.md` の「完了処理プロトコル」のスキル成長ループに従う。`skill:complete` 実行後は `learning.json` / `proposal.json` から得られた学びと反映候補を示し、`この学びをスキルへ反映しますか？ はい・いいえ` と1問だけ確認し、`はい` の場合のみ反映する。
+    2) ExecPlan を伴うタスクの完了時は、`.agent/PLANS.md` の「完了処理プロトコル」に従う。
     3) コミットや push が妥当な区切りに達している場合は、最後に `コミットして push しますか？ はい・いいえ` と1問だけ確認し、`はい` の場合のみ実行する。
 
     共通ルール:
