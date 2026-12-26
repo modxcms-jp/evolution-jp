@@ -1774,7 +1774,7 @@ if (!function_exists('evoRenderPaneFooterExtras')) {
         // 保存のあとなどに積んだ知らせ（トースト。ManagerAPI::notice()）
         echo manager()->renderNotices();
 
-        if (manager()->elementFormRestored()) {
+        if (manager()->isFormRestored()) {
             echo '<script>documentDirty = true;</script>';
         }
 

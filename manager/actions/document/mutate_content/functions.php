@@ -644,6 +644,7 @@ function mergeReloadValues($docObject)
         return $docObject;
     }
     reloadFormValues($populate);
+    manager()->markFormRestored();
     $docObject = array_merge($docObject, $populate);
     if (array_key_exists('ta', $populate)) {
         $docObject['content'] = $populate['ta'];

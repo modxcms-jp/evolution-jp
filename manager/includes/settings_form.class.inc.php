@@ -92,6 +92,7 @@ final class EvoSettingsForm
         }
 
         if (manager()->hasFormValues()) {
+            manager()->markFormRestored();
             foreach (self::restoredValues(manager()->loadFormValues()) as $key => $value) {
                 if (is_scalar($value)) {
                     $values[$key] = (string)$value;
