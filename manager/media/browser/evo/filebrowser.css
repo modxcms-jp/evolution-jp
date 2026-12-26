@@ -317,8 +317,16 @@
 
 .evo-fb-folder-icon {
     flex: none;
-    fill: #e3b04b;
-    stroke: #8a6410;
+    fill: #f0b232;
+}
+
+.evo-fb-file-icon {
+    fill: #6b7c8f;
+}
+
+/* 選んだ項目の濃い地に沈まないよう、明るくする */
+.evo-fb-item.is-checked .evo-fb-file-icon {
+    fill: #a3b1bf;
 }
 
 .evo-fb-tree-toggle svg {
