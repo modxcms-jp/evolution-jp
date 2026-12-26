@@ -529,15 +529,15 @@ if (in_array(manager()->action, [
 }
 
 switch (manager()->action) {
-    case 1: // シェルの部品（メニュー・縦の帯・ツリー・ノード・モジュール）と ajax.php
+    case 1: // シェルの部品（メニュー・縦の帯・ツリー・ノード・モジュール・エレメントの行）と ajax.php
         $frame = anyv('f');
         if ($frame !== null) {
-            if (!in_array($frame, ['tree', 'menu', 'nodes', 'activity_bar', 'modules'], true)) {
+            if (!in_array($frame, ['tree', 'menu', 'nodes', 'activity_bar', 'modules', 'element_nodes'], true)) {
                 return;
             }
-            // ノードのほかはシェルの部品で、単独のページとしては動かない（メニューやツリーの操作が互いを前提にしている）。
+            // ツリーの行（nodes・element_nodes）のほかはシェルの部品で、単独のページとしては動かない（メニューやツリーの操作が互いを前提にしている）。
             // シェルの断片の要求（shell.js の reloadPartial）以外は、シェルのトップへ送る（URL を直接開いた・古いブックマークなど）
-            if (!$isPaneRequest && $frame !== 'nodes') {
+            if (!$isPaneRequest && !in_array($frame, ['nodes', 'element_nodes'], true)) {
                 header('Location: ' . MODX_MANAGER_URL);
                 exit;
             }

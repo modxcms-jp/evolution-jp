@@ -1971,7 +1971,7 @@ function check(name, ok, detail = '') {
                 await page.keyboard.press('ArrowDown');
                 await page.keyboard.press('Enter');
                 const byKey = await bar();
-                check('縦の帯: キーボードで切り替えられる', byKey.shown === 'modules', JSON.stringify(byKey));
+                check('縦の帯: キーボードで切り替えられる', byKey.shown === 'elements', JSON.stringify(byKey));
 
                 // 幅の下限は、モジュールを出していてもツリーと同じ（ツリーの上のボタンの並びが切れない幅）
                 const dragMin = async () => {
@@ -1987,6 +1987,7 @@ function check(name, ok, detail = '') {
                     await page.waitForTimeout(300);
                     return width;
                 };
+                await show('modules');
                 const minModules = await dragMin();
                 await show('resources');
                 const minTree = await dragMin();
@@ -2019,6 +2020,82 @@ function check(name, ok, detail = '') {
             } finally {
                 sql(`DELETE FROM ${modules} WHERE id=${moduleId}`);
                 await page.evaluate(() => localStorage.removeItem('evo.shell.sidebarView'));
+                await page.goto(config.manager);
+                await waitForIdle(page);
+            }
+        }
+
+        // 2-2l. エレメントツリー（elements.php・element_nodes.php・element-tree.js）。チャンク 2 件（カテゴリーの中・なし）とカテゴリーを SQL で作る
+        {
+            const [catId, inCat, loose] = [99961, 99962, 99963];
+            const chunks = `${config.tablePrefix}site_htmlsnippets`;
+            const categories = `${config.tablePrefix}categories`;
+            const keyOf = id => `#elementRoot [data-id="chunk:${id}"]`;
+            const state = () => page.evaluate(() => ({
+                open: [...document.querySelectorAll('#elementRoot [aria-expanded="true"]')].map(el => el.parentNode.dataset.id).join(),
+                current: document.querySelector('#elementRoot [aria-current]')?.parentNode.dataset.id || '',
+                selected: [...document.querySelectorAll('#elementRoot .treeNodeSelected')].map(el => el.closest('.tree-node').dataset.id).join(),
+                action: new URLSearchParams(location.search).get('a'),
+            }));
+            sql(`REPLACE INTO ${categories} (id,category) VALUES (${catId},'smoke <i>cat</i>')`);
+            sql(`REPLACE INTO ${chunks} (id,name,description,snippet,published,category) VALUES (${inCat},'smoke_el <b>in</b>','','a',1,${catId}),(${loose},'smoke_el_loose','','b',0,0)`);
+            try {
+                await page.goto(config.manager);
+                await waitForIdle(page);
+                await page.click('#evoActivityBar [data-sidebar-show="elements"]');
+                await page.waitForSelector('#elementRoot [data-id="chunk"]');
+                const types = await page.evaluate(() => [...document.querySelectorAll('#elementRoot > .tree-node')].map(el => el.dataset.id).join());
+                await page.click('#elementRoot [data-id="chunk"] .tree-toggle');
+                await page.waitForSelector(keyOf(loose));
+                const drawn = await page.evaluate(([cat, inside, outside]) => {
+                    const node = id => document.querySelector(`#elementRoot [data-id="chunk:${id}"]`);
+                    return {
+                        cat: node('c' + cat).querySelector('.tree-node-title').textContent,
+                        inside: node('c' + cat).contains(node(inside)) && node(inside).querySelector('.tree-node-title').textContent,
+                        outside: node(outside).parentNode.id,
+                        dimmed: !!node(outside).querySelector('.unpublishedNode'),
+                    };
+                }, [catId, inCat, loose]);
+                check('エレメントツリー: 種類を開くと、カテゴリーとその中のエレメントが並ぶ', types === 'template,tmplvar,chunk,snippet,plugin' && drawn.cat === 'smoke <i>cat</i>' && drawn.inside === 'smoke_el <b>in</b>' && drawn.outside === 'elementNodes-chunk' && drawn.dimmed, JSON.stringify({ types, drawn }));
+
+                await page.click(`${keyOf(loose)} .treeNode`);
+                await page.waitForFunction(id => new URLSearchParams(location.search).get('id') === String(id), loose);
+                await waitForIdle(page);
+                const opened = await state();
+                check('エレメントツリー: 名前を押すと編集画面を開き、その行を選ぶ', opened.action === '78' && opened.current === `chunk:${loose}` && opened.selected === `chunk:${loose}`, JSON.stringify(opened));
+
+                // 保存すると、新しい名前になる
+                await page.evaluate(() => {
+                    const form = document.querySelector('#mainPane form[name="mutate"]');
+                    form.elements.name.value = 'smoke_el_saved';
+                    EvoShell.submit(form);
+                });
+                const renamed = await page.waitForFunction(id => document.querySelector(`#elementRoot [data-id="chunk:${id}"] .tree-node-title`)?.textContent === 'smoke_el_saved', loose, { timeout: 15000 }).then(() => true, () => false);
+                await waitForIdle(page);
+                check('エレメントツリー: 保存すると、行の名前も変わる', renamed, JSON.stringify(await state()));
+
+                // 閉じたカテゴリーの中のエレメントの画面を全体の読み込みで開くと、上の行を開いて見せる
+                await page.goto(config.manager + 'index.php?a=78&id=' + inCat);
+                await page.waitForSelector(keyOf(inCat));
+                await waitForIdle(page);
+                const revealed = await state();
+                check('エレメントツリー: 開いている画面のエレメントを、上の行を開いて見せる', revealed.open === `chunk,chunk:c${catId}` && revealed.current === `chunk:${inCat}`, JSON.stringify(revealed));
+
+                // キーボード: 左で親へ移り、もう一度で閉じる
+                await page.focus(`${keyOf(inCat)} > .tree-row`);
+                await page.keyboard.press('ArrowLeft');
+                await page.keyboard.press('ArrowLeft');
+                await page.waitForTimeout(400);
+                const byKeys = await state();
+                await page.goto(config.manager);
+                await page.waitForSelector(keyOf(loose));
+                await waitForIdle(page);
+                const kept = await state();
+                check('エレメントツリー: キーボードで閉じられ、読み直しても開閉を覚えている', byKeys.open === 'chunk' && kept.open === 'chunk', JSON.stringify({ byKeys, kept }));
+            } finally {
+                sql(`DELETE FROM ${chunks} WHERE id IN (${inCat},${loose})`);
+                sql(`DELETE FROM ${categories} WHERE id=${catId}`);
+                await page.evaluate(() => ['evo.shell.sidebarView', 'evo.shell.elementTreeOpen'].forEach(key => localStorage.removeItem(key)));
                 await page.goto(config.manager);
                 await waitForIdle(page);
             }

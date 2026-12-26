@@ -473,14 +473,14 @@ final class EvoElementList
     }
 
     /** 行が inactive の条件に合う（使われていない）か。inactive の無い種類は常に false */
-    private static function isInactive(array $definition, array $row): bool
+    public static function isInactive(array $definition, array $row): bool
     {
         $inactive = $definition['inactive'] ?? null;
         return $inactive !== null && (string) ($row['inactive'] ?? '') === $inactive['value'];
     }
 
     /** 編集画面の URL。エスケープ前の文字列 */
-    private static function editUrl(string $type, $id): string
+    public static function editUrl(string $type, $id): string
     {
         return EvoFormFlow::url(['id' => (int) $id, 'a' => EvoFormFlow::screen($type, 'edit')]);
     }

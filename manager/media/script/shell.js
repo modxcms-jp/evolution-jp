@@ -865,6 +865,10 @@
                 const finalUrl = keepUrl ? currentUrl : screenUrl;
                 return response.text().then(function (text) {
                     stopWorkOnThrow(function () {
+                        if (isPost) {
+                            // 画面を差し込むかによらず、送信の応答が届いたことを知らせる（エレメントツリーの取り直し）
+                            document.dispatchEvent(new CustomEvent('evoshell:posted', { detail: { screenUrl: screenUrl } }));
+                        }
                         if (!isLatest()) {
                             stopWork();
                             if (isPost && isReloadResponse) {

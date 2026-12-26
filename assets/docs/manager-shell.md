@@ -10,11 +10,12 @@
 | メニュー | `manager/frames/menu.php`（動きは `manager/media/script/shell-menu.js`） | `<header id="topMenu">` |
 | 縦の帯 | `manager/frames/activity_bar.php`（項目は `ManagerSidebar::items()`。動きは `manager/media/script/sidebar.js`） | `<nav id="evoActivityBar">` |
 | サイドバー | `header.inc.php` | `<div id="evoSidebar">`（中に区画を置く） |
+| エレメントの区画 | `manager/frames/elements.php`（行は `manager/frames/element_nodes.php`。動きは `manager/media/script/element-tree.js`） | `<section id="elementPane">` |
 | モジュールの区画 | `manager/frames/modules.php` | `<section id="modulePane">` |
 | ツリー | `manager/frames/tree.php`（行は `manager/frames/nodes.php`。問い合わせと HTML は `manager/includes/controls/resource_tree_view.class.php` の `ResourceTreeView`） | `<aside id="treePane">` |
 | 本文 | 各アクション | `<main id="mainPane">`（`header.inc.php` が開き、`footer.inc.php` が閉じる） |
 
-- `manager/actions/header.inc.php` が、メニュー・縦の帯・ツリー・モジュールの区画を部品として読み込み、本文の前に描く。`?chromeless=1` の画面と QuickManager の埋め込みでは、これらの部品を描かない（body に `evo-shell` が付かない）。
+- `manager/actions/header.inc.php` が、メニュー・縦の帯・ツリー・エレメントの区画・モジュールの区画を部品として読み込み、本文の前に描く。`?chromeless=1` の画面と QuickManager の埋め込みでは、これらの部品を描かない（body に `evo-shell` が付かない）。
 - 左の欄の幅・開閉・「細くする」設定・本文との境目の線は、サイドバー `#evoSidebar` が受け持つ。縦のスクロールは、中の区画（`data-sidebar-view` を持つ直下の要素）がする。部品の読み直しは区画だけを差し替え、`#evoSidebar` は残る。
 - メニューの JS に渡す文言は、`#topMenu` の `data-menu-text`（JSON）に出す。`shell-menu.js` はページを読んだときに 1 回だけ動く。メニューの読み直しで動くのは `#topMenu` の中の script だけなので、描き直したあとの初期化はそこから `initMenuState()` を呼ぶ。
 - 画面の移動は `manager/media/script/shell.js`（`EvoShell`）が受け持つ。`X-Evo-Shell: 1` を付けて要求し、`#mainPane` だけを差し替える（応答は `X-Evo-Pane: 1` の断片）。
@@ -103,7 +104,7 @@
 
 ## 縦の帯とサイドバーの切り替え
 
-左端の縦の帯で、サイドバーに出す区画（リソース・モジュール）を切り替える。区切り線の下は、本文に画面を開くリンク（ファイル・検索）。
+左端の縦の帯で、サイドバーに出す区画（リソース・エレメント・モジュール）を切り替える。区切り線の下は、本文に画面を開くリンク（ファイル・検索）。
 
 - 帯の項目・並び・権限は `ManagerSidebar::items()`（`manager/includes/controls/manager_sidebar.class.php`）の 1 か所で決める。条件は上のメニューの同じ項目とそろえる。切り替える区画が 1 つだけの利用者には帯を出さない（`#evoActivityBar` は `hidden` で残し、メニューの読み直しで出せるようにする）
 - 区画を足すときは、`items()` に `view` を足し、`header.inc.php` で `#evoSidebar` の中に `data-sidebar-view="<キー>"` の要素を `hidden` で出し、中の最後の script で `EvoSidebar.sync()` を呼ぶ。部品として読み直すなら、`manager/index.php` の `a=1` の `f` にも足す
@@ -112,6 +113,18 @@
 - 画面が `tree.ca` に `move`・`parent`・`link` を入れると（ツリーから移動先・親・リンク先を選ぶあいだ）、リソースの区画に切り替わる。この切り替えは覚えない
 - `EvoShell.reloadMenu()` は、同じ権限とモジュールから描く帯とモジュールの区画も読み直す
 - 縦の帯の幅は `shell.css` の `--shell-bar-width`（44px。出さないときは 0）。ツリーの幅の設定には含めない
+
+## エレメントツリー
+
+サイドバーのエレメントの区画に、テンプレート・テンプレート変数・チャンク・スニペット・プラグインを「種類 → カテゴリー → 名前」で並べる。モジュールは別の区画に置く。
+
+- 行の HTML は `ElementTreeView`（`manager/includes/controls/element_tree_view.class.php`）、開閉・選択・キー操作は `EvoTree`、決まりは `element-tree.js` が持つ。種類と権限は `EvoElementList::entrances()`、並びは一覧の既定（`EvoElementList::orderBy()`）と同じ
+- 行の鍵（`data-id`）は、種類が `chunk`、カテゴリーが `chunk:c5`、エレメントが `chunk:12`。カテゴリーの無いエレメントは、種類の直下のカテゴリーの後ろに並べる
+- 種類の名前は一覧の画面、エレメントの名前は編集画面を開く。カテゴリーの名前は開閉する。種類の行の「＋」と、見出しの「…」のメニューから新しく作る（「＋」はマウス用で、キーボードでは「…」を使う）
+- 行は `a=1&f=element_nodes` で取る（POST。`type` があればその種類の中だけ、無ければ種類から。`opened` は開いて描く行の鍵、`reveal` は上の行を開いて見せるエレメントの鍵）。区画を出すまでは取らず、開いた種類の中だけを読む
+- 開いている行はブラウザーの保存領域（`evo.shell.elementTreeOpen`）に覚える
+- 本文に編集画面・一覧の画面を開いているあいだは、その行を選ぶ。初めて開いたエレメントでは、上の行を開いて見える所まで動かす
+- エレメントの画面へ送信した応答が届いたら（イベント `evoshell:posted`。`detail` は `{screenUrl}`）、行を取り直す。区画を隠しているあいだなら、出したときに取り直す
 
 ## 上のメニュー
 

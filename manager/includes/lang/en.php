@@ -318,6 +318,8 @@ return [
     "element_name_required" => 'Please enter a name for the %s.',
     "element_selector_msg" => 'Select the Elements(s) from the list below and click the \'Insert\' button.',
     "element_selector_title" => 'Element Selector',
+    "element_tree_empty" => 'None yet',
+    "element_tree_refresh" => 'Reload elements',
     "elements" => 'Elements',
     "email" => 'Email',
     "email_sent" => 'Email sent',
