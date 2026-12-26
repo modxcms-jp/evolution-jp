@@ -2114,6 +2114,169 @@ function check(name, ok, detail = '') {
             }
         }
 
+        // 2-2m. エレメントツリーの行のメニュー（複製・カテゴリーの変更・状態の切り替え）。チャンク・プラグイン・カテゴリーを SQL で作る
+        {
+            const [catId, chunkId, pluginId] = [99964, 99965, 99966];
+            const chunks = `${config.tablePrefix}site_htmlsnippets`;
+            const plugins = `${config.tablePrefix}site_plugins`;
+            const categories = `${config.tablePrefix}categories`;
+            const row = `#elementRoot [data-id="chunk:${chunkId}"] > .tree-row`;
+            const pluginRow = `#elementRoot [data-id="plugin:${pluginId}"] > .tree-row`;
+            const openMenu = () => page.evaluate(() => {
+                const menu = document.querySelector('.contextMenu:popover-open');
+                return menu && {
+                    title: menu.querySelector('.cntxMnuTitle').textContent,
+                    items: [...menu.querySelectorAll('[data-menu-item]')].filter(el => el.style.display !== 'none').map(el => el.dataset.menuItem).join(),
+                };
+            });
+            const pick = async (target, item) => {
+                await page.click(`${target} .treeNode, ${target} .treeNodeSelected`, { button: 'right' });
+                await page.click(`.contextMenu:popover-open [data-menu-item="${item}"]`);
+                await page.waitForSelector('dialog[open]');
+            };
+            const accept = async () => {
+                await page.click('dialog[open] .evo-dialog-ok');
+                await page.waitForTimeout(200);
+                await waitForIdle(page);
+            };
+            const chunk = () => sql(`SELECT CONCAT(published,'/',category) FROM ${chunks} WHERE id=${chunkId}`);
+            sql(`REPLACE INTO ${categories} (id,category) VALUES (${catId},'smoke <i>menu</i>')`);
+            sql(`REPLACE INTO ${chunks} (id,name,description,snippet,published,category) VALUES (${chunkId},'smoke_menu <b>x</b>','','a',0,0)`);
+            sql(`REPLACE INTO ${plugins} (id,name,description,plugincode,disabled,category) VALUES (${pluginId},'smoke_menu_plugin','','',1,0)`);
+            try {
+                await page.goto(config.manager);
+                await waitForIdle(page);
+                await page.click('#evoActivityBar [data-sidebar-show="elements"]');
+                await page.click('#elementRoot [data-id="chunk"] .tree-toggle');
+                await page.waitForSelector(row);
+
+                await page.click(`${row} .tree-node-icon`);
+                const byIcon = await openMenu();
+                await page.keyboard.press('Escape');
+                await page.click('#elementRoot [data-id="chunk"] > .tree-row .treeNode', { button: 'right' });
+                const onType = await openMenu();
+                check('エレメントツリーのメニュー: エレメントの行だけに、状態に合う項目が並ぶ', byIcon?.title === 'smoke_menu <b>x</b>' && byIcon.items === 'edit,duplicate,category,publish' && onType === null, JSON.stringify({ byIcon, onType }));
+
+                const before = page.url();
+                await pick(row, 'publish');
+                await accept();
+                const published = await page.evaluate(sel => !document.querySelector(sel + ' .unpublishedNode'), row);
+                check('エレメントツリーのメニュー: 公開すると、本文の画面はそのままで行が変わる', chunk() === '1/0' && published && page.url() === before, JSON.stringify({ db: chunk(), published, url: page.url() }));
+
+                await pick(row, 'category');
+                await page.selectOption('dialog[open] select', String(catId));
+                await accept();
+                const moved = await page.evaluate(([cat, id]) => {
+                    const box = document.querySelector(`#elementRoot [data-id="chunk:c${cat}"]`);
+                    return !!box && box.contains(document.querySelector(`[data-id="chunk:${id}"]`)) && box.querySelector('.tree-row').getAttribute('aria-expanded') === 'true';
+                }, [catId, chunkId]);
+                check('エレメントツリーのメニュー: カテゴリーを変えると、移した先を開いて見せる', chunk() === `1/${catId}` && moved, JSON.stringify({ db: chunk(), moved }));
+
+                await pick(row, 'duplicate');
+                await accept();
+                const copyId = sql(`SELECT id FROM ${chunks} WHERE id<>${chunkId} AND name LIKE '%smoke_menu%'`);
+                const copyShown = await page.locator(`#elementRoot [data-id="chunk:${copyId}"] > .tree-row`).isVisible();
+                check('エレメントツリーのメニュー: 複製すると、できた行を見せる', /^\d+$/.test(copyId) && copyShown && page.url() === before, JSON.stringify({ copyId, copyShown }));
+
+                // 編集画面に保存していない変更があるあいだは、状態を変えない
+                await page.click(`${row} .treeNode`);
+                await page.waitForFunction(id => new URLSearchParams(location.search).get('id') === String(id), chunkId);
+                await waitForIdle(page);
+                await page.fill('#mainPane form[name="mutate"] [name="name"]', 'typing');
+                await pick(row, 'unpublish');
+                const warned = await page.locator('dialog[open].evo-dialog-alert').count();
+                await page.click('dialog[open] .evo-dialog-ok');
+                const typed = await page.inputValue('#mainPane form[name="mutate"] [name="name"]');
+                check('エレメントツリーのメニュー: 編集中のエレメントの状態は変えず、入力を残す', warned === 1 && typed === 'typing' && chunk() === `1/${catId}`, JSON.stringify({ warned, typed, db: chunk() }));
+                await page.evaluate(() => { window.documentDirty = false; });
+
+                // 応答を待つあいだに別の画面へ移っても、その画面を捨てない
+                await page.route(/a=144/, async route => {
+                    await new Promise(resolve => setTimeout(resolve, 700));
+                    await route.continue();
+                });
+                await page.route(/a=78.*id=|id=.*a=78/, async route => {
+                    await new Promise(resolve => setTimeout(resolve, 1200));
+                    await route.continue();
+                });
+                await pick(row, 'unpublish');
+                await page.click('dialog[open] .evo-dialog-ok');
+                await page.click(`#elementRoot [data-id="chunk:${copyId}"] .treeNode`);
+                await page.waitForTimeout(2200);
+                await waitForIdle(page);
+                await page.unroute(/a=144/);
+                await page.unroute(/a=78.*id=|id=.*a=78/);
+                const landed = await page.evaluate(() => document.querySelector('#mainPane form[name="mutate"]').elements.id.value);
+                check('エレメントツリーのメニュー: 応答を待つあいだに開いた画面を残す', landed === copyId && chunk() === `0/${catId}`, JSON.stringify({ landed, copyId, db: chunk() }));
+
+                // 保存のエラーで差し戻された入力を重ねた編集画面では、documentDirty が true
+                await page.evaluate(() => {
+                    window.smokeOldPage = true;
+                    const form = document.querySelector('#mainPane form[name="mutate"]');
+                    form.elements.name.value = 'smoke_menu <b>x</b>';
+                    EvoShell.submit(form);
+                });
+                await page.waitForFunction(() => !window.smokeOldPage && !!document.querySelector('#mainPane form[name="mutate"]'));
+                await waitForIdle(page);
+                const returned = await page.evaluate(() => ({ dirty: window.documentDirty, name: document.querySelector('#mainPane form[name="mutate"]').elements.name.value }));
+                check('エレメントの編集: 保存のエラーで差し戻された入力があると、documentDirty が true になる', returned.dirty === true && returned.name === 'smoke_menu <b>x</b>', JSON.stringify(returned));
+                await page.evaluate(() => { window.documentDirty = false; });
+
+                // できない操作は理由を出し、閉じると行へフォーカスが戻る
+                sql(`REPLACE INTO ${plugins} (id,name,description,plugincode,disabled,category) VALUES (${pluginId + 1},'smoke_menu_plugin','','',0,0)`);
+                await page.click('#elementRoot [data-id="plugin"] .tree-toggle');
+                await page.waitForSelector(pluginRow);
+                await pick(pluginRow, 'enable');
+                await accept();
+                const refused = await page.locator('dialog[open].evo-dialog-alert').count();
+                await accept();
+                const focused = await page.evaluate(() => document.activeElement.closest('.tree-node')?.dataset.id);
+                const still = sql(`SELECT disabled FROM ${plugins} WHERE id=${pluginId}`);
+                check('エレメントツリーのメニュー: できない操作は何も変えず、閉じると行へ戻る', refused === 1 && still === '1' && focused === `plugin:${pluginId}`, JSON.stringify({ refused, still, focused }));
+                sql(`DELETE FROM ${plugins} WHERE id=${pluginId + 1}`);
+
+                // プラグインの切り替えは、画面ごと読み直してから知らせる
+                await pick(pluginRow, 'enable');
+                await page.evaluate(() => { window.smokeOldPage = true; });
+                await page.click('dialog[open] .evo-dialog-ok');
+                await page.waitForFunction(() => !window.smokeOldPage && !!document.querySelector('#evoNotice > *'), null, { timeout: 15000 }).catch(() => {});
+                await waitForIdle(page);
+                const disabled = sql(`SELECT disabled FROM ${plugins} WHERE id=${pluginId}`);
+                const reloaded = await page.evaluate(sel => ({ page: !window.smokeOldPage, dimmed: !!document.querySelector(sel + ' .unpublishedNode') }), pluginRow);
+                check('エレメントツリーのメニュー: プラグインを有効にすると、読み直した画面で知らせる', disabled === '0' && reloaded.page && !reloaded.dimmed, JSON.stringify({ disabled, reloaded }));
+
+                // 応答を待つあいだに移ったら、移った先を読み直す
+                await page.route(/a=144/, async route => {
+                    await new Promise(resolve => setTimeout(resolve, 500));
+                    await route.continue();
+                });
+                await page.route(/a=78/, async route => {
+                    await new Promise(resolve => setTimeout(resolve, 1500));
+                    await route.continue();
+                });
+                await pick(pluginRow, 'disable');
+                await page.evaluate(() => { window.smokeOldPage = true; });
+                await page.click('dialog[open] .evo-dialog-ok');
+                await page.click(`${row} .treeNode, ${row} .treeNodeSelected`);
+                await page.waitForFunction(() => !window.smokeOldPage && !!document.querySelector('#evoNotice > *'), null, { timeout: 15000 }).catch(() => {});
+                await waitForIdle(page);
+                await page.unroute(/a=144/);
+                await page.unroute(/a=78/);
+                const moving = await page.evaluate(() => ({ page: !window.smokeOldPage, id: new URLSearchParams(location.search).get('id'), notice: document.querySelectorAll('#evoNotice > *').length }));
+                check('エレメントツリーのメニュー: 移っている途中でプラグインを切り替えると、移った先を読み直して知らせる', moving.page && moving.id === String(chunkId) && moving.notice === 1, JSON.stringify(moving));
+            } finally {
+                sql(`DELETE FROM ${chunks} WHERE id=${chunkId} OR name LIKE '%smoke_menu%'`);
+                sql(`DELETE FROM ${plugins} WHERE id IN (${pluginId},${pluginId + 1})`);
+                sql(`DELETE FROM ${categories} WHERE id=${catId}`);
+                await page.evaluate(() => {
+                    window.documentDirty = false;
+                    ['evo.shell.sidebarView', 'evo.shell.elementTreeOpen'].forEach(key => localStorage.removeItem(key));
+                });
+                await page.goto(config.manager);
+                await waitForIdle(page);
+            }
+        }
+
         // 2-3. 上のメニュー（manager/frames/menu.php の $tabs）。管理者は 6 つのタブが出て、タブごとに 1 つの項目が出る。
         // 名前ではなく href で見る（表示名を変えても直さなくてよい）
         const menu = await page.evaluate(() => {

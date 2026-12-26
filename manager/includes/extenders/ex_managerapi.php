@@ -343,10 +343,14 @@ class ManagerAPI
         return $timestamp === null ? $value : $timestamp;
     }
 
+    /** @var bool restoreElementFormValues() で入力を重ねたか */
+    private $elementFormRestored = false;
+
     /**
      * 要素の編集画面で、差し戻された入力があれば $content に重ねて返す。
      * フォームの項目名を画面が読む形に直す（categoryid → category、post → $codeKey、
-     * チェックボックスは 0/1）。差し戻しでなければ $content をそのまま返す
+     * チェックボックスは 0/1）。差し戻しでなければ $content をそのまま返す。
+     * 重ねたときは、画面の documentDirty を true にする（elementFormRestored()）
      *
      * @param array $content DB から読んだ値
      * @param string $codeKey コードの項目名（plugincode など）。フォームの post をここへ写す。無ければ空文字
@@ -377,7 +381,14 @@ class ManagerAPI
         foreach ($lists as $name) {
             $values[$name] = (array)($values[$name] ?? []);
         }
+        $this->elementFormRestored = true;
         return array_merge($content, $values);
+    }
+
+    /** この応答の編集画面に、差し戻された（保存されていない）入力を重ねたか */
+    public function elementFormRestored(): bool
+    {
+        return $this->elementFormRestored;
     }
 
     // saveFormValues() でセッションに残した入力を読み出す

@@ -108,7 +108,7 @@ if ($modx->event->name === 'OnManagerNodeRender') {
 
 ## エレメントの一覧からの操作（a=144）で動くイベント
 
-エレメントの一覧（a=138〜142）の行を選んで行う、まとめての操作（行のメニューの削除・状態の切り替えは、1 件だけを同じ処理に渡すので、同じイベントが動く。行のメニューの複製は、編集画面からの複製と同じ処理（`duplicate_element.processor.php`）で、イベントも同じ）（`manager/processors/element/element_operation.processor.php`、`EvoElementOperation`）で動くイベントは次のとおり。
+エレメントの一覧（a=138〜142）の行を選んで行う、まとめての操作（行のメニューの削除・状態の切り替えは、1 件だけを同じ処理に渡すので、同じイベントが動く。エレメントツリーの行のメニューも同じ。行のメニューの複製は、編集画面からの複製と同じ処理（`duplicate_element.processor.php`）で、イベントも同じ）（`manager/processors/element/element_operation.processor.php`、`EvoElementOperation`）で動くイベントは次のとおり。
 
 - **削除**: 1 件の削除と同じイベント（`OnBefore…FormDelete`・`On…FormDelete`）を、1 件ごとに「前 → 削除 → 後」の順で動かす。キャッシュの消去は、最後に 1 回だけ。
 - **カテゴリーの変更・状態の切り替え（プラグインの有効・無効、チャンクの公開・非公開）**: 保存のイベント（`OnBefore…FormSave`・`On…FormSave`）も、そのほかのイベントも動かさない。編集画面の入力が送られている前提のプラグインが、空の値で動くおそれがあるため。保存のたびに控えを取るプラグインは、一覧での切り替え・変更を記録しない。状態の切り替えは、保存と同じくキャッシュを消す。カテゴリーの変更は消さない（`cache_sync.class.php` がカテゴリーを読まないため）。

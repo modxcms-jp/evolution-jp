@@ -32,6 +32,7 @@
  * - rules.changed(): 開閉が変わったとき。まとめて閉じたときも 1 回
  * - rules.activate(node, event): 名前を押したとき（このあと、その行を選んだ見た目にする。false を返すと、選んだ見た目を変えない）。event は click（Enter・Space では event.detail が 0）
  * - rules.menu(node, at): 省くと、アイコンは名前と同じ動きになり、右クリックはブラウザーのメニューのまま。アイコンを押したとき・行を右クリックしたとき・メニューキー。at は、押した位置 {x, y} か、キーのとき {anchor: 名前の要素}
+ * - rules.hasMenu(node): 省ける。false を返した行は、rules.menu を省いたときと同じ動きになる
  * - rules.current(): 今開いている（本文に出ている）ノードの鍵。無ければ null
  * ツリーの箱ごと描き直したとき（bind() のあとの最初の setRows()）、フォーカスのあった行が置き換えで消えて body に落ちていれば、その行（無ければ見えている親）へ戻す。
  * ツリーの外へフォーカスが移ったとき・行が残ったままフォーカスが外れたとき（本文の空いた所を押した、など）は、その行を忘れる
@@ -402,6 +403,10 @@
             }
         }
 
+        function hasMenu(node) {
+            return !!rules.menu && (!rules.hasMenu || rules.hasMenu(node));
+        }
+
         function menu(node, event, at) {
             event.preventDefault();
             // 同じクリック・右クリックが document に届いて、すぐ閉じないようにする
@@ -424,7 +429,7 @@
             }
             const node = nodeOf(event.target.closest('.tree-row'));
             const label = event.target.closest('.treeNode, .treeNodeSelected')
-                || (!rules.menu && event.target.closest('.tree-node-icon') ? labelOf(event.target.closest('.tree-row')) : null);
+                || (node && !hasMenu(node) && event.target.closest('.tree-node-icon') ? labelOf(event.target.closest('.tree-row')) : null);
             if (!node) {
                 return;
             }
@@ -434,7 +439,7 @@
                 } else if (expanded(node) === false) {
                     open(node);
                 }
-            } else if (rules.menu && event.target.closest('.tree-node-icon')) {
+            } else if (hasMenu(node) && event.target.closest('.tree-node-icon')) {
                 menu(node, event, {x: event.clientX, y: event.clientY});
             } else if (label) {
                 if (rules.activate(node, event) !== false) {
@@ -447,7 +452,7 @@
         function onContextMenu(event) {
             const row = event.target.closest('.tree-row');
             const node = nodeOf(row);
-            if (!node || !rules.menu) {
+            if (!node || !hasMenu(node)) {
                 return;
             }
             const viaKey = EvoContextMenu.isKeyboardContextMenu(event);

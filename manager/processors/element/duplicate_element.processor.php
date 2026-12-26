@@ -32,6 +32,13 @@ if (!$newId) {
     );
 }
 
+// エレメントツリーの行のメニューからは、画面を移らずに、できた要素の id を返す（element-tree.js）
+if (get_choicevar('format', ['json'], '') === 'json') {
+    header('Content-Type: application/json; charset=UTF-8');
+    echo js_value(['ok' => true, 'message' => lang('notice_duplicated'), 'id' => (int) $newId]);
+    return;
+}
+
 // 一覧の行のメニューからは、一覧に残って知らせる。編集画面からは、できた要素の編集画面へ移る
 if (get_choicevar('return', ['list'], '') === 'list' && isset($def['list'])) {
     require_once MODX_CORE_PATH . 'element_list.class.inc.php';

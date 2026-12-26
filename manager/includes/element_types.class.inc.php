@@ -319,7 +319,7 @@ final class EvoElementTypes
         $operations = [
             'category' => [
                 'label' => 'element_op_category', 'confirm' => 'element_op_confirm_category',
-                'notice' => 'notice_element_category', 'cache' => false, 'refresh' => false,
+                'notice' => 'notice_element_category', 'cache' => false, 'refresh' => false, 'icon' => 'tree_folder',
                 'title' => 'element_op_title_category', 'continue' => 'element_op_continue_category',
             ],
         ];

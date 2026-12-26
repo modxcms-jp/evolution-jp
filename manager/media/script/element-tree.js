@@ -7,6 +7,9 @@
     // 開いている行の鍵（ブラウザーごと）
     const OPEN_KEY = 'evo.shell.elementTreeOpen';
 
+    // 画面ごと読み直したあとに出す知らせ
+    const NOTICE_KEY = 'evo.shell.elementTreeNotice';
+
     let config = null;
     // 表示中の画面の URL。リダイレクトしない POST では、アドレスバーと違う
     let screenUrl = window.location.href;
@@ -16,6 +19,10 @@
     let revealed = null;
     // 行の要求の番号。後から始めた要求の応答だけを描く
     let requestId = 0;
+    // メニューを開いた行
+    let menuNode = null;
+    // 操作の応答を待っているか
+    let busy = false;
 
     const rows = window.EvoTree.create({
         pane: '#elementPane',
@@ -37,8 +44,20 @@
             }
             return false;
         },
-        current: currentKey
+        current: currentKey,
+        hasMenu: node => 'type' in node.dataset,
+        menu: function (node, at) {
+            menuNode = node;
+            const menu = window.EvoContextMenu.get('evoElementRowMenu-' + node.dataset.type);
+            window.EvoContextMenu.applyState(menu, config.menu[node.dataset.type].hide, { inactive: 'inactive' in node.dataset });
+            menu.querySelector('.cntxMnuTitle').textContent = nameOf(node) || '\u00a0';
+            window.EvoContextMenu.open(menu, Object.assign({ rtl: config.rtl, opener: rows.rowOf(node) }, at));
+        }
     });
+
+    function nameOf(node) {
+        return rows.rowOf(node).querySelector('.tree-node-title').textContent;
+    }
 
     function fetchRows(data) {
         return window.Evo.post('index.php?a=1&f=element_nodes', data).then(function (response) {
@@ -86,24 +105,28 @@
         return !!config && !pane.hidden;
     }
 
-    // 行を取り直す。開閉とスクロールの位置は残す
-    function refresh() {
+    // 行を取り直す。開閉とスクロールの位置は残す。target: 上の行を開いて見せるエレメントの鍵（省くと、表示中の画面の行）
+    function refresh(target) {
         const id = ++requestId;
         const opened = openKeys().join();
         const key = currentKey();
-        const reveal = key !== null && key !== revealed;
+        const reveal = target || (key !== null && key !== revealed ? key : '');
         stale = false;
-        fetchRows({ opened: opened, reveal: reveal ? key : '' }).then(function (html) {
+        fetchRows({ opened: opened, reveal: reveal }).then(function (html) {
             if (id !== requestId) {
                 return;
             }
             if (openKeys().join() !== opened) {
                 // 待つあいだに開閉された
-                refresh();
+                refresh(target);
                 return;
             }
             rows.setRows(html);
             follow(true);
+            const node = target ? nodeOfKey(target) : null;
+            if (node) {
+                show(node);
+            }
         }).catch(function (error) {
             stale = true;
             console.error(error);
@@ -120,6 +143,17 @@
             document.querySelectorAll('#elementRoot .treeNodeSelected').forEach(el => el.classList.replace('treeNodeSelected', 'treeNode'));
         }
         return node;
+    }
+
+    // 上の行を開いて、見える所まで動かす
+    function show(node) {
+        for (let parent = node.parentNode.closest('.tree-node'); parent; parent = parent.parentNode.closest('.tree-node')) {
+            if (!rows.isOpen(parent)) {
+                rows.open(parent);
+            }
+        }
+        saveOpen();
+        rows.scrollTo(rows.rowOf(node));
     }
 
     // 表示中の画面の行を選ぶ。初めて見せる行なら、上の行を開いて見える所まで動かす。fresh: 取り直した直後
@@ -142,13 +176,101 @@
             return;
         }
         revealed = key;
-        for (let parent = node.parentNode.closest('.tree-node'); parent; parent = parent.parentNode.closest('.tree-node')) {
-            if (!rows.isOpen(parent)) {
-                rows.open(parent);
+        show(node);
+    }
+
+    // closed: ダイアログを閉じたら呼ぶ（省ける）
+    function warn(message, closed) {
+        window.EvoDialog.alert(window.Evo.escapeHtml(message), '', closed || null, { icon: 'warning' });
+    }
+
+    // 本文の入力か、待っている移動・保存の結果が、取り直すと失われるか
+    function isPaneBusy() {
+        return window.EvoShell.isPaneLoading() || window.EvoShell.isPaneDirty();
+    }
+
+    // 操作を送る。JSON でない応答（権限が無い、プラグインの exit など）は、できなかったものとして扱う
+    function send(node, operation, data, reveal) {
+        const { id: key, type } = node.dataset;
+        const row = rows.rowOf(node);
+        busy = true;
+        row.classList.add('is-busy');
+        window.Evo.post(operation.url, data).then(response => response.json()).catch(function (error) {
+            console.error(error);
+            return { ok: false, message: config.text.failed };
+        }).then(function (result) {
+            busy = false;
+            row.classList.remove('is-busy');
+            if (!result.ok) {
+                // 開いているあいだに行を置き換えると、閉じたときにフォーカスが戻る行が無くなる
+                warn(result.message, () => refresh());
+                return;
             }
+            // 移す・増やす操作では、その行を見せる
+            refresh(reveal ? (result.id ? type + ':' + result.id : key) : undefined);
+            if (result.reload) {
+                // 移っている途中の画面が使い切らないように、知らせはサーバーに積まない
+                sessionStorage.setItem(NOTICE_KEY, result.message);
+                window.EvoShell.reloadAll();
+            } else {
+                window.EvoNotice.show(result.message);
+                refreshPane(type, key);
+            }
+        });
+    }
+
+    // 本文が、このエレメントの編集・この種類の一覧・カテゴリーの一覧なら、新しくする。入力中・移動や保存の応答待ちなら触らない
+    function refreshPane(type, key) {
+        const action = Number(new URL(screenUrl, window.location.href).searchParams.get('a'));
+        if (([key, type].includes(currentKey()) || action === config.screens[0]) && !isPaneBusy()) {
+            window.EvoShell.reloadPane();
         }
-        saveOpen();
-        rows.scrollTo(rows.rowOf(node));
+    }
+
+    function chooseCategory(node, operation) {
+        const parent = node.parentNode.closest('.tree-node').dataset.id.split(':c')[1] || '0';
+        window.Evo.fetch('index.php?a=1&f=element_categories').then(response => response.json()).then(function (choices) {
+            const field = { name: 'category', label: config.text.category, type: 'select', options: choices, value: parent };
+            window.EvoDialog.form(window.Evo.escapeHtml(nameOf(node)), [field], operation.title, function (values) {
+                if (values && values.category !== parent) {
+                    send(node, operation, { 'batch[]': node.dataset.id.split(':')[1], to_category: values.category }, true);
+                }
+            });
+        }).catch(function (error) {
+            console.error(error);
+            warn(config.text.failed);
+        });
+    }
+
+    // 行のメニューの項目（ContextMenu::addItems() が onclick から呼ぶ）。name は edit・duplicate・操作の名前
+    function runMenu(name) {
+        const node = menuNode;
+        if (name === 'edit') {
+            window.EvoShell.navigate(node.dataset.url);
+            return;
+        }
+        if (busy) {
+            return;
+        }
+        const operation = config.menu[node.dataset.type].operations[name];
+        // 開いている編集画面をあとで保存すると、ここでの変更が古い値に戻る。画面ごと読み直す操作では、どの画面の入力も消える
+        if (name !== 'duplicate' && (operation.reload || currentKey() === node.dataset.id) && isPaneBusy()) {
+            warn(config.text.unsaved);
+            return;
+        }
+        if (name === 'category') {
+            chooseCategory(node, operation);
+            return;
+        }
+        const message = operation.confirm.split('{name}').join(window.Evo.escapeHtml(nameOf(node)));
+        const id = node.dataset.id.split(':')[1];
+        window.EvoDialog.confirm(message, operation.title, function (ok) {
+            if (ok && name === 'duplicate') {
+                send(node, { url: operation.url + '&id=' + id }, {}, true);
+            } else if (ok) {
+                send(node, operation, { 'batch[]': id }, false);
+            }
+        });
     }
 
     function update() {
@@ -192,6 +314,12 @@
         init: function () {
             config = JSON.parse(document.getElementById('elementPane').dataset.treeConfig);
             rows.bind();
-        }
+            const notice = sessionStorage.getItem(NOTICE_KEY);
+            if (notice !== null) {
+                sessionStorage.removeItem(NOTICE_KEY);
+                window.Evo.ready(() => window.EvoNotice.show(notice));
+            }
+        },
+        menu: runMenu
     };
 })();

@@ -1064,6 +1064,16 @@
             request(withoutRefreshParam(currentUrl), { method: 'GET' }, false, undefined, true);
         },
 
+        // 管理画面ごと読み直す（画面の外で送った操作の結果に、<head> の出力の変化が含まれるとき）。
+        // 画面の移動・保存の応答を待っているあいだは、届いた移動先を読み直す。入力中なら、読み直す前にブラウザーが確認を出す
+        reloadAll: function () {
+            if (latestDone.main) {
+                reloadWhole(undefined, true);
+            } else {
+                pendingReload.main = true;
+            }
+        },
+
         // promise が終わる（失敗も含む）まで、本文のフォームの POST を送らずに待たせる。そのあいだに押された保存は、
         // 終わった時点の欄の値で送る。本文の欄を書き換える処理の応答を待つときに使う。
         // モーダルのフォーム・GET・本文の外のフォーム（EvoCsrf.post()）は待たせない

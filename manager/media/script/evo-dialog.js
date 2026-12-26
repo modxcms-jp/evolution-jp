@@ -14,8 +14,8 @@
  *   呼び出し側が textContent で作った要素で渡す）。wide: true で幅を広げる（長い行の中身を見せるとき）
  * ボタンの文言は EvoDialog.okLabel / EvoDialog.cancelLabel、× の読み上げは EvoDialog.closeLabel で変えられる（header.inc.php が言語に合わせる）
  * EvoDialog.form(message, fields, title, callback, options)（jquery.alerts には無い）: 入力欄を複数並べる。
- *   fields は [{name, label, type, value}]（type は text・password など。既定は text）。
- *   callback には、OK で {name: 値} のオブジェクト、キャンセルで null を渡す。Enter はどの欄でも OK（IME の確定の Enter は除く）
+ *   fields は [{name, label, type, value}]（type は text・password など。既定は text。select なら options: [[値, 文字], …] から選ばせる）。
+ *   callback には、OK で {name: 値} のオブジェクト、キャンセルで null を渡す。Enter は select のほかのどの欄でも OK（IME の確定の Enter は除く）
  */
 (function () {
     'use strict';
@@ -163,8 +163,13 @@
         }
         if (type === 'form') {
             (Array.isArray(value) ? value : []).forEach(function (field, i) {
-                const el = document.createElement('input');
-                el.type = field.type || 'text';
+                const isSelect = field.type === 'select';
+                const el = document.createElement(isSelect ? 'select' : 'input');
+                if (isSelect) {
+                    field.options.forEach(option => el.add(new Option(option[1], option[0])));
+                } else {
+                    el.type = field.type || 'text';
+                }
                 el.name = field.name || ('field' + i);
                 el.id = 'evo-dialog-field-' + i;
                 el.className = 'evo-dialog-input';
@@ -226,7 +231,7 @@
                 close(cancelResult);
             });
         }
-        inputs.forEach(function (el) {
+        inputs.filter(el => el.matches('input')).forEach(function (el) {
             el.addEventListener('keydown', function (e) {
                 // IME の変換を確定する Enter では閉じない
                 if (e.key === 'Enter' && !e.isComposing) {
@@ -263,7 +268,9 @@
         dialog.showModal();
         if (input) {
             input.focus();
-            input.select();
+            if (input.matches('input')) {
+                input.select();
+            }
         } else {
             ok.focus();
         }
