@@ -43,6 +43,7 @@ require_once MODX_CORE_PATH . 'settings_form.class.inc.php';
 $passwordRestored = false;
 if (manager()->hasFormValues()) {
     $form_v = manager()->loadFormValues();
+    manager()->markFormRestored();
     $passwordRestored = ($form_v['newpassword'] ?? '') === '1';
     // 差し戻す値は文字列だけにする（配列は、配列で受ける項目だけ）
     $form_v = restorableFormValues($form_v, ['user_groups', 'allowed_days']);

@@ -144,7 +144,7 @@
 
 `manager/media/script/shell.js` の `request()` が、画面を差し替える通信（GET・POST・モーダル）の入口。書きかけの入力を失わないよう、次のように決めている。
 
-- 未保存の印（`window.documentDirty`）は、応答で画面を実際に差し替えるとき（`applyFragment()`・`replaceDocument()`）にだけ消す。送信を始めた時点では消さない。保存のエラーで差し戻された入力を重ねたエレメントの編集画面では、開いたときに `documentDirty` を `true` にする（`elementFormRestored()`）。モーダルのフォームは背後の印に触らない。
+- 未保存の印（`window.documentDirty`）は、応答で画面を実際に差し替えるとき（`applyFragment()`・`replaceDocument()`）にだけ消す。送信を始めた時点では消さない。保存のエラーで入力を戻した画面では、開いたときに `documentDirty` を `true` にする（`manager()->markFormRestored()`）。モーダルのフォームは背後の印に触らない。
 - 「画面を変えてよいか」の確認は `confirmIfDirty()` の 1 か所。本体の画面を GET で移る入口（リンク・`navigate()`・GET フォーム・戻る／進む）は、これを通る。
 - フォーカス中の欄の変更は blur するまで change が出ず印に反映されないため、確認（`confirmIfDirty()`）と画面の差し替え（`applyFragment()`・`replaceDocument()`）、`go()` の `discard` の前に、`commitFocusedField()` で欄を blur して change を出させる。
 - モーダルを閉じたときの背後の取り直しは、背後が未保存なら行わない（書きかけが消えるため）。モーダルで保存した内容は、背後を保存し直すか開き直すと反映される。

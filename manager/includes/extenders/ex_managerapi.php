@@ -343,14 +343,10 @@ class ManagerAPI
         return $timestamp === null ? $value : $timestamp;
     }
 
-    /** @var bool restoreElementFormValues() で入力を重ねたか */
-    private $elementFormRestored = false;
-
     /**
      * 要素の編集画面で、差し戻された入力があれば $content に重ねて返す。
      * フォームの項目名を画面が読む形に直す（categoryid → category、post → $codeKey、
-     * チェックボックスは 0/1）。差し戻しでなければ $content をそのまま返す。
-     * 重ねたときは、画面の documentDirty を true にする（elementFormRestored()）
+     * チェックボックスは 0/1）。差し戻しでなければ $content をそのまま返す
      *
      * @param array $content DB から読んだ値
      * @param string $codeKey コードの項目名（plugincode など）。フォームの post をここへ写す。無ければ空文字
@@ -381,17 +377,28 @@ class ManagerAPI
         foreach ($lists as $name) {
             $values[$name] = (array)($values[$name] ?? []);
         }
-        $this->elementFormRestored = true;
+        $this->markFormRestored();
         return array_merge($content, $values);
     }
 
-    /** この応答の編集画面に、差し戻された（保存されていない）入力を重ねたか */
-    public function elementFormRestored(): bool
+    /** @var bool この応答の画面に、保存されていない入力を重ねたか */
+    private $formRestored = false;
+
+    /**
+     * loadFormValues() の入力を画面に重ねたら呼ぶ。画面の documentDirty が true になり、保存せずに移るときに確認が出る
+     * （evoRenderPaneFooterExtras() が出力する）
+     */
+    public function markFormRestored(): void
     {
-        return $this->elementFormRestored;
+        $this->formRestored = true;
     }
 
-    // saveFormValues() でセッションに残した入力を読み出す
+    public function isFormRestored(): bool
+    {
+        return $this->formRestored;
+    }
+
+    // saveFormValues() でセッションに残した入力を読み出す。画面に重ねたら markFormRestored() を呼ぶ
     public function loadFormValues()
     {
         if (!$this->hasFormValues()) {
