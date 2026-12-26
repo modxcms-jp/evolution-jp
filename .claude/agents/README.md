@@ -33,7 +33,7 @@
 
 ## 分かっている限界
 
-- `model: opus` は `claude-opus-5-5`（1M 版ではない）になる。メインのセッションが `opus[1m]` でも、サブエージェントは引き継がない。
+- `model: opus` がどのモデルになるかは Claude Code が決め、リリースで変わる。今の値は「確かめ方」の手順で確かめる。メインのセッションが `opus[1m]` でも、サブエージェントは引き継がない。
 - `evo-reviewer` は Write・Edit を持たないが、Bash を持つので、リダイレクトで書くことは仕組みとしては止まっていない。試験ではファイルの作成を頼んでも断ったが、それは指示に従った結果である。レビューの前後に、メインのセッションが `git status --porcelain` と `git rev-parse HEAD` を照合する。
 - `.claude/settings.json` の deny は、コマンドの文字列で判定する。`main` をチェックアウトして追跡先がある状態で `git push`・`git push origin` と refspec を省くと、文字列に `main` が出ないので止まらない。この形は、GitHub のルールセット（main は PR 経由でだけ更新でき、強制 push と削除を禁止。2026-10-16 に設定）がサーバー側で拒否する。
 - `.claude/settings.json` の deny は、リポジトリでのすべての Claude Code のセッションに効き、runner の実行中だけに絞れない。そのため、止めるのは main への push、強制 push、origin への `advisory/` ブランチの push（`advisory-runner` の修正ブランチ。公開リポジトリに出さないため）だけにしている。`advisory/` の deny は、`git push`・`git -C <パス> push` のそれぞれで、`origin <refspec>`・`<フラグ> origin <refspec>`・公開リポジトリの URL を直接書いた形に当たる。コマンドに `advisory/` が出てこない形（引数なしの `git push`、`--all`、`--mirror`、`advisory/` のブランチにいるときの `git push origin HEAD`）には当たらない。`advisory-runner` は、修正ブランチを `--no-track` で作って追跡先を持たせず、push はフォークの URL とブランチ名を明示して行う決まりで補う。この deny は `git push origin --delete advisory/…` のような削除の push も止めるので、誤って origin に出た `advisory/` のブランチは本人が消す。`-uf` のように `-f` をほかのフラグとまとめて書いた形は止まらない（当てようとすると、通常の push まで止まるパターンになる）。`gh pr merge`・`gh release`・タグの push は、本人の作業やリリース手順でも使うので止めない。

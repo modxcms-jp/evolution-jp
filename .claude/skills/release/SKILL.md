@@ -23,7 +23,7 @@ description: Evolution CMS JP Edition のリリース作業を対話形式でガ
 
 1. リリースするバージョン（例: `1.4.0`、`1.3.2J`）。回答後、既存の `release-*` タグをバージョン順で確認する
 2. リリース日（指定がなければ今日の日付）
-3. リリース対象は、リリース準備PRがマージされた後の `main` の先端で固定することを確認する。`main` へ直接コミットしない
+3. リリース対象は、リリース準備PRがマージされた後のリリース元のブランチの先端で固定することを確認する。リリース元は、1.4 以降の版は `main`、1.3 系の修正版は `release/1.3.x`。どちらへも直接コミットしない
 4. 候補タグを確認したうえで、「比較対象の前回リリースタグは `release-<前回の版>` で合っていますか？」と質問する。`はい` ならそのタグを使い、`いいえ` なら別のタグまたは比較開始コミットを質問する
 5. リリースノートを日本語のドラフトとして生成し、ユーザー確認後に適用するか
 6. ZIP確認後に公開まで進めるか、ドラフト作成・検証までで止めるか
@@ -36,13 +36,15 @@ git tag --list 'release-*' --sort=-v:refname
 
 回答を受けたら、バージョン、リリース日、`main` の先端、`PREV_TAG` または `BASE_REF`、`CURR_TAG`、リリースノートの扱い、公開範囲を要約して再確認する。ユーザーが要件を確定するまで、開始前チェック後の更新・コミット・タグ作成・push・Release編集を開始しない。
 
+1.3 系の修正版では、このスキルの以降の `main`・`origin/main`（コマンドの `MAIN_REF` を含む）を `release/1.3.x`・`origin/release/1.3.x` と読み替え、`assets/docs/release-process.md` の「1.3 系の修正版のリリース」に従う。
+
 **開始前チェック**（この順序を崩さない）:
 
 1. `git fetch origin main` 後の `origin/main` をリリース準備の基準にする。現在のブランチが `main` であること自体は問題にしないが、`git log --oneline origin/main..main` で未 push コミットが見つかれば、失われないよう処理方針を確認して停止する
 2. `git status` — 未コミット変更があれば保留する。既存ブランチを勝手に切り替えたり、変更をstash・破棄したりしない
 3. そのリリースの系列のマイルストーン（`1.3.x` など。`assets/docs/release-process.md` の「マイルストーン」）に、開いた Issue・PR が残っていないかを `gh issue list --milestone <名前> --state open` と `gh pr list --search "milestone:<名前>" --state open` で確認する。残っていれば、原則としてリリースを保留し、対象と保留理由を提示する。入れるのを待つか、マイルストーンを外して次へ回すかは、ユーザーが決める
 4. `git show origin/main:manager/includes/version.inc.php` で現在のバージョン（`$modx_version`）とリリースタグ候補を確認する
-5. `origin/main` の対象コミットから `.github/workflows/release.yml` を読み、`release-*` タグトリガー、`git archive --format=zip`、ドラフトRelease、想定したZIP添付を設定していることを確認する
+5. `origin/main` の対象コミットから `.github/workflows/release.yml` を読み、`release-*` タグトリガー、zip の作成（`main` は `.github/scripts/build-release-zip.sh`、`release/1.3.x` は `git archive --format=zip`）、ドラフトRelease、想定したZIP添付を設定していることを確認する
 6. 対象バージョンのローカル・リモートタグが存在しないことを確認する
 
 保留条件が1つでもある場合は、バージョンファイル更新、リリース準備ブランチ作成、コミット、タグ作成、push、Release編集を開始しない。保留後に再開する場合は、改めて `origin/main` と作業ツリー、マイルストーンの開いた Issue・PR、タグを確認する。
@@ -69,13 +71,13 @@ PRがマージされるまでタグを作成しない。マージ後に `git fet
 ```bash
 VERSION="1.4.0"
 WORKFLOW=".github/workflows/release.yml"
-MAIN_REF="origin/main"
+MAIN_REF="origin/main"  # 1.3 系の修正版は origin/release/1.3.x
 
 set -e
 
 git cat-file -e "${MAIN_REF}:${WORKFLOW}"
 git show "${MAIN_REF}:${WORKFLOW}" | rg -q --fixed-strings "      - 'release-*'"
-git show "${MAIN_REF}:${WORKFLOW}" | rg -q --fixed-strings "git archive --format=zip"
+git show "${MAIN_REF}:${WORKFLOW}" | rg -q --fixed-strings -e "build-release-zip.sh" -e "git archive --format=zip"  # main は前者、release/1.3.x は後者
 git show "${MAIN_REF}:${WORKFLOW}" | rg -q --fixed-strings "draft: true"
 git show "${MAIN_REF}:${WORKFLOW}" | rg -q --fixed-strings 'files: evo-${{ github.ref_name }}.zip'
 git show "${MAIN_REF}:${WORKFLOW}" | rg -q --fixed-strings "generate_release_notes: false"
