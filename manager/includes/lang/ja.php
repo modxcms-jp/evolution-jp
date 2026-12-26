@@ -1006,6 +1006,8 @@ return [
     "shell_session_renewed" => 'ログインし直しました。もう一度保存してください。',
     "show_password" => 'パスワードを表示',
     "show_tree" => 'リソースツリーの表示',
+    "show_sidebar" => 'サイドバーを表示',
+    "activity_bar" => 'サイドバーの切り替え',
     "site" => 'メイン',
     "site_schedule" => '公開状態の一覧',
     "sitename_message" => 'サイト名です。title要素で [*pagetitle*] と組み合わせるなどして使います。<br />コンフィグ変数： [(site_name)]',

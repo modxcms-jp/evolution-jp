@@ -1004,6 +1004,8 @@ return [
     "shell_session_renewed" => 'You are logged in again. Please save once more.',
     "show_password" => 'Show password',
     "show_tree" => 'Show Site Tree',
+    "show_sidebar" => 'Show sidebar',
+    "activity_bar" => 'Sidebar switcher',
     "site" => 'Site',
     "site_schedule" => 'Schedule',
     "sitename_message" => 'Enter the name of your site here.',

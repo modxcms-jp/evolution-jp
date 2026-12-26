@@ -169,6 +169,16 @@
 
 色を薄めて作る既定値（帯・番号・縦線）と状態の色のほかは、RevoStyle・SoftSlate の値。
 
+## 縦の帯
+
+左端の縦の帯（`manager/frames/activity_bar.php`）と、サイドバーのモジュールの区画（`manager/frames/modules.php`）の見た目は、`manager/media/style/common/sidebar.css`（`@layer evo-components`）が描く。項目の高さ（42px）・アイコンの大きさ（22px）は全テーマ共通。アイコンは `mask` で描き、文字の色で塗る。モジュールの行の色と角は、上の `--tree-node-*` を使う。
+
+| 変数 | 意味 | 既定値（sidebar.css） |
+| --- | --- | --- |
+| `--activity-bar-bg` / `--activity-bar-border-color` | 帯の地・本文の側の線と区切り線の色 | `--color-primary` を `#f3f4f5` に 10% 混ぜた色 / 文字の色を 14% に薄めた色 |
+| `--activity-bar-color` / `--activity-bar-active-color` | アイコンの色・乗せたときと選んでいるときのアイコンと端の線の色 | `--color-text-primary` を 72% に薄めた色 / `--color-primary` |
+| `--activity-bar-hover-bg` / `--activity-bar-active-bg` | 乗せたとき・選んでいるときの地 | アイコンの色を 8% / 14% に薄めた色 |
+
 ## 右クリックメニュー
 
 共通のメニュー（`.contextMenu`。`manager/includes/controls/contextmenu.php` と `context-menu.js` の `openItems()` が出す。ツリーの右クリックメニュー・一覧の操作メニュー・右上のユーザーのメニュー・ファイルブラウザーの右クリックメニュー）は、`manager/media/style/common/context-menu.css`（`@layer evo-components`）が同じ見た目で描く。幅（項目が折り返さない幅。最小の幅は呼び出し側が決める。ツリーは 180px）・行の高さ（`1.4`）・余白・アイコンの薄さは全テーマ共通。テーマは `:root` で下の変数の値を決め、右クリックメニューの規則を書かない。リソースのメニューの項目（ツリーと子リソースの一覧）の定義は `manager-shell.md` の「リソースの右クリックメニュー」を見る。

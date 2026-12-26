@@ -51,7 +51,7 @@ $treeConfig = [
     <script src="<?= manager_asset('media/script/evo-tree.js') ?>"></script>
     <script src="<?= manager_asset('media/script/tree-rename.js') ?>"></script>
     <script src="<?= manager_asset('media/script/resource-tree.js') ?>"></script>
-<aside id="treePane" data-tree-config="<?= hsc(js_value($treeConfig)) ?>">
+<aside id="treePane" data-sidebar-view="resources" data-tree-config="<?= hsc(js_value($treeConfig)) ?>">
 <?php
 // invoke OnTreePrerender event
 $evtOut = evo()->invokeEvent('OnManagerTreeInit', $esc_request);
@@ -198,5 +198,5 @@ if (is_array($evtOut)) {
     echo $treeMenu->render();
     ?>
 </div>
-<script>EvoResourceTree.init();</script>
+<script>EvoResourceTree.init(); EvoSidebar.sync();</script>
 </aside>

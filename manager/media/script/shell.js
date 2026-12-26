@@ -984,6 +984,10 @@
                 if (!fresh) {
                     return;
                 }
+                if (current.dataset.sidebarView) {
+                    // 出していない区画は、隠したまま差し替える
+                    fresh.hidden = current.hidden;
+                }
                 current.replaceWith(fresh);
                 executeScripts(fresh);
             })
@@ -1184,6 +1188,7 @@
             reloadPartial('index.php?a=1&f=tree', 'treePane');
         },
 
+        // メニューと、同じ権限・モジュールから描く縦の帯・モジュールの区画
         reloadMenu: function () {
             const bar = document.getElementById('topMenu');
             if (!bar || bar.tagName === 'BODY') {
@@ -1191,6 +1196,8 @@
                 return;
             }
             reloadPartial('index.php?a=1&f=menu', 'topMenu');
+            reloadPartial('index.php?a=1&f=activity_bar', 'evoActivityBar');
+            reloadPartial('index.php?a=1&f=modules', 'modulePane');
         },
 
         // 再読み込みの受け口。target は tree / menu / all(ツリーとメニュー) / page(管理画面ごと) / reload(今のページを管理画面ごと)。reload は応答を受けた request() が差し込みの前に見るので、ここに来るのは画面の script からの直接の呼び出しだけ（今の画面を読み直す）。
@@ -1342,7 +1349,7 @@
     function minTreeWidth() {
         const menu = document.getElementById('treeMenu');
         const pane = document.getElementById('evoSidebar');
-        if (!menu || !pane) {
+        if (!menu || !pane || !menu.getClientRects().length) {
             return TREE_WIDTH_MIN;
         }
         const outside = pane.getBoundingClientRect().width - menu.getBoundingClientRect().width;
@@ -1350,6 +1357,12 @@
         const need = menu.getBoundingClientRect().width + outside;
         menu.style.width = '';
         return Math.max(TREE_WIDTH_MIN, Math.ceil(need));
+    }
+
+    // ポインターの位置を、サイドバーの始まりの端（右から左に書く言語では右端）からの距離で表す
+    function sidebarOffset(e) {
+        const box = document.getElementById('evoSidebar').getBoundingClientRect();
+        return document.documentElement.dir === 'rtl' ? box.right - e.clientX : e.clientX - box.left;
     }
 
     function clampTreeWidth(x, min) {
@@ -1371,7 +1384,7 @@
         const pane = document.getElementById('evoSidebar');
         const startWidth = pane.getBoundingClientRect().width;
         // 押した位置と境目のずれ。つまみの当たりは境目より広いので、ポインターの位置そのものを幅にすると、押しただけで幅が飛ぶ
-        const grab = e.clientX - startWidth;
+        const grab = sidebarOffset(e) - startWidth;
         const narrowBefore = document.documentElement.style.getPropertyValue('--shell-tree-narrow-width');
         let started = false;
         // ドラッグを終える。離したとき（lostpointercapture）と、薄くなったまま待ったとき（animationend）の両方から呼ぶ
@@ -1417,9 +1430,10 @@
                 started = true;
             }
             // 下限の半分より左まで動かしたら、離したときにツリーを閉じる
-            collapsing = ev.clientX < min / 2;
+            const x = sidebarOffset(ev);
+            collapsing = x < min / 2;
             document.body.classList.toggle('is-collapsing-tree', collapsing);
-            width = clampTreeWidth(ev.clientX - grab, min);
+            width = clampTreeWidth(x - grab, min);
             if (max) {
                 width = Math.min(width, max);
             }
@@ -1443,19 +1457,19 @@
 
     // 閉じているときの帯の操作。動かさずに離したら前の幅で開き、右へ動かしたらその幅で開く
     function dragClosedTree(handle, e) {
-        const startX = e.clientX;
+        const startX = sidebarOffset(e);
         let min = 0;
         let width = 0;
         const move = function (ev) {
             if (!min) {
-                if (ev.clientX - startX < 4) {
+                if (sidebarOffset(ev) - startX < 4) {
                     return;
                 }
                 window.mainMenu.defaultTreeFrame();
                 document.body.classList.add('is-resizing-tree');
                 min = minTreeWidth();
             }
-            width = clampTreeWidth(ev.clientX, min);
+            width = clampTreeWidth(sidebarOffset(ev), min);
             setTreeWidth(width);
         };
         handle.addEventListener('pointermove', move);

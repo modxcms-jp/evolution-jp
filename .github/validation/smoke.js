@@ -1910,6 +1910,76 @@ function check(name, ok, detail = '') {
             }
         }
 
+        // 2-2k. 左の縦の帯とサイドバーの切り替え（activity_bar.php・modules.php・sidebar.js）
+        {
+            const moduleId = 99971;
+            const modules = `${config.tablePrefix}site_modules`;
+            const bar = () => page.evaluate(() => ({
+                bar: document.getElementById('evoActivityBar').getClientRects().length > 0,
+                shown: [...document.querySelectorAll('#evoSidebar > [data-sidebar-view]')].filter(el => !el.hidden).map(el => el.dataset.sidebarView).join(),
+                pressed: [...document.querySelectorAll('#evoActivityBar [aria-pressed="true"]')].map(el => el.dataset.sidebarShow).join(),
+                closed: document.body.classList.contains('tree-hidden'),
+                hrefs: [...document.querySelectorAll('#evoActivityBar a')].map(el => el.getAttribute('href')).join(),
+            }));
+            const show = name => page.click(`#evoActivityBar [data-sidebar-show="${name}"]`);
+            sql(`REPLACE INTO ${modules} (id,name,description,modulecode,disabled,properties,guid,resourcefile,icon) VALUES (${moduleId},'smoke <b>module</b>','','echo 1;',0,'','','','')`);
+            try {
+                await page.goto(config.manager);
+                await waitForIdle(page);
+                const first = await bar();
+                check('縦の帯: 管理者にはリソースが出ていて、ファイルと検索のリンクがある', first.bar && first.shown === 'resources' && first.pressed === 'resources' && first.hrefs === 'index.php?a=31,index.php?a=71', JSON.stringify(first));
+
+                // 開いたフォルダーとスクロールの位置は、切り替えて戻しても同じ
+                await page.setViewportSize({ width: 1280, height: 200 });
+                const tree = () => page.evaluate(() => ({ top: document.getElementById('treePane').scrollTop, open: document.querySelectorAll('#treeRoot [aria-expanded="true"]').length }));
+                await page.evaluate(() => { document.querySelector('#treeRoot [aria-expanded="false"] .tree-toggle').click(); });
+                await page.waitForFunction(() => document.querySelector('#treeRoot [aria-expanded="true"] + .tree-children .tree-node'));
+                await page.waitForTimeout(400);
+                await page.evaluate(() => { document.getElementById('treePane').scrollTop = 40; });
+                const before = await tree();
+                await show('modules');
+                const modulesShown = await bar();
+                const item = await page.evaluate(id => document.querySelector(`#modulePane a[href="index.php?a=112&id=${id}"]`)?.textContent.trim(), moduleId);
+                await show('resources');
+                const after = await tree();
+                check('縦の帯: モジュールに切り替えて戻しても、ツリーの開閉とスクロールの位置が同じ', modulesShown.shown === 'modules' && modulesShown.pressed === 'modules' && item === 'smoke <b>module</b>' && before.top > 0 && before.open > 0 && JSON.stringify(before) === JSON.stringify(after), JSON.stringify({ modulesShown, item, before, after }));
+                await page.setViewportSize({ width: 1280, height: 720 });
+
+                await show('resources');
+                const closed = await bar();
+                await show('modules');
+                const reopened = await bar();
+                check('縦の帯: 出している区画のボタンで閉じ、ほかのボタンで開く', closed.closed && closed.pressed === '' && !reopened.closed && reopened.shown === 'modules', JSON.stringify({ closed, reopened }));
+
+                // メニューの読み直しで消えた項目は区画からも消え、区画は切り替わらない。全体を読み直しても同じ区画から始まる
+                sql(`UPDATE ${modules} SET disabled=1 WHERE id=${moduleId}`);
+                await page.evaluate(() => EvoShell.reloadMenu());
+                await page.waitForFunction(id => !document.querySelector(`#modulePane a[href$="id=${id}"]`), moduleId);
+                await waitForIdle(page);
+                const reloaded = await bar();
+                await page.reload();
+                await waitForIdle(page);
+                const kept = await bar();
+                check('縦の帯: 部品の読み直しでも全体の読み直しでも、選んだ区画のまま', reloaded.shown === 'modules' && reloaded.pressed === 'modules' && kept.shown === 'modules', JSON.stringify({ reloaded, kept }));
+
+                await page.evaluate(() => { window.tree.ca = 'move'; });
+                const picking = await bar();
+                await page.evaluate(() => { window.tree.ca = 'open'; });
+                check('縦の帯: ツリーで移動先を選び始めると、リソースに切り替わる', picking.shown === 'resources', JSON.stringify(picking));
+
+                await page.focus('#evoActivityBar [data-sidebar-show="resources"]');
+                await page.keyboard.press('ArrowDown');
+                await page.keyboard.press('Enter');
+                const byKey = await bar();
+                check('縦の帯: キーボードで切り替えられる', byKey.shown === 'modules', JSON.stringify(byKey));
+            } finally {
+                sql(`DELETE FROM ${modules} WHERE id=${moduleId}`);
+                await page.evaluate(() => localStorage.removeItem('evo.shell.sidebarView'));
+                await page.goto(config.manager);
+                await waitForIdle(page);
+            }
+        }
+
         // 2-3. 上のメニュー（manager/frames/menu.php の $tabs）。管理者は 6 つのタブが出て、タブごとに 1 つの項目が出る。
         // 名前ではなく href で見る（表示名を変えても直さなくてよい）
         const menu = await page.evaluate(() => {

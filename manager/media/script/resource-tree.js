@@ -3,9 +3,22 @@
 (function () {
     'use strict';
 
+    // ツリーから選ぶときの tree.ca の値と、選んだ行を渡す関数（画面が window に置く）
+    var TREE_PICKERS = {move: 'setMoveValue', parent: 'setParent', link: 'setLink'};
+
     // 本文の画面・メニュー・モジュールが使う窓口（manager-shell.md）。ca は、行を押したときの動き
+    var treeClickMode = 'open';
     window.tree = {
-        ca: 'open',
+        get ca() {
+            return treeClickMode;
+        },
+        // 移動先・親・リンク先をツリーから選ぶ画面が値を入れたら、サイドバーをリソースに切り替える
+        set ca(mode) {
+            treeClickMode = mode;
+            if (TREE_PICKERS[mode]) {
+                EvoSidebar.show('resources');
+            }
+        },
         saveFolderState: saveFolderState,
         restoreTree: restoreTree,
         expandTree: expandTree,
@@ -119,7 +132,7 @@
     // 行・サイト名を押したとき。移動先・親・リンク先を選ぶ画面（tree.ca を変える）のあいだは、その画面が window に置いた関数へ渡す
     function activateTreeRow(data) {
         var id = Number(data.id);
-        var picker = {move: 'setMoveValue', parent: 'setParent', link: 'setLink'}[tree.ca];
+        var picker = TREE_PICKERS[tree.ca];
         if (picker) {
             try {
                 window[picker](id, data.title);

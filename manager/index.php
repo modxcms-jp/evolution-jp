@@ -529,13 +529,13 @@ if (in_array(manager()->action, [
 }
 
 switch (manager()->action) {
-    case 1: // シェルの部品（メニュー・ツリー・ノード）と ajax.php
+    case 1: // シェルの部品（メニュー・縦の帯・ツリー・ノード・モジュール）と ajax.php
         $frame = anyv('f');
         if ($frame !== null) {
-            if ($frame !== 'tree' && $frame !== 'menu' && $frame !== 'nodes') {
+            if (!in_array($frame, ['tree', 'menu', 'nodes', 'activity_bar', 'modules'], true)) {
                 return;
             }
-            // ツリーとメニューはシェルの部品で、単独のページとしては動かない（メニューやツリーの操作が互いを前提にしている）。
+            // ノードのほかはシェルの部品で、単独のページとしては動かない（メニューやツリーの操作が互いを前提にしている）。
             // シェルの断片の要求（shell.js の reloadPartial）以外は、シェルのトップへ送る（URL を直接開いた・古いブックマークなど）
             if (!$isPaneRequest && $frame !== 'nodes') {
                 header('Location: ' . MODX_MANAGER_URL);
