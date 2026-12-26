@@ -7,9 +7,9 @@
 class ManagerSystemMenu
 {
     /**
-     * 今の利用者が使えるものだけの、見出しごとのまとまり。項目の無いまとまりは返さない
+     * 今の利用者が使えるものだけの、項目のまとまり（あいだに区切り線を出す）。項目の無いまとまりは返さない
      *
-     * @return array[] ['label' => エスケープ前の見出し（空なら見出しなし）, 'items' => [キー => ['label' => エスケープ前の名前, 'href' => URL, 'attributes' => 属性の名前 => 値]]]
+     * @return array[] ['label' => エスケープ前の、読み上げ用の名前（空なら名前なし）, 'items' => [キー => ['label' => エスケープ前の名前, 'href' => URL, 'attributes' => 属性の名前 => 値]]]
      */
     public static function groups(): array
     {

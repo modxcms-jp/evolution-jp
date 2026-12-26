@@ -117,14 +117,11 @@ class ContextMenu
     }
 
     /**
-     * ボタンで開くメニューの、項目のまとまり。$label は上に出す見出しで、空なら出さない。endGroup() で閉じる
+     * ボタンで開くメニューの、項目のまとまり。$label は読み上げ用の名前で、画面には出ない。endGroup() で閉じる
      */
     public function beginGroup($label = '')
     {
         $this->html .= '<div role="group"' . ($label !== '' ? ' aria-label="' . hsc($label) . '"' : '') . '>';
-        if ($label !== '') {
-            $this->html .= '<div class="cntxMnuHeading" aria-hidden="true">' . hsc($label) . '</div>';
-        }
     }
 
     public function endGroup()
