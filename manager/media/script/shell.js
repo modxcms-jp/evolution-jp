@@ -1349,13 +1349,18 @@
     function minTreeWidth() {
         const menu = document.getElementById('treeMenu');
         const pane = document.getElementById('evoSidebar');
-        if (!menu || !pane || !menu.getClientRects().length) {
+        if (!menu || !pane) {
             return TREE_WIDTH_MIN;
         }
+        // 幅はどの区画でも共通なので、ツリーを出していないときも、測るあいだだけ出して同じ下限にする
+        const tree = document.getElementById('treePane');
+        const hidden = tree.hidden;
+        tree.hidden = false;
         const outside = pane.getBoundingClientRect().width - menu.getBoundingClientRect().width;
         menu.style.width = 'min-content';
         const need = menu.getBoundingClientRect().width + outside;
         menu.style.width = '';
+        tree.hidden = hidden;
         return Math.max(TREE_WIDTH_MIN, Math.ceil(need));
     }
 

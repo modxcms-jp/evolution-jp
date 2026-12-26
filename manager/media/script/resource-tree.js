@@ -460,7 +460,7 @@
             // 閉じ終えると行の位置がずれるので、今選ばれている行を見せ直す（選び直しはしない）
             var selected = rows.selectedRow();
             if (selected) {
-                rows.scrollTo(selected);
+                revealRow(selected);
             }
         });
     }
@@ -480,8 +480,31 @@
             return;
         }
         rows.select(label);
-        rows.scrollTo(more);
+        revealRow(more);
     }
+
+    // サイドバーがほかの区画を出しているあいだに見せようとした行。隠れていると位置を測れないので、出したときに見せる
+    var hiddenReveal = null;
+
+    // 選んだ行が見えていなければ、スクロールして見せる
+    function revealRow(row) {
+        if (document.getElementById('treePane').hidden) {
+            hiddenReveal = row;
+            return;
+        }
+        rows.scrollTo(row);
+    }
+
+    document.addEventListener('evosidebar:shown', function (e) {
+        if (e.detail.view !== 'resources') {
+            return;
+        }
+        var row = hiddenReveal;
+        hiddenReveal = null;
+        if (row && row.isConnected) {
+            rows.scrollTo(row);
+        }
+    });
 
     // 文書のノードを選んだ見た目にし、ツリーの中で見えていなければスクロールして見せる。ノードが無ければ false
     function selectTreeNode(id) {
@@ -491,7 +514,7 @@
             return false;
         }
         rows.select(label);
-        rows.scrollTo(row);
+        revealRow(row);
         return true;
     }
 

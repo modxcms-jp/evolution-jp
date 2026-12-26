@@ -1972,6 +1972,50 @@ function check(name, ok, detail = '') {
                 await page.keyboard.press('Enter');
                 const byKey = await bar();
                 check('縦の帯: キーボードで切り替えられる', byKey.shown === 'modules', JSON.stringify(byKey));
+
+                // 幅の下限は、モジュールを出していてもツリーと同じ（ツリーの上のボタンの並びが切れない幅）
+                const dragMin = async () => {
+                    const grip = await page.locator('#evoTreeResizer').boundingBox();
+                    await page.mouse.move(grip.x + 4, 400);
+                    await page.mouse.down();
+                    await page.mouse.move(grip.x - 40, 400, { steps: 3 });
+                    await page.mouse.move(44 + 140, 400, { steps: 3 });
+                    await page.mouse.up();
+                    await page.waitForTimeout(300);
+                    const width = await page.evaluate(() => document.getElementById('evoSidebar').getBoundingClientRect().width);
+                    await page.dblclick('#evoTreeResizer');
+                    await page.waitForTimeout(300);
+                    return width;
+                };
+                const minModules = await dragMin();
+                await show('resources');
+                const minTree = await dragMin();
+                check('縦の帯: サイドバーの幅の下限が、どちらの区画でも同じ', minModules === minTree && minTree >= 160, JSON.stringify({ minModules, minTree }));
+
+                // 右から左に書く言語では、帯とサイドバーが右に並び、つまみが本文との境目に重なる
+                const rtl = await page.evaluate(() => {
+                    document.documentElement.dir = 'rtl';
+                    const box = id => document.getElementById(id).getBoundingClientRect();
+                    const result = { bar: innerWidth - box('evoActivityBar').right, grip: box('evoTreeResizer').left + 4 - box('evoSidebar').left, side: box('evoSidebar').right - box('evoActivityBar').left };
+                    document.documentElement.dir = 'ltr';
+                    return result;
+                });
+                check('縦の帯: 右から左に書く言語でも、つまみが境目にある', Object.values(rtl).every(v => Math.abs(v) <= 1), JSON.stringify(rtl));
+
+                // モジュールを出しているあいだに開いた文書は、リソースに戻すとツリーの見える所にある
+                const last = await page.evaluate(() => [...document.querySelectorAll('#treeRoot > .tree-node[id^="node"]')].pop().id.slice(4));
+                await show('modules');
+                await page.setViewportSize({ width: 1280, height: 200 });
+                await page.goto(config.manager + 'index.php?a=27&id=' + last);
+                await waitForIdle(page);
+                await show('resources');
+                const seen = await page.evaluate(id => {
+                    const pane = document.getElementById('treePane');
+                    const row = document.querySelector(`#node${id} > .tree-row`).getBoundingClientRect();
+                    return { top: pane.scrollTop, inside: row.bottom <= pane.getBoundingClientRect().bottom + 1 && row.top >= pane.querySelector('.tree-toolbar').getBoundingClientRect().bottom - 1 };
+                }, last);
+                check('縦の帯: モジュールを出しているあいだに開いた文書の行が、リソースに戻すと見える', seen.inside && seen.top > 0, JSON.stringify({ last, seen }));
+                await page.setViewportSize({ width: 1280, height: 720 });
             } finally {
                 sql(`DELETE FROM ${modules} WHERE id=${moduleId}`);
                 await page.evaluate(() => localStorage.removeItem('evo.shell.sidebarView'));

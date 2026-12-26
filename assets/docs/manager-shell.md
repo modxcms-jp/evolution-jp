@@ -14,7 +14,7 @@
 | ツリー | `manager/frames/tree.php`（行は `manager/frames/nodes.php`。問い合わせと HTML は `manager/includes/controls/resource_tree_view.class.php` の `ResourceTreeView`） | `<aside id="treePane">` |
 | 本文 | 各アクション | `<main id="mainPane">`（`header.inc.php` が開き、`footer.inc.php` が閉じる） |
 
-- `manager/actions/header.inc.php` が、メニューとツリーを部品として読み込み、本文の前に描く。`?chromeless=1` の画面と QuickManager の埋め込みでは、メニューとツリーを描かない（body に `evo-shell` が付かない）。
+- `manager/actions/header.inc.php` が、メニュー・縦の帯・ツリー・モジュールの区画を部品として読み込み、本文の前に描く。`?chromeless=1` の画面と QuickManager の埋め込みでは、これらの部品を描かない（body に `evo-shell` が付かない）。
 - 左の欄の幅・開閉・「細くする」設定・本文との境目の線は、サイドバー `#evoSidebar` が受け持つ。縦のスクロールは、中の区画（`data-sidebar-view` を持つ直下の要素）がする。部品の読み直しは区画だけを差し替え、`#evoSidebar` は残る。
 - メニューの JS に渡す文言は、`#topMenu` の `data-menu-text`（JSON）に出す。`shell-menu.js` はページを読んだときに 1 回だけ動く。メニューの読み直しで動くのは `#topMenu` の中の script だけなので、描き直したあとの初期化はそこから `initMenuState()` を呼ぶ。
 - 画面の移動は `manager/media/script/shell.js`（`EvoShell`）が受け持つ。`X-Evo-Shell: 1` を付けて要求し、`#mainPane` だけを差し替える（応答は `X-Evo-Pane: 1` の断片）。
@@ -26,7 +26,7 @@
   - 自前のスクリプト: スクリプト自身が確かめて、2 回目は何もしない（例: `if (!window.EvoDataTable)`。`data-table.js`・`mcpuk-picker.js`）。
   - 手を入れられない外部のライブラリの本体: `data-shell-once="<本体が作るグローバル変数の名前>"` を付ける（例: `<script src="…/tinymce.min.js?…" data-shell-once="tinymce">`。TinyMCE 7 は `ScriptFactory::scriptTag()` の第 2 引数）。読めてその変数が出来たら、変数がそのままのあいだは、シェルの中で画面を移っても読み直さない。読めなかったとき（変数が出来ないとき）や、別のスクリプトが同じ名前の変数を作り直したときは、次に訪れたときにまた読む。
   - `data-shell-once` を付けてよいのは、読んだときに画面の要素に触らず、定義と窓への登録だけをするもの。画面の要素を拾って初期化するスクリプトに付けると、2 回目からの訪問で初期化されない。
-- メニューとツリーの読み直しは `EvoShell.reloadMenu()` / `EvoShell.reloadTree()`。`index.php?a=1&f=menu|tree` を断片として取り直し、部品のルート要素ごと差し替える。部品の中の `<script>` だけが実行し直される。
+- メニューとツリーの読み直しは `EvoShell.reloadMenu()` / `EvoShell.reloadTree()`。`index.php?a=1&f=menu|tree|activity_bar|modules` を断片として取り直し、部品のルート要素ごと差し替える。部品の中の `<script>` だけが実行し直される。
 - ツリーの JS は 4 つ（`manager/media/script/`）。開閉・選択・行のクリックの振り分け・キー操作は `evo-tree.js`（`EvoTree.create(rules)`）、ドラッグの動きは `tree-dnd.js`（`EvoTreeDnd.bind(rules)`）、名前の入力欄の動きは `tree-rename.js`（`EvoTreeRename.start(rules)`）で、どれも行が何を表すかを知らない。要求・行を押したときの画面・ツリーの上のボタン・本文との連動など、リソースの決まりは `resource-tree.js`。`tree.php` が `#treePane` の前で読むので、ページを読んだときに 1 回だけ動く。`tree.php` に残る JS は、最後の `EvoResourceTree.init()` の 1 行で、ツリーの部品を読み直したときもここで合わせ直す。文言・アイコンの URL・権限は、`tree.php` が `#treePane` の `data-tree-config`（JSON）で渡す。`window.tree` は、ツリーのイベント（`events-and-plugins.md` の「リソースツリーのイベント」）で出した `<script>` からも使える。
 - ツリーの行の値（番号・親・題名・公開状態・押したときに開く画面など）は、行の要素 `#node<ID>` の `data-*` 属性にある。行には `onclick` を書かず、クリック・右クリック・キーは `#treePane` で受けて振り分ける（リソースの行は `evo-tree.js`、ほかの行とボタンは `resource-tree.js` の `onTreeClick()`）。ツリーの上のボタンは `data-tree-action="<名前>"` で、動きは `resource-tree.js` の `treeActions` の表に書く。
 - キー操作と読み上げ。ツリーは `role="tree"`（`tree.php` の、サイト名の行と `#treeRoot` を包む要素。名前は言語の文言 `resource_tree`）、行は `role="treeitem"`、子の入れ物は `role="group"` で、サイト名の行が深さ 1（いつも開いている）。深さは、行と子の入れ物の入れ子（`aria-owns`）からブラウザーが決める（`aria-level` は書かない）。開いているかは `aria-expanded`。本文に開いている文書（`paneDocument()`）の行だけに `aria-current="page"` を付け、選んだ見た目（`treeNodeSelected`）は読み上げに出さない。キーの割り当ては `evo-tree.js` の先頭の説明を正とする。
@@ -43,7 +43,7 @@
   - 同じ親の文書の ID を、ツリーの並べ方で並べたもの。並べ方の正本は `ResourceTree::orderBy()` で、ツリーの描画（`ResourceTreeView`）と同じものを使う。`editedon` は保存のたびに変わるので行では比べず、並びに効いたか（更新日時順のとき、並べ替えの値が同じ兄弟の中で前へ出たとき）をこの順で見る
 - 保存でツリーを読み直さない（拾わない）のは次のとき。プラグインが `OnManagerNodePrerender`・`OnManagerNodeRender` で、ツリーに出ない値（説明・テンプレート・テンプレート変数の値・ほかの表の値など）を行に出しているとき。プラグインが `OnDocFormSave` でほかの文書の値（兄弟の題名など）を変えたとき（同じ親の中の並びが変わる分は、兄弟の順で拾う）。子を持つのにフォルダになっていない親（取り込みなどで食い違ったデータ）が、子の保存でフォルダに変わるとき
 - 削除・復元・移動・複製・公開・非公開・一括の変更・下書きの処理は、いつも `refresh=tree` を付ける（`ChildDocumentListState::returnUrl()` は既定で付ける）
-- `a=1&f=tree` / `f=menu` を全体の読み込みで開くと（URL の直打ち・古いブックマーク）、管理画面のトップへ移る。部品は単独のページとしては出さない。
+- `a=1&f=menu|tree|activity_bar|modules` を全体の読み込みで開くと（URL の直打ち・古いブックマーク）、管理画面のトップへ移る。部品は単独のページとしては出さない。
 - `a=1&f=nodes`（`manager/frames/nodes.php`）はツリーのノードの断片で、`resource-tree.js` が取りに行く。フォルダーの子（`parent`）と続き（`offset`）は GET、根の描き直しは POST。根の描き直しは、開いているフォルダーの ID（`opened`。カンマ区切り）・並べ替え・ゴミ箱の開閉を同じ要求に載せ、サーバーはセッションに覚えてから描く。`savestateonly=1` を付けると、覚えるだけで描かない。
 - フォルダーが開いているかは、行（`.tree-row`）の `aria-expanded` だけが持つ。JS に写しを持たず、保存する ID はその場で行から集める（`EvoTree` の `openNodes()`）。子の入れ物 `#c<ID>` は、ノードの直下で `aria-expanded="false"` の行の後ろにあるとき、`shell.css` の部品の規則が隠す（`#treeRoot` の外に置いたツリーでも効く）。
   - 覚えるのは、ツリーに今ある行の開閉。閉じたフォルダーの中は、画面を読み直すと行が無くなるので、次に開いたとき閉じた形で出る。
@@ -107,7 +107,7 @@
 
 - 帯の項目・並び・権限は `ManagerSidebar::items()`（`manager/includes/controls/manager_sidebar.class.php`）の 1 か所で決める。条件は上のメニューの同じ項目とそろえる。切り替える区画が 1 つだけの利用者には帯を出さない（`#evoActivityBar` は `hidden` で残し、メニューの読み直しで出せるようにする）
 - 区画を足すときは、`items()` に `view` を足し、`header.inc.php` で `#evoSidebar` の中に `data-sidebar-view="<キー>"` の要素を `hidden` で出し、中の最後の script で `EvoSidebar.sync()` を呼ぶ。部品として読み直すなら、`manager/index.php` の `a=1` の `f` にも足す
-- 切り替えは `hidden` を付け外しするだけで、DOM は残す。ツリーの開閉はそのままで、スクロールの位置は `sidebar.js` が区画ごとに控えて戻す。選んだ区画はブラウザーの保存領域（`evo.shell.sidebarView`）に覚える
+- 切り替えは `hidden` を付け外しするだけで、DOM は残す。ツリーの開閉はそのままで、スクロールの位置は `sidebar.js` が区画ごとに控えて戻す。ほかの区画を出しているあいだに開いた文書の行は、リソースに戻したときに見せる（イベント `evosidebar:shown`。`detail` は `{view}`）。選んだ区画はブラウザーの保存領域（`evo.shell.sidebarView`）に覚える
 - 出している区画のボタンをもう一度押すとサイドバーを閉じる。閉じているときにボタンを押すと、その区画で開く
 - 画面が `tree.ca` に `move`・`parent`・`link` を入れると（ツリーから移動先・親・リンク先を選ぶあいだ）、リソースの区画に切り替わる。この切り替えは覚えない
 - `EvoShell.reloadMenu()` は、同じ権限とモジュールから描く帯とモジュールの区画も読み直す

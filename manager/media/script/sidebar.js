@@ -40,6 +40,7 @@
             el.hidden = name !== view;
             if (shown) {
                 el.scrollTop = scrolls[name] || 0;
+                document.dispatchEvent(new CustomEvent('evosidebar:shown', { detail: { view: name } }));
             }
         });
         document.querySelectorAll('#evoActivityBar [data-sidebar-show]').forEach(function (el) {

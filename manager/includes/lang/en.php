@@ -1003,7 +1003,6 @@ return [
     "shell_session_lost" => 'Your session has expired. What you entered is still on this screen. Log in to the manager in another tab, then come back to this screen and you will be able to save.',
     "shell_session_renewed" => 'You are logged in again. Please save once more.',
     "show_password" => 'Show password',
-    "show_tree" => 'Show Site Tree',
     "show_sidebar" => 'Show sidebar',
     "activity_bar" => 'Sidebar switcher',
     "site" => 'Site',
