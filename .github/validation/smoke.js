@@ -2362,6 +2362,59 @@ function check(name, ok, detail = '') {
         page.off('request', onLockPost);
         check('ヘッダーの「システム」: 開いた画面の項目に aria-current が付き、ロックの解除は取りやめられる',
             systemCurrent === 'index.php?a=53' && lockPosts.length === 0, JSON.stringify({ systemCurrent, lockPosts }));
+        // 狭い幅では、サイドバーは閉じた状態から始まり、開いても本文の位置は変わらない。外側・Esc・画面の移動で閉じ、広げると元の開閉に戻る
+        const drawerViewport = page.viewportSize();
+        const drawerState = async () => {
+            await page.waitForFunction(() => !document.body.classList.contains('tree-animating'));
+            return page.evaluate(() => {
+                const side = document.getElementById('evoSidebar');
+                const main = document.getElementById('mainPane').getBoundingClientRect();
+                const open = getComputedStyle(side).visibility === 'visible';
+                return `${open ? 'open' : 'closed'}:${open && side.getBoundingClientRect().right > main.left + 50 ? 'over' : 'apart'}:${Math.round(main.left)}`;
+            });
+        };
+        const drawerBtn = page.locator('#evoActivityBar [data-sidebar-show="resources"]');
+        await page.goto(config.manager + 'index.php?a=53');
+        await waitForIdle(page);
+        const drawer = { wide: await drawerState() };
+        await page.setViewportSize({ width: 900, height: 700 });
+        await page.waitForFunction(() => document.body.classList.contains('sidebar-drawer'));
+        drawer.start = await drawerState();
+        await drawerBtn.click();
+        drawer.open = await drawerState();
+        await page.mouse.click(700, 400);
+        drawer.outside = await drawerState();
+        await drawerBtn.click();
+        await drawerState();
+        await page.keyboard.press('Escape');
+        drawer.escape = await drawerState();
+        await drawerBtn.click();
+        await drawerState();
+        await page.locator('#treePane .tree-node .treeNode').first().click();
+        await page.waitForURL(/a=(3|27)&/);
+        await waitForIdle(page);
+        drawer.moved = await drawerState();
+        // 移動先を選ぶ画面では開いて始まり、選べない行（自分自身）では閉じず、選ぶと閉じる
+        const drawerIds = await page.evaluate(() => [...document.querySelectorAll('#treeRoot .tree-node')].slice(0, 2).map(node => node.dataset.id));
+        await page.goto(config.manager + 'index.php?a=51&id=' + drawerIds[0]);
+        await waitForIdle(page);
+        drawer.pick = await drawerState();
+        await page.locator(`#node${drawerIds[0]} > .tree-row .treeNode, #node${drawerIds[0]} > .tree-row .treeNodeSelected`).first().click();
+        await page.locator('dialog[open]').waitFor({ timeout: 5000 });
+        await page.keyboard.press('Escape');
+        drawer.refused = await drawerState();
+        await page.locator(`#node${drawerIds[1]} > .tree-row .treeNode`).click();
+        drawer.picked = await drawerState();
+        await page.goto(config.manager + 'index.php?a=53');
+        await waitForIdle(page);
+        await page.setViewportSize(drawerViewport);
+        await page.waitForFunction(() => !document.body.classList.contains('sidebar-drawer'));
+        drawer.back = await drawerState();
+        check('狭い幅のサイドバー: 本文に重ねて開き、外側・Esc・画面の移動で閉じ、広げると元に戻る',
+            drawer.start === 'closed:apart:58' && drawer.open === 'open:over:58'
+            && [drawer.outside, drawer.escape, drawer.moved, drawer.picked].every(state => state === drawer.start)
+            && drawer.pick === drawer.open && drawer.refused === drawer.open
+            && drawer.wide.startsWith('open:apart') && drawer.back === drawer.wide, JSON.stringify(drawer));
         await page.goto(config.manager);
         await waitForIdle(page);
         // 右上のユーザーのメニュー（共通のメニュー EvoContextMenu のボタン版）: 開く・もう一度押すと閉じる・Esc・Tab で閉じる。項目は a=74・a=28・ログアウト(a=8)
