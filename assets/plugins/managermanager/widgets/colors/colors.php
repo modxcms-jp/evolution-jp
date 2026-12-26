@@ -37,7 +37,7 @@ function mm_widget_colors($fields, $default = '#ffffff', $roles = '', $templates
             continue;
         }
         $output .= sprintf(
-            "mmColors.attach(%s, %s);\ndocumentDirty = false;\n",
+            "mmColors.attach(%s, %s);\n",
             js_literal($mm_fields[$tv]['fieldname']),
             js_literal($default)
         );

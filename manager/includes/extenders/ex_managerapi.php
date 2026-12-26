@@ -221,10 +221,28 @@ class ManagerAPI
         foreach ($lists as $name) {
             $values[$name] = (array)($values[$name] ?? []);
         }
+        $this->markFormRestored();
         return array_merge($content, $values);
     }
 
-    // load saved form values into $_POST
+    /** @var bool この応答の画面に、保存されていない入力を重ねたか */
+    private $formRestored = false;
+
+    /**
+     * loadFormValues() の入力を画面に重ねたら呼ぶ。画面の documentDirty が true になり、保存せずに移るときに確認が出る
+     * （evoRenderPaneFooterExtras() が出力する）
+     */
+    public function markFormRestored(): void
+    {
+        $this->formRestored = true;
+    }
+
+    public function isFormRestored(): bool
+    {
+        return $this->formRestored;
+    }
+
+    // saveFormValues() でセッションに残した入力を読み出す。画面に重ねたら markFormRestored() を呼ぶ
     public function loadFormValues()
     {
         if (!$this->hasFormValues()) {
