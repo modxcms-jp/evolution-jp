@@ -39,20 +39,9 @@
 作業結果は、呼び出し元への報告で返す。残す必要のある設計判断・検証結果は、ExecPlan か PR の本文に書く。
 `php evo.php` はホスト直実行せず、`docker compose exec <app-service> php evo.php ...` を使う。
 
-## 開始時の宣言
+## 分担の宣言
 
-`agent-orchestrator` を入口にする作業では、開始時に以下を1-3行で明示する。
-
-- 使用スキル
-- 使用エージェント
-- 使わないエージェントと理由
-
-例:
-
-```text
-agent-orchestrator を入口にします。今回はURL起点の不具合調査なので explorer を主担当にします。
-使用スキルは issue-resolver です。worker と tester は、実装や検証が必要になった時点で使います。
-```
+複数の担当に分けるときは、作業の前に担当と書き込み範囲を示す。形は `.claude/skills/agent-orchestrator/SKILL.md` の「分担の宣言」を参照する。
 
 ## 呼び出し方
 

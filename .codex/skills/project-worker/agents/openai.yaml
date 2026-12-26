@@ -16,7 +16,7 @@ interface:
     3) `AGENTS.md` の規約を厳守して実装する（No jQuery / No Frames / Helpers First / Secure SQL）。
 
     `/validate`:
-    1) `find . -path "./vendor" -prune -o -name "*.php" -exec php -l {} +` で構文チェックを実行する。
+    1) 変えた PHP ファイルに、検証用イメージの `php` で 1 ファイルずつ `php -l` を通す。
     2) エラー時は最大3回まで自律修正・再チェックする。
     3) ブラウザ確認が必要な項目をリストアップし、`adaptive-validation-runner` スキル（`/verify-live`）で実環境を立てて確認する。
 

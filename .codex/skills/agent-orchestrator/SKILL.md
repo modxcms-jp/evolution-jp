@@ -11,4 +11,4 @@ description: "`.agent/agents/` のエージェント定義を入口に、タス�
 ## Codex での差分
 
 - 正本の参照順 5 の「関連する `.claude/skills/*/SKILL.md`」は、対応する `.codex/skills/*/SKILL.md` の「Codex での差分」もあわせて読む。
-- 担当を分けると決めた場合も、`assets/docs/ai-runtime-governance.md` のとおり、Codex では 1 つのセッションで担当の順に行う。開始時の宣言では、選んだ担当と順序を示す。
+- 担当を分けると決めた場合も、`assets/docs/ai-runtime-governance.md` のとおり、Codex では 1 つのセッションで担当の順に行う。分担の宣言では、選んだ担当と順序を示す。
