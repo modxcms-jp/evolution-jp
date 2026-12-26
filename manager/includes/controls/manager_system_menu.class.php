@@ -20,9 +20,9 @@ class ManagerSystemMenu
                 'refresh_site' => self::item(lang('refresh_site'), 26, evo()->hasPermission('empty_cache'), ['data-evo-post' => '']),
             ]],
             ['label' => lang('users'), 'items' => [
-                'user_manage' => self::item(lang('menu_user_manage'), 75, manager()->can('user.edit')),
-                'web_user_manage' => self::item(lang('menu_web_user_manage'), 99, manager()->can('webuser.edit')),
-                'role_manage' => self::item(lang('menu_role_manage'), 86, manager()->can('role.edit')),
+                'user_manage' => self::item(lang('user_management_title'), 75, manager()->can('user.edit')),
+                'web_user_manage' => self::item(lang('web_user_management_title'), 99, manager()->can('webuser.edit')),
+                'role_manage' => self::item(lang('role_management_title'), 86, manager()->can('role.edit')),
                 'manager_permissions' => self::item(lang('manager_permissions'), 40,
                     $useGroups && evo()->hasPermission('access_permissions')),
                 'web_permissions' => self::item(lang('web_permissions'), 91,

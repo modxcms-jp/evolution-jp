@@ -1828,7 +1828,4 @@ return [
     "element_prop_error_empty_name" => 'A row has a value but no name.',
     "system_menu" => 'System',
     "menu_site_schedule" => 'Publishing Schedule',
-    "menu_user_manage" => 'Manager Users',
-    "menu_web_user_manage" => 'Web Users',
-    "menu_role_manage" => 'Roles',
 ];

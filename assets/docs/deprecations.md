@@ -608,7 +608,7 @@ PR・Issue: #2287
     - CSS の変数: `--subnav-*`・`--supplemental-nav-*` と、`--topnav-*` のうち `theme-variables.md` の「ヘッダー」に無いもの
     - JS: `top.mainMenu` の `removeLocks()`・`showWin()`・`initMenuState()`、グローバル関数 `NavToggle()`
 - `manager_menu_height`（テーマの `config.php` とグローバル設定の値）は読まない。高さは `shell.css` が決める
-- 言語キー: `user` を消した。`users`・`resources_list`・`manager_permissions`・`web_permissions` は値を変えた（英語は `Security` → `Users` など）。`system_menu`・`menu_site_schedule`・`menu_user_manage`・`menu_web_user_manage`・`menu_role_manage` を足した。メニューの表示名を言語ファイルの上書きなどで変えていたサイトは、新しい名前で書き直す
+- 言語キー: `user` を消した。`users`・`resources_list`・`manager_permissions`・`web_permissions` は値を変えた（英語は `Security` → `Users` など）。`system_menu`・`menu_site_schedule` を足した。メニューの表示名を言語ファイルの上書きなどで変えていたサイトは、新しい名前で書き直す
 - 項目を足す入口（イベント）は無い。独自の画面は、モジュールにするとモジュールの区画に出る
 
 PR・Issue: #2287・#2425

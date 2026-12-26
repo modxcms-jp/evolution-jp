@@ -1830,7 +1830,4 @@ return [
     "element_prop_error_empty_name" => '値だけが入っていて、名前が空の行があります。',
     "system_menu" => 'システム',
     "menu_site_schedule" => '公開スケジュール',
-    "menu_user_manage" => 'ユーザー',
-    "menu_web_user_manage" => 'ウェブユーザー',
-    "menu_role_manage" => 'ロール',
 ];
