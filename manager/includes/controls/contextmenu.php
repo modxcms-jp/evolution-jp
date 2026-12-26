@@ -4,7 +4,7 @@
  * 共通のメニュー。popover（popover="manual"）で開く。部品の JS は manager/media/script/context-menu.js の EvoContextMenu。
  * - 右クリック・行のアイコン用: addItem()・addItems() で項目を足し、render() の出力を画面に置く。画面の JS が EvoContextMenu.bindRows() か
  *   EvoContextMenu.open() で開く
- * - ボタン用（右上のユーザーのメニューなど）: forButton() を呼び、addLink()・addLabel()・addSeparator() で足す。
+ * - ボタン用（右上のユーザーのメニューなど）: forButton() を呼び、addLink()・beginGroup()・addLabel()・addSeparator() で足す。
  *   ボタンには buttonAttributes() の属性を付ける
  */
 class ContextMenu
@@ -97,18 +97,36 @@ class ContextMenu
     }
 
     /**
-     * ボタンで開くメニューのリンクの項目。$text・$href は文字として受けて、ここでエスケープする。
-     * $post: true なら、押すと POST してページ全体を読み直す（ログアウトなど。data-evo-post="full"）
+     * ボタンで開くメニューのリンクの項目。$text・$href と $attributes の値は文字として受けて、ここでエスケープする。
+     *
+     * @param array $attributes 足す属性（名前 => 値）。押すと POST する data-evo-post など（csrf.js）
      */
-    public function addLink($text, $href, $post = false)
+    public function addLink($text, $href, array $attributes = [])
     {
+        $extra = '';
+        foreach ($attributes as $name => $value) {
+            $extra .= ' ' . $name . '="' . hsc($value) . '"';
+        }
         $this->html .= sprintf(
             '<a class="cntxMnuItem" role="menuitem" tabindex="-1" href="%s"%s>%s</a>',
             hsc($href),
-            $post ? ' data-evo-post="full"' : '',
+            $extra,
             hsc($text)
         );
         $this->i++;
+    }
+
+    /**
+     * ボタンで開くメニューの、項目のまとまり。$label は読み上げ用の名前で、画面には出ない。endGroup() で閉じる
+     */
+    public function beginGroup($label = '')
+    {
+        $this->html .= '<div role="group"' . ($label !== '' ? ' aria-label="' . hsc($label) . '"' : '') . '>';
+    }
+
+    public function endGroup()
+    {
+        $this->html .= '</div>';
     }
 
     /**

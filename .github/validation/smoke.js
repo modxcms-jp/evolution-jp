@@ -1330,7 +1330,7 @@ function check(name, ok, detail = '') {
         await page.keyboard.press('Escape');
         await page.waitForTimeout(300);
         mouseMenus.list = await focusName();
-        await page.locator('[data-menu-button]').first().click();
+        await page.locator('[data-menu-button="evoUserMenu"]').click();
         await page.waitForTimeout(200);
         await page.locator('[role="menu"]:popover-open a[href*="a=9"]').click();
         await page.waitForTimeout(300);
@@ -2312,27 +2312,64 @@ function check(name, ok, detail = '') {
             await waitForIdle(page);
         }
 
-        // 2-3. 上のメニュー（manager/frames/menu.php の $tabs）。管理者は 6 つのタブが出て、タブごとに 1 つの項目が出る。
-        // 名前ではなく href で見る（表示名を変えても直さなくてよい）
-        const menu = await page.evaluate(() => {
-            const tabs = [...document.querySelectorAll('#nav > li')].map(li => li.id);
-            const has = (id, href) => !!document.querySelector(`#menu${id} a[href="${href}"]`);
+        // 2-3. ヘッダーは 1 段で、管理者は、どの画面にもヘッダー・帯・サイドバーのどれかから行ける。名前ではなく URL で見る
+        // エレメントの各一覧（a=138〜142）は、エレメントツリーの種類の行（data-url）から開く
+        await page.locator('#evoActivityBar [data-sidebar-show="elements"]').click();
+        await page.locator('#elementRoot [data-id="plugin"]').waitFor({ timeout: 10000 });
+        const entries = await page.evaluate(() => {
+            const urls = [...document.querySelectorAll('#topMenu a[href], #evoActivityBar a[href], #evoSidebar a[href]')].map(a => a.getAttribute('href'))
+                .concat([...document.querySelectorAll('#elementRoot [data-url], #treePane [data-screen]')].map(el => el.dataset.url || 'index.php?a=' + el.dataset.screen));
+            const actions = urls.map(url => Number(new URL(url, location.href).searchParams.get('a')));
+            const wanted = [26, 70, 71, 120, 31, 138, 139, 140, 141, 142, 143, 106, 75, 99, 86, 93, 83, 67, 17, 114, 13, 136, 53, 74, 28, 9, 8];
             return {
-                tabs,
-                items: {
-                    site: has(1, 'index.php?a=71'), elements: has(2, 'index.php?a=31'), modules: has(3, 'index.php?a=106'),
-                    users: has(4, 'index.php?a=75'), tools: has(5, 'index.php?a=17'),
-                    reports: has(6, 'index.php?a=53'),
-                },
+                missing: wanted.filter(a => !actions.includes(a)),
+                home: !!document.querySelector('#topMenu a[href="./"]'),
+                site: !!document.querySelector('#topMenu a[target="_blank"]'),
+                add: ['treeNewResource', 'treeNewWeblink'].every(id => !!document.getElementById(id)),
             };
         });
-        check('メニュー: 管理者に 6 つのタブが並ぶ', menu.tabs.join(',') === 'limenu1,limenu2,limenu3,limenu4,limenu5,limenu6', menu.tabs.join(','));
+        check('ヘッダー: 管理者は、すべての画面にヘッダー・帯・サイドバーから行ける', entries.missing.length === 0 && entries.home && entries.site && entries.add, JSON.stringify(entries));
+        await page.evaluate(() => { localStorage.removeItem('evo.shell.sidebarView'); });
+        await page.goto(config.manager);
+        await waitForIdle(page);
+        const headerRow = await page.evaluate(() => {
+            const bottom = document.getElementById('topMenu').getBoundingClientRect().bottom;
+            const tops = [...document.querySelectorAll('#topMenu .top-menu__item')].map(el => Math.round(el.getBoundingClientRect().top));
+            return { bottom, main: document.getElementById('mainPane').getBoundingClientRect().top, rows: new Set(tops).size, items: tops.length };
+        });
+        check('ヘッダー: 項目が 1 段に並び、本文と重ならない', headerRow.rows === 1 && headerRow.items === 4 && headerRow.bottom <= headerRow.main, JSON.stringify(headerRow));
+        // ヘッダーを読み直したあとも、「システム」から画面を開くと、その項目に aria-current が付く。ロックの解除は確認が出て、取りやめると何も送らない
+        const systemBtn = page.locator('#topMenu [data-menu-button="evoSystemMenu"]');
+        await page.evaluate(() => {
+            window.smokeOldHeader = document.getElementById('topMenu');
+            EvoShell.reloadMenu();
+        });
+        await page.waitForFunction(() => document.getElementById('topMenu') && document.getElementById('topMenu') !== window.smokeOldHeader);
+        await waitForIdle(page);
+        await systemBtn.click();
+        await page.locator('#evoSystemMenu a[href="index.php?a=53"]').click();
+        await page.waitForURL(/a=53/);
+        await waitForIdle(page);
+        const systemCurrent = await page.evaluate(() => [...document.querySelectorAll('#evoSystemMenu [aria-current="page"]')].map(a => a.getAttribute('href')).join());
+        const lockPosts = [];
+        const onLockPost = request => { if (request.method() === 'POST' && /a=67/.test(request.url())) { lockPosts.push(request.url()); } };
+        page.on('request', onLockPost);
+        await systemBtn.click();
+        await page.locator('#evoSystemMenu a[href="index.php?a=67"]').click();
+        await page.locator('dialog[open] .evo-dialog-message').waitFor({ timeout: 5000 });
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(300);
+        page.off('request', onLockPost);
+        check('ヘッダーの「システム」: 開いた画面の項目に aria-current が付き、ロックの解除は取りやめられる',
+            systemCurrent === 'index.php?a=53' && lockPosts.length === 0, JSON.stringify({ systemCurrent, lockPosts }));
+        await page.goto(config.manager);
+        await waitForIdle(page);
         // 右上のユーザーのメニュー（共通のメニュー EvoContextMenu のボタン版）: 開く・もう一度押すと閉じる・Esc・Tab で閉じる。項目は a=74・a=28・ログアウト(a=8)
-        const userBtn = page.locator('#supplementalNav .supplementalNav__button');
+        const userBtn = page.locator('#topMenu [data-menu-button="evoUserMenu"]');
         const userMenuOpen = () => page.evaluate(() => document.getElementById('evoUserMenu').matches(':popover-open'));
         await userBtn.click();
         const um = await page.evaluate(() => ({
-            expanded: document.querySelector('.supplementalNav__button').getAttribute('aria-expanded'),
+            expanded: document.querySelector('[data-menu-button="evoUserMenu"]').getAttribute('aria-expanded'),
             hrefs: [...document.querySelectorAll('#evoUserMenu [role="menuitem"]')].map(a => a.getAttribute('href')),
             label: document.querySelector('#evoUserMenu .cntxMnuLabel').textContent,
         }));
@@ -2342,12 +2379,12 @@ function check(name, ok, detail = '') {
         check('右上のユーザーのメニュー: ボタンをもう一度押すと閉じる', !(await userMenuOpen()) && await userBtn.getAttribute('aria-expanded') === 'false');
         await userBtn.click();
         await page.keyboard.press('Escape');
-        check('右上のユーザーのメニュー: Esc で閉じてボタンに戻る', !(await userMenuOpen()) && await page.evaluate(() => document.activeElement.classList.contains('supplementalNav__button')));
+        check('右上のユーザーのメニュー: Esc で閉じてボタンに戻る', !(await userMenuOpen()) && await page.evaluate(() => document.activeElement.dataset.menuButton === 'evoUserMenu'));
         await userBtn.click();
         await page.keyboard.press('Tab');
         check('右上のユーザーのメニュー: Tab で閉じる', !(await userMenuOpen()));
         // ↑ で開くと、末尾の項目にフォーカスが移る（開いたあとのフォーカスの移動で上書きされない）
-        await page.locator('#supplementalNav .supplementalNav__button').focus();
+        await page.locator('#topMenu [data-menu-button="evoUserMenu"]').focus();
         await page.keyboard.press('ArrowUp');
         await page.waitForTimeout(200);
         check('右上のユーザーのメニュー: ↑ で開くと末尾の項目にフォーカス', await page.evaluate(() => {
@@ -2441,7 +2478,6 @@ function check(name, ok, detail = '') {
         const pfRes = await page.goto(config.manager + 'index.php?a=74');
         await waitForIdle(page);
         check('プロフィール(a=74): パスワード変更(a=28)のボタンがある', pfRes.status() === 200 && await page.locator('#mainPane #actions a[href="index.php?a=28"]').count() === 1);
-        check('メニュー: タブごとの項目が出る（href で確かめる）', Object.values(menu.items).every(Boolean), JSON.stringify(menu.items));
 
         // 2-4. フレンドリー URL で、エイリアスを使わない（friendly_alias_urls=0）とき、エイリアスのパス（use_alias_path）の 1・0 のどちらでも、
         // [~id~] の URL（<ID>.html・フォルダーは <ID>/）が、親のある文書でもその文書を開く（#2379）。削除した文書と存在しない ID は 404。

@@ -250,7 +250,7 @@ function writeJson(file, data) {
         }
 
         if (opts.submit) {
-            // シェルの中のフォーム（menuForm など）は保存後も残るので、#mainPane の中にフォームがあればその中のフォームだけに印を付ける（無ければすべて）
+            // シェルの中のフォーム（sortFrm など）は保存後も残るので、#mainPane の中にフォームがあればその中のフォームだけに印を付ける（無ければすべて）
             await page.evaluate(() => Array.from(document.forms)
                 .filter(f => !document.querySelector('#mainPane form') || f.closest('#mainPane'))
                 .forEach(f => { f.dataset.snapOld = '1'; }));

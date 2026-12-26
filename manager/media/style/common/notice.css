@@ -3,7 +3,7 @@
 @layer evo-components {
     #evoNotice {
         position: fixed;
-        top: var(--evo-notice-top, calc(var(--shell-menu-height, 58px) + var(--space-4, 16px)));
+        top: var(--evo-notice-top, calc(var(--shell-menu-height, 0px) + var(--space-4, 16px)));
         inset-inline-end: var(--space-4, 16px);
         z-index: 9500;
         display: flex;

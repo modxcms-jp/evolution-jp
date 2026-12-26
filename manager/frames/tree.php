@@ -44,6 +44,17 @@ $treeConfig = [
     ]),
 ];
 
+include_once MODX_CORE_PATH . 'controls/contextmenu.php';
+$resourceMenu = null;
+if (manager()->can('document.view')) {
+    $resourceMenu = (new ContextMenu('evoResourceMenu', 160))->forButton();
+    $resourceMenu->addLink(lang('resources_list'), 'index.php?a=120');
+}
+if (evo()->hasPermission('view_schedule')) {
+    $resourceMenu = $resourceMenu ?: (new ContextMenu('evoResourceMenu', 160))->forButton();
+    $resourceMenu->addLink(lang('menu_site_schedule'), 'index.php?a=70');
+}
+
 // シェルの部品（header.inc.php が描く。再読み込みは shell.js の reloadPartial）。単独のページとしては出さない。
 // スクリプトは #treePane の外に置き、ページを読んだときに 1 回だけ動かす。OnManagerTreeInit などの出力の script から window.tree が使えるように、先に読む
 ?>
@@ -110,6 +121,9 @@ if (is_array($evtOut)) {
                                         title="<?= lang('tree_pin') ?>"><?= style('pin_tree') ?></a>
                                 </td>
                             <?php } ?>
+                            <?php if ($resourceMenu) { ?>
+                                <td><button type="button" class="treeButton sidebar-heading__menu" <?= $resourceMenu->buttonAttributes() ?> aria-label="<?= hsc(lang('row_menu')) ?>" title="<?= hsc(lang('row_menu')) ?>"><span aria-hidden="true">…</span></button><?= $resourceMenu->render() ?></td>
+                            <?php } ?>
                             <td><a href="#" class="treeButton" id="treeHide" data-tree-action="hide"
                                     title="<?= lang('hide_tree') ?>"><?= style('hide_tree') ?></a></td>
                         </tr>
@@ -133,7 +147,7 @@ if (is_array($evtOut)) {
                 aria-label="<?= htmlspecialchars(lang('close'), ENT_QUOTES, $modx_manager_charset) ?>"
                 title="<?= htmlspecialchars(lang('close'), ENT_QUOTES, $modx_manager_charset) ?>"
             >×</button>
-            <form name="sortFrm" id="sortFrm" action="menu.php">
+            <form name="sortFrm" id="sortFrm">
                 <table style="width:100%;border:none;padding:0;margin:0">
                     <tr>
                         <td style="padding-left: 10px;padding-top: 1px;" colspan="2">

@@ -120,8 +120,6 @@
     --color-danger-bg-hover: #fdf1f0;
 
     /* Component Colors - Navigation */
-    --color-nav-subnav-start: #4a5f6f;
-    --color-nav-subnav-end: #3d4f5d;
 
     /* Component Colors - Primary Actions */
     --color-primary: #3d4f5d;
@@ -289,11 +287,6 @@ body#mainpane {
    Used in: All pages for common utilities
    ============================================================================ */
 
-/* 右上のユーザー情報は、すりガラスにする */
-#supplementalNav {
-    backdrop-filter: blur(2px);
-}
-
 input.checkbox,
 input.radio,
 input.button,
@@ -328,16 +321,11 @@ input[type="button"] {
    ============================================================================ */
 
 #topMenu {
-    --topnav-item-height: 32px;
-    --topnav-gap: 4px;
-    --subnav-horizontal-padding: 16px;
     /* Softer dark gray palette */
-    --topnav-background: #3d4f5d;
     --topnav-border: #4a5f6f;
     --topnav-link-color: #e2e7ea;
     --topnav-link-hover-color: #ffffff;
     --topnav-link-hover-bg: #4a5f6f;
-    --topnav-link-active-bg: #2f3d48;
     border-bottom: 1px solid var(--topnav-border);
     /* 縦ストライプはやめ、スレートブルーのごく弱い縦グラデーションにする */
     background: linear-gradient(180deg, #415465 0%, #3a4b58 100%);
@@ -345,15 +333,6 @@ input[type="button"] {
         0 1px 0 rgba(255, 255, 255, 0.05) inset,
         0 -1px 0 rgba(0, 0, 0, 0.25) inset,
         0 2px 4px rgba(0, 0, 0, 0.1);
-    /* 上のメニュー（common/topmenu.css） */
-    --topnav-link-active-border-color: var(--topnav-link-active-bg) var(--topnav-link-active-bg) transparent;
-    --topnav-link-active-font-weight: 600;
-    --topnav-sublink-color: #c1c9ce;
-    --topnav-sublink-radius: var(--radius-md);
-    --topnav-sublink-hover-bg: #3d4f5d;
-    --topnav-sublink-pressed-color: #7eb3d6;
-    /* 右上のユーザー情報（common/topmenu.css） */
-    --supplemental-nav-bg: rgba(255, 255, 255, 0.05);
 }
 
 /* -------------------------[ Settings Table ]--- */

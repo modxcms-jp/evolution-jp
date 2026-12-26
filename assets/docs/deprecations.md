@@ -28,7 +28,7 @@
 | Ditto・eForm の `&language` の旧い言語の名前（`japanese-utf8`・`japanese-euc`・`english`） | 1.4 | 未定 | `ja`・`en` |
 | 設定 `session.cookie.lifetime`（`config('session.cookie.lifetime')`）、`init::cookieExpiration()`、`$_SESSION['modx.mgr.session.cookie.lifetime']`・`['modx.web.session.cookie.lifetime']` | なし（警告なしで 1.4 で廃止） | 1.4 | `remember_login_days`（「ログイン状態を維持する日数」。下の「1.4 で消した・変えたもの」）。どれも読む処理がなかった |
 | `config.inc.php` の `$https_port`（`init::is_ssl()` のポートの比較） | なし（警告なしで 1.4 で廃止） | 1.4 | なし（もともと効いていなかった。https を常にしたいときは `fixed_site_url` を `https://` で書く。下の「1.4 で消した・変えたもの」） |
-| グローバル設定 `topmenu_site`・`topmenu_element`・`topmenu_security`・`topmenu_user`・`topmenu_tools`・`topmenu_reports`（画面の「メニュー」。`[(topmenu_site)]`・`config('topmenu_site')` など） | なし（警告なしで 1.4 で廃止） | 1.4 | なし（メニューは本体が決める。項目を隠すのはロールの権限。下の「1.4 で消した・変えたもの」） |
+| グローバル設定 `topmenu_site`・`topmenu_element`・`topmenu_security`・`topmenu_user`・`topmenu_tools`・`topmenu_reports`（画面の「メニュー」。`[(topmenu_site)]`・`config('topmenu_site')` など） | なし（警告なしで 1.4 で廃止） | 1.4 | なし（並びは本体が決める。項目を隠すのはロールの権限。下の「1.4 で消した・変えたもの」） |
 
 ### Document クラス
 
@@ -578,24 +578,40 @@ PR・Issue: #1893
 
 ### 管理画面のメニューの設定（topmenu_*）
 
-グローバル設定 `topmenu_site`・`topmenu_element`・`topmenu_security`・`topmenu_user`・`topmenu_tools`・`topmenu_reports`（画面の「管理画面」タブの小見出し「メニュー」）を消した。警告: システムログ（独自の値にしていたサイトだけ。`php evo.php log:search "topmenu" --level=warning`）。メニューのタブと項目の並びは、`manager/frames/menu.php` の `$tabs` の 1 か所で決める。項目は今までどおり、権限で出し分ける。
+グローバル設定 `topmenu_site`・`topmenu_element`・`topmenu_security`・`topmenu_user`・`topmenu_tools`・`topmenu_reports`（画面の「管理画面」タブの小見出し「メニュー」）を消した。警告: システムログ（独自の値にしていたサイトだけ。`php evo.php log:search "topmenu" --level=warning`）。上のメニュー（タブと項目の 2 段）も無くし、ヘッダーを 1 段にした（下の「上のメニュー」）。項目は今までどおり、権限で出し分ける。
 
 消したもの: 設定 6 つ（`default.config.php` の既定値・グローバル設定の小見出し「メニュー」・保存の処理）、言語キー `settings_section_menu`・`topmenu_items_title`・`topmenu_items_message`、`menu.php` の関数 `buildMenu()`。アップデートのマイグレーション（`20261219_100000_retire_topmenu_settings`）が 6 つの行を値を問わず消し、システムログに `Removing retired setting topmenu_…` と元の値（`value`）を残す。これまでの既定値（過去の既定値を含む）のままだったサイトは情報、利用者が変えていた値（空を含む）は警告。行が無くなるので、`config('topmenu_site')` などは null、`[(topmenu_site)]` は空になる。
 
-- 既定の設定のサイト: メニューは変わらない
-- 独自の値にしていたサイト: アップデートのあとは本体の並びになる。たとえば「ツール」を「グローバル設定 → バックアップ」の順にしていたサイトは、本体の並びに戻る。値から外して隠していた項目（「エクスポート」「ウェブユーザー管理」など）は、その権限があれば出る（「ダッシュボード」「サイトを表示」は権限を見ないので、必ず出る）。値を空にして隠していたタブ（「レポート」など）も出る。隠したい項目は、ロールの権限で外す
-- モジュールの名前を「ツール」などのタブの値に書いていたサイト: そのモジュールは「モジュール」のタブにだけ出る
-- メニューのタブと項目の名前・並びを見直した。画面の見出し（a=75・99・86・106・70 など）とダッシュボードの文言は変えていない。項目の行き先と権限の出し分けも変えていない
-    - タブ: 「メイン」→「サイト」（id 1）、「権限管理」→「ユーザー」（id 4）。タブ「ユーザー」（id 7。「プロフィール」「パスワード変更」の 2 項目）は無くなった。`limenu7`・`menu7` の id は使わない。本体のテーマはタブの id を見ていないが、外のテーマが id で選んでいれば効かなくなる
-    - 移った項目: 「公開状態の一覧」はレポート（id 6）からサイト（id 1）へ（「公開スケジュール」）、「ロックを解除」は権限管理（id 4）からツール（id 5。「バックアップ・リストア」「エクスポート」の次）へ
-    - 名前: 「リソース一覧」→「リソース」、「ユーザー管理」→「ユーザー」、「ウェブユーザー管理」→「ウェブユーザー」、「ロール管理」→「ロール」、「グループ管理」→「ユーザーグループ」、「グループ管理（ウェブ）」→「ウェブユーザーグループ」、「モジュール管理」→「モジュールの編集」
-    - プロフィール（a=74）とパスワード変更（a=28）は、右上のユーザーのメニューから開く（権限 `change_password`。これまでの条件と同じ）。パスワード変更は、プロフィールの画面の「パスワード変更」のボタンからも開ける
-    - 右上の形: ユーザー名のリンク・「ヘルプ」「ログアウト」・バージョンの表示を、ユーザーのアイコンと名前のボタンにまとめ、押すと開くメニュー（プロフィール・パスワード変更・ヘルプ・ログアウト・バージョン）にした。項目の出し分けは変えていない。メニューは共通のメニュー（下の「共通のメニュー（ContextMenu・EvoContextMenu）」）で、popover で開く。外のテーマの CSS で、`.supplementalNav__item--help`・`--logout`・`--version`・`.supplementalNav__version-label` を選んでいれば効かなくなる（`#supplementalNav` と `--user` は残る）。`#supplementalNav a` の色の規則は、メニューの中のリンク（`role="menuitem"`）にも当たりうる（本体の `topmenu.css` は除いてある）
-    - 言語キー: `user` を消した（メニューのタブ「ユーザー」だけが使っていた）。`users`・`resources_list`・`manager_permissions`・`web_permissions` は値を変えた（英語は `Security` → `Users` など）。見出しやダッシュボードと共用のキーは変えず、メニュー用に `menu_site`・`menu_site_schedule`・`menu_user_manage`・`menu_web_user_manage`・`menu_role_manage`・`menu_module_management` を足した。メニューの表示名を言語ファイルの上書きなどで変えていたサイトは、新しい名前で書き直す
-- メニューに項目を足す入口（イベント）は無い。独自の画面は、モジュールにすると「モジュール」のタブに出る
+- 独自の値にしていたサイト: アップデートのあとは本体の並びになる。値から外して隠していた項目（「エクスポート」「ウェブユーザー」など）は、その権限があれば出る。隠したい項目は、ロールの権限で外す
+- モジュールの名前をタブの値に書いていたサイト: そのモジュールは、サイドバーのモジュールの区画に出る
 - アップデートの前に開いていたグローバル設定の画面から保存すると、`topmenu_*` の行が戻ることがある。どのコードも読まないので、メニューには効かない（`core-issues.md` の「グローバル設定の保存が、送られたキーをすべて保存する」）
 
 PR・Issue: #2287
+
+### 上のメニュー（タブと項目の 2 段）
+
+管理画面の上のメニューを無くし、ヘッダーを 1 段にした。項目の行き先の画面と権限の条件は変えていない。前の並びに戻す設定は無い。警告: なし。
+
+| 1.3 の項目 | 1.4 の入口 |
+| --- | --- |
+| ダッシュボード・サイトを表示 | ヘッダーの左（ダッシュボードはサイト名を押す） |
+| 検索・ファイル管理 | 左の縦の帯 |
+| リソース一覧・公開状態の一覧（「公開スケジュール」） | リソースツリーの上の「…」 |
+| リソース・ウェブリンクの追加 | リソースツリーの上のボタン |
+| エレメントの管理・カテゴリー | 縦の帯の「エレメント」 |
+| モジュール・モジュール管理 | 縦の帯の「モジュール」 |
+| サイトをリフレッシュ、ユーザー・ロール・グループの管理、バックアップ・エクスポート・ロックを解除・グローバル設定、レポート | ヘッダーの「システム」 |
+| プロフィール・パスワード変更・ヘルプ・ログアウト | 右上のユーザー名のメニュー |
+
+- 外のテーマ・プラグイン・モジュールが選んでいれば効かなくなるもの
+    - HTML の id・class: `#nav`・`#Navcontainer`・`limenu<番号>`・`menu<番号>`・`ul.subnav`・`#topbar`・`#supplementalNav`・`.supplementalNav__*`・`#menuSplitter`・`form[name="menuForm"]`（`#topMenu` は残る）
+    - CSS の変数: `--subnav-*`・`--supplemental-nav-*` と、`--topnav-*` のうち `theme-variables.md` の「ヘッダー」に無いもの
+    - JS: `top.mainMenu` の `removeLocks()`・`showWin()`・`initMenuState()`、グローバル関数 `NavToggle()`
+- `manager_menu_height`（テーマの `config.php` とグローバル設定の値）は読まない。高さは `shell.css` が決める
+- 言語キー: `user` を消した。`users`・`resources_list`・`manager_permissions`・`web_permissions` は値を変えた（英語は `Security` → `Users` など）。`system_menu`・`menu_site_schedule` を足した。メニューの表示名を言語ファイルの上書きなどで変えていたサイトは、新しい名前で書き直す
+- 項目を足す入口（イベント）は無い。独自の画面は、モジュールにするとモジュールの区画に出る
+
+PR・Issue: #2287・#2425
 
 ### 共通のメニュー（ContextMenu・EvoContextMenu）
 
@@ -732,8 +748,8 @@ PR・Issue: #2335・#2363・#2412
 - `common/images/icons/` の PNG・GIF と `32x/` のフォルダー、`common/images/misc/` の日付の欄の画像（`date-icon.png`・`date-icon-focus.png`・`datefocus.gif`・`datenofocus.gif`）は無くなった。既存のサイトに残る画像は、アップデートのマイグレーションが消す（`EvoRetiredFiles` の `manager_icon_images`）。モジュールのアイコンやプラグインのメニューに `media/style/common/images/icons/` の PNG・GIF（information の png など）のパスを書いていると、画像が出なくなる。`info.svg` のような今の画像か、サイト側に置いた画像に替える
 - 自前の `images/icons/` を持つテーマは、`edit.svg` や、`large/` の中の `newdoc.svg` のような同じ名前の画像を置くとそれが使われ、無いものは共通の画像になる（判定は `manager_style_image_file()`。キーと画像の名前の対応は `manager/media/style/common/style.defaults.php`）
 - 使っていなかった `style()` のキーを消した: `show_tree`・`icons_add`・`icons_cal`・`icons_cancel`・`icons_close`・`icons_date`・`icons_delete_document`・`icons_elements_large`・`icons_email`・`icons_folder`・`icons_home`・`icons_new_weblink`・`icons_resource_overview`・`icons_view_document`
-- `icons_tooltip_over` は `icons_tooltip` にまとめた。`icons_loading_doc_tree`・`icons_working` は消し、上部のメニューの「処理中」は CSS の輪（`.evo-loading-spinner`）にした
-- 右上のユーザーのボタンのアイコンは、`img` でなく、文字の色で塗る `.supplementalNav__icon` になった（`icons_user` は一覧などで使う）
+- `icons_tooltip_over` は `icons_tooltip` にまとめた。`icons_loading_doc_tree`・`icons_working` は消し、ヘッダーの「処理中」は CSS の輪（`.evo-loading-spinner`）にした
+- 右上のユーザーのボタンのアイコンは、`img` でなく、文字の色で塗る `.top-menu__icon` になった（`icons_user` は一覧などで使う）
 - メニューの使える項目と、ボタンの中の画像を薄くする CSS（`opacity`）をやめた
 - `manager_welcome_tpl` で差し替えたダッシュボードのテンプレートに `[+style_icons_path+]error.png` があると、設定の確認の警告の画像が出なくなる。`[+configcheck_icon+]` に替える
 - ダッシュボードの MODX のロゴと、その画像（`common/images/misc/` の logo の png）を無くした。差し替えたテンプレートがロゴを出しているサイトのために、既存のサイトに残る画像は消さない

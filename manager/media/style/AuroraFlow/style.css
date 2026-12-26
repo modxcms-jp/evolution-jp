@@ -88,8 +88,6 @@
     --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04), 0 2px 8px rgba(16, 24, 40, 0.05);
 
     /* Component Colors - Navigation */
-    --color-nav-subnav-start: #0d2c44;
-    --color-nav-subnav-end: #0a2233;
 
     /* Component Colors - Primary Actions */
     --color-primary: #1d5f8a;
@@ -292,12 +290,6 @@ body#mainpane {
 
 /* -------------------------[ Miscellaneous conveniences ]--- */
 
-/* 右上のユーザー情報は、すりガラスにする */
-#supplementalNav {
-    backdrop-filter: blur(15px);
-    -webkit-backdrop-filter: blur(15px);
-}
-
 input.button,
 input[type="submit"],
 input[type="button"] {
@@ -387,9 +379,6 @@ li::marker {
 
 /* -------------------------[ Top Navbar of snap in top menu bar layout ]--- */
 #topMenu {
-    --topnav-item-height: 32px;
-    --topnav-gap: 4px;
-    --subnav-horizontal-padding: 16px;
     --topnav-border: rgba(59, 130, 246, 0.2);
     --topnav-link-color: #e1f1f4;
     --topnav-link-hover-color: #ffffff;
@@ -446,31 +435,8 @@ li::marker {
         );
     backdrop-filter: blur(20px) saturate(180%);
     -webkit-backdrop-filter: blur(20px) saturate(180%);
-    /* 上のメニュー（common/topmenu.css） */
-    --topnav-item-color: rgba(226, 232, 240, 0.78);
+    /* ヘッダーの項目（common/topmenu.css） */
     --topnav-link-hover-bg: rgba(59, 130, 246, 0.2);
-    --topnav-link-hover-border-color: rgba(59, 130, 246, 0.3);
-    --topnav-link-active-bg: rgba(15, 23, 42, 0.6);
-    --topnav-link-active-border-color: var(--topnav-border) var(--topnav-border) transparent;
-    --topnav-subnav-bg: rgba(15, 23, 42, 0.6);
-    --topnav-subnav-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
-    --topnav-sublink-color: rgba(226, 232, 240, 0.95);
-    --topnav-sublink-radius: var(--radius-lg);
-    --topnav-sublink-hover-bg: rgba(59, 130, 246, 0.25);
-    /* 右上のユーザー情報（common/topmenu.css） */
-    --supplemental-nav-border-color: rgba(59, 130, 246, 0.15);
-    --supplemental-nav-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
-    --supplemental-nav-link-color: rgba(225, 241, 244, 0.9);
-}/* 選んでいる項目とサブメニューの帯は、すりガラスにする */
-#nav > li.active > a {
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-}
-
-#nav > li > ul.subnav {
-    backdrop-filter: blur(20px) saturate(160%);
-    -webkit-backdrop-filter: blur(20px) saturate(160%);
 }
 
 /* -------------------------[ Settings Table ]--- */

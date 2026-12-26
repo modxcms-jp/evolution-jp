@@ -172,7 +172,7 @@
 - 編集画面（a=27）を開く入口は例外。処理は `view_document`（ロールの編集画面でオンに固定）しか見ないので、入口の条件にならない。表の `document.edit`（`edit_document`）で出し分けるのは、ツリー・一覧の右クリック、一覧のボタンと文書の情報の「編集」、検索結果のリンク先。次の入口は `document.edit` を見ずに a=27 を開く（`view_document` で開く）ので、`edit_document` を持たないロールでも編集画面を開ける（保存は、`save_document` が `edit_document` に依存するので、`edit_document` の無いロールはできない。読むだけになる）: ツリーの文書名のクリック（`tree_page_click` が 27 のとき。`manager/frames/tree.php`・`manager/includes/controls/resource_tree_view.class.php`）、文書一覧のタイトルのリンク（`resources_list.static.php`）、QuickManager の編集ボタン（`canOpenDocumentEditor()`）。出た入口は押せば通る点は保たれている。画面を開く条件を `edit_document` にするかは、処理の条件の決め直し（#1357 の続き）で決める（分かっている課題の節）
 - 下書きの画面・ボタン（a=131・132・128、下書きの保存・公開）、QuickManager の TV の編集（`save_document`）、文書の編集画面の中の公開の切り替え（`publish_document`）は、表を引かず権限名を直接見る。操作の入口でなく、画面の中の項目のため
 - エレメントの一覧（a=138〜142）の行のメニューは、項目ごとに押した先の処理が求める権限で出し分ける（複製は定義の `permissions.duplicate`、削除・状態の切り替えは、まとめての操作と同じ `EvoElementOperation::available()`。カテゴリーの変更は帯だけ）。エレメントツリーの行のメニューも同じ条件で出し分ける（カテゴリーの変更があり、削除が無い）。カテゴリーの選択肢（`1/element_categories`）は、`canSaveAnyElement()` の人にだけ返す。権限の無い項目はメニューに入れず、押した先の処理（a=144・複製）も同じ権限を確かめ直す。
-- 文書以外の入口も、押した先の処理（画面の先頭の確かめを含む）が今求める権限に合わせて、`can()` で出し分ける。ロール・管理ユーザー・Web ユーザーの管理（メニュー・ダッシュボードのアイコン）は、一覧（a=86・75・99）の先頭の確かめと同じ `role.edit`・`user.edit`・`webuser.edit`。一覧の中の「新規」ボタン・右クリックの編集・削除は、それぞれの表の項目（`role.create`・`user.create`・`user.delete`・`webuser.create`・`webuser.edit`・`webuser.delete`）。エレメントの種類ごとの一覧（a=138〜142）は、メニューの項目もダッシュボードのアイコンも `EvoElementList::entrances()` が返すものだけを出す（中身は入口と同じ `canOpenRoute()`。次の「画面の入口」）。カテゴリー一覧（a=143）はメニューの項目と、エレメントツリーの見出しのメニューにあり、`menu.php` と `elements.php` が `canOpenRoute(143)` で出し分ける。その中の名前の変更・削除は `canSaveAnyElement()` の人にだけ出し、処理（a=502・a=501）も同じ判定を先頭で確かめる。一覧の「〜を作成」ボタンと、サイドバーのエレメントツリーの「＋」・見出しのメニューの「〜を作成」は、新規の画面が求める `new_template` などの権限（`EvoElementTypes` の `permissions.new`）がある人にだけ出し（ツリーは `EvoElementList::newUrl()`）、プラグイン一覧の「プラグインの実行順を編集」は `save_plugin` がある人にだけ出す。編集画面の「削除」ボタンが送る削除の処理（a=21・303・80・25・104）は、先頭で `permissions.delete`（`delete_template` など。TV はテンプレートの権限）と、ほかの利用者が編集画面を開いていないか（`editLockedBy()`。編集画面を開くときの守りと同じ）を確かめる。テンプレート・TV の複製ボタンは、複製の処理が求める `template.duplicate`（`new_template`）・`tmplvar.duplicate`（`edit_template`）。一覧の行のチェックボックスと選んだときの帯は、まとめての操作（a=144）が 1 つでもできる人にだけ出す（`EvoElementOperation::available($type)`。削除は `permissions.delete`、カテゴリーの変更と状態の切り替え（プラグインの有効・無効、チャンクの公開・非公開）は保存と同じ `element.<種類>.save`）。処理 a=144 は、種類が不正なら（`type`）、その種類にない操作なら（`op`）エラー 2、できない操作ならエラー 3、`batch[]` が空か 1 つでも読めない値があればエラー 2 で、何も変えない（`EvoListSelection::postedIds()`）。移し先のカテゴリー（`to_category`）は 0 か実在するものだけ。ほかの利用者が編集画面を開いている行と、使用中・既定のテンプレート、同じ名前の有効なプラグインは、何も変えずに確認の画面で理由を出し、「残りの N 件」を続けたときだけ実行する。モジュールは次の節
+- 文書以外の入口も、押した先の処理（画面の先頭の確かめを含む）が今求める権限に合わせて、`can()` で出し分ける。ロール・管理ユーザー・Web ユーザーの管理（ヘッダーの「システム」・ダッシュボードのアイコン）は、一覧（a=86・75・99）の先頭の確かめと同じ `role.edit`・`user.edit`・`webuser.edit`。一覧の中の「新規」ボタン・右クリックの編集・削除は、それぞれの表の項目（`role.create`・`user.create`・`user.delete`・`webuser.create`・`webuser.edit`・`webuser.delete`）。エレメントの種類ごとの一覧（a=138〜142）は、メニューの項目もダッシュボードのアイコンも `EvoElementList::entrances()` が返すものだけを出す（中身は入口と同じ `canOpenRoute()`。次の「画面の入口」）。カテゴリー一覧（a=143）はメニューの項目と、エレメントツリーの見出しのメニューにあり、`menu.php` と `elements.php` が `canOpenRoute(143)` で出し分ける。その中の名前の変更・削除は `canSaveAnyElement()` の人にだけ出し、処理（a=502・a=501）も同じ判定を先頭で確かめる。一覧の「〜を作成」ボタンと、サイドバーのエレメントツリーの「＋」・見出しのメニューの「〜を作成」は、新規の画面が求める `new_template` などの権限（`EvoElementTypes` の `permissions.new`）がある人にだけ出し（ツリーは `EvoElementList::newUrl()`）、プラグイン一覧の「プラグインの実行順を編集」は `save_plugin` がある人にだけ出す。編集画面の「削除」ボタンが送る削除の処理（a=21・303・80・25・104）は、先頭で `permissions.delete`（`delete_template` など。TV はテンプレートの権限）と、ほかの利用者が編集画面を開いていないか（`editLockedBy()`。編集画面を開くときの守りと同じ）を確かめる。テンプレート・TV の複製ボタンは、複製の処理が求める `template.duplicate`（`new_template`）・`tmplvar.duplicate`（`edit_template`）。一覧の行のチェックボックスと選んだときの帯は、まとめての操作（a=144）が 1 つでもできる人にだけ出す（`EvoElementOperation::available($type)`。削除は `permissions.delete`、カテゴリーの変更と状態の切り替え（プラグインの有効・無効、チャンクの公開・非公開）は保存と同じ `element.<種類>.save`）。処理 a=144 は、種類が不正なら（`type`）、その種類にない操作なら（`op`）エラー 2、できない操作ならエラー 3、`batch[]` が空か 1 つでも読めない値があればエラー 2 で、何も変えない（`EvoListSelection::postedIds()`）。移し先のカテゴリー（`to_category`）は 0 か実在するものだけ。ほかの利用者が編集画面を開いている行と、使用中・既定のテンプレート、同じ名前の有効なプラグインは、何も変えずに確認の画面で理由を出し、「残りの N 件」を続けたときだけ実行する。モジュールは次の節
 
 ### 権限の依存（PERMISSION_DEPENDENCIES）
 
@@ -196,7 +196,7 @@
 
 ### モジュールの実行
 
-モジュールを実行してよいかは `ManagerAPI::canExecuteModule($moduleId)` が 1 つで決める。実行の処理（a=112。`execute_module.processor.php`）・メインメニュー・ダッシュボード（`getExecutableModules()` で一覧を作る）・モジュール管理の一覧（a=106）の右クリックの「実行」が、この判定を使う。無効のモジュールは、この判定ではなく状態の話なので、呼ぶ側で除く（`getExecutableModules()` は無効を除き、a=106 は無効の行の「実行」を押せなくする）。
+モジュールを実行してよいかは `ManagerAPI::canExecuteModule($moduleId)` が 1 つで決める。実行の処理（a=112。`execute_module.processor.php`）・サイドバーのモジュールの区画・ダッシュボード（`getExecutableModules()` で一覧を作る）・モジュール管理の一覧（a=106）の右クリックの「実行」が、この判定を使う。無効のモジュールは、この判定ではなく状態の話なので、呼ぶ側で除く（`getExecutableModules()` は無効を除き、a=106 は無効の行の「実行」を押せなくする）。
 
 - `exec_module`（表の `module.execute`）を持つこと
 - 管理者（`isAdmin()`）は、すべてのモジュールを実行できる
@@ -205,7 +205,7 @@
 - モジュールの画面から呼ぶ Ajax も、モジュールの実行（a=112）に POST して、この判定を通す。モジュールのフォルダーに a=112 を通らない入口のファイルを置かない（例: Doc Manager の TV の入力欄の読み込みは、`assets/modules/docmanager/bootstrap.php` の `dmAction=templatevars`）
 - モジュールを実行できても、文書を変える操作は文書の権限で確かめる。Doc Manager の一括変更（`assets/modules/docmanager/classes/dm_backend.class.php`）は、項目ごとに要る操作（テンプレート・TV・並べ替え・ほかの項目・日付・作成者は `document.save`、公開・非公開は `document.publish`、ゴミ箱へ移す・戻すは `document.delete`）を `can()` で確かめ、対象を `documentScopeCondition()` で開ける文書に絞る（開けない文書は外して件数を知らせる）。公開・非公開・ゴミ箱へ移す・戻すは、管理画面の一括の操作（a=121）・ゴミ箱から戻す操作（a=63）と同じく DocAPI の確かめ（`canPublishDocument()`・`unpublishCheck()`・`trashCheck()`・`restoreCheck()`。一緒に動く子孫・先祖は `movedDocumentsDenial()`）と操作（`publish()`・`unpublish()`・`trash()`・`restore()`）を使い、イベントも DocAPI が出す。1 件でも確かめで止まれば何も変えない。状態を変えるのは今の値と違う文書だけ
 
-モジュール管理（a=106）は、作成・編集できる人だけが開く。入口（メニュー・ダッシュボードのアイコン）も、画面そのもの（`modules.static.php`）の先頭の確かめも `canManageElement('module')`（`new_module` か `edit_module`）。`exec_module` だけのロール（投稿担当者など）は a=106 を開けず、モジュールはメニューの一覧から実行する。
+モジュール管理（a=106）は、作成・編集できる人だけが開く。入口（サイドバーのモジュールの区画の「…」・ダッシュボードのアイコン）も、画面そのもの（`modules.static.php`）の先頭の確かめも `canManageElement('module')`（`new_module` か `edit_module`）。`exec_module` だけのロール（投稿担当者など）は a=106 を開けず、モジュールはサイドバーのモジュールの区画から実行する。
 
 ### ManagerAPI の判定
 
@@ -258,13 +258,13 @@
 
 ### ルートに置けるか
 
-文書を変える処理（保存・移動・複製）と、ツリー・文書一覧・親の選択・QuickManager の表示は、ルート（親が 0）に置けるかを `canPlaceAtRoot()` で決める。新規作成の入口（メインメニュー・ダッシュボード・ツリー・文書一覧・QuickManager の追加ボタン）は、すべて `canCreateDocumentUnder(0)` と同じ意味で決める。文書グループへのアクセス（`checkPermissions()`）は、ルートには使わない。許可するリソースの範囲は別の判定で、ルートでは入口ごとに `isInAllowedParents(0)` も重ねて確かめる。
+文書を変える処理（保存・移動・複製）と、ツリー・文書一覧・親の選択・QuickManager の表示は、ルート（親が 0）に置けるかを `canPlaceAtRoot()` で決める。新規作成の入口（ダッシュボード・ツリー・文書一覧・QuickManager の追加ボタン）は、すべて `canCreateDocumentUnder(0)` と同じ意味で決める。文書グループへのアクセス（`checkPermissions()`）は、ルートには使わない。許可するリソースの範囲は別の判定で、ルートでは入口ごとに `isInAllowedParents(0)` も重ねて確かめる。
 
 | 入口 | 判定 |
 | --- | --- |
 | ツリーの「ルートに新規作成」（`manager/frames/tree.php`）・文書一覧のルートの作成ボタン（`resources_list.static.php`） | `canCreateDocumentUnder(0)`（新規作成の権限と `canUseRootAsParent()`） |
 | 親の選択のルートの項目（`parent_picker.dynamic.php`） | `canUseRootAsParent()`（新規作成の権限は不要） |
-| メインメニューの新規作成（`manager/frames/menu.php`）・ダッシュボードの新規作成（`welcome.php`） | `canCreateDocumentUnder(0)` |
+| ツリーの上の新規作成のボタン（`manager/frames/tree.php`）・ダッシュボードの新規作成（`welcome.php`） | `canCreateDocumentUnder(0)` |
 | 保存後の「続けて新規」（`save_resource.processor.php` の `goNextAction()`） | 親がルートで `canCreateDocumentUnder(0)` が偽なら、「続けて編集」に戻す。新規作成の画面（a=4・72）そのものは止めない（フォームで親を選べるため） |
 | 新規作成の保存・保存での親の変更（`save_resource.processor.php`） | 新規は、親がルートなら常に `canPlaceAtRoot()`、それ以外の親は `checkPermissions()`。更新は、文書そのものを開けるかを先に確かめ、親が変わるときだけ、親がルートなら `canPlaceAtRoot()`、それ以外の親は `checkPermissions()` |
 | 移動（`move_document.dynamic.php`・`move_document.processor.php`） | 画面は、ルートを選ぶ操作を `canUseRootAsParent()` で受け付けるか決める。処理は、移す文書それぞれの範囲を見たあと、親が変わるときに `parentChangeDeniedMessage()` で決める（拒否は `alertAndQuit()`） |

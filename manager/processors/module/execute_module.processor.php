@@ -18,7 +18,7 @@ if (!$id) {
 }
 
 // 管理者以外は、use_udperms が有効なときだけ、モジュールのグループで絞る（判定は ManagerAPI::canExecuteModule()。
-// メインメニュー・ダッシュボード・モジュール管理の一覧の実行のメニューも同じ判定）
+// サイドバーのモジュールの区画・ダッシュボード・モジュール管理の一覧の実行のメニューも同じ判定）
 if (!manager()->canExecuteModule($id)) {
     alert()->setError(3);
     alert()->dumpError();

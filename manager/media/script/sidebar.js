@@ -69,10 +69,10 @@
         sync();
     }
 
-    // 表示中の画面を開くリンク（帯・モジュール）に aria-current を付ける。リンクのクエリがすべて一致するものを対象にする
+    // 表示中の画面を開くリンク（帯・モジュール・ヘッダーのメニュー）に aria-current を付ける。リンクのクエリがすべて一致するものを対象にする
     function markCurrent() {
         const current = new URL(screenUrl, window.location.href).searchParams;
-        document.querySelectorAll('#evoActivityBar a[href], .sidebar-list a[href]').forEach(function (link) {
+        document.querySelectorAll('#evoActivityBar a[href], .sidebar-list a[href], #topMenu [role="menuitem"][href]').forEach(function (link) {
             const matched = Array.from(new URL(link.href).searchParams).every(function (pair) {
                 return current.get(pair[0]) === pair[1];
             });

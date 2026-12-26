@@ -110,8 +110,6 @@
     --color-section-bg: #F7F7F7;
 
     /* Component Colors - Navigation */
-    --color-nav-subnav-start: #626262;
-    --color-nav-subnav-end: #444444;
 
     /* Component Colors - Primary Actions */
     --color-primary: #375665;
@@ -164,16 +162,6 @@
     --color-thead-bg: #E4E4E4;
     --color-thead-text: var(--gray-900);
 
-    /* Top Navigation Variables */
-    --topnav-item-height: 32px;
-    --topnav-gap: 4px;
-    --subnav-horizontal-padding: 16px;
-    --topnav-background: #062a36;
-    --topnav-border: #10475a;
-    --topnav-link-color: #e1f1f4;
-    --topnav-link-hover-color: #ffffff;
-    --topnav-link-hover-bg: #195a70;
-    --topnav-link-active-bg: #1b2e37;
 
     /* 送信中の見た目(assets/docs/theme-variables.md) */
     --evo-submitting-style: stripes;
@@ -254,25 +242,10 @@ input[type="button"] {
    Used in: Resource lists, data grids, tables
    ============================================================================ */
 
-/* Top Navbar of snap in top menu bar layout */
+/* ヘッダー（項目は common/topmenu.css） */
 #topMenu {
-    --topnav-item-height: 32px;
-    --topnav-gap: 4px;
-    --subnav-horizontal-padding: 16px;
-    --topnav-background: #062a36;
-    --topnav-border: #10475a;
-    --topnav-link-color: #e1f1f4;
-    --topnav-link-hover-color: #ffffff;
-    --topnav-link-hover-bg: #195a70;
-    --topnav-link-active-bg: #1b2e37;
-    background-color: var(--topnav-background);
-    border-bottom: var(--border-thin) solid var(--topnav-border);
-    /* 上のメニュー（common/topmenu.css） */
-    --topnav-item-radius: var(--radius-xxl) var(--radius-xxl) 0 0;
-}
-#topMenu {
-    background-color: #23393C;
-    background-image: url("../common/images/misc/headers.jpg");
+    border-bottom: var(--border-thin) solid #10475a;
+    background: #23393C url("../common/images/misc/headers.jpg");
 }
 
 /* Settings Table */

@@ -23,7 +23,6 @@ if (!function_exists('apply_manager_style_defaults')) {
             'iconEventLog' => 1,
             'iconSysInfo' => 1,
             'iconHelp' => 1,
-            'manager_menu_height' => 86,
         ], $overrides);
 
         $configPath = "{$themePath}/config.php";
@@ -37,13 +36,6 @@ if (!function_exists('apply_manager_style_defaults')) {
         // ホーム画面の部品。テーマに welcome.php があればそれを、無ければ共通のものを使う
         $welcomePath = "{$themePath}/welcome.php";
         include_once is_file($welcomePath) ? $welcomePath : __DIR__ . '/welcome.php';
-
-        if ($config['manager_menu_height'] !== null) {
-            $menuHeight = (int)$config['manager_menu_height'];
-            if (config('manager_menu_height') === null || (int)config('manager_menu_height') < $menuHeight) {
-                $modx->config['manager_menu_height'] = (string)$menuHeight;
-            }
-        }
 
         if ($config['tab_your_info'] == 1) tabYourInfo();
         if ($config['tab_online'] == 1) tabOnlineUser();

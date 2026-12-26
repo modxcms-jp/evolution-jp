@@ -110,8 +110,6 @@
     --color-section-border: #d9d9d9;
 
     /* Component Colors - Navigation */
-    --color-nav-subnav-start: var(--gray-750);
-    --color-nav-subnav-end: var(--gray-800);
     --color-nav-link: #b4b4b4;
     --color-nav-link-hover: #fff;
     --color-nav-border: #525252;
@@ -171,9 +169,6 @@
     --color-tab-border: var(--gray-400);
 
     /* Component Specific - Sizes */
-    --topnav-item-height: 32px;
-    --topnav-gap: 4px;
-    --subnav-horizontal-padding: 16px;
 
     /* セクション（common/sections.css が読む） */
     --section-header-border: var(--border-thin) solid var(--color-border-default);
@@ -359,38 +354,10 @@ input[type="button"] {
    ============================================================================ */
 #topMenu {
     background: url("../common/images/misc/headers.jpg") repeat scroll 0 0 #23393C;
-    /* 上のメニュー（common/topmenu.css） */
-    --topnav-padding-top: 6px;
-    --topnav-item-height: 25px;
-    --subnav-height: 19px;
-    --topnav-subnav-padding-y: 3px;
+    /* ヘッダーの項目（common/topmenu.css） */
     --topnav-link-color: #A4B8B6;
     --topnav-link-hover-color: #fff;
-    --topnav-item-radius: 5px 5px 0 0;
-    --topnav-link-hover-bg: transparent;
-    --topnav-link-hover-border-color: transparent;
-    --topnav-link-active-bg: #616161;
-    --topnav-link-active-border-color: transparent;
-    --topnav-subnav-bg: linear-gradient(var(--color-nav-subnav-start), var(--color-nav-subnav-end));
-    --topnav-subnav-border-color: var(--gray-600) transparent;
-    --topnav-sublink-color: #fff;
-    --topnav-sublink-radius: 0;
-    --topnav-sublink-hover-bg: transparent;
-    --topnav-sublink-pressed-color: #ccc;
-    /* 右上のユーザー情報（common/topmenu.css） */
-    --supplemental-nav-padding-x: 0;
-    --supplemental-nav-bg: transparent;
-    --supplemental-nav-color: #89939e;
-}/* 選んでいる項目の立体の影と、文字の影 */
-#nav > li.active > a {
-    box-shadow: 0 var(--border-thin) 0 var(--gray-500) inset, var(--border-thin) var(--border-thin) 2px rgba(0, 0, 0, .9);
-    text-shadow: 0 -1px 0 var(--gray-850);
-    /* 外側の影は、サブメニューの帯にかかる下側だけ切る */
-    clip-path: inset(-4px -4px 0 -4px);
-}
-
-#nav > li > ul.subnav a:is(:hover, [aria-current="page"]) {
-    text-shadow: 0 0 2px #fff;
+    --topnav-link-hover-bg: rgba(255, 255, 255, .12);
 }
 
 /* ============================================================================

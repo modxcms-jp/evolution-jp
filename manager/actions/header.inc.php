@@ -38,7 +38,6 @@ require_once MODX_MANAGER_PATH . 'media/browser/evo/lib/BrowserModules.php';
     ?>
     <style>
         :root {
-            --shell-menu-height: <?= (int)$modx->config('manager_menu_height', 58) ?>px;
             --shell-tree-width: <?= (int)$modx->config('manager_tree_width', 260) ?>px;
 <?php if ($treeNarrow): ?>
             --shell-tree-narrow: <?= $treeNarrow ?>;
