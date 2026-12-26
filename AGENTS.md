@@ -201,7 +201,7 @@ fix(db): 実行直前でエスケープ処理を統一
 * AGENTS.md は **判断基準・ワークフローを記載（詳細手順は docs へ、スキルの詳細は各 SKILL.md へ分離）**
 * ExecPlan は `.agent/plans/` に格納
 * タスクの状態・時期・依存は GitHub の Issue とマイルストーンで表す（`assets/docs/release-process.md` の「マイルストーン」）。リポジトリにタスクの一覧を置かない
-* ExecPlan 完了処理プロトコル（skill:complete 含む）は `.agent/PLANS.md` を正本とする
+* ExecPlan 完了処理プロトコルは `.agent/PLANS.md` を正本とする
 * AIランタイム分担と共有スキル本文の位置づけは `assets/docs/ai-runtime-governance.md` を正本とする
 
 ---

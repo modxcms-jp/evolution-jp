@@ -17,9 +17,6 @@ CLAUDE.md export-ignore
 SECURITY.md export-ignore
 compose.yml export-ignore
 manager/docker/ export-ignore
-# CLI の skill:* は .agent/（配布しない）を前提にした開発用のコマンド
-manager/includes/cli/commands/skill-*.php export-ignore
-manager/includes/cli/skill-lib.php export-ignore
 # 開発用のテストと依存（PHPUnit）。配布 zip に入れない
 /tests/ export-ignore
 /vendor/ export-ignore

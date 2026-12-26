@@ -68,18 +68,10 @@ ExecPlan を作らなかったタスクは、Issue が閉じれば完了処理�
 1. ExecPlan の `Issue:` の Issue がすべて閉じたことを確かめ、実装と検証の完了を明示し、完了処理を進める前にユーザー確認を取る
 2. ユーザー確認後にのみ、完了した ExecPlan を `.agent/plans/archive/` へ移動する
 3. アーカイブ時はファイル名先頭の日付を完了日（`YYYY-MM-DD`）へ更新する
-4. **スキル成長ループ**（アプリコンテナに対してホストから実行する）:
-   - 4-1. `skill:init` が未実行の場合は先に実行する:
-     `docker compose exec <app-service> php evo.php skill:init --plan=<plan_id> --skill=<skill-name>`
-     （`<skill-name>` は例: `project-worker`）
-   - 4-2. `<run_id>` を確認する（`--skill` で絞り込み、先頭の未アーカイブ run を採用する）:
-     `docker compose exec <app-service> php evo.php skill:status --plan=<plan_id> --skill=<skill-name>`
-   - 4-3. 完了処理を実行する（整合検証・次 run 雛形作成・現 run の完了マーク）:
-     `docker compose exec <app-service> php evo.php skill:complete --plan=<plan_id> --run-id=<run_id> --strict`
-   - 4-4. `learning.json` と `proposal.json` を読み、得られた学びと反映候補を簡潔に提示する
-   - 4-5. 提示後に、`この学びをスキルへ反映しますか？ はい・いいえ` と 1 問だけ確認する
-   - 4-6. `はい` の場合のみ、`proposal-first` を維持したまま対象 skill / references / scripts への反映作業を進める
-   - 4-7. `いいえ` の場合は run artifact を保存したまま終了し、自動反映は行わない
+4. 作業で得た学びがあれば、次の順に残し先を選んで本人に提案し、認められたものだけを別の PR で反映する（無ければ何もしない）
+   - 機械で確かめられるもの: lint かテストにする
+   - 技術的な事実や決まり: 主題に合う `assets/docs/` の文書に書く
+   - 進め方の決まり: スキルか役割の定義に書く。同じ失敗が繰り返されたか、1 回でも取り返しがつかないときに限る。足すときは、重なる決まりや要らなくなった決まりを同じ PR で削る
 
 ## 成功基準
 

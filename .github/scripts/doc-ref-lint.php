@@ -3,7 +3,7 @@
  * ドキュメントから存在しないファイルへの参照を検出する（Issue #2194）。
  *
  * 対象: assets/docs/・.claude/skills/・.codex/skills/・.agent/ 以下の *.md と AGENTS.md。
- * .agent/plans/・.agent/runs/ は過去の記録なので見ない。
+ * .agent/plans/ は過去の記録なので見ない。
  * バッククォートで囲んだパス:
  *   パスとして読む条件は、スラッシュを含み、ファイル名が既知の拡張子で終わる（または . で始まる）こと。
  *   読まないもの: URL、<...>・{...}・*・$ を含むもの、~ や .. を含むもの、ブランチ名のように拡張子が既知でないもの。
@@ -53,9 +53,6 @@ $allow = [
     ],
     '.claude/skills/doc-maintainer/SKILL.md' => [
         'doc-maintainer/SKILL.md' => 'パス表記ゆれの例',
-    ],
-    '.claude/skills/exec-plan-runner/SKILL.md' => [
-        'manager/includes/config.inc.php' => 'インストールが作る設定ファイル（リポジトリには無い）',
     ],
     '.claude/skills/exec-plan/SKILL.md' => [
         '.agent/plans/YYYY-MM-DD-task-name.md' => '名前の付け方の例',
@@ -147,7 +144,7 @@ foreach (['assets/docs', '.claude/skills', '.codex/skills', '.agent'] as $dir) {
         if (!$f->isFile() || substr($rel, -3) !== '.md') {
             continue;
         }
-        if (strpos($rel, '.agent/plans/') === 0 || strpos($rel, '.agent/runs/') === 0) {
+        if (strpos($rel, '.agent/plans/') === 0) {
             continue;
         }
         $files[] = $rel;
