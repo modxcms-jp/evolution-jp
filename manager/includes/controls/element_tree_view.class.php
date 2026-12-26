@@ -6,7 +6,7 @@ require_once MODX_CORE_PATH . 'element_list.class.inc.php';
  * エレメントツリー（manager/frames/elements.php）の行を HTML にする（manager/frames/element_nodes.php が使う）。
  * 並びは 種類 → カテゴリー → 名前。カテゴリーの無いものは、種類の直下のカテゴリーの後ろに置く。
  * 行の形は evo-tree.js の先頭の説明のとおり。鍵（data-id）は、種類が「chunk」、カテゴリーが「chunk:c5」、エレメントが「chunk:12」。
- * data-url は、名前を押したときに本文に開く画面（カテゴリーには無い）
+ * data-url は、名前を押したときに本文に開く画面（カテゴリーには無い）。data-type はエレメントの行だけにあり、使われていなければ data-inactive も付く
  */
 final class ElementTreeView
 {
@@ -88,6 +88,7 @@ final class ElementTreeView
         $description = trim(strip_tags((string) $row['description']));
         return $this->node([
             'key' => "{$type}:{$row['id']}",
+            'type' => $type,
             'url' => EvoElementList::editUrl($type, (int) $row['id']),
             'icon' => style("icons_{$definition['list']['icon']}"),
             'name' => $row['name'],
@@ -99,13 +100,14 @@ final class ElementTreeView
     /**
      * 1 行。children のキーがあれば開閉できる行にする
      *
-     * @param array $node key・icon・name のほか、url・title・count・inactive・action（HTML）・open・children（HTML）。HTML のほかはエスケープ前
+     * @param array $node key・icon・name のほか、url・title・count・type・inactive・action（HTML）・open・children（HTML）。HTML のほかはエスケープ前
      */
     private function node(array $node): string
     {
         $folder = isset($node['children']);
         $boxId = 'elementNodes-' . str_replace(':', '-', $node['key']);
-        return '<div class="tree-node" data-id="' . hsc($node['key']) . '"' . (isset($node['url']) ? ' data-url="' . hsc($node['url']) . '"' : '') . '>'
+        return '<div class="tree-node" data-id="' . hsc($node['key']) . '"' . (isset($node['url']) ? ' data-url="' . hsc($node['url']) . '"' : '')
+            . (isset($node['type']) ? ' data-type="' . hsc($node['type']) . '"' : '') . (empty($node['inactive']) ? '' : ' data-inactive') . '>'
             . '<div class="tree-row' . ($folder ? '' : ' is-leaf') . '" role="treeitem" tabindex="-1"'
             . ($folder ? ' aria-expanded="' . ($node['open'] ? 'true' : 'false') . '" aria-owns="' . hsc($boxId) . '"' : '') . '>'
             . ($folder ? '<span class="tree-toggle" aria-hidden="true"></span>' : '')

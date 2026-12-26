@@ -9,7 +9,19 @@ include_once MODX_CORE_PATH . 'controls/contextmenu.php';
 
 $elementTypes = array_keys(EvoElementList::entrances());
 // 種類 => 編集の画面の番号（今開いているエレメントの行を探す）と、一覧・編集・カテゴリーの画面の番号（保存のあとに読み直す）
-$elementTreeConfig = ['edit' => [], 'list' => [], 'screens' => [EvoFormFlow::screen('category', 'close')]];
+$elementTreeConfig = [
+    'edit' => [],
+    'list' => [],
+    'screens' => [EvoFormFlow::screen('category', 'close')],
+    'menu' => [],
+    'rtl' => globalv('modx_textdir') === 'rtl',
+    'text' => [
+        'unsaved' => lang('element_tree_unsaved'),
+        'failed' => lang('element_tree_failed'),
+        'category' => lang('element_op_category_choose'),
+    ],
+];
+$elementRowMenus = '';
 $elementMenu = (new ContextMenu('evoElementMenu', 180))->forButton();
 $hasElementMenu = false;
 foreach ($elementTypes as $type) {
@@ -20,6 +32,26 @@ foreach ($elementTypes as $type) {
     if ($newUrl !== null) {
         $elementMenu->addLink(lang(EvoElementTypes::get($type)['list']['new_label']), $newUrl);
         $hasElementMenu = true;
+    }
+    // 行のメニュー。項目は種類と権限で違うので、種類ごとに 1 つ描く。確認の文の {name} は element-tree.js が名前に置き換える
+    $rowMenu = new ContextMenu("evoElementRowMenu-{$type}", 180);
+    $rowMenu->addTitle();
+    $rowMenu->addItems(EvoElementList::menuItems($type, EvoElementList::treeMenuOperations($type)), 'EvoElementTree.menu');
+    $elementRowMenus .= $rowMenu->render();
+    $elementTreeConfig['menu'][$type] = ['hide' => EvoElementList::menuHide($type), 'operations' => [
+        'duplicate' => [
+            'url' => EvoFormFlow::url(['a' => EvoElementTypes::get($type)['actions']['duplicate'], 'format' => 'json']),
+            'title' => lang('duplicate'),
+            'confirm' => sprintf(lang('element_list_confirm_duplicate'), '{name}'),
+        ],
+    ]];
+    foreach (EvoElementList::treeMenuOperations($type) as $name => $operation) {
+        $elementTreeConfig['menu'][$type]['operations'][$name] = [
+            'url' => EvoFormFlow::url(['a' => 144, 'type' => $type, 'op' => $name, 'format' => 'json']),
+            'title' => lang($operation['label']),
+            'confirm' => isset($operation['confirm_one']) ? sprintf(lang($operation['confirm_one']), '{name}') : '',
+            'reload' => !empty($operation['refresh']),
+        ];
     }
 }
 if (manager()->canOpenRoute(143)) {
@@ -44,6 +76,7 @@ if (manager()->canOpenRoute(143)) {
             </div>
         </div>
     </div>
+    <?= $elementRowMenus ?>
     <script src="<?= manager_asset('media/script/element-tree.js') ?>"></script>
     <script>EvoElementTree.init();</script>
 <?php } ?>

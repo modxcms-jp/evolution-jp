@@ -74,12 +74,13 @@ final class EvoElementList
     }
 
     /**
-     * 行のメニューの項目（編集・複製｜状態の切り替え｜削除）。今の利用者の権限で出せるものだけ。
+     * 行のメニューの項目（編集・複製｜状態の切り替え・カテゴリーの変更｜削除）。今の利用者の権限で出せるものだけ。
      * 返す形は DocumentMenu::items() と同じ（key・text・icon・separator）。key は edit・duplicate・操作の名前
      *
+     * @param array[] $menuOperations 入れる操作。一覧の行は menuOperations()、エレメントツリーの行は treeMenuOperations()
      * @return array[]
      */
-    public static function menuItems(string $type): array
+    public static function menuItems(string $type, array $menuOperations): array
     {
         $definition = self::definition($type);
         $entries = [['edit', 'edit', lang('edit'), style('icons_edit_document')]];
@@ -87,7 +88,7 @@ final class EvoElementList
             $entries[] = ['edit', 'duplicate', lang('duplicate'), style('icons_resource_duplicate')];
         }
         $operations = EvoElementOperation::available($type);
-        foreach (self::menuOperations($type) as $name => $operation) {
+        foreach ($menuOperations as $name => $operation) {
             if (isset($operations[$name])) {
                 $entries[] = [$name === 'delete' ? 'delete' : 'state', $name, lang($operation['label']), style($operation['icon'])];
             }
@@ -101,10 +102,16 @@ final class EvoElementList
         return $items;
     }
 
-    /** 行のメニューに入れる操作（カテゴリーの変更は帯だけ） */
+    /** 一覧の行のメニューに入れる操作（カテゴリーの変更は帯だけ） */
     public static function menuOperations(string $type): array
     {
         return array_diff_key(EvoElementTypes::operations($type), ['category' => true]);
+    }
+
+    /** エレメントツリーの行のメニューに入れる操作（削除は一覧と編集画面だけ） */
+    public static function treeMenuOperations(string $type): array
+    {
+        return array_diff_key(EvoElementTypes::operations($type), ['delete' => true]);
     }
 
     /**

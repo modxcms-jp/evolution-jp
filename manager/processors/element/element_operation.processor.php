@@ -3,6 +3,9 @@
 // URL: index.php?a=144&type=<種類>&op=<操作>&<一覧の状態（q・category・page・orderby・orderdir）>
 // POST: batch[]（エレメントの id）、to_category（カテゴリーの変更だけ）、force（確認の画面から。テンプレート変数の値の確認だけを省く）。
 // 操作できないもの（使用中・編集中など）が混ざるときと、値のあるテンプレート変数を消すときは、何も変えずに確認の画面を出す。
+// format=json を付けると、画面を移らずに結果を JSON（ok・message・reload）で返す（エレメントツリーの行のメニュー。element-tree.js）。
+// このときは確認の画面を出さず、操作できないものが 1 つでもあれば、何も変えずに理由を返す（削除には使わない）。
+// reload: true なら、知らせは画面ごと読み直したあとに出る。
 // 管理操作ログは 1 件ごとに書くので、index.php の末尾の ID の無い 1 行は書かない（index.php の記録しない番号）
 if (!isset($modx) || !evo()->isLoggedin()) {
     exit;
@@ -34,6 +37,7 @@ if (!$ids) {
 
 $noun = lang($definition['title']);
 $opLabel = lang($operation['label']);
+$asJson = $op !== 'delete' && get_choicevar('format', ['json'], '') === 'json';
 $returnUrl = EvoElementList::returnUrl($type, !empty($operation['refresh']));
 
 $category = 0;
@@ -44,6 +48,10 @@ if ($op === 'category') {
         db()->select('COUNT(*)', '[+prefix+]categories', where('id', '=', $target))
     ) > 0);
     if (!$exists) {
+        if ($asJson) {
+            elementOperationJson(false, lang('category_not_found'));
+            return;
+        }
         manager()->noticeDialog(hsc(lang('category_not_found')), $opLabel);
         header('Location: ' . $returnUrl);
         return;
@@ -52,6 +60,10 @@ if ($op === 'category') {
 }
 
 $problems = EvoElementOperation::problems($type, $op, $ids);
+if ($asJson && $problems) {
+    elementOperationJson(false, implode("\n", $problems));
+    return;
+}
 $operable = array_values(array_diff($ids, array_keys($problems)));
 $usage = [];
 if ($op === 'delete' && $type === 'tmplvar' && $operable && !post_boolvar('force')) {
@@ -161,6 +173,19 @@ $done = EvoElementOperation::run($type, $op, $operable, $category, function ($id
         $name
     );
 });
+if ($asJson) {
+    if ($done < count($operable)) {
+        elementOperationJson(false, sprintf(lang('element_op_stopped'), count($operable), $done));
+        return;
+    }
+    $message = sprintf(lang($operation['notice']), $done, $noun);
+    $reload = !empty($operation['refresh']);
+    if ($reload) {
+        manager()->notice($message);
+    }
+    elementOperationJson(true, $message, $reload);
+    return;
+}
 if ($done < count($operable)) {
     manager()->noticeDialog(hsc(sprintf(lang('element_op_stopped'), count($operable), $done)), $opLabel);
 }
@@ -168,3 +193,9 @@ if ($done) {
     manager()->notice(sprintf(lang($operation['notice']), $done, $noun));
 }
 header('Location: ' . $returnUrl);
+
+function elementOperationJson(bool $ok, string $message, bool $reload = false): void
+{
+    header('Content-Type: application/json; charset=UTF-8');
+    echo js_value(['ok' => $ok, 'message' => $message, 'reload' => $reload]);
+}

@@ -134,7 +134,7 @@ if ($rows) {
         ];
     }
     $cm = new ContextMenu($menuId, 160);
-    $cm->addItems(EvoElementList::menuItems($type), 'EvoElementList.menu');
+    $cm->addItems(EvoElementList::menuItems($type, EvoElementList::menuOperations($type)), 'EvoElementList.menu');
     $menuHtml = $cm->render();
     $menuScript = sprintf(
         '<script type="text/javascript">EvoElementList.initMenu(%s);</script>',
