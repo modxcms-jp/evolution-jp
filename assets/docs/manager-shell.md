@@ -7,11 +7,14 @@
 
 | 部品 | 描く場所 | ルート要素 |
 | --- | --- | --- |
-| メニュー | `manager/frames/menu.php` | `<header id="topMenu">` |
+| メニュー | `manager/frames/menu.php`（動きは `manager/media/script/shell-menu.js`） | `<header id="topMenu">` |
+| サイドバー | `header.inc.php` | `<div id="evoSidebar">`（中にツリーを置く） |
 | ツリー | `manager/frames/tree.php`（行は `manager/frames/nodes.php`。問い合わせと HTML は `manager/includes/controls/resource_tree_view.class.php` の `ResourceTreeView`） | `<aside id="treePane">` |
 | 本文 | 各アクション | `<main id="mainPane">`（`header.inc.php` が開き、`footer.inc.php` が閉じる） |
 
 - `manager/actions/header.inc.php` が、メニューとツリーを部品として読み込み、本文の前に描く。`?chromeless=1` の画面と QuickManager の埋め込みでは、メニューとツリーを描かない（body に `evo-shell` が付かない）。
+- 左の欄の幅・開閉・「細くする」設定・本文との境目の線は、サイドバー `#evoSidebar` が受け持つ。縦のスクロールは、中の区画（`#treePane`）がする。部品の読み直しは区画だけを差し替え、`#evoSidebar` は残る。
+- メニューの JS に渡す文言は、`#topMenu` の `data-menu-text`（JSON）に出す。`shell-menu.js` はページを読んだときに 1 回だけ動く。メニューの読み直しで動くのは `#topMenu` の中の script だけなので、描き直したあとの初期化はそこから `initMenuState()` を呼ぶ。
 - 画面の移動は `manager/media/script/shell.js`（`EvoShell`）が受け持つ。`X-Evo-Shell: 1` を付けて要求し、`#mainPane` だけを差し替える（応答は `X-Evo-Pane: 1` の断片）。
 - 完全な HTML（`<html>`）を返す画面（外部のモジュールなど。`a=112`）は、`replaceDocument()` が文書ごと差し替える。GET で画面を移るときは `pushState` で応答先の URL を積み、直前の管理画面の項目を残す（リダイレクトしない POST・戻る／進むでは `replaceState`）。差し替えると `document.open()` で window のリスナーが消えるので、`popstate` を受け、URL（ハッシュを除く）が変わったら `location.reload()` する。戻るでその URL の管理画面を読み直し、進むでは読み直した管理画面のシェルが `navigate()` で取り直す。どちらもモジュールは 1 回だけ動く。断片を返すモジュール（同梱の docmanager など）はシェルの中に出る。ただし、モジュールの画面を全体で読み込んだあと（F5、モジュールの中でリンク・フォームで移ってから戻ったとき）の「戻る」では、読み込んだ画面に `popstate` のリスナーが無いので、URL だけが変わって管理画面に戻らない（F5 で戻る）。
 - 差し替えた断片の `<script>` を実行し終わるまで、`#mainPane`（シェルのモーダルでは `#evoShellModalBody`）に `evo-pane-pending` を付けて隠す（`opacity: 0`）。`src` のある `<script>` の読み込みを待つ間に、タブの組み立てなど JS で整える前の HTML が一瞬描かれるのを防ぐ。非同期で後から整う部品（TinyMCE の初期化など）は待たない。
@@ -150,7 +153,7 @@ frameset 時代のコードは、`top.main`・`parent.tree`・`top.mainMenu` の
 | --- | --- | --- |
 | `window.main` | 自分の window（`window.main = window`） | `manager/actions/header.inc.php` |
 | `window.tree` | ツリーの状態（`ca`）と操作（`saveFolderState`・`restoreTree`・`expandTree`・`collapseTree`・`updateTree`・`reload`・`isInside`） | `manager/media/script/resource-tree.js` |
-| `window.mainMenu` | メニューの操作（`reloadtree`・`reloadmenu`・`hideTreeFrame`・`defaultTreeFrame`・`removeLocks`・`showWin`・`keepMeAlive`・`work`・`stopWork` など） | `manager/frames/menu.php` |
+| `window.mainMenu` | メニューの操作（`reloadtree`・`reloadmenu`・`hideTreeFrame`・`defaultTreeFrame`・`removeLocks`・`showWin`・`keepMeAlive`・`work`・`stopWork` など） | `manager/media/script/shell-menu.js` |
 
 - `target="main"` のリンク・フォームは、`target` の無いものと同じに扱う（`shell.js` の `hasOwnTarget()`）。完全な HTML に差し替わった画面にはシェルが無いので、`header.inc.php` が最上位の窓（iframe を除く）の `window.name` を `main` にしておく。差し替えても同じ窓なので名前は残り、モジュールの `target="main"` はそのタブへ届く（管理画面を経ずに URL を直接開いたタブでは届かず、新しいタブが開く）。
 - シェルでは `top`・`parent` も自分の window を指すので、`top.tree` や `parent.mainMenu` と書いたコードも同じものに届く。
