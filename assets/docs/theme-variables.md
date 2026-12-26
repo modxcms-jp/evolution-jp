@@ -155,7 +155,7 @@
 | 変数 | 意味 | 既定値（tree.css） |
 | --- | --- | --- |
 | `--tree-bg` / `--tree-shadow` | 欄（`div.treeframebody`）の地・影 | `#f7f7f7` / なし |
-| `--tree-pane-border` | 欄と本文の境目（`shell.css` の `#treePane` の右の枠） | `3px solid #f7f7f7` |
+| `--tree-pane-border` | 欄と本文の境目（`shell.css` の `#evoSidebar` の右の枠） | `3px solid #f7f7f7` |
 | `--tree-node-color` | 行の名前の文字の色。開閉の印も、この色（不透明度 0.7）で描く | `#000` |
 | `--tree-node-hover-bg` / `--tree-node-hover-color` / `--tree-node-radius` | 乗せた行の帯の地・名前の文字の色と、帯の角 | 文字の色を 5% に薄めた色 / `--tree-node-color` / `4px` |
 | `--tree-node-selected-bg` / `--tree-node-selected-color` | 選んでいる行の帯の地・名前の文字の色 | `--color-primary`（`#375665`）を 24% に薄めた色 / 乗せたときの文字の色 |

@@ -210,7 +210,10 @@ if (!$evoShellChromeless) {
         include_once $evoShellPartialPath;
     };
     $evoShellIncludePartial(MODX_MANAGER_PATH . 'frames/menu.php');
+    // サイドバー。幅・開閉・細くする設定はこの箱が受け持ち、中の区画（今は #treePane）がそれぞれスクロールする（shell.css）
+    echo '<div id="evoSidebar">' . "\n";
     $evoShellIncludePartial(MODX_MANAGER_PATH . 'frames/tree.php');
+    echo '</div>' . "\n";
     unset($evoShellIncludePartial);
     // ツリーの欄の幅のつまみ。閉じているときは左端の帯になり、押すと開く（shell.js の initTreeResizer()）
     echo '<div id="evoTreeResizer" data-show-label="' . hsc(lang('show_tree')) . '" data-narrow-restore-label="' . hsc(lang('tree_narrow_restore_hint')) . '"></div>' . "\n";

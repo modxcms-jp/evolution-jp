@@ -1333,7 +1333,7 @@
 
     // ツリーを広げて見せているか（ホバーで元の幅へ戻している途中も含む）。width を省くと今の幅で見る
     function isTreeExpanded(width) {
-        const pane = document.getElementById('treePane');
+        const pane = document.getElementById('evoSidebar');
         const current = width === undefined ? (pane ? pane.getBoundingClientRect().width : 0) : width;
         return current > narrowTreeWidth() + 2;
     }
@@ -1341,7 +1341,7 @@
     // ツリーの上のボタンの並び（#treeMenu）が切れない幅。テーマでボタンの大きさが違うので、ドラッグを始めるときに測る
     function minTreeWidth() {
         const menu = document.getElementById('treeMenu');
-        const pane = document.getElementById('treePane');
+        const pane = document.getElementById('evoSidebar');
         if (!menu || !pane) {
             return TREE_WIDTH_MIN;
         }
@@ -1368,7 +1368,7 @@
         const min = narrow ? TREE_NARROW_WIDTH_MIN : minTreeWidth();
         const max = narrow ? Math.round(fullTreeWidth()) : 0;
         const setWidth = narrow ? setTreeNarrowWidth : setTreeWidth;
-        const pane = document.getElementById('treePane');
+        const pane = document.getElementById('evoSidebar');
         const startWidth = pane.getBoundingClientRect().width;
         // 押した位置と境目のずれ。つまみの当たりは境目より広いので、ポインターの位置そのものを幅にすると、押しただけで幅が飛ぶ
         const grab = e.clientX - startWidth;
@@ -1528,7 +1528,7 @@
         // 細くしているとき、境目に乗っただけではツリーを広げない（shell.css）。ただし広げて見せている途中で境目へ移ったときは、
         // 縮めると境目が逃げてつかめないので、離れるまで広げたままにする
         new ResizeObserver(function () {
-            const pane = document.getElementById('treePane');
+            const pane = document.getElementById('evoSidebar');
             lastTreeWidth = pane ? pane.getBoundingClientRect().width : 0;
         }).observe(document.getElementById('mainPane'));
         handle.addEventListener('pointerenter', function () {
