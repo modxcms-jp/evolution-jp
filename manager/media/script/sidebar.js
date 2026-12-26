@@ -31,18 +31,22 @@
             // モジュールが 1 つも無くなったなど、選んでいた区画を使えなくなった
             view = DEFAULT_VIEW;
         }
+        let shown = null;
         document.querySelectorAll('#evoSidebar > [data-sidebar-view]').forEach(function (el) {
             const name = el.dataset.sidebarView;
             if (!el.hidden && name !== view) {
                 scrolls[name] = el.scrollTop;
             }
-            const shown = el.hidden && name === view;
-            el.hidden = name !== view;
-            if (shown) {
-                el.scrollTop = scrolls[name] || 0;
-                document.dispatchEvent(new CustomEvent('evosidebar:shown', { detail: { view: name } }));
+            if (el.hidden && name === view) {
+                shown = el;
             }
+            el.hidden = name !== view;
         });
+        // ほかの区画を隠し終えてから。途中では、出した区画の高さが決まっていない
+        if (shown) {
+            shown.scrollTop = scrolls[view] || 0;
+            document.dispatchEvent(new CustomEvent('evosidebar:shown', { detail: { view: view } }));
+        }
         document.querySelectorAll('#evoActivityBar [data-sidebar-show]').forEach(function (el) {
             el.setAttribute('aria-pressed', String(el.dataset.sidebarShow === view && !isClosed()));
         });
