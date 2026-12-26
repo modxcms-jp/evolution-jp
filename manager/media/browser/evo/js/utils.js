@@ -75,13 +75,19 @@ function lineIcon(path, size, attrs) {
         (size > 24 ? '.85' : '1.25') + '" stroke-linecap="round" stroke-linejoin="round"' + (attrs || '') + '><path d="' + path + '"/></svg>';
 }
 
-// フォルダーだけ塗る(色は filebrowser.css の .evo-fb-folder-icon)
+// フォルダーとファイルは面で描く。形は images/tree/ の folder.svg・page.svg と同じ(色は filebrowser.css の .evo-fb-folder-icon・.evo-fb-file-icon)
+function solidIcon(content, size, className) {
+    return '<svg viewBox="0 0 16 16" width="' + size + '" height="' + size + '" aria-hidden="true" class="' + className + '">' + content + '</svg>';
+}
+
 export function folderIcon(size) {
-    return lineIcon('M1.75 3.75c0-.55.45-1 1-1h3.4l1.5 1.75h5.6c.55 0 1 .45 1 1v6.75c0 .55-.45 1-1 1H2.75c-.55 0-1-.45-1-1z', size, ' class="evo-fb-folder-icon"');
+    return solidIcon('<path d="M1.5 3.6c0-.6.5-1.1 1.1-1.1h3.5l1.5 1.7h5.8c.6 0 1.1.5 1.1 1.1v7.1c0 .6-.5 1.1-1.1 1.1H2.6c-.6 0-1.1-.5-1.1-1.1z"/>', size, 'evo-fb-folder-icon');
 }
 
 export function fileIcon(size) {
-    return lineIcon('M4 1.75h5.2L12.5 5v9.25h-8.5zM9 1.9V5.2h3.4M6 8h4.5M6 10.5h4.5', size);
+    return solidIcon('<path d="M4 1.5h5.1l3.9 3.9v8.3a.8.8 0 0 1-.8.8H4a.8.8 0 0 1-.8-.8V2.3a.8.8 0 0 1 .8-.8z"/>' +
+        '<path d="M9.1 1.5 13 5.4H9.9a.8.8 0 0 1-.8-.8z" fill="#fff" fill-opacity=".5"/>' +
+        '<path d="M5.7 8h4.8M5.7 10.8h4.8" stroke="#fff" stroke-width="1" stroke-linecap="round"/>', size, 'evo-fb-file-icon');
 }
 
 export const ICON_TREE_ARROW = lineIcon('M6 3.5 10.5 8 6 12.5', 12);

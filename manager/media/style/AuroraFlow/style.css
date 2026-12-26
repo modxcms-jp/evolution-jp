@@ -485,7 +485,17 @@ li::marker {
     outline-offset: -2px;
 }
 
-/* -------------------------[ Welcome Page ]--- */
+/* ダッシュボード。枠はタブにつながるパネルの 1 つだけにし、中は見出しの下線で区切る */
+#welcomePane {
+    --section-header-bg: none;
+    --section-header-border: 0;
+    --section-header-border-bottom: 1px solid #e5e5e5;
+    --section-header-radius: 0;
+    --section-header-padding: 0 0 12px;
+    --section-body-bg: none;
+    --section-body-border: 0;
+    --section-body-padding: 12px 0 0;
+}
 
 .pagination li a,
 .pagination li span {

@@ -193,6 +193,7 @@
 - 帯と本体の区切りは、帯の下の枠か本体の上の枠のどちらかで作る。RevoClassic・RevoStyle は帯の下の枠を消す（`--section-header-border-bottom: none`）。AuroraFlow・SoftSlate は帯のすぐ後の本体の上の枠を消し、角を下だけ丸める（`--section-joined-body-*`）。RubberWhite は本体の上の枠をいつも消す（`--section-body-border-top: none`）
 - `--color-section-*` は色の契約（上の「変数の一覧」）。箱の地（`--section-body-bg`）の既定は `--color-section-bg` なので、単色の地のテーマは `--color-section-bg` だけを決めればよい。`.section` の中の本体だけ別の地にするときは `--section-box-bg` を使う
 - 一部のテーマにしかない飾り（RubberWhite のタブの中の見出しと本体の枠の色）は、テーマの規則に書く
+- RevoClassic・AuroraFlow・SoftSlate・RevoStyle は、ダッシュボードのタブの組（`#welcomePane`）で同じ変数を決め直し、枠をタブにつながるパネルの 1 つだけにする（見出しは下線だけ、本体は枠も地も持たない）
 
 | 変数 | 意味 | 既定値（sections.css） |
 | --- | --- | --- |
@@ -291,7 +292,7 @@
 | `--okmsg-border-color` | 成功のメッセージ（`.okmsg`）の枠の色（地は `--color-success-bg`。notice.css の知らせも同じ） | `--color-success-light` |
 | `--color-error-bg` | 失敗のメッセージ（`.errmsg`）の地の色（枠は `--color-error`） | `#fff0f0` |
 | `--overhead-warning-color` / `--access-private-color` / `--label-disabled-color` / `--resource-description-color` / `--tree-protected-color` / `--disabled-plugin-color` | 状態を色で示す文字の色 | `#990033` / `#821517` / `#ccc` / `#777` / `#40409c` / `#aaa` |
-| `--dashboard-link-color` / `--dashboard-link-hover-color` | ダッシュボードのボタンの名前の色・乗せたときの色 | `--gray-900` / `gray` |
+| `--dashboard-link-color` / `--dashboard-link-hover-color` / `--dashboard-link-hover-bg` | ダッシュボードのボタンの名前の色・乗せたときの名前の色と地 | `--gray-900` / `--dashboard-link-color` / 名前の色の 8% |
 
 ## 新しいテーマを作るとき
 

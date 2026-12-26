@@ -623,34 +623,54 @@ form#mutate fieldset#settings_page_settings select {
     width: 350px;
 }
 
-/* ダッシュボードのアイコンのボタン（welcome.tpl）。行ごとに折り返して並べ、ボタンの中はアイコンと名前を縦に並べる。
-   大きさと間は全テーマ共通。名前の色はテーマが --dashboard-link-color・--dashboard-link-hover-color で決める */
+/* ダッシュボードのアイコンのボタン（welcome.tpl）。同じ幅のマスに並べ、画面の幅で折り返す。マス全体が押せる。
+   大きさと間は全テーマ共通。名前の色と乗せたときの地は、テーマが --dashboard-link-* で決める */
 .dashboard-buttons {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 2px 12px;
-    margin-bottom: 12px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, 128px);
+    gap: 4px;
 }
 
-.dashboard-buttons:last-child {
-    margin-bottom: 0;
+/* まとまりの間も、マスの間と同じだけ空ける */
+.dashboard-buttons + .dashboard-buttons {
+    margin-top: 4px;
 }
 
 .dashboard-button {
-    display: inline-flex;
+    display: flex;
+    min-width: 0;
     text-align: center;
 }
 
 a.dashboard-link {
     display: flex;
+    flex: 1;
     flex-direction: column;
     align-items: center;
+    gap: 4px;
+    box-sizing: border-box;
+    min-width: 0;
+    padding: 8px 2px;
+    border-radius: 4px;
     color: var(--dashboard-link-color, var(--gray-900, #333));
-    font-weight: bold;
+    overflow-wrap: anywhere;
 }
 
 a.dashboard-link:hover {
-    color: var(--dashboard-link-hover-color, gray);
+    background: var(--dashboard-link-hover-bg, color-mix(in srgb, currentColor 8%, transparent));
+    color: var(--dashboard-link-hover-color, var(--dashboard-link-color, var(--gray-900, #333)));
+}
+
+a.dashboard-link:focus-visible {
+    outline: 2px solid var(--button-focus-ring-color, var(--color-text-primary, #333));
+    outline-offset: -2px;
+}
+
+/* モジュールのアイコンは大きさがまちまちなので、同じ枠に収める（小さい画像は拡大しない） */
+a.dashboard-link img {
+    width: 32px;
+    height: 32px;
+    object-fit: scale-down;
 }
 
 a.dashboard-link,

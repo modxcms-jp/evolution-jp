@@ -79,7 +79,7 @@ if (!function_exists('apply_manager_style_defaults')) {
             $_style[$key] = '<img src="' . manager_style_image_file("icons/{$file}.svg") . '" alt="" />';
         }
 
-        // リソースのアイコン（ResourceIcon）。自前の images/ を持つテーマに無い画像は、共通の画像を使う
+        // リソースのアイコン（ResourceIcon。種類ごとの色の面で描き、枠線は付けない）。自前の images/ を持つテーマに無い画像は、共通の画像を使う
         foreach (
             [
                 'tree_folder' => 'folder',
@@ -139,7 +139,7 @@ if (!function_exists('apply_manager_style_defaults')) {
             $_style[$key] = manager_style_image_file("icons/{$file}.svg");
         }
 
-        // ダッシュボードの大きいアイコン（32×32。種類ごとの色と薄い塗り）
+        // ダッシュボードの大きいアイコン（32×32。種類ごとの色の面で描き、枠線は付けない）
         foreach (
             [
                 'icons_newdoc_large' => 'newdoc',

@@ -515,7 +515,7 @@ PR・Issue: #2144
 | `.settings`（グローバル設定・要素のプロパティ・プラグインの設定、ユーザー編集・パスワード変更、書き出しの表の class） | `.settings-table`（グローバル設定・ユーザーごとの設定・要素のプロパティ・プラグインの設定。TinyMCE 7 の設定の表も）、`.user-edit-table`（ユーザー・ウェブユーザーの編集、パスワード変更）、`.export-table`（サイトの書き出し） | 全幅・点線・見出しの幅などは、3 つの class に同じ CSS を当てているので、見た目は同じ。外のテーマが `.settings` で規則を足していたら、対象の表の class に書き換える。プラグインがイベント（`OnInterfaceSettingsRender` など）で `<table class="settings">` を出していると、全幅・行の間の点線・見出しの幅などが当たらなくなるので、`settings-table` に書き換える。`manager_welcome_tpl` などの外のテンプレートで表を作るときも同じ |
 | `.inputBox`（欄の幅をそろえる class） | `.field-fixed-width` | ユーザー・ウェブユーザーの編集、パスワード変更、リソース・要素の編集の欄などに付く。外のテーマ・モジュールが `.inputBox` の幅を決めていたら書き換える。ヘルパー `input_text_tag()`・`select_tag()`・`textarea_tag()` の既定の class も `inputBox` から `field-fixed-width` に変わった（`class` を渡せば従来どおりその値）。プラグインが `class="inputBox"` を出していると、幅の規則は当たらなくなる。移動先の `hidden` 欄と、ファイルブラウザのチェックボックスからは、効かない class を外した |
 | `.split`（編集画面の区切りの線） | `.form-divider` | 変数 `--split-display` は変えない（見せないテーマは `none`）。外のテーマが `.split` に規則を足していたら書き換える。ManagerManager のウィジェット（`mm_movefieldstotab`）・DocManager が出す区切りも `.form-divider` |
-| `.wm_buttons`・`.wm_button`・`a.hometblink`（ダッシュボードのボタン） | `.dashboard-buttons`・`.dashboard-button`・`a.dashboard-link` | 外のテーマの `welcome.tpl`・`welcome.php`（`manager_welcome_tpl` で差し替えたもの）が古い名前を出していると、共通の CSS が当たらなくなる。名前の色の変数 `--dashboard-link-color`・`--dashboard-link-hover-color` は変えない。SoftSlate の `.rtl` の規則も新しい名前になった |
+| `.wm_buttons`・`.wm_button`・`a.hometblink`（ダッシュボードのボタン） | `.dashboard-buttons`・`.dashboard-button`・`a.dashboard-link` | 外のテーマの `welcome.tpl`・`welcome.php`（`manager_welcome_tpl` で差し替えたもの）が古い名前を出していると、共通の CSS が当たらなくなる。名前の色の変数 `--dashboard-link-color`・`--dashboard-link-hover-color` は変えない。ボタンは `.dashboard-buttons` の一定幅のグリッドに並ぶ（float や margin での配置は要らない） |
 
 `ta`（本文の textarea の id）は、ManagerManager とリビジョンの保存が使うので、この整理に入れていない。
 
@@ -723,11 +723,11 @@ PR・Issue: #2356
 - 「残り N 件を表示」と空のフォルダーの行の画像は無くなった
 - 状態の字の色の既定値を濃くし、非公開は斜体でも表す（`theme-variables.md` の「ツリー」）
 
-PR・Issue: #2335・#2363
+PR・Issue: #2335・#2363・#2412
 
 ### ツリー以外のアイコン
 
-ツリーの上のボタンの帯・メニュー・ダッシュボード・各画面のボタン・ファイルブラウザーのアイコンを、リソースのアイコンと同じ線の SVG で描き直した。小さいアイコン（16×16）は灰色で、消す操作だけ赤。ダッシュボードの大きいアイコン（32×32）は、種類ごとの色と薄い塗りを付けた。警告: なし。
+ツリーの上のボタンの帯・メニュー・ダッシュボード・各画面のボタン・ファイルブラウザーのアイコンを、SVG で描き直した。描き方は、表すもので分ける。操作の小さいアイコン（16×16）は灰色の線で、消す操作だけ赤。ダッシュボードの大きいアイコン（32×32）と、ファイルブラウザーのフォルダー・ファイルは、リソースのアイコンと同じく種類ごとの色の面で、枠線は付けない。警告: なし。
 
 - `common/images/icons/` の PNG・GIF と `32x/` のフォルダー、`common/images/misc/` の日付の欄の画像（`date-icon.png`・`date-icon-focus.png`・`datefocus.gif`・`datenofocus.gif`）は無くなった。既存のサイトに残る画像は、アップデートのマイグレーションが消す（`EvoRetiredFiles` の `manager_icon_images`）。モジュールのアイコンやプラグインのメニューに `media/style/common/images/icons/` の PNG・GIF（information の png など）のパスを書いていると、画像が出なくなる。`info.svg` のような今の画像か、サイト側に置いた画像に替える
 - 自前の `images/icons/` を持つテーマは、`edit.svg` や、`large/` の中の `newdoc.svg` のような同じ名前の画像を置くとそれが使われ、無いものは共通の画像になる（判定は `manager_style_image_file()`。キーと画像の名前の対応は `manager/media/style/common/style.defaults.php`）
@@ -738,7 +738,7 @@ PR・Issue: #2335・#2363
 - `manager_welcome_tpl` で差し替えたダッシュボードのテンプレートに `[+style_icons_path+]error.png` があると、設定の確認の警告の画像が出なくなる。`[+configcheck_icon+]` に替える
 - ダッシュボードの MODX のロゴと、その画像（`common/images/misc/` の logo の png）を無くした。差し替えたテンプレートがロゴを出しているサイトのために、既存のサイトに残る画像は消さない
 
-PR・Issue: #2357
+PR・Issue: #2357・#2412
 
 ## 1.3 で消した・変えたもの
 
