@@ -169,7 +169,7 @@ Codex のレビューは、PR を開いたときと「@codex review」のコメ�
 | 場所 | 省く確認 | runner での扱い |
 |---|---|---|
 | `.claude/skills/project-worker/SKILL.md` の `/handoff` | 「コミットして push しますか？」 | worker がコミットし、メインが push する |
-| `.claude/skills/issue-resolver/SKILL.md` の規則 4・14 と `implement-fix` の手順 1 | 調査報告へのエンジニア承認 | 承認を待たずに実装へ進む。調査の結果は PR 本文に書く。直し方が Issue の案と違えば止まる |
+| `.claude/skills/issue-resolver/SKILL.md` の規則 4・14 と `implement-fix` の手順 1 | 調査の結果へのエンジニア承認（規則 14 の条件に当たるとき） | 承認を待たずに実装へ進む。調査の結果は PR 本文に書く。直し方が Issue の案と違えば止まる |
 | `.claude/skills/exec-plan/SKILL.md` の `/create-plan` 手順 7 と「明示指示が必要」の規則 | 実装・ブランチ作成・コミット・PR 作成の前の明示指示 | runner の呼び出しを明示指示とみなす。ExecPlan を新しく作る必要が出たら止まる |
 | `.claude/skills/review-agent/SKILL.md` の規則 11・12 と `/resolve-review` のステップ 2・5・6 | 対応方針、push、GitHub への返信と resolved 化の確認 | 確認せずに進める。push と GitHub への書き込みはメインが行う |
 | `.agent/agents/reviewer.md` の「書き込み権限」 | GitHub への返信と resolved 化の前の確認 | reviewer は書かない。メインが確認せずに行う |
