@@ -2378,6 +2378,7 @@ function check(name, ok, detail = '') {
         await waitForIdle(page);
         const drawer = { wide: await drawerState() };
         await page.setViewportSize({ width: 900, height: 700 });
+        await page.waitForFunction(() => document.body.classList.contains('sidebar-drawer'));
         drawer.start = await drawerState();
         await drawerBtn.click();
         drawer.open = await drawerState();
@@ -2407,6 +2408,7 @@ function check(name, ok, detail = '') {
         await page.goto(config.manager + 'index.php?a=53');
         await waitForIdle(page);
         await page.setViewportSize(drawerViewport);
+        await page.waitForFunction(() => !document.body.classList.contains('sidebar-drawer'));
         drawer.back = await drawerState();
         check('狭い幅のサイドバー: 本文に重ねて開き、外側・Esc・画面の移動で閉じ、広げると元に戻る',
             drawer.start === 'closed:apart:58' && drawer.open === 'open:over:58'
