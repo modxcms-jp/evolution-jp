@@ -1,0 +1,169 @@
+/*
+ * 左の縦の帯（activity_bar.php の #evoActivityBar）と、サイドバーの区画の見出し・一覧（modules.php）。
+ * 帯の配置と幅は shell.css が決める。色はテーマが :root の --activity-bar-* で決める（theme-variables.md の「縦の帯」）。
+ * 一覧の行の色と角は、ツリーの行と同じ --tree-* を使う。
+ */
+@layer evo-components {
+    #evoActivityBar {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 2px;
+        padding: 4px 0;
+        overflow: hidden auto;
+        scrollbar-width: none;
+        border-inline-end: 1px solid var(--activity-bar-border-color, color-mix(in srgb, var(--color-text-primary, #333) 14%, transparent));
+        background: var(--activity-bar-bg, color-mix(in srgb, var(--color-primary, #375665) 10%, #f3f4f5));
+    }
+
+    .activity-bar__item {
+        position: relative;
+        display: flex;
+        flex: none;
+        align-items: center;
+        justify-content: center;
+        box-sizing: border-box;
+        width: 100%;
+        height: 42px;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        color: var(--activity-bar-color, color-mix(in srgb, var(--color-text-primary, #333) 72%, transparent));
+        cursor: pointer;
+    }
+
+    .activity-bar__item:is(:hover, [aria-pressed="true"], [aria-current="page"]) {
+        color: var(--activity-bar-active-color, var(--color-primary, #375665));
+    }
+
+    .activity-bar__item:hover {
+        background: var(--activity-bar-hover-bg, color-mix(in srgb, currentColor 8%, transparent));
+    }
+
+    .activity-bar__item[aria-pressed="true"] {
+        background: var(--activity-bar-active-bg, color-mix(in srgb, currentColor 14%, transparent));
+    }
+
+    /* 出している区画の印。帯の端に線を引く */
+    .activity-bar__item[aria-pressed="true"]::before {
+        content: "";
+        position: absolute;
+        inset-block: 0;
+        inset-inline-start: 0;
+        width: 3px;
+        background: currentColor;
+    }
+
+    .activity-bar__item:focus-visible {
+        outline: 2px solid var(--button-focus-ring-color, var(--color-text-primary, #333));
+        outline-offset: -3px;
+    }
+
+    .activity-bar__separator {
+        flex: none;
+        width: 24px;
+        margin: 4px auto;
+        border-top: 1px solid var(--activity-bar-border-color, color-mix(in srgb, var(--color-text-primary, #333) 14%, transparent));
+    }
+
+    /* アイコンは文字の色で塗る */
+    .activity-bar__icon,
+    .sidebar-list__icon {
+        flex: none;
+        background: currentColor;
+        -webkit-mask: var(--sidebar-icon) center / contain no-repeat;
+        mask: var(--sidebar-icon) center / contain no-repeat;
+    }
+
+    .activity-bar__icon {
+        width: 22px;
+        height: 22px;
+    }
+
+    .activity-bar__icon--resources { --sidebar-icon: url(images/icons/resources.svg); }
+    .activity-bar__icon--files { --sidebar-icon: url(images/icons/folder.svg); }
+    .activity-bar__icon--search { --sidebar-icon: url(images/icons/search.svg); }
+    .activity-bar__icon--modules,
+    .sidebar-list__icon { --sidebar-icon: url(images/icons/module.svg); }
+
+    .sidebar-heading {
+        display: flex;
+        align-items: center;
+        min-height: 26px;
+        color: var(--tree-node-color, #000);
+    }
+
+    .sidebar-heading__title {
+        flex: 1;
+        overflow: hidden;
+        padding-inline-start: 6px;
+        font-weight: bold;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .sidebar-heading__menu:not(:hover, [aria-expanded="true"]) {
+        border-color: transparent;
+        background: transparent;
+    }
+
+    .sidebar-heading__menu {
+        flex: none;
+        min-width: 24px;
+        font: inherit;
+        font-weight: bold;
+        cursor: pointer;
+    }
+
+    .sidebar-list {
+        margin: 0;
+        padding: 6px 0 0;
+        list-style: none;
+    }
+
+    .sidebar-list > li {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    a.sidebar-list__item:any-link {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        box-sizing: border-box;
+        min-height: 24px;
+        padding-inline: 6px;
+        border-radius: var(--tree-node-radius, 4px);
+        color: var(--tree-node-color, #000);
+        text-decoration: none;
+    }
+
+    a.sidebar-list__item:any-link:hover {
+        background-color: var(--tree-node-hover-bg, color-mix(in srgb, currentColor 5%, transparent));
+        color: var(--tree-node-hover-color, var(--tree-node-color, #000));
+    }
+
+    a.sidebar-list__item:any-link[aria-current="page"] {
+        background-color: var(--tree-node-selected-bg, color-mix(in srgb, var(--color-primary, #375665) 24%, transparent));
+        color: var(--tree-node-selected-color, var(--tree-node-hover-color, var(--tree-node-color, #000)));
+    }
+
+    a.sidebar-list__item:focus-visible {
+        outline: 1px solid var(--button-focus-ring-color, var(--color-text-primary, #333));
+        outline-offset: -1px;
+    }
+
+    .sidebar-list__icon {
+        width: 16px;
+        height: 16px;
+        opacity: .7;
+    }
+
+    .sidebar-list__name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}

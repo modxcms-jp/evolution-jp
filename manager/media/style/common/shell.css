@@ -9,12 +9,14 @@ body.evo-shell {
     /* ツリーの欄の幅。覚えた幅（shell.js）が画面の幅の半分を超えるときは、半分に収める（小さい画面で開いたときや、ウィンドウを縮めたとき） */
     --shell-tree-full: min(var(--shell-tree-width, 260px), 50vw);
     --shell-tree-column: var(--shell-tree-full);
+    /* 縦の帯の幅。帯を出さないときは 0 */
+    --shell-bar-width: 0px;
     display: grid;
     grid-template-rows: var(--shell-menu-height, 58px) 1fr;
-    grid-template-columns: var(--shell-tree-column) minmax(0, 1fr);
+    grid-template-columns: var(--shell-bar-width) var(--shell-tree-column) minmax(0, 1fr);
     grid-template-areas:
-        "menu menu"
-        "tree main";
+        "menu menu menu"
+        "bar tree main";
     height: 100vh;
     /* テーマのbody#mainpane(IDセレクタ)のpadding指定より優先させる。
        旧mainフレームbody相当の余白は#mainPane側で確保する */
@@ -29,7 +31,22 @@ body.evo-shell > #topMenu {
     overflow: hidden;
 }
 
-/* サイドバー。幅・開閉・細くする設定はこの箱が受け持ち、スクロールは中の区画（#treePane）がする */
+body.evo-shell:has(> #evoActivityBar:not([hidden])) {
+    --shell-bar-width: 44px;
+}
+
+body.evo-shell > #evoActivityBar {
+    grid-area: bar;
+    box-sizing: border-box;
+    min-width: 0;
+    min-height: 0;
+}
+
+body.evo-shell > #evoActivityBar[hidden] {
+    display: none;
+}
+
+/* サイドバー。幅・開閉・細くする設定はこの箱が受け持ち、スクロールは中の区画（data-sidebar-view）がする。出す区画は sidebar.js が切り替える */
 body.evo-shell > #evoSidebar {
     grid-area: tree;
     display: flex;
@@ -40,7 +57,7 @@ body.evo-shell > #evoSidebar {
     border-inline-end: var(--tree-pane-border, 3px solid #f7f7f7);
 }
 
-#evoSidebar > #treePane {
+#evoSidebar > [data-sidebar-view] {
     flex: 1 1 0;
     min-height: 0;
     overflow: auto;
@@ -49,7 +66,11 @@ body.evo-shell > #evoSidebar {
     flex-direction: column;
 }
 
-#evoSidebar > #treePane .treeframebody {
+#evoSidebar > [data-sidebar-view][hidden] {
+    display: none;
+}
+
+#evoSidebar > [data-sidebar-view] .treeframebody {
     flex: 1 0 auto;
     box-sizing: border-box;
 }
@@ -77,7 +98,7 @@ body.evo-shell > #mainPane {
    ダイアログ(evo-dialog.js の <dialog>)とツールチップ(evo-tooltip.js の #evoTooltip)は fixed で出すので、幅0にすると潰れる。対象から外す。
    エラーの案内(.evo-error-guide)は、#mainPane より前の失敗(OnManagerPreFrameLoader など)では body 直下に出る。読めるよう対象から外し、本文の領域に置く。
    知らせ(evo-notice.js の #evoNotice)も fixed で出し、#mainPane を差し替えても残すため body 直下に置く。対象から外す */
-body.evo-shell > :not(#topMenu):not(#evoSidebar):not(#mainPane):not(#preLoader):not(#evoShellModalOverlay):not(.evo-dialog):not(#evoTooltip):not(#evoTreeResizer):not(.evo-error-guide):not(#evoNotice) {
+body.evo-shell > :not(#topMenu):not(#evoActivityBar):not(#evoSidebar):not(#mainPane):not(#preLoader):not(#evoShellModalOverlay):not(.evo-dialog):not(#evoTooltip):not(#evoTreeResizer):not(.evo-error-guide):not(#evoNotice) {
     grid-area: main;
     align-self: start;
     justify-self: start;
@@ -137,7 +158,7 @@ body.evo-shell > #evoTreeResizer {
     position: fixed;
     top: var(--shell-menu-height, 58px);
     bottom: 0;
-    left: calc(var(--shell-tree-column) - 4px);
+    inset-inline-start: calc(var(--shell-bar-width) + var(--shell-tree-column) - 4px);
     width: 8px;
     cursor: col-resize;
     touch-action: none;
@@ -179,12 +200,12 @@ body.evo-shell.is-collapsing-tree > #evoSidebar {
    列の形を表示のときと同じ minmax にそろえ、幅を途中の値で動かせるようにする */
 body.evo-shell.tree-hidden {
     --shell-tree-rail-width: 14px;
-    grid-template-columns: var(--shell-tree-rail-width) minmax(0, 1fr);
+    grid-template-columns: var(--shell-bar-width) var(--shell-tree-rail-width) minmax(0, 1fr);
 }
 
 /* 閉じているときの帯。押すと開き、右へドラッグするとその幅で開く（shell.js） */
 body.evo-shell.tree-hidden > #evoTreeResizer {
-    left: 0;
+    inset-inline-start: var(--shell-bar-width);
     width: var(--shell-tree-rail-width);
     display: flex;
     justify-content: center;
@@ -199,6 +220,10 @@ body.evo-shell.tree-hidden > #evoTreeResizer::before {
     font-size: 18px;
     line-height: 1;
     color: var(--color-text-muted, #606060);
+}
+
+[dir="rtl"] body.evo-shell.tree-hidden > #evoTreeResizer::before {
+    transform: scaleX(-1);
 }
 
 body.evo-shell.tree-hidden > #evoTreeResizer:hover {
@@ -221,8 +246,8 @@ body.evo-shell.tree-animating {
     transition: grid-template-columns 0.2s ease;
 }
 
-body.evo-shell.tree-hidden > #evoSidebar > #treePane,
-body.evo-shell.tree-animating > #evoSidebar > #treePane {
+body.evo-shell.tree-hidden > #evoSidebar > [data-sidebar-view],
+body.evo-shell.tree-animating > #evoSidebar > [data-sidebar-view] {
     overflow: hidden;
 }
 
@@ -261,14 +286,14 @@ body.evo-shell.tree-animating > #evoTreeResizer {
        広げているあいだは今までの 8px に戻し、ツリーの右端（縦のスクロールバー・「ツリーを隠す」ボタン）を覆わない */
     body.evo-shell.tree-narrow:not(.tree-narrow-off):not(.tree-hidden):not(:has(> #mainPane [data-shell-tree="full"])):not(:is(:has(> #evoSidebar:hover), :has(> #evoSidebar :focus-visible), .tree-resizer-hold, .is-resizing-tree:not(.is-resizing-narrow))) > #evoTreeResizer {
         --shell-tree-resizer-reach: 24px;
-        margin-left: calc(-1 * var(--shell-tree-resizer-reach));
+        margin-inline-start: calc(-1 * var(--shell-tree-resizer-reach));
         box-sizing: content-box;
-        padding-left: var(--shell-tree-resizer-reach);
+        padding-inline-start: var(--shell-tree-resizer-reach);
         background-clip: content-box;
     }
 
     /* 細いあいだは、ボタンの並び（ドラッグの下限より狭くなる）で横のスクロールバーを出さない */
-    body.evo-shell.tree-narrow:not(.tree-narrow-off):not(.tree-hidden):not(:has(> #mainPane [data-shell-tree="full"])):not(:is(:has(> #evoSidebar:hover), :has(> #evoSidebar :focus-visible), .tree-resizer-hold, .is-resizing-tree:not(.is-resizing-narrow))) > #evoSidebar > #treePane {
+    body.evo-shell.tree-narrow:not(.tree-narrow-off):not(.tree-hidden):not(:has(> #mainPane [data-shell-tree="full"])):not(:is(:has(> #evoSidebar:hover), :has(> #evoSidebar :focus-visible), .tree-resizer-hold, .is-resizing-tree:not(.is-resizing-narrow))) > #evoSidebar > [data-sidebar-view] {
         overflow-x: hidden;
     }
 
@@ -279,7 +304,7 @@ body.evo-shell.tree-animating > #evoTreeResizer {
     }
 
     body.evo-shell.tree-narrow:not(.tree-narrow-off):not(.tree-hidden):not(.is-resizing-tree):not(:has(> #mainPane [data-shell-tree="full"])) > #evoTreeResizer {
-        transition: left 0.2s ease;
+        transition: inset-inline-start 0.2s ease;
     }
 
     body.evo-shell.tree-narrow:not(.tree-narrow-off):not(.tree-hidden):not(.is-resizing-tree):not(:has(> #mainPane [data-shell-tree="full"])):not(.tree-animating):is(:has(> #evoSidebar:hover), :has(> #evoSidebar :focus-visible)),
@@ -472,11 +497,11 @@ body.evo-shell #mainPane #actions {
     inset-inline-end: var(--space-4, 16px);
     z-index: 100;
     width: max-content;
-    max-width: calc(100% - var(--shell-tree-column) - 2 * var(--space-4, 16px));
+    max-width: calc(100% - var(--shell-bar-width) - var(--shell-tree-column) - 2 * var(--space-4, 16px));
 }
 
 body.evo-shell.tree-hidden #mainPane #actions {
-    max-width: calc(100% - 2 * var(--space-4, 16px));
+    max-width: calc(100% - var(--shell-bar-width) - 2 * var(--space-4, 16px));
 }
 
 /* 設定画面の小見出し(EvoSettingsForm の section の title)。タブの中の表を、細い線で区切った軽い見出しで分ける。
@@ -550,10 +575,11 @@ body.evo-shell #mainPane .dynamic-tab-pane-control:not(.dynamic-tab-pane-control
 /* TinyMCE fullscreen時はエディタを最前面にし、管理画面シェルの操作部品を隠す */
 body.evo-shell.tox-fullscreen {
     grid-template-rows: 0 1fr;
-    grid-template-columns: 0 1fr;
+    grid-template-columns: 0 0 1fr;
 }
 
 body.evo-shell.tox-fullscreen > #topMenu,
+body.evo-shell.tox-fullscreen > #evoActivityBar,
 body.evo-shell.tox-fullscreen > #evoSidebar,
 body.evo-shell.tox-fullscreen #mainPane #actions,
 body.evo-shell.tox-fullscreen #mainPane .dynamic-tab-pane-control > .tab-row {

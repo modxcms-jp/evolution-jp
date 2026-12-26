@@ -58,6 +58,7 @@ require_once MODX_MANAGER_PATH . 'media/browser/evo/lib/BrowserModules.php';
     <!-- jQuery 置き換え用の共通部品（Evo.ready / Evo.fetch / Evo.post） -->
     <script type="text/javascript" src="<?= manager_asset('media/script/evo.js') ?>"></script>
     <script type="text/javascript" src="<?= manager_asset('media/script/shell.js') ?>"></script>
+    <script type="text/javascript" src="<?= manager_asset('media/script/sidebar.js') ?>"></script>
     <!-- 右クリックメニューの部品。document-actions.js とツリー（applyState()）が使うので、先に読む -->
     <script type="text/javascript" src="<?= manager_asset('media/script/context-menu.js') ?>"></script>
     <!-- 削除の入口（ツリーの右クリックメニュー・投稿画面・リソースの画面・一覧）が共通で使う -->
@@ -210,13 +211,15 @@ if (!$evoShellChromeless) {
         include_once $evoShellPartialPath;
     };
     $evoShellIncludePartial(MODX_MANAGER_PATH . 'frames/menu.php');
-    // サイドバー。幅・開閉・細くする設定はこの箱が受け持ち、中の区画（今は #treePane）がそれぞれスクロールする（shell.css）
+    $evoShellIncludePartial(MODX_MANAGER_PATH . 'frames/activity_bar.php');
+    // サイドバー。幅・開閉・細くする設定はこの箱が受け持ち、中の区画（data-sidebar-view）がそれぞれスクロールする（shell.css）
     echo '<div id="evoSidebar">' . "\n";
     $evoShellIncludePartial(MODX_MANAGER_PATH . 'frames/tree.php');
+    $evoShellIncludePartial(MODX_MANAGER_PATH . 'frames/modules.php');
     echo '</div>' . "\n";
     unset($evoShellIncludePartial);
     // ツリーの欄の幅のつまみ。閉じているときは左端の帯になり、押すと開く（shell.js の initTreeResizer()）
-    echo '<div id="evoTreeResizer" data-show-label="' . hsc(lang('show_tree')) . '" data-narrow-restore-label="' . hsc(lang('tree_narrow_restore_hint')) . '"></div>' . "\n";
+    echo '<div id="evoTreeResizer" data-show-label="' . hsc(lang('show_sidebar')) . '" data-narrow-restore-label="' . hsc(lang('tree_narrow_restore_hint')) . '"></div>' . "\n";
 
     $tmp = ['action' => manager()->action];
     evo()->invokeEvent('OnManagerFrameLoader', $tmp);
