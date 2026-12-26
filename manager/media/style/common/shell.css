@@ -19,7 +19,7 @@ body.evo-shell {
     grid-template-rows: var(--shell-menu-height) 1fr;
     grid-template-columns: var(--shell-bar-width) var(--shell-tree-column) minmax(0, 1fr);
     grid-template-areas:
-        "bar menu menu"
+        "menu menu menu"
         "bar tree main";
     height: 100vh;
     /* テーマのbody#mainpane(IDセレクタ)のpadding指定より優先させる。
