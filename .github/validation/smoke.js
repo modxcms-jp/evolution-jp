@@ -2277,6 +2277,41 @@ function check(name, ok, detail = '') {
             }
         }
 
+        // 2-2n. 保存のエラーで入力を戻した画面は、documentDirty が true になる
+        {
+            const screens = [
+                ['リソース', 'index.php?a=4', 'mutate', { pagetitle: 'smoke dirty', pub_date: 'xx' }],
+                ['グローバル設定', 'index.php?a=17', 'settings', { site_name: 'smoke dirty', filemanager_path: '/smoke-none/' }],
+                ['管理ユーザー', 'index.php?a=11', 'userform', { fullname: 'smoke dirty', email: 'xx' }],
+                ['Web ユーザー', 'index.php?a=87', 'userform', { fullname: 'smoke dirty', email: 'xx' }],
+                ['プロフィール', 'index.php?a=74', 'userform', { fullname: 'smoke dirty', email: 'xx' }],
+            ];
+            const state = (form, field) => page.evaluate(([name, key]) => [window.documentDirty, document.forms[name].elements[key].value], [form, field]);
+            const wrong = [];
+            for (const [label, url, form, values] of screens) {
+                const field = Object.keys(values)[0];
+                await page.goto(config.manager + url);
+                await waitForIdle(page);
+                const [clean] = await state(form, field);
+                await page.evaluate(([name, input]) => {
+                    window.smokeOldPage = true;
+                    Object.entries(input).forEach(([key, value]) => { document.forms[name].elements[key].value = value; });
+                    window.documentDirty = false;
+                    HTMLFormElement.prototype.submit.call(document.forms[name]);
+                }, [form, values]);
+                await page.waitForFunction(name => !window.smokeOldPage && window.EvoShell && !!document.forms[name], form);
+                await waitForIdle(page);
+                const [dirty, kept] = await state(form, field);
+                if (clean !== false || dirty !== true || kept !== values[field]) {
+                    wrong.push({ label, clean, dirty, kept });
+                }
+                await page.evaluate(() => { window.documentDirty = false; });
+            }
+            check('保存のエラーで入力を戻した画面（リソース・グローバル設定・ユーザー）は、documentDirty が true になる', wrong.length === 0, JSON.stringify(wrong));
+            await page.goto(config.manager);
+            await waitForIdle(page);
+        }
+
         // 2-3. ヘッダーは 1 段で、管理者は、どの画面にもヘッダー・帯・サイドバーのどれかから行ける。名前ではなく URL で見る
         // エレメントの各一覧（a=138〜142）は、エレメントツリーの種類の行（data-url）から開く
         await page.locator('#evoActivityBar [data-sidebar-show="elements"]').click();

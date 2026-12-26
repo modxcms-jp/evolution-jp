@@ -644,6 +644,10 @@ function mergeReloadValues($docObject)
         return $docObject;
     }
     reloadFormValues($populate);
+    // POST での開き直しは、入力が無くても ManagerManager のルールから起きるので含めない
+    if (!postv()) {
+        manager()->markFormRestored();
+    }
     $docObject = array_merge($docObject, $populate);
     if (array_key_exists('ta', $populate)) {
         $docObject['content'] = $populate['ta'];
