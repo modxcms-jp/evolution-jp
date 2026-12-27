@@ -367,26 +367,44 @@
         padding: var(--space-1, 4px) 0;
     }
 
-    /* 初めて使う人への案内。左はテーマの色を濃くした地に白い字、右は淡い地。山の形は飾り */
+    /*
+     * 初めて使う人への案内。テーマの色をごく薄く敷いた 1 枚の面に、題名と案内を区切り線で分けて置く。
+     * 濃い色は左の印だけに使い、題名とリンクを主役にする。右下の山は飾り
+     */
     .dashboard-card[data-dashboard-card="welcome"] {
         --welcome-deep: color-mix(in srgb, var(--dashboard-accent) 78%, #001b33);
-        --welcome-pale: color-mix(in srgb, var(--dashboard-accent) 12%, #fff);
-        --section-body-padding: 0 calc(var(--dashboard-pad) * 1.5) calc(var(--dashboard-pad) * 1.5);
-        --section-header-padding: calc(var(--dashboard-pad) * 1.5) calc(var(--dashboard-pad) * 1.5) var(--space-1, 4px);
+        --welcome-line: color-mix(in srgb, var(--dashboard-accent) 26%, transparent);
+        display: grid;
+        grid-template-columns: 56px minmax(0, 1fr);
+        gap: var(--space-1, 4px) 18px;
+        padding: 18px 24px;
         overflow: hidden;
-        border: 0;
-        background: var(--welcome-deep);
-        color: #fff;
+        border: 1px solid var(--welcome-line);
+        background: color-mix(in srgb, var(--dashboard-accent) 8%, var(--color-surface, #fff));
     }
 
-    .dashboard-card[data-dashboard-card="welcome"] > * {
-        position: relative;
-        color: inherit;
+    /* 見出しと中身を、同じ格子に並べる */
+    .dashboard-card[data-dashboard-card="welcome"] > .sectionBody,
+    .dashboard-welcome {
+        display: contents;
+    }
+
+    .dashboard-card[data-dashboard-card="welcome"] > .sectionHeader {
+        grid-area: 1 / 2;
+        align-self: end;
+        padding: 0;
     }
 
     .dashboard-card[data-dashboard-card="welcome"] .dashboard-card__title {
-        font-size: 1.75em;
-        color: inherit;
+        color: var(--welcome-deep);
+        font-size: 1.25em;
+    }
+
+    .dashboard-card[data-dashboard-card="welcome"] .dashboard-card__close {
+        position: absolute;
+        z-index: 1;
+        top: var(--space-2, 8px);
+        right: var(--space-2, 8px);
     }
 
     .dashboard-welcome :is(p, ul, li) {
@@ -396,106 +414,86 @@
     }
 
     .dashboard-welcome > p {
-        line-height: 1.8;
+        grid-area: 2 / 2;
+        line-height: 1.7;
     }
 
-    .dashboard-welcome > p > .dashboard-icon {
-        display: none;
+    .dashboard-welcome__mark {
+        display: grid;
+        grid-area: 1 / 1 / 3 / 2;
+        place-items: center;
+        align-self: center;
+        height: 56px;
+        border-radius: 14px;
+        background: var(--welcome-deep);
+        color: #fff;
     }
 
-    .dashboard-welcome > div {
-        margin-top: var(--dashboard-pad);
+    .dashboard-welcome__mark .dashboard-icon {
+        width: 32px;
+        height: 32px;
+    }
+
+    .dashboard-welcome__guide {
+        position: relative;
+        z-index: 1;
+        grid-column: 1 / -1;
+        margin-top: var(--space-2, 8px);
+        padding-top: var(--dashboard-pad);
+        border-top: 1px solid var(--welcome-line);
     }
 
     .dashboard-welcome h3 {
         margin: 0 0 var(--space-1, 4px);
-        color: inherit;
-        font-size: 1.15em;
+        color: var(--welcome-deep);
+        font-size: 1.1em;
     }
 
     .dashboard-welcome li {
         display: flex;
         align-items: center;
         gap: var(--space-2, 8px);
-        padding: 3px 0;
+        padding: 2px 0;
     }
 
-    .dashboard-welcome a {
-        color: inherit;
+    .dashboard-welcome li > .dashboard-icon {
+        color: var(--welcome-deep);
     }
 
     .dashboard-welcome a > .dashboard-icon {
-        width: 1em;
-        height: 1em;
+        width: .9em;
+        height: .9em;
         margin-inline-start: .4em;
-        vertical-align: -.1em;
+        opacity: .7;
+        vertical-align: -.05em;
     }
 
     @container dashboard (min-width: 720px) {
         .dashboard-card[data-dashboard-card="welcome"] {
-            min-height: 128px;
-            background: linear-gradient(90deg, var(--welcome-deep) 25%, color-mix(in srgb, var(--dashboard-accent) 90%, #001b33) 50%, var(--welcome-pale) 59%);
+            grid-template-columns: 56px minmax(0, 1fr) minmax(0, 36%);
         }
 
-        .dashboard-card[data-dashboard-card="welcome"]::before,
+        .dashboard-card[data-dashboard-card="welcome"] .dashboard-card__title {
+            font-size: 1.6em;
+        }
+
+        .dashboard-welcome__guide {
+            grid-area: 1 / 3 / 3 / 4;
+            margin: 0;
+            padding: 0 0 0 28px;
+            border: 0;
+            border-inline-start: 1px solid var(--welcome-line);
+        }
+
         .dashboard-card[data-dashboard-card="welcome"]::after {
             content: "";
             position: absolute;
             inset: auto 0 0 auto;
+            width: 170px;
+            height: 58px;
             background: var(--dashboard-accent);
-            opacity: .3;
-        }
-
-        .dashboard-card[data-dashboard-card="welcome"]::before {
-            width: 26%;
-            height: 45%;
-            clip-path: polygon(0 100%, 17% 68%, 27% 76%, 46% 18%, 76% 100%);
-        }
-
-        .dashboard-card[data-dashboard-card="welcome"]::after {
-            width: 15%;
-            height: 68%;
-            clip-path: polygon(0 100%, 55% 0, 100% 48%, 100% 100%);
-        }
-
-        .dashboard-card[data-dashboard-card="welcome"] > .sectionHeader {
-            position: static;
-            padding-inline-start: 92px;
-        }
-
-        .dashboard-card[data-dashboard-card="welcome"] .dashboard-card__close {
-            position: absolute;
-            z-index: 2;
-            top: var(--dashboard-pad);
-            right: var(--dashboard-pad);
-            color: var(--color-text-primary, #333);
-        }
-
-        .dashboard-card[data-dashboard-card="welcome"] > .sectionBody {
-            position: static;
-        }
-
-        .dashboard-welcome > p {
-            max-width: calc(52% - 92px);
-            padding-inline-start: 70px;
-        }
-
-        .dashboard-welcome > p > .dashboard-icon {
-            display: block;
-            position: absolute;
-            top: calc(50% - 28px);
-            left: calc(var(--dashboard-pad) * 1.5);
-            width: 56px;
-            height: 56px;
-        }
-
-        .dashboard-welcome > div {
-            position: absolute;
-            z-index: 1;
-            top: calc(var(--dashboard-pad) * 1.2);
-            left: 60%;
-            margin: 0;
-            color: var(--welcome-deep);
+            clip-path: polygon(0 100%, 34% 38%, 48% 62%, 74% 0, 100% 44%, 100% 100%);
+            opacity: .12;
         }
     }
 

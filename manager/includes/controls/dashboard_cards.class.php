@@ -242,7 +242,7 @@ final class ManagerDashboardCards
             );
         }
         return sprintf(
-            '<div class="dashboard-welcome"><p>%s%s</p><div><h3>%s</h3><ul>%s</ul></div></div>',
+            '<div class="dashboard-welcome"><span class="dashboard-welcome__mark">%s</span><p>%s</p><div class="dashboard-welcome__guide"><h3>%s</h3><ul>%s</ul></div></div>',
             ManagerDashboard::icon(self::icon('layers')),
             hsc(lang('dashboard_welcome_message')),
             hsc(lang('dashboard_guide')),
