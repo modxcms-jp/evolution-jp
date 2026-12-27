@@ -10,7 +10,7 @@
 - [x] (2026-12-28) M1: 組み込みの修飾子の今の出力を回帰テストに記録した（73 ケース。既存の不具合は #2464）
 - [x] (2026-12-28) M2: 構文の解析（`ModifierSyntax`）と処理状態（`ModifierState`・`withState()`）を分けた
 - [x] (2026-12-28) M3: 組み込みの名前の表（`MODIFIERS::BUILTIN`）を作り、処理を 7 つのトレイトに分けた
-- [ ] M4: `evo()->filter()` と文書を追加する
+- [x] (2026-12-28) M4: `evo()->filter()`（`FilterChain`）と文書（`assets/docs/modifiers.md`）を追加した
 
 ## Surprises & Discoveries
 
@@ -22,6 +22,7 @@
 - `summary`・`wordwrap`・`getimage` は、同名の部品（`extenders/modifiers/mdf_*.inc.php`）が先に見つかるので、タグからは `switch` の `case` に届かない。`smart_desc`・`smart_description` は届く。
 - `getValueFromPreset()` の `url_decode` は、存在しない PHP の関数を呼ぶ。`urldecode` とは `_` の有無だけが違う。
 - `.github/validation/tag-regression/modifier.json` は構文・条件・入れ子が中心で、組み込みの大半は記録が無い。
+- M4: `esc` 修飾子は `[`・`]` だけを文字参照にし、`{`・`}` を残す。値に `{{チャンク}}` があると、`:esc` を当ててもページの解析で展開される。文書では `hsc_for_tpl()` を案内した。
 
 ## Decision Log
 
@@ -173,4 +174,4 @@ DB の構造と設定は変えないので、どのマイルストーンも、PR
 
 `setvar`・`cssToHead`・`jsToBottom` などは、値をページへ渡す。渡した値のタグは、あとのページの解析で展開される。
 
-使い分け: 利用者の入力を含む値は `filter()`、タグの展開が要る値は `applyFilter()`。結果を HTML に出すときは `hsc()`、ページの解析に戻る場所に出すときは `esc()` を最後に当てる。
+使い分け: 利用者の入力を含む値は `filter()`、タグの展開が要る値は `applyFilter()`。結果を HTML に出すときは `hsc()`、ページの解析に戻る場所に出すときは `hsc_for_tpl()` に通す（`esc()` は `{`・`}` を残すので、`{{チャンク}}` が展開される）。
