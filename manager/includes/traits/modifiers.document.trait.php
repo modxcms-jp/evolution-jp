@@ -61,7 +61,7 @@ trait ModifiersDocumentTrait
                 $menutitle = $this->getDocumentObject($value, 'menutitle');
                 return $menutitle ? $menutitle : $pagetitle;
             case 'templatename':
-                $rs = db()->select('templatename', '[+prefix+]site_templates', "id='" . $value . "'");
+                $rs = db()->select('templatename', '[+prefix+]site_templates', 'id=' . (int) $value);
                 $templateName = db()->getValue($rs);
                 return !$templateName ? '(blank)' : $templateName;
             case 'getfield':
