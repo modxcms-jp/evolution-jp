@@ -8,7 +8,7 @@
 
 - [x] (2026-12-28) 調査・設計・計画の作成
 - [x] (2026-12-28) M1: 組み込みの修飾子の今の出力を回帰テストに記録した（73 ケース。既存の不具合は #2464）
-- [ ] M2: 構文の解析と処理状態を分ける
+- [x] (2026-12-28) M2: 構文の解析（`ModifierSyntax`）と処理状態（`ModifierState`・`withState()`）を分けた
 - [ ] M3: 組み込みの一覧の表を作り、`switch` を分類ごとに分ける
 - [ ] M4: `evo()->filter()` と文書を追加する
 
@@ -114,7 +114,7 @@
 
 編集: `manager/includes/filter_chain.class.inc.php`（新規）、`manager/includes/traits/document.parser.tag-parse.trait.php`（`applyFilter()` の隣に `filter($value)`）、`manager/includes/extenders/ex_modifiers.php`、`manager/includes/extenders/modifiers/mdf_summary.inc.php`・`mdf_addbreak.inc.php`、`.github/validation/tag-regression/filter-api.json`（新規）、`assets/docs/modifiers.md`（新規）、`assets/docs/template-system.md`・`method-index.md`・`architecture.md`・`testing.md`、`AGENTS.md`（ドキュメントマップ）。
 
-仕様は Interfaces and Dependencies のとおり。部品の 2 ファイルは、値の解析を `$this->expandValueTags($value)` に替える（`expandTags` が偽なら値をそのまま返す）。`ifnotempty`・`googlemap` は、`expandTags` が偽のとき `parseText()` を使わず、`[+value+]` を置き換えるだけにする。独自の修飾子が自分で `parseDocumentSource()` を呼んだときは、今までどおり解析する。文書は `/doc-audit` を通す。
+仕様は Interfaces and Dependencies のとおり。`ModifierState` に `expandTags` を足し、`phxFilter()` は真に戻してから始める（チェーンから呼んだ独自の修飾子が解析したタグでは、今までどおり展開する）。`withState()` は渡した状態を書き換えるので、`FilterChain` は複製を渡す。部品の 2 ファイルは、値の解析を `$this->expandValueTags($value)` に替える（`expandTags` が偽なら値をそのまま返す）。`ifnotempty`・`googlemap` は、`expandTags` が偽のとき `parseText()` を使わず、`[+value+]` を置き換えるだけにする。独自の修飾子が自分で `parseDocumentSource()` を呼んだときは、今までどおり解析する。文書は `/doc-audit` を通す。
 
 ## Validation and Acceptance
 

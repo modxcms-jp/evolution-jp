@@ -4,6 +4,8 @@ if (!defined('MODX_CORE_PATH')) {
     define('MODX_CORE_PATH', MODX_BASE_PATH . 'manager/includes/');
 }
 
+require_once MODX_CORE_PATH . 'modifier_syntax.class.inc.php';
+
 $this->filter = new MODIFIERS;
 
 class MODIFIERS
@@ -39,10 +41,8 @@ class MODIFIERS
 
     // いま当てている修飾子のタグ（名前:修飾子）。入れ子の分を積み、展開の循環の警告に出す
     private $filterTrail = [];
-    private $closureMemo = null;
-
-    // タグの開きと閉じの組。引数の閉じの区切りを探すとき（findClosure()）と、修飾子の列の途中のタグを探すとき（tagLengthAt()）に使う
-    private const TAG_PAIRS = ['[*' => '*]', '[+' => '+]', '[[' => ']]', '{{' => '}}', '[(' => ')]', '[!' => '!]', '[~' => '~]'];
+    // phxFilter() の入れ子の深さ。1 がいちばん外側のタグ
+    private $tagDepth = 0;
 
     public $key;
     public $value;
@@ -59,52 +59,90 @@ class MODIFIERS
     // $breakTags が true なら、修飾子を 1 つ当てるたびに結果のタグの記号を崩す（parsePhx() を参照）
     public function phxFilter($key, $value, $modifiers, $breakTags = false)
     {
+        $this->filterTrail[] = mb_strimwidth("{$key}:{$modifiers}", 0, 100, '…');
+        $this->tagDepth++;
+        // 今の状態を引き継いで始める。値と引数の解析の間に動くスニペットには、呼び出し元の条件と参照が見える
+        $state = new ModifierState();
+        $this->saveState($state);
+        try {
+            return $this->withState($state, function () use ($key, $value, $modifiers, $breakTags) {
+                return $this->applyModifiers($key, $value, $modifiers, $breakTags);
+            });
+        } finally {
+            $this->tagDepth--;
+            array_pop($this->filterTrail);
+        }
+    }
+
+    private function applyModifiers($key, $value, $modifiers, $breakTags)
+    {
         // 修飾子は文字列の値を受ける前提で、配列は下の strpos() などで止まる（PHP 8 は TypeError、7.4 は警告から 500）。
         // 配列（?b[]=x のようなリクエストの値、配列を入れたプレースホルダー、配列を返すスニペット）は、
         // 修飾子を当てずに空にする。修飾子の無いタグも配列は差し込まず空になるので、それとそろえる。
         // id( と id の省略形（:362）で始まる列は値を使わずに文書の項目を読むので、配列のまま当て、値も先に解析しない。
         // 括弧の中が空と評価されたときは、id 修飾子（getValueFromPreset()）が配列なら空を返す
-        $this->filterTrail[] = mb_strimwidth("{$key}:{$modifiers}", 0, 100, '…');
-        // 入れ子の呼び出し（引数の中のタグ、修飾子として呼んだスニペットが解析したタグ）は、
-        // 外側の修飾子が使っている途中の値（:show の元の値、条件の積み重ね、スニペットへ渡す参照）を上書きする。
-        // 控えておき、終わったら外側の値に戻す。vars の中身は参照のまま戻るので、外側のスニペットは続けて値を書き換えられる
-        $outerState = count($this->filterTrail) > 1
-            ? [$this->srcValue, $this->condition, $this->vars, $this->conditionUsed]
-            : null;
-        try {
-            if (!$this->startsWithIdModifier($modifiers)) {
-                if (is_array($value)) {
-                    return '';
-                }
-                $value = $this->parseDocumentSource($value);
+        if (!$this->startsWithIdModifier($modifiers)) {
+            if (is_array($value)) {
+                return '';
             }
-            $this->srcValue = $value;
-            $modifiers = trim($modifiers);
-            $modifiers = ':' . trim($modifiers, ':');
-            $modifiers = str_replace(["\r\n", "\r"], "\n", $modifiers);
-            $modifiers = $this->splitEachModifiers($modifiers);
-
-            // 引数の [+key+] の値（setModifiersVariable()）は、いちばん外側のタグの引数を読み終えるまで残す。
-            // 入れ子の呼び出しで消すと、外側の残りの引数が読めない。
-            // 入れ子では phx・dummy だけを足す（空のままだと parseText() が引数の [+dummy:…+] を読まない）
-            if ($outerState === null) {
-                $this->placeholders = ['phx' => '', 'dummy' => ''];
-            } else {
-                $this->placeholders += ['phx' => '', 'dummy' => ''];
-            }
-            $this->condition = [];
-            $this->conditionUsed = false;
-            $this->vars = [];
-            $this->vars['name'] = &$key;
-            $value = $this->parsePhx($key, $value, $modifiers, $breakTags);
-            $this->vars = [];
-            return $value;
-        } finally {
-            if ($outerState !== null) {
-                [$this->srcValue, $this->condition, $this->vars, $this->conditionUsed] = $outerState;
-            }
-            array_pop($this->filterTrail);
+            $value = $this->parseDocumentSource($value);
         }
+        $this->srcValue = $value;
+        $modifiers = trim($modifiers);
+        $modifiers = ':' . trim($modifiers, ':');
+        $modifiers = str_replace(["\r\n", "\r"], "\n", $modifiers);
+        $modifiers = $this->splitEachModifiers($modifiers);
+
+        // 引数の [+key+] の値（setModifiersVariable()）は、いちばん外側のタグの引数を読み終えるまで残す。
+        // 入れ子の呼び出しで消すと、外側の残りの引数が読めない。
+        // 入れ子では phx・dummy だけを足す（空のままだと parseText() が引数の [+dummy:…+] を読まない）
+        if ($this->tagDepth === 1) {
+            $this->placeholders = ['phx' => '', 'dummy' => ''];
+        } else {
+            $this->placeholders += ['phx' => '', 'dummy' => ''];
+        }
+        $this->condition = [];
+        $this->conditionUsed = false;
+        $this->vars = [];
+        $this->vars['name'] = &$key;
+        $value = $this->parsePhx($key, $value, $modifiers, $breakTags);
+        $this->vars = [];
+        return $value;
+    }
+
+    /**
+     * 処理状態を $state の値にして $fn を動かす。終わったら（例外でも）、$fn のあとの値を $state に書き戻し、外側の値に戻す。
+     * 入れ子の呼び出し（引数の中のタグ、修飾子として呼んだスニペットが解析したタグ）が、
+     * 外側の修飾子が使っている途中の値を上書きしないようにする。
+     * vars の中身は参照のまま戻るので、外側のスニペットは続けて値を書き換えられる
+     */
+    public function withState(ModifierState $state, callable $fn)
+    {
+        $outer = new ModifierState();
+        $this->saveState($outer);
+        $this->loadState($state);
+        try {
+            return $fn();
+        } finally {
+            $this->saveState($state);
+            $this->loadState($outer);
+        }
+    }
+
+    private function saveState(ModifierState $state)
+    {
+        $state->srcValue = $this->srcValue;
+        $state->condition = $this->condition;
+        $state->conditionUsed = $this->conditionUsed;
+        $state->vars = $this->vars;
+    }
+
+    private function loadState(ModifierState $state)
+    {
+        $this->srcValue = $state->srcValue;
+        $this->condition = $state->condition;
+        $this->conditionUsed = $state->conditionUsed;
+        $this->vars = $state->vars;
     }
 
     private function startsWithIdModifier($modifiers)
@@ -123,148 +161,24 @@ class MODIFIERS
         return (bool) preg_match('@^[1-9][/0-9]*$@', $cmd);
     }
 
+    private function syntax()
+    {
+        return new ModifierSyntax([$this, 'parseDocumentSource'], (int) (evo()->maxParserPasses ?: 10));
+    }
+
     public function _getDelim($mode, $modifiers)
     {
-        $c = substr($modifiers, 0, 1);
-        if (!in_array($c, ['"', "'", '`'])) {
-            return false;
-        }
-
-        $closure = $mode === '(' ? sprintf('%s)', $c) : $c;
-        if ($this->findClosure($modifiers, $closure) === false) {
-            return false;
-        }
-        return $c;
-    }
-
-    // 区切りで囲んだ引数の閉じの位置。$string の先頭は開きの区切りで、その次（$from）から探す。
-    // 区切りの無い括弧の引数（``limit([(x)])``）は、先頭から（$from = 0）、閉じの `)` を探す。
-    // 引数の中でタグが開いている間（``:then=`[*b:gt=`9`:show*]` `` の内側）の区切りは、そのタグの中のものとして数えない。
-    // タグの開きは、直後が名前の文字（英数字・_・#・$・@・[・{・マルチバイト）のものだけ（[+-]・[(] のような正規表現の一部を除く）。
-    // 閉じは、いちばん内側で開いているタグと同じ種類のものだけを取り出す。
-    // 閉じないタグが残ったまま引数が終わるときは、最初の区切りを閉じとする。
-    // 同じ文字列を _getDelim()・_getOpt()・_getRemainModifiers() が続けて探すので、直前の結果を使い回す
-    private function findClosure($string, $closure, $from = 1)
-    {
-        if ($this->closureMemo && $this->closureMemo[0] === $string && $this->closureMemo[1] === $closure && $this->closureMemo[3] === $from) {
-            return $this->closureMemo[2];
-        }
-        $stop = '[{*+])!~}' . $closure[0];
-        $len = strlen($string);
-        $closers = [];
-        $found = false;
-        $i = $from;
-        while ($i < $len) {
-            $i += strcspn($string, $stop, $i);
-            if ($i >= $len) {
-                break;
-            }
-            if (!$closers && substr_compare($string, $closure, $i, strlen($closure)) === 0) {
-                $found = $i;
-                break;
-            }
-            $two = substr($string, $i, 2);
-            if (isset(self::TAG_PAIRS[$two]) && $this->isTagNameChar(substr($string, $i + 2, 1))) {
-                $closers[] = self::TAG_PAIRS[$two];
-                $i += 2;
-            } elseif ($closers && $two === end($closers)) {
-                array_pop($closers);
-                $i += 2;
-            } else {
-                $i++;
-            }
-        }
-        if ($found === false) {
-            $found = strpos($string, $closure, $from);
-        }
-        $this->closureMemo = [$string, $closure, $found, $from];
-        return $found;
-    }
-
-    private function isTagNameChar($c)
-    {
-        return $c !== '' && (ctype_alnum($c) || strpos('_#$@[{', $c) !== false || ord($c) >= 0x80);
-    }
-
-    // $string の先頭のタグ（[*…*]・{{…}}・[[…]] など）の長さ。先頭がタグの開きでない・閉じないときは 0。
-    // 中の入れ子は findClosure() と同じ数え方（直後が名前の文字の開きだけ、閉じは内側と同じ種類だけ）
-    private function tagLengthAt($string)
-    {
-        $open = substr($string, 0, 2);
-        if (!isset(self::TAG_PAIRS[$open]) || !$this->isTagNameChar(substr($string, 2, 1))) {
-            return 0;
-        }
-        $closers = [self::TAG_PAIRS[$open]];
-        $len = strlen($string);
-        $i = 2;
-        while ($i < $len) {
-            $i += strcspn($string, '[{*+])!~}', $i);
-            if ($i >= $len) {
-                break;
-            }
-            $two = substr($string, $i, 2);
-            if ($two === end($closers)) {
-                array_pop($closers);
-                $i += 2;
-                if (!$closers) {
-                    return $i;
-                }
-            } elseif (isset(self::TAG_PAIRS[$two]) && $this->isTagNameChar(substr($string, $i + 2, 1))) {
-                $closers[] = self::TAG_PAIRS[$two];
-                $i += 2;
-            } else {
-                $i++;
-            }
-        }
-        return 0;
+        return $this->syntax()->getDelim($mode, $modifiers);
     }
 
     public function _getOpt($mode, $delim, $modifiers)
     {
-        if ($delim) {
-            $closure = $mode === '(' ? $delim . ')' : $delim;
-            return substr($modifiers, 1, $this->findClosure($modifiers, $closure) - 1);
-        }
-
-        if ($mode === '(') {
-            return substr($modifiers, 0, $this->findClosure($modifiers, ')', 0));
-        }
-
-        return substr($modifiers, 0, $this->bareArgLength($modifiers, ':)'));
-    }
-
-    // 区切りの無い引数の長さ。$stops のどれかの文字の手前まで。タグ（[*…*]・{{…}} など）の中の文字は区切りとして数えない
-    private function bareArgLength($string, $stops)
-    {
-        $len = strlen($string);
-        $i = 0;
-        while ($i < $len) {
-            if (strpos($stops, $string[$i]) !== false) {
-                return $i;
-            }
-            $tagLength = $this->tagLengthAt(substr($string, $i));
-            $i += $tagLength ?: 1;
-        }
-        return $len;
+        return $this->syntax()->getOpt($mode, $delim, $modifiers);
     }
 
     public function _getRemainModifiers($mode, $delim, $modifiers)
     {
-        if ($delim) {
-            $closure = $mode === '(' ? $delim . ')' : $delim;
-            $string = $mode === '(' ? $modifiers : trim($modifiers);
-            $pos = $this->findClosure($string, $closure);
-            if ($pos === false) {
-                return '';
-            }
-            return substr($string, $pos + strlen($closure));
-        }
-
-        if ($mode === '(') {
-            $pos = $this->findClosure($modifiers, ')', 0);
-            return $pos === false ? '' : substr($modifiers, $pos + 1);
-        }
-        return substr($modifiers, $this->bareArgLength($modifiers, ':'));
+        return $this->syntax()->getRemainModifiers($mode, $delim, $modifiers);
     }
 
     public function _fetchContent($string, $delim)
@@ -274,83 +188,10 @@ class MODIFIERS
         return substr($string, strpos($string, $delim) + $len);
     }
 
+    // 修飾子の列を名前と引数の組に分け、引数の中のタグを前の引数から順に展開する
     public function splitEachModifiers($modifiers)
     {
-        global $modx;
-
-        $cmd = '';
-        $bt = '';
-        // 引数の外のタグを展開し直す回数。展開しても別のタグが出続ける（自分を返すチャンクなど）ときに止める
-        $expandLimit = (int) (evo()->maxParserPasses ?: 10);
-        $expandCount = 0;
-        while ($bt !== $modifiers) {
-            $bt = $modifiers;
-            // 引数の外（修飾子の名前や、引数と引数のあいだ）に書いたタグ（`x`{{mods}} のように、修飾子の続きを返すもの）は、
-            // その場で展開して続きを読み直す。引数の中のタグは、区切ったあとで展開する（下の $result の opt）
-            $tagLength = $expandCount < $expandLimit ? $this->tagLengthAt($modifiers) : 0;
-            if ($tagLength) {
-                $expanded = $this->parseDocumentSource(substr($modifiers, 0, $tagLength));
-                if ($expanded !== substr($modifiers, 0, $tagLength)) {
-                    $expandCount++;
-                    $modifiers = $expanded . substr($modifiers, $tagLength);
-                    continue;
-                }
-            }
-            $c = substr($modifiers, 0, 1);
-            $modifiers = substr($modifiers, 1);
-
-            if ($c === ':' && preg_match('@^(!?[<>=]{1,2})@', $modifiers, $match)) {
-                // :=, :!=, :<=, :>=, :!<=, :!>=
-                $c = substr($modifiers, strlen($match[1]), 1);
-                $debuginfo = sprintf('#i=0 #c=[%s] #m=[%s]', $c, $modifiers);
-                if ($c === '(') {
-                    $modifiers = substr($modifiers, strlen($match[1]) + 1);
-                } else {
-                    $modifiers = substr($modifiers, strlen($match[1]));
-                }
-
-                $delim = $this->_getDelim($c, $modifiers);
-                $opt = $this->_getOpt($c, $delim, $modifiers);
-                $modifiers = trim($this->_getRemainModifiers($c, $delim, $modifiers));
-
-                $result[] = ['cmd' => trim($match[1]), 'opt' => $opt, 'debuginfo' => $debuginfo];
-                $cmd = '';
-            } elseif (in_array($c, ['+', '-', '*', '/']) && preg_match('@^[0-9]+@', $modifiers, $match)) {
-                // :+3, :-3, :*3 ...
-                $modifiers = substr($modifiers, strlen($match[0]));
-                $result[] = ['cmd' => 'math', 'opt' => '%s' . $c . $match[0]];
-                $cmd = '';
-            } elseif ($c === '(' || $c === '=') {
-                $modifiers = $m1 = trim($modifiers);
-                $delim = $this->_getDelim($c, $modifiers);
-                $opt = $this->_getOpt($c, $delim, $modifiers);
-                $modifiers = trim($this->_getRemainModifiers($c, $delim, $modifiers));
-                $debuginfo = sprintf('#i=1 #c=[%s] #delim=[%s] #m1=[%s] remainMdf=[%s]', $c, $delim, $m1, $modifiers);
-
-                $result[] = ['cmd' => trim($cmd), 'opt' => $opt, 'debuginfo' => $debuginfo];
-
-                $cmd = '';
-            } elseif ($c === ':') {
-                $debuginfo = sprintf('#i=2 #c=[%s] #m=[%s]', $c, $modifiers);
-                if ($cmd !== '') {
-                    $result[] = ['cmd' => trim($cmd), 'opt' => '', 'debuginfo' => $debuginfo];
-                }
-
-                $cmd = '';
-            } elseif (trim($modifiers) == '' && trim($cmd) !== '') {
-                $debuginfo = sprintf('#i=3 #c=[%s] #m=[%s]', $c, $modifiers);
-                $cmd .= $c;
-                $result[] = ['cmd' => trim($cmd), 'opt' => '', 'debuginfo' => $debuginfo];
-                break;
-            } else {
-                $cmd .= $c;
-            }
-        }
-
-        if (empty($result)) {
-            return [];
-        }
-
+        $result = $this->syntax()->split($modifiers);
         foreach ($result as $i => $a) {
             $a['opt'] = $this->parseDocumentSource($a['opt']);
             $result[$i]['opt'] = evo()->parseText($a['opt'], $this->placeholders);
@@ -452,22 +293,25 @@ class MODIFIERS
             $value = evo()->documentIdentifier;
         }
         $cmd = $this->normalizeCmd($this->parseDocumentSource($cmd), $opt);
-
-        if ($this->snippet_exists($cmd)) {
-            $value = $this->getValueFromPHP($key, $value, $cmd, $opt);
-        } elseif ($this->chunk_exists($cmd)) {
-            if (strlen(trim($value))) {
-                $value = $this->getValueFromHTML($key, $value, $cmd, $opt);
-            }
-        } else {
-            $value = $this->getValueFromPreset($key, $value, $cmd, $opt);
-        }
+        $value = $this->runModifier($key, $value, $cmd, $opt);
 
         if ($value === null) {
             return '';
         }
 
         return str_replace('[+key+]', $key, $value);
+    }
+
+    // 独自のスニペット、チャンク、組み込みの順に探して当てる
+    private function runModifier($key, $value, $cmd, $opt)
+    {
+        if ($this->snippet_exists($cmd)) {
+            return $this->getValueFromPHP($key, $value, $cmd, $opt);
+        }
+        if ($this->chunk_exists($cmd)) {
+            return strlen(trim($value)) ? $this->getValueFromHTML($key, $value, $cmd, $opt) : $value;
+        }
+        return $this->getValueFromPreset($key, $value, $cmd, $opt);
     }
 
     // 修飾子の名前を Filter() で振り分ける形にそろえる。数字だけの名前（:5 や :1/5）は、id で文書を指す id 修飾子になる
