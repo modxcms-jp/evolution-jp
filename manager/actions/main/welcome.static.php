@@ -154,6 +154,10 @@ if (
 
 // load template file
 global $tpl;
+require_once MODX_CORE_PATH . 'controls/dashboard_cards.class.php';
+$dashboard = new ManagerDashboard();
+ManagerDashboardCards::register($dashboard, $config_check_results ?? '');
+
 // invoke event OnManagerWelcomePrerender
 $modx->event->vars = [];
 $modx->event->vars['tpl'] = &$tpl;
@@ -178,17 +182,39 @@ if (is_array($evtOut)) {
     $modx->setPlaceholder('OnManagerWelcomeRender', $output);
 }
 
-// merge placeholders
-$welcome_tpl = $modx->parseDocumentSource(welcomeTpl($tpl));
-if ($js = $modx->getRegisteredClientScripts()) {
-    $welcome_tpl .= $js;
+$welcome_tpl = welcomeTpl($tpl);
+if ($welcome_tpl !== file_get_contents(MODX_MANAGER_PATH . 'media/style/common/welcome.tpl')) {
+    // 差し替えたテンプレートは、タブの中身のプレースホルダも使える
+    foreach (style('welcome_tabs') ?: [] as $tab) {
+        $tab();
+    }
 }
-$welcome_tpl = preg_replace('~\[\+(.*?)\+]~', '', $welcome_tpl); //cleanup
+// プラグインが返した HTML を、テンプレートが自分で置いていなければカードにする
+foreach (['OnManagerWelcomeHome' => 'main', 'OnManagerWelcomeRender' => 'bottom'] as $event => $column) {
+    $output = (string)$modx->getPlaceholder($event);
+    if ($output === '' || strpos($welcome_tpl, "[+{$event}+]") !== false) {
+        continue;
+    }
+    $dashboard->add('plugin-' . strtolower(substr($event, strlen('OnManagerWelcome'))), [
+        'column' => $column,
+        'body' => static function () use ($output): string {
+            return evo()->parseDocumentSource($output);
+        },
+    ]);
+}
+
+// merge placeholders
+$welcome_tpl = $modx->parseDocumentSource($welcome_tpl);
+// カード以外の、値の無いプレースホルダを消す
+$welcome_tpl = preg_replace('~\[\+(?!dashboard(?:\.[a-z][a-z0-9_-]*)?\+])(.*?)\+]~', '', $welcome_tpl);
 // 権限が無くてアイコンが 1 つも出なかった行は、空のまま残さない
 $welcome_tpl = preg_replace('@<div class="dashboard-buttons">\s*</div>\s*@', '', $welcome_tpl);
 // ダッシュボードだけツリーを今までの幅で出す（shell.css）。テンプレートは差し替えられるので、目印は中身と別に出す
 echo '<span data-shell-tree="full" hidden></span>';
-echo $welcome_tpl;
+// 題名などをタグとして解析させないため、カードは解析と片付けの後に差し込む
+echo $dashboard->mergeInto($welcome_tpl);
+// カードの中のスニペットが登録したスクリプトも出すので、カードの後に書く
+echo $modx->getRegisteredClientScripts();
 
 function get_icon($title, $action, $icon_path, $alt = '')
 {
@@ -229,7 +255,6 @@ function welcomeTpl($tpl)
         return $chunk;
     }
     if (is_file(MODX_BASE_PATH . $target)) {
-        $target = MODX_BASE_PATH . $target;
         return file_get_contents(MODX_BASE_PATH . $target);
     }
     return file_get_contents($style_path . 'common/welcome.tpl');

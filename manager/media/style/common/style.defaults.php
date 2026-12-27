@@ -37,8 +37,11 @@ if (!function_exists('apply_manager_style_defaults')) {
         $welcomePath = "{$themePath}/welcome.php";
         include_once is_file($welcomePath) ? $welcomePath : __DIR__ . '/welcome.php';
 
-        if ($config['tab_your_info'] == 1) tabYourInfo();
-        if ($config['tab_online'] == 1) tabOnlineUser();
+        // 差し替えたテンプレートだけが使うタブ。DB を読むので、使うと分かってから welcome.static.php が呼ぶ
+        $_style['welcome_tabs'] = array_keys(array_filter([
+            'tabYourInfo' => $config['tab_your_info'] == 1,
+            'tabOnlineUser' => $config['tab_online'] == 1,
+        ]));
 
         if ($config['iconResources'] == 1) iconResources();
         if ($config['iconNewDoc'] == 1) iconNewDoc();

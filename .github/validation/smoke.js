@@ -2687,6 +2687,51 @@ function check(name, ok, detail = '') {
             }
         }
 
+        // 2-2m2d. ダッシュボードのカード（dashboard.class.php）。ほかの人が編集したリソースと、差し替えたテンプレートを SQL で作る
+        {
+            const [docId, chunkId, otherUser] = [99971, 99973, 99970];
+            const docs = `${config.tablePrefix}site_content`;
+            const chunks = `${config.tablePrefix}site_htmlsnippets`;
+            const online = `${config.tablePrefix}active_users`;
+            const settings = `${config.tablePrefix}system_settings`;
+            const title = 'smokedash [[nosuch]] [+dashboard.account+] <b>';
+            const now = Math.floor(Date.now() / 1000);
+            const open = async () => {
+                await page.goto(config.manager + 'index.php?a=2');
+                await waitForIdle(page);
+                return page.evaluate(() => ({
+                    cards: [...document.querySelectorAll('[data-dashboard-card]')].map(el => el.dataset.dashboardCard),
+                    buttons: document.querySelectorAll('#mainPane .dashboard-button').length,
+                    tabs: document.querySelectorAll('#mainPane .tab-page').length,
+                }));
+            };
+            sql(`REPLACE INTO ${docs} (id,type,contentType,pagetitle,longtitle,alias,parent,published,deleted,content,editedby,editedon) VALUES (${docId},'document','text/html','${title}','','smokedash',0,1,0,'',${otherUser},${now})`);
+            sql(`REPLACE INTO ${online} (internalKey,username,lasthit,id,action,ip) VALUES (${otherUser},'smokedash',${now},0,'2','')`);
+            try {
+                const withOthers = await open();
+                await page.check('input[name="dashboardRecent"][value="everyone"]');
+                const everyone = await page.locator('[data-panel="everyone"]').innerText();
+                check('ダッシュボード: カードが並び、ほかの人の編集に切り替えられる。題名はタグとして解析しない', ['welcome', 'recent', 'online', 'account'].every(name => withOthers.cards.includes(name))
+                    && withOthers.tabs === 0 && everyone.includes(title), JSON.stringify({ withOthers, everyone }));
+                // ほかの検査でログインした利用者も、時間がたったことにする
+                sql(`UPDATE ${online} SET lasthit=lasthit-3600 WHERE username!='${config.adminUser}'`);
+                const alone = await open();
+                check('ダッシュボード: ほかに使っている人がいなければ、オンラインのカードを出さない', !alone.cards.includes('online') && alone.cards.includes('recent'), JSON.stringify(alone));
+
+                sql(`REPLACE INTO ${chunks} (id,name,description,snippet,published,category) VALUES (${chunkId},'smokedash','','<script>var tpPane={addTabPage(){}}</script>[+dashboard.account+][+iconSearch+][+tabYourInfo+]',1,0)`);
+                sql(`REPLACE INTO ${settings} VALUES ('manager_welcome_tpl','smokedash')`);
+                await refreshCache(page);
+                const replaced = await open();
+                check('ダッシュボード: 差し替えたテンプレートで、前からのプレースホルダと 1 枚のカードを使える', replaced.cards.join() === 'account' && replaced.buttons === 1 && replaced.tabs === 1, JSON.stringify(replaced));
+            } finally {
+                sql(`DELETE FROM ${docs} WHERE id=${docId}`);
+                sql(`DELETE FROM ${online} WHERE internalKey=${otherUser}`);
+                sql(`DELETE FROM ${chunks} WHERE id=${chunkId}`);
+                sql(`DELETE FROM ${settings} WHERE setting_name='manager_welcome_tpl'`);
+                await refreshCache(page);
+            }
+        }
+
         // 2-2m3. コマンドパレット（palette.php・command-palette.js）。リソース・チャンクを SQL で作る
         {
             const [docId, trashedId, chunkId] = [99971, 99972, 99973];
