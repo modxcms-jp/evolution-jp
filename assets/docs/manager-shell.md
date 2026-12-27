@@ -163,8 +163,9 @@
 - 候補は `CommandPalette`（`manager/includes/controls/command_palette.class.php`）が決め、`a=1&f=palette`（POST。`{html, message}` の JSON）で返す。入力・キー操作・開閉は `command-palette.js`、入れ物の `<dialog>` は `menu.php`、見た目は `common/command-palette.css`
 - 探すのは、リソースの題名・長い題名・メニュータイトル・エイリアス・ID、エレメントの名前・ID、画面の名前と「新規作成」などの添え書き。空白で分けた語は、すべてを含むものだけにする。本文は探さない（検索の画面 a=71 の役割）
 - 今の利用者が開けるものだけを出す。リソースは編集画面を開ける条件（`documentEditorDenial()`）と同じ条件を SQL で掛け、ゴミ箱の中は出さない。リソースに添える親の題名も、見られるものだけにする。エレメントは `EvoElementList::entrances()`、画面はサイドバーとヘッダーのメニューの表（`ManagerSidebar`・`ManagerSystemMenu`）から作るので、メニューに足した画面はパレットにも出る
+- リソースは編集画面（a=27）で開く。`tree_page_click` が 3 か、`document.edit` が無い利用者は概要（a=3）で開く
 - 候補はリンク（`role="option"`）で、選ぶとクリックと同じに扱う。未保存の確認・POST・送る前の確認は、メニューから開くときと同じになる
-- 入力が空のときは「最近開いたもの」を出す。ブラウザーの保存領域（`evo.shell.recentScreens`）には画面の番号と ID だけを新しい順に残し、名前と、今も開けるかは、開くたびにサーバーで確かめる
+- 入力が空のときは「最近開いたもの」を出す。ブラウザーの保存領域（`evo.shell.recentScreens:<管理画面のパス>`）には画面の番号と ID だけを新しい順に残し、名前と、今も開けるかは、開くたびにサーバーで確かめる
 - Ctrl+K は、エディター（TinyMCE）の本文の中では今までどおりリンクの挿入。ダイアログ・モーダルが開いているあいだは何もしない。TinyMCE の本文は iframe なので、キーは管理画面へ届かない
 - 共通の `EvoDialog` を使わないのは、打つたびに候補を描き直し、ボタンを持たないため
 

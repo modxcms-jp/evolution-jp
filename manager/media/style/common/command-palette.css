@@ -4,6 +4,8 @@
  */
 @layer evo-components {
     .command-palette {
+        /* --color-text-muted は、地に対して薄すぎるテーマがある */
+        --command-palette-note-color: color-mix(in srgb, var(--color-text-primary, #333) 75%, var(--color-surface, #fff));
         box-sizing: border-box;
         width: min(600px, calc(100vw - 24px));
         max-width: none;
@@ -42,7 +44,7 @@
         flex: none;
         margin: 0;
         padding: 8px 18px;
-        color: var(--color-text-muted, #666);
+        color: var(--command-palette-note-color);
     }
 
     .command-palette__list {
@@ -83,7 +85,7 @@
         flex: 0 1 auto;
         max-width: 45%;
         overflow: hidden;
-        color: var(--color-text-muted, #666);
+        color: var(--command-palette-note-color);
         text-overflow: ellipsis;
         white-space: nowrap;
     }

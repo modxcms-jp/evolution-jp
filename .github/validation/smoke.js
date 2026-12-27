@@ -2412,12 +2412,12 @@ function check(name, ok, detail = '') {
                 return state();
             };
             const param = name => page.evaluate(key => new URLSearchParams(location.search).get(key), name);
-            sql(`REPLACE INTO ${docs} (id,type,contentType,pagetitle,longtitle,alias,parent,published,deleted,content) VALUES (${docId},'document','text/html','smokepal <b>doc</b>','','smokepal-doc',0,1,0,''),(${trashedId},'document','text/html','smokepal trashed','','',0,1,1,'')`);
+            sql(`REPLACE INTO ${docs} (id,type,contentType,pagetitle,longtitle,alias,parent,published,deleted,content) VALUES (${docId},'document','text/html','smokepal <b>doc</b>','','smokepal-alias',0,1,0,''),(${trashedId},'document','text/html','smokepal trashed','','',0,1,1,'')`);
             sql(`REPLACE INTO ${chunks} (id,name,description,snippet,published,category) VALUES (${chunkId},'smokepal','','smokepal_body',1,0)`);
             try {
                 await page.goto(config.manager);
                 await waitForIdle(page);
-                await page.evaluate(() => localStorage.removeItem('evo.shell.recentScreens'));
+                await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('evo.shell.recentScreens')).forEach(key => localStorage.removeItem(key)));
                 await page.keyboard.press('Control+k');
                 await page.waitForFunction(() => document.querySelector('.command-palette__message')?.textContent !== '');
                 const empty = await state();
@@ -2444,12 +2444,35 @@ function check(name, ok, detail = '') {
                 await waitForIdle(page);
                 check('コマンドパレット: 打ってすぐの Enter は、届いた候補の先頭を開く', await param('a') === '78', page.url());
 
+                // 遅れて届いた前の入力の応答で、Enter が前の候補を開かない
+                await page.keyboard.press('Control+k');
+                await page.waitForSelector('.command-palette__item');
+                let release;
+                const late = new Promise(resolve => { release = resolve; });
+                await page.route('**/index.php?a=1&f=palette', async route => {
+                    if (route.request().postData().includes('smokepal-alias')) {
+                        return route.continue();
+                    }
+                    const response = await route.fetch();
+                    await late;
+                    await route.fulfill({ response });
+                });
+                await page.fill(field, 'smokepal');
+                await page.waitForTimeout(250);
+                await page.fill(field, 'smokepal-alias');
+                await page.keyboard.press('Enter');
+                release();
+                await page.waitForFunction(id => new URLSearchParams(location.search).get('id') === String(id), docId, { timeout: 10000 });
+                await waitForIdle(page);
+                await page.unroute('**/index.php?a=1&f=palette');
+                check('コマンドパレット: 前の入力の応答が遅れて届いても、今の入力の候補を開く', await param('a') === '27', page.url());
+
                 await page.click('[data-command-palette-open]');
                 await page.waitForSelector('.command-palette__item');
                 const recent = await state();
                 await page.keyboard.press('Escape');
                 const closed = await page.evaluate(() => ({ open: document.getElementById('evoCommandPalette').open, back: document.activeElement.hasAttribute('data-command-palette-open') }));
-                check('コマンドパレット: 最近開いたものに今の画面は出ず、Esc で閉じて元の所へ戻る', recent.items.join() === `?a=27&id=${docId}|smokepal <b>doc</b>` && !closed.open && closed.back, JSON.stringify({ recent, closed }));
+                check('コマンドパレット: 最近開いたものに今の画面は出ず、Esc で閉じて元の所へ戻る', recent.items.join() === `?id=${chunkId}&a=78|smokepal` && !closed.open && closed.back, JSON.stringify({ recent, closed }));
 
                 // POST で送るもの（確認つき）は、メニューと同じ確認を出す
                 await page.keyboard.press('Control+k');
@@ -2466,7 +2489,7 @@ function check(name, ok, detail = '') {
                 sql(`DELETE FROM ${chunks} WHERE id=${chunkId}`);
                 await page.evaluate(() => {
                     window.documentDirty = false;
-                    localStorage.removeItem('evo.shell.recentScreens');
+                    Object.keys(localStorage).filter(key => key.startsWith('evo.shell.recentScreens')).forEach(key => localStorage.removeItem(key));
                 });
                 await page.goto(config.manager);
                 await waitForIdle(page);

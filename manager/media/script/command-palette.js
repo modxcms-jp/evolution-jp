@@ -13,7 +13,8 @@
         return;
     }
 
-    const RECENT_KEY = 'evo.shell.recentScreens';
+    // 同じドメインに複数のサイトがあっても混ざらないように、管理画面の場所を鍵に含める
+    const RECENT_KEY = 'evo.shell.recentScreens:' + new URL('.', window.location.href).pathname;
     const RECENT_MAX = 30;
     const DELAY = 120;
     const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
@@ -26,6 +27,8 @@
     // 今の入力に対する候補がまだ届いていないか・届いたら先頭を開くか
     let pending = false;
     let openFirst = false;
+    // 押し始めた所。入力欄の文字をなぞって外で離したときに閉じないために見る
+    let pressed = null;
 
     const dialog = () => document.getElementById('evoCommandPalette');
     const input = () => dialog().querySelector('.command-palette__input');
@@ -112,6 +115,8 @@
     }
 
     function onInput() {
+        // 前の入力の応答がこのあと届いても描かない
+        requestId++;
         pending = true;
         openFirst = false;
         clearTimeout(timer);
@@ -202,12 +207,16 @@
         }
     });
 
+    document.addEventListener('pointerdown', function (event) {
+        pressed = event.target;
+    }, true);
+
     // 画面を移る処理（shell.js・csrf.js）より先に閉じる。Ctrl+クリックなど別のタブで開くときは、開いたままにする
     document.addEventListener('click', function (event) {
         const plain = event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
         if (window.Evo.closest(event, '[data-command-palette-open]')) {
             open();
-        } else if (dialog() && dialog().open && (event.target === dialog() || (plain && window.Evo.closest(event, '#evoCommandPalette .command-palette__item')))) {
+        } else if (dialog() && dialog().open && ((event.target === dialog() && pressed === dialog()) || (plain && window.Evo.closest(event, '#evoCommandPalette .command-palette__item')))) {
             close();
         }
     }, true);

@@ -13,7 +13,7 @@ require_once __DIR__ . '/resource_icon.class.php';
  * - recent(): 最近開いた画面の控えから、今も開けるものを返す
  * - html(): 候補を HTML にする
  *
- * 候補の形: ['name' => 名前, 'note' => 右に添える文, 'url' => URL, 'icon' => 画像の HTML, 'dimmed' => 薄く出すか, 'attributes' => リンクに足す属性]。
+ * 候補の形: ['name' => 名前, 'note' => 右に添える文, 'aliases' => 名前と同じに扱う別名（リソースだけ）, 'url' => URL, 'icon' => 画像の HTML, 'dimmed' => 薄く出すか, 'attributes' => リンクに足す属性]。
  * icon のほかはエスケープ前
  */
 final class CommandPalette
@@ -36,7 +36,12 @@ final class CommandPalette
         }
         $items = array_merge(self::findScreens($terms), self::findElements($q, $terms), self::findDocuments($q, $terms));
         foreach ($items as $i => $item) {
-            $items[$i]['order'] = [self::rank($q, $item['name'], $item['id'] ?? null), $i];
+            $rank = self::rank($q, $item['name'], $item['id'] ?? null);
+            foreach ($item['aliases'] ?? [] as $alias) {
+                // メニュータイトル・エイリアスが同じものは、名前が同じものと並べる
+                $rank = self::rank($q, $alias, null) === 1 ? min($rank, 1) : $rank;
+            }
+            $items[$i]['order'] = [$rank, $i];
         }
         usort($items, static function (array $a, array $b): int {
             return $a['order'] <=> $b['order'];
@@ -171,7 +176,7 @@ final class CommandPalette
         $items = [];
         foreach (array_keys(EvoElementList::entrances()) as $type) {
             $name = EvoElementTypes::get($type)['name_field'];
-            $items = array_merge($items, array_values(self::elements($type, self::matchCondition('id', [$name], $terms), self::orderBy('id', $name, $q) . ", {$name} ASC")));
+            $items = array_merge($items, array_values(self::elements($type, self::matchCondition('id', [$name], $terms), self::orderBy('id', $name, [$name], $q) . ", {$name} ASC")));
         }
         return $items;
     }
@@ -180,7 +185,7 @@ final class CommandPalette
     {
         return array_values(self::documents(
             self::matchCondition('sc.id', ['sc.pagetitle', 'sc.longtitle', 'sc.menutitle', 'sc.alias'], $terms),
-            self::orderBy('sc.id', 'sc.pagetitle', $q) . ', sc.editedon DESC, sc.id DESC'
+            self::orderBy('sc.id', 'sc.pagetitle', ['sc.pagetitle', 'sc.menutitle', 'sc.alias'], $q) . ', sc.editedon DESC, sc.id DESC'
         ));
     }
 
@@ -204,16 +209,23 @@ final class CommandPalette
         return implode(' AND ', $conditions);
     }
 
-    /** 件数で切る前に、名前の一致の近いものを先にする（rank() と同じ順） */
-    private static function orderBy(string $idField, string $nameField, string $q): string
+    /** 件数で切る前に、一致の近いものを先にする（search() と同じ順）。$sameFields は、入力と同じ値なら名前が同じものと並べる列 */
+    private static function orderBy(string $idField, string $nameField, array $sameFields, string $q): string
     {
         $half = self::normalize($q);
-        $q = trim($q);
-        $contains = EvoElementList::likePattern($q);
+        $same = $prefix = $contains = [];
+        foreach (array_unique([trim($q), $half]) as $variant) {
+            foreach ($sameFields as $field) {
+                $same[] = "{$field}='" . db()->escape($variant) . "'";
+            }
+            $pattern = EvoElementList::likePattern($variant);
+            $prefix[] = "{$nameField} LIKE '" . substr($pattern, 1) . "'";
+            $contains[] = "{$nameField} LIKE '{$pattern}'";
+        }
         return $idField . '=' . (ctype_digit($half) ? (int) $half : 0) . ' DESC'
-            . ", {$nameField}='" . db()->escape($q) . "' DESC"
-            . ", {$nameField} LIKE '" . substr($contains, 1) . "' DESC"
-            . ", {$nameField} LIKE '{$contains}' DESC";
+            . ', (' . implode(' OR ', $same) . ') DESC'
+            . ', (' . implode(' OR ', $prefix) . ') DESC'
+            . ', (' . implode(' OR ', $contains) . ') DESC';
     }
 
     /** @return array<int, array> ID => 候補 */
@@ -261,19 +273,20 @@ final class CommandPalette
         // 同じ題名のリソースを見分けられるように、親の題名を添える。見られない親の題名は出さない
         $parentScope = manager()->documentScopeCondition('p');
         $rs = db()->select(
-            'sc.id, sc.pagetitle, sc.type, sc.isfolder, sc.contentType, sc.privateweb, sc.privatemgr, sc.published, sc.deleted, sc.pub_date, p.pagetitle AS parent_title',
+            'sc.id, sc.pagetitle, sc.menutitle, sc.alias, sc.type, sc.isfolder, sc.contentType, sc.privateweb, sc.privatemgr, sc.published, sc.deleted, sc.pub_date, p.pagetitle AS parent_title',
             '[+prefix+]site_content sc LEFT JOIN [+prefix+]site_content p ON p.id=sc.parent' . ($parentScope === '' ? '' : " AND {$parentScope}"),
             implode(' AND ', $conditions),
             $orderBy,
             (string) self::LIMIT
         );
-        $screen = config('tree_page_click') == 3 ? 3 : 27;
+        $screen = config('tree_page_click') == 3 || !manager()->can('document.edit') ? 3 : 27;
         $items = [];
         while ($row = db()->getRow($rs)) {
             $id = (int) $row['id'];
             $items[$id] = [
                 'id' => $id,
                 'name' => (string) $row['pagetitle'],
+                'aliases' => [(string) $row['menutitle'], (string) $row['alias']],
                 'note' => ((string) $row['parent_title'] === '' ? lang('resource') : $row['parent_title']) . " [{$id}]",
                 'url' => EvoFormFlow::url(['a' => $screen, 'id' => $id]),
                 'icon' => ResourceIcon::html($row),
