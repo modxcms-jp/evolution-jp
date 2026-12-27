@@ -1,5 +1,5 @@
 /**
- * 管理画面の共通部品（Evo.ready / Evo.fetch / Evo.post / Evo.fieldRow / Evo.fieldPart / Evo.hideEmptyFieldGroups）
+ * 管理画面の共通部品（Evo.ready / Evo.fetch / Evo.post / Evo.fieldRow / Evo.fieldPart / Evo.shownFieldControls / Evo.hideEmptyFieldGroups）
  *
  * 置き換えの書き方は assets/docs/jquery-migration.md を参照。
  * - Evo.ready(fn): $j(function(){…}) の代わり。シェルが後から差し込んだインラインスクリプトでは
@@ -13,7 +13,8 @@
  *   root（省略時は document）の中でその名前の行を、要素ならその要素が入っている行（入れ子なら
  *   いちばん外側）を返す。無ければ null
  * - Evo.fieldPart(field, part): その行の中の部分（data-field-part 属性が part の要素）。無ければ null
- * - Evo.hideEmptyFieldGroups(root): 見えている入力欄が無い欄のまとまり（data-field-group 属性の付いた要素）を隠す
+ * - Evo.shownFieldControls(container): container の中の、見えている入力欄の配列
+ * - Evo.hideEmptyFieldGroups(root): 見えている入力欄が無い欄のまとまり（data-field-group 属性の付いた要素）を隠し、document に evo:fieldgroups を送る
  *
  * fetch は HTTP のエラー（404・500 など）でも reject しない。必要なら response.ok を確かめること。
  */
@@ -88,24 +89,34 @@
         }) || null;
     }
 
-    // 見えている入力欄が 1 つも無い欄のまとまり（data-field-group）を隠す。
-    // 欄を隠す・ほかのタブへ移す処理（ManagerManager・QuickManager）の後に呼ぶ。隠れているかは style の display で見る
     const FIELD_CONTROLS = 'input:not([type="hidden"]), select, textarea, button';
+
+    // container の中の、見えている入力欄。隠れているかは、container までの要素の style の display で見る（閉じた details の中の欄も、見えている欄に数える）
+    function shownFieldControls(container) {
+        return Array.from(container.querySelectorAll(FIELD_CONTROLS)).filter(function (el) {
+            for (let p = el; p; p = p.parentElement) {
+                if (p.style.display === 'none') {
+                    return false;
+                }
+                if (p === container) {
+                    break;
+                }
+            }
+            return true;
+        });
+    }
+
+    // 見えている入力欄が 1 つも無い欄のまとまり（data-field-group）を隠す。
+    // 欄を隠す・ほかのタブへ移す・名前を変える処理（ManagerManager・QuickManager）の後に呼ぶ
 
     function hideEmptyFieldGroups(root) {
         (root || document).querySelectorAll('[data-field-group]').forEach(function (group) {
-            const shown = Array.prototype.some.call(group.querySelectorAll(FIELD_CONTROLS), function (el) {
-                for (let p = el; p && p !== group; p = p.parentElement) {
-                    if (p.style.display === 'none') {
-                        return false;
-                    }
-                }
-                return true;
-            });
-            if (!shown) {
+            if (!shownFieldControls(group).length) {
                 group.style.display = 'none';
             }
         });
+        // 見出しの欄の名前の並び（field-group-summary.js）を作り直す
+        document.dispatchEvent(new CustomEvent('evo:fieldgroups'));
     }
 
     window.Evo = {
@@ -168,6 +179,7 @@
 
         fieldPart: fieldPart,
 
+        shownFieldControls: shownFieldControls,
         hideEmptyFieldGroups: hideEmptyFieldGroups
     };
 })();
