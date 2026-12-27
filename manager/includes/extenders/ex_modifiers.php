@@ -156,6 +156,16 @@ class MODIFIERS
         'jstobottom',
     ];
 
+    // PHP のチェーンで、名前の _ を省いて呼ぶときだけの別名
+    private const CHAIN_ALIASES = ['encodesha1' => 'sha1'];
+
+    // PHP のチェーンで、1 個の文字列以外の引数も受ける組み込みの修飾子。pair は 2 個の引数、list は 1 個の配列
+    private const CHAIN_ARGUMENTS = [
+        'replace' => 'pair', 'str_replace' => 'pair', 'preg_replace' => 'pair', 'regex_replace' => 'pair',
+        'limit' => 'pair', 'trim_to' => 'pair', 'substr' => 'pair',
+        'in' => 'list', 'in_array' => 'list', 'inarray' => 'list', 'select' => 'list', 'switch' => 'list',
+    ];
+
     public $documentObject;
     public $placeholders = [];
     public $vars = [];
@@ -163,6 +173,10 @@ class MODIFIERS
     public $condition = [];
     // :show・:this・:then・:else が今の条件を使ったあとか。使ったあとに条件の修飾子を足すと、新しい条件として積み直す
     private $conditionUsed = false;
+    // 最後に当てた修飾子が条件を積んだか（applyToChain() が下ろし、addCondition() が立てる）
+    private $conditionAdded = false;
+    // 値と、値を差し込む引数のタグを解析するか（ModifierState を参照）
+    private $parseValueTags = true;
     public $condModifiers;
     // モディファイアの部品（mdf_memberof・mdf_moduser）が 1 リクエストの間だけ使う結果の控え
     public $cache = [];
@@ -197,6 +211,8 @@ class MODIFIERS
         // 今の状態を引き継いで始める。値と引数の解析の間に動くスニペットには、呼び出し元の条件と参照が見える
         $state = new ModifierState();
         $this->saveState($state);
+        // PHP のチェーンから呼んだ修飾子が解析したタグでも、タグの値は解析する
+        $state->parseValueTags = true;
         try {
             return $this->withState($state, function () use ($key, $value, $modifiers, $breakTags) {
                 return $this->applyModifiers($key, $value, $modifiers, $breakTags);
@@ -267,6 +283,8 @@ class MODIFIERS
         $state->srcValue = $this->srcValue;
         $state->condition = $this->condition;
         $state->conditionUsed = $this->conditionUsed;
+        $state->conditionAdded = $this->conditionAdded;
+        $state->parseValueTags = $this->parseValueTags;
         $state->vars = $this->vars;
     }
 
@@ -275,7 +293,126 @@ class MODIFIERS
         $this->srcValue = $state->srcValue;
         $this->condition = $state->condition;
         $this->conditionUsed = $state->conditionUsed;
+        $this->conditionAdded = $state->conditionAdded;
+        $this->parseValueTags = $state->parseValueTags;
         $this->vars = $state->vars;
+    }
+
+    /**
+     * PHP のチェーン（FilterChain）の入口。$name の修飾子を $value に 1 つ当てる。$state は当てたあとの状態に書き換わる。
+     * 値・引数・名前のタグは解析しない。結果を覚える parsePhx() も通らない。決まりは assets/docs/modifiers.md
+     *
+     * @throws BadMethodCallException 使えない名前
+     * @throws InvalidArgumentException 使えない引数
+     */
+    public function applyToChain(ModifierState $state, $value, $name, array $args)
+    {
+        $cmd = $this->resolveChainName($name);
+        if (count($args) > 1 || is_array($args[0] ?? null)) {
+            $args = $this->chainArguments($name, $cmd, $args);
+            $run = function () use ($value, $cmd, $args) {
+                return $this->runWithArguments($value, $cmd, $args);
+            };
+        } else {
+            $opt = $this->chainOption($name, $cmd, $args[0] ?? null);
+            $run = function () use ($value, $cmd, $opt) {
+                return $this->runModifier('', $value, $cmd, $opt);
+            };
+        }
+
+        $state->conditionAdded = false;
+        $key = '';
+        $state->vars['name'] = &$key;
+        // 名前を積んでおくと、修飾子が解析したタグの循環の警告に出る。タグの入れ子ではないので tagDepth は増やさない
+        $this->filterTrail[] = "filter():{$name}";
+        try {
+            $result = $this->withState($state, $run);
+        } finally {
+            array_pop($this->filterTrail);
+        }
+        return $result === null || is_scalar($result) ? (string) $result : $result;
+    }
+
+    // 組み込みの名前（小文字）→ 独自の修飾子 → _ を無視した組み込みの名前、の順に探す
+    private function resolveChainName($name)
+    {
+        $cmd = strtolower($name);
+        $loose = str_replace('_', '', $cmd);
+        if ($loose === 'id' || $this->isIdShorthand($cmd)) {
+            throw new BadMethodCallException(sprintf(
+                '修飾子 %s は、読む項目をタグの名前で決めるので、PHP からは使えません。evo()->filter($id)->pagetitle() のように、文書の id を値にして項目の名前で読んでください。',
+                $name
+            ));
+        }
+        if ($cmd === 'encode_sha1') {
+            return 'sha1';
+        }
+        // url_decode は PHP の関数に無い名前なので、独自の修飾子が無ければ urldecode に当てる
+        if (isset(self::BUILTIN[$cmd]) && $cmd !== 'url_decode') {
+            return $cmd;
+        }
+        // getChunk() は @FILE で始まる名前のファイルを読む
+        if (strpos(ltrim($cmd), '@') !== 0 && $this->isCustomModifier($cmd)) {
+            return $cmd;
+        }
+        foreach (self::BUILTIN as $builtin => $_) {
+            if ($loose !== '' && str_replace('_', '', $builtin) === $loose) {
+                return $builtin;
+            }
+        }
+        if (isset(self::CHAIN_ALIASES[$loose])) {
+            return self::CHAIN_ALIASES[$loose];
+        }
+        throw new BadMethodCallException(sprintf('修飾子 %s は見つかりません。', $name));
+    }
+
+    // 組み込みの処理より先に動く修飾子（スニペット・ファイル・addFilter()・チャンク）があるか
+    private function isCustomModifier($cmd)
+    {
+        return $this->snippet_exists($cmd) || $this->chunk_exists($cmd);
+    }
+
+    // チェーンの 0 個か 1 個の引数を、タグの引数と同じ文字列にする
+    private function chainOption($name, $cmd, $arg)
+    {
+        // この 2 つは、引数の false という文字で「しない」を表す
+        if ($arg === false && in_array($cmd, ['nl2br', 'base64_decode'], true) && !$this->isCustomModifier($cmd)) {
+            return 'false';
+        }
+        $opt = $this->chainString($name, $arg);
+        if (in_array($cmd, ['math', 'calc'], true) && !$this->isCustomModifier($cmd)) {
+            $this->assertMathExpression($opt);
+        }
+        return $opt;
+    }
+
+    // チェーンの 2 個以上の引数か配列の引数を確かめ、中の値を文字列にする
+    private function chainArguments($name, $cmd, array $args)
+    {
+        // 独自の修飾子は引数を文字列として受けるので、組み込みが動くときだけ受ける
+        $form = $this->isCustomModifier($cmd) ? '' : (self::CHAIN_ARGUMENTS[$cmd] ?? '');
+        $toString = function ($arg) use ($name) {
+            return $this->chainString($name, $arg);
+        };
+        if ($form === 'pair' && count($args) === 2) {
+            return array_map($toString, $args);
+        }
+        if ($form === 'list' && count($args) === 1) {
+            return [array_map($toString, $args[0])];
+        }
+        throw new InvalidArgumentException(sprintf(
+            '修飾子 %s の引数の数か形が違います。使えるのは%sです。',
+            $name,
+            ['pair' => ' 1 個か 2 個の値', 'list' => ' 1 個の値か 1 個の配列'][$form] ?? ' 1 個までの値'
+        ));
+    }
+
+    private function chainString($name, $arg)
+    {
+        if ($arg === null || is_scalar($arg) || (is_object($arg) && method_exists($arg, '__toString'))) {
+            return (string) $arg;
+        }
+        throw new InvalidArgumentException(sprintf('修飾子 %s の引数に、文字列にできない値（%s）があります。', $name, gettype($arg)));
     }
 
     private function startsWithIdModifier($modifiers)
@@ -343,8 +480,8 @@ class MODIFIERS
         if (is_scalar($value) || $value === null) {
             // 値に本文などの長い文字列が入るので、キーには 128 ビットのハッシュを使う（32 ビットでは別の引数と重なりうる）。
             // serialize() は長さと型を含むので、名前・値・修飾子の境目がずれて同じ文字列になることもない。
-            // タグの記号を崩すかどうかで結果が変わるので、$breakTags もキーに含める
-            $cacheKey = md5(serialize([$key, $value, $modifiers, $breakTags]));
+            // タグの記号を崩すか・値のタグを解析するかで結果が変わるので、$breakTags と parseValueTags もキーに含める
+            $cacheKey = md5(serialize([$key, $value, $modifiers, $breakTags, $this->parseValueTags]));
             if (isset($cache[$cacheKey])) {
                 return $cache[$cacheKey];
             }
@@ -447,6 +584,39 @@ class MODIFIERS
         return $this->getValueFromPreset($key, $value, $cmd, $opt);
     }
 
+    // 引数を文字列から切り出さずに、組み込みの修飾子を当てる（CHAIN_ARGUMENTS の修飾子。$args は chainArguments() の結果）
+    private function runWithArguments($value, $cmd, array $args)
+    {
+        if ($this->isEmpty($cmd, $value)) {
+            return '';
+        }
+        $this->key = '';
+        $this->value = $value;
+        $this->opt = $args;
+        switch ($cmd) {
+            case 'replace':
+            case 'str_replace':
+                return $this->replaceText($value, $args[0], $args[1]);
+            case 'preg_replace':
+            case 'regex_replace':
+                return $this->replacePattern($value, $args[0], $args[1]);
+            case 'limit':
+            case 'trim_to':
+                return $this->limitText($value, $args[0], $args[1]);
+            case 'substr':
+                return $this->substr($value, (int) $args[0], (int) $args[1]);
+            case 'in':
+            case 'in_array':
+            case 'inarray':
+                $this->addInCondition($value, $args[0]);
+                return $value;
+            case 'select':
+            case 'switch':
+                return $this->selectValue($value, $args[0]);
+        }
+        return $value;
+    }
+
     // 修飾子の名前を Filter() で振り分ける形にそろえる。数字だけの名前（:5 や :1/5）は、id で文書を指す id 修飾子になる
     private function normalizeCmd($cmd, &$opt)
     {
@@ -547,6 +717,7 @@ class MODIFIERS
         }
         $params = evo()->castBooleanParams(evo()->parseProperties($properties));
 
+        $bufferLevel = ob_get_level();
         ob_start();
         // スニペットが参照（$this->vars['value']）で値を書き換えたかを見分けるための、元の値
         $original = $value;
@@ -558,15 +729,20 @@ class MODIFIERS
             evo()->event->params = $params;
             evo()->event->callParams = [];
         }
+        $completed = false;
         try {
             $return = $this->executeEvalCode($code, $cmd, $key, $value, $opt, $params);
+            $msg = ob_get_contents();
+            ob_end_clean();
+            $completed = true;
         } finally {
+            // 例外で抜けるときは、スニペットが開いたままのバッファも閉じる。呼び出し元は例外を捕まえて続けられる
+            while (!$completed && ob_get_level() > $bufferLevel && ob_end_clean()) {
+            }
             if ($savedParams !== null) {
                 evo()->event->restoreParams($savedParams);
             }
         }
-        $msg = ob_get_contents();
-        ob_end_clean();
 
         if ($value === $original) {
             $value = $msg . $return;
@@ -814,6 +990,12 @@ class MODIFIERS
                 return $this->expandTags($content);
             }
         );
+    }
+
+    // 値のタグを展開してから加工する修飾子の部品（summary・addbreak）が使う。PHP のチェーンでは展開しない
+    public function expandValueTags($value)
+    {
+        return $this->parseValueTags ? $this->parseDocumentSource($value) : $value;
     }
 
     private function expandTags($content)

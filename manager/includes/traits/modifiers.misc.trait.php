@@ -19,6 +19,9 @@ trait ModifiersMiscTrait
                     return null;
                 }
                 $opt = str_replace(['[+output+]', '{value}', '%s'], '[+value+]', $opt);
+                if (!$this->parseValueTags) {
+                    return strtr($opt, ['[+value+]' => $value]);
+                }
                 $opt = evo()->parseText($opt, ['value' => $value]);
                 return $opt;
             case 'datagrid':
@@ -61,13 +64,11 @@ trait ModifiersMiscTrait
                 if (empty($opt)) {
                     $opt = 'border:none;width:500px;height:350px;';
                 }
-                return evo()->parseText(
-                    '<iframe style="[+style+]" src="https://maps.google.com/maps?ll=[+value+]&output=embed&z=15"></iframe>',
-                    [
-                        'style' => $opt,
-                        'value' => $value,
-                    ]
-                );
+                $tpl = '<iframe style="[+style+]" src="https://maps.google.com/maps?ll=[+value+]&output=embed&z=15"></iframe>';
+                if (!$this->parseValueTags) {
+                    return strtr($tpl, ['[+style+]' => $opt, '[+value+]' => $value]);
+                }
+                return evo()->parseText($tpl, ['style' => $opt, 'value' => $value]);
             case 'youtube':
             case 'youtube16x9':
                 if (empty($opt)) {

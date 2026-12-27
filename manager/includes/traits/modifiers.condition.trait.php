@@ -186,6 +186,7 @@ trait ModifiersConditionTrait
             $this->condition = [];
         }
         $this->conditionUsed = false;
+        $this->conditionAdded = true;
         $this->condition[] = $result;
     }
 
