@@ -111,7 +111,8 @@ final class EvoElementOperation
      *
      * @param int[] $ids
      * @param int $category カテゴリーの変更の移し先（0 はカテゴリーなし）
-     * @param callable|null $onDone 1 件済むごとに ($id, $name) で呼ぶ（管理操作ログ用）
+     * @param callable|null $onDone 1 件済むごとに ($id, $name, $trashId) で呼ぶ（管理操作ログと削除の「元に戻す」用。
+     *     $trashId はゴミ箱の行の id で、削除でゴミ箱へ移した行が無ければ 0）
      * @return int 済んだ件数
      */
     public static function run(string $type, string $op, array $ids, int $category = 0, ?callable $onDone = null): int
@@ -122,8 +123,9 @@ final class EvoElementOperation
         $done = 0;
         $finished = false;
         foreach ($ids as $id) {
+            $trashId = 0;
             if ($op === 'delete') {
-                $ok = manager()->deleteElement($type, $id);
+                $ok = manager()->deleteElement($type, $id, $trashId);
             } elseif ($op === 'category') {
                 $ok = db()->update(['category' => $category], "[+prefix+]{$definition['table']}", where('id', '=', $id));
             } else {
@@ -145,7 +147,7 @@ final class EvoElementOperation
                 });
             }
             if ($onDone !== null) {
-                $onDone($id, $names[$id] ?? '');
+                $onDone($id, $names[$id] ?? '', $trashId);
             }
         }
         $finished = true;

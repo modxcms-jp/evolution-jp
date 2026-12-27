@@ -21,21 +21,21 @@ final class EvoElementTrash
     private const JSON_FLAGS = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR;
 
     /**
-     * ゴミ箱へ移す。行が無い id は何も変えずに true。
-     * 移せなければ（ゴミ箱の表が無いときを含む）false で、元の行は残る
+     * ゴミ箱へ移して、ゴミ箱の行の id を返す。行が無い id は何も変えずに 0。
+     * 移せなければ（ゴミ箱の表が無いときを含む）null で、元の行は残る
      */
-    public static function trash(string $type, int $id): bool
+    public static function trash(string $type, int $id): ?int
     {
         $definition = EvoElementTypes::get($type);
         if (!$definition || $id < 1) {
-            return false;
+            return null;
         }
 
         return self::transaction("Failed to move {$type} {$id} to the trash", static function () use ($type, $id, $definition) {
             $table = db()->getFullTableName($definition['table']);
             $row = db()->getRow(self::run("SELECT * FROM {$table} WHERE id={$id} FOR UPDATE"));
             if (!$row) {
-                return true;
+                return 0;
             }
 
             self::insert(db()->getFullTableName('element_trash'), [[
@@ -63,8 +63,8 @@ final class EvoElementTrash
                 self::run("DELETE FROM {$relationTable} WHERE `{$relation['key']}`={$id}");
             }
             self::run("DELETE FROM {$table} WHERE id={$id}");
-            return true;
-        }) === true;
+            return $trashId;
+        });
     }
 
     /**
