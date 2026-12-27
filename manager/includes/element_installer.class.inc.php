@@ -3,6 +3,7 @@
 require_once __DIR__ . '/element_manifest.class.inc.php';
 require_once __DIR__ . '/element_legacy_docblock.class.inc.php';
 require_once __DIR__ . '/element_properties.class.inc.php';
+require_once __DIR__ . '/element_trash.class.inc.php';
 require_once __DIR__ . '/element_types.class.inc.php';
 
 /**
@@ -47,7 +48,7 @@ final class EvoElementInstallException extends RuntimeException
  *
  *     $installer = new EvoElementInstaller();
  *     foreach ($installer->plan($installer->catalog(), $isUpgrade) as $item) {
- *         // same（版が同じ）と user_disabled（利用者が無効にしたプラグイン）は入れない
+ *         // same（版が同じ）・user_disabled（利用者が無効にしたプラグイン）・user_trashed（ゴミ箱にある）は入れない
  *         if (!in_array($item['status'], ['new', 'update'], true)) {
  *             continue;
  *         }
@@ -131,12 +132,15 @@ final class EvoElementInstaller
      * 要素ごとに、入れるかどうかの見立てを付ける。
      *
      * - 新規インストール（$isUpgrade が偽）: DB を見ずに、すべて new
-     * - アップデート: upgrade が偽の要素は返さない。DB に行が無ければ new、登録したときの版（version の列）と
+     * - アップデート: upgrade が偽の要素は返さない。DB に行が無ければ new（同じ種類・名前がゴミ箱にあれば
+     *   user_trashed。ゴミ箱から戻すのは呼ぶ側）、登録したときの版（version の列）と
      *   今の版の文字列が同じなら same、違う・どちらかが空なら update。版の大小では比べない
      *   （保守ブランチで上げた版と main の版の大小が逆になっても、入れ直しが起きるようにするため）
      * - プラグインは、有効な行だけを比べる。同名の有効な行が 2 つ以上ある・旧名の有効な行がある、なら版が同じでも update
      *   （install() が整理する）。有効な行が無く無効な同名の行だけがあれば user_disabled（利用者が無効にしたもの。
      *   入れ直した控えは有効な行と並ぶので、これに当たらない）
+     * - プラグインは、有効な行が無く、有効なまま削除したものがゴミ箱にあれば user_trashed（無効な同名の控えがあっても）。
+     *   ゴミ箱のものが無効にして削除した行だけで、無効な同名の行が残っていれば user_disabled
      *
      * @param array<int, array{key: string, manifest: EvoElementManifest, options: array}> $catalog
      * @return array<int, array{key: string, manifest: EvoElementManifest, options: array, status: string}>
@@ -201,10 +205,11 @@ final class EvoElementInstaller
      * - version: SemVer に直せなかった版の文字列
      * - disabled: プラグインを無効で入れるか
      *
+     * @param int $restoredId ゴミ箱から戻した行の id（戻していなければ 0）。プラグインの有効な行が無いとき、この行から引き継ぐ
      * @return array{status: string, id: int} status は installed（新しい行）か upgraded（ある行の更新・入れ直し）
      * @throws EvoElementInstallException
      */
-    public function install(EvoElementManifest $manifest, array $options = []): array
+    public function install(EvoElementManifest $manifest, array $options = [], int $restoredId = 0): array
     {
         switch ($manifest->type()) {
             case 'template':
@@ -216,7 +221,7 @@ final class EvoElementInstaller
             case 'module':
                 return $this->installModule($manifest, $options);
             case 'plugin':
-                return $this->installPlugin($manifest, $options);
+                return $this->installPlugin($manifest, $options, $restoredId);
             default:
                 return $this->installSnippet($manifest, $options);
         }
@@ -370,6 +375,17 @@ final class EvoElementInstaller
             if ($enabled > 1) {
                 return 'update';
             }
+            $disabled = $enabled === 0 && db()->getValue(
+                'COUNT(id)',
+                $table,
+                sprintf("`name`='%s' AND `disabled`='1'", db()->escape($name))
+            );
+            if ($enabled === 0) {
+                $trashed = EvoElementTrash::find($type, $name);
+                if ($trashed && (!$trashed['disabled'] || !$disabled)) {
+                    return 'user_trashed';
+                }
+            }
             $legacyNames = $manifest->legacyNames();
             if ($legacyNames && db()->getValue(
                 'COUNT(id)',
@@ -378,18 +394,14 @@ final class EvoElementInstaller
             )) {
                 return 'update';
             }
-            if ($enabled === 0 && db()->getValue(
-                'COUNT(id)',
-                $table,
-                sprintf("`name`='%s' AND `disabled`='1'", db()->escape($name))
-            )) {
+            if ($disabled) {
                 return 'user_disabled';
             }
         }
 
         $row = db()->getRow($rs);
         if (!$row) {
-            return 'new';
+            return $type !== 'plugin' && EvoElementTrash::find($type, $name) ? 'user_trashed' : 'new';
         }
         if ($version === '') {
             return 'update';
@@ -537,7 +549,7 @@ final class EvoElementInstaller
         return self::result('upgraded', $row['id']);
     }
 
-    private function installPlugin(EvoElementManifest $manifest, array $options): array
+    private function installPlugin(EvoElementManifest $manifest, array $options, int $restoredId): array
     {
         $name = $manifest->elementName();
         $body = $this->body($manifest, $options);
@@ -557,6 +569,12 @@ final class EvoElementInstaller
         $rs = db()->select('*', '[+prefix+]site_plugins', $enabledWhere, 'id DESC');
         while ($row = db()->getRow($rs)) {
             $previous[] = $row;
+        }
+        if (!$previous && $restoredId) {
+            $row = db()->getRow(db()->select('*', '[+prefix+]site_plugins', where('id', '=', $restoredId)));
+            if ($row) {
+                $previous[] = $row;
+            }
         }
         $latest = $previous[0] ?? null;
 

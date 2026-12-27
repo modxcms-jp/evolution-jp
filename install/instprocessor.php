@@ -253,8 +253,13 @@ function render_setup_event(array $event)
                         $html .= sprintf('<p>%s</p>', hsc($item['message']));
                     } elseif ($item['status'] === 'body_missing') {
                         $html .= ng(hsc($item['name']), hsc($item['message']));
+                    } elseif ($item['status'] === 'not_restored') {
+                        $html .= ng(hsc($item['name']), hsc(lang('not_restored_from_trash') . $item['message']));
                     } else {
-                        $html .= ok(hsc($item['name']), lang($item['status']));
+                        $html .= ok(hsc($item['name']), lang($item['restored'] ? 'restored_from_trash' : $item['status']));
+                    }
+                    foreach ($item['notes'] as $note) {
+                        $html .= sprintf('<p>&nbsp;&nbsp;%s</p>', hsc($note)) . "\n";
                     }
                 }
             }
