@@ -54,6 +54,10 @@ trait ModifiersCalcTrait
                 if (strpos($filter, '?') === false) {
                     $filter = "?" . $filter;
                 }
+                // 10-? に -5 を差し込むと 10--5 になり、式として読めない。タグの出力は変えない
+                if ($value < 0 && !$this->parseValueTags) {
+                    $value = "({$value})";
+                }
                 $filter = str_replace('?', $value, $filter);
                 return eval(sprintf('return %s;', $filter));
             case 'count':

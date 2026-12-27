@@ -351,8 +351,7 @@ class MODIFIERS
         if (isset(self::BUILTIN[$cmd]) && $cmd !== 'url_decode') {
             return $cmd;
         }
-        // getChunk() は @FILE で始まる名前のファイルを読む
-        if (strpos(ltrim($cmd), '@') !== 0 && $this->isCustomModifier($cmd)) {
+        if ($this->isCustomModifier($cmd)) {
             return $cmd;
         }
         foreach (self::BUILTIN as $builtin => $_) {
@@ -920,10 +919,25 @@ class MODIFIERS
             return false;
         }
 
+        if (!$this->parseValueTags) {
+            return strtr($html, [
+                '[+value+]' => $value, '[+output+]' => $value, '[+options+]' => $opt, '[+param+]' => $opt,
+            ]);
+        }
         $html = str_replace(['[+value+]', '[+output+]'], $value, $html);
         $value = str_replace(['[+options+]', '[+param+]'], $opt, $html);
 
         return $value;
+    }
+
+    // 引数（then・tpl など）の中の、値を差し込む記号を $value に置き換える。
+    // PHP のチェーンでは 1 回だけ置き換え、差し込んだ値の中の記号（100%sale の %s など）には触れない
+    private function insertValue($tpl, $value)
+    {
+        if ($this->parseValueTags) {
+            return str_replace(['[+value+]', '[+output+]', '{value}', '%s'], $value, $tpl);
+        }
+        return strtr($tpl, ['[+value+]' => $value, '[+output+]' => $value, '{value}' => $value, '%s' => $value]);
     }
 
     public function isEmpty($cmd, $value)

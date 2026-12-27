@@ -207,7 +207,7 @@ trait ModifiersStringTrait
             case 'replace_to':
             case 'tpl':
                 if ($value !== '') {
-                    return str_replace(['[+value+]', '[+output+]', '{value}', '%s'], $value, $opt);
+                    return $this->insertValue($opt, $value);
                 }
                 break;
             case 'eachtpl':
@@ -219,7 +219,7 @@ trait ModifiersStringTrait
                 $value = explode($delim, $value);
                 $_ = [];
                 foreach ($value as $v) {
-                    $_[] = str_replace(['[+value+]', '[+output+]', '{value}', '%s'], $v, $opt);
+                    $_[] = $this->insertValue($opt, $v);
                 }
                 return implode("\n", $_);
             case 'array_pop':

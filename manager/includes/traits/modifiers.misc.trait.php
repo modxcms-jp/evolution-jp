@@ -18,10 +18,10 @@ trait ModifiersMiscTrait
                 if (empty($value)) {
                     return null;
                 }
-                $opt = str_replace(['[+output+]', '{value}', '%s'], '[+value+]', $opt);
                 if (!$this->parseValueTags) {
-                    return strtr($opt, ['[+value+]' => $value]);
+                    return $this->insertValue($opt, $value);
                 }
+                $opt = str_replace(['[+output+]', '{value}', '%s'], '[+value+]', $opt);
                 $opt = evo()->parseText($opt, ['value' => $value]);
                 return $opt;
             case 'datagrid':
@@ -37,6 +37,7 @@ trait ModifiersMiscTrait
                 return DataTableSettings::render($text, [
                     'delimiter' => strpos($firstLine, "\t") !== false ? "\t" : ',',
                     'pageSize' => $pageSize,
+                    'readFile' => $this->parseValueTags,
                 ], $pageSize > 0 && $key !== '' ? "mdf_{$key}" : 'mdf');
             case 'rotate':
             case 'evenodd':
