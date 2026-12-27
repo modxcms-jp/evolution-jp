@@ -885,7 +885,7 @@ return [
     "search_simple_help" => 'Search by words in the title, long title or alias, by ID, or by page URL.',
     "search_also_content" => 'Also search the content',
     "search_filters" => 'Filters',
-    "search_open_table" => 'View all in a table',
+    "search_open_table" => 'Open in the search screen',
     "search_count" => '%1$d found',
     "search_count_limited" => '%1$d found (showing the first %2$d)',
     "search_none" => 'No results found.',

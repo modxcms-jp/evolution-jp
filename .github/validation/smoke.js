@@ -2057,7 +2057,7 @@ function check(name, ok, detail = '') {
                 await page.click('.search-pane__table');
                 await waitForIdle(page);
                 const inTable = await result();
-                check('検索の区画: 狭い幅では結果を開くと引き出しを閉じる。「すべて表で見る」は、同じ条件で検索の画面を開く',
+                check('検索の区画: 狭い幅では結果を開くと引き出しを閉じる。「検索画面で開く」は、同じ条件で検索の画面を開く',
                     !drawer.closed && drawer.ids === '99941,99942' && afterPick.closed && afterPick.screen === '?a=27&id=99941' && inTable.ids === '99941,99942' && inTable.content,
                     JSON.stringify({ drawer, afterPick, inTable }));
             } finally {

@@ -887,7 +887,7 @@ return [
     "search_simple_help" => 'リソース名・タイトル・エイリアスの語、ID、ページのURLで探せます。',
     "search_also_content" => '本文も探す',
     "search_filters" => '絞り込み',
-    "search_open_table" => 'すべて表で見る',
+    "search_open_table" => '検索画面で開く',
     "search_count" => '%1$d件',
     "search_count_limited" => '%1$d件（はじめの%2$d件を表示）',
     "search_none" => '見つかりませんでした。',
