@@ -1762,6 +1762,7 @@ return [
     "tree_place_locked" => '%s is currently editing this Resource. Please move it after the editing is finished.',
     "tree_place_unsaved" => 'This Resource has unsaved changes. Please save it before moving it.',
     "notice_renamed" => 'Renamed.',
+    "notice_snippet_calls_kept" => ' Calls to [[%s]] are not updated. Please check where the snippet is used.',
     "tree_rename_failed" => 'Could not rename the Resource. The tree has been reloaded.',
     "tree_rename_field_changed" => 'The setting for the names shown in the tree has changed. The tree has been reloaded.',
     "tree_rename_deleted" => 'A Resource in the trash cannot be renamed.',

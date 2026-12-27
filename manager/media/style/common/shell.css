@@ -478,7 +478,7 @@ body.evo-shell #treeRoot {
     display: none;
 }
 
-#treeHolder .tree-row > input.tree-rename {
+:is(#treeHolder, #elementHolder) .tree-row > input.tree-rename {
     flex: 1 1 0;
     width: 0;
     min-width: 8em;

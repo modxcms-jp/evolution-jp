@@ -1029,28 +1029,5 @@
             && rows.selectedRow() === rows.rowOf(node) && shownDocumentId() === treeNodeId(node);
     }
 
-    // F2 で名前を変える行。フォーカスのある行、無ければ選んでいる行（本文で開いているリソース）
-    function renameTargetNode() {
-        var active = document.activeElement;
-        var pane = document.getElementById('treePane');
-        if (active && active !== document.body && !pane.contains(active)) {
-            return null;
-        }
-        var row = active && active.matches('#treeRoot .tree-row') ? active : rows.selectedRow();
-        return row && row.offsetHeight ? rows.nodeOf(row) : null;
-    }
-
-    document.addEventListener('keydown', function (event) {
-        if (event.key !== 'F2' || event.defaultPrevented || event.repeat
-            || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
-            || !document.getElementById('treePane')
-            || document.querySelector('dialog[open], #evoShellModalOverlay:not(.hidden)')) {
-            return;
-        }
-        var node = renameTargetNode();
-        if (node) {
-            event.preventDefault();
-            startRename(node);
-        }
-    });
+    EvoTreeRename.bindKey({pane: '#treePane', rows: rows, start: startRename});
 })();

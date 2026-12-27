@@ -31,11 +31,11 @@ class ManagerAPI
     private const ELEMENT_TYPES = ['template', 'tmplvar', 'snippet', 'chunk', 'plugin', 'module'];
 
     /**
-     * 本文の画面を移らずに、ツリーから送る操作の番号（145: 移動・削除を元に戻す、146: リソースを置く、147: リソースの名前を変える）。
+     * 本文の画面を移らずに、ツリーから送る操作の番号（145: 移動・削除を元に戻す、146: リソースを置く、147: リソースの名前を変える、148: エレメントの名前を変える）。
      * active_users は利用者ごとに 1 行で、ふつうの要求はその行を今の action と id で置き換える。この操作で置き換えると、
-     * 本文で編集しているリソースの編集中の印が消え、ほかの人が同じリソースを開けてしまうので、置き換えない（accesscontrol.inc.php）
+     * 本文で編集しているリソース・エレメントの編集中の印が消え、ほかの人が同じものを開けてしまうので、置き換えない（accesscontrol.inc.php）
      */
-    public const PANE_KEEPING_ACTIONS = [145, 146, 147];
+    public const PANE_KEEPING_ACTIONS = [145, 146, 147, 148];
 
     /**
      * 操作 → 必要なロールの権限。ロールの権限の組み合わせの正（can() が引く）。
@@ -1028,6 +1028,16 @@ class ManagerAPI
             $where[] = and_where($field, '=', db()->escape($value));
         }
         return db()->getValue(db()->select('COUNT(id)', "[+prefix+]{$def['table']}", $where)) > 0;
+    }
+
+    /**
+     * テンプレート変数に使えない名前か。文書の列（site_content）と同じ名前は使えない。
+     * getDocumentObject() は文書の列と同じ名前の TV を読み飛ばすので、このサイトの実際の列で判定する。
+     */
+    public function isReservedTmplvarName(string $name): bool
+    {
+        $columns = db()->getTableMetaData(evo()->getFullTableName('site_content'));
+        return is_array($columns) && array_key_exists($name, $columns);
     }
 
     /**

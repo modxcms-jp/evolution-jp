@@ -10,10 +10,11 @@ require_once __DIR__ . '/publish_schedule.class.inc.php';
  *
  * - available(): 今の利用者ができる操作
  * - problems(): 操作できない id と理由（問い合わせは件数によらず定数回）。種類に固有の確かめは CHECKS の表で引く
+ * - rename(): 1 件の名前を変える（エレメントツリーの「名前を変更」。まとめての操作には入らない）
  * - run(): 1 件ずつ実行して、済んだ件数を返す（途中で失敗したらそこで止める）
  *
  * exit・リダイレクト・出力をしない。呼び出し側（processors/element/element_operation.processor.php）が画面と知らせを決める。
- * 状態の切り替えとカテゴリーの変更は、保存のイベント（OnBefore…FormSave・On…FormSave）を動かさない
+ * 状態の切り替え・カテゴリーの変更・名前の変更は、保存のイベント（OnBefore…FormSave・On…FormSave）を動かさない
  * （編集画面の入力が送られている前提のプラグインが、空の値で動くおそれがあるため）。削除は今と同じイベントが 1 件ごとに動く。
  * 状態を持たない静的クラス。
  */
@@ -152,6 +153,68 @@ final class EvoElementOperation
             evo()->clearCache();
         }
         return $done;
+    }
+
+    /**
+     * 名前を変える。確かめ（空・長さ・同じ名前・予約された名前）は編集画面の保存と同じ。名前で呼び出すタグ（定義の name_tags）も書き換える。
+     * 編集中か・行があるか（problems()）と権限は、呼び出し側が先に確かめる
+     *
+     * @return array{error: string, changed: bool} error は変えられない理由の文（エスケープ前。変えられたら空文字）。changed は書き込んだか
+     */
+    public static function rename(string $type, int $id, string $name): array
+    {
+        $definition = EvoElementTypes::get($type);
+        $name = manager()->normalizeElementName($name);
+        $before = self::names($type, [$id])[$id] ?? null;
+        if ($before === null) {
+            return ['error' => lang('element_op_problem_missing'), 'changed' => false];
+        }
+        if ($name === $before) {
+            return ['error' => '', 'changed' => false];
+        }
+        $error = self::nameProblem($type, $id, $name);
+        if ($error !== '') {
+            return ['error' => $error, 'changed' => false];
+        }
+        $saved = db()->update(
+            db()->escape([$definition['name_field'] => $name] + EvoElementTypes::stampFields($type, false)),
+            "[+prefix+]{$definition['table']}",
+            where('id', '=', $id)
+        );
+        if (!$saved) {
+            return ['error' => lang('element_tree_failed'), 'changed' => false];
+        }
+        if (isset($definition['name_tags'])) {
+            manager()->renameElementTags($definition['name_tags'], $before, $name);
+        }
+        evo()->clearCache();
+        return ['error' => '', 'changed' => true];
+    }
+
+    /** 名前に使えない理由の文（エスケープ前）。使えるなら空文字 */
+    private static function nameProblem(string $type, int $id, string $name): string
+    {
+        $definition = EvoElementTypes::get($type);
+        $label = lang($definition['title']);
+        if ($name === '') {
+            return sprintf(lang('element_name_required'), $label);
+        }
+        if (mb_strlen($name) > EvoElementTypes::NAME_MAX_LENGTH) {
+            return sprintf(lang('field_too_long'), lang('name'), EvoElementTypes::NAME_MAX_LENGTH);
+        }
+        $among = [];
+        if ($type === 'plugin') {
+            // 名前の重複を禁じるのは、有効なプラグインどうしだけ（save_plugin.processor.php と同じ）
+            $disabled = db()->getValue(db()->select('disabled', "[+prefix+]{$definition['table']}", where('id', '=', $id)));
+            $among = ['disabled' => '0'];
+        }
+        if (empty($disabled) && manager()->elementNameExists($type, $name, $id, $among)) {
+            return sprintf(lang('duplicate_name_found_general'), $label, $name);
+        }
+        if ($type === 'tmplvar' && manager()->isReservedTmplvarName($name)) {
+            return sprintf(lang('reserved_name_warning'), $name);
+        }
+        return '';
     }
 
     /**

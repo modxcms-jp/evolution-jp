@@ -31,7 +31,13 @@
         load: node => fetchRows({ type: node.dataset.id, opened: openKeys().join() }),
         loaded: selectCurrent,
         changed: saveOpen,
-        activate: function (node) {
+        activate: function (node, event) {
+            if (isRenameClick(node, event)) {
+                if (event.detail === 1) {
+                    startRename(node);
+                }
+                return true;
+            }
             if (node.dataset.url) {
                 window.EvoShell.navigate(node.dataset.url);
                 return true;
@@ -189,16 +195,21 @@
         return window.EvoShell.isPaneLoading() || window.EvoShell.isPaneDirty();
     }
 
-    // 操作を送る。JSON でない応答（権限が無い、プラグインの exit など）は、できなかったものとして扱う
+    // 操作の応答を読む。JSON でない応答（権限が無い、プラグインの exit など）は、できなかったものとして扱う
+    function readResult(request) {
+        return request.then(response => response.json()).catch(function (error) {
+            console.error(error);
+            return { ok: false, message: config.text.failed };
+        });
+    }
+
+    // 操作を送る
     function send(node, operation, data, reveal) {
         const { id: key, type } = node.dataset;
         const row = rows.rowOf(node);
         busy = true;
         row.classList.add('is-busy');
-        window.Evo.post(operation.url, data).then(response => response.json()).catch(function (error) {
-            console.error(error);
-            return { ok: false, message: config.text.failed };
-        }).then(function (result) {
+        readResult(window.Evo.post(operation.url, data)).then(function (result) {
             busy = false;
             row.classList.remove('is-busy');
             if (!result.ok) {
@@ -227,6 +238,94 @@
         }
     }
 
+    // ---- 名前の変更 ----
+    // F2・選んでいる行のクリック・メニューの「名前を変更」で、行の名前を入力欄に替える（欄の動きは tree-rename.js）。
+    // 変えられるかと今の名前は、始めるときにサーバーで確かめる（a=148。rename_element.processor.php）
+
+    // 名前の変更として扱うクリックか。本文で編集画面を開いていて、選んでいる行をマウスで押したとき（ダブルクリックの 2 回目も含む。
+    // 開き直しも、2 度目の開始もしないため）。Enter・Space（detail が 0）は、開く動きのまま
+    function isRenameClick(node, event) {
+        return event.detail > 0 && config.renamable.includes(node.dataset.type)
+            && rows.selectedRow() === rows.rowOf(node) && currentKey() === node.dataset.id;
+    }
+
+    // 名前を変えると、本文に出ている編集画面の中身も古くなるか（そのエレメントの画面と、呼び出しのタグが書き換わる本文の画面）
+    function isPaneAffected(type, key) {
+        const action = Number(new URL(screenUrl, window.location.href).searchParams.get('a'));
+        return currentKey() === key || (config.tagTypes.includes(type) && config.tagScreens.includes(action));
+    }
+
+    function startRename(node) {
+        const { id: key, type } = node.dataset;
+        const row = rows.rowOf(node);
+        if (busy || !config.renamable.includes(type) || document.querySelector('#elementPane .tree-rename')) {
+            return;
+        }
+        // 書きかけの画面をあとで保存すると、名前や呼び出しのタグが古い値に戻る
+        if (isPaneAffected(type, key) && isPaneBusy()) {
+            warn(config.text.unsaved);
+            return;
+        }
+        busy = true;
+        row.classList.add('is-busy');
+        const query = '&type=' + encodeURIComponent(type) + '&id=' + encodeURIComponent(key.split(':')[1]);
+        readResult(window.Evo.fetch('index.php?a=148' + query)).then(function (target) {
+            busy = false;
+            row.classList.remove('is-busy');
+            if (!target.ok) {
+                warn(target.message, () => refresh());
+            } else if (row.isConnected) {
+                openRenameInput(node, target.value);
+            }
+        });
+    }
+
+    function openRenameInput(node, name) {
+        const { id: key, type } = node.dataset;
+        const row = rows.rowOf(node);
+        const editor = window.EvoTreeRename.start({
+            label: rows.labelOf(row),
+            name: config.text.name,
+            value: name,
+            commit: function (value) {
+                busy = true;
+                const data = { op: 'save', type: type, id: key.split(':')[1], value: value };
+                const done = readResult(window.Evo.post('index.php?a=148', data)).then(function (result) {
+                    busy = false;
+                    if (!result.ok) {
+                        warn(result.message, () => editor.focus());
+                        return false;
+                    }
+                    if (result.message) {
+                        refresh(key);
+                        window.EvoNotice.show(result.message);
+                        refreshRenamedPane(type, key);
+                    }
+                    return true;
+                });
+                window.EvoShell.holdSubmit(done);
+                return done;
+            },
+            done: function (byKey) {
+                // キーで閉じたら行へ戻す。欄の外を押したときは、押した所のフォーカスを奪わない
+                if (byKey && row.isConnected) {
+                    row.focus({ preventScroll: true });
+                }
+            }
+        });
+    }
+
+    // 欄の外（ほかの行など）を押して確定すると、移った先が書き換える前の本文を読んでいることがあるので、届くのを待って取り直す
+    function refreshRenamedPane(type, key) {
+        if (window.EvoShell.isPaneLoading()) {
+            document.addEventListener('evoshell:load', () => refreshRenamedPane(type, key), { once: true });
+        } else if (isPaneAffected(type, key) && !window.EvoShell.isPaneDirty()) {
+            window.EvoShell.reloadPane();
+        } else {
+            refreshPane(type, key);
+        }
+    }
+
     function chooseCategory(node, operation) {
         const parent = node.parentNode.closest('.tree-node').dataset.id.split(':c')[1] || '0';
         window.Evo.fetch('index.php?a=1&f=element_categories').then(response => response.json()).then(function (choices) {
@@ -242,7 +341,7 @@
         });
     }
 
-    // 行のメニューの項目（ContextMenu::addItems() が onclick から呼ぶ）。name は edit・duplicate・操作の名前
+    // 行のメニューの項目（ContextMenu::addItems() が onclick から呼ぶ）。name は edit・rename・duplicate・操作の名前
     function runMenu(name) {
         const node = menuNode;
         if (name === 'edit') {
@@ -250,6 +349,10 @@
             return;
         }
         if (busy) {
+            return;
+        }
+        if (name === 'rename') {
+            startRename(node);
             return;
         }
         const operation = config.menu[node.dataset.type].operations[name];
@@ -272,6 +375,8 @@
             }
         });
     }
+
+    window.EvoTreeRename.bindKey({ pane: '#elementPane', rows: rows, start: startRename });
 
     function update() {
         if (!isShown()) {

@@ -127,6 +127,7 @@ $GLOBALS['action_list'] = [
     '145' => 'Undoing resource move or deletion',
     '146' => 'Moving resource in the tree',
     '147' => 'Renaming resource in the tree',
+    '148' => 'Renaming element in the tree',
 
     '300' => 'Create Template Variable',
     '301' => 'Edit Template Variable',

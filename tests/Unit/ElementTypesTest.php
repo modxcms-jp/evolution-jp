@@ -37,6 +37,31 @@ final class ElementTypesTest extends TestCase
         $this->assertSame(['chunk', 'plugin'], $inactive);
     }
 
+    /** 名前で呼び出すタグの形は、名前の位置（%s）を 1 つだけ持つ */
+    public function testNameTagsAreFormatsOfChunkAndTmplvar(): void
+    {
+        $types = [];
+        foreach (EvoElementTypes::all() as $type => $definition) {
+            foreach ($definition['name_tags'] ?? [] as $form) {
+                $types[$type] = true;
+                $this->assertSame(1, substr_count($form, '%'), $form);
+                $this->assertStringContainsString('%s', $form);
+            }
+        }
+        $this->assertSame(['chunk', 'tmplvar'], array_keys($types));
+    }
+
+    /** NAME_MAX_LENGTH が、どの種類の名前の列の長さとも同じ */
+    public function testNameMaxLengthMatchesColumns(): void
+    {
+        $sql = file_get_contents(__DIR__ . '/../../manager/includes/setup/create_tables.sql');
+        foreach (EvoElementTypes::all() as $type => $definition) {
+            $pattern = "/`\\{PREFIX\\}{$definition['table']}`.*?`{$definition['name_field']}`\\s+varchar\\((\\d+)\\)/s";
+            $this->assertSame(1, preg_match($pattern, $sql, $m), $type);
+            $this->assertSame(EvoElementTypes::NAME_MAX_LENGTH, (int) $m[1], $type);
+        }
+    }
+
     public function testListOrderIsOnlyTmplvar(): void
     {
         $ordered = [];

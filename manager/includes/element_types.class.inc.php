@@ -5,6 +5,9 @@
  */
 final class EvoElementTypes
 {
+    /** 名前の列の長さ（文字数。どの種類も同じ） */
+    public const NAME_MAX_LENGTH = 50;
+
     /**
      * 種類 => 定義
      *
@@ -34,6 +37,8 @@ final class EvoElementTypes
      * - refresh: 保存・削除・複製のあとに読み直すもの（EvoFormFlow の refresh の値。モジュールとプラグインだけ）。
      *   移動先の画面の番号は EvoFormFlow が持つ（種類のキーは同じ）
      * - copy_fields: 複製で写す列（名前の列を含む）
+     * - name_tags: 名前で呼び出すタグの形（名前の位置を %s にした書式）。名前を変えたときに、リソース・テンプレート・チャンクなどの
+     *   本文を書き換える（ManagerAPI::renameElementTags()。チャンクとテンプレート変数だけ）
      * - guid_field: 複製のたびに作り直す GUID の列（モジュールだけ）
      * - relations: 関連テーブル。削除ではこの順に全部消す。
      *   key は本体の id を持つ列、copy は複製で写す列（写さないテーブルは null）
@@ -81,6 +86,7 @@ final class EvoElementTypes
                 'name_field' => 'name',
                 'label' => 'chunk',
                 'title' => 'manage_htmlsnippets',
+                'name_tags' => ['{{%s}}', '{{%s:', '{{%s?'],
                 'inactive' => [
                     'field' => 'published', 'value' => '0', 'class' => 'unpublished', 'label' => 'page_data_unpublished',
                     'operations' => [
@@ -249,6 +255,7 @@ final class EvoElementTypes
                 'name_field' => 'name',
                 'label' => 'template variable',
                 'title' => 'tmplvars',
+                'name_tags' => ['[*%s*]', '[*%s:'],
                 // 一覧の検索が内容として探す列（見出し・既定値・入力時のオプション値）。本文の列を持つ種類は書かない（contentFields()）
                 'search_fields' => ['caption', 'default_text', 'elements'],
                 'list' => [
