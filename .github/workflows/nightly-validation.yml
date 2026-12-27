@@ -72,6 +72,10 @@ jobs:
       - name: Tag regression
         run: node .github/validation/tag-regression.js
 
+      # db() の戻り値の回帰テスト（assets/docs/testing.md）。期待値は 1 つで、最新の組み合わせと下限の両方で同じになることも確かめる
+      - name: DB regression
+        run: docker exec -w /var/www/html "${EVO_VALIDATE_NAME}-app" php .github/validation/db-regression.php
+
       - name: Show logs on failure
         if: failure()
         run: |
