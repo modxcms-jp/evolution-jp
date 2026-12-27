@@ -13,28 +13,27 @@ class ManagerSidebar
 
     /**
      * 帯に並べるもの。今の利用者が使えるものだけ。
-     * - view: サイドバーの区画を切り替えるボタン。キーは区画の data-sidebar-view と同じ。pane は区画の id。
-     *   action があれば、押したときにその画面も本文に開く。その画面をほかから開いたときも、区画を切り替える（sidebar.js）
-     * - link: 本文に画面を開くリンク。action は画面の番号
+     * どれも、サイドバーの区画を切り替えるボタン。キーは区画の data-sidebar-view と同じ。pane は区画の id。
+     * action（画面の番号）があれば、押したときにその画面も本文に開く。その画面をほかから開いたときも、区画を切り替える（sidebar.js）
      *
-     * @return array[] キー => ['type' => 'view'|'link', 'label' => エスケープ前の名前, 'pane' => id, 'action' => 番号]
+     * @return array[] キー => ['label' => エスケープ前の名前, 'pane' => id, 'action' => 番号（無いこともある）]
      */
     public static function items(): array
     {
         $items = [
-            'resources' => ['type' => 'view', 'label' => lang('resource'), 'pane' => 'treePane'],
+            'resources' => ['label' => lang('resource'), 'pane' => 'treePane'],
         ];
         if (EvoElementList::entrances()) {
-            $items['elements'] = ['type' => 'view', 'label' => lang('elements'), 'pane' => 'elementPane'];
+            $items['elements'] = ['label' => lang('elements'), 'pane' => 'elementPane'];
         }
         if (self::hasModules()) {
-            $items['modules'] = ['type' => 'view', 'label' => lang('modules'), 'pane' => 'modulePane'];
+            $items['modules'] = ['label' => lang('modules'), 'pane' => 'modulePane'];
         }
         if (evo()->hasPermission('file_manager')) {
-            $items['files'] = ['type' => 'view', 'label' => lang('manage_files'), 'pane' => 'filesPane', 'action' => 31];
+            $items['files'] = ['label' => lang('manage_files'), 'pane' => 'filesPane', 'action' => 31];
         }
         if (manager()->canOpenRoute(71)) {
-            $items['search'] = ['type' => 'link', 'label' => lang('search'), 'action' => 71];
+            $items['search'] = ['label' => lang('search'), 'pane' => 'searchPane'];
         }
         return $items;
     }

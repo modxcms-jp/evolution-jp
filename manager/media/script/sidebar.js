@@ -98,9 +98,9 @@
         }
     }
 
-    // 表示中の画面を開くリンク（帯・モジュール・ヘッダーのメニュー）に aria-current を付ける。リンクのクエリがすべて一致するものを対象にする
+    // 表示中の画面を開くリンク（モジュール・検索の結果・ヘッダーのメニュー）に aria-current を付ける。リンクのクエリがすべて一致するものを対象にする
     function markCurrent() {
-        document.querySelectorAll('#evoActivityBar a[href], .sidebar-list a[href], #topMenu [role="menuitem"][href]').forEach(function (link) {
+        document.querySelectorAll('.sidebar-list a[href], #topMenu [role="menuitem"][href]').forEach(function (link) {
             if (isOnScreen(link.href)) {
                 link.setAttribute('aria-current', 'page');
             } else {
@@ -244,5 +244,5 @@
         // 保存領域が使えないときは、リソースから始める
     }
 
-    window.EvoSidebar = { show: show, sync: sync, initDrawer: initDrawer, openDrawer: openDrawer, closeDrawer: closeDrawer };
+    window.EvoSidebar = { show: show, sync: sync, markCurrent: markCurrent, initDrawer: initDrawer, openDrawer: openDrawer, closeDrawer: closeDrawer };
 })();

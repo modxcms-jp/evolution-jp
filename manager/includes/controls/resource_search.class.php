@@ -8,7 +8,7 @@ require_once __DIR__ . '/../resource_search_query.class.inc.php';
  *
  * - fromRequest(): URL のクエリ（q・also_content と、FILTERS の絞り込み）から作る
  * - total()・rows(): 件数と、1 ページ分の行
- * - snippet()・highlight(): 結果に添える抜粋と、探した語を太字にした HTML
+ * - snippet()・excerpt()・highlight(): 結果に添える抜粋と、探した語を太字にした HTML
  */
 final class ResourceSearch
 {
@@ -141,21 +141,24 @@ final class ResourceSearch
             return mb_strlen($description) > $limit ? mb_substr($description, 0, $limit) . '…' : $description;
         }
         $text = self::plainText((string) $row['content_head']);
-        $length = mb_strlen($text);
-        if ($length <= self::SNIPPET_LENGTH) {
-            return $text;
-        }
-        $at = false;
-        foreach ($this->query->terms() as $term) {
-            $at = mb_stripos($text, $term);
-            if ($at !== false) {
-                break;
+        // 語の 40 文字前から切り出す。本文の終わりに近いときは、終わりで止めて前に広げる
+        $start = max(0, min((int) $this->findTerm($text) - 40, mb_strlen($text) - self::SNIPPET_LENGTH));
+        return self::cut($text, $start, self::SNIPPET_LENGTH);
+    }
+
+    /**
+     * 狭い所に 1 行で添える、探した語の前後（エスケープ前）。タイトル・説明・本文の順に探し、どれにも無ければ空文字
+     */
+    public function excerpt(array $row): string
+    {
+        foreach (['longtitle', 'description', 'content_head'] as $name) {
+            $text = self::plainText((string) $row[$name]);
+            $at = $this->findTerm($text);
+            if ($at !== null && $text !== $row['pagetitle']) {
+                return self::cut($text, max(0, $at - 8), 80);
             }
         }
-        // 語の 40 文字前から切り出す。本文の終わりに近いときは、終わりで止めて前に広げる
-        $start = $at === false ? 0 : max(0, min($at - 40, $length - self::SNIPPET_LENGTH));
-        return ($start > 0 ? '…' : '') . mb_substr($text, $start, self::SNIPPET_LENGTH)
-            . ($start + self::SNIPPET_LENGTH < $length ? '…' : '');
+        return '';
     }
 
     /** 探した語を <b> で包んだ HTML */
@@ -178,6 +181,23 @@ final class ResourceSearch
             $html .= $i % 2 === 1 ? '<b>' . hsc($piece) . '</b>' : hsc($piece);
         }
         return $html;
+    }
+
+    /** 探した語のどれかが最初に出てくる位置。長い語から探す */
+    private function findTerm(string $text): ?int
+    {
+        foreach ($this->query->terms() as $term) {
+            $at = mb_stripos($text, $term);
+            if ($at !== false) {
+                return $at;
+            }
+        }
+        return null;
+    }
+
+    private static function cut(string $text, int $start, int $length): string
+    {
+        return ($start > 0 ? '…' : '') . mb_substr($text, $start, $length) . ($start + $length < mb_strlen($text) ? '…' : '');
     }
 
     /** 本文から、HTML と MODX のタグを外す */

@@ -222,6 +222,7 @@ if (!$evoShellChromeless) {
     $evoShellIncludePartial(MODX_MANAGER_PATH . 'frames/elements.php');
     $evoShellIncludePartial(MODX_MANAGER_PATH . 'frames/modules.php');
     $evoShellIncludePartial(MODX_MANAGER_PATH . 'frames/files.php');
+    $evoShellIncludePartial(MODX_MANAGER_PATH . 'frames/search.php');
     echo '</div>' . "\n";
     unset($evoShellIncludePartial);
     // ツリーの欄の幅のつまみ。閉じているときは左端の帯になり、押すと開く（shell.js の initTreeResizer()）

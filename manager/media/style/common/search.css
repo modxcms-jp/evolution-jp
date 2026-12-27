@@ -164,6 +164,49 @@
         }
     }
 
+    /* サイドバーの区画（search.php） */
+    .search-pane {
+        padding: 6px 6px 0;
+        color: var(--tree-node-color, #000);
+    }
+
+    .search-pane__head {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-1, 4px) var(--space-2, 8px);
+        margin-top: var(--space-2, 8px);
+    }
+
+    .search-pane__message {
+        flex: 1 1 auto;
+    }
+
+    .search-pane__list[aria-busy="true"] {
+        opacity: .6;
+    }
+
+    a.search-result:any-link {
+        align-items: flex-start;
+        padding-block: 3px;
+    }
+
+    .search-result__body {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .search-result__title,
+    .search-result__excerpt {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .search-result__excerpt {
+        color: color-mix(in srgb, currentColor 75%, transparent);
+    }
+
     .search-conds {
         display: flex;
         flex-wrap: wrap;

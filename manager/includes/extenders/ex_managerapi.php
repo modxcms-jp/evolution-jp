@@ -161,6 +161,7 @@ class ManagerAPI
      */
     private const ROUTE_OPERATIONS = [
         '1/nodes' => 'document.view', // ツリーの断片
+        '1/search_results' => 'document.view', // サイドバーの検索の結果
         '71' => 'document.view', // 検索
         '127' => 'document.view', // 下書きの削除・採用の結果
         '138' => 'element.template.manage', // テンプレート一覧

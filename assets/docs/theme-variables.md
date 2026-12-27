@@ -26,7 +26,7 @@
 | `--color-text-primary` | 本文の文字の色 | shell.css（設定画面の小見出し `.settings-section`、表の選択の帯 `.data-table-selection-body`）、selection-dock.css（操作の帯 `.selection-dock` の文字と背景の color-mix）、filebrowser.css、datepicker.css、notice.css（知らせの文字） |
 | `--color-text-muted` | 補助的な文字の色 | search.css（検索の結果 `.search-hit-*`）、filebrowser.css、datepicker.css、notice.css（知らせの × ボタン） |
 | `--color-border-default` | 通常の枠の色 | sections.css（箱の中の `legend` の枠）、theme-base.css（設定の表 `.settings-table` などの行の間の点線）、filebrowser.css、datepicker.css |
-| `--color-border-light` | 薄い枠・区切り線の色 | shell.css（設定画面の小見出しの下線、表の選択の帯の枠、検索画面の区切り線）、selection-dock.css（操作の帯 `.selection-dock` の枠）、filebrowser.css、datepicker.css |
+| `--color-border-light` | 薄い枠・区切り線の色 | shell.css（設定画面の小見出しの下線、表の選択の帯の枠）、selection-dock.css（操作の帯 `.selection-dock` の枠）、filebrowser.css、datepicker.css |
 | `--color-link` | リンクの色 | filebrowser.css、datepicker.css |
 | `--color-error` | エラー・削除の色 | selection-dock.css（操作の帯 `.selection-dock` の削除ボタン）、filebrowser.css、datepicker.css |
 
@@ -160,7 +160,7 @@
 
 | 変数 | 意味 | 既定値（sidebar.css） |
 | --- | --- | --- |
-| `--activity-bar-bg` / `--activity-bar-border-color` | 帯の地・本文の側の線（サイドバーの上に横に並べるときは下の線）と区切り線の色 | `--color-primary` を `#f3f4f5` に 10% 混ぜた色 / 文字の色を 14% に薄めた色 |
+| `--activity-bar-bg` / `--activity-bar-border-color` | 帯の地・本文の側の線（サイドバーの上に横に並べるときは下の線）の色 | `--color-primary` を `#f3f4f5` に 10% 混ぜた色 / 文字の色を 14% に薄めた色 |
 | `--activity-bar-color` / `--activity-bar-active-color` | アイコンの色・乗せたときと選んでいるときのアイコンと端の線の色 | `--color-text-primary` を 72% に薄めた色 / `--color-primary` |
 | `--activity-bar-hover-bg` / `--activity-bar-active-bg` | 乗せたとき・選んでいるときの地 | アイコンの色を 8% / 14% に薄めた色 |
 

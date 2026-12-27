@@ -24,14 +24,15 @@ final class ResourceSearchForm
      * 検索の画面（a=71）を開くフォーム
      *
      * @param string $id 要素の id の頭。1 つのページに 2 つ置くときに分ける
+     * @param bool $live 打つたびに、同じ区画の中へ結果を出す（サイドバー）。検索のボタンは見せない
      */
-    public static function html(ResourceSearch $search, string $id): string
+    public static function html(ResourceSearch $search, string $id, bool $live = false): string
     {
         $filtersId = hsc($id . '-filters');
         $alsoContent = hsc(lang('search_also_content'));
         $filters = hsc(lang('search_filters'));
         $placeholder = hsc(lang('search_simple_placeholder'));
-        return '<form class="search-form" action="index.php" method="get" role="search">'
+        return '<form class="search-form"' . ($live ? ' data-search-live' : '') . ' action="index.php" method="get" role="search">'
             . '<input type="hidden" name="a" value="71" /><input type="hidden" name="submitok" value="1" />'
             . '<div class="search-box">'
             . '<input type="search" class="search-box__input" name="q" value="' . hsc($search->param('q')) . '" placeholder="' . $placeholder . '" aria-label="' . $placeholder . '" autocomplete="off" />'
@@ -40,11 +41,11 @@ final class ResourceSearchForm
             . '<button type="button" class="search-box__toggle" data-search-filters aria-expanded="false" aria-controls="' . $filtersId . '" title="' . $filters . '" aria-label="' . $filters . '">'
             . '<span class="search-box__icon search-box__icon--filters" aria-hidden="true"></span></button>'
             . '</div>'
-            . '<div class="search-filters" id="' . $filtersId . '" hidden>' . self::filters($search, $id) . '</div>'
+            . '<div class="search-filters" id="' . $filtersId . '" hidden>' . self::filters($search, $id, $live) . '</div>'
             . '</form>';
     }
 
-    private static function filters(ResourceSearch $search, string $id): string
+    private static function filters(ResourceSearch $search, string $id, bool $live): string
     {
         $templates = ['' => lang('search_any')];
         $rs = db()->select('id, templatename', '[+prefix+]site_templates', '', 'templatename');
@@ -57,7 +58,7 @@ final class ResourceSearchForm
             . self::row($id . '-template', lang('template'), self::select($id . '-template', 'template', $templates, $search->param('template')))
             . self::row($id . '-edited-from', lang('search_filter_edited_from'), self::date($id . '-edited-from', 'edited_from', $search))
             . self::row($id . '-edited-to', lang('search_filter_edited_to'), self::date($id . '-edited-to', 'edited_to', $search))
-            . '<div class="search-filters__foot"><button type="submit" class="button primary">' . hsc(lang('search')) . '</button></div></div>'
+            . '<div class="search-filters__foot"' . ($live ? ' hidden' : '') . '><button type="submit" class="button primary">' . hsc(lang('search')) . '</button></div></div>'
             . self::syntax();
     }
 

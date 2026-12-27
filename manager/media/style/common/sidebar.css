@@ -60,13 +60,6 @@
         outline-offset: -3px;
     }
 
-    .activity-bar__separator {
-        flex: none;
-        width: 24px;
-        margin: 4px auto;
-        border-top: 1px solid var(--activity-bar-border-color, color-mix(in srgb, var(--color-text-primary, #333) 14%, transparent));
-    }
-
     /* サイドバーの上に横に並べるとき（shell.css の activity-bar-top と同じ条件） */
     body.activity-bar-top:not(.tree-hidden, .sidebar-drawer) #evoActivityBar {
         flex-direction: row;
@@ -89,14 +82,6 @@
         inset-inline: 0;
         width: auto;
         height: 3px;
-    }
-
-    body.activity-bar-top:not(.tree-hidden, .sidebar-drawer) .activity-bar__separator {
-        width: 0;
-        height: 20px;
-        margin: auto 4px;
-        border-top: 0;
-        border-inline-start: 1px solid var(--activity-bar-border-color, color-mix(in srgb, var(--color-text-primary, #333) 14%, transparent));
     }
 
     /* アイコンは文字の色で塗る */

@@ -3,11 +3,27 @@
  *
  * - 「絞り込み」のボタンで、絞り込みを開く・閉じる。閉じていても条件が入っていれば、ボタンに印（is-active）を付ける
  * - 「本文も探す」はブラウザーに覚える。押すと、語が入っていれば探し直す
+ * - サイドバーの区画（data-search-live のフォーム）では、入力が止まるか Enter で探し、結果を区画の中に出す。本文の画面は変えない
  */
 (function () {
     'use strict';
 
     const CONTENT_KEY = 'evo.search.alsoContent';
+
+    const DELAY = 300;
+
+    // サイドバーの検索の要求の番号。後から始めた要求の応答だけを描く
+    let requestId = 0;
+    let timer = null;
+
+    function rememberedContent() {
+        try {
+            return localStorage.getItem(CONTENT_KEY) === '1';
+        } catch (e) {
+            // 保存領域が使えないときは、オフから始める
+            return false;
+        }
+    }
 
     function markFilters(form) {
         const active = Array.from(form.querySelectorAll('.search-filters [name]')).some(field => field.value.trim() !== '');
@@ -21,14 +37,108 @@
         });
         const form = document.querySelector('#mainPane .search-form');
         if (form && !document.querySelector('#mainPane .search-conds')) {
-            try {
-                form.elements.also_content.checked = localStorage.getItem(CONTENT_KEY) === '1';
-            } catch (e) {
-                // 保存領域が使えないときは、オフから始める
-            }
+            form.elements.also_content.checked = rememberedContent();
             form.elements.q.focus();
         }
     }
+
+    // ---- サイドバーの区画 ----
+
+    function isLive(form) {
+        return form.hasAttribute('data-search-live');
+    }
+
+    // 空でない条件。語も絞り込みも無ければ null（「本文も探す」だけでは探さない）
+    function conditions(form) {
+        const params = new URLSearchParams();
+        new FormData(form).forEach(function (value, name) {
+            if (name !== 'a' && value.trim() !== '') {
+                params.append(name, value.trim());
+            }
+        });
+        const names = Array.from(params.keys()).filter(name => name !== 'submitok' && name !== 'also_content');
+        return names.length ? params : null;
+    }
+
+    function draw(pane, html, message, params) {
+        const list = pane.querySelector('.search-pane__list');
+        const table = pane.querySelector('.search-pane__table');
+        list.innerHTML = html;
+        list.removeAttribute('aria-busy');
+        pane.querySelector('.search-pane__message').innerHTML = message;
+        table.hidden = html === '';
+        if (params) {
+            table.href = 'index.php?a=71&' + params;
+        }
+        window.EvoSidebar.markCurrent();
+    }
+
+    function search(form) {
+        clearTimeout(timer);
+        const id = ++requestId;
+        const pane = form.closest('.search-pane');
+        const params = conditions(form);
+        if (!params) {
+            draw(pane, '', '', null);
+            return;
+        }
+        pane.querySelector('.search-pane__list').setAttribute('aria-busy', 'true');
+        window.Evo.fetch('index.php?a=1&f=search_results&' + params).then(function (response) {
+            if (!response.ok) {
+                throw new Error('search request failed: HTTP ' + response.status);
+            }
+            return response.json();
+        }).catch(function (error) {
+            console.error(error);
+            return { html: '', message: window.Evo.escapeHtml(pane.dataset.failed) };
+        }).then(function (result) {
+            if (id === requestId) {
+                draw(pane, result.html, result.message, params);
+            }
+        });
+    }
+
+    function searchLater(form) {
+        // 前の入力の応答がこのあと届いても描かない
+        requestId++;
+        clearTimeout(timer);
+        timer = setTimeout(search, DELAY, form);
+    }
+
+    // 変換を終えるまでは探さない。確定の input が compositionend の前に来るブラウザーもあるので、両方で受ける
+    ['input', 'compositionend'].forEach(function (type) {
+        document.addEventListener(type, function (event) {
+            const form = window.Evo.closest(event, '.search-form[data-search-live]');
+            if (form && event.target.name === 'q' && !event.isComposing) {
+                searchLater(form);
+            }
+        });
+    });
+
+    // シェルの送信（本文の画面の移動）より先に受ける
+    document.addEventListener('submit', function (event) {
+        if (event.target.matches('.search-form[data-search-live]')) {
+            event.preventDefault();
+            event.stopPropagation();
+            search(event.target);
+        }
+    }, true);
+
+    document.addEventListener('click', function (event) {
+        const again = window.Evo.closest(event, '[data-search-query]');
+        const pane = document.getElementById('searchPane');
+        if (again) {
+            const form = again.closest('.search-pane').querySelector('.search-form');
+            form.elements.q.value = again.dataset.searchQuery;
+            search(form);
+            form.elements.q.focus();
+        } else if (window.Evo.closest(event, '[data-sidebar-show="search"]') && !pane.hidden && !document.body.classList.contains('tree-hidden')) {
+            // 帯のボタンで開いたら、すぐ打てるようにする（sidebar.js が区画を出したあとに動く）
+            const input = pane.querySelector('.search-box__input');
+            input.focus();
+            input.select();
+        }
+    });
 
     document.addEventListener('click', function (event) {
         const button = window.Evo.closest(event, '[data-search-filters]');
@@ -52,12 +162,21 @@
             } catch (e) {
                 // 覚えられなくても、今の検索には効く
             }
-            if (form.elements.q.value.trim() !== '') {
+            if (!isLive(form) && form.elements.q.value.trim() !== '') {
                 form.requestSubmit();
             }
         }
+        if (isLive(form) && event.target.name !== 'q') {
+            search(form);
+        }
     });
 
-    window.Evo.ready(init);
+    window.Evo.ready(function () {
+        const live = document.querySelector('.search-form[data-search-live]');
+        if (live) {
+            live.elements.also_content.checked = rememberedContent();
+        }
+        init();
+    });
     document.addEventListener('evoshell:load', init);
 })();
