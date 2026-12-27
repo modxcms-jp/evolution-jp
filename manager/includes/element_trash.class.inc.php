@@ -241,21 +241,41 @@ final class EvoElementTrash
 
     /**
      * 種類と名前が同じゴミ箱の行のうち、新しく削除した 1 件。無ければ null。
+     * プラグインは、有効なまま削除した行があれば、その中で新しいものを返す（同じ名前の無効な行は、入れ直しで残った控え）。
      * ゴミ箱の表がまだ無いサイト（アップデートの表の作成の前）でも null
+     *
+     * @return array|null id・type・element_id・name・deletedon・deletedby・disabled（無効にしたプラグインを削除した行か）
      */
     public static function find(string $type, string $name): ?array
     {
         if (!EvoDbTables::exists(EvoDbTables::name('element_trash'))) {
             return null;
         }
-        $row = db()->getRow(db()->query(sprintf(
-            "SELECT id, type, element_id, name, deletedon, deletedby FROM %s WHERE type='%s' AND name='%s'"
-            . ' ORDER BY deletedon DESC, id DESC LIMIT 1',
+        $rs = db()->query(sprintf(
+            "SELECT id, type, element_id, name, data, deletedon, deletedby FROM %s WHERE type='%s' AND name='%s'"
+            . ' ORDER BY deletedon DESC, id DESC' . ($type === 'plugin' ? '' : ' LIMIT 1'),
             db()->getFullTableName('element_trash'),
             db()->escape($type),
             db()->escape($name)
-        )));
-        return $row ?: null;
+        ));
+        $rows = [];
+        while ($row = db()->getRow($rs)) {
+            $row['disabled'] = $type === 'plugin' && (int) (self::decode($row['data'])['disabled'] ?? 0) !== 0;
+            unset($row['data']);
+            $rows[] = $row;
+        }
+        return self::preferEnabled($rows);
+    }
+
+    /** 有効なまま削除した最初の行。無ければ最初の行。行が無ければ null */
+    private static function preferEnabled(array $rows): ?array
+    {
+        foreach ($rows as $row) {
+            if (!$row['disabled']) {
+                return $row;
+            }
+        }
+        return $rows[0] ?? null;
     }
 
     /**

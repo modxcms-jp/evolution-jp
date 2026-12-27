@@ -50,6 +50,16 @@ final class ElementTrashTest extends TestCase
         $this->assertSame([], $sizes($this->call('batches', [[]])));
     }
 
+    /** 同じ名前のプラグインは、入れ直しで残った無効な控えより、有効なまま削除した行を戻す */
+    public function testPrefersTheEntryThatWasEnabled(): void
+    {
+        $backup = ['id' => 3, 'disabled' => true];
+        $active = ['id' => 2, 'disabled' => false];
+        $this->assertSame($active, $this->call('preferEnabled', [[$backup, $active]]));
+        $this->assertSame($backup, $this->call('preferEnabled', [[$backup]]));
+        $this->assertNull($this->call('preferEnabled', [[]]));
+    }
+
     /** 全部の関連テーブルが target（確かめないものは null）を持つ */
     public function testEveryRelationHasTarget(): void
     {

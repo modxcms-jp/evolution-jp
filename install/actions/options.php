@@ -331,7 +331,8 @@ TPL;
 /**
  * 入れる要素を選ぶチェックボックス。種類ごとに見出しを付けて並べる。値は要素の名前（種類の中で一意）。
  * サンプルの要素（installSet に sample）は class に demo を付け、サンプルを入れるときに画面の JS が必ず選ぶ。
- * 利用者が無効にしたプラグイン（status が user_disabled）は、初めて開いたときはチェックを外し、理由を添える。
+ * 利用者が無効にしたプラグイン（status が user_disabled）と、ゴミ箱にある要素（user_trashed）は、初めて開いたときは
+ * チェックを外し、理由を添える。
  * 返す HTML はこのあと parseText() を通るので、値は hsc_for_tpl()
  *
  * @param array<int, array{key: string, manifest: EvoElementManifest, options: array, status: string}> $plan
@@ -354,7 +355,10 @@ function block_elements(array $plan)
             $manifest = $item['manifest'];
             $name = $manifest->elementName();
             $version = EvoElementInstaller::version($manifest, $item['options']);
-            $userDisabled = $item['status'] === 'user_disabled';
+            $reason = [
+                'user_disabled' => ['user-disabled', 'plugin_disabled_in_site'],
+                'user_trashed' => ['user-trashed', 'element_in_trash'],
+            ][$item['status']] ?? null;
             $rows[] = sprintf(
                 '<label><input type="checkbox" name="%s[]" value="%s" class="%s" %s /><span class="comname">%s</span> - %s%s%s</label>',
                 $type,
@@ -364,7 +368,7 @@ function block_elements(array $plan)
                 hsc_for_tpl($name),
                 $version !== '' ? sprintf('<strong>%s</strong> ', hsc_for_tpl($version)) : '',
                 hsc_for_tpl($manifest->description()),
-                $userDisabled ? ' <em class="user-disabled">' . hsc_for_tpl(lang('plugin_disabled_in_site')) . '</em>' : ''
+                $reason ? sprintf(' <em class="%s">%s</em>', $reason[0], hsc_for_tpl(lang($reason[1]))) : ''
             );
         }
         $blocks[] = implode("<br />\n", $rows);

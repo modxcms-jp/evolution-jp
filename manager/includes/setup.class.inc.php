@@ -103,11 +103,11 @@ final class EvoSetup
 
     /**
      * オプション画面の初めのチェックと、選択を渡さないときの upgrade() が入れる要素か。
-     * 利用者が無効にしたプラグイン（user_disabled）は入れない
+     * 利用者が無効にしたプラグイン（user_disabled）と、ゴミ箱にある要素（user_trashed）は入れない
      */
     public static function selectedByDefault(array $item): bool
     {
-        return $item['status'] !== 'user_disabled';
+        return !in_array($item['status'], ['user_disabled', 'user_trashed'], true);
     }
 
     /**
@@ -284,7 +284,10 @@ final class EvoSetup
      * - types: 種類 => ['skipped' => [...], 'items' => [...]]（入れる要素も外した要素も無い種類は含めない）
      *   - skipped: manifest.json・旧い雛形を読めない、本体が無い、で外した要素（path・message・reasons）。エラーには数えない
      *   - items: 要素ごとの結果（name・version・status・message）。status は installed・upgraded、
-     *     body_missing（本体のファイルが無いので、その要素だけ飛ばした）、failed（DB の書き込みの失敗。その種類の残りは入れない）
+     *     body_missing（本体のファイルが無いので、その要素だけ飛ばした）、failed（DB の書き込みの失敗。その種類の残りは入れない）、
+     *     not_restored（ゴミ箱から戻せないので入れなかった。message は理由の文。エラーには数えない）
+     *     restored はゴミ箱から戻したか、notes は戻したときに戻らなかったものの文（どちらもエスケープ前）
+     * - trashed: ゴミ箱にあり、選ばれなかったので入れなかった要素（type・name）
      * - failures: DB の書き込みに失敗した種類の数（1 つでもあれば、出来事の status は failed）
      *
      * @param array $plan elementPlan() の戻り値
@@ -304,14 +307,26 @@ final class EvoSetup
             ];
         }
         $selected = [];
+        $trashed = [];
+        $toRestore = [];
         foreach ($plan as $item) {
             if ($isSelected($item)) {
                 $selected[$item['manifest']->type()][] = $item;
+                if ($item['status'] === 'user_trashed') {
+                    $toRestore[] = $item;
+                }
+            } elseif ($item['status'] === 'user_trashed') {
+                $trashed[] = ['type' => $item['manifest']->type(), 'name' => $item['manifest']->elementName()];
             }
         }
+        if ($trashed) {
+            $this->log('Elements in the trash were not installed', ['elements' => $trashed]);
+        }
+        // 入れる順は親子を見ないので、戻すものは先にまとめて戻す
+        $restores = $this->restoreTrashed($toRestore);
 
         $failures = 0;
-        $data = ['types' => []];
+        $data = ['types' => [], 'trashed' => $trashed];
         foreach (EvoElementInstaller::TYPES as $type) {
             if (empty($selected[$type]) && empty($types[$type]['skipped'])) {
                 continue;
@@ -322,7 +337,23 @@ final class EvoSetup
                 $entry = [
                     'name' => $manifest->elementName(),
                     'version' => EvoElementInstaller::version($manifest, $item['options']),
+                    'restored' => false,
+                    'notes' => [],
                 ];
+                $restore = $restores[$item['key']] ?? null;
+                if ($restore !== null) {
+                    if (!$restore['ok']) {
+                        $items[] = $entry + ['status' => 'not_restored', 'message' => $restore['error']];
+                        continue;
+                    }
+                    $entry['restored'] = true;
+                    if ($restore['detached']) {
+                        $entry['notes'][] = sprintf(lang('element_trash_detached'), $restore['name']);
+                    }
+                    if ($restore['skipped']) {
+                        $entry['notes'][] = sprintf(lang('element_trash_skipped'), $restore['name'], $restore['skipped']);
+                    }
+                }
                 try {
                     $result = $installer->install($manifest, $item['options']);
                     $items[] = $entry + ['status' => $result['status'], 'message' => ''];
@@ -347,6 +378,41 @@ final class EvoSetup
         $data['failures'] = $failures;
         $this->log('Core components installed');
         return self::event('elements', $failures > 0 ? 'failed' : 'ok', $data);
+    }
+
+    /**
+     * 選ばれた user_trashed の要素を、ゴミ箱の新しい 1 件から戻す（一緒に戻す親を先にする）。
+     * ゴミ箱に無くなったものは含めない（そのまま入れる）
+     *
+     * @return array<string, array> 要素の key => EvoElementTrash::restore() の戻り値
+     */
+    private function restoreTrashed(array $items): array
+    {
+        $keys = [];
+        foreach ($items as $item) {
+            $entry = EvoElementTrash::find($item['manifest']->type(), $item['manifest']->elementName());
+            if ($entry) {
+                $keys[(int) $entry['id']] = $item['key'];
+            }
+        }
+        if (!$keys) {
+            return [];
+        }
+        $rows = array_filter(EvoElementTrash::rows(), static function (array $row) use ($keys): bool {
+            return isset($keys[(int) $row['id']]);
+        });
+
+        $results = [];
+        foreach (EvoElementTrash::restoreOrder(array_values($rows)) as $trashId) {
+            $result = EvoElementTrash::restore($trashId);
+            $results[$keys[$trashId]] = $result;
+            $this->log(
+                $result['ok'] ? 'Restored an element from the trash' : 'Could not restore an element from the trash',
+                ['element' => $keys[$trashId], 'id' => $result['id'], 'error' => $result['error']],
+                $result['ok'] ? 'info' : 'error'
+            );
+        }
+        return $results;
     }
 
     /**
