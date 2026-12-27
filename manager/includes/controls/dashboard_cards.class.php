@@ -48,6 +48,16 @@ final class ManagerDashboardCards
                 'allowed' => manager()->can('document.view'),
                 'body' => [self::class, 'recent'],
             ],
+            'views' => [
+                'title' => lang('dashboard_views'), 'column' => 'main',
+                'allowed' => EvoPageViews::enabled() && manager()->can('document.view'),
+                'body' => [ManagerDashboardSiteCards::class, 'views'],
+            ],
+            'popular' => [
+                'title' => lang('dashboard_popular'), 'column' => 'main',
+                'allowed' => EvoPageViews::enabled() && manager()->can('document.view'),
+                'body' => [ManagerDashboardSiteCards::class, 'popular'],
+            ],
             'trend' => [
                 'title' => lang('dashboard_trend'), 'column' => 'main',
                 'allowed' => manager()->can('document.view'),
@@ -164,7 +174,12 @@ final class ManagerDashboardCards
                 $html .= '<div><h3>' . hsc(lang($label)) . "</h3><ul>{$items}</ul></div>";
             }
         }
-        return "<div class=\"dashboard-welcome\">{$html}</div>";
+        // アクセス集計は、始められる人にだけ案内する
+        $hint = '';
+        if (!EvoPageViews::enabled() && $can('settings')) {
+            $hint = sprintf('<p class="dashboard-hint">%s <a href="index.php?a=17">%s</a></p>', hsc(lang('dashboard_views_hint')), hsc(lang('edit_settings')));
+        }
+        return "<div class=\"dashboard-welcome\">{$html}</div>{$hint}";
     }
 
     /** 最近編集したリソース。ほかの人の編集があるときだけ、全員のものと切り替えられる */

@@ -11,10 +11,10 @@ require_once __DIR__ . '/../element_list.class.inc.php';
  */
 final class ManagerDashboardSiteCards
 {
-    /** 公開の予定・よく使うフォルダー・最近の管理操作に出す件数 */
+    /** 公開の予定・よく見られたリソース・よく使うフォルダー・最近の管理操作に出す件数 */
     private const LIST_LIMIT = 5;
 
-    /** 更新の推移の日数 */
+    /** 更新・アクセスの推移と、よく見られたリソースの日数 */
     private const TREND_DAYS = 30;
 
     /** よく使うフォルダーを数える日数 */
@@ -83,15 +83,36 @@ final class ManagerDashboardSiteCards
         if (count($saves) < 2 || !array_sum($saves)) {
             return '';
         }
-        $days = [];
-        foreach ($saves as $date => $count) {
-            $days[evo()->toDateFormat(strtotime($date), 'dateOnly')] = $count;
-        }
+        $days = self::dateLabels($saves);
         return sprintf(
             '<p class="chart-summary">%s</p>%s',
             hsc(sprintf(lang($everyone ? 'dashboard_trend_everyone' : 'dashboard_trend_mine'), count($days), number_format(array_sum($days)))),
             ManagerDashboardChart::bars($days, lang('dashboard_trend_saves'))
         );
+    }
+
+    /** ページの表示回数の推移 */
+    public static function views(): string
+    {
+        $views = EvoPageViews::daily(self::TREND_DAYS, request_time());
+        if (count($views) < 2) {
+            return '';
+        }
+        return sprintf(
+            '<p class="chart-summary">%s</p>%s',
+            hsc(sprintf(lang('dashboard_views_total'), count($views), number_format(array_sum($views)))),
+            ManagerDashboardChart::line(self::dateLabels($views), lang('dashboard_views_count'))
+        );
+    }
+
+    /** よく見られたリソース */
+    public static function popular(): string
+    {
+        $html = '';
+        foreach (EvoPageViews::ranking(self::TREND_DAYS, self::LIST_LIMIT, request_time()) as $row) {
+            $html .= self::item($row['pagetitle'], "index.php?a=3&id={$row['id']}", sprintf(lang('dashboard_times'), number_format((int)$row['total'])));
+        }
+        return self::listOf($html);
     }
 
     /** 自分がよく保存するリソースのある、フォルダー */
@@ -163,6 +184,19 @@ final class ManagerDashboardSiteCards
             'PHP' => PHP_VERSION,
             lang('dashboard_database') => db()->getVersion(),
         ]);
+    }
+
+    /**
+     * @param array<string, int> $days Y-m-d => 値
+     * @return array<string, int> サイトの日付の書き方 => 値
+     */
+    private static function dateLabels(array $days): array
+    {
+        $labels = [];
+        foreach ($days as $date => $value) {
+            $labels[evo()->toDateFormat(strtotime($date), 'dateOnly')] = $value;
+        }
+        return $labels;
     }
 
     /**

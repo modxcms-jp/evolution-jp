@@ -67,6 +67,7 @@
         box-shadow: none;
         color: inherit;
         font: inherit;
+        font-size: 1.25em;
         line-height: 1;
         cursor: pointer;
     }
@@ -125,6 +126,10 @@
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
         gap: var(--space-4, 16px);
+    }
+
+    .dashboard-hint {
+        margin: var(--space-4, 16px) 0 0;
     }
 
     .dashboard-welcome h3 {
@@ -291,35 +296,35 @@
         margin: 0 0 var(--space-2, 8px);
     }
 
-    .chart-bars {
+    .chart-plot {
         display: grid;
         grid-template-columns: auto minmax(0, 1fr);
         column-gap: var(--space-2, 8px);
     }
 
-    .chart-bars svg {
+    .chart-plot svg {
         display: block;
         width: 100%;
         border-block: 1px solid var(--chart-line);
         overflow: hidden;
     }
 
-    .chart-bars__scale,
-    .chart-bars__days {
+    .chart-plot__scale,
+    .chart-plot__days {
         display: flex;
         justify-content: space-between;
         color: color-mix(in srgb, var(--color-text-primary, #333) 72%, transparent);
         font-variant-numeric: tabular-nums;
     }
 
-    .chart-bars__scale {
+    .chart-plot__scale {
         flex-direction: column;
         margin-block: -.6em;
         line-height: 1.2;
         text-align: end;
     }
 
-    .chart-bars__days {
+    .chart-plot__days {
         grid-column: 2;
         margin-top: var(--space-1, 4px);
     }
@@ -332,7 +337,22 @@
         fill: var(--chart-bar);
     }
 
-    .chart-bars g:hover .chart-hit {
+    .chart-line {
+        stroke: var(--chart-bar);
+        stroke-width: 2;
+        stroke-linecap: round;
+    }
+
+    /* 点は、最後の日と、マウスを乗せた日だけに出す */
+    .chart-plot g:not(:last-child):not(:hover) > .chart-dot {
+        display: none;
+    }
+
+    .chart-dot {
+        fill: var(--chart-bar);
+    }
+
+    .chart-plot g:hover .chart-hit {
         fill: color-mix(in srgb, var(--color-text-primary, #333) 8%, transparent);
     }
 

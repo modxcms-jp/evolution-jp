@@ -13,8 +13,8 @@ final class ManagerDashboardChart
     /** となり合う部分の間（円周を 100 としたとき） */
     private const DONUT_GAP = 1.5;
 
-    /** 棒グラフの高さ（px） */
-    private const BARS_HEIGHT = 96;
+    /** 棒グラフ・折れ線グラフの高さ（px） */
+    private const PLOT_HEIGHT = 96;
 
     /**
      * 全体に占める割合のドーナツと、件数つきの凡例。件数が 0 の部分も凡例には出す
@@ -75,33 +75,72 @@ final class ManagerDashboardChart
     {
         $max = self::niceMax(max($days));
         $slot = 100 / count($days);
-        $bars = $rows = '';
-        $index = 0;
-        foreach ($days as $label => $value) {
-            $height = $value > 0 ? max(self::BARS_HEIGHT * $value / $max, 2) : 0;
-            $x = $slot * $index++;
-            // 棒の下の角は枠の外に出し、上の角だけを丸く見せる。透明な四角は、細い棒にもマウスを乗せやすくする
-            $bars .= sprintf(
-                '<g><title>%s</title><rect class="chart-hit" x="%s%%" y="0" width="%s%%" height="100%%"/>'
-                . '<rect class="chart-bar" x="%s%%" y="%s" width="%s%%" height="%s" rx="2"/></g>',
-                hsc("{$label}: " . number_format($value)),
-                self::number($x),
-                self::number($slot),
-                self::number($x + $slot * 0.15),
-                self::number(self::BARS_HEIGHT - $height),
+        $marks = [];
+        foreach (array_values($days) as $index => $value) {
+            $height = $value > 0 ? max(self::PLOT_HEIGHT * $value / $max, 2) : 0;
+            // 棒の下の角は枠の外に出し、上の角だけを丸く見せる
+            $marks[] = sprintf(
+                '<rect class="chart-bar" x="%s%%" y="%s" width="%s%%" height="%s" rx="2"/>',
+                self::number($slot * ($index + 0.15)),
+                self::number(self::PLOT_HEIGHT - $height),
                 self::number($slot * 0.7),
                 $value > 0 ? self::number($height + 4) : '0'
+            );
+        }
+        return self::plot($days, $valueLabel, $max, $marks);
+    }
+
+    /**
+     * 日ごとの件数の折れ線グラフと、同じ数値の表。引数は bars() と同じ
+     *
+     * @param array<string, int> $days
+     */
+    public static function line(array $days, string $valueLabel): string
+    {
+        $max = self::niceMax(max($days));
+        $slot = 100 / count($days);
+        $marks = [];
+        $previous = null;
+        foreach (array_values($days) as $index => $value) {
+            $x = self::number($slot * ($index + 0.5));
+            // 線の太さが枠で切れないよう、上下を 2px ずつ空ける
+            $y = self::number(2 + (self::PLOT_HEIGHT - 4) * (1 - $value / $max));
+            $marks[] = ($previous ? sprintf('<line class="chart-line" x1="%s%%" y1="%s" x2="%s%%" y2="%s"/>', $previous[0], $previous[1], $x, $y) : '')
+                . sprintf('<circle class="chart-dot" cx="%s%%" cy="%s" r="4"/>', $x, $y);
+            $previous = [$x, $y];
+        }
+        return self::plot($days, $valueLabel, $max, $marks);
+    }
+
+    /**
+     * 目盛り・日付・表を付けたグラフ
+     *
+     * @param string[] $marks 日ごとの図形の SVG
+     */
+    private static function plot(array $days, string $valueLabel, int $max, array $marks): string
+    {
+        $slot = 100 / count($days);
+        $svg = $rows = '';
+        $index = 0;
+        foreach ($days as $label => $value) {
+            // 透明な四角は、細い図形にもマウスを乗せやすくする
+            $svg .= sprintf(
+                '<g><title>%s</title><rect class="chart-hit" x="%s%%" y="0" width="%s%%" height="100%%"/>%s</g>',
+                hsc("{$label}: " . number_format($value)),
+                self::number($slot * $index),
+                self::number($slot),
+                $marks[$index++]
             );
             $rows .= sprintf('<tr><th scope="row">%s</th><td>%s</td></tr>', hsc((string)$label), number_format($value));
         }
         return sprintf(
-            '<div class="chart-bars"><div class="chart-bars__scale" aria-hidden="true"><span>%s</span><span>0</span></div>'
+            '<div class="chart-plot"><div class="chart-plot__scale" aria-hidden="true"><span>%s</span><span>0</span></div>'
             . '<svg height="%d" aria-hidden="true">%s</svg>'
-            . '<div class="chart-bars__days" aria-hidden="true"><span>%s</span><span>%s</span></div></div>'
+            . '<div class="chart-plot__days" aria-hidden="true"><span>%s</span><span>%s</span></div></div>'
             . '<details class="chart-table"><summary>%s</summary><div><table class="grid"><thead><tr><th>%s</th><th>%s</th></tr></thead><tbody>%s</tbody></table></div></details>',
             number_format($max),
-            self::BARS_HEIGHT,
-            $bars,
+            self::PLOT_HEIGHT,
+            $svg,
             hsc((string)array_key_first($days)),
             hsc((string)array_key_last($days)),
             hsc(lang('dashboard_chart_table')),
@@ -111,11 +150,11 @@ final class ManagerDashboardChart
         );
     }
 
-    /** 目盛りの上端。$value 以上で、切りのよい数（1・2・5 の 10 の累乗倍） */
+    /** 目盛りの上端。$value 以上で、切りのよい数（1・2・3・4・5・6・8 の 10 の累乗倍） */
     public static function niceMax(int $value): int
     {
         for ($unit = 1; ; $unit *= 10) {
-            foreach ([1, 2, 5] as $step) {
+            foreach ([1, 2, 3, 4, 5, 6, 8] as $step) {
                 if ($value <= $step * $unit) {
                     return $step * $unit;
                 }

@@ -2854,6 +2854,17 @@ function check(name, ok, detail = '') {
                 }
                 check('アクセス集計: キャッシュの方式 0・1・2 とも、訪問者の表示だけを数える', Object.values(results).every(r => r.join() === '0,204,204,2'), JSON.stringify(results));
 
+                sql(`REPLACE INTO ${views} VALUES (DATE_SUB(CURDATE(), INTERVAL 40 DAY),${visible},1),(DATE_SUB(CURDATE(), INTERVAL 5 DAY),${visible},123456)`);
+                await page.goto(config.manager + 'index.php?a=2');
+                await waitForIdle(page);
+                const cards = await page.evaluate(() => ({
+                    lines: document.querySelectorAll('[data-dashboard-card="views"] .chart-line').length,
+                    days: [...document.querySelectorAll('[data-dashboard-card="views"] tbody td')].map(el => Number(el.textContent.replace(/,/g, ''))),
+                    first: (document.querySelector('[data-dashboard-card="popular"] li') || {}).innerText,
+                }));
+                check('ダッシュボード: アクセスの推移は 30 日分で、よく見られたリソースは回数の多い順に出る', cards.lines === 29 && cards.days.length === 30 && cards.days[24] >= 123456
+                    && String(cards.first).includes(`smokeview${visible}`), JSON.stringify(cards));
+
                 const excluded = [await visit(visitor, `smokeview${uncounted}.html`), await visit(visitor, 'smokeview-not-found.html')];
                 const send = (id, headers) => visitor.request.post(config.base + '/index.php?get=evo-view', { form: { id: String(id) }, headers });
                 const total = count(visible);
