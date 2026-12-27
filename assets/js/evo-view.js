@@ -15,4 +15,6 @@
     } else {
         send();
     }
+    // ブラウザーの「戻る」「進む」で、このスクリプトが動き直さずに再び表示されたとき
+    window.addEventListener('pageshow', event => event.persisted && send());
 })();
