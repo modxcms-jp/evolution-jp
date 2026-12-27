@@ -2700,10 +2700,15 @@ function check(name, ok, detail = '') {
                 active: document.querySelector('.command-palette__item[aria-selected="true"]')?.id || '',
                 described: document.querySelector('.command-palette__input').getAttribute('aria-activedescendant') || '',
             }));
+            // 結果を描くと必ず文言が入るので、入力と同時に空にして、描かれるまで待つ（前の入力の応答は、入力した後には描かれない）
             const search = async text => {
-                await page.fill(field, text);
-                await page.waitForTimeout(250);
-                await page.waitForLoadState('networkidle');
+                await page.evaluate(value => {
+                    const input = document.querySelector('.command-palette__input');
+                    input.value = value;
+                    input.dispatchEvent(new Event('input', { bubbles: true }));
+                    document.querySelector('.command-palette__message').textContent = '';
+                }, text);
+                await page.waitForFunction(() => document.querySelector('.command-palette__message').textContent !== '', null, { timeout: 15000 });
                 return state();
             };
             const param = name => page.evaluate(key => new URLSearchParams(location.search).get(key), name);
