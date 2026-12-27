@@ -49,7 +49,8 @@ CREATE TABLE IF NOT EXISTS `{PREFIX}manager_log`
     `itemid`      varchar(10)           DEFAULT '0',
     `itemname`    varchar(255)          DEFAULT NULL,
     `message`     varchar(255) NOT NULL DEFAULT '',
-    PRIMARY KEY (`id`)
+    PRIMARY KEY (`id`),
+    KEY `action_time` (`action`, `timestamp`)
 ) {TABLE_OPTION} COMMENT ='Contains a record of user interaction.';
 
 CREATE TABLE IF NOT EXISTS `{PREFIX}manager_login_log`

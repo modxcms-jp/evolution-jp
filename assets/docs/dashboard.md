@@ -4,7 +4,7 @@
 
 ## カード
 
-標準のカードは `ManagerDashboardCards::register()`（`manager/includes/controls/dashboard_cards.class.php`）の表 1 か所で、並び・置く場所・権限を決める。枠と見出しは `.section`（`theme-variables.md` の「セクション」）をそのまま使う。
+標準のカードは `ManagerDashboardCards::register()`（`manager/includes/controls/dashboard_cards.class.php`）の表 1 か所で、並び・置く場所・権限を決める。サイトの状況を見せるカードの中身は `ManagerDashboardSiteCards`（`manager/includes/controls/dashboard_site_cards.class.php`）にある。枠と見出しは `.section`（`theme-variables.md` の「セクション」）をそのまま使う。
 
 足す・直すときの決まり:
 
@@ -13,6 +13,22 @@
 - 中身に入れる値は `hsc()` する。カードはタグの解析の後に差し込むので、`hsc_for_tpl()` は要らない
 - 元の画面がある一覧は、少しだけ見せて、続きは元の画面へのリンク（`link`）にする
 - 例外と PHP の警告は、そのカードだけを「表示できませんでした」にし、システムログ（source は `Dashboard`）に残す
+
+## グラフ
+
+`ManagerDashboardChart`（`manager/includes/controls/dashboard_chart.class.php`）が PHP で SVG を描く。JS もライブラリも使わない。
+
+- 使い分け: 全体に占める割合は `donut()`、日ごとの件数は `bars()`
+- 色は `manager/media/style/common/dashboard.css` の `--chart-*`。主な色（`--color-primary`）と、どのテーマの主な色とも見分けられる色で作ってある。色を足すときは、7 テーマの主な色との組で、色覚の違いでも見分けられることを計算で確かめる
+- 色だけに頼らない。割合は凡例に件数を、推移は「数値を表で見る」に同じ数値を出す
+
+## 管理操作ログからの集計
+
+更新の推移・よく使うフォルダー・最近の管理操作は、`EvoManagerLogReader`（`manager/includes/manager_log_reader.class.inc.php`）で読む。`manager_log` を読む SQL をカードに書かない。
+
+- ログは件数の上限（`manager_log_limit`。既定は 2000 件）で古い行から消える。期間の途中からしか残っていなければ、残っている最初の日からを見せ、日数も書く
+- 新規の保存はログに ID が残らないので、よく使うフォルダーは、作成者（`createdby`）でも数える
+- 「更新の推移」は、管理操作ログの権限（`logs`）が無い利用者には、自分の保存だけを出す
 
 ## 画面の差し替え
 

@@ -1,0 +1,198 @@
+<?php
+
+require_once __DIR__ . '/dashboard_chart.class.php';
+require_once __DIR__ . '/../publish_schedule.class.inc.php';
+require_once __DIR__ . '/../manager_log_reader.class.inc.php';
+require_once __DIR__ . '/../element_list.class.inc.php';
+
+/**
+ * ダッシュボードの、サイトの状況を見せるカードの中身。並び・権限は ManagerDashboardCards::register() が決める。
+ * どれも、出すものが無ければ空を返す
+ */
+final class ManagerDashboardSiteCards
+{
+    /** 公開の予定・よく使うフォルダー・最近の管理操作に出す件数 */
+    private const LIST_LIMIT = 5;
+
+    /** 更新の推移の日数 */
+    private const TREND_DAYS = 30;
+
+    /** よく使うフォルダーを数える日数 */
+    private const FOLDER_DAYS = 90;
+
+    /** 公開・非公開・ゴミ箱の件数 */
+    public static function status(): string
+    {
+        $row = db()->getRow(db()->select(
+            'SUM(sc.deleted=0 AND sc.published=1) AS published, SUM(sc.deleted=0 AND sc.published=0) AS unpublished, SUM(sc.deleted=1) AS deleted',
+            '[+prefix+]site_content sc',
+            manager()->visibleDocumentsCondition('sc')
+        ));
+        $parts = [];
+        foreach (['published' => 'page_data_published', 'unpublished' => 'page_data_unpublished', 'deleted' => 'dashboard_trash'] as $status => $label) {
+            $parts[] = [
+                'label' => lang($label),
+                'value' => (int)$row[$status],
+                'color' => $status,
+                'url' => "index.php?a=71&submitok=1&status={$status}",
+            ];
+        }
+        return ManagerDashboardChart::donut($parts, lang('dashboard_total'));
+    }
+
+    /** これから公開・非公開になるリソースと、下書きの採用の予約（近い順） */
+    public static function schedule(): string
+    {
+        $now = request_time();
+        $visible = manager()->visibleDocumentsCondition('sc');
+        $content = '[+prefix+]site_content sc';
+        $drafts = '(SELECT elmid,pub_date FROM [+prefix+]site_revision WHERE ' . EvoPublishSchedule::draftWhere() . ') rv';
+        // [文言, 日時の列, 表, 予約として反映される条件, 開く画面]
+        $sources = [
+            ['page_data_published', 'sc.pub_date', $content, EvoPublishSchedule::publishWhere($now), 3],
+            ['page_data_unpublished', 'sc.unpub_date', $content, EvoPublishSchedule::unpublishWhere(), 3],
+            ['dashboard_schedule_draft', 'rv.pub_date', "{$drafts} INNER JOIN {$content} ON rv.elmid=sc.id", '1=1', 131],
+        ];
+        $rows = [];
+        foreach ($sources as [$label, $column, $from, $where, $action]) {
+            $rs = db()->select("sc.id,sc.pagetitle,{$column} AS at", $from, "sc.deleted=0 AND {$column}>{$now} AND ({$where}) AND {$visible}", "{$column} ASC", self::LIST_LIMIT);
+            while ($row = db()->getRow($rs)) {
+                $rows[] = $row + ['label' => lang($label), 'action' => $action];
+            }
+        }
+        usort($rows, static function (array $a, array $b): int {
+            return (int)$a['at'] <=> (int)$b['at'];
+        });
+        $html = '';
+        foreach (array_slice($rows, 0, self::LIST_LIMIT) as $row) {
+            $html .= self::item(
+                $row['pagetitle'],
+                "index.php?a={$row['action']}&id={$row['id']}",
+                $row['label'] . ' ' . evo()->toDateFormat($row['at'], 'dateOnly') . date(' H:i', (int)$row['at'])
+            );
+        }
+        return self::listOf($html);
+    }
+
+    /** リソースを保存した回数の推移。管理操作ログを見られない利用者には、自分の回数だけを出す */
+    public static function trend(): string
+    {
+        $everyone = (bool)evo()->hasPermission('logs');
+        $saves = EvoManagerLogReader::savesPerDay(self::TREND_DAYS, $everyone ? 0 : (int)evo()->getLoginUserID(), request_time());
+        // 1 日分だけでは推移にならない
+        if (count($saves) < 2 || !array_sum($saves)) {
+            return '';
+        }
+        $days = [];
+        foreach ($saves as $date => $count) {
+            $days[evo()->toDateFormat(strtotime($date), 'dateOnly')] = $count;
+        }
+        return sprintf(
+            '<p class="chart-summary">%s</p>%s',
+            hsc(sprintf(lang($everyone ? 'dashboard_trend_everyone' : 'dashboard_trend_mine'), count($days), number_format(array_sum($days)))),
+            ManagerDashboardChart::bars($days, lang('dashboard_trend_saves'))
+        );
+    }
+
+    /** 自分がよく保存するリソースのある、フォルダー */
+    public static function folders(): string
+    {
+        $userId = (int)evo()->getLoginUserID();
+        $since = request_time() - self::FOLDER_DAYS * 86400;
+        $saves = EvoManagerLogReader::savedDocuments($userId, $since);
+        // 新規の保存はログに ID が残らないので、作ったリソースを 1 回と数える
+        $rs = db()->select('id', '[+prefix+]site_content', "createdby={$userId} AND createdon>={$since}", 'createdon DESC', 200);
+        while ($row = db()->getRow($rs)) {
+            $saves[(int)$row['id']] = ($saves[(int)$row['id']] ?? 0) + 1;
+        }
+        if (!$saves) {
+            return '';
+        }
+        $rs = db()->select(
+            'child.id AS child, sc.id, sc.pagetitle',
+            '[+prefix+]site_content child INNER JOIN [+prefix+]site_content sc ON sc.id=child.parent',
+            'child.id IN (' . implode(',', array_keys($saves)) . ') AND child.deleted=0 AND sc.deleted=0 AND ' . manager()->visibleDocumentsCondition('sc')
+        );
+        $folders = $totals = [];
+        while ($row = db()->getRow($rs)) {
+            $folders[$row['id']] = $row['pagetitle'];
+            $totals[$row['id']] = ($totals[$row['id']] ?? 0) + $saves[(int)$row['child']];
+        }
+        arsort($totals);
+        $html = '';
+        foreach (array_slice($totals, 0, self::LIST_LIMIT, true) as $id => $count) {
+            $html .= self::item($folders[$id], "index.php?a=120&id={$id}", sprintf(lang('dashboard_times'), number_format($count)));
+        }
+        return self::listOf($html);
+    }
+
+    /** 内容を変えた最近の操作（全員） */
+    public static function operations(): string
+    {
+        $changes = EvoManagerLogReader::recentChanges(self::LIST_LIMIT);
+        $titles = self::titles(array_column(array_filter($changes, static function (array $change): bool {
+            return $change['type'] === 'document' && $change['id'] > 0;
+        }), 'id'));
+        $labels = [
+            'document' => 'resource', 'tmplvar' => 'tmplvars', 'element' => 'elements',
+            'web_user' => 'dashboard_web_user', 'settings' => 'settings_title', 'user' => 'dashboard_user',
+        ];
+        $html = '';
+        foreach ($changes as $change) {
+            $name = $change['name'];
+            if ($name === '' && $change['type'] === 'document') {
+                $name = $titles[$change['id']] ?? '';
+            }
+            if ($name === '' && $change['id']) {
+                $name = "[{$change['id']}]";
+            }
+            $operation = sprintf(lang("dashboard_op_{$change['verb']}"), lang($labels[$change['type']] ?? $change['type']));
+            $html .= sprintf(
+                '<li><span>%s</span><span class="dashboard-list__note">%s</span></li>',
+                hsc($name === '' ? $operation : "{$operation}: {$name}"),
+                hsc("{$change['username']} " . ManagerDashboardCards::shortTime($change['timestamp']))
+            );
+        }
+        return self::listOf($html);
+    }
+
+    public static function system(): string
+    {
+        return ManagerDashboardCards::facts([
+            lang('modx_version') => evo()->getVersionData('version'),
+            'PHP' => PHP_VERSION,
+            lang('dashboard_database') => db()->getVersion(),
+        ]);
+    }
+
+    /**
+     * @param int[] $ids
+     * @return array<int, string> 今の利用者が開けるリソースの ID => 題名
+     */
+    private static function titles(array $ids): array
+    {
+        if (!$ids) {
+            return [];
+        }
+        $rs = db()->select(
+            'sc.id,sc.pagetitle',
+            '[+prefix+]site_content sc',
+            'sc.id IN (' . implode(',', array_map('intval', $ids)) . ') AND ' . manager()->visibleDocumentsCondition('sc')
+        );
+        $titles = [];
+        while ($row = db()->getRow($rs)) {
+            $titles[(int)$row['id']] = (string)$row['pagetitle'];
+        }
+        return $titles;
+    }
+
+    private static function item(string $title, string $url, string $note): string
+    {
+        return sprintf('<li><a href="%s">%s</a><span class="dashboard-list__note">%s</span></li>', hsc($url), hsc($title), hsc($note));
+    }
+
+    private static function listOf(string $items): string
+    {
+        return $items === '' ? '' : "<ul class=\"dashboard-list\">{$items}</ul>";
+    }
+}

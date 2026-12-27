@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . '/dashboard.class.php';
+require_once __DIR__ . '/dashboard_site_cards.class.php';
 require_once __DIR__ . '/manager_system_menu.class.php';
 require_once __DIR__ . '/resource_icon.class.php';
 require_once __DIR__ . '/../element_list.class.inc.php';
@@ -47,6 +48,31 @@ final class ManagerDashboardCards
                 'allowed' => manager()->can('document.view'),
                 'body' => [self::class, 'recent'],
             ],
+            'trend' => [
+                'title' => lang('dashboard_trend'), 'column' => 'main',
+                'allowed' => manager()->can('document.view'),
+                'body' => [ManagerDashboardSiteCards::class, 'trend'],
+            ],
+            'operations' => [
+                'title' => lang('dashboard_operations'), 'column' => 'main',
+                'allowed' => evo()->hasPermission('logs'), 'link' => $more(13),
+                'body' => [ManagerDashboardSiteCards::class, 'operations'],
+            ],
+            'status' => [
+                'title' => lang('dashboard_status'), 'column' => 'side',
+                'allowed' => manager()->can('document.view'),
+                'body' => [ManagerDashboardSiteCards::class, 'status'],
+            ],
+            'schedule' => [
+                'title' => lang('dashboard_schedule'), 'column' => 'side',
+                'allowed' => evo()->hasPermission('view_schedule'), 'link' => $more(70),
+                'body' => [ManagerDashboardSiteCards::class, 'schedule'],
+            ],
+            'folders' => [
+                'title' => lang('dashboard_folders'), 'column' => 'side',
+                'allowed' => manager()->can('document.view'),
+                'body' => [ManagerDashboardSiteCards::class, 'folders'],
+            ],
             'online' => [
                 'title' => lang('onlineusers_title'), 'column' => 'side',
                 'body' => [self::class, 'online'],
@@ -55,6 +81,11 @@ final class ManagerDashboardCards
                 'title' => lang('yourinfo_title'), 'column' => 'side',
                 'link' => $canChange ? ['url' => 'index.php?a=74', 'label' => lang('profile')] : null,
                 'body' => [self::class, 'account'],
+            ],
+            'system' => [
+                'title' => lang('view_sysinfo'), 'column' => 'side',
+                'allowed' => evo()->hasPermission('logs'), 'link' => ['url' => 'index.php?a=53', 'label' => lang('dashboard_details')],
+                'body' => [ManagerDashboardSiteCards::class, 'system'],
             ],
         ];
         foreach ($cards as $name => $card) {
@@ -208,7 +239,7 @@ final class ManagerDashboardCards
     }
 
     /** 今日なら時刻だけ、ほかの日は日付だけ */
-    private static function shortTime(int $timestamp): string
+    public static function shortTime(int $timestamp): string
     {
         return date('Ymd', $timestamp) === date('Ymd', request_time())
             ? date('H:i', $timestamp)
@@ -238,15 +269,20 @@ final class ManagerDashboardCards
     public static function account(): string
     {
         $lastLogin = sessionv('mgrLastlogin');
-        $rows = [
-            'yourinfo_username' => evo()->getLoginUserName(),
-            'yourinfo_role' => sessionv('mgrPermissions.name'),
-            'yourinfo_previous_login' => $lastLogin ? evo()->toDateFormat($lastLogin) : '-',
-            'yourinfo_total_logins' => (int)sessionv('mgrLogincount', 0) + 1,
-        ];
+        return self::facts([
+            lang('yourinfo_username') => evo()->getLoginUserName(),
+            lang('yourinfo_role') => sessionv('mgrPermissions.name'),
+            lang('yourinfo_previous_login') => $lastLogin ? evo()->toDateFormat($lastLogin) : '-',
+            lang('yourinfo_total_logins') => (int)sessionv('mgrLogincount', 0) + 1,
+        ]);
+    }
+
+    /** @param array $rows 見出し => 値（エスケープ前） */
+    public static function facts(array $rows): string
+    {
         $html = '';
         foreach ($rows as $label => $value) {
-            $html .= '<div><dt>' . hsc(lang($label)) . '</dt><dd>' . hsc((string)$value) . '</dd></div>';
+            $html .= '<div><dt>' . hsc($label) . '</dt><dd>' . hsc((string)$value) . '</dd></div>';
         }
         return "<dl class=\"dashboard-facts\">{$html}</dl>";
     }
