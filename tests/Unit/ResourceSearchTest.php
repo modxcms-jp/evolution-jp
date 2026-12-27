@@ -1,0 +1,36 @@
+<?php
+
+use PHPUnit\Framework\TestCase;
+
+final class ResourceSearchTest extends TestCase
+{
+    /** 空の条件は残さず、0（テンプレートなし）は条件として残す */
+    public function testParamsDropsEmptyValues(): void
+    {
+        $search = new ResourceSearch(['q' => 'a', 'also_content' => '', 'parent' => '0']);
+        $this->assertSame(['q' => 'a', 'parent' => '0'], $search->params());
+        $this->assertSame('', $search->param('status'));
+    }
+
+    /** 語で分けてからエスケープするので、&amp; の中の語には当たらない。除く語は太字にしない */
+    public function testHighlightEscapesAroundTerms(): void
+    {
+        $search = new ResourceSearch(['q' => 'amp -tail']);
+        $this->assertSame('&lt;i&gt; &amp; <b>AMP</b> tail', $search->highlight('<i> & AMP tail'));
+    }
+
+    public function testSnippetPrefersDescription(): void
+    {
+        $row = ['description' => ' 説明 ', 'content_head' => '本文'];
+        $this->assertSame('説明', (new ResourceSearch(['q' => '本文']))->snippet($row));
+    }
+
+    /** 本文は HTML と MODX のタグを外し、探した語の前後を切り出す */
+    public function testSnippetCutsAroundTerm(): void
+    {
+        $row = ['description' => '', 'content_head' => '<style>x</style><p>' . str_repeat('あ', 200) . '目的' . str_repeat('い', 200) . '</p>[[Ditto? &id=`1`]]'];
+        $snippet = (new ResourceSearch(['q' => '目的']))->snippet($row);
+        $this->assertSame('…' . str_repeat('あ', 40) . '目的' . str_repeat('い', 98) . '…', $snippet);
+        $this->assertSame('A & B', (new ResourceSearch([]))->snippet(['description' => '', 'content_head' => "<b>A</b>\n&amp; [*tv*]{{chunk}} B"]));
+    }
+}

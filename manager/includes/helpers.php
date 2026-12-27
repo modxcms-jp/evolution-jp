@@ -1616,6 +1616,7 @@ function manager_theme_stylesheets()
         'media/style/common/command-palette.css',
         'media/style/common/tree.css',
         'media/style/common/sidebar.css',
+        'media/style/common/search.css',
         'media/style/' . evo()->config('manager_theme') . '/style.css',
         'media/style/common/spacing.css',
     ];

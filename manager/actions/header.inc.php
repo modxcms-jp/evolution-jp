@@ -59,6 +59,7 @@ require_once MODX_MANAGER_PATH . 'media/browser/evo/lib/BrowserModules.php';
     <script type="text/javascript" src="<?= manager_asset('media/script/shell.js') ?>"></script>
     <script type="text/javascript" src="<?= manager_asset('media/script/sidebar.js') ?>"></script>
     <script type="text/javascript" src="<?= manager_asset('media/script/command-palette.js') ?>"></script>
+    <script type="text/javascript" src="<?= manager_asset('media/script/resource-search.js') ?>"></script>
     <!-- 右クリックメニューの部品。document-actions.js とツリー（applyState()）が使うので、先に読む -->
     <script type="text/javascript" src="<?= manager_asset('media/script/context-menu.js') ?>"></script>
     <!-- 削除の入口（ツリーの右クリックメニュー・投稿画面・リソースの画面・一覧）が共通で使う -->

@@ -1933,6 +1933,51 @@ function check(name, ok, detail = '') {
             }
         }
 
+        // 2-2j1. 検索の画面（search.static.php・ResourceSearch・resource-search.js）
+        {
+            const table = `${config.tablePrefix}site_content`;
+            const ids = '99941,99942,99943';
+            const result = () => page.evaluate(() => ({
+                ids: [...document.querySelectorAll('[data-table="search-results"] tbody tr')].map(row => row.cells[0].textContent.trim()).join(),
+                snippet: (document.querySelector('.search-hit-snippet') || {}).innerHTML || '',
+                filters: !document.querySelector('#mainPane .search-filters').hidden,
+                marked: document.querySelector('#mainPane [data-search-filters]').classList.contains('is-active'),
+                content: document.querySelector('#mainPane [name="also_content"]').checked,
+            }));
+            const submit = async text => {
+                await page.fill('#mainPane .search-box__input', text);
+                await page.press('#mainPane .search-box__input', 'Enter');
+                await waitForIdle(page);
+                return result();
+            };
+            sql(`REPLACE INTO ${table} (id,type,contentType,pagetitle,description,alias,content,published,deleted,parent) VALUES
+                (99941,'document','text/html','smokefind A','','smokefind-a','<p>smokebody &amp; text</p>',1,0,0),
+                (99942,'document','text/html','smokefind B','','smokefind-b','',0,0,0),
+                (99943,'document','text/html','smokefind C','','smokefind-c','smokebody',1,1,0)`);
+            try {
+                await page.goto(config.manager + 'index.php?a=71');
+                await waitForIdle(page);
+                const blank = await result();
+                const byName = await submit('smokefind');
+                const byBody = await submit('smokebody');
+                await page.click('#mainPane label.search-box__toggle');
+                await waitForIdle(page);
+                const withBody = await result();
+                await page.click('#mainPane [data-search-filters]');
+                await page.selectOption('#mainPane .search-filters [name="status"]', 'with_deleted');
+                await page.click('#mainPane .search-filters button[type="submit"]');
+                await waitForIdle(page);
+                const filtered = await result();
+                check('検索: 語・本文・絞り込みで探せる。削除済みは既定で除き、抜粋は語を太字にする。絞り込みを閉じても印が残る',
+                    blank.ids === '' && !blank.filters && !blank.marked && byName.ids === '99941,99942' && byBody.ids === '' && withBody.content && withBody.ids === '99941'
+                    && withBody.snippet === '<b>smokebody</b> &amp; text' && filtered.ids === '99941,99943' && !filtered.filters && filtered.marked,
+                    JSON.stringify({ blank, byName, byBody, withBody, filtered }));
+            } finally {
+                await page.evaluate(() => localStorage.removeItem('evo.search.alsoContent'));
+                sql(`DELETE FROM ${table} WHERE id IN (${ids})`);
+            }
+        }
+
         // 2-2j2. ファイルの区画（files.php・js/sidebarTree.js）。帯のボタンで、ツリーをサイドバーに、ファイルマネージャーを本文に出す（#2437）
         {
             const folders = '/var/www/html/temp/smoke-files';
