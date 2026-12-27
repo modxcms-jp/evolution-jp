@@ -4,6 +4,8 @@ if (!defined('MODX_CORE_PATH')) {
     define('MODX_CORE_PATH', MODX_BASE_PATH . 'manager/includes/');
 }
 
+require_once MODX_CORE_PATH . 'modifier_syntax.class.inc.php';
+
 $this->filter = new MODIFIERS;
 
 class MODIFIERS
@@ -39,10 +41,6 @@ class MODIFIERS
 
     // いま当てている修飾子のタグ（名前:修飾子）。入れ子の分を積み、展開の循環の警告に出す
     private $filterTrail = [];
-    private $closureMemo = null;
-
-    // タグの開きと閉じの組。引数の閉じの区切りを探すとき（findClosure()）と、修飾子の列の途中のタグを探すとき（tagLengthAt()）に使う
-    private const TAG_PAIRS = ['[*' => '*]', '[+' => '+]', '[[' => ']]', '{{' => '}}', '[(' => ')]', '[!' => '!]', '[~' => '~]'];
 
     public $key;
     public $value;
@@ -123,148 +121,24 @@ class MODIFIERS
         return (bool) preg_match('@^[1-9][/0-9]*$@', $cmd);
     }
 
+    private function syntax()
+    {
+        return new ModifierSyntax([$this, 'parseDocumentSource'], (int) (evo()->maxParserPasses ?: 10));
+    }
+
     public function _getDelim($mode, $modifiers)
     {
-        $c = substr($modifiers, 0, 1);
-        if (!in_array($c, ['"', "'", '`'])) {
-            return false;
-        }
-
-        $closure = $mode === '(' ? sprintf('%s)', $c) : $c;
-        if ($this->findClosure($modifiers, $closure) === false) {
-            return false;
-        }
-        return $c;
-    }
-
-    // 区切りで囲んだ引数の閉じの位置。$string の先頭は開きの区切りで、その次（$from）から探す。
-    // 区切りの無い括弧の引数（``limit([(x)])``）は、先頭から（$from = 0）、閉じの `)` を探す。
-    // 引数の中でタグが開いている間（``:then=`[*b:gt=`9`:show*]` `` の内側）の区切りは、そのタグの中のものとして数えない。
-    // タグの開きは、直後が名前の文字（英数字・_・#・$・@・[・{・マルチバイト）のものだけ（[+-]・[(] のような正規表現の一部を除く）。
-    // 閉じは、いちばん内側で開いているタグと同じ種類のものだけを取り出す。
-    // 閉じないタグが残ったまま引数が終わるときは、最初の区切りを閉じとする。
-    // 同じ文字列を _getDelim()・_getOpt()・_getRemainModifiers() が続けて探すので、直前の結果を使い回す
-    private function findClosure($string, $closure, $from = 1)
-    {
-        if ($this->closureMemo && $this->closureMemo[0] === $string && $this->closureMemo[1] === $closure && $this->closureMemo[3] === $from) {
-            return $this->closureMemo[2];
-        }
-        $stop = '[{*+])!~}' . $closure[0];
-        $len = strlen($string);
-        $closers = [];
-        $found = false;
-        $i = $from;
-        while ($i < $len) {
-            $i += strcspn($string, $stop, $i);
-            if ($i >= $len) {
-                break;
-            }
-            if (!$closers && substr_compare($string, $closure, $i, strlen($closure)) === 0) {
-                $found = $i;
-                break;
-            }
-            $two = substr($string, $i, 2);
-            if (isset(self::TAG_PAIRS[$two]) && $this->isTagNameChar(substr($string, $i + 2, 1))) {
-                $closers[] = self::TAG_PAIRS[$two];
-                $i += 2;
-            } elseif ($closers && $two === end($closers)) {
-                array_pop($closers);
-                $i += 2;
-            } else {
-                $i++;
-            }
-        }
-        if ($found === false) {
-            $found = strpos($string, $closure, $from);
-        }
-        $this->closureMemo = [$string, $closure, $found, $from];
-        return $found;
-    }
-
-    private function isTagNameChar($c)
-    {
-        return $c !== '' && (ctype_alnum($c) || strpos('_#$@[{', $c) !== false || ord($c) >= 0x80);
-    }
-
-    // $string の先頭のタグ（[*…*]・{{…}}・[[…]] など）の長さ。先頭がタグの開きでない・閉じないときは 0。
-    // 中の入れ子は findClosure() と同じ数え方（直後が名前の文字の開きだけ、閉じは内側と同じ種類だけ）
-    private function tagLengthAt($string)
-    {
-        $open = substr($string, 0, 2);
-        if (!isset(self::TAG_PAIRS[$open]) || !$this->isTagNameChar(substr($string, 2, 1))) {
-            return 0;
-        }
-        $closers = [self::TAG_PAIRS[$open]];
-        $len = strlen($string);
-        $i = 2;
-        while ($i < $len) {
-            $i += strcspn($string, '[{*+])!~}', $i);
-            if ($i >= $len) {
-                break;
-            }
-            $two = substr($string, $i, 2);
-            if ($two === end($closers)) {
-                array_pop($closers);
-                $i += 2;
-                if (!$closers) {
-                    return $i;
-                }
-            } elseif (isset(self::TAG_PAIRS[$two]) && $this->isTagNameChar(substr($string, $i + 2, 1))) {
-                $closers[] = self::TAG_PAIRS[$two];
-                $i += 2;
-            } else {
-                $i++;
-            }
-        }
-        return 0;
+        return $this->syntax()->getDelim($mode, $modifiers);
     }
 
     public function _getOpt($mode, $delim, $modifiers)
     {
-        if ($delim) {
-            $closure = $mode === '(' ? $delim . ')' : $delim;
-            return substr($modifiers, 1, $this->findClosure($modifiers, $closure) - 1);
-        }
-
-        if ($mode === '(') {
-            return substr($modifiers, 0, $this->findClosure($modifiers, ')', 0));
-        }
-
-        return substr($modifiers, 0, $this->bareArgLength($modifiers, ':)'));
-    }
-
-    // 区切りの無い引数の長さ。$stops のどれかの文字の手前まで。タグ（[*…*]・{{…}} など）の中の文字は区切りとして数えない
-    private function bareArgLength($string, $stops)
-    {
-        $len = strlen($string);
-        $i = 0;
-        while ($i < $len) {
-            if (strpos($stops, $string[$i]) !== false) {
-                return $i;
-            }
-            $tagLength = $this->tagLengthAt(substr($string, $i));
-            $i += $tagLength ?: 1;
-        }
-        return $len;
+        return $this->syntax()->getOpt($mode, $delim, $modifiers);
     }
 
     public function _getRemainModifiers($mode, $delim, $modifiers)
     {
-        if ($delim) {
-            $closure = $mode === '(' ? $delim . ')' : $delim;
-            $string = $mode === '(' ? $modifiers : trim($modifiers);
-            $pos = $this->findClosure($string, $closure);
-            if ($pos === false) {
-                return '';
-            }
-            return substr($string, $pos + strlen($closure));
-        }
-
-        if ($mode === '(') {
-            $pos = $this->findClosure($modifiers, ')', 0);
-            return $pos === false ? '' : substr($modifiers, $pos + 1);
-        }
-        return substr($modifiers, $this->bareArgLength($modifiers, ':'));
+        return $this->syntax()->getRemainModifiers($mode, $delim, $modifiers);
     }
 
     public function _fetchContent($string, $delim)
@@ -274,83 +148,10 @@ class MODIFIERS
         return substr($string, strpos($string, $delim) + $len);
     }
 
+    // 修飾子の列を名前と引数の組に分け、引数の中のタグを前の引数から順に展開する
     public function splitEachModifiers($modifiers)
     {
-        global $modx;
-
-        $cmd = '';
-        $bt = '';
-        // 引数の外のタグを展開し直す回数。展開しても別のタグが出続ける（自分を返すチャンクなど）ときに止める
-        $expandLimit = (int) (evo()->maxParserPasses ?: 10);
-        $expandCount = 0;
-        while ($bt !== $modifiers) {
-            $bt = $modifiers;
-            // 引数の外（修飾子の名前や、引数と引数のあいだ）に書いたタグ（`x`{{mods}} のように、修飾子の続きを返すもの）は、
-            // その場で展開して続きを読み直す。引数の中のタグは、区切ったあとで展開する（下の $result の opt）
-            $tagLength = $expandCount < $expandLimit ? $this->tagLengthAt($modifiers) : 0;
-            if ($tagLength) {
-                $expanded = $this->parseDocumentSource(substr($modifiers, 0, $tagLength));
-                if ($expanded !== substr($modifiers, 0, $tagLength)) {
-                    $expandCount++;
-                    $modifiers = $expanded . substr($modifiers, $tagLength);
-                    continue;
-                }
-            }
-            $c = substr($modifiers, 0, 1);
-            $modifiers = substr($modifiers, 1);
-
-            if ($c === ':' && preg_match('@^(!?[<>=]{1,2})@', $modifiers, $match)) {
-                // :=, :!=, :<=, :>=, :!<=, :!>=
-                $c = substr($modifiers, strlen($match[1]), 1);
-                $debuginfo = sprintf('#i=0 #c=[%s] #m=[%s]', $c, $modifiers);
-                if ($c === '(') {
-                    $modifiers = substr($modifiers, strlen($match[1]) + 1);
-                } else {
-                    $modifiers = substr($modifiers, strlen($match[1]));
-                }
-
-                $delim = $this->_getDelim($c, $modifiers);
-                $opt = $this->_getOpt($c, $delim, $modifiers);
-                $modifiers = trim($this->_getRemainModifiers($c, $delim, $modifiers));
-
-                $result[] = ['cmd' => trim($match[1]), 'opt' => $opt, 'debuginfo' => $debuginfo];
-                $cmd = '';
-            } elseif (in_array($c, ['+', '-', '*', '/']) && preg_match('@^[0-9]+@', $modifiers, $match)) {
-                // :+3, :-3, :*3 ...
-                $modifiers = substr($modifiers, strlen($match[0]));
-                $result[] = ['cmd' => 'math', 'opt' => '%s' . $c . $match[0]];
-                $cmd = '';
-            } elseif ($c === '(' || $c === '=') {
-                $modifiers = $m1 = trim($modifiers);
-                $delim = $this->_getDelim($c, $modifiers);
-                $opt = $this->_getOpt($c, $delim, $modifiers);
-                $modifiers = trim($this->_getRemainModifiers($c, $delim, $modifiers));
-                $debuginfo = sprintf('#i=1 #c=[%s] #delim=[%s] #m1=[%s] remainMdf=[%s]', $c, $delim, $m1, $modifiers);
-
-                $result[] = ['cmd' => trim($cmd), 'opt' => $opt, 'debuginfo' => $debuginfo];
-
-                $cmd = '';
-            } elseif ($c === ':') {
-                $debuginfo = sprintf('#i=2 #c=[%s] #m=[%s]', $c, $modifiers);
-                if ($cmd !== '') {
-                    $result[] = ['cmd' => trim($cmd), 'opt' => '', 'debuginfo' => $debuginfo];
-                }
-
-                $cmd = '';
-            } elseif (trim($modifiers) == '' && trim($cmd) !== '') {
-                $debuginfo = sprintf('#i=3 #c=[%s] #m=[%s]', $c, $modifiers);
-                $cmd .= $c;
-                $result[] = ['cmd' => trim($cmd), 'opt' => '', 'debuginfo' => $debuginfo];
-                break;
-            } else {
-                $cmd .= $c;
-            }
-        }
-
-        if (empty($result)) {
-            return [];
-        }
-
+        $result = $this->syntax()->split($modifiers);
         foreach ($result as $i => $a) {
             $a['opt'] = $this->parseDocumentSource($a['opt']);
             $result[$i]['opt'] = evo()->parseText($a['opt'], $this->placeholders);
@@ -452,7 +253,6 @@ class MODIFIERS
             $value = evo()->documentIdentifier;
         }
         $cmd = $this->normalizeCmd($this->parseDocumentSource($cmd), $opt);
-
         if ($this->snippet_exists($cmd)) {
             $value = $this->getValueFromPHP($key, $value, $cmd, $opt);
         } elseif ($this->chunk_exists($cmd)) {

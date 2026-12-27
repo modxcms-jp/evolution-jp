@@ -32,6 +32,7 @@ require_once $includes . 'snapshot_store.class.inc.php';
 require_once $includes . 'system_log.viewer.inc.php';
 require_once $includes . 'document_undo.class.inc.php';
 require_once $includes . 'sibling_order.class.inc.php';
+require_once $includes . 'modifier_syntax.class.inc.php';
 
 require_once __DIR__ . '/ExitGuard.php';
 
