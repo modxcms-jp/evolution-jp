@@ -17,18 +17,18 @@
 - [x] (2026-11-11) 計画の下書き（develop/1.4 ＋ #1394 の変更、2ba7e4b05 で調査。#1394 は #1405 で develop/1.4 にマージ済み）
 - [x] (2026-11-12) Decision Log の D1〜D8 を決めた（本人が 4 点、内部の 3 点は Claude）
 - [x] (2026-11-12) M0: 修正前の記録（Docker。既定のロール・所属なしの利用者を含む）。16,840 行を取り、流し直して差 0。スクリプトの置き場所と観測された食い違いは Artifacts and Notes
-- [x] (2026-11-12) M1: 非公開の印を 1 回の更新で計算し直す（決定不要。#1397 の残り）。PR #1407（ブランチ `fix/1357-m1-private-flags`）。計画の確認を待つため develop/1.4 へのマージは保留
+- [x] (2026-11-12) M1: 非公開の印を 1 回の更新で計算し直す（決定不要。#1397 の残り）。PR #1407（ブランチ `fix/1357-m1-private-flags`）。計画の確認を待つため develop/1.4 へのマージは保留（2026-11-11 にマージ済み）
 - [x] (2026-11-12) M2: 呼び出し元がそろっている権限の判定を ManagerAPI に寄せる（決定不要。動きは変えない）。ブランチ `refactor/1357-m2-permission-helpers`
-- [x] (2026-11-12) M3: 文書の操作（移動・公開・削除・複製・編集・新規）の判定を 1 か所にし、入口をそろえる。ブランチ `refactor/1357-m3-document-operations`。表（`OPERATION_PERMISSIONS`）と `can()` を ManagerAPI に置き、M2 の `ELEMENT_PERMISSIONS` を取り込み、入口を表で出し分け、`DocAPI::can*Doc()` を消した。M0 の記録で取り直した結果は、差が 123 行で、すべて「M3 の変わる行」の行だった（既定のロール・ほかのロール・処理の行は差 0）。注記: 移動は、画面 a=51（`move`・`save`・`publish`）と処理 a=52（`move`・`edit`）の条件が、処理どうしでそろっていない（a=52 だけなら `move`・`edit` で通る）。a=51 から a=52 へ続けて通る経路の条件を合わせて表の `document.move` にしたので、4 つ要る。一覧の作成ボタンと QuickManager のカスタムの「new」ボタンを親ごとの `canCreateDocumentUnder()` にした追加の修正は、M0 の記録が一覧を id=0 と範囲の内の F だけで取るため、記録との差は 0 だった。範囲の外の親（104・105・108）を直接取り、範囲を絞った利用者で作成ボタンが出なくなり、範囲の内では出たままのこと、カスタムの「new」ボタンが範囲・文書グループの外の親とルートに置けないときに出なくなることを確かめた
+- [x] (2026-11-12) M3: 文書の操作（移動・公開・削除・複製・編集・新規）の判定を 1 か所にし、入口をそろえる。ブランチ `refactor/1357-m3-document-operations`。表（`OPERATION_PERMISSIONS`）と `can()` を ManagerAPI に置き、M2 の `ELEMENT_PERMISSIONS` を取り込み、入口を表で出し分け、`DocAPI::can*Doc()` を消した。M0 の記録で取り直した結果は、差が 123 行で、すべて「M3 の変わる行」の行だった（既定のロール・ほかのロール・処理の行は差 0）。注記: 移動は、画面 a=51（`move`・`save`・`publish`）と処理 a=52（`move`・`edit`）の条件が、処理どうしでそろっていない（a=52 だけなら `move`・`edit` で通る）。a=51 から a=52 へ続けて通る経路の条件を合わせて表の `document.move` にしたので、4 つ要る。一覧の作成ボタンと QuickManager のカスタムの「new」ボタンを親ごとの `canCreateDocumentUnder()` にした追加の修正は、M0 の記録が一覧を id=0 と範囲の内の F だけで取るため、記録との差は 0 だった。範囲の外の親（104・105・108）を直接取り、範囲を絞った利用者で作成ボタンが出なくなり、範囲の内では出たままのこと、カスタムの「new」ボタンが範囲・文書グループの外の親とルートに置けないときに出なくなることを確かめた（2026-12-28 追記: `can*Doc()` のうち 5 つは、main の取り込みのあと、`manager()->can()` に任せる非推奨の関数として残した。1.5 で消す。`deprecations.md` の「DocAPI の can*Doc()」）
 - [x] (2026-11-12) M4: 文書以外の入口の食い違いをそろえる（モジュール・利用者・ロール・エレメント）。ブランチ `refactor/1357-m4-other-entries`。`canExecuteModule()`・`getExecutableModules()` を ManagerAPI に置き、実行（a=112。#1409 の判定と同じ意味）・メニュー・ダッシュボード・モジュール管理の一覧の「実行」を寄せた。表（`OPERATION_PERMISSIONS`）に `module.execute`・`role.edit`・`role.create`・`user.edit`・`user.create`・`user.delete`・`webuser.edit`・`webuser.create`・`webuser.delete`・`template.duplicate`・`tmplvar.duplicate` を足した。入口の変更は「M4 の変わる行」の表のとおり。Docker で変更前（28694ec59）と同じ DB・同じスクリプトで取り直し、差は 57 行で、すべて表の行だった。その後、「モジュールの管理」の入口を元の形（作成・編集できる人だけ）に戻した（Decision Log）ので、メニューの「モジュールの管理」の 8 行が消え、差は 49 行になる（取り直しはせず、コードを戻したことと単体確認で確かめた）。既定のロールの差は、ダッシュボードのエレメントのアイコンが投稿担当者に出るようになった点（表に書いた）。ただし、これはモジュールのグループの結びつき（`site_module_access`）が無い DB の場合で、結びつきがあると、webmaster や editor のメニューのモジュールの一覧も変わる（表の最初の 3 行）
-- [x] (2026-11-12) M5: サイトのインポートの取り込み先と初期化を確かめる（#1404）。ブランチ `fix/1404-import-parent-check`。D8 のとおり、取り込み先は (a)（`importParentDeniedMessage()`。存在・文書グループ・範囲。ルートは `canUseRootAsParent()`）、初期化は (a)（`canResetSiteContent()`）。表に `site.import` を足した。確認は単体（権限・設定をスタブにして php:7.4-cli）と `php -l`。tester の結果: M4 の記録との差は a=95 の行だけで、すべて「M5 の変わる行」。直接 POST で、範囲の外・存在しない親・文書グループの届かない親が止まり、文書グループで絞られた利用者の初期化が止まり、管理者・ウェブマスターは変わらない。JS エラー 0。自己レビューの指摘で、メニューの入口を `can('site.import')` にし、親が整数として読めない POST（負の数・文字列・配列）はルートに読み替えず断るようにした
+- [x] (2026-11-12) M5: サイトのインポートの取り込み先と初期化を確かめる（#1404）。ブランチ `fix/1404-import-parent-check`。D8 のとおり、取り込み先は (a)（`importParentDeniedMessage()`。存在・文書グループ・範囲。ルートは `canUseRootAsParent()`）、初期化は (a)（`canResetSiteContent()`）。表に `site.import` を足した。確認は単体（権限・設定をスタブにして php:7.4-cli）と `php -l`。tester の結果: M4 の記録との差は a=95 の行だけで、すべて「M5 の変わる行」。直接 POST で、範囲の外・存在しない親・文書グループの届かない親が止まり、文書グループで絞られた利用者の初期化が止まり、管理者・ウェブマスターは変わらない。JS エラー 0。自己レビューの指摘で、メニューの入口を `can('site.import')` にし、親が整数として読めない POST（負の数・文字列・配列）はルートに読み替えず断るようにした（2026-12-28 追記: 取り込みの機能ごと main で撤去したので、M5 は不要になった。次の行）
 - [x] (2026-11-29) main の取り込み（1.3.0J の公開後。ブランチ `chore/merge-main-into-develop-1.4`）。main の #1590 で HTML インポート（a=95）を画面ごと廃止していたので、M5 の判定（`importParentDeniedMessage()`・`canResetSiteContent()`・表の `site.import`）は消した（#1417 も対象が無くなった）。main で右クリックメニューを `DocumentMenu::ITEMS` の表に寄せていたので、M3 の入口の判定は表の `operation`（`can()` に渡す名前）に移した。`DocAPI::can*Doc()` は main の新しい関数を残して消した。ログインの「ユーザー名:roleid=N」は main の #1821 で廃止したので、差し替えを保つ修正（`resolveMgrRole()`・`mgrForceRole`）は消した
-- [x] (2026-12-07) M6: 権限の依存。ブランチ `refactor/1357-m6-permission-dependencies`（origin/main 2614cb348 から）。依存の表 `PERMISSION_DEPENDENCIES` と `permissionDependencies()`・`normalizeRolePermissions()` を ManagerAPI に置き、ロールの保存（処理でそろえ、外したものを `noticeDialog()` で知らせる）・ロールの編集画面（`data-requires` を読む JS。要る権限が外れると依存する権限を外して押せなくする。自動では付けない）・マイグレーション `20261207_140000_normalize_role_permission_dependencies`（外したロールと権限をシステムログと設定 `role_permission_removals` に残し、設定の確認で `role.edit` を持つ人に知らせる）の 3 か所を同じ表で「足さずに外す」にそろえた。確認: php:7.4-cli で単体確認 (a)〜(g)、検証環境で SQL のロールにマイグレーション（変わる 7 ロールが表のとおり、変わらないロールは同じ、再実行で不変）、新規インストールの既定のロールが不変、Playwright で画面の連動・保存・直接の POST・設定の確認の警告、1.0.0J・1.3.0J のフィクスチャからアップデーターで上げる（フィクスチャのロール 2 から `save_document`・`new_document`・`save_role` が外れる）。自己レビュー（高なし、中 2・低 9 を直した）。未決 D9・D10 と、画面で依存を自動で付けない向き・`new_*` → `edit_*` の辺は、PR（下書き）で本人に確かめる
-- [x] (2026-12-07) M6b: 権限の意味の決め直し（本人の決定の D9 の (1)・(4) と D10 の (c)）。ブランチ `refactor/1357-m6b-permission-meaning`（M6 のブランチの上に積んだ）。移動を `move_document`・`save_document`（依存で `edit_document`）にし（a=51 と表の `document.move`）、モジュール管理（a=106）を `canManageElement('module')` にそろえた（実行の失敗の戻り先も、開けない人はダッシュボードへ）。古い Editor の入れ替わりを直すマイグレーション `20261207_135900`（M6 の正規化より前）と、`empty_trash` → `delete_document` の辺、辺を足した表で正規化する `20261207_150000` を足した。共通の処理は `EvoMigrationHelper::removeUnmetRolePermissions()`。確認: php:7.4-cli で単体確認、1.0.17J〜1.3.1J の既定のロール、検証環境で入れ替わりの Editor（配布の値のまま・変えたもの・M6 の正規化を記録済みのあと）、Playwright で移動・a=106・ロールの編集画面の連動・実行の失敗の戻り先、1.0.0J・1.3.0J のフィクスチャからアップデーター。自己レビュー（高なし、中 1・低 5 を直した）
-- [ ] M7: `save_role` などアクセスの規則を変えられる権限の扱い
-- [ ] M8: ロール ID 1 の特別扱い
-- [ ] M9: 管理側と Web 側の利用者・グループ
-- [ ] M10: 最終の突き合わせ（PHP 7.4・MySQL 5.7）と文書の仕上げ
+- [x] (2026-12-07) M6: 権限の依存。ブランチ `refactor/1357-m6-permission-dependencies`（origin/main 2614cb348 から）。依存の表 `PERMISSION_DEPENDENCIES` と `permissionDependencies()`・`normalizeRolePermissions()` を ManagerAPI に置き、ロールの保存（処理でそろえ、外したものを `noticeDialog()` で知らせる）・ロールの編集画面（`data-requires` を読む JS。要る権限が外れると依存する権限を外して押せなくする。自動では付けない）・マイグレーション `20261207_140000_normalize_role_permission_dependencies`（外したロールと権限をシステムログと設定 `role_permission_removals` に残し、設定の確認で `role.edit` を持つ人に知らせる）の 3 か所を同じ表で「足さずに外す」にそろえた。確認: php:7.4-cli で単体確認 (a)〜(g)、検証環境で SQL のロールにマイグレーション（変わる 7 ロールが表のとおり、変わらないロールは同じ、再実行で不変）、新規インストールの既定のロールが不変、Playwright で画面の連動・保存・直接の POST・設定の確認の警告、1.0.0J・1.3.0J のフィクスチャからアップデーターで上げる（フィクスチャのロール 2 から `save_document`・`new_document`・`save_role` が外れる）。自己レビュー（高なし、中 2・低 9 を直した）。未決 D9・D10 と、画面で依存を自動で付けない向き・`new_*` → `edit_*` の辺は、PR（下書き）で本人に確かめる（2026-12-07 に PR #2117 で main にマージ）
+- [x] (2026-12-07) M6b: 権限の意味の決め直し（本人の決定の D9 の (1)・(4) と D10 の (c)）。ブランチ `refactor/1357-m6b-permission-meaning`（M6 のブランチの上に積んだ）。移動を `move_document`・`save_document`（依存で `edit_document`）にし（a=51 と表の `document.move`）、モジュール管理（a=106）を `canManageElement('module')` にそろえた（実行の失敗の戻り先も、開けない人はダッシュボードへ）。古い Editor の入れ替わりを直すマイグレーション `20261207_135900`（M6 の正規化より前）と、`empty_trash` → `delete_document` の辺、辺を足した表で正規化する `20261207_150000` を足した。共通の処理は `EvoMigrationHelper::removeUnmetRolePermissions()`。確認: php:7.4-cli で単体確認、1.0.17J〜1.3.1J の既定のロール、検証環境で入れ替わりの Editor（配布の値のまま・変えたもの・M6 の正規化を記録済みのあと）、Playwright で移動・a=106・ロールの編集画面の連動・実行の失敗の戻り先、1.0.0J・1.3.0J のフィクスチャからアップデーター。自己レビュー（高なし、中 1・低 5 を直した）（2026-12-07 に PR #2120 で main にマージ）
+- [ ] M7a: 権限を渡せる範囲（ロールの保存・利用者の保存・`use_udperms` の切り替え）
+- [ ] M7b: 文書グループの絞り込みを受けない人を `isAdmin()` だけにし、変わるロールを知らせる
+- [ ] M8: ロール ID 1 の特別扱いを 1 つのメソッドに集める
+- [ ] M9・M10: 管理側と Web 側の説明、下限の環境（PHP 7.4・MySQL 5.7）での確認、文書の仕上げ（1 つの PR）
 
 ## Surprises & Discoveries
 
@@ -64,7 +64,7 @@ M3 の実装でコードを読んで分かったこと（2026-11-12）:
 - 編集画面（a=27）の「移動」「複製」「削除」のボタンは、外側が `canSaveDoc()`（`save_document`）の条件だった。削除は処理が `save_document` を求めないので、外側を外し、操作ごとの条件だけで出すようにした（`R_del` に、編集画面の「削除」が出る。計画の Validation の表は一覧のボタンと文書の情報だけを挙げていた）。
 - 新規作成の画面（a=4・72）の保存ボタンも `new_document` だけで出していた（保存 a=5 は `save_document` も求める）。入口の「新規」に含め、`can('document.create')` にそろえた。画面そのもの（`mutate_content/functions.php:497` の確かめ）は処理側なので変えていない。`new_document` だけのロールは、画面を開けるが、保存のボタンは出ない。
 - ダッシュボードの古いアイコン（`welcome.static.php` の `NewDocIcon`）は、同梱のテンプレート（welcome.tpl は 4 つのテーマとも `[+iconNewDoc+]` だけを使う）のどれも読まない。入口としてはそろえた（`canCreateDocumentUnder(0)`）が、使われていない。
-- 一括の公開（`$canBatchPublish`）と、一覧のボタン「複製」（`DocAPI::canCopyDoc()` が `new`・`save`）、ツリーの「複製」は、元から処理の条件と同じだった。`DocAPI::can*Doc()` は、入口を表に切り替えると同梱のコードのどこからも呼ばれなくなったので、7 つとも消した（`canSaveDraft()` は権限の判定ではなく、定数 1 を返すだけで、これも呼ばれていないが、M3 の対象外として残した）。
+- 一括の公開（`$canBatchPublish`）と、一覧のボタン「複製」（`DocAPI::canCopyDoc()` が `new`・`save`）、ツリーの「複製」は、元から処理の条件と同じだった。`DocAPI::can*Doc()` は、入口を表に切り替えると同梱のコードのどこからも呼ばれなくなったので、7 つとも消した（`canSaveDraft()` は権限の判定ではなく、定数 1 を返すだけで、これも呼ばれていないが、M3 の対象外として残した）。（2026-12-28 追記: いまは 5 つが非推奨の関数として残っている。Progress の M3）
 - 表を引かずに権限名を直接見る場所を、あえて残した: 下書きの画面とボタン（a=131・132・128、`save_draft_content`・`publish_draft_content` など。`save_document` と `publish_document` の組み合わせが下書き固有）、下書きの作成ボタン（`edit_document`）、編集画面の中の公開の切り替え（`fields.php`・`functions.php:327` の `publish_document`）、QuickManager の TV の編集（`assets/plugins/qm/inc/edit_tv.inc.php` の `save_document`）、親の選択（a=135。`save_document`）。入口というより画面の中の項目か、書き込み範囲の外。
 - 編集画面（a=27）を開く入口のうち、次の 3 つは `document.edit`（`edit_document`）を見ず、`view_document` で開く: ツリーの文書名のクリック（`tree.php` の `tree.ca == "open"` と、`nodes.php` の `tree_page_click` の既定 27）、文書一覧のタイトルのリンク（`resources_list.static.php` の `$doc['link']`）、QuickManager の編集ボタン（`canOpenDocumentEditor()`）。`edit_document` を持たないロール（`R_noedit` 相当）でも、文書名のクリックで編集画面を開け、保存もできる（処理 a=27・a=5 が見るのは `view_document` と `save_document`）。処理が通る入口しか出ない点は保たれているので、M3 では変えない。`edit_document` を編集の基点にするかは、第 3 段階（権限の依存）で決める。`permissions.md` の判定の置き場所と分かっている課題にも書いた。
 - QuickManager の本文中の新規作成ボタン（`on_web_page_prerender.php` の `newbclass` のコメントの置き換え）は、親の id が置き換えのパターンの中にあり、権限を確かめずに出す。M3 では変えず、`permissions.md` の分かっている課題に書いた。カスタムの「new」ボタンは、親の id が分かるので `canCreateDocumentUnder()` で出し分けた。文書一覧の作成ボタンも、`new_document` だけを見る分岐を外し、常に `canCreateDocumentUnder($id)` にした（範囲の外の親では出なくなる）。
@@ -96,6 +96,17 @@ M6 の計画でコードを読んで分かったこと（2026-12-07、origin/mai
 - `assets/docs/migrations.md` の「利用者の設定を上書きしない」は「外した権限など」を書き換えない決まりで、D6 (c)（依存に合わない権限を外す）はこの例外になる。M6 で例外として書き足す（同じ節の TinyMCE の名前の例外と同じ形）。
 - M0 の記録のスクリプトと出力（Artifacts and Notes）は、リポジトリにも作業用ディレクトリ（`/tmp`）にも残っていない。M6 の確かめ方は、M0 の記録を使わずに完結する形にした（Concrete Steps の M6）。
 - Plan of Work の「M6 の論点（M5 の自己レビュー）: `site.import` と初期化に要る権限」は、main の #1590 で HTML インポート（a=95）を画面ごと廃止したので、対象が無い（2026-11-29 の取り込みの行のとおり）。消した。
+
+M7 の着手の前に、計画を今のコードに合わせて分かったこと（2026-12-28、origin/main a7f23097c）:
+
+- 上の各項のパスと行番号は、書いた時点のもの。主な移動: `hasPermission()`・`checkPermissions()`・`managerBypassesDocumentGroups()` は `manager/includes/traits/document.parser.auth-user.trait.php`（SubParser クラスは廃止）、初期データと表の定義の SQL は `manager/includes/setup/`、上のメニューは無くなりヘッダーの「システム」（`manager/includes/controls/manager_system_menu.class.php`）とサイドバー（`manager_sidebar.class.php`・`manager/frames/modules.php`）、モジュール管理の画面は `manager/actions/element/modules.static.php`。エレメント管理（a=76）は廃止され、種類ごとの一覧（a=138〜142）になった
+- 画面の入口の表 `ROUTE_OPERATIONS` と `canOpenRoute()` が ManagerAPI に入った（`permissions.md` の「画面の入口」）。M7〜M10 はこの表を変えない
+- 既定のロール 2（ウェブマスター）は `access_permissions`・`web_access_permissions` がどちらも 1 なので、`isAdmin()` が真（`manager/includes/setup/default_settings_custom.sql` を列名ごとに読んで確かめた）。D4 の (b) でも変わらない
+- 古いサイトの Publisher（id 3。`default_settings.sql`）は `save_user`・`settings` を持ち、`isAdmin()` ではない。D4 を書いたときの「既定のロールは変わらない」は、このロールを数えていなかった。M7a で、ウェブマスターなど自分より強いロールを付けられず、`use_udperms` を切り替えられなくなる（どちらも D4 (b) の意図どおり）。Editor・投稿担当者の権限は Publisher の権限に収まる（列名ごとに比べて確かめた）ので、今までどおり付けられる。`save_role` は無いので、M7b では変わらない
+- グローバル設定の保存（`save_settings.processor.php` の `save_settiongs()`）は、送られなかった設定を `default.config.php` の値で補って書く（`postv() + $default_config`）。`use_udperms` の欄を隠すか `disabled` にするだけだと、管理者でない人の保存で既定値の `0` が書かれ、文書グループの機能が切れる。保存の処理でキーを飛ばす必要がある
+- 利用者の設定の保存（`saveUserSettings()`）は、その利用者の行を消して書き直す。`allowed_parents` の欄を送らないと、値が消えることがある（`changed_settings` が届かないとき）
+- ロール ID 1 の特別扱いに、これまでの一覧に無いものがあった: グローバル設定の「ロールの初期値」（`default_role`）の選択肢から ID 1 を除く `EvoSettingsForm::roles()`
+- ManagerManager（`mm.inc.php`）と QuickManager（`on_web_page_prerender.php`）が読む `mgrRole` は、利用者が書いたロールの ID との一致で、ID 1 の特別扱いではない。M8 の対象外
 
 ## Decision Log
 
@@ -163,7 +174,7 @@ M6 の計画でコードを読んで分かったこと（2026-12-07、origin/mai
 - 2026-11-12 / 本人 / 決定: 作り直さず、今の骨組み（ロール＝何の操作をできるか、文書グループ＝どの文書に触れるか）を残して整える。権限そのもの（約 70 個）を操作単位に整理し直す案は採らない（全サイトのロールの移し替えと、権限名を見るプラグインへの影響が大きいため）。目指す形は Purpose の 3 文。
   - これで M3〜M9 は決定待ちではなくなった。進める順は Plan of Work のとおり（M0 の記録 → M2 → M3・M4 → M5 → 第 3 段階）
 
-- 2026-11-12 / M3（Claude）/ 決定（実装。動きの決め直しは含まない）: D1 の (b) の表は、ManagerAPI の private 定数 `OPERATION_PERMISSIONS`（操作の名前 → `['all' => [...]]`・`['any' => [...]]`）と、公開の `can(string $operation): bool`（知らない名前は `InvalidArgumentException`）にした。名前は `<対象>.<操作>`（`document.move` など）。入口が引く名前は、入口が実際に使う操作の単位だけを置く（編集 `document.edit`、保存 `document.save`、新規 `document.create`、複製 `document.duplicate`、移動 `document.move`、公開・非公開 `document.publish`、削除・元に戻す `document.delete`、エレメントの `element.<種類>.manage`・`.save`）。削除と元に戻すは処理の条件が同じなので 1 つにまとめた（分けると表が 2 か所になる。意味が分かれたら分ける）。M2 のメソッド（`canManageElement()`・`canOpenElementManager()`・`canSaveAnyElement()`）は、名前も戻り値も例外の文言も変えず、`ELEMENT_TYPES`（種類の一覧）と表を引く形にした（`ELEMENT_PERMISSIONS` は消した）。`DocAPI::can*Doc()` は、入口を表に切り替えると呼ぶ所が無くなったので、委ねる形にせず消した。`canCreateDocumentUnder()` は `can('document.create')` を見るので、メニュー・ダッシュボード・ツリー・一覧のルートの入口と QuickManager の追加ボタンは、D2 の (c) のとおり `new_document` と `save_document` の両方で出る。編集画面（a=27）を開く入口は `edit_document`（`document.edit`）のまま。
+- 2026-11-12 / M3（Claude）/ 決定（実装。動きの決め直しは含まない）: D1 の (b) の表は、ManagerAPI の private 定数 `OPERATION_PERMISSIONS`（操作の名前 → `['all' => [...]]`・`['any' => [...]]`）と、公開の `can(string $operation): bool`（知らない名前は `InvalidArgumentException`）にした。名前は `<対象>.<操作>`（`document.move` など）。入口が引く名前は、入口が実際に使う操作の単位だけを置く（編集 `document.edit`、保存 `document.save`、新規 `document.create`、複製 `document.duplicate`、移動 `document.move`、公開・非公開 `document.publish`、削除・元に戻す `document.delete`、エレメントの `element.<種類>.manage`・`.save`）。削除と元に戻すは処理の条件が同じなので 1 つにまとめた（分けると表が 2 か所になる。意味が分かれたら分ける）。M2 のメソッド（`canManageElement()`・`canOpenElementManager()`・`canSaveAnyElement()`）は、名前も戻り値も例外の文言も変えず、`ELEMENT_TYPES`（種類の一覧）と表を引く形にした（`ELEMENT_PERMISSIONS` は消した）。`DocAPI::can*Doc()` は、入口を表に切り替えると呼ぶ所が無くなったので、委ねる形にせず消した。`canCreateDocumentUnder()` は `can('document.create')` を見るので、メニュー・ダッシュボード・ツリー・一覧のルートの入口と QuickManager の追加ボタンは、D2 の (c) のとおり `new_document` と `save_document` の両方で出る。編集画面（a=27）を開く入口は `edit_document`（`document.edit`）のまま。（2026-12-28 追記: `can*Doc()` は消さず、1.4 で非推奨にして 1.5 で消す形に変わった）
 
 - 2026-11-12 / M4（Claude）/ 決定（実装。動きの決め直しは含まない）: 文書以外の入口を、押した先の処理（画面の先頭の確かめを含む）が今求める権限にそろえた（D2 の (c)）。(1) モジュールの実行は `ManagerAPI::canExecuteModule(int $moduleId)` 1 つにした（`exec_module`、`isAdmin()` なら全部、それ以外は `use_udperms` が有効なときだけモジュールのグループで絞る。#1409 と同じ意味）。グループの結びつき（`site_module_access` と `member_groups` の LEFT JOIN）は、リクエスト内で 1 回だけ読んで持つ（メニューが一覧を作るとき、モジュールごとに問い合わせない）。実行できるモジュールの一覧は `getExecutableModules()`（`canExecuteModule()` で絞る）で、メニューとダッシュボードが同じ関数を呼ぶ。モジュール管理の一覧の右クリックの「実行」は、行ごとに有効・無効が違うので、実行できる項目と無効の項目を並べて置き、行の `data-can-execute` で JS が切り替える（`ContextMenu` は項目ごとの出し分けを持たないので、部品は変えない）。(2) 表の名前は `<対象>.<操作>` のまま、ロール・ユーザー・Web ユーザーは一覧の先頭の確かめと入口が同じ権限なので、`.manage` を別に持たず `role.edit`・`user.edit`・`webuser.edit` 1 つで（メニュー・アイコン・右クリックの編集が引く）、`.create`・`.delete` を足した。モジュール管理（a=106）を開く入口は、本人の決定（次の項）で表を足さず、`canManageElement('module')` のままにした。(3) a=76 の画面の先頭の確かめは「処理」なので変えず、エレメントの権限が無くても開ける件は `permissions.md` の分かっている課題に書いた。(4) 同梱のテンプレートが読まないダッシュボードのプレースホルダ（`Modules`・`ModulesIcon` など）も、判定はメニューにそろえた（消すかは別）。
 
@@ -199,227 +210,186 @@ M6 の計画でコードを読んで分かったこと（2026-12-07、origin/mai
   - D9: (1) は (b)。移動から `publish_document` を外し、`move_document`・`save_document`（依存で `edit_document`）にする。(4) は (b)。モジュール管理（a=106）を `canManageElement('module')` にそろえ、実行だけのロールは開けなくする。(2)・(3) は (a)（今のまま）
   - D10: (c)。古い Editor の入れ替わりを直すマイグレーションを足し、そのあと `empty_trash` を `delete_document` に依存させる。どちらも M6b で行う
 
+- 2026-12-28 / M7〜M10 の計画（Claude）/ 決定（D4 (b)・D7 (b) の中身。内部の選び方で、本人の決定の範囲を広げない）:
+  - 制限を受けるのは `isAdmin()` でない人だけ。D4 の「自分のロールは変えられない」も同じ。根拠: Purpose の 3 文目（「管理者はそのどちらにも縛られない。管理者でない人は…」）と、ウェブマスターは自分を昇格できる、という既定のロールの説明。代替案（全員に当てる）は、ウェブマスターの動きが変わるので採らない
+  - ロールの編集で、自分の持たない権限は値を変えられない（付けることも外すこともできず、今の値が残る）。画面では押せなくし、直接の POST は今の値に戻して保存し、次の画面のダイアログ（`noticeDialog()`）で知らせる。根拠: M6 と同じ「足さない・黙って変えない」向き。代替案 1（保存ごと断る）は、ほかの直しも捨てる。代替案 2（持たない権限を 0 にする）は、強いロールの説明を直しただけで権限が外れる
+  - 順は「今の値に戻す → 権限の依存をそろえる（`normalizeRolePermissions()`）」。要る権限が外れたときは、持たない権限でも依存で外れる（表に合わない値を残さない）
+  - 利用者の保存で、渡せないロールを選んだら断る（入力を残して差し戻す）。ロールは 1 つの値で、一部だけ外す形が無いため。相手のロールを変えない保存は、このロールの確かめでは断らない
+  - `bypassesDocumentGroups()` は消さず、中身を `isAdmin()` だけにする。呼ぶ側に「文書グループを通るか」という意味の名前を残せて、公開の API も変わらない
+  - 既存のロールの値は、M7 では書き換えない。文書グループに絞られるようになるロール（`save_role` を持ち `isAdmin()` でないもの）は D4 (b) で決まっていて、`access_permissions` などを自動で足すと権限が増えるため（D6 (c) と同じ考え）。`use_udperms` が有効なサイトでだけ、対象のロールをシステムログと設定の確認で知らせる
+  - `use_udperms` のほかの設定（`udperms_allowroot`・`tree_show_protected`・`allow_mgr2web`）は、D4 のとおり今のまま `settings` の権限で変えられる
+  - `access_permissions` だけを持つ人が、自分のユーザーグループの届く文書グループを変えられるのは、その権限の役目（グループ管理）なので変えない。`permissions.md` に書く
+  - 設定の確認の「特権ロールでログインしています」は、ID 1 のまま（M8 のメソッドで見る）。文言が Administrator ロールを名指しし、ロールを変えるよう勧めるもので、`isAdmin()` にすると、最初に作る管理ユーザー（ウェブマスター）に出続ける。D7 の「管理者なら全部」の判定ではない
+  - エレメントのゴミ箱（#2327）の `element.trash.open` は、種類ごとの削除の権限（`delete_template` など）で決める設計で、文書のゴミ箱の `empty_trash`（D10）とは別。この計画では決め直さない
+  - M9 は文書だけなので M10 と 1 つの PR にする。MySQL 5.5 は動作要件（5.7 以上）の外なので確かめない
+
+- 2026-12-28 / M7 の計画（Claude）/ 未決 D11（本人）: 管理者でない人が利用者を保存するとき、ユーザーグループの所属と「許可するリソース」（`allowed_parents`）も、ロールと同じく制限するか。D4 が決めたのはロールだけ。今は、`save_user` を持つ人が、自分の編集画面で自分をどのユーザーグループにも入れられ、自分の「許可するリソース」も空（制限なし）にできる。例: 利用者の管理を任された人が、文書グループで「人事」の文書を開けないように絞られていても、自分を人事のグループに入れて保存すれば開ける。
+  - (a) 制限しない（ロールだけ）。今の運用は何も変わらない。M7b の絞り込みは、`save_user` を持つ人には目安にとどまる
+  - (b) 自分の所属と「許可するリソース」は変えられない。ほかの人の分は今のまま。変わるのは、自分で自分の所属を変えていた人だけ（管理者に頼むことになる）。別の利用者を作って所属させることはできるので、完全な守りではない
+  - (c) (b) に加え、ほかの人にも、自分が所属するグループと、自分の範囲の中の「許可するリソース」しか付けられない。Purpose の 3 文目に最も近い。ただし、どのグループにも入っていない利用者管理の担当者（古いサイトの Publisher など）は、誰もグループに入れられなくなる
+  - 影響: 所属は `use_udperms` が有効なサイトだけ（無効なら保存しない）。「許可するリソース」は、どのサイトでも。管理者と、`save_user` の無いロールは変わらない
+  - 推奨: (b)。「自分のロールは変えられない」とそろい、うっかり自分の制限を外すことが無くなる。(c) は、利用者の管理だけを任せる運用を止める。M7a の手順 1〜5 は D11 を待たずに進められる（手順 6 だけが待つ）
+
 ## Outcomes & Retrospective
 
 ## Context and Orientation
 
 この計画で使う言葉:
 
-- ロール: 管理ユーザーが 1 つ持つ、約 70 個の「できる・できない」の並び（`user_roles` の 1 行）。`hasPermission('xxx')` は、ログイン中の利用者のロールの `xxx` が 1 かを返す（`manager/includes/document.parser.class.inc.php:4156`、ヘルパーは `manager/includes/helpers.php:40`）。
+- ロール: 管理ユーザーが 1 つ持つ、約 70 個の「できる・できない」の並び（`user_roles` の 1 行）。`hasPermission('xxx')` は、ログイン中の利用者のロールの `xxx` が 1 かを返す（`manager/includes/traits/document.parser.auth-user.trait.php`、ヘルパーは `manager/includes/helpers.php`）。
 - 入口: 操作を始める画面の部品（メニュー・ボタン・右クリックの項目・ダッシュボードのアイコン）。処理: 実際に変える部分（`manager/processors/`）と、画面を開く部分の先頭の確かめ（`manager/actions/` の先頭）。
-- 文書グループ・許可するリソース・`use_udperms`・`isAdmin()`・`bypassesDocumentGroups()`: `assets/docs/permissions.md` が正。この計画では説明を繰り返さない。
+- 管理者: `ManagerAPI::isAdmin()` が真の人（`access_permissions` と `web_access_permissions` の両方を持つ）。既定のロールでは 1（Administrator）と 2（ウェブマスター）。
+- 文書グループ・許可するリソース・`use_udperms`・`bypassesDocumentGroups()`: `assets/docs/permissions.md` が正。この計画では説明を繰り返さない。
 
-正本は `assets/docs/permissions.md`（今の仕組み・判定の置き場所・残る課題の表）。第 1 段階（#1377）でこの文書を作った。各マイルストーンは、変えた判定をこの文書に反映する（SSOT）。
+正本は `assets/docs/permissions.md`（今の仕組み・判定の置き場所・残る課題の表）。各マイルストーンは、変えた判定をこの文書に反映する（SSOT）。
 
-主なファイル:
+M7〜M10 の主なファイル:
 
-- `manager/includes/extenders/ex_managerapi.php`: 判定の正（文書グループ・範囲・ルート・非公開の印）。この計画で権限の判定を足す場所
-- `manager/includes/extenders/ex_docapi.php:625-671`（計画時）: `DocAPI::canSaveDoc()` などの文書の操作の権限（`evo()->doc`）。M3 で消した
-- M6: `manager/actions/permission/mutate_role.dynamic.php`（ロールの編集画面。tpl は無い）、`manager/processors/permission/save_role.processor.php`（ロールの保存）、`manager/includes/config_check.inc.php`（設定の確認）、`manager/includes/migrations/`（マイグレーション）、既定のロールの値 `install/sql/default_settings.sql`・`default_settings_custom.sql`、列の定義 `install/sql/create_tables.sql` の `user_roles`
-- 入口: `manager/frames/menu.php`・`manager/frames/tree.php`（右クリックの `item*()`）・`manager/actions/document/resources_list.static.php`（ボタン・右クリック・一括）・`manager/actions/document/document_data.static.php`・`manager/actions/document/mutate_content/action_buttons.php`・`manager/actions/main/welcome.static.php`・`manager/media/style/common/welcome.php`・`manager/actions/element/resources.static.php`・`manager/actions/permission/*_management.static.php`
-- 処理: `manager/processors/document/*.php`・`manager/actions/document/move_document.dynamic.php`・`manager/processors/module/execute_module.processor.php`・`manager/processors/permission/save_user.*`・`manager/processors/permission/save_role.processor.php`
-- 非公開の印: `ex_managerapi.php:777-879`。呼び出し元は `permissions.md` の「非公開の印」の節
-- サイトのインポート: `manager/actions/tool/import_site.static.php`
+- `manager/includes/extenders/ex_managerapi.php`: 判定の正。`isAdmin()`・`bypassesDocumentGroups()`・`normalizeRolePermissions()`・`permissionDependencies()`・`getMgrPermissions()`。M7a・M8 のメソッドもここに足す
+- ロール: `manager/processors/permission/save_role.processor.php`（保存 a=36）・`delete_role.processor.php`（a=37）、`manager/actions/permission/mutate_role.dynamic.php`（編集画面 a=35・38。HTML・JS・`render_form()` が 1 ファイル）・`role_management.static.php`（一覧 a=86）
+- 利用者: `manager/processors/permission/save_user.processor.php` と `save_user.functions.php`（保存 a=32。`verifyPermission()`・`saveUserSettings()`・`updateUser()`）・`delete_user.processor.php`（a=33）、`manager/actions/permission/mutate_user/tpl/form/tab_general.php`（ロールの選択）・`tab_access.php`（所属）・`user_management.static.php`（一覧 a=75）
+- 設定: `manager/includes/settings_form.definition.inc.php`（`use_udperms` の行）・`settings_form.class.inc.php`（`EvoSettingsForm`）、`manager/processors/save_settings.processor.php`（`save_settiongs()`）
+- 知らせ: `manager/includes/config_check.inc.php`（`roleRemovalsWarning()` が見本）、`manager/includes/migrations/`、言語ファイル `manager/includes/lang/ja.php`・`en.php`
+- 公開側: `managerBypassesDocumentGroups()`（`document.parser.auth-user.trait.php`）と、それを呼ぶ `document.parser.document-tree.trait.php`・`document.parser.cache-config.trait.php` の `getCache()`
 
-DocumentParser への影響: M1 は `privateweb` の値を書く処理だけで、読む側（`prepareResponse()` の中の文書の取得とページキャッシュの読み込みの確認）は変えない。M7 で D4 の (b)・(c) を選ぶと、`managerBypassesDocumentGroups()`（同じく `prepareResponse()` の文書の取得・キャッシュの読み込みの確認と、取得の関数）の結果が変わる。ほかのマイルストーンは管理画面だけで、`executeParser()`・`parseDocumentSource()`・`postProcess()` には触れない。M6 は DocumentParser のコードに触れないが、マイグレーションで `edit_role` の無いロールの `save_role` を外すと、そのロールの利用者について `managerBypassesDocumentGroups()` の結果（`prepareResponse()` の文書の取得・キャッシュの読み込みの確認）が変わる（値が変わるだけ。M7 で定義を変える前の効き目）。
+DocumentParser への影響: M7b だけ。`managerBypassesDocumentGroups()` の結果が、`save_role` を持ち管理者でない人について真から偽に変わる。影響するのは `prepareResponse()` の文書の取得（`getDocumentObject()`）とページキャッシュの読み込みの確認（`getCache()`）、取得の関数（`getDocuments()`・`getAllChildren()`）で、`executeParser()`・`parseDocumentSource()`・`postProcess()` には触れない。ほかの段階は管理画面だけ。
 
-キャッシュ: M6 のロールの値は、管理画面のリクエストごとに `refreshMgrPermissions()` が DB から読み直すので、キャッシュのファイルは関わらない。設定の確認が読む `role_permission_removals` はシステム設定のキャッシュに入るが、マイグレーションのあとはインストーラ・`php evo migrate` がキャッシュを消す（`migrations.md`）。M1 は印の値そのものは変えないので、ページキャッシュの消し方は今のまま（Web 側のグループ管理と文書グループの削除が消す）。M7 で公開側の見え方が変わる場合は、`disable_cache_at_login`（既定 1）が 0 のサイトで管理者の出力がページキャッシュに入る既知の課題（`core-issues.md`「公開側の文書の取得で、Web 側の非公開の扱いが関数ごとに違う」）を広げないことを確かめる。
+キャッシュ: ロールの値は管理画面のリクエストごとに `refreshMgrPermissions()` が DB から読み直すので、キャッシュのファイルは関わらない。M7b は、公開側で非公開（`privateweb=1`）の文書が見える人を減らす向きなので、`disable_cache_at_login`（既定 1）が 0 のサイトの既知の課題（`core-issues.md` の「公開側の文書の取得で、Web 側の非公開の扱いが関数ごとに違う」）を広げない。マイグレーションが書く設定は、アップデートの手順がキャッシュを消したあとに読まれる。
 
-前提: 対象のマイルストーンは 1.4。PR の base は main（2026-11-29 に `develop/1.4` を main に入れ、main で 1.4 を開発している。`.claude/skills/exec-plan-runner/SKILL.md` の「次の版のまとめ用ブランチ」。M5 までの記述にある `develop/1.4` は、その時点の記録）。#1394（ルートでの新規作成の入口）は #1405 でマージ済みで、ツリー（`tree.php`）と文書一覧（`resources_list.static.php`）のルートの入口は `canCreateDocumentUnder(0)` に寄せ終わった。ルートに置けて範囲にもルートが入るかの判定は `ManagerAPI::canUseRootAsParent()` に 1 つにした。
+前提: 対象のマイルストーンは 1.4。PR の base は main。未マージの #2327（PR #2460・#2463）が `OPERATION_PERMISSIONS` に `element.trash.open`、`ROUTE_OPERATIONS` に a=149・150 を足す。M7〜M9 はどちらの表も変えないので、先後は問わない（同じファイルなので、着手のときに `git merge-tree --write-tree HEAD origin/main` で衝突を見る）。
 
-非対象: 公開側の取得の関数ごとの `privateweb` の扱いの違い（`core-issues.md` の課題。D4 の結果を受けて別に扱う）。ファイルブラウザーの守る場所（`PathGuard`）の権限の表。権限の数を減らす・名前を変えること（D3 で必要になったら別に決める）。
+非対象: 公開側の取得の関数ごとの `privateweb` の扱いの違い（`core-issues.md` の課題）。ファイルブラウザーの守る場所（`PathGuard`）の権限の表。権限の数を減らす・名前を変えること。権限の一覧の書き写し（`core-issues.md` の「ロールの権限の一覧が、何か所にも書き写されている」）。
 
 ## Plan of Work
 
-進め方は「記録 → 動きを変えない寄せ集め → 決めたことに沿ってそろえる → 作りの見直し」。1 マイルストーン＝1 PR（base は main。M5 までは `develop/1.4`）。決定待ちのマイルストーンは、その決定が出るまで着手しない。M1・M2 は決定を待たずに進められる。
+終わった段階（M0〜M6b）の方針・依存の表・手順の全文は、この版の前の計画にある（`git show a7f23097c:.agent/plans/2026-11-11-permission-model-review.md`）。結果は Progress、今の決まりは `permissions.md`、依存の表の正は `ManagerAPI::PERMISSION_DEPENDENCIES`、サイトから見た違いは `deprecations.md` の「ロールの権限の依存」「ロールの権限の意味の決め直し」。Surprises・Decision Log が「Plan of Work の M6 の…」と指す所も、この前の版を見る。
 
-第 2 段階:
+残りは「渡せる範囲を絞る（M7a）→ それを前提に `save_role` の特別扱いをやめる（M7b）→ ID 1 の書き方をそろえる（M8）→ 確かめて文書を仕上げる（M9・M10）」の順。M7a が先なのは、`save_role` の人が自分に権限を足せるままで M7b だけ入れると、絞っても守りにならないため（今の `bypassesDocumentGroups()` の docblock の理由）。1 段階 1 PR。
 
-- M0（PR なし）: 既定のロールとカスタムのロール、所属のある・ない利用者で、入口と処理の結果を記録する。以後のマイルストーンは、この記録との差が「期待した行だけ」であることで確かめる。
-- M1（決定不要）: 非公開の印の計算を 1 回の UPDATE にする（Decision Log の最初の項）。`$docid` は `(int)` にそろえ、0 以下は全件（今の意味）、`setMgrDocsAsPrivate()` にも `DISTINCT` 相当を入れる。印の値は今と同じで、計算の途中の状態が見えなくなるだけ。
-- M2（決定不要。動きは変えない）: 呼び出し元の条件が一致している判定だけを、意味の名前の ManagerAPI のメソッドに寄せる。対象は、`isAdmin()` の書き写し 2 か所、文書グループの衝突の知らせの条件 2 か所、エレメントの種類ごとの「管理を開けるか」（`new_X` または `edit_X`。`resources.static.php` のタブと右クリック、メニュー）と「どれかを保存できるか」（カテゴリの削除と `resources.static.php:264-268`）、`checkPermissions()` の前の重ねた `use_udperms == 1`（設定が 0・1 のとき結果が同じことを確かめてから外す）。食い違っている呼び出し元（ダッシュボードのエレメントのアイコンなど）は M2 では触らず、M4 に回す。
-- M3（D1・D2）: 文書の操作の権限の組み合わせを 1 か所にし（D1 の形）、入口と処理を D2 で決めた向きにそろえる。`DocAPI` の `can*Doc()` は、ManagerAPI に委ねる形にするか、使われていないものを消す（外部のコードが `evo()->doc->can*Doc()` を呼ぶ可能性は低いが、消すなら PR に書く）。
-- M4（D1・D2）: 文書以外の入口をそろえる。モジュール（メニューの判定を実行の処理と同じ `isAdmin()` とグループの判定に。D2 の補足）、Web ユーザーの一覧の右クリック、ロール・ユーザー・Web ユーザーの管理の入口、ダッシュボードのエレメント、TV の複製。
-- M5（D8）: サイトのインポートの取り込み先の親と初期化。
+### M7a: 権限を渡せる範囲
 
-第 3 段階:
-
-- M6（D3・D6）: 依存の表、ロールの保存での正規化、ロールの編集画面での連動、既存のロールのマイグレーション（D6 の方法）。中身は下の「M6 の進め方」。
-- M6b（D9・D10。2026-12-07 に本人が決めた D9 の (1)・(4) と D10 の (c)）: 移動から `publish_document` を外す（`document.move` と a=51 の先頭の確かめを、`move_document`・`save_document`、依存で `edit_document` にそろえる）、モジュール管理（a=106）を `canManageElement('module')` にそろえる、古い Editor の入れ替わりを直すマイグレーション（`20261207_135900_fix_shifted_editor_role_permissions`。`20261207_140000` より前に流れる名前にした。依存の表に `empty_trash` → `delete_document` を足すと、`20261207_140000` が表の全体で正規化するので、入れ替わった Editor の `empty_trash` が先に外れて直せなくなるため）、依存の表への `empty_trash` → `delete_document` の追加、辺を足した表で正規化し直すマイグレーション（`20261207_150000_normalize_role_permission_dependencies_empty_trash`。M6 の `20261207_140000` は記録済みのサイトでは流れ直さない）。全ロールを回してログへ書く処理は `EvoMigrationHelper::removeUnmetRolePermissions()` に寄せ、2 本のマイグレーションが呼ぶ（設定への書き方は各マイグレーションが決める。`20261207_140000` は置き換え、`20261207_150000` は前の回の一覧に足して、隠す印を消す）。D9 の (2)・(3) は今のまま（変えない）。中身は下の「M6b の進め方」。
-- M7（D4・D6）: 権限を渡す操作の制限（ロールの保存・利用者の保存）、`bypassesDocumentGroups()` の定義の見直し、`settings` での `use_udperms` の切り替えの扱い、マイグレーション。
-- M8（D7）: ロール ID 1 の扱いを 1 つのメソッド（または列）に集める。
-- M9（D5）: (a) なら `permissions.md` の Web 側の節と `allow_mgr2web` の説明を整えるだけ。(b)・(c) なら別の ExecPlan に分ける旨を記録して閉じる。
-- M10: PHP 7.4・MySQL 5.7 での確認と、`permissions.md`・`architecture.md`・`core-issues.md` の仕上げ。
-
-マイグレーションを伴うマイルストーン（M6・M7・D4 (c)・D7 (c)）は、`assets/docs/migrations.md` に従い、`php evo make:migration` で作る。各 PR は、変えた判定を `permissions.md` の該当の節と「分かっている課題」の表に反映する。
-
-### M6 の進め方
-
-M6 は「権限 A を持つには権限 B が要る」という依存の表を 1 つ持ち、ロールの値がいつもこの表に合うようにする。表に合わない組み合わせ（例: 保存できるのに編集できない）は、どの入口でも「足さずに外す」向きでそろえる（D6 (c)）。処理の条件（`OPERATION_PERMISSIONS` や各処理の先頭の確かめ）は変えない（D9 は M6b）。
-
-#### M6 の依存の表
-
-「権限 → 直接要る権限」。先の先はたどる（`publish_document` は `save_document` を、`save_document` は `edit_document` を要るので、`publish_document` を持つには 3 つ要る）。根拠の行番号は origin/main 2614cb348。
-
-| 権限 | 直接要る権限 | 根拠（その権限が今許すこと） |
+| 操作（`isAdmin()` でない人） | 今 | M7a |
 | --- | --- | --- |
-| `save_document` | `edit_document` | D3 の基本の向き。保存の処理（`save_resource.processor.php:6`）は `save_document` だけを見るので、今は `edit_document` の無いロールも、文書名のクリック（`view_document` で開く）から編集画面を開いて保存できる（Surprises の M3 の項）。これが無くなる |
-| `publish_document` | `save_document` | 公開・非公開の処理はすべて `save_document` も求める（Surprises の M6 の項）。外しても減ることは無い |
-| `move_document` | `save_document` | 移動の画面 a=51（`move_document.dynamic.php:5`）が `save_document` を求める。減るのは a=52 への直接の POST だけ |
-| `delete_document` | `edit_document` | D3 の基本の向き。削除・元に戻す（`delete_content.processor.php:6`・`undelete_content.processor.php:5`・`batch_content.processor.php:15`）は `delete_document` だけで通る。`edit_document` の無いロールの削除が無くなる |
-| `new_document` | `edit_document` | 作ったものを直す権限を要る（エレメントと同じ向き）。新規の保存は `save_document` も要る（`save_resource.processor.php:6,334`）ので、新たに減るのは、`new_document` だけで開ける新規の画面（a=4・72。`mutate_content/functions.php:534`）だけ |
-| `new_template`・`save_template`・`delete_template` | `edit_template` | エレメント 5 種で同じ形（TV はテンプレートの権限）。`save_*`・`delete_*` は D3 の基本の向き。既存の保存のボタンは編集の画面にあり、削除のボタンも編集の画面にある（`mutate_templates.dynamic.php:62` など）。`new_*` は、複製（`duplicate_element.processor.php:12`。複製はテンプレート・スニペット・チャンク・プラグイン・モジュールが `new_*`、TV が `edit_template`）のあと必ず編集の画面へ移り（`EvoElementTypes::duplicatedUrl()`、`element_types.class.inc.php:168-173`）、新規の保存も「保存のあと」で続けて編集を選ぶと編集の画面へ移る（`EvoFormFlow::redirectAfterSave()`）ので、`edit_*` が無いと作ったものを開けずにエラー 3 になる。新たに減るのは「`edit_*` の無いロールの複製」と、モジュール管理（a=106）の右クリックの削除（`delete_module` だけで有効。`modules.static.php:44`）と、ファイル管理で `assets/templates` などを書き換えること（`save_*` が守る場所を決める。Surprises の M6 の項） |
-| `new_snippet`・`save_snippet`・`delete_snippet` | `edit_snippet` | 同上 |
-| `new_chunk`・`save_chunk`・`delete_chunk` | `edit_chunk` | 同上 |
-| `new_plugin`・`save_plugin`・`delete_plugin` | `edit_plugin` | 同上。`save_plugin` はプラグインの並び（`mutate_plugin_priority.dynamic.php:5`）と設定の確認の TemplateSwitcher の無効化（`config_check.inc.php:140`）も許すが、設定の確認の警告は `edit_plugin` で出す（`config_check.inc.php:123`） |
-| `new_module`・`save_module`・`delete_module` | `edit_module` | 同上 |
-| `new_user`・`save_user`・`delete_user` | `edit_user` | ユーザーの一覧 a=75（`user_management.static.php:6`）と編集の画面 a=12（`mutate_user/functions.php:65`）が `edit_user` を求め、新規・保存・削除の入口はその中にある。減るのは URL を直接開く・直接 POST するだけ |
-| `new_web_user`・`save_web_user`・`delete_web_user` | `edit_web_user` | 同上（`web_user_management.static.php:6`・`mutate_web_user.dynamic.php:15`） |
-| `new_role`・`save_role`・`delete_role` | `edit_role` | 同上（`role_management.static.php:6`・`mutate_role.dynamic.php` の a=35）。ただし `save_role` は `bypassesDocumentGroups()` の効き目も持つ（Surprises の M6 の項） |
-| `delete_eventlog` | `view_eventlog` | 削除はイベントログの画面の中だけ（`eventlog.dynamic.php:5` で `view_eventlog` を確かめたあとの `:13`・`:76`）。減ることは無い |
-| `save_password` | `change_password` | パスワードの変更の画面（`mutate_password.dynamic.php:6`）とプロフィール（`mutate_user_pf.dynamic.php:6`、保存は `save_user.functions.php:17-19`）が `change_password` を求める。減るのは保存の処理（`save_password.processor.php:5`）への直接の POST だけ |
+| ロールの保存（a=36）で、自分の持たない権限を付ける・外す | できる | 値は変わらない。画面では押せず、送られても今の値に戻してダイアログで知らせる |
+| 自分のロールの保存 | できる（自分に権限を足せる） | できない。編集画面は開けるが保存ボタンが無く、直接の POST はエラー 3 |
+| 利用者の保存（a=32）で、自分の持たない権限を含むロールを付ける | ロール 1 のほかは、どれでも付けられる（`verifyPermission()`） | 断って差し戻す。選択肢にも出さない |
+| 自分のロールを変える | `save_role` の有無が同じロールへ変えられる | 今のロールのまま（選択肢は今のロールだけ） |
+| グローバル設定の `use_udperms` | `settings` の権限で切り替えられる | 今の値を見せるだけで、押せない。送られても保存しない |
 
-依存させない権限: `frames`・`home`・`logout`・`action_ok`・`error_dialog`・`about`・`credits`・`view_document`（画面でオンに固定）、`edit_*`（開く権限そのもの）、`empty_trash`（未決 D10 は M6b で依存させた。`delete_document` を要る）、`view_unpublished`・`view_schedule`・`empty_cache`（見る・キャッシュの更新で、書き換える対象を持たない）、`exec_module`（実行は編集と別の操作）、`access_permissions`・`web_access_permissions`（開くのと書き換えるのが同じ 1 つの権限）、`settings`・`logs`・`bk_manager`・`export_static`・`remove_locks`・`help`（それぞれ 1 つで完結する画面）、`file_manager`・`file_upload`（別の場所の権限。Surprises の M6 の項）、`edit_parser`・`save_parser`（どのコードも読まず、保存で 0）、`manage_metatags`・`edit_doc_metatags`（上げたサイトにだけ残る列。どのコードも読まない）。
+ManagerAPI に足す公開のメソッドは 2 つ（どちらも `isAdmin()` なら制限なし）。
 
-#### 既定のロールへの当て込み
+- `limitRolePermissions(array $permissions, array $current): array`: ログイン中の人が持たない権限の値を `$current`（今のロールの行。新規は `[]` で 0 とみなす）に戻す。戻り値は `['permissions' => …, 'kept' => 値を戻した権限名の配列]`。`name` など権限でないキーは触らない。DB に触れない
+- `canGrantRole(array $role): bool`: ロールの行（`user_roles` の 1 行）の、値が 1 の権限を、ログイン中の人がすべて持つか。`id`・`name`・`description` は見ない。空の配列は false。DB に触れないので、一覧では読んだ行をそのまま渡す
 
-上の表を、配布した既定のロールの値に当てた（作業用のスクリプトで、各版の SQL の INSERT を列名ごとに読み、表で外れる権限を数えた）。
+### M7b: 文書グループの絞り込みを受けない人
 
-| ロール（出どころ） | 外れる権限 |
-| --- | --- |
-| 1 管理者・2 ウェブマスター・3 投稿担当者（今の `default_settings.sql`・`default_settings_custom.sql`） | なし |
-| 古い Editor・Publisher（1.0.15J・1.0.22J・1.0.23J・1.2.6J の `default_settings.sql`。Editor は `delete_document` 0・`empty_trash` 1 の入れ替わりのある版を含む） | なし |
-| 古いウェブマスター・投稿担当者（1.0.15J・1.0.22J・1.2.6J の `default_settings_custom.sql`。1.2.6J の投稿担当者は、ずれたままの値） | ずれたままの投稿担当者だけ `delete_user`・`delete_snippet`・`new_chunk`・`delete_chunk`・`save_module`。ずれた値のままの行は `20261031_093958_fix_shifted_role3_permissions` が先に直すので、残るのは利用者が 18 の値のどれかを変えた行だけ |
-| アップグレードのフィクスチャのロール 1 | なし |
-| アップグレードのフィクスチャのロール 2（Editor） | `new_document`・`save_document`・`save_role` |
+`bypassesDocumentGroups()` を `return $this->isAdmin();` にする。変わるのは、`save_role` を持ち管理者でないカスタムのロールだけ（既定のロールは、新しいものも古いものも変わらない）。`use_udperms=1` のサイトでは、管理画面のツリー・一覧・検索・編集・保存と、ルートに置けるか（`udperms_allowroot` に従う）が、ほかの人と同じになる。`use_udperms` に関係なく、公開側で管理画面にログイン中のときに見えていた `privateweb=1` の文書が、ログインしていない人と同じ扱いになる。
 
-表に `empty_trash` → `delete_document` を入れると、入れ替わりのある古い Editor から `empty_trash` が外れる（既定のロールが変わる）ので入れていない（未決 D10。M6b で足した）。
+知らせ: マイグレーションが、`use_udperms` が 1 のサイトでだけ、`save_role=1` で `access_permissions`・`web_access_permissions` のどちらかが 1 でないロールを探し、あればシステムログ（警告）と設定 `role_document_groups`（`id`・`name` の JSON）に残す。設定の確認が、ロールを開ける人（`role.edit`）に一覧を出す（`role_permission_removals` と同じ形。値は書き換えない）。今までどおり全部の文書を扱わせたいロールには、「所属グループ」と「ウェブアクセス許可」の両方を付ける（管理者にする）よう案内する。
 
-#### 作りの要点
+### M8: ロール ID 1
 
-- ManagerAPI（`manager/includes/extenders/ex_managerapi.php`）: private 定数 `PERMISSION_DEPENDENCIES`（上の表。`'save_document' => ['edit_document']` の形）を `OPERATION_PERMISSIONS` の隣に置く。公開のメソッドを 2 つ足す。`permissionDependencies(): array`（表をそのまま返す。ロールの編集画面が `data-requires` 属性を作るのに使う）と、`normalizeRolePermissions(array $permissions): array`（`['permissions' => そろえた配列, 'removed' => 外した権限名の配列]` を返す。表にある権限で、値が 1 なのに要る権限のどれかが 1 でない（無いキーも 1 でないとみなす）ものを 0 にし、変わらなくなるまで繰り返す。表に無いキー（`name`・`description` など）は触らない。`removed` は表の順に並べる。DB には触れない）。既存の `can()`・`OPERATION_PERMISSIONS` は変えない。
-- ロールの保存（`manager/processors/permission/save_role.processor.php`）: `$fields` を組んだあと、DB に書く前に `normalizeRolePermissions()` を通す（画面の値を信じない）。外した権限があれば、`manager()->noticeDialog()` で次の画面に出す（文言は言語ファイルの `notice_*`。権限名は `hsc()` して差し込む）。
-- ロールの編集画面（`manager/actions/permission/mutate_role.dynamic.php`）: `render_form()` がチェックボックスに `data-permission` と、要る権限があれば `data-requires`（空白区切り）を付ける。例: `<input name="save_documentcheck" class="click" type="checkbox" data-permission="save_document" data-requires="edit_document" checked>`。JS（Vanilla。`Evo.ready`）は、チェックが変わるたびに隠し欄の値（1・0）をそろえ、`data-requires` の権限のどれかのチェックが外れている権限を、チェックを外して `disabled` にし、全部付いていれば `disabled` を外す（変わらなくなるまで繰り返す）。画面を開いたときにも 1 回そろえる。「Select all」は、固定のもの以外のすべてのチェックを付ける・外すのあとで同じ処理を通す（今は `:not(:disabled)` だけを付けるので、依存で押せない権限が付かない）。`eval()` で隠し欄を探す `changestate()` は、この処理に置き換える。押せない理由は、「Select all」の近くに 1 行の説明（言語ファイル）を置き、押せないチェックボックスの `title` に要る権限の表示名（同じ画面のラベルの文字）を入れる。
-- マイグレーション（`php evo make:migration normalize_role_permission_dependencies` で作る）: `user_roles` が無ければ何もしない。全ロールを id の順に読み、`manager()->normalizeRolePermissions()` で外れる権限があるロールだけ、その列を 0 にする UPDATE（列名は表の定数、id は `(int)`）。外したロールがあれば、補助の `log()` に警告（type 2）で `['roles' => [['id' => …, 'name' => …, 'removed' => [...]], …]]` を残し、`saveSetting('role_permission_removals', json_encode(同じ一覧))` で設定に残す。外したものが無ければ何も書かない（流し直しても、前の回の設定を消さない）。値を問わず決まりどおりに当てる（ロール 1 も同じ。既定のロールは外れない）。`migrations.md` の「利用者の設定を上書きしない」の例外として、ファイルの docblock に migrations.md の該当の項への参照と #1357 を書く（計画の中だけの記号 D6 は書かない）。
-- 設定の確認（`manager/includes/config_check.inc.php`）: `role_permission_removals` が空でなく、`_hide_configcheck_role_permission_removals` が無く、`manager()->can('role.edit')` のとき、警告を出す。中身は、ロールごとに編集画面へのリンク（`index.php?a=35&id=<id>`）と名前と外した権限名。名前は利用者の値なので、`parseText()` に渡す文言へは `hsc_for_tpl()` で差し込む（`configcheck_retired_files` の形）。`settings` の権限があれば既存の「次からこの警告を表示しない」のリンク（`configcheck_hide_warning`）を足す（`config-check.js` は変えない）。
-- 文書: `permissions.md`（ロールの節の「権限どうしの関係（階層・依存）は持たない」を書き換え、判定の置き場所に「権限の依存（PERMISSION_DEPENDENCIES）」の節を足す。表の中身は写さず、表が正であること、保存・画面・マイグレーションの 3 か所が同じ表を読むこと、向きは「足さずに外す」こと、表に辺を足したら正規化のマイグレーションをもう 1 本足すことを書く。既定のロールが表に合うこと。分かっている課題の「編集画面（a=27）を開く入口が `edit_document` を見ない」の行は、保存が `edit_document` を要るようになった点を書き直し、D9 の (3) に回すことを書く）、`migrations.md`（「利用者の設定を上書きしない」に例外を書き足す）、`deprecations.md`（「1.4 で消した・変えたもの」に「ロールの権限の依存」。アップグレードで外れる組み合わせと、設定の確認での知らせ。警告: なし）、`method-index.md`（「権限を確かめる」に `normalizeRolePermissions()`）。
+ManagerAPI に定数 `PROTECTED_ROLE_ID = 1` と `isProtectedRole($roleId): bool` を置き、次を通す。守る中身は変えず、動きが変わるのは最初の行だけ。
+
+| 場所 | 今 | M8 |
+| --- | --- | --- |
+| 利用者の一覧（`user_management.static.php`） | `mgrRole` が 1 でない人には、ロール 1 の利用者を出さない | `isAdmin()` でない人に出さない。ウェブマスターには出るようになる（編集・削除は今も処理が許している。D7 (b)） |
+| 利用者の保存・削除（`save_user.processor.php`・`delete_user.processor.php`） | `isAdmin()` でない人が、ロール 1 の利用者を変える・消すのを断る | 同じ（比較をメソッドに） |
+| ロールの付与（M7a の `canGrantRole()`） | — | `isAdmin()` でない人には、守るロールを渡せない |
+| ロールの削除（`delete_role.processor.php`）・一覧（`role_management.static.php`） | ID 1 は消せない・編集のリンクを出さない | 同じ |
+| 設定の確認（`config_check.inc.php`）・`EvoSettingsForm::roles()` | ID 1 でログイン中の警告・「ロールの初期値」の選択肢から除く | 同じ |
+
+過去のマイグレーション（`00000000_baseline.php`）は変えない。
+
+### M9・M10: 説明・下限の環境・仕上げ
+
+M9（D5 (a)）は `permissions.md` に、管理側と Web 側の利用者・グループを分けたままにすること、2 つの側の表の対応、`allow_mgr2web`（既定は無効。公開側で、管理画面にログイン中の人の管理側の所属を `getUserDocGroups()` が足す。本体の取得の関数・`getCache()`・Ditto が使う）、Web 側の表を読む同梱の WebLogin（`assets/snippets/weblogin/`）を書く。
+
+M10 は、M7a・M7b・M8 の確かめを PHP 7.4・MySQL 5.7 で流し、「分かっている課題」の表を片付ける。M0 の記録は残っていないので使わず、各段階で足したスモークの節と、変更前（着手時の main）との比べで確かめる。
 
 ## Concrete Steps
 
-作業ディレクトリは、各マイルストーンのブランチの作業ツリー（段階ごとのブランチは、Issue に紐づけずに `git switch -c <ブランチ名> origin/main` で作る。紐づけたブランチの PR はマージで Issue を閉じるため。M5 までは `origin/develop/1.4` から作った。#1404 は M5 で `gh issue develop 1404 --base develop/1.4`）。コンテナの操作はホストから `docker compose -p evo-validate exec app ...`（`adaptive-validation-runner` スキルの `references/environment.md`）。
+作業ディレクトリは、各段階のブランチの作業ツリー。M7a・M7b・M8 のブランチは Issue に紐づけず `git switch -c <ブランチ名> origin/main` で作り、最後の M9・M10 だけ `gh issue develop 1357 --base main --name docs/1357-m10-permissions` で作る（紐づけたブランチの PR はマージで Issue を閉じるため）。検証環境は `adaptive-validation-runner` スキルの `references/environment.md` の手順で立て、`.github/validation/smoke.js` が全 PASS することを先に確かめる。以下の `<名前>` は環境の名前（`EVO_VALIDATE_NAME`）。
 
-M0: 修正前の記録
+M0〜M6b: 完了（手順は Plan of Work の冒頭に書いた前の版）。M5 は機能の撤去で不要。
 
-1. 検証環境を `adaptive-validation-runner` の手順で `develop/1.4` に立て、`.github/validation/smoke.js` が全 PASS することを確かめる。
-2. ロールを用意する。既定の 1・2・3 に加え、カスタムのロールを管理画面（a=38）で作る: `R_mv`（3 から `publish_document` を外す）、`R_pub`（`publish_document` だけ）、`R_del`（`delete_document` だけ）、`R_new`（`new_document` だけ）、`R_noedit`（3 から `edit_document` を外す）、`R_saverole`（3 に `edit_role`・`save_role`）、`R_saveuser`（3 に `edit_user`・`save_user`）、`R_chunk`（`new_chunk`・`edit_chunk`・`save_chunk`）、`R_webuser`（`edit_web_user`・`delete_web_user`）、`R_roledel`（`delete_role` だけ）、`R_mod`（`exec_module` だけ）、`R_import`（3 に `import_static`）。ロールの編集画面でオンに固定の 8 個は全ロールで 1。
-3. 利用者を用意する: `admin`（ロール 1）、`webmaster`（2、所属なし）、`editor`（3、管理側のユーザーグループ G1 に所属）、`editor0`（3、所属なし）、カスタムのロールごとに 1 人（所属なし。`R_saverole`・`R_saveuser`・`R_mod` は G1 所属の人も）。`R_import` の利用者は「許可するリソース」をフォルダ F に絞った人も作る。
-4. データ: フォルダ F とその子、文書グループ D1（G1 に結びつける）・D2（G1 以外のグループ G2 に結びつける）、D1・D2 をそれぞれ付けた文書、モジュール X1（グループの制限なし）・X2（G1 に制限）・X3（所属者の無いグループ G3 に制限）。設定は V0（`use_udperms=0`、既定）と V1（`use_udperms=1`）の 2 通り。
-5. 記録のスクリプトを作業用ディレクトリ（リポジトリの外）に置き、`.github/validation/lib.js` のログインのヘルパーで各利用者×V0・V1 について次を取って TSV に残す。入口: メニュー（a=1&f=menu）の項目、ツリーの右クリックの項目（`tree.php` の出力）、一覧 a=120（F と 0）のボタン・右クリック・一括のボタン、文書の情報 a=3 のボタン、編集画面 a=27 のボタン、ダッシュボード a=2 のアイコン、エレメントの管理 a=76 のタブ、ユーザー a=75・Web ユーザー a=99・ロール a=86・モジュール a=106 の一覧の表示と右クリック。処理: a=51・52・61・62・6・63・94・121（各 op）・112（M1〜M3）の応答（成功・エラー 3・`access_permission_denied` など）。処理を試した文書は、毎回 DB のダンプから戻す（`php evo db:export` / `db:import`）。
-6. あわせて、Surprises の要確認を確かめる: 利用者の保存の処理が、付けるロールを保存する人の権限の範囲で確かめるか（M0 では記録だけ。そろえるのは M7）。
+### M7a（ブランチ `feat/1357-m7a-grant-scope`）
 
-期待: Surprises の食い違いが、表のとおりに観測される（例: `R_mv` はツリーと一覧のボタンに「移動」が出て、押すと a=51 がエラー 3。`R_pub` は右クリックに「公開」が出て、a=61 がエラー 3。`R_del` は右クリックの「削除」で a=6 が通り、一覧のボタンには「削除」が出ない）。既定のロールの利用者は、どの入口でも出た項目が通る。
+1. `ex_managerapi.php` に `limitRolePermissions()`・`canGrantRole()` を足す（docblock に使う場所と「管理者でない人だけ」を書く）。確認: `docker run --rm -v "$PWD":/app -w /app php:7.4-cli php -l manager/includes/extenders/ex_managerapi.php` → `No syntax errors detected`。
+2. ロールの保存 `save_role.processor.php`: 編集のとき、`$fields` を組む前に今の行を `SELECT *` で読む（今は名前だけを後で読んでいる）。`isAdmin()` でなく、`$id` が `(int) sessionv('mgrRole')` なら `alert()->setError(3)`・`dumpError()`。続けて `limitRolePermissions($fields, $row)` → `normalizeRolePermissions()` の順に通す。`kept` のうち、送られた値（`postv($key) !== null`）が今の値と違うものを、依存で外したものと合わせてダイアログで知らせる（言語キー `notice_role_permissions_kept`）。画面に無い `edit_parser`・`save_parser` は送られないので、知らせに出ない。
+3. ロールの編集画面 `mutate_role.dynamic.php`: `render_form()` は、管理者でない人が持たない権限に `data-locked` と `disabled` を付け、隠し欄に今の値を入れる（新規で初めからオンにする `file_upload` も、持たなければ 0）。例: `<input name="edit_usercheck" class="click" type="checkbox" data-permission="edit_user" data-locked checked disabled>`。JS の `sync()` は、要る権限がそろっていれば `data-locked` のチェックを初めの値（`defaultChecked`）に戻して `disabled` のままにし、「Select all」は `data-locked` を触らない。`title` で理由を出す（`role_permission_locked_title`）。自分のロールを開いたときは、保存ボタンを出さず 1 行の説明（`role_own_readonly_note`）を出す。
+4. 利用者の保存: `verifyPermission()` を次に置き換える。管理者は真。送られたロールが保存済みのロール（`role_byuserid()`）と同じなら真（プロフィール（a=74 から）は `userformv()` が保存済みの値を返すので、いつも真）。違うとき、自分なら偽、ほかの人・新規なら `canGrantRole(manager()->getMgrPermissions($role))`（権限なしを表す 0・空は、ほかの人なら真）。`save_user.processor.php` の英語の文は、言語キー `user_role_not_grantable` に替える。`tab_general.php` の選択肢は、管理者は今のまま、管理者でない人が自分を編集するときは今のロールだけ、それ以外は `canGrantRole($row)` が真のものと、その利用者の今のロール（`SELECT *` にして同じ行で判定し、ロールごとに問い合わせない）。
+5. 設定: `settings_form.definition.inc.php` の `use_udperms` の行に `'disabled' => !manager()->isAdmin()`（ラジオは対応済み。`udperms_allowroot` などの出し入れは、押せないラジオの選択でも今のまま働く）と、管理者だけが変えられる旨の説明を足す。`save_settiongs()` の `switch` に、`isAdmin()` でなければ `use_udperms` を飛ばす分岐（`continue 2`。`site_url` と同じ形）を足す。飛ばさないと既定値の 0 が書かれる（Surprises）。
+6. D11 の答えに合わせる（決まるまで着手しない）。(b) なら、管理者でない人の自分の保存で、`updateUser()` の `member_groups` の書き直しを飛ばし、`saveUserSettings()` で `allowed_parents` を保存済みの値にする（飛ばすだけだと行が消える）。画面は `tab_access.php` のチェックと「許可するリソース」の欄を押せなくする。(c) は (b) に、ほかの人の所属の差分と親の範囲の確かめを足す。(a) なら何もしない。決まったら、Validation の表に行を足す。
+7. スモーク `.github/validation/smoke.js` に「権限を渡せる範囲」の節を足す。`smoke-limited` の節（`user_roles`・`manager_users`・`user_attributes` に直接入れ、最後に消す）と同じ形で、投稿担当者の権限に `edit_role`・`save_role`・`new_role` を足したロール（`R_saverole`）、`edit_user`・`save_user`・`new_user` を足したロール（`R_saveuser`）、`settings` を足したロール（`R_settings`）の利用者を作り、Validation の表の M7a の行を、画面と直接の POST の両方で見る。単体テスト（PHPUnit）は、`ex_managerapi.php` が読むだけで `$modx` に触れるので対象外（`testing.md`）。
+8. 文書: `permissions.md`（ロールの節の `save_role` の説明、「管理者」の判定、ManagerAPI の判定の表）、`deprecations.md` の「1.4 で消した・変えたもの」に「ロールの権限を渡せる範囲」（変わる人・画面での見え方・Publisher の例。警告: なし）、`method-index.md` の「権限を確かめる」。
 
-M1: 非公開の印
+コミット: `feat(permission): 自分の持たない権限をロールと利用者に渡せないようにする`（1〜4）、`feat(settings): 文書グループの機能の切り替えを管理者だけにする`（5）、`test: スモークに権限を渡せる範囲の節を足す`、`docs(permissions): 権限を渡せる範囲を書く`。
 
-1. 編集: `ex_managerapi.php` の `setMgrDocsAsPrivate()`・`setWebDocsAsPrivate()`。結びつきの一覧への LEFT JOIN の 1 文の UPDATE にする（Decision Log の 2026-11-12 の項）。`$docid` は `(int)` にし、0 以下は全件。戻り値は Decision Log のとおり。
-2. 確認のコマンド（前後で同じになること）:
-   docker compose -p evo-validate exec app php evo db:query "SELECT id, privatemgr, privateweb FROM evo_site_content ORDER BY id"
-   を、グループ管理での結びつきの追加・削除、文書グループの削除、文書の保存（V1）、QuickManager の保存、マイグレーション `20261111_120000_delete_orphan_document_group_rows` の再実行のそれぞれの後に取り、M0 の同じ操作の後の結果と一致すること（表のプレフィックスは環境に合わせる）。
-3. 間が無くなったことの確認: 文書を約 2 万件にして（`php evo` かSQL で複製）、片方のシェルで全件の計算（Web 側のグループ管理で結びつきを付け外し）を繰り返し、もう片方で `SELECT COUNT(*) … WHERE privateweb=1` を回し続ける。修正前は計算の途中で件数が 0 に落ちる回が出て、修正後は一度も落ちない。人工的に処理を止めず、件数を増やして遅くした実際の条件で見る（スキルの Workflow 4 の 5）。
-4. MariaDB の general log で、1 回の計算の UPDATE が印ごとに 1 文であることを確かめる。
+### M7b（ブランチ `feat/1357-m7b-document-group-admin`。M7a の後）
 
-M2: そろっている判定を寄せる
+1. `bypassesDocumentGroups()` を `isAdmin()` だけにし、docblock の `save_role` の理由と、`isAdmin()` の docblock の「文書グループの絞り込みの判定には使わない」を直す。確認: `git grep -n "bypassesDocumentGroups\|managerBypassesDocumentGroups" -- manager assets` の呼び出し元に、`save_role` を前提にした注記が残っていない。
+2. マイグレーション: `docker exec -w /var/www/html <名前>-app php evo.php make:migration notify_roles_limited_by_document_groups`。中身は Plan of Work の「知らせ」。`user_roles` が無い・`$m->setting('use_udperms')` が 1 でない・対象のロールが無いときは何も書かない。
+3. 設定の確認: `config_check.inc.php` に `roleRemovalsWarning()` と同じ形のメソッドを足す（隠す設定は `_hide_configcheck_role_document_groups`、外側の id は `role_document_groups_warning_wrapper`）。ロールの一覧のリンクを作る部分は 2 つのメソッドで共有する。言語キーは `ja.php`・`en.php` に足す（`ui-wording.md`）。
+4. マイグレーションの確認: `use_udperms` を 1 にし、`R_saverole` を SQL で入れてから `php evo.php migrate` → 1 本だけ適用。`php evo.php log:search "document groups" --level=warning --limit=5` に 1 件、`php evo.php config:show role_document_groups` に同じ一覧、`user_roles` の値は前後で同じ。記録の行（`modx_migrations`）を消して流し直しても、設定は同じ。`use_udperms=0` では何も書かれない。
+5. アップグレード: `references/upgrade-fixtures.md` の手順で 1.3.0J のフィクスチャを `use_udperms=1` にして上げる。ロール 2 の `save_role` は M6 の正規化で先に外れるので、一覧に出ない。
+6. スモークの M7a の節に、`use_udperms=1` で `R_saverole` の利用者が所属の無い文書グループの文書を開けないこと、管理者は開けることを足す（終わったら設定と文書グループを戻す）。
+7. 文書: `permissions.md`（冒頭の「ロールの権限は 1 か所で文書グループとつながっていて」の段落、「管理者」の判定の表と `save_role` を入れる理由、判定の表の `bypassesDocumentGroups()`）、`core-issues.md` の公開側の課題の定義の書き方、`deprecations.md`（変わるロール・公開側の見え方・元に戻す方法・警告: システムログと設定の確認。「ロールの権限の依存」の `save_role` の行はそのまま）。
 
-1. 編集: `ex_managerapi.php` に意味の名前のメソッドを足す（例: `canManageElement($type)`・`canSaveAnyElement()`・`documentGroupCollision()`。名前は実装時に決め、docblock に使う場所を書く）。呼び出し元: `mutate_content/functions.php:296`・`dm_backend.class.php:350` を `isAdmin()` に、`mutate_content.dynamic.php:107-113`・`mutate_draft.dynamic.php:110-114` を衝突のメソッドに（今の式が使う `$permissions_yes`・`$permissions_no` のグローバルが、`documentGroupAccess()` の `yes`・`no` と同じ値であることを先に確かめる。要確認）、`resources.static.php` のタブと右クリックの組み合わせと `menu.php:272-275` をエレメントのメソッドに、`delete_category.processor.php:5-11` と `resources.static.php:263-269` を保存のメソッドに、`save_resource.processor.php:452,478,487` の重ねた `use_udperms` を外す（移動の処理の分は #1394 で `parentChangeDeniedMessage()` に寄せて消えた）。
-2. 確認: M0 の記録を取り直し、M0 と差が 0 であること（V0・V1、全利用者）。
-3. `permissions.md` の「判定の置き場所」に足したメソッドを書く。
+コミット: `feat(permission): 文書グループの絞り込みを受けない人を管理者だけにする`、`feat(migration): 文書グループに絞られるようになるロールを知らせる`、`docs(permissions): 文書グループの絞り込みを受けない人の定義を直す`。
 
-M3〜M5: 決定が出たら、Decision Log の結論に合わせて手順を書き足す。共通の手順は、(1) 決めた組み合わせを Validation の表に「変わる行」として書く、(2) 実装、(3) M0 の記録を取り直し、M0 との差が表の「変わる行」だけであること、(4) `permissions.md` の反映。M3 の対象の入口と処理は Surprises の文書の操作の 6 項目、M4 は文書以外の 5 項目、M5 は `import_site.static.php` の `run()`（親の確認は、#1394 で足したルートの判定（`canUseRootAsParent()`）の分岐の隣に置き、初期化の削除より前に止める）。M3 の手順には次の 2 つも含める: M2 で足した `ELEMENT_PERMISSIONS`（エレメントの種類 → new・edit・save の権限名）を、操作から必要な権限を引く表に取り込む。表は「どれか 1 つ」（OR）と「全部」（AND）の両方を表せるようにする（エレメントの管理は new または edit の OR、文書の移動は move・save・publish などの AND）。
+### M8（ブランチ `refactor/1357-m8-protected-role`）
 
-M6: 権限の依存（Plan of Work の「M6 の進め方」が中身の正。ここは手順と確かめ方）
+1. `ex_managerapi.php` に `PROTECTED_ROLE_ID`（public）と `isProtectedRole()` を足し、`canGrantRole()` に守るロールの行を足す。
+2. Plan of Work の M8 の表の 7 ファイルを置き換える。SQL の条件は定数を `(int)` で埋め込む。確認: `git grep -nE "mgrRole'\) (!=|==) 1|'?id'?\]? (==|===) 1\b|id!=1|role != 1|\) === 1\) \{|role == 1" -- manager/actions/permission manager/processors/permission manager/includes/config_check.inc.php manager/includes/settings_form.class.inc.php` が 0 件（a7f23097c では 9 件）。
+3. 確認: Validation の表の M8 の行。ウェブマスター（検証環境の `admin`）でロール 1 の利用者を 1 人作って一覧を見る。
+4. 文書: `permissions.md` の「ロールの ID 1 を特別扱いする場所」を、メソッドと使う場所に書き直す。`deprecations.md` には足さない（サイトのコードに関わらない）。一覧に出る人が変わることは PR の本文に書く。
 
-M0 の記録は残っていない（Surprises）ので、M6 の確かめは、単体確認と、検証環境で作るロールで完結させる。コンテナは `adaptive-validation-runner` の手順で立て、`.github/validation/smoke.js` が全 PASS することを先に確かめる。表の接頭辞は環境に合わせる（下では `modx_`）。
+コミット: `refactor(permission): 守るロール（ID 1）の判定を ManagerAPI に集める`、`docs(permissions): 守るロールの判定の置き場所を書く`。
 
-1. ブランチ: `refactor/1357-m6-permission-dependencies`（origin/main 2614cb348 から作成済み）。着手の前に `git merge-tree --write-tree HEAD origin/main` で main との衝突が無いことを確かめ、遅れていれば origin/main を取り込む。
-2. ManagerAPI: `ex_managerapi.php` に `PERMISSION_DEPENDENCIES`・`permissionDependencies()`・`normalizeRolePermissions()` を足す（docblock に、使う場所（保存の処理・ロールの編集画面・マイグレーション）と「足さずに外す」向きを書く）。確認:
-   docker compose -p evo-validate exec app php -l manager/includes/extenders/ex_managerapi.php
-   期待: `No syntax errors detected`
-3. 単体確認（php:7.4-cli。作業用ディレクトリのスクリプト。M3・M4 と同じく、`ex_managerapi.php` は先頭の `$this->manager = new ManagerAPI` のため、小さなクラスのメソッドの中で include し、`hasPermission()` などのヘルパーはスタブにする）:
-   docker run --rm -v "$PWD":/app -v <作業用ディレクトリ>:/work -w /app php:7.4-cli php /work/m6-unit.php
-   確かめること: (a) 表のすべての権限名が `install/sql/create_tables.sql` の `user_roles` の列にある。(b) 表に循環が無い（たどって 3 段を超えない）。(c) 今の `default_settings.sql`・`default_settings_custom.sql` のロールの値（INSERT を列名ごとに読む）を通すと `removed` が空。(d) 「M6 の変わる行」の上の表のロール（`R_pub` など）の値を通すと、`removed` が表のとおり。(e) 1 度そろえた値をもう 1 度通すと `removed` が空（冪等）。(f) すべて 1・すべて 0 は変わらない。(g) `name`・`description` など表に無いキーは同じ値のまま。期待: すべて PASS。
-4. ロールの保存: `save_role.processor.php` で正規化と `noticeDialog()`。言語ファイル（`manager/includes/lang/japanese-utf8.inc.php`・`english.inc.php`）に `notice_role_permissions_removed` を足す（`ui-wording.md`）。確認は 6 で画面と一緒に行う。
-5. ロールの編集画面: `mutate_role.dynamic.php` の `render_form()` に `data-permission`・`data-requires`、JS の差し替え、説明の 1 行（言語ファイルの `role_permission_requires_note`）。確認:
-   docker compose -p evo-validate exec app php -l manager/actions/permission/mutate_role.dynamic.php
-6. 画面と保存の確認（Playwright。`.github/validation/lib.js` のログインのヘルパーで admin。作業用ディレクトリのスクリプト）:
-   - a=35&id=3（投稿担当者）を開き、「リソースの編集」（`edit_document`）のチェックを外す。期待: 「リソースの保存」「公開」「移動」「削除」「作成」のチェックが外れて押せなくなり、隠し欄（`name="save_document"` など）が 0。もう 1 度付けると、押せるようになるがチェックは外れたまま。「リソースの保存」を付けると「公開」「移動」が押せるようになる。
-   - 「Select all」を付けると全部が付き、外すと固定の 8 個のほかは外れ、`edit_*` を要る権限は押せなくなる。
-   - 保存（a=36）して `php evo db:query "SELECT edit_document, save_document, publish_document, move_document, delete_document, new_document FROM modx_user_roles WHERE id=3"` が画面のとおり。保存のあと元の値に戻しておく（もう 1 度画面で付けて保存）。
-   - 直接の POST（画面の CSRF を使い、`page.request.post()` で a=36 に `mode=edit`・`id=<確認用のロール>`・`save_document=1`・`edit_document=0` などを送る）。期待: DB の `save_document` が 0、次の画面でダイアログに `save_document` が出る。
-   - ブラウザのコンソールのエラー 0。
-7. マイグレーション: `docker compose -p evo-validate exec app php evo make:migration normalize_role_permission_dependencies` で作り、中身を書く（docblock に `migrations.md` の例外であることと #1357 を書く。計画の中だけの記号は書かない）。確認（検証環境は新規インストールなので、新しいマイグレーションは適用済みとして記録されていない状態から流す）:
-   - 確かめるロールを SQL で入れる: `php evo db:query "INSERT INTO modx_user_roles (name, frames, home, view_document, …) VALUES ('R_pub', …)"` の形で、「M6 の変わる行」の上の表のロールと、変わらないロール（`R_mv`・`R_chunk`・`R_webuser`・`R_mod`）を入れる。既定のロール（1・2・3）の行は `php evo db:query "SELECT * FROM modx_user_roles WHERE id<=3"` で控えておく。
-   - `docker compose -p evo-validate exec app php evo migrate` → 期待: 新しいマイグレーションが 1 本だけ適用される。
-   - `php evo db:query "SELECT id, name, <表の権限> FROM modx_user_roles ORDER BY id"` → 期待: 「M6 の変わる行」の上の表のとおり外れ、変わらないロールと既定のロール（控えと比べる）は同じ。
-   - `php evo log:search "Removed role permissions" --limit=5` → 期待: 1 件。外したロールの id・名前・権限が context にある。`php evo config:show role_permission_removals` → 期待: 同じ一覧の JSON。
-   - もう 1 度 `php evo migrate` → 期待: 適用するものが無い。`php evo migrate:status` で 1 回だけ記録。記録の行を `php evo db:query "DELETE FROM modx_migrations WHERE id='<新しいマイグレーションの id>'"` で消してもう 1 度流すと、ロールの値・設定は変わらず、ログも増えない（冪等）。
-   - ダッシュボード（a=2）: admin で警告が出て、ロール名のリンクが a=35 の各ロールを開く。「次からこの警告を表示しない」を押すと、次から出ない。`edit_role` の無い利用者（投稿担当者）には出ない。ロール名に `[*pagetitle*]` や `<b>` を入れたロールでも、そのまま文字として出る。
-8. 既定のロールで変わらないこと: 新規インストールの直後（`setup-site.js` のまま）に、記録の行を消して `php evo migrate` を流し、`SELECT * FROM modx_user_roles` が前後で同じ・ログに `Removed role permissions` が無い・`role_permission_removals` の設定が無いこと。
-9. アップグレード: `.github/validation/upgrade-fixture.js` で 1.0.0J と 1.3.0J のフィクスチャを作って流し込み、アップデーターで上げる（`references/upgrade-fixtures.md`）。期待: ロール 2（Editor）から `new_document`・`save_document`・`save_role` が外れ、ロール 1 は変わらない。システムログに 1 件、ダッシュボードに警告。`snapshot`・`diff` の差は今までと同じ（M6 は列を変えない）。
-10. 文書: `permissions.md`・`migrations.md`・`deprecations.md`・`method-index.md`（Plan of Work の「作りの要点」の最後の項）。`doc-maintainer` の手順（`/doc-audit`）を通す。
-11. 自己レビューと PR（base は main。タイトル案 `feat(permission): 権限の依存をそろえる（#1357 の M6）`）。本文に、アップグレードで外れる組み合わせ（「M6 の変わる行」）と、D9・D10 を M6b に回したことを書く。
+### M9・M10（ブランチ `docs/1357-m10-permissions`。最後の PR）
 
-推奨のコミット単位（M6）: `feat(permission): 権限の依存の表を ManagerAPI に置き、ロールの保存でそろえる`（手順 2・4）、`feat(permission): ロールの編集画面で権限の依存を連動させる`（手順 5）、`feat(migration): 依存に合わないロールの権限を外し、ログと設定の確認で知らせる`（手順 7 と設定の確認・言語ファイル）、`docs(permissions): 権限の依存とアップグレードで外す決まりを書く`（手順 10）。
+1. `permissions.md` に M9 の説明を足す。`getUserDocGroups()` の呼び出しは `git grep -n "getUserDocGroups\|allow_mgr2web" -- manager assets` で確かめてから書く。
+2. `permissions.md` の古い記述を直す: 編集画面（a=27）を `edit_document` で開くかは「決め直しで決める」とある 2 か所を、D9 (3) の (a)（今のまま。`edit_document` の無い人は読むだけ）で決まった、に。冒頭の「作り直しの方針は #1357 で決める」と、「分かっている課題」の #1357 の行を消す。「#1357 の続き」の残り（`exec_module` の無いロールにモジュール管理の入口が出ない・読まれないプレースホルダ・QuickManager の `newbclass`）は、Issue に切り出す案をメインのセッションに返し、番号に書き換える。
+3. 下限の環境: `environment.md` の「DB の版を変える」と「ほかの PHP の版で検証するとき」で、PHP 7.4 と `mysql:5.7` の環境を立て、`smoke.js` を流す（M7a・M7b の節を含む。#2327 が入っていれば、そのゴミ箱の節も）。M1 の UPDATE（結びつきへの JOIN）は M1 で 5.7・8.0 を確認済みなので、M7b で足した文書グループの確かめで、警告とエラーが無いことだけを見る。
+4. `architecture.md`・`core-issues.md` に、変わった名前・古い定義が残っていないかを `git grep -n "save_role" -- assets/docs` で見る。`/doc-audit` を通す。
 
-M6b: 権限の意味の決め直し（Plan of Work の M6b が中身の正。ここは手順と確かめ方。ブランチ `refactor/1357-m6b-permission-meaning`。M6 のブランチ `refactor/1357-m6-permission-dependencies`（PR #2117）の上に積む）
-
-1. 移動: `manager/actions/document/move_document.dynamic.php` の先頭の確かめから `publish_document` を外す。`ex_managerapi.php` の `OPERATION_PERMISSIONS` の `document.move` を `move_document`・`save_document`・`edit_document` にする。入口（ツリー・文書一覧・文書の情報・編集画面のボタン・右クリック）は表（`can('document.move')`・`DocumentMenu::ITEMS`）を引くので追随する。ツリーの JS に `permpub` を見て移動を隠す処理が残っていないことを `grep -rn "permpub" manager assets` で確かめる（無い）。
-2. モジュール管理: `modules.static.php` の先頭の確かめを `manager()->canManageElement('module')` にする。`canManageElement()` の docblock と `permissions.md` の該当の節・「分かっている課題」の行を直す。
-3. 依存の表: `PERMISSION_DEPENDENCIES` に `empty_trash` → `delete_document` を足す。
-4. マイグレーション 3 本（流れる順）: `20261207_135900_fix_shifted_editor_role_permissions`（id 2・名前 `Editor` で、1.0.20J〜1.2.6J の `default_settings.sql` の Editor の値と、今ある列の全部が同じ行だけ、`delete_document` を 1・`empty_trash` を 0 にする。20 の版（1.0.17J〜1.3.1J）の Editor の値を `git show release-<版>:install/sql/default_settings.sql` から列名ごとに読んで照合し、1.0.20J〜1.2.6J の 15 版が同じ値であることを確かめた）、`20261207_140000`（中身は `removeUnmetRolePermissions()` を呼ぶ形に寄せた。動きは同じ）、`20261207_150000_normalize_role_permission_dependencies_empty_trash`。
-5. 確かめ（作業用ディレクトリ `/home/yamamoto/.claude/jobs/032251a2/tmp/m6b`。M6 のスクリプトを写して使った）: (a) php:7.4-cli で `php -l` と M6 の単体確認 (a)〜(g) を新しい表で流し直す。(b) 1.0.17J〜1.3.1J の既定のロールの値を新しい表に通すと、1.0.20J〜1.2.6J の Editor だけ `empty_trash` が外れ、入れ替わりを直したあとは全部が空。(c) 検証環境で SQL の Editor（配布の値のまま、値を 1 つ変えたもの）にマイグレーションを流し、ログ・設定・隠す印・流し直しを確かめる。(d) `publish_document` の無いロールで移動の入口と a=51 → a=52、`exec_module` だけのロールで a=106 とメニューからの実行、`new_module`・`edit_module` のロールで a=106。(e) 1.0.0J と 1.3.0J のフィクスチャをアップデーターで上げ、1.3.0J にはロール 2 を入れ替わりの Editor にしたものも。
-6. 文書: `permissions.md`・`deprecations.md`・`migrations.md`・`core-issues.md`（入れ替わりの課題の項を、解消したので消した）。
-
-M7〜M9: 決定が出たら同じ形で書き足す。マイグレーションを作るときは `docker compose -p evo-validate exec app php evo make:migration <名前>` で作り、`php evo migrate` と `php evo migrate:status` で 1 回だけ当たること、もう一度実行しても何も変えないことを確かめる。アップグレードは `.github/validation/upgrade-fixture.js` で、古いサイトのロール（Editor・Publisher）を含むデータから上げて確かめる。
-
-M10: PHP 7.4（`references/environment.md` の PHP 7.4 の節）と、DB を `mysql:5.7` の公式イメージにした環境で、M0 の記録の V0・V1 を admin・webmaster・editor・editor0・`R_mv`・`R_saverole` について取り直し、PHP 8 側の最後の記録と一致すること。M1 の UPDATE（結びつきへの JOIN）が MySQL 5.7 で通ること（M1 で 5.7・8.0 は確認済み）。
-
-推奨のコミット単位（各 PR の中）: 判定のメソッドを足すコミット（`refactor(manager): 〇〇の判定を ManagerAPI に寄せる`）、呼び出し元を置き換えるコミット、`permissions.md` のコミット（`docs(permissions): 〇〇の判定の置き場所を書く`）。M1 は `fix(manager): 非公開の印を 1 回の更新で計算し直す`。
+コミット: `docs(permissions): 管理側と Web 側の分け方を書き、残る課題を整理する`。
 
 ## Validation and Acceptance
 
-M0 の記録と比べる。「同じ」は M0 と一致すること。各マイルストーンは、表に書いた行だけが変わり、それ以外は M0 と同じであること。V0（`use_udperms=0`、既定）の行は、ロールの権限の食い違いをそろえる行を除いて、すべて M0 と同じでなければならない（オフの動きを変えない）。PHP の警告・JS のエラーは 0 件（`php evo log:search "" --level=error`、ブラウザのコンソール）。
+既定の設定（`use_udperms=0`）のサイトの、新規インストールのロール（1〜3）の動きは、M8 の利用者の一覧の 1 行を除いて変わらないこと。PHP の警告・JS のエラーは 0 件（`php evo.php log:search "" --level=error`、ブラウザのコンソール）。M1〜M6b の行は確認済み（結果は Progress）。
 
-| マイルストーン | 確かめること | 期待 |
-| --- | --- | --- |
-| M1 | 各操作の後の `privatemgr`・`privateweb` の値 | M0 と同じ |
-| M1 | 約 2 万件での全件の計算の途中の `privateweb=1` の件数 | 一度も 0 に落ちない（M0 では落ちる回がある） |
-| M2 | M0 の記録のすべての行（V0・V1、全利用者） | M0 と同じ（差 0） |
-| M3（D2 が (a)・(c) の場合） | 各ロール・入口の出し分け | 下の「M3 の変わる行」の行だけが変わる |
-| M3（同） | 各利用者の処理 a=51・52・61・62・6・63・94・121・5 の応答 | M0 と同じ（処理は変えない） |
-| M3（同） | 既定のロール（admin・webmaster・editor・editor0）のすべての行 | M0 と同じ |
-| M4（D2 が (a)・(c) の場合） | webmaster（所属なし）のメニュー・ダッシュボードのモジュール（V0・V1） | X1〜X3 がすべて出る（M0 の記録のモジュール X1〜X3。「M4 の変わる行」の確認では X4 を足した X1〜X4 で読む。M0 は X1・X3 だけ。X2 は G1 に所属者がいるので出ず、X3 は所属者の無いグループなので出ていた）。a=112 は M0 から X1〜X3 とも通る |
-| M4（同） | 管理者でないロール（editor・editor0・`R_mod`。所属あり・なし）のメニュー・ダッシュボードのモジュールと a=112 の応答。V1（`use_udperms=1`） | 出るモジュールと a=112 が通るモジュールが一致する。所属なし: X1 だけ（M0 はメニューに X1・X3、a=112 は X1〜X3 とも通る）。G1 所属: X1・X2（M0 はメニューに X1〜X3、a=112 は X1〜X3 とも通る）。X3 は M0 ではメニューに出て、M4 では出ず、a=112 もエラー 3 |
-| M4（同） | 同じロールの V0（`use_udperms=0`） | メニュー・ダッシュボードは X1〜X3 がすべて出る（M0 は V1 と同じ絞り方で、X2 が所属なしには出なかった）。a=112 は M0 から X1〜X3 とも通る（#1409 でも V0 は絞らない） |
-| M4（同） | モジュール管理（a=106）の一覧の右クリックの「実行」 | 実行できるモジュールの行だけ有効（M0 は `exec_module` があれば全行で有効。V1 で実行できないモジュールでは、押すと a=112 がエラー 3）。無効（disabled）のモジュールの行も無効（M0 は有効で、押すと「無効で実行できない」の表示） |
-| M4（同） | `R_webuser` の Web ユーザーの一覧の右クリックの「編集」「削除」 | 有効（M0 は無効）。「新規」ボタンは出ない（M0 は出て、押すと a=87 がエラー 3） |
-| M4（同） | `R_roledel` のメニューの「ロールの管理」 | 出ない（M0 は出て、開くとエラー 3） |
-| M4（同） | `R_chunk` のダッシュボードのエレメントのアイコン | 出る（M0 は出ない。メニューには出る） |
-| M4（同） | `new_user`・`new_web_user` だけを持つロールのダッシュボードのユーザー・Web ユーザーのアイコン | 出ない（M0 は出て、開くとエラー 3） |
-| M4（同） | `edit_template` だけを持つロール（M0 の `R_chunk` などとは別。確認では `R_tvdup`）の TV 編集画面（a=301）の「複製」 | 出る（M0 は出ない。a=304 は通る） |
-| M5（D8 が推奨の場合。下の「M5 の変わる行」が正） | `R_import`（範囲を F に絞った人）の F の外への取り込み | `access_permission_parent_denied` で止まり、文書は増えない |
-| M5（同） | 同じ人の初期化 | チェックが出ず、POST しても `site_content` が消えない |
-| M5（同） | admin・webmaster の取り込みと初期化 | M0 と同じ |
-| M6（下の「M6 の変わる行」が正。M0 の記録は使わない） | 既定のロール（新規インストールの 1・2・3、フィクスチャのロール 1）の値と、その利用者の入口・処理 | マイグレーションの前後で `user_roles` の行が同じ。ロールの保存で外れるものも無い |
-| M6（同） | 「M6 の変わる行」の上の表のロールの値 | マイグレーションのあと、表の権限だけが 0。ほかの列と、変わらないロールは同じ。ログに 1 件、設定の確認に一覧 |
-| M6（同） | ロールの編集画面の連動と保存 | 要る権限が外れた権限は押せず、送られても保存されない（ダイアログで知らせる） |
-| M6（同） | マイグレーションの流し直し | 値・設定・ログが変わらない |
-| M6b（下の「M6b の変わる行」が正） | `publish_document` が無く `move_document`・`save_document`・`edit_document` があるロールの移動 | 入口（ツリー・一覧・文書の情報・編集画面・右クリック）が出て、a=51 → a=52 で移動できる |
-| M6b（同） | `exec_module` だけのロールのモジュール管理 | a=106 はエラー 3。メニューの一覧からの実行（a=112）はできる。`new_module` か `edit_module` のロールは a=106 を開ける |
-| M6b（同） | 古い Editor（配布の値のまま）・値を変えた Editor・unshifted の Editor | 配布の値のままは `delete_document` 1・`empty_trash` 0 で何も外れない。変えたものは `empty_trash` が外れて警告に出る。1.3.0J の値は変わらない。流し直しで不変 |
-| M7〜M9 | 決定後に書き足す | 既定のロールの行は M0 と同じ。マイグレーションで変えたロールは、ログと設定の確認に一覧が出る |
-| M10 | PHP 7.4・MySQL 5.7 での取り直し | PHP 8 側の最後の記録と同じ、エラー 0 |
+`R_saverole`・`R_saveuser`・`R_settings` は M7a の手順 7 のロール。Publisher は `default_settings.sql` の値を SQL で入れる。
 
-### M3 の変わる行
+| 段階 | 利用者 | 操作 | 期待 |
+| --- | --- | --- | --- |
+| M7a | `R_saverole` | 別のロール（投稿担当者の写し）の編集画面 | 持たない権限（ユーザーの編集など）が押せない。「Select all」でも付かない。持つ権限は付け外しでき、保存される |
+| M7a | 同 | `edit_user=1` を直接 POST | DB は今の値のまま。次の画面のダイアログに `edit_user` が出る |
+| M7a | 同 | `edit_user=1` のロールの説明だけを直して保存 | `edit_user` は 1 のまま。ダイアログは出ない |
+| M7a | 同 | 自分のロールの編集画面・直接の POST | 画面は開き、保存ボタンが無い。POST はエラー 3 で、値は変わらない |
+| M7a | 同 | 新しいロールを作る | 持つ権限だけを付けて作れる |
+| M7a | `R_saveuser`・Publisher | 新規の利用者・ほかの利用者のロールの選択肢 | 自分の権限に収まるロール（Publisher なら Publisher・Editor・投稿担当者）と、その人の今のロールだけ |
+| M7a | 同 | ウェブマスターのロールを直接 POST | 差し戻しの文が出て、利用者は変わらない・作られない |
+| M7a | 同 | 自分のロールを変える POST／自分の氏名だけの保存 | 前者は断る。後者は保存できる |
+| M7a | 同 | プロフィール（a=74）の保存 | 今と同じ |
+| M7a | `R_settings` | 設定の画面を開いて保存（`use_udperms` が 1 と 0 のサイト） | `use_udperms` は押せず、どちらのサイトでも値が変わらない。ほかの設定は保存される。直接 POST しても変わらない |
+| M7a | admin（ウェブマスター） | ロール・利用者（ロール 1 の付与を含む）・自分のロール・`use_udperms` の保存 | 今と同じ |
+| M7b | `R_saverole`（所属なし。`use_udperms=1`） | 所属の無い文書グループの文書を、ツリー・一覧・検索・a=27・保存で | 出ない・開けない・保存できない（`editor` と同じ） |
+| M7b | 同（`use_udperms` は 1 と 0） | 公開側の `privateweb=1` の文書 | ログインしていない人と同じ応答（`allow_mgr2web` が無効のとき。有効なら、管理側の所属で届く文書は見える） |
+| M7b | 同（`use_udperms=0`） | 管理画面の文書 | 今と同じ |
+| M7b | admin・`editor` | 同じ操作 | 今と同じ |
+| M7b | admin | アップデート後のダッシュボード（`use_udperms=1` で `R_saverole` のあるサイト） | 対象のロールの一覧と、編集画面へのリンク。「次からこの警告を表示しない」で消える。`use_udperms=0` のサイトでは出ない |
+| M8 | admin（ウェブマスター） | 利用者の一覧 | ロール 1 の利用者も出る（前は出ない） |
+| M8 | `R_saveuser` | 利用者の一覧／ロール 1 の利用者の保存・削除 | 出ない／断られる（今と同じ） |
+| M8 | admin・ロール 1 の利用者 | ロールの一覧と削除・設定の「ロールの初期値」・ダッシュボードの警告 | 今と同じ（ID 1 は消せず、選択肢に無く、警告はロール 1 の人だけ） |
+| M10 | — | PHP 7.4・MySQL 5.7 でのスモーク | 全 PASS |
+
+### 終わった段階の「変わる行」（記録）
+
+Progress が指す表。M0 の記録と比べたときの差で、これから確かめるものではない。M5 の表は、機能の撤去で意味が無くなったので消した（前の版にある）。
+
+#### M3 の変わる行
 
 実装（表のコミット 89f2462b0 以降）に合わせて確定した。権限の判定はロールの権限だけで決まり、`use_udperms` に関係しないので、V0・V1 のどちらでも同じ（V1 では、文書グループ・範囲の面で元から出ない行は元から出ない）。利用者は M0 のロール名。記録は、入口の HTML から項目を取り出す方法（M0 の記録と同じ）。Docker で、変更前（cd9ffc54c）と変更後を同じ DB で取り、既定のロール（M0 の admin・webmaster・editor・editor0。この確認の Docker では、setup-site が作る admin（ロール 2）と editor（ロール 3））の全項目が同じで、カスタムのロール 5 つの差がこの表と一致することを確かめた。
 
@@ -441,7 +411,7 @@ M0 の記録と比べる。「同じ」は M0 と一致すること。各マイ�
 
 上記の行以外は、変わらない（たとえば、編集画面の保存・複製・削除、ツリーと一覧の編集・複製・削除・公開・非公開、既定のロールのすべて）。`R_saverole`・`R_saveuser`・`R_import` は文書の権限が投稿担当者と同じ、`R_chunk`・`R_webuser`・`R_roledel`・`R_mod` は文書の権限が無いので、論理上は変わらない（この確認では取っていない）。QuickManager の追加ボタンとカスタムの「new」ボタンも `canCreateDocumentUnder()` を通るので、`R_new`、範囲・文書グループの外の親、ルートに置けないとき（文書グループの機能が有効で「ルートに置く」を許していない利用者のルート）では出なくなる（公開側の画面で、M3 の追加の確認で直接取った）。
 
-### M4 の変わる行
+#### M4 の変わる行
 
 実装（表と `canExecuteModule()` のコミット f1bd54c14 以降）に合わせて確定した。利用者は M0 のロール名で書く。モジュールの絞り込みは `use_udperms` で変わるので V0・V1 を分け、それ以外の行（権限だけで決まる入口）は V0・V1 のどちらでも同じ。記録は、入口の HTML から項目を取り出す方法（M0 と同じ）。Docker で変更前（28694ec59）と変更後を、同じ DB・同じスクリプトで取った。ロール（`R_mod`・`R_roledel`・`R_chunk`・`R_webuser`・`R_modnew`・`R_tvdup`・`R_newuser`・`R_rolenew`）と、所属のある利用者（G1 に所属する `R_mod`。editor は G2 に所属）を用意し、モジュールは X1（制限なし）・X2（G1）・X3（所属者の無い G3）・X4（G1 と G2）の 4 つ。既定のロールは、setup-site の admin（ロール 2 = ウェブマスター）と editor（ロール 3 = 投稿担当者）。取り直した結果は、差が 57 行（V0 25・V1 32。ロール・利用者ごとに数えた項目の差）で、すべて次の表の行（と、その後に元へ戻した「モジュールの管理」のメニューの 8 行）だった。メニューの「モジュールの管理」は M0 と同じで、取り直していない（コードを戻し、php -l と単体確認で確かめた）。差は 49 行（V0 21・V1 28）になる（モジュール管理の一覧の右クリックは、実行の項目が「有効」と「無効」の 2 つになり、行に `data-can-execute` が付いたので、全員の記録の表記が変わる。表では動きの差だけを書いた）。それ以外（ロールが開く画面の応答、モジュールの実行 a=112 の応答のうち表にないもの）は変わらない。同梱の Doc Manager（制限なし）は、どの場合も出る。
 
@@ -461,19 +431,7 @@ M0 の記録と比べる。「同じ」は M0 と一致すること。各マイ�
 
 無効のモジュールの行の「実行」と、モジュールのタブの空の表示は、自己レビューで直した行で、記録は取り直していない（コードと `php -l` で確かめた）。表のほかに、記録では取っていないが論理上変わる入口: `edit_role` だけを持つロールのロール一覧（a=86）の「新規」ボタン（M0 は出て、押すと a=38 がエラー 3。M4 は出ない）、`edit_user` だけを持つロールのユーザー一覧（a=75）の「新規」ボタン（M0 でも `new_user` で出し分けていたので変わらない）。`R_rolenew`（`edit_role`・`new_role`）、`R_saverole`・`R_saveuser`・`R_import` は、ロール・ユーザーの管理の権限の組み合わせが変わらないので、この確認でも同じだった。ダッシュボードのモジュールの一覧は、同梱のテンプレートが読まないので、`manager_welcome_tpl` を `@CODE:` で差し替えて確かめた（メニューと同じモジュールが出る）。
 
-### M5 の変わる行
-
-利用者は M0 のロール名で書く。記録は、入口の HTML と a=95 の応答（M0 と同じ方法）。`use_udperms` は V0・V1。範囲 F はフォルダ F に絞った場合。
-
-| 利用者 | 入口 | M0（変更前） | M5 |
-| --- | --- | --- | --- |
-| `R_import`（許可するリソースを F に絞った人） | F の外の親への取り込み（a=95 の POST） | 取り込まれる | `access_permission_parent_denied` で止まり、文書は増えない |
-| 同 | F の中の親・存在しない親・文書グループで届かない親（V1） | F の中は取り込まれる | F の中は同じ。存在しない親は `parent_not_found`、V1 で届かない親は `access_permission_parent_denied` |
-| 同 | 初期化のチェック（a=95 の画面）と `reset=on` の POST | チェックが出る。ルートに置けないので `access_permission_parent_denied` | チェックが出ない。POST は同じく止まり、`site_content` は消えない |
-| 範囲の制限が無く、V1 で文書グループに絞られる利用者（`R_import` で所属あり、ルートに置ける設定。editor 相当に `import_static` を足した人） | 初期化 | チェックが出て、`site_content` が全件消える | チェックが出ない。POST は `access_permission_parent_denied` で止まり、消えない |
-| admin・webmaster・範囲も文書グループも絞られない利用者 | 取り込みと初期化 | 通る | M0 と同じ（初期化のチェックも出る） |
-
-### M6 の変わる行
+#### M6 の変わる行
 
 ロールの値（マイグレーションのあと。保存し直したときも同じ）。ロール名は M0 のもの（Concrete Steps の M0 の 2、M4 の確認で足したもの）と、アップグレードのフィクスチャ。
 
@@ -511,7 +469,7 @@ M0 の記録と比べる。「同じ」は M0 と一致すること。各マイ�
 
 上の行のほかは変わらない（`OPERATION_PERMISSIONS`・`can()`・処理の先頭の確かめは変えないので、表に合うロールの入口と処理は同じ）。
 
-### M6b の変わる行
+#### M6b の変わる行
 
 | 利用者・ロール | 操作 | M6b の前 | M6b |
 | --- | --- | --- | --- |
@@ -526,31 +484,31 @@ M0 の記録と比べる。「同じ」は M0 と一致すること。各マイ�
 
 ## Idempotence and Recovery
 
-M0 の記録のスクリプトとデータ（DB のダンプ）は作業用ディレクトリに残し、各マイルストーンで同じものを使う。処理を試すたびに `php evo db:import` で M0 の状態に戻すので、何度でもやり直せる。中断したら、Progress の最後の完了項目のブランチを main に追いつかせ（M5 までは `develop/1.4`）、M0 の記録を取り直して差が前回と同じことを確かめてから続ける。マイグレーションは、もう一度実行しても値を変えない形で作り（既に正規化されたロールは触らない）、`php evo migrate:status` で 1 回だけ記録されることを確かめる。
+どの段階も、中断したらブランチに origin/main を取り込み、`php -l` と `smoke.js` から流し直す。スモークの節は、使うロール・利用者・文書を初めと終わりに消すので、何度でも流せる。`use_udperms` を変える確かめは、終わったら 0 に戻してキャッシュを消す。手で確かめるときのロールは `DELETE FROM modx_user_roles WHERE id>3` で消してから入れ直す（既定の 1〜3 は消さない）。
 
-M6 は M0 の記録を使わない。中断したら、ブランチに origin/main を取り込み、Concrete Steps の M6 の 3 の単体確認から流し直す。検証環境のロールは、確かめるたびに入れ直す（`php evo db:query "DELETE FROM modx_user_roles WHERE id>3"` で消してから入れる。既定の 1〜3 は消さない）。マイグレーションをもう一度試すときは、`modx_migrations` の新しいマイグレーションの行と、設定 `role_permission_removals`・`_hide_configcheck_role_permission_removals` の行を消してから流す。正規化のマイグレーションは外れるものが無ければ何も書かないので、インストーラの途中の失敗で流し直されても、前の回の設定とログは残る。
+M7b のマイグレーションは値を書き換えず、知らせを書くだけで、流し直しても同じ結果になる。もう一度試すときは、`modx_migrations` の行と、設定 `role_document_groups`・`_hide_configcheck_role_document_groups` を消してから流す。M7b を取り消すときは `bypassesDocumentGroups()` の 1 行を戻せば、ロールの値に触れていないので元の動きになる。
+
+最後の PR がマージされて #1357 が閉じたら、実装と検証の完了を伝え、本人の確認のあとに `.agent/PLANS.md` の「完了処理プロトコル」に従う。
 
 ## Artifacts and Notes
 
 - Issue: #1357
 - 関連: #1404（M5）、#1397 の自己レビューの残り（M1）、#1394（#1405 でマージ済み。ルートの入口は済んだ）
 - 正本: `assets/docs/permissions.md`。前の計画: `.agent/plans/archive/2026-11-10-docgroup-admin-bypass.md`（文書グループの判定を ManagerAPI に寄せた #1338。記録と比べる確かめ方の見本）
-- 計画時に `assets/docs/core-issues.md` に足す候補（この下書きでは書いていない）: 利用者の保存が、付けるロールを保存する人の権限の範囲で確かめないこと（M7 で扱う）、モジュールのグループの絞り込みが `use_udperms` の無効でも見えないまま効くこと（M4 で扱う）
-- ブランチ名は着手時に作り、ここに書く。段階ごとのブランチは Issue に紐づけず `origin/main` から作る（M5 までは `origin/develop/1.4` から作った）
 - M1: ブランチ `fix/1357-m1-private-flags`、PR #1407
 - M2: ブランチ `refactor/1357-m2-permission-helpers`
 - M3: ブランチ `refactor/1357-m3-document-operations`。表は `ManagerAPI::OPERATION_PERMISSIONS`、判定は `can()`。確認は、権限をスタブにした単体確認（php:7.4-cli。表の全項目で、`all` は 1 つ欠けると偽、`any` はどれか 1 つで真、未知の名前は例外、M2 のメソッドの動きは同じ）と、Docker（名前 `evo-m3check`）での入口の記録の前後比較（既定のロール 2 つとカスタムのロール 5 つ、ツリー・メニュー・一覧・文書の情報・編集画面・新規作成画面・ダッシュボード）
 - M4: ブランチ `refactor/1357-m4-other-entries`。確認は、権限と DB をスタブにした単体確認（php:7.4-cli。追加した表の全項目で、権限があれば真・無関係の権限だけなら偽・未知の名前は例外、`canExecuteModule()` と `getExecutableModules()` が、制限なし・所属グループ・複数グループ・所属者のいないグループ・所属なし・管理者・`exec_module` なし・`use_udperms` 無効で期待どおり、M2・M3 のエレメントのメソッドの動きは同じ）と、Docker（名前 `evo-m4check`）での入口の記録の前後比較と、a=106 の右クリックのブラウザ操作（行ごとに「実行」が有効・無効に切り替わり、押すと実行できる）
 - M6: ブランチ `refactor/1357-m6-permission-dependencies`（origin/main 2614cb348 から）。計画は 2026-12-07。既定のロールへの当て込みは、各版の SQL（今の `install/sql/default_settings.sql`・`default_settings_custom.sql`、`release-1.0.15J` の `install/sql/new_setvalues.sql`・`new_override.sql`、`release-1.0.22J`・`release-1.0.23J`・`release-1.2.6J` の `install/sql/default_settings.sql`・`default_settings_custom.sql`）を `git show <タグ>:<パス>` で取り出し、INSERT を列名ごとに読んで表を当てた（作業用のスクリプトはリポジトリの外。単体確認の (c) が同じことを今の SQL で確かめる）
-- M0 の記録: 16,840 行（利用者×V0・V1 の入口と処理）。スクリプトと出力はリポジトリの外のジョブの一時ディレクトリに置いていたが、2026-12-07 の時点で残っていない（取り直すときは Concrete Steps の M0 の 5 で作る。M6 は使わない）。観測された食い違いは Surprises のとおり。新しく見つかった食い違い: モジュールの実行のグループの判定が働いていなかった（#1408）、エレメントの管理（a=76）はエレメントの権限が無くても開く、新規作成の権限だけのロールは入口がすべて出るのに保存で断られる。
+- M7a〜M10 のブランチ名は Concrete Steps の各節。PR は作ったときにここに足す
+- M0 の記録: 16,840 行（利用者×V0・V1 の入口と処理）。スクリプトと出力はリポジトリの外のジョブの一時ディレクトリに置いていたが、2026-12-07 の時点で残っていない（作り方は、この版の前の計画の Concrete Steps の M0。M6 は使わない）。観測された食い違いは Surprises のとおり。新しく見つかった食い違い: モジュールの実行のグループの判定が働いていなかった（#1408）、エレメントの管理（a=76）はエレメントの権限が無くても開く、新規作成の権限だけのロールは入口がすべて出るのに保存で断られる。
 
 ## Interfaces and Dependencies
 
-- `ManagerAPI`（`manager()`）: 足すメソッドは公開のメソッドとし、モジュール・プラグインからも呼べる。既存の `isAdmin()`・`bypassesDocumentGroups()`・`canCreateDocumentUnder()` などの意味は、M7（D4）まで変えない。
-- `ManagerAPI` の M6 で足すもの: `permissionDependencies(): array`（権限 → 直接要る権限の一覧）、`normalizeRolePermissions(array $permissions): array`（`['permissions' => array, 'removed' => string[]]`。DB に触れない）。ロールの値を書く外部のコード（ロールを作るプラグイン・CLI など）も、書く前にこれを通す（`permissions.md` に書く）。
-- システム設定 `role_permission_removals`（M6 のマイグレーションが書き、設定の確認が読む。JSON の配列で、要素は `id`・`name`・`removed`）。
-- `DocAPI`（`evo()->doc`）: `can*Doc()` を M3 で整理する。同梱では `action_buttons.php` と `resources_list.static.php` だけが呼ぶ。
-- `DocumentParser::checkPermissions()`・`managerBypassesDocumentGroups()`: M7 まで変えない。
-- 同梱のモジュール・プラグイン: DocManager（`dm_backend.class.php`。M2）、QuickManager（`assets/plugins/qm/`。M1 の印の計算、M7 の管理者の判定）、ManagerManager（`mm.inc.php:86` がロール ID を読む。M8 で確かめる）、WebLogin（`assets/snippets/weblogin/`。M9）。
-- DB: M1 は結びつきへの JOIN の UPDATE（MariaDB 11・MySQL 5.7・8.0、MyISAM で確かめた。5.5 は未確認で M10 で扱う）。M6・M7（・D4 (c)・D7 (c)）はマイグレーション。
-- 依存するタスク: 「文書グループの絞り込みを受けない管理者の判定をそろえる」（#1338 ほか。main に入っている）、#1394（#1405 でマージ済み）。
+- `ManagerAPI`（`manager()`）に足す公開のもの: M7a の `limitRolePermissions(array $permissions, array $current): array`・`canGrantRole(array $role): bool`、M8 の `PROTECTED_ROLE_ID`・`isProtectedRole($roleId): bool`。M6 の `permissionDependencies()`・`normalizeRolePermissions()` はそのまま使う。
+- 意味が変わる公開のもの（M7b）: `bypassesDocumentGroups()` と、それを使う `restrictsByDocumentGroups()`・`isAllowroot()`・`canPlaceAtRoot()`・`canAccessDocument()`、`DocumentParser::checkPermissions()`・`managerBypassesDocumentGroups()`。`save_role` を持ち管理者でない人についてだけ、結果が変わる。外部のコードが呼んでいても、名前と引数は変わらない。
+- システム設定: `role_document_groups`（M7b のマイグレーションが書き、設定の確認が読む）と `_hide_configcheck_role_document_groups`。M6 の `role_permission_removals` とは別に持つ（外した権限ではないため）。
+- プラグインのイベント（`OnBeforeUserFormSave`・`OnUserFormSave` など）の呼ぶ順と値は変えない。ロールや利用者を DB に直接書く外部のコードには、M7a の制限は掛からない。
+- 同梱の要素: Ditto・Wayfinder・DocManager は `documentAccessCondition()`・`isAdmin()` を通るので、M7b に追随する。QuickManager・ManagerManager のロールの ID の指定は変えない。WebLogin は M9 で説明だけ。
+- DB: 列の追加・変更は無い。マイグレーションは M7b の 1 本。
+- 依存するタスク: 無し。#2327（エレメントのゴミ箱）とは同じファイルに触れるだけ。
