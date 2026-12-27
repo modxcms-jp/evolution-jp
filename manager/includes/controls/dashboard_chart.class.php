@@ -14,7 +14,7 @@ final class ManagerDashboardChart
     private const DONUT_GAP = 1.5;
 
     /** 棒グラフの高さ（px） */
-    private const PLOT_HEIGHT = 80;
+    private const PLOT_HEIGHT = 48;
 
     /**
      * 全体に占める割合のドーナツと、件数つきの凡例。件数が 0 の部分も凡例には出す

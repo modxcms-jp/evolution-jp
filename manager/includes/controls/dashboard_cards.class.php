@@ -14,7 +14,7 @@ require_once __DIR__ . '/../system_log.viewer.inc.php';
 final class ManagerDashboardCards
 {
     /** 「最近編集したリソース」に出す件数 */
-    private const RECENT_LIMIT = 6;
+    private const RECENT_LIMIT = 5;
 
     /** ログイン中とみなす、最後の操作からの秒数 */
     private const ONLINE_SECONDS = 1200;
