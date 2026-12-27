@@ -231,6 +231,7 @@ return [
     "element_op_continue_unpublish" => 'Unpublish the remaining %1$d',
     "element_op_continue_category" => 'Change category of the remaining %1$d',
     "element_op_continue_all_delete" => 'Delete %1$d',
+    "element_op_confirm_values" => '"%1$s" has values in %2$d resource(s). Deleting it also moves the values to the trash. Delete it?',
     "element_op_stopped" => 'Stopped by an error after %2$d of %1$d item(s) were done. The rest were not changed.',
     "element_op_page_problems" => 'These items in %s cannot be processed.',
     "element_op_page_tmplvar_values" => 'These template variables have values. Deleting them also moves the values to the trash.',

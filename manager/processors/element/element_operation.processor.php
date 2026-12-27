@@ -4,8 +4,10 @@
 // POST: batch[]（エレメントの id）、to_category（カテゴリーの変更だけ）、force（確認の画面から。テンプレート変数の値の確認だけを省く）。
 // 操作できないもの（使用中・編集中など）が混ざるときと、値のあるテンプレート変数を消すときは、何も変えずに確認の画面を出す。
 // format=json を付けると、画面を移らずに結果を JSON（ok・message・reload）で返す（エレメントツリーの行のメニュー。element-tree.js）。
-// このときは確認の画面を出さず、操作できないものが 1 つでもあれば、何も変えずに理由を返す（削除には使わない）。
+// このときは確認の画面を出さず、操作できないものが 1 つでもあれば、何も変えずに理由を返す。
 // reload: true なら、受け取った側が管理画面ごと読み直して、message を知らせる。
+// 値のあるテンプレート変数の削除は、何も変えずに ok: false・confirm: true で確認の文を返す（force を付けて送り直すと消す）。
+// 削除できたときの undo は、「元に戻す」が POST する URL（ゴミ箱へ移した行が無ければ空文字）。
 // 管理操作ログは 1 件ごとに書くので、index.php の末尾の ID の無い 1 行は書かない（index.php の記録しない番号）
 if (!isset($modx) || !evo()->isLoggedin()) {
     exit;
@@ -26,7 +28,12 @@ if ($type === '' || $op === '') {
 }
 $definition = EvoElementTypes::get($type);
 $operation = $operations[$op];
+$asJson = get_choicevar('format', ['json'], '') === 'json';
 if (!isset(EvoElementOperation::available($type)[$op])) {
+    if ($asJson) {
+        elementOperationJson(false, lang('access_permission_denied'));
+        return;
+    }
     alert()->setError(3);
     alert()->dumpError();
 }
@@ -38,7 +45,6 @@ if (!$ids) {
 
 $noun = lang($definition['title']);
 $opLabel = lang($operation['label']);
-$asJson = $op !== 'delete' && get_choicevar('format', ['json'], '') === 'json';
 $returnUrl = EvoElementList::returnUrl($type, !empty($operation['refresh']));
 
 $category = 0;
@@ -69,6 +75,16 @@ $operable = array_values(array_diff($ids, array_keys($problems)));
 $usage = [];
 if ($op === 'delete' && $type === 'tmplvar' && $operable && !post_boolvar('force')) {
     $usage = EvoElementOperation::tmplvarUsage($operable);
+}
+if ($asJson && $usage) {
+    // エレメントツリーの削除は 1 件ずつ
+    $id = (int) array_key_first($usage);
+    elementOperationJson(
+        false,
+        sprintf(lang('element_op_confirm_values'), EvoElementOperation::names($type, [$id])[$id] ?? '', $usage[$id]),
+        ['confirm' => true]
+    );
+    return;
 }
 
 // 理由の一覧（ID・名前・理由）。名前は見つかったものだけ
@@ -183,7 +199,11 @@ if ($asJson) {
         elementOperationJson(false, sprintf(lang('element_op_stopped'), count($operable), $done));
         return;
     }
-    elementOperationJson(true, sprintf(lang($operation['notice']), $done, $noun), !empty($operation['refresh']));
+    $extra = ['reload' => EvoElementTypes::reloadsManager($type, $op)];
+    if ($op === 'delete') {
+        $extra['undo'] = $trashIds ? EvoElementTrashList::undoUrl($type, $trashIds, ['format' => 'json']) : '';
+    }
+    elementOperationJson(true, sprintf(lang($operation['notice']), $done, $noun), $extra);
     return;
 }
 if ($done < count($operable)) {
@@ -198,8 +218,8 @@ if ($done) {
 }
 header('Location: ' . $returnUrl);
 
-function elementOperationJson(bool $ok, string $message, bool $reload = false): void
+function elementOperationJson(bool $ok, string $message, array $extra = []): void
 {
     header('Content-Type: application/json; charset=UTF-8');
-    echo js_value(['ok' => $ok, 'message' => $message, 'reload' => $reload]);
+    echo js_value($extra + ['ok' => $ok, 'message' => $message, 'reload' => false]);
 }

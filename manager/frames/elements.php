@@ -26,6 +26,7 @@ $elementTreeConfig = [
         'failed' => lang('element_tree_failed'),
         'category' => lang('element_op_category_choose'),
         'name' => lang('name'),
+        'undo' => lang('notice_undo'),
     ],
     // ゴミ箱の画面で戻したあとも行を取り直す。ボタンの見た目は、件数を行の応答で受けて element-tree.js が書き換える
     'trash' => [
@@ -57,7 +58,7 @@ foreach ($elementTypes as $type) {
     // 行のメニュー。項目は種類と権限で違うので、種類ごとに 1 つ描く。確認の文の {name} は element-tree.js が名前に置き換える
     $rowMenu = new ContextMenu("evoElementRowMenu-{$type}", 180);
     $rowMenu->addTitle();
-    $rowMenu->addItems(EvoElementList::menuItems($type, EvoElementList::treeMenuOperations($type), true), 'EvoElementTree.menu');
+    $rowMenu->addItems(EvoElementList::menuItems($type, EvoElementTypes::operations($type), true), 'EvoElementTree.menu');
     $elementRowMenus .= $rowMenu->render();
     $elementTreeConfig['menu'][$type] = ['hide' => EvoElementList::menuHide($type), 'operations' => [
         'duplicate' => [
@@ -66,12 +67,12 @@ foreach ($elementTypes as $type) {
             'confirm' => sprintf(lang('element_list_confirm_duplicate'), '{name}'),
         ],
     ]];
-    foreach (EvoElementList::treeMenuOperations($type) as $name => $operation) {
+    foreach (EvoElementTypes::operations($type) as $name => $operation) {
         $elementTreeConfig['menu'][$type]['operations'][$name] = [
             'url' => EvoFormFlow::url(['a' => 144, 'type' => $type, 'op' => $name, 'format' => 'json']),
             'title' => lang($operation['label']),
             'confirm' => isset($operation['confirm_one']) ? sprintf(lang($operation['confirm_one']), '{name}') : '',
-            'reload' => !empty($operation['refresh']),
+            'reload' => EvoElementTypes::reloadsManager($type, $name),
         ];
     }
 }

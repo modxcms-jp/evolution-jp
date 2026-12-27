@@ -367,6 +367,12 @@ final class EvoElementTypes
         return $operations;
     }
 
+    /** 操作のあとに管理画面ごと読み直すか（operations() の refresh が真で、その種類の読み直すものが画面全体） */
+    public static function reloadsManager(string $type, string $op): bool
+    {
+        return !empty(self::operations($type)[$op]['refresh']) && (self::get($type)['refresh'] ?? null) === 'reload';
+    }
+
     /**
      * 一覧の画面の番号（EvoFormFlow の close）から種類を引く。一覧を持つ種類の番号でなければ null
      */
