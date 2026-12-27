@@ -27,8 +27,14 @@ $elementTreeConfig = [
         'category' => lang('element_op_category_choose'),
         'name' => lang('name'),
     ],
-    // ゴミ箱の画面で戻したあとも行を取り直す。項目の文は、件数を行の応答で受けて element-tree.js が書き換える
-    'trash' => ['screen' => EvoElementTrashList::SCREEN, 'label' => lang('element_trash_link')],
+    // ゴミ箱の画面で戻したあとも行を取り直す。ボタンの見た目は、件数を行の応答で受けて element-tree.js が書き換える
+    'trash' => [
+        'screen' => EvoElementTrashList::SCREEN,
+        'url' => EvoElementTrashList::url(),
+        'label' => lang('element_trash_link'),
+        'icon' => style('empty_recycle_bin'),
+        'iconEmpty' => style('empty_recycle_bin_empty'),
+    ],
 ];
 $elementRowMenus = '';
 $elementMenu = (new ContextMenu('evoElementMenu', 180))->forButton();
@@ -73,15 +79,6 @@ if (manager()->canOpenRoute(143)) {
     $elementMenu->addLink(lang('categories'), EvoFormFlow::closeUrl('category'));
     $hasElementMenu = true;
 }
-if (EvoElementTrashList::types()) {
-    $trashCount = EvoElementTrashList::total();
-    $elementMenu->addLink(
-        sprintf(lang('element_trash_link'), $trashCount),
-        EvoElementTrashList::url(),
-        ['data-element-trash' => ''] + ($trashCount ? [] : ['style' => 'display:none'])
-    );
-    $hasElementMenu = true;
-}
 ?>
 <section id="elementPane" data-sidebar-view="elements" data-tree-config="<?= hsc(json_encode($elementTreeConfig)) ?>" aria-label="<?= hsc(lang('elements')) ?>" hidden>
 <?php if ($elementTypes) { ?>
@@ -89,6 +86,9 @@ if (EvoElementTrashList::types()) {
         <div class="tree-toolbar sidebar-heading">
             <span class="sidebar-heading__title"><?= hsc(lang('elements')) ?></span>
             <button type="button" class="treeButton sidebar-heading__menu" id="elementRefresh" aria-label="<?= hsc(lang('element_tree_refresh')) ?>" title="<?= hsc(lang('element_tree_refresh')) ?>"><?= style('refresh_tree') ?></button>
+            <?php if (EvoElementTrashList::types()) { ?>
+                <a id="elementTrash"></a>
+            <?php } ?>
             <?php if ($hasElementMenu) { ?>
                 <button type="button" class="treeButton sidebar-heading__menu" <?= $elementMenu->buttonAttributes() ?> aria-label="<?= hsc(lang('row_menu')) ?>" title="<?= hsc(lang('row_menu')) ?>"><span aria-hidden="true">…</span></button>
                 <?= $elementMenu->render() ?>
