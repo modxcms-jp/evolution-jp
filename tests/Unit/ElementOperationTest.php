@@ -24,7 +24,9 @@ final class ElementOperationTest extends TestCase
     public function testParentTemplateIsBlockedUnlessItsChildrenAreDeletedToo(): void
     {
         $method = new ReflectionMethod(EvoElementOperation::class, 'blockedParents');
-        $method->setAccessible(true);
+        if (PHP_VERSION_ID < 80100) {
+            $method->setAccessible(true);
+        }
         $blocked = static function (array $ids, array $children) use ($method): array {
             return $method->invoke(null, $ids, $children);
         };
