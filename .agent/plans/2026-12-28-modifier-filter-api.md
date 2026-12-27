@@ -22,7 +22,7 @@
 - `summary`・`wordwrap`・`getimage` は、同名の部品（`extenders/modifiers/mdf_*.inc.php`）が先に見つかるので、タグからは `switch` の `case` に届かない。`smart_desc`・`smart_description` は届く。
 - `getValueFromPreset()` の `url_decode` は、存在しない PHP の関数を呼ぶ。`urldecode` とは `_` の有無だけが違う。
 - `.github/validation/tag-regression/modifier.json` は構文・条件・入れ子が中心で、組み込みの大半は記録が無い。
-- M4: `esc` 修飾子は `[`・`]` だけを文字参照にし、`{`・`}` を残す。値に `{{チャンク}}` があると、`:esc` を当ててもページの解析で展開される。文書では `hsc_for_tpl()` を案内した。
+- M4: `esc` 修飾子は `[`・`]` だけを文字参照にし、`{`・`}` を残す。値に `{{チャンク}}` があると、`:esc` を当ててもページの解析で展開される。文書では `hsc_for_tpl()` を案内した。#2473 で `{`・`}` も文字参照にした。
 
 ## Decision Log
 

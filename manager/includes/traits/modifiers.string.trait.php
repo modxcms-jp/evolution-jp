@@ -21,8 +21,8 @@ trait ModifiersStringTrait
             case 'esc':
             case 'escape':
                 return str_replace(
-                    ['[', ']', '`'],
-                    ['&#91;', '&#93;', '&#96;'],
+                    ['[', ']', '{', '}', '`'],
+                    ['&#91;', '&#93;', '&#123;', '&#125;', '&#96;'],
                     evo()->hsc($value, ENT_QUOTES)
                 );
             case 'sql_escape':

@@ -102,7 +102,7 @@ evo()->filter($n)->apply('%', 2)->then('偶数')->else('奇数')->get();
 `filter()` の結果はエスケープされていない。
 
 - ページの解析に戻らない場所（モジュールの画面、`exit` する前の出力など）の HTML に出すときは、最後に `hsc()` を当てる
-- スニペットの戻り値・プレースホルダー・チャンクに入れる値など、あとでページの解析に戻る場所に出すときは、結果を `hsc_for_tpl()`（`manager/includes/helpers.php`）に通す（`hsc_for_tpl(evo()->filter($input)->limit(100)->get())`）。`hsc()` ではタグの記号が残り、値に入っていたタグが展開される。`esc()` は `[`・`]` を文字参照にするが `{`・`}` は残すので、`{{チャンク}}` が展開される
+- スニペットの戻り値・プレースホルダー・チャンクに入れる値など、あとでページの解析に戻る場所に出すときは、結果を `hsc_for_tpl()`（`manager/includes/helpers.php`）に通す（`hsc_for_tpl(evo()->filter($input)->limit(100)->get())`）。最後の修飾子に `esc()` を当てても同じで、こちらは `` ` `` も文字参照にする。`hsc()` ではタグの記号が残り、値に入っていたタグが展開される
 - HTML を足す修飾子（`tpl`・`then`・`nl2br` など）を使うときは、結果に通すと足した HTML まで文字になるので、値を先に通す（`evo()->filter(hsc_for_tpl($input))->tpl('<b>%s</b>')->get()`）
 - `setvar`・`csstohead`・`htmltohead`・`htmltobottom`・`jstohead`・`jstobottom` は、値をページへ渡す。渡した値のタグは、あとのページの解析で展開されうるので、利用者の入力は、渡す前に `hsc_for_tpl()` に通す
 
