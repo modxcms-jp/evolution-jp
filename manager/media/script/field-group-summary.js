@@ -7,17 +7,18 @@
 (function () {
     'use strict';
 
-    // 欄の名前。欄が見えていなければ空文字
-    function fieldName(row) {
+    // 欄の名前。欄が見えていなければ空文字。shown は、まとまりの中の見えている入力欄（親の行ごと隠れた、入れ子の欄は入らない）
+    function fieldName(row, shown) {
         const title = Evo.fieldPart(row.dataset.field, 'title');
-        const shown = Evo.shownFieldControls(row).some(el => el.closest('[data-field]') === row);
-        return title && shown ? title.textContent.trim() : '';
+        return title && shown.some(el => el.closest('[data-field]') === row) ? title.textContent.trim() : '';
     }
 
     function refresh() {
         document.querySelectorAll('details[data-field-group] > summary [data-group-summary]').forEach(function (output) {
-            const rows = output.closest('details').querySelectorAll('[data-field]:not([data-field=""])');
-            output.textContent = Array.from(rows, fieldName).filter(Boolean).join(' ・ ');
+            const group = output.closest('details');
+            const rows = group.querySelectorAll('[data-field]:not([data-field=""])');
+            const shown = Evo.shownFieldControls(group);
+            output.textContent = Array.from(rows, row => fieldName(row, shown)).filter(Boolean).join(' ・ ');
         });
     }
 
