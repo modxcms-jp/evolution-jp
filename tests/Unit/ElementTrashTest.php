@@ -68,7 +68,9 @@ final class ElementTrashTest extends TestCase
     private function call(string $method, array $args)
     {
         $reflection = new ReflectionMethod(EvoElementTrash::class, $method);
-        $reflection->setAccessible(true);
+        if (PHP_VERSION_ID < 80100) {
+            $reflection->setAccessible(true);
+        }
         return $reflection->invokeArgs(null, $args);
     }
 }
