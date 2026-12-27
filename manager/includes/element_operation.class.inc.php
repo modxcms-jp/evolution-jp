@@ -25,7 +25,7 @@ final class EvoElementOperation
      * メソッドは「まだ理由の付いていない id の配列」を受け取り、id => 理由の文を返す
      */
     private const CHECKS = [
-        'template' => ['delete' => ['templateInUse', 'templateIsDefault']],
+        'template' => ['delete' => ['templateInUse', 'templateIsDefault', 'templateIsParent']],
         'plugin' => ['enable' => ['pluginNameTaken']],
     ];
 
@@ -238,6 +238,58 @@ final class EvoElementOperation
     }
 
     /**
+     * 子のテンプレートが残るので削除できないテンプレートの id => 子の数。
+     * $ids は一緒に削除するもので、子も削除できるなら、その親は断らない
+     *
+     * @param int[] $ids
+     * @return array<int, int>
+     */
+    public static function templateParents(array $ids): array
+    {
+        if (!$ids) {
+            return [];
+        }
+        $rs = db()->select(
+            'id, parent',
+            '[+prefix+]site_templates',
+            'parent IN (' . self::idList($ids) . ') AND id<>parent'
+        );
+        $children = [];
+        while ($row = db()->getRow($rs)) {
+            $children[(int) $row['parent']][] = (int) $row['id'];
+        }
+        return self::blockedParents($ids, $children);
+    }
+
+    /**
+     * @param int[] $ids 一緒に削除するもの
+     * @param array<int, int[]> $children 親の id => 子の id
+     * @return array<int, int> 削除できない親の id => 子の数
+     */
+    private static function blockedParents(array $ids, array $children): array
+    {
+        $blocked = [];
+        $deletable = array_flip($ids);
+        do {
+            $changed = false;
+            foreach ($children as $parent => $childIds) {
+                if (!isset($deletable[$parent])) {
+                    continue;
+                }
+                foreach ($childIds as $child) {
+                    if (!isset($deletable[$child])) {
+                        unset($deletable[$parent]);
+                        $blocked[$parent] = count($childIds);
+                        $changed = true;
+                        break;
+                    }
+                }
+            }
+        } while ($changed);
+        return $blocked;
+    }
+
+    /**
      * テンプレート変数の id => 値のあるリソースの数。値の無いものは含まれない（権限で絞らない）
      *
      * @param int[] $ids
@@ -333,6 +385,16 @@ final class EvoElementOperation
             if (self::isDefaultTemplate($id)) {
                 $problems[$id] = lang('element_op_problem_default');
             }
+        }
+        return $problems;
+    }
+
+    /** @param int[] $ids */
+    private static function templateIsParent(array $ids): array
+    {
+        $problems = [];
+        foreach (self::templateParents($ids) as $id => $count) {
+            $problems[$id] = sprintf(lang('element_op_problem_parent'), $count);
         }
         return $problems;
     }

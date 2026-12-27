@@ -20,4 +20,18 @@ final class ElementOperationTest extends TestCase
             }
         }
     }
+
+    public function testParentTemplateIsBlockedUnlessItsChildrenAreDeletedToo(): void
+    {
+        $method = new ReflectionMethod(EvoElementOperation::class, 'blockedParents');
+        $method->setAccessible(true);
+        $blocked = static function (array $ids, array $children) use ($method): array {
+            return $method->invoke(null, $ids, $children);
+        };
+
+        $this->assertSame([], $blocked([1, 2], [1 => [2]]));
+        $this->assertSame([1 => 1], $blocked([1], [1 => [2]]));
+        // 孫が残ると、子も、その親も削除できない
+        $this->assertSame([2 => 1, 1 => 1], $blocked([1, 2], [1 => [2], 2 => [3]]));
+    }
 }

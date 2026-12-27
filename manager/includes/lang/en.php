@@ -189,6 +189,7 @@ return [
     "notice_element_category" => 'Changed the category of %1$d item(s) in %2$s.',
     "element_op_problem_in_use" => 'Used by %d resource(s).',
     "element_op_problem_default" => 'This is the default template in the global settings.',
+    "element_op_problem_parent" => 'Parent of %d template(s).',
     "element_op_problem_plugin_name" => 'An enabled plugin with the same name exists.',
     "element_op_problem_plugin_name_selected" => 'The selection contains another plugin with the same name.',
     "element_op_problem_missing" => 'Not found. It may have been deleted already.',

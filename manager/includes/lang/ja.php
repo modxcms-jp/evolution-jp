@@ -191,6 +191,7 @@ return [
     "notice_element_category" => '%1$d 件の%2$sのカテゴリーを変更しました。',
     "element_op_problem_in_use" => '%d 件のリソースで使われています。',
     "element_op_problem_default" => 'グローバル設定の既定のテンプレートです。',
+    "element_op_problem_parent" => '%d 件のテンプレートの親になっています。',
     "element_op_problem_plugin_name" => '同じ名前の有効なプラグインがあります。',
     "element_op_problem_plugin_name_selected" => '選んだ中に、同じ名前のプラグインがあります。',
     "element_op_problem_missing" => '見つかりません。すでに削除されている可能性があります。',
