@@ -20,17 +20,21 @@ function pathOf(node) {
 
 /**
  * @param {object} ctx
- * @param {HTMLElement} ctx.treeEl - ツリーを描く、縦にスクロールする箱
+ * @param {HTMLElement} ctx.treeEl - ツリーを描く箱
+ * @param {string} [ctx.pane] - 縦にスクロールする箱のセレクター(省くと treeEl)
+ * @param {string} [ctx.bar] - その上端に貼り付いた帯のセレクター
+ * @param {string} [ctx.openKey] - 開いているフォルダーを覚える localStorage の鍵(省くと覚えない)
  * @param {string} ctx.label - 読み上げの名前
  * @param {string} ctx.rootLabel - ルートの行の名前(ルートのフォルダの名前)
  * @param {(path: string) => Promise<{folders}>} ctx.fetchFolders - foldersOnly=1でのlist取得
- * @param {(path: string) => void} ctx.onNavigate
+ * @param {(path: string) => (boolean|void)} ctx.onNavigate - false を返すと、選んだ見た目を変えない
  * @param {(dest: string, names: string[], sourceFolder: string) => void} ctx.onDropMove
- * @returns {{show: Function, destroy: Function}} show(folder, folders): 一覧を読んだフォルダーを選び、その子を合わせる
+ * @returns {{show: Function, load: Function, clear: Function, destroy: Function}}
+ *   show(folder, folders): 一覧を読んだフォルダーを選び、その子を合わせる / load(): 一覧を出さずに、ルートの子を取る / clear(): どのフォルダーも選んでいない状態にする
  */
 export function createTree(ctx) {
-    var id = 'evoFolderTree' + (++count);
     var treeEl = ctx.treeEl;
+    var id = treeEl.id || 'evoFolderTree' + (++count);
     var boxCount = 0;
     // 一覧に出ているフォルダーと、その子のフォルダー。一覧をまだ読んでいなければ null
     var shown = null;
@@ -42,19 +46,24 @@ export function createTree(ctx) {
         '<div id="' + id + 'Root" role="group">' + nodeHtml(ctx.rootLabel, '', true) + '</div></div></div>';
 
     var rows = window.EvoTree.create({
-        pane: '#' + id,
+        pane: ctx.pane || '#' + id,
+        bar: ctx.bar,
         root: '#' + id + 'Root',
         load: loadChildren,
         loaded: function (node) {
             node.dataset.loaded = '1';
             bindRows(rows.boxOf(node));
+            restoreOpen(rows.boxOf(node));
             if (revealing) {
                 reveal();
             }
         },
-        changed: dropFailures,
+        changed: function () {
+            dropFailures();
+            saveOpen();
+        },
         activate: function (node) {
-            ctx.onNavigate(pathOf(node));
+            return ctx.onNavigate(pathOf(node));
         },
         current: function () { return shown && keyOf(shown.folder); }
     });
@@ -99,6 +108,40 @@ export function createTree(ctx) {
         });
     }
 
+    function savedOpen() {
+        try {
+            return JSON.parse(localStorage.getItem(ctx.openKey)) || [];
+        } catch (e) {
+            return [];
+        }
+    }
+
+    // 閉じたフォルダーの中は、まだ行が無いことがある。画面にある行の分だけを書き換え、ほかの鍵は残す
+    function saveOpen() {
+        if (!ctx.openKey) {
+            return;
+        }
+        var drawn = new Set(Array.from(treeEl.querySelectorAll('.tree-node'), function (node) { return node.dataset.id; }));
+        var keys = savedOpen().filter(function (key) { return !drawn.has(key); })
+            .concat(rows.openNodes().map(function (node) { return node.dataset.id; }));
+        try {
+            localStorage.setItem(ctx.openKey, JSON.stringify(keys));
+        } catch (e) {
+            // 覚えられなくても、今の画面では開閉できる
+        }
+    }
+
+    // 描いたばかりの行のうち、前に開いていたものを開く。1 つ開くたびに saveOpen() が書き換えるので、先に全部選ぶ
+    function restoreOpen(box) {
+        if (!ctx.openKey) {
+            return;
+        }
+        var keys = new Set(savedOpen());
+        Array.from(box.children).filter(function (node) {
+            return keys.has(node.dataset.id) && rows.canOpen(node);
+        }).forEach(rows.open);
+    }
+
     // 取れなかったときは、その場所に理由の行を出す（閉じれば消し、開き直したら取り直す）
     function loadChildren(node) {
         var path = pathOf(node);
@@ -107,7 +150,7 @@ export function createTree(ctx) {
                 return nodeHtml(folder.name, joinPath(path, folder.name), folder.hasChildren);
             }).join('');
         }, function (err) {
-            return '<div class="tree-row is-leaf" data-load-failed><span class="emptyNode evo-fb-error">' + escapeHtml(loadFailureMessage(err)) + '</span></div>';
+            return '<div class="tree-row is-leaf" data-load-failed><span class="emptyNode">' + escapeHtml(loadFailureMessage(err)) + '</span></div>';
         });
     }
 
@@ -145,6 +188,7 @@ export function createTree(ctx) {
         // 並びが同じなら触らない（動かすだけでも、行のフォーカスが外れる）
         if (children.length !== box.childNodes.length || children.some(function (child, i) { return child !== box.childNodes[i]; })) {
             box.replaceChildren.apply(box, children);
+            restoreOpen(box);
         }
         node.dataset.loaded = '1';
         setHasChildren(node, folders.length > 0);
@@ -184,17 +228,33 @@ export function createTree(ctx) {
             rows.select(rows.labelOf(rows.rowOf(node)));
             rows.scrollTo(rows.rowOf(node));
         } else {
-            treeEl.querySelectorAll('.treeNodeSelected').forEach(function (el) {
-                el.classList.replace('treeNodeSelected', 'treeNode');
-            });
+            unselect();
         }
         rows.rowsChanged();
+    }
+
+    function unselect() {
+        treeEl.querySelectorAll('.treeNodeSelected').forEach(function (el) {
+            el.classList.replace('treeNodeSelected', 'treeNode');
+        });
     }
 
     return {
         show: function (folder, folders) {
             shown = { folder: folder, folders: folders };
             reveal();
+        },
+        load: function () {
+            var root = findNode('');
+            if (!root.dataset.loaded && !rows.isLoading(root)) {
+                rows.open(root);
+            }
+        },
+        clear: function () {
+            shown = null;
+            revealing = false;
+            unselect();
+            rows.rowsChanged();
         },
         destroy: rows.destroy
     };

@@ -154,7 +154,7 @@
         cursor: pointer;
     }
 
-    #elementHolder {
+    :is(#elementHolder, #fileTree) {
         padding-block-start: 6px;
         line-height: 1.3em;
         cursor: default;

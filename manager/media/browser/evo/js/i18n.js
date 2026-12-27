@@ -3,8 +3,9 @@
 
 var messages = {};
 
+// 足し合わせる(サイドバーのツリーと画面は同じ表を使い、渡す文言の範囲が違う)
 export function setMessages(obj) {
-    messages = obj || {};
+    Object.assign(messages, obj);
 }
 
 export function t(key, ...args) {

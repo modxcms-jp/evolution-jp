@@ -6,6 +6,7 @@ import { registerEntry } from '../filebrowser.js';
 import { t } from './i18n.js';
 import { apiUrl, failureMessage, fetchJson, loadFailureMessage, postForm } from './api.js';
 import { createTextEditor } from './textEditor.js';
+import { attach } from './sidebarTree.js';
 
 function extensionOf(name) {
     var dot = String(name).lastIndexOf('.');
@@ -113,6 +114,7 @@ function openByContent(entry, host) {
 }
 
 var behaviors = {
+    createTree: attach,
     itemActions: ['open', 'download'],
     openFile: function (entry, host) {
         if (isTextFile(host.config, entry.name)) {

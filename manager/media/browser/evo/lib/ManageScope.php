@@ -107,9 +107,9 @@ class ManageScope implements BrowserScope
      * ツリーとパンくずの一番上の名前(ルートのフォルダの名前。ルートが / のときは /)。
      * basename() は PHP 7.4 でロケールによってマルチバイトの名前を崩すことがあるため使わない
      */
-    public function rootLabel()
+    public static function rootName(DocumentParser $modx)
     {
-        $root = PathGuard::normalize($this->baseDir());
+        $root = PathGuard::normalize(self::rootPath($modx));
         if ($root === false) {
             return '/';
         }
@@ -117,6 +117,11 @@ class ManageScope implements BrowserScope
         $label = $pos === false ? $root : substr($root, $pos + 1);
 
         return $label === '' ? '/' : $label;
+    }
+
+    public function rootLabel()
+    {
+        return self::rootName($this->modx);
     }
 
     public function downloadName()
