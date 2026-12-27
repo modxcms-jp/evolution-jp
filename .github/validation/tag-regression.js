@@ -406,7 +406,7 @@ function logSizes(root) {
 
 // ログの 1 行を、比べる形にする。
 //   level    レベル
-//   message  メッセージ
+//   message  メッセージ（その要求の User-Agent は、実行ごとに変わるので %ua% に置き換える）
 //   chain    循環を止めたときの展開の順（context.chain）
 // PHP の例外の記録は、メッセージの代わりに例外のクラス（exception）を持つ（メッセージの言い回しが PHP の版で違う）
 function logEntry(entry) {
@@ -415,7 +415,8 @@ function logEntry(entry) {
     if (context.exception && context.exception.class) {
         shaped.exception = context.exception.class;
     } else {
-        shaped.message = String(entry.message);
+        const agent = (context.request || {}).ua;
+        shaped.message = agent ? String(entry.message).split(agent).join('%ua%') : String(entry.message);
     }
     if (Array.isArray(context.chain)) {
         shaped.chain = context.chain;
