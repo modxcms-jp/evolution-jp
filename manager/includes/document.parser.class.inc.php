@@ -49,7 +49,6 @@ class DocumentParser
     public $userConfig = [];
     // 利用者ごとの設定を重ねる前のシステム設定（getSettings()。systemConfig() で読む）
     private $systemConfig = [];
-    public $rs;
     public $result;
     public $sql;
     public $table_prefix;

@@ -142,6 +142,14 @@ function dbreg_cases(): array
         return db()->getRow("SELECT 1+1 AS i, 1.50 AS d, 1e3 AS f, NULL AS n, COUNT(*) AS c, SUM(id) AS s, AVG(id) AS a FROM "
             . db()->replaceFullTableName(DBREG_TABLE));
     };
+    // 桁の多い小数と、指数の表し方
+    $cases['row-doubles'] = static function () {
+        dbreg_must('INSERT INTO ' . DBREG_TABLE . ' (id, c_float, c_double) VALUES (4, 0.1234567, 0.1234567890123456), (5, 1e20, 1e20), (6, 1e-7, -1e-7), (7, 16777216, 123456789012345680)');
+        return [
+            'columns' => db()->getRows(db()->select('c_float,c_double', DBREG_TABLE, 'id>3', 'id'), 'num'),
+            'expressions' => db()->getRow("SELECT 0.1e0 + 0.2e0 AS a, 1e0/3 AS b, SUM(c_text) AS c, 1e15 AS d FROM " . db()->replaceFullTableName(DBREG_TABLE) . ' WHERE id=2', 'num'),
+        ];
+    };
     $cases['seek'] = static function () {
         $rs = db()->select('id', DBREG_TABLE, '', 'id');
         $out = ['first' => db()->getValue($rs), 'count' => db()->count($rs)];
@@ -352,6 +360,52 @@ function dbreg_cases(): array
         $out['query_closed'] = db()->query('SELECT 1', false);
         $out['escape_reconnects'] = db()->escape("a'b");
         $out['connected'] = db()->isConnected();
+        $out['value'] = db()->getValue('SELECT 5');
+        dbreg_must("SET SESSION sql_mode='STRICT_TRANS_TABLES'");
+        return $out;
+    };
+    $cases['select-db'] = static function () {
+        $dbase = db()->dbase;
+        return [
+            'missing' => db()->select_db('dbreg_no_such_database'),
+            'errno' => db()->getLastErrorNo() !== 0,
+            'has_message' => db()->getLastError() !== '',
+            'still_usable' => db()->count(db()->select('id', DBREG_TABLE)),
+            'back' => db()->select_db($dbase),
+            'empty' => db()->select_db(''),
+            'current' => db()->getValue('SELECT DATABASE()') === $dbase,
+        ];
+    };
+    $cases['connection-charset'] = static function () {
+        $saved = db()->charset;
+        $variables = "SELECT @@character_set_client, @@character_set_results, @@character_set_connection = @@character_set_database";
+        try {
+            db()->charset = 'dbreg_none';
+            $out = ['unknown' => db()->applyConnectionCharset(), 'errno' => db()->getLastErrorNo()];
+            db()->charset = '';
+            $out['empty'] = db()->applyConnectionCharset();
+            db()->charset = 'latin1';
+            $out['latin1'] = [db()->applyConnectionCharset(), db()->getRow($variables, 'num')];
+        } finally {
+            db()->charset = $saved;
+            db()->applyConnectionCharset();
+        }
+        $out['restored'] = db()->getRow($variables, 'num')[0] === $saved;
+        return $out;
+    };
+    // ホスト名にポートを付けた接続
+    $cases['connect-port'] = static function () {
+        $host = db()->hostname;
+        $out = [];
+        foreach (['3306', '3999'] as $port) {
+            db()->disconnect();
+            db()->hostname = "{$host}:{$port}";
+            $out[$port] = (bool) db()->connect('', '', '', '', 2);
+            if (!db()->isConnected()) {
+                db()->hostname = $host;
+                db()->connect();
+            }
+        }
         $out['value'] = db()->getValue('SELECT 5');
         dbreg_must("SET SESSION sql_mode='STRICT_TRANS_TABLES'");
         return $out;

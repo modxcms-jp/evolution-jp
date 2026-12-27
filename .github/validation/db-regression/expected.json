@@ -6,6 +6,7 @@
     "row-duplicate-names": {"array":[["assoc",{"array":[["a","x"],["b","2"]]}],["num",{"array":[[0,"1"],[1,"2"],[2,"x"]]}],["both",{"array":[[0,"1"],["a","x"],[1,"2"],["b","2"],[2,"x"]]}],["object",{"object":"stdClass","values":{"array":[["a","x"],["b","2"]]}}]]},
     "row-numeric-names": {"array":[["assoc",{"array":[[1,"a"],[0,"b"],["x","c"]]}],["num",{"array":[[0,"a"],[1,"b"],[2,"c"]]}],["both",{"array":[[0,"b"],[1,"a"],[2,"c"],["x","c"]]}],["object",{"object":"stdClass","values":{"array":[[1,"a"],[0,"b"],["x","c"]]}}]]},
     "row-expressions": {"array":[["i","2"],["d","1.50"],["f","1000"],["n",null],["c","3"],["s","6"],["a","2.0000"]]},
+    "row-doubles": {"array":[["columns",{"array":[[0,{"array":[[0,"0.123457"],[1,"0.1234567890123456"]]}],[1,{"array":[[0,"1e20"],[1,"1e20"]]}],[2,{"array":[[0,"0.0000001"],[1,"-0.0000001"]]}],[3,{"array":[[0,"16777200"],[1,"1.2345678901234568e17"]]}]]}],["expressions",{"array":[[0,"0.30000000000000004"],[1,"0.3333333333333333"],[2,"0"],[3,"1e15"]]}]]},
     "seek": {"array":[["first","1"],["count",3],["seek0",true],["rewound",{"array":[[0,"1"],[1,"2"]]}],["seek2",true],["last","3"],["end",null],["seek1",true],["second",{"array":[[0,"2"],["id","2"]]}],["out_of_range",false],["count_after",3]]},
     "seek-forward-first": {"array":[[0,true],[1,"2"],[2,true],[3,"1"]]},
     "seek-large": {"array":[["ids",{"array":[[0,"1:1000000"],[1,"2:1000000"],[2,"3:1000000"],[3,"4:1000000"],[4,"5:1000000"],[5,"6:1000000"],[6,"7:1000000"],[7,"8:1000000"],[8,"9:1000000"]]}],["rewound","LogicException"],["out_of_range",false]]},
@@ -31,5 +32,8 @@
     "multi-statement": {"array":[["select",{"array":[["result",false],["errno",1064],["has_message",true]]}],["write",{"array":[["result",false],["errno",1064],["has_message",true]]}],["names",{"array":[[0,"keep"]]}],["trailing",{"array":[["result","result"],["errno",0],["has_message",false]]}]]},
     "empty-sql": "refused",
     "reconnect": {"array":[["before",true],["closed",false],["query_closed",false],["escape_reconnects","a\\'b"],["connected",true],["value","5"]]},
+    "select-db": {"array":[["missing",false],["errno",true],["has_message",true],["still_usable",3],["back",true],["empty",false],["current",true]]},
+    "connection-charset": {"array":[["unknown",false],["errno",1115],["empty",true],["latin1",{"array":[[0,true],[1,{"array":[[0,"latin1"],[1,"latin1"],[2,"1"]]}]]}],["restored",true]]},
+    "connect-port": {"array":[[3306,true],[3999,false],["value","5"]]},
     "connect-failure": {"array":[["connected",false],["is_connected",false],["has_message",true],["public_message",""],["again",true],["message_after",""]]}
 }
