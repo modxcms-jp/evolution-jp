@@ -49,10 +49,14 @@ trait ModifiersCalcTrait
                 if (empty($value)) {
                     $value = '0';
                 }
-                $filter = str_replace(['[+value+]', '[+output+]', '{value}', '%s'], '?', $opt);
+                $filter = $this->markMathValue($opt);
                 $filter = preg_replace('@([a-zA-Z\n\r\t\s])@', '', $filter);
                 if (strpos($filter, '?') === false) {
                     $filter = "?" . $filter;
+                }
+                // 10-? に -5 を差し込むと 10--5 になり、式として読めない。タグの出力は変えない
+                if ($value < 0 && !$this->parseValueTags) {
+                    $value = "({$value})";
                 }
                 $filter = str_replace('?', $value, $filter);
                 return eval(sprintf('return %s;', $filter));
@@ -79,5 +83,19 @@ trait ModifiersCalcTrait
                 return implode($delim, $swap);
         }
         return $value;
+    }
+
+    // 計算式の中の、値を差し込む記号を ? にそろえる
+    private function markMathValue($opt)
+    {
+        return str_replace(['[+value+]', '[+output+]', '{value}', '%s'], '?', $opt);
+    }
+
+    // 計算式は eval するので、PHP のチェーンからは、数と演算子と値を差し込む記号だけの式を受ける
+    private function assertMathExpression($opt)
+    {
+        if (!preg_match('@\A[0-9+\-*/%(). ?]*\z@', $this->markMathValue($opt))) {
+            throw new InvalidArgumentException('計算式に使えるのは、数・+-*/%().・空白と、値を差し込む記号（?・%s・{value}・[+value+]・[+output+]）だけです。');
+        }
     }
 }

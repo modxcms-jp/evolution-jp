@@ -37,7 +37,7 @@
 
 ## 修飾子のファイル
 
-修飾子を実行する `MODIFIERS` クラス（`manager/includes/extenders/ex_modifiers.php`）は、組み込みの修飾子を分類ごとのトレイト `manager/includes/traits/modifiers.<分類>.trait.php` に分けています。分類は `condition`（条件）・`string`（文字列の加工と変換）・`calc`（日時と計算）・`document`（文書の項目）・`file`（ファイル）・`user`（利用者の情報）・`misc`（そのほか）です。組み込みの修飾子を足すときは、分類の `switch` の `case` と、クラスの `BUILTIN` の表の両方に書きます。
+修飾子を実行する `MODIFIERS` クラス（`manager/includes/extenders/ex_modifiers.php`）は、組み込みの修飾子を分類ごとのトレイト `manager/includes/traits/modifiers.<分類>.trait.php` に分けています。分類は `condition`（条件）・`string`（文字列の加工と変換）・`calc`（日時と計算）・`document`（文書の項目）・`file`（ファイル）・`user`（利用者の情報）・`misc`（そのほか）です。修飾子の文字列を分ける `ModifierSyntax`、PHP から使う `FilterChain` との分担と、組み込みの修飾子の足し方は `assets/docs/modifiers.md` を参照してください。
 
 ## 設定ファイル（config.inc.php）と起動の順
 

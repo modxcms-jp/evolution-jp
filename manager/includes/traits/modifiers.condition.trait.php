@@ -138,15 +138,13 @@ trait ModifiersConditionTrait
             case 'then':
                 $isvalid = $this->evalCondition();
                 if ($isvalid) {
-                    $opt = str_replace(['[+value+]', '[+output+]', '{value}', '%s'], $value, $opt);
-                    return $opt;
+                    return $this->insertValue($opt, $value);
                 }
                 return null;
             case 'else':
                 $isvalid = $this->evalCondition();
                 if (!$isvalid) {
-                    $opt = str_replace(['[+value+]', '[+output+]', '{value}', '%s'], $value, $opt);
-                    return $opt;
+                    return $this->insertValue($opt, $value);
                 }
                 break;
             case 'select':
@@ -186,6 +184,7 @@ trait ModifiersConditionTrait
             $this->condition = [];
         }
         $this->conditionUsed = false;
+        $this->conditionAdded = true;
         $this->condition[] = $result;
     }
 

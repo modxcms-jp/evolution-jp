@@ -10,7 +10,7 @@
 - [x] (2026-12-28) M1: 組み込みの修飾子の今の出力を回帰テストに記録した（73 ケース。既存の不具合は #2464）
 - [x] (2026-12-28) M2: 構文の解析（`ModifierSyntax`）と処理状態（`ModifierState`・`withState()`）を分けた
 - [x] (2026-12-28) M3: 組み込みの名前の表（`MODIFIERS::BUILTIN`）を作り、処理を 7 つのトレイトに分けた
-- [ ] M4: `evo()->filter()` と文書を追加する
+- [x] (2026-12-28) M4: `evo()->filter()`（`FilterChain`）と文書（`assets/docs/modifiers.md`）を追加した
 
 ## Surprises & Discoveries
 
@@ -22,6 +22,7 @@
 - `summary`・`wordwrap`・`getimage` は、同名の部品（`extenders/modifiers/mdf_*.inc.php`）が先に見つかるので、タグからは `switch` の `case` に届かない。`smart_desc`・`smart_description` は届く。
 - `getValueFromPreset()` の `url_decode` は、存在しない PHP の関数を呼ぶ。`urldecode` とは `_` の有無だけが違う。
 - `.github/validation/tag-regression/modifier.json` は構文・条件・入れ子が中心で、組み込みの大半は記録が無い。
+- M4: `esc` 修飾子は `[`・`]` だけを文字参照にし、`{`・`}` を残す。値に `{{チャンク}}` があると、`:esc` を当ててもページの解析で展開される。文書では `hsc_for_tpl()` を案内した。
 
 ## Decision Log
 
@@ -41,6 +42,7 @@
 - 2026-12-28 / 同: `in([...])`・`select([...])` の値は文字列にしてから比べる。PHP の版で結果が変わらないようにするため。`nl2br(false)`・`base64Decode(false)` の `false` は、タグの `false` と同じ意味にする。
 - 2026-12-28 / 同: `json_decode` の結果（配列・オブジェクト）は `get()` で受け取る。さらに修飾子を続けたら `LogicException`。
 - 2026-12-28 / 同: `getValueFromPHP()` の出力バッファは、例外のときも片付ける。PHP の呼び出し元は例外を捕まえて続けられるため。
+- 2026-12-28 / Claude（M4 の自己レビューを受けて）: PHP のチェーンでは、値の差し込みは 1 回だけにし（値の中の `%s` などを置き換えない）、`math` の負の値は括弧つきで差し込み、`datagrid` は値をファイルのパスとして読まない。利用者の入力を渡せる API にするため。タグの側の同じ動きは、出力が変わるので変えない。
 
 ## Outcomes & Retrospective
 
@@ -146,7 +148,7 @@ DB の構造と設定は変えないので、どのマイルストーンも、PR
 - Issue: #2461
 - 関連: #2074（タグのパーサーの刷新。この計画には含まない）、#2180・#2211・#2228・#2234・#2235（修飾子の過去の修正）
 - 範囲外: タグ側の `math` の計算の置き換え、ファイル系の修飾子の `exit()` の見直し、`addFilter()` でのクロージャの登録、1.3.x への取り込み
-- ブランチ（1 段階を 1 PR）: M1 `test/2461-modifier-builtin`、M2 `refactor/2461-modifier-syntax`、M3 `refactor/2461-modifier-groups`、M4 `feat/2461-filter-api`。Issue には紐づけない（紐づけると、途中の PR のマージで Issue が閉じるため）
+- ブランチ（1 段階を 1 PR）: M1 `test/2461-modifier-builtin`（#2465）、M2 `refactor/2461-modifier-syntax`（#2466）、M3 `refactor/2461-modifier-groups`（#2468）、M4 `feat/2461-filter-api`（#2470）。Issue には紐づけない（紐づけると、途中の PR のマージで Issue が閉じるため）
 
 想定するコミット（目的と範囲は各マイルストーンのとおり）:
 
@@ -173,4 +175,4 @@ DB の構造と設定は変えないので、どのマイルストーンも、PR
 
 `setvar`・`cssToHead`・`jsToBottom` などは、値をページへ渡す。渡した値のタグは、あとのページの解析で展開される。
 
-使い分け: 利用者の入力を含む値は `filter()`、タグの展開が要る値は `applyFilter()`。結果を HTML に出すときは `hsc()`、ページの解析に戻る場所に出すときは `esc()` を最後に当てる。
+使い分け: 利用者の入力を含む値は `filter()`、タグの展開が要る値は `applyFilter()`。結果を HTML に出すときは `hsc()`、ページの解析に戻る場所に出すときは `hsc_for_tpl()` に通す（`esc()` は `{`・`}` を残すので、`{{チャンク}}` が展開される）。

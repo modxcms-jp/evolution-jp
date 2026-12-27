@@ -253,6 +253,10 @@ class ModifierState
     public $condition = [];
     // :show・:this・:then・:else が今の条件を使ったあとか
     public $conditionUsed = false;
+    // 最後に当てた修飾子が条件を積んだか。PHP のチェーン（FilterChain）が、条件で終わったかを見るのに使う
+    public $conditionAdded = false;
+    // 値と、値を差し込む引数のタグを解析するか。PHP のチェーンでは解析しない
+    public $parseValueTags = true;
     // スニペットが参照で書き換えられる値
     public $vars = [];
 }

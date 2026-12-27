@@ -18,6 +18,9 @@ trait ModifiersMiscTrait
                 if (empty($value)) {
                     return null;
                 }
+                if (!$this->parseValueTags) {
+                    return $this->insertValue($opt, $value);
+                }
                 $opt = str_replace(['[+output+]', '{value}', '%s'], '[+value+]', $opt);
                 $opt = evo()->parseText($opt, ['value' => $value]);
                 return $opt;
@@ -34,6 +37,7 @@ trait ModifiersMiscTrait
                 return DataTableSettings::render($text, [
                     'delimiter' => strpos($firstLine, "\t") !== false ? "\t" : ',',
                     'pageSize' => $pageSize,
+                    'readFile' => $this->parseValueTags,
                 ], $pageSize > 0 && $key !== '' ? "mdf_{$key}" : 'mdf');
             case 'rotate':
             case 'evenodd':
@@ -61,13 +65,11 @@ trait ModifiersMiscTrait
                 if (empty($opt)) {
                     $opt = 'border:none;width:500px;height:350px;';
                 }
-                return evo()->parseText(
-                    '<iframe style="[+style+]" src="https://maps.google.com/maps?ll=[+value+]&output=embed&z=15"></iframe>',
-                    [
-                        'style' => $opt,
-                        'value' => $value,
-                    ]
-                );
+                $tpl = '<iframe style="[+style+]" src="https://maps.google.com/maps?ll=[+value+]&output=embed&z=15"></iframe>';
+                if (!$this->parseValueTags) {
+                    return strtr($tpl, ['[+style+]' => $opt, '[+value+]' => $value]);
+                }
+                return evo()->parseText($tpl, ['style' => $opt, 'value' => $value]);
             case 'youtube':
             case 'youtube16x9':
                 if (empty($opt)) {

@@ -128,6 +128,12 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | アップデート待ちか | `(new EvoMigrator())->updatePending()`（管理画面は `manager()->isUpdatePending()`） | 未適用のマイグレーションがある、または `settings_version` が本体のバージョンと違う。`hasPending()` は未適用のマイグレーションだけ |
 | 未適用のマイグレーションだけを流す | `(new EvoMigrator())->run()` | 残りの手順（表の作成・イベント名・要素など）は行わない。サイトを上げるときは `upgrade()` を使う |
 
+## 値を加工する
+
+| やりたいこと | 使うもの | 違い・注意 |
+| --- | --- | --- |
+| タグの修飾子（`strip_tags`・`limit`・`date` など）を PHP の値に当てる | `evo()->filter($value)->stripTags()->limit(100)->get()` | 値と引数のタグを解析しないので、利用者の入力に使える。タグの展開が要るときは `evo()->applyFilter($value, $modifiers)`（`assets/docs/modifiers.md` の「filter() と applyFilter() の使い分け」） |
+
 ## ファイルを消す
 
 | やりたいこと | 使うもの | 違い・注意 |
