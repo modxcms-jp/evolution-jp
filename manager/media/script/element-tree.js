@@ -72,17 +72,28 @@
             if (!response.ok) {
                 throw new Error('element tree request failed: HTTP ' + response.status);
             }
-            updateTrashLink(response.headers.get('X-Evo-Element-Trash'));
+            updateTrashButton(response.headers.get('X-Evo-Element-Trash'));
             return response.text();
         });
     }
 
-    // 区画のメニューの「ゴミ箱 (件数)」。0 件なら出さない
-    function updateTrashLink(count) {
-        const link = document.querySelector('#elementPane [data-element-trash]');
-        if (link && count !== null) {
-            link.textContent = config.trash.label.replace('%d', count);
-            link.style.display = Number(count) ? '' : 'none';
+    // 区画の見出しのゴミ箱のボタン。0 件なら薄くして、押せなくする
+    function updateTrashButton(count) {
+        const button = document.getElementById('elementTrash');
+        if (!button || count === null) {
+            return;
+        }
+        const filled = Number(count) > 0;
+        const label = config.trash.label.replace('%d', count);
+        button.className = (filled ? 'treeButton' : 'treeButtonDisabled') + ' sidebar-heading__menu';
+        button.innerHTML = filled ? config.trash.icon : config.trash.iconEmpty;
+        button.title = label;
+        button.setAttribute('aria-label', label);
+        button.setAttribute('aria-disabled', String(!filled));
+        if (filled) {
+            button.href = config.trash.url;
+        } else {
+            button.removeAttribute('href');
         }
     }
 
