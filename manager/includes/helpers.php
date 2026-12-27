@@ -1259,6 +1259,27 @@ function managerLoginRestrictionHistoryReason($restriction)
 }
 
 /**
+ * ログイン中の利用者の、自分の設定（user_settings）を 1 つ保存する。次の画面の読み込みから効く
+ *
+ * @param string|null $value null なら個人の設定を消し、サイトの設定に従う
+ * @return bool 保存できたか
+ */
+function save_own_setting(string $name, ?string $value): bool
+{
+    $userId = (int)evo()->getLoginUserID();
+    $where = sprintf("user=%d AND setting_name='%s'", $userId, db()->escape($name));
+    if ($value === null) {
+        return db()->delete('[+prefix+]user_settings', $where) !== false;
+    }
+    // 追加のときは、自動の番号が無い表なので 0 が返る
+    return db()->save(
+        db()->escape(['user' => $userId, 'setting_name' => $name, 'setting_value' => $value]),
+        '[+prefix+]user_settings',
+        $where
+    ) !== false;
+}
+
+/**
  * Check if the current request is a POST request
  *
  * @return bool

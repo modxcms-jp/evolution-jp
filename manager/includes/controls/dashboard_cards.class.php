@@ -34,13 +34,13 @@ final class ManagerDashboardCards
 
         $cards = [
             'attention' => [
-                'title' => lang('dashboard_attention'), 'column' => 'top',
+                'title' => lang('dashboard_attention'), 'column' => 'top', 'hideable' => false,
                 'body' => static function () use ($configWarnings): string {
                     return self::errors() . $configWarnings;
                 },
             ],
             'welcome' => [
-                'title' => lang('dashboard_welcome'), 'column' => 'top',
+                'title' => lang('dashboard_welcome'), 'column' => 'top', 'closable' => true,
                 'body' => [self::class, 'welcome'],
             ],
             'recent' => [

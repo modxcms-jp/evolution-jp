@@ -2776,6 +2776,51 @@ function check(name, ok, detail = '') {
             }
         }
 
+        // 2-2m2f. ダッシュボードに出すカードを選ぶ・隠す、プラグインからカードを足す
+        {
+            const pluginId = 99976;
+            const tables = ['site_plugins', 'site_plugin_events', 'user_settings'].map(name => config.tablePrefix + name);
+            const [plugins, events, userSettings] = tables;
+            const code = `$dashboard->add('smokecard', ['title' => 'smoke <b>card</b>', 'column' => 'side', 'body' => function () { return '<p>smoke body [[nosuch]]</p>'; }]);`
+                + ` $dashboard->add('smokebroken', ['title' => 'smoke broken', 'body' => function () { throw new Exception('smoke dashboard'); }]);`;
+            const cards = () => page.evaluate(() => [...document.querySelectorAll('[data-dashboard-card]')].map(el => el.dataset.dashboardCard));
+            const saved = () => sql(`SELECT setting_value FROM ${userSettings} WHERE setting_name='dashboard_hidden'`).trim();
+            const reloaded = action => Promise.all([page.waitForResponse(r => /[?&]a=2(&|$)/.test(r.url()) && r.status() === 200), action()]).then(() => waitForIdle(page));
+            sql(`REPLACE INTO ${plugins} (id,name,description,plugincode,disabled) VALUES (${pluginId},'smokecard','',UNHEX('${Buffer.from(code).toString('hex')}'),0)`);
+            sql(`REPLACE INTO ${events} (pluginid,evtid,priority) VALUES (${pluginId},201,0)`);
+            await refreshCache(page);
+            try {
+                await page.goto(config.manager + 'index.php?a=2');
+                await waitForIdle(page);
+                const before = await cards();
+                const text = await page.locator('[data-dashboard-card="smokecard"]').innerText();
+                const broken = await page.locator('[data-dashboard-card="smokebroken"] .fail').count();
+                check('ダッシュボード: プラグインが足したカードが出て、1 枚が失敗してもほかは出る', text.includes('smoke <b>card</b>') && text.includes('[[nosuch]]')
+                    && broken === 1 && before.includes('account'), JSON.stringify({ before, text, broken }));
+
+                await reloaded(() => page.click('.dashboard-card__close button'));
+                const closed = await cards();
+                await page.click('.dashboard-options summary');
+                const fixed = await page.locator('.dashboard-options [value="attention"]').count();
+                await page.uncheck('.dashboard-options [name="shown[]"][value="smokecard"]');
+                await reloaded(() => page.click('.dashboard-options button'));
+                const hidden = await cards();
+                check('ダッシュボード: × と「表示する項目」で隠したカードが出ず、ほかは残る', !closed.includes('welcome') && closed.includes('smokecard')
+                    && !hidden.includes('welcome') && !hidden.includes('smokecard') && hidden.includes('account') && saved() === 'welcome,smokecard' && fixed === 0, JSON.stringify({ closed, hidden, saved: saved(), fixed }));
+
+                await page.click('.dashboard-options summary');
+                await page.check('.dashboard-options [name="shown[]"][value="welcome"]');
+                await page.check('.dashboard-options [name="shown[]"][value="smokecard"]');
+                await reloaded(() => page.click('.dashboard-options button'));
+                check('ダッシュボード: 隠したカードを戻すと、個人の設定も残らない', JSON.stringify(await cards()) === JSON.stringify(before) && saved() === '', JSON.stringify({ after: await cards(), saved: saved() }));
+            } finally {
+                sql(`DELETE FROM ${plugins} WHERE id=${pluginId}`);
+                sql(`DELETE FROM ${events} WHERE pluginid=${pluginId}`);
+                sql(`DELETE FROM ${userSettings} WHERE setting_name='dashboard_hidden'`);
+                await refreshCache(page);
+            }
+        }
+
         // 2-2m3. コマンドパレット（palette.php・command-palette.js）。リソース・チャンクを SQL で作る
         {
             const [docId, trashedId, chunkId] = [99971, 99972, 99973];
