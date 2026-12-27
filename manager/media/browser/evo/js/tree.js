@@ -92,6 +92,8 @@ export function createTree(ctx) {
         if (hasChildren) {
             row.setAttribute('aria-expanded', 'false');
         } else {
+            // ほかの画面で消されたフォルダーの行が残っていることがある
+            rows.boxOf(node).replaceChildren();
             row.removeAttribute('aria-expanded');
         }
     }
