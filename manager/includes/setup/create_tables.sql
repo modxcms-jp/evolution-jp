@@ -88,24 +88,6 @@ CREATE TABLE IF NOT EXISTS `{PREFIX}manager_login_tokens`
     KEY `expires_at` (`expires_at`)
 ) {TABLE_OPTION} COMMENT ='Contains hashed tokens that keep a manager user logged in.';
 
-CREATE TABLE IF NOT EXISTS `{PREFIX}missing_pages`
-(
-    `viewed_on` date             NOT NULL,
-    `path_hash` char(32)         NOT NULL,
-    `path`      varchar(1000)    NOT NULL,
-    `source`    varchar(1000)    NOT NULL DEFAULT '',
-    `views`     int(10) unsigned NOT NULL DEFAULT '0',
-    PRIMARY KEY (`viewed_on`, `path_hash`)
-) {TABLE_OPTION} COMMENT ='Not found (404) views per day and URL.';
-
-CREATE TABLE IF NOT EXISTS `{PREFIX}page_views`
-(
-    `viewed_on` date             NOT NULL,
-    `document`  int(10)          NOT NULL,
-    `views`     int(10) unsigned NOT NULL DEFAULT '0',
-    PRIMARY KEY (`viewed_on`, `document`)
-) {TABLE_OPTION} COMMENT ='Page views per day and resource.';
-
 CREATE TABLE IF NOT EXISTS `{PREFIX}manager_users`
 (
     `id`       int(10)      NOT NULL AUTO_INCREMENT,

@@ -33,13 +33,6 @@ final class ManagerDashboardCards
         $canChange = evo()->hasPermission('change_password');
 
         $canView = manager()->can('document.view');
-        $countsViews = EvoPageViews::enabled() && $canView;
-
-        $trend = [
-            'title' => lang('dashboard_trend'), 'icon' => self::icon('edit'),
-            'allowed' => $canView,
-            'body' => [ManagerDashboardSiteCards::class, 'trend'],
-        ];
         $cards = [
             'shortcuts' => [
                 'title' => lang('dashboard_shortcuts'), 'place' => 'bar',
@@ -55,35 +48,25 @@ final class ManagerDashboardCards
                 'title' => lang('dashboard_welcome'), 'place' => 'top', 'closable' => true,
                 'body' => [self::class, 'welcome'],
             ],
-        ];
-        // アクセスを数えていないサイトでは、先頭に更新の推移を出す
-        $cards += $countsViews ? [
-            'views' => [
-                'title' => lang('dashboard_views'), 'icon' => self::icon('chart'),
-                'body' => [ManagerDashboardSiteCards::class, 'views'],
+            'trend' => [
+                'title' => lang('dashboard_trend'), 'icon' => self::icon('chart'),
+                'allowed' => $canView,
+                'body' => [ManagerDashboardSiteCards::class, 'trend'],
             ],
-        ] : ['trend' => $trend];
-        $cards += [
             'status' => [
                 'title' => lang('dashboard_status'), 'icon' => self::icon('layers'),
                 'allowed' => $canView,
                 'body' => [ManagerDashboardSiteCards::class, 'status'],
             ],
-            'popular' => [
-                'title' => lang('dashboard_popular'), 'icon' => self::icon('trophy'),
-                'allowed' => $countsViews,
-                'body' => [ManagerDashboardSiteCards::class, 'popular'],
+            'folders' => [
+                'title' => lang('dashboard_folders'), 'icon' => self::icon('folder'),
+                'allowed' => $canView,
+                'body' => [ManagerDashboardSiteCards::class, 'folders'],
             ],
             'recent' => [
                 'title' => lang('activity_title'), 'icon' => self::icon('document'),
                 'allowed' => $canView,
                 'body' => [self::class, 'recent'],
-            ],
-            // 公開していないリソースの URL も出うるので、開けるリソースを絞られている利用者には出さない
-            'missing' => [
-                'title' => lang('dashboard_missing'), 'icon' => self::icon('alert'),
-                'allowed' => $countsViews && manager()->visibleDocumentsCondition() === '1=1',
-                'body' => [ManagerDashboardSiteCards::class, 'missing'],
             ],
             'operations' => [
                 'title' => lang('dashboard_operations'), 'icon' => self::icon('history'),
@@ -94,12 +77,6 @@ final class ManagerDashboardCards
                 'title' => lang('dashboard_schedule'), 'icon' => self::icon('calendar'),
                 'allowed' => evo()->hasPermission('view_schedule'), 'link' => $more(70),
                 'body' => [ManagerDashboardSiteCards::class, 'schedule'],
-            ],
-            'trend' => $trend,
-            'folders' => [
-                'title' => lang('dashboard_folders'), 'icon' => self::icon('folder'),
-                'allowed' => $canView,
-                'body' => [ManagerDashboardSiteCards::class, 'folders'],
             ],
             'account' => [
                 'title' => lang('yourinfo_title'), 'icon' => self::icon('user'), 'place' => 'info',
@@ -114,15 +91,6 @@ final class ManagerDashboardCards
             'online' => [
                 'title' => lang('onlineusers_title'), 'icon' => self::icon('users'), 'place' => 'info',
                 'body' => [self::class, 'online'],
-            ],
-            // 始められる人にだけ案内する
-            'views-hint' => [
-                'title' => lang('dashboard_views'), 'icon' => self::icon('chart'), 'place' => 'info',
-                'allowed' => !EvoPageViews::enabled() && evo()->hasPermission('settings'),
-                'link' => ['url' => 'index.php?a=17', 'label' => lang('edit_settings')],
-                'body' => static function (): string {
-                    return '<p>' . hsc(lang('dashboard_views_hint')) . '</p>';
-                },
             ],
         ];
         foreach ($cards as $name => $card) {

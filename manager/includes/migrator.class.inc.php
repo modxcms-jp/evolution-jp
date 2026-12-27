@@ -196,8 +196,6 @@ class EvoMigrator
             'member_groups',
             'membergroup_access',
             'membergroup_names',
-            'missing_pages',
-            'page_views',
             'site_content',
             'site_htmlsnippets',
             'site_module_access',

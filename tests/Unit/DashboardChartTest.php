@@ -25,18 +25,6 @@ final class DashboardChartTest extends TestCase
         $this->assertSame('', ManagerDashboardChart::donut([self::part('a', 0)], '全体'));
     }
 
-    public function testLineStaysInsideThePlot(): void
-    {
-        $GLOBALS['_lang'] = ['dashboard_chart_table' => '表'];
-        $html = ManagerDashboardChart::line(['1日' => 0, '2日' => 10, '3日' => 5], '回数');
-        unset($GLOBALS['_lang']);
-
-        // 0 は下端、上端の値は上端（線の太さの分だけ内側）
-        $this->assertStringContainsString('x1="16.667%" y1="78" x2="50%" y2="2"', $html);
-        $this->assertStringContainsString('x1="50%" y1="2" x2="83.333%" y2="40"', $html);
-        $this->assertStringContainsString('<th scope="row">2日</th><td>10</td>', $html);
-    }
-
     public function testNiceMax(): void
     {
         foreach ([0 => 1, 1 => 1, 3 => 3, 7 => 8, 9 => 10, 11 => 20, 185 => 200, 231 => 300, 4321 => 5000] as $value => $expected) {

@@ -157,26 +157,9 @@
         letter-spacing: -.01em;
     }
 
-    .dashboard-figure__label,
-    .dashboard-figure__change {
-        color: var(--dashboard-muted);
-    }
-
     .dashboard-figure__label {
         width: 100%;
-    }
-
-    .dashboard-figure__change strong {
-        display: inline-block;
-        padding: .1em .6em;
-        border-radius: 1em;
-        background: #dcf5e3;
-        color: #146c2e;
-    }
-
-    .dashboard-figure__change strong.is-down {
-        background: #fde8d7;
-        color: #8a3b06;
+        color: var(--dashboard-muted);
     }
 
     .dashboard-card__title {
@@ -555,7 +538,7 @@
     }
 
     /* 長い題名・URL は 1 行に収め、全体は title で見せる */
-    .dashboard-list li > :is(a, span[title]):not(.dashboard-list__sub) {
+    .dashboard-list li > :is(a, span[title]) {
         min-width: 0;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -576,7 +559,6 @@
 
     .dashboard-list li > small,
     .dashboard-list__note,
-    .dashboard-list__sub,
     .dashboard-facts dt {
         color: var(--dashboard-muted);
     }
@@ -717,26 +699,6 @@
     }
 
     .chart-bar {
-        fill: var(--chart-bar);
-    }
-
-    .chart-area {
-        fill: var(--chart-bar);
-        opacity: .14;
-    }
-
-    .chart-line {
-        stroke: var(--chart-bar);
-        stroke-width: 2;
-        stroke-linecap: round;
-    }
-
-    /* 点は、最後の日と、マウスを乗せた日だけに出す */
-    .chart-plot g:not(:last-child):not(:hover) > .chart-dot {
-        display: none;
-    }
-
-    .chart-dot {
         fill: var(--chart-bar);
     }
 

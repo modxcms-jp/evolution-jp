@@ -65,7 +65,6 @@ $default_config = [
     'suffix_mode' => '1',
     'system_log_keep_days' => '90',
     'login_log_keep_days' => '365',
-    'page_views_keep_days' => '400',
     'top_howmany' => '10',
     'track_visitors' => '0',
     'tree_page_click' => 'auto',

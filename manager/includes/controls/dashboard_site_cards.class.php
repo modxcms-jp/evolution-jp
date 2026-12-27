@@ -11,10 +11,10 @@ require_once __DIR__ . '/../element_list.class.inc.php';
  */
 final class ManagerDashboardSiteCards
 {
-    /** 公開の予定・よく見られたリソース・見つからなかったページ・よく使うフォルダー・最近の管理操作に出す件数 */
+    /** 公開の予定・よく使うフォルダー・最近の管理操作に出す件数 */
     private const LIST_LIMIT = 5;
 
-    /** 更新・アクセスの推移と、よく見られたリソース・見つからなかったページの日数 */
+    /** 更新の推移の日数 */
     private const TREND_DAYS = 30;
 
     /** よく使うフォルダーを数える日数 */
@@ -90,61 +90,7 @@ final class ManagerDashboardSiteCards
             . ManagerDashboardChart::bars(self::dateLabels($saves), lang('dashboard_trend_saves'));
     }
 
-    /** ページの表示回数と、その推移。前の同じ日数の分もそろっていれば、増え減りも出す */
-    public static function views(): string
-    {
-        $all = EvoPageViews::daily(self::TREND_DAYS * 2, request_time());
-        $views = array_slice($all, -self::TREND_DAYS, null, true);
-        $total = array_sum($views);
-        $label = sprintf(lang('dashboard_views_total'), max(1, count($views)));
-        // 数え始めた日は、数字だけを出す
-        if (count($views) < 2) {
-            return self::figure($total, $label);
-        }
-        $before = count($all) === self::TREND_DAYS * 2 ? array_sum($all) - $total : 0;
-        $change = $before > 0 ? (int)round(($total / $before - 1) * 100) : null;
-        return self::figure($total, $label, $change) . ManagerDashboardChart::line(self::dateLabels($views), lang('dashboard_views_count'));
-    }
-
-    /** よく見られたリソース。いちばん多いものを 100% とした帯を付ける */
-    public static function popular(): string
-    {
-        $rows = EvoPageViews::ranking(self::TREND_DAYS, self::LIST_LIMIT, request_time());
-        $html = '';
-        foreach ($rows as $row) {
-            $html .= self::item(
-                $row['pagetitle'],
-                "index.php?a=3&id={$row['id']}",
-                self::times((int)$row['total']),
-                (int)round($row['total'] / $rows[0]['total'] * 100)
-            );
-        }
-        return self::listOf($html);
-    }
-
-    /** 見つからなかったページ（404）。サイト内のページからリンクされていれば、そのページも出す */
-    public static function missing(): string
-    {
-        $html = '';
-        foreach (EvoMissingPages::ranking(EvoPageViews::firstDay(self::TREND_DAYS, request_time()), self::LIST_LIMIT) as $row) {
-            $source = $row['source'] === '' ? '' : sprintf(
-                '<a class="dashboard-list__sub" href="%s" target="_blank" title="%s">%s</a>',
-                hsc($row['source']),
-                hsc(EvoMissingPages::label($row['source'])),
-                hsc(lang('dashboard_missing_source'))
-            );
-            $html .= sprintf(
-                '<li><a href="%1$s" target="_blank" title="%2$s">%2$s</a>%3$s<span class="dashboard-list__note">%4$s</span></li>',
-                hsc($row['path']),
-                hsc(EvoMissingPages::label($row['path'])),
-                $source,
-                hsc(self::times((int)$row['total']))
-            );
-        }
-        return self::listOf($html);
-    }
-
-    /** 自分がよく保存するリソースのある、フォルダー */
+    /** 自分がよく保存するリソースのある、フォルダー。いちばん多いものを 100% とした帯を付ける */
     public static function folders(): string
     {
         $userId = (int)evo()->getLoginUserID();
@@ -169,9 +115,10 @@ final class ManagerDashboardSiteCards
             $totals[$row['id']] = ($totals[$row['id']] ?? 0) + $saves[(int)$row['child']];
         }
         arsort($totals);
+        $most = max($totals ?: [1]);
         $html = '';
         foreach (array_slice($totals, 0, self::LIST_LIMIT, true) as $id => $count) {
-            $html .= self::item($folders[$id], "index.php?a=120&id={$id}", self::times($count));
+            $html .= self::item($folders[$id], "index.php?a=120&id={$id}", self::times($count), (int)round($count / $most * 100));
         }
         return self::listOf($html);
     }
@@ -254,24 +201,12 @@ final class ManagerDashboardSiteCards
         return sprintf(lang('dashboard_times'), number_format($count));
     }
 
-    /**
-     * 大きく見せる数字
-     *
-     * @param int|null $change 前の同じ日数と比べた増え減り（%）。出さないときは null
-     */
-    private static function figure(int $count, string $label, ?int $change = null): string
+    /** 大きく見せる数字 */
+    private static function figure(int $count, string $label): string
     {
-        $badge = $change === null ? '' : sprintf(
-            '<p class="dashboard-figure__change"><strong%s>%s%+d%%</strong> %s</p>',
-            $change < 0 ? ' class="is-down"' : '',
-            $change === 0 ? '' : ($change > 0 ? '↑ ' : '↓ '),
-            $change,
-            hsc(sprintf(lang('dashboard_views_change'), self::TREND_DAYS))
-        );
         return sprintf(
-            '<div class="dashboard-figure"><p class="dashboard-figure__value">%s</p>%s<p class="dashboard-figure__label">%s</p></div>',
+            '<div class="dashboard-figure"><p class="dashboard-figure__value">%s</p><p class="dashboard-figure__label">%s</p></div>',
             sprintf(hsc(lang('dashboard_times')), '<strong>' . number_format($count) . '</strong>'),
-            $badge,
             hsc($label)
         );
     }
