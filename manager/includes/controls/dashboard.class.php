@@ -94,7 +94,7 @@ final class ManagerDashboard
             if ($card['hideable'] && in_array($name, $this->hidden, true)) {
                 continue;
             }
-            $columns[$card['column']] .= $this->card($name);
+            $columns[$card['column']] .= $this->card($name, (bool)$card['closable']);
         }
         $html = '';
         foreach ($columns as $column => $cards) {
@@ -146,7 +146,7 @@ final class ManagerDashboard
     }
 
     /** 1 枚の HTML。登録されていない・出してよくない・中身が無いカードは空 */
-    private function card(string $name): string
+    private function card(string $name, bool $withClose = false): string
     {
         $card = $this->cards[$name] ?? null;
         if (!$card || !$card['allowed']) {
@@ -179,7 +179,7 @@ final class ManagerDashboard
         $link = $card['link']
             ? sprintf('<a class="dashboard-card__more" href="%s">%s</a>', hsc($card['link']['url']), hsc($card['link']['label']))
             : '';
-        if ($card['closable']) {
+        if ($withClose) {
             $link .= self::closeButton($name, $card['title']);
         }
         $title = $card['title'] === ''

@@ -88,6 +88,18 @@ final class DashboardTest extends TestCase
         $this->assertSame(['one'], ManagerDashboard::parseNames('one,,<x>,one'));
     }
 
+    public function testCloseButtonOnlyForCardsUsersCanHide(): void
+    {
+        $dashboard = new ManagerDashboard();
+        $dashboard->add('one', ['title' => 'one', 'closable' => true, 'body' => static function (): string {
+            return 'body';
+        }]);
+
+        $this->assertStringContainsString('dashboard-card__close', $dashboard->mergeInto('[+dashboard+]'));
+        // テンプレートに 1 枚で置いたカードは隠せないので、× を付けない
+        $this->assertStringNotContainsString('dashboard-card__close', $dashboard->mergeInto('[+dashboard.one+]'));
+    }
+
     public function testRejectsUnknownColumn(): void
     {
         $this->expectException(InvalidArgumentException::class);
