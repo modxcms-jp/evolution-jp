@@ -78,10 +78,10 @@
     }
 
     body.activity-bar-top:not(.tree-hidden, .sidebar-drawer) .activity-bar__item {
-        flex: 0 1 42px;
+        flex: 0 1 38px;
         width: auto;
-        min-width: 30px;
-        height: 36px;
+        min-width: 28px;
+        height: 34px;
     }
 
     body.activity-bar-top:not(.tree-hidden, .sidebar-drawer) .activity-bar__item[aria-pressed="true"]::before {
@@ -111,6 +111,11 @@
     .activity-bar__icon {
         width: 22px;
         height: 22px;
+    }
+
+    body.activity-bar-top:not(.tree-hidden, .sidebar-drawer) .activity-bar__icon {
+        width: 18px;
+        height: 18px;
     }
 
     .activity-bar__icon--resources { --sidebar-icon: url(images/icons/resources.svg); }

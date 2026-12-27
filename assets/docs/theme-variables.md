@@ -156,7 +156,7 @@
 
 ## 縦の帯
 
-左端の縦の帯（`manager/frames/activity_bar.php`）と、サイドバーのモジュールの区画（`manager/frames/modules.php`）の見た目は、`manager/media/style/common/sidebar.css`（`@layer evo-components`）が描く。項目の高さ（42px。サイドバーの上に横に並べるときは 36px）・アイコンの大きさ（22px）は全テーマ共通。アイコンは `mask` で描き、文字の色で塗る。モジュールの行の色と角は、上の `--tree-node-*` を使う。
+左端の縦の帯（`manager/frames/activity_bar.php`）と、サイドバーのモジュールの区画（`manager/frames/modules.php`）の見た目は、`manager/media/style/common/sidebar.css`（`@layer evo-components`）が描く。項目の高さ（42px）・アイコンの大きさ（22px）は、サイドバーの上に横に並べるとき（34px・18px）も含めて全テーマ共通。アイコンは `mask` で描き、文字の色で塗る。モジュールの行の色と角は、上の `--tree-node-*` を使う。
 
 | 変数 | 意味 | 既定値（sidebar.css） |
 | --- | --- | --- |
