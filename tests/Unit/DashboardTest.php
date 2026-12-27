@@ -25,7 +25,7 @@ final class DashboardTest extends TestCase
     private static function dashboard(array &$built = []): ManagerDashboard
     {
         $dashboard = new ManagerDashboard();
-        foreach (['one' => 'left', 'two' => 'info', 'empty' => 'right'] as $name => $place) {
+        foreach (['one' => 'main', 'two' => 'info', 'empty' => 'top'] as $name => $place) {
             $dashboard->add($name, ['place' => $place, 'body' => static function () use ($name, &$built): string {
                 $built[] = $name;
                 return $name === 'empty' ? " \n" : "body-{$name} [+dashboard.two+]";
@@ -42,8 +42,7 @@ final class DashboardTest extends TestCase
         $html = self::dashboard()->mergeInto('<p>[+dashboard+]</p>');
 
         $this->assertSame(2, substr_count($html, 'data-dashboard-card='));
-        $this->assertStringContainsString('dashboard__columns', $html);
-        $this->assertStringContainsString('dashboard__info', $html);
+        $this->assertSame(2, substr_count($html, 'class="dashboard__cards"'));
         // カードの中身に書かれたプレースホルダは、もう一度置き換えない
         $this->assertStringContainsString('body-one [+dashboard.two+]', $html);
     }
@@ -90,41 +89,26 @@ final class DashboardTest extends TestCase
     }
 
 
-    public function testRestGoesToShorterColumn(): void
+    public function testBarHasNoFrame(): void
     {
         $dashboard = new ManagerDashboard();
-        $rows = ['long' => ['left', 9], 'short' => ['right', 2], 'a' => ['auto', 3], 'b' => ['auto', 1], 'c' => ['auto', 1]];
-        foreach ($rows as $name => [$place, $count]) {
-            $dashboard->add($name, ['place' => $place, 'body' => static function () use ($count): string {
-                return '<ul>' . str_repeat('<li></li>', $count) . '</ul>';
-            }]);
-        }
-        $columns = explode('<div class="dashboard__column">', $dashboard->mergeInto('[+dashboard+]'));
-        $names = array_map(static function (string $html): string {
-            preg_match_all('@data-dashboard-card="(\w+)"@', $html, $matches);
-            return implode(',', $matches[1]);
-        }, $columns);
+        $dashboard->add('one', ['title' => 'one', 'place' => 'bar', 'body' => static function (): string {
+            return 'body';
+        }]);
 
-        $this->assertSame(['', 'long,c', 'short,a,b'], $names);
+        $this->assertSame('<div class="dashboard-bar" data-dashboard-card="one">body</div>', $dashboard->mergeInto('[+dashboard.one+]'));
+        // 見出しは「表示する項目」の名前に使う
+        $this->assertStringContainsString('value="one" checked>one</label>', $dashboard->mergeInto('[+dashboard+]'));
     }
 
-    /** グラフの線（<line>）を、一覧の行（<li>）として数えない */
-    public function testChartLinesAreNotCountedAsRows(): void
+    public function testIconIsAMaskOfTheGivenImage(): void
     {
         $dashboard = new ManagerDashboard();
-        $bodies = [
-            'chart' => ['left', '<svg height="96">' . str_repeat('<line/>', 30) . '</svg>'],
-            'rows' => ['right', '<ul>' . str_repeat('<li></li>', 9) . '</ul>'],
-            'rest' => ['auto', 'body'],
-        ];
-        foreach ($bodies as $name => [$place, $body]) {
-            $dashboard->add($name, ['place' => $place, 'body' => static function () use ($body): string {
-                return $body;
-            }]);
-        }
-        $html = $dashboard->mergeInto('[+dashboard+]');
+        $dashboard->add('one', ['title' => 'one', 'icon' => 'a"b.svg', 'body' => static function (): string {
+            return 'body';
+        }]);
 
-        $this->assertLessThan(strpos($html, 'data-dashboard-card="rows"'), strpos($html, 'data-dashboard-card="rest"'));
+        $this->assertStringContainsString('mask-image:url(&quot;a&quot;b.svg&quot;)"', $dashboard->mergeInto('[+dashboard.one+]'));
     }
 
     public function testCloseButtonOnlyForCardsUsersCanHide(): void

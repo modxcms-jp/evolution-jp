@@ -35,7 +35,16 @@ final class ManagerDashboardCards
         $canView = manager()->can('document.view');
         $countsViews = EvoPageViews::enabled() && $canView;
 
+        $trend = [
+            'title' => lang('dashboard_trend'), 'icon' => self::icon('edit'),
+            'allowed' => $canView,
+            'body' => [ManagerDashboardSiteCards::class, 'trend'],
+        ];
         $cards = [
+            'shortcuts' => [
+                'title' => lang('dashboard_shortcuts'), 'place' => 'bar',
+                'body' => [self::class, 'shortcuts'],
+            ],
             'attention' => [
                 'place' => 'top',
                 'body' => static function () use ($configWarnings): string {
@@ -46,75 +55,74 @@ final class ManagerDashboardCards
                 'title' => lang('dashboard_welcome'), 'place' => 'top', 'closable' => true,
                 'body' => [self::class, 'welcome'],
             ],
-            'recent' => [
-                'title' => lang('activity_title'), 'place' => 'left',
-                'allowed' => $canView,
-                'body' => [self::class, 'recent'],
-            ],
+        ];
+        // アクセスを数えていないサイトでは、先頭に更新の推移を出す
+        $cards += $countsViews ? [
             'views' => [
-                'title' => lang('dashboard_views'), 'place' => 'left',
-                'allowed' => $countsViews,
+                'title' => lang('dashboard_views'), 'icon' => self::icon('chart'),
                 'body' => [ManagerDashboardSiteCards::class, 'views'],
             ],
-            // 公開していないリソースの URL も出うるので、開けるリソースを絞られている利用者には出さない
-            'missing' => [
-                'title' => lang('dashboard_missing'), 'place' => 'left',
-                'allowed' => $countsViews && manager()->visibleDocumentsCondition() === '1=1',
-                'body' => [ManagerDashboardSiteCards::class, 'missing'],
-            ],
+        ] : ['trend' => $trend];
+        $cards += [
             'status' => [
-                'title' => lang('dashboard_status'), 'place' => 'right',
+                'title' => lang('dashboard_status'), 'icon' => self::icon('layers'),
                 'allowed' => $canView,
                 'body' => [ManagerDashboardSiteCards::class, 'status'],
             ],
-            'schedule' => [
-                'title' => lang('dashboard_schedule'), 'place' => 'right',
-                'allowed' => evo()->hasPermission('view_schedule'), 'link' => $more(70),
-                'body' => [ManagerDashboardSiteCards::class, 'schedule'],
-            ],
             'popular' => [
-                'title' => lang('dashboard_popular'), 'place' => 'right',
+                'title' => lang('dashboard_popular'), 'icon' => self::icon('trophy'),
                 'allowed' => $countsViews,
                 'body' => [ManagerDashboardSiteCards::class, 'popular'],
             ],
-            // アクセスを数えていないサイトでは、その場所に更新の推移を出す
-            'trend' => [
-                'title' => lang('dashboard_trend'), 'place' => $countsViews ? 'auto' : 'left',
+            'recent' => [
+                'title' => lang('activity_title'), 'icon' => self::icon('document'),
                 'allowed' => $canView,
-                'body' => [ManagerDashboardSiteCards::class, 'trend'],
+                'body' => [self::class, 'recent'],
+            ],
+            // 公開していないリソースの URL も出うるので、開けるリソースを絞られている利用者には出さない
+            'missing' => [
+                'title' => lang('dashboard_missing'), 'icon' => self::icon('alert'),
+                'allowed' => $countsViews && manager()->visibleDocumentsCondition() === '1=1',
+                'body' => [ManagerDashboardSiteCards::class, 'missing'],
             ],
             'operations' => [
-                'title' => lang('dashboard_operations'),
+                'title' => lang('dashboard_operations'), 'icon' => self::icon('history'),
                 'allowed' => evo()->hasPermission('logs'), 'link' => $more(13),
                 'body' => [ManagerDashboardSiteCards::class, 'operations'],
             ],
+            'schedule' => [
+                'title' => lang('dashboard_schedule'), 'icon' => self::icon('calendar'),
+                'allowed' => evo()->hasPermission('view_schedule'), 'link' => $more(70),
+                'body' => [ManagerDashboardSiteCards::class, 'schedule'],
+            ],
+            'trend' => $trend,
             'folders' => [
-                'title' => lang('dashboard_folders'),
+                'title' => lang('dashboard_folders'), 'icon' => self::icon('folder'),
                 'allowed' => $canView,
                 'body' => [ManagerDashboardSiteCards::class, 'folders'],
             ],
+            'account' => [
+                'title' => lang('yourinfo_title'), 'icon' => self::icon('user'), 'place' => 'info',
+                'link' => $canChange ? ['url' => 'index.php?a=74', 'label' => lang('profile')] : null,
+                'body' => [self::class, 'account'],
+            ],
+            'system' => [
+                'title' => lang('view_sysinfo'), 'icon' => self::icon('gear'), 'place' => 'info',
+                'allowed' => evo()->hasPermission('logs'), 'link' => ['url' => 'index.php?a=53', 'label' => lang('dashboard_details')],
+                'body' => [ManagerDashboardSiteCards::class, 'system'],
+            ],
+            'online' => [
+                'title' => lang('onlineusers_title'), 'icon' => self::icon('users'), 'place' => 'info',
+                'body' => [self::class, 'online'],
+            ],
             // 始められる人にだけ案内する
             'views-hint' => [
-                'title' => lang('dashboard_views'), 'place' => 'info',
+                'title' => lang('dashboard_views'), 'icon' => self::icon('chart'), 'place' => 'info',
                 'allowed' => !EvoPageViews::enabled() && evo()->hasPermission('settings'),
                 'link' => ['url' => 'index.php?a=17', 'label' => lang('edit_settings')],
                 'body' => static function (): string {
                     return '<p>' . hsc(lang('dashboard_views_hint')) . '</p>';
                 },
-            ],
-            'online' => [
-                'title' => lang('onlineusers_title'), 'place' => 'info',
-                'body' => [self::class, 'online'],
-            ],
-            'account' => [
-                'title' => lang('yourinfo_title'), 'place' => 'info',
-                'link' => $canChange ? ['url' => 'index.php?a=74', 'label' => lang('profile')] : null,
-                'body' => [self::class, 'account'],
-            ],
-            'system' => [
-                'title' => lang('view_sysinfo'), 'place' => 'info',
-                'allowed' => evo()->hasPermission('logs'), 'link' => ['url' => 'index.php?a=53', 'label' => lang('dashboard_details')],
-                'body' => [ManagerDashboardSiteCards::class, 'system'],
             ],
         ];
         foreach ($cards as $name => $card) {
@@ -133,7 +141,8 @@ final class ManagerDashboardCards
             return '';
         }
         return sprintf(
-            '<p class="dashboard-alert"><strong>%s</strong> <a href="index.php?a=114&amp;level=%s">%s</a></p>',
+            '<p class="dashboard-alert">%s<strong>%s</strong> <a href="index.php?a=114&amp;level=%s">%s</a></p>',
+            ManagerDashboard::icon(self::icon('notice')),
             hsc(sprintf(lang($found['more'] ? 'dashboard_errors_or_more' : 'dashboard_errors'), $found['count'])),
             urlencode(SystemLogViewer::minLevelFilter('error')),
             hsc(lang('eventlog'))
@@ -142,48 +151,102 @@ final class ManagerDashboardCards
 
     private static function icon(string $name): string
     {
-        return manager_style_image_file("icons/large/{$name}.svg");
+        return manager_asset("media/style/common/images/icons/dashboard/{$name}.svg");
     }
 
-    /** 初めて使う人への案内。基本の操作を順に並べ、使い方の文書へつなぐ */
+    /** よく使う操作のボタンと、ほかの画面への入口の一覧 */
+    public static function shortcuts(): string
+    {
+        $icon = static function (string $name): string {
+            return manager_style_image_file("icons/large/{$name}.svg");
+        };
+        $can = static function (string $permission): bool {
+            return (bool)evo()->hasPermission($permission);
+        };
+        // [出すか, 名前, URL, 画像, 別のタブで開くか]
+        $actions = [
+            [manager()->canCreateDocumentUnder(0), lang('add_resource'), 'index.php?a=4', $icon('newdoc')],
+            [$can('view_document'), lang('view_child_resources_in_container'), 'index.php?a=120', $icon('resources')],
+            [manager()->canOpenRoute(71), lang('search_resource'), 'index.php?a=71', $icon('search')],
+            [$can('file_manager'), lang('manage_files'), 'index.php?a=31', $icon('files')],
+        ];
+        $groups = [
+            'elements' => array_map(static function (array $entrance): array {
+                return [true, $entrance['label'], $entrance['url'], $entrance['icon']];
+            }, array_values(EvoElementList::entrances())),
+            'dashboard_manage' => [
+                [$can('settings'), lang('edit_settings'), 'index.php?a=17', $icon('settings')],
+                [manager()->can('user.edit'), lang('user_management_title'), 'index.php?a=75', $icon('users')],
+                [manager()->can('webuser.edit'), lang('web_user_management_title'), 'index.php?a=99', $icon('users')],
+                [$can('bk_manager'), lang('bk_manager'), 'index.php?a=93', $icon('backup')],
+                [$can('view_eventlog'), lang('eventlog'), 'index.php?a=114', $icon('log')],
+                [$can('logs'), lang('view_sysinfo'), 'index.php?a=53', $icon('info')],
+            ],
+            'help' => [
+                [$can('help'), lang('help'), 'index.php?a=9', $icon('help')],
+                [true, lang('dashboard_guide_docs'), 'https://modx.jp/docs/', $icon('help'), true],
+            ],
+        ];
+
+        $anchor = static function (array $link, string $class = ''): string {
+            return sprintf(
+                '<a href="%s"%s%s><img src="%s" alt="">%s</a>',
+                hsc($link[2]),
+                $class === '' ? '' : " class=\"{$class}\"",
+                empty($link[4]) ? '' : ' target="_blank" rel="noopener"',
+                hsc($link[3]),
+                hsc($link[1])
+            );
+        };
+        $allowed = static function (array $links): array {
+            return array_filter($links, static function (array $link): bool {
+                return (bool)$link[0];
+            });
+        };
+
+        $buttons = $menu = '';
+        foreach ($allowed($actions) as $index => $link) {
+            $buttons .= $anchor($link, $index === 0 ? 'button primary' : 'button');
+        }
+        foreach ($groups as $label => $links) {
+            $items = '';
+            foreach ($allowed($links) as $link) {
+                $items .= '<li>' . $anchor($link) . '</li>';
+            }
+            if ($items !== '') {
+                $menu .= '<div><h3>' . hsc(lang($label)) . "</h3><ul>{$items}</ul></div>";
+            }
+        }
+        return $buttons . sprintf(
+            '<details class="dashboard-menu" name="dashboard-menu"><summary class="button">%s</summary><div class="dashboard-menu__panel dashboard-screens">%s</div></details>',
+            hsc(lang('dashboard_other')),
+            $menu
+        );
+    }
+
+    /** 初めて使う人への案内。使い方の文書へつなぐ */
     public static function welcome(): string
     {
-        $home = (int)config('site_start');
-        $template = EvoElementList::entrances()['template'] ?? null;
-        // [出すか, 名前, 説明, URL, 画像, 別のタブで開くか]
-        $steps = [
-            [true, 'dashboard_step_site', 'dashboard_step_site_note', config('site_url'), 'site', true],
-            [
-                evo()->hasPermission('edit_document') && manager()->canOpenDocumentEditor($home),
-                'dashboard_step_home', 'dashboard_step_home_note', "index.php?a=27&id={$home}", 'edit', false,
-            ],
-            [manager()->canCreateDocumentUnder(0), 'dashboard_step_new', 'dashboard_step_new_note', 'index.php?a=4', 'newdoc', false],
-            [(bool)$template, 'dashboard_step_template', 'dashboard_step_template_note', $template['url'] ?? '', 'template', false],
-        ];
-        $items = '';
-        foreach ($steps as [$allowed, $label, $note, $url, $icon, $newTab]) {
-            if (!$allowed) {
-                continue;
-            }
-            $items .= sprintf(
-                '<li><img src="%s" alt=""><div><a href="%s"%s>%s</a><p>%s</p></div></li>',
-                hsc(self::icon($icon)),
-                hsc($url),
-                $newTab ? ' target="_blank" rel="noopener"' : '',
+        $links = '';
+        foreach ([
+            'dashboard_guide_basics' => ['book', 'tutorial/quick.html'],
+            'dashboard_guide_build' => ['monitor', 'tutorial/howto_make_template.html'],
+            'dashboard_guide_docs' => ['question', ''],
+        ] as $label => [$icon, $path]) {
+            $links .= sprintf(
+                '<li>%s<a href="https://modx.jp/docs/%s" target="_blank" rel="noopener">%s%s</a></li>',
+                ManagerDashboard::icon(self::icon($icon)),
+                $path,
                 hsc(lang($label)),
-                hsc(lang($note))
+                ManagerDashboard::icon(manager_asset('media/style/common/images/icons/external.svg'))
             );
         }
-        $help = '<li><a href="https://modx.jp/docs/" target="_blank" rel="noopener">' . hsc(lang('dashboard_docs')) . '</a></li>';
-        if (evo()->hasPermission('help')) {
-            $help .= '<li><a href="index.php?a=9">' . hsc(lang('dashboard_help_screen')) . '</a></li>';
-        }
         return sprintf(
-            '<div class="dashboard-welcome"><p>%s</p><ol>%s</ol><div><h3>%s</h3><ul>%s</ul></div></div>',
+            '<div class="dashboard-welcome"><p>%s%s</p><div><h3>%s</h3><ul>%s</ul></div></div>',
+            ManagerDashboard::icon(self::icon('layers')),
             hsc(lang('dashboard_welcome_message')),
-            $items,
-            hsc(lang('dashboard_learn')),
-            $help
+            hsc(lang('dashboard_guide')),
+            $links
         );
     }
 
@@ -245,12 +308,11 @@ final class ManagerDashboardCards
         $html = '';
         foreach ($rows as $row) {
             $html .= sprintf(
-                '<li>%s<a href="index.php?a=%d&amp;id=%d">%s</a><small>[%d]</small><span class="dashboard-list__note">%s%s</span></li>',
+                '<li>%1$s<a href="index.php?a=%2$d&amp;id=%3$d" title="%4$s">%4$s</a><small>[%3$d]</small><span class="dashboard-list__note">%5$s%6$s</span></li>',
                 ResourceIcon::html($row),
                 $action,
                 $row['id'],
                 hsc($row['pagetitle']),
-                $row['id'],
                 $withUser && (string)$row['username'] !== '' ? hsc($row['username']) . ' ' : '',
                 hsc(self::shortTime((int)$row['editedon']))
             );

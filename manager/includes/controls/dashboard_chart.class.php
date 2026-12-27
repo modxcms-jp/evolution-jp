@@ -14,7 +14,7 @@ final class ManagerDashboardChart
     private const DONUT_GAP = 1.5;
 
     /** 棒グラフ・折れ線グラフの高さ（px） */
-    private const PLOT_HEIGHT = 96;
+    private const PLOT_HEIGHT = 80;
 
     /**
      * 全体に占める割合のドーナツと、件数つきの凡例。件数が 0 の部分も凡例には出す
@@ -145,22 +145,26 @@ final class ManagerDashboardChart
             );
             $rows .= sprintf('<tr><th scope="row">%s</th><td>%s</td></tr>', hsc((string)$label), number_format($value));
         }
-        $table = sprintf(
-            '<details class="chart-table"><summary>%s</summary><div><table class="grid"><thead><tr><th>%s</th><th>%s</th></tr></thead><tbody>%s</tbody></table></div></details>',
+        // 半分の目盛りは、切りのよい数になるときだけ出す
+        $middle = $max % 2 === 0 ? number_format($max / 2) : '';
+        if ($middle !== '') {
+            $svg = sprintf('<line class="chart-grid" x1="0" y1="%1$s" x2="100%%" y2="%1$s"/>', self::number(self::PLOT_HEIGHT / 2)) . $svg;
+        }
+        return sprintf(
+            '<div class="chart-plot"><div class="chart-plot__scale" aria-hidden="true"><span>%s</span><span>%s</span><span>0</span></div>'
+            . '<svg height="%d" aria-hidden="true">%s</svg>'
+            . '<div class="chart-plot__days" aria-hidden="true"><span>%s</span><span>%s</span></div>'
+            . '<details class="chart-table"><summary>%s</summary><div><table class="grid"><thead><tr><th>%s</th><th>%s</th></tr></thead><tbody>%s</tbody></table></div></details></div>',
+            number_format($max),
+            $middle,
+            self::PLOT_HEIGHT,
+            $svg,
+            hsc((string)array_key_first($days)),
+            hsc((string)array_key_last($days)),
             hsc(lang('dashboard_chart_table')),
             hsc(lang('dashboard_chart_date')),
             hsc($valueLabel),
             $rows
-        );
-        return $table . sprintf(
-            '<div class="chart-plot"><div class="chart-plot__scale" aria-hidden="true"><span>%s</span><span>0</span></div>'
-            . '<svg height="%d" aria-hidden="true">%s</svg>'
-            . '<div class="chart-plot__days" aria-hidden="true"><span>%s</span><span>%s</span></div></div>',
-            number_format($max),
-            self::PLOT_HEIGHT,
-            $svg,
-            hsc((string)array_key_first($days)),
-            hsc((string)array_key_last($days))
         );
     }
 

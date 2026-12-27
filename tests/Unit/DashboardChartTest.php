@@ -32,8 +32,8 @@ final class DashboardChartTest extends TestCase
         unset($GLOBALS['_lang']);
 
         // 0 は下端、上端の値は上端（線の太さの分だけ内側）
-        $this->assertStringContainsString('x1="16.667%" y1="94" x2="50%" y2="2"', $html);
-        $this->assertStringContainsString('x1="50%" y1="2" x2="83.333%" y2="48"', $html);
+        $this->assertStringContainsString('x1="16.667%" y1="78" x2="50%" y2="2"', $html);
+        $this->assertStringContainsString('x1="50%" y1="2" x2="83.333%" y2="40"', $html);
         $this->assertStringContainsString('<th scope="row">2日</th><td>10</td>', $html);
     }
 

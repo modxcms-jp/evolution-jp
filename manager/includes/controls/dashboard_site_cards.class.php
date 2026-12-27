@@ -101,15 +101,9 @@ final class ManagerDashboardSiteCards
         if (count($views) < 2) {
             return self::figure($total, $label);
         }
-        $facts = [];
         $before = count($all) === self::TREND_DAYS * 2 ? array_sum($all) - $total : 0;
-        if ($before > 0) {
-            $facts[sprintf(lang('dashboard_views_change'), self::TREND_DAYS)] = sprintf('%+d%%', round(($total / $before - 1) * 100));
-        }
-        $facts[lang('dashboard_views_average')] = self::times((int)round($total / count($views)));
-        $days = self::dateLabels($views);
-        $facts[lang('dashboard_views_peak')] = self::times(max($days)) . ' (' . array_search(max($days), $days, true) . ')';
-        return self::figure($total, $label, $facts) . ManagerDashboardChart::line($days, lang('dashboard_views_count'));
+        $change = $before > 0 ? (int)round(($total / $before - 1) * 100) : null;
+        return self::figure($total, $label, $change) . ManagerDashboardChart::line(self::dateLabels($views), lang('dashboard_views_count'));
     }
 
     /** よく見られたリソース。いちばん多いものを 100% とした帯を付ける */
@@ -134,13 +128,13 @@ final class ManagerDashboardSiteCards
         $html = '';
         foreach (EvoMissingPages::ranking(EvoPageViews::firstDay(self::TREND_DAYS, request_time()), self::LIST_LIMIT) as $row) {
             $source = $row['source'] === '' ? '' : sprintf(
-                '<div class="dashboard-list__sub">%s <a href="%s" target="_blank">%s</a></div>',
-                hsc(lang('dashboard_missing_source')),
+                '<a class="dashboard-list__sub" href="%s" target="_blank" title="%s">%s</a>',
                 hsc($row['source']),
-                hsc(EvoMissingPages::label($row['source']))
+                hsc(EvoMissingPages::label($row['source'])),
+                hsc(lang('dashboard_missing_source'))
             );
             $html .= sprintf(
-                '<li><div><a href="%s" target="_blank">%s</a>%s</div><span class="dashboard-list__note">%s</span></li>',
+                '<li><a href="%1$s" target="_blank" title="%2$s">%2$s</a>%3$s<span class="dashboard-list__note">%4$s</span></li>',
                 hsc($row['path']),
                 hsc(EvoMissingPages::label($row['path'])),
                 $source,
@@ -204,7 +198,7 @@ final class ManagerDashboardSiteCards
             }
             $operation = sprintf(lang("dashboard_op_{$change['verb']}"), lang($labels[$change['type']] ?? $change['type']));
             $html .= sprintf(
-                '<li><span>%s</span><span class="dashboard-list__note">%s</span></li>',
+                '<li><span title="%1$s">%1$s</span><span class="dashboard-list__note">%2$s</span></li>',
                 hsc($name === '' ? $operation : "{$operation}: {$name}"),
                 hsc("{$change['username']} " . ManagerDashboardCards::shortTime($change['timestamp']))
             );
@@ -261,21 +255,24 @@ final class ManagerDashboardSiteCards
     }
 
     /**
-     * 大きく見せる回数と、その説明。横に、補足の数値を並べる
+     * 大きく見せる数字
      *
-     * @param array<string, string> $facts 名前 => 値（エスケープ前）
+     * @param int|null $change 前の同じ日数と比べた増え減り（%）。出さないときは null
      */
-    private static function figure(int $count, string $label, array $facts = []): string
+    private static function figure(int $count, string $label, ?int $change = null): string
     {
-        $items = '';
-        foreach ($facts as $name => $value) {
-            $items .= '<div><dt>' . hsc($name) . '</dt><dd>' . hsc($value) . '</dd></div>';
-        }
+        $badge = $change === null ? '' : sprintf(
+            '<p class="dashboard-figure__change"><strong%s>%s%+d%%</strong> %s</p>',
+            $change < 0 ? ' class="is-down"' : '',
+            $change === 0 ? '' : ($change > 0 ? '↑ ' : '↓ '),
+            $change,
+            hsc(sprintf(lang('dashboard_views_change'), self::TREND_DAYS))
+        );
         return sprintf(
-            '<div class="dashboard-figure"><div><p class="dashboard-figure__value">%s</p><p class="dashboard-figure__label">%s</p></div>%s</div>',
+            '<div class="dashboard-figure"><p class="dashboard-figure__value">%s</p>%s<p class="dashboard-figure__label">%s</p></div>',
             sprintf(hsc(lang('dashboard_times')), '<strong>' . number_format($count) . '</strong>'),
-            hsc($label),
-            $items === '' ? '' : "<dl>{$items}</dl>"
+            $badge,
+            hsc($label)
         );
     }
 
@@ -283,7 +280,7 @@ final class ManagerDashboardSiteCards
     private static function item(string $title, string $url, string $note, ?int $share = null): string
     {
         return sprintf(
-            '<li%s><a href="%s">%s</a><span class="dashboard-list__note">%s</span></li>',
+            '<li%1$s><a href="%2$s" title="%3$s">%3$s</a><span class="dashboard-list__note">%4$s</span></li>',
             $share === null ? '' : " class=\"dashboard-list__share\" style=\"--share: {$share}%\"",
             hsc($url),
             hsc($title),

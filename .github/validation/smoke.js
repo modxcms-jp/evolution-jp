@@ -2781,7 +2781,7 @@ function check(name, ok, detail = '') {
             const pluginId = 99976;
             const tables = ['site_plugins', 'site_plugin_events', 'user_settings'].map(name => config.tablePrefix + name);
             const [plugins, events, userSettings] = tables;
-            const code = `$dashboard->add('smokecard', ['title' => 'smoke <b>card</b>', 'place' => 'right', 'body' => function () { return '<p>smoke body [[nosuch]]</p>'; }]);`
+            const code = `$dashboard->add('smokecard', ['title' => 'smoke <b>card</b>', 'body' => function () { return '<p>smoke body [[nosuch]]</p>'; }]);`
                 + ` $dashboard->add('smokebroken', ['title' => 'smoke broken', 'body' => function () { throw new Exception('smoke dashboard'); }]);`;
             const cards = () => page.evaluate(() => [...document.querySelectorAll('[data-dashboard-card]')].map(el => el.dataset.dashboardCard));
             const saved = () => sql(`SELECT setting_value FROM ${userSettings} WHERE setting_name='dashboard_hidden'`).trim();
@@ -2805,7 +2805,7 @@ function check(name, ok, detail = '') {
                 await page.uncheck('.dashboard-options [name="shown[]"][value="smokecard"]');
                 await reloaded(() => page.click('.dashboard-options button'));
                 const hidden = await cards();
-                check('ダッシュボード: × と「表示する項目」で隠したカードが出ず、ほかは残る', before.includes('welcome') && !closed.includes('welcome') && closed.includes('recent') && !hidden.includes('welcome') && !hidden.includes('smokecard')
+                check('ダッシュボード: × と「表示設定」で隠したカードが出ず、ほかは残る', before.includes('welcome') && !closed.includes('welcome') && closed.includes('shortcuts') && !hidden.includes('welcome') && !hidden.includes('smokecard')
                     && hidden.includes('account') && saved() === 'welcome,smokecard' && fixed === 0, JSON.stringify({ closed, hidden, saved: saved(), fixed }));
 
                 await page.click('.dashboard-options summary');
@@ -2892,7 +2892,7 @@ function check(name, ok, detail = '') {
                 sql(`UPDATE ${missing} SET views=999999 WHERE path LIKE '/smokeview-%'`);
                 await page.goto(config.manager + 'index.php?a=2');
                 await waitForIdle(page);
-                const card = await page.locator('[data-dashboard-card="missing"] li').first().innerText().catch(() => '');
+                const card = await page.locator('[data-dashboard-card="missing"] li').first().innerHTML().catch(() => '');
                 check('ダッシュボード: 見つからなかったページの URL とサイト内のリンク元が出る。クエリは残さず、ログイン中の人は数えない',
                     rows.split(/\s+/).join('|') === `/smokeview-%E7%84%A1%E3%81%84.html|/smokeview${visible}.html|2` && card.includes('/smokeview-無い.html') && card.includes(`/smokeview${visible}.html`), JSON.stringify({ rows, card }));
             } finally {
