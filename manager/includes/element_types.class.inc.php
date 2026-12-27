@@ -40,6 +40,7 @@ final class EvoElementTypes
      * - name_tags: 名前で呼び出すタグの形（名前の位置を %s にした書式）。名前を変えたときに、リソース・テンプレート・チャンクなどの
      *   本文を書き換える（ManagerAPI::renameElementTags()。チャンクとテンプレート変数だけ）
      * - guid_field: 複製のたびに作り直す GUID の列（モジュールだけ）
+     * - parent_field: 同じ種類の親の id の列（テンプレートだけ）。ゴミ箱から戻すとき（EvoElementTrash）は、親がある状態でしか親を指さない
      * - relations: 関連テーブル。削除ではこの順に全部消す。
      *   key は本体の id を持つ列、copy は複製で写す列（写さないテーブルは null）。
      *   target はもう一方の相手で、ゴミ箱から戻すとき（EvoElementTrash）に相手があるかを確かめる。
@@ -231,6 +232,7 @@ final class EvoElementTypes
                 'table' => 'site_templates',
                 'timestamps' => true,
                 'name_field' => 'templatename',
+                'parent_field' => 'parent',
                 'label' => 'template',
                 'title' => 'manage_templates',
                 'list' => [
