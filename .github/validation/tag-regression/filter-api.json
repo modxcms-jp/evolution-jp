@@ -8,6 +8,7 @@
   },
   "snippets": {
     "tagreg_fa_lib": "if (!function_exists('tagreg_fa_out')) {\n    // 結果に残ったタグの記号を文字参照にして、ページの解析で展開されないようにする\n    function tagreg_fa_out(array $rows)\n    {\n        $lines = [];\n        foreach ($rows as $name => $value) {\n            if (!is_string($value)) {\n                $value = gettype($value) . ' ' . json_encode($value);\n            }\n            $lines[] = $name . ': ' . strtr($value, ['[' => '&#91;', ']' => '&#93;', '{' => '&#123;', '}' => '&#125;']);\n        }\n        return implode(\"\\n\", $lines);\n    }\n    function tagreg_fa_try(callable $fn)\n    {\n        try {\n            $result = $fn();\n            return $result instanceof FilterChain ? 'got ' . $result->get() : 'got ' . (is_string($result) ? $result : gettype($result));\n        } catch (Throwable $e) {\n            return get_class($e);\n        }\n    }\n}\nreturn '';",
+    "tagreg_fa_esc": "return evo()->filter('{{tagreg_fa_chunk}}[[tagreg_fa_boom]]<b>')->esc()->get();",
     "tagreg_fa_boom": "return 'BOOM';",
     "tagreg_fa_mod": "return 'db(' . $value . '/' . $opt . '/' . var_export($name, true) . ')';",
     "tagreg_fa_parsemod": "$modx->setPlaceholder('tagreg_fa_inner', 'zzz');\nreturn 'parsed(' . $modx->parseDocumentSource('[+tagreg_fa_inner:is=`zzz`:then=`in`:else=`out`+]') . ')';",
@@ -303,6 +304,17 @@
       "expect": {
         "status": 200,
         "body": "chain: path\ntag: read"
+      }
+    },
+    {
+      "name": "esc-return",
+      "title": "esc() の結果をスニペットから返しても、値の中のタグは展開しない（#2473）",
+      "doc": {
+        "content": "[[tagreg_fa_esc]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "&#123;&#123;tagreg_fa_chunk&#125;&#125;&#91;&#91;tagreg_fa_boom&#93;&#93;&lt;b&gt;"
       }
     }
   ]
