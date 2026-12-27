@@ -4,6 +4,7 @@ require_once MODX_CORE_PATH . 'field_row.class.inc.php';
 require_once MODX_CORE_PATH . 'password_policy.class.inc.php';
 require_once MODX_CORE_PATH . 'error_reporting.class.inc.php';
 require_once MODX_CORE_PATH . 'element_types.class.inc.php';
+require_once MODX_CORE_PATH . 'element_trash.class.inc.php';
 
 $this->manager = new ManagerAPI;
 
@@ -924,12 +925,12 @@ class ManagerAPI
     }
 
     /**
-     * エレメントを id で 1 件削除する（関連テーブルの行も消し、削除の前後のイベントを呼ぶ）。
+     * エレメントを id で 1 件削除する。行と関連テーブルの行をゴミ箱へ移し（EvoElementTrash）、削除の前後のイベントを呼ぶ。
      * 権限の確かめとキャッシュの削除は呼び出し側で行う。
      *
      * @param string $type EvoElementTypes の種類
      * @param int $id エレメントの id
-     * @return bool 削除の SQL がすべて通ったら true
+     * @return bool ゴミ箱へ移せたら true（行が無い id も true）
      */
     public function deleteElement($type, $id)
     {
@@ -942,13 +943,8 @@ class ManagerAPI
         $params = ['id' => $id];
         evo()->invokeEvent($def['events']['before_delete'], $params);
 
-        if (!db()->delete("[+prefix+]{$def['table']}", where('id', '=', $id))) {
+        if (!EvoElementTrash::trash($type, $id)) {
             return false;
-        }
-        foreach ($def['relations'] as $relation) {
-            if (!db()->delete("[+prefix+]{$relation['table']}", where($relation['key'], '=', $id))) {
-                return false;
-            }
         }
 
         $params = ['id' => $id];
