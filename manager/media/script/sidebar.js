@@ -175,11 +175,16 @@
         }
     });
 
-    // 帯の中は、上下のキーでも移れる
+    // 帯の中は、矢印のキーでも移れる（縦に並ぶときは上下、サイドバーの上に横に並ぶときは左右）
     document.addEventListener('keydown', function (e) {
         const el = window.Evo.closest(e, '#evoActivityBar .activity-bar__item');
-        const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-        if (!el || !step || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) {
+        if (!el) {
+            return;
+        }
+        const forward = document.documentElement.dir === 'rtl' ? -1 : 1;
+        const horizontal = getComputedStyle(el.parentElement).flexDirection === 'row';
+        const step = (horizontal ? { ArrowRight: forward, ArrowLeft: -forward } : { ArrowDown: 1, ArrowUp: -1 })[e.key];
+        if (!step || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) {
             return;
         }
         e.preventDefault();

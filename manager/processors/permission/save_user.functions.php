@@ -626,11 +626,12 @@ function updateUser()
         evo()->webAlertAndQuit(lang('save_user_relogin'), EvoFormFlow::url(['a' => EvoFormFlow::screen('user', 'close')]));
         exit;
     }
+    // 自分の設定（テーマ・言語・帯の位置など）は、管理画面ごと読み直して反映する
     if (saveUserMode() === 'profile') {
         EvoFormFlow::noticeSaved();
-        header('Location: ' . 'index.php?refresh=tree&a=2');
+        header('Location: ' . 'index.php?refresh=reload&a=2');
         exit;
     }
-    EvoFormFlow::redirectAfterSave('user', $userid, EvoFormFlow::postedAfterSave(), ['refresh' => 'tree']);
+    EvoFormFlow::redirectAfterSave('user', $userid, EvoFormFlow::postedAfterSave(), ['refresh' => $isSelf ? 'reload' : 'tree']);
     exit;
 }

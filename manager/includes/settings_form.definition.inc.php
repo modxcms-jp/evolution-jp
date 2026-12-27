@@ -863,6 +863,17 @@ return [
                         'desc' => lang('setting_manager_tree_narrow_desc'),
                     ],
                     [
+                        'key' => 'manager_activity_bar',
+                        'scope' => ['system', 'user', 'profile'],
+                        'type' => 'select',
+                        'label' => lang('setting_manager_activity_bar'),
+                        'options' => [
+                            'side' => lang('setting_manager_activity_bar_side'),
+                            'top' => lang('setting_manager_activity_bar_top'),
+                        ],
+                        'desc' => lang('setting_manager_activity_bar_desc'),
+                    ],
+                    [
                         'key' => 'tree_page_click',
                         'type' => 'radio',
                         'label' => lang('tree_page_click'),

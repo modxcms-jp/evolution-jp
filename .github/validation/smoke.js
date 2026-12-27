@@ -2415,6 +2415,36 @@ function check(name, ok, detail = '') {
             && [drawer.outside, drawer.escape, drawer.moved, drawer.picked].every(state => state === drawer.start)
             && drawer.pick === drawer.open && drawer.refused === drawer.open
             && drawer.wide.startsWith('open:apart') && drawer.back === drawer.wide, JSON.stringify(drawer));
+        // 帯の位置を「サイドバーの上」にすると、サイドバーの上に横に並び、閉じると左端の縦に戻る。設定はプロフィールで選んで保存する
+        const saveBarPosition = async value => {
+            await page.goto(config.manager + 'index.php?a=74');
+            await waitForIdle(page);
+            await page.locator('[name="manager_activity_bar"]').evaluate((el, v) => { el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); }, value);
+            await page.locator('#actions .primary a').click();
+            // 保存すると、管理画面ごと読み直してその場で反映する
+            await page.waitForFunction(top => document.body.classList.contains('activity-bar-top') === top, value === 'top', { timeout: 15000 });
+            await waitForIdle(page);
+        };
+        const barShape = async () => {
+            await page.waitForFunction(() => !document.body.classList.contains('tree-animating'));
+            return page.evaluate(() => {
+                const bar = document.getElementById('evoActivityBar').getBoundingClientRect();
+                const side = document.getElementById('evoSidebar').getBoundingClientRect();
+                const main = document.getElementById('mainPane').getBoundingClientRect();
+                return bar.width > bar.height
+                    ? `row:${Math.abs(bar.bottom - side.top) < 1 && Math.abs(bar.right - main.left) < 1}`
+                    : `column:${Math.abs(bar.right - side.left) < 1}`;
+            });
+        };
+        const barAt = { before: await barShape() };
+        await saveBarPosition('top');
+        barAt.top = await barShape();
+        await drawerBtn.click();
+        barAt.closed = await barShape();
+        await saveBarPosition('');
+        barAt.after = await barShape();
+        check('帯の位置: プロフィールで「サイドバーの上」にすると横に並び、閉じると左端に縦に戻る',
+            barAt.before === 'column:true' && barAt.top === 'row:true' && barAt.closed === 'column:true' && barAt.after === 'column:true', JSON.stringify(barAt));
         await page.goto(config.manager);
         await waitForIdle(page);
         // 右上のユーザーのメニュー（共通のメニュー EvoContextMenu のボタン版）: 開く・もう一度押すと閉じる・Esc・Tab で閉じる。項目は a=74・a=28・ログアウト(a=8)

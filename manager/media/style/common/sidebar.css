@@ -67,6 +67,38 @@
         border-top: 1px solid var(--activity-bar-border-color, color-mix(in srgb, var(--color-text-primary, #333) 14%, transparent));
     }
 
+    /* サイドバーの上に横に並べるとき（shell.css の activity-bar-top と同じ条件） */
+    body.activity-bar-top:not(.tree-hidden, .sidebar-drawer) #evoActivityBar {
+        flex-direction: row;
+        gap: 0;
+        padding: 0 4px;
+        overflow: hidden;
+        border-inline-end: var(--tree-pane-border, 3px solid #f7f7f7);
+        border-bottom: 1px solid var(--activity-bar-border-color, color-mix(in srgb, var(--color-text-primary, #333) 14%, transparent));
+    }
+
+    body.activity-bar-top:not(.tree-hidden, .sidebar-drawer) .activity-bar__item {
+        flex: 0 1 42px;
+        width: auto;
+        min-width: 30px;
+        height: 36px;
+    }
+
+    body.activity-bar-top:not(.tree-hidden, .sidebar-drawer) .activity-bar__item[aria-pressed="true"]::before {
+        inset-block: auto 0;
+        inset-inline: 0;
+        width: auto;
+        height: 3px;
+    }
+
+    body.activity-bar-top:not(.tree-hidden, .sidebar-drawer) .activity-bar__separator {
+        width: 0;
+        height: 20px;
+        margin: auto 4px;
+        border-top: 0;
+        border-inline-start: 1px solid var(--activity-bar-border-color, color-mix(in srgb, var(--color-text-primary, #333) 14%, transparent));
+    }
+
     /* アイコンは文字の色で塗る */
     .activity-bar__icon,
     .sidebar-list__icon {
