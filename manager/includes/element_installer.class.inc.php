@@ -205,10 +205,11 @@ final class EvoElementInstaller
      * - version: SemVer に直せなかった版の文字列
      * - disabled: プラグインを無効で入れるか
      *
+     * @param int $restoredId ゴミ箱から戻した行の id（戻していなければ 0）。プラグインの有効な行が無いとき、この行から引き継ぐ
      * @return array{status: string, id: int} status は installed（新しい行）か upgraded（ある行の更新・入れ直し）
      * @throws EvoElementInstallException
      */
-    public function install(EvoElementManifest $manifest, array $options = []): array
+    public function install(EvoElementManifest $manifest, array $options = [], int $restoredId = 0): array
     {
         switch ($manifest->type()) {
             case 'template':
@@ -220,7 +221,7 @@ final class EvoElementInstaller
             case 'module':
                 return $this->installModule($manifest, $options);
             case 'plugin':
-                return $this->installPlugin($manifest, $options);
+                return $this->installPlugin($manifest, $options, $restoredId);
             default:
                 return $this->installSnippet($manifest, $options);
         }
@@ -548,7 +549,7 @@ final class EvoElementInstaller
         return self::result('upgraded', $row['id']);
     }
 
-    private function installPlugin(EvoElementManifest $manifest, array $options): array
+    private function installPlugin(EvoElementManifest $manifest, array $options, int $restoredId): array
     {
         $name = $manifest->elementName();
         $body = $this->body($manifest, $options);
@@ -568,6 +569,12 @@ final class EvoElementInstaller
         $rs = db()->select('*', '[+prefix+]site_plugins', $enabledWhere, 'id DESC');
         while ($row = db()->getRow($rs)) {
             $previous[] = $row;
+        }
+        if (!$previous && $restoredId) {
+            $row = db()->getRow(db()->select('*', '[+prefix+]site_plugins', where('id', '=', $restoredId)));
+            if ($row) {
+                $previous[] = $row;
+            }
         }
         $latest = $previous[0] ?? null;
 

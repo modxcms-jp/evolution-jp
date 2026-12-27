@@ -373,7 +373,7 @@ manifest.json を読めない（`manifest_error`）ことの知らせは、タ�
 
 Web のインストーラー（`install/`）は、`install/setup.info.php` で `EvoSetup::elementPlan()`（`catalog()` と `plan()` を呼び、`same` を除く）の見立てを作り、オプション画面（`install/actions/options.php`）に並べる。オプション画面には、名前・版・説明を出す。チェックボックスの値は要素の名前で、種類ごとの欄（`template[]`・`tmplvar[]`・`chunk[]`・`module[]`・`plugin[]`・`snippet[]`）で送る。`user_disabled` のプラグインは、チェックを外した状態で「このサイトでは無効にしてあります」を、`user_trashed` の要素は同じくチェックを外した状態で「ゴミ箱にあります」を添えて出す。実行の段は、`EvoElementInstaller::isSelected()` で選ばれた要素（名前で選んだもの、サンプルを入れるときの `sample` の要素、新規インストールの `base` の要素。アップデートでは選んだものだけ）を、`EvoSetup::installElements()` が種類の順に `install()` へ渡す（新規インストールは `EvoSetup::install()`、アップデートは `EvoSetup::upgrade()` の中で）。CLI の `php evo.php migrate` も同じ `upgrade()` を呼び、オプション画面の初めのチェックと同じ要素（`EvoSetup::selectedByDefault()`。`user_disabled` のプラグインと `user_trashed` の要素は入れない）を入れ直す。ゴミ箱にあるので入れなかった要素は、名前を出力する。本体のファイルが無い要素はその要素だけ飛ばして結果に理由を出し（エラーの数には入れない）、DB の書き込みに失敗したらエラーとして数えて、その種類の残りを入れない。
 
-選ばれた `user_trashed` の要素は、`EvoSetup::installElements()` が、入れる前にまとめてゴミ箱から戻す（`EvoElementTrash::restore()`。親のテンプレートを先にする）。そのあと、ある行の更新と同じように入れる（プラグインは、戻した行を無効の控えにして新しい行を入れる）。戻すのは、同じ名前のうち新しく削除した 1 件で、プラグインは有効なまま削除した行を優先する（`EvoElementTrash::find()`）。戻せないもの（ID が使われている、親のテンプレートがゴミ箱にあるなど）は入れずに理由を結果に出し、エラーの数には入れない。理由の文は言語キーで引くので、`install/langs/` にも同じキーを持つ。
+選ばれた `user_trashed` の要素は、`EvoSetup::installElements()` が、入れる直前に 1 件ずつゴミ箱から戻す（`EvoElementTrash::restore()`。DB の書き込みの失敗でその種類の残りを入れないとき、残りはゴミ箱に残る）。そのあと、ある行の更新と同じように入れる（プラグインは、戻した行を無効の控えにして新しい行を入れる。無効にして削除した行からも、設定値・カテゴリー・実行順を引き継ぐ）。戻すのは、同じ名前のうち新しく削除した 1 件で、プラグインは有効なまま削除した行を優先する（`EvoElementTrash::find()`）。戻せないもの（ID が使われている、親のテンプレートがゴミ箱にあるなど）は入れずに理由を結果に出し、エラーの数には入れない。理由の文は言語キーで引くので、`install/langs/` にも同じキーを持つ。
 
 ## 検証とクラス
 

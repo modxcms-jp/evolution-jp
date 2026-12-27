@@ -308,13 +308,9 @@ final class EvoSetup
         }
         $selected = [];
         $trashed = [];
-        $toRestore = [];
         foreach ($plan as $item) {
             if ($isSelected($item)) {
                 $selected[$item['manifest']->type()][] = $item;
-                if ($item['status'] === 'user_trashed') {
-                    $toRestore[] = $item;
-                }
             } elseif ($item['status'] === 'user_trashed') {
                 $trashed[] = ['type' => $item['manifest']->type(), 'name' => $item['manifest']->elementName()];
             }
@@ -322,8 +318,6 @@ final class EvoSetup
         if ($trashed) {
             $this->log('Elements in the trash were not installed', ['elements' => $trashed]);
         }
-        // 入れる順は親子を見ないので、戻すものは先にまとめて戻す
-        $restores = $this->restoreTrashed($toRestore);
 
         $failures = 0;
         $data = ['types' => [], 'trashed' => $trashed];
@@ -340,7 +334,8 @@ final class EvoSetup
                     'restored' => false,
                     'notes' => [],
                 ];
-                $restore = $restores[$item['key']] ?? null;
+                // 途中で止まったときに、更新しない要素までゴミ箱から出さないよう、入れる直前に 1 件ずつ戻す
+                $restore = $item['status'] === 'user_trashed' ? $this->restoreTrashed($item) : null;
                 if ($restore !== null) {
                     if (!$restore['ok']) {
                         $items[] = $entry + ['status' => 'not_restored', 'message' => $restore['error']];
@@ -355,7 +350,7 @@ final class EvoSetup
                     }
                 }
                 try {
-                    $result = $installer->install($manifest, $item['options']);
+                    $result = $installer->install($manifest, $item['options'], $restore['id'] ?? 0);
                     $items[] = $entry + ['status' => $result['status'], 'message' => ''];
                 } catch (EvoElementInstallException $e) {
                     $this->log('Failed to install an element', [
@@ -381,38 +376,23 @@ final class EvoSetup
     }
 
     /**
-     * 選ばれた user_trashed の要素を、ゴミ箱の新しい 1 件から戻す（一緒に戻す親を先にする）。
-     * ゴミ箱に無くなったものは含めない（そのまま入れる）
+     * 選ばれた user_trashed の要素を、ゴミ箱の新しい 1 件から戻す
      *
-     * @return array<string, array> 要素の key => EvoElementTrash::restore() の戻り値
+     * @return array|null EvoElementTrash::restore() の戻り値。ゴミ箱に無くなっていれば null（そのまま入れる）
      */
-    private function restoreTrashed(array $items): array
+    private function restoreTrashed(array $item): ?array
     {
-        $keys = [];
-        foreach ($items as $item) {
-            $entry = EvoElementTrash::find($item['manifest']->type(), $item['manifest']->elementName());
-            if ($entry) {
-                $keys[(int) $entry['id']] = $item['key'];
-            }
+        $entry = EvoElementTrash::find($item['manifest']->type(), $item['manifest']->elementName());
+        if (!$entry) {
+            return null;
         }
-        if (!$keys) {
-            return [];
-        }
-        $rows = array_filter(EvoElementTrash::rows(), static function (array $row) use ($keys): bool {
-            return isset($keys[(int) $row['id']]);
-        });
-
-        $results = [];
-        foreach (EvoElementTrash::restoreOrder(array_values($rows)) as $trashId) {
-            $result = EvoElementTrash::restore($trashId);
-            $results[$keys[$trashId]] = $result;
-            $this->log(
-                $result['ok'] ? 'Restored an element from the trash' : 'Could not restore an element from the trash',
-                ['element' => $keys[$trashId], 'id' => $result['id'], 'error' => $result['error']],
-                $result['ok'] ? 'info' : 'error'
-            );
-        }
-        return $results;
+        $result = EvoElementTrash::restore((int) $entry['id']);
+        $this->log(
+            $result['ok'] ? 'Restored an element from the trash' : 'Could not restore an element from the trash',
+            ['element' => $item['key'], 'id' => $result['id'], 'error' => $result['error']],
+            $result['ok'] ? 'info' : 'error'
+        );
+        return $result;
     }
 
     /**
