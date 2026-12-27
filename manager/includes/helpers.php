@@ -1599,11 +1599,20 @@ function manager_asset($path)
 }
 
 /**
+ * テーマの CSS のパス（manager/ からの相対）
+ */
+function manager_theme_css(string $theme): string
+{
+    return "media/style/{$theme}/style.css";
+}
+
+/**
  * 管理画面のテーマの CSS を読む <link> を返す（common の共通の CSS と、テーマの style.css）。
  * forms.css が @layer の順番を宣言するので、共通の CSS をテーマより先に読む。
  */
 function manager_theme_stylesheets()
 {
+    $theme = manager_theme_css((string)evo()->config('manager_theme'));
     $paths = [
         'media/style/common/forms.css',
         'media/style/common/theme-base.css',
@@ -1617,12 +1626,14 @@ function manager_theme_stylesheets()
         'media/style/common/tree.css',
         'media/style/common/sidebar.css',
         'media/style/common/search.css',
-        'media/style/' . evo()->config('manager_theme') . '/style.css',
+        $theme,
         'media/style/common/spacing.css',
     ];
     $links = '';
     foreach ($paths as $path) {
-        $links .= '<link rel="stylesheet" type="text/css" href="' . hsc(MODX_MANAGER_URL . manager_asset($path)) . '" />' . "\n";
+        // data-manager-theme は、テーマを替えるときに差し替える印（user-theme.js）
+        $links .= '<link rel="stylesheet" type="text/css" href="' . hsc(MODX_MANAGER_URL . manager_asset($path)) . '"'
+            . ($path === $theme ? ' data-manager-theme' : '') . ' />' . "\n";
     }
     return $links;
 }

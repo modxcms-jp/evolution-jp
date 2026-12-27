@@ -17,6 +17,8 @@
 // メニューの要素は rootEl の中に 1 つだけ作って使い回す（rootEl は、ダイアログの中など、開く画面の中の要素）。項目を選ぶと、メニューを閉じてから onSelect を呼ぶ。
 // 使い方（ボタン）: <button type="button" data-menu-button="<メニューの id>" aria-haspopup="menu" aria-expanded="false">。
 // ContextMenu::forButton() で作ったメニューを、ボタンの下に出す（もう一度押すと閉じる。ボタンで ↓・↑ を押しても開く。↑ は末尾の項目から）。
+// 使い方（横に開く子のメニュー）: ContextMenu::addSubmenu()。項目に乗せるか押すと開く。1 つを選ぶ項目（ContextMenu::addChoice()）は、押してもメニューを閉じない。
+//   ←・→ はどちらも、項目では子を開き、子の中では閉じる（空いている側に開くので、向きを決めない）。Esc は子だけを閉じる。
 // 閉じるのは、メニューの外の押し下げ・どこかのクリック（メニューの中を含む）・Esc・Tab・scrollEl（下の open() の説明）のスクロール・ウィンドウの大きさの変更・画面やモーダルが替わったとき・iframe（TinyMCE の本文など）を押したとき。
 // シェルは画面を開き直すたびにスクリプトを動かし直す。登録は 1 回だけにする（二重に読んでも害はない）。
 // header.inc.php が読むほか、ContextMenu::render() も出す（ヘッダーを通らないモジュールでも使えるように）。
@@ -25,12 +27,17 @@ if (!window.EvoContextMenu) {
     (function () {
         const api = window.EvoContextMenu;
         const edge = 5;
-        // 今開いているメニュー（{menu, opener}）。同時に開くのは 1 つだけ
+        const ITEM = '[role="menuitem"], [role="menuitemradio"]';
+        // 今開いているメニュー（{menu, opener, sub}）。同時に開くのは 1 つだけ。sub は、横に開いている子のメニュー（{menu, row}。row は開いた項目）
         let current = null;
+        // 項目に乗せてから子のメニューを開くまでと、ほかの項目に乗せてから閉じるまでの時間（子のメニューへ斜めに動かす途中で閉じないように）
+        const SUB_OPEN_DELAY = 120;
+        const SUB_CLOSE_DELAY = 300;
+        let subTimer = null;
 
         function itemsOf(menu) {
-            return Array.from(menu.querySelectorAll('[role="menuitem"]')).filter(function (el) {
-                return el.getAttribute('aria-disabled') !== 'true' && el.offsetParent !== null;
+            return Array.from(menu.querySelectorAll(ITEM)).filter(function (el) {
+                return el.closest('[role="menu"]') === menu && el.getAttribute('aria-disabled') !== 'true' && el.offsetParent !== null;
             });
         }
 
@@ -74,10 +81,72 @@ if (!window.EvoContextMenu) {
 
         // 開いている印（aria-expanded）を戻して、今開いているメニューを空にする
         function release() {
+            closeSub(false);
             if (marksOpen(current.opener)) {
                 current.opener.setAttribute('aria-expanded', 'false');
             }
             current = null;
+        }
+
+        // 子のメニューを開く項目 row の横に、子のメニューを出す。横に入らなければ row の下に出す
+        function openSub(row, focus) {
+            clearTimeout(subTimer);
+            if (!current.sub || current.sub.row !== row) {
+                closeSub(false);
+                const menu = api.get(row.getAttribute('aria-controls'));
+                menu.style.left = '0px';
+                menu.style.top = '0px';
+                menu.showPopover();
+                const size = menu.getBoundingClientRect();
+                const parent = current.menu.getBoundingClientRect();
+                const rect = row.getBoundingClientRect();
+                const width = document.documentElement.clientWidth;
+                const right = parent.right + size.width + edge <= width;
+                const left = parent.left - size.width - edge >= 0;
+                const rtl = getComputedStyle(row).direction === 'rtl';
+                let x;
+                let y = rect.top - (itemsOf(menu)[0].getBoundingClientRect().top - size.top);
+                if (right && !(rtl && left)) {
+                    x = parent.right;
+                } else if (left) {
+                    x = parent.left - size.width;
+                } else {
+                    x = rtl ? rect.left : rect.right - size.width;
+                    y = rect.bottom;
+                }
+                x = Math.max(0, Math.min(x, width - size.width - edge));
+                y = Math.max(0, Math.min(y, document.documentElement.clientHeight - size.height - edge));
+                menu.style.left = (x - size.left) + 'px';
+                menu.style.top = (y - size.top) + 'px';
+                row.setAttribute('aria-expanded', 'true');
+                current.sub = {menu: menu, row: row};
+            }
+            if (focus) {
+                const items = itemsOf(current.sub.menu);
+                (items.find(el => el.getAttribute('aria-checked') === 'true') || items[0]).focus({preventScroll: true});
+            }
+        }
+
+        // 子のメニューだけを閉じる。フォーカスが子の中にあれば（toRow が真なら、どこにあっても）開いた項目へ移す
+        function closeSub(toRow) {
+            clearTimeout(subTimer);
+            const sub = current && current.sub;
+            if (!sub) {
+                return;
+            }
+            const inside = sub.menu.contains(document.activeElement);
+            current.sub = null;
+            sub.row.setAttribute('aria-expanded', 'false');
+            if (sub.menu.matches(':popover-open')) {
+                sub.menu.hidePopover();
+            }
+            if (toRow || inside) {
+                sub.row.focus({preventScroll: true});
+            }
+        }
+
+        function isSubRow(el) {
+            return el.getAttribute('aria-haspopup') === 'menu';
         }
 
         // 開いているメニューを閉じる。returnFocus が真なら、フォーカスがメニューの中にあるとき、開いた要素（opener）へ戻す
@@ -318,7 +387,8 @@ if (!window.EvoContextMenu) {
             if (!current || !current.menu.contains(document.activeElement)) {
                 return;
             }
-            const items = itemsOf(current.menu);
+            const inSub = !!current.sub && current.sub.menu.contains(document.activeElement);
+            const items = itemsOf(inSub ? current.sub.menu : current.menu);
             const index = items.indexOf(document.activeElement);
             let target = null;
             switch (e.key) {
@@ -334,18 +404,34 @@ if (!window.EvoContextMenu) {
                 case 'End':
                     target = items[items.length - 1];
                     break;
+                case 'ArrowLeft':
+                case 'ArrowRight':
+                    if (inSub) {
+                        e.preventDefault();
+                        closeSub(true);
+                    } else if (index !== -1 && isSubRow(items[index])) {
+                        e.preventDefault();
+                        openSub(items[index], true);
+                    }
+                    return;
                 case 'Enter':
                 case ' ':
                     // 開いたキーの押しっぱなし（リピート）で、最初の項目を実行しない
                     if (index !== -1 && !e.repeat) {
                         e.preventDefault();
-                        close(true);
+                        if (!keepsOpen(items[index])) {
+                            close(true);
+                        }
                         items[index].click();
                     }
                     return;
                 case 'Escape':
                     e.preventDefault();
-                    close(true);
+                    if (current.sub) {
+                        closeSub(true);
+                    } else {
+                        close(true);
+                    }
                     return;
                 case 'Tab':
                     // 次の要素へは移らせず、開いた要素へ戻す
@@ -357,7 +443,32 @@ if (!window.EvoContextMenu) {
             }
             if (target) {
                 e.preventDefault();
+                if (!inSub) {
+                    closeSub(false);
+                }
                 target.focus();
+            }
+        });
+
+        // 押してもメニューを閉じない項目（子のメニューを開く項目と、1 つを選ぶ項目）
+        function keepsOpen(item) {
+            return isSubRow(item) || item.getAttribute('role') === 'menuitemradio';
+        }
+
+        // マウスを項目に乗せると、子のメニューを開く。ほかの項目へ移ると閉じる
+        document.addEventListener('mouseover', function (e) {
+            if (!current || !(e.target instanceof Element) || !current.menu.contains(e.target)) {
+                return;
+            }
+            clearTimeout(subTimer);
+            const item = e.target.closest(ITEM);
+            if (!item || (current.sub && (current.sub.row === item || current.sub.menu.contains(item)))) {
+                return;
+            }
+            if (isSubRow(item)) {
+                subTimer = setTimeout(() => current && openSub(item, false), SUB_OPEN_DELAY);
+            } else if (current.sub) {
+                subTimer = setTimeout(() => closeSub(false), SUB_CLOSE_DELAY);
             }
         });
 
@@ -375,6 +486,13 @@ if (!window.EvoContextMenu) {
             const button = e.target.closest ? e.target.closest('[data-menu-button]') : null;
             if (button) {
                 toggleButton(button);
+                return;
+            }
+            const item = e.target.closest ? e.target.closest(ITEM) : null;
+            if (item && current && current.menu.contains(item) && keepsOpen(item)) {
+                if (isSubRow(item)) {
+                    openSub(item, api.isKeyboardClick(e));
+                }
                 return;
             }
             close(true);

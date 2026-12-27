@@ -2700,10 +2700,15 @@ function check(name, ok, detail = '') {
                 active: document.querySelector('.command-palette__item[aria-selected="true"]')?.id || '',
                 described: document.querySelector('.command-palette__input').getAttribute('aria-activedescendant') || '',
             }));
+            // 結果を描くと必ず文言が入るので、入力と同時に空にして、描かれるまで待つ（前の入力の応答は、入力した後には描かれない）
             const search = async text => {
-                await page.fill(field, text);
-                await page.waitForTimeout(250);
-                await page.waitForLoadState('networkidle');
+                await page.evaluate(value => {
+                    const input = document.querySelector('.command-palette__input');
+                    input.value = value;
+                    input.dispatchEvent(new Event('input', { bubbles: true }));
+                    document.querySelector('.command-palette__message').textContent = '';
+                }, text);
+                await page.waitForFunction(() => document.querySelector('.command-palette__message').textContent !== '', null, { timeout: 15000 });
                 return state();
             };
             const param = name => page.evaluate(key => new URLSearchParams(location.search).get(key), name);
@@ -3003,6 +3008,47 @@ function check(name, ok, detail = '') {
             const items = [...document.querySelectorAll('#evoUserMenu [role="menuitem"]')];
             return document.activeElement === items[items.length - 2];
         }));
+        await page.keyboard.press('Escape');
+        // 右上のユーザーのメニューの「テーマ」: 横に開き、選ぶとページを読み直さずに変わって、自分の設定に残る。サイトの既定を選ぶと、自分の設定が消える
+        const ownTheme = () => sql(`SELECT s.setting_value FROM ${config.tablePrefix}user_settings s JOIN ${config.tablePrefix}manager_users u ON u.id=s.user WHERE u.username='${config.adminUser}' AND s.setting_name='manager_theme'`).trim();
+        const themeState = () => page.evaluate(() => ({
+            css: [...document.querySelectorAll('link[data-manager-theme]')].map(l => l.href.split('/').slice(-2)[0]).join(),
+            checked: [...document.querySelectorAll('[data-theme-choice][aria-checked="true"]')].map(el => el.dataset.themeChoice).join(),
+            menu: document.getElementById('evoUserMenu').matches(':popover-open'),
+            sub: document.getElementById('evoThemeMenu').matches(':popover-open'),
+            kept: window.__smokeTheme === true,
+        }));
+        const pickTheme = async name => {
+            const [res] = await Promise.all([
+                page.waitForResponse(r => /[?&]a=1&f=theme$/.test(r.url()), { timeout: 15000 }),
+                page.locator(`[data-theme-choice="${name}"]`).click(),
+            ]);
+            return JSON.stringify(await res.json());
+        };
+        const themeBefore = (await themeState()).css;
+        const siteTheme = sql(`SELECT setting_value FROM ${config.tablePrefix}system_settings WHERE setting_name='manager_theme'`).trim();
+        const otherTheme = ['AuroraFlow', 'SoftSlate', 'RubberWhite'].find(name => name !== themeBefore && name !== siteTheme);
+        await page.evaluate(() => { window.__smokeTheme = true; });
+        await userBtn.click();
+        await page.locator('#evoUserMenu [aria-controls="evoThemeMenu"]').click();
+        const themePicked = { saved: await pickTheme(otherTheme), state: await themeState(), own: ownTheme() };
+        check('テーマ: 選ぶとページを読み直さずに変わり、メニューを開いたまま、自分の設定に残る',
+            themePicked.saved === '{"ok":true}' && themePicked.own === otherTheme
+            && JSON.stringify(themePicked.state) === JSON.stringify({ css: otherTheme, checked: otherTheme, menu: true, sub: true, kept: true }), JSON.stringify(themePicked));
+        await page.keyboard.press('Escape');
+        const themeEsc = await themeState();
+        await page.keyboard.press('ArrowRight');
+        const themeKey = await themeState();
+        check('テーマ: Esc で横のメニューだけが閉じ、矢印キーで開き直す', themeEsc.menu && !themeEsc.sub && themeKey.sub, JSON.stringify({ themeEsc, themeKey }));
+        const themeBad = await page.evaluate(async () => (await Evo.post('index.php?a=1&f=theme', { theme: '../common' })).json());
+        const themeKept = ownTheme();
+        const themeBack = { saved: await pickTheme(siteTheme), state: await themeState(), own: ownTheme() };
+        check('テーマ: 無い名前は保存せず、サイトの既定を選ぶと自分の設定が消える',
+            themeBad.ok === false && themeKept === otherTheme && themeBack.saved === '{"ok":true}' && themeBack.own === '' && themeBack.state.css === siteTheme, JSON.stringify({ themeBad, themeKept, themeBack }));
+        if (themeBefore !== siteTheme) {
+            await pickTheme(themeBefore);
+        }
+        await page.keyboard.press('Escape');
         await page.keyboard.press('Escape');
         // ツリーの右クリックメニュー（共通のメニュー）: 右クリックで開き、項目に見出しがあり、Esc で閉じる
         await page.locator('#treeRoot .treeNode').first().click({ button: 'right' });
