@@ -1626,6 +1626,7 @@ function manager_theme_stylesheets()
         'media/style/common/tree.css',
         'media/style/common/sidebar.css',
         'media/style/common/search.css',
+        'media/style/common/dashboard.css',
         $theme,
         'media/style/common/spacing.css',
     ];

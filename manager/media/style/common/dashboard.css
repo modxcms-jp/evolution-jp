@@ -1,0 +1,174 @@
+/*
+ * ダッシュボードのカード（ManagerDashboard・ManagerDashboardCards）。枠と見出しは sections.css の .section をそのまま使い、ここでは並べ方と中身だけを決める。
+ * サイドバーの幅で本文の幅が変わるので、画面でなく .dashboard の幅で列の数を決める
+ */
+@layer evo-components {
+    .dashboard {
+        container: dashboard / inline-size;
+    }
+
+    .dashboard__grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-4, 16px);
+    }
+
+    .dashboard__grid > div {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        align-content: start;
+        gap: var(--space-4, 16px);
+        min-width: 0;
+    }
+
+    @container dashboard (min-width: 760px) {
+        .dashboard__grid:has(> .dashboard__main):has(> .dashboard__side) {
+            grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+        }
+
+        .dashboard__grid > :is(.dashboard__top, .dashboard__bottom) {
+            grid-column: 1 / -1;
+        }
+    }
+
+    .dashboard-card {
+        margin: 0;
+    }
+
+    .dashboard-card > .sectionHeader {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: var(--space-2, 8px);
+    }
+
+    .dashboard-card__title {
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: inherit;
+        font: inherit;
+    }
+
+    .dashboard-card__more {
+        font-weight: normal;
+        white-space: nowrap;
+    }
+
+    .dashboard-alert {
+        margin: 0;
+    }
+
+    .dashboard-alert + * {
+        margin-top: var(--space-4, 16px);
+    }
+
+    .dashboard-welcome {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: var(--space-4, 16px);
+    }
+
+    .dashboard-welcome h3 {
+        margin: 0 0 var(--space-2, 8px);
+        font-size: 1em;
+    }
+
+    .dashboard-welcome ul,
+    .dashboard-list {
+        margin: 0;
+        padding: 0;
+    }
+
+    .dashboard-card :is(.dashboard-welcome, .dashboard-list) li {
+        margin: 0;
+        list-style: none;
+    }
+
+    .dashboard-welcome a {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2, 8px);
+        padding: var(--space-1, 4px) 0;
+    }
+
+    .dashboard-welcome img {
+        flex: none;
+        width: 18px;
+        height: 18px;
+    }
+
+    .dashboard-list li {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2, 8px);
+        padding: 6px 0;
+    }
+
+    .dashboard-list li + li {
+        border-top: 1px solid color-mix(in srgb, var(--color-text-primary, #333) 10%, transparent);
+    }
+
+    .dashboard-list li > :is(a, span:first-child:not(.resource-icon)) {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .dashboard-list li > small {
+        flex: none;
+        font-size: inherit;
+    }
+
+    .dashboard-list__note {
+        flex: none;
+        margin-inline-start: auto;
+        white-space: nowrap;
+    }
+
+    .dashboard-list li > small,
+    .dashboard-list__note,
+    .dashboard-facts dt {
+        color: color-mix(in srgb, var(--color-text-primary, #333) 72%, transparent);
+    }
+
+    .dashboard-switch {
+        display: flex;
+        gap: var(--space-4, 16px);
+        margin-bottom: var(--space-2, 8px);
+    }
+
+    .dashboard-switch label {
+        display: flex;
+        align-items: center;
+        gap: var(--space-1, 4px);
+        cursor: pointer;
+    }
+
+    .dashboard-switch input {
+        margin: 0;
+    }
+
+    .dashboard-recent:has(input[value="mine"]:checked) [data-panel="everyone"],
+    .dashboard-recent:has(input[value="everyone"]:checked) [data-panel="mine"] {
+        display: none;
+    }
+
+    .dashboard-facts {
+        margin: 0;
+    }
+
+    .dashboard-facts > div {
+        display: flex;
+        justify-content: space-between;
+        gap: var(--space-4, 16px);
+        padding: var(--space-1, 4px) 0;
+    }
+
+    .dashboard-facts dd {
+        margin: 0;
+        overflow-wrap: anywhere;
+        text-align: end;
+    }
+}

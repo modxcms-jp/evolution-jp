@@ -264,6 +264,55 @@ class SystemLogViewer
         return $result;
     }
 
+    /**
+     * $since より後の、$level 以上の記録の数。新しいファイルの終わりから $maxBytes までだけを読む
+     * （1 日のファイルが大きいサイトでも、画面を待たせない）。
+     *
+     * @return array{count:int, more:bool} more は、読まなかった古い部分が残っていて、実際はもっと多いかもしれないとき true
+     */
+    public static function countSince(string $root, string $level, int $since, int $maxBytes = 2097152): array
+    {
+        $count = 0;
+        $filter = self::minLevelFilter($level);
+        foreach (self::files($root) as $file) {
+            if ($file['mtime'] <= $since) {
+                continue;
+            }
+            if ($maxBytes <= 0) {
+                return ['count' => $count, 'more' => true];
+            }
+            $handle = @fopen($file['path'], 'rb');
+            if ($handle === false) {
+                continue;
+            }
+            $size = (int)fstat($handle)['size'];
+            $truncated = $size > $maxBytes;
+            if ($truncated) {
+                fseek($handle, -$maxBytes, SEEK_END);
+                // 途中から読み始めた行は捨てる
+                fgets($handle);
+            }
+            $maxBytes -= min($size, $maxBytes);
+            $reachedOld = false;
+            while (($line = fgets($handle)) !== false) {
+                $entry = $line[0] === '{' ? json_decode($line, true) : null;
+                if (!is_array($entry)) {
+                    continue;
+                }
+                if ((int)strtotime((string)($entry['timestamp'] ?? '')) <= $since) {
+                    $reachedOld = true;
+                } elseif (self::matchesLevel($filter, (string)($entry['level'] ?? ''))) {
+                    $count++;
+                }
+            }
+            fclose($handle);
+            if ($truncated && !$reachedOld) {
+                return ['count' => $count, 'more' => true];
+            }
+        }
+        return ['count' => $count, 'more' => false];
+    }
+
     public static function latestFiles(array $files, int $limit = 100): array
     {
         return array_slice($files, 0, max(1, $limit));

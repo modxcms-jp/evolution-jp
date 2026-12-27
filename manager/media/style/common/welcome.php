@@ -187,9 +187,9 @@ TPL;
         $tpl = '<li><b>[+editedon+]</b> - [[+id+]] <a href="index.php?a=3&amp;id=[+id+]">[+pagetitle+]</a>[+description+]</li>';
         while ($row = db()->getRow($rs)) {
             $row['editedon'] = $modx->toDateFormat($row['editedon']);
-            $row['pagetitle'] = hsc($row['pagetitle']);
+            $row['pagetitle'] = hsc_for_tpl($row['pagetitle']);
             if ($row['description'] != '') {
-                $row['description'] = ' - ' . hsc($row['description']);
+                $row['description'] = ' - ' . hsc_for_tpl($row['description']);
             }
             $recent_info .= $modx->parseText($tpl, $row);
         }
