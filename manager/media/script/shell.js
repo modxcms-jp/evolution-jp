@@ -1728,6 +1728,7 @@
         scrollPaneToHash(window.location.href);
 
         copyPageBackground();
+        document.addEventListener('evo:themechange', copyPageBackground);
         watchActions();
         document.addEventListener('evoshell:load', watchActions);
         const pane = document.getElementById('mainPane');

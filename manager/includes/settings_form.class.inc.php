@@ -159,6 +159,14 @@ final class EvoSettingsForm
     }
 
     /**
+     * 選べるテーマの名前か（テーマの名前は、読み込むファイルのパスになる）
+     */
+    public static function isTheme(string $name): bool
+    {
+        return isset(self::themes()[$name]);
+    }
+
+    /**
      * ユーザーのロール [id => 名前]（id 1 の管理者を除く）
      */
     public static function roles(): array

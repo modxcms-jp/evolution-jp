@@ -136,14 +136,8 @@ function saveUserSettings($id)
         && evo()->languageFile(MODX_CORE_PATH . 'lang/', $settings['manager_language']) === '') {
         unset($settings['manager_language']);
     }
-    $files = [
-        'manager_theme' => MODX_MANAGER_PATH . 'media/style/%s/style.php'
-    ];
-    foreach ($files as $k => $format) {
-        if (isset($settings[$k])
-            && (!preg_match('@^[A-Za-z0-9_-]+$@', $settings[$k]) || !is_file(sprintf($format, $settings[$k])))) {
-            unset($settings[$k]);
-        }
+    if (isset($settings['manager_theme']) && !EvoSettingsForm::isTheme($settings['manager_theme'])) {
+        unset($settings['manager_theme']);
     }
 
     // ファイルの URL の頭は、自サイトの URL を含まない相対パスにそろえる（システム設定と同じ扱い）

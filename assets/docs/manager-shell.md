@@ -166,6 +166,8 @@
 - 「システム」のメニューの項目・並び・権限は `ManagerSystemMenu::groups()`（`manager/includes/controls/manager_system_menu.class.php`）の 1 か所で決める。項目の無いまとまりは出さず、1 つも無ければボタンも出さない。判定は `permissions.md`
 - 日常の画面の入口はヘッダーに置かない。検索・ファイル管理は縦の帯、エレメントとモジュールはサイドバーの区画、リソース一覧と公開スケジュールはツリーの上の「…」（`#evoResourceMenu`。`tree.php`）にある
 - 「システム」とユーザーのメニューは、共通のメニュー（`ContextMenu`・`EvoContextMenu` のボタン版。`manager-components.md`）で描く。popover（トップレイヤー）なので、`#topMenu` の `overflow: hidden` で切れない
+- ユーザーのメニューの「テーマ」は、自分の管理画面のテーマを選ぶ（`manager/media/script/user-theme.js`）。ページは読み直さず、テーマの `style.css` の `<link>`（`data-manager-theme` 属性）だけを差し替え、`document` に `evo:themechange` を送る。テーマの CSS から値を写す JS は、これを受けて取り直す（`shell.js` の `copyPageBackground()`）。テーマが自前の画像や `welcome.tpl` を持つときは、その部分だけ次に画面を開いたときに変わる
+- テーマの保存は `a=1&f=theme`（POST。`manager/frames/theme.php`）。`user_settings` の `manager_theme` に書き、サイトの設定と同じテーマなら行を消してサイトの設定に従う。項目を出す・保存する権限は、プロフィール（a=74）と同じ `change_password`（`ManagerAPI` の `user.profile`）
 - 表示中の画面を開く項目には、`sidebar.js` が `aria-current="page"` を付ける（帯・モジュールの一覧と同じ処理）
 - 高さは `shell.css` の `--shell-menu-height`（44px）。幅 640px 以下では、サイト名のほかはアイコンだけになる
 - 独自の画面は、モジュールにするとモジュールの区画に出る。ヘッダーに項目を足すイベントは無い

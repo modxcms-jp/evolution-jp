@@ -93,6 +93,8 @@ class ManagerAPI
         'element.manager.open' => ['any_operation' => [
             'element.template.manage', 'element.snippet.manage', 'element.chunk.manage', 'element.plugin.manage',
         ]],
+        // 自分のプロフィール（a=74）の設定
+        'user.profile' => ['all' => ['change_password']],
         // エレメントの保存（既存のものの保存）。TV はテンプレートの権限を使う（EvoElementTypes の tmplvar）
         'element.template.save' => ['all' => ['save_template']],
         'element.tmplvar.save' => ['all' => ['save_template']],
@@ -162,6 +164,7 @@ class ManagerAPI
     private const ROUTE_OPERATIONS = [
         '1/nodes' => 'document.view', // ツリーの断片
         '1/search_results' => 'document.view', // サイドバーの検索の結果
+        '1/theme' => 'user.profile', // 自分の管理画面のテーマを選ぶ
         '71' => 'document.view', // 検索
         '127' => 'document.view', // 下書きの削除・採用の結果
         '138' => 'element.template.manage', // テンプレート一覧

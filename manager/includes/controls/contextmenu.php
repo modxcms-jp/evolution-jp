@@ -5,7 +5,7 @@
  * - 右クリック・行のアイコン用: addItem()・addItems() で項目を足し、render() の出力を画面に置く。画面の JS が EvoContextMenu.bindRows() か
  *   EvoContextMenu.open() で開く
  * - ボタン用（右上のユーザーのメニューなど）: forButton() を呼び、addLink()・beginGroup()・addLabel()・addSeparator() で足す。
- *   ボタンには buttonAttributes() の属性を付ける
+ *   ボタンには buttonAttributes() の属性を付ける。横に開く子のメニューは addSubmenu()、その中の 1 つを選ぶ項目は addChoice()
  */
 class ContextMenu
 {
@@ -103,17 +103,58 @@ class ContextMenu
      */
     public function addLink($text, $href, array $attributes = [])
     {
-        $extra = '';
-        foreach ($attributes as $name => $value) {
-            $extra .= ' ' . $name . '="' . hsc($value) . '"';
-        }
         $this->html .= sprintf(
             '<a class="cntxMnuItem" role="menuitem" tabindex="-1" href="%s"%s>%s</a>',
             hsc($href),
-            $extra,
+            $this->attributes($attributes),
             hsc($text)
         );
         $this->i++;
+    }
+
+    /**
+     * 1 つを選ぶ項目（今の値に印が付く）。押してもメニューは閉じない。押したときの処理は、$attributes の data 属性を画面の JS が見て行う
+     */
+    public function addChoice($text, bool $checked, array $attributes = [])
+    {
+        $this->html .= sprintf(
+            '<div class="cntxMnuItem cntxMnuChoice" role="menuitemradio" tabindex="-1" aria-checked="%s"%s>%s</div>',
+            $checked ? 'true' : 'false',
+            $this->attributes($attributes),
+            hsc($text)
+        );
+        $this->i++;
+    }
+
+    /**
+     * 横に開く子のメニュー $submenu を開く項目。子は 1 段だけ。$attributes は子のメニューの要素に足す
+     */
+    public function addSubmenu($text, ContextMenu $submenu, array $attributes = [])
+    {
+        $id = hsc($submenu->id);
+        $this->html .= sprintf(
+            '<div class="cntxMnuItem cntxMnuParent" role="menuitem" tabindex="-1" aria-haspopup="menu" aria-expanded="false" aria-controls="%s">%s</div>',
+            $id,
+            hsc($text)
+        );
+        $this->html .= sprintf(
+            '<div id="%s" class="contextMenu" role="menu" popover="manual" aria-label="%s" style="min-width:%dpx"%s>%s</div>',
+            $id,
+            hsc($text),
+            $submenu->width,
+            $this->attributes($attributes),
+            $submenu->html
+        );
+        $this->i++;
+    }
+
+    private function attributes(array $attributes): string
+    {
+        $html = '';
+        foreach ($attributes as $name => $value) {
+            $html .= ' ' . $name . '="' . hsc($value) . '"';
+        }
+        return $html;
     }
 
     /**

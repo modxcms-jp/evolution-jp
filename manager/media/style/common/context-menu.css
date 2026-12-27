@@ -76,7 +76,7 @@
         transition: background-color .15s ease, color .15s ease;
     }
 
-    :is(.cntxMnuItem:hover, .cntxMnuItem:focus-visible, .cntxMnuItemOver) {
+    :is(.cntxMnuItem:hover, .cntxMnuItem:focus-visible, .cntxMnuItem[aria-expanded="true"], .cntxMnuItemOver) {
         border-color: var(--context-menu-item-hover-border-color, #fdfdfd #fdfdfd #dcdcdc);
         background: var(--context-menu-item-hover-bg, #dde4eb);
         color: var(--context-menu-item-hover-color, var(--color-text-primary, #333));
@@ -125,6 +125,45 @@
     /* キーボードで選んだ項目は、枠の代わりに浮かせた見た目（乗せたときと同じ）だけで示す */
     .cntxMnuItem:focus-visible {
         outline: none;
+    }
+
+    /* 1 つを選ぶ項目と、横に開く子のメニューを開く項目の印。形は mask で描き、色は文字の色にそろえる */
+    :is(.cntxMnuChoice, .cntxMnuParent) {
+        --item-mark-size: 16px;
+        display: flex;
+        align-items: center;
+        gap: var(--space-2, 8px);
+    }
+
+    .cntxMnuChoice::before,
+    .cntxMnuParent::after {
+        content: "";
+        flex: none;
+        width: var(--item-mark-size);
+        height: var(--item-mark-size);
+        background-color: currentColor;
+        -webkit-mask: var(--item-mark) center / 100% no-repeat;
+        mask: var(--item-mark) center / 100% no-repeat;
+    }
+
+    .cntxMnuChoice::before {
+        --item-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3.5 3.5L13 4.5' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    }
+
+    .cntxMnuChoice[aria-checked="false"]::before {
+        visibility: hidden;
+    }
+
+    .cntxMnuParent {
+        justify-content: space-between;
+    }
+
+    .cntxMnuParent::after {
+        --item-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 4l4 4-4 4' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    }
+
+    [dir="rtl"] .cntxMnuParent::after {
+        transform: scaleX(-1);
     }
 
     /* 区切り線 */

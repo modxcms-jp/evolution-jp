@@ -5,6 +5,7 @@ if (!isset($modx) || !evo()->isLoggedin()) {
 // シェルのヘッダー（header.inc.php が描く。再読み込みは shell.js の reloadPartial）。単独のページとしては出さない
 include_once MODX_CORE_PATH . 'controls/contextmenu.php';
 include_once MODX_CORE_PATH . 'controls/manager_system_menu.class.php';
+require_once MODX_CORE_PATH . 'settings_form.class.inc.php';
 
 // shell-menu.js に渡す文言。言語ファイルの \n を改行に戻してから渡す
 $menuText = array_map('stripcslashes', [
@@ -31,6 +32,17 @@ $userMenu = (new ContextMenu('evoUserMenu', 180))->forButton();
 foreach (ManagerSystemMenu::userItems() as $item) {
     $userMenu->addLink($item['label'], $item['href'], $item['attributes']);
 }
+if (manager()->canOpenRoute(1, 'theme')) {
+    $themeMenu = new ContextMenu('evoThemeMenu', 160);
+    foreach (EvoSettingsForm::themes() as $name => $label) {
+        $themeMenu->addChoice(
+            $name === (string)evo()->systemConfig('manager_theme') ? sprintf(lang('user_theme_default'), $label) : $label,
+            $name === (string)config('manager_theme'),
+            ['data-theme-choice' => $name, 'data-theme-css' => MODX_MANAGER_URL . manager_asset(manager_theme_css($name))]
+        );
+    }
+    $userMenu->addSubmenu(lang('user_theme'), $themeMenu, ['data-failed' => lang('user_theme_failed')]);
+}
 $userMenu->addLink(lang('logout'), 'index.php?a=8', ['data-evo-post' => 'full']);
 $userMenu->addSeparator();
 $userMenu->addLabel("MODX {$modx_branch} {$modx_version}", config('site_name') . ' – ' . $modx_full_appname);
@@ -40,6 +52,7 @@ $headerIcon = static function (string $name): string {
 };
 ?>
     <script src="<?= manager_asset('media/script/shell-menu.js') ?>"></script>
+    <script src="<?= manager_asset('media/script/user-theme.js') ?>"></script>
     <header id="topMenu" data-menu-text="<?= hsc(js_value($menuText)) ?>">
         <a class="top-menu__item top-menu__home" href="./" title="<?= hsc(lang('home')) ?>" aria-label="<?= hsc(config('site_name') . ' – ' . lang('home')) ?>"><?= $headerIcon('home') ?><span class="top-menu__label"><?= hsc(config('site_name')) ?></span></a>
         <a class="top-menu__item" href="<?= hsc(config('site_url')) ?>" target="_blank" title="<?= hsc(lang('view_site')) ?>" aria-label="<?= hsc(lang('view_site')) ?>"><?= $headerIcon('external') ?><span class="top-menu__label"><?= hsc(lang('view_site')) ?></span></a>
