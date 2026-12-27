@@ -90,7 +90,6 @@ export function fileIcon(size) {
         '<path d="M5.7 8h4.8M5.7 10.8h4.8" stroke="#fff" stroke-width="1" stroke-linecap="round"/>', size, 'evo-fb-file-icon');
 }
 
-export const ICON_TREE_ARROW = lineIcon('M6 3.5 10.5 8 6 12.5', 12);
 // 名前の変更: 入力欄の枠を、文字のカーソル(I の形)が横切る形。ペン(中身の編集)と見分けられるようにする
 export const ICON_RENAME = lineIcon('M2 4.5h7M2 11.5h7M2 4.5v7M11.5 2.5v11M10 2.5h3M10 13.5h3M4.5 8h3', 14);
 export const ICON_DELETE = lineIcon('M2.5 4.25h11M6 4.25V2.5h4v1.75M4 4.25l.7 9.5h6.6l.7-9.5M6.75 6.75v4.5M9.25 6.75v4.5', 14);

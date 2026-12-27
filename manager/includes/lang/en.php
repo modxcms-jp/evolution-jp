@@ -1566,6 +1566,7 @@ return [
     "fb_type_file_noext" => 'File',
     "fb_toggle_view" => 'Toggle view',
     "fb_toggle_tree" => 'Show or hide the folder tree',
+    "fb_tree_label" => 'Folder tree',
     "fb_new_folder" => 'New folder',
     "fb_upload" => 'Upload',
     "fb_clear_selection" => 'Clear selection',

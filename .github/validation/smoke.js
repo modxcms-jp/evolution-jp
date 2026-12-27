@@ -3,7 +3,7 @@
 // 失敗が 1 件でもあれば終了コード 1 を返す。EVO_BROWSER=firefox で Firefox でも流せる（既定は chromium）
 const { [process.env.EVO_BROWSER || 'chromium']: browserType } = require('playwright');
 const {
-    config, newPage, waitForIdle, login, shellState, isSafeModeLogin, clearMail, latestMail, sql, clickAlertOk, refreshCache, sleep,
+    config, newPage, waitForIdle, login, shellState, isSafeModeLogin, clearMail, latestMail, sql, clickAlertOk, refreshCache, sleep, appExec,
 } = require('./lib');
 
 const results = [];
@@ -2783,6 +2783,31 @@ function check(name, ok, detail = '') {
         const fbClosed = !(await fbMenuOpen());
         await page.mouse.up({ button: 'middle' });
         check('ファイルブラウザーの右クリックメニュー: 外を押し下げると閉じる', fbReopened && fbClosed, JSON.stringify({ fbReopened, fbClosed }));
+        // ファイルピッカーの単独のページ（シェルの外）: フォルダーのツリーが共通の部品（EvoTree）で動く
+        const pickerFolders = '/var/www/html/content/images/smoke-tree';
+        try {
+            appExec(['sh', '-c', `mkdir -p ${pickerFolders}/a/b && chmod -R 777 ${pickerFolders}`]);
+            await page.goto(config.manager + 'media/browser/evo/browser.php?type=images&folder=smoke-tree/a');
+            await waitForIdle(page);
+            const pickerTree = () => page.evaluate(() => ({
+                selected: [...document.querySelectorAll('.evo-fb-tree .treeNodeSelected')].map(el => el.closest('.tree-node').dataset.id).join(),
+                open: [...document.querySelectorAll('.evo-fb-tree [aria-expanded="true"]')].map(el => el.parentNode.dataset.id).join(),
+                focus: document.activeElement.closest('.tree-node')?.dataset.id || '',
+            }));
+            const opened = await pickerTree();
+            await page.focus('.evo-fb-tree [data-id="/smoke-tree/a"] > .tree-row');
+            await page.keyboard.press('ArrowRight');
+            await page.keyboard.press('Enter');
+            await waitForIdle(page);
+            const moved = await pickerTree();
+            const crumb = await page.locator('.evo-fb-path').first().innerText();
+            check('ファイルピッカーの単独のページ: 開いたフォルダーをツリーで選び、キーで移ると一覧も移る',
+                opened.selected === '/smoke-tree/a' && opened.open === '/,/smoke-tree,/smoke-tree/a'
+                    && moved.selected === '/smoke-tree/a/b' && moved.focus === '/smoke-tree/a/b' && /b\s*$/.test(crumb),
+                JSON.stringify({ opened, moved, crumb }));
+        } finally {
+            appExec(['rm', '-rf', pickerFolders]);
+        }
         // popover="manual" の行メニュー（子リソースの一覧）: 行のアイコンを押すと開き、別の行では開いたまま動き、外を押すと閉じる
         await page.goto(config.manager + 'index.php?a=120&id=0');
         await waitForIdle(page);

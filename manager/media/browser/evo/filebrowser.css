@@ -264,55 +264,18 @@
     overflow: auto;
     padding: var(--space-2, 8px) var(--space-1, 4px);
     border-right: var(--border-thin, 1px) solid var(--color-border-default, #ccc);
-    background: var(--gray-50, #f9fafb);
+    background: var(--tree-bg, #f7f7f7);
+    line-height: 1.3em;
+    cursor: default;
 }
 
 .evo-fb-tree[hidden] {
     display: none;
 }
 
-.evo-fb-tree-children {
-    padding-left: var(--space-4, 16px);
-}
-
-.evo-fb-tree-row {
-    display: flex;
-    align-items: center;
-    gap: 2px;
-    border-radius: var(--radius-sm, 2px);
-    white-space: nowrap;
-}
-
-.evo-fb-tree-row:hover {
-    background: var(--gray-100, #f5f5f5);
-}
-
-.evo-fb-tree-row.is-active {
-    background: var(--color-primary, #375665);
-    color: var(--color-text-inverse, #fff);
-}
-
-.evo-fb-tree-row.is-dropover {
+.tree-row.is-dropover {
     outline: var(--border-medium, 2px) solid var(--color-primary, #375665);
     outline-offset: -2px;
-}
-
-.evo-fb-tree-toggle {
-    flex: 0 0 auto;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 18px;
-    height: 22px;
-    border: none;
-    background: none;
-    color: var(--color-text-subtle, #999);
-    cursor: pointer;
-    padding: 0;
-}
-
-.evo-fb-tree-row.is-active .evo-fb-tree-toggle {
-    color: var(--color-text-inverse, #fff);
 }
 
 .evo-fb-folder-icon {
@@ -327,42 +290,6 @@
 /* 選んだ項目の濃い地に沈まないよう、明るくする */
 .evo-fb-item.is-checked .evo-fb-file-icon {
     fill: #a3b1bf;
-}
-
-.evo-fb-tree-toggle svg {
-    transition: transform var(--transition-fast, 0.15s ease-in-out);
-}
-
-.evo-fb-tree-toggle.is-open svg {
-    transform: rotate(90deg);
-}
-
-.evo-fb-tree-toggle-none {
-    cursor: default;
-}
-
-.evo-fb-tree-label {
-    flex: 1 1 auto;
-    display: flex;
-    align-items: center;
-    gap: var(--space-1, 4px);
-    min-width: 0;
-    border: none;
-    background: none;
-    color: inherit;
-    cursor: pointer;
-    padding: 3px 4px;
-    text-align: left;
-}
-
-.evo-fb-tree-name {
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.evo-fb-tree-loading {
-    color: var(--color-text-muted, #606060);
-    padding: 2px 4px;
 }
 
 /* 右ペイン: 一覧(スクロール領域)と、その下の選択の帯を縦に並べる */
@@ -477,7 +404,7 @@
 }
 
 .evo-fb-empty.evo-fb-error,
-.evo-fb-tree-loading.evo-fb-error {
+.evo-fb-tree .evo-fb-error {
     color: var(--color-error, #900);
 }
 

@@ -1,5 +1,5 @@
 /*
- * ツリーの欄（tree.php・nodes.php）の見た目。行の並びと字下げは shell.css が決める。
+ * ツリーの行の並び・字下げと見た目。.tree-holder を付けた箱の中のツリー（evo-tree.js）に効く。シェルの外（ファイルピッカーの単独のページ）でも使う。
  * 欄の余白・行の高さは全テーマ共通で、書体は管理画面の本文の書体を受け継ぐ。地・行の色・乗せたときと選んでいるときの帯・縦線・状態の色は、
  * テーマが :root の --tree-* で決める（theme-variables.md の「ツリー」）。
  * 既定値は、帯と縦線は文字の色・テーマの色（--color-primary）を薄めた色、状態の色は 7 つのテーマのどの地でも 4.5:1 以上になる色、ほかは RevoStyle・SoftSlate の値。
@@ -16,6 +16,82 @@
         padding: 6px 0 0;
         line-height: 1.3em;
         cursor: default;
+    }
+
+    /* ツリーの行とサイト名の行は、ツリーの幅を狭めても折り返さない */
+    .tree-holder :is(.tree-node, .tree-row, .tree-root-row) {
+        white-space: nowrap;
+    }
+
+    /* ツリーの行（.tree-row）とサイト名の行（.tree-root-row）の並び。行は幅いっぱいの帯で、開閉の印・アイコン・名前を横に並べ、縦の真ん中にそろえる。
+       帯の左右の端は、上のボタンの帯の端にそろう（.tree-holder は左右の余白を持たない）。帯の左右の余白（6px）・開閉の印の幅（16px）・間（4px）が、下の字下げと縦線の位置の基になる */
+    .tree-holder :is(.tree-row, .tree-root-row) {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        box-sizing: border-box;
+        min-height: 22px;
+        padding-inline: 6px;
+    }
+
+    /* 帯は名前の端まで伸ばす（長い名前は、ツリーの欄を横にスクロールして見る）。題名を省略する設定では、欄の幅に収める（下の is-trim-title） */
+    .tree-holder:not(.is-trim-title) :is(.tree-row, .tree-root-row) {
+        min-width: max-content;
+    }
+
+    /* プラグインが置いた画像と、aria-hidden の span（開閉の印・アイコン・サイト名の行の画像）は縮めない */
+    .tree-holder :is(.tree-row, .tree-root-row) > :is(img, span[aria-hidden]) {
+        display: flex;
+        flex: none;
+    }
+
+    /* 開閉の印。押せる所を行の高さいっぱいにとる */
+    .tree-holder .tree-toggle {
+        width: 16px;
+        align-self: stretch;
+    }
+
+    /* 名前（行の直下の、aria-hidden の無い span）。下書きの印・題名・番号を横に並べ、間を空白 1 つ分にする（中の空白の文字は flex で消える） */
+    .tree-holder :is(.tree-row, .tree-root-row) > span:not([aria-hidden]) {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.278em;
+        min-width: 0;
+    }
+
+    /* 開閉の印の無い行（ページ・続きの行・空のフォルダー）は、印と間の分だけ右に寄せ、アイコン（続きの行・空のフォルダーでは字）をフォルダーのアイコンとそろえる */
+    .tree-holder .tree-row.is-leaf {
+        padding-inline-start: calc(6px + 16px + 4px);
+    }
+
+    /* ツリーの字下げ。子の項目は親の .tree-children の中に入るので、入れ物の余白が深さの分だけ重なる。
+       入れ物の端の縦線を、親の行の開閉の印の真ん中（帯の余白 6px ＋ 印の半分 8px）に置く。1 段の字下げは、余白 13px・縦線 1px・内側 1px の 15px */
+    .tree-holder .tree-children {
+        margin-inline-start: 13px;
+        padding-inline-start: 1px;
+    }
+
+    /* 閉じているフォルダーの子（EvoTree の部品の決まり。どこに置いたツリーでも効く）。
+       閉じる動きの途中だけ、evo-tree.js が inline の display で見せておく */
+    .tree-node > .tree-row[aria-expanded="false"] ~ .tree-children {
+        display: none;
+    }
+
+    /* 設定「リソースツリーのタイトルを省略」がオンのとき（.tree-holder.is-trim-title）、名前をツリーの幅で「…」にする。
+       後ろの ID（[12] など）は残し、題名だけを縮める */
+    .tree-holder.is-trim-title .tree-node-title {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* 開閉の印と、ツリーの行のアイコン（押すと右クリックメニュー）。アイコンは、乗ったときに地を付ける */
+    :is(.tree-toggle, .tree-node-icon) {
+        cursor: pointer;
+    }
+
+    .tree-node-icon:hover {
+        background-color: beige;
     }
 
     /* 行の名前 */
@@ -54,8 +130,8 @@
         color: var(--tree-id-color, color-mix(in srgb, currentColor 80%, transparent));
     }
 
-    /* 子の入れ物の端の縦線（字下げの線）。位置は shell.css */
-    :is(#treeRoot, #elementRoot) .tree-children {
+    /* 子の入れ物の端の縦線（字下げの線）。位置は上の字下げの規則 */
+    .tree-holder .tree-children {
         border-inline-start: 1px solid var(--tree-guide-color, color-mix(in srgb, currentColor 15%, transparent));
     }
 

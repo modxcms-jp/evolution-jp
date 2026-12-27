@@ -82,7 +82,7 @@ if (manager()->canOpenRoute(143)) {
                 <?= $elementMenu->render() ?>
             <?php } ?>
         </div>
-        <div id="elementHolder" class="is-trim-title">
+        <div id="elementHolder" class="tree-holder is-trim-title">
             <div role="tree" aria-label="<?= hsc(lang('elements')) ?>">
                 <div id="elementRoot" role="group"></div>
             </div>

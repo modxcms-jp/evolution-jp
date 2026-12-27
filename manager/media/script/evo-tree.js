@@ -4,7 +4,7 @@
  * 行が何を表すか、子をどこから取るか、押したら何をするかは、使う側が rules の関数で渡す（リソースツリーは resource-tree.js）。ドラッグは tree-dnd.js。
  *
  * 行の HTML（1 件を「ノード」と呼ぶ）。子の無いノードには、aria-expanded・aria-owns・.tree-toggle・.tree-children が無い:
- *   <div role="tree" aria-label="…">
+ *   <div role="tree" aria-label="…">                                     ← .tree-holder を付けた箱の中に置く（tree.css）
  *     <div role="treeitem" aria-expanded="true" aria-owns="treeRoot" tabindex="0">サイト名など（ノードでない行も置ける）</div>
  *     <div id="treeRoot" role="group">                                      ← rules.root
  *       <div class="tree-node" data-id="<鍵>">
@@ -14,7 +14,7 @@
  *       </div>
  *     </div>
  *   </div>
- * 開いているかは aria-expanded だけが持つ（閉じた .tree-children は shell.css が隠し、.tree-toggle の向きは tree.css が変える）。選んでいる見た目は名前の class の treeNodeSelected。
+ * 開いているかは aria-expanded だけが持つ（閉じた .tree-children を隠すのも、.tree-toggle の向きを変えるのも tree.css）。選んでいる見た目は名前の class の treeNodeSelected。
  * rules.current() の鍵の行には aria-current="page" を付ける（行を描くたびと markCurrent() のとき）。
  * 行の子は、行のすぐ後ろの role="group" に入れる（aria-owns でも結ぶ）。深さは、この入れ子からブラウザーが決めるので aria-level は書かない。
  * キーで移れる行は role="treeitem" の行で、Tab で止まる行は tabindex="0" の 1 つだけ（ほかは -1）。押すのは行の直下の span（名前）
@@ -25,7 +25,7 @@
  *
  * EvoTree.create(rules)
  * - rules.pane: 縦にスクロールする箱のセレクター
- * - rules.bar: 箱の上端に貼り付いたボタンの帯のセレクター（行を見せるとき、この下に隠れないようにする）
+ * - rules.bar: 箱の上端に貼り付いたボタンの帯のセレクター（行を見せるとき、この下に隠れないようにする）。帯が無ければ省く
  * - rules.root: 根の行の入れ物（role="group"）のセレクター。これを含む role="tree" の要素がツリー
  * - rules.load(node): 子の行の HTML で解決する Promise を返す
  * - rules.loaded(node): 省ける。rules.load() の行を描いたとき
@@ -34,6 +34,7 @@
  * - rules.menu(node, at): 省くと、アイコンは名前と同じ動きになり、右クリックはブラウザーのメニューのまま。アイコンを押したとき・行を右クリックしたとき・メニューキー。at は、押した位置 {x, y} か、キーのとき {anchor: 名前の要素}
  * - rules.hasMenu(node): 省ける。false を返した行は、rules.menu を省いたときと同じ動きになる
  * - rules.current(): 今開いている（本文に出ている）ノードの鍵。無ければ null
+ * 使う側が行を足したり消したりしたら、そのあとに rowsChanged() を呼ぶ。ページより先に消えるツリーは、消すときに destroy() を呼ぶ
  * ツリーの箱ごと描き直したとき（bind() のあとの最初の setRows()）、フォーカスのあった行が置き換えで消えて body に落ちていれば、その行（無ければ見えている親）へ戻す。
  * ツリーの外へフォーカスが移ったとき・行が残ったままフォーカスが外れたとき（本文の空いた所を押した、など）は、その行を忘れる
  * 返すものは、最後の return の一覧。node は省けず、無い行（null）を渡してよいのは rowOf()・isOpen()・canOpen()
@@ -395,7 +396,7 @@
             const pane = document.querySelector(rules.pane);
             const paneRect = pane.getBoundingClientRect();
             const rowRect = row.getBoundingClientRect();
-            const top = paneRect.top + pane.querySelector(rules.bar).offsetHeight;
+            const top = paneRect.top + (rules.bar ? pane.querySelector(rules.bar).offsetHeight : 0);
             if (rowRect.top < top) {
                 pane.scrollTop -= top - rowRect.top;
             } else if (rowRect.bottom > paneRect.bottom) {
@@ -421,7 +422,7 @@
             const item = event.target.closest(ITEM);
             if (item && item !== document.activeElement && treeOf().contains(item)) {
                 item.focus({preventScroll: true});
-            } else if (!item && !event.target.closest(rules.bar + ', a, button, input, select, textarea, label, [tabindex]')) {
+            } else if (!item && !event.target.closest((rules.bar ? rules.bar + ', ' : '') + 'a, button, input, select, textarea, label, [tabindex]')) {
                 const stop = treeOf().querySelector(ITEM + '[tabindex="0"]');
                 if (stop) {
                     stop.focus({preventScroll: true});
@@ -543,9 +544,19 @@
             rebound = true;
         }
 
+        // 使う側が行を足したり消したりしたあとの、aria-current と Tab で止まる行の合わせ直し
+        function rowsChanged() {
+            markCurrent();
+            syncTabStop();
+        }
+
         document.addEventListener('focusin', onDocumentFocusIn);
 
-        return {bind, nodeOf, rowOf, boxOf, labelOf, isOpen, canOpen, isLoading, openNodes, open, close, replaceRow, setRows, selectedRow, select, markCurrent, scrollTo};
+        function destroy() {
+            document.removeEventListener('focusin', onDocumentFocusIn);
+        }
+
+        return {bind, destroy, rowsChanged, nodeOf, rowOf, boxOf, labelOf, isOpen, canOpen, isLoading, openNodes, open, close, replaceRow, setRows, selectedRow, select, markCurrent, scrollTo};
     }
 
     window.EvoTree = {create: create};

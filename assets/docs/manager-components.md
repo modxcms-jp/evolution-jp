@@ -30,9 +30,10 @@
 | エレメントの木（種類 → カテゴリー → 名前） | `ElementTreeView`（PHP）・`EvoElementTree`（JS） | `manager/includes/controls/element_tree_view.class.php`・`manager/media/script/element-tree.js` | `manager-shell.md`（エレメントツリー） |
 | コマンドパレット（リソース・エレメント・画面を名前で開く） | `CommandPalette`（PHP。候補）・`EvoCommandPalette`（JS。`open()`） | `manager/includes/controls/command_palette.class.php`・`manager/media/script/command-palette.js`・`manager/media/style/common/command-palette.css` | `manager-shell.md`（コマンドパレット） |
 | タブ | `WebFXTabPane` | `manager/media/script/tabpane.js`・`manager/media/style/common/tabs.css` | `tabpane.js` の先頭の docblock・`theme-variables.md`（タブ） |
-| 開閉できる行の木（リソースツリー・エレメントツリー）。開閉・選んだ見た目・行のクリックの振り分け・行を見せるスクロール・フォーカスとキー操作・読み上げの形（`role="tree"`・`treeitem`・`aria-current`）。行のドラッグは `EvoTreeDnd`、行の名前をその場で変える入力欄は `EvoTreeRename` | `EvoTree`・`EvoTreeDnd`・`EvoTreeRename` | `manager/media/script/evo-tree.js`・`manager/media/script/tree-dnd.js`・`manager/media/script/tree-rename.js` | 先頭の docblock（リソースツリーでの使い方は `manager-shell.md`） |
+| 開閉できる行の木（リソースツリー・エレメントツリー・ファイルのフォルダーツリー）。並びと見た目は `tree.css` で、ツリーを包む箱に `.tree-holder` を付ける（題名を「…」で縮めるなら `.is-trim-title` も）。開閉・選んだ見た目・行のクリックの振り分け・行を見せるスクロール・フォーカスとキー操作・読み上げの形（`role="tree"`・`treeitem`・`aria-current`）。行のドラッグは `EvoTreeDnd`、行の名前をその場で変える入力欄は `EvoTreeRename` | `EvoTree`・`EvoTreeDnd`・`EvoTreeRename` | `manager/media/script/evo-tree.js`・`manager/media/script/tree-dnd.js`・`manager/media/script/tree-rename.js` | 先頭の docblock（リソースツリーでの使い方は `manager-shell.md`） |
 | 行の並べ替え（`data-sortable`） | `MODXSortable` | `manager/media/script/dragdrop-sort.js` | `dragdrop-sort.js` の先頭近くのコメント |
 | 日付選び（`class="DatePicker"`） | `EvoDatePicker` | `manager/media/script/datepicker/datepicker.js`・`manager/media/script/datepicker/datepicker.css`（`loadDatePicker()` が読み込む） | 先頭のコメント |
+| フォルダーのツリー（ファイルブラウザ）。行の HTML・子の取得・一覧との同期・ドロップでの移動 | `createTree()`（ES モジュール） | `manager/media/browser/evo/js/tree.js` | 先頭のコメント |
 | ファイルピッカーを開く | `window.evoOpenFilePicker` | `manager/media/browser/evo-file-picker.js` | 先頭のコメント |
 | パスワードの欄（表示の切り替え・自動生成・決まりの確かめ） | `EvoPasswordField` | `manager/media/script/password-field.js` | `password-policy.md` |
 | 保存後の行き先・差し戻し先 | `EvoFormFlow` | `manager/includes/form_flow.class.inc.php` | 先頭の docblock |

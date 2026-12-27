@@ -75,6 +75,7 @@ function init(root, entry, behaviors) {
         shellModalEl.classList.add('evo-fb-modal-wide');
         document.addEventListener('evoshell:modalclose', function () {
             shellModalEl.classList.remove('evo-fb-modal-wide');
+            tree.destroy();
         }, { once: true });
     }
 
@@ -360,14 +361,15 @@ function init(root, entry, behaviors) {
 
     var tree = createTree({
         treeEl: treeEl,
+        label: t('fb_tree_label'),
         rootLabel: config.rootLabel,
         fetchFolders: function (path) {
             return fetchJson(apiUrl(config, { action: 'list', folder: path, foldersOnly: '1' }));
         },
-        getCurrentFolder: function () { return state.folder; },
         onNavigate: navigateTo,
         onDropMove: moveFilesTo
     });
+    treeToggleBtn.setAttribute('aria-controls', treeEl.id);
 
     var moveDialog = createMoveDialog({
         overlayEl: root.querySelector('[data-role="move-overlay"]'),
@@ -634,8 +636,7 @@ function init(root, entry, behaviors) {
                 if (focusFolder || takeFocus) {
                     placeFocus(firstList, focusFolder);
                 }
-                tree.syncWithList(state.folder, data.folders);
-                tree.revealPath(state.folder);
+                tree.show(state.folder, data.folders);
                 if (openEditAfter) {
                     openInitialEdit(selected ? findFile(selectName) : null);
                 }
@@ -1234,7 +1235,6 @@ function init(root, entry, behaviors) {
         EvoContextMenu.openItems(root, items, opts);
     });
 
-    tree.renderRoot();
     load(initialSelect);
 }
 

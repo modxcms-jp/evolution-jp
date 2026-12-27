@@ -1568,6 +1568,7 @@ return [
     "fb_type_file_noext" => 'ファイル',
     "fb_toggle_view" => '表示切替',
     "fb_toggle_tree" => 'フォルダーツリーの表示・非表示',
+    "fb_tree_label" => 'フォルダーツリー',
     "fb_new_folder" => '新規フォルダー',
     "fb_upload" => 'アップロード',
     "fb_clear_selection" => '選択解除',
