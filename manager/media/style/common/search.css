@@ -1,0 +1,217 @@
+/*
+ * 管理画面の検索（a=71、manager/includes/controls/resource_search_form.class.php、resource-search.js）。
+ * 結果の上の行と下のページ送りは、shell.css の .list-toolbar・.list-pager-bottom を使う
+ */
+@layer evo-components {
+    .search-form {
+        container-type: inline-size;
+        margin: 0;
+    }
+
+    /* 入力欄の右端に、切り替えを 2 つ重ねる */
+    .search-box {
+        position: relative;
+        max-width: 48em;
+    }
+
+    /* テーマの入力欄の幅・余白・余白の外側に勝たせないと、切り替えが字に重なる */
+    .search-box > .search-box__input {
+        box-sizing: border-box !important;
+        width: 100% !important;
+        max-width: none !important;
+        height: 30px !important;
+        margin: 0 !important;
+        padding-inline: 8px 60px !important;
+    }
+
+    .search-box__toggle {
+        position: absolute;
+        inset-block: 3px;
+        inset-inline-end: 3px;
+        box-sizing: border-box;
+        display: grid;
+        grid-template: 100% / 100%;
+        place-items: center;
+        width: 24px;
+        height: 24px;
+        margin: 0;
+        padding: 0;
+        border: 1px solid transparent;
+        border-radius: 4px;
+        background: none;
+        color: var(--color-text-primary, #333);
+        cursor: pointer;
+    }
+
+    label.search-box__toggle {
+        inset-inline-end: 30px;
+    }
+
+    .search-box__toggle:hover {
+        background: color-mix(in srgb, currentColor 10%, transparent);
+    }
+
+    .search-box__toggle:has(:checked),
+    .search-box__toggle[aria-expanded="true"],
+    .search-box__toggle.is-active {
+        border-color: var(--color-primary, #375665);
+        background: color-mix(in srgb, var(--color-primary, #375665) 18%, transparent);
+    }
+
+    .search-box__toggle:focus-visible,
+    .search-box__toggle:has(:focus-visible) {
+        outline: 2px solid var(--button-focus-ring-color, var(--color-primary, #375665));
+        outline-offset: 0;
+    }
+
+    /* チェックボックスは見えなくして絵に重ね、押す・読み上げる・キーで選ぶ働きだけを残す。
+       position: relative を付けるテーマがあるので、重ねるのは grid で行う */
+    .search-box__toggle > * {
+        grid-area: 1 / 1;
+    }
+
+    .search-box__toggle > input {
+        width: 100%;
+        height: 100%;
+        margin: 0 !important;
+        opacity: 0;
+        cursor: pointer;
+    }
+
+    .search-box__icon {
+        width: 16px;
+        height: 16px;
+        background: currentColor;
+        -webkit-mask: var(--search-icon) center / contain no-repeat;
+        mask: var(--search-icon) center / contain no-repeat;
+    }
+
+    .search-box__icon--content { --search-icon: url(images/icons/document_text.svg); }
+    .search-box__icon--filters { --search-icon: url(images/icons/filter.svg); }
+
+    .search-filters {
+        margin-top: var(--space-3, 12px);
+    }
+
+    .search-filters__fields {
+        display: grid;
+        grid-template-columns: max-content minmax(0, 24em);
+        align-items: center;
+        gap: var(--space-2, 8px) var(--space-3, 12px);
+    }
+
+    .search-filters__fields > .search-filters__label {
+        width: auto;
+        margin: 0;
+    }
+
+    .search-filters__fields > :is(input, select) {
+        box-sizing: border-box;
+        width: 100%;
+        max-width: none;
+        margin: 0;
+    }
+
+    .search-filters__foot {
+        grid-column: 2;
+    }
+
+    .search-syntax {
+        margin-top: var(--space-3, 12px);
+    }
+
+    .search-syntax > summary {
+        width: max-content;
+        cursor: pointer;
+    }
+
+    .search-syntax > p {
+        margin: var(--space-2, 8px) 0;
+    }
+
+    .search-syntax > dl {
+        display: grid;
+        grid-template-columns: max-content minmax(0, 1fr);
+        gap: var(--space-1, 4px) var(--space-4, 16px);
+        margin: 0;
+    }
+
+    .search-syntax dt {
+        font-family: monospace;
+        font-weight: normal;
+        white-space: pre-wrap;
+    }
+
+    .search-syntax dd {
+        margin: 0;
+    }
+
+    /* 狭い所（サイドバー・狭い画面）では、見出しの下に欄を置く */
+    @container (max-width: 520px) {
+        .search-filters__fields,
+        .search-syntax > dl {
+            grid-template-columns: minmax(0, 1fr);
+            row-gap: var(--space-1, 4px);
+        }
+
+        .search-filters__fields > :is(input, select),
+        .search-syntax dd {
+            margin-bottom: var(--space-2, 8px);
+        }
+
+        .search-filters__foot {
+            grid-column: 1;
+        }
+    }
+
+    .search-conds {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-1, 4px) var(--space-2, 8px);
+        margin: 0 0 var(--space-3, 12px);
+        padding: 0;
+        list-style: none;
+    }
+
+    .search-astext {
+        margin: 0 0 var(--space-2, 8px);
+    }
+
+    .search-empty,
+    .search-target-error {
+        margin: 0;
+        padding: var(--space-1, 4px) 0;
+    }
+
+    .search-hit-title {
+        font-size: 1.1em;
+        font-weight: bold;
+    }
+
+    .search-hit-sub {
+        margin-left: var(--space-2, 8px);
+        font-size: 0.85em;
+        font-weight: normal;
+    }
+
+    .search-hit-url {
+        margin-top: var(--space-1, 4px);
+        font-size: 0.85em;
+        color: var(--color-success, #2f7d32);
+        word-break: break-all;
+    }
+
+    .search-hit-url img {
+        vertical-align: -3px;
+    }
+
+    .search-hit-snippet {
+        margin-top: var(--space-1, 4px);
+        color: var(--color-text-muted, #606060);
+        line-height: 1.5;
+    }
+}
+
+/* テーマが一覧の行に付ける印（背景の画像・::before）と幅に勝たせて、札の形にする。層の外に置く */
+.search-conds li { display: inline-block; width: auto; float: none; margin: 0; padding: 1px var(--space-2, 8px); border-radius: 999px; background: var(--gray-100, #f5f5f5) none; list-style: none; font-size: 0.9em; white-space: nowrap; }
+.search-conds li::before, .search-conds li::after { content: none; display: none; }

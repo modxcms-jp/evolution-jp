@@ -2,7 +2,7 @@
 /**
  * 管理画面の検索（a=71）の条件。
  *
- * 入力欄の書き方（Google の検索に倣う）と「詳しく検索」の欄を、同じ条件の並び（conditions）に読み替え、
+ * 入力欄の書き方（Google の検索に倣う）と「絞り込み」の欄を、同じ条件の並び（conditions）に読み替え、
  * そこから SQL の WHERE と、結果の欄に出す「読み取った条件」の文言を作る。書き方と欄で結果がずれないよう、
  * SQL は conditions からだけ組む。
  *
@@ -32,12 +32,10 @@ class ResourceSearchQuery
         'pagetitle,longtitle,alias' => 'search_cond_any',
         'pagetitle,longtitle,alias,content' => 'search_cond_any_content',
         'pagetitle,longtitle' => 'search_cond_title',
-        'pagetitle' => 'search_cond_pagetitle',
-        'longtitle' => 'search_cond_longtitle',
         'alias' => 'search_cond_alias',
         'content' => 'search_cond_content',
     ];
-    /** 公開状態の選択肢（「詳しく検索」の欄の値。with_deleted は削除済みも含めたすべて） */
+    /** 公開状態の選択肢（「絞り込み」の欄の値。with_deleted は削除済みも含めたすべて） */
     public const STATUSES = ['published', 'unpublished', 'deleted', 'with_deleted'];
     /** 書き方 is: の値（フォルダかどうかは公開状態ではない） */
     private const IS_VALUES = ['published', 'unpublished', 'deleted', 'folder'];
@@ -52,7 +50,7 @@ class ResourceSearchQuery
     /**
      * @param string $q 入力欄
      * @param bool $alsoContent 「本文も探す」
-     * @param array<string, string> $form 「詳しく検索」の欄（pagetitle・longtitle・alias・content・status・parent・template・edited_from・edited_to）
+     * @param array<string, string> $form 「絞り込み」の欄（status・parent・template・edited_from・edited_to）
      */
     public function __construct(string $q, bool $alsoContent, array $form = [])
     {
@@ -354,15 +352,9 @@ class ResourceSearchQuery
         return false;
     }
 
-    /** 「詳しく検索」の欄を、書き方と同じ条件に読み替える */
+    /** 「絞り込み」の欄を、書き方と同じ条件に読み替える */
     private function addForm(array $form): void
     {
-        foreach (['pagetitle', 'longtitle', 'alias', 'content'] as $name) {
-            $v = trim((string) ($form[$name] ?? ''));
-            if ($v !== '') {
-                $this->addText($v, [$name], false, false);
-            }
-        }
         $status = (string) ($form['status'] ?? '');
         if (in_array($status, self::STATUSES, true)) {
             $this->add(['type' => 'status', 'value' => $status]);
