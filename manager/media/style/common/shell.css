@@ -56,9 +56,11 @@ body.evo-shell > #mainPane {
 }
 
 /* 差し替えた画面のスクリプトを実行し終わるまで隠す（shell.js の executeScripts()）。
-   visibility: hidden だと、その間に画面のスクリプトが呼ぶ focus() が効かないので opacity で隠す */
+   visibility: hidden だと、その間に画面のスクリプトが呼ぶ focus() が効かないので opacity で隠す。
+   opacity だけではクリックを受け付け、リスナーの登録前に押したボタンが何も起こさないので、pointer-events で止める */
 .evo-pane-pending {
     opacity: 0;
+    pointer-events: none;
 }
 
 /* シェルの3ペイン以外のbody直下要素(ライブラリが追加するオーバーレイ等)が
