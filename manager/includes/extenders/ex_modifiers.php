@@ -59,11 +59,6 @@ class MODIFIERS
     // $breakTags が true なら、修飾子を 1 つ当てるたびに結果のタグの記号を崩す（parsePhx() を参照）
     public function phxFilter($key, $value, $modifiers, $breakTags = false)
     {
-        // 修飾子は文字列の値を受ける前提で、配列は下の strpos() などで止まる（PHP 8 は TypeError、7.4 は警告から 500）。
-        // 配列（?b[]=x のようなリクエストの値、配列を入れたプレースホルダー、配列を返すスニペット）は、
-        // 修飾子を当てずに空にする。修飾子の無いタグも配列は差し込まず空になるので、それとそろえる。
-        // id( と id の省略形（:362）で始まる列は値を使わずに文書の項目を読むので、配列のまま当て、値も先に解析しない。
-        // 括弧の中が空と評価されたときは、id 修飾子（getValueFromPreset()）が配列なら空を返す
         $this->filterTrail[] = mb_strimwidth("{$key}:{$modifiers}", 0, 100, '…');
         $this->tagDepth++;
         // 今の状態を引き継いで始める。値と引数の解析の間に動くスニペットには、呼び出し元の条件と参照が見える
@@ -81,6 +76,11 @@ class MODIFIERS
 
     private function applyModifiers($key, $value, $modifiers, $breakTags)
     {
+        // 修飾子は文字列の値を受ける前提で、配列は下の strpos() などで止まる（PHP 8 は TypeError、7.4 は警告から 500）。
+        // 配列（?b[]=x のようなリクエストの値、配列を入れたプレースホルダー、配列を返すスニペット）は、
+        // 修飾子を当てずに空にする。修飾子の無いタグも配列は差し込まず空になるので、それとそろえる。
+        // id( と id の省略形（:362）で始まる列は値を使わずに文書の項目を読むので、配列のまま当て、値も先に解析しない。
+        // 括弧の中が空と評価されたときは、id 修飾子（getValueFromPreset()）が配列なら空を返す
         if (!$this->startsWithIdModifier($modifiers)) {
             if (is_array($value)) {
                 return '';
