@@ -67,9 +67,8 @@ final class EvoInstallPreflight
     public static function connect(string $host, string $user, string $password, int $timeout = 2): bool
     {
         // connect() は、つながっていると何もせずに真を返すので、先に閉じる
-        if (db()->conn) {
-            db()->conn->close();
-            db()->conn = null;
+        if (db()->isConnected()) {
+            db()->disconnect();
         }
         db()->dbase = '';
         db()->hostname = $host;
@@ -187,12 +186,12 @@ final class EvoInstallPreflight
         if (!self::validDbName($dbName) || !self::validCollation($collation)) {
             throw new InvalidArgumentException('Invalid database name or collation');
         }
-        return (bool) @db()->conn->query(sprintf(
+        return (bool) db()->query(sprintf(
             "CREATE DATABASE `%s` CHARACTER SET '%s' COLLATE %s",
             db()->escape($dbName),
             db()->escape(EvoSetup::charsetOf($collation)),
             db()->escape($collation)
-        ));
+        ), false);
     }
 
     /**

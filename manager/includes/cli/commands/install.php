@@ -72,9 +72,9 @@ $rows = [['ok' => true, 'text' => sprintf('PHP %s (mysqli, mbstring)', PHP_VERSI
 
 $connected = EvoInstallPreflight::connect($input['db_host'], $input['db_user'], $input['db_password']);
 $rows[] = $connected
-    ? ['ok' => true, 'text' => "Database server {$input['db_host']} (" . db()->conn->server_info . ')']
+    ? ['ok' => true, 'text' => "Database server {$input['db_host']} (" . db()->getVersion() . ')']
     : ['ok' => false, 'text' => "Could not connect to the database server {$input['db_host']} as {$input['db_user']}"
-        . (mysqli_connect_error() ? ': ' . mysqli_connect_error() : '')];
+        . (db()->getLastError() ? ': ' . db()->getLastError() : '')];
 
 $backupDir = trim(substr(EvoSnapshotStore::defaultDir(), strlen(MODX_BASE_PATH)), '/');
 foreach (cli_install_check_rows(EvoInstallPreflight::checks(), $backupDir, 'install_path_exists', 'install_path_creatable') as $row) {
@@ -120,19 +120,19 @@ if ($check) {
 // 5. ここから変える: DB の作成 → ディレクトリの用意 → EvoSetup::install()
 if ($dbState === 'missing') {
     if (!EvoInstallPreflight::createDatabase($dbName, $collation)) {
-        cli_usage("Could not create database {$dbName}: " . db()->conn->error . "\nNothing was changed.");
+        cli_usage("Could not create database {$dbName}: " . db()->getLastError() . "\nNothing was changed.");
     }
     cli_out("Created database {$dbName} ({$collation})");
 }
 $charset = EvoSetup::charsetOf($collation);
 if (!@db()->select_db($dbName)) {
-    cli_usage("Could not select database {$dbName}: " . db()->conn->error);
+    cli_usage("Could not select database {$dbName}: " . db()->getLastError());
 }
 db()->dbname = $dbName;
 db()->table_prefix = $prefix;
 db()->charset = $charset;
 if (!db()->applyConnectionCharset()) {
-    cli_usage("Could not set the connection charset {$charset}: " . db()->conn->error);
+    cli_usage("Could not set the connection charset {$charset}: " . db()->getLastError());
 }
 
 $prepared = EvoInstallPreflight::prepareDirectories();

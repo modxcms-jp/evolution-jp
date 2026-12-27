@@ -21,6 +21,10 @@ class DBAPI
      */
     public $connectError = '';
     private $rs;
+    /**
+     * サーバーにつながらなかった理由。getLastError() で返す。DB のユーザー名を含むので connectError（画面に出る）には入れない
+     */
+    private $connectFailure = '';
     private $rawQuery = false;
 
     /**
@@ -83,6 +87,7 @@ class DBAPI
             return true;
         }
         $this->connectError = '';
+        $this->connectFailure = '';
 
         if ($host) {
             $this->hostname = $host;
@@ -133,6 +138,7 @@ class DBAPI
         }
 
         if (!$connected) {
+            $this->connectFailure = (string) mysqli_connect_error();
             $this->conn = null;
             return false;
         }
@@ -619,6 +625,9 @@ class DBAPI
     {
         if (!$this->isResult($conn)) {
             $conn =& $this->conn;
+        }
+        if (!$conn) {
+            return $this->connectFailure;
         }
         return $conn->error;
     }
