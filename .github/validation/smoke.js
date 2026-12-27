@@ -1,15 +1,20 @@
 // 検証環境の基本動作を確かめるスモークテスト。個別の確認スクリプトを書くときの見本も兼ねる。
 //   NODE_PATH=<作業用>/node_modules node .github/validation/smoke.js
 // 失敗が 1 件でもあれば終了コード 1 を返す。EVO_BROWSER=firefox で Firefox でも流せる（既定は chromium）
+// EVO_FAILURE_DIR=<ディレクトリ> を渡すと、失敗した検査ごとに直近の通信の一覧と画面写真を残す（CI は成果物に上げる）
 const { [process.env.EVO_BROWSER || 'chromium']: browserType } = require('playwright');
 const {
     config, newPage, waitForIdle, login, shellState, isSafeModeLogin, clearMail, latestMail, sql, clickAlertOk, refreshCache, sleep,
+    recordFailure, flushFailures,
 } = require('./lib');
 
 const results = [];
 function check(name, ok, detail = '') {
     results.push(ok);
     console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ' -- ' + detail : ''}`);
+    if (!ok) {
+        recordFailure(name, detail);
+    }
 }
 
 (async () => {
@@ -2933,7 +2938,11 @@ function check(name, ok, detail = '') {
             }
         }
         await anon.context().close();
+    } catch (e) {
+        recordFailure('スモークが途中で止まった', e.stack);
+        throw e;
     } finally {
+        await flushFailures();
         await browser.close();
     }
     const failed = results.filter(x => !x).length;

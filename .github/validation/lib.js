@@ -2,6 +2,7 @@
 // playwright はリポジトリに含めない。作業用ディレクトリへ入れ、NODE_PATH で解決させる:
 //   NODE_PATH=<作業用>/node_modules node .github/validation/<script>.js
 const fs = require('fs');
+const path = require('path');
 const { execFileSync } = require('child_process');
 
 // 並走時は公開先のアドレスを分ける（127.0.0.2 など）。127.0.0.1 のときは従来どおり localhost で開く
@@ -56,6 +57,67 @@ function appExec(args) {
 // 応答を待っているリクエスト（ブラウザのコンテキストごと。waitForIdle() が見る）
 const pendingRequests = new WeakMap();
 
+// 検査が失敗したときの記録（recordFailure()）。EVO_FAILURE_DIR があるときだけ書き出す
+const failureDir = process.env.EVO_FAILURE_DIR || '';
+const TRAFFIC_LIMIT = 300;
+const traffic = []; // 直近の通信（画像を除く）。古いものから捨てる
+const openPages = new Set();
+const screenshots = []; // 撮り終わりを待つ Promise（flushFailures()）
+let failureCount = 0;
+
+function trackTraffic(ctx) {
+    const entries = new WeakMap();
+    ctx.on('request', req => {
+        if (req.resourceType() === 'image') {
+            return;
+        }
+        const entry = { at: Date.now(), method: req.method(), url: req.url(), status: '応答なし', headersMs: null, doneMs: null };
+        entries.set(req, entry);
+        traffic.push(entry);
+        if (traffic.length > TRAFFIC_LIMIT) {
+            traffic.shift();
+        }
+    });
+    const update = (req, values) => {
+        const entry = entries.get(req);
+        if (entry) {
+            Object.assign(entry, values(Date.now() - entry.at));
+        }
+    };
+    ctx.on('response', res => update(res.request(), ms => ({ status: res.status(), headersMs: ms })));
+    ctx.on('requestfinished', req => update(req, ms => ({ doneMs: ms })));
+    ctx.on('requestfailed', req => update(req, ms => ({ status: `失敗 ${(req.failure() || {}).errorText || ''}`, doneMs: ms })));
+}
+
+// 失敗した検査の名前・開いているページの URL・直近の通信を <番号>.txt に、ページの画面を <番号>-<ページ>.png に残す。
+// ヘッダー（Cookie）と本文は書かない。check() から待たずに呼べるよう、画面写真は撮り始めるだけにする。
+// ブラウザを閉じる前に flushFailures() で撮り終わりを待つ
+function recordFailure(name, detail = '') {
+    if (!failureDir) {
+        return;
+    }
+    failureCount++;
+    const base = path.join(failureDir, String(failureCount).padStart(3, '0'));
+    const pages = [...openPages];
+    const ms = value => (value === null ? '-' : `${value}ms`);
+    const lines = [
+        `検査: ${name}`, `時刻: ${new Date().toISOString()}`, `値: ${detail}`, '',
+        ...pages.map((page, i) => `ページ ${i + 1}: ${page.url()}`), '',
+        `直近の通信（古い順。始まった時刻 / メソッド / ステータス / 応答のヘッダーまで / 本文の終わりまで / URL）`,
+        ...traffic.map(t => [new Date(t.at).toISOString(), t.method, t.status, ms(t.headersMs), ms(t.doneMs), t.url].join('  ')),
+    ];
+    fs.mkdirSync(failureDir, { recursive: true });
+    fs.writeFileSync(`${base}.txt`, lines.join('\n') + '\n');
+    pages.forEach((page, i) => {
+        screenshots.push(page.screenshot({ path: `${base}-${i + 1}.png`, timeout: 5000 })
+            .catch(e => console.log(`  [warn] 画面写真を残せない（${name}）: ${e.message.split('\n')[0]}`)));
+    });
+}
+
+async function flushFailures() {
+    await Promise.all(screenshots);
+}
+
 function trackRequests(ctx) {
     const pending = new Set();
     pendingRequests.set(ctx, pending);
@@ -104,6 +166,13 @@ async function waitForIdle(page, { timeoutMs = 15000, quietMs = 500 } = {}) {
 async function newPage(browser) {
     const ctx = await browser.newContext({ locale: 'ja-JP', extraHTTPHeaders: { 'Accept-Language': 'ja' } });
     trackRequests(ctx);
+    if (failureDir) {
+        trackTraffic(ctx);
+        ctx.on('page', opened => {
+            openPages.add(opened);
+            opened.on('close', () => openPages.delete(opened));
+        });
+    }
     const page = await ctx.newPage();
     page.on('pageerror', e => console.log(`  [pageerror] ${e.message}`));
     return page;
@@ -243,5 +312,5 @@ async function latestMail(timeoutMs = 10000) {
 
 module.exports = {
     config, sleep, sql, dbClient, appExec, mountedRoot, newPage, waitForIdle, login, refreshCache, waitForCodeReload,
-    watchFetch, clickAlertOk, shellState, isSafeModeLogin, clearMail, latestMail,
+    recordFailure, flushFailures, watchFetch, clickAlertOk, shellState, isSafeModeLogin, clearMail, latestMail,
 };
