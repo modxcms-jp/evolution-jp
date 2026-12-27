@@ -599,3 +599,4 @@
 
 </script>
 <script type="text/javascript" src="media/browser/browser.js?[+browser_js_ver+]"></script>
+<script type="text/javascript" src="media/script/field-group-summary.js?[+field_group_summary_js_ver+]"></script>
