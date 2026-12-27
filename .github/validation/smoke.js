@@ -2340,6 +2340,25 @@ function check(name, ok, detail = '') {
                 const moved = { db: names(), pane: await fieldValue('post') };
                 check('エレメントツリーの名前の変更: 別の行を押して確定しても、移った先の画面は書き換えたあとの中身になる', moved.db === 'smoke_rename_d,smoke_rename_b' && moved.pane.startsWith('{{smoke_rename_d}}/'), JSON.stringify(moved));
 
+                // 本文の欄を押して確定したときは、終わるまで本文に入力できず、書き換えたあとの中身になる
+                await page.route(/a=148/, async route => {
+                    await new Promise(resolve => setTimeout(resolve, 700));
+                    await route.continue();
+                });
+                await page.focus(row(`chunk:${chunkId}`));
+                await page.keyboard.press('F2');
+                await page.waitForSelector(input);
+                await page.fill(input, 'smoke_rename_e');
+                await page.click('#mainPane form[name="mutate"] [name="name"]');
+                await page.waitForTimeout(100);
+                await page.keyboard.type('zz');
+                const locked = await page.evaluate(() => document.getElementById('mainPane').inert);
+                await page.waitForTimeout(900);
+                await settle();
+                await page.unroute(/a=148/);
+                const held = { db: names(), name: await fieldValue('name'), pane: await fieldValue('post'), inert: await page.evaluate(() => document.getElementById('mainPane').inert) };
+                check('エレメントツリーの名前の変更: 応答を待つあいだは本文に入力できず、終わると書き換えたあとの中身になる', locked && !held.inert && held.db === 'smoke_rename_e,smoke_rename_b' && held.name === 'smoke_rename_b' && held.pane.startsWith('{{smoke_rename_e}}/'), JSON.stringify({ locked, held }));
+
                 // 書きかけの画面があるあいだは始めない
                 await page.fill('#mainPane form[name="mutate"] [name="name"]', 'typing');
                 await page.focus(row(`chunk:${chunkId}`));

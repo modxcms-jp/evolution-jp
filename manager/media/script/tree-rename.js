@@ -118,7 +118,7 @@
             if (active && active !== document.body && !pane.contains(active)) {
                 return;
             }
-            const row = active && active.matches('.tree-row') && rules.rows.nodeOf(active) ? active : rules.rows.selectedRow();
+            const row = active && active.matches('.tree-row') ? active : rules.rows.selectedRow();
             const node = row && row.offsetHeight ? rules.rows.nodeOf(row) : null;
             if (node) {
                 event.preventDefault();

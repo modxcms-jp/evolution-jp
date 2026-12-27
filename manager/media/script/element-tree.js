@@ -23,6 +23,8 @@
     let menuNode = null;
     // 操作の応答を待っているか
     let busy = false;
+    // 本文に触れないようにしている Promise の数（lockPane()）
+    let paneLocks = 0;
 
     const rows = window.EvoTree.create({
         pane: '#elementPane',
@@ -304,6 +306,7 @@
                     return true;
                 });
                 window.EvoShell.holdSubmit(done);
+                lockPane(done);
                 return done;
             },
             done: function (byKey) {
@@ -315,12 +318,25 @@
         });
     }
 
+    // promise が終わる（失敗も含む）まで、本文に入力できないようにする。
+    // 名前を変えているあいだに書き始めた画面をあとで保存すると、名前や呼び出しのタグが古い値に戻る
+    function lockPane(promise) {
+        const pane = document.getElementById('mainPane');
+        const unlock = function () {
+            paneLocks--;
+            pane.inert = paneLocks > 0;
+        };
+        paneLocks++;
+        pane.inert = true;
+        promise.then(unlock, unlock);
+    }
+
     // 欄の外（ほかの行など）を押して確定すると、移った先が書き換える前の本文を読んでいることがあるので、届くのを待って取り直す
     function refreshRenamedPane(type, key) {
         if (window.EvoShell.isPaneLoading()) {
             document.addEventListener('evoshell:load', () => refreshRenamedPane(type, key), { once: true });
         } else if (isPaneAffected(type, key) && !window.EvoShell.isPaneDirty()) {
-            window.EvoShell.reloadPane();
+            lockPane(window.EvoShell.reloadPane());
         } else {
             refreshPane(type, key);
         }
