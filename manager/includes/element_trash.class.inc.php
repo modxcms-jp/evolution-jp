@@ -218,10 +218,16 @@ final class EvoElementTrash
     }
 
     /**
+     * ゴミ箱の表がまだ無いサイト（アップデートの表の作成の前）では空。管理画面のどの画面でも呼ばれるので、
+     * 表が無くても画面を止めない
+     *
      * @return array<string, int> 種類 => ゴミ箱の件数。0 件の種類は含まれない
      */
     public static function counts(): array
     {
+        if (!EvoDbTables::exists(EvoDbTables::name('element_trash'))) {
+            return [];
+        }
         $rs = db()->query(sprintf(
             'SELECT type, COUNT(*) AS n FROM %s GROUP BY type',
             db()->getFullTableName('element_trash')
