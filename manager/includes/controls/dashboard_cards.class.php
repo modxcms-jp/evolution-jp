@@ -173,12 +173,11 @@ final class ManagerDashboardCards
 
     private static function recentRows(string $where): array
     {
-        $scope = manager()->documentScopeCondition('sc');
         $rs = db()->select(
             'sc.id,sc.type,sc.contentType,sc.pagetitle,sc.isfolder,sc.published,sc.deleted,sc.pub_date,sc.privateweb,sc.privatemgr,'
             . 'sc.editedon,sc.editedby,mu.username',
             '[+prefix+]site_content sc LEFT JOIN [+prefix+]manager_users mu ON mu.id=sc.editedby',
-            "sc.deleted=0 AND {$where}" . ($scope === '' ? '' : " AND {$scope}"),
+            "sc.deleted=0 AND {$where} AND " . manager()->visibleDocumentsCondition('sc'),
             'sc.editedon DESC, sc.id DESC',
             self::RECENT_LIMIT
         );

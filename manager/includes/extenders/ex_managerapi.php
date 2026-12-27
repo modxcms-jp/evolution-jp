@@ -2668,6 +2668,22 @@ class ManagerAPI
     }
 
     /**
+     * 今の利用者が開ける文書だけに絞る SQL の条件式（絞らないときは 1=1）。documentScopeCondition() に、
+     * 未公開の文書の条件（canOpenUnpublished() と同じく、view_unpublished が無い利用者は自分が最後に編集したものだけ）を足したもの。
+     * 題名から編集画面へ進める一覧（コマンドパレット・ダッシュボード）が使う
+     *
+     * @param string $alias site_content の別名
+     */
+    public function visibleDocumentsCondition(string $alias = 'sc'): string
+    {
+        $condition = $this->documentScopeCondition($alias) ?: '1=1';
+        if (evo()->hasPermission('view_unpublished')) {
+            return $condition;
+        }
+        return "{$condition} AND ({$alias}.published=1 OR {$alias}.editedby=" . (int)evo()->getLoginUserID() . ')';
+    }
+
+    /**
      * 文書を公開してよいか（publish_document などの権限は呼ぶ側で確かめる）。
      * view_unpublished が無い利用者は、自分が公開した文書（publishedby）だけを公開し直せる
      *
