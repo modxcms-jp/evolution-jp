@@ -76,10 +76,8 @@ final class ManagerDashboardSiteCards
 
     /**
      * リソースを保存した回数の推移。管理操作ログを見られない利用者には、自分の回数だけを出す
-     *
-     * @param bool $lead 画面の主役として、大きく出すか
      */
-    public static function trend(bool $lead = false): string
+    public static function trend(): string
     {
         $everyone = (bool)evo()->hasPermission('logs');
         $saves = EvoManagerLogReader::savesPerDay(self::TREND_DAYS, $everyone ? 0 : (int)evo()->getLoginUserID(), request_time());
@@ -89,7 +87,7 @@ final class ManagerDashboardSiteCards
         }
         $label = sprintf(lang($everyone ? 'dashboard_trend_everyone' : 'dashboard_trend_mine'), count($saves));
         return self::figure(array_sum($saves), $label)
-            . ManagerDashboardChart::bars(self::dateLabels($saves), lang('dashboard_trend_saves'), $lead);
+            . ManagerDashboardChart::bars(self::dateLabels($saves), lang('dashboard_trend_saves'));
     }
 
     /** ページの表示回数と、その推移。前の同じ日数の分もそろっていれば、増え減りも出す */
@@ -111,7 +109,7 @@ final class ManagerDashboardSiteCards
         $facts[lang('dashboard_views_average')] = self::times((int)round($total / count($views)));
         $days = self::dateLabels($views);
         $facts[lang('dashboard_views_peak')] = self::times(max($days)) . ' (' . array_search(max($days), $days, true) . ')';
-        return self::figure($total, $label, $facts) . ManagerDashboardChart::line($days, lang('dashboard_views_count'), true);
+        return self::figure($total, $label, $facts) . ManagerDashboardChart::line($days, lang('dashboard_views_count'));
     }
 
     /** よく見られたリソース。いちばん多いものを 100% とした帯を付ける */

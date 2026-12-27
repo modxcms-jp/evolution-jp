@@ -197,7 +197,7 @@ foreach (['OnManagerWelcomeHome', 'OnManagerWelcomeRender'] as $event) {
         continue;
     }
     $dashboard->add('plugin-' . strtolower(substr($event, strlen('OnManagerWelcome'))), [
-        'size' => 'full',
+        'place' => 'bottom',
         'body' => static function () use ($output): string {
             return evo()->parseDocumentSource($output);
         },

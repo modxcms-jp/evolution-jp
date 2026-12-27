@@ -8,7 +8,7 @@ require_once __DIR__ . '/../element_list.class.inc.php';
 require_once __DIR__ . '/../system_log.viewer.inc.php';
 
 /**
- * ダッシュボードの標準のカード。並べるもの・順・大きさ・権限は register() の表 1 か所で決める。
+ * ダッシュボードの標準のカード。並べるもの・順・置く場所・権限は register() の表 1 か所で決める。
  * どのカードも、出すものが無ければ空を返す（枠ごと出さない）
  */
 final class ManagerDashboardCards
@@ -33,98 +33,90 @@ final class ManagerDashboardCards
         $canChange = evo()->hasPermission('change_password');
 
         $canView = manager()->can('document.view');
-        // 数えていないサイトでは、更新の推移を主役にする
         $countsViews = EvoPageViews::enabled() && $canView;
 
         $cards = [
-            'welcome' => [
-                'title' => lang('dashboard_welcome'), 'size' => 'bar',
-                'body' => [self::class, 'welcome'],
-            ],
             'attention' => [
-                'size' => 'full',
+                'place' => 'top',
                 'body' => static function () use ($configWarnings): string {
                     return self::errors() . $configWarnings;
                 },
             ],
-            'views' => [
-                'title' => lang('dashboard_views'), 'size' => 'large',
-                'allowed' => $countsViews,
-                'body' => [ManagerDashboardSiteCards::class, 'views'],
-            ],
-            'trend' => [
-                'title' => lang('dashboard_trend'), 'size' => $countsViews ? 'half' : 'large',
-                'allowed' => $canView,
-                'body' => static function () use ($countsViews): string {
-                    return ManagerDashboardSiteCards::trend(!$countsViews);
-                },
-            ],
-            'status' => [
-                'title' => lang('dashboard_status'), 'size' => 'small',
-                'allowed' => $canView,
-                'body' => [ManagerDashboardSiteCards::class, 'status'],
-            ],
-            'popular' => [
-                'title' => lang('dashboard_popular'),
-                'allowed' => $countsViews,
-                'body' => [ManagerDashboardSiteCards::class, 'popular'],
-            ],
-            // 公開していないリソースの URL も出うるので、開けるリソースを絞られている利用者には出さない
-            'missing' => [
-                'title' => lang('dashboard_missing'),
-                'allowed' => $countsViews && manager()->visibleDocumentsCondition() === '1=1',
-                'body' => [ManagerDashboardSiteCards::class, 'missing'],
+            'welcome' => [
+                'title' => lang('dashboard_welcome'), 'place' => 'top', 'closable' => true,
+                'body' => [self::class, 'welcome'],
             ],
             'recent' => [
-                'title' => lang('activity_title'),
+                'title' => lang('activity_title'), 'place' => 'left',
                 'allowed' => $canView,
                 'body' => [self::class, 'recent'],
             ],
+            'views' => [
+                'title' => lang('dashboard_views'), 'place' => 'left',
+                'allowed' => $countsViews,
+                'body' => [ManagerDashboardSiteCards::class, 'views'],
+            ],
+            // 公開していないリソースの URL も出うるので、開けるリソースを絞られている利用者には出さない
+            'missing' => [
+                'title' => lang('dashboard_missing'), 'place' => 'left',
+                'allowed' => $countsViews && manager()->visibleDocumentsCondition() === '1=1',
+                'body' => [ManagerDashboardSiteCards::class, 'missing'],
+            ],
+            'status' => [
+                'title' => lang('dashboard_status'), 'place' => 'right',
+                'allowed' => $canView,
+                'body' => [ManagerDashboardSiteCards::class, 'status'],
+            ],
             'schedule' => [
-                'title' => lang('dashboard_schedule'),
+                'title' => lang('dashboard_schedule'), 'place' => 'right',
                 'allowed' => evo()->hasPermission('view_schedule'), 'link' => $more(70),
                 'body' => [ManagerDashboardSiteCards::class, 'schedule'],
+            ],
+            'popular' => [
+                'title' => lang('dashboard_popular'), 'place' => 'right',
+                'allowed' => $countsViews,
+                'body' => [ManagerDashboardSiteCards::class, 'popular'],
+            ],
+            // アクセスを数えていないサイトでは、その場所に更新の推移を出す
+            'trend' => [
+                'title' => lang('dashboard_trend'), 'place' => $countsViews ? 'auto' : 'left',
+                'allowed' => $canView,
+                'body' => [ManagerDashboardSiteCards::class, 'trend'],
             ],
             'operations' => [
                 'title' => lang('dashboard_operations'),
                 'allowed' => evo()->hasPermission('logs'), 'link' => $more(13),
                 'body' => [ManagerDashboardSiteCards::class, 'operations'],
             ],
+            'folders' => [
+                'title' => lang('dashboard_folders'),
+                'allowed' => $canView,
+                'body' => [ManagerDashboardSiteCards::class, 'folders'],
+            ],
             // 始められる人にだけ案内する
             'views-hint' => [
-                'title' => lang('dashboard_views'), 'size' => 'info',
+                'title' => lang('dashboard_views'), 'place' => 'info',
                 'allowed' => !EvoPageViews::enabled() && evo()->hasPermission('settings'),
                 'link' => ['url' => 'index.php?a=17', 'label' => lang('edit_settings')],
                 'body' => static function (): string {
                     return '<p>' . hsc(lang('dashboard_views_hint')) . '</p>';
                 },
             ],
-            'folders' => [
-                'title' => lang('dashboard_folders'), 'size' => 'info',
-                'allowed' => $canView,
-                'body' => [ManagerDashboardSiteCards::class, 'folders'],
-            ],
             'online' => [
-                'title' => lang('onlineusers_title'), 'size' => 'info',
+                'title' => lang('onlineusers_title'), 'place' => 'info',
                 'body' => [self::class, 'online'],
             ],
             'account' => [
-                'title' => lang('yourinfo_title'), 'size' => 'info',
+                'title' => lang('yourinfo_title'), 'place' => 'info',
                 'link' => $canChange ? ['url' => 'index.php?a=74', 'label' => lang('profile')] : null,
                 'body' => [self::class, 'account'],
             ],
             'system' => [
-                'title' => lang('view_sysinfo'), 'size' => 'info',
+                'title' => lang('view_sysinfo'), 'place' => 'info',
                 'allowed' => evo()->hasPermission('logs'), 'link' => ['url' => 'index.php?a=53', 'label' => lang('dashboard_details')],
                 'body' => [ManagerDashboardSiteCards::class, 'system'],
             ],
         ];
-        // views の順は status の前。推移が脇へ回るときは、一覧の後に置く
-        if ($countsViews) {
-            $trend = $cards['trend'];
-            unset($cards['trend']);
-            $cards = array_merge(array_slice($cards, 0, array_search('operations', array_keys($cards), true)), ['trend' => $trend], $cards);
-        }
         foreach ($cards as $name => $card) {
             $dashboard->add($name, $card);
         }
@@ -148,73 +140,50 @@ final class ManagerDashboardCards
         );
     }
 
-    /** よく使う操作のボタンと、ほかの画面への入口の一覧 */
+    private static function icon(string $name): string
+    {
+        return manager_style_image_file("icons/large/{$name}.svg");
+    }
+
+    /** 初めて使う人への案内。基本の操作を順に並べ、使い方の文書へつなぐ */
     public static function welcome(): string
     {
-        $icon = static function (string $name): string {
-            return manager_style_image_file("icons/large/{$name}.svg");
-        };
-        $can = static function (string $permission): bool {
-            return (bool)evo()->hasPermission($permission);
-        };
-        // [出すか, 名前, URL, 画像, 別のタブで開くか]
-        $actions = [
-            [manager()->canCreateDocumentUnder(0), lang('add_resource'), 'index.php?a=4', $icon('newdoc')],
-            [$can('view_document'), lang('view_child_resources_in_container'), 'index.php?a=120', $icon('resources')],
-            [manager()->canOpenRoute(71), lang('search_resource'), 'index.php?a=71', $icon('search')],
-            [$can('file_manager'), lang('manage_files'), 'index.php?a=31', $icon('files')],
-        ];
-        $groups = [
-            'elements' => array_map(static function (array $entrance): array {
-                return [true, $entrance['label'], $entrance['url'], $entrance['icon']];
-            }, array_values(EvoElementList::entrances())),
-            'dashboard_manage' => [
-                [$can('settings'), lang('edit_settings'), 'index.php?a=17', $icon('settings')],
-                [manager()->can('user.edit'), lang('user_management_title'), 'index.php?a=75', $icon('users')],
-                [manager()->can('webuser.edit'), lang('web_user_management_title'), 'index.php?a=99', $icon('users')],
-                [$can('bk_manager'), lang('bk_manager'), 'index.php?a=93', $icon('backup')],
-                [$can('view_eventlog'), lang('eventlog'), 'index.php?a=114', $icon('log')],
-                [$can('logs'), lang('view_sysinfo'), 'index.php?a=53', $icon('info')],
+        $home = (int)config('site_start');
+        $template = EvoElementList::entrances()['template'] ?? null;
+        // [出すか, 名前, 説明, URL, 画像, 別のタブで開くか]
+        $steps = [
+            [true, 'dashboard_step_site', 'dashboard_step_site_note', config('site_url'), 'site', true],
+            [
+                evo()->hasPermission('edit_document') && manager()->canOpenDocumentEditor($home),
+                'dashboard_step_home', 'dashboard_step_home_note', "index.php?a=27&id={$home}", 'edit', false,
             ],
-            'help' => [
-                [$can('help'), lang('dashboard_help_screen'), 'index.php?a=9', $icon('help')],
-                [true, lang('dashboard_docs'), 'https://modx.jp/docs/', $icon('help'), true],
-            ],
+            [manager()->canCreateDocumentUnder(0), 'dashboard_step_new', 'dashboard_step_new_note', 'index.php?a=4', 'newdoc', false],
+            [(bool)$template, 'dashboard_step_template', 'dashboard_step_template_note', $template['url'] ?? '', 'template', false],
         ];
-
-        $anchor = static function (array $link, string $class = ''): string {
-            return sprintf(
-                '<a href="%s"%s%s><img src="%s" alt="">%s</a>',
-                hsc($link[2]),
-                $class === '' ? '' : " class=\"{$class}\"",
-                empty($link[4]) ? '' : ' target="_blank" rel="noopener"',
-                hsc($link[3]),
-                hsc($link[1])
+        $items = '';
+        foreach ($steps as [$allowed, $label, $note, $url, $icon, $newTab]) {
+            if (!$allowed) {
+                continue;
+            }
+            $items .= sprintf(
+                '<li><img src="%s" alt=""><div><a href="%s"%s>%s</a><p>%s</p></div></li>',
+                hsc(self::icon($icon)),
+                hsc($url),
+                $newTab ? ' target="_blank" rel="noopener"' : '',
+                hsc(lang($label)),
+                hsc(lang($note))
             );
-        };
-        $allowed = static function (array $links): array {
-            return array_filter($links, static function (array $link): bool {
-                return (bool)$link[0];
-            });
-        };
-
-        $buttons = $menu = '';
-        foreach ($allowed($actions) as $index => $link) {
-            $buttons .= $anchor($link, $index === 0 ? 'button primary' : 'button');
         }
-        foreach ($groups as $label => $links) {
-            $items = '';
-            foreach ($allowed($links) as $link) {
-                $items .= '<li>' . $anchor($link) . '</li>';
-            }
-            if ($items !== '') {
-                $menu .= '<div><h3>' . hsc(lang($label)) . "</h3><ul>{$items}</ul></div>";
-            }
+        $help = '<li><a href="https://modx.jp/docs/" target="_blank" rel="noopener">' . hsc(lang('dashboard_docs')) . '</a></li>';
+        if (evo()->hasPermission('help')) {
+            $help .= '<li><a href="index.php?a=9">' . hsc(lang('dashboard_help_screen')) . '</a></li>';
         }
-        return $buttons . sprintf(
-            '<details class="dashboard-menu" name="dashboard-menu"><summary class="button">%s</summary><div class="dashboard-menu__panel dashboard-welcome">%s</div></details>',
-            hsc(lang('dashboard_other')),
-            $menu
+        return sprintf(
+            '<div class="dashboard-welcome"><p>%s</p><ol>%s</ol><div><h3>%s</h3><ul>%s</ul></div></div>',
+            hsc(lang('dashboard_welcome_message')),
+            $items,
+            hsc(lang('dashboard_learn')),
+            $help
         );
     }
 
