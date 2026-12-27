@@ -1,5 +1,5 @@
 <?php
-// 利用者が自分のダッシュボードに出すカードを選ぶ（ManagerDashboard の「表示する項目」とカードの × が送る）。
+// 利用者が自分のダッシュボードに出すカードを選ぶ（ManagerDashboard の「表示設定」とカードの × が送る）。
 // POST: cards[]（選べるカードの名前）・shown[]（そのうち出すもの）。cards[] に無いカードの選択は変えない。
 // CSRF は csrfProtectedActions() で確かめ済み
 if (empty($modx) || !evo()->isLoggedin()) {

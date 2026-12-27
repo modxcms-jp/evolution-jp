@@ -1,45 +1,165 @@
 /*
- * ダッシュボードのカード（ManagerDashboard・ManagerDashboardCards）。枠と見出しは sections.css の .section をそのまま使い、ここでは並べ方と中身だけを決める。
- * サイドバーの幅で本文の幅が変わるので、画面でなく .dashboard の幅で列の数を決める
+ * ダッシュボードのカード（ManagerDashboard・ManagerDashboardCards）。地・枠・影の色は、テーマの .section の変数（theme-variables.md の「セクション」）から取る。
+ * カードは 3 列に並べ、行ごとに高さをそろえる。最後の行の余りは、残りのカードで分けて埋める。
+ * サイドバーの幅で本文の幅が変わるので、画面でなく .dashboard の幅で並べ方を決める
  */
 @layer evo-components {
     .dashboard {
+        --dashboard-gap: var(--space-3, 12px);
+        --dashboard-pad: 14px;
+        /* .dashboard-card が .section の変数を打ち消すので、テーマの値をここで受け取っておく */
+        --dashboard-card-bg: var(--section-box-bg, var(--section-body-bg, var(--color-section-bg, #f7f7f7)));
+        --dashboard-card-border: var(--section-body-border, 1px solid #ccc);
+        --dashboard-card-shadow: var(--section-body-shadow, none);
+        --dashboard-muted: color-mix(in srgb, var(--color-text-primary, #333) 72%, transparent);
+        --dashboard-accent: var(--color-link, #1285a4);
+        --dashboard-line: color-mix(in srgb, var(--color-text-primary, #333) 10%, transparent);
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--dashboard-gap);
         container: dashboard / inline-size;
     }
 
-    .dashboard__grid {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        gap: var(--space-4, 16px);
+    .dashboard__bar {
+        position: relative;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2, 8px);
     }
 
-    .dashboard__grid > div {
+    .dashboard__cards {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
-        align-content: start;
-        gap: var(--space-4, 16px);
-        min-width: 0;
+        gap: var(--dashboard-gap);
     }
 
-    @container dashboard (min-width: 760px) {
-        .dashboard__grid:has(> .dashboard__main):has(> .dashboard__side) {
-            grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    @container dashboard (min-width: 600px) and (max-width: 899px) {
+        .dashboard__cards {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
         }
 
-        .dashboard__grid > :is(.dashboard__top, .dashboard__bottom) {
+        .dashboard__cards > :last-child:nth-child(odd) {
             grid-column: 1 / -1;
         }
     }
 
+    /* 6 等分した 2 つ分が 1 枚。最後の行が 1 枚だけになるときは、終わりの 4 枚を 2 枚ずつに分ける */
+    @container dashboard (min-width: 900px) {
+        .dashboard__cards {
+            grid-template-columns: repeat(6, minmax(0, 1fr));
+        }
+
+        .dashboard__cards > * {
+            grid-column: span 2;
+        }
+
+        .dashboard__cards > :nth-last-child(4):nth-child(3n + 1),
+        .dashboard__cards > :nth-last-child(4):nth-child(3n + 1) ~ *,
+        .dashboard__cards > :nth-last-child(2):nth-child(3n + 1),
+        .dashboard__cards > :nth-last-child(2):nth-child(3n + 1) ~ * {
+            grid-column: span 3;
+        }
+
+        .dashboard__cards > :only-child {
+            grid-column: 1 / -1;
+        }
+    }
+
+    /* 1 色の画像を、文字の色で塗る */
+    .dashboard-icon {
+        display: inline-block;
+        flex: none;
+        width: 1.35em;
+        height: 1.35em;
+        background: currentColor;
+        -webkit-mask: center / contain no-repeat;
+        mask: center / contain no-repeat;
+    }
+
     .dashboard-card {
+        display: flex;
+        flex-direction: column;
+        --section-header-padding: var(--dashboard-pad) var(--dashboard-pad) 0;
+        --section-header-border: 0;
+        --section-header-border-bottom: 0;
+        --section-header-radius: 0;
+        --section-header-bg: none;
+        --section-header-shadow: none;
+        --section-header-text-shadow: none;
+        --section-header-color: var(--color-text-primary, #333);
+        --section-box-bg: none;
+        --section-body-border: 0;
+        --section-body-border-top: 0;
+        --section-joined-body-border-top: 0;
+        --section-body-shadow: none;
+        --section-body-padding: var(--space-2, 8px) var(--dashboard-pad) var(--dashboard-pad);
+        position: relative;
+        box-sizing: border-box;
+        min-width: 0;
         margin: 0;
+        border: var(--dashboard-card-border);
+        border-radius: var(--radius-lg, 8px);
+        background: var(--dashboard-card-bg);
+        box-shadow: var(--dashboard-card-shadow);
+    }
+
+    .dashboard-card > .sectionBody {
+        flex: 1;
     }
 
     .dashboard-card > .sectionHeader {
         display: flex;
-        align-items: baseline;
+        align-items: center;
         justify-content: space-between;
         gap: var(--space-2, 8px);
+        font-size: 1.15em;
+    }
+
+    /* 確認が必要なこと。見出しを付けず、警告のアイコンで知らせる */
+    .dashboard-card[data-dashboard-card="attention"] {
+        --section-body-padding: var(--space-2, 8px) var(--dashboard-pad);
+    }
+
+    /* 画面の題名は、読み上げと見出しの一覧のために残し、見た目には出さない */
+    .dashboard-title {
+        position: absolute !important;
+        width: 1px !important;
+        height: 1px !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    /* 大きく見せる数字と、横に並べる補足 */
+    .dashboard-figure {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0 var(--dashboard-pad);
+        margin-bottom: var(--dashboard-pad);
+    }
+
+    .dashboard-figure p {
+        margin: 0;
+    }
+
+    .dashboard-figure__value {
+        line-height: 1.15;
+    }
+
+    .dashboard-figure__value strong {
+        margin-inline-end: .1em;
+        font-size: 2.4em;
+        letter-spacing: -.01em;
+    }
+
+    .dashboard-figure__label {
+        width: 100%;
+        color: var(--dashboard-muted);
     }
 
     .dashboard-card__title {
@@ -49,9 +169,17 @@
         background: none;
         color: inherit;
         font: inherit;
+        display: flex;
+        align-items: center;
+        gap: var(--space-2, 8px);
+    }
+
+    .dashboard-card__title .dashboard-icon {
+        color: var(--dashboard-accent);
     }
 
     .dashboard-card__more {
+        font-size: var(--font-size-base, 12px);
         font-weight: normal;
         white-space: nowrap;
     }
@@ -67,32 +195,51 @@
         box-shadow: none;
         color: inherit;
         font: inherit;
+        font-size: 1.25em;
         line-height: 1;
         cursor: pointer;
     }
 
-    /* 「表示する項目」。開いた一覧は、下のカードを動かさずに重ねる */
+    /* 「表示設定」。ボタンの行の右端に置く。開いた一覧は、下のカードを動かさずに重ねる */
     .dashboard-options {
         position: relative;
-        width: fit-content;
-        margin: 0 0 var(--space-2, 8px) auto;
+        margin-inline-start: auto;
     }
 
     .dashboard-options summary {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2, 8px);
         cursor: pointer;
     }
 
-    .dashboard-options form {
+    .dashboard-icon--gear {
+        -webkit-mask-image: url(images/icons/dashboard/gear.svg);
+        mask-image: url(images/icons/dashboard/gear.svg);
+    }
+
+    .dashboard-options summary .dashboard-icon {
+        color: var(--dashboard-accent);
+    }
+
+    .dashboard-options form,
+    .dashboard-menu__panel {
         position: absolute;
-        inset-inline-end: 0;
+        inset: 100% 0 auto auto;
         z-index: 10;
+        box-sizing: border-box;
         width: max-content;
+        max-width: calc(100cqi - 2px);
         margin: var(--space-1, 4px) 0 0;
         padding: var(--space-4, 16px);
         border: 1px solid var(--color-border-default, #ccc);
         border-radius: 6px;
         background: var(--color-surface, #fff);
         box-shadow: 0 4px 16px rgb(0 0 0 / 15%);
+    }
+
+    .dashboard-menu__panel {
+        inset-inline: 0 auto;
     }
 
     .dashboard-options ul {
@@ -114,60 +261,285 @@
     }
 
     .dashboard-alert {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0 var(--space-2, 8px);
         margin: 0;
+    }
+
+    .dashboard-alert .dashboard-icon {
+        color: #b45309;
+    }
+
+    /* 設定の確認の警告（config_check.inc.php）の見出し */
+    .dashboard-card[data-dashboard-card="attention"] h3 {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2, 8px);
+    }
+
+    .dashboard-card[data-dashboard-card="attention"] h3::before {
+        content: "";
+        flex: none;
+        width: 1.35em;
+        height: 1.35em;
+        background: #b45309;
+        -webkit-mask: url(images/icons/dashboard/notice.svg) center / contain no-repeat;
+        mask: url(images/icons/dashboard/notice.svg) center / contain no-repeat;
     }
 
     .dashboard-alert + * {
         margin-top: var(--space-4, 16px);
     }
 
-    .dashboard-welcome {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-        gap: var(--space-4, 16px);
-    }
-
-    .dashboard-welcome h3 {
-        margin: 0 0 var(--space-2, 8px);
-        font-size: 1em;
-    }
-
-    .dashboard-welcome ul,
     .dashboard-list {
         margin: 0;
         padding: 0;
     }
 
-    .dashboard-card :is(.dashboard-welcome, .dashboard-list) li {
+    .dashboard-card .dashboard-list li {
         margin: 0;
         list-style: none;
     }
 
-    .dashboard-welcome a {
+    /* 操作のボタンの行と、「ほかの画面」の一覧 */
+    .dashboard-bar {
+        position: relative;
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-2, 8px);
+    }
+
+    /* 折り返しても、右端の「表示設定」が同じ行に続くようにする */
+    .dashboard__bar > .dashboard-bar {
+        display: contents;
+    }
+
+    .dashboard-bar .button {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2, 8px);
+        cursor: pointer;
+    }
+
+    .dashboard-bar img {
+        flex: none;
+        width: 18px;
+        height: 18px;
+    }
+
+    /* 主ボタンの画像は、濃い地に合わせて白くする */
+    .dashboard-bar .primary img {
+        filter: brightness(0) invert(1);
+    }
+
+    .dashboard-menu summary::after {
+        content: "";
+        border: 4px solid transparent;
+        border-top-color: currentColor;
+        translate: 0 2px;
+    }
+
+    .dashboard-screens {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-4, 16px) 32px;
+    }
+
+    .dashboard-screens h3 {
+        margin: 0 0 var(--space-2, 8px);
+        font-size: 1em;
+        font-weight: bold;
+    }
+
+    .dashboard-bar .dashboard-screens :is(ul, li) {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .dashboard-screens a {
         display: flex;
         align-items: center;
         gap: var(--space-2, 8px);
         padding: var(--space-1, 4px) 0;
     }
 
-    .dashboard-welcome img {
-        flex: none;
-        width: 18px;
-        height: 18px;
+    /*
+     * 初めて使う人への案内。テーマの色をごく薄く敷いた 1 枚の面に、題名と案内を区切り線で分けて置く。
+     * 濃い色は左の印だけに使い、題名とリンクを主役にする。右下の山は飾り
+     */
+    .dashboard-card[data-dashboard-card="welcome"] {
+        --welcome-deep: color-mix(in srgb, var(--dashboard-accent) 78%, #001b33);
+        --welcome-line: color-mix(in srgb, var(--dashboard-accent) 26%, transparent);
+        display: grid;
+        grid-template-columns: 56px minmax(0, 1fr);
+        gap: var(--space-1, 4px) 18px;
+        padding: 18px 24px;
+        overflow: hidden;
+        border: 1px solid var(--welcome-line);
+        background: color-mix(in srgb, var(--dashboard-accent) 8%, var(--color-surface, #fff));
+    }
+
+    /* 見出しと中身を、同じ格子に並べる */
+    .dashboard-card[data-dashboard-card="welcome"] > .sectionBody,
+    .dashboard-welcome {
+        display: contents;
+    }
+
+    .dashboard-card[data-dashboard-card="welcome"] > .sectionHeader {
+        grid-area: 1 / 2;
+        align-self: end;
+        padding: 0;
+    }
+
+    .dashboard-card[data-dashboard-card="welcome"] .dashboard-card__title {
+        color: var(--welcome-deep);
+        font-size: 1.25em;
+    }
+
+    .dashboard-card[data-dashboard-card="welcome"] .dashboard-card__close {
+        position: absolute;
+        z-index: 1;
+        top: var(--space-2, 8px);
+        right: var(--space-2, 8px);
+    }
+
+    .dashboard-welcome :is(p, ul, li) {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .dashboard-welcome > p {
+        grid-area: 2 / 2;
+        line-height: 1.7;
+    }
+
+    .dashboard-welcome__mark {
+        display: grid;
+        grid-area: 1 / 1 / 3 / 2;
+        place-items: center;
+        align-self: center;
+        height: 56px;
+        border-radius: 14px;
+        background: var(--welcome-deep);
+        color: #fff;
+    }
+
+    .dashboard-welcome__mark .dashboard-icon {
+        width: 32px;
+        height: 32px;
+    }
+
+    .dashboard-welcome__guide {
+        position: relative;
+        z-index: 1;
+        grid-column: 1 / -1;
+        margin-top: var(--space-2, 8px);
+        padding-top: var(--dashboard-pad);
+        border-top: 1px solid var(--welcome-line);
+    }
+
+    .dashboard-welcome h3 {
+        margin: 0 0 var(--space-1, 4px);
+        color: var(--welcome-deep);
+        font-size: 1.1em;
+    }
+
+    .dashboard-welcome li {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2, 8px);
+        padding: 2px 0;
+    }
+
+    .dashboard-welcome li > .dashboard-icon {
+        color: var(--welcome-deep);
+    }
+
+    .dashboard-welcome a > .dashboard-icon {
+        width: .9em;
+        height: .9em;
+        margin-inline-start: .4em;
+        opacity: .7;
+        vertical-align: -.05em;
+    }
+
+    @container dashboard (min-width: 720px) {
+        .dashboard-card[data-dashboard-card="welcome"] {
+            grid-template-columns: 56px minmax(0, 1fr) minmax(0, 36%);
+        }
+
+        .dashboard-card[data-dashboard-card="welcome"] .dashboard-card__title {
+            font-size: 1.6em;
+        }
+
+        .dashboard-welcome__guide {
+            grid-area: 1 / 3 / 3 / 4;
+            margin: 0;
+            padding: 0 0 0 28px;
+            border: 0;
+            border-inline-start: 1px solid var(--welcome-line);
+        }
+
+        .dashboard-card[data-dashboard-card="welcome"]::after {
+            content: "";
+            position: absolute;
+            inset: auto 0 0 auto;
+            width: 170px;
+            height: 58px;
+            background: var(--dashboard-accent);
+            clip-path: polygon(0 100%, 34% 38%, 48% 62%, 74% 0, 100% 44%, 100% 100%);
+            opacity: .12;
+        }
     }
 
     .dashboard-list li {
         display: flex;
         align-items: center;
         gap: var(--space-2, 8px);
-        padding: 6px 0;
+        padding: 4px 0;
+        line-height: 1.5;
     }
 
     .dashboard-list li + li {
-        border-top: 1px solid color-mix(in srgb, var(--color-text-primary, #333) 10%, transparent);
+        border-top: 1px solid var(--dashboard-line);
+    }
+
+    /* 多さを帯の長さで見せる行 */
+    .dashboard-list .dashboard-list__share {
+        position: relative;
+        padding: 3px 0 11px;
+        border: 0;
+    }
+
+    .dashboard-list__share::before,
+    .dashboard-list__share::after {
+        content: "";
+        position: absolute;
+        inset: auto auto 4px 0;
+        width: 100%;
+        height: 4px;
+        border-radius: 2px;
+        background: var(--dashboard-line);
+    }
+
+    .dashboard-list__share::after {
+        width: var(--share);
+        background: var(--chart-bar);
     }
 
     .dashboard-list li > :is(a, span:first-child:not(.resource-icon)) {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    /* 長い題名・URL は 1 行に収め、全体は title で見せる */
+    .dashboard-list li > :is(a, span[title]) {
+        min-width: 0;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
@@ -181,19 +553,20 @@
     .dashboard-list__note {
         flex: none;
         margin-inline-start: auto;
+        font-variant-numeric: tabular-nums;
         white-space: nowrap;
     }
 
     .dashboard-list li > small,
     .dashboard-list__note,
     .dashboard-facts dt {
-        color: color-mix(in srgb, var(--color-text-primary, #333) 72%, transparent);
+        color: var(--dashboard-muted);
     }
 
     .dashboard-switch {
         display: flex;
         gap: var(--space-4, 16px);
-        margin-bottom: var(--space-2, 8px);
+        margin-bottom: var(--space-1, 4px);
     }
 
     .dashboard-switch label {
@@ -219,8 +592,8 @@
     .dashboard-facts > div {
         display: flex;
         justify-content: space-between;
-        gap: var(--space-4, 16px);
-        padding: var(--space-1, 4px) 0;
+        gap: var(--space-2, 8px);
+        padding: 2px 0;
     }
 
     .dashboard-facts dd {
@@ -229,27 +602,27 @@
         text-align: end;
     }
 
-    /* グラフ（ManagerDashboardChart）。ゴミ箱の色は、どのテーマの主な色とも見分けられるものを選んである */
+    /* グラフ（ManagerDashboardChart）。主な色（--color-primary）は暗いテーマがあるので、リンクの色を使う。ゴミ箱の色は、どのテーマのリンクの色とも見分けられるものを選んである */
     .dashboard-card {
-        --chart-published: var(--color-primary, #4a7ba7);
+        --chart-published: var(--color-link, #4a7ba7);
         --chart-unpublished: color-mix(in srgb, var(--color-text-primary, #333) 35%, transparent);
         --chart-deleted: #b45309;
-        --chart-bar: var(--color-primary, #4a7ba7);
+        --chart-bar: var(--color-link, #4a7ba7);
         --chart-line: color-mix(in srgb, var(--color-text-primary, #333) 25%, transparent);
     }
 
     .chart-donut {
+        height: 100%;
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: var(--space-4, 16px);
+        gap: var(--space-2, 8px) calc(var(--dashboard-pad) * 1.5);
     }
 
     .chart-donut__ring {
         position: relative;
         flex: none;
-        width: 112px;
-        margin-inline: auto;
+        width: 120px;
     }
 
     .chart-donut__ring svg {
@@ -273,11 +646,12 @@
     }
 
     .chart-donut__ring strong {
-        font-size: 1.5em;
+        font-size: 1.75em;
     }
 
     .chart-donut ul {
-        flex: 1 1 130px;
+        flex: 1 1 110px;
+        min-width: 0;
     }
 
     .chart-key {
@@ -287,39 +661,35 @@
         border-radius: 2px;
     }
 
-    .chart-summary {
-        margin: 0 0 var(--space-2, 8px);
-    }
-
-    .chart-bars {
+    .chart-plot {
         display: grid;
         grid-template-columns: auto minmax(0, 1fr);
         column-gap: var(--space-2, 8px);
     }
 
-    .chart-bars svg {
+    .chart-plot > svg {
         display: block;
         width: 100%;
         border-block: 1px solid var(--chart-line);
         overflow: hidden;
     }
 
-    .chart-bars__scale,
-    .chart-bars__days {
+    .chart-plot__scale,
+    .chart-plot__days {
         display: flex;
         justify-content: space-between;
         color: color-mix(in srgb, var(--color-text-primary, #333) 72%, transparent);
         font-variant-numeric: tabular-nums;
     }
 
-    .chart-bars__scale {
+    .chart-plot__scale {
         flex-direction: column;
         margin-block: -.6em;
         line-height: 1.2;
         text-align: end;
     }
 
-    .chart-bars__days {
+    .chart-plot__days {
         grid-column: 2;
         margin-top: var(--space-1, 4px);
     }
@@ -332,21 +702,36 @@
         fill: var(--chart-bar);
     }
 
-    .chart-bars g:hover .chart-hit {
+    .chart-plot g:hover .chart-hit {
         fill: color-mix(in srgb, var(--color-text-primary, #333) 8%, transparent);
     }
 
+    .chart-grid {
+        stroke: var(--chart-line);
+    }
+
+    /* 「数値をすべて見る」。開いた表は、下のカードを動かさずにグラフへ重ねる */
     .chart-table {
-        margin-top: var(--space-2, 8px);
+        position: relative;
+        grid-column: 2;
+        justify-self: start;
+        margin-top: var(--space-1, 4px);
     }
 
     .chart-table summary {
+        color: var(--dashboard-accent);
         cursor: pointer;
     }
 
     .chart-table > div {
-        max-height: 240px;
-        margin-top: var(--space-2, 8px);
+        position: absolute;
+        inset: auto auto 100% 0;
+        z-index: 5;
+        width: max-content;
+        max-height: 180px;
+        border: 1px solid var(--color-border-default, #ccc);
+        background: var(--color-surface, #fff);
+        box-shadow: 0 4px 16px rgb(0 0 0 / 15%);
         overflow: auto;
     }
 }

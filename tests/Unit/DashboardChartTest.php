@@ -27,7 +27,7 @@ final class DashboardChartTest extends TestCase
 
     public function testNiceMax(): void
     {
-        foreach ([0 => 1, 1 => 1, 3 => 5, 10 => 10, 11 => 20, 185 => 200, 4321 => 5000] as $value => $expected) {
+        foreach ([0 => 1, 1 => 1, 3 => 3, 7 => 8, 9 => 10, 11 => 20, 185 => 200, 231 => 300, 4321 => 5000] as $value => $expected) {
             $this->assertSame($expected, ManagerDashboardChart::niceMax($value));
         }
     }

@@ -74,7 +74,9 @@ final class ManagerDashboardSiteCards
         return self::listOf($html);
     }
 
-    /** リソースを保存した回数の推移。管理操作ログを見られない利用者には、自分の回数だけを出す */
+    /**
+     * リソースを保存した回数の推移。管理操作ログを見られない利用者には、自分の回数だけを出す
+     */
     public static function trend(): string
     {
         $everyone = (bool)evo()->hasPermission('logs');
@@ -83,18 +85,12 @@ final class ManagerDashboardSiteCards
         if (count($saves) < 2 || !array_sum($saves)) {
             return '';
         }
-        $days = [];
-        foreach ($saves as $date => $count) {
-            $days[evo()->toDateFormat(strtotime($date), 'dateOnly')] = $count;
-        }
-        return sprintf(
-            '<p class="chart-summary">%s</p>%s',
-            hsc(sprintf(lang($everyone ? 'dashboard_trend_everyone' : 'dashboard_trend_mine'), count($days), number_format(array_sum($days)))),
-            ManagerDashboardChart::bars($days, lang('dashboard_trend_saves'))
-        );
+        $label = sprintf(lang($everyone ? 'dashboard_trend_everyone' : 'dashboard_trend_mine'), count($saves));
+        return self::figure(array_sum($saves), $label)
+            . ManagerDashboardChart::bars(self::dateLabels($saves), lang('dashboard_trend_saves'));
     }
 
-    /** 自分がよく保存するリソースのある、フォルダー */
+    /** 自分がよく保存するリソースのある、フォルダー。いちばん多いものを 100% とした帯を付ける */
     public static function folders(): string
     {
         $userId = (int)evo()->getLoginUserID();
@@ -119,9 +115,10 @@ final class ManagerDashboardSiteCards
             $totals[$row['id']] = ($totals[$row['id']] ?? 0) + $saves[(int)$row['child']];
         }
         arsort($totals);
+        $most = max($totals ?: [1]);
         $html = '';
         foreach (array_slice($totals, 0, self::LIST_LIMIT, true) as $id => $count) {
-            $html .= self::item($folders[$id], "index.php?a=120&id={$id}", sprintf(lang('dashboard_times'), number_format($count)));
+            $html .= self::item($folders[$id], "index.php?a=120&id={$id}", self::times($count), (int)round($count / $most * 100));
         }
         return self::listOf($html);
     }
@@ -148,7 +145,7 @@ final class ManagerDashboardSiteCards
             }
             $operation = sprintf(lang("dashboard_op_{$change['verb']}"), lang($labels[$change['type']] ?? $change['type']));
             $html .= sprintf(
-                '<li><span>%s</span><span class="dashboard-list__note">%s</span></li>',
+                '<li><span title="%1$s">%1$s</span><span class="dashboard-list__note">%2$s</span></li>',
                 hsc($name === '' ? $operation : "{$operation}: {$name}"),
                 hsc("{$change['username']} " . ManagerDashboardCards::shortTime($change['timestamp']))
             );
@@ -163,6 +160,19 @@ final class ManagerDashboardSiteCards
             'PHP' => PHP_VERSION,
             lang('dashboard_database') => db()->getVersion(),
         ]);
+    }
+
+    /**
+     * @param array<string, int> $days Y-m-d => 値
+     * @return array<string, int> サイトの日付の書き方 => 値
+     */
+    private static function dateLabels(array $days): array
+    {
+        $labels = [];
+        foreach ($days as $date => $value) {
+            $labels[evo()->toDateFormat(strtotime($date), 'dateOnly')] = $value;
+        }
+        return $labels;
     }
 
     /**
@@ -186,9 +196,31 @@ final class ManagerDashboardSiteCards
         return $titles;
     }
 
-    private static function item(string $title, string $url, string $note): string
+    private static function times(int $count): string
     {
-        return sprintf('<li><a href="%s">%s</a><span class="dashboard-list__note">%s</span></li>', hsc($url), hsc($title), hsc($note));
+        return sprintf(lang('dashboard_times'), number_format($count));
+    }
+
+    /** 大きく見せる数字 */
+    private static function figure(int $count, string $label): string
+    {
+        return sprintf(
+            '<div class="dashboard-figure"><p class="dashboard-figure__value">%s</p><p class="dashboard-figure__label">%s</p></div>',
+            sprintf(hsc(lang('dashboard_times')), '<strong>' . number_format($count) . '</strong>'),
+            hsc($label)
+        );
+    }
+
+    /** @param int|null $share 帯の長さ（%）。null なら帯を付けない */
+    private static function item(string $title, string $url, string $note, ?int $share = null): string
+    {
+        return sprintf(
+            '<li%1$s><a href="%2$s" title="%3$s">%3$s</a><span class="dashboard-list__note">%4$s</span></li>',
+            $share === null ? '' : " class=\"dashboard-list__share\" style=\"--share: {$share}%\"",
+            hsc($url),
+            hsc($title),
+            hsc($note)
+        );
     }
 
     private static function listOf(string $items): string

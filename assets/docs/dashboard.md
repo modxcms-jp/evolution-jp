@@ -4,7 +4,24 @@
 
 ## カード
 
-標準のカードは `ManagerDashboardCards::register()`（`manager/includes/controls/dashboard_cards.class.php`）の表 1 か所で、並び・置く場所・権限を決める。サイトの状況を見せるカードの中身は `ManagerDashboardSiteCards`（`manager/includes/controls/dashboard_site_cards.class.php`）にある。枠と見出しは `.section`（`theme-variables.md` の「セクション」）をそのまま使う。
+標準のカードは `ManagerDashboardCards::register()`（`manager/includes/controls/dashboard_cards.class.php`）の表 1 か所で、並び・置く場所・権限を決める。サイトの状況を見せるカードの中身は `ManagerDashboardSiteCards`（`manager/includes/controls/dashboard_site_cards.class.php`）にある。地・枠・影の色は、テーマの `.section` の変数（`theme-variables.md` の「セクション」）から取る。
+
+置く場所（`place`）で優先順位を付ける。
+
+| `place` | 使いどころ |
+| --- | --- |
+| `bar` | いちばん上の、操作のボタンの行（ショートカット）。枠も見出しも無い。右端に「表示設定」が並ぶ。警告やウェルカムが出入りしても、位置が動かない |
+| `top` | その下の全幅。気づいてほしい警告と、初めて使う人への案内（ウェルカム）だけ |
+| `main`（既定） | 3 列のカード。はじめの 3 枚は、数字・図・割合の帯で、サイトの様子がひと目で分かるもの。次の 3 枚は一覧 |
+| `info` | その下の、補足のカード。自分の情報・システム情報など、毎日は見ないもの |
+| `bottom` | いちばん下の全幅 |
+
+- `main` と `info` のカードは、行ごとに高さがそろう。並べる一覧の行数をそろえ（5 行まで）、カードの中に大きな余白を作らない
+- 最後の行の余りは、残りのカードで分けて埋める（`manager/media/style/common/dashboard.css` の `.dashboard__cards`）。権限や設定でカードが減っても、片側に空白を残さない
+- 開いた直後に見える範囲（幅 1280px・高さ 900px の画面）に、`main` のはじめの 6 枚までを収める
+- 長い題名や URL は 1 行に収めて「…」で切り、全体は `title` 属性で見せる
+- 見出しの画像（`icon`）は、`manager/media/style/common/images/icons/dashboard/` の 1 色の SVG。テーマの色で塗るので、ファイルの色は使われない
+- 画面の題名（`h1`）は、読み上げのために残し、見た目には出さない（`manager/media/style/common/welcome.tpl` の `dashboard-title`）
 
 足す・直すときの決まり:
 
@@ -14,22 +31,21 @@
 - 元の画面がある一覧は、少しだけ見せて、続きは元の画面へのリンク（`link`）にする
 - 例外と PHP の警告は、そのカードだけを「表示できませんでした」にし、システムログ（source は `Dashboard`）に残す
 
-## 表示する項目
+## 表示設定
 
-利用者は「表示する項目」で、自分のダッシュボードに出すカードを選べる。隠したカードの名前だけを、個人の設定 `dashboard_hidden`（`user_settings`。`,` 区切り）に保存する。後から増えたカードは、はじめから出る。
+利用者は「表示設定」で、自分のダッシュボードに出すカードを選べる。隠したカードの名前だけを、個人の設定 `dashboard_hidden`（`user_settings`。`,` 区切り）に保存する。後から増えたカードは、はじめから出る。
 
-- 隠せないカードは `hideable` を `false` にする。標準では「確認が必要なこと」だけ（警告に気づけなくなるため）
-- `closable` を `true` にすると、見出しに × が付く。隠したあとは「表示する項目」から戻せる
+- 隠せないカードは `hideable` を `false` にする。標準ではエラーと設定の警告（`attention`）だけ（気づけなくなるため）
+- `closable` を `true` にすると、見出しに × が付く。隠したあとは「表示設定」から戻せる
 - テンプレートに `[+dashboard.<名前>+]` で 1 枚ずつ置いたカードは、選ぶ対象にしない
 
 ## プラグインからカードを足す
 
-イベント `OnManagerWelcomePrerender` のプラグインに、変数 `$dashboard`（`ManagerDashboard`）を渡す。`add()` で足すと、標準のカードと同じ枠・権限の扱い・「表示する項目」で出る。標準のカードと同じ名前で足すと、置き換わる。
+イベント `OnManagerWelcomePrerender` のプラグインに、変数 `$dashboard`（`ManagerDashboard`）を渡す。`add()` で足すと、標準のカードと同じ枠・権限の扱い・「表示設定」で出る。標準のカードと同じ名前で足すと、置き換わる。
 
 ```php
 $dashboard->add('orders', [
     'title' => '未対応の注文',
-    'column' => 'side',
     'allowed' => evo()->hasPermission('exec_module'),
     'link' => ['url' => 'index.php?a=112&id=3', 'label' => '一覧を見る'],
     'body' => function () {
@@ -47,9 +63,10 @@ $dashboard->add('orders', [
 
 `ManagerDashboardChart`（`manager/includes/controls/dashboard_chart.class.php`）が PHP で SVG を描く。JS もライブラリも使わない。
 
-- 使い分け: 全体に占める割合は `donut()`、日ごとの件数は `bars()`
-- 色は `manager/media/style/common/dashboard.css` の `--chart-*`。主な色（`--color-primary`）と、どのテーマの主な色とも見分けられる色で作ってある。色を足すときは、7 テーマの主な色との組で、色覚の違いでも見分けられることを計算で確かめる
-- 色だけに頼らない。割合は凡例に件数を、推移は「数値を表で見る」に同じ数値を出す
+- 推移のグラフの上には、合計の数字を置く
+- 使い分け: 全体に占める割合は `donut()`、保存した回数のような日ごとの量は `bars()`
+- 色は `manager/media/style/common/dashboard.css` の `--chart-*`。リンクの色（`--color-link`）と、どのテーマのリンクの色とも見分けられる色で作ってある（`--color-primary` は、テーマによって暗く沈むので使わない）。色を足すときは、7 テーマのリンクの色との組で、色覚の違いでも見分けられることを計算で確かめる
+- 色だけに頼らない。割合は凡例に件数を、推移は「数値をすべて見る」に同じ数値を出す
 
 ## 管理操作ログからの集計
 
@@ -58,6 +75,10 @@ $dashboard->add('orders', [
 - ログは件数の上限（`manager_log_limit`。既定は 2000 件）で古い行から消える。期間の途中からしか残っていなければ、残っている最初の日からを見せ、日数も書く
 - 新規の保存はログに ID が残らないので、よく使うフォルダーは、作成者（`createdby`）でも数える
 - 「更新の推移」は、管理操作ログの権限（`logs`）が無い利用者には、自分の保存だけを出す
+
+## アクセスの情報
+
+公開側のページの表示回数は、本体では数えない。サイトの HTML に、数えるためのスクリプトなどを足さないため。見せたいサイトは、モジュールやプラグインで集計し、「プラグインからカードを足す」の方法でカードにする。
 
 ## 画面の差し替え
 
