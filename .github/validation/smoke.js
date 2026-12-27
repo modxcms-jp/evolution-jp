@@ -3391,6 +3391,70 @@ function check(name, ok, detail = '') {
             JSON.stringify(aliasNumbers) === JSON.stringify({ 1: { 99921: '99925', 99923: '99924' }, 0: { 99921: '99927', 99923: '99927' } }),
             JSON.stringify(aliasNumbers));
 
+        // 2-9. エレメントのゴミ箱（a=149・150）。チャンクを一覧で削除 → ゴミ箱に出る → 元に戻す → もう一度削除して完全に削除する。
+        // 削除の権限の無い利用者には、入口を出さず、画面も処理も断る
+        {
+            const trashChunkId = 99980;
+            const trashUserId = 99993;
+            const trashChunks = `${config.tablePrefix}site_htmlsnippets`;
+            const trashEntries = () => sql(`SELECT COUNT(*) FROM ${config.tablePrefix}element_trash WHERE type='chunk' AND element_id=${trashChunkId}`);
+            const trashLive = () => sql(`SELECT COUNT(*) FROM ${trashChunks} WHERE id=${trashChunkId}`);
+            const dropTrashFixtures = () => sql(`DELETE FROM ${trashChunks} WHERE id=${trashChunkId};
+            DELETE FROM ${config.tablePrefix}manager_users WHERE id=${trashUserId}; DELETE FROM ${config.tablePrefix}user_attributes WHERE internalKey=${trashUserId};
+            DELETE FROM ${config.tablePrefix}user_roles WHERE id=${trashUserId}`);
+            dropTrashFixtures();
+            sql(`INSERT INTO ${trashChunks} (id, name, description, snippet, published, category) VALUES (${trashChunkId}, 'smoke_trash', 'smoke', 'x', 1, 0)`);
+            const confirmAndWait = async () => {
+                await page.waitForSelector('dialog.evo-dialog[open]', { timeout: 15000 }).catch(() => {});
+                await clickAlertOk(page);
+                await waitForIdle(page);
+            };
+            const deleteTrashChunk = async () => {
+                await page.goto(config.manager + 'index.php?a=140&q=smoke_trash');
+                await waitForIdle(page);
+                await page.locator(`#mainPane button[data-row-menu="${trashChunkId}"]`).click();
+                await page.locator('#element-menu [data-menu-item="delete"]').click();
+                await confirmAndWait();
+            };
+            const openTrash = async () => {
+                await page.goto(config.manager + 'index.php?a=149&type=chunk&q=smoke_trash');
+                await waitForIdle(page);
+                return page.locator('#mainPane [data-element-trash="chunk"] tbody input[name="batch[]"]');
+            };
+            await deleteTrashChunk();
+            const trashLink = await page.locator('#mainPane #actions a[href*="a=149"][href*="type=chunk"]').count();
+            const trashListed = await (await openTrash()).count();
+            await page.locator('#mainPane [data-element-trash] tbody button[data-row-menu]').click();
+            await page.locator('#element-trash-menu [data-menu-item="restore"]').click();
+            await confirmAndWait();
+            const trashRestored = `${trashLive()}/${trashEntries()}`;
+            await deleteTrashChunk();
+            await (await openTrash()).check();
+            await page.locator('#mainPane button[data-element-op="purge"]').click();
+            await confirmAndWait();
+            const trashPurged = `${trashLive()}/${trashEntries()}`;
+            check('エレメントのゴミ箱: 削除したチャンクを元に戻し、完全に削除できる',
+                trashLink === 1 && trashListed === 1 && trashRestored === '1/0' && trashPurged === '0/0',
+                JSON.stringify({ trashLink, trashListed, trashRestored, trashPurged }));
+
+            sql(`INSERT INTO ${config.tablePrefix}element_trash (type, element_id, name, data, deletedon) VALUES ('chunk', ${trashChunkId}, 'smoke_trash', '{}', 1);
+            INSERT INTO ${config.tablePrefix}manager_users (id, username, password) VALUES (${trashUserId}, 'smoke-trash', MD5('${config.adminPassword.replace(/'/g, "''")}'));
+            INSERT INTO ${config.tablePrefix}user_attributes (internalKey, fullname, role, email) VALUES (${trashUserId}, 'smoke trash', ${trashUserId}, 'smoke-trash@example.com');
+            INSERT INTO ${config.tablePrefix}user_roles (id, name, description, frames, home, view_document, edit_chunk)
+                    VALUES (${trashUserId}, 'smoke trash', '', 1, 1, 1, 1)`);
+            const trashPage = await login(browser, 'smoke-trash', config.adminPassword);
+            await trashPage.goto(config.manager + 'index.php?a=140');
+            const deniedLink = await trashPage.locator('a[href*="a=149"]:visible').count();
+            const deniedScreen = !(await (await trashPage.request.get(config.manager + 'index.php?a=149&type=chunk')).text()).includes('data-element-trash="chunk"');
+            const trashToken = await trashPage.locator('meta[name="csrf-token"]').getAttribute('content');
+            await trashPage.request.post(config.manager + 'index.php?a=150&type=chunk&op=empty', { form: { csrf_token: trashToken } });
+            const kept = trashEntries();
+            await trashPage.context().close();
+            check('エレメントのゴミ箱: 削除の権限の無い利用者には、入口を出さず、画面も処理も断る',
+                deniedLink === 0 && deniedScreen && kept === '1', JSON.stringify({ deniedLink, deniedScreen, kept }));
+            dropTrashFixtures();
+        }
+
         await page.context().close();
 
         // 3. パスワード変更リクエストのメール（mailpit で受け取る）
@@ -3424,6 +3488,10 @@ function check(name, ok, detail = '') {
         recordFailure('スモークが途中で止まった', e.stack);
         throw e;
     } finally {
+        // このスモークが削除した一時のエレメント（id 99900 番台か、名前が smoke で始まる）は、ゴミ箱に残さない
+        const smokeTrash = `element_id BETWEEN 99900 AND 99999 OR name LIKE 'smoke%'`;
+        sql(`DELETE FROM ${config.tablePrefix}element_trash_relations WHERE trash_id IN (SELECT id FROM ${config.tablePrefix}element_trash WHERE ${smokeTrash});
+            DELETE FROM ${config.tablePrefix}element_trash WHERE ${smokeTrash}`);
         await flushFailures();
         await browser.close();
     }
