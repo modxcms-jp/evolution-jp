@@ -378,6 +378,29 @@ function check(name, ok, detail = '') {
         const movedAliases = { '99905-foo': await moveWithAlias('99905-foo'), '99905': await moveWithAlias('99905') };
         check('リソースの移動: エイリアスが移動先の文書の ID で始まるだけなら移し、ID と同じなら断る',
             movedAliases['99905-foo'] === '移す:99904' && movedAliases['99905'] === '断る:99901', JSON.stringify(movedAliases));
+        // 画面のスクリプトの読み込みが遅くても、準備が終わる前のクリックが捨てられない（.evo-pane-pending の間はクリックを受け付けず、
+        // Playwright の click() は受け付けるまで待つ）
+        sql(`UPDATE ${contentTable} SET parent=99901, menuindex=3, alias='smoke-undo-a-1' WHERE id=99902`);
+        await page.goto(config.manager + 'index.php?a=120&id=99901');
+        await waitForIdle(page);
+        const slowScript = /\/move-document\.js/;
+        await page.route(slowScript, async route => {
+            await sleep(1500);
+            await route.continue();
+        });
+        await page.evaluate(() => EvoShell.navigate('index.php?a=51&id=99902'));
+        await page.waitForSelector('#mainPane [data-move-form]', { timeout: 15000 }).catch(() => {});
+        const slowPending = await page.evaluate(() => {
+            document.querySelector('[data-move-form]').elements.new_parent.value = '99904';
+            return document.getElementById('mainPane').classList.contains('evo-pane-pending');
+        });
+        await page.locator('#mainPane [data-move-action="save"]').click();
+        await page.waitForSelector('#evoNotice .evo-notice-action', { timeout: 15000 }).catch(() => {});
+        await waitForIdle(page);
+        await page.unroute(slowScript);
+        const slowParent = sql(`SELECT parent FROM ${contentTable} WHERE id=99902`);
+        check('シェル: 画面のスクリプトの読み込みが遅くても、準備が終わる前に押した「保存」が捨てられない（リソースの移動）',
+            slowPending && slowParent === '99904', JSON.stringify({ slowPending, slowParent, url: page.url() }));
         sql(`DELETE FROM ${contentTable} WHERE id IN (${undoIds})`);
 
         // 2-2h. リソースツリーのドラッグでの移動（a=146）と、知らせの「元に戻す」（a=145 の format=json）。
