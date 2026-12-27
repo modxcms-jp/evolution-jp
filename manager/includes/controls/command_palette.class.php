@@ -262,20 +262,11 @@ final class CommandPalette
         if (!manager()->can('document.view')) {
             return [];
         }
-        $conditions = [$where, 'sc.deleted=0'];
-        $scope = manager()->documentScopeCondition('sc');
-        if ($scope !== '') {
-            $conditions[] = $scope;
-        }
-        if (!evo()->hasPermission('view_unpublished')) {
-            $conditions[] = '(sc.published=1 OR sc.editedby=' . (int) evo()->getLoginUserID() . ')';
-        }
         // 同じ題名のリソースを見分けられるように、親の題名を添える。見られない親の題名は出さない
-        $parentScope = manager()->documentScopeCondition('p');
         $rs = db()->select(
             'sc.id, sc.pagetitle, sc.menutitle, sc.alias, sc.type, sc.isfolder, sc.contentType, sc.privateweb, sc.privatemgr, sc.published, sc.deleted, sc.pub_date, p.pagetitle AS parent_title',
-            '[+prefix+]site_content sc LEFT JOIN [+prefix+]site_content p ON p.id=sc.parent' . ($parentScope === '' ? '' : " AND {$parentScope}"),
-            implode(' AND ', $conditions),
+            '[+prefix+]site_content sc LEFT JOIN [+prefix+]site_content p ON ' . implode(' AND ', array_merge(['p.id=sc.parent'], self::visibleConditions('p'))),
+            implode(' AND ', array_merge([$where, 'sc.deleted=0'], self::visibleConditions('sc'))),
             $orderBy,
             (string) self::LIMIT
         );
@@ -294,6 +285,16 @@ final class CommandPalette
             ];
         }
         return $items;
+    }
+
+    /** @return string[] 今の利用者が見られるリソースだけに絞る条件（文書グループ・許可する範囲・未公開）。$alias は site_content の別名 */
+    private static function visibleConditions(string $alias): array
+    {
+        $conditions = array_filter([manager()->documentScopeCondition($alias)], 'strlen');
+        if (!evo()->hasPermission('view_unpublished')) {
+            $conditions[] = "({$alias}.published=1 OR {$alias}.editedby=" . (int) evo()->getLoginUserID() . ')';
+        }
+        return $conditions;
     }
 
     /**
