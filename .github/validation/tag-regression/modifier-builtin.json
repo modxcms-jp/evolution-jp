@@ -1,16 +1,19 @@
 {
-  "description": "組み込みの修飾子（getValueFromPreset() のすべての case の名前と別名）と独自の修飾子の、今の出力の記録。修飾子の処理を組み替えるときに、出力が変わらないことを確かめる。乱数（shuffle・str_shuffle）・今の時刻や拡張の版に左右される money_format・exit に入る書き方は入れない",
-  "source": "#2461",
+  "description": "組み込みの修飾子（getValueFromPreset() のすべての case の名前と別名）と独自の修飾子の、今の出力の記録。修飾子の処理を組み替えるときに、出力が変わらないことを確かめる。今の時刻に左右されるものと exit に入る書き方は入れない。乱数の shuffle・str_shuffle は結果が決まる形だけを入れる",
+  "source": "#2461（記録している既存の不具合は #2464 で直す予定）",
   "templates": {
-    "tagreg_mb_tpl_b": "<!--tagreg:begin-->[*content*]<!--tagreg:end-->"
+    "tagreg_mb_tpl_b": "<!--tagreg:begin-->[*content*]<!--tagreg:end-->",
+    "tagreg_mb_html": "<!--tagreg:begin--><html><head></head><body>[*content*]</body></html><!--tagreg:end-->"
   },
   "chunks": {
     "tagreg_mb_wrap": "<w value=\"[+value+]\" output=\"[+output+]\" options=\"[+options+]\" param=\"[+param+]\" key=\"[+key+]\">",
     "tagreg_mb_plain": "no placeholder"
   },
   "snippets": {
-    "tagreg_mb_vals": "date_default_timezone_set('UTC');\n$modx->config['datetime_format'] = 'YYYY/mm/dd';\n$modx->config['mce_element_format'] = 'xhtml';\n$modx->config['manager_language'] = 'ja';\n$modx->config['friendly_urls'] = 0;\n$modx->config['site_url'] = 'http://example.test/';\n$modx->setPlaceholder('tagreg_mb_ten', \"10\");\n$modx->setPlaceholder('tagreg_mb_three', \"3\");\n$modx->setPlaceholder('tagreg_mb_one', \"1\");\n$modx->setPlaceholder('tagreg_mb_zero', \"0\");\n$modx->setPlaceholder('tagreg_mb_empty', \"\");\n$modx->setPlaceholder('tagreg_mb_float', \"3.14159\");\n$modx->setPlaceholder('tagreg_mb_neg', \"-5\");\n$modx->setPlaceholder('tagreg_mb_big', \"1234567\");\n$modx->setPlaceholder('tagreg_mb_hello', \"Hello World\");\n$modx->setPlaceholder('tagreg_mb_mixed', \"hELLO wORLD modx\");\n$modx->setPlaceholder('tagreg_mb_ja', \"日本語テキスト\");\n$modx->setPlaceholder('tagreg_mb_words', \"It's a sample text, 2 lines.\");\n$modx->setPlaceholder('tagreg_mb_long', \"abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij\");\n$modx->setPlaceholder('tagreg_mb_longword', \"abcdefghijklmnop qrs tu\");\n$modx->setPlaceholder('tagreg_mb_zen', \"ＡＢＣ１２３ｱｲｳ　ｶﾞ\");\n$modx->setPlaceholder('tagreg_mb_han', \"ABC123 アイウガ\");\n$modx->setPlaceholder('tagreg_mb_html', \"<a href=\\x22x?a=1&b='2'\\x22>é &amp; \\x60\\x5bx\\x5d\\x60</a>\");\n$modx->setPlaceholder('tagreg_mb_ent', \"&lt;b&gt; &amp;amp; &quot;q&quot; &#039;s&#039; &eacute; &apos; &nbsp;\");\n$modx->setPlaceholder('tagreg_mb_quote', \"a'b\\x22c\\x5cd\\x0ae\");\n$modx->setPlaceholder('tagreg_mb_mail', \"info@example.com\");\n$modx->setPlaceholder('tagreg_mb_lines', \"one\\x0d\\x0atwo\\x0athree\\x0a\\x0afour\");\n$modx->setPlaceholder('tagreg_mb_spaces', \"a \\x09 b\\x0a\\x0a c\");\n$modx->setPlaceholder('tagreg_mb_brs', \"a<br>b<br />c<BR/>d\");\n$modx->setPlaceholder('tagreg_mb_rich', \"<p>one<br>\\x0atwo<br /><b>bold</b></p><script>alert(1)</script><style>p\\x7b\\x7d</style>\\x5b\\x5bsnip\\x5d\\x5d\");\n$modx->setPlaceholder('tagreg_mb_url', \"a b&c=d/e?日本\");\n$modx->setPlaceholder('tagreg_mb_urlenc', \"a+b%20c%E6%97%A5\");\n$modx->setPlaceholder('tagreg_mb_b64', \"5pel5pys\");\n$modx->setPlaceholder('tagreg_mb_b64bad', \"aGVsbG8*\");\n$modx->setPlaceholder('tagreg_mb_jsonstr', \"\\x22\\x5cu65e5\\x5cu672c\\x22\");\n$modx->setPlaceholder('tagreg_mb_jsonarr', \"\\x5b\\x22a\\x22,\\x22b\\x22\\x5d\");\n$modx->setPlaceholder('tagreg_mb_csv', \"b,c,a\");\n$modx->setPlaceholder('tagreg_mb_pipes', \"x||y,z||w\");\n$modx->setPlaceholder('tagreg_mb_nums', \"3,10,1,7\");\n$modx->setPlaceholder('tagreg_mb_alines', \"banana\\x0aapple\\x0acherry\");\n$modx->setPlaceholder('tagreg_mb_padded', \"  padded\\x09\\x0a\");\n$modx->setPlaceholder('tagreg_mb_slashed', \"//a/b//\");\n$modx->setPlaceholder('tagreg_mb_time', \"1767323045\");\n$modx->setPlaceholder('tagreg_mb_time2', \"1767323045\");\n$modx->setPlaceholder('tagreg_mb_datestr', \"2026-01-02 03:04:05\");\n$modx->setPlaceholder('tagreg_mb_dateslash', \"2026/03/04\");\n$modx->setPlaceholder('tagreg_mb_article', \"<h2>見出し</h2>\\x0a<p>これは最初の文です。これは二つ目の文です。そして三つ目の長い文が続きます。</p>\");\n$modx->setPlaceholder('tagreg_mb_block', \"<ul>\\x0a<li>a</li>\\x0a</ul>\\x0atext\\x0aend\");\n$modx->setPlaceholder('tagreg_mb_imgs', \"<img src=\\x22a/first.jpg\\x22 alt=\\x22first\\x22><img alt=\\x22second\\x22 src=\\x22b/second.png\\x22>\");\n$modx->setPlaceholder('tagreg_mb_png', \"assets/plugins/qm/css/images/save.png\");\n$modx->setPlaceholder('tagreg_mb_logo', \"assets/plugins/qm/css/images/tinylogo.png\");\n$modx->setPlaceholder('tagreg_mb_tall', \"assets/plugins/qm/css/images/button-gradient.png\");\n$modx->setPlaceholder('tagreg_mb_gif', \"assets/plugins/qm/css/images/transparent.gif\");\n$modx->setPlaceholder('tagreg_mb_dir', \"assets/plugins/qm/css/images\");\n$modx->setPlaceholder('tagreg_mb_txt', \"assets/index.html\");\n$modx->setPlaceholder('tagreg_mb_name', \"save.png\");\n$modx->setPlaceholder('tagreg_mb_nofile', \"assets/tagreg_mb_none.png\");\n$modx->setPlaceholder('tagreg_mb_passwd', \"/etc/passwd\");\n$modx->setPlaceholder('tagreg_mb_uid', \"999999\");\n$modx->setPlaceholder('tagreg_mb_uidneg', \"-999999\");\n$modx->setPlaceholder('tagreg_mb_nouid', \"888888\");\n$modx->setPlaceholder('tagreg_mb_missing', \"tagreg-mb-missing\");\n$modx->setPlaceholder('tagreg_mb_missing_num', \"999999999\");\n$modx->setPlaceholder('tagreg_mb_table', \"a1,x1\\x0ab1,x2\");\n$modx->setPlaceholder('tagreg_mb_latlng', \"35.6,139.7\");\n$modx->setPlaceholder('tagreg_mb_video', \"abc123\");\n$modx->setPlaceholder('tagreg_mb_asset', \"tagreg_mb_asset.css\");\nreturn '';",
-    "tagreg_mb_unlogged": "$_SERVER['HTTP_USER_AGENT'] = 'tagreg-mb-unlogged';\nreturn '';",
+    "tagreg_mb_vals": "date_default_timezone_set('UTC');\n$modx->config['datetime_format'] = 'YYYY/mm/dd';\n$modx->config['mce_element_format'] = 'xhtml';\n$modx->config['manager_language'] = 'ja';\n$modx->config['friendly_urls'] = 0;\n$modx->config['site_url'] = 'http://example.test/';\n$modx->setPlaceholder('tagreg_mb_ten', \"10\");\n$modx->setPlaceholder('tagreg_mb_three', \"3\");\n$modx->setPlaceholder('tagreg_mb_one', \"1\");\n$modx->setPlaceholder('tagreg_mb_zero', \"0\");\n$modx->setPlaceholder('tagreg_mb_empty', \"\");\n$modx->setPlaceholder('tagreg_mb_float', \"3.14159\");\n$modx->setPlaceholder('tagreg_mb_neg', \"-5\");\n$modx->setPlaceholder('tagreg_mb_big', \"1234567\");\n$modx->setPlaceholder('tagreg_mb_hello', \"Hello World\");\n$modx->setPlaceholder('tagreg_mb_mixed', \"hELLO wORLD modx\");\n$modx->setPlaceholder('tagreg_mb_ja', \"日本語テキスト\");\n$modx->setPlaceholder('tagreg_mb_words', \"It's a sample text, 2 lines.\");\n$modx->setPlaceholder('tagreg_mb_long', \"abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij\");\n$modx->setPlaceholder('tagreg_mb_longword', \"abcdefghijklmnop qrs tu\");\n$modx->setPlaceholder('tagreg_mb_zen', \"ＡＢＣ１２３ｱｲｳ　ｶﾞ\");\n$modx->setPlaceholder('tagreg_mb_han', \"ABC123 アイウガ\");\n$modx->setPlaceholder('tagreg_mb_html', \"<a href=\\x22x?a=1&b='2'\\x22>é &amp; \\x60\\x5bx\\x5d\\x60</a>\");\n$modx->setPlaceholder('tagreg_mb_ent', \"&lt;b&gt; &amp;amp; &quot;q&quot; &#039;s&#039; &eacute; &apos; &nbsp;\");\n$modx->setPlaceholder('tagreg_mb_quote', \"a'b\\x22c\\x5cd\\x0ae\");\n$modx->setPlaceholder('tagreg_mb_mail', \"info@example.com\");\n$modx->setPlaceholder('tagreg_mb_lines', \"one\\x0d\\x0atwo\\x0athree\\x0a\\x0afour\");\n$modx->setPlaceholder('tagreg_mb_spaces', \"a \\x09 b\\x0a\\x0a c\");\n$modx->setPlaceholder('tagreg_mb_brs', \"a<br>b<br />c<BR/>d\");\n$modx->setPlaceholder('tagreg_mb_rich', \"<p>one<br>\\x0atwo<br /><b>bold</b></p><script>alert(1)</script><style>p\\x7b\\x7d</style>\\x5b\\x5bsnip\\x5d\\x5d\");\n$modx->setPlaceholder('tagreg_mb_url', \"a b&c=d/e?日本\");\n$modx->setPlaceholder('tagreg_mb_urlenc', \"a+b%20c%E6%97%A5\");\n$modx->setPlaceholder('tagreg_mb_b64', \"5pel5pys\");\n$modx->setPlaceholder('tagreg_mb_b64bad', \"aGVsbG8*\");\n$modx->setPlaceholder('tagreg_mb_jsonstr', \"\\x22\\x5cu65e5\\x5cu672c\\x22\");\n$modx->setPlaceholder('tagreg_mb_jsonarr', \"\\x5b\\x22a\\x22,\\x22b\\x22\\x5d\");\n$modx->setPlaceholder('tagreg_mb_csv', \"b,c,a\");\n$modx->setPlaceholder('tagreg_mb_pipes', \"x||y,z||w\");\n$modx->setPlaceholder('tagreg_mb_nums', \"3,10,1,7\");\n$modx->setPlaceholder('tagreg_mb_alines', \"banana\\x0aapple\\x0acherry\");\n$modx->setPlaceholder('tagreg_mb_padded', \"  padded\\x09\\x0a\");\n$modx->setPlaceholder('tagreg_mb_slashed', \"//a/b//\");\n$modx->setPlaceholder('tagreg_mb_ja110', \"あいうえおかきくけこあいうえおかきくけこあいうえおかきくけこあいうえおかきくけこあいうえおかきくけこあいうえおかきくけこあいうえおかきくけこあいうえおかきくけこあいうえおかきくけこあいうえおかきくけこあいうえおかきくけこ\");\n$modx->setPlaceholder('tagreg_mb_longja', \"これは長い本文の一つの文です。これは長い本文の一つの文です。これは長い本文の一つの文です。これは長い本文の一つの文です。これは長い本文の一つの文です。これは長い本文の一つの文です。これは長い本文の一つの文です。これは長い本文の一つの文です。これは長い本文の一つの文です。これは長い本文の一つの文です。これは長い本文の一つの文です。これは長い本文の一つの文です。\");\n$modx->setPlaceholder('tagreg_mb_longen', \"This is one sentence of a long body. This is one sentence of a long body. This is one sentence of a long body. This is one sentence of a long body. This is one sentence of a long body. This is one sentence of a long body.\");\n$modx->setPlaceholder('tagreg_mb_longplain', \"abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij\");\n$modx->setPlaceholder('tagreg_mb_same', \"aaaaa\");\n$modx->setPlaceholder('tagreg_mb_cachedir', \"temp/cache\");\n$modx->setPlaceholder('tagreg_mb_css', \"tagreg_mb_a.css\");\n$modx->setPlaceholder('tagreg_mb_jshead', \"tagreg_mb_head.js\");\n$modx->setPlaceholder('tagreg_mb_htmlhead', \"<meta name=\\x22tagreg-mb\\x22 content=\\x22head\\x22>\");\n$modx->setPlaceholder('tagreg_mb_htmlbottom', \"<div>tagreg-mb-bottom</div>\");\n$modx->setPlaceholder('tagreg_mb_jsbottom', \"tagreg_mb_bottom.js\");\n$modx->setPlaceholder('tagreg_mb_time', \"1767323045\");\n$modx->setPlaceholder('tagreg_mb_time2', \"1767323045\");\n$modx->setPlaceholder('tagreg_mb_datestr', \"2026-01-02 03:04:05\");\n$modx->setPlaceholder('tagreg_mb_dateslash', \"2026/03/04\");\n$modx->setPlaceholder('tagreg_mb_article', \"<h2>見出し</h2>\\x0a<p>これは最初の文です。これは二つ目の文です。そして三つ目の長い文が続きます。</p>\");\n$modx->setPlaceholder('tagreg_mb_block', \"<ul>\\x0a<li>a</li>\\x0a</ul>\\x0atext\\x0aend\");\n$modx->setPlaceholder('tagreg_mb_imgs', \"<img src=\\x22a/first.jpg\\x22 alt=\\x22first\\x22><img alt=\\x22second\\x22 src=\\x22b/second.png\\x22>\");\n$modx->setPlaceholder('tagreg_mb_png', \"assets/plugins/qm/css/images/save.png\");\n$modx->setPlaceholder('tagreg_mb_logo', \"assets/plugins/qm/css/images/tinylogo.png\");\n$modx->setPlaceholder('tagreg_mb_tall', \"assets/plugins/qm/css/images/button-gradient.png\");\n$modx->setPlaceholder('tagreg_mb_gif', \"assets/plugins/qm/css/images/transparent.gif\");\n$modx->setPlaceholder('tagreg_mb_dir', \"assets/plugins/qm/css/images\");\n$modx->setPlaceholder('tagreg_mb_txt', \"assets/index.html\");\n$modx->setPlaceholder('tagreg_mb_name', \"save.png\");\n$modx->setPlaceholder('tagreg_mb_nofile', \"assets/tagreg_mb_none.png\");\n$modx->setPlaceholder('tagreg_mb_passwd', \"/etc/passwd\");\n$modx->setPlaceholder('tagreg_mb_uid', \"999999\");\n$modx->setPlaceholder('tagreg_mb_uidneg', \"-999999\");\n$modx->setPlaceholder('tagreg_mb_nouid', \"888888\");\n$modx->setPlaceholder('tagreg_mb_missing', \"tagreg-mb-missing\");\n$modx->setPlaceholder('tagreg_mb_missing_num', \"999999999\");\n$modx->setPlaceholder('tagreg_mb_table', \"a1,x1\\x0ab1,x2\");\n$modx->setPlaceholder('tagreg_mb_latlng', \"35.6,139.7\");\n$modx->setPlaceholder('tagreg_mb_video', \"abc123\");\n$modx->setPlaceholder('tagreg_mb_asset', \"tagreg_mb_asset.css\");\nreturn '';",
+    "tagreg_mb_addr": "$_SERVER['REMOTE_ADDR'] = '192.0.2.1';\nreturn '';",
+    "tagreg_mb_html": "$modx->config['mce_element_format'] = 'html';\nreturn '';",
+    "tagreg_mb_unpub": "db()->update(['publishedon' => 0], '[+prefix+]site_content', 'id=' . (int)$u);\n$modx->setPlaceholder('tagreg_mb_u', $u);\nreturn '';",
     "tagreg_mb_lang_en": "$modx->config['manager_language'] = 'en';\nreturn '';",
     "tagreg_mb_groups": "$modx->loadExtension('MODIFIERS');\n$modx->filter->cache['mo'][0] = ['tagreg_mb_group'];\nreturn '';",
     "tagreg_mb_users": "$modx->loadExtension('MODIFIERS');\n$modx->filter->cache['ui'][999999] = ['username' => 'username-値', 'fullname' => 'fullname-値', 'role' => 'role-値', 'email' => 'email-値', 'phone' => 'phone-値', 'mobilephone' => 'mobilephone-値', 'blocked' => 'blocked-値', 'blockeduntil' => 'blockeduntil-値', 'blockedafter' => 'blockedafter-値', 'logincount' => 'logincount-値', 'lastlogin' => 'lastlogin-値', 'thislogin' => 'thislogin-値', 'failedlogincount' => 'failedlogincount-値', 'dob' => 'dob-値', 'gender' => 'gender-値', 'country' => 'country-値', 'street' => 'street-値', 'city' => 'city-値', 'state' => 'state-値', 'zip' => 'zip-値', 'fax' => 'fax-値', 'photo' => 'photo-値', 'comment' => 'comment-値'];\n$modx->filter->cache['ui'][-999999] = ['username' => 'webuser', 'fullname' => ''];\nreturn '';",
@@ -28,7 +31,9 @@
     "tagreg_mb_null": "return null;",
     "tagreg_mb_cond": "$this->condition[] = (int)($value === $opt);\nreturn $value;"
   },
-  "tvs": {},
+  "tvs": {
+    "tagreg_mb_tv": "TV の既定値"
+  },
   "settings": {},
   "cases": [
     {
@@ -40,6 +45,17 @@
       "expect": {
         "status": 200,
         "body": "is=1|eq=1|equals=1|neq=0|ne=0|notequals=0|isnot=0|isnt=0|not=0|sym=1|ja=1|paren=1|empty-arg=1|numstr=1|noarg=0"
+      }
+    },
+    {
+      "name": "cond-equal-mismatch",
+      "title": "条件: 一致しない入力（小さい側と大きい側）。否定は 1、一致は 0 になる",
+      "doc": {
+        "content": "[[tagreg_mb_vals]]neq-less=[+tagreg_mb_three:neq=`10`+]|neq-greater=[+tagreg_mb_ten:neq=`3`+]|ne-less=[+tagreg_mb_three:ne=`10`+]|ne-greater=[+tagreg_mb_ten:ne=`3`+]|notequals-less=[+tagreg_mb_three:notequals=`10`+]|notequals-greater=[+tagreg_mb_ten:notequals=`3`+]|isnot-less=[+tagreg_mb_three:isnot=`10`+]|isnot-greater=[+tagreg_mb_ten:isnot=`3`+]|isnt-less=[+tagreg_mb_three:isnt=`10`+]|isnt-greater=[+tagreg_mb_ten:isnt=`3`+]|not-less=[+tagreg_mb_three:not=`10`+]|not-greater=[+tagreg_mb_ten:not=`3`+]|eq-less=[+tagreg_mb_three:eq=`10`+]|eq-greater=[+tagreg_mb_ten:eq=`3`+]|equals-less=[+tagreg_mb_three:equals=`10`+]|equals-greater=[+tagreg_mb_ten:equals=`3`+]|is-less=[+tagreg_mb_three:is=`10`+]|is-greater=[+tagreg_mb_ten:is=`3`+]|=-less=[+tagreg_mb_three:=`10`+]|=-greater=[+tagreg_mb_ten:=`3`+]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "neq-less=1|neq-greater=1|ne-less=1|ne-greater=1|notequals-less=1|notequals-greater=1|isnot-less=1|isnot-greater=1|isnt-less=1|isnt-greater=1|not-less=1|not-greater=1|eq-less=0|eq-greater=0|equals-less=0|equals-greater=0|is-less=0|is-greater=0|=-less=0|=-greater=0"
       }
     },
     {
@@ -55,7 +71,7 @@
     },
     {
       "name": "cond-compare",
-      "title": "条件: 大小の修飾子を単独で終える形（値 10、引数 10）。既存の不具合: isgte は condModifiers に無いので、1/0 ではなく値が出る",
+      "title": "条件: 大小の修飾子を単独で終える形（値 10、引数 10）。既存の不具合: isgte は condModifiers に無いので、1/0 ではなく値が出る（#2464 で直す予定）",
       "doc": {
         "content": "[[tagreg_mb_vals]]>==[+tagreg_mb_ten:>=`10`+]|gte=[+tagreg_mb_ten:gte=`10`+]|eg=[+tagreg_mb_ten:eg=`10`+]|isgte=[+tagreg_mb_ten:isgte=`10`+]|<==[+tagreg_mb_ten:<=`10`+]|lte=[+tagreg_mb_ten:lte=`10`+]|el=[+tagreg_mb_ten:el=`10`+]|islte=[+tagreg_mb_ten:islte=`10`+]|>=[+tagreg_mb_ten:>`10`+]|gt=[+tagreg_mb_ten:gt=`10`+]|greaterthan=[+tagreg_mb_ten:greaterthan=`10`+]|isgreaterthan=[+tagreg_mb_ten:isgreaterthan=`10`+]|isgt=[+tagreg_mb_ten:isgt=`10`+]|<=[+tagreg_mb_ten:<`10`+]|lt=[+tagreg_mb_ten:lt=`10`+]|lowerthan=[+tagreg_mb_ten:lowerthan=`10`+]|islowerthan=[+tagreg_mb_ten:islowerthan=`10`+]|islt=[+tagreg_mb_ten:islt=`10`+]"
       },
@@ -66,7 +82,7 @@
     },
     {
       "name": "cond-compare-less",
-      "title": "条件: 大小の修飾子を単独で終える形（値 3、引数 10）。既存の不具合: isgte は値が出る",
+      "title": "条件: 大小の修飾子を単独で終える形（値 3、引数 10）。既存の不具合: isgte は値が出る（#2464 で直す予定）",
       "doc": {
         "content": "[[tagreg_mb_vals]]>==[+tagreg_mb_three:>=`10`+]|gte=[+tagreg_mb_three:gte=`10`+]|eg=[+tagreg_mb_three:eg=`10`+]|isgte=[+tagreg_mb_three:isgte=`10`+]|<==[+tagreg_mb_three:<=`10`+]|lte=[+tagreg_mb_three:lte=`10`+]|el=[+tagreg_mb_three:el=`10`+]|islte=[+tagreg_mb_three:islte=`10`+]|>=[+tagreg_mb_three:>`10`+]|gt=[+tagreg_mb_three:gt=`10`+]|greaterthan=[+tagreg_mb_three:greaterthan=`10`+]|isgreaterthan=[+tagreg_mb_three:isgreaterthan=`10`+]|isgt=[+tagreg_mb_three:isgt=`10`+]|<=[+tagreg_mb_three:<`10`+]|lt=[+tagreg_mb_three:lt=`10`+]|lowerthan=[+tagreg_mb_three:lowerthan=`10`+]|islowerthan=[+tagreg_mb_three:islowerthan=`10`+]|islt=[+tagreg_mb_three:islt=`10`+]"
       },
@@ -88,7 +104,7 @@
     },
     {
       "name": "cond-compare-empty",
-      "title": "条件: 空の値の大小比較。既存の不具合: isgte は condModifiers に無いので、空の値では条件を積まずに空になり、then/else はどちらも出る側が無い",
+      "title": "条件: 空の値の大小比較。既存の不具合: isgte は condModifiers に無いので、空の値では条件を積まずに空になる。then/else を付けても条件が積まれず、条件なし = 真で then が出る（#2464 で直す予定）",
       "doc": {
         "content": "[[tagreg_mb_vals]]gte=[+tagreg_mb_empty:gte=`5`+]|lt=[+tagreg_mb_empty:lt=`5`:then=`T`:else=`F`+]|isgte=[+tagreg_mb_empty:isgte=`5`+]|isgte-te=[+tagreg_mb_empty:isgte=`5`:then=`T`:else=`F`+]|isgte-ja=[+tagreg_mb_ja:isgte=`5`+]|noarg=[+tagreg_mb_ten:gt+]"
       },
@@ -110,7 +126,7 @@
     },
     {
       "name": "cond-mod-zero",
-      "title": "既存の不具合: % の引数が 0 だと DivisionByZeroError で 500 になる",
+      "title": "既存の不具合: % の引数が 0 だと DivisionByZeroError で 500 になる（#2464 で直す予定）",
       "doc": {
         "content": "[[tagreg_mb_vals]]mod0=[+tagreg_mb_ten:%=`0`+]"
       },
@@ -159,13 +175,38 @@
     },
     {
       "name": "cond-unknown-symbols",
-      "title": "既存の不具合: != と == は条件として扱われない（case が無いので、値がそのまま出て、then/else はどれも条件なし = 真）。ログ（unparsed modifire）は実行ごとに変わる値を含むので記録しない",
+      "title": "既存の不具合: != と == は条件として扱われない（case が無いので、値がそのまま出て、then/else はどれも条件なし = 真）。ログ（unparsed modifire）も出る（#2464 で直す予定）",
       "doc": {
-        "content": "[[tagreg_mb_vals]][[tagreg_mb_unlogged]]ne=[+tagreg_mb_ten:!=`10`+]|ne-te=[+tagreg_mb_ten:!=`10`:then=`T`:else=`F`+]|eqeq=[+tagreg_mb_ten:==`1`+]|eqeq-te=[+tagreg_mb_ten:==`1`:then=`T`:else=`F`+]|nge=[+tagreg_mb_ten:!<=`1`+]"
+        "content": "[[tagreg_mb_vals]][[tagreg_mb_addr]]ne=[+tagreg_mb_ten:!=`10`+]|ne-te=[+tagreg_mb_ten:!=`10`:then=`T`:else=`F`+]|eqeq=[+tagreg_mb_ten:==`1`+]|eqeq-te=[+tagreg_mb_ten:==`1`:then=`T`:else=`F`+]|nge=[+tagreg_mb_ten:!<=`1`+]"
       },
       "expect": {
         "status": 200,
-        "body": "ne=10|ne-te=T|eqeq=10|eqeq-te=T|nge=10"
+        "body": "ne=10|ne-te=T|eqeq=10|eqeq-te=T|nge=10",
+        "log": [
+          {
+            "level": "warning",
+            "message": "Array\n(\n[key] => tagreg_mb_ten\n[value] => 10\n[cmd] => !=\n[opt] => 10\n[url] => /index.php?id=%id:self%\n[ip] => 192.0.2.1\n[ua] => %ua%\n[docid] => %id:self%\n)"
+          },
+          {
+            "level": "warning",
+            "message": "Array\n(\n[key] => tagreg_mb_ten\n[value] => 10\n[cmd] => !=\n[opt] => 10\n[url] => /index.php?id=%id:self%\n[ip] => 192.0.2.1\n[ua] => %ua%\n[docid] => %id:self%\n)"
+          },
+          {
+            "level": "warning",
+            "message": "Array\n(\n[key] => tagreg_mb_ten\n[value] => 10\n[cmd] => ==\n[opt] => 1\n[url] => /index.php?id=%id:self%\n[ip] => 192.0.2.1\n[ua] => %ua%\n[docid] => %id:self%\n)"
+          },
+          {
+            "level": "warning",
+            "message": "Array\n(\n[key] => tagreg_mb_ten\n[value] => 10\n[cmd] => ==\n[opt] => 1\n[url] => /index.php?id=%id:self%\n[ip] => 192.0.2.1\n[ua] => %ua%\n[docid] => %id:self%\n)"
+          },
+          {
+            "level": "warning",
+            "message": "Array\n(\n[key] => tagreg_mb_ten\n[value] => 10\n[cmd] => ! 1\n[url] => /index.php?id=%id:self%\n[ip] => 192.0.2.1\n[ua] => %ua%\n[docid] => %id:self%\n)"
+          }
+        ],
+        "cached": {
+          "log": []
+        }
       }
     },
     {
@@ -194,11 +235,11 @@
       "name": "cond-file",
       "title": "条件: is_file・is_dir・file_exists・is_readable・is_writable（値または引数がパス）",
       "doc": {
-        "content": "[[tagreg_mb_vals]]is_file=[+tagreg_mb_png:is_file+]|is_file-dir=[+tagreg_mb_dir:is_file+]|is_file-none=[+tagreg_mb_ja:is_file:then=`T`:else=`F`+]|is_file-arg=[+tagreg_mb_ten:is_file=`assets/plugins/qm/css/images/save.png`+]|is_file-out=[+tagreg_mb_passwd:is_file+]|is_dir=[+tagreg_mb_dir:is_dir+]|is_dir-file=[+tagreg_mb_png:is_dir+]|is_dir-arg=[+tagreg_mb_ten:is_dir=`assets`:then=`T`:else=`F`+]|file_exists=[+tagreg_mb_png:file_exists+]|file_exists-dir=[+tagreg_mb_dir:file_exists+]|file_exists-none=[+tagreg_mb_nofile:file_exists+]|is_readable=[+tagreg_mb_png:is_readable+]|is_readable-none=[+tagreg_mb_nofile:is_readable+]|is_writable-none=[+tagreg_mb_nofile:is_writable+]|is_writable-out=[+tagreg_mb_passwd:is_writable+]|empty=[+tagreg_mb_empty:is_file+]|empty-arg=[+tagreg_mb_empty:file_exists=`assets/plugins/qm/css/images`+]"
+        "content": "[[tagreg_mb_vals]]is_file=[+tagreg_mb_png:is_file+]|is_file-dir=[+tagreg_mb_dir:is_file+]|is_file-none=[+tagreg_mb_ja:is_file:then=`T`:else=`F`+]|is_file-arg=[+tagreg_mb_ten:is_file=`assets/plugins/qm/css/images/save.png`+]|is_file-out=[+tagreg_mb_passwd:is_file+]|is_dir=[+tagreg_mb_dir:is_dir+]|is_dir-file=[+tagreg_mb_png:is_dir+]|is_dir-arg=[+tagreg_mb_ten:is_dir=`assets`:then=`T`:else=`F`+]|file_exists=[+tagreg_mb_png:file_exists+]|file_exists-dir=[+tagreg_mb_dir:file_exists+]|file_exists-none=[+tagreg_mb_nofile:file_exists+]|is_readable=[+tagreg_mb_png:is_readable+]|is_readable-none=[+tagreg_mb_nofile:is_readable+]|is_writable=[+tagreg_mb_cachedir:is_writable+]|is_writable-arg=[+tagreg_mb_ten:is_writable=`temp/cache`:then=`T`:else=`F`+]|is_writable-none=[+tagreg_mb_nofile:is_writable+]|is_writable-out=[+tagreg_mb_passwd:is_writable+]|empty=[+tagreg_mb_empty:is_file+]|empty-arg=[+tagreg_mb_empty:file_exists=`assets/plugins/qm/css/images`+]"
       },
       "expect": {
         "status": 200,
-        "body": "is_file=1|is_file-dir=0|is_file-none=F|is_file-arg=1|is_file-out=0|is_dir=1|is_dir-file=0|is_dir-arg=T|file_exists=1|file_exists-dir=1|file_exists-none=0|is_readable=1|is_readable-none=0|is_writable-none=0|is_writable-out=0|empty=0|empty-arg=1"
+        "body": "is_file=1|is_file-dir=0|is_file-none=F|is_file-arg=1|is_file-out=0|is_dir=1|is_dir-file=0|is_dir-arg=T|file_exists=1|file_exists-dir=1|file_exists-none=0|is_readable=1|is_readable-none=0|is_writable=1|is_writable-arg=T|is_writable-none=0|is_writable-out=0|empty=0|empty-arg=1"
       }
     },
     {
@@ -236,7 +277,7 @@
     },
     {
       "name": "enc-tags",
-      "title": "エンコード: notags・strip_tags・remove_html。既存の不具合: 残すタグの先頭が br だと改行への置き換えをせず、先頭以外の br は残す指定なのに改行に置き換える",
+      "title": "エンコード: notags・strip_tags・remove_html。既存の不具合: 残すタグの先頭が br だと改行への置き換えをせず、先頭以外の br は残す指定なのに改行に置き換える（#2464 で直す予定）",
       "doc": {
         "content": "[[tagreg_mb_vals]]notags=[+tagreg_mb_rich:notags+]|strip_tags=[+tagreg_mb_rich:strip_tags+]|remove_html=[+tagreg_mb_rich:remove_html+]|keep-b=[+tagreg_mb_rich:strip_tags=`b`+]|keep-br=[+tagreg_mb_rich:strip_tags=`br`+]|keep-b-br=[+tagreg_mb_rich:strip_tags=`<b>,<br/>`+]|keep-script=[+tagreg_mb_rich:strip_tags=`script,style`+]|empty=[+tagreg_mb_empty:notags+]|ja=[+tagreg_mb_ja:notags+]"
       },
@@ -258,7 +299,7 @@
     },
     {
       "name": "enc-url-decode-alias",
-      "title": "既存の不具合: url_decode は同じ名前の PHP の関数を呼ぶので、例外で 500 になる",
+      "title": "既存の不具合: url_decode は同じ名前の PHP の関数を呼ぶので、例外で 500 になる（#2464 で直す予定）",
       "doc": {
         "content": "[[tagreg_mb_vals]]url_decode=[+tagreg_mb_urlenc:url_decode+]"
       },
@@ -287,11 +328,11 @@
       "name": "str-case",
       "title": "文字列: 大文字・小文字",
       "doc": {
-        "content": "[[tagreg_mb_vals]]lcase=[+tagreg_mb_mixed:lcase+]|strtolower=[+tagreg_mb_mixed:strtolower+]|lower_case=[+tagreg_mb_mixed:lower_case+]|ucase=[+tagreg_mb_mixed:ucase+]|strtoupper=[+tagreg_mb_mixed:strtoupper+]|upper_case=[+tagreg_mb_mixed:upper_case+]|capitalize=[+tagreg_mb_mixed:capitalize+]|ucfirst=[+tagreg_mb_mixed:ucfirst+]|lcfirst=[+tagreg_mb_mixed:lcfirst+]|ucwords=[+tagreg_mb_mixed:ucwords+]|ucase-ja=[+tagreg_mb_ja:ucase+]|ucfirst-ja=[+tagreg_mb_ja:ucfirst+]|capitalize-num=[+tagreg_mb_ten:capitalize+]|ucase-empty=[+tagreg_mb_empty:ucase+]|lcfirst-empty=[+tagreg_mb_empty:lcfirst+]"
+        "content": "[[tagreg_mb_vals]]lcase=[+tagreg_mb_mixed:lcase+]|strtolower=[+tagreg_mb_mixed:strtolower+]|lower_case=[+tagreg_mb_mixed:lower_case+]|ucase=[+tagreg_mb_mixed:ucase+]|strtoupper=[+tagreg_mb_mixed:strtoupper+]|upper_case=[+tagreg_mb_mixed:upper_case+]|capitalize=[+tagreg_mb_mixed:capitalize+]|ucfirst=[+tagreg_mb_mixed:ucfirst+]|lcfirst=[+tagreg_mb_hello:lcfirst+]|ucwords=[+tagreg_mb_mixed:ucwords+]|ucase-ja=[+tagreg_mb_ja:ucase+]|ucfirst-ja=[+tagreg_mb_ja:ucfirst+]|capitalize-num=[+tagreg_mb_ten:capitalize+]|ucase-empty=[+tagreg_mb_empty:ucase+]|lcfirst-empty=[+tagreg_mb_empty:lcfirst+]"
       },
       "expect": {
         "status": 200,
-        "body": "lcase=hello world modx|strtolower=hello world modx|lower_case=hello world modx|ucase=HELLO WORLD MODX|strtoupper=HELLO WORLD MODX|upper_case=HELLO WORLD MODX|capitalize=HELLO WORLD Modx|ucfirst=HELLO wORLD modx|lcfirst=hELLO wORLD modx|ucwords=Hello World Modx|ucase-ja=日本語テキスト|ucfirst-ja=日本語テキスト|capitalize-num=10|ucase-empty=|lcfirst-empty="
+        "body": "lcase=hello world modx|strtolower=hello world modx|lower_case=hello world modx|ucase=HELLO WORLD MODX|strtoupper=HELLO WORLD MODX|upper_case=HELLO WORLD MODX|capitalize=HELLO WORLD Modx|ucfirst=HELLO wORLD modx|lcfirst=hello World|ucwords=Hello World Modx|ucase-ja=日本語テキスト|ucfirst-ja=日本語テキスト|capitalize-num=10|ucase-empty=|lcfirst-empty="
       }
     },
     {
@@ -307,13 +348,35 @@
     },
     {
       "name": "str-length",
-      "title": "文字列: 長さと数。既存の不具合: str_word_count・word_count・wordcount は末尾の記号のあとの空の要素も数える",
+      "title": "文字列: 長さと数。既存の不具合: str_word_count・word_count・wordcount は末尾の記号のあとの空の要素も数える（#2464 で直す予定）",
       "doc": {
         "content": "[[tagreg_mb_vals]]length=[+tagreg_mb_ja:length+]|len=[+tagreg_mb_ja:len+]|strlen=[+tagreg_mb_ja:strlen+]|count_characters=[+tagreg_mb_ja:count_characters+]|count_words=[+tagreg_mb_words:count_words+]|str_word_count=[+tagreg_mb_words:str_word_count+]|word_count=[+tagreg_mb_words:word_count+]|wordcount=[+tagreg_mb_words:wordcount+]|count_paragraphs=[+tagreg_mb_lines:count_paragraphs+]|len-crlf=[+tagreg_mb_lines:len+]|len-empty=[+tagreg_mb_empty:len+]|words-ja=[+tagreg_mb_ja:word_count+]|count_words-num=[+tagreg_mb_ten:count_words+]|strpos=[+tagreg_mb_ja:strpos=`テ`+]|strpos-miss=[+tagreg_mb_ja:strpos=`z`+]|strpos-head=[+tagreg_mb_hello:strpos=`H`+]|strpos-empty=[+tagreg_mb_empty:strpos=`a`+]"
       },
       "expect": {
         "status": 200,
         "body": "length=7|len=7|strlen=7|count_characters=7|count_words=6|str_word_count=7|word_count=7|wordcount=7|count_paragraphs=4|len-crlf=19|len-empty=|words-ja=1|count_words-num=1|strpos=3|strpos-miss=|strpos-head=0|strpos-empty="
+      }
+    },
+    {
+      "name": "str-shuffle",
+      "title": "文字列: shuffle・str_shuffle は、長さや同じ文字だけの値で、並びに左右されない形にする",
+      "doc": {
+        "content": "[[tagreg_mb_vals]]shuffle-len=[+tagreg_mb_ja:shuffle:len+]|shuffle-same=[+tagreg_mb_same:shuffle+]|shuffle-empty=[+tagreg_mb_empty:shuffle+]|str_shuffle-len=[+tagreg_mb_ja:str_shuffle:len+]|str_shuffle-same=[+tagreg_mb_same:str_shuffle+]|str_shuffle-empty=[+tagreg_mb_empty:str_shuffle+]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "shuffle-len=7|shuffle-same=aaaaa|shuffle-empty=|str_shuffle-len=7|str_shuffle-same=aaaaa|str_shuffle-empty="
+      }
+    },
+    {
+      "name": "str-money",
+      "title": "文字列: money_format",
+      "doc": {
+        "content": "[[tagreg_mb_vals]]money_format=[+tagreg_mb_big:money_format+]|decimal=[+tagreg_mb_float:money_format+]|neg=[+tagreg_mb_neg:money_format+]|text=[+tagreg_mb_ja:money_format+]|zero=[+tagreg_mb_zero:money_format+]|empty=[+tagreg_mb_empty:money_format+]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "money_format=￥1,234,567|decimal=￥3|neg=-￥5|text=￥0|zero=￥0|empty="
       }
     },
     {
@@ -339,8 +402,30 @@
       }
     },
     {
+      "name": "str-wrap-default",
+      "title": "文字列: wordwrap・wrap_text の引数なしは 70 で折る",
+      "doc": {
+        "content": "[[tagreg_mb_vals]]wordwrap=[+tagreg_mb_long:wordwrap+]|wrap_text-ja=[+tagreg_mb_ja110:wrap_text+]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "wordwrap=abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij abcdefghijabcdefghijabcdefghijabcdefghij|wrap_text-ja=あいうえおかきくけこあいうえおかきくけこあいうえおかきくけこあいうえおかきくけこあいうえおかきくけこあいうえおかきくけこあいうえおかきくけこ\nあいうえおかきくけこあいうえおかきくけこあいうえおかきくけこあいうえおかきくけこ"
+      }
+    },
+    {
+      "name": "str-wrap-en-default",
+      "title": "文字列: manager_language が ja でないときの wrap_text の引数なし",
+      "doc": {
+        "content": "[[tagreg_mb_vals]][[tagreg_mb_lang_en]]wrap_text=[+tagreg_mb_long:wrap_text+]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "wrap_text=abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij\nabcdefghijabcdefghijabcdefghijabcdefghij"
+      }
+    },
+    {
       "name": "str-wrap-en",
-      "title": "文字列: manager_language が ja でないときの wrap_text。既存の不具合: バイト数で切るので、多バイトの文字は幅より短く切れる",
+      "title": "文字列: manager_language が ja でないときの wrap_text。既存の不具合: バイト数で切るので、多バイトの文字は幅より短く切れる（#2464 で直す予定）",
       "doc": {
         "content": "[[tagreg_mb_vals]][[tagreg_mb_lang_en]]wrap_text-en=[+tagreg_mb_longword:wrap_text(8)+]|wrap_text-en-ja=[+tagreg_mb_ja:wrap_text(3)+]|wrap_text-en-default=[+tagreg_mb_longword:wrap_text+]"
       },
@@ -358,6 +443,17 @@
       "expect": {
         "status": 200,
         "body": "summary=見出し これは最初の文です。|summary-noarg=見出し これは最初の文です。これは二つ目の文です。そして三つ目の長い文が続きます。|summary-empty=|smart_description=見出し これは最初の文です。|smart_description-noarg=見出し これは最初の文です。これは二つ目の文です。そして三つ目の長い文が続きます。|smart_description-empty=|smart_desc=見出し これは最初の文です。|smart_desc-noarg=見出し これは最初の文です。これは二つ目の文です。そして三つ目の長い文が続きます。|smart_desc-empty=|summary-en=It's a "
+      }
+    },
+    {
+      "name": "str-summary-default",
+      "title": "文字列: summary・smart_description・smart_desc の引数なしは 124 文字で切る",
+      "doc": {
+        "content": "[[tagreg_mb_vals]]summary-ja=[+tagreg_mb_longja:summary+]|summary-en=[+tagreg_mb_longen:summary+]|summary-nodelim=[+tagreg_mb_longplain:summary+]|smart_description-ja=[+tagreg_mb_longja:smart_description+]|smart_description-en=[+tagreg_mb_longen:smart_description+]|smart_description-nodelim=[+tagreg_mb_longplain:smart_description+]|smart_desc-ja=[+tagreg_mb_longja:smart_desc+]|smart_desc-en=[+tagreg_mb_longen:smart_desc+]|smart_desc-nodelim=[+tagreg_mb_longplain:smart_desc+]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "summary-ja=これは長い本文の一つの文です。これは長い本文の一つの文です。これは長い本文の一つの文です。これは長い本文の一つの文です。これは長い本文の一つの文です。これは長い本文の一つの文です。これは長い本文の一つの文です。これは長い本文の一つの文です。|summary-en=This is one sentence of a long body. This is one sentence of a long body. This is one sentence of a long body. This is one |summary-nodelim=abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcd|smart_description-ja=これは長い本文の一つの文です。これは長い本文の一つの文です。これは長い本文の一つの文です。これは長い本文の一つの文です。これは長い本文の一つの文です。これは長い本文の一つの文です。これは長い本文の一つの文です。これは長い本文の一つの文です。|smart_description-en=This is one sentence of a long body. This is one sentence of a long body. This is one sentence of a long body. This is one |smart_description-nodelim=abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcd|smart_desc-ja=これは長い本文の一つの文です。これは長い本文の一つの文です。これは長い本文の一つの文です。これは長い本文の一つの文です。これは長い本文の一つの文です。これは長い本文の一つの文です。これは長い本文の一つの文です。これは長い本文の一つの文です。|smart_desc-en=This is one sentence of a long body. This is one sentence of a long body. This is one sentence of a long body. This is one |smart_desc-nodelim=abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcd"
       }
     },
     {
@@ -416,8 +512,19 @@
       }
     },
     {
+      "name": "str-nl2br-html",
+      "title": "文字列: mce_element_format が html のときの nl2br。既存の不具合: html なのに <br /> になる（#2464 で直す予定）",
+      "doc": {
+        "content": "[[tagreg_mb_vals]][[tagreg_mb_html]]nl2br=[+tagreg_mb_lines:nl2br+]|nl2br-false=[+tagreg_mb_lines:nl2br=`false`+]|nl2br-true=[+tagreg_mb_lines:nl2br=`true`+]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "nl2br=one<br />\r\ntwo<br />\nthree<br />\n<br />\nfour|nl2br-false=one<br>\r\ntwo<br>\nthree<br>\n<br>\nfour|nl2br-true=one<br />\r\ntwo<br />\nthree<br />\n<br />\nfour"
+      }
+    },
+    {
       "name": "str-newlines",
-      "title": "文字列: nl2lf・br2nl・nl2br・trim・ltrim・rtrim。既存の不具合: nl2br は mce_element_format が html のとき <br />、それ以外（xhtml）のとき <br> になる",
+      "title": "文字列: nl2lf・br2nl・nl2br・trim・ltrim・rtrim。既存の不具合: nl2br は mce_element_format が html のとき <br />、それ以外（xhtml）のとき <br> になる（#2464 で直す予定）",
       "doc": {
         "content": "[[tagreg_mb_vals]]nl2lf=[+tagreg_mb_lines:nl2lf+]|nl2lf-empty=[+tagreg_mb_empty:nl2lf+]|br2nl=[+tagreg_mb_brs:br2nl+]|nl2br=[+tagreg_mb_lines:nl2br+]|nl2br-false=[+tagreg_mb_lines:nl2br=`false`+]|nl2br-true=[+tagreg_mb_lines:nl2br=`true`+]|trim=([+tagreg_mb_padded:trim+])|ltrim=([+tagreg_mb_padded:ltrim+])|rtrim=([+tagreg_mb_padded:rtrim+])|trim-arg=[+tagreg_mb_slashed:trim=`/`+]|ltrim-arg=[+tagreg_mb_slashed:ltrim=`/`+]|rtrim-arg=[+tagreg_mb_slashed:rtrim=`/`+]|trim-empty=[+tagreg_mb_empty:trim+]"
       },
@@ -560,6 +667,55 @@
       "expect": {
         "status": 200,
         "body": "id-paren=文書Bの題|id-eq=文書Bの長い題|short=文書Bの題|short-slash=0|id-empty=10|id-empty-paren=日本語テキスト|id-then=5|id-missing=|id-empty-value="
+      }
+    },
+    {
+      "name": "doc-tv",
+      "title": "文書の項目: id で別の文書のテンプレート変数を読む",
+      "doc": {
+        "content": "[[tagreg_mb_vals]]self=[*tagreg_mb_tv*]|id-paren=[*tagreg_mb_tv:id(%id:b%)*]|id-eq=[*tagreg_mb_tv:id=`%id:b%`*]|short=[*tagreg_mb_tv:%id:b%*]|default=[*tagreg_mb_tv:id(%id:c%)*]|missing=[*tagreg_mb_tv:id(999999999)*]"
+      },
+      "docs": {
+        "b": {
+          "pagetitle": "文書Bの題",
+          "longtitle": "文書Bの長い題",
+          "description": "B の説明",
+          "introtext": "B の要約",
+          "content": "B の本文",
+          "menuindex": 7,
+          "template": "tagreg_mb_tpl_b",
+          "tv": {
+            "tagreg_mb_tv": "文書Bの TV"
+          }
+        },
+        "c": {
+          "pagetitle": "文書C",
+          "content": "",
+          "menuindex": 1
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "self=TV の既定値|id-paren=文書Bの TV|id-eq=文書Bの TV|short=文書Bの TV|default=TV の既定値|missing="
+      }
+    },
+    {
+      "name": "doc-unpublished-on",
+      "title": "文書の項目: publishedon が 0 の文書は、文書の項目の修飾子では空になる",
+      "doc": {
+        "content": "[[tagreg_mb_vals]][[tagreg_mb_unpub? &u=`%id:u%`]]pagetitle=[+tagreg_mb_u:pagetitle+]|id=[*pagetitle:id(%id:u%)*]|tv=[*tagreg_mb_tv:id(%id:u%)*]|title=[+tagreg_mb_u:title+]|published=[+tagreg_mb_u:published+]|publishedon=[+tagreg_mb_u:publishedon+]|getfield=[+tagreg_mb_u:getfield=`pagetitle`+]|templatename=[+tagreg_mb_u:template:templatename+]"
+      },
+      "docs": {
+        "u": {
+          "pagetitle": "公開日なし",
+          "tv": {
+            "tagreg_mb_tv": "U の TV"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "pagetitle=|id=|tv=|title=|published=|publishedon=|getfield=公開日なし|templatename="
       }
     },
     {
@@ -759,6 +915,18 @@
       }
     },
     {
+      "name": "misc-head-body-position",
+      "title": "その他: ページの外を書き換える修飾子の値は、</head> と </body> の前に出る（同じ値を 2 回登録しても 1 回）",
+      "doc": {
+        "content": "[[tagreg_mb_vals]]css=([+tagreg_mb_css:csstohead+])|jshead=([+tagreg_mb_jshead:jstohead+])|htmlhead=([+tagreg_mb_htmlhead:htmltohead+])|htmlbottom=([+tagreg_mb_htmlbottom:htmltobottom+])|jsbottom=([+tagreg_mb_jsbottom:jstobottom+])|again=([+tagreg_mb_jsbottom:jstobottom+][+tagreg_mb_css:csstohead+])",
+        "template": "tagreg_mb_html"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<html><head><link rel=\"stylesheet\" type=\"text/css\" href=\"tagreg_mb_a.css\" />\n\t<script type=\"text/javascript\" src=\"tagreg_mb_head.js\"></script>\n<meta name=\"tagreg-mb\" content=\"head\">\n</head><body>css=()|jshead=()|htmlhead=()|htmlbottom=()|jsbottom=()|again=()<div>tagreg-mb-bottom</div>\n\t<script type=\"text/javascript\" src=\"tagreg_mb_bottom.js\"></script>\n</body></html>"
+      }
+    },
+    {
       "name": "misc-memo",
       "title": "その他: 同じタグを 2 回書いた結果と、同じリクエストでの結果の記憶（2 回目は、途中で日付の書式を変えても 1 回目の結果）",
       "doc": {
@@ -771,13 +939,34 @@
     },
     {
       "name": "misc-unknown",
-      "title": "その他: 無い名前の修飾子は、値を返す（ログは実行ごとに変わる値を含むので記録しない）",
+      "title": "その他: 無い名前の修飾子は、値を返す（unparsed modifire のログが出る）",
       "doc": {
-        "content": "[[tagreg_mb_vals]][[tagreg_mb_unlogged]]unknown=[+tagreg_mb_ja:tagreg_mb_nothing+]|unknown-arg=[+tagreg_mb_ten:tagreg_mb_nothing=`x`+]|unknown-empty=([+tagreg_mb_empty:tagreg_mb_nothing+])|unknown-chain=[+tagreg_mb_hello:tagreg_mb_nothing:ucase+]|chunk-novalue=[+tagreg_mb_ja:tagreg_mb_plain+]|upper-name=[+tagreg_mb_hello:UCASE:Len+]"
+        "content": "[[tagreg_mb_vals]][[tagreg_mb_addr]]unknown=[+tagreg_mb_ja:tagreg_mb_nothing+]|unknown-arg=[+tagreg_mb_ten:tagreg_mb_nothing=`x`+]|unknown-empty=([+tagreg_mb_empty:tagreg_mb_nothing+])|unknown-chain=[+tagreg_mb_hello:tagreg_mb_nothing:ucase+]|chunk-novalue=[+tagreg_mb_ja:tagreg_mb_plain+]|upper-name=[+tagreg_mb_hello:UCASE:Len+]"
       },
       "expect": {
         "status": 200,
-        "body": "unknown=日本語テキスト|unknown-arg=10|unknown-empty=()|unknown-chain=HELLO WORLD|chunk-novalue=日本語テキスト|upper-name=11"
+        "body": "unknown=日本語テキスト|unknown-arg=10|unknown-empty=()|unknown-chain=HELLO WORLD|chunk-novalue=日本語テキスト|upper-name=11",
+        "log": [
+          {
+            "level": "warning",
+            "message": "Array\n(\n[key] => tagreg_mb_ja\n[value] => 日本語テキスト\n[cmd] => tagreg_mb_nothing\n[opt] =>\n[url] => /index.php?id=%id:self%\n[ip] => 192.0.2.1\n[ua] => %ua%\n[docid] => %id:self%\n)"
+          },
+          {
+            "level": "warning",
+            "message": "Array\n(\n[key] => tagreg_mb_ten\n[value] => 10\n[cmd] => tagreg_mb_nothing\n[opt] => x\n[url] => /index.php?id=%id:self%\n[ip] => 192.0.2.1\n[ua] => %ua%\n[docid] => %id:self%\n)"
+          },
+          {
+            "level": "warning",
+            "message": "Array\n(\n[key] => tagreg_mb_hello\n[value] => Hello World\n[cmd] => tagreg_mb_nothing\n[opt] =>\n[url] => /index.php?id=%id:self%\n[ip] => 192.0.2.1\n[ua] => %ua%\n[docid] => %id:self%\n)"
+          },
+          {
+            "level": "warning",
+            "message": "Array\n(\n[key] => tagreg_mb_ja\n[value] => 日本語テキスト\n[cmd] => tagreg_mb_plain\n[opt] =>\n[url] => /index.php?id=%id:self%\n[ip] => 192.0.2.1\n[ua] => %ua%\n[docid] => %id:self%\n)"
+          }
+        ],
+        "cached": {
+          "log": []
+        }
       }
     },
     {

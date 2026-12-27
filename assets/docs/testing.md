@@ -125,7 +125,7 @@ node .github/validation/tag-regression.js --clean
   - `status`: HTTP のステータス。500 番台のときは、断片を比べない（エラーの画面にはパスや行番号が入る）
   - `body`: 目印の間の断片。出力の中の文書の id は `%id:self%` などに戻して比べる
   - `unmarked`: 目印が出力に無いときの、本文の全体（`body` の代わり）
-  - `log`: 1 回めの取得でシステムログ（`temp/logs/system/`）に足された行。無ければ書かない。1 行は `level`・`message`（文書の id は `%id:self%` などに戻す）と、循環を止めたときの展開の順 `chain`（context の `chain`）。PHP の例外の記録は、`message` の代わりに例外のクラス `exception`（例: `ParseError`）を持つ（メッセージの言い回しが PHP の版で違うため）。本体が古いログを自動で消したときの記録（`Automatically cleared old system logs`）は数えない
+  - `log`: 1 回めの取得でシステムログ（`temp/logs/system/`）に足された行。無ければ書かない。1 行は `level`・`message`（文書の id は `%id:self%` などに戻す）と、循環を止めたときの展開の順 `chain`（context の `chain`）。`message` に含まれるその要求の User-Agent は `%ua%` に置き換える。PHP の例外の記録は、`message` の代わりに例外のクラス `exception`（例: `ParseError`）を持つ（メッセージの言い回しが PHP の版で違うため）。本体が古いログを自動で消したときの記録（`Automatically cleared old system logs`）は数えない
   - `cached`: 2 回めの取得が 1 回めと違う項目だけ。断片が違えば 2 回めの `status` と `body`、ログが違えば 2 回めの `log`。キャッシュする文書で循環を止めたケースは、2 回めはキャッシュから読むので警告が出ず、`"cached": { "log": [] }` になる
 
 ### ケースを足す・期待値を直す
