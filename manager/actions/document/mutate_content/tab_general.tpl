@@ -6,7 +6,7 @@
         [+fieldWeblink+]
     </table>
     <details class="mutate-group" data-field-group="basic">
-        <summary>[+_lang_group_basic+]</summary>
+        <summary><span class="mutate-group__title">[+_lang_group_basic+]</span> <span class="mutate-group__summary" data-group-summary></span></summary>
         <table class="mutate-fields">
             [+fieldLongtitle+]
             [+fieldDescription+]
@@ -15,7 +15,7 @@
         </table>
     </details>
     <details class="mutate-group" data-field-group="menu">
-        <summary>[+_lang_group_menu+]</summary>
+        <summary><span class="mutate-group__title">[+_lang_group_menu+]</span> <span class="mutate-group__summary" data-group-summary></span></summary>
         <table class="mutate-fields">
             [+fieldTemplate+]
             [+fieldMenutitle+]
