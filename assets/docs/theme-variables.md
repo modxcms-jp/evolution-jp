@@ -140,7 +140,7 @@
 | 変数 | 意味 | 既定値（tree.css） |
 | --- | --- | --- |
 | `--tree-bg` / `--tree-shadow` | 欄（`div.treeframebody`）の地・影 | `#f7f7f7` / なし |
-| `--tree-pane-border` | 欄と本文の境目（`shell.css` の `#evoSidebar` の右の枠） | `3px solid #f7f7f7` |
+| `--tree-pane-border` | 欄と本文の境目（`shell.css` の `#evoSidebar` の右の枠。帯をサイドバーの上に並べるときは、帯の右の枠も） | `3px solid #f7f7f7` |
 | `--tree-node-color` | 行の名前の文字の色。開閉の印も、この色（不透明度 0.7）で描く | `#000` |
 | `--tree-node-hover-bg` / `--tree-node-hover-color` / `--tree-node-radius` | 乗せた行の帯の地・名前の文字の色と、帯の角 | 文字の色を 5% に薄めた色 / `--tree-node-color` / `4px` |
 | `--tree-node-selected-bg` / `--tree-node-selected-color` | 選んでいる行の帯の地・名前の文字の色 | `--color-primary`（`#375665`）を 24% に薄めた色 / 乗せたときの文字の色 |
@@ -156,11 +156,11 @@
 
 ## 縦の帯
 
-左端の縦の帯（`manager/frames/activity_bar.php`）と、サイドバーのモジュールの区画（`manager/frames/modules.php`）の見た目は、`manager/media/style/common/sidebar.css`（`@layer evo-components`）が描く。項目の高さ（42px）・アイコンの大きさ（22px）は全テーマ共通。アイコンは `mask` で描き、文字の色で塗る。モジュールの行の色と角は、上の `--tree-node-*` を使う。
+左端の縦の帯（`manager/frames/activity_bar.php`）と、サイドバーのモジュールの区画（`manager/frames/modules.php`）の見た目は、`manager/media/style/common/sidebar.css`（`@layer evo-components`）が描く。項目の高さ（42px。サイドバーの上に横に並べるときは 36px）・アイコンの大きさ（22px）は全テーマ共通。アイコンは `mask` で描き、文字の色で塗る。モジュールの行の色と角は、上の `--tree-node-*` を使う。
 
 | 変数 | 意味 | 既定値（sidebar.css） |
 | --- | --- | --- |
-| `--activity-bar-bg` / `--activity-bar-border-color` | 帯の地・本文の側の線と区切り線の色 | `--color-primary` を `#f3f4f5` に 10% 混ぜた色 / 文字の色を 14% に薄めた色 |
+| `--activity-bar-bg` / `--activity-bar-border-color` | 帯の地・本文の側の線（サイドバーの上に横に並べるときは下の線）と区切り線の色 | `--color-primary` を `#f3f4f5` に 10% 混ぜた色 / 文字の色を 14% に薄めた色 |
 | `--activity-bar-color` / `--activity-bar-active-color` | アイコンの色・乗せたときと選んでいるときのアイコンと端の線の色 | `--color-text-primary` を 72% に薄めた色 / `--color-primary` |
 | `--activity-bar-hover-bg` / `--activity-bar-active-bg` | 乗せたとき・選んでいるときの地 | アイコンの色を 8% / 14% に薄めた色 |
 

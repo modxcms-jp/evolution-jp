@@ -51,7 +51,8 @@ body.evo-shell > #evoActivityBar[hidden] {
 }
 
 /* 帯をサイドバーの上に横に並べる設定（manager_activity_bar。header.inc.php が body に activity-bar-top を付ける）。
-   サイドバーを閉じているときと狭い幅の引き出しでは、入口が無くならないよう、左端の縦のまま出す。中の並べ方は sidebar.css */
+   サイドバーを閉じているときと狭い幅の引き出しでは、入口が無くならないよう、左端の縦のまま出す。中の並べ方は sidebar.css。
+   :has() は、上の --shell-bar-width: 44px の規則より優先させるため */
 body.evo-shell.activity-bar-top:not(.tree-hidden, .sidebar-drawer, .tox-fullscreen):has(> #evoActivityBar) {
     --shell-bar-width: 0px;
     grid-template-rows: var(--shell-menu-height) auto 1fr;
