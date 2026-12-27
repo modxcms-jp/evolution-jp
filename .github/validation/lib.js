@@ -91,7 +91,7 @@ function trackTraffic(ctx) {
 
 // 失敗した検査の名前・開いているページの URL・直近の通信を <番号>.txt に、ページの画面を <番号>-<ページ>.png に残す。
 // ヘッダー（Cookie）と本文は書かない。check() から待たずに呼べるよう、画面写真は撮り始めるだけにする。
-// ブラウザを閉じる前に flushFailures() で撮り終わりを待つ
+// newPage() で作ったページとコンテキストは、撮り終わりを待ってから閉じる。ブラウザを閉じる前は、flushFailures() で待つ
 function recordFailure(name, detail = '') {
     if (!failureDir) {
         return;
@@ -116,6 +116,15 @@ function recordFailure(name, detail = '') {
 
 async function flushFailures() {
     await Promise.all(screenshots);
+}
+
+// ページかコンテキストを、画面写真を撮り終えてから閉じるようにする（途中で閉じると、写真が残らない）
+function closeAfterScreenshots(target) {
+    const close = target.close.bind(target);
+    target.close = async options => {
+        await flushFailures();
+        await close(options);
+    };
 }
 
 function trackRequests(ctx) {
@@ -168,8 +177,10 @@ async function newPage(browser) {
     trackRequests(ctx);
     if (failureDir) {
         trackTraffic(ctx);
+        closeAfterScreenshots(ctx);
         ctx.on('page', opened => {
             openPages.add(opened);
+            closeAfterScreenshots(opened);
             opened.on('close', () => openPages.delete(opened));
         });
     }
