@@ -19,6 +19,8 @@
 - タグを解析する所は、値・引数・修飾子の名前のほかにもある。`summary`・`addbreak` は値を再び解析する。`ifnotempty`・`googlemap` は `DocumentParser::parseText()` を通り、引数の `[+value:ucase+]` で値のタグが展開され、先頭が `@` の引数はバインド（`@FILE` など、外から値を読む書き方）になる。
 - `parsePhx()` は、修飾子の列の結果を 1 リクエストの間覚える。タグを解析するかどうかで結果が変わるので、PHP の呼び出しとは共有できない。
 - 組み込みの修飾子は `getValueFromPreset()` の `switch` にだけ書かれ、名前の一覧が無い。`isgte` は、条件の名前の一覧（`condModifiers`）から漏れている。
+- `summary`・`wordwrap`・`getimage` は、同名の部品（`extenders/modifiers/mdf_*.inc.php`）が先に見つかるので、タグからは `switch` の `case` に届かない。`smart_desc`・`smart_description` は届く。
+- `getValueFromPreset()` の `url_decode` は、存在しない PHP の関数を呼ぶ。`urldecode` とは `_` の有無だけが違う。
 - `.github/validation/tag-regression/modifier.json` は構文・条件・入れ子が中心で、組み込みの大半は記録が無い。
 
 ## Decision Log
@@ -29,6 +31,9 @@
 - 2026-12-28 / 同: PHP から未知の名前を呼んだら `BadMethodCallException`。綴りの誤りに気づけるようにする。タグは今までどおり、ログを残して値を返す。
 - 2026-12-28 / 同: 配列を `filter()` に渡したら空の文字列とみなす。`?b[]=x` のようなリクエストで 500 にしないためで、タグの扱い（`assets/docs/template-system.md` の「修飾子と配列の値」）とそろえる。
 - 2026-12-28 / 同: 既存の public なメソッドとプロパティはすべて残す。
+- 2026-12-28 / Claude（M1 の自己レビューを受けて）: 名前の照合は完全一致（小文字にしたもの）を先にする。`_` を除いた名前が重なる `urldecode`・`url_decode` は `urldecode` に当てる。
+- 2026-12-28 / 同: チェーンが条件で終わったかは、名前の一覧ではなく「直前の修飾子が条件を積んだか」で見る。一覧から漏れている `isGte()` も `'1'`・`'0'` になる。
+- 2026-12-28 / 同: `id` は、読む項目をタグの名前（`[*pagetitle:id(5)*]` の `pagetitle`）で決めるので、名前の無い PHP のチェーンでは使えないものとし、例外にする。PHP では `filter(5)->pagetitle()` と書く。
 - 2026-12-28 / 本人: マージを待たずに M4 まで進め、前の段階のブランチを base にした PR を 4 本積む。main へのマージはしない。
 - 2026-12-28 / 本人: M1 で見つけた既存の不具合は、今の出力のまま記録し、別の Issue にする。
 
@@ -53,7 +58,7 @@
 
 責務は次の 4 つに分ける。
 
-- `ModifierSyntax`（新規 `manager/includes/modifier_syntax.class.inc.php`）: 修飾子の文字列を組の配列にする。引数の外に書いたタグの展開は、コンストラクターで受け取る callable に任せ、`$modx` に触れない。#2074 で構文側だけを差し替えるときの境目にもなる。
+- `ModifierSyntax`（新規 `manager/includes/modifier_syntax.class.inc.php`）: 修飾子の文字列を組の配列にする。引数の外に書いたタグの展開と、その回数の上限（`maxParserPasses`）はコンストラクターで受け取り、`$modx` に触れない。#2074 で構文側だけを差し替えるときの境目にもなる。
 - `ModifierState`（同じファイルに置く小さな値のクラス）: 上の処理状態と、値のタグを解析してよいかを表す `expandTags`（既定は真）。
 - `MODIFIERS`（場所と名前はそのまま）: 実行。振り分けを `runModifier($key, $value, $cmd, $opt)` の 1 か所にまとめ、タグと PHP の両方が呼ぶ。
 - `FilterChain`（新規 `manager/includes/filter_chain.class.inc.php`）: PHP のメソッドチェーン。修飾子の実装は持たない。
@@ -96,10 +101,12 @@
 
 編集: `manager/includes/extenders/ex_modifiers.php`、`manager/includes/traits/modifiers.*.trait.php`（新規。`condition`・`string`・`calc`・`document`・`file`・`user`・`misc`）。
 
+トレイトを使うクラスは、ファイルの読み込みと同時には宣言されない。今の `ex_modifiers.php` はクラスの宣言より前で `new MODIFIERS` しているので、トレイトの `require_once` を先頭に置き、`$this->filter = new MODIFIERS;` をファイルの末尾へ移す。名前の表の定数はクラスの側に置く（トレイトの定数は PHP 8.2 以上）。
+
 名前 → 分類の定数の表を作り、`getValueFromPreset()` は表を引いて分類のメソッドを呼ぶ。`case` の中身は移すだけで書き換えない。表に無い名前は、今の `default` と同じくログを残して値を返す。例外は次の 2 つ。
 
 - `replace`・`limit`・`substr`・`preg_replace`・`in`・`select`（別名を含む）は、引数の文字列を分ける部分と、分けたあとの処理に分ける。処理のほうは M4 で配列の引数からも呼ぶ
-- `templatename` の条件は、ほかの DB 操作とそろえて `(int)` にする。`children`・`getfield` の値の渡し先（`getDocumentChildren()`・`getField()`）も読み、id を `(int)` にしていなければ同じくそろえる
+- `templatename` の条件は、ほかの DB 操作とそろえて `(int)` にする。`children` は渡し先が `%d` で受け、`getfield` は alias も受けて渡し先でエスケープしているので、変えない
 
 期待: 回帰テストは、フィクスチャを書き換えずに全件が通る。`assets/docs/architecture.md` のファイルの一覧も直す。
 
@@ -151,7 +158,9 @@ DB の構造と設定は変えないので、どのマイルストーンも、PR
 - `FilterChain::apply($name, ...$args): FilterChain`: 修飾子を 1 つ、その場で当てる。`__call()` も同じ処理に入る。`=`・`%` などの記号、`get` と重なる名前、変数に入れた名前は `apply()` で呼ぶ。
 - `FilterChain::get()`・`__toString()`: 結果を返す。数・真偽値・null は文字列にする。`json_decode` の配列とオブジェクトは `get()` でそのまま返す（文字列にはできない）。直前が条件の修飾子なら `'1'` か `'0'`。エスケープはしない。
 
-名前は、大文字・小文字と `_` を無視して組み込みの一覧と照合する（`stripTags` → `strip_tags`、`isNotEmpty` → `isnotempty`）。無ければ小文字にして独自の修飾子を探す。独自のものが組み込みより優先される順は、タグと同じ。
+`[+key+]` の置き換えは `Filter()` に残し、`runModifier()` には入れない。数・真偽値・null を文字列にするのは、タグと同じく修飾子を 1 つ当てるたびに行う（`tobool` のあとの `cat` の結果をそろえるため）。
+
+名前は、小文字にして組み込みの一覧と照合し、無ければ `_` を無視して照合する（`stripTags` → `strip_tags`、`isNotEmpty` → `isnotempty`）。無ければ小文字にして独自の修飾子を探す。独自のものが組み込みより優先される順は、タグと同じ。
 
 引数は、0 個なら空の文字列、1 個なら文字列にして、タグの引数と同じように渡す。次だけは、複数の引数か配列を受ける: `replace($search, $replace)`・`pregReplace($pattern, $replace)`・`limit($length, $suffix)`・`substr($start, $length)`・`in([...])`・`select([...])`。`math` は、PHP からは数字・`+-*/%().`・空白と、値を差し込む記号だけを受ける。
 
