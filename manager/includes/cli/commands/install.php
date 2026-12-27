@@ -68,7 +68,7 @@ $check = $input['check'];
 $dbName = $input['db_name'];
 $prefix = $input['table_prefix'];
 $collation = $input['collation'];
-$rows = [['ok' => true, 'text' => sprintf('PHP %s (mysqli, mbstring)', PHP_VERSION)]];
+$rows = [['ok' => true, 'text' => sprintf('PHP %s (pdo_mysql, mbstring)', PHP_VERSION)]];
 
 $connected = EvoInstallPreflight::connect($input['db_host'], $input['db_user'], $input['db_password']);
 $rows[] = $connected

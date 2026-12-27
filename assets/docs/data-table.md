@@ -154,7 +154,7 @@
 | --- | --- | --- |
 | TV の出力ウィジェット `datagrid`（`manager/includes/docvars/outputfilter/datagrid.inc.php`） | `tv{TV 名}` | 表示パラメータ（下の表） |
 | 修飾子 `:datagrid`（`manager/includes/extenders/ex_modifiers.php`） | 件数を指定したとき `mdf_{タグの名前}`、そうでなければ `mdf` | 見出し行なし。1 行目にタブがあればタブ区切り、無ければカンマ区切り。`:datagrid(20)` は 20 件ずつのページ送り。件数なし・0 以下・数でない値は全件（ページ送りなし） |
-| `db()->getHTMLGrid($dsq, $params)`（`manager/includes/extenders/dbapi/mysqli.inc.php`） | `$params['id']`（既定 `grid`） | `$params`（`columns`・`fields`・`colTypes`・`header`・`footer`・`pageSize`・`pagerLocation`・`id`（既定 `grid`）・`cssClass`（`tableClass`）・`columnHeaderClass`・`pagerClass`・`noRecordMsg`）。無いキーは既定値 |
+| `db()->getHTMLGrid($dsq, $params)`（`manager/includes/extenders/dbapi/DBAPI.php`） | `$params['id']`（既定 `grid`） | `$params`（`columns`・`fields`・`colTypes`・`header`・`footer`・`pageSize`・`pagerLocation`・`id`（既定 `grid`）・`cssClass`（`tableClass`）・`columnHeaderClass`・`pagerClass`・`noRecordMsg`）。無いキーは既定値 |
 
 ### 読む設定と無視する設定
 

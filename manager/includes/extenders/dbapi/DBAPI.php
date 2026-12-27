@@ -1,12 +1,11 @@
 <?php
 
+require_once __DIR__ . '/PdoMysqlDriver.php';
+
 class DBAPI
 {
-
-    /**
-     * @var mysqli|null $conn The MySQLi connection instance or null if not connected.
-     */
-    public $conn = null;
+    /** @var EvoPdoMysqlDriver */
+    private $driver;
     public $config = [];
     public $lastQuery;
     public $hostname;
@@ -21,10 +20,6 @@ class DBAPI
      */
     public $connectError = '';
     private $rs;
-    /**
-     * サーバーにつながらなかった理由。getLastError() で返す。DB のユーザー名を含むので connectError（画面に出る）には入れない
-     */
-    private $connectFailure = '';
     private $rawQuery = false;
 
     /**
@@ -40,6 +35,7 @@ class DBAPI
         $charset = 'utf8'
     )
     {
+        $this->driver = new EvoPdoMysqlDriver();
         $this->config['host'] = $host ?: globalv('database_server', '');
         $this->config['dbase'] = trim($dbase ?: globalv('dbase', ''), '`');
         $this->config['user'] = $user ?: globalv('database_user', '');
@@ -53,6 +49,15 @@ class DBAPI
         $this->password = &$this->config['pass'];
         $this->table_prefix = &$this->config['table_prefix'];
         $this->charset = &$this->config['charset'];
+    }
+
+    public function __get($name)
+    {
+        if ($name === 'conn') {
+            throw new LogicException('DBAPI::$conn has been removed. Use the methods of db() (query(), escape(), getLastError(), ...) instead.');
+        }
+        trigger_error('Undefined property: DBAPI::$' . $name, PHP_VERSION_ID < 80000 ? E_USER_NOTICE : E_USER_WARNING);
+        return null;
     }
 
     public function set($prop_name, $value = null)
@@ -87,7 +92,6 @@ class DBAPI
             return true;
         }
         $this->connectError = '';
-        $this->connectFailure = '';
 
         if ($host) {
             $this->hostname = $host;
@@ -115,57 +119,11 @@ class DBAPI
 
         $tstart = evo()->getMicroTime();
 
-        // エラーは exec() などで戻り値と errno を見て扱うので、例外も Warning も出さないモードにする（接続後もこのまま）。
-        // PHP 8.1 以降の既定は例外。mysqli_report() は直前のモードではなく true を返すため、戻すことはしない
-        mysqli_report(MYSQLI_REPORT_OFF);
-
-        // mysqli_init() と mysqli_real_connect() を使って接続タイムアウトを設定
-        $this->conn = mysqli_init();
-        if (!$this->conn) {
-            return false;
-        }
-
-        // タイムアウトが指定されていれば設定（インストール時など）
-        if ($timeout > 0) {
-            $this->conn->options(MYSQLI_OPT_CONNECT_TIMEOUT, $timeout);
-        }
-
+        $port = '';
         if (strpos($hostname, ':') !== false) {
             [$hostname, $port] = explode(':', $hostname);
-            $connected = @$this->conn->real_connect($hostname, $this->username, $this->password, null, $port);
-        } else {
-            $connected = @$this->conn->real_connect($hostname, $this->username, $this->password);
         }
-
-        if (!$connected) {
-            $this->connectFailure = (string) mysqli_connect_error();
-            $this->conn = null;
-            return false;
-        }
-        if (isset($this->conn->connect_error) && $this->conn->connect_error) {
-            $this->conn = null;
-            if (evo()->config('send_errormail') && evo()->config('send_errormail') < 3) {
-                evo()->sendmail(
-                    [
-                        'subject' => 'Missing to create the database connection! from ' . evo()->config('site_name'),
-                        'type' => 'text',
-                    ],
-                    sprintf(
-                        "%s\n%s\n%s\n%s\n%s%s(hostname)\n%s\n%s",
-                        'Failed to create the database connection!',
-                        evo()->hsc(serverv('REQUEST_URI', ''), ENT_QUOTES),
-                        evo()->hsc(serverv('HTTP_USER_AGENT'), ENT_QUOTES),
-                        serverv('REMOTE_ADDR'),
-                        serverv('REMOTE_HOST') ? serverv('REMOTE_HOST') . '(REMOTE_HOST)' . "\n" : '',
-                        gethostbyaddr(serverv('REMOTE_ADDR')),
-                        evo()->hsc(serverv('HTTP_REFERER'), ENT_QUOTES),
-                        date('Y-m-d H:i:s')
-                    )
-                );
-            }
-            return false;
-        }
-        if (!$this->isConnected()) {
+        if (!$this->driver->connect($hostname, $port, $this->username, (string) $this->password, (int) $timeout)) {
             return false;
         }
 
@@ -191,7 +149,7 @@ class DBAPI
                     sprintf(
                         "Failed to set the connection charset 'SET CHARACTER SET %s' - %s",
                         $this->charset,
-                        $this->conn->error
+                        $this->getLastError()
                     )
                 );
                 return false;
@@ -207,7 +165,7 @@ class DBAPI
             );
         }
         evo()->queryTime += $totaltime;
-        return $this->conn;
+        return true;
     }
 
     /**
@@ -220,13 +178,13 @@ class DBAPI
         if (!$this->charset) {
             return true;
         }
-        return (bool) $this->conn->query(sprintf('SET CHARACTER SET %s', $this->charset));
+        return $this->driver->query(sprintf('SET CHARACTER SET %s', $this->charset));
     }
 
     public function select_db($dbase = '')
     {
         if ($dbase) {
-            return $this->conn->select_db($dbase);
+            return $this->driver->selectDb($dbase);
         }
         return false;
     }
@@ -237,8 +195,9 @@ class DBAPI
      */
     public function disconnect()
     {
-        $this->conn->close();
-        $this->conn = null;
+        // 結果が残っていると、接続は閉じない
+        $this->rs = null;
+        $this->driver->close();
     }
 
     /**
@@ -258,7 +217,7 @@ class DBAPI
         }
 
         if (!is_array($s)) {
-            return $this->conn->escape_string($s);
+            return $this->driver->escape((string) $s);
         }
 
         if (!count($s)) {
@@ -295,7 +254,7 @@ class DBAPI
         }
 
         $this->lastQuery = $sql;
-        $result = $this->conn->query($sql);
+        $result = $this->driver->query((string) $sql);
         if (!$result) {
             if (!$watchError) {
                 return false;
@@ -572,7 +531,7 @@ class DBAPI
      */
     public function freeResult($rs)
     {
-        $rs->free_result();
+        $rs->free();
     }
 
     /**
@@ -581,7 +540,7 @@ class DBAPI
      */
     public function fieldName($rs, $col = 0)
     {
-        return $rs->fetch_field_direct($col)->name;
+        return $rs->fieldName($col);
     }
 
     /**
@@ -590,7 +549,7 @@ class DBAPI
      */
     public function selectDb($name)
     {
-        $this->conn->select_db($name);
+        $this->driver->selectDb($name);
     }
 
     /**
@@ -599,10 +558,7 @@ class DBAPI
      */
     public function getInsertId($conn = null)
     {
-        if (!$this->isResult($conn)) {
-            $conn =& $this->conn;
-        }
-        return $conn->insert_id;
+        return $this->driver->insertId();
     }
 
     /**
@@ -611,10 +567,7 @@ class DBAPI
      */
     public function getAffectedRows($conn = null)
     {
-        if (!$this->isResult($conn)) {
-            $conn =& $this->conn;
-        }
-        return $conn->affected_rows;
+        return $this->driver->affectedRows();
     }
 
     /**
@@ -623,13 +576,7 @@ class DBAPI
      */
     public function lastError($conn = null)
     {
-        if (!$this->isResult($conn)) {
-            $conn =& $this->conn;
-        }
-        if (!$conn) {
-            return $this->connectFailure;
-        }
-        return $conn->error;
+        return $this->driver->error();
     }
 
     public function getLastError($conn = null)
@@ -639,10 +586,7 @@ class DBAPI
 
     public function getLastErrorNo($conn = null)
     {
-        if (!$this->isResult($conn)) {
-            $conn =& $this->conn;
-        }
-        return $conn->errno;
+        return $this->driver->errorNo();
     }
 
     /**
@@ -655,7 +599,7 @@ class DBAPI
             $rs = $this->rs;
         }
         if ($this->isResult($rs)) {
-            return $rs->num_rows;
+            return $rs->count();
         }
         if (is_string($rs) && $where) {
             return $this->count(
@@ -696,16 +640,16 @@ class DBAPI
         }
 
         if ($param2 === 'assoc') {
-            return $param1->fetch_assoc();
+            return $param1->fetchAssoc();
         }
         if ($param2 === 'num') {
-            return $param1->fetch_row();
+            return $param1->fetchNum();
         }
         if ($param2 === 'object') {
-            return $param1->fetch_object();
+            return $param1->fetchObject();
         }
         if ($param2 === 'both') {
-            return $param1->fetch_array(MYSQLI_BOTH);
+            return $param1->fetchBoth();
         }
         evo()->messageQuit(
             sprintf(
@@ -841,7 +785,7 @@ class DBAPI
                 return false;
             }
         }
-        return $this->conn->server_info;
+        return $this->driver->serverVersion();
     }
 
     public function server_info()
@@ -851,7 +795,7 @@ class DBAPI
 
     public function host_info()
     {
-        return $this->conn->host_info;
+        return $this->driver->hostInfo();
     }
 
     /**
@@ -1121,12 +1065,12 @@ class DBAPI
 
     public function dataSeek($result, $row_number)
     {
-        return $result->data_seek($row_number);
+        return $result->seek((int) $row_number);
     }
 
     public function numFields($rs)
     {
-        return $rs->field_count;
+        return $rs->fieldCount();
     }
 
     public function importSql($source, $watchError = true)
@@ -1209,13 +1153,7 @@ class DBAPI
 
     public function isConnected()
     {
-        if (!$this->conn) {
-            return false;
-        }
-        if (!$this->isResult($this->conn)) {
-            return false;
-        }
-        return true;
+        return $this->driver->isConnected();
     }
 
     public function _getFieldsStringFromArray($fields = [])

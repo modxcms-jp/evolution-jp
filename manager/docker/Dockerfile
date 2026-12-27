@@ -13,7 +13,7 @@ RUN apt-get update && apt-get install -y \
   libonig-dev libxslt1-dev libexif-dev \
   msmtp msmtp-mta \
   && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
-  && docker-php-ext-install gd mysqli pdo_mysql curl mbstring zip xml intl bcmath soap exif \
+  && docker-php-ext-install gd pdo_mysql curl mbstring zip xml intl bcmath soap exif \
     $(php -r 'echo extension_loaded("Zend OPcache") ? "" : "opcache";') \
   && a2enmod rewrite headers \
   && rm -rf /var/lib/apt/lists/*

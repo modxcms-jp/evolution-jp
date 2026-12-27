@@ -160,6 +160,41 @@ function dbreg_cases(): array
         $rs = db()->select('id', DBREG_TABLE, '', 'id');
         return [db()->dataSeek($rs, 1), db()->getValue($rs), db()->dataSeek($rs, 0), db()->getValue($rs)];
     };
+    // 大きい結果は、最後まで読める。読み終えた行に戻ろうとしたら、違う行を返さずに例外にする
+    $cases['seek-large'] = static function () {
+        $rs = db()->query('SELECT a.id, REPEAT(a.id, 1000000) AS v FROM (' . implode(' UNION ALL ', array_map(static function ($i) {
+            return "SELECT {$i} AS id";
+        }, range(1, 9))) . ') AS a ORDER BY a.id');
+        $ids = [];
+        while ($row = db()->getRow($rs)) {
+            $ids[] = $row['id'] . ':' . strlen($row['v']);
+        }
+        try {
+            $rewound = db()->dataSeek($rs, 0);
+        } catch (LogicException $e) {
+            $rewound = get_class($e);
+        }
+        return ['ids' => $ids, 'rewound' => $rewound, 'out_of_range' => db()->dataSeek($rs, 9)];
+    };
+    // 廃止した名前は、黙って null にせず例外にする
+    $cases['removed-properties'] = static function () {
+        $out = [];
+        foreach ([
+            'conn' => static function () {
+                return db()->conn;
+            },
+            'num_rows' => static function () {
+                return db()->query('SELECT 1')->num_rows;
+            },
+        ] as $name => $read) {
+            try {
+                $out[$name] = $read();
+            } catch (LogicException $e) {
+                $out[$name] = $e->getMessage();
+            }
+        }
+        return $out;
+    };
     $cases['empty-result'] = static function () {
         $rs = db()->select('*', DBREG_TABLE, 'id=99');
         return [
