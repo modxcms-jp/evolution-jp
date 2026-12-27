@@ -213,7 +213,7 @@ EOT;
             // is-out-of-scope: 動かせない・移動先にできない行（文書グループで届かない、許可するリソースの範囲の外）
             'rowclass' => ($expandable ? '' : ' is-leaf') . ($row['isfolder'] ? ' is-folder' : '')
                 . ($row['has_access'] && manager()->isInAllowedDocs($id) ? '' : ' is-out-of-scope'),
-            // 開いているか。子の入れ物を隠すのも、開閉を保存するのも、この属性で決まる（shell.css・evo-tree.js・resource-tree.js）。
+            // 開いているか。子の入れ物を隠すのも、開閉を保存するのも、この属性で決まる（tree.css・evo-tree.js・resource-tree.js）。
             // aria-owns は、行のすぐ後ろに置く子の入れ物を、読み上げで行の子にする
             'expanded' => $expandable ? sprintf(' aria-expanded="%s" aria-owns="c%s"', $open ? 'true' : 'false', $id) : '',
             'toggle' => $expandable ? $this->toggle($row) : '',

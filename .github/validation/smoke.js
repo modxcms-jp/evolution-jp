@@ -4,7 +4,7 @@
 // EVO_FAILURE_DIR=<ディレクトリ> を渡すと、失敗した検査ごとに直近の通信の一覧と画面写真を残す（CI は成果物に上げる）
 const { [process.env.EVO_BROWSER || 'chromium']: browserType } = require('playwright');
 const {
-    config, newPage, waitForIdle, login, shellState, isSafeModeLogin, clearMail, latestMail, sql, clickAlertOk, refreshCache, sleep,
+    config, newPage, waitForIdle, login, shellState, isSafeModeLogin, clearMail, latestMail, sql, clickAlertOk, refreshCache, sleep, appExec,
     recordFailure, flushFailures,
 } = require('./lib');
 
@@ -1938,6 +1938,108 @@ function check(name, ok, detail = '') {
             }
         }
 
+        // 2-2j2. ファイルの区画（files.php・js/sidebarTree.js）。帯のボタンで、ツリーをサイドバーに、ファイルマネージャーを本文に出す（#2437）
+        {
+            const folders = '/var/www/html/temp/smoke-files';
+            const state = () => page.evaluate(() => ({
+                shown: [...document.querySelectorAll('#evoSidebar > [data-sidebar-view]')].filter(el => !el.hidden).map(el => el.dataset.sidebarView).join(),
+                closed: document.body.classList.contains('tree-hidden'),
+                screen: new URL(location.href).searchParams.get('a') || '',
+                files: !!document.querySelector('#mainPane #evoFileBrowser'),
+                inPane: document.querySelectorAll('#mainPane .evo-fb-tree').length,
+                selected: [...document.querySelectorAll('#fileTree .treeNodeSelected')].map(el => el.closest('.tree-node').dataset.id).join(),
+                path: [...document.querySelectorAll('#mainPane .evo-fb-path .evo-fb-crumb')].slice(-1)[0]?.textContent || '',
+            }));
+            const pressFiles = () => page.click('#evoActivityBar [data-sidebar-show="files"]');
+            const row = path => `#fileTree [data-id="${path}"] > .tree-row`;
+            try {
+                appExec(['sh', '-c', `mkdir -p ${folders}/a/b ${folders}/c && echo smoke > ${folders}/a/move.txt && chmod -R 777 ${folders}`]);
+                await page.goto(config.manager);
+                await waitForIdle(page);
+                await page.evaluate(() => { localStorage.removeItem('evo.shell.fileTreeOpen'); });
+                await pressFiles();
+                await waitForIdle(page);
+                const opened = await state();
+                await pressFiles();
+                const folded = await state();
+                await pressFiles();
+                const unfolded = await state();
+                check('ファイルの区画: 帯のボタンで、サイドバーのツリーと本文のファイルマネージャーが出る。もう一度押すと閉じ、また押すと開く',
+                    opened.shown === 'files' && opened.screen === '31' && opened.files && opened.inPane === 0 && opened.selected === '/' && !opened.closed
+                        && folded.closed && folded.files && !unfolded.closed && unfolded.shown === 'files', JSON.stringify({ opened, folded, unfolded }));
+
+                // ツリー → 本文、本文 → ツリー、ドロップでの移動
+                await page.click(row('/temp') + ' .tree-toggle');
+                await page.click(row('/temp/smoke-files') + ' .treeNode');
+                await waitForIdle(page);
+                const byTree = await state();
+                await page.locator('.evo-fb-item[data-name="a"] button').first().click();
+                await waitForIdle(page);
+                const byList = await state();
+                await page.dragAndDrop('.evo-fb-item[data-name="move.txt"] button', row('/temp/smoke-files/c'));
+                await waitForIdle(page);
+                const moved = appExec(['ls', `${folders}/c`]);
+                check('ファイルの区画: ツリーと本文のフォルダーがそろい、ツリーへのドロップでファイルが移る',
+                    byTree.selected === '/temp/smoke-files' && byTree.path === 'smoke-files' && byList.selected === '/temp/smoke-files/a' && byList.path === 'a' && moved === 'move.txt',
+                    JSON.stringify({ byTree, byList, moved }));
+
+                // ほかの画面へ移ってもツリーは残り、フォルダーを押すとそのフォルダーで開く
+                await page.evaluate(() => EvoShell.navigate('index.php?a=71'));
+                await waitForIdle(page);
+                const away = await state();
+                await page.click(row('/temp/smoke-files/a') + ' .treeNode');
+                await waitForIdle(page);
+                const back = await state();
+                check('ファイルの区画: ほかの画面へ移ってもツリーは残り、フォルダーを押すとファイルマネージャーがそのフォルダーで開く',
+                    away.shown === 'files' && away.screen === '71' && away.selected === '' && back.screen === '31' && back.path === 'a' && back.selected === '/temp/smoke-files/a',
+                    JSON.stringify({ away, back }));
+
+                // 開いていたフォルダーは、画面ごと読み直しても開く。帯のほかから開いたときも区画が切り替わる
+                await page.click('#evoActivityBar [data-sidebar-show="resources"]');
+                await page.goto(config.manager);
+                await waitForIdle(page);
+                const start = await state();
+                await page.evaluate(() => EvoShell.navigate('index.php?a=31'));
+                await waitForIdle(page);
+                const other = await state();
+                const kept = await page.locator(row('/temp/smoke-files/a')).isVisible();
+                check('ファイルの区画: 帯のほかから開いても区画が切り替わり、前に開いていたフォルダーが開いている', start.shown === 'resources' && other.shown === 'files' && kept, JSON.stringify({ start, other, kept }));
+
+                // 未保存の確認で取りやめたら、区画も本文も変わらない
+                await page.click('#evoActivityBar [data-sidebar-show="resources"]');
+                await page.evaluate(() => EvoShell.navigate('index.php?a=4'));
+                await waitForIdle(page);
+                await page.evaluate(() => { window.documentDirty = true; });
+                const answer = accept => page.once('dialog', dialog => (accept ? dialog.accept() : dialog.dismiss()));
+                answer(false);
+                await pressFiles();
+                await waitForIdle(page);
+                const refused = await state();
+                await page.evaluate(() => { window.documentDirty = false; });
+                check('ファイルの区画: 未保存の確認で取りやめると、区画も本文も変わらない', refused.shown === 'resources' && refused.screen === '4', JSON.stringify(refused));
+
+                // 狭い幅: 帯のボタンでは本文を移らず引き出しだけを開き、フォルダーを選ぶと本文が開いて引き出しが閉じる
+                await page.setViewportSize({ width: 800, height: 720 });
+                await pressFiles();
+                await waitForIdle(page);
+                const drawer = await state();
+                await page.click(row('/temp') + ' .treeNode');
+                await waitForIdle(page);
+                const picked = await state();
+                await pressFiles();
+                await page.click(row('/temp/smoke-files') + ' .treeNode');
+                await waitForIdle(page);
+                const again = await state();
+                check('ファイルの区画: 狭い幅では引き出しにツリーだけを出し、フォルダーを選ぶと本文が開いて引き出しが閉じる',
+                    drawer.shown === 'files' && !drawer.closed && drawer.screen === '4' && picked.screen === '31' && picked.closed && picked.path === 'temp' && again.closed && again.path === 'smoke-files',
+                    JSON.stringify({ drawer, picked, again }));
+            } finally {
+                appExec(['rm', '-rf', folders]);
+                await page.setViewportSize({ width: 1280, height: 720 });
+                await page.evaluate(() => { window.documentDirty = false; localStorage.removeItem('evo.shell.sidebarView'); localStorage.removeItem('evo.shell.fileTreeOpen'); });
+            }
+        }
+
         // 2-2k. 左の縦の帯とサイドバーの切り替え（activity_bar.php・modules.php・sidebar.js）
         {
             const moduleId = 99971;
@@ -1955,7 +2057,7 @@ function check(name, ok, detail = '') {
                 await page.goto(config.manager);
                 await waitForIdle(page);
                 const first = await bar();
-                check('縦の帯: 管理者にはリソースが出ていて、ファイルと検索のリンクがある', first.bar && first.shown === 'resources' && first.pressed === 'resources' && first.hrefs === 'index.php?a=31,index.php?a=71', JSON.stringify(first));
+                check('縦の帯: 管理者にはリソースが出ていて、検索のリンクがある', first.bar && first.shown === 'resources' && first.pressed === 'resources' && first.hrefs === 'index.php?a=71', JSON.stringify(first));
 
                 // 開いたフォルダーとスクロールの位置は、切り替えて戻しても同じ
                 await page.setViewportSize({ width: 1280, height: 200 });
@@ -2565,7 +2667,7 @@ function check(name, ok, detail = '') {
         await page.locator('#elementRoot [data-id="plugin"]').waitFor({ timeout: 10000 });
         const entries = await page.evaluate(() => {
             const urls = [...document.querySelectorAll('#topMenu a[href], #evoActivityBar a[href], #evoSidebar a[href]')].map(a => a.getAttribute('href'))
-                .concat([...document.querySelectorAll('#elementRoot [data-url], #treePane [data-screen]')].map(el => el.dataset.url || 'index.php?a=' + el.dataset.screen));
+                .concat([...document.querySelectorAll('#elementRoot [data-url], #treePane [data-screen], #evoActivityBar [data-sidebar-url]')].map(el => el.dataset.url || el.dataset.sidebarUrl || 'index.php?a=' + el.dataset.screen));
             const actions = urls.map(url => Number(new URL(url, location.href).searchParams.get('a')));
             const wanted = [26, 70, 71, 120, 31, 138, 139, 140, 141, 142, 143, 106, 75, 99, 86, 93, 83, 67, 17, 114, 13, 136, 53, 74, 28, 9, 8];
             return {
@@ -2788,6 +2890,31 @@ function check(name, ok, detail = '') {
         const fbClosed = !(await fbMenuOpen());
         await page.mouse.up({ button: 'middle' });
         check('ファイルブラウザーの右クリックメニュー: 外を押し下げると閉じる', fbReopened && fbClosed, JSON.stringify({ fbReopened, fbClosed }));
+        // ファイルピッカーの単独のページ（シェルの外）: フォルダーのツリーが共通の部品（EvoTree）で動く
+        const pickerFolders = '/var/www/html/content/images/smoke-tree';
+        try {
+            appExec(['sh', '-c', `mkdir -p ${pickerFolders}/a/b && chmod -R 777 ${pickerFolders}`]);
+            await page.goto(config.manager + 'media/browser/evo/browser.php?type=images&folder=smoke-tree/a');
+            await waitForIdle(page);
+            const pickerTree = () => page.evaluate(() => ({
+                selected: [...document.querySelectorAll('.evo-fb-tree .treeNodeSelected')].map(el => el.closest('.tree-node').dataset.id).join(),
+                open: [...document.querySelectorAll('.evo-fb-tree [aria-expanded="true"]')].map(el => el.parentNode.dataset.id).join(),
+                focus: document.activeElement.closest('.tree-node')?.dataset.id || '',
+            }));
+            const opened = await pickerTree();
+            await page.focus('.evo-fb-tree [data-id="/smoke-tree/a"] > .tree-row');
+            await page.keyboard.press('ArrowRight');
+            await page.keyboard.press('Enter');
+            await waitForIdle(page);
+            const moved = await pickerTree();
+            const crumb = await page.locator('.evo-fb-path').first().innerText();
+            check('ファイルピッカーの単独のページ: 開いたフォルダーをツリーで選び、キーで移ると一覧も移る',
+                opened.selected === '/smoke-tree/a' && opened.open === '/,/smoke-tree,/smoke-tree/a'
+                    && moved.selected === '/smoke-tree/a/b' && moved.focus === '/smoke-tree/a/b' && /b\s*$/.test(crumb),
+                JSON.stringify({ opened, moved, crumb }));
+        } finally {
+            appExec(['rm', '-rf', pickerFolders]);
+        }
         // popover="manual" の行メニュー（子リソースの一覧）: 行のアイコンを押すと開き、別の行では開いたまま動き、外を押すと閉じる
         await page.goto(config.manager + 'index.php?a=120&id=0');
         await waitForIdle(page);

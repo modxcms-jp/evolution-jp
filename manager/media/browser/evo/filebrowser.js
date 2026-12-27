@@ -13,6 +13,8 @@
 //   previewActions(entry, host)    プレビューに足すボタンの配列 [{ label, primary, onSelect }]。複製・削除はどの入口でも共通に後ろへ足す
 //   pickFile(entry, host)          選んで返す入口(ピッカー)だけが持つ。選択の帯と右クリックメニューの先頭に「このファイルを選択」(1 件のとき)を出す。持たない入口には出ない
 //   contextMenuItems(entry, host)  右クリックメニューに足す項目。entry があれば(ファイル 1 件)先頭に、null なら(何も無い所)最後に足す
+//   createTree(ctx)                フォルダーのツリーを用意し、{ show(folder, folders), destroy() } を返す。置き場所は入口が決める(ピッカーは画面の中 js/paneTree.js、
+//                                  管理モードはサイドバー js/sidebarTree.js)。ctx は { root, config, label, rootLabel, fetchFolders, onNavigate, onDropMove }
 //   confirmOverwrite(names, host)  サーバーが同じ名前があると返したとき、保存する名前(names)を並べて上書きしてよいか確かめる。
 //                                  true なら、そのファイルだけを上書きで送り直す
 //
@@ -28,7 +30,6 @@ import { escapeHtml, joinPath, splitPath, renderBreadcrumb, ICON_OPEN, ICON_PREV
 import { setMessages, t } from './js/i18n.js';
 import { apiUrl, failureMessage, fetchJson, postForm } from './js/api.js';
 import { bindMoveDropTarget } from './js/dnd.js';
-import { createTree } from './js/tree.js';
 import { createGrid } from './js/grid.js';
 import { createSelection } from './js/selection.js';
 import { createUpload } from './js/upload.js';
@@ -75,6 +76,7 @@ function init(root, entry, behaviors) {
         shellModalEl.classList.add('evo-fb-modal-wide');
         document.addEventListener('evoshell:modalclose', function () {
             shellModalEl.classList.remove('evo-fb-modal-wide');
+            tree.destroy();
         }, { once: true });
     }
 
@@ -102,13 +104,11 @@ function init(root, entry, behaviors) {
         sortDir: 'asc',
         view: prefs.get('view'),
         selection: new Set(),
-        writable: true,
-        treeOpen: prefs.get('tree') === 'open'
+        writable: true
     };
     var lastSelectionKey = '[]';
 
     var pathEl = root.querySelector('[data-role="path"]');
-    var treeEl = root.querySelector('[data-role="tree"]');
     var gridEl = root.querySelector('[data-role="grid"]');
     var dropzoneEl = root.querySelector('[data-role="dropzone"]');
     var searchEl = root.querySelector('[data-role="search"]');
@@ -117,7 +117,6 @@ function init(root, entry, behaviors) {
     var mkdirBtn = root.querySelector('[data-action="mkdir"]');
     var uploadBtn = root.querySelector('[data-action="upload"]');
     var noticeEl = root.querySelector('[data-role="notice"]');
-    var treeToggleBtn = root.querySelector('[data-action="toggle-tree"]');
 
     // preview は作ったあとに入れる
     var host = { root: root, config: config, state: state, preview: null, reload: function () { load(); } };
@@ -358,13 +357,14 @@ function init(root, entry, behaviors) {
         isCut: isCutName
     });
 
-    var tree = createTree({
-        treeEl: treeEl,
+    var tree = behaviors.createTree({
+        root: root,
+        config: config,
+        label: t('fb_tree_label'),
         rootLabel: config.rootLabel,
         fetchFolders: function (path) {
             return fetchJson(apiUrl(config, { action: 'list', folder: path, foldersOnly: '1' }));
         },
-        getCurrentFolder: function () { return state.folder; },
         onNavigate: navigateTo,
         onDropMove: moveFilesTo
     });
@@ -634,8 +634,7 @@ function init(root, entry, behaviors) {
                 if (focusFolder || takeFocus) {
                     placeFocus(firstList, focusFolder);
                 }
-                tree.syncWithList(state.folder, data.folders);
-                tree.revealPath(state.folder);
+                tree.show(state.folder, data.folders);
                 if (openEditAfter) {
                     openInitialEdit(selected ? findFile(selectName) : null);
                 }
@@ -692,18 +691,6 @@ function init(root, entry, behaviors) {
             grid.renderList();
         });
     }
-
-    function applyTreeOpen() {
-        treeEl.hidden = !state.treeOpen;
-        treeToggleBtn.setAttribute('aria-expanded', state.treeOpen ? 'true' : 'false');
-    }
-
-    treeToggleBtn.addEventListener('click', function () {
-        state.treeOpen = !state.treeOpen;
-        prefs.set('tree', state.treeOpen ? 'open' : 'closed');
-        applyTreeOpen();
-    });
-    applyTreeOpen();
 
     // --- フォルダ作成 ---
 
@@ -1234,7 +1221,6 @@ function init(root, entry, behaviors) {
         EvoContextMenu.openItems(root, items, opts);
     });
 
-    tree.renderRoot();
     load(initialSelect);
 }
 

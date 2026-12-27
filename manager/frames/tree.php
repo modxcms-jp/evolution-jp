@@ -178,7 +178,7 @@ if (is_array($evtOut)) {
         </div>
     </div>
 
-    <div id="treeHolder"<?= config('manager_treepane_trim_title') ? ' class="is-trim-title"' : '' ?>>
+    <div id="treeHolder" class="tree-holder<?= config('manager_treepane_trim_title') ? ' is-trim-title' : '' ?>">
         <?php
         // invoke OnTreeRender event
         $evtOut = evo()->invokeEvent('OnManagerTreePrerender', $esc_request);
