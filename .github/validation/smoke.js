@@ -48,13 +48,17 @@ function check(name, ok, detail = '') {
             Evo.fieldPart('menuindex', 'title').textContent = 'smoke order';
             Evo.fieldRow('longtitle').style.display = 'none';
             Evo.hideEmptyFieldGroups();
-            return { names, before, after: read() };
+            const after = read();
+            // 親の行ごと隠すと、入れ子の「メニューに表示」の名前も消える
+            Evo.fieldRow('menuindex').style.display = 'none';
+            Evo.hideEmptyFieldGroups();
+            return { names, before, after, nested: read() };
         });
         check('投稿画面: 閉じたまとまりの見出しに、見えている欄の名前が並ぶ',
             groupSummary.before.length === 2
             && groupSummary.before[0].includes(groupSummary.names[0]) && groupSummary.before[1].includes(groupSummary.names[2])
             && !groupSummary.after[0].includes(groupSummary.names[0]) && groupSummary.after[0].includes(groupSummary.names[1])
-            && groupSummary.after[1].includes('smoke order'),
+            && groupSummary.after[1].includes('smoke order') && !groupSummary.nested[1].includes(groupSummary.names[2]),
             JSON.stringify(groupSummary));
 
         // 2-2. エレメントの種類ごとの一覧（a=138〜142）とカテゴリー一覧（a=143）を、シェルの移動と全体の読み込みの両方で開く。
