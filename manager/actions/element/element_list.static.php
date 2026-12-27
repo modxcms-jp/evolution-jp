@@ -4,6 +4,7 @@ if (!isset($modx) || !evo()->isLoggedin()) {
 }
 require_once MODX_CORE_PATH . 'element_list.class.inc.php';
 require_once MODX_CORE_PATH . 'element_operation.class.inc.php';
+require_once MODX_CORE_PATH . 'element_trash_list.class.inc.php';
 require_once MODX_CORE_PATH . 'controls/list_selection.class.php';
 
 // 種類ごとの一覧（テンプレート・テンプレート変数・チャンク・スニペット・プラグイン）。画面の番号から種類を引く。
@@ -167,6 +168,7 @@ if ($rows) {
                     <li><a href="<?= hsc(EvoFormFlow::url(['a' => $extra['action']])) ?>"<?= $extra['modal'] ? ' data-modal' : '' ?>><?= lang($extra['label']) ?></a></li>
                 <?php } ?>
             <?php } ?>
+            <?= EvoElementTrashList::entryLink($type) ?>
             <li><a href="#" onclick="EvoShell.go('index.php?a=2');"><?= lang('cancel') ?></a></li>
         </ul>
     </div>

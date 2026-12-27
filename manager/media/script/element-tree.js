@@ -72,8 +72,29 @@
             if (!response.ok) {
                 throw new Error('element tree request failed: HTTP ' + response.status);
             }
+            updateTrashButton(response.headers.get('X-Evo-Element-Trash'));
             return response.text();
         });
+    }
+
+    // 区画の見出しのゴミ箱のボタン。0 件なら薄くして、押せなくする
+    function updateTrashButton(count) {
+        const button = document.getElementById('elementTrash');
+        if (!button || count === null) {
+            return;
+        }
+        const filled = Number(count) > 0;
+        const label = config.trash.label.replace('%d', count);
+        button.className = (filled ? 'treeButton' : 'treeButtonDisabled') + ' sidebar-heading__menu';
+        button.innerHTML = filled ? config.trash.icon : config.trash.iconEmpty;
+        button.title = label;
+        button.setAttribute('aria-label', label);
+        button.setAttribute('aria-disabled', String(!filled));
+        if (filled) {
+            button.href = config.trash.url;
+        } else {
+            button.removeAttribute('href');
+        }
     }
 
     function openKeys() {
@@ -415,7 +436,7 @@
     // エレメントの画面で保存・削除などをしたら、取り直す（隠しているあいだは、出したときに）
     document.addEventListener('evoshell:posted', function (e) {
         const action = Number(new URL(e.detail.screenUrl, window.location.href).searchParams.get('a'));
-        if (config && Object.values(config.edit).concat(Object.values(config.list), config.screens).includes(action)) {
+        if (config && Object.values(config.edit).concat(Object.values(config.list), config.screens, config.trash.screen).includes(action)) {
             stale = true;
             if (isShown()) {
                 refresh();

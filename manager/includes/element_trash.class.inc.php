@@ -90,13 +90,15 @@ final class EvoElementTrash
     /**
      * 同じ ID で元の表へ戻し、ゴミ箱から消す。
      * 相手が元の表にもゴミ箱にも無い関連の行は戻さずに数える（skipped）。
+     * カテゴリーが無くなっていればカテゴリーなし（0）で、親が完全に消えていれば親なし（0）で戻す（detached）。
+     * 親がゴミ箱にあるものは戻さない
      *
-     * @return array{ok: bool, error: string, type: string, id: int, name: string, skipped: int}
+     * @return array{ok: bool, error: string, type: string, id: int, name: string, skipped: int, detached: bool}
      *         error は戻せない理由の文（エスケープ前。戻せたら空文字）
      */
     public static function restore(int $trashId): array
     {
-        $result = ['ok' => false, 'error' => '', 'type' => '', 'id' => 0, 'name' => '', 'skipped' => 0];
+        $result = ['ok' => false, 'error' => '', 'type' => '', 'id' => 0, 'name' => '', 'skipped' => 0, 'detached' => false];
 
         $restored = self::transaction("Failed to restore the trash entry {$trashId}", static function () use ($trashId, $result) {
             $trash = db()->getFullTableName('element_trash');
@@ -113,6 +115,14 @@ final class EvoElementTrash
                 ['id' => $id] + self::decode($entry['data']),
                 self::columns($definition['table'])
             );
+            if (!empty($row['category']) && !self::rowExists('categories', (int) $row['category'])) {
+                $row['category'] = 0;
+            }
+            $parent = self::parentId($definition, $row);
+            if ($parent && !self::rowExists($definition['table'], $parent)) {
+                $row[$definition['parent_field']] = 0;
+                $result['detached'] = true;
+            }
             self::insert(db()->getFullTableName($definition['table']), [$row]);
 
             foreach ($definition['relations'] as $relation) {
@@ -154,7 +164,7 @@ final class EvoElementTrash
     /**
      * ゴミ箱の行（新しく削除した順）。$type が空なら全部の種類
      *
-     * @return array[] id・type・element_id・name・category・deletedon・deletedby
+     * @return array[] id・type・element_id・name・category・parent（親の無い種類は 0）・deletedon・deletedby
      */
     public static function rows(string $type = ''): array
     {
@@ -166,7 +176,9 @@ final class EvoElementTrash
         ));
         $rows = [];
         while ($row = db()->getRow($rs)) {
-            $row['category'] = (int) (self::decode($row['data'])['category'] ?? 0);
+            $data = self::decode($row['data']);
+            $row['category'] = (int) ($data['category'] ?? 0);
+            $row['parent'] = self::parentId(EvoElementTypes::get($row['type']) ?? [], ['id' => $row['element_id']] + $data);
             unset($row['data']);
             $rows[] = $row;
         }
@@ -174,10 +186,48 @@ final class EvoElementTrash
     }
 
     /**
+     * まとめて戻す順の、ゴミ箱の行の id。一緒に戻す親は、子より先にする
+     *
+     * @param array[] $entries rows() の行
+     * @return int[]
+     */
+    public static function restoreOrder(array $entries): array
+    {
+        $byElement = [];
+        foreach ($entries as $entry) {
+            $byElement["{$entry['type']}:{$entry['element_id']}"] = $entry;
+        }
+        $order = [];
+        $visited = [];
+        $visit = static function (array $entry) use (&$visit, &$order, &$visited, $byElement) {
+            $id = (int) $entry['id'];
+            if (isset($visited[$id])) {
+                return;
+            }
+            $visited[$id] = true;
+            $parent = $byElement["{$entry['type']}:{$entry['parent']}"] ?? null;
+            if ($parent !== null) {
+                $visit($parent);
+            }
+            $order[] = $id;
+        };
+        foreach ($entries as $entry) {
+            $visit($entry);
+        }
+        return $order;
+    }
+
+    /**
+     * ゴミ箱の表がまだ無いサイト（アップデートの表の作成の前）では空。管理画面のどの画面でも呼ばれるので、
+     * 表が無くても画面を止めない
+     *
      * @return array<string, int> 種類 => ゴミ箱の件数。0 件の種類は含まれない
      */
     public static function counts(): array
     {
+        if (!EvoDbTables::exists(EvoDbTables::name('element_trash'))) {
+            return [];
+        }
         $rs = db()->query(sprintf(
             'SELECT type, COUNT(*) AS n FROM %s GROUP BY type',
             db()->getFullTableName('element_trash')
@@ -395,9 +445,20 @@ final class EvoElementTrash
             return lang('element_op_problem_missing');
         }
         $id = (int) $entry['element_id'];
-        $table = db()->getFullTableName($definition['table']);
-        if (db()->getValue(db()->query("SELECT COUNT(*) FROM {$table} WHERE id={$id}"))) {
+        if (self::rowExists($definition['table'], $id)) {
             return sprintf(lang('element_trash_problem_id'), $id);
+        }
+        $parent = self::parentId($definition, ['id' => $id] + self::decode($entry['data']));
+        if ($parent && !self::rowExists($definition['table'], $parent)) {
+            $trashedParent = db()->getValue(db()->query(sprintf(
+                "SELECT name FROM %s WHERE type='%s' AND element_id=%d ORDER BY deletedon DESC, id DESC LIMIT 1",
+                db()->getFullTableName('element_trash'),
+                db()->escape($entry['type']),
+                $parent
+            )));
+            if ($trashedParent !== false && $trashedParent !== null) {
+                return sprintf(lang('element_trash_problem_parent'), $trashedParent);
+            }
         }
         // 名前の重複を禁じる範囲は保存と同じ（プラグインは有効なものどうしだけ）
         $among = [];
@@ -411,6 +472,23 @@ final class EvoElementTrash
             return sprintf(lang('element_trash_problem_name'), $entry['name']);
         }
         return '';
+    }
+
+    /** 行が指す親の id。親の無い種類・親なし・自分自身は 0 */
+    private static function parentId(array $definition, array $row): int
+    {
+        $field = $definition['parent_field'] ?? null;
+        $parent = $field === null ? 0 : (int) ($row[$field] ?? 0);
+        return $parent === (int) $row['id'] ? 0 : $parent;
+    }
+
+    private static function rowExists(string $table, int $id): bool
+    {
+        return (bool) db()->getValue(db()->query(sprintf(
+            'SELECT COUNT(*) FROM %s WHERE id=%d',
+            db()->getFullTableName($table),
+            $id
+        )));
     }
 
     private static function deleteEntry(int $trashId): void

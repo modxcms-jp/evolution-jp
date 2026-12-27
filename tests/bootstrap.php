@@ -15,6 +15,7 @@ require_once $includes . 'form_flow.class.inc.php';
 require_once $includes . 'element_category.class.inc.php';
 require_once $includes . 'element_types.class.inc.php';
 require_once $includes . 'element_trash.class.inc.php';
+require_once $includes . 'element_trash_list.class.inc.php';
 require_once $includes . 'element_list.class.inc.php';
 require_once $includes . 'element_operation.class.inc.php';
 require_once $includes . 'publish_schedule.class.inc.php';

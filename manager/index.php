@@ -516,6 +516,7 @@ if (in_array(manager()->action, [
     141,
     142,
     143,
+    149,
     83,
     95,
     9,
@@ -832,6 +833,12 @@ switch (manager()->action) {
     case 144: // エレメントの一覧からの、まとめての操作（削除・カテゴリーの変更・有効と無効・公開と非公開）
         include_once($prc_path . 'element/element_operation.processor.php');
         break;
+    case 149: // エレメントのゴミ箱
+        include_once($action_path . 'element/element_trash.static.php');
+        break;
+    case 150: // エレメントのゴミ箱の操作（元に戻す・完全に削除・空にする）
+        include_once($prc_path . 'element/element_trash.processor.php');
+        break;
     case 148: // エレメントの名前を変える（エレメントツリーの「名前を変更」）
         include_once($prc_path . 'element/rename_element.processor.php');
         break;
@@ -920,7 +927,7 @@ switch (manager()->action) {
         }
 }
 
-if (in_array(manager()->action, [2, 3, 120, 4, 72, 27, 132, 131, 51, 133, 7, 87, 88, 11, 12, 74, 28, 38, 35, 16, 19, 117, 22, 23, 78, 77, 26, 106, 107, 108, 113, 100, 101, 102, 127, 200, 31, 40, 91, 17, 53, 13, 10, 70, 71, 75, 99, 86, 138, 139, 140, 141, 142, 143, 83, 95, 9, 300, 301, 114, 136, 998]) && !$isRawSystemLogRequest && !$isPaneRequest) {
+if (in_array(manager()->action, [2, 3, 120, 4, 72, 27, 132, 131, 51, 133, 7, 87, 88, 11, 12, 74, 28, 38, 35, 16, 19, 117, 22, 23, 78, 77, 26, 106, 107, 108, 113, 100, 101, 102, 127, 200, 31, 40, 91, 17, 53, 13, 10, 70, 71, 75, 99, 86, 138, 139, 140, 141, 142, 143, 149, 83, 95, 9, 300, 301, 114, 136, 998]) && !$isRawSystemLogRequest && !$isPaneRequest) {
     include_once($action_path . 'footer.inc.php');
 }
 
@@ -941,6 +948,7 @@ switch (manager()->action) {
     case 146: // 動かしたときだけ、place_document.processor.php が ID と名前つきで書く
     case 147: // 変えたときだけ、rename_document.processor.php が ID と名前つきで書く
     case 148: // 変えたときだけ、rename_element.processor.php が ID と名前つきで書く
+    case 150: // 1 件ごとに、element_trash.processor.php が ID と名前つきで書く
         break;
     default:
         if (!$isRawSystemLogRequest) {
