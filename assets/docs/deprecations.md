@@ -224,7 +224,7 @@ DB へのつなぎ方を、PHP の拡張 mysqli から PDO（`pdo_mysql`）に�
 
 - サーバーに PHP の拡張 `pdo_mysql` が要る。無いと、公開側・管理画面・CLI・インストーラーが、理由を出して止まる。アップデートの前に、`php -m` や `phpinfo()` で有効かを確かめる。mysqli は要らなくなった
 - `localhost` へソケットで接続するときの場所は、`mysqli.default_socket` でなく `pdo_mysql.default_socket`（php.ini）から決まる。前者だけを設定しているサーバーでは、後者も設定する
-- mysqli を直接使うスニペット・プラグインは動かなくなる。`grep -rnE 'mysqli_|->conn\b|num_rows|fetch_(assoc|row|array|object|all)' assets/` で探し、次の表のとおりに書き換える（DB に保存したスニペット・プラグインのコードは、管理画面かダンプで探す）
+- mysqli を直接使うスニペット・プラグインは動かなくなる。`grep -rnE 'mysqli_|->conn\b|num_rows|fetch_(assoc|row|array|object|all)|data_seek|free_result' assets/` で探し、次の表のとおりに書き換える（DB に保存したスニペット・プラグインのコードは、管理画面かダンプで探す）。`foreach ($rs as $row)` は検索では見分けにくいので、実行したときの例外（`EvoDbResult cannot be used in foreach`）で見つける
 
 | 使えなくなった書き方 | 代わり |
 | --- | --- |
@@ -232,6 +232,8 @@ DB へのつなぎ方を、PHP の拡張 mysqli から PDO（`pdo_mysql`）に�
 | `$modx->db->conn->query($sql)`・`mysqli_query($modx->db->conn, $sql)` | `$modx->db->query($sql)` |
 | `$rs->fetch_assoc()`・`mysqli_fetch_assoc($rs)` | `$modx->db->getRow($rs)` |
 | `$rs->fetch_row()`・`$rs->fetch_object()`・`$rs->fetch_array()` | `$modx->db->getRow($rs, 'num')`・`'object'`・`'both'` |
+| `$rs->fetch_all(MYSQLI_ASSOC)`・`$rs->fetch_all()` | `$modx->db->makeArray($rs)`・`$modx->db->getRows($rs, 'num')` |
+| `$rs->data_seek($n)`・`$rs->free_result()` | `$modx->db->dataSeek($rs, $n)`・`$modx->db->freeResult($rs)` |
 | `foreach ($rs as $row)` | `while ($row = $modx->db->getRow($rs))` |
 | `$rs->num_rows`・`mysqli_num_rows($rs)` | `$modx->db->count($rs)` |
 | `$modx->db->conn->insert_id`・`->affected_rows`・`->error`・`->errno` | `$modx->db->getInsertId()`・`getAffectedRows()`・`getLastError()`・`getLastErrorNo()` |
