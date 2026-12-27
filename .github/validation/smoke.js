@@ -2732,6 +2732,48 @@ function check(name, ok, detail = '') {
             }
         }
 
+        // 2-2m2e. ダッシュボードの集計のカード。30 日前までの保存と、公開の予定を SQL で作る
+        {
+            const [folder, first] = [99974, 99975];
+            const docs = `${config.tablePrefix}site_content`;
+            const logs = `${config.tablePrefix}manager_log`;
+            const now = Math.floor(Date.now() / 1000);
+            const me = sql(`SELECT id FROM ${config.tablePrefix}manager_users WHERE username='${config.adminUser}'`).trim();
+            const open = async () => {
+                await page.goto(config.manager + 'index.php?a=2');
+                await waitForIdle(page);
+                return page.evaluate(() => {
+                    const text = name => (document.querySelector(`[data-dashboard-card="${name}"]`) || {}).innerText || '';
+                    return {
+                        legend: [...document.querySelectorAll('[data-dashboard-card="status"] .dashboard-list__note')].map(el => Number(el.textContent.replace(/,/g, ''))),
+                        rings: document.querySelectorAll('[data-dashboard-card="status"] circle').length,
+                        bars: document.querySelectorAll('[data-dashboard-card="trend"] .chart-bar').length,
+                        days: [...document.querySelectorAll('[data-dashboard-card="trend"] tbody td')].map(el => Number(el.textContent)),
+                        schedule: text('schedule'),
+                        folders: text('folders'),
+                        operations: text('operations'),
+                        failed: document.querySelectorAll('.dashboard-card .fail').length,
+                    };
+                });
+            };
+            const row = (id, title, parent, published, deleted, unpubDate) => `(${id},'document','text/html','${title}','','smokestat${id}',${parent},${id === folder ? 1 : 0},${published},${deleted},'',${unpubDate})`;
+            try {
+                const before = await open();
+                sql(`REPLACE INTO ${docs} (id,type,contentType,pagetitle,longtitle,alias,parent,isfolder,published,deleted,content,unpub_date) VALUES `
+                    + [row(folder, 'smokestat folder', 0, 1, 0, 0), row(first, 'smokestat ends', folder, 1, 0, now + 3600), row(first + 1, 'smokestat hidden', folder, 0, 0, 0), row(first + 2, 'smokestat trash', folder, 1, 1, 0)].join(','));
+                sql(`INSERT INTO ${logs} (timestamp,internalKey,username,action,itemid,itemname,message) VALUES `
+                    + [...Array(300)].map((_, i) => `(${now - 86400 * (i < 299 ? 10 : 29)},${me},'smokestat',5,'${first}','-','smokestat')`).concat(`(${now},${me},'smokestat',61,'${first}','-','smokestat')`).join(','));
+                const after = await open();
+                check('ダッシュボード: 公開・非公開・ゴミ箱の件数が、増やした分だけ増える', after.failed === 0 && after.rings === 3
+                    && [2, 1, 1].every((added, i) => after.legend[i] === before.legend[i] + added), JSON.stringify({ before, after }));
+                check('ダッシュボード: 更新の推移は 30 日分で、10 日前の保存が棒と表に出る', after.bars === 30 && after.days.length === 30 && after.days[0] >= 1 && after.days[19] >= 299, JSON.stringify(after));
+                check('ダッシュボード: 公開の予定・よく使うフォルダー・最近の管理操作に出る', after.schedule.includes('smokestat ends') && after.folders.includes('smokestat folder') && after.operations.includes('smokestat ends'), JSON.stringify(after));
+            } finally {
+                sql(`DELETE FROM ${docs} WHERE id BETWEEN ${folder} AND ${first + 2}`);
+                sql(`DELETE FROM ${logs} WHERE message='smokestat'`);
+            }
+        }
+
         // 2-2m3. コマンドパレット（palette.php・command-palette.js）。リソース・チャンクを SQL で作る
         {
             const [docId, trashedId, chunkId] = [99971, 99972, 99973];
