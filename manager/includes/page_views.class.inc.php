@@ -113,7 +113,7 @@ final class EvoPageViews
     }
 
     /**
-     * 今日までの $days 日間の、日ごとの表示回数。数え始めた日より前は入れない
+     * 今日までの $days 日間の、今の利用者が開けるリソースの日ごとの表示回数。数え始めた日より前は入れない
      *
      * @return array<string, int> 日付（Y-m-d）=> 回数。古い順。間の 0 回の日も入る。1 回も数えていなければ空
      */
@@ -128,7 +128,15 @@ final class EvoPageViews
         for ($day = $first; $day <= date('Y-m-d', $now); $day = date('Y-m-d', strtotime("{$day} +1 day"))) {
             $views[$day] = 0;
         }
-        $rs = db()->select('viewed_on, SUM(views) AS total', self::TABLE, "viewed_on>='{$first}' GROUP BY viewed_on");
+        $from = self::TABLE . ' pv';
+        $where = "pv.viewed_on>='{$first}'";
+        $visible = manager()->visibleDocumentsCondition('sc');
+        // 絞らない利用者では、結合せずに数える
+        if ($visible !== '1=1') {
+            $from .= ' INNER JOIN [+prefix+]site_content sc ON sc.id=pv.document';
+            $where .= " AND {$visible}";
+        }
+        $rs = db()->select('pv.viewed_on, SUM(pv.views) AS total', $from, "{$where} GROUP BY pv.viewed_on");
         while ($row = db()->getRow($rs)) {
             if (isset($views[$row['viewed_on']])) {
                 $views[$row['viewed_on']] = (int)$row['total'];
