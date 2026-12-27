@@ -58,6 +58,12 @@ final class ManagerDashboardCards
                 'allowed' => EvoPageViews::enabled() && manager()->can('document.view'),
                 'body' => [ManagerDashboardSiteCards::class, 'popular'],
             ],
+            // 公開していないリソースの URL も出うるので、開けるリソースを絞られている利用者には出さない
+            'missing' => [
+                'title' => lang('dashboard_missing'), 'column' => 'main',
+                'allowed' => EvoPageViews::enabled() && manager()->can('document.view') && manager()->visibleDocumentsCondition() === '1=1',
+                'body' => [ManagerDashboardSiteCards::class, 'missing'],
+            ],
             'trend' => [
                 'title' => lang('dashboard_trend'), 'column' => 'main',
                 'allowed' => manager()->can('document.view'),

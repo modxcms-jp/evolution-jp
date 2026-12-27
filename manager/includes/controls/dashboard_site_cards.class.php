@@ -11,10 +11,10 @@ require_once __DIR__ . '/../element_list.class.inc.php';
  */
 final class ManagerDashboardSiteCards
 {
-    /** 公開の予定・よく見られたリソース・よく使うフォルダー・最近の管理操作に出す件数 */
+    /** 公開の予定・よく見られたリソース・見つからなかったページ・よく使うフォルダー・最近の管理操作に出す件数 */
     private const LIST_LIMIT = 5;
 
-    /** 更新・アクセスの推移と、よく見られたリソースの日数 */
+    /** 更新・アクセスの推移と、よく見られたリソース・見つからなかったページの日数 */
     private const TREND_DAYS = 30;
 
     /** よく使うフォルダーを数える日数 */
@@ -111,6 +111,28 @@ final class ManagerDashboardSiteCards
         $html = '';
         foreach (EvoPageViews::ranking(self::TREND_DAYS, self::LIST_LIMIT, request_time()) as $row) {
             $html .= self::item($row['pagetitle'], "index.php?a=3&id={$row['id']}", sprintf(lang('dashboard_times'), number_format((int)$row['total'])));
+        }
+        return self::listOf($html);
+    }
+
+    /** 見つからなかったページ（404）。サイト内のページからリンクされていれば、そのページも出す */
+    public static function missing(): string
+    {
+        $html = '';
+        foreach (EvoMissingPages::ranking(EvoPageViews::firstDay(self::TREND_DAYS, request_time()), self::LIST_LIMIT) as $row) {
+            $source = $row['source'] === '' ? '' : sprintf(
+                '<div class="dashboard-list__sub">%s <a href="%s" target="_blank">%s</a></div>',
+                hsc(lang('dashboard_missing_source')),
+                hsc($row['source']),
+                hsc(EvoMissingPages::label($row['source']))
+            );
+            $html .= sprintf(
+                '<li><div><a href="%s" target="_blank">%s</a>%s</div><span class="dashboard-list__note">%s</span></li>',
+                hsc($row['path']),
+                hsc(EvoMissingPages::label($row['path'])),
+                $source,
+                hsc(sprintf(lang('dashboard_times'), number_format((int)$row['total'])))
+            );
         }
         return self::listOf($html);
     }

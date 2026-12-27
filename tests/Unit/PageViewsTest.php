@@ -11,6 +11,37 @@ final class PageViewsTest extends TestCase
         $this->assertSame('<body></body>', EvoPageViews::addScript('<body></body>', 0));
     }
 
+    /** @dataProvider paths */
+    public function testAcceptsOnlyPathsOfThisSite(bool $expected, string $path): void
+    {
+        $this->assertSame($expected, EvoMissingPages::isPath($path));
+    }
+
+    public static function paths(): array
+    {
+        return [
+            'page' => [true, '/old/news.html'],
+            'encoded' => [true, '/%E3%83%8B%E3%83%A5%E3%83%BC%E3%82%B9'],
+            'id' => [true, '/sub/index.php?id=12'],
+            'other query' => [false, '/news.html?mail=a@example.com'],
+            'id with more' => [false, '/index.php?id=12&mail=a'],
+            'other host' => [false, '//example.com/'],
+            'backslash' => [false, '/\\example.com/'],
+            'scheme' => [false, 'javascript:alert(1)'],
+            'space' => [false, '/a b'],
+            'newline' => [false, "/a\n"],
+            'too long' => [false, '/' . str_repeat('a', 1000)],
+        ];
+    }
+
+    public function testLabelIsReadable(): void
+    {
+        $this->assertSame('/ニュース', EvoMissingPages::label('/%E3%83%8B%E3%83%A5%E3%83%BC%E3%82%B9'));
+        // 文字として読めないバイトと制御文字は、符号化したまま
+        $this->assertSame('/%FF', EvoMissingPages::label('/%FF'));
+        $this->assertSame('/a%0Ab', EvoMissingPages::label('/a%0Ab'));
+    }
+
     /** @dataProvider origins */
     public function testAcceptsOnlySameSite(bool $expected, string $fetchSite, string $origin, string $host): void
     {

@@ -2826,6 +2826,7 @@ function check(name, ok, detail = '') {
             const [visible, uncounted] = [99977, 99978];
             const docs = `${config.tablePrefix}site_content`;
             const views = `${config.tablePrefix}page_views`;
+            const missing = `${config.tablePrefix}missing_pages`;
             const settings = `${config.tablePrefix}system_settings`;
             const kept = ['track_visitors', 'cache_type'].map(name => [name, sql(`SELECT setting_value FROM ${settings} WHERE setting_name='${name}'`).trim()]);
             const set = (name, value) => sql(`REPLACE INTO ${settings} VALUES ('${name}','${value}')`);
@@ -2865,7 +2866,7 @@ function check(name, ok, detail = '') {
                 check('ダッシュボード: アクセスの推移は 30 日分で、よく見られたリソースは回数の多い順に出る', cards.lines === 29 && cards.days.length === 30 && cards.days[24] >= 123456
                     && String(cards.first).includes(`smokeview${visible}`), JSON.stringify(cards));
 
-                const excluded = [await visit(visitor, `smokeview${uncounted}.html`), await visit(visitor, 'smokeview-not-found.html')];
+                const excluded = [await visit(visitor, `smokeview${uncounted}.html`)];
                 const send = (id, headers) => visitor.request.post(config.base + '/index.php?get=evo-view', { form: { id: String(id) }, headers });
                 const total = count(visible);
                 const own = { Origin: config.base };
@@ -2875,13 +2876,31 @@ function check(name, ok, detail = '') {
                 const rejected = count(visible) - total + count(uncounted) + count(99999999);
                 const byGet = (await visitor.request.get(config.base + '/index.php?get=evo-view')).status();
                 await Promise.all([...Array(20)].map(() => send(visible, own)));
-                check('アクセス集計: 記録しないリソース・404・ほかのサイト・無い ID は数えず、同時の 20 件は全部数える', excluded.join() === '0,0' && rejected === 0 && byGet === 405 && count(visible) - total === 20,
+                check('アクセス集計: 記録しないリソース・ほかのサイト・無い ID は数えず、同時の 20 件は全部数える', excluded.join() === '0' && rejected === 0 && byGet === 405 && count(visible) - total === 20,
                     JSON.stringify({ excluded, rejected, byGet, added: count(visible) - total }));
+
+                // 見つからなかったページ。サイト内のリンクから 1 回、直接 1 回開く
+                await visitor.goto(`${config.base}/smokeview${visible}.html`);
+                await visitor.evaluate(() => { const a = document.createElement('a'); a.href = '/smokeview-%E7%84%A1%E3%81%84.html?mail=x'; a.textContent = 'go'; document.body.append(a); });
+                const linked = visitor.waitForResponse(r => r.url().includes('get=evo-view') && r.request().postData().includes('path='));
+                await visitor.click('text=go');
+                await linked;
+                await visit(visitor, 'smokeview-%E7%84%A1%E3%81%84.html');
+                await visit(page, 'smokeview-%E7%84%A1%E3%81%84.html');
+                await visitor.request.post(config.base + '/index.php?get=evo-view', { form: { path: '/smokeview-<b>.html?a=1' }, headers: own });
+                const rows = sql(`SELECT path,source,views FROM ${missing} WHERE path LIKE '/smokeview-%'`).trim();
+                sql(`UPDATE ${missing} SET views=999999 WHERE path LIKE '/smokeview-%'`);
+                await page.goto(config.manager + 'index.php?a=2');
+                await waitForIdle(page);
+                const card = await page.locator('[data-dashboard-card="missing"] li').first().innerText().catch(() => '');
+                check('ダッシュボード: 見つからなかったページの URL とサイト内のリンク元が出る。クエリは残さず、ログイン中の人は数えない',
+                    rows.split(/\s+/).join('|') === `/smokeview-%E7%84%A1%E3%81%84.html|/smokeview${visible}.html|2` && card.includes('/smokeview-無い.html') && card.includes(`/smokeview${visible}.html`), JSON.stringify({ rows, card }));
             } finally {
                 await visitor.context().close();
                 kept.forEach(([name, value]) => value === '' ? sql(`DELETE FROM ${settings} WHERE setting_name='${name}'`) : set(name, value));
                 sql(`DELETE FROM ${docs} WHERE id IN (${visible},${uncounted})`);
                 sql(`DELETE FROM ${views} WHERE document IN (${visible},${uncounted})`);
+                sql(`DELETE FROM ${missing} WHERE path LIKE '/smokeview-%'`);
                 await refreshCache(page);
             }
         }

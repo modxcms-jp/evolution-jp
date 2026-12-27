@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . '/db_tables.class.inc.php';
+require_once __DIR__ . '/missing_pages.class.inc.php';
 
 /**
  * 公開側のページの表示回数（アクセス集計）。表 page_views に「日・リソース・回数」だけを持つ。
@@ -9,6 +10,7 @@ require_once __DIR__ . '/db_tables.class.inc.php';
  * - addScript(): ページの HTML に、表示を知らせるスクリプトを足す
  * - handleRequest(): スクリプトからの知らせ（index.php?get=evo-view への POST）を受け取って数える
  * - daily()・ranking(): ダッシュボードのカードが読む集計
+ * 見つからなかったページ（404）の知らせも、ここで受け取って EvoMissingPages へ渡す
  */
 final class EvoPageViews
 {
@@ -28,8 +30,12 @@ final class EvoPageViews
         return config('track_visitors') == 1;
     }
 
-    /** 表示を知らせるスクリプトを </body> の前に足した HTML。</body> の無い HTML（ページの一部分など）はそのまま返す */
-    public static function addScript(string $html, int $documentId): string
+    /**
+     * 表示を知らせるスクリプトを </body> の前に足した HTML。</body> の無い HTML（ページの一部分など）はそのまま返す
+     *
+     * @param bool $missing 404 の画面か。リソースの ID でなく、開こうとした URL を知らせる
+     */
+    public static function addScript(string $html, int $documentId, bool $missing = false): string
     {
         $position = strripos($html, '</body>');
         if ($documentId < 1 || $position === false) {
@@ -37,10 +43,10 @@ final class EvoPageViews
         }
         $file = 'assets/js/evo-view.js';
         $script = sprintf(
-            '<script src="%s" data-url="%s" data-id="%d" defer></script>' . "\n",
+            '<script src="%s" data-url="%s" %s defer></script>' . "\n",
             hsc(MODX_BASE_URL . $file . '?' . filemtime(MODX_BASE_PATH . $file)),
             hsc(MODX_BASE_URL . 'index.php?get=' . self::ENDPOINT),
-            $documentId
+            $missing ? 'data-missing' : sprintf('data-id="%d"', $documentId)
         );
         return substr_replace($html, $script, $position, 0);
     }
@@ -62,7 +68,15 @@ final class EvoPageViews
         );
         // 管理画面にログイン中の表示は数えない（ページを開いたあとでログインしたとき。ログイン中のページにはスクリプトを足さない）
         if ($sameSite && self::enabled() && !evo()->isLoggedIn()) {
-            self::record(post_intvar('id'), request_time());
+            $path = post_strvar('path');
+            if ($path !== '') {
+                EvoMissingPages::record($path, post_strvar('source'), request_time());
+            } else {
+                self::record(post_intvar('id'), request_time());
+            }
+            if (mt_rand(1, self::PRUNE_EVERY) === 1) {
+                self::prune(request_time());
+            }
         }
     }
 
@@ -98,17 +112,15 @@ final class EvoPageViews
             date('Y-m-d', $now),
             $documentId
         ));
-        if (mt_rand(1, self::PRUNE_EVERY) === 1) {
-            self::prune($now);
-        }
     }
 
-    /** 保存日数（page_views_keep_days）より古い行を消す。0 なら消さない */
+    /** 保存日数（page_views_keep_days）より古い行を、見つからなかったページの集計も含めて消す。0 なら消さない */
     public static function prune(int $now): void
     {
         $days = max(0, (int)config('page_views_keep_days'));
         if ($days) {
             db()->delete(self::TABLE, sprintf("viewed_on<'%s'", self::firstDay($days, $now)), 'viewed_on', (string)self::PRUNE_LIMIT);
+            EvoMissingPages::prune(self::firstDay($days, $now), self::PRUNE_LIMIT);
         }
     }
 
@@ -168,7 +180,7 @@ final class EvoPageViews
     }
 
     /** 今日を含めて $days 日間の、最初の日 */
-    private static function firstDay(int $days, int $now): string
+    public static function firstDay(int $days, int $now): string
     {
         return date('Y-m-d', strtotime(sprintf('-%d days', $days - 1), $now));
     }

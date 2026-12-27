@@ -178,6 +178,11 @@
         white-space: nowrap;
     }
 
+    .dashboard-list li > div {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
     .dashboard-list li > small {
         flex: none;
         font-size: inherit;
@@ -191,6 +196,7 @@
 
     .dashboard-list li > small,
     .dashboard-list__note,
+    .dashboard-list__sub,
     .dashboard-facts dt {
         color: color-mix(in srgb, var(--color-text-primary, #333) 72%, transparent);
     }

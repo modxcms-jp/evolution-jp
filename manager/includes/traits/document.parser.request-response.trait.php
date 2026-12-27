@@ -532,7 +532,11 @@ trait DocumentParserRequestResponseTrait
         // ほかの訪問者にも返すので、管理画面にログイン中の人が作ったページにも入れておき、その人への出力でだけ外す
         $output = $this->documentOutput;
         if ($this->countsPageView()) {
-            $this->documentOutput = EvoPageViews::addScript($output, (int)$this->documentIdentifier);
+            $this->documentOutput = EvoPageViews::addScript(
+                $output,
+                (int)$this->documentIdentifier,
+                (string)$this->http_status_code === '404'
+            );
             if (!$this->isLoggedIn()) {
                 $output = $this->documentOutput;
             }
@@ -573,13 +577,13 @@ trait DocumentParserRequestResponseTrait
     }
 
     /**
-     * 今の応答を、ページの表示として数えるか。エラーページ（404 など）と、HTML でない文書は数えない。
+     * 今の応答の表示を数えるか。404 は、見つからなかったページとして数える。ほかのエラーページと、HTML でない文書は数えない。
      * 「記録しない」にしたリソースは、prepareResponse() が track_visitors を 0 にしている
      */
     private function countsPageView(): bool
     {
         return $this->config('track_visitors') == 1
-            && (string)$this->http_status_code === '200'
+            && in_array((string)$this->http_status_code, ['200', '404'], true)
             && $this->doc('contentType') === 'text/html'
             && defined('IN_PARSER_MODE') && IN_PARSER_MODE === 'true';
     }
