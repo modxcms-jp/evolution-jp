@@ -1,180 +1,201 @@
-// 左ペインのフォルダツリー。開閉状態(expandedPaths)はこのモジュール内に閉じる。
-// グリッド側のフォルダ一覧(state.rawFolders)とは syncWithList() で
-// 追加リクエストなしに同期する。
+// フォルダーのツリー。開閉・選んだ見た目・キー操作は、管理画面の共通の部品 EvoTree（manager/media/script/evo-tree.js）が持つ。
+// ここにあるのは、行がフォルダーであることの決まりだけ（行の HTML・子の取得・一覧との同期・ドロップでの移動）。
+// 置き場所と、押したときに何をするかは知らない（ctx で受ける）。
 
-import { escapeHtml, joinPath, pathSegments, folderIcon, ICON_TREE_ARROW } from './utils.js';
-import { t } from './i18n.js';
+import { escapeHtml, joinPath, pathSegments, folderIcon } from './utils.js';
 import { loadFailureMessage } from './api.js';
 import { bindMoveDropTarget } from './dnd.js';
 
+// 1 つの文書に 2 つ以上置ける（ファイルマネージャーの上でピッカーを開いたとき）ように、id に番号を付ける
+var count = 0;
+
+// 行の鍵（data-id）。ルートのパスは空文字で鍵にできないので、どのパスも頭に / を付ける
+function keyOf(path) {
+    return '/' + path;
+}
+
+function pathOf(node) {
+    return node.dataset.id.slice(1);
+}
+
 /**
  * @param {object} ctx
- * @param {HTMLElement} ctx.treeEl
- * @param {string} ctx.rootLabel - ルートノードのラベル(ルートのフォルダの名前)
+ * @param {HTMLElement} ctx.treeEl - ツリーを描く、縦にスクロールする箱
+ * @param {string} ctx.label - 読み上げの名前
+ * @param {string} ctx.rootLabel - ルートの行の名前(ルートのフォルダの名前)
  * @param {(path: string) => Promise<{folders}>} ctx.fetchFolders - foldersOnly=1でのlist取得
- * @param {() => string} ctx.getCurrentFolder
  * @param {(path: string) => void} ctx.onNavigate
  * @param {(dest: string, names: string[], sourceFolder: string) => void} ctx.onDropMove
+ * @returns {{show: Function, destroy: Function}} show(folder, folders): 一覧を読んだフォルダーを選び、その子を合わせる
  */
 export function createTree(ctx) {
+    var id = 'evoFolderTree' + (++count);
     var treeEl = ctx.treeEl;
-    var expandedPaths = new Set(['']);
+    var boxCount = 0;
+    // 一覧に出ているフォルダーと、その子のフォルダー。一覧をまだ読んでいなければ null
+    var shown = null;
+    // 上のフォルダーを開いて見せている途中か（子の取得を待つ間に true）
+    var revealing = false;
 
-    function treeNodeHtml(name, path, hasChildren) {
-        var toggle = hasChildren
-            ? '<button type="button" class="evo-fb-tree-toggle" data-role="tree-toggle" aria-expanded="false">' + ICON_TREE_ARROW + '</button>'
-            : '<span class="evo-fb-tree-toggle evo-fb-tree-toggle-none"></span>';
+    treeEl.id = id;
+    treeEl.innerHTML = '<div class="tree-holder is-trim-title"><div role="tree" aria-label="' + escapeHtml(ctx.label) + '">' +
+        '<div id="' + id + 'Root" role="group">' + nodeHtml(ctx.rootLabel, '', true) + '</div></div></div>';
 
-        return '' +
-            '<div class="evo-fb-tree-node" data-path="' + escapeHtml(path) + '">' +
-            '  <div class="evo-fb-tree-row" data-path="' + escapeHtml(path) + '">' +
-            toggle +
-            '    <button type="button" class="evo-fb-tree-label">' +
-            folderIcon(14) +
-            '      <span class="evo-fb-tree-name">' + escapeHtml(name) + '</span>' +
-            '    </button>' +
-            '  </div>' +
-            '  <div class="evo-fb-tree-children" hidden></div>' +
-            '</div>';
-    }
-
-    function findTreeNode(path) {
-        var nodes = treeEl.querySelectorAll('.evo-fb-tree-node');
-        for (var i = 0; i < nodes.length; i++) {
-            if (nodes[i].dataset.path === path) {
-                return nodes[i];
+    var rows = window.EvoTree.create({
+        pane: '#' + id,
+        root: '#' + id + 'Root',
+        load: loadChildren,
+        loaded: function (node) {
+            node.dataset.loaded = '1';
+            bindRows(rows.boxOf(node));
+            if (revealing) {
+                reveal();
             }
-        }
-        return null;
+        },
+        changed: dropFailures,
+        activate: function (node) {
+            ctx.onNavigate(pathOf(node));
+        },
+        current: function () { return shown && keyOf(shown.folder); }
+    });
+    rows.bind();
+    bindRows(treeEl);
+    rows.rowOf(findNode('')).setAttribute('aria-expanded', 'true');
+    rows.rowsChanged();
+
+    // 子の入れ物は、子の無いフォルダーにも置く（あとで子ができたとき、行を作り直さずに開ける）
+    function nodeHtml(name, path, hasChildren) {
+        var boxId = id + 'Box' + (++boxCount);
+        return '<div class="tree-node" data-id="' + escapeHtml(keyOf(path)) + '">' +
+            '<div class="tree-row" role="treeitem" tabindex="-1" aria-owns="' + boxId + '"' + (hasChildren ? ' aria-expanded="false"' : '') + '>' +
+            '<span class="tree-toggle' + (hasChildren ? '' : ' is-empty') + '" aria-hidden="true"></span>' +
+            '<span class="tree-node-icon" aria-hidden="true">' + folderIcon(16) + '</span>' +
+            '<span class="treeNode" title="' + escapeHtml(name) + '"><span class="tree-node-title">' + escapeHtml(name) + '</span></span>' +
+            '</div><div id="' + boxId + '" class="tree-children" role="group"></div></div>';
     }
 
-    function bindTreeNode(node) {
-        var path = node.dataset.path;
-        var row = node.querySelector('.evo-fb-tree-row');
-        var toggle = row.querySelector('[data-role="tree-toggle"]');
-        var label = row.querySelector('.evo-fb-tree-label');
-
-        if (toggle) {
-            toggle.addEventListener('click', function (e) {
-                e.stopPropagation();
-                if (expandedPaths.has(path)) {
-                    collapseTreeNode(node);
-                } else {
-                    expandTreeNode(node);
-                }
-            });
-        }
-        label.addEventListener('click', function () {
-            ctx.onNavigate(path);
-        });
-        bindMoveDropTarget(row, function () { return path; }, ctx.onDropMove);
-    }
-
-    function setTreeToggleState(node, expanded) {
-        var toggle = node.querySelector(':scope > .evo-fb-tree-row [data-role="tree-toggle"]');
-        if (toggle) {
-            toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
-            toggle.classList.toggle('is-open', expanded);
-        }
-    }
-
-    function expandTreeNode(node) {
-        var path = node.dataset.path;
-        expandedPaths.add(path);
-        setTreeToggleState(node, true);
-        var children = node.querySelector(':scope > .evo-fb-tree-children');
-        children.hidden = false;
-
-        if (node.dataset.loaded) {
-            return Promise.resolve();
-        }
-        children.innerHTML = '<div class="evo-fb-tree-loading">' + escapeHtml(t('fb_loading')) + '</div>';
-        return ctx.fetchFolders(path)
-            .then(function (data) {
-                renderTreeChildren(node, data.folders);
-            })
-            .catch(function (err) {
-                children.innerHTML = '<div class="evo-fb-tree-loading evo-fb-error">' + escapeHtml(loadFailureMessage(err)) + '</div>';
-            });
-    }
-
-    function collapseTreeNode(node) {
-        expandedPaths.delete(node.dataset.path);
-        setTreeToggleState(node, false);
-        node.querySelector(':scope > .evo-fb-tree-children').hidden = true;
-    }
-
-    function renderTreeChildren(node, folders) {
-        var path = node.dataset.path;
-        var children = node.querySelector(':scope > .evo-fb-tree-children');
-        node.dataset.loaded = '1';
-
-        children.innerHTML = folders.map(function (folder) {
-            return treeNodeHtml(folder.name, joinPath(path, folder.name), folder.hasChildren);
-        }).join('');
-
-        children.querySelectorAll(':scope > .evo-fb-tree-node').forEach(function (child) {
-            bindTreeNode(child);
-            // 再描画前に開いていた子は展開状態を復元する
-            if (expandedPaths.has(child.dataset.path)) {
-                expandTreeNode(child);
-            }
-        });
-        setActiveTreePath(ctx.getCurrentFolder());
-    }
-
-    function setActiveTreePath(path) {
-        treeEl.querySelectorAll('.evo-fb-tree-row.is-active').forEach(function (el) {
-            el.classList.remove('is-active');
-        });
-        var node = findTreeNode(path);
-        if (node) {
-            node.querySelector(':scope > .evo-fb-tree-row').classList.add('is-active');
-        }
-    }
-
-    // 現在フォルダまでの祖先を順に展開して、ツリー上で見える状態にする
-    function revealPath(path) {
-        var chain = Promise.resolve();
-        var acc = '';
-        pathSegments(path).forEach(function (segment) {
-            var parent = acc;
-            chain = chain.then(function () {
-                var node = findTreeNode(parent);
-                return node ? expandTreeNode(node) : null;
-            });
-            acc = joinPath(acc, segment);
-        });
-        chain.then(function () {
-            setActiveTreePath(ctx.getCurrentFolder());
-        });
-    }
-
-    // グリッドのlist応答からツリーの現在ノードを同期する(追加リクエスト不要)
-    function syncWithList(folder, folders) {
-        var node = findTreeNode(folder);
-        if (!node) {
+    function setHasChildren(node, hasChildren) {
+        var row = rows.rowOf(node);
+        if (hasChildren === row.hasAttribute('aria-expanded')) {
             return;
         }
-        renderTreeChildren(node, folders);
-        if (folders.length > 0) {
-            expandedPaths.add(folder);
-            setTreeToggleState(node, true);
-            node.querySelector(':scope > .evo-fb-tree-children').hidden = false;
+        row.querySelector('.tree-toggle').classList.toggle('is-empty', !hasChildren);
+        if (hasChildren) {
+            row.setAttribute('aria-expanded', 'false');
+        } else {
+            // ほかの画面で消されたフォルダーの行が残っていることがある
+            rows.boxOf(node).replaceChildren();
+            row.removeAttribute('aria-expanded');
         }
     }
 
-    function renderRoot() {
-        treeEl.innerHTML = treeNodeHtml(ctx.rootLabel, '', true);
-        var rootNode = treeEl.querySelector('.evo-fb-tree-node');
-        bindTreeNode(rootNode);
-        setTreeToggleState(rootNode, true);
-        rootNode.querySelector(':scope > .evo-fb-tree-children').hidden = false;
+    function findNode(path) {
+        return treeEl.querySelector('[data-id="' + CSS.escape(keyOf(path)) + '"]');
+    }
+
+    function bindRows(box) {
+        box.querySelectorAll('.tree-node').forEach(function (node) {
+            bindMoveDropTarget(rows.rowOf(node), function () { return pathOf(node); }, ctx.onDropMove);
+        });
+    }
+
+    // 取れなかったときは、その場所に理由の行を出す（閉じれば消し、開き直したら取り直す）
+    function loadChildren(node) {
+        var path = pathOf(node);
+        return ctx.fetchFolders(path).then(function (data) {
+            return data.folders.map(function (folder) {
+                return nodeHtml(folder.name, joinPath(path, folder.name), folder.hasChildren);
+            }).join('');
+        }, function (err) {
+            return '<div class="tree-row is-leaf" data-load-failed><span class="emptyNode evo-fb-error">' + escapeHtml(loadFailureMessage(err)) + '</span></div>';
+        });
+    }
+
+    function dropFailures() {
+        treeEl.querySelectorAll('[data-load-failed]').forEach(function (row) {
+            var node = row.closest('.tree-node');
+            if (!rows.isOpen(node)) {
+                rows.boxOf(node).innerHTML = '';
+            }
+        });
+    }
+
+    // 子の行を folders に合わせる。残っているフォルダーの行はそのまま使い、開閉とフォーカスを保つ
+    function setChildren(node, folders) {
+        var path = pathOf(node);
+        var box = rows.boxOf(node);
+        var old = {};
+        Array.from(box.children).forEach(function (child) {
+            if (child.dataset.id) {
+                old[child.dataset.id] = child;
+            }
+        });
+        var children = folders.map(function (folder) {
+            var childPath = joinPath(path, folder.name);
+            var child = old[keyOf(childPath)];
+            if (child) {
+                setHasChildren(child, folder.hasChildren);
+                return child;
+            }
+            var made = document.createElement('div');
+            made.innerHTML = nodeHtml(folder.name, childPath, folder.hasChildren);
+            bindRows(made);
+            return made.firstChild;
+        });
+        // 並びが同じなら触らない（動かすだけでも、行のフォーカスが外れる）
+        if (children.length !== box.childNodes.length || children.some(function (child, i) { return child !== box.childNodes[i]; })) {
+            box.replaceChildren.apply(box, children);
+        }
+        node.dataset.loaded = '1';
+        setHasChildren(node, folders.length > 0);
+        if (folders.length > 0 && !rows.isOpen(node)) {
+            rows.open(node);
+        }
+    }
+
+    // shown の上のフォルダーを根から順に開き、着いたら子を合わせて選ぶ。
+    // 子の取得を待つときはいったん戻り、行を描いたとき（loaded）に続きをする
+    function reveal() {
+        var segments = pathSegments(shown.folder);
+        var path = '';
+        revealing = true;
+        for (var i = 0; i < segments.length; i++) {
+            var node = findNode(path);
+            if (!node) {
+                break;
+            }
+            if (!rows.isOpen(node) || (!node.dataset.loaded && rows.boxOf(node).innerHTML === '')) {
+                rows.open(node);
+            }
+            if (rows.isLoading(node)) {
+                return;
+            }
+            path = joinPath(path, segments[i]);
+        }
+        revealing = false;
+        selectShown();
+    }
+
+    // ツリーに無いフォルダーなら、どの行も選ばない
+    function selectShown() {
+        var node = findNode(shown.folder);
+        if (node) {
+            setChildren(node, shown.folders);
+            rows.select(rows.labelOf(rows.rowOf(node)));
+            rows.scrollTo(rows.rowOf(node));
+        } else {
+            treeEl.querySelectorAll('.treeNodeSelected').forEach(function (el) {
+                el.classList.replace('treeNodeSelected', 'treeNode');
+            });
+        }
+        rows.rowsChanged();
     }
 
     return {
-        renderRoot: renderRoot,
-        syncWithList: syncWithList,
-        revealPath: revealPath
+        show: function (folder, folders) {
+            shown = { folder: folder, folders: folders };
+            reveal();
+        },
+        destroy: rows.destroy
     };
 }
