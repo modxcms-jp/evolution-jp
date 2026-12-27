@@ -2760,14 +2760,16 @@ function check(name, ok, detail = '') {
             try {
                 const before = await open();
                 sql(`REPLACE INTO ${docs} (id,type,contentType,pagetitle,longtitle,alias,parent,isfolder,published,deleted,content,unpub_date) VALUES `
-                    + [row(folder, 'smokestat folder', 0, 1, 0, 0), row(first, 'smokestat ends', folder, 1, 0, now + 3600), row(first + 1, 'smokestat hidden', folder, 0, 0, 0), row(first + 2, 'smokestat trash', folder, 1, 1, 0)].join(','));
+                    + [row(folder, 'smokestat folder', 0, 1, 0, 0), row(first, 'smokestat ends', folder, 1, 0, now + 3600), row(first + 1, 'smokestat hidden', folder, 0, 0, now + 1800), row(first + 2, 'smokestat trash', folder, 1, 1, 0)].join(','));
                 sql(`INSERT INTO ${logs} (timestamp,internalKey,username,action,itemid,itemname,message) VALUES `
                     + [...Array(300)].map((_, i) => `(${now - 86400 * (i < 299 ? 10 : 29)},${me},'smokestat',5,'${first}','-','smokestat')`).concat(`(${now},${me},'smokestat',61,'${first}','-','smokestat')`).join(','));
+                // 公開日が公開終了日より後の予定は、反映されない
+                sql(`UPDATE ${docs} SET pub_date=${now + 3000} WHERE id=${first + 1}`);
                 const after = await open();
                 check('ダッシュボード: 公開・非公開・ゴミ箱の件数が、増やした分だけ増える', after.failed === 0 && after.rings === 3
                     && [2, 1, 1].every((added, i) => after.legend[i] === before.legend[i] + added), JSON.stringify({ before, after }));
                 check('ダッシュボード: 更新の推移は 30 日分で、10 日前の保存が棒と表に出る', after.bars === 30 && after.days.length === 30 && after.days[0] >= 1 && after.days[19] >= 299, JSON.stringify(after));
-                check('ダッシュボード: 公開の予定・よく使うフォルダー・最近の管理操作に出る', after.schedule.includes('smokestat ends') && after.folders.includes('smokestat folder') && after.operations.includes('smokestat ends'), JSON.stringify(after));
+                check('ダッシュボード: 公開の予定・よく使うフォルダー・最近の管理操作に出る', after.schedule.includes('smokestat ends') && !after.schedule.includes('smokestat hidden') && after.folders.includes('smokestat folder') && after.operations.includes('smokestat ends'), JSON.stringify(after));
             } finally {
                 sql(`DELETE FROM ${docs} WHERE id BETWEEN ${folder} AND ${first + 2}`);
                 sql(`DELETE FROM ${logs} WHERE message='smokestat'`);

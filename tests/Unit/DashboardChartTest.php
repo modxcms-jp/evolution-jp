@@ -32,6 +32,19 @@ final class DashboardChartTest extends TestCase
         }
     }
 
+    public function testCollapsesOnlyRepeatedChangesOfTheSameItem(): void
+    {
+        $row = static function (int $action, string $itemId, int $userId = 1): array {
+            return ['internalKey' => $userId, 'username' => 'u', 'action' => $action, 'itemid' => $itemId, 'itemname' => '-', 'timestamp' => 1];
+        };
+        $changes = EvoManagerLogReader::collapse([
+            $row(5, '3'), $row(5, '3'), $row(5, '3', 2), $row(5, 'x'), $row(5, 'x'), $row(30, 'x'), $row(30, 'x'), $row(5, '3'),
+        ]);
+
+        $this->assertSame([3, 3, 0, 0, 0, 3], array_column($changes, 'id'));
+        $this->assertSame(['save', 'settings'], [$changes[4]['verb'], $changes[4]['type']]);
+    }
+
     public function testFillsDaysWithoutSaves(): void
     {
         $now = strtotime('2026-03-02 09:00');

@@ -55,9 +55,9 @@ final class EvoManagerLogReader
     ];
 
     /**
-     * 内容を変えた最近の操作（新しい順）。同じ人が同じものに続けてした同じ操作は、最後の 1 件にまとめる
+     * 内容を変えた最近の操作（新しい順）
      *
-     * @return array[] ['verb', 'type', 'id' => 対象の ID（無ければ 0）, 'name' => 記録された名前（無ければ空）, 'username', 'timestamp']
+     * @return array[] collapse() と同じ
      */
     public static function recentChanges(int $limit): array
     {
@@ -68,23 +68,42 @@ final class EvoManagerLogReader
             'id DESC',
             $limit * 10
         );
+        $rows = [];
+        while ($row = db()->getRow($rs)) {
+            $rows[] = $row;
+        }
+        return array_slice(self::collapse($rows), 0, $limit);
+    }
+
+    /**
+     * 同じ人が同じものに続けてした同じ操作を、最後の 1 件にまとめる。
+     * 新規の保存のように対象の ID が残っていないものは、同じものか分からないのでまとめない
+     *
+     * @param array[] $rows manager_log の行（新しい順）
+     * @return array[] ['verb', 'type', 'id' => 対象の ID（無ければ 0）, 'name' => 記録された名前（無ければ空）, 'username', 'timestamp']
+     */
+    public static function collapse(array $rows): array
+    {
         $changes = [];
-        while (count($changes) < $limit && $row = db()->getRow($rs)) {
-            $key = "{$row['internalKey']}:{$row['action']}:{$row['itemid']}";
-            if (isset($changes[$key])) {
+        $previous = '';
+        foreach ($rows as $row) {
+            [$verb, $type] = self::CHANGES[(int)$row['action']];
+            $id = (int)$row['itemid'];
+            $key = $id || $type === 'settings' ? "{$row['internalKey']}:{$row['action']}:{$id}" : '';
+            if ($key !== '' && $key === $previous) {
                 continue;
             }
-            [$verb, $type] = self::CHANGES[(int)$row['action']];
-            $changes[$key] = [
+            $previous = $key;
+            $changes[] = [
                 'verb' => $verb,
                 'type' => $type,
-                'id' => (int)$row['itemid'],
+                'id' => $id,
                 'name' => $row['itemname'] === '-' ? '' : (string)$row['itemname'],
                 'username' => (string)$row['username'],
                 'timestamp' => (int)$row['timestamp'],
             ];
         }
-        return array_values($changes);
+        return $changes;
     }
 
     /**

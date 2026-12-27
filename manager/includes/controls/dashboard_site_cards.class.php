@@ -46,19 +46,16 @@ final class ManagerDashboardSiteCards
         $now = request_time();
         $visible = manager()->visibleDocumentsCondition('sc');
         $content = '[+prefix+]site_content sc';
-        // [文言, 日時の列, 表, 条件, 開く画面]
+        $drafts = '(SELECT elmid,pub_date FROM [+prefix+]site_revision WHERE ' . EvoPublishSchedule::draftWhere() . ') rv';
+        // [文言, 日時の列, 表, 予約として反映される条件, 開く画面]
         $sources = [
-            ['page_data_published', 'sc.pub_date', $content, "sc.published=0 AND sc.pub_date>{$now}", 3],
-            ['page_data_unpublished', 'sc.unpub_date', $content, "sc.unpub_date>{$now}", 3],
-            [
-                'dashboard_schedule_draft', 'rv.pub_date',
-                "[+prefix+]site_revision rv INNER JOIN {$content} ON rv.elmid=sc.id",
-                "rv.pub_date>{$now} AND rv.status='standby' AND rv.element='resource'", 131,
-            ],
+            ['page_data_published', 'sc.pub_date', $content, EvoPublishSchedule::publishWhere($now), 3],
+            ['page_data_unpublished', 'sc.unpub_date', $content, EvoPublishSchedule::unpublishWhere(), 3],
+            ['dashboard_schedule_draft', 'rv.pub_date', "{$drafts} INNER JOIN {$content} ON rv.elmid=sc.id", '1=1', 131],
         ];
         $rows = [];
         foreach ($sources as [$label, $column, $from, $where, $action]) {
-            $rs = db()->select("sc.id,sc.pagetitle,{$column} AS at", $from, "sc.deleted=0 AND {$where} AND {$visible}", "{$column} ASC", self::LIST_LIMIT);
+            $rs = db()->select("sc.id,sc.pagetitle,{$column} AS at", $from, "sc.deleted=0 AND {$column}>{$now} AND ({$where}) AND {$visible}", "{$column} ASC", self::LIST_LIMIT);
             while ($row = db()->getRow($rs)) {
                 $rows[] = $row + ['label' => lang($label), 'action' => $action];
             }
