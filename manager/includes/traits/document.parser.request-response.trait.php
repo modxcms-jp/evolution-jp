@@ -528,7 +528,17 @@ trait DocumentParserRequestResponseTrait
             $this->invokeEvent('OnWebPagePrerender');
         }
 
-        echo $this->mergeBenchmarkContent($this->documentOutput);
+        // ページの表示回数を数えるスクリプト。フルページキャッシュ（postProcess() が documentOutput を保存する）は
+        // ほかの訪問者にも返すので、管理画面にログイン中の人が作ったページにも入れておき、その人への出力でだけ外す
+        $output = $this->documentOutput;
+        if ($this->countsPageView()) {
+            $this->documentOutput = EvoPageViews::addScript($output, (int)$this->documentIdentifier);
+            if (!$this->isLoggedIn()) {
+                $output = $this->documentOutput;
+            }
+        }
+
+        echo $this->mergeBenchmarkContent($output);
 
         if ($this->debug) {
             $this->recDebugInfo();
@@ -560,6 +570,18 @@ trait DocumentParserRequestResponseTrait
             }
         }
         return $ob_get;
+    }
+
+    /**
+     * 今の応答を、ページの表示として数えるか。エラーページ（404 など）と、HTML でない文書は数えない。
+     * 「記録しない」にしたリソースは、prepareResponse() が track_visitors を 0 にしている
+     */
+    private function countsPageView(): bool
+    {
+        return $this->config('track_visitors') == 1
+            && (string)$this->http_status_code === '200'
+            && $this->doc('contentType') === 'text/html'
+            && defined('IN_PARSER_MODE') && IN_PARSER_MODE === 'true';
     }
 
     private function RecoveryEscapedTags($contents)

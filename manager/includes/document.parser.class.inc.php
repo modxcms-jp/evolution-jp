@@ -13,6 +13,7 @@ if (is_file(MODX_BASE_PATH . 'assets/helpers.php')) {
 require_once(__DIR__ . '/system.event.class.inc.php');
 require_once(__DIR__ . '/logger.class.php');
 require_once MODX_CORE_PATH . 'error_reporting.class.inc.php';
+require_once MODX_CORE_PATH . 'page_views.class.inc.php';
 require_once(__DIR__ . '/traits/document.parser.tv.trait.php');
 require_once(__DIR__ . '/traits/document.parser.log-error.trait.php');
 require_once(__DIR__ . '/traits/document.parser.utility.trait.php');

@@ -164,6 +164,12 @@ if (isset($error_reporting)) {
 if (evo()->isFrontend()) {
     include_once MODX_MANAGER_PATH . 'includes/update_guard.php';
     evo_guard_update_pending($modx);
+
+    // 表示されたページからの知らせ（アクセス集計）。ページは作らずに数えるだけで終わる
+    if (($_GET['get'] ?? '') === 'evo-view') { // security-lint: ignore 決まった文字列と比べるだけ
+        EvoPageViews::handleRequest();
+        return;
+    }
 }
 
 require_once MODX_BASE_PATH . 'manager/includes/frontend_error_log.inc.php';

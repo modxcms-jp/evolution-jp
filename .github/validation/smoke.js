@@ -2821,6 +2821,60 @@ function check(name, ok, detail = '') {
             }
         }
 
+        // 2-2m2g. ページの表示回数（page_views.class.inc.php）。キャッシュの方式ごとに、ログインしていない訪問者の表示だけを数える
+        {
+            const [visible, uncounted] = [99977, 99978];
+            const docs = `${config.tablePrefix}site_content`;
+            const views = `${config.tablePrefix}page_views`;
+            const settings = `${config.tablePrefix}system_settings`;
+            const kept = ['track_visitors', 'cache_type'].map(name => [name, sql(`SELECT setting_value FROM ${settings} WHERE setting_name='${name}'`).trim()]);
+            const set = (name, value) => sql(`REPLACE INTO ${settings} VALUES ('${name}','${value}')`);
+            const count = id => Number(sql(`SELECT COALESCE(SUM(views),0) FROM ${views} WHERE document=${id}`).trim());
+            const visitor = await newPage(browser);
+            // 開いて、知らせがあれば届くまで待つ。知らせの応答の状態（無ければ 0）を返す
+            const visit = async (target, path) => {
+                const beacon = target.waitForResponse(r => r.url().includes('get=evo-view'), { timeout: 1500 }).then(r => r.status(), () => 0);
+                await target.goto(config.base + '/' + path);
+                return beacon;
+            };
+            const row = (id, donthit) => `(${id},'document','text/html','smokeview${id}','','smokeview${id}',0,1,0,'<html><body>view</body></html>',0,1,${donthit})`;
+            sql(`REPLACE INTO ${docs} (id,type,contentType,pagetitle,longtitle,alias,parent,published,deleted,content,template,cacheable,donthit) VALUES ${row(visible, 0)},${row(uncounted, 1)}`);
+            set('track_visitors', '1');
+            try {
+                const results = {};
+                for (const type of ['0', '1', '2']) {
+                    set('cache_type', type);
+                    await refreshCache(page);
+                    const before = count(visible);
+                    // 先に管理者が開いて、キャッシュを作る
+                    const byManager = await visit(page, `index.php?id=${visible}`);
+                    const first = await visit(visitor, `smokeview${visible}.html`);
+                    const second = await visit(visitor, `smokeview${visible}.html`);
+                    results[type] = [byManager, first, second, count(visible) - before];
+                }
+                check('アクセス集計: キャッシュの方式 0・1・2 とも、訪問者の表示だけを数える', Object.values(results).every(r => r.join() === '0,204,204,2'), JSON.stringify(results));
+
+                const excluded = [await visit(visitor, `smokeview${uncounted}.html`), await visit(visitor, 'smokeview-not-found.html')];
+                const send = (id, headers) => visitor.request.post(config.base + '/index.php?get=evo-view', { form: { id: String(id) }, headers });
+                const total = count(visible);
+                const own = { Origin: config.base };
+                await send(visible, { Origin: 'https://example.com' });
+                await send(uncounted, own);
+                await send(99999999, own);
+                const rejected = count(visible) - total + count(uncounted) + count(99999999);
+                const byGet = (await visitor.request.get(config.base + '/index.php?get=evo-view')).status();
+                await Promise.all([...Array(20)].map(() => send(visible, own)));
+                check('アクセス集計: 記録しないリソース・404・ほかのサイト・無い ID は数えず、同時の 20 件は全部数える', excluded.join() === '0,0' && rejected === 0 && byGet === 405 && count(visible) - total === 20,
+                    JSON.stringify({ excluded, rejected, byGet, added: count(visible) - total }));
+            } finally {
+                await visitor.context().close();
+                kept.forEach(([name, value]) => value === '' ? sql(`DELETE FROM ${settings} WHERE setting_name='${name}'`) : set(name, value));
+                sql(`DELETE FROM ${docs} WHERE id IN (${visible},${uncounted})`);
+                sql(`DELETE FROM ${views} WHERE document IN (${visible},${uncounted})`);
+                await refreshCache(page);
+            }
+        }
+
         // 2-2m3. コマンドパレット（palette.php・command-palette.js）。リソース・チャンクを SQL で作る
         {
             const [docId, trashedId, chunkId] = [99971, 99972, 99973];

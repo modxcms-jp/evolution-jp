@@ -101,6 +101,14 @@ return [
                         'label' => lang('track_visitors_title'),
                         'desc' => lang('track_visitors_message'),
                     ],
+                    [
+                        'key' => 'page_views_keep_days',
+                        'type' => 'text',
+                        'size' => 5,
+                        'label' => lang('page_views_keep_days_title'),
+                        'desc' => lang('page_views_keep_days_message'),
+                        'after' => lang('page_views_keep_days_unit'),
+                    ],
                 ],
             ],
             [
