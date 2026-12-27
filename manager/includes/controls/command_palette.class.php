@@ -338,10 +338,13 @@ final class CommandPalette
         if (manager()->canOpenRoute(143)) {
             $add('143', lang('categories'), $file('folder'), $screen);
         }
-        foreach (ManagerSidebar::items() as $key => $item) {
-            if ($item['type'] === 'link') {
-                $add((string) $item['action'], $item['label'], $file($key === 'search' ? 'search' : 'folder'), $screen);
+        foreach (ManagerSidebar::items() as $item) {
+            if (isset($item['action'])) {
+                $add((string) $item['action'], $item['label'], $file('folder'), $screen);
             }
+        }
+        if (manager()->canOpenRoute(71)) {
+            $add('71', lang('search'), $file('search'), $screen);
         }
         if (manager()->canManageElement('module')) {
             $add('106', lang('module_management'), $file('module'), $screen);

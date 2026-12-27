@@ -23,8 +23,8 @@ if (!getv('submitok')) {
 $sortColumns = ['id' => 'id', 'pagetitle' => 'pagetitle'];
 $linkParams = ['a' => 71, 'submitok' => 1];
 $links = DataTableLinks::fromRequest('index.php', $linkParams + $search->params(), array_keys($sortColumns));
-// 並べ替えの指定が無いときの既定はタイトル昇順（見出しの aria-sort は付かない）
-$orderby = 'pagetitle ASC, id ASC';
+// 並べ替えの指定が無ければ、ResourceSearch の既定の並び（見出しの aria-sort は付かない）
+$orderby = '';
 if ($links->orderby() !== '') {
     $dir = $links->orderdir() === 'desc' ? 'DESC' : 'ASC';
     $orderby = sprintf('%s %s, id %s', $sortColumns[$links->orderby()], $dir, $dir);

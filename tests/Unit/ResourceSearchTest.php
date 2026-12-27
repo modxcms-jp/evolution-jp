@@ -33,4 +33,14 @@ final class ResourceSearchTest extends TestCase
         $this->assertSame('…' . str_repeat('あ', 40) . '目的' . str_repeat('い', 98) . '…', $snippet);
         $this->assertSame('A & B', (new ResourceSearch([]))->snippet(['description' => '', 'content_head' => "<b>A</b>\n&amp; [*tv*]{{chunk}} B"]));
     }
+
+    /** 1 行の抜粋は、語のある所だけ。題名と同じ文は繰り返さない */
+    public function testExcerptShowsWhereTermIsFound(): void
+    {
+        $search = new ResourceSearch(['q' => '目的']);
+        $row = ['pagetitle' => '目的', 'longtitle' => '目的', 'description' => '説明', 'content_head' => '<p>' . str_repeat('あ', 20) . '目的です</p>'];
+        $this->assertSame('…' . str_repeat('あ', 8) . '目的です', $search->excerpt($row));
+        $this->assertSame('', $search->excerpt(['content_head' => ''] + $row));
+        $this->assertSame('長い目的', $search->excerpt(['longtitle' => '長い目的'] + $row));
+    }
 }

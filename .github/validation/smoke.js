@@ -1042,6 +1042,9 @@ function check(name, ok, detail = '') {
         scoped.partial = await scopedOpen();
         await scopedTop();
         scoped.reloaded = await scopedOpen();
+        const scopedFound = await scopedPage.evaluate(() => Promise.all([99913, 99911].map(id => fetch(`index.php?a=1&f=search_results&q=id:${id}`)
+            .then(r => r.json()).then(r => (r.html.match(/search-result__id">\[(\d+)\]/) || [])[1] || ''))));
+        check('検索の区画: 許可するリソースのある利用者には、範囲の外のリソースを出さない', scopedFound.join() === '99913,', JSON.stringify(scopedFound));
         await scopedPage.context().close();
         dropScoped();
         check('ツリーの開閉: 許可するリソースのある利用者が「すべて折りたたむ」と、部品や画面を読み直しても祖先が閉じたまま',
@@ -1942,6 +1945,22 @@ function check(name, ok, detail = '') {
         {
             const table = `${config.tablePrefix}site_content`;
             const ids = '99941,99942,99943';
+            const pane = () => page.evaluate(() => ({
+                shown: [...document.querySelectorAll('#evoSidebar > [data-sidebar-view]')].filter(el => !el.hidden).map(el => el.dataset.sidebarView).join(),
+                closed: document.body.classList.contains('tree-hidden'),
+                focus: document.activeElement === document.querySelector('#searchPane .search-box__input'),
+                screen: location.search,
+                ids: [...document.querySelectorAll('.search-result')].map(el => new URL(el.href).searchParams.get('id')).join(),
+                current: [...document.querySelectorAll('.search-result[aria-current]')].map(el => new URL(el.href).searchParams.get('id')).join(),
+                excerpt: (document.querySelector('.search-result__excerpt') || {}).innerHTML || '',
+            }));
+            const paneInput = '#searchPane .search-box__input';
+            const type = async text => {
+                await page.fill(paneInput, text);
+                await page.waitForTimeout(500);
+                await waitForIdle(page);
+                return pane();
+            };
             const result = () => page.evaluate(() => ({
                 ids: [...document.querySelectorAll('[data-table="search-results"] tbody tr')].map(row => row.cells[0].textContent.trim()).join(),
                 snippet: (document.querySelector('.search-hit-snippet') || {}).innerHTML || '',
@@ -1956,7 +1975,7 @@ function check(name, ok, detail = '') {
                 return result();
             };
             sql(`REPLACE INTO ${table} (id,type,contentType,pagetitle,description,alias,content,published,deleted,parent) VALUES
-                (99941,'document','text/html','smokefind A','','smokefind-a','<p>smokebody &amp; text</p>',1,0,0),
+                (99941,'document','text/html','smokefind A','','smokefind-a','<p>smokebody &amp; text smokefind B</p>',1,0,0),
                 (99942,'document','text/html','smokefind B','','smokefind-b','',0,0,0),
                 (99943,'document','text/html','smokefind C','','smokefind-c','smokebody',1,1,0)`);
             try {
@@ -1967,6 +1986,9 @@ function check(name, ok, detail = '') {
                 const byBody = await submit('smokebody');
                 await page.click('#mainPane label.search-box__toggle');
                 await waitForIdle(page);
+                const nameOnly = await result();
+                await page.click('#mainPane label.search-box__toggle');
+                await waitForIdle(page);
                 const withBody = await result();
                 await page.click('#mainPane [data-search-filters]');
                 await page.selectOption('#mainPane .search-filters [name="status"]', 'with_deleted');
@@ -1974,11 +1996,86 @@ function check(name, ok, detail = '') {
                 await waitForIdle(page);
                 const filtered = await result();
                 check('検索: 語・本文・絞り込みで探せる。削除済みは既定で除き、抜粋は語を太字にする。絞り込みを閉じても印が残る',
-                    blank.ids === '' && !blank.filters && !blank.marked && byName.ids === '99941,99942' && byBody.ids === '' && withBody.content && withBody.ids === '99941'
-                    && withBody.snippet === '<b>smokebody</b> &amp; text' && filtered.ids === '99941,99943' && !filtered.filters && filtered.marked,
-                    JSON.stringify({ blank, byName, byBody, withBody, filtered }));
-            } finally {
+                    blank.ids === '' && !blank.filters && !blank.marked && blank.content && byName.ids === '99941,99942' && byBody.ids === '99941' && nameOnly.ids === '' && !nameOnly.content && withBody.content && withBody.ids === '99941'
+                    && withBody.snippet === '<b>smokebody</b> &amp; text smokefind B' && filtered.ids === '99941,99943' && !filtered.filters && filtered.marked,
+                    JSON.stringify({ blank, byName, byBody, nameOnly, withBody, filtered }));
+
+                // サイドバーの区画（search.php・search_results.php）。本文の画面はそのままで、入力が止まると結果が出る
                 await page.evaluate(() => localStorage.removeItem('evo.search.alsoContent'));
+                await page.goto(config.manager + 'index.php?a=2');
+                await waitForIdle(page);
+                await page.click('#evoActivityBar [data-sidebar-show="search"]');
+                const opened = await pane();
+                const typed = await type('smokefind');
+                await page.click('.search-result >> nth=1');
+                await waitForIdle(page);
+                const picked = await pane();
+                const inBody = await type('smokebody');
+                await page.click('#searchPane [data-search-filters]');
+                await page.click('#searchPane [data-search-syntax]');
+                const syntax = await page.evaluate(() => document.querySelectorAll('dialog[open] .search-syntax dt').length);
+                await page.click('dialog[open] .evo-dialog-ok');
+                await page.click('#searchPane [data-search-filters]');
+                check('検索の区画: 書き方の説明をダイアログで出す', syntax === 8, String(syntax));
+                check('検索の区画: 本文の画面を変えずに結果を出し、結果を開いても一覧が残る',
+                    opened.shown === 'search' && opened.focus && typed.screen === opened.screen && typed.ids === '99941,99942'
+                    && picked.screen === '?a=27&id=99942' && picked.ids === typed.ids && picked.current === '99942'
+                    && inBody.ids === '99941' && inBody.excerpt === '<b>smokebody</b> &amp; text smokefind B',
+                    JSON.stringify({ opened, typed, picked, inBody }));
+
+                // 遅れて届いた前の応答は描かない。変換の途中では探さない
+                const slow = async route => {
+                    await new Promise(resolve => setTimeout(resolve, 1500));
+                    await route.continue();
+                };
+                await page.route(/f=search_results&.*q=smokefind(&|$)/, slow);
+                await page.fill(paneInput, 'smokefind');
+                await page.press(paneInput, 'Enter');
+                await type('"smokefind B"');
+                await page.waitForTimeout(1500);
+                await waitForIdle(page);
+                const latest = await pane();
+                await page.unroute(/f=search_results&.*q=smokefind(&|$)/, slow);
+                const composing = await page.evaluate(async selector => {
+                    const input = document.querySelector(selector);
+                    let asked = 0;
+                    const before = window.fetch;
+                    window.fetch = function (url) {
+                        asked += /search_results/.test(url) ? 1 : 0;
+                        return before.apply(this, arguments);
+                    };
+                    const wait = () => new Promise(resolve => setTimeout(resolve, 500));
+                    input.value = 'smokefind C';
+                    input.dispatchEvent(new InputEvent('input', { bubbles: true, isComposing: true }));
+                    await wait();
+                    const during = asked;
+                    input.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
+                    await wait();
+                    window.fetch = before;
+                    return [during, asked].join();
+                }, paneInput);
+                await waitForIdle(page);
+                check('検索の区画: 題名に語を含むものを先に並べる。遅れて届いた前の応答は描かず、日本語の変換の途中では探さない', latest.ids === '99942,99941' && composing === '0,1', JSON.stringify({ latest, composing }));
+
+                // 狭い幅では引き出しに出し、結果を開くと閉じる。表で見るときは、同じ条件の検索の画面を開く
+                await page.setViewportSize({ width: 600, height: 720 });
+                await page.waitForFunction(() => document.body.classList.contains('sidebar-drawer'));
+                await page.click('#evoActivityBar [data-sidebar-show="search"]');
+                const drawer = await type('smokefind');
+                await page.click('.search-result >> nth=0');
+                await waitForIdle(page);
+                const afterPick = await pane();
+                await page.setViewportSize({ width: 1280, height: 720 });
+                await page.waitForFunction(() => !document.body.classList.contains('sidebar-drawer'));
+                await page.click('.search-pane__table');
+                await waitForIdle(page);
+                const inTable = await result();
+                check('検索の区画: 狭い幅では結果を開くと引き出しを閉じる。「検索画面で開く」は、同じ条件で検索の画面を開く',
+                    !drawer.closed && drawer.ids === '99941,99942' && afterPick.closed && afterPick.screen === '?a=27&id=99941' && inTable.ids === '99941,99942' && inTable.content,
+                    JSON.stringify({ drawer, afterPick, inTable }));
+            } finally {
+                await page.setViewportSize({ width: 1280, height: 720 });
+                await page.evaluate(() => { localStorage.removeItem('evo.search.alsoContent'); localStorage.removeItem('evo.shell.sidebarView'); });
                 sql(`DELETE FROM ${table} WHERE id IN (${ids})`);
             }
         }
@@ -2094,7 +2191,7 @@ function check(name, ok, detail = '') {
                 shown: [...document.querySelectorAll('#evoSidebar > [data-sidebar-view]')].filter(el => !el.hidden).map(el => el.dataset.sidebarView).join(),
                 pressed: [...document.querySelectorAll('#evoActivityBar [aria-pressed="true"]')].map(el => el.dataset.sidebarShow).join(),
                 closed: document.body.classList.contains('tree-hidden'),
-                hrefs: [...document.querySelectorAll('#evoActivityBar a')].map(el => el.getAttribute('href')).join(),
+                views: [...document.querySelectorAll('#evoActivityBar [data-sidebar-show]')].map(el => el.dataset.sidebarShow).join(),
             }));
             const show = name => page.click(`#evoActivityBar [data-sidebar-show="${name}"]`);
             sql(`REPLACE INTO ${modules} (id,name,description,modulecode,disabled,properties,guid,resourcefile,icon) VALUES (${moduleId},'smoke <b>module</b>','','echo 1;',0,'','','','')`);
@@ -2102,7 +2199,7 @@ function check(name, ok, detail = '') {
                 await page.goto(config.manager);
                 await waitForIdle(page);
                 const first = await bar();
-                check('縦の帯: 管理者にはリソースが出ていて、検索のリンクがある', first.bar && first.shown === 'resources' && first.pressed === 'resources' && first.hrefs === 'index.php?a=71', JSON.stringify(first));
+                check('縦の帯: 管理者には、リソースが出ていて、区画の切り替えが並ぶ', first.bar && first.shown === 'resources' && first.pressed === 'resources' && first.views === 'resources,search,elements,modules,files', JSON.stringify(first));
 
                 // 開いたフォルダーとスクロールの位置は、切り替えて戻しても同じ
                 await page.setViewportSize({ width: 1280, height: 200 });
@@ -2143,6 +2240,7 @@ function check(name, ok, detail = '') {
                 check('縦の帯: ツリーで移動先を選び始めると、リソースに切り替わる', picking.shown === 'resources', JSON.stringify(picking));
 
                 await page.focus('#evoActivityBar [data-sidebar-show="resources"]');
+                await page.keyboard.press('ArrowDown');
                 await page.keyboard.press('ArrowDown');
                 await page.keyboard.press('Enter');
                 const byKey = await bar();
@@ -2648,6 +2746,16 @@ function check(name, ok, detail = '') {
                 await page.keyboard.press('Escape');
                 const closed = await page.evaluate(() => ({ open: document.getElementById('evoCommandPalette').open, back: document.activeElement.hasAttribute('data-command-palette-open') }));
                 check('コマンドパレット: 最近開いたものに今の画面は出ず、Esc で閉じて元の所へ戻る', recent.items.join() === `?id=${chunkId}&a=78|smokepal` && !closed.open && closed.back, JSON.stringify({ recent, closed }));
+
+                // 帯から開く画面も候補に出る
+                await page.keyboard.press('Control+k');
+                await page.waitForFunction(() => document.getElementById('evoCommandPalette').open);
+                const screens = [];
+                for (const name of ['files', 'search']) {
+                    screens.push((await search(await page.getAttribute(`#evoActivityBar [data-sidebar-show="${name}"]`, 'aria-label'))).items.map(item => item.split('|')[0]));
+                }
+                await page.keyboard.press('Escape');
+                check('コマンドパレット: ファイルマネージャーと検索の画面も開ける', screens[0].includes('?a=31') && screens[1].includes('?a=71'), JSON.stringify(screens));
 
                 // POST で送るもの（確認つき）は、メニューと同じ確認を出す
                 await page.keyboard.press('Control+k');

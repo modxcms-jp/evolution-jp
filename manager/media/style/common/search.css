@@ -116,17 +116,13 @@
         grid-column: 2;
     }
 
-    .search-syntax {
+    .search-filters__syntax {
         margin-top: var(--space-3, 12px);
     }
 
-    .search-syntax > summary {
-        width: max-content;
-        cursor: pointer;
-    }
-
+    /* 書き方の説明（ダイアログの中に出す） */
     .search-syntax > p {
-        margin: var(--space-2, 8px) 0;
+        margin: 0 0 var(--space-3, 12px);
     }
 
     .search-syntax > dl {
@@ -148,20 +144,71 @@
 
     /* 狭い所（サイドバー・狭い画面）では、見出しの下に欄を置く */
     @container (max-width: 520px) {
-        .search-filters__fields,
-        .search-syntax > dl {
+        .search-filters__fields {
             grid-template-columns: minmax(0, 1fr);
             row-gap: var(--space-1, 4px);
         }
 
-        .search-filters__fields > :is(input, select),
-        .search-syntax dd {
+        .search-filters__fields > :is(input, select) {
             margin-bottom: var(--space-2, 8px);
         }
 
         .search-filters__foot {
             grid-column: 1;
         }
+    }
+
+    @media (max-width: 600px) {
+        .search-syntax > dl {
+            grid-template-columns: minmax(0, 1fr);
+        }
+
+        .search-syntax dd {
+            margin-bottom: var(--space-2, 8px);
+        }
+    }
+
+    /* サイドバーの区画（search.php） */
+    .search-pane {
+        padding: 6px 6px 0;
+        color: var(--tree-node-color, #000);
+    }
+
+    .search-pane__head {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-1, 4px) var(--space-2, 8px);
+        margin-top: var(--space-2, 8px);
+    }
+
+    .search-pane__message {
+        flex: 1 1 auto;
+    }
+
+    .search-pane__list[aria-busy="true"] {
+        opacity: .6;
+    }
+
+    a.search-result:any-link {
+        align-items: flex-start;
+        padding-block: 3px;
+    }
+
+    .search-result__body {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .search-result__title,
+    .search-result__excerpt {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .search-result__excerpt {
+        color: color-mix(in srgb, currentColor 75%, transparent);
     }
 
     .search-conds {
