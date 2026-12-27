@@ -901,7 +901,7 @@ return [
     "search_filter_parent_placeholder" => 'フォルダーのID（その下をすべて探す）',
     "search_filter_edited_from" => '更新日（から）',
     "search_filter_edited_to" => '更新日（まで）',
-    "search_syntax" => '書き方',
+    "search_syntax" => '検索の書き方',
     "search_syntax_and" => 'スペースで区切ると、どの語も含むもの（AND）',
     "search_syntax_phrase" => '引用符で囲むと、語句をそのまま探す（数字を ID ではなく文字として探すときにも）',
     "search_syntax_not" => '語の前に - を付けると、その語を含むものを除く',

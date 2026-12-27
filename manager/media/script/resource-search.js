@@ -2,6 +2,7 @@
  * 管理画面の検索の入力欄（ResourceSearchForm の .search-form）の動き。フォームは画面の移動で描き直されるので、document で受ける。
  *
  * - 「絞り込み」のボタンで、絞り込みを開く・閉じる。閉じていても条件が入っていれば、ボタンに印（is-active）を付ける
+ * - 「検索の書き方」を押すと、説明をダイアログで出す
  * - 「本文も探す」はブラウザーに覚える。押すと、語が入っていれば探し直す
  * - サイドバーの区画（data-search-live のフォーム）では、入力が止まるか Enter で探し、結果を区画の中に出す。本文の画面は変えない
  */
@@ -141,6 +142,12 @@
     });
 
     document.addEventListener('click', function (event) {
+        const syntax = window.Evo.closest(event, '[data-search-syntax]');
+        if (syntax) {
+            const node = syntax.parentNode.querySelector('template').content.firstElementChild.cloneNode(true);
+            window.EvoDialog.alert('', syntax.textContent, null, { node: node, wide: true, okLabel: window.EvoDialog.closeLabel });
+            return;
+        }
         const button = window.Evo.closest(event, '[data-search-filters]');
         if (!button) {
             return;

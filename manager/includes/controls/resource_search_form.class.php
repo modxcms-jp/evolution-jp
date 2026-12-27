@@ -3,7 +3,7 @@
 require_once __DIR__ . '/resource_search.class.php';
 
 /**
- * 管理画面の検索の入力欄。欄の右端に「本文も探す」「絞り込み」の切り替えを置き、絞り込みと書き方は開いたときだけ出す。
+ * 管理画面の検索の入力欄。欄の右端に「本文も探す」「絞り込み」の切り替えを置き、絞り込みは開いたときだけ出す。書き方の説明は、狭い所でも読めるようダイアログで出す。
  * 動きは manager/media/script/resource-search.js、見た目は manager/media/style/common/search.css
  */
 final class ResourceSearchForm
@@ -88,7 +88,7 @@ final class ResourceSearchForm
         foreach (self::SYNTAX as $key) {
             $html .= '<dt>' . hsc(lang('search_syntax_ex_' . $key)) . '</dt><dd>' . hsc(lang('search_syntax_' . $key)) . '</dd>';
         }
-        return '<details class="search-syntax"><summary>' . hsc(lang('search_syntax')) . '</summary>'
-            . '<p>' . hsc(lang('search_simple_help')) . '</p><dl>' . $html . '</dl></details>';
+        return '<button type="button" class="evo-link-button search-filters__syntax" data-search-syntax aria-haspopup="dialog">' . hsc(lang('search_syntax')) . '</button>'
+            . '<template><div class="search-syntax"><p>' . hsc(lang('search_simple_help')) . '</p><dl>' . $html . '</dl></div></template>';
     }
 }

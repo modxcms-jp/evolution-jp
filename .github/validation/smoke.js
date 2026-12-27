@@ -2004,8 +2004,14 @@ function check(name, ok, detail = '') {
                 const picked = await pane();
                 await page.click('#searchPane label.search-box__toggle');
                 const inBody = await type('smokebody');
+                await page.click('#searchPane [data-search-filters]');
+                await page.click('#searchPane [data-search-syntax]');
+                const syntax = await page.evaluate(() => document.querySelectorAll('dialog[open] .search-syntax dt').length);
+                await page.click('dialog[open] .evo-dialog-ok');
+                await page.click('#searchPane [data-search-filters]');
+                check('検索の区画: 書き方の説明をダイアログで出す', syntax === 8, String(syntax));
                 check('検索の区画: 本文の画面を変えずに結果を出し、結果を開いても一覧が残る',
-                    opened.shown === 'search' && opened.focus && typed.screen === '?a=2' && typed.ids === '99941,99942'
+                    opened.shown === 'search' && opened.focus && typed.screen === opened.screen && typed.ids === '99941,99942'
                     && picked.screen === '?a=27&id=99942' && picked.ids === typed.ids && picked.current === '99942'
                     && inBody.ids === '99941' && inBody.excerpt === '<b>smokebody</b> &amp; text',
                     JSON.stringify({ opened, typed, picked, inBody }));
@@ -2018,7 +2024,7 @@ function check(name, ok, detail = '') {
                 await page.route(/f=search_results&.*q=smokefind(&|$)/, slow);
                 await page.fill(paneInput, 'smokefind');
                 await page.press(paneInput, 'Enter');
-                await type('smokefind B');
+                await type('"smokefind B"');
                 await page.waitForTimeout(1500);
                 await waitForIdle(page);
                 const latest = await pane();
