@@ -13,7 +13,8 @@ class ManagerSidebar
 
     /**
      * 帯に並べるもの。今の利用者が使えるものだけ。
-     * - view: サイドバーの区画を切り替えるボタン。キーは区画の data-sidebar-view と同じ。pane は区画の id
+     * - view: サイドバーの区画を切り替えるボタン。キーは区画の data-sidebar-view と同じ。pane は区画の id。
+     *   action があれば、押したときにその画面も本文に開く。その画面をほかから開いたときも、区画を切り替える（sidebar.js）
      * - link: 本文に画面を開くリンク。action は画面の番号
      *
      * @return array[] キー => ['type' => 'view'|'link', 'label' => エスケープ前の名前, 'pane' => id, 'action' => 番号]
@@ -30,7 +31,7 @@ class ManagerSidebar
             $items['modules'] = ['type' => 'view', 'label' => lang('modules'), 'pane' => 'modulePane'];
         }
         if (evo()->hasPermission('file_manager')) {
-            $items['files'] = ['type' => 'link', 'label' => lang('manage_files'), 'action' => 31];
+            $items['files'] = ['type' => 'view', 'label' => lang('manage_files'), 'pane' => 'filesPane', 'action' => 31];
         }
         if (manager()->canOpenRoute(71)) {
             $items['search'] = ['type' => 'link', 'label' => lang('search'), 'action' => 71];

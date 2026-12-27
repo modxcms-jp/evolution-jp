@@ -168,6 +168,22 @@
         }
     }
 
+    /* ファイルブラウザのフォルダーツリー（media/browser/evo/js/tree.js）。フォルダーのアイコンは一覧でも使う */
+    .evo-fb-folder-icon {
+        flex: none;
+        fill: #f0b232;
+    }
+
+    /* ファイルを落とせる行 */
+    .tree-row.is-dropover {
+        outline: var(--border-medium, 2px) solid var(--color-primary, #375665);
+        outline-offset: -2px;
+    }
+
+    .tree-row[data-load-failed] > .emptyNode {
+        color: var(--color-error, #900);
+    }
+
     /* リソースのアイコン（ResourceIcon）。限定公開・下書き・公開の予約待ちの印を右下に重ねる。印が 2 つのときは、後ろのものを右上に置く。
        ツリーのほか、子リソースの一覧と検索結果でも使う */
     .resource-icon {

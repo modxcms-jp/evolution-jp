@@ -12,6 +12,8 @@
     let view = DEFAULT_VIEW;
     // 表示中の画面の URL。リダイレクトしない POST では、アドレスバーと違う
     let screenUrl = window.location.href;
+    // 帯のボタンで本文に画面を開いている途中の区画。画面が出たら切り替える（未保存の確認で取りやめたときは、切り替えない）
+    let opening = null;
     // 区画ごとのスクロールの位置。hidden にすると失われるので控える
     const scrolls = {};
     // 引き出しにする前（広い幅）に、サイドバーを閉じていたか
@@ -73,14 +75,33 @@
         sync();
     }
 
+    // url のクエリがすべて、表示中の画面と一致するか
+    function isOnScreen(url) {
+        const current = new URL(screenUrl, window.location.href).searchParams;
+        return Array.from(new URL(url, window.location.href).searchParams).every(function (pair) {
+            return current.get(pair[0]) === pair[1];
+        });
+    }
+
+    // 本文の画面と組になった区画（帯のボタンの data-sidebar-url）なら、その区画に切り替える。閉じているサイドバーは、帯のボタンで開いた画面のときだけ開く
+    function showForScreen() {
+        const el = Array.from(document.querySelectorAll('#evoActivityBar [data-sidebar-url]')).find(item => isOnScreen(item.dataset.sidebarUrl));
+        const name = el ? el.dataset.sidebarShow : null;
+        const chosen = name !== null && name === opening;
+        opening = null;
+        if (name === null) {
+            return;
+        }
+        show(name, chosen);
+        if (chosen && isClosed() && !isDrawer()) {
+            window.mainMenu.defaultTreeFrame(true);
+        }
+    }
+
     // 表示中の画面を開くリンク（帯・モジュール・ヘッダーのメニュー）に aria-current を付ける。リンクのクエリがすべて一致するものを対象にする
     function markCurrent() {
-        const current = new URL(screenUrl, window.location.href).searchParams;
         document.querySelectorAll('#evoActivityBar a[href], .sidebar-list a[href], #topMenu [role="menuitem"][href]').forEach(function (link) {
-            const matched = Array.from(new URL(link.href).searchParams).every(function (pair) {
-                return current.get(pair[0]) === pair[1];
-            });
-            if (matched) {
+            if (isOnScreen(link.href)) {
                 link.setAttribute('aria-current', 'page');
             } else {
                 link.removeAttribute('aria-current');
@@ -158,13 +179,21 @@
         }
     });
 
-    // 帯のボタン。出している区画のボタンをもう一度押すと、サイドバーを閉じる
+    // 帯のボタン。出している区画のボタンをもう一度押すと、サイドバーを閉じる。
+    // 本文の画面と組になった区画では、画面が出ていなければ先に開く（切り替えは showForScreen()）。引き出しでは、画面を移らず区画だけを出す
     document.addEventListener('click', function (e) {
         const el = window.Evo.closest(e, '#evoActivityBar [data-sidebar-show]');
         if (!el) {
             return;
         }
         const name = el.dataset.sidebarShow;
+        const url = el.dataset.sidebarUrl;
+        opening = null;
+        if (url && !isDrawer() && !isOnScreen(url)) {
+            opening = name;
+            window.EvoShell.navigate(url);
+            return;
+        }
         if (name === view && !isClosed()) {
             window.mainMenu.hideTreeFrame(true);
             return;
@@ -197,12 +226,14 @@
         screenUrl = detail.screenUrl || detail.url || window.location.href;
         markCurrent();
         if (!detail.reloaded) {
+            showForScreen();
             closeDrawerAfterLoad();
         }
     });
 
     // サイドバーの開閉（つまみ・ツリーのボタンからも変わる）を、帯のボタンの押された状態に写す
     window.Evo.ready(function () {
+        showForScreen();
         closeDrawerAfterLoad();
         new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ['class'] });
     });

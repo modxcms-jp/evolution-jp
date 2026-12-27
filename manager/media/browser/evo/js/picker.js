@@ -3,6 +3,7 @@
 
 import { registerEntry } from '../filebrowser.js';
 import { t } from './i18n.js';
+import { createPaneTree } from './paneTree.js';
 
 // ファイルブラウザは3通りの埋め込まれ方をし、それぞれ選択結果の返し方が異なる。
 // 上から順に判定し、該当する経路だけを実行する:
@@ -53,6 +54,7 @@ function closePicker() {
 }
 
 var behaviors = {
+    createTree: createPaneTree,
     itemActions: ['preview'],
     openFile: function (entry) {
         pickFile(entry.path);

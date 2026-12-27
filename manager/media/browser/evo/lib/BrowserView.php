@@ -10,14 +10,14 @@ require_once __DIR__ . '/BrowserModules.php';
 class BrowserView
 {
     /**
-     * 入口の JS(js/<entry>.js)と、開いたときの既定の状態(view: grid|list、tree: open|closed)。
+     * 入口の JS(js/<entry>.js)と、開いたときの既定の状態(view: grid|list、tree: open|closed。tree の無い入口は、画面の中にツリーを置かない)。
      * 利用者が切り替えた状態は js/prefs.js が入口ごとに残し、そちらが優先する
      */
     const ENTRIES = [
         // ピッカー: 画像などを見て選ぶので、サムネイルとツリーを出す
         'picker' => ['view' => 'grid', 'tree' => 'open'],
-        // ファイル管理(a=31): 名前・大きさ・日時で見比べるので 1 行ずつ。広く使えるようツリーは畳む
-        'manage' => ['view' => 'list', 'tree' => 'closed'],
+        // ファイル管理(a=31): 名前・大きさ・日時で見比べるので 1 行ずつ。ツリーはサイドバー(manager/frames/files.php)に出す
+        'manage' => ['view' => 'list'],
     ];
 
     /** JS(js/i18n.js の t())へ渡すキー。JS で使うキーはここだけに列挙する */
@@ -87,10 +87,13 @@ class BrowserView
     /** 画面の本体(範囲によらず同じ)。用途ごとのダイアログなどは $extras で受けて末尾へ入れる。$classes は本体の要素に足す class */
     public static function markup(array $jsConfig, $extras = '', $classes = '')
     {
+        $hasTree = isset($jsConfig['defaults']['tree']);
         $markup = '';
         $markup .= '<div class="evo-fb' . ($classes === '' ? '' : ' ' . hsc($classes)) . '" id="evoFileBrowser" data-config="' . htmlspecialchars(json_encode($jsConfig, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), ENT_QUOTES, 'UTF-8') . '">';
         $markup .= '  <div class="evo-fb-toolbar">';
-        $markup .= '    <button type="button" class="evo-fb-btn evo-fb-icon-toggle" data-action="toggle-tree" aria-expanded="true" title="' . hsc(lang('fb_toggle_tree')) . '" aria-label="' . hsc(lang('fb_toggle_tree')) . '"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M2 2.75h12v10.5H2zM6 2.75v10.5"/></svg></button>';
+        if ($hasTree) {
+            $markup .= '    <button type="button" class="evo-fb-btn evo-fb-icon-toggle" data-action="toggle-tree" aria-expanded="true" title="' . hsc(lang('fb_toggle_tree')) . '" aria-label="' . hsc(lang('fb_toggle_tree')) . '"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M2 2.75h12v10.5H2zM6 2.75v10.5"/></svg></button>';
+        }
         $markup .= '    <div class="evo-fb-path" data-role="path"></div>';
         $markup .= '    <div class="evo-fb-toolbar-actions">';
         $markup .= '      <input type="search" class="evo-fb-search" data-role="search" placeholder="' . hsc(lang('fb_search_placeholder')) . '">';
@@ -110,7 +113,9 @@ class BrowserView
         $markup .= '  <div class="evo-fb-notice" role="status" data-role="notice" hidden>' . hsc(lang('fb_not_writable')) . '</div>';
         $markup .= '  <div class="evo-fb-notice" role="status" data-role="upload-notice"' . ($jsConfig['canUpload'] ? ' hidden' : '') . '>' . hsc(lang('fb_upload_forbidden')) . '</div>';
         $markup .= '  <div class="evo-fb-body">';
-        $markup .= '    <div class="evo-fb-tree" data-role="tree"></div>';
+        if ($hasTree) {
+            $markup .= '    <div class="evo-fb-tree" data-role="tree"></div>';
+        }
         $markup .= '    <div class="evo-fb-content">';
         $markup .= '      <div class="evo-fb-main" data-role="dropzone" tabindex="-1">';
         $markup .= '        <div class="evo-fb-grid" data-role="grid"><div class="evo-fb-empty" data-role="loading">' . hsc(lang('fb_loading')) . '</div></div>';

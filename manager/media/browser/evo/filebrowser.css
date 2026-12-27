@@ -273,16 +273,6 @@
     display: none;
 }
 
-.tree-row.is-dropover {
-    outline: var(--border-medium, 2px) solid var(--color-primary, #375665);
-    outline-offset: -2px;
-}
-
-.evo-fb-folder-icon {
-    flex: none;
-    fill: #f0b232;
-}
-
 .evo-fb-file-icon {
     fill: #6b7c8f;
 }
@@ -403,8 +393,7 @@
     padding: var(--space-6, 24px);
 }
 
-.evo-fb-empty.evo-fb-error,
-.evo-fb-tree .evo-fb-error {
+.evo-fb-empty.evo-fb-error {
     color: var(--color-error, #900);
 }
 
