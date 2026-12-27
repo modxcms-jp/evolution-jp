@@ -1,7 +1,9 @@
 <?php
-// エレメントのゴミ箱（a=149）の操作（a=150）。
+// エレメントのゴミ箱（a=149）の操作と、削除の知らせの「元に戻す」（a=150）。
 // URL: index.php?a=150&type=<種類>&op=<restore・purge・empty>&<画面の状態（q・page・orderby・orderdir）>
 // POST: batch[]（ゴミ箱の行の id。empty では使わず、その種類の全部）。
+// op=undo は token（削除のときにセッションへ控えた番号。1 回だけ使える）の控えの行を restore と同じに戻し、
+// 削除した一覧（<一覧の状態（q・category・page・orderby・orderdir）>）へ移る。
 // 戻せるものだけを戻し、戻せなかったもの（名前と理由）と、戻さなかった関連の行・親は、移った先のダイアログで知らせる。
 // ほかの人が先に戻した・消した行は、何も変えずに件数で知らせる。
 // 管理操作ログは 1 件ごとに書くので、index.php の末尾の ID の無い 1 行は書かない（index.php の記録しない番号）
@@ -14,7 +16,7 @@ require_once MODX_CORE_PATH . 'controls/list_selection.class.php';
 include_once MODX_CORE_PATH . 'log.class.inc.php';
 
 $type = get_choicevar('type', EvoElementTrashList::TYPES, '');
-$op = get_choicevar('op', ['restore', 'purge', 'empty'], '');
+$op = get_choicevar('op', ['restore', 'purge', 'empty', 'undo'], '');
 if ($type === '' || $op === '') {
     alert()->setError(2);
     alert()->dumpError();
@@ -24,13 +26,22 @@ if (!in_array($type, EvoElementTrashList::types(), true)) {
     alert()->dumpError();
 }
 
+if ($op === 'undo') {
+    $ids = EvoElementTrashList::takeUndo(get_strvar('token'));
+    if ($ids === null) {
+        manager()->noticeDialog(hsc(lang('notice_undo_expired')), lang('notice_undo_failed_title'));
+        header('Location: ' . EvoElementList::returnUrl($type, false));
+        return;
+    }
+}
+
 $entries = [];
 foreach (EvoElementTrash::rows($type) as $entry) {
     $entries[(int) $entry['id']] = $entry;
 }
 if ($op === 'empty') {
     $ids = array_keys($entries);
-} else {
+} elseif ($op !== 'undo') {
     $ids = EvoListSelection::postedIds('batch[]');
     if (!$ids) {
         alert()->setError(2);
@@ -46,7 +57,8 @@ $log = new logHandler;
 $done = 0;
 $lines = [];
 
-if ($op === 'restore') {
+$restoring = $op === 'restore' || $op === 'undo';
+if ($restoring) {
     $failures = [];
     $notes = [];
     foreach (EvoElementTrash::restoreOrder(array_values($targets)) as $trashId) {
@@ -109,4 +121,8 @@ if ($missing) {
 if ($lines) {
     manager()->noticeDialog(implode('<br>', array_map('hsc', $lines)), $title);
 }
-header('Location: ' . EvoElementTrashList::returnUrl($type, $op === 'restore' && $done > 0));
+header('Location: ' . (
+    $op === 'undo'
+        ? EvoElementList::returnUrl($type, $done > 0)
+        : EvoElementTrashList::returnUrl($type, $restoring && $done > 0)
+));

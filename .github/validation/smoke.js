@@ -3391,8 +3391,8 @@ function check(name, ok, detail = '') {
             JSON.stringify(aliasNumbers) === JSON.stringify({ 1: { 99921: '99925', 99923: '99924' }, 0: { 99921: '99927', 99923: '99927' } }),
             JSON.stringify(aliasNumbers));
 
-        // 2-9. エレメントのゴミ箱（a=149・150）。チャンクを一覧で削除 → ゴミ箱に出る → 元に戻す → もう一度削除して完全に削除する。
-        // 削除の権限の無い利用者には、入口を出さず、画面も処理も断る
+        // 2-9. エレメントのゴミ箱（a=149・150）。チャンクを一覧で削除 → 知らせの「元に戻す」→ もう一度削除 → ゴミ箱に出る → 元に戻す →
+        // もう一度削除して完全に削除する。削除の権限の無い利用者には、入口を出さず、画面も処理も断る
         {
             const trashChunkId = 99980;
             const trashUserId = 99993;
@@ -3421,6 +3421,15 @@ function check(name, ok, detail = '') {
                 await waitForIdle(page);
                 return page.locator('#mainPane [data-element-trash="chunk"] tbody input[name="batch[]"]');
             };
+            await deleteTrashChunk();
+            await page.locator('#evoNotice .evo-notice-action').last().click();
+            await page.waitForSelector(`#mainPane button[data-row-menu="${trashChunkId}"]`, { timeout: 15000 }).catch(() => {});
+            await waitForIdle(page);
+            const trashUndone = `${trashLive()}/${trashEntries()}`;
+            const trashBack = new URL(page.url()).search;
+            check('エレメントのゴミ箱: 削除の知らせの「元に戻す」で戻り、同じ絞り込みの一覧に帰る',
+                trashUndone === '1/0' && trashBack.includes('a=140') && trashBack.includes('q=smoke_trash'),
+                JSON.stringify({ trashUndone, trashBack }));
             await deleteTrashChunk();
             const trashLink = await page.locator('#mainPane #actions a[href*="a=149"][href*="type=chunk"]').count();
             const trashListed = await (await openTrash()).count();

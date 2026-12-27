@@ -13,6 +13,7 @@ if (!isset($modx) || !evo()->isLoggedin()) {
 
 require_once MODX_CORE_PATH . 'element_list.class.inc.php';
 require_once MODX_CORE_PATH . 'element_operation.class.inc.php';
+require_once MODX_CORE_PATH . 'element_trash_list.class.inc.php';
 require_once MODX_CORE_PATH . 'controls/list_selection.class.php';
 include_once MODX_CORE_PATH . 'log.class.inc.php';
 
@@ -163,7 +164,11 @@ if ($problemLines || $usage) {
 
 // 実行。管理操作ログは 1 件ごとに書く（削除は今の削除の番号、ほかは 144）
 $log = new logHandler;
-$done = EvoElementOperation::run($type, $op, $operable, $category, function ($id, $name) use ($log, $op, $type, $definition) {
+$trashIds = [];
+$done = EvoElementOperation::run($type, $op, $operable, $category, function ($id, $name, $trashId) use ($log, $op, $type, $definition, &$trashIds) {
+    if ($trashId) {
+        $trashIds[] = $trashId;
+    }
     $log->initAndWriteLog(
         $op === 'delete' ? '' : sprintf('Changing elements from the list (%s: %s)', $type, $op),
         '',
@@ -185,7 +190,11 @@ if ($done < count($operable)) {
     manager()->noticeDialog(hsc(sprintf(lang('element_op_stopped'), count($operable), $done)), $opLabel);
 }
 if ($done) {
-    manager()->notice(sprintf(lang($operation['notice']), $done, $noun));
+    if ($op === 'delete') {
+        EvoElementTrashList::noticeDeleted($type, $done, $trashIds);
+    } else {
+        manager()->notice(sprintf(lang($operation['notice']), $done, $noun));
+    }
 }
 header('Location: ' . $returnUrl);
 

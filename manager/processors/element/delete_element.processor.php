@@ -4,6 +4,7 @@ if (!isset($modx) || !evo()->isLoggedin()) {
 }
 
 require_once MODX_CORE_PATH . 'element_list.class.inc.php';
+require_once MODX_CORE_PATH . 'element_trash_list.class.inc.php';
 
 $type = EvoElementTypes::typeByAction('delete', manager()->action);
 $def = EvoElementTypes::get($type);
@@ -29,9 +30,13 @@ if ($username !== '') {
     alert()->dumpError();
 }
 
-if (!manager()->deleteElement($type, $id)) {
+$trashId = 0;
+if (!manager()->deleteElement($type, $id, $trashId)) {
     exit("Something went wrong while trying to delete the {$def['label']}...");
 }
 
 evo()->clearCache();
+if ($trashId) {
+    EvoElementTrashList::noticeDeleted($type, 1, [$trashId]);
+}
 header('Location: ' . EvoElementList::returnUrl($type));

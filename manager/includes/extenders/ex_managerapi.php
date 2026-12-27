@@ -936,9 +936,10 @@ class ManagerAPI
      *
      * @param string $type EvoElementTypes の種類
      * @param int $id エレメントの id
+     * @param int|null $trashId 受け取るゴミ箱の行の id（「元に戻す」の控え用。移した行が無ければ 0）
      * @return bool ゴミ箱へ移せたら true（行が無い id も true）
      */
-    public function deleteElement($type, $id)
+    public function deleteElement($type, $id, &$trashId = null)
     {
         $def = EvoElementTypes::get($type);
         $id = (int) $id;
@@ -949,7 +950,8 @@ class ManagerAPI
         $params = ['id' => $id];
         evo()->invokeEvent($def['events']['before_delete'], $params);
 
-        if (!EvoElementTrash::trash($type, $id)) {
+        $trashId = EvoElementTrash::trash($type, $id);
+        if ($trashId === null) {
             return false;
         }
 
