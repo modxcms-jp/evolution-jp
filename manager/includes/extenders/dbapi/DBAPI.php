@@ -505,24 +505,13 @@ class DBAPI
             $query = sprintf('%s %s %s', $insert_method, $intotable, $fields);
         }
 
-        $rt = $this->query($query);
-        if ($rt === false) {
-            $result = false;
-        } else {
-            switch ($insert_method) {
-                case 'INSERT IGNORE':
-                case 'REPLACE INTO':
-                    $result = $this->getAffectedRows() == 1 ? $this->getInsertId() : false;
-                    break;
-                case 'INSERT INTO':
-                default:
-                    $result = $this->getInsertId();
-            }
+        if ($this->query($query) === false) {
+            return false;
         }
-        if ($this->getInsertId() === false) {
-            evo()->messageQuit("Couldn't get last insert key!");
+        if ($insert_method !== 'INSERT INTO' && $this->getAffectedRows() != 1) {
+            return false;
         }
-        return $result;
+        return $this->getInsertId();
     } // __insert
 
     /**

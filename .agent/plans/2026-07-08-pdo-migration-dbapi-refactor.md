@@ -26,7 +26,7 @@
 - 2026-12-28 / 計画: 値を内部で無害化する方式（プレースホルダー）は今回入れない。呼び出し側がエスケープ済みの値を渡す取り決めなので、二重エスケープになるため
 - 2026-12-28 / 計画: 1 マイルストーンを 1 PR にする
 
-- 2026-12-29 / 実装: 読んだ行を全部持つ作りをやめ、8MB までにする。1 万件・6KB の本文を 1 行ずつ読むと、最大のメモリが 84MB から 176MB に増え、上限 128MB で止まったため（mysqli の版は通る）。`dataSeek()` を使う箇所は本体に無い
+- 2026-12-28 / 実装: 読んだ行を全部持つ作りをやめ、8MB までにする。1 万件・6KB の本文を 1 行ずつ読むと、最大のメモリが 84MB から 176MB に増え、上限 128MB で止まったため（mysqli の版は通る）。`dataSeek()` を使う箇所は本体に無い
 
 ## Outcomes & Retrospective
 
@@ -98,7 +98,8 @@ DB の構造は変えない。M2 の PR を revert すれば mysqli に戻る。
 
 - Issue: #677
 - PR 1 のブランチ: `refactor/677-dbapi-drop-conn`
-- PR 2 のブランチは PR 1 のマージ後に main から作る
+- PR 1: https://github.com/modxcms-jp/evolution-jp/pull/2469
+- PR 2 のブランチ: `refactor/677-dbapi-pdo`（PR 1 のブランチの上に積む。PR 1 のマージ後に base を main へ替える）
 - `assets/docs/core-issues.md` の「PHP のダンプの書き出し（EvoSqlDump）の設計上の制約」は、この計画では扱わない
 - フェーズ2（新しい API。ORM を意識した設計）は、PR 2 のマージ後に別の Issue に起こす
 

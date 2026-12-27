@@ -194,6 +194,15 @@ function dbreg_cases(): array
             'num_rows' => static function () {
                 return db()->query('SELECT 1')->num_rows;
             },
+            'isset' => static function () {
+                return isset(db()->query('SELECT 1')->num_rows);
+            },
+            'foreach' => static function () {
+                foreach (db()->query('SELECT 1') as $row) {
+                    return $row;
+                }
+                return 'empty';
+            },
         ] as $name => $read) {
             try {
                 $out[$name] = $read();
@@ -332,6 +341,32 @@ function dbreg_cases(): array
             'while_reading' => dbreg_try("SELECT (SELECT id FROM {$table}) AS v"),
             'cleared' => dbreg_try('SELECT 1'),
         ];
+    };
+    // エラーは、次に SQL を流すまで読める（間に escape() などを挟んでも消えない）
+    $cases['error-kept'] = static function () {
+        $error = static function () {
+            return [db()->getLastErrorNo(), db()->getLastError() !== ''];
+        };
+        dbreg_must('INSERT INTO ' . DBREG_KEYS . " (name) VALUES ('dup')");
+        $out = [];
+        db()->query(db()->replaceFullTableName('INSERT INTO ' . DBREG_KEYS . " (name) VALUES ('dup')"), false);
+        $out['affected'] = db()->getAffectedRows();
+        db()->escape("a'b");
+        db()->getVersion();
+        db()->getInsertId();
+        $out['query'] = $error();
+        db()->getValue('SELECT 1');
+        $out['next_query'] = $error();
+        // messageQuit() は、error_reporting の設定が 0 のとき止まらずに戻る
+        $saved = evo()->error_reporting;
+        evo()->error_reporting = 0;
+        try {
+            $out['insert_result'] = db()->insert(['name' => 'dup'], DBREG_KEYS);
+            $out['insert'] = $error();
+        } finally {
+            evo()->error_reporting = $saved;
+        }
+        return $out;
     };
     // 1 回の query() では 1 文しか実行しない
     $cases['multi-statement'] = static function () {

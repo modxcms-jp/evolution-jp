@@ -3,7 +3,7 @@
 /**
  * 行を返す SQL の結果。db() のメソッド（getRow()・count() など）に渡して読む
  */
-final class EvoDbResult
+final class EvoDbResult implements IteratorAggregate
 {
     // mysqli_result にあって、ここには無い名前と、代わりの書き方
     private const REMOVED = [
@@ -41,6 +41,18 @@ final class EvoDbResult
             $name,
             isset(self::REMOVED[$name]) ? ' Use ' . self::REMOVED[$name] . ' instead.' : ''
         ));
+    }
+
+    // isset($rs->num_rows) や empty($rs->num_rows) が、黙って「無い」にならないようにする
+    public function __isset($name)
+    {
+        return isset(self::REMOVED[$name]) ? $this->__get($name) : false;
+    }
+
+    // foreach ($rs as $row) が、黙って 0 件にならないようにする
+    public function getIterator(): Traversable
+    {
+        throw new LogicException('EvoDbResult cannot be used in foreach. Use while ($row = db()->getRow($rs)) instead.');
     }
 
     public function count(): int

@@ -11,7 +11,9 @@ final class EvoPdoMysqlDriver
     /** @var PDO|null */
     private $pdo;
     private $affectedRows = 0;
-    private $connectFailure = '';
+    // 最後の失敗。PDO の errorInfo() は quote() や lastInsertId() でも消えるので、SQL を流すたびに控える
+    private $error = '';
+    private $errorNo = 0;
 
     /**
      * サーバーへつなぐ（DB は選ばない）。
@@ -20,10 +22,10 @@ final class EvoPdoMysqlDriver
     public function connect(string $host, string $port, string $user, string $password, int $timeout = 0): bool
     {
         $this->close();
-        $this->connectFailure = '';
+        $this->setError('', 0);
         // 接続文字列は ; で項目を区切るので、ホスト名やポートから項目を足せないようにする
         if (strpos($host . $port, ';') !== false) {
-            $this->connectFailure = 'Invalid host name';
+            $this->setError('Invalid host name', 0);
             return false;
         }
         $options = [
@@ -48,7 +50,7 @@ final class EvoPdoMysqlDriver
             );
         } catch (PDOException $e) {
             // 例外は、トレースにパスワードが入ることがあるので、外へ渡さず文だけを残す
-            $this->connectFailure = preg_replace('/\ASQLSTATE\[\w+\] (?:\[\d+\] )?/', '', $e->getMessage());
+            $this->setError(preg_replace('/\ASQLSTATE\[\w+\] (?:\[\d+\] )?/', '', $e->getMessage()), 0);
             return false;
         }
         return true;
@@ -69,7 +71,7 @@ final class EvoPdoMysqlDriver
      */
     public function query(string $sql)
     {
-        $statement = $this->pdo->query($sql);
+        $statement = $this->run($sql);
         if ($statement === false) {
             $this->affectedRows = -1;
             return false;
@@ -91,7 +93,7 @@ final class EvoPdoMysqlDriver
 
     public function selectDb(string $name): bool
     {
-        return $this->pdo->query('USE `' . str_replace('`', '``', $name) . '`') !== false;
+        return $this->run('USE `' . str_replace('`', '``', $name) . '`') !== false;
     }
 
     public function insertId(): int
@@ -109,15 +111,12 @@ final class EvoPdoMysqlDriver
      */
     public function error(): string
     {
-        if (!$this->pdo) {
-            return $this->connectFailure;
-        }
-        return (string) ($this->pdo->errorInfo()[2] ?? '');
+        return $this->error;
     }
 
     public function errorNo(): int
     {
-        return $this->pdo ? (int) ($this->pdo->errorInfo()[1] ?? 0) : 0;
+        return $this->errorNo;
     }
 
     public function serverVersion(): string
@@ -128,6 +127,23 @@ final class EvoPdoMysqlDriver
     public function hostInfo(): string
     {
         return (string) $this->pdo->getAttribute(PDO::ATTR_CONNECTION_STATUS);
+    }
+
+    /**
+     * @return PDOStatement|false
+     */
+    private function run(string $sql)
+    {
+        $statement = $this->pdo->query($sql);
+        $info = $statement === false ? $this->pdo->errorInfo() : [];
+        $this->setError((string) ($info[2] ?? ''), (int) ($info[1] ?? 0));
+        return $statement;
+    }
+
+    private function setError(string $message, int $number): void
+    {
+        $this->error = $message;
+        $this->errorNo = $number;
     }
 
     // MySQL 専用の定数。PDO::MYSQL_* は PHP 8.5 で非推奨になり、代わりの Pdo\Mysql は 8.4 からある
