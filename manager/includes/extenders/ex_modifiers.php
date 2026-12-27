@@ -41,6 +41,8 @@ class MODIFIERS
 
     // いま当てている修飾子のタグ（名前:修飾子）。入れ子の分を積み、展開の循環の警告に出す
     private $filterTrail = [];
+    // phxFilter() の入れ子の深さ。1 がいちばん外側のタグ
+    private $tagDepth = 0;
 
     public $key;
     public $value;
@@ -63,46 +65,84 @@ class MODIFIERS
         // id( と id の省略形（:362）で始まる列は値を使わずに文書の項目を読むので、配列のまま当て、値も先に解析しない。
         // 括弧の中が空と評価されたときは、id 修飾子（getValueFromPreset()）が配列なら空を返す
         $this->filterTrail[] = mb_strimwidth("{$key}:{$modifiers}", 0, 100, '…');
-        // 入れ子の呼び出し（引数の中のタグ、修飾子として呼んだスニペットが解析したタグ）は、
-        // 外側の修飾子が使っている途中の値（:show の元の値、条件の積み重ね、スニペットへ渡す参照）を上書きする。
-        // 控えておき、終わったら外側の値に戻す。vars の中身は参照のまま戻るので、外側のスニペットは続けて値を書き換えられる
-        $outerState = count($this->filterTrail) > 1
-            ? [$this->srcValue, $this->condition, $this->vars, $this->conditionUsed]
-            : null;
+        $this->tagDepth++;
+        // 今の状態を引き継いで始める。値と引数の解析の間に動くスニペットには、呼び出し元の条件と参照が見える
+        $state = new ModifierState();
+        $this->saveState($state);
         try {
-            if (!$this->startsWithIdModifier($modifiers)) {
-                if (is_array($value)) {
-                    return '';
-                }
-                $value = $this->parseDocumentSource($value);
-            }
-            $this->srcValue = $value;
-            $modifiers = trim($modifiers);
-            $modifiers = ':' . trim($modifiers, ':');
-            $modifiers = str_replace(["\r\n", "\r"], "\n", $modifiers);
-            $modifiers = $this->splitEachModifiers($modifiers);
-
-            // 引数の [+key+] の値（setModifiersVariable()）は、いちばん外側のタグの引数を読み終えるまで残す。
-            // 入れ子の呼び出しで消すと、外側の残りの引数が読めない。
-            // 入れ子では phx・dummy だけを足す（空のままだと parseText() が引数の [+dummy:…+] を読まない）
-            if ($outerState === null) {
-                $this->placeholders = ['phx' => '', 'dummy' => ''];
-            } else {
-                $this->placeholders += ['phx' => '', 'dummy' => ''];
-            }
-            $this->condition = [];
-            $this->conditionUsed = false;
-            $this->vars = [];
-            $this->vars['name'] = &$key;
-            $value = $this->parsePhx($key, $value, $modifiers, $breakTags);
-            $this->vars = [];
-            return $value;
+            return $this->withState($state, function () use ($key, $value, $modifiers, $breakTags) {
+                return $this->applyModifiers($key, $value, $modifiers, $breakTags);
+            });
         } finally {
-            if ($outerState !== null) {
-                [$this->srcValue, $this->condition, $this->vars, $this->conditionUsed] = $outerState;
-            }
+            $this->tagDepth--;
             array_pop($this->filterTrail);
         }
+    }
+
+    private function applyModifiers($key, $value, $modifiers, $breakTags)
+    {
+        if (!$this->startsWithIdModifier($modifiers)) {
+            if (is_array($value)) {
+                return '';
+            }
+            $value = $this->parseDocumentSource($value);
+        }
+        $this->srcValue = $value;
+        $modifiers = trim($modifiers);
+        $modifiers = ':' . trim($modifiers, ':');
+        $modifiers = str_replace(["\r\n", "\r"], "\n", $modifiers);
+        $modifiers = $this->splitEachModifiers($modifiers);
+
+        // 引数の [+key+] の値（setModifiersVariable()）は、いちばん外側のタグの引数を読み終えるまで残す。
+        // 入れ子の呼び出しで消すと、外側の残りの引数が読めない。
+        // 入れ子では phx・dummy だけを足す（空のままだと parseText() が引数の [+dummy:…+] を読まない）
+        if ($this->tagDepth === 1) {
+            $this->placeholders = ['phx' => '', 'dummy' => ''];
+        } else {
+            $this->placeholders += ['phx' => '', 'dummy' => ''];
+        }
+        $this->condition = [];
+        $this->conditionUsed = false;
+        $this->vars = [];
+        $this->vars['name'] = &$key;
+        $value = $this->parsePhx($key, $value, $modifiers, $breakTags);
+        $this->vars = [];
+        return $value;
+    }
+
+    /**
+     * 処理状態を $state の値にして $fn を動かす。終わったら（例外でも）、$fn のあとの値を $state に書き戻し、外側の値に戻す。
+     * 入れ子の呼び出し（引数の中のタグ、修飾子として呼んだスニペットが解析したタグ）が、
+     * 外側の修飾子が使っている途中の値を上書きしないようにする。
+     * vars の中身は参照のまま戻るので、外側のスニペットは続けて値を書き換えられる
+     */
+    public function withState(ModifierState $state, callable $fn)
+    {
+        $outer = new ModifierState();
+        $this->saveState($outer);
+        $this->loadState($state);
+        try {
+            return $fn();
+        } finally {
+            $this->saveState($state);
+            $this->loadState($outer);
+        }
+    }
+
+    private function saveState(ModifierState $state)
+    {
+        $state->srcValue = $this->srcValue;
+        $state->condition = $this->condition;
+        $state->conditionUsed = $this->conditionUsed;
+        $state->vars = $this->vars;
+    }
+
+    private function loadState(ModifierState $state)
+    {
+        $this->srcValue = $state->srcValue;
+        $this->condition = $state->condition;
+        $this->conditionUsed = $state->conditionUsed;
+        $this->vars = $state->vars;
     }
 
     private function startsWithIdModifier($modifiers)
@@ -253,21 +293,25 @@ class MODIFIERS
             $value = evo()->documentIdentifier;
         }
         $cmd = $this->normalizeCmd($this->parseDocumentSource($cmd), $opt);
-        if ($this->snippet_exists($cmd)) {
-            $value = $this->getValueFromPHP($key, $value, $cmd, $opt);
-        } elseif ($this->chunk_exists($cmd)) {
-            if (strlen(trim($value))) {
-                $value = $this->getValueFromHTML($key, $value, $cmd, $opt);
-            }
-        } else {
-            $value = $this->getValueFromPreset($key, $value, $cmd, $opt);
-        }
+        $value = $this->runModifier($key, $value, $cmd, $opt);
 
         if ($value === null) {
             return '';
         }
 
         return str_replace('[+key+]', $key, $value);
+    }
+
+    // 独自のスニペット、チャンク、組み込みの順に探して当てる
+    private function runModifier($key, $value, $cmd, $opt)
+    {
+        if ($this->snippet_exists($cmd)) {
+            return $this->getValueFromPHP($key, $value, $cmd, $opt);
+        }
+        if ($this->chunk_exists($cmd)) {
+            return strlen(trim($value)) ? $this->getValueFromHTML($key, $value, $cmd, $opt) : $value;
+        }
+        return $this->getValueFromPreset($key, $value, $cmd, $opt);
     }
 
     // 修飾子の名前を Filter() で振り分ける形にそろえる。数字だけの名前（:5 や :1/5）は、id で文書を指す id 修飾子になる

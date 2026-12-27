@@ -243,3 +243,16 @@ class ModifierSyntax
         return $len;
     }
 }
+
+// 修飾子の列を当てる間の処理状態。MODIFIERS::withState() で入れ替える
+class ModifierState
+{
+    // :show・:this が返す元の値
+    public $srcValue;
+    // 条件の修飾子が積んだ結果
+    public $condition = [];
+    // :show・:this・:then・:else が今の条件を使ったあとか
+    public $conditionUsed = false;
+    // スニペットが参照で書き換えられる値
+    public $vars = [];
+}
