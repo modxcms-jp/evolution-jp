@@ -172,8 +172,8 @@ async function waitForIdle(page, { timeoutMs = 15000, quietMs = 500 } = {}) {
 }
 
 // 管理画面は Accept-Language が無いと 404 を返すため、必ず付ける
-async function newPage(browser) {
-    const ctx = await browser.newContext({ locale: 'ja-JP', extraHTTPHeaders: { 'Accept-Language': 'ja' } });
+async function newPage(browser, options = {}) {
+    const ctx = await browser.newContext({ locale: 'ja-JP', extraHTTPHeaders: { 'Accept-Language': 'ja' }, ...options });
     trackRequests(ctx);
     if (failureDir) {
         trackTraffic(ctx);

@@ -161,7 +161,7 @@ class EvoBackupManager
     {
         return array_map(
             [EvoDbTables::class, 'name'],
-            ['event_log', 'manager_log', 'manager_login_log', 'manager_login_tokens', 'system_cache']
+            ['access_log', 'event_log', 'manager_log', 'manager_login_log', 'manager_login_tokens', 'system_cache']
         );
     }
 

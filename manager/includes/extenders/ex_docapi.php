@@ -1376,6 +1376,7 @@ class DocAPI
             $result = (bool)db()->delete($content, sprintf('id IN (%s) AND deleted=1', implode(',', array_map('intval', $ids))));
         }
         if ($result) {
+            EvoAccessLog::detachDeletedDocuments($ids);
             evo()->invokeEvent('OnEmptyTrash', evo()->event->vars);
         }
         evo()->event->vars = [];

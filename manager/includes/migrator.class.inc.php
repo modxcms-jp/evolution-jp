@@ -185,6 +185,7 @@ class EvoMigrator
     public static function coreTables(): array
     {
         return [
+            'access_log',
             'active_users',
             'categories',
             'document_groups',

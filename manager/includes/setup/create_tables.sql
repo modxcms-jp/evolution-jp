@@ -1,6 +1,24 @@
 -- MODX Database Script for New/Upgrade Installations
 -- MODX was created By Raymond Irving - Nov 2004
 
+CREATE TABLE IF NOT EXISTS `{PREFIX}access_log`
+(
+    `id`          bigint(20) unsigned  NOT NULL AUTO_INCREMENT,
+    `accessed_at` datetime             NOT NULL COMMENT 'In the time zone of the site',
+    `document_id` int(10)                       DEFAULT NULL COMMENT 'NULL when no resource was shown',
+    `path`        varchar(1000)        NOT NULL COMMENT 'Without the query string',
+    `status_code` smallint(5) unsigned NOT NULL DEFAULT '200',
+    `referer`     varchar(1000)        NOT NULL DEFAULT '' COMMENT 'A path for pages of this site, otherwise a URL',
+    `user_agent`  varchar(255)         NOT NULL DEFAULT '',
+    `ip_address`  varchar(45)                   DEFAULT NULL COMMENT 'NULL when not recorded',
+    `visitor_id`  char(32)                      DEFAULT NULL COMMENT 'NULL when not recorded',
+    `is_bot`      tinyint(1) unsigned  NOT NULL DEFAULT '0',
+    PRIMARY KEY (`id`),
+    KEY `accessed_at` (`accessed_at`),
+    KEY `document_accessed` (`document_id`, `accessed_at`),
+    KEY `status_accessed` (`status_code`, `accessed_at`, `is_bot`, `document_id`)
+) {TABLE_OPTION} COMMENT ='Contains a record of each page view of the public site.';
+
 CREATE TABLE IF NOT EXISTS `{PREFIX}active_users`
 (
     `internalKey` int(9)      NOT NULL DEFAULT '0',

@@ -95,11 +95,36 @@ return [
                         'attr' => ['id' => 'site_slogan', 'style' => 'display:block;width:300px;height:4em;'],
                         'desc' => lang('site_slogan_message'),
                     ],
+                ],
+            ],
+            [
+                'title' => lang('settings_section_access_log'),
+                'rows' => [
                     [
                         'key' => 'track_visitors',
                         'type' => 'yesno',
                         'label' => lang('track_visitors_title'),
                         'desc' => lang('track_visitors_message'),
+                    ],
+                    [
+                        'key' => 'access_log_keep_days',
+                        'type' => 'text',
+                        'size' => 5,
+                        'label' => lang('access_log_keep_days_title'),
+                        'desc' => lang('access_log_keep_days_message'),
+                        'after' => lang('access_log_keep_days_unit'),
+                    ],
+                    [
+                        'key' => 'access_log_ip',
+                        'type' => 'yesno',
+                        'label' => lang('access_log_ip_title'),
+                        'desc' => lang('access_log_ip_message'),
+                    ],
+                    [
+                        'key' => 'access_log_visitor',
+                        'type' => 'yesno',
+                        'label' => lang('access_log_visitor_title'),
+                        'desc' => lang('access_log_visitor_message'),
                     ],
                 ],
             ],

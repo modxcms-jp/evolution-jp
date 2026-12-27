@@ -164,6 +164,15 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | ログイン状態の維持のトークンを発行・取り消す・自動でログインする | `EvoRememberLogin::issue($userId)`・`forget()`・`revokeAll($userId)`・`attempt()` | 管理画面のユーザーだけ。https のときだけ働く（`EvoRememberLogin::enabled()`）。パスワードの変更・ブロック・削除では `revokeAll()`、自分のセッションを続けるときは先に `forget()`。`remember-login.md` |
 | 管理画面へのログインの IP・曜日の制限を確かめる | `managerLoginRestriction($allowedIp, $allowedDays, $remoteAddr, $weekday)` | フォームのログインとトークンのログインが共通で使う。ブロックは `isUserBlocked()`。トークン側の入口は `managerLoginDenialReason($userId)` |
 
+## アクセスログを扱う
+
+使い方の正本は各クラスの docblock と `assets/docs/access-log.md`。
+
+| やりたいこと | 使うもの | 違い・注意 |
+| --- | --- | --- |
+| 公開側のアクセスを 1 行記録する（ダウンロードなど、ページの表示でないもの） | `EvoAccessLog::record($access)` | ページの表示は本体が記録するので呼ばない。設定が「いいえ」なら何もしない |
+| 日ごとの表示回数・よく見られたリソース・見つからなかったページ | `EvoAccessAnalytics::daily()`・`popular()`・`notFound()` | 見せてよい範囲は決めない。`$visible` に `site_content`（別名 `sc`）の条件を渡す |
+
 ## ログイン履歴を扱う
 
 使い方の正本は `EvoLoginLog` の docblock と `assets/docs/login-history.md`。

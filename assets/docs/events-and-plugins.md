@@ -16,7 +16,7 @@
 2. `OnLoadWebPageCache`: キャッシュ済みページを利用する前に発火し、キャッシュ参照を抑止する機会を提供します。
 3. `OnLoadWebDocument`: ドキュメントオブジェクトが構築された直後で、テンプレート解析の前に実行されます。
 4. `OnParseDocument`: `parseDocumentSource()` の各ループで呼ばれ、`documentOutput` を検査・変更できます。
-5. `OnLogPageHit`: 訪問ログ取得が有効な場合に `outputContent()` 内で呼び出されます。
+5. `OnLogPageHit`: 訪問ログ取得が有効な場合に `outputContent()` 内で呼び出されます。フルページキャッシュと 304 の応答では呼ばれません（本体のアクセスログは別の方法で記録します。`access-log.md`）。
 6. `OnWebPagePrerender`: レスポンス出力の直前で、最終的なプレースホルダー調整に対応します。
 7. `OnBeforeSaveWebPageCache`: `postProcess()` 内でキャッシュ書き込みの前に呼ばれ、キャッシュ処理をスキップする判断を行えます。
 8. `OnWebPageComplete`: レスポンス完了後、静的キャッシュ経由のショートサーキットも含めて発火します。

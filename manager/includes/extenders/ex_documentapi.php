@@ -856,6 +856,7 @@ SQL_QUERY;
             //tvの削除 -> content削除
             db()->delete('[+prefix+]site_tmplvar_contentvalues', "contentid IN $inList");
             $rs = db()->delete('[+prefix+]site_content', "id IN $inList");
+            EvoAccessLog::detachDeletedDocuments($target);
 
             if ($rs !== false && $clearCache) {
                 evo()->clearCache();

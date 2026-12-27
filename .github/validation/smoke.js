@@ -2806,6 +2806,130 @@ function check(name, ok, detail = '') {
             }
         }
 
+        // 2-2m4. アクセスログ（access_log.class.inc.php）。キャッシュの方式ごとに、ログインしていない訪問者の表示だけを残す
+        {
+            const [visible, uncounted, report, purge] = [99977, 99978, 99979, 99980];
+            const docs = `${config.tablePrefix}site_content`;
+            const log = `${config.tablePrefix}access_log`;
+            const snippets = `${config.tablePrefix}site_snippets`;
+            const settings = `${config.tablePrefix}system_settings`;
+            const kept = ['track_visitors', 'cache_type', 'access_log_ip', 'access_log_visitor', 'access_log_keep_days']
+                .map(name => [name, sql(`SELECT setting_value FROM ${settings} WHERE setting_name='${name}'`).trim()]);
+            const lastId = Number(sql(`SELECT COALESCE(MAX(id),0) FROM ${log}`));
+            const set = (name, value) => sql(`REPLACE INTO ${settings} VALUES ('${name}','${value}')`);
+            const count = (where = '1=1') => Number(sql(`SELECT COUNT(*) FROM ${log} WHERE id>${lastId} AND ${where}`));
+            const userAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
+            const visitor = await newPage(browser, { userAgent });
+            // 開いて、知らせがあれば届くまで待つ。知らせの応答の状態（無ければ 0）を返す
+            const visit = async (target, path) => {
+                const beacon = target.waitForResponse(r => r.url().includes('get=evo-view'), { timeout: 1500 }).then(r => r.status(), () => 0);
+                await target.goto(config.base + '/' + path);
+                return beacon;
+            };
+            const own = { Origin: config.base };
+            const send = (form, headers = own) => visitor.request.post(config.base + '/index.php?get=evo-view', { form, headers });
+            const row = (id, donthit, content) => `(${id},'document','text/html','smokeview${id}','','smokeview${id}',0,1,0,'<html><body>${content}</body></html>',0,1,${donthit})`;
+            sql(`REPLACE INTO ${docs} (id,type,contentType,pagetitle,longtitle,alias,parent,published,deleted,content,template,cacheable,donthit) VALUES `
+                + [row(visible, 0, 'view'), row(uncounted, 1, 'view'), row(report, 1, '[!SmokeAccessReport!]'), row(purge, 1, '[!SmokeAccessPurge!]')].join(','));
+            sql(`DELETE FROM ${snippets} WHERE name LIKE 'SmokeAccess%'`);
+            sql(`INSERT INTO ${snippets} (name,description,snippet) VALUES `
+                + `('SmokeAccessReport','','return \\'<pre>\\' . hsc(json_encode([\\'daily\\' => EvoAccessAnalytics::daily(30, time()), \\'visible\\' => EvoAccessAnalytics::daily(30, time(), \\'sc.published=1\\'), \\'popular\\' => EvoAccessAnalytics::popular(30, 5, time(), \\'sc.published=1\\'), \\'notFound\\' => EvoAccessAnalytics::notFound(30, 5, time())])) . \\'</pre>\\';'),`
+                + `('SmokeAccessPurge','','evo()->loadExtension(\\'DocAPI\\'); return evo()->doc->purge([${visible}]) ? \\'purged\\' : \\'\\';')`);
+            ['access_log_ip', 'access_log_visitor'].forEach(name => set(name, '0'));
+            set('access_log_keep_days', '90');
+            set('track_visitors', '1');
+            try {
+                const results = {};
+                for (const type of ['0', '1', '2']) {
+                    set('cache_type', type);
+                    await refreshCache(page);
+                    const before = count(`document_id=${visible}`);
+                    // 先に管理者が開いて、キャッシュを作る
+                    const byManager = await visit(page, `index.php?id=${visible}`);
+                    const first = await visit(visitor, `smokeview${visible}.html?token=secret`);
+                    const second = await visit(visitor, `smokeview${visible}.html?token=secret`);
+                    results[type] = [byManager, first, second, count(`document_id=${visible}`) - before];
+                }
+                check('アクセスログ: キャッシュの方式 0・1・2 とも、訪問者の表示だけを 1 行ずつ残す', Object.values(results).every(r => r.join() === '0,204,204,2'), JSON.stringify(results));
+
+                const columns = sql(`SELECT DISTINCT CONCAT_WS('|',path,status_code,referer,user_agent,COALESCE(ip_address,'NULL'),COALESCE(visitor_id,'NULL'),is_bot) FROM ${log} WHERE id>${lastId}`);
+                check('アクセスログ: クエリを残さず、IP アドレスと訪問者の識別子は既定で残さない',
+                    columns === `/smokeview${visible}.html|200||${userAgent}|NULL|NULL|0`, columns);
+
+                const total = count();
+                const excluded = await visit(visitor, `smokeview${uncounted}.html`);
+                await send({ id: visible, path: '/x' }, { Origin: 'https://example.com' });
+                await send({ id: uncounted, path: '/x' });
+                await send({ id: 99999999, path: '/x' });
+                await send({ id: visible, path: 'https://example.com/' });
+                await send({ id: visible });
+                const rejected = count() - total;
+                const byGet = (await visitor.request.get(config.base + '/index.php?get=evo-view')).status();
+                await Promise.all([...Array(20)].map(() => send({ id: visible, path: '/many' })));
+                check('アクセスログ: 記録しないリソース・ほかのサイト・無い ID・URL の無い知らせは残さず、同時の 20 件は全部残す', excluded === 0 && rejected === 0 && byGet === 405 && count("path='/many'") === 20,
+                    JSON.stringify({ excluded, rejected, byGet, added: count("path='/many'") }));
+
+                // 見つからなかったページ。サイトの中のリンクから 1 回、直接 1 回開く
+                await visitor.goto(`${config.base}/smokeview${visible}.html`);
+                await visitor.evaluate(() => { const a = document.createElement('a'); a.href = '/smokeview-%E7%84%A1%E3%81%84.html?mail=x'; a.textContent = 'go'; document.body.append(a); });
+                const linked = visitor.waitForResponse(r => r.url().includes('get=evo-view') && r.request().postData().includes('E7%2584%25A1'));
+                await visitor.click('text=go');
+                await linked;
+                await visit(visitor, 'smokeview-%E7%84%A1%E3%81%84.html');
+                await visit(page, 'smokeview-%E7%84%A1%E3%81%84.html');
+                // ボットと名乗ったものは残すが、集計には入れない
+                await visitor.request.post(config.base + '/index.php?get=evo-view', { form: { path: '/smokeview-bot.html' }, headers: { ...own, 'User-Agent': 'Googlebot/2.1' } });
+                await visitor.goto(`${config.base}/smokeview${report}.html`);
+                const data = JSON.parse(await visitor.locator('pre').textContent());
+                const popular = data.popular.find(r => Number(r.id) === visible);
+                const lost = data.notFound.find(r => r.path === '/smokeview-%E7%84%A1%E3%81%84.html');
+                check('アクセスログ: スニペットから、日ごと・よく見られたリソース・見つからなかったページを集計できる',
+                    Object.values(data.daily).pop() >= 26 && Object.values(data.visible).pop() === Object.values(data.daily).pop() && popular && Number(popular.total) === count(`document_id=${visible}`)
+                    && lost && Number(lost.total) === 2 && lost.source === `/smokeview${visible}.html`
+                    && count("path='/smokeview-bot.html' AND is_bot=1 AND status_code=404") === 1 && !data.notFound.some(r => r.path === '/smokeview-bot.html'), JSON.stringify(data));
+
+                // 識別子は cookie だけに持たせる。cookie を返さない知らせが続いても、セッションのファイルは増えない
+                ['access_log_ip', 'access_log_visitor'].forEach(name => set(name, '1'));
+                await refreshCache(page);
+                await visit(visitor, `smokeview${visible}.html`);
+                await visit(visitor, `smokeview${visible}.html`);
+                const cookie = (await visitor.context().cookies()).find(c => c.name === 'evo_visitor') || {};
+                const identified = count(`visitor_id='${cookie.value}' AND ip_address<>''`);
+                const sessions = () => appExec(['sh', '-c', 'ls /tmp | grep -c ^sess_ || true']).toString().trim();
+                const before = sessions();
+                const guest = await newPage(browser, { userAgent });
+                for (let i = 0; i < 10; i++) {
+                    await guest.context().clearCookies();
+                    await guest.request.post(config.base + '/index.php?get=evo-view', { form: { id: String(visible), path: '/guest' }, headers: own });
+                }
+                await guest.context().close();
+                const after = sessions();
+                set('access_log_visitor', '0');
+                await refreshCache(page);
+                await visit(visitor, `smokeview${visible}.html`);
+                const removed = !(await visitor.context().cookies()).some(c => c.name === 'evo_visitor');
+                check('アクセスログ: 訪問者の識別子は cookie に持たせ、セッションのファイルを増やさない。設定を戻すと cookie も消える',
+                    cookie.httpOnly && identified === 2 && count("path='/guest' AND visitor_id IS NOT NULL") === 10 && before === after && removed,
+                    JSON.stringify({ cookie, identified, before, after, removed }));
+
+                // 完全に削除したリソースの行は残し、結び付きだけを外す
+                const linkedRows = count(`document_id=${visible}`);
+                const all = count();
+                sql(`UPDATE ${docs} SET deleted=1 WHERE id=${visible}`);
+                await visitor.goto(`${config.base}/smokeview${purge}.html`);
+                const purged = await visitor.locator('body').textContent();
+                check('アクセスログ: リソースを完全に削除すると、行を残して ID との結び付きを外す',
+                    linkedRows > 0 && purged.includes('purged') && count(`document_id=${visible}`) === 0 && count() === all, JSON.stringify({ linkedRows, purged, all, now: count() }));
+            } finally {
+                await visitor.context().close();
+                kept.forEach(([name, value]) => value === '' ? sql(`DELETE FROM ${settings} WHERE setting_name='${name}'`) : set(name, value));
+                sql(`DELETE FROM ${docs} WHERE id IN (${visible},${uncounted},${report},${purge})`);
+                sql(`DELETE FROM ${snippets} WHERE name LIKE 'SmokeAccess%'`);
+                sql(`DELETE FROM ${log} WHERE id>${lastId}`);
+                await refreshCache(page);
+            }
+        }
+
         // 2-2n. 保存のエラーで入力を戻した画面は、documentDirty が true になる
         {
             const screens = [

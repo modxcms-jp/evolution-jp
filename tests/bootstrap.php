@@ -21,6 +21,8 @@ require_once $includes . 'controls/list_selection.class.php';
 require_once $includes . 'controls/resource_icon.class.php';
 require_once $includes . 'controls/command_palette.class.php';
 require_once $includes . 'controls/resource_search.class.php';
+require_once $includes . 'access_beacon.class.inc.php';
+require_once $includes . 'access_analytics.class.inc.php';
 require_once $includes . 'htaccess.class.inc.php';
 require_once $includes . 'config_file.class.inc.php';
 require_once $includes . 'migrator.class.inc.php';

@@ -124,6 +124,7 @@ final class EvoDbTables
     public static function truncatable(): array
     {
         return [
+            self::name('access_log'),
             self::name('event_log'),
             self::name('manager_log'),
         ];

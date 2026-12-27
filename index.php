@@ -164,6 +164,12 @@ if (isset($error_reporting)) {
 if (evo()->isFrontend()) {
     include_once MODX_MANAGER_PATH . 'includes/update_guard.php';
     evo_guard_update_pending($modx);
+
+    // 表示されたページからの知らせ（アクセスログ）。ページは作らずに記録だけで終わる
+    if (get_strvar('get') === EvoAccessBeacon::ENDPOINT) {
+        EvoAccessBeacon::handleRequest();
+        return;
+    }
 }
 
 require_once MODX_BASE_PATH . 'manager/includes/frontend_error_log.inc.php';
