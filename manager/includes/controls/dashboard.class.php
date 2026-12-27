@@ -6,12 +6,14 @@
  *
  * カードの項目:
  * - title: 見出し（エスケープ前）
- * - column: 置く場所。top（全幅。上）・main（広い列）・side（狭い列）・bottom（全幅。下）
+ * - size: 大きさ。登録した順に並べ、行の余りは同じ行のカードが広がって埋める
+ *   - full: 1 行の全部 / large: 主役。1 行の 3 分の 2 / half: 半分（既定） / small: 3 分の 1
+ *   - info: 補足。枠を付けず、ほかのカードの下にまとめて並べる
+ *   - bar: 枠も見出しも付けず、いちばん上の行に置く
  * - body: 中身の HTML を返す処理。空を返すと、枠ごと出さない
  * - allowed: 今の利用者に出してよいか（既定は true）
  * - link: 見出しの右のリンク ['url' => URL, 'label' => 文言]（エスケープ前。省略可）
  * - hideable: 利用者が「表示する項目」で隠せるか（既定は、title があれば true）
- * - closable: 見出しに、隠すための × を付けるか（既定は false）
  *
  * 資料は assets/docs/dashboard.md
  */
@@ -20,7 +22,7 @@ final class ManagerDashboard
     /** 利用者が隠したカードの名前（, 区切り）を持つ、個人の設定（user_settings）の名前 */
     public const HIDDEN_SETTING = 'dashboard_hidden';
 
-    private const COLUMNS = ['top', 'main', 'side', 'bottom'];
+    private const SIZES = ['full', 'large', 'half', 'small', 'info', 'bar'];
 
     private const NAME = '/\A[a-z][a-z0-9_-]*\z/';
 
@@ -51,16 +53,16 @@ final class ManagerDashboard
      * カードを足す。同じ名前のカードは置き換える
      *
      * @param string $name 英小文字で始まる、英小文字・数字・_・- の名前
-     * @throws InvalidArgumentException 名前か置く場所が正しくないとき
+     * @throws InvalidArgumentException 名前か大きさが正しくないとき
      */
     public function add(string $name, array $card): void
     {
-        $card += ['title' => '', 'column' => 'main', 'allowed' => true, 'link' => null, 'closable' => false];
+        $card += ['title' => '', 'size' => 'half', 'allowed' => true, 'link' => null];
         $card += ['hideable' => $card['title'] !== ''];
         if (!preg_match(self::NAME, $name)) {
             throw new InvalidArgumentException("Invalid dashboard card name: {$name}");
         }
-        if (!in_array($card['column'], self::COLUMNS, true) || !is_callable($card['body'] ?? null)) {
+        if (!in_array($card['size'], self::SIZES, true) || !is_callable($card['body'] ?? null)) {
             throw new InvalidArgumentException("Invalid dashboard card: {$name}");
         }
         $this->cards[$name] = $card;
@@ -82,10 +84,10 @@ final class ManagerDashboard
         }, $html);
     }
 
-    /** 列に並べたカードの HTML。$except の名前のカードは除く */
+    /** 並べたカードの HTML。$except の名前のカードは除く */
     private function all(array $except): string
     {
-        $columns = array_fill_keys(self::COLUMNS, '');
+        $zones = ['bar' => '', 'grid' => '', 'info' => ''];
         $cards = array_filter(array_diff_key($this->cards, array_flip($except)), static function (array $card): bool {
             return (bool)$card['allowed'];
         });
@@ -94,15 +96,16 @@ final class ManagerDashboard
             if ($card['hideable'] && in_array($name, $this->hidden, true)) {
                 continue;
             }
-            $columns[$card['column']] .= $this->card($name, (bool)$card['closable']);
+            $zones[isset($zones[$card['size']]) ? $card['size'] : 'grid'] .= $this->card($name);
         }
+        $zones['bar'] .= $options;
         $html = '';
-        foreach ($columns as $column => $cards) {
-            if ($cards !== '') {
-                $html .= "<div class=\"dashboard__{$column}\">{$cards}</div>";
+        foreach ($zones as $zone => $content) {
+            if ($content !== '') {
+                $html .= "<div class=\"dashboard__{$zone}\">{$content}</div>";
             }
         }
-        return $options . $html === '' ? '' : "<div class=\"dashboard\">{$options}<div class=\"dashboard__grid\">{$html}</div></div>";
+        return $html === '' ? '' : "<div class=\"dashboard\">{$html}</div>";
     }
 
     /**
@@ -125,7 +128,7 @@ final class ManagerDashboard
             );
         }
         return $items === '' ? '' : sprintf(
-            '<details class="dashboard-options"><summary>%s</summary><form method="post" action="%s"><ul>%s</ul><button type="submit" class="button primary">%s</button></form></details>',
+            '<details class="dashboard-menu dashboard-options" name="dashboard-menu"><summary>%s</summary><form class="dashboard-menu__panel" method="post" action="%s"><ul>%s</ul><button type="submit" class="button primary">%s</button></form></details>',
             hsc(lang('dashboard_options')),
             self::SAVE_URL,
             $items,
@@ -133,20 +136,8 @@ final class ManagerDashboard
         );
     }
 
-    /** カードを隠す × */
-    private static function closeButton(string $name, string $title): string
-    {
-        return sprintf(
-            '<form class="dashboard-card__close" method="post" action="%s"><input type="hidden" name="cards[]" value="%s">'
-            . '<button type="submit" aria-label="%3$s" title="%3$s">×</button></form>',
-            self::SAVE_URL,
-            $name,
-            hsc(sprintf(lang('dashboard_hide_card'), $title))
-        );
-    }
-
     /** 1 枚の HTML。登録されていない・出してよくない・中身が無いカードは空 */
-    private function card(string $name, bool $withClose = false): string
+    private function card(string $name): string
     {
         $card = $this->cards[$name] ?? null;
         if (!$card || !$card['allowed']) {
@@ -179,14 +170,15 @@ final class ManagerDashboard
         $link = $card['link']
             ? sprintf('<a class="dashboard-card__more" href="%s">%s</a>', hsc($card['link']['url']), hsc($card['link']['label']))
             : '';
-        if ($withClose) {
-            $link .= self::closeButton($name, $card['title']);
+        if ($card['size'] === 'bar') {
+            return "<div class=\"dashboard-bar\" data-dashboard-card=\"{$name}\">{$body}</div>";
         }
         $title = $card['title'] === ''
             ? ''
             : sprintf('<div class="sectionHeader"><h2 class="dashboard-card__title">%s</h2>%s</div>', hsc($card['title']), $link);
         return sprintf(
-            '<section class="section dashboard-card" data-dashboard-card="%s">%s<div class="sectionBody">%s</div></section>',
+            '<section class="section dashboard-card dashboard-card--%s" data-dashboard-card="%s">%s<div class="sectionBody">%s</div></section>',
+            $card['size'],
             $name,
             $title,
             $body

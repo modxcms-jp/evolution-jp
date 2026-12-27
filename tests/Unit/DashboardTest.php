@@ -25,8 +25,8 @@ final class DashboardTest extends TestCase
     private static function dashboard(array &$built = []): ManagerDashboard
     {
         $dashboard = new ManagerDashboard();
-        foreach (['one' => 'main', 'two' => 'side', 'empty' => 'side'] as $name => $column) {
-            $dashboard->add($name, ['column' => $column, 'body' => static function () use ($name, &$built): string {
+        foreach (['one' => 'large', 'two' => 'info', 'empty' => 'half'] as $name => $size) {
+            $dashboard->add($name, ['size' => $size, 'body' => static function () use ($name, &$built): string {
                 $built[] = $name;
                 return $name === 'empty' ? " \n" : "body-{$name} [+dashboard.two+]";
             }]);
@@ -42,7 +42,8 @@ final class DashboardTest extends TestCase
         $html = self::dashboard()->mergeInto('<p>[+dashboard+]</p>');
 
         $this->assertSame(2, substr_count($html, 'data-dashboard-card='));
-        $this->assertStringContainsString('dashboard__main', $html);
+        $this->assertStringContainsString('dashboard__grid', $html);
+        $this->assertStringContainsString('dashboard__info', $html);
         // カードの中身に書かれたプレースホルダは、もう一度置き換えない
         $this->assertStringContainsString('body-one [+dashboard.two+]', $html);
     }
@@ -88,22 +89,22 @@ final class DashboardTest extends TestCase
         $this->assertSame(['one'], ManagerDashboard::parseNames('one,,<x>,one'));
     }
 
-    public function testCloseButtonOnlyForCardsUsersCanHide(): void
+    public function testBarHasNoFrame(): void
     {
         $dashboard = new ManagerDashboard();
-        $dashboard->add('one', ['title' => 'one', 'closable' => true, 'body' => static function (): string {
+        $dashboard->add('one', ['title' => 'one', 'size' => 'bar', 'body' => static function (): string {
             return 'body';
         }]);
 
-        $this->assertStringContainsString('dashboard-card__close', $dashboard->mergeInto('[+dashboard+]'));
-        // テンプレートに 1 枚で置いたカードは隠せないので、× を付けない
-        $this->assertStringNotContainsString('dashboard-card__close', $dashboard->mergeInto('[+dashboard.one+]'));
+        $this->assertSame('<div class="dashboard-bar" data-dashboard-card="one">body</div>', $dashboard->mergeInto('[+dashboard.one+]'));
+        // 見出しは「表示する項目」の名前に使う
+        $this->assertStringContainsString('value="one" checked>one</label>', $dashboard->mergeInto('[+dashboard+]'));
     }
 
-    public function testRejectsUnknownColumn(): void
+    public function testRejectsUnknownSize(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        (new ManagerDashboard())->add('x', ['column' => 'left', 'body' => 'time']);
+        (new ManagerDashboard())->add('x', ['size' => 'huge', 'body' => 'time']);
     }
 
     private function writeLog(string $date, array $entries): void

@@ -191,13 +191,13 @@ if ($welcome_tpl !== file_get_contents(MODX_MANAGER_PATH . 'media/style/common/w
     }
 }
 // プラグインが返した HTML を、テンプレートが自分で置いていなければカードにする
-foreach (['OnManagerWelcomeHome' => 'main', 'OnManagerWelcomeRender' => 'bottom'] as $event => $column) {
+foreach (['OnManagerWelcomeHome', 'OnManagerWelcomeRender'] as $event) {
     $output = (string)$modx->getPlaceholder($event);
     if ($output === '' || strpos($welcome_tpl, "[+{$event}+]") !== false) {
         continue;
     }
     $dashboard->add('plugin-' . strtolower(substr($event, strlen('OnManagerWelcome'))), [
-        'column' => $column,
+        'size' => 'full',
         'body' => static function () use ($output): string {
             return evo()->parseDocumentSource($output);
         },

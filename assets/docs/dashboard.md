@@ -4,7 +4,19 @@
 
 ## カード
 
-標準のカードは `ManagerDashboardCards::register()`（`manager/includes/controls/dashboard_cards.class.php`）の表 1 か所で、並び・置く場所・権限を決める。サイトの状況を見せるカードの中身は `ManagerDashboardSiteCards`（`manager/includes/controls/dashboard_site_cards.class.php`）にある。枠と見出しは `.section`（`theme-variables.md` の「セクション」）をそのまま使う。
+標準のカードは `ManagerDashboardCards::register()`（`manager/includes/controls/dashboard_cards.class.php`）の表 1 か所で、並び・大きさ・権限を決める。サイトの状況を見せるカードの中身は `ManagerDashboardSiteCards`（`manager/includes/controls/dashboard_site_cards.class.php`）にある。地・枠・影の色は、テーマの `.section` の変数（`theme-variables.md` の「セクション」）から取る。
+
+大きさ（`size`）で強弱を付ける。全部を同じ見た目で並べない。
+
+| `size` | 使いどころ |
+| --- | --- |
+| `large` | 主役。大きい数字とグラフ。1 画面に 1 枚だけ。標準ではアクセスの推移（数えていないサイトでは更新の推移） |
+| `half`（既定）・`small` | 一覧と割合。`small` は `large` の横に置く |
+| `info` | 補足。枠を付けず、いちばん下にまとめて並べる。自分の情報・システム情報など、毎日は見ないもの |
+| `full` | 1 行の全部 |
+| `bar` | 枠も見出しも無い、いちばん上の行。操作のボタン用 |
+
+カードは登録した順に並び、行の余りは同じ行のカードが広がって埋める。権限や設定でカードが減っても、片側に空白を残さない。
 
 足す・直すときの決まり:
 
@@ -18,8 +30,7 @@
 
 利用者は「表示する項目」で、自分のダッシュボードに出すカードを選べる。隠したカードの名前だけを、個人の設定 `dashboard_hidden`（`user_settings`。`,` 区切り）に保存する。後から増えたカードは、はじめから出る。
 
-- 隠せないカードは `hideable` を `false` にする。標準では「確認が必要なこと」だけ（警告に気づけなくなるため）
-- `closable` を `true` にすると、見出しに × が付く。隠したあとは「表示する項目」から戻せる
+- 隠せないカードは `hideable` を `false` にする。標準ではエラーと設定の警告（`attention`）だけ（気づけなくなるため）
 - テンプレートに `[+dashboard.<名前>+]` で 1 枚ずつ置いたカードは、選ぶ対象にしない
 
 ## プラグインからカードを足す
@@ -29,7 +40,7 @@
 ```php
 $dashboard->add('orders', [
     'title' => '未対応の注文',
-    'column' => 'side',
+    'size' => 'small',
     'allowed' => evo()->hasPermission('exec_module'),
     'link' => ['url' => 'index.php?a=112&id=3', 'label' => '一覧を見る'],
     'body' => function () {
@@ -47,8 +58,9 @@ $dashboard->add('orders', [
 
 `ManagerDashboardChart`（`manager/includes/controls/dashboard_chart.class.php`）が PHP で SVG を描く。JS もライブラリも使わない。
 
+- 主役のグラフは `$lead` を `true` にして大きく出し、上に合計の数字を置く
 - 使い分け: 全体に占める割合は `donut()`、保存した回数のような日ごとの量は `bars()`、アクセスのように増え減りの流れを見るものは `line()`
-- 色は `manager/media/style/common/dashboard.css` の `--chart-*`。主な色（`--color-primary`）と、どのテーマの主な色とも見分けられる色で作ってある。色を足すときは、7 テーマの主な色との組で、色覚の違いでも見分けられることを計算で確かめる
+- 色は `manager/media/style/common/dashboard.css` の `--chart-*`。リンクの色（`--color-link`）と、どのテーマのリンクの色とも見分けられる色で作ってある（`--color-primary` は、テーマによって暗く沈むので使わない）。色を足すときは、7 テーマのリンクの色との組で、色覚の違いでも見分けられることを計算で確かめる
 - 色だけに頼らない。割合は凡例に件数を、推移は「数値を表で見る」に同じ数値を出す
 
 ## 管理操作ログからの集計
@@ -59,7 +71,7 @@ $dashboard->add('orders', [
 - 新規の保存はログに ID が残らないので、よく使うフォルダーは、作成者（`createdby`）でも数える
 - 「更新の推移」は、管理操作ログの権限（`logs`）が無い利用者には、自分の保存だけを出す
 
-アクセスの推移・よく見られたリソース・見つからなかったページは、`EvoPageViews` と `EvoMissingPages` が数えた表示回数から出す（`page-views.md`）。「アクセスログを記録」が「いいえ」のサイトには出さず、設定できる人にだけクイックスタートで案内する。
+アクセスの推移・よく見られたリソース・見つからなかったページは、`EvoPageViews` と `EvoMissingPages` が数えた表示回数から出す（`page-views.md`）。「アクセスログを記録」が「いいえ」のサイトには出さず、設定できる人にだけ `info` のカードで案内する。
 
 ## 画面の差し替え
 

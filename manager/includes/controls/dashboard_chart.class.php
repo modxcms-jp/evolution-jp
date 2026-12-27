@@ -16,6 +16,9 @@ final class ManagerDashboardChart
     /** 棒グラフ・折れ線グラフの高さ（px） */
     private const PLOT_HEIGHT = 96;
 
+    /** 画面の主役として大きく出すときの高さ（px） */
+    private const LEAD_HEIGHT = 190;
+
     /**
      * 全体に占める割合のドーナツと、件数つきの凡例。件数が 0 の部分も凡例には出す
      *
@@ -70,57 +73,72 @@ final class ManagerDashboardChart
      *
      * @param array<string, int> $days 日付の表示 => 件数（古い順。空にしない）
      * @param string $valueLabel 件数の呼び名（表の見出し。エスケープ前）
+     * @param bool $lead 大きく出すか
      */
-    public static function bars(array $days, string $valueLabel): string
+    public static function bars(array $days, string $valueLabel, bool $lead = false): string
     {
+        $plotHeight = $lead ? self::LEAD_HEIGHT : self::PLOT_HEIGHT;
         $max = self::niceMax(max($days));
         $slot = 100 / count($days);
         $marks = [];
         foreach (array_values($days) as $index => $value) {
-            $height = $value > 0 ? max(self::PLOT_HEIGHT * $value / $max, 2) : 0;
+            $height = $value > 0 ? max($plotHeight * $value / $max, 2) : 0;
             // 棒の下の角は枠の外に出し、上の角だけを丸く見せる
             $marks[] = sprintf(
                 '<rect class="chart-bar" x="%s%%" y="%s" width="%s%%" height="%s" rx="2"/>',
                 self::number($slot * ($index + 0.15)),
-                self::number(self::PLOT_HEIGHT - $height),
+                self::number($plotHeight - $height),
                 self::number($slot * 0.7),
                 $value > 0 ? self::number($height + 4) : '0'
             );
         }
-        return self::plot($days, $valueLabel, $max, $marks);
+        return self::plot($days, $valueLabel, $max, $plotHeight, $marks);
     }
 
     /**
-     * 日ごとの件数の折れ線グラフと、同じ数値の表。引数は bars() と同じ
+     * 日ごとの件数の折れ線グラフ（線の下を薄く塗る）と、同じ数値の表。引数は bars() と同じ
      *
      * @param array<string, int> $days
      */
-    public static function line(array $days, string $valueLabel): string
+    public static function line(array $days, string $valueLabel, bool $lead = false): string
     {
+        $plotHeight = $lead ? self::LEAD_HEIGHT : self::PLOT_HEIGHT;
         $max = self::niceMax(max($days));
         $slot = 100 / count($days);
         $marks = [];
         $previous = null;
+        $points = '';
         foreach (array_values($days) as $index => $value) {
             $x = self::number($slot * ($index + 0.5));
             // 線の太さが枠で切れないよう、上下を 2px ずつ空ける
-            $y = self::number(2 + (self::PLOT_HEIGHT - 4) * (1 - $value / $max));
+            $y = self::number(2 + ($plotHeight - 4) * (1 - $value / $max));
             $marks[] = ($previous ? sprintf('<line class="chart-line" x1="%s%%" y1="%s" x2="%s%%" y2="%s"/>', $previous[0], $previous[1], $x, $y) : '')
                 . sprintf('<circle class="chart-dot" cx="%s%%" cy="%s" r="4"/>', $x, $y);
             $previous = [$x, $y];
+            $points .= " L{$x} {$y}";
         }
-        return self::plot($days, $valueLabel, $max, $marks);
+        // 塗りの形は % で書けないので、横だけを 0〜100 の座標で伸ばす
+        $area = sprintf(
+            '<svg viewBox="0 0 100 %1$d" width="100%%" height="%1$d" preserveAspectRatio="none"><path class="chart-area" d="M%2$s %1$d%3$s L%4$s %1$d Z"/></svg>',
+            $plotHeight,
+            self::number($slot / 2),
+            $points,
+            self::number(100 - $slot / 2)
+        );
+        return self::plot($days, $valueLabel, $max, $plotHeight, $marks, $area);
     }
 
     /**
      * 目盛り・日付・表を付けたグラフ
      *
      * @param string[] $marks 日ごとの図形の SVG
+     * @param string $back 図形の後ろに描く SVG
      */
-    private static function plot(array $days, string $valueLabel, int $max, array $marks): string
+    private static function plot(array $days, string $valueLabel, int $max, int $plotHeight, array $marks, string $back = ''): string
     {
         $slot = 100 / count($days);
-        $svg = $rows = '';
+        $svg = $back;
+        $rows = '';
         $index = 0;
         foreach ($days as $label => $value) {
             // 透明な四角は、細い図形にもマウスを乗せやすくする
@@ -139,7 +157,7 @@ final class ManagerDashboardChart
             . '<div class="chart-plot__days" aria-hidden="true"><span>%s</span><span>%s</span></div></div>'
             . '<details class="chart-table"><summary>%s</summary><div><table class="grid"><thead><tr><th>%s</th><th>%s</th></tr></thead><tbody>%s</tbody></table></div></details>',
             number_format($max),
-            self::PLOT_HEIGHT,
+            $plotHeight,
             $svg,
             hsc((string)array_key_first($days)),
             hsc((string)array_key_last($days)),
