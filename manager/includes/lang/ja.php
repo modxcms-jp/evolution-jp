@@ -1764,6 +1764,7 @@ return [
     "tree_place_locked" => '%s さんが編集中です。編集が終わってから移動してください。',
     "tree_place_unsaved" => 'このリソースには、保存していない変更があります。保存してから移動してください。',
     "notice_renamed" => '名前を変更しました。',
+    "notice_snippet_calls_kept" => '「[[%s]]」の呼び出しは書き換わりません。使っている所を確認してください。',
     "tree_rename_failed" => '名前を変更できませんでした。ツリーを読み込み直しました。',
     "tree_rename_field_changed" => 'ツリーに表示する名前の設定が変わっています。ツリーを読み込み直しました。',
     "tree_rename_deleted" => 'ゴミ箱にあるリソースの名前は変更できません。',

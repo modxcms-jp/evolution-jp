@@ -50,7 +50,7 @@ if (manager()->elementNameExists('tmplvar', $rawName, $formId)) {
         $formId
     );
 }
-if (check_reserved_names($rawName) !== false) {
+if (manager()->isReservedTmplvarName($rawName)) {
     manager()->redirectToElementForm(
         sprintf(lang('reserved_name_warning'), $rawName),
         'tmplvar',
@@ -89,7 +89,7 @@ if ($isNew) {
     }
     // update all references to this TV
     if (is_string($was_name) && $rawName !== $was_name) {
-        manager()->renameElementTags(['[*%s*]', '[*%s:'], $was_name, $rawName);
+        manager()->renameElementTags(EvoElementTypes::get('tmplvar')['name_tags'], $was_name, $rawName);
     }
     $savedId = $id;
 }
@@ -175,14 +175,4 @@ function saveDocumentAccessPermissons($id)
             }
         }
     }
-}
-
-/**
- * 文書の列（site_content）と同じ名前は TV に使えない。
- * getDocumentObject() は文書の列と同じ名前の TV を読み飛ばすので、このサイトの実際の列で判定する。
- */
-function check_reserved_names($name)
-{
-    $columns = db()->getTableMetaData(evo()->getFullTableName('site_content'));
-    return is_array($columns) && array_key_exists($name, $columns);
 }

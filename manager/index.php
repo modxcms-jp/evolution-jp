@@ -832,6 +832,9 @@ switch (manager()->action) {
     case 144: // エレメントの一覧からの、まとめての操作（削除・カテゴリーの変更・有効と無効・公開と非公開）
         include_once($prc_path . 'element/element_operation.processor.php');
         break;
+    case 148: // エレメントの名前を変える（エレメントツリーの「名前を変更」）
+        include_once($prc_path . 'element/rename_element.processor.php');
+        break;
     case 143: // カテゴリー一覧（名前の変更・削除）
         include_once($action_path . 'element/category_list.static.php');
         break;
@@ -937,6 +940,7 @@ switch (manager()->action) {
     case 145: // 1 件ごとに、undo_document.processor.php が ID と名前つきで書く
     case 146: // 動かしたときだけ、place_document.processor.php が ID と名前つきで書く
     case 147: // 変えたときだけ、rename_document.processor.php が ID と名前つきで書く
+    case 148: // 変えたときだけ、rename_element.processor.php が ID と名前つきで書く
         break;
     default:
         if (!$isRawSystemLogRequest) {

@@ -1059,9 +1059,10 @@
 
         // 本文の画面を、履歴を積まずに今の URL で取り直す。未保存の確認は出さないので、呼ぶ前に isPaneDirty() で確かめる。
         // 応答を待つあいだに入力が始まっていたら、差し替えずに入力を残す。
+        // 応答を扱い終えると（失敗も含む）終わる Promise を返す。
         // evoshell:load の detail.reloaded が true になる（ツリーは、開いているフォルダーをそのままにする）
         reloadPane: function () {
-            request(withoutRefreshParam(currentUrl), { method: 'GET' }, false, undefined, true);
+            return request(withoutRefreshParam(currentUrl), { method: 'GET' }, false, undefined, true);
         },
 
         // 管理画面ごと読み直す（画面の外で送った操作の結果に、<head> の出力の変化が含まれるとき）。

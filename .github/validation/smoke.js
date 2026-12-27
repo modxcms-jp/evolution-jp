@@ -2155,7 +2155,7 @@ function check(name, ok, detail = '') {
                 await page.keyboard.press('Escape');
                 await page.click('#elementRoot [data-id="chunk"] > .tree-row .treeNode', { button: 'right' });
                 const onType = await openMenu();
-                check('エレメントツリーのメニュー: エレメントの行だけに、状態に合う項目が並ぶ', byIcon?.title === 'smoke_menu <b>x</b>' && byIcon.items === 'edit,duplicate,category,publish' && onType === null, JSON.stringify({ byIcon, onType }));
+                check('エレメントツリーのメニュー: エレメントの行だけに、状態に合う項目が並ぶ', byIcon?.title === 'smoke_menu <b>x</b>' && byIcon.items === 'edit,rename,duplicate,category,publish' && onType === null, JSON.stringify({ byIcon, onType }));
 
                 const before = page.url();
                 await pick(row, 'publish');
@@ -2268,6 +2268,121 @@ function check(name, ok, detail = '') {
                 sql(`DELETE FROM ${chunks} WHERE id=${chunkId} OR name LIKE '%smoke_menu%'`);
                 sql(`DELETE FROM ${plugins} WHERE id IN (${pluginId},${pluginId + 1})`);
                 sql(`DELETE FROM ${categories} WHERE id=${catId}`);
+                await page.evaluate(() => {
+                    window.documentDirty = false;
+                    ['evo.shell.sidebarView', 'evo.shell.elementTreeOpen'].forEach(key => localStorage.removeItem(key));
+                });
+                await page.goto(config.manager);
+                await waitForIdle(page);
+            }
+        }
+
+        // 2-2m2. エレメントツリーでの名前の変更。チャンク 2 件（片方がもう片方を呼び出す）と、スニペットを SQL で作る
+        {
+            const [chunkId, callerId, snippetId] = [99967, 99968, 99969];
+            const chunks = `${config.tablePrefix}site_htmlsnippets`;
+            const snippets = `${config.tablePrefix}site_snippets`;
+            const row = key => `#elementRoot [data-id="${key}"] > .tree-row`;
+            const input = '#elementPane input.tree-rename';
+            const names = () => sql(`SELECT GROUP_CONCAT(name ORDER BY id) FROM ${chunks} WHERE id IN (${chunkId},${callerId})`);
+            const caller = () => sql(`SELECT snippet FROM ${chunks} WHERE id=${callerId}`);
+            const label = key => page.locator(`${row(key)} .tree-node-title`).textContent();
+            const fieldValue = name => page.inputValue(`#mainPane form[name="mutate"] [name="${name}"]`);
+            const settle = async () => {
+                await page.waitForTimeout(400);
+                await waitForIdle(page);
+            };
+            sql(`REPLACE INTO ${chunks} (id,name,description,snippet,published,category) VALUES (${chunkId},'smoke_rename_a','','a',1,0),(${callerId},'smoke_rename_b','','{{smoke_rename_a}}/{{smoke_rename_a:nl2br}}/{{smoke_rename_ab}}',1,0)`);
+            sql(`REPLACE INTO ${snippets} (id,name,description,snippet,category) VALUES (${snippetId},'smoke_rename_s','','return 1;',0)`);
+            try {
+                await page.goto(config.manager);
+                await waitForIdle(page);
+                await page.click('#evoActivityBar [data-sidebar-show="elements"]');
+                await page.click('#elementRoot [data-id="chunk"] .tree-toggle');
+                await page.click(`${row(`chunk:${callerId}`)} .treeNode`);
+                await page.waitForFunction(id => new URLSearchParams(location.search).get('id') === String(id), callerId);
+                await waitForIdle(page);
+
+                // F2 で始め、Enter で保存する。本文に開いている、呼び出しのある画面も新しくなる
+                await page.focus(row(`chunk:${chunkId}`));
+                await page.keyboard.press('F2');
+                await page.waitForSelector(input);
+                const initial = await page.inputValue(input);
+                await page.fill(input, 'smoke_rename_c');
+                await page.keyboard.press('Enter');
+                await settle();
+                const renamed = { db: names(), caller: caller(), label: await label(`chunk:${chunkId}`), pane: await fieldValue('post'), focused: await page.evaluate(() => document.activeElement.closest('.tree-node')?.dataset.id) };
+                const tags = '{{smoke_rename_c}}/{{smoke_rename_c:nl2br}}/{{smoke_rename_ab}}';
+                check('エレメントツリーの名前の変更: F2 で変えると、呼び出しのタグと、開いている本文の画面も新しくなる', initial === 'smoke_rename_a' && renamed.db === 'smoke_rename_c,smoke_rename_b' && renamed.caller === tags && renamed.label === 'smoke_rename_c' && renamed.pane === tags && renamed.focused === `chunk:${chunkId}`, JSON.stringify({ initial, renamed }));
+
+                // 同じ名前があれば理由を出して入力欄に戻り、Esc で取りやめる
+                await page.keyboard.press('F2');
+                await page.waitForSelector(input);
+                await page.fill(input, 'smoke_rename_b');
+                await page.keyboard.press('Enter');
+                await page.waitForSelector('dialog[open].evo-dialog-alert');
+                await page.click('dialog[open] .evo-dialog-ok');
+                await page.waitForTimeout(200);
+                const back = await page.evaluate(sel => document.activeElement === document.querySelector(sel), input);
+                await page.keyboard.press('Escape');
+                check('エレメントツリーの名前の変更: 同じ名前は断って入力欄へ戻り、Esc で取りやめる', back && await page.locator(input).count() === 0 && names() === 'smoke_rename_c,smoke_rename_b' && await label(`chunk:${chunkId}`) === 'smoke_rename_c', JSON.stringify({ back, db: names() }));
+
+                // 選んでいる行をクリックして始め、別の行を押して確定する。移った先の画面も書き換えたあとの中身になる
+                await page.click(`${row(`chunk:${chunkId}`)} .treeNode`);
+                await page.waitForFunction(id => new URLSearchParams(location.search).get('id') === String(id), chunkId);
+                await waitForIdle(page);
+                await page.click(`${row(`chunk:${chunkId}`)} .treeNodeSelected`);
+                await page.waitForSelector(input);
+                await page.fill(input, 'smoke_rename_d');
+                await page.click(`${row(`chunk:${callerId}`)} .treeNode`);
+                await page.waitForFunction(id => new URLSearchParams(location.search).get('id') === String(id), callerId);
+                await settle();
+                const moved = { db: names(), pane: await fieldValue('post') };
+                check('エレメントツリーの名前の変更: 別の行を押して確定しても、移った先の画面は書き換えたあとの中身になる', moved.db === 'smoke_rename_d,smoke_rename_b' && moved.pane.startsWith('{{smoke_rename_d}}/'), JSON.stringify(moved));
+
+                // 本文の欄を押して確定したときは、終わるまで本文に入力できず、書き換えたあとの中身になる
+                await page.route(/a=148/, async route => {
+                    await new Promise(resolve => setTimeout(resolve, 700));
+                    await route.continue();
+                });
+                await page.focus(row(`chunk:${chunkId}`));
+                await page.keyboard.press('F2');
+                await page.waitForSelector(input);
+                await page.fill(input, 'smoke_rename_e');
+                await page.click('#mainPane form[name="mutate"] [name="name"]');
+                await page.waitForTimeout(100);
+                await page.keyboard.type('zz');
+                const locked = await page.evaluate(() => document.getElementById('mainPane').inert);
+                await page.waitForTimeout(900);
+                await settle();
+                await page.unroute(/a=148/);
+                const held = { db: names(), name: await fieldValue('name'), pane: await fieldValue('post'), inert: await page.evaluate(() => document.getElementById('mainPane').inert) };
+                check('エレメントツリーの名前の変更: 応答を待つあいだは本文に入力できず、終わると書き換えたあとの中身になる', locked && !held.inert && held.db === 'smoke_rename_e,smoke_rename_b' && held.name === 'smoke_rename_b' && held.pane.startsWith('{{smoke_rename_e}}/'), JSON.stringify({ locked, held }));
+
+                // 書きかけの画面があるあいだは始めない
+                await page.fill('#mainPane form[name="mutate"] [name="name"]', 'typing');
+                await page.focus(row(`chunk:${chunkId}`));
+                await page.keyboard.press('F2');
+                await page.waitForSelector('dialog[open].evo-dialog-alert');
+                await page.click('dialog[open] .evo-dialog-ok');
+                const kept = { typed: await fieldValue('name'), inputs: await page.locator(input).count() };
+                check('エレメントツリーの名前の変更: 書きかけの画面があるあいだは始めず、入力を残す', kept.typed === 'typing' && kept.inputs === 0, JSON.stringify(kept));
+                await page.evaluate(() => { window.documentDirty = false; });
+
+                // スニペットは、呼び出しが書き換わらないことを知らせる
+                await page.click('#elementRoot [data-id="snippet"] .tree-toggle');
+                await page.click(`${row(`snippet:${snippetId}`)} .treeNode`, { button: 'right' });
+                await page.click('.contextMenu:popover-open [data-menu-item="rename"]');
+                await page.waitForSelector(input);
+                await page.fill(input, 'smoke_rename_t');
+                await page.keyboard.press('Enter');
+                await settle();
+                const notice = await page.locator('#evoNotice').textContent();
+                const snippet = sql(`SELECT name FROM ${snippets} WHERE id=${snippetId}`);
+                check('エレメントツリーの名前の変更: メニューからスニペットの名前を変えると、呼び出しが残ることを知らせる', snippet === 'smoke_rename_t' && notice.includes('[[smoke_rename_s]]'), JSON.stringify({ snippet, notice }));
+            } finally {
+                sql(`DELETE FROM ${chunks} WHERE id IN (${chunkId},${callerId})`);
+                sql(`DELETE FROM ${snippets} WHERE id=${snippetId}`);
                 await page.evaluate(() => {
                     window.documentDirty = false;
                     ['evo.shell.sidebarView', 'evo.shell.elementTreeOpen'].forEach(key => localStorage.removeItem(key));

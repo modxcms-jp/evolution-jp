@@ -1,6 +1,6 @@
 /**
  * ツリーの行の名前を、その場の入力欄で変える動き。jQuery には依存しない。
- * 持つのは動きだけ（入力欄を出す・確定する・取りやめる）。今の値をどこから取るか・確定したら何をするかは、使う側が rules で渡す（リソースツリーは resource-tree.js）。
+ * 持つのは動きだけ（入力欄を出す・確定する・取りやめる）。今の値をどこから取るか・確定したら何をするかは、使う側が rules で渡す（リソースツリーは resource-tree.js、エレメントツリーは element-tree.js）。
  *
  * EvoTreeRename.start(rules)
  * - rules.label: 行の名前の要素。入力欄を出しているあいだ隠す
@@ -14,6 +14,11 @@
  * キー: Enter で確定、Esc で取りやめ。日本語の変換を確定する Enter では、欄を確定しない。
  * 欄の外を押すなどしてフォーカスが外れたら確定する（別のウィンドウへ移ったときは、そのまま残す）。
  * 欄の中のクリック・キーは外へ伝えない（行を押した・行のキー操作・ドラッグの始まりとして扱われないように）
+ *
+ * EvoTreeRename.bindKey(rules): F2 で名前の変更を始める。対象は、フォーカスのある行。ページのどこにもフォーカスが無ければ、選んでいる行。
+ * - rules.pane: ツリーの区画のセレクタ
+ * - rules.rows: EvoTree.create() が返したもの
+ * - rules.start(node): その行の名前の変更を始める
  */
 (function () {
     'use strict';
@@ -100,5 +105,27 @@
         return {focus: () => input.focus({preventScroll: true})};
     }
 
-    window.EvoTreeRename = {start: start};
+    function bindKey(rules) {
+        document.addEventListener('keydown', function (event) {
+            const pane = document.querySelector(rules.pane);
+            if (event.key !== 'F2' || event.defaultPrevented || event.repeat
+                || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+                || !pane
+                || document.querySelector('dialog[open], #evoShellModalOverlay:not(.hidden)')) {
+                return;
+            }
+            const active = document.activeElement;
+            if (active && active !== document.body && !pane.contains(active)) {
+                return;
+            }
+            const row = active && active.matches('.tree-row') ? active : rules.rows.selectedRow();
+            const node = row && row.offsetHeight ? rules.rows.nodeOf(row) : null;
+            if (node) {
+                event.preventDefault();
+                rules.start(node);
+            }
+        });
+    }
+
+    window.EvoTreeRename = {start: start, bindKey: bindKey};
 })();

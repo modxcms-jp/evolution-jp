@@ -120,7 +120,7 @@ if ($isNew) {
         return;
     }
     if (is_string($was_name) && entity('name') !== $was_name) {
-        manager()->renameElementTags(['{{%s}}', '{{%s:', '{{%s?'], $was_name, entity('name'));
+        manager()->renameElementTags(EvoElementTypes::get('chunk')['name_tags'], $was_name, entity('name'));
     }
     $savedId = $id;
 }

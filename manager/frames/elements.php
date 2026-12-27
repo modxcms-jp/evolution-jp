@@ -13,12 +13,18 @@ $elementTreeConfig = [
     'edit' => [],
     'list' => [],
     'screens' => [EvoFormFlow::screen('category', 'close')],
+    // 名前を変えると本文の中の呼び出しのタグも書き換わる種類と、その本文を編集する画面
+    'tagTypes' => [],
+    'tagScreens' => [EvoFormFlow::screen('document', 'edit'), EvoFormFlow::screen('template', 'edit'), EvoFormFlow::screen('chunk', 'edit')],
+    // 名前を変えられる種類
+    'renamable' => [],
     'menu' => [],
     'rtl' => globalv('modx_textdir') === 'rtl',
     'text' => [
         'unsaved' => lang('element_tree_unsaved'),
         'failed' => lang('element_tree_failed'),
         'category' => lang('element_op_category_choose'),
+        'name' => lang('name'),
     ],
 ];
 $elementRowMenus = '';
@@ -33,10 +39,16 @@ foreach ($elementTypes as $type) {
         $elementMenu->addLink(lang(EvoElementTypes::get($type)['list']['new_label']), $newUrl);
         $hasElementMenu = true;
     }
+    if (manager()->can("element.{$type}.save")) {
+        $elementTreeConfig['renamable'][] = $type;
+    }
+    if (isset(EvoElementTypes::get($type)['name_tags'])) {
+        $elementTreeConfig['tagTypes'][] = $type;
+    }
     // 行のメニュー。項目は種類と権限で違うので、種類ごとに 1 つ描く。確認の文の {name} は element-tree.js が名前に置き換える
     $rowMenu = new ContextMenu("evoElementRowMenu-{$type}", 180);
     $rowMenu->addTitle();
-    $rowMenu->addItems(EvoElementList::menuItems($type, EvoElementList::treeMenuOperations($type)), 'EvoElementTree.menu');
+    $rowMenu->addItems(EvoElementList::menuItems($type, EvoElementList::treeMenuOperations($type), true), 'EvoElementTree.menu');
     $elementRowMenus .= $rowMenu->render();
     $elementTreeConfig['menu'][$type] = ['hide' => EvoElementList::menuHide($type), 'operations' => [
         'duplicate' => [
