@@ -290,6 +290,11 @@
             name: config.text.name,
             value: name,
             commit: function (value) {
+                // 始めるときの応答を待つあいだに、本文を書き始めていることがある。移っている途中の画面は、届いてから取り直す
+                if (isPaneAffected(type, key) && window.EvoShell.isPaneDirty()) {
+                    warn(config.text.unsaved, () => editor.focus());
+                    return Promise.resolve(false);
+                }
                 busy = true;
                 const data = { op: 'save', type: type, id: key.split(':')[1], value: value };
                 const done = readResult(window.Evo.post('index.php?a=148', data)).then(function (result) {
