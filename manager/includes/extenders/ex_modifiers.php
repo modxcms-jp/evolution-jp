@@ -5,15 +5,148 @@ if (!defined('MODX_CORE_PATH')) {
 }
 
 require_once MODX_CORE_PATH . 'modifier_syntax.class.inc.php';
-
-$this->filter = new MODIFIERS;
+require_once MODX_CORE_PATH . 'traits/modifiers.condition.trait.php';
+require_once MODX_CORE_PATH . 'traits/modifiers.string.trait.php';
+require_once MODX_CORE_PATH . 'traits/modifiers.calc.trait.php';
+require_once MODX_CORE_PATH . 'traits/modifiers.document.trait.php';
+require_once MODX_CORE_PATH . 'traits/modifiers.file.trait.php';
+require_once MODX_CORE_PATH . 'traits/modifiers.user.trait.php';
+require_once MODX_CORE_PATH . 'traits/modifiers.misc.trait.php';
 
 class MODIFIERS
 {
+    use ModifiersConditionTrait;
+    use ModifiersStringTrait;
+    use ModifiersCalcTrait;
+    use ModifiersDocumentTrait;
+    use ModifiersFileTrait;
+    use ModifiersUserTrait;
+    use ModifiersMiscTrait;
+
+    // 組み込みの修飾子の名前と、処理する分類のメソッド（traits/modifiers.<分類>.trait.php）。
+    // 分類の処理に case を足したときは、ここにも足す
+    private const BUILTIN = [
+        // condition
+        'input' => 'applyConditionModifier', 'if' => 'applyConditionModifier', '=' => 'applyConditionModifier',
+        'eq' => 'applyConditionModifier', 'is' => 'applyConditionModifier', 'equals' => 'applyConditionModifier',
+        'neq' => 'applyConditionModifier', 'ne' => 'applyConditionModifier', 'notequals' => 'applyConditionModifier',
+        'isnot' => 'applyConditionModifier', 'isnt' => 'applyConditionModifier', 'not' => 'applyConditionModifier',
+        '%' => 'applyConditionModifier', 'isempty' => 'applyConditionModifier', 'isntempty' => 'applyConditionModifier',
+        'isnotempty' => 'applyConditionModifier', '>=' => 'applyConditionModifier', 'gte' => 'applyConditionModifier',
+        'eg' => 'applyConditionModifier', 'isgte' => 'applyConditionModifier', '<=' => 'applyConditionModifier',
+        'lte' => 'applyConditionModifier', 'el' => 'applyConditionModifier', 'islte' => 'applyConditionModifier',
+        '>' => 'applyConditionModifier', 'gt' => 'applyConditionModifier', 'greaterthan' => 'applyConditionModifier',
+        'isgreaterthan' => 'applyConditionModifier', 'isgt' => 'applyConditionModifier',
+        '<' => 'applyConditionModifier', 'lt' => 'applyConditionModifier', 'lowerthan' => 'applyConditionModifier',
+        'islowerthan' => 'applyConditionModifier', 'islt' => 'applyConditionModifier',
+        'find' => 'applyConditionModifier', 'inarray' => 'applyConditionModifier',
+        'in_array' => 'applyConditionModifier', 'in' => 'applyConditionModifier',
+        'wildcard_match' => 'applyConditionModifier', 'wcard_match' => 'applyConditionModifier',
+        'wildcard' => 'applyConditionModifier', 'wcard' => 'applyConditionModifier',
+        'fnmatch' => 'applyConditionModifier', 'is_file' => 'applyConditionModifier',
+        'is_dir' => 'applyConditionModifier', 'file_exists' => 'applyConditionModifier',
+        'is_readable' => 'applyConditionModifier', 'is_writable' => 'applyConditionModifier',
+        'is_image' => 'applyConditionModifier', 'regex' => 'applyConditionModifier', 'preg' => 'applyConditionModifier',
+        'preg_match' => 'applyConditionModifier', 'isinrole' => 'applyConditionModifier',
+        'ir' => 'applyConditionModifier', 'memberof' => 'applyConditionModifier', 'mo' => 'applyConditionModifier',
+        'or' => 'applyConditionModifier', 'and' => 'applyConditionModifier', 'show' => 'applyConditionModifier',
+        'this' => 'applyConditionModifier', 'then' => 'applyConditionModifier', 'else' => 'applyConditionModifier',
+        'select' => 'applyConditionModifier', 'switch' => 'applyConditionModifier',
+        // string
+        'htmlent' => 'applyStringModifier', 'htmlentities' => 'applyStringModifier',
+        'html_entity_decode' => 'applyStringModifier', 'decode_html' => 'applyStringModifier',
+        'html_decode' => 'applyStringModifier', 'htmlspecialchars' => 'applyStringModifier',
+        'hsc' => 'applyStringModifier', 'encode_html' => 'applyStringModifier', 'html_encode' => 'applyStringModifier',
+        'esc' => 'applyStringModifier', 'escape' => 'applyStringModifier', 'sql_escape' => 'applyStringModifier',
+        'encode_js' => 'applyStringModifier', 'spam_protect' => 'applyStringModifier',
+        'strip_linefeeds' => 'applyStringModifier', 'strip' => 'applyStringModifier', 'notags' => 'applyStringModifier',
+        'strip_tags' => 'applyStringModifier', 'remove_html' => 'applyStringModifier',
+        'urlencode' => 'applyStringModifier', 'url_encode' => 'applyStringModifier',
+        'encode_url' => 'applyStringModifier', 'base64_decode' => 'applyStringModifier',
+        'addslashes' => 'applyStringModifier', 'urldecode' => 'applyStringModifier',
+        'url_decode' => 'applyStringModifier', 'rawurlencode' => 'applyStringModifier',
+        'rawurldecode' => 'applyStringModifier', 'base64_encode' => 'applyStringModifier',
+        'md5' => 'applyStringModifier', 'sha1' => 'applyStringModifier', 'json_encode' => 'applyStringModifier',
+        'json_decode' => 'applyStringModifier', 'lcase' => 'applyStringModifier', 'strtolower' => 'applyStringModifier',
+        'lower_case' => 'applyStringModifier', 'ucase' => 'applyStringModifier', 'strtoupper' => 'applyStringModifier',
+        'upper_case' => 'applyStringModifier', 'capitalize' => 'applyStringModifier', 'zenhan' => 'applyStringModifier',
+        'hanzen' => 'applyStringModifier', 'str_shuffle' => 'applyStringModifier', 'shuffle' => 'applyStringModifier',
+        'reverse' => 'applyStringModifier', 'strrev' => 'applyStringModifier', 'length' => 'applyStringModifier',
+        'len' => 'applyStringModifier', 'strlen' => 'applyStringModifier', 'count_characters' => 'applyStringModifier',
+        'count_words' => 'applyStringModifier', 'str_word_count' => 'applyStringModifier',
+        'word_count' => 'applyStringModifier', 'wordcount' => 'applyStringModifier',
+        'count_paragraphs' => 'applyStringModifier', 'strpos' => 'applyStringModifier',
+        'wordwrap' => 'applyStringModifier', 'wrap_text' => 'applyStringModifier', 'substr' => 'applyStringModifier',
+        'limit' => 'applyStringModifier', 'trim_to' => 'applyStringModifier', 'summary' => 'applyStringModifier',
+        'smart_description' => 'applyStringModifier', 'smart_desc' => 'applyStringModifier',
+        'replace' => 'applyStringModifier', 'str_replace' => 'applyStringModifier',
+        'replace_to' => 'applyStringModifier', 'tpl' => 'applyStringModifier', 'eachtpl' => 'applyStringModifier',
+        'array_pop' => 'applyStringModifier', 'array_shift' => 'applyStringModifier',
+        'preg_replace' => 'applyStringModifier', 'regex_replace' => 'applyStringModifier',
+        'cat' => 'applyStringModifier', 'concatenate' => 'applyStringModifier', '.' => 'applyStringModifier',
+        'sprintf' => 'applyStringModifier', 'string_format' => 'applyStringModifier',
+        'number_format' => 'applyStringModifier', 'money_format' => 'applyStringModifier',
+        'tobool' => 'applyStringModifier', 'nl2lf' => 'applyStringModifier', 'br2nl' => 'applyStringModifier',
+        'nl2br' => 'applyStringModifier', 'ltrim' => 'applyStringModifier', 'rtrim' => 'applyStringModifier',
+        'trim' => 'applyStringModifier', 'ucfirst' => 'applyStringModifier', 'lcfirst' => 'applyStringModifier',
+        'ucwords' => 'applyStringModifier',
+        // calc
+        'strftime' => 'applyCalcModifier', 'date' => 'applyCalcModifier', 'dateformat' => 'applyCalcModifier',
+        'time' => 'applyCalcModifier', 'strtotime' => 'applyCalcModifier', 'toint' => 'applyCalcModifier',
+        'tofloat' => 'applyCalcModifier', 'round' => 'applyCalcModifier', 'max' => 'applyCalcModifier',
+        'min' => 'applyCalcModifier', 'floor' => 'applyCalcModifier', 'ceil' => 'applyCalcModifier',
+        'abs' => 'applyCalcModifier', 'math' => 'applyCalcModifier', 'calc' => 'applyCalcModifier',
+        'count' => 'applyCalcModifier', 'sort' => 'applyCalcModifier', 'rsort' => 'applyCalcModifier',
+        // document
+        'id' => 'applyDocumentModifier', 'type' => 'applyDocumentModifier', 'contenttype' => 'applyDocumentModifier',
+        'pagetitle' => 'applyDocumentModifier', 'longtitle' => 'applyDocumentModifier',
+        'description' => 'applyDocumentModifier', 'alias' => 'applyDocumentModifier',
+        'introtext' => 'applyDocumentModifier', 'link_attributes' => 'applyDocumentModifier',
+        'published' => 'applyDocumentModifier', 'pub_date' => 'applyDocumentModifier',
+        'unpub_date' => 'applyDocumentModifier', 'parent' => 'applyDocumentModifier',
+        'isfolder' => 'applyDocumentModifier', 'content' => 'applyDocumentModifier',
+        'richtext' => 'applyDocumentModifier', 'template' => 'applyDocumentModifier',
+        'menuindex' => 'applyDocumentModifier', 'searchable' => 'applyDocumentModifier',
+        'cacheable' => 'applyDocumentModifier', 'createdby' => 'applyDocumentModifier',
+        'createdon' => 'applyDocumentModifier', 'editedby' => 'applyDocumentModifier',
+        'editedon' => 'applyDocumentModifier', 'deleted' => 'applyDocumentModifier',
+        'deletedon' => 'applyDocumentModifier', 'deletedby' => 'applyDocumentModifier',
+        'publishedon' => 'applyDocumentModifier', 'publishedby' => 'applyDocumentModifier',
+        'menutitle' => 'applyDocumentModifier', 'donthit' => 'applyDocumentModifier',
+        'privateweb' => 'applyDocumentModifier', 'privatemgr' => 'applyDocumentModifier',
+        'content_dispo' => 'applyDocumentModifier', 'hidemenu' => 'applyDocumentModifier',
+        'title' => 'applyDocumentModifier', 'shorttitle' => 'applyDocumentModifier',
+        'templatename' => 'applyDocumentModifier', 'getfield' => 'applyDocumentModifier',
+        'children' => 'applyDocumentModifier', 'childids' => 'applyDocumentModifier',
+        'fullurl' => 'applyDocumentModifier', 'makeurl' => 'applyDocumentModifier',
+        // file
+        'getimageinfo' => 'applyFileModifier', 'imageinfo' => 'applyFileModifier',
+        'file_get_contents' => 'applyFileModifier', 'readfile' => 'applyFileModifier',
+        'filesize' => 'applyFileModifier',
+        // user
+        'username' => 'applyUserModifier', 'fullname' => 'applyUserModifier', 'role' => 'applyUserModifier',
+        'email' => 'applyUserModifier', 'phone' => 'applyUserModifier', 'mobilephone' => 'applyUserModifier',
+        'blocked' => 'applyUserModifier', 'blockeduntil' => 'applyUserModifier', 'blockedafter' => 'applyUserModifier',
+        'logincount' => 'applyUserModifier', 'lastlogin' => 'applyUserModifier', 'thislogin' => 'applyUserModifier',
+        'failedlogincount' => 'applyUserModifier', 'dob' => 'applyUserModifier', 'gender' => 'applyUserModifier',
+        'country' => 'applyUserModifier', 'street' => 'applyUserModifier', 'city' => 'applyUserModifier',
+        'state' => 'applyUserModifier', 'zip' => 'applyUserModifier', 'fax' => 'applyUserModifier',
+        'photo' => 'applyUserModifier', 'comment' => 'applyUserModifier', 'userinfo' => 'applyUserModifier',
+        'webuserinfo' => 'applyUserModifier',
+        // misc
+        'ifempty' => 'applyMiscModifier', '_default' => 'applyMiscModifier', 'default' => 'applyMiscModifier',
+        'ifnotempty' => 'applyMiscModifier', 'datagrid' => 'applyMiscModifier', 'rotate' => 'applyMiscModifier',
+        'evenodd' => 'applyMiscModifier', 'takeval' => 'applyMiscModifier', 'getimage' => 'applyMiscModifier',
+        'nicesize' => 'applyMiscModifier', 'googlemap' => 'applyMiscModifier', 'googlemaps' => 'applyMiscModifier',
+        'youtube' => 'applyMiscModifier', 'youtube16x9' => 'applyMiscModifier', 'setvar' => 'applyMiscModifier',
+        'csstohead' => 'applyMiscModifier', 'htmltohead' => 'applyMiscModifier', 'htmltobottom' => 'applyMiscModifier',
+        'jstohead' => 'applyMiscModifier', 'jstobottom' => 'applyMiscModifier', 'dummy' => 'applyMiscModifier',
+    ];
+
     // parsePhx() が結果を覚えない修飾子。
     // ページの外（プレースホルダー・<head>・</body> の前）を書き換えるのが目的で、返す値は '' に決まっている。
     // 覚えると 2 回目に書き換えが起きない（間で上書きされたプレースホルダーを setvar で設定し直せない など）。
-    // getValueFromPreset() にこの種の修飾子を足したときは、ここにも足す
+    // 組み込みにこの種の修飾子を足したときは、ここにも足す
     private const PHX_UNCACHEABLE_MODIFIERS = [
         'setvar',
         'csstohead',
@@ -80,7 +213,7 @@ class MODIFIERS
         // 配列（?b[]=x のようなリクエストの値、配列を入れたプレースホルダー、配列を返すスニペット）は、
         // 修飾子を当てずに空にする。修飾子の無いタグも配列は差し込まず空になるので、それとそろえる。
         // id( と id の省略形（:362）で始まる列は値を使わずに文書の項目を読むので、配列のまま当て、値も先に解析しない。
-        // 括弧の中が空と評価されたときは、id 修飾子（getValueFromPreset()）が配列なら空を返す
+        // 括弧の中が空と評価されたときは、id 修飾子（applyDocumentModifier()）が配列なら空を返す
         if (!$this->startsWithIdModifier($modifiers)) {
             if (is_array($value)) {
                 return '';
@@ -275,7 +408,7 @@ class MODIFIERS
             // スニペット（DB・assets/modifiers などのファイル）を修飾子として呼ぶもの。中身は何でも書けるので、
             // 時刻・カウンター・ほかのプレースホルダーを見ると、同じ組でも結果が変わる。
             // コアの部品（extenders/modifiers/ の summary など）は値と修飾子だけで決まるので覚える
-            // （getValueFromPreset() が includeMdfFile() で同じファイルを呼ぶ場合と扱いをそろえる）。
+            // （組み込みの処理が includeMdfFile() で同じファイルを呼ぶ場合と扱いをそろえる）。
             // summary・addbreak は値に残ったタグを解析するが、値は phxFilter() が先に解析し切るので、
             // タグが残るのは :id(...) で始まる修飾子などに限られる。
             // Filter() で一度呼んだあとなので、snippetCache を見るだけで済む
@@ -330,57 +463,6 @@ class MODIFIERS
             $cmd = 'sha1';
         }
         return $cmd;
-    }
-
-    // 条件の修飾子（:is・:gt など）の結果を積む。直前の条件を :show・:this・:then・:else が使い終えていて、
-    // 間に :or・:and が無いときは、前の条件を捨てて新しい条件として積み直す
-    private function addCondition($result)
-    {
-        $last = end($this->condition);
-        if ($this->conditionUsed && $last !== false && $last !== '||' && $last !== '&&') {
-            $this->condition = [];
-        }
-        $this->conditionUsed = false;
-        $this->condition[] = $result;
-    }
-
-    // 条件の修飾子（:is・:gt など）が積まれていないときは、条件が無いので真とみなす
-    private function evalCondition()
-    {
-        $this->conditionUsed = true;
-        if ($this->condition === []) {
-            return 1;
-        }
-        return (int)$this->foldCondition($this->condition);
-    }
-
-    /**
-     * 積んだ条件（結果と '||'・'&&'）を、and を or より先に結びつけてたたむ。
-     * 結果の間に演算子が無ければ and。結果の左右のどちらかが無い演算子（先頭・末尾）は無視し、演算子が続くときは最初のものだけを使う。結果が 1 つも無ければ、条件が無いものとして真
-     */
-    private function foldCondition(array $items)
-    {
-        $or = false;
-        $and = null;
-        $pending = null;
-        foreach ($items as $item) {
-            if ($item === '||' || $item === '&&') {
-                if ($and !== null && $pending === null) {
-                    $pending = $item;
-                }
-                continue;
-            }
-            if ($and === null) {
-                $and = (bool)$item;
-            } elseif ($pending === '||') {
-                $or = $or || $and;
-                $and = (bool)$item;
-            } else {
-                $and = $and && (bool)$item;
-            }
-            $pending = null;
-        }
-        return $and === null || $or || $and;
     }
 
     /**
@@ -618,7 +700,7 @@ class MODIFIERS
             sprintf('%sassets/modifiers/mdf_%s.inc.php', MODX_BASE_PATH, $cmd),
             sprintf('%sassets/modifiers/%s.php', MODX_BASE_PATH, $cmd),
         ];
-        // 条件系のモディファイアは getValueFromPreset() で $this->condition に積む。
+        // 条件系のモディファイアは組み込みの applyConditionModifier() で $this->condition に積む。
         // コアの同名ファイル（mdf_memberof.inc.php など）は真偽を返す部品なので、
         // 単独のスニペットとして動かすと条件が積まれず、then・else の条件式が空になる
         $corePath = sprintf('%sextenders/modifiers/mdf_%s.inc.php', MODX_CORE_PATH, $cmd);
@@ -686,8 +768,6 @@ class MODIFIERS
 
     public function getValueFromPreset($key, $value, $cmd, $opt)
     {
-        global $modx;
-
         if ($this->isEmpty($cmd, $value)) {
             return '';
         }
@@ -695,899 +775,18 @@ class MODIFIERS
         $this->key = $key;
         $this->value = $value;
         $this->opt = $opt;
-        switch ($cmd) {
-            // Conditional Modifiers
-            case 'input':
-            case 'if':
-                if (!$opt) {
-                    return $value;
-                }
-                return $opt;
-            case '=':
-            case 'eq':
-            case 'is':
-            case 'equals':
-                $this->addCondition((int)($value == $opt));
-                break;
-            case 'neq':
-            case 'ne':
-            case 'notequals':
-            case 'isnot':
-            case 'isnt':
-            case 'not':
-                $this->addCondition((int)($value != $opt));
-                break;
-            case '%':
-                $this->addCondition((int)($value % $opt == 0));
-                break;
-            case 'isempty':
-                $this->addCondition((int)empty($value));
-                break;
-            case 'isntempty':
-            case 'isnotempty':
-                $this->addCondition((int)!empty($value));
-                break;
-            case '>=':
-            case 'gte':
-            case 'eg':
-            case 'isgte':
-                $this->addCondition((int)($value >= $opt));
-                break;
-            case '<=':
-            case 'lte':
-            case 'el':
-            case 'islte':
-                $this->addCondition((int)($value <= $opt));
-                break;
-            case '>':
-            case 'gt':
-            case 'greaterthan':
-            case 'isgreaterthan':
-            case 'isgt':
-                $this->addCondition((int)($value > $opt));
-                break;
-            case '<':
-            case 'lt':
-            case 'lowerthan':
-            case 'islowerthan':
-            case 'islt':
-                $this->addCondition((int)($value < $opt));
-                break;
-            case 'find':
-                $this->addCondition((int)(strpos($value, $opt) !== false));
-                break;
-            case 'inarray':
-            case 'in_array':
-            case 'in':
-                $opt = explode(',', $opt);
-                $this->addCondition((int)(in_array($value, $opt) !== false));
-                break;
-            case 'wildcard_match':
-            case 'wcard_match':
-            case 'wildcard':
-            case 'wcard':
-            case 'fnmatch':
-                $this->addCondition((int)(fnmatch($opt, $value) !== false));
-                break;
-            case 'is_file':
-            case 'is_dir':
-            case 'file_exists':
-            case 'is_readable':
-            case 'is_writable':
-                if (!$opt) {
-                    $path = $value;
-                } else {
-                    $path = $opt;
-                }
-                if (strpos($path, MODX_MANAGER_PATH) !== false) {
-                    exit('Can not read core path');
-                }
-                // サイトの中のパスだけを見る（ファイルブラウザが返す URL エンコードした値も探せる）
-                $real = $cmd === 'is_dir' ? false : $this->resolveFilePath($path);
-                if ($real === false && $cmd !== 'is_file') {
-                    $real = $this->resolveFilePath($path, true);
-                }
-                $this->addCondition((int)($real !== false && $cmd($real) !== false));
-                break;
-            case 'is_image':
-                if (!$opt) {
-                    $path = $value;
-                } else {
-                    $path = $opt;
-                }
-                $path = $this->resolveFilePath($path);
-                if ($path === false) {
-                    $this->addCondition('0');
-                    break;
-                }
-                $_ = getimagesize($path);
-                $this->addCondition((int)$_[0]);
-                break;
-            case 'regex':
-            case 'preg':
-            case 'preg_match':
-                $this->addCondition((int)preg_match($opt, $value));
-                break;
-            case 'isinrole':
-            case 'ir':
-            case 'memberof':
-            case 'mo':
-                // Is Member Of  (same as inrole but this one can be stringed as a conditional)
-                $this->addCondition($this->includeMdfFile('memberof'));
-                break;
-            case 'or':
-                $this->condition[] = '||';
-                break;
-            case 'and':
-                $this->condition[] = '&&';
-                break;
-            case 'show':
-            case 'this':
-                $isvalid = $this->evalCondition();
-                if ($isvalid) {
-                    return $this->srcValue;
-                }
-                return null;
-            case 'then':
-                $isvalid = $this->evalCondition();
-                if ($isvalid) {
-                    $opt = str_replace(['[+value+]', '[+output+]', '{value}', '%s'], $value, $opt);
-                    return $opt;
-                }
-                return null;
-            case 'else':
-                $isvalid = $this->evalCondition();
-                if (!$isvalid) {
-                    $opt = str_replace(['[+value+]', '[+output+]', '{value}', '%s'], $value, $opt);
-                    return $opt;
-                }
-                break;
-            case 'select':
-            case 'switch':
-                $raw = explode('&', $opt);
-                $map = [];
-                $c = count($raw);
-                for ($m = 0; $m < $c; $m++) {
-                    $mi = explode('=', $raw[$m], 2);
-                    $map[$mi[0]] = $mi[1];
-                }
-                if (isset($map[$value])) {
-                    return $map[$value];
-                }
-                return '';
-            // End of Conditional Modifiers
-
-            // Encode / Decode / Hash / Escape
-            case 'htmlent':
-            case 'htmlentities':
-                return htmlentities($value, ENT_QUOTES, evo()->config('modx_charset', 'utf-8'));
-            case 'html_entity_decode':
-            case 'decode_html':
-            case 'html_decode':
-                return html_entity_decode($value, ENT_QUOTES, evo()->config('modx_charset', 'utf-8'));
-            case 'htmlspecialchars':
-            case 'hsc':
-            case 'encode_html':
-            case 'html_encode':
-                return evo()->hsc($value, ENT_QUOTES);
-            case 'esc':
-            case 'escape':
-                return str_replace(
-                    ['[', ']', '`'],
-                    ['&#91;', '&#93;', '&#96;'],
-                    evo()->hsc($value, ENT_QUOTES)
-                );
-            case 'sql_escape':
-            case 'encode_js':
-                return db()->escape($value);
-            case 'spam_protect':
-                return str_replace(['@', '.'], ['&#64;', '&#46;'], $value);
-            case 'strip_linefeeds':
-                return str_replace(["\n", "\r"], '', $value);
-            case 'strip':
-                if ($opt === '') {
-                    $opt = ' ';
-                }
-                return preg_replace('/[\n\r\t\s]+/', $opt, $value);
-            case 'notags':
-            case 'strip_tags':
-            case 'remove_html':
-                if ($opt !== '') {
-                    $param = [];
-                    foreach (explode(',', $opt) as $v) {
-                        $v = trim($v, '</> ');
-                        $param[] = "<" . $v . ">";
-                    }
-                    $params = implode(',', $param);
-                } else {
-                    $params = '';
-                }
-                if (!strpos($params, '<br>') === false) {
-                    $value = preg_replace(
-                        '@<br[ /]*>@',
-                        "\n",
-                        preg_replace(
-                            '@(<br[ /]*>)\n@',
-                            '$1',
-                            $value
-                        )
-                    );
-                }
-                return remove_tags($value, $params);
-            case 'urlencode':
-            case 'url_encode':
-            case 'encode_url':
-                return urlencode($value);
-            case 'base64_decode':
-                if ($opt !== 'false') {
-                    $opt = true;
-                } else {
-                    $opt = false;
-                }
-                return base64_decode($value, $opt);
-            case 'addslashes':
-            case 'urldecode':
-            case 'url_decode':
-            case 'rawurlencode':
-            case 'rawurldecode':
-            case 'base64_encode':
-            case 'md5':
-            case 'sha1':
-            case 'json_encode':
-            case 'json_decode':
-                return $cmd($value);
-            // String Modifiers
-            case 'lcase':
-            case 'strtolower':
-            case 'lower_case':
-                return $this->strtolower($value);
-            case 'ucase':
-            case 'strtoupper':
-            case 'upper_case':
-                return $this->strtoupper($value);
-            case 'capitalize':
-                $_ = explode(' ', $value);
-                foreach ($_ as $i => $v) {
-                    $_[$i] = ucfirst($v);
-                }
-                return implode(' ', $_);
-            case 'zenhan':
-                return mb_convert_kana(
-                    $value,
-                    $opt ? $opt : 'VKas',
-                    evo()->config('modx_charset', 'utf-8')
-                );
-            case 'hanzen':
-                return mb_convert_kana(
-                    $value,
-                    $opt ? $opt : 'VKAS',
-                    evo()->config('modx_charset', 'utf-8')
-                );
-            case 'str_shuffle':
-            case 'shuffle':
-                return $this->str_shuffle($value);
-            case 'reverse':
-            case 'strrev':
-                return $this->strrev($value);
-            case 'length':
-            case 'len':
-            case 'strlen':
-            case 'count_characters':
-                return $this->strlen($value);
-            case 'count_words':
-                return count(preg_split('/\s+/', trim($value)));
-            case 'str_word_count':
-            case 'word_count':
-            case 'wordcount':
-                return $this->str_word_count($value);
-            case 'count_paragraphs':
-                return count(
-                    preg_split(
-                        '/\n+/',
-                        preg_replace(
-                            '/\r/',
-                            '',
-                            trim($value)
-                        )
-                    )
-                );
-            case 'strpos':
-                if ($opt != 0 && empty($opt)) {
-                    return $value;
-                }
-                return $this->strpos($value, $opt);
-            case 'wordwrap':
-                // default: 70
-                return $this->includeMdfFile('wordwrap');
-            case 'wrap_text':
-                $width = preg_match('/^[1-9][0-9]*$/', $opt) ? $opt : 70;
-                if (evo()->config('manager_language') !== 'ja') {
-                    return wordwrap($value, $width, "\n", true);
-                }
-                $chunk = [];
-                $bt = '';
-                while ($bt != $value) {
-                    $bt = $value;
-                    if ($this->strlen($value) < $width) {
-                        $chunk[] = $value;
-                        break;
-                    }
-                    $chunk[] = $this->substr($value, 0, $width);
-                    $value = $this->substr($value, $width);
-                }
-                return implode("\n", $chunk);
-            case 'substr':
-                if (!$opt) {
-                    break;
-                }
-                if (strpos($opt, ',') === false) {
-                    return $this->substr($value, $opt);
-                }
-                [$b, $e] = explode(',', $opt, 2);
-                return $this->substr($value, $b, (int)$e);
-            case 'limit':
-            case 'trim_to': // http://www.movabletype.jp/documentation/appendices/modifiers/trim_to.html
-                if (strpos($opt, '+') === false) {
-                    $len = $opt;
-                    $str = '';
-                } else {
-                    [$len, $str] = explode('+', $opt, 2);
-                }
-                if ($len === '') {
-                    $len = 100;
-                }
-                if (abs($len) > $this->strlen($value)) {
-                    $str = '';
-                }
-                if (preg_match('/^[1-9][0-9]*$/', $len)) {
-                    return $this->substr($value, 0, $len) . $str;
-                }
-                if (preg_match('/^-[1-9][0-9]*$/', $len)) {
-                    return $str . $this->substr($value, $len);
-                }
-                break;
-            case 'summary':
-            case 'smart_description':
-            case 'smart_desc':
-                return $this->includeMdfFile('summary');
-            case 'replace':
-            case 'str_replace':
-                if (empty($opt)) {
-                    break;
-                }
-                if (substr_count($opt, ',') == 1 && $this->substr($opt, 0, 1) !== ',') {
-                    $delim = ',';
-                } elseif (substr_count($opt, '|') == 1) {
-                    $delim = '|';
-                } elseif (substr_count($opt, '=>') == 1) {
-                    $delim = '=>';
-                } elseif (substr_count($opt, '/') == 1) {
-                    $delim = '/';
-                } else {
-                    break;
-                }
-                [$s, $r] = explode($delim, $opt);
-                if ($value !== '') {
-                    return str_replace($s, $r, $value);
-                }
-                break;
-            case 'replace_to':
-            case 'tpl':
-                if ($value !== '') {
-                    return str_replace(['[+value+]', '[+output+]', '{value}', '%s'], $value, $opt);
-                }
-                break;
-            case 'eachtpl':
-                if (strpos($value, '||') !== false) {
-                    $delim = '||';
-                } else {
-                    $delim = ',';
-                }
-                $value = explode($delim, $value);
-                $_ = [];
-                foreach ($value as $v) {
-                    $_[] = str_replace(['[+value+]', '[+output+]', '{value}', '%s'], $v, $opt);
-                }
-                return implode("\n", $_);
-            case 'array_pop':
-            case 'array_shift':
-                if (strpos($value, '||') !== false) {
-                    $delim = '||';
-                } else {
-                    $delim = ',';
-                }
-                return $cmd(explode($delim, $value));
-            case 'preg_replace':
-            case 'regex_replace':
-                if (empty($opt) || strpos($opt, ',') === false) {
-                    break;
-                }
-                [$s, $r] = explode(',', $opt, 2);
-                if ($value !== '') {
-                    return preg_replace($s, $r, $value);
-                }
-                break;
-            case 'cat':
-            case 'concatenate':
-            case '.':
-                if ($value !== '') {
-                    return $value . $opt;
-                }
-                break;
-            case 'sprintf':
-            case 'string_format':
-                if ($value !== '') {
-                    return sprintf($opt, $value);
-                }
-                break;
-            case 'number_format':
-                if ($opt == '') {
-                    $opt = 0;
-                }
-                return number_format($value, $opt);
-            case 'money_format':
-                setlocale(LC_MONETARY, setlocale(LC_TIME, 0));
-                if ($value !== '') {
-                    $fmt = new NumberFormatter('ja_JP', NumberFormatter::CURRENCY);
-                    return $fmt->format((float)$value);
-                }
-                break;
-            case 'tobool':
-                return (bool)$value;
-            case 'nl2lf':
-                if ($value !== '') {
-                    return str_replace(["\r\n", "\n", "\r"], '\n', $value);
-                }
-                break;
-            case 'br2nl':
-                return preg_replace('@<br[\s/]*>@i', "\n", $value);
-            case 'nl2br':
-                if ($opt !== '') {
-                    $opt = strtolower(trim($opt));
-                    if ($opt === 'false') {
-                        $opt = false;
-                    }
-                    return nl2br($value, (bool) $opt);
-                }
-                return nl2br(
-                    $value,
-                    (evo()->config('mce_element_format') === 'html')
-                );
-            case 'ltrim':
-            case 'rtrim':
-            case 'trim': // ref http://mblo.info/modifiers/custom-modifiers/rtrim_opt.html
-                if ($opt === '') {
-                    return $cmd($value);
-                }
-                return $cmd($value, $opt);
-            // These are all straight wrappers for PHP functions
-            case 'ucfirst':
-            case 'lcfirst':
-            case 'ucwords':
-                return $this->$cmd($value);
-
-            // Date time format
-            case 'strftime':
-            case 'date':
-            case 'dateformat':
-                if (!$value) {
-                    return '';
-                }
-                if (empty($opt)) {
-                    $opt = evo()->toDateFormat(null, 'formatOnly');
-                }
-                return datetime_format($opt, $value);
-            case 'time':
-                if (empty($opt)) {
-                    $opt = '%H:%M';
-                }
-                if (!preg_match('@^[0-9]+$@', $value)) {
-                    $value = strtotime($value);
-                }
-                return evo()->mb_strftime($opt, 0 + $value);
-            case 'strtotime':
-                return strtotime($value);
-            // mathematical function
-            case 'toint':
-                return (int)$value;
-            case 'tofloat':
-                return (float)$value;
-            case 'round':
-                if (!$opt) {
-                    $opt = 0;
-                }
-                return $cmd($value, $opt);
-            case 'max':
-            case 'min':
-                return $cmd(explode(',', $value));
-            case 'floor':
-            case 'ceil':
-            case 'abs':
-                return $cmd($value);
-            case 'math':
-            case 'calc':
-                $value = (int)$value;
-                if (empty($value)) {
-                    $value = '0';
-                }
-                $filter = str_replace(['[+value+]', '[+output+]', '{value}', '%s'], '?', $opt);
-                $filter = preg_replace('@([a-zA-Z\n\r\t\s])@', '', $filter);
-                if (strpos($filter, '?') === false) {
-                    $filter = "?" . $filter;
-                }
-                $filter = str_replace('?', $value, $filter);
-                return eval(sprintf('return %s;', $filter));
-            case 'count':
-                if ($value == '') {
-                    return 0;
-                }
-                $value = explode(',', $value);
-                return count($value);
-            case 'sort':
-            case 'rsort':
-                if (strpos($value, "\n") !== false) {
-                    $delim = "\n";
-                } else {
-                    $delim = ',';
-                }
-                $swap = explode($delim, $value);
-                if (!$opt) {
-                    $opt = SORT_REGULAR;
-                } else {
-                    $opt = constant($opt);
-                }
-                $cmd($swap, $opt);
-                return implode($delim, $swap);
-            // Resource fields
-            case 'id':
-                if ($opt) {
-                    return $this->getDocumentObject($opt, $key);
-                }
-                // 括弧の中が空なら値をそのまま返すので、配列は続く修飾子に渡さず空にする
-                if (is_array($value)) {
-                    return '';
-                }
-                break;
-            case 'type':
-            case 'contenttype':
-            case 'pagetitle':
-            case 'longtitle':
-            case 'description':
-            case 'alias':
-            case 'introtext':
-            case 'link_attributes':
-            case 'published':
-            case 'pub_date':
-            case 'unpub_date':
-            case 'parent':
-            case 'isfolder':
-            case 'content':
-            case 'richtext':
-            case 'template':
-            case 'menuindex':
-            case 'searchable':
-            case 'cacheable':
-            case 'createdby':
-            case 'createdon':
-            case 'editedby':
-            case 'editedon':
-            case 'deleted':
-            case 'deletedon':
-            case 'deletedby':
-            case 'publishedon':
-            case 'publishedby':
-            case 'menutitle':
-            case 'donthit':
-            case 'privateweb':
-            case 'privatemgr':
-            case 'content_dispo':
-            case 'hidemenu':
-                if ($cmd === 'contenttype') {
-                    $cmd = 'contentType';
-                }
-                return $this->getDocumentObject($value, $cmd);
-            case 'title':
-                $pagetitle = $this->getDocumentObject($value, 'pagetitle');
-                $longtitle = $this->getDocumentObject($value, 'longtitle');
-                return $longtitle ? $longtitle : $pagetitle;
-            case 'shorttitle':
-                $pagetitle = $this->getDocumentObject($value, 'pagetitle');
-                $menutitle = $this->getDocumentObject($value, 'menutitle');
-                return $menutitle ? $menutitle : $pagetitle;
-            case 'templatename':
-                $rs = db()->select('templatename', '[+prefix+]site_templates', "id='" . $value . "'");
-                $templateName = db()->getValue($rs);
-                return !$templateName ? '(blank)' : $templateName;
-            case 'getfield':
-                if (!$opt) {
-                    $opt = 'content';
-                }
-                return evo()->getField($opt, $value);
-            case 'children':
-            case 'childids':
-                if ($value == '') {
-                    $value = 0;
-                } // 値がない場合はルートと見なす
-                $published = 1;
-                if ($opt == '') {
-                    $opt = 'page';
-                }
-                $options = explode(',', $opt);
-                $where = [];
-                foreach ($options as $option) {
-                    switch (trim($option)) {
-                        case 'page':
-                        case '!folder':
-                        case '!isfolder':
-                            $where[] = 'sc.isfolder=0';
-                            break;
-                        case 'folder':
-                        case 'isfolder':
-                            $where[] = 'sc.isfolder=1';
-                            break;
-                        case  'menu':
-                        case  'show_menu':
-                            $where[] = 'sc.hidemenu=0';
-                            break;
-                        case '!menu':
-                        case '!show_menu':
-                            $where[] = 'sc.hidemenu=1';
-                            break;
-                        case  'published':
-                            $published = 1;
-                            break;
-                        case '!published':
-                            $published = 0;
-                            break;
-                    }
-                }
-                $where = implode(' AND ', $where);
-                $children = evo()->getDocumentChildren($value, $published, '0', 'id', $where);
-                $result = [];
-                foreach ((array)$children as $child) {
-                    $result[] = $child['id'];
-                }
-                return implode(',', $result);
-            case 'fullurl':
-                if (!is_numeric($value)) {
-                    return $value;
-                }
-                return evo()->makeUrl($value);
-            case 'makeurl':
-                if (!is_numeric($value)) {
-                    return $value;
-                }
-                if (!$opt) {
-                    $opt = 'full';
-                }
-                return evo()->makeUrl($value, '', '', $opt);
-
-            // File system
-            case 'getimageinfo':
-            case 'imageinfo':
-                $path = $this->resolveFilePath($value);
-                if ($path === false) {
-                    return '';
-                }
-                $_ = getimagesize($path);
-                if (!$_ || !$_[0]) {
-                    return '';
-                }
-                // 表示上の大きさ(Orientation 5〜8 の JPEG は幅と高さが入れ替わる)
-                [$info['width'], $info['height']] = image_display_size($path, $_);
-                if ($info['width'] > $info['height']) {
-                    $info['aspect'] = 'landscape';
-                } elseif ($info['width'] < $info['height']) {
-                    $info['aspect'] = 'portrait';
-                } else {
-                    $info['aspect'] = 'square';
-                }
-                switch ($_[2]) {
-                    case IMAGETYPE_GIF:
-                        $info['type'] = 'gif';
-                        break;
-                    case IMAGETYPE_JPEG:
-                        $info['type'] = 'jpg';
-                        break;
-                    case IMAGETYPE_PNG:
-                        $info['type'] = 'png';
-                        break;
-                    default:
-                        $info['type'] = 'unknown';
-                }
-                $info['attrib'] = sprintf('width="%d" height="%d"', $info['width'], $info['height']);
-                switch ($opt) {
-                    case 'width':
-                        return $info['width'];
-                    case 'height':
-                        return $info['height'];
-                    case 'aspect':
-                        return $info['aspect'];
-                    case 'type':
-                        return $info['type'];
-                    case 'attrib':
-                        return $info['attrib'];
-                    default:
-                        return print_r($info, true);
-                }
-
-            case 'file_get_contents':
-            case 'readfile':
-                $path = $this->resolveFilePath($value);
-                if ($path === false) {
-                    // ファイルでない値はそのまま返す。サイトの外・管理画面の下などのファイルは読まない
-                    return is_file($value) ? '' : $value;
-                }
-                $value = $path;
-                $ext = strtolower(substr($value, -4));
-                if ($ext === '.php') {
-                    exit('Can not read php file');
-                }
-                if ($ext === '.cgi') {
-                    exit('Can not read cgi file');
-                }
-                return file_get_contents($value);
-            case 'filesize':
-                if ($value == '') {
-                    return '';
-                }
-                $filename = $value;
-                // フォルダーを指定したときは、値をそのフォルダーからの相対パスとみなす
-                $opt = trim($opt, '/');
-                if ($opt !== '') {
-                    if (strpos($filename, MODX_SITE_URL) === 0) {
-                        $filename = substr($filename, strlen(MODX_SITE_URL));
-                    }
-                    $filename = $opt . '/' . trim($filename, '/');
-                }
-
-                $filename = $this->resolveFilePath($filename);
-                if ($filename !== false) {
-                    clearstatcache();
-                    return filesize($filename);
-                }
-                return '';
-            // User info
-            case 'username':
-            case 'fullname':
-            case 'role':
-            case 'email':
-            case 'phone':
-            case 'mobilephone':
-            case 'blocked':
-            case 'blockeduntil':
-            case 'blockedafter':
-            case 'logincount':
-            case 'lastlogin':
-            case 'thislogin':
-            case 'failedlogincount':
-            case 'dob':
-            case 'gender':
-            case 'country':
-            case 'street':
-            case 'city':
-            case 'state':
-            case 'zip':
-            case 'fax':
-            case 'photo':
-            case 'comment':
-                $this->opt = $cmd;
-                return $this->includeMdfFile('moduser');
-            case 'userinfo':
-                if (empty($opt)) {
-                    $this->opt = 'username';
-                }
-                return $this->includeMdfFile('moduser');
-            case 'webuserinfo':
-                if (empty($opt)) {
-                    $this->opt = 'username';
-                }
-                $this->value = -$value;
-                return $this->includeMdfFile('moduser');
-            // Special functions
-            case 'ifempty':
-            case '_default':
-            case 'default':
-                if (empty($value)) {
-                    return $opt;
-                }
-                break;
-            case 'ifnotempty':
-                if (empty($value)) {
-                    return null;
-                }
-                $opt = str_replace(['[+output+]', '{value}', '%s'], '[+value+]', $opt);
-                $opt = evo()->parseText($opt, ['value' => $value]);
-                return $opt;
-            case 'datagrid':
-                include_once(MODX_CORE_PATH . 'controls/data_table.class.php');
-                // 見出し行なし。:datagrid(20) なら 20 件ずつのページ送り、件数なし・0 以下・数でない値は全件
-                // （DataTableSettings の pageSize の決まり）。1 行目にタブがあればタブ区切り、無ければカンマ区切り
-                $text = trim($value);
-                $firstLine = strstr($text, "\n", true);
-                if ($firstLine === false) {
-                    $firstLine = $text;
-                }
-                $pageSize = (int) $opt;
-                return DataTableSettings::render($text, [
-                    'delimiter' => strpos($firstLine, "\t") !== false ? "\t" : ',',
-                    'pageSize' => $pageSize,
-                ], $pageSize > 0 && $key !== '' ? "mdf_{$key}" : 'mdf');
-            case 'rotate':
-            case 'evenodd':
-                if (strpos($opt, ',') === false) {
-                    $opt = 'odd,even';
-                }
-                $_ = explode(',', $opt);
-                $c = count($_);
-                $i = $value + $c;
-                $i = $i % $c;
-                return $_[$i];
-            case 'takeval':
-                $arr = explode(",", $opt);
-                $idx = $value;
-                if (!is_numeric($idx)) {
-                    return $value;
-                }
-                return $arr[$idx];
-            case 'getimage':
-                return $this->includeMdfFile('getimage');
-            case 'nicesize':
-                return evo()->nicesize($value);
-            case 'googlemap':
-            case 'googlemaps':
-                if (empty($opt)) {
-                    $opt = 'border:none;width:500px;height:350px;';
-                }
-                return evo()->parseText(
-                    '<iframe style="[+style+]" src="https://maps.google.com/maps?ll=[+value+]&output=embed&z=15"></iframe>',
-                    [
-                        'style' => $opt,
-                        'value' => $value,
-                    ]
-                );
-            case 'youtube':
-            case 'youtube16x9':
-                if (empty($opt)) {
-                    $opt = 560;
-                }
-                return sprintf(
-                    '<iframe width="%s" height="%s" src="https://www.youtube.com/embed/%s" frameborder="0" allowfullscreen></iframe>',
-                    $opt,
-                    round($opt * 0.5625),
-                    $value
-                );
-            //case 'youtube4x3':%s*0.75＋25
-            case 'setvar':
-                $modx->placeholders[$opt] = $value;
-                return '';
-            case 'csstohead':
-                evo()->regClientCSS($value);
-                return '';
-            case 'htmltohead':
-                evo()->regClientStartupHTMLBlock($value);
-                return '';
-            case 'htmltobottom':
-                evo()->regClientHTMLBlock($value);
-                return '';
-            case 'jstohead':
-                evo()->regClientStartupScript($value);
-                return '';
-            case 'jstobottom':
-                evo()->regClientScript($value);
-                return '';
-            case 'dummy':
-                return $value;
-
-            // If we haven't yet found the modifier, let's look elsewhere
-            default:
-                $_ = ['key' => $key, 'value' => $value, 'cmd' => $cmd, 'opt' => $opt];
-                $_['url'] = serverv('REQUEST_URI');
-                $_['ip'] = serverv('REMOTE_ADDR');
-                $_['ua'] = user_agent();
-                $_['docid'] = evo()->documentIdentifier;
-                evo()->addLog('unparsed modifire', $_, 2);
+        if (isset(self::BUILTIN[$cmd])) {
+            $method = self::BUILTIN[$cmd];
+            return $this->$method($key, $value, $cmd, $opt);
         }
+
+        // If we haven't yet found the modifier, let's look elsewhere
+        $_ = ['key' => $key, 'value' => $value, 'cmd' => $cmd, 'opt' => $opt];
+        $_['url'] = serverv('REQUEST_URI');
+        $_['ip'] = serverv('REMOTE_ADDR');
+        $_['ua'] = user_agent();
+        $_['docid'] = evo()->documentIdentifier;
+        evo()->addLog('unparsed modifire', $_, 2);
         return $value;
     }
 
@@ -1807,3 +1006,6 @@ class MODIFIERS
         return count(preg_split('~[^\p{L}\p{N}\']+~u', $str));
     }
 }
+
+// クラスはトレイトを使うので宣言の後ろで作る。$this は、このファイルを読み込んだ DocumentParser
+$this->filter = new MODIFIERS;

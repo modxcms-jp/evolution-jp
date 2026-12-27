@@ -35,6 +35,10 @@
 
 メソッドを足すときは、扱う対象の責務のトレイトに置きます。1 つのトレイトからだけ呼ぶ private のメソッドは、呼ぶ側と同じトレイトに置きます。
 
+## 修飾子のファイル
+
+修飾子を実行する `MODIFIERS` クラス（`manager/includes/extenders/ex_modifiers.php`）は、組み込みの修飾子を分類ごとのトレイト `manager/includes/traits/modifiers.<分類>.trait.php` に分けています。分類は `condition`（条件）・`string`（文字列の加工と変換）・`calc`（日時と計算）・`document`（文書の項目）・`file`（ファイル）・`user`（利用者の情報）・`misc`（そのほか）です。組み込みの修飾子を足すときは、分類の `switch` の `case` と、クラスの `BUILTIN` の表の両方に書きます。
+
 ## 設定ファイル（config.inc.php）と起動の順
 
 - `manager/includes/config.inc.php` は値だけのファイルです（`$database_type`・`$database_server`・`$database_user`・`$database_password`・`$database_connection_charset`・`$dbase`・`$table_prefix`・`$lastInstallTime` の 8 つ）。インストーラーが `manager/includes/setup/config.inc.tpl`（`EvoConfigFile::templatePath()`）から作り、アップデーターが同じテンプレートで書き直します（DB の接続の値は、`.env`・`extra.config.php` を通す前の、ファイルに書かれたシングルクォートの値・`env()` の既定値を残します。`EvoConfigFile::defaults()`。シングルクォートの値で、代入が 1 回だけのときに限り、それ以外は上書き後の値を書きます）。処理は書かず、手で足した行はアップデーターで消えます。値を環境ごとに変えたいときは `.env`（`DB_HOST` など。外から開けないことを確かめます。`file-storage.md` の「`.env` と「.」で始まるファイル」）に、処理を足したいとき（`setlocale()`・`ini_set()` など）は `extra.config.php` に書きます。
