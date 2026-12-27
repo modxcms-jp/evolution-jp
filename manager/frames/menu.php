@@ -28,12 +28,8 @@ foreach (ManagerSystemMenu::groups() as $group) {
 }
 
 $userMenu = (new ContextMenu('evoUserMenu', 180))->forButton();
-if (evo()->hasPermission('change_password')) {
-    $userMenu->addLink(lang('profile'), 'index.php?a=74');
-    $userMenu->addLink(lang('change_password'), 'index.php?a=28');
-}
-if (evo()->hasPermission('help')) {
-    $userMenu->addLink(lang('help'), 'index.php?a=9');
+foreach (ManagerSystemMenu::userItems() as $item) {
+    $userMenu->addLink($item['label'], $item['href'], $item['attributes']);
 }
 $userMenu->addLink(lang('logout'), 'index.php?a=8', ['data-evo-post' => 'full']);
 $userMenu->addSeparator();
@@ -47,6 +43,7 @@ $headerIcon = static function (string $name): string {
     <header id="topMenu" data-menu-text="<?= hsc(js_value($menuText)) ?>">
         <a class="top-menu__item top-menu__home" href="./" title="<?= hsc(lang('home')) ?>" aria-label="<?= hsc(config('site_name') . ' – ' . lang('home')) ?>"><?= $headerIcon('home') ?><span class="top-menu__label"><?= hsc(config('site_name')) ?></span></a>
         <a class="top-menu__item" href="<?= hsc(config('site_url')) ?>" target="_blank" title="<?= hsc(lang('view_site')) ?>" aria-label="<?= hsc(lang('view_site')) ?>"><?= $headerIcon('external') ?><span class="top-menu__label"><?= hsc(lang('view_site')) ?></span></a>
+        <button type="button" class="top-menu__item top-menu__palette" data-command-palette-open aria-haspopup="dialog" title="<?= hsc(lang('command_palette_open')) ?>" aria-label="<?= hsc(lang('command_palette_open')) ?>"><?= $headerIcon('search') ?><span class="top-menu__label"><?= hsc(lang('command_palette_open')) ?></span><kbd class="top-menu__key">Ctrl+K</kbd></button>
         <div id="statusbar">
             <span id="buildText"></span>
             <span id="workText"></span>
@@ -58,7 +55,12 @@ $headerIcon = static function (string $name): string {
         <?php } ?>
         <button type="button" class="top-menu__item top-menu__button" <?= $userMenu->buttonAttributes() ?> title="<?= hsc(evo()->getLoginUserName()) ?>" aria-label="<?= hsc(evo()->getLoginUserName()) ?>"><?= $headerIcon('user') ?><span class="top-menu__label"><?= hsc(evo()->getLoginUserName()) ?></span></button>
         <?= $userMenu->render() ?>
+        <dialog id="evoCommandPalette" class="command-palette" aria-label="<?= hsc(lang('command_palette')) ?>" data-failed="<?= hsc(lang('command_palette_failed')) ?>">
+            <input type="text" class="command-palette__input" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="evoCommandPaletteList" aria-label="<?= hsc(lang('command_palette_placeholder')) ?>" placeholder="<?= hsc(lang('command_palette_placeholder')) ?>" autocomplete="off" spellcheck="false" maxlength="100">
+            <p class="command-palette__message" role="status"></p>
+            <div class="command-palette__list" id="evoCommandPaletteList" role="listbox" aria-label="<?= hsc(lang('command_palette')) ?>" hidden></div>
+        </dialog>
         <input type="hidden" id="sessTokenInput" value="<?= md5(session_id()) ?>">
         <input type="hidden" id="sessUidInput" value="<?= (int) evo()->getLoginUserID() ?>">
-        <script>EvoSidebar.sync();</script>
+        <script>EvoSidebar.sync(); EvoCommandPalette.init();</script>
     </header>

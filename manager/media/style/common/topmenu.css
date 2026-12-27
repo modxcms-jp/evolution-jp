@@ -1,5 +1,5 @@
 /*
- * ヘッダー（manager/frames/menu.php の #topMenu）。1 段に、左からサイト名・サイトを表示・処理中の表示・システム・ユーザーを並べる。
+ * ヘッダー（manager/frames/menu.php の #topMenu）。1 段に、左からサイト名・サイトを表示・コマンドパレット・処理中の表示・システム・ユーザーを並べる。
  * 高さ（--shell-menu-height）は shell.css が決める。並び・余白は全テーマ共通。
  * 地は #topMenu、項目の色と角は --topnav-* で、テーマが決める（theme-variables.md の「ヘッダー」）。
  * 既定値は RevoClassic の値。
@@ -82,11 +82,34 @@
     .top-menu__icon--home { --top-menu-icon: url(images/icons/home.svg); }
     .top-menu__icon--external { --top-menu-icon: url(images/icons/external.svg); }
     .top-menu__icon--settings { --top-menu-icon: url(images/icons/settings.svg); }
+    .top-menu__icon--search { --top-menu-icon: url(images/icons/search.svg); }
     .top-menu__icon--user { --top-menu-icon: url(images/icons/user.svg); }
 
-    /* 処理中の表示。空いた幅を受け持ち、右の項目を端に寄せる */
-    #statusbar {
+    /* コマンドパレットを開くボタン。検索欄の形で、左右の空きの真ん中に置く */
+    #topMenu .top-menu__palette {
+        flex: 0 1 340px;
+        min-width: 36px;
+        margin-inline: auto;
+        border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+    }
+
+    .top-menu__palette > .top-menu__label {
         flex: 1;
+        text-align: start;
+    }
+
+    .top-menu__key {
+        flex: none;
+        border: 0;
+        background: none;
+        color: inherit;
+        font: inherit;
+        opacity: .8;
+    }
+
+    /* 処理中の表示。文字が出入りしても左のボタンが動かないように、幅を決めておく */
+    #statusbar {
+        flex: 0 1 100px;
         min-width: 0;
         overflow: hidden;
         text-align: end;
@@ -102,6 +125,20 @@
     @media (max-width: 640px) {
         #topMenu .top-menu__item:not(.top-menu__home) > .top-menu__label {
             display: none;
+        }
+
+        #topMenu .top-menu__palette {
+            flex: none;
+            margin-inline-end: 0;
+            border-color: transparent;
+        }
+
+        .top-menu__key {
+            display: none;
+        }
+
+        #statusbar {
+            flex-basis: 0;
         }
     }
 }

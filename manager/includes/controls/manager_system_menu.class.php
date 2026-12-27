@@ -1,15 +1,15 @@
 <?php
 
 /**
- * ヘッダーの「システム」のメニュー（manager/frames/menu.php）。
- * 並べるものと、その順・権限は groups() の表 1 か所で決める
+ * ヘッダーの「システム」とユーザーのメニュー（manager/frames/menu.php）。コマンドパレットの候補にも使う。
+ * 並べるものと、その順・権限は groups()・userItems() の表 1 か所で決める
  */
 class ManagerSystemMenu
 {
     /**
      * 今の利用者が使えるものだけの、項目のまとまり（あいだに区切り線を出す）。項目の無いまとまりは返さない
      *
-     * @return array[] ['label' => エスケープ前の、読み上げ用の名前（空なら名前なし）, 'items' => [キー => ['label' => エスケープ前の名前, 'href' => URL, 'attributes' => 属性の名前 => 値]]]
+     * @return array[] ['label' => エスケープ前の、読み上げ用の名前（空なら名前なし）, 'items' => [キー => ['label' => エスケープ前の名前, 'href' => URL, 'action' => 画面の番号, 'attributes' => 属性の名前 => 値]]]
      */
     public static function groups(): array
     {
@@ -58,6 +58,21 @@ class ManagerSystemMenu
     }
 
     /**
+     * ヘッダーのユーザーのメニューのうち、画面を開くもの（ログアウトを除く）。形は groups() の items と同じ
+     *
+     * @return array[]
+     */
+    public static function userItems(): array
+    {
+        $canChange = evo()->hasPermission('change_password');
+        return array_filter([
+            'profile' => self::item(lang('profile'), 74, $canChange),
+            'change_password' => self::item(lang('change_password'), 28, $canChange),
+            'help' => self::item(lang('help'), 9, evo()->hasPermission('help')),
+        ]);
+    }
+
+    /**
      * @return array|null 使えない項目は null
      */
     private static function item(string $label, int $action, $allowed, array $attributes = []): ?array
@@ -65,6 +80,6 @@ class ManagerSystemMenu
         if (!$allowed) {
             return null;
         }
-        return ['label' => $label, 'href' => "index.php?a={$action}", 'attributes' => $attributes];
+        return ['label' => $label, 'action' => $action, 'href' => "index.php?a={$action}", 'attributes' => $attributes];
     }
 }

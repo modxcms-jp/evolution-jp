@@ -451,7 +451,7 @@ final class EvoElementList
     }
 
     /** LIKE のパターン（前後に % を付けた、DB へ渡せる形）。%・_・\ は無害化してから db()->escape() を通す */
-    private static function likePattern(string $q): string
+    public static function likePattern(string $q): string
     {
         return '%' . db()->escape(addcslashes($q, '\\%_')) . '%';
     }

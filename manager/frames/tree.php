@@ -45,14 +45,11 @@ $treeConfig = [
 ];
 
 include_once MODX_CORE_PATH . 'controls/contextmenu.php';
+include_once MODX_CORE_PATH . 'controls/manager_sidebar.class.php';
 $resourceMenu = null;
-if (manager()->can('document.view')) {
-    $resourceMenu = (new ContextMenu('evoResourceMenu', 160))->forButton();
-    $resourceMenu->addLink(lang('resources_list'), 'index.php?a=120');
-}
-if (evo()->hasPermission('view_schedule')) {
+foreach (ManagerSidebar::resourceLinks() as $action => $label) {
     $resourceMenu = $resourceMenu ?: (new ContextMenu('evoResourceMenu', 160))->forButton();
-    $resourceMenu->addLink(lang('menu_site_schedule'), 'index.php?a=70');
+    $resourceMenu->addLink($label, "index.php?a={$action}");
 }
 
 // シェルの部品（header.inc.php が描く。再読み込みは shell.js の reloadPartial）。単独のページとしては出さない。
