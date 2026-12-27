@@ -148,7 +148,7 @@
 
 ## サイト側の表（TV の出力ウィジェット・修飾子・`getHTMLGrid()`）
 
-3 つとも `DataTableSettings::render($source, array $settings, string $id)` で描く。`$source` は DB の結果か、区切り文字のテキスト（1 行のファイルのパスも可）。それぞれの設定のキーを `$settings` の共通のキーに読み替えるのは呼び出し側の役目で、列名・型の文字列の分け方と型の書式はこの 1 か所にある。
+3 つとも `DataTableSettings::render($source, array $settings, string $id)` で描く。`$source` は DB の結果か、区切り文字のテキスト（1 行のファイルのパスも可。`readFile` を false にすると、パスとして読まない）。それぞれの設定のキーを `$settings` の共通のキーに読み替えるのは呼び出し側の役目で、列名・型の文字列の分け方と型の書式はこの 1 か所にある。
 
 | 入口 | `$id` | 設定 |
 | --- | --- | --- |
