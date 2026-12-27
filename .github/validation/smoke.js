@@ -39,6 +39,24 @@ function check(name, ok, detail = '') {
         check('シェル: 編集画面が X-Evo-Pane の断片で返る', pane === '1' && !/<\s*html\b/i.test(body), `pane=${pane}`);
         check('シェル: #mainPane と #topMenu が 1 つずつ', s.mainPane === 1 && s.topMenu === 1 && !s.htmlInPane, JSON.stringify({ mainPane: s.mainPane, topMenu: s.topMenu }));
 
+        // 2-1. 閉じた欄のまとまりの見出しに、中の欄の名前が並ぶ。ManagerManager が使う操作（欄の名前を変える・隠す）のあとも合う
+        const groupSummary = await page.evaluate(() => {
+            const read = () => Array.from(document.querySelectorAll('[data-group-summary]'), el => el.textContent.split(' ・ '));
+            const name = field => Evo.fieldPart(field, 'title').textContent.trim();
+            const names = [name('longtitle'), name('alias'), name('hidemenu')];
+            const before = read();
+            Evo.fieldPart('menuindex', 'title').textContent = 'smoke order';
+            Evo.fieldRow('longtitle').style.display = 'none';
+            Evo.hideEmptyFieldGroups();
+            return { names, before, after: read() };
+        });
+        check('投稿画面: 閉じたまとまりの見出しに、見えている欄の名前が並ぶ',
+            groupSummary.before.length === 2
+            && groupSummary.before[0].includes(groupSummary.names[0]) && groupSummary.before[1].includes(groupSummary.names[2])
+            && !groupSummary.after[0].includes(groupSummary.names[0]) && groupSummary.after[0].includes(groupSummary.names[1])
+            && groupSummary.after[1].includes('smoke order'),
+            JSON.stringify(groupSummary));
+
         // 2-2. エレメントの種類ごとの一覧（a=138〜142）とカテゴリー一覧（a=143）を、シェルの移動と全体の読み込みの両方で開く。
         // 画面の番号は、ヘッダーとフッターを出す番号の一覧（manager/index.php）に書き漏らすと、全体の読み込みだけが壊れる
         const elementLists = [
