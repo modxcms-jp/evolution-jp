@@ -2392,6 +2392,110 @@ function check(name, ok, detail = '') {
             }
         }
 
+        // 2-2m3. コマンドパレット（palette.php・command-palette.js）。リソース・チャンクを SQL で作る
+        {
+            const [docId, trashedId, chunkId] = [99971, 99972, 99973];
+            const docs = `${config.tablePrefix}site_content`;
+            const chunks = `${config.tablePrefix}site_htmlsnippets`;
+            const field = '#evoCommandPalette .command-palette__input';
+            const state = () => page.evaluate(() => ({
+                open: document.getElementById('evoCommandPalette').open,
+                message: document.querySelector('.command-palette__message').textContent,
+                items: [...document.querySelectorAll('.command-palette__item')].map(el => `${new URL(el.href).search}|${el.querySelector('.command-palette__name').textContent}`),
+                active: document.querySelector('.command-palette__item[aria-selected="true"]')?.id || '',
+                described: document.querySelector('.command-palette__input').getAttribute('aria-activedescendant') || '',
+            }));
+            const search = async text => {
+                await page.fill(field, text);
+                await page.waitForTimeout(250);
+                await page.waitForLoadState('networkidle');
+                return state();
+            };
+            const param = name => page.evaluate(key => new URLSearchParams(location.search).get(key), name);
+            sql(`REPLACE INTO ${docs} (id,type,contentType,pagetitle,longtitle,alias,parent,published,deleted,content) VALUES (${docId},'document','text/html','smokepal <b>doc</b>','','smokepal-alias',0,1,0,''),(${trashedId},'document','text/html','smokepal trashed','','',0,1,1,'')`);
+            sql(`REPLACE INTO ${chunks} (id,name,description,snippet,published,category) VALUES (${chunkId},'smokepal','','smokepal_body',1,0)`);
+            try {
+                await page.goto(config.manager);
+                await waitForIdle(page);
+                await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('evo.shell.recentScreens')).forEach(key => localStorage.removeItem(key)));
+                await page.keyboard.press('Control+k');
+                await page.waitForFunction(() => document.querySelector('.command-palette__message')?.textContent !== '');
+                const empty = await state();
+                const found = await search('smokepal');
+                check('コマンドパレット: Ctrl+K で開き、名前の近い順に、ゴミ箱の外のものだけを出す', empty.open && empty.items.length === 0
+                    && found.items.join() === `?id=${chunkId}&a=78|smokepal,?a=27&id=${docId}|smokepal <b>doc</b>` && found.active === 'commandPaletteItem0' && found.described === found.active, JSON.stringify({ empty, found }));
+                const none = await search('smokepal_body');
+                const byId = await search(String(docId));
+                check('コマンドパレット: 本文は探さず、ID では探せる', none.items.length === 0 && none.message !== '' && byId.items[0]?.startsWith(`?a=27&id=${docId}|`), JSON.stringify({ none, byId }));
+
+                await search('smokepal');
+                await page.keyboard.press('ArrowDown');
+                await page.keyboard.press('Enter');
+                await page.waitForFunction(id => new URLSearchParams(location.search).get('id') === String(id), docId);
+                await waitForIdle(page);
+                check('コマンドパレット: ↓ と Enter で、選んだものを開いて閉じる', !(await state()).open && await param('a') === '27', page.url());
+
+                // 候補が届く前の Enter は、届いてから先頭を開く
+                await page.keyboard.press('Control+k');
+                await page.waitForFunction(() => document.getElementById('evoCommandPalette').open);
+                await page.fill(field, 'smokepal');
+                await page.keyboard.press('Enter');
+                await page.waitForFunction(id => new URLSearchParams(location.search).get('id') === String(id), chunkId, { timeout: 10000 });
+                await waitForIdle(page);
+                check('コマンドパレット: 打ってすぐの Enter は、届いた候補の先頭を開く', await param('a') === '78', page.url());
+
+                // 遅れて届いた前の入力の応答で、Enter が前の候補を開かない
+                await page.keyboard.press('Control+k');
+                await page.waitForSelector('.command-palette__item');
+                let release;
+                const late = new Promise(resolve => { release = resolve; });
+                await page.route('**/index.php?a=1&f=palette', async route => {
+                    if (route.request().postData().includes('smokepal-alias')) {
+                        return route.continue();
+                    }
+                    const response = await route.fetch();
+                    await late;
+                    await route.fulfill({ response });
+                });
+                await page.fill(field, 'smokepal');
+                await page.waitForTimeout(250);
+                await page.fill(field, 'smokepal-alias');
+                await page.keyboard.press('Enter');
+                release();
+                await page.waitForFunction(id => new URLSearchParams(location.search).get('id') === String(id), docId, { timeout: 10000 });
+                await waitForIdle(page);
+                await page.unroute('**/index.php?a=1&f=palette');
+                check('コマンドパレット: 前の入力の応答が遅れて届いても、今の入力の候補を開く', await param('a') === '27', page.url());
+
+                await page.click('[data-command-palette-open]');
+                await page.waitForSelector('.command-palette__item');
+                const recent = await state();
+                await page.keyboard.press('Escape');
+                const closed = await page.evaluate(() => ({ open: document.getElementById('evoCommandPalette').open, back: document.activeElement.hasAttribute('data-command-palette-open') }));
+                check('コマンドパレット: 最近開いたものに今の画面は出ず、Esc で閉じて元の所へ戻る', recent.items.join() === `?id=${chunkId}&a=78|smokepal` && !closed.open && closed.back, JSON.stringify({ recent, closed }));
+
+                // POST で送るもの（確認つき）は、メニューと同じ確認を出す
+                await page.keyboard.press('Control+k');
+                await page.waitForFunction(() => document.getElementById('evoCommandPalette').open);
+                const label = await page.evaluate(() => document.querySelector('#evoSystemMenu [href="index.php?a=67"]').textContent.trim());
+                await search(label);
+                await page.keyboard.press('Enter');
+                await page.waitForSelector('dialog.evo-dialog-confirm[open]');
+                const asking = await state();
+                await page.click('dialog[open] .evo-dialog-cancel');
+                check('コマンドパレット: 確認の要る操作は、閉じてから確認を出す', !asking.open, JSON.stringify(asking));
+            } finally {
+                sql(`DELETE FROM ${docs} WHERE id IN (${docId},${trashedId})`);
+                sql(`DELETE FROM ${chunks} WHERE id=${chunkId}`);
+                await page.evaluate(() => {
+                    window.documentDirty = false;
+                    Object.keys(localStorage).filter(key => key.startsWith('evo.shell.recentScreens')).forEach(key => localStorage.removeItem(key));
+                });
+                await page.goto(config.manager);
+                await waitForIdle(page);
+            }
+        }
+
         // 2-2n. 保存のエラーで入力を戻した画面は、documentDirty が true になる
         {
             const screens = [
@@ -2452,7 +2556,7 @@ function check(name, ok, detail = '') {
             const tops = [...document.querySelectorAll('#topMenu .top-menu__item')].map(el => Math.round(el.getBoundingClientRect().top));
             return { bottom, main: document.getElementById('mainPane').getBoundingClientRect().top, rows: new Set(tops).size, items: tops.length };
         });
-        check('ヘッダー: 項目が 1 段に並び、本文と重ならない', headerRow.rows === 1 && headerRow.items === 4 && headerRow.bottom <= headerRow.main, JSON.stringify(headerRow));
+        check('ヘッダー: 項目が 1 段に並び、本文と重ならない', headerRow.rows === 1 && headerRow.items === 5 && headerRow.bottom <= headerRow.main, JSON.stringify(headerRow));
         // ヘッダーを読み直したあとも、「システム」から画面を開くと、その項目に aria-current が付く。ロックの解除は確認が出て、取りやめると何も送らない
         const systemBtn = page.locator('#topMenu [data-menu-button="evoSystemMenu"]');
         await page.evaluate(() => {

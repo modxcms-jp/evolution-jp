@@ -1,6 +1,6 @@
 <?php
 
-require_once MODX_CORE_PATH . 'element_list.class.inc.php';
+require_once __DIR__ . '/../element_list.class.inc.php';
 
 /**
  * 左の縦の帯（manager/frames/activity_bar.php）とサイドバーの区画の決まり。
@@ -36,6 +36,23 @@ class ManagerSidebar
             $items['search'] = ['type' => 'link', 'label' => lang('search'), 'action' => 71];
         }
         return $items;
+    }
+
+    /**
+     * リソースの区画の見出しのメニュー（「…」）に並べる画面。今の利用者が開けるものだけ
+     *
+     * @return array<int, string> 画面の番号 => エスケープ前の名前
+     */
+    public static function resourceLinks(): array
+    {
+        $links = [];
+        if (manager()->can('document.view')) {
+            $links[120] = lang('resources_list');
+        }
+        if (evo()->hasPermission('view_schedule')) {
+            $links[70] = lang('menu_site_schedule');
+        }
+        return $links;
     }
 
     /**

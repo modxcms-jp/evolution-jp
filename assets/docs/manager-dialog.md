@@ -8,6 +8,7 @@
 - `window.alert()`・`confirm()`・`prompt()` も新しくは使わない（見た目がそろわず、ボタンの文言が言語に合わない）。本体に残っている呼び出しの置き換えは、その画面を直すときに行う（この決まりのためだけに一括では直さない）。
 - 文言は言語ファイルに置き、`js_literal(lang(...))` で JS へ渡す。JS に日本語や英語を直書きしない（例: `manager/actions/tool/export_site.static.php` の `$exportJsKeys`）。
 - 別の管理画面をモーダルの中で開くのは、ダイアログではなくシェルのモーダル（`EvoShell.openModal()`・リンクの `data-modal`。`manager/media/script/shell.js`）。
+- 例外: コマンドパレット（`manager-shell.md` の「コマンドパレット」）は、打つたびに候補を描き直し、ボタンを持たないので、自分の `<dialog>` を持つ。
 - 例外: 公開側の QuickManager（`assets/plugins/qm/js/qm.js`）は、編集画面を iframe で開く自前の `<dialog>` を持つ。公開側では `evo-dialog.js` を読み込まないため。
 
 ## 呼び出し

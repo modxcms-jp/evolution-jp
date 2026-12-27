@@ -1,0 +1,96 @@
+/*
+ * コマンドパレット（manager/frames/menu.php の #evoCommandPalette、command-palette.js）。
+ * 色は共通のメニューと同じ変数で、テーマが決める（theme-variables.md の「メニュー」）。
+ */
+@layer evo-components {
+    .command-palette {
+        /* --color-text-muted は、地に対して薄すぎるテーマがある */
+        --command-palette-note-color: color-mix(in srgb, var(--color-text-primary, #333) 75%, var(--color-surface, #fff));
+        box-sizing: border-box;
+        width: min(600px, calc(100vw - 24px));
+        max-width: none;
+        max-height: min(520px, calc(100dvh - 72px));
+        margin: 56px auto auto;
+        padding: 0;
+        overflow: hidden;
+        border: 1px solid var(--color-border-light, #dcdcdc);
+        border-radius: 6px;
+        background: var(--color-surface, #fff);
+        box-shadow: 0 10px 40px rgba(0, 0, 0, .35);
+        color: var(--color-text-primary, #333);
+        text-align: start;
+    }
+
+    .command-palette[open] {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .command-palette::backdrop {
+        background: rgba(0, 0, 0, .25);
+    }
+
+    .command-palette > .command-palette__input {
+        flex: none;
+        box-sizing: border-box;
+        width: auto;
+        height: 36px;
+        margin: 8px 8px 0;
+        padding: 0 10px;
+        font-size: 1.167em;
+    }
+
+    .command-palette__message {
+        flex: none;
+        margin: 0;
+        padding: 8px 18px;
+        color: var(--command-palette-note-color);
+    }
+
+    .command-palette__list {
+        min-height: 0;
+        padding: 0 8px 8px;
+        overflow-y: auto;
+    }
+
+    .command-palette__item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 10px;
+        border-radius: var(--context-menu-item-radius, 0);
+        color: inherit;
+        text-decoration: none;
+    }
+
+    .command-palette__item[aria-selected="true"] {
+        background: var(--context-menu-item-hover-bg, #dde4eb);
+        color: var(--context-menu-item-hover-color, var(--color-text-primary, #333));
+    }
+
+    .command-palette__icon {
+        display: flex;
+        flex: none;
+        width: 16px;
+    }
+
+    .command-palette__name {
+        flex: 1 1 auto;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .command-palette__note {
+        flex: 0 1 auto;
+        max-width: 45%;
+        overflow: hidden;
+        color: var(--command-palette-note-color);
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .command-palette__item[aria-selected="true"] > .command-palette__note {
+        color: inherit;
+    }
+}
