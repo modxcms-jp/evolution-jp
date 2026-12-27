@@ -192,6 +192,9 @@ $evoShellChromeless = (bool)anyv('quickmanager') || getv('chromeless') === '1';
             }
             e.preventDefault();
         });
+<?php if (!$evoShellChromeless): ?>
+        EvoSidebar.initDrawer();
+<?php endif; ?>
     </script>
     <div id="preLoader">
         <div class="preLoaderText"><?= style('ajax_loader') ?></div>

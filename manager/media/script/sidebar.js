@@ -6,12 +6,16 @@
     // 最後に選んだ区画（ブラウザーごと）
     const VIEW_KEY = 'evo.shell.sidebarView';
     const DEFAULT_VIEW = 'resources';
+    // これより狭い幅では、サイドバーを本文に重ねて出し入れする（引き出し）。shell.css は body の sidebar-drawer だけを見る
+    const drawerQuery = window.matchMedia('(max-width: 1023.98px)');
 
     let view = DEFAULT_VIEW;
     // 表示中の画面の URL。リダイレクトしない POST では、アドレスバーと違う
     let screenUrl = window.location.href;
     // 区画ごとのスクロールの位置。hidden にすると失われるので控える
     const scrolls = {};
+    // 引き出しにする前（広い幅）に、サイドバーを閉じていたか
+    let wideHidden = false;
 
     function pane(name) {
         return document.querySelector('#evoSidebar > [data-sidebar-view="' + name + '"]');
@@ -84,6 +88,76 @@
         });
     }
 
+    function isDrawer() {
+        return document.body.classList.contains('sidebar-drawer');
+    }
+
+    // 幅に合わせて引き出しにする・やめる。引き出しは閉じた状態から始め、やめたら広い幅での開閉に戻す
+    function applyDrawer() {
+        const body = document.body.classList;
+        const drawer = drawerQuery.matches;
+        if (drawer) {
+            wideHidden = body.contains('tree-hidden');
+        }
+        body.toggle('sidebar-drawer', drawer);
+        body.toggle('tree-hidden', drawer || wideHidden);
+        // 設定でツリーを細くするのは、広い幅のときだけ（header.inc.php の --shell-tree-narrow）
+        const narrow = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--shell-tree-narrow')) > 0;
+        body.toggle('tree-narrow', narrow && !drawer);
+    }
+
+    // body を開いた直後に呼ぶ（header.inc.php）。描き終わってから閉じると、開いたサイドバーが一瞬見える
+    function initDrawer() {
+        applyDrawer();
+        wideHidden = window.treeopen === 0;
+        drawerQuery.addEventListener('change', applyDrawer);
+    }
+
+    function openDrawer() {
+        if (isDrawer() && isClosed()) {
+            window.mainMenu.defaultTreeFrame(true);
+        }
+    }
+
+    function closeDrawer() {
+        if (isDrawer() && !isClosed()) {
+            window.mainMenu.hideTreeFrame(true);
+        }
+    }
+
+    // 画面が移ったら閉じる。移動先をツリーで選ぶ画面では、開いたままにする
+    function closeDrawerAfterLoad() {
+        if (!window.tree || window.tree.ca !== 'move') {
+            closeDrawer();
+        }
+    }
+
+    // 引き出しの外側（shell.css の body::after の幕）を押したとき。幕は疑似要素なので、target は body になる
+    // 中で押して外で離したとき（文字をなぞって選ぶなど）も click の target は body になるので、押し始めた所も見る
+    let pressedOutside = false;
+    document.addEventListener('pointerdown', function (e) {
+        pressedOutside = e.target === document.body;
+    }, true);
+    document.addEventListener('click', function (e) {
+        if (pressedOutside && e.target === document.body) {
+            closeDrawer();
+        }
+    });
+
+    // Esc で閉じる。入力中と、メニュー・ダイアログを閉じる Esc では閉じない
+    document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape' || e.defaultPrevented || !isDrawer() || isClosed()
+            || window.Evo.closest(e, 'input, select, textarea, [contenteditable]')
+            || document.querySelector('dialog[open], :popover-open')) {
+            return;
+        }
+        const focused = document.getElementById('evoSidebar').contains(document.activeElement);
+        closeDrawer();
+        if (focused && button(view)) {
+            button(view).focus();
+        }
+    });
+
     // 帯のボタン。出している区画のボタンをもう一度押すと、サイドバーを閉じる
     document.addEventListener('click', function (e) {
         const el = window.Evo.closest(e, '#evoActivityBar [data-sidebar-show]');
@@ -117,10 +191,14 @@
         const detail = e.detail || {};
         screenUrl = detail.screenUrl || detail.url || window.location.href;
         markCurrent();
+        if (!detail.reloaded) {
+            closeDrawerAfterLoad();
+        }
     });
 
     // サイドバーの開閉（つまみ・ツリーのボタンからも変わる）を、帯のボタンの押された状態に写す
     window.Evo.ready(function () {
+        closeDrawerAfterLoad();
         new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ['class'] });
     });
 
@@ -130,5 +208,5 @@
         // 保存領域が使えないときは、リソースから始める
     }
 
-    window.EvoSidebar = { show: show, sync: sync };
+    window.EvoSidebar = { show: show, sync: sync, initDrawer: initDrawer, openDrawer: openDrawer, closeDrawer: closeDrawer };
 })();

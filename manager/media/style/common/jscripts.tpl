@@ -498,6 +498,7 @@
         if (b) {
             document.images["llock"].src = opened;
             allowLinkSelection = true;
+            EvoSidebar.openDrawer();
         } else {
             document.images["llock"].src = closed;
             allowLinkSelection = false;
@@ -525,12 +526,14 @@
         if (b) {
             document.images["plock"].src = opened;
             allowParentSelection = true;
+            EvoSidebar.openDrawer();
         } else {
             document.images["plock"].src = closed;
             allowParentSelection = false;
         }
     }
 
+    // 選べない行なら false を返す（resource-tree.js の activateTreeRow()）
     function setParent(pId, pName) {
         if (!allowParentSelection) {
             EvoShell.go("index.php?a=3&id=" + pId);
@@ -542,6 +545,8 @@
                 if (elm) {
                     elm.textContent = pId + " (" + pName + ")";
                 }
+            } else {
+                return false;
             }
         }
     }
