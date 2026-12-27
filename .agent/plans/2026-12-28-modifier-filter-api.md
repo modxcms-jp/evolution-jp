@@ -148,7 +148,7 @@ DB の構造と設定は変えないので、どのマイルストーンも、PR
 - Issue: #2461
 - 関連: #2074（タグのパーサーの刷新。この計画には含まない）、#2180・#2211・#2228・#2234・#2235（修飾子の過去の修正）
 - 範囲外: タグ側の `math` の計算の置き換え、ファイル系の修飾子の `exit()` の見直し、`addFilter()` でのクロージャの登録、1.3.x への取り込み
-- ブランチ（1 段階を 1 PR）: M1 `test/2461-modifier-builtin`、M2 `refactor/2461-modifier-syntax`、M3 `refactor/2461-modifier-groups`、M4 `feat/2461-filter-api`。Issue には紐づけない（紐づけると、途中の PR のマージで Issue が閉じるため）
+- ブランチ（1 段階を 1 PR）: M1 `test/2461-modifier-builtin`（#2465）、M2 `refactor/2461-modifier-syntax`（#2466）、M3 `refactor/2461-modifier-groups`（#2468）、M4 `feat/2461-filter-api`（#2470）。Issue には紐づけない（紐づけると、途中の PR のマージで Issue が閉じるため）
 
 想定するコミット（目的と範囲は各マイルストーンのとおり）:
 
