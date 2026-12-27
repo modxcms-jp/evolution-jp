@@ -480,22 +480,71 @@ form input.hidden {
 }
 
 /* 欄のまとまり。メインタブは開閉する details、ページ設定タブは小見出し（.settings-section）の付いた箱。
-   開閉の見出し（summary）の見た目は、小見出しと同じ規則（common/shell.css の .settings-section）で決める */
+   ページ設定タブの小見出しの見た目は common/shell.css の .settings-section */
 .mutate-group {
     margin-bottom: var(--space-3, 12px);
+    border-top: 1px solid var(--color-border-light, #ededed);
 }
 
 .mutate-section {
     margin-bottom: var(--space-5, 20px);
 }
 
+/* 見出しは、開閉の印・まとまりの名前・中の欄の名前の並び（field-group-summary.js）の 1 行。並びは幅に入る分だけ出す */
 .mutate-group > summary {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2, 8px);
+    padding-top: var(--space-3, 12px);
+    color: var(--color-text-primary, #333);
+    list-style: none;
     cursor: pointer;
 }
 
-/* 閉じているときは、見出しの下の間を空けない（まとまりどうしの間は .mutate-group の margin） */
-.tab-page .mutate-group:not([open]) > summary {
-    margin-bottom: 0;
+.mutate-group > summary::-webkit-details-marker {
+    display: none;
+}
+
+/* 印の形はツリーの開閉の印（common/tree.css の .tree-toggle）と同じ */
+.mutate-group > summary::before {
+    content: "";
+    flex: none;
+    width: 16px;
+    height: 16px;
+    background-color: currentColor;
+    opacity: .7;
+    --toggle-shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 4l4 4-4 4' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    -webkit-mask: var(--toggle-shape) center / 16px 16px no-repeat;
+    mask: var(--toggle-shape) center / 16px 16px no-repeat;
+}
+
+.mutate-group[open] > summary {
+    margin-bottom: var(--space-3, 12px);
+}
+
+.mutate-group[open] > summary::before {
+    transform: rotate(90deg);
+}
+
+.mutate-group__title {
+    flex: none;
+    font-size: 1.1em;
+    font-weight: bold;
+}
+
+/* 幅は残りの分だけを取る（width: 0。文の長さで、狭い画面の幅を広げない）。--color-text-muted は、地に対して薄すぎるテーマがある */
+.mutate-group__summary {
+    flex: 1;
+    width: 0;
+    overflow: hidden;
+    color: color-mix(in srgb, var(--color-text-primary, #333) 80%, transparent);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* 開いているあいだは、欄そのものが見えるので並びを出さない */
+.mutate-group[open] .mutate-group__summary {
+    display: none;
 }
 
 /* 移された欄の無い表（data-moved-fields。tpl は中身なしで書く）は出さない */
