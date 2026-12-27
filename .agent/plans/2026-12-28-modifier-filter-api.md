@@ -9,7 +9,7 @@
 - [x] (2026-12-28) 調査・設計・計画の作成
 - [x] (2026-12-28) M1: 組み込みの修飾子の今の出力を回帰テストに記録した（73 ケース。既存の不具合は #2464）
 - [x] (2026-12-28) M2: 構文の解析（`ModifierSyntax`）と処理状態（`ModifierState`・`withState()`）を分けた
-- [ ] M3: 組み込みの一覧の表を作り、`switch` を分類ごとに分ける
+- [x] (2026-12-28) M3: 組み込みの名前の表（`MODIFIERS::BUILTIN`）を作り、処理を 7 つのトレイトに分けた
 - [ ] M4: `evo()->filter()` と文書を追加する
 
 ## Surprises & Discoveries
@@ -36,6 +36,11 @@
 - 2026-12-28 / 同: `id` は、読む項目をタグの名前（`[*pagetitle:id(5)*]` の `pagetitle`）で決めるので、名前の無い PHP のチェーンでは使えないものとし、例外にする。PHP では `filter(5)->pagetitle()` と書く。
 - 2026-12-28 / 本人: マージを待たずに M4 まで進め、前の段階のブランチを base にした PR を 4 本積む。main へのマージはしない。
 - 2026-12-28 / 本人: M1 で見つけた既存の不具合は、今の出力のまま記録し、別の Issue にする。
+- 2026-12-28 / Claude（M3 の自己レビューを受けて）: 名前は「完全一致の組み込み → 独自の修飾子 → `_` を無視した組み込み」の順に解決する。独自の `striptags` も呼べるようにするため。PHP の `url_decode()` は `urldecode` に当てる（タグの `:url_decode` は #2464 で直す）。
+- 2026-12-28 / 同: 複数の引数と配列は、組み込みだけが受ける。同じ名前の独自の修飾子が動くときは、受け取り側が文字列を前提にしているので `InvalidArgumentException` にする。
+- 2026-12-28 / 同: `in([...])`・`select([...])` の値は文字列にしてから比べる。PHP の版で結果が変わらないようにするため。`nl2br(false)`・`base64Decode(false)` の `false` は、タグの `false` と同じ意味にする。
+- 2026-12-28 / 同: `json_decode` の結果（配列・オブジェクト）は `get()` で受け取る。さらに修飾子を続けたら `LogicException`。
+- 2026-12-28 / 同: `getValueFromPHP()` の出力バッファは、例外のときも片付ける。PHP の呼び出し元は例外を捕まえて続けられるため。
 
 ## Outcomes & Retrospective
 
@@ -59,7 +64,7 @@
 責務は次の 4 つに分ける。
 
 - `ModifierSyntax`（新規 `manager/includes/modifier_syntax.class.inc.php`）: 修飾子の文字列を組の配列にする。引数の外に書いたタグの展開と、その回数の上限（`maxParserPasses`）はコンストラクターで受け取り、`$modx` に触れない。#2074 で構文側だけを差し替えるときの境目にもなる。
-- `ModifierState`（同じファイルに置く小さな値のクラス）: 上の処理状態と、値のタグを解析してよいかを表す `expandTags`（既定は真）。
+- `ModifierState`（同じファイルに置く小さな値のクラス）: 上の処理状態と、値のタグを解析してよいかを表す `parseValueTags`（既定は真）。
 - `MODIFIERS`（場所と名前はそのまま）: 実行。振り分けを `runModifier($key, $value, $cmd, $opt)` の 1 か所にまとめ、タグと PHP の両方が呼ぶ。
 - `FilterChain`（新規 `manager/includes/filter_chain.class.inc.php`）: PHP のメソッドチェーン。修飾子の実装は持たない。
 
@@ -114,7 +119,7 @@
 
 編集: `manager/includes/filter_chain.class.inc.php`（新規）、`manager/includes/traits/document.parser.tag-parse.trait.php`（`applyFilter()` の隣に `filter($value)`）、`manager/includes/extenders/ex_modifiers.php`、`manager/includes/extenders/modifiers/mdf_summary.inc.php`・`mdf_addbreak.inc.php`、`.github/validation/tag-regression/filter-api.json`（新規）、`assets/docs/modifiers.md`（新規）、`assets/docs/template-system.md`・`method-index.md`・`architecture.md`・`testing.md`、`AGENTS.md`（ドキュメントマップ）。
 
-仕様は Interfaces and Dependencies のとおり。`ModifierState` に `expandTags` を足し、`phxFilter()` は真に戻してから始める（チェーンから呼んだ独自の修飾子が解析したタグでは、今までどおり展開する）。`withState()` は渡した状態を書き換えるので、`FilterChain` は複製を渡す。部品の 2 ファイルは、値の解析を `$this->expandValueTags($value)` に替える（`expandTags` が偽なら値をそのまま返す）。`ifnotempty`・`googlemap` は、`expandTags` が偽のとき `parseText()` を使わず、`[+value+]` を置き換えるだけにする。独自の修飾子が自分で `parseDocumentSource()` を呼んだときは、今までどおり解析する。文書は `/doc-audit` を通す。
+仕様は Interfaces and Dependencies のとおり。`ModifierState` に `parseValueTags` を足し、`phxFilter()` は真に戻してから始める（チェーンから呼んだ独自の修飾子が解析したタグでは、今までどおり展開する）。`withState()` は渡した状態を書き換えるので、`FilterChain` は複製を渡す。部品の 2 ファイルは、値の解析を `$this->expandValueTags($value)` に替える（`parseValueTags` が偽なら値をそのまま返す）。`ifnotempty`・`googlemap` は、`parseValueTags` が偽のとき `parseText()` を使わず、`[+value+]` を置き換えるだけにする。独自の修飾子が自分で `parseDocumentSource()` を呼んだときは、今までどおり解析する。文書は `/doc-audit` を通す。
 
 ## Validation and Acceptance
 
@@ -160,10 +165,12 @@ DB の構造と設定は変えないので、どのマイルストーンも、PR
 
 `[+key+]` の置き換えは `Filter()` に残し、`runModifier()` には入れない。数・真偽値・null を文字列にするのは、タグと同じく修飾子を 1 つ当てるたびに行う（`tobool` のあとの `cat` の結果をそろえるため）。
 
-名前は、小文字にして組み込みの一覧と照合し、無ければ `_` を無視して照合する（`stripTags` → `strip_tags`、`isNotEmpty` → `isnotempty`）。無ければ小文字にして独自の修飾子を探す。独自のものが組み込みより優先される順は、タグと同じ。
+名前は、小文字にして組み込みの一覧と照合し、無ければ独自の修飾子を探し、それも無ければ `_` を無視して組み込みと照合する（`stripTags` → `strip_tags`、`isNotEmpty` → `isnotempty`）。同じ名前なら、独自のものが組み込みより優先される順は、タグと同じ。
 
 引数は、0 個なら空の文字列、1 個なら文字列にして、タグの引数と同じように渡す。次だけは、複数の引数か配列を受ける: `replace($search, $replace)`・`pregReplace($pattern, $replace)`・`limit($length, $suffix)`・`substr($start, $length)`・`in([...])`・`select([...])`。`math` は、PHP からは数字・`+-*/%().`・空白と、値を差し込む記号だけを受ける。
 
 チェーンは、当てる間だけ `filterTrail` に `filter():名前` を積む。タグの循環の警告にも、この名前が出る。
+
+`setvar`・`cssToHead`・`jsToBottom` などは、値をページへ渡す。渡した値のタグは、あとのページの解析で展開される。
 
 使い分け: 利用者の入力を含む値は `filter()`、タグの展開が要る値は `applyFilter()`。結果を HTML に出すときは `hsc()`、ページの解析に戻る場所に出すときは `esc()` を最後に当てる。
