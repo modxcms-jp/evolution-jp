@@ -180,7 +180,7 @@ require_once MODX_MANAGER_PATH . 'media/browser/evo/lib/BrowserModules.php';
 // 旧mainフレーム相当のコンテンツのみを返し、メニュー/ツリー/SPA機能を出さない
 $evoShellChromeless = (bool)anyv('quickmanager') || getv('chromeless') === '1';
 ?>
-<body id="<?= preg_replace('@[^a-zA-Z0-9_-]@', '', get_strvar('f', 'mainpane')) ?: 'mainpane' ?>" class="<?= $evoShellChromeless ? '' : 'evo-shell' ?><?= !$evoShellChromeless && $treeNarrow ? ' tree-narrow' : '' ?><?= globalv('modx_textdir') === 'rtl' ? ' rtl' : '' ?>">
+<body id="<?= preg_replace('@[^a-zA-Z0-9_-]@', '', get_strvar('f', 'mainpane')) ?: 'mainpane' ?>" class="<?= $evoShellChromeless ? '' : 'evo-shell' ?><?= !$evoShellChromeless && $treeNarrow ? ' tree-narrow' : '' ?><?= !$evoShellChromeless && config('manager_activity_bar') === 'top' ? ' activity-bar-top' : '' ?><?= globalv('modx_textdir') === 'rtl' ? ' rtl' : '' ?>">
     <script type="text/javascript">
         // 旧ondragstart="return false"(body属性)相当。画像・リンク・選択テキストの
         // ネイティブドラッグを防ぐ。ただしbody属性方式はD&Dソート(dragdrop-sort.js)の

@@ -50,6 +50,18 @@ body.evo-shell > #evoActivityBar[hidden] {
     display: none;
 }
 
+/* 帯をサイドバーの上に横に並べる設定（manager_activity_bar。header.inc.php が body に activity-bar-top を付ける）。
+   サイドバーを閉じているときと狭い幅の引き出しでは、入口が無くならないよう、左端の縦のまま出す。中の並べ方は sidebar.css。
+   :has() は、上の --shell-bar-width: 44px の規則より優先させるため */
+body.evo-shell.activity-bar-top:not(.tree-hidden, .sidebar-drawer, .tox-fullscreen):has(> #evoActivityBar) {
+    --shell-bar-width: 0px;
+    grid-template-rows: var(--shell-menu-height) auto 1fr;
+    grid-template-areas:
+        "menu menu menu"
+        "bar bar main"
+        "tree tree main";
+}
+
 /* サイドバー。幅・開閉・細くする設定はこの箱が受け持ち、スクロールは中の区画（data-sidebar-view）がする。出す区画は sidebar.js が切り替える */
 body.evo-shell > #evoSidebar {
     grid-area: tree;
@@ -354,7 +366,7 @@ body.evo-shell.sidebar-drawer .tree-pin-cell {
 
 /* 設定で、ツリーペインを細くして本文を広く使う（設定 manager_tree_narrow。header.inc.php が body に tree-narrow と、幅を割る数 --shell-tree-narrow を出す）。
    ツリーを広く見せたい画面（#mainPane の中に data-shell-tree="full" がある。ダッシュボードとリソースの移動）は今までの幅にする。
-   ツリーに乗る・キーボードでフォーカスすると、元の幅に戻して本文を右へ押し出す（本文を隠さない）。境目のつまみに乗っただけでは広げず、
+   ツリー（上に横に並べた帯も）に乗る・キーボードでフォーカスすると、元の幅に戻して本文を右へ押し出す（本文を隠さない）。境目のつまみに乗っただけでは広げず、
    細い状態でつまみを動かすと細い幅を変え、元の幅まで広げると自動の拡縮を止める（shell.js が tree-narrow-off を付け、ダブルクリックで戻す）。広げている途中でつまみへ移ったときは、shell.js が tree-resizer-hold を付けて広げたままにする。
    ノードを押して画面を移っても、マウスがツリーに乗っているあいだは元の幅のままで、離れると縮む。
    乗れない端末（タッチ）では、細いツリーを広げられないまま押すことになるので細くしない */
@@ -364,14 +376,14 @@ body.evo-shell.sidebar-drawer .tree-pin-cell {
         --shell-tree-column: min(var(--shell-tree-narrow-width, calc(var(--shell-tree-full) / var(--shell-tree-narrow))), var(--shell-tree-full));
     }
 
-    body.evo-shell.tree-narrow:not(.tree-narrow-off):not(.tree-hidden):not(:has(> #mainPane [data-shell-tree="full"])):is(:has(> #evoSidebar:hover), :has(> #evoSidebar :focus-visible), .tree-resizer-hold, .is-resizing-tree:not(.is-resizing-narrow)) {
+    body.evo-shell.tree-narrow:not(.tree-narrow-off):not(.tree-hidden):not(:has(> #mainPane [data-shell-tree="full"])):is(:has(> :is(#evoSidebar, .activity-bar-top > #evoActivityBar):hover), :has(> :is(#evoSidebar, .activity-bar-top > #evoActivityBar) :focus-visible), .tree-resizer-hold, .is-resizing-tree:not(.is-resizing-narrow)) {
         --shell-tree-column: var(--shell-tree-full);
     }
 
     /* 細く見せているあいだは、境目のつまみの当たりをツリーの側（左）へ広げる（見える線は 8px のまま）。つまみの上ではツリーを
        広げないので、ツリーの右端から境目へ近づいても広がらずにつかめる。本文の側は乗ってもツリーが広がらないので広げない。
        広げているあいだは今までの 8px に戻し、ツリーの右端（縦のスクロールバー・「ツリーを隠す」ボタン）を覆わない */
-    body.evo-shell.tree-narrow:not(.tree-narrow-off):not(.tree-hidden):not(:has(> #mainPane [data-shell-tree="full"])):not(:is(:has(> #evoSidebar:hover), :has(> #evoSidebar :focus-visible), .tree-resizer-hold, .is-resizing-tree:not(.is-resizing-narrow))) > #evoTreeResizer {
+    body.evo-shell.tree-narrow:not(.tree-narrow-off):not(.tree-hidden):not(:has(> #mainPane [data-shell-tree="full"])):not(:is(:has(> :is(#evoSidebar, .activity-bar-top > #evoActivityBar):hover), :has(> :is(#evoSidebar, .activity-bar-top > #evoActivityBar) :focus-visible), .tree-resizer-hold, .is-resizing-tree:not(.is-resizing-narrow))) > #evoTreeResizer {
         --shell-tree-resizer-reach: 24px;
         margin-inline-start: calc(-1 * var(--shell-tree-resizer-reach));
         box-sizing: content-box;
@@ -380,7 +392,7 @@ body.evo-shell.sidebar-drawer .tree-pin-cell {
     }
 
     /* 細いあいだは、ボタンの並び（ドラッグの下限より狭くなる）で横のスクロールバーを出さない */
-    body.evo-shell.tree-narrow:not(.tree-narrow-off):not(.tree-hidden):not(:has(> #mainPane [data-shell-tree="full"])):not(:is(:has(> #evoSidebar:hover), :has(> #evoSidebar :focus-visible), .tree-resizer-hold, .is-resizing-tree:not(.is-resizing-narrow))) > #evoSidebar > [data-sidebar-view] {
+    body.evo-shell.tree-narrow:not(.tree-narrow-off):not(.tree-hidden):not(:has(> #mainPane [data-shell-tree="full"])):not(:is(:has(> :is(#evoSidebar, .activity-bar-top > #evoActivityBar):hover), :has(> :is(#evoSidebar, .activity-bar-top > #evoActivityBar) :focus-visible), .tree-resizer-hold, .is-resizing-tree:not(.is-resizing-narrow))) > #evoSidebar > [data-sidebar-view] {
         overflow-x: hidden;
     }
 
@@ -394,8 +406,8 @@ body.evo-shell.sidebar-drawer .tree-pin-cell {
         transition: inset-inline-start 0.2s ease;
     }
 
-    body.evo-shell.tree-narrow:not(.tree-narrow-off):not(.tree-hidden):not(.is-resizing-tree):not(:has(> #mainPane [data-shell-tree="full"])):not(.tree-animating):is(:has(> #evoSidebar:hover), :has(> #evoSidebar :focus-visible)),
-    body.evo-shell.tree-narrow:not(.tree-narrow-off):not(.tree-hidden):not(.is-resizing-tree):not(:has(> #mainPane [data-shell-tree="full"])):not(.tree-animating):is(:has(> #evoSidebar:hover), :has(> #evoSidebar :focus-visible)) > #evoTreeResizer {
+    body.evo-shell.tree-narrow:not(.tree-narrow-off):not(.tree-hidden):not(.is-resizing-tree):not(:has(> #mainPane [data-shell-tree="full"])):not(.tree-animating):is(:has(> :is(#evoSidebar, .activity-bar-top > #evoActivityBar):hover), :has(> :is(#evoSidebar, .activity-bar-top > #evoActivityBar) :focus-visible)),
+    body.evo-shell.tree-narrow:not(.tree-narrow-off):not(.tree-hidden):not(.is-resizing-tree):not(:has(> #mainPane [data-shell-tree="full"])):not(.tree-animating):is(:has(> :is(#evoSidebar, .activity-bar-top > #evoActivityBar):hover), :has(> :is(#evoSidebar, .activity-bar-top > #evoActivityBar) :focus-visible)) > #evoTreeResizer {
         transition-delay: 0.3s;
     }
 }

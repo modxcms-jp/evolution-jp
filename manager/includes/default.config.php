@@ -91,6 +91,7 @@ $default_config = [
     'image_limit_width' => '',
     'tree_pane_open_default' => '1',
     'manager_tree_narrow' => '0',
+    'manager_activity_bar' => 'side',
     'auto_sleep_user' => '365',
     'doc_encoding' => 'UTF-8',
     'enable_draft' => '0',

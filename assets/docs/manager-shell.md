@@ -37,7 +37,7 @@
   - メニューキー・Shift+F10 は、ブラウザーが出す `contextmenu`（見分けは `EvoContextMenu.isKeyboardContextMenu()`）を受け、名前の下にメニューを出す。行を `opener` に渡すので、Esc・Tab・項目の実行で閉じるとその行へ戻る。
   - マウスで押した行にもフォーカスを移す（ドラッグできる行では、Firefox が押し下げで移さないことがある）。ツリーの空いた所を押したときは、Tab で止まる行へ移し、続けて矢印キーで操作できる（ボタンの帯と、プラグインが足したリンク・欄を除く）。枠は `:focus-visible` のときだけ、行の帯の内側に出す（`tree.css`。色は `--button-focus-ring-color`）。
   - 行の画像は `alt=""` で、名前に入れない。押すとメニューを出すアイコンは、説明（`title`）が名前に入らないように `aria-hidden="true"` も付ける。サイト名の行の画像（テーマの `tree_showtree`。alt が無い）は `<span aria-hidden="true">` で包む（名前の `span` は `aria-hidden` の無いもの）。開閉の印（`.tree-toggle`）も `aria-hidden` の `span` で、押すと開閉するが、button にはしない（キーでは行の左右で開閉する）。
-- 保存後の読み直しの受け口は `EvoShell.refresh(target)` 1 つ。processor が戻り先の URL に付ける `refresh` を、画面の移動のとき `shell.js` が読んで呼ぶ。`target` の値と意味は `manager/includes/form_flow.class.inc.php` の docblock を正とする（`page` は管理画面のトップ（`index.php`）を読み直す。`reload` は戻り先の画面を、断片を差し込まずに `refresh` を除いた URL で管理画面ごと読み直す。モーダルの中の保存なら今のページの URL。`<head>` に出るプラグインの出力（`OnManagerMainFrameHeaderHTMLBlock`）を反映するため、プラグインの保存・削除・複製に付く。reload だけは、応答の差し込みの前に `request()` が見る。保存した画面で応答を受けたとき（未保存の印を消して、確認なしで読み直す）と、モーダルの中の保存（印を残す）は、その場で読み直す。応答が届く前に、あとから別の画面の移動を始めていたときは、すぐには読み直さず印だけ立て、最後の移動の応答が届いたところで、その移動先を読み直す（移動がすでに終わっていれば、今の画面を読み直す）。この 2 つは未保存の印を残すので、入力中なら beforeunload の確認が出る。どれも `refresh` と `#` を除いた URL。画面の script が `EvoShell.refresh('reload')` を直接呼んだときも、今の画面を印を残して読み直す。読み直した画面で知らせを出すので、`reload` の応答は知らせを読まない）。画面の script から `EvoShell.refresh()` を直接呼ぶ使い方もある（`refresh_site.dynamic.php`、`wait.static.php`）。全体の読み込み（再読み込み・URL の直打ち）では `refresh` を読まない。シェルの画面でなければ（`chromeless`・QuickManager）何もしない。
+- 保存後の読み直しの受け口は `EvoShell.refresh(target)` 1 つ。processor が戻り先の URL に付ける `refresh` を、画面の移動のとき `shell.js` が読んで呼ぶ。`target` の値と意味は `manager/includes/form_flow.class.inc.php` の docblock を正とする（`page` は管理画面のトップ（`index.php`）を読み直す。`reload` は戻り先の画面を、断片を差し込まずに `refresh` を除いた URL で管理画面ごと読み直す。モーダルの中の保存なら今のページの URL。`<head>` に出るプラグインの出力（`OnManagerMainFrameHeaderHTMLBlock`）を反映するため、プラグインの保存・削除・複製に付く。自分のユーザー設定の保存（プロフィールと、自分のユーザー編集）にも、テーマ・言語・帯の位置などを反映するために付く。reload だけは、応答の差し込みの前に `request()` が見る。保存した画面で応答を受けたとき（未保存の印を消して、確認なしで読み直す）と、モーダルの中の保存（印を残す）は、その場で読み直す。応答が届く前に、あとから別の画面の移動を始めていたときは、すぐには読み直さず印だけ立て、最後の移動の応答が届いたところで、その移動先を読み直す（移動がすでに終わっていれば、今の画面を読み直す）。この 2 つは未保存の印を残すので、入力中なら beforeunload の確認が出る。どれも `refresh` と `#` を除いた URL。画面の script が `EvoShell.refresh('reload')` を直接呼んだときも、今の画面を印を残して読み直す。読み直した画面で知らせを出すので、`reload` の応答は知らせを読まない）。画面の script から `EvoShell.refresh()` を直接呼ぶ使い方もある（`refresh_site.dynamic.php`、`wait.static.php`）。全体の読み込み（再読み込み・URL の直打ち）では `refresh` を読まない。シェルの画面でなければ（`chromeless`・QuickManager）何もしない。
 - リソースの保存（`manager/processors/document/save_resource.processor.php`）は、ツリーの見た目が変わるときだけ戻り先に `refresh=tree` を付ける。新しいリソースはいつも付ける。更新では、保存の前と、`OnDocFormSave` まで終えたあとに `ResourceTree::nodeState()`（`manager/includes/controls/resource_tree.class.php`）を DB から読み、違えば付ける。比べるのは次の 3 つ。
   - `site_content` の行から、ツリーに出ない列（`ResourceTree::UNSHOWN_COLUMNS`）を除いたもの。出る列を並べるのではなく出ない列を決めているので、表に無い列（あとから足した列も）は、変われば読み直す。ツリー（`ResourceTreeView`・`tree.php`・`resource-tree.js`）に新しく出す列がこの表にあれば、表から外す。場面によって出る列は `nodeState()` が戻す（`content` はウェブリンクのリンク先、`editedon` は `resource_tree_node_name` で名前にしているとき）
   - 文書グループ
@@ -94,7 +94,7 @@
 - ツリーの列は、設定で細くできる（本文を広く使うため）。
   - 設定: グローバル設定の「ツリーペインを細くする」（`manager_tree_narrow`。`0` しない・`2` 半分・`3` 3 分の 1、既定は `0`。ユーザー編集画面・プロフィールでも選べる）。header.inc.php が body に `tree-narrow` と、元の幅を割る数 `--shell-tree-narrow` を出す（`0` なら出さず、今までの幅のまま）。ホバーの無い端末（`@media (hover: hover)` に当たらないタッチ端末）では細くしない。
   - 今までの幅の画面: `#mainPane` の中に `data-shell-tree="full"` の要素を置く。ダッシュボードは `welcome.static.php` が、差し替えられるテンプレートとは別に空の要素を出す。ツリーで移動先を選ぶリソースの移動の画面は `move_document.dynamic.php` の form に付ける。投稿画面の親・リンク先の選択や DocManager の移動のタブなど、画面の一部でツリーから選ぶものは細いままで、ホバーで広げて選ぶ。
-  - ホバー: ツリーに乗る・キーボードでフォーカスすると、元の幅に戻して本文を右へ押し出す（本文を隠さない。広げるときは 0.3 秒待ち、通り過ぎただけでは動かさない）。ノードを押して画面を移っても、マウスがツリーに乗っているあいだは元の幅のままで、離れると縮む。
+  - ホバー: ツリー（サイドバーの上に並べた帯も）に乗る・キーボードでフォーカスすると、元の幅に戻して本文を右へ押し出す（本文を隠さない。広げるときは 0.3 秒待ち、通り過ぎただけでは動かさない）。ノードを押して画面を移っても、マウスがツリーに乗っているあいだは元の幅のままで、離れると縮む。
   - 境目のつまみ: 乗っただけでは広げない。細く見せているあいだは、当たりをツリーの側（左）へ 24px 広げる（`shell.css` の `--shell-tree-resizer-reach`。見える線は 8px のまま）。そのため細い幅が狭いときは、ツリーの右側（境目から 28px まで）がつまみになり、そこにかかるノードの文字はホバーで広げてから押す。広げているあいだは 8px に戻し、ツリーの右端のスクロールバーやボタンを覆わない。広げている途中でつまみへ移ったときは、つまみが逃げないよう、離れるまで広げたままにする（`shell.js` が body に `tree-resizer-hold` を付ける。広げていたかは、`#mainPane` の `ResizeObserver` が直前の描画で測ったツリーの幅で見る）。
   - 細い幅: 細い状態でつまみを動かすと細い幅を変え、ブラウザーの保存領域（`evo.shell.treeNarrowWidth`）に覚える。下限は 64px で、32px より左まで動かすとツリーを閉じる。元の幅より広くはしない。覚えた細い幅が無ければ、元の幅を設定の数で割った幅。元の幅を細い幅以下まで縮めたら（ドラッグでも、ダブルクリックで既定に戻したときでも）、細い幅を忘れる。ドラッグ中は body に `is-resizing-narrow` を付け、ツリーを広げない。
   - 自動の拡縮を止める: 細い状態で元の幅まで広げて離すと、そのブラウザーでは止める。ブラウザーの保存領域（`evo.shell.treeNarrowOff`）に止めたときの設定の数を覚え、body に `tree-narrow-off` を付ける（細くする規則はこのクラスのあいだ効かない）。読み込んだときに設定の数が違えば（設定を変えた・「しない」にした）、止めた状態を解く。止めているあいだは、境目にツールチップ（`lang('tree_narrow_restore_hint')`）で戻し方を出し、境目のダブルクリックで自動に戻す。止める・戻すときは、覚えた細い幅を忘れる。
@@ -104,7 +104,7 @@
 
 ## 縦の帯とサイドバーの切り替え
 
-左端の縦の帯で、サイドバーに出す区画（リソース・エレメント・モジュール）を切り替える。区切り線の下は、本文に画面を開くリンク（ファイル・検索）。
+左端の縦の帯（画面での名前は「アクティビティバー」）で、サイドバーに出す区画（リソース・エレメント・モジュール）を切り替える。区切り線の下は、本文に画面を開くリンク（ファイル・検索）。
 
 - 帯の項目・並び・権限は `ManagerSidebar::items()`（`manager/includes/controls/manager_sidebar.class.php`）の 1 か所で決める。検索とファイル管理の入口は帯だけなので、使えるものがリソースの区画のほかに 1 つでもあれば帯を出す。無ければ出さない（`#evoActivityBar` は `hidden` で残し、`reloadMenu()` で出せるようにする）
 - 区画を足すときは、`items()` に `view` を足し、`header.inc.php` で `#evoSidebar` の中に `data-sidebar-view="<キー>"` の要素を `hidden` で出し、中の最後の script で `EvoSidebar.sync()` を呼ぶ。部品として読み直すなら、`manager/index.php` の `a=1` の `f` にも足す
@@ -113,6 +113,7 @@
 - 画面が `tree.ca` に `move`・`parent`・`link` を入れると（ツリーから移動先・親・リンク先を選ぶあいだ）、リソースの区画に切り替わる。この切り替えは覚えない
 - `EvoShell.reloadMenu()` は、同じ権限とモジュールから描く帯とモジュールの区画も読み直す
 - 縦の帯の幅は `shell.css` の `--shell-bar-width`（44px。出さないときは 0）。ツリーの幅の設定には含めない
+- 帯の位置は設定 `manager_activity_bar`（`side` 画面の左端に縦・`top` サイドバーの上に横。既定は `side`。ユーザー編集画面・プロフィールでも選べる）で決める。HTML は同じで、`top` のとき header.inc.php が body に `activity-bar-top` を付け、`shell.css`（置き場所）と `sidebar.css`（中の並べ方）が並べ替える。サイドバーを閉じているときと狭い幅の引き出しでは、入口が無くならないよう、`top` でも左端に縦に出す
 
 ### 狭い幅での引き出し
 
