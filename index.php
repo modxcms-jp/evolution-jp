@@ -166,7 +166,7 @@ if (evo()->isFrontend()) {
     evo_guard_update_pending($modx);
 
     // 表示されたページからの知らせ（アクセス集計）。ページは作らずに数えるだけで終わる
-    if (($_GET['get'] ?? '') === 'evo-view') { // security-lint: ignore 決まった文字列と比べるだけ
+    if (get_strvar('get') === EvoPageViews::ENDPOINT) {
         EvoPageViews::handleRequest();
         return;
     }
