@@ -39,6 +39,29 @@ CREATE TABLE IF NOT EXISTS `{PREFIX}documentgroup_names`
     UNIQUE KEY `name` (`name`)
 ) {TABLE_OPTION} COMMENT ='Contains data used for access permissions.';
 
+CREATE TABLE IF NOT EXISTS `{PREFIX}element_trash`
+(
+    `id`         int(10)     NOT NULL AUTO_INCREMENT,
+    `type`       varchar(20) NOT NULL DEFAULT '' COMMENT 'snippet, chunk, plugin, module, template, tmplvar',
+    `element_id` int(10)     NOT NULL DEFAULT '0' COMMENT 'id in the original table',
+    `name`       varchar(50) NOT NULL DEFAULT '',
+    `data`       longtext    NOT NULL COMMENT 'Original row (JSON)',
+    `deletedon`  int(20)     NOT NULL DEFAULT '0',
+    `deletedby`  int(10)     NOT NULL DEFAULT '0',
+    PRIMARY KEY (`id`),
+    KEY `idx_element` (`type`, `element_id`)
+) {TABLE_OPTION} COMMENT ='Deleted elements.';
+
+CREATE TABLE IF NOT EXISTS `{PREFIX}element_trash_relations`
+(
+    `id`         int(10)     NOT NULL AUTO_INCREMENT,
+    `trash_id`   int(10)     NOT NULL DEFAULT '0',
+    `table_name` varchar(64) NOT NULL DEFAULT '' COMMENT 'Table name without prefix',
+    `data`       longtext    NOT NULL COMMENT 'Related row (JSON)',
+    PRIMARY KEY (`id`),
+    KEY `idx_trash` (`trash_id`)
+) {TABLE_OPTION} COMMENT ='Related rows of deleted elements.';
+
 CREATE TABLE IF NOT EXISTS `{PREFIX}manager_log`
 (
     `id`          int(10)      NOT NULL AUTO_INCREMENT,

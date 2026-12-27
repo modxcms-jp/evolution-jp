@@ -189,6 +189,8 @@ class EvoMigrator
             'categories',
             'document_groups',
             'documentgroup_names',
+            'element_trash',
+            'element_trash_relations',
             'manager_log',
             'manager_login_log',
             'manager_login_tokens',
