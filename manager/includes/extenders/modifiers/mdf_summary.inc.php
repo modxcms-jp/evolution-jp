@@ -12,7 +12,7 @@ $content = str_replace(
         ['&nbsp;', '　', "\xc2\xa0", "\r", "\n", "\t", ' '],
         ' ',
         remove_tags(
-            evo()->filter->parseDocumentSource($value)
+            $this->expandValueTags($value)
         )
     )
 );

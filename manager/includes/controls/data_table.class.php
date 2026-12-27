@@ -391,7 +391,8 @@ final class DataTable
  * $source: DB の結果、または区切り文字のテキスト（1 行のファイルのパスも可）
  * $settings のキー（無いキーは既定値）:
  *   columns, fields, types, delimiter, wrapper, encoding, detectHeader, pageSize, pagerLocation,
- *   header, footer, tableClass, headerClass, pagerClass, emptyMessage
+ *   header, footer, tableClass, headerClass, pagerClass, emptyMessage,
+ *   readFile（既定 true。false なら、1 行のテキストをファイルのパスとして読まない）
  * 見た目の指定（style・width・align・bgcolor・cellpadding・cellspacing）は受けない。
  */
 final class DataTableSettings
@@ -431,7 +432,8 @@ final class DataTableSettings
                 (string) $source,
                 $delimiter,
                 $wrapper,
-                (string) ($settings['encoding'] ?? '')
+                (string) ($settings['encoding'] ?? ''),
+                (bool) ($settings['readFile'] ?? true)
             );
             if (($settings['detectHeader'] ?? '') === 'first line' && $rows) {
                 $names = array_map('strval', array_shift($rows));
@@ -515,12 +517,18 @@ final class DataTableSettings
 
     /**
      * 行ごと・区切り文字の文字列ごとに分ける。空の行は飛ばす。
-     * 1 行だけで、バインディングが有効で場所の判定を通るファイル（.php 以外）なら、その中身を読む。
+     * $readFile が真で、1 行だけで、バインディングが有効で場所の判定を通るファイル（.php 以外）なら、その中身を読む。
      */
-    private static function readText(string $text, string $delimiter, string $wrapper, string $encoding): array
+    private static function readText(
+        string $text,
+        string $delimiter,
+        string $wrapper,
+        string $encoding,
+        bool $readFile
+    ): array
     {
         $text = trim($text);
-        if ($text !== '' && strpos($text, "\n") === false && evo()->config('enable_bindings') == 1) {
+        if ($readFile && $text !== '' && strpos($text, "\n") === false && evo()->config('enable_bindings') == 1) {
             $path = evo()->resolveBindFilePath($text);
             if ($path !== false && evo()->getExtention($path) !== '.php') {
                 $text = trim((string) file_get_contents($path));
