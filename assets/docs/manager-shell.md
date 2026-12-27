@@ -104,7 +104,7 @@
 
 ## 縦の帯とサイドバーの切り替え
 
-左端の縦の帯で、サイドバーに出す区画（リソース・エレメント・モジュール）を切り替える。区切り線の下は、本文に画面を開くリンク（ファイル・検索）。
+左端の縦の帯（画面での名前は「アクティビティバー」）で、サイドバーに出す区画（リソース・エレメント・モジュール）を切り替える。区切り線の下は、本文に画面を開くリンク（ファイル・検索）。
 
 - 帯の項目・並び・権限は `ManagerSidebar::items()`（`manager/includes/controls/manager_sidebar.class.php`）の 1 か所で決める。検索とファイル管理の入口は帯だけなので、使えるものがリソースの区画のほかに 1 つでもあれば帯を出す。無ければ出さない（`#evoActivityBar` は `hidden` で残し、`reloadMenu()` で出せるようにする）
 - 区画を足すときは、`items()` に `view` を足し、`header.inc.php` で `#evoSidebar` の中に `data-sidebar-view="<キー>"` の要素を `hidden` で出し、中の最後の script で `EvoSidebar.sync()` を呼ぶ。部品として読み直すなら、`manager/index.php` の `a=1` の `f` にも足す
