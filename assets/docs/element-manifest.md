@@ -332,7 +332,7 @@ manifest.json を読めない（`manifest_error`）ことの知らせは、タ�
 
     $installer = new EvoElementInstaller();
     foreach ($installer->plan($installer->catalog(), $isUpgrade) as $item) {
-        // same（版が同じ）と user_disabled（利用者が無効にしたプラグイン）は入れない
+        // same（版が同じ）・user_disabled（利用者が無効にしたプラグイン）・user_trashed（ゴミ箱にある）は入れない
         if (!in_array($item['status'], ['new', 'update'], true)) {
             continue;
         }
@@ -355,8 +355,9 @@ manifest.json を読めない（`manifest_error`）ことの知らせは、タ�
 `plan($catalog, $isUpgrade)`（要素ごとに `status` を付ける）:
 
 - 新規インストール（`$isUpgrade` が偽）は、DB を見ずにすべて `new`
-- アップデートでは、`upgrade` が偽の要素を返さない。DB に行が無ければ `new`、`version` の列と今の版が同じなら `same`、違う・どちらかの版が無いなら `update`
-- プラグインは有効な行だけを比べる。同名の有効な行が 2 つ以上ある・旧名の有効な行があるときは、版が同じでも `update`。有効な行が無く無効な同名の行だけがあれば `user_disabled`（利用者が無効にしたもの）
+- アップデートでは、`upgrade` が偽の要素を返さない。DB に行が無ければ `new`（同じ種類・名前がゴミ箱にあれば `user_trashed`）、`version` の列と今の版が同じなら `same`、違う・どちらかの版が無いなら `update`
+- プラグインは有効な行だけを比べる。同名の有効な行が 2 つ以上ある・旧名の有効な行があるときは、版が同じでも `update`。有効な行が無く無効な同名の行だけがあれば `user_disabled`（利用者が無効にしたもの）。有効な行が無く、有効なまま削除したものがゴミ箱にあれば、無効な同名の行（入れ直しで残った控え）があっても `user_trashed`
+- ゴミ箱の表がまだ無いサイト（初めて 1.4 に上げるとき。見立ては表を作る前に行う）は、`user_trashed` にならない
 
 `install($manifest, $options)`（1 つを登録・更新する。同名の行があるかは、ここで DB を見て決める）:
 
@@ -370,7 +371,9 @@ manifest.json を読めない（`manifest_error`）ことの知らせは、タ�
 - チャンクは、同名の行があるとき、`upgrade` が真なら書き換え、偽なら元の行に触れずに「名前-本体の版」の名前の別の行を入れる（アップデーターは `upgrade` が偽の要素を `plan()` で外すので、ここには来ない）
 - カテゴリーは、同名の行が無いときだけ manifest.json の名前で決める（`newRowCategory()`。名前の行が無ければ作る）。同名の行を上書きするときは触れず、カテゴリーの名前を変えた・要素を別のカテゴリーへ移したサイトでも、アップデートで戻らず、古い名前のカテゴリーが作り直されない。プラグインの入れ直しは前の行から引き継ぐ。`upgrade` が偽のチャンクの別の行は、元の行と同じカテゴリーに置く
 
-Web のインストーラー（`install/`）は、`install/setup.info.php` で `EvoSetup::elementPlan()`（`catalog()` と `plan()` を呼び、`same` を除く）の見立てを作り、オプション画面（`install/actions/options.php`）に並べる。オプション画面には、名前・版・説明を出す。チェックボックスの値は要素の名前で、種類ごとの欄（`template[]`・`tmplvar[]`・`chunk[]`・`module[]`・`plugin[]`・`snippet[]`）で送る。`user_disabled` のプラグインは、チェックを外した状態で「このサイトでは無効にしてあります」を添えて出す。実行の段は、`EvoElementInstaller::isSelected()` で選ばれた要素（名前で選んだもの、サンプルを入れるときの `sample` の要素、新規インストールの `base` の要素。アップデートでは選んだものだけ）を、`EvoSetup::installElements()` が種類の順に `install()` へ渡す（新規インストールは `EvoSetup::install()`、アップデートは `EvoSetup::upgrade()` の中で）。CLI の `php evo.php migrate` も同じ `upgrade()` を呼び、オプション画面の初めのチェックと同じ要素（`EvoSetup::selectedByDefault()`。`user_disabled` のプラグインは入れない）を入れ直す。本体のファイルが無い要素はその要素だけ飛ばして結果に理由を出し（エラーの数には入れない）、DB の書き込みに失敗したらエラーとして数えて、その種類の残りを入れない。
+Web のインストーラー（`install/`）は、`install/setup.info.php` で `EvoSetup::elementPlan()`（`catalog()` と `plan()` を呼び、`same` を除く）の見立てを作り、オプション画面（`install/actions/options.php`）に並べる。オプション画面には、名前・版・説明を出す。チェックボックスの値は要素の名前で、種類ごとの欄（`template[]`・`tmplvar[]`・`chunk[]`・`module[]`・`plugin[]`・`snippet[]`）で送る。`user_disabled` のプラグインは、チェックを外した状態で「このサイトでは無効にしてあります」を、`user_trashed` の要素は同じくチェックを外した状態で「ゴミ箱にあります」を添えて出す。実行の段は、`EvoElementInstaller::isSelected()` で選ばれた要素（名前で選んだもの、サンプルを入れるときの `sample` の要素、新規インストールの `base` の要素。アップデートでは選んだものだけ）を、`EvoSetup::installElements()` が種類の順に `install()` へ渡す（新規インストールは `EvoSetup::install()`、アップデートは `EvoSetup::upgrade()` の中で）。CLI の `php evo.php migrate` も同じ `upgrade()` を呼び、オプション画面の初めのチェックと同じ要素（`EvoSetup::selectedByDefault()`。`user_disabled` のプラグインと `user_trashed` の要素は入れない）を入れ直す。ゴミ箱にあるので入れなかった要素は、名前を出力する。本体のファイルが無い要素はその要素だけ飛ばして結果に理由を出し（エラーの数には入れない）、DB の書き込みに失敗したらエラーとして数えて、その種類の残りを入れない。
+
+選ばれた `user_trashed` の要素は、`EvoSetup::installElements()` が、入れる前にまとめてゴミ箱から戻す（`EvoElementTrash::restore()`。親のテンプレートを先にする）。そのあと、ある行の更新と同じように入れる（プラグインは、戻した行を無効の控えにして新しい行を入れる）。戻すのは、同じ名前のうち新しく削除した 1 件で、プラグインは有効なまま削除した行を優先する（`EvoElementTrash::find()`）。戻せないもの（ID が使われている、親のテンプレートがゴミ箱にあるなど）は入れずに理由を結果に出し、エラーの数には入れない。理由の文は言語キーで引くので、`install/langs/` にも同じキーを持つ。
 
 ## 検証とクラス
 
