@@ -299,7 +299,7 @@ trait ModifiersStringTrait
         return $value;
     }
 
-    // limit・trim_to の本体。$len が正なら先頭から、負なら末尾から切り出し、切り詰めたときだけ $suffix を足す。
+    // limit・trim_to の本体。$len が正なら先頭から、負なら末尾から切り出して $suffix を足す。値が $len より短いときは足さない。
     // $len が整数の形でないときは値をそのまま返す
     private function limitText($value, $len, $suffix)
     {
