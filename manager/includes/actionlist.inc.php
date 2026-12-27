@@ -128,6 +128,8 @@ $GLOBALS['action_list'] = [
     '146' => 'Moving resource in the tree',
     '147' => 'Renaming resource in the tree',
     '148' => 'Renaming element in the tree',
+    '149' => 'Viewing element trash',
+    '150' => 'Restoring elements from the trash',
 
     '300' => 'Create Template Variable',
     '301' => 'Edit Template Variable',

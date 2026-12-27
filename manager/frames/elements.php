@@ -5,6 +5,7 @@ if (!isset($modx) || !evo()->isLoggedin()) {
 // サイドバーのエレメントの区画（header.inc.php が描く）。行は、区画を初めて出したときに element-tree.js が取る。
 // ツリーの共通の部品（evo-tree.js）は、先に描く tree.php が読み込む
 require_once MODX_CORE_PATH . 'element_list.class.inc.php';
+require_once MODX_CORE_PATH . 'element_trash_list.class.inc.php';
 include_once MODX_CORE_PATH . 'controls/contextmenu.php';
 
 $elementTypes = array_keys(EvoElementList::entrances());
@@ -26,6 +27,8 @@ $elementTreeConfig = [
         'category' => lang('element_op_category_choose'),
         'name' => lang('name'),
     ],
+    // ゴミ箱の画面で戻したあとも行を取り直す。項目の文は、件数を行の応答で受けて element-tree.js が書き換える
+    'trash' => ['screen' => EvoElementTrashList::SCREEN, 'label' => lang('element_trash_link')],
 ];
 $elementRowMenus = '';
 $elementMenu = (new ContextMenu('evoElementMenu', 180))->forButton();
@@ -68,6 +71,15 @@ foreach ($elementTypes as $type) {
 }
 if (manager()->canOpenRoute(143)) {
     $elementMenu->addLink(lang('categories'), EvoFormFlow::closeUrl('category'));
+    $hasElementMenu = true;
+}
+if (EvoElementTrashList::types()) {
+    $trashCount = EvoElementTrashList::total();
+    $elementMenu->addLink(
+        sprintf(lang('element_trash_link'), $trashCount),
+        EvoElementTrashList::url(),
+        ['data-element-trash' => ''] + ($trashCount ? [] : ['style' => 'display:none'])
+    );
     $hasElementMenu = true;
 }
 ?>

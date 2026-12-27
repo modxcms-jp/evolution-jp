@@ -1,0 +1,112 @@
+<?php
+// エレメントのゴミ箱（a=149）の操作（a=150）。
+// URL: index.php?a=150&type=<種類>&op=<restore・purge・empty>&<画面の状態（q・page・orderby・orderdir）>
+// POST: batch[]（ゴミ箱の行の id。empty では使わず、その種類の全部）。
+// 戻せるものだけを戻し、戻せなかったもの（名前と理由）と、戻さなかった関連の行・親は、移った先のダイアログで知らせる。
+// ほかの人が先に戻した・消した行は、何も変えずに件数で知らせる。
+// 管理操作ログは 1 件ごとに書くので、index.php の末尾の ID の無い 1 行は書かない（index.php の記録しない番号）
+if (!isset($modx) || !evo()->isLoggedin()) {
+    exit;
+}
+
+require_once MODX_CORE_PATH . 'element_trash_list.class.inc.php';
+require_once MODX_CORE_PATH . 'controls/list_selection.class.php';
+include_once MODX_CORE_PATH . 'log.class.inc.php';
+
+$type = get_choicevar('type', EvoElementTrashList::TYPES, '');
+$op = get_choicevar('op', ['restore', 'purge', 'empty'], '');
+if ($type === '' || $op === '') {
+    alert()->setError(2);
+    alert()->dumpError();
+}
+if (!in_array($type, EvoElementTrashList::types(), true)) {
+    alert()->setError(3);
+    alert()->dumpError();
+}
+
+$entries = [];
+foreach (EvoElementTrash::rows($type) as $entry) {
+    $entries[(int) $entry['id']] = $entry;
+}
+if ($op === 'empty') {
+    $ids = array_keys($entries);
+} else {
+    $ids = EvoListSelection::postedIds('batch[]');
+    if (!$ids) {
+        alert()->setError(2);
+        alert()->dumpError();
+    }
+}
+
+$definition = EvoElementTypes::get($type);
+$noun = lang($definition['title']);
+$targets = array_intersect_key($entries, array_flip($ids));
+$missing = count($ids) - count($targets);
+$log = new logHandler;
+$done = 0;
+$lines = [];
+
+if ($op === 'restore') {
+    $failures = [];
+    $notes = [];
+    foreach (EvoElementTrash::restoreOrder(array_values($targets)) as $trashId) {
+        $result = EvoElementTrash::restore($trashId);
+        if (!$result['ok']) {
+            $failures[] = sprintf('%s: %s', $targets[$trashId]['name'], $result['error']);
+            continue;
+        }
+        $done++;
+        $log->initAndWriteLog(
+            sprintf('Restoring element from the trash (%s)', $type),
+            '',
+            '',
+            EvoElementTrashList::PROCESSOR,
+            (string) $result['id'],
+            $result['name']
+        );
+        if ($result['detached']) {
+            $notes[] = sprintf(lang('element_trash_detached'), $result['name']);
+        }
+        if ($result['skipped']) {
+            $notes[] = sprintf(lang('element_trash_skipped'), $result['name'], $result['skipped']);
+        }
+    }
+    if ($done) {
+        evo()->clearCache();
+        manager()->notice(sprintf(lang('notice_element_restored'), $done, $noun));
+    }
+    if ($failures) {
+        $lines = array_merge([sprintf(lang('element_trash_not_restored'), $noun)], $failures);
+    }
+    $lines = array_merge($lines, $notes);
+    $title = lang('element_trash_restore');
+} else {
+    foreach ($targets as $trashId => $entry) {
+        if (!EvoElementTrash::purge([$trashId])) {
+            $lines[] = sprintf(lang('element_op_stopped'), count($targets), $done);
+            break;
+        }
+        $done++;
+        // 完全な削除は、種類ごとの削除の番号で記録する
+        $log->initAndWriteLog(
+            sprintf('Purging element from the trash (%s)', $type),
+            '',
+            '',
+            $definition['actions']['delete'],
+            (string) $entry['element_id'],
+            $entry['name']
+        );
+    }
+    if ($done) {
+        manager()->notice(sprintf(lang('notice_element_purged'), $done, $noun));
+    }
+    $title = lang('element_trash_purge');
+}
+
+if ($missing) {
+    $lines[] = sprintf(lang('element_trash_missing'), $missing);
+}
+if ($lines) {
+    manager()->noticeDialog(implode('<br>', array_map('hsc', $lines)), $title);
+}
+header('Location: ' . EvoElementTrashList::returnUrl($type, $op === 'restore' && $done > 0));

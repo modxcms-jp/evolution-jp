@@ -72,8 +72,18 @@
             if (!response.ok) {
                 throw new Error('element tree request failed: HTTP ' + response.status);
             }
+            updateTrashLink(response.headers.get('X-Evo-Element-Trash'));
             return response.text();
         });
+    }
+
+    // 区画のメニューの「ゴミ箱 (件数)」。0 件なら出さない
+    function updateTrashLink(count) {
+        const link = document.querySelector('#elementPane [data-element-trash]');
+        if (link && count !== null) {
+            link.textContent = config.trash.label.replace('%d', count);
+            link.style.display = Number(count) ? '' : 'none';
+        }
     }
 
     function openKeys() {
@@ -415,7 +425,7 @@
     // エレメントの画面で保存・削除などをしたら、取り直す（隠しているあいだは、出したときに）
     document.addEventListener('evoshell:posted', function (e) {
         const action = Number(new URL(e.detail.screenUrl, window.location.href).searchParams.get('a'));
-        if (config && Object.values(config.edit).concat(Object.values(config.list), config.screens).includes(action)) {
+        if (config && Object.values(config.edit).concat(Object.values(config.list), config.screens, config.trash.screen).includes(action)) {
             stale = true;
             if (isShown()) {
                 refresh();

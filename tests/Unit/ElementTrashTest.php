@@ -65,6 +65,46 @@ final class ElementTrashTest extends TestCase
         }
     }
 
+    /** まとめて戻すときは、一緒に戻す親を先にする */
+    public function testRestoresParentsBeforeChildren(): void
+    {
+        $entry = static function (int $id, int $element, int $parent): array {
+            return ['id' => $id, 'type' => 'template', 'element_id' => $element, 'parent' => $parent];
+        };
+        $this->assertSame(
+            [3, 2, 1, 4],
+            EvoElementTrash::restoreOrder([$entry(1, 10, 11), $entry(2, 11, 12), $entry(3, 12, 0), $entry(4, 13, 99)])
+        );
+        // 親どうしが指し合っていても、全部の行を 1 回ずつ返す
+        $this->assertSame([2, 1], EvoElementTrash::restoreOrder([$entry(1, 10, 11), $entry(2, 11, 10)]));
+    }
+
+    public function testParentIsOnlyForTypesWithAParent(): void
+    {
+        $template = EvoElementTypes::get('template');
+        $this->assertSame(3, $this->call('parentId', [$template, ['id' => 5, 'parent' => '3']]));
+        $this->assertSame(0, $this->call('parentId', [$template, ['id' => 5, 'parent' => '5']]));
+        $this->assertSame(0, $this->call('parentId', [EvoElementTypes::get('chunk'), ['id' => 5, 'parent' => '3']]));
+    }
+
+    public function testArrangesListByNameAndColumn(): void
+    {
+        $rows = [
+            ['id' => 1, 'name' => 'ヘッダー10', 'category_name' => 'b', 'deletedon' => 30, 'deletedby_name' => 'admin'],
+            ['id' => 2, 'name' => 'ヘッダー2', 'category_name' => 'a', 'deletedon' => 20, 'deletedby_name' => 'editor'],
+            ['id' => 3, 'name' => 'footer', 'category_name' => 'c', 'deletedon' => 10, 'deletedby_name' => 'admin'],
+        ];
+        $ids = static function (string $q, string $orderby, string $orderdir) use ($rows): array {
+            return array_column(EvoElementTrashList::arrange($rows, $q, $orderby, $orderdir), 'id');
+        };
+        $this->assertSame([1, 2, 3], $ids('', '', ''));
+        $this->assertSame([2, 1], $ids('ヘッダー', 'name', 'asc'));
+        $this->assertSame([3], $ids('FOOT', '', ''));
+        $this->assertSame([2, 1, 3], $ids('', 'category', 'asc'));
+        $this->assertSame([3, 2, 1], $ids('', 'deletedon', 'asc'));
+        $this->assertSame([3, 1, 2], $ids('', 'deletedby', 'asc'));
+    }
+
     private function call(string $method, array $args)
     {
         $reflection = new ReflectionMethod(EvoElementTrash::class, $method);

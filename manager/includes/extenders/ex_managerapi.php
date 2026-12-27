@@ -94,6 +94,10 @@ class ManagerAPI
         'element.manager.open' => ['any_operation' => [
             'element.template.manage', 'element.snippet.manage', 'element.chunk.manage', 'element.plugin.manage',
         ]],
+        // エレメントのゴミ箱（a=149・150）。扱える種類は、削除の権限で画面と処理が絞る（EvoElementTrashList::types()）
+        'element.trash.open' => ['any' => [
+            'delete_template', 'delete_snippet', 'delete_chunk', 'delete_plugin', 'delete_module',
+        ]],
         // 自分のプロフィール（a=74）の設定
         'user.profile' => ['all' => ['change_password']],
         // エレメントの保存（既存のものの保存）。TV はテンプレートの権限を使う（EvoElementTypes の tmplvar）
@@ -174,6 +178,8 @@ class ManagerAPI
         '141' => 'element.snippet.manage', // スニペット一覧
         '142' => 'element.plugin.manage', // プラグイン一覧
         '143' => 'element.manager.open', // カテゴリー一覧
+        '149' => 'element.trash.open', // エレメントのゴミ箱
+        '150' => 'element.trash.open', // エレメントのゴミ箱の操作
     ];
 
     /** @var array|null モジュールの ID → その利用者がグループ経由で実行できるか（グループの指定があるモジュールだけ） */
@@ -707,7 +713,7 @@ class ManagerAPI
     {
         $actions = explode(
             ',',
-            '10,100,101,102,106,107,108,11,112,113,114,115,117,74,12,120,13,136,131,138,139,140,141,142,143,16,17,18,19,2,200,22,23,26,27,28,29,3,300,301,31,35,38,4,40,51,53,59,70,71,72,75,77,78,81,83,84,86,87,88,9,91,93,95,99,998,999'
+            '10,100,101,102,106,107,108,11,112,113,114,115,117,74,12,120,13,136,131,138,139,140,141,142,143,149,16,17,18,19,2,200,22,23,26,27,28,29,3,300,301,31,35,38,4,40,51,53,59,70,71,72,75,77,78,81,83,84,86,87,88,9,91,93,95,99,998,999'
         );
         if (in_array($action, $actions)) {
             if (sessionv('current_request_uri')) {
