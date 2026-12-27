@@ -79,6 +79,23 @@ jobs:
           docker logs "${EVO_VALIDATE_NAME}-db" --tail 50 || true
           tail -n 50 temp/logs/system/*/*/* 2>/dev/null || true
 
+      # スモークが残した記録（失敗した検査ごとの通信の一覧・画面写真）と、コンテナのログの全体を成果物に上げる
+      - name: Collect failure records
+        if: failure()
+        run: |
+          mkdir -p "${EVO_FAILURE_DIR}"
+          docker logs "${EVO_VALIDATE_NAME}-app" > "${EVO_FAILURE_DIR}/app.log" 2>&1 || true
+          docker logs "${EVO_VALIDATE_NAME}-db" > "${EVO_FAILURE_DIR}/db.log" 2>&1 || true
+
+      - name: Upload failure records
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: failure-install-smoke-${{ matrix.name }}
+          path: ${{ runner.temp }}/failure
+          retention-days: 14
+          if-no-files-found: ignore
+
   # 配布 zip（release.yml と同じ build-release-zip.sh）を別のディレクトリに展開して Web のインストーラーで入れ、スモークを流す。
   # 配布物に入らないファイル（.github/・manager/docker/ など）に頼っていないかを確かめる
   dist_zip:
@@ -115,6 +132,23 @@ jobs:
           docker logs "${EVO_VALIDATE_NAME}-app" --tail 100 || true
           docker logs "${EVO_VALIDATE_NAME}-db" --tail 50 || true
           tail -n 50 "${EVO_SITE_DIR}"/temp/logs/system/*/*/* 2>/dev/null || true
+
+      # スモークが残した記録（失敗した検査ごとの通信の一覧・画面写真）と、コンテナのログの全体を成果物に上げる
+      - name: Collect failure records
+        if: failure()
+        run: |
+          mkdir -p "${EVO_FAILURE_DIR}"
+          docker logs "${EVO_VALIDATE_NAME}-app" > "${EVO_FAILURE_DIR}/app.log" 2>&1 || true
+          docker logs "${EVO_VALIDATE_NAME}-db" > "${EVO_FAILURE_DIR}/db.log" 2>&1 || true
+
+      - name: Upload failure records
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: failure-dist-zip
+          path: ${{ runner.temp }}/failure
+          retention-days: 14
+          if-no-files-found: ignore
 
   # 古い版の DB から上げて、今の新規インストールと比べる（utf8mb3・utf8mb4 の両方）。
   # タグの一覧は .github/validation/upgrade-tags.txt。1 ジョブでタグを順に流し、失敗したタグは集めて最後に失敗にする

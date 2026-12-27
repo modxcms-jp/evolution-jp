@@ -3,6 +3,7 @@
 #
 # - Playwright を、版を固定して $RUNNER_TEMP/pw（リポジトリの外）に入れる
 # - 後続のステップへ NODE_PATH・EVO_UID・EVO_GID を渡す（EVO_UID・EVO_GID は compose.validation.yml のビルド引数）
+# - EVO_FAILURE_DIR も渡す（失敗したときの記録の置き場所。lib.js の recordFailure() とワークフローの成果物が使う）
 # - EVO_PHP_VERSION があれば、その版の PHP の Dockerfile を作り、EVO_DOCKERFILE で後続のステップへ渡す
 #   （temp/ に置く。manager/docker/Dockerfile の FROM だけを変える。references/environment.md の「ほかの PHP の版で検証するとき」）
 set -euo pipefail
@@ -23,6 +24,7 @@ mkdir -p "$pw"
     echo "NODE_PATH=${pw}/node_modules"
     echo "EVO_UID=$(id -u)"
     echo "EVO_GID=$(id -g)"
+    echo "EVO_FAILURE_DIR=${RUNNER_TEMP}/failure"
 } >> "${GITHUB_ENV:?GITHUB_ENV が無い}"
 
 if [ -n "${EVO_PHP_VERSION:-}" ]; then
