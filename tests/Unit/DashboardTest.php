@@ -12,12 +12,14 @@ final class DashboardTest extends TestCase
     {
         $this->root = sys_get_temp_dir() . '/evo-dashboard-' . bin2hex(random_bytes(6)) . '/';
         mkdir($this->root);
+        $GLOBALS['_lang'] = ['save' => '保存'];
     }
 
     protected function tearDown(): void
     {
         array_map('unlink', glob($this->root . '*') ?: []);
         rmdir($this->root);
+        unset($GLOBALS['_lang']);
     }
 
     private static function dashboard(array &$built = []): ManagerDashboard
@@ -61,6 +63,41 @@ final class DashboardTest extends TestCase
         $this->assertSame(['one'], $built);
         $this->assertSame('text', self::dashboard($built)->mergeInto('text'));
         $this->assertSame(['one'], $built);
+    }
+
+    public function testHiddenCardsAreNotBuilt(): void
+    {
+        $built = [];
+        $dashboard = new ManagerDashboard('one,fixed,<x>,one');
+        foreach (['one' => [], 'two' => [], 'fixed' => ['hideable' => false], 'denied' => ['allowed' => false]] as $name => $options) {
+            $dashboard->add($name, $options + ['title' => $name, 'body' => static function () use ($name, &$built): string {
+                $built[] = $name;
+                return $name;
+            }]);
+        }
+        $html = $dashboard->mergeInto('[+dashboard+]');
+
+        // 隠せないカードは、設定に名前があっても出す
+        $this->assertSame(['two', 'fixed'], $built);
+        $this->assertStringContainsString('name="shown[]" value="one">', $html);
+        $this->assertStringContainsString('name="shown[]" value="two" checked>', $html);
+        $this->assertStringNotContainsString('value="fixed"', $html);
+        $this->assertStringNotContainsString('value="denied"', $html);
+        // 1 枚で置いたカードは、利用者の選択によらず出す
+        $this->assertStringContainsString('data-dashboard-card="one"', $dashboard->mergeInto('[+dashboard.one+]'));
+        $this->assertSame(['one'], ManagerDashboard::parseNames('one,,<x>,one'));
+    }
+
+    public function testCloseButtonOnlyForCardsUsersCanHide(): void
+    {
+        $dashboard = new ManagerDashboard();
+        $dashboard->add('one', ['title' => 'one', 'closable' => true, 'body' => static function (): string {
+            return 'body';
+        }]);
+
+        $this->assertStringContainsString('dashboard-card__close', $dashboard->mergeInto('[+dashboard+]'));
+        // テンプレートに 1 枚で置いたカードは隠せないので、× を付けない
+        $this->assertStringNotContainsString('dashboard-card__close', $dashboard->mergeInto('[+dashboard.one+]'));
     }
 
     public function testRejectsUnknownColumn(): void

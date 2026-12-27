@@ -56,6 +56,63 @@
         white-space: nowrap;
     }
 
+    .dashboard-card__close {
+        margin: 0;
+    }
+
+    .dashboard-card__close button {
+        padding: 0 var(--space-1, 4px);
+        border: 0;
+        background: none;
+        box-shadow: none;
+        color: inherit;
+        font: inherit;
+        line-height: 1;
+        cursor: pointer;
+    }
+
+    /* 「表示する項目」。開いた一覧は、下のカードを動かさずに重ねる */
+    .dashboard-options {
+        position: relative;
+        width: fit-content;
+        margin: 0 0 var(--space-2, 8px) auto;
+    }
+
+    .dashboard-options summary {
+        cursor: pointer;
+    }
+
+    .dashboard-options form {
+        position: absolute;
+        inset-inline-end: 0;
+        z-index: 10;
+        width: max-content;
+        margin: var(--space-1, 4px) 0 0;
+        padding: var(--space-4, 16px);
+        border: 1px solid var(--color-border-default, #ccc);
+        border-radius: 6px;
+        background: var(--color-surface, #fff);
+        box-shadow: 0 4px 16px rgb(0 0 0 / 15%);
+    }
+
+    .dashboard-options ul {
+        margin: 0 0 var(--space-4, 16px);
+        padding: 0;
+    }
+
+    .dashboard-options li {
+        margin: 0;
+        padding: var(--space-1, 4px) 0;
+        list-style: none;
+    }
+
+    .dashboard-options label {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2, 8px);
+        cursor: pointer;
+    }
+
     .dashboard-alert {
         margin: 0;
     }

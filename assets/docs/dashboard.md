@@ -14,6 +14,35 @@
 - 元の画面がある一覧は、少しだけ見せて、続きは元の画面へのリンク（`link`）にする
 - 例外と PHP の警告は、そのカードだけを「表示できませんでした」にし、システムログ（source は `Dashboard`）に残す
 
+## 表示する項目
+
+利用者は「表示する項目」で、自分のダッシュボードに出すカードを選べる。隠したカードの名前だけを、個人の設定 `dashboard_hidden`（`user_settings`。`,` 区切り）に保存する。後から増えたカードは、はじめから出る。
+
+- 隠せないカードは `hideable` を `false` にする。標準では「確認が必要なこと」だけ（警告に気づけなくなるため）
+- `closable` を `true` にすると、見出しに × が付く。隠したあとは「表示する項目」から戻せる
+- テンプレートに `[+dashboard.<名前>+]` で 1 枚ずつ置いたカードは、選ぶ対象にしない
+
+## プラグインからカードを足す
+
+イベント `OnManagerWelcomePrerender` のプラグインに、変数 `$dashboard`（`ManagerDashboard`）を渡す。`add()` で足すと、標準のカードと同じ枠・権限の扱い・「表示する項目」で出る。標準のカードと同じ名前で足すと、置き換わる。
+
+```php
+$dashboard->add('orders', [
+    'title' => '未対応の注文',
+    'column' => 'side',
+    'allowed' => evo()->hasPermission('exec_module'),
+    'link' => ['url' => 'index.php?a=112&id=3', 'label' => '一覧を見る'],
+    'body' => function () {
+        $count = (int)db()->getValue(db()->select('COUNT(*)', '[+prefix+]my_orders', 'done=0'));
+        return $count ? '<p>' . $count . '件あります。</p>' : '';
+    },
+]);
+```
+
+- 名前は、ほかのプラグインと重ならないものにする（英小文字で始め、英小文字・数字・`_`・`-` で書く）
+- `body` は、カードを出すときだけ呼ばれる。集計は `body` の中に書き、隠している人の画面で走らせない
+- `body` が返した HTML は、タグとして解析しない。スニペットなどを使うときは `evo()->parseDocumentSource()` を通して返す
+
 ## グラフ
 
 `ManagerDashboardChart`（`manager/includes/controls/dashboard_chart.class.php`）が PHP で SVG を描く。JS もライブラリも使わない。

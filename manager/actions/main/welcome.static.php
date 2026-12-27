@@ -155,13 +155,14 @@ if (
 // load template file
 global $tpl;
 require_once MODX_CORE_PATH . 'controls/dashboard_cards.class.php';
-$dashboard = new ManagerDashboard();
+$dashboard = new ManagerDashboard((string)config(ManagerDashboard::HIDDEN_SETTING, ''));
 ManagerDashboardCards::register($dashboard, $config_check_results ?? '');
 
-// invoke event OnManagerWelcomePrerender
+// invoke event OnManagerWelcomePrerender。プラグインは $dashboard->add() でカードを足せる
+$dashboardParams = ['dashboard' => $dashboard];
 $modx->event->vars = [];
 $modx->event->vars['tpl'] = &$tpl;
-$evtOut = evo()->invokeEvent('OnManagerWelcomePrerender');
+$evtOut = evo()->invokeEvent('OnManagerWelcomePrerender', $dashboardParams);
 if (is_array($evtOut)) {
     $output = implode('', $evtOut);
     $modx->setPlaceholder('OnManagerWelcomePrerender', $output);
