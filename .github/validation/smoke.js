@@ -2236,6 +2236,7 @@ function check(name, ok, detail = '') {
 
                 await page.focus('#evoActivityBar [data-sidebar-show="resources"]');
                 await page.keyboard.press('ArrowDown');
+                await page.keyboard.press('ArrowDown');
                 await page.keyboard.press('Enter');
                 const byKey = await bar();
                 check('縦の帯: キーボードで切り替えられる', byKey.shown === 'elements', JSON.stringify(byKey));
