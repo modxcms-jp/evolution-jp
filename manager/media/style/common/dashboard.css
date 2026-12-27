@@ -116,10 +116,9 @@
         font-size: 1.15em;
     }
 
-    /* 確認が必要なこと。見出しを付けず、左の線で目立たせる */
+    /* 確認が必要なこと。見出しを付けず、警告のアイコンで知らせる */
     .dashboard-card[data-dashboard-card="attention"] {
         --section-body-padding: var(--space-2, 8px) var(--dashboard-pad);
-        border-inline-start: 4px solid #b45309;
     }
 
     /* 画面の題名は、読み上げと見出しの一覧のために残し、見た目には出さない */
@@ -288,6 +287,23 @@
 
     .dashboard-alert .dashboard-icon {
         color: #b45309;
+    }
+
+    /* 設定の確認の警告（config_check.inc.php）の見出し */
+    .dashboard-card[data-dashboard-card="attention"] h3 {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2, 8px);
+    }
+
+    .dashboard-card[data-dashboard-card="attention"] h3::before {
+        content: "";
+        flex: none;
+        width: 1.35em;
+        height: 1.35em;
+        background: #b45309;
+        -webkit-mask: url(images/icons/dashboard/notice.svg) center / contain no-repeat;
+        mask: url(images/icons/dashboard/notice.svg) center / contain no-repeat;
     }
 
     .dashboard-alert + * {
