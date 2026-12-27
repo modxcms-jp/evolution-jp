@@ -77,6 +77,7 @@ final class ManagerDashboardCards
             ],
             'recent' => [
                 'title' => lang('activity_title'),
+                'allowed' => $canView,
                 'body' => [self::class, 'recent'],
             ],
             'schedule' => [
