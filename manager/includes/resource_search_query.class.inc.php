@@ -92,6 +92,14 @@ class ResourceSearchQuery
         return $terms;
     }
 
+    /** 題名（リソース名・タイトル）に、探した語をすべて含むかの SQL の式。語が無ければ空文字 */
+    public function titleMatch(): string
+    {
+        return implode(' AND ', array_map(static function (string $term): string {
+            return self::like(self::FIELDS['title'], $term);
+        }, $this->terms()));
+    }
+
     /**
      * SQL の WHERE の条件（AND でつなぐ）。公開状態の指定が無ければ、削除済みを除く。
      *
@@ -104,11 +112,7 @@ class ResourceSearchQuery
         foreach ($this->conditions as $c) {
             switch ($c['type']) {
                 case 'text':
-                    // alias・content は NULL のことがあり、NULL の行は NOT (… LIKE …) でも当たらなくなるので、空文字に直して比べる
-                    $cols = array_map(static function ($col) use ($c) {
-                        return sprintf("IFNULL(%s,'') LIKE '%%%s%%'", $col, self::escapeLike($c['value']));
-                    }, $c['fields']);
-                    $expr = '(' . implode(' OR ', $cols) . ')';
+                    $expr = self::like($c['fields'], $c['value']);
                     $where[] = $c['negate'] ? "NOT {$expr}" : $expr;
                     break;
                 case 'id':
@@ -412,6 +416,15 @@ class ResourceSearchQuery
     }
 
     // ---- 部品 ----
+
+    /** どれかの列に語を含むかの SQL の式 */
+    private static function like(array $fields, string $value): string
+    {
+        // alias・content は NULL のことがあり、NULL の行は NOT (… LIKE …) でも当たらなくなるので、空文字に直して比べる
+        return '(' . implode(' OR ', array_map(static function (string $field) use ($value): string {
+            return sprintf("IFNULL(%s,'') LIKE '%%%s%%'", $field, self::escapeLike($value));
+        }, $fields)) . ')';
+    }
 
     /** LIKE の値として、% と _ と \ を文字に戻し、DB に渡す直前にエスケープする */
     private static function escapeLike(string $value): string

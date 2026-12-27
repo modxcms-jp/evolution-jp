@@ -26,7 +26,7 @@ if ($asText) {
 }
 
 $html = '';
-foreach ($total ? $search->rows('pagetitle ASC, id ASC', $limit) : [] as $row) {
+foreach ($total ? $search->rows('', $limit) : [] as $row) {
     $excerpt = $search->excerpt($row);
     $html .= '<li><a class="sidebar-list__item search-result" href="' . hsc(ResourceSearch::screenUrl($row)) . '" title="' . hsc($row['pagetitle']) . '">'
         . ResourceIcon::html($row)

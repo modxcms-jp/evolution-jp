@@ -23,6 +23,9 @@ class ManagerSidebar
         $items = [
             'resources' => ['label' => lang('resource'), 'pane' => 'treePane'],
         ];
+        if (manager()->canOpenRoute(71)) {
+            $items['search'] = ['label' => lang('search'), 'pane' => 'searchPane'];
+        }
         if (EvoElementList::entrances()) {
             $items['elements'] = ['label' => lang('elements'), 'pane' => 'elementPane'];
         }
@@ -31,9 +34,6 @@ class ManagerSidebar
         }
         if (evo()->hasPermission('file_manager')) {
             $items['files'] = ['label' => lang('manage_files'), 'pane' => 'filesPane', 'action' => 31];
-        }
-        if (manager()->canOpenRoute(71)) {
-            $items['search'] = ['label' => lang('search'), 'pane' => 'searchPane'];
         }
         return $items;
     }

@@ -1970,7 +1970,7 @@ function check(name, ok, detail = '') {
                 return result();
             };
             sql(`REPLACE INTO ${table} (id,type,contentType,pagetitle,description,alias,content,published,deleted,parent) VALUES
-                (99941,'document','text/html','smokefind A','','smokefind-a','<p>smokebody &amp; text</p>',1,0,0),
+                (99941,'document','text/html','smokefind A','','smokefind-a','<p>smokebody &amp; text smokefind B</p>',1,0,0),
                 (99942,'document','text/html','smokefind B','','smokefind-b','',0,0,0),
                 (99943,'document','text/html','smokefind C','','smokefind-c','smokebody',1,1,0)`);
             try {
@@ -1981,6 +1981,9 @@ function check(name, ok, detail = '') {
                 const byBody = await submit('smokebody');
                 await page.click('#mainPane label.search-box__toggle');
                 await waitForIdle(page);
+                const nameOnly = await result();
+                await page.click('#mainPane label.search-box__toggle');
+                await waitForIdle(page);
                 const withBody = await result();
                 await page.click('#mainPane [data-search-filters]');
                 await page.selectOption('#mainPane .search-filters [name="status"]', 'with_deleted');
@@ -1988,9 +1991,9 @@ function check(name, ok, detail = '') {
                 await waitForIdle(page);
                 const filtered = await result();
                 check('検索: 語・本文・絞り込みで探せる。削除済みは既定で除き、抜粋は語を太字にする。絞り込みを閉じても印が残る',
-                    blank.ids === '' && !blank.filters && !blank.marked && byName.ids === '99941,99942' && byBody.ids === '' && withBody.content && withBody.ids === '99941'
-                    && withBody.snippet === '<b>smokebody</b> &amp; text' && filtered.ids === '99941,99943' && !filtered.filters && filtered.marked,
-                    JSON.stringify({ blank, byName, byBody, withBody, filtered }));
+                    blank.ids === '' && !blank.filters && !blank.marked && blank.content && byName.ids === '99941,99942' && byBody.ids === '99941' && nameOnly.ids === '' && !nameOnly.content && withBody.content && withBody.ids === '99941'
+                    && withBody.snippet === '<b>smokebody</b> &amp; text smokefind B' && filtered.ids === '99941,99943' && !filtered.filters && filtered.marked,
+                    JSON.stringify({ blank, byName, byBody, nameOnly, withBody, filtered }));
 
                 // サイドバーの区画（search.php・search_results.php）。本文の画面はそのままで、入力が止まると結果が出る
                 await page.evaluate(() => localStorage.removeItem('evo.search.alsoContent'));
@@ -2002,7 +2005,6 @@ function check(name, ok, detail = '') {
                 await page.click('.search-result >> nth=1');
                 await waitForIdle(page);
                 const picked = await pane();
-                await page.click('#searchPane label.search-box__toggle');
                 const inBody = await type('smokebody');
                 await page.click('#searchPane [data-search-filters]');
                 await page.click('#searchPane [data-search-syntax]');
@@ -2013,7 +2015,7 @@ function check(name, ok, detail = '') {
                 check('検索の区画: 本文の画面を変えずに結果を出し、結果を開いても一覧が残る',
                     opened.shown === 'search' && opened.focus && typed.screen === opened.screen && typed.ids === '99941,99942'
                     && picked.screen === '?a=27&id=99942' && picked.ids === typed.ids && picked.current === '99942'
-                    && inBody.ids === '99941' && inBody.excerpt === '<b>smokebody</b> &amp; text',
+                    && inBody.ids === '99941' && inBody.excerpt === '<b>smokebody</b> &amp; text smokefind B',
                     JSON.stringify({ opened, typed, picked, inBody }));
 
                 // 遅れて届いた前の応答は描かない。変換の途中では探さない
@@ -2048,7 +2050,7 @@ function check(name, ok, detail = '') {
                     return [during, asked].join();
                 }, paneInput);
                 await waitForIdle(page);
-                check('検索の区画: 遅れて届いた前の応答は描かず、日本語の変換の途中では探さない', latest.ids === '99942' && composing === '0,1', JSON.stringify({ latest, composing }));
+                check('検索の区画: 題名に語を含むものを先に並べる。遅れて届いた前の応答は描かず、日本語の変換の途中では探さない', latest.ids === '99942,99941' && composing === '0,1', JSON.stringify({ latest, composing }));
 
                 // 狭い幅では引き出しに出し、結果を開くと閉じる。表で見るときは、同じ条件の検索の画面を開く
                 await page.setViewportSize({ width: 600, height: 720 });
@@ -2192,7 +2194,7 @@ function check(name, ok, detail = '') {
                 await page.goto(config.manager);
                 await waitForIdle(page);
                 const first = await bar();
-                check('縦の帯: 管理者には、リソースが出ていて、区画の切り替えが並ぶ', first.bar && first.shown === 'resources' && first.pressed === 'resources' && first.views === 'resources,elements,modules,files,search', JSON.stringify(first));
+                check('縦の帯: 管理者には、リソースが出ていて、区画の切り替えが並ぶ', first.bar && first.shown === 'resources' && first.pressed === 'resources' && first.views === 'resources,search,elements,modules,files', JSON.stringify(first));
 
                 // 開いたフォルダーとスクロールの位置は、切り替えて戻しても同じ
                 await page.setViewportSize({ width: 1280, height: 200 });

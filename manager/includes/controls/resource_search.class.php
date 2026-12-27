@@ -102,12 +102,16 @@ final class ResourceSearch
     }
 
     /**
-     * @param string $orderby ORDER BY の式。リクエストの値を渡さない
+     * @param string $orderby ORDER BY の式。リクエストの値を渡さない。空なら、題名に語を含むものを先に、題名の順
      * @param int $limit 0 ならすべて
      * @return array[] site_content の行。content_head は本文の先頭（抜粋に使う）
      */
-    public function rows(string $orderby = 'pagetitle ASC, id ASC', int $limit = 0, int $offset = 0): array
+    public function rows(string $orderby = '', int $limit = 0, int $offset = 0): array
     {
+        if ($orderby === '') {
+            $titleMatch = $this->query->titleMatch();
+            $orderby = ($titleMatch === '' ? '' : "({$titleMatch}) DESC, ") . 'pagetitle ASC, id ASC';
+        }
         return db()->makeArray(db()->select(
             'id, contentType, pagetitle, longtitle, description, SUBSTRING(content, 1, 5000) AS content_head, deleted, published, pub_date, isfolder, type, privateweb, privatemgr',
             '[+prefix+]site_content',

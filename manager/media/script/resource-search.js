@@ -3,7 +3,7 @@
  *
  * - 「絞り込み」のボタンで、絞り込みを開く・閉じる。閉じていても条件が入っていれば、ボタンに印（is-active）を付ける
  * - 「検索の書き方」を押すと、説明をダイアログで出す
- * - 「本文も探す」はブラウザーに覚える。押すと、語が入っていれば探し直す
+ * - 「本文も探す」は、はじめはオン。切り替えるとブラウザーに覚える。押すと、語が入っていれば探し直す
  * - サイドバーの区画（data-search-live のフォーム）では、入力が止まるか Enter で探し、結果を区画の中に出す。本文の画面は変えない
  */
 (function () {
@@ -19,10 +19,9 @@
 
     function rememberedContent() {
         try {
-            return localStorage.getItem(CONTENT_KEY) === '1';
+            return localStorage.getItem(CONTENT_KEY) !== '0';
         } catch (e) {
-            // 保存領域が使えないときは、オフから始める
-            return false;
+            return true;
         }
     }
 
