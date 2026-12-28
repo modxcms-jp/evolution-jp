@@ -29,29 +29,6 @@
     width: auto;
 }
 
-/* 横の余白: ページ・タブの本体・セクションの枠の余白を重ねず、いちばん外の枠を本文の端まで広げて、余白を 1 重にする。
-   枠の左右の線と角の丸みも消し、入れ子になったタブとセクションは横の余白を持たない。ダッシュボードのカードは枠のまま並べる */
-#mainPane.is-narrow {
-    --page-padding-x: var(--space-2, 8px);
-}
-
-#mainPane.is-narrow :is(.tab-page, .section, .evo-fb-page):not(.dashboard-card, :is(.tab-page, .section, .dashboard-card) *) {
-    margin-inline: calc(-1 * var(--page-padding-x));
-}
-
-#mainPane.is-narrow :is(.tab-page, .sectionHeader, .section .sectionBody, .tab-page .sectionBody, .evo-fb-page):not(.dashboard-card *) {
-    border-inline-width: 0;
-    border-radius: 0;
-}
-
-#mainPane.is-narrow :is(.tab-page, .sectionHeader, .section .sectionBody):not(.dashboard-card *) {
-    padding-inline: var(--page-padding-x);
-}
-
-#mainPane.is-narrow .tab-page :is(.tab-page, .sectionBody):not(.dashboard-card *) {
-    padding-inline: 0;
-}
-
 /* フォームの行（field_row.tpl）: 見出しを欄の上に置く。行の部品のある表は、プラグインが足す手書きの行も同じ形にする。
    割り付けに使う手書きの表（.stack-when-narrow）も、セルを縦に積む。hidden の行と中身の無い表は隠したままにする */
 #mainPane.is-narrow :is(table:has(> tbody > .field-row), .settings-table, .user-edit-table, .export-table, .stack-when-narrow):not([hidden], :empty),
