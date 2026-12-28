@@ -168,6 +168,50 @@ function dbreg_cases(): array
         $rs = db()->select('id', DBREG_TABLE, '', 'id');
         return [db()->dataSeek($rs, 1), db()->getValue($rs), db()->dataSeek($rs, 0), db()->getValue($rs)];
     };
+    // 大きい結果は、最後まで読める。読み終えた行に戻ろうとしたら、違う行を返さずに例外にする
+    $cases['seek-large'] = static function () {
+        $rs = db()->query('SELECT a.id, REPEAT(a.id, 1000000) AS v FROM (' . implode(' UNION ALL ', array_map(static function ($i) {
+            return "SELECT {$i} AS id";
+        }, range(1, 9))) . ') AS a ORDER BY a.id');
+        $ids = [];
+        while ($row = db()->getRow($rs)) {
+            $ids[] = $row['id'] . ':' . strlen($row['v']);
+        }
+        try {
+            $rewound = db()->dataSeek($rs, 0);
+        } catch (LogicException $e) {
+            $rewound = get_class($e);
+        }
+        return ['ids' => $ids, 'rewound' => $rewound, 'out_of_range' => db()->dataSeek($rs, 9)];
+    };
+    // 廃止した名前は、黙って null にせず例外にする
+    $cases['removed-properties'] = static function () {
+        $out = [];
+        foreach ([
+            'conn' => static function () {
+                return db()->conn;
+            },
+            'num_rows' => static function () {
+                return db()->query('SELECT 1')->num_rows;
+            },
+            'isset' => static function () {
+                return isset(db()->query('SELECT 1')->num_rows);
+            },
+            'foreach' => static function () {
+                foreach (db()->query('SELECT 1') as $row) {
+                    return $row;
+                }
+                return 'empty';
+            },
+        ] as $name => $read) {
+            try {
+                $out[$name] = $read();
+            } catch (LogicException $e) {
+                $out[$name] = $e->getMessage();
+            }
+        }
+        return $out;
+    };
     $cases['empty-result'] = static function () {
         $rs = db()->select('*', DBREG_TABLE, 'id=99');
         return [
@@ -297,6 +341,32 @@ function dbreg_cases(): array
             'while_reading' => dbreg_try("SELECT (SELECT id FROM {$table}) AS v"),
             'cleared' => dbreg_try('SELECT 1'),
         ];
+    };
+    // エラーは、次に SQL を流すまで読める（間に escape() などを挟んでも消えない）
+    $cases['error-kept'] = static function () {
+        $error = static function () {
+            return [db()->getLastErrorNo(), db()->getLastError() !== ''];
+        };
+        dbreg_must('INSERT INTO ' . DBREG_KEYS . " (name) VALUES ('dup')");
+        $out = [];
+        db()->query(db()->replaceFullTableName('INSERT INTO ' . DBREG_KEYS . " (name) VALUES ('dup')"), false);
+        $out['affected'] = db()->getAffectedRows();
+        db()->escape("a'b");
+        db()->getVersion();
+        db()->getInsertId();
+        $out['query'] = $error();
+        db()->getValue('SELECT 1');
+        $out['next_query'] = $error();
+        // messageQuit() は、error_reporting の設定が 0 のとき止まらずに戻る
+        $saved = evo()->error_reporting;
+        evo()->error_reporting = 0;
+        try {
+            $out['insert_result'] = db()->insert(['name' => 'dup'], DBREG_KEYS);
+            $out['insert'] = $error();
+        } finally {
+            evo()->error_reporting = $saved;
+        }
+        return $out;
     };
     // 1 回の query() では 1 文しか実行しない
     $cases['multi-statement'] = static function () {

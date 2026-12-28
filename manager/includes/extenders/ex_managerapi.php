@@ -1217,9 +1217,9 @@ class ManagerAPI
     }
 
     /**
-     * ロールが access_permissions と web_access_permissions の両方を持つか。
-     * バックアップの復元・ファイルブラウザー・モジュールの実行・ユーザーの削除などにも使うので、
-     * 文書グループの絞り込みの判定には使わない（bypassesDocumentGroups() を使う。#1338）
+     * ロールが access_permissions と web_access_permissions の両方を持つか（管理者）。
+     * バックアップの復元・ファイルブラウザー・モジュールの実行・ユーザーの削除などに使う。
+     * 文書グループの絞り込みの判定は、意味を表す bypassesDocumentGroups() を呼ぶ（#1338）
      *
      * @return bool
      */
@@ -2624,17 +2624,14 @@ class ManagerAPI
     }
 
     /**
-     * 文書グループの絞り込みを受けない管理者か（#1338）。
-     * アクセスの規則（ユーザーグループの権限・ロール）を自分で変えられる人: isAdmin()、
-     * または save_role を持つ人（自分のロールに access_permissions・web_access_permissions を付けて
-     * isAdmin() になれるため、save_role だけのロールを絞っても守りにならない）。
+     * 文書グループの絞り込みを受けない管理者か（#1338）。受けないのは isAdmin() の人だけ。
      * use_udperms は見ない（公開側の判定にも使うため）。管理画面の絞り込みは restrictsByDocumentGroups() を通す
      *
      * @return bool
      */
     public function bypassesDocumentGroups()
     {
-        return $this->isAdmin() || evo()->hasPermission('save_role');
+        return $this->isAdmin();
     }
 
     /**

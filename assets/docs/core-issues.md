@@ -33,7 +33,7 @@
   - トランザクション整合性なし（`LOCK TABLES` / `--single-transaction` 相当がない）
   - ~~全体を `file_get_contents` でメモリに読み込む設計~~ → 書き出しは解消（`EvoSqlDump::writeFile()` が一時ファイルへ書き、書き終えてから rename する。`db:export --driver=php` の標準出力へは流して書く。#1561）。復元も解消（`EvoBackupManager::restoreFile()` がダンプのファイルを 1 行ずつ読む。#1561）
   - ~~ファイル先頭の `$modx` グローバル変数チェックがクラス定義として不適切~~ → 解消（#1561。クラスの定義だけのファイルにした）
-- **改善案**: CLI では `mysqldump` を既定にして回避済み。管理画面は `mysqldump` を使わず、いつも PHP の書き出しを使う（#1561 の本人の決定）。トランザクションの整合性は PDO 移行と合わせて扱う。
+- **改善案**: CLI では `mysqldump` を既定にして回避済み。管理画面は `mysqldump` を使わず、いつも PHP の書き出しを使う（#1561 の本人の決定）。トランザクションの整合性は、PDO への切り替え（#677）では扱わず、残っている。
 - **関連 Issue**: #677
 
 ## logEvent の HTML 混入（解決済み）
@@ -144,7 +144,7 @@
 - **ファイル**: `manager/includes/traits/document.parser.document-tree.trait.php`（`getDocumentObject()`・`getDocuments()`・`getPageInfo()`・`getAllChildren()`・`getActiveChildren()`・`getDocumentChildren()`）、`manager/includes/traits/document.parser.cache-config.trait.php`（`getCache()`。ページキャッシュの読み込みの確認）
 - **課題**: 公開側（`privateweb`。Web 側で非公開）の絞り込みを、管理画面にログインした管理者に外すかどうかが関数ごとに違う。`getDocumentObject()`・`getDocuments()`・`getAllChildren()`・キャッシュの読み込みの確認は外し（`getAllChildren()` は所属に関係なく外す）、`getPageInfo()`・`getActiveChildren()`・`getDocumentChildren()` は外さない。同じ文書が、ページとしては見えるのにメニューや一覧には出ない、といった食い違いになる。外す関数の結果は、「ログイン時のキャッシュ」（`disable_cache_at_login`）を無効にしたサイトでは、キャッシュする部品の出力ごとページキャッシュに入り、ログインしていない訪問者にも出うる
 - **改善案**: 公開側の取得の条件を、管理画面側と同じく 1 か所（`privateweb` と Web 側の所属と管理者の判定から式を返すメソッド）にまとめ、各関数はそれを使う。外す向きにそろえるなら、外した結果がページキャッシュに入らないようにする（外したリクエストではページキャッシュを書かない、など）。外さない向きにそろえるなら、管理者がログインしたまま非公開のページを確かめる手段（プレビューなど）を別に用意する
-- **関連 Issue**: なし（新規候補。#1338 で、管理者の判定を「ロールの ID が 1」から `ManagerAPI::bypassesDocumentGroups()`（`isAdmin()` または `save_role`）に置き換えた。公開側の扱いをそろえる向きはここで決める）
+- **関連 Issue**: なし（新規候補。#1338 で、管理者の判定を「ロールの ID が 1」から `ManagerAPI::bypassesDocumentGroups()`（管理者）に置き換えた。公開側の扱いをそろえる向きはここで決める）
 
 ## ロールの権限の一覧が、何か所にも書き写されている
 

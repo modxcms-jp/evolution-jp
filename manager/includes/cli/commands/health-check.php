@@ -5,7 +5,7 @@ $hasError = false;
 
 // PHP extensions
 $checks[] = check('PHP gd extension', extension_loaded('gd'));
-$checks[] = check('PHP mysqli extension', extension_loaded('mysqli'));
+$checks[] = check('PHP pdo_mysql extension', extension_loaded('pdo_mysql'));
 $checks[] = check('PHP mbstring extension', extension_loaded('mbstring'));
 $checks[] = check('PHP json extension', extension_loaded('json'));
 

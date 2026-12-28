@@ -229,6 +229,33 @@ DBAPI の `connection_method` プロパティと、コンストラクターの 7
 
 PR・Issue: #1854
 
+### db() の内部の PDO への切り替え
+
+DB へのつなぎ方を、PHP の拡張 mysqli から PDO（`pdo_mysql`）に替えた。警告: なし。`db()->select()`・`query()`・`getRow()`・`escape()` などのメソッドの使い方と戻り値は変わらない（下の `connect()` を除く）。
+
+- サーバーに PHP の拡張 `pdo_mysql` が要る。無いと、公開側・管理画面・CLI・インストーラーが、理由を出して止まる。アップデートの前に、`php -m` や `phpinfo()` で有効かを確かめる。mysqli は要らなくなった
+- `localhost` へソケットで接続するときの場所は、`mysqli.default_socket` でなく `pdo_mysql.default_socket`（php.ini）から決まる。前者だけを設定しているサーバーでは、後者も設定する
+- mysqli を直接使うスニペット・プラグインは動かなくなる。`grep -rnE 'mysqli_|->conn\b|num_rows|fetch_(assoc|row|array|object|all)|data_seek|free_result' assets/` で探し、次の表のとおりに書き換える（DB に保存したスニペット・プラグインのコードは、管理画面かダンプで探す）。`foreach ($rs as $row)` は検索では見分けにくいので、実行したときの例外（`EvoDbResult cannot be used in foreach`）で見つける
+
+| 使えなくなった書き方 | 代わり |
+| --- | --- |
+| `$modx->db->conn->real_escape_string($v)`・`mysqli_real_escape_string($modx->db->conn, $v)` | `$modx->db->escape($v)` |
+| `$modx->db->conn->query($sql)`・`mysqli_query($modx->db->conn, $sql)` | `$modx->db->query($sql)` |
+| `$rs->fetch_assoc()`・`mysqli_fetch_assoc($rs)` | `$modx->db->getRow($rs)` |
+| `$rs->fetch_row()`・`$rs->fetch_object()`・`$rs->fetch_array()` | `$modx->db->getRow($rs, 'num')`・`'object'`・`'both'` |
+| `$rs->fetch_all(MYSQLI_ASSOC)`・`$rs->fetch_all()` | `$modx->db->makeArray($rs)`・`$modx->db->getRows($rs, 'num')` |
+| `$rs->data_seek($n)`・`$rs->free_result()` | `$modx->db->dataSeek($rs, $n)`・`$modx->db->freeResult($rs)` |
+| `foreach ($rs as $row)` | `while ($row = $modx->db->getRow($rs))` |
+| `$rs->num_rows`・`mysqli_num_rows($rs)` | `$modx->db->count($rs)` |
+| `$modx->db->conn->insert_id`・`->affected_rows`・`->error`・`->errno` | `$modx->db->getInsertId()`・`getAffectedRows()`・`getLastError()`・`getLastErrorNo()` |
+
+- これらは黙って空にならず、エラー（例外）になる。ただし PHP 7.4 では、`mysqli_fetch_assoc($rs)` などの関数に結果を渡すと、例外でなく PHP の警告になり、`null` が返る
+- `db()->connect()` の戻り値が、接続のオブジェクトから `true` に変わった（失敗は今までどおり `false`）
+- `db()->dataSeek()` で前の行に戻れるのは、読んだ量が 8MB までの結果。超えた結果で戻ろうとすると例外になるので、`query()` をやり直す（後ろの行へ進むのは、大きさによらずできる）
+- `$modx->rs` を消した。値を入れていたのは非推奨の `$modx->dbConnect()` だけ
+
+Issue: #677
+
 ### xhtml_urls（XHTML形式のURL）
 
 グローバル設定 `xhtml_urls`（画面の「XHTML形式のURL」）を消した。警告: なし。`makeUrl()` は設定に関わらず生の URL（`&` のまま）を返し、HTML に出す `[~ ~]` の置き換えだけが `&` を `&amp;` にする。エイリアスは、いつも `urlencode()` する（今の「はい」の書き方）。アップデートのマイグレーション（`20261202_180000_remove_xhtml_urls_setting`）が `xhtml_urls` の行を消す。行が無くなるので `[(xhtml_urls)]` は空、`config('xhtml_urls')` は null。
@@ -380,6 +407,18 @@ PR・Issue: #1357
 - 利用者: 自分の持たない権限を含むロールは付けられず、そのロールの利用者は変更・削除できない（一覧の右クリックの「削除」は押せない）。一覧の「削除」は、自分の行でも押せない
 - 自分のロール・ユーザーグループの所属・「許可するリソース」は変えられない（管理者に頼む）。グローバル設定の「グループ管理機能を使用」（`use_udperms`）は切り替えられない
 - アップデートのときの注意: 利用者の管理だけを任せる独自のロールは、文書の権限を持つロール（投稿担当者など）の利用者を作成・変更・削除できなくなる。続けて任せるには、管理者がロールの編集画面で、担当者のロールに、扱う利用者のロールと同じ権限を足す（担当者も同じ操作ができるようになる）。足したくないときは、その利用者の管理は管理者が行う
+
+PR・Issue: #1357
+
+### 文書グループの絞り込みを受けない人
+
+文書グループ（画面の「リソースグループ」）の絞り込みを受けないのは、管理者（`access_permissions`「所属グループ」と `web_access_permissions`「ウェブアクセス許可」の両方を持つ人）だけになった。これまでは `save_role` を持つ人も受けなかった。警告: グループ管理機能（`use_udperms`）を使うサイトで、該当するロールがあるときに、システムログと設定の確認。
+
+- 変わるのは、`save_role` を持ち管理者でない独自のロールの利用者だけ。配布した既定のロール（新規インストールの 1・2・3 と、古い Editor・Publisher・ウェブマスター・投稿担当者）は変わらない
+- `use_udperms` が有効なサイトの管理画面: ツリー・一覧・検索・編集・保存と、ルートに置けるか（`udperms_allowroot` に従う）が、ほかの管理者でない人と同じになり、所属するユーザーグループが届かない非公開の文書は扱えない
+- 公開側（`use_udperms` の有効・無効に関係しない）: 管理画面にログイン中に見えていた非公開（`privateweb=1`）の文書が、ログインしていない人と同じ扱いになる。`allow_mgr2web` が有効なら、管理側の所属で届く文書は見える
+- ロールの値は変えない。マイグレーション `20261228_102258_notify_roles_limited_by_document_groups` が、`use_udperms` が 1 のサイトで該当するロールをシステムログ（警告。メッセージ「Roles that are not administrators are now limited by document groups」）とシステム設定 `role_document_groups`（`id`・`name` の JSON）に残し、ダッシュボードの設定の確認がロールを開ける人（`edit_role`）に一覧を出す。「次からこの警告を表示しない」で消せる
+- 今までどおりすべての文書を扱わせるロールには、管理者がロールの編集画面で「所属グループ」と「ウェブアクセス許可」の両方を付ける（ユーザーグループの管理などもできる管理者になる）。一部の文書だけでよければ、利用者をその文書グループに届くユーザーグループに所属させる
 
 PR・Issue: #1357
 

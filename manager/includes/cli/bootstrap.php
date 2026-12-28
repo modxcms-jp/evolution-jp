@@ -61,8 +61,8 @@ if (is_file(MODX_BASE_PATH . 'autoload.php')) {
     include_once MODX_BASE_PATH . 'autoload.php';
 }
 
-if (!extension_loaded('mysqli')) {
-    fwrite(STDERR, "PHP extension 'mysqli' is not available. Run `php evo.php` inside the app container.\n");
+if (!extension_loaded('pdo_mysql')) {
+    fwrite(STDERR, "PHP extension 'pdo_mysql' is not available. Run `php evo.php` inside the app container.\n");
     exit(1);
 }
 

@@ -114,40 +114,64 @@ class ConfigCheck {
 
     /**
      * アップデートが権限を外したロールの警告（マイグレーション normalize_role_permission_dependencies が残した
-     * 設定 role_permission_removals から作る）。ロールを開ける人にだけ出す。出さないときは空文字
+     * 設定 role_permission_removals から作る）。出さないときは空文字
      */
     private function roleRemovalsWarning() {
-        if (evo()->config('_hide_configcheck_role_permission_removals') || !manager()->can('role.edit')) {
+        return $this->roleListWarning('role_permission_removals', function (array $role) {
+            if (!isset($role['removed']) || !is_array($role['removed'])) {
+                return '';
+            }
+            return sprintf('%s (%s)', $this->roleLink($role), hsc_for_tpl(implode(', ', $role['removed'])));
+        });
+    }
+
+    /**
+     * 管理者でないために文書グループで絞られるロールの警告（マイグレーション notify_roles_limited_by_document_groups が
+     * 残した設定 role_document_groups から作る）。出さないときは空文字
+     */
+    private function documentGroupRolesWarning() {
+        return $this->roleListWarning('role_document_groups', function (array $role) {
+            return $this->roleLink($role);
+        });
+    }
+
+    /**
+     * ロールの一覧を持つ設定（JSON）の警告。ロールを開ける人にだけ出す。出さないときは空文字
+     *
+     * @param string $setting 設定の名前。言語キー configcheck_<名前>_msg と、隠す設定の名前にも使う
+     * @param callable $line id と name のある 1 ロールから行の HTML を作る。出さない行は空文字
+     */
+    private function roleListWarning($setting, callable $line) {
+        if (evo()->config("_hide_configcheck_{$setting}") || !manager()->can('role.edit')) {
             return '';
         }
-        $removals = json_decode((string) evo()->config('role_permission_removals'), true);
-        if (!is_array($removals) || !$removals) {
+        $roles = json_decode((string) evo()->config($setting), true);
+        if (!is_array($roles) || !$roles) {
             return '';
         }
         $lines = [];
-        foreach ($removals as $role) {
-            if (!is_array($role) || !isset($role['id'], $role['name'], $role['removed']) || !is_array($role['removed'])) {
-                continue;
+        foreach ($roles as $role) {
+            if (is_array($role) && isset($role['id'], $role['name'])) {
+                $lines[] = $line($role);
             }
-            // 名前は利用者の値。このあと parseText() を通るので hsc_for_tpl() で差し込む
-            $lines[] = sprintf(
-                '<a href="index.php?a=35&amp;id=%d">%s</a> (%s)',
-                (int) $role['id'],
-                hsc_for_tpl($role['name']),
-                hsc_for_tpl(implode(', ', $role['removed']))
-            );
         }
+        $lines = array_filter($lines);
         if (!$lines) {
             return '';
         }
         $msg = evo()->parseText(
-            $this->_lang['configcheck_role_permission_removals_msg'],
+            $this->_lang["configcheck_{$setting}_msg"],
             ['roles' => implode('<br />', $lines)]
         );
         if (evo()->hasPermission('settings')) {
-            $msg .= '<br />' . sprintf($this->_lang['configcheck_hide_warning'], hsc('role_permission_removals'));
+            $msg .= '<br />' . sprintf($this->_lang['configcheck_hide_warning'], hsc($setting));
         }
-        return '<span id="role_permission_removals_warning_wrapper">' . $msg . "</span>\n";
+        return '<span id="' . $setting . '_warning_wrapper">' . $msg . "</span>\n";
+    }
+
+    private function roleLink(array $role) {
+        // 名前は利用者の値。このあと parseText() を通るので hsc_for_tpl() で差し込む
+        return sprintf('<a href="index.php?a=35&amp;id=%d">%s</a>', (int) $role['id'], hsc_for_tpl($role['name']));
     }
 
     /**
@@ -377,12 +401,17 @@ class ConfigCheck {
             ];
         }
 
-        $roleRemovals = $this->roleRemovalsWarning();
-        if ($roleRemovals !== '') {
-            $warnings[] = [
-                'title' => 'configcheck_role_permission_removals',
-                'message' => $roleRemovals
-            ];
+        $roleWarnings = [
+            'role_permission_removals' => $this->roleRemovalsWarning(),
+            'role_document_groups' => $this->documentGroupRolesWarning(),
+        ];
+        foreach ($roleWarnings as $key => $message) {
+            if ($message !== '') {
+                $warnings[] = [
+                    'title' => "configcheck_{$key}",
+                    'message' => $message
+                ];
+            }
         }
 
         $tplSwitchPlugins = $this->findTplSwitchPlugins();
