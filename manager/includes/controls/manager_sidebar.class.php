@@ -64,12 +64,11 @@ class ManagerSidebar
     }
 
     /**
-     * モジュールの区画を使えるか
+     * モジュールの区画を使えるか（モジュールを管理できるか、実行してよいモジュールがあるか）
      */
     public static function hasModules(): bool
     {
-        return manager()->can('module.execute')
-            && (manager()->canManageElement('module') || self::modules());
+        return manager()->canManageElement('module') || self::modules();
     }
 
     /**
