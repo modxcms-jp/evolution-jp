@@ -32,4 +32,4 @@
 
 ## ファイルマネージャーのリスト表示
 
-一覧の枠（`.evo-fb-main`）が 640px より狭いとき、1 件を「名前」と「更新日時・種類・サイズ」の 2 段にする（`manager/media/browser/evo/filebrowser.css` の `@container evo-fb-main`）。列の見出しは、並べ替えのボタンとして残す。640px は、列の幅の変数（`--evo-fb-col-*`）の合計から決めた値なので、列を足すときは見直す。
+一覧の枠（`.evo-fb-main`）が 652px より狭いとき、1 件を「名前」と「更新日時・種類・サイズ」の 2 段にする（`manager/media/browser/evo/filebrowser.css` の `@container evo-fb-main`）。列の見出しは、並べ替えのボタンとして残す。652px は、列の幅の変数（`--evo-fb-col-*`）と余白の合計から決めた値なので、列を足すときは見直す。

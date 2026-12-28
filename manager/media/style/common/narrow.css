@@ -9,6 +9,16 @@
     overflow-x: auto;
 }
 
+/* スクロールする枠は、中の表の影を切り取る。影は枠の側に付ける */
+.table-scroll:has(> .grid) {
+    border-radius: var(--grid-radius, 0);
+    box-shadow: var(--grid-shadow, none);
+}
+
+.table-scroll > .grid {
+    box-shadow: none;
+}
+
 /* 切れ目の無い長い値（パスや設定の値の並び）を出す表。どこでも折り返す。広い幅でも効く */
 .wrap-anywhere {
     overflow-wrap: anywhere;

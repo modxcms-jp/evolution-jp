@@ -6,10 +6,10 @@ var mmMoveFields = {
         // 移す先は、タブの直下の data-moved-fields の付いた表。無ければタブの直下の最初の表（mm_createTab のタブなど）
         var table = tab.querySelector(":scope > [data-moved-fields]") || tab.querySelector(":scope > table");
         // 以前の appendTo と同じく、集合の順に表の末尾へ移す（表が無ければ動かさない）。
-        // 表に直下の tbody があれば、以前と同じくその中へ入れる
+        // 行は tbody の中へ入れる（共通の CSS は表の直下の tbody の行を対象にする）。移す行が無ければ、空の表を隠す規則のために tbody を作らない
         function moveRows(rows) {
-            if (!table) { return []; }
-            var body = table.querySelector(":scope > tbody") || table;
+            if (!table || !rows.length) { return []; }
+            var body = table.querySelector(":scope > tbody") || table.createTBody();
             rows.forEach(function (r) { body.appendChild(r); });
             return rows;
         }

@@ -14,7 +14,7 @@ if (strtolower($plugin_editing_name) == 'managermanager') {
     $template_table = (new DataTable(
         [
             ['key' => 'id', 'label' => 'ID'],
-            ['key' => 'templatename', 'label' => 'Template name'],
+            ['key' => 'templatename', 'label' => 'Template name', 'cardTitle' => true],
             ['key' => 'description', 'label' => 'Template description'],
         ],
         ['id' => 'mm-templates']
@@ -26,7 +26,7 @@ if (strtolower($plugin_editing_name) == 'managermanager') {
     $tvs_table = (new DataTable(
         [
             ['key' => 'id', 'label' => 'ID'],
-            ['key' => 'name', 'label' => 'TV name'],
+            ['key' => 'name', 'label' => 'TV name', 'cardTitle' => true],
             ['key' => 'caption', 'label' => 'TV caption'],
         ],
         ['id' => 'mm-tvs']
@@ -38,7 +38,7 @@ if (strtolower($plugin_editing_name) == 'managermanager') {
     $roles_table = (new DataTable(
         [
             ['key' => 'id', 'label' => 'ID'],
-            ['key' => 'name', 'label' => 'Role name'],
+            ['key' => 'name', 'label' => 'Role name', 'cardTitle' => true],
         ],
         ['id' => 'mm-roles']
     ))->render($all_roles);

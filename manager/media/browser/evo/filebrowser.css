@@ -644,7 +644,7 @@
     --evo-fb-col-type: 120px;
     --evo-fb-col-size: 84px;
     --evo-fb-col-actions: 94px;
-    /* 名前の列の最小幅。ペインが狭くて収まらない分は、右の列(サイズ・種類…)から見出しと行で同じように切れる */
+    /* 名前の列の最小幅。これで列が収まらない幅では 2 段にする(下の @container evo-fb-main) */
     --evo-fb-col-name-min: 120px;
     /* 名前の列の左: 行の枠線 + 行の左の余白 + アイコン + アイコンと名前の間 */
     --evo-fb-col-name-indent: calc(var(--border-thin, 1px) + var(--space-6, 24px) + 28px + var(--space-2, 8px));
@@ -719,7 +719,6 @@
     z-index: 1;
     display: flex;
     align-items: stretch;
-    /* 名前の列の最小幅で収まらない分は、行(.evo-fb-item)と同じく切る */
     overflow: hidden;
     /* 行の名前ボタンの右の余白(8px)と、操作のボタンの分をそろえる */
     padding-right: calc(var(--evo-fb-col-actions) + var(--space-2, 8px) + var(--border-thin, 1px));
@@ -764,8 +763,8 @@
 }
 
 /* 列が収まらない幅では、1 件を「名前」と「更新日時・種類・サイズ」の 2 段にする。
-   640px は、名前の列の最小幅とほかの列・操作のボタンの幅を足した値(上の --evo-fb-col-*) */
-@container evo-fb-main (max-width: 639px) {
+   境目の 652px は、名前の列の最小幅とほかの列・操作のボタン・一覧の余白の幅を足した値(上の --evo-fb-col-*) */
+@container evo-fb-main (max-width: 651px) {
     .evo-fb-grid--list .evo-fb-item-main {
         display: grid;
         grid-template-columns: 28px minmax(0, 1fr);
