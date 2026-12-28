@@ -94,11 +94,15 @@ function saveUserSettings($id)
     $changed = changedSettingNames();
     $current = currentUserSettings($id);
 
+    $keepsOwnAccess = keepsOwnAccess($id);
+
     $settings = [];
     foreach ($allowed as $name) {
-        if ($changed !== null
-            && !in_array($name, $changed, true)
-            && !in_array('default_' . $name, $changed, true)) {
+        // 自分の「許可するリソース」は、送られた値を見ずに保存済みの値を残す
+        if (($keepsOwnAccess && $name === 'allowed_parents')
+            || ($changed !== null
+                && !in_array($name, $changed, true)
+                && !in_array('default_' . $name, $changed, true))) {
             if (array_key_exists($name, $current)) {
                 $settings[$name] = $current[$name];
             }
@@ -231,21 +235,28 @@ function webAlert($msg)
     );
 }
 
+// 自分の所属と「許可するリソース」を今の値のままにするか（管理者でない人が自分を保存するとき）
+function keepsOwnAccess($userid): bool
+{
+    return !manager()->isAdmin() && (int)$userid === (int)evo()->getLoginUserID();
+}
+
+// 送られたロールを付けてよいか。管理者でない人は、今のロールのままか、ほかの人（新規を含む）に渡せるロールだけ
 function verifyPermission()
 {
     if (manager()->isAdmin()) {
         return true;
     }
-    if (userformv_int('role') !== 1) {
+    $userid = saveUserMode() === 'new' ? 0 : post_intvar('userid');
+    $role = userformv_int('role');
+    if ($userid && $role === (int)role_byuserid($userid)) {
         return true;
     }
-    if (!evo()->hasPermission('edit_role') || !evo()->hasPermission('save_role')) {
+    if ($userid === (int)evo()->getLoginUserID()) {
         return false;
     }
-    if (!evo()->hasPermission('delete_role') || !evo()->hasPermission('new_role')) {
-        return false;
-    }
-    return true;
+    // 0（ロールなし）は権限を持たない。新規でロールを選んでいないことは roleExists() が知らせる
+    return $role === 0 || manager()->canGrantRole(manager()->getMgrPermissions($role));
 }
 
 function userid_byname($newusername)
@@ -581,7 +592,7 @@ function updateUser()
     evo()->clearCache();
     // put the user in the user_groups he/ she should be in
     // first, check that up_perms are switched on!
-    if (config('use_udperms') == 1) {
+    if (config('use_udperms') == 1 && !keepsOwnAccess($userid)) {
         // as this is an existing user, delete his/ her entries in the groups before saving the new groups
         $rs = db()->delete(evo()->getFullTableName('member_groups'), sprintf("member='%d'", $userid));
         if (!$rs) {

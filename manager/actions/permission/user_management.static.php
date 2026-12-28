@@ -21,12 +21,9 @@ $cm->addItem(
     style('icons_edit_document'),
     (!manager()->can('user.edit') ? 1 : 0)
 );
-$cm->addItem(
-    lang('delete'),
-    'js:menuAction(2)',
-    style('icons_delete'),
-    (!manager()->can('user.delete') ? 1 : 0)
-);
+// 削除は、相手ごとに押せるかが違うので、押せる項目と押せない項目を並べ、showContentMenu() が行ごとに切り替える
+$cm->addItem(lang('delete'), 'js:menuAction(2)', style('icons_delete'), 0);
+$cm->addItem(lang('delete'), 'js:menuAction(2)', style('icons_delete'), 1);
 echo $cm->render();
 ?>
 <script language="JavaScript" type="text/javascript">
@@ -49,8 +46,11 @@ echo $cm->render();
     var selectedItem;
     var contextm = <?= $cm->getClientScriptObject() ?>;
 
-    function showContentMenu(id, e) {
+    function showContentMenu(id, e, canDelete) {
         selectedItem = id;
+        // 2・3 番目が削除のメニュー（押せる項目・押せない項目）
+        contextm.children[1].style.display = canDelete ? '' : 'none';
+        contextm.children[2].style.display = canDelete ? 'none' : '';
         var opener = e.target.closest('button, a');
         EvoContextMenu.open(contextm, {
             x: e.clientX, y: e.clientY,
@@ -86,7 +86,7 @@ echo $cm->render();
         table.addEventListener('click', function (e) {
             const el = e.target.closest('[data-row-menu]');
             if (el) {
-                showContentMenu(Number(el.dataset.rowMenu), e);
+                showContentMenu(Number(el.dataset.rowMenu), e, el.dataset.canDelete === '1');
                 e.preventDefault();
             }
         });
@@ -143,7 +143,7 @@ echo $cm->render();
         $tbl_user_attributes = evo()->getFullTableName('user_attributes');
         $tbl_user_roles = evo()->getFullTableName('user_roles');
         $blocked = userBlockedSqlCondition('mua');
-        $field = "mu.id,mu.username,roles.name AS rolename,mua.fullname,mua.email,mua.thislogin,mua.logincount,{$blocked} AS blocked";
+        $field = "mu.id,mu.username,roles.name AS rolename,mua.role,mua.fullname,mua.email,mua.thislogin,mua.logincount,{$blocked} AS blocked";
         $from = "{$tbl_manager_users} AS mu";
         $from .= " INNER JOIN {$tbl_user_attributes} AS mua ON mua.internalKey=mu.id";
         $from .= " LEFT JOIN {$tbl_user_roles} AS roles ON mua.role=roles.id";
@@ -181,6 +181,12 @@ echo $cm->render();
             $pager->limit() ? sprintf('%d,%d', $pager->offset(), $pager->limit()) : ''
         );
         $rows = db()->getRows($ds) ?: [];
+        foreach ($rows as &$row) {
+            $row['can_delete'] = (int) (manager()->can('user.delete')
+                && (int) $row['id'] !== (int) evo()->getLoginUserID()
+                && manager()->canManageUser((int) $row['id'], (int) $row['role']));
+        }
+        unset($row);
 
         $columns = userListColumns(12, [
             ['key' => 'rolename', 'label' => lang('role')],

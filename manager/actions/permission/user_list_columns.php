@@ -6,6 +6,7 @@ if (!isset($modx) || !evo()->isLoggedin()) {
 /**
  * ユーザー一覧（a=75）とウェブユーザー一覧（a=99）で共通の列。
  * 行には id・username・fullname・email・thislogin・logincount・blocked が要る。
+ * 行に can_delete があれば、右クリックの「削除」を押せるかを data-can-delete 属性で渡す（ユーザー一覧だけ）。
  *
  * @param int $editAction ユーザー名のリンク先の画面（12 か 88）
  * @param array $extraColumns メールアドレスの後ろに差し込む、一覧ごとの列
@@ -21,9 +22,10 @@ function userListColumns($editAction, array $extraColumns = [])
                 'format' => function ($value, array $row) use ($editAction) {
                     $id = (int) $row['id'];
                     return sprintf(
-                        '<a class="gridRowIcon" href="#" data-row-menu="%d" title="%s"><img src="%s" /></a>'
+                        '<a class="gridRowIcon" href="#" data-row-menu="%d"%s title="%s"><img src="%s" /></a>'
                         . '<span class="%s"><a href="index.php?a=%d&amp;id=%d" title="%s">%s</a></span>',
                         $id,
+                        isset($row['can_delete']) ? sprintf(' data-can-delete="%d"', $row['can_delete']) : '',
                         hsc(lang('click_to_context')),
                         hsc(style('icons_user')),
                         $row['blocked'] ? 'unpublished' : 'published',

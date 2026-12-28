@@ -21,6 +21,12 @@ if ($id == 1) {
     exit;
 }
 
+$role = db()->getRow(db()->select('*', $tb_user_roles, "id={$id}"));
+if ($role && !manager()->canEditRole($role)) {
+    alert()->setError(3);
+    alert()->dumpError();
+}
+
 $rs = db()->select('count(id)', $tbl_user_attributes, "role={$id}");
 if (!$rs) {
     echo "Something went wrong while trying to find users with this role...";

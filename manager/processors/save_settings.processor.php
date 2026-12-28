@@ -218,6 +218,12 @@ function save_settiongs()
             case 'site_url':
                 // 毎回自動で決まる値なので保存しない（固定するときは fixed_site_url）
                 continue 2;
+            case 'use_udperms':
+                // 管理者だけが変える。飛ばさないと、押せない欄の既定値（0）が保存される
+                if (!manager()->isAdmin()) {
+                    continue 2;
+                }
+                break;
             case 'rb_base_url':
                 $v = init::normalize_rb_base_url($v, config('site_url'), MODX_BASE_URL);
                 break;

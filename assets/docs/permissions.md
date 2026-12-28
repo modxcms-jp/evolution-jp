@@ -49,7 +49,24 @@
 | | `logs`・`view_eventlog`・`delete_eventlog`・`remove_locks` | ログの表示（管理操作ログ・ログイン履歴の画面とユーザー編集画面のタブ）・イベントログ・ロックの解除 |
 | その他 | `help`・`change_password`・`save_password`・`empty_cache` | ヘルプ・パスワードの変更・キャッシュの更新 |
 
-`save_role` は、ロールの編集画面で任意のロールの権限を書き換えられる。自分のロールも書き換えられるので、持てば実質的にほかのすべての権限を付けられる。画面ではほかの権限と同じ 1 つのチェックに見える（「管理者」の判定で特別扱いする理由は次の節）。
+`save_role` は、ロールを保存する権限。管理者（`isAdmin()`）でない人が扱えるロールと権限は、「権限を渡せる範囲」の節の範囲に限る。文書グループの絞り込みでは `save_role` を特別扱いしている（次の「管理者」の判定。見直しは #1357）。
+
+### 権限を渡せる範囲
+
+管理者（`isAdmin()`）でない人は、自分の持つ権限の範囲でだけ、ロールと管理ユーザーを扱える。管理者にはこの節の制限は無い。「渡せるロール」は、値が 1 の権限をすべて自分も持つロールのこと。判定は ManagerAPI のメソッド（「ManagerAPI の判定」の節）が持ち、保存・削除の処理と画面が同じものを使う。
+
+| 操作 | 決まり |
+| --- | --- |
+| 渡せないロールの保存・削除 | 断る。編集画面は開けるが、保存・削除のボタンを出さず、理由を出す |
+| 渡せるロール・新規のロールの保存で、持たない権限を付ける | その権限だけを外して保存し、次の画面のダイアログで知らせる。画面では押せない |
+| 自分のロールの保存・削除 | 断る。画面は渡せないロールと同じ |
+| 利用者に渡せないロールを付ける | 断って差し戻す。選択肢にも出さない（その人の今のロールは出す） |
+| 渡せないロールを持つ、ほかの利用者の保存・削除 | 断る。一覧の「削除」は押せず、編集画面は開けるが保存・削除のボタンを出さず、理由を出す |
+| 自分のロールを変える | 断る。選択肢は今のロールだけ |
+| 自分のユーザーグループの所属・「許可するリソース」を変える | 画面では押せず、送られても今の値のまま（ほかの項目は保存する） |
+| グローバル設定の `use_udperms` | 今の値を見せるだけで押せない。送られても保存しない |
+
+自分のプロフィール・パスワード・表示の設定の保存は、この節の制限を受けない。ロールや利用者を DB に直接書くコードにも掛からない。`access_permissions` を持つ人は、グループ管理で、自分のユーザーグループが届く文書グループを変えられる（その権限の役目。`web_access_permissions` も持てば管理者）。
 
 ### 既定のロール
 
@@ -79,10 +96,10 @@
 
 | 判定 | 定義 | 使う場所 |
 | --- | --- | --- |
-| `ManagerAPI::isAdmin()` | `access_permissions` と `web_access_permissions` の両方を持つ | バックアップの復元・ファイルブラウザの保護する場所（`PathGuard`）・モジュールの実行・ユーザーの削除・ユーザー保存の確認・文書グループを付け外しできる範囲（`documentGroupAccess()`）・文書の編集画面の「すべての文書グループ」の欄・DocManager の文書グループの付け外しなど。アクセスの規則（ユーザーグループ）を扱える人 |
+| `ManagerAPI::isAdmin()` | `access_permissions` と `web_access_permissions` の両方を持つ | バックアップの復元・ファイルブラウザの保護する場所（`PathGuard`）・モジュールの実行・ロールとユーザーを扱える範囲（「権限を渡せる範囲」）・`use_udperms` の切り替え・文書グループを付け外しできる範囲（`documentGroupAccess()`）・文書の編集画面の「すべての文書グループ」の欄・DocManager の文書グループの付け外しなど。アクセスの規則（ユーザーグループ）を扱える人 |
 | `ManagerAPI::bypassesDocumentGroups()` | `isAdmin()` または `save_role` | 文書グループの絞り込みを受けない人。本体（DocumentParser・ManagerAPI）の文書グループの判定が使う |
 
-`save_role` を入れる理由は docblock にある（自分のロールに 2 つの権限を付けて `isAdmin()` になれるため、`save_role` だけのロールを絞っても守りにならず、実質の最上位の権限になる）。
+`save_role` を入れているのは前からの扱いで、見直しは #1357 で決める。
 
 `isAdmin()` は、文書グループの絞り込みの判定には使わない（docblock にもある）。
 
@@ -91,7 +108,7 @@
 ロールの ID 1 を特別扱いする場所は、文書グループとは別にある。主なものは次のとおり。
 
 - ユーザーの一覧は、ロール 1 でない人にロール 1 のユーザーを出さない（`manager/actions/permission/user_management.static.php`）
-- ユーザーの保存・削除は、`isAdmin()` でない人がロール 1 のユーザーを変える・消すのを止める（`manager/processors/permission/save_user.processor.php`・`manager/processors/permission/delete_user.processor.php`）。ユーザー保存の `verifyPermission()`（`manager/processors/permission/save_user.functions.php`）も、ロール 1 を指定するときに `edit_role`・`save_role`・`delete_role`・`new_role` を要求する
+- ユーザーの保存・削除は、`isAdmin()` でない人がロール 1 のユーザーを変える・消すのを止める（`manager/processors/permission/save_user.processor.php`・`manager/processors/permission/delete_user.processor.php`）。ロール 1 を付けられるかは、ほかのロールと同じく「権限を渡せる範囲」の決まりで決まる
 - ロールの削除は、ロール 1 を削除させない（`manager/processors/permission/delete_role.processor.php`）
 - 設定の確認（`manager/includes/config_check.inc.php`）は、ロール 1 でログインしていると警告を出す
 - アップグレード（`manager/includes/migrations/00000000_baseline.php`）は、足した権限の列をロール 1 にだけ 1 で入れ、ロール 1 が無ければ作り、メールの送信元が初期値（you@example.com）のままのときだけ、ロール 1 のユーザーのうち ID が最も小さい人のアドレスにする
@@ -236,6 +253,10 @@
 | `canPlaceAtRoot()` | 文書をルート（親が 0）に置いてよいか（`use_udperms` が無効、または `isAllowroot()`）。許可するリソースの範囲（`isInAllowedParents(0)`）は混ぜない別の判定 |
 | `isInAllowedParents($id)` ほか | 許可するリソースの範囲の判定（次の節） |
 | `isAdmin()` | 定義は「管理者」の判定の節。同じ式を書き写さずにこれを呼ぶ |
+| `limitRolePermissions($permissions)` | 持たない権限を 0 にする（管理者なら何も変えない）。ロールの保存が、権限の依存より先に通す |
+| `canGrantRole($role)` | ロールの行を渡して、渡せるロールか。利用者のロールの選択肢と保存が使う |
+| `canEditRole($role)` | そのロールを保存・削除してよいか（自分のロールと渡せないロールは偽）。ロールの保存・削除の処理と編集画面 |
+| `canManageUser($userId, $roleId)` | その管理ユーザーを変更・削除してよいか（自分は真）。利用者の保存・削除の処理、編集画面、一覧 |
 | `hasDocumentGroupCollision()` | 文書グループの「衝突」の知らせを出すか（出すグループがあるのに所属が 0 で、管理者でなく、グループの権限のどちらかを持つ）。文書の編集画面が使う |
 | `canManageElement($type)` | テンプレート・テンプレート変数・スニペット・チャンク・プラグイン・モジュールの管理を開けるか（`new_X` または `edit_X`。表の `element.<種類>.manage`。テンプレート変数はテンプレートの権限）。カテゴリー一覧（a=143）に数を出す種類（`category_list.static.php`）、メニューとダッシュボードのモジュール管理の入口が使う。種類ごとの一覧（a=138〜142）の入口は、同じ操作を `ROUTE_OPERATIONS` で見る（知らない種類は `InvalidArgumentException`） |
 | `canOpenElementManager()` | カテゴリー一覧（a=143）を開けるか（表の `element.manager.open`。テンプレート・スニペット・チャンク・プラグインのどれかの `element.<種類>.manage`）。a=143 の入口（`ROUTE_OPERATIONS`）と同じ操作を見る。メニューの項目は `canOpenRoute(143)` で出し分けるので、本体はこのメソッドを呼ばない |
@@ -275,6 +296,8 @@
 ## 許可するリソース（allowed_parents）
 
 利用者ごとの設定 `allowed_parents` に、編集を許可する親の文書の id（空白・カンマ・`|` 区切り）を書く。ユーザー編集画面の「許可するリソース」で、空なら制限しない。0 を含めるとサイト全体を許可する。
+
+自分の「許可するリソース」を変えられるのは管理者だけ（「権限を渡せる範囲」）。
 
 文書がこの範囲の中かの基準は 1 つで、`ManagerAPI::isInAllowedParents($id)` が正。許可した親の文書そのものか、その子孫（深さの制限なし、削除済みも含む）なら範囲の中。設定が空、または 0 を含むときは制限なし（0 を含まないとき、ルートは範囲の外）。設定があるのに正しい ID が 1 つも無いときは、すべて範囲の外。範囲を使う判定は、すべてこの基準にそろえてある。
 
