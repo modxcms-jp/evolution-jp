@@ -1416,6 +1416,8 @@ return [
     "configcheck_retired_files_more" => 'and %d more',
     "configcheck_role_permission_removals" => 'The update removed permissions from roles',
     "configcheck_role_permission_removals_msg" => 'The following roles had permissions without the permissions they need (for example, "Save Resources" needs "Edit a Resource"), so those permissions were removed. Review the permissions on the role edit screen if needed.<br />[+roles+]',
+    "configcheck_role_document_groups" => 'Some roles are now limited by resource groups',
+    "configcheck_role_document_groups_msg" => 'The following roles do not have both "Access permissions" and "Web access permissions", so resource groups now limit them (in the manager, and for private resources shown on the site while logged in to the manager). For roles that should work with all resources, add both permissions on the role edit screen.<br />[+roles+]',
     "configcheck_connection_charset" => 'The database connection character set is not Unicode',
     "configcheck_connection_charset_msg" => 'The default character set of the database "[+dbase+]" is latin1 or similar, so Japanese and other text may be saved as "?". The database administrator should run the following SQL (existing tables are unchanged; only the default for newly created tables changes): ALTER DATABASE `[+dbase+]` CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci',
 

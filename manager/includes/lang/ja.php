@@ -1418,6 +1418,8 @@ return [
     "configcheck_retired_files_more" => 'ほか %d 件',
     "configcheck_role_permission_removals" => 'アップデートで、ロールの権限を外しました',
     "configcheck_role_permission_removals_msg" => '次のロールは、先に必要な権限がない権限を持っていたため、その権限を外しました（「リソースを更新」には「リソースを編集」が必要、など）。ロールの編集画面で権限を見直してください。<br />[+roles+]',
+    "configcheck_role_document_groups" => 'リソースグループの制限を受けるロールがあります',
+    "configcheck_role_document_groups_msg" => '次のロールは「所属グループ」と「ウェブアクセス許可」の両方がないため、リソースグループの制限を受けます（管理画面と、管理画面にログイン中に公開側で表示する非公開のリソース）。すべてのリソースを扱わせるロールには、ロールの編集画面で両方を付けてください。<br />[+roles+]',
     "configcheck_connection_charset" => 'データベースの接続の文字セットが Unicode ではありません',
     "configcheck_connection_charset_msg" => 'データベース「[+dbase+]」の既定の文字セットが latin1 などのため、日本語が「?」で保存されるおそれがあります。データベースの管理者が、次の SQL を実行してください（既存のテーブルは変わらず、これから作るテーブルの既定だけが変わります）: ALTER DATABASE `[+dbase+]` CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci',
 
