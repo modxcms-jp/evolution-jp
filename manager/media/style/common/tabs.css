@@ -106,4 +106,45 @@
     .dynamic-tab-pane-control li {
         padding-inline: 5px;
     }
+
+    /* スマートフォンの幅で見出しが 1 段に入らないとき（tabpane.js が is-tab-menu を付ける）の、開いているタブの名前のボタン。押すとタブの一覧が開く */
+    .dynamic-tab-pane-control > .tab-menu {
+        display: none;
+    }
+
+    .dynamic-tab-pane-control.is-tab-menu > .tab-menu {
+        display: flex;
+        align-items: center;
+        box-sizing: border-box;
+        width: 100%;
+        min-height: 40px;
+        margin: 0 0 8px;
+        padding: 0 12px;
+        border: 1px solid var(--color-border-default, #ccc);
+        border-radius: 4px;
+        background: var(--color-surface, #fff);
+        box-shadow: none;
+        color: var(--color-text-primary, #333);
+        font: inherit;
+        font-weight: bold;
+        text-align: start;
+        text-shadow: none;
+        cursor: pointer;
+    }
+
+    .dynamic-tab-pane-control > .tab-menu::after {
+        content: "";
+        width: 7px;
+        height: 7px;
+        margin: -4px 2px 0;
+        margin-inline-start: auto;
+        border: solid currentColor;
+        border-width: 0 2px 2px 0;
+        transform: rotate(45deg);
+    }
+
+    /* 開いていないタブに、入力の誤りがある */
+    .dynamic-tab-pane-control.is-tab-menu > .tab-menu.has-alert {
+        border-color: var(--color-error, #c0392b);
+    }
 }

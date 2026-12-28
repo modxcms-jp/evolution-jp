@@ -92,8 +92,8 @@
         text-decoration: none;
     }
 
-    /* 表示中の画面を開く項目 */
-    a.cntxMnuItem[aria-current="page"] {
+    /* 表示中の画面を開く項目・開いているタブの項目 */
+    .cntxMnuItem[aria-current] {
         font-weight: bold;
     }
 

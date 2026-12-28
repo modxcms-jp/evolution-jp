@@ -3295,7 +3295,26 @@ function check(name, ok, detail = '') {
         await page.goto(config.manager + 'index.php?a=17');
         await waitForIdle(page);
         phoneBar.fits = await page.evaluate(() => !document.getElementById('mainPane').classList.contains('is-actions-folded'));
+        // タブが 1 段に入らない画面では、開いているタブの名前のボタンから切り替える。広げるとタブの行に戻る
+        const phoneTabs = {};
+        const tabMenu = page.locator('#mainPane .tab-menu:visible');
+        const shownTab = () => page.evaluate(() => document.querySelector('#mainPane .tab-row > .tab.selected').textContent.trim());
+        phoneTabs.rowHidden = !await page.locator('#mainPane .tab-row').first().isVisible();
+        phoneTabs.before = [await tabMenu.textContent(), await shownTab()];
+        await tabMenu.click();
+        phoneTabs.items = await phoneMenuItem.count();
+        phoneTabs.tabs = await page.locator('#mainPane .tab-row > .tab').count();
+        await phoneMenuItem.last().click();
+        phoneTabs.after = [await tabMenu.textContent(), await shownTab()];
+        phoneTabs.page = await page.locator('#mainPane .tab-page:visible').count();
+        phoneTabs.dirty = await page.evaluate(() => Boolean(window.documentDirty));
         await page.setViewportSize(drawerViewport);
+        await page.locator('#mainPane .tab-row').first().waitFor({ timeout: 5000 }).catch(() => {});
+        phoneTabs.back = await page.locator('#mainPane .tab-row').first().isVisible() && await tabMenu.count() === 0;
+        await page.locator('#mainPane .tab-row > .tab').first().click();
+        check('スマートフォンの幅のタブ: 1 段に入らないときはボタンのメニューで切り替え、広げるとタブの行に戻る',
+            phoneTabs.rowHidden && phoneTabs.before[0] === phoneTabs.before[1] && phoneTabs.after[0] === phoneTabs.after[1] && phoneTabs.before[0] !== phoneTabs.after[0]
+            && phoneTabs.items === phoneTabs.tabs && phoneTabs.page === 1 && !phoneTabs.dirty && phoneTabs.back, JSON.stringify(phoneTabs));
         await page.waitForFunction(() => !document.body.classList.contains('is-phone') && !document.querySelector('.actions-more'), null, { timeout: 5000 }).catch(() => {});
         phoneBar.back = await page.evaluate(() => document.querySelector('.actions-more') === null);
         check('スマートフォンの幅の操作ボタン: 見出しと 1 行に並び、入らないボタンは「…」のメニューから押せる',

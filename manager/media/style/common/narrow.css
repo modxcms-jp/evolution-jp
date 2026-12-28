@@ -140,6 +140,29 @@ body.is-phone #mainPane {
     --page-padding-x: 12px;
     --shell-page-bg-color: var(--color-surface, #fff);
     --shell-page-bg-image: none;
+    --tab-row-gap: 0;
+    --tab-row-border: none;
+    --tab-top: 0;
+    --tab-margin: 0;
+    --tab-padding: 11px 12px;
+    --tab-border-width: 0 0 2px;
+    --tab-border-color: transparent;
+    --tab-radius: 0;
+    --tab-bg: none;
+    --tab-color: var(--color-text-primary, #333);
+    --tab-hover-border-color: transparent;
+    --tab-hover-bg: none;
+    --tab-hover-color: var(--color-text-primary, #333);
+    --tab-selected-border-width: 0 0 2px;
+    --tab-selected-border-color: var(--color-primary, #375665);
+    --tab-selected-bg: none;
+    --tab-selected-shadow: none;
+    --tab-selected-color: var(--color-text-primary, #333);
+    --tab-selected-font-weight: bold;
+    --tab-selected-hover-border-color: var(--color-primary, #375665);
+    --tab-selected-hover-bg: none;
+    --tab-selected-hover-color: var(--color-text-primary, #333);
+    --tab-page-top: 0;
     --tab-page-padding: 12px 0 16px;
     --tab-page-border: 0;
     --tab-page-border-top: var(--phone-divider);
@@ -299,4 +322,18 @@ body.is-phone .contextMenu .cntxMnuItem {
     align-items: center;
     box-sizing: border-box;
     min-height: 40px;
+}
+
+/* タブの見出しは折り返さない。1 段に入らないときは、tabpane.js が行の代わりにボタンを出す */
+body.is-phone #mainPane .dynamic-tab-pane-control > .tab-row {
+    flex-wrap: nowrap;
+}
+
+body.is-phone #mainPane .is-tab-menu > .tab-row {
+    display: none;
+}
+
+body.is-phone #mainPane .is-tab-menu > .tab-page {
+    border-top: 0;
+    padding-top: 0;
 }

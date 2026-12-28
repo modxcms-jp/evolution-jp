@@ -10,6 +10,8 @@
  * 開いたタブを覚える Cookie（webfxtab_<id>）も変えない。
  * - 覚えた番号のタブが無い・隠れている（ManagerManager の mm_hideTabs など）ときは、表示されている最初のタブを開く
  * - 見出しは role="tab"。Tab キーで選ばれたタブへ移り、左右・Home・End で切り替える。Enter・Space でも開く
+ * - スマートフォンの幅（body の is-phone。sidebar.js）で見出しが 1 段に入らないときは、見出しの行の代わりに、開いているタブの名前のボタンを出す。
+ *   押すとタブの一覧のメニュー（EvoContextMenu）が開き、選ぶと元の見出しを押す。公開側の画面は is-phone が付かないので変わらない
  * - 見出しの中身は <span> で包む（テーマの CSS と mm_renameTab が前提にしている）
  */
 
@@ -46,8 +48,15 @@ var WebFXTabPane = class WebFXTabPane {
         this.tabRow.addEventListener('keydown', this._onKeyDown);
         // 見出しが後から隠されたら、表示されているタブへ移す
         this.observer = typeof MutationObserver === 'function'
-            ? new MutationObserver(() => this.ensureVisible())
+            ? new MutationObserver(() => {
+                this.ensureVisible();
+                this.fitRow();
+            })
             : null;
+        this.sizeObserver = typeof ResizeObserver === 'function'
+            ? new ResizeObserver(() => this.fitRow())
+            : null;
+        if (this.sizeObserver) this.sizeObserver.observe(el);
 
         Array.from(el.children).forEach((child) => {
             if (child.classList.contains('tab-page')) {
@@ -59,6 +68,7 @@ var WebFXTabPane = class WebFXTabPane {
         const settle = () => {
             this.settled = true;
             this.ensureVisible();
+            this.fitRow();
         };
         if (document.readyState === 'loading') {
             document.addEventListener('DOMContentLoaded', () => setTimeout(settle, 0), { once: true });
@@ -133,6 +143,38 @@ var WebFXTabPane = class WebFXTabPane {
         }
     }
 
+    // 見出しが 1 段に入るかを、枚数でなく実際の幅で決める
+    fitRow() {
+        if (!this.pages || !this.settled) return;
+        const row = this.tabRow;
+        const phone = document.body.classList.contains('is-phone');
+        if (phone && !this.element.clientWidth) return; // 隠れているあいだは測れない。見えたときに ResizeObserver が呼ぶ
+        this.element.classList.remove('is-tab-menu');
+        const crowded = phone && row.scrollWidth > row.clientWidth;
+        if (!crowded) return;
+        if (!this.menuButton) {
+            this.menuButton = document.createElement('button');
+            this.menuButton.type = 'button';
+            this.menuButton.className = 'tab-menu';
+            window.EvoContextMenu.bindItemsButton(this.menuButton, () => this.menuItems(), '');
+            this.element.insertBefore(this.menuButton, row);
+        }
+        const shown = this.pages[this.shownIndex];
+        const text = shown ? shown.tab.textContent.trim() : '';
+        if (this.menuButton.textContent !== text) this.menuButton.textContent = text;
+        this.menuButton.classList.toggle('has-alert', this.pages.some((page) => page !== shown && page.tab.querySelector('.alert')));
+        this.element.classList.add('is-tab-menu');
+    }
+
+    menuItems() {
+        return this.pages.filter((page) => !WebFXTabPane.isHidden(page)).map((page) => ({
+            label: page.tab.textContent.trim(),
+            current: page.index === this.shownIndex,
+            danger: page.tab.querySelector('.alert') !== null,
+            onSelect: () => page.tab.click(),
+        }));
+    }
+
     addTabPage(oElement, callBackFnc) {
         if (oElement.tabPage && oElement.tabPage.tabPane === this) // already added
             return oElement.tabPage;
@@ -143,7 +185,7 @@ var WebFXTabPane = class WebFXTabPane {
         this.tabRow.appendChild(tp.tab);
         tp.hide();
         if (this.observer) {
-            this.observer.observe(tp.tab, { attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
+            this.observer.observe(tp.tab, { attributes: true, attributeFilter: ['style', 'class', 'hidden'], childList: true, characterData: true, subtree: true });
         }
         if (n === this.selectedIndex || this.settled) {
             this.ensureVisible();
@@ -175,12 +217,16 @@ var WebFXTabPane = class WebFXTabPane {
 
     dispose() {
         if (this.observer) this.observer.disconnect();
+        if (this.sizeObserver) this.sizeObserver.disconnect();
+        if (this.menuButton) this.menuButton.remove();
         this.tabRow.removeEventListener('keydown', this._onKeyDown);
         this.pages.forEach((page) => page.dispose());
         this.element.tabPane = null;
         this.element = null;
         this.tabRow = null;
         this.observer = null;
+        this.sizeObserver = null;
+        this.menuButton = null;
         this.pages = null;
     }
 
