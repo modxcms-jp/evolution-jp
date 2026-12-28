@@ -41,6 +41,8 @@
 | `html` | bool | セルを HTML のまま出す（既定 false） |
 | `class` | string | `th` と `td` に付ける class（`is-shrink`・`is-center` など） |
 | `sort` | string | 並べ替えのキー（URL の `orderby` の値）。無ければ並べ替えない |
+| `cardTitle` | bool | 狭い幅のカードで見出しにする列（既定 false。下の「狭い幅のカード」） |
+| `cardLabel` | string | 狭い幅のカードで値に添える名前。既定は `label`（`labelHtml` の列は無し）。空文字なら添えない |
 | `sortFirst` | string | `sort` の列を最初にクリックしたときの向き（`asc` か `desc`）。既定は `asc`。今その列で並べているときは、書いてあっても今の向きの逆にする |
 
 ## options
@@ -54,9 +56,18 @@
 | `emptyMessage` | `''` | 0 件のときの文言（エスケープ） |
 | `showHeader` | true | `thead` を出すか |
 | `selection` | なし | 表の上に「選んだ件数」と「この一覧のすべてを選択」の帯を出す（下の「選択の帯」） |
+| `cards` | true | 狭い幅のカードのための class・属性・枠を出すか。サイト側の表（`DataTableSettings`）は false |
 | `rowAttributes` | なし | `function (array $row): array`。属性名 => 値（値はエスケープ。`style`・`width`・`align`・`bgcolor`・`on*` は無視。`class` も返せる） |
 
 `DataTable::render(array $rows, ?DataTableLinks $links = null)` に `DataTableLinks` を渡すと、`sort` のある列の見出しが並べ替えのリンクになり、今の列に `aria-sort` が付く。並べ替えのリンクではページが 1 に戻る。
+
+## 狭い幅のカード
+
+管理画面の本文が狭いとき（`manager-narrow.md`）、`manager/media/style/common/narrow.css` が 1 行を 1 枚のカードにする。1 段目に行のチェックボックスやアイコンと見出しの列、2 段目から「列の名前 値」を並べる。並べ替えのリンクと「すべてを選択」のチェックボックスは、表の上に残る。
+
+- 見出しの列は `cardTitle` を付けた列。無ければ、`is-shrink` の付いていない最初の列（ID やアイコンの列には `is-shrink` を付けるので、ふつうは名前の列になる）。セルに `data-table-card-title` が付く
+- ほかのセルには、列の名前を `data-label` 属性で出す。見れば分かる値（アイコン、「削除」のリンク）の列は `'cardLabel' => ''` にする
+- 表は `div.table-scroll` で包む。カードにならない幅で列が収まらないときは、この枠の中だけが横にスクロールする
 
 ## 選択の帯
 

@@ -17,6 +17,7 @@
 | 文書の削除・公開などの確認と実行（入口が共通で使う） | `EvoDocumentActions` | `manager/media/script/document-actions.js` | `manager-shell.md`（文書の操作の設定） |
 | 一覧の選択の設定（文言・上限）・見出しのチェックボックスの列・選んだ ID の受け取り | `EvoListSelection`（PHP） | `manager/includes/controls/list_selection.class.php` | `data-table.md`（選択の帯） |
 | 表・ページ送り・並べ替え・一括の選択 | `DataTable`・`EvoDataTable` | `manager/includes/controls/data_table.class.php`・`manager/media/script/data-table.js`・`manager/media/style/common/selection-dock.css` | `data-table.md` |
+| 狭い幅の並べ方（一覧のカード・フォームの縦積み・`.table-scroll`・`.stack-when-narrow`・`.wrap-anywhere`） | 共通の CSS と `shell.js` の `is-narrow` | `manager/media/style/common/narrow.css` | `manager-narrow.md` |
 | 一覧の表・ページ送りの見た目（`.grid`・`.pagination`） | 共通の CSS | `manager/media/style/common/tables.css` | `theme-variables.md`（表・一覧） |
 | セクションの箱（`.sectionHeader`・`.sectionBody`） | 共通の CSS | `manager/media/style/common/sections.css` | `theme-variables.md`（セクション） |
 | 操作ボタンの帯（`#actions`・`.actionButtons`） | 共通の CSS | `manager/media/style/common/action-buttons.css` | `theme-variables.md`（操作ボタンの帯） |
