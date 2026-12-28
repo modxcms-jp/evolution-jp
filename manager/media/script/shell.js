@@ -705,9 +705,10 @@
 
     function watchActions() {
         const actions = document.querySelector('#mainPane #actions');
-        // 画面の見出し（本文の最初の h1）。本文の中のほかの h1（phpinfo など）と分けて、narrow.css が帯にする
+        // 画面の見出し（本文の最初の h1。#actions より前にあるもの）。本文の中のほかの h1（phpinfo の出力など）と分けて、narrow.css が帯にする
         const title = document.querySelector('#mainPane h1');
-        if (title && !title.classList.contains('dashboard-title')) {
+        const isBeforeActions = title && (!actions || title.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING);
+        if (isBeforeActions && !title.classList.contains('dashboard-title')) {
             title.classList.add('is-page-title');
         }
         if (actionsObserver) {
