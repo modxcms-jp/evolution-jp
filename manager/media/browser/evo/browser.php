@@ -59,6 +59,7 @@ $jsConfig = BrowserView::jsConfig($modx, $browserConfig, [
     'rootLabel' => $type,
     'maxUploadSize' => $scope->maxUploadSize(),
     'canUpload' => $scope->allows('file_upload'),
+    'canModify' => $scope->allows('file_edit'),
 ]);
 
 if ($isModal) {

@@ -381,6 +381,7 @@ $editable = $action !== 35 || manager()->canEditRole($roledata);
                             echo render_form('settings', lang('role_edit_settings'));
                             echo render_form('file_manager', lang('role_file_manager'));
                             echo render_form('file_upload', lang('role_file_upload'), '', true, lang('role_file_upload_desc'));
+                            echo render_form('file_edit', lang('role_file_edit'), '', true, lang('role_file_edit_desc'));
                             echo render_form('bk_manager', lang('role_bk_manager'));
                             echo render_form('export_static', lang('role_export_static'));
                             echo render_form('remove_locks', lang('role_remove_locks'));

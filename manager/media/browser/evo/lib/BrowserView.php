@@ -78,8 +78,10 @@ class BrowserView
             // サムネイルの URL に入れる版(ブラウザーのキャッシュも、作り方を変えたときに切り替わる)
             'thumbVersion' => ThumbnailService::CACHE_VERSION,
             'maxUploadSize' => $options['maxUploadSize'],
-            // ファイルを置く操作(アップロード・画像の別名保存)をしてよいか。false ならボタン・ドロップ・別名保存を無効にする(API も 403 で断る)
+            // ファイルを増やす操作(アップロード・コピー・フォルダーの作成・画像の別名保存)をしてよいか。false なら無効にする(API も 403 で断る)
             'canUpload' => (bool) $options['canUpload'],
+            // 今あるファイルを変える操作(名前の変更・移動・削除・画像の上書き)をしてよいか。false なら出さない(API も 403 で断る)
+            'canModify' => (bool) $options['canModify'],
             'lang' => $messages,
         ];
     }
@@ -168,10 +170,13 @@ class BrowserView
         $markup .= '        <div class="evo-fb-edit-save-mode" role="radiogroup" aria-labelledby="evoFbEditSaveAs">';
         $markup .= '          <span class="evo-fb-edit-heading" id="evoFbEditSaveAs">' . hsc(lang('fb_edit_save_as')) . '</span>';
         $markup .= '          <label class="evo-fb-edit-check"><input type="radio" name="evoFbEditMode" value="copy" data-role="edit-mode"' . ($jsConfig['canUpload'] ? ' checked' : ' disabled') . '> ' . hsc(lang('fb_edit_save_copy')) . '</label>';
-        $markup .= '          <label class="evo-fb-edit-check"><input type="radio" name="evoFbEditMode" value="overwrite" data-role="edit-mode"' . ($jsConfig['canUpload'] ? '' : ' checked') . '> ' . hsc(lang('fb_edit_save_overwrite')) . '</label>';
+        $markup .= '          <label class="evo-fb-edit-check"><input type="radio" name="evoFbEditMode" value="overwrite" data-role="edit-mode"' . ($jsConfig['canUpload'] ? '' : ' checked') . ($jsConfig['canModify'] ? '' : ' disabled') . '> ' . hsc(lang('fb_edit_save_overwrite')) . '</label>';
         $markup .= '        </div>';
         if (!$jsConfig['canUpload']) {
             $markup .= '        <div class="evo-fb-edit-note">' . hsc(lang('fb_upload_forbidden')) . '</div>';
+        }
+        if (!$jsConfig['canModify']) {
+            $markup .= '        <div class="evo-fb-edit-note">' . hsc(lang('fb_edit_forbidden')) . '</div>';
         }
         $markup .= '        <div class="evo-fb-edit-note">' . hsc(lang('fb_edit_exif_notice')) . '</div>';
         $markup .= '      </div>';
