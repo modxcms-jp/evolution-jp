@@ -202,7 +202,7 @@ Web 側の表は、同梱の WebLogin（`assets/snippets/weblogin/`）が直接�
 - 名前は `document.move`・`element.template.manage` のような `<対象>.<操作>`。知らない名前は `InvalidArgumentException`
 - 1 つの操作に 3 つの書き方ができる。`all` は列挙した権限のすべて（文書の移動など）、`any` はどれか 1 つ（エレメントの種類ごとの一覧を開くには new か edit）。両方あれば、`all` のすべてと `any` のどれか。`any_operation` は、表のほかの操作のどれか 1 つが通ること（`element.manager.open` は、4 種類の `element.<種類>.manage` のどれか。種類ごとの組み合わせを写さずに束ねる）
 - 表が持つのは権限の組み合わせだけ。範囲（`isInAllowedParents()`）・文書グループ（`canAccessDocument()`）・ルート（`canUseRootAsParent()`）が要る操作は、呼ぶ側が表を引いたうえで合わせる（`canCreateDocumentUnder()` が `document.create` を引いて合わせる形）。エレメントの種類（`canManageElement()` が使う `ELEMENT_TYPES`。テンプレート変数を含む 6 種類）は、表のキーの `element.<種類>.manage` と `element.<種類>.save` に対応する（テンプレート変数の `element.tmplvar.manage`・`element.tmplvar.save` は、テンプレートと同じ権限）
-- 文書の操作の入口（ツリー・文書一覧・文書の情報・編集画面のボタン・コマンドパレット・ダッシュボード・検索結果のリンク先）は、`can()` か `canCreateDocumentUnder()` で出し分ける。ツリーと文書一覧の右クリックメニューは、項目の表 `DocumentMenu::ITEMS`（`manager/includes/controls/document_menu.class.php`）の `operation` から `can()` を引く。QuickManager は、追加ボタンとカスタムの「new」ボタンが `canCreateDocumentUnder()`、編集のボタンが `canOpenDocumentEditor()`。表の組み合わせは、処理（`manager/processors/` と `manager/actions/` の先頭の確かめ）が今求める条件に合わせてあり、通る経路が複数ある操作（移動は a=51 から a=52）は、すべての経路の条件を合わせたもの。つまり、ロールの権限の面では、出た入口は押せば通る。移動（`document.move`）は、画面 a=51 が `move_document`・`save_document`、処理 a=52 が `move_document`・`edit_document` を求め、公開の権限（`publish_document`）は要らない（公開の権限が無くても、ツリーの右クリック・文書一覧・文書の情報・編集画面のボタンから移動できる）。削除（`document.delete`）は `delete_document` だけを求める（依存で `edit_document` も要る）
+- 文書の操作の入口（ツリー・文書一覧・文書の情報・編集画面のボタン・コマンドパレット・ダッシュボード・検索結果のリンク先）は、`can()` か `canCreateDocumentUnder()` で出し分ける。ツリーと文書一覧の右クリックメニューは、項目の表 `DocumentMenu::ITEMS`（`manager/includes/controls/document_menu.class.php`）の `operation` から `can()` を引く。QuickManager は、追加ボタン・カスタムの「new」ボタン・本文中の新規作成ボタン（`newbclass`）が `canCreateDocumentUnder()`、編集のボタンが `canOpenDocumentEditor()`。表の組み合わせは、処理（`manager/processors/` と `manager/actions/` の先頭の確かめ）が今求める条件に合わせてあり、通る経路が複数ある操作（移動は a=51 から a=52）は、すべての経路の条件を合わせたもの。つまり、ロールの権限の面では、出た入口は押せば通る。移動（`document.move`）は、画面 a=51 が `move_document`・`save_document`、処理 a=52 が `move_document`・`edit_document` を求め、公開の権限（`publish_document`）は要らない（公開の権限が無くても、ツリーの右クリック・文書一覧・文書の情報・編集画面のボタンから移動できる）。削除（`document.delete`）は `delete_document` だけを求める（依存で `edit_document` も要る）
 - 編集画面（a=27）を開く入口は例外。処理は `view_document`（ロールの編集画面でオンに固定）しか見ないので、入口の条件にならない。表の `document.edit`（`edit_document`）で出し分けるのは、ツリー・一覧の右クリック、一覧のボタンと文書の情報の「編集」、検索結果のリンク先。次の入口は `document.edit` を見ずに a=27 を開く（`view_document` で開く）ので、`edit_document` を持たないロールでも編集画面を開ける（保存は、`save_document` が `edit_document` に依存するので、`edit_document` の無いロールはできない。読むだけになる。画面を開く条件は `view_document` のままにする）: ツリーの文書名のクリック（`tree_page_click` が 27 のとき。`manager/frames/tree.php`・`manager/includes/controls/resource_tree_view.class.php`）、文書一覧のタイトルのリンク（`resources_list.static.php`）、QuickManager の編集ボタン（`canOpenDocumentEditor()`）。出た入口は押せば通る点は保たれている。
 - 下書きの画面・ボタン（a=131・132・128、下書きの保存・公開）、QuickManager の TV の編集（`save_document`）、文書の編集画面の中の公開の切り替え（`publish_document`）は、表を引かず権限名を直接見る。操作の入口でなく、画面の中の項目のため
 - エレメントの一覧（a=138〜142）の行のメニューは、項目ごとに押した先の処理が求める権限で出し分ける（複製は定義の `permissions.duplicate`、削除・状態の切り替えは、まとめての操作と同じ `EvoElementOperation::available()`。カテゴリーの変更は帯だけ）。エレメントツリーの行のメニューも同じ条件で出し分ける（加えて、名前の変更（a=148。`element.<種類>.save`）とカテゴリーの変更がある）。カテゴリーの選択肢（`1/element_categories`）は、`canSaveAnyElement()` の人にだけ返す。権限の無い項目はメニューに入れず、押した先の処理（a=144・複製）も同じ権限を確かめ直す。
@@ -239,7 +239,7 @@ Web 側の表は、同梱の WebLogin（`assets/snippets/weblogin/`）が直接�
 - モジュールの画面から呼ぶ Ajax も、モジュールの実行（a=112）に POST して、この判定を通す。モジュールのフォルダーに a=112 を通らない入口のファイルを置かない（例: Doc Manager の TV の入力欄の読み込みは、`assets/modules/docmanager/bootstrap.php` の `dmAction=templatevars`）
 - モジュールを実行できても、文書を変える操作は文書の権限で確かめる。Doc Manager の一括変更（`assets/modules/docmanager/classes/dm_backend.class.php`）は、項目ごとに要る操作（テンプレート・TV・並べ替え・ほかの項目・日付・作成者は `document.save`、公開・非公開は `document.publish`、ゴミ箱へ移す・戻すは `document.delete`）を `can()` で確かめ、対象を `documentScopeCondition()` で開ける文書に絞る（開けない文書は外して件数を知らせる）。公開・非公開・ゴミ箱へ移す・戻すは、管理画面の一括の操作（a=121）・ゴミ箱から戻す操作（a=63）と同じく DocAPI の確かめ（`canPublishDocument()`・`unpublishCheck()`・`trashCheck()`・`restoreCheck()`。一緒に動く子孫・先祖は `movedDocumentsDenial()`）と操作（`publish()`・`unpublish()`・`trash()`・`restore()`）を使い、イベントも DocAPI が出す。1 件でも確かめで止まれば何も変えない。状態を変えるのは今の値と違う文書だけ
 
-モジュール管理（a=106）は、作成・編集できる人だけが開く。入口（サイドバーのモジュールの区画の「…」・コマンドパレット）も、画面そのもの（`modules.static.php`）の先頭の確かめも `canManageElement('module')`（`new_module` か `edit_module`）。ただし区画そのものは `exec_module` がないと出ない（分かっている課題）。`exec_module` だけのロール（投稿担当者など）は a=106 を開けず、モジュールはサイドバーのモジュールの区画から実行する。
+モジュール管理（a=106）は、作成・編集できる人だけが開く。入口（サイドバーのモジュールの区画の「…」・コマンドパレット）も、画面そのもの（`modules.static.php`）の先頭の確かめも `canManageElement('module')`（`new_module` か `edit_module`）。区画は、モジュールを管理できるか、実行してよいモジュールがあるときに出る（`ManagerSidebar::hasModules()`）。`exec_module` だけのロール（投稿担当者など）は a=106 を開けず、モジュールはサイドバーのモジュールの区画から実行する。
 
 ### ManagerAPI の判定
 
@@ -260,7 +260,7 @@ Web 側の表は、同梱の WebLogin（`assets/snippets/weblogin/`）が直接�
 | `canOpenUnpublished($published, $editedby)` | 未公開の文書の編集画面を開けるか。`view_unpublished` が無い利用者は、自分が最後に編集した文書（`editedby`）だけ。保存（a=5 の更新）・名前の変更（a=147）が使い、編集・下書きの画面と下書きの処理は `documentEditorDenial()` の中で、移動（a=52・146 と「元に戻す」）は `moveDenial()` の中で、複製（a=94）は子孫も含めて、`canOpenUnpublishedAll($docIds)` で同じ条件を確かめる |
 | `canPublishDocument($docId)` | 文書を公開してよいか。`view_unpublished` が無い利用者は、自分が公開した文書（`publishedby`）だけ。公開の処理（a=61・121）と Doc Manager の一括の公開が使う |
 | `can($operation)` | 操作から必要なロールの権限を表（`OPERATION_PERMISSIONS`）から引いて判定する。文書の操作の入口・エレメントの管理・ロールとユーザーの管理の入口・テンプレートと TV の複製などが使う（前の節。知らない操作は `InvalidArgumentException`） |
-| `canCreateDocumentUnder($parentId)` | 親の下に新規作成の画面を開けるか。新規作成の権限（`can('document.create')`）・範囲・親の文書グループを見る。ルート（親が 0 以下）は `canUseRootAsParent()`。コマンドパレット・ダッシュボード・ツリー・文書一覧・QuickManager（追加ボタンとカスタムの「new」ボタン）が使う |
+| `canCreateDocumentUnder($parentId)` | 親の下に新規作成の画面を開けるか。新規作成の権限（`can('document.create')`）・範囲・親の文書グループを見る。ルート（親が 0 以下）は `canUseRootAsParent()`。コマンドパレット・ダッシュボード・ツリー・文書一覧・QuickManager（追加ボタン・カスタムの「new」ボタン・本文中の新規作成ボタン）が使う |
 | `deleteDocumentGroup($groupId)` | 文書グループの削除（印の節） |
 | `documentGroupDeletionImpact($groupId)` | 文書グループを消すと起きること（非公開でなくなる文書の数・両側の結びつき・TV の制限。印の節） |
 | `documentGroupDeleteDenial($groupId)` | 文書グループを削除してよいか（両側に結びつきがあれば両方の権限が要る。印の節） |
@@ -338,8 +338,6 @@ Web 側の表は、同梱の WebLogin（`assets/snippets/weblogin/`）が直接�
 | --- | --- |
 | #1394 の続き | 保存の処理（`checkDocPermission()`）の親の切り分けは、範囲の確認の順序と拒否の出し方が `parentChangeDeniedMessage()` と違うため寄せていない |
 | `core-issues.md` | 公開側の文書の取得で、Web 側の非公開の扱いが関数ごとに違う（「公開側の文書の取得で、Web 側の非公開の扱いが関数ごとに違う」の項） |
-| #2488 | サイドバーのモジュールの区画は `exec_module` が無いと出ないので、`new_module`・`edit_module` だけのロール（実行の権限が無い）には、区画の「…」のモジュール管理の入口が出ない（コマンドパレットと URL からは開ける） |
-| #2489 | QuickManager の本文中の新規作成ボタン（`newbclass` のコメントを置き換えるもの。`assets/plugins/qm/inc/on_web_page_prerender.php`）は、親の id が置き換えのパターンの中にあり、新規作成の権限を確かめずに出す（カスタムの「new」ボタンと追加ボタンは `canCreateDocumentUnder()` で出し分ける）。権限が無ければ、押した先の画面か保存で断られる |
 
 ## 関連ドキュメント
 

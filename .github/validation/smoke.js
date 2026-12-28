@@ -3762,7 +3762,18 @@ function check(name, ok, detail = '') {
                 await send(sp, 'index.php', change(await formPairs(sp, 'a=17', 'form[name="settings"]'), { site_name: 'smoke grant other' }));
                 check('権限を渡せる範囲: 管理者でない人も、ほかの設定は保存できる',
                     settingValue('site_name') === 'smoke grant other', `${siteName} -> ${settingValue('site_name')}`);
-                await open(sp, 'a=2');
+                // サイドバーのモジュールの区画。実行の権限が無くても、管理できれば「…」から開ける
+                const moduleEntrance = async (execute, manage) => {
+                    sql(`UPDATE ${t('user_roles')} SET exec_module=${execute}, new_module=${manage}, edit_module=${manage} WHERE id=${R.settings}`);
+                    await open(sp, 'a=2');
+                    return sp.evaluate(() => [
+                        !!document.querySelector('[data-sidebar-show="modules"]'),
+                        !!document.querySelector('#modulePane a[href="index.php?a=106"]'),
+                    ].join('/'));
+                };
+                const entrances = [await moduleEntrance(0, 1), await moduleEntrance(0, 0)];
+                check('モジュールの入口: 管理の権限だけのロールにも出て、管理も実行もできないロールには出ない',
+                    entrances.join(' ') === 'true/true false/false', JSON.stringify(entrances));
                 await sp.context().close();
 
                 // 管理者は今のまま
