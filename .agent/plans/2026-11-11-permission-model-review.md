@@ -25,7 +25,7 @@
 - [x] (2026-11-29) main の取り込み（1.3.0J の公開後。ブランチ `chore/merge-main-into-develop-1.4`）。main の #1590 で HTML インポート（a=95）を画面ごと廃止していたので、M5 の判定（`importParentDeniedMessage()`・`canResetSiteContent()`・表の `site.import`）は消した（#1417 も対象が無くなった）。main で右クリックメニューを `DocumentMenu::ITEMS` の表に寄せていたので、M3 の入口の判定は表の `operation`（`can()` に渡す名前）に移した。`DocAPI::can*Doc()` は main の新しい関数を残して消した。ログインの「ユーザー名:roleid=N」は main の #1821 で廃止したので、差し替えを保つ修正（`resolveMgrRole()`・`mgrForceRole`）は消した
 - [x] (2026-12-07) M6: 権限の依存。ブランチ `refactor/1357-m6-permission-dependencies`（origin/main 2614cb348 から）。依存の表 `PERMISSION_DEPENDENCIES` と `permissionDependencies()`・`normalizeRolePermissions()` を ManagerAPI に置き、ロールの保存（処理でそろえ、外したものを `noticeDialog()` で知らせる）・ロールの編集画面（`data-requires` を読む JS。要る権限が外れると依存する権限を外して押せなくする。自動では付けない）・マイグレーション `20261207_140000_normalize_role_permission_dependencies`（外したロールと権限をシステムログと設定 `role_permission_removals` に残し、設定の確認で `role.edit` を持つ人に知らせる）の 3 か所を同じ表で「足さずに外す」にそろえた。確認: php:7.4-cli で単体確認 (a)〜(g)、検証環境で SQL のロールにマイグレーション（変わる 7 ロールが表のとおり、変わらないロールは同じ、再実行で不変）、新規インストールの既定のロールが不変、Playwright で画面の連動・保存・直接の POST・設定の確認の警告、1.0.0J・1.3.0J のフィクスチャからアップデーターで上げる（フィクスチャのロール 2 から `save_document`・`new_document`・`save_role` が外れる）。自己レビュー（高なし、中 2・低 9 を直した）。未決 D9・D10 と、画面で依存を自動で付けない向き・`new_*` → `edit_*` の辺は、PR（下書き）で本人に確かめる（2026-12-07 に PR #2117 で main にマージ）
 - [x] (2026-12-07) M6b: 権限の意味の決め直し（本人の決定の D9 の (1)・(4) と D10 の (c)）。ブランチ `refactor/1357-m6b-permission-meaning`（M6 のブランチの上に積んだ）。移動を `move_document`・`save_document`（依存で `edit_document`）にし（a=51 と表の `document.move`）、モジュール管理（a=106）を `canManageElement('module')` にそろえた（実行の失敗の戻り先も、開けない人はダッシュボードへ）。古い Editor の入れ替わりを直すマイグレーション `20261207_135900`（M6 の正規化より前）と、`empty_trash` → `delete_document` の辺、辺を足した表で正規化する `20261207_150000` を足した。共通の処理は `EvoMigrationHelper::removeUnmetRolePermissions()`。確認: php:7.4-cli で単体確認、1.0.17J〜1.3.1J の既定のロール、検証環境で入れ替わりの Editor（配布の値のまま・変えたもの・M6 の正規化を記録済みのあと）、Playwright で移動・a=106・ロールの編集画面の連動・実行の失敗の戻り先、1.0.0J・1.3.0J のフィクスチャからアップデーター。自己レビュー（高なし、中 1・低 5 を直した）（2026-12-07 に PR #2120 で main にマージ）
-- [ ] M7a: 権限を渡せる範囲（ロールの保存・削除、利用者の保存・削除、自分の所属と「許可するリソース」、`use_udperms` の切り替え）
+- [x] (2026-12-28) M7a: 権限を渡せる範囲（ロールの保存・削除、利用者の保存・削除、自分の所属と「許可するリソース」、`use_udperms` の切り替え）。ブランチ `feat/1357-m7a-grant-scope`。ManagerAPI に `limitRolePermissions()`・`canGrantRole()`・`canEditRole()`・`canManageUser()` を足した。スモークの節 2-10（27 件）は、本体を変える前が 10 PASS・17 FAIL（断る側の検査が FAIL、「今と同じ」が PASS）、後が 27 PASS
 - [ ] M7b: 文書グループの絞り込みを受けない人を `isAdmin()` だけにし、変わるロールを知らせる
 - [ ] M8: ロール ID 1 の特別扱いを 1 つのメソッドに集め、保存を管理者だけにする
 - [ ] M9・M10: 管理側と Web 側の説明、下限の環境（PHP 7.4・MySQL 5.7）での確認、文書の仕上げ（1 つの PR）
@@ -109,6 +109,14 @@ M7 の着手の前に、計画を今のコードに合わせて分かったこ�
 - 設定の定義の `disabled` は、そのまま真偽で見る（`EvoSettingsForm` の 3 か所の `!empty($row['disabled'])`）。編集している利用者で変わる `allowed_parents` の欄には、関数を `resolve()`（画面の値を渡して呼ぶ）で受けられるようにする必要がある。利用者の編集画面の値には、利用者の `id` が入っている（`getUser()`）
 - ロール ID 1 の特別扱いに、これまでの一覧に無いものがあった: グローバル設定の「ロールの初期値」（`default_role`）の選択肢から ID 1 を除く `EvoSettingsForm::roles()`
 - ManagerManager（`mm.inc.php`）と QuickManager（`on_web_page_prerender.php`）が読む `mgrRole` は、利用者が書いたロールの ID との一致で、ID 1 の特別扱いではない。M8 の対象外
+
+M7a の実装で分かったこと（2026-12-28）:
+
+- 渡せるかの確かめは、`user_roles` の値が 1 の列をすべて見るので、画面に出ない `edit_parser`・`save_parser` も数える。配布した既定のロールでこの 2 つを持つのは管理者のロール（1・ウェブマスター）だけで、Publisher・Editor・投稿担当者は持たない
+- 利用者の編集画面のロールの選択肢の「その人の今のロール」は、`$user['role']` でなく `user_attributes` から読む。保存の差し戻しのあとの `$user` には、送ったロールが入るため
+- 新規の利用者でロールを選んでいない（0）送信は、`verifyPermission()` を通して、今までどおり「ロールを選んでください」で差し戻す
+- 一覧の「削除」は、管理者でも自分の行では押せない（`can_delete` に「自分でない」を含むため。これまでは押せて、処理が断っていた）
+- 設定の定義の `'disabled'` は真偽値でなく関数にした（定義は画面の外でも読むので、読んだときに `manager()` を呼ばない）
 
 ## Decision Log
 
@@ -543,6 +551,7 @@ M7b のマイグレーションは値を書き換えず、知らせを書くだ�
 - M3: ブランチ `refactor/1357-m3-document-operations`。表は `ManagerAPI::OPERATION_PERMISSIONS`、判定は `can()`。確認は、権限をスタブにした単体確認（php:7.4-cli。表の全項目で、`all` は 1 つ欠けると偽、`any` はどれか 1 つで真、未知の名前は例外、M2 のメソッドの動きは同じ）と、Docker（名前 `evo-m3check`）での入口の記録の前後比較（既定のロール 2 つとカスタムのロール 5 つ、ツリー・メニュー・一覧・文書の情報・編集画面・新規作成画面・ダッシュボード）
 - M4: ブランチ `refactor/1357-m4-other-entries`。確認は、権限と DB をスタブにした単体確認（php:7.4-cli。追加した表の全項目で、権限があれば真・無関係の権限だけなら偽・未知の名前は例外、`canExecuteModule()` と `getExecutableModules()` が、制限なし・所属グループ・複数グループ・所属者のいないグループ・所属なし・管理者・`exec_module` なし・`use_udperms` 無効で期待どおり、M2・M3 のエレメントのメソッドの動きは同じ）と、Docker（名前 `evo-m4check`）での入口の記録の前後比較と、a=106 の右クリックのブラウザ操作（行ごとに「実行」が有効・無効に切り替わり、押すと実行できる）
 - M6: ブランチ `refactor/1357-m6-permission-dependencies`（origin/main 2614cb348 から）。計画は 2026-12-07。既定のロールへの当て込みは、各版の SQL（今の `install/sql/default_settings.sql`・`default_settings_custom.sql`、`release-1.0.15J` の `install/sql/new_setvalues.sql`・`new_override.sql`、`release-1.0.22J`・`release-1.0.23J`・`release-1.2.6J` の `install/sql/default_settings.sql`・`default_settings_custom.sql`）を `git show <タグ>:<パス>` で取り出し、INSERT を列名ごとに読んで表を当てた（作業用のスクリプトはリポジトリの外。単体確認の (c) が同じことを今の SQL で確かめる）
+- M7a: ブランチ `feat/1357-m7a-grant-scope`。確認は、スモークの節 2-10（本体の変更の前後）と、Docker での画面の確認（Publisher の選択肢、断る送信でプラグインのイベントが起きないこと、画面の目視、JS のエラーと PHP のログ）
 - M7a〜M10 のブランチ名は Concrete Steps の各節。PR は作ったときにここに足す
 - M0 の記録: 16,840 行（利用者×V0・V1 の入口と処理）。スクリプトと出力はリポジトリの外のジョブの一時ディレクトリに置いていたが、2026-12-07 の時点で残っていない（作り方は、この版の前の計画の Concrete Steps の M0。M6 は使わない）。観測された食い違いは Surprises のとおり。新しく見つかった食い違い: モジュールの実行のグループの判定が働いていなかった（#1408）、エレメントの管理（a=76）はエレメントの権限が無くても開く、新規作成の権限だけのロールは入口がすべて出るのに保存で断られる。
 
