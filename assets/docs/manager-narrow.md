@@ -22,6 +22,7 @@
 | 対象 | 狭いとき | 画面の側ですること |
 | --- | --- | --- |
 | フォームの行（`EvoFieldRow`、`.settings-table` などの設定の表） | 見出しを欄の上に置く | なし |
+| 横の余白（`#mainPane`・`.tab-page`・`.section`・`.sectionBody`） | 枠ごとに重ねず、いちばん外の枠を本文の端まで広げて 8px の 1 重にする。枠の左右の線と角の丸みは消す | なし。箱は `.section > .sectionBody` か `.tab-page` で作る（`theme-spacing.md` の「横の余白」） |
 | 一覧の表（`DataTable`） | 1 行を 1 枚のカードにする | ふつうは無し。見出しの列を選ぶときは `cardTitle`（`data-table.md` の「狭い幅のカード」） |
 | 縦に数値を見比べる手書きの表（バックアップのテーブル一覧など） | 枠の中だけを横にスクロールさせる | 表を `<div class="table-scroll">` で包む |
 | 割り付けに使っている手書きの表 | セルを縦に積む | 表に `class="stack-when-narrow"` を付ける。新しい画面では表で割り付けない |
