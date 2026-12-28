@@ -2930,6 +2930,10 @@ function check(name, ok, detail = '') {
                 const byId = await search(String(docId));
                 check('コマンドパレット: 本文は探さず、ID では探せる', none.items.length === 0 && none.message !== '' && byId.items[0]?.startsWith(`?a=27&id=${docId}|`), JSON.stringify({ none, byId }));
 
+                const byWord = await search('file');
+                const byKey = await search('login_history');
+                check('コマンドパレット: 画面は、日本語の表示でも、言語ファイルのキーで探せる', byWord.items.some(item => item.startsWith('?a=31|')) && byKey.items[0]?.startsWith('?a=136|'), JSON.stringify({ byWord, byKey }));
+
                 await search('smokepal');
                 await page.keyboard.press('ArrowDown');
                 await page.keyboard.press('Enter');
