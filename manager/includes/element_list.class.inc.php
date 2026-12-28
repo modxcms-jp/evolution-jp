@@ -64,6 +64,26 @@ final class EvoElementList
     }
 
     /**
+     * その種類だけの画面（プラグインの実行順など。EvoElementTypes の extra_actions）のうち、今の利用者が開けるもの
+     *
+     * @return array<int, array{label: string, url: string, modal: bool}> label と url はエスケープ前
+     */
+    public static function extraLinks(string $type): array
+    {
+        $links = [];
+        foreach (self::definition($type)['list']['extra_actions'] ?? [] as $extra) {
+            if (evo()->hasPermission($extra['permission'])) {
+                $links[] = [
+                    'label' => lang($extra['label']),
+                    'url' => EvoFormFlow::url(['a' => $extra['action']]),
+                    'modal' => $extra['modal'],
+                ];
+            }
+        }
+        return $links;
+    }
+
+    /**
      * 種類の画像のパス（ダッシュボードの大きいアイコン。一覧の行の小さいアイコンは style('icons_<名前>')）。
      * テーマが $_style で画像を指定していればそれを、無ければテーマか共通の画像（判定は manager_style_image_file()）
      */

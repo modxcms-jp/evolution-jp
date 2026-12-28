@@ -2455,6 +2455,13 @@ function check(name, ok, detail = '') {
                 const onType = await openMenu();
                 check('エレメントツリーのメニュー: エレメントの行だけに、状態に合う項目が並ぶ', byIcon?.title === 'smoke_menu <b>x</b>' && byIcon.items === 'edit,rename,duplicate,category,publish,delete' && onType === null, JSON.stringify({ byIcon, onType }));
 
+                await page.click('#elementPane [aria-controls="evoElementMenu"]');
+                await page.click('#evoElementMenu a[href="index.php?a=100"]');
+                const orderShown = await page.waitForSelector('#evoShellModal form[name="sortableListForm"]', { state: 'attached', timeout: 10000 }).then(() => true, () => false);
+                await page.keyboard.press('Escape');
+                await page.waitForFunction(() => document.getElementById('evoShellModalOverlay').classList.contains('hidden'), null, { timeout: 5000 });
+                check('エレメントツリーの「…」: プラグインの実行順の画面を、本文を移らずにモーダルで開く', orderShown && page.url() === config.manager, JSON.stringify({ orderShown, url: page.url() }));
+
                 const before = page.url();
                 await pick(row, 'publish');
                 await accept();

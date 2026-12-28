@@ -86,6 +86,12 @@ if ($elementTreeConfig['renameCategory']) {
     $rowMenu->addItems([['key' => 'rename', 'text' => lang('rename'), 'icon' => style('icons_rename'), 'separator' => false]], 'EvoElementTree.menu');
     $elementRowMenus .= $rowMenu->render();
 }
+foreach ($elementTypes as $type) {
+    foreach (EvoElementList::extraLinks($type) as $link) {
+        $elementMenu->addLink($link['label'], $link['url'], $link['modal'] ? ['data-modal' => ''] : []);
+        $hasElementMenu = true;
+    }
+}
 if (manager()->canOpenRoute(143)) {
     $elementMenu->addLink(lang('categories'), EvoFormFlow::closeUrl('category'));
     $hasElementMenu = true;
