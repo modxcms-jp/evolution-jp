@@ -208,7 +208,7 @@ if (sessionv('result_msg')) {
         return false;
     }
 </script>
-<h1><?= lang('bk_manager') ?></h1>
+<h1><?= lang('backup_restore') ?></h1>
 
 <div id="actions">
     <ul class="actionButtons">

@@ -10,7 +10,7 @@ if (!evo()->hasPermission('edit_role')) {
 ?>
 <!-- User Roles -->
 
-<h1><?= lang('role_management_title') ?></h1>
+<h1><?= lang('roles') ?></h1>
 
 <div id="actions">
     <ul class="actionButtons">

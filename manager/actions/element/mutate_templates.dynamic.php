@@ -242,7 +242,7 @@ template('id');
                                 ?>
                                 <li>
                                     <a href="index.php?&amp;a=300<?= $query ?>">
-                                        <?= lang('new_tmplvars') ?>
+                                        <?= lang('new_template_variable') ?>
                                     </a>
                                 </li>
                                 <?php

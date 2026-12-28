@@ -97,7 +97,7 @@ echo $cm->render();
     <input type="hidden" name="id" value="<?= hsc($id ?? '') ?>" />
     <input type="hidden" name="listmode" value="<?= hsc($listmode ?? '') ?>" />
 
-    <h1><?= lang('user_management_title') ?></h1>
+    <h1><?= lang('manager_users') ?></h1>
 
     <div id="actions">
         <ul class="actionButtons">

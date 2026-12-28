@@ -339,8 +339,8 @@ final class CommandPalette
         $new = lang('command_palette_new');
 
         if (manager()->canCreateDocumentUnder(0)) {
-            $add('4', lang('add_resource'), $file('document_add'), $new);
-            $add('72', lang('add_weblink'), $file('weblink_add'), $new);
+            $add('4', lang('new_resource'), $file('document_add'), $new);
+            $add('72', lang('new_weblink'), $file('weblink_add'), $new);
         }
         foreach (ManagerSidebar::resourceLinks() as $action => $label) {
             $add((string) $action, $label, $file('list'), $screen);

@@ -8,7 +8,7 @@ if (!evo()->hasPermission('logs')) {
 }
 require_once MODX_CORE_PATH . 'db_tables.class.inc.php';
 ?>
-<h1><?= lang('view_sysinfo') ?></h1>
+<h1><?= lang('system_info') ?></h1>
 <div id="actions">
     <ul class="actionButtons">
         <li>
@@ -29,9 +29,9 @@ require_once MODX_CORE_PATH . 'db_tables.class.inc.php';
 <div class="sectionBody">
     <div class="tab-pane" id="sysinfoPane">
         <div class="tab-page" id="tabServer">
-            <h2 class="tab"><?= lang('view_sysinfo') ?></h2>
+            <h2 class="tab"><?= lang('system_info') ?></h2>
             <!-- server -->
-            <div class="sectionHeader"><?= lang('view_sysinfo') ?></div>
+            <div class="sectionHeader"><?= lang('system_info') ?></div>
             <div class="sectionBody" id="lyr2">
                 <table>
                     <?php

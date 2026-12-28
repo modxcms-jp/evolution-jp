@@ -30,7 +30,7 @@ function iconNewDoc()
     if (manager()->canCreateDocumentUnder(0)) {
         $ph['imgsrc'] = manager_style_image_file('icons/large/newdoc.svg');
         $ph['action'] = 'index.php?a=4';
-        $ph['title'] = lang('add_resource');
+        $ph['title'] = lang('new_resource');
         $modx->setPlaceholder('iconNewDoc', $modx->parseText(icontpl(), $ph));
     }
 }
@@ -43,7 +43,7 @@ function iconSettings()
     if (evo()->hasPermission('settings')) {
         $ph['imgsrc'] = manager_style_image_file('icons/large/settings.svg');
         $ph['action'] = 'index.php?a=17';
-        $ph['title'] = lang('edit_settings');
+        $ph['title'] = lang('global_settings');
         $modx->setPlaceholder('iconSettings', $modx->parseText(icontpl(), $ph));
     }
 }
@@ -82,7 +82,7 @@ function iconFileManager()
     if (evo()->hasPermission('file_manager')) {
         $ph['imgsrc'] = manager_style_image_file('icons/large/files.svg');
         $ph['action'] = 'index.php?a=31';
-        $ph['title'] = lang('manage_files');
+        $ph['title'] = lang('file_manager');
         $modx->setPlaceholder('iconFileManager', $modx->parseText(icontpl(), $ph));
     }
 }
@@ -108,7 +108,7 @@ function iconSysInfo()
     if (evo()->hasPermission('logs')) {
         $ph['imgsrc'] = manager_style_image_file('icons/large/info.svg');
         $ph['action'] = 'index.php?a=53';
-        $ph['title'] = lang('view_sysinfo');
+        $ph['title'] = lang('system_info');
         $modx->setPlaceholder('iconSysInfo', $modx->parseText(icontpl(), $ph));
     }
 }
