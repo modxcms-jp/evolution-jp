@@ -320,6 +320,13 @@
                 }
             });
         }
+
+        // タブ（tabpane.js）の幅と見出しの監視を止める。エディタと同じく、pane の中のものだけ
+        pane.querySelectorAll('.tab-pane').forEach(function (el) {
+            if (el.tabPane) {
+                el.tabPane.dispose();
+            }
+        });
     }
 
     // <title> を「画面名 | サイト名」にする。書式は header.inc.php が manager_title() で作って渡す。
