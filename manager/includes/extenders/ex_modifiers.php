@@ -31,6 +31,9 @@ class MODIFIERS
         'eq' => 'applyConditionModifier', 'is' => 'applyConditionModifier', 'equals' => 'applyConditionModifier',
         'neq' => 'applyConditionModifier', 'ne' => 'applyConditionModifier', 'notequals' => 'applyConditionModifier',
         'isnot' => 'applyConditionModifier', 'isnt' => 'applyConditionModifier', 'not' => 'applyConditionModifier',
+        '!=' => 'applyConditionModifier', '!==' => 'applyConditionModifier', '<>' => 'applyConditionModifier',
+        '==' => 'applyConditionModifier', '!<=' => 'applyConditionModifier', '!>=' => 'applyConditionModifier',
+        '!<' => 'applyConditionModifier', '!>' => 'applyConditionModifier',
         '%' => 'applyConditionModifier', 'isempty' => 'applyConditionModifier', 'isntempty' => 'applyConditionModifier',
         'isnotempty' => 'applyConditionModifier', '>=' => 'applyConditionModifier', 'gte' => 'applyConditionModifier',
         'eg' => 'applyConditionModifier', 'isgte' => 'applyConditionModifier', '<=' => 'applyConditionModifier',
@@ -200,7 +203,7 @@ class MODIFIERS
         // 設定は DocumentParser::loadExtension() が、この部品を読み込む前に読み込んでいる
         mb_internal_encoding(evo()->config('modx_charset', 'utf-8'));
 
-        $this->condModifiers = '=,is,eq,equals,ne,neq,notequals,isnot,isnt,not,%,isempty,isnotempty,isntempty,>=,gte,eg,gte,greaterthan,>,gt,isgreaterthan,isgt,lowerthan,<,lt,<=,lte,islte,islowerthan,islt,el,find,in,inarray,in_array,fnmatch,wcard,wcard_match,wildcard,wildcard_match,is_file,is_dir,file_exists,is_readable,is_writable,is_image,regex,preg,preg_match,memberof,mo,isinrole,ir';
+        $this->condModifiers = '=,is,eq,equals,ne,neq,notequals,isnot,isnt,not,==,!=,!==,<>,!<=,!>=,!<,!>,%,isempty,isnotempty,isntempty,>=,gte,eg,isgte,greaterthan,>,gt,isgreaterthan,isgt,lowerthan,<,lt,<=,lte,islte,islowerthan,islt,el,find,in,inarray,in_array,fnmatch,wcard,wcard_match,wildcard,wildcard_match,is_file,is_dir,file_exists,is_readable,is_writable,is_image,regex,preg,preg_match,memberof,mo,isinrole,ir';
     }
 
     // $breakTags が true なら、修飾子を 1 つ当てるたびに結果のタグの記号を崩す（parsePhx() を参照）
@@ -347,8 +350,7 @@ class MODIFIERS
         if ($cmd === 'encode_sha1') {
             return 'sha1';
         }
-        // url_decode は PHP の関数に無い名前なので、独自の修飾子が無ければ urldecode に当てる
-        if (isset(self::BUILTIN[$cmd]) && $cmd !== 'url_decode') {
+        if (isset(self::BUILTIN[$cmd])) {
             return $cmd;
         }
         if ($this->isCustomModifier($cmd)) {
@@ -779,7 +781,7 @@ class MODIFIERS
                 extract($params, EXTR_SKIP);
                 $return = @eval($code); // @ でPHP標準のエラー出力も抑制
             } else {
-                $return = @call_user_func_array($code, [$value, $opt]);
+                $return = @call_user_func_array($code, $this->acceptedArguments($code, [$value, $opt]));
             }
         } finally {
             restore_error_handler();
@@ -791,6 +793,19 @@ class MODIFIERS
         }
 
         return $return;
+    }
+
+    // PHP の組み込み関数は、受け取れる数より多い引数を渡すとエラーになる
+    private function acceptedArguments($function, array $args)
+    {
+        if (!function_exists($function)) {
+            return $args;
+        }
+        $reflection = new ReflectionFunction($function);
+        if (!$reflection->isInternal() || $reflection->isVariadic()) {
+            return $args;
+        }
+        return array_slice($args, 0, $reflection->getNumberOfParameters());
     }
 
     private function logEvalError($errno, $errstr, $errfile, $errline, $code, $cmd, $key, $value, $opt)
@@ -919,24 +934,15 @@ class MODIFIERS
             return false;
         }
 
-        if (!$this->parseValueTags) {
-            return strtr($html, [
-                '[+value+]' => $value, '[+output+]' => $value, '[+options+]' => $opt, '[+param+]' => $opt,
-            ]);
-        }
-        $html = str_replace(['[+value+]', '[+output+]'], $value, $html);
-        $value = str_replace(['[+options+]', '[+param+]'], $opt, $html);
-
-        return $value;
+        return strtr($html, [
+            '[+value+]' => $value, '[+output+]' => $value, '[+options+]' => $opt, '[+param+]' => $opt,
+        ]);
     }
 
     // 引数（then・tpl など）の中の、値を差し込む記号を $value に置き換える。
-    // PHP のチェーンでは 1 回だけ置き換え、差し込んだ値の中の記号（100%sale の %s など）には触れない
+    // 置き換えは 1 回だけで、差し込んだ値の中の記号（100%sale の %s など）には触れない
     private function insertValue($tpl, $value)
     {
-        if ($this->parseValueTags) {
-            return str_replace(['[+value+]', '[+output+]', '{value}', '%s'], $value, $tpl);
-        }
         return strtr($tpl, ['[+value+]' => $value, '[+output+]' => $value, '{value}' => $value, '%s' => $value]);
     }
 
@@ -948,7 +954,7 @@ class MODIFIERS
 
         $_ = explode(
             ',',
-            $this->condModifiers . ',_default,default,if,input,or,and,show,this,select,switch,then,else,id,ifempty,smart_desc,smart_description,summary'
+            $this->condModifiers . ',_default,default,if,input,or,and,show,this,select,switch,then,else,id,ifempty,smart_desc,smart_description,summary,str_word_count,word_count,wordcount'
         );
         if (in_array($cmd, $_)) {
             return false;
@@ -1199,7 +1205,7 @@ class MODIFIERS
 
     private function str_word_count($str)
     {
-        return count(preg_split('~[^\p{L}\p{N}\']+~u', $str));
+        return count(preg_split('~[^\p{L}\p{N}\']+~u', $str, -1, PREG_SPLIT_NO_EMPTY));
     }
 }
 

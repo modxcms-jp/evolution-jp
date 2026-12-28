@@ -32,17 +32,14 @@ trait ModifiersCalcTrait
             case 'tofloat':
                 return (float)$value;
             case 'round':
-                if (!$opt) {
-                    $opt = 0;
-                }
-                return $cmd($value, $opt);
+                return round($this->toNumber($value), (int)$opt);
             case 'max':
             case 'min':
                 return $cmd(explode(',', $value));
             case 'floor':
             case 'ceil':
             case 'abs':
-                return $cmd($value);
+                return $cmd($this->toNumber($value));
             case 'math':
             case 'calc':
                 $value = (int)$value;
@@ -54,12 +51,12 @@ trait ModifiersCalcTrait
                 if (strpos($filter, '?') === false) {
                     $filter = "?" . $filter;
                 }
-                // 10-? に -5 を差し込むと 10--5 になり、式として読めない。タグの出力は変えない
-                if ($value < 0 && !$this->parseValueTags) {
+                // 10-? に -5 を差し込むと 10--5 になり、式として読めない
+                if ($value < 0) {
                     $value = "({$value})";
                 }
                 $filter = str_replace('?', $value, $filter);
-                return eval(sprintf('return %s;', $filter));
+                return $this->calculate($cmd, $filter);
             case 'count':
                 if ($value == '') {
                     return 0;
@@ -83,6 +80,42 @@ trait ModifiersCalcTrait
                 return implode($delim, $swap);
         }
         return $value;
+    }
+
+    // 数でない値は、先頭の数として読める部分（無ければ 0）にする
+    private function toNumber($value)
+    {
+        return is_numeric($value) ? $value : (float)$value;
+    }
+
+    // 計算式の結果。正しくない式と 0 での割り算は、PHP のチェーンでは例外のまま投げ、タグではログに残して空にする
+    private function calculate($cmd, $formula)
+    {
+        // PHP 7.4 の / は、0 で割っても警告だけで例外にならない
+        set_error_handler(function ($errno, $errstr) {
+            throw new DivisionByZeroError($errstr);
+        }, E_WARNING);
+        try {
+            return eval(sprintf('return %s;', $formula));
+        } catch (Error $e) {
+            if (!$this->parseValueTags) {
+                throw $e;
+            }
+            evo()->logEvent(
+                0,
+                2,
+                "Modifier '{$cmd}' execution error\n\n" .
+                'Error Type: ' . get_class($e) . "\n" .
+                "Formula: {$formula}\n\n" .
+                "Key: {$this->key}\n" .
+                "Value: {$this->value}\n" .
+                'Option: ' . var_export($this->opt, true),
+                'Modifier Execution Error'
+            );
+            return '';
+        } finally {
+            restore_error_handler();
+        }
     }
 
     // 計算式の中の、値を差し込む記号を ? にそろえる

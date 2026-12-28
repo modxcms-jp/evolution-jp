@@ -55,7 +55,7 @@ trait ModifiersMiscTrait
                 if (!is_numeric($idx)) {
                     return $value;
                 }
-                return $arr[$idx];
+                return $arr[$idx] ?? '';
             case 'getimage':
                 return $this->includeMdfFile('getimage');
             case 'nicesize':
