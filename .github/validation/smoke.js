@@ -5,7 +5,7 @@
 const { [process.env.EVO_BROWSER || 'chromium']: browserType } = require('playwright');
 const {
     config, newPage, waitForIdle, login, shellState, isSafeModeLogin, clearMail, latestMail, sql, clickAlertOk, refreshCache, sleep, appExec,
-    recordFailure, flushFailures,
+    recordFailure, flushFailures, reportNetworkChange,
 } = require('./lib');
 
 const results = [];
@@ -2081,14 +2081,14 @@ function check(name, ok, detail = '') {
 
                 // 狭い幅では引き出しに出し、結果を開くと閉じる。表で見るときは、同じ条件の検索の画面を開く
                 await page.setViewportSize({ width: 600, height: 720 });
-                await page.waitForFunction(() => document.body.classList.contains('sidebar-drawer'));
+                await page.waitForFunction(() => document.body?.classList.contains('sidebar-drawer'));
                 await page.click('#evoActivityBar [data-sidebar-show="search"]');
                 const drawer = await type('smokefind');
                 await page.click('.search-result >> nth=0');
                 await waitForIdle(page);
                 const afterPick = await pane();
                 await page.setViewportSize({ width: 1280, height: 720 });
-                await page.waitForFunction(() => !document.body.classList.contains('sidebar-drawer'));
+                await page.waitForFunction(() => document.body && !document.body.classList.contains('sidebar-drawer'));
                 await page.click('.search-pane__table');
                 await waitForIdle(page);
                 const inTable = await result();
@@ -2134,6 +2134,9 @@ function check(name, ok, detail = '') {
 
                 // ツリー → 本文、本文 → ツリー、ドロップでの移動
                 await page.click(row('/temp') + ' .tree-toggle');
+                // 開く動き（.treeSlide）のあいだは、下のほうの行がまだ隠れていて、押しても効かないことがある
+                await page.waitForSelector(row('/temp/smoke-files'), { state: 'attached' });
+                await page.waitForFunction(() => !document.querySelector('#fileTree .treeSlide'));
                 await page.click(row('/temp/smoke-files') + ' .treeNode');
                 await waitForIdle(page);
                 const byTree = await state();
@@ -3061,7 +3064,7 @@ function check(name, ok, detail = '') {
         // 狭い幅では、サイドバーは閉じた状態から始まり、開いても本文の位置は変わらない。外側・Esc・画面の移動で閉じ、広げると元の開閉に戻る
         const drawerViewport = page.viewportSize();
         const drawerState = async () => {
-            await page.waitForFunction(() => !document.body.classList.contains('tree-animating'));
+            await page.waitForFunction(() => document.body && !document.body.classList.contains('tree-animating'));
             return page.evaluate(() => {
                 const side = document.getElementById('evoSidebar');
                 const main = document.getElementById('mainPane').getBoundingClientRect();
@@ -3074,7 +3077,7 @@ function check(name, ok, detail = '') {
         await waitForIdle(page);
         const drawer = { wide: await drawerState() };
         await page.setViewportSize({ width: 900, height: 700 });
-        await page.waitForFunction(() => document.body.classList.contains('sidebar-drawer'));
+        await page.waitForFunction(() => document.body?.classList.contains('sidebar-drawer'));
         drawer.start = await drawerState();
         await drawerBtn.click();
         drawer.open = await drawerState();
@@ -3104,7 +3107,7 @@ function check(name, ok, detail = '') {
         await page.goto(config.manager + 'index.php?a=53');
         await waitForIdle(page);
         await page.setViewportSize(drawerViewport);
-        await page.waitForFunction(() => !document.body.classList.contains('sidebar-drawer'));
+        await page.waitForFunction(() => document.body && !document.body.classList.contains('sidebar-drawer'));
         drawer.back = await drawerState();
         check('狭い幅のサイドバー: 本文に重ねて開き、外側・Esc・画面の移動で閉じ、広げると元に戻る',
             drawer.start === 'closed:apart:58' && drawer.open === 'open:over:58'
@@ -3118,11 +3121,11 @@ function check(name, ok, detail = '') {
             await page.locator('[name="manager_activity_bar"]').evaluate((el, v) => { el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); }, value);
             await page.locator('#actions .primary a').click();
             // 保存すると、管理画面ごと読み直してその場で反映する
-            await page.waitForFunction(top => document.body.classList.contains('activity-bar-top') === top, value === 'top', { timeout: 15000 });
+            await page.waitForFunction(top => document.body?.classList.contains('activity-bar-top') === top, value === 'top', { timeout: 15000 });
             await waitForIdle(page);
         };
         const barShape = async () => {
-            await page.waitForFunction(() => !document.body.classList.contains('tree-animating'));
+            await page.waitForFunction(() => document.body && !document.body.classList.contains('tree-animating'));
             return page.evaluate(() => {
                 const bar = document.getElementById('evoActivityBar').getBoundingClientRect();
                 const side = document.getElementById('evoSidebar').getBoundingClientRect();
@@ -3836,9 +3839,13 @@ function check(name, ok, detail = '') {
         await browser.close();
     }
     const failed = results.filter(x => !x).length;
+    if (failed) {
+        reportNetworkChange();
+    }
     console.log(`\n${results.length - failed}/${results.length} PASS`);
     process.exit(failed ? 1 : 0);
 })().catch(e => {
     console.error('FAIL', e.message);
+    reportNetworkChange();
     process.exit(1);
 });
