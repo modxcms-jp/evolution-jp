@@ -3116,7 +3116,7 @@ function check(name, ok, detail = '') {
         await waitForIdle(page);
         const headerRow = await page.evaluate(() => {
             const bottom = document.getElementById('topMenu').getBoundingClientRect().bottom;
-            const tops = [...document.querySelectorAll('#topMenu .top-menu__item')].map(el => Math.round(el.getBoundingClientRect().top));
+            const tops = [...document.querySelectorAll('#topMenu .top-menu__item')].filter(el => el.getClientRects().length > 0).map(el => Math.round(el.getBoundingClientRect().top));
             return { bottom, main: document.getElementById('mainPane').getBoundingClientRect().top, rows: new Set(tops).size, items: tops.length };
         });
         check('ヘッダー: 項目が 1 段に並び、本文と重ならない', headerRow.rows === 1 && headerRow.items === 5 && headerRow.bottom <= headerRow.main, JSON.stringify(headerRow));

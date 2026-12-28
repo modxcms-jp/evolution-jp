@@ -387,7 +387,6 @@ body.evo-shell.is-phone > #evoActivityBar {
     bottom: 0;
     inset-inline-start: 0;
     width: var(--shell-bar-width);
-    background-color: var(--shell-page-bg-color, transparent);
 }
 
 body.evo-shell.is-phone > #evoSidebar {
