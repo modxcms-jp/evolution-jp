@@ -43,20 +43,12 @@ if (!evo()->hasPermission('edit_role')) {
         <ul>
             <?php
             while ($row = db()->getRow($rs)) {
-                if (manager()->isProtectedRole($row['id'])) {
-                    ?>
-                    <li><span><i><?= "(" . (int) $row['id'] . ") " . hsc($row['name']) ?></i></span> -
-                        <i><?= lang('administrator_role_message') ?></i></li>
-                    <?php
-                } else {
-                    ?>
-                    <li><span><a
-                                href="index.php?id=<?= (int)$row['id'] ?>&a=35"><?= "(" . (int) $row['id'] . ") " . hsc($row['name']) ?></a></span>
-                        - <?= hsc($row['description']) ?></li>
-                    <?php
-                }
+                ?>
+                <li><span><a
+                            href="index.php?id=<?= (int)$row['id'] ?>&a=35"><?= "(" . (int) $row['id'] . ") " . hsc($row['name']) ?></a></span>
+                    - <?= hsc($row['description']) ?></li>
+                <?php
             }
-
             ?>
         </ul>
     </div>

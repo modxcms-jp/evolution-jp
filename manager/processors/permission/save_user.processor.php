@@ -71,6 +71,10 @@ if (in_array($mode, ['edit', 'profile'], true)) {
     if (!manager()->canManageUser($userid)) {
         evo()->webAlertAndQuit(lang('user_not_manageable'), EvoFormFlow::url(['a' => EvoFormFlow::screen('user', 'close')]));
     }
+    if (removesLastAdmin($userid)) {
+        webAlert(lang('user_last_admin'));
+        exit;
+    }
     $username = userformv_str('newusername');
     if (trim($username) === '') {
         webAlert('Missing user name!');

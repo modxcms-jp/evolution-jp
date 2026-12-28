@@ -40,7 +40,7 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | ロールを人に渡せるか（自分の持つ権限に収まるか） | `manager()->canGrantRole($roleRow)`。持たない権限を外すのは `limitRolePermissions($permissions)` | `assets/docs/permissions.md` の「権限を渡せる範囲」 |
 | ロールを保存・削除してよいか | `manager()->canEditRole($roleRow)`（自分のロールは偽） | 同上 |
 | 管理ユーザーを変更・削除してよいか | `manager()->canManageUser($userId, $roleId)`（自分は真） | 同上 |
-| 守るロール（ID 1。管理者のロールが残るように守る）か | `manager()->isProtectedRole($roleId)`。ID は `ManagerAPI::PROTECTED_ROLE_ID` | `assets/docs/permissions.md` の「守るロール（ID 1）」 |
+| ロールの行が管理者のロールか | `ManagerAPI::isAdminRole($role)`。最後の管理者かは `manager()->isLastAdminUser($userId)`・`isLastAdminRole($roleId)` | `assets/docs/permissions.md` の「管理者のロール」 |
 | 文書の状態を変えてよいか（ゴミ箱・公開・完全削除の前） | `manager()->isDocumentInScope($id)` | `assets/docs/permissions.md` の「ManagerAPI の判定」 |
 | 編集画面・新規作成の画面を開けるか | `manager()->documentEditorDenial($id)`・`canCreateDocumentUnder($parent)` | `assets/docs/permissions.md` の「ManagerAPI の判定」 |
 | ロールの権限を、権限の依存の表に合わせる（足さずに外す。DB には触れない） | `manager()->normalizeRolePermissions($permissions)`（外した権限名は `removed`）。表そのものは `permissionDependencies()` | `assets/docs/permissions.md` の「権限の依存（PERMISSION_DEPENDENCIES）」 |

@@ -259,6 +259,14 @@ function verifyPermission()
     return $role === 0 || manager()->canGrantRole(manager()->getMgrPermissions($role));
 }
 
+// 管理者が 1 人もいなくなる変更か（ログインできる最後の管理者を、ブロックするか、管理者でないロールにする）
+function removesLastAdmin(int $userid): bool
+{
+    $keepsAdmin = ManagerAPI::isAdminRole(manager()->getMgrPermissions(userformv_int('role')))
+        && !isUserBlockedByAdmin(validate());
+    return !$keepsAdmin && manager()->isLastAdminUser($userid);
+}
+
 function userid_byname($newusername)
 {
     if (!$newusername) {

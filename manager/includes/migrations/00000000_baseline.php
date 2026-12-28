@@ -319,7 +319,7 @@ return static function (EvoMigrationHelper $m) {
             : ['setting' => $name]);
     };
 
-    // 8. ロール ID 1（Administrator）。コードが特別に扱う。無いときだけ今の定義で入れる（あれば利用者の変更を残す）
+    // 8. ロール ID 1（Administrator）。無いときだけ今の定義で入れる（あれば利用者の変更を残す）
     if ($m->tableExists('user_roles') && !$m->rows(sprintf('SELECT 1 FROM %s WHERE `id`=1', $m->table('user_roles')))) {
         $permissions = [
             'frames', 'home', 'view_document', 'new_document', 'save_document', 'move_document', 'publish_document',

@@ -16,11 +16,6 @@ if (!$id) {
     exit;
 }
 
-if (manager()->isProtectedRole($id)) {
-    echo "The role you are trying to delete is the admin role. This role cannot be deleted!";
-    exit;
-}
-
 $role = db()->getRow(db()->select('*', $tb_user_roles, "id={$id}"));
 if ($role && !manager()->canEditRole($role)) {
     alert()->setError(3);
