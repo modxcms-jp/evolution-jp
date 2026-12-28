@@ -55,7 +55,6 @@ $params = [
     'keywords' => isset($keywords) ? $keywords : '',
     'gid' => isset($gotoid) ? $gotoid : $modx->documentIdentifier,
     'noemail' => $noemail,
-    'saveform' => (bool) $saveform,
     'tpl' => isset($tpl) ? $tpl : '',
     'report' => isset($report) ? $report : '',
     'allowhtml' => $allowhtml,
