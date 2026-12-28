@@ -155,9 +155,9 @@ echo $cm->render();
             $whereParts[] = "(mu.username LIKE '{$keyword}%' OR mua.fullname LIKE '%{$keyword}%' OR mua.email LIKE '{$keyword}%')";
         }
 
-        // Non-admins should not see users with role == 1
-        if (sessionv('mgrRole') != 1) {
-            $whereParts[] = 'mua.role != 1';
+        // 守るロールの利用者は、管理者にだけ出す
+        if (!manager()->isAdmin()) {
+            $whereParts[] = sprintf('mua.role != %d', ManagerAPI::PROTECTED_ROLE_ID);
         }
 
         $where = count($whereParts) ? implode(' AND ', $whereParts) : '';

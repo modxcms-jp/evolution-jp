@@ -98,10 +98,6 @@ if (in_array($mode, ['edit', 'profile'], true)) {
             exit;
         }
     }
-    if (!manager()->isAdmin() && (int)role_byuserid($userid) === 1) {
-        webAlert('You cannot alter an administrative user.');
-        exit;
-    }
     updateUser();
     return;
 }

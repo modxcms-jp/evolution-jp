@@ -474,7 +474,7 @@ class ConfigCheck {
             ];
         }
 
-        if (sessionv('mgrRole') == 1) {
+        if (manager()->isProtectedRole(sessionv('mgrRole'))) {
             $warnings[] = [
                 'title' => 'configcheck_you_are_admin',
                 'message' => $this->_lang['configcheck_you_are_admin_msg']
