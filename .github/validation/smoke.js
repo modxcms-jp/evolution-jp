@@ -3500,13 +3500,14 @@ function check(name, ok, detail = '') {
             dropTrashFixtures();
         }
 
-        // 2-10. 権限を渡せる範囲。管理者でない利用者は、自分の権限に収まるロールだけを扱える。
-        // ロール・利用者・ユーザーグループは SQL で作り、最後に消す（role のロール・利用者の管理、設定だけの 3 人と、管理者のロールの 1 人）
+        // 2-10. 権限を渡せる範囲と、文書グループの絞り込みを受けない人。管理者でない利用者は、自分の権限に収まるロールだけを扱え、
+        // 文書グループで絞られる。ロール・利用者・グループ・文書は SQL で作り、最後に消す（role のロール・利用者の管理、設定だけの 3 人と、管理者のロールの 1 人）
         {
             const t = name => `${config.tablePrefix}${name}`;
             const R = { saverole: 99861, saveuser: 99862, settings: 99863, grantable: 99864, beyond: 99865 };
-            const U = { saverole: 99861, saveuser: 99862, settings: 99863, manager: 99866, webmaster: 99867, editor: 99868, none: 99869 };
+            const U = { saverole: 99861, saveuser: 99862, settings: 99863, manager: 99866, webmaster: 99867, editor: 99868, none: 99869, peer: 99870 };
             const G = { a: 99861, b: 99862 };
+            const D = { group: 99861, doc: 99861 };
             const password = config.adminPassword.replace(/'/g, "''");
             const userIds = `SELECT id FROM ${t('manager_users')} WHERE username LIKE 'smoke-grant%'`;
             const dropGrantFixtures = () => sql(`DELETE FROM ${t('user_attributes')} WHERE internalKey IN (${userIds});
@@ -3514,7 +3515,11 @@ function check(name, ok, detail = '') {
                 DELETE FROM ${t('member_groups')} WHERE member IN (${userIds}) OR user_group IN (${G.a},${G.b});
                 DELETE FROM ${t('manager_users')} WHERE username LIKE 'smoke-grant%';
                 DELETE FROM ${t('user_roles')} WHERE name LIKE 'smoke grant%';
-                DELETE FROM ${t('membergroup_names')} WHERE id IN (${G.a},${G.b})`);
+                DELETE FROM ${t('membergroup_names')} WHERE id IN (${G.a},${G.b});
+                DELETE FROM ${t('membergroup_access')} WHERE documentgroup=${D.group};
+                DELETE FROM ${t('document_groups')} WHERE document_group=${D.group};
+                DELETE FROM ${t('documentgroup_names')} WHERE id=${D.group};
+                DELETE FROM ${t('site_content')} WHERE id=${D.doc}`);
             dropGrantFixtures();
             // 投稿担当者（ID 3）の写しに、権限を足したロール
             const addRole = (id, name, perms) => sql(`CREATE TEMPORARY TABLE smoke_role AS SELECT * FROM ${t('user_roles')} WHERE id=3;
@@ -3790,6 +3795,93 @@ function check(name, ok, detail = '') {
                 check('権限を渡せる範囲: ウェブユーザーの一覧の右クリックは変わらない', webMenu === 0, String(webMenu));
                 await open(ap, 'a=2');
                 await ap.context().close();
+
+                // 文書グループの絞り込み。どのユーザーグループからも届かない文書グループに入れた非公開の文書を使う
+                await useUdperms(0);
+                sql(`DELETE FROM ${t('member_groups')} WHERE member IN (${U.saverole},${U.editor})`);
+                addUser(U.peer, 'peer', 3);
+                sql(`INSERT INTO ${t('documentgroup_names')} (id, name, private_memgroup, private_webgroup) VALUES (${D.group}, 'smoke grant docs', 0, 0);
+                    CREATE TEMPORARY TABLE smoke_doc AS SELECT * FROM ${t('site_content')} ORDER BY id LIMIT 1;
+                    UPDATE smoke_doc SET id=${D.doc}, pagetitle='smoke grant secret', alias='smoke-grant-secret', parent=0, isfolder=0, template=0,
+                        published=1, deleted=0, cacheable=1, privateweb=1, privatemgr=1, content='smoke-grant-secret-body';
+                    INSERT INTO ${t('site_content')} SELECT * FROM smoke_doc; DROP TEMPORARY TABLE smoke_doc;
+                    INSERT INTO ${t('document_groups')} (document_group, document) VALUES (${D.group}, ${D.doc})`);
+                sql(`REPLACE INTO ${t('system_settings')} (setting_name, setting_value) VALUES
+                    ('tree_show_protected', '0'), ('allow_mgr2web', '0'), ('cache_type', '1'), ('disable_cache_at_login', '0')`);
+                await refreshCache(page);
+                const sessions = {};
+                for (const name of ['saverole', 'peer', 'webmaster']) {
+                    sessions[name] = await login(browser, `smoke-grant-${name}`, config.adminPassword);
+                }
+                const guest = await newPage(browser);
+                const publicView = async p => {
+                    const res = await p.request.get(`${config.base}/index.php?id=${D.doc}`);
+                    return { status: res.status(), secret: (await res.text()).includes('smoke-grant-secret-body') };
+                };
+                const denied403 = view => !view.secret && view.status === guestView.status;
+                await refreshCache(page);
+                const guestView = await publicView(guest);
+                const bySaverole = await publicView(sessions.saverole);
+                const byPeer = await publicView(sessions.peer);
+                const byAdmin = await publicView(sessions.webmaster);
+                check('文書グループ: 公開側の非公開の文書は、管理者でない人にはログインしていない人と同じ応答で、管理者には出る',
+                    !guestView.secret && denied403(bySaverole) && denied403(byPeer) && byAdmin.secret && byAdmin.status === 200,
+                    JSON.stringify({ guestView, bySaverole, byPeer, byAdmin }));
+                const afterAdmin = [await publicView(guest), await publicView(sessions.saverole), await publicView(sessions.peer)];
+                check('文書グループ: 管理者が開いたあとのページキャッシュは、ほかの人には出ない',
+                    afterAdmin.every(denied403), JSON.stringify(afterAdmin));
+                const toWeb = [];
+                sql(`INSERT INTO ${t('member_groups')} (user_group, member) VALUES (${G.a}, ${U.saverole});
+                    INSERT INTO ${t('membergroup_access')} (membergroup, documentgroup) VALUES (${G.a}, ${D.group})`);
+                for (const value of [1, 0]) {
+                    sql(`REPLACE INTO ${t('system_settings')} (setting_name, setting_value) VALUES ('allow_mgr2web', '${value}')`);
+                    await refreshCache(page);
+                    await open(sessions.saverole, 'a=2');
+                    toWeb.push(await publicView(sessions.saverole));
+                }
+                check('文書グループ: 管理側の所属で届く文書は、allow_mgr2web が有効なときだけ公開側で見える',
+                    toWeb[0].secret && denied403(toWeb[1]), JSON.stringify(toWeb));
+                sql(`DELETE FROM ${t('member_groups')} WHERE member=${U.saverole};
+                    DELETE FROM ${t('membergroup_access')} WHERE documentgroup=${D.group}`);
+
+                const title = () => sql(`SELECT pagetitle FROM ${t('site_content')} WHERE id=${D.doc}`);
+                const editForm = await formPairs(sessions.webmaster, `a=27&id=${D.doc}`, 'form#mutate');
+                await open(sessions.webmaster, 'a=2');
+                const reach = async p => {
+                    await open(p, 'a=2');
+                    const tree = await p.locator(`#node${D.doc}`).count() > 0;
+                    await open(p, 'a=120&id=0');
+                    const list = (await p.locator('#mainPane').innerText()).includes('smoke grant secret');
+                    await open(p, 'a=71&submitok=1&q=smoke+grant+secret');
+                    const search = await p.locator('#mainPane .search-hit-title').count() > 0;
+                    await open(p, `a=27&id=${D.doc}`);
+                    const edit = await p.locator('#mainPane input[name="pagetitle"]').count() > 0;
+                    await send(p, 'index.php', change(editForm, { pagetitle: 'smoke grant saved' }));
+                    const save = title() === 'smoke grant saved';
+                    // 保存で変わった題名・非公開の印・文書グループを戻す
+                    sql(`UPDATE ${t('site_content')} SET pagetitle='smoke grant secret', privateweb=1, privatemgr=1 WHERE id=${D.doc};
+                        DELETE FROM ${t('document_groups')} WHERE document=${D.doc};
+                        INSERT INTO ${t('document_groups')} (document_group, document) VALUES (${D.group}, ${D.doc})`);
+                    await refreshCache(page);
+                    await open(p, 'a=2');
+                    return [tree, list, search, edit, save].map(Number).join('');
+                };
+                for (const [value, expected, label] of [[1, { saverole: '00000', peer: '00000', webmaster: '11111' },
+                    '管理者でない人は、所属の無い文書グループの文書をツリー・一覧・検索・編集・保存で扱えない'],
+                    [0, { saverole: '11111', peer: '11111', webmaster: '11111' }, '機能が無効なら、管理画面ではだれでも扱える']]) {
+                    await useUdperms(value);
+                    const got = {};
+                    for (const name of Object.keys(expected)) {
+                        got[name] = await reach(sessions[name]);
+                    }
+                    check(`文書グループ: ${label}`, JSON.stringify(got) === JSON.stringify(expected), JSON.stringify(got));
+                }
+                const offView = [await publicView(sessions.saverole), await publicView(sessions.peer), await publicView(sessions.webmaster)];
+                check('文書グループ: 機能が無効でも、公開側の非公開の文書は管理者にだけ出る',
+                    denied403(offView[0]) && denied403(offView[1]) && offView[2].secret, JSON.stringify(offView));
+                for (const p of [...Object.values(sessions), guest]) {
+                    await p.context().close();
+                }
             } finally {
                 sql(`DELETE FROM ${t('system_settings')}; INSERT INTO ${t('system_settings')} SELECT * FROM ${t('smoke_settings')};
                     DROP TABLE ${t('smoke_settings')}`);
