@@ -17,8 +17,8 @@ $elementTreeConfig = [
     // 名前を変えると本文の中の呼び出しのタグも書き換わる種類と、その本文を編集する画面
     'tagTypes' => [],
     'tagScreens' => [EvoFormFlow::screen('document', 'edit'), EvoFormFlow::screen('template', 'edit'), EvoFormFlow::screen('chunk', 'edit')],
-    // 名前を変えられる種類
-    'renamable' => [],
+    // 保存できる種類（名前とカテゴリーを変えられる）
+    'savable' => [],
     // カテゴリーの名前を変えられるか・名前の長さの上限
     'renameCategory' => manager()->canSaveAnyElement(),
     'categoryMaxLength' => EvoElementCategory::NAME_MAX_LENGTH,
@@ -54,7 +54,7 @@ foreach ($elementTypes as $type) {
         $hasElementMenu = true;
     }
     if (manager()->can("element.{$type}.save")) {
-        $elementTreeConfig['renamable'][] = $type;
+        $elementTreeConfig['savable'][] = $type;
     }
     if (isset(EvoElementTypes::get($type)['name_tags'])) {
         $elementTreeConfig['tagTypes'][] = $type;

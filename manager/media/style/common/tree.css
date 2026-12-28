@@ -288,6 +288,11 @@
         pointer-events: none;
     }
 
+    /* 長いカテゴリーでは枠を付けた行が見えないことがあるので、中の行にも色を敷く */
+    #elementRoot .tree-row.is-drop-into + .tree-children:not(:has(> .tree-node > .tree-children)) {
+        background: color-mix(in srgb, var(--color-primary, #375665) 8%, transparent);
+    }
+
     /* 行の間に落とすとき。線の上下の行を、レイアウトを変えずに避けさせ（量は tree-dnd.js が渡す）、開いた隙間に線を引く。
        線は行に付くので、行が避けた分だけ逆へ動かし、隙間の真ん中に止める。動きを減らす設定では、避けずに線だけを引く */
     #treeHolder {
