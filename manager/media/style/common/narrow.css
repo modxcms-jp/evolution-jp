@@ -202,3 +202,101 @@ body.is-phone #mainPane :is(table:has(> tbody > .field-row), .settings-table, .u
 body.is-phone #mainPane .evo-fb-page {
     border: 0;
 }
+
+/* 見出しと操作ボタンを 1 本の帯にして、スクロールしても上に残す。見出しは帯の幅いっぱいの地を持ち、ボタンはその右端に重ねる。
+   長い見出しは、ボタンの手前で折り返す */
+body.is-phone #mainPane h1:not(.dashboard-title) {
+    position: sticky;
+    top: calc(-1 * var(--shell-main-padding, var(--space-2, 8px)));
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: 48px;
+    margin: calc(-1 * var(--shell-main-padding, var(--space-2, 8px))) calc(-1 * var(--page-padding-x)) 8px;
+    padding: 4px var(--page-padding-x);
+    padding-inline-end: calc(var(--shell-actions-width, 0px) + 2 * var(--page-padding-x));
+    border: 0;
+    border-bottom: var(--phone-divider);
+    border-radius: 0;
+    box-shadow: none;
+    font-size: 1.15em;
+    letter-spacing: 0;
+}
+
+body.is-phone #mainPane h1:not(.draft) {
+    background: var(--color-surface, #fff);
+}
+
+body.is-phone #mainPane.is-actions-measuring h1 {
+    padding-inline-end: 0;
+    white-space: nowrap;
+}
+
+body.evo-shell.is-phone #mainPane #actions {
+    top: calc(var(--shell-menu-height) + 6px);
+    inset-inline-end: var(--page-padding-x);
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+}
+
+body.is-phone #mainPane #actions .actionButtons {
+    flex-wrap: nowrap;
+    gap: 6px;
+}
+
+body.is-phone #mainPane #actions .and {
+    display: none;
+}
+
+body.is-phone #mainPane #actions :is(a, button, select) {
+    min-height: 36px;
+    box-sizing: border-box;
+}
+
+body.is-phone #mainPane #actions select {
+    margin-inline-start: 6px;
+}
+
+/* 「…」にまとめたボタン。場所を取らせず見えなくするだけにし、display は変えない（ほかの理由で隠した項目と見分けるため。shell.js の foldActions()） */
+body.is-phone #mainPane.is-actions-folded #actions .actionButtons > li:not(.is-main, .actions-more) {
+    position: absolute;
+    visibility: hidden;
+}
+
+#mainPane:not(.is-actions-folded) #actions .actions-more {
+    display: none;
+}
+
+#actions .actions-more button {
+    width: 36px;
+    padding: 0;
+    background-image: none;
+}
+
+#actions .actions-more button::before {
+    content: "";
+    width: 16px;
+    height: 16px;
+    background: currentColor;
+    -webkit-mask: url(images/icons/more.svg) center / contain no-repeat;
+    mask: url(images/icons/more.svg) center / contain no-repeat;
+}
+
+/* 上に残すのは見出しの帯だけにして、タブの行は本文と一緒に流す */
+body.evo-shell.is-phone #mainPane .dynamic-tab-pane-control:not(.dynamic-tab-pane-control .dynamic-tab-pane-control) > .tab-row {
+    position: relative;
+    top: 0;
+    padding-inline-end: 0;
+}
+
+/* メニューの項目は、指で押せる高さにする */
+body.is-phone .contextMenu .cntxMnuItem {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: 40px;
+}

@@ -641,6 +641,67 @@
         return text.width > 0 && actions.offsetWidth > 0 && textEnd + actions.offsetWidth + 24 > pane.clientWidth;
     }
 
+    // スマートフォンの幅（sidebar.js の is-phone）で、見出しとボタンの列が 1 行に並ばないとき、主なボタン（.primary。無ければ先頭）のほかを「…」のメニューにまとめる。
+    // 項目は、ボタンの列にある元のボタンを押す。元のボタンは narrow.css が見えなくするだけなので、プラグインが隠したり変えたりしたものもそのまま映る
+    function foldActions(pane, actions) {
+        pane.classList.remove('is-actions-folded');
+        const list = actions && actions.querySelector('ul.actionButtons');
+        const more = list && list.querySelector(':scope > .actions-more');
+        if (!list || !document.body.classList.contains('is-phone')) {
+            if (more) {
+                more.remove();
+            }
+            return;
+        }
+        const buttons = Array.from(list.children).filter(function (li) {
+            return li !== more && isVisible(li);
+        });
+        const main = buttons.find(li => li.classList.contains('primary')) || buttons[0];
+        list.querySelectorAll(':scope > .is-main').forEach(li => li.classList.remove('is-main'));
+        if (main) {
+            main.classList.add('is-main');
+        }
+        pane.classList.add('is-actions-measuring');
+        const fold = buttons.length > 1 && isActionsCrowded(pane, actions);
+        pane.classList.remove('is-actions-measuring');
+        if (fold && !more) {
+            list.appendChild(createMoreButton(list));
+        }
+        pane.classList.toggle('is-actions-folded', fold);
+    }
+
+    function createMoreButton(list) {
+        const li = document.createElement('li');
+        const button = document.createElement('button');
+        li.className = 'actions-more';
+        button.type = 'button';
+        button.title = EvoShell.moreActionsLabel;
+        button.setAttribute('aria-label', EvoShell.moreActionsLabel);
+        button.setAttribute('aria-haspopup', 'menu');
+        button.setAttribute('aria-expanded', 'false');
+        // 開いているときに押すと、メニューは mousedown で先に閉じる。同じ 1 回の押し下げで開き直さない
+        let wasOpen = false;
+        button.addEventListener('pointerdown', function () {
+            wasOpen = button.getAttribute('aria-expanded') === 'true';
+        });
+        button.addEventListener('click', function (e) {
+            // document まで届くと、「どこかを押すと閉じる」（context-menu.js）が開いたばかりのメニューを閉じる
+            e.stopPropagation();
+            if (wasOpen) {
+                wasOpen = false;
+                return;
+            }
+            const items = Array.from(list.children).filter(function (item) {
+                return item !== li && !item.classList.contains('is-main') && isVisible(item);
+            }).map(item => item.querySelector('a, button, input')).filter(Boolean);
+            window.EvoContextMenu.openItems(document.getElementById('mainPane'), items.map(function (el) {
+                return { label: (el.textContent || el.value || '').trim(), onSelect: () => el.click() };
+            }), { anchor: button, opener: button, label: EvoShell.moreActionsLabel });
+        });
+        li.appendChild(button);
+        return li;
+    }
+
     function syncActions() {
         const pane = document.getElementById('mainPane');
         if (!pane) {
@@ -650,7 +711,8 @@
         // 縦のスクロールバーの有無で切り替わりを繰り返さないよう、スクロールバーを含む幅で決める
         pane.classList.toggle('is-narrow', pane.offsetWidth < NARROW_PANE);
         pane.style.setProperty('--shell-pane-width', pane.clientWidth + 'px');
-        pane.classList.toggle('is-actions-below', isActionsCrowded(pane, actions));
+        foldActions(pane, actions);
+        pane.classList.toggle('is-actions-below', !document.body.classList.contains('is-phone') && isActionsCrowded(pane, actions));
         pane.style.setProperty('--shell-actions-width', (actions ? actions.offsetWidth : 0) + 'px');
         pane.style.setProperty('--shell-actions-height', (actions ? actions.offsetHeight : 0) + 'px');
     }
@@ -1033,6 +1095,7 @@
     const EvoShell = {
         // header.inc.phpが言語別メッセージで上書きする
         unsavedMessage: 'Your changes are not saved. Continue?',
+        moreActionsLabel: 'More actions',
         networkErrorMessage: 'The request failed, so it is not known whether your changes were saved. What you entered is still on this screen. Check your connection and save again.',
         sessionExpiredMessage: 'Your session has expired, so your changes were not saved. What you entered is still on this screen. Log in to the manager in another tab, come back to this screen and save again.',
         saveRejectedMessage: 'This screen could not save. Its permission to save is no longer valid, for example because you logged in again. What you entered is still on this screen. Log in to the manager in another tab, come back to this screen and save again.',

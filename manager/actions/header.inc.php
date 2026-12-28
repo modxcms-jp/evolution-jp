@@ -76,6 +76,7 @@ require_once MODX_MANAGER_PATH . 'media/browser/evo/lib/BrowserModules.php';
 
         if (window.EvoShell) {
             EvoShell.unsavedMessage = <?= js_literal(lang('warning_not_saved')) ?>;
+            EvoShell.moreActionsLabel = <?= js_literal(lang('more_actions')) ?>;
             EvoShell.closeLabel = <?= js_literal(lang('close')) ?>;
             EvoShell.networkErrorMessage = <?= js_literal(lang('shell_network_error')) ?>;
             EvoShell.sessionExpiredMessage = <?= js_literal(lang('shell_session_expired')) ?>;

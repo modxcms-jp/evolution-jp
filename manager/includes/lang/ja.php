@@ -1079,6 +1079,7 @@ return [
     "shell_session_renewed" => 'ログインし直しました。もう一度保存してください。',
     "show_password" => 'パスワードを表示',
     "sidebar" => 'サイドバー',
+    "more_actions" => 'その他の操作',
     "show_sidebar" => 'サイドバーを表示',
     "activity_bar" => 'アクティビティバー',
     "command_palette" => 'コマンドパレット',

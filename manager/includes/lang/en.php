@@ -1077,6 +1077,7 @@ return [
     "shell_session_renewed" => 'You are logged in again. Please save once more.',
     "show_password" => 'Show password',
     "sidebar" => 'Sidebar',
+    "more_actions" => 'More actions',
     "show_sidebar" => 'Show sidebar',
     "activity_bar" => 'Activity bar',
     "command_palette" => 'Command palette',
