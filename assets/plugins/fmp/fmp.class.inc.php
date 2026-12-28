@@ -357,7 +357,7 @@ class ForgotManagerPassword
                 '*',
                 '[+prefix+]user_attributes',
                 sprintf("internalKey='%s'", $user_id),
-                null,
+                '',
                 1
             )
         );

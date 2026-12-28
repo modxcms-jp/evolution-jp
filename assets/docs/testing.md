@@ -28,11 +28,11 @@ docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/app -w /app composer:2 install
 docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/w -w /w php:7.4-cli vendor/bin/phpunit
 ```
 
-`php:7.4-cli` を `php:8.5-cli` などに替えれば、ほかの版でも動かせる。
+`php:7.4-cli` を `php:8.4-cli` などに替えれば、ほかの版でも動かせる。`php:8.6-cli` は mbstring を含まず PHPUnit が起動しないので、`manager/docker/Dockerfile` の `FROM` を変えてビルドしたイメージ（`.claude/skills/adaptive-validation-runner/references/environment.md` の「ほかの PHP の版で検証するとき」）を `--entrypoint php` で使う。
 
 - PHPUnit は 9.6 系。9.6 は Life Support（新しい PHP に合わせる変更だけ。バグ修正は 2024-02 で終了）で、PHP 7.3 以上が対象。`composer.json` の `config.platform.php` を 7.4.33 にして lock を作る。上げる先は 12（PHP 8.3 以上）で、そのとき `@dataProvider` を `#[DataProvider]` の属性に替える。PHP 8.3 への引き上げ（#2115）の後に行う
 - テストのコードも PHP 7.4 で動く書き方にする（`match`・名前付き引数・属性など PHP 8 の構文は使わない）。data provider は `public static function`
-- CI は `.github/workflows/phpunit.yml`。すべての PR と main への push で、下限（7.4）と上限（8.5）の 2 本を回す
+- CI は `.github/workflows/phpunit.yml`。すべての PR と main への push で、下限（7.4）と上限（8.6）の 2 本を回す
 - PHP の警告・非推奨・notice は例外になり、テストが失敗する（`phpunit.xml.dist` の `convert*ToExceptions`）
 
 ### 置き場所と書き方
@@ -60,7 +60,7 @@ docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/w -w /w php:7.4-cli vendor/bin
 
 ### いつ流すか
 
-- CI では、`nightly-validation.yml` の `install-smoke` の 2 本（標準の組み合わせと、下限の PHP 7.4・MySQL 5.7）で、夜間に流れる。期待値は 1 つで、どちらの版でも同じ出力になることも確かめている
+- CI では、`nightly-validation.yml` の `install-smoke` の 3 本（標準の組み合わせ、下限の PHP 7.4・MySQL 5.7、上限の PHP 8.6）で、夜間に流れる。期待値は 1 つで、どの版でも同じ出力になることも確かめている
 - PR ごとには流れない。パーサー（`manager/includes/document.parser.class.inc.php`・`manager/includes/extenders/ex_modifiers.php`・`manager/includes/traits/` など、タグの展開に関わるコード）を変える PR は、手元で流してから出す
 - フィクスチャを `--update` で変えた PR は、ワークフローの `paths`（`.github/validation/**`）に当たるので、CI でも流れる
 
@@ -149,7 +149,7 @@ node .github/validation/tag-regression.js --clean
 - `.github/validation/db-regression.php`: 流すスクリプト。ケースもここに書く
 - `.github/validation/db-regression/expected.json`: 期待値。1 行が 1 ケース
 
-検証環境にサイトを入れたあと、app コンテナの中で流す。CI では `nightly-validation.yml` の `install-smoke` の 2 本で流れる。`manager/includes/extenders/dbapi/` を変える PR は、手元で流してから出す。
+検証環境にサイトを入れたあと、app コンテナの中で流す。CI では `nightly-validation.yml` の `install-smoke` の 3 本で流れる。`manager/includes/extenders/dbapi/` を変える PR は、手元で流してから出す。
 
 ```
 docker exec -w /var/www/html <名前>-app php .github/validation/db-regression.php

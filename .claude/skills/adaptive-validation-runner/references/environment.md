@@ -176,7 +176,7 @@ EVO_VALIDATE_NAME=<名前> EVO_BIND_IP=<アドレス> NODE_PATH=<work>/pw/node_m
 
 ## ほかの PHP の版で検証するとき
 
-標準の版（`manager/docker/Dockerfile` の `FROM`）以外で確かめるときは、Dockerfile を作業用ディレクトリ（リポジトリの外）へコピーし、`FROM` だけ変えてビルドする。関数単体の確認なら、公式イメージ（`php:<版>-cli`）で足りる。
+標準の版（`manager/docker/Dockerfile` の `FROM`）以外で確かめるときは、Dockerfile を作業用ディレクトリ（リポジトリの外）へコピーし、`FROM` だけ変えてビルドする。関数単体の確認なら、公式イメージ（`php:<版>-cli`）で足りる。ただし `php:8.6-cli` は mbstring を含まないので、`mb_*` を使う確認と PHPUnit は、下の手順でビルドしたイメージで行う。
 
 ```bash
 sed '1s/.*/FROM php:8.5-apache/' manager/docker/Dockerfile > <work>/Dockerfile.8.5
@@ -186,7 +186,7 @@ docker run --rm --entrypoint php <イメージ名> -m          # 拡張がそろ
 
 検証環境（compose）をその版で立てるときは、Dockerfile を作業ツリーの `temp/`（git の管理の外）に作り、そのパスを `EVO_DOCKERFILE` に渡す（`EVO_DOCKERFILE=temp/Dockerfile.8.5 docker compose -f compose.yml -f .github/validation/compose.validation.yml up -d --build`）。ビルドの基準（リポジトリのルート）の外に置くと、新しい Docker Compose はビルドの途中で読み込みの許可を求めて止まる（`additional privileges requested: pass "--allow=fs.read=…"`）。
 
-夜間の CI（`.github/workflows/nightly-validation.yml`）は、同じ仕組みで PHP 7.4・MySQL 5.7 の下限を確かめる。ビルド引数のユーザー ID・グループ ID は `EVO_UID`・`EVO_GID`、マウントするディレクトリは `EVO_SITE_DIR`（配布 zip を展開した場所など）で変えられる（`.github/validation/compose.validation.yml` の冒頭）。
+夜間の CI（`.github/workflows/nightly-validation.yml`）は、同じ仕組みで、下限（PHP 7.4・MySQL 5.7）と上限（PHP 8.6）を確かめる。ビルド引数のユーザー ID・グループ ID は `EVO_UID`・`EVO_GID`、マウントするディレクトリは `EVO_SITE_DIR`（配布 zip を展開した場所など）で変えられる（`.github/validation/compose.validation.yml` の冒頭）。
 
 - **PHP 8.5 以降**: OPcache は PHP 本体に組み込まれ、`docker-php-ext-install opcache` は失敗する（`cp: cannot stat 'modules/*'`）。Dockerfile は OPcache が読み込まれていないときだけビルドするので、`FROM` を変えるだけで通る
 - **PHP 7.4（`php:7.4-apache`、Debian 11）**: apt のリポジトリがアーカイブへ移り、`deb.debian.org` のままでは `apt-get install` が 404 で止まる。コピーした Dockerfile の `FROM` の直後に、取得先をアーカイブへ向ける行を足す

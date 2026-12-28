@@ -28,8 +28,8 @@ env:
 
 jobs:
   # 新規インストール → 公開側の表示 → ログイン → スモーク → health:check → migrate:status → タグの展開と db() の戻り値の回帰テスト。
-  # 最新の組み合わせと、動作要件の下限（PHP 7.4・MySQL 5.7）を 1 本ずつ。
-  # インストールの道は分けて受け持つ: standard とアップグレードは php evo.php install、lower-bound と配布 zip は Web のインストーラー（--web）
+  # 標準の組み合わせと、動作要件の下限（PHP 7.4・MySQL 5.7）・上限（PHP 8.6）を 1 本ずつ。
+  # インストールの道は分けて受け持つ: standard・upper-bound とアップグレードは php evo.php install、lower-bound と配布 zip は Web のインストーラー（--web）
   install_smoke:
     name: install-smoke (${{ matrix.name }})
     runs-on: ubuntu-latest
@@ -46,6 +46,10 @@ jobs:
             php: '7.4'
             db: mysql:5.7
             install: '--web'
+          - name: upper-bound
+            php: '8.6'
+            db: mariadb:11
+            install: ''
     env:
       EVO_PHP_VERSION: ${{ matrix.php }}
       EVO_DB_IMAGE: ${{ matrix.db }}
@@ -68,11 +72,11 @@ jobs:
         run: bash .github/validation/ci-verify.sh
 
       # タグの展開の回帰テスト（フィクスチャは .github/validation/tag-regression/。assets/docs/testing.md）。
-      # 期待値は 1 つで、最新の組み合わせと下限の両方が同じ出力になることも確かめる
+      # 期待値は 1 つで、どの組み合わせでも同じ出力になることも確かめる
       - name: Tag regression
         run: node .github/validation/tag-regression.js
 
-      # db() の戻り値の回帰テスト（assets/docs/testing.md）。期待値は 1 つで、最新の組み合わせと下限の両方で同じになることも確かめる
+      # db() の戻り値の回帰テスト（assets/docs/testing.md）。期待値は 1 つで、どの組み合わせでも同じになることも確かめる
       - name: DB regression
         run: docker exec -w /var/www/html "${EVO_VALIDATE_NAME}-app" php .github/validation/db-regression.php
 

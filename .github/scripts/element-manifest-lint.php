@@ -653,7 +653,9 @@ function selfCheckProperties(array &$violations): void
     expect($violations, 'placeholder-not-effective', EvoElementProperties::effective(['p' => $normal], []) === []);
     // 画面: 既定値の無い欄は placeholder を出し、無ければ「未設定」。触らずに送る値は空で、設定値にならない
     $control = new ReflectionMethod('EvoElementPropertiesForm', 'control');
-    $control->setAccessible(true);
+    if (PHP_VERSION_ID < 80100) {
+        $control->setAccessible(true);
+    }
     $html = $control->invoke(null, 'p', $normal, null, null, 'prop-value-1', false);
     expect($violations, 'placeholder-rendered', strpos($html, 'placeholder="ph"') !== false && strpos($html, 'value=""') !== false, $html);
     $html = $control->invoke(null, 'p', ['label' => 'P'], null, null, 'prop-value-1', false);
@@ -671,12 +673,16 @@ function selfCheckProperties(array &$violations): void
     $odd = EvoElementProperties::decode(EvoElementProperties::encode([], ['g' => ['label' => 'G', 'group' => ['x'], 'placeholder' => ['y']]]));
     expect($violations, 'group-array-not-written', !isset($odd['definitions']['g']['group']) && !isset($odd['definitions']['g']['placeholder']));
     $control = new ReflectionMethod('EvoElementPropertiesForm', 'control');
-    $control->setAccessible(true);
+    if (PHP_VERSION_ID < 80100) {
+        $control->setAccessible(true);
+    }
     $html = $control->invoke(null, 'p', ['label' => 'R', 'type' => 'list', 'options' => ['', 'x']], 'x', 'x', 'prop-value-1', false);
     expect($violations, 'empty-option-label', strpos($html, '> element_prop_empty</label>') !== false, $html);
     // 画面: group が変わるところで小見出し（h3.settings-section）と表を分ける。group の無い行は小見出しなし
     $sections = new ReflectionMethod('EvoElementPropertiesForm', 'definitionSections');
-    $sections->setAccessible(true);
+    if (PHP_VERSION_ID < 80100) {
+        $sections->setAccessible(true);
+    }
     $info = ['state' => 'definitions', 'values' => [], 'definitions' => [
         'a' => ['label' => 'A'],
         'b' => ['label' => 'B', 'group' => '表示'],
@@ -725,7 +731,9 @@ function selfCheckProperties(array &$violations): void
 function selfCheckFormRoundTrip(array &$violations): void
 {
     $control = new ReflectionMethod('EvoElementPropertiesForm', 'control');
-    $control->setAccessible(true);
+    if (PHP_VERSION_ID < 80100) {
+        $control->setAccessible(true);
+    }
     $cases = [
         'list-no-default-not-listed' => [['label' => 'L', 'type' => 'list', 'options' => ['p', 'q']], 'z', true],
         'list-no-default-unset' => [['label' => 'L', 'type' => 'list', 'options' => ['p', 'q']], null, false],
