@@ -231,21 +231,22 @@ function webAlert($msg)
     );
 }
 
+// 送られたロールを付けてよいか。管理者でない人は、今のロールのままか、ほかの人（新規を含む）に渡せるロールだけ
 function verifyPermission()
 {
     if (manager()->isAdmin()) {
         return true;
     }
-    if (userformv_int('role') !== 1) {
+    $userid = saveUserMode() === 'new' ? 0 : post_intvar('userid');
+    $role = userformv_int('role');
+    if ($userid && $role === (int)role_byuserid($userid)) {
         return true;
     }
-    if (!evo()->hasPermission('edit_role') || !evo()->hasPermission('save_role')) {
+    if ($userid === (int)evo()->getLoginUserID()) {
         return false;
     }
-    if (!evo()->hasPermission('delete_role') || !evo()->hasPermission('new_role')) {
-        return false;
-    }
-    return true;
+    // 0（ロールなし）は権限を持たない。新規でロールを選んでいないことは roleExists() が知らせる
+    return $role === 0 || manager()->canGrantRole(manager()->getMgrPermissions($role));
 }
 
 function userid_byname($newusername)

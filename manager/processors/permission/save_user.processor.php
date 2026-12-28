@@ -28,8 +28,7 @@ if (!validDates()) {
 
 // verify admin security
 if (!verifyPermission()) {
-    // Check to see if user tried to spoof a "1" (admin) role
-    webAlert('Illegal attempt to create/modify administrator by non-administrator!');
+    webAlert(lang('user_role_not_grantable'));
     exit;
 }
 

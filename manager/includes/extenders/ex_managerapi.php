@@ -1286,6 +1286,101 @@ class ManagerAPI
     }
 
     /**
+     * 値が 1 の権限のうち、ログイン中の人が持たないものを 0 にする（管理者でない人だけ。管理者なら何も変えない）。
+     * 権限でないキー（name・description など）は触らない。DB には触れない。使う場所はロールの保存の処理
+     *
+     * @param array $permissions 権限名 => 値（1 か 0）。ほかのキーを含んでよい
+     * @return array{permissions: array, removed: string[]} 外した後の配列と、外した権限名
+     */
+    public function limitRolePermissions(array $permissions): array
+    {
+        $removed = [];
+        if (!$this->isAdmin()) {
+            foreach ($this->permissionsNotHeld($permissions) as $permission) {
+                $permissions[$permission] = 0;
+                $removed[] = $permission;
+            }
+        }
+        return ['permissions' => $permissions, 'removed' => $removed];
+    }
+
+    /**
+     * ロールを人に渡せるか（値が 1 の権限を、ログイン中の人がすべて持つか）。管理者はすべて渡せる。
+     * 管理者でない人には、行が空なら false。DB には触れないので、一覧は読んだ行をそのまま渡す。
+     * 使う場所はユーザーの保存の処理・編集画面のロールの選択肢
+     *
+     * @param array $role user_roles の 1 行
+     */
+    public function canGrantRole(array $role): bool
+    {
+        if ($this->isAdmin()) {
+            return true;
+        }
+        return $role !== [] && $this->permissionsNotHeld($role) === [];
+    }
+
+    /**
+     * ロールを保存・削除してよいか。管理者でない人は、自分のロールと、渡せないロールが false。
+     * 使う場所はロールの保存・削除の処理と編集画面
+     *
+     * @param array $role user_roles の 1 行
+     */
+    public function canEditRole(array $role): bool
+    {
+        if ($this->isAdmin()) {
+            return true;
+        }
+        if ((int)($role['id'] ?? 0) === (int)sessionv('mgrRole')) {
+            return false;
+        }
+        return $this->canGrantRole($role);
+    }
+
+    /**
+     * 管理ユーザーを変更・削除してよいか。管理者でない人は、ほかの人については、相手の今のロールを渡せるときだけ true。
+     * 自分は true（ロールと所属は、ユーザーの保存の処理がそれぞれ守る）。相手のロールの行が無ければ true。
+     * 使う場所はユーザーの保存・削除の処理、編集画面、一覧
+     *
+     * @param int|null $roleId 相手のロール。渡さなければ user_attributes から読む
+     */
+    public function canManageUser(int $userId, ?int $roleId = null): bool
+    {
+        if ($this->isAdmin() || $userId === (int)evo()->getLoginUserID()) {
+            return true;
+        }
+        if ($roleId === null) {
+            $roleId = (int)db()->getValue(
+                db()->select('role', '[+prefix+]user_attributes', sprintf('internalKey=%d', $userId))
+            );
+        }
+        // 一覧が行ごとに呼ぶので、ロールの行はリクエストの中で 1 回だけ読む
+        static $roles = [];
+        if (!isset($roles[$roleId])) {
+            $roles[$roleId] = $this->getMgrPermissions($roleId);
+        }
+        return $roles[$roleId] === [] || $this->canGrantRole($roles[$roleId]);
+    }
+
+    /**
+     * 値が 1 の権限のうち、ログイン中の人が持たないもの
+     *
+     * @return string[]
+     */
+    private function permissionsNotHeld(array $permissions): array
+    {
+        $notHeld = [];
+        foreach ($permissions as $permission => $value) {
+            if (in_array($permission, ['id', 'name', 'description'], true) || (int)$value !== 1) {
+                continue;
+            }
+            if (!hasPermission($permission)) {
+                $notHeld[] = $permission;
+            }
+        }
+        return $notHeld;
+    }
+
+    /**
      * 操作に必要なロールの権限を、OPERATION_PERMISSIONS の表から引いて判定する。
      * 操作の名前は表のキー（'document.move' など）。表は権限の組み合わせだけを持つので、
      * 範囲・文書グループが要る操作は、呼ぶ側が canAccessDocument() などを合わせる
