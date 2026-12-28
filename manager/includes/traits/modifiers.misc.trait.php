@@ -46,7 +46,7 @@ trait ModifiersMiscTrait
                 }
                 $_ = explode(',', $opt);
                 $c = count($_);
-                $i = $value + $c;
+                $i = (int)$value + $c;
                 $i = $i % $c;
                 return $_[$i];
             case 'takeval':
@@ -55,7 +55,7 @@ trait ModifiersMiscTrait
                 if (!is_numeric($idx)) {
                     return $value;
                 }
-                return $arr[$idx];
+                return $arr[$idx] ?? '';
             case 'getimage':
                 return $this->includeMdfFile('getimage');
             case 'nicesize':

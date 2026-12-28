@@ -15,6 +15,7 @@ trait ModifiersConditionTrait
             case 'eq':
             case 'is':
             case 'equals':
+            case '==':
                 $this->addCondition((int)($value == $opt));
                 break;
             case 'neq':
@@ -23,10 +24,14 @@ trait ModifiersConditionTrait
             case 'isnot':
             case 'isnt':
             case 'not':
+            case '!=':
+            case '!==':
+            case '<>':
                 $this->addCondition((int)($value != $opt));
                 break;
             case '%':
-                $this->addCondition((int)($value % $opt == 0));
+                $divisor = (int)$opt;
+                $this->addCondition((int)($divisor !== 0 && (int)$value % $divisor === 0));
                 break;
             case 'isempty':
                 $this->addCondition((int)empty($value));
@@ -60,6 +65,18 @@ trait ModifiersConditionTrait
             case 'islowerthan':
             case 'islt':
                 $this->addCondition((int)($value < $opt));
+                break;
+            case '!<=':
+                $this->addCondition((int)!($value <= $opt));
+                break;
+            case '!>=':
+                $this->addCondition((int)!($value >= $opt));
+                break;
+            case '!<':
+                $this->addCondition((int)!($value < $opt));
+                break;
+            case '!>':
+                $this->addCondition((int)!($value > $opt));
                 break;
             case 'find':
                 $this->addCondition((int)(strpos($value, $opt) !== false));
@@ -108,7 +125,7 @@ trait ModifiersConditionTrait
                     break;
                 }
                 $_ = getimagesize($path);
-                $this->addCondition((int)$_[0]);
+                $this->addCondition($_ ? (int)$_[0] : 0);
                 break;
             case 'regex':
             case 'preg':
@@ -154,7 +171,9 @@ trait ModifiersConditionTrait
                 $c = count($raw);
                 for ($m = 0; $m < $c; $m++) {
                     $mi = explode('=', $raw[$m], 2);
-                    $map[$mi[0]] = $mi[1];
+                    if (isset($mi[1])) {
+                        $map[$mi[0]] = $mi[1];
+                    }
                 }
                 return $this->selectValue($value, $map);
         }

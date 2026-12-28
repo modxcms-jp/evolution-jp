@@ -52,7 +52,6 @@ evo()->filter($n)->apply('%', 2)->then('偶数')->else('奇数')->get();
 
 - 独自の修飾子は、小文字の名前で登録する。探す前に名前を小文字にするので、`addFilter()`・チャンク・ファイルの名前に大文字があると見つからない（DB のスニペットだけは、DB が大文字と小文字を区別せずに探すので見つかる）。タグと同じ。`_` を省けるのは組み込みだけで、`my_filter` は `myFilter()` では呼べない
 - 見つかった名前と同じ独自の修飾子があれば、組み込みより先に動く（タグと同じ）
-- `url_decode()` は、その名前の独自の修飾子が無ければ `urldecode` になる
 - `id()` と、その省略形の数字だけの名前は使えない。読む項目をタグの名前（`[*pagetitle:id(5)*]` の `pagetitle`）で決める修飾子なので、`evo()->filter(5)->pagetitle()` と書く
 - `apply()` の名前に、利用者の入力を渡さない。サイトのどのスニペットでも呼べる
 
@@ -75,7 +74,7 @@ evo()->filter($n)->apply('%', 2)->then('偶数')->else('奇数')->get();
 - 同じ名前の独自の修飾子が動くときは、この形を受けない
 - `nl2br(false)`・`base64_decode(false)` の `false` は、タグの `false` という文字と同じ意味になる
 - `math`・`calc` の式は、数・`+-*/%().`・空白と、値を差し込む記号（`?`・`%s`・`{value}`・`[+value+]`・`[+output+]`）だけを受ける。式は `eval` で計算するため。負の値は `(-5)` の形で差し込む
-- `then`・`else`・`tpl`・`eachtpl`・`ifnotempty` の引数では、`%s`・`{value}`・`[+value+]`・`[+output+]` が値に置き換わる。これはタグの展開ではないので、`filter()` でも働く。`filter()` では 1 回だけ置き換え、差し込んだ値の中の `%s` などはそのまま残る（タグでは、値の中の記号も置き換わることがある）
+- `then`・`else`・`tpl`・`eachtpl`・`ifnotempty` の引数では、`%s`・`{value}`・`[+value+]`・`[+output+]` が値に置き換わる。これはタグの展開ではないので、`filter()` でも働く。置き換えは 1 回だけで、差し込んだ値の中の `%s` などはそのまま残る（タグでも同じ）。タグの `ifnotempty` だけは `evo()->parseText()` で差し込み、`[+value:ucase+]` のように修飾子を付けた記号も読む
 
 ### 条件
 
@@ -91,9 +90,11 @@ evo()->filter($n)->apply('%', 2)->then('偶数')->else('奇数')->get();
 | `InvalidArgumentException` | 受けない形の引数、文字列にできないオブジェクト、`math` の式に使えない文字 |
 | `LogicException` | 配列・オブジェクトになった値（`json_decode` の結果）に続けて修飾子を当てた、または文字列にしようとした |
 | `ParseError` | `math`・`calc` の式が正しくない（`?+` など） |
-| `DivisionByZeroError` | `math`・`calc` の式で 0 で割った。PHP 7.4 では `%` のときだけで、`/` は警告になり、結果は `INF` などになる |
+| `DivisionByZeroError` | `math`・`calc` の式で 0 で割った（`/` と `%`。どの PHP の版でも同じ） |
 
 `BadMethodCallException` と `InvalidArgumentException` は `LogicException` の子なので、分けて捕まえるときは先に書く。`ParseError` と `DivisionByZeroError` は `Exception` ではなく `Error` の子。独自の修飾子が投げた例外はそのまま届く。捕まえたあとも、元のチェーンとページのタグの解析は続けて使える。
+
+タグの `math`・`calc` は、式の誤りでも例外を投げず、結果を空にして、システムログに警告（`source` は `Modifier Execution Error`）を残す。
 
 `readfile`・`is_file` などのファイル系の修飾子は、許さないファイルのとき `exit` で止まることがある。利用者の入力を値やパスとして渡さない。
 

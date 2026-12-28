@@ -50,17 +50,6 @@ trait ModifiersStringTrait
                 } else {
                     $params = '';
                 }
-                if (!strpos($params, '<br>') === false) {
-                    $value = preg_replace(
-                        '@<br[ /]*>@',
-                        "\n",
-                        preg_replace(
-                            '@(<br[ /]*>)\n@',
-                            '$1',
-                            $value
-                        )
-                    );
-                }
                 return remove_tags($value, $params);
             case 'urlencode':
             case 'url_encode':
@@ -73,9 +62,10 @@ trait ModifiersStringTrait
                     $opt = false;
                 }
                 return base64_decode($value, $opt);
-            case 'addslashes':
             case 'urldecode':
             case 'url_decode':
+                return urldecode($value);
+            case 'addslashes':
             case 'rawurlencode':
             case 'rawurldecode':
             case 'base64_encode':
@@ -140,7 +130,7 @@ trait ModifiersStringTrait
                     )
                 );
             case 'strpos':
-                if ($opt != 0 && empty($opt)) {
+                if ($opt === '') {
                     return $value;
                 }
                 return $this->strpos($value, $opt);
@@ -150,7 +140,7 @@ trait ModifiersStringTrait
             case 'wrap_text':
                 $width = preg_match('/^[1-9][0-9]*$/', $opt) ? $opt : 70;
                 if (evo()->config('manager_language') !== 'ja') {
-                    return wordwrap($value, $width, "\n", true);
+                    return $this->wrapWords($value, $width);
                 }
                 $chunk = [];
                 $bt = '';
@@ -251,10 +241,11 @@ trait ModifiersStringTrait
                 }
                 break;
             case 'number_format':
-                if ($opt == '') {
-                    $opt = 0;
+                // 「要相談」のように数で始まらない値は、0 にせずそのまま出す
+                if (!preg_match('/^\s*[+-]?\.?[0-9]/', $value)) {
+                    return $value;
                 }
-                return number_format($value, $opt);
+                return number_format((float)$value, (int)$opt);
             case 'money_format':
                 setlocale(LC_MONETARY, setlocale(LC_TIME, 0));
                 if ($value !== '') {
@@ -281,7 +272,7 @@ trait ModifiersStringTrait
                 }
                 return nl2br(
                     $value,
-                    (evo()->config('mce_element_format') === 'html')
+                    (evo()->config('mce_element_format') === 'xhtml')
                 );
             case 'ltrim':
             case 'rtrim':
@@ -297,6 +288,19 @@ trait ModifiersStringTrait
                 return $this->$cmd($value);
         }
         return $value;
+    }
+
+    // $width 文字までで折る。空白があればそこで、空白の無い長い並びは途中で切る。
+    // wordwrap() はバイト数で数えるので、多バイトの文字を 1 バイトの文字に置き換えて折り、あとで戻す
+    private function wrapWords($value, $width)
+    {
+        $pattern = '/[^\x00-\x7e]/u';
+        preg_match_all($pattern, $value, $chars);
+        $wrapped = wordwrap(preg_replace($pattern, "\x7f", $value), $width, "\n", true);
+        $i = 0;
+        return preg_replace_callback('/\x7f/', function () use ($chars, &$i) {
+            return $chars[0][$i++];
+        }, $wrapped);
     }
 
     // limit・trim_to の本体。$len が正なら先頭から、負なら末尾から切り出して $suffix を足す。値が $len より短いときは足さない。
