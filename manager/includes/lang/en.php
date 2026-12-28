@@ -1189,6 +1189,7 @@ return [
     "udperms_allowroot_title" => 'Allow root',
     "udperms_message" => 'Control access to Resources via User Groups and Resource Groups.',
     "udperms_title" => 'Use access permissions',
+    "udperms_admin_only_note" => 'Only an administrator can change this setting.',
     "unable_set_link" => 'Unable to set the link!',
     "unable_set_parent" => 'Unable to set new parent!',
     "unauthorizedpage_message" => 'Enter a published and publicly accessible Resource ID to redirect Users to when requesting a secured/unauthorized Resource.',

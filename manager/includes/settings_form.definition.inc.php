@@ -515,7 +515,16 @@ return [
                         'key' => 'use_udperms',
                         'type' => 'yesno',
                         'label' => lang('udperms_title'),
-                        'desc' => lang('udperms_message'),
+                        // 文書グループの機能の切り替えは管理者だけ（保存の処理も飛ばす）
+                        'disabled' => static function () {
+                            return !manager()->isAdmin();
+                        },
+                        'desc' => static function () {
+                            $desc = lang('udperms_message');
+                            return manager()->isAdmin()
+                                ? $desc
+                                : $desc . '<br />' . hsc(lang('udperms_admin_only_note'));
+                        },
                     ],
                     [
                         'key' => 'udperms_allowroot',

@@ -1191,6 +1191,7 @@ return [
     "udperms_allowroot_title" => 'ルートの使用許可',
     "udperms_message" => '会員制サイトや、編集できるページをグループで分けたいときに使います。「はい」にすると、初期状態ではすべてのリソースを編集できるのは Administrator ロールのユーザーだけになります。<br />権限は<a href="index.php?a=40" target="_self">グループ管理</a>で設定します。ユーザーグループとリソースグループを作って関連付け、ユーザーとリソースをそれぞれのグループに割り当ててください。',
     "udperms_title" => 'グループ管理機能を使用',
+    "udperms_admin_only_note" => 'この設定は管理者だけが変更できます。',
     "unable_set_link" => 'リンクを設定できません。',
     "unable_set_parent" => '新しい親リソースを設定できません。',
     "unauthorizedpage_message" => '権限のないリソースにアクセスしたときに表示するリソースのIDです。<br /><strong>※非公開またはウェブユーザー限定のリソースは指定できません。</strong>',
