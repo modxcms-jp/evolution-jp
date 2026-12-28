@@ -43,7 +43,7 @@ function iconSettings()
     if (evo()->hasPermission('settings')) {
         $ph['imgsrc'] = manager_style_image_file('icons/large/settings.svg');
         $ph['action'] = 'index.php?a=17';
-        $ph['title'] = lang('global_settings');
+        $ph['title'] = lang('system_settings');
         $modx->setPlaceholder('iconSettings', $modx->parseText(icontpl(), $ph));
     }
 }

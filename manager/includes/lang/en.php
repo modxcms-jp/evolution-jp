@@ -374,7 +374,7 @@ return [
     "duplicate_name_found_module" => 'There is already a Module named \'%s\'. Please enter a unique name.',
     "edit" => 'Edit',
     "edit_resource" => 'Edit Resource',
-    "global_settings" => 'Configuration',
+    "system_settings" => 'Configuration',
     "editedon" => 'Edit date',
     "editor_css_path_message" => 'Enter the path to your CSS file that you wish to use within the editor. The best way to enter the path is to enter the path from the root of your server, for example: /assets/site/style.css. If you do not wish to load a style sheet into the editor, leave this field blank.',
     "editor_css_path_title" => 'Path to CSS file',

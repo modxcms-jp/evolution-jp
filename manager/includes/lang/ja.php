@@ -376,7 +376,7 @@ return [
     "duplicate_name_found_module" => 'すでに「%s」があります。別の名前にしてください。',
     "edit" => '編集',
     "edit_resource" => 'リソースを編集',
-    "global_settings" => 'グローバル設定',
+    "system_settings" => 'グローバル設定',
     "editedon" => '更新日時',
     "editor_css_path_message" => 'リッチテキストエディターで使うCSSファイルのパスです（例: /template/style.css）。エディターの既定のままでよければ空にします。',
     "editor_css_path_title" => 'CSSファイルへのパス',

@@ -108,7 +108,7 @@ if (manager()->canOpenRoute(71)) {
 }
 
 if (evo()->hasPermission('settings')) {
-    $src = get_icon(lang('global_settings'), 17, style('icons_settings_large'), lang('global_settings'));
+    $src = get_icon(lang('system_settings'), 17, style('icons_settings_large'), lang('system_settings'));
     $modx->setPlaceholder('SettingsIcon', $src);
 }
 

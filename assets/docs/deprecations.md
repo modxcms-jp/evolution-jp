@@ -752,7 +752,7 @@ PR・Issue: #2287
 | `manager_permissions`・`web_permissions`（値も `User Groups`・`Web User Groups` に変えた） | `user_groups`・`web_user_groups` |
 | `bk_manager` | `backup_restore` |
 | `export_site` | `export_static_html` |
-| `edit_settings` | `global_settings` |
+| `edit_settings` | `system_settings` |
 | `eventlog_viewer` | `system_log`（前からあるキー） |
 | `view_logging` | `manager_actions` |
 | `view_sysinfo` | `system_info` |

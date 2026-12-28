@@ -143,7 +143,7 @@ final class ManagerDashboardCards
                 return [true, $entrance['label'], $entrance['url'], $entrance['icon']];
             }, array_values(EvoElementList::entrances())),
             'dashboard_manage' => [
-                [$can('settings'), lang('global_settings'), 'index.php?a=17', $icon('settings')],
+                [$can('settings'), lang('system_settings'), 'index.php?a=17', $icon('settings')],
                 [manager()->can('user.edit'), lang('manager_users'), 'index.php?a=75', $icon('users')],
                 [manager()->can('webuser.edit'), lang('web_users'), 'index.php?a=99', $icon('users')],
                 [$can('bk_manager'), lang('backup_restore'), 'index.php?a=93', $icon('backup')],

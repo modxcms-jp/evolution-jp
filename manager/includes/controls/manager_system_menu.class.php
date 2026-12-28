@@ -37,7 +37,7 @@ class ManagerSystemMenu
                     'data-evo-confirm' => nl2br(hsc(stripcslashes(lang('confirm_remove_locks')))),
                     'data-evo-confirm-title' => lang('remove_locks'),
                 ]),
-                'edit_settings' => self::item(lang('global_settings'), 17, evo()->hasPermission('settings')),
+                'edit_settings' => self::item(lang('system_settings'), 17, evo()->hasPermission('settings')),
             ]],
             ['label' => lang('reports'), 'items' => [
                 'eventlog_viewer' => self::item(lang('system_log'), 114, evo()->hasPermission('view_eventlog')),
