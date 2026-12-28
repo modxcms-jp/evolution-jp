@@ -26,7 +26,7 @@ echo EvoFieldRow::render([
 - HTML を受けるキー（`label`・`label_extra`・`body`・`help`）は、呼び出し側で出力に合わせてエスケープしてから渡す（利用者の入力・DB や環境から来る値は `hsc()`）。部品は差し込んだ値を再評価しないので、値の中の `[+…+]` はそのまま出る。部品の出力を、あとで `parseText()` などのタグ解析に通す画面（文書の編集画面は大きな tpl に差し込む）は、値を `hsc_for_tpl()` で渡す（`template-system.md`）。言語ファイルとコードの定数の HTML はそのまま渡してよい。
 - 値のセルの HTML が大きい行は、PHP の画面では `ob_start()` と `ob_get_clean()` で HTML を組んで `body` に渡す（`sprintf()` や heredoc で組まない）。
 - 種類ごとの違いは、呼び出し側が配列で表す。部品の中に画面ごとの分岐を足さない。文書の編集画面の値のセルの `.field-inline` の包みは、呼び出し側の `renderFieldTr()`（`manager/actions/document/mutate_content/functions.php`）が行う。
-- 使っている画面: 文書の編集（`renderFieldTr()` 経由）・下書きの公開・グローバル設定とユーザーの設定の表（`EvoSettingsForm`）・システム情報・スタイルガイド・管理ログの検索・サイトの書き出し・バックアップのスナップショット・スニペット・チャンク・プラグイン・テンプレート・モジュール・TV の編集（エレメントの 6 画面）・文書の編集画面の TV の行（`fieldsTV()`。`class` は `mutate-tv-row`）・DocManager の TV の一括変更の表（`assets/modules/docmanager/classes/dm_frontend.class.php` の `renderTemplateVarFields()`）・管理ユーザー・Web ユーザー・プロフィールの編集（プロフィールの行・パスワード・メール・名前・ログインの状態の行は、3 画面が共有する `manager/actions/permission/mutate_user/user_form_rows.php` の関数が部品で出す）・管理ユーザーと Web ユーザーの編集の「ユーザー」タブ（設定の定義）。
+- 使っている画面: 文書の編集（`renderFieldTr()` 経由）・下書きの公開・システム設定とユーザーの設定の表（`EvoSettingsForm`）・システム情報・スタイルガイド・管理ログの検索・サイトの書き出し・バックアップのスナップショット・スニペット・チャンク・プラグイン・テンプレート・モジュール・TV の編集（エレメントの 6 画面）・文書の編集画面の TV の行（`fieldsTV()`。`class` は `mutate-tv-row`）・DocManager の TV の一括変更の表（`assets/modules/docmanager/classes/dm_frontend.class.php` の `renderTemplateVarFields()`）・管理ユーザー・Web ユーザー・プロフィールの編集（プロフィールの行・パスワード・メール・名前・ログインの状態の行は、3 画面が共有する `manager/actions/permission/mutate_user/user_form_rows.php` の関数が部品で出す）・管理ユーザーと Web ユーザーの編集の「ユーザー」タブ（設定の定義）。
 
 ## data-field の決まり
 
@@ -48,8 +48,8 @@ echo EvoFieldRow::render([
 ## 見出しの縦の揃えと見出しの無い行
 
 - 見出しの 1 行目の文字は、値の 1 行目の文字に共通の CSS（`theme-base.css`）でそろえる。値が文字・チェックボックス・ラジオの行は基準線でそろえる。文字を入れる欄（入力欄・セレクト・textarea）のある行は上揃えにし、見出しの上の余白を欄の中の文字の高さに合わせる（textarea の基準線は下端なので、基準線ではそろわない）。複数行の欄でも見出しは上に来る。画面ごとに `padding-top`・`valign` を直書きしない。「文字を入れる欄」は `forms.css` の欄の高さの規則と同じ一覧にする。
-- 設定の表（グローバル設定・要素のプロパティ・プラグインの設定は `class="settings-table"`、ユーザー編集は `class="user-edit-table"`、書き出しは `class="export-table"`）は、全幅・見出しは本文と同じ大きさ（列の幅は `--form-label-width` を 200px に上書きする）・行の間に点線で、`theme-base.css` の同じ規則が決める。セルの余白は 1px に変数 `--field-row-gap`（設定の表は 4px）を足した値。ただし見出しの右は `.field-label` の `--space-3`、文字を入れる欄のある行の見出しの上は揃えの規則が決め、そこにも同じ変数が足されるので、上の揃えは崩れない。設定の表の説明（`EvoSettingsForm` の `desc`）は `help` に入る。
-- 要素の「プロパティ」タブ（`EvoElementPropertiesForm::tab()`）も、グローバル設定と同じ組み方（小見出し `h3.settings-section` ごとに `table.settings-table`）で、行は `EvoFieldRow`。文字の入力欄は、画面ごとの幅も `class="field-fixed-width"` も付けない。要素の編集画面は `form#mutate` だが、`form#mutate` の欄の既定の幅（300px。`common/forms.css` の層 `evo-components`）は層の外の規則に負けるので、設定の表の規則（`.settings-table td input[type=text]`、250px）で決まり、グローバル設定と同じ幅になる。テーマは `form#mutate` の欄の幅を決めない。textarea も画面ごとの幅は直書きせず、`form#mutate` の欄の既定（300px。置き場所は `theme-variables.md` の「フォーム部品」）に従う。セレクトは中身の幅のまま。画面ごとの幅は足さない。
+- 設定の表（システム設定・要素のプロパティ・プラグインの設定は `class="settings-table"`、ユーザー編集は `class="user-edit-table"`、書き出しは `class="export-table"`）は、全幅・見出しは本文と同じ大きさ（列の幅は `--form-label-width` を 200px に上書きする）・行の間に点線で、`theme-base.css` の同じ規則が決める。セルの余白は 1px に変数 `--field-row-gap`（設定の表は 4px）を足した値。ただし見出しの右は `.field-label` の `--space-3`、文字を入れる欄のある行の見出しの上は揃えの規則が決め、そこにも同じ変数が足されるので、上の揃えは崩れない。設定の表の説明（`EvoSettingsForm` の `desc`）は `help` に入る。
+- 要素の「プロパティ」タブ（`EvoElementPropertiesForm::tab()`）も、システム設定と同じ組み方（小見出し `h3.settings-section` ごとに `table.settings-table`）で、行は `EvoFieldRow`。文字の入力欄は、画面ごとの幅も `class="field-fixed-width"` も付けない。要素の編集画面は `form#mutate` だが、`form#mutate` の欄の既定の幅（300px。`common/forms.css` の層 `evo-components`）は層の外の規則に負けるので、設定の表の規則（`.settings-table td input[type=text]`、250px）で決まり、システム設定と同じ幅になる。テーマは `form#mutate` の欄の幅を決めない。textarea も画面ごとの幅は直書きせず、`form#mutate` の欄の既定（300px。置き場所は `theme-variables.md` の「フォーム部品」）に従う。セレクトは中身の幅のまま。画面ごとの幅は足さない。
 - 見出しの無い行（スニペットのパラメーターの表の行など）は、`label` を空にして渡し、値を入力欄の列にそろえる。部品に「見出しの無い行」の形は足さない。
 - 見出しにコロンは付けない。
 

@@ -40,8 +40,8 @@ class EvoSnapshotStore
     private $rbBaseDir;
 
     /**
-     * @param string|null $configured snapshot_path の値。null ならグローバル設定から読む（保存の前の値を確かめるときに渡す）
-     * @param string|null $rbBaseDir rb_base_dir の値。null ならグローバル設定から読む
+     * @param string|null $configured snapshot_path の値。null ならシステム設定から読む（保存の前の値を確かめるときに渡す）
+     * @param string|null $rbBaseDir rb_base_dir の値。null ならシステム設定から読む
      *                               （設定を読み込んでいないアップデーターの中でも CLI と同じ判定にするため、マイグレーションが DB の値を渡す）
      */
     public function __construct($configured = null, $rbBaseDir = null)
@@ -53,7 +53,7 @@ class EvoSnapshotStore
     /**
      * snapshot_path の値を保存の形にそろえる（前後の空白を除き、空なら既定値、
      * サイトのフォルダの下の絶対パスと相対パスは [(base_path)] の書き方、末尾に /）。
-     * 保存（グローバル設定）と読むとき（dir()）が同じ規則を使う
+     * 保存（システム設定）と読むとき（dir()）が同じ規則を使う
      */
     public static function normalizeValue($value)
     {
@@ -249,7 +249,7 @@ class EvoSnapshotStore
     }
 
     /**
-     * 既定の保存先（snapshot_path が無いとき）。インストーラーとグローバル設定の保存が作る
+     * 既定の保存先（snapshot_path が無いとき）。インストーラーとシステム設定の保存が作る
      */
     public static function defaultDir()
     {

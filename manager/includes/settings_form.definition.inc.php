@@ -1,7 +1,7 @@
 <?php
 
 /**
- * グローバル設定・管理ユーザーの編集・プロフィールの画面の設定の定義（行の scope で出す画面を分ける）。EvoSettingsForm::definition() だけが読む。
+ * システム設定・管理ユーザーの編集・プロフィールの画面の設定の定義（行の scope で出す画面を分ける）。EvoSettingsForm::definition() だけが読む。
  * 形は assets/docs/global-settings.md の「設定画面への表示」を参照。
  * 文言は読んだときの言語の lang() で引く（言語ファイルの文言は信頼する HTML として出る）。
  */
@@ -1033,7 +1033,7 @@ return [
                             return $options;
                         },
                         'desc' => lang('which_editor_message'),
-                        // エディターのプラグインが無いとき、ユーザー画面の選択肢（グローバル設定は欄ごと出さない）
+                        // エディターのプラグインが無いとき、ユーザー画面の選択肢（システム設定は欄ごと出さない）
                         'fallbackOptions' => ['none' => lang('none')],
                         'showIf' => ['use_editor', '1'],
                     ],

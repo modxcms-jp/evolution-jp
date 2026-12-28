@@ -29,7 +29,7 @@ Evolution CMS では `assets/plugins/tinymce7/` 配下に設置し、Composer �
 | --- | --- |
 | `OnRichTextEditorRegister` | プラグインを利用可能なエディターとして登録します。|
 | `OnRichTextEditorInit` | TinyMCE の初期化スクリプトを出力します。|
-| `OnInterfaceSettingsRender` | システム設定画面とユーザー設定画面に TinyMCE7 用の設定入力を追加します。ユーザー設定画面では、編集中のユーザーの値を表示し、ツールバー構成・メニューバー・Enter キーの動作だけを出します（空欄は「グローバル設定を使用」）。編集欄の body の id・クラス、CSSスタイルセレクタ、リンクの rel、iframe の sandbox、ひな形はシステム設定画面（a=17）にだけ出します。|
+| `OnInterfaceSettingsRender` | システム設定画面とユーザー設定画面に TinyMCE7 用の設定入力を追加します。ユーザー設定画面では、編集中のユーザーの値を表示し、ツールバー構成・メニューバー・Enter キーの動作だけを出します（空欄は「システム設定を使用」）。編集欄の body の id・クラス、CSSスタイルセレクタ、リンクの rel、iframe の sandbox、ひな形はシステム設定画面（a=17）にだけ出します。|
 
 ## 設定ファイル
 `config/` 配下の JSON ファイルは TinyMCE の設定オブジェクトに対応しています。キーや値は TinyMCE 公式ドキュメントの項目と同じ形式です。
@@ -92,7 +92,7 @@ Tiny Cloud 公式の言語パック配布はダウンロード前提で CDN は�
 - 編集を取り消すと、ダイアログが閉じて本文は変わりません。
 - `tinymce7_file_browser` を `none` にすると `js/mcpuk-picker.js` を読まないので、この機能は働きません。
 - 大きさを読めなかったときは、`width`・`height` は元のままにします。
-- ピッカーへの設定は `window.MODX_FILE_PICKER`（`FileBrowserResolver::mcpukBootstrapScript()` が出力）で渡します。キーは `browserUrl`（ピッカーの URL）、`rbBaseUrl`（`rb_base_url` の絶対 URL）、`baseUrl`（サイトの設置パス `MODX_BASE_URL`）、`siteUrl`（`MODX_SITE_URL`）、`stripImagePaths`（グローバル設定「相対パスを渡す」）、`types`（`BrowserConfig::TYPES`）、`editableExtensions`（`BrowserConfig::EDITABLE_EXTENSIONS`）、`imageEdit`（画像編集を付けるか。ピッカーを使えない利用者では `false`）、`upload`（貼り付けのアップロードを使うときだけ。`{url, csrfToken}`。管理画面では送る時点の `EvoCsrf.token()` を使い、`csrfToken` は `EvoCsrf` が無い画面の控えです）です。
+- ピッカーへの設定は `window.MODX_FILE_PICKER`（`FileBrowserResolver::mcpukBootstrapScript()` が出力）で渡します。キーは `browserUrl`（ピッカーの URL）、`rbBaseUrl`（`rb_base_url` の絶対 URL）、`baseUrl`（サイトの設置パス `MODX_BASE_URL`）、`siteUrl`（`MODX_SITE_URL`）、`stripImagePaths`（システム設定「相対パスを渡す」）、`types`（`BrowserConfig::TYPES`）、`editableExtensions`（`BrowserConfig::EDITABLE_EXTENSIONS`）、`imageEdit`（画像編集を付けるか。ピッカーを使えない利用者では `false`）、`upload`（貼り付けのアップロードを使うときだけ。`{url, csrfToken}`。管理画面では送る時点の `EvoCsrf.token()` を使い、`csrfToken` は `EvoCsrf` が無い画面の控えです）です。
 - ボタンの文言は言語ファイルの `tinymce7_image_edit` で、エディターのオプション `modx_image_edit_label` として渡します。
 
 ### 貼り付け・ドロップした画像のアップロード
@@ -221,7 +221,7 @@ Tiny Cloud 公式の言語パック配布はダウンロード前提で CDN は�
 | `tinymce7_file_browser` / `file_browser` | `mcpuk`（既定）または `none` を指定できます。|
 
 ## MCPuk ファイルブラウザー連携
-`tinymce7_file_browser` が `mcpuk` の場合、`js/mcpuk-picker.js` が `file_picker_callback` を上書きし、選択したファイルの URL を CMS のルートに合わせて正規化します。グローバル設定「相対パスを渡す」（`strip_image_paths`）が「はい」なら相対パス（例: `assets/images/a.jpg`）のまま、「いいえ」ならサイトの URL を付けた絶対 URL で渡します（ホスト付きの値は、どちらでもそのまま渡します）。無効化すると TinyMCE の標準ダイアログが利用されます。
+`tinymce7_file_browser` が `mcpuk` の場合、`js/mcpuk-picker.js` が `file_picker_callback` を上書きし、選択したファイルの URL を CMS のルートに合わせて正規化します。システム設定「相対パスを渡す」（`strip_image_paths`）が「はい」なら相対パス（例: `assets/images/a.jpg`）のまま、「いいえ」ならサイトの URL を付けた絶対 URL で渡します（ホスト付きの値は、どちらでもそのまま渡します）。無効化すると TinyMCE の標準ダイアログが利用されます。
 
 ## ひな形の挿入
 TinyMCE 7 ではオープンソース版の `template` プラグインが廃止され、有償の Templates（advtemplate）に置き換わりました。本プラグインは MODX のリソースとチャンクをひな形として挿入する独自プラグイン `modxtemplate`（`js/modx-template.js`）を同梱しています。

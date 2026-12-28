@@ -1,7 +1,7 @@
 <?php
 
 /**
- * グローバル設定の画面を、設定の定義（settings_form.definition.inc.php）から HTML にする。
+ * システム設定の画面を、設定の定義（settings_form.definition.inc.php）から HTML にする。
  *
  * 出力のエスケープ:
  * - 見出し・説明・ラジオのラベル・前後の文字・タブ名は、言語ファイルとコードからだけ来る信頼する HTML としてそのまま出す
@@ -40,7 +40,7 @@ final class EvoSettingsForm
      * @param array $values 欄に出す値（system は systemValues() の結果、user・profile はそのユーザーの値。差し戻しを含む）
      * @param array $stored 保存されているシステム設定（storedValues() の結果。差し戻しを含まない）。
      *                      「今の設定は何か」を判るのに使う（一括変更の基準、user・profile の条件の行と「システム設定に従う」の値）
-     * @param string $scope system（グローバル設定）・user（ユーザー編集画面）・profile（プロフィール）・
+     * @param string $scope system（システム設定）・user（ユーザー編集画面）・profile（プロフィール）・
      *                      web（Web ユーザー編集画面。値は web_user_settings の値）。
      *                      system 以外は、その scope の行だけを同じタブ・小見出し・順で出す
      */
@@ -486,7 +486,7 @@ final class EvoSettingsForm
                 return $this->password($row);
             case 'path':
                 if (!$this->isSystem()) {
-                    // 既定値の表示とリセットは、グローバル設定だけ（空は「システム設定に従う」）
+                    // 既定値の表示とリセットは、システム設定だけ（空は「システム設定に従う」）
                     return $this->textInput($row);
                 }
                 return $this->path($row);

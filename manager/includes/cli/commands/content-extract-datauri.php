@@ -71,7 +71,7 @@ $takeSnapshot = function () use (&$snapshotTaken) {
     $snapshots = $backup->store();
     if (!$snapshots->ensureDir()) {
         if ($snapshots->problem() !== EvoSnapshotStore::UNWRITABLE) {
-            cli_usage('Error: the snapshot directory ' . $snapshots->dir() . ' cannot be used (outside the site folder, or a folder that holds other files); nothing was changed. Fix snapshot_path in the global settings.');
+            cli_usage('Error: the snapshot directory ' . $snapshots->dir() . ' cannot be used (outside the site folder, or a folder that holds other files); nothing was changed. Fix snapshot_path in the System Settings.');
         }
         cli_usage('Error: cannot create or write directory ' . $snapshots->dir() . '; nothing was changed.');
     }

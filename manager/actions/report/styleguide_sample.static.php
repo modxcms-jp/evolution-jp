@@ -198,7 +198,7 @@ $font = get_choicevar('font', ['12', '13', '14'], '');
     </div>
 </div>
 <div class="section">
-    <div class="sectionHeader">グローバル設定の表（settings_form）</div>
+    <div class="sectionHeader">システム設定の表（settings_form）</div>
     <div class="sectionBody">
         <h3 class="settings-section">サイト</h3>
         <table class="settings-table">
@@ -217,7 +217,7 @@ $font = get_choicevar('font', ['12', '13', '14'], '');
 </div>
 
 <div class="section">
-    <div class="sectionHeader">グローバル設定のファイルの欄（既定値・リセット・前に付く文字）</div>
+    <div class="sectionHeader">システム設定のファイルの欄（既定値・リセット・前に付く文字）</div>
     <div class="sectionBody">
         <?php if (!$proposal) { ?>
             <!-- 今の書き方（EvoSettingsForm が EvoFieldRow に渡す行。path と、before の付いた text と同じ） -->

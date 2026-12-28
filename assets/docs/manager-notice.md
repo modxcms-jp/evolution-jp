@@ -15,7 +15,7 @@
 
 ## サーバー側から出す
 
-画面を移る（リダイレクトする）処理は、移る前に `manager()->notice($message)`（`manager/includes/extenders/ex_managerapi.php`）で積む。セッションに置かれ、次に描く画面の後処理 `evoRenderPaneFooterExtras()`（`manager/includes/helpers.php`）が `EvoNotice.show()` の呼び出しを出す。ページ全体の応答でも、シェルの部分の応答（`X-Evo-Pane`）でも同じ通り道を通る。管理画面ごと読み直す画面（`refresh=page`。グローバル設定の保存のあとの待ちの画面）では出さずに残し、読み直したあとの画面で出す。シェルの断片の応答で `refresh=reload`（プラグインの保存のあとなど。シェルが断片を差し込まずに読み直す）のときも同じ。
+画面を移る（リダイレクトする）処理は、移る前に `manager()->notice($message)`（`manager/includes/extenders/ex_managerapi.php`）で積む。セッションに置かれ、次に描く画面の後処理 `evoRenderPaneFooterExtras()`（`manager/includes/helpers.php`）が `EvoNotice.show()` の呼び出しを出す。ページ全体の応答でも、シェルの部分の応答（`X-Evo-Pane`）でも同じ通り道を通る。管理画面ごと読み直す画面（`refresh=page`。システム設定の保存のあとの待ちの画面）では出さずに残し、読み直したあとの画面で出す。シェルの断片の応答で `refresh=reload`（プラグインの保存のあとなど。シェルが断片を差し込まずに読み直す）のときも同じ。
 
 `$message` は文字として出す（HTML にしない）。文言は言語ファイルに置く（キーは `notice_*`）。シェルの部品（ツリー・メニュー。`a=1`）の再取得の応答でも読まずに残す。
 
@@ -24,7 +24,7 @@
 保存の処理は、知らせを自分で組み立てない。
 
 - 要素・ユーザーなど、行き先を `EvoFormFlow` の表で決める保存は `EvoFormFlow::redirectAfterSave($kind, $id, $afterSave, $extra)`（「保存しました。」を積んで `afterSaveUrl()` へ移る）
-- 行き先を自分で決める保存（文書・下書き・グローバル設定・プロフィール）は、移る前に `EvoFormFlow::noticeSaved()`
+- 行き先を自分で決める保存（文書・下書き・システム設定・プロフィール）は、移る前に `EvoFormFlow::noticeSaved()`
 
 ## 画面の JS から出す
 

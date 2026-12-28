@@ -3017,7 +3017,7 @@ function check(name, ok, detail = '') {
         {
             const screens = [
                 ['リソース', 'index.php?a=4', 'mutate', { pagetitle: 'smoke dirty', pub_date: 'xx' }],
-                ['グローバル設定', 'index.php?a=17', 'settings', { site_name: 'smoke dirty', filemanager_path: '/smoke-none/' }],
+                ['システム設定', 'index.php?a=17', 'settings', { site_name: 'smoke dirty', filemanager_path: '/smoke-none/' }],
                 ['管理ユーザー', 'index.php?a=11', 'userform', { fullname: 'smoke dirty', email: 'xx' }],
                 ['Web ユーザー', 'index.php?a=87', 'userform', { fullname: 'smoke dirty', email: 'xx' }],
                 ['プロフィール', 'index.php?a=74', 'userform', { fullname: 'smoke dirty', email: 'xx' }],
@@ -3043,7 +3043,7 @@ function check(name, ok, detail = '') {
                 }
                 await page.evaluate(() => { window.documentDirty = false; });
             }
-            check('保存のエラーで入力を戻した画面（リソース・グローバル設定・ユーザー）は、documentDirty が true になる', wrong.length === 0, JSON.stringify(wrong));
+            check('保存のエラーで入力を戻した画面（リソース・システム設定・ユーザー）は、documentDirty が true になる', wrong.length === 0, JSON.stringify(wrong));
             await page.goto(config.manager);
             await waitForIdle(page);
         }
