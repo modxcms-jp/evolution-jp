@@ -619,6 +619,9 @@
         root.setProperty('--shell-page-bg-repeat', bg.backgroundRepeat);
     }
 
+    // 本文がこの幅（px）より狭いとき、狭い幅の並べ方（narrow.css）にする。幅の境目はここだけが持つ
+    const NARROW_PANE = 640;
+
     const actionsObserver = typeof ResizeObserver === 'function'
         ? new ResizeObserver(syncActions)
         : null;
@@ -644,6 +647,8 @@
             return;
         }
         const actions = pane.querySelector('#actions');
+        // 縦のスクロールバーの有無で切り替わりを繰り返さないよう、スクロールバーを含む幅で決める
+        pane.classList.toggle('is-narrow', pane.offsetWidth < NARROW_PANE);
         pane.style.setProperty('--shell-pane-width', pane.clientWidth + 'px');
         pane.classList.toggle('is-actions-below', isActionsCrowded(pane, actions));
         pane.style.setProperty('--shell-actions-width', (actions ? actions.offsetWidth : 0) + 'px');
@@ -654,9 +659,12 @@
         const actions = document.querySelector('#mainPane #actions');
         if (actionsObserver) {
             actionsObserver.disconnect();
+            const pane = document.getElementById('mainPane');
+            if (pane) {
+                actionsObserver.observe(pane);
+            }
             if (actions) {
                 actionsObserver.observe(actions);
-                actionsObserver.observe(document.getElementById('mainPane'));
             }
         }
         syncActions();

@@ -358,7 +358,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
             <div class="tab-page" id="tabEvents">
                 <h2 class="tab"><?= lang("settings_events") ?></h2>
                 <p><?= lang('plugin_event_msg') ?></p>
-                <table>
+                <table class="stack-when-narrow">
                     <?php
 
                     // get selected events

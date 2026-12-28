@@ -3157,6 +3157,7 @@ function check(name, ok, detail = '') {
         const drawerBtn = page.locator('#evoActivityBar [data-sidebar-show="resources"]');
         await page.goto(config.manager + 'index.php?a=53');
         await waitForIdle(page);
+        // 本文の左は、縦の帯（44px）のすぐ隣。閉じているときのつまみの帯は、縦の帯があれば出さない
         const drawer = { wide: await drawerState() };
         await page.setViewportSize({ width: 900, height: 700 });
         await page.waitForFunction(() => document.body?.classList.contains('sidebar-drawer'));
@@ -3192,7 +3193,7 @@ function check(name, ok, detail = '') {
         await page.waitForFunction(() => document.body && !document.body.classList.contains('sidebar-drawer'));
         drawer.back = await drawerState();
         check('狭い幅のサイドバー: 本文に重ねて開き、外側・Esc・画面の移動で閉じ、広げると元に戻る',
-            drawer.start === 'closed:apart:58' && drawer.open === 'open:over:58'
+            drawer.start === 'closed:apart:44' && drawer.open === 'open:over:44'
             && [drawer.outside, drawer.escape, drawer.moved, drawer.picked].every(state => state === drawer.start)
             && drawer.pick === drawer.open && drawer.refused === drawer.open
             && drawer.wide.startsWith('open:apart') && drawer.back === drawer.wide, JSON.stringify(drawer));
@@ -3227,6 +3228,47 @@ function check(name, ok, detail = '') {
         check('狭い幅の見出し: 操作ボタンが見出しに重ならず下に並び、スクロールしても上に残り、広げると元に戻る',
             !titleRows.wide.below && !titleRows.wide.overlap && titleRows.back === false
             && [titleRows.narrow, titleRows.scrolled].every(row => row.below && !row.overlap && row.inside && row.order), JSON.stringify(titleRows));
+        // 狭い幅では、一覧は 1 行ずつのカード、フォームは見出しが欄の上になり、本文は横にはみ出さない。カードのままでも、並べ替え・選択・行のメニューが使える
+        const narrowPane = async query => {
+            await page.goto(config.manager + 'index.php?' + query);
+            await waitForIdle(page);
+            return page.evaluate(() => {
+                const pane = document.getElementById('mainPane');
+                const row = pane.querySelector('.has-cards tbody tr');
+                const field = [...pane.querySelectorAll('.field-row')].find(r => r.getClientRects().length > 0);
+                return {
+                    narrow: pane.classList.contains('is-narrow'),
+                    overflow: pane.scrollWidth - pane.clientWidth,
+                    card: row ? getComputedStyle(row).display === 'flex' : null,
+                    stacked: field ? field.children[1].getBoundingClientRect().top >= field.children[0].getBoundingClientRect().bottom - 1 : null,
+                };
+            });
+        };
+        await page.setViewportSize({ width: 480, height: 800 });
+        const narrow = { settings: await narrowPane('a=17'), list: await narrowPane('a=120&id=0') };
+        // スマートフォンは viewport の指定が無いと約 980px の幅で描くので、狭い幅の規則が効かない。窓を狭めるだけの検査では気づけない
+        narrow.viewport = await page.locator('head meta[name="viewport"][content*="width=device-width"]').count();
+        await page.locator('.has-cards tbody [data-row-menu]').first().click({ button: 'right' });
+        narrow.menu = await page.locator('.contextMenu:visible').count();
+        await page.keyboard.press('Escape');
+        await page.locator('.has-cards input[data-select-all]').check();
+        narrow.selected = await page.evaluate(() => {
+            const dock = document.querySelector('.data-table-selection-dock');
+            const box = dock.getBoundingClientRect();
+            return !dock.classList.contains('is-empty') && box.bottom <= innerHeight && box.top > 0
+                && [...document.querySelectorAll('.has-cards tbody input[type=checkbox]')].every(c => c.checked);
+        });
+        await page.locator('.has-cards input[data-select-all]').uncheck();
+        await page.locator('.has-cards thead a[href*="orderby=pagetitle"]').click();
+        await page.waitForFunction(() => document.querySelector('.has-cards th[aria-sort] a[href*="orderby=pagetitle"]'), null, { timeout: 10000 }).catch(() => {});
+        narrow.sorted = await page.locator('.has-cards th[aria-sort] a[href*="orderby=pagetitle"]').count();
+        await page.setViewportSize(drawerViewport);
+        await page.waitForFunction(() => !document.getElementById('mainPane').classList.contains('is-narrow'), null, { timeout: 5000 }).catch(() => {});
+        narrow.back = await page.evaluate(() => getComputedStyle(document.querySelector('.has-cards tbody tr')).display);
+        check('狭い幅の表とフォーム: はみ出さずにカードと縦積みになり、カードでも行のメニュー・選択・並べ替えが使え、広げると表に戻る',
+            narrow.settings.narrow && narrow.settings.overflow <= 0 && narrow.settings.stacked === true
+            && narrow.list.narrow && narrow.list.overflow <= 0 && narrow.list.card === true
+            && narrow.viewport === 1 && narrow.menu === 1 && narrow.selected && narrow.sorted === 1 && narrow.back === 'table-row', JSON.stringify(narrow));
         // 帯の位置を「サイドバーの上」にすると、サイドバーの上に横に並び、閉じると左端の縦に戻る。設定はプロフィールで選んで保存する
         const saveBarPosition = async value => {
             await page.goto(config.manager + 'index.php?a=74');

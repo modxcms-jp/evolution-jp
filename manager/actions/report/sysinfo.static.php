@@ -118,13 +118,13 @@ require_once MODX_CORE_PATH . 'db_tables.class.inc.php';
 
                 echo '<p>' . getenv('SERVER_SOFTWARE') . '</p>' . "\n" . "\n";
 
-                echo '<table>';
+                echo '<table class="wrap-anywhere">';
                 foreach ($info as $key => $value) {
                     echo EvoFieldRow::render(['label' => hsc($key), 'body' => $value]);
                 }
                 echo '</table>' . "\n";
                 echo '<h4>mbstring</h4>' . "\n" . "\n";
-                echo '<table>';
+                echo '<table class="wrap-anywhere">';
                 $mb_get_info = mb_get_info();
                 $mb_get_info['http_input'] = ini_get('mbstring.http_input');
                 foreach ($mb_get_info as $key => $value) {
@@ -137,7 +137,7 @@ require_once MODX_CORE_PATH . 'db_tables.class.inc.php';
 
                 //Mysql char set
                 echo '<h4>MySQLの文字コード情報</h4>' . "\n" . "\n";
-                echo '<table>';
+                echo '<table class="wrap-anywhere">';
                 $res = db()->query("SHOW VARIABLES LIKE 'collation_database';");
                 $collation = db()->getRow($res, 'num');
 
@@ -179,6 +179,7 @@ require_once MODX_CORE_PATH . 'db_tables.class.inc.php';
                             display: block;
                         }
                     </style>
+                <div class="table-scroll">
                 <table class="grid">
                     <thead>
                         <tr>
@@ -231,6 +232,7 @@ require_once MODX_CORE_PATH . 'db_tables.class.inc.php';
                         ?>
                     </tbody>
                 </table>
+                </div>
             </div>
         </div>
         <!-- database -->
@@ -238,6 +240,7 @@ require_once MODX_CORE_PATH . 'db_tables.class.inc.php';
             <h2 class="tab"><?= lang('database_tables') ?></h2>
             <div class="sectionHeader"><?= lang('database_tables') ?></div>
             <div class="sectionBody" id="lyr4">
+                <div class="table-scroll">
                 <table class="grid">
                     <thead>
                         <tr>
@@ -302,6 +305,7 @@ require_once MODX_CORE_PATH . 'db_tables.class.inc.php';
                         </tr>
                     </tfoot>
                 </table>
+                </div>
                 <?php
                 if ($totaloverhead > 0) { ?>
                     <p><?= lang('database_overhead') ?></p>
@@ -314,6 +318,7 @@ require_once MODX_CORE_PATH . 'db_tables.class.inc.php';
             <h2 class="tab"><?= lang('onlineusers_title') ?></h2>
             <div class="sectionHeader"><?= lang('onlineusers_title') ?></div>
             <div class="sectionBody" id="lyr5">
+                <div class="table-scroll">
 
                 <?php
                 $html = lang('onlineusers_message') . '<b>' . date(
@@ -374,6 +379,7 @@ require_once MODX_CORE_PATH . 'db_tables.class.inc.php';
                 ?>
                 </tbody>
                 </table>
+                </div>
             </div>
         </div>
     </div>

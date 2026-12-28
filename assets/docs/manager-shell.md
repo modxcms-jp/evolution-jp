@@ -122,9 +122,12 @@
 
 ### 狭い幅での引き出し
 
+本文の中の表とフォームの、狭い幅での並べ方は `manager-narrow.md`。
+
 画面の幅が 1024px より狭いときは、サイドバーを本文に重ねて出し入れする。
 
 - 境目の幅は `sidebar.js` の `drawerQuery` だけが持ち、当たるあいだ `body` に `sidebar-drawer` を付ける。CSS はこのクラスで書き、同じ幅の `@media` を足さない
+- 閉じているときのつまみの帯は出さない（縦の帯のアイコンで開けるため）。縦の帯を出さない利用者（`ManagerSidebar::isBarVisible()` が偽）には、唯一の入口なので残す
 - 閉じた状態から始める。開閉は広い幅と同じ `body.tree-hidden` で表し、`mainMenu.hideTreeFrame()`・`defaultTreeFrame()` もそのまま使える。幅を広げると、引き出しにする前の開閉に戻る
 - 閉じるのは、画面が移ったとき（`evoshell:load`。`EvoShell.reloadPane()` の取り直しでは閉じない）、外側の幕（`body::after`）を押したとき、Esc のほか、広い幅と同じ操作（帯のボタン・ツリーの「隠す」・つまみを左端まで動かす）
 - `tree.ca` が `move` に変わると（ツリーから移動先を選ぶ画面・DocManager の並べ替えのタブ）開く。投稿画面で親・リンク先の選択を始めたときも開く（`EvoSidebar.openDrawer()`）。選ぶと閉じる。選んだ行を受け取る関数（`setMoveValue`・`setParent`・`setLink`）が `false` を返したら（選べない行）、閉じない

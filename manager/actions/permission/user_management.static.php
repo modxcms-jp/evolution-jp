@@ -109,14 +109,14 @@ echo $cm->render();
     <div class="section"><div class="sectionBody">
         <p><?= lang('user_management_msg') ?></p>
         <div class="actionButtons">
-            <table border="0" style="width:100%">
+            <table class="stack-when-narrow" border="0" style="width:100%">
                 <tr>
                     <?php if (manager()->can('user.create')): ?>
                         <td><a href="index.php?a=11" class="default"><?= lang('new_user') ?></a>
                         </td>
                     <?php endif; ?>
                     <td nowrap="nowrap">
-                        <table border="0" style="float:right">
+                        <table border="0" style="margin-inline-start:auto">
                             <tr>
                                 <td><?= lang("search") ?></td>
                                 <td><input class="list-search" name="search" type="text" size="15"

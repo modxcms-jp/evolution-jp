@@ -206,14 +206,15 @@ final class DataTablePager
 /**
  * 行の配列と列の定義から表を描く。
  *
- * 列の定義: key, label, labelHtml, format, html, class, sort
+ * 列の定義: key, label, labelHtml, format, html, class, sort, sortFirst, cardTitle, cardLabel
  * options: id, tableClass, headerClass, caption, captionHtml,
- *          emptyMessage, showHeader, rowAttributes, selection
+ *          emptyMessage, showHeader, rowAttributes, selection, cards
  */
 final class DataTable
 {
     private $columns;
     private $options;
+    private $cardTitleKey = '';
 
     public function __construct(array $columns, array $options = [])
     {
@@ -228,16 +229,22 @@ final class DataTable
             'showHeader' => true,
             'rowAttributes' => null,
             'selection' => null,
+            'cards' => true,
         ];
+        if ($this->options['cards']) {
+            $this->cardTitleKey = $this->findCardTitleKey();
+        }
     }
 
     public function render(array $rows, ?DataTableLinks $links = null): string
     {
         $o = $this->options;
         $out = sprintf(
-            '<div class="data-table" data-table="%s">%s<table%s>',
+            '<div class="data-table%s" data-table="%s">%s%s<table%s>',
+            $o['cards'] ? ' has-cards' : '',
             hsc((string) $o['id']),
             $this->renderSelectionBar(),
+            $o['cards'] ? '<div class="table-scroll">' : '',
             $this->classAttr([$o['tableClass']])
         );
 
@@ -265,7 +272,7 @@ final class DataTable
         foreach ($rows as $row) {
             $out .= $this->renderRow((array) $row, $i++) . "\n";
         }
-        $out .= '</tbody></table></div>';
+        $out .= '</tbody></table>' . ($o['cards'] ? '</div>' : '') . '</div>';
         return $out;
     }
 
@@ -369,9 +376,42 @@ final class DataTable
             if (empty($col['html'])) {
                 $value = hsc($value);
             }
-            $cells .= sprintf('<td%s>%s</td>', $this->classAttr([$col['class'] ?? '']), $value);
+            $cells .= sprintf('<td%s>%s</td>', $this->cellAttr($col), $value);
         }
         return "<tr{$attr}>{$cells}</tr>";
+    }
+
+    /**
+     * 狭い幅のカード（narrow.css）で見出しにする列。cardTitle の付いた列、無ければ、幅を中身に合わせない（is-shrink でない）最初の列
+     */
+    private function findCardTitleKey(): string
+    {
+        $first = '';
+        foreach ($this->columns as $col) {
+            if (!empty($col['cardTitle'])) {
+                return (string) $col['key'];
+            }
+            if ($first === '' && !in_array('is-shrink', explode(' ', (string) ($col['class'] ?? '')), true)) {
+                $first = (string) $col['key'];
+            }
+        }
+        return $first;
+    }
+
+    /**
+     * セルの class と、狭い幅のカードで値に添える列の名前（data-label）
+     */
+    private function cellAttr(array $col): string
+    {
+        $class = (string) ($col['class'] ?? '');
+        if (!$this->options['cards']) {
+            return $this->classAttr([$class]);
+        }
+        if ((string) $col['key'] === $this->cardTitleKey) {
+            return $this->classAttr([$class, 'data-table-card-title']);
+        }
+        $label = (string) ($col['cardLabel'] ?? (empty($col['labelHtml']) ? ($col['label'] ?? '') : ''));
+        return $this->classAttr([$class]) . ($label === '' ? '' : ' data-label="' . hsc($label) . '"');
     }
 
     private function classAttr(array $classes): string
@@ -481,6 +521,8 @@ final class DataTableSettings
             'showHeader' => (bool) $names,
             // grid は管理画面のテーマの class。サイト側では頼まれた class だけを付ける（空なら付けない）
             'tableClass' => (string) ($settings['tableClass'] ?? ''),
+            // カードの見た目は管理画面の CSS が作る。サイト側の HTML には class・属性・枠を足さない
+            'cards' => false,
         ];
         $table = new DataTable($columns, $options);
 

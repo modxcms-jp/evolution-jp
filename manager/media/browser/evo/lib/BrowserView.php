@@ -338,6 +338,7 @@ class BrowserView
 <html lang="<?= hsc(lang('lang_attribute', 'en')) ?>">
 <head>
     <meta charset="<?= $modx->config('modx_charset') ?>">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <?= BrowserModules::importMap() ?>
     <title><?= hsc($title) ?></title>
     <?= manager_theme_stylesheets() ?>

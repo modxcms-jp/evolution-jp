@@ -25,6 +25,7 @@ require_once MODX_MANAGER_PATH . 'media/browser/evo/lib/BrowserModules.php';
 <head>
     <title data-format="<?= hsc(manager_title('{screen}')) ?>" data-site-only="<?= hsc(manager_title()) ?>"><?= hsc(manager_title()) ?></title>
     <meta charset="<?= hsc(evo()->config('modx_charset')) ?>">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <!-- ファイルブラウザ（断片として差し込む ES モジュール）の import に版を付ける。どのモジュールよりも前に置く -->
     <?= BrowserModules::importMap() ?>
     <?= csrfTokenMeta() ?>

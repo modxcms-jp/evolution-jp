@@ -84,7 +84,6 @@
 
     /* 表の見出しの行。色と地はテーマが --thead-color・--thead-bg で決める */
     thead {
-        height: 18px !important;
         background: var(--thead-bg, var(--color-thead-bg, #e4e4e4));
         color: var(--thead-color, var(--color-thead-text, #333));
     }

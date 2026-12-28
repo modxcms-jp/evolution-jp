@@ -169,6 +169,7 @@ echo $cm->render();
             [
                 'key' => 'icon',
                 'label' => lang('icon'),
+                'cardLabel' => '',
                 'class' => 'is-shrink is-center',
                 'html' => true,
                 'format' => function ($value, array $row) {

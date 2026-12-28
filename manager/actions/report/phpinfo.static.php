@@ -128,6 +128,8 @@ if (!evo()->hasPermission('logs')) {
 <?php
 ob_start();
 phpinfo(); // nosemgrep: php.lang.security.phpinfo-use.phpinfo-use -- この画面の目的。冒頭でログインと logs の権限を確かめる
+$info = ob_get_clean();
+// 値の列が長いので、この枠の中だけを横にスクロールさせる
 echo '<div class="phpinfoReport">';
 echo str_replace(
     [
@@ -143,7 +145,7 @@ echo str_replace(
     preg_replace(
         '@.*<body>(.+)</body>.*@s',
         '$1',
-        ob_get_clean()
+        $info
     )
 );
 echo '</div>';

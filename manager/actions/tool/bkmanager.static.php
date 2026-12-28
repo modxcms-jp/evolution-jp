@@ -235,6 +235,7 @@ if (sessionv('result_msg')) {
                             checked="checked" /><?= lang('database_table_droptablestatements') ?>
                     </label>
                 </p>
+                <div class="table-scroll">
                 <table class="grid">
                     <thead>
                         <tr>
@@ -314,6 +315,7 @@ if (sessionv('result_msg')) {
                         </tr>
                     </tfoot>
                 </table>
+                </div>
                 <?php
                 if ($totaloverhead > 0) {
                     echo '<p>' . lang('database_overhead') . '</p>';
