@@ -27,6 +27,11 @@
 
 ## Outcomes & Retrospective
 
+- 4 段階を PR #2509〜#2512 に積み、全部を見てからマージした
+- 幅 402px と 360px の各 106 画面で、横のはみ出し・部品の重なり・JS のエラーは無かった。幅 1280px と 800px の見た目は、変更前と同じだった（違いは時刻や件数など動く値だけ）
+- 計画と違えた点: タブの切り替えは `<select>` でなく、ボタンと共通のメニューにした。`<select>` は「未保存」の判定と読み取り専用の処理に巻き込まれるため
+- 残り: 実機での確認はしていない
+
 ## Context and Orientation
 
 管理画面のシェルは `manager/actions/header.inc.php` が描く。ヘッダーは `manager/frames/menu.php`、縦の帯（アクティビティバー）は `manager/frames/activity_bar.php`、サイドバーの開閉は `manager/media/script/sidebar.js`、配置は `manager/media/style/common/shell.css`。本文は `#mainPane`、右上の操作ボタンは `#actions`、タブは `manager/media/script/tabpane.js`。狭い幅の規則は `manager/media/style/common/narrow.css` に集める（`assets/docs/manager-narrow.md`）。

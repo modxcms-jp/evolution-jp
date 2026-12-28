@@ -30,6 +30,10 @@
 
 ## Outcomes & Retrospective
 
+- 狭い幅では、フォームの行が縦に積まれ、一覧の表がカードで表示される。PR #2506 でマージした
+- 決まりは `assets/docs/manager-narrow.md` にまとめた
+- 残り: スマートフォンで余白と枠が何重にも重なる問題は、#2508 に分けた
+
 ## Context and Orientation
 
 本文は `#mainPane`。`manager/media/script/shell.js` の `syncActions()` が、本文の幅と右上の操作ボタンの幅を `ResizeObserver` で測っている。幅 1024px 未満ではサイドバーが本文に重なる引き出しになる（`assets/docs/manager-shell.md`）。フォームの行は `manager/media/style/common/field_row.tpl`、表は `manager/includes/controls/data_table.class.php`、共通の CSS は `manager/includes/helpers.php` の一覧の順に読まれる。
