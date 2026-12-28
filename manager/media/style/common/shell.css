@@ -387,7 +387,6 @@ body.evo-shell.is-phone > #evoActivityBar {
     bottom: 0;
     inset-inline-start: 0;
     width: var(--shell-bar-width);
-    background-color: var(--shell-page-bg-color, transparent);
 }
 
 body.evo-shell.is-phone > #evoSidebar {
@@ -694,6 +693,7 @@ body.evo-shell.tox-fullscreen > #topMenu,
 body.evo-shell.tox-fullscreen > #evoActivityBar,
 body.evo-shell.tox-fullscreen > #evoSidebar,
 body.evo-shell.tox-fullscreen #mainPane #actions,
+body.evo-shell.tox-fullscreen #mainPane .is-page-title,
 body.evo-shell.tox-fullscreen #mainPane .dynamic-tab-pane-control > .tab-row {
     display: none !important;
 }

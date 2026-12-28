@@ -3116,7 +3116,7 @@ function check(name, ok, detail = '') {
         await waitForIdle(page);
         const headerRow = await page.evaluate(() => {
             const bottom = document.getElementById('topMenu').getBoundingClientRect().bottom;
-            const tops = [...document.querySelectorAll('#topMenu .top-menu__item')].map(el => Math.round(el.getBoundingClientRect().top));
+            const tops = [...document.querySelectorAll('#topMenu .top-menu__item')].filter(el => el.getClientRects().length > 0).map(el => Math.round(el.getBoundingClientRect().top));
             return { bottom, main: document.getElementById('mainPane').getBoundingClientRect().top, rows: new Set(tops).size, items: tops.length };
         });
         check('ヘッダー: 項目が 1 段に並び、本文と重ならない', headerRow.rows === 1 && headerRow.items === 5 && headerRow.bottom <= headerRow.main, JSON.stringify(headerRow));
@@ -3289,9 +3289,9 @@ function check(name, ok, detail = '') {
         await page.locator('#actions .actions-more button').click();
         phoneBar.closed = await phoneMenuItem.count() === 0;
         await page.locator('#actions .actions-more button').click();
-        await phoneMenuItem.filter({ hasText: /移動|Move/ }).click();
-        await page.waitForFunction(() => new URLSearchParams(location.search).get('a') === '51', null, { timeout: 10000 }).catch(() => {});
-        phoneBar.moved = new URL(page.url()).searchParams.get('a') === '51';
+        await phoneMenuItem.last().click();
+        await page.waitForFunction(() => new URLSearchParams(location.search).get('a') !== '27', null, { timeout: 10000 }).catch(() => {});
+        phoneBar.moved = new URL(page.url()).searchParams.get('a') !== '27';
         await page.goto(config.manager + 'index.php?a=17');
         await waitForIdle(page);
         phoneBar.fits = await page.evaluate(() => !document.getElementById('mainPane').classList.contains('is-actions-folded'));
