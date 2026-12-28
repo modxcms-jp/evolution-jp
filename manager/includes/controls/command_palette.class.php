@@ -13,7 +13,7 @@ require_once __DIR__ . '/resource_icon.class.php';
  * - recent(): 最近開いた画面の控えから、今も開けるものを返す
  * - html(): 候補を HTML にする
  *
- * 候補の形: ['name' => 名前, 'note' => 右に添える文, 'aliases' => 名前と同じに扱う別名（リソースだけ）, 'url' => URL, 'icon' => 画像の HTML, 'dimmed' => 薄く出すか, 'attributes' => リンクに足す属性]。
+ * 候補の形: ['name' => 名前, 'note' => 右に添える文, 'aliases' => 名前と同じに扱う別名（リソースだけ）, 'key' => 名前の言語ファイルのキー（search() の画面だけ。モジュールの実行は名前のまま）, 'url' => URL, 'icon' => 画像の HTML, 'dimmed' => 薄く出すか, 'attributes' => リンクに足す属性]。
  * icon のほかはエスケープ前
  */
 final class CommandPalette
@@ -40,6 +40,9 @@ final class CommandPalette
             foreach ($item['aliases'] ?? [] as $alias) {
                 // メニュータイトル・エイリアスが同じものは、名前が同じものと並べる
                 $rank = self::rank($q, $alias, null) === 1 ? min($rank, 1) : $rank;
+            }
+            if (isset($item['key'])) {
+                $rank = min($rank, self::rank($q, $item['key'], null));
             }
             $items[$i]['order'] = [$rank, $i];
         }
@@ -159,9 +162,13 @@ final class CommandPalette
 
     private static function findScreens(array $terms): array
     {
-        return array_values(array_filter(self::screens(), static function (array $screen) use ($terms): bool {
+        $screens = self::screens();
+        foreach (self::screenKeys() as $screen => $key) {
+            $screens[$screen]['key'] = $key;
+        }
+        return array_values(array_filter($screens, static function (array $screen) use ($terms): bool {
             // 「新規 チャンク」のように、右に添える文の「新規作成」でも探せるようにする
-            $name = self::normalize($screen['name'] . ' ' . $screen['note']);
+            $name = self::normalize($screen['name'] . ' ' . $screen['note'] . ' ' . $screen['key']);
             foreach ($terms as $term) {
                 if (mb_strpos($name, self::normalize($term)) === false) {
                     return false;
@@ -169,6 +176,27 @@ final class CommandPalette
             }
             return true;
         }));
+    }
+
+    /**
+     * screens() の名前を、言語ファイルのキーにしたもの。日本語の表示でも「file」などの英語で探すために使う。
+     * 画面の表は名前を lang() で引いてから返すので、引く間だけ、文言をキーに替える
+     *
+     * @return array<string, string> screens() のキー => 言語ファイルのキー
+     */
+    private static function screenKeys(): array
+    {
+        global $_lang;
+        $current = $_lang;
+        $keys = array_keys($current);
+        $_lang = array_combine($keys, $keys);
+        try {
+            return array_map(static function (array $screen): string {
+                return $screen['name'];
+            }, self::screens());
+        } finally {
+            $_lang = $current;
+        }
     }
 
     private static function findElements(string $q, array $terms): array
