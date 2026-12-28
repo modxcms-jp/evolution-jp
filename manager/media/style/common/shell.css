@@ -529,6 +529,18 @@ body.evo-shell:is(.tree-hidden, .sidebar-drawer) #mainPane #actions {
     max-width: calc(100% - var(--shell-bar-width) - 2 * var(--space-4, 16px));
 }
 
+/* 見出しとボタンの列が 1 行に並ばないとき（shell.js の syncActions() が付ける）は、ボタンの列を見出しの下の行に置き、スクロールしても上に残す。
+   本文が横にはみ出す画面でも、見えている幅（shell.js が測る）で折り返し、右端に残す */
+body.evo-shell #mainPane.is-actions-below #actions {
+    position: sticky;
+    top: 0;
+    inset-inline: auto 0;
+    max-width: calc(var(--shell-pane-width, 100%) - 2 * var(--page-padding-x, var(--shell-main-padding, var(--space-2, 8px))));
+    box-sizing: border-box;
+    margin: 0 0 var(--space-3, 12px);
+    margin-inline-start: auto;
+}
+
 /* 設定画面の小見出し(EvoSettingsForm の section の title)。タブの中の表を、細い線で区切った軽い見出しで分ける。
    色と余白はテーマの変数から読む。上の間は直前の表の margin-bottom で作る(theme-spacing.md の書き方) */
 .tab-page .settings-section,
@@ -576,6 +588,24 @@ body.evo-shell #mainPane .dynamic-tab-pane-control:not(.dynamic-tab-pane-control
 /* 貼り付いているあいだ（shell.js が is-stuck を付ける）は、右上に固定した #actions（shell.js が測った幅）の分だけ行の右を空け、タブを折り返す */
 body.evo-shell #mainPane .dynamic-tab-pane-control > .tab-row.is-stuck {
     padding-inline-end: calc(var(--shell-actions-width, 0px) + var(--space-2, 8px));
+}
+
+/* ボタンの列が見出しの下にあるときは、タブの行をその下に貼り付け、行の上（ボタンの列の後ろ）も同じ地で塗る */
+body.evo-shell #mainPane.is-actions-below .dynamic-tab-pane-control:not(.dynamic-tab-pane-control .dynamic-tab-pane-control) > .tab-row {
+    top: calc(var(--shell-actions-height, 0px) + var(--space-1, 4px));
+}
+
+body.evo-shell #mainPane.is-actions-below .dynamic-tab-pane-control > .tab-row.is-stuck {
+    padding-inline-end: 0;
+}
+
+body.evo-shell #mainPane.is-actions-below .dynamic-tab-pane-control:not(.dynamic-tab-pane-control .dynamic-tab-pane-control) > .tab-row.is-stuck::before {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    bottom: 100%;
+    height: calc(var(--shell-actions-height, 0px) + var(--space-1, 4px) + var(--shell-main-padding, var(--space-2, 8px)));
+    background: inherit;
 }
 
 /* 本体の上の枠（フォルダの見出しの型でタブの下に見える線）を、行の下端にも引いて一緒に貼り付ける。

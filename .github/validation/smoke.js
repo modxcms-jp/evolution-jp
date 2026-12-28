@@ -3146,6 +3146,37 @@ function check(name, ok, detail = '') {
             && [drawer.outside, drawer.escape, drawer.moved, drawer.picked].every(state => state === drawer.start)
             && drawer.pick === drawer.open && drawer.refused === drawer.open
             && drawer.wide.startsWith('open:apart') && drawer.back === drawer.wide, JSON.stringify(drawer));
+        // 見出しとボタンの列が 1 行に並ばない幅では、ボタンの列を見出しの下に置き、スクロールするとボタンの列の下にタブの行が貼り付く
+        const titleRow = () => page.evaluate(() => {
+            const pane = document.getElementById('mainPane');
+            const range = document.createRange();
+            range.selectNodeContents(pane.querySelector('h1'));
+            const title = range.getBoundingClientRect();
+            const actions = pane.querySelector('#actions').getBoundingClientRect();
+            const tabs = pane.querySelector('.tab-row').getBoundingClientRect();
+            const box = pane.getBoundingClientRect();
+            return {
+                below: pane.classList.contains('is-actions-below'),
+                overlap: title.right > actions.left && title.left < actions.right && title.bottom > actions.top && title.top < actions.bottom,
+                inside: actions.left >= box.left && actions.right <= box.right,
+                order: actions.top >= box.top && tabs.top >= actions.bottom,
+            };
+        });
+        await page.goto(config.manager + 'index.php?a=27&id=' + drawerIds[0]);
+        await waitForIdle(page);
+        const titleRows = { wide: await titleRow() };
+        await page.setViewportSize({ width: 480, height: 560 });
+        await page.waitForFunction(() => document.getElementById('mainPane').classList.contains('is-actions-below'), null, { timeout: 5000 }).catch(() => {});
+        titleRows.narrow = await titleRow();
+        await page.evaluate(() => { document.getElementById('mainPane').scrollTop = 250; });
+        await page.waitForFunction(() => document.querySelector('#mainPane .tab-row.is-stuck'), null, { timeout: 5000 }).catch(() => {});
+        titleRows.scrolled = await titleRow();
+        await page.setViewportSize(drawerViewport);
+        await page.waitForFunction(() => !document.getElementById('mainPane').classList.contains('is-actions-below'), null, { timeout: 5000 }).catch(() => {});
+        titleRows.back = (await titleRow()).below;
+        check('狭い幅の見出し: 操作ボタンが見出しに重ならず下に並び、スクロールしても上に残り、広げると元に戻る',
+            !titleRows.wide.below && !titleRows.wide.overlap && titleRows.back === false
+            && [titleRows.narrow, titleRows.scrolled].every(row => row.below && !row.overlap && row.inside && row.order), JSON.stringify(titleRows));
         // 帯の位置を「サイドバーの上」にすると、サイドバーの上に横に並び、閉じると左端の縦に戻る。設定はプロフィールで選んで保存する
         const saveBarPosition = async value => {
             await page.goto(config.manager + 'index.php?a=74');

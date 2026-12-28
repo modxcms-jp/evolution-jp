@@ -601,10 +601,12 @@
         return el.getClientRects().length > 0;
     }
 
-    // 上に貼り付けたタブの行（shell.css）に、CSS の変数で 2 つを渡す。
+    // 上に貼り付けたタブの行（shell.css）に、CSS の変数で渡す。
     // ページの地（body の背景）: 行の後ろを地と同じ模様で塗り、スクロールした本文を透かさない。
     // #actions の幅: 貼り付いているとき（is-stuck）だけ、右上に固定したボタンの列の分を行の右に空ける。
-    // 画面ごとにボタンの数が違うので測る。貼り付く前のボタンは見出しの行にあり、タブとは重ならない
+    // 画面ごとにボタンの数が違うので測る。貼り付く前のボタンは見出しの行にあり、タブとは重ならない。
+    // 本文の見えている幅: 見出しの下のボタンの列を、この幅で折り返す。
+    // #actions の高さ: ボタンの列が見出しの下にあるとき（is-actions-below）、行をその下に貼り付ける
     const STICKY_TAB_ROW = '.dynamic-tab-pane-control:not(.dynamic-tab-pane-control .dynamic-tab-pane-control) > .tab-row';
 
     function copyPageBackground() {
@@ -618,16 +620,34 @@
     }
 
     const actionsObserver = typeof ResizeObserver === 'function'
-        ? new ResizeObserver(syncActionsWidth)
+        ? new ResizeObserver(syncActions)
         : null;
 
-    function syncActionsWidth() {
+    // 見出しの文字とボタンの列が、1 行に並ばないか。ボタンの数も見出しの長さも画面ごとに違うので測る
+    function isActionsCrowded(pane, actions) {
+        const title = pane.querySelector('h1');
+        if (!actions || !title) {
+            return false;
+        }
+        const range = document.createRange();
+        range.selectNodeContents(title);
+        const text = range.getBoundingClientRect();
+        const box = pane.getBoundingClientRect();
+        const textEnd = getComputedStyle(pane).direction === 'rtl' ? box.right - text.left : text.right - box.left;
+        // 24: 文字とボタンの列の間（8px）と、ボタンの列の外側の間（16px）
+        return text.width > 0 && actions.offsetWidth > 0 && textEnd + actions.offsetWidth + 24 > pane.clientWidth;
+    }
+
+    function syncActions() {
         const pane = document.getElementById('mainPane');
         if (!pane) {
             return;
         }
         const actions = pane.querySelector('#actions');
+        pane.style.setProperty('--shell-pane-width', pane.clientWidth + 'px');
+        pane.classList.toggle('is-actions-below', isActionsCrowded(pane, actions));
         pane.style.setProperty('--shell-actions-width', (actions ? actions.offsetWidth : 0) + 'px');
+        pane.style.setProperty('--shell-actions-height', (actions ? actions.offsetHeight : 0) + 'px');
     }
 
     function watchActions() {
@@ -636,9 +656,10 @@
             actionsObserver.disconnect();
             if (actions) {
                 actionsObserver.observe(actions);
+                actionsObserver.observe(document.getElementById('mainPane'));
             }
         }
-        syncActionsWidth();
+        syncActions();
         syncStuckTabRows();
     }
 
@@ -647,9 +668,10 @@
         if (!pane) {
             return;
         }
-        const paneTop = pane.getBoundingClientRect().top;
+        const paneTop = pane.getBoundingClientRect().top + parseFloat(getComputedStyle(pane).paddingTop);
         pane.querySelectorAll(STICKY_TAB_ROW).forEach(function (row) {
-            row.classList.toggle('is-stuck', pane.scrollTop > 0 && row.getBoundingClientRect().top <= paneTop + 1);
+            const stuckTop = paneTop + (parseFloat(getComputedStyle(row).top) || 0);
+            row.classList.toggle('is-stuck', pane.scrollTop > 0 && row.getBoundingClientRect().top <= stuckTop + 1);
         });
     }
 

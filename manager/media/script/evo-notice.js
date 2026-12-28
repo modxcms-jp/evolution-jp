@@ -37,7 +37,7 @@
         const actions = pane ? pane.querySelector('#actions') : null;
         if (actions) {
             const rect = actions.getBoundingClientRect();
-            if (rect.height > 0 && getComputedStyle(actions).position === 'fixed') {
+            if (rect.height > 0 && ['fixed', 'sticky'].includes(getComputedStyle(actions).position)) {
                 return rect.bottom + GAP;
             }
         }
