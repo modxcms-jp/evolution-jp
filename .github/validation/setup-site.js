@@ -22,7 +22,7 @@ const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const { chromium } = require('playwright');
-const { config, sleep, sql, appExec, mountedRoot, newPage, login, refreshCache } = require('./lib');
+const { config, sleep, sql, dbClient, appExec, mountedRoot, newPage, login, refreshCache } = require('./lib');
 
 const withSample = process.argv.includes('--sample');
 const withEditor = process.argv.includes('--editor');
@@ -54,12 +54,16 @@ function sampleStatus() {
     return execFileSync('git', ['status', '--porcelain', '--', 'sample.htaccess'], { cwd: ROOT }).toString().trim();
 }
 
-// DB コンテナは起動直後に接続を受け付けないことがあるため、つながるまで待つ（MySQL 5.7 は最初の初期化に 1 分ほどかかることがある）
+// DB コンテナは起動直後に接続を受け付けないことがあるため、つながるまで待つ（MySQL 5.7 は最初の初期化に 1 分ほどかかることがある）。
+// 初期化のあいだは、終わると止まる一時的なサーバーがソケットだけで応答するので、TCP でつながるかを見る
 async function waitForDb(timeoutMs = 120000) {
     const until = Date.now() + timeoutMs;
     for (;;) {
         try {
-            sql('select 1');
+            execFileSync('docker', [
+                'exec', config.dbContainer,
+                dbClient(), '-h127.0.0.1', '-uuser', '-ppassword', 'evodb', '-e', 'select 1',
+            ], { stdio: 'ignore' });
             return;
         } catch (e) {
             if (Date.now() > until) {
