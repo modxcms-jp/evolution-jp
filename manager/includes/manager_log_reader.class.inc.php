@@ -45,6 +45,7 @@ final class EvoManagerLogReader
         111 => ['duplicate', 'module'],
         144 => ['change', 'element'],
         148 => ['rename', 'element'],
+        150 => ['restore', 'element'],
         32 => ['save', 'user'],
         33 => ['delete', 'user'],
         89 => ['save', 'web_user'],

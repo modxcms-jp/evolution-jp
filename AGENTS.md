@@ -144,6 +144,7 @@ fix(db): 実行直前でエスケープ処理を統一
 | ----------------------- | ------ |
 | `architecture.md`       | 処理フロー  |
 | `template-system.md`    | タグ解析   |
+| `modifiers.md`          | 修飾子の実装の分け方・PHP から使う `evo()->filter()`・組み込みの修飾子の足し方 |
 | `events-and-plugins.md` | イベント   |
 | `cache-mechanism.md`    | キャッシュ  |
 | `ai-runtime-governance.md` | AIランタイム運用 |

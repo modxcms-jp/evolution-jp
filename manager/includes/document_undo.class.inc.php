@@ -1,11 +1,13 @@
 <?php
 
+require_once __DIR__ . '/undo_store.class.inc.php';
+
 /**
  * リソースの移動・削除の「元に戻す」。知らせ（トースト）のボタンから、a=145（undo_document.processor.php）へ POST して戻す。
  * 決まりは assets/docs/manager-notice.md の「元に戻す（リソースの移動・削除）」。
  *
  * 操作した側（移動 a=52、削除 a=6、一括の削除 a=121）は、済んだあとに noticeMoved()・noticeTrashed() を呼ぶ。
- * 戻すための情報（どの文書を、どこへ戻すか）はセッションに控え、ブラウザへは控えを引く番号（1 回だけ使える乱数）だけを渡す。
+ * 戻すための情報（どの文書を、どこへ戻すか）はセッションに控え、ブラウザへは控えを引く番号だけを渡す（EvoUndoStore）。
  * リクエストの値から文書や戻し先を受け取らないので、番号を書き換えても、控えにない文書は動かせない。
  * 戻すときの確かめ（権限・移動先・イベント）は、通常の移動・ゴミ箱から戻す操作と同じものを通す
  */
@@ -15,9 +17,6 @@ final class EvoDocumentUndo
     public const ACTION = 145;
 
     private const SESSION_KEY = 'DocumentUndo';
-
-    /** セッションに残す控えの数（古いものから捨てる） */
-    private const KEEP = 10;
 
     /**
      * 移動したことを、「元に戻す」のボタンつきで知らせる
@@ -118,43 +117,32 @@ final class EvoDocumentUndo
 
     private static function remember(array $entry): string
     {
-        $token = bin2hex(random_bytes(16));
-        $entries = sessionv(self::SESSION_KEY, []);
-        $entries[$token] = $entry;
-        sessionv('*' . self::SESSION_KEY, array_slice($entries, -self::KEEP, null, true));
-        return $token;
+        return EvoUndoStore::remember(self::SESSION_KEY, $entry);
     }
 
     /**
-     * 番号の控えを取り出す。取り出した控えは削除する（1 回だけ使える）
+     * 番号の控えを取り出す（1 回だけ使える）
      *
      * @return array|null 控え。なければ null
      */
     public static function take(string $token): ?array
     {
-        $entries = sessionv(self::SESSION_KEY, []);
-        if ($token === '' || !isset($entries[$token])) {
-            return null;
-        }
-        $entry = $entries[$token];
-        unset($entries[$token]);
-        sessionv('*' . self::SESSION_KEY, $entries);
-        return $entry;
+        return EvoUndoStore::take(self::SESSION_KEY, $token);
     }
 
-    /** take() で取り出した控えを、同じ番号で戻す。何も変えずに断ったあと、もう一度使えるようにするため */
+    /** take() で取り出した控えを、同じ番号で戻す */
     public static function putBack(string $token, array $entry): void
     {
-        sessionv('*' . self::SESSION_KEY, sessionv(self::SESSION_KEY, []) + [$token => $entry]);
+        EvoUndoStore::putBack(self::SESSION_KEY, $token, $entry);
     }
 
     private static function notice(string $message, string $token): void
     {
         include_once MODX_CORE_PATH . 'controls/child_document_list_state.class.php';
-        manager()->notice($message, [
-            'label' => lang('notice_undo'),
-            'post' => 'index.php?a=' . self::ACTION . '&token=' . $token . ChildDocumentListState::returnQuery(),
-        ]);
+        EvoUndoStore::notice(
+            $message,
+            'index.php?a=' . self::ACTION . '&token=' . $token . ChildDocumentListState::returnQuery()
+        );
     }
 
     /**

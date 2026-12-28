@@ -522,7 +522,7 @@ final class EvoSettingsForm
             hsc($this->value($key, $row)),
             $maxlength > 0 ? sprintf(' maxlength="%d"', $maxlength) : '',
             $size <= 10 ? sprintf(' style="width:%dem;"', $size) : '',
-            !empty($row['disabled']) ? ' disabled' : '',
+            !empty($this->resolve($row['disabled'] ?? false)) ? ' disabled' : '',
             $this->rowAttributes($row)
         );
     }
@@ -568,7 +568,7 @@ final class EvoSettingsForm
         return sprintf(
             '<select name="%s" size="1" class="field-fixed-width"%s%s>%s</select>',
             hsc($row['key']),
-            !empty($row['disabled']) ? ' disabled' : '',
+            !empty($this->resolve($row['disabled'] ?? false)) ? ' disabled' : '',
             $this->rowAttributes($row),
             $html
         );
@@ -603,7 +603,7 @@ final class EvoSettingsForm
                 hsc($row['key']),
                 hsc((string)$value),
                 (string)$value === $current ? ' checked="checked"' : '',
-                !empty($row['disabled']) ? ' disabled' : '',
+                !empty($this->resolve($row['disabled'] ?? false)) ? ' disabled' : '',
                 $label
             );
         }

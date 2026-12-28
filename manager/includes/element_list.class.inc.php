@@ -77,7 +77,7 @@ final class EvoElementList
      * 行のメニューの項目（編集・名前を変更・複製｜状態の切り替え・カテゴリーの変更｜削除）。今の利用者の権限で出せるものだけ。
      * 返す形は DocumentMenu::items() と同じ（key・text・icon・separator）。key は edit・rename・duplicate・操作の名前
      *
-     * @param array[] $menuOperations 入れる操作。一覧の行は menuOperations()、エレメントツリーの行は treeMenuOperations()
+     * @param array[] $menuOperations 入れる操作。一覧の行は menuOperations()、エレメントツリーの行は EvoElementTypes::operations()
      * @param bool $renamable 「名前を変更」を入れるか（その場で名前を変えられるエレメントツリーの行だけ）
      * @return array[]
      */
@@ -110,12 +110,6 @@ final class EvoElementList
     public static function menuOperations(string $type): array
     {
         return array_diff_key(EvoElementTypes::operations($type), ['category' => true]);
-    }
-
-    /** エレメントツリーの行のメニューに入れる操作（削除は一覧と編集画面だけ） */
-    public static function treeMenuOperations(string $type): array
-    {
-        return array_diff_key(EvoElementTypes::operations($type), ['delete' => true]);
     }
 
     /**

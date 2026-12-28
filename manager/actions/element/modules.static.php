@@ -7,6 +7,7 @@ if (!isset($modx) || !evo()->isLoggedin()) {
     exit;
 }
 require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
+require_once MODX_CORE_PATH . 'element_trash_list.class.inc.php';
 
 if (!manager()->canManageElement('module')) {
     alert()->setError(3);
@@ -121,6 +122,7 @@ echo $cm->render();
         <?php if ((evo()->hasPermission('new_module'))) {
             echo '<li id="newModule"><a href="index.php?a=107">' . lang("new_module") . '</a></li>';
         } ?>
+        <?= EvoElementTrashList::entryLink('module') ?>
         <li><a href="#"
                 onclick="EvoShell.go('index.php?a=2', {discard: true});"><?= lang('cancel') ?></a></li>
     </ul>

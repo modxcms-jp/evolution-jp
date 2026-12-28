@@ -39,4 +39,10 @@ if (EvoElementOperation::isDefaultTemplate($id)) {
     exit;
 }
 
+$children = EvoElementOperation::templateParents([$id])[$id] ?? 0;
+if ($children > 0) {
+    echo hsc(sprintf(lang('element_op_problem_parent'), $children)) . "<br />";
+    exit;
+}
+
 include __DIR__ . '/../element/delete_element.processor.php';

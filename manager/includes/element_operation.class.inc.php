@@ -25,7 +25,7 @@ final class EvoElementOperation
      * メソッドは「まだ理由の付いていない id の配列」を受け取り、id => 理由の文を返す
      */
     private const CHECKS = [
-        'template' => ['delete' => ['templateInUse', 'templateIsDefault']],
+        'template' => ['delete' => ['templateInUse', 'templateIsDefault', 'templateIsParent']],
         'plugin' => ['enable' => ['pluginNameTaken']],
     ];
 
@@ -111,7 +111,8 @@ final class EvoElementOperation
      *
      * @param int[] $ids
      * @param int $category カテゴリーの変更の移し先（0 はカテゴリーなし）
-     * @param callable|null $onDone 1 件済むごとに ($id, $name) で呼ぶ（管理操作ログ用）
+     * @param callable|null $onDone 1 件済むごとに ($id, $name, $trashId) で呼ぶ（管理操作ログと削除の「元に戻す」用。
+     *     $trashId はゴミ箱の行の id で、削除でゴミ箱へ移した行が無ければ 0）
      * @return int 済んだ件数
      */
     public static function run(string $type, string $op, array $ids, int $category = 0, ?callable $onDone = null): int
@@ -122,8 +123,9 @@ final class EvoElementOperation
         $done = 0;
         $finished = false;
         foreach ($ids as $id) {
+            $trashId = 0;
             if ($op === 'delete') {
-                $ok = manager()->deleteElement($type, $id);
+                $ok = manager()->deleteElement($type, $id, $trashId);
             } elseif ($op === 'category') {
                 $ok = db()->update(['category' => $category], "[+prefix+]{$definition['table']}", where('id', '=', $id));
             } else {
@@ -145,7 +147,7 @@ final class EvoElementOperation
                 });
             }
             if ($onDone !== null) {
-                $onDone($id, $names[$id] ?? '');
+                $onDone($id, $names[$id] ?? '', $trashId);
             }
         }
         $finished = true;
@@ -235,6 +237,58 @@ final class EvoElementOperation
     public static function isDefaultTemplate(int $id): bool
     {
         return $id > 0 && $id === (int) config('default_template');
+    }
+
+    /**
+     * 子のテンプレートが残るので削除できないテンプレートの id => 子の数。
+     * $ids は一緒に削除するもので、子も削除できるなら、その親は断らない
+     *
+     * @param int[] $ids
+     * @return array<int, int>
+     */
+    public static function templateParents(array $ids): array
+    {
+        if (!$ids) {
+            return [];
+        }
+        $rs = db()->select(
+            'id, parent',
+            '[+prefix+]site_templates',
+            'parent IN (' . self::idList($ids) . ') AND id<>parent'
+        );
+        $children = [];
+        while ($row = db()->getRow($rs)) {
+            $children[(int) $row['parent']][] = (int) $row['id'];
+        }
+        return self::blockedParents($ids, $children);
+    }
+
+    /**
+     * @param int[] $ids 一緒に削除するもの
+     * @param array<int, int[]> $children 親の id => 子の id
+     * @return array<int, int> 削除できない親の id => 子の数
+     */
+    private static function blockedParents(array $ids, array $children): array
+    {
+        $blocked = [];
+        $deletable = array_flip($ids);
+        do {
+            $changed = false;
+            foreach ($children as $parent => $childIds) {
+                if (!isset($deletable[$parent])) {
+                    continue;
+                }
+                foreach ($childIds as $child) {
+                    if (!isset($deletable[$child])) {
+                        unset($deletable[$parent]);
+                        $blocked[$parent] = count($childIds);
+                        $changed = true;
+                        break;
+                    }
+                }
+            }
+        } while ($changed);
+        return $blocked;
     }
 
     /**
@@ -333,6 +387,16 @@ final class EvoElementOperation
             if (self::isDefaultTemplate($id)) {
                 $problems[$id] = lang('element_op_problem_default');
             }
+        }
+        return $problems;
+    }
+
+    /** @param int[] $ids */
+    private static function templateIsParent(array $ids): array
+    {
+        $problems = [];
+        foreach (self::templateParents($ids) as $id => $count) {
+            $problems[$id] = sprintf(lang('element_op_problem_parent'), $count);
         }
         return $problems;
     }

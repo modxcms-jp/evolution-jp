@@ -4,6 +4,7 @@ require_once MODX_CORE_PATH . 'field_row.class.inc.php';
 require_once MODX_CORE_PATH . 'password_policy.class.inc.php';
 require_once MODX_CORE_PATH . 'error_reporting.class.inc.php';
 require_once MODX_CORE_PATH . 'element_types.class.inc.php';
+require_once MODX_CORE_PATH . 'element_trash.class.inc.php';
 
 $this->manager = new ManagerAPI;
 
@@ -93,6 +94,10 @@ class ManagerAPI
         'element.manager.open' => ['any_operation' => [
             'element.template.manage', 'element.snippet.manage', 'element.chunk.manage', 'element.plugin.manage',
         ]],
+        // エレメントのゴミ箱（a=149・150）。扱える種類は、削除の権限で画面と処理が絞る（EvoElementTrashList::types()）
+        'element.trash.open' => ['any' => [
+            'delete_template', 'delete_snippet', 'delete_chunk', 'delete_plugin', 'delete_module',
+        ]],
         // 自分のプロフィール（a=74）の設定
         'user.profile' => ['all' => ['change_password']],
         // エレメントの保存（既存のものの保存）。TV はテンプレートの権限を使う（EvoElementTypes の tmplvar）
@@ -173,6 +178,8 @@ class ManagerAPI
         '141' => 'element.snippet.manage', // スニペット一覧
         '142' => 'element.plugin.manage', // プラグイン一覧
         '143' => 'element.manager.open', // カテゴリー一覧
+        '149' => 'element.trash.open', // エレメントのゴミ箱
+        '150' => 'element.trash.open', // エレメントのゴミ箱の操作
     ];
 
     /** @var array|null モジュールの ID → その利用者がグループ経由で実行できるか（グループの指定があるモジュールだけ） */
@@ -706,7 +713,7 @@ class ManagerAPI
     {
         $actions = explode(
             ',',
-            '10,100,101,102,106,107,108,11,112,113,114,115,117,74,12,120,13,136,131,138,139,140,141,142,143,16,17,18,19,2,200,22,23,26,27,28,29,3,300,301,31,35,38,4,40,51,53,59,70,71,72,75,77,78,81,83,84,86,87,88,9,91,93,95,99,998,999'
+            '10,100,101,102,106,107,108,11,112,113,114,115,117,74,12,120,13,136,131,138,139,140,141,142,143,149,16,17,18,19,2,200,22,23,26,27,28,29,3,300,301,31,35,38,4,40,51,53,59,70,71,72,75,77,78,81,83,84,86,87,88,9,91,93,95,99,998,999'
         );
         if (in_array($action, $actions)) {
             if (sessionv('current_request_uri')) {
@@ -924,14 +931,15 @@ class ManagerAPI
     }
 
     /**
-     * エレメントを id で 1 件削除する（関連テーブルの行も消し、削除の前後のイベントを呼ぶ）。
+     * エレメントを id で 1 件削除する。行と関連テーブルの行をゴミ箱へ移し（EvoElementTrash）、削除の前後のイベントを呼ぶ。
      * 権限の確かめとキャッシュの削除は呼び出し側で行う。
      *
      * @param string $type EvoElementTypes の種類
      * @param int $id エレメントの id
-     * @return bool 削除の SQL がすべて通ったら true
+     * @param int|null $trashId 受け取るゴミ箱の行の id（「元に戻す」の控え用。移した行が無ければ 0）
+     * @return bool ゴミ箱へ移せたら true（行が無い id も true）
      */
-    public function deleteElement($type, $id)
+    public function deleteElement($type, $id, &$trashId = null)
     {
         $def = EvoElementTypes::get($type);
         $id = (int) $id;
@@ -942,13 +950,9 @@ class ManagerAPI
         $params = ['id' => $id];
         evo()->invokeEvent($def['events']['before_delete'], $params);
 
-        if (!db()->delete("[+prefix+]{$def['table']}", where('id', '=', $id))) {
+        $trashId = EvoElementTrash::trash($type, $id);
+        if ($trashId === null) {
             return false;
-        }
-        foreach ($def['relations'] as $relation) {
-            if (!db()->delete("[+prefix+]{$relation['table']}", where($relation['key'], '=', $id))) {
-                return false;
-            }
         }
 
         $params = ['id' => $id];
@@ -1279,6 +1283,101 @@ class ManagerAPI
                 }
             )),
         ];
+    }
+
+    /**
+     * 値が 1 の権限のうち、ログイン中の人が持たないものを 0 にする（管理者でない人だけ。管理者なら何も変えない）。
+     * 権限でないキー（name・description など）は触らない。DB には触れない。使う場所はロールの保存の処理
+     *
+     * @param array $permissions 権限名 => 値（1 か 0）。ほかのキーを含んでよい
+     * @return array{permissions: array, removed: string[]} 外した後の配列と、外した権限名
+     */
+    public function limitRolePermissions(array $permissions): array
+    {
+        $removed = [];
+        if (!$this->isAdmin()) {
+            foreach ($this->permissionsNotHeld($permissions) as $permission) {
+                $permissions[$permission] = 0;
+                $removed[] = $permission;
+            }
+        }
+        return ['permissions' => $permissions, 'removed' => $removed];
+    }
+
+    /**
+     * ロールを人に渡せるか（値が 1 の権限を、ログイン中の人がすべて持つか）。管理者はすべて渡せる。
+     * 管理者でない人には、行が空なら false。DB には触れないので、一覧は読んだ行をそのまま渡す。
+     * 使う場所はユーザーの保存の処理・編集画面のロールの選択肢
+     *
+     * @param array $role user_roles の 1 行
+     */
+    public function canGrantRole(array $role): bool
+    {
+        if ($this->isAdmin()) {
+            return true;
+        }
+        return $role !== [] && $this->permissionsNotHeld($role) === [];
+    }
+
+    /**
+     * ロールを保存・削除してよいか。管理者でない人は、自分のロールと、渡せないロールが false。
+     * 使う場所はロールの保存・削除の処理と編集画面
+     *
+     * @param array $role user_roles の 1 行
+     */
+    public function canEditRole(array $role): bool
+    {
+        if ($this->isAdmin()) {
+            return true;
+        }
+        if ((int)($role['id'] ?? 0) === (int)sessionv('mgrRole')) {
+            return false;
+        }
+        return $this->canGrantRole($role);
+    }
+
+    /**
+     * 管理ユーザーを変更・削除してよいか。管理者でない人は、ほかの人については、相手の今のロールを渡せるときだけ true。
+     * 自分は true（ロールと所属は、ユーザーの保存の処理がそれぞれ守る）。相手のロールの行が無ければ true。
+     * 使う場所はユーザーの保存・削除の処理、編集画面、一覧
+     *
+     * @param int|null $roleId 相手のロール。渡さなければ user_attributes から読む
+     */
+    public function canManageUser(int $userId, ?int $roleId = null): bool
+    {
+        if ($this->isAdmin() || $userId === (int)evo()->getLoginUserID()) {
+            return true;
+        }
+        if ($roleId === null) {
+            $roleId = (int)db()->getValue(
+                db()->select('role', '[+prefix+]user_attributes', sprintf('internalKey=%d', $userId))
+            );
+        }
+        // 一覧が行ごとに呼ぶので、ロールの行はリクエストの中で 1 回だけ読む
+        static $roles = [];
+        if (!isset($roles[$roleId])) {
+            $roles[$roleId] = $this->getMgrPermissions($roleId);
+        }
+        return $roles[$roleId] === [] || $this->canGrantRole($roles[$roleId]);
+    }
+
+    /**
+     * 値が 1 の権限のうち、ログイン中の人が持たないもの
+     *
+     * @return string[]
+     */
+    private function permissionsNotHeld(array $permissions): array
+    {
+        $notHeld = [];
+        foreach ($permissions as $permission => $value) {
+            if (in_array($permission, ['id', 'name', 'description'], true) || (int)$value !== 1) {
+                continue;
+            }
+            if (!hasPermission($permission)) {
+                $notHeld[] = $permission;
+            }
+        }
+        return $notHeld;
     }
 
     /**

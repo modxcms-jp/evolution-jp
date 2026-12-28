@@ -40,8 +40,13 @@ final class EvoElementTypes
      * - name_tags: 名前で呼び出すタグの形（名前の位置を %s にした書式）。名前を変えたときに、リソース・テンプレート・チャンクなどの
      *   本文を書き換える（ManagerAPI::renameElementTags()。チャンクとテンプレート変数だけ）
      * - guid_field: 複製のたびに作り直す GUID の列（モジュールだけ）
+     * - parent_field: 同じ種類の親の id の列（テンプレートだけ）。ゴミ箱から戻すとき（EvoElementTrash）は、親がある状態でしか親を指さない
      * - relations: 関連テーブル。削除ではこの順に全部消す。
-     *   key は本体の id を持つ列、copy は複製で写す列（写さないテーブルは null）
+     *   key は本体の id を持つ列、copy は複製で写す列（写さないテーブルは null）。
+     *   target はもう一方の相手で、ゴミ箱から戻すとき（EvoElementTrash）に相手があるかを確かめる。
+     *   column は相手の id の列、of は相手のエレメントの種類か表の名前（接頭辞なし）、
+     *   restricts は利用を絞る行（1 件も無いと全員に開く）。確かめずに戻すテーブルは null
+     *   （site_module_depobj は相手の表が type の値で変わり、相手の無い行が残ってよい）
      * - manifest: manifest.json（assets/docs/element-manifest.md）の種類ごとの違い。
      *   dir は assets/ の下の種類のディレクトリ名、upgrade_default は upgrade を省いたときの既定、
      *   body_field は本体を入れる列（無ければ null）、
@@ -183,7 +188,10 @@ final class EvoElementTypes
                     'manifest_path', 'version',
                 ],
                 'relations' => [
-                    ['table' => 'site_plugin_events', 'key' => 'pluginid', 'copy' => ['evtid', 'priority']],
+                    [
+                        'table' => 'site_plugin_events', 'key' => 'pluginid', 'copy' => ['evtid', 'priority'],
+                        'target' => ['column' => 'evtid', 'of' => 'system_eventnames'],
+                    ],
                 ],
             ],
             'module' => [
@@ -213,14 +221,18 @@ final class EvoElementTypes
                 ],
                 'guid_field' => 'guid',
                 'relations' => [
-                    ['table' => 'site_module_depobj', 'key' => 'module', 'copy' => ['resource', 'type']],
-                    ['table' => 'site_module_access', 'key' => 'module', 'copy' => ['usergroup']],
+                    ['table' => 'site_module_depobj', 'key' => 'module', 'copy' => ['resource', 'type'], 'target' => null],
+                    [
+                        'table' => 'site_module_access', 'key' => 'module', 'copy' => ['usergroup'],
+                        'target' => ['column' => 'usergroup', 'of' => 'membergroup_names', 'restricts' => true],
+                    ],
                 ],
             ],
             'template' => [
                 'table' => 'site_templates',
                 'timestamps' => true,
                 'name_field' => 'templatename',
+                'parent_field' => 'parent',
                 'label' => 'template',
                 'title' => 'manage_templates',
                 'list' => [
@@ -246,7 +258,10 @@ final class EvoElementTypes
                 ],
                 'copy_fields' => ['templatename', 'description', 'content', 'category', 'parent', 'manifest_path', 'version'],
                 'relations' => [
-                    ['table' => 'site_tmplvar_templates', 'key' => 'templateid', 'copy' => ['tmplvarid', 'rank']],
+                    [
+                        'table' => 'site_tmplvar_templates', 'key' => 'templateid', 'copy' => ['tmplvarid', 'rank'],
+                        'target' => ['column' => 'tmplvarid', 'of' => 'tmplvar'],
+                    ],
                 ],
             ],
             'tmplvar' => [
@@ -284,9 +299,18 @@ final class EvoElementTypes
                     'display', 'display_params', 'category', 'manifest_path', 'version',
                 ],
                 'relations' => [
-                    ['table' => 'site_tmplvar_contentvalues', 'key' => 'tmplvarid', 'copy' => null],
-                    ['table' => 'site_tmplvar_templates', 'key' => 'tmplvarid', 'copy' => ['templateid']],
-                    ['table' => 'site_tmplvar_access', 'key' => 'tmplvarid', 'copy' => ['documentgroup']],
+                    [
+                        'table' => 'site_tmplvar_contentvalues', 'key' => 'tmplvarid', 'copy' => null,
+                        'target' => ['column' => 'contentid', 'of' => 'site_content'],
+                    ],
+                    [
+                        'table' => 'site_tmplvar_templates', 'key' => 'tmplvarid', 'copy' => ['templateid'],
+                        'target' => ['column' => 'templateid', 'of' => 'template'],
+                    ],
+                    [
+                        'table' => 'site_tmplvar_access', 'key' => 'tmplvarid', 'copy' => ['documentgroup'],
+                        'target' => ['column' => 'documentgroup', 'of' => 'documentgroup_names', 'restricts' => true],
+                    ],
                 ],
             ],
         ];
@@ -341,6 +365,12 @@ final class EvoElementTypes
             'continue_all' => 'element_op_continue_all_delete',
         ];
         return $operations;
+    }
+
+    /** 操作のあとに管理画面ごと読み直すか（operations() の refresh が真で、その種類の読み直すものが画面全体） */
+    public static function reloadsManager(string $type, string $op): bool
+    {
+        return !empty(self::operations($type)[$op]['refresh']) && (self::get($type)['refresh'] ?? null) === 'reload';
     }
 
     /**

@@ -127,6 +127,26 @@ function closeAfterScreenshots(target) {
     };
 }
 
+// 同じホストでほかのコンテナが起動・停止すると、Chromium は読み込み中の通信を打ち切る。JS が打ち切られると
+// 「EvoShell is not defined」などの失敗になり、画面の不具合に見えるので、失敗したときに理由の手がかりとして出す
+const networkChanges = [];
+
+function trackNetworkChanges(ctx) {
+    ctx.on('requestfailed', req => {
+        if (/ERR_NETWORK_CHANGED/.test((req.failure() || {}).errorText || '')) {
+            networkChanges.push({ at: new Date().toISOString(), url: req.url() });
+        }
+    });
+}
+
+function reportNetworkChange() {
+    if (networkChanges.length) {
+        const { at, url } = networkChanges[0];
+        console.error(`  [warn] ホストのネットワークが変わり、通信が ${networkChanges.length} 件打ち切られた（ERR_NETWORK_CHANGED。最初は ${at} ${url}）。`
+            + 'ほかのコンテナの起動・停止で起きる。失敗はこのためかもしれないので、環境を入れ直して流し直す');
+    }
+}
+
 function trackRequests(ctx) {
     const pending = new Set();
     pendingRequests.set(ctx, pending);
@@ -175,6 +195,7 @@ async function waitForIdle(page, { timeoutMs = 15000, quietMs = 500 } = {}) {
 async function newPage(browser) {
     const ctx = await browser.newContext({ locale: 'ja-JP', extraHTTPHeaders: { 'Accept-Language': 'ja' } });
     trackRequests(ctx);
+    trackNetworkChanges(ctx);
     if (failureDir) {
         trackTraffic(ctx);
         closeAfterScreenshots(ctx);
@@ -323,5 +344,5 @@ async function latestMail(timeoutMs = 10000) {
 
 module.exports = {
     config, sleep, sql, dbClient, appExec, mountedRoot, newPage, waitForIdle, login, refreshCache, waitForCodeReload,
-    recordFailure, flushFailures, watchFetch, clickAlertOk, shellState, isSafeModeLogin, clearMail, latestMail,
+    recordFailure, flushFailures, reportNetworkChange, watchFetch, clickAlertOk, shellState, isSafeModeLogin, clearMail, latestMail,
 };

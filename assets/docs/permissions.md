@@ -49,7 +49,24 @@
 | | `logs`・`view_eventlog`・`delete_eventlog`・`remove_locks` | ログの表示（管理操作ログ・ログイン履歴の画面とユーザー編集画面のタブ）・イベントログ・ロックの解除 |
 | その他 | `help`・`change_password`・`save_password`・`empty_cache` | ヘルプ・パスワードの変更・キャッシュの更新 |
 
-`save_role` は、ロールの編集画面で任意のロールの権限を書き換えられる。自分のロールも書き換えられるので、持てば実質的にほかのすべての権限を付けられる。画面ではほかの権限と同じ 1 つのチェックに見える（「管理者」の判定で特別扱いする理由は次の節）。
+`save_role` は、ロールを保存する権限。管理者（`isAdmin()`）でない人が扱えるロールと権限は、「権限を渡せる範囲」の節の範囲に限る。文書グループの絞り込みでは `save_role` を特別扱いしている（次の「管理者」の判定。見直しは #1357）。
+
+### 権限を渡せる範囲
+
+管理者（`isAdmin()`）でない人は、自分の持つ権限の範囲でだけ、ロールと管理ユーザーを扱える。管理者にはこの節の制限は無い。「渡せるロール」は、値が 1 の権限をすべて自分も持つロールのこと。判定は ManagerAPI のメソッド（「ManagerAPI の判定」の節）が持ち、保存・削除の処理と画面が同じものを使う。
+
+| 操作 | 決まり |
+| --- | --- |
+| 渡せないロールの保存・削除 | 断る。編集画面は開けるが、保存・削除のボタンを出さず、理由を出す |
+| 渡せるロール・新規のロールの保存で、持たない権限を付ける | その権限だけを外して保存し、次の画面のダイアログで知らせる。画面では押せない |
+| 自分のロールの保存・削除 | 断る。画面は渡せないロールと同じ |
+| 利用者に渡せないロールを付ける | 断って差し戻す。選択肢にも出さない（その人の今のロールは出す） |
+| 渡せないロールを持つ、ほかの利用者の保存・削除 | 断る。一覧の「削除」は押せず、編集画面は開けるが保存・削除のボタンを出さず、理由を出す |
+| 自分のロールを変える | 断る。選択肢は今のロールだけ |
+| 自分のユーザーグループの所属・「許可するリソース」を変える | 画面では押せず、送られても今の値のまま（ほかの項目は保存する） |
+| グローバル設定の `use_udperms` | 今の値を見せるだけで押せない。送られても保存しない |
+
+自分のプロフィール・パスワード・表示の設定の保存は、この節の制限を受けない。ロールや利用者を DB に直接書くコードにも掛からない。`access_permissions` を持つ人は、グループ管理で、自分のユーザーグループが届く文書グループを変えられる（その権限の役目。`web_access_permissions` も持てば管理者）。
 
 ### 既定のロール
 
@@ -79,10 +96,10 @@
 
 | 判定 | 定義 | 使う場所 |
 | --- | --- | --- |
-| `ManagerAPI::isAdmin()` | `access_permissions` と `web_access_permissions` の両方を持つ | バックアップの復元・ファイルブラウザの保護する場所（`PathGuard`）・モジュールの実行・ユーザーの削除・ユーザー保存の確認・文書グループを付け外しできる範囲（`documentGroupAccess()`）・文書の編集画面の「すべての文書グループ」の欄・DocManager の文書グループの付け外しなど。アクセスの規則（ユーザーグループ）を扱える人 |
+| `ManagerAPI::isAdmin()` | `access_permissions` と `web_access_permissions` の両方を持つ | バックアップの復元・ファイルブラウザの保護する場所（`PathGuard`）・モジュールの実行・ロールとユーザーを扱える範囲（「権限を渡せる範囲」）・`use_udperms` の切り替え・文書グループを付け外しできる範囲（`documentGroupAccess()`）・文書の編集画面の「すべての文書グループ」の欄・DocManager の文書グループの付け外しなど。アクセスの規則（ユーザーグループ）を扱える人 |
 | `ManagerAPI::bypassesDocumentGroups()` | `isAdmin()` または `save_role` | 文書グループの絞り込みを受けない人。本体（DocumentParser・ManagerAPI）の文書グループの判定が使う |
 
-`save_role` を入れる理由は docblock にある（自分のロールに 2 つの権限を付けて `isAdmin()` になれるため、`save_role` だけのロールを絞っても守りにならず、実質の最上位の権限になる）。
+`save_role` を入れているのは前からの扱いで、見直しは #1357 で決める。
 
 `isAdmin()` は、文書グループの絞り込みの判定には使わない（docblock にもある）。
 
@@ -91,7 +108,7 @@
 ロールの ID 1 を特別扱いする場所は、文書グループとは別にある。主なものは次のとおり。
 
 - ユーザーの一覧は、ロール 1 でない人にロール 1 のユーザーを出さない（`manager/actions/permission/user_management.static.php`）
-- ユーザーの保存・削除は、`isAdmin()` でない人がロール 1 のユーザーを変える・消すのを止める（`manager/processors/permission/save_user.processor.php`・`manager/processors/permission/delete_user.processor.php`）。ユーザー保存の `verifyPermission()`（`manager/processors/permission/save_user.functions.php`）も、ロール 1 を指定するときに `edit_role`・`save_role`・`delete_role`・`new_role` を要求する
+- ユーザーの保存・削除は、`isAdmin()` でない人がロール 1 のユーザーを変える・消すのを止める（`manager/processors/permission/save_user.processor.php`・`manager/processors/permission/delete_user.processor.php`）。ロール 1 を付けられるかは、ほかのロールと同じく「権限を渡せる範囲」の決まりで決まる
 - ロールの削除は、ロール 1 を削除させない（`manager/processors/permission/delete_role.processor.php`）
 - 設定の確認（`manager/includes/config_check.inc.php`）は、ロール 1 でログインしていると警告を出す
 - アップグレード（`manager/includes/migrations/00000000_baseline.php`）は、足した権限の列をロール 1 にだけ 1 で入れ、ロール 1 が無ければ作り、メールの送信元が初期値（you@example.com）のままのときだけ、ロール 1 のユーザーのうち ID が最も小さい人のアドレスにする
@@ -171,7 +188,8 @@
 - 文書の操作の入口（ツリー・文書一覧・文書の情報・編集画面のボタン・メニュー・ダッシュボード・検索結果のリンク先）は、`can()` か `canCreateDocumentUnder()` で出し分ける。ツリーと文書一覧の右クリックメニューは、項目の表 `DocumentMenu::ITEMS`（`manager/includes/controls/document_menu.class.php`）の `operation` から `can()` を引く。QuickManager は、追加ボタンとカスタムの「new」ボタンが `canCreateDocumentUnder()`、編集のボタンが `canOpenDocumentEditor()`。表の組み合わせは、処理（`manager/processors/` と `manager/actions/` の先頭の確かめ）が今求める条件に合わせてあり、通る経路が複数ある操作（移動は a=51 から a=52）は、すべての経路の条件を合わせたもの。つまり、ロールの権限の面では、出た入口は押せば通る。移動（`document.move`）は、画面 a=51 が `move_document`・`save_document`、処理 a=52 が `move_document`・`edit_document` を求め、公開の権限（`publish_document`）は要らない（公開の権限が無くても、ツリーの右クリック・文書一覧・文書の情報・編集画面のボタンから移動できる）。削除（`document.delete`）は `delete_document` だけを求める（依存で `edit_document` も要る）
 - 編集画面（a=27）を開く入口は例外。処理は `view_document`（ロールの編集画面でオンに固定）しか見ないので、入口の条件にならない。表の `document.edit`（`edit_document`）で出し分けるのは、ツリー・一覧の右クリック、一覧のボタンと文書の情報の「編集」、検索結果のリンク先。次の入口は `document.edit` を見ずに a=27 を開く（`view_document` で開く）ので、`edit_document` を持たないロールでも編集画面を開ける（保存は、`save_document` が `edit_document` に依存するので、`edit_document` の無いロールはできない。読むだけになる）: ツリーの文書名のクリック（`tree_page_click` が 27 のとき。`manager/frames/tree.php`・`manager/includes/controls/resource_tree_view.class.php`）、文書一覧のタイトルのリンク（`resources_list.static.php`）、QuickManager の編集ボタン（`canOpenDocumentEditor()`）。出た入口は押せば通る点は保たれている。画面を開く条件を `edit_document` にするかは、処理の条件の決め直し（#1357 の続き）で決める（分かっている課題の節）
 - 下書きの画面・ボタン（a=131・132・128、下書きの保存・公開）、QuickManager の TV の編集（`save_document`）、文書の編集画面の中の公開の切り替え（`publish_document`）は、表を引かず権限名を直接見る。操作の入口でなく、画面の中の項目のため
-- エレメントの一覧（a=138〜142）の行のメニューは、項目ごとに押した先の処理が求める権限で出し分ける（複製は定義の `permissions.duplicate`、削除・状態の切り替えは、まとめての操作と同じ `EvoElementOperation::available()`。カテゴリーの変更は帯だけ）。エレメントツリーの行のメニューも同じ条件で出し分ける（名前の変更（a=148。`element.<種類>.save`）とカテゴリーの変更があり、削除が無い）。カテゴリーの選択肢（`1/element_categories`）は、`canSaveAnyElement()` の人にだけ返す。権限の無い項目はメニューに入れず、押した先の処理（a=144・複製）も同じ権限を確かめ直す。
+- エレメントの一覧（a=138〜142）の行のメニューは、項目ごとに押した先の処理が求める権限で出し分ける（複製は定義の `permissions.duplicate`、削除・状態の切り替えは、まとめての操作と同じ `EvoElementOperation::available()`。カテゴリーの変更は帯だけ）。エレメントツリーの行のメニューも同じ条件で出し分ける（加えて、名前の変更（a=148。`element.<種類>.save`）とカテゴリーの変更がある）。カテゴリーの選択肢（`1/element_categories`）は、`canSaveAnyElement()` の人にだけ返す。権限の無い項目はメニューに入れず、押した先の処理（a=144・複製）も同じ権限を確かめ直す。
+- エレメントのゴミ箱（a=149・処理 a=150）は、種類ごとの削除の権限（定義の `permissions.delete`。TV はテンプレートの権限）で扱う。入口の表の操作 `element.trash.open` は、どれか 1 種類の削除の権限で通り、画面に並べる種類・件数・処理の対象は `EvoElementTrashList::types()` が権限のある種類に絞る（処理は、ほかの種類の `type` を権限のエラーで断り、`type` と違う種類の行は「ゴミ箱に無い」として何も変えない）。一覧（a=138〜142）とモジュール管理（a=106）の「ゴミ箱 (件数)」は `entryLink()`、エレメントツリーの見出しのメニューの項目は `elements.php` が出し、どちらも権限が無いか 0 件なら出さない。戻すのに必要なのも削除の権限だけ（自分が削除できるものを取り消せる）。削除の知らせの「元に戻す」も同じ a=150（`op=undo`）なので、押すまでのあいだに削除の権限を失っていたら断る。処理 a=150 は POST と CSRF トークンが必要
 - 文書以外の入口も、押した先の処理（画面の先頭の確かめを含む）が今求める権限に合わせて、`can()` で出し分ける。ロール・管理ユーザー・Web ユーザーの管理（ヘッダーの「システム」・ダッシュボードのアイコン）は、一覧（a=86・75・99）の先頭の確かめと同じ `role.edit`・`user.edit`・`webuser.edit`。一覧の中の「新規」ボタン・右クリックの編集・削除は、それぞれの表の項目（`role.create`・`user.create`・`user.delete`・`webuser.create`・`webuser.edit`・`webuser.delete`）。エレメントの種類ごとの一覧（a=138〜142）は、メニューの項目もダッシュボードのアイコンも `EvoElementList::entrances()` が返すものだけを出す（中身は入口と同じ `canOpenRoute()`。次の「画面の入口」）。カテゴリー一覧（a=143）はメニューの項目と、エレメントツリーの見出しのメニューにあり、`menu.php` と `elements.php` が `canOpenRoute(143)` で出し分ける。その中の名前の変更・削除は `canSaveAnyElement()` の人にだけ出し、処理（a=502・a=501）も同じ判定を先頭で確かめる。一覧の「〜を作成」ボタンと、サイドバーのエレメントツリーの「＋」・見出しのメニューの「〜を作成」は、新規の画面が求める `new_template` などの権限（`EvoElementTypes` の `permissions.new`）がある人にだけ出し（ツリーは `EvoElementList::newUrl()`）、プラグイン一覧の「プラグインの実行順を編集」は `save_plugin` がある人にだけ出す。編集画面の「削除」ボタンが送る削除の処理（a=21・303・80・25・104）は、先頭で `permissions.delete`（`delete_template` など。TV はテンプレートの権限）と、ほかの利用者が編集画面を開いていないか（`editLockedBy()`。編集画面を開くときの守りと同じ）を確かめる。テンプレート・TV の複製ボタンは、複製の処理が求める `template.duplicate`（`new_template`）・`tmplvar.duplicate`（`edit_template`）。一覧の行のチェックボックスと選んだときの帯は、まとめての操作（a=144）が 1 つでもできる人にだけ出す（`EvoElementOperation::available($type)`。削除は `permissions.delete`、カテゴリーの変更と状態の切り替え（プラグインの有効・無効、チャンクの公開・非公開）は保存と同じ `element.<種類>.save`）。処理 a=144 は、種類が不正なら（`type`）、その種類にない操作なら（`op`）エラー 2、できない操作ならエラー 3、`batch[]` が空か 1 つでも読めない値があればエラー 2 で、何も変えない（`EvoListSelection::postedIds()`）。移し先のカテゴリー（`to_category`）は 0 か実在するものだけ。ほかの利用者が編集画面を開いている行と、使用中・既定のテンプレート、同じ名前の有効なプラグインは、何も変えずに確認の画面で理由を出し、「残りの N 件」を続けたときだけ実行する。モジュールは次の節
 
 ### 権限の依存（PERMISSION_DEPENDENCIES）
@@ -235,6 +253,10 @@
 | `canPlaceAtRoot()` | 文書をルート（親が 0）に置いてよいか（`use_udperms` が無効、または `isAllowroot()`）。許可するリソースの範囲（`isInAllowedParents(0)`）は混ぜない別の判定 |
 | `isInAllowedParents($id)` ほか | 許可するリソースの範囲の判定（次の節） |
 | `isAdmin()` | 定義は「管理者」の判定の節。同じ式を書き写さずにこれを呼ぶ |
+| `limitRolePermissions($permissions)` | 持たない権限を 0 にする（管理者なら何も変えない）。ロールの保存が、権限の依存より先に通す |
+| `canGrantRole($role)` | ロールの行を渡して、渡せるロールか。利用者のロールの選択肢と保存が使う |
+| `canEditRole($role)` | そのロールを保存・削除してよいか（自分のロールと渡せないロールは偽）。ロールの保存・削除の処理と編集画面 |
+| `canManageUser($userId, $roleId)` | その管理ユーザーを変更・削除してよいか（自分は真）。利用者の保存・削除の処理、編集画面、一覧 |
 | `hasDocumentGroupCollision()` | 文書グループの「衝突」の知らせを出すか（出すグループがあるのに所属が 0 で、管理者でなく、グループの権限のどちらかを持つ）。文書の編集画面が使う |
 | `canManageElement($type)` | テンプレート・テンプレート変数・スニペット・チャンク・プラグイン・モジュールの管理を開けるか（`new_X` または `edit_X`。表の `element.<種類>.manage`。テンプレート変数はテンプレートの権限）。カテゴリー一覧（a=143）に数を出す種類（`category_list.static.php`）、メニューとダッシュボードのモジュール管理の入口が使う。種類ごとの一覧（a=138〜142）の入口は、同じ操作を `ROUTE_OPERATIONS` で見る（知らない種類は `InvalidArgumentException`） |
 | `canOpenElementManager()` | カテゴリー一覧（a=143）を開けるか（表の `element.manager.open`。テンプレート・スニペット・チャンク・プラグインのどれかの `element.<種類>.manage`）。a=143 の入口（`ROUTE_OPERATIONS`）と同じ操作を見る。メニューの項目は `canOpenRoute(143)` で出し分けるので、本体はこのメソッドを呼ばない |
@@ -274,6 +296,8 @@
 ## 許可するリソース（allowed_parents）
 
 利用者ごとの設定 `allowed_parents` に、編集を許可する親の文書の id（空白・カンマ・`|` 区切り）を書く。ユーザー編集画面の「許可するリソース」で、空なら制限しない。0 を含めるとサイト全体を許可する。
+
+自分の「許可するリソース」を変えられるのは管理者だけ（「権限を渡せる範囲」）。
 
 文書がこの範囲の中かの基準は 1 つで、`ManagerAPI::isInAllowedParents($id)` が正。許可した親の文書そのものか、その子孫（深さの制限なし、削除済みも含む）なら範囲の中。設定が空、または 0 を含むときは制限なし（0 を含まないとき、ルートは範囲の外）。設定があるのに正しい ID が 1 つも無いときは、すべて範囲の外。範囲を使う判定は、すべてこの基準にそろえてある。
 

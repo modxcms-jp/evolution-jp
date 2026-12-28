@@ -1494,6 +1494,17 @@ trait DocumentParserTagParseTrait
         return $this->filter->phxFilter($key, $value, trim($modifiers), $breakTags);
     }
 
+    /**
+     * 修飾子を PHP からつなげて使う（evo()->filter($value)->stripTags()->limit(100)->get()）。
+     * 値と引数のタグは解析しないので、利用者の入力を渡せる。タグの展開が要るときは applyFilter() を使う（assets/docs/modifiers.md）
+     */
+    public function filter($value): FilterChain
+    {
+        $this->loadExtension('MODIFIERS');
+        require_once MODX_CORE_PATH . 'filter_chain.class.inc.php';
+        return new FilterChain($this->filter, $value);
+    }
+
     public function addFilter($name, $phpCode)
     {
         $this->snippetCache['phx:' . $name] = $phpCode;

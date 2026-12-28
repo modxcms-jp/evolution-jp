@@ -28,8 +28,7 @@ if (!validDates()) {
 
 // verify admin security
 if (!verifyPermission()) {
-    // Check to see if user tried to spoof a "1" (admin) role
-    webAlert('Illegal attempt to create/modify administrator by non-administrator!');
+    webAlert(lang('user_role_not_grantable'));
     exit;
 }
 
@@ -67,6 +66,10 @@ if (in_array($mode, ['edit', 'profile'], true)) {
     if (!$userid) {
         webAlert('Missing user id!');
         exit;
+    }
+    // 変えられない相手は、入力を残さず一覧へ戻す
+    if (!manager()->canManageUser($userid)) {
+        evo()->webAlertAndQuit(lang('user_not_manageable'), EvoFormFlow::url(['a' => EvoFormFlow::screen('user', 'close')]));
     }
     $username = userformv_str('newusername');
     if (trim($username) === '') {

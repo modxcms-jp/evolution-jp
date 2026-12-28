@@ -1,5 +1,5 @@
-// エレメントの一覧（a=138〜142）の、まとめての操作の確認と送信。
-// 一覧の画面（element_list.static.php）が、帯のボタン（button[data-element-op]）に確認の文（data-confirm。
+// エレメントの一覧（a=138〜142）とゴミ箱（a=149）の、まとめての操作の確認と送信。
+// 画面（element_list.static.php・element_trash.static.php）が、帯のボタン（button[data-element-op]）に確認の文（data-confirm。
 // {n} は選んだ件数、{category} は選んだカテゴリーの名前）と見出し（data-confirm-title）、送り先（formaction）を持たせる。
 // カテゴリーの選択欄（select[data-element-category]）は、選ぶまで「カテゴリーを変更」を押せなくする。
 // シェルは画面を開き直すたびにスクリプトを動かし直すので、登録は 1 回だけにする。
@@ -16,8 +16,8 @@ if (!window.EvoElementList) {
             });
         };
 
-        // 行のメニュー（element_list.static.php が initMenu() で設定を渡す）。表は画面の差し替えで消えるので、画面ごとに呼ばれる。
-        // config: menuId・rtl・hide（項目のキー => 隠す条件）・edit（編集画面の URL。id を足す）・
+        // 行のメニュー（画面が initMenu() で設定を渡す）。表は画面の差し替えで消えるので、画面ごとに呼ばれる。
+        // config: table（表の data-table。省くと element-list）・menuId・rtl・hide（項目のキー => 隠す条件）・edit（編集画面の URL。id を足す）・
         //   duplicate・ops（名前 => {url, confirm, title}。confirm の {name} は行の名前）
         let menuConfig = null;
         let selected = {id: 0, title: ''};
@@ -26,7 +26,7 @@ if (!window.EvoElementList) {
             menuConfig = config;
             window.Evo.ready(function () {
                 window.EvoContextMenu.bindRows({
-                    root: document.querySelector('[data-table="element-list"]'),
+                    root: document.querySelector('[data-table="' + (config.table || 'element-list') + '"]'),
                     menuId: config.menuId,
                     rtl: config.rtl,
                     hide: config.hide,

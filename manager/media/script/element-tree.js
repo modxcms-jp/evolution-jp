@@ -72,8 +72,29 @@
             if (!response.ok) {
                 throw new Error('element tree request failed: HTTP ' + response.status);
             }
+            updateTrashButton(response.headers.get('X-Evo-Element-Trash'));
             return response.text();
         });
+    }
+
+    // 区画の見出しのゴミ箱のボタン。0 件なら薄くして、押せなくする
+    function updateTrashButton(count) {
+        const button = document.getElementById('elementTrash');
+        if (!button || count === null) {
+            return;
+        }
+        const filled = Number(count) > 0;
+        const label = config.trash.label.replace('%d', count);
+        button.className = (filled ? 'treeButton' : 'treeButtonDisabled') + ' sidebar-heading__menu';
+        button.innerHTML = filled ? config.trash.icon : config.trash.iconEmpty;
+        button.title = label;
+        button.setAttribute('aria-label', label);
+        button.setAttribute('aria-disabled', String(!filled));
+        if (filled) {
+            button.href = config.trash.url;
+        } else {
+            button.removeAttribute('href');
+        }
     }
 
     function openKeys() {
@@ -113,8 +134,9 @@
         return !!config && !pane.hidden;
     }
 
-    // 行を取り直す。開閉とスクロールの位置は残す。target: 上の行を開いて見せるエレメントの鍵（省くと、表示中の画面の行）
-    function refresh(target) {
+    // 行を取り直す。開閉とスクロールの位置は残す。target: 上の行を開いて見せるエレメントの鍵（省くと、表示中の画面の行）。
+    // focus: フォーカスがどこにも無ければ（知らせのボタンを押したあと）、target の行へ移す
+    function refresh(target, focus) {
         const id = ++requestId;
         const opened = openKeys().join();
         const key = currentKey();
@@ -126,7 +148,7 @@
             }
             if (openKeys().join() !== opened) {
                 // 待つあいだに開閉された
-                refresh(target);
+                refresh(target, focus);
                 return;
             }
             rows.setRows(html);
@@ -134,6 +156,10 @@
             const node = target ? nodeOfKey(target) : null;
             if (node) {
                 show(node);
+                const active = document.activeElement;
+                if (focus && (!active || active === document.body || active.closest('#evoNotice'))) {
+                    rows.rowOf(node).focus({ preventScroll: true });
+                }
             }
         }).catch(function (error) {
             stale = true;
@@ -188,8 +214,8 @@
     }
 
     // closed: ダイアログを閉じたら呼ぶ（省ける）
-    function warn(message, closed) {
-        window.EvoDialog.alert(window.Evo.escapeHtml(message), '', closed || null, { icon: 'warning' });
+    function warn(message, closed, title) {
+        window.EvoDialog.alert(window.Evo.escapeHtml(message), title || '', closed || null, { icon: 'warning' });
     }
 
     // 本文の入力か、待っている移動・保存の結果が、取り直すと失われるか
@@ -205,15 +231,46 @@
         });
     }
 
+    // 知らせを出す。undo（削除を元に戻す URL）があれば「元に戻す」を付け、warning があればダイアログでも知らせる
+    function announce(notice) {
+        const action = notice.undo ? {
+            label: config.text.undo,
+            onPress: () => undoDelete(notice.type, notice.undo)
+        } : null;
+        window.EvoNotice.show(notice.message, { action: action });
+        if (notice.warning) {
+            warn(notice.warning, null, notice.title);
+        }
+    }
+
+    // 管理画面ごと読み直したあとに知らせる。移っている途中の画面が使い切らないように、知らせはサーバーに積まない
+    function keepNotice(notice) {
+        sessionStorage.setItem(NOTICE_KEY, JSON.stringify(notice));
+    }
+
     // 操作を送る
     function send(node, operation, data, reveal) {
         const { id: key, type } = node.dataset;
         const row = rows.rowOf(node);
+        const removes = operation === config.menu[type].operations.delete;
         busy = true;
         row.classList.add('is-busy');
-        readResult(window.Evo.post(operation.url, data)).then(function (result) {
+        const done = readResult(window.Evo.post(operation.url, data));
+        // 消す画面に書き始めると、応答のあとに移るときに失われる
+        if (removes && currentKey() === key) {
+            lockPane(done);
+        }
+        done.then(function (result) {
             busy = false;
             row.classList.remove('is-busy');
+            if (result.confirm) {
+                window.EvoDialog.confirm(window.Evo.escapeHtml(result.message), operation.title, function (ok) {
+                    if (ok) {
+                        send(node, operation, Object.assign({ force: 1 }, data), reveal);
+                    }
+                });
+                return;
+            }
             if (!result.ok) {
                 // 開いているあいだに行を置き換えると、閉じたときにフォーカスが戻る行が無くなる
                 warn(result.message, () => refresh());
@@ -221,21 +278,75 @@
             }
             // 移す・増やす操作では、その行を見せる
             refresh(reveal ? (result.id ? type + ':' + result.id : key) : undefined);
+            const notice = { type: type, message: result.message, undo: result.undo };
             if (result.reload) {
-                // 移っている途中の画面が使い切らないように、知らせはサーバーに積まない
-                sessionStorage.setItem(NOTICE_KEY, result.message);
+                keepNotice(notice);
+            } else {
+                announce(notice);
+            }
+            if (removes) {
+                leaveDeleted(type, key, result.reload);
+            } else if (result.reload) {
                 window.EvoShell.reloadAll();
             } else {
-                window.EvoNotice.show(result.message);
                 refreshPane(type, key);
             }
         });
     }
 
-    // 本文が、このエレメントの編集・この種類の一覧・カテゴリーの一覧なら、新しくする。入力中・移動や保存の応答待ちなら触らない
+    // 本文が消したエレメントの画面なら、その種類の一覧へ移る。移っている途中なら、届いた画面を見て決める
+    function leaveDeleted(type, key, reload) {
+        if (window.EvoShell.isPaneLoading()) {
+            document.addEventListener('evoshell:load', () => leaveDeleted(type, key, reload), { once: true });
+        } else if (currentKey() === key) {
+            const url = nodeOfKey(type).dataset.url;
+            if (reload) {
+                window.location.assign(url);
+            } else {
+                window.EvoShell.navigate(url);
+            }
+        } else if (reload) {
+            window.EvoShell.reloadAll();
+        } else {
+            refreshPane(type, key);
+        }
+    }
+
+    // 削除の知らせの「元に戻す」。送らなかったときは false（知らせを残す）
+    function undoDelete(type, url) {
+        if (busy) {
+            return false;
+        }
+        const reloads = config.menu[type].operations.delete.reload;
+        if (reloads && isPaneBusy()) {
+            warn(config.text.unsaved);
+            return false;
+        }
+        busy = true;
+        return readResult(window.Evo.post(url, {})).then(function (result) {
+            busy = false;
+            if (!result.ok) {
+                warn(result.message, () => refresh(), result.title);
+                return true;
+            }
+            const key = type + ':' + result.id;
+            const notice = { type: type, message: result.message, warning: result.warning, title: result.title };
+            if (result.reload) {
+                keepNotice(Object.assign({ reveal: key }, notice));
+                window.EvoShell.reloadAll();
+            } else {
+                refresh(key, true);
+                announce(notice);
+                refreshPane(type, key);
+            }
+            return true;
+        });
+    }
+
+    // 本文が、このエレメントの編集・この種類の一覧・カテゴリーの一覧・ゴミ箱なら、新しくする。入力中・移動や保存の応答待ちなら触らない
     function refreshPane(type, key) {
         const action = Number(new URL(screenUrl, window.location.href).searchParams.get('a'));
-        if (([key, type].includes(currentKey()) || action === config.screens[0]) && !isPaneBusy()) {
+        if (([key, type].includes(currentKey()) || action === config.screens[0] || action === config.trash.screen) && !isPaneBusy()) {
             window.EvoShell.reloadPane();
         }
     }
@@ -415,7 +526,7 @@
     // エレメントの画面で保存・削除などをしたら、取り直す（隠しているあいだは、出したときに）
     document.addEventListener('evoshell:posted', function (e) {
         const action = Number(new URL(e.detail.screenUrl, window.location.href).searchParams.get('a'));
-        if (config && Object.values(config.edit).concat(Object.values(config.list), config.screens).includes(action)) {
+        if (config && Object.values(config.edit).concat(Object.values(config.list), config.screens, config.trash.screen).includes(action)) {
             stale = true;
             if (isShown()) {
                 refresh();
@@ -440,10 +551,15 @@
         init: function () {
             config = JSON.parse(document.getElementById('elementPane').dataset.treeConfig);
             rows.bind();
-            const notice = sessionStorage.getItem(NOTICE_KEY);
+            const notice = JSON.parse(sessionStorage.getItem(NOTICE_KEY));
             if (notice !== null) {
                 sessionStorage.removeItem(NOTICE_KEY);
-                window.Evo.ready(() => window.EvoNotice.show(notice));
+                window.Evo.ready(function () {
+                    announce(notice);
+                    if (notice.reveal) {
+                        refresh(notice.reveal);
+                    }
+                });
             }
         },
         menu: runMenu

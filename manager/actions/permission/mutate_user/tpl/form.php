@@ -1,5 +1,7 @@
 <?php
 require_once MODX_CORE_PATH . 'settings_form.class.inc.php';
+// 変えられない相手の画面は、保存・削除のボタンを出さない
+$canManage = $action !== 12 || manager()->canManageUser($userid);
 // 管理画面・エディター・ファイルのタブは、グローバル設定と同じ設定の定義から描く（ユーザーごとに変えられる行だけ）
 $settingsForm = new EvoSettingsForm(
     EvoSettingsForm::definition(),
@@ -16,8 +18,10 @@ $settingsForm = new EvoSettingsForm(
     <div id="actions">
         <ul class="actionButtons">
             <?php
-            echo aButtonSave();
-            echo aButtonDelete($action, $userid);
+            if ($canManage) {
+                echo aButtonSave();
+                echo aButtonDelete($action, $userid);
+            }
             echo aButtonCancel();
             ?>
         </ul>
@@ -61,5 +65,7 @@ $settingsForm = new EvoSettingsForm(
             ?>
         </div>
     </div>
-    <input type="submit" name="save" class="hidden">
+    <?php if ($canManage) { ?>
+        <input type="submit" name="save" class="hidden">
+    <?php } ?>
 </form>

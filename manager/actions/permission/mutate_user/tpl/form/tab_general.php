@@ -2,6 +2,9 @@
     <p><?= lang('user_edit_self_msg') ?></p>
 <?php } ?>
 <h2 class="tab"><?= lang('login_settings') ?></h2>
+<?php if (!$canManage) { ?>
+    <p data-readonly-note><?= hsc(lang('user_readonly_note')) ?></p>
+<?php } ?>
 <table class="user-edit-table">
     <?php
     echo userFormBlockedNotice($user, (bool) user('id'));
@@ -22,14 +25,20 @@
 
     echo userFormEmailRow($user);
 
-    // ロール。自分自身は、ロールを変える権限の有無に合うロールだけを選べる
-    if ($userid == evo()->getLoginUserID()) {
+    // ロール。管理者は、自分自身だけ、ロールを変える権限の有無に合うロールを選べる。
+    // 管理者でない人は、自分なら今のロールだけ、ほかの人なら渡せるロールと、その人の今のロール
+    $isAdmin = manager()->isAdmin();
+    $isSelf = $userid === (int) evo()->getLoginUserID();
+    $savedRole = (int) db()->getValue(
+        db()->select('role', '[+prefix+]user_attributes', sprintf('internalKey=%d', $userid))
+    );
+    if ($isAdmin && $isSelf) {
         $where = evo()->hasPermission('save_role') ? 'save_role=1' : 'save_role=0';
     } else {
         $where = '';
     }
     $rs = db()->select(
-        'name, id',
+        '*',
         '[+prefix+]user_roles',
         $where,
         'save_role DESC, new_role DESC, id ASC'
@@ -42,6 +51,9 @@
     $options = [];
     $hasSelected = false;
     while ($row = db()->getRow($rs)) {
+        if (!$isAdmin && (int) $row['id'] !== $savedRole && ($isSelf || !manager()->canGrantRole($row))) {
+            continue;
+        }
         $selected = $selectedRole !== null && $selectedRole !== '' && $row['id'] == $selectedRole;
         $hasSelected = $hasSelected || $selected;
         $options[] = html_tag(

@@ -37,6 +37,9 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | 操作（文書の保存・削除など）をしてよいか | `manager()->can($operation)` | `assets/docs/permissions.md` の「操作と必要な権限（OPERATION_PERMISSIONS）」 |
 | 権限のキーを持っているか | `hasPermission($key)` | `assets/docs/permissions.md` の「権限の読み方（hasPermission）」 |
 | 管理者（絞り込みを受けない）か | `manager()->isAdmin()`・`bypassesDocumentGroups()` | `assets/docs/permissions.md` の「「管理者」の判定」 |
+| ロールを人に渡せるか（自分の持つ権限に収まるか） | `manager()->canGrantRole($roleRow)`。持たない権限を外すのは `limitRolePermissions($permissions)` | `assets/docs/permissions.md` の「権限を渡せる範囲」 |
+| ロールを保存・削除してよいか | `manager()->canEditRole($roleRow)`（自分のロールは偽） | 同上 |
+| 管理ユーザーを変更・削除してよいか | `manager()->canManageUser($userId, $roleId)`（自分は真） | 同上 |
 | 文書の状態を変えてよいか（ゴミ箱・公開・完全削除の前） | `manager()->isDocumentInScope($id)` | `assets/docs/permissions.md` の「ManagerAPI の判定」 |
 | 編集画面・新規作成の画面を開けるか | `manager()->documentEditorDenial($id)`・`canCreateDocumentUnder($parent)` | `assets/docs/permissions.md` の「ManagerAPI の判定」 |
 | ロールの権限を、権限の依存の表に合わせる（足さずに外す。DB には触れない） | `manager()->normalizeRolePermissions($permissions)`（外した権限名は `removed`）。表そのものは `permissionDependencies()` | `assets/docs/permissions.md` の「権限の依存（PERMISSION_DEPENDENCIES）」 |
@@ -92,8 +95,10 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | 一覧の説明の前に版を置く | `element_version_html($version)`（`helpers.php`。説明は `element_description_html()`） | 各 docblock |
 | エレメントの一覧（a=138〜142）の、絞り込みに合う全件の id（件数は `count($ids)`）と 1 ページ分の行（SQL で絞る）・URL の状態・並べ替え・表の列 | `EvoElementList::ids($type, $filters)`・`rows($type, $filters, $orderBy, $offset, $limit)`・`filters()`・`links($type, $filters)`・`orderBy()`・`columns($type)` | `data-table.md` の「戻り先で状態を引き継ぐ」 |
 | エレメントを一覧から消したあとの戻り先（今の絞り込み・ページ・並べ替えと、プラグインの refresh を引き継ぐ） | `EvoElementList::returnUrl($type, $refresh = true)`（足す引数だけは `returnParams($type)`） | `data-table.md` の「戻り先で状態を引き継ぐ」 |
-| エレメントの一覧の行のメニューの項目・隠す条件・アイコンの画像 | `EvoElementList::menuItems($type, $menuOperations)`・`menuHide($type)`・`menuOperations($type)`（一覧）・`treeMenuOperations($type)`（エレメントツリー）・`icon($type)`（メニューへの足し方は `ContextMenu::addItems()`） | `data-table.md` |
+| エレメントの一覧の行のメニューの項目・隠す条件・アイコンの画像 | `EvoElementList::menuItems($type, $menuOperations)`・`menuHide($type)`・`menuOperations($type)`（一覧。エレメントツリーは `EvoElementTypes::operations($type)`）・`icon($type)`（メニューへの足し方は `ContextMenu::addItems()`） | `data-table.md` |
 | エレメントの一覧からのまとめての操作（削除・カテゴリーの変更・有効と無効・公開と非公開）の、できる操作・操作できない id と理由・実行 | `EvoElementOperation::available($type)`・`problems($type, $op, $ids)`・`run($type, $op, $ids, $category, $onDone)`（操作の一覧は `EvoElementTypes::operations($type)`。編集中の複数の対象は `manager()->editLocks($action, $ids)`） | `permissions.md`・`events-and-plugins.md` |
+| エレメントをゴミ箱へ移す・戻せない理由・戻す・完全に消す・ゴミ箱の一覧と件数と名前で引く | 削除は `manager()->deleteElement($type, $id, $trashId)`（イベントつき。`$trashId` はゴミ箱の行の id を受け取る）。削除の知らせと「元に戻す」は `EvoElementTrashList::noticeDeleted($type, $count, $trashIds)`。`EvoElementTrash::trash()`・`problems($trashIds)`・`restore($trashId)`（まとめて戻す順は `restoreOrder($rows)`。親が先）・`purge($trashIds)`・`rows($type)`・`counts()`・`find($type, $name)`（新しく削除した 1 件。プラグインは有効なまま削除した行を優先）。権限・CSRF・`evo()->clearCache()`・管理操作ログは呼び出し側 | 各 docblock |
+| ゴミ箱の画面（a=149）で扱える種類（削除の権限がある種類）・件数・URL・一覧からの入口 | `EvoElementTrashList::types()`・`counts()`・`total()`・`url($type)`・`entryLink($type)` | `permissions.md` |
 | エレメントの行に書く作成日時・更新日時（記録する種類か・新しい行と利用者の操作で足す値。記録する経路と記録しない経路は docblock） | `EvoElementTypes::stampFields($type, $created, $edited = true)`（種類の定義の `timestamps`。呼び出しは保存・複製・a=144・a=118・a=137・`EvoElementInstaller`） | `data-table.md`・`element-manifest.md` |
 | エレメントの検索が「内容」として探す列（本文の列。テンプレート変数は見出し・既定値・オプション値） | `EvoElementTypes::contentFields($type)` | 各 docblock |
 | 同梱の要素（manifest.json・旧い雛形）を DB に登録・更新する（インストーラー・CLI・マイグレーションから） | `EvoElementInstaller`（`manager/includes/element_installer.class.inc.php`）の `catalog()` → `plan($catalog, $isUpgrade)` → `install($manifest, $options)`。失敗は `EvoElementInstallException`。インストーラーの選択から入れるかを決めるのは `EvoElementInstaller::isSelected()` | `element-manifest.md` の「インストーラー」 |
@@ -125,6 +130,12 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | 既存のサイトを今のコードに合わせる（マイグレーションから後片付けまで） | `(new EvoSetup($log))->upgrade($options)` | 手順の並びはここだけ。Web のアップデーターと CLI の `migrate` が呼ぶ。画面に出さず、出来事の配列を返す。手順を別の場所に書き写さない |
 | アップデート待ちか | `(new EvoMigrator())->updatePending()`（管理画面は `manager()->isUpdatePending()`） | 未適用のマイグレーションがある、または `settings_version` が本体のバージョンと違う。`hasPending()` は未適用のマイグレーションだけ |
 | 未適用のマイグレーションだけを流す | `(new EvoMigrator())->run()` | 残りの手順（表の作成・イベント名・要素など）は行わない。サイトを上げるときは `upgrade()` を使う |
+
+## 値を加工する
+
+| やりたいこと | 使うもの | 違い・注意 |
+| --- | --- | --- |
+| タグの修飾子（`strip_tags`・`limit`・`date` など）を PHP の値に当てる | `evo()->filter($value)->stripTags()->limit(100)->get()` | 値と引数のタグを解析しないので、利用者の入力に使える。タグの展開が要るときは `evo()->applyFilter($value, $modifiers)`（`assets/docs/modifiers.md` の「filter() と applyFilter() の使い分け」） |
 
 ## ファイルを消す
 

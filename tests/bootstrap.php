@@ -14,6 +14,8 @@ require_once $includes . 'element_manifest.class.inc.php';
 require_once $includes . 'form_flow.class.inc.php';
 require_once $includes . 'element_category.class.inc.php';
 require_once $includes . 'element_types.class.inc.php';
+require_once $includes . 'element_trash.class.inc.php';
+require_once $includes . 'element_trash_list.class.inc.php';
 require_once $includes . 'element_list.class.inc.php';
 require_once $includes . 'element_operation.class.inc.php';
 require_once $includes . 'publish_schedule.class.inc.php';
@@ -30,8 +32,10 @@ require_once $includes . 'migrator.class.inc.php';
 require_once $includes . 'cookie_token.class.inc.php';
 require_once $includes . 'snapshot_store.class.inc.php';
 require_once $includes . 'system_log.viewer.inc.php';
+require_once $includes . 'undo_store.class.inc.php';
 require_once $includes . 'document_undo.class.inc.php';
 require_once $includes . 'sibling_order.class.inc.php';
+require_once $includes . 'modifier_syntax.class.inc.php';
 
 require_once __DIR__ . '/ExitGuard.php';
 

@@ -1,5 +1,5 @@
 <?php
-$text = $modx->filter->parseDocumentSource($value);
+$text = $this->expandValueTags($value);
 $text = str_replace(["\r\n", "\r"], "\n", $text);
 
 $blockElms = 'br,table,tbody,tr,td,th,thead,tfoot,caption,colgroup,div';

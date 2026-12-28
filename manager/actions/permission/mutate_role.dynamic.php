@@ -55,6 +55,9 @@ function role($key, $default = null)
     global $roledata;
     return $roledata[$key] ?? $default;
 }
+
+// 管理者でない人は、自分のロールと、渡せないロールを保存・削除できない
+$editable = $action !== 35 || manager()->canEditRole($roledata);
 ?>
 <script type="text/javascript">
     Evo.ready(function() {
@@ -63,6 +66,7 @@ function role($key, $default = null)
             return;
         }
         const requiresTitle = <?= js_literal(lang('role_permission_requires_title')) ?>;
+        const lockedTitle = <?= js_literal(lang('role_permission_locked_title')) ?>;
         // 操作できる権限のチェック（隠し欄が set のもの。固定の権限は fix で、触らない）
         const boxes = Array.from(form.querySelectorAll('input.click')).filter(function(box) {
             return box.closest('label').querySelector('input.set');
@@ -83,6 +87,13 @@ function role($key, $default = null)
             do {
                 changed = false;
                 boxes.forEach(function(box) {
+                    // 自分が持たない権限（data-locked）は、今の値のまま押せない
+                    if (box.hasAttribute('data-locked')) {
+                        box.disabled = true;
+                        box.title = lockedTitle;
+                        box.closest('label').title = lockedTitle;
+                        return;
+                    }
                     const unmet = (box.dataset.requires || '').split(' ').filter(function(name) {
                         return name !== '' && byPermission[name] && !byPermission[name].checked;
                     });
@@ -119,13 +130,15 @@ function role($key, $default = null)
                 sync();
             });
         });
-        // 「すべて」のチェックは、固定の権限のほかをすべて付ける・外す（依存で押せない権限も含める）
+        // 「すべて」のチェックは、固定の権限と持たない権限のほかをすべて付ける・外す（依存で押せない権限も含める）
         const allcheck = document.getElementById('allcheck');
         if (allcheck) {
             allcheck.addEventListener('click', function() {
                 const checked = this.checked;
                 boxes.forEach(function(box) {
-                    box.checked = checked;
+                    if (!box.hasAttribute('data-locked')) {
+                        box.checked = checked;
+                    }
                 });
                 sync();
             });
@@ -151,7 +164,7 @@ function role($key, $default = null)
 
     <div id="actions">
         <ul class="actionButtons">
-            <?php if (evo()->hasPermission('save_role')): ?>
+            <?php if ($editable && evo()->hasPermission('save_role')): ?>
                 <li class="primary"><a href="#" onclick="documentDirty=false; document.userform.save.click();"><?= lang('update') ?></a></li>
             <?php endif; ?>
             <?php
@@ -160,7 +173,7 @@ function role($key, $default = null)
                     'onclick' => 'deletedocument();',
                     'label' => lang('delete')
                 ];
-                if (evo()->hasPermission('delete_role')) {
+                if ($editable && evo()->hasPermission('delete_role')) {
                     echo manager()->ab($params);
                 }
             }
@@ -175,6 +188,9 @@ function role($key, $default = null)
 
     <div class="section">
         <div class="sectionBody">
+            <?php if (!$editable): ?>
+                <p data-readonly-note><?= hsc(lang((int) role('id') === (int) sessionv('mgrRole') ? 'role_own_readonly_note' : 'role_readonly_note')) ?></p>
+            <?php endif; ?>
             <fieldset>
                 <table>
                     <tr>
@@ -374,7 +390,9 @@ function role($key, $default = null)
                 </tr>
             </table>
 
-            <input type="submit" name="save" class="hidden">
+            <?php if ($editable): ?>
+                <input type="submit" name="save" class="hidden">
+            <?php endif; ?>
 </form>
 </div>
 </div>
@@ -385,7 +403,7 @@ function render_form($name, $label, $status = '', $defaultOn = false, $descripti
 {
     $tpl = <<< EOT
 <label>
-	<input name="[+name+]check" class="click" type="checkbox" data-permission="[+name+]"[+requires+] [+checked+] [+status+][+describedby+]>
+	<input name="[+name+]check" class="click" type="checkbox" data-permission="[+name+]"[+requires+][+locked+] [+checked+] [+status+][+describedby+]>
 	<input type="hidden" class="[+set+]" name="[+name+]" value="[+value+]">
 	[+label+]
 </label>
@@ -393,7 +411,9 @@ function render_form($name, $label, $status = '', $defaultOn = false, $descripti
 
 EOT;
     // 新規のロール（値が無いとき）は、$defaultOn の権限だけ最初からオンにする
-    $on = role($name) === null && $defaultOn ? true : role($name) == 1;
+    // 管理者でない人は、持たない権限を付け外しできない（画面で固定の権限は除く）
+    $locked = $status != 'disabled' && !manager()->isAdmin() && !hasPermission($name);
+    $on = role($name) === null && $defaultOn ? !$locked : role($name) == 1;
     $checked = $on ? 'checked' : '';
     $value = $on ? 1 : 0;
     if ($status == 'disabled') {
@@ -407,6 +427,7 @@ EOT;
     $output = $tpl;
     $output = str_replace('[+name+]', $name, $output);
     $output = str_replace('[+checked+]', $checked, $output);
+    $output = str_replace('[+locked+]', $locked ? ' data-locked disabled' : '', $output);
     $output = str_replace('[+status+]', $status, $output);
     $output = str_replace('[+value+]', $value, $output);
     $output = str_replace('[+label+]', $label, $output);

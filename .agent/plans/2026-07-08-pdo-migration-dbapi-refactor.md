@@ -100,7 +100,8 @@ DB の構造は変えない。M2 の PR を revert すれば mysqli に戻る。
 - Issue: #677
 - PR 1 のブランチ: `refactor/677-dbapi-drop-conn`
 - PR 1: https://github.com/modxcms-jp/evolution-jp/pull/2469
-- PR 2 のブランチ: `refactor/677-dbapi-pdo`（PR 1 のブランチの上に積む。PR 1 のマージ後に base を main へ替える）
+- PR 2 のブランチ: `refactor/677-dbapi-pdo`
+- PR 2: https://github.com/modxcms-jp/evolution-jp/pull/2472
 - `assets/docs/core-issues.md` の「PHP のダンプの書き出し（EvoSqlDump）の設計上の制約」は、この計画では扱わない
 - フェーズ2（新しい API。ORM を意識した設計）は、PR 2 のマージ後に別の Issue に起こす
 

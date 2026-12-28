@@ -624,7 +624,15 @@ function cli_print_setup_event(array $event, bool $fresh = false): void
                 }
                 foreach ($entries['items'] as $item) {
                     $label = "Element {$type} {$item['name']}";
-                    if ($item['status'] === 'failed') {
+                    if ($item['restored']) {
+                        cli_out("{$label}: restored from the trash");
+                    }
+                    foreach ($item['notes'] as $note) {
+                        cli_err("Warning: {$label}: {$note}");
+                    }
+                    if ($item['status'] === 'not_restored') {
+                        cli_err("Warning: {$label}: not installed: could not restore it from the trash: {$item['message']}");
+                    } elseif ($item['status'] === 'failed') {
                         cli_err("{$label}: failed: {$item['message']}");
                     } elseif ($item['status'] === 'body_missing') {
                         cli_err("Warning: {$label}: skipped: {$item['message']}");
@@ -632,6 +640,9 @@ function cli_print_setup_event(array $event, bool $fresh = false): void
                         cli_out("{$label}: {$item['status']}" . ($item['version'] !== '' ? " ({$item['version']})" : ''));
                     }
                 }
+            }
+            foreach ($data['trashed'] as $trashed) {
+                cli_out("Element {$trashed['type']} {$trashed['name']}: not installed: it is in the trash");
             }
             return;
 

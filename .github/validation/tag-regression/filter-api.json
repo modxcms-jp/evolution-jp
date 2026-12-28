@@ -1,0 +1,321 @@
+{
+  "description": "修飾子を PHP から使う API（evo()->filter()）の、名前・引数・条件・例外の決まりと、値と引数のタグを展開しないこと。値に入れるスニペット tagreg_fa_boom は、展開されると BOOM が出る。結果に残ったタグの記号は、スニペットの中で文字参照にして出す",
+  "source": "#2461",
+  "chunks": {
+    "tagreg_fa_wrap": "<w>[+value+]|[+options+]</w>",
+    "tagreg_fa_chunk": "CHUNK",
+    "tagreg_fa_marks": "[+value+]|[+output+]|[+options+]|[+param+]|%s|{value}"
+  },
+  "snippets": {
+    "tagreg_fa_lib": "if (!function_exists('tagreg_fa_out')) {\n    // 結果に残ったタグの記号を文字参照にして、ページの解析で展開されないようにする\n    function tagreg_fa_out(array $rows)\n    {\n        $lines = [];\n        foreach ($rows as $name => $value) {\n            if (!is_string($value)) {\n                $value = gettype($value) . ' ' . json_encode($value);\n            }\n            $lines[] = $name . ': ' . strtr($value, ['[' => '&#91;', ']' => '&#93;', '{' => '&#123;', '}' => '&#125;']);\n        }\n        return implode(\"\\n\", $lines);\n    }\n    function tagreg_fa_try(callable $fn)\n    {\n        try {\n            $result = $fn();\n            return $result instanceof FilterChain ? 'got ' . $result->get() : 'got ' . (is_string($result) ? $result : gettype($result));\n        } catch (Throwable $e) {\n            return get_class($e);\n        }\n    }\n}\nreturn '';",
+    "tagreg_fa_esc": "return evo()->filter('{{tagreg_fa_chunk}}[[tagreg_fa_boom]]<b>')->esc()->get();",
+    "tagreg_fa_boom": "return 'BOOM';",
+    "tagreg_fa_mod": "return 'db(' . $value . '/' . $opt . '/' . var_export($name, true) . ')';",
+    "tagreg_fa_parsemod": "$modx->setPlaceholder('tagreg_fa_inner', 'zzz');\nreturn 'parsed(' . $modx->parseDocumentSource('[+tagreg_fa_inner:is=`zzz`:then=`in`:else=`out`+]') . ')';",
+    "tagreg_fa_chainmod": "return $value . '/' . evo()->filter('5')->is('6')->then('six')->else('not6')->get() . '/' . evo()->filter('q')->is('q')->get();",
+    "tagreg_fa_val": "return 'V';",
+    "tagreg_fa_basic": "$modx->runSnippet('tagreg_fa_lib');\nreturn tagreg_fa_out([\n    'chain' => evo()->filter('<p>Hello <b>World</b></p>')->stripTags()->limit(5)->get(),\n    'string' => (string) evo()->filter('abc')->ucase(),\n    'no modifier' => evo()->filter('abc')->get(),\n    'limit suffix' => evo()->filter('Hello World')->limit(5, '...')->get(),\n    'limit same length' => evo()->filter('Hello')->limit(5, '...')->get(),\n    'limit shorter' => evo()->filter('Hello')->limit(6, '...')->get(),\n    'limit plus' => evo()->filter('Hello World')->limit(5, '+a+')->get(),\n    'limit tag form' => evo()->filter('Hello World')->limit('5+!')->get(),\n    'limit default' => strlen(evo()->filter(str_repeat('a', 120))->limit()->get()) . '',\n    'trim_to' => evo()->filter('あいうえお')->trimTo(2, '…')->get(),\n    'substr' => evo()->filter('あいうえお')->substr(1, 2)->get(),\n    'substr one' => evo()->filter('あいうえお')->substr(-2)->get(),\n    'hsc' => evo()->filter('<a>')->hsc()->get(),\n    'esc' => evo()->filter('[[x]]')->esc()->get(),\n    'stringify each' => evo()->filter('x')->tobool()->cat('!')->get(),\n    'stringify false' => evo()->filter('0')->tobool()->ifempty('empty')->get(),\n    'ifempty' => evo()->filter('')->ifEmpty('none')->get(),\n    'empty value' => evo()->filter('')->replace('a', 'b')->get(),\n    'empty limit' => evo()->filter('')->limit(3, '...')->get(),\n]);",
+    "tagreg_fa_value_types": "$modx->runSnippet('tagreg_fa_lib');\nreturn tagreg_fa_out([\n    'null' => evo()->filter(null)->get(),\n    'int' => evo()->filter(12)->cat('x')->get(),\n    'true' => evo()->filter(true)->get(),\n    'array' => evo()->filter(['a'])->get(),\n    'array show' => evo()->filter(['a'])->show()->get(),\n    'array default' => evo()->filter(['a'])->ifempty('d')->get(),\n    'show source' => evo()->filter(12)->cat('x')->show()->get(),\n    'chain value' => evo()->filter(evo()->filter('5')->gt(3))->get(),\n    'object' => tagreg_fa_try(function () { return evo()->filter(new stdClass()); }),\n]);",
+    "tagreg_fa_same_as_tag": "$modx->runSnippet('tagreg_fa_lib');\n$same = function ($value, $modifiers, $chain) {\n    $tag = (string) evo()->applyFilter($value, $modifiers);\n    return $tag === $chain->get() ? 'same' : 'tag=' . $tag . ' php=' . $chain->get();\n};\nreturn tagreg_fa_out([\n    '1 strip_tags:limit' => $same(\"<p>Hello <b>World</b></p>\", 'strip_tags:limit(5)', evo()->filter(\"<p>Hello <b>World</b></p>\")->stripTags()->limit(5)),\n    '2 limit' => $same(\"Hello World\", 'limit(5+...)', evo()->filter(\"Hello World\")->limit(5, '...')),\n    '3 ucase:cat' => $same(\"hello\", 'ucase:cat(!)', evo()->filter(\"hello\")->ucase()->cat('!')),\n    '4 replace' => $same(\"banana\", 'replace(a,o)', evo()->filter(\"banana\")->replace('a', 'o')),\n    '5 preg_replace' => $same(\"foo\", 'preg_replace(/o/,0)', evo()->filter(\"foo\")->pregReplace('/o/', '0')),\n    '6 substr' => $same(\"abcdef\", 'substr(1,3)', evo()->filter(\"abcdef\")->substr(1, 3)),\n    '7 tobool:cat' => $same(\"0\", 'tobool:cat(x)', evo()->filter(\"0\")->tobool()->cat('x')),\n    '8 ifempty' => $same(\"\", 'ifempty(z)', evo()->filter(\"\")->ifempty('z')),\n    '9 number_format' => $same(\"1234.5\", 'number_format(1)', evo()->filter(\"1234.5\")->numberFormat(1)),\n    '10 in' => $same(\"b\", 'in(a,b):then(Y):else(N)', evo()->filter(\"b\")->in(['a', 'b'])->then('Y')->else('N')),\n    '11 select' => $same(\"b\", 'select(a=1&b=2)', evo()->filter(\"b\")->select(['a' => 1, 'b' => 2])),\n    '12 math' => $same(\"7\", 'math(?*2+1)', evo()->filter(\"7\")->math('?*2+1')),\n    '13 math' => $same(\"7\", 'math=`(%s+1)/2`', evo()->filter(\"7\")->math('(%s+1)/2')),\n    '14 nl2br' => $same(\"a\\nb\", 'nl2br(false)', evo()->filter(\"a\\nb\")->nl2br(false)),\n    '15 base64_decode' => $same(\"aGVsbG8*\", 'base64_decode(false)', evo()->filter(\"aGVsbG8*\")->base64Decode(false)),\n    '16 encode_sha1' => $same(\"x\", 'encode_sha1', evo()->filter(\"x\")->encodeSha1()),\n    '17 gte' => $same(\"5\", 'gte(5)', evo()->filter(\"5\")->gte(5)),\n    '18 summary' => $same(\"a.b.c\", 'summary', evo()->filter(\"a.b.c\")->summary()),\n    '19 addbreak' => $same(\"one\\ntwo\", 'addbreak', evo()->filter(\"one\\ntwo\")->addbreak()),\n    '20 googlemap' => $same(\"35.6,139.7\", 'googlemap', evo()->filter(\"35.6,139.7\")->googlemap()),\n    '21 ifnotempty' => $same(\"v\", 'ifnotempty=`<[+value+]|%s>`', evo()->filter(\"v\")->ifNotEmpty('<[+value+]|%s>')),\n    '22 then' => $same(\"Taro\", 'then=`%s-{value}`', evo()->filter(\"Taro\")->then('%s-{value}')),\n]);",
+    "tagreg_fa_conditions": "$modx->runSnippet('tagreg_fa_lib');\nreturn tagreg_fa_out([\n    'is' => evo()->filter('a')->is('a')->get(),\n    'is not' => evo()->filter('a')->is('b')->get(),\n    'string' => (string) evo()->filter('a')->is('b'),\n    'is empty value' => evo()->filter('')->is('')->get(),\n    'isEmpty' => evo()->filter('')->isEmpty()->get(),\n    'isNotEmpty' => evo()->filter('')->isNotEmpty()->get(),\n    'gt then else' => evo()->filter('5')->gt(3)->then('big')->else('small')->get(),\n    'gt then else 2' => evo()->filter('2')->gt(3)->then('big')->else('small')->get(),\n    'show' => evo()->filter('abc')->ucase()->is('ABC')->show()->get(),\n    'show false' => evo()->filter('abc')->is('x')->show()->get(),\n    'and' => evo()->filter('5')->gt(3)->and()->lt(4)->get(),\n    'or' => evo()->filter('5')->lt(3)->or()->is(5)->get(),\n    'or then' => evo()->filter('5')->lt(3)->or()->is(5)->then('T')->else('F')->get(),\n    'new condition' => evo()->filter('X')->is('X')->then('1')->is('1')->then('2')->else('3')->get(),\n    'ends with and' => evo()->filter('5')->gt(3)->and()->get(),\n    'after condition' => evo()->filter('5')->gt(3)->cat('!')->get(),\n    'isGte' => evo()->filter('5')->isGte(5)->get(),\n    'isGte not' => evo()->filter('4')->isGte(5)->get(),\n    'symbol' => evo()->filter('5')->apply('=', 5)->get(),\n    'symbol gt' => evo()->filter('5')->apply('>', 9)->get(),\n    'percent' => evo()->filter('6')->apply('%', 2)->get(),\n    'get twice' => (function () { $c = evo()->filter('5')->gt(3); return $c->get() . $c->get() . $c->then('T')->get(); })(),\n]);",
+    "tagreg_fa_arguments": "$modx->runSnippet('tagreg_fa_lib');\nreturn tagreg_fa_out([\n    'in' => evo()->filter('b')->in(['a', 'b'])->get(),\n    'in comma' => evo()->filter('a,b')->in(['a,b'])->get(),\n    'in zero' => evo()->filter('abc')->in([0])->get(),\n    'in number' => evo()->filter('10')->in([5, 10])->get(),\n    'in empty list' => evo()->filter('a')->in([])->get(),\n    'in null' => evo()->filter('')->inArray([null])->get(),\n    'in string' => evo()->filter('b')->in('a,b')->get(),\n    'select' => evo()->filter('b')->select(['a' => 'A', 'b' => 'x=1&y=2'])->get(),\n    'select none' => evo()->filter('c')->select(['a' => 'A'])->get(),\n    'switch' => evo()->filter('2')->switch([1 => 'one', 2 => 2.5])->get(),\n    'replace comma' => evo()->filter('a,b,c')->replace(',', '|')->get(),\n    'replace one' => evo()->filter('banana')->replace('a=>o')->get(),\n    'replace null' => evo()->filter('banana')->str_replace('a', null)->get(),\n    'preg comma' => evo()->filter('a, b,c')->preg_replace('/,\\s*/', ';')->get(),\n    'null' => evo()->filter('a')->cat(null)->get(),\n    'int' => evo()->filter('a')->cat(5)->get(),\n    'stringable' => evo()->filter('a')->cat(evo()->filter('b')->ucase())->get(),\n    'math' => evo()->filter('7')->math('[+value+] * 2 - {value} % 4')->get(),\n    'calc' => evo()->filter('10')->calc('/4')->get(),\n    'nl2br false' => evo()->filter(\"a\\nb\")->nl2br(false)->get(),\n    'nl2br true' => evo()->filter(\"a\\nb\")->nl2br(true)->get(),\n    'base64 strict' => evo()->filter('aGVsbG8*')->base64Decode()->get(),\n    'base64 loose' => evo()->filter('aGVsbG8*')->base64Decode(false)->get(),\n]);",
+    "tagreg_fa_invalid_arguments": "$modx->runSnippet('tagreg_fa_lib');\nreturn tagreg_fa_out([\n    'cat two' => tagreg_fa_try(function () { return evo()->filter('a')->cat('b', 'c'); }),\n    'cat array' => tagreg_fa_try(function () { return evo()->filter('a')->cat(['b']); }),\n    'cat object' => tagreg_fa_try(function () { return evo()->filter('a')->cat(new stdClass()); }),\n    'is array' => tagreg_fa_try(function () { return evo()->filter('a')->is(['a']); }),\n    'limit three' => tagreg_fa_try(function () { return evo()->filter('a')->limit(1, 'b', 'c'); }),\n    'limit array' => tagreg_fa_try(function () { return evo()->filter('a')->limit([1]); }),\n    'in two' => tagreg_fa_try(function () { return evo()->filter('a')->in('a', 'b'); }),\n    'in nested' => tagreg_fa_try(function () { return evo()->filter('a')->in([['a']]); }),\n    'select two' => tagreg_fa_try(function () { return evo()->filter('a')->select(['a' => 1], 'b'); }),\n    'replace arrays' => tagreg_fa_try(function () { return evo()->filter('a')->replace(['a'], ['b']); }),\n    'math function' => tagreg_fa_try(function () { return evo()->filter('1')->math('phpinfo()'); }),\n    'math backtick' => tagreg_fa_try(function () { return evo()->filter('1')->math('?.`id`'); }),\n    'math split mark' => tagreg_fa_try(function () { return evo()->filter('1')->calc('%[+value+]s'); }),\n    'math newline' => tagreg_fa_try(function () { return evo()->filter('1')->math(\"1\\n\"); }),\n    'math variable' => tagreg_fa_try(function () { return evo()->filter('1')->math('$x'); }),\n    'math ok' => tagreg_fa_try(function () { return evo()->filter('1')->math('?+1'); }),\n]);",
+    "tagreg_fa_override": "$modx->runSnippet('tagreg_fa_lib');\n$modx->addFilter('limit', 'return \"my-limit:\" . $value . \"/\" . $opt;');\n$modx->addFilter('in', 'return \"my-in:\" . $value;');\n$modx->addFilter('math', 'return \"my-math:\" . $opt;');\n$modx->addFilter('nl2br', 'return \"my-nl2br:\" . gettype($opt) . $opt;');\n$modx->addFilter('striptags', 'return \"my-striptags:\" . $value;');\n$modx->addFilter('url_decode', 'return \"my-url_decode:\" . $value;');\n$modx->addFilter('ucase', 'return \"my-ucase:\" . $value;');\nreturn tagreg_fa_out([\n    'two' => tagreg_fa_try(function () { return evo()->filter('abc')->limit(1, 'x'); }),\n    'one' => tagreg_fa_try(function () { return evo()->filter('abc')->limit(1); }),\n    'list' => tagreg_fa_try(function () { return evo()->filter('abc')->in(['abc']); }),\n    'math' => tagreg_fa_try(function () { return evo()->filter('abc')->math('$x'); }),\n    'nl2br false' => tagreg_fa_try(function () { return evo()->filter('abc')->nl2br(false); }),\n    'striptags exact' => tagreg_fa_try(function () { return evo()->filter('<b>a</b>')->strip_tags(); }),\n    'striptags' => tagreg_fa_try(function () { return evo()->filter('<b>a</b>')->stripTags(); }),\n    'url_decode' => tagreg_fa_try(function () { return evo()->filter('a%20b')->url_decode(); }),\n    'ucase' => tagreg_fa_try(function () { return evo()->filter('abc')->ucase(); }),\n    'tag ucase' => evo()->applyFilter('abc', 'ucase'),\n]);",
+    "tagreg_fa_names": "$modx->runSnippet('tagreg_fa_lib');\nreturn tagreg_fa_out([\n    'snake' => tagreg_fa_try(function () { return evo()->filter('<b>a</b>')->strip_tags(); }),\n    'camel' => tagreg_fa_try(function () { return evo()->filter('<b>a</b>')->stripTags(); }),\n    'upper' => tagreg_fa_try(function () { return evo()->filter('a')->UCASE(); }),\n    'underscore' => tagreg_fa_try(function () { return evo()->filter('5')->to_int(); }),\n    'url_decode' => tagreg_fa_try(function () { return evo()->filter('a%20b')->url_decode(); }),\n    'urlDecode' => tagreg_fa_try(function () { return evo()->filter('a%20b')->urlDecode(); }),\n    'encode_sha1' => tagreg_fa_try(function () { return evo()->filter('x')->encode_sha1(); }),\n    'encodeSha1' => tagreg_fa_try(function () { return evo()->filter('x')->encodeSha1(); }),\n    'unknown' => tagreg_fa_try(function () { return evo()->filter('a')->tagregFaNone(); }),\n    'empty' => tagreg_fa_try(function () { return evo()->filter('a')->apply(''); }),\n    'bar' => tagreg_fa_try(function () { return evo()->filter('a')->apply('_'); }),\n    'id' => tagreg_fa_try(function () { return evo()->filter('a')->id(5); }),\n    'id upper' => tagreg_fa_try(function () { return evo()->filter('a')->ID(); }),\n    'digits' => tagreg_fa_try(function () { return evo()->filter('a')->apply('5'); }),\n    'digits path' => tagreg_fa_try(function () { return evo()->filter('a')->apply('1/5'); }),\n    'digits int' => tagreg_fa_try(function () { return evo()->filter('a')->apply(5); }),\n    'file' => tagreg_fa_try(function () { return evo()->filter('a')->apply('@FILE:assets/index.html'); }),\n    'tag' => tagreg_fa_try(function () { return evo()->filter('a')->apply('[[tagreg_fa_modname]]'); }),\n    'get' => tagreg_fa_try(function () { return evo()->filter('a')->apply('get'); }),\n    'message' => (function () { try { evo()->filter('5')->id(3); } catch (BadMethodCallException $e) { return strpos($e->getMessage(), 'filter($id)->pagetitle()') !== false ? 'ok' : 'ng'; } })(),\n]);",
+    "tagreg_fa_custom": "$modx->runSnippet('tagreg_fa_lib');\n$modx->addFilter('tagreg_fa_add', 'return \"add(\" . $value . \"/\" . $opt . \")\";');\n$modx->addFilter('tagreg_fa_fn', 'return ltrim($value);');\n$modx->addFilter('tagreg_fa_ref', '$modx->filter->vars[\"value\"] = \"ref:\" . $value; return \"x\";');\n$modx->addFilter('tagreg_fa_echo', 'echo \"echo \"; return \"return\";');\n$modx->addFilter('tagreg_fa_null', 'return null;');\nreturn tagreg_fa_out([\n    'db' => evo()->filter('v')->tagreg_fa_mod('o')->get(),\n    'add' => evo()->filter('v')->tagreg_fa_add('o')->get(),\n    'add camel' => evo()->filter(' v ')->tagreg_fa_fn()->cat('!')->get(),\n    'chunk' => evo()->filter('v')->tagreg_fa_wrap('o')->get(),\n    'chunk empty' => evo()->filter('')->tagreg_fa_wrap('o')->get(),\n    'ref' => evo()->filter('v')->tagreg_fa_ref()->cat('!')->get(),\n    'echo' => evo()->filter('v')->tagreg_fa_echo()->get(),\n    'null' => evo()->filter('v')->tagreg_fa_null()->ifempty('n')->get(),\n    'arg tag' => evo()->filter('[[tagreg_fa_boom]]')->tagreg_fa_mod('{{tagreg_fa_chunk}}')->get(),\n]);",
+    "tagreg_fa_no_expansion": "$modx->runSnippet('tagreg_fa_lib');\n$modx->setPlaceholder('tagreg_fa_ph', 'PH');\nreturn tagreg_fa_out([\n    'none' => evo()->filter('a [[tagreg_fa_boom]] {{tagreg_fa_chunk}} [+tagreg_fa_ph+] [*pagetitle*] [(site_name)]')->get(),\n    'cat' => evo()->filter('')->ifempty('a [[tagreg_fa_boom]] {{tagreg_fa_chunk}} [+tagreg_fa_ph+] [*pagetitle*] [(site_name)]')->get(),\n    'cat arg' => evo()->filter('x')->cat('a [[tagreg_fa_boom]] {{tagreg_fa_chunk}} [+tagreg_fa_ph+] [*pagetitle*] [(site_name)]')->get(),\n    'summary' => evo()->filter('a [+tagreg_fa_ph+] {{tagreg_fa_chunk}} [!tagreg_fa_boom!]')->summary()->get(),\n    'addbreak' => evo()->filter('a [[tagreg_fa_boom]] {{tagreg_fa_chunk}} [+tagreg_fa_ph+] [*pagetitle*] [(site_name)]')->addbreak()->get(),\n    'ifnotempty' => evo()->filter('v')->ifNotEmpty('<[+value+]|[+value:ucase+]|[+tagreg_fa_ph+]|[[tagreg_fa_boom]]>')->get(),\n    'ifnotempty value' => evo()->filter('a [[tagreg_fa_boom]] {{tagreg_fa_chunk}} [+tagreg_fa_ph+] [*pagetitle*] [(site_name)]')->ifNotEmpty('<%s>')->get(),\n    'ifnotempty file' => evo()->filter('v')->ifNotEmpty('@FILE:assets/index.html')->get(),\n    'googlemap' => evo()->filter('[+style+]')->googlemap('[+value:ucase+]')->get(),\n    'is' => evo()->filter('BOOM')->is('[[tagreg_fa_boom]]')->get(),\n    'then' => evo()->filter('a [[tagreg_fa_boom]] {{tagreg_fa_chunk}} [+tagreg_fa_ph+] [*pagetitle*] [(site_name)]')->then('<{value}>')->get(),\n    'show' => evo()->filter('a [[tagreg_fa_boom]] {{tagreg_fa_chunk}} [+tagreg_fa_ph+] [*pagetitle*] [(site_name)]')->is('a [[tagreg_fa_boom]] {{tagreg_fa_chunk}} [+tagreg_fa_ph+] [*pagetitle*] [(site_name)]')->show()->get(),\n    'default' => evo()->filter('a [[tagreg_fa_boom]] {{tagreg_fa_chunk}} [+tagreg_fa_ph+] [*pagetitle*] [(site_name)]')->show()->get(),\n    'tpl' => evo()->filter('v')->tpl('%s [[tagreg_fa_boom]]')->get(),\n    'decode' => evo()->filter('%5B%5Btagreg_fa_boom%5D%5D')->urldecode()->addbreak()->get(),\n    'tag expands' => evo()->applyFilter('a [[tagreg_fa_boom]]', 'cat(!)'),\n    'tag ifnotempty' => evo()->applyFilter('v', 'ifnotempty=`<[+value:ucase+]>`'),\n]);",
+    "tagreg_fa_chain_in_tag": "return '';",
+    "tagreg_fa_tag_in_chain": "$modx->runSnippet('tagreg_fa_lib');\n$modx->addFilter('tagreg_fa_ifn', 'return $modx->applyFilter($value, \"ifnotempty=`<[+value:ucase+]>`\");');\nreturn tagreg_fa_out([\n    'value' => evo()->filter('v')->tagreg_fa_parsemod()->get(),\n    'show' => evo()->filter('v')->is('v')->tagreg_fa_parsemod()->show()->get(),\n    'then' => evo()->filter('v')->is('w')->tagreg_fa_parsemod()->then('T')->else('F')->get(),\n    'condition last' => evo()->filter('v')->is('v')->tagreg_fa_parsemod()->get(),\n    'expands' => evo()->filter('v')->tagreg_fa_ifn()->get(),\n    'still off' => evo()->filter('v')->tagreg_fa_ifn()->show()->ifnotempty('[+value:ucase+]')->get(),\n]);",
+    "tagreg_fa_immutable": "$modx->runSnippet('tagreg_fa_lib');\n$modx->addFilter('tagreg_fa_throw', '$this->condition = [0]; $this->srcValue = \"broken\"; ob_start(); echo \"leak\"; throw new RuntimeException(\"x\");');\n$modx->addFilter('tagreg_fa_setvar', '$modx->filter->vars[\"tagreg_fa\"] = $opt; return $value;');\n$modx->addFilter('tagreg_fa_getvar', 'return $modx->filter->vars[\"tagreg_fa\"] ?? \"none\";');\n$trail = function () { return $this->filterTrail; };\n$base = evo()->filter('5')->gt(3);\n$a = $base->then('A%s')->get();\n$b = $base->and()->lt(4)->get();\n$w = evo()->filter('w');\n$x = $w->tagreg_fa_setvar('x');\n$y = $w->tagreg_fa_setvar('y');\nreturn tagreg_fa_out([\n    'base then a' => $a,\n    'base then b' => $b,\n    'base' => $base->get(),\n    'base show' => $base->show()->get(),\n    'vars' => $x->tagreg_fa_getvar()->get() . '/' . $y->tagreg_fa_getvar()->get() . '/' . $w->tagreg_fa_getvar()->get(),\n    'exception' => tagreg_fa_try(function () use ($base) { return $base->tagreg_fa_throw(); }),\n    'base after exception' => $base->then('T')->get(),\n    'tag after exception' => evo()->applyFilter('[[tagreg_fa_boom]]', 'is=`BOOM`:show'),\n    'tag ifnotempty' => evo()->applyFilter('v', 'ifnotempty=`<[+value:ucase+]>`'),\n    'trail' => count($trail->call($modx->filter)) . '',\n]);",
+    "tagreg_fa_exception_buffer": "$modx->runSnippet('tagreg_fa_lib');\n$modx->addFilter('tagreg_fa_throw2', 'echo \"a\"; ob_start(); echo \"b\"; throw new RuntimeException(\"x\");');\n$modx->addFilter('tagreg_fa_echo2', 'echo \"echo \"; return \"return\";');\n$before = ob_get_level();\n$result = tagreg_fa_try(function () { return evo()->filter('v')->tagreg_fa_throw2(); });\n$after = ob_get_level();\nreturn tagreg_fa_out([\n    'result' => $result,\n    'level' => $before === $after ? 'same' : 'differs',\n    'after' => evo()->filter('v')->tagreg_fa_echo2()->get(),\n]);",
+    "tagreg_fa_json": "$modx->runSnippet('tagreg_fa_lib');\n$o = evo()->filter('{\"a\":\"x\"}')->jsonDecode()->get();\nreturn tagreg_fa_out([\n    'object' => $o->a,\n    'array' => evo()->filter('[1,2]')->jsonDecode()->get(),\n    'scalar' => evo()->filter('5')->jsonDecode()->cat('!')->get(),\n    'chain' => tagreg_fa_try(function () { return evo()->filter('[1]')->jsonDecode()->cat('x'); }),\n    'string' => tagreg_fa_try(function () { return (string) evo()->filter('[1]')->jsonDecode(); }),\n]);",
+    "tagreg_fa_variable": "$modx->filter->setModifiersVariable('tagreg_fa_mv', 'MV');\nreturn evo()->filter('v')->tagreg_fa_parsemod()->get();",
+    "tagreg_fa_setvar": "return evo()->filter('[[tagreg_fa_boom]]')->setvar('tagreg_fa_sv')->get();",
+    "tagreg_fa_cycle": "$modx->addFilter('tagreg_fa_parse', 'return $modx->filter->parseDocumentSource($value);');\nreturn '(' . evo()->filter('[[tagreg_fa_cycle]]')->tagreg_fa_parse()->get() . ')';",
+    "tagreg_fa_builtin_table": "$modx->loadExtension('MODIFIERS');\n$class = new ReflectionClass('MODIFIERS');\n$diff = [];\n$cases = [];\n$table = [];\nforeach ($class->getReflectionConstant('BUILTIN')->getValue() as $name => $method) {\n    $table[$method][] = (string) $name;\n}\nforeach ($table as $method => $names) {\n    $m = $class->getMethod($method);\n    $lines = array_slice(file($m->getFileName()), $m->getStartLine() - 1, $m->getEndLine() - $m->getStartLine() + 1);\n    preg_match_all(\"/^ {12}case '([^']+)':/m\", implode('', $lines), $found);\n    $cases = $found[1];\n    $diff = array_merge($diff, array_diff($names, $cases), array_diff($cases, $names));\n}\nreturn count($table) . ':' . implode(',', $diff);",
+    "tagreg_fa_output": "return hsc_for_tpl(evo()->filter('<b> [[tagreg_fa_boom]] {{tagreg_fa_chunk}} [+tagreg_fa_ph+]')->cat('!')->get());",
+    "tagreg_fa_modname": "return 'ucase';",
+    "tagreg_fa_insert_once": "$modx->runSnippet('tagreg_fa_lib');\nreturn tagreg_fa_out([\n    'tpl' => evo()->filter('100%sale')->tpl('<b>[+value+]</b>')->get(),\n    'replace_to' => evo()->filter('{value}%s')->replaceTo('<b>[+output+]</b>')->get(),\n    'tpl all marks' => evo()->filter('v')->tpl('%s|{value}|[+value+]|[+output+]')->get(),\n    'then' => evo()->filter('100%sale')->then('<b>[+value+]</b>')->get(),\n    'else' => evo()->filter('100%sale')->is('x')->else('<b>[+value+]</b>')->get(),\n    'eachtpl' => evo()->filter('1%s,{value}')->eachtpl('<b>[+value+]</b>')->get(),\n    'ifnotempty' => evo()->filter('100%sale')->ifNotEmpty('<b>[+value+]</b>')->get(),\n    'chunk' => evo()->filter('100%sale[+options+][+output+]')->tagreg_fa_wrap('o[+param+]')->get(),\n    'chunk keeps marks' => evo()->filter('v')->tagreg_fa_marks('o')->get(),\n    'tag tpl' => evo()->applyFilter('100%sale', 'tpl(<b>[+value+]</b>)'),\n]);",
+    "tagreg_fa_math_negative": "$modx->runSnippet('tagreg_fa_lib');\nreturn tagreg_fa_out([\n    'minus' => tagreg_fa_try(function () { return evo()->filter('-5')->math('10-?'); }),\n    'times' => tagreg_fa_try(function () { return evo()->filter('-5')->math('?*2'); }),\n    'implicit' => tagreg_fa_try(function () { return evo()->filter('-5')->calc('-1'); }),\n    'mark' => tagreg_fa_try(function () { return evo()->filter('-5')->math('10 - %s - {value}'); }),\n    'no mark' => tagreg_fa_try(function () { return evo()->filter('-5')->math(''); }),\n    'positive' => tagreg_fa_try(function () { return evo()->filter('5')->math('10-?'); }),\n    'broken' => tagreg_fa_try(function () { return evo()->filter('5')->math('?+'); }),\n    'broken negative' => tagreg_fa_try(function () { return evo()->filter('-5')->math('5?'); }),\n    'modulo zero' => tagreg_fa_try(function () { return evo()->filter('5')->math('?%0'); }),\n    'tag' => evo()->applyFilter('-5', 'math(?*2)'),\n]);",
+    "tagreg_fa_datagrid_file": "$modx->runSnippet('tagreg_fa_lib');\n$bindings = $modx->config['enable_bindings'] ?? null;\n$modx->config['enable_bindings'] = 1;\ntry {\n    return tagreg_fa_out([\n        'chain' => strpos(evo()->filter('assets/index.html')->datagrid()->get(), '>assets/index.html</td>') !== false ? 'path' : 'read',\n        'tag' => strpos(evo()->applyFilter('assets/index.html', 'datagrid'), 'assets/index.html') === false ? 'read' : 'path',\n    ]);\n} finally {\n    $modx->config['enable_bindings'] = $bindings;\n}"
+  },
+  "cases": [
+    {
+      "name": "basic",
+      "title": "つなげて呼ぶ・get() と文字列への変換",
+      "doc": {
+        "content": "[[tagreg_fa_basic]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "chain: Hello\nstring: ABC\nno modifier: abc\nlimit suffix: Hello...\nlimit same length: Hello...\nlimit shorter: Hello\nlimit plus: Hello+a+\nlimit tag form: Hello!\nlimit default: 100\ntrim_to: あい…\nsubstr: いう\nsubstr one: えお\nhsc: &lt;a&gt;\nesc: &#91;&#91;x&#93;&#93;\nstringify each: 1!\nstringify false: empty\nifempty: none\nempty value: \nempty limit: "
+      }
+    },
+    {
+      "name": "value-types",
+      "title": "filter() に渡す値の型",
+      "doc": {
+        "content": "[[tagreg_fa_value_types]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "null: \nint: 12x\ntrue: 1\narray: \narray show: \narray default: d\nshow source: 12\nchain value: 1\nobject: InvalidArgumentException"
+      }
+    },
+    {
+      "name": "same-as-tag",
+      "title": "同じ修飾子の列を、タグと PHP で書いた結果が同じ",
+      "doc": {
+        "content": "[[tagreg_fa_same_as_tag]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "1 strip_tags:limit: same\n2 limit: same\n3 ucase:cat: same\n4 replace: same\n5 preg_replace: same\n6 substr: same\n7 tobool:cat: same\n8 ifempty: same\n9 number_format: same\n10 in: same\n11 select: same\n12 math: same\n13 math: same\n14 nl2br: same\n15 base64_decode: same\n16 encode_sha1: same\n17 gte: same\n18 summary: same\n19 addbreak: same\n20 googlemap: same\n21 ifnotempty: same\n22 then: same"
+      }
+    },
+    {
+      "name": "conditions",
+      "title": "条件の修飾子。条件で終えると 1 か 0",
+      "doc": {
+        "content": "[[tagreg_fa_conditions]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "is: 1\nis not: 0\nstring: 0\nis empty value: 1\nisEmpty: 1\nisNotEmpty: 0\ngt then else: big\ngt then else 2: small\nshow: abc\nshow false: \nand: 0\nor: 1\nor then: T\nnew condition: 2\nends with and: 5\nafter condition: 5!\nisGte: 1\nisGte not: 0\nsymbol: 1\nsymbol gt: 0\npercent: 1\nget twice: 11T"
+      }
+    },
+    {
+      "name": "arguments",
+      "title": "配列と複数の引数",
+      "doc": {
+        "content": "[[tagreg_fa_arguments]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "in: 1\nin comma: 1\nin zero: 0\nin number: 1\nin empty list: 0\nin null: 1\nin string: 1\nselect: x=1&y=2\nselect none: \nswitch: 2.5\nreplace comma: a|b|c\nreplace one: bonono\nreplace null: bnn\npreg comma: a;b;c\nnull: a\nint: a5\nstringable: aB\nmath: 11\ncalc: 2.5\nnl2br false: a<br>\nb\nnl2br true: a<br />\nb\nbase64 strict: \nbase64 loose: hello"
+      }
+    },
+    {
+      "name": "invalid-arguments",
+      "title": "使えない引数は InvalidArgumentException",
+      "doc": {
+        "content": "[[tagreg_fa_invalid_arguments]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "cat two: InvalidArgumentException\ncat array: InvalidArgumentException\ncat object: InvalidArgumentException\nis array: InvalidArgumentException\nlimit three: InvalidArgumentException\nlimit array: InvalidArgumentException\nin two: InvalidArgumentException\nin nested: InvalidArgumentException\nselect two: InvalidArgumentException\nreplace arrays: InvalidArgumentException\nmath function: InvalidArgumentException\nmath backtick: InvalidArgumentException\nmath split mark: InvalidArgumentException\nmath newline: InvalidArgumentException\nmath variable: InvalidArgumentException\nmath ok: got 2"
+      }
+    },
+    {
+      "name": "override",
+      "title": "組み込みと同じ名前の独自の修飾子が先に動く。複数の引数と配列は受けない",
+      "doc": {
+        "content": "[[tagreg_fa_override]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "two: InvalidArgumentException\none: got my-limit:abc/1\nlist: InvalidArgumentException\nmath: got my-math:$x\nnl2br false: got my-nl2br:string\nstriptags exact: got a\nstriptags: got my-striptags:<b>a</b>\nurl_decode: got my-url_decode:a%20b\nucase: got my-ucase:abc\ntag ucase: my-ucase:abc"
+      }
+    },
+    {
+      "name": "names",
+      "title": "名前の探し方と、使えない名前",
+      "doc": {
+        "content": "[[tagreg_fa_names]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "snake: got a\ncamel: got a\nupper: got A\nunderscore: got 5\nurl_decode: got a b\nurlDecode: got a b\nencode_sha1: got 11f6ad8ec52a2984abaafd7c3b516503785c2072\nencodeSha1: got 11f6ad8ec52a2984abaafd7c3b516503785c2072\nunknown: BadMethodCallException\nempty: BadMethodCallException\nbar: BadMethodCallException\nid: BadMethodCallException\nid upper: BadMethodCallException\ndigits: BadMethodCallException\ndigits path: BadMethodCallException\ndigits int: BadMethodCallException\nfile: BadMethodCallException\ntag: BadMethodCallException\nget: BadMethodCallException\nmessage: ok"
+      }
+    },
+    {
+      "name": "custom",
+      "title": "独自の修飾子（DB・addFilter()・チャンク）",
+      "doc": {
+        "content": "[[tagreg_fa_custom]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "db: db(v/o/'')\nadd: add(v/o)\nadd camel: v !\nchunk: <w>v|o</w>\nchunk empty: \nref: ref:v!\necho: echo return\nnull: n\narg tag: db(&#91;&#91;tagreg_fa_boom&#93;&#93;/&#123;&#123;tagreg_fa_chunk&#125;&#125;/'')"
+      }
+    },
+    {
+      "name": "no-expansion",
+      "title": "値と引数のタグを展開しない",
+      "doc": {
+        "content": "[[tagreg_fa_no_expansion]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "none: a &#91;&#91;tagreg_fa_boom&#93;&#93; &#123;&#123;tagreg_fa_chunk&#125;&#125; &#91;+tagreg_fa_ph+&#93; &#91;*pagetitle*&#93; &#91;(site_name)&#93;\ncat: a &#91;&#91;tagreg_fa_boom&#93;&#93; &#123;&#123;tagreg_fa_chunk&#125;&#125; &#91;+tagreg_fa_ph+&#93; &#91;*pagetitle*&#93; &#91;(site_name)&#93;\ncat arg: xa &#91;&#91;tagreg_fa_boom&#93;&#93; &#123;&#123;tagreg_fa_chunk&#125;&#125; &#91;+tagreg_fa_ph+&#93; &#91;*pagetitle*&#93; &#91;(site_name)&#93;\nsummary: a &#91;+tagreg_fa_ph+&#93; &#123;&#123;tagreg_fa_chunk&#125;&#125; &#91;!tagreg_fa_boom!\naddbreak: a &#91;&#91;tagreg_fa_boom&#93;&#93; &#123;&#123;tagreg_fa_chunk&#125;&#125; &#91;+tagreg_fa_ph+&#93; &#91;*pagetitle*&#93; &#91;(site_name)&#93;\nifnotempty: <v|&#91;+value:ucase+&#93;|&#91;+tagreg_fa_ph+&#93;|&#91;&#91;tagreg_fa_boom&#93;&#93;>\nifnotempty value: <a &#91;&#91;tagreg_fa_boom&#93;&#93; &#123;&#123;tagreg_fa_chunk&#125;&#125; &#91;+tagreg_fa_ph+&#93; &#91;*pagetitle*&#93; &#91;(site_name)&#93;>\nifnotempty file: @FILE:assets/index.html\ngooglemap: <iframe style=\"&#91;+value:ucase+&#93;\" src=\"https://maps.google.com/maps?ll=&#91;+style+&#93;&output=embed&z=15\"></iframe>\nis: 0\nthen: <a &#91;&#91;tagreg_fa_boom&#93;&#93; &#123;&#123;tagreg_fa_chunk&#125;&#125; &#91;+tagreg_fa_ph+&#93; &#91;*pagetitle*&#93; &#91;(site_name)&#93;>\nshow: a &#91;&#91;tagreg_fa_boom&#93;&#93; &#123;&#123;tagreg_fa_chunk&#125;&#125; &#91;+tagreg_fa_ph+&#93; &#91;*pagetitle*&#93; &#91;(site_name)&#93;\ndefault: a &#91;&#91;tagreg_fa_boom&#93;&#93; &#123;&#123;tagreg_fa_chunk&#125;&#125; &#91;+tagreg_fa_ph+&#93; &#91;*pagetitle*&#93; &#91;(site_name)&#93;\ntpl: v &#91;&#91;tagreg_fa_boom&#93;&#93;\ndecode: &#91;&#91;tagreg_fa_boom&#93;&#93;\ntag expands: a BOOM!\ntag ifnotempty: <V>"
+      }
+    },
+    {
+      "name": "chain-in-tag",
+      "title": "タグの修飾子のスニペットの中でチェーンを使っても、続く :show・:then は外側の値と条件で動く",
+      "doc": {
+        "content": "[[tagreg_fa_val:tagreg_fa_chainmod]]\n[[tagreg_fa_val:is=`V`:tagreg_fa_chainmod:show]]\n[[tagreg_fa_val:is=`V`:tagreg_fa_chainmod:then=`yes`:else=`no`]]\n[[tagreg_fa_val:is=`W`:tagreg_fa_chainmod:then=`yes`:else=`no`]]\n"
+      },
+      "expect": {
+        "status": 200,
+        "body": "V/not6/1\nV\nyes\nno\n"
+      }
+    },
+    {
+      "name": "tag-in-chain",
+      "title": "チェーンから呼んだ修飾子がタグを解析しても、チェーンの条件と元の値が残る",
+      "doc": {
+        "content": "[[tagreg_fa_tag_in_chain]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "value: parsed(in)\nshow: v\nthen: F\ncondition last: parsed(in)\nexpands: <V>\nstill off: &#91;+value:ucase+&#93;"
+      }
+    },
+    {
+      "name": "immutable",
+      "title": "途中のチェーンを分けても、例外のあとも、互いに影響しない",
+      "doc": {
+        "content": "[[tagreg_fa_immutable]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "base then a: A5\nbase then b: 0\nbase: 1\nbase show: 5\nvars: x/y/none\nexception: RuntimeException\nbase after exception: T\ntag after exception: BOOM\ntag ifnotempty: <V>\ntrail: 0"
+      }
+    },
+    {
+      "name": "exception-buffer",
+      "title": "修飾子の例外を捕まえたあと、出力バッファの深さが戻る",
+      "doc": {
+        "content": "[[tagreg_fa_exception_buffer]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "result: RuntimeException\nlevel: same\nafter: echo return"
+      }
+    },
+    {
+      "name": "json",
+      "title": "json_decode の結果は get() で受け取る。続けると LogicException",
+      "doc": {
+        "content": "[[tagreg_fa_json]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "object: x\narray: array &#91;1,2&#93;\nscalar: 5!\nchain: LogicException\nstring: LogicException"
+      }
+    },
+    {
+      "name": "variable",
+      "title": "タグの引数の中からチェーンを呼んだあとも、setModifiersVariable() の値が残る",
+      "doc": {
+        "content": "[[tagreg_fa_val:cat=`[[tagreg_fa_variable]]`:cat=`[+tagreg_fa_mv+]`]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "Vparsed(in)MV"
+      }
+    },
+    {
+      "name": "setvar",
+      "title": "setvar で渡した値のタグは、あとのページの解析で展開される",
+      "doc": {
+        "content": "([[tagreg_fa_setvar]])[+tagreg_fa_sv+]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "()BOOM"
+      }
+    },
+    {
+      "name": "cycle",
+      "title": "チェーンの修飾子が解析したタグの循環の警告に、filter():名前 が出る",
+      "doc": {
+        "content": "[[tagreg_fa_cycle]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "(())",
+        "log": [
+          {
+            "level": "warning",
+            "message": "タグの展開が循環しているため、その箇所を空にしました。文書ID: %id:self% / 展開の順: filter():tagreg_fa_parse → filter():tagreg_fa_parse",
+            "chain": [
+              "filter():tagreg_fa_parse",
+              "filter():tagreg_fa_parse"
+            ]
+          }
+        ],
+        "cached": {
+          "log": []
+        }
+      }
+    },
+    {
+      "name": "builtin-table",
+      "title": "組み込みの名前の表（MODIFIERS::BUILTIN）と、分類の処理の case がそろっている",
+      "doc": {
+        "content": "[[tagreg_fa_builtin_table]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "7:"
+      }
+    },
+    {
+      "name": "output",
+      "title": "利用者の入力をページの解析に戻る場所へ出すときは、hsc_for_tpl() を通す",
+      "doc": {
+        "content": "[[tagreg_fa_output]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "&lt;b&gt; &#91;&#91;tagreg_fa_boom&#93;&#93; &#123;&#123;tagreg_fa_chunk&#125;&#125; &#91;+tagreg_fa_ph+&#93;!"
+      }
+    },
+    {
+      "name": "insert-once",
+      "title": "値の差し込みは 1 回だけで、差し込んだ値の中の記号は置き換えない",
+      "doc": {
+        "content": "[[tagreg_fa_insert_once]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "tpl: <b>100%sale</b>\nreplace_to: <b>&#123;value&#125;%s</b>\ntpl all marks: v|v|v|v\nthen: <b>100%sale</b>\nelse: <b>100%sale</b>\neachtpl: <b>1%s</b>\n<b>&#123;value&#125;</b>\nifnotempty: <b>100%sale</b>\nchunk: <w>100%sale&#91;+options+&#93;&#91;+output+&#93;|o&#91;+param+&#93;</w>\nchunk keeps marks: v|v|o|o|%s|&#123;value&#125;\ntag tpl: <b>100100%saleale</b>"
+      }
+    },
+    {
+      "name": "math-negative",
+      "title": "計算式に負の値を差し込む。式の誤りは ParseError",
+      "doc": {
+        "content": "[[tagreg_fa_math_negative]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "minus: got 15\ntimes: got -10\nimplicit: got -6\nmark: got 20\nno mark: got -5\npositive: got 5\nbroken: ParseError\nbroken negative: ParseError\nmodulo zero: DivisionByZeroError\ntag: -10"
+      }
+    },
+    {
+      "name": "datagrid-file",
+      "title": "enable_bindings が 1 でも、datagrid は値をファイルのパスとして読まない",
+      "doc": {
+        "content": "[[tagreg_fa_datagrid_file]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "chain: path\ntag: read"
+      }
+    },
+    {
+      "name": "esc-return",
+      "title": "esc() の結果をスニペットから返しても、値の中のタグは展開しない（#2473）",
+      "doc": {
+        "content": "[[tagreg_fa_esc]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "&#123;&#123;tagreg_fa_chunk&#125;&#125;&#91;&#91;tagreg_fa_boom&#93;&#93;&lt;b&gt;"
+      }
+    }
+  ]
+}
