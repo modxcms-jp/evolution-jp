@@ -174,6 +174,9 @@
                 el.id = 'evo-dialog-field-' + i;
                 el.className = 'evo-dialog-input';
                 el.value = field.value || '';
+                if (field.maxLength) {
+                    el.maxLength = field.maxLength;
+                }
                 // 入力値をブラウザに保存させない。パスワード欄の 'off' は主なブラウザが無視するので new-password にする（保存の提案を完全には止められない）
                 el.autocomplete = el.type === 'password' ? 'new-password' : 'off';
                 if (field.label) {

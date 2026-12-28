@@ -19,12 +19,16 @@ $elementTreeConfig = [
     'tagScreens' => [EvoFormFlow::screen('document', 'edit'), EvoFormFlow::screen('template', 'edit'), EvoFormFlow::screen('chunk', 'edit')],
     // 名前を変えられる種類
     'renamable' => [],
+    // カテゴリーの名前を変えられるか・名前の長さの上限
+    'renameCategory' => manager()->canSaveAnyElement(),
+    'categoryMaxLength' => EvoElementCategory::NAME_MAX_LENGTH,
     'menu' => [],
     'rtl' => globalv('modx_textdir') === 'rtl',
     'text' => [
         'unsaved' => lang('element_tree_unsaved'),
         'failed' => lang('element_tree_failed'),
         'category' => lang('element_op_category_choose'),
+        'newCategory' => lang('element_tree_new_category'),
         'name' => lang('name'),
         'undo' => lang('notice_undo'),
     ],
@@ -75,6 +79,12 @@ foreach ($elementTypes as $type) {
             'reload' => EvoElementTypes::reloadsManager($type, $name),
         ];
     }
+}
+if ($elementTreeConfig['renameCategory']) {
+    $rowMenu = new ContextMenu('evoElementRowMenu-category', 180);
+    $rowMenu->addTitle();
+    $rowMenu->addItems([['key' => 'rename', 'text' => lang('rename'), 'icon' => style('icons_rename'), 'separator' => false]], 'EvoElementTree.menu');
+    $elementRowMenus .= $rowMenu->render();
 }
 if (manager()->canOpenRoute(143)) {
     $elementMenu->addLink(lang('categories'), EvoFormFlow::closeUrl('category'));

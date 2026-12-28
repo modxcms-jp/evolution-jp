@@ -1,7 +1,7 @@
 <?php
 // エレメントの一覧（a=138〜142）でチェックした行への、まとめての操作（a=144）。
 // URL: index.php?a=144&type=<種類>&op=<操作>&<一覧の状態（q・category・page・orderby・orderdir）>
-// POST: batch[]（エレメントの id）、to_category（カテゴリーの変更だけ）、force（確認の画面から。テンプレート変数の値の確認だけを省く）。
+// POST: batch[]（エレメントの id）、to_category（カテゴリーの変更だけ）、new_category（同じ。空でなければ to_category より優先し、その名前のカテゴリーへ移す。無ければ作る。format=json のときだけ）、force（確認の画面から。テンプレート変数の値の確認だけを省く）。
 // 操作できないもの（使用中・編集中など）が混ざるときと、値のあるテンプレート変数を消すときは、何も変えずに確認の画面を出す。
 // format=json を付けると、画面を移らずに結果を JSON（ok・message・reload）で返す（エレメントツリーの行のメニュー。element-tree.js）。
 // このときは確認の画面を出さず、操作できないものが 1 つでもあれば、何も変えずに理由を返す。
@@ -48,7 +48,14 @@ $opLabel = lang($operation['label']);
 $returnUrl = EvoElementList::returnUrl($type, !empty($operation['refresh']));
 
 $category = 0;
-if ($op === 'category') {
+$newCategory = $asJson && $op === 'category' ? manager()->normalizeElementName(post_textvar('new_category', '')) : '';
+if ($newCategory !== '') {
+    $error = EvoElementCategory::nameError($newCategory, []);
+    if ($error !== '') {
+        elementOperationJson(false, sprintf(lang($error), $newCategory, EvoElementCategory::NAME_MAX_LENGTH));
+        return;
+    }
+} elseif ($op === 'category') {
     // 移し先は 0（カテゴリーなし）か、実在するカテゴリーだけ
     $target = post_uintvar('to_category');
     $exists = $target === 0 || ($target !== null && db()->getValue(
@@ -176,6 +183,15 @@ if ($problemLines || $usage) {
     <?php
     include_once(MODX_MANAGER_PATH . 'actions/footer.inc.php');
     exit;
+}
+
+if ($newCategory !== '') {
+    // 操作できないときに空のカテゴリーを残さないように、ここで作る
+    $category = manager()->resolveElementCategory(0, $newCategory);
+    if (!$category) {
+        elementOperationJson(false, lang('element_tree_failed'));
+        return;
+    }
 }
 
 // 実行。管理操作ログは 1 件ごとに書く（削除は今の削除の番号、ほかは 144）

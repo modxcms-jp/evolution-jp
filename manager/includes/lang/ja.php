@@ -394,6 +394,7 @@ return [
     "element_selector_msg" => '下のリストからエレメントを選択して「挿入」ボタンをクリックします。',
     "element_selector_title" => 'エレメントセレクター',
     "element_tree_empty" => 'まだありません',
+    "element_tree_new_category" => '新しいカテゴリーの名前（入力すると、作って移します）',
     "element_tree_failed" => '操作できませんでした。',
     "element_tree_refresh" => 'エレメントを読み直す',
     "element_tree_unsaved" => '保存していない変更があります。保存してから操作してください。',

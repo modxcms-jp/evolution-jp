@@ -2468,6 +2468,38 @@ function check(name, ok, detail = '') {
                     const box = document.querySelector(`#elementRoot [data-id="chunk:c${cat}"]`);
                     return !!box && box.contains(document.querySelector(`[data-id="chunk:${id}"]`)) && box.querySelector('.tree-row').getAttribute('aria-expanded') === 'true';
                 }, [catId, chunkId]);
+                // カテゴリーの名前を変える。同じ名前は断る。続けて、新しいカテゴリーを作って移し、元のカテゴリーへ戻す
+                const categoryRow = `#elementRoot [data-id="chunk:c${catId}"] > .tree-row`;
+                const categoryNames = () => sql(`SELECT GROUP_CONCAT(category ORDER BY id SEPARATOR '|') FROM ${categories} WHERE category LIKE 'smoke%'`);
+                sql(`REPLACE INTO ${categories} (id,category) VALUES (${catId + 3},'smoke taken')`);
+                await page.focus(categoryRow);
+                await page.keyboard.press('F2');
+                await page.fill('#elementPane input.tree-rename', 'smoke taken');
+                await page.keyboard.press('Enter');
+                await page.waitForSelector('dialog[open].evo-dialog-alert');
+                await accept();
+                await page.fill('#elementPane input.tree-rename', 'smoke <i>renamed</i>');
+                await page.keyboard.press('Enter');
+                await page.waitForTimeout(400);
+                await waitForIdle(page);
+                const categoryRenamed = { db: categoryNames(), label: await page.locator(`${categoryRow} .tree-node-title`).textContent(), focused: await page.evaluate(() => document.activeElement.closest('.tree-node')?.dataset.id) };
+                await page.click(`${categoryRow} .treeNode`, { button: 'right' });
+                const categoryMenu = await openMenu();
+                await page.keyboard.press('Escape');
+                check('エレメントツリーのカテゴリー: F2 で名前を変え、同じ名前は断る。メニューは「名前を変更」だけ',
+                    categoryRenamed.db === 'smoke <i>renamed</i>|smoke taken' && categoryRenamed.label === 'smoke <i>renamed</i>' && categoryRenamed.focused === `chunk:c${catId}`
+                    && categoryMenu?.items === 'rename', JSON.stringify({ categoryRenamed, categoryMenu }));
+                await pick(row, 'category');
+                await page.fill('dialog[open] input[name="created"]', 'smoke created');
+                await accept();
+                const createdId = Number(sql(`SELECT id FROM ${categories} WHERE category='smoke created'`) || 0);
+                const createdMove = { db: chunk(), inside: await page.locator(`#elementRoot [data-id="chunk:c${createdId}"] [data-id="chunk:${chunkId}"]`).count() };
+                await pick(row, 'category');
+                await page.fill('dialog[open] input[name="created"]', 'smoke <i>renamed</i>');
+                await accept();
+                check('エレメントツリーのカテゴリー: 「カテゴリーを変更」で名前を入力すると作って移し、同じ名前があればそこへ移す',
+                    createdId > 0 && createdMove.db === `1/${createdId}` && createdMove.inside === 1 && chunk() === `1/${catId}`
+                    && sql(`SELECT COUNT(*) FROM ${categories} WHERE category='smoke <i>renamed</i>'`) === '1', JSON.stringify({ createdId, createdMove, back: chunk() }));
                 check('エレメントツリーのメニュー: カテゴリーを変えると、移した先を開いて見せる', chunk() === `1/${catId}` && moved, JSON.stringify({ db: chunk(), moved }));
 
                 await pick(row, 'duplicate');
@@ -2598,7 +2630,7 @@ function check(name, ok, detail = '') {
             } finally {
                 sql(`DELETE FROM ${chunks} WHERE id=${chunkId} OR name LIKE '%smoke_menu%'`);
                 sql(`DELETE FROM ${plugins} WHERE id IN (${pluginId},${pluginId + 1})`);
-                sql(`DELETE FROM ${categories} WHERE id=${catId}`);
+                sql(`DELETE FROM ${categories} WHERE id IN (${catId},${catId + 3}) OR category='smoke created'`);
                 await page.evaluate(() => {
                     window.documentDirty = false;
                     ['evo.shell.sidebarView', 'evo.shell.elementTreeOpen'].forEach(key => localStorage.removeItem(key));
