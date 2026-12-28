@@ -91,12 +91,16 @@ trait ModifiersCalcTrait
     // 計算式の結果。正しくない式と 0 での割り算は、PHP のチェーンでは例外のまま投げ、タグではログに残して空にする
     private function calculate($cmd, $formula)
     {
-        // PHP 7.4 の / は、0 で割っても警告だけで例外にならない
-        set_error_handler(function ($errno, $errstr) {
-            throw new DivisionByZeroError($errstr);
-        }, E_WARNING);
         try {
-            return eval(sprintf('return %s;', $formula));
+            // PHP 7.4 の / は、0 で割っても警告だけで例外にならない
+            set_error_handler(function ($errno, $errstr) {
+                throw new DivisionByZeroError($errstr);
+            }, E_WARNING);
+            try {
+                return eval(sprintf('return %s;', $formula));
+            } finally {
+                restore_error_handler();
+            }
         } catch (Error $e) {
             if (!$this->parseValueTags) {
                 throw $e;
@@ -108,13 +112,11 @@ trait ModifiersCalcTrait
                 'Error Type: ' . get_class($e) . "\n" .
                 "Formula: {$formula}\n\n" .
                 "Key: {$this->key}\n" .
-                "Value: {$this->value}\n" .
+                'Value: ' . mb_strimwidth($this->value, 0, 100, '…') . "\n" .
                 'Option: ' . var_export($this->opt, true),
                 'Modifier Execution Error'
             );
             return '';
-        } finally {
-            restore_error_handler();
         }
     }
 

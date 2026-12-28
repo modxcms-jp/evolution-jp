@@ -954,7 +954,7 @@ class MODIFIERS
 
         $_ = explode(
             ',',
-            $this->condModifiers . ',_default,default,if,input,or,and,show,this,select,switch,then,else,id,ifempty,smart_desc,smart_description,summary,str_word_count,word_count,wordcount'
+            $this->condModifiers . ',_default,default,if,input,or,and,show,this,select,switch,then,else,id,ifempty,smart_desc,smart_description,summary'
         );
         if (in_array($cmd, $_)) {
             return false;

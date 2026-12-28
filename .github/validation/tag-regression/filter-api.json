@@ -93,7 +93,7 @@
       },
       "expect": {
         "status": 200,
-        "body": "word count: 2\nword count empty: 0\nstrip tags: a<br />b\nround: 0\nabs: 3.7\ntakeval: \nselect: \nis_image: 0\nstrpos: abc\nfunction: cba"
+        "body": "word count: 2\nword count empty: \nstrip tags: a<br />b\nround: 0\nabs: 3.7\ntakeval: \nselect: \nis_image: 0\nstrpos: abc\nfunction: cba"
       }
     },
     {

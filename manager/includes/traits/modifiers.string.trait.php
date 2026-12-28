@@ -241,10 +241,11 @@ trait ModifiersStringTrait
                 }
                 break;
             case 'number_format':
-                if (!is_numeric($value)) {
+                // 「要相談」のように数で始まらない値は、0 にせずそのまま出す
+                if (!preg_match('/^\s*[+-]?\.?[0-9]/', $value)) {
                     return $value;
                 }
-                return number_format($value, (int)$opt);
+                return number_format((float)$value, (int)$opt);
             case 'money_format':
                 setlocale(LC_MONETARY, setlocale(LC_TIME, 0));
                 if ($value !== '') {
