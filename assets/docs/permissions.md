@@ -105,13 +105,16 @@
 
 ロールの ID が 1 かどうかで文書グループの絞り込みを外す場所は、本体（DocumentParser・ManagerAPI）には無い。同梱の Ditto・Wayfinder の管理画面側の分岐も、`documentAccessCondition()` を使う。
 
-ロールの ID 1 を特別扱いする場所は、文書グループとは別にある。主なものは次のとおり。
+### 守るロール（ID 1）
 
-- ユーザーの一覧は、ロール 1 でない人にロール 1 のユーザーを出さない（`manager/actions/permission/user_management.static.php`）
-- ユーザーの保存・削除は、`isAdmin()` でない人がロール 1 のユーザーを変える・消すのを止める（`manager/processors/permission/save_user.processor.php`・`manager/processors/permission/delete_user.processor.php`）。ロール 1 を付けられるかは、ほかのロールと同じく「権限を渡せる範囲」の決まりで決まる
-- ロールの削除は、ロール 1 を削除させない（`manager/processors/permission/delete_role.processor.php`）
-- 設定の確認（`manager/includes/config_check.inc.php`）は、ロール 1 でログインしていると警告を出す
-- アップグレード（`manager/includes/migrations/00000000_baseline.php`）は、足した権限の列をロール 1 にだけ 1 で入れ、ロール 1 が無ければ作り、メールの送信元が初期値（you@example.com）のままのときだけ、ロール 1 のユーザーのうち ID が最も小さい人のアドレスにする
+ロール ID 1（新規インストールの `Administrator`）は、管理者のロールがどのサイトにも残るように守るロール。文書グループの絞り込みとは別の扱いで、ID は `ManagerAPI::PROTECTED_ROLE_ID`、判定は `ManagerAPI::isProtectedRole($roleId)` が持つ。ID を数値で書いて比べない。
+
+- 管理者でない人には渡せない（`canGrantRole()` が偽にする。権限の値によらない）。そのため、このロールの保存（`canEditRole()`）、このロールを利用者に付けること、このロールの利用者の変更・削除（`canManageUser()`）は、管理者だけができる
+- ユーザーの一覧は、管理者でない人にこのロールのユーザーを出さない（`manager/actions/permission/user_management.static.php`）
+- このロールは、管理者でも削除できない（`manager/processors/permission/delete_role.processor.php`）。ロールの一覧は編集のリンクを出さない（`manager/actions/permission/role_management.static.php`）
+- 「ロールの初期値」の選択肢に出さない（`EvoSettingsForm::roles()`）
+- 設定の確認（`manager/includes/config_check.inc.php`）は、このロールでログインしていると警告を出す
+- アップグレード（`manager/includes/migrations/00000000_baseline.php`）は、足した権限の列をこのロールにだけ 1 で入れ、ロール 1 が無ければ作り、メールの送信元が初期値（you@example.com）のままのときだけ、このロールのユーザーのうち ID が最も小さい人のアドレスにする
 
 ## 文書グループ
 
@@ -254,7 +257,8 @@
 | `isInAllowedParents($id)` ほか | 許可するリソースの範囲の判定（次の節） |
 | `isAdmin()` | 定義は「管理者」の判定の節。同じ式を書き写さずにこれを呼ぶ |
 | `limitRolePermissions($permissions)` | 持たない権限を 0 にする（管理者なら何も変えない）。ロールの保存が、権限の依存より先に通す |
-| `canGrantRole($role)` | ロールの行を渡して、渡せるロールか。利用者のロールの選択肢と保存が使う |
+| `canGrantRole($role)` | ロールの行を渡して、渡せるロールか（守るロールは、管理者でない人には偽）。利用者のロールの選択肢と保存が使う。`canEditRole()`・`canManageUser()` もこれに従う |
+| `isProtectedRole($roleId)` | 守るロール（ID 1）か。ロールの削除・一覧と設定の確認が使う（「守るロール（ID 1）」の節） |
 | `canEditRole($role)` | そのロールを保存・削除してよいか（自分のロールと渡せないロールは偽）。ロールの保存・削除の処理と編集画面 |
 | `canManageUser($userId, $roleId)` | その管理ユーザーを変更・削除してよいか（自分は真）。利用者の保存・削除の処理、編集画面、一覧 |
 | `hasDocumentGroupCollision()` | 文書グループの「衝突」の知らせを出すか（出すグループがあるのに所属が 0 で、管理者でなく、グループの権限のどちらかを持つ）。文書の編集画面が使う |

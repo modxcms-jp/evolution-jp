@@ -26,6 +26,12 @@ class ManagerAPI
     public const TMPLVAR_ACCESS_NO_GROUP = 0;
 
     /**
+     * 守るロール（新規インストールの Administrator）の ID。管理者のロールがどのサイトにも残るように、
+     * だれも消せず、保存・付与と、そのロールの利用者の変更・削除は管理者だけができる。判定は isProtectedRole()
+     */
+    public const PROTECTED_ROLE_ID = 1;
+
+    /**
      * エレメントの種類。キーは OPERATION_PERMISSIONS の 'element.<種類>.manage'・'element.<種類>.save' に対応する
      * （TV はテンプレートの権限に従う）
      */
@@ -1305,9 +1311,20 @@ class ManagerAPI
     }
 
     /**
+     * 守るロール（PROTECTED_ROLE_ID）か
+     *
+     * @param int|string|null $roleId
+     */
+    public function isProtectedRole($roleId): bool
+    {
+        return (int)$roleId === self::PROTECTED_ROLE_ID;
+    }
+
+    /**
      * ロールを人に渡せるか（値が 1 の権限を、ログイン中の人がすべて持つか）。管理者はすべて渡せる。
-     * 管理者でない人には、行が空なら false。DB には触れないので、一覧は読んだ行をそのまま渡す。
-     * 使う場所はユーザーの保存の処理・編集画面のロールの選択肢
+     * 管理者でない人には、行が空のときと守るロールは、権限の値によらず false。
+     * DB には触れないので、一覧は読んだ行をそのまま渡す。
+     * canEditRole()・canManageUser() もこの判定に従う。直接使うのはユーザーの保存の処理・編集画面のロールの選択肢
      *
      * @param array $role user_roles の 1 行
      */
@@ -1316,7 +1333,10 @@ class ManagerAPI
         if ($this->isAdmin()) {
             return true;
         }
-        return $role !== [] && $this->permissionsNotHeld($role) === [];
+        if ($role === [] || $this->isProtectedRole($role['id'] ?? 0)) {
+            return false;
+        }
+        return $this->permissionsNotHeld($role) === [];
     }
 
     /**

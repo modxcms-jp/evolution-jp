@@ -18,17 +18,6 @@ if ($id == evo()->getLoginUserID()) {
     exit;
 }
 
-// 管理者でなければ管理者ユーザーは削除できない（保存の処理と同じ判定）
-if (!manager()->isAdmin()) {
-    $role = db()->getValue(
-        db()->select('role', '[+prefix+]user_attributes', sprintf('internalKey=%d', $id))
-    );
-    if ($role == 1) {
-        echo 'You cannot delete an administrative user.';
-        exit;
-    }
-}
-
 if (!manager()->canManageUser($id)) {
     evo()->webAlertAndQuit(lang('user_not_manageable'), EvoFormFlow::url(['a' => EvoFormFlow::screen('user', 'close')]));
 }

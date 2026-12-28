@@ -3501,11 +3501,12 @@ function check(name, ok, detail = '') {
         }
 
         // 2-10. 権限を渡せる範囲と、文書グループの絞り込みを受けない人。管理者でない利用者は、自分の権限に収まるロールだけを扱え、
-        // 文書グループで絞られる。ロール・利用者・グループ・文書は SQL で作り、最後に消す（role のロール・利用者の管理、設定だけの 3 人と、管理者のロールの 1 人）
+        // 文書グループで絞られる。守るロール（ID 1）の保存は管理者だけ。ロール・利用者・グループ・文書は SQL で作り、最後に消す
+        // （role のロール・利用者の管理、設定だけの 3 人と、管理者のロールの 1 人。守るロールの行は写しから戻す）
         {
             const t = name => `${config.tablePrefix}${name}`;
             const R = { saverole: 99861, saveuser: 99862, settings: 99863, grantable: 99864, beyond: 99865 };
-            const U = { saverole: 99861, saveuser: 99862, settings: 99863, manager: 99866, webmaster: 99867, editor: 99868, none: 99869, peer: 99870 };
+            const U = { saverole: 99861, saveuser: 99862, settings: 99863, manager: 99866, webmaster: 99867, editor: 99868, none: 99869, peer: 99870, protected: 99871 };
             const G = { a: 99861, b: 99862 };
             const D = { group: 99861, doc: 99861 };
             const password = config.adminPassword.replace(/'/g, "''");
@@ -3796,6 +3797,116 @@ function check(name, ok, detail = '') {
                 await open(ap, 'a=2');
                 await ap.context().close();
 
+                // 守るロール（ID 1）。行を書き換えるので、写しを取って戻す
+                sql(`CREATE TABLE ${t('smoke_role1')} AS SELECT * FROM ${t('user_roles')} WHERE id=1`);
+                const restoreRole1 = () => sql(`DELETE FROM ${t('user_roles')} WHERE id=1;
+                    INSERT INTO ${t('user_roles')} SELECT * FROM ${t('smoke_role1')}`);
+                addUser(U.protected, 'protected', 1);
+                const asName = {};
+                for (const name of ['webmaster', 'saveuser', 'saverole', 'protected']) {
+                    // saveuser は上の確かめでパスワードを変えている
+                    asName[name] = await login(browser, `smoke-grant-${name}`, name === 'saveuser' ? 'Sm0ke!grant#2027' : config.adminPassword);
+                }
+                const listedUsers = async p => {
+                    await open(p, 'a=75&search=smoke-grant&listmode=1');
+                    return Object.fromEntries(await p.$$eval('#mainPane [data-table="users"] [data-row-menu]',
+                        els => els.map(el => [Number(el.dataset.rowMenu), el.dataset.canDelete ?? ''])));
+                };
+                const webmasterList = await listedUsers(asName.webmaster);
+                check('守るロール: 管理者の利用者の一覧には、ロール 1 の利用者が出て、削除できる',
+                    webmasterList[U.protected] === '1', JSON.stringify(webmasterList));
+                const saveuserList = await listedUsers(asName.saveuser);
+                check('守るロール: 管理者でない人の利用者の一覧には、ロール 1 の利用者が出ない',
+                    !(U.protected in saveuserList) && U.editor in saveuserList, JSON.stringify(saveuserList));
+                const protectedUserRefused = async () => {
+                    const before = userState(U.protected);
+                    const saved = await saveUser(asName.saveuser, U.protected, { fullname: 'changed' });
+                    const deleted = await send(asName.saveuser, `index.php?a=33&id=${U.protected}`);
+                    return { ok: saved.status === 200 && deleted.status === 200 && before !== '' && userState(U.protected) === before,
+                        saved: saved.status, deleted: deleted.status };
+                };
+                let userRefused = await protectedUserRefused();
+                check('守るロール: 管理者でない人は、ロール 1 の利用者を保存・削除できない', userRefused.ok, JSON.stringify(userRefused));
+                const protectedRoleRefused = async label => {
+                    const buttons = await roleButtons(asName.saverole, 1);
+                    const before = roleRow(1);
+                    const res = await send(asName.saverole, 'index.php?a=36', change(await roleForm(asName.saverole, 1), { description: 'smoke changed' }));
+                    const after = roleRow(1);
+                    check(`守るロール: 管理者でない人の編集画面には保存・削除のボタンが無い（${label}）`,
+                        buttons.save === 0 && buttons.remove === 0 && buttons.note === 1, JSON.stringify(buttons));
+                    check(`守るロール: 管理者でない人の保存の送信は断り、行は変わらない（${label}）`,
+                        before !== '' && after === before && /jAlert|EvoDialog/.test(res.body), JSON.stringify({ changed: after !== before, status: res.status }));
+                    restoreRole1();
+                };
+                await protectedRoleRefused('権限がすべてある行');
+                const protectedState = async p => {
+                    await open(p, 'a=86');
+                    const link = await p.locator('#mainPane a[href="index.php?id=1&a=35"]').count();
+                    const other = await p.locator('#mainPane a[href="index.php?id=3&a=35"]').count();
+                    const refused = await send(p, 'index.php?a=37&id=1');
+                    const kept = sql(`SELECT COUNT(*) FROM ${t('user_roles')} WHERE id=1`);
+                    await open(p, 'a=17');
+                    const defaults = await p.$$eval('#mainPane select[name="default_role"] option', els => els.map(el => el.value));
+                    await open(p, 'a=2');
+                    const warned = (await p.locator('#mainPane').innerHTML()).includes('特権ロールでログインしています');
+                    return { link, other, refused: refused.body.includes('admin role'), kept, hidden: defaults.length > 0 && !defaults.includes('1'), warned };
+                };
+                sql(`REPLACE INTO ${t('system_settings')} (setting_name, setting_value) VALUES ('warning_visibility', '1')`);
+                await refreshCache(page);
+                for (const [label, name, warned] of [['管理者', 'webmaster', false], ['ロール 1 の利用者', 'protected', true]]) {
+                    const got = await protectedState(asName[name]);
+                    check(`守るロール: ${label}でも一覧に編集のリンクが無く、消せず、ロールの初期値の選択肢に無い。警告は${warned ? '出る' : '出ない'}`,
+                        got.link === 0 && got.other === 1 && got.refused && got.kept === '1' && got.hidden && got.warned === warned, JSON.stringify(got));
+                }
+                await send(asName.webmaster, 'index.php?a=36', change(await roleForm(asName.webmaster, 1), { description: 'smoke protected' }));
+                const adminSaved = rolePerm(1, 'description');
+                restoreRole1();
+                check('守るロール: 管理者は保存できる', adminSaved === 'smoke protected', adminSaved);
+                // 守るロールの権限が、渡せる範囲に収まる値でも同じ
+                const narrowRole1 = () => sql(`CREATE TEMPORARY TABLE smoke_role AS SELECT * FROM ${t('user_roles')} WHERE id=3;
+                    UPDATE smoke_role SET id=1, name='Administrator';
+                    DELETE FROM ${t('user_roles')} WHERE id=1;
+                    INSERT INTO ${t('user_roles')} SELECT * FROM smoke_role; DROP TEMPORARY TABLE smoke_role`);
+                narrowRole1();
+                const narrowed = roleRow(1);
+                const narrowButtons = await roleButtons(asName.saverole, 1);
+                const narrowRes = await send(asName.saverole, 'index.php?a=36', change(await roleForm(asName.saverole, 1), { description: 'smoke changed' }));
+                const narrowAfter = roleRow(1);
+                check('守るロール: 権限が渡せる範囲でも、管理者でない人の編集画面には保存・削除のボタンが無い',
+                    narrowButtons.save === 0 && narrowButtons.remove === 0 && narrowButtons.note === 1, JSON.stringify(narrowButtons));
+                check('守るロール: 権限が渡せる範囲でも、管理者でない人の保存の送信は断り、行は変わらない',
+                    narrowAfter === narrowed && /jAlert|EvoDialog/.test(narrowRes.body), JSON.stringify({ changed: narrowAfter !== narrowed }));
+                // 保存できてしまった場合も、続きは同じ行で確かめる
+                narrowRole1();
+                const offeredRoles = [];
+                for (const query of ['a=11', `a=12&id=${U.editor}`]) {
+                    await open(asName.saveuser, query);
+                    await open(asName.saveuser, query);
+                    offeredRoles.push(await asName.saveuser.$$eval('form[name="userform"] select[name="role"] option[value]:not([value=""])', els => els.map(el => el.value)));
+                }
+                const editorRole = attr(U.editor, 'role');
+                await saveUser(asName.saveuser, U.editor, { role: 1 });
+                const grantedRole = attr(U.editor, 'role');
+                sql(`UPDATE ${t('user_attributes')} SET role=${editorRole} WHERE internalKey=${U.editor}`);
+                check('守るロール: 権限が渡せる範囲でも、管理者でない人は付けられず、選択肢にも出ない',
+                    offeredRoles.every(list => list.includes('3') && !list.includes('1')) && grantedRole === editorRole,
+                    JSON.stringify({ offeredRoles, grantedRole }));
+                await open(asName.saveuser, `a=12&id=${U.protected}`);
+                const protectedScreen = await asName.saveuser.evaluate(() => ({
+                    save: document.querySelectorAll('#mainPane #actions li.primary, #mainPane form[name="userform"] input[name="save"]').length,
+                    remove: document.querySelectorAll('#mainPane #actions [onclick*="deleteuser"]').length,
+                    note: document.querySelectorAll('#mainPane [data-readonly-note]').length,
+                }));
+                check('守るロール: 権限が渡せる範囲でも、ロール 1 の利用者の画面に保存・削除のボタンが無い',
+                    protectedScreen.save === 0 && protectedScreen.remove === 0 && protectedScreen.note === 1, JSON.stringify(protectedScreen));
+                userRefused = await protectedUserRefused();
+                check('守るロール: 権限が渡せる範囲でも、管理者でない人はロール 1 の利用者を保存・削除できない', userRefused.ok, JSON.stringify(userRefused));
+                restoreRole1();
+                for (const p of Object.values(asName)) {
+                    await open(p, 'a=2');
+                    await p.context().close();
+                }
+
                 // 文書グループの絞り込み。どのユーザーグループからも届かない文書グループに入れた非公開の文書を使う
                 await useUdperms(0);
                 sql(`DELETE FROM ${t('member_groups')} WHERE member IN (${U.saverole},${U.editor})`);
@@ -3885,6 +3996,10 @@ function check(name, ok, detail = '') {
             } finally {
                 sql(`DELETE FROM ${t('system_settings')}; INSERT INTO ${t('system_settings')} SELECT * FROM ${t('smoke_settings')};
                     DROP TABLE ${t('smoke_settings')}`);
+                if (sql(`SHOW TABLES LIKE '${t('smoke_role1')}'`)) {
+                    sql(`DELETE FROM ${t('user_roles')} WHERE id=1; INSERT INTO ${t('user_roles')} SELECT * FROM ${t('smoke_role1')};
+                        DROP TABLE ${t('smoke_role1')}`);
+                }
                 dropGrantFixtures();
                 await refreshCache(page);
             }

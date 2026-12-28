@@ -16,7 +16,7 @@ if (!$id) {
     exit;
 }
 
-if ($id == 1) {
+if (manager()->isProtectedRole($id)) {
     echo "The role you are trying to delete is the admin role. This role cannot be deleted!";
     exit;
 }
