@@ -9,7 +9,7 @@ require_once __DIR__ . '/controls/data_table.class.php';
 /**
  * エレメントのゴミ箱の画面（a=149）の状態・取得・表の列と、ゴミ箱への入口の 1 か所。
  *
- * - noticeDeleted()・takeUndo(): 削除の知らせの「元に戻す」と、その控え（移したゴミ箱の行の id）
+ * - noticeDeleted()・undoUrl()・takeUndo(): 削除の知らせの「元に戻す」と、その控え（移したゴミ箱の行の id）
  * - types(): 今の利用者がゴミ箱を扱える種類（削除の権限がある種類）。counts()・total(): その種類の件数
  * - entryLink(): 種類ごとの一覧とモジュール管理の操作ボタンに足す「ゴミ箱 (件数)」
  * - filters()・links()・returnParams(): 画面の状態（type・q・page・orderby・orderdir）。URL だけで決める
@@ -36,7 +36,7 @@ final class EvoElementTrashList
     private const UNDO_KEY = 'ElementUndo';
 
     /**
-     * 削除したことを知らせる。ゴミ箱へ移した行があれば「元に戻す」を付ける。押すと a=150 の op=undo へ POST し、
+     * 削除したことを知らせる。ゴミ箱へ移した行があれば「元に戻す」を付ける。
      * 戻したあとは、削除した一覧の今の状態（EvoElementList::returnParams()）の画面へ戻る
      *
      * @param int $count 削除した件数
@@ -49,11 +49,23 @@ final class EvoElementTrashList
             manager()->notice($message);
             return;
         }
-        $token = EvoUndoStore::remember(self::UNDO_KEY, $trashIds);
-        EvoUndoStore::notice($message, EvoFormFlow::url(
-            ['a' => self::PROCESSOR, 'type' => $type, 'op' => 'undo', 'token' => $token]
-            + EvoElementList::returnParams($type)
-        ));
+        EvoUndoStore::notice($message, self::undoUrl($type, $trashIds, EvoElementList::returnParams($type)));
+    }
+
+    /**
+     * 移したゴミ箱の行を控えて、「元に戻す」が POST する URL（a=150 の op=undo。エスケープ前）を返す
+     *
+     * @param int[] $trashIds
+     * @param array $params URL に足す引数
+     */
+    public static function undoUrl(string $type, array $trashIds, array $params): string
+    {
+        return EvoFormFlow::url([
+            'a' => self::PROCESSOR,
+            'type' => $type,
+            'op' => 'undo',
+            'token' => EvoUndoStore::remember(self::UNDO_KEY, $trashIds),
+        ] + $params);
     }
 
     /**

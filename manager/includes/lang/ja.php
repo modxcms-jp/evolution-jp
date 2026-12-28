@@ -233,6 +233,7 @@ return [
     "element_op_continue_unpublish" => '残りの %1$d 件を非公開にする',
     "element_op_continue_category" => '残りの %1$d 件のカテゴリーを変更',
     "element_op_continue_all_delete" => '%1$d 件を削除',
+    "element_op_confirm_values" => '「%1$s」は %2$d 件のリソースに値があります。削除すると、値もゴミ箱へ移します。削除しますか？',
     "element_op_stopped" => '%1$d 件のうち %2$d 件まで済んだところで、エラーのため止まりました。残りは変わっていません。',
     "element_op_page_problems" => '次の%sは操作できません。',
     "element_op_page_tmplvar_values" => '次のテンプレート変数には値があります。削除すると、値もゴミ箱へ移します。',

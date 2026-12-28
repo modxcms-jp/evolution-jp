@@ -6,6 +6,8 @@
 // 削除した一覧（<一覧の状態（q・category・page・orderby・orderdir）>）へ移る。
 // 戻せるものだけを戻し、戻せなかったもの（名前と理由）と、戻さなかった関連の行・親は、移った先のダイアログで知らせる。
 // ほかの人が先に戻した・消した行は、何も変えずに件数で知らせる。
+// op=undo に format=json を付けると、画面を移らずに結果を JSON で返す（エレメントツリーの削除の「元に戻す」。element-tree.js）。
+// ok・message・reload・title と、戻せたときは id（戻したエレメント）・warning（知らせておく理由。無ければ空文字）
 // 管理操作ログは 1 件ごとに書くので、index.php の末尾の ID の無い 1 行は書かない（index.php の記録しない番号）
 if (!isset($modx) || !evo()->isLoggedin()) {
     exit;
@@ -21,7 +23,12 @@ if ($type === '' || $op === '') {
     alert()->setError(2);
     alert()->dumpError();
 }
+$asJson = $op === 'undo' && get_choicevar('format', ['json'], '') === 'json';
 if (!in_array($type, EvoElementTrashList::types(), true)) {
+    if ($asJson) {
+        elementTrashJson(false, lang('access_permission_denied'));
+        return;
+    }
     alert()->setError(3);
     alert()->dumpError();
 }
@@ -29,6 +36,10 @@ if (!in_array($type, EvoElementTrashList::types(), true)) {
 if ($op === 'undo') {
     $ids = EvoElementTrashList::takeUndo(get_strvar('token'));
     if ($ids === null) {
+        if ($asJson) {
+            elementTrashJson(false, lang('notice_undo_expired'));
+            return;
+        }
         manager()->noticeDialog(hsc(lang('notice_undo_expired')), lang('notice_undo_failed_title'));
         header('Location: ' . EvoElementList::returnUrl($type, false));
         return;
@@ -56,6 +67,8 @@ $missing = count($ids) - count($targets);
 $log = new logHandler;
 $done = 0;
 $lines = [];
+$message = '';
+$restoredId = 0;
 
 $restoring = $op === 'restore' || $op === 'undo';
 if ($restoring) {
@@ -68,6 +81,7 @@ if ($restoring) {
             continue;
         }
         $done++;
+        $restoredId = (int) $result['id'];
         $log->initAndWriteLog(
             sprintf('Restoring element from the trash (%s)', $type),
             '',
@@ -85,7 +99,10 @@ if ($restoring) {
     }
     if ($done) {
         evo()->clearCache();
-        manager()->notice(sprintf(lang('notice_element_restored'), $done, $noun));
+        $message = sprintf(lang('notice_element_restored'), $done, $noun);
+        if (!$asJson) {
+            manager()->notice($message);
+        }
     }
     if ($failures) {
         $lines = array_merge([sprintf(lang('element_trash_not_restored'), $noun)], $failures);
@@ -118,6 +135,19 @@ if ($restoring) {
 if ($missing) {
     $lines[] = sprintf(lang('element_trash_missing'), $missing);
 }
+if ($asJson) {
+    if (!$done) {
+        elementTrashJson(false, implode("\n", $lines));
+        return;
+    }
+    elementTrashJson(true, $message, [
+        'reload' => (EvoElementTypes::refreshQuery($type)['refresh'] ?? '') === 'reload',
+        'title' => $title,
+        'id' => $restoredId,
+        'warning' => implode("\n", $lines),
+    ]);
+    return;
+}
 if ($lines) {
     manager()->noticeDialog(implode('<br>', array_map('hsc', $lines)), $title);
 }
@@ -126,3 +156,9 @@ header('Location: ' . (
         ? EvoElementList::returnUrl($type, $done > 0)
         : EvoElementTrashList::returnUrl($type, $restoring && $done > 0)
 ));
+
+function elementTrashJson(bool $ok, string $message, array $extra = []): void
+{
+    header('Content-Type: application/json; charset=UTF-8');
+    echo js_value($extra + ['ok' => $ok, 'message' => $message, 'reload' => false, 'title' => lang('notice_undo_failed_title')]);
+}

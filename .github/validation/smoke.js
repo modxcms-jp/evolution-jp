@@ -2409,7 +2409,7 @@ function check(name, ok, detail = '') {
             }
         }
 
-        // 2-2m. エレメントツリーの行のメニュー（複製・カテゴリーの変更・状態の切り替え）。チャンク・プラグイン・カテゴリーを SQL で作る
+        // 2-2m. エレメントツリーの行のメニュー（複製・カテゴリーの変更・状態の切り替え・削除）。チャンク・プラグイン・カテゴリーを SQL で作る
         {
             const [catId, chunkId, pluginId] = [99964, 99965, 99966];
             const chunks = `${config.tablePrefix}site_htmlsnippets`;
@@ -2450,7 +2450,7 @@ function check(name, ok, detail = '') {
                 await page.keyboard.press('Escape');
                 await page.click('#elementRoot [data-id="chunk"] > .tree-row .treeNode', { button: 'right' });
                 const onType = await openMenu();
-                check('エレメントツリーのメニュー: エレメントの行だけに、状態に合う項目が並ぶ', byIcon?.title === 'smoke_menu <b>x</b>' && byIcon.items === 'edit,rename,duplicate,category,publish' && onType === null, JSON.stringify({ byIcon, onType }));
+                check('エレメントツリーのメニュー: エレメントの行だけに、状態に合う項目が並ぶ', byIcon?.title === 'smoke_menu <b>x</b>' && byIcon.items === 'edit,rename,duplicate,category,publish,delete' && onType === null, JSON.stringify({ byIcon, onType }));
 
                 const before = page.url();
                 await pick(row, 'publish');
@@ -2530,6 +2530,25 @@ function check(name, ok, detail = '') {
                 check('エレメントツリーのメニュー: できない操作は何も変えず、閉じると行へ戻る', refused === 1 && still === '1' && focused === `plugin:${pluginId}`, JSON.stringify({ refused, still, focused }));
                 sql(`DELETE FROM ${plugins} WHERE id=${pluginId + 1}`);
 
+                // 削除は本文の画面を移らず、知らせの「元に戻す」で戻る。開いている編集画面のエレメントを消すと、一覧へ移る
+                const trash = `${config.tablePrefix}element_trash`;
+                const alive = () => sql(`SELECT COUNT(*) FROM ${chunks} WHERE id=${chunkId}`);
+                const undo = async () => {
+                    await page.click('#evoNotice .evo-notice-action');
+                    await page.waitForSelector(row);
+                    await waitForIdle(page);
+                };
+                await page.click(`${row} .treeNode, ${row} .treeNodeSelected`);
+                await page.waitForFunction(id => new URLSearchParams(location.search).get('id') === String(id), chunkId);
+                await waitForIdle(page);
+                await pick(row, 'delete');
+                await accept();
+                await page.waitForSelector(row, { state: 'detached' });
+                const removed = { db: alive(), action: new URL(page.url()).searchParams.get('a') };
+                await undo();
+                check('エレメントツリーのメニュー: 編集中でないエレメントを削除すると一覧へ移り、「元に戻す」で戻る', removed.db === '0' && removed.action === '140' && alive() === '1' && new URL(page.url()).searchParams.get('a') === '140', JSON.stringify(removed));
+                sql(`DELETE FROM ${trash} WHERE type='chunk' AND element_id=${chunkId}`);
+
                 // プラグインの切り替えは、画面ごと読み直してから知らせる
                 await pick(pluginRow, 'enable');
                 await page.evaluate(() => { window.smokeOldPage = true; });
@@ -2559,6 +2578,20 @@ function check(name, ok, detail = '') {
                 await page.unroute(/a=78/);
                 const moving = await page.evaluate(() => ({ page: !window.smokeOldPage, id: new URLSearchParams(location.search).get('id'), notice: document.querySelectorAll('#evoNotice > *').length }));
                 check('エレメントツリーのメニュー: 移っている途中でプラグインを切り替えると、移った先を読み直して知らせる', moving.page && moving.id === String(chunkId) && moving.notice === 1, JSON.stringify(moving));
+
+                // プラグインの削除と「元に戻す」は、画面ごと読み直してから知らせる。「元に戻す」は読み直したあとも使える
+                const reloadBy = async selector => {
+                    await page.evaluate(() => { window.smokeOldPage = true; });
+                    await page.click(selector);
+                    await page.waitForFunction(() => !window.smokeOldPage && !!document.querySelector('#evoNotice > *'), null, { timeout: 15000 }).catch(() => {});
+                    await waitForIdle(page);
+                    return sql(`SELECT COUNT(*) FROM ${plugins} WHERE id=${pluginId}`);
+                };
+                await pick(pluginRow, 'delete');
+                const deleted = await reloadBy('dialog[open] .evo-dialog-ok');
+                const restored = await reloadBy('#evoNotice .evo-notice-action');
+                check('エレメントツリーのメニュー: プラグインは削除しても「元に戻す」で戻せる', deleted === '0' && restored === '1' && await page.locator(pluginRow).isVisible(), JSON.stringify({ deleted, restored }));
+                sql(`DELETE FROM ${trash} WHERE type='plugin' AND element_id=${pluginId}`);
             } finally {
                 sql(`DELETE FROM ${chunks} WHERE id=${chunkId} OR name LIKE '%smoke_menu%'`);
                 sql(`DELETE FROM ${plugins} WHERE id IN (${pluginId},${pluginId + 1})`);
