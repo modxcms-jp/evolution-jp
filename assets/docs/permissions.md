@@ -12,7 +12,7 @@
 | 文書グループ | どの文書を開けるか（管理側）、公開側で見えるか（Web 側） | グループの結びつきの表（`document_groups`・`membergroup_access`・`webgroup_access` など） |
 | 許可するリソース | 利用者ごとに、どの文書の下を編集してよいか | 利用者の設定 `allowed_parents` |
 
-3 つは別々の仕組みで、それぞれ自分で判定する。文書を開いて編集するには、ロールの権限・文書グループ・許可するリソースの 3 つを（設定しているものすべて）通る必要がある。ただしロールの権限は 1 か所で文書グループとつながっていて、`access_permissions` と `web_access_permissions` を両方持つか、`save_role` を持つロールは、文書グループの絞り込みを外す（次の「管理者」の判定）。
+3 つは別々の仕組みで、それぞれ自分で判定する。文書を開いて編集するには、ロールの権限・文書グループ・許可するリソースの 3 つを（設定しているものすべて）通る必要がある。ただしロールの権限は 1 か所で文書グループとつながっていて、`access_permissions` と `web_access_permissions` を両方持つロール（管理者）は、文書グループの絞り込みを受けない（次の「管理者」の判定）。
 
 ## 管理ユーザーの権限
 
@@ -43,13 +43,13 @@
 | 利用者 | `new_user`・`edit_user`・`save_user`・`delete_user` | 管理ユーザー。Web ユーザーは `*_web_user` |
 | | `access_permissions` | 管理側のグループ管理（ユーザーグループと文書グループの結びつき、所属）。ロールの編集画面の表記は「所属グループ」、メニューは「ユーザーグループ」（画面 a=40 の見出しは「グループ管理(管理操作グループ)」） |
 | | `web_access_permissions` | Web 側のグループ管理。ロールの編集画面の表記は「ウェブアクセス許可」、メニューは「ウェブユーザーグループ」 |
-| ロール | `new_role`・`edit_role`・`save_role`・`delete_role` | ロールの作成・表示・保存・削除。`save_role` は特別（後述） |
+| ロール | `new_role`・`edit_role`・`save_role`・`delete_role` | ロールの作成・表示・保存・削除 |
 | 設定・保守 | `settings` | グローバル設定 |
 | | `file_manager`・`bk_manager`・`export_static` | ファイル管理・バックアップ・静的 HTML の書き出し |
 | | `logs`・`view_eventlog`・`delete_eventlog`・`remove_locks` | ログの表示（管理操作ログ・ログイン履歴の画面とユーザー編集画面のタブ）・イベントログ・ロックの解除 |
 | その他 | `help`・`change_password`・`save_password`・`empty_cache` | ヘルプ・パスワードの変更・キャッシュの更新 |
 
-`save_role` は、ロールを保存する権限。管理者（`isAdmin()`）でない人が扱えるロールと権限は、「権限を渡せる範囲」の節の範囲に限る。文書グループの絞り込みでは `save_role` を特別扱いしている（次の「管理者」の判定。見直しは #1357）。
+`save_role` は、ロールを保存する権限。管理者（`isAdmin()`）でない人が扱えるロールと権限は、「権限を渡せる範囲」の節の範囲に限る。
 
 ### 権限を渡せる範囲
 
@@ -92,16 +92,16 @@
 
 ## 「管理者」の判定
 
-「管理者」という語が指す範囲は、場所によって 2 つある。
+「管理者」は、`access_permissions` と `web_access_permissions` の両方を持つ人。
 
 | 判定 | 定義 | 使う場所 |
 | --- | --- | --- |
 | `ManagerAPI::isAdmin()` | `access_permissions` と `web_access_permissions` の両方を持つ | バックアップの復元・ファイルブラウザの保護する場所（`PathGuard`）・モジュールの実行・ロールとユーザーを扱える範囲（「権限を渡せる範囲」）・`use_udperms` の切り替え・文書グループを付け外しできる範囲（`documentGroupAccess()`）・文書の編集画面の「すべての文書グループ」の欄・DocManager の文書グループの付け外しなど。アクセスの規則（ユーザーグループ）を扱える人 |
-| `ManagerAPI::bypassesDocumentGroups()` | `isAdmin()` または `save_role` | 文書グループの絞り込みを受けない人。本体（DocumentParser・ManagerAPI）の文書グループの判定が使う |
+| `ManagerAPI::bypassesDocumentGroups()` | `isAdmin()` と同じ | 文書グループの絞り込みを受けない人。本体（DocumentParser・ManagerAPI）の文書グループの判定が使う |
 
-`save_role` を入れているのは前からの扱いで、見直しは #1357 で決める。
+文書グループの絞り込みの判定は、`isAdmin()` でなく、意味を表す `bypassesDocumentGroups()` を呼ぶ。
 
-`isAdmin()` は、文書グループの絞り込みの判定には使わない（docblock にもある）。
+グループ管理機能を使うサイトでは、アップデートで、`save_role` があって管理者でないロールをシステムログとシステム設定 `role_document_groups` に残し、設定の確認がロールを開ける人（`role.edit`）に知らせる（`deprecations.md` の「文書グループの絞り込みを受けない人」）。
 
 ロールの ID が 1 かどうかで文書グループの絞り込みを外す場所は、本体（DocumentParser・ManagerAPI）には無い。同梱の Ditto・Wayfinder の管理画面側の分岐も、`documentAccessCondition()` を使う。
 
@@ -229,7 +229,7 @@
 
 | メソッド | 返すもの |
 | --- | --- |
-| `bypassesDocumentGroups()` | 文書グループの絞り込みを受けない管理者か（`isAdmin()` または `save_role`）。`use_udperms` は見ない（公開側の判定にも使う） |
+| `bypassesDocumentGroups()` | 文書グループの絞り込みを受けない管理者か（`isAdmin()`）。`use_udperms` は見ない（公開側の判定にも使う） |
 | `restrictsByDocumentGroups()` | 管理画面で文書を絞るか（`use_udperms` が有効で、`bypassesDocumentGroups()` でない） |
 | `documentAccessCondition($alias)` | 絞るときの SQL の条件式（前に `AND` を付けない。絞らないなら空文字）。副問い合わせの形で、どの問い合わせにも入れられる |
 | `canAccessDocument($docId)` | 1 つの文書を開けるか |
