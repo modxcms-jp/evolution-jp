@@ -7,6 +7,7 @@
 | 対象 | 境目 | 決める場所 |
 | --- | --- | --- |
 | サイドバー（本文に重ねる引き出しにする） | 画面の幅 1024px | `sidebar.js` の `drawerQuery`（`manager-shell.md` の「狭い幅での引き出し」） |
+| 縦の帯とサイドバー（ヘッダーのボタンでまとめて開く） | 画面の幅 640px | `sidebar.js` の `phoneQuery`。狭いあいだ `body` に `is-phone` を付ける（`manager-shell.md` の「狭い幅での引き出し」） |
 | 右上の操作ボタン（見出しの下に移す） | 見出しの文字とボタンの実際の幅 | `shell.js` の `syncActions()`（`manager-shell.md`） |
 | 本文の中の表とフォーム | 本文（`#mainPane`）の幅 640px | `shell.js` の `NARROW_PANE`。狭いあいだ `#mainPane` に `is-narrow` を付ける |
 | 自分の枠の中で完結する部品（ダッシュボードのカード、検索、ファイルブラウザ） | 部品の幅 | 部品の CSS の `@container` |

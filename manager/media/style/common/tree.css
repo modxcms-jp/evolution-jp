@@ -445,4 +445,17 @@
         color: var(--color-error, #c0392b);
         white-space: nowrap;
     }
+
+    /* スマートフォンの幅では、指で押せるよう、行と上のボタンを大きくする */
+    body.is-phone .tree-holder :is(.tree-row, .tree-root-row),
+    body.is-phone a.sidebar-list__item:any-link {
+        min-height: 36px;
+    }
+
+    body.is-phone :is(.treeButton, .treeButtonDisabled) {
+        justify-content: center;
+        box-sizing: border-box;
+        min-width: 28px;
+        min-height: 36px;
+    }
 }

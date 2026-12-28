@@ -132,6 +132,7 @@
 - 閉じるのは、画面が移ったとき（`evoshell:load`。`EvoShell.reloadPane()` の取り直しでは閉じない）、外側の幕（`body::after`）を押したとき、Esc のほか、広い幅と同じ操作（帯のボタン・ツリーの「隠す」・つまみを左端まで動かす）
 - `tree.ca` が `move` に変わると（ツリーから移動先を選ぶ画面・DocManager の並べ替えのタブ）開く。投稿画面で親・リンク先の選択を始めたときも開く（`EvoSidebar.openDrawer()`）。選ぶと閉じる。選んだ行を受け取る関数（`setMoveValue`・`setParent`・`setLink`）が `false` を返したら（選べない行）、閉じない
 - 「ツリーペインを細くする」設定は効かない（`tree-narrow` を外す）
+- 画面の幅が 640px より狭いとき（スマートフォン）は、縦の帯もふだんは隠し、本文を画面の端から端まで使う。`sidebar.js` の `phoneQuery` が境目を持ち、`body` に `is-phone` を付ける（`sidebar-drawer` も付いたまま）。ヘッダーの左端のボタン（`data-sidebar-toggle`。この幅だけで出す）で、帯とサイドバーを 1 枚の板として画面の 88%（`--shell-phone-drawer`）まで開く。つまみは出さない
 
 ## エレメントツリー
 
