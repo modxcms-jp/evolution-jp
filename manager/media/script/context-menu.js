@@ -13,8 +13,9 @@
 //   });
 // 開く要素は表の中の button[data-row-menu="<id>"]（クリック）と、[data-row-menu]（右クリック・メニューキー）。
 // 使い方（項目が開くたびに変わるメニュー。ファイルブラウザー）:
-//   EvoContextMenu.openItems(rootEl, [{label: '開く', onSelect: fn, danger: false}], {x, y, anchor, label, opener});
+//   EvoContextMenu.openItems(rootEl, [{label: '開く', onSelect: fn, danger: false, current: false}], {x, y, anchor, label, opener});
 // メニューの要素は rootEl の中に 1 つだけ作って使い回す（rootEl は、ダイアログの中など、開く画面の中の要素）。項目を選ぶと、メニューを閉じてから onSelect を呼ぶ。
+// 使い方（ボタン。項目が開くたびに変わるもの）: EvoContextMenu.bindItemsButton(button, () => [{label: '開く', onSelect: fn}], '読み上げの名前');
 // 使い方（ボタン）: <button type="button" data-menu-button="<メニューの id>" aria-haspopup="menu" aria-expanded="false">。
 // ContextMenu::forButton() で作ったメニューを、ボタンの下に出す（もう一度押すと閉じる。ボタンで ↓・↑ を押しても開く。↑ は末尾の項目から）。
 // 使い方（横に開く子のメニュー）: ContextMenu::addSubmenu()。項目に乗せるか押すと開く。1 つを選ぶ項目（ContextMenu::addChoice()）は、押してもメニューを閉じない。
@@ -289,6 +290,9 @@ if (!window.EvoContextMenu) {
                 const el = document.createElement('div');
                 el.className = 'cntxMnuItem' + (item.danger ? ' cntxMnuDanger' : '');
                 el.setAttribute('role', 'menuitem');
+                if (item.current) {
+                    el.setAttribute('aria-current', 'true');
+                }
                 el.tabIndex = -1;
                 el.textContent = item.label;
                 el.addEventListener('click', function () {
@@ -302,6 +306,25 @@ if (!window.EvoContextMenu) {
                 rtl: getComputedStyle(document.documentElement).direction === 'rtl',
                 opener: document.activeElement
             }, opts));
+        };
+
+        // ボタンを、押すと openItems() のメニューを開くボタンにする。getItems は開くたびに項目を返す関数。もう一度押すと閉じる
+        api.bindItemsButton = function (button, getItems, label) {
+            button.setAttribute('aria-haspopup', 'menu');
+            button.setAttribute('aria-expanded', 'false');
+            // 開いているときに押すと、メニューは mousedown で先に閉じる。同じ 1 回の押し下げで開き直さない
+            let wasOpen = false;
+            button.addEventListener('pointerdown', function () {
+                wasOpen = button.getAttribute('aria-expanded') === 'true';
+            });
+            button.addEventListener('click', function (e) {
+                // document まで届くと、下の「どこかのクリックで閉じる」が、開いたばかりのメニューを閉じる
+                e.stopPropagation();
+                if (!wasOpen) {
+                    api.openItems(document.getElementById('mainPane') || document.body, getItems(), { anchor: button, opener: button, label: label });
+                }
+                wasOpen = false;
+            });
         };
 
         // ボタンで開くメニュー。もう一度押すと閉じる

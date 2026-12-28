@@ -3251,18 +3251,55 @@ function check(name, ok, detail = '') {
         await page.goto(config.manager + 'index.php?a=27&id=' + drawerIds[0]);
         await waitForIdle(page);
         const titleRows = { wide: await titleRow() };
-        await page.setViewportSize({ width: 480, height: 560 });
+        // スマートフォンの幅（640px 未満）では別の並べ方になるので、その手前の幅で、見出しを長くして確かめる
+        const shortTitle = await page.evaluate(() => {
+            const title = document.querySelector('#mainPane h1');
+            const before = title.textContent;
+            title.textContent = before.trim() + '見出し'.repeat(12);
+            return before;
+        });
+        await page.setViewportSize({ width: 700, height: 560 });
         await page.waitForFunction(() => document.getElementById('mainPane').classList.contains('is-actions-below'), null, { timeout: 5000 }).catch(() => {});
         titleRows.narrow = await titleRow();
         await page.evaluate(() => { document.getElementById('mainPane').scrollTop = 250; });
         await page.waitForFunction(() => document.querySelector('#mainPane .tab-row.is-stuck'), null, { timeout: 5000 }).catch(() => {});
         titleRows.scrolled = await titleRow();
+        await page.evaluate(text => { document.querySelector('#mainPane h1').textContent = text; }, shortTitle);
         await page.setViewportSize(drawerViewport);
         await page.waitForFunction(() => !document.getElementById('mainPane').classList.contains('is-actions-below'), null, { timeout: 5000 }).catch(() => {});
         titleRows.back = (await titleRow()).below;
         check('狭い幅の見出し: 操作ボタンが見出しに重ならず下に並び、スクロールしても上に残り、広げると元に戻る',
             !titleRows.wide.below && !titleRows.wide.overlap && titleRows.back === false
             && [titleRows.narrow, titleRows.scrolled].every(row => row.below && !row.overlap && row.inside && row.order), JSON.stringify(titleRows));
+        // スマートフォンの幅では、見出しと操作ボタンが 1 本の帯になり、入らないボタンは「…」から押せる
+        await page.goto(config.manager + 'index.php?a=27&id=1');
+        await waitForIdle(page);
+        await page.setViewportSize({ width: 402, height: 780 });
+        await page.waitForFunction(() => document.getElementById('mainPane').classList.contains('is-actions-folded'), null, { timeout: 5000 }).catch(() => {});
+        const phoneBar = { };
+        const phoneMenuItem = page.locator('.contextMenu:popover-open [role="menuitem"]');
+        phoneBar.row = await page.evaluate(() => {
+            const title = document.querySelector('#mainPane h1').getBoundingClientRect();
+            const actions = document.querySelector('#mainPane #actions').getBoundingClientRect();
+            return actions.top >= title.top && actions.bottom <= title.bottom && actions.right <= innerWidth;
+        });
+        await page.locator('#actions .actions-more button').click();
+        phoneBar.items = await phoneMenuItem.count();
+        phoneBar.hidden = await page.evaluate(() => [...document.querySelectorAll('#actions .actionButtons > li')].filter(li => getComputedStyle(li).visibility === 'hidden').length);
+        await page.locator('#actions .actions-more button').click();
+        phoneBar.closed = await phoneMenuItem.count() === 0;
+        await page.locator('#actions .actions-more button').click();
+        await phoneMenuItem.last().click();
+        await page.waitForFunction(() => new URLSearchParams(location.search).get('a') !== '27', null, { timeout: 10000 }).catch(() => {});
+        phoneBar.moved = new URL(page.url()).searchParams.get('a') !== '27';
+        await page.goto(config.manager + 'index.php?a=17');
+        await waitForIdle(page);
+        phoneBar.fits = await page.evaluate(() => !document.getElementById('mainPane').classList.contains('is-actions-folded'));
+        await page.setViewportSize(drawerViewport);
+        await page.waitForFunction(() => !document.body.classList.contains('is-phone') && !document.querySelector('.actions-more'), null, { timeout: 5000 }).catch(() => {});
+        phoneBar.back = await page.evaluate(() => document.querySelector('.actions-more') === null);
+        check('スマートフォンの幅の操作ボタン: 見出しと 1 行に並び、入らないボタンは「…」のメニューから押せる',
+            phoneBar.row && phoneBar.items > 1 && phoneBar.items === phoneBar.hidden && phoneBar.closed && phoneBar.moved && phoneBar.fits && phoneBar.back, JSON.stringify(phoneBar));
         // 狭い幅では、一覧は 1 行ずつのカード、フォームは見出しが欄の上になり、本文は横にはみ出さない。カードのままでも、並べ替え・選択・行のメニューが使える
         const narrowPane = async query => {
             await page.goto(config.manager + 'index.php?' + query);
