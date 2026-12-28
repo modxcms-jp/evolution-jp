@@ -9,6 +9,9 @@
     // これより狭い幅では、サイドバーを本文に重ねて出し入れする（引き出し）。shell.css は body の sidebar-drawer だけを見る
     const drawerQuery = window.matchMedia('(max-width: 1023.98px)');
 
+    // スマートフォンの幅。引き出しに加えて縦の帯も隠し、ヘッダーのボタン（data-sidebar-toggle）でまとめて開ける。CSS は body の is-phone だけを見る
+    const phoneQuery = window.matchMedia('(max-width: 639.98px)');
+
     let view = DEFAULT_VIEW;
     // 表示中の画面の URL。リダイレクトしない POST では、アドレスバーと違う
     let screenUrl = window.location.href;
@@ -25,6 +28,10 @@
 
     function button(name) {
         return document.querySelector('#evoActivityBar [data-sidebar-show="' + name + '"]');
+    }
+
+    function toggleButton() {
+        return document.querySelector('#topMenu [data-sidebar-toggle]');
     }
 
     function isClosed() {
@@ -56,6 +63,9 @@
         document.querySelectorAll('#evoActivityBar [data-sidebar-show]').forEach(function (el) {
             el.setAttribute('aria-pressed', String(el.dataset.sidebarShow === view && !isClosed()));
         });
+        if (toggleButton()) {
+            toggleButton().setAttribute('aria-expanded', String(!isClosed()));
+        }
         markCurrent();
     }
 
@@ -127,11 +137,17 @@
         body.toggle('tree-narrow', narrow && !drawer);
     }
 
+    function applyPhone() {
+        document.body.classList.toggle('is-phone', phoneQuery.matches);
+    }
+
     // body を開いた直後に呼ぶ（header.inc.php）。描き終わってから閉じると、開いたサイドバーが一瞬見える
     function initDrawer() {
         applyDrawer();
+        applyPhone();
         wideHidden = window.treeopen === 0;
         drawerQuery.addEventListener('change', applyDrawer);
+        phoneQuery.addEventListener('change', applyPhone);
     }
 
     function openDrawer() {
@@ -172,10 +188,24 @@
             || document.querySelector('dialog[open], :popover-open')) {
             return;
         }
-        const focused = document.getElementById('evoSidebar').contains(document.activeElement);
+        const focused = document.querySelector('#evoSidebar:focus-within, #evoActivityBar:focus-within');
         closeDrawer();
-        if (focused && button(view)) {
-            button(view).focus();
+        // スマートフォンの幅では、帯も一緒に隠れるので、ヘッダーのボタンへ戻す
+        const back = phoneQuery.matches ? toggleButton() : button(view);
+        if (focused && back) {
+            back.focus();
+        }
+    });
+
+    // ヘッダーのボタン。最後に選んだ区画のまま開け閉めする
+    document.addEventListener('click', function (e) {
+        if (!window.Evo.closest(e, '[data-sidebar-toggle]')) {
+            return;
+        }
+        if (isClosed()) {
+            openDrawer();
+        } else {
+            closeDrawer();
         }
     });
 

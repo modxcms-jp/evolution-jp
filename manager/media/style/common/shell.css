@@ -370,6 +370,61 @@ body.evo-shell.sidebar-drawer.tree-animating.tree-hidden > #evoSidebar {
     }
 }
 
+/* スマートフォンの幅（sidebar.js が body に is-phone を付ける）では、縦の帯もふだんは出さず、ヘッダーのボタンでサイドバーと一緒に開く。
+   本文は画面の端から端まで使う。開いたときの幅は画面の 88%（帯を含む）で、残りを押すと閉じる */
+body.evo-shell.is-phone {
+    --shell-phone-drawer: 88vw;
+    grid-template-columns: 0 0 minmax(0, 1fr);
+}
+
+body.evo-shell.is-phone > #evoTreeResizer {
+    display: none;
+}
+
+body.evo-shell.is-phone > #evoActivityBar {
+    position: fixed;
+    top: var(--shell-menu-height);
+    bottom: 0;
+    inset-inline-start: 0;
+    width: var(--shell-bar-width);
+    background-color: var(--shell-page-bg-color, transparent);
+}
+
+body.evo-shell.is-phone > #evoSidebar {
+    width: calc(var(--shell-phone-drawer) - var(--shell-bar-width));
+}
+
+body.evo-shell.is-phone.tree-hidden > #evoActivityBar {
+    visibility: hidden;
+}
+
+body.evo-shell.is-phone.tree-hidden #mainPane #actions {
+    max-width: calc(100% - 2 * var(--space-4, 16px));
+}
+
+/* 帯とサイドバーを、1 枚の板として画面の外から滑らせる */
+body.evo-shell.is-phone.tree-animating > :is(#evoSidebar, #evoActivityBar) {
+    --drawer-from: calc(-1 * var(--shell-phone-drawer));
+    animation: sidebar-drawer-in .2s ease;
+}
+
+[dir="rtl"] body.evo-shell.is-phone.tree-animating > :is(#evoSidebar, #evoActivityBar) {
+    --drawer-from: var(--shell-phone-drawer);
+}
+
+body.evo-shell.is-phone.tree-animating.tree-hidden > :is(#evoSidebar, #evoActivityBar) {
+    animation: sidebar-drawer-out .2s ease forwards;
+    transition: visibility 0s .2s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body.evo-shell.is-phone.tree-animating > :is(#evoSidebar, #evoActivityBar),
+    body.evo-shell.is-phone.tree-animating.tree-hidden > :is(#evoSidebar, #evoActivityBar) {
+        animation: none;
+        transition: none;
+    }
+}
+
 /* ツリーを細くするのは広い幅のときだけなので、引き出しではピンを出さない */
 body.evo-shell.sidebar-drawer .tree-pin-cell {
     display: none;

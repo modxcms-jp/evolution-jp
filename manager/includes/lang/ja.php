@@ -1078,6 +1078,7 @@ return [
     "shell_session_lost" => 'セッションが切れました。入力した内容はこの画面に残っています。別のタブで管理画面にログインしてからこの画面に戻ると、保存できます。',
     "shell_session_renewed" => 'ログインし直しました。もう一度保存してください。',
     "show_password" => 'パスワードを表示',
+    "sidebar" => 'サイドバー',
     "show_sidebar" => 'サイドバーを表示',
     "activity_bar" => 'アクティビティバー',
     "command_palette" => 'コマンドパレット',

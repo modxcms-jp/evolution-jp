@@ -54,6 +54,8 @@ $headerIcon = static function (string $name): string {
     <script src="<?= manager_asset('media/script/shell-menu.js') ?>"></script>
     <script src="<?= manager_asset('media/script/user-theme.js') ?>"></script>
     <header id="topMenu" data-menu-text="<?= hsc(js_value($menuText)) ?>">
+        <?php // スマートフォンの幅だけで出す（topmenu.css）。サイドバーと縦の帯をまとめて開け閉めする（sidebar.js） ?>
+        <button type="button" class="top-menu__item top-menu__sidebar" data-sidebar-toggle aria-controls="evoSidebar" aria-expanded="false" title="<?= hsc(lang('sidebar')) ?>" aria-label="<?= hsc(lang('sidebar')) ?>"><?= $headerIcon('menu') ?></button>
         <a class="top-menu__item top-menu__home" href="./" title="<?= hsc(lang('home')) ?>" aria-label="<?= hsc(config('site_name') . ' – ' . lang('home')) ?>"><?= $headerIcon('home') ?><span class="top-menu__label"><?= hsc(config('site_name')) ?></span></a>
         <a class="top-menu__item" href="<?= hsc(config('site_url')) ?>" target="_blank" title="<?= hsc(lang('view_site')) ?>" aria-label="<?= hsc(lang('view_site')) ?>"><?= $headerIcon('external') ?><span class="top-menu__label"><?= hsc(lang('view_site')) ?></span></a>
         <button type="button" class="top-menu__item top-menu__palette" data-command-palette-open aria-haspopup="dialog" title="<?= hsc(lang('command_palette_open')) ?>" aria-label="<?= hsc(lang('command_palette_open')) ?>"><?= $headerIcon('search') ?><span class="top-menu__label"><?= hsc(lang('command_palette_open')) ?></span><kbd class="top-menu__key">Ctrl+K</kbd></button>

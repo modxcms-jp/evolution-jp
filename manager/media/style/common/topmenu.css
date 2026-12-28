@@ -79,6 +79,7 @@
         mask: var(--top-menu-icon) center / contain no-repeat;
     }
 
+    .top-menu__icon--menu { --top-menu-icon: url(images/icons/menu.svg); }
     .top-menu__icon--home { --top-menu-icon: url(images/icons/home.svg); }
     .top-menu__icon--external { --top-menu-icon: url(images/icons/external.svg); }
     .top-menu__icon--settings { --top-menu-icon: url(images/icons/settings.svg); }
@@ -119,6 +120,23 @@
     #topMenu .top-menu__safe-mode {
         flex: none;
         margin-inline-end: 8px;
+    }
+
+    /* サイドバーを開け閉めするボタン。スマートフォンの幅（sidebar.js が body に is-phone を付ける）だけで出す */
+    body:not(.is-phone) #topMenu .top-menu__sidebar {
+        display: none;
+    }
+
+    #topMenu .top-menu__sidebar {
+        justify-content: center;
+        width: 40px;
+        height: 40px;
+        padding: 0;
+    }
+
+    .top-menu__sidebar > .top-menu__icon {
+        width: 20px;
+        height: 20px;
     }
 
     /* 狭い画面では、サイト名のほかはアイコンだけにする */
