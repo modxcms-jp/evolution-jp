@@ -2082,7 +2082,8 @@ function check(name, ok, detail = '') {
                 // 狭い幅では引き出しに出し、結果を開くと閉じる。表で見るときは、同じ条件の検索の画面を開く
                 await page.setViewportSize({ width: 600, height: 720 });
                 await page.waitForFunction(() => document.body?.classList.contains('sidebar-drawer'));
-                await page.click('#evoActivityBar [data-sidebar-show="search"]');
+                // この幅では縦の帯も隠れている。ヘッダーのボタンで、最後に選んだ検索の区画のまま開く
+                await page.click('#topMenu [data-sidebar-toggle]');
                 const drawer = await type('smokefind');
                 await page.click('.search-result >> nth=0');
                 await waitForIdle(page);
@@ -3115,7 +3116,7 @@ function check(name, ok, detail = '') {
         await waitForIdle(page);
         const headerRow = await page.evaluate(() => {
             const bottom = document.getElementById('topMenu').getBoundingClientRect().bottom;
-            const tops = [...document.querySelectorAll('#topMenu .top-menu__item')].map(el => Math.round(el.getBoundingClientRect().top));
+            const tops = [...document.querySelectorAll('#topMenu .top-menu__item')].filter(el => el.getClientRects().length > 0).map(el => Math.round(el.getBoundingClientRect().top));
             return { bottom, main: document.getElementById('mainPane').getBoundingClientRect().top, rows: new Set(tops).size, items: tops.length };
         });
         check('ヘッダー: 項目が 1 段に並び、本文と重ならない', headerRow.rows === 1 && headerRow.items === 5 && headerRow.bottom <= headerRow.main, JSON.stringify(headerRow));
@@ -3197,6 +3198,40 @@ function check(name, ok, detail = '') {
             && [drawer.outside, drawer.escape, drawer.moved, drawer.picked].every(state => state === drawer.start)
             && drawer.pick === drawer.open && drawer.refused === drawer.open
             && drawer.wide.startsWith('open:apart') && drawer.back === drawer.wide, JSON.stringify(drawer));
+        // スマートフォンの幅では、縦の帯も隠れて本文が画面の幅になり、ヘッダーのボタンで帯とサイドバーがまとめて開く
+        const phoneState = async () => {
+            await page.waitForFunction(() => document.body && !document.body.classList.contains('tree-animating'));
+            return page.evaluate(() => {
+                const shown = id => getComputedStyle(document.getElementById(id)).visibility === 'visible';
+                const main = document.getElementById('mainPane').getBoundingClientRect();
+                const side = document.getElementById('evoSidebar').getBoundingClientRect();
+                return {
+                    open: [shown('evoActivityBar'), shown('evoSidebar'), document.querySelector('[data-sidebar-toggle]').getAttribute('aria-expanded')].join(),
+                    full: main.left === 0 && main.width === innerWidth,
+                    wide: side.right > innerWidth * .84 && side.right < innerWidth * .91,
+                };
+            });
+        };
+        const phoneToggle = page.locator('#topMenu [data-sidebar-toggle]');
+        const phone = { toggleOnWide: await phoneToggle.isVisible() };
+        await page.setViewportSize({ width: 402, height: 780 });
+        await page.waitForFunction(() => document.body?.classList.contains('is-phone'));
+        phone.start = await phoneState();
+        await phoneToggle.click();
+        phone.opened = await phoneState();
+        await page.mouse.click(395, 500);
+        phone.outside = await phoneState();
+        await phoneToggle.click();
+        await phoneState();
+        await page.locator('#evoActivityBar [data-sidebar-show="resources"]').focus();
+        await page.keyboard.press('Escape');
+        phone.escape = await phoneState();
+        phone.focus = await phoneToggle.evaluate(el => el === document.activeElement);
+        await page.setViewportSize(drawerViewport);
+        await page.waitForFunction(() => document.body && !document.body.classList.contains('sidebar-drawer'));
+        check('スマートフォンの幅のサイドバー: 縦の帯も隠れ、ヘッダーのボタンでまとめて開き、外側・Esc で閉じる',
+            !phone.toggleOnWide && phone.opened.open === 'true,true,true' && phone.opened.wide && phone.focus
+            && [phone.start, phone.outside, phone.escape].every(state => state.open === 'false,false,false' && state.full), JSON.stringify(phone));
         // 見出しとボタンの列が 1 行に並ばない幅では、ボタンの列を見出しの下に置き、スクロールするとボタンの列の下にタブの行が貼り付く
         const titleRow = () => page.evaluate(() => {
             const pane = document.getElementById('mainPane');
