@@ -207,7 +207,7 @@
 
 ## 操作ボタンの帯
 
-右上の操作ボタンの帯（`#actions`）の位置・余白と、中のボタン列の余白は、`manager/media/style/common/action-buttons.css`（`@layer evo-components`）が決める。シェルの中の位置は `shell.css` が決める。帯の地・枠・影・角は、一覧の操作の帯（`.selection-dock:not(.is-empty)`）と同じ規則で、`common/selection-dock.css`（層の外。`.selection-dock` の既定の見た目に勝つため）が決める。テーマは `:root` で下の変数の値を決め、帯の規則を書かない。一部のテーマにしかない飾り（RubberWhite の帯のすりガラス、RevoStyle の下書きを開くボタンのグラデーション）は、テーマの規則に書く。
+右上の操作ボタンの帯（`#actions`）の位置・余白と、中のボタン列の余白は、`manager/media/style/common/action-buttons.css`（`@layer evo-components`）が決める。シェルの中の位置は `shell.css` が決める（狭いときに見出しの下へ移す動きは [manager-shell.md](manager-shell.md)）。帯の地・枠・影・角は、一覧の操作の帯（`.selection-dock:not(.is-empty)`）と同じ規則で、`common/selection-dock.css`（層の外。`.selection-dock` の既定の見た目に勝つため）が決める。テーマは `:root` で下の変数の値を決め、帯の規則を書かない。一部のテーマにしかない飾り（RubberWhite の帯のすりガラス、RevoStyle の下書きを開くボタンのグラデーション）は、テーマの規則に書く。
 
 | 変数 | 意味 | 既定値 |
 | --- | --- | --- |
