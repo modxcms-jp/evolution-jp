@@ -30,7 +30,17 @@ return [
                         'type' => 'text',
                         'maxlength' => 0,
                         'label' => lang('user_allowed_parents'),
-                        'desc' => lang('user_allowed_parents_message'),
+                        // 管理者でない人は、自分の分を変えられない
+                        'disabled' => static function (array $values) {
+                            return !manager()->isAdmin() && (int)($values['id'] ?? 0) === (int)evo()->getLoginUserID();
+                        },
+                        'desc' => static function (array $values) {
+                            $desc = lang('user_allowed_parents_message');
+                            if (manager()->isAdmin() || (int)($values['id'] ?? 0) !== (int)evo()->getLoginUserID()) {
+                                return $desc;
+                            }
+                            return $desc . '<br /><span data-own-access-note>' . hsc(lang('user_own_access_readonly_note')) . '</span>';
+                        },
                     ],
                     [
                         'key' => 'login_home',

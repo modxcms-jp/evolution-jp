@@ -1246,6 +1246,7 @@ return [
     "user_role_not_grantable" => '自分が持っていない権限のあるロールは付けられません。',
     "user_not_manageable" => 'このユーザーのロールには自分が持っていない権限があるため、変更・削除できません。',
     "user_readonly_note" => 'このユーザーのロールには自分が持っていない権限があるため、保存・削除できません。',
+    "user_own_access_readonly_note" => '自分の分は管理者だけが変更できます。',
     "user_state" => '都道府県',
     "user_theme" => 'テーマ',
     "user_theme_default" => '%s（既定）',

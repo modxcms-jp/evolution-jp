@@ -94,11 +94,15 @@ function saveUserSettings($id)
     $changed = changedSettingNames();
     $current = currentUserSettings($id);
 
+    $keepsOwnAccess = keepsOwnAccess($id);
+
     $settings = [];
     foreach ($allowed as $name) {
-        if ($changed !== null
-            && !in_array($name, $changed, true)
-            && !in_array('default_' . $name, $changed, true)) {
+        // 自分の「許可するリソース」は、送られた値を見ずに保存済みの値を残す
+        if (($keepsOwnAccess && $name === 'allowed_parents')
+            || ($changed !== null
+                && !in_array($name, $changed, true)
+                && !in_array('default_' . $name, $changed, true))) {
             if (array_key_exists($name, $current)) {
                 $settings[$name] = $current[$name];
             }
@@ -229,6 +233,12 @@ function webAlert($msg)
         $msg,
         EvoFormFlow::formUrl('user', $mode, post_intvar('userid'), EvoFormFlow::postedAfterSave())
     );
+}
+
+// 自分の所属と「許可するリソース」を今の値のままにするか（管理者でない人が自分を保存するとき）
+function keepsOwnAccess($userid): bool
+{
+    return !manager()->isAdmin() && (int)$userid === (int)evo()->getLoginUserID();
 }
 
 // 送られたロールを付けてよいか。管理者でない人は、今のロールのままか、ほかの人（新規を含む）に渡せるロールだけ
@@ -582,7 +592,7 @@ function updateUser()
     evo()->clearCache();
     // put the user in the user_groups he/ she should be in
     // first, check that up_perms are switched on!
-    if (config('use_udperms') == 1) {
+    if (config('use_udperms') == 1 && !keepsOwnAccess($userid)) {
         // as this is an existing user, delete his/ her entries in the groups before saving the new groups
         $rs = db()->delete(evo()->getFullTableName('member_groups'), sprintf("member='%d'", $userid));
         if (!$rs) {

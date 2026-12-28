@@ -1244,6 +1244,7 @@ return [
     "user_role_not_grantable" => 'You cannot assign a role that has permissions you do not have.',
     "user_not_manageable" => 'You cannot change or delete this user because their role has permissions that you do not have.',
     "user_readonly_note" => 'You cannot save or delete this user because their role has permissions that you do not have.',
+    "user_own_access_readonly_note" => 'Only an administrator can change your own.',
     "user_state" => 'State',
     "user_theme" => 'Theme',
     "user_theme_default" => '%s (default)',
