@@ -152,7 +152,7 @@ final class EvoSetup
     {
         $config = EvoConfigFile::load() ?: [];
         $values = [
-            'database_type' => 'mysqli',
+            'database_type' => 'pdo_mysql',
             'database_server' => $config['database_server'] ?? null,
             'database_user' => $config['database_user'] ?? null,
             'database_password' => $config['database_password'] ?? null,
@@ -769,7 +769,7 @@ final class EvoSetup
         }
 
         $result['events'][] = $event = $this->writeConfig(($options['config'] ?? []) + [
-            'database_type' => 'mysqli',
+            'database_type' => 'pdo_mysql',
             'database_connection_charset' => $charset,
         ]);
         if ($event['status'] === 'failed') {

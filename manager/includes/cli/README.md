@@ -123,7 +123,7 @@ php evo.php make:migration add_example_column
 - `--check` は確かめだけを行い、DB もファイルも変えません。行ごとに `[OK]`（標準出力）か `[FAIL]`（標準エラー）を出し、すべて通れば `Ready to install.` で終了コード 0 です。インストールが作るディレクトリとキャッシュのファイル（`temp/export/` など）がまだ無いだけなら、作れるかを見て `will be created` の行で通します。`--check` を付けないときは、通らなかった行だけを出して終了コード 1 で止まります。
 
   ```
-  [OK] PHP 8.4.27 (mysqli, mbstring)
+  [OK] PHP 8.4.27 (pdo_mysql, mbstring)
   [OK] Database server db (11.8.10-MariaDB-ubu2404)
   [OK] temp/cache/ is writable
   [OK] temp/export/ will be created
@@ -292,7 +292,7 @@ php evo.php make:migration add_example_column
 - 以前の `Preserved ...` の行は表示しません。
 - `mysqldump` が必要です。
 
-ホスト側で `php evo.php` が `mysqli` 不在になる環境では、`docker compose exec <app-service> php evo.php ...` を使ってください。
+ホスト側で `php evo.php` が `pdo_mysql` 不在になる環境では、`docker compose exec <app-service> php evo.php ...` を使ってください。
 
 ## 追加したコマンドの場所
 

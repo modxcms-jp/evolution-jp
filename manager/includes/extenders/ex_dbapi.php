@@ -1,8 +1,11 @@
 <?php
-include_once __DIR__ . '/dbapi/mysqli.inc.php';
+include_once __DIR__ . '/dbapi/DBAPI.php';
 
 global $modx;
 $modx = $this;
+if (!extension_loaded('pdo_mysql')) {
+    exit_with_error("The PHP extension 'pdo_mysql' is required, but it is not enabled on this server.");
+}
 $this->db = new DBAPI;
 require_once MODX_CORE_PATH . 'config_file.class.inc.php';
 
