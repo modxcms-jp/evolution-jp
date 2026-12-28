@@ -31,6 +31,11 @@
 
 ## Outcomes & Retrospective
 
+- `db()` の内部は PDO になり、`connect()` を除く公開メソッドの使い方と戻り値は変わっていない。38 件の回帰テストを、3 組の PHP と DB で確かめた
+- 1 万件（約 63MB）の最大メモリは、ダンプが 96MB から 106MB、1 行ずつの読み出しが 84MB から 94MB に増えた。時間は同程度
+- 検証中のスモークの失敗は、ホストのほかのコンテナの起動・停止で通信が打ち切られるためだった（#2482）。検証用のスクリプトが理由を出すようにした
+- フェーズ2（値を SQL と分けて渡す新しい API）は #2484 に引き継いだ
+
 ## Context and Orientation
 
 - `manager/includes/extenders/dbapi/mysqli.inc.php`: `DBAPI` クラス。読み込むのは `manager/includes/extenders/ex_dbapi.php` だけ
@@ -103,7 +108,7 @@ DB の構造は変えない。M2 の PR を revert すれば mysqli に戻る。
 - PR 2 のブランチ: `refactor/677-dbapi-pdo`
 - PR 2: https://github.com/modxcms-jp/evolution-jp/pull/2472
 - `assets/docs/core-issues.md` の「PHP のダンプの書き出し（EvoSqlDump）の設計上の制約」は、この計画では扱わない
-- フェーズ2（新しい API。ORM を意識した設計）は、PR 2 のマージ後に別の Issue に起こす
+- フェーズ2（新しい API。ORM を意識した設計）: #2484
 
 ## Interfaces and Dependencies
 
