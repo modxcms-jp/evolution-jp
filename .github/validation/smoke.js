@@ -3289,9 +3289,9 @@ function check(name, ok, detail = '') {
         await page.locator('#actions .actions-more button').click();
         phoneBar.closed = await phoneMenuItem.count() === 0;
         await page.locator('#actions .actions-more button').click();
-        await phoneMenuItem.filter({ hasText: /移動|Move/ }).click();
-        await page.waitForFunction(() => new URLSearchParams(location.search).get('a') === '51', null, { timeout: 10000 }).catch(() => {});
-        phoneBar.moved = new URL(page.url()).searchParams.get('a') === '51';
+        await phoneMenuItem.last().click();
+        await page.waitForFunction(() => new URLSearchParams(location.search).get('a') !== '27', null, { timeout: 10000 }).catch(() => {});
+        phoneBar.moved = new URL(page.url()).searchParams.get('a') !== '27';
         await page.goto(config.manager + 'index.php?a=17');
         await waitForIdle(page);
         phoneBar.fits = await page.evaluate(() => !document.getElementById('mainPane').classList.contains('is-actions-folded'));

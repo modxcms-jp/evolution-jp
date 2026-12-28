@@ -203,9 +203,9 @@ body.is-phone #mainPane .evo-fb-page {
     border: 0;
 }
 
-/* 見出しと操作ボタンを 1 本の帯にして、スクロールしても上に残す。見出しは帯の幅いっぱいの地を持ち、ボタンはその右端に重ねる。
+/* 画面の見出し（shell.js が is-page-title を付ける）と操作ボタンを 1 本の帯にして、スクロールしても上に残す。見出しは帯の幅いっぱいの地を持ち、ボタンはその右端に重ねる。
    長い見出しは、ボタンの手前で折り返す */
-body.is-phone #mainPane h1:not(.dashboard-title) {
+body.is-phone #mainPane h1.is-page-title {
     position: sticky;
     top: calc(-1 * var(--shell-main-padding, var(--space-2, 8px)));
     z-index: 4;
@@ -224,11 +224,11 @@ body.is-phone #mainPane h1:not(.dashboard-title) {
     letter-spacing: 0;
 }
 
-body.is-phone #mainPane h1:not(.draft) {
+body.is-phone #mainPane h1.is-page-title:not(.draft) {
     background: var(--color-surface, #fff);
 }
 
-body.is-phone #mainPane.is-actions-measuring h1 {
+body.is-phone #mainPane.is-actions-measuring h1.is-page-title {
     padding-inline-end: 0;
     white-space: nowrap;
 }
