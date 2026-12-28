@@ -76,6 +76,11 @@
         return found && found[1];
     }
 
+    // エレメントの行が入っているカテゴリーの id。カテゴリーが無ければ '0'
+    function categoryOf(node) {
+        return categoryIdOf(node.parentNode.closest('.tree-node')) || '0';
+    }
+
     function canRenameCategory(node) {
         return config.renameCategory && categoryIdOf(node) !== null;
     }
@@ -236,6 +241,12 @@
         return window.EvoShell.isPaneLoading() || window.EvoShell.isPaneDirty();
     }
 
+    // 本文に書きかけがあって、このエレメントの操作を始められないか。開いている編集画面をあとで保存すると、ここでの変更が古い値に戻る。
+    // 画面ごと読み直す操作（reload）では、どの画面の入力も消える
+    function isHeldByPane(key, reload) {
+        return (reload || currentKey() === key) && isPaneBusy();
+    }
+
     // 操作の応答を読む。JSON でない応答（権限が無い、プラグインの exit など）は、できなかったものとして扱う
     function readResult(request) {
         return request.then(response => response.json()).catch(function (error) {
@@ -244,11 +255,12 @@
         });
     }
 
-    // 知らせを出す。undo（削除を元に戻す URL）があれば「元に戻す」を付け、warning があればダイアログでも知らせる
+    // 知らせを出す。undo があれば「元に戻す」を付け、warning があればダイアログでも知らせる。
+    // undo: {url, data, key: 戻すエレメントの鍵（応答の id で分かるときは省く）, reload: 画面ごと読み直すか}
     function announce(notice) {
         const action = notice.undo ? {
             label: config.text.undo,
-            onPress: () => undoDelete(notice.type, notice.undo)
+            onPress: () => undoOperation(notice.type, notice.undo)
         } : null;
         window.EvoNotice.show(notice.message, { action: action });
         if (notice.warning) {
@@ -265,7 +277,11 @@
     function send(node, operation, data, reveal) {
         const { id: key, type } = node.dataset;
         const row = rows.rowOf(node);
-        const removes = operation === config.menu[type].operations.delete;
+        const operations = config.menu[type].operations;
+        const removes = operation === operations.delete;
+        const undoMove = operation === operations.category
+            ? { url: operation.url, data: { 'batch[]': key.split(':')[1], to_category: categoryOf(node) }, key: key, reload: operation.reload }
+            : null;
         busy = true;
         row.classList.add('is-busy');
         const done = readResult(window.Evo.post(operation.url, data));
@@ -291,7 +307,8 @@
             }
             // 移す・増やす操作では、その行を見せる
             refresh(reveal ? (result.id ? type + ':' + result.id : key) : undefined);
-            const notice = { type: type, message: result.message, undo: result.undo };
+            const undo = result.undo ? { url: result.undo, data: {}, reload: operation.reload } : undoMove;
+            const notice = { type: type, message: result.message, undo: undo };
             if (result.reload) {
                 keepNotice(notice);
             } else {
@@ -325,24 +342,23 @@
         }
     }
 
-    // 削除の知らせの「元に戻す」。送らなかったときは false（知らせを残す）
-    function undoDelete(type, url) {
+    // 知らせの「元に戻す」（削除・カテゴリーの変更）。送らなかったときは false（知らせを残す）
+    function undoOperation(type, undo) {
         if (busy) {
             return false;
         }
-        const reloads = config.menu[type].operations.delete.reload;
-        if (reloads && isPaneBusy()) {
+        if (isHeldByPane(undo.key, undo.reload)) {
             warn(config.text.unsaved);
             return false;
         }
         busy = true;
-        return readResult(window.Evo.post(url, {})).then(function (result) {
+        return readResult(window.Evo.post(undo.url, undo.data)).then(function (result) {
             busy = false;
             if (!result.ok) {
                 warn(result.message, () => refresh(), result.title);
                 return true;
             }
-            const key = type + ':' + result.id;
+            const key = undo.key || type + ':' + result.id;
             const notice = { type: type, message: result.message, warning: result.warning, title: result.title };
             if (result.reload) {
                 keepNotice(Object.assign({ reveal: key }, notice));
@@ -371,7 +387,7 @@
     // 名前の変更として扱うクリックか。本文で編集画面を開いていて、選んでいる行をマウスで押したとき（ダブルクリックの 2 回目も含む。
     // 開き直しも、2 度目の開始もしないため）。Enter・Space（detail が 0）は、開く動きのまま
     function isRenameClick(node, event) {
-        return event.detail > 0 && config.renamable.includes(node.dataset.type)
+        return event.detail > 0 && config.savable.includes(node.dataset.type)
             && rows.selectedRow() === rows.rowOf(node) && currentKey() === node.dataset.id;
     }
 
@@ -388,7 +404,7 @@
             startCategoryRename(node);
             return;
         }
-        if (busy || !config.renamable.includes(type) || document.querySelector('#elementPane .tree-rename')) {
+        if (busy || !config.savable.includes(type) || document.querySelector('#elementPane .tree-rename')) {
             return;
         }
         // 書きかけの画面をあとで保存すると、名前や呼び出しのタグが古い値に戻る
@@ -521,8 +537,48 @@
         }
     }
 
+    // ---- ドラッグでのカテゴリーの変更 ----
+    // エレメントの行を、同じ種類の中の別のカテゴリーへ落とす。動きは tree-dnd.js、サーバーはメニューの「カテゴリーを変更」と同じ a=144
+
+    // 行の上に落とすと入る先の行（カテゴリーか、カテゴリーを外す種類の行）。別の種類なら null
+    function dropNodeOf(from, row) {
+        const node = row && rows.nodeOf(row);
+        if (!node || node.dataset.id.split(':')[0] !== from.dataset.type) {
+            return null;
+        }
+        return 'type' in node.dataset ? node.parentNode.closest('.tree-node') : node;
+    }
+
+    window.EvoTreeDnd.bind({
+        pane: '#elementPane',
+        bar: '.tree-toolbar',
+        row: '#elementRoot .tree-row',
+        type: 'application/x-evo-element',
+        value: row => rows.nodeOf(row).dataset.id,
+        canDrag: function (row) {
+            return !busy && !row.querySelector('.tree-rename') && config.savable.includes(rows.nodeOf(row).dataset.type);
+        },
+        target: function (dragged, row) {
+            const from = rows.nodeOf(dragged);
+            const node = dropNodeOf(from, row);
+            const category = node && (categoryIdOf(node) || '0');
+            return node && category !== categoryOf(from) ? { row: rows.rowOf(node), place: 'into', category: category } : null;
+        },
+        canOpen: row => rows.canOpen(rows.nodeOf(row)),
+        open: row => rows.open(rows.nodeOf(row)),
+        drop: function (dragged, target) {
+            const node = rows.nodeOf(dragged);
+            const operation = config.menu[node.dataset.type].operations.category;
+            if (isHeldByPane(node.dataset.id, operation.reload)) {
+                warn(config.text.unsaved);
+                return;
+            }
+            send(node, operation, { 'batch[]': node.dataset.id.split(':')[1], to_category: target.category }, true);
+        }
+    });
+
     function chooseCategory(node, operation) {
-        const parent = node.parentNode.closest('.tree-node').dataset.id.split(':c')[1] || '0';
+        const parent = categoryOf(node);
         window.Evo.fetch('index.php?a=1&f=element_categories').then(response => response.json()).then(function (choices) {
             const fields = [
                 { name: 'category', label: config.text.category, type: 'select', options: choices, value: parent },
@@ -554,8 +610,7 @@
             return;
         }
         const operation = config.menu[node.dataset.type].operations[name];
-        // 開いている編集画面をあとで保存すると、ここでの変更が古い値に戻る。画面ごと読み直す操作では、どの画面の入力も消える
-        if (name !== 'duplicate' && (operation.reload || currentKey() === node.dataset.id) && isPaneBusy()) {
+        if (name !== 'duplicate' && isHeldByPane(node.dataset.id, operation.reload)) {
             warn(config.text.unsaved);
             return;
         }

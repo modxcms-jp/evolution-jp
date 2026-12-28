@@ -2500,6 +2500,44 @@ function check(name, ok, detail = '') {
                 check('エレメントツリーのカテゴリー: 「カテゴリーを変更」で名前を入力すると作って移し、同じ名前があればそこへ移す',
                     createdId > 0 && createdMove.db === `1/${createdId}` && createdMove.inside === 1 && chunk() === `1/${catId}`
                     && sql(`SELECT COUNT(*) FROM ${categories} WHERE category='smoke <i>renamed</i>'`) === '1', JSON.stringify({ createdId, createdMove, back: chunk() }));
+                // ドラッグでのカテゴリーの変更。種類の行に落とすとカテゴリーが外れ、カテゴリーの行に落とすと入る。どちらも「元に戻す」で戻る
+                const drag = async (from, to) => {
+                    await page.evaluate(() => document.querySelectorAll('#evoNotice .evo-notice').forEach(n => n.remove()));
+                    await page.hover(`${from} .treeNode, ${from} .treeNodeSelected`);
+                    await page.mouse.down();
+                    const box = await page.locator(to).boundingBox();
+                    await page.mouse.move(box.x + 60, box.y + box.height / 2 - 2, { steps: 4 });
+                    await page.mouse.move(box.x + 60, box.y + box.height / 2, { steps: 2 });
+                    const seen = await page.evaluate(() => document.querySelector('#elementRoot .is-drop-into')?.closest('.tree-node').dataset.id || '');
+                    await page.mouse.up();
+                    await page.waitForTimeout(500);
+                    await waitForIdle(page);
+                    return { seen, db: chunk() };
+                };
+                const undoDrag = async () => {
+                    await page.click('#evoNotice .evo-notice-action');
+                    await page.waitForTimeout(500);
+                    await waitForIdle(page);
+                    return chunk();
+                };
+                const dragged = { out: await drag(row, '#elementRoot [data-id="chunk"] > .tree-row') };
+                dragged.outUndo = await undoDrag();
+                dragged.same = await drag(row, categoryRow);
+                dragged.otherType = await drag(row, '#elementRoot [data-id="snippet"] > .tree-row');
+                sql(`UPDATE ${chunks} SET category=0 WHERE id=${chunkId}`);
+                sql(`REPLACE INTO ${chunks} (id,name,description,snippet,published,category) VALUES (${chunkId + 4},'smoke_menu_stay','','',1,${catId})`);
+                await page.click('#elementRefresh');
+                await page.waitForSelector(`#elementRoot > [data-id="chunk"] > .tree-children > [data-id="chunk:${chunkId}"]`);
+                dragged.into = await drag(row, `#elementRoot [data-id="chunk:${chunkId + 4}"] > .tree-row`);
+                dragged.intoUndo = await undoDrag();
+                dragged.again = await drag(row, categoryRow);
+                sql(`DELETE FROM ${chunks} WHERE id=${chunkId + 4}`);
+                check('エレメントツリーのドラッグ: カテゴリーか中の行に落とすと入り、種類の行に落とすと外れ、「元に戻す」で戻る',
+                    dragged.out.seen === 'chunk' && dragged.out.db === '1/0' && dragged.outUndo === `1/${catId}`
+                    && dragged.into.seen === `chunk:c${catId}` && dragged.into.db === `1/${catId}` && dragged.intoUndo === '1/0'
+                    && dragged.again.db === `1/${catId}`, JSON.stringify(dragged));
+                check('エレメントツリーのドラッグ: 今のカテゴリーとほかの種類には落とせない',
+                    [dragged.same, dragged.otherType].every(result => result.seen === '' && result.db === `1/${catId}`), JSON.stringify(dragged));
                 check('エレメントツリーのメニュー: カテゴリーを変えると、移した先を開いて見せる', chunk() === `1/${catId}` && moved, JSON.stringify({ db: chunk(), moved }));
 
                 await pick(row, 'duplicate');
