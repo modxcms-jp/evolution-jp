@@ -238,6 +238,7 @@ if (!$numRecords) {
                 hsc(lang('resource_opt_menu_index'))
             ),
             'labelHtml' => true,
+            'cardLabel' => lang('resource_opt_menu_index'),
             'class' => 'is-shrink',
             'sort' => 'menuindex',
         ],

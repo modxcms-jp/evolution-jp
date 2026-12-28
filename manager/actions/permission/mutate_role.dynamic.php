@@ -192,7 +192,7 @@ $editable = $action !== 35 || manager()->canEditRole($roledata);
                 <p data-readonly-note><?= hsc(lang((int) role('id') === (int) sessionv('mgrRole') ? 'role_own_readonly_note' : 'role_readonly_note')) ?></p>
             <?php endif; ?>
             <fieldset>
-                <table>
+                <table class="stack-when-narrow">
                     <tr>
                         <td><?= lang('role_name') ?>:</td>
                         <td><input name="name" type="text" maxlength="50" value="<?= hsc(role('name')) ?>">
@@ -215,7 +215,7 @@ $editable = $action !== 35 || manager()->canEditRole($roledata);
                     vertical-align: top;
                 }
             </style>
-            <table>
+            <table class="stack-when-narrow">
                 <tr>
                     <td>
                         <fieldset>
@@ -255,7 +255,7 @@ $editable = $action !== 35 || manager()->canEditRole($roledata);
                 </tr>
             </table>
 
-            <table>
+            <table class="stack-when-narrow">
                 <tr>
                     <td>
                         <fieldset>
@@ -315,7 +315,7 @@ $editable = $action !== 35 || manager()->canEditRole($roledata);
                 ?>
             </fieldset>
 
-            <table>
+            <table class="stack-when-narrow">
                 <tr>
                     <td>
                         <fieldset>
@@ -362,7 +362,7 @@ $editable = $action !== 35 || manager()->canEditRole($roledata);
                 </tr>
             </table>
 
-            <table>
+            <table class="stack-when-narrow">
                 <tr>
                     <td>
                         <fieldset>

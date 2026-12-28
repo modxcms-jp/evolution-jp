@@ -49,6 +49,7 @@ if ($editable) {
     $columns[] = [
         'key' => 'delete',
         'label' => lang('delete'),
+        'cardLabel' => '',
         'html' => true,
         'class' => 'is-shrink',
         'format' => static function ($value, array $row) {

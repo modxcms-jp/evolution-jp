@@ -50,6 +50,7 @@ $accessAnd = $accessCond === '' ? '' : ' AND ' . $accessCond;
                     ['key' => 'id', 'label' => lang('id')],
                     [
                         'key' => 'pagetitle',
+                        'cardTitle' => true,
                         'label' => lang('resource'),
                         'html' => true,
                         'format' => function ($value, array $row) {
@@ -94,6 +95,7 @@ $accessAnd = $accessCond === '' ? '' : ' AND ' . $accessCond;
                     ['key' => 'id', 'label' => lang('id')],
                     [
                         'key' => 'pagetitle',
+                        'cardTitle' => true,
                         'label' => lang('resource'),
                         'html' => true,
                         'format' => function ($value, array $row) {
@@ -141,6 +143,7 @@ $accessAnd = $accessCond === '' ? '' : ' AND ' . $accessCond;
                     ['key' => 'elmid', 'label' => lang('id')],
                     [
                         'key' => 'pagetitle',
+                        'cardTitle' => true,
                         'label' => lang('resource'),
                         'html' => true,
                         'format' => function ($value, array $row) {
@@ -214,6 +217,7 @@ if ($rows) :
                 ['key' => 'elmid', 'label' => lang('id')],
                 [
                     'key' => 'pagetitle',
+                    'cardTitle' => true,
                     'label' => lang('resource'),
                     'html' => true,
                     'format' => function ($value, array $row) {

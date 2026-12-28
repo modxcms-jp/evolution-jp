@@ -1,0 +1,118 @@
+/*
+ * 本文（#mainPane）が狭いときの共通の決まり。
+ * 狭いかどうかは shell.js が本文の幅を測って決め、#mainPane に is-narrow を付ける（境目の幅は shell.js の NARROW_PANE だけが持つ）。
+ * 画面ごと・テーマごとに狭い幅の規則を足さず、ここに集める。決まりは assets/docs/manager-narrow.md。
+ */
+
+/* 縦に見比べる表（数値の一覧など）の枠。幅に入らない列は、画面全体ではなくこの枠の中だけを横にスクロールさせる。広い幅でも効く */
+.table-scroll {
+    overflow-x: auto;
+}
+
+/* 切れ目の無い長い値（パスや設定の値の並び）を出す表。どこでも折り返す。広い幅でも効く */
+.wrap-anywhere {
+    overflow-wrap: anywhere;
+}
+
+/* フォームの行（field_row.tpl）: 見出しを欄の上に置く。行の部品のある表は、プラグインが足す手書きの行も同じ形にする。
+   割り付けに使う手書きの表（.stack-when-narrow）も、セルを縦に積む。hidden の行と中身の無い表は隠したままにする */
+#mainPane.is-narrow :is(table:has(> tbody > .field-row), .settings-table, .user-edit-table, .export-table, .stack-when-narrow):not([hidden], :empty),
+#mainPane.is-narrow :is(table:has(> tbody > .field-row), .settings-table, .user-edit-table, .export-table, .stack-when-narrow) > tbody,
+#mainPane.is-narrow :is(table:has(> tbody > .field-row), .settings-table, .user-edit-table, .export-table, .stack-when-narrow) > tbody > tr:not([hidden]),
+#mainPane.is-narrow :is(table:has(> tbody > .field-row), .settings-table, .user-edit-table, .export-table, .stack-when-narrow) > tbody > tr > :is(th, td):not([hidden]) {
+    display: block;
+    width: auto;
+    height: auto;
+}
+
+/* 割り付けの表の中の、検索欄とボタンを並べる表。入らなければ折り返す */
+#mainPane.is-narrow .stack-when-narrow table tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+#mainPane.is-narrow :is(table:has(> tbody > .field-row), .settings-table, .user-edit-table, .export-table) > tbody > tr > th {
+    padding-bottom: 0;
+}
+
+/* 欄は、決まった幅のものも本文の幅に収める */
+#mainPane.is-narrow :is(input, select, textarea) {
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+/* fieldset は既定で中身の最小の幅より縮まない */
+#mainPane.is-narrow fieldset {
+    min-width: 0;
+}
+
+#mainPane.is-narrow .sortableList {
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+/* 一覧の表（DataTable）: 1 行を 1 枚のカードにする。
+   1 段目に行のチェックボックスやアイコンと、見出しの列（.data-table-card-title）。2 段目から、列の名前（data-label）を添えた値を並べ、入らなければ折り返す */
+#mainPane.is-narrow .has-cards > .table-scroll {
+    overflow-x: visible;
+}
+
+#mainPane.is-narrow .has-cards :is(table, thead, tbody) {
+    display: block;
+}
+
+#mainPane.is-narrow .has-cards tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 16px;
+    height: auto;
+    padding: 8px;
+}
+
+#mainPane.is-narrow .has-cards tbody > tr + tr {
+    border-top: 1px solid var(--color-border-light, #ddd);
+}
+
+#mainPane.is-narrow .has-cards :is(th, td) {
+    width: auto;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    text-align: start;
+    overflow-wrap: anywhere;
+}
+
+/* 列の見出しは、並べ替えのリンクと「すべてを選ぶ」のチェックボックスだけを残す。地はセルではなく行に付ける */
+#mainPane.is-narrow .has-cards thead tr {
+    background: var(--grid-header-bg, #d2d2d2);
+}
+
+#mainPane.is-narrow .has-cards thead th {
+    background: none;
+}
+
+#mainPane.is-narrow .has-cards :is(thead, th):not(:has(a, input)) {
+    display: none;
+}
+
+#mainPane.is-narrow .has-cards td[data-label]::before {
+    content: attr(data-label);
+    margin-inline-end: 8px;
+    color: var(--color-text-muted, #606060);
+}
+
+#mainPane.is-narrow .has-cards td:empty {
+    display: none;
+}
+
+/* 64px: 同じ段に置くチェックボックスやアイコン（枠を含めて 40px ほど）と、その間（16px）の分 */
+#mainPane.is-narrow .has-cards .data-table-card-title {
+    order: -1;
+    flex: 1 1 calc(100% - 64px);
+}
+
+#mainPane.is-narrow .has-cards td:not([data-label]):has(~ .data-table-card-title) {
+    order: -1;
+}

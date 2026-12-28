@@ -1650,6 +1650,7 @@ function manager_theme_stylesheets()
         'media/style/common/dashboard.css',
         $theme,
         'media/style/common/spacing.css',
+        'media/style/common/narrow.css',
     ];
     $links = '';
     foreach ($paths as $path) {
