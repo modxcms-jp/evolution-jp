@@ -45,6 +45,7 @@
 | ロール | `new_role`・`edit_role`・`save_role`・`delete_role` | ロールの作成・表示・保存・削除 |
 | 設定・保守 | `settings` | システム設定 |
 | | `file_manager`・`bk_manager`・`export_static` | ファイル管理・バックアップ・静的 HTML の書き出し |
+| | `file_upload`・`file_edit` | ファイルピッカーで、ファイルを増やす操作（アップロード・コピー・フォルダーの作成など）と、今あるファイルを変える操作（名前の変更・移動・削除・画像の上書き）。対応は `assets/docs/file-storage.md` の「エディターに貼り付けた画像の置き場所」 |
 | | `logs`・`view_eventlog`・`delete_eventlog`・`remove_locks` | ログの表示（管理操作ログ・ログイン履歴の画面とユーザー編集画面のタブ）・イベントログ・ロックの解除 |
 | その他 | `help`・`change_password`・`save_password`・`empty_cache` | ヘルプ・パスワードの変更・キャッシュの更新 |
 
@@ -216,7 +217,7 @@ Web 側の表は、同梱の WebLogin（`assets/snippets/weblogin/`）が直接�
 - 表に辺を足したら、既存のロールを表に合わせるマイグレーションをもう 1 本足す（記録済みのサイトでは、前のマイグレーションは流れ直さないため）。同じ `normalizeRolePermissions()` を呼ぶ。マイグレーションは流れた時点の表で外すので、配布した値が表に合わないロールがあるときは、それより前の ID のマイグレーションで先に値を直す（例: `install/sql/default_settings.sql` で入れた Editor を直す `20261207_135900_fix_shifted_editor_role_permissions.php`）。外したものがあれば `_hide_configcheck_role_permission_removals` を消して警告を出し直し、`role_permission_removals` の一覧を前の回に足すか置き換えるかはそのときに決める
 - 外部のコードがロールを書くときも、先に `normalizeRolePermissions()` を通す（通さないと、表に合わない組み合わせが DB に入る）
 - マイグレーションが外したロールと権限は、システムログ（警告）とシステム設定 `role_permission_removals`（JSON）に残り、設定の確認（`config_check.inc.php`）が、ロールを開ける人（`role.edit`）に出す。「次からこの警告を表示しない」で消せる（`deprecations.md`）
-- `empty_trash` は `delete_document` に依存する（完全に消す操作は削除の権限を要る）。`file_upload` と `file_manager`、`exec_module` とモジュールの編集は、それぞれ別の操作の権限で、依存させない
+- `empty_trash` は `delete_document` に依存する（完全に消す操作は削除の権限を要る）。`file_upload`・`file_edit`・`file_manager`、`exec_module` とモジュールの編集は、それぞれ別の操作の権限で、依存させない
 
 ### 画面の入口（ROUTE_OPERATIONS）
 

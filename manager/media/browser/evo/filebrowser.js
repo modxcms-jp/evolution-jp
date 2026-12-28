@@ -190,9 +190,14 @@ function init(root, entry, behaviors) {
         performRename(name, window.prompt(t('fb_rename_prompt'), name));
     }
 
-    // 選んでいる 1 件の名前を変えられるか(帯のボタンの条件)
-    function canRenameSelection() {
-        return state.selection.size === 1 && state.writable;
+    // このフォルダーにファイルを増やせるか(アップロード・コピー・フォルダーの作成)
+    function canAdd() {
+        return state.writable && config.canUpload;
+    }
+
+    // このフォルダーのファイルを変えられるか(名前の変更・移動・削除)
+    function canModify() {
+        return state.writable && config.canModify;
     }
 
     // 一覧に描かれているファイルはその場の入力で、描かれていない(検索で絞られた等の)ときは確認の入力欄で名前を変える
@@ -250,9 +255,9 @@ function init(root, entry, behaviors) {
     }
 
     function applyWritable() {
-        mkdirBtn.disabled = !state.writable;
         // フォルダーが書けないとき、またはアップロードの権限が無いとき(理由は別々の注意で出す)
-        uploadBtn.disabled = !state.writable || !config.canUpload;
+        mkdirBtn.disabled = !canAdd();
+        uploadBtn.disabled = !canAdd();
         pasteBtn.disabled = !state.writable;
         noticeEl.hidden = state.writable;
     }
@@ -428,7 +433,7 @@ function init(root, entry, behaviors) {
             return behaviors.previewActions(file, host).concat([
                 {
                     label: t('fb_duplicate'),
-                    disabled: !state.writable,
+                    disabled: !canAdd(),
                     onSelect: function () {
                         dropzoneEl.focus({ preventScroll: true });
                         duplicateEntry(file.name);
@@ -436,7 +441,7 @@ function init(root, entry, behaviors) {
                 },
                 {
                     label: t('fb_rename'),
-                    disabled: !state.writable,
+                    disabled: !canModify(),
                     onSelect: function () {
                         dropzoneEl.focus({ preventScroll: true });
                         startRenameFor(file.name);
@@ -446,7 +451,7 @@ function init(root, entry, behaviors) {
                     label: t('delete'),
                     danger: true,
                     keepOpen: true,
-                    disabled: !state.writable,
+                    disabled: !canModify(),
                     onSelect: function (button) {
                         button.disabled = true;
                         deleteEntry(file.name, false).then(function (deleted) {
@@ -695,7 +700,7 @@ function init(root, entry, behaviors) {
     // --- フォルダ作成 ---
 
     function createFolder() {
-        if (!state.writable) {
+        if (!canAdd()) {
             return;
         }
         var name = window.prompt(t('fb_mkdir_prompt'));
@@ -902,7 +907,7 @@ function init(root, entry, behaviors) {
         // F2: 名前の変更を始める
         {
             key: 'F2', mods: 'none',
-            when: function (e) { return singleTarget(e) !== null && state.writable; },
+            when: function (e) { return singleTarget(e) !== null && canModify(); },
             run: function (e) { startRenameFor(singleTarget(e).name); }
         },
         // Enter: 開く(ダブルクリックと同じ)。フォーカスのあるボタンを押したことにはしない(名前の変更の開始などが重ならないように)
@@ -1056,21 +1061,16 @@ function init(root, entry, behaviors) {
             enabled: function (files) { return canDownload(files.length); },
             run: bulkDownload
         },
-        { id: 'copy', label: 'fb_copy', run: function () { setClipboard('copy'); } },
-        { id: 'cut', label: 'fb_cut', enabled: isWritable, run: function () { setClipboard('cut'); } },
+        { id: 'copy', label: 'fb_copy', enabled: function () { return config.canUpload; }, run: function () { setClipboard('copy'); } },
+        { id: 'cut', label: 'fb_cut', enabled: canModify, run: function () { setClipboard('cut'); } },
         {
             id: 'rename', label: 'fb_rename', single: true,
-            enabled: canRenameSelection,
+            enabled: canModify,
             run: function (files) { startRenameFor(files[0].name); }
         },
-        { id: 'move', label: 'move', enabled: isWritable, run: bulkMove },
-        { id: 'delete', label: 'delete', danger: true, enabled: isWritable, run: bulkDelete }
+        { id: 'move', label: 'move', enabled: canModify, run: bulkMove },
+        { id: 'delete', label: 'delete', danger: true, enabled: canModify, run: bulkDelete }
     ]);
-
-    // 書き込めないフォルダでは、コピー以外(切り取り・名前を変更・移動・削除)を押せなくする
-    function isWritable() {
-        return state.writable;
-    }
 
     function selectedFiles() {
         return Array.from(state.selection).map(findFile).filter(Boolean);
@@ -1155,8 +1155,8 @@ function init(root, entry, behaviors) {
         if (!itemEl) {
             var folderItems = [];
             if (state.writable) {
-                folderItems.push({ label: t('fb_new_folder'), onSelect: createFolder });
                 if (config.canUpload) {
+                    folderItems.push({ label: t('fb_new_folder'), onSelect: createFolder });
                     folderItems.push({ label: t('fb_upload'), onSelect: function () { uploadBtn.click(); } });
                 }
                 if (canPasteTo(state.folder)) {
@@ -1172,10 +1172,12 @@ function init(root, entry, behaviors) {
             if (canPasteTo(subFolder)) {
                 subItems.push({ label: t('fb_paste'), onSelect: function () { pasteTo(subFolder); } });
             }
-            subItems.push(
-                { label: t('fb_rename'), onSelect: function () { renameEntry(name); } },
-                { label: t('delete'), danger: true, onSelect: function () { deleteEntry(name, true); } }
-            );
+            if (config.canModify) {
+                subItems.push(
+                    { label: t('fb_rename'), onSelect: function () { renameEntry(name); } },
+                    { label: t('delete'), danger: true, onSelect: function () { deleteEntry(name, true); } }
+                );
+            }
             return subItems;
         }
         // 選択に入っていないファイルは、エクスプローラと同じく選択をそのファイルだけにする

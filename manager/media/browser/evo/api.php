@@ -52,7 +52,8 @@
  *
  * 成功した変更は、ChangeLog::record() が管理操作ログ(1 件ごとに 1 行)に残す。管理操作ログに書けなかったパスだけをシステムログに残す。表示系は記録しない。
  * 守る場所(権限によって触らせないパス)に当たる操作は 403 protected(複数の名前を受ける操作は、その名前の errors)。
- * ファイルを置く操作(upload・uploadPasted・saveImage の copy)は、ピッカーではロールの権限 file_upload が無ければ 403 forbidden(ウェブユーザーと管理モードは対象外)。
+ * ピッカーでは、ファイルを増やす操作(upload・uploadPasted・mkdir・copy・saveImage の copy)はロールの権限 file_upload、今あるファイルを変える操作
+ * (rename・move・delete・saveImage の overwrite)は file_edit が無ければ 403 forbidden。ウェブユーザーは増やす操作だけができる。管理モードは対象外。
  * 読み取り系(list/thumb)はセッション検証のみ。書き込み系とdownloadはCSRFトークン必須。
  */
 
@@ -142,18 +143,18 @@ call_user_func($operation['handler'], $resolver, $scope, $modx);
 function fbRequirePermission(BrowserScope $scope, $permission)
 {
     if (!$scope->allows($permission)) {
-        fbError('forbidden', lang('fb_err_upload_forbidden'), 403);
+        fbError('forbidden', lang($permission === 'file_edit' ? 'fb_err_edit_forbidden' : 'fb_err_upload_forbidden'), 403);
     }
 }
 
 function fbCommonActions()
 {
     return [
-        'mkdir' => ['handler' => 'fbActionMkdir', 'csrf' => true],
-        'rename' => ['handler' => 'fbActionRename', 'csrf' => true],
-        'delete' => ['handler' => 'fbActionDelete', 'csrf' => true],
-        'move' => ['handler' => 'fbActionMove', 'csrf' => true],
-        'copy' => ['handler' => 'fbActionCopy', 'csrf' => true],
+        'mkdir' => ['handler' => 'fbActionMkdir', 'csrf' => true, 'perm' => 'file_upload'],
+        'rename' => ['handler' => 'fbActionRename', 'csrf' => true, 'perm' => 'file_edit'],
+        'delete' => ['handler' => 'fbActionDelete', 'csrf' => true, 'perm' => 'file_edit'],
+        'move' => ['handler' => 'fbActionMove', 'csrf' => true, 'perm' => 'file_edit'],
+        'copy' => ['handler' => 'fbActionCopy', 'csrf' => true, 'perm' => 'file_upload'],
         'download' => ['handler' => 'fbActionDownload', 'csrf' => true, 'post' => true],
         'saveImage' => ['handler' => 'fbActionSaveImage', 'csrf' => true, 'post' => true],
     ];
@@ -927,10 +928,8 @@ function fbActionSaveImage(PathResolver $resolver, BrowserScope $scope, Document
     if ($mode !== 'copy' && $mode !== 'overwrite') {
         fbError('invalid_mode', lang('fb_err_invalid_mode'), 400);
     }
-    // 別名保存は新しいファイルを置く操作なので、アップロードの権限を求める(上書きは求めない)。表の perm は操作単位なので、mode が分かるここで確かめる
-    if ($mode === 'copy') {
-        fbRequirePermission($scope, 'file_upload');
-    }
+    // 別名保存は新しいファイルを置く操作、上書きは今あるファイルを変える操作。表の perm は操作単位なので、mode が分かるここで確かめる
+    fbRequirePermission($scope, $mode === 'copy' ? 'file_upload' : 'file_edit');
 
     // target は既にある名前を指すので、名前を変えずに 1 要素であることだけを確かめる(rename と同じ)
     $target = PathResolver::sanitizeSegment(post_strvar('target'));

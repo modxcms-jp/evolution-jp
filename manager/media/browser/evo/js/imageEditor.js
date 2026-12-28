@@ -151,6 +151,10 @@ export function createImageEditor(ctx) {
     var renderFrame = 0;
 
     function canEdit(file) {
+        // 別名保存も上書きもできなければ、編集しても保存できない
+        if (!ctx.config.canUpload && !ctx.config.canModify) {
+            return false;
+        }
         if (!file || !file.url || (ctx.config.editableExtensions || []).indexOf(extensionOf(file.name)) === -1) {
             return false;
         }
@@ -241,9 +245,10 @@ export function createImageEditor(ctx) {
         errorEl.hidden = !message;
     }
 
-    // アップロードの権限が無いときの別名保存(copy)。通信の前後で disabled を戻しても、無効のままにする
+    // 権限が無い保存のしかた(別名保存は canUpload、上書きは canModify)。通信の前後で disabled を戻しても、無効のままにする
     function isForbidden(control) {
-        return !ctx.config.canUpload && control.getAttribute('data-role') === 'edit-mode' && control.value === 'copy';
+        return control.getAttribute('data-role') === 'edit-mode'
+            && !(control.value === 'copy' ? ctx.config.canUpload : ctx.config.canModify);
     }
 
     function setBusy(value) {

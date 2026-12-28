@@ -34,6 +34,7 @@ echo BrowserView::managePane(
         'rootLabel' => $fb_scope->rootLabel(),
         'maxUploadSize' => $fb_scope->maxUploadSize(),
         'canUpload' => $fb_scope->allows('file_upload'),
+        'canModify' => $fb_scope->allows('file_edit'),
     ]),
     lang('file_manager')
 );
