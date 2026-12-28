@@ -765,6 +765,16 @@
 /* 列が収まらない幅では、1 件を「名前」と「更新日時・種類・サイズ」の 2 段にする。
    境目の 652px は、名前の列の最小幅とほかの列・操作のボタン・一覧の余白の幅を足した値(上の --evo-fb-col-*) */
 @container evo-fb-main (max-width: 651px) {
+    /* 幅 360px のスマートフォンでも更新日時が切れないよう、左右の余白を詰める */
+    .evo-fb-grid--list {
+        padding-inline: 0;
+    }
+
+    .evo-fb-grid--list .evo-fb-item-main,
+    .evo-fb-grid--list .evo-fb-item-name-btn {
+        padding-right: 0;
+    }
+
     .evo-fb-grid--list .evo-fb-item-main {
         display: grid;
         grid-template-columns: 28px minmax(0, 1fr);

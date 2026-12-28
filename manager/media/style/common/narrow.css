@@ -24,6 +24,11 @@
     overflow-wrap: anywhere;
 }
 
+/* 見出しの列に決めた幅は、狭いときは使わない */
+#mainPane.is-narrow .wrap-anywhere td[width] {
+    width: auto;
+}
+
 /* フォームの行（field_row.tpl）: 見出しを欄の上に置く。行の部品のある表は、プラグインが足す手書きの行も同じ形にする。
    割り付けに使う手書きの表（.stack-when-narrow）も、セルを縦に積む。hidden の行と中身の無い表は隠したままにする */
 #mainPane.is-narrow :is(table:has(> tbody > .field-row), .settings-table, .user-edit-table, .export-table, .stack-when-narrow):not([hidden], :empty),
@@ -35,8 +40,8 @@
     height: auto;
 }
 
-/* 割り付けの表の中の、検索欄とボタンを並べる表。入らなければ折り返す */
-#mainPane.is-narrow .stack-when-narrow table tr {
+/* 割り付けの表や設定の欄の中の、入力欄とボタンを並べる表。入らなければ折り返す */
+#mainPane.is-narrow :is(.stack-when-narrow, .settings-table .field-value) table tr {
     display: flex;
     flex-wrap: wrap;
     align-items: center;

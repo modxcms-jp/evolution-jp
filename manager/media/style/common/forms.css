@@ -210,7 +210,10 @@
         background: none;
         color: var(--color-link, #3b6ea5);
         font: inherit;
+        text-align: start;
         text-decoration: underline;
+        /* ファイルの場所など、切れ目の無い長い文字でも枠に収める */
+        overflow-wrap: anywhere;
         cursor: pointer;
     }
 

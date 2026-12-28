@@ -3245,6 +3245,8 @@ function check(name, ok, detail = '') {
         };
         await page.setViewportSize({ width: 480, height: 800 });
         const narrow = { settings: await narrowPane('a=17'), list: await narrowPane('a=120&id=0') };
+        // スマートフォンは viewport の指定が無いと約 980px の幅で描くので、狭い幅の規則が効かない。窓を狭めるだけの検査では気づけない
+        narrow.viewport = await page.locator('head meta[name="viewport"][content*="width=device-width"]').count();
         await page.locator('.has-cards tbody [data-row-menu]').first().click({ button: 'right' });
         narrow.menu = await page.locator('.contextMenu:visible').count();
         await page.keyboard.press('Escape');
@@ -3265,7 +3267,7 @@ function check(name, ok, detail = '') {
         check('狭い幅の表とフォーム: はみ出さずにカードと縦積みになり、カードでも行のメニュー・選択・並べ替えが使え、広げると表に戻る',
             narrow.settings.narrow && narrow.settings.overflow <= 0 && narrow.settings.stacked === true
             && narrow.list.narrow && narrow.list.overflow <= 0 && narrow.list.card === true
-            && narrow.menu === 1 && narrow.selected && narrow.sorted === 1 && narrow.back === 'table-row', JSON.stringify(narrow));
+            && narrow.viewport === 1 && narrow.menu === 1 && narrow.selected && narrow.sorted === 1 && narrow.back === 'table-row', JSON.stringify(narrow));
         // 帯の位置を「サイドバーの上」にすると、サイドバーの上に横に並び、閉じると左端の縦に戻る。設定はプロフィールで選んで保存する
         const saveBarPosition = async value => {
             await page.goto(config.manager + 'index.php?a=74');

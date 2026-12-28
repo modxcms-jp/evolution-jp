@@ -180,7 +180,7 @@ if (isset($content['parent']) && $content['parent'] != 0) {
         <div class="tab-page" id="tabDocInfo">
             <h2 class="tab"><?= lang('information') ?></h2>
             <div class="sectionBody">
-                <table>
+                <table class="wrap-anywhere">
                     <tr>
                         <td width="200">ID:</td>
                         <td><?= entity('id') ?></td>
