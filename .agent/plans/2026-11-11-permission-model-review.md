@@ -26,7 +26,7 @@
 - [x] (2026-12-07) M6: 権限の依存。ブランチ `refactor/1357-m6-permission-dependencies`（origin/main 2614cb348 から）。依存の表 `PERMISSION_DEPENDENCIES` と `permissionDependencies()`・`normalizeRolePermissions()` を ManagerAPI に置き、ロールの保存（処理でそろえ、外したものを `noticeDialog()` で知らせる）・ロールの編集画面（`data-requires` を読む JS。要る権限が外れると依存する権限を外して押せなくする。自動では付けない）・マイグレーション `20261207_140000_normalize_role_permission_dependencies`（外したロールと権限をシステムログと設定 `role_permission_removals` に残し、設定の確認で `role.edit` を持つ人に知らせる）の 3 か所を同じ表で「足さずに外す」にそろえた。確認: php:7.4-cli で単体確認 (a)〜(g)、検証環境で SQL のロールにマイグレーション（変わる 7 ロールが表のとおり、変わらないロールは同じ、再実行で不変）、新規インストールの既定のロールが不変、Playwright で画面の連動・保存・直接の POST・設定の確認の警告、1.0.0J・1.3.0J のフィクスチャからアップデーターで上げる（フィクスチャのロール 2 から `save_document`・`new_document`・`save_role` が外れる）。自己レビュー（高なし、中 2・低 9 を直した）。未決 D9・D10 と、画面で依存を自動で付けない向き・`new_*` → `edit_*` の辺は、PR（下書き）で本人に確かめる（2026-12-07 に PR #2117 で main にマージ）
 - [x] (2026-12-07) M6b: 権限の意味の決め直し（本人の決定の D9 の (1)・(4) と D10 の (c)）。ブランチ `refactor/1357-m6b-permission-meaning`（M6 のブランチの上に積んだ）。移動を `move_document`・`save_document`（依存で `edit_document`）にし（a=51 と表の `document.move`）、モジュール管理（a=106）を `canManageElement('module')` にそろえた（実行の失敗の戻り先も、開けない人はダッシュボードへ）。古い Editor の入れ替わりを直すマイグレーション `20261207_135900`（M6 の正規化より前）と、`empty_trash` → `delete_document` の辺、辺を足した表で正規化する `20261207_150000` を足した。共通の処理は `EvoMigrationHelper::removeUnmetRolePermissions()`。確認: php:7.4-cli で単体確認、1.0.17J〜1.3.1J の既定のロール、検証環境で入れ替わりの Editor（配布の値のまま・変えたもの・M6 の正規化を記録済みのあと）、Playwright で移動・a=106・ロールの編集画面の連動・実行の失敗の戻り先、1.0.0J・1.3.0J のフィクスチャからアップデーター。自己レビュー（高なし、中 1・低 5 を直した）（2026-12-07 に PR #2120 で main にマージ）
 - [x] (2026-12-28) M7a: 権限を渡せる範囲（ロールの保存・削除、利用者の保存・削除、自分の所属と「許可するリソース」、`use_udperms` の切り替え）。PR #2478（ブランチ `feat/1357-m7a-grant-scope`）。ManagerAPI に `limitRolePermissions()`・`canGrantRole()`・`canEditRole()`・`canManageUser()` を足した。スモークの節 2-10（27 件）は、本体を変える前が 10 PASS・17 FAIL（断る側の検査が FAIL、「今と同じ」が PASS）、後が 27 PASS
-- [ ] M7b: 文書グループの絞り込みを受けない人を `isAdmin()` だけにし、変わるロールを知らせる
+- [x] (2026-12-28) M7b: 文書グループの絞り込みを受けない人を `isAdmin()` だけにし、変わるロールを知らせる（ブランチ `feat/1357-m7b-document-group-admin`）。マイグレーションは `20261228_102258_notify_roles_limited_by_document_groups`。スモークの節 2-10 に文書グループの 6 件を足し（計 33 件）、本体を変える前が 28 PASS・5 FAIL（変わる検査が FAIL、「機能が無効なら管理画面はだれでも扱える」が PASS）、後が 33 PASS。マイグレーションと設定の確認は 1.3.0J のフィクスチャを上げた環境で確かめた
 - [ ] M8: ロール ID 1 の特別扱いを 1 つのメソッドに集め、保存を管理者だけにする
 - [ ] M9・M10: 管理側と Web 側の説明、下限の環境（PHP 7.4・MySQL 5.7）での確認、文書の仕上げ（1 つの PR）
 
@@ -117,6 +117,13 @@ M7a の実装で分かったこと（2026-12-28）:
 - 新規の利用者でロールを選んでいない（0）送信は、`verifyPermission()` を通して、今までどおり「ロールを選んでください」で差し戻す
 - 一覧の「削除」は、管理者でも自分の行では押せない（`can_delete` に「自分でない」を含むため。これまでは押せて、処理が断っていた）
 - 設定の定義の `'disabled'` は真偽値でなく関数にした（定義は画面の外でも読むので、読んだときに `manager()` を呼ばない）
+
+M7b の実装で分かったこと（2026-12-28）:
+
+- 本体の `save_role` を見る所で、文書グループの絞り込みに関わるのは `bypassesDocumentGroups()` だけ。ダッシュボードの警告の出し分け（`welcome.static.php`）と利用者の編集画面のロールの選択肢は、別の役目なので変えていない
+- `getDocumentObject()`・`getDocuments()`・`getAllChildren()`・ページキャッシュの読み込みの確認は、`managerBypassesDocumentGroups()` を通るので、呼ぶ側は変えずに追随した。管理者が開いてページキャッシュができた非公開の文書も、管理者でない人には出ない
+- アップグレードのフィクスチャ（1.3.0J）のロール 1 は `web_access_permissions` が 0（データが入れていない）。記録を入れた 1.3.0J は baseline を流さないので、そのまま上げるとロール 1 も知らせの一覧に入る。確認では 1 にしてから上げた
+- 知らせは `use_udperms` が 1 のサイトだけに出す。公開側の扱いは `use_udperms` が無効でも変わるが、無効のサイトで `privateweb=1` の文書があるのは、有効だった時期の印が残るか `DocAPI::create()` で付けた場合だけ。`deprecations.md` に書いた
 
 ## Decision Log
 
