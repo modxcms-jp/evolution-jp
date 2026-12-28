@@ -147,7 +147,7 @@ echo $cm->render();
         $from = "{$tbl_manager_users} AS mu";
         $from .= " INNER JOIN {$tbl_user_attributes} AS mua ON mua.internalKey=mu.id";
         $from .= " LEFT JOIN {$tbl_user_roles} AS roles ON mua.role=roles.id";
-        // Build WHERE clause: combine search conditions and role restriction
+        // Build WHERE clause: search conditions
         $whereParts = [];
 
         if ($query !== '') {
@@ -155,12 +155,7 @@ echo $cm->render();
             $whereParts[] = "(mu.username LIKE '{$keyword}%' OR mua.fullname LIKE '%{$keyword}%' OR mua.email LIKE '{$keyword}%')";
         }
 
-        // 守るロールの利用者は、管理者にだけ出す
-        if (!manager()->isAdmin()) {
-            $whereParts[] = sprintf('mua.role != %d', ManagerAPI::PROTECTED_ROLE_ID);
-        }
-
-        $where = count($whereParts) ? implode(' AND ', $whereParts) : '';
+        $where = implode(' AND ', $whereParts);
 
         // listmode=1 は全件を 1 ページに出す
         $total = (int) db()->getValue(db()->select('COUNT(mu.id)', $from, $where));

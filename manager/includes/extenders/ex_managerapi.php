@@ -26,12 +26,6 @@ class ManagerAPI
     public const TMPLVAR_ACCESS_NO_GROUP = 0;
 
     /**
-     * 守るロール（新規インストールの Administrator）の ID。管理者のロールがどのサイトにも残るように、
-     * だれも消せず、保存・付与と、そのロールの利用者の変更・削除は管理者だけができる。判定は isProtectedRole()
-     */
-    public const PROTECTED_ROLE_ID = 1;
-
-    /**
      * エレメントの種類。キーは OPERATION_PERMISSIONS の 'element.<種類>.manage'・'element.<種類>.save' に対応する
      * （TV はテンプレートの権限に従う）
      */
@@ -1311,18 +1305,53 @@ class ManagerAPI
     }
 
     /**
-     * 守るロール（PROTECTED_ROLE_ID）か
+     * 権限の値が管理者のロールのものか（isAdmin() と同じ決まりを、ログイン中の人でなくロールの行に当てる）
      *
-     * @param int|string|null $roleId
+     * @param array $role user_roles の 1 行
      */
-    public function isProtectedRole($roleId): bool
+    public static function isAdminRole(array $role): bool
     {
-        return (int)$roleId === self::PROTECTED_ROLE_ID;
+        return (int)($role['access_permissions'] ?? 0) === 1 && (int)($role['web_access_permissions'] ?? 0) === 1;
+    }
+
+    /**
+     * ログインできる管理者（ブロック中の人を除く）が、このユーザーだけか
+     */
+    public function isLastAdminUser(int $userId): bool
+    {
+        $admins = $this->activeAdminRoles();
+        return $admins !== [] && array_diff_key($admins, [$userId => true]) === [];
+    }
+
+    /**
+     * ログインできる管理者（ブロック中の人を除く）が、このロールの利用者だけか
+     */
+    public function isLastAdminRole(int $roleId): bool
+    {
+        $admins = $this->activeAdminRoles();
+        return $admins !== [] && array_diff($admins, [$roleId]) === [];
+    }
+
+    /**
+     * @return array<int, int> ログインできる管理者の ID => ロールの ID
+     */
+    private function activeAdminRoles(): array
+    {
+        $rs = db()->select(
+            'ua.internalKey, ua.role',
+            '[+prefix+]user_attributes ua INNER JOIN [+prefix+]user_roles r ON r.id=ua.role',
+            'r.access_permissions=1 AND r.web_access_permissions=1 AND NOT ' . userBlockedSqlCondition('ua')
+        );
+        $admins = [];
+        while ($row = db()->getRow($rs)) {
+            $admins[(int)$row['internalKey']] = (int)$row['role'];
+        }
+        return $admins;
     }
 
     /**
      * ロールを人に渡せるか（値が 1 の権限を、ログイン中の人がすべて持つか）。管理者はすべて渡せる。
-     * 管理者でない人には、行が空のときと守るロールは、権限の値によらず false。
+     * 管理者でない人には、行が空のときは false。
      * DB には触れないので、一覧は読んだ行をそのまま渡す。
      * canEditRole()・canManageUser() もこの判定に従う。直接使うのはユーザーの保存の処理・編集画面のロールの選択肢
      *
@@ -1333,10 +1362,7 @@ class ManagerAPI
         if ($this->isAdmin()) {
             return true;
         }
-        if ($role === [] || $this->isProtectedRole($role['id'] ?? 0)) {
-            return false;
-        }
-        return $this->permissionsNotHeld($role) === [];
+        return $role !== [] && $this->permissionsNotHeld($role) === [];
     }
 
     /**

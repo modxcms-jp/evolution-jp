@@ -167,14 +167,14 @@ final class EvoSettingsForm
     }
 
     /**
-     * ユーザーのロール [id => 名前]（守るロールを除く）
+     * ユーザーのロール [id => 名前]
      */
     public static function roles(): array
     {
         $rs = db()->select(
             'id, name',
             '[+prefix+]user_roles',
-            sprintf('id!=%d', ManagerAPI::PROTECTED_ROLE_ID),
+            '',
             'save_role DESC, new_role DESC, id ASC'
         );
         $roles = [];

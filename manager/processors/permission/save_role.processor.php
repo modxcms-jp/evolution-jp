@@ -69,6 +69,11 @@ $limited = manager()->limitRolePermissions($fields);
 $normalized = manager()->normalizeRolePermissions($limited['permissions']);
 $fields = $normalized['permissions'];
 
+// 管理者が 1 人もいなくなる変更は断る
+if ($mode === 'edit' && !ManagerAPI::isAdminRole($fields) && manager()->isLastAdminRole($id)) {
+    evo()->webAlertAndQuit(lang('role_last_admin'), EvoFormFlow::formUrl('role', 'edit', $id, EvoFormFlow::postedAfterSave()));
+}
+
 switch ($mode) {
     case 'new':
         $id = db()->insert($fields, '[+prefix+]user_roles');
