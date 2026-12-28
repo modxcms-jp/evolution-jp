@@ -67,6 +67,10 @@ if (in_array($mode, ['edit', 'profile'], true)) {
         webAlert('Missing user id!');
         exit;
     }
+    // 変えられない相手は、入力を残さず一覧へ戻す
+    if (!manager()->canManageUser($userid)) {
+        evo()->webAlertAndQuit(lang('user_not_manageable'), EvoFormFlow::url(['a' => EvoFormFlow::screen('user', 'close')]));
+    }
     $username = userformv_str('newusername');
     if (trim($username) === '') {
         webAlert('Missing user name!');

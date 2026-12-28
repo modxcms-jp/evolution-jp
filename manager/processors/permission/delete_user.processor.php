@@ -29,6 +29,10 @@ if (!manager()->isAdmin()) {
     }
 }
 
+if (!manager()->canManageUser($id)) {
+    evo()->webAlertAndQuit(lang('user_not_manageable'), EvoFormFlow::url(['a' => EvoFormFlow::screen('user', 'close')]));
+}
+
 $tbl_manager_users = evo()->getFullTableName('manager_users');
 $tbl_member_groups = evo()->getFullTableName('member_groups');
 $tbl_user_settings = evo()->getFullTableName('user_settings');

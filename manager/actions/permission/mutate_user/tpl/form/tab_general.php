@@ -2,6 +2,9 @@
     <p><?= lang('user_edit_self_msg') ?></p>
 <?php } ?>
 <h2 class="tab"><?= lang('login_settings') ?></h2>
+<?php if (!$canManage) { ?>
+    <p data-readonly-note><?= hsc(lang('user_readonly_note')) ?></p>
+<?php } ?>
 <table class="user-edit-table">
     <?php
     echo userFormBlockedNotice($user, (bool) user('id'));
