@@ -176,7 +176,7 @@ EVO_VALIDATE_NAME=<名前> EVO_BIND_IP=<アドレス> NODE_PATH=<work>/pw/node_m
 
 ## ほかの PHP の版で検証するとき
 
-標準の版（`manager/docker/Dockerfile` の `FROM`）以外で確かめるときは、Dockerfile を作業用ディレクトリ（リポジトリの外）へコピーし、`FROM` だけ変えてビルドする。関数単体の確認なら、公式イメージ（`php:<版>-cli`）で足りる。
+標準の版（`manager/docker/Dockerfile` の `FROM`）以外で確かめるときは、Dockerfile を作業用ディレクトリ（リポジトリの外）へコピーし、`FROM` だけ変えてビルドする。関数単体の確認なら、公式イメージ（`php:<版>-cli`）で足りる。ただし `php:8.6-cli` は mbstring を含まないので、`mb_*` を使う確認と PHPUnit は、下の手順でビルドしたイメージで行う。
 
 ```bash
 sed '1s/.*/FROM php:8.5-apache/' manager/docker/Dockerfile > <work>/Dockerfile.8.5
