@@ -62,7 +62,16 @@
 - 拡張子（`upload_images`）・大きさ（`upload_maxsize`）・名前の無害化・`image_limit_width` による縮小・ファイルのパーミッション（`new_file_permissions`）・`OnFileBrowserUpload` の発火は、ピッカーのアップロード（`upload`）と同じ
 - 画像の置き場所はこの 1 か所に決まっていて、リクエストでは変えられない。種類が `images` 以外の要求は断る
 - 月のフォルダーは、保存できるファイルが 1 つ以上あるときだけ作る（拡張子・大きさの確かめ `FileStore::checkNewFile()` が通ってから）。確かめで全部はねられた要求では、空のフォルダーを作らない
-- ファイルを置く操作（ピッカーの `upload`・`uploadPasted`・`saveImage` の `mode=copy`）は、管理画面のセッションではロールの権限 `file_upload` を求め、無ければ 403 `forbidden`。判定は `BrowserScope::allows()`（ピッカーはロールから読み直す。ウェブユーザーのセッションと管理モードは対象外）に寄せ、`api.php` の振り分けが操作の表の `perm` で見る（`saveImage` は `mode` が分かる操作の中）。画面は `BrowserView::jsConfig()` の `canUpload` でボタン・ドロップ・別名保存を無効にし、TinyMCE は `canUploadPasted()` が false になる。削除・名前の変更・移動・複製・新規フォルダー・`saveImage` の上書きは求めない
+- ピッカーの操作は、管理画面のセッションではロールの権限で決める。無ければ 403 `forbidden`
+
+  | 権限 | 操作 |
+  | --- | --- |
+  | `file_upload`（ファイルのアップロード） | ファイルを増やす操作。`upload`・`uploadPasted`・`mkdir`・`copy`・`saveImage` の `mode=copy` |
+  | `file_edit`（ファイルの変更と削除） | 今あるファイルを変える操作。`rename`・`move`・`delete`・`saveImage` の `mode=overwrite` |
+
+  - 一覧・サムネイル・ダウンロードには、どちらも要らない。ウェブユーザーのセッション（`rb_webuser`）はロールを持たないので、増やす操作だけができ、変える操作は断る。ファイル管理（a=31）は `file_manager` だけで決め、この 2 つを見ない
+  - 判定は `BrowserScope::allows()` に寄せる（ピッカーは要求のたびにロールから読み直す）。`api.php` の振り分けが操作の表の `perm` で見る（`saveImage` は `mode` が分かる操作の中）。操作を足すときは、表に `perm` を書く
+  - 画面は `BrowserView::jsConfig()` の `canUpload`・`canModify` で、ボタン・右クリックのメニュー・キー・ドラッグ・画像の保存のしかたを出し分ける。TinyMCE は、`file_upload` が無いと `canUploadPasted()` が false になる
 - 管理画面のエディターで、ピッカーを使えない利用者（`use_browser` が無効など）には貼り付けのアップロードを出さず、貼り付けた画像は受けない（本文に `data:` の画像が入らない）。フロントのエディターでは、貼り付けた画像を受けない
 - 保存する名前は、空きを `fopen('xb')` で排他的に確保（`FileStore::createFreeFile()`）してから、その空のファイルへ書く。ファイルブラウザの copy・saveImage（別名）も同じ関数を使う
 
@@ -75,7 +84,7 @@
 - 名前は `pasted-doc-{リソースID}-{連番}.拡張子`（例 `pasted-doc-12-1.png`）。連番は、そのフォルダで同じ ID の画像の最大の番号 + 1（1 から。拡張子は問わない。消えた番号は使い回さない）。名前の決まりは `FileStore::savePastedFile()` の 1 か所（貼り付けた画像と共通）
 - 年月は、保存時の変換では保存のときのサイトの時刻、CLI ではそのリソースの更新日時（`editedon`。下書きは下書きの更新日時）
 - 拡張子（`upload_images`）・大きさ・同名の連番・`OnFileBrowserUpload`・管理操作ログ（`Uploaded File`）はピッカーのアップロードと同じ。大きさの上限は、保存時の変換ではピッカーの `upload_maxsize`、CLI では 50MB（`FileStore::savePastedFile()` の `$sizeLimit`）
-- 保存時の変換は、ロールにファイルのアップロードの権限（`file_upload`）が無いと変換せず、`data:` のまま残す。CLI は管理画面のセッションが無く、`PickerScope::allows()` が true を返すので、権限を見ない
+- 保存時の変換は、ロールにファイルのアップロードの権限（`file_upload`）が無いと変換せず、`data:` のまま残す。CLI は管理画面のセッションが無く、`PickerScope::allows()` が `file_upload` に true を返すので、変換できる
 - 以前の版が書いた `content/images/datauri/{リソースID}/` のファイルは動かさず、本文のその URL も書き換えない
 
 CLI で、バイト列を `pasted-doc-{ID}-{次の番号}.拡張子` に保存する呼び方: `$scope = PickerScope::forType($modx, $config, 'images'); if (!($scope instanceof PickerScope)) { /* 範囲を作れない */ } $resolver = new PathResolver($scope); $folder = FileStore::ensureFolderPath($resolver, $scope, $modx, FileStore::pastedFolder($timestamp)); if (isset($folder['error'])) { /* フォルダーを作れない */ } $saved = FileStore::savePastedFile($resolver, $scope, $modx, $folder['dir'], 'doc', $id, 'png', strlen($bytes), FileStore::bytesWriter($modx, $bytes)); if (isset($saved['error'])) { /* 保存できない */ }`（`$timestamp` はサイトの時刻）。

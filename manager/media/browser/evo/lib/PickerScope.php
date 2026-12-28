@@ -134,12 +134,13 @@ class PickerScope implements BrowserScope
 
     /**
      * 管理画面のセッションはロールの権限で決める（要求のたびにロールから読み直し、変更をログインし直さずに反映する）。
-     * ウェブユーザーのセッション（設定 rb_webuser）は、ロールを持たないので今までどおり許す
+     * ウェブユーザーのセッション（設定 rb_webuser）は、ロールを持たないので、ファイルを増やす操作（file_upload）だけを許す。
+     * ほかの人のファイルも同じ場所にあるので、今あるファイルを変える操作（file_edit）は許さない
      */
     public function allows($permission)
     {
         if (!sessionv('mgrValidated')) {
-            return true;
+            return $permission === 'file_upload';
         }
         if (!manager()->refreshMgrPermissions()) {
             return false;

@@ -37,9 +37,14 @@ export function createGrid(ctx) {
         return '' +
             '<span class="evo-fb-item-actions">' +
             extra +
-            '  <button type="button" class="evo-fb-icon-btn" data-role="rename" title="' + escapeHtml(t('fb_rename')) + '">' + ICON_RENAME + '</button>' +
-            '  <button type="button" class="evo-fb-icon-btn evo-fb-icon-danger" data-role="delete" title="' + escapeHtml(t('delete')) + '">' + ICON_DELETE + '</button>' +
+            (ctx.config.canModify ? modifyActionsHtml() : '') +
             '</span>';
+    }
+
+    function modifyActionsHtml() {
+        return '' +
+            '  <button type="button" class="evo-fb-icon-btn" data-role="rename" title="' + escapeHtml(t('fb_rename')) + '">' + ICON_RENAME + '</button>' +
+            '  <button type="button" class="evo-fb-icon-btn evo-fb-icon-danger" data-role="delete" title="' + escapeHtml(t('delete')) + '">' + ICON_DELETE + '</button>';
     }
 
     var LIST_COLUMNS = [
@@ -130,7 +135,7 @@ export function createGrid(ctx) {
         }
 
         return '' +
-            '<div class="evo-fb-item evo-fb-item-file' + (state.selection.has(file.name) ? ' is-checked' : '') + (ctx.isCut(file.name) ? ' is-cut' : '') + '" draggable="true" data-name="' + escapeHtml(file.name) + '" data-kind="file">' +
+            '<div class="evo-fb-item evo-fb-item-file' + (state.selection.has(file.name) ? ' is-checked' : '') + (ctx.isCut(file.name) ? ' is-cut' : '') + '" draggable="' + (ctx.config.canModify ? 'true' : 'false') + '" data-name="' + escapeHtml(file.name) + '" data-kind="file">' +
             '  <button type="button" class="evo-fb-item-thumb-btn" data-role="thumb" tabindex="-1" aria-label="' + escapeHtml(file.name) + '">' +
             '    <span class="evo-fb-thumb-wrap">' +
             '      <span class="evo-fb-thumb" aria-hidden="true">' + thumb + '</span>' +
@@ -447,7 +452,7 @@ export function createGrid(ctx) {
                         && state.selection.size === 1 && state.selection.has(name);
                     selectByClick(e);
 
-                    if (wasSoleSelected) {
+                    if (wasSoleSelected && ctx.config.canModify) {
                         // ダブルクリックと区別するため、一呼吸おく
                         schedulePendingRename(item, name);
                     }
@@ -465,6 +470,9 @@ export function createGrid(ctx) {
                 });
             }
 
+            if (!ctx.config.canModify) {
+                return;
+            }
             item.querySelector('[data-role="rename"]').addEventListener('click', function (e) {
                 e.stopPropagation();
                 ctx.renameEntry(name, isFolder);

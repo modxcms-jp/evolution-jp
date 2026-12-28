@@ -3419,6 +3419,83 @@ function check(name, ok, detail = '') {
         } finally {
             appExec(['rm', '-rf', pickerFolders]);
         }
+        // ファイルピッカーの権限: ファイルを増やす操作は file_upload、今あるファイルを変える操作は file_edit。
+        // 権限はロールの行を書き換えて切り替える（要求のたびに読み直されるので、ログインし直さない）。ウェブユーザーの扱いは画面から作れないので見ない
+        {
+            const fileRoleId = 99881;
+            const permDir = '/var/www/html/content/images/smoke-perm';
+            const dropFileRole = () => {
+                sql(`DELETE FROM ${config.tablePrefix}user_attributes WHERE internalKey=${fileRoleId};
+                    DELETE FROM ${config.tablePrefix}manager_users WHERE id=${fileRoleId};
+                    DELETE FROM ${config.tablePrefix}user_roles WHERE id=${fileRoleId}`);
+                appExec(['rm', '-rf', permDir]);
+            };
+            dropFileRole();
+            try {
+                appExec(['sh', '-c', `mkdir -p ${permDir}/sub && php -r '$i=imagecreatetruecolor(4,4);imagepng($i,"${permDir}/a.png");' && chmod -R 777 ${permDir}`]);
+                sql(`CREATE TEMPORARY TABLE smoke_role AS SELECT * FROM ${config.tablePrefix}user_roles WHERE id=3;
+                    UPDATE smoke_role SET id=${fileRoleId}, name='smoke file';
+                    INSERT INTO ${config.tablePrefix}user_roles SELECT * FROM smoke_role; DROP TEMPORARY TABLE smoke_role;
+                    INSERT INTO ${config.tablePrefix}manager_users (id, username, password) VALUES (${fileRoleId}, 'smoke-file', MD5('${config.adminPassword.replace(/'/g, "''")}'));
+                    INSERT INTO ${config.tablePrefix}user_attributes (internalKey, fullname, role, email) VALUES (${fileRoleId}, 'smoke file', ${fileRoleId}, 'smoke-file@example.com')`);
+                const fp = await login(browser, 'smoke-file', config.adminPassword);
+                const token = await fp.locator('meta[name="csrf-token"]').getAttribute('content');
+                // 操作ごとの HTTP のコード。成り立たない対象を送るので、権限があるときも（copy・mkdir のほかは）ファイルは変わらない
+                const statuses = async () => {
+                    const requests = {
+                        mkdir: { name: 'made' }, copy: { 'files[]': 'a.png', dest: 'smoke-perm/sub' }, upload: {}, saveCopy: { mode: 'copy' },
+                        rename: { target: 'none.png', newName: 'x.png' }, move: { 'files[]': 'none.png', dest: 'smoke-perm/sub' },
+                        delete: { 'files[]': 'none.png' }, overwrite: { mode: 'overwrite' },
+                    };
+                    const result = {};
+                    for (const [name, form] of Object.entries(requests)) {
+                        const action = { saveCopy: 'saveImage', overwrite: 'saveImage' }[name] || name;
+                        const res = await fp.request.post(config.manager + 'media/browser/evo/api.php', { form: { type: 'images', folder: 'smoke-perm', action, csrf_token: token, ...form } });
+                        result[name] = res.status() === 403 ? 'x' : 'o';
+                    }
+                    return Object.values(result).join('');
+                };
+                const screen = async () => {
+                    await fp.goto(config.manager + 'media/browser/evo/browser.php?type=images&folder=smoke-perm');
+                    await waitForIdle(fp);
+                    const file = fp.locator('.evo-fb-item-file[data-name="a.png"]');
+                    await file.locator('[data-role="name"]').click();
+                    const bar = await fp.locator('[data-role="selection-actions"] li:not([hidden]) button').evaluateAll(els => els.map(el => el.dataset.action.replace('selection-', '')));
+                    await file.locator('[data-role="name"]').press('F2');
+                    const renaming = await fp.locator('.evo-fb-rename-input').count();
+                    if (renaming) {
+                        await fp.keyboard.press('Escape');
+                    }
+                    const state = await fp.evaluate(() => {
+                        const enabled = selector => !document.querySelector(selector).disabled;
+                        return {
+                            mkdir: enabled('[data-action="mkdir"]'), upload: enabled('[data-action="upload"]'),
+                            drag: document.querySelector('.evo-fb-item-file').draggable,
+                            icons: document.querySelectorAll('.evo-fb-item [data-role="rename"], .evo-fb-item [data-role="delete"]').length > 0,
+                            save: ['copy', 'overwrite'].filter(mode => enabled(`[data-role="edit-mode"][value="${mode}"]`)).join(),
+                        };
+                    });
+                    return { ...state, renaming: renaming > 0, bar: ['edit', 'copy', 'cut', 'rename', 'move', 'delete'].filter(id => bar.includes(id)).join() };
+                };
+                const expected = {
+                    '1/1': ['oooooooo', { mkdir: true, upload: true, drag: true, icons: true, save: 'copy,overwrite', renaming: true, bar: 'edit,copy,cut,rename,move,delete' }],
+                    '1/0': ['ooooxxxx', { mkdir: true, upload: true, drag: false, icons: false, save: 'copy', renaming: false, bar: 'edit,copy' }],
+                    '0/1': ['xxxxoooo', { mkdir: false, upload: false, drag: true, icons: true, save: 'overwrite', renaming: true, bar: 'edit,cut,rename,move,delete' }],
+                    '0/0': ['xxxxxxxx', { mkdir: false, upload: false, drag: false, icons: false, save: '', renaming: false, bar: '' }],
+                };
+                for (const [perms, [api, view]] of Object.entries(expected)) {
+                    const [upload, edit] = perms.split('/');
+                    sql(`UPDATE ${config.tablePrefix}user_roles SET file_upload=${upload}, file_edit=${edit} WHERE id=${fileRoleId}`);
+                    const gotApi = await statuses();
+                    const gotView = await screen();
+                    check(`ファイルピッカーの権限: アップロード ${upload}・変更と削除 ${edit} のロールは、できる操作だけが通り、画面にもその操作だけが出る`,
+                        gotApi === api && JSON.stringify(gotView) === JSON.stringify(view), JSON.stringify({ gotApi, gotView }));
+                }
+                await fp.context().close();
+            } finally {
+                dropFileRole();
+            }
+        }
         // popover="manual" の行メニュー（子リソースの一覧）: 行のアイコンを押すと開き、別の行では開いたまま動き、外を押すと閉じる
         await page.goto(config.manager + 'index.php?a=120&id=0');
         await waitForIdle(page);
