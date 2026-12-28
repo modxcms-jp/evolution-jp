@@ -163,10 +163,8 @@ if ($rows) {
             <?php if (evo()->hasPermission($definition['permissions']['new'])) { ?>
                 <li><a class="default" href="<?= hsc(EvoFormFlow::url(['a' => EvoFormFlow::screen($type, 'new')])) ?>"><?= lang($list['new_label']) ?></a></li>
             <?php } ?>
-            <?php foreach ($list['extra_actions'] ?? [] as $extra) { ?>
-                <?php if (evo()->hasPermission($extra['permission'])) { ?>
-                    <li><a href="<?= hsc(EvoFormFlow::url(['a' => $extra['action']])) ?>"<?= $extra['modal'] ? ' data-modal' : '' ?>><?= lang($extra['label']) ?></a></li>
-                <?php } ?>
+            <?php foreach (EvoElementList::extraLinks($type) as $link) { ?>
+                <li><a href="<?= hsc($link['url']) ?>"<?= $link['modal'] ? ' data-modal' : '' ?>><?= hsc($link['label']) ?></a></li>
             <?php } ?>
             <?= EvoElementTrashList::entryLink($type) ?>
             <li><a href="#" onclick="EvoShell.go('index.php?a=2');"><?= lang('cancel') ?></a></li>
