@@ -92,7 +92,7 @@ evo()->filter($n)->apply('%', 2)->then('偶数')->else('奇数')->get();
 | `ParseError` | `math`・`calc` の式が正しくない（`?+` など） |
 | `DivisionByZeroError` | `math`・`calc` の式で 0 で割った（`/` と `%`。どの PHP の版でも同じ） |
 
-`BadMethodCallException` と `InvalidArgumentException` は `LogicException` の子なので、分けて捕まえるときは先に書く。`ParseError` と `DivisionByZeroError` は `Exception` ではなく `Error` の子。独自の修飾子が投げた例外はそのまま届く。捕まえたあとも、元のチェーンとページのタグの解析は続けて使える。
+`BadMethodCallException` と `InvalidArgumentException` は `LogicException` の子なので、分けて捕まえるときは先に書く。`ParseError` と `DivisionByZeroError` は `Exception` ではなく `Error` の子。独自の修飾子が投げた例外はそのまま届く。独自の修飾子の中で PHP の通知が出たときは、システムログに残す。非推奨（`E_DEPRECATED`）と NOTICE なら結果をそのまま使い、WARNING 以上なら空文字にする（タグでも同じ）。捕まえたあとも、元のチェーンとページのタグの解析は続けて使える。
 
 タグの `math`・`calc` は、式の誤りでも例外を投げず、結果を空にして、システムログに警告（`source` は `Modifier Execution Error`）を残す。
 

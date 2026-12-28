@@ -1,0 +1,100 @@
+{
+  "description": "独自の修飾子の中で PHP の通知が出たときの出力。非推奨（DEPRECATED）と NOTICE はログに残して結果を使い、WARNING は空にする",
+  "source": "#2504",
+  "snippets": {
+    "tagreg_mn_dep": "trigger_error('tagreg dep', E_USER_DEPRECATED);\nreturn 'ok:' . $value;",
+    "tagreg_mn_note": "trigger_error('tagreg note', E_USER_NOTICE);\nreturn 'ok:' . $value;",
+    "tagreg_mn_warn": "trigger_error('tagreg warn', E_USER_WARNING);\nreturn 'ok:' . $value;",
+    "tagreg_mn_both": "trigger_error('tagreg warning', E_USER_WARNING);\ntrigger_error('tagreg deprecated', E_USER_DEPRECATED);\nreturn 'ok:' . $value;"
+  },
+  "cases": [
+    {
+      "name": "deprecated",
+      "title": "非推奨の通知が出ても、修飾子の結果を使う",
+      "doc": {
+        "pagetitle": "題名",
+        "content": "<[*pagetitle:tagreg_mn_dep*]>"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<ok:題名>",
+        "log": [
+          {
+            "level": "warning",
+            "message": "Modifier 'tagreg_mn_dep' execution error\n\nError Type: USER_DEPRECATED\nError Message: tagreg dep\nError Line: 1\n\nKey: pagetitle\nValue: '題名'\nOption: ''\n\nCode Context:\n>>> 1: trigger_error('tagreg dep', E_USER_DEPRECATED);\n    2: return 'ok:' . $value;\n\nFull Code:\ntrigger_error('tagreg dep', E_USER_DEPRECATED);\nreturn 'ok:' . $value;"
+          }
+        ],
+        "cached": {
+          "log": []
+        }
+      }
+    },
+    {
+      "name": "notice",
+      "title": "NOTICE が出ても、修飾子の結果を使う",
+      "doc": {
+        "pagetitle": "題名",
+        "content": "<[*pagetitle:tagreg_mn_note*]>"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<ok:題名>",
+        "log": [
+          {
+            "level": "warning",
+            "message": "Modifier 'tagreg_mn_note' execution error\n\nError Type: USER_NOTICE\nError Message: tagreg note\nError Line: 1\n\nKey: pagetitle\nValue: '題名'\nOption: ''\n\nCode Context:\n>>> 1: trigger_error('tagreg note', E_USER_NOTICE);\n    2: return 'ok:' . $value;\n\nFull Code:\ntrigger_error('tagreg note', E_USER_NOTICE);\nreturn 'ok:' . $value;"
+          }
+        ],
+        "cached": {
+          "log": []
+        }
+      }
+    },
+    {
+      "name": "warning",
+      "title": "WARNING が出たら、空にする",
+      "doc": {
+        "pagetitle": "題名",
+        "content": "<[*pagetitle:tagreg_mn_warn*]>"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<>",
+        "log": [
+          {
+            "level": "warning",
+            "message": "Modifier 'tagreg_mn_warn' execution error\n\nError Type: USER_WARNING\nError Message: tagreg warn\nError Line: 1\n\nKey: pagetitle\nValue: '題名'\nOption: ''\n\nCode Context:\n>>> 1: trigger_error('tagreg warn', E_USER_WARNING);\n    2: return 'ok:' . $value;\n\nFull Code:\ntrigger_error('tagreg warn', E_USER_WARNING);\nreturn 'ok:' . $value;"
+          }
+        ],
+        "cached": {
+          "log": []
+        }
+      }
+    },
+    {
+      "name": "warning-then-deprecated",
+      "title": "WARNING のあとに非推奨の通知が出ても、空のまま",
+      "doc": {
+        "pagetitle": "題名",
+        "content": "<[*pagetitle:tagreg_mn_both*]>"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<>",
+        "log": [
+          {
+            "level": "warning",
+            "message": "Modifier 'tagreg_mn_both' execution error\n\nError Type: USER_WARNING\nError Message: tagreg warning\nError Line: 1\n\nKey: pagetitle\nValue: '題名'\nOption: ''\n\nCode Context:\n>>> 1: trigger_error('tagreg warning', E_USER_WARNING);\n    2: trigger_error('tagreg deprecated', E_USER_DEPRECATED);\n    3: return 'ok:' . $value;\n\nFull Code:\ntrigger_error('tagreg warning', E_USER_WARNING);\ntrigger_error('tagreg deprecated', E_USER_DEPRECATED);\nreturn 'ok:' . $value;"
+          },
+          {
+            "level": "warning",
+            "message": "Modifier 'tagreg_mn_both' execution error\n\nError Type: USER_DEPRECATED\nError Message: tagreg deprecated\nError Line: 2\n\nKey: pagetitle\nValue: '題名'\nOption: ''\n\nCode Context:\n    1: trigger_error('tagreg warning', E_USER_WARNING);\n>>> 2: trigger_error('tagreg deprecated', E_USER_DEPRECATED);\n    3: return 'ok:' . $value;\n\nFull Code:\ntrigger_error('tagreg warning', E_USER_WARNING);\ntrigger_error('tagreg deprecated', E_USER_DEPRECATED);\nreturn 'ok:' . $value;"
+          }
+        ],
+        "cached": {
+          "log": []
+        }
+      }
+    }
+  ]
+}
