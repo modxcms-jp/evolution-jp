@@ -739,7 +739,26 @@ PR・Issue: #2287
     - CSS の変数: `--subnav-*`・`--supplemental-nav-*` と、`--topnav-*` のうち `theme-variables.md` の「ヘッダー」に無いもの
     - JS: `top.mainMenu` の `removeLocks()`・`showWin()`・`initMenuState()`、グローバル関数 `NavToggle()`
 - `manager_menu_height`（テーマの `config.php` とグローバル設定の値）は読まない。高さは `shell.css` が決める
-- 言語キー: `user` を消した。`users`・`resources_list`・`manager_permissions`・`web_permissions` は値を変えた（英語は `Security` → `Users` など）。`system_menu`・`menu_site_schedule` を足した。メニューの表示名を言語ファイルの上書きなどで変えていたサイトは、新しい名前で書き直す
+- 言語キー: `user` を消した。`users`・`resources_list` は値を変えた（英語は `Security` → `Users` など）。`system_menu` を足した。画面の名前のキーは、英語の名前に合わせて次のように改名した（コマンドパレットがキーでも探すため。古いキーは残さない）。メニューの表示名を言語ファイルの上書きなどで変えていたサイトや、`$_lang` で読んでいたモジュールは、新しい名前で書き直す
+
+| 前のキー | 1.4 のキー |
+| --- | --- |
+| `add_resource`・`add_weblink` | `new_resource`・`new_weblink` |
+| `new_htmlsnippet`・`new_tmplvars` | `new_chunk`・`new_template_variable` |
+| `manage_files` | `file_manager` |
+| `refresh_site` | `clear_cache` |
+| `user_management_title`・`web_user_management_title` | `manager_users`・`web_users`（後者は前からあるキー） |
+| `role_management_title` | `roles` |
+| `manager_permissions`・`web_permissions`（値も `User Groups`・`Web User Groups` に変えた） | `user_groups`・`web_user_groups` |
+| `bk_manager` | `backup_restore` |
+| `export_site` | `export_static_html` |
+| `edit_settings` | `system_settings` |
+| `eventlog_viewer` | `system_log`（前からあるキー） |
+| `view_logging` | `manager_actions` |
+| `view_sysinfo` | `system_info` |
+
+1.4 の開発中に足した `menu_site_schedule`・`tmplvar_list` は、`publishing_schedule`・`template_variable_list` にした。権限の名前（`bk_manager` など）は変えていない。
+
 - 項目を足す入口（イベント）は無い。独自の画面は、モジュールにするとモジュールの区画に出る
 
 PR・Issue: #2287・#2425

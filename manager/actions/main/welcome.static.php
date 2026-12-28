@@ -34,7 +34,7 @@ $modx->setPlaceholder('info', lang('info'));
 
 // setup icons
 if (manager()->canCreateDocumentUnder(0)) {
-    $src = get_icon(lang('add_resource'), 4, style('icons_newdoc_large'), lang('add_resource'));
+    $src = get_icon(lang('new_resource'), 4, style('icons_newdoc_large'), lang('new_resource'));
     $modx->setPlaceholder('NewDocIcon', $src);
 }
 if (evo()->hasPermission('view_document')) {
@@ -47,11 +47,11 @@ if (evo()->hasPermission('view_document')) {
     $modx->setPlaceholder('iconResources', $src);
 }
 if (manager()->can('user.edit')) {
-    $src = get_icon(lang('security'), 75, style('icons_security_large'), lang('user_management_title'));
+    $src = get_icon(lang('security'), 75, style('icons_security_large'), lang('manager_users'));
     $modx->setPlaceholder('SecurityIcon', $src);
 }
 if (manager()->can('webuser.edit')) {
-    $src = get_icon(lang('web_users'), 99, style('icons_webusers_large'), lang('web_user_management_title'));
+    $src = get_icon(lang('web_users'), 99, style('icons_webusers_large'), lang('web_users'));
     $modx->setPlaceholder('WebUserIcon', $src);
 }
 if (manager()->canManageElement('module')) {
@@ -73,7 +73,7 @@ if ($src !== '') {
     $modx->setPlaceholder('ResourcesIcon', $src);
 }
 if (evo()->hasPermission('bk_manager')) {
-    $src = get_icon(lang('backup'), 93, style('icons_backup_large'), lang('bk_manager'));
+    $src = get_icon(lang('backup'), 93, style('icons_backup_large'), lang('backup_restore'));
     $modx->setPlaceholder('BackupIcon', $src);
 }
 if (evo()->hasPermission('help')) {
@@ -83,15 +83,15 @@ if (evo()->hasPermission('help')) {
 
 
 if (evo()->hasPermission('file_manager')) {
-    $src = get_icon(lang('manage_files'), 31, style('icons_files_large'), lang('manage_files'));
+    $src = get_icon(lang('file_manager'), 31, style('icons_files_large'), lang('file_manager'));
     $modx->setPlaceholder('FileManagerIcon', $src);
 }
 if (manager()->can('user.edit')) {
-    $src = get_icon(lang('security'), 75, style('icons_security_large'), lang('user_management_title'));
+    $src = get_icon(lang('security'), 75, style('icons_security_large'), lang('manager_users'));
     $modx->setPlaceholder('UserManagerIcon', $src);
 }
 if (manager()->can('webuser.edit')) {
-    $src = get_icon(lang('web_users'), 99, style('icons_webusers_large'), lang('web_user_management_title'));
+    $src = get_icon(lang('web_users'), 99, style('icons_webusers_large'), lang('web_users'));
     $modx->setPlaceholder('WebUserManagerIcon', $src);
 }
 if (evo()->hasPermission('view_eventlog')) {
@@ -99,7 +99,7 @@ if (evo()->hasPermission('view_eventlog')) {
     $modx->setPlaceholder('EventLogIcon', $src);
 }
 if (evo()->hasPermission('logs')) {
-    $src = get_icon(lang('view_sysinfo'), 53, style('icons_sysinfo_large'), lang('view_sysinfo'));
+    $src = get_icon(lang('system_info'), 53, style('icons_sysinfo_large'), lang('system_info'));
     $modx->setPlaceholder('SysInfoIcon', $src);
 }
 if (manager()->canOpenRoute(71)) {
@@ -108,7 +108,7 @@ if (manager()->canOpenRoute(71)) {
 }
 
 if (evo()->hasPermission('settings')) {
-    $src = get_icon(lang('edit_settings'), 17, style('icons_settings_large'), lang('edit_settings'));
+    $src = get_icon(lang('system_settings'), 17, style('icons_settings_large'), lang('system_settings'));
     $modx->setPlaceholder('SettingsIcon', $src);
 }
 

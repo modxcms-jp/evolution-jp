@@ -22,11 +22,11 @@ $fileTreeConfig = $canManageFiles ? [
     ],
 ] : null;
 ?>
-<section id="filesPane" data-sidebar-view="files"<?= $canManageFiles ? ' data-tree-config="' . hsc(json_encode($fileTreeConfig)) . '"' : '' ?> aria-label="<?= hsc(lang('manage_files')) ?>" hidden>
+<section id="filesPane" data-sidebar-view="files"<?= $canManageFiles ? ' data-tree-config="' . hsc(json_encode($fileTreeConfig)) . '"' : '' ?> aria-label="<?= hsc(lang('file_manager')) ?>" hidden>
 <?php if ($canManageFiles) { ?>
     <div class="treeframebody">
         <div class="tree-toolbar sidebar-heading">
-            <span class="sidebar-heading__title"><?= hsc(lang('manage_files')) ?></span>
+            <span class="sidebar-heading__title"><?= hsc(lang('file_manager')) ?></span>
         </div>
         <div id="fileTree" data-role="tree"></div>
     </div>

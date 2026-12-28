@@ -2977,7 +2977,8 @@ function check(name, ok, detail = '') {
 
                 const byWord = await search('file');
                 const byKey = await search('login_history');
-                check('コマンドパレット: 画面は、日本語の表示でも、言語ファイルのキーで探せる', byWord.items.some(item => item.startsWith('?a=31|')) && byKey.items[0]?.startsWith('?a=136|'), JSON.stringify({ byWord, byKey }));
+                const backup = await search('backup');
+                check('コマンドパレット: 画面は、日本語の表示でも、言語ファイルのキーで探せる', byWord.items.some(item => item.startsWith('?a=31|')) && byKey.items[0]?.startsWith('?a=136|') && backup.items.some(item => item.startsWith('?a=93|')), JSON.stringify({ byWord, byKey, backup }));
 
                 await search('smokepal');
                 await page.keyboard.press('ArrowDown');

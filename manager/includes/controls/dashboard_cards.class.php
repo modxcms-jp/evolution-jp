@@ -84,7 +84,7 @@ final class ManagerDashboardCards
                 'body' => [self::class, 'account'],
             ],
             'system' => [
-                'title' => lang('view_sysinfo'), 'icon' => self::icon('gear'), 'place' => 'info',
+                'title' => lang('system_info'), 'icon' => self::icon('gear'), 'place' => 'info',
                 'allowed' => evo()->hasPermission('logs'), 'link' => ['url' => 'index.php?a=53', 'label' => lang('dashboard_details')],
                 'body' => [ManagerDashboardSiteCards::class, 'system'],
             ],
@@ -133,22 +133,22 @@ final class ManagerDashboardCards
         };
         // [出すか, 名前, URL, 画像, 別のタブで開くか]
         $actions = [
-            [manager()->canCreateDocumentUnder(0), lang('add_resource'), 'index.php?a=4', $icon('newdoc')],
+            [manager()->canCreateDocumentUnder(0), lang('new_resource'), 'index.php?a=4', $icon('newdoc')],
             [$can('view_document'), lang('view_child_resources_in_container'), 'index.php?a=120', $icon('resources')],
             [manager()->canOpenRoute(71), lang('search_resource'), 'index.php?a=71', $icon('search')],
-            [$can('file_manager'), lang('manage_files'), 'index.php?a=31', $icon('files')],
+            [$can('file_manager'), lang('file_manager'), 'index.php?a=31', $icon('files')],
         ];
         $groups = [
             'elements' => array_map(static function (array $entrance): array {
                 return [true, $entrance['label'], $entrance['url'], $entrance['icon']];
             }, array_values(EvoElementList::entrances())),
             'dashboard_manage' => [
-                [$can('settings'), lang('edit_settings'), 'index.php?a=17', $icon('settings')],
-                [manager()->can('user.edit'), lang('user_management_title'), 'index.php?a=75', $icon('users')],
-                [manager()->can('webuser.edit'), lang('web_user_management_title'), 'index.php?a=99', $icon('users')],
-                [$can('bk_manager'), lang('bk_manager'), 'index.php?a=93', $icon('backup')],
+                [$can('settings'), lang('system_settings'), 'index.php?a=17', $icon('settings')],
+                [manager()->can('user.edit'), lang('manager_users'), 'index.php?a=75', $icon('users')],
+                [manager()->can('webuser.edit'), lang('web_users'), 'index.php?a=99', $icon('users')],
+                [$can('bk_manager'), lang('backup_restore'), 'index.php?a=93', $icon('backup')],
                 [$can('view_eventlog'), lang('eventlog'), 'index.php?a=114', $icon('log')],
-                [$can('logs'), lang('view_sysinfo'), 'index.php?a=53', $icon('info')],
+                [$can('logs'), lang('system_info'), 'index.php?a=53', $icon('info')],
             ],
             'help' => [
                 [$can('help'), lang('help'), 'index.php?a=9', $icon('help')],

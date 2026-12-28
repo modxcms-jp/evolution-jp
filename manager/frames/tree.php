@@ -87,11 +87,11 @@ if (is_array($evtOut)) {
                             <?php if (manager()->canCreateDocumentUnder(0)) { ?>
                                 <td><a href="#" class="treeButton" id="treeNewResource"
                                         data-tree-action="new-document"
-                                        title="<?= lang('add_resource') ?>"><?= style('add_doc_tree') ?></a>
+                                        title="<?= lang('new_resource') ?>"><?= style('add_doc_tree') ?></a>
                                 </td>
                                 <td><a href="#" class="treeButton" id="treeNewWeblink"
                                         data-tree-action="new-weblink"
-                                        title="<?= lang('add_weblink') ?>"><?= style('add_weblink_tree') ?></a>
+                                        title="<?= lang('new_weblink') ?>"><?= style('add_weblink_tree') ?></a>
                                 </td>
                             <?php } ?>
                             <td><a href="#" class="treeButton" id="treeRefresh" data-tree-action="refresh"

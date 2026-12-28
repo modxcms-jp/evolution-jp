@@ -33,7 +33,7 @@ class ManagerSidebar
             $items['modules'] = ['label' => lang('modules'), 'pane' => 'modulePane'];
         }
         if (evo()->hasPermission('file_manager')) {
-            $items['files'] = ['label' => lang('manage_files'), 'pane' => 'filesPane', 'action' => 31];
+            $items['files'] = ['label' => lang('file_manager'), 'pane' => 'filesPane', 'action' => 31];
         }
         return $items;
     }
@@ -50,7 +50,7 @@ class ManagerSidebar
             $links[120] = lang('resources_list');
         }
         if (evo()->hasPermission('view_schedule')) {
-            $links[70] = lang('menu_site_schedule');
+            $links[70] = lang('publishing_schedule');
         }
         return $links;
     }

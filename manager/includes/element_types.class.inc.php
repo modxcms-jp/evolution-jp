@@ -113,7 +113,7 @@ final class EvoElementTypes
                 'list' => [
                     'order' => null,
                     'title' => 'chunk_list', 'intro' => 'htmlsnippet_management_msg',
-                    'new_label' => 'new_htmlsnippet', 'icon' => 'chunk',
+                    'new_label' => 'new_chunk', 'icon' => 'chunk',
                     'confirm_delete' => 'element_list_confirm_delete',
                     'confirm_delete_batch' => 'element_op_confirm_delete',
                 ],
@@ -275,8 +275,8 @@ final class EvoElementTypes
                 'search_fields' => ['caption', 'default_text', 'elements'],
                 'list' => [
                     'order' => ['field' => 'rank', 'label' => 'tmplvars_rank'],
-                    'title' => 'tmplvar_list', 'intro' => 'tmplvars_management_msg',
-                    'new_label' => 'new_tmplvars', 'icon' => 'tmplvar',
+                    'title' => 'template_variable_list', 'intro' => 'tmplvars_management_msg',
+                    'new_label' => 'new_template_variable', 'icon' => 'tmplvar',
                     'confirm_delete' => 'element_list_confirm_delete_tmplvar',
                     'confirm_delete_batch' => 'element_op_confirm_delete_tmplvar',
                 ],

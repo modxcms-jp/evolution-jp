@@ -52,7 +52,7 @@ foreach ($exportJsKeys as $key) {
 <div class="sectionBody">
     <div class="tab-pane" id="exportPane">
         <div class="tab-page" id="tabMain">
-            <h2 class="tab"><?= lang('export_site') ?></h2>
+            <h2 class="tab"><?= lang('export_static_html') ?></h2>
             <?php /* 送信は JS が a=308 へ行う。シェルに横取りされないよう data-no-ajax を付ける */ ?>
             <form
                 id="exportFrm"
