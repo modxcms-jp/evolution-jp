@@ -338,9 +338,8 @@ Web 側の表は、同梱の WebLogin（`assets/snippets/weblogin/`）が直接�
 | --- | --- |
 | #1394 の続き | 保存の処理（`checkDocPermission()`）の親の切り分けは、範囲の確認の順序と拒否の出し方が `parentChangeDeniedMessage()` と違うため寄せていない |
 | `core-issues.md` | 公開側の文書の取得で、Web 側の非公開の扱いが関数ごとに違う（「公開側の文書の取得で、Web 側の非公開の扱いが関数ごとに違う」の項） |
-| #ISSUE番号1 | サイドバーのモジュールの区画は `exec_module` が無いと出ないので、`new_module`・`edit_module` だけのロール（実行の権限が無い）には、区画の「…」のモジュール管理の入口が出ない（コマンドパレットと URL からは開ける） |
-| #ISSUE番号2 | ダッシュボードの旧いアイコンとモジュールの一覧のプレースホルダ（`Modules`・`ModulesIcon`・`SecurityIcon`・`WebUserIcon`・`ResourcesIcon`・`NewDocIcon` など）は、同梱の `welcome.tpl` が読まない。`manager_welcome_tpl` で独自のテンプレートに差し替えたときだけ画面に出る |
-| #ISSUE番号3 | QuickManager の本文中の新規作成ボタン（`newbclass` のコメントを置き換えるもの。`assets/plugins/qm/inc/on_web_page_prerender.php`）は、親の id が置き換えのパターンの中にあり、新規作成の権限を確かめずに出す（カスタムの「new」ボタンと追加ボタンは `canCreateDocumentUnder()` で出し分ける）。権限が無ければ、押した先の画面か保存で断られる |
+| #2488 | サイドバーのモジュールの区画は `exec_module` が無いと出ないので、`new_module`・`edit_module` だけのロール（実行の権限が無い）には、区画の「…」のモジュール管理の入口が出ない（コマンドパレットと URL からは開ける） |
+| #2489 | QuickManager の本文中の新規作成ボタン（`newbclass` のコメントを置き換えるもの。`assets/plugins/qm/inc/on_web_page_prerender.php`）は、親の id が置き換えのパターンの中にあり、新規作成の権限を確かめずに出す（カスタムの「new」ボタンと追加ボタンは `canCreateDocumentUnder()` で出し分ける）。権限が無ければ、押した先の画面か保存で断られる |
 
 ## 関連ドキュメント
 
