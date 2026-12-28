@@ -503,6 +503,7 @@ main は次の版（1.4）の開発に使う。公開した版の修正版は、
 2. 上の「基本手順」の 2 以降を、`main` を `release/1.3.x` と読み替えて行う（タグは `release/1.3.x` の先端に `release-1.3.1J` のように打つ。リリースノートの比較の起点は、前の 1.3 系のタグ）
 3. 系列のマイルストーンの期日を次の月曜へ動かす（「リリース後の対応」の 4）
 4. `release/1.3.x` 宛てに、`$modx_version` を次の修正版の番号（例: `1.3.4J`）に上げる PR を作ってマージする
+5. `main` 宛てに、アップグレードの検証に使うタグの一覧を出した版に差し替える PR を作る（「リリース後の対応」の 5）
 
 ## マイルストーン
 
@@ -568,6 +569,8 @@ gh project item-edit --id <項目ID> --project-id "$project_id" --field-id <Stat
    # 期日を外す（JSON の null を送る）
    gh api -X PATCH repos/modxcms-jp/evolution-jp/milestones/<番号> -F due_on=null
    ```
+
+5. `main` の `.github/validation/upgrade-tags.txt`（夜間のアップグレードの検証に使うタグの一覧）で、出した版の系列の最後の行を、出した版に差し替える（例: `1.3.2J` → `1.3.4J`。系列の最初の版なら行を足す）。`release/1.3.x` から出したときも、`main` 宛ての PR で直す
 
 ## 参考リンク
 
