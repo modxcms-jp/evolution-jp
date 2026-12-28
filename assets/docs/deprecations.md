@@ -20,15 +20,15 @@
 | DocAPI の `delete()`（`evo()->doc`） | 1.4 | 1.5 | `evo()->doc->trashCheck()` と `trash()` |
 | TopicPath の `&stopIDs`（`&stopIds` の旧表記） | 1.3.1J | 未定 | `&stopIds` |
 | 文書の列 `haskeywords`・`hasmetatags` とロールの列 `manage_metatags`・`edit_doc_metatags`（1.3 以前から上げたサイトに残る列。`[*haskeywords*]` など） | なし（警告なしで 1.4 で廃止） | 1.4 | なし（値を使う処理は無い。上げたサイトでは、ロールの列は消え、文書の列は 0 だけなら消える。下の「1.4 で消した・変えたもの」） |
-| グローバル設定 `server_protocol`（画面の「サーバータイプ」。`[(server_protocol)]`・`config('server_protocol')`） | なし（警告なしで 1.3 で廃止） | 1.3 | `[(site_url)]`（常に https にするなら `fixed_site_url` を `https://` で書く。`site-url.md`） |
-| グローバル設定 `server_offset_time`（画面の「サーバーオフセットタイム」。`[(server_offset_time)]`・`config('server_offset_time')`） | なし（警告なしで 1.4 で廃止） | 1.4 | `site_timezone`（「サイトのタイムゾーン」。下の「1.4 で消した・変えたもの」） |
-| グローバル設定 `fe_editor_lang`（画面の「フロントエンドエディターの言語」。`[(fe_editor_lang)]`・`config('fe_editor_lang')`） | なし（警告なしで 1.4 で廃止） | 1.4 | なし（読んでいたのは1.1 系まで同梱していた旧 TinyMCE 3（`assets/plugins/tinymce/`。上書きで更新したサイトには残る）だけ。TinyMCE 7 は `manager_language` を使う。下の「1.4 で消した・変えたもの」） |
+| システム設定 `server_protocol`（画面の「サーバータイプ」。`[(server_protocol)]`・`config('server_protocol')`） | なし（警告なしで 1.3 で廃止） | 1.3 | `[(site_url)]`（常に https にするなら `fixed_site_url` を `https://` で書く。`site-url.md`） |
+| システム設定 `server_offset_time`（画面の「サーバーオフセットタイム」。`[(server_offset_time)]`・`config('server_offset_time')`） | なし（警告なしで 1.4 で廃止） | 1.4 | `site_timezone`（「サイトのタイムゾーン」。下の「1.4 で消した・変えたもの」） |
+| システム設定 `fe_editor_lang`（画面の「フロントエンドエディターの言語」。`[(fe_editor_lang)]`・`config('fe_editor_lang')`） | なし（警告なしで 1.4 で廃止） | 1.4 | なし（読んでいたのは1.1 系まで同梱していた旧 TinyMCE 3（`assets/plugins/tinymce/`。上書きで更新したサイトには残る）だけ。TinyMCE 7 は `manager_language` を使う。下の「1.4 で消した・変えたもの」） |
 | TinyMCE 7 の設定 `tinymce7_template_category`（「チャンクのカテゴリー」。カテゴリーの名前の文字列） | なし（警告なしで 1.4 で廃止） | 1.4 | `tinymce7_template_category_id`（カテゴリーの id。設定画面でカテゴリーを選ぶ。下の「1.4 で消した・変えたもの」） |
 | 言語の名前 `japanese-utf8`・`english`（言語ファイルの名前と、設定 `manager_language` の値） | 設定値の変更には警告なし | 1.4 | 言語のコード `ja`・`en`（下の「1.4 で消した・変えたもの」） |
 | Ditto・eForm の `&language` の旧い言語の名前（`japanese-utf8`・`japanese-euc`・`english`） | 1.4 | 未定 | `ja`・`en` |
 | 設定 `session.cookie.lifetime`（`config('session.cookie.lifetime')`）、`init::cookieExpiration()`、`$_SESSION['modx.mgr.session.cookie.lifetime']`・`['modx.web.session.cookie.lifetime']` | なし（警告なしで 1.4 で廃止） | 1.4 | `remember_login_days`（「ログイン状態を維持する日数」。下の「1.4 で消した・変えたもの」）。どれも読む処理がなかった |
 | `config.inc.php` の `$https_port`（`init::is_ssl()` のポートの比較） | なし（警告なしで 1.4 で廃止） | 1.4 | なし（もともと効いていなかった。https を常にしたいときは `fixed_site_url` を `https://` で書く。下の「1.4 で消した・変えたもの」） |
-| グローバル設定 `topmenu_site`・`topmenu_element`・`topmenu_security`・`topmenu_user`・`topmenu_tools`・`topmenu_reports`（画面の「メニュー」。`[(topmenu_site)]`・`config('topmenu_site')` など） | なし（警告なしで 1.4 で廃止） | 1.4 | なし（並びは本体が決める。項目を隠すのはロールの権限。下の「1.4 で消した・変えたもの」） |
+| システム設定 `topmenu_site`・`topmenu_element`・`topmenu_security`・`topmenu_user`・`topmenu_tools`・`topmenu_reports`（画面の「メニュー」。`[(topmenu_site)]`・`config('topmenu_site')` など） | なし（警告なしで 1.4 で廃止） | 1.4 | なし（並びは本体が決める。項目を隠すのはロールの権限。下の「1.4 で消した・変えたもの」） |
 
 ### Document クラス
 
@@ -69,7 +69,7 @@ TopicPath 2.0.4（2023-12）で引数の名前を `&stopIds` に変えたあと�
 
 画面の項目・初期値・言語キーを 1.3 で消した。警告は残さない。1.3 の時点で、本体にこの値を読む処理は無く、https かどうかは接続ごとに判定する。
 
-`server_protocol` の行があるのは、グローバル設定を保存したことがあるサイトだけ。その行は消さずに残すので、`[(server_protocol)]` は今の値のまま出る。新しいサイトや、一度も保存していないサイトは行が無く、`[(server_protocol)]` は空になる（`config('server_protocol')` は null）。
+`server_protocol` の行があるのは、システム設定を保存したことがあるサイトだけ。その行は消さずに残すので、`[(server_protocol)]` は今の値のまま出る。新しいサイトや、一度も保存していないサイトは行が無く、`[(server_protocol)]` は空になる（`config('server_protocol')` は null）。
 
 `[(server_protocol)]` を読んでいるときは `[(site_url)]` に書き換える。サイトの URL を常に https にしたいときは `fixed_site_url` を `https://` で書く（リバースプロキシが https を伝えない環境など）。
 
@@ -94,15 +94,15 @@ PR・Issue: #1893。設定 `session.cookie.lifetime` の削除は、下の「ses
 
 ### server_offset_time
 
-グローバル設定 `server_offset_time`（画面の「サーバーオフセットタイム」）を消した。警告: なし。代わりは `site_timezone`（「サイトのタイムゾーン」。既定 `Asia/Tokyo`。PHP の時間帯として使う）。
+システム設定 `server_offset_time`（画面の「サーバーオフセットタイム」）を消した。警告: なし。代わりは `site_timezone`（「サイトのタイムゾーン」。既定 `Asia/Tokyo`。PHP の時間帯として使う）。
 
-アップデートのマイグレーション（`20261129_212445_move_server_offset_to_site_timezone`）が、時差から時間帯を決めて `site_timezone` に保存し、`server_offset_time` の行を消す。決め方は、PHP の時間帯のずれと時差の和が +9 時間なら `Asia/Tokyo`、0 なら `UTC`、それ以外は `Etc/GMT±N`（`Etc/GMT-14` から `Etc/GMT+12` まで。時差を ±24 時間まで選べたので、表せない範囲ではアップデートが止まる）。時差が 0 で PHP の時間帯が `Asia/Tokyo` なら `Asia/Tokyo` にする（下の「時差が 0 で PHP の時間帯が `Asia/Tokyo` でない」は選ばせる）。決めた名前は、既定と同じ `Asia/Tokyo` でも `site_timezone` の行に保存する（どの時間帯で動くかを DB の行で決め、PHP の環境が変わっても揺れないようにする）。`server_offset_time` の行が無いサイト（グローバル設定を一度も保存していないサイト）は移し替えない。`extra.config.php` などで `Asia/Tokyo` 以外の時間帯にしていたなら、アップデートのあとにグローバル設定の「サイトのタイムゾーン」で選び直す。地域の名前（`Asia/Seoul` など）が要るときは、設定画面で選び直す。
+アップデートのマイグレーション（`20261129_212445_move_server_offset_to_site_timezone`）が、時差から時間帯を決めて `site_timezone` に保存し、`server_offset_time` の行を消す。決め方は、PHP の時間帯のずれと時差の和が +9 時間なら `Asia/Tokyo`、0 なら `UTC`、それ以外は `Etc/GMT±N`（`Etc/GMT-14` から `Etc/GMT+12` まで。時差を ±24 時間まで選べたので、表せない範囲ではアップデートが止まる）。時差が 0 で PHP の時間帯が `Asia/Tokyo` なら `Asia/Tokyo` にする（下の「時差が 0 で PHP の時間帯が `Asia/Tokyo` でない」は選ばせる）。決めた名前は、既定と同じ `Asia/Tokyo` でも `site_timezone` の行に保存する（どの時間帯で動くかを DB の行で決め、PHP の環境が変わっても揺れないようにする）。`server_offset_time` の行が無いサイト（システム設定を一度も保存していないサイト）は移し替えない。`extra.config.php` などで `Asia/Tokyo` 以外の時間帯にしていたなら、アップデートのあとにシステム設定の「サイトのタイムゾーン」で選び直す。地域の名前（`Asia/Seoul` など）が要るときは、設定画面で選び直す。
 
 - 行が無くなるので `[(server_offset_time)]` は空、`config('server_offset_time')` は null。`time() + config('server_offset_time')` のような足し算は 0 を足すだけで、時間帯の側でサイトの時刻になるので、そのままで正しい時刻になる。拡張で時差を足していたなら外してよい
 - 時差のあったサイトで、`[*pub_date:date*]` などの修飾子、日付の TV、Ditto の RSS の日時が、正しいサイトの時刻で出る。`[*createdon*]` など修飾子なしの表示と Ditto の一覧の日付は今と同じ。時差 0 のサイトは何も変わらない
 - 時間帯として表せない組み合わせ（PHP の時間帯が `Asia/Tokyo` のまま時差 +9 で UTC+18 になる、`Asia/Tokyo` で +6〜+8・+10 以上、30 分単位の時間帯に時差を足したもの など）は、アップデーターのオプションの画面で直し方を選ぶ（判定は `EvoOffsetTimezone::nameFor()`）。既定は「予約の日時は動かさない」（時差は二重に足されていたとみなし、入力した日時のとおりに公開する）。もう一つは「予約の日時から時差を引く」（これまで実際に公開されていた時刻を保つ）。画面には、いちばん近い予約がそれぞれ何時に動くかを出す（`EvoOffsetTimezone::nearestSchedules()`）。決まりは 1 つで、直し方ごとのずらす量（動かさないは 0、引くは時差）を使い、元の値で「今 + ずらす量」の時刻の予約の条件（`EvoPublishSchedule::columns()`）を満たす列のうち、いちばん小さい値からずらす量を引いた日時にする。動いたあとの値で今の条件を見るのと同じなので、公開終了が先に過ぎて片方では動かない予約もある（動く予約が無い直し方は「予約なし」）。日時が今以前なら「アップデートの直後」と出す。時刻を過ぎた予約は、アップデートのあと最初のアクセスで反映される（`assets/docs/cache-mechanism.md` の「TTL と失効」）。PHP が `Asia/Tokyo` で時差 +9 のサイトは、1.3.0J までは入力した日時のとおりに保存し、表示と予約の判定にだけ時差を足していたので、予約が 9 時間早く公開されていた。CLI（`php evo.php migrate`）では止まり、選べる直し方（`--offset-timezone=keep`・`--offset-timezone=shift`）と、いちばん近い予約が動く日時を出す。値を付けて流し直す
 - 時差が 0 で PHP の時間帯が `Asia/Tokyo` でない（`UTC` など）ときも、アップデーターのオプションの画面で選ぶ（判定は `EvoOffsetTimezone::resolve()`。#2048）。PHP の時間帯は `php.ini` の置き方や SAPI（CGI・モジュール・CLI）で変わり、`UTC` は `date.timezone` が無いときの PHP の既定値なので、サイトがその時間帯で動いていた証拠にならない。選ぶのは「`Asia/Tokyo`（日本時間）にする」（既定）と「PHP の時間帯にする」で、それぞれの今の時刻を並べて出す。`UTC` に限らず `Asia/Tokyo` 以外のすべてで選ばせるのは、どの名前もアップデーターを動かした PHP の環境の値で、確かさが同じため。CLI（`php evo.php migrate`）では止まり、選べる直し方（`--offset-timezone=tokyo`・`--offset-timezone=php`）を出す。値を付けて流し直す。1.3.0J までのアップデーターは、この組み合わせで PHP の時間帯をそのまま保存していた（共用サーバーで公開フォルダーの `php.ini` が `date.timezone` を外し、`UTC` が保存されて時刻が 9 時間ずれた例がある）
-- グローバル設定の「サイトのタイムゾーン」の欄の説明に、`site_timezone` と、ふだんの PHP の時間帯（サイトのタイムゾーンに切り替える前のもの）が違うときだけ、PHP の時間帯と今の時刻を続けて出す。上のように意図しない値が保存されたサイトが気づけるようにするため。意図して違う時間帯にしているなら、そのままでよい
+- システム設定の「サイトのタイムゾーン」の欄の説明に、`site_timezone` と、ふだんの PHP の時間帯（サイトのタイムゾーンに切り替える前のもの）が違うときだけ、PHP の時間帯と今の時刻を続けて出す。上のように意図しない値が保存されたサイトが気づけるようにするため。意図して違う時間帯にしているなら、そのままでよい
 - 下書きの中身（`site_revision.content` にシリアライズした `pub_date`・`unpub_date` とチェックサム）も、同じく時差を引く。採用・復元で `site_content` に書き戻されるため
 - アップデートが途中で止まっても、やり直すと続きから進む（二重に引かない）
 - 戻せない値: 保存のたびにずれた予約の日時と、過去に予約公開した文書の公開日時（`publishedon`）。「公開日を自動で入れる」（`auto_pub_date`）で入った過去の公開日（`pub_date`。公開した本当の時刻が入っていた）も、時差を引くので、その分早く表示される（予約の動きには影響しない。`publishedon` はそのまま）
@@ -258,7 +258,7 @@ Issue: #677
 
 ### xhtml_urls（XHTML形式のURL）
 
-グローバル設定 `xhtml_urls`（画面の「XHTML形式のURL」）を消した。警告: なし。`makeUrl()` は設定に関わらず生の URL（`&` のまま）を返し、HTML に出す `[~ ~]` の置き換えだけが `&` を `&amp;` にする。エイリアスは、いつも `urlencode()` する（今の「はい」の書き方）。アップデートのマイグレーション（`20261202_180000_remove_xhtml_urls_setting`）が `xhtml_urls` の行を消す。行が無くなるので `[(xhtml_urls)]` は空、`config('xhtml_urls')` は null。
+システム設定 `xhtml_urls`（画面の「XHTML形式のURL」）を消した。警告: なし。`makeUrl()` は設定に関わらず生の URL（`&` のまま）を返し、HTML に出す `[~ ~]` の置き換えだけが `&` を `&amp;` にする。エイリアスは、いつも `urlencode()` する（今の「はい」の書き方）。アップデートのマイグレーション（`20261202_180000_remove_xhtml_urls_setting`）が `xhtml_urls` の行を消す。行が無くなるので `[(xhtml_urls)]` は空、`config('xhtml_urls')` は null。
 
 - 既定の「はい」のサイト: `[~2?a=1&b=2~]` は今と同じ `index.php?id=2&amp;a=1&amp;b=2`。日本語のエイリアスの URL も今と同じ `news/%E6%96%B0%E3%82%B5….html`
 - 「いいえ」にしていたサイト: `href` の書き方が変わる。`[~2?a=1&b=2~]` が `&` から `&amp;` に、日本語のエイリアスが `news/新サービス.html` から `news/%E6%96%B0%E3%82%B5….html` の形になる。どちらの書き方でも同じ文書が開く（ブラウザーの動きは変わらない）。WebLogin のフォームの `action` も `&amp;` になる
@@ -271,7 +271,7 @@ PR・Issue: #1789
 
 ### fe_editor_lang（フロントエンドエディターの言語）
 
-グローバル設定 `fe_editor_lang`（画面の「フロントエンドエディターの言語」）を消した。警告: なし。読んでいたのは1.1 系まで同梱していた旧 TinyMCE 3（`assets/plugins/tinymce/`。上書きで更新したサイトには残る）だけで、TinyMCE 7 は管理画面の言語（`manager_language`）を使う。アップデートのマイグレーション（`20261214_200000_remove_fe_editor_lang_setting`）が `fe_editor_lang` の行を消す。行が無くなるので `[(fe_editor_lang)]` は空、`config('fe_editor_lang')` は null。
+システム設定 `fe_editor_lang`（画面の「フロントエンドエディターの言語」）を消した。警告: なし。読んでいたのは1.1 系まで同梱していた旧 TinyMCE 3（`assets/plugins/tinymce/`。上書きで更新したサイトには残る）だけで、TinyMCE 7 は管理画面の言語（`manager_language`）を使う。アップデートのマイグレーション（`20261214_200000_remove_fe_editor_lang_setting`）が `fe_editor_lang` の行を消す。行が無くなるので `[(fe_editor_lang)]` は空、`config('fe_editor_lang')` は null。
 
 - TinyMCE 3 を入れたままのサイトは、フロントエンドのエディターが英語になる
 - `config('fe_editor_lang')` を読むスニペット・プラグインは、値が null になるので、`manager_language` など別の値に置き換える
@@ -378,7 +378,7 @@ PR・Issue: #1743
 | --- | --- | --- |
 | 自分で作った、または権限を変えたロールがある | 要る権限の無い組み合わせは外れる（例: 文書の編集が無いのに保存・削除、文書の削除が無いのにごみ箱を空にする、エレメントの作成・保存があって編集が無い、ロールの表示が無いのに保存）。続けて使う権限は、要る権限も付けておく | 設定の確認とシステムログ |
 | モジュールの実行の権限だけのロール（既定の投稿担当者など）の利用者が、モジュール管理の画面を開いている | 開けなくなる。続けて開くなら、モジュールの作成か編集の権限を付ける | なし |
-| 管理者でない人が、ロール・利用者・グローバル設定を管理している（古いサイトの Publisher など） | 管理者の利用者でログインできることを確かめる。担当者は、自分の権限に収まるロールと利用者だけを扱えるようになる。続けて任せる利用者のロールと同じ権限を担当者のロールに付けるか、管理者が行う | なし |
+| 管理者でない人が、ロール・利用者・システム設定を管理している（古いサイトの Publisher など） | 管理者の利用者でログインできることを確かめる。担当者は、自分の権限に収まるロールと利用者だけを扱えるようになる。続けて任せる利用者のロールと同じ権限を担当者のロールに付けるか、管理者が行う | なし |
 | グループ管理機能を使い、「ロールの保存」の権限を持つ管理者でないロールがある | そのロールは文書グループに絞られる。全部の文書を扱わせるなら管理者にし、一部でよければユーザーグループに所属させる | 設定の確認とシステムログ（ロールの表示の権限が無いロールは「ロールの保存」が外れるので、権限を外した知らせのほうに出る） |
 
 設定の確認の知らせは、ロールを開ける人にだけ出る。システムログは `php evo.php log:search "Removed role permissions" --level=warning` と `php evo.php log:search "limited by document groups" --level=warning` で確かめる。
@@ -418,7 +418,7 @@ PR・Issue: #1357
 - 変わるのは、`save_role`・`save_user`・`new_user`・`delete_user`・`settings` を持ち、管理者でないロールの利用者。新規インストールの既定のロールにこの組み合わせは無い。古いサイトの Publisher（id 3）は `save_user`・`settings` を持つので当たる。例: Publisher は、Publisher・Editor・投稿担当者の利用者を作成・変更・削除できるが、ウェブマスターを付けることと、ウェブマスターの利用者の変更・削除はできない
 - ロール: 自分のロールと、自分の持たない権限を含むロールは保存・削除できない（画面は開け、ボタンが出ない）。ほかのロールと新規のロールには、自分の持たない権限を付けられない
 - 利用者: 自分の持たない権限を含むロールは付けられず、そのロールの利用者は変更・削除できない（一覧の右クリックの「削除」は押せない）。一覧の「削除」は、自分の行でも押せない
-- 自分のロール・ユーザーグループの所属・「許可するリソース」は変えられない（管理者に頼む）。グローバル設定の「グループ管理機能を使用」（`use_udperms`）は切り替えられない
+- 自分のロール・ユーザーグループの所属・「許可するリソース」は変えられない（管理者に頼む）。システム設定の「グループ管理機能を使用」（`use_udperms`）は切り替えられない
 - アップデートのときの注意: 利用者の管理だけを任せる独自のロールは、文書の権限を持つロール（投稿担当者など）の利用者を作成・変更・削除できなくなる。続けて任せるには、管理者がロールの編集画面で、担当者のロールに、扱う利用者のロールと同じ権限を足す（担当者も同じ操作ができるようになる）。足したくないときは、その利用者の管理は管理者が行う
 
 PR・Issue: #1357
@@ -609,7 +609,7 @@ PR・Issue: #2228
 
 アップデートで移すもの:
 
-- マイグレーション `20261214_100000_rename_language_setting_values` が、`manager_language` の値を、グローバル設定（`system_settings`）とユーザーごとの設定（`user_settings`）の両方で移す。`japanese-utf8`・`japanese-euc` は `ja`、`english` は `en`（大文字・小文字は区別しない）。`japanese-euc` は 1.0.x が配布した日本語のファイルで、今は読めずに英語になっていた
+- マイグレーション `20261214_100000_rename_language_setting_values` が、`manager_language` の値を、システム設定（`system_settings`）とユーザーごとの設定（`user_settings`）の両方で移す。`japanese-utf8`・`japanese-euc` は `ja`、`english` は `en`（大文字・小文字は区別しない）。`japanese-euc` は 1.0.x が配布した日本語のファイルで、今は読めずに英語になっていた
 - マイグレーション `20261214_110000_remove_old_language_files` が、旧い名前のファイル（上の表の旧）を消す。外から入れた言語ファイル（`german.inc.php` など）は消さない
 - 移さないもの: ほかの値（外から入れた `german` など）は書き換えず、システムログに警告を残す。管理画面は英語になるので、言語ファイルを `de.php` のように改名し、`language_name` を足してから、設定で選び直す。文書・チャンク・テンプレートに書いた `` &language=`japanese-utf8` `` と、要素の「プロパティ」に選んだ `language` の値も書き換えない（下の書き換え方）
 - アップデートの途中（新しいファイルを置いてから、マイグレーションが値を移し終わるまで）は、設定の値がまだ旧い名前のまま。この間に出る 2 つの画面（公開側の「アップデート中」の表示と、管理画面のアップデート待ちの表示）だけは、旧い名前を `ja`・`en` に読み替えて日本語のまま出す（`manager/includes/update_guard.php` の `evo_update_pending_lexicon()`）。読み替えはこの 2 画面の中だけで、マイグレーションのあとは使われない。ほかの画面（ログイン画面など）は、移し終わるまで英語になる
@@ -636,7 +636,7 @@ PR・Issue: #2144
 | `#Button1`（保存・更新・編集のボタンの `li` の id） | `li.primary`（`<li class="primary">`） | 主ボタンの色は共通の CSS（`common/forms.css`）が `li.primary a` で付ける。外のテーマが `#Button1 a` で色を付けていたら、その色は消える。`.actionButtons li.primary a` に書き換える。モジュールの「閉じる」のボタン（DocManager の `main.tpl`）は主ボタンではなくなった |
 | `select#stay`（保存後の動作の選択欄の id。`name="after_save"` は同じ） | `#after_save` | 本体の変更検知（`header.inc.php`）が、この欄を除いている。外の JS・CSS が `#stay` で選んでいたら `#after_save` か `select[name="after_save"]` にする |
 | `.searchtext`（一覧・ユーザー管理の検索欄の class） | `.list-search` | 外のテーマが `.searchtext` に高さなどを付けていたら、`.list-search` に書き換える |
-| `.settings`（グローバル設定・要素のプロパティ・プラグインの設定、ユーザー編集・パスワード変更、書き出しの表の class） | `.settings-table`（グローバル設定・ユーザーごとの設定・要素のプロパティ・プラグインの設定。TinyMCE 7 の設定の表も）、`.user-edit-table`（ユーザー・ウェブユーザーの編集、パスワード変更）、`.export-table`（サイトの書き出し） | 全幅・点線・見出しの幅などは、3 つの class に同じ CSS を当てているので、見た目は同じ。外のテーマが `.settings` で規則を足していたら、対象の表の class に書き換える。プラグインがイベント（`OnInterfaceSettingsRender` など）で `<table class="settings">` を出していると、全幅・行の間の点線・見出しの幅などが当たらなくなるので、`settings-table` に書き換える。`manager_welcome_tpl` などの外のテンプレートで表を作るときも同じ |
+| `.settings`（システム設定・要素のプロパティ・プラグインの設定、ユーザー編集・パスワード変更、書き出しの表の class） | `.settings-table`（システム設定・ユーザーごとの設定・要素のプロパティ・プラグインの設定。TinyMCE 7 の設定の表も）、`.user-edit-table`（ユーザー・ウェブユーザーの編集、パスワード変更）、`.export-table`（サイトの書き出し） | 全幅・点線・見出しの幅などは、3 つの class に同じ CSS を当てているので、見た目は同じ。外のテーマが `.settings` で規則を足していたら、対象の表の class に書き換える。プラグインがイベント（`OnInterfaceSettingsRender` など）で `<table class="settings">` を出していると、全幅・行の間の点線・見出しの幅などが当たらなくなるので、`settings-table` に書き換える。`manager_welcome_tpl` などの外のテンプレートで表を作るときも同じ |
 | `.inputBox`（欄の幅をそろえる class） | `.field-fixed-width` | ユーザー・ウェブユーザーの編集、パスワード変更、リソース・要素の編集の欄などに付く。外のテーマ・モジュールが `.inputBox` の幅を決めていたら書き換える。ヘルパー `input_text_tag()`・`select_tag()`・`textarea_tag()` の既定の class も `inputBox` から `field-fixed-width` に変わった（`class` を渡せば従来どおりその値）。プラグインが `class="inputBox"` を出していると、幅の規則は当たらなくなる。移動先の `hidden` 欄と、ファイルブラウザのチェックボックスからは、効かない class を外した |
 | `.split`（編集画面の区切りの線） | `.form-divider` | 変数 `--split-display` は変えない（見せないテーマは `none`）。外のテーマが `.split` に規則を足していたら書き換える。ManagerManager のウィジェット（`mm_movefieldstotab`）・DocManager が出す区切りも `.form-divider` |
 | `.wm_buttons`・`.wm_button`・`a.hometblink`（ダッシュボードのボタン） | `.dashboard-buttons`・`.dashboard-button`・`a.dashboard-link` | 外のテーマの `welcome.tpl`・`welcome.php`（`manager_welcome_tpl` で差し替えたもの）が古い名前を出していると、共通の CSS が当たらなくなる。名前の色の変数 `--dashboard-link-color`・`--dashboard-link-hover-color` は変えない。ボタンは `.dashboard-buttons` の一定幅のグリッドに並ぶ（float や margin での配置は要らない） |
@@ -702,13 +702,13 @@ PR・Issue: #1893
 
 ### 管理画面のメニューの設定（topmenu_*）
 
-グローバル設定 `topmenu_site`・`topmenu_element`・`topmenu_security`・`topmenu_user`・`topmenu_tools`・`topmenu_reports`（画面の「管理画面」タブの小見出し「メニュー」）を消した。警告: システムログ（独自の値にしていたサイトだけ。`php evo.php log:search "topmenu" --level=warning`）。上のメニュー（タブと項目の 2 段）も無くし、ヘッダーを 1 段にした（下の「上のメニュー」）。項目は今までどおり、権限で出し分ける。
+システム設定 `topmenu_site`・`topmenu_element`・`topmenu_security`・`topmenu_user`・`topmenu_tools`・`topmenu_reports`（画面の「管理画面」タブの小見出し「メニュー」）を消した。警告: システムログ（独自の値にしていたサイトだけ。`php evo.php log:search "topmenu" --level=warning`）。上のメニュー（タブと項目の 2 段）も無くし、ヘッダーを 1 段にした（下の「上のメニュー」）。項目は今までどおり、権限で出し分ける。
 
-消したもの: 設定 6 つ（`default.config.php` の既定値・グローバル設定の小見出し「メニュー」・保存の処理）、言語キー `settings_section_menu`・`topmenu_items_title`・`topmenu_items_message`、`menu.php` の関数 `buildMenu()`。アップデートのマイグレーション（`20261219_100000_retire_topmenu_settings`）が 6 つの行を値を問わず消し、システムログに `Removing retired setting topmenu_…` と元の値（`value`）を残す。これまでの既定値（過去の既定値を含む）のままだったサイトは情報、利用者が変えていた値（空を含む）は警告。行が無くなるので、`config('topmenu_site')` などは null、`[(topmenu_site)]` は空になる。
+消したもの: 設定 6 つ（`default.config.php` の既定値・システム設定の小見出し「メニュー」・保存の処理）、言語キー `settings_section_menu`・`topmenu_items_title`・`topmenu_items_message`、`menu.php` の関数 `buildMenu()`。アップデートのマイグレーション（`20261219_100000_retire_topmenu_settings`）が 6 つの行を値を問わず消し、システムログに `Removing retired setting topmenu_…` と元の値（`value`）を残す。これまでの既定値（過去の既定値を含む）のままだったサイトは情報、利用者が変えていた値（空を含む）は警告。行が無くなるので、`config('topmenu_site')` などは null、`[(topmenu_site)]` は空になる。
 
 - 独自の値にしていたサイト: アップデートのあとは本体の並びになる。値から外して隠していた項目（「エクスポート」「ウェブユーザー」など）は、その権限があれば出る。隠したい項目は、ロールの権限で外す
 - モジュールの名前をタブの値に書いていたサイト: そのモジュールは、サイドバーのモジュールの区画に出る
-- アップデートの前に開いていたグローバル設定の画面から保存すると、`topmenu_*` の行が戻ることがある。どのコードも読まないので、メニューには効かない（`core-issues.md` の「グローバル設定の保存が、送られたキーをすべて保存する」）
+- アップデートの前に開いていたシステム設定の画面から保存すると、`topmenu_*` の行が戻ることがある。どのコードも読まないので、メニューには効かない（`core-issues.md` の「システム設定の保存が、送られたキーをすべて保存する」）
 
 PR・Issue: #2287
 
@@ -731,14 +731,14 @@ PR・Issue: #2287
 | リソース・ウェブリンクの追加 | リソースツリーの上のボタン |
 | エレメントの管理・カテゴリー | 縦の帯の「エレメント」 |
 | モジュール・モジュール管理 | 縦の帯の「モジュール」 |
-| サイトをリフレッシュ、ユーザー・ロール・グループの管理、バックアップ・エクスポート・ロックを解除・グローバル設定、レポート | ヘッダーの「システム」 |
+| サイトをリフレッシュ、ユーザー・ロール・グループの管理、バックアップ・エクスポート・ロックを解除・システム設定、レポート | ヘッダーの「システム」 |
 | プロフィール・パスワード変更・ヘルプ・ログアウト | 右上のユーザー名のメニュー |
 
 - 外のテーマ・プラグイン・モジュールが選んでいれば効かなくなるもの
     - HTML の id・class: `#nav`・`#Navcontainer`・`limenu<番号>`・`menu<番号>`・`ul.subnav`・`#topbar`・`#supplementalNav`・`.supplementalNav__*`・`#menuSplitter`・`form[name="menuForm"]`（`#topMenu` は残る）
     - CSS の変数: `--subnav-*`・`--supplemental-nav-*` と、`--topnav-*` のうち `theme-variables.md` の「ヘッダー」に無いもの
     - JS: `top.mainMenu` の `removeLocks()`・`showWin()`・`initMenuState()`、グローバル関数 `NavToggle()`
-- `manager_menu_height`（テーマの `config.php` とグローバル設定の値）は読まない。高さは `shell.css` が決める
+- `manager_menu_height`（テーマの `config.php` とシステム設定の値）は読まない。高さは `shell.css` が決める
 - 言語キー: `user` を消した。`users`・`resources_list` は値を変えた（英語は `Security` → `Users` など）。`system_menu` を足した。画面の名前のキーは、英語の名前に合わせて次のように改名した（コマンドパレットがキーでも探すため。古いキーは残さない）。メニューの表示名を言語ファイルの上書きなどで変えていたサイトや、`$_lang` で読んでいたモジュールは、新しい名前で書き直す
 
 | 前のキー | 1.4 のキー |
@@ -752,12 +752,14 @@ PR・Issue: #2287
 | `manager_permissions`・`web_permissions`（値も `User Groups`・`Web User Groups` に変えた） | `user_groups`・`web_user_groups` |
 | `bk_manager` | `backup_restore` |
 | `export_site` | `export_static_html` |
-| `edit_settings` | `system_settings` |
+| `edit_settings`・`settings_title` | `system_settings` |
 | `eventlog_viewer` | `system_log`（前からあるキー） |
 | `view_logging` | `manager_actions` |
 | `view_sysinfo` | `system_info` |
 
 1.4 の開発中に足した `menu_site_schedule`・`tmplvar_list` は、`publishing_schedule`・`template_variable_list` にした。権限の名前（`bk_manager` など）は変えていない。
+
+画面の名前「グローバル設定」（英語は `Configuration`・`System configuration`）は「システム設定」（`System Settings`）に変えた。画面の番号（`a=17`）と設定のキーは変わらない。
 
 - 項目を足す入口（イベント）は無い。独自の画面は、モジュールにするとモジュールの区画に出る
 
@@ -831,7 +833,7 @@ PR・Issue: #2341
 - `EvoSqlParser::intoDB()` は SQL のファイルの絶対パスを受け取る（ファイル名だけを渡すと `install/sql/` から読む動きは無い）
 - `convert2utf8mb4` の `getPlan()`・`getTargetTables()` と `convert2innodb` の `getTablesToConvert()` は無い。`EvoSetup::utf8mb4Plan()`・`EvoMigrator::coreTables()`・`EvoMigrator::nonInnodbCoreTables()` を使う
 - `EvoInnodbConverter::tableProgress()` の `unavailable_reason` は、文言ではなく理由のコード（`privilege`・`disabled`・`stages`）を返す
-- 上書きで更新したサイトに古い場所のファイル（上の表の前の場所のうち `install/convert2innodb.php` を除く 5 つ。1.3.x までが配布した）が残っていれば、アップデートのマイグレーション（`20261221_100000_remove_install_setup_files`）が消す。`install/` のほかのファイルには触らない。消せなかったときはアップデートを止めず、システムログに警告を残し、グローバル設定の確認の「残っているファイル」に出す。`install/tpl/config.inc.tpl` を手で書き換えていたサイトでも消える（書き換えは、これまでも配布物の上書きで消えていた）
+- 上書きで更新したサイトに古い場所のファイル（上の表の前の場所のうち `install/convert2innodb.php` を除く 5 つ。1.3.x までが配布した）が残っていれば、アップデートのマイグレーション（`20261221_100000_remove_install_setup_files`）が消す。`install/` のほかのファイルには触らない。消せなかったときはアップデートを止めず、システムログに警告を残し、システム設定の確認の「残っているファイル」に出す。`install/tpl/config.inc.tpl` を手で書き換えていたサイトでも消える（書き換えは、これまでも配布物の上書きで消えていた）
 
 PR・Issue: #2352
 
@@ -845,7 +847,7 @@ PR・Issue: #2352
 | `install/sql/default_settings_custom.sql` | `manager/includes/setup/default_settings_custom.sql` |
 | `install/sql/sample_data.sql` | `manager/includes/setup/sample_data.sql` |
 
-- 上書きで更新したサイトに古い場所のファイル（1.0.17J〜1.3.x が配布した）が残っていれば、アップデートのマイグレーション（`20261222_100000_remove_install_sql_files`）が消す。`install/` のほかのファイルには触らない。消せなかったときはアップデートを止めず、システムログに警告を残し、グローバル設定の確認の「残っているファイル」に出す
+- 上書きで更新したサイトに古い場所のファイル（1.0.17J〜1.3.x が配布した）が残っていれば、アップデートのマイグレーション（`20261222_100000_remove_install_sql_files`）が消す。`install/` のほかのファイルには触らない。消せなかったときはアップデートを止めず、システムログに警告を残し、システム設定の確認の「残っているファイル」に出す
 - `install/sql/default_settings_custom.sql` に手を入れて新規インストールの初期値を変えていたときは、同じ変更を `manager/includes/setup/default_settings_custom.sql` に入れ直す（古い場所のファイルは、アップデートで消える）
 
 PR・Issue: #485

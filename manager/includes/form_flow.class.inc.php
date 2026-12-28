@@ -181,7 +181,7 @@ final class EvoFormFlow
     }
 
     /**
-     * 選択欄で初めに選ぶ保存後の行き先。グローバル設定 after_save_default（stay か close。既定値は default.config.php）。
+     * 選択欄で初めに選ぶ保存後の行き先。システム設定 after_save_default（stay か close。既定値は default.config.php）。
      * 「次の作成」は選択肢に出ない画面があるので、既定にしない
      */
     public static function defaultAfterSave(): string
@@ -239,7 +239,7 @@ final class EvoFormFlow
         header('Location: ' . self::afterSaveUrl($kind, $id, $afterSave, $extra));
     }
 
-    /** 「保存しました」の知らせを積む。行き先を自分で決める保存（文書・下書き・グローバル設定・プロフィール）は、移る前にこれを呼ぶ */
+    /** 「保存しました」の知らせを積む。行き先を自分で決める保存（文書・下書き・システム設定・プロフィール）は、移る前にこれを呼ぶ */
     public static function noticeSaved(): void
     {
         manager()->notice(lang('notice_saved'));

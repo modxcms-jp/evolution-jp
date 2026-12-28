@@ -134,7 +134,7 @@ function sectionContent()
 }
 
 /**
- * TV をメインタブの本文の下（#tv_body）に出すか。0 なら TV のタブ（#tabTVs）に出す（グローバル設定の tvs_below_content）
+ * TV をメインタブの本文の下（#tv_body）に出すか。0 なら TV のタブ（#tabTVs）に出す（システム設定の tvs_below_content）
  */
 function tvsBelowContent()
 {

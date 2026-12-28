@@ -11,7 +11,7 @@
  * 対象の条件は legacyTemporaryLoginLockSqlCondition()（manager/includes/helpers.php）で、マイグレーションの前のログインと共有する。
  * blockeduntil と失敗回数はそのまま残すので、期限内の一時ロックは期限まで続く。
  * 管理者が付けたブロックがたまたま同じ形のときは、見分けられないので外れる。
- * failed_login_attempts はグローバル設定の値を使う（ユーザーごとに変える画面は無い）。
+ * failed_login_attempts はシステム設定の値を使う（ユーザーごとに変える画面は無い）。
  * 外した行は、表ごとに internalKey の一覧をシステムログに残す。
  *
  * ログインの処理（legacyLoginLockMigrationId()）がこの ID を見て、記録が無いあいだだけ同じ条件で本人の行を外す。

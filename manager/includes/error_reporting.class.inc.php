@@ -2,15 +2,15 @@
 
 /**
  * エラー報告の段階の一覧・表示名・エラーのマスク（SSOT）。
- * グローバル設定（error_reporting）は段階だけ、スニペット・プラグインは先頭に「グローバル設定を継承」（inherit）が付く。
+ * システム設定（error_reporting）は段階だけ、スニペット・プラグインは先頭に「システム設定を継承」（inherit）が付く。
  * 公開側（DocumentParser）も読むので、言語ファイルを使うのは表示名のメソッド（levelOptions・radios）だけにする
  */
 final class EvoErrorReporting
 {
-    /** グローバル設定に従う（エレメントの画面だけの選択肢） */
+    /** システム設定に従う（エレメントの画面だけの選択肢） */
     const INHERIT = 'inherit';
 
-    /** グローバル設定が未設定・不正なときの段階 */
+    /** システム設定が未設定・不正なときの段階 */
     const DEFAULT_LEVEL = '1';
 
     /**
@@ -32,7 +32,7 @@ final class EvoErrorReporting
     }
 
     /**
-     * グローバル設定の選択肢 [値 => 表示名]
+     * システム設定の選択肢 [値 => 表示名]
      */
     public static function levelOptions(): array
     {
@@ -71,10 +71,10 @@ final class EvoErrorReporting
     }
 
     /**
-     * 実行するエレメントの段階を決める。許さない値は継承として扱い、継承はグローバル設定の値（不正なら既定）に従う
+     * 実行するエレメントの段階を決める。許さない値は継承として扱い、継承はシステム設定の値（不正なら既定）に従う
      *
      * @param mixed  $requested     エレメントの error_reporting の値
-     * @param string $globalSetting グローバル設定の error_reporting
+     * @param string $globalSetting システム設定の error_reporting
      */
     public static function resolve($requested, string $globalSetting): array
     {

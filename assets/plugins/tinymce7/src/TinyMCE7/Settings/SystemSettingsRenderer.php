@@ -21,7 +21,7 @@ final class SystemSettingsRenderer
     {
         $isSystemSettingsScreen = $this->isSystemSettingsScreen();
         // ユーザー設定画面では、表示中の管理者ではなく編集中のユーザーの値を出す。
-        // 未設定の欄は空（グローバル設定を使用）のまま保存され、user_settings に入らない
+        // 未設定の欄は空（システム設定を使用）のまま保存され、user_settings に入らない
         $preferences = $this->preferences
             ?? new PreferenceResolver(null, $isSystemSettingsScreen ? null : $this->editedUserSettings());
 
@@ -58,7 +58,7 @@ final class SystemSettingsRenderer
         $html = [];
         $cssUrl = site_asset(MODX_BASE_URL . 'assets/plugins/tinymce7/css/tinymce7.settings.css');
         $html[] = '<link rel="stylesheet" type="text/css" href="' . hsc($cssUrl) . '">';
-        // グローバル設定では、functions.js が「リッチテキストエディターの使用」の切り替えで出し入れする
+        // システム設定では、functions.js が「リッチテキストエディターの使用」の切り替えで出し入れする
         $html[] = '<table id="editorRow_TinyMCE7" class="settings-table" data-show-if="use_editor=1">';
         $html[] = '  <tr>';
         $html[] = '    <th colspan="2" class="tinymce7-settings__header"><h4 class="tinymce7-settings__title">' . hsc($this->t('tinymce7_settings_header', 'TinyMCE 7')) . '</h4></th>';
@@ -251,7 +251,7 @@ final class SystemSettingsRenderer
     }
 
     /**
-     * 表示する・表示しないを選ぶ行。ユーザー設定画面では「グローバル設定を使用」を先頭に足す
+     * 表示する・表示しないを選ぶ行。ユーザー設定画面では「システム設定を使用」を先頭に足す
      */
     private function visibilityRow(string $fieldId, string $current, string $label, string $description, bool $isSystemSettingsScreen): array
     {

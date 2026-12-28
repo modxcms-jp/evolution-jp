@@ -1,4 +1,4 @@
-# グローバル設定の拡張
+# システム設定の拡張
 
 新しいシステム設定を追加する際の手順。
 
@@ -61,12 +61,12 @@
 - `userDesc`: user・profile のときの説明（`desc` の代わり）
 - タブの `eventScope`: そのタブの `event` を呼ぶ画面の配列（既定は `['system']`）。エディターのタブだけ `['system', 'user', 'profile']`（`OnInterfaceSettingsRender` の欄をユーザー画面にも出す）
 
-user・profile の描き方（グローバル設定との違い）:
+user・profile の描き方（システム設定との違い）:
 
-- その scope の行だけを、グローバル設定と同じタブ名・小見出し・順で出す。行の無い小見出しとタブは出さない
+- その scope の行だけを、システム設定と同じタブ名・小見出し・順で出す。行の無い小見出しとタブは出さない
 - 条件の行（`showIf`）は、システム設定の値で初めから出すか隠すかだけを決め、切り替えはしない。小見出しの行がすべて隠れるときは小見出しと表も隠し、タブの中がすべて隠れるときはタブの見出しも隠す。行は送るために残す（JS が動かず `changed_settings` が届かないときは、保存は送られた値から作り直すので、送らないと設定が消える）
-- `select` の先頭に「システム設定に従う」（値は空）を足し、空の値を `default` で補わない。`path` 型は既定値の表示とリセットの無い文字の欄になる。`options` が `null` を返すとき、グローバル設定は欄を出さないが、ユーザー画面は `fallbackOptions`（`which_editor` は `none`）を選択肢にして欄を残す
-- 表には `class="settings-table user-scope"` が付く（グローバル設定の表は `class="settings-table"`）。文字の欄の幅（250px）は、どちらも `theme-base.css` の `.settings-table td input[type=text]` が決める（幅を変えたい行は `attr`・`userAttr` に `style` を書く）
+- `select` の先頭に「システム設定に従う」（値は空）を足し、空の値を `default` で補わない。`path` 型は既定値の表示とリセットの無い文字の欄になる。`options` が `null` を返すとき、システム設定は欄を出さないが、ユーザー画面は `fallbackOptions`（`which_editor` は `none`）を選択肢にして欄を残す
+- 表には `class="settings-table user-scope"` が付く（システム設定の表は `class="settings-table"`）。文字の欄の幅（250px）は、どちらも `theme-base.css` の `.settings-table td input[type=text]` が決める（幅を変えたい行は `attr`・`userAttr` に `style` を書く）
 - ユーザー画面では `functions.js` を読まないので、プラグインの出力の `data-show-if` は切り替わらない。TinyMCE 7 の表は `use_editor` が「いいえ」でも出る
 - `EvoSettingsForm::names($scope)` は、その scope の画面に出す設定キー（`user` は、管理ユーザーだけの「ユーザー」タブの行 `allow_manager_access`・`allowed_parents`・`allowed_ip`・`allowed_days` を含む。`scope` を `['user']` だけにした行）。ユーザー編集画面・プロフィールの保存（`save_user.functions.php` の `allowedSettingNames()`）は、これに、画面を表示したときにプラグインのイベントの出力から取った欄の名前（セッションの `pluginSettingNames.<scope>`）を足した名前だけをユーザー設定として受ける。一覧に無い名前の行は、保存しても消さずに残す
 - プラグインが JS で足した欄は、イベントの出力に無いのでユーザー設定に入らない。欄はイベントの HTML に書く
@@ -76,7 +76,7 @@ user・profile の描き方（グローバル設定との違い）:
 
 ## 4. 設定値の反映
 
-- **DB に行が無い設定**: 読み込み時（`DocumentParser::getSettings()`）に `default.config.php` の値で補われる。新規インストールも、設定を足した後の既存インストールも同じで、グローバル設定を保存しなくてよい
+- **DB に行が無い設定**: 読み込み時（`DocumentParser::getSettings()`）に `default.config.php` の値で補われる。新規インストールも、設定を足した後の既存インストールも同じで、システム設定を保存しなくてよい
 - **アップデーターは行を足さない**: 足すと、今後の既定の変更が届かなくなる（既定の値を書き写す目的では行を足さない）。例外は 2 つ。メールの文面は、言語ごとに違うため、行が無いときだけ入れる（「1. デフォルト値の定義」を参照）。既定値を変更するときは、既存のサイトの動作を維持するため、設定が存在しないサイトに従来の設定値を追加するマイグレーションを置く（例: `20261213_100000_keep_relative_link_tag_url.php` の `link_tag_url`）
 - 保存した値（空にした値も）は DB が優先される
 - **フレンドリー URL の `.htaccess`**: フレンドリー URL は標準なので、Web のインストーラー・アップデーター（`EvoSetup::ensureHtaccess()`）が、`.htaccess` が無いときは `sample.htaccess` から置く（IIS では置かない）。既にある `.htaccess` に書き換えの規則（`RewriteEngine`）が無いときは、`sample.htaccess` の目印（`# BEGIN MODX` 〜 `# END MODX`）で囲んだ部分を末尾に足し、それより前の行は変えない。本体が書き換えるのは目印の中だけで、目印の外に利用者が書いた規則には触らない。足せない（書き込めない・`sample.htaccess` が無い）ときは、結果の画面と設定の保存で、足すよう案内する。設定の保存（`save_settings.processor.php`）でも `friendly_urls` が `1` のときに置き、既にある `.htaccess` の `RewriteBase` を合わせる（目印があればその中だけ）。どちらも `manager/includes/htaccess.class.inc.php` の `EvoHtaccess::ensure()`。CLI の `php evo.php migrate`（と `system:upgrade`）は、`--base-url` でサイトの設置場所を渡したときだけ Web のアップデーターと同じ `EvoSetup::ensureHtaccess()` を通す（アップデート待ちでなくても通す）。渡さなければ書き換えず、無い・規則が無いときに警告だけを出す（`EvoHtaccess::state()`）。配布物の名前は `sample.htaccess` のまま（上書き展開で利用者の `.htaccess` を消さないため）。規則は `<IfModule mod_rewrite.c>` で囲まない（mod_rewrite が無いときに黙って 404 に落ちると、原因に気づけないため）
@@ -87,7 +87,7 @@ user・profile の描き方（グローバル設定との違い）:
 
 | タブの id | タブ名（言語キー） | 小見出し（`settings_section_*`） | 末尾のイベント |
 | --- | --- | --- | --- |
-| `settingsTabUser` | ユーザー（`settings_users`）。管理ユーザーの新規（`a=11`）と編集（`a=12`）、Web ユーザーの新規（`a=87`）と編集（`a=88`）の画面だけ。プロフィールとグローバル設定には出ない | なし | |
+| `settingsTabUser` | ユーザー（`settings_users`）。管理ユーザーの新規（`a=11`）と編集（`a=12`）、Web ユーザーの新規（`a=87`）と編集（`a=88`）の画面だけ。プロフィールとシステム設定には出ない | なし | |
 | `settingsTabSite` | サイト（`settings_site`） | 基本・URL・特別なページ・文字コードと時刻 | `OnSiteSettingsRender` |
 | `settingsTabResources` | リソース（`settings_resources`） | 新しいリソースの初期値・作成と編集 | |
 | `settingsTabCache` | キャッシュ（`settings_cache`） | なし | |
@@ -101,7 +101,7 @@ user・profile の描き方（グローバル設定との違い）:
 - ユーザー編集画面（`a=12`）とプロフィール（`a=74`）の設定のタブも、同じ定義から同じタブ名・小見出し・順で描く（`a=12` は管理画面・エディター・ファイル、`a=74` は管理画面・エディター）。行の書き方は「3. 設定画面への表示」の「ユーザー編集画面・プロフィールにも出す行」
 - 設定を足すときは、行の役割に合うタブと小見出しに置く。合うものが無ければ小見出しを足す（`settings_section_…` を日本語と英語の言語ファイルの両方に足す）
 - `OnSiteSettingsRender` はサイトのタブで 1 回だけ呼ぶ。プラグインの欄は同じフォームで送られ、同じ保存の処理で `system_settings` に入る
-- `showIf` の初めの表示はサーバーが行で決めるが、`functions.js` が読み込み時にも 1 回、ラジオの選択に合わせて `data-show-if` の要素を出し入れする。グローバル設定では、プラグインの出力（TinyMCE 7 の表など）も、`use_editor` が「いいえ」なら初めから隠れる（ユーザー画面は上の「ユーザー編集画面・プロフィールにも出す行」のとおり切り替わらない）
+- `showIf` の初めの表示はサーバーが行で決めるが、`functions.js` が読み込み時にも 1 回、ラジオの選択に合わせて `data-show-if` の要素を出し入れする。システム設定では、プラグインの出力（TinyMCE 7 の表など）も、`use_editor` が「いいえ」なら初めから隠れる（ユーザー画面は上の「ユーザー編集画面・プロフィールにも出す行」のとおり切り替わらない）
 
 ## 注意事項
 
@@ -114,7 +114,7 @@ user・profile の描き方（グローバル設定との違い）:
 
 ## 日時の扱い
 
-- DB に保存する日時と、日時の比較は、本当の時刻（UNIX 時間）で行う。表示と入力だけ、`site_timezone`（グローバル設定の「サイトのタイムゾーン」）のタイムゾーンで、PHP が変換する
+- DB に保存する日時と、日時の比較は、本当の時刻（UNIX 時間）で行う。表示と入力だけ、`site_timezone`（システム設定の「サイトのタイムゾーン」）のタイムゾーンで、PHP が変換する
 - 時差を足し引きするコードを書かない（旧 `server_offset_time` は廃止。`deprecations.md`）
 
 ## URL の扱い

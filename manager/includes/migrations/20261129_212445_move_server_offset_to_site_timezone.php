@@ -166,7 +166,7 @@ return static function (EvoMigrationHelper $m) {
 
     $m->log(
         'Not corrected: values already shifted by saving, and publishedon of documents published by schedule. '
-        . 'If site_timezone is an Etc/GMT form, choose a named region in the global settings.',
+        . 'If site_timezone is an Etc/GMT form, choose a named region in the System Settings.',
         ['offset' => $offset],
         2
     );

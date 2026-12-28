@@ -132,7 +132,7 @@ final class ManagerDashboardSiteCards
         }), 'id'));
         $labels = [
             'document' => 'resource', 'tmplvar' => 'tmplvars', 'element' => 'elements',
-            'web_user' => 'dashboard_web_user', 'settings' => 'settings_title', 'user' => 'dashboard_user',
+            'web_user' => 'dashboard_web_user', 'settings' => 'system_settings', 'user' => 'dashboard_user',
         ];
         $html = '';
         foreach ($changes as $change) {

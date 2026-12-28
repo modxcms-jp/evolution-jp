@@ -119,7 +119,7 @@ final class EvoElementPropertiesForm
         } else {
             $sections = [['title' => '', 'intro' => '', 'rows' => $leadingRows . self::readOnlyRows($info)]];
         }
-        // グローバル設定と同じ組み方: 小見出し（h3.settings-section）ごとに表（table.settings-table）を分ける。小見出しの無い行は見出しを出さない
+        // システム設定と同じ組み方: 小見出し（h3.settings-section）ごとに表（table.settings-table）を分ける。小見出しの無い行は見出しを出さない
         $body = '';
         foreach ($sections as $section) {
             if ($section['rows'] === '') {
@@ -466,7 +466,7 @@ final class EvoElementPropertiesForm
                     . ' value="' . hsc($text) . '">';
                 break;
             case 'list':
-                // 選択肢が少ないとき（はい・いいえなど）は、グローバル設定と同じラジオボタンにする
+                // 選択肢が少ないとき（はい・いいえなど）は、システム設定と同じラジオボタンにする
                 $control = self::usesRadio($definition)
                     ? self::radioControl($field, $options, $text, $default !== null)
                     : self::selectControl($controlId, $field, $options, $text, $default !== null);

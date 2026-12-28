@@ -721,7 +721,7 @@ function isTemporaryLoginLock($row)
  * マイグレーションの前のログイン（manager/processors/login.processor.functions.php）で同じ条件を使う。
  * 以前の版は失敗の直後に書くので、失敗回数は 1 以上。上限が 0 や空でも、期限のある blocked=1 をすべて対象にしない
  *
- * @param mixed $failedLoginAttempts グローバル設定 failed_login_attempts の値
+ * @param mixed $failedLoginAttempts システム設定 failed_login_attempts の値
  */
 function legacyTemporaryLoginLockSqlCondition($failedLoginAttempts)
 {

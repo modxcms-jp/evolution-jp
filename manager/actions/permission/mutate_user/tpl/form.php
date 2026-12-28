@@ -2,7 +2,7 @@
 require_once MODX_CORE_PATH . 'settings_form.class.inc.php';
 // 変えられない相手の画面は、保存・削除のボタンを出さない
 $canManage = $action !== 12 || manager()->canManageUser($userid);
-// 管理画面・エディター・ファイルのタブは、グローバル設定と同じ設定の定義から描く（ユーザーごとに変えられる行だけ）
+// 管理画面・エディター・ファイルのタブは、システム設定と同じ設定の定義から描く（ユーザーごとに変えられる行だけ）
 $settingsForm = new EvoSettingsForm(
     EvoSettingsForm::definition(),
     $user,
