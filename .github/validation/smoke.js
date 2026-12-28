@@ -3157,6 +3157,7 @@ function check(name, ok, detail = '') {
         const drawerBtn = page.locator('#evoActivityBar [data-sidebar-show="resources"]');
         await page.goto(config.manager + 'index.php?a=53');
         await waitForIdle(page);
+        // 本文の左は、縦の帯（44px）のすぐ隣。閉じているときのつまみの帯は、縦の帯があれば出さない
         const drawer = { wide: await drawerState() };
         await page.setViewportSize({ width: 900, height: 700 });
         await page.waitForFunction(() => document.body?.classList.contains('sidebar-drawer'));
@@ -3192,7 +3193,7 @@ function check(name, ok, detail = '') {
         await page.waitForFunction(() => document.body && !document.body.classList.contains('sidebar-drawer'));
         drawer.back = await drawerState();
         check('狭い幅のサイドバー: 本文に重ねて開き、外側・Esc・画面の移動で閉じ、広げると元に戻る',
-            drawer.start === 'closed:apart:58' && drawer.open === 'open:over:58'
+            drawer.start === 'closed:apart:44' && drawer.open === 'open:over:44'
             && [drawer.outside, drawer.escape, drawer.moved, drawer.picked].every(state => state === drawer.start)
             && drawer.pick === drawer.open && drawer.refused === drawer.open
             && drawer.wide.startsWith('open:apart') && drawer.back === drawer.wide, JSON.stringify(drawer));

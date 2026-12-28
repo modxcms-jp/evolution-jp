@@ -284,7 +284,7 @@ body.evo-shell.tree-animating > #evoTreeResizer {
 }
 
 /* 幅が狭いとき（sidebar.js が body に sidebar-drawer を付ける）は、サイドバーを本文に重ねて出す引き出しにする。
-   本文の位置は開閉で変えず、閉じているときの帯（14px）の分だけ右に置いたままにする */
+   本文の位置は開閉で変えず、閉じているときのつまみの帯（14px。縦の帯があるときは 0）の分だけ右に置いたままにする */
 body.evo-shell.sidebar-drawer {
     --shell-tree-rail-width: 14px;
     grid-template-columns: var(--shell-bar-width) var(--shell-tree-rail-width) minmax(0, 1fr);
@@ -311,6 +311,15 @@ body.evo-shell.sidebar-drawer > #evoSidebar {
 
 body.evo-shell.sidebar-drawer > #evoTreeResizer {
     z-index: 1020;
+}
+
+/* 縦の帯のアイコンで開けるので、閉じているときのつまみの帯は出さず、本文に幅を回す。縦の帯を出さないときは、つまみが唯一の入口なので残す */
+body.evo-shell.sidebar-drawer:has(> #evoActivityBar:not([hidden])) {
+    --shell-tree-rail-width: 0px;
+}
+
+body.evo-shell.sidebar-drawer.tree-hidden:has(> #evoActivityBar:not([hidden])) > #evoTreeResizer {
+    display: none;
 }
 
 /* 開いているあいだ、本文を覆う幕。押すと閉じる（sidebar.js）。本文の中の iframe の上でも押せるよう、要素の上に重ねる */
