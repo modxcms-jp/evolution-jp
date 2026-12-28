@@ -34,7 +34,7 @@
 ## 動作要件
 
 - Web サーバー (Apache / Nginx など)
-- PHP 7.4〜8.5（8.3 以降を推奨）
+- PHP 7.4〜8.6（8.3 以降を推奨）
 - PHP の拡張: mbstring（必須）、pdo_mysql（必須）、gd（推奨。無いと、ログイン時の画像認証（CAPTCHA）など画像まわりの処理に制限があります。`php evo.php health:check` も確認します）、exif（推奨。無いと、ファイルピッカーのサムネイルと大きさに写真の向きを反映しません）
 - 管理画面を開くブラウザー: popover に対応した今のブラウザー（Chrome・Edge 114 以降、Firefox 125 以降、Safari 17 以降）
 - MySQL 互換データベース (MySQL 5.7 以上 / MariaDB など)。テーブルは InnoDB を使います（MyISAM のテーブルが残るサイトは、アップデーターが変換します）

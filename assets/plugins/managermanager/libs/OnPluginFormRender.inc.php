@@ -4,7 +4,7 @@ $result = db()->select('name, id', evo()->getFullTableName('site_plugins'), "id=
 $plugin_editing_name = db()->getValue($result);
 
 // if it's the right plugin
-if (strtolower($plugin_editing_name) == 'managermanager') {
+if (strtolower((string)$plugin_editing_name) == 'managermanager') {
     include_once(MODX_CORE_PATH . 'controls/data_table.class.php');
 
     // Get all templates
