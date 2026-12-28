@@ -53,11 +53,14 @@
             return false;
         },
         current: currentKey,
-        hasMenu: node => 'type' in node.dataset,
+        hasMenu: node => 'type' in node.dataset || canRenameCategory(node),
         menu: function (node, at) {
             menuNode = node;
-            const menu = window.EvoContextMenu.get('evoElementRowMenu-' + node.dataset.type);
-            window.EvoContextMenu.applyState(menu, config.menu[node.dataset.type].hide, { inactive: 'inactive' in node.dataset });
+            const type = node.dataset.type;
+            const menu = window.EvoContextMenu.get('evoElementRowMenu-' + (type || 'category'));
+            if (type) {
+                window.EvoContextMenu.applyState(menu, config.menu[type].hide, { inactive: 'inactive' in node.dataset });
+            }
             menu.querySelector('.cntxMnuTitle').textContent = nameOf(node) || '\u00a0';
             window.EvoContextMenu.open(menu, Object.assign({ rtl: config.rtl, opener: rows.rowOf(node) }, at));
         }
@@ -65,6 +68,16 @@
 
     function nameOf(node) {
         return rows.rowOf(node).querySelector('.tree-node-title').textContent;
+    }
+
+    // カテゴリーの行の id。カテゴリーの行でなければ null
+    function categoryIdOf(node) {
+        const found = node.dataset.id.match(/:c(\d+)$/);
+        return found && found[1];
+    }
+
+    function canRenameCategory(node) {
+        return config.renameCategory && categoryIdOf(node) !== null;
     }
 
     function fetchRows(data) {
@@ -352,7 +365,7 @@
     }
 
     // ---- 名前の変更 ----
-    // F2・選んでいる行のクリック・メニューの「名前を変更」で、行の名前を入力欄に替える（欄の動きは tree-rename.js）。
+    // F2・選んでいる行のクリック・メニューの「名前を変更」で、行の名前を入力欄に替える。カテゴリーの行は F2 とメニューだけ（欄の動きは tree-rename.js）。
     // 変えられるかと今の名前は、始めるときにサーバーで確かめる（a=148。rename_element.processor.php）
 
     // 名前の変更として扱うクリックか。本文で編集画面を開いていて、選んでいる行をマウスで押したとき（ダブルクリックの 2 回目も含む。
@@ -371,6 +384,10 @@
     function startRename(node) {
         const { id: key, type } = node.dataset;
         const row = rows.rowOf(node);
+        if (canRenameCategory(node)) {
+            startCategoryRename(node);
+            return;
+        }
         if (busy || !config.renamable.includes(type) || document.querySelector('#elementPane .tree-rename')) {
             return;
         }
@@ -391,6 +408,52 @@
                 openRenameInput(node, target.value);
             }
         });
+    }
+
+    // カテゴリーの名前の変更（a=502）。カテゴリーは全種類で共通なので、ほかの種類の行の名前も変わる
+    function startCategoryRename(node) {
+        const row = rows.rowOf(node);
+        if (busy || document.querySelector('#elementPane .tree-rename')) {
+            return;
+        }
+        const editor = window.EvoTreeRename.start({
+            label: rows.labelOf(row),
+            name: config.text.name,
+            value: nameOf(node),
+            commit: function (value) {
+                busy = true;
+                const done = readResult(window.Evo.post('index.php?a=502&format=json', { id: categoryIdOf(node), category: value })).then(function (result) {
+                    busy = false;
+                    if (!result.ok) {
+                        warn(result.message, () => editor.focus());
+                        return false;
+                    }
+                    refresh();
+                    window.EvoNotice.show(result.message);
+                    refreshCategoryPane();
+                    return true;
+                });
+                window.EvoShell.holdSubmit(done);
+                return done;
+            },
+            done: function (byKey) {
+                if (byKey && row.isConnected) {
+                    row.focus({ preventScroll: true });
+                }
+            }
+        });
+    }
+
+    // 本文が、カテゴリーの名前の出る画面（エレメントの一覧・編集、カテゴリーの一覧）なら、新しくする。入力中なら触らない
+    function refreshCategoryPane() {
+        if (window.EvoShell.isPaneLoading()) {
+            document.addEventListener('evoshell:load', refreshCategoryPane, { once: true });
+            return;
+        }
+        const action = Number(new URL(screenUrl, window.location.href).searchParams.get('a'));
+        if ((currentKey() !== null || action === config.screens[0]) && !window.EvoShell.isPaneDirty()) {
+            window.EvoShell.reloadPane();
+        }
     }
 
     function openRenameInput(node, name) {
@@ -461,10 +524,13 @@
     function chooseCategory(node, operation) {
         const parent = node.parentNode.closest('.tree-node').dataset.id.split(':c')[1] || '0';
         window.Evo.fetch('index.php?a=1&f=element_categories').then(response => response.json()).then(function (choices) {
-            const field = { name: 'category', label: config.text.category, type: 'select', options: choices, value: parent };
-            window.EvoDialog.form(window.Evo.escapeHtml(nameOf(node)), [field], operation.title, function (values) {
-                if (values && values.category !== parent) {
-                    send(node, operation, { 'batch[]': node.dataset.id.split(':')[1], to_category: values.category }, true);
+            const fields = [
+                { name: 'category', label: config.text.category, type: 'select', options: choices, value: parent },
+                { name: 'created', label: config.text.newCategory, maxLength: config.categoryMaxLength }
+            ];
+            window.EvoDialog.form(window.Evo.escapeHtml(nameOf(node)), fields, operation.title, function (values) {
+                if (values && (values.category !== parent || values.created.trim() !== '')) {
+                    send(node, operation, { 'batch[]': node.dataset.id.split(':')[1], to_category: values.category, new_category: values.created }, true);
                 }
             });
         }).catch(function (error) {
