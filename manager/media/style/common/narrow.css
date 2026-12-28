@@ -131,3 +131,74 @@
 #mainPane.is-narrow .has-cards td:not([data-label]):has(~ .data-table-card-title) {
     order: -1;
 }
+
+/* スマートフォンの幅（sidebar.js が body に付ける is-phone）: 囲む枠・角の丸み・地・影をやめ、左右の余白をページの 1 重だけにする。
+   区切りは、見出しと上下の間と細い横線で表す。入力欄・ボタン・表の行の線は残す。
+   テーマが :root で決めた値を #mainPane で上書きするので、部品ごとの規則は足さない */
+body.is-phone #mainPane {
+    --phone-divider: 1px solid var(--color-border-light, #ddd);
+    --page-padding-x: 12px;
+    --shell-page-bg-color: var(--color-surface, #fff);
+    --shell-page-bg-image: none;
+    --tab-page-padding: 12px 0 16px;
+    --tab-page-border: 0;
+    --tab-page-border-top: var(--phone-divider);
+    --tab-page-radius: 0;
+    --tab-page-bg: none;
+    --tab-page-shadow: none;
+    --section-header-padding: 8px 0;
+    --section-header-border: 0;
+    --section-header-border-bottom: 0;
+    --section-header-radius: 0;
+    --section-header-bg: none;
+    --section-header-shadow: none;
+    --section-header-text-shadow: none;
+    --section-header-color: var(--color-text-primary, #333);
+    --tab-section-header-bg: none;
+    --tab-section-header-gap: 0;
+    --section-body-padding: 0;
+    --section-body-border: 0;
+    --section-body-border-top: 0;
+    --section-joined-body-border-top: 0;
+    --section-body-radius: 0;
+    --section-joined-body-radius: 0;
+    --section-body-bg: none;
+    --section-box-bg: none;
+    --section-body-shadow: none;
+    --tab-section-body-shadow: none;
+    --section-fieldset-padding: 12px 0;
+    --grid-border: 0;
+    --grid-radius: 0;
+    --grid-shadow: none;
+    --grid-alt-bg: transparent;
+    background: var(--color-surface, #fff);
+}
+
+/* 続くセクションの間の線。見出しの無いセクションどうしも、ここで分かれて見える */
+body.is-phone #mainPane :is(.section + .section, .tab-page .sectionBody + .sectionHeader, .dashboard-card + .dashboard-card) {
+    padding-top: 12px;
+    border-top: var(--phone-divider);
+}
+
+/* ダッシュボードのカードも、枠の無いセクションとして縦に並べる */
+body.is-phone #mainPane .dashboard {
+    --dashboard-pad: 0px;
+}
+
+body.is-phone #mainPane .dashboard-card {
+    border-radius: 0;
+}
+
+body.is-phone #mainPane .has-cards tr {
+    padding-inline: 0;
+}
+
+/* フォームの行のセルは、上下の余白だけにする */
+body.is-phone #mainPane :is(table:has(> tbody > .field-row), .settings-table, .user-edit-table, .export-table, .stack-when-narrow) > tbody > tr > :is(th, td) {
+    padding-inline: 0;
+}
+
+/* ファイルマネージャーの枠 */
+body.is-phone #mainPane .evo-fb-page {
+    border: 0;
+}
