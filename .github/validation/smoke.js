@@ -2082,8 +2082,8 @@ function check(name, ok, detail = '') {
                 // 狭い幅では引き出しに出し、結果を開くと閉じる。表で見るときは、同じ条件の検索の画面を開く
                 await page.setViewportSize({ width: 600, height: 720 });
                 await page.waitForFunction(() => document.body?.classList.contains('sidebar-drawer'));
+                // この幅では縦の帯も隠れている。ヘッダーのボタンで、最後に選んだ検索の区画のまま開く
                 await page.click('#topMenu [data-sidebar-toggle]');
-                await page.click('#evoActivityBar [data-sidebar-show="search"]');
                 const drawer = await type('smokefind');
                 await page.click('.search-result >> nth=0');
                 await waitForIdle(page);

@@ -677,27 +677,13 @@
         button.type = 'button';
         button.title = EvoShell.moreActionsLabel;
         button.setAttribute('aria-label', EvoShell.moreActionsLabel);
-        button.setAttribute('aria-haspopup', 'menu');
-        button.setAttribute('aria-expanded', 'false');
-        // 開いているときに押すと、メニューは mousedown で先に閉じる。同じ 1 回の押し下げで開き直さない
-        let wasOpen = false;
-        button.addEventListener('pointerdown', function () {
-            wasOpen = button.getAttribute('aria-expanded') === 'true';
-        });
-        button.addEventListener('click', function (e) {
-            // document まで届くと、「どこかを押すと閉じる」（context-menu.js）が開いたばかりのメニューを閉じる
-            e.stopPropagation();
-            if (wasOpen) {
-                wasOpen = false;
-                return;
-            }
-            const items = Array.from(list.children).filter(function (item) {
+        window.EvoContextMenu.bindItemsButton(button, function () {
+            return Array.from(list.children).filter(function (item) {
                 return item !== li && !item.classList.contains('is-main') && isVisible(item);
-            }).map(item => item.querySelector('a, button, input')).filter(Boolean);
-            window.EvoContextMenu.openItems(document.getElementById('mainPane'), items.map(function (el) {
+            }).map(item => item.querySelector('a, button, input')).filter(Boolean).map(function (el) {
                 return { label: (el.textContent || el.value || '').trim(), onSelect: () => el.click() };
-            }), { anchor: button, opener: button, label: EvoShell.moreActionsLabel });
-        });
+            });
+        }, EvoShell.moreActionsLabel);
         li.appendChild(button);
         return li;
     }
