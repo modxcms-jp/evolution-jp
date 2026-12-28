@@ -580,11 +580,11 @@
       "name": "str-number-bool",
       "title": "文字列: number_format・tobool・nicesize",
       "doc": {
-        "content": "[[tagreg_mb_vals]]number_format=[+tagreg_mb_big:number_format+]|number_format-2=[+tagreg_mb_big:number_format(2)+]|number_format-empty=[+tagreg_mb_empty:number_format+]|tobool=[+tagreg_mb_ten:tobool+]|tobool-zero=[+tagreg_mb_zero:tobool+]|tobool-ja=[+tagreg_mb_ja:tobool+]|tobool-empty=[+tagreg_mb_empty:tobool+]|nicesize=[+tagreg_mb_big:nicesize+]|nicesize-small=[+tagreg_mb_ten:nicesize+]|nicesize-text=[+tagreg_mb_ja:nicesize+]|nicesize-empty=[+tagreg_mb_empty:nicesize+]"
+        "content": "[[tagreg_mb_vals]]number_format=[+tagreg_mb_big:number_format+]|number_format-2=[+tagreg_mb_big:number_format(2)+]|number_format-empty=[+tagreg_mb_empty:number_format+]|number_format-ja=[+tagreg_mb_ja:number_format+]|tobool=[+tagreg_mb_ten:tobool+]|tobool-zero=[+tagreg_mb_zero:tobool+]|tobool-ja=[+tagreg_mb_ja:tobool+]|tobool-empty=[+tagreg_mb_empty:tobool+]|nicesize=[+tagreg_mb_big:nicesize+]|nicesize-small=[+tagreg_mb_ten:nicesize+]|nicesize-text=[+tagreg_mb_ja:nicesize+]|nicesize-empty=[+tagreg_mb_empty:nicesize+]"
       },
       "expect": {
         "status": 200,
-        "body": "number_format=1,234,567|number_format-2=1,234,567.00|number_format-empty=|tobool=1|tobool-zero=|tobool-ja=1|tobool-empty=|nicesize=1.18 MB|nicesize-small=10 B|nicesize-text=0 B|nicesize-empty="
+        "body": "number_format=1,234,567|number_format-2=1,234,567.00|number_format-empty=|number_format-ja=日本語テキスト|tobool=1|tobool-zero=|tobool-ja=1|tobool-empty=|nicesize=1.18 MB|nicesize-small=10 B|nicesize-text=0 B|nicesize-empty="
       }
     },
     {
@@ -1023,11 +1023,11 @@
       "name": "misc-rotate",
       "title": "その他: rotate・evenodd・takeval",
       "doc": {
-        "content": "[[tagreg_mb_vals]]rotate=[+tagreg_mb_ten:rotate=`a,b,c`+]|rotate-noarg=[+tagreg_mb_three:rotate+]|evenodd=[+tagreg_mb_ten:evenodd+]|evenodd-odd=[+tagreg_mb_three:evenodd+]|evenodd-one=[+tagreg_mb_three:evenodd=`x`+]|rotate-zero=[+tagreg_mb_zero:rotate+]|rotate-empty=[+tagreg_mb_empty:rotate+]|takeval=[+tagreg_mb_one:takeval=`a,b,c`+]|takeval-zero=[+tagreg_mb_zero:takeval=`零,一`+]|takeval-text=[+tagreg_mb_ja:takeval=`a,b`+]|takeval-empty=[+tagreg_mb_empty:takeval=`a,b`+]"
+        "content": "[[tagreg_mb_vals]]rotate=[+tagreg_mb_ten:rotate=`a,b,c`+]|rotate-noarg=[+tagreg_mb_three:rotate+]|evenodd=[+tagreg_mb_ten:evenodd+]|evenodd-odd=[+tagreg_mb_three:evenodd+]|evenodd-one=[+tagreg_mb_three:evenodd=`x`+]|rotate-zero=[+tagreg_mb_zero:rotate+]|rotate-empty=[+tagreg_mb_empty:rotate+]|rotate-ja=[+tagreg_mb_ja:rotate+]|takeval=[+tagreg_mb_one:takeval=`a,b,c`+]|takeval-zero=[+tagreg_mb_zero:takeval=`零,一`+]|takeval-text=[+tagreg_mb_ja:takeval=`a,b`+]|takeval-empty=[+tagreg_mb_empty:takeval=`a,b`+]"
       },
       "expect": {
         "status": 200,
-        "body": "rotate=b|rotate-noarg=even|evenodd=odd|evenodd-odd=even|evenodd-one=even|rotate-zero=odd|rotate-empty=|takeval=b|takeval-zero=零|takeval-text=日本語テキスト|takeval-empty="
+        "body": "rotate=b|rotate-noarg=even|evenodd=odd|evenodd-odd=even|evenodd-one=even|rotate-zero=odd|rotate-empty=|rotate-ja=odd|takeval=b|takeval-zero=零|takeval-text=日本語テキスト|takeval-empty="
       }
     },
     {

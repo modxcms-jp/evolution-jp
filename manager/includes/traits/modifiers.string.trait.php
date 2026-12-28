@@ -241,10 +241,10 @@ trait ModifiersStringTrait
                 }
                 break;
             case 'number_format':
-                if ($opt == '') {
-                    $opt = 0;
+                if (!is_numeric($value)) {
+                    return $value;
                 }
-                return number_format($value, $opt);
+                return number_format($value, (int)$opt);
             case 'money_format':
                 setlocale(LC_MONETARY, setlocale(LC_TIME, 0));
                 if ($value !== '') {

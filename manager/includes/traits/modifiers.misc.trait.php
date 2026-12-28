@@ -46,7 +46,7 @@ trait ModifiersMiscTrait
                 }
                 $_ = explode(',', $opt);
                 $c = count($_);
-                $i = $value + $c;
+                $i = (int)$value + $c;
                 $i = $i % $c;
                 return $_[$i];
             case 'takeval':

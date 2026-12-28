@@ -479,7 +479,8 @@ PR・Issue: #2184
 - `:math`・`:calc` の正しくない式と 0 での割り算は、空を出してログに残す（`evo()->filter()` では例外。PHP 7.4 の `/ 0` も `DivisionByZeroError` になる）
 - `:%` の割る数が 0・数でないときは偽。値が数でないときは 0 とみなす
 - `:url_decode` は `:urldecode` と同じ
-- `:round`・`:abs`・`:floor`・`:ceil` は、数でない値を、先頭の数として読める部分（無ければ 0）で計算する
+- `:round`・`:abs`・`:floor`・`:ceil` は、数でない値を、先頭の数として読める部分（無ければ 0）で計算する。`:rotate`・`:evenodd` も同じ
+- `:number_format` の数でない値（「要相談」など）は、値をそのまま出す（PHP 7.4 では空だった）
 - `:takeval` の範囲外は空、`:select` の `=` の無い項目は飛ばす、`:is_image` の画像でないファイルは偽、`:strpos` の空の引数は値をそのまま返す
 - `addFilter()` に `strrev` のような引数の少ない PHP の関数の名前を渡しても動く
 
