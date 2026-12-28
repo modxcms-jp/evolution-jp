@@ -167,7 +167,7 @@ final class InstallPreflightTest extends TestCase
         $this->assertTrue(EvoInstallPreflight::createDatabase('evo485_new', 'utf8mb4_unicode_ci'));
         $this->assertSame(
             ["CREATE DATABASE `evo485_new` CHARACTER SET 'utf8mb4' COLLATE utf8mb4_unicode_ci"],
-            $db->conn->queries
+            $db->queries
         );
     }
 
@@ -181,7 +181,7 @@ final class InstallPreflightTest extends TestCase
         try {
             EvoInstallPreflight::createDatabase($dbName, $collation);
         } finally {
-            $this->assertSame([], $db->conn->queries);
+            $this->assertSame([], $db->queries);
         }
     }
 
@@ -217,21 +217,11 @@ final class InstallPreflightTest extends TestCase
             public $tables = [];
             public $rowTables = [];
             public $queries = [];
-            public $conn;
             private $pending = [];
 
             public function __construct()
             {
                 $this->dbname = &$this->dbase;
-                $this->conn = new class {
-                    public $queries = [];
-
-                    public function query($sql)
-                    {
-                        $this->queries[] = $sql;
-                        return true;
-                    }
-                };
             }
 
             public function select_db($name)
@@ -249,6 +239,9 @@ final class InstallPreflightTest extends TestCase
             public function query($sql, $watchError = true)
             {
                 $this->queries[] = $sql;
+                if (strpos($sql, 'CREATE DATABASE') === 0) {
+                    return true;
+                }
                 if (strpos($sql, 'SHOW TABLE STATUS') === 0) {
                     if ($this->tables === null) {
                         return false;

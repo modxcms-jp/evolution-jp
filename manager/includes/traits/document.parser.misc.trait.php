@@ -6,7 +6,6 @@ trait DocumentParserMiscTrait
     public function dbConnect()
     {
         db()->connect();
-        $this->rs = $this->db->conn;
     }
 
     public function dbQuery($sql)

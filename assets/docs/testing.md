@@ -5,7 +5,7 @@
 | 種類 | 対象 | 置き場所 | 流れるとき |
 | --- | --- | --- | --- |
 | 単体テスト（PHPUnit） | グローバルの状態を持たないクラスと関数 | `tests/` | すべての PR と main への push |
-| HTTP と DB の回帰テスト | DB と `$modx` を通る動き（今はタグの展開） | `.github/validation/` | 夜間の定期実行（`.github/workflows/nightly-validation.yml`） |
+| HTTP と DB の回帰テスト | DB と `$modx` を通る動き（タグの展開、`db()` の戻り値） | `.github/validation/` | 夜間の定期実行（`.github/workflows/nightly-validation.yml`） |
 
 ## 不具合の修正とテスト
 
@@ -141,3 +141,21 @@ node .github/validation/tag-regression.js --clean
 - `--update` は、期待値の違うケースの `expect` だけを書き直す（ファイルは `JSON.stringify` のインデント 2 の形で書き出す。手で直すときも同じ形にする）
 - ケースは、ほかのケースの結果に頼らないように書く。値を数えるスニペットは、リクエストの中だけで数える（プレースホルダーに持つ）。日時・乱数・サンプルサイトの文書に左右される出力は入れない
 - 止まらない再帰（メモリの上限まで続くもの）は入れない。PHP の版で結果が変わる
+
+## `db()` の戻り値の回帰テスト（DB）
+
+`db()`（`DBAPI`）の戻り値の型・列の並び・行が尽きたときの値・エスケープ・エラー番号を、記録した期待値と比べる。DB につなぐ部品を替えても、呼び出し側から見た結果が変わらないことを確かめるためのもの。
+
+- `.github/validation/db-regression.php`: 流すスクリプト。ケースもここに書く
+- `.github/validation/db-regression/expected.json`: 期待値。1 行が 1 ケース
+
+検証環境にサイトを入れたあと、app コンテナの中で流す。CI では `nightly-validation.yml` の `install-smoke` の 2 本で流れる。`manager/includes/extenders/dbapi/` を変える PR は、手元で流してから出す。
+
+```
+docker exec -w /var/www/html <名前>-app php .github/validation/db-regression.php
+docker exec -w /var/www/html <名前>-app php .github/validation/db-regression.php --update
+```
+
+- 名前が `dbreg_` で始まる表を作り、終わったら消す
+- 期待値は PHP と DB の版によらず 1 つ。エラーの文のように版で変わる値は記録しない
+- `--update` は期待値を今の結果で書き直す。差分が、変えるつもりの結果だけかを確かめてからコミットする

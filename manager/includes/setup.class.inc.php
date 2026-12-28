@@ -204,7 +204,7 @@ final class EvoSetup
         if ((new EvoUtf8mb4Converter())->convertDb($collation)) {
             return self::event('database_default', 'ok', $data);
         }
-        $data['error'] = db()->conn->error;
+        $data['error'] = db()->getLastError();
         $this->log('Failed to change the database default charset to utf8mb4', [
             'collation' => $collation,
             'error' => $data['error'],
