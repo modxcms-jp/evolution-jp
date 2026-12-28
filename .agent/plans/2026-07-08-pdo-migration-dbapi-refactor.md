@@ -6,8 +6,8 @@
 
 ## Progress
 
-- [ ] (2026-12-28) M1: 本体から mysqli の直接の利用を無くし、今の `db()` の結果を回帰テストに記録する（PR 1）
-- [ ] M2: `db()` の内部を PDO に切り替え、必須の拡張を `pdo_mysql` にする（PR 2）
+- [x] (2026-12-28) M1: 本体から mysqli の直接の利用を無くし、今の `db()` の結果を回帰テストに記録する（PR 1）
+- [x] (2026-12-28) M2: `db()` の内部を PDO に切り替え、必須の拡張を `pdo_mysql` にする（PR 2）
 
 ## Surprises & Discoveries
 
@@ -16,6 +16,8 @@
   - `escape(null)` は `'NULL'` ではなく `null` を返す
   - `PDO::FETCH_BOTH` の並びは mysqli の `MYSQLI_BOTH` と違うと見込まれ、`getXML()` が並びに頼っている
 - `EvoSqlDump::write()` は、表の全行を 1 つの結果で読む。全行を PHP の配列にする作りだと、メモリが倍近く要る見込み
+- PDO の `errorInfo()` は `lastInsertId()`・`quote()` でも消える。mysqli では消えないので、ドライバーが失敗の番号と文を控える
+- mysqli の結果は `foreach` で回せる。PDO 版の結果では黙って 0 件になっていたので、例外にした
 
 ## Decision Log
 
@@ -25,6 +27,7 @@
 - 2026-12-28 / 計画: `DriverInterface` と SQL の方言のメソッドは作らない。実装が 1 つしか無く、使う予定も決まっていないため
 - 2026-12-28 / 計画: 値を内部で無害化する方式（プレースホルダー）は今回入れない。呼び出し側がエスケープ済みの値を渡す取り決めなので、二重エスケープになるため
 - 2026-12-28 / 計画: 1 マイルストーンを 1 PR にする
+- 2026-12-28 / 実装: 読んだ行を全部持つ作りをやめ、8MB までにする。1 万件・6KB の本文を 1 行ずつ読むと、最大のメモリが 84MB から 176MB に増え、上限 128MB で止まったため（mysqli の版は通る）。`dataSeek()` を使う箇所は本体に無い
 
 ## Outcomes & Retrospective
 
@@ -51,7 +54,7 @@ PDO への切り替えで守ること:
 5. `both` の並びは「番号 → 名前」にする
 6. 行が尽きたら `null` を返す
 7. INSERT・UPDATE・DDL は `true` を返し、`getInsertId()` は int にする
-8. 結果は 1 行ずつ読む。`dataSeek()` で戻れるように読んだ行は持つが、ダンプは持たない読み方を指定する
+8. 結果は 1 行ずつ読む。`dataSeek()` で戻れるように読んだ行を 8MB まで持ち、超えたら手放す（そのあと前に戻ろうとしたら例外）
 9. 接続に失敗した理由は `getLastError()` で返す。例外のトレースは残さない（パスワードを含みうる）
 10. `Result` と `DBAPI` の `__get()` で、廃止した名前が使われたら代わりの書き方を示す例外を投げる
 
@@ -96,7 +99,9 @@ DB の構造は変えない。M2 の PR を revert すれば mysqli に戻る。
 
 - Issue: #677
 - PR 1 のブランチ: `refactor/677-dbapi-drop-conn`
-- PR 2 のブランチは PR 1 のマージ後に main から作る
+- PR 1: https://github.com/modxcms-jp/evolution-jp/pull/2469
+- PR 2 のブランチ: `refactor/677-dbapi-pdo`
+- PR 2: https://github.com/modxcms-jp/evolution-jp/pull/2472
 - `assets/docs/core-issues.md` の「PHP のダンプの書き出し（EvoSqlDump）の設計上の制約」は、この計画では扱わない
 - フェーズ2（新しい API。ORM を意識した設計）は、PR 2 のマージ後に別の Issue に起こす
 

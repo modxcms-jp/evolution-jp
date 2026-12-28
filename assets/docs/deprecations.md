@@ -229,6 +229,33 @@ DBAPI の `connection_method` プロパティと、コンストラクターの 7
 
 PR・Issue: #1854
 
+### db() の内部の PDO への切り替え
+
+DB へのつなぎ方を、PHP の拡張 mysqli から PDO（`pdo_mysql`）に替えた。警告: なし。`db()->select()`・`query()`・`getRow()`・`escape()` などのメソッドの使い方と戻り値は変わらない（下の `connect()` を除く）。
+
+- サーバーに PHP の拡張 `pdo_mysql` が要る。無いと、公開側・管理画面・CLI・インストーラーが、理由を出して止まる。アップデートの前に、`php -m` や `phpinfo()` で有効かを確かめる。mysqli は要らなくなった
+- `localhost` へソケットで接続するときの場所は、`mysqli.default_socket` でなく `pdo_mysql.default_socket`（php.ini）から決まる。前者だけを設定しているサーバーでは、後者も設定する
+- mysqli を直接使うスニペット・プラグインは動かなくなる。`grep -rnE 'mysqli_|->conn\b|num_rows|fetch_(assoc|row|array|object|all)|data_seek|free_result' assets/` で探し、次の表のとおりに書き換える（DB に保存したスニペット・プラグインのコードは、管理画面かダンプで探す）。`foreach ($rs as $row)` は検索では見分けにくいので、実行したときの例外（`EvoDbResult cannot be used in foreach`）で見つける
+
+| 使えなくなった書き方 | 代わり |
+| --- | --- |
+| `$modx->db->conn->real_escape_string($v)`・`mysqli_real_escape_string($modx->db->conn, $v)` | `$modx->db->escape($v)` |
+| `$modx->db->conn->query($sql)`・`mysqli_query($modx->db->conn, $sql)` | `$modx->db->query($sql)` |
+| `$rs->fetch_assoc()`・`mysqli_fetch_assoc($rs)` | `$modx->db->getRow($rs)` |
+| `$rs->fetch_row()`・`$rs->fetch_object()`・`$rs->fetch_array()` | `$modx->db->getRow($rs, 'num')`・`'object'`・`'both'` |
+| `$rs->fetch_all(MYSQLI_ASSOC)`・`$rs->fetch_all()` | `$modx->db->makeArray($rs)`・`$modx->db->getRows($rs, 'num')` |
+| `$rs->data_seek($n)`・`$rs->free_result()` | `$modx->db->dataSeek($rs, $n)`・`$modx->db->freeResult($rs)` |
+| `foreach ($rs as $row)` | `while ($row = $modx->db->getRow($rs))` |
+| `$rs->num_rows`・`mysqli_num_rows($rs)` | `$modx->db->count($rs)` |
+| `$modx->db->conn->insert_id`・`->affected_rows`・`->error`・`->errno` | `$modx->db->getInsertId()`・`getAffectedRows()`・`getLastError()`・`getLastErrorNo()` |
+
+- これらは黙って空にならず、エラー（例外）になる。ただし PHP 7.4 では、`mysqli_fetch_assoc($rs)` などの関数に結果を渡すと、例外でなく PHP の警告になり、`null` が返る
+- `db()->connect()` の戻り値が、接続のオブジェクトから `true` に変わった（失敗は今までどおり `false`）
+- `db()->dataSeek()` で前の行に戻れるのは、読んだ量が 8MB までの結果。超えた結果で戻ろうとすると例外になるので、`query()` をやり直す（後ろの行へ進むのは、大きさによらずできる）
+- `$modx->rs` を消した。値を入れていたのは非推奨の `$modx->dbConnect()` だけ
+
+Issue: #677
+
 ### xhtml_urls（XHTML形式のURL）
 
 グローバル設定 `xhtml_urls`（画面の「XHTML形式のURL」）を消した。警告: なし。`makeUrl()` は設定に関わらず生の URL（`&` のまま）を返し、HTML に出す `[~ ~]` の置き換えだけが `&` を `&amp;` にする。エイリアスは、いつも `urlencode()` する（今の「はい」の書き方）。アップデートのマイグレーション（`20261202_180000_remove_xhtml_urls_setting`）が `xhtml_urls` の行を消す。行が無くなるので `[(xhtml_urls)]` は空、`config('xhtml_urls')` は null。
