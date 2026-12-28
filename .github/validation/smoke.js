@@ -3497,6 +3497,304 @@ function check(name, ok, detail = '') {
             dropTrashFixtures();
         }
 
+        // 2-10. 権限を渡せる範囲。管理者でない利用者は、自分の権限に収まるロールだけを扱える。
+        // ロール・利用者・ユーザーグループは SQL で作り、最後に消す（role のロール・利用者の管理、設定だけの 3 人と、管理者のロールの 1 人）
+        {
+            const t = name => `${config.tablePrefix}${name}`;
+            const R = { saverole: 99861, saveuser: 99862, settings: 99863, grantable: 99864, beyond: 99865 };
+            const U = { saverole: 99861, saveuser: 99862, settings: 99863, manager: 99866, webmaster: 99867, editor: 99868, none: 99869 };
+            const G = { a: 99861, b: 99862 };
+            const password = config.adminPassword.replace(/'/g, "''");
+            const userIds = `SELECT id FROM ${t('manager_users')} WHERE username LIKE 'smoke-grant%'`;
+            const dropGrantFixtures = () => sql(`DELETE FROM ${t('user_attributes')} WHERE internalKey IN (${userIds});
+                DELETE FROM ${t('user_settings')} WHERE user IN (${userIds});
+                DELETE FROM ${t('member_groups')} WHERE member IN (${userIds}) OR user_group IN (${G.a},${G.b});
+                DELETE FROM ${t('manager_users')} WHERE username LIKE 'smoke-grant%';
+                DELETE FROM ${t('user_roles')} WHERE name LIKE 'smoke grant%';
+                DELETE FROM ${t('membergroup_names')} WHERE id IN (${G.a},${G.b})`);
+            dropGrantFixtures();
+            // 投稿担当者（ID 3）の写しに、権限を足したロール
+            const addRole = (id, name, perms) => sql(`CREATE TEMPORARY TABLE smoke_role AS SELECT * FROM ${t('user_roles')} WHERE id=3;
+                UPDATE smoke_role SET id=${id}, name='smoke grant ${name}'${perms.map(p => `, ${p}=1`).join('')};
+                INSERT INTO ${t('user_roles')} SELECT * FROM smoke_role; DROP TEMPORARY TABLE smoke_role`);
+            addRole(R.saverole, 'saverole', ['edit_role', 'save_role', 'new_role', 'delete_role']);
+            addRole(R.saveuser, 'saveuser', ['edit_user', 'save_user', 'new_user', 'delete_user', 'change_password', 'save_password']);
+            addRole(R.settings, 'settings', ['settings']);
+            addRole(R.grantable, 'grantable', []);
+            addRole(R.beyond, 'beyond', ['edit_user']);
+            const addUser = (id, name, role) => sql(`INSERT INTO ${t('manager_users')} (id, username, password) VALUES (${id}, 'smoke-grant-${name}', MD5('${password}'));
+                INSERT INTO ${t('user_attributes')} (internalKey, fullname, role, email) VALUES (${id}, 'smoke grant ${name}', ${role}, 'smoke-grant-${name}@example.com')`);
+            addUser(U.saverole, 'saverole', R.saverole);
+            addUser(U.saveuser, 'saveuser', R.saveuser);
+            addUser(U.settings, 'settings', R.settings);
+            addUser(U.manager, 'manager', 2);
+            addUser(U.webmaster, 'webmaster', 2);
+            addUser(U.editor, 'editor', 3);
+            addUser(U.none, 'none', 0);
+            sql(`INSERT INTO ${t('membergroup_names')} (id, name) VALUES (${G.a}, 'smoke grant A'), (${G.b}, 'smoke grant B')`);
+
+            const settingValue = name => sql(`SELECT setting_value FROM ${t('system_settings')} WHERE setting_name='${name}'`);
+            sql(`CREATE TABLE ${t('smoke_settings')} AS SELECT * FROM ${t('system_settings')}`);
+            const useUdperms = async value => {
+                sql(`REPLACE INTO ${t('system_settings')} (setting_name, setting_value) VALUES ('use_udperms', '${value}')`);
+                await refreshCache(page);
+            };
+
+            const open = async (p, query) => {
+                await p.goto(config.manager + 'index.php?' + query);
+                await waitForIdle(p);
+            };
+            // 画面のフォームを読み、[名前, 値] の並びにする。差し戻しで残った入力は、1 回目の表示で使い切る
+            const formPairs = async (p, query, form) => {
+                await open(p, query);
+                await open(p, query);
+                return p.evaluate(form => Array.from(new FormData(document.querySelector(form)))
+                    .filter(([, value]) => typeof value === 'string'), form);
+            };
+            const change = (pairs, values) => pairs.filter(([name]) => !(name in values) && !(name.replace(/\[\]$/, '') in values))
+                .concat(Object.entries(values).flatMap(([name, value]) => Array.isArray(value)
+                    ? value.map(v => [name + '[]', String(v)]) : [[name, String(value)]]));
+            const send = async (p, url, pairs = []) => {
+                await open(p, 'a=2');
+                const token = await p.locator('meta[name="csrf-token"]').getAttribute('content');
+                const res = await p.request.post(config.manager + url, {
+                    data: new URLSearchParams(change(pairs, { csrf_token: token })).toString(),
+                    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+                    maxRedirects: 0,
+                });
+                return { status: res.status(), body: await res.text() };
+            };
+            // 断って一覧（a=75）へ戻す応答か
+            const backToUsers = res => res.status === 200 && res.body.includes('__alertQuit') && res.body.includes('a=75');
+            const roleRow = id => sql(`SELECT * FROM ${t('user_roles')} WHERE id=${id}`);
+            const rolePerm = (id, name) => sql(`SELECT ${name} FROM ${t('user_roles')} WHERE id=${id}`);
+            const roleForm = (p, id) => formPairs(p, id ? `a=35&id=${id}` : 'a=38', 'form.role-form');
+            const roleButtons = async (p, id) => {
+                await open(p, `a=35&id=${id}`);
+                return p.evaluate(() => ({
+                    save: document.querySelectorAll('#mainPane #actions li.primary, #mainPane form.role-form input[name="save"]').length,
+                    remove: document.querySelectorAll('#mainPane #actions [onclick*="deletedocument"]').length,
+                    note: document.querySelectorAll('#mainPane [data-readonly-note]').length,
+                }));
+            };
+            const userState = id => sql(`SELECT * FROM ${t('manager_users')} WHERE id=${id};
+                SELECT * FROM ${t('user_attributes')} WHERE internalKey=${id};
+                SELECT * FROM ${t('user_settings')} WHERE user=${id} ORDER BY setting_name;
+                SELECT user_group FROM ${t('member_groups')} WHERE member=${id} ORDER BY user_group`);
+            const userForm = (p, id) => formPairs(p, id ? `a=12&id=${id}` : 'a=11', 'form[name="userform"]');
+            const saveUser = async (p, id, values) => send(p, 'index.php?a=32', change(await userForm(p, id), values));
+            const attr = (id, column) => sql(`SELECT ${column} FROM ${t('user_attributes')} WHERE internalKey=${id}`);
+            const groupsOf = id => sql(`SELECT COALESCE(GROUP_CONCAT(user_group ORDER BY user_group), '') FROM ${t('member_groups')} WHERE member=${id}`);
+            const allowedOf = id => sql(`SELECT COALESCE(GROUP_CONCAT(setting_value), '') FROM ${t('user_settings')} WHERE user=${id} AND setting_name='allowed_parents'`);
+            const newUser = name => ({
+                newusername: `smoke-grant-${name}`, email: `smoke-grant-${name}@example.com`, fullname: `smoke grant ${name}`,
+                newpassword: 1, userpassword: 'Sm0ke!grant#2026',
+            });
+            const exists = name => sql(`SELECT COUNT(*) FROM ${t('manager_users')} WHERE username='smoke-grant-${name}'`);
+
+            try {
+                // ロール
+                const rp = await login(browser, 'smoke-grant-saverole', config.adminPassword);
+                await open(rp, `a=35&id=${R.grantable}`);
+                const locked = await rp.evaluate(() => {
+                    const box = name => document.querySelector(`form.role-form input.click[data-permission="${name}"]`);
+                    const value = name => document.querySelector(`form.role-form input[type="hidden"][name="${name}"]`).value;
+                    const before = { beyond: box('edit_user').disabled, held: box('new_document').disabled };
+                    document.getElementById('allcheck').click();
+                    return { ...before, afterAll: value('edit_user'), heldAll: value('new_document') };
+                });
+                check('権限を渡せる範囲: 渡せるロールの画面は、持たない権限を押せず「Select all」でも付かない。持つ権限は付けられる',
+                    locked.beyond && !locked.held && locked.afterAll === '0' && locked.heldAll === '1', JSON.stringify(locked));
+                const grantableSaved = await send(rp, 'index.php?a=36', change(await roleForm(rp, R.grantable), { edit_user: 1, new_document: 0, description: 'smoke' }));
+                await open(rp, 'a=86');
+                const notice = await rp.locator('dialog.evo-dialog[open]').allInnerTexts();
+                const grantableRole = `${rolePerm(R.grantable, 'edit_user')}/${rolePerm(R.grantable, 'new_document')}/${rolePerm(R.grantable, 'description')}`;
+                check('権限を渡せる範囲: 渡せるロールの保存は、持たない権限を付けずに保存し、ダイアログで知らせる',
+                    grantableRole === '0/0/smoke' && notice.join(' ').includes('edit_user'), JSON.stringify({ grantableRole, notice, status: grantableSaved.status }));
+                await send(rp, 'index.php?a=36', change(await roleForm(rp, 0), { name: 'smoke grant new', new_document: 1, edit_document: 1, edit_user: 1 }));
+                const made = sql(`SELECT CONCAT(id, '/', edit_user, '/', new_document) FROM ${t('user_roles')} WHERE name='smoke grant new'`);
+                const madeId = Number(made.split('/')[0] || 0);
+                check('権限を渡せる範囲: 新しいロールは、持つ権限だけが付く', made.endsWith('/0/1'), made);
+                const grantableButtons = await roleButtons(rp, R.grantable);
+                await send(rp, `index.php?a=37&id=${madeId}`);
+                check('権限を渡せる範囲: 渡せるロールには保存・削除のボタンがあり、削除できる',
+                    grantableButtons.save === 2 && grantableButtons.remove === 1 && madeId > 0 && roleRow(madeId) === '',
+                    JSON.stringify({ grantableButtons, madeId, rest: roleRow(madeId) }));
+                for (const [label, id] of [['渡せないロール', R.beyond], ['自分のロール', R.saverole]]) {
+                    const buttons = await roleButtons(rp, id);
+                    const before = roleRow(id);
+                    await send(rp, 'index.php?a=36', change(await roleForm(rp, id), { description: 'changed' }));
+                    const afterSave = roleRow(id);
+                    await send(rp, `index.php?a=37&id=${id}`);
+                    check(`権限を渡せる範囲: ${label}の画面には保存・削除のボタンが無く、理由が 1 行出る`,
+                        buttons.save === 0 && buttons.remove === 0 && buttons.note === 1, JSON.stringify(buttons));
+                    check(`権限を渡せる範囲: ${label}の保存と削除の送信は断り、行は変わらない`,
+                        afterSave === before && roleRow(id) === before, JSON.stringify({ before, afterSave, after: roleRow(id) }));
+                }
+                await open(rp, 'a=2');
+                await rp.context().close();
+
+                // 利用者のロール
+                const up = await login(browser, 'smoke-grant-saveuser', config.adminPassword);
+                const roleOptions = async query => {
+                    await open(up, query);
+                    await open(up, query);
+                    return up.$$eval('form[name="userform"] select[name="role"] option[value]:not([value=""])', els => els.map(el => Number(el.value)));
+                };
+                const newOptions = await roleOptions('a=11');
+                const editorOptions = await roleOptions(`a=12&id=${U.editor}`);
+                const webmasterOptions = await roleOptions(`a=12&id=${U.webmaster}`);
+                const selfOptions = await roleOptions(`a=12&id=${U.saveuser}`);
+                const offered = list => [1, 2, R.saverole].every(id => !list.includes(id)) && [3, R.saveuser, R.grantable].every(id => list.includes(id));
+                check('権限を渡せる範囲: ロールの選択肢は、渡せるロールと、その人の今のロールだけ。自分は今のロールだけ',
+                    offered(newOptions) && offered(editorOptions) && webmasterOptions.includes(2) && !webmasterOptions.includes(1)
+                    && selfOptions.join() === String(R.saveuser),
+                    JSON.stringify({ newOptions, editorOptions, webmasterOptions, selfOptions }));
+                const editorBefore = userState(U.editor);
+                const denied = await saveUser(up, U.editor, { role: 2 });
+                await saveUser(up, 0, { ...newUser('denied'), role: 2 });
+                check('権限を渡せる範囲: 渡せないロールを付ける送信は断り、利用者は変わらない・作られない',
+                    denied.body.includes('__alertQuit') && userState(U.editor) === editorBefore && exists('denied') === '0',
+                    JSON.stringify({ role: attr(U.editor, 'role'), made: exists('denied') }));
+
+                // 渡せないロールの利用者
+                await open(up, 'a=75&search=smoke-grant&listmode=1');
+                const listed = await up.$$eval('#mainPane [data-table="users"] [data-row-menu]', els => els.map(el => [Number(el.dataset.rowMenu), el.dataset.canDelete ?? '']));
+                const canDelete = Object.fromEntries(listed);
+                check('権限を渡せる範囲: 一覧では、渡せないロールの利用者は削除できず、ほかは削除できる',
+                    canDelete[U.webmaster] === '0' && canDelete[U.saveuser] === '0' && canDelete[U.editor] === '1' && canDelete[U.none] === '1',
+                    JSON.stringify(listed));
+                await open(up, `a=12&id=${U.webmaster}`);
+                const webmasterScreen = await up.evaluate(() => ({
+                    save: document.querySelectorAll('#mainPane #actions li.primary, #mainPane form[name="userform"] input[name="save"]').length,
+                    remove: document.querySelectorAll('#mainPane #actions [onclick*="deleteuser"]').length,
+                    note: document.querySelectorAll('#mainPane [data-readonly-note]').length,
+                }));
+                check('権限を渡せる範囲: 渡せないロールの利用者の画面は開けて、保存・削除のボタンが無く、理由が 1 行出る',
+                    webmasterScreen.save === 0 && webmasterScreen.remove === 0 && webmasterScreen.note === 1, JSON.stringify(webmasterScreen));
+                const webmasterBefore = userState(U.webmaster);
+                const refused = [];
+                for (const values of [{ fullname: 'changed' }, { newpassword: 1, userpassword: 'Sm0ke!changed#2026' }, { blocked: 1 }, { blocked: 0, blockedmode: 1 }]) {
+                    refused.push(backToUsers(await saveUser(up, U.webmaster, values)));
+                }
+                refused.push(backToUsers(await send(up, `index.php?a=33&id=${U.webmaster}`)));
+                check('権限を渡せる範囲: 渡せないロールの利用者の保存・削除の送信は断り、一覧へ戻る。行は変わらない',
+                    refused.every(Boolean) && userState(U.webmaster) === webmasterBefore, JSON.stringify(refused));
+                for (const [label, id] of [['渡せるロール', U.editor], ['ロールの無い', U.none]]) {
+                    sql(`UPDATE ${t('user_attributes')} SET blocked=1 WHERE internalKey=${id}`);
+                    await saveUser(up, id, { fullname: 'changed', blocked: 0 });
+                    const saved = `${attr(id, 'fullname')}/${attr(id, 'blocked')}`;
+                    await send(up, `index.php?a=33&id=${id}`);
+                    check(`権限を渡せる範囲: ${label}利用者は、保存・ブロックの解除・削除ができる`,
+                        saved === 'changed/0' && userState(id) === '', JSON.stringify({ saved, rest: userState(id) }));
+                }
+                addUser(U.editor, 'editor', 3);
+                await saveUser(up, U.saveuser, { role: 3 });
+                const ownRole = attr(U.saveuser, 'role');
+                // 次の確かめのために、ロールを戻しておく
+                sql(`UPDATE ${t('user_attributes')} SET role=${R.saveuser} WHERE internalKey=${U.saveuser}`);
+                await saveUser(up, U.saveuser, { fullname: 'smoke grant own' });
+                check('権限を渡せる範囲: 自分のロールは変えられない。自分の氏名は保存できる',
+                    ownRole === String(R.saveuser) && attr(U.saveuser, 'fullname') === 'smoke grant own',
+                    JSON.stringify({ ownRole, fullname: attr(U.saveuser, 'fullname') }));
+
+                // 自分の所属と「許可するリソース」
+                await useUdperms(1);
+                sql(`INSERT INTO ${t('member_groups')} (user_group, member) VALUES (${G.a}, ${U.saveuser});
+                    INSERT INTO ${t('user_settings')} (user, setting_name, setting_value) VALUES (${U.saveuser}, 'allowed_parents', '1')`);
+                await open(up, `a=12&id=${U.saveuser}`);
+                const ownScreen = await up.evaluate(() => {
+                    const boxes = Array.from(document.querySelectorAll('#mainPane input[name="user_groups[]"]'));
+                    return {
+                        groups: boxes.length > 0 && boxes.every(el => el.disabled),
+                        allowed: document.querySelector('#mainPane input[name="allowed_parents"]').disabled,
+                        notes: document.querySelectorAll('#mainPane [data-own-access-note]').length,
+                    };
+                });
+                check('権限を渡せる範囲: 自分の画面では、所属と「許可するリソース」の欄が押せず、説明が出る',
+                    ownScreen.groups && ownScreen.allowed && ownScreen.notes === 2, JSON.stringify(ownScreen));
+                const own = [];
+                for (const changed of [{ changed_settings: JSON.stringify(['allowed_parents']) }, {}]) {
+                    const pairs = change(await userForm(up, U.saveuser), { user_groups: [G.b], allowed_parents: '2', fullname: 'smoke grant access', ...changed })
+                        .filter(([name]) => name !== 'changed_settings' || 'changed_settings' in changed);
+                    await send(up, 'index.php?a=32', pairs);
+                    own.push(`${groupsOf(U.saveuser)}/${allowedOf(U.saveuser)}/${attr(U.saveuser, 'fullname')}`);
+                    sql(`UPDATE ${t('user_attributes')} SET fullname='x' WHERE internalKey=${U.saveuser}`);
+                }
+                check('権限を渡せる範囲: 自分の所属と「許可するリソース」は送っても変わらず、氏名は保存される',
+                    own.join() === Array(2).fill(`${G.a}/1/smoke grant access`).join(), JSON.stringify(own));
+                await saveUser(up, U.editor, { user_groups: [G.b], allowed_parents: '2', changed_settings: JSON.stringify(['allowed_parents']) });
+                check('権限を渡せる範囲: ほかの利用者の所属と「許可するリソース」は変えられる',
+                    groupsOf(U.editor) === String(G.b) && allowedOf(U.editor) === '2', `${groupsOf(U.editor)}/${allowedOf(U.editor)}`);
+                await useUdperms(0);
+                const profile = await formPairs(up, 'a=74', 'form[name="userform"]');
+                await send(up, 'index.php?a=32', change(profile, { fullname: 'smoke grant profile' }));
+                await send(up, 'index.php?a=34', [['userpassword', 'Sm0ke!grant#2027']]);
+                const hashed = sql(`SELECT password<>MD5('${password}') FROM ${t('manager_users')} WHERE id=${U.saveuser}`);
+                check('権限を渡せる範囲: プロフィールの保存とパスワードの変更はできる',
+                    attr(U.saveuser, 'fullname') === 'smoke grant profile' && hashed === '1', JSON.stringify({ fullname: attr(U.saveuser, 'fullname'), hashed }));
+                await up.context().close();
+
+                // 文書グループの機能の切り替え
+                const sp = await login(browser, 'smoke-grant-settings', config.adminPassword);
+                const switched = [];
+                for (const value of [1, 0]) {
+                    await useUdperms(value);
+                    const pairs = await formPairs(sp, 'a=17', 'form[name="settings"]');
+                    const disabled = await sp.$$eval('#mainPane input[name="use_udperms"]', els => els.length === 2 && els.every(el => el.disabled));
+                    await send(sp, 'index.php', change(pairs, { site_name: 'smoke grant site' }));
+                    const omitted = settingValue('use_udperms');
+                    await send(sp, 'index.php', change(pairs, { use_udperms: 1 - value }));
+                    switched.push({ disabled, omitted, sent: settingValue('use_udperms'), expected: String(value) });
+                    check(`権限を渡せる範囲: 管理者でない人の設定の保存は、文書グループの機能（${value}）を変えない`,
+                        disabled && omitted === String(value) && settingValue('use_udperms') === String(value), JSON.stringify(switched));
+                }
+                const siteName = settingValue('site_name');
+                await send(sp, 'index.php', change(await formPairs(sp, 'a=17', 'form[name="settings"]'), { site_name: 'smoke grant other' }));
+                check('権限を渡せる範囲: 管理者でない人も、ほかの設定は保存できる',
+                    settingValue('site_name') === 'smoke grant other', `${siteName} -> ${settingValue('site_name')}`);
+                await open(sp, 'a=2');
+                await sp.context().close();
+
+                // 管理者は今のまま
+                const ap = await login(browser, 'smoke-grant-manager', config.adminPassword);
+                await send(ap, 'index.php?a=36', change(await roleForm(ap, R.grantable), { edit_user: 1 }));
+                await send(ap, 'index.php?a=36', change(await roleForm(ap, 0), { name: 'smoke grant admin', edit_user: 1 }));
+                const adminRole = sql(`SELECT CONCAT(id, '/', edit_user) FROM ${t('user_roles')} WHERE name='smoke grant admin'`);
+                await send(ap, `index.php?a=37&id=${Number(adminRole.split('/')[0] || 0)}`);
+                check('権限を渡せる範囲: 管理者は、ロールの保存・作成・削除ができる',
+                    rolePerm(R.grantable, 'edit_user') === '1' && adminRole.endsWith('/1')
+                    && sql(`SELECT COUNT(*) FROM ${t('user_roles')} WHERE name='smoke grant admin'`) === '0', adminRole);
+                await saveUser(ap, 0, { ...newUser('admin1'), role: 1 });
+                const admin1 = Number(sql(`SELECT id FROM ${t('manager_users')} WHERE username='smoke-grant-admin1'`) || 0);
+                const granted = attr(admin1, 'role');
+                await saveUser(ap, admin1, { fullname: 'changed' });
+                const altered = attr(admin1, 'fullname');
+                await send(ap, `index.php?a=33&id=${admin1}`);
+                check('権限を渡せる範囲: 管理者は、ロール 1 を付け、その利用者を保存・削除できる',
+                    granted === '1' && altered === 'changed' && userState(admin1) === '', JSON.stringify({ granted, altered }));
+                await useUdperms(1);
+                await saveUser(ap, U.manager, { user_groups: [G.a], allowed_parents: '1', changed_settings: JSON.stringify(['allowed_parents']) });
+                const adminOwn = `${groupsOf(U.manager)}/${allowedOf(U.manager)}`;
+                await send(ap, 'index.php', change(await formPairs(ap, 'a=17', 'form[name="settings"]'), { use_udperms: 0 }));
+                const adminSwitch = settingValue('use_udperms');
+                await saveUser(ap, U.manager, { role: 1 });
+                check('権限を渡せる範囲: 管理者は、自分の所属・「許可するリソース」・ロールと、文書グループの機能を変えられる',
+                    adminOwn === `${G.a}/1` && adminSwitch === '0' && attr(U.manager, 'role') === '1',
+                    JSON.stringify({ adminOwn, adminSwitch, role: attr(U.manager, 'role') }));
+                await open(ap, 'a=99');
+                const webMenu = await ap.evaluate(() => document.querySelectorAll('#mainPane [data-can-delete]').length);
+                check('権限を渡せる範囲: ウェブユーザーの一覧の右クリックは変わらない', webMenu === 0, String(webMenu));
+                await open(ap, 'a=2');
+                await ap.context().close();
+            } finally {
+                sql(`DELETE FROM ${t('system_settings')}; INSERT INTO ${t('system_settings')} SELECT * FROM ${t('smoke_settings')};
+                    DROP TABLE ${t('smoke_settings')}`);
+                dropGrantFixtures();
+                await refreshCache(page);
+            }
+        }
+
         await page.context().close();
 
         // 3. パスワード変更リクエストのメール（mailpit で受け取る）
