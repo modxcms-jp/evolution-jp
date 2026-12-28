@@ -28,7 +28,7 @@ docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/app -w /app composer:2 install
 docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/w -w /w php:7.4-cli vendor/bin/phpunit
 ```
 
-`php:7.4-cli` を `php:8.4-cli` などに替えれば、ほかの版でも動かせる。`php:8.6-cli` は mbstring を含まず PHPUnit が起動しないので、`manager/docker/Dockerfile` の `FROM` を変えてビルドしたイメージ（adaptive-validation-runner スキルの `references/environment.md` の「ほかの PHP の版で検証するとき」）を `--entrypoint php` で使う。
+`php:7.4-cli` を `php:8.4-cli` などに替えれば、ほかの版でも動かせる。`php:8.6-cli` は mbstring を含まず PHPUnit が起動しないので、`manager/docker/Dockerfile` の `FROM` を変えてビルドしたイメージ（`.claude/skills/adaptive-validation-runner/references/environment.md` の「ほかの PHP の版で検証するとき」）を `--entrypoint php` で使う。
 
 - PHPUnit は 9.6 系。9.6 は Life Support（新しい PHP に合わせる変更だけ。バグ修正は 2024-02 で終了）で、PHP 7.3 以上が対象。`composer.json` の `config.platform.php` を 7.4.33 にして lock を作る。上げる先は 12（PHP 8.3 以上）で、そのとき `@dataProvider` を `#[DataProvider]` の属性に替える。PHP 8.3 への引き上げ（#2115）の後に行う
 - テストのコードも PHP 7.4 で動く書き方にする（`match`・名前付き引数・属性など PHP 8 の構文は使わない）。data provider は `public static function`
