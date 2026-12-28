@@ -207,7 +207,12 @@ else {
 
         // Search and create new document buttons in to the content
         if ($this->newbuttons == 'true' && $access) {
-            $output = preg_replace('/<!-- ' . preg_quote($this->newbclass, '/') . ' ([0-9]+) ([0-9]+) ([\'|\\"])([^\\"\'\(\)<>!?]+)\\3 -->/', '<span class="' . hsc($this->newbclass) . '"><a class="colorbox" href="' . MODX_SITE_URL . 'manager/index.php?a=4&amp;pid=$1&amp;quickmanager=1&amp;customaddtplid=$2"><span>$4</span></a></span>', $output);
+            $output = preg_replace_callback('/<!-- ' . preg_quote($this->newbclass, '/') . ' ([0-9]+) ([0-9]+) ([\'|\\"])([^\\"\'\(\)<>!?]+)\\3 -->/', function (array $m) {
+                if (!manager()->canCreateDocumentUnder((int)$m[1])) {
+                    return $m[0];
+                }
+                return '<span class="' . hsc($this->newbclass) . '"><a class="colorbox" href="' . MODX_SITE_URL . 'manager/index.php?a=4&amp;pid=' . $m[1] . '&amp;quickmanager=1&amp;customaddtplid=' . $m[2] . '"><span>' . $m[4] . '</span></a></span>';
+            }, $output);
         }
 
         // Search and create new document buttons in to the content
