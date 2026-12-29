@@ -743,6 +743,15 @@ function cli_print_htaccess(string $result, string $baseUrl): void
         case EvoHtaccess::ADDED:
             cli_out("Added the rewrite rules to .htaccess (RewriteBase {$rewriteBase})");
             return;
+        case EvoHtaccess::UPDATED:
+            cli_out('Updated the lines from # BEGIN MODX to # END MODX in .htaccess');
+            return;
+        case EvoHtaccess::OUTDATED:
+            cli_out(
+                'The rewrite rules in .htaccess are from an older version (not changed). '
+                . 'To use the API (/api/v1/...), replace them with the lines from # BEGIN MODX to # END MODX of sample.htaccess.'
+            );
+            return;
         case EvoHtaccess::EXISTS:
             cli_out('.htaccess already has the rewrite rules (not changed)');
             return;
