@@ -2,7 +2,7 @@
 /**
  * 日本語と英語の言語ファイルで、片方にしか無いキーを検出する（Issue #1753）。
  *
- * 対象: install/langs/・manager/includes/lang/ の ja.php と en.php。
+ * 対象: install/langs/・manager/includes/lang/・manager/includes/lang/validation/ の ja.php と en.php。
  * インストーラーは選んだ言語のファイルだけを読み、管理画面は英語の値で補って読む。
  * どちらも、英語に無いキーは補われずにキー名や空のまま画面に出る。
  *
@@ -26,7 +26,7 @@ foreach (array_slice($argv, 1) as $arg) {
     }
     $root = rtrim(substr($arg, 7), '/');
 }
-$dirs = ['install/langs', 'manager/includes/lang'];
+$dirs = ['install/langs', 'manager/includes/lang', 'manager/includes/lang/validation'];
 
 /** 言語ファイルの値（キー => 値）を返す。$_lang に書き込む形（install）と、配列を返す形（manager）の両方を読める */
 function langValues($path)

@@ -258,35 +258,22 @@ final class EvoSettingsForm
      *
      * @param array $formValues 届いた値
      * @param array $stored     storedValues() の結果
-     * @return string[]
+     * @return array<string, string> [設定の名前 => 文]
      */
     public static function problems(array $formValues, array $stored): array
     {
-        require_once __DIR__ . '/setting_rule.class.inc.php';
-        $problems = [];
+        require_once __DIR__ . '/input_validator.class.inc.php';
+        $fields = $current = [];
         foreach (self::scopeRows('system') as $row) {
-            $key = $row['key'] ?? '';
-            if (!isset($row['rule']) && !isset($row['fromInput']) || !is_string($formValues[$key] ?? null)) {
+            if (!isset($row['rule'])) {
                 continue;
             }
-            $current = (string) ($stored[$key] ?? '');
-            // 前から入っている値が読めないと storedValue() は null になるので、先に画面に出した形と比べる
-            if (trim($formValues[$key]) === trim(isset($row['toInput']) ? (string) $row['toInput']($current) : $current)) {
-                continue;
-            }
-            $value = self::storedValue($key, $formValues[$key]);
-            if ($value === null) {
-                $problem = ['settings_rule_size', []];
-            } elseif (!isset($row['rule']) || trim($value) === trim($current)) {
-                continue;
-            } else {
-                $problem = EvoSettingRule::problem($row['rule'], $value);
-            }
-            if ($problem) {
-                $problems[] = vsprintf(lang($problem[0]), array_merge([rtrim(strip_tags($row['label']), ':：')], $problem[1]));
-            }
+            $key = $row['key'];
+            $value = (string) ($stored[$key] ?? '');
+            $fields[$key] = ['label' => rtrim(strip_tags($row['label']), ':：'), 'rule' => $row['rule']];
+            $current[$key] = isset($row['toInput']) ? (string) $row['toInput']($value) : $value;
         }
-        return $problems;
+        return EvoInputValidator::check($fields, $formValues, $current);
     }
 
     /**

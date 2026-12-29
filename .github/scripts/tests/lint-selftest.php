@@ -111,6 +111,8 @@ function langTree(string $jaInstall, string $enInstall, string $jaManager, strin
             'install/langs/en.php' => $enInstall,
             'manager/includes/lang/ja.php' => $jaManager,
             'manager/includes/lang/en.php' => $enManager,
+            'manager/includes/lang/validation/ja.php' => "<?php\nreturn ['int_min' => 'v'];\n",
+            'manager/includes/lang/validation/en.php' => "<?php\nreturn ['int_min' => 'v'];\n",
         ]);
     };
 }
@@ -290,7 +292,7 @@ $cases = [
     ]), 1, ['/^assets\/snippets\/foo\/manifest\.json  duplicate-name  acme\/foo/m', '/^1 violations$/m']],
 
     // lang-key-lint
-    ['lang  キーがそろっている', 'lang-key-lint', langTree(installLang(['a', 'b']), installLang(['a', 'b']), managerLang(['a']), managerLang(['a'])), 0, ['/^scanned: 4 files, 6 keys$/m', '/^0 violations$/m']],
+    ['lang  キーがそろっている', 'lang-key-lint', langTree(installLang(['a', 'b']), installLang(['a', 'b']), managerLang(['a']), managerLang(['a'])), 0, ['/^scanned: 6 files, 8 keys$/m', '/^0 violations$/m']],
     ['lang  英語に無いキー', 'lang-key-lint', langTree(installLang(['a', 'b']), installLang(['a']), managerLang(['a']), managerLang(['a'])), 1, ['/^install\/langs\/en\.php  key-missing  b$/m', '/^1 violations$/m']],
     ['lang  日本語に無いキー（manager 側）', 'lang-key-lint', langTree(installLang(['a']), installLang(['a']), managerLang(['a']), managerLang(['a', 'b'])), 1, ['/^manager\/includes\/lang\/ja\.php  key-missing  b$/m', '/^1 violations$/m']],
     ['lang  値に style=', 'lang-key-lint', langTree(installLang(['a']), installLang(['a']), "<?php\nreturn [\n    'a' => '<span style=\"color:red\">v</span>',\n];\n", managerLang(['a'])), 1, ['/^manager\/includes\/lang\/ja\.php  style-attr  a$/m', '/^1 violations$/m']],

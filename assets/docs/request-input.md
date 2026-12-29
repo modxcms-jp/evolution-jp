@@ -98,6 +98,30 @@ POST のリクエストでも、送り先の URL にクエリがあれば、そ�
 - 型つきは、空も形式違いも既定値にする。
 - `getv()` / `postv()` / `anyv()` は同じ動きで、空の値を「無い」とはみなさない。以前の `getv()` にあった、空の値を既定値（省いたときは `null`）として返す特例はやめた。空の値を無いものとして扱いたいときは、型つきのヘルパーを使う。
 
+## 値の決まりを確かめる
+
+整数の範囲やメールアドレスの形など、欄の値の決まりは `EvoInputValidator::check()`（`manager/includes/input_validator.class.inc.php`）で確かめる。保存処理の中に正規表現や範囲の判定を書かない。
+
+```php
+$messages = EvoInputValidator::check([
+    'email' => ['label' => lang('user_email'), 'rule' => ['type' => 'email', 'required' => true]],
+], postv());
+```
+
+- 戻り値は `[欄の名前 => 知らせる文]`。空ならすべて合っている。止めて差し戻すのは、呼び出し側の保存処理が行う
+- 3 つ目の引数に今の値（欄に出した形）を渡すと、変えた欄だけを確かめる。前から合わない値が入っているときに、ほかの欄の保存を止めないため
+- 空は合うものとして扱う。空を許さないときだけ `'required' => true` を足す
+
+| `type` | 合う値 |
+| --- | --- |
+| `int` | 9 桁までの整数。`min` は必ず書き、`max` は要るときに書く |
+| `permission` | `0644`・`644` の形 |
+| `email` | メールアドレス 1 件 |
+| `site_url` | サイトの URL（スキームは省ける） |
+| `megabytes` | MB の数。`32mb` のような単位つきも読む |
+
+種類は、画面が必要としたときに `EvoInputRule`（`manager/includes/input_rule.class.inc.php`）と、知らせる文 `manager/includes/lang/validation/ja.php`・`en.php` に足す。欄と決まりの組は、画面ごとの定義に置く（システム設定は `settings_form.definition.inc.php` の行の `rule`）。
+
 ## 置き換えの表
 
 | 今の書き方 | 置き換え先 |

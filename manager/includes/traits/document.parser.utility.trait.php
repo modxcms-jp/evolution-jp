@@ -839,12 +839,13 @@ trait DocumentParserUtilityTrait
      * 使い分けは assets/docs/method-index.md の「言語ファイルを読む」
      *
      * @param string|null $langname 言語のコード（ja・en など。省略時は manager_language の設定）
+     * @param string $group 用途ごとに分けた言語ファイルのフォルダー（validation なら lang/validation/ja.php）。空なら全体の lang/ja.php
      * @return array
      */
-    function getLexicon($langname = null)
+    function getLexicon($langname = null, $group = '')
     {
         $langname = $langname ?: evo()->config('manager_language', 'en');
-        $path = MODX_CORE_PATH . 'lang/';
+        $path = MODX_CORE_PATH . 'lang/' . ($group !== '' ? $group . '/' : '');
         $lexicon = $this->readLexiconFile($path . 'en.php');
         if ($langname === 'en') {
             return $lexicon;

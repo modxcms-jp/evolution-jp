@@ -1179,6 +1179,7 @@ return [
                         'key' => 'upload_maxsize',
                         'scope' => ['system', 'user'],
                         'type' => 'text',
+                        'rule' => ['type' => 'megabytes'],
                         'size' => 8,
                         'attr' => ['inputmode' => 'decimal'],
                         'after' => ' MB',
