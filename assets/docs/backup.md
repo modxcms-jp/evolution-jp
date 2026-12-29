@@ -22,7 +22,7 @@
 | 作成と復元の手順 | `EvoBackupManager`（`manager/includes/backup_manager.class.inc.php`） | スナップショットの作成（`createSnapshot()`）、管理画面のダウンロード用のダンプ（`writeDownload()`・`downloadName()`）、ダンプのファイルからの復元（`restoreFile()`）、復元の前の控え、環境ごとの設定の保持、キャッシュの作り直し |
 | 入口 | 画面 `manager/actions/tool/bkmanager.static.php`（a=93）、`manager/processors/backup/` のダウンロード（a=306。スナップショットの一覧からのダウンロードも受ける）・復元（a=305）・スナップショットの作成（a=307）、`manager/includes/cli/commands/db-*.php`、`$modx->snapshot()` | 入力を受けて手順を呼び、結果を知らせる。画面は表示だけで、操作は processor が受ける（POST と CSRF のトークンが要る） |
 
-表の一覧・状態とダンプの読み書きの問い合わせは、`EvoDbTables` と `EvoSqlDump` に置く。復元の文の実行と、環境ごとの設定の読み書き・キャッシュの表を空にする処理は、まだ `EvoBackupManager` が直接 `db()` を呼ぶ（PDO 移行のときは、この 3 つのクラスを見る）。
+表の一覧・状態とダンプの読み書きの問い合わせは、`EvoDbTables` と `EvoSqlDump` に置く。復元の文の実行と、環境ごとの設定の読み書きは、まだ `EvoBackupManager` が直接 `db()` を呼ぶ（PDO 移行のときは、この 3 つのクラスを見る）。
 
 ## ダンプの約束
 
@@ -78,5 +78,5 @@
 ## 復元で残すもの
 
 - 環境ごとの設定（`site_url`・`base_url`・`filemanager_path`・`rb_base_dir`・`fixed_site_url`）は、取り込み先の値を残す（`assets/docs/site-url.md`）
-- 以前のダンプにある `system_cache`（今は使わない表）への文は飛ばす。最後にキャッシュを作り直す
+- 最後にキャッシュを作り直す
 - 途中の文で失敗したときは、`UNLOCK TABLES` を送ってから（`mysqldump` 形式の `LOCK TABLES` が残ると、ほかの表を更新できない）設定だけ戻し、復元の前の控えの名前を知らせる

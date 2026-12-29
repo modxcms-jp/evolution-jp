@@ -180,7 +180,6 @@ class EvoBackupManager
         $result = [
             'ok'                 => false,
             'executed'           => 0,
-            'skipped'            => 0,
             'error'              => '',
             'failed_at'          => 0,
             'pre_restore'        => '',
@@ -245,17 +244,10 @@ class EvoBackupManager
         $result['pre_restore_file'] = basename($saved);
         $this->store->prune();
 
-        // 以前のスナップショットにだけある、今は使わない表。戻すと残り続けるので飛ばす
-        $retiredTable = EvoDbTables::name('system_cache');
-
         $keep = $this->getKeptSettings();
         self::extendTimeLimit();
 
         foreach (EvoSqlDump::statements($stream) as $number => $statement) {
-            if (EvoSqlDump::tableOf($statement) === $retiredTable) {
-                $result['skipped']++;
-                continue;
-            }
             if (db()->query($statement, false) === false) {
                 $result['error'] = db()->getLastError();
                 $result['failed_at'] = $number;

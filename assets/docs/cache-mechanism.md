@@ -55,24 +55,24 @@
 
 ## 設定の正本と読み込みの順
 
-設定の正本は DB の表 `system_settings` です。`temp/cache/` のファイルは、そこから作る写しで、消してもよく、直接は書き換えません。
+設定の正本は DB の表 `system_settings` です。`temp/cache/` のファイルは、そこから作る写しです。直接書き換えたり消したりせず、`evo()->clearCache()` で作り直します。
 
 | 写し | 使う所 |
 | --- | --- |
-| `config.siteCache.idx.php` | 公開側の `getSettings()`。無ければ DB から読む。管理画面と CLI は、いつも DB から読む |
-| `basicConfig.php` | DB につなぐ前に要る値だけ（早い返しの判定、次に予約を反映する時刻、`$fixed_site_url`、セッションの名前など）。`index.php`・`manager/index.php` が最初に読む |
+| `config.siteCache.idx.php` | 公開側・API・CLI の `getSettings()`。無ければ DB から読む。管理画面は、いつも DB から読む |
+| `basicConfig.php` | 設定を読む前に要る値だけ（早い返しの判定、`$fixed_site_url`、セッションの名前など）。文書などの予約から求めた、次に反映する時刻（`$cacheRefreshTime`）も入る。`index.php`・`manager/index.php` と `updatePublishStatus()` が読む |
 
 `getSettings()`（`DocumentParser`）は、次の順に重ねます。あとのものが前のものに勝ちます。
 
 1. `default.config.php` の既定値（`system_settings` に無いキーだけに効く。DB には書かない）
-2. `system_settings`（公開側は、その写し）。ここまでの値を `systemConfig()` が返す
+2. `system_settings`（管理画面のほかは、その写し）。ここまでの値を `systemConfig()` が返す
 3. 実行時に決まる値（`base_path`・`core_path`・`base_url`・`site_url`）
 4. ログイン中のウェブ会員の設定（`web_user_settings`）、管理者の設定（`user_settings`）
 5. `OnGetConfig` のプラグインによる変更
 
-設定は `evo()->config()` で読み、`basicConfig.php` の変数を直接読むのは、`DocumentParser` ができる前に動く処理だけにします。「サイトのURL」（`fixed_site_url`）もその 1 つで、読む場所は `init::fixed_site_url()` だけです。`.env` の `SITE_URL` があれば、そちらが勝ちます。
+設定は `evo()->config()` で読み、`basicConfig.php` の変数を直接読むのは、設定を読む前に動く処理だけにします。「サイトのURL」（`fixed_site_url`）もその 1 つで、読む場所は `init::fixed_site_url()` だけです。`.env` の `SITE_URL` があれば、そちらが勝ちます。
 
-`siteCache.idx.php` が無いときは、`getSettings()` がその場で `temp/cache/` のファイルを作り直します。
+`siteCache.idx.php` が無いときは、`getSettings()` がその場で設定・プラグインなどのファイルを作り直します。`basicConfig.php` は作り直さないので、次に `clearCache()` が動くまで、早い返し・予約の反映・システム設定の「サイトのURL」が効きません。
 
 ## サイトキャッシュインデックス
 
