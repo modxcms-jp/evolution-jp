@@ -105,7 +105,8 @@ async function queriesOf(url) {
     } finally {
         rootSql('SET GLOBAL slow_query_log=0; SET GLOBAL long_query_time=10');
     }
-    const ms = '(TIME_TO_SEC(query_time)*1000+MICROSECOND(query_time)/1000)';
+    // TIME_TO_SEC() は、MariaDB では 1 秒未満も含み、MySQL では含まない
+    const ms = '(FLOOR(TIME_TO_SEC(query_time))*1000+MICROSECOND(query_time)/1000)';
     const where = "FROM mysql.slow_log WHERE user_host LIKE 'user%' AND sql_text REGEXP '^[[:space:]]*(SELECT|INSERT|UPDATE|DELETE|REPLACE|TRUNCATE)'";
     const [count, total] = rootSql(`SELECT COUNT(*),COALESCE(SUM(${ms}),0) ${where}`).split('\t').map(Number);
     const slowest = rootSql(`SELECT ROUND(${ms},1),rows_examined,LEFT(REPLACE(sql_text,'\\n',' '),160) ${where} ORDER BY query_time DESC LIMIT 3`);
@@ -125,7 +126,7 @@ db()->connect();
 $from = microtime(true);
 evo()->getSettings();
 $result['settings'] = $ms($from);
-if (isset($_GET['clear'])) {
+if (getv('clear')) {
     $from = microtime(true);
     evo()->clearCache();
     $result['clear'] = $ms($from);
