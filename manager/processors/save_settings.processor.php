@@ -8,6 +8,7 @@ if (!evo()->hasPermission('settings')) {
 }
 
 require_once MODX_CORE_PATH . 'special_pages.class.inc.php';
+require_once MODX_CORE_PATH . 'settings_form.class.inc.php';
 
 $warnings = warnings();
 if ($warnings) {
@@ -15,7 +16,6 @@ if ($warnings) {
     evo()->webAlertAndQuit(implode("\n", $warnings), 'index.php?a=17');
     exit;
 }
-require_once MODX_CORE_PATH . 'settings_form.class.inc.php';
 
 if (!save_settiongs()) {
     echo 'Failed to update setting value!';
@@ -94,7 +94,7 @@ function formv($key, $default = null)
 
 function warnings()
 {
-    $warnings = [];
+    $warnings = EvoSettingsForm::problems(postv(), EvoSettingsForm::storedValues());
     if (!is_dir(str_replace('[(base_path)]', MODX_BASE_PATH, formv('filemanager_path')))) {
         $warnings[] = lang('configcheck_filemanager_path');
     }
