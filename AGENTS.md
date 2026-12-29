@@ -153,6 +153,7 @@ fix(db): 実行直前でエスケープ処理を統一
 | `release-process.md`    | リリース・保守ブランチ・マイルストーン |
 | `global-settings.md`    | 設定追加   |
 | `site-url.md`           | サイトのURL |
+| `api.md`                | API の入口（`api.php`）・ルートの足し方・応答の形 |
 | `theme-variables.md`    | テーマの色の変数 |
 | `theme-spacing.md`      | テーマの縦の余白 |
 | `core-issues.md`        | コア課題   |

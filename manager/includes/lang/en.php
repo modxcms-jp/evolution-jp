@@ -1873,6 +1873,7 @@ return [
     "notice_url_conflict_title" => 'This URL cannot be opened as a page',
     "notice_url_conflict_path" => 'The URL (%3$s) of the resource "%1$s" (ID %2$d) is the same as a folder or file on the site (%4$s). As it is, the page of this resource cannot be opened. Please change the alias.',
     "notice_url_conflict_prefix" => 'The URL (%3$s) of the resource "%1$s" (ID %2$d) starts with manager/ or assets/, so it cannot be opened as a page. Please change the alias.',
+    "notice_url_conflict_api" => 'The URL (%3$s) of the resource "%1$s" (ID %2$d) has the same form as an API URL, so it cannot be opened as a page. Please change the alias.',
     "notice_url_conflict_ext" => 'The URL (%3$s) of the resource "%1$s" (ID %2$d) ends with an image extension, so it cannot be opened as a page. Please change the alias.',
 
     // Element property table and manifest.json (assets/docs/element-manifest.md)

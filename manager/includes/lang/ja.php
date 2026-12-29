@@ -1875,6 +1875,7 @@ return [
     "notice_url_conflict_title" => 'このリソースのページが開けない URL です',
     "notice_url_conflict_path" => 'リソース「%s」（ID %d）の URL（%s）が、サイトのフォルダー・ファイル（%s）と同じです。このままでは、このリソースのページが開けません。エイリアスを変えてください。',
     "notice_url_conflict_prefix" => 'リソース「%s」（ID %d）の URL（%s）は manager/ または assets/ で始まるため、ページとして開けません。エイリアスを変えてください。',
+    "notice_url_conflict_api" => 'リソース「%s」（ID %d）の URL（%s）は API の URL と同じ形のため、ページとして開けません。エイリアスを変えてください。',
     "notice_url_conflict_ext" => 'リソース「%s」（ID %d）の URL（%s）は画像の拡張子で終わるため、ページとして開けません。エイリアスを変えてください。',
 
     // 要素のプロパティの表と manifest.json（assets/docs/element-manifest.md）
