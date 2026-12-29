@@ -13,6 +13,7 @@ if (is_file(MODX_BASE_PATH . 'assets/helpers.php')) {
 require_once(__DIR__ . '/system.event.class.inc.php');
 require_once(__DIR__ . '/logger.class.php');
 require_once MODX_CORE_PATH . 'error_reporting.class.inc.php';
+require_once MODX_CORE_PATH . 'page_cache.class.inc.php';
 require_once(__DIR__ . '/traits/document.parser.tv.trait.php');
 require_once(__DIR__ . '/traits/document.parser.log-error.trait.php');
 require_once(__DIR__ . '/traits/document.parser.utility.trait.php');
@@ -95,8 +96,13 @@ class DocumentParser
     public $childrenList = [];
     public $safeMode;
     public $qs_hash;
-    // qs_hash の元になった値。キャッシュの中に入れ、読むときに今のリクエストと照合する
+    // qs_hash の元になった値。qs_hash は短いハッシュで重なりうるので、ページのキャッシュのキーにはこちらも入れる
     private $qs_source = '';
+    private $pageCacheUrl = '';
+    private $pageCacheRows = [];
+    private $pageBuildMs = 0;
+    /** URL から決まった文書の ID。表示する文書（documentIdentifier）は、このあとプラグインが変えることがある */
+    private $urlDocumentId;
     public $cacheRefreshTime;
     public $error_reporting;
     /** @var callable|null messageQuit() が記録のあとに出す HTML の代わりに、応答を出す処理（api.php が JSON を出すのに使う） */

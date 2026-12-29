@@ -224,6 +224,7 @@ class EvoMigrator
             'web_users',
             'webgroup_access',
             'webgroup_names',
+            'page_cache',
             'migrations',
         ];
     }

@@ -2,49 +2,35 @@
 
 trait DocumentParserCacheConfigTrait
 {
-    private function saveDBCache($category, $key, $value)
+    // URL から決まるページのキー。閲覧者（ログイン中の会員）と端末の種類ごとに分ける
+    private function urlPageCacheKey(): string
     {
-        if (245 < strlen($key)) {
-            return false;
-        }
-
-        db()->delete(
-            '[+prefix+]system_cache',
-            [
-                where('cache_section', db()->escape($category)),
-                and_where('cache_key', db()->escape($key))
-            ]
-        );
-
-        return db()->insert(
-            db()->escape(
-                [
-                    'cache_section'   => $category,
-                    'cache_key'       => $key,
-                    'cache_value'     => $value,
-                    'cache_timestamp' => request_time()
-                ]
-            ),
-            '[+prefix+]system_cache'
-        );
+        return EvoPageCache::key([$this->uaType, $this->pageCacheUrl, $this->qs_source, $this->qs_hash]);
     }
 
-    private function getDBCache($category, $key)
+    /**
+     * 今、表示するページのキー。エラーページは URL によらず種類ごとに 1 つ（存在しない URL の数だけ行が増えないように）。
+     * プラグインや sendForward() が URL とは別の文書に切り替えたときは、その ID も入れる。
+     * URL だけのキーに書くと、次からプラグインを通らずに、切り替えた結果が固定される
+     */
+    private function pageCacheKey(): string
     {
-        $rs = db()->select(
-            'cache_value',
-            '[+prefix+]system_cache',
-            [
-                where('cache_section', '=', db()->escape($category)),
-                'and',
-                where('cache_key', '=', db()->escape($key))
-            ]
-        );
-        if (!$rs) {
-            return false;
+        if ($this->http_status_code != 200) {
+            return EvoPageCache::key([$this->uaType, 'error' . $this->http_status_code]);
         }
+        if ((string) $this->documentIdentifier === (string) $this->urlDocumentId) {
+            return $this->urlPageCacheKey();
+        }
+        return EvoPageCache::key([$this->urlPageCacheKey(), $this->documentIdentifier]);
+    }
 
-        return db()->getValue($rs);
+    // 1 回のリクエストで、同じキーは 1 度だけ引く（ID を決めるときと本文を返すときに使う）
+    private function findPageCache(string $key): ?array
+    {
+        if (!array_key_exists($key, $this->pageCacheRows)) {
+            $this->pageCacheRows[$key] = EvoPageCache::find($key);
+        }
+        return $this->pageCacheRows[$key];
     }
 
     public function purgeDBCache()
@@ -282,40 +268,9 @@ trait DocumentParserCacheConfigTrait
             return '';
         }
 
-        switch ($this->http_status_code) {
-            case '404':
-                $filename = 'error404';
-                break;
-            case '403':
-                $filename = 'error403';
-                break;
-            case '503':
-                $filename = 'error503';
-                break;
-            default:
-                $filename = "{$this->uri_parent_dir}docid_{$id}{$this->qs_hash}";
-        }
-
-        $cacheFile = sprintf(
-            '%s/%s/%s.pageCache.php',
-            MODX_CACHE_PATH,
-            $this->uaType,
-            $filename
-        );
-
         if ($this->session('mgrValidated') || postv()) {
             $this->config['cache_type'] = '1';
             $GLOBALS['cache_type'] = 1;
-        }
-
-        if ($this->config('cache_ttl') && is_file($cacheFile)) {
-            $timestamp = filemtime($cacheFile);
-            $timestamp += $this->config('cache_ttl');
-            if ($timestamp < request_time()) {
-                @unlink($cacheFile);
-                $this->documentGenerated = 1;
-                return '';
-            }
         }
 
         if ($this->config('cache_type') == 2 && $this->http_status_code != 404) {
@@ -323,40 +278,15 @@ trait DocumentParserCacheConfigTrait
             return '';
         }
 
-        if (is_file($cacheFile)) {
-            $flContent = file_get_contents($cacheFile, false);
-        }
-
-        if (!is_file($cacheFile) || !$flContent) {
+        $row = $this->findPageCache($this->pageCacheKey());
+        $ttl = (int) $this->config('cache_ttl');
+        if (!$row || (string) $row['content'] === '' || ($ttl && $row['created_at'] + $ttl < request_time())) {
             $this->documentGenerated = 1;
             return '';
         }
-
+        $docObj = unserialize($row['document'], ['allowed_classes' => false]);
         $this->documentGenerated = 0;
 
-        if (strpos($flContent, '<?php') === 0) {
-            $flContent = substr($flContent, strpos($flContent, '?>') + 2);
-        }
-        $isErrorCache = in_array($filename, ['error404', 'error403', 'error503'], true);
-        if (!$isErrorCache) {
-            // 元のクエリが今のリクエストと合わないキャッシュ（古い形を含む）は使わず、作り直す
-            $qsLine = 'qs:' . $this->qs_source . "\n";
-            if (strncmp($flContent, $qsLine, strlen($qsLine)) !== 0) {
-                $this->documentGenerated = 1;
-                return '';
-            }
-            $flContent = substr($flContent, strlen($qsLine));
-        }
-        $a = explode('<!--__MODxCacheSpliter__-->', $flContent, 2);
-        if (count($a) == 1) {
-            return $a[0];
-        }
-
-        $docObj = unserialize(trim($a[0]), ['allowed_classes' => false]); // rebuild document object
-        if (!is_array($docObj)) {
-            // cache_type=2 で保存したキャッシュは、先頭が contentType で本文が出力全体なので、そのまま返す
-            return $a[1];
-        }
         // add so - check page security(管理者(managerBypassesDocumentGroups)は通す)
         // エラーページは、キャッシュを使わないときも prepareResponse() でアクセス権を確かめないので、ここでも確かめない
         if (
@@ -411,7 +341,7 @@ trait DocumentParserCacheConfigTrait
         }
 
         $this->documentObject = $docObj;
-        return $a[1]; // return document content
+        return $row['content'];
     }
 
     public function updatePublishStatus()
@@ -560,35 +490,6 @@ trait DocumentParserCacheConfigTrait
 
     function clearCache($params = [])
     {
-        global $modx;
-
-        if (!is_array($params) && preg_match('@^[1-9][0-9]*$@', $params)) {
-            $docid = $params;
-            if ($modx->config('cache_type') == 2) {
-                $url = evo()->config('base_url') . $modx->makeUrl($docid, '', '', 'root_rel');
-                $filename = hash('crc32b', $url);
-            } else {
-                $filename = "docid_{$docid}";
-            }
-
-            require_once MODX_CORE_PATH . 'filesystem.class.inc.php';
-            $_ = ['pages', 'pc', 'smartphone', 'tablet', 'mobile'];
-            $failedPaths = [];
-            foreach ($_ as $uaType) {
-                $page_cache_path = MODX_CACHE_PATH . "{$uaType}/{$filename}.pageCache.php";
-                if (!Filesystem::unlinkIfExists($page_cache_path)) {
-                    $failedPaths[] = $page_cache_path;
-                }
-            }
-            // 消せなかったときは、消去を止めずに 1 件だけログに残す
-            if ($failedPaths) {
-                $this->logEvent(0, 2, 'Some cache files could not be deleted.', 'Cache clear', [
-                    'count' => count($failedPaths),
-                    'paths' => $failedPaths,
-                ]);
-            }
-        }
-
         if (opendir(MODX_CACHE_PATH) === false) {
             return false;
         }

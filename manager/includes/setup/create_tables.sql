@@ -593,6 +593,21 @@ CREATE TABLE IF NOT EXISTS `{PREFIX}site_revision`
     KEY `status` (`status`)
 ) {TABLE_OPTION} COMMENT ='Contains revision data.';
 
+DROP TABLE IF EXISTS `{PREFIX}page_cache`;
+
+CREATE TABLE IF NOT EXISTS `{PREFIX}page_cache`
+(
+    `cache_key`   char(64)   NOT NULL,
+    `url`         text       NOT NULL,
+    `document_id` int(10)    NOT NULL DEFAULT '0',
+    `created_at`  int(20)    NOT NULL DEFAULT '0',
+    `build_ms`    int(10)    NOT NULL DEFAULT '0',
+    `document`    mediumblob,
+    `content`     mediumblob,
+    PRIMARY KEY (`cache_key`),
+    KEY `document_id` (`document_id`)
+) {TABLE_OPTION} COMMENT ='Contains cached pages of the site.';
+
 DROP TABLE IF EXISTS `{PREFIX}system_cache`;
 
 CREATE TABLE IF NOT EXISTS `{PREFIX}system_cache`
