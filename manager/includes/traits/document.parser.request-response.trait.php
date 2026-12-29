@@ -366,6 +366,11 @@ trait DocumentParserRequestResponseTrait
 
             // Parse document source
             $this->documentContent = $this->parseDocumentSource($this->documentContent);
+            // キャッシュから返すときにトップページの URL を作らずに済むよう、保存する前に直す。
+            // [!…!] のあるページは、展開したあとに outputContent() で直す
+            if (strpos($this->documentContent, '[!') === false) {
+                $this->documentContent = $this->normalizeSiteStartUrl($this->documentContent);
+            }
             $this->pageBuildMs = (int) round((microtime(true) - serverv('REQUEST_TIME_FLOAT')) * 1000);
         }
         // tell PHP to call postProcess when it shuts down
@@ -513,7 +518,9 @@ trait DocumentParserRequestResponseTrait
                 $content
             );
         }
-        $content = $this->normalizeSiteStartUrl($content);
+        if ($content !== $this->documentContent) {
+            $content = $this->normalizeSiteStartUrl($content);
+        }
 
         $this->documentOutput = $content;
 

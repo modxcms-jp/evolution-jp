@@ -193,7 +193,7 @@ trait DocumentParserCacheConfigTrait
         if ($this->config('legacy_cache')) {
             $this->setAliasListing();
         }
-        $this->setSnippetCache();
+        $this->deferSnippetCache();
 
         if ($this->config('disable_cache_at_login') && $this->isFrontEnd() && $this->isLoggedIn('mgr')) {
             $this->config['cache_type'] = 0;
