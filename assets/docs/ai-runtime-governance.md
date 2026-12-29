@@ -34,9 +34,9 @@
 
 `CLAUDE.md` は `@AGENTS.md` の1行だけにして、`AGENTS.md` を取り込む。Claude 固有の指示が必要になったときだけ、その下に書き足す。
 
-Claude Code は v2.1.277 から `AGENTS.md` を直接読むようになった。ただし既定の設定では、`CLAUDE.md`、`.claude/CLAUDE.md`、`CLAUDE.local.md` のどれかがあると `AGENTS.md` を読まない。テレメトリを無効にした環境や、Bedrock・Vertex・Foundry 経由の環境でも読まれない。
-`CLAUDE.md` をなくして `AGENTS.md` だけに頼ると、こうした条件に当たったときに `AGENTS.md` が読まれないまま作業が進み、気付きにくい。
-`@AGENTS.md` で取り込んでおけば、設定や環境によらず必ず読まれる。両方を読む設定でも二重には読み込まれない。
+Claude Code は v2.1.277 から `AGENTS.md` の直接読み込みに対応し、v2.1.281 以降はテレメトリ無効環境や Bedrock・Vertex・Foundry などにも対応している。ただし既定では、作業ディレクトリまたはその祖先に `CLAUDE.md`・`.claude/CLAUDE.md`・`CLAUDE.local.md` のどれかがあると `AGENTS.md` は直接読み込まれない。また、Project instructions の設定や旧版・組み込みプラグインの無効化によっても読み込まれない場合がある。
+この差異を吸収するため、`CLAUDE.md` が読み込まれる環境では `@AGENTS.md` によって共有規約を取り込む。両方を読む設定でも二重には読み込まれない。読み込み状況は `/memory` で確認できる。
+参考: [Claude Code 公式ドキュメント（AGENTS.md）](https://code.claude.com/docs/en/memory#agentsmd)。
 
 ## 設計原則
 
