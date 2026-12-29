@@ -34,8 +34,11 @@ class synccache
         '.htaccess',
     ];
 
-    // saveToFile() の一時ファイルを、途中で落ちた要求の残りとみなして消すまでの秒数
+    // 一時ファイル（TEMP_FILE_PATTERN）を、途中で落ちた要求の残りとみなして消すまでの秒数
     const ABANDONED_TEMP_SECONDS = 3600;
+
+    // tempnam() で作る一時ファイル。tmp は saveToFile()、bkt はバックアップのダウンロード（Windows では先頭の 3 文字だけが使われる）
+    const TEMP_FILE_PATTERN = '@^(tmp|bkt)[^/]*$@';
 
     public function __construct()
     {
@@ -197,10 +200,10 @@ class synccache
         return [$filesincache, count($deletedfiles), $deletedfiles];
     }
 
-    // saveToFile() が書いている途中の一時ファイルか。消すと、その要求の rename() が失敗する
+    // 別の要求が書いている途中の一時ファイルか。消すと、その要求の rename() や読み出しが失敗する
     private function isBeingWritten($path, $name)
     {
-        if (strncmp($name, 'tmp', 3) !== 0 || !is_file($path)) {
+        if (!preg_match(self::TEMP_FILE_PATTERN, $name) || !is_file($path)) {
             return false;
         }
         // 調べるあいだに rename() で無くなることがある（そのときは消すものが無い）
@@ -721,7 +724,9 @@ class synccache
         try {
             $iterator = new RecursiveIteratorIterator(
                 new RecursiveDirectoryIterator($dir, $flags),
-                RecursiveIteratorIterator::SELF_FIRST
+                RecursiveIteratorIterator::SELF_FIRST,
+                // 一覧を取るあいだに、別の要求の消去がフォルダーを消すことがある
+                RecursiveIteratorIterator::CATCH_GET_CHILD
             );
         } catch (UnexpectedValueException $exception) {
             return [];
