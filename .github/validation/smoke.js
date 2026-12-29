@@ -7,6 +7,7 @@ const {
     config, newPage, waitForIdle, login, shellState, isSafeModeLogin, clearMail, latestMail, sql, clickAlertOk, refreshCache, sleep, appExec,
     recordFailure, flushFailures, reportNetworkChange,
 } = require('./lib');
+const { checkDrafts } = require('./smoke-drafts');
 
 const results = [];
 function check(name, ok, detail = '') {
@@ -4373,6 +4374,9 @@ function check(name, ok, detail = '') {
         }
 
         await page.context().close();
+
+        // 2-99. 下書き（保存・採用・予約・失敗・削除）
+        await checkDrafts(browser, check);
 
         // 3. パスワード変更リクエストのメール（mailpit で受け取る）
         await clearMail();
