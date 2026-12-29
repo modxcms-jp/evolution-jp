@@ -87,7 +87,7 @@
 ## Artifacts and Notes
 
 - Issue: #672
-- 親の Issue: #2060（順は GitHub の依存が正）
+- 順は GitHub の依存が正（親の #2060 は閉じた）
 - `.agent/plans/2026-02-14-api-router-foundation.md`
 - `assets/docs/architecture.md`
 
