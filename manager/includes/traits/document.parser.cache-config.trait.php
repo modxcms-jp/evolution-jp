@@ -34,11 +34,6 @@ trait DocumentParserCacheConfigTrait
         return $this->pageCacheRows[$key];
     }
 
-    public function purgeDBCache()
-    {
-        return db()->truncate('[+prefix+]system_cache');
-    }
-
     private function getSiteCache()
     {
         $cache_path = MODX_CACHE_PATH . 'config.siteCache.idx.php';

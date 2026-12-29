@@ -42,9 +42,9 @@ final class InnodbConverterTest extends TestCase
         return [
             'disk: table is full' => [1114, "The table 'modx_manager_log' is full", EvoInnodbConverter::CAUSE_DISK],
             'disk: error 28 from storage engine' => [1030, 'Got error 28 "No space left on device" from storage engine', EvoInnodbConverter::CAUSE_DISK],
-            'crashed: marked as crashed' => [145, "Table './evodb/modx_system_cache' is marked as crashed and should be repaired", EvoInnodbConverter::CAUSE_CRASHED],
+            'crashed: marked as crashed' => [145, "Table './evodb/modx_page_cache' is marked as crashed and should be repaired", EvoInnodbConverter::CAUSE_CRASHED],
             'crashed: error 126 from storage engine' => [1030, 'Got error 126 from storage engine', EvoInnodbConverter::CAUSE_CRASHED],
-            'crashed: index file' => [1034, "Index for table 'modx_system_cache' is corrupt; try to repair it", EvoInnodbConverter::CAUSE_CRASHED],
+            'crashed: index file' => [1034, "Index for table 'modx_page_cache' is corrupt; try to repair it", EvoInnodbConverter::CAUSE_CRASHED],
             'privilege: alter denied' => [1142, "ALTER command denied to user 'evo'@'localhost' for table 'modx_site_content'", EvoInnodbConverter::CAUSE_PRIVILEGE],
             'row_size: row too large' => [1118, 'Row size too large (> 8126)', EvoInnodbConverter::CAUSE_ROW_SIZE],
             'row_size: key too long' => [1071, 'Specified key was too long; max key length is 767 bytes', EvoInnodbConverter::CAUSE_ROW_SIZE],

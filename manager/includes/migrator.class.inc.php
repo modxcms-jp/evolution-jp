@@ -212,7 +212,6 @@ class EvoMigrator
             'site_tmplvar_contentvalues',
             'site_tmplvar_templates',
             'site_tmplvars',
-            'system_cache',
             'system_eventnames',
             'system_settings',
             'user_attributes',
@@ -417,7 +416,7 @@ class EvoMigrator
             db()->query("SELECT RELEASE_LOCK('{$lock}')", false);
         }
 
-        // キャッシュは呼び出し側で消す（system_cache の無い古い DB では clearCache() が止まるため）
+        // キャッシュは呼び出し側で消す
         return $result;
     }
 

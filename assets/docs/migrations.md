@@ -79,7 +79,7 @@ Web と CLI の違いは、`upgrade()` に渡すオプション（utf8mb4 への
 
 ### テーブルのエンジン（InnoDB）
 
-本体のテーブル（`EvoMigrator::coreTables()` の 41 個。接頭辞つき）は InnoDB（`ROW_FORMAT=DYNAMIC`）にそろえる。新規インストールは、`create_tables.sql` の各表を `EvoSqlParser` が InnoDB で作り、記録の表（`ensureTable()`）も InnoDB で作る。MyISAM の表が残る古いサイトは、アップデーター（変換の段）か CLI の `php evo.php migrate --convert-innodb` が、マイグレーションを流す前に InnoDB に変換する。そのため、マイグレーションは必ず InnoDB の本体の表の上で流れる。
+本体のテーブル（`EvoMigrator::coreTables()` の 40 個。接頭辞つき）は InnoDB（`ROW_FORMAT=DYNAMIC`）にそろえる。新規インストールは、`create_tables.sql` の各表を `EvoSqlParser` が InnoDB で作り、記録の表（`ensureTable()`）も InnoDB で作る。MyISAM の表が残る古いサイトは、アップデーター（変換の段）か CLI の `php evo.php migrate --convert-innodb` が、マイグレーションを流す前に InnoDB に変換する。そのため、マイグレーションは必ず InnoDB の本体の表の上で流れる。
 
 - **変換の段**: アップデーターの状態確認（summary）と実行（install）のあいだに、InnoDB でない本体の表があるときだけ入る専用の段（`action=convert`）。オプションの画面には、変換する表の数・表ごとの大きさと合計・時間の目安が知らせとして出る（選ぶ欄は無い。変換は省けない）。画面は表を 1 つずつ `install/convert.innodb.php`（JSON の入口。`op=convert` で 1 表を変換、`op=status` で残りと進みを読む）に送り、プログレスバー（済んだ表の大きさの割合）と、済んだ表・残りの表を出す。全部済むと実行の段へ自動で進む。ブラウザを閉じても、アップデーターを開き直せば残りの表から続く。
 - **表の中の進み**: 変換中の表の進みは、読める DB だけ出る。全体のバーは済んだ表の大きさの割合なので、大きな表を変換しているあいだは止まって見える。その間の進みは、別の「このテーブルの中の進み」で出る（MariaDB は段階が変わると 0% に戻ることがある）。
@@ -260,7 +260,6 @@ CLI はサイトの設置場所を知らないので、`--base-url=<設置場所
 ## 既知の差
 
 - **MariaDB 11 以外で text 系の型が 1 段広がる**: MariaDB 10.4・MySQL 5.7・8.0 で、utf8mb3 のサイトを上げると、utf8mb4 への変換（`EvoSetup::convertToUtf8mb4()`。版によらない既存の処理）が、text 系の列の型を 1 段広げる（`text` → `mediumtext`、`mediumtext` → `longtext`）。新規インストールと型が違う列が 11 列残る。4 バイトの文字で容量が足りなくならないための DB の動きで、戻すと値が切れるおそれがあるので戻さない。読み書きには支障が無い。MariaDB 11 では広がらない。
-- **MariaDB 11 以外では、2 回目のアップデーターで `system_cache.cache_value` の型が戻る**: `create_tables.sql` が `system_cache` を毎回作り直すため（インストーラの動き）。
 - **`alias` の索引**: InnoDB の古い表（行形式が COMPACT・REDUNDANT）では、索引の長さの上限が 767 バイトで、`alias`（245 文字）全体の索引を utf8mb4 で作れない。baseline は、まず `ROW_FORMAT=DYNAMIC` にして作れるか確かめる。`DYNAMIC` にできない環境や、`DYNAMIC` にしても上限が 767 バイトの環境（MySQL 5.6 の Antelope、`innodb_large_prefix=OFF` など）では、`alias` の索引を前置き長のまま残し、ログ（種別 2）で知らせる。最終形との差になるが、動作には支障が無い。
 - **`site_tmplvar_contentvalues` の FULLTEXT 索引（`value_ft_idx`）**: 新規インストールでも baseline でも作らない（最終形に無い）。MySQL の標準のパーサーは空白で語を区切るので日本語の文では働かず、コアも同梱の拡張も `MATCH ... AGAINST` を使っていない。TV の値の保存のたびに索引の更新がかかり、InnoDB の FULLTEXT に対応していない DB（MySQL 5.5 など）では `create_tables.sql` でアップデートも止まっていた。すでに作られているサイトの索引は、外部の処理が使っているかもしれないので消さない（残っていても動作には支障が無い）。
 
