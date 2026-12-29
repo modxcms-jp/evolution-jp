@@ -253,6 +253,38 @@ final class EvoSettingsForm
     }
 
     /**
+     * システム設定の画面から届いた値のうち、行の決まり（rule）に合わないものを知らせる文。
+     * 今の値から変えた項目だけを確かめる（前から入っている値のために、ほかの設定の保存を止めない）
+     *
+     * @param array $formValues 届いた値
+     * @param array $stored     storedValues() の結果
+     * @return string[]
+     */
+    public static function problems(array $formValues, array $stored): array
+    {
+        require_once __DIR__ . '/setting_rule.class.inc.php';
+        $problems = [];
+        foreach (self::scopeRows('system') as $row) {
+            $key = $row['key'] ?? '';
+            if (!isset($row['rule']) && !isset($row['fromInput']) || !is_string($formValues[$key] ?? null)) {
+                continue;
+            }
+            $value = self::storedValue($key, $formValues[$key]);
+            if ($value === null) {
+                $problem = ['settings_rule_size', []];
+            } elseif (!isset($row['rule']) || trim($value) === trim((string) ($stored[$key] ?? ''))) {
+                continue;
+            } else {
+                $problem = EvoSettingRule::problem($row['rule'], $value);
+            }
+            if ($problem) {
+                $problems[] = vsprintf(lang($problem[0]), array_merge([rtrim(strip_tags($row['label']), ':：')], $problem[1]));
+            }
+        }
+        return $problems;
+    }
+
+    /**
      * その scope に出す定義の行（names() と userDefaultNames() が同じ走査を使う。定義は 1 回だけ読む）
      */
     private static function scopeRows(string $scope): array

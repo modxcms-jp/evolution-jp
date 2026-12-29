@@ -119,6 +119,7 @@ return [
                     [
                         'key' => 'fixed_site_url',
                         'type' => 'text',
+                        'rule' => ['type' => 'site_url'],
                         'label' => lang('site_url_title'),
                         // 環境変数で固定・未設定・ホスト違いの警告と MODX_SITE_URL を差し込む（DB や環境の値は hsc() する）
                         'desc' => static function (array $values) {
@@ -156,6 +157,7 @@ return [
                     [
                         'key' => 'site_start',
                         'type' => 'text',
+                        'rule' => ['type' => 'int', 'min' => 1, 'required' => true],
                         'size' => 10,
                         'label' => lang('sitestart_title'),
                         'desc' => lang('sitestart_message'),
@@ -163,6 +165,7 @@ return [
                     [
                         'key' => 'error_page',
                         'type' => 'text',
+                        'rule' => ['type' => 'int', 'min' => 0],
                         'size' => 10,
                         'label' => lang('errorpage_title'),
                         'desc' => lang('errorpage_message'),
@@ -170,6 +173,7 @@ return [
                     [
                         'key' => 'unauthorized_page',
                         'type' => 'text',
+                        'rule' => ['type' => 'int', 'min' => 0],
                         'size' => 10,
                         'label' => lang('unauthorizedpage_title'),
                         'desc' => lang('unauthorizedpage_message'),
@@ -177,6 +181,7 @@ return [
                     [
                         'key' => 'site_unavailable_page',
                         'type' => 'text',
+                        'rule' => ['type' => 'int', 'min' => 0],
                         'size' => 10,
                         'label' => lang('siteunavailable_page_title'),
                         'desc' => lang('siteunavailable_page_message'),
@@ -548,6 +553,7 @@ return [
                     [
                         'key' => 'failed_login_attempts',
                         'type' => 'text',
+                        'rule' => ['type' => 'int', 'min' => 0],
                         'size' => 3,
                         'label' => lang('failed_login_title'),
                         'desc' => lang('failed_login_message'),
@@ -555,6 +561,7 @@ return [
                     [
                         'key' => 'blocked_minutes',
                         'type' => 'text',
+                        'rule' => ['type' => 'int', 'min' => 0],
                         'size' => 7,
                         'label' => lang('blocked_minutes_title'),
                         'desc' => lang('blocked_minutes_message'),
@@ -585,6 +592,7 @@ return [
                     [
                         'key' => 'remember_login_days',
                         'type' => 'text',
+                        'rule' => ['type' => 'int', 'min' => 0],
                         'size' => 3,
                         'label' => lang('remember_login_days_title'),
                         'desc' => lang('remember_login_days_message'),
@@ -593,6 +601,7 @@ return [
                     [
                         'key' => 'login_log_keep_days',
                         'type' => 'text',
+                        'rule' => ['type' => 'int', 'min' => 0],
                         'size' => 5,
                         'label' => lang('login_log_keep_days_title'),
                         'desc' => lang('login_log_keep_days_message'),
@@ -642,6 +651,7 @@ return [
                     [
                         'key' => 'system_log_keep_days',
                         'type' => 'text',
+                        'rule' => ['type' => 'int', 'min' => 0],
                         'size' => 5,
                         'label' => lang('system_log_keep_days_title'),
                         'desc' => lang('system_log_keep_days_message'),
@@ -672,6 +682,7 @@ return [
                     [
                         'key' => 'emailsender',
                         'type' => 'text',
+                        'rule' => ['type' => 'email'],
                         'label' => lang('emailsender_title'),
                         'desc' => lang('emailsender_message'),
                     ],
@@ -702,6 +713,7 @@ return [
                     [
                         'key' => 'smtp_port',
                         'type' => 'text',
+                        'rule' => ['type' => 'int', 'min' => 1, 'max' => 65535],
                         'label' => lang('smtp_port_title'),
                         'default' => '25',
                         'attr' => ['style' => 'width: 250px;'],
@@ -832,6 +844,7 @@ return [
                     [
                         'key' => 'datepicker_offset',
                         'type' => 'text',
+                        'rule' => ['type' => 'int', 'min' => -200, 'max' => 200],
                         'size' => 5,
                         'label' => lang('datepicker_offset'),
                         'desc' => lang('datepicker_offset_message'),
@@ -954,6 +967,7 @@ return [
                     [
                         'key' => 'limit_by_container',
                         'type' => 'text',
+                        'rule' => ['type' => 'int', 'min' => 0],
                         'size' => 4,
                         'label' => lang('limit_by_container'),
                         'desc' => lang('limit_by_container_message'),
@@ -966,6 +980,7 @@ return [
                     [
                         'key' => 'top_howmany',
                         'type' => 'text',
+                        'rule' => ['type' => 'int', 'min' => 0],
                         'size' => 3,
                         'label' => lang('top_howmany_title'),
                         'desc' => lang('top_howmany_message'),
@@ -973,6 +988,7 @@ return [
                     [
                         'key' => 'number_of_logs',
                         'type' => 'text',
+                        'rule' => ['type' => 'int', 'min' => 0],
                         'size' => 3,
                         'label' => lang('nologentries_title'),
                         'desc' => lang('nologentries_message'),
@@ -980,6 +996,7 @@ return [
                     [
                         'key' => 'number_of_results',
                         'type' => 'text',
+                        'rule' => ['type' => 'int', 'min' => 0],
                         'size' => 5,
                         'label' => lang('noresults_title'),
                         'desc' => lang('noresults_message'),
@@ -1200,6 +1217,7 @@ return [
                     [
                         'key' => 'new_file_permissions',
                         'type' => 'text',
+                        'rule' => ['type' => 'permission'],
                         'size' => 4,
                         'label' => lang('new_file_permissions_title'),
                         'desc' => lang('new_file_permissions_message'),
@@ -1207,6 +1225,7 @@ return [
                     [
                         'key' => 'new_folder_permissions',
                         'type' => 'text',
+                        'rule' => ['type' => 'permission'],
                         'size' => 4,
                         'label' => lang('new_folder_permissions_title'),
                         'desc' => lang('new_folder_permissions_message'),
@@ -1226,6 +1245,7 @@ return [
                     [
                         'key' => 'image_limit_width',
                         'type' => 'text',
+                        'rule' => ['type' => 'int', 'min' => 0],
                         'label' => lang('a17_image_limit_width_title'),
                         'after' => 'px',
                         'desc' => lang('a17_image_limit_width_message'),
