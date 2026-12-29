@@ -111,8 +111,8 @@ function langTree(string $jaInstall, string $enInstall, string $jaManager, strin
             'install/langs/en.php' => $enInstall,
             'manager/includes/lang/ja.php' => $jaManager,
             'manager/includes/lang/en.php' => $enManager,
-            'manager/includes/lang/validation/ja.php' => "<?php\nreturn ['int_min' => 'v'];\n",
-            'manager/includes/lang/validation/en.php' => "<?php\nreturn ['int_min' => 'v'];\n",
+            'manager/includes/lang/ja/validation.php' => "<?php\nreturn ['int_min' => 'v'];\n",
+            'manager/includes/lang/en/validation.php' => "<?php\nreturn ['int_min' => 'v'];\n",
         ]);
     };
 }

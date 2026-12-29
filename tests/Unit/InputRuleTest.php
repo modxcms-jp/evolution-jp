@@ -16,7 +16,7 @@ final class InputRuleTest extends TestCase
         $GLOBALS['modx'] = new class {
             public function getLexicon($langname = null, $group = '')
             {
-                return require __DIR__ . "/../../manager/includes/lang/{$group}/ja.php";
+                return require __DIR__ . "/../../manager/includes/lang/ja/{$group}.php";
             }
         };
     }

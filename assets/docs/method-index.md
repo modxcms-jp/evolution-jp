@@ -161,7 +161,7 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | --- | --- | --- |
 | 管理画面の文言を 1 つ引く | `lang($key)` | 管理画面で読み込み済みの言語から引く |
 | 言語の配列を引く（英語で補う） | `evo()->getLexicon($code)` | 英語を読んでから、指定した言語で上書きする。省略すると `manager_language` |
-| 用途ごとに分けた言語ファイル（`manager/includes/lang/validation/ja.php` など）を引く | `evo()->getLexicon(null, 'validation')` | 使うときだけ読む。`lang()` では引けない |
+| 用途ごとに分けた言語ファイル（`manager/includes/lang/ja/validation.php` など）を引く | `evo()->getLexicon(null, 'validation')` | 使うときだけ読む。`lang()` では引けない |
 | ファイル 1 つだけを配列で読む（補わない） | `evo()->readLexiconFile($path)` | どのキーを持つかを調べるときなど。`return [...]` の形と `$_lang` の形の両方を読める |
 | 言語のコードの形か確かめる | `evo()->isLanguageCode($code)` | `ja`・`en`・`pt-BR` の形だけ。旧い名前（`japanese-utf8`）は合わない |
 | 拡張の言語ファイル（`{$dir}{$code}.php`）を探す | `evo()->languageFile($dir, $code)` | コードの形に合い、ファイルがあればそのパス、ほかは空文字。パスを組み立てる前の確認も兼ねる |
