@@ -173,9 +173,9 @@ Codex のレビューは、PR を開いたときと「@codex review」のコメ�
 | `.claude/skills/exec-plan/SKILL.md` の `/create-plan` 手順 7 と「明示指示が必要」の規則 | 実装・ブランチ作成・コミット・PR 作成の前の明示指示 | runner の呼び出しを明示指示とみなす。ExecPlan を新しく作る必要が出たら止まる |
 | `.claude/skills/review-agent/SKILL.md` の規則 11・12 と `/resolve-review` のステップ 2・5・6 | 対応方針、push、GitHub への返信と resolved 化の確認 | 確認せずに進める。push と GitHub への書き込みはメインが行う |
 | `.agent/agents/reviewer.md` の「書き込み権限」 | GitHub への返信と resolved 化の前の確認 | reviewer は書かない。メインが確認せずに行う |
-| `AGENTS.md` の「レビュー時」手順 1 の resolved 化 | push 後の resolved 化のユーザー確認 | 確認せずに進める（review-agent の行と同じ） |
-| `AGENTS.md` の「レビュー時」手順 2・3 と `.claude/skills/doc-maintainer/SKILL.md` の `/pr-sync` 手順 1・5 | 追加コミット後の `/pr-sync` 実行と、乖離の一覧への確認 | メインが確認せずに PR 本文を更新する |
-| `AGENTS.md` の「コミット前（ドキュメント変更時）」と `.claude/skills/doc-maintainer/SKILL.md` の `/doc-audit` 手順 5・`/doc-fix` 手順 4 | ドキュメントの問題の修正方針とコミットの確認 | worker が確認せずに直してコミットする。直せない問題は、自己レビューの指摘として扱う |
+| `.claude/skills/project-worker/SKILL.md` の「レビュー時」の resolved 化 | push 後の resolved 化のユーザー確認 | 確認せずに進める（review-agent の行と同じ） |
+| `.claude/skills/project-worker/SKILL.md` の「レビュー時」の `/pr-sync` と `.claude/skills/doc-maintainer/SKILL.md` の `/pr-sync` 手順 1・5 | 追加コミット後の `/pr-sync` 実行と、乖離の一覧への確認 | メインが確認せずに PR 本文を更新する |
+| `.claude/skills/project-worker/SKILL.md` の「コミット前（ドキュメント変更時）」と `.claude/skills/doc-maintainer/SKILL.md` の `/doc-audit` 手順 5・`/doc-fix` 手順 4 | ドキュメントの問題の修正方針とコミットの確認 | worker が確認せずに直してコミットする。直せない問題は、自己レビューの指摘として扱う |
 
 省かないもの:
 

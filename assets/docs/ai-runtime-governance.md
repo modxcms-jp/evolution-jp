@@ -21,7 +21,7 @@
 
 ## 正本の分担
 
-- `AGENTS.md`: 共通ルール、判断基準、ワークフロー
+- `AGENTS.md`: 共通ルール、判断基準、詳細への入口（タスクの進め方の手順は `.claude/skills/project-worker/SKILL.md`）
 - `.agent/agents/`: エージェント責務、成果物、書き込み境界
 - `assets/docs/ai-runtime-governance.md`: ランタイム分担、共有本文の位置づけ、推論運用
 - `.claude/skills/`: 共有スキル本文の正本
