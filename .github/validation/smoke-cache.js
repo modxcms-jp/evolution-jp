@@ -30,14 +30,14 @@ async function checkCache(check) {
     const unpublish = [99974, 99975, 99976];
     const all = [...publish, ...unpublish];
     const writing = 'temp/cache/tmpSmokeWriting';
-    const backup = 'temp/cache/bktempSmoke';
+    const backups = ['temp/cache/bktempSmoke', 'temp/cache/dumpSmoke'];
     const abandoned = 'temp/cache/tmpSmokeAbandoned';
     const plugin = 'temp/cache/smokeCache.php';
     const clear = () => appExec(['php', 'evo.php', 'cache:clear']);
     const drop = () => {
         sql(`DELETE FROM ${content} WHERE id IN (${all}); DELETE FROM ${t('site_plugins')} WHERE id=${pluginId};
             DELETE FROM ${t('site_plugin_events')} WHERE pluginid=${pluginId}`);
-        appExec(['rm', '-f', eventLog, writing, backup, abandoned, plugin]);
+        appExec(['rm', '-f', eventLog, writing, ...backups, abandoned, plugin]);
     };
 
     try {
@@ -45,11 +45,11 @@ async function checkCache(check) {
         clear();
 
         // 別の要求が書いている途中の一時ファイルと、途中で落ちた要求が残した古い一時ファイル
-        appExec(['touch', writing, backup, plugin]);
+        appExec(['touch', writing, ...backups, plugin]);
         appExec(['touch', '-d', '2 hours ago', abandoned]);
         clear();
-        const left = appExec(['sh', '-c', `ls ${writing} ${backup} ${abandoned} ${plugin} 2>/dev/null || true`]).split('\n').sort().join();
-        check('キャッシュ: 消去は、書いている途中の一時ファイルを残し、古い一時ファイルとほかのファイルを消す', left === [backup, writing].join(), left);
+        const left = appExec(['sh', '-c', `ls ${writing} ${backups.join(' ')} ${abandoned} ${plugin} 2>/dev/null || true`]).split('\n').sort().join();
+        check('キャッシュ: 消去は、書いている途中の一時ファイルを残し、古い一時ファイルとほかのファイルを消す', left === [...backups, writing].join(), left);
 
         const watched = JSON.parse(appExec(['php', '-r', WATCH_FILES]));
         check('キャッシュ: 消去のあいだも、サイトのキャッシュのファイルが無くなる瞬間が無い',

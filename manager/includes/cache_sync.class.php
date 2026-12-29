@@ -37,8 +37,8 @@ class synccache
     // 一時ファイル（TEMP_FILE_PATTERN）を、途中で落ちた要求の残りとみなして消すまでの秒数
     const ABANDONED_TEMP_SECONDS = 3600;
 
-    // tempnam() で作る一時ファイル。tmp は saveToFile()、bkt はバックアップのダウンロード（Windows では先頭の 3 文字だけが使われる）
-    const TEMP_FILE_PATTERN = '@^(tmp|bkt)[^/]*$@';
+    // tempnam() で作る一時ファイル。tmp は saveToFile()、bkt（bktemp）と dum（dump）はバックアップのダウンロード（Windows では先頭の 3 文字だけが使われる）
+    const TEMP_FILE_PATTERN = '@^(tmp|bkt|dum)[^/]*$@';
 
     public function __construct()
     {
