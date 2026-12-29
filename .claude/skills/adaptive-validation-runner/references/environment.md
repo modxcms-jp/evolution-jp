@@ -155,7 +155,7 @@ git status --short
 
 ## DB の版を変える
 
-標準は mariadb:11。DB の版の互換に関わる変更（SQL の書き方・索引・文字セット・マイグレーション）や、アップデートの通し確認では、動作要件（`README.md`）の下限の MySQL 5.7 でも確かめる。MySQL 9.x は `mysql:9.7`（LTS）で確かめる（SQL の `MD5()`・`SHA1()` は既定で使えない）。古い MariaDB（`mariadb:10.4` など）も同じ手順で使える。`EVO_DB_IMAGE` に公式イメージを渡し、ボリュームごと作り直す。
+標準は mariadb:11。DB の版の互換に関わる変更（SQL の書き方・索引・文字セット・マイグレーション）や、アップデートの通し確認では、動作要件（`README.md`）の下限の MySQL 5.7 でも確かめる。MySQL 9.x は `mysql:9.7`（LTS）で確かめる（注意点は `assets/docs/testing.md` の「検証環境」）。古い MariaDB（`mariadb:10.4` など）も同じ手順で使える。`EVO_DB_IMAGE` に公式イメージを渡し、ボリュームごと作り直す。
 
 ```bash
 # down のときも、起動時と同じ EVO_VALIDATE_NAME を付ける
