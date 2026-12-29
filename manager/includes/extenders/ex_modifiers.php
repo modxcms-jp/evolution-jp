@@ -766,7 +766,10 @@ class MODIFIERS
 
         set_error_handler(function($errno, $errstr, $errfile, $errline) use ($code, $cmd, $key, $value, $opt, &$errorOccurred) {
             $this->logEvalError($errno, $errstr, $errfile, $errline, $code, $cmd, $key, $value, $opt);
-            $errorOccurred = true;
+            // 非推奨と NOTICE は、ログに残すだけにして結果を使う（PHP の版を上げただけで出力が消えないように）
+            if (!in_array($errno, [E_DEPRECATED, E_USER_DEPRECATED, E_NOTICE, E_USER_NOTICE], true)) {
+                $errorOccurred = true;
+            }
             return true; // エラーを抑制（通常のエラーハンドラーに渡さない）
         });
 
@@ -787,7 +790,7 @@ class MODIFIERS
             restore_error_handler();
         }
 
-        // エラーが発生した場合は空文字列を返す
+        // 警告（WARNING）以上のエラーが起きた場合は空文字列を返す
         if ($errorOccurred) {
             return '';
         }
