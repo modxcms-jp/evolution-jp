@@ -269,10 +269,15 @@ final class EvoSettingsForm
             if (!isset($row['rule']) && !isset($row['fromInput']) || !is_string($formValues[$key] ?? null)) {
                 continue;
             }
+            $current = (string) ($stored[$key] ?? '');
+            // 前から入っている値が読めないと storedValue() は null になるので、先に画面に出した形と比べる
+            if (trim($formValues[$key]) === trim(isset($row['toInput']) ? (string) $row['toInput']($current) : $current)) {
+                continue;
+            }
             $value = self::storedValue($key, $formValues[$key]);
             if ($value === null) {
                 $problem = ['settings_rule_size', []];
-            } elseif (!isset($row['rule']) || trim($value) === trim((string) ($stored[$key] ?? ''))) {
+            } elseif (!isset($row['rule']) || trim($value) === trim($current)) {
                 continue;
             } else {
                 $problem = EvoSettingRule::problem($row['rule'], $value);
