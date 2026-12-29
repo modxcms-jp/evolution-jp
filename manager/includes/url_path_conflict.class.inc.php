@@ -8,7 +8,7 @@ require_once __DIR__ . '/api_router.class.inc.php';
  * - manager/ と assets/ で始まる URL は、無条件にページへ回さない
  * - 拡張子が jpg・jpeg・png・gif・ico の URL は、ページへ回さない
  * - 実在のファイル、または index.php・index.html を持つフォルダーは、ページへ回さない
- * - /api/v1/… の形の URL は、index.php が API として扱う（assets/docs/api.md）
+ * - /api/v1/… の形の URL は、API が有効なら index.php が API として扱う（assets/docs/api.md）
  * ぶつかると、そのリソースのページは開けない。
  *
  * 状態を持たない静的クラス。保存のあとだけでなく、移動・複製のあとからも呼べる。
@@ -47,7 +47,7 @@ final class EvoUrlPathConflict
         if (is_dir($full) && (is_file("{$full}/index.php") || is_file("{$full}/index.html"))) {
             return ['kind' => 'path', 'target' => $path . '/'];
         }
-        if (EvoApiRouter::isApiUrl('/' . $path, '/')) {
+        if (evo()->config('api_enabled') && EvoApiRouter::isApiUrl('/' . $path, '/')) {
             return ['kind' => 'api', 'target' => 'api/'];
         }
         return null;

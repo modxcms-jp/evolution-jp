@@ -101,8 +101,9 @@ $code_version = (static function () {
     return isset($modx_version) && is_string($modx_version) ? $modx_version : '';
 })();
 
-// API の URL（/api/v1/… の形）は api.php に渡す。条件付き GET とページのキャッシュより前に分ける
-if (!defined('MODX_API_MODE') && strpos($_SERVER['REQUEST_URI'] ?? '', '/api/') !== false) {
+// API が有効なら、API の URL（/api/v1/… の形）は api.php に渡す。条件付き GET とページのキャッシュより前に分ける。
+// basicConfig.php がまだ無くて分からないときも渡す（api.php が設定を確かめる）
+if (($api_enabled ?? 1) && !defined('MODX_API_MODE') && strpos($_SERVER['REQUEST_URI'] ?? '', '/api/') !== false) {
     include_once MODX_BASE_PATH . 'manager/includes/api_router.class.inc.php';
     $site_base_url = substr($_SERVER['SCRIPT_NAME'], 0, strrpos($_SERVER['SCRIPT_NAME'], '/') + 1);
     if (EvoApiRouter::isApiUrl($_SERVER['REQUEST_URI'], $site_base_url)) {
