@@ -253,6 +253,30 @@ final class EvoSettingsForm
     }
 
     /**
+     * システム設定の画面から届いた値のうち、行の決まり（rule）に合わないものを知らせる文。
+     * 今の値から変えた項目だけを確かめる（前から入っている値のために、ほかの設定の保存を止めない）
+     *
+     * @param array $formValues 届いた値
+     * @param array $stored     storedValues() の結果
+     * @return array<string, string> [設定の名前 => 文]
+     */
+    public static function problems(array $formValues, array $stored): array
+    {
+        require_once __DIR__ . '/input_validator.class.inc.php';
+        $fields = $current = [];
+        foreach (self::scopeRows('system') as $row) {
+            if (!isset($row['rule'])) {
+                continue;
+            }
+            $key = $row['key'];
+            $value = (string) ($stored[$key] ?? '');
+            $fields[$key] = ['label' => rtrim(strip_tags($row['label']), ':：'), 'rule' => $row['rule']];
+            $current[$key] = isset($row['toInput']) ? (string) $row['toInput']($value) : $value;
+        }
+        return EvoInputValidator::check($fields, $formValues, $current);
+    }
+
+    /**
      * その scope に出す定義の行（names() と userDefaultNames() が同じ走査を使う。定義は 1 回だけ読む）
      */
     private static function scopeRows(string $scope): array

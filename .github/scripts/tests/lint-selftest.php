@@ -111,6 +111,8 @@ function langTree(string $jaInstall, string $enInstall, string $jaManager, strin
             'install/langs/en.php' => $enInstall,
             'manager/includes/lang/ja.php' => $jaManager,
             'manager/includes/lang/en.php' => $enManager,
+            'manager/includes/lang/ja/validation.php' => "<?php\nreturn ['int_min' => 'v'];\n",
+            'manager/includes/lang/en/validation.php' => "<?php\nreturn ['int_min' => 'v'];\n",
         ]);
     };
 }
@@ -224,6 +226,13 @@ $cases = [
     ['security  sql-embed を escape で直す', 'security-lint', securityWith([
         'manager/processors/a.php' => "<?php\ndb()->query('SELECT * FROM t WHERE id=' . db()->escape(getv('id')));\n",
     ]), 0, ['/^scanned files: sql-embed 2, js-escape 3, raw-input 5, superglobal 6$/m', '/^0 violations$/m']],
+    ['security  sql-embed: run() の SQL への埋め込み', 'security-lint', securityWith([
+        'manager/processors/a.php' => "<?php\n\$x = getv('id');\ndb()->run(\$x, [1]);\n",
+    ]), 1, ['/^manager\/processors\/a\.php:3 \[sql-embed\]/m', '/^1 violations$/m']],
+    ['security  sql-embed: 値を分けて渡す', 'security-lint', securityWith([
+        'manager/processors/a.php' => "<?php\ndb()->run('SELECT * FROM t WHERE id=?', [getv('id')]);\ndb()->table('t')->where('id', getv('id'))->update(['a' => postv('a')]);\n"
+            . "\$id = db()->table('t')->where('b', (string)getv('b'))->value('id');\ndb()->query('SELECT * FROM t WHERE id=' . \$id);\n",
+    ]), 0, ['/^0 violations$/m']],
     ['security  js-escape', 'security-lint', securityWith([
         'manager/d.php' => "<?php\necho '<script>var a = \"' . addslashes(\$x) . '\";</script>';\n",
     ]), 1, ['/^manager\/d\.php:2 \[js-escape\]/m', '/^1 violations$/m']],
@@ -283,7 +292,7 @@ $cases = [
     ]), 1, ['/^assets\/snippets\/foo\/manifest\.json  duplicate-name  acme\/foo/m', '/^1 violations$/m']],
 
     // lang-key-lint
-    ['lang  キーがそろっている', 'lang-key-lint', langTree(installLang(['a', 'b']), installLang(['a', 'b']), managerLang(['a']), managerLang(['a'])), 0, ['/^scanned: 4 files, 6 keys$/m', '/^0 violations$/m']],
+    ['lang  キーがそろっている', 'lang-key-lint', langTree(installLang(['a', 'b']), installLang(['a', 'b']), managerLang(['a']), managerLang(['a'])), 0, ['/^scanned: 6 files, 8 keys$/m', '/^0 violations$/m']],
     ['lang  英語に無いキー', 'lang-key-lint', langTree(installLang(['a', 'b']), installLang(['a']), managerLang(['a']), managerLang(['a'])), 1, ['/^install\/langs\/en\.php  key-missing  b$/m', '/^1 violations$/m']],
     ['lang  日本語に無いキー（manager 側）', 'lang-key-lint', langTree(installLang(['a']), installLang(['a']), managerLang(['a']), managerLang(['a', 'b'])), 1, ['/^manager\/includes\/lang\/ja\.php  key-missing  b$/m', '/^1 violations$/m']],
     ['lang  値に style=', 'lang-key-lint', langTree(installLang(['a']), installLang(['a']), "<?php\nreturn [\n    'a' => '<span style=\"color:red\">v</span>',\n];\n", managerLang(['a'])), 1, ['/^manager\/includes\/lang\/ja\.php  style-attr  a$/m', '/^1 violations$/m']],

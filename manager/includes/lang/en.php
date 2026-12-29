@@ -1100,6 +1100,8 @@ return [
     "site_slogan_title" => 'Site slogan',
     "sitestart_message" => 'Enter the ID of the Resource you want to use as homepage here. <b>NOTE: make sure this ID you enter belongs to an existing Resource, and that it has been published!</b>',
     "sitestart_title" => 'Site start',
+    "api_enabled_message" => 'Enables the API (/api/v1/...), which returns site data as JSON. When enabled, pages whose URL has the same form as an API URL (such as /api/v1) can no longer be opened.',
+    "api_enabled_title" => 'API',
     "sitestatus_message" => 'Select \'Online\' to publish your site on the web. If you select \'Offline\', your visitors will see the \'Site unavailable message\', and won\'t be able to browse the site.',
     "sitestatus_title" => 'Site status',
     "siteunavailable_message" => 'Message to show when the site is offline or if an error occurs. <b>Note: This message will only be displayed if the Site unavailable page option is not set.</b>',
@@ -1873,6 +1875,7 @@ return [
     "notice_url_conflict_title" => 'This URL cannot be opened as a page',
     "notice_url_conflict_path" => 'The URL (%3$s) of the resource "%1$s" (ID %2$d) is the same as a folder or file on the site (%4$s). As it is, the page of this resource cannot be opened. Please change the alias.',
     "notice_url_conflict_prefix" => 'The URL (%3$s) of the resource "%1$s" (ID %2$d) starts with manager/ or assets/, so it cannot be opened as a page. Please change the alias.',
+    "notice_url_conflict_api" => 'The URL (%3$s) of the resource "%1$s" (ID %2$d) has the same form as an API URL, so it cannot be opened as a page. Please change the alias.',
     "notice_url_conflict_ext" => 'The URL (%3$s) of the resource "%1$s" (ID %2$d) ends with an image extension, so it cannot be opened as a page. Please change the alias.',
 
     // Element property table and manifest.json (assets/docs/element-manifest.md)

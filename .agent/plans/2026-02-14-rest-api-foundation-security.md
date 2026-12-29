@@ -1,130 +1,67 @@
-# ExecPlan: REST API基盤とセキュリティ層（Phase 1）
+# ExecPlan: API を有効にする設定と、トークンによる認証
 
 ## Purpose / Big Picture
 
-`/api/v1/...` を基本URL（rewriteなし環境は `/api.php?route=...`）としたREST API基盤を構築し、headless配信APIと管理操作APIの共通土台を固定する。攻撃耐性を初期段階で組み込み、機能追加時の再設計を防ぐ。
+API（`/api/v1/…`。`assets/docs/api.md`）を、サイトの管理者が有効にしたときだけ応答させる。続けて、外部のプログラムが管理画面のユーザーとして API を使うためのトークンを用意する。公開中の記事を読む API（#675）は M1 があれば作れる。記事を書く API（#676）には M2 が要る。
+
+2026-02-14 に作った計画を、2026-12-29 に今のコードに合わせて書き直した。
 
 ## Progress
 
-- [ ] (2026-02-14) `/api/v1/...` ルーティング（`api.php` フォールバック付き）と統一JSONレスポンスを実装する
-- [ ] (2026-02-14) 認証方式を二層化（公開GETは匿名、writeは認証必須）する
-- [ ] (2026-02-14) Bearer opaque token + セッションnonce認証を実装する
-- [ ] (2026-02-14) timestamp + nonce のリプレイ対策を実装する
-- [ ] (2026-02-14) IP/APIキー単位のレート制限と429応答を実装する
-- [ ] (2026-02-14) 監査ログと標準エラー規約を実装する
+- [x] (2026-12-29) M1: 有効・無効の設定、メンテナンス中の 503、`Authorization` ヘッダーを PHP へ渡す規則
+- [ ] M2: トークンの発行・取り消し・照合
 
 ## Surprises & Discoveries
 
-- 現状は `MODX_API_MODE` の利用が点在しており、共通のディスパッチャとエラー規約が未整備。
+- PHP を FPM で動かす Apache では、`Authorization` ヘッダーが PHP に届かない。`.htaccess` の規則に `E=HTTP_AUTHORIZATION:%{HTTP:Authorization}` を付けると、`REDIRECT_HTTP_AUTHORIZATION` で届く（`httpd:2.4` と `php:8.4-fpm` で確かめた）。`/api.php?route=…` で直接開いたときは届かない。API のための規則を `.htaccess` に足さないと決めたので（#671）、M2 では、`Authorization` に加えて、サーバーの設定が無くても届く名前のヘッダー（`X-Api-Token` など）でも受け取る形を考える
+- 今ある `bearer_token`（`DocumentParser::verifyBearerToken()`）は、メンテナンス中のサイトを書き出すための使い捨ての合言葉で、10 分で切れ、サイトに 1 つしか無い
 
 ## Decision Log
 
-- 2026-02-14 / AI / URLは `/api/v1/...` を第一選択とし、rewrite不能環境のみ `/api.php?route=...` をフォールバックにする。
-- 2026-02-14 / AI / 認証はWordPress寄りに分離する。公開GETは匿名許可、write系と非公開参照は認証必須にする。
-- 2026-02-14 / AI / 外部連携の標準は Bearer opaque token（DB照合）を採用し、`X-EVO-*` 署名は上級向けオプションとして提供する。
-- 2026-02-14 / AI / HTTPメソッドは厳格運用し、`POST /{id}` 互換更新は実装しない。更新は `PUT/PATCH /{id}` のみ許可する。
-- 2026-02-14 / AI / レート制限はIP単位とAPIキー単位の二重判定を採用。代替の単一判定は回避されやすいため不採用。
-- 2026-02-14 / AI / WordPressはユーザー層と運用知見の参照先として採用するが、後方互換由来の古い制約には縛られずモダンAPI原則を優先する。
-- 2026-02-14 / AI / 本体は「共通基盤（ルーティング・認証・認可・制限・標準リソース）」のみを責務とし、Ditto相当の高度検索は拡張（スニペット/プラグイン）側へ分離する。
+- 2026-12-29 / 本人 / API は初めは無効にする。アップデートしただけのサイトに、新しい入口を開かない
+- 2026-12-29 / 本人 / 管理画面の URL の変更（#672・#673）より API を先に進める
+- 2026-12-29 / Claude / メンテナンス中は、管理画面にログインしていても 503 にする。セッションで結果が変わると、使う側が動きを確かめにくい
+- 2026-12-29 / Claude / `bearer_token` とはまとめない。期限・数・誰の権限で動くかが違う
+- 2026-12-29 / Claude / 管理画面のセッションは、API の認証に使わない。使う画面が無く、別のサイトからの送信を防ぐ仕組みが余分に要る
+- 2026-12-29 / Claude / 時刻と使い捨ての値による再送の防止、独自の署名（`X-EVO-*`）は作らない。HTTPS の上のトークンで足り、使う側の手間が増える
+- 2026-12-29 / Claude / 回数の制限は、読む API には付けない。公開側のページと同じ負荷で、ページにも制限は無い。トークンの照合の失敗だけを M2 で扱う
 
 ## Outcomes & Retrospective
 
-実装後に記載
-
 ## Context and Orientation
 
-用語:
-
-- dispatcher: ルートとHTTPメソッドを照合し、対応処理へ委譲する層。
-- nonce: 一度だけ使うランダム値。再利用を拒否して再送攻撃を防ぐ。
-- opaque token: ランダム値を発行し、ハッシュ化してDB照合する失効可能トークン。
-
-対象ファイル:
-
-- `api.php`
-- `manager/includes/rest-api.inc.php`
-- `manager/includes/rest-auth.inc.php`
-- `manager/includes/rest-rate-limit.inc.php`
-- `manager/includes/rest-routes.php`
-- `manager/includes/helpers.php`（必要に応じて補助関数追加）
-
-前提依存:
-
-- `.agent/plans/2026-02-14-api-router-foundation.md`
-- `.agent/plans/2026-02-14-manager-url-routing-migration.md`
+- `api.php`: 入口。設定を見て、ルートを選んで JSON を返す
+- `manager/includes/api_router.class.inc.php`・`api_routes.inc.php`: 振り分けとルートの一覧
+- `manager/includes/cookie_token.class.inc.php`: ログイン状態の維持のトークン。値の形（引くための値と、確かめる値。DB にはハッシュだけ）は M2 でも同じにする
+- トークン: 外部のプログラムがパスワードの代わりに送る、長い乱数の値
 
 ## Plan of Work
 
-まずルーティングとレスポンス規約を固定し、その上に認証・認可・制限を積む。公開GETは匿名で利用可能とし、write系・非公開参照は認証必須にする。全エラーは `{"ok":false,"data":null,"error":{...}}` で統一し、HTTPステータスと内部エラーコードを常に返す。セキュリティイベントは `evo()->logEvent()` に記録し、IP・route・statusを監査可能にする。
-本Phaseは基盤責務に限定し、機能特化API（Ditto互換パラメータ群など）は実装しない。
+M1 は設定と応答だけで、DB は変えない。M2 はトークンの表を足し、発行と取り消しを自分のプロフィールの画面と CLI に置く。M2 の細かい形（権限の範囲、期限）は、#676 の計画と一緒に本人に確かめてから始める。
 
 ## Concrete Steps
 
-1. APIフロントコントローラとルート解決を追加する。
-   編集対象ファイル: `api.php`
-   実行コマンド: `php -l api.php`
-   期待される観測結果: `/api/v1/...` を受け、rewrite不能時は `route` クエリで同等に処理できる。
-2. ルート登録とディスパッチャを実装する。
-   編集対象ファイル: `manager/includes/rest-api.inc.php`, `manager/includes/rest-routes.php`
-   実行コマンド: `php -l manager/includes/rest-api.inc.php manager/includes/rest-routes.php`
-   期待される観測結果: `register_rest_route()` 相当関数とメソッド判定（405）が動作し、`POST /{id}` は不許可になる。
-3. 標準認証（Bearer opaque token + セッションnonce）とリプレイ防止を実装する。
-   編集対象ファイル: `manager/includes/rest-auth.inc.php`
-   実行コマンド: `php -l manager/includes/rest-auth.inc.php`
-   期待される観測結果: 公開GETは匿名通過し、write系は認証必須。認証不備やnonce再利用時に401/403を返す。
-4. レート制限を実装する。
-   編集対象ファイル: `manager/includes/rest-rate-limit.inc.php`
-   実行コマンド: `php -l manager/includes/rest-rate-limit.inc.php`
-   期待される観測結果: 制限超過で429と`Retry-After`を返す。
-5. 監査ログ統合を実装する。
-   編集対象ファイル: `manager/includes/rest-api.inc.php`
-   実行コマンド: `rg -n "logEvent|http_response_code|Retry-After" manager/includes/rest-api.inc.php`
-   期待される観測結果: 認証失敗・制限超過・例外時のログ記録が確認できる。
+1. M1: `api.php`・`default.config.php`・`settings_form.definition.inc.php`・言語ファイル・`index.php`・`cache_sync.class.php`・`api.md`。期待: 無効のとき `/api/v1` はサイトのページ（無ければ 404）、`/api.php` は 403、メンテナンス中 503、有効のとき 200
+2. M2: 着手のときに書く
 
 ## Validation and Acceptance
 
-1. `php -l api.php manager/includes/rest-api.inc.php manager/includes/rest-auth.inc.php manager/includes/rest-rate-limit.inc.php manager/includes/rest-routes.php` が成功すること。
-2. `GET /api/v1/ping`（または `GET /api.php?route=/evo/v1/ping`）で200 JSONが返ること。
-3. 公開GETが匿名で利用できること。
-4. write系を認証なしで呼ぶと401/403を返すこと。
-5. nonce再利用・timestamp期限切れで401/403を返すこと。
-6. 制限超過アクセスで429と`Retry-After`を返すこと。
-7. 失敗アクセスがシステムログに構造化記録されること。
-8. `POST /api/v1/.../{id}` に更新要求を送ると405を返すこと。
+- 新しく入れたサイトと、上げたサイトで、`/api/v1` はサイトの 404、`/api.php` は 403（`api_disabled`）
+- 設定を「有効」にして保存すると、次の要求から 200
+- メンテナンスモードでは、ログインしていても 503（`site_unavailable`）
 
 ## Idempotence and Recovery
 
-新規ファイル中心の実装とし、既存コードへの影響を最小化する。段階ごとに `php -l` と疎通確認を行い、問題時は追加ファイル単位で切り戻せる構成にする。
+設定を「無効」に戻せば、API は応答しなくなる。M1 は DB の構造を変えない。
 
 ## Artifacts and Notes
 
 - Issue: #674
 - 親の Issue: #2060（順は GitHub の依存が正）
-- `assets/docs/architecture.md`
-- `assets/docs/events-and-plugins.md`
-- `manager/session_keepalive.php`
+- 前の段階: `.agent/plans/2026-02-14-api-router-foundation.md`（#671）
+- M1 のブランチ（#671 の PR に積む。Issue に紐づけない）: feat/674-api-enable
 
 ## Interfaces and Dependencies
 
-標準認証（write系）:
-
-- `Authorization: Bearer <token>`（opaque tokenをハッシュ照合）
-- 同一オリジン向けはセッション + nonce
-
-オプション認証（上級者向け）:
-
-- `X-EVO-Key`
-- `X-EVO-Timestamp`
-- `X-EVO-Nonce`
-- `X-EVO-Signature`
-
-共通依存:
-
-- `evo()` / `db()` / `anyv()` / `getv()` / `postv()`
-- `evo()->logEvent()`
-
-後続Plan依存:
-
-- `.agent/plans/2026-02-14-api-router-foundation.md`
-- `.agent/plans/2026-02-14-headless-read-api.md`
-- `.agent/plans/2026-02-14-manager-write-api.md`
+- システム設定 `api_enabled`（`0`・`1`。既定は `0`）
+- エラーの `code`: `api_disabled`（403）・`site_unavailable`（503）
