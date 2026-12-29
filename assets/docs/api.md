@@ -14,7 +14,7 @@
 
 ### 書き換えの規則
 
-`.htaccess` の `# BEGIN MODX`〜`# END MODX` の中に、`/api/` の URL を `api.php` へ渡す規則が入る（元は `sample.htaccess`）。既存のサイトでは、アップデートのときに本体が足す。
+新しいサイトの `.htaccess`（`sample.htaccess` から置く）には、`/api/` の URL を `api.php` へ渡す規則が入る。
 
 ```
 RewriteRule ^api/([a-z][a-z0-9-]*/)?v[0-9]+(/.*)?$ api.php [L]
@@ -22,7 +22,7 @@ RewriteRule ^api/([a-z][a-z0-9-]*/)?v[0-9]+(/.*)?$ api.php [L]
 
 - 対象は `v1` のような版の番号がある URL だけ。`/api/` や `/api/guide` は、今までどおりサイトのページとして開く
 - `/api/v1` のように版の番号と同じ形のページは、API が優先される。`.htaccess` に規則があるサイトでは、そのような URL のリソースを保存すると、管理画面が警告を表示する
-- 目印の中をサイトが書き換えている `.htaccess` と、目印の無い `.htaccess` には足さない（nginx など `.htaccess` を使わないサーバーも同じ）。`/api/…` の形で使うときは、`RewriteRule ^(manager|assets)/.*$ - [L]` の次の行に上の規則を書く。書かなくても `/api.php?route=…` で使える
+- 既存のサイトの `.htaccess` には足さない。`/api/…` の形で使うときは、`RewriteRule ^(manager|assets)/.*$ - [L]` の次の行に上の規則を書く。書かなくても `/api.php?route=…` で使える
 
 ## 応答
 
