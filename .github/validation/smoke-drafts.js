@@ -180,11 +180,12 @@ async function checkDrafts(browser, check) {
             raceReserved && race.every(id => doc(id).startsWith('adopted once|') && draftTable.count(id) === 0) && raceEvents.every(n => n <= 1),
             JSON.stringify({ raceReserved, docs: race.map(id => doc(id)), events: raceEvents }));
 
-        // 下書きの本文に残った Data URI の画像を、CLI でファイルにする
+        // 下書きの本文に残った Data URI の画像を、CLI でファイルにする。
+        // SQL で入れるシリアライズは ASCII だけにする（MySQL 5.7 のクライアントは latin1 で送るので、長さが合わなくなる）
         const gif = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
-        const withImage = `<p>あ<img src="${gif}" alt=""></p>`;
+        const withImage = `<p><img src="${gif}" alt=""></p>`;
         await save(ids.save, 'image');
-        draftTable.setContent(ids.save, `a:1:{s:7:"content";s:${Buffer.byteLength(withImage)}:"${withImage}";}`);
+        draftTable.setContent(ids.save, `a:1:{s:7:"content";s:${withImage.length}:"${withImage}";}`);
         appExec(['php', 'evo.php', 'content:extract-datauri', `--ids=${ids.save}`]);
         const extracted = draftTable.content(ids.save);
         const image = (extracted.match(/src="([^"]+)"/) || [])[1] || '';
