@@ -63,14 +63,6 @@ trait DocumentParserRequestResponseTrait
         $uri = $this->treatRequestUri(request_uri());
         $this->decoded_request_uri = urldecode($uri);
         $this->pageCacheUrl = $this->normalizePageCacheUrl($uri);
-        $_ = ltrim(
-            substr(request_uri(), 0, strrpos(request_uri(), '/')) . '/',
-            '/'
-        );
-        if (strpos($_, '?') !== false) {
-            $_ = substr($_, 0, strpos($_, '?'));
-        }
-        $this->uri_parent_dir = $_;
 
         if (serverv('REQUEST_METHOD') === 'POST' || $this->isPreviewRequest()) {
             $this->config['cache_type'] = 0;

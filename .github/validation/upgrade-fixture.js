@@ -391,7 +391,7 @@ function cmdLoad(args) {
 
 // CLI の起動処理（manager/includes/cli/bootstrap.php）を読み込み、ランナーだけを流す
 // （php evo.php migrate が行う確かめと残りの手順は通さない。baseline などを直すときの手作業の確かめに使う）。
-// キャッシュは消さない（system_cache の無い古い DB では clearCache() が処理ごと止めるため）。
+// キャッシュは消さない。
 // 出力は Applied <ID> / Nothing to migrate.、失敗は終了コード 1
 const MIGRATE_PHP = `
 define('EVO_CLI', true);

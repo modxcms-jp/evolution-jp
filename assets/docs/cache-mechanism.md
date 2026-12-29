@@ -53,6 +53,27 @@
 
 - `get_static_pages()` は `temp/public_html/` の事前生成ファイルを配信し、動的パーサーの手前でレスポンスを返します。スニペットやプレースホルダーなど一部の要素は、必要に応じて最新の状態で評価される場合がありますが、通常は `parseDocumentSource()` は実行されません。
 
+## 設定の正本と読み込みの順
+
+設定の正本は DB の表 `system_settings` です。`temp/cache/` のファイルは、そこから作る写しで、消してもよく、直接は書き換えません。
+
+| 写し | 使う所 |
+| --- | --- |
+| `config.siteCache.idx.php` | 公開側の `getSettings()`。無ければ DB から読む。管理画面と CLI は、いつも DB から読む |
+| `basicConfig.php` | DB につなぐ前に要る値だけ（早い返しの判定、次に予約を反映する時刻、`$fixed_site_url`、セッションの名前など）。`index.php`・`manager/index.php` が最初に読む |
+
+`getSettings()`（`DocumentParser`）は、次の順に重ねます。あとのものが前のものに勝ちます。
+
+1. `default.config.php` の既定値（`system_settings` に無いキーだけに効く。DB には書かない）
+2. `system_settings`（公開側は、その写し）。ここまでの値を `systemConfig()` が返す
+3. 実行時に決まる値（`base_path`・`core_path`・`base_url`・`site_url`）
+4. ログイン中のウェブ会員の設定（`web_user_settings`）、管理者の設定（`user_settings`）
+5. `OnGetConfig` のプラグインによる変更
+
+設定は `evo()->config()` で読み、`basicConfig.php` の変数を直接読むのは、`DocumentParser` ができる前に動く処理だけにします。「サイトのURL」（`fixed_site_url`）もその 1 つで、読む場所は `init::fixed_site_url()` だけです。`.env` の `SITE_URL` があれば、そちらが勝ちます。
+
+`siteCache.idx.php` が無いときは、`getSettings()` がその場で `temp/cache/` のファイルを作り直します。
+
 ## サイトキャッシュインデックス
 
 - `synccache::buildCache()` が設定・コンテンツマップ・要素キャッシュを再生成し、`config.siteCache.idx.php` やエイリアスマップ、ドキュメントマップ、プラグインのキャッシュをまとめて書き出します。チャンクとスニペットは DB から読むので、ファイルには書き出しません。`OnBeforeCacheUpdate` / `OnCacheUpdate` イベントでプラグインフックが提供されます。

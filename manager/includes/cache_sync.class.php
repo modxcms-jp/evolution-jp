@@ -130,8 +130,6 @@ class synccache
             $this->purgeFailures = [];
         }
 
-        evo()->purgeDBCache();
-
         if (!isset($result) || $this->showReport != true) {
             return;
         }

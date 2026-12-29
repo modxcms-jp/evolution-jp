@@ -916,6 +916,16 @@ PR・Issue: #2335・#2363・#2412
 
 PR・Issue: #2357・#2412
 
+### 表 system_cache と purgeDBCache()・uri_parent_dir
+
+ページのキャッシュを表 `page_cache` に置くようにしたので、使わなくなった次のものを消した。
+
+- 表 `system_cache`。アップデートのときに、行が残っていても消す（中身は作り直せるキャッシュだけ）
+- `$modx->purgeDBCache()`。呼ぶと空文字を返す。代わり: `evo()->clearCache()`。警告: システムログに「Call undefined method」（type 3）
+- `$modx->uri_parent_dir`。読むと空になる。代わり: `request_uri()` から求める。警告: システムログに「Call undefined property」
+
+Issue: #535
+
 ## 1.3 で消した・変えたもの
 
 非推奨の期間を置かずに、1.3 で消した・動きを変えたもの。サイトのスニペット・プラグイン・テンプレート・モジュールが使っていると影響する。「警告」が「なし」のものは、使われても記録を残さない。動きは 1.2 系（1.2.6J）との差で、実装を読んで確かめた。

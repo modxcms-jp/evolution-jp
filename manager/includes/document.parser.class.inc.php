@@ -181,7 +181,6 @@ class DocumentParser
     public $tmpCache = [];
     public $docid;
     public $doc;
-    public $uri_parent_dir;
     public $manager;
     public $user_allowed_docs;
     public $mail;

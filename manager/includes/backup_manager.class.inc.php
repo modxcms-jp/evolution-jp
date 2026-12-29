@@ -161,7 +161,7 @@ class EvoBackupManager
     {
         return array_map(
             [EvoDbTables::class, 'name'],
-            ['event_log', 'manager_log', 'manager_login_log', 'manager_login_tokens', 'page_cache', 'system_cache']
+            ['event_log', 'manager_log', 'manager_login_log', 'manager_login_tokens', 'page_cache']
         );
     }
 
@@ -245,16 +245,14 @@ class EvoBackupManager
         $result['pre_restore_file'] = basename($saved);
         $this->store->prune();
 
-        $cacheTable = EvoDbTables::name('system_cache');
-        if (EvoDbTables::exists($cacheTable)) {
-            db()->query('TRUNCATE TABLE `' . $cacheTable . '`');
-        }
+        // 以前のスナップショットにだけある、今は使わない表。戻すと残り続けるので飛ばす
+        $retiredTable = EvoDbTables::name('system_cache');
 
         $keep = $this->getKeptSettings();
         self::extendTimeLimit();
 
         foreach (EvoSqlDump::statements($stream) as $number => $statement) {
-            if (EvoSqlDump::tableOf($statement) === $cacheTable) {
+            if (EvoSqlDump::tableOf($statement) === $retiredTable) {
                 $result['skipped']++;
                 continue;
             }
@@ -281,7 +279,7 @@ class EvoBackupManager
         db()->query('UNLOCK TABLES', false);
 
         if (!$this->finish($keep)) {
-            $result['error'] = 'system_settings or system_cache is missing; cache was not rebuilt';
+            $result['error'] = 'system_settings is missing; cache was not rebuilt';
         }
         $result['ok'] = true;
         return $result;
@@ -343,9 +341,6 @@ class EvoBackupManager
             return false;
         }
         $this->restoreSettings($keep);
-        if (!EvoDbTables::exists(EvoDbTables::name('system_cache'))) {
-            return false;
-        }
         evo()->clearCache();
         return true;
     }

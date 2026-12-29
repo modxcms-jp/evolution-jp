@@ -607,17 +607,3 @@ CREATE TABLE IF NOT EXISTS `{PREFIX}page_cache`
     PRIMARY KEY (`cache_key`),
     KEY `document_id` (`document_id`)
 ) {TABLE_OPTION} COMMENT ='Contains cached pages of the site.';
-
-DROP TABLE IF EXISTS `{PREFIX}system_cache`;
-
-CREATE TABLE IF NOT EXISTS `{PREFIX}system_cache`
-(
-    `cache_id`        int(20)      NOT NULL AUTO_INCREMENT,
-    `cache_section`   varchar(245) NOT NULL DEFAULT '',
-    `cache_key`       varchar(245) NOT NULL DEFAULT '',
-    `cache_value`     mediumtext   NOT NULL,
-    `cache_timestamp` int(20)      NOT NULL DEFAULT '0',
-    PRIMARY KEY (`cache_id`),
-    KEY `cache_section` (`cache_section`),
-    KEY `cache_key` (`cache_key`)
-) {TABLE_OPTION};

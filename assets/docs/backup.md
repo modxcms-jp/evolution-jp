@@ -78,5 +78,5 @@
 ## 復元で残すもの
 
 - 環境ごとの設定（`site_url`・`base_url`・`filemanager_path`・`rb_base_dir`・`fixed_site_url`）は、取り込み先の値を残す（`assets/docs/site-url.md`）
-- `system_cache` の表への文は飛ばし、最後にキャッシュを作り直す
+- 以前のダンプにある `system_cache`（今は使わない表）への文は飛ばす。最後にキャッシュを作り直す
 - 途中の文で失敗したときは、`UNLOCK TABLES` を送ってから（`mysqldump` 形式の `LOCK TABLES` が残ると、ほかの表を更新できない）設定だけ戻し、復元の前の控えの名前を知らせる
