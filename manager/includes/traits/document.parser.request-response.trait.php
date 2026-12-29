@@ -60,9 +60,9 @@ trait DocumentParserRequestResponseTrait
         // 予約の公開・公開終了でキャッシュを消すと設定を読み直すので、切り替えをもう一度当てる
         $this->useDocCacheForQuery();
 
-        $this->decoded_request_uri = urldecode(
-            $this->treatRequestUri(request_uri())
-        );
+        $uri = $this->treatRequestUri(request_uri());
+        $this->decoded_request_uri = urldecode($uri);
+        $this->pageCacheUrl = $this->normalizePageCacheUrl($uri);
         $_ = ltrim(
             substr(request_uri(), 0, strrpos(request_uri(), '/')) . '/',
             '/'
@@ -83,9 +83,10 @@ trait DocumentParserRequestResponseTrait
         }
 
         if (!$this->documentIdentifier) {
-            $this->documentIdentifier = $this->getDocumentIdentifier(
+            $this->urlDocumentId = $this->getDocumentIdentifier(
                 $this->decoded_request_uri
             );
+            $this->documentIdentifier = $this->urlDocumentId;
         }
 
         if (!$this->documentIdentifier) {
@@ -120,6 +121,14 @@ trait DocumentParserRequestResponseTrait
         $qs = $this->removeTrackingParameters(getv());
         ksort($qs);
         return strstr($uri, '?', true) . '?' . http_build_query($qs);
+    }
+
+    // ページのキャッシュのキーにする URL。デコードした URL は使わない（?q=a%26b=1 と ?q=a&b=1 が同じ文字列になるため）
+    private function normalizePageCacheUrl($uri)
+    {
+        return preg_replace_callback('@[^\x21-\x7e]@', static function ($m) {
+            return rawurlencode($m[0]);
+        }, rtrim($uri, '?'));
     }
 
     private function removeTrackingParameters($params)
@@ -160,20 +169,14 @@ trait DocumentParserRequestResponseTrait
         }
 
         $urlWithoutQuery = $this->getRequestQ($parsedUri);
-        $docId = $this->getDBCache('docid_by_uri', $urlWithoutQuery);
-        if ($docId) {
-            return $docId;
+        if ($this->config('cache_type')) {
+            $row = $this->findPageCache($this->urlPageCacheKey());
+            if ($row) {
+                return (string) $row['document_id'];
+            }
         }
 
-        $docId = $this->getIdFromUriPath($this->_treatAliasPath($urlWithoutQuery));
-
-        if (!$docId) {
-            return 0;
-        }
-
-        $this->saveDBCache('docid_by_uri', $urlWithoutQuery, $docId);
-
-        return $docId;
+        return $this->getIdFromUriPath($this->_treatAliasPath($urlWithoutQuery)) ?: 0;
     }
 
     /**
@@ -245,10 +248,6 @@ trait DocumentParserRequestResponseTrait
 
     private function genQsHash()
     {
-        if (!$this->server('QUERY_STRING')) {
-            return '';
-        }
-
         $qs = $this->removeTrackingParameters(getv());
         if (isset($qs['id'])) {
             unset($qs['id']);
@@ -262,7 +261,6 @@ trait DocumentParserRequestResponseTrait
             $qs_hash = '';
         }
         $userID = $this->getLoginUserID('web');
-        // 同じファイル名になるリクエスト（/alias.html と /index.php?id=N など）は同じ値にする
         $this->qs_source = ($qs_query === '' && !$userID) ? '' : "{$qs_query}^{$userID}";
         if ($userID) {
             return hash('crc32b', sprintf('%s^%s^', $qs_hash, $userID));
@@ -368,6 +366,7 @@ trait DocumentParserRequestResponseTrait
 
             // Parse document source
             $this->documentContent = $this->parseDocumentSource($this->documentContent);
+            $this->pageBuildMs = (int) round((microtime(true) - serverv('REQUEST_TIME_FLOAT')) * 1000);
         }
         // tell PHP to call postProcess when it shuts down
         // （private のメソッドは、PHP 7.4 では配列の callable だと終了時にクラスの外から呼ばれて __call に落ちるので、クロージャで呼ぶ）
@@ -656,55 +655,20 @@ trait DocumentParserRequestResponseTrait
                     $this->documentObject['__MODxDocGroups__'] = implode(',', $docGroups);
                 }
 
-                // 読む側が今のリクエストと照合する、元のクエリ（タイプ 1）・URL（タイプ 2）
-                $cacheGuard = '';
-                $cacheSource = '';
-                switch ($this->config('cache_type')) {
-                    case '1':
-                        $cacheGuard = self::PAGE_CACHE_GUARD;
-                        $cacheSource = 'qs:' . $this->qs_source . "\n";
-                        $cacheContent = serialize($this->documentObject);
-                        $cacheContent .= "<!--__MODxCacheSpliter__-->{$this->documentContent}";
-                        $filename = "{$this->uri_parent_dir}docid_{$docid}{$this->qs_hash}";
-                        break;
-                    case '2':
-                        $cacheGuard = self::PAGE_CACHE_GUARD;
-                        $cacheSource = request_uri() . "\n";
-                        $cacheContent = serialize($this->doc('contentType'));
-                        $cacheContent .= "<!--__MODxCacheSpliter__-->{$this->documentOutput}";
-                        $filename = hash('crc32b', request_uri());
-                        break;
-                }
-
-                // エラーページは URL に関わらず 1 ファイルなので、元の URL は照合しない
-                switch ($this->http_status_code) {
-                    case '404':
-                        $filename = 'error404';
-                        $cacheSource = '';
-                        break;
-                    case '403':
-                        $filename = 'error403';
-                        $cacheSource = '';
-                        break;
-                    case '503':
-                        $filename = 'error503';
-                        $cacheSource = '';
-                        break;
-                }
-                $cacheContent = $cacheGuard . $cacheSource . $cacheContent;
-
-                $path = MODX_CACHE_PATH . $this->uaType;
-                if ($this->config('cache_type') == 1) {
-                    $path = MODX_CACHE_PATH . sprintf("%s/%s", $this->uaType, $this->uri_parent_dir);
-                }
-                if ($this->ensureDir($path)) {
-                    $cacheFile = MODX_CACHE_PATH . sprintf('%s/%s.pageCache.php', $this->uaType, $filename);
-                    if (!$this->saveToFile($cacheFile, $cacheContent)) {
-                        $this->logEvent(0, 3, 'Failed to save page cache', 'Page cache', ['path' => $cacheFile]);
-                    }
+                if ($this->config('cache_type') == 2 && $this->http_status_code == 200) {
+                    $this->saveFullPageCache();
                 } else {
-                    $this->logEvent(0, 3, 'Failed to create cache directory', 'Page cache', ['path' => $path]);
+                    EvoPageCache::save(
+                        $this->pageCacheKey(),
+                        $this->pageCacheUrl,
+                        (int) $docid,
+                        $this->pageBuildMs,
+                        $this->documentObject,
+                        $this->documentContent
+                    );
                 }
+            } elseif ($this->canSaveDocumentIdOnly()) {
+                EvoPageCache::save($this->pageCacheKey(), $this->pageCacheUrl, (int) $this->documentIdentifier);
             }
             // Useful for example to external page counters/stats packages
             $this->invokeEvent('OnWebPageComplete');
@@ -713,6 +677,34 @@ trait DocumentParserRequestResponseTrait
             $this->logPostProcessThrowable($exception);
             throw $exception;
         }
+    }
+
+    // フルページキャッシュ（cache_type=2）のファイルを書く。index.php の早い返しが、先頭の行を今の URL と照合してから返す
+    private function saveFullPageCache(): void
+    {
+        $path = MODX_CACHE_PATH . $this->uaType;
+        if (!$this->ensureDir($path)) {
+            $this->logEvent(0, 3, 'Failed to create cache directory', 'Page cache', ['path' => $path]);
+            return;
+        }
+        $content = self::PAGE_CACHE_GUARD . request_uri() . "\n" . serialize($this->doc('contentType'))
+            . "<!--__MODxCacheSpliter__-->{$this->documentOutput}";
+        $cacheFile = $path . '/' . hash('crc32b', request_uri()) . '.pageCache.php';
+        if (!$this->saveToFile($cacheFile, $content)) {
+            $this->logEvent(0, 3, 'Failed to save page cache', 'Page cache', ['path' => $cacheFile]);
+        }
+    }
+
+    // キャッシュしないページで、次から URL の別名をたどらずに済むよう、ID だけの行を書くか。
+    // クエリ付きの URL では書かない（検索のように値が変わり続ける URL で、行ばかり増えるため）
+    private function canSaveDocumentIdOnly(): bool
+    {
+        return $this->config('cache_type')
+            && $this->http_status_code == 200
+            && $this->urlDocumentId
+            && (string) $this->documentIdentifier === (string) $this->urlDocumentId
+            && strpos($this->pageCacheUrl, '?') === false
+            && $this->findPageCache($this->urlPageCacheKey()) === null;
     }
 
     private function logPostProcessThrowable(Throwable $exception): void

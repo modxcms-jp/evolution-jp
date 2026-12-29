@@ -109,8 +109,11 @@ class synccache
         $this->session_name = $this->getSessionName();
         $this->previousRefreshTime();
 
+        $deletedRows = EvoPageCache::clear($this->showReport == true);
         if (strpos($this->target, 'pagecache') !== false) {
-            $result = $this->purgeCacheFiles();
+            $result = $this->purgeCacheFiles() ?: [0, 0, []];
+            $result[0] += $deletedRows;
+            $result[1] += $deletedRows;
         }
         if (strpos($this->target, 'sitecache') !== false) {
             $this->purgeCacheFiles('siteCache');
