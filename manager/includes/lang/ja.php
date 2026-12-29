@@ -1102,7 +1102,7 @@ return [
     "site_slogan_title" => 'サイトの説明',
     "sitestart_message" => 'トップページとして使用するリソースのIDを入力してください。<br /><strong>※非公開のリソースは指定できません。</strong>',
     "sitestart_title" => 'サイトスタート',
-    "api_enabled_message" => 'サイトの情報を JSON で返す API（/api/v1/…）を使えるようにします。「無効」では、API はどの要求も断ります。',
+    "api_enabled_message" => 'サイトの情報を JSON で返す API（/api/v1/…）を使えるようにします。有効にすると、/api/v1 のように API と同じ形の URL のページは開けなくなります。',
     "api_enabled_title" => 'API',
     "sitestatus_message" => 'このサイトをウェブ上に公開するには「オンライン」を選択してください。「メンテナンスモード」を選択すると、訪問者には「メンテナンス中ページ」または「メンテナンス中メッセージ」が表示されます。',
     "sitestatus_title" => '公開ステータス',

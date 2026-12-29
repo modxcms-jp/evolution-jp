@@ -107,7 +107,7 @@ if ($errors > 0) {
 
 // setup completed!
 echo "<p><b>" . lang('installation_successful') . "</b></p>";
-// .htaccess に規則を足した・差し替えたことは知らせ、置けない・足せないときはリンクが 404 になるので警告する
+// .htaccess に規則を足したことは知らせ、置けない・足せないときはリンクが 404 になるので警告する
 $htaccessResult = $htaccessEvent['data']['result'] ?? '';
 if ($htaccessEvent !== null && $htaccessEvent['status'] === 'warning') {
     printf(
@@ -117,10 +117,6 @@ if ($htaccessEvent !== null && $htaccessEvent['status'] === 'warning') {
 }
 if ($htaccessResult === EvoHtaccess::ADDED) {
     printf('<p>%s</p>', lang('htaccess_rules_added'));
-} elseif ($htaccessResult === EvoHtaccess::UPDATED) {
-    printf('<p>%s</p>', lang('htaccess_rules_updated'));
-} elseif ($htaccessResult === EvoHtaccess::OUTDATED) {
-    printf('<p>%s</p>', lang('htaccess_rules_outdated'));
 }
 // ログインを保つか（$keep_login）は install.php が処理の前に決め、セッションの後始末も install.php が行う
 echo "<p>" . lang($keep_login ? 'to_log_into_content_manager_keep_login' : 'to_log_into_content_manager') . "</p>";

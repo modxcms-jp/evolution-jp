@@ -286,6 +286,7 @@ class synccache
             '$site_status = %s;',
             (int) config('site_status', 1)
         );
+        $content[] = sprintf('$api_enabled = %d;', (int) config('api_enabled', 0));
         $content[] = sprintf(
             '$error_reporting = %s;',
             var_export((string) config('error_reporting', 1), true)

@@ -6,28 +6,26 @@
 
 ## 有効にする
 
-システム設定の「サイト」の「API」（`api_enabled`）を「有効」にすると応答する。初めは無効で、どの URL にも 403（`api_disabled`）を返す。
+システム設定の「サイト」の「API」（`api_enabled`）を「有効」にすると応答する。初めは無効で、`/api/v1/…` の URL も今までどおりサイトのページとして扱う。`/api.php` を直接開くと 403（`api_disabled`）を返す。
+
+`index.php` は、設定を読み込む前に振り分けるので、`temp/cache/basicConfig.php` に書き出した `$api_enabled` を見る。このファイルがまだ無いときは `api.php` に渡し、`api.php` が設定を確かめる。
 
 ## URL
 
 - `/api/v1/…`: 本体の API。`/api/evo/v1/…` の省略形
 - `/api/<名前空間>/v<番号>/…`: 名前空間は半角の小文字・数字・ハイフンで、小文字から始める。本体の名前空間は `evo`
-- `/api.php?route=/v1/…`: URL の書き換えが使えないサーバー、または下の規則が無いサイト
+- `/api.php?route=/v1/…`: URL の書き換えが使えないサーバー
 
 `/api/` で届いたときは、`route` の値を使わない。
 
-### 書き換えの規則
+### 振り分け
 
-`.htaccess` の `# BEGIN MODX`〜`# END MODX` の中に、`/api/` の URL を `api.php` へ渡す規則が入る（元は `sample.htaccess`）。既存のサイトでは、アップデートのときに本体が足す。
+`/api/…` の URL は、フレンドリー URL の規則でほかのページと同じく `index.php` に届き、`index.php` が `api.php` に渡す（`EvoApiRouter::isApiUrl()`）。API のための規則を `.htaccess` やサーバーの設定に足さない。
 
-```
-RewriteRule ^api/([a-z][a-z0-9-]*/)?v[0-9]+(/.*)?$ api.php [E=HTTP_AUTHORIZATION:%{HTTP:Authorization},L]
-```
-
-- `E=HTTP_AUTHORIZATION:…` は、`Authorization` ヘッダーを PHP へ渡すためのもの。PHP を FPM や CGI で動かすサーバーでは、これが無いと PHP に届かない
 - 対象は `v1` のような版の番号がある URL だけ。`/api/` や `/api/guide` は、今までどおりサイトのページとして開く
-- `/api/v1` のように版の番号と同じ形のページは、API が優先される。`.htaccess` に規則があるサイトでは、そのような URL のリソースを保存すると、管理画面が警告を表示する
-- 目印の中をサイトが書き換えている `.htaccess` と、目印の無い `.htaccess` には足さない（nginx など `.htaccess` を使わないサーバーも同じ）。`/api/…` の形で使うときは、`RewriteRule ^(manager|assets)/.*$ - [L]` の次の行に上の規則を書く。書かなくても `/api.php?route=…` で使える
+- `/api/v1` のように版の番号と同じ形のページは、API を有効にすると開けない（API が優先される）。有効なあいだにそのような URL のリソースを保存すると、管理画面が警告を表示する
+- 条件付き GET とページのキャッシュより前に分ける。あとに置くと、API に 304 やページのキャッシュが返る
+- `.jpg`・`.png` などの画像の拡張子で終わる URL は、`sample.htaccess` の規則で `index.php` に届かない。ルートをそのような形にしない
 
 ## 応答
 
@@ -39,7 +37,7 @@ RewriteRule ^api/([a-z][a-z0-9-]*/)?v[0-9]+(/.*)?$ api.php [E=HTTP_AUTHORIZATION
 
 | 状況 | ステータス | `code` |
 | --- | --- | --- |
-| API が無効 | 403 | `api_disabled` |
+| API が無効で、`/api.php` を開いた | 403 | `api_disabled` |
 | サイトがメンテナンス中（`site_status` が 0。管理画面にログインしていても同じ） | 503 | `site_unavailable` |
 | ルートが無い | 404 | `route_not_found` |
 | ルートはあるが、メソッドが違う（`Allow` ヘッダーに使えるメソッドを入れる） | 405 | `method_not_allowed` |

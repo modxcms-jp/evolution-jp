@@ -494,7 +494,7 @@ final class EvoSetup
 
     /**
      * フレンドリー URL は標準。.htaccess が無ければ sample.htaccess から置き、既存の .htaccess に書き換えの規則が無ければ
-     * 目印で囲んで末尾に足す。前の版が配ったままの規則は新しいものに差し替える（EvoHtaccess::ensure()）。data の result は EvoHtaccess の結果の定数、base_url は渡した設置場所。
+     * 目印で囲んで末尾に足す（EvoHtaccess::ensure()）。data の result は EvoHtaccess の結果の定数、base_url は渡した設置場所。
      * 置けない・足せないとき（リンクが 404 になる）は warning
      *
      * @param string $baseUrl サイトの設置場所（Web は MODX_BASE_URL、CLI は --base-url の値）
@@ -504,7 +504,7 @@ final class EvoSetup
     {
         $result = EvoHtaccess::ensure(MODX_BASE_PATH, $baseUrl, false, $serverSoftware);
         $this->log('Checked .htaccess', ['result' => $result, 'base_url' => $baseUrl]);
-        $fine = [EvoHtaccess::PLACED, EvoHtaccess::EXISTS, EvoHtaccess::SKIPPED, EvoHtaccess::ADDED, EvoHtaccess::UPDATED, EvoHtaccess::OUTDATED];
+        $fine = [EvoHtaccess::PLACED, EvoHtaccess::EXISTS, EvoHtaccess::SKIPPED, EvoHtaccess::ADDED];
         return self::event('htaccess', in_array($result, $fine, true) ? 'ok' : 'warning', ['result' => $result, 'base_url' => $baseUrl]);
     }
 

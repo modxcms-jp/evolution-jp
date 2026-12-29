@@ -189,9 +189,7 @@ php evo.php make:migration add_example_column
 - マイグレーションは、すべての手順が済んでからまとめて記録します。途中で失敗したら（マイグレーションの失敗は `Migration <ID> failed: <エラー>`）、標準エラーに表示して終了コード 1 で終わり、何も記録しません。公開側はアップデート待ち（503）のままです。原因を直してもう一度流すと、最初からやり直します（マイグレーションは何度流してもよいように書かれています）。
 - `.htaccess`（`--base-url`）: CLI はサイトの設置場所（URL のパス。直下なら `/`、`https://example.com/sub/` に置いたら `/sub/`）を知らないので、`--base-url=<設置場所>` を付けたときだけ、Web のアップデーターと同じく `.htaccess` を置く・書き換えの規則を足します。アップデート待ちでなくても、この手順だけを行います（警告を見てから付け直したときに置けるように）。
   - `.htaccess` が無いときは `sample.htaccess` の名前を `.htaccess` に変え、`RewriteBase` を設置場所にして `Placed .htaccess from sample.htaccess (RewriteBase /sub)` を表示します。書き換えの規則（`RewriteEngine`）が無い `.htaccess` には、`sample.htaccess` の `# BEGIN MODX`〜`# END MODX` の部分を末尾に足して `Added the rewrite rules to .htaccess (RewriteBase /sub)` を表示します。
-  - `# BEGIN MODX`〜`# END MODX` の中が前の版が配ったままなら、新しい規則に差し替えて（`RewriteBase` は残します）`Updated the lines from # BEGIN MODX to # END MODX in .htaccess` を表示します。
-  - 規則が古く、差し替えられない（目印が無い・目印の中が書き換えられている・書き込めない）ときは変えず、`The rewrite rules in .htaccess are from an older version (not changed). ...` と直し方を表示します。フレンドリー URL は今までどおり動きます。
-  - 規則が新しい `.htaccess` は変えず、`.htaccess already has the rewrite rules (not changed)` を表示します。`RewriteBase` が渡した値と違っても合わせません（合わせるのは管理画面のシステム設定の保存です。Web のアップデーターと同じ）。
+  - 規則が既にある `.htaccess` は変えず、`.htaccess already has the rewrite rules (not changed)` を表示します。`RewriteBase` が渡した値と違っても合わせません（合わせるのは管理画面のシステム設定の保存です。Web のアップデーターと同じ）。
   - 置けない・足せないとき（`sample.htaccess` が無い、書き込めない）は `Warning: ...` と直し方を標準エラーに表示します（終了コードは 0 のまま。アップデートは済みます）。
   - 値は `/`・`/sub/`・`/a/b/` の形です（`sub`・`/sub` は `/sub/` にそろえます）。フォルダの名前に使えるのは英数字と `.`・`_`・`~`・`-` だけです。`.`・`..`・空の区切り（`//`）・`http://` などのスキームやホスト・空の値・2 回付けたときは、何も変えずに使い方を表示して終了コード 1 です。日本語などの名前のフォルダに置いたサイトは、管理画面でフレンドリー URL をオンにしてシステム設定を保存すると置けます。
   - 値は設定やファイルには保存しません。CLI は IIS を見分けられないので、IIS のサイトにも `.htaccess` を置きます（IIS は読まないので害はありません）。

@@ -13,7 +13,7 @@ API（`/api/v1/…`。`assets/docs/api.md`）を、サイトの管理者が有�
 
 ## Surprises & Discoveries
 
-- PHP を FPM で動かす Apache では、`Authorization` ヘッダーが PHP に届かない。`.htaccess` の規則に `E=HTTP_AUTHORIZATION:%{HTTP:Authorization}` を付けると、`REDIRECT_HTTP_AUTHORIZATION` で届く（`httpd:2.4` と `php:8.4-fpm` で確かめた）。`/api.php?route=…` で直接開いたときは届かない
+- PHP を FPM で動かす Apache では、`Authorization` ヘッダーが PHP に届かない。`.htaccess` の規則に `E=HTTP_AUTHORIZATION:%{HTTP:Authorization}` を付けると、`REDIRECT_HTTP_AUTHORIZATION` で届く（`httpd:2.4` と `php:8.4-fpm` で確かめた）。`/api.php?route=…` で直接開いたときは届かない。API のための規則を `.htaccess` に足さないと決めたので（#671）、M2 では、`Authorization` に加えて、サーバーの設定が無くても届く名前のヘッダー（`X-Api-Token` など）でも受け取る形を考える
 - 今ある `bearer_token`（`DocumentParser::verifyBearerToken()`）は、メンテナンス中のサイトを書き出すための使い捨ての合言葉で、10 分で切れ、サイトに 1 つしか無い
 
 ## Decision Log
@@ -41,12 +41,12 @@ M1 は設定と応答だけで、DB は変えない。M2 はトークンの表�
 
 ## Concrete Steps
 
-1. M1: `api.php`・`default.config.php`・`settings_form.definition.inc.php`・言語ファイル・`sample.htaccess`・`EvoHtaccess::API_RULE`・`api.md`。期待: 無効のとき 403、メンテナンス中 503、有効のとき 200
+1. M1: `api.php`・`default.config.php`・`settings_form.definition.inc.php`・言語ファイル・`index.php`・`cache_sync.class.php`・`api.md`。期待: 無効のとき `/api/v1` はサイトのページ（無ければ 404）、`/api.php` は 403、メンテナンス中 503、有効のとき 200
 2. M2: 着手のときに書く
 
 ## Validation and Acceptance
 
-- 新しく入れたサイトと、上げたサイトで、`/api/v1` が 403（`api_disabled`）
+- 新しく入れたサイトと、上げたサイトで、`/api/v1` はサイトの 404、`/api.php` は 403（`api_disabled`）
 - 設定を「有効」にして保存すると、次の要求から 200
 - メンテナンスモードでは、ログインしていても 503（`site_unavailable`）
 
