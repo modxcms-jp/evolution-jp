@@ -35,6 +35,14 @@ evo()->errorResponder = $sendApiError;
 
 try {
     evo()->getSettings();
+    if (!evo()->config('api_enabled')) {
+        $sendApiResponse(EvoApiRouter::error(403, 'api_disabled', 'The API is disabled on this site.'));
+        return;
+    }
+    if (!evo()->config('site_status')) {
+        $sendApiResponse(EvoApiRouter::error(503, 'site_unavailable', 'The site is currently unavailable.'));
+        return;
+    }
     $router = new EvoApiRouter();
     (require MODX_CORE_PATH . 'api_routes.inc.php')($router);
     $sendApiResponse($router->dispatch(

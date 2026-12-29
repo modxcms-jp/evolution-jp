@@ -1100,6 +1100,8 @@ return [
     "site_slogan_title" => 'Site slogan',
     "sitestart_message" => 'Enter the ID of the Resource you want to use as homepage here. <b>NOTE: make sure this ID you enter belongs to an existing Resource, and that it has been published!</b>',
     "sitestart_title" => 'Site start',
+    "api_enabled_message" => 'Enables the API (/api/v1/...), which returns site data as JSON. When disabled, the API refuses all requests.',
+    "api_enabled_title" => 'API',
     "sitestatus_message" => 'Select \'Online\' to publish your site on the web. If you select \'Offline\', your visitors will see the \'Site unavailable message\', and won\'t be able to browse the site.',
     "sitestatus_title" => 'Site status',
     "siteunavailable_message" => 'Message to show when the site is offline or if an error occurs. <b>Note: This message will only be displayed if the Site unavailable page option is not set.</b>',

@@ -60,6 +60,7 @@ $default_config = [
     'site_slogan' => 'ここにサイトのスローガン文を表示します。',
     'site_start' => '1',
     'site_status' => "1",
+    'api_enabled' => '0',
     'site_unavailable_message' => 'サイトは現在メンテナンス中です。しばらくお待ちください。',
     'strip_image_paths' => '0',
     'suffix_mode' => '1',

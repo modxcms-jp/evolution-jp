@@ -28,7 +28,7 @@ class EvoHtaccess
     const DOTFILE_RULE = 'RewriteRule (^|/)\.(?!well-known(/|$)) - [F]';
 
     /** 版の番号がある /api/ の URL を api.php へ渡す規則。sample.htaccess と同じ行 */
-    const API_RULE = 'RewriteRule ' . self::API_URL_PATTERN . ' api.php [L]';
+    const API_RULE = 'RewriteRule ' . self::API_URL_PATTERN . ' api.php [E=HTTP_AUTHORIZATION:%{HTTP:Authorization},L]';
     const API_URL_PATTERN = '^api/([a-z][a-z0-9-]*/)?v[0-9]+(/.*)?$';
 
     /**

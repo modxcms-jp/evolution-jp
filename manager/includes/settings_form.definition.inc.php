@@ -111,6 +111,12 @@ return [
                         'label' => lang('track_visitors_title'),
                         'desc' => lang('track_visitors_message'),
                     ],
+                    [
+                        'key' => 'api_enabled',
+                        'type' => 'enabled',
+                        'label' => lang('api_enabled_title'),
+                        'desc' => lang('api_enabled_message'),
+                    ],
                 ],
             ],
             [
