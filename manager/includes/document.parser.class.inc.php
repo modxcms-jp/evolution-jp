@@ -229,9 +229,10 @@ class DocumentParser
         return $value;
     }
 
+    // __get() が返せるものとそろえる。そろっていないと、$modx->設定名 ?? 既定値 が、設定があっても既定値になる
     public function __isset($property_name)
     {
-        return $property_name === 'snippetCache';
+        return $property_name === 'snippetCache' || isset($this->config[$property_name]);
     }
 
     public function __call($method_name, $arguments)
