@@ -1707,129 +1707,119 @@ function set_manager_style_placeholders()
     }
 }
 
-if (!function_exists('env')) {
-    /**
-     * 環境変数を取得するヘルパー関数
-     *
-     * @param string $key 環境変数のキー
-     * @param mixed $default デフォルト値（環境変数が存在しない場合）
-     * @return mixed
-     */
-    function env(string $key, $default = null)
-    {
-        $value = getenv($key);
+/**
+ * 環境変数を取得するヘルパー関数
+ *
+ * @param string $key 環境変数のキー
+ * @param mixed $default デフォルト値（環境変数が存在しない場合）
+ * @return mixed
+ */
+function env(string $key, $default = null)
+{
+    $value = getenv($key);
 
-        if ($value === false) {
-            return $default;
+    if ($value === false) {
+        return $default;
+    }
+
+    // "true", "false", "null" 文字列を適切な型に変換
+    switch (strtolower($value)) {
+        case 'true':
+            return true;
+        case 'false':
+            return false;
+        case 'null':
+            return null;
+    }
+
+    return $value;
+}
+
+/**
+ * AJAXシェル(shell.js)からの断片要求かどうかを判定する。
+ * manager/index.php と manager/includes/accesscontrol.inc.php の両方から
+ * 同一の判定を行うための共通ヘルパー(条件のズレを防ぐ)。
+ *
+ * X-Requested-With は Evo.fetch や（アドオンが読み込んだ）jQuery の AJAX も付けるため、
+ * shell.js以外の既存AJAX呼び出しまで断片要求と誤判定してしまう
+ * (システムアラートの誤消費、サードパーティ互換破壊)。
+ * shell.jsが明示的に付与する専用ヘッダーで判定する。
+ *
+ * @return bool
+ */
+function isEvoPaneRequest(): bool
+{
+    return serverv('HTTP_X_EVO_SHELL') === '1'
+        || getv('ajax') === 'pane';
+}
+
+/**
+ * この応答をAJAX断片(X-Evo-Pane: 1)として返しているかどうかを判定する。
+ * shell.jsは応答ヘッダーX-Evo-Paneの有無だけで断片かどうかを決めるため、
+ * header/footerの出力可否もリクエストではなく送信済みの応答ヘッダーで判定する
+ * (execute_moduleのように途中でヘッダーを外す処理とも食い違わない)。
+ *
+ * @return bool
+ */
+function evoIsPaneResponse(): bool
+{
+    foreach (headers_list() as $header) {
+        $parts = explode(':', $header, 2);
+        if (count($parts) === 2
+            && strcasecmp(trim($parts[0]), 'X-Evo-Pane') === 0
+            && trim($parts[1]) === '1') {
+            return true;
         }
+    }
+    return false;
+}
 
-        // "true", "false", "null" 文字列を適切な型に変換
-        switch (strtolower($value)) {
-            case 'true':
-                return true;
-            case 'false':
-                return false;
-            case 'null':
-                return null;
-        }
+/**
+ * footer.inc.php相当の後処理(システムアラート表示・知らせ(トースト)・DatePicker読み込み)を出力する。
+ * AJAX断片応答(manager/index.php)と通常のフルページ応答(footer.inc.php)の
+ * 両方から呼び出し、重複実装によるズレを防ぐ。
+ * 断片応答ではprocessor等が読み込むfooter.inc.phpとindex.php末尾の両方から呼ばれ得るため、
+ * 1リクエストにつき1回だけ出力する(システムアラートの二重表示を防ぐ)。
+ *
+ * @return void
+ */
+function evoRenderPaneFooterExtras(): void
+{
+    global $modx;
+    static $rendered = false;
 
-        return $value;
+    if ($rendered) {
+        return;
+    }
+    $rendered = true;
+
+    if (is_array($modx->SystemAlertMsgQueque) && count($modx->SystemAlertMsgQueque) > 0) {
+        echo manager()->sysAlert($modx->SystemAlertMsgQueque);
+    }
+
+    // 保存のあとなどに積んだ知らせ（トースト。ManagerAPI::notice()）
+    echo manager()->renderNotices();
+
+    if (manager()->isFormRestored()) {
+        echo '<script>documentDirty = true;</script>';
+    }
+
+    if (in_array(manager()->action, [85, 27, 4, 72, 131, 132, 133, 74, 13, 11, 12, 77, 78, 87, 88], true)) {
+        echo manager()->loadDatePicker(
+            $modx->config(
+                'mgr_date_picker_path',
+                'media/script/datepicker/datepicker.inc.php'
+            )
+        );
     }
 }
 
-if (!function_exists('isEvoPaneRequest')) {
-    /**
-     * AJAXシェル(shell.js)からの断片要求かどうかを判定する。
-     * manager/index.php と manager/includes/accesscontrol.inc.php の両方から
-     * 同一の判定を行うための共通ヘルパー(条件のズレを防ぐ)。
-     *
-     * X-Requested-With は Evo.fetch や（アドオンが読み込んだ）jQuery の AJAX も付けるため、
-     * shell.js以外の既存AJAX呼び出しまで断片要求と誤判定してしまう
-     * (システムアラートの誤消費、サードパーティ互換破壊)。
-     * shell.jsが明示的に付与する専用ヘッダーで判定する。
-     *
-     * @return bool
-     */
-    function isEvoPaneRequest(): bool
-    {
-        return serverv('HTTP_X_EVO_SHELL') === '1'
-            || getv('ajax') === 'pane';
-    }
-}
-
-if (!function_exists('evoIsPaneResponse')) {
-    /**
-     * この応答をAJAX断片(X-Evo-Pane: 1)として返しているかどうかを判定する。
-     * shell.jsは応答ヘッダーX-Evo-Paneの有無だけで断片かどうかを決めるため、
-     * header/footerの出力可否もリクエストではなく送信済みの応答ヘッダーで判定する
-     * (execute_moduleのように途中でヘッダーを外す処理とも食い違わない)。
-     *
-     * @return bool
-     */
-    function evoIsPaneResponse(): bool
-    {
-        foreach (headers_list() as $header) {
-            $parts = explode(':', $header, 2);
-            if (count($parts) === 2
-                && strcasecmp(trim($parts[0]), 'X-Evo-Pane') === 0
-                && trim($parts[1]) === '1') {
-                return true;
-            }
-        }
-        return false;
-    }
-}
-
-if (!function_exists('evoRenderPaneFooterExtras')) {
-    /**
-     * footer.inc.php相当の後処理(システムアラート表示・知らせ(トースト)・DatePicker読み込み)を出力する。
-     * AJAX断片応答(manager/index.php)と通常のフルページ応答(footer.inc.php)の
-     * 両方から呼び出し、重複実装によるズレを防ぐ。
-     * 断片応答ではprocessor等が読み込むfooter.inc.phpとindex.php末尾の両方から呼ばれ得るため、
-     * 1リクエストにつき1回だけ出力する(システムアラートの二重表示を防ぐ)。
-     *
-     * @return void
-     */
-    function evoRenderPaneFooterExtras(): void
-    {
-        global $modx;
-        static $rendered = false;
-
-        if ($rendered) {
-            return;
-        }
-        $rendered = true;
-
-        if (is_array($modx->SystemAlertMsgQueque) && count($modx->SystemAlertMsgQueque) > 0) {
-            echo manager()->sysAlert($modx->SystemAlertMsgQueque);
-        }
-
-        // 保存のあとなどに積んだ知らせ（トースト。ManagerAPI::notice()）
-        echo manager()->renderNotices();
-
-        if (manager()->isFormRestored()) {
-            echo '<script>documentDirty = true;</script>';
-        }
-
-        if (in_array(manager()->action, [85, 27, 4, 72, 131, 132, 133, 74, 13, 11, 12, 77, 78, 87, 88], true)) {
-            echo manager()->loadDatePicker(
-                $modx->config(
-                    'mgr_date_picker_path',
-                    'media/script/datepicker/datepicker.inc.php'
-                )
-            );
-        }
-    }
-}
-
-if (!function_exists('manager_is_dashboard_action')) {
-    function manager_is_dashboard_action(): bool
-    {
-        return defined('IN_MANAGER_MODE')
-            && IN_MANAGER_MODE === 'true'
-            && manager()
-            && (int)manager()->action === 2;
-    }
+function manager_is_dashboard_action(): bool
+{
+    return defined('IN_MANAGER_MODE')
+        && IN_MANAGER_MODE === 'true'
+        && manager()
+        && (int)manager()->action === 2;
 }
 
 /**
