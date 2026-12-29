@@ -31,13 +31,17 @@ DB に値を渡すとき、エスケープの書き忘れが起きない書き�
 ## Progress
 
 - [x] (2026-12-29) 今の `db()` の作りと使われ方の調査、ライブラリの大きさの実測
-- [ ] M1: 値を分けて SQL を実行する `db()->run()` と、例外
-- [ ] M2: 組み立ての `db()->table()`
-- [ ] M3: 文書と、決まりの更新
+- [x] (2026-12-29) M1: 値を分けて SQL を実行する `db()->run()` と、例外
+- [x] (2026-12-29) M2: 組み立ての `db()->table()`
+- [x] (2026-12-29) M3: 文書と、決まりの更新
 
 ## Surprises & Discoveries
 
 - 本体の `db()` の呼び出しは約 1,300 か所、`db()->escape()` を含む行は 271。一括の書き換えは確かめきれない量になる
+- 整数の 0 を文字列の列と比べると、数字で始まらない値の全部に一致する。`where()` の値は文字列で渡すことにした
+- PDO は、値が `?` より多いと、余りを黙って捨てて実行する。例外にした
+- サーバー側に渡す方式では、`FLOAT`・`DOUBLE` の値だけ表し方が変わる（14 桁に丸まる）。本体のテーブルには無い型
+- 1 回あたりの時間は約 1.0 ミリ秒で、今の `db()` の約 0.3 ミリ秒より長い（準備と実行の 2 往復になるため）
 - `where_in()` は値を中でエスケープし、`where()` はしない。新しい書き方では、どちらも値をそのまま渡す
 - 配布 zip にしたときの大きさ（依存を含む）: `illuminate/database` 8 は 2.1 MB、10 は 2.0 MB、12 は 2.3 MB。PHP 7.4 で動くのは 8 だけで、更新が終わっている
 
@@ -47,7 +51,7 @@ DB に値を渡すとき、エスケープの書き忘れが起きない書き�
 - 2026-12-29 / Claude / 失敗は例外（`EvoDbException`）にする。今の `db()` は、エラーの画面を出して処理を止める。例外なら、呼び出し側が捕まえて続けられ、捕まえなければ今と同じくシステムログに残って止まる
 - 2026-12-29 / Claude / 値は、PDO のエミュレーションでなく、DB サーバーのプリペアドステートメントで渡す。SQL の文字列に値が入る場面が無くなる。今の `db()` の接続の設定は変えず、文ごとに指定する
 - 2026-12-29 / Claude / 条件の無い `update()`・`delete()` は例外にする。今の `db()->delete()` は、条件が空だとテーブルを空にする。全行を対象にするときは `whereAll()` を書く
-- 2026-12-29 / Claude / 列とテーブルの名前は、英数字と「_」（`別名.列` の形を含む）だけを受け付け、違えば例外にする。並び順にリクエストの値を渡しても SQL にならない
+- 2026-12-29 / Claude / 列とテーブルの名前は、英数字と「_」だけを受け付け、違えば例外にする。並び順にリクエストの値を渡しても SQL にならない
 - 2026-12-29 / Claude / `where('col', null)` は `IS NULL` にする。`whereIn('col', [])` は 0 件にする。今の `where_in()` は空の配列で条件が消え、全件が対象になる
 - 2026-12-29 / Claude / 結合や集計は、組み立てを増やさず `db()->run()` に SQL を書く
 - 2026-12-29 / Claude / エラーの記録には、SQL と値の個数だけを残す。値にはパスワードのハッシュや個人の情報が入りうる
@@ -78,8 +82,8 @@ M1 で実行の土台を作り、M2 で組み立てを載せる。どちらも�
 
 ## Concrete Steps
 
-1. M1: `EvoPdoMysqlDriver` に値つきの実行を加え、`DBAPI::run()` と `manager/includes/extenders/dbapi/EvoDbException.php` を作る。`.github/validation/db-regression.php` に、引用符・バックスラッシュ・絵文字・`null`・整数・`LIMIT ?` の往復を足す。期待: PHP 7.4 と MySQL 5.7、標準の環境、PHP 8.6 で同じ結果
-2. M2: `manager/includes/extenders/dbapi/EvoQuery.php` を作る。SQL と値を組み立てる部分は DB に触れないので、`tests/Unit/QueryTest.php` で確かめる。期待: 名前に記号を入れると例外、条件の無い `delete()` は例外
+1. M1: `EvoPdoMysqlDriver` に値つきの実行を加え、`DBAPI::run()` と `manager/includes/extenders/dbapi/DbException.php` を作る。`.github/validation/db-regression.php` に、引用符・バックスラッシュ・絵文字・`null`・整数・`LIMIT ?` の往復を足す。期待: PHP 7.4 と MySQL 5.7、標準の環境、PHP 8.6 で同じ結果
+2. M2: `manager/includes/extenders/dbapi/Query.php` を作る。SQL と値を組み立てる部分は DB に触れないので、`tests/Unit/QueryTest.php` で確かめる。期待: 名前に記号を入れると例外、条件の無い `delete()` は例外
 3. M3: `assets/docs/database.md` を作り、`AGENTS.md` の「DB操作のセキュリティ」を直す
 
 どの段階でも、`node .github/validation/tag-regression.js` と `node .github/validation/smoke.js` を通す。
