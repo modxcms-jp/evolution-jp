@@ -97,7 +97,7 @@ WordPress REST APIに近い管理操作（resourceの作成/更新/公開制御/
 ## Artifacts and Notes
 
 - Issue: #676
-- 親の Issue: #2060（順は GitHub の依存が正）
+- 順は GitHub の依存が正（親の #2060 は閉じた）
 - `assets/docs/events-and-plugins.md`
 - `assets/docs/core-issues.md`
 - `.agent/plans/2026-02-14-rest-api-foundation-security.md`
