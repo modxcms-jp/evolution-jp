@@ -1102,6 +1102,8 @@ return [
     "site_slogan_title" => 'サイトの説明',
     "sitestart_message" => 'トップページとして使用するリソースのIDを入力してください。<br /><strong>※非公開のリソースは指定できません。</strong>',
     "sitestart_title" => 'サイトスタート',
+    "api_enabled_message" => 'サイトの情報を JSON で返す API（/api/v1/…）を使えるようにします。有効にすると、/api/v1 のように API と同じ形の URL のページは開けなくなります。',
+    "api_enabled_title" => 'API',
     "sitestatus_message" => 'このサイトをウェブ上に公開するには「オンライン」を選択してください。「メンテナンスモード」を選択すると、訪問者には「メンテナンス中ページ」または「メンテナンス中メッセージ」が表示されます。',
     "sitestatus_title" => '公開ステータス',
     "siteunavailable_message" => 'メンテナンスモードのときやエラーのときに表示するメッセージです。<br />コンフィグ変数：[(site_unavailable_message)]<br /><strong>※「メンテナンス中ページ」を設定していないときだけ表示します。</strong>',
@@ -1875,6 +1877,7 @@ return [
     "notice_url_conflict_title" => 'このリソースのページが開けない URL です',
     "notice_url_conflict_path" => 'リソース「%s」（ID %d）の URL（%s）が、サイトのフォルダー・ファイル（%s）と同じです。このままでは、このリソースのページが開けません。エイリアスを変えてください。',
     "notice_url_conflict_prefix" => 'リソース「%s」（ID %d）の URL（%s）は manager/ または assets/ で始まるため、ページとして開けません。エイリアスを変えてください。',
+    "notice_url_conflict_api" => 'リソース「%s」（ID %d）の URL（%s）は API の URL と同じ形のため、ページとして開けません。エイリアスを変えてください。',
     "notice_url_conflict_ext" => 'リソース「%s」（ID %d）の URL（%s）は画像の拡張子で終わるため、ページとして開けません。エイリアスを変えてください。',
 
     // 要素のプロパティの表と manifest.json（assets/docs/element-manifest.md）

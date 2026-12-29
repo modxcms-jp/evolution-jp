@@ -99,6 +99,8 @@ class DocumentParser
     private $qs_source = '';
     public $cacheRefreshTime;
     public $error_reporting;
+    /** @var callable|null messageQuit() が記録のあとに出す HTML の代わりに、応答を出す処理（api.php が JSON を出すのに使う） */
+    public $errorResponder;
     public $http_status_code;
     public $decoded_request_uri;
     public $dbConfig;

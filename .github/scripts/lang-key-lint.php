@@ -2,7 +2,7 @@
 /**
  * 日本語と英語の言語ファイルで、片方にしか無いキーを検出する（Issue #1753）。
  *
- * 対象: install/langs/・manager/includes/lang/ の ja.php と en.php。
+ * 対象: install/langs/・manager/includes/lang/ の ja.php と en.php、manager/includes/lang/ja/ と en/ の同じ名前のファイル。
  * インストーラーは選んだ言語のファイルだけを読み、管理画面は英語の値で補って読む。
  * どちらも、英語に無いキーは補われずにキー名や空のまま画面に出る。
  *
@@ -26,7 +26,18 @@ foreach (array_slice($argv, 1) as $arg) {
     }
     $root = rtrim(substr($arg, 7), '/');
 }
-$dirs = ['install/langs', 'manager/includes/lang'];
+$pairs = [
+    ['install/langs/ja.php', 'install/langs/en.php'],
+    ['manager/includes/lang/ja.php', 'manager/includes/lang/en.php'],
+];
+// 用途ごとに分けた言語ファイル。片方の言語にしか無いファイルは、下で読めずに止まる
+$groups = [];
+foreach (glob("{$root}/manager/includes/lang/{ja,en}/*.php", GLOB_BRACE) as $path) {
+    $groups[basename($path)] = true;
+}
+foreach (array_keys($groups) as $name) {
+    $pairs[] = ["manager/includes/lang/ja/{$name}", "manager/includes/lang/en/{$name}"];
+}
 
 /** 言語ファイルの値（キー => 値）を返す。$_lang に書き込む形（install）と、配列を返す形（manager）の両方を読める */
 function langValues($path)
@@ -124,25 +135,22 @@ function lintLangFile($path, $label, $values)
 $violations = [];
 $fileCount = 0;
 $keyCount = 0;
-foreach ($dirs as $dir) {
-    $files = [];
-    foreach (['ja.php', 'en.php'] as $name) {
-        $path = "{$root}/{$dir}/{$name}";
-        $values = langValues($path);
-        $files[$name] = array_keys($values);
+foreach ($pairs as $pair) {
+    $keys = [];
+    foreach ($pair as $file) {
+        $values = langValues("{$root}/{$file}");
+        $keys[] = array_keys($values);
         $fileCount++;
         $keyCount += count($values);
-        foreach (lintLangFile($path, "{$dir}/{$name}", $values) as $v) {
+        foreach (lintLangFile("{$root}/{$file}", $file, $values) as $v) {
             $violations[] = $v;
         }
     }
-    $japanese = $files['ja.php'];
-    $english = $files['en.php'];
-    foreach (array_diff($japanese, $english) as $key) {
-        $violations[] = "{$dir}/en.php  key-missing  {$key}";
+    foreach (array_diff($keys[0], $keys[1]) as $key) {
+        $violations[] = "{$pair[1]}  key-missing  {$key}";
     }
-    foreach (array_diff($english, $japanese) as $key) {
-        $violations[] = "{$dir}/ja.php  key-missing  {$key}";
+    foreach (array_diff($keys[1], $keys[0]) as $key) {
+        $violations[] = "{$pair[0]}  key-missing  {$key}";
     }
 }
 

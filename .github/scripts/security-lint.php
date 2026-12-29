@@ -527,8 +527,8 @@ function isNeutralized($toks, $i, $end, $from, $to)
                     return true;
                 }
                 // DB の呼び出しの引数（戻り値は結果セットなどで、値は流れない。引数そのものは sinks() で見る）
-                if ($before[0] === T_STRING && in_array($before[1], DB_METHODS, true)
-                    && isTok($toks[$j - 2] ?? null, T_OBJECT_OPERATOR) && isDbObject($toks, $j - 3)) {
+                if ($before[0] === T_STRING && isTok($toks[$j - 2] ?? null, T_OBJECT_OPERATOR)
+                    && (in_array($before[1], array_merge(DB_METHODS, ['run']), true) && isDbObject($toks, $j - 3) || isDbTableChain($toks, $j - 3))) {
                     return true;
                 }
             }
@@ -582,9 +582,14 @@ function sinks($toks, $from, $to, $tainted)
         $t = $toks[$i];
         // DB の呼び出し・where() の引数
         $callee = null;
+        $argEnd = null;
         if ($t[0] === T_STRING && isTok($toks[$i + 1] ?? null, '(')) {
             $name = $t[1];
-            if (isTok($toks[$i - 1] ?? null, T_OBJECT_OPERATOR) && in_array($name, DB_METHODS, true) && isDbObject($toks, $i - 2)) {
+            if ($name === 'run' && isTok($toks[$i - 1] ?? null, T_OBJECT_OPERATOR) && isDbObject($toks, $i - 2)) {
+                // 2 つ目の引数の値は SQL と分けて渡すので、SQL（1 つ目）だけを見る
+                $callee = 'db()->run() の SQL';
+                $argEnd = firstArgEnd($toks, $i + 1);
+            } elseif (isTok($toks[$i - 1] ?? null, T_OBJECT_OPERATOR) && in_array($name, DB_METHODS, true) && isDbObject($toks, $i - 2)) {
                 $callee = "db()->{$name}()";
             } elseif (!in_array($toks[$i - 1][0] ?? null, [T_OBJECT_OPERATOR, T_DOUBLE_COLON, T_FUNCTION], true)
                 && in_array(strtolower($name), SQL_FUNCS, true)) {
@@ -593,7 +598,7 @@ function sinks($toks, $from, $to, $tainted)
         }
         if ($callee !== null) {
             $close = matchParen($toks, $i + 1);
-            foreach (rawSources($toks, $i + 2, $close - 1, $tainted) as $p) {
+            foreach (rawSources($toks, $i + 2, $argEnd ?? $close - 1, $tainted) as $p) {
                 $out[] = [$toks[$p][2], sprintf('%s へ、エスケープ・整数化していないリクエストの値 %s を渡している', $callee, sourceLabel($toks, $p))];
             }
             continue;
@@ -617,6 +622,20 @@ function sinks($toks, $from, $to, $tainted)
     return $out;
 }
 
+// 呼び出しの 1 つ目の引数の最後のトークン（$open は開きかっこ）
+function firstArgEnd($toks, $open)
+{
+    $close = matchParen($toks, $open);
+    for ($i = $open + 1; $i < $close; $i++) {
+        if ($toks[$i][0] === '(' || $toks[$i][0] === '[') {
+            $i = matchParen($toks, $i);
+        } elseif ($toks[$i][0] === ',') {
+            return $i - 1;
+        }
+    }
+    return $close - 1;
+}
+
 // db() / ->db / $modx->db / $this->db のどれかか（$i は -> の左のトークン）
 function isDbObject($toks, $i)
 {
@@ -629,6 +648,26 @@ function isDbObject($toks, $i)
     }
     if ($t[0] === T_STRING && $t[1] === 'db' && isTok($toks[$i - 1] ?? null, T_OBJECT_OPERATOR)) {
         return true;
+    }
+    return false;
+}
+
+// db()->table(...) か、それに続くメソッドの呼び出しの終わりか（$i は次の -> の左のトークン）
+function isDbTableChain($toks, $i)
+{
+    while (isTok($toks[$i] ?? null, ')')) {
+        $depth = 0;
+        do {
+            $depth += [')' => 1, '(' => -1][$toks[$i][0]] ?? 0;
+            $i--;
+        } while ($depth > 0 && $i > 1);
+        if (!isTok($toks[$i] ?? null, T_STRING) || !isTok($toks[$i - 1] ?? null, T_OBJECT_OPERATOR)) {
+            return false;
+        }
+        if ($toks[$i][1] === 'table' && isDbObject($toks, $i - 2)) {
+            return true;
+        }
+        $i -= 2;
     }
     return false;
 }
