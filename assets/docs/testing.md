@@ -7,6 +7,16 @@
 | 単体テスト（PHPUnit） | グローバルの状態を持たないクラスと関数 | `tests/` | すべての PR と main への push |
 | HTTP と DB の回帰テスト | DB と `$modx` を通る動き（タグの展開、`db()` の戻り値） | `.github/validation/` | 夜間の定期実行（`.github/workflows/nightly-validation.yml`） |
 
+## 検証環境
+
+動作確認はできるだけ Docker 環境（`compose.yml` / `manager/docker/Dockerfile`）で行う（決まりは `AGENTS.md` の「検証環境」）。
+
+- `php evo.php` は、ホストから `docker compose exec <app-service> php evo.php ...` で実行する
+- 関数単体の確認も、ホストの PHP ではなく検証用イメージの `php` で動かす（ホストには zip などの拡張が無いことがある）
+- 「ホストで動かせないので未確認」で済ませない。Docker で確かめられないときだけ、その理由を書く
+- 画面や DB を含む確認は `adaptive-validation-runner` スキルに従う
+- 標準の環境は 1 つの版（PHP・DB）に固定されている。`README.md` の動作要件にある版との互換性に関わる変更（新しい PHP でしか使えない構文や関数、特定の DB に固有の SQL など）は、対象の版の公式イメージ（例: `php:7.4-cli`、`mysql:5.7`）を使い、これも Docker で確かめる
+
 ## 不具合の修正とテスト
 
 不具合を直す PR は、再発を防ぐテストを同じ PR に含める。種類は上の表で選び、書き方は以下の各節に従う。

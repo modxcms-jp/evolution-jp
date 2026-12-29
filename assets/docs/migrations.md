@@ -152,7 +152,7 @@ return static function (EvoMigrationHelper $m) {
 - **DB にある同梱物の入れ替えが要る版**: 同梱プラグインのコードなど、DB に入っている同梱物を入れ替える必要がある版は、その版のマイグレーションに入れ替えを書く。マイグレーションがあれば未適用として数えられ、アップデーターへ送られる。入れ替えは `EvoElementInstaller`（`manager/includes/element_installer.class.inc.php`）を呼ぶ: `EvoElementManifest::fromFile()` で各要素のディレクトリの `manifest.json` を読み、`install($manifest)` に渡す（日時の列（`createdon`・`editedon`）は `20261220_100000_add_element_timestamps` が足すので、`install()` を呼ぶマイグレーションの ID はそれより後にする。プラグインは、同名の有効な行を無効にして控えとして残し、新しい行を入れる。`install()` は `plan()` の見立てを見ないので、有効な行の無いプラグイン（利用者が無効にしたもの）にも有効な行を足す。足したくなければ、先に `plan()` の `status` が `user_disabled` でないことを確かめる。`assets/docs/element-manifest.md` の「インストーラー」）。`version` を上げるだけの入れ替えは任意の更新で、この決まりの代わりにはならない（[同梱の要素の manifest.json](#同梱の要素の-manifestjson)を見る）。
 - **大きな表の `ALTER` は時間がかかる**: 列の型の変更や索引の追加は、行の多い表で時間がかかる。時間のかかる処理は、かかった秒数を `log()` に残す。
 
-SQL の値は、実行の直前に `db()->escape()` か `(int)` で安全化する（AGENTS.md の DB 操作の決まり）。補助の中で値を無害化しているのは `setting()` などの設定の読み書きで、それ以外の `exec()` に渡す SQL は呼ぶ側が安全化する。
+SQL の値は、実行の直前に `db()->escape()` か `(int)` で安全化する（`database.md` の「以前からある API のエスケープ」）。補助の中で値を無害化しているのは `setting()` などの設定の読み書きで、それ以外の `exec()` に渡す SQL は呼ぶ側が安全化する。
 
 ### 補助の主な API
 

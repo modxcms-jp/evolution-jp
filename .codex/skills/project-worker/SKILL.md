@@ -1,6 +1,6 @@
 ---
 name: project-worker
-description: Evolution CMS JP Editionの開発タスクを実行するためのワークフロー、コマンド(/work, /start-session等)、およびコーディング規約ガイド。開発作業を開始する際に使用します。
+description: Evolution CMS JP Editionの開発タスクを実行するためのワークフロー、コマンド(/work, /start-session等)、タスクの進め方（着手前の確認・ブランチ・コミット前・レビュー時）、コミットメッセージの type。開発作業を開始する際に使用します。
 ---
 
 # Project Worker

@@ -11,6 +11,15 @@
 
 型が決まっている値は、型つきのヘルパーで取り出す。生の値を取り出したあとに `(int)`・`intval()`・`preg_match()`・`is_numeric()` などで自分で確かめる書き方は使わない（0 や負の数が意味を持つ値は、0 以上なら `*_uintvar()` で読む。負の数まで受ける値は、型つきでまだ読めないので除く。下の「`*_intvar()` と `*_uintvar()` の範囲」を参照）。リクエストは配列や空の値も送れるので、生の値を文字列関数や `count()` に直接渡すと、PHP 8 以降で警告や TypeError になる。
 
+## リクエスト値のほかのスーパーグローバル
+
+| 読むもの | ヘルパー |
+| --- | --- |
+| `$_SERVER` | `serverv($key, $default)` |
+| `$_COOKIE` | `cookiev($key, $default)` |
+| `$_SESSION` | `sessionv($key, $default)`（読み取り）/ `sessionv('*key', $value)`（書き込み） |
+| リクエストメソッドの判定 | `is_post()` / `is_get()` |
+
 ## 受け取り元の選び方
 
 値が届く場所（送り手）で選ぶ。リクエストのメソッドでは選ばない。URL のクエリに載る値は `get_` / `getv()`、フォームや `fetch` の本文に載る値は `post_` / `postv()`。
@@ -172,5 +181,5 @@ JSON は記号のあいだの空白を許すので、構造としての JSON（`
 
 ## 関連
 
-- SQL に入れる値の無害化は、型つきヘルパーの役目ではない。DB 操作の直前に `db()->escape()` か `(int)` で行う（`AGENTS.md` の「DB操作のセキュリティ」）。
+- SQL に入れる値の無害化は、型つきヘルパーの役目ではない。DB 操作の直前に `db()->escape()` か `(int)` で行う（`database.md` の「以前からある API のエスケープ」）。
 - 経緯と進め方: `.agent/plans/archive/2026-11-07-typed-request-helpers.md`（Issue #1059）、`.agent/plans/archive/2026-12-07-request-source-narrowing.md`（Issue #1070。受け取り元を値の置き場所に合わせて絞る）
