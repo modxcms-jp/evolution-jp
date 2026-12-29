@@ -3651,6 +3651,49 @@ function check(name, ok, detail = '') {
         check('プロフィール(a=74): パスワード変更(a=28)のボタンがある', pfRes.status() === 200 && await page.locator('#mainPane #actions a[href="index.php?a=28"]').count() === 1);
 
         // 2-4. フレンドリー URL で、エイリアスを使わない（friendly_alias_urls=0）とき、エイリアスのパス（use_alias_path）の 1・0 のどちらでも、
+        // ページのキャッシュ（表 page_cache。#535）。値はリクエストごとに変わる uniqid() で、同じなら前の表示のキャッシュから返っている
+        const cacheIds = '99931,99932,99933';
+        const pageCacheTable = `${config.tablePrefix}page_cache`;
+        const cacheGet = async url => {
+            const res = await fetch(config.base + url, { headers: { 'Accept-Language': 'ja' }, redirect: 'manual' });
+            return `${res.status} ${(await res.text()).match(/smoke-cache:[^<]*|$/)[0]}`;
+        };
+        const cacheRows = where => Number(sql(`SELECT COUNT(*) FROM ${pageCacheTable} WHERE ${where}`));
+        const cacheResult = {};
+        try {
+            sql(`DELETE FROM ${contentTable} WHERE id IN (${cacheIds})`);
+            sql(`INSERT INTO ${config.tablePrefix}site_snippets (name, snippet) VALUES ('smoke_cache', 'return "smoke-cache:" . hsc(getv("q", "-")) . ":" . uniqid();')`);
+            sql(`INSERT INTO ${contentTable} (id, type, contentType, pagetitle, parent, published, alias, template, content, cacheable, privateweb) VALUES
+                (99931, 'document', 'text/html', 'smoke cache', 0, 1, 'smoke-cache', 0, '[[smoke_cache]]', 1, 0),
+                (99932, 'document', 'text/html', 'smoke cache off', 0, 1, 'smoke-cache-off', 0, '[[smoke_cache]]', 0, 0),
+                (99933, 'document', 'text/html', 'smoke cache private', 0, 1, 'smoke-cache-private', 0, 'smoke-cache:private', 1, 1)`);
+            sql(`INSERT INTO ${config.tablePrefix}document_groups (document_group, document) VALUES (99931, 99933)`);
+            await refreshCache(page);
+            const url = id => `/index.php?id=${id}`;
+            const first = await cacheGet(url(99931));
+            cacheResult.same = first === await cacheGet(url(99931)) && first === await cacheGet(url(99931) + '&utm_source=smoke');
+            const queries = ['a%26b%3D1', 'a&b=1'].map(q => `${url(99931)}&q=${q}`);
+            const byQuery = [await cacheGet(queries[0]), await cacheGet(queries[1])];
+            cacheResult.queries = byQuery[0].startsWith('200 smoke-cache:a&amp;b=1:') && byQuery[1].startsWith('200 smoke-cache:a:')
+                && byQuery[0] === await cacheGet(queries[0]) && byQuery[1] === await cacheGet(queries[1]);
+            cacheResult.off = await cacheGet(url(99932)) !== await cacheGet(url(99932)) && cacheRows('document_id=99932 AND content IS NOT NULL') === 0;
+            const refused = [await cacheGet(url(99933)), await cacheGet(url(99933))];
+            cacheResult.private = refused.every(text => !text.includes('private')) && cacheRows('document_id=99933') === 0;
+            await cacheGet('/smoke-cache-none-0.html');
+            const before = cacheRows('1=1');
+            const missing = [await cacheGet('/smoke-cache-none-1.html'), await cacheGet('/smoke-cache-none-2.html')];
+            cacheResult.missing = missing.every(text => text.startsWith('404')) && cacheRows('1=1') === before;
+            await refreshCache(page);
+            cacheResult.cleared = cacheRows('document_id IN (99931, 99932)') === 0 && first !== await cacheGet(url(99931));
+        } finally {
+            sql(`DELETE FROM ${contentTable} WHERE id IN (${cacheIds})`);
+            sql(`DELETE FROM ${config.tablePrefix}document_groups WHERE document_group=99931`);
+            sql(`DELETE FROM ${config.tablePrefix}site_snippets WHERE name='smoke_cache'`);
+            await refreshCache(page);
+        }
+        check('ページのキャッシュ: 2 回目は同じ内容、クエリを取り違えない、キャッシュしないページと非公開のページは残さない、404 で行が増えない、消すと作り直す',
+            Object.keys(cacheResult).length === 6 && Object.values(cacheResult).every(Boolean), JSON.stringify(cacheResult));
+
         // [~id~] の URL（<ID>.html・フォルダーは <ID>/）が、親のある文書でもその文書を開く（#2379）。削除した文書と存在しない ID は 404。
         // 最上位の文書のエイリアスが別の文書の ID と同じでも、[~id~] の URL はその ID の文書を開く。
         // エイリアスを使い、接頭辞（friendly_url_prefix）を付けたときも、最上位の文書・フォルダー・その中の文書を開く（#2382）
@@ -3682,7 +3725,7 @@ function check(name, ok, detail = '') {
                 const links = await (await fetch(config.base + '/index.php?id=99926', { headers: { 'Accept-Language': 'ja' } })).text();
                 idUrls[name] = {};
                 for (const [, id, url] of links.matchAll(/<i>(\d+)=([^<]*)<\/i>/g)) {
-                    // 2 回開き、2 回めは URL と文書の対応の DB のキャッシュ（docid_by_uri）から引く
+                    // 2 回開き、2 回めはページのキャッシュの表（page_cache）から引く
                     const opened = [];
                     for (let n = 0; n < 2; n++) {
                         const res = await fetch(new URL(url, config.base), { headers: { 'Accept-Language': 'ja' }, redirect: 'manual' });
