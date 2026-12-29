@@ -3654,8 +3654,8 @@ function check(name, ok, detail = '') {
         // ページのキャッシュ（表 page_cache。#535）。値はリクエストごとに変わる uniqid() で、同じなら前の表示のキャッシュから返っている
         const cacheIds = '99931,99932,99933';
         const pageCacheTable = `${config.tablePrefix}page_cache`;
-        const cacheGet = async url => {
-            const res = await fetch(config.base + url, { headers: { 'Accept-Language': 'ja' }, redirect: 'manual' });
+        const cacheGet = async (url, headers = {}) => {
+            const res = await fetch(config.base + url, { headers: { 'Accept-Language': 'ja', ...headers }, redirect: 'manual' });
             return `${res.status} ${(await res.text()).match(/smoke-cache:[^<]*|$/)[0]}`;
         };
         const cacheRows = where => Number(sql(`SELECT COUNT(*) FROM ${pageCacheTable} WHERE ${where}`));
@@ -3663,6 +3663,10 @@ function check(name, ok, detail = '') {
         try {
             sql(`DELETE FROM ${contentTable} WHERE id IN (${cacheIds})`);
             sql(`INSERT INTO ${config.tablePrefix}site_snippets (name, snippet) VALUES ('smoke_cache', 'return "smoke-cache:" . hsc(getv("q", "-")) . ":" . uniqid();')`);
+            // ヘッダーの値で、トップページ（ホスト名や言語で切り替えるサイトの形）とログイン中の会員を変えるプラグイン
+            sql(`INSERT INTO ${config.tablePrefix}site_plugins (id, name, plugincode) VALUES (99931, 'smoke_cache',
+                'if (serverv("HTTP_X_SMOKE_START")) { evo()->config["site_start"] = serverv("HTTP_X_SMOKE_START"); } if (serverv("HTTP_X_SMOKE_MEMBER")) { sessionv("*webValidated", 1); sessionv("*webInternalKey", (int) serverv("HTTP_X_SMOKE_MEMBER")); }')`);
+            sql(`INSERT INTO ${config.tablePrefix}site_plugin_events (pluginid, evtid) SELECT 99931, id FROM ${config.tablePrefix}system_eventnames WHERE name='OnGetConfig'`);
             sql(`INSERT INTO ${contentTable} (id, type, contentType, pagetitle, parent, published, alias, template, content, cacheable, privateweb) VALUES
                 (99931, 'document', 'text/html', 'smoke cache', 0, 1, 'smoke-cache', 0, '[[smoke_cache]]', 1, 0),
                 (99932, 'document', 'text/html', 'smoke cache off', 0, 1, 'smoke-cache-off', 0, '[[smoke_cache]]', 0, 0),
@@ -3676,6 +3680,12 @@ function check(name, ok, detail = '') {
             const byQuery = [await cacheGet(queries[0]), await cacheGet(queries[1])];
             cacheResult.queries = byQuery[0].startsWith('200 smoke-cache:a&amp;b=1:') && byQuery[1].startsWith('200 smoke-cache:a:')
                 && byQuery[0] === await cacheGet(queries[0]) && byQuery[1] === await cacheGet(queries[1]);
+            const tops = [await cacheGet('/'), await cacheGet('/', { 'X-Smoke-Start': '99931' }), await cacheGet('/')];
+            cacheResult.siteStart = tops[1].includes('smoke-cache:') && !tops[0].includes('smoke-cache:') && !tops[2].includes('smoke-cache:');
+            const path = '/smoke-cache.html';
+            const byMember = [await cacheGet(path), await cacheGet(path, { 'X-Smoke-Member': '99931' }), await cacheGet(path, { 'X-Smoke-Member': '99932' })];
+            cacheResult.member = byMember.every(text => text.startsWith('200 smoke-cache:')) && new Set(byMember).size === 3
+                && byMember[0] === await cacheGet(path) && byMember[1] === await cacheGet(path, { 'X-Smoke-Member': '99931' });
             cacheResult.off = await cacheGet(url(99932)) !== await cacheGet(url(99932)) && cacheRows('document_id=99932 AND content IS NOT NULL') === 0;
             const refused = [await cacheGet(url(99933)), await cacheGet(url(99933))];
             cacheResult.private = refused.every(text => !text.includes('private')) && cacheRows('document_id=99933') === 0;
@@ -3689,10 +3699,12 @@ function check(name, ok, detail = '') {
             sql(`DELETE FROM ${contentTable} WHERE id IN (${cacheIds})`);
             sql(`DELETE FROM ${config.tablePrefix}document_groups WHERE document_group=99931`);
             sql(`DELETE FROM ${config.tablePrefix}site_snippets WHERE name='smoke_cache'`);
+            sql(`DELETE FROM ${config.tablePrefix}site_plugins WHERE id=99931`);
+            sql(`DELETE FROM ${config.tablePrefix}site_plugin_events WHERE pluginid=99931`);
             await refreshCache(page);
         }
-        check('ページのキャッシュ: 2 回目は同じ内容、クエリを取り違えない、キャッシュしないページと非公開のページは残さない、404 で行が増えない、消すと作り直す',
-            Object.keys(cacheResult).length === 6 && Object.values(cacheResult).every(Boolean), JSON.stringify(cacheResult));
+        check('ページのキャッシュ: 2 回目は同じ内容、クエリ・トップページの切り替え・会員を取り違えない、キャッシュしないページと非公開のページは残さない、404 で行が増えない、消すと作り直す',
+            Object.keys(cacheResult).length === 8 && Object.values(cacheResult).every(Boolean), JSON.stringify(cacheResult));
 
         // [~id~] の URL（<ID>.html・フォルダーは <ID>/）が、親のある文書でもその文書を開く（#2379）。削除した文書と存在しない ID は 404。
         // 最上位の文書のエイリアスが別の文書の ID と同じでも、[~id~] の URL はその ID の文書を開く。

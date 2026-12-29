@@ -25,7 +25,7 @@
 | `content` | 本文 |
 
 - **流れ**: `getDocumentIdentifier()` が URL のキーで行を引き、あれば `document_id` を使います（エイリアスをたどりません）。`getCache()` は同じ行の `document` と `content` を使い、文書グループの確認をしてから返します。無ければページを作り、`postProcess()` が行を書きます
-- **キー**（`urlPageCacheKey()`）: 端末の種類（`uaType`）、URL、ログイン中の会員の ID を含む `qs_source`、`qs_hash`。URL は `removeTrackingParameters()` の計測用のパラメータを除き、クエリをキーで並べたもの。`utm_*` などだけが違う URL は同じ行になり、スニペットがその値を読んでいても、同じ内容を返します（許容します）
+- **キー**（`urlPageCacheKey()`）: 端末の種類（`uaType`）、URL、トップページの ID（`site_start`。ホスト名や言語で切り替えるサイトのため）、ログイン中の会員の ID を含む `qs_source`、`qs_hash`。URL は `removeTrackingParameters()` の計測用のパラメータを除き、クエリをキーで並べたもの。`utm_*` などだけが違う URL は同じ行になり、スニペットがその値を読んでいても、同じ内容を返します（許容します）
 - **同じリソースでも URL が違えば別の行**: `/alias.html` と `/index.php?id=N` は別の行です
 - **エラーページ**: 404・403・503 は、URL によらず種類ごとに 1 行です。URL ごとに持つと、存在しない URL へのアクセスで行が増え続けるためです
 - **プラグインが表示する文書を切り替えたとき**（`OnWebPageInit` で `documentIdentifier` を変える、`OnPageNotFound` で `sendForward()` する）: 切り替えた先の ID を含む別のキーにします（`pageCacheKey()`）。URL だけのキーに書くと、次からプラグインの判断を通らずに結果が固定されるためです
@@ -41,7 +41,7 @@
 - タイプ 2 の対象のリクエストかは、`index.php` の `evo_is_full_page_cache_request()` で決めます。閲覧者を区別せずに配るので、管理画面にもウェブ会員にもログインしておらず、クエリも POST の値も無い GET・HEAD だけが対象です。セッションが無くてログインの有無が分からないときは対象にしません。読む側（`index.php` の早い返し）と書く側（`postProcess()` の `canSaveFullPageCache()`）の両方がこの関数を使うので、条件を足すときはここに足します。ヘルパーを読み込む前に動くため、`index.php` に置きます。書く側は、これに加えて、GET の応答で、アクセス制御（`privateweb`）の無いページだけを保存します。
 - クエリの付いた GET・HEAD は、`executeParser()` の冒頭（`setUaType()` の前）と、予約の公開を反映した直後（設定を読み直すため）で、その要求だけ `cache_type=1` に切り替え、タイプ 1 で扱います（`useDocCacheForQuery()`）。クエリの値ごとにファイルが増えるのを防ぐためで、計測用のパラメータだけの URL も同じです。ほかのメソッドはタイプ 2 のままにし、`postProcess()` の「タイプ 2 は GET の応答だけを保存する」を効かせます
 - `[!…!]` を含むページは、出力の途中で `cache_type=1` に切り替わり、ファイルには書きません
-- エラーページは、タイプ 2 でも表 `page_cache` に置きます
+- エラーページと、`[!…!]` を含むページは、タイプ 2 でも表 `page_cache` に書きます。読むのは 404 だけで、ほかは毎回作ります
 
 ### どちらにも共通
 

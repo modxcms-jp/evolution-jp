@@ -248,10 +248,6 @@ trait DocumentParserRequestResponseTrait
 
     private function genQsHash()
     {
-        if (!$this->server('QUERY_STRING')) {
-            return '';
-        }
-
         $qs = $this->removeTrackingParameters(getv());
         if (isset($qs['id'])) {
             unset($qs['id']);
@@ -265,7 +261,6 @@ trait DocumentParserRequestResponseTrait
             $qs_hash = '';
         }
         $userID = $this->getLoginUserID('web');
-        // 同じファイル名になるリクエスト（/alias.html と /index.php?id=N など）は同じ値にする
         $this->qs_source = ($qs_query === '' && !$userID) ? '' : "{$qs_query}^{$userID}";
         if ($userID) {
             return hash('crc32b', sprintf('%s^%s^', $qs_hash, $userID));

@@ -2,10 +2,11 @@
 
 trait DocumentParserCacheConfigTrait
 {
-    // URL から決まるページのキー。閲覧者（ログイン中の会員）と端末の種類ごとに分ける
+    // URL から決まるページのキー。閲覧者（ログイン中の会員。qs_source に入る）と端末の種類ごとに分ける。
+    // site_start は、ホスト名や言語でトップページを切り替えるサイトで、別のトップページを返さないため
     private function urlPageCacheKey(): string
     {
-        return EvoPageCache::key([$this->uaType, $this->pageCacheUrl, $this->qs_source, $this->qs_hash]);
+        return EvoPageCache::key([$this->uaType, $this->pageCacheUrl, $this->config('site_start'), $this->qs_source, $this->qs_hash]);
     }
 
     /**
@@ -15,7 +16,7 @@ trait DocumentParserCacheConfigTrait
      */
     private function pageCacheKey(): string
     {
-        if ($this->http_status_code != 200) {
+        if (in_array((string) $this->http_status_code, ['403', '404', '503'], true)) {
             return EvoPageCache::key([$this->uaType, 'error' . $this->http_status_code]);
         }
         if ((string) $this->documentIdentifier === (string) $this->urlDocumentId) {
