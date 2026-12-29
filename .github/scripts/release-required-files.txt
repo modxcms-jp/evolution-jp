@@ -3,6 +3,7 @@
 # 新規インストール・起動に欠かせないものだけを置く。
 sample.htaccess
 index.php
+api.php
 evo.php
 define-path.php
 install/index.php

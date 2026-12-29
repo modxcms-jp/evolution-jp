@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . '/PdoMysqlDriver.php';
+require_once __DIR__ . '/Query.php';
 
 class DBAPI
 {
@@ -229,6 +230,64 @@ class DBAPI
         }
 
         return $s;
+    }
+
+    /**
+     * 値を SQL と分けて渡して実行する。値はエスケープせずにそのまま渡す。失敗は例外になる。使い方は assets/docs/database.md
+     *
+     * @param string $sql    値の場所を ? で書いた SQL。[+prefix+] はテーブル名に置き換わる
+     * @param array  $values ? に順に入れる値（文字列・数・真偽値・null）
+     * @return array[]|int 行を返す SQL は、列名をキーにした行の配列。ほかは変わった行数
+     * @throws EvoDbException
+     */
+    public function run(string $sql, array $values = [])
+    {
+        foreach ($values as $i => $value) {
+            if (is_bool($value)) {
+                $values[$i] = (int) $value;
+            } elseif (is_float($value)) {
+                $values[$i] = (string) $value;
+            } elseif ($value !== null && !is_scalar($value)) {
+                throw new EvoDbException('Values for run() must be scalar or null.');
+            }
+        }
+        if (!$this->isConnected() && !$this->connect()) {
+            throw new EvoDbException('Not connected to the database.');
+        }
+        $sql = $this->replaceFullTableName($sql);
+        $this->lastQuery = $sql;
+        $tstart = evo()->getMicroTime();
+        $result = $this->driver->execute($sql, $values);
+        evo()->queryTime += evo()->getMicroTime() - $tstart;
+        evo()->executedQueries++;
+        if (evo()->dumpSQL) {
+            evo()->dumpSQLCode[] = sprintf(
+                '<fieldset style="text-align:left"><legend>Query %d</legend>%s<br>Values => %d</fieldset><br />',
+                evo()->executedQueries,
+                hsc($sql),
+                count($values)
+            );
+        }
+        if ($result === false) {
+            throw new EvoDbException(
+                sprintf('%s (SQL: %s; %d values)', $this->getLastError(), $sql, count($values)),
+                $this->getLastErrorNo()
+            );
+        }
+        return $result;
+    }
+
+    /**
+     * 1 つのテーブルを読み書きする SQL の組み立てを始める。使い方は assets/docs/database.md
+     *
+     * @param string $name 接頭辞を付けないテーブル名（例: site_content）
+     */
+    public function table(string $name): EvoQuery
+    {
+        if (!preg_match('/\A[A-Za-z0-9_]+\z/', $name)) {
+            throw new EvoDbException('Invalid table name.');
+        }
+        return new EvoQuery($this, $this->replaceFullTableName($name, true));
     }
 
     /**

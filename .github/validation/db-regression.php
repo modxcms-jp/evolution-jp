@@ -242,6 +242,59 @@ function dbreg_cases(): array
             'grid' => db()->getHTMLGrid($sql, ['columns' => 'ID,Int,Text']),
         ];
     };
+    // 値を分けて渡す書き方。値がそのまま往復し、SQL として読まれない
+    $cases['run'] = static function () {
+        $out = [
+            'rows' => db()->run('SELECT id, c_int, c_big, c_dec, c_bit, c_datetime, c_bin, c_text FROM ' . DBREG_TABLE . ' WHERE id < ? ORDER BY id LIMIT ?', [3, 2]),
+            'none' => db()->run('SELECT id FROM ' . DBREG_TABLE . ' WHERE c_text = ?', ["' OR 1=1 -- "]),
+            'types' => db()->run('SELECT ? AS n, ? AS b, ? AS s, ? AS q', [null, true, 'x', "a'b\\c?😀"]),
+            'update' => db()->run('UPDATE ' . DBREG_TABLE . ' SET c_text = ? WHERE id = ?', ['two', 2]),
+            'affected' => db()->getAffectedRows(),
+        ];
+        foreach ([
+            'unknown_column' => ['SELECT c_none FROM ' . DBREG_TABLE, []],
+            'missing_value' => ['SELECT id FROM ' . DBREG_TABLE . ' WHERE id = ?', []],
+            'extra_value' => ['SELECT id FROM ' . DBREG_TABLE . ' WHERE id IN (?)', [1, 2]],
+            'array' => ['SELECT ?', [[1]]],
+        ] as $name => [$sql, $values]) {
+            try {
+                $out[$name] = db()->run($sql, $values);
+            } catch (EvoDbException $e) {
+                // 値の数が合わないときの番号は、PHP の版で変わる
+                $out[$name] = in_array($name, ['missing_value', 'extra_value'], true) ? 'exception' : ['code' => $e->getCode()];
+            }
+        }
+        // 失敗のあとも、今までの書き方がそのまま使える
+        $out['after'] = db()->getValue('SELECT 7');
+        return $out;
+    };
+    $cases['table'] = static function () {
+        $keys = db()->table('dbreg_keys');
+        $values = ["it's \"q\" `b`", 'a\\b\\\'', '😀', '', '0', "' OR 1=1 -- "];
+        db()->table('dbreg_keys')->whereAll()->delete();
+        $ids = [];
+        foreach ($values as $i => $value) {
+            $ids[] = db()->table('dbreg_keys')->insert(['name' => "k{$i}", 'val' => $value]);
+        }
+        $out = ['ids' => $ids === range($ids[0], $ids[0] + 5), 'stored' => db()->table('dbreg_keys')->orderBy('id')->column('val') === $values];
+        foreach ($values as $i => $value) {
+            $out['found'][] = db()->table('dbreg_keys')->where('val', $value)->column('name');
+        }
+        // 整数の 0 を渡しても、数字で始まらない文字列には一致しない
+        $out['zero'] = db()->table('dbreg_keys')->where('val', 0)->column('name');
+        $out['in'] = db()->table('dbreg_keys')->whereIn('name', ['k1', 'k3', 'none'])->orderBy('name', 'desc')->column('name');
+        $out['in_empty'] = db()->table('dbreg_keys')->whereIn('name', [])->get();
+        $out['not_in'] = db()->table('dbreg_keys')->whereNotIn('name', ['k1', 'k3'])->count();
+        $out['like'] = db()->table('dbreg_keys')->where('name', 'like', 'k%')->orderBy('name')->limit(2)->offset(1)->column('name');
+        $out['first'] = db()->table('dbreg_keys')->orderBy('name')->first(['name']);
+        $out['first_none'] = db()->table('dbreg_keys')->where('name', 'none')->first();
+        $out['value'] = [$keys->where('name', 'k4')->value('val'), db()->table('dbreg_keys')->where('name', 'none')->value('val')];
+        $out['exists'] = [$keys->exists(), db()->table('dbreg_keys')->where('name', 'none')->exists()];
+        $out['update'] = [$keys->update(['val' => null]), $keys->update(['val' => null])];
+        $out['null'] = [db()->table('dbreg_keys')->where('val', null)->column('name'), db()->table('dbreg_keys')->where('val', '!=', null)->count()];
+        $out['delete'] = [$keys->delete(), db()->table('dbreg_keys')->count()];
+        return $out;
+    };
     $cases['two-results'] = static function () {
         $a = db()->select('id', DBREG_TABLE, '', 'id');
         $first = db()->getValue($a);

@@ -7,11 +7,7 @@ REST API実装の前提として、`api.php` に集約されるルーター基�
 
 ## Progress
 
-- [ ] (2026-02-14) ルート定義フォーマットを確定する
-- [ ] (2026-02-14) ルート登録レジストリを実装する
-- [ ] (2026-02-14) `method + path` ディスパッチャを実装する
-- [ ] (2026-02-14) namespace省略解決（`/api/v1/...` -> `/api/evo/v1/...`）を実装する
-- [ ] (2026-02-14) 404/405/OPTIONSの標準応答を実装する
+- [x] (2026-12-29) `api.php`、ルートの登録と振り分け（404・405・OPTIONS）、名前空間の省略、URL の振り分け、文書、単体テスト
 
 ## Surprises & Discoveries
 
@@ -25,9 +21,16 @@ REST API実装の前提として、`api.php` に集約されるルーター基�
 - 2026-02-14 / AI / 本RouterはAPI専用に閉じず、将来の「管理画面URL変更機能」で再利用できる設計にする。
 - 2026-02-14 / AI / 当面は `api.php` 先行導入で段階移行し、最終的に単一エンドポイント運用へ寄せる。
 
+- 2026-12-29 / Claude / 振り分けは、関数の `rest-api.inc.php` ではなくクラス `EvoApiRouter`（`manager/includes/api_router.class.inc.php`）、本体のルートは `manager/includes/api_routes.inc.php` に置く。DB や `$modx` に触れないので単体テストで確かめられる。
+- 2026-12-29 / Claude / 予約パスは、`/api/v1/…`・`/api/<名前空間>/v1/…` だけを API に渡す形にした。`/api/` を丸ごと取ると、`api` という名前のページがあるサイトの表示が変わる。`/manager/` は今の規則で除かれているので、変えない（#672 で扱う）。
+- 2026-12-29 / 本人・Claude / `.htaccess` には API の規則を足さず、`index.php` で振り分ける。実在しない URL は今の規則で `index.php` に届くので、既存のサイトも nginx のサイトも設定を変えずに使える。URL の書き換えが使えないサーバーでは `/api.php?route=…` で使える。
+- 2026-12-29 / Claude / エラーの形は `{"error": {"code", "message"}}` を正とする。`2026-02-14-rest-api-foundation-security.md` の `ok`・`data` を含む形は使わない（成否は HTTP のステータスで分かる）。
+- 2026-12-29 / Claude / 本体がエラーで止まるときの応答は、`messageQuit()` の出口で `DocumentParser::$errorResponder` に任せる。警告を例外に変える案は、抑えた警告まで拾う・エレメントの中で捕まえられる、の 2 点でやめた。
+- 2026-12-29 / Claude / プラグインからルートを足す方法は、認証の仕組み（#674）のあとに決める。今足すと、確かめの無い入口を外に開くことになる。
+
 ## Outcomes & Retrospective
 
-実装後に記載
+仕様は `assets/docs/api.md`。下の Context・Plan of Work・Concrete Steps のファイル名は 2026-02-14 の案のままで、実際の名前は Decision Log の 2026-12-29 のとおり。
 
 ## Context and Orientation
 
@@ -87,6 +90,7 @@ Router層の追加に限定し、認証や業務ロジックを混ぜない。�
 ## Artifacts and Notes
 
 - Issue: #671
+- ブランチ: `feat/671-api-router`
 - 親の Issue: #2060（順は GitHub の依存が正）
 - `.agent/plans/2026-02-14-rest-api-foundation-security.md`
 - `.agent/plans/2026-02-14-headless-read-api.md`

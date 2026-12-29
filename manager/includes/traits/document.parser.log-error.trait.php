@@ -602,6 +602,14 @@ trait DocumentParserLogErrorTrait
             exit_with_error(message_quit_cli_text($title, $logContext['error'], EvoLogger::traceId()));
         }
 
+        if ($modx->errorResponder) {
+            while (ob_get_level() > 0) {
+                ob_end_clean();
+            }
+            ($modx->errorResponder)();
+            exit;
+        }
+
         // Set 500 response header
         if (2 < $error_level && $modx->event->name !== 'OnWebPageComplete') {
             if (!headers_sent()) {
