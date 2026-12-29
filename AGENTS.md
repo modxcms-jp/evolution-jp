@@ -160,6 +160,7 @@ fix(db): 実行直前でエスケープ処理を統一
 | `core-issues.md`        | コア課題   |
 | `data-table.md`         | 表の部品   |
 | `migrations.md`         | マイグレーション・アップグレード |
+| `online-update.md`      | 管理画面からのオンラインアップデートの設計（未実装） |
 | `element-manifest.md`   | 要素の manifest.json・プロパティの定義と設定値 |
 | `request-input.md`      | リクエスト値 |
 | `deprecations.md`       | 非推奨の機能・警告の残し方 |
