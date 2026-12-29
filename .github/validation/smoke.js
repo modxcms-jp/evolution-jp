@@ -7,6 +7,7 @@ const {
     config, newPage, waitForIdle, login, shellState, isSafeModeLogin, clearMail, latestMail, sql, clickAlertOk, refreshCache, sleep, appExec,
     recordFailure, flushFailures, reportNetworkChange,
 } = require('./lib');
+const { checkCache } = require('./smoke-cache');
 
 const results = [];
 function check(name, ok, detail = '') {
@@ -4386,6 +4387,9 @@ function check(name, ok, detail = '') {
         }
 
         await page.context().close();
+
+        // 2-98. サイトのキャッシュの作り直しと同時の要求
+        await checkCache(check);
 
         // 3. パスワード変更リクエストのメール（mailpit で受け取る）
         await clearMail();
