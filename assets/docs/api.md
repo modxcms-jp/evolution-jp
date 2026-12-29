@@ -8,7 +8,7 @@
 
 システム設定の「サイト」の「API」（`api_enabled`）を「有効」にすると応答する。初めは無効で、`/api/v1/…` の URL も今までどおりサイトのページとして扱う。`/api.php` を直接開くと 403（`api_disabled`）を返す。
 
-`index.php` は、設定を読み込む前に振り分けるので、`temp/cache/basicConfig.php` に書き出した `$api_enabled` を見る。このファイルがまだ無いときは `api.php` に渡し、`api.php` が設定を確かめる。
+`index.php` は、設定を読み込む前に振り分けるので、キャッシュの `basicConfig.php` に書き出した `$api_enabled` を見る。このファイルがまだ無いときは `api.php` に渡し、`api.php` が設定を確かめる。
 
 ## URL
 
