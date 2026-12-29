@@ -22,6 +22,7 @@ SOLID / KISS / YAGNI / DRY / PIE（自己検証可能な実装） / SSOT（真�
 
 * **既存パターンの評価と改善**: 新機能追加時は既存パターンを必ず調査する。ただし不適切・冗長・設計的に弱い場合は改善を優先する。局所的な新方式導入は禁止し、改善は横断的に適用する前提で設計する。
 * **ヘルパー利用**: `manager/includes/helpers.php` の `evo()` / `db()` / `manager()` を経由してグローバルオブジェクトへアクセスする。
+* **グローバル関数に `function_exists()` のガードを付けない**: 利用者のコードやライブラリと名前がぶつかったら、Fatal error で気付けるようにする（どちらの定義が動いているか分からない状態を作らない）。ガードを付けるのは、PHP の関数の補い（`str_contains()` など）と、同じファイルが 1 回のリクエストで 2 度読まれうるところ（`index.php`・`update_guard.php`、画面やスニペットの部品の PHP）だけ。
 * **スーパーグローバル変数の禁止**（ヘルパーを読み込む前に動く公開側の入口だけは例外。`assets/docs/request-input.md` の「ヘルパーを読み込む前の処理」）:
 
   * `$_GET` → `getv($key, $default)` / `$_POST` → `postv($key, $default)` / `$_REQUEST` → `anyv($key, $default)`（GET と POST の両方から届く値だけ。多くは `getv()` / `postv()` を選ぶ。cookie は含まない）

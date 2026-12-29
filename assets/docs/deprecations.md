@@ -220,6 +220,14 @@ PR・Issue: #1844
 
 PR・Issue: #1844・#2082・#2084
 
+### env() などと同じ名前の関数
+
+本体の `env()`・`isEvoPaneRequest()`・`evoIsPaneResponse()`・`evoRenderPaneFooterExtras()`・`manager_is_dashboard_action()` は、同じ名前の関数が先にあると、本体の定義を飛ばしていた。1.4 からは飛ばさず、`Cannot redeclare` の Fatal error で止まる（#560）。どちらの定義が動いているか分からない状態を無くすため。
+
+- **影響を受けるサイト**: `vendor/` に Laravel の部品（`illuminate/support` と、それに依存する `illuminate/database` など）を入れているサイト。`env()` の名前がぶつかり、すべてのページが止まる
+- **アップデートの前の確認**: `grep -rn "function env(" vendor/`（サイトの直下で）。`function_exists('env')` で囲まれた定義も、本体より先に読まれるので当てはまる
+- **直し方**: その部品を `vendor/` から外すか、MODX とは別のプロセスで動かす。どうしても一緒に使うときは、`manager/includes/helpers.php` の `env()` の定義を外せば動くが、本体の動作保証の対象外になる
+
 ### DBAPI の接続メソッド
 
 DBAPI の `connection_method` プロパティと、コンストラクターの 7 番目の引数（`$connection_method`）を消した。警告: なし。`config.inc.php` に書かれる項目が無く、どのサイトでも `SET CHARACTER SET` のまま変えられなかった。接続の文字セットは、これまでどおり `SET CHARACTER SET <$database_connection_charset>` で設定する。
