@@ -605,6 +605,19 @@ trait DocumentParserRequestResponseTrait
         return $contents;
     }
 
+    /**
+     * 今の応答をフルページキャッシュ（cache_type=2）に保存してよいか。
+     * リクエストの条件は、読む側（index.php の早い返し）と同じ関数で見る。index.php を通らない入口には関数が無く、読む側も無いので保存しない。
+     * 書く側だけの条件は、アクセス制御（privateweb）の無いページであることと、GET の応答であること（読む側は HEAD にも返す）
+     */
+    private function canSaveFullPageCache()
+    {
+        return function_exists('evo_is_full_page_cache_request')
+            && evo_is_full_page_cache_request()
+            && serverv('REQUEST_METHOD', 'GET') === 'GET'
+            && !$this->doc('privateweb');
+    }
+
     private function postProcess()
     {
         EvoLogger::pushEvent('parser.post_process.start');
@@ -616,12 +629,8 @@ trait DocumentParserRequestResponseTrait
                 && $this->doc('type') === 'document'
                 && $this->doc('published') == 1
                 && in_array((string)$this->config('cache_type'), ['1', '2'], true)
-                && !($this->config('cache_type') == 2 && ($this->doc('privateweb') || $this->isLoggedIn('web')))
-                && !($this->config('cache_type') == 2 && serverv('REQUEST_METHOD', 'GET') !== 'GET')
+                && ($this->config('cache_type') != 2 || $this->canSaveFullPageCache())
             ) {
-                // cache_type=2 のフルページキャッシュは閲覧者を区別せず配信されるため、
-                // アクセス制御(privateweb)されたページと、ウェブ会員ログイン中のリクエストは保存しない。
-                // 読む側は GET・HEAD で返すので、書く側は GET の応答だけを保存する(POST・PUT・DELETE などは保存しない)
                 $docid = $this->documentIdentifier;
                 $param = ['makeCache' => true];
                 // invoke OnBeforeSaveWebPageCache event

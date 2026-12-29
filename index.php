@@ -43,6 +43,27 @@ if (!function_exists('evo_drop_empty_front_session')) {
         }
     }
 }
+// このリクエストはフルページキャッシュ（cache_type=2）の対象か。閲覧者を区別せずに配るので、未ログインで、クエリも POST の値も無い GET・HEAD だけにする。
+// 読む側（下の早い返し）と書く側（DocumentParser::postProcess()）の両方で使う。
+// ログインの有無はセッションで見る。セッションが無くて分からないときは対象にしない。$startSession は、まだセッションが無いときに始める処理
+if (!function_exists('evo_is_full_page_cache_request')) {
+    function evo_is_full_page_cache_request(?callable $startSession = null): bool
+    {
+        if (!in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET', 'HEAD'], true)) {
+            return false;
+        }
+        if ($_POST) { // security-lint: ignore ヘルパーを読み込まないキャッシュの経路からも呼ぶ
+            return false;
+        }
+        if ($startSession) {
+            $startSession();
+        }
+        return isset($_SESSION)
+            && !isset($_SESSION['mgrValidated'])
+            && !isset($_SESSION['webValidated'])
+            && strpos($_SERVER['REQUEST_URI'] ?? '', '?') === false;
+    }
+}
 $evoDropEmptyFrontSession = static function () {
     if (!defined('MODX_API_MODE') || !MODX_API_MODE) {
         evo_drop_empty_front_session();
@@ -61,6 +82,7 @@ if (is_file('vendor/autoload.php')) {
 $cache_type = 1;
 $cacheRefreshTime = 0;
 $site_sessionname = '';
+$site_cookie_params = null;
 $site_status = '1';
 $cache_version = '';
 if (is_file(MODX_CACHE_PATH . 'basicConfig.php')) {
@@ -87,22 +109,24 @@ if (!defined('MODX_API_MODE')
     && $site_status != 0
     && $code_version !== ''
     && $cache_version === $code_version
-    && in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET', 'HEAD'], true)
-    && count($_POST) < 1 // security-lint: ignore ヘルパーを読み込む前の処理
+    && $site_sessionname !== ''
     && (time() < $cacheRefreshTime || $cacheRefreshTime == 0)) {
-    // conditional_get.inc.php が 304 を返さずに戻ったときは、セッションが始まっている
-    if (session_status() !== PHP_SESSION_ACTIVE) {
+    $startSession = static function () use ($site_sessionname, $site_cookie_params) {
+        // conditional_get.inc.php が 304 を返さずに戻ったときは、セッションが始まっている
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            return;
+        }
         session_name($site_sessionname);
         session_cache_limiter('');
-        if (isset($site_cookie_params)) {
+        if ($site_cookie_params !== null) {
             // init::session_set_cookie_params() と、secure 以外は同じ値（path は今までどおり php.ini の既定）。secure は接続ごとに決まるので、ここで判定する
             $site_cookie_params['secure'] = strtolower((string)($_SERVER['HTTPS'] ?? '')) === 'on'
                 || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
             session_set_cookie_params($site_cookie_params);
         }
         session_start();
-    }
-    if (!isset($_SESSION['mgrValidated']) && !isset($_SESSION['webValidated'])) {
+    };
+    if (evo_is_full_page_cache_request($startSession)) {
         $request_uri = $_SERVER['REQUEST_URI'] ?? '';
         $target = MODX_CACHE_PATH . 'pages/' . hash('crc32b', $request_uri) . '.pageCache.php';
         // nosemgrep: php.lang.security.injection.tainted-filename.tainted-filename -- ファイル名は REQUEST_URI の crc32b（16 進 8 桁）だけ
