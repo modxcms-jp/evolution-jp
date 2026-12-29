@@ -1,9 +1,12 @@
 <?php
 
+require_once __DIR__ . '/htaccess.class.inc.php';
+
 /**
  * リソースの URL が、サイトの実在のファイル・フォルダーとぶつかるかを調べる 1 か所。
  * 公開側の sample.htaccess の動きに合わせる。
  * - manager/ と assets/ で始まる URL は、無条件にページへ回さない
+ * - .htaccess に API の規則があれば、/api/v1/… の形の URL は api.php へ渡す（assets/docs/api.md）
  * - 拡張子が jpg・jpeg・png・gif・ico の URL は、ページへ回さない
  * - 実在のファイル、または index.php・index.html を持つフォルダーは、ページへ回さない
  * ぶつかると、そのリソースのページは開けない。
@@ -15,13 +18,17 @@ final class EvoUrlPathConflict
     /**
      * @param string $url サイトのルートからの相対 URL（makeUrl($id, '', '', 'rel') の値）
      * @param string $basePath サイトのルートのパス（末尾は /）
-     * @return array|null ぶつかるなら ['kind' => 'prefix'|'ext'|'path', 'target' => 相対のパス・接頭辞・拡張子]、ぶつからなければ null
+     * @return array|null ぶつかるなら ['kind' => 'prefix'|'api'|'ext'|'path', 'target' => 相対のパス・接頭辞・拡張子]、ぶつからなければ null
      */
     public static function detect(string $url, string $basePath = MODX_BASE_PATH): ?array
     {
         $path = ltrim(rawurldecode($url), '/');
         if (preg_match('@^(manager|assets)/@', $path, $m)) {
             return ['kind' => 'prefix', 'target' => $m[1] . '/'];
+        }
+
+        if (EvoHtaccess::routesToApi($basePath, $path)) {
+            return ['kind' => 'api', 'target' => 'api/'];
         }
 
         // sample.htaccess の `RewriteRule \.(jpg|jpeg|png|gif|ico)$ - [L]` に対応する。変えたら両方を直す

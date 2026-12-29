@@ -24,6 +24,8 @@ REST API実装の前提として、`api.php` に集約されるルーター基�
 - 2026-12-29 / Claude / 振り分けは、関数の `rest-api.inc.php` ではなくクラス `EvoApiRouter`（`manager/includes/api_router.class.inc.php`）、本体のルートは `manager/includes/api_routes.inc.php` に置く。DB や `$modx` に触れないので単体テストで確かめられる。
 - 2026-12-29 / Claude / 予約パスは、書き換えの規則で `/api/v1/…`・`/api/<名前空間>/v1/…` だけを API に渡す形にした。`/api/` を丸ごと取ると、`api` という名前のページがあるサイトの表示が変わる。`/manager/` は今の規則で除かれているので、変えない（#672 で扱う）。
 - 2026-12-29 / Claude / 既存のサイトの `.htaccess` には規則を足さない。`/api.php?route=…` で使える。
+- 2026-12-29 / Claude / エラーの形は `{"error": {"code", "message"}}` を正とする。`2026-02-14-rest-api-foundation-security.md` の `ok`・`data` を含む形は使わない（成否は HTTP のステータスで分かる）。
+- 2026-12-29 / Claude / 本体がエラーで止まるときの応答は、`messageQuit()` の出口で `DocumentParser::$errorResponder` に任せる。警告を例外に変える案は、抑えた警告まで拾う・エレメントの中で捕まえられる、の 2 点でやめた。
 - 2026-12-29 / Claude / プラグインからルートを足す方法は、認証の仕組み（#674）のあとに決める。今足すと、確かめの無い入口を外に開くことになる。
 
 ## Outcomes & Retrospective

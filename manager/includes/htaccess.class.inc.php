@@ -27,6 +27,10 @@ class EvoHtaccess
     /** 「.」で始まるファイルとフォルダー（.env など。.well-known は除く）を外から開けないようにする規則。sample.htaccess と同じ行 */
     const DOTFILE_RULE = 'RewriteRule (^|/)\.(?!well-known(/|$)) - [F]';
 
+    /** 版の番号がある /api/ の URL を api.php へ渡す規則。sample.htaccess と同じ行 */
+    const API_RULE = 'RewriteRule ' . self::API_URL_PATTERN . ' api.php [L]';
+    const API_URL_PATTERN = '^api/([a-z][a-z0-9-]*/)?v[0-9]+(/.*)?$';
+
     /**
      * .htaccess の今の状態を、書き換えずに返す
      *
@@ -59,6 +63,19 @@ class EvoHtaccess
         $content = (string) file_get_contents($htaccess);
         return preg_match('/^[ \t]*RewriteEngine[ \t]+on[ \t]*\r?$/mi', $content) === 1
             && preg_match('@^[ \t]*' . preg_quote(self::DOTFILE_RULE, '@') . '[ \t]*\r?$@m', $content) === 1;
+    }
+
+    /**
+     * その URL を .htaccess の規則（API_RULE）が api.php へ渡すか。規則の無い .htaccess（既存のサイト）では渡さない
+     *
+     * @param string $base_path .htaccess があるディレクトリ（MODX_BASE_PATH）
+     * @param string $path      サイトのルートからの相対パス
+     */
+    public static function routesToApi(string $base_path, string $path): bool
+    {
+        return preg_match('@' . self::API_URL_PATTERN . '@', $path) === 1
+            && is_file($base_path . '.htaccess')
+            && strpos((string) file_get_contents($base_path . '.htaccess'), self::API_RULE) !== false;
     }
 
     /**

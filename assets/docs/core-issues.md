@@ -101,7 +101,7 @@
 - **課題**: `MODX_API_MODE` で動く API でも、PHP の警告（`unlink()`・`filesize()` の Permission denied など）を DocumentParser のエラーハンドラーが拾い、HTML のエラーページを出して HTTP 500 で止まる。`display_errors=Off` でも起きる。そのため、API が JSON の `errors` を返すはずの分岐に届かず、画面はエラーを読めない
   - ファイルブラウザでは、削除（#969、#988 で修正）、壊れたシンボリックリンクがあるフォルダの一覧、コピーで繰り返し問題になり、そのたびに `@` と戻り値の確認で個別に避けた
 - **改善案**: API の入口で警告を例外か JSON のエラーに変える、またはエラーハンドラーが API（`MODX_API_MODE`、または JSON を返すリクエスト）では HTML を出さずに記録だけにする。それまでは、API のファイル操作は戻り値を確かめ、警告で止まらないように書く
-- **対応済みの範囲**: サイトの API の入口 `api.php` は、警告を例外に変えて JSON の 500 を返す（#671）。ファイルピッカーの `manager/media/browser/evo/api.php` は残っている
+- **対応済みの範囲**: サイトの API の入口 `api.php` は、`messageQuit()` の HTML の代わりに JSON の 500 を返す（`DocumentParser::$errorResponder`。#671）。ファイルピッカーの `manager/media/browser/evo/api.php` は残っている
 - **関連 Issue**: なし
 
 ## システム設定の保存が、送られたキーをすべて保存する

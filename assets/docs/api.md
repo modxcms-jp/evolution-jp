@@ -21,7 +21,7 @@ RewriteRule ^api/([a-z][a-z0-9-]*/)?v[0-9]+(/.*)?$ api.php [L]
 ```
 
 - 対象は `v1` のような版の番号がある URL だけ。`/api/` や `/api/guide` は、今までどおりサイトのページとして開く
-- `/api/v1` のように版の番号と同じ形のページは、API が優先される
+- `/api/v1` のように版の番号と同じ形のページは、API が優先される。`.htaccess` に規則があるサイトでは、そのような URL のリソースを保存すると、管理画面が警告を表示する
 - 既存のサイトの `.htaccess` には足さない。`/api/…` の形で使うときは、`RewriteRule ^(manager|assets)/.*$ - [L]` の次の行に上の規則を書く。書かなくても `/api.php?route=…` で使える
 
 ## 応答
@@ -36,11 +36,12 @@ RewriteRule ^api/([a-z][a-z0-9-]*/)?v[0-9]+(/.*)?$ api.php [L]
 | --- | --- | --- |
 | ルートが無い | 404 | `route_not_found` |
 | ルートはあるが、メソッドが違う（`Allow` ヘッダーに使えるメソッドを入れる） | 405 | `method_not_allowed` |
-| 処理の中で例外か PHP の警告が出た（内容はシステムログに残し、応答には出さない） | 500 | `internal_error` |
+| 処理の中で例外・PHP の警告・SQL の失敗が起きた（内容はシステムログに残し、応答には出さない） | 500 | `internal_error` |
 
 - `HEAD` は `GET` のルートが応え、本文を返さない
 - `OPTIONS` は 204 と `Allow` ヘッダーを返す
 - アップデート待ちのあいだは、公開側のページと同じ 503（HTML）を返す
+- 本体がエラーで止まるとき（`messageQuit()`）の応答は、`api.php` が `DocumentParser::$errorResponder` に入れた処理が出す。その前（`index.php` の起動の途中）に止まると、HTML の応答になる
 
 ## ルートの足し方
 
@@ -52,7 +53,7 @@ $router->add('GET', '/evo/v1/items/{id}', static function (array $params): array
 });
 ```
 
-- `{id}` は「/」を含まない 1 区切りに合い、URL デコードした文字列で渡る。型の確かめと DB に渡す前の安全化は、処理の側で行う
+- `{id}` は「/」を含まない 1 区切りに合い、URL デコードした文字列で渡る。型の確かめと DB に渡す前の安全化は、処理の側で行う。「/」を含む値は、多くのサーバーが URL の中の `%2F` を断るので、パスでなくクエリで受け取る
 - 先に登録したルートから順に見る。`/items/latest` のような決まった名前は、`/items/{id}` より先に登録する
 - 同じメソッドとパスを 2 度登録すると、例外になる
 - 処理は `EvoApiRouter::respond()` か `EvoApiRouter::error()` の戻り値を返す。`echo` や `exit` をしない

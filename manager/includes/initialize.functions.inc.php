@@ -103,7 +103,7 @@ class init
             return substr($SCRIPT_NAME, 0, strrpos($SCRIPT_NAME, '/install/') + 1);
         }
 
-        if (strpos($SCRIPT_NAME, '/~') === 0 && substr($SCRIPT_NAME, -9) === 'index.php') {
+        if (strpos($SCRIPT_NAME, '/~') === 0 && preg_match('@/(index|api)\.php$@', $SCRIPT_NAME)) {
             $dir = substr($SCRIPT_NAME, 0, strrpos($SCRIPT_NAME, '/'));
             $pos = strrpos($dir, '/', -1);
             if ($pos) {
