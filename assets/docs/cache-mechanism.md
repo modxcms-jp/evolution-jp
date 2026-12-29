@@ -29,6 +29,7 @@
 - **同じリソースでも URL が違えば別の行**: `/alias.html` と `/index.php?id=N` は別の行です
 - **エラーページ**: 404・403・503 は、URL によらず種類ごとに 1 行です。URL ごとに持つと、存在しない URL へのアクセスで行が増え続けるためです
 - **プラグインが表示する文書を切り替えたとき**（`OnWebPageInit` で `documentIdentifier` を変える、`OnPageNotFound` で `sendForward()` する）: 切り替えた先の ID を含む別のキーにします（`pageCacheKey()`）。URL だけのキーに書くと、次からプラグインの判断を通らずに結果が固定されるためです
+- **キャッシュがあるときの問い合わせ**: アップデート待ちの判定の 2 回（`migrations` と `settings_version`。更新の途中に公開側を守るもの）と、`page_cache` の 1 行だけです。毎回使う処理をここに足すときは、使うときまで読まない形にします。次のときは、その分が加わります: `[!…!]` のあるページ、プラグインが問い合わせをするとき、`regClientScript()` などで JS・CSS を登録したページ（出すときにトップページの URL を作る）、会員や管理者がログイン中のとき（その人の設定を読む）
 - **キャッシュしないページ**: `document` と `content` が NULL の、ID だけの行を持ちます（`canSaveDocumentIdOnly()`）。クエリ付きの URL では書きません（検索のように値が変わり続ける URL で、行ばかり増えるため）
 - **書けなかったとき**（`max_allowed_packet` を超えた本文など）: ログに残し、表示は続けます。そのページは毎回作ります
 - **バックアップ**: スナップショットには表の構造だけを入れます
@@ -60,7 +61,7 @@
 
 実行時に使うプロパティ（`snippetCache`・`pluginCache` の `名前Props`）は、既定値と設定値を合わせた配列（名前 => 文字列）で、`EvoElementProperties::runtimeValues($row)` で作る。プラグインは `temp/cache/plugin.siteCache.idx.php` に書き出したものを読み、実行時に manifest.json を読まない。プラグインの manifest.json（要素の既定値）を直したら、サイトのキャッシュを消すまで反映されない。管理画面の保存・アップデーター・`php evo.php migrate`・`cache:clear` はキャッシュを消す。以前のキャッシュにある文字列（旧形式・JSON）も `DocumentParser::parseProperties()` が読むので、消す前でも動く。キャッシュに無い要素（`runSnippet()` の DB 読みなど）も、同じ関数で配列にする。
 
-- **スニペットはファイルに書き出さない**: `getSettings()` が要求ごとに `setSnippetCache()` で DB から全部のスニペットを読み、`runtimeValues()` で `Props` を作る。スニペットの manifest.json を直したら、すぐ反映される
+- **スニペットはファイルに書き出さない**: `$modx->snippetCache` が最初に使われたとき（外のコードが直接読んだときも。`__get()`）に、`setSnippetCache()` で DB から全部のスニペットを読み、`runtimeValues()` で `Props` を作る。スニペットの manifest.json を直したら、すぐ反映される
 - **`Props` が `null`**: manifest.json を読めない要素（`manifest_path` があるのに読めない）と、`requires` を満たさない要素（`element-manifest.md` の「動くのに要るバージョン」）は、`runtimeValues()` が `null` を返し、`名前Props` に `null` が入る（`var_export()` は `NULL` と書く）。`null` の要素は実行しない（スニペットは空、プラグインは飛ばす）。`Props` の有無は `isset()` でなく `array_key_exists()` で見る（`isset()` は `null` を「無い」と読み違え、既定値なしで動かしてしまう）
 - manifest.json を直しても（`requires` を満たすようにしても、PHP のバージョンを上げても）、プラグインはサイトのキャッシュを消すまで `null` のまま飛ばされる。その間に作られたページのキャッシュには、スニペットの空の出力が残る。直したらキャッシュを消す
 

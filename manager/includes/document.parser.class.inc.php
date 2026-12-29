@@ -204,19 +204,35 @@ class DocumentParser
     private $loggedMagicCalls = []; // __call() で記録済みのメソッド名（1 リクエストで 1 件にまとめる）
     private $settingsLoadStarted = false; // 設定の読み込みを始めたら true（config() からの再入と、失敗後の再試行を防ぐ）
 
-    public function __get($property_name)
+    // 参照で返すのは、読み込みの前の $modx->snippetCache['名前'] = … を、そのまま変数に書くため
+    public function &__get($property_name)
     {
+        // deferSnippetCache() が外した変数。ここで読み込んで元に戻すので、次からはここを通らない
+        if ($property_name === 'snippetCache') {
+            $this->snippetCache = [];
+            $this->setSnippetCache();
+            return $this->snippetCache;
+        }
+
+        $value = '';
         if (isset($this->config[$property_name])) {
-            return $this->config[$property_name];
+            $value = $this->config[$property_name];
+            return $value;
         }
 
         $this->logEvent(
             0,
             1,
-            '$modx-&gt;{$property_name} is undefined property',
+            "\$modx-&gt;{$property_name} is undefined property",
             'Call undefined property'
         );
-        return '';
+        return $value;
+    }
+
+    // __get() が返せるものとそろえる。そろっていないと、$modx->設定名 ?? 既定値 が、設定があっても既定値になる
+    public function __isset($property_name)
+    {
+        return $property_name === 'snippetCache' || isset($this->config[$property_name]);
     }
 
     public function __call($method_name, $arguments)
