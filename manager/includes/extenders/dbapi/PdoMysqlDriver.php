@@ -30,7 +30,7 @@ final class EvoPdoMysqlDriver
         }
         $options = [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_SILENT,
-            // SQL は組み立て済みのものをそのまま送る
+            // query() の SQL は組み立て済みのものをそのまま送る。値を分けて渡すのは execute()
             PDO::ATTR_EMULATE_PREPARES => true,
             // PHP 8.1 以降も、数値を文字列で返す
             PDO::ATTR_STRINGIFY_FETCHES => true,
@@ -81,6 +81,42 @@ final class EvoPdoMysqlDriver
             return true;
         }
         return new EvoDbResult($statement);
+    }
+
+    /**
+     * 値を SQL と分けてサーバーへ渡して実行する（プリペアドステートメント）
+     *
+     * @param array $values SQL の ? に、順に入れる値（文字列・整数・null）
+     * @return array[]|int|false 行を返す文は行の配列、ほかの文は変わった行数、失敗は false
+     */
+    public function execute(string $sql, array $values)
+    {
+        $this->affectedRows = -1;
+        // ほかの SQL は接続の設定（query() を参照）のままなので、この文を準備するあいだだけ切り替える
+        $this->pdo->setAttribute(PDO::ATTR_EMULATE_PREPARES, false);
+        $statement = $this->pdo->prepare($sql);
+        // setAttribute() は errorInfo() を消すので、先に控える
+        $info = $this->pdo->errorInfo();
+        $this->pdo->setAttribute(PDO::ATTR_EMULATE_PREPARES, true);
+        if ($statement === false) {
+            $this->setErrorInfo($info);
+            return false;
+        }
+        foreach (array_values($values) as $i => $value) {
+            $type = $value === null ? PDO::PARAM_NULL : (is_int($value) ? PDO::PARAM_INT : PDO::PARAM_STR);
+            // 値が ? より多いと false になる。そのまま実行すると、余った値が黙って捨てられる
+            if (!$statement->bindValue($i + 1, $value, $type)) {
+                $this->setErrorInfo($statement->errorInfo());
+                return false;
+            }
+        }
+        if (!$statement->execute()) {
+            $this->setErrorInfo($statement->errorInfo());
+            return false;
+        }
+        $this->setError('', 0);
+        $this->affectedRows = $statement->rowCount();
+        return $statement->columnCount() === 0 ? $this->affectedRows : $statement->fetchAll(PDO::FETCH_ASSOC);
     }
 
     /**
@@ -138,6 +174,11 @@ final class EvoPdoMysqlDriver
         $info = $statement === false ? $this->pdo->errorInfo() : [];
         $this->setError((string) ($info[2] ?? ''), (int) ($info[1] ?? 0));
         return $statement;
+    }
+
+    private function setErrorInfo(array $info): void
+    {
+        $this->setError((string) ($info[2] ?? 'SQLSTATE ' . ($info[0] ?? '')), (int) ($info[1] ?? 0));
     }
 
     private function setError(string $message, int $number): void

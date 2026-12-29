@@ -67,7 +67,7 @@ final class HtaccessTest extends TestCase
     {
         $original = "RewriteBase /mine\n" . EvoHtaccess::MARKER_BEGIN . "\nRewriteEngine On\nRewriteBase /\n" . EvoHtaccess::MARKER_END . "\n";
         file_put_contents($this->dir . '.htaccess', $original);
-        $this->assertSame(EvoHtaccess::EXISTS, EvoHtaccess::ensure($this->dir, '/new/', true));
+        $this->assertSame(EvoHtaccess::OUTDATED, EvoHtaccess::ensure($this->dir, '/new/', true));
         $this->assertSame(
             "RewriteBase /mine\n" . EvoHtaccess::MARKER_BEGIN . "\nRewriteEngine On\nRewriteBase /new\n" . EvoHtaccess::MARKER_END . "\n",
             file_get_contents($this->dir . '.htaccess')
@@ -78,7 +78,7 @@ final class HtaccessTest extends TestCase
     {
         $original = "RewriteEngine On\nRewriteBase /old\n";
         file_put_contents($this->dir . '.htaccess', $original);
-        $this->assertSame(EvoHtaccess::EXISTS, EvoHtaccess::ensure($this->dir, '/new/', false));
+        $this->assertSame(EvoHtaccess::OUTDATED, EvoHtaccess::ensure($this->dir, '/new/', false));
         $this->assertSame($original, file_get_contents($this->dir . '.htaccess'));
     }
 
@@ -134,6 +134,61 @@ final class HtaccessTest extends TestCase
             file_put_contents($this->dir . '.htaccess', $engine . EvoHtaccess::DOTFILE_RULE . "\n");
             $this->assertFalse(EvoHtaccess::blocksDotFiles($this->dir, 'Apache'));
         }
+    }
+
+    private const OLD_BLOCK = "# BEGIN MODX\nRewriteEngine On\nRewriteBase /blog\n\nRewriteRule ^(manager|assets)/.*$ - [L]\n"
+        . "RewriteRule \\.(jpg|jpeg|png|gif|ico)$ - [L]\n\nRewriteCond %{REQUEST_FILENAME} !-f\nRewriteCond %{REQUEST_FILENAME}/index.html !-f\n"
+        . "RewriteCond %{REQUEST_FILENAME}/index.php !-f\nRewriteRule . index.php [L]\n# END MODX\n";
+
+    private function ensureOn(string $body): array
+    {
+        $this->sample();
+        file_put_contents($this->dir . '.htaccess', $body);
+        $result = EvoHtaccess::ensure($this->dir, '/blog/', false, 'Apache');
+        return [$result, file_get_contents($this->dir . '.htaccess')];
+    }
+
+    /** @dataProvider lineEnds */
+    public function testReleasedBlockIsUpdatedAndTheRestStays(string $eol): void
+    {
+        $before = "# mine {$eol}Options -Indexes{$eol}";
+        $after = "{$eol}# after{$eol}";
+        [$result, $body] = $this->ensureOn($before . str_replace("\n", $eol, self::OLD_BLOCK) . $after);
+        $this->assertSame(EvoHtaccess::UPDATED, $result);
+        $expected = str_replace(
+            "RewriteRule ^(manager|assets)/.*$ - [L]\n",
+            "RewriteRule ^(manager|assets)/.*$ - [L]\n" . EvoHtaccess::API_RULE . "\n",
+            self::OLD_BLOCK
+        );
+        $this->assertSame($before . str_replace("\n", $eol, $expected) . $after, $body);
+        // 2 回目は何も変えない
+        $this->assertSame(EvoHtaccess::EXISTS, EvoHtaccess::ensure($this->dir, '/blog/', false, 'Apache'));
+        $this->assertSame($body, file_get_contents($this->dir . '.htaccess'));
+    }
+
+    public static function lineEnds(): array
+    {
+        return [["\n"], ["\r\n"]];
+    }
+
+    public function testDotFileRuleInTheBlockIsKeptOnUpdate(): void
+    {
+        [$result, $body] = $this->ensureOn(str_replace("On\n", "On\n" . EvoHtaccess::DOTFILE_RULE . "\n", self::OLD_BLOCK));
+        $this->assertSame(EvoHtaccess::UPDATED, $result);
+        $this->assertStringContainsString("RewriteEngine On\n" . EvoHtaccess::DOTFILE_RULE . "\nRewriteBase /blog\n", $body);
+        $this->assertStringContainsString(EvoHtaccess::API_RULE, $body);
+    }
+
+    public function testEditedBlockIsNotUpdated(): void
+    {
+        $edited = str_replace('|ico)', '|ico|webp)', self::OLD_BLOCK);
+        $this->assertSame([EvoHtaccess::OUTDATED, $edited], $this->ensureOn($edited));
+    }
+
+    public function testRulesWithoutMarkersAreNotUpdated(): void
+    {
+        $old = str_replace(['# BEGIN MODX', '# END MODX'], '', self::OLD_BLOCK);
+        $this->assertSame([EvoHtaccess::OUTDATED, $old], $this->ensureOn($old));
     }
 
     public function testApiRuleIsInTheSample(): void

@@ -93,6 +93,8 @@ $_lang["installation_error_occured"] = '<span class="notok">インストール�
 $_lang["installation_install_new_note"] = 'MODXを新規インストールします。';
 $_lang["htaccess_not_placed"] = 'フレンドリーURL用の.htaccessを置けませんでした。このままでは、トップページ以外の文書へのリンクが開けません（404）。サイトのルートに、配布物のsample.htaccessを.htaccessとして置いてください（サブディレクトリに設置したときは、RewriteBaseを設置先に合わせてください）。';
 $_lang["htaccess_no_rewrite"] = 'サイトのルートにある.htaccessに、フレンドリーURL用の書き換えの規則がなく、追加することもできませんでした（書き込めない、または配布物のsample.htaccessがありません）。このままでは、トップページ以外の文書へのリンクが開けません（404）。配布物のsample.htaccessの「# BEGIN MODX」から「# END MODX」までを、既存の.htaccessに追加してください（サブディレクトリに設置したときは、RewriteBaseを設置先に合わせてください）。';
+$_lang["htaccess_rules_outdated"] = 'サイトのルートにある.htaccessの書き換えの規則が、古い形のままです（「# BEGIN MODX」の行がない、「# BEGIN MODX」から「# END MODX」までが変更されている、または書き込めないため、更新しませんでした）。フレンドリーURLは今までどおり使えますが、APIのURL（/api/v1/…）は開けません。APIを使うときは、書き換えの規則を、配布物のsample.htaccessの「# BEGIN MODX」から「# END MODX」までに置き換えてください。';
+$_lang["htaccess_rules_updated"] = 'サイトのルートにある.htaccessの「# BEGIN MODX」から「# END MODX」までを、新しいバージョンの内容に更新しました。ほかの行は変えていません。';
 $_lang["htaccess_rules_added"] = 'サイトのルートにある.htaccessに、フレンドリーURL用の書き換えの規則がなかったため、末尾に追加しました（「# BEGIN MODX」から「# END MODX」まで）。それより前の行は変えていません。';
 $_lang["installation_new_installation"] = '新規インストール';
 $_lang["installation_note"] = '<strong>はじめに:</strong>管理画面にログインできたら、まずは管理画面右上のヘルプをご確認ください。';
