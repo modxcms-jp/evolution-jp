@@ -29,12 +29,12 @@ SOLID / KISS / YAGNI / DRY / PIE（自己検証可能な実装） / SSOT（真�
   * `$_SESSION` → `sessionv($key, $default)`（読み取り） / `sessionv('*key', $value)`（書き込み）
   * リクエストメソッド判定 → `is_post()` / `is_get()`
   * 型が決まっている値（id・0 以上の整数・文字列・加工しない文字列・真偽値・選択肢・id の配列）は、型つきヘルパー（`get_intvar()` / `post_strvar()` / `any_boolvar()` など）で取り出す。受け取り元は値の置き場所（URL のクエリは `get_`、本文は `post_`）で選ぶ。選び方と使い分けは `assets/docs/request-input.md`
-* **DB操作のセキュリティ**: 既存の DBAPI は値をエスケープしない。呼び出し側で、DB操作の直前に `db()->escape()` か `(int)` で安全化してから渡す。
+* **DB操作のセキュリティ**: 新しく書くコードは、値を SQL と分けて渡す `db()->table()`・`db()->run()` を使う（エスケープは要らない。`assets/docs/database.md`）。以前からある `select()`・`insert()` などは値をエスケープしない。使うときは、呼び出し側で、DB操作の直前に `db()->escape()` か `(int)` で安全化してから渡す。
 
   * `db()->insert(db()->escape($data), $table)` / `db()->update(db()->escape($data), $table, $where)`
   * 条件も同じ: `where('id', '=', (int) $id)` / `where('name', '=', db()->escape($name))`。`$field`・`$op` にリクエストの値を渡さない
-  * 注意: `where_in()` / `and_where_in()` は取り決めから外れて、各値を内部でエスケープしている（実装時の揃え漏れ。外部のコードが前提にしている可能性があるので、新 API で解消するまで残す）。エスケープ済みの値を渡さない（二重エスケープになる）。同じ作りのヘルパーを増やさない
-  * 値を内部で無害化する方式は PDO ベースの新 API（#2484）で導入する。既存 API には足さない（二重エスケープになるため）
+  * 注意: `where_in()` / `and_where_in()` は取り決めから外れて、各値を内部でエスケープしている（実装時の揃え漏れ。外部のコードが前提にしている可能性があるので残す）。エスケープ済みの値を渡さない（二重エスケープになる）。同じ作りのヘルパーを増やさない
+  * 以前からある API に、値を内部で無害化する処理は足さない（二重エスケープになるため）
   * ❌ 変数宣言時の個別エスケープ / ❌ `compact()` 関数
 * **出力のエスケープ**: 出力する文脈に合ったヘルパーを、出力の直前で使う。
 
@@ -147,6 +147,7 @@ fix(db): 実行直前でエスケープ処理を統一
 | `modifiers.md`          | 修飾子の実装の分け方・PHP から使う `evo()->filter()`・組み込みの修飾子の足し方 |
 | `events-and-plugins.md` | イベント   |
 | `cache-mechanism.md`    | キャッシュ  |
+| `database.md`           | DB の読み書き（`db()->table()`・`db()->run()`） |
 | `ai-runtime-governance.md` | AIランタイム運用 |
 | `jquery-migration.md`   | jQuery 置き換え・編集画面の行の data-field 属性 |
 | `release-process.md`    | リリース・保守ブランチ・マイルストーン |

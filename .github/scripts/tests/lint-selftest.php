@@ -224,6 +224,13 @@ $cases = [
     ['security  sql-embed を escape で直す', 'security-lint', securityWith([
         'manager/processors/a.php' => "<?php\ndb()->query('SELECT * FROM t WHERE id=' . db()->escape(getv('id')));\n",
     ]), 0, ['/^scanned files: sql-embed 2, js-escape 3, raw-input 5, superglobal 6$/m', '/^0 violations$/m']],
+    ['security  sql-embed: run() の SQL への埋め込み', 'security-lint', securityWith([
+        'manager/processors/a.php' => "<?php\n\$x = getv('id');\ndb()->run(\$x, [1]);\n",
+    ]), 1, ['/^manager\/processors\/a\.php:3 \[sql-embed\]/m', '/^1 violations$/m']],
+    ['security  sql-embed: 値を分けて渡す', 'security-lint', securityWith([
+        'manager/processors/a.php' => "<?php\ndb()->run('SELECT * FROM t WHERE id=?', [getv('id')]);\ndb()->table('t')->where('id', getv('id'))->update(['a' => postv('a')]);\n"
+            . "\$id = db()->table('t')->where('b', (string)getv('b'))->value('id');\ndb()->query('SELECT * FROM t WHERE id=' . \$id);\n",
+    ]), 0, ['/^0 violations$/m']],
     ['security  js-escape', 'security-lint', securityWith([
         'manager/d.php' => "<?php\necho '<script>var a = \"' . addslashes(\$x) . '\";</script>';\n",
     ]), 1, ['/^manager\/d\.php:2 \[js-escape\]/m', '/^1 violations$/m']],
