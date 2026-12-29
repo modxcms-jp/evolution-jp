@@ -2,7 +2,7 @@
 
 ## Purpose / Big Picture
 
-下書きの表とコードを「1 つの文書に、公開前の変更を 1 件だけ持つ」という実際の用途に合わせ、読めば意図が分かる形にする。利用者の下書きの操作は、「利用者から見て変わる点」の 3 つを除いて変えない。保存済みの下書き・予約・失敗の情報は、アップデートで引き継ぐ。
+下書きの表とコードを「1 つの文書に、公開前の変更を 1 件だけ持つ」という実際の用途に合わせ、読めば意図が分かる形にする。利用者の下書きの操作は、「利用者から見て変わる点」を除いて変えない。保存済みの下書き・予約・失敗の情報は、アップデートで引き継ぐ。
 
 このあとリビジョン管理（保存した版の履歴）を独立した機能として作る予定があるが、この計画では実装せず、そのための抽象化もしない。
 
@@ -10,6 +10,7 @@
 
 - [x] (2026-12-30) 今の構造・使われていないもの・影響範囲の調査
 - [x] (2026-12-30) 表を変える SQL を 6 つの版の DB で試す
+- [x] (2026-12-30) 着手の前の確認（競合・表が両方あるとき・中断と流し直し・`save()` の形・Issue との差）を計画に反映
 - [ ] M1: 今の動きを回帰テストで固定する
 - [ ] M2: 表を変えずに、下書きの処理を 2 つのクラスへ集める
 - [ ] M3: 表を `site_drafts` に切り替え、マイグレーションと文書を入れる
@@ -22,18 +23,24 @@
 - 復元（`EvoBackupManager::restoreFile()`）は、ダンプに無い表を消さない。`site_drafts` のあるサイトに 1.3 系のスナップショットを戻すと、`site_revision` と、戻す前の `site_drafts` が並ぶ
 - 予約した日時の近さを調べる `EvoOffsetTimezone::earliestSchedule()` と、InnoDB でない表を探す `EvoSetup::checkInnodb()` は、マイグレーションより前に動く。どちらも改名前の表を見る必要がある
 - 表を変える SQL（追加の列 2 つ、値の変換、列の整理・主キーの変更・改名をまとめた 1 文の `ALTER TABLE`）は、MySQL 5.7・8.4・9.7、MariaDB 10.4・11.4・11.8 で通り、行の内容も 6 つで同じだった
+- 今の `REVISION::save()` は、行を読んでから UPDATE か INSERT を選ぶ。その間に採用が行を消すと、UPDATE が 0 行に当たり、保存したはずの下書きが残らない。採用の途中に保存し直した内容も、採用の最後の DELETE で消える。どちらも今からある問題
+- マイグレーションの手順を 1 文ごとに止めて最初から流し直す試験で、止めた場所のすべてで、止めなかったときと全部の表の内容が一致した。戻す前の `site_drafts` と、主キーの重なる前の退避の表がある DB でも同じ。確かめた DB は Artifacts and Notes に書く。`ALTER TABLE` の実行中にサーバーが落ちる場合は試していない
+- MySQL 9.7 には SQL の関数 `MD5()` が無い（エラー 1305）。中身の比較には `SHA2()` を使う
 
 ## Decision Log
 
 - 2026-12-30 / 本人・Claude: リビジョンの前に下書きを整理し、対象は 1.4 にする。1.4 は beta なので、正式版の前に表の形を決められる
 - 2026-12-30 / 本人: 外部プラグインとの互換のための入口（`evo()->revision`・`REVISION`・古いメソッド名）は残さない
-- 2026-12-30 / Claude: 主キーを `docid` にし、行の番号（`internalKey`）を持たない。「1 つの文書に 1 件」を主キーで表せる。代案は番号を残して `docid` に UNIQUE を付ける形だが、番号を使う所が無くなる
+- 2026-12-30 / Claude: 主キーを `docid` にし、行の番号（`internalKey`）を持たない。「1 つの文書に 1 件」を主キーで表せる。番号が守っていたのは、採用の途中に消して作り直した下書きを、別の行と見分けること。これは番号の代わりに、採用の条件（取った状態と、読んだ中身）で守る（下の「採用と編集の競合」）
 - 2026-12-30 / Claude: 失敗を `status='failed'` にする。今は `status='draft'` と `description` の接頭辞の組で表すため、一覧の問い合わせに EXISTS の副問い合わせが要る。独立した状態にすれば、`status` の列を読むだけになる
 - 2026-12-30 / Claude: `content` は PHP の `serialize()` の形のままにする。JSON に変えると、壊れた行や文字コードの不正な行の移行で情報を失うおそれがあり、変えて得るものが今は無い
-- 2026-12-30 / Claude: `checksum` は持たない。`content` から求められる値で、保存の「変化なし」は `content` を直接比べれば分かる。`content:extract-datauri` の書き戻しの条件は `MD5(content)` で見る（照合順序に左右されない）
+- 2026-12-30 / Claude: `checksum` は持たない。`content` から求められる値で、保存の「変化なし」は `content` を直接比べれば分かる。`content:extract-datauri` の書き戻しと採用の後の削除は、読んだときに DB が返した `SHA2(content, 256)` を条件にする。照合順序にも、接続と列の文字セットの違いにも左右されない
 - 2026-12-30 / Claude: クラスは 2 つに分ける。行の持ち方が変わる理由と、採用の規則が変わる理由は別なため。`DocAPI` は文書と TV の保存だけを受け持つ
-- 2026-12-30 / Claude: 今の値に当てはまらない行は `site_revision_old` に元の形で写す。`site_revision` に残すと、流し直しや復元のときに「まだ移していない表」と見分けられない
-- 2026-12-30 / Claude: `site_revision` と `site_drafts` が両方あれば、`site_revision` を正として `site_drafts` を消し、件数をログに書く。両方あるのは古いダンプを復元したときだけで、残った予約が、復元した文書を書き換えるのを防ぐ。`migrations.md` の「利用者のデータを消さない」の例外になる。管理画面と `db:import` の復元では、消す中身は復元の前の控えに残っている
+- 2026-12-30 / Claude: 今の値に当てはまらない行は `site_revision_old` に元の形で移す。`site_revision` に残すと、流し直しや復元のときに「まだ移していない表」と見分けられない
+- 2026-12-30 / Claude: `site_revision` と `site_drafts` が両方あっても、古いダンプの復元とは言い切れない（表を選んだダンプの取り込み、`create_tables.sql` を先に流した DB などでもなる）。`site_revision` を正とし、`site_drafts` は、空なら消し、行があれば `site_drafts_old` に改名して残す。どの場合もデータは消えず、残った予約が採用されることもない。初めの案（件数をログに書いて消す）は、判定を誤るとデータを失うのでやめた。`migrations.md` の決まりの例外も要らなくなる
+- 2026-12-30 / Claude: `save()` は中身の保存だけにし、予約を外すのは `cancelSchedule()` を呼ぶ側で明示する。真偽の引数で状態の変化を切り替える形（`$keepSchedule`）は、呼び出しを読んでも何が起きるか分からない
+- 2026-12-30 / Claude: 採用の競合は、条件つきの UPDATE・DELETE で守り、トランザクションや行の番号・版の番号は足さない。採用中の文書の更新はプラグインや既存の保存の処理を含むので、長いロックを持たせない
+- 2026-12-30 / Claude: `Document` クラスが予約中の下書きを読まない動きは変えない。本体から使われていない非推奨のクラスで、広げる要望も無い
 - 2026-12-30 / Claude: プレビューの URL は、既にある引数を使う `?mgr_preview=draft` にする。公開側の引数を増やさず、`revision` の名前も空く
 
 ## Outcomes & Retrospective
@@ -110,16 +117,18 @@
 | メソッド | 振る舞い |
 | --- | --- |
 | `FIELDS`・`DRAFT`・`SCHEDULED`・`FAILED` | 下書きが持つ文書の項目と、状態の定数 |
-| `find(int $docid): ?array` | 行。無ければ null |
+| `find(int $docid): ?array` | 行と、DB が計算した `content_hash`（`SHA2(content, 256)`）。無ければ null |
 | `content(int $docid): array` | 中身。無い・壊れているときは `[]` |
 | `decode(array $row)` | 行の中身を配列にする。壊れていれば false。クラスのオブジェクトは復元しない |
-| `save(int $docid, array $fields, bool $keepSchedule = false): bool` | 行を作るか更新する。`scheduled` は、`$keepSchedule` が偽なら `draft` に戻す。`failed` は変えない。中身と状態が同じなら書かずに true |
+| `save(int $docid, array $fields): bool` | 中身を保存する。行が無ければ `draft` で作り、あれば状態・日時・理由を変えない。中身が同じなら書かずに true。書くときは 1 文の `INSERT … ON DUPLICATE KEY UPDATE` にする |
 | `delete(int $docid): void` | 状態を問わず消す |
 | `schedule(int $docid, int $pubDate): bool` | `scheduled` にし、理由を消す |
 | `cancelSchedule(int $docid): bool` | `scheduled` を `draft` に戻す。`pub_date` は残す |
 | `dueIds(int $now): array` | 時刻の来た予約の文書の ID |
-| `claimDue(int $docid, int $now): bool` | 時刻の来た予約だけを `failed`（`interrupted`）にする。変わった行が 1 のときだけ true |
-| `markFailed(int $docid, string $code, string $field = ''): void` | 失敗の理由を書く |
+| `claimDue(int $docid, int $now): ?array` | 時刻の来た予約だけを `failed`（`interrupted`）にし、取れたら読み直した行を返す。変わった行が 1 でないか、読み直した行が `interrupted` でなければ null |
+| `markFailed(int $docid, string $code, string $field = ''): void` | `interrupted` の行だけに、失敗の理由を書く |
+| `finishClaim(array $row): void` | 予約の採用が済んだ行を片付ける。`interrupted` のままで中身が `$row` と同じなら消す。中身が変わっていれば、採用中に保存されたものなので `draft` にして残す |
+| `deleteUnchanged(array $row): void` | 今すぐ採用が済んだ行を、中身が `$row` と同じときだけ消す |
 
 `EvoDraftAdoption`（`manager/includes/draft_adoption.class.inc.php`）は値の規則と採用を受け持つ。
 
@@ -138,6 +147,31 @@
 
 一覧・ツリー・予定の一覧・ダッシュボードの JOIN は、それぞれの問い合わせに残す。`evo()->revisionObject` の代わりに、画面の関数へ下書きの行を引数で渡す。`enable_draft` がオフのときは、今と同じく行を読まない。
 
+### 予約を外す・残すの書き方
+
+下書きの保存（a=128）は、次の 2 つの操作を順に書く。`$reschedule` は「下書採用日時を再指定」を選んだとき。
+
+    if (!$reschedule) {
+        EvoDraftStore::cancelSchedule($id);
+    }
+    $saved = EvoDraftStore::save($id, $values);
+
+先に予約を外すのは、保存との間に時刻が来て採用されるのを防ぐため。`failed` の行は、どちらの操作でも状態と理由が変わらない。
+
+### 採用と編集の競合
+
+採用が行を取ってから片付けるまでの間に、ほかの利用者が同じ下書きを触ったときの結果を次のように決める。
+
+| 採用中の操作 | 結果 |
+| --- | --- |
+| 保存し直す | 取ったときの中身を採用し、新しい中身は `draft` で残る |
+| 消して作り直す（取った行を読む前） | 読み直した行が `interrupted` でないので、採用しない |
+| 消して作り直す（取った行を読んだ後） | 取ったときの中身を採用し、作り直した下書きは残る。中身が同じでも、状態が違うので残る |
+| 予約し直す | 取ったときの中身を採用し、新しい予約は残る |
+| 消す | 読む前なら採用しない。読んだ後なら採用は止められない（今と同じ） |
+
+今すぐ採用は行を取らないので、中身が同じかだけを見る。同じ中身で作り直した下書きは消えるが、その内容は文書に入っている。
+
 ### 利用者から見て変わる点
 
 予定の一覧の「プレビュー」は `?mgr_preview=draft` で開き、下書きの内容を表示する。`manager()->canOpenDocumentEditor()` を満たさない利用者には表示しない。ログインしていなければ、今の `revision` と同じくログイン画面へ送る。
@@ -146,20 +180,39 @@
 
 採用の画面から、選べない「承認を申請する」を外す。
 
+日時の無い予約を作らない。予約中の下書きを開いている間に採用が済んだり失敗したりしたあとで「再指定」で保存すると、今は、採用されない予約や、過ぎた日時の予約ができる。これからは、ふつうの下書きか失敗した下書きとして保存し、続く採用の画面で日時を選ぶ。
+
+採用の途中に保存した下書きを残す（上の「採用と編集の競合」）。
+
+アップデートの前からある日時の無い予約は、ふつうの下書きになる。採用されない行なので、変わるのはアイコンの表示だけ。
+
 ### マイグレーション
 
 ファイルは `php evo.php make:migration convert_site_revision_to_site_drafts` で作る。順は次のとおり。
 
 1. `site_revision` が無ければ何もしない（流し直しと、新しい形の DB）
-2. `site_drafts` もあれば、件数をログに書いて消す（古いダンプを復元した DB）
-3. 今の値に当てはまらない行を `site_revision_old` に写す。条件は、`element` が `resource` でない、`version` が 0 でない、`submittedon`・`submittedby`・`approvedon`・`approvedby` のどれかが 0 でない、`description` が空でも `adopt_failed:` で始まる値でもない、のどれか。該当があるときだけ `CREATE TABLE … LIKE` で作り、列の名前を挙げて `INSERT IGNORE` で写す。件数と、要らなければ消してよいことをログに書く
-4. `element` が `resource` でないか `version` が 0 でない行を、`site_revision` から消す（手順 3 で写してある）
+2. `site_drafts` もあれば、空なら消し、行があれば `site_drafts_old` に改名して件数をログに書く
+3. 今の値に当てはまらない行を `site_revision_old` に移す。条件は、`element` が `resource` でない、`version` が 0 でない、`submittedon`・`submittedby`・`approvedon`・`approvedby` のどれかが 0 でない、`description` が空でも `adopt_failed:` で始まる値でもない、のどれか。該当があるときだけ、`CREATE TABLE … LIKE` で表を作る
+4. 1 つのトランザクションで、該当の行を写し、`element` か `version` が違う行は `site_revision` から消し、残る下書きの行は写した列を 0 と空に戻す。済めば該当が無くなるので、流し直しで二重に写さない。件数と、要らなければ消してよいことをログに書く
 5. `failure_code`・`failure_field` を足し、`status='draft'` で `description` が `adopt_failed:` で始まる行を `failed` にして理由を分ける
 6. `pub_date` が 0 でない `standby` を `scheduled` に、0 のものを `draft` にする（今も採用されない行）。`draft`・`scheduled`・`failed` のほかの値は `draft` にする
 7. `content` の NULL を空文字にする
 8. 1 文の `ALTER TABLE` で、要らない列と `idx_revision` を消し、`elmid` を `docid` にして主キーにし、列の順・定義・コメントを最終形にそろえ、`site_drafts` に改名する
 
-手順 8 より前に止まれば `site_revision` が残り、最初から流し直せる。手順 8 が済めば `site_revision` は無い。
+退避の表の名前は、`…_old` が空いていればそれを使い、行の入った同じ名前の表があれば `…_old2`・`…_old3` と番号を付ける。同じ名前の空の表（作った直後に止まったもの）は作り直す。前の退避の表に足さないので、`internalKey` は衝突しない。
+
+止まった場所ごとの流し直し:
+
+| 止まった場所 | 流し直したときの動き |
+| --- | --- |
+| 手順 2 の改名の後 | `site_drafts` が無いので手順 3 へ進む |
+| 手順 3 の表を作った後 | 空の退避の表を作り直す |
+| 手順 4 の途中 / 後 | 途中なら、トランザクションが戻るので写し直す / 後なら、該当が無いので飛ばす |
+| 手順 5 の列を足した後 | 列の有無を 1 つずつ見て、足りないものだけを足す |
+| 手順 5〜7 の値を変えた後 | 条件が変える前の値だけを選ぶので、変えた行には当たらない |
+| 手順 8 の後（アップデートのあとの手順の失敗を含む） | `site_revision` が無いので何もしない |
+
+その回に流したほかのマイグレーションも流し直されるが、`site_revision` を見るものは、表が無ければ何もしないか、済んだ印（`server_offset_time` の行が無い）で飛ばす。手順 4 のトランザクションは InnoDB が前提で、`EvoSetup::upgrade()` が先に確かめている。
 
 `EvoMigrator::coreTables()` には `site_drafts` を足し、`site_revision` も「アップデート前の DB にある表」として残す。外すと、1.3 以前の MyISAM の `site_revision` が InnoDB への変換から漏れる。`EvoOffsetTimezone::earliestSchedule()` は、`EvoPublishSchedule::columns()` の下書きの行を、改名前の表と条件（`status='standby'`・`element='resource'`・`pub_date!=0`）に置き換えて見る。時差の移し替えのマイグレーションは改名より前の ID なので、いつも改名前の表になる。既存のマイグレーションは変えない。
 
@@ -187,11 +240,11 @@
 
 ### M2: 2 つのクラスへ集める
 
-表は `site_revision` のまま。`EvoDraftStore` の中だけが古い列の名前と値（`elmid`・`standby`・`description`）を知る形にする。一覧の JOIN に要る失敗の判定（`failedSelectExpr()`）は、M3 で消すまで `EvoDraftStore` に置く。
+表は `site_revision` のまま。`EvoDraftStore` の中だけが古い列の名前と値（`elmid`・`standby`・`description`）を知る形にする。`site_revision` のあいだの `finishClaim()`・`deleteUnchanged()` も同じ条件で書く。一覧の JOIN に要る失敗の判定（`failedSelectExpr()`）は、M3 で消すまで `EvoDraftStore` に置く。
 
-`draft_store.class.inc.php`・`draft_adoption.class.inc.php` を作り、「今の処理の場所」の表の呼び出しをすべて移す。`ex_revision.php`、`loadExtension()` の `revision` の分岐、`DocumentParser` の `$revisionObject`、`DocAPI` の下書きの 4 メソッド、`updateDraft()` を消す。`Document::load()` は、予約中を含めて下書きがあれば読むようにする。フォームの値 `save_standby` は `save_scheduled` にする。
+`draft_store.class.inc.php`・`draft_adoption.class.inc.php` を作り、「今の処理の場所」の表の呼び出しをすべて移す。`ex_revision.php`、`loadExtension()` の `revision` の分岐、`DocumentParser` の `$revisionObject`、`DocAPI` の下書きの 4 メソッド、`updateDraft()` を消す。`Document::load()` は、今と同じく、予約中でない下書きを読む。フォームの値 `save_standby` は `save_scheduled` にする。
 
-「利用者から見て変わる点」の 3 つもここで入れ、`smoke.js` に確認を足す。`normalize()` のうち DB と `$modx` に触れない部分があれば、単体テストを `tests/Unit/` に足す。
+「利用者から見て変わる点」も、マイグレーションの分を除いてここで入れ、`smoke.js` に確認を足す。`normalize()` のうち DB と `$modx` に触れない部分があれば、単体テストを `tests/Unit/` に足す。
 
     git grep -nE "REVISION|->revision\b|revisionObject|updateFromDraft|draftForAdoption|limitDraftTmplvars|save_standby" -- '*.php' '*.js'
     git grep -n "site_revision" -- '*.php'
@@ -202,7 +255,7 @@
 
 `create_tables.sql` の `site_revision` を `site_drafts` に替え、マイグレーションを足し、`EvoDraftStore`・一覧の JOIN・`purge()`・`EvoPublishSchedule`・CLI・`coreTables()`・`EvoOffsetTimezone`・`smoke.js` を新しい表に合わせる。`failedSelectExpr()` と行の `adopt_failed` を消し、`ResourceIcon`・`ResourceTreeView`・`resources_list.static.php` は `status` を直接見る。`tests/Unit/ResourceIconTest.php` の行も合わせる。
 
-文書は、`drafts.md` を新しい状態・クラスで書き直し、`method-index.md` の「下書きを扱う」、`datauri-conversion.md`、`manager/includes/cli/README.md`、`migrations.md`（例外と `site_revision` の記述）を直す。`deprecations.md` には、消したクラスとメソッドの置き換え先、表と列の対応、`custom_tpl_dir` に `action_buttons.php` を置いたサイトの直し方、利用者から見て変わる点を書く。
+文書は、`drafts.md` を新しい状態・クラスで書き直し、`method-index.md` の「下書きを扱う」、`datauri-conversion.md`、`manager/includes/cli/README.md`、`migrations.md`（`site_revision` の記述）を直す。`deprecations.md` には、消したクラスとメソッドの置き換え先、表と列の対応、`custom_tpl_dir` に `action_buttons.php` を置いたサイトの直し方、利用者から見て変わる点を書く。
 
     php evo.php migrate
     php evo.php db:describe site_drafts
@@ -218,7 +271,9 @@ M3 のあとに、次を満たせば完了とする。
 - M1 の場面が、表とクラスを替えたあとも同じ結果で通る
 - 1.4.0-beta.2・1.3.4J・1.2.6J・1.0.0J の DB から上げた `site_drafts` の列・索引が、`upgrade-fixture.js` の `snapshot` と `diff` で新規インストールと一致する
 - ふつうの下書き・予約中・日時の無い予約・失敗（項目名あり・なし）・中身が NULL・`version` が 1 の履歴・`submittedby` に値のある行を入れてから上げ、下書きの本文・日時・理由・最後に保存した利用者が変わらず、履歴などが `site_revision_old` に残る
-- マイグレーションを手順 5 のあとで止めて流し直しても、結果が同じになる
+- マイグレーションを、止まった場所の表のそれぞれで止めて流し直しても、結果が同じになる。行の入った `site_revision_old` が前からある DB でも、その行が変わらない
+- 「採用と編集の競合」の表のとおりになる。`claimDue()` と `finishClaim()` の間に操作を挟んで、DB の行で確かめる
+- 空の `site_drafts` がある DB では表が増えず、行のある `site_drafts` は `site_drafts_old` に残る
 - 1.3 系のスナップショットを、予約中の下書きのあるサイトに復元してから上げると、スナップショットの下書きだけが残り、戻す前の予約は採用されない
 - MyISAM の `site_revision` を持つ DB が、InnoDB への変換の対象に挙がる。時差の設定があるサイトのオプションの画面に、下書きの予約を含めた近い予約が出る
 - 時刻の来た予約があるときに公開側へ 10 本の要求を同時に送っても、`OnDocPublished`（`draftScheduled`）は 1 回だけ出る
@@ -237,6 +292,7 @@ M1・M2 は表を変えないので、PR を戻せば元に戻る。M3 のマイ
 - Issue: #2540
 - ブランチ: M1 は `refactor/2540-document-drafts`。M2・M3 は、前の M の PR のブランチを base にして積む
 - Issue を閉じる PR は M3。M1・M2 の PR には `Refs #2540` と書き、Issue を閉じない
+- 競合と流し直しの SQL の試験: MySQL 5.7・9.7、MariaDB 11.4 で通った。接続は 1 本で、操作の順を並べて確かめたもの（複数の接続を同時に動かす確認は M2・M3 で行う）
 - 想定するコミット
   - M1: `test(draft): 下書きの保存・採用・予約の動きを回帰テストで固定する`
   - M2: `refactor(draft): 下書きの行の読み書きを EvoDraftStore に集める`
