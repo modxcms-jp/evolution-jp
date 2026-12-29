@@ -102,6 +102,28 @@ final class ApiRouterTest extends TestCase
         $this->router()->add('GET', '/evo/items', 'strlen');
     }
 
+    /** @dataProvider apiUrls */
+    public function testTellsApiUrls(string $uri, string $baseUrl, bool $expected): void
+    {
+        $this->assertSame($expected, EvoApiRouter::isApiUrl($uri, $baseUrl));
+    }
+
+    public static function apiUrls(): array
+    {
+        return [
+            '省略形' => ['/api/v1', '/', true],
+            '続きとクエリ' => ['/api/v1/items?page=2', '/', true],
+            '名前空間' => ['/api/shop/v2/orders', '/', true],
+            'サブディレクトリ' => ['/sub/api/v1/', '/sub/', true],
+            '別の置き場所' => ['/api/v1', '/sub/', false],
+            '版の番号なし' => ['/api/guide', '/', false],
+            'フォルダーだけ' => ['/api/', '/', false],
+            '版の番号に続きの文字' => ['/api/v1.html', '/', false],
+            '途中の階層' => ['/docs/api/v1', '/', false],
+            'クエリの中' => ['/?u=/api/v1', '/', false],
+        ];
+    }
+
     /** @dataProvider requests */
     public function testReadsThePathFromTheRequest(string $uri, string $baseUrl, string $route, string $expected): void
     {

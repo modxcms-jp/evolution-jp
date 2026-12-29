@@ -1,14 +1,14 @@
 <?php
 
-require_once __DIR__ . '/htaccess.class.inc.php';
+require_once __DIR__ . '/api_router.class.inc.php';
 
 /**
  * リソースの URL が、サイトの実在のファイル・フォルダーとぶつかるかを調べる 1 か所。
  * 公開側の sample.htaccess の動きに合わせる。
  * - manager/ と assets/ で始まる URL は、無条件にページへ回さない
- * - .htaccess に API の規則があれば、/api/v1/… の形の URL は api.php へ渡す（assets/docs/api.md）
  * - 拡張子が jpg・jpeg・png・gif・ico の URL は、ページへ回さない
  * - 実在のファイル、または index.php・index.html を持つフォルダーは、ページへ回さない
+ * - /api/v1/… の形の URL は、index.php が API として扱う（assets/docs/api.md）
  * ぶつかると、そのリソースのページは開けない。
  *
  * 状態を持たない静的クラス。保存のあとだけでなく、移動・複製のあとからも呼べる。
@@ -18,17 +18,13 @@ final class EvoUrlPathConflict
     /**
      * @param string $url サイトのルートからの相対 URL（makeUrl($id, '', '', 'rel') の値）
      * @param string $basePath サイトのルートのパス（末尾は /）
-     * @return array|null ぶつかるなら ['kind' => 'prefix'|'api'|'ext'|'path', 'target' => 相対のパス・接頭辞・拡張子]、ぶつからなければ null
+     * @return array|null ぶつかるなら ['kind' => 'prefix'|'ext'|'path'|'api', 'target' => 相対のパス・接頭辞・拡張子]、ぶつからなければ null
      */
     public static function detect(string $url, string $basePath = MODX_BASE_PATH): ?array
     {
         $path = ltrim(rawurldecode($url), '/');
         if (preg_match('@^(manager|assets)/@', $path, $m)) {
             return ['kind' => 'prefix', 'target' => $m[1] . '/'];
-        }
-
-        if (EvoHtaccess::routesToApi($basePath, $path)) {
-            return ['kind' => 'api', 'target' => 'api/'];
         }
 
         // sample.htaccess の `RewriteRule \.(jpg|jpeg|png|gif|ico)$ - [L]` に対応する。変えたら両方を直す
@@ -50,6 +46,9 @@ final class EvoUrlPathConflict
         }
         if (is_dir($full) && (is_file("{$full}/index.php") || is_file("{$full}/index.html"))) {
             return ['kind' => 'path', 'target' => $path . '/'];
+        }
+        if (EvoApiRouter::isApiUrl('/' . $path, '/')) {
+            return ['kind' => 'api', 'target' => 'api/'];
         }
         return null;
     }

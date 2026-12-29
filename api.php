@@ -1,7 +1,7 @@
 <?php
 
 /**
- * API の入口。/api/v1/…（sample.htaccess の規則がここへ渡す）か、api.php?route=/v1/… で開く。
+ * API の入口。/api/v1/…（index.php がここへ渡す）か、api.php?route=/v1/… で開く。
  * 仕様は assets/docs/api.md
  */
 define('MODX_API_MODE', true);

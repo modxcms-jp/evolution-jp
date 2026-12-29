@@ -135,31 +135,4 @@ final class HtaccessTest extends TestCase
             $this->assertFalse(EvoHtaccess::blocksDotFiles($this->dir, 'Apache'));
         }
     }
-
-    public function testApiRuleIsInTheSample(): void
-    {
-        $this->assertStringContainsString("\n" . EvoHtaccess::API_RULE . "\n", file_get_contents(__DIR__ . '/../../sample.htaccess'));
-    }
-
-    /** @dataProvider apiUrls */
-    public function testRoutesToApi(string $path, bool $expected): void
-    {
-        $this->sample();
-        $this->assertFalse(EvoHtaccess::routesToApi($this->dir, $path));
-        rename($this->dir . 'sample.htaccess', $this->dir . '.htaccess');
-        $this->assertSame($expected, EvoHtaccess::routesToApi($this->dir, $path));
-    }
-
-    public static function apiUrls(): array
-    {
-        return [
-            ['api/v1', true],
-            ['api/v1/items', true],
-            ['api/shop/v2/', true],
-            ['api/', false],
-            ['api/guide', false],
-            ['api/v1.html', false],
-            ['docs/api/v1', false],
-        ];
-    }
 }

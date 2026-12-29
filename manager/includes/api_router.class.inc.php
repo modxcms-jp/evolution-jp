@@ -92,6 +92,19 @@ class EvoApiRouter
     }
 
     /**
+     * API の URL（/api/v1/…・/api/<名前空間>/v1/… の形）か。/api/ や /api/guide は、サイトのページなので含まない
+     *
+     * @param string $requestUri REQUEST_URI
+     * @param string $baseUrl    サイトの置き場所（/ や /sub/）
+     */
+    public static function isApiUrl(string $requestUri, string $baseUrl): bool
+    {
+        $path = explode('?', $requestUri, 2)[0];
+        return strpos($path, $baseUrl) === 0
+            && preg_match('@^api/([a-z][a-z0-9-]*/)?v[0-9]+(/|$)@D', substr($path, strlen($baseUrl))) === 1;
+    }
+
+    /**
      * リクエストの URL からルートのパスを取り出す。
      * /api/… で届いたら URL から、api.php を直接開いたら（URL の書き換えが使えないサーバー）route の値から取る
      *
