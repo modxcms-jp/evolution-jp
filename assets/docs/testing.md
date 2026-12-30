@@ -173,7 +173,7 @@ docker exec -w /var/www/html <名前>-app php .github/validation/db-regression.p
 
 ## 復元とマイグレーションの記録の回帰テスト（DB）
 
-`.github/validation/restore-migrations.php` は、小さなダンプを戻し、適用済みのマイグレーションの記録が残る場合と空になる場合（`assets/docs/backup.md` の「復元で残すもの」）を確かめる。CI では `nightly-validation.yml` の `install-smoke` の 3 本で流れる。サイトの DB を書き換え、終わったら戻すので、検証環境でだけ流す。
+`.github/validation/restore-migrations.php` は、小さなダンプを戻し、適用済みのマイグレーションの記録が残る場合と空になる場合（`assets/docs/backup.md` の「復元で残すもの」）を確かめる。CI では `nightly-validation.yml` の `install-smoke` の 4 本で流れる。サイトの DB を書き換え、終わったら戻すので、検証環境でだけ流す。
 
 ```
 docker exec -w /var/www/html <名前>-app php .github/validation/restore-migrations.php

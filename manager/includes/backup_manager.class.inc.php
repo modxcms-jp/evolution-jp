@@ -246,7 +246,6 @@ class EvoBackupManager
         $this->store->prune();
 
         $keep = $this->getKeptSettings();
-        $version = self::settingsVersion();
         self::extendTimeLimit();
 
         foreach (EvoSqlDump::statements($stream) as $number => $statement) {
@@ -272,9 +271,7 @@ class EvoBackupManager
         fclose($stream);
         db()->query('UNLOCK TABLES', false);
 
-        if (self::settingsVersion() !== $version) {
-            $this->forgetStaleMigrations($inspected['tables']);
-        }
+        $this->forgetStaleMigrations($inspected['tables']);
 
         if (!$this->finish($keep)) {
             $result['error'] = 'system_settings is missing; cache was not rebuilt';
@@ -332,20 +329,19 @@ class EvoBackupManager
         return null;
     }
 
-    // DB の settings_version。system_settings が無ければ ''
-    private static function settingsVersion(): string
-    {
-        return EvoDbTables::exists(EvoDbTables::name('system_settings')) ? (new EvoMigrator())->settingsVersion() : '';
-    }
-
     /**
-     * ほかのバージョンのダンプに適用済みのマイグレーションの記録が無ければ（1.2 系以前のダンプ）、戻す前の DB の記録を消す。
+     * 本体とバージョンの違うダンプに、適用済みのマイグレーションの記録が無ければ（1.2 系以前のダンプなど）、戻す前の DB の記録を消す。
      * 残すと、戻した古い表が適用済みとみなされ、アップデートで新しい形にならない
      */
     private function forgetStaleMigrations(array $dumpedTables): void
     {
-        $table = EvoDbTables::name('migrations');
-        if (in_array(strtolower($table), array_map('strtolower', $dumpedTables), true) || !EvoDbTables::exists($table)) {
+        $dumped = array_map('strtolower', $dumpedTables);
+        $records = EvoDbTables::name('migrations');
+        if (in_array(strtolower($records), $dumped, true)
+            || !in_array(strtolower(EvoDbTables::name('system_settings')), $dumped, true)
+            || !EvoDbTables::exists($records)
+            || !EvoMigrator::settingsVersionDiffers((new EvoMigrator())->settingsVersion(), EvoMigrator::codeVersion())
+        ) {
             return;
         }
         db()->run('DELETE FROM [+prefix+]migrations');

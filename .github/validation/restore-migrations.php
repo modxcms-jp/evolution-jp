@@ -60,6 +60,21 @@ try {
     $restore($setVersion($version));
     $check('同じバージョンのダンプに記録が無ければ、今の記録を残す', $records(), $before);
 
+    db()->query(rtrim($setVersion('0'), ";\n"));
+    $restore($setVersion($version));
+    $check('新規インストールの直後（settings_version が 0）に、同じバージョンのダンプを戻しても、今の記録を残す', $records(), $before);
+
+    $restore($setVersion('0'));
+    $check('settings_version が 0 のダンプでも、今の記録を残す', $records(), $before);
+
+    // 途中で失敗した復元のあとは、DB のバージョンだけが古く、記録が残っている
+    db()->query(rtrim($setVersion('1.2.6J'), ";\n"));
+    $restore("UPDATE {$table('system_settings')} SET setting_value=setting_value;\n");
+    $check('system_settings を含まないダンプでは、今の記録を残す', $records(), $before);
+    $restore($setVersion('1.2.6J'));
+    $check('古いダンプを戻し直したときも、記録を空にする', $records(), []);
+    $reset();
+
     $restore($setVersion('1.2.6J'));
     $check('ほかのバージョンのダンプに記録が無ければ、記録を空にする', $records(), []);
     $check('記録を空にすると、すべてのマイグレーションが待ちになる', (new EvoMigrator())->pending(), (new EvoMigrator())->all());
