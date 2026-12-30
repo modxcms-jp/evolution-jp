@@ -66,7 +66,7 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 
 ## 編集画面と同じ手順で文書を保存する
 
-`EvoDocumentSave::create($form, $groupIds, $clearCache)`・`update($id, $form, $groupIds, $clearCache)`（`manager/includes/document_save.class.inc.php`）。権限と値の確かめ、イベント、キャッシュ、変更履歴まで編集画面の保存と同じ。`$form` は編集画面と同じ名前の値で、全項目を渡す（渡さない項目は空になる）。返り値の `reason` が空でなければ止めている（`architecture.md` の「文書の保存」）。
+`EvoDocumentSave::create($form, $groupIds, $clearCache)`・`update($id, $form, $groupIds, $clearCache, $sent)`（`manager/includes/document_save.class.inc.php`）。権限と値の確かめ、イベント、キャッシュ、変更履歴まで編集画面の保存と同じ。`$form` は編集画面と同じ名前の値で、全項目を渡す（渡さない項目は空になる）。一部の項目だけを変えるときは、今の値に重ねた `$form` と、変える項目の名前の `$sent` を `update()` に渡す。返り値の `reason` が空でなければ止めている（`architecture.md` の「文書の保存」）。
 
 ## 保存する値を整える
 

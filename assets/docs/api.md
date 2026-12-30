@@ -1,6 +1,6 @@
 # API
 
-`api.php` が、サイトの API の入口になる。URL とメソッドから処理を選び、JSON を返す。ルートは、使えるルートの一覧（`GET /api/v1`）、トークンの持ち主（`GET /api/v1/me`。認証が必要）、公開中のリソース（`GET /api/v1/documents`。下の「公開中のリソースを読む」）、管理画面のユーザー向けのリソース（`GET /api/v1/manager/documents`。認証が必要。下の「管理画面のユーザーとしてリソースを読む」）。
+`api.php` が、サイトの API の入口になる。URL とメソッドから処理を選び、JSON を返す。ルートは、使えるルートの一覧（`GET /api/v1`）、トークンの持ち主（`GET /api/v1/me`。認証が必要）、公開中のリソース（`GET /api/v1/documents`。下の「公開中のリソースを読む」）、管理画面のユーザー向けのリソース（`/api/v1/manager/documents`。認証が必要。下の「管理画面のユーザーとしてリソースを読む」「リソースを作成・更新する」「リソースの状態を変える」）。
 
 管理画面の画面が使う JSON の入口（`manager/media/browser/evo/api.php` など）は、これとは別のもの。
 
@@ -212,7 +212,7 @@ curl -H "X-Api-Token: <値>" https://example.com/api/v1/me
 
 ## 管理画面のユーザーとしてリソースを読む
 
-トークンを発行したユーザーが管理画面で開けるリソースを、保存されている値のまま返す。非公開・予約中・閲覧を制限したリソースも読める。認証が要る。公開・非公開・削除・復元は、下の「リソースの状態を変える」。作成と更新のルートは無い。
+トークンを発行したユーザーが管理画面で開けるリソースを、保存されている値のまま返す。非公開・予約中・閲覧を制限したリソースも読める。認証が要る。作成・更新は下の「リソースを作成・更新する」、公開・非公開・削除・復元は「リソースの状態を変える」。
 
 | ルート | 返すもの |
 | --- | --- |
@@ -271,6 +271,91 @@ curl -H "X-Api-Token: <値>" https://example.com/api/v1/manager/documents/31
 | 404 | `document_not_found` | リソースが無い |
 
 応答は `Cache-Control: no-store` で、`Access-Control-Allow-Origin` を付けない（トークンをブラウザーの JavaScript に置かない）。
+
+## リソースを作成・更新する
+
+管理画面の編集画面の保存と同じことをする。権限と値の確かめ、イベント、キャッシュ、変更履歴は画面の保存と同じ。認証が要る。
+
+| ルート | 操作 | ロールの権限 |
+| --- | --- | --- |
+| `POST /api/v1/manager/documents` | 作成する。201 で、作った 1 件を返す | `new_document`・`save_document` |
+| `PATCH /api/v1/manager/documents/{id}` | 送った項目だけを変える。200 で、変えたあとの 1 件を返す | `edit_document`・`save_document` |
+
+```bash
+curl -X POST -H "X-Api-Token: <値>" -d '{"parent":5,"pagetitle":"お知らせ","alias":"news-1","content":"<p>本文</p>"}' https://example.com/api/v1/manager/documents
+curl -X PATCH -H "X-Api-Token: <値>" -d '{"pagetitle":"新しい題名"}' https://example.com/api/v1/manager/documents/31
+```
+
+本文は JSON のオブジェクト（UTF-8）。`Content-Type` は見ない。プラグインが値を変えることがあるので、結果は応答で確かめる。応答は `GET` の 1 件と同じ形で、そのユーザーが開けないリソース（`view_document` が無いときなど）は `{"id": 31}` だけを返す。
+
+**トークンは、そのユーザーのパスワードと同じに扱う。** 本文とテンプレート変数に書けるもの（PHP・`@EVAL`・スニペットのタグを含む）は、同じユーザーが管理画面で書けるものと同じで、API では制限しない。
+
+### 書ける項目
+
+| 項目 | 型 | 補足 |
+| --- | --- | --- |
+| `pagetitle`・`longtitle`・`menutitle`・`description`・`introtext`・`alias`・`link_attributes`・`contentType`・`content` | 文字列 | `null` は受けない。空文字は空にする。`pagetitle` を空にすると「無題」の題名が入り、`alias` を空にすると自動で付ける設定に従う |
+| `type` | `document` か `reference` | `reference` では `content` がリンク先 |
+| `parent`・`template`・`menuindex` | 0 以上の数 | |
+| `published`・`isfolder`・`hidemenu`・`searchable`・`cacheable`・`richtext`・`donthit` | 真偽値 | |
+| `content_dispo` | 0 か 1 | |
+| `pub_date`・`unpub_date` | ISO 8601 の日時（時差つき）か `null` | `null` は指定なし。例: `2027-01-05T09:00:00+09:00` |
+| `tvs` | テンプレート変数の名前と値のオブジェクト | 書いたものだけを変える。`checkbox`・`listbox-multiple` は文字列の配列、ほかは文字列。`null` か空で既定値に戻る |
+
+`id`・`url`・`publishedon`・`publishedby`・`editedon`・`editedby`・`createdon`・`createdby`・`deleted`・`has_draft` は読むだけで、送ると 400。知らない名前の項目と、割り当てていない・変える権限の無いテンプレート変数も 400。文書グループは変えられない（作成では親のグループを引き継ぎ、更新では変えない）。
+
+### 作成
+
+省いた項目は、管理画面の新規作成の初めの値（テンプレート・並び順・検索の対象など）。`parent` を省くと最上位。**`published` を省くと非公開で作る**（`publish_default` の設定は使わない）。ただし `pub_date` が過去なら公開になる。
+
+`alias` を指定しておけば、通信が切れて同じ作成を送り直しても、2 件目は `duplicate_alias` で止まる（`friendly_urls` が有効で、重複を許さない設定のとき）。
+
+### 更新
+
+送らなかった項目は、今の値のまま。ただし、次の項目は一緒に変わる。
+
+| 送った項目 | 変わりうる項目 |
+| --- | --- |
+| `alias` | `contentType`（`.css` などの拡張子。変われば `richtext` も）・`isfolder`（末尾が `/`） |
+| `contentType` | `richtext` |
+| `type` | `content`・`richtext` |
+| `published`・`pub_date`・`unpub_date` | この 3 つと `publishedon`・`publishedby` |
+| どれでも | `editedon`・`editedby` |
+
+子のあるリソースの `isfolder` は `true` のまま。プラグインが変えた項目は、送っていなくても保存する。
+
+- エイリアスの重なりは、`alias` か `parent` を送ったときだけ確かめる
+- `published` は編集画面の「公開」のチェックと同じで、`OnDocPublished`・`OnDocUnPublished` は出ない。公開のボタンと同じ操作は `/publish`・`/unpublish`
+- 公開中のリソースで `pub_date` が過去のもの（`auto_pub_date` が有効なサイトでは、公開したものの多く）は、`published` だけを `false` にすると 422（`publish_date_conflict`）になる。`"pub_date": null` も一緒に送る
+- ほかの人が編集画面を開いていると 409（`document_locked`）。自分の編集画面では止まらない。編集画面は 120 秒操作が届かないと閉じたものとみなす
+- 下書きのあるリソースは、公開の権限がある人だけが更新できる。下書きは変わらないので、あとで採用すると API の変更が上書きされることがある（応答の `has_draft` で分かる）
+- ゴミ箱の中のリソースは更新できない
+
+### 公開の権限
+
+`publish_document` が無いユーザーが `published`・`pub_date`・`unpub_date` を送ると 403。ほかの項目の更新はできて、公開の状態は変わらない。
+
+### エラー
+
+401・403・404 は `GET` と同じ。扱えないリソースや親への要求は、値の誤りより先に 403 を返す。`message` は、管理画面の警告と同じ文（そのユーザーの管理画面の言語）のことがある。
+
+| ステータス | `code` | 状況 |
+| --- | --- | --- |
+| 400 | `invalid_json` | 本文が JSON のオブジェクトでない（空を含む）、同じ名前が 2 度ある、入れ子が深すぎる、UTF-8 でない |
+| 400 | `invalid_parameter` | 項目の名前か型が違う、無いテンプレート、データベースの文字コードに入らない文字（`utf8mb4` でないサイトの絵文字など） |
+| 409 | `document_deleted` | ゴミ箱の中 |
+| 409 | `document_locked` | ほかの人が編集画面を開いている |
+| 409 | `duplicate_alias` | エイリアスが重なる |
+| 409 | `protected_page` | サイトのトップなど、設定で使っているページの非公開・公開日・公開終了日 |
+| 422 | `too_long` | 長さの超過（題名などは 255 文字、本文とテンプレート変数は 16MB） |
+| 422 | `invalid_parent` | 自分自身・子孫・無いリソースを親にした |
+| 422 | `publish_date_conflict` | 送った `published` が、`pub_date`・`unpub_date` から決まる値と違う |
+| 422 | `rejected` | プラグインが止めた |
+| 500 | `internal_error` | 途中で失敗した。詳しい理由はシステムログ。書き込みが済んでいることもあるので、読み直して確かめる |
+
+本文の大きさの上限は、サーバーと PHP の設定による。PHP の `post_max_size` を超えても本文は切り捨てられない。`memory_limit` に収まらない大きさ（128M なら数十 MB）は、何も書かずに 500（`internal_error`）になる。Web サーバーが先に断る場合（413 など）は、JSON でない応答になる。
+
+通信の切断や 500 のあとは、`GET` で読み直して、変わったかを確かめてから送り直す。更新は同じ要求を送り直してよい。
 
 ## リソースの状態を変える
 

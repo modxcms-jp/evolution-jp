@@ -121,6 +121,16 @@ if ($modx->event->name === 'OnManagerNodeRender') {
 - `OnDocFormSave`: `mode`（`upd`）・`id`
 - 編集画面のフォームは送られないので、`$_POST` に本文や TV の値はない。値は `doc_vars`・`tv_vars` から読む
 
+## API からの作成・更新で動くイベント
+
+`POST /api/v1/manager/documents` と `PATCH /api/v1/manager/documents/{id}`（`api.md`）は、編集画面の保存（a=5）と同じ `EvoDocumentSave` を通り、`OnBeforeDocFormSave`・`OnDocFormSave` とキャッシュの作り直しのイベントを同じ引数で呼ぶ。
+
+- `doc_vars`・`tv_vars` には、更新でも全項目が渡る。プラグインが変えた値は、API が送っていない項目も保存する
+- `$_POST` に保存する値は無い。`doc_vars`・`tv_vars` から読む
+- `docid()` は画面と同じ（`OnDocFormSave` のあいだ、作成では 0、更新ではリソースの ID。作った ID は `$e->params['id']`）
+- 編集画面の関数（`manager/actions/document/mutate_content/functions.php`）は呼べる
+- 画面を組み立てるイベント（`OnDocFormPrerender`・`OnDocFormRender`）と `OnManagerPageInit` は出ない。`OnDocPublished`・`OnDocUnPublished` も出ない
+
 ## API からの公開・非公開・削除・復元で動くイベント
 
 `POST …/publish`・`…/unpublish`・`…/restore` と `DELETE /api/v1/manager/documents/{id}`（`api.md`）は、管理画面の操作（a=61・62・63・6）と同じ DocAPI の処理を通り、同じイベントを同じ引数で呼ぶ（`OnBeforeDocFormDelete`・`OnDocFormDelete`・`OnBeforeDocFormUnDelete`・`OnDocFormUnDelete`・`OnDocPublished`・`OnDocUnPublished` と、キャッシュの作り直しのイベント）。`OnManagerPageInit` などの画面のイベントは出ない。
