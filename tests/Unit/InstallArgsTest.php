@@ -162,6 +162,7 @@ final class InstallArgsTest extends TestCase
         $this->assertStringContainsString('--admin-user', cli_install_admin_message('username'));
         $this->assertStringContainsString('at least 8 characters', cli_install_admin_message('password_too_short'));
         $this->assertStringContainsString('login name', cli_install_admin_message('password_context'));
+        $this->assertStringStartsWith('The password is too short', cli_install_admin_message('password_too_short', 'The password'));
     }
 
     public function testCheckRowsTreatWhatInstallCreatesAsReady(): void

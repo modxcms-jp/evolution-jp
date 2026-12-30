@@ -36,6 +36,7 @@ php evo.php log:clear --keep-days=90
 php evo.php login:history --limit=20
 php evo.php login:history --result=failure --ip=203.0.113.10 --json
 php evo.php login:places --user=1
+php evo.php user:password admin
 php evo.php db:console
 php evo.php make:command cache:clear
 php evo.php install --admin-user=admin --admin-email=admin@example.com --base-url=/
@@ -282,6 +283,25 @@ php evo.php make:migration add_example_column
 `log:clear` は `temp/logs/system/` 配下のシステムログ（`system-日付.<乱数>.php` とローテーション分。以前の形の `system-日付.log` も）を削除し、空になった `YYYY/MM`・`YYYY` のフォルダも消します。実行前に `[y/N]` で確認し、STDIN が対話でないとき（対話かどうかを判定できない環境も含む）は `--force` がなければ終了コード 1 で拒否します。`n` などで取り消したときも終了コード 1 です。`--before=YYYY-MM-DD` はファイル名の日付がその日より前のものだけを消します（値が空・日付の形が不正なら、何も消さず終了コード 1）。`Deleted: N` と `Failed: M` を表示し、消せなかったパス（読めないフォルダを含む。読めるところは消します）は標準エラーへ出して終了コード 1 にします。`--keep-days=N` は今日から N 日より前（ファイル名の日付が、N 日前の日付より前のもの）を消します（N は 1〜999999 の整数。0・負の数・数字以外は何も消さず終了コード 1。`--before` とは同時に使えず、使い方のエラーで終了コード 1。「0 ならずっと残す」はシステム設定 `system_log_keep_days` の意味なので、コマンドでは受けません）。消したもの・消せなかったものが 1 件でもあったときだけ、システムログに「Cleared system logs」を 1 件記録します（0 件のときは書きません）。その日のファイルがまだ無い状態で手動の削除（`log:clear`・画面の「すべて削除」）をすると、その記録が当日最初の書き込みになり、続けて自動の片付けも走ります。保存日数より古いログを残したいときは、保存日数の設定を長くするか 0 にしてください。ウェブサーバーと同じユーザーで実行してください（別のユーザーで動かすと、作り直されたログのフォルダとファイルの所有者が変わり、ウェブ側から書けなくなることがあります）。
 システムログは、システム設定「システムログの保存日数」（`system_log_keep_days`。セキュリティタブの「エラー」。既定 90 日、0 で消さない）に従って、本体が自動でも古いファイルを消します。日付が変わって最初のログを書いたあとに 1 日 1 回、`log:clear --keep-days=N` と同じ処理で消します（cron は要りません）。同時の要求で重ならないよう、`temp/logs/system/.purged-YYYY-MM-DD` という目印のファイルを作れた要求だけが片付け、前の日の目印は消します。目印を先に作るので、失敗した日は翌日まで再試行しません（翌日に続きから消します）。アップデーター（`install/`）の中では片付けません。片付けに失敗してもログの書き込みは止めません。ファイル単位の失敗は次の記録に含め、それ以外の例外は PHP のエラーログに出ます。消したもの・失敗があったときだけ、システムログに「Automatically cleared old system logs」（context に `auto: true`）を 1 件残します。
 `login:history` は、管理画面へのログインの記録（ログイン履歴。表 `manager_login_log`）を新しい順に表示します。`--user=<ID>`・`--username=<名前>`・`--ip=<IP>`・`--result=success|failure` で絞り込み（画面「ログイン履歴」と同じ条件）、`--limit=N`（既定 20、1〜1000）で件数を決め、`--json` で 1 行 1 件の JSON にします。名前とブラウザーの情報の制御文字は `?` に置き換えて表示します。0 件のときは `(no login history)` です。`login:places --user=<ID>` は、そのユーザーのログインに成功した IP アドレスごとの初回・最終・回数を、最終の新しい順に表示します（`--user` は必須。`--limit=N` の既定は 20）。どちらも、アップデーターを実行する前で表がないときは、案内を標準エラーに表示して終了コード 1 になります。
+`user:password <ログイン名>` は、管理ユーザーのパスワードを設定し直します（`--help` で使い方を表示します）。ログイン名の照合はログイン画面と同じで、メールアドレスでも指定できます。SSH などでサーバーのコマンドを使えるときの復旧の方法です。Web ユーザーは対象外です（管理画面で変えます）。
+- パスワードは引数で受けません（シェルの履歴やプロセスの一覧に残るため）。
+  - 端末（STDIN が対話）で動かす: 表示せずに 2 回聞きます。手で動かすときはこれを使います。
+  - 環境変数 `EVO_ADMIN_PASSWORD`: 端末の無い自動の実行向けです。設定してあれば聞かずに使います（空なら、エラーで終わります）。コマンドの行に値を書くと履歴に残るので、次のように渡します。読んだあとは、コマンドの中で消します。
+
+    ```bash
+    IFS= read -rs EVO_ADMIN_PASSWORD && export EVO_ADMIN_PASSWORD
+    php evo.php user:password admin
+    # Docker では -e に名前だけを書き、値はホストの環境から渡す
+    docker compose exec -e EVO_ADMIN_PASSWORD app php evo.php user:password admin
+    unset EVO_ADMIN_PASSWORD
+    ```
+  - `stty` で表示を止められない環境（Windows など）や端末の無い実行で、環境変数も無ければ、エラーで終わります。
+- パスワードの決まりは管理画面と同じです（`assets/docs/password-policy.md`）。ユーザーが存在しない・決まりに合わないときは、理由を標準エラーに出して終了コード 1 で終わり、何も変えません。
+- 変えると、管理画面で変えたときと同じく、そのユーザーの「ログイン状態を維持」のトークンをすべて取り消し、イベント `OnManagerChangePassword` を発火します。
+- ログインの失敗による一時ロックは解き、失敗回数を 0 に戻します。管理者が付けたブロックは解きません。ブロックが残っているときは `Warning:` を標準エラーに出します（パスワードは変わっているので、終了コードは 0）。
+- `Password changed for ...` が出たあとにエラーで終わったとき（プラグインの失敗など）は、終了コードは 1 ですが、パスワードは変わっています。
+- ウェブサーバーと同じユーザーで実行してください（別のユーザーで動かすと、ログなどのファイルの所有者が変わり、ウェブ側から書けなくなることがあります）。
+
 `db:import` は `EVO_CLI_IMPORT=1` を付けたときだけ実行します。SQL のファイルのほか、スナップショットのファイル（1 行目が `<?php __halt_compiler(); ?>` のもの）も渡せます。このサイトの接頭辞で始まらない表を含むダンプと、`DELIMITER`（トリガー・ストアドプロシージャー）を含むダンプは、何も変えずに終了コード 1 で断ります（`DELIMITER` を含むダンプは `mysql` コマンドで戻します）。
 - 取り込みの前に、今の DB を `pre-restore-<自動の名前>.sql` の名前のスナップショットとして保存先へ保存します（ファイルは `db:snapshot` と同じ形。`mysqldump` を使い、`db:snapshot` と同じくプレフィックスの表だけ、トリガーなし）。保存できなければ、何も取り込まずに終了コード 1 で終わります。プレフィックスの表がまだ無い DB（空の DB への取り込み）では保存するものが無いので、このスナップショットは作りません（`Pre-restore snapshot: skipped (...)` と表示）。
 - 出力は `Pre-restore snapshot: <ファイル名>`（保存先のファイルの名前）と、完了時の `Import completed. Executed: N` です。

@@ -8,8 +8,8 @@ NIST SP 800-63B-4（Section 3.1.1 Passwords）に基づく段階的な改善と�
 | 何を | どこで |
 | --- | --- |
 | 文字数・バイト数・自動生成の文字数と文字集合・推測されやすい値の判定・ハッシュの作り方と照合・差し戻しで残さない項目名 | `manager/includes/password_policy.class.inc.php`（`EvoPasswordPolicy`）。管理画面の言語や DB に頼らないので、インストーラーからも読む |
-| 管理画面のエラー文（理由の名前 → 言語ファイルの文） | `ex_managerapi.php` の `passwordError()`。インストーラーは `install/functions.php` の `installerAdminPasswordError()`（理由の判定は `EvoInstallPreflight::passwordProblem()`。管理者の値をまとめて確かめるのは `EvoInstallPreflight::adminProblem()`） |
-| 保存用のハッシュ | `manager()->hashPassword()`（中身は `EvoPasswordPolicy::hash()`）。インストーラーの管理者は `install/functions.php` の `installerTakeAdminPassword()` が `EvoPasswordPolicy::hash()` を直に使う |
+| 管理画面のエラー文（理由の名前 → 言語ファイルの文） | `ex_managerapi.php` の `passwordError()`。インストーラーは `install/functions.php` の `installerAdminPasswordError()`（理由の判定は `EvoInstallPreflight::passwordProblem()`。管理者の値をまとめて確かめるのは `EvoInstallPreflight::adminProblem()`）。CLI（`install`・`user:password`）は `manager/includes/cli/cli-helpers.php` の `cli_install_admin_message()` |
+| 保存用のハッシュ | `manager()->hashPassword()`（中身は `EvoPasswordPolicy::hash()`）。インストーラーの管理者は `install/functions.php` の `installerTakeAdminPassword()` が `EvoPasswordPolicy::hash()` を直に使う。CLI の `install`・`user:password` も同じ |
 | 画面の行（HTML） | `manager/actions/permission/mutate_user/user_form_rows.php` の `userFormPasswordRow()` |
 | 画面の動き（JS） | `manager/media/script/password-field.js`（`EvoPasswordField`）。決まりの数と文字集合は `EvoPasswordPolicy::clientConfig()` を `js_value()` で受ける |
 | 見た目 | `manager/media/style/common/forms.css` の `.password-setting*` |
@@ -51,6 +51,16 @@ NIST SP 800-63B-4（Section 3.1.1 Passwords）に基づく段階的な改善と�
 - インストーラーの管理者: 入力の画面から進むときに確かめ、通ればハッシュだけをセッション（`adminpass_hash`）に持つ。平文はセッションに入れず、入力の画面へ戻るときも欄に出さない（設定済みなら「設定済み（変えるときだけ入力）」と出し、空のまま進める）。入れた値が通らなければ、持っていたハッシュも捨てて入れ直してもらう（エラーはパスワードの欄の横に出す）。DB へはそのハッシュを入れる（`manager/includes/sql_parser.class.inc.php`）。
 - Web ユーザー: ソルトのない MD5 のまま（`save_web_user.processor.php`）。表側のログイン（`assets/snippets/weblogin`）と `document.parser.auth-user.trait.php` の `changeWebUserPassword()` が MD5 で照合するため、保存の形だけを変えるとログインできなくなる。直すには、照合の側を管理ユーザーと同じ「形を見分けて照合し、合えば作り直す」にそろえる必要がある（下の「残りの課題」）。
 - POST の `sanitize_gpc()` は、パスワードの欄も対象になりうる（`save_document` 権限の無い利用者の管理画面の POST）。`[[`・`{{`・`&#38;` を含むパスワードで、権限の無い利用者の自己変更とそのログインを Docker で確かめ、設定と照合で値が食い違わないことを見た。
+
+### CLI で設定し直す
+
+管理ユーザーのパスワードが分からないとき、SSH などでサーバーのコマンドを使えるなら、CLI で設定し直す。下の仮パスワードは、CLI を使えないサイトの方法。
+
+```bash
+php evo.php user:password admin
+```
+
+パスワードは端末で聞く（引数では受けない）。渡し方・解くロック・取り消すものは `manager/includes/cli/README.md`。
 
 ### DB に直接書く仮パスワード
 
@@ -105,7 +115,7 @@ UPDATE modx_manager_users SET password=SHA2('仮パスワード',256) WHERE user
 | イベント | `userpassword` |
 | --- | --- |
 | `OnManagerSaveUser`・`OnWebSaveUser` | 新規と、パスワードを変えた保存は新しいパスワード（平文）。変えない保存は空文字 |
-| `OnManagerChangePassword`（ユーザーの編集）・`OnWebChangePassword` | 新しいパスワード（平文）。変えたときだけ発火する |
+| `OnManagerChangePassword`（ユーザーの編集・CLI の `user:password`）・`OnWebChangePassword` | 新しいパスワード（平文）。変えたときだけ発火する |
 | `OnManagerChangePassword`（`a=28` の変更の画面） | 保存したハッシュ（平文ではない）。同じイベントで中身が違う |
 | `OnBeforeManagerLogin`・`OnManagerAuthentication`・`OnManagerLogin` | ログインで送られた値（平文） |
 
