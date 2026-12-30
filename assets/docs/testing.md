@@ -179,6 +179,25 @@ docker exec -w /var/www/html <名前>-app php .github/validation/db-regression.p
 docker exec -w /var/www/html <名前>-app php .github/validation/restore-migrations.php
 ```
 
+## `system:upgrade` の場面ごとの比較（ファイルと DB）
+
+`.github/validation/system-upgrade-scenarios.sh` は、`php evo.php system:upgrade` の成功・失敗・巻き戻し・中断を場面ごとに流し、出力・終了コード・残るファイル・DB を書き出す。`system:upgrade` の処理を移す・分け直すときに、変更の前と後で流して、動きが変わっていないことを確かめる。CI では流さない。
+
+場面ごとにサイトを消して作り直すので、使い捨ての clone で流す（用意のしかたと引数は、スクリプトの先頭のコメント）。
+
+```
+bash .github/validation/system-upgrade-scenarios.sh <サイト> <名前> <作業用>/before --fetch
+git -C <サイト> checkout --detach <変更後のコミット>
+bash .github/validation/system-upgrade-scenarios.sh <サイト> <名前> <作業用>/after --fetch
+diff -r <作業用>/before <作業用>/after
+```
+
+- 差が無ければ、動きは同じ。期待と違う場面があれば NG を出して終了コード 1
+- 1 回は 5 分ほど。ほかの処理が動いていると延びる
+- `--fetch` は GitHub から取得する場面も流す。途中でリリースが増えると結果が変わるので、そのときは before から流し直す
+- 信号の場面は、差し替えの途中でプロセスを止めて信号を送る。pcntl を足した使い捨てのイメージ `<名前>-pcntl` を作る
+- PHP の版を替えて流すときは、app コンテナをその版で作り直す（`.claude/skills/adaptive-validation-runner/references/environment.md` の「ほかの PHP の版で検証するとき」）
+
 ## 表示の速さの計測
 
 公開側の表示とキャッシュの消去にかかる時間を測り、改善の前後を比べる。合否は判定しない。時間は環境で変わるので、CI では流さない。
