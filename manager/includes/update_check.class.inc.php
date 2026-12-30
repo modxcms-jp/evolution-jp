@@ -14,7 +14,8 @@ final class EvoUpdateCheck
     /** 利用者がダッシュボードで閉じた知らせのタグ（, 区切り）を持つ、個人の設定（user_settings）の名前 */
     public const CLOSED_SETTING = 'dashboard_update_closed';
 
-    private const INTERVAL = 86400;
+    /** 確認の間隔（秒） */
+    public const INTERVAL = 86400;
 
     private const TIMEOUT = 10;
 
@@ -56,7 +57,8 @@ final class EvoUpdateCheck
 
     /**
      * 間隔が過ぎていれば（$force なら間隔を見ずに）、リリースの一覧を取って記録する。
-     * 取りに行く前に時刻を書くので、失敗も 1 回に数える。失敗をシステムログに残すのは、前回が成功か初めてのときだけ
+     * 取りに行く前に時刻を書くので、失敗も 1 回に数える。失敗の理由は返してシステムログに残し、記録には成否だけを書く
+     * （応答の本文にサーバーの IP アドレスが入ることがある）。ログに残すのは、前回が成功か初めてのときだけ
      *
      * @param callable|null $fetch リリースの一覧を返す処理
      * @return array{state: string, error: string} state は checked・fresh・busy・failed・off・invalid
@@ -70,7 +72,7 @@ final class EvoUpdateCheck
         // 書けないときの警告で画面を止めず、理由を結果として返す
         $lock = @fopen($this->lockFile, 'c');
         if ($lock === false) {
-            return $this->fail("Cannot write {$this->lockFile}", '');
+            return $this->fail("Cannot write {$this->lockFile}", false);
         }
         if (!flock($lock, LOCK_EX | LOCK_NB)) {
             fclose($lock);
@@ -118,12 +120,13 @@ final class EvoUpdateCheck
         if (!$force && !self::expired($record, $now)) {
             return self::result('fresh');
         }
-        $previousError = $record['error'];
+        $previousFailed = $record['failed'];
         $record['checked_at'] = $now;
         if (!$this->write($record)) {
-            return $this->fail("Cannot write {$this->file}", $previousError);
+            return $this->fail("Cannot write {$this->file}", $previousFailed);
         }
 
+        $error = '';
         // 通信の警告は、本体のエラーの処理に渡さず、失敗の理由にする
         set_error_handler(static function (int $level, string $message, string $file, int $line): bool {
             if (!(error_reporting() & $level)) {
@@ -134,22 +137,23 @@ final class EvoUpdateCheck
         try {
             $releases = $fetch();
             $record['releases'] = self::published($releases);
-            $record['error'] = '';
+            $record['failed'] = false;
         } catch (Exception $e) {
-            $record['error'] = $e->getMessage();
+            $record['failed'] = true;
+            $error = $e->getMessage();
         } finally {
             restore_error_handler();
         }
 
         if (!$this->write($record)) {
-            return $this->fail("Cannot write {$this->file}", $previousError);
+            return $this->fail("Cannot write {$this->file}", $previousFailed);
         }
-        return $record['error'] === '' ? self::result('checked') : $this->fail($record['error'], $previousError);
+        return $record['failed'] ? $this->fail($error, $previousFailed) : self::result('checked');
     }
 
-    private function fail(string $error, string $previousError): array
+    private function fail(string $error, bool $previousFailed): array
     {
-        if ($previousError === '') {
+        if (!$previousFailed) {
             ($this->log)($error);
         }
         return self::result('failed', $error);
@@ -189,19 +193,17 @@ final class EvoUpdateCheck
         if (
             !is_array($record)
             || !is_int($record['checked_at'] ?? null)
-            || !is_string($record['error'] ?? null)
+            || !is_bool($record['failed'] ?? null)
             || !is_array($record['releases'] ?? null)
         ) {
-            return ['checked_at' => 0, 'error' => '', 'releases' => []];
+            return ['checked_at' => 0, 'failed' => false, 'releases' => []];
         }
         return $record;
     }
 
     private function write(array $record): bool
     {
-        // 失敗の理由には応答の先頭を切り出したものが入るので、文字の途中で切れていても書けるようにする
-        $json = json_encode($record, JSON_INVALID_UTF8_SUBSTITUTE);
         $temporary = $this->file . '.tmp';
-        return @file_put_contents($temporary, $json) !== false && @rename($temporary, $this->file);
+        return @file_put_contents($temporary, json_encode($record)) !== false && @rename($temporary, $this->file);
     }
 }

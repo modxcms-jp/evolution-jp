@@ -114,8 +114,16 @@ final class UpdateCheckTest extends TestCase
         $this->assertSame(['state' => 'failed', 'error' => 'no route'], $this->check()->run(self::NOW, true, self::fails()));
         $this->check()->run(self::NOW, true, self::fails('again'));
         $this->assertSame(['no route'], $this->logged);
-        $this->assertSame('again', $this->record()['error']);
+        $this->assertTrue($this->record()['failed']);
         $this->assertSame('release-1.4.1', $this->check()->notice('1.4.0')['same']);
+    }
+
+    public function testTheReasonIsNotWrittenToTheRecord(): void
+    {
+        $result = $this->check()->run(self::NOW, false, self::fails('rate limit exceeded for 203.0.113.5'));
+        $this->assertSame('rate limit exceeded for 203.0.113.5', $result['error']);
+        $this->assertStringNotContainsString('203.0.113.5', file_get_contents($this->dir . '/update_check.json'));
+        $this->assertSame(['checked_at', 'failed', 'releases'], array_keys($this->record()));
     }
 
     public function testAWarningWhileFetchingBecomesTheReason(): void

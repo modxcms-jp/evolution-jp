@@ -20,7 +20,7 @@ function check(name, ok, detail = '') {
 
 // 新しいバージョンの確認の記録を今の時刻で置く。ダッシュボードが GitHub へ通信しないようにする
 function updateRecord(tags) {
-    const record = { checked_at: Math.floor(Date.now() / 1000), error: '', releases: tags.map(tag_name => ({ tag_name })) };
+    const record = { checked_at: Math.floor(Date.now() / 1000), failed: false, releases: tags.map(tag_name => ({ tag_name })) };
     appExec(['sh', '-c', 'printf %s "$1" > temp/update_check.json', 'sh', JSON.stringify(record)]);
 }
 

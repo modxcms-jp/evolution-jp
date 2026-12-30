@@ -159,7 +159,11 @@ $dashboard = new ManagerDashboard((string)config(ManagerDashboard::HIDDEN_SETTIN
 ManagerDashboardCards::register($dashboard, $config_check_results ?? '');
 
 // 新しいバージョンの確認は、画面を待たせないように、表示のあとで取りに行く
-if (evo()->hasPermission('settings') && (new EvoUpdateCheck())->due(request_time())) {
+if (
+    evo()->hasPermission('settings')
+    && request_time() - (int)sessionv('update_checked_at', 0) >= EvoUpdateCheck::INTERVAL
+    && (new EvoUpdateCheck())->due(request_time())
+) {
     $modx->regClientScript(
         '<script src="' . hsc(manager_asset('media/script/update-check.js')) . '"></script>'
     );
