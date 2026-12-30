@@ -50,6 +50,32 @@ final class EvoDocumentRevision
         });
     }
 
+    /**
+     * 2 つの内容（EvoDocumentContent::read() の形）で違う項目のキー。template・項目名・tv<TV の ID> の順
+     *
+     * @return string[]
+     */
+    public static function changes(array $before, array $after): array
+    {
+        $keys = $before['template'] === $after['template'] ? [] : ['template'];
+        foreach (EvoDocumentContent::FIELDS as $name) {
+            if (($before['fields'][$name] ?? '') !== ($after['fields'][$name] ?? '')) {
+                $keys[] = $name;
+            }
+        }
+        $ids = array_keys($before['tmplvars'] + $after['tmplvars']);
+        sort($ids);
+        foreach ($ids as $id) {
+            // null（既定値のまま）と、キーが無い（割り当てが無い）は別
+            if (array_key_exists($id, $before['tmplvars']) !== array_key_exists($id, $after['tmplvars'])
+                || ($before['tmplvars'][$id] ?? null) !== ($after['tmplvars'][$id] ?? null)
+            ) {
+                $keys[] = 'tv' . $id;
+            }
+        }
+        return $keys;
+    }
+
     private static function record(int $docid, ?array $latest, string $source, int $userId): void
     {
         $current = EvoDocumentContent::read($docid);

@@ -359,6 +359,12 @@ if (isset($content['parent']) && $content['parent'] != 0) {
                 </table>
             </div><!-- end sectionBody -->
         </div><!-- end tab-page -->
+        <?php
+        if (manager()->canOpenDocumentEditor($id)) {
+            require_once MODX_CORE_PATH . 'document_revision_view.class.inc.php';
+            echo EvoDocumentRevisionView::tabHtml((int) $id);
+        }
+        ?>
     </div><!-- end documentPane -->
     <script>
         tpDocInfo = new WebFXTabPane(document.getElementById("docInfo"), false);
