@@ -3,7 +3,6 @@
 //   NODE_PATH=<作業用>/node_modules node .github/validation/<script>.js
 const fs = require('fs');
 const path = require('path');
-const crypto = require('crypto');
 const { execFileSync } = require('child_process');
 
 // 並走時は公開先のアドレスを分ける（127.0.0.2 など）。127.0.0.1 のときは従来どおり localhost で開く
@@ -50,9 +49,13 @@ function sql(query) {
     ], { stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim();
 }
 
-// 検証用の利用者のパスワードを SQL へ直接書くための MD5（16 進）。SQL の MD5() は MySQL 9.6 以降、既定で使えない
-function md5Hex(text) {
-    return crypto.createHash('md5').update(text).digest('hex');
+// 検証用の利用者を SQL で直接作るときのパスワードのハッシュ。本体の保存と同じ password_hash() で作る（引用符を含まないので、SQL の '' に入れてよい）。
+// 平文はコマンドの引数に出さず、環境変数で渡す
+function passwordHash(password) {
+    return execFileSync('docker', [
+        'exec', '-e', 'EVO_HASH_INPUT', config.appContainer,
+        'php', '-r', 'echo password_hash(getenv("EVO_HASH_INPUT"), PASSWORD_DEFAULT);',
+    ], { env: { ...process.env, EVO_HASH_INPUT: password }, stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim();
 }
 
 // app コンテナでコマンドを実行する（作業ディレクトリは /var/www/html）
@@ -349,6 +352,6 @@ async function latestMail(timeoutMs = 10000) {
 }
 
 module.exports = {
-    config, sleep, sql, md5Hex, dbClient, appExec, mountedRoot, newPage, waitForIdle, login, refreshCache, waitForCodeReload,
+    config, sleep, sql, passwordHash, dbClient, appExec, mountedRoot, newPage, waitForIdle, login, refreshCache, waitForCodeReload,
     recordFailure, flushFailures, reportNetworkChange, watchFetch, clickAlertOk, shellState, isSafeModeLogin, clearMail, latestMail,
 };

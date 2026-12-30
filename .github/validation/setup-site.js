@@ -22,7 +22,7 @@ const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const { chromium } = require('playwright');
-const { config, sleep, sql, md5Hex, dbClient, appExec, mountedRoot, newPage, login, refreshCache } = require('./lib');
+const { config, sleep, sql, passwordHash, dbClient, appExec, mountedRoot, newPage, login, refreshCache } = require('./lib');
 
 const withSample = process.argv.includes('--sample');
 const withEditor = process.argv.includes('--editor');
@@ -237,7 +237,7 @@ function createEditor() {
         console.log('editor: 作成済み');
         return;
     }
-    sql(`insert into ${p}manager_users (username,password) values ('editor', '${md5Hex(config.adminPassword)}'); `
+    sql(`insert into ${p}manager_users (username,password) values ('editor', '${passwordHash(config.adminPassword)}'); `
         + `insert into ${p}user_attributes (internalKey,fullname,role,email) values (LAST_INSERT_ID(),'Editor',3,'editor@example.com');`);
     console.log('editor: 作成した（ロール3 投稿担当者）');
 }
