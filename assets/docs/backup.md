@@ -35,7 +35,7 @@
 
 `mysqldump` の出力（`--skip-triggers` を付けた、`DELIMITER` を含まないもの）も、この約束で読める。
 書き手は 2 つある。管理画面はいつも PHP の書き手を使う。CLI の `db:snapshot`・`db:export` は既定で `mysqldump`、`--driver=php` で PHP の書き手を使い、`db:import` の復元の前の控えはいつも `mysqldump` で書く。復元はどちらの出力も読む。
-`db:snapshot` は、管理画面のスナップショットと同じ中身にする（ログの表とログインを保つトークンの表は構造だけ。どの表かは `EvoBackupManager::structureOnlyTables()` を正とする。ログイン履歴の表も含み、戻した先の履歴を消さず、個人に結びつく値をスナップショットのファイルに入れない）。`mysqldump` では、ログの表を外した 1 回目と、ログの表だけを `--no-data --skip-add-drop-table` で書く 2 回目を続け、2 回目の `CREATE TABLE` を `CREATE TABLE IF NOT EXISTS` にする（`--ignore-table-data` は MariaDB と新しい MySQL にしか無いので使わない）。
+`db:snapshot` は、管理画面のスナップショットと同じ中身にする（ログの表と、ログインを保つトークン・API トークンの表は構造だけ。どの表かは `EvoBackupManager::structureOnlyTables()` を正とする。ログイン履歴の表も含み、戻した先の履歴を消さず、個人に結びつく値をスナップショットのファイルに入れない）。`mysqldump` では、ログの表を外した 1 回目と、ログの表だけを `--no-data --skip-add-drop-table` で書く 2 回目を続け、2 回目の `CREATE TABLE` を `CREATE TABLE IF NOT EXISTS` にする（`--ignore-table-data` は MariaDB と新しい MySQL にしか無いので使わない）。
 
 復元はダンプのファイルを 1 行ずつ読み、文ごとに実行する（ファイル全体をメモリに読まない）。
 
@@ -78,5 +78,9 @@
 ## 復元で残すもの
 
 - 環境ごとの設定（`site_url`・`base_url`・`filemanager_path`・`rb_base_dir`・`fixed_site_url`）は、取り込み先の値を残す（`assets/docs/site-url.md`）
+- 適用済みのマイグレーションの記録（`migrations` の表）は、ダンプにあればダンプのものになる。ダンプに無いときは、次のように決まる
+  - サイト全体のダンプ（`system_settings`・`site_content`・`manager_users`・`site_templates` をすべて含む）で、戻したあとの `settings_version` が本体のバージョンと違う（1.2 系以前のダンプ）: 記録を空にする。次のアップデート（`php evo.php migrate` か管理画面）で、すべてのマイグレーションを最初から流す
+  - それ以外（「コンテンツのみ」や、表を選んだダンプなど）: 今の記録を残す。戻していない表は変換が済んでいて、流し直すと二重に変わるため。戻した表は、別のバージョンのものでも新しい形にならないので、古いバージョンからはサイト全体のダンプを戻す
+- ダンプに無い表は、そのまま残る
 - 最後にキャッシュを作り直す
 - 途中の文で失敗したときは、`UNLOCK TABLES` を送ってから（`mysqldump` 形式の `LOCK TABLES` が残ると、ほかの表を更新できない）設定だけ戻し、復元の前の控えの名前を知らせる

@@ -173,7 +173,7 @@ rm -rf temp/logs/system/*
 
 ### タグごとに欠けている `user_roles` の列
 
-今の `user_roles`（73 列）に対して、フィクスチャの `user_roles` に無い列（全タグを `load` して `INFORMATION_SCHEMA` で確かめた）。baseline が列を足し、足したときだけロール ID 1 を 1 にする処理（M3・M4）の確認に使う。
+今の `user_roles`（72 列）に対して、フィクスチャの `user_roles` に無い列（全タグを `load` して `INFORMATION_SCHEMA` で確かめた）。baseline が列を足し、足したときだけロール ID 1 を 1 にする処理（M3・M4）の確認に使う。
 
 | タグ | 欠けている列 |
 | --- | --- |

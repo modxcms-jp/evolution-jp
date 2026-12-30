@@ -128,8 +128,11 @@ trait DocumentParserCacheConfigTrait
         $this->systemConfig = $this->config;
         $this->applySiteTimezone();
         // サイトのタイムゾーンと設定を読んだあとで、ユーザーの設定（getUserConfig()）を読む前に動かす（曜日の判定とブロックの分類が設定に頼るため）
-        $this->token_auth();
-        $this->rememberLogin();
+        // セッションを始めない入口（API）では、cookie や URL の値でログインしない
+        if (!defined('MODX_SESSIONLESS')) {
+            $this->token_auth();
+            $this->rememberLogin();
+        }
 
         $this->config['base_path'] = MODX_BASE_PATH;
         $this->config['core_path'] = MODX_CORE_PATH;

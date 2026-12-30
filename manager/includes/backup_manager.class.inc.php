@@ -3,6 +3,7 @@
 require_once __DIR__ . '/db_tables.class.inc.php';
 require_once __DIR__ . '/sql_dump.class.inc.php';
 require_once __DIR__ . '/snapshot_store.class.inc.php';
+require_once __DIR__ . '/migrator.class.inc.php';
 
 /**
  * スナップショットの作成と、ダンプの復元の手順を受け持つ。
@@ -156,12 +157,12 @@ class EvoBackupManager
         ]);
     }
 
-    // スナップショットに構造だけを入れる表（ログと、ログインを保つトークン）。event_log は今は作らないが、古い版から上げたサイトには残っている
+    // スナップショットに構造だけを入れる表（ログと、ログインを保つトークン・API トークン）。event_log は今は作らないが、古い版から上げたサイトには残っている
     private static function structureOnlyTables(): array
     {
         return array_map(
             [EvoDbTables::class, 'name'],
-            ['event_log', 'manager_log', 'manager_login_log', 'manager_login_tokens', 'page_cache']
+            ['event_log', 'manager_log', 'manager_login_log', 'manager_login_tokens', 'manager_api_tokens', 'page_cache']
         );
     }
 
@@ -270,6 +271,8 @@ class EvoBackupManager
         fclose($stream);
         db()->query('UNLOCK TABLES', false);
 
+        $this->forgetStaleMigrations($inspected['tables']);
+
         if (!$this->finish($keep)) {
             $result['error'] = 'system_settings is missing; cache was not rebuilt';
         }
@@ -289,7 +292,7 @@ class EvoBackupManager
         }));
     }
 
-    // 本体の表の名前（接頭辞を除いたもの）。ダンプの接頭辞を見分けるのに使う
+    // 本体の主要な表の名前（接頭辞を除いたもの）。ダンプの接頭辞と、サイト全体のダンプかを見分けるのに使う
     private const CORE_TABLES = ['system_settings', 'site_content', 'manager_users', 'site_templates'];
 
     /**
@@ -324,6 +327,28 @@ class EvoBackupManager
             }
         }
         return null;
+    }
+
+    /**
+     * 本体とバージョンの違うサイト全体のダンプに、適用済みのマイグレーションの記録が無ければ（1.2 系以前のダンプ）、戻す前の DB の記録を消す。
+     * 残すと、戻した古い表が適用済みとみなされ、アップデートで新しい形にならない。
+     * 一部の表だけのダンプでは消さない。戻していない表は変換が済んでいて、流し直すと二重に変わる（予約の日時から時差を引くなど）
+     */
+    private function forgetStaleMigrations(array $dumpedTables): void
+    {
+        $dumped = array_map('strtolower', $dumpedTables);
+        $records = EvoDbTables::name('migrations');
+        if (in_array(strtolower($records), $dumped, true)
+            || array_diff(array_map('strtolower', array_map([EvoDbTables::class, 'name'], self::CORE_TABLES)), $dumped)
+            || !EvoDbTables::exists($records)
+            || !EvoMigrator::settingsVersionDiffers((new EvoMigrator())->settingsVersion(), EvoMigrator::codeVersion())
+        ) {
+            return;
+        }
+        db()->run('DELETE FROM [+prefix+]migrations');
+        // SET AUTOCOMMIT=0 のダンプでも確定する
+        db()->query('COMMIT', false);
+        evo()->logEvent(0, 1, 'The restored dump has no migration records. Cleared the records so that the next update runs all migrations', 'Backup');
     }
 
     // system_settings が在るときだけ設定を戻してキャッシュを作り直す（無い DB では clearCache() が止まる）
