@@ -86,8 +86,11 @@ PHP;
             'modified but same version' => ['snippets/ditto', $found(['same', 'modified']), 'same'],
             'past body of another version' => [$plugin, $found(['old', 'past']), 'update'],
             'current body of another version' => ['snippets/ditto', $found(['old', 'current']), 'update'],
-            'two enabled plugins' => [$plugin, $found(['old', 'modified'], ['enabled' => 2]), 'update'],
-            'enabled plugin of a legacy name' => [$plugin, $found(['old', 'modified'], ['legacy' => 1]), 'update'],
+            'two enabled plugins' => [$plugin, $found(['same', 'current'], ['enabled' => 2]), 'update'],
+            'two enabled plugins, modified' => [$plugin, $found(['same', 'modified'], ['enabled' => 2]), 'user_modified'],
+            'enabled plugin of a legacy name' => [$plugin, $found(['same', 'current'], ['legacy' => 1]), 'update'],
+            'enabled plugin of a legacy name, modified' => [$plugin, $found(['same', 'modified'], ['legacy' => 1]), 'user_modified'],
+            'only a plugin of a legacy name' => [$plugin, $found(null, ['legacy' => 1]), 'update'],
             'disabled plugin' => [$plugin, $found(null, ['disabled' => 1]), 'user_disabled'],
             'trashed plugin' => [$plugin, $found(null, ['trashed' => ['disabled' => false]]), 'user_trashed'],
             'trashed disabled plugin with a disabled copy' => [$plugin, $found(null, ['disabled' => 1, 'trashed' => ['disabled' => true]]), 'user_disabled'],
@@ -104,6 +107,92 @@ PHP;
             'row' => ['version' => '0.0.1', 'snippet' => 'return 1;'],
             'enabled' => 0, 'disabled' => 0, 'legacy' => 0, 'trashed' => null,
         ]));
+    }
+
+    public function testFileRowIgnoresTheCodeColumnWhenPlanning(): void
+    {
+        $manifest = self::bundled('snippets/ditto');
+
+        $this->assertSame('update', self::status($manifest, [
+            'row' => ['version' => '0.0.1', 'body_source' => 'file', 'snippet' => 'return 1;'],
+            'enabled' => 0, 'disabled' => 0, 'legacy' => 0, 'trashed' => null,
+        ]));
+    }
+
+    public function testInstallerKeepsTheCodeColumnOfAnExistingBundledRow(): void
+    {
+        $bundled = self::bundled('snippets/ditto');
+        $fields = static function (EvoElementManifest $manifest, ?array $row): array {
+            $method = new ReflectionMethod(EvoElementInstaller::class, 'bodyFields');
+            if (PHP_VERSION_ID < 80100) {
+                $method->setAccessible(true);
+            }
+            return $method->invoke(null, 'snippet', 'new code', $manifest, $row);
+        };
+
+        $this->assertSame(['body_source' => 'file', 'snippet' => 'new code'], $fields($bundled, null));
+        $this->assertSame(['body_source' => 'file'], $fields($bundled, ['body_source' => 'db']));
+        $this->assertSame(['body_source' => 'file'], $fields($bundled, ['body_source' => 'file']));
+        $this->assertSame(
+            ['snippet' => 'new code', 'body_source' => 'db'],
+            $fields(self::manifest('local/foo', 'snippet'), ['body_source' => 'file'])
+        );
+    }
+
+    public function testEditingStartsFromTheBundledBodyWhenTheColumnIsEmptyOrPast(): void
+    {
+        $manifest = self::bundled('snippets/ditto');
+        $starts = static function (string $column) use ($manifest): bool {
+            $method = new ReflectionMethod(EvoElementBody::class, 'startsFromBundledBody');
+            if (PHP_VERSION_ID < 80100) {
+                $method->setAccessible(true);
+            }
+            return $method->invoke(null, $manifest, $column);
+        };
+
+        $this->assertTrue($starts(''));
+        $this->assertTrue($starts("\n"));
+        $this->assertFalse($starts((string) $manifest->body()));
+        $this->assertFalse($starts('return 1;'));
+    }
+
+    public function testCodeOfADatabaseRowIsTheColumn(): void
+    {
+        $this->assertSame('return 2;', EvoElementBody::code('plugin', ['plugincode' => 'return 2;']));
+        $this->assertSame('return 3;', EvoElementBody::code('snippet', ['body_source' => 'db', 'snippet' => 'return 3;']));
+        $this->assertNull(EvoElementBody::code('module', ['body_source' => 'db', 'modulecode' => null]));
+    }
+
+    /**
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     */
+    public function testCodeOfAFileRowIncludesTheBundledFile(): void
+    {
+        define('MODX_BASE_PATH', dirname(__DIR__, 2) . '/');
+        $row = ['body_source' => 'file', 'snippet' => 'return 2;', 'manifest_path' => 'assets/snippets/ditto/manifest.json'];
+
+        $this->assertSame(
+            "return evo()->canRunElementFile('assets/snippets/ditto/snippet.php')"
+                . " ? evo()->elementFileResult(include MODX_BASE_PATH . 'assets/snippets/ditto/snippet.php') : '';",
+            EvoElementBody::code('snippet', $row)
+        );
+        // 読めない manifest.json では、DB の本体で代わりに動かさない
+        $row['manifest_path'] = 'assets/snippets/none/manifest.json';
+        $this->assertSame("return '';", EvoElementBody::code('snippet', $row));
+    }
+
+    public function testIncludeWithoutReturnGivesNoOutput(): void
+    {
+        require_once dirname(__DIR__, 2) . '/manager/includes/traits/document.parser.element-exec.trait.php';
+        $parser = new class {
+            use DocumentParserElementExecTrait;
+        };
+
+        $this->assertNull($parser->elementFileResult(1));
+        foreach (['1', '', 0, false, true, null, ['a']] as $value) {
+            $this->assertSame($value, $parser->elementFileResult($value));
+        }
     }
 
     private static function manifest(string $name, string $type): EvoElementManifest

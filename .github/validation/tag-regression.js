@@ -41,6 +41,8 @@ const PROBE_INTERVAL_MS = 250;
 // ケースの文書に書ける項目（ほかの列は seed() が決める）。menuindex は整数、ほかは文字列
 const DOC_FIELDS = ['pagetitle', 'longtitle', 'description', 'introtext', 'content', 'menuindex'];
 const DOC_KEYS = [...DOC_FIELDS, 'template', 'tv', 'cacheable'];
+// テンプレート変数をオブジェクトで書くときの項目（文字列で書くと、型 text の既定値）
+const TV_KEYS = ['type', 'default_text', 'display', 'display_params'];
 // 本体が古いログを自動で消したときの記録（1 日 1 回、たまたま当たった要求に付く）。ケースの出力ではないので数えない
 const LOG_IGNORED_MESSAGE = 'Automatically cleared old system logs';
 
@@ -116,7 +118,9 @@ function collectElements(fixtures) {
                 if (name in elements[kind]) {
                     throw new FixtureError(`${file}: ${kind} の名前 ${name} が重複している`);
                 }
-                if (typeof value !== 'string') {
+                if (kind === 'tvs' && typeof value === 'object') {
+                    checkTv(`${file}: tvs の ${name}`, value);
+                } else if (typeof value !== 'string') {
                     throw new FixtureError(`${file}: ${kind} の ${name} が文字列でない`);
                 }
                 elements[kind][name] = value;
@@ -124,6 +128,15 @@ function collectElements(fixtures) {
         }
     }
     return elements;
+}
+
+// テンプレート変数をオブジェクトで書くときは、決まった項目の文字列だけを許す
+function checkTv(label, tv) {
+    const ok = tv !== null && !Array.isArray(tv)
+        && Object.entries(tv).every(([key, value]) => TV_KEYS.includes(key) && typeof value === 'string');
+    if (!ok) {
+        throw new FixtureError(`${label} に書けるのは ${TV_KEYS.join('・')}（値は文字列）`);
+    }
 }
 
 // 文書の項目の型を確かめる（違う型のまま DB に入れると、意図と違う値で流れる）
@@ -267,8 +280,9 @@ function seed(elements, cases) {
     for (const [name, snippet] of Object.entries(elements.snippets)) {
         statements.push(insert('site_snippets', { name, snippet }));
     }
-    for (const [name, defaultText] of Object.entries(elements.tvs)) {
-        statements.push(insert('site_tmplvars', { name, caption: name, type: 'text', default_text: defaultText }));
+    for (const [name, value] of Object.entries(elements.tvs)) {
+        const tv = typeof value === 'string' ? { default_text: value } : value;
+        statements.push(insert('site_tmplvars', { name, caption: name, type: 'text', ...tv }));
     }
     for (const [name, value] of Object.entries(elements.settings)) {
         statements.push(insert('system_settings', { setting_name: name, setting_value: value }));
@@ -480,7 +494,11 @@ function agentOf(runId, testCase, pass) {
 
 async function fetchCase(runId, testCase, pass) {
     const res = await fetch(`${config.base}/index.php?id=${testCase.ids.self}`, {
-        headers: { 'Accept-Language': 'ja', 'User-Agent': agentOf(runId, testCase, pass) },
+        headers: {
+            'Accept-Language': 'ja',
+            'User-Agent': agentOf(runId, testCase, pass),
+            ...(testCase.spec.referer ? { Referer: testCase.spec.referer } : {}),
+        },
         redirect: 'manual',
         signal: AbortSignal.timeout(120000),
     });

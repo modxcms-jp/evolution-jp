@@ -3,13 +3,13 @@
 require_once __DIR__ . '/document_revision.class.inc.php';
 
 /**
- * 変更履歴のタブ・一覧・比較（a=153）に出す中身を作る。
+ * 変更履歴のタブ・一覧・比較（a=154）に出す中身を作る。
  * 今の利用者が変えられない TV は、名前も値も、変わったことも渡さない。状態を持たない静的クラス。
  */
 final class EvoDocumentRevisionView
 {
     /** 画面の番号 */
-    public const SCREEN = 153;
+    public const SCREEN = 154;
 
     private const LABELS = [
         'template' => 'template',

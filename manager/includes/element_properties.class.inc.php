@@ -825,7 +825,7 @@ final class EvoElementProperties
      *
      * @throws EvoElementManifestException
      */
-    private static function manifest(string $path, ?string $basePath): EvoElementManifest
+    public static function manifest(string $path, ?string $basePath = null): EvoElementManifest
     {
         $key = ($basePath ?? '') . "\0" . $path;
         if (!array_key_exists($key, self::$manifests)) {

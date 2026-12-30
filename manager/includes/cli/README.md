@@ -40,6 +40,7 @@ php evo.php api-token:list --user=1
 php evo.php api-token:issue --user=1 --name=batch --days=90
 php evo.php api-token:revoke --id=1
 php evo.php user:password admin
+php evo.php element:body snippet --name=TopicPath --source=db
 php evo.php db:console
 php evo.php make:command cache:clear
 php evo.php install --admin-user=admin --admin-email=admin@example.com --base-url=/
@@ -234,7 +235,7 @@ php evo.php make:migration add_example_column
 - バックアップ: DB は、管理画面のバックアップ管理と同じ形のスナップショット `pre-upgrade-...` に取ります。`--driver=mysqldump`（既定）は `mysqldump` が要ります。無い環境では、確認の前に止まるので、`--driver=php` を付けてください。ファイルは `temp/upgrade/<名前>/backup/` に取ります。
 - サイトのファイル一式の zip（`--backup-zip`）: 付けたときだけ、確認のあと、DB のスナップショットより前に `temp/upgrade/<名前>/site-files-<今の版>.zip` を作ります。手元に残す、差し替える前のファイル一式です（zip の中は、配布 zip と同じくサイトのフォルダーからの相対パスで、上にフォルダーを置きません。ファイルの権限も入ります）。作った zip の権限は `0600` にします（変えられなければ警告して続けます）。
   - 戻すときは、下の「途中で強制終了したとき」の `backup/` の手順を正とします。zip から戻すときは、先に今の `manager/includes/config.inc.php`（と、あれば `manager/includes/extra.config.php`・`manager/includes/controls/phpmailer/config.inc.php`）を取り出しておき、`manager/`（と `install/`）を消してから zip の中身を置き、取り出したファイルを同じ場所へ戻します（zip には入っていません。`system:upgrade` はこれらを差し替えずに引き継ぐので、今のものがそのまま使えます）。上書きするだけだと、新しい版にだけあるファイル（マイグレーションなど）が残り、古いコードで動かしたときにアップデート待ちになるためです。DB はスナップショットから戻します。
-  - 入れないもの: `temp/`、`content/`、`assets/cache/`（古い版のキャッシュの置き場所）、ファイルピッカーの置き場所（`rb_base_dir`）と `assets/` の下の `images/`・`media/`・`files/`、DB のスナップショットの置き場所（`snapshot_path`・`temp/backup/`・`assets/backup/`）、パスワードの入る設定のファイル（`manager/includes/config.inc.php`・`manager/includes/extra.config.php`・`manager/includes/controls/phpmailer/config.inc.php`・サイトの直下の `.env`。一覧は `UPGRADE_BACKUP_SECRET_FILES`）。サイトの外を指す設定は見ません。確認の画面に、入れないもののうちサイトにあるものと、ファイルの数・圧縮前の大きさを出します。
+  - 入れないもの: `temp/`、`content/`、`assets/cache/`（古い版のキャッシュの置き場所）、ファイルピッカーの置き場所（`rb_base_dir`）と `assets/` の下の `images/`・`media/`・`files/`、DB のスナップショットの置き場所（`snapshot_path`・`temp/backup/`・`assets/backup/`）、パスワードの入る設定のファイル（`manager/includes/config.inc.php`・`manager/includes/extra.config.php`・`manager/includes/controls/phpmailer/config.inc.php`・サイトの直下の `.env`。一覧は `EvoUpgradeBackupZip::SECRET_FILES`）。サイトの外を指す設定は見ません。確認の画面に、入れないもののうちサイトにあるものと、ファイルの数・圧縮前の大きさを出します。
   - シンボリックリンク（と、ふつうのファイルでないもの）はたどらず、入れません。あれば件数と先頭の 20 件を警告に出して続けます。
   - 次のときは、確認の前に、何も変えずに終了コード 1 で止まります: `zip` 拡張が無い、読めないファイル・フォルダーがある（先頭の 20 件を出します）、空きが足りない。作っている最中に失敗したとき（書けない、空きが尽きたなど）も、DB のスナップショットを取らず、差し替えに進まずに終了コード 1 で止まり、作業用のディレクトリは消えます。
   - zip には、パスワードの入る設定のファイルは入れません。PHP のソースと、利用者が置いたファイル（`manager/.htpasswd` など）は入るので、推測できないフォルダーの名前とファイルの権限で守り、`.htaccess` を前提にしません（[`assets/docs/file-storage.md`](../../../assets/docs/file-storage.md) の決まり 5）。確認の画面・完了時・`migrate` の失敗時に、取り出したらサーバーから消すよう案内します。新しい版が無いとき（`Already up to date`）や、差し替えの前に止まったときは作りません。
@@ -295,6 +296,7 @@ php evo.php make:migration add_example_column
 システムログは、システム設定「システムログの保存日数」（`system_log_keep_days`。セキュリティタブの「エラー」。既定 90 日、0 で消さない）に従って、本体が自動でも古いファイルを消します。日付が変わって最初のログを書いたあとに 1 日 1 回、`log:clear --keep-days=N` と同じ処理で消します（cron は要りません）。同時の要求で重ならないよう、`temp/logs/system/.purged-YYYY-MM-DD` という目印のファイルを作れた要求だけが片付け、前の日の目印は消します。目印を先に作るので、失敗した日は翌日まで再試行しません（翌日に続きから消します）。アップデーター（`install/`）の中では片付けません。片付けに失敗してもログの書き込みは止めません。ファイル単位の失敗は次の記録に含め、それ以外の例外は PHP のエラーログに出ます。消したもの・失敗があったときだけ、システムログに「Automatically cleared old system logs」（context に `auto: true`）を 1 件残します。
 `login:history` は、管理画面へのログインの記録（ログイン履歴。表 `manager_login_log`）を新しい順に表示します。`--user=<ID>`・`--username=<名前>`・`--ip=<IP>`・`--result=success|failure` で絞り込み（画面「ログイン履歴」と同じ条件）、`--limit=N`（既定 20、1〜1000）で件数を決め、`--json` で 1 行 1 件の JSON にします。名前とブラウザーの情報の制御文字は `?` に置き換えて表示します。0 件のときは `(no login history)` です。`login:places --user=<ID>` は、そのユーザーのログインに成功した IP アドレスごとの初回・最終・回数を、最終の新しい順に表示します（`--user` は必須。`--limit=N` の既定は 20）。どちらも、アップデーターを実行する前で表がないときは、案内を標準エラーに表示して終了コード 1 になります。
 `api-token:list [--user=ID]` は、API トークンの ID・ユーザー・名前・発行・最後の使用・期限を新しい順に表示します（値は表示しません。0 件のときは `(no API tokens)`）。`api-token:issue --user=ID --name=NAME [--days=30|90|365|0]` は、そのユーザーのトークンを 1 つ発行します（`--days` の既定は 365、0 は無期限。名前は 1〜100 文字）。標準出力は値の 1 行だけで、値は 2 度と表示できません（知らせは標準エラー）。ユーザーが無いときと、ロールに「API トークンの発行」が無いときは、発行せずに終了コード 1 です。`api-token:revoke --id=ID` は 1 つ取り消し、無い ID は終了コード 1 です。発行と取り消しはシステムログに残ります。3 つとも、アップデーターを実行する前で表がないときは、案内を標準エラーに表示して終了コード 1 になります。
+`element:body <snippet|plugin|module> (--name=名前 | --id=ID) [--source=file|db]` は、同梱の要素の本体を、同梱のファイル（`file`）とこのサイトの DB（`db`）のどちらから実行するかを切り替えます。編集画面の「カスタマイズする」「標準のコードに戻す」と同じ処理です。`--source` を省くと、今の状態だけを表示します。同梱の要素でないとき、要素が無いとき、同梱のファイルを読めないとき、同じ名前の要素が 2 つ以上あるとき（`--id` で指定してください）は、何も変えずに終了コード 1 です。
 `user:password <ログイン名>` は、管理ユーザーのパスワードを設定し直します（`--help` で使い方を表示します）。ログイン名の照合はログイン画面と同じで、メールアドレスでも指定できます。SSH などでサーバーのコマンドを使えるときの復旧の方法です。Web ユーザーは対象外です（管理画面で変えます）。
 - パスワードは引数で受けません（シェルの履歴やプロセスの一覧に残るため）。
   - 端末（STDIN が対話）で動かす: 表示せずに 2 回聞きます。手で動かすときはこれを使います。

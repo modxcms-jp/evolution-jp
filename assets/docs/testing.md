@@ -67,7 +67,7 @@ docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/w -w /w php:7.4-cli vendor/bin
 ### 置き場所
 
 - `.github/validation/tag-regression.js`: 流すスクリプト
-- `.github/validation/tag-regression/*.json`: フィクスチャ。題材ごとに 1 ファイル（`pairing.json`: 記号の組み方、`cycle-modifier.json`・`cycle-plain.json`: 循環、`conditional.json`: 条件分岐の中のタグ、`placeholder-swap.json`: プレースホルダーの入れ替え、`modifier.json`: 修飾子、`modifier-builtin.json`: 組み込みと独自の修飾子の出力、`modifier-notice.json`: 独自の修飾子の中で PHP の通知が出たときの出力、`filter-api.json`: 修飾子を PHP から使う `evo()->filter()`、`eform.json`: eForm のスニペット、`language-param.json`: Ditto・eForm の &language、`datagrid.json`: 修飾子 :datagrid の件数）
+- `.github/validation/tag-regression/*.json`: フィクスチャ。題材ごとに 1 ファイル（`pairing.json`: 記号の組み方、`cycle-modifier.json`・`cycle-plain.json`: 循環、`conditional.json`: 条件分岐の中のタグ、`placeholder-swap.json`: プレースホルダーの入れ替え、`modifier.json`: 修飾子、`modifier-builtin.json`: 組み込みと独自の修飾子の出力、`modifier-notice.json`: 独自の修飾子の中で PHP の通知が出たときの出力、`filter-api.json`: 修飾子を PHP から使う `evo()->filter()`、`eform.json`: eForm のスニペット、`language-param.json`: Ditto・eForm の &language、`datagrid.json`: 修飾子 :datagrid の件数、`server-value.json`: 起動時に整える `$_SERVER` の値）
 
 ### いつ流すか
 
@@ -126,9 +126,10 @@ node .github/validation/tag-regression.js --clean
 }
 ```
 
-- `templates`・`chunks`・`snippets`・`tvs`（値は既定値）・`settings` は、すべてのファイルのものを 1 つのサイトに入れる。名前は `tagreg_` で始め、ファイルをまたいで重ならないようにする（ファイルごとに `tagreg_p_` のような接頭辞を決めている）。スニペットは `<?php` を付けない PHP のコード。テンプレート変数は、フィクスチャのすべてのテンプレートに割り当てる
+- `templates`・`chunks`・`snippets`・`tvs`（値は型 text の既定値の文字列。型や出力ウィジェットを指定するときは `type`・`default_text`・`display`・`display_params` を持つオブジェクト。例は `tv-select.json`）・`settings` は、すべてのファイルのものを 1 つのサイトに入れる。名前は `tagreg_` で始め、ファイルをまたいで重ならないようにする（ファイルごとに `tagreg_p_` のような接頭辞を決めている）。スニペットは `<?php` を付けない PHP のコード。テンプレート変数は、フィクスチャのすべてのテンプレートに割り当てる
 - ケースの `name` は、英小文字・数字・ハイフンで書く（リクエストの User-Agent に入れて、システムログの行と突き合わせる）
 - 1 ケースは 1 つの文書（`doc`）。書ける項目は `content`・`pagetitle`・`longtitle`・`description`・`introtext`（文字列）、`menuindex`（整数）、`template`（フィクスチャのテンプレートの名前）、`tv`（テンプレート変数の名前と値）、`cacheable`（`0` でキャッシュしない文書。書かなければキャッシュする）。型が違う・ほかの項目があるときは、流す前に止まる
+- ケースに `referer` を書くと、その値をリクエストの Referer にして取る（`doc` の外に書く。ASCII の文字だけ）
 - `pagetitle` を書かないと、`<ファイル名>/<name> <文書のキー>`（例: `cycle-plain/content-self self`）が入る。`[*pagetitle*]` の出力を比べるケースでは、`pagetitle` を書く
 - ほかの文書が要るときは、`docs` にキーを付けて書く（`"docs": { "b": { "content": "…" } }`）。文書の値の中の `%id:self%`・`%id:b%` は、その文書の id に置き換わる
 - 比べるのは、テンプレートに書いた目印 `<!--tagreg:begin-->` と `<!--tagreg:end-->` の間の断片。`template` を書かないケースは、本文だけを目印で囲んだテンプレート（`tagreg_default`）を使う。テンプレートを足すときは、目印を自分で書く
@@ -190,6 +191,25 @@ docker exec -w /var/www/html <名前>-app php .github/validation/draft-migration
 ```
 docker exec -w /var/www/html <名前>-app php .github/validation/restore-migrations.php
 ```
+
+## `system:upgrade` の場面ごとの比較（ファイルと DB）
+
+`.github/validation/system-upgrade-scenarios.sh` は、`php evo.php system:upgrade` の成功・失敗・巻き戻し・中断を場面ごとに流し、出力・終了コード・残るファイル・DB を書き出す。`system:upgrade` の処理を移す・分け直すときに、変更の前と後で流して、動きが変わっていないことを確かめる。CI では流さない。
+
+場面ごとにサイトを消して作り直すので、使い捨ての clone で流す（用意のしかたと引数は、スクリプトの先頭のコメント）。
+
+```
+bash .github/validation/system-upgrade-scenarios.sh <サイト> <名前> <作業用>/before --fetch
+git -C <サイト> checkout --detach <変更後のコミット>
+bash .github/validation/system-upgrade-scenarios.sh <サイト> <名前> <作業用>/after --fetch
+diff -r <作業用>/before <作業用>/after
+```
+
+- 差が無ければ、動きは同じ。期待と違う場面があれば NG を出して終了コード 1
+- 1 回は 5 分ほど。ほかの処理が動いていると延びる
+- `--fetch` は GitHub から取得する場面も流す。途中でリリースが増えると結果が変わるので、そのときは before から流し直す
+- 信号の場面は、差し替えの途中でプロセスを止めて信号を送る。pcntl を足した使い捨てのイメージ `<名前>-pcntl` を作る。使い終わったら `docker image ls <名前>-pcntl` で出るタグを `docker image rm` で消す
+- PHP の版を替えて流すときは、app コンテナをその版で作り直す（`.claude/skills/adaptive-validation-runner/references/environment.md` の「ほかの PHP の版で検証するとき」）
 
 ## 表示の速さの計測
 

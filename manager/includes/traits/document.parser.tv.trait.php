@@ -240,7 +240,11 @@ trait DocumentParserTvTrait
                     }
                     $values[$i] = $this->ProcessTVCommand($v, $name, $docid, $src);
                 }
-                $value = implode('||', $values);
+                // 値が @SELECT だけなら、結果のまま出力ウィジェットへ渡す（ほかの型と同じ。列の区切りを保つ）。
+                // ほかの値と並ぶときは、文字列にしてからつなぐ
+                $value = count($values) === 1 && db()->isResult($values[0])
+                    ? $values[0]
+                    : implode('||', array_map([$this, 'parseInput'], $values));
                 break;
             default:
                 $src = 'docform';
@@ -519,7 +523,8 @@ trait DocumentParserTvTrait
             $rows = [];
             db()->numFields($src);
             while ($cols = db()->getRow($src, 'num')) {
-                $rows[] = ($columns) ? $cols : implode(' ', $cols);
+                // 文字列で返すときは、行の中の列を空白でつなぐ。配列で返すときは、$columns で列の配列のままにする
+                $rows[] = ($type === 'array' && $columns) ? $cols : implode(' ', $cols);
             }
             return ($type == 'array') ? $rows : implode($delim, $rows);
         }
@@ -667,12 +672,18 @@ trait DocumentParserTvTrait
         }
 
         $result = db()->select(
-            'snippet',
+            '*',
             '[+prefix+]site_snippets',
             sprintf("name='input:%s'", $field_type)
         );
         if (db()->count($result) == 1) {
-            return eval(db()->getValue($result));
+            require_once MODX_CORE_PATH . 'element_body.class.inc.php';
+            $row = db()->getRow($result);
+            // 読めない manifest.json の 'file' の行は動かさず、下の標準の入力欄で値を保つ
+            if (!EvoElementBody::isFileRow($row) || $this->runtimeProperties($row) !== null) {
+                return eval(EvoElementBody::code('snippet', $row));
+            }
+            $this->refuseElement('snippet', $row['name'], $row);
         }
 
         return sprintf(

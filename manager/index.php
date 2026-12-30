@@ -568,6 +568,9 @@ switch (manager()->action) {
     case 137: // generate manifest.json of an element
         include_once($prc_path . 'element/generate_manifest.processor.php');
         break;
+    case 153: // 同梱の要素の本体の、ファイルと DB の切り替え
+        include_once($prc_path . 'element/element_body.processor.php');
+        break;
     case 64: // get the Recycle bin emptier
         include_once($prc_path . 'document/remove_content.processor.php');
         break;
@@ -614,7 +617,7 @@ switch (manager()->action) {
     case 152: // API トークンの発行と取り消し
         include_once($prc_path . 'permission/api_token.processor.php');
         break;
-    case 153: // リソースの変更履歴のタブの中身（一覧と比較）
+    case 154: // リソースの変更履歴のタブの中身（一覧と比較）
         include_once($action_path . 'document/document_revisions.static.php');
         break;
     case 143: // カテゴリー一覧（名前の変更・削除）

@@ -59,7 +59,7 @@ TV の割り当てを変えると、中身を変えていない文書でも、�
 編集画面（a=27）とリソース情報（a=3）の「変更履歴」のタブに一覧を置き、比較は `EvoDialog` で開く。タブは `EvoDocumentRevisionView::tabHtml()` が出し、動きは `manager/media/script/revision-history.js` が持つ。
 
 - 画面を移らない。入力中の内容と編集中の印を残すため
-- 中身は a=153 が返す（`rev` が無ければ一覧の HTML、あれば比較の JSON）。`ManagerAPI::PANE_KEEPING_ACTIONS` に入れてあるので、`active_users` の行（編集中の印）を置き換えない
+- 中身は a=154 が返す（`rev` が無ければ一覧の HTML、あれば比較の JSON）。`ManagerAPI::PANE_KEEPING_ACTIONS` に入れてあるので、`active_users` の行（編集中の印）を置き換えない
 - 編集画面を開くときは件数だけを数える。一覧はタブが初めて見えたとき、jsdiff は初めて比べるときに読む
 - 比較のダイアログは `<form>` の外にある。中の欄は、保存する値にも未保存の判定にも入らない
 - 比べるのは保存済みの内容。入力中なら、入力中の内容が比較に入らないことを示す

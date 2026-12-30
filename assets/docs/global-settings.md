@@ -89,7 +89,7 @@ user・profile の描き方（システム設定との違い）:
 | タブの id | タブ名（言語キー） | 小見出し（`settings_section_*`） | 末尾のイベント |
 | --- | --- | --- | --- |
 | `settingsTabUser` | ユーザー（`settings_users`）。管理ユーザーの新規（`a=11`）と編集（`a=12`）、Web ユーザーの新規（`a=87`）と編集（`a=88`）の画面だけ。プロフィールとシステム設定には出ない | なし | |
-| `settingsTabSite` | サイト（`settings_site`） | 基本・URL・特別なページ・文字コードと時刻 | `OnSiteSettingsRender` |
+| `settingsTabSite` | サイト（`settings_site`） | 基本・URL・特別なページ・文字コードと時刻・API | `OnSiteSettingsRender` |
 | `settingsTabResources` | リソース（`settings_resources`） | 新しいリソースの初期値・作成と編集 | |
 | `settingsTabCache` | キャッシュ（`settings_cache`） | なし | |
 | `settingsTabFurls` | フレンドリーURL（`settings_furls`） | なし | `OnFriendlyURLSettingsRender` |

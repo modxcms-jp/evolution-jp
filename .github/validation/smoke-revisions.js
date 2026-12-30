@@ -68,7 +68,7 @@ async function checkRevisions(browser, check) {
     }
 }
 
-// 編集画面とリソース情報の「変更履歴」のタブ（中身は a=153）
+// 編集画面とリソース情報の「変更履歴」のタブ（中身は a=154）
 async function checkScreen(browser, page, check, id, edit) {
     const template = sql(`SELECT template FROM ${t('site_content')} WHERE id=${id}`);
     const tvs = ['smokeRevOpen', 'smokeRevSecret'].map(name => {
@@ -79,7 +79,7 @@ async function checkScreen(browser, page, check, id, edit) {
     });
     const udperms = sql(`SELECT setting_value FROM ${t('system_settings')} WHERE setting_name='use_udperms'`);
     const setUdperms = value => sql(`REPLACE INTO ${t('system_settings')} (setting_name, setting_value) VALUES ('use_udperms', '${value}')`);
-    const screen = `${config.manager}index.php?a=153&id=${id}`;
+    const screen = `${config.manager}index.php?a=154&id=${id}`;
     const userId = 99902;
     let editor;
     try {
@@ -196,7 +196,7 @@ async function checkScreen(browser, page, check, id, edit) {
         const deleted = await own(`${screen}&rev=${latest}&with=previous`);
         check('変更履歴の権限: 削除されたテンプレート変数は、変わったことだけを示す',
             deleted.includes('"hasDeletedTmplvar":true') && !deleted.includes('smokeOpenValue'));
-        const other = await own(`${config.manager}index.php?a=153&id=1&rev=${latest}`);
+        const other = await own(`${config.manager}index.php?a=154&id=1&rev=${latest}`);
         check('変更履歴の権限: ほかの文書の履歴の ID では開かない', !/"items"|smokeOpenValue/.test(other));
     } finally {
         if (editor) {

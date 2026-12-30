@@ -4503,10 +4503,11 @@ function updateRecord(tags) {
             }
         }
 
-        // 2-12. API トークン。管理画面で発行した値で /api/v1/me を呼べて、セッションは始めず、取り消すと 401
+        // 2-12. API トークン。管理画面で発行した値で /api/v1/me と管理画面のユーザー向けのリソースの API を呼べて、セッションは始めず、取り消すと 401
         {
             const t = name => `${config.tablePrefix}${name}`;
             const tokenName = 'smoke api';
+            const draftId = 99980;
             const before = sql(`SELECT setting_value FROM ${t('system_settings')} WHERE setting_name='api_enabled'`);
             const me = async token => {
                 const res = await fetch(config.base + '/api/v1/me', { headers: { 'X-Api-Token': token } });
@@ -4527,6 +4528,37 @@ function updateRecord(tags) {
                     accepted.status === 200 && accepted.cookie === null && accepted.body.username === config.adminUser,
                     JSON.stringify(accepted));
 
+                sql(`INSERT INTO ${t('site_content')} (id, pagetitle, alias, published, template, content) VALUES
+                    (${draftId}, 'smoke api manager', 'smoke-api-manager', 0, 0, '<p>[*pagetitle*]</p>')`);
+                const read = async (path, headers) => {
+                    const res = await fetch(config.base + '/api/v1/manager/documents' + path, { headers });
+                    return {
+                        status: res.status, cookie: res.headers.get('set-cookie'), cache: res.headers.get('cache-control'),
+                        cors: res.headers.get('access-control-allow-origin'), body: await res.json(),
+                    };
+                };
+                const one = await read(`/${draftId}`, { 'X-Api-Token': token });
+                const list = await read('?published=0&sort=-id&per_page=100', { 'X-Api-Token': token });
+                check('管理画面のユーザー向けの API: 未公開の文書を、タグを展開せずに 1 件と一覧で読める',
+                    one.status === 200 && one.body.content === '<p>[*pagetitle*]</p>' && one.body.published === false
+                    && list.status === 200 && (list.body.items || []).some(item => item.id === draftId)
+                    && [one, list].every(res => res.cookie === null && res.cache === 'no-store' && res.cors === null),
+                    JSON.stringify({ one, list }));
+                const anonymous = [await read('', {}), await read(`/${draftId}`, {})];
+                check('管理画面のユーザー向けの API: トークンが無ければ 401',
+                    anonymous.every(res => res.status === 401 && res.body.error.code === 'unauthorized'),
+                    JSON.stringify(anonymous));
+
+                sql(`INSERT INTO ${t('user_settings')} (user, setting_name, setting_value)
+                    SELECT id, 'allow_manager_access', '0' FROM ${t('manager_users')} WHERE username='${config.adminUser}'`);
+                const locked = [await me(token), await read(`/${draftId}`, { 'X-Api-Token': token })];
+                sql(`DELETE FROM ${t('user_settings')} WHERE setting_name='allow_manager_access'
+                    AND user=(SELECT id FROM ${t('manager_users')} WHERE username='${config.adminUser}')`);
+                const unlocked = await me(token);
+                check('API トークン: ユーザーの設定で管理画面へのアクセスを止めると 401、戻すと 200',
+                    locked.every(res => res.status === 401 && res.body.error.code === 'unauthorized') && unlocked.status === 200,
+                    JSON.stringify({ locked, unlocked }));
+
                 await issued.locator('.evo-dialog-ok').click();
                 await waitForIdle(page);
                 await page.locator('[data-table="api-tokens"] tr', { hasText: tokenName }).locator('a[data-evo-post]').click();
@@ -4536,8 +4568,74 @@ function updateRecord(tags) {
                 check('API トークン: 取り消すと 401', revoked.status === 401 && revoked.body.error.code === 'unauthorized',
                     JSON.stringify(revoked));
             } finally {
-                sql(`DELETE FROM ${t('manager_api_tokens')} WHERE name='${tokenName}';
+                sql(`DELETE FROM ${t('user_settings')} WHERE setting_name='allow_manager_access'
+                        AND user=(SELECT id FROM ${t('manager_users')} WHERE username='${config.adminUser}');
+                    DELETE FROM ${t('site_content')} WHERE id=${draftId};
+                    DELETE FROM ${t('manager_api_tokens')} WHERE name='${tokenName}';
                     UPDATE ${t('system_settings')} SET setting_value='${before === '1' ? '1' : '0'}' WHERE setting_name='api_enabled'`);
+                await refreshCache(page);
+            }
+        }
+
+        // 2-13. 公開中のリソースの API。返すのは、ログインしていない人が開ける文書だけ
+        {
+            const t = name => `${config.tablePrefix}${name}`;
+            const ids = { published: 99981, unpublished: 99982, restricted: 99983, expiring: 99984 };
+            // 別のフォルダーに同じ別名の文書がある木。別名のパスを使わないと、パスと別名では見分けられない
+            const tree = { root: 99985, shopA: 99986, shopB: 99987, newsA: 99988, newsB: 99989 };
+            const idList = [...Object.values(ids), ...Object.values(tree)].join(',');
+            const names = ['api_enabled', 'api_public_documents', 'use_alias_path'];
+            const before = names.map(name => [name, sql(`SELECT setting_value FROM ${t('system_settings')} WHERE setting_name='${name}'`)]);
+            const get = async url => {
+                const res = await fetch(config.base + url);
+                return { status: res.status, body: await res.json() };
+            };
+            try {
+                sql(`INSERT INTO ${t('site_content')} (id, pagetitle, alias, published, privateweb, template, content) VALUES
+                    (${ids.published}, 'smoke api published', 'smoke-api-published', 1, 0, 0, '<p>[*pagetitle*]</p>'),
+                    (${ids.unpublished}, 'smoke api unpublished', 'smoke-api-unpublished', 0, 0, 0, ''),
+                    (${ids.restricted}, 'smoke api restricted', 'smoke-api-restricted', 1, 1, 0, '')`);
+                sql(`INSERT INTO ${t('site_content')} (id, parent, isfolder, pagetitle, alias, published, template, content) VALUES
+                    (${tree.root}, 0, 1, 'smoke api tree', 'smoke-api-tree', 1, 0, ''),
+                    (${tree.shopA}, ${tree.root}, 1, 'smoke api shop a', 'smoke-api-shop-a', 1, 0, ''),
+                    (${tree.shopB}, ${tree.root}, 1, 'smoke api shop b', 'smoke-api-shop-b', 1, 0, ''),
+                    (${tree.newsA}, ${tree.shopA}, 0, 'smoke api news a', 'smoke-api-news', 1, 0, ''),
+                    (${tree.newsB}, ${tree.shopB}, 0, 'smoke api news b', 'smoke-api-news', 1, 0, '')`);
+                const expiresAt = Math.floor(Date.now() / 1000) + 15;
+                sql(`INSERT INTO ${t('site_content')} (id, pagetitle, alias, published, unpub_date, template, content) VALUES
+                    (${ids.expiring}, 'smoke api expiring', 'smoke-api-expiring', 1, ${expiresAt}, 0, '')`);
+                sql(`REPLACE INTO ${t('system_settings')} (setting_name, setting_value) VALUES ('api_enabled', '1'), ('api_public_documents', '1'), ('use_alias_path', '0')`);
+                await refreshCache(page);
+                // 公開終了日を過ぎたあと、公開側のページを開く前に API を読む
+                await sleep(Math.max(0, (expiresAt + 2) * 1000 - Date.now()));
+
+                const list = await get('/api/v1/documents?per_page=100&sort=-id');
+                const listed = (list.body.items || []).map(item => item.id).filter(id => Object.values(ids).includes(id));
+                const total = Number(sql(`SELECT COUNT(*) FROM ${t('site_content')} WHERE published=1 AND deleted=0 AND privateweb=0`));
+                check('公開の読み取り API: 一覧と total は、公開中で閲覧を制限していない文書だけ（公開終了日を過ぎた文書も含まない）',
+                    list.status === 200 && list.body.total === total && JSON.stringify(listed) === JSON.stringify([ids.published]),
+                    JSON.stringify({ status: list.status, total: list.body.total, expected: total, listed }));
+
+                const one = await get(`/api/v1/documents/${ids.published}`);
+                const hidden = [await get(`/api/v1/documents/${ids.unpublished}`), await get(`/api/v1/documents/${ids.restricted}`)];
+                check('公開の読み取り API: 1 件は本文を展開して返し、未公開と閲覧制限は同じ 404',
+                    one.status === 200 && one.body.content === '<p>smoke api published</p>'
+                    && hidden.every(res => res.status === 404 && res.body.error.code === 'document_not_found'),
+                    JSON.stringify({ one, hidden }));
+
+                const below = await get(`/api/v1/documents?parent=${tree.root}&depth=2&sort=id`);
+                const belowIds = (below.body.items || []).map(item => item.id);
+                check('公開の読み取り API: depth の一覧は、別のフォルダーに同じ別名の文書があっても両方返す',
+                    below.status === 200 && below.body.total === 4
+                    && JSON.stringify(belowIds) === JSON.stringify([tree.shopA, tree.shopB, tree.newsA, tree.newsB]),
+                    JSON.stringify({ status: below.status, total: below.body.total, belowIds }));
+            } finally {
+                sql(`DELETE FROM ${t('site_content')} WHERE id IN (${idList})`);
+                for (const [name, value] of before) {
+                    sql(value === ''
+                        ? `DELETE FROM ${t('system_settings')} WHERE setting_name='${name}'`
+                        : `UPDATE ${t('system_settings')} SET setting_value='${value}' WHERE setting_name='${name}'`);
+                }
                 await refreshCache(page);
             }
         }
