@@ -72,7 +72,9 @@ final class SystemUpgradeTest extends TestCase
 
         $upgrade = new EvoSystemUpgrade($this->dir . '/site/');
         $workDir = new ReflectionProperty($upgrade, 'workDir');
-        $workDir->setAccessible(true);
+        if (PHP_VERSION_ID < 80100) {
+            $workDir->setAccessible(true);
+        }
         $workDir->setValue($upgrade, $this->dir . '/site/temp/upgrade/work');
         return $upgrade;
     }
@@ -141,7 +143,9 @@ final class SystemUpgradeTest extends TestCase
     public function testGitHubFailureReasons(Exception $failure, string $reason): void
     {
         $method = new ReflectionMethod(EvoSystemUpgrade::class, 'fromGitHub');
-        $method->setAccessible(true);
+        if (PHP_VERSION_ID < 80100) {
+            $method->setAccessible(true);
+        }
         try {
             $method->invoke(null, static function () use ($failure): void {
                 throw $failure;
