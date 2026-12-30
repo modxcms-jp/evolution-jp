@@ -123,11 +123,26 @@ final class EvoSystemUpgrade
             }
         }
 
-        if (!is_dir($this->root) && !@mkdir($this->root, 0755, true) && !is_dir($this->root)) {
-            throw new EvoUpgradeStop("Cannot create {$this->root}", 'temp_not_writable');
+        if (!is_dir($this->root)) {
+            if (@mkdir($this->root, 0755, true)) {
+                $this->share($this->root);
+            } elseif (!is_dir($this->root)) {
+                throw new EvoUpgradeStop("Cannot create {$this->root}", 'temp_not_writable');
+            }
         }
-        if (!EvoSnapshotStore::protect($this->root)) {
+        $newGuards = array_filter([$this->root . '/index.html', $this->root . '/.htaccess'], static function (string $file): bool {
+            return !is_file($file);
+        });
+        try {
+            $protected = EvoSnapshotStore::protect($this->root);
+        } catch (ErrorException $e) {
+            $protected = false;
+        }
+        if (!$protected) {
             throw new EvoUpgradeStop("Cannot protect {$this->root} (.htaccess and index.html)", 'temp_not_writable');
+        }
+        foreach ($newGuards as $file) {
+            $this->share($file);
         }
         $upgradeDev = @stat($this->root);
         $managerDev = @stat($this->base . 'manager');
@@ -139,8 +154,17 @@ final class EvoSystemUpgrade
     /** ほかの実行を止め、前の実行の残りを片付ける。ロックはこのオブジェクトがある間だけ持つ */
     public function lock(): void
     {
-        $this->lockHandle = fopen($this->root . '/.lock', 'c');
-        if ($this->lockHandle === false || !flock($this->lockHandle, LOCK_EX | LOCK_NB)) {
+        $lockFile = $this->root . '/.lock';
+        $isNew = !is_file($lockFile);
+        // 開けない理由は例外の文で示すので、警告は出さない
+        $this->lockHandle = @fopen($lockFile, 'c');
+        if ($this->lockHandle === false) {
+            throw new EvoUpgradeStop("Cannot open {$lockFile}. Check the owner and the permissions of temp/upgrade/.", 'temp_not_writable');
+        }
+        if ($isNew) {
+            $this->share($lockFile);
+        }
+        if (!flock($this->lockHandle, LOCK_EX | LOCK_NB)) {
             throw new EvoUpgradeStop('Another php evo.php system:upgrade is running.', 'locked');
         }
 
@@ -213,9 +237,15 @@ final class EvoSystemUpgrade
     {
         $this->name = date('Ymd-His') . '-' . EvoGuardedFile::token();
         $this->workDir = $this->root . '/' . $this->name;
-        if (!mkdir($this->workDir, 0755)) {
+        try {
+            $made = mkdir($this->workDir, 0755);
+        } catch (ErrorException $e) {
+            throw new EvoUpgradeFailure($e->getMessage(), 'temp_not_writable', [], $e);
+        }
+        if (!$made) {
             throw new EvoUpgradeFailure("Cannot create {$this->workDir}", 'temp_not_writable');
         }
+        $this->share($this->workDir);
         $free = disk_free_space($this->workDir);
         if ($free !== false && $this->sizeNeeded > 0 && $free < $this->sizeNeeded * 4) {
             throw new EvoUpgradeFailure('Not enough free disk space (the zip, its contents and the backup need about ' . ($this->sizeNeeded * 4) . ' bytes).', 'disk_space', ['bytes' => $this->sizeNeeded * 4]);
@@ -258,7 +288,11 @@ final class EvoSystemUpgrade
         } catch (Exception $e) {
             // 応答があれば、EvoReleaseSource が例外の番号に HTTP の状態を入れる
             $status = $e instanceof RuntimeException ? $e->getCode() : 0;
-            if ($status === 403 || $status === 429) {
+            if ($e instanceof EvoReleaseWriteFailure) {
+                $reason = 'save_failed';
+            } elseif ($e instanceof UnexpectedValueException) {
+                $reason = 'bad_release';
+            } elseif ($status === 403 || $status === 429) {
                 $reason = 'rate_limit';
             } else {
                 $reason = $status ? 'download' : 'connect';
@@ -308,7 +342,13 @@ final class EvoSystemUpgrade
         }
         $this->unpacked = $unpacked;
         $packageDir = $this->packageDir();
-        if (!mkdir($packageDir, 0755) || !$zip->extractTo($packageDir)) {
+        try {
+            $extracted = mkdir($packageDir, 0755) && $zip->extractTo($packageDir);
+        } catch (ErrorException $e) {
+            $zip->close();
+            throw new EvoUpgradeFailure($e->getMessage(), 'extract_failed', [], $e);
+        }
+        if (!$extracted) {
             $zip->close();
             throw new EvoUpgradeFailure('Cannot extract the zip.', 'extract_failed');
         }
@@ -321,7 +361,7 @@ final class EvoSystemUpgrade
         }
         // 展開したものの権限を、umask 任せにせず、ファイルは 0644・ディレクトリは 0755 を土台にする。
         // 今の manager/ がグループ書き込み可なら、グループの書き込みだけ足す。グループは今の manager/ に合わせる
-        $groupWrite = (fileperms($this->base . 'manager') & 0020) ? 0020 : 0;
+        $groupWrite = $this->groupWrite();
         $this->dirMode = 0755 | $groupWrite;
         $fileMode = 0644 | $groupWrite;
         $managerGroup = filegroup($this->base . 'manager');
@@ -335,6 +375,27 @@ final class EvoSystemUpgrade
             }
         }
         $this->checkPackageVersion($packageDir . '/manager/includes/version.inc.php');
+    }
+
+    /** manager/ がグループ書き込み可なら 0020、そうでなければ 0 */
+    private function groupWrite(): int
+    {
+        return (fileperms($this->base . 'manager') & 0020) ? 0020 : 0;
+    }
+
+    /**
+     * temp/upgrade/ に作ったもののグループと権限を manager/ に合わせる。
+     * ウェブサーバーと CLI の利用者が違うサイトで、どちらが先に作っても、もう一方が使えるようにする
+     */
+    private function share(string $path): void
+    {
+        $group = filegroup($this->base . 'manager');
+        if ($group !== false) {
+            @chgrp($path, $group);
+        }
+        // ディレクトリの setgid は残す
+        $mode = is_dir($path) ? 0755 | (fileperms($path) & 02000) : 0644;
+        @chmod($path, $mode | $this->groupWrite());
     }
 
     private function checkPackageVersion(string $versionFile): void

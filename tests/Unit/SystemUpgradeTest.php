@@ -136,4 +136,81 @@ final class SystemUpgradeTest extends TestCase
             $this->assertSame($this->plan(), $e->values()['plan']);
         }
     }
+
+    /** @dataProvider gitHubFailureProvider */
+    public function testGitHubFailureReasons(Exception $failure, string $reason): void
+    {
+        $method = new ReflectionMethod(EvoSystemUpgrade::class, 'fromGitHub');
+        $method->setAccessible(true);
+        try {
+            $method->invoke(null, static function () use ($failure): void {
+                throw $failure;
+            });
+            $this->fail('EvoUpgradeFailure was not thrown');
+        } catch (EvoUpgradeFailure $e) {
+            $this->assertSame($reason, $e->reason());
+            $this->assertSame($failure->getMessage(), $e->getMessage());
+        }
+    }
+
+    public static function gitHubFailureProvider(): array
+    {
+        return [
+            '403' => [new RuntimeException('forbidden', 403), 'rate_limit'],
+            '429' => [new RuntimeException('too many', 429), 'rate_limit'],
+            '500' => [new RuntimeException('server error', 500), 'download'],
+            '応答なし' => [new RuntimeException('Could not connect'), 'connect'],
+            '接続の警告' => [new ErrorException('fopen(): failed to open stream'), 'connect'],
+            '書き込みの失敗' => [new EvoReleaseWriteFailure('Could not write package.zip'), 'save_failed'],
+            '読めない応答' => [new UnexpectedValueException('Unexpected response from GitHub (releases).'), 'bad_release'],
+        ];
+    }
+
+    private function lockReason(): string
+    {
+        $upgrade = new EvoSystemUpgrade($this->dir . '/site/');
+        try {
+            $upgrade->lock();
+        } catch (EvoUpgradeStop $e) {
+            return $e->reason();
+        }
+        return '';
+    }
+
+    public function testLockHeldByAnotherRun(): void
+    {
+        $this->put('site/temp/upgrade/.lock', '');
+        $handle = fopen($this->dir . '/site/temp/upgrade/.lock', 'c');
+        flock($handle, LOCK_EX);
+
+        $this->assertSame('locked', $this->lockReason());
+        fclose($handle);
+    }
+
+    public function testLockFileCannotBeOpened(): void
+    {
+        // ディレクトリは書き込みで開けない（root で流しても同じ）
+        mkdir($this->dir . '/site/temp/upgrade/.lock', 0755, true);
+
+        $this->assertSame('temp_not_writable', $this->lockReason());
+    }
+
+    public function testCreatedFilesFollowTheGroupWriteOfManager(): void
+    {
+        mkdir($this->dir . '/site/manager', 0755, true);
+        mkdir($this->dir . '/site/assets');
+        mkdir($this->dir . '/site/temp');
+        chmod($this->dir . '/site/manager', 0775);
+
+        $upgrade = new EvoSystemUpgrade($this->dir . '/site/');
+        $upgrade->checkSite();
+        $upgrade->lock();
+
+        clearstatcache();
+        $root = $this->dir . '/site/temp/upgrade';
+        $this->assertSame(0775, fileperms($root) & 0777);
+        foreach (['.lock', 'index.html', '.htaccess'] as $name) {
+            $this->assertSame(0664, fileperms("{$root}/{$name}") & 0777, $name);
+        }
+    }
 }
