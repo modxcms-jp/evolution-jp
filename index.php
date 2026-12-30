@@ -86,7 +86,8 @@ $site_cookie_params = null;
 $site_status = '1';
 $cache_version = '';
 if (is_file(MODX_CACHE_PATH . 'basicConfig.php')) {
-    include_once MODX_CACHE_PATH . 'basicConfig.php';
+    // /api/… の要求は api.php からもう一度このファイルを通り、上の既定値に戻るので、include_once にしない
+    include MODX_CACHE_PATH . 'basicConfig.php';
 }
 
 // これはページのキャッシュの互換のための判定で、アップデート待ちの判定ではない。

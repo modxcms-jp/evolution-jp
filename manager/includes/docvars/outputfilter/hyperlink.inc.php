@@ -4,7 +4,8 @@ if (!defined('IN_PARSER_MODE') && !defined('IN_MANAGER_MODE')) exit();
 $urls = $this->parseInput($value, '||', 'array');
 $o = '';
 foreach ($urls as $url) {
-    [$name, $url] = is_array($url) ? $url : explode('==', $url);
+    // 1 列の @SELECT や「==」の無い値は、URL をそのまま表示の名前にも使う
+    [$name, $url] = array_pad(is_array($url) ? $url : explode('==', $url), 2, '');
     if (!$url) $url = $name;
     if ($url) {
         if ($o) $o .= '<br />';

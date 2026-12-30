@@ -249,7 +249,7 @@ $editable = $action !== 35 || manager()->canEditRole($roledata);
                             echo render_form('empty_trash', lang('role_empty_trash'));
                             echo render_form('empty_cache', lang('role_cache_refresh'));
                             echo render_form('view_unpublished', lang('role_view_unpublished'));
-                            echo render_form('view_schedule', lang('role_site_schedule'));
+                            echo render_form('view_schedule', lang('publishing_schedule'));
                             ?>
                         </fieldset>
                     </td>

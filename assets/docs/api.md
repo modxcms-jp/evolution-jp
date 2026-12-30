@@ -1,6 +1,6 @@
 # API
 
-`api.php` が、サイトの API の入口になる。URL とメソッドから処理を選び、JSON を返す。今あるのは、使えるルートの一覧を返すルート（`GET /api/v1`）と、トークンの持ち主を返すルート（`GET /api/v1/me`。認証が必要）だけ。
+`api.php` が、サイトの API の入口になる。URL とメソッドから処理を選び、JSON を返す。ルートは、使えるルートの一覧（`GET /api/v1`）、トークンの持ち主（`GET /api/v1/me`。認証が必要）、公開中のリソース（`GET /api/v1/documents`。下の「公開中のリソースを読む」）。
 
 管理画面の画面が使う JSON の入口（`manager/media/browser/evo/api.php` など）は、これとは別のもの。
 
@@ -100,6 +100,111 @@ curl -H "X-Api-Token: <値>" https://example.com/api/v1/me
 | 「API トークン」の画面の「取り消す」、`api-token:revoke` | その 1 つ |
 | パスワードの変更（自分の画面・ユーザーの編集画面・CLI の `user:password`） | そのユーザーのすべて |
 | ユーザーの削除 | そのユーザーのすべて |
+
+## 公開中のリソースを読む
+
+ログインしていない人が公開側のページで開けるリソースを、JSON で返す。別に作ったフロントエンドや、静的サイトの生成で使う。認証は要らない。
+
+| ルート | 返すもの |
+| --- | --- |
+| `GET /api/v1/documents` | 一覧 |
+| `GET /api/v1/documents/{id}` | 1 件（本文とテンプレート変数を含む） |
+
+### 設定
+
+システム設定の「サイト」の「API」で、次の 2 つを指定する。
+
+- 「公開中のリソースを API で返す」（`api_public_documents`）: 初めは無効。無効のあいだはルートが無く、404（`route_not_found`）になる。`api_enabled` も有効にする必要がある
+- 「API で返すテンプレート変数」（`api_public_tvs`）: チェックしたテンプレート変数だけを返す。設定には ID を持つので、名前を変えても選択は外れない
+
+### 返すリソース
+
+`published=1`・`deleted=0`・`privateweb=0`（文書グループで閲覧を制限していない）のリソース。cookie やトークンが付いていても、ログインしていない人として扱う。
+
+- どこからもリンクしていないリソース、メニューに出さない・検索対象にしないリソースも返す
+- 親が非公開でも、子は返す（ページも開ける）
+- プラグイン、テンプレートに置いたスニペット、フォルダーごとの Basic 認証、IP アドレスでの制限は効かない。閲覧を制限するには文書グループを使う
+- 要求のたびに、時刻の来た公開の予約を反映してから読む
+
+### 引数
+
+一覧の引数。どれも省ける。
+
+| 引数 | 値 | 省いたとき |
+| --- | --- | --- |
+| `parent` | 親のリソースの ID。0 は最上位 | 絞らない |
+| `depth` | 1〜10。`parent` の何段下までを含めるか。`parent` が必要 | 1 |
+| `template` | テンプレートの ID（0 以上。0 はテンプレートなし） | 絞らない |
+| `sort` | `id`・`pagetitle`・`menuindex`・`publishedon`・`editedon`。`-` を付けると降順 | `-publishedon` |
+| `page` | 1 以上 | 1 |
+| `per_page` | 1〜100 | 20 |
+| `fields` | 返す項目を「,」でつないだもの（`fields=id,pagetitle,url`） | 全部 |
+
+1 件の引数は `fields` だけ。知らない名前の引数は無視する。値が正しくなければ 400 を返す（範囲の外の数を丸めない）。更新の差分は `sort=-editedon` で新しい順に読んで取る。
+
+### 項目
+
+| 項目 | 型 | 一覧 | 1 件 |
+| --- | --- | --- | --- |
+| `id`・`parent`・`template`・`menuindex` | 数 | ○ | ○ |
+| `type`（`document`・`reference`）・`contentType` | 文字列 | ○ | ○ |
+| `pagetitle`・`longtitle`・`menutitle`・`description`・`introtext`・`alias` | 文字列 | ○ | ○ |
+| `url`（作れないときは `null`） | 文字列か `null` | ○ | ○ |
+| `isfolder`・`hidemenu`・`searchable` | 真偽値 | ○ | ○ |
+| `publishedon`・`editedon`（ISO 8601、サイトのタイムゾーン） | 文字列か `null` | ○ | ○ |
+| `content`（展開した HTML。ウェブリンクは `null`） | 文字列か `null` | | ○ |
+| `tvs`（テンプレート変数の名前と値） | オブジェクト | | ○ |
+
+- 文字列はタグを展開して返す。本文にはテンプレートの部分が入らない。テンプレートのスニペットが入れるプレースホルダーや、`regClientScript()` で登録した JavaScript・CSS も入らない
+- `tvs` の値は出力ウィジェットを通さない（画像のテンプレート変数はパスを返す）。`checkbox`・`listbox-multiple` は配列にする
+- ウェブリンクの `url` は、外部の URL を指すものはその URL、リソースを指すものはウェブリンク自身の URL（開くと転送される。フレンドリー URL が無効なサイトでは、指す先の URL）
+- 本文とテンプレート変数の相対パス（`assets/images/…`・`/news/`）は、サイトの URL を基準に直して使う
+- 文字列はタグを展開しただけの値なので、HTML に出すときは、使う側がエスケープする
+- スニペットが転送や `exit` をすると、JSON でなくその応答が返る
+
+### 応答の例
+
+`GET /api/v1/documents?parent=5&per_page=2&fields=id,pagetitle,url,publishedon`:
+
+```json
+{
+  "items": [
+    {"id": 31, "pagetitle": "冬季休業のお知らせ", "url": "https://example.com/news/winter.html", "publishedon": "2026-12-20T10:00:00+09:00"},
+    {"id": 28, "pagetitle": "新製品", "url": "https://example.com/news/new.html", "publishedon": "2026-12-01T09:00:00+09:00"}
+  ],
+  "total": 14, "page": 1, "per_page": 2
+}
+```
+
+`GET /api/v1/documents/31`:
+
+```json
+{
+  "id": 31, "type": "document", "contentType": "text/html",
+  "pagetitle": "冬季休業のお知らせ", "longtitle": "", "menutitle": "", "description": "", "introtext": "12月29日から休みます。",
+  "alias": "winter", "url": "https://example.com/news/winter.html",
+  "parent": 5, "template": 3, "menuindex": 4,
+  "isfolder": false, "hidemenu": false, "searchable": true,
+  "publishedon": "2026-12-20T10:00:00+09:00", "editedon": "2026-12-21T15:30:00+09:00",
+  "content": "<p>12月29日から1月4日まで…</p>",
+  "tvs": {"thumbnail": "assets/images/winter.jpg", "tags": ["お知らせ", "店舗"]}
+}
+```
+
+### エラー
+
+| ステータス | `code` | 状況 |
+| --- | --- | --- |
+| 400 | `invalid_parameter` | 引数の値が正しくない |
+| 404 | `document_not_found` | 返せるリソースがない。存在しない・非公開・ゴミ箱・閲覧制限を区別しない |
+
+### キャッシュと別ドメインからの読み取り
+
+- 200 の応答は `Cache-Control: public, max-age=60`。公開をやめた内容が残る時間は 60 秒まで
+- `[!…!]` を含む値を返した応答と、「キャッシュ有効」を外したリソースの 1 件は `no-store`
+- `Access-Control-Allow-Origin: *` を付けるので、別ドメインの JavaScript から読める。独自のヘッダーや `Content-Type` を付けない GET で読む（プリフライトには応えない）
+- IP アドレスで閲覧を制限したサイトでも `Access-Control-Allow-Origin: *` が付くので、許可された人のブラウザーで開いた別のサイトの JavaScript から読める
+- ページのキャッシュは読まず、書かない
 
 ## ルートの足し方
 
