@@ -480,7 +480,11 @@ function agentOf(runId, testCase, pass) {
 
 async function fetchCase(runId, testCase, pass) {
     const res = await fetch(`${config.base}/index.php?id=${testCase.ids.self}`, {
-        headers: { 'Accept-Language': 'ja', 'User-Agent': agentOf(runId, testCase, pass) },
+        headers: {
+            'Accept-Language': 'ja',
+            'User-Agent': agentOf(runId, testCase, pass),
+            ...(testCase.spec.referer ? { Referer: testCase.spec.referer } : {}),
+        },
         redirect: 'manual',
         signal: AbortSignal.timeout(120000),
     });

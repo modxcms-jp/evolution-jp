@@ -67,7 +67,7 @@ docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/w -w /w php:7.4-cli vendor/bin
 ### 置き場所
 
 - `.github/validation/tag-regression.js`: 流すスクリプト
-- `.github/validation/tag-regression/*.json`: フィクスチャ。題材ごとに 1 ファイル（`pairing.json`: 記号の組み方、`cycle-modifier.json`・`cycle-plain.json`: 循環、`conditional.json`: 条件分岐の中のタグ、`placeholder-swap.json`: プレースホルダーの入れ替え、`modifier.json`: 修飾子、`modifier-builtin.json`: 組み込みと独自の修飾子の出力、`modifier-notice.json`: 独自の修飾子の中で PHP の通知が出たときの出力、`filter-api.json`: 修飾子を PHP から使う `evo()->filter()`、`eform.json`: eForm のスニペット、`language-param.json`: Ditto・eForm の &language、`datagrid.json`: 修飾子 :datagrid の件数）
+- `.github/validation/tag-regression/*.json`: フィクスチャ。題材ごとに 1 ファイル（`pairing.json`: 記号の組み方、`cycle-modifier.json`・`cycle-plain.json`: 循環、`conditional.json`: 条件分岐の中のタグ、`placeholder-swap.json`: プレースホルダーの入れ替え、`modifier.json`: 修飾子、`modifier-builtin.json`: 組み込みと独自の修飾子の出力、`modifier-notice.json`: 独自の修飾子の中で PHP の通知が出たときの出力、`filter-api.json`: 修飾子を PHP から使う `evo()->filter()`、`eform.json`: eForm のスニペット、`language-param.json`: Ditto・eForm の &language、`datagrid.json`: 修飾子 :datagrid の件数、`server-value.json`: 起動時に整える `$_SERVER` の値）
 
 ### いつ流すか
 
@@ -129,6 +129,7 @@ node .github/validation/tag-regression.js --clean
 - `templates`・`chunks`・`snippets`・`tvs`（値は既定値）・`settings` は、すべてのファイルのものを 1 つのサイトに入れる。名前は `tagreg_` で始め、ファイルをまたいで重ならないようにする（ファイルごとに `tagreg_p_` のような接頭辞を決めている）。スニペットは `<?php` を付けない PHP のコード。テンプレート変数は、フィクスチャのすべてのテンプレートに割り当てる
 - ケースの `name` は、英小文字・数字・ハイフンで書く（リクエストの User-Agent に入れて、システムログの行と突き合わせる）
 - 1 ケースは 1 つの文書（`doc`）。書ける項目は `content`・`pagetitle`・`longtitle`・`description`・`introtext`（文字列）、`menuindex`（整数）、`template`（フィクスチャのテンプレートの名前）、`tv`（テンプレート変数の名前と値）、`cacheable`（`0` でキャッシュしない文書。書かなければキャッシュする）。型が違う・ほかの項目があるときは、流す前に止まる
+- ケースに `referer` を書くと、その値をリクエストの Referer にして取る（`doc` の外に書く。ASCII の文字だけ）
 - `pagetitle` を書かないと、`<ファイル名>/<name> <文書のキー>`（例: `cycle-plain/content-self self`）が入る。`[*pagetitle*]` の出力を比べるケースでは、`pagetitle` を書く
 - ほかの文書が要るときは、`docs` にキーを付けて書く（`"docs": { "b": { "content": "…" } }`）。文書の値の中の `%id:self%`・`%id:b%` は、その文書の id に置き換わる
 - 比べるのは、テンプレートに書いた目印 `<!--tagreg:begin-->` と `<!--tagreg:end-->` の間の断片。`template` を書かないケースは、本文だけを目印で囲んだテンプレート（`tagreg_default`）を使う。テンプレートを足すときは、目印を自分で書く
