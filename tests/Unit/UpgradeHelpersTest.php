@@ -131,4 +131,35 @@ final class UpgradeHelpersTest extends TestCase
             'japanese' => ['/日本/', null],
         ];
     }
+
+    /** DB の確かめ（EvoUpgradeDbCheck）の結果から出る、コマンドの文 */
+    public function testUpgradeProblemMessages(): void
+    {
+        $this->assertSame(
+            "These core tables are not InnoDB: modx_site_content.\n"
+            . 'Run php evo.php migrate again with --convert-innodb to convert them to InnoDB (ALTER TABLE ... ENGINE=InnoDB ROW_FORMAT=DYNAMIC).',
+            cli_upgrade_problem_message(['kind' => 'innodb', 'tables' => ['modx_site_content']], 'migrate')
+        );
+        $this->assertSame(
+            'InnoDB is not available on this database server. Enable the InnoDB storage engine on the server, then run php evo.php system:upgrade --convert-innodb again.',
+            cli_upgrade_problem_message(['kind' => 'innodb_unavailable'], 'system:upgrade')
+        );
+        $this->assertSame(
+            'Error: could not list the tables to convert to utf8mb4: denied',
+            cli_upgrade_problem_message(['kind' => 'utf8mb4_unknown', 'error' => 'denied'], 'migrate')
+        );
+        $this->assertSame(
+            "These core tables are not utf8mb4: a, b.\n"
+            . "Converting also changes the collation of these utf8mb4 core tables to utf8mb4_general_ci: c.\n"
+            . "Run php evo.php migrate again with one of these options:\n"
+            . "  --convert-utf8mb4  convert them to utf8mb4_general_ci (takes time on a large site; text columns get wider and it cannot be undone)\n"
+            . '  --skip-utf8mb4     leave them as they are',
+            cli_upgrade_problem_message(['kind' => 'utf8mb4', 'convert' => ['a', 'b'], 'align' => ['c']], 'migrate')
+        );
+        $this->assertSame(
+            'manager/includes/config.inc.php is not writable by this user. Run php evo.php migrate as the user of the web server, or fix the owner of the file.',
+            cli_upgrade_problem_message(['kind' => 'config_not_writable'], 'migrate')
+        );
+        $this->assertSame('as is', cli_upgrade_problem_message(['kind' => 'message', 'message' => 'as is'], 'migrate'));
+    }
 }

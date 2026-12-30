@@ -134,7 +134,7 @@ final class ManagerDashboardCards
         $html = '';
         if ($notice['same'] !== null) {
             $version = EvoReleaseSource::tagVersion($notice['same']);
-            $html .= self::updateRow(sprintf(lang('dashboard_update_available'), $version, $current), $notice['same']);
+            $html .= self::updateRow(sprintf(lang('dashboard_update_available'), $version, $current), $notice['same'], true);
         }
         if ($notice['other'] !== null) {
             $version = EvoReleaseSource::tagVersion($notice['other']);
@@ -147,10 +147,14 @@ final class ManagerDashboardCards
      * 知らせの 1 行。$tag があれば、リリースノートと手順へのリンクと、この行を閉じる × を付ける
      *
      * @param string $message エスケープ前
+     * @param bool $diagnosable 画面の「アップデート診断」で調べられる知らせ（今と同じ系列）か
      */
-    private static function updateRow(string $message, ?string $tag = null): string
+    private static function updateRow(string $message, ?string $tag = null, bool $diagnosable = false): string
     {
         $links = $close = '';
+        if ($diagnosable) {
+            $links .= sprintf('<a href="index.php?a=311">%s</a>', hsc(lang('update_diagnosis')));
+        }
         if ($tag !== null) {
             foreach ([
                 'dashboard_update_notes' => EvoReleaseSource::notesUrl($tag),
