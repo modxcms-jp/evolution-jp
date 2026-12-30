@@ -4,7 +4,7 @@
 
 ## 下書きが持つ項目
 
-下書きは、文書の中身だけを持つ。持つ項目は `REVISION::DRAFT_FIELDS` の 1 か所で決める。
+下書きは、文書の中身だけを持つ。持つ項目は `EvoDraftStore::FIELDS` の 1 か所で決める。
 
 | 種類 | 項目 |
 | --- | --- |
@@ -13,26 +13,35 @@
 
 エイリアス・親・テンプレート・メニューの並び順・公開の項目（公開日・公開終了日・種類・フォルダーなど）・文書グループは持たない。これらは通常の保存（a=5）で変える。下書きの画面（a=131）にも、これらの欄は出ない。
 
-- 保存（`REVISION::save()`）は `DRAFT_FIELDS` と `tv<数字>` のキーだけを通す。送られなかった項目は入れない（既定値で埋めない）
-- 読み込み（`REVISION::getDraft()`）も、同じキーだけを返す。行に余分なキーが残っていても（1.3 以前の下書きは 22 項目を持つ）、読むときに落ちる。DB の行を書き換えるマイグレーションは無い
-- 保存と採用の整形は、同じ `DocAPI::draftFieldsForSave()` を通る（前後の空白を除く・空の題名・ウェブリンクの本文・長さの確かめ）。種類とテンプレートは、下書きでなく今の文書の行から取る
+- 保存（a=128）は `EvoDraftStore::FIELDS` と `tv<数字>` のキーだけを通す。送られなかった項目は入れない（既定値で埋めない）
+- 読み込み（`EvoDraftStore::decode()`）も、同じキーだけを返す。行に余分なキーが残っていても（1.3 以前の下書きは 22 項目を持つ）、読むときに落ちる。DB の行を書き換えるマイグレーションは無い
+- 保存と採用の整形は、同じ `EvoDraftAdoption::normalize()` を通る（前後の空白を除く・空の題名・ウェブリンクの本文・長さの確かめ）。種類とテンプレートは、下書きでなく今の文書の行から取る
 - 下書きを作ったあとに通常の保存で変えた親・エイリアス・テンプレートは、採用では戻らない。下書きの TV が今のテンプレートに無ければ、その値は捨てる
+
+## 2 つのクラス
+
+| クラス | 受け持つこと |
+| --- | --- |
+| `EvoDraftStore`（`manager/includes/draft_store.class.inc.php`） | 下書きの行の読み書きと状態。表の列の名前と値を知るのは、一覧の問い合わせを除いてここだけ |
+| `EvoDraftAdoption`（`manager/includes/draft_adoption.class.inc.php`） | 下書きに入れる値の規則と、文書への採用（今すぐ・予約の受け付け・予約の時刻） |
+
+どちらも静的クラスで、使う所で `require_once` する。文書と TV の保存は `DocAPI` を呼ぶ。`DocAPI` からは呼ばない。
 
 ## 行の状態
 
 下書きは、文書ごとに 1 行（`version` が 0）。
 
-| `status` | `description` | 意味 |
-| --- | --- | --- |
-| `draft` | 空 | ふつうの下書き |
-| `standby` | 空 | 予約中。`pub_date` の時刻に採用する |
-| `draft` | `adopt_failed:<理由のコード>`（詳細があれば `adopt_failed:<理由のコード>:<詳細>`） | 予約の採用に失敗した下書き |
+| `EvoDraftStore` の状態 | 列 `status` | 列 `description` | 意味 |
+| --- | --- | --- | --- |
+| `DRAFT` | `draft` | 空 | ふつうの下書き |
+| `SCHEDULED` | `standby` | 空 | 予約中。`pub_date` の時刻に採用する |
+| `FAILED` | `draft` | `adopt_failed:<理由のコード>`（詳細があれば `adopt_failed:<理由のコード>:<詳細>`） | 予約の採用に失敗した下書き |
 
-予約の取り消し（予定の一覧の「公開取り消し」。a=134 の `unpublish_draft_content.processor.php`）は、`REVISION::chStandbytoDraft()` が `standby` の行を `draft` に戻す。`pub_date` と `description` は触らない（予約中の行の `description` は空）。
+予約の取り消し（予定の一覧の「公開取り消し」。a=134 の `unpublish_draft_content.processor.php`）は、`EvoDraftStore::cancelSchedule()` が予約中の行をふつうの下書きに戻す。`pub_date` は残り、採用の画面（a=133）の日時の初期値になる。
 
-`status` を読む所（一覧・ボタン・`DocumentAPI`）は、失敗の行をふつうの下書きとして扱う。予約の対象は `status='standby'` の行だけ（`EvoPublishSchedule::draftWhere()`）なので、失敗の行は試し直さない。
+行を読む所（一覧・ボタン・`DocumentAPI`）は、失敗の行をふつうの下書きとして扱う。予約の対象は `status='standby'` の行だけ（`EvoPublishSchedule::draftWhere()`）なので、失敗の行は試し直さない。
 
-状態の切り替えは `REVISION` のメソッドで行う（`method-index.md` の「下書きを扱う」）。`status`・`description` を直接書かない。
+状態の切り替えは `EvoDraftStore` のメソッドで行う（`method-index.md` の「下書きを扱う」）。`status`・`description` を直接書かない。
 
 ### 失敗の理由のコード
 
@@ -43,7 +52,7 @@
 | `unreadable` | なし | 下書きの行のシリアライズが壊れていて読めない |
 | `interrupted` | なし | 採用の処理が途中で止まった。文書の一部だけが更新されていることがある |
 
-理由は文でなくコードで持つ。公開側の要求で書くので、閲覧者の言語で決まる文にしないため。出すときに `REVISION::adoptFailureMessage()` が言語ファイルの文にする。
+理由は文でなくコードで持つ。公開側の要求で書くので、閲覧者の言語で決まる文にしないため。出すときに `EvoDraftAdoption::failureMessage()` が言語ファイルの文にする。
 
 ## 下書きを扱える人
 
@@ -55,31 +64,51 @@
 
 `publish_draft_content.processor.php`。
 
-1. `DocAPI::draftForAdoption()` で採用する値を整える。理由があれば（長さの超過など）、文書も下書きも変えずに警告を出して下書きの画面（a=131）へ戻す
-2. `DocAPI::updateFromDraft()` で、中身の項目と TV だけを文書へ書く。`editedon` は採用の時刻、`editedby` は採用した利用者。`published`・`publishedon`・`publishedby` は変えない
-3. 下書きの行（`draft`・`standby`）を消し、キャッシュを消して `OnDocPublished`（`type` は `draftManual`）を出す
+`EvoDraftAdoption::adoptNow()` を呼ぶ。
+
+1. 採用する値を整える（`normalize()`）。理由があれば（長さの超過など）、文書も下書きも変えずに警告を出して下書きの画面（a=131）へ戻す
+2. 中身の項目と TV だけを文書へ書く。`editedon` は採用の時刻、`editedby` は採用した利用者。`published`・`publishedon`・`publishedby` は変えない
+3. 下書きの行を消し（状態を問わない。採用の途中に変わった行は残す。下の「採用と編集がぶつかったとき」）、キャッシュを消して `OnDocPublished`（`type` は `draftManual`）を出す
 
 ゴミ箱の文書も採用できる（通常の保存もゴミ箱の文書を保存できる）。下書きが無いときは、文書を更新せず、イベントも出さずに文書の画面へ戻す。
 
 ### 予約の受け付け（a=129）
 
-採用の日時が今より先のとき、採用できる下書きか（手順 1 と同じ確かめ）を見てから、`REVISION::reserve()` で `status='standby'`・`pub_date`・`description` の空に切り替える。予約し直すと、失敗の理由が消える。予約を受け付けられるのは `publish_document` の権限がある利用者だけ。
+採用の日時が今より先のとき、採用できる下書きか（手順 1 と同じ確かめ）を見てから、予約中に切り替える（`EvoDraftAdoption::schedule()`）。予約し直すと、失敗の理由が消える。予約を受け付けられるのは `publish_document` の権限がある利用者だけ。
 
-### 予約の時刻の採用（`updatePublishStatus()` → `updateDraft()`）
+### 予約の時刻の採用（`updatePublishStatus()` → `EvoDraftAdoption::adoptDue()`）
 
-`DocumentParser::updateDraft()`（`manager/includes/traits/document.parser.document-tree.trait.php`）。時刻を過ぎたあとの最初の要求（公開側・管理画面側のどちらも）が、`status='standby'` で `pub_date` が来た行を 1 行ずつ処理する。
+時刻を過ぎたあとの最初の要求（公開側・管理画面側のどちらも）が、`status='standby'` で `pub_date` が来た行を 1 行ずつ処理する。
 
-1. `REVISION::claimForAdoption()` で、行を先に失敗の状態（理由 `interrupted`）にする。1 文の UPDATE で、変わった行が 1 でなければ、ほかの要求が先に取ったので飛ばす。この切り替えが、同時に来た要求が同じ下書きを 2 回採用しないためのロックになる。採用の途中で SQL のエラーなどで止まっても、行はもう予約でないので次の要求は試さず、理由 `interrupted` が残る
-2. 取った行を `internalKey` で読み直し、その中身で採用する
+1. `EvoDraftStore::claimDue()` で、行を先に失敗の状態（理由 `interrupted`）にする。1 文の UPDATE で、変わった行が 1 でなければ、ほかの要求が先に取ったので飛ばす。この切り替えが、同時に来た要求が同じ下書きを 2 回採用しないためのロックになる。採用の途中で SQL のエラーなどで止まっても、行はもう予約でないので次の要求は試さず、理由 `interrupted` が残る
+2. 取った行を読み直し、その中身で採用する
 3. 読めなければ `unreadable`、文書がゴミ箱なら `deleted`、整形で理由が出れば `too_long` などを書いて、システムログに残して次の行へ。文書の行が無いときは、行を消してログに残す。中身が空の下書きは、文書を更新せずイベントも出さずに行を消す
-4. 採用できたら行を消し、文書の ID を返り値に足す。`editedby` は、下書きを最後に保存した利用者（予約の採用には操作する人がいないため）
-5. 全部の行を処理したあと、`updatePublishStatus()` がキャッシュを 1 回だけ消し、反映した文書に `OnDocPublished`（`type` は `draftScheduled`）を出す。行ごとの採用ではキャッシュを消さない（`updateFromDraft()` の `$clearCache` を偽にして呼ぶ）
+4. 採用できたら行を片付け（`finishClaim()`）、文書の ID を返り値に足す。`editedby` は、下書きを最後に保存した利用者（予約の採用には操作する人がいないため）
+5. 全部の行を処理したあと、`updatePublishStatus()` がキャッシュを 1 回だけ消し、反映した文書に `OnDocPublished`（`type` は `draftScheduled`）を出す。行ごとの採用ではキャッシュを消さない
 
 公開側の要求から動くので、管理画面だけの関数は呼ばず、例外や通知で 500 にしない。壊れた行は `unreadable` として扱うため、公開側が毎回 500 になることはない。
+
+### 採用と編集がぶつかったとき
+
+採用は、文書の更新やプラグインを含むので、行を長くロックしない。代わりに、行を消すとき・状態を変えるときの条件で守る。
+
+- 予約の採用の途中に下書きが保存し直されたら、文書には取ったときの中身が入り、保存し直した中身はふつうの下書きとして残る。予約し直した行・消して作り直した行も残る
+- 今すぐ採用の途中に、保存や予約で変わった行は残る
+- 予約中の下書きをふつうに保存すると、先に予約を外し、そのあとで中身を保存する。保存に失敗したときは、前の中身がふつうの下書きとして残る
+
+結果の一覧は `.github/validation/draft-regression.php` で確かめる。
 
 ### 既知の差
 
 - 同じ要求で、先に採用した行のあとに SQL のエラーで止まる行があると、要求が終了するため、先に採用した文書の `OnDocPublished` が出ない。止まった行は `interrupted` として残る。先に採用した文書のキャッシュは、次の要求の最後のキャッシュの消去で消える
+
+## プレビュー
+
+予定の一覧（a=70）の「プレビュー」は、文書の URL に `mgr_preview=draft` を付けて開く。`getDocumentObject()` が、公開中の文書に保存済みの下書きを重ねて出す。
+
+- 管理画面にログインしていなければ、ログイン画面へ送る
+- 編集画面で開けない文書、下書きが無い・読めない文書は、`Can not preview` と出す（公開中の内容を下書きに見せない）
+- 未公開の文書は、`view_unpublished` の権限が要る。無ければ、自分が最後に編集した文書でも見られない（公開側では、編集画面と違って最後に編集した人を見分けない）
 
 ## 失敗の知らせ
 
@@ -87,7 +116,7 @@
 
 - 予定の一覧（a=70）の「採用できなかった下書きの予約の一覧」: 文書・予約していた日時・理由
 - 下書きの画面（a=131）: タブの上に、予約していた日時と理由。`_template.tpl` の `[+draftAdoptFailedNotice+]` に入る（`custom_tpl_dir` に前の版の `_template.tpl` を置いたサイトでは出ない）
-- リソースツリー・子リソースの一覧（a=120）: 失敗のアイコン（`tree_draft_failed`）。右クリックのメニューはふつうの下書きと同じ。問い合わせは `REVISION::failedSelectExpr()` の列を足して判定する（`rev.status` を式にすると、`ONLY_FULL_GROUP_BY` の MySQL で `DISTINCT` の `ORDER BY` が通らない）
+- リソースツリー・子リソースの一覧（a=120）: 失敗のアイコン（`tree_draft_failed`）。右クリックのメニューはふつうの下書きと同じ。問い合わせは `EvoDraftStore::failedSelectExpr()` の列を足して判定する（`rev.status` を式にすると、`ONLY_FULL_GROUP_BY` の MySQL で `DISTINCT` の `ORDER BY` が通らない）
 - システムログ: 失敗のたびに 1 件（ゴミ箱は警告、ほかはエラー）
 
 失敗の行を直すには、下書きを開いて直し、採用の画面（a=133）で採用の日時を指定し直す（予約し直すと理由が消える）。下書きを保存し直しただけでは、理由は消えない。今すぐ採用・下書きの削除で行が消えるときは、理由も一緒に消える。
