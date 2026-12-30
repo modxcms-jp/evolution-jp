@@ -7,6 +7,7 @@
 require_once MODX_CORE_PATH . 'migrator.class.inc.php';
 require_once MODX_CORE_PATH . 'setup.class.inc.php';
 require_once MODX_CORE_PATH . 'version_requirement.class.inc.php';
+require_once MODX_CORE_PATH . 'release_source.class.inc.php';
 require_once MODX_CORE_PATH . 'guarded_file.class.inc.php';
 require_once MODX_CORE_PATH . 'snapshot_store.class.inc.php';
 require_once MODX_CORE_PATH . 'backup_manager.class.inc.php';
@@ -192,8 +193,7 @@ foreach (upgrade_stale_workdirs($upgradeRoot) as $stale) {
 
 // ---- 4. 今の版 ----
 $currentVersion = EvoMigrator::codeVersion();
-$currentSeries = upgrade_series($currentVersion);
-$apiBase = 'https://api.github.com/repos/modxcms-jp/evolution-jp/';
+$currentSeries = EvoReleaseSource::series($currentVersion);
 
 // 取得と確認の間だけ、警告を例外に変えて、失敗の理由を表示する
 set_error_handler(static function ($severity, $message, $file, $line) {
@@ -223,13 +223,9 @@ try {
             if (version_compare(EvoVersionRequirement::withoutJ($tag), EvoVersionRequirement::withoutJ($currentVersion)) <= 0) {
                 cli_usage("{$tag} is not newer than the installed version {$currentVersion}.");
             }
-            $release = json_decode(upgrade_http_get($apiBase . 'releases/tags/' . rawurlencode($tag)), true);
+            $release = json_decode(EvoReleaseSource::get(EvoReleaseSource::API_URL . 'releases/tags/' . rawurlencode($tag)), true);
         } else {
-            $releases = json_decode(upgrade_http_get($apiBase . 'releases?per_page=100'), true);
-            if (!is_array($releases)) {
-                throw new RuntimeException('Unexpected response from GitHub (releases).');
-            }
-            $release = upgrade_pick_release($releases, $currentVersion);
+            $release = EvoReleaseSource::pick(EvoReleaseSource::releases(), $currentVersion);
             if ($release === null) {
                 cli_out("Already up to date: {$currentVersion} is the latest release in the {$currentSeries} series.");
                 if ($baseUrl !== null) {
@@ -280,7 +276,7 @@ try {
         cli_out('SHA-256: ' . hash_file('sha256', $zipFile));
     } else {
         cli_out("Downloading {$source}");
-        upgrade_http_get($source, $zipFile);
+        EvoReleaseSource::get($source, $zipFile);
         $digest = isset($asset['digest']) ? (string) $asset['digest'] : '';
         if (strpos($digest, 'sha256:') === 0) {
             if (!hash_equals(strtolower(substr($digest, strlen('sha256:'))), hash_file('sha256', $zipFile))) {
@@ -361,7 +357,7 @@ try {
     if (version_compare(EvoVersionRequirement::withoutJ($newVersion), EvoVersionRequirement::withoutJ($currentVersion)) <= 0) {
         cli_usage("The package is {$newVersion}, which is not newer than the installed version {$currentVersion}.");
     }
-    if ($tag === null && $zipPath === null && upgrade_series($newVersion) !== $currentSeries) {
+    if ($tag === null && $zipPath === null && EvoReleaseSource::series($newVersion) !== $currentSeries) {
         cli_usage("The package is {$newVersion}, which is not in the {$currentSeries} series.");
     }
     if ($releaseTag !== null && EvoVersionRequirement::withoutJ($releaseTag) !== EvoVersionRequirement::withoutJ($newVersion)) {

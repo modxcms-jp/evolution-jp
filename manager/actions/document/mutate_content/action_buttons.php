@@ -1,21 +1,21 @@
 <?php
-function getActionButtons($id)
+function getActionButtons($id, ?array $draftRow)
 {
     switch (manager()->action) {
         case '4':
         case '72':
             if (manager()->can('document.create')) {
-                $ph['saveButton'] = ab_save();
+                $ph['saveButton'] = ab_save($draftRow);
             }
             break;
         case '27':
             if (manager()->can('document.save')) {
-                $ph['saveButton'] = ab_save();
+                $ph['saveButton'] = ab_save($draftRow);
             }
             break;
         case '132':
         case '131':
-            $ph['saveButton'] = ab_save();
+            $ph['saveButton'] = ab_save($draftRow);
             break;
         default:
             $ph['saveButton'] = '';
@@ -25,7 +25,7 @@ function getActionButtons($id)
     $ph['duplicateButton'] = '';
     $ph['deleteButton'] = '';
     if (evo()->doc->mode === 'draft') {
-        if (evo()->revision->hasDraft || evo()->revision->hasStandby) {
+        if ($draftRow) {
             $ph['deleteButton'] = ab_delete_draft();
         }
     } elseif ($id != config('site_start')) {
@@ -47,7 +47,7 @@ function getActionButtons($id)
     }
 
     if (manager()->action == 27) {
-        if (evo()->revision->hasDraft || evo()->revision->hasStandby) {
+        if ($draftRow) {
             $ph['draftButton'] = ab_open_draft($id);
         } else {
             $ph['draftButton'] = ab_create_draft($id);
@@ -70,7 +70,7 @@ function ab_preview($id = 0)
     return parseText($tpl, $ph);
 }
 
-function ab_save()
+function ab_save(?array $draftRow)
 {
     $tpl = '<li id="save" class="primary"><a href="#">[+label+]</a>[+select+]</li>';
     $ph['label'] = lang('update');
@@ -78,14 +78,14 @@ function ab_save()
     // 下書きの画面だけの選択肢（採用する・採用日時を指定する）
     $extra = [];
     if (evo()->doc->mode === 'draft' && hasPermission('publish_document')) {
-        if (evo()->revision->hasStandby) {
-            $extra['save_standby'] = '下書採用日時を再指定';
+        if ($draftRow && $draftRow['status'] === EvoDraftStore::SCHEDULED) {
+            $extra['save_scheduled'] = '下書採用日時を再指定';
         } else {
             $extra['save_draft'] = '下書きを採用';
         }
     }
     $withNew = evo()->doc->mode !== 'draft' && manager()->can('document.create');
-    $selected = EvoFormFlow::requestedAfterSave(['save_draft', 'save_standby'])
+    $selected = EvoFormFlow::requestedAfterSave(['save_draft', 'save_scheduled'])
         ?: EvoFormFlow::documentAfterSaveDefault();
 
     $ph['select'] = sprintf(

@@ -1,5 +1,5 @@
 <?php
-// 128 / 129
+// 130
 if (!isset($modx) || !evo()->isLoggedin()) {
     exit;
 }
@@ -20,10 +20,8 @@ if (!manager()->canOpenDocumentEditor($docid)) {
     alert()->dumpError();
 }
 
-evo()->loadExtension('REVISION');
-
-$modx->revision->delete($docid, 'draft');
-$modx->revision->delete($docid, 'standby');
+require_once MODX_CORE_PATH . 'draft_store.class.inc.php';
+EvoDraftStore::delete($docid);
 
 $header = "Location: index.php?a=3&id={$docid}&refresh=tree";
 header($header);

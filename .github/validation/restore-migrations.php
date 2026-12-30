@@ -38,9 +38,13 @@ $setVersion = function (string $version) use ($table): string {
     return "REPLACE INTO {$table('system_settings')} (setting_name, setting_value) VALUES ('settings_version', '{$version}');\n";
 };
 
-// サイト全体のダンプに見えるよう、主要な表への INSERT を足す（行は入らない）
-$whole = function (string $sql) use ($table): string {
-    foreach (['site_content', 'manager_users', 'site_templates'] as $name) {
+// サイト全体のダンプに見えるよう、$except のほかの表への INSERT を足す（行は入らない）
+$whole = function (string $sql, string $except = '') use ($table): string {
+    $names = [
+        'site_content', 'document_groups', 'site_templates', 'site_tmplvars', 'site_tmplvar_contentvalues', 'site_htmlsnippets',
+        'site_snippets', 'site_plugins', 'site_modules', 'manager_users', 'user_attributes', 'user_roles', 'user_settings',
+    ];
+    foreach (array_diff($names, [$except]) as $name) {
         $sql .= "INSERT INTO {$table($name)} SELECT * FROM {$table($name)} WHERE 1=0;\n";
     }
     return $sql;
@@ -79,6 +83,8 @@ try {
     db()->query(rtrim($setVersion('1.2.6J'), ";\n"));
     $restore($setVersion('1.2.6J'));
     $check('ほかのバージョンでも、一部の表だけのダンプでは、今の記録を残す', $records(), $before);
+    $restore($whole($setVersion('1.2.6J'), 'site_htmlsnippets'));
+    $check('チャンクの表だけを外したダンプでも、今の記録を残す（戻していないチャンクの予約の日時が二重に変わらない）', $records(), $before);
     $restore($whole($setVersion('1.2.6J')));
     $check('古いダンプを戻し直したときも、記録を空にする', $records(), []);
     $reset();

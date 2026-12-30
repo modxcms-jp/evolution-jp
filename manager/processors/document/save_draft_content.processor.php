@@ -22,9 +22,9 @@ if (!manager()->canOpenDocumentEditor($id)) {
     return;
 }
 
-$afterSave = EvoFormFlow::postedAfterSave(['save_draft', 'save_standby']);
+$afterSave = EvoFormFlow::postedAfterSave(['save_draft', 'save_scheduled']);
 // 予約は公開の予定を決める操作なので、公開の権限を求める（採用の処理 a=129 と同じ）
-if ($afterSave === 'save_standby' && !hasPermission('publish_document')) {
+if ($afterSave === 'save_scheduled' && !hasPermission('publish_document')) {
     alert()->setError(3);
     alert()->dumpError();
     return;
@@ -32,11 +32,11 @@ if ($afterSave === 'save_standby' && !hasPermission('publish_document')) {
 // 日付の誤りなどで差し戻されても選択が残るよう、先頭で覚える。次に文書の画面を開いたときの既定として覚える（下書きの採用は覚えても、文書の画面ではシステム設定の既定になる）
 EvoFormFlow::rememberDocumentAfterSave($afterSave);
 
-evo()->loadExtension('REVISION');
+require_once MODX_CORE_PATH . 'draft_adoption.class.inc.php';
 evo()->loadExtension('DocAPI');
 include_once MODX_BASE_PATH . 'manager/actions/document/mutate_content/functions.php';
 
-// 下書きが持つのは中身の項目（REVISION::DRAFT_FIELDS）と TV だけ。ほかの項目が送られても読まない。
+// 下書きが持つのは中身の項目（EvoDraftStore::FIELDS）と TV だけ。ほかの項目が送られても読まない。
 // 種類とテンプレートは、送られた値でなく今の文書の行から取る
 $doc = db()->getRow(
     db()->select('type,template', '[+prefix+]site_content', where('id', '=', (int)$id))
@@ -47,11 +47,11 @@ if (!$doc) {
     return;
 }
 
-// fixTvNest() が本文の ta を content に移す。中身の項目と TV だけに絞るのは draftFieldsForSave()
+// fixTvNest() が本文の ta を content に移す。中身の項目と TV だけに絞るのは EvoDraftAdoption::normalize()
 $fields = evo()->doc->fixTvNest(postv());
 // 通常の保存と同じ整形（前後の空白・空の題名・ウェブリンクの本文）と、列の長さの確かめ。
 // 長すぎる値は DB に渡す前に拒否して、入力を残したまま下書きの画面へ戻す
-[$fields, $reason] = evo()->doc->draftFieldsForSave($doc, $fields);
+[$fields, $reason] = EvoDraftAdoption::normalize($doc, $fields);
 if ($reason) {
     manager()->saveFormValues(131);
     evo()->webAlertAndQuit(
@@ -62,10 +62,7 @@ if ($reason) {
 }
 
 // 採用で保存する TV の範囲は、通常の保存と同じにそろえる（今の文書のテンプレートの TV）
-$fields = evo()->doc->limitDraftTmplvars(
-    $fields + ['template' => $doc['template']],
-    $modx->revision->getDraft($id)
-);
+$fields = EvoDraftAdoption::valuesForSave($doc, $fields, EvoDraftStore::content($id));
 
 // 本文に貼り付けた画像（img の src の Data URI）は、通常の保存と同じくファイルにする
 $convertDataUri = isset($fields['content'])
@@ -74,17 +71,15 @@ if ($convertDataUri) {
     $fields['content'] = convertDataUriToFiles($fields['content'], $id);
 }
 
-if ($afterSave === 'save_standby') {
-    $rs = $modx->revision->save($id, $fields, 'standby');
-} else {
-    $rs = $modx->revision->save($id, $fields, 'draft');
+// 予約中の下書きをふつうに保存したら、予約を外す。先に外すのは、保存との間に時刻が来て採用されるのを防ぐため
+if ($afterSave !== 'save_scheduled') {
+    EvoDraftStore::cancelSchedule($id);
 }
+EvoDraftStore::save($id, $fields);
 if ($convertDataUri) {
-    finishDataUriFiles((bool)$rs);
+    finishDataUriFiles(true);
 }
-if ($rs) {
-    EvoFormFlow::noticeSaved();
-}
+EvoFormFlow::noticeSaved();
 
 if ($afterSave === 'new') {
     header(
@@ -98,7 +93,7 @@ if ($afterSave === 'stay') {
     );
     return;
 }
-if (in_array($afterSave, ['save_draft', 'save_standby'], true)) {
+if (in_array($afterSave, ['save_draft', 'save_scheduled'], true)) {
     header(
         sprintf('Location: index.php?a=133&id=%s&refresh=tree', $id)
     );

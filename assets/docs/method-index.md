@@ -107,31 +107,30 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 
 ## 下書きを扱う
 
-下書きの項目・状態・採用の流れは `assets/docs/drafts.md` を正本とする。`REVISION`（`evo()->revision`）は下書きの行、`evo()->doc`（DocAPI）は文書への採用を受け持つ。状態の切り替えは `REVISION` のメソッドで行う（行の状態は `drafts.md`）。
+下書きの項目・状態・採用の流れは `assets/docs/drafts.md` を正本とする。`EvoDraftStore` は下書きの行、`EvoDraftAdoption` は値の規則と文書への採用を受け持つ（どちらも静的。`require_once MODX_CORE_PATH . 'draft_adoption.class.inc.php'` で両方読める）。
 
 | やりたいこと | 使うもの | 違い・注意 |
 | --- | --- | --- |
-| 下書きの中身を読む | `evo()->revision->getDraft($elmid)` | 中身の項目（`REVISION::DRAFT_FIELDS`）と `tv<数字>` だけ。壊れていれば空 |
-| 取った行から中身を取り出す | `evo()->revision->draftFromRow($row)` | 壊れていれば false、空なら `[]`。通知を出さない |
-| 下書きに入れる値を整える（保存・採用が共通） | `evo()->doc->draftFieldsForSave($doc, $fields)` | `[値, 理由]`。DB は書かない。公開側から呼べる |
-| 採用する値を決める | `evo()->doc->draftForAdoption($docid, $draft)` | 文書の行を読んで `draftFieldsForSave()` を通す。`[値, 理由]` |
-| 文書へ採用する | `evo()->doc->updateFromDraft($draft, $docid, $evaluateEvalDefault, $clearCache)` | 中身の項目と TV だけを書く。公開側からは `$evaluateEvalDefault` と `$clearCache` を偽にする |
-| 下書きの TV の値を保存と同じ範囲に絞る | `evo()->doc->limitDraftTmplvars($fields, $existing)` | テンプレートに無い TV を落とす。変えられない TV は、送られた値を捨てて保存済みの下書き（`$existing`）の値を引き継ぐ。既定値と同じ値は空にする |
-| 予約する | `evo()->revision->reserve($elmid, $pub_date)` | `status='standby'`。失敗の理由も消える |
-| 予約を取り消す（`standby` を `draft` に戻す） | `evo()->revision->chStandbytoDraft($elmid)` | `pub_date` は残る |
-| 予約の採用のために行を取る（ロック） | `evo()->revision->claimForAdoption($internalKey)` | 予約の行だけを失敗の状態にする。変わった行が 1 のときだけ true |
-| 失敗の理由を書く・読む | `markAdoptFailed()`・`REVISION::adoptFailure($row)`・`REVISION::adoptFailureMessage($failure)` | コードで持ち、出すときに言語ファイルの文にする |
-| 失敗の行を SQL で絞る・ツリーや一覧の問い合わせに足す | `REVISION::adoptFailedWhere($alias)`・`REVISION::failedSelectExpr($docAlias)` | 後者は列を足す（注意は docblock と `drafts.md`） |
+| 下書きの行を読む（有無・状態・日時） | `EvoDraftStore::find($docid)` | 無ければ null。状態は `DRAFT`・`SCHEDULED`・`FAILED` |
+| 下書きの中身を読む | `EvoDraftStore::content($docid)`・`decode($row)` | `EvoDraftStore::FIELDS` と `tv<数字>` だけ。壊れていれば、`content()` は空、`decode()` は false |
+| 下書きに入れる値を整える（保存・採用が共通） | `EvoDraftAdoption::normalize($doc, $fields)` | `[値, 理由]`。DB は書かない。公開側から呼べる |
+| フォームの値から、保存する値を作る | `EvoDraftAdoption::valuesForSave($doc, $fields, $existing)` | テンプレートに無い TV を落とす。変えられない TV は、保存済みの下書き（`$existing`）の値を引き継ぐ。既定値と同じ値は空にする |
+| 下書きを保存する・消す | `EvoDraftStore::save($docid, $values)`・`delete($docid)` | `save()` は状態と予約の日時を変えない |
+| 予約する・取り消す | `EvoDraftAdoption::schedule($docid, $pubDate)`・`EvoDraftStore::cancelSchedule($docid)` | 前者は採用できない理由を返す。`pub_date` は取り消しても残る |
+| 採用する（今すぐ・予約の時刻） | `EvoDraftAdoption::adoptNow($docid)`・`adoptDue($now)` | 権限は呼び出し側。後者は `updatePublishStatus()` だけが呼ぶ |
+| 失敗の理由を文にする | `EvoDraftAdoption::failureMessage($row)` | 行はコードで持つ |
 
 ## サイトを上げる（アップデート）
 
-使い方の正本は `EvoSetup`・`EvoMigrator` の docblock と `assets/docs/migrations.md`。
+使い方の正本は `EvoSetup`・`EvoMigrator`・`EvoReleaseSource`・`EvoUpdateCheck` の docblock と `assets/docs/migrations.md`・`online-update.md`。
 
 | やりたいこと | 使うもの | 違い・注意 |
 | --- | --- | --- |
 | 既存のサイトを今のコードに合わせる（マイグレーションから後片付けまで） | `(new EvoSetup($log))->upgrade($options)` | 手順の並びはここだけ。Web のアップデーターと CLI の `migrate` が呼ぶ。画面に出さず、出来事の配列を返す。手順を別の場所に書き写さない |
 | アップデート待ちか | `(new EvoMigrator())->updatePending()`（管理画面は `manager()->isUpdatePending()`） | 未適用のマイグレーションがある、または `settings_version` が本体のバージョンと違う。`hasPending()` は未適用のマイグレーションだけ |
 | 未適用のマイグレーションだけを流す | `(new EvoMigrator())->run()` | 残りの手順（表の作成・イベント名・要素など）は行わない。サイトを上げるときは `upgrade()` を使う |
+| GitHub のリリースを取得して、取るものを選ぶ | `EvoReleaseSource::releases()`・`pick()`・`newestOfOtherSeries()`・`get()` | 系列の判定もここ（`series()`）。失敗は `RuntimeException` |
+| 新しいバージョンがあるか | `(new EvoUpdateCheck())->notice(EvoMigrator::codeVersion())` | 記録を読むだけで通信しない。取りに行くのは `run()`（`ONLINE_UPDATE` と間隔に従う） |
 
 ## 値を加工する
 

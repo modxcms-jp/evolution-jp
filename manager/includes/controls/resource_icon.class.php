@@ -82,7 +82,7 @@ final class ResourceIcon
     /**
      * 重ねる印（$_style の名前）。最大 2 つで、2 つめは 1 つめの上に出る。採用に失敗した下書きは、説明の付く別のアイコンで出す
      *
-     * @param array $row privateweb・privatemgr・published・deleted・pub_date。下書きの行（site_revision）をつないだときは status・adopt_failed も
+     * @param array $row privateweb・privatemgr・published・deleted・pub_date。下書きの行（site_drafts）をつないだときは status も
      */
     public static function badges(array $row, bool $draftEnabled, int $now): array
     {
@@ -90,9 +90,9 @@ final class ResourceIcon
         if ($row['privateweb'] || $row['privatemgr']) {
             $badges[] = 'tree_badge_private';
         }
-        $draft = $draftEnabled && empty($row['adopt_failed']) ? ($row['status'] ?? '') : '';
+        $draft = $draftEnabled ? ($row['status'] ?? '') : '';
         $waiting = !$row['published'] && !$row['deleted'] && $row['pub_date'] > $now;
-        if ($draft === 'standby' || $waiting) {
+        if ($draft === 'scheduled' || $waiting) {
             $badges[] = 'tree_badge_scheduled';
         } elseif ($draft === 'draft') {
             $badges[] = 'tree_badge_draft';

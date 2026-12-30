@@ -12,7 +12,7 @@ final class ResourceIconTest extends TestCase
     {
         return $values + [
             'id' => '12', 'type' => 'document', 'isfolder' => '0', 'contentType' => 'text/html', 'published' => '1', 'deleted' => '0',
-            'pub_date' => '0', 'privateweb' => '0', 'privatemgr' => '0', 'status' => null, 'adopt_failed' => '0',
+            'pub_date' => '0', 'privateweb' => '0', 'privatemgr' => '0', 'status' => null,
         ];
     }
 
@@ -51,8 +51,8 @@ final class ResourceIconTest extends TestCase
             '限定公開（公開側）' => [['privateweb' => '1'], [$private]],
             '限定公開（管理画面）' => [['privatemgr' => '1'], [$private]],
             '下書き' => [['status' => 'draft'], ['tree_badge_draft']],
-            '採用の予約待ち' => [['status' => 'standby'], [$scheduled]],
-            '採用に失敗した下書きは、別のアイコンで出す' => [['status' => 'draft', 'adopt_failed' => '1'], []],
+            '採用の予約待ち' => [['status' => 'scheduled'], [$scheduled]],
+            '採用に失敗した下書きは、別のアイコンで出す' => [['status' => 'failed'], []],
             '下書きを使わない設定' => [['status' => 'draft'], [], false],
             '公開の予約待ち' => [['published' => '0', 'pub_date' => '1001'], [$scheduled]],
             '公開の予約待ちは、下書きの設定によらない' => [['published' => '0', 'pub_date' => '1001'], [$scheduled], false],
@@ -64,10 +64,10 @@ final class ResourceIconTest extends TestCase
         ];
     }
 
-    public function testRowWithoutDraftColumns(): void
+    public function testRowWithoutDraftColumn(): void
     {
         $row = self::row(['privatemgr' => '1']);
-        unset($row['status'], $row['adopt_failed']);
+        unset($row['status']);
         $this->assertSame(['tree_badge_private'], ResourceIcon::badges($row, true, self::NOW));
     }
 }

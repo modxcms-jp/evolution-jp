@@ -46,12 +46,12 @@ final class ManagerDashboardSiteCards
         $now = request_time();
         $visible = manager()->visibleDocumentsCondition('sc');
         $content = '[+prefix+]site_content sc';
-        $drafts = '(SELECT elmid,pub_date FROM [+prefix+]site_revision WHERE ' . EvoPublishSchedule::draftWhere() . ') rv';
+        $drafts = '(SELECT docid,pub_date FROM [+prefix+]site_drafts WHERE ' . EvoPublishSchedule::draftWhere() . ') rv';
         // [文言, 日時の列, 表, 予約として反映される条件, 開く画面]
         $sources = [
             ['page_data_published', 'sc.pub_date', $content, EvoPublishSchedule::publishWhere($now), 3],
             ['page_data_unpublished', 'sc.unpub_date', $content, EvoPublishSchedule::unpublishWhere(), 3],
-            ['dashboard_schedule_draft', 'rv.pub_date', "{$drafts} INNER JOIN {$content} ON rv.elmid=sc.id", '1=1', 131],
+            ['dashboard_schedule_draft', 'rv.pub_date', "{$drafts} INNER JOIN {$content} ON rv.docid=sc.id", '1=1', 131],
         ];
         $rows = [];
         foreach ($sources as [$label, $column, $from, $where, $action]) {

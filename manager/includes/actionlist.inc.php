@@ -144,6 +144,7 @@ $GLOBALS['action_list'] = [
     '307' => 'Create SQL snapshot',
     '308' => 'HTML export job',
     '309' => 'Preview draft',
+    '310' => 'Check for a new version',
 
     '200' => 'Viewing phpInfo()',
     '201' => 'Viewing style guide',

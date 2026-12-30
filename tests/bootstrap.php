@@ -20,6 +20,7 @@ require_once $includes . 'element_trash_list.class.inc.php';
 require_once $includes . 'element_list.class.inc.php';
 require_once $includes . 'element_operation.class.inc.php';
 require_once $includes . 'publish_schedule.class.inc.php';
+require_once $includes . 'draft_adoption.class.inc.php';
 require_once $includes . 'controls/list_selection.class.php';
 require_once $includes . 'controls/resource_icon.class.php';
 require_once $includes . 'controls/command_palette.class.php';
@@ -39,6 +40,8 @@ require_once $includes . 'undo_store.class.inc.php';
 require_once $includes . 'document_undo.class.inc.php';
 require_once $includes . 'sibling_order.class.inc.php';
 require_once $includes . 'modifier_syntax.class.inc.php';
+require_once $includes . 'release_source.class.inc.php';
+require_once $includes . 'update_check.class.inc.php';
 
 require_once __DIR__ . '/ExitGuard.php';
 

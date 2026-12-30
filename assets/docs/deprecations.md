@@ -214,11 +214,49 @@ PR・Issue: #1844
 - 下書きの画面（a=131）に「設定」のタブと「アクセス権」のタブが無くなった。`OnDocFormRender` でこれらのタブに欄を足すプラグインは、下書きの画面では足す先が無い。リンク属性の欄は「一般」のタブの「メニュー」のまとまりに出る。`custom_tpl_dir` に前の版の `tab_general.tpl` を置いたサイトでは、下書きの画面にリンク属性の欄が出ない（`[+fieldLink_attributes+]` を足す。値は消えない）。同じく前の版の `_template.tpl` では、予約の採用に失敗した下書きの理由が出ない（`[+draftAdoptFailedNotice+]` を足す）
 - 下書きの画面で、ManagerManager の規則が外した欄に当たっても何も起きない。`mm_requireFields` は、画面に無い欄を確かめない。これは通常の編集画面でも同じで、公開の権限の無い利用者に出ない `unpub_date` や、今のテンプレートに無い TV を必須にした規則で、名前の空のダイアログのまま保存が止まっていたのが止まらなくなる。`mm_moveFieldsToTab` で「設定」のタブへ移す規則は、下書きの画面では欄が元の位置のままになる
 - 予約の採用に失敗したとき（長さの超過・ゴミ箱の文書・読めない下書き・途中で止まった）は、試し直さずに下書きへ戻し、理由を残す。ゴミ箱の文書の予約は採用しない（今すぐ採用は今までどおり通る）。予定の一覧（a=70）・下書きの画面・リソースツリーと子リソースの一覧のアイコン・システムログに出る。同時に来た要求が同じ予約を 2 回採用することもなくなった
-- `REVISION::getDraft()` は、中身の項目（`REVISION::DRAFT_FIELDS`）と `tv<数字>` のキーだけを返す。下書きの行が壊れていても通知や例外にならず、空として返す。`Document` クラス（`ex_documentapi.php`）の下書きの読み込みも `getDraft()` を通るようにし、TV の値を接頭辞つきの値で上書きしていた不具合が消えた
-- `DocAPI::draftForAdoption($docid, $draft)` の第 3 引数（`$canPublish`）を消した。戻り値は `[採用する値, 理由]` で、理由は `['code' => …, 'message' => …]`（`normalizeForSave()` と同じ形。長さの超過は `'code' => 'too_long'` と、超えた項目名の `'field'` を持つ）。`DocAPI::update()` と `updateFromDraft()` に、最後の引数 `$clearCache = true` を足した。偽にするとキャッシュを消さない（まとめて何件も更新する呼び出し側が、最後に 1 回だけ消すため。既定のままなら今までと同じ）
+- 下書きの行が壊れていても通知や例外にならない。`Document` クラス（`ex_documentapi.php`）の下書きの読み込みで、TV の値を接頭辞つきの値で上書きしていた不具合が消えた
+- `DocAPI::update()` に、最後の引数 `$clearCache = true` を足した。偽にするとキャッシュを消さない（まとめて何件も更新する呼び出し側が、最後に 1 回だけ消すため。既定のままなら今までと同じ）
 - キャッシュのファイルを消す処理（`synccache::emptyCache()`・`clearCache($docid)`）は、消そうとしたファイルが既に無ければ成功として扱う（`Filesystem::unlinkIfExists()`）。並行の要求がぶつかっても 500 にならない。まだあるのに消せなかったとき（権限・ロックなど）は、消去を止めず、システムログに警告を 1 件残す（消去 1 回につき 1 件。件数と先頭 5 件のパス）
 
 PR・Issue: #1844・#2082・#2084
+
+### 下書きのクラスとプレビューの URL
+
+`REVISION` クラス（`evo()->revision`・`loadExtension('REVISION')`）を消し、下書きの処理を `EvoDraftStore` と `EvoDraftAdoption` に集めた。警告: なし。使っていたプラグイン・モジュールは動かなくなる。
+
+| 消したもの | 代わり |
+| --- | --- |
+| `evo()->revision->getDraft($id)` | `EvoDraftStore::content($id)` |
+| `evo()->revision->getRevisionObject()`・`getRevisionStatus()`・`hasDraft`・`hasStandby`・`$modx->revisionObject` | `EvoDraftStore::find($id)`（無ければ null。`status` は `draft`・`scheduled`・`failed`） |
+| `evo()->revision->save()`・`delete()` | `EvoDraftStore::save($id, $values)`・`delete($id)` |
+| `evo()->revision->reserve()`・`chStandbytoDraft()` | `EvoDraftAdoption::schedule($id, $pubDate)`・`EvoDraftStore::cancelSchedule($id)` |
+| `evo()->doc->draftFieldsForSave()`・`limitDraftTmplvars()` | `EvoDraftAdoption::normalize()`・`valuesForSave()` |
+| `evo()->doc->draftForAdoption()`・`updateFromDraft()`、`evo()->updateDraft()` | `EvoDraftAdoption::adoptNow($id)`・`adoptDue($now)` |
+
+- 使う前に `require_once MODX_CORE_PATH . 'draft_adoption.class.inc.php';` で読む。`OnDocPublished`（`draftManual`・`draftScheduled`）は変わらない
+- `custom_tpl_dir` に前の版の `action_buttons.php` を置いたサイトは、編集画面が開けなくなる（消した `evo()->revision` を読むため）。本体の `manager/actions/document/mutate_content/action_buttons.php` を写し直して、変更を入れ直す。`getActionButtons($id, $draftRow)`・`ab_save($draftRow)` の引数に下書きの行が渡る。フォームの値 `save_standby` は `save_scheduled` になった
+- 公開側の URL の `?revision=` は何もしなくなった。保存済みの下書きのプレビューは `?mgr_preview=draft`（管理画面にログインし、その文書を編集画面で開ける人だけ。未公開の文書は `view_unpublished` も要る）
+- 予定の一覧の「プレビュー」が、公開中の内容でなく下書きの内容を出すようになった。採用の画面（a=133）には、予約中の下書きでも、予約した日時が出る。選べなかった「承認を申請する」の項目は無くした
+
+PR・Issue: #2540
+
+### 下書きの表 site_revision
+
+下書きの表 `site_revision` を `site_drafts` に変えた。警告: なし。アップデートのマイグレーション（`20261230_200000_convert_site_revision_to_site_drafts`）が、下書き・予約の日時・失敗の理由をそのまま移す。`site_revision` を直接読み書きしているプラグイン・モジュール・スニペットは動かなくなるので、`EvoDraftStore` を使うか、次のように読み替える。
+
+| 前（`site_revision`） | 今（`site_drafts`） |
+| --- | --- |
+| `elmid`（`element='resource'`・`version=0`） | `docid`（主キー。`element`・`version`・`internalKey` は無い） |
+| `status='draft'` で `description` が空 | `status='draft'` |
+| `status='standby'` | `status='scheduled'` |
+| `status='draft'` で `description` が `adopt_failed:<コード>:<項目名>` | `status='failed'`・`failure_code`・`failure_field` |
+| `checksum`・`submittedon`・`submittedby`・`approvedon`・`approvedby` | なし |
+
+- 文書の下書きでない行・履歴の行・申請や承認の記録・`description` に独自の文のある行は、元の形のまま `site_revision_old` に残る。本体は読まないので、要らなければ削除してよい。残した行があれば、件数をシステムログに書く
+- `site_drafts` のあるサイトに 1.3 以前のバックアップを戻してから上げると、戻した `site_revision` の下書きを使い、前からあった `site_drafts` の行は `site_drafts_old` に残る（予約は採用されない）
+- 日時の無い予約（これまでも採用されなかった行）と、`draft`・`standby` のほかの状態の行は、ふつうの下書きになる
+
+PR・Issue: #2540
 
 ### env() などと同じ名前の関数
 
