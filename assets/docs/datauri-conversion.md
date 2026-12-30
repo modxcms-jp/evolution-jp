@@ -52,12 +52,12 @@ TinyMCE 7 では、貼り付け・ドロップした画像はエディター側�
 
 `php evo.php content:extract-datauri [--dry-run] [--ids=1,2,3] [--limit=N]`（使い方と出力は `manager/includes/cli/README.md`）。
 
-- 対象: `site_content` の `content`・`introtext`、`site_tmplvar_contentvalues` の `value`、`site_revision` の下書き（`element='resource'`、`version=0`）の本文・要約・TV。スニペット・テンプレートなどのコードの表は対象外
+- 対象: `site_content` の `content`・`introtext`、`site_tmplvar_contentvalues` の `value`、`site_drafts`（下書き）の本文・要約・TV。スニペット・テンプレートなどのコードの表は対象外
 - 位置: 本文・要約・下書きは `<img>` の `src`。TV の値は、`<img>` の `src` に加えて、値そのものが 1 つの `data:image/...` のとき（画像の TV）も、その値を URL に置き換える
 - 置き場所: 保存時の変換と同じ `images/年/月/pasted-doc-{リソースID}-{連番}.拡張子`。年月は、そのリソースの更新日時（`editedon`。下書きは下書きの更新日時）で決めるので、何度流しても同じ場所になる
 - 大きさの上限は 50MB（ピッカーの `upload_maxsize` とは別）。拡張子は `upload_images` に従い、外れるものは移さずに一覧へ理由を出す。縮小は保存時の変換と同じ
 - 書き換えの前に、DB の控え（スナップショット）を自動で取る。取れなければ何もせず終了コード 1。`--dry-run` では取らない。控えの世代の上限（既定 10）を超えると、古い自動の控えが消える
-- 書き戻しは読んだときの値（`editedon`・元の値・下書きの `checksum`）を条件に入れ、実行中に同じ文書が書き換えられていたら、その文書は飛ばして書いたファイルを消す（終了コード 1。もう一度流せば移せる）
+- 書き戻しは読んだときの値（`editedon`・元の値・下書きの中身のハッシュ）を条件に入れ、実行中に同じ文書が書き換えられていたら、その文書は飛ばして書いたファイルを消す（終了コード 1。もう一度流せば移せる）
 - ファイルを書いてから DB を直す。DB の更新に失敗したら、そのファイルを消す。`editedon` は変えず、直したあとにページキャッシュを消す。2 回目は何も変わらない
 
 ## トラブルシューティング

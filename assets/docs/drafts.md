@@ -1,6 +1,6 @@
 # 下書き
 
-文書の下書き（`site_revision` の `element='resource'` の行）の持つ項目、行の状態、採用の流れ、予約の採用に失敗したときの扱い。下書きの保存・採用・予約を触る開発者と、サイトの下書きを管理する人が読む。使えるメソッドは `method-index.md`、1.3 からの変更は `deprecations.md` の「下書きで変えられる項目」を見る。
+文書の下書き（表 `site_drafts`）の持つ項目、行の状態、採用の流れ、予約の採用に失敗したときの扱い。下書きの保存・採用・予約を触る開発者と、サイトの下書きを管理する人が読む。使えるメソッドは `method-index.md`、1.3 からの変更は `deprecations.md` の「下書きで変えられる項目」を見る。
 
 ## 下書きが持つ項目
 
@@ -14,7 +14,7 @@
 エイリアス・親・テンプレート・メニューの並び順・公開の項目（公開日・公開終了日・種類・フォルダーなど）・文書グループは持たない。これらは通常の保存（a=5）で変える。下書きの画面（a=131）にも、これらの欄は出ない。
 
 - 保存（a=128）は `EvoDraftStore::FIELDS` と `tv<数字>` のキーだけを通す。送られなかった項目は入れない（既定値で埋めない）
-- 読み込み（`EvoDraftStore::decode()`）も、同じキーだけを返す。行に余分なキーが残っていても（1.3 以前の下書きは 22 項目を持つ）、読むときに落ちる。DB の行を書き換えるマイグレーションは無い
+- 読み込み（`EvoDraftStore::decode()`）も、同じキーだけを返す。行に余分なキーが残っていても（1.3 以前の下書きは 22 項目を持つ）、読むときに落ちる。中身を書き換えるマイグレーションは無い
 - 保存と採用の整形は、同じ `EvoDraftAdoption::normalize()` を通る（前後の空白を除く・空の題名・ウェブリンクの本文・長さの確かめ）。種類とテンプレートは、下書きでなく今の文書の行から取る
 - 下書きを作ったあとに通常の保存で変えた親・エイリアス・テンプレートは、採用では戻らない。下書きの TV が今のテンプレートに無ければ、その値は捨てる
 
@@ -22,30 +22,32 @@
 
 | クラス | 受け持つこと |
 | --- | --- |
-| `EvoDraftStore`（`manager/includes/draft_store.class.inc.php`） | 下書きの行の読み書きと状態。表の列の名前と値を知るのは、一覧の問い合わせを除いてここだけ |
+| `EvoDraftStore`（`manager/includes/draft_store.class.inc.php`） | 下書きの行の読み書きと状態。状態と失敗の理由の列を書くのはここだけ（一覧・ツリー・予定の一覧は、表をつないで読む） |
 | `EvoDraftAdoption`（`manager/includes/draft_adoption.class.inc.php`） | 下書きに入れる値の規則と、文書への採用（今すぐ・予約の受け付け・予約の時刻） |
 
 どちらも静的クラスで、使う所で `require_once` する。文書と TV の保存は `DocAPI` を呼ぶ。`DocAPI` からは呼ばない。
 
 ## 行の状態
 
-下書きは、文書ごとに 1 行（`version` が 0）。
+下書きは、表 `site_drafts` に文書ごとに 1 行。主キーは文書の ID（`docid`）。
 
-| `EvoDraftStore` の状態 | 列 `status` | 列 `description` | 意味 |
+| `status` | 意味 | `pub_date` | `failure_code`・`failure_field` |
 | --- | --- | --- | --- |
-| `DRAFT` | `draft` | 空 | ふつうの下書き |
-| `SCHEDULED` | `standby` | 空 | 予約中。`pub_date` の時刻に採用する |
-| `FAILED` | `draft` | `adopt_failed:<理由のコード>`（詳細があれば `adopt_failed:<理由のコード>:<詳細>`） | 予約の採用に失敗した下書き |
+| `draft`（`EvoDraftStore::DRAFT`） | ふつうの下書き | 0 か、前に指定した日時 | 空 |
+| `scheduled`（`SCHEDULED`） | 予約中。`pub_date` の時刻に採用する | 採用する日時 | 空 |
+| `failed`（`FAILED`） | 予約の採用に失敗した下書き | 予約していた日時 | 理由のコードと、`too_long` のときの項目名 |
+
+`content` は、項目名をキーにした配列を `serialize()` した文字列。`editedon`・`editedby` は、最後に保存した日時と利用者。
 
 予約の取り消し（予定の一覧の「公開取り消し」。a=134 の `unpublish_draft_content.processor.php`）は、`EvoDraftStore::cancelSchedule()` が予約中の行をふつうの下書きに戻す。`pub_date` は残り、採用の画面（a=133）の日時の初期値になる。
 
-行を読む所（一覧・ボタン・`DocumentAPI`）は、失敗の行をふつうの下書きとして扱う。予約の対象は `status='standby'` の行だけ（`EvoPublishSchedule::draftWhere()`）なので、失敗の行は試し直さない。
+行を読む所（一覧・ボタン・`DocumentAPI`）は、失敗の行も下書きとして扱う。予約の対象は `status='scheduled'` の行だけ（`EvoPublishSchedule::draftWhere()`）なので、失敗の行は試し直さない。
 
-状態の切り替えは `EvoDraftStore` のメソッドで行う（`method-index.md` の「下書きを扱う」）。`status`・`description` を直接書かない。
+状態の切り替えは `EvoDraftStore` のメソッドで行う（`method-index.md` の「下書きを扱う」）。`status`・`failure_code`・`failure_field` を直接書かない。
 
 ### 失敗の理由のコード
 
-| コード | 詳細 | 意味 |
+| `failure_code` | `failure_field` | 意味 |
 | --- | --- | --- |
 | `too_long` | 項目名 | 題名などが列の長さを超えている（古い下書き） |
 | `deleted` | なし | 予約の時刻に文書がゴミ箱にある |
@@ -78,7 +80,7 @@
 
 ### 予約の時刻の採用（`updatePublishStatus()` → `EvoDraftAdoption::adoptDue()`）
 
-時刻を過ぎたあとの最初の要求（公開側・管理画面側のどちらも）が、`status='standby'` で `pub_date` が来た行を 1 行ずつ処理する。
+時刻を過ぎたあとの最初の要求（公開側・管理画面側のどちらも）が、`status='scheduled'` で `pub_date` が来た行を 1 行ずつ処理する。
 
 1. `EvoDraftStore::claimDue()` で、行を先に失敗の状態（理由 `interrupted`）にする。1 文の UPDATE で、変わった行が 1 でなければ、ほかの要求が先に取ったので飛ばす。この切り替えが、同時に来た要求が同じ下書きを 2 回採用しないためのロックになる。採用の途中で SQL のエラーなどで止まっても、行はもう予約でないので次の要求は試さず、理由 `interrupted` が残る
 2. 取った行を読み直し、その中身で採用する
@@ -116,7 +118,7 @@
 
 - 予定の一覧（a=70）の「採用できなかった下書きの予約の一覧」: 文書・予約していた日時・理由
 - 下書きの画面（a=131）: タブの上に、予約していた日時と理由。`_template.tpl` の `[+draftAdoptFailedNotice+]` に入る（`custom_tpl_dir` に前の版の `_template.tpl` を置いたサイトでは出ない）
-- リソースツリー・子リソースの一覧（a=120）: 失敗のアイコン（`tree_draft_failed`）。右クリックのメニューはふつうの下書きと同じ。問い合わせは `EvoDraftStore::failedSelectExpr()` の列を足して判定する（`rev.status` を式にすると、`ONLY_FULL_GROUP_BY` の MySQL で `DISTINCT` の `ORDER BY` が通らない）
+- リソースツリー・子リソースの一覧（a=120）: 失敗のアイコン（`tree_draft_failed`）。右クリックのメニューはふつうの下書きと同じ
 - システムログ: 失敗のたびに 1 件（ゴミ箱は警告、ほかはエラー）
 
 失敗の行を直すには、下書きを開いて直し、採用の画面（a=133）で採用の日時を指定し直す（予約し直すと理由が消える）。下書きを保存し直しただけでは、理由は消えない。今すぐ採用・下書きの削除で行が消えるときは、理由も一緒に消える。

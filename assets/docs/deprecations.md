@@ -240,6 +240,24 @@ PR・Issue: #1844・#2082・#2084
 
 PR・Issue: #2540
 
+### 下書きの表 site_revision
+
+下書きの表 `site_revision` を `site_drafts` に変えた。警告: なし。アップデートのマイグレーション（`20261230_200000_convert_site_revision_to_site_drafts`）が、下書き・予約の日時・失敗の理由をそのまま移す。`site_revision` を直接読み書きしているプラグイン・モジュール・スニペットは動かなくなるので、`EvoDraftStore` を使うか、次のように読み替える。
+
+| 前（`site_revision`） | 今（`site_drafts`） |
+| --- | --- |
+| `elmid`（`element='resource'`・`version=0`） | `docid`（主キー。`element`・`version`・`internalKey` は無い） |
+| `status='draft'` で `description` が空 | `status='draft'` |
+| `status='standby'` | `status='scheduled'` |
+| `status='draft'` で `description` が `adopt_failed:<コード>:<項目名>` | `status='failed'`・`failure_code`・`failure_field` |
+| `checksum`・`submittedon`・`submittedby`・`approvedon`・`approvedby` | なし |
+
+- 文書の下書きでない行・履歴の行・申請や承認の記録・`description` に独自の文のある行は、元の形のまま `site_revision_old` に残る。本体は読まないので、要らなければ削除してよい。残した行があれば、件数をシステムログに書く
+- `site_drafts` のあるサイトに 1.3 以前のバックアップを戻してから上げると、戻した `site_revision` の下書きを使い、前からあった `site_drafts` の行は `site_drafts_old` に残る（予約は採用されない）
+- 日時の無い予約（これまでも採用されなかった行）と、`draft`・`standby` のほかの状態の行は、ふつうの下書きになる
+
+PR・Issue: #2540
+
 ### env() などと同じ名前の関数
 
 本体の `env()`・`isEvoPaneRequest()`・`evoIsPaneResponse()`・`evoRenderPaneFooterExtras()`・`manager_is_dashboard_action()` は、同じ名前の関数が先にあると、本体の定義を飛ばしていた。1.4 からは飛ばさず、`Cannot redeclare` の Fatal error で止まる（#560）。どちらの定義が動いているか分からない状態を無くすため。

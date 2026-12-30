@@ -25,7 +25,6 @@ $canBatchPublish = manager()->can('document.publish');
 $canBatch = $canBatchMove || $canBatchDelete || $canBatchPublish;
 
 evo()->loadExtension('DocAPI');
-require_once MODX_CORE_PATH . 'draft_store.class.inc.php';
 evo()->updatePublishStatus();
 
 if (!$id) {
@@ -135,8 +134,6 @@ if (!$numRecords) {
         $f['has_access'] = sprintf('MAX(IF(%s, 1, 0))', $accessCond);
     }
     $f[] = 'rev.status';
-    // 予約の採用に失敗した下書きかどうか（ツリー ResourceTreeView と同じ。status は素の列のまま）
-    $f[] = EvoDraftStore::failedSelectExpr('sc');
     $where = [];
     $where[] = "sc.parent='" . $id . "'";
     if ($accessCond !== '' && !config('tree_show_protected')) {
@@ -158,7 +155,7 @@ if (!$numRecords) {
         [
             '[+prefix+]site_content sc',
             'LEFT JOIN [+prefix+]document_groups dg ON dg.document=sc.id',
-            "LEFT JOIN [+prefix+]site_revision rev on rev.elmid=sc.id AND (rev.status='draft' OR rev.status='pending' OR rev.status='standby') AND rev.element='resource'"
+            'LEFT JOIN [+prefix+]site_drafts rev on rev.docid=sc.id'
         ],
         $where,
         $orderBy,
@@ -166,9 +163,6 @@ if (!$numRecords) {
     );
     $docs = [];
     while ($row = db()->getRow($rs)) {
-        if ($row['adopt_failed']) {
-            $row['status'] = 'failed';
-        }
         $docs[$row['id']] = $row;
     }
 
@@ -193,7 +187,7 @@ if (!$numRecords) {
         $menuState = [
             'data-published' => (int) $doc['published'],
             'data-deleted' => (int) $doc['deleted'],
-            'data-draft' => in_array($doc['status'], ['draft', 'standby', 'failed'], true) ? 1 : 0,
+            'data-draft' => $doc['status'] ? 1 : 0,
             'data-title' => $doc['pagetitle'],
             'data-preview-url' => evo()->makeUrl($docid, '', '', 'full'),
             'data-has-children' => in_array((int) $docid, (int) $doc['deleted'] ? $withAnyChildren : $withLiveChildren, true) ? 1 : 0,

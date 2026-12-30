@@ -40,7 +40,7 @@ $candidateIds = [];
 $queries = [
     ['id', '[+prefix+]site_content', "(content LIKE '%data:%' OR introtext LIKE '%data:%')" . $idCondition('id')],
     ['contentid AS id', '[+prefix+]site_tmplvar_contentvalues', "value LIKE '%data:%'" . $idCondition('contentid')],
-    ['elmid AS id', '[+prefix+]site_revision', "element='resource' AND version=0 AND content LIKE '%data:%'" . $idCondition('elmid')],
+    ['docid AS id', '[+prefix+]site_drafts', "content LIKE '%data:%'" . $idCondition('docid')],
 ];
 foreach ($queries as [$fields, $table, $where]) {
     $rs = db()->select($fields, $table, $where);
@@ -76,7 +76,7 @@ $takeSnapshot = function () use (&$snapshotTaken) {
         }
         cli_usage('Error: cannot create or write directory ' . $snapshots->dir() . '; nothing was changed.');
     }
-    // 下書き（site_revision）も書き換えるので、「コンテンツのみ」ではなく、このサイトの表の全部を控える。
+    // 下書き（site_drafts）も書き換えるので、「コンテンツのみ」ではなく、このサイトの表の全部を控える。
     // 管理画面のスナップショットと同じ PHP の書き手を使う（mysqldump が無い環境でも動かすため）
     if ($backup->createSnapshot() === false) {
         cli_usage('Error: failed to write the backup in ' . $snapshots->dir() . '; nothing was changed.');

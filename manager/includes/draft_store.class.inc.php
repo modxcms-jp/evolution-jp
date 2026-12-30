@@ -4,9 +4,8 @@ require_once __DIR__ . '/publish_schedule.class.inc.php';
 
 /**
  * 文書の下書きの行（1 つの文書に 1 件）の読み書きと状態。使い方と状態の意味は assets/docs/drafts.md。
- * 表の列の名前と値を知るのはこのクラスだけにし、外へは次の形の行で渡す（値は文字列）:
- * docid・status（DRAFT / SCHEDULED / FAILED）・content・pub_date・failure_code・failure_field・editedon・editedby・
- * content_hash（DB が計算した中身のハッシュ。読んだときから変わっていないかを条件にするのに使う）
+ * 状態（status・pub_date）と失敗の理由（failure_code・failure_field）を書くのは、このクラスだけにする。
+ * 行は、表 site_drafts の列に content_hash（DB が計算した中身のハッシュ。読んだときから変わっていないかを条件にするのに使う）を足した配列で渡す（値は文字列）。
  *
  * 採用の規則（値の整形・文書への書き込み）は EvoDraftAdoption が持つ。公開側の要求からも使う。
  * 状態を持たない静的クラス。
@@ -31,15 +30,14 @@ final class EvoDraftStore
     const SCHEDULED = 'scheduled';
     const FAILED = 'failed';
 
-    // 予約の採用に失敗した行は、列では status='draft' と、description のこの接頭辞・理由のコード（・項目名）で表す
-    private const FAILURE_PREFIX = 'adopt_failed:';
     private const INTERRUPTED = 'interrupted';
 
-    private const TABLE = '[+prefix+]site_revision';
-    private const ROW_WHERE = "element='resource' AND version=0 AND elmid=?";
-    private const HASH = "SHA2(COALESCE(content, ''), 256)";
+    private const TABLE = '[+prefix+]site_drafts';
+    private const HASH = 'SHA2(content, 256)';
     // 読んだときの content_hash と同じかの条件。文字列のまま比べると、接続の照合順序の違いでエラーになるので、バイト列で比べる
     private const SAME_CONTENT = 'UNHEX(' . self::HASH . ')=UNHEX(?)';
+    // claimDue() で取ったままの行。値は [文書の ID, INTERRUPTED]
+    private const CLAIMED = "docid=? AND status='failed' AND failure_code=?";
 
     /**
      * 文書の下書きの行。無ければ null
@@ -47,11 +45,10 @@ final class EvoDraftStore
     public static function find(int $docid): ?array
     {
         $rows = db()->run(
-            'SELECT elmid, status, description, content, pub_date, editedon, editedby, ' . self::HASH . ' AS content_hash'
-            . ' FROM ' . self::TABLE . ' WHERE ' . self::ROW_WHERE,
+            'SELECT *, ' . self::HASH . ' AS content_hash FROM ' . self::TABLE . ' WHERE docid=?',
             [$docid]
         );
-        return $rows ? self::toRow($rows[0]) : null;
+        return $rows ? $rows[0] : null;
     }
 
     /**
@@ -95,14 +92,12 @@ final class EvoDraftStore
         if ($row && $row['content'] === $content) {
             return;
         }
-        $checksum = hash('crc32b', $content);
         $editedon = request_time();
         $editedby = (int)evo()->getLoginUserID();
         db()->run(
-            'INSERT INTO ' . self::TABLE . ' (element, elmid, version, status, content, checksum, editedon, editedby)'
-            . " VALUES ('resource', ?, 0, 'draft', ?, ?, ?, ?)"
-            . ' ON DUPLICATE KEY UPDATE content=?, checksum=?, editedon=?, editedby=?',
-            [$docid, $content, $checksum, $editedon, $editedby, $content, $checksum, $editedon, $editedby]
+            'INSERT INTO ' . self::TABLE . ' (docid, content, editedon, editedby) VALUES (?, ?, ?, ?)'
+            . ' ON DUPLICATE KEY UPDATE content=?, editedon=?, editedby=?',
+            [$docid, $content, $editedon, $editedby, $content, $editedon, $editedby]
         );
     }
 
@@ -113,10 +108,9 @@ final class EvoDraftStore
      */
     public static function replaceContent(array $row, array $values): bool
     {
-        $content = serialize($values);
         return db()->run(
-            'UPDATE ' . self::TABLE . ' SET content=?, checksum=? WHERE ' . self::ROW_WHERE . ' AND ' . self::SAME_CONTENT,
-            [$content, hash('crc32b', $content), (int)$row['docid'], $row['content_hash']]
+            'UPDATE ' . self::TABLE . ' SET content=? WHERE docid=? AND ' . self::SAME_CONTENT,
+            [serialize($values), (int)$row['docid'], $row['content_hash']]
         ) === 1;
     }
 
@@ -125,7 +119,7 @@ final class EvoDraftStore
      */
     public static function delete(int $docid): void
     {
-        db()->run('DELETE FROM ' . self::TABLE . ' WHERE ' . self::ROW_WHERE, [$docid]);
+        db()->table('site_drafts')->where('docid', $docid)->delete();
     }
 
     /**
@@ -134,7 +128,7 @@ final class EvoDraftStore
     public static function schedule(int $docid, int $pubDate): void
     {
         db()->run(
-            'UPDATE ' . self::TABLE . " SET status='standby', description='', pub_date=? WHERE " . self::ROW_WHERE,
+            'UPDATE ' . self::TABLE . " SET status='scheduled', pub_date=?, failure_code='', failure_field='' WHERE docid=?",
             [$pubDate, $docid]
         );
     }
@@ -144,10 +138,7 @@ final class EvoDraftStore
      */
     public static function cancelSchedule(int $docid): void
     {
-        db()->run(
-            'UPDATE ' . self::TABLE . " SET status='draft' WHERE " . self::ROW_WHERE . " AND status='standby'",
-            [$docid]
-        );
+        db()->run('UPDATE ' . self::TABLE . " SET status='draft' WHERE docid=? AND status='scheduled'", [$docid]);
     }
 
     /**
@@ -158,10 +149,10 @@ final class EvoDraftStore
     public static function dueIds(int $now): array
     {
         $rows = db()->run(
-            'SELECT elmid FROM ' . self::TABLE . ' WHERE version=0 AND ' . EvoPublishSchedule::draftWhere() . ' AND pub_date<=?',
+            'SELECT docid FROM ' . self::TABLE . ' WHERE ' . EvoPublishSchedule::draftWhere() . ' AND pub_date<=?',
             [$now]
         );
-        return array_map('intval', array_column($rows, 'elmid'));
+        return array_map('intval', array_column($rows, 'docid'));
     }
 
     /**
@@ -175,9 +166,9 @@ final class EvoDraftStore
     public static function claimDue(int $docid, int $now): ?array
     {
         $claimed = db()->run(
-            'UPDATE ' . self::TABLE . " SET status='draft', description=? WHERE " . self::ROW_WHERE
+            'UPDATE ' . self::TABLE . " SET status='failed', failure_code=?, failure_field='' WHERE docid=?"
             . ' AND ' . EvoPublishSchedule::draftWhere() . ' AND pub_date<=?',
-            [self::FAILURE_PREFIX . self::INTERRUPTED, $docid, $now]
+            [self::INTERRUPTED, $docid, $now]
         );
         if ($claimed !== 1) {
             return null;
@@ -193,8 +184,8 @@ final class EvoDraftStore
     public static function markFailed(int $docid, string $code, string $field = ''): void
     {
         db()->run(
-            'UPDATE ' . self::TABLE . ' SET description=? WHERE ' . self::ROW_WHERE . " AND status='draft' AND description=?",
-            [self::failureText($code, $field), $docid, self::FAILURE_PREFIX . self::INTERRUPTED]
+            'UPDATE ' . self::TABLE . ' SET failure_code=?, failure_field=? WHERE ' . self::CLAIMED,
+            [$code, $field, $docid, self::INTERRUPTED]
         );
     }
 
@@ -204,15 +195,13 @@ final class EvoDraftStore
      */
     public static function finishClaim(array $row): void
     {
-        $docid = (int)$row['docid'];
-        $interrupted = self::FAILURE_PREFIX . self::INTERRUPTED;
-        $where = self::ROW_WHERE . " AND status='draft' AND description=?";
+        $claimed = [(int)$row['docid'], self::INTERRUPTED];
         $deleted = db()->run(
-            'DELETE FROM ' . self::TABLE . " WHERE {$where} AND " . self::SAME_CONTENT,
-            [$docid, $interrupted, $row['content_hash']]
+            'DELETE FROM ' . self::TABLE . ' WHERE ' . self::CLAIMED . ' AND ' . self::SAME_CONTENT,
+            array_merge($claimed, [$row['content_hash']])
         );
         if ($deleted === 0) {
-            db()->run('UPDATE ' . self::TABLE . " SET description='' WHERE {$where}", [$docid, $interrupted]);
+            db()->run('UPDATE ' . self::TABLE . " SET status='draft', failure_code='' WHERE " . self::CLAIMED, $claimed);
         }
     }
 
@@ -221,70 +210,9 @@ final class EvoDraftStore
      */
     public static function deleteUnchanged(array $row): void
     {
-        $where = self::ROW_WHERE . ' AND pub_date=? AND ' . self::SAME_CONTENT;
-        $values = [(int)$row['docid'], (int)$row['pub_date'], $row['content_hash']];
-        if ($row['status'] === self::SCHEDULED) {
-            $where .= " AND status='standby'";
-        } elseif ($row['status'] === self::FAILED) {
-            $where .= " AND status<>'standby' AND description=?";
-            $values[] = self::failureText($row['failure_code'], $row['failure_field']);
-        } else {
-            $where .= " AND status<>'standby' AND NOT " . self::failedWhere();
-        }
-        db()->run('DELETE FROM ' . self::TABLE . " WHERE {$where}", $values);
-    }
-
-    /**
-     * 予約の採用に失敗した行の条件。$alias は表の別名（無ければ空）
-     */
-    public static function failedWhere(string $alias = ''): string
-    {
-        $p = $alias === '' ? '' : $alias . '.';
-        return sprintf(
-            "(%1\$sstatus='draft' AND %1\$selement='resource' AND LEFT(%1\$sdescription, %2\$d)='%3\$s')",
-            $p,
-            strlen(self::FAILURE_PREFIX),
-            self::FAILURE_PREFIX
+        db()->run(
+            'DELETE FROM ' . self::TABLE . ' WHERE docid=? AND status=? AND pub_date=? AND ' . self::SAME_CONTENT,
+            [(int)$row['docid'], $row['status'], (int)$row['pub_date'], $row['content_hash']]
         );
-    }
-
-    /**
-     * ツリー・子リソースの一覧の問い合わせに足す列。文書（$docAlias）の下書きが予約の採用に失敗した行なら 1、ほかは 0（別名 adopt_failed）。
-     * 呼び出し側は、列 $alias.status（rev.status）を式にせず素の列で選び、この列を足して、
-     * adopt_failed が 1 なら状態を 'failed' として扱う。status を式に置き換えたり、description を GROUP BY に入れたり、
-     * 集約（MAX）にしたりすると、ONLY_FULL_GROUP_BY の MySQL で DISTINCT の ORDER BY（sc.editedon など）が通らなくなるため
-     */
-    public static function failedSelectExpr(string $docAlias): string
-    {
-        return sprintf(
-            'EXISTS(SELECT 1 FROM %s AS rf WHERE rf.elmid=%s.id AND %s) AS adopt_failed',
-            db()->getFullTableName('site_revision'),
-            $docAlias,
-            self::failedWhere('rf')
-        );
-    }
-
-    /**
-     * 表の行（elmid・status・description と、ほかの列）を、このクラスの行の形にする。
-     * 一覧のように、ほかの表とつないで読んだ行に使う。渡した行のほかの列は残す
-     */
-    public static function toRow(array $columns): array
-    {
-        $status = $columns['status'] === 'standby' ? self::SCHEDULED : self::DRAFT;
-        $code = '';
-        $field = '';
-        $description = (string)$columns['description'];
-        if ($status === self::DRAFT && strpos($description, self::FAILURE_PREFIX) === 0) {
-            $status = self::FAILED;
-            [$code, $field] = explode(':', substr($description, strlen(self::FAILURE_PREFIX)), 2) + [1 => ''];
-        }
-        $row = ['docid' => $columns['elmid'], 'status' => $status, 'failure_code' => $code, 'failure_field' => $field] + $columns;
-        unset($row['elmid'], $row['description']);
-        return $row;
-    }
-
-    private static function failureText(string $code, string $field): string
-    {
-        return self::FAILURE_PREFIX . $code . ($field === '' ? '' : ':' . $field);
     }
 }

@@ -1207,21 +1207,19 @@ class DocAPI
         if ($ids) {
             $content = evo()->getFullTableName('site_content');
             $trashed = sprintf('%s.id IN (%s) AND %s.deleted=1', $content, implode(',', array_map('intval', $ids)), $content);
-            // リソースの行を消す前に、結び付いた行を消す（リソースの ID は別のリソースで使い回されうる）。値は「表 => リソースの ID の列と追加の条件」
+            // リソースの行を消す前に、結び付いた行を消す（リソースの ID は別のリソースで使い回されうる）。値は「表 => リソースの ID の列」
             $related = [
-                'document_groups' => ['document', ''],
-                'site_tmplvar_contentvalues' => ['contentid', ''],
-                'site_revision' => ['elmid', " AND %s.element='resource'"],
+                'document_groups' => 'document',
+                'site_tmplvar_contentvalues' => 'contentid',
+                'site_drafts' => 'docid',
             ];
-            foreach ($related as $name => [$column, $extra]) {
-                $table = evo()->getFullTableName($name);
+            foreach ($related as $name => $column) {
                 db()->query(sprintf(
-                    'DELETE %1$s FROM %1$s INNER JOIN %2$s ON %2$s.id = %1$s.%3$s WHERE %4$s%5$s',
-                    $table,
+                    'DELETE %1$s FROM %1$s INNER JOIN %2$s ON %2$s.id = %1$s.%3$s WHERE %4$s',
+                    evo()->getFullTableName($name),
                     $content,
                     $column,
-                    $trashed,
-                    sprintf($extra, $table)
+                    $trashed
                 ));
             }
             $result = (bool)db()->delete($content, sprintf('id IN (%s) AND deleted=1', implode(',', array_map('intval', $ids))));
