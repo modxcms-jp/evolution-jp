@@ -111,6 +111,9 @@ $_country_lang = userFormCountries();
                 </a>
             </li>
             <li><a href="index.php?a=28" onclick="EvoShell.go(this.getAttribute('href')); return false;"><?= lang('change_password') ?></a></li>
+            <?php if (manager()->can('user.api_tokens')) : ?>
+                <li><a href="index.php?a=151" onclick="EvoShell.go(this.getAttribute('href')); return false;"><?= lang('api_tokens') ?></a></li>
+            <?php endif; ?>
             <li><a href="#" onclick="EvoShell.go('index.php?a=2');"><?= lang('cancel') ?></a></li>
         </ul>
     </div>
