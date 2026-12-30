@@ -59,9 +59,6 @@ final class EvoElementManifestWriteException extends RuntimeException
  */
 final class EvoElementManifestWriter
 {
-    /** manifest.json を生成する置き場所（サイトのルートからの相対パス） */
-    public const BASE_DIRECTORY = EvoElementManifest::SITE_DIRECTORY;
-
     /** manifest.json を書くたびに DB から書き、比べも読み込みもしないキー（name は、ファイルにあれば残す） */
     public const HEADER_KEYS = ['schemaVersion', 'name', 'type', 'elementName', 'file', 'guid'];
 
@@ -97,7 +94,7 @@ final class EvoElementManifestWriter
      */
     public static function relativePath(string $type, string $name, int $id): string
     {
-        return self::BASE_DIRECTORY . "/{$type}/" . self::directoryName($name, $id) . '/manifest.json';
+        return EvoElementManifest::SITE_DIRECTORY . "/{$type}/" . self::directoryName($name, $id) . '/manifest.json';
     }
 
     /**

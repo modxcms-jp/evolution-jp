@@ -26,10 +26,9 @@ var EvoElementManifestView = (function () {
     function overwrite(form, trigger) {
         EvoDialog.confirm(trigger.getAttribute('data-evo-confirm'), '', function (ok) {
             if (!ok) return;
-            const append = function (event) { event.formData.set('element_file_overwrite', '1'); };
-            form.addEventListener('formdata', append, {once: true});
-            // 入力の不備で送れなかったときは、次の保存に残さない
-            form.addEventListener('invalid', function () { form.removeEventListener('formdata', append); }, {capture: true, once: true});
+            form.addEventListener('formdata', function (formEvent) {
+                formEvent.formData.set('element_file_overwrite', '1');
+            }, {once: true});
             form.querySelector('#actions .primary a').click();
         });
     }

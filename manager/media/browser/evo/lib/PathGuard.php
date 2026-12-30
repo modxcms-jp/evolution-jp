@@ -55,10 +55,11 @@ class PathGuard
             $protected[] = base_path() . 'assets/modules';
         }
         // サイトの要素の本体と manifest.json は、その種類の要素を保存できる人だけが書き換えられる
-        require_once MODX_CORE_PATH . 'element_manifest_writer.class.inc.php';
+        require_once MODX_CORE_PATH . 'element_manifest.class.inc.php';
+        require_once MODX_CORE_PATH . 'element_types.class.inc.php';
         foreach (array_keys(EvoElementTypes::all()) as $type) {
             if (!manager()->canSaveElement($type, 'edit')) {
-                $protected[] = base_path() . EvoElementManifestWriter::BASE_DIRECTORY . "/{$type}";
+                $protected[] = base_path() . EvoElementManifest::SITE_DIRECTORY . "/{$type}";
             }
         }
         if (!$modx->hasPermission('empty_cache')) {

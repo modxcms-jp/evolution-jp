@@ -94,7 +94,7 @@ M1 の実装で確かめたこと（2026-12-31、Docker の PHP 7.4・8.4）:
 - **ファイルに書けなかったときは、DB の保存を取り消さず、ダイアログで知らせる。** 要素は「内容が違う」になり、あとで「ファイルを上書きする」で直せる。書く前の確かめを別に持たない（確かめを通っても書き込みは失敗しうるので、失敗したあとの経路はどのみち必要になる）。
 - **内容が違うあいだは、編集画面の保存を止める。** 保存の直前に 1 回だけ比べ、違えば入力を残して編集画面へ戻す（`redirectToElementForm()`）。「ファイルを上書きする」は、編集フォームを `element_file_overwrite=1` つきで送るボタンで、今の保存と同じ経路を通る。フォームに sha1 を持たせない。
 - **ファイルが先にある場所につなぐときも、同じ状態で扱う。** ファイルを書かずにつなぎ、違えば「内容が違う」になる。どちらを使うかは、利用者が 2 つのボタンで選ぶ。採用の確認という別の仕組みを作らない。DB の復元、ファイルの消失、カテゴリーの名前の変更も、同じ状態になる。
-- **サイトの値を manifest.json に書かない決まりは、つなぐときの 1 回で守る。** つなぐときに `EvoElementManifestWriter::prepare()` を通し、空でない既定値を `values` へ移す。移したあとの定義を、DB の `definitions` と manifest.json の両方に書く。そのあと DB の定義に既定値が入るのは、ファイルから読み込んだとき（配った人が書いた既定値）と、プラグインの DocBlock を貼り付けたとき（コードのファイルにも同じ文字が入る）だけなので、ファイルを書くときは DB の定義をそのまま書く。
+- **サイトの値を manifest.json に書かない決まりは、つなぐときの 1 回で守る。** つなぐときに `EvoElementManifestWriter::prepare()` を通し、空でない既定値を `values` へ移す。移したあとの定義を、DB の `definitions` と manifest.json の両方に書く。そのあと DB の定義に既定値が入るのは、ファイルから読み込んだとき（配った人が書いた既定値）だけなので（プラグインの DocBlock の取り込みは、`manifest_path` が空の要素だけ。manifest.json には守りの行が無く、既定値が URL で読めてしまうため）、ファイルを書くときは DB の定義をそのまま書く。
 - **読み込みは、設定値（`values`）を変えない。** 定義だけをファイルのものに替える。
 - **`requires`（動作に必要なバージョン）は、読み込むときにだけ確かめる。** 満たさなければ読み込みを断る。サイトの要素では、実行のたびには確かめない（DB だけで動く決まりのため）。同梱の要素・外から入れた要素は、今までどおり実行時に確かめる。
 - **名前は、読み込みで変えない。** `elementName` は、つなぐときに DB の名前と同じことを確かめ、そのあとは比べない。ファイルを書くたびに、DB の名前を書く。読み込んだファイルの `elementName` が違ったら、知らせに「名前は変更していません」を添える。名前の変更は、文書の中のタグの書き換えを伴うので、それぞれのサイトの管理画面で行う。
@@ -272,7 +272,7 @@ DB を正本にする変更と、編集画面の 1 件の操作を M1 に、ま�
    - `manager/includes/setup/create_tables.sql` から、`body_hash` の 5 行（221・248・285・314・334 行）と、`site_htmlsnippets`・`site_templates` の `body_source` の 2 行（220・333 行）を削除する。
    - `manager/includes/migrations/20261231_100000_drop_element_file_columns.php` を作る。`site_snippets`・`site_plugins`・`site_modules`・`site_htmlsnippets`・`site_templates` の `body_hash` と、`site_htmlsnippets`・`site_templates` の `body_source` を、既定値（`''`・`'db'`）以外の行がないときだけ `dropColumnIfExists()` で削除する。あれば残して `log()` に表と列の名前を書く（`migrations.md` の「利用者のデータを消さない」）。
    - `EvoElementFile` から `refusal()`・`sync()` を削除し、`write()` から `refusal()` の呼び出し・sha1 の戻り値・`opcache_invalidate()` を除く。
-2. **「サイトの要素のパスか」の判定を 1 か所に置く。** `EvoElementManifest::isSitePath(string $path): bool`（`assets/elements/` で始まり、`isValidPath()` を通る）を追加し、`EvoElementManifestWriter::BASE_DIRECTORY` と同じ文字列を 2 か所に書かない。
+2. **「サイトの要素のパスか」の判定を 1 か所に置く。** `EvoElementManifest::isSitePath(string $path): bool`（`assets/elements/` で始まり、`isValidPath()` を通る）を追加し、置き場所の文字列は `EvoElementManifest::SITE_DIRECTORY` の 1 か所だけにする。
 3. **`EvoElementProperties::resolve()` を変える。** `manifest_path` が `isSitePath()` の行は manifest.json を読まず、`manifest_path` が空の行と同じ読み方（`definitions` があれば `definitions`、なければ `none`）にする。戻り値の `path` は今までどおり返す。`decode()`・`encode()` のコメントの「`manifest_path` があるときは `definitions` を読まない」を直す。
 4. **定義を DB へ写すマイグレーション** `20261231_110000_keep_site_element_definitions.php`。`site_snippets`・`site_plugins`・`site_modules` の、`manifest_path` が `assets/elements/` で始まる行について、manifest.json を読めれば、`properties` を `EvoElementProperties::encode(今の values, manifest の properties())` で書く。読めない行は変えずに `log()` に残す。何度実行しても同じ結果になる。
 5. **`EvoElementManifestWriter` を直す。**

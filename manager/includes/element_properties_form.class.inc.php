@@ -327,8 +327,9 @@ final class EvoElementPropertiesForm
             return ['properties' => null, 'errors' => $messages];
         }
         $keptDefinitions = $info['state'] === 'definitions' ? $definitions : null;
-        // 同梱・外から入れた要素の定義は manifest.json が決める。貼り付けは、定義を DB に持つサイトの要素だけ
-        $pasted = $info['state'] === 'manifest' ? [] : EvoElementProperties::definitionsFromLegacy(self::pastedLegacy());
+        // DocBlock の取り込みは manifest_path が空の要素だけ。JS はコードの欄を離れるたびに DocBlock を送るので、
+        // ファイルにも保存している要素で取り込むと、読み込んだ定義が古い DocBlock に戻る
+        $pasted = $info['path'] !== '' ? [] : EvoElementProperties::definitionsFromLegacy(self::pastedLegacy());
         if ($pasted) {
             // 貼り付けた DocBlock の @properties が定義になる。同じ画面で送られた値は、新しい定義の既定値と違うものだけ残す
             $kept = EvoElementProperties::adaptValues(EvoElementProperties::encode($result['values'], $keptDefinitions), $pasted);

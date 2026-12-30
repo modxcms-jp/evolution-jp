@@ -198,7 +198,7 @@ PHP と素材を同じフォルダーに置く理由と、直接開かれたと�
 
 ### 読めない manifest.json
 
-`manifest_path` が `assets/elements/` 以外を指す行で manifest.json を読めないとき（`assets/elements/` の下の行は DB だけで動くので当たらない。「ファイルへの保存」）（ファイルが無い・壊れている・本体のファイルを読めない）、その要素は動かさない。
+`manifest_path` が `assets/elements/` 以外を指す行で、manifest.json を読めないとき（ファイルが無い・壊れている・本体のファイルを読めない）は、その要素を動かさない。`assets/elements/` の下の行は DB だけで動くので、この決まりに当たらない（「ファイルへの保存」）。
 
 - スニペットは空を返し、プラグインは飛ばし（ほかのプラグインは動く）、モジュールは画面の本文の欄にエラーの文を出す
 - ログにエラー（type 3。タイトル `Element manifest`、コンテキストに `type` と `name`）を、1 回の要求につき要素ごとに 1 件だけ残す。読めない理由は、要素の編集画面の「プロパティ」タブが出す（`EvoElementProperties::inspect()`）

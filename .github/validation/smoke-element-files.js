@@ -7,6 +7,7 @@ const t = name => config.tablePrefix + name;
 const DOC = 99931;
 const CHUNK = 'smokeFileChunk';
 const SNIPPETS = ['smokeFileSnippet', 'smokeFileNamespace'];
+const PLUGIN = 'smokeFilePlugin';
 const CATEGORY = 'smokeFileCategory';
 const dir = (type, name) => `assets/elements/${type}/${name}`;
 const read = file => appExec(['cat', file]);
@@ -24,10 +25,12 @@ async function checkElementFiles(browser, check) {
         sql(`DELETE FROM ${t('site_content')} WHERE id=${DOC};
             DELETE FROM ${t('site_htmlsnippets')} WHERE name='${CHUNK}';
             DELETE FROM ${t('site_snippets')} WHERE name IN ('${SNIPPETS.join("','")}');
+            DELETE e FROM ${t('site_plugin_events')} e INNER JOIN ${t('site_plugins')} p ON p.id=e.pluginid WHERE p.name='${PLUGIN}';
+            DELETE FROM ${t('site_plugins')} WHERE name='${PLUGIN}';
             DELETE FROM ${t('categories')} WHERE category='${CATEGORY}'`);
-        appExec(['rm', '-rf', dir('chunk', CHUNK), ...SNIPPETS.map(name => dir('snippet', name))]);
+        appExec(['rm', '-rf', dir('chunk', CHUNK), dir('plugin', PLUGIN), ...SNIPPETS.map(name => dir('snippet', name))]);
         // このスモークが作ったフォルダーだけが残っていれば削除する
-        appExec(['sh', '-c', 'rmdir assets/elements/chunk assets/elements/snippet assets/elements 2>/dev/null || true']);
+        appExec(['sh', '-c', 'rmdir assets/elements/chunk assets/elements/plugin assets/elements/snippet assets/elements 2>/dev/null || true']);
     };
     cleanup();
     try {
@@ -171,6 +174,38 @@ async function checkElementFiles(browser, check) {
             // つなぐときに既定値は設定値へ移るので、作り直した manifest.json の定義には入らない
             exists(snippetManifest) && JSON.parse(read(snippetManifest)).properties.word.label === 'Word'
                 && !('default' in JSON.parse(read(snippetManifest)).properties.word) && (await front()).includes('[S:hello]'));
+
+        // コードの欄を離れると、JS がコードの中の DocBlock の @properties を送る。読み込んだ定義をそれで上書きしない
+        sql(`INSERT INTO ${t('site_plugins')} (name, description, disabled, plugincode, properties) VALUES ('${PLUGIN}', 'd', 1,
+            '/**\\n * ${PLUGIN}\\n * d\\n * @internal @properties &key=Key;text;SECRET\\n */\\nreturn;', '{"values":{},"definitions":{"key":{"label":"Key","default":"SECRET"}}}')`);
+        const pluginId = sql(`SELECT id FROM ${t('site_plugins')} WHERE name='${PLUGIN}'`);
+        const pluginManifest = `${dir('plugin', PLUGIN)}/manifest.json`;
+        const openPlugin = async () => {
+            await page.goto(`${config.manager}index.php?a=102&id=${pluginId}`);
+            await waitForIdle(page);
+        };
+        const pluginEvents = () => sql(`SELECT n.name FROM ${t('site_plugin_events')} e INNER JOIN ${t('system_eventnames')} n ON n.id=e.evtid WHERE e.pluginid=${pluginId}`);
+        await openPlugin();
+        await press('ファイルにも保存する');
+        const edited = JSON.parse(read(pluginManifest));
+        edited.events = ['OnWebPageInit'];
+        edited.properties.key.label = 'Edited';
+        write(pluginManifest, JSON.stringify(edited));
+        await openPlugin();
+        await press('ファイルから読み込む');
+        check('要素のファイル: プラグインのイベントと定義を読み込む',
+            pluginEvents() === 'OnWebPageInit' && sql(`SELECT properties FROM ${t('site_plugins')} WHERE id=${pluginId}`).includes('Edited'), pluginEvents());
+        await openPlugin();
+        await tab(0);
+        const code = page.locator('#phptextarea');
+        await code.fill((await code.inputValue()).replace('return;', 'return 1;'));
+        await code.blur();
+        const sentDocBlock = (await page.inputValue('#legacyProperties')).includes('SECRET');
+        await save();
+        const savedPlugin = read(pluginManifest);
+        check('要素のファイル: プラグインのコードを直して保存しても、読み込んだ定義は DocBlock に戻らず、既定値は manifest.json に入らない',
+            sentDocBlock && read(`${dir('plugin', PLUGIN)}/plugin.php`).includes('return 1;')
+                && savedPlugin.includes('Edited') && !savedPlugin.includes('SECRET'), JSON.stringify({ sentDocBlock, savedPlugin }));
     } finally {
         cleanup();
         await refreshCache(page);

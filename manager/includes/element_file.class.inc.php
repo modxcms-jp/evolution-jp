@@ -123,15 +123,15 @@ final class EvoElementFile
      * 「ファイルにも保存する」。置き場所にファイルが無ければ DB から作り、この要素のファイルがあれば書かずにつなぐ。
      * すでにファイルにも保存している要素には何もしない
      *
-     * @return array{path: string, created: bool} created が偽なら、ファイルを書いていない
+     * @return string manifest.json のパス
      * @throws EvoElementManifestWriteException
      */
-    public static function startMirror(string $type, int $id): array
+    public static function startMirror(string $type, int $id): string
     {
-        return self::logged('start', $type, $id, static function () use ($type, $id): array {
+        return self::logged('start', $type, $id, static function () use ($type, $id): string {
             $row = self::row($type, $id);
             if (self::isMirrored($row)) {
-                return ['path' => (string) $row['manifest_path'], 'created' => false];
+                return (string) $row['manifest_path'];
             }
             $definition = EvoElementTypes::get($type);
             $name = (string) $row[$definition['name_field']];
@@ -164,7 +164,6 @@ final class EvoElementFile
                 throw new EvoElementManifestWriteException('shared', [$relative]);
             }
 
-            $created = false;
             $body = $definition['manifest']['body_field'] === null ? null : $base . self::bodyPath($type, $relative);
             if (is_file($base . $relative) || is_link($base . $relative)) {
                 try {
@@ -177,7 +176,6 @@ final class EvoElementFile
                 }
             } elseif ($body === null || (!is_file($body) && !is_link($body))) {
                 self::writeFiles($type, $fields + $row, $composed);
-                $created = true;
             }
 
             // 同梱のファイルを失った行をつなぎ直すと、実行するファイルが無いので、本体の列を実行する
@@ -187,7 +185,7 @@ final class EvoElementFile
             db()->table($definition['table'])->where('id', $id)->update($fields + EvoElementTypes::stampFields($type, false));
             evo()->clearCache();
             self::log('Saving the element to files too', $type, $id, $relative);
-            return ['path' => $relative, 'created' => $created];
+            return $relative;
         });
     }
 

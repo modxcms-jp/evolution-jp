@@ -8,8 +8,8 @@ require_once MODX_CORE_PATH . 'element_file.class.inc.php';
 // 種類と id は URL のクエリで受ける（EvoCsrf.post() は本文にトークンだけを送る）
 $type = get_choicevar('element_type', array_keys(EvoElementTypes::all()), '');
 $id = get_intvar('id');
-$op = get_choicevar('op', ['start', 'stop', 'import'], 'start');
-if ($type === '' || !$id) {
+$op = get_choicevar('op', ['start', 'stop', 'import'], '');
+if ($type === '' || !$id || $op === '') {
     alert()->setError(2);
     alert()->dumpError();
 }
@@ -22,8 +22,8 @@ if (!manager()->canSaveElement($type, 'edit')) {
 
 try {
     if ($op === 'start') {
-        $result = EvoElementFile::startMirror($type, $id);
-        manager()->notice(sprintf(lang('notice_element_file_started'), dirname($result['path']) . '/'));
+        $path = EvoElementFile::startMirror($type, $id);
+        manager()->notice(sprintf(lang('notice_element_file_started'), dirname($path) . '/'));
     } elseif ($op === 'stop') {
         EvoElementFile::stopMirror($type, $id);
         manager()->notice(lang('notice_element_file_stopped'));
