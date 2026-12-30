@@ -30,7 +30,7 @@
 
 - PHP は、直接開かれても処理を始めない。クラスや関数の定義だけにするか、`MODX_BASE_PATH` が定義されていなければ終わる。CMS を通さずに開くための入口（`assets/plugins/tinymce7/link-list.php` など）は、自分で CMS を読み込み、権限を確かめる
 - PHP でないファイル（manifest.json・HTML・`.tpl`・`.md`）は、中身がそのまま表示される。読まれてよいことだけを書く（決まり 5）
-- サイトの要素の本体のファイル（`assets/elements/` の下。非公開のチャンクなどが入る）は、HTML の本体も含めて、1 行目で処理を終える `.php` にする（名前は固定。守りの行は `EvoElementFile`。`element-manifest.md` の「置き場所」）
+- サイトの要素の本体のファイル（`assets/elements/` の下。非公開のチャンクなどが入る）は、HTML の本体も含めて、1 行目で処理を終える `.php` にする（名前は固定。守りの行は `EvoElementFile`。`element-manifest.md` の「ファイルへの保存」）
 - 同梱の要素のフォルダーは、アップデートで上書きされる。サイトが作るファイルは、その外に置く
 
 ## `.env` と「.」で始まるファイル

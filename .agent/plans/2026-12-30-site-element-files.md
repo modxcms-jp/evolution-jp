@@ -30,7 +30,7 @@
 - [x] (2026-12-31) 旧 M2（PHP はファイルを実行する形）を実装したが、採用しない。ブランチ `backup/586-m2-run-from-file` に残す
 - [x] (2026-12-31) メンテナーの決定を受けて、設計を作り直す（この計画）
 - [x] (2026-12-31) ボタンの名前・違うときの保存・名前の変更・同梱のチャンクとテンプレートの扱いを本人が決める（Decision Log）
-- [ ] M1: DB を正本にそろえ、編集画面から「ファイルにも保存する」「ファイルから読み込む」「ファイルを上書きする」を使えるようにする
+- [x] (2026-12-31) M1: DB を正本にそろえ、編集画面から「ファイルにも保存する」「ファイルから読み込む」「ファイルを上書きする」を使えるようにする（受け入れの 1〜10・13 を PHP 8.4 で確認。11 の ci-upgrade と 12 は未確認）
 - [ ] M2: 内容が違う要素の一覧・一括の操作・CLI・文書
 
 ## Surprises & Discoveries
@@ -57,6 +57,15 @@
 18. **`rename()` は、フォルダーに書き込めれば、読み取り専用のファイルも置き換える**（**要確認**: M1 の単体テストで確かめる）。`EvoElementManifestWriter::replaceFile()`（`:477`）は、書く前にファイルの書き込みの可否を見ていない。
 19. **先頭に UTF-8 の BOM があると、守りの行を見分けられない。** `EvoElementFile::decode()` は `\A` で守りの行を探す。Windows のエディターが BOM を付けることがある。
 
+M1 の実装で確かめたこと（2026-12-31、Docker の PHP 7.4・8.4）:
+
+- textarea の改行は、画面で保存すると DB に CRLF で入る（17 の要確認）。比較は改行をそろえるので「同じ」になる。
+- `rename()` は、読み取り専用のファイルも置き換える（18 の要確認）。`replaceFile()` が書く前に断る。
+- 全部のプロパティのキーは、DB の `definitions` を通しても `compose()` で元と同じになる。`compactDefinition()` は直していない。
+- `namespace` で始まるスニペットのファイルを URL で開くと、コンパイルのエラーで 500（本文は 0 バイト）になり、PHP のエラーログに 1 行残る。本体は実行されない。
+- インストーラーは、`upgrade` でないチャンク（`mm_rules`）を上書きせず、別の行として入れる。受け入れ 13 の「上書きすると内容が違う」は、テンプレートだけに当たる。
+- `EvoElementManifest::fromFile()` は `file` の実在を確かめるので、`<種類>.php` がない状態を見分けるために、第 3 引数 `$checkFile` を追加した。
+
 ## Decision Log
 
 ### メンテナーの決定
@@ -68,7 +77,8 @@
 - 2026-12-31 本人: **manifest.json もコードと同じ扱いにする。** プロパティの定義も DB に持ち、サイトは DB だけで動く。manifest.json がなくなっても動き続け、DB から作り直せる。
 - 2026-12-31 本人: **利用者に短い約束を求めてよい。** ただし SSH や CLI でしかできない必須の操作は作らない。
 - 2026-12-31 本人: **ボタンの名前は「ファイルにも保存する」と「ファイルへの保存をやめる」。**
-- 2026-12-31 本人: **内容が違うあいだは保存を止め、選んでもらう。** 入力した内容は画面に残し、チェックを入れれば保存できる。
+- 2026-12-31 本人: **内容が違うあいだは保存を止め、選んでもらう。** 入力した内容は画面に残し、「ファイルを上書きする」をクリックすれば保存できる。
+- 2026-12-31 本人: **内容が違うときに上書きする操作は「ファイルを上書きする」ボタン 1 つにする。** このボタンは、この画面の内容を DB に保存し、続けてファイルに書く（編集していなければ、今の DB の内容がファイルに入る）。保存のときに選ぶチェックボックスは作らない。
 - 2026-12-31 本人: **名前の変更で DB の中のタグが書き換わったら、ファイルも書き換える。** 変更の前から内容が違っていたファイルと、書き込めないファイルは変えず、「内容が違う」と表示する。
 - 2026-12-31 本人: **同梱のチャンク（`mm_rules`）とテンプレート（Bootstrap）も対象にする。** `assets/elements/` に新しくファイルを作り、配布されたファイルは変えない。同梱のスニペット・プラグイン・モジュールは対象にしない。
 - 前提: `.htaccess` などサーバーの設定に頼らない。PHP 7.4 で動く。黙って別の動きに切り替えない。
@@ -81,7 +91,7 @@
 - **比べる・読み込む・書くの対象を、1 つの一覧で決める**（Context の「行き来する項目」）。一覧にないキー（`license`・`authors`・`homepage`・`requires`・`installSet`・`upgrade`・`legacyNames`・`$schema`・`name`）は、ファイルを書くときに元の値を残し、比べず、読み込まない。
 - **ファイルの中身は、いつも DB から作る。** 保存の処理は「DB に書く → 保存後のイベント → DB の行から manifest.json と本体を作って書く」の順にする。フォームの値からは作らない。プラグインが保存後に書き換えた内容も、DB と同じものがファイルに入る。
 - **ファイルに書けなかったときは、DB の保存を取り消さず、ダイアログで知らせる。** 要素は「内容が違う」になり、あとで「ファイルを上書きする」で直せる。書く前の確かめを別に持たない（確かめを通っても書き込みは失敗しうるので、失敗したあとの経路はどのみち必要になる）。
-- **内容が違うあいだは、編集画面の保存を止める。** 保存の直前に 1 回だけ比べ、違えば入力を残して編集画面へ戻す（`redirectToElementForm()`）。「ファイルを上書きして保存する」にチェックを入れると保存できる。フォームに sha1 を持たせない。
+- **内容が違うあいだは、編集画面の保存を止める。** 保存の直前に 1 回だけ比べ、違えば入力を残して編集画面へ戻す（`redirectToElementForm()`）。「ファイルを上書きする」は、編集フォームを `element_file_overwrite=1` つきで送るボタンで、今の保存と同じ経路を通る。フォームに sha1 を持たせない。
 - **ファイルが先にある場所につなぐときも、同じ状態で扱う。** ファイルを書かずにつなぎ、違えば「内容が違う」になる。どちらを使うかは、利用者が 2 つのボタンで選ぶ。採用の確認という別の仕組みを作らない。DB の復元、ファイルの消失、カテゴリーの名前の変更も、同じ状態になる。
 - **サイトの値を manifest.json に書かない決まりは、つなぐときの 1 回で守る。** つなぐときに `EvoElementManifestWriter::prepare()` を通し、空でない既定値を `values` へ移す。移したあとの定義を、DB の `definitions` と manifest.json の両方に書く。そのあと DB の定義に既定値が入るのは、ファイルから読み込んだとき（配った人が書いた既定値）と、プラグインの DocBlock を貼り付けたとき（コードのファイルにも同じ文字が入る）だけなので、ファイルを書くときは DB の定義をそのまま書く。
 - **読み込みは、設定値（`values`）を変えない。** 定義だけをファイルのものに替える。
@@ -130,7 +140,7 @@ DB に持つ状態は 1 つ（`manifest_path` が `assets/elements/` の下か�
 | --- | --- | --- | --- |
 | DB だけ | `manifest_path` が空 | DB | 「ファイルにも保存する」 |
 | ファイルにも保存している（同じ） | `manifest_path` が `assets/elements/` の下で、ファイルと DB が同じ | DB | 保存先のフォルダー、「ファイルへの保存をやめる」 |
-| ファイルにも保存している（内容が違う） | 同じく `assets/elements/` の下で、違う・ファイルがない・読めない | DB | 違う項目、「ファイルから読み込む」「ファイルを上書きする」「ファイルへの保存をやめる」、保存にはチェックが必要 |
+| ファイルにも保存している（内容が違う） | 同じく `assets/elements/` の下で、違う・ファイルがない・読めない | DB | 違う項目、「ファイルから読み込む」「ファイルを上書きする」「ファイルへの保存をやめる」、保存は「ファイルを上書きする」で行う |
 
 前の設計で持っていた状態と、この設計での扱い:
 
@@ -224,11 +234,11 @@ DocumentParser のファイルは変えない。変わるのは `EvoElementPrope
 | --- | --- |
 | DB だけ | 「データベースだけに保存しています」＋ボタン「ファイルにも保存する」。説明「%s に保存します。この画面で保存するたびに、ファイルにも同じ内容を保存します。」 |
 | 同じ | 「%s にも保存しています」＋ボタン「ファイルへの保存をやめる」。説明「ファイルを直接編集したときは、この画面で「ファイルから読み込む」をクリックするまで反映されません。」 |
-| 内容が違う | 「ファイルとデータベースの内容が違います（%s）」＋ボタン「ファイルから読み込む」「ファイルを上書きする」「ファイルへの保存をやめる」＋チェックボックス「ファイルを上書きして保存する」。説明「サイトはデータベースの内容で動作しています。」 |
+| 内容が違う | 「ファイルとデータベースの内容が違います（%s）」＋ボタン「ファイルから読み込む」「ファイルを上書きする」「ファイルへの保存をやめる」。説明「サイトはデータベースの内容で動作しています。」 |
 | 確認（読み込む） | 「ファイルの内容をデータベースに読み込みますか？\nデータベースの内容は上書きされます。保存していない変更は失われます。」 |
-| 確認（上書き） | 「データベースの内容でファイルを上書きしますか？\nファイルに加えた変更は失われます。」 |
+| 確認（上書き） | 「この画面の内容を保存し、ファイルを上書きしますか？\nファイルに加えた変更は失われます。」 |
 | 確認（やめる） | 「ファイルへの保存をやめますか？\nファイルは削除されません。」 |
-| 保存を戻したとき | 「保存していません。ファイルとデータベースの内容が違います。「ファイルへの保存」の行でどちらかを選ぶか、「ファイルを上書きして保存する」にチェックを入れて保存してください。入力した内容は残っています。」 |
+| 保存を戻したとき | 「保存していません。ファイルとデータベースの内容が違います。「ファイルから読み込む」か「ファイルを上書きする」をクリックしてください。入力した内容は残っています。」 |
 | 保存でファイルに書けなかったとき（ダイアログ） | 「データベースには保存しましたが、ファイルに保存できませんでした。%s」 |
 | 一覧の印 | 「ファイルと内容が違います」 |
 
@@ -238,7 +248,7 @@ DocumentParser のファイルは変えない。変わるのは `EvoElementPrope
 
 DB を正本にする変更と、編集画面の 1 件の操作を M1 に、まとめて扱う場所（一覧・CLI）と文書を M2 に分ける。
 
-- **M1 だけで main に入れても、データは失われない。** ファイルを書くのは、利用者が選んだ要素だけ。先にあるファイルは、利用者が「ファイルを上書きする」かチェックを選ぶまで書き換えない。DB の内容は、「ファイルから読み込む」を確認のうえでクリックするまで書き換えない。定義を DB へ写すマイグレーションは、値を追加するだけで削除しない。
+- **M1 だけで main に入れても、データは失われない。** ファイルを書くのは、利用者が選んだ要素だけ。先にあるファイルは、利用者が「ファイルを上書きする」をクリックするまで書き換えない。DB の内容は、「ファイルから読み込む」を確認のうえでクリックするまで書き換えない。定義を DB へ写すマイグレーションは、値を追加するだけで削除しない。
 - **M2 は、M1 の関数を呼ぶ入口を追加するだけ**で、保存の形を変えない。
 
 新しい処理は `EvoElementFile`（`manager/includes/element_file.class.inc.php`）にまとめる。`EvoElementManifestWriter` は、manifest.json の中身の組み立て（`compose()`・`prepare()`）とファイルの置き換え（`replaceFile()`）だけを受け持つ。`EvoElementBody` は同梱の要素のままで、触らない。
@@ -278,10 +288,10 @@ DB を正本にする変更と、編集画面の 1 件の操作を M1 に、ま�
    - `export()`: DB の行と関連の行から `compose()` → 元の manifest.json が読めれば `merge()` → `EvoElementManifest::fromArray()` で確かめる → 本体のファイル、manifest.json の順に `replaceFile()` で書く。DB は書かない。
    - `import()`: manifest.json を読む（読めなければ断る）。`type` が違う、`requires` を満たさない（`EvoElementProperties::unmetRequirements()`）、`events` に `system_eventnames` にない名前がある、`templateAssignments` に `site_templates` にない名前がある、本体のファイルがない・読めない、のどれかなら、何も変えずに理由を返す。通れば、一覧の項目をすべて DB に書く（`db()->table()`・`db()->run()`。プラグインは行とイベントを 1 つのトランザクションで。イベントの実行順は、残る行はそのまま、新しい行は末尾）。`properties` は `encode(今の values, manifest の properties())`。`stampFields()`、`clearCache()`、`logEvent()`。最後に、本体のファイルが DB と同じでなければ（守りの行がない・BOM がある）、本体のファイルを書き直す。
    - 失敗は、今の `EvoElementManifestWriteException`（言語キー `notice_manifest_error_<key>`）を使う。追加するキー: `shared`・`unreadable`・`wrong_type`・`requires_unmet`・`unknown_events`・`unknown_templates`・`body_missing`。
-7. **a=137 の処理を広げる。** `manager/processors/element/generate_manifest.processor.php` を `element_file.processor.php` に改名し、`manager/index.php:570` を直す。`element_type`・`id` は今までどおり URL のクエリで受け（`get_choicevar()`・`get_intvar()`）、`op` を `get_choicevar('op', ['start', 'stop', 'import', 'export'], 'start')` で受ける。権限は今と同じ `manager()->canSaveElement($type, 'edit')`。成功は `manager()->notice()`、失敗は `manager()->noticeDialog()` で、要素の編集画面へ戻る。a=137 は `csrfProtectedActions()` に載っている（`csrf_token.php:240`）。
-8. **編集画面の行を置き換える。** `EvoElementPropertiesForm::generateRow()`（`element_properties_form.class.inc.php:74`）を `fileRow()` にし、Context の「画面の文言の案」の 3 つの状態を出力する。行は `EvoFieldRow`、ボタンは今と同じ `data-evo-post`・`data-href`・`data-evo-confirm`、チェックボックスは `<input type="checkbox" name="element_file_overwrite" value="1">`。新規の画面・読み取り専用の画面（`isElementFormReadOnly()`）・`assets/elements/` の外の manifest.json が読める行（状態 `manifest`。チャンクとテンプレートを除く）には、ボタンを出力しない。`manifest_path` が `assets/elements/` 以外を指していて読めない行（`manifest_error`）には、今と同じく「ファイルにも保存する」を出力する。`metaRows()`（`:372`）の識別子と「manifest.json の場所」は、ファイルにも保存している要素では、`differences()` と一緒に読んだ manifest.json から出力する（読めなければパスの文字だけ）。
+7. **a=137 の処理を広げる。** `manager/processors/element/generate_manifest.processor.php` を `element_file.processor.php` に改名し、`manager/index.php:570` を直す。`element_type`・`id` は今までどおり URL のクエリで受け（`get_choicevar()`・`get_intvar()`）、`op` を `get_choicevar('op', ['start', 'stop', 'import'], 'start')` で受ける（上書きは保存の処理が行うので、M1 では `export` の入口を作らない）。権限は今と同じ `manager()->canSaveElement($type, 'edit')`。成功は `manager()->notice()`、失敗は `manager()->noticeDialog()` で、要素の編集画面へ戻る。a=137 は `csrfProtectedActions()` に載っている（`csrf_token.php:240`）。
+8. **編集画面の行を置き換える。** `EvoElementPropertiesForm::generateRow()`（`element_properties_form.class.inc.php:74`）を `fileRow()` にし、Context の「画面の文言の案」の 3 つの状態を出力する。行は `EvoFieldRow`、ボタンは今と同じ `data-evo-post`・`data-href`・`data-evo-confirm`、「ファイルを上書きする」だけは a=137 へ送らず、確認（`EvoDialog`）のあと、編集フォームに `element_file_overwrite=1` を足して画面の保存ボタンを押す（`element-manifest-view.js`）。新規の画面・読み取り専用の画面（`isElementFormReadOnly()`）・`assets/elements/` の外の manifest.json が読める行（状態 `manifest`。チャンクとテンプレートを除く）には、ボタンを出力しない。`manifest_path` が `assets/elements/` 以外を指していて読めない行（`manifest_error`）には、今と同じく「ファイルにも保存する」を出力する。`metaRows()`（`:372`）の識別子と「manifest.json の場所」は、ファイルにも保存している要素では、`differences()` と一緒に読んだ manifest.json から出力する（読めなければパスの文字だけ）。
 9. **保存の処理 6 本に 2 行ずつ追加する。** `ManagerAPI`（`ex_managerapi.php`）に 2 つのメソッドを追加する。
-   - `requireElementFileInSync(string $type, int $id): bool`: 新規・ファイルにも保存していない行は `false`。保存している行は、`differences()` が空か、`post_boolvar('element_file_overwrite')` が真なら `true`。どちらでもなければ `redirectToElementForm()` で戻す。置く場所は、保存前のイベント（`OnBefore*FormSave`）の前。
+   - `requireElementFileInSync(string $type, int $id): bool`: 新規・ファイルにも保存していない行は `false`。保存している行は、`differences()` が空か、`post_boolvar('element_file_overwrite')`（「ファイルを上書きする」）が真なら `true`。どちらでもなければ `redirectToElementForm()` で戻す。置く場所は、保存前のイベント（`OnBefore*FormSave`）の前。
    - `exportElementFile(string $type, int $id): void`: `EvoElementFile::export()` を呼び、失敗したら `noticeDialog()` を積む（保存は取り消さない）。置く場所は、保存後のイベントと `clearCache()` のあと、`EvoFormFlow::redirectAfterSave()` の前。1 つ目が `true` を返したときだけ呼ぶ。
 10. **複製とゴミ箱。** `duplicateElement()` は、複製元の `manifest_path` が `isSitePath()` なら、複製の `manifest_path` を空にする。`EvoElementTrash::restore()` は、戻す行の `manifest_path` が `isSitePath()` で、同じ値の行が表にあれば空にし、戻り値に印を追加して、呼び出し側の知らせに 1 文を添える。`EvoElementInstaller` のチャンクとテンプレートの上書きは、行の `manifest_path` が `isSitePath()` なら書き換えない。
 11. **言語ファイル**（`manager/includes/lang/ja.php`・`en.php`）。本人に確かめた文言で追加し、使わなくなったキー（`element_manifest_generate*`・`confirm_generate_manifest`・`notice_manifest_generated`・`notice_manifest_linked` など）は、grep で使用箇所がないことを確かめてから削除する。`notice_manifest_error_*` の「作成しませんでした」は、保存にも使うので言い回しを直す。
@@ -301,7 +311,7 @@ DB を正本にする変更と、編集画面の 1 件の操作を M1 に、ま�
 
 1. **一覧の印。** `EvoElementPropertiesForm::fileBadge(string $type, array $row): string` を追加し、`element_list.class.inc.php:403` と `actions/element/modules.static.php:204` の、今の印（`unsupportedBadge()`・`bodySourceBadge()`）の並びに追加する。ファイルにも保存している行だけ `differences()` を呼ぶ。`EvoElementList::rows()`（`:282`）は、6 種類とも `manifest_path` を読むようにする。印は、一覧の画面へのリンクにする。
 2. **一覧の画面**（番号は空いているもの。今は 156 が空き。着手のときに `grep -o "case 15[0-9]:" manager/index.php` で確かめる）。`manager/actions/element/element_files.static.php`。保存の権限がある種類の、ファイルにも保存している要素のうち、内容が違うものを `DataTable`（`data-table.md`）で表示する。列は、種類・名前（編集画面へのリンク）・違う項目・保存先。ボタンは「すべて読み込む」「すべて上書きする」の 2 つで、`data-evo-post` と `data-evo-confirm`（件数を入れる）。0 件のときは、その文だけを表示する。入口は、種類ごとの一覧（`EvoElementList::extraLinks()`、`element_list.class.inc.php:71`）とモジュール管理の右上のボタン。
-3. **一括の処理。** a=137 に `scope=all` を追加する。表示と同じ条件の要素を順に `import()`・`export()` し、成功の件数を `notice()`、失敗した要素の名前と理由を `noticeDialog()` で知らせる。1 件の失敗で残りを止めない。
+3. **一括の処理。** a=137 に `op=export` と `scope=all` を追加する。表示と同じ条件の要素を順に `import()`・`export()` し、成功の件数を `notice()`、失敗した要素の名前と理由を `noticeDialog()` で知らせる。1 件の失敗で残りを止めない。
 4. **名前の変更とカテゴリーの一括の変更。** `EvoElementOperation::rename()` と `run()` の `category` で、変える前に内容が同じだった要素だけ、変えたあとに `export()` する。`renameElementTags()` も、旧名のタグを含む、ファイルにも保存しているチャンクとテンプレートを `REPLACE` の前に調べ、内容が同じだったものだけを `export()` する。失敗は `noticeDialog()` で、要素の名前と理由を出す。名前の変更は取り消さない。
 5. **CLI** `manager/includes/cli/commands/element-file.php`（`php evo.php element:file`）。
    - `status [<種類>]`: ファイルにも保存している要素と状態を 1 行ずつ出力する。内容が違うものがあれば終了コード 1。
@@ -334,7 +344,7 @@ M1 は #586 に紐づけないブランチ `feat/586-save-elements-to-files` か
 1. チャンク `footer` の編集画面で「ファイルにも保存する」をクリックすると、`assets/elements/chunk/footer/manifest.json` と `chunk.php` ができる。`head -1 chunk.php` は `<?php __halt_compiler(); ?>`。スニペットでは `<?php defined('MODX_BASE_PATH') || exit;`。
 2. `curl -s -o /dev/null -w '%{http_code} %{size_download}' <サイト>/assets/elements/chunk/footer/chunk.php` が `200 0`。スニペットの本体に書いた `echo` も出力されない。`namespace Foo;` で始まるスニペットも保存でき、URL で開いても本体は実行されない。
 3. 編集画面で本文と説明を変えて保存すると、`chunk.php` と manifest.json の `description` が変わり、公開側の表示も変わる。
-4. `chunk.php` を直接書き換える。公開側の表示は変わらない。編集画面に「ファイルとデータベースの内容が違います（chunk.php）」が表示される。そのまま保存すると、保存されずに編集画面へ戻り、入力した本文が残っている。チェックを入れて保存すると、DB とファイルが入力の内容になる。
+4. `chunk.php` を直接書き換える。公開側の表示は変わらない。編集画面に「ファイルとデータベースの内容が違います（chunk.php）」が表示される。そのまま保存すると、保存されずに編集画面へ戻り、入力した本文が残っている。「ファイルを上書きする」をクリックすると、DB とファイルが入力の内容になる。
 5. もう一度 `chunk.php` を書き換えて「ファイルから読み込む」をクリックすると、DB と公開側の表示がファイルの内容になる。manifest.json の `description`・`category` を書き換えて読み込むと、説明とカテゴリーが変わる（カテゴリーは、なければ作られる）。
 6. プロパティを持つスニペットで、manifest.json を削除する。公開側の出力は変わらない（既定値も渡る）。編集画面は「内容が違います（manifest.json がありません）」になり、「ファイルを上書きする」で作り直せる。
 7. manifest.json に `"license": "MIT"` と `"requires": {"php": ">=7.4"}` を手で追加して読み込み、編集画面で保存しても、2 つのキーが残っている。`"requires": {"php": ">=99"}` に変えると、読み込みが理由つきで断られ、DB は変わらない。
@@ -371,7 +381,7 @@ M1 は #586 に紐づけないブランチ `feat/586-save-elements-to-files` か
 
 ### 表 3: ファイルにも保存している要素の、ファイルの状態
 
-| ファイルの状態 | 表示 | 保存（チェックなし） | 「ファイルから読み込む」 | 「ファイルを上書きする」・チェックつきの保存 |
+| ファイルの状態 | 表示 | 保存 | 「ファイルから読み込む」 | 「ファイルを上書きする」 |
 | --- | --- | --- | --- | --- |
 | DB と同じ | 同じ | DB とファイルに保存 | （ボタンなし） | （ボタンなし） |
 | 本体か manifest.json の項目が違う | 内容が違う | 戻す | DB がファイルの内容になる | ファイルが DB の内容になる。残すキーは残る |
@@ -446,7 +456,7 @@ M1 は #586 に紐づけないブランチ `feat/586-save-elements-to-files` か
 - 失敗はどれも `EvoElementManifestWriteException`（`key()`・`args()`・`level()`・`userMessage()`）。権限は呼び出し側が `manager()->canSaveElement($type, 'edit')` で確かめる。
 - `EvoElementManifest::isSitePath(string $path): bool`、`EvoElementManifestWriter::merge(array $existing, array $composed): array`。
 - `ManagerAPI::requireElementFileInSync(string $type, int $id): bool`、`ManagerAPI::exportElementFile(string $type, int $id): void`。
-- 入口: a=137（`op` は `start`・`stop`・`import`・`export`。M2 で `scope=all`）、M2 の一覧の画面、CLI の `element:file`。
+- 入口: a=137（`op` は `start`・`stop`・`import`。M2 で `export` と `scope=all`）、M2 の一覧の画面、CLI の `element:file`。
 - DB: 列を追加しない。`body_hash`（5 表）と、`site_htmlsnippets`・`site_templates` の `body_source` を削除する。`properties` 列の `definitions` を、ファイルにも保存している要素でも使う。
 - イベント: 今の `OnBefore*FormSave`・`On*FormSave` の順を変えない。新しいイベントは追加しない。読み込みでは保存のイベントを呼ばない（インストーラーの上書きと同じ）。
 - 互換: 何も選んでいない要素、同梱の要素、外から入れた要素は変わらない。今の main との違いは、`assets/elements/` の manifest.json を直接書き換えても、読み込むまで反映されないこと、`requires` を実行時に確かめないこと（未リリースの動きなので、`deprecations.md` には main を使っているサイト向けに 1 項目だけ書く）。
