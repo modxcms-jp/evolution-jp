@@ -32,7 +32,7 @@
 - `temp/upgrade/` とその中に作るもののグループと権限は `manager/` に合わせる。ウェブサーバーと CLI の利用者が違うサイトで、どちらが先に作っても、もう一方が使える
 - 時間帯の選択は確かめない。時間帯を移すマイグレーションが未適用のサイトはアップデート待ちで、画面の診断を開けない（`migrate` が確かめる）
 - `package/` には `config.inc.php` などのサイトのファイルを写さない。`.htaccess` が効かないサーバーで、本番の DB につながる管理画面が `package/manager/` で動くため
-- 結果は「アップデートできる」「直すことがある」「最新を使っている」。直すことは、理由の種類（`EvoUpgradeFailure::reason()` と `EvoUpgradeDbCheck` の `kind`）ごとに、言語ファイルの `update_diagnosis_reason_<種類>`（理由）と `…_next`（次にすること）で示す
+- 結果は「アップデートできる」「確認することがある」「最新を使っている」。確認することは、理由の種類（`EvoUpgradeFailure::reason()` と `EvoUpgradeDbCheck` の `kind`）ごとに、言語ファイルの `update_diagnosis_reason_<種類>`（理由）と `…_next`（次にすること）で示す
 - GitHub の応答の本文やサーバーの絶対パスは画面に出さず、システムログ（source は `Update diagnosis`）に残す。実行は管理操作ログにも残る
 
 ## 処理のクラス
