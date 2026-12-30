@@ -137,13 +137,7 @@ final class EvoApiDocuments
      */
     public static function listParams(array $query): array
     {
-        $parent = null;
-        if (isset($query['parent'])) {
-            $parent = to_uintvar($query['parent']);
-            if ($parent === null) {
-                throw self::invalid('parent');
-            }
-        }
+        $parent = self::uintParam($query, 'parent');
         if (isset($query['depth']) && $parent === null) {
             throw self::invalid('depth');
         }
@@ -158,7 +152,7 @@ final class EvoApiDocuments
         return [
             'parent' => $parent,
             'depth' => self::positiveInt($query, 'depth', 1, self::MAX_DEPTH),
-            'template' => self::positiveInt($query, 'template', null, PHP_INT_MAX),
+            'template' => self::uintParam($query, 'template'),
             'sort' => $column,
             'desc' => $desc,
             'page' => self::positiveInt($query, 'page', 1, PHP_INT_MAX),
@@ -269,6 +263,19 @@ final class EvoApiDocuments
             throw self::invalid('fields');
         }
         return array_values(array_intersect($allowed, $names));
+    }
+
+    // 0 以上の整数の引数。無ければ null
+    private static function uintParam(array $query, string $name): ?int
+    {
+        if (!isset($query[$name])) {
+            return null;
+        }
+        $value = to_uintvar($query[$name]);
+        if ($value === null) {
+            throw self::invalid($name);
+        }
+        return $value;
     }
 
     private static function positiveInt(array $query, string $name, ?int $default, int $max): ?int

@@ -134,7 +134,7 @@ curl -H "X-Api-Token: <値>" https://example.com/api/v1/me
 | --- | --- | --- |
 | `parent` | 親のリソースの ID。0 は最上位 | 絞らない |
 | `depth` | 1〜10。`parent` の何段下までを含めるか。`parent` が必要 | 1 |
-| `template` | テンプレートの ID（1 以上） | 絞らない |
+| `template` | テンプレートの ID（0 以上。0 はテンプレートなし） | 絞らない |
 | `sort` | `id`・`pagetitle`・`menuindex`・`publishedon`・`editedon`。`-` を付けると降順 | `-publishedon` |
 | `page` | 1 以上 | 1 |
 | `per_page` | 1〜100 | 20 |

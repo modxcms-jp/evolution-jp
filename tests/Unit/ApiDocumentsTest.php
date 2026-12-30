@@ -39,6 +39,12 @@ final class ApiDocumentsTest extends TestCase
         $this->assertSame(['id', 'url'], $params['fields']);
     }
 
+    public function testListParamsAcceptsTemplateZero(): void
+    {
+        // 0 はテンプレートなし
+        $this->assertSame(0, EvoApiDocuments::listParams(['template' => '0'])['template']);
+    }
+
     /** @dataProvider invalidQueries */
     public function testListParamsRejectsInvalidValues(array $query, string $name): void
     {
@@ -58,6 +64,8 @@ final class ApiDocumentsTest extends TestCase
             'parent が空' => [['parent' => ''], 'parent'],
             'parent の無い depth' => [['depth' => '2'], 'depth'],
             'depth が上限より大きい' => [['parent' => '1', 'depth' => '11'], 'depth'],
+            'template が負' => [['template' => '-1'], 'template'],
+            'template が空' => [['template' => ''], 'template'],
             'template が配列' => [['template' => ['3']], 'template'],
             '並べられない列' => [['sort' => 'createdby'], 'sort'],
             'sort が配列' => [['sort' => ['id']], 'sort'],
