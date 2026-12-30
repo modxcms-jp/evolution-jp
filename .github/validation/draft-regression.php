@@ -2,6 +2,7 @@
 
 // 下書きの行（EvoDraftStore）の、採用と編集がぶつかったときの結果の回帰テスト。smoke-drafts.js から呼ばれる。これだけを流すとき:
 //   docker exec -w /var/www/html <名前>-app php .github/validation/draft-regression.php
+// サイトの直下をカレントディレクトリにして動かす（smoke-drafts.js は、このファイルをサイトの外へ写して呼ぶ）。
 // 検証環境のサイトの DB に、文書の ID 99989 の下書きを作り、終わったら消す。結果は 1 行に 1 件（PASS / FAIL）。
 // 失敗が 1 件でもあれば終了コード 1 を返す
 if (PHP_SAPI !== 'cli') {
@@ -10,7 +11,7 @@ if (PHP_SAPI !== 'cli') {
 
 define('EVO_CLI', true);
 define('MODX_API_MODE', true);
-require dirname(__DIR__, 2) . '/manager/includes/cli/bootstrap.php';
+require getcwd() . '/manager/includes/cli/bootstrap.php';
 require_once MODX_CORE_PATH . 'draft_store.class.inc.php';
 
 const DRAFT_ID = 99989;

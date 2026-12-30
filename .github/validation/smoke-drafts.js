@@ -1,6 +1,8 @@
 // 下書き（a=128〜134・予約の採用・予定の一覧・完全な削除）のスモーク。smoke.js から呼ばれる。これだけを流すとき:
 //   NODE_PATH=<作業用>/node_modules node .github/validation/smoke-drafts.js
 // 画面の操作と同じ要求を送り、DB の行で結果を確かめる。下書きの表の形を知るのは draftTable のメソッドだけ
+const path = require('path');
+const { execFileSync } = require('child_process');
 const { config, sql, appExec, refreshCache, sleep, login } = require('./lib');
 
 const t = name => config.tablePrefix + name;
@@ -239,7 +241,9 @@ async function checkDrafts(browser, check) {
         // 採用と編集がぶつかったときの行の結果
         const regression = (() => {
             try {
-                return appExec(['php', '.github/validation/draft-regression.php']);
+                // 配布 zip から入れたサイトには .github/ が無いので、コンテナへ写して動かす
+                execFileSync('docker', ['cp', path.join(__dirname, 'draft-regression.php'), `${config.appContainer}:/tmp/draft-regression.php`], { stdio: ['ignore', 'pipe', 'pipe'] });
+                return appExec(['php', '/tmp/draft-regression.php']);
             } catch (e) {
                 return `${e.stdout || ''}\nFAIL 終了コード ${e.status} ${e.stderr || ''}`;
             }
