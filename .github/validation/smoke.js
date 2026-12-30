@@ -4471,6 +4471,49 @@ function check(name, ok, detail = '') {
             }
         }
 
+        // 2-13. 公開中のリソースの API。返すのは、ログインしていない人が開ける文書だけ
+        {
+            const t = name => `${config.tablePrefix}${name}`;
+            const ids = { published: 99981, unpublished: 99982, restricted: 99983 };
+            const idList = Object.values(ids).join(',');
+            const names = ['api_enabled', 'api_public_documents'];
+            const before = names.map(name => [name, sql(`SELECT setting_value FROM ${t('system_settings')} WHERE setting_name='${name}'`)]);
+            const get = async url => {
+                const res = await fetch(config.base + url);
+                return { status: res.status, body: await res.json() };
+            };
+            try {
+                sql(`INSERT INTO ${t('site_content')} (id, pagetitle, alias, published, privateweb, template, content) VALUES
+                    (${ids.published}, 'smoke api published', 'smoke-api-published', 1, 0, 0, '<p>[*pagetitle*]</p>'),
+                    (${ids.unpublished}, 'smoke api unpublished', 'smoke-api-unpublished', 0, 0, 0, ''),
+                    (${ids.restricted}, 'smoke api restricted', 'smoke-api-restricted', 1, 1, 0, '')`);
+                sql(`REPLACE INTO ${t('system_settings')} (setting_name, setting_value) VALUES ('api_enabled', '1'), ('api_public_documents', '1')`);
+                await refreshCache(page);
+
+                const list = await get('/api/v1/documents?per_page=100&sort=-id');
+                const listed = (list.body.items || []).map(item => item.id).filter(id => Object.values(ids).includes(id));
+                const total = Number(sql(`SELECT COUNT(*) FROM ${t('site_content')} WHERE published=1 AND deleted=0 AND privateweb=0`));
+                check('公開の読み取り API: 一覧と total は、公開中で閲覧を制限していない文書だけ',
+                    list.status === 200 && list.body.total === total && JSON.stringify(listed) === JSON.stringify([ids.published]),
+                    JSON.stringify({ status: list.status, total: list.body.total, expected: total, listed }));
+
+                const one = await get(`/api/v1/documents/${ids.published}`);
+                const hidden = [await get(`/api/v1/documents/${ids.unpublished}`), await get(`/api/v1/documents/${ids.restricted}`)];
+                check('公開の読み取り API: 1 件は本文を展開して返し、未公開と閲覧制限は同じ 404',
+                    one.status === 200 && one.body.content === '<p>smoke api published</p>'
+                    && hidden.every(res => res.status === 404 && res.body.error.code === 'document_not_found'),
+                    JSON.stringify({ one, hidden }));
+            } finally {
+                sql(`DELETE FROM ${t('site_content')} WHERE id IN (${idList})`);
+                for (const [name, value] of before) {
+                    sql(value === ''
+                        ? `DELETE FROM ${t('system_settings')} WHERE setting_name='${name}'`
+                        : `UPDATE ${t('system_settings')} SET setting_value='${value}' WHERE setting_name='${name}'`);
+                }
+                await refreshCache(page);
+            }
+        }
+
         await page.context().close();
 
         // 2-98. サイトのキャッシュの作り直しと同時の要求
