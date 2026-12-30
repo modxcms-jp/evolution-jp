@@ -3,6 +3,7 @@
  * アップデート診断の JSON の窓口（a=312）。POST のみ。
  * 同じ系列の新しいバージョンを GitHub から取得して検証し、このサーバーでアップデートできるかを調べる。
  * サイトのファイルは変えず、temp/upgrade/ の作業用のディレクトリは、どの終わり方でも消す。
+ * サーバーに強制終了されて残ったものは、次の診断か system:upgrade が消す。
  *
  * 応答: {"state":"ready|blocked|latest","html":"結果"}
  * GitHub の応答の本文やサーバーのパスは画面に出さず、システムログに残す
@@ -23,7 +24,6 @@ if (!evo()->hasPermission('settings')) {
 require_once MODX_CORE_PATH . 'update_check.class.inc.php';
 require_once MODX_CORE_PATH . 'system_upgrade.class.inc.php';
 require_once MODX_CORE_PATH . 'upgrade_db_check.class.inc.php';
-require_once MODX_CORE_PATH . 'offset_timezone.class.inc.php';
 
 /** 一覧に出すファイルの数。超える分は件数だけ出す */
 const UPDATE_DIAGNOSIS_LIST_LIMIT = 20;
@@ -68,10 +68,7 @@ if ($mode === 'off') {
             $upgrade->extract(static function () use (&$notes) {
                 $notes[] = 'update_diagnosis_group_note';
             });
-            $dbProblems = EvoUpgradeDbCheck::problems(null, false, static function (): ?array {
-                return EvoOffsetTimezone::pendingChoice() === null ? null : ['kind' => 'timezone'];
-            });
-            foreach ($dbProblems as $problem) {
+            foreach (EvoUpgradeDbCheck::problems(null, false) as $problem) {
                 $items = [];
                 if ($problem['kind'] === 'innodb') {
                     $items = array_column($problem['tables'], 'name');
@@ -91,7 +88,11 @@ if ($mode === 'off') {
         if ($problem['reason'] === 'link_dir') {
             $problem['values'] = [$values['dir']];
         } elseif ($problem['reason'] === 'not_writable') {
-            $problem['values'] = [$values['dir'] === '' ? lang('update_diagnosis_site_root') : $values['dir'] . '/'];
+            if ($values['dir'] === '') {
+                $problem['reason'] = 'root_not_writable';
+            } else {
+                $problem['values'] = [$values['dir'] . '/'];
+            }
         } elseif ($problem['reason'] === 'disk_space') {
             $problem['values'] = [evo()->nicesize($values['bytes'])];
         } elseif ($problem['reason'] === 'php_version') {
@@ -132,39 +133,47 @@ if ($state === 'ready') {
 } else {
     $heading = lang('update_diagnosis_blocked');
 }
-$html = sprintf('<div class="%s">%s</div>', $state === 'blocked' ? 'errmsg' : 'okmsg', hsc($heading));
-
+// 結果と確認することの箱と、変わるファイルの箱に分ける。箱の中の 1 件ごとの div が、まとまりの間を空ける
+$result = sprintf('<div class="%s">%s</div>', $state === 'blocked' ? 'errmsg' : 'okmsg', hsc($heading));
 foreach ($problems as $problem) {
     $key = 'update_diagnosis_reason_' . $problem['reason'];
-    $html .= sprintf(
-        '<h3>%s</h3><p>%s</p>%s',
+    $result .= sprintf(
+        '<div><h3>%s</h3><p>%s</p>%s</div>',
         hsc(vsprintf(lang($key), $problem['values'] ?? [])),
         hsc(lang("{$key}_next")),
         $list($problem['items'] ?? [])
     );
 }
 foreach ($notes as $note) {
-    $html .= '<p class="warning">' . hsc(lang($note)) . '</p>';
+    $result .= '<p class="warning">' . hsc(lang($note)) . '</p>';
 }
+if ($state === 'ready') {
+    $result .= '<p>' . hsc(lang('update_diagnosis_manual')) . '</p>';
+}
+if ($state !== 'latest') {
+    $result .= sprintf(
+        '<p><a href="https://modx.jp/docs/update.html" target="_blank" rel="noopener">%s</a></p>',
+        hsc(lang('dashboard_update_howto'))
+    );
+}
+$html = "<div class=\"section\"><div class=\"sectionBody\">{$result}</div></div>";
+
 if ($plan !== null) {
+    $files = '<p>' . hsc(lang('update_diagnosis_files_note')) . '</p>';
     foreach ([
         'update_diagnosis_changed_root' => $plan['changed_root'],
         'update_diagnosis_changed_assets' => $plan['changed_assets'],
         'update_diagnosis_carried' => $plan['carried'],
         'update_diagnosis_dropped' => $plan['dropped'],
-    ] as $label => $files) {
+    ] as $label => $names) {
         // assets/ は配布物のファイルが並ぶだけなので、数だけを出す
-        $body = $label === 'update_diagnosis_changed_assets' ? '' : $list($files);
-        $html .= sprintf('<h3>%s</h3>%s', hsc(sprintf(lang($label), count($files))), $body);
+        $body = $label === 'update_diagnosis_changed_assets' ? '' : $list($names);
+        $files .= sprintf('<div><h3>%s</h3>%s</div>', hsc(sprintf(lang($label), count($names))), $body);
     }
-}
-if ($state === 'ready') {
-    $html .= '<p>' . hsc(lang('update_diagnosis_manual')) . '</p>';
-}
-if ($state !== 'latest') {
     $html .= sprintf(
-        '<p><a href="https://modx.jp/docs/update.html" target="_blank" rel="noopener">%s</a></p>',
-        hsc(lang('dashboard_update_howto'))
+        '<div class="section"><div class="sectionHeader">%s</div><div class="sectionBody">%s</div></div>',
+        hsc(lang('update_diagnosis_files')),
+        $files
     );
 }
 

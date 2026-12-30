@@ -8,7 +8,11 @@
     const result = root.querySelector('[data-diagnosis-result]');
 
     button.addEventListener('click', function () {
-        button.disabled = true;
+        // disabled にするとフォーカスが外れるので、aria-disabled で二重の実行を止める
+        if (button.getAttribute('aria-disabled') === 'true') {
+            return;
+        }
+        button.setAttribute('aria-disabled', 'true');
         running.hidden = false;
         lost.hidden = true;
         result.innerHTML = '';
@@ -25,7 +29,7 @@
             console.error(error);
             lost.hidden = false;
         }).finally(function () {
-            button.disabled = false;
+            button.removeAttribute('aria-disabled');
             running.hidden = true;
         });
     });
