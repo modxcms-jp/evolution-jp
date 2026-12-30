@@ -337,9 +337,9 @@ function mergeDraft($content, $draft)
             continue;
         }
         $tvid = 'tv' . $v['id'];
-        // 下書きに項目が無い TV は文書の値のまま（採用で変えない TV と同じ読み方）。空の値は既定値で出す（REVISION::tmplvarDisplayValue()）
+        // 下書きに項目が無い TV は文書の値のまま（採用で変えない TV と同じ読み方）。空の値は既定値で出す（EvoDraftAdoption::tmplvarDisplayValue()）
         if (isset($draft[$tvid])) {
-            $content[$k]['value'] = evo()->revision->tmplvarDisplayValue($draft[$tvid], $v['default_text']);
+            $content[$k]['value'] = EvoDraftAdoption::tmplvarDisplayValue($draft[$tvid], $v['default_text']);
             unset($draft[$tvid]);
         }
     }
@@ -776,26 +776,23 @@ function tree_document_attr($id)
 
 // 予約の採用に失敗した下書きの画面（a=131）のタブの上に出す、予約していた日時と理由。失敗でなければ空文字
 // （あとで parseText() を通るので hsc_for_tpl() で出す。見た目は theme-base.css の .warning）
-function draftAdoptFailedNotice()
+function draftAdoptFailedNotice(?array $draftRow)
 {
-    if (evo()->doc->mode !== 'draft') {
-        return '';
-    }
-    $failure = REVISION::adoptFailure(evo()->revisionObject ?: []);
-    if (!$failure) {
+    if (evo()->doc->mode !== 'draft' || !$draftRow || $draftRow['status'] !== EvoDraftStore::FAILED) {
         return '';
     }
     return sprintf(
         '<p class="warning">%s</p>',
         hsc_for_tpl(sprintf(
             lang('draft_adopt_failed_notice'),
-            evo()->toDateFormat((int) array_get(evo()->revisionObject, 'pub_date')),
-            REVISION::adoptFailureMessage($failure)
+            evo()->toDateFormat((int) $draftRow['pub_date']),
+            EvoDraftAdoption::failureMessage($draftRow)
         ))
     );
 }
 
-function collect_template_ph($id, $OnDocFormPrerender, $OnDocFormRender, $OnRichTextEditorInit)
+// $draftRow は EvoDraftStore の行（下書きの機能がオフか、下書きが無ければ null）
+function collect_template_ph($id, $OnDocFormPrerender, $OnDocFormRender, $OnRichTextEditorInit, ?array $draftRow)
 {
     return [
         'JScripts' => getJScripts($id),
@@ -811,8 +808,8 @@ function collect_template_ph($id, $OnDocFormPrerender, $OnDocFormRender, $OnRich
         '(ID:%s)' => $id ? sprintf('(ID:%s)', $id) : '',
         'page_title_attr' => ($id && doc('pagetitle') !== '') ? ' data-page-title="' . hsc_for_tpl(doc('pagetitle')) . '"' : '',
         'tree_document_attr' => $id ? tree_document_attr($id) : '',
-        'actionButtons' => getActionButtons($id),
-        'draftAdoptFailedNotice' => draftAdoptFailedNotice(),
+        'actionButtons' => getActionButtons($id, $draftRow),
+        'draftAdoptFailedNotice' => draftAdoptFailedNotice($draftRow),
         'OnDocFormRender' => is_array($OnDocFormRender) ? implode("\n", $OnDocFormRender) : '',
         'OnRichTextEditorInit' => $OnRichTextEditorInit,
         'remember_last_tab' => EvoFormFlow::rememberTab() ? 'true' : 'false'
@@ -822,7 +819,7 @@ function collect_template_ph($id, $OnDocFormPrerender, $OnDocFormRender, $OnRich
 if (!function_exists('collect_tab_general_ph')) {
     function collect_tab_general_ph($docid)
     {
-        // 下書きが持つのは中身の項目だけ（REVISION::DRAFT_FIELDS）。それ以外の欄は出さない
+        // 下書きが持つのは中身の項目だけ（EvoDraftStore::FIELDS）。それ以外の欄は出さない
         $isDraft = evo()->doc->mode === 'draft';
         return [
             '_lang_settings_general' => lang('settings_general'),

@@ -7,7 +7,7 @@ if (!evo()->hasPermission('view_schedule')) {
     alert()->dumpError();
 }
 include_once(MODX_CORE_PATH . 'controls/data_table.class.php');
-evo()->loadExtension('REVISION');
+require_once MODX_CORE_PATH . 'draft_adoption.class.inc.php';
 ?>
 <h1><?= lang('site_schedule') ?></h1>
 <div id="actions">
@@ -165,7 +165,7 @@ $accessAnd = $accessCond === '' ? '' : ' AND ' . $accessCond;
                             return sprintf(
                                 '<a href="%s" target="_blank">プレビュー</a> / '
                                 . '<a href="%s" data-evo-post class="unpub_draft">公開取り消し</a>',
-                                hsc(sprintf('%s?revision=%s', evo()->makeUrl($row['elmid']), $row['version'])),
+                                hsc(evo()->makeUrl($row['elmid'], '', 'mgr_preview=draft', 'full', true)),
                                 hsc('index.php?a=134&id=' . (int)$row['elmid'] . '&back=publist')
                             );
                         },
@@ -199,12 +199,12 @@ $rs = db()->select(
         '[+prefix+]site_revision rv',
         'INNER JOIN [+prefix+]site_content sc ON rv.elmid=sc.id'
     ],
-    REVISION::adoptFailedWhere('rv') . $accessAnd,
+    EvoDraftStore::failedWhere('rv') . $accessAnd,
     'rv.pub_date ASC'
 );
 $rows = [];
 while ($row = db()->getRow($rs)) {
-    $rows[] = $row;
+    $rows[] = EvoDraftStore::toRow($row);
 }
 if ($rows) :
     ?>
@@ -214,14 +214,14 @@ if ($rows) :
         <?php
         $table = new DataTable(
             [
-                ['key' => 'elmid', 'label' => lang('id')],
+                ['key' => 'docid', 'label' => lang('id')],
                 [
                     'key' => 'pagetitle',
                     'cardTitle' => true,
                     'label' => lang('resource'),
                     'html' => true,
                     'format' => function ($value, array $row) {
-                        return sprintf('<a href="index.php?a=131&amp;id=%d">%s</a>', (int)$row['elmid'], hsc($value));
+                        return sprintf('<a href="index.php?a=131&amp;id=%d">%s</a>', (int)$row['docid'], hsc($value));
                     },
                 ],
                 [
@@ -232,10 +232,10 @@ if ($rows) :
                     },
                 ],
                 [
-                    'key' => 'description',
+                    'key' => 'failure_code',
                     'label' => lang('draft_adopt_failed_reason'),
                     'format' => function ($value, array $row) {
-                        return REVISION::adoptFailureMessage(REVISION::adoptFailure($row));
+                        return EvoDraftAdoption::failureMessage($row);
                     },
                 ],
             ],

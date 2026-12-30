@@ -2,6 +2,7 @@
 
 require_once MODX_CORE_PATH . 'datauri_store.class.inc.php';
 require_once MODX_CORE_PATH . 'backup_manager.class.inc.php';
+require_once MODX_CORE_PATH . 'draft_store.class.inc.php';
 
 $usage = 'Usage: php evo.php content:extract-datauri [--dry-run] [--ids=1,2,3] [--limit=N]';
 
@@ -240,15 +241,11 @@ foreach ($candidateIds as $docId) {
         }
     }
 
-    // 下書き（site_revision。element=resource の version 0）。シリアライズした配列の、本文・要約・TV の値
-    $draft = db()->getRow(db()->select(
-        'internalKey,content,editedon,checksum',
-        '[+prefix+]site_revision',
-        sprintf("element='resource' AND elmid=%d AND version=0 AND content LIKE '%%data:%%'", $docId)
-    ));
-    if ($draft) {
-        $data = @unserialize($draft['content'], ['allowed_classes' => false]);
-        if (is_array($data)) {
+    // 下書き。シリアライズした配列の、本文・要約・TV の値
+    $draft = EvoDraftStore::find($docId);
+    if ($draft && strpos((string)$draft['content'], 'data:') !== false) {
+        $data = EvoDraftStore::decode($draft);
+        if ($data) {
             $draftTime = (int)$draft['editedon'] ?: $docTime;
             $placed = [];
             $changed = false;
@@ -266,13 +263,8 @@ foreach ($candidateIds as $docId) {
                 }
             }
             if ($changed) {
-                $serialized = serialize($data);
-                $commit($placed, $docId, function () use ($updateWhere, $draft, $serialized) {
-                    return $updateWhere(
-                        ['content' => $serialized, 'checksum' => hash('crc32b', $serialized)],
-                        '[+prefix+]site_revision',
-                        sprintf("internalKey=%d AND checksum='%s'", (int)$draft['internalKey'], db()->escape($draft['checksum']))
-                    );
+                $commit($placed, $docId, function () use ($draft, $data) {
+                    return EvoDraftStore::replaceContent($draft, $data) ? 1 : 0;
                 });
             }
         }

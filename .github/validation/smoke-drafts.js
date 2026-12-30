@@ -1,6 +1,8 @@
 // 下書き（a=128〜134・予約の採用・予定の一覧・完全な削除）のスモーク。smoke.js から呼ばれる。これだけを流すとき:
 //   NODE_PATH=<作業用>/node_modules node .github/validation/smoke-drafts.js
 // 画面の操作と同じ要求を送り、DB の行で結果を確かめる。下書きの表の形を知るのは draftTable のメソッドだけ
+const path = require('path');
+const { execFileSync } = require('child_process');
 const { config, sql, appExec, refreshCache, sleep, login } = require('./lib');
 
 const t = name => config.tablePrefix + name;
@@ -16,17 +18,22 @@ const draftTable = {
     pubDate: id => Number(sql(`SELECT pub_date FROM ${t('site_revision')} WHERE elmid=${id}`)),
     content: id => sql(`SELECT content FROM ${t('site_revision')} WHERE elmid=${id}`),
     setContent: (id, content) => sql(`UPDATE ${t('site_revision')} SET content=${quote(content)} WHERE elmid=${id}`),
+    // この文書の下書きの中身を変える UPDATE を、DB で失敗させる
+    rejectSave: id => sql(`CREATE TRIGGER smoke_draft_reject BEFORE UPDATE ON ${t('site_revision')} FOR EACH ROW
+        BEGIN IF NEW.elmid=${id} AND NEW.content<>OLD.content THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='smoke reject'; END IF; END`.replace(/^/, 'DELIMITER //\n') + ' //'),
+    acceptSave: () => sql('DROP TRIGGER IF EXISTS smoke_draft_reject'),
     remove: ids => sql(`DELETE FROM ${t('site_revision')} WHERE elmid IN (${ids})`),
 };
 
 async function checkDrafts(browser, check) {
-    const ids = { save: 99981, now: 99982, reserve: 99983, due: 99984, tooLong: 99985, trashed: 99986, broken: 99987, purge: 99988, race1: 99991, race2: 99992, race3: 99993, race4: 99994, race5: 99995 };
+    const ids = { save: 99981, now: 99982, reserve: 99983, due: 99984, tooLong: 99985, trashed: 99986, broken: 99987, purge: 99988, weblink: 99990, race1: 99991, race2: 99992, race3: 99993, race4: 99994, race5: 99995 };
     const all = Object.values(ids).join();
     const tvId = 99981;
     const pluginId = 99981;
     const eventLog = 'temp/smoke-draft-events.log';
     const content = t('site_content');
     const drop = () => {
+        draftTable.acceptSave();
         draftTable.remove(all);
         sql(`DELETE FROM ${content} WHERE id IN (${all}); DELETE FROM ${t('site_tmplvar_contentvalues')} WHERE tmplvarid=${tvId};
             DELETE FROM ${t('site_tmplvar_templates')} WHERE tmplvarid=${tvId}; DELETE FROM ${t('site_tmplvars')} WHERE id=${tvId};
@@ -99,6 +106,26 @@ async function checkDrafts(browser, check) {
         check('下書き: 予約すると予約中になり、指定した日時で予定の一覧に出る', reserved.state === 'scheduled|' && reserved.date && reserved.listed, JSON.stringify(reserved));
         const dashboard = await open('index.php?a=2');
         check('下書き: ダッシュボードの予定に、予約した下書きが出る', dashboard.includes(`index.php?a=131&amp;id=${ids.reserve}"`));
+        const link = ((await open('index.php?a=70')).match(new RegExp(`href="([^"]*smoke-draft-reserve[^"]*mgr_preview=draft)"`)) || [])[1] || '';
+        const previewed = link ? await open(link) : '';
+        const published = await open(`${config.base}/smoke-draft-reserve.html`);
+        check('下書き: 予定の一覧の「プレビュー」が、下書きの内容を出す', previewed.includes('reserved') && previewed.includes('draft body') && published.includes('body reserve'),
+            JSON.stringify({ link, previewed: previewed.length, published: published.includes('body reserve') }));
+        // ウェブリンクは、公開中のリンク先でなく、下書きのリンク先へ送る
+        sql(`UPDATE ${content} SET type='reference', content='https://example.com/before' WHERE id=${ids.weblink}`);
+        await refreshCache(page);
+        await save(ids.weblink, 'link', { content: 'https://example.com/after' });
+        await reserve(ids.weblink, later);
+        const linkRow = (await open('index.php?a=70')).match(/href="([^"]*smoke-draft-weblink[^"]*mgr_preview=draft)"/) || [];
+        const redirected = linkRow[1] ? await page.request.get(linkRow[1], { maxRedirects: 0 }) : null;
+        check('下書き: 予定の一覧の「プレビュー」が、ウェブリンクでは下書きのリンク先へ送る',
+            redirected && redirected.headers().location === 'https://example.com/after', JSON.stringify({ link: linkRow[1], to: redirected && redirected.headers().location }));
+        draftTable.remove([ids.weblink]);
+        const anonymous = await fetch(link || config.base, { redirect: 'manual', headers: { 'Accept-Language': 'ja' } });
+        check('下書き: ログインしていなければ、プレビューの URL はログイン画面へ送る',
+            anonymous.status === 302 && /\/manager\/$/.test(anonymous.headers.get('location') || ''), `${anonymous.status} ${anonymous.headers.get('location')}`);
+        const reservedForm = await open(`index.php?a=133&id=${ids.reserve}`);
+        check('下書き: 予約中の下書きの採用の画面に、予約した日時が出る', reservedForm.includes(`value="${dateText(later)}"`), (reservedForm.match(/name="pub_date"[^>]*/) || [''])[0]);
         await post(`index.php?a=134&id=${ids.reserve}&back=publist`);
         const cancelled = { state: draftTable.state(ids.reserve), date: draftTable.pubDate(ids.reserve) === later, listed: await inSchedule(ids.reserve) };
         check('下書き: 予約を取り消すとふつうの下書きに戻り、日時は残り、予定の一覧から消える',
@@ -106,11 +133,28 @@ async function checkDrafts(browser, check) {
         const adoptForm = await open(`index.php?a=133&id=${ids.reserve}`);
         check('下書き: 採用の画面に、前に指定した日時が出る', adoptForm.includes(`value="${dateText(later)}"`), (adoptForm.match(/name="pub_date"[^>]*/) || [''])[0]);
         await reserve(ids.reserve, later);
-        await save(ids.reserve, 'kept', { after_save: 'save_standby' });
+        await save(ids.reserve, 'kept', { after_save: 'save_scheduled' });
         const kept = draftTable.state(ids.reserve);
         await save(ids.reserve, 'released');
         check('下書き: 予約中に「再指定」で保存すると予約が残り、ふつうに保存すると外れる',
             kept === 'scheduled|' && draftTable.state(ids.reserve) === 'draft|', JSON.stringify({ kept, after: draftTable.state(ids.reserve) }));
+
+        // 予約を外したあとに保存が失敗したとき（中身を変える UPDATE を DB で失敗させる）
+        await reserve(ids.reserve, later);
+        const before = draftTable.content(ids.reserve);
+        draftTable.rejectSave(ids.reserve);
+        const rejected = await page.evaluate(async ([url, data]) => {
+            const res = await Evo.post(url, data);
+            return { url: res.url, text: await res.text() };
+        }, ['index.php?a=128', { id: ids.reserve, pagetitle: 'lost', content: 'x', after_save: 'close' }]).catch(e => ({ url: 'a=128', text: String(e) }));
+        draftTable.acceptSave();
+        check('下書き: 保存に失敗すると保存の画面で止まり、予約は外れ、前の中身がふつうの下書きで残る',
+            /a=128/.test(rejected.url) && draftTable.state(ids.reserve) === 'draft|' && draftTable.content(ids.reserve) === before,
+            JSON.stringify({ url: rejected.url, text: rejected.text.slice(0, 200), state: draftTable.state(ids.reserve) }));
+
+        // 予約の採用が済んだあとに「再指定」で保存しても、日時の無い予約にならない
+        await save(ids.save, 'gone', { after_save: 'save_scheduled' });
+        check('下書き: 下書きの行が無いときに「再指定」で保存すると、ふつうの下書きになる', draftTable.state(ids.save) === 'draft|', draftTable.state(ids.save));
 
         // 時刻の来た予約は、公開側の要求で採用する。採用できない 3 件も同じ時刻に予約する
         const waitUntil = async at => {
@@ -192,6 +236,20 @@ async function checkDrafts(browser, check) {
             /^[^:]+\/pasted-doc-\d+-\d+\.gif$/.test(image) && (await open(`index.php?a=131&id=${ids.save}`)).includes(image.split('/').pop()), extracted);
         if (/^[\w./-]+pasted-doc-\d+-\d+\.gif$/.test(image) && !image.includes('..')) {
             appExec(['rm', '-f', image.replace(/^\//, '')]);
+        }
+
+        // 採用と編集がぶつかったときの行の結果
+        const regression = (() => {
+            try {
+                // 配布 zip から入れたサイトには .github/ が無いので、コンテナへ写して動かす
+                execFileSync('docker', ['cp', path.join(__dirname, 'draft-regression.php'), `${config.appContainer}:/tmp/draft-regression.php`], { stdio: ['ignore', 'pipe', 'pipe'] });
+                return appExec(['php', '/tmp/draft-regression.php']);
+            } catch (e) {
+                return `${e.stdout || ''}\nFAIL 終了コード ${e.status} ${e.stderr || ''}`;
+            }
+        })();
+        for (const line of regression.split('\n').filter(Boolean)) {
+            check(`下書きの行: ${line.replace(/^(PASS|FAIL) /, '')}`, line.startsWith('PASS '));
         }
 
         // 完全な削除

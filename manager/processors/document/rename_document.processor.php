@@ -27,11 +27,11 @@ function renameTarget(int $id): array
     if (!$row) {
         return renameDenied(lang('tree_place_outdated'), true);
     }
-    evo()->loadExtension('REVISION');
+    require_once MODX_CORE_PATH . 'draft_store.class.inc.php';
     // 下書きのあるリソースは、公開の権限が無ければ編集画面を開けない（DocumentMenu の「編集」を隠す条件と同じ）
     if (!manager()->isDocumentInScope($id)
         || !manager()->canOpenUnpublished($row['published'], $row['editedby'])
-        || (!evo()->hasPermission('publish_document') && evo()->revision->getRevisionStatus($id) !== 'nodraft')
+        || (!evo()->hasPermission('publish_document') && EvoDraftStore::find($id))
     ) {
         return renameDenied(lang('access_permission_denied'));
     }

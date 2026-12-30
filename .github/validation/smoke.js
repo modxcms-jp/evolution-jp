@@ -1133,6 +1133,11 @@ function updateRecord(tags) {
         limited.drafts = limitedDrafts();
         // ほかの人が作った下書き（予約中）
         sql(`REPLACE INTO ${config.tablePrefix}site_revision (element, elmid, version, status, content, pub_date) SELECT element, 99952, version, 'standby', content, 2000000000 FROM ${config.tablePrefix}site_revision WHERE elmid=99953`);
+        // 保存済みの下書きのプレビューは、公開中のものだけ出る（未公開のものは、公開側では自分が編集したものも view_unpublished が要る）
+        await limitedDraft(99954, 'draft public');
+        const limitedPreview = id => limitedPage.evaluate(async url => (await (await fetch(url)).text()).slice(0, 4000), `${config.base}/index.php?id=${id}&mgr_preview=draft`);
+        limited.previews = [(await limitedPreview(99952)) === 'Can not preview', (await limitedPreview(99953)) === 'Can not preview', (await limitedPreview(99954)).includes('draft')].join();
+        sql(`DELETE FROM ${config.tablePrefix}site_revision WHERE elmid=99954`);
         await limitedPost('index.php?a=134&id=99952', {});
         await limitedPost('index.php?a=129', { id: 99952, publishoption: 'now' });
         await limitedPost('index.php?a=130', { id: 99952 });
@@ -1178,7 +1183,7 @@ function updateRecord(tags) {
         check('未公開のリソース: 見る権限の無い利用者は、ほかの人が最後に編集したものを開けず、保存も移動も複製も、下書きの保存や採用もできない。自分が編集したものと公開中のものはできる',
             limited.othersForm === 0 && limited.ownForm === 1 && limited.saved === limitedSaved && limited.movedTogether === limitedSaved
             && limited.copiedOthers === '0' && limited.copiedOwn === '1' && limited.copyOpens && limited.closed === `changed to:0:${limitedId}` && limited.rejected
-            && limited.draftForms === 'false,false,true,true' && limited.drafts === '99953:draft' && limited.editor === `0:1,0:${limitedId}`
+            && limited.draftForms === 'false,false,true,true' && limited.drafts === '99953:draft' && limited.previews === 'true,true,true' && limited.editor === `0:1,0:${limitedId}`
             && limited.newForms === 'false,true,true'
             && limited.adopted === '99952:standby 99952:99951:smoke others 99953:99951:draft own 99954:99951:smoke public'
             && limited.others === false && limited.own === true && limited.moved === limitedMoved && limited.undo === false && limited.undone === limitedMoved,

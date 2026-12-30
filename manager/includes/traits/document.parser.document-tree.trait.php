@@ -19,7 +19,7 @@ trait DocumentParserDocumentTreeTrait
         // sendForward() 経由の prepareResponse（エラーページ・転送先）は別の文書なので、通常どおり出す。
         // 存在しない文書では executeParser() が prepareResponse より先に sendErrorPage() を呼ぶため、
         // previewObject の有無では見分けられない。sendForward() が印（forwardedResponse）を立て、previewObject も空にする。
-        // revision の内容も同じ扱い（転送先に元の文書の内容を出さない）。revision は mode を見ず、
+        // 保存済みの下書き（mgr_preview=draft）も同じ扱い（転送先に元の文書の内容を出さない）。こちらは mode を見ず、
         // プレビュー中の文書を読むときは prepareResponse 以外の getDocumentObject でも下書きを重ねる。
         // ほかの文書（[*pagetitle:id(5)*] など）には重ねない。
         if (!$this->forwardedResponse && $mode === 'prepareResponse' && $this->isLoggedIn() && $this->hasPreviewDraftParam()) {
@@ -38,7 +38,7 @@ trait DocumentParserDocumentTreeTrait
             $this->previewObject = $previewObject;
         } elseif (
             !$this->forwardedResponse
-            && get_strvar('revision')
+            && $this->isSavedDraftPreview()
             && (int)$identifier === (int)$this->documentIdentifier
         ) {
             if (!$this->isLoggedIn()) {
@@ -46,35 +46,14 @@ trait DocumentParserDocumentTreeTrait
                 header('location:' . MODX_MANAGER_URL);
                 exit;
             }
-
-            $this->loadExtension('REVISION');
             if (!$this->previewObject) {
-                $previewObject = $this->revision->getDraft($identifier);
-                //tvのkeyをtv名に変更
-                $tmp = [];
-                foreach ($previewObject as $k => $v) {
-                    $mt = [];
-                    if (preg_match('/^tv([0-9]+)$/', $k, $mt)) {
-                        $row = db()->getRow(
-                            db()->select(
-                                'name, default_text',
-                                '[+prefix+]site_tmplvars',
-                                where('id', '=', (int)$mt[1])
-                            )
-                        );
-                        $k = $row['name'];
-                        // 空の値は既定値で出す（採用したあとと同じ内容をプレビューで確かめられるように）
-                        $v = $this->revision->tmplvarDisplayValue($v, $row['default_text']);
-                    }
-                    $tmp[$k] = $v;
+                $this->previewObject = $this->savedDraftForPreview((int)$identifier);
+                if ($this->previewObject === false) {
+                    // 予定の一覧を開いたあとに採用・削除されたときなど。公開中の内容を下書きに見せない
+                    exit('Can not preview');
                 }
-                $previewObject = $tmp;
-                $this->previewObject = $previewObject;
-            } else {
-                $previewObject = $this->previewObject;
             }
-            $this->config['cache_type'] = 0;
-            $GLOBALS['cache_type'] = 0;
+            $previewObject = $this->previewObject;
         } else {
             $previewObject = false;
         }
@@ -999,87 +978,35 @@ trait DocumentParserDocumentTreeTrait
     }
 
     /**
-     * 時刻が来た下書きの予約を文書へ反映し、反映した文書の ID を返す
+     * 保存済みの下書きを、getDocumentObject() が重ねる形（TV は名前をキーにする）にする。
+     * 下書きが無い・壊れている・この利用者が開けない文書なら false
+     *
+     * @return array|false
      */
-    function updateDraft()
+    private function savedDraftForPreview(int $docid)
     {
-        $now = (int)serverv('REQUEST_TIME', 0);
-
-        require_once MODX_CORE_PATH . 'publish_schedule.class.inc.php';
-        $rs = db()->select(
-            '*',
-            '[+prefix+]site_revision',
-            sprintf('%s AND pub_date<=%d', EvoPublishSchedule::draftWhere(), $now)
-        );
-
-        if (!db()->count($rs)) {
-            return [];
+        require_once MODX_CORE_PATH . 'draft_adoption.class.inc.php';
+        if (!manager()->canOpenDocumentEditor($docid)) {
+            return false;
         }
-
-        evo()->loadExtension('REVISION');
-        evo()->loadExtension('DocAPI');
-        $updated = [];
-        while ($row = db()->getRow($rs)) {
-            $docid = (int)$row['elmid'];
-            $draftid = (int)$row['internalKey'];
-            // 先に行を失敗の状態（理由 interrupted）にしてから採用する。切り替えられなければ、ほかの要求が先に取ったので飛ばす。
-            // 採用の途中で SQL のエラーなどで止まっても、行は予約でないので次の要求は試さず、理由が残る
-            if (!evo()->revision->claimForAdoption($draftid)) {
+        $row = EvoDraftStore::find($docid);
+        $draft = $row ? EvoDraftStore::decode($row) : false;
+        if ($draft === false) {
+            return false;
+        }
+        $previewObject = [];
+        foreach ($draft as $key => $value) {
+            if (in_array($key, EvoDraftStore::FIELDS, true)) {
+                $previewObject[$key] = $value;
                 continue;
             }
-            // 最初の SELECT と取るまでのあいだに下書きが保存し直されていても、取った時点の中身で採用する
-            $row = db()->getRow(db()->select('*', '[+prefix+]site_revision', sprintf('internalKey=%d', $draftid)));
-            if (!$row) {
-                continue;
-            }
-            $log = ['docid' => $docid, 'draftid' => $draftid];
-
-            // 中身が空の下書きは、今すぐ採用と同じく、文書を更新せずイベントも出さずに行を消す
-            $draftValues = evo()->revision->draftFromRow($row);
-            if ($draftValues === false) {
-                evo()->revision->markAdoptFailed($draftid, 'unreadable');
-                evo()->logEvent(0, 3, 'The draft could not be read.', 'Draft update failed', $log + ['reason' => 'unreadable']);
-                continue;
-            }
-            if (!$draftValues) {
-                db()->delete('[+prefix+]site_revision', sprintf('internalKey=%d', $draftid));
-                continue;
-            }
-            // ごみ箱に入った文書の予約は採用しない（行が無いときは、次の draftForAdoption() の doc_missing に任せる）
-            $deleted = db()->getValue(
-                db()->select('deleted', '[+prefix+]site_content', where('id', '=', $docid))
-            );
-            if ((string)$deleted === '1') {
-                evo()->revision->markAdoptFailed($draftid, 'deleted');
-                evo()->logEvent(0, 2, 'The document is in the trash.', 'Draft update skipped', $log + ['reason' => 'deleted']);
-                continue;
-            }
-            // 今すぐ採用と同じく、下書きの中身の項目だけを採用する値にする
-            [$draft, $reason] = evo()->doc->draftForAdoption($docid, $draftValues);
-            if ($reason) {
-                if ($reason['code'] === 'doc_missing') {
-                    // 文書が外から消されていた。どの画面からも開けない行なので消す
-                    db()->delete('[+prefix+]site_revision', sprintf('internalKey=%d', $draftid));
-                    evo()->logEvent(0, 2, 'The document of the draft does not exist.', 'Draft update skipped', $log + ['reason' => 'doc_missing']);
-                    continue;
-                }
-                evo()->revision->markAdoptFailed($draftid, $reason['code'], (string)array_get($reason, 'field', ''));
-                evo()->logEvent(0, 3, $reason['message'], 'Draft update failed', $log + ['reason' => $reason['code']]);
-                continue;
-            }
-            // 予約の採用には操作する人がいないので、下書きを最後に保存した利用者にする（editedon は採用の時刻になる）
-            $draft['editedby'] = (int)$row['editedby'];
-
-            // 公開側で動くので、TV の既定値の @@EVAL は評価しない（既定値と同じ値は、下書きの保存で空にしてある）
-            if (evo()->doc->updateFromDraft($draft, $docid, false, false) !== false) {
-                db()->delete('[+prefix+]site_revision', sprintf('internalKey=%d', $draftid));
-                $updated[] = $docid;
-            } else {
-                evo()->logEvent(0, 3, 'Update failed.', 'Draft update error', $log + ['reason' => 'interrupted']);
+            $tmplvar = db()->table('site_tmplvars')->where('id', (int)substr($key, 2))->first(['name', 'default_text']);
+            if ($tmplvar) {
+                // 空の値は既定値で出す（採用したあとと同じ内容をプレビューで確かめられるように）
+                $previewObject[$tmplvar['name']] = EvoDraftAdoption::tmplvarDisplayValue($value, $tmplvar['default_text']);
             }
         }
-
-        return $updated;
+        return $previewObject;
     }
 
     function setdocumentMap()

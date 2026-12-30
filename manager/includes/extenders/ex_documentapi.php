@@ -416,11 +416,11 @@ SQL_QUERY;
             switch ($status) {
                 case self::ST_DRAFT:
 
-                    $rs = db()->select('internalKey', '[+prefix+]site_revision', "elmid=$id AND status='draft'");
-                    if (db()->getRow($rs)) {
-                        // 下書きの中身は REVISION::getDraft() で読む（中身の項目と tv<数字> のキーだけ）
-                        evo()->loadExtension('REVISION');
-                        foreach (evo()->revision->getDraft($id) as $k => $v) {
+                    require_once MODX_CORE_PATH . 'draft_store.class.inc.php';
+                    // 予約中の下書きは読まない
+                    $draft = EvoDraftStore::find((int)$id);
+                    if ($draft && $draft['status'] !== EvoDraftStore::SCHEDULED) {
+                        foreach (EvoDraftStore::decode($draft) ?: [] as $k => $v) {
                             if (preg_match('/^tv([0-9]+)$/', $k, $mt)) {
                                 if (is_array($v)) {
                                     //チェックボックス
