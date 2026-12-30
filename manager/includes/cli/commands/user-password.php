@@ -132,16 +132,10 @@ if (isUserBlocked(array_merge($user, $unlock))) {
 }
 
 // ユーザーの編集画面の同じイベントと同じ形（外部と同期するプラグインへ平文を渡す。assets/docs/password-policy.md）
+// プラグインの例外は本体が捕まえて表示・記録し、終了コード 1 で止める
 $params = [
     'userid' => $userId,
     'username' => $username,
     'userpassword' => $password,
 ];
-try {
-    evo()->invokeEvent('OnManagerChangePassword', $params);
-} catch (Throwable $e) {
-    // 例外の文はプラグインが作るので、パスワードが入りうる。型だけを出す
-    cli_usage(
-        'Error: the password was changed, but a plugin of OnManagerChangePassword failed (' . get_class($e) . ').'
-    );
-}
+evo()->invokeEvent('OnManagerChangePassword', $params);
