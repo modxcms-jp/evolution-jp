@@ -200,6 +200,17 @@ DSR_ONLY=<名前の一部> NODE_PATH=<作業用>/node_modules node .github/valid
 - `DSR_ONLY` は、名前にその文字列を含むシナリオだけを流す。比べる控えも、同じ指定で作る
 - Ctrl+C で止めても後片付けをする。強制終了などで残ったときは、検証環境を作り直す
 
+## リソースを作成・更新する API の回帰テスト
+
+`.github/validation/api-write-regression.js` は、`POST`・`PATCH /api/v1/manager/documents` を場面ごとに送り、送っていない項目が変わらないこと、画面の保存と残るものが同じこと、権限が画面と同じであること、エラーの応答を確かめる。データと記録用のプラグインは、上の `document-save-regression.js` のものを使う。`smoke.js` から呼ばれるので、CI の夜間の検証で流れる。単独でも流せる。
+
+```
+NODE_PATH=<作業用>/node_modules node .github/validation/api-write-regression.js
+```
+
+- 検証環境でだけ流す。作るデータと後片付けは上と同じで、API トークンと下書きも作って消す
+- 10 分ほどかかる
+
 ## 復元とマイグレーションの記録の回帰テスト（DB）
 
 `.github/validation/restore-migrations.php` は、小さなダンプを戻し、適用済みのマイグレーションの記録が残る場合と空になる場合と、変更履歴の扱い（`assets/docs/backup.md` の「復元で残すもの」）を確かめる。CI では `nightly-validation.yml` の `install-smoke` の 4 本で流れる。サイトの DB を書き換え、終わったら戻すので、検証環境でだけ流す。
