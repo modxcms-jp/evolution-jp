@@ -74,6 +74,56 @@ final class EvoElementBody
         }
     }
 
+    /**
+     * 切り替えられる行（同梱の要素）の、同梱の manifest.json。同梱の要素でなければ null
+     *
+     * @throws EvoElementManifestException manifest.json か本体のファイルを読めないとき
+     */
+    public static function bundledManifest(string $type, array $row): ?EvoElementManifest
+    {
+        if ((string) ($row['manifest_path'] ?? '') === '') {
+            return null;
+        }
+        $manifest = EvoElementProperties::manifest((string) $row['manifest_path']);
+        return $manifest->type() === $type && self::isBundled($manifest) ? $manifest : null;
+    }
+
+    /**
+     * 実行する本体を、同梱のファイル（SOURCE_FILE）か DB の列（SOURCE_DB）に切り替え、記録してキャッシュを消す。
+     * 編集画面のボタン（a=153）と CLI（element:body）が使う。権限は呼び出し側で確かめる
+     *
+     * @param array $row 切り替える要素の DB の行（全部の列）
+     * @param EvoElementManifest $manifest bundledManifest() の戻り値
+     * @return bool すでに切り替え先のときは何も変えず false
+     */
+    public static function switchSource(string $type, array $row, EvoElementManifest $manifest, string $source): bool
+    {
+        if (!in_array($source, [self::SOURCE_FILE, self::SOURCE_DB], true)) {
+            throw new InvalidArgumentException("Unknown body_source: {$source}");
+        }
+        if (($source === self::SOURCE_FILE) === self::isFileRow($row)) {
+            return false;
+        }
+        $fields = ['body_source' => $source] + EvoElementTypes::stampFields($type, false);
+        if ($type === 'module') {
+            $fields['editedon'] = (int) request_time();
+        }
+        // 列が過去のバージョンの同梱の本体なら、今の同梱の本体から手直しを始める。違えば、列の本体を続けて使う
+        // （今の同梱の本体と同じ動きの列は、サイトで足したコメントを消さないように残す）
+        $field = EvoElementTypes::manifest($type)['body_field'];
+        if ($source === self::SOURCE_DB && self::state($manifest, (string) ($row[$field] ?? '')) === self::PAST) {
+            $fields[$field] = $manifest->body();
+        }
+        db()->table(EvoElementTypes::get($type)['table'])->where('id', (int) $row['id'])->update($fields);
+        evo()->logEvent(0, 1, "Switched the code of {$type} '{$row['name']}' to {$source}", 'Element body', [
+            'type' => $type,
+            'id' => (int) $row['id'],
+            'source' => $source,
+        ]);
+        evo()->clearCache();
+        return true;
+    }
+
     /** 本体の指紋。先頭の <?php、開始タグ・空白・コメント・DocBlock を除いた字句の並びで作る（字句の番号は PHP の版で変わるので入れない） */
     public static function fingerprint(string $body): string
     {

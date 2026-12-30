@@ -20,52 +20,29 @@ if (!manager()->canSaveElement($type, 'edit')) {
     alert()->dumpError();
 }
 
-$definition = EvoElementTypes::get($type);
-$table = "[+prefix+]{$definition['table']}";
-$field = $definition['manifest']['body_field'];
-$row = db()->getRow(db()->select('*', $table, where('id', '=', (int) $id)));
-if (!$row || (string) ($row['manifest_path'] ?? '') === '') {
+$row = db()->table(EvoElementTypes::get($type)['table'])->where('id', $id)->first();
+if (!$row) {
     alert()->setError(2);
     alert()->dumpError();
 }
 
 $editUrl = EvoFormFlow::url(['a' => EvoFormFlow::screen($type, 'edit'), 'id' => $id]);
 try {
-    $manifest = EvoElementProperties::manifest((string) $row['manifest_path']);
-    if ($manifest->type() !== $type || !EvoElementBody::isBundled($manifest)) {
-        alert()->setError(2);
-        alert()->dumpError();
-    }
-    $current = $manifest->body();
-    // 今の列が過去のバージョンの同梱の本体なら、今の同梱の本体から手直しを始める。違えば、列の本体を続けて使う
-    // （今の同梱の本体と同じ動きの列は、サイトで足したコメントを消さないように残す）
-    $useCurrent = $source === EvoElementBody::SOURCE_DB
-        && EvoElementBody::isFileRow($row)
-        && EvoElementBody::state($manifest, (string) ($row[$field] ?? '')) === EvoElementBody::PAST;
+    $manifest = EvoElementBody::bundledManifest($type, $row);
 } catch (EvoElementManifestException $e) {
     evo()->logEvent(0, 3, $e->getMessage(), 'Element body');
     manager()->noticeDialog(hsc(lang('element_body_unreadable')), lang('element_body_label'));
     header('Location: ' . $editUrl);
     return;
 }
+if (!$manifest) {
+    alert()->setError(2);
+    alert()->dumpError();
+}
 
 sessionv('*itemname', $row['name']);
-// 二度押しなど、すでに切り替え先のときは何も変えない
-if (($source === EvoElementBody::SOURCE_FILE) !== EvoElementBody::isFileRow($row)) {
-    $fields = ['body_source' => $source] + EvoElementTypes::stampFields($type, false);
-    if ($type === 'module') {
-        $fields['editedon'] = (int) request_time();
-    }
-    if ($useCurrent) {
-        $fields[$field] = $current;
-    }
-    db()->update(db()->escape($fields), $table, where('id', '=', (int) $id));
-    evo()->logEvent(0, 1, "Switched the code of {$type} '{$row['name']}' to {$source}", 'Element body', [
-        'type' => $type,
-        'id' => $id,
-        'source' => $source,
-    ]);
-    evo()->clearCache();
+// 二度押しなど、すでに切り替え先のときは知らせも出さない
+if (EvoElementBody::switchSource($type, $row, $manifest, $source)) {
     manager()->notice(lang($source === EvoElementBody::SOURCE_DB ? 'notice_element_body_db' : 'notice_element_body_file'));
 }
 

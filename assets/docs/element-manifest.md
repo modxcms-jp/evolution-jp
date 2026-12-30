@@ -226,6 +226,7 @@ PHP と素材を同じフォルダーに置く理由と、直接開かれたと�
 同梱の要素の編集画面は、「メイン」タブの本体の欄の上に「本体」の行（`EvoElementPropertiesForm::bodyRow()`）を出す。`file` の行は、本体の欄にファイルの中身を読み取り専用で出し（`name` を付けないので送らない）、「このサイトで手直しする」で `db` に切り替える。`db` の行は「手直しの見分け」の判定と「同梱のものに戻す」を出す。一覧（スニペット・プラグイン・モジュール）の説明の欄には、同梱の要素が `db` で動いているときの印が出る。
 
 - 切り替えは `manager/processors/element/element_body.processor.php`（a=153。POST だけで、要素の保存の権限が必要）。`db` への切り替えは、本体の列が過去のバージョンの同梱の本体なら今のファイルの本体を列に入れ、違えば（前の手直しと、今の同梱の本体にコメントだけを足したもの）列の本体を使う。`file` への切り替えは列を変えない
+- CLI は `php evo.php element:body snippet --name=TopicPath --source=db`（`--source` を省くと今の状態を出す）。切り替えの判断は、画面と同じ `EvoElementBody::switchSource()`
 - 保存の処理は、`file` の行の本体の列を書かない。本体が送られてきたら（切り替える前に開いた画面など）何も保存せず、編集画面へ戻して理由を出す（`ManagerAPI::elementBodyIsSaved()`）
 
 スニペット・プラグイン・モジュールの編集画面は、専用の「プロパティ」タブを持つ。タブは PHP が組む（`EvoElementPropertiesForm::tab()`。行は `EvoFieldRow`。行の `data-field` は `prop-<名前>`）。カテゴリー・説明・PHP エラーの検出レベルなどの既存の欄は、もう 1 つのタブ（「設定」。モジュールは今の「設定」、スニペットとプラグインは名前を変えた）に残る。定義は manifest.json、manifest.json が無い要素は DB の `definitions`。

@@ -283,7 +283,7 @@ class ManagerAPI
             return true;
         }
         require_once MODX_CORE_PATH . 'element_body.class.inc.php';
-        $row = db()->getRow(db()->select('*', '[+prefix+]' . EvoElementTypes::get($type)['table'], where('id', '=', $id)));
+        $row = db()->table(EvoElementTypes::get($type)['table'])->where('id', $id)->first();
         $posted = postv('post') !== null;
         if ($row && EvoElementBody::isFileRow($row)) {
             if ($posted) {
