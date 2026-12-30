@@ -47,8 +47,8 @@ WordPress REST APIに近い管理操作（resourceの作成/更新/公開制御/
 
 - `.agent/plans/archive/2026-12-29-api-router-foundation.md`
 - `.agent/plans/2026-02-14-manager-url-routing-migration.md`
-- `.agent/plans/2026-02-14-rest-api-foundation-security.md`
-- `.agent/plans/2026-02-14-headless-read-api.md`
+- `.agent/plans/archive/2026-12-30-rest-api-foundation-security.md`
+- `.agent/plans/archive/2026-12-30-headless-read-api.md`
 
 ## Plan of Work
 
@@ -100,8 +100,8 @@ WordPress REST APIに近い管理操作（resourceの作成/更新/公開制御/
 - 順は GitHub の依存が正（親の #2060 は閉じた）
 - `assets/docs/events-and-plugins.md`
 - `assets/docs/core-issues.md`
-- `.agent/plans/2026-02-14-rest-api-foundation-security.md`
-- `.agent/plans/2026-02-14-headless-read-api.md`
+- `.agent/plans/archive/2026-12-30-rest-api-foundation-security.md`
+- `.agent/plans/archive/2026-12-30-headless-read-api.md`
 
 ## Interfaces and Dependencies
 

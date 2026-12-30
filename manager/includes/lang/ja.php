@@ -1052,6 +1052,7 @@ return [
     "mutate_group_behavior" => 'その他の設定',
     "settings_properties" => 'プロパティ',
     "settings_resources" => 'リソース',
+    "settings_section_api" => 'API',
     "settings_section_basics" => '基本',
     "settings_section_charset_time" => '文字コードと時刻',
     "settings_section_counts" => '件数',
@@ -1103,7 +1104,6 @@ return [
     "command_palette_none" => '見つかりません。',
     "command_palette_failed" => '候補を読み込めませんでした。',
     "site" => 'メイン',
-    "site_schedule" => '公開状態の一覧',
     "sitename_message" => 'サイト名です。title要素で [*pagetitle*] と組み合わせるなどして使います。<br />コンフィグ変数： [(site_name)]',
     "sitename_title" => 'サイト名',
     "site_slogan_message" => 'サイトの説明を入力してください。コンフィグ変数： [(site_slogan)]',
@@ -1112,6 +1112,10 @@ return [
     "sitestart_title" => 'サイトスタート',
     "api_enabled_message" => 'サイトの情報を JSON で返す API（/api/v1/…）を使えるようにします。有効にすると、/api/v1 のように API と同じ形の URL のページは開けなくなります。',
     "api_enabled_title" => 'API',
+    "api_public_documents_title" => '公開中のリソースを API で返す',
+    "api_public_documents_message" => '公開中のリソースについて、リソース名・要約・本文などを誰でも /api/v1/documents から読めるようにします。どこからもリンクしていないリソースも一覧に含まれます。リソースグループで閲覧を制限したリソースは返しません。プラグイン・テンプレートに置いたスニペット・Basic 認証・IP アドレスで閲覧を制限しているページの内容も読めるようになるので、そのようなサイトでは有効にしないでください。',
+    "api_public_tvs_title" => 'API で返すテンプレート変数',
+    "api_public_tvs_message" => 'チェックしたテンプレート変数の値を、リソースと一緒に返します。ページに表示していない値も読めるようになるので、公開してよいものだけを選んでください。',
     "api_tokens" => 'API トークン',
     "api_tokens_intro" => '外部のプログラムが、あなたと同じ権限で API を使うための値です。パスワードと同じように扱ってください。パスワードを変更すると、すべて取り消されます。',
     "api_tokens_disabled" => 'API が無効になっています。システム設定で有効にするまで、トークンは使用できません。',
@@ -1475,9 +1479,6 @@ return [
     'a17_error_reporting_opt2' => 'E_NOTICE 以外のすべてのエラーを検出',
     'a17_error_reporting_opt99' => 'すべて検出する',
     'element_error_reporting_inherit' => 'システム設定を継承',
-
-    "role_site_schedule" => '公開状態の一覧',
-
 
     "a17_image_limit_width_title" => '画像の横幅の最大値',
     "a17_image_limit_width_message" => 'この横幅を超える画像は、アップロード時に縮小します。空なら縮小しません。',

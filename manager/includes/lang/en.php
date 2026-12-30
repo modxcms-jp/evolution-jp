@@ -1050,6 +1050,7 @@ return [
     "mutate_group_behavior" => 'Other settings',
     "settings_properties" => 'Properties',
     "settings_resources" => 'Resources',
+    "settings_section_api" => 'API',
     "settings_section_basics" => 'Basics',
     "settings_section_charset_time" => 'Charset and time',
     "settings_section_counts" => 'Counts',
@@ -1101,7 +1102,6 @@ return [
     "command_palette_none" => 'Nothing found.',
     "command_palette_failed" => 'Could not load the results.',
     "site" => 'Site',
-    "site_schedule" => 'Schedule',
     "sitename_message" => 'Enter the name of your site here.',
     "sitename_title" => 'Site name',
     "site_slogan_message" => 'Please input slogan of a site. [(site_slogan)]',
@@ -1110,6 +1110,10 @@ return [
     "sitestart_title" => 'Site start',
     "api_enabled_message" => 'Enables the API (/api/v1/...), which returns site data as JSON. When enabled, pages whose URL has the same form as an API URL (such as /api/v1) can no longer be opened.',
     "api_enabled_title" => 'API',
+    "api_public_documents_title" => 'Return published Resources from the API',
+    "api_public_documents_message" => 'Lets anyone read the titles, summaries, content and other fields of published Resources from /api/v1/documents. Resources that nothing links to are listed too. Resources restricted with Resource Groups are not returned. Pages restricted by plugins, snippets placed in templates, Basic authentication or IP address become readable, so do not enable this on such sites.',
+    "api_public_tvs_title" => 'Template variables returned by the API',
+    "api_public_tvs_message" => 'Returns the values of the checked template variables with each Resource. Values that pages do not show become readable too, so check only the ones that may be public.',
     "api_tokens" => 'API tokens',
     "api_tokens_intro" => 'Values that let external programs use the API with the same permissions as you. Treat them like your password. Changing your password revokes all of them.',
     "api_tokens_disabled" => 'The API is disabled. Tokens cannot be used until it is enabled in the system settings.',
@@ -1473,9 +1477,6 @@ return [
     'a17_error_reporting_opt2' => 'Detect all errors except E_NOTICE',
     'a17_error_reporting_opt99' => 'Detect all',
     'element_error_reporting_inherit' => 'Inherit from System Settings',
-
-    "role_site_schedule" => 'The list which is in a published status',
-
 
     "a17_image_limit_width_title" => 'The maximum of the width of the image(px)',
     "a17_image_limit_width_message" => 'Reduce the width of the image to upload automatically. Do not handle it when make a blank.',

@@ -15,6 +15,10 @@ if (strpos($raw_output, '@') === 0) {
     $raw_output = $this->atBind($raw_output);
     $raw_output = is_array($raw_output) ? implode('', $raw_output) : (string) $raw_output;
 }
+// @SELECT の結果は、出力の定義に埋め込めるように文字列にする。@EVAL のコードには結果のまま渡す
+if (db()->isResult($value) && strpos($raw_output, '@EVAL') !== 0 && strpos($raw_output, '<?php') !== 0) {
+    $value = $this->parseInput($value);
+}
 $params['output'] = $this->parseText($raw_output, ['value' => $value, 'tvname' => $name]);
 
 if (substr($raw_output, 0, 5) === '<?php') {

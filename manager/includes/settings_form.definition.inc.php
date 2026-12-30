@@ -111,12 +111,6 @@ return [
                         'label' => lang('track_visitors_title'),
                         'desc' => lang('track_visitors_message'),
                     ],
-                    [
-                        'key' => 'api_enabled',
-                        'type' => 'enabled',
-                        'label' => lang('api_enabled_title'),
-                        'desc' => lang('api_enabled_message'),
-                    ],
                 ],
             ],
             [
@@ -256,6 +250,34 @@ return [
                                 hsc((new DateTime('now', new DateTimeZone($php)))->format('Y-m-d H:i:s'))
                             );
                         },
+                    ],
+                ],
+            ],
+            [
+                'title' => lang('settings_section_api'),
+                'rows' => [
+                    [
+                        'key' => 'api_enabled',
+                        'type' => 'enabled',
+                        'label' => lang('api_enabled_title'),
+                        'desc' => lang('api_enabled_message'),
+                    ],
+                    [
+                        'key' => 'api_public_documents',
+                        'type' => 'enabled',
+                        'showIf' => ['api_enabled', '1'],
+                        'label' => lang('api_public_documents_title'),
+                        'desc' => lang('api_public_documents_message'),
+                    ],
+                    [
+                        'key' => 'api_public_tvs',
+                        'type' => 'checkboxes',
+                        'showIf' => ['api_public_documents', '1'],
+                        'options' => static function () {
+                            return EvoSettingsForm::templateVariables();
+                        },
+                        'label' => lang('api_public_tvs_title'),
+                        'desc' => lang('api_public_tvs_message'),
                     ],
                 ],
             ],

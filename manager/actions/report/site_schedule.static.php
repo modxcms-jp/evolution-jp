@@ -9,7 +9,7 @@ if (!evo()->hasPermission('view_schedule')) {
 include_once(MODX_CORE_PATH . 'controls/data_table.class.php');
 require_once MODX_CORE_PATH . 'draft_adoption.class.inc.php';
 ?>
-<h1><?= lang('site_schedule') ?></h1>
+<h1><?= lang('publishing_schedule') ?></h1>
 <div id="actions">
     <ul class="actionButtons">
         <li>
