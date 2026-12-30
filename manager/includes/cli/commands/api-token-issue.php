@@ -27,7 +27,7 @@ foreach ($args as $arg) {
 if ($userId < 1 || $days === null) {
     cli_usage($usage);
 }
-if ($name === '' || mb_strlen($name, 'UTF-8') > EvoApiToken::NAME_MAX) {
+if (!EvoApiToken::isValidName($name)) {
     cli_err(sprintf('The name must be 1 to %d characters.', EvoApiToken::NAME_MAX));
     cli_usage($usage);
 }
@@ -42,7 +42,7 @@ if (!$user) {
     cli_err("User not found: {$userId}");
     exit(1);
 }
-if ((int) (manager()->getMgrPermissions($user['role'])[EvoApiToken::PERMISSION] ?? 0) !== 1) {
+if (!EvoApiToken::roleAllows($user['role'])) {
     cli_err("The role of user {$userId} does not have the permission to issue API tokens.");
     exit(1);
 }

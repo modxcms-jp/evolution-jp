@@ -3,11 +3,6 @@
 if (!isset($modx) || !evo()->isLoggedin()) {
     exit;
 }
-if (!manager()->can('user.api_tokens')) {
-    alert()->setError(3);
-    alert()->dumpError();
-}
-
 require_once MODX_CORE_PATH . 'api_token.class.inc.php';
 include_once MODX_CORE_PATH . 'controls/data_table.class.php';
 

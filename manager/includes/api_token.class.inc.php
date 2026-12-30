@@ -8,7 +8,7 @@ require_once __DIR__ . '/manager_login.class.inc.php';
  *
  * 値の形とハッシュは EvoCookieToken の static メソッドを使う。DB にはバリデーターの SHA-256 だけを置き、
  * 値は issue() の戻り値でしか得られない。
- * tokenFromHeaders()・accepts()・expiresAt() は DB・$modx に触れない（単体テストの対象）。
+ * tokenFromHeaders()・accepts()・expiresAt()・isValidName() は DB・$modx に触れない（単体テストの対象）。
  */
 class EvoApiToken
 {
@@ -67,6 +67,24 @@ class EvoApiToken
     }
 
     /**
+     * 名前が、空白だけでなく NAME_MAX 文字以内か
+     */
+    public static function isValidName(string $name): bool
+    {
+        return trim($name) !== '' && mb_strlen($name, 'UTF-8') <= self::NAME_MAX;
+    }
+
+    /**
+     * ロールに、トークンの発行と利用の権限があるか
+     *
+     * @param int|string $role ロールの ID
+     */
+    public static function roleAllows($role): bool
+    {
+        return (int) (manager()->getMgrPermissions($role)[self::PERMISSION] ?? 0) === 1;
+    }
+
+    /**
      * 今の要求のトークンを照合し、通れば、発行した人が管理画面を使っている状態にする。
      * PHP のセッションを始めていない要求（MODX_SESSIONLESS）で呼ぶ
      */
@@ -92,7 +110,7 @@ class EvoApiToken
         if (!$user || isUserBlockedByAdmin($user) || managerLoginRestrictionReason($userId) !== null) {
             return false;
         }
-        if ((int) (manager()->getMgrPermissions($user['role'])[self::PERMISSION] ?? 0) !== 1) {
+        if (!self::roleAllows($user['role'])) {
             return false;
         }
 

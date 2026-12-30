@@ -64,4 +64,13 @@ final class ApiTokenTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         EvoApiToken::expiresAt(7, 1000);
     }
+
+    public function testNameMustHaveOneToHundredCharacters(): void
+    {
+        $this->assertTrue(EvoApiToken::isValidName('a'));
+        $this->assertTrue(EvoApiToken::isValidName(str_repeat('あ', 100)));
+        $this->assertFalse(EvoApiToken::isValidName(''));
+        $this->assertFalse(EvoApiToken::isValidName('   '));
+        $this->assertFalse(EvoApiToken::isValidName(str_repeat('あ', 101)));
+    }
 }

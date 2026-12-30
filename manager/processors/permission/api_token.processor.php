@@ -6,11 +6,6 @@
 if (!isset($modx) || !evo()->isLoggedin()) {
     exit;
 }
-if (!manager()->can('user.api_tokens')) {
-    alert()->setError(3);
-    alert()->dumpError();
-}
-
 require_once MODX_CORE_PATH . 'api_token.class.inc.php';
 include_once MODX_CORE_PATH . 'log.class.inc.php';
 
@@ -40,7 +35,7 @@ header('Cache-Control: no-store');
 $name = trim((string) post_strvar('name'));
 $days = post_choicevar('days', EvoApiToken::DAYS, '');
 $error = '';
-if ($name === '' || mb_strlen($name, 'UTF-8') > EvoApiToken::NAME_MAX) {
+if (!EvoApiToken::isValidName($name)) {
     $error = lang('api_token_name_invalid');
 } elseif ($days === '') {
     $error = lang('api_token_days_invalid');
