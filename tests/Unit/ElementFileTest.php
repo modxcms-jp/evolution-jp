@@ -128,7 +128,7 @@ final class ElementFileTest extends TestCase
         return [
             'statements' => ["echo 'ok';"],
             'in a string and comments' => ["\$a = 'namespace Foo;'; // namespace Bar;\n/* declare(strict_types=1); */ echo 'ok';"],
-            'constant named namespace' => ["interface ElementFileProbe2 { const NAMESPACE = 1; }\necho ElementFileProbe2::NAMESPACE and 1 ? 'ok' : '';"],
+            'constant named namespace' => ["interface ElementFileProbe2 { const NAMESPACE = 1; }\necho (ElementFileProbe2::NAMESPACE and 1) ? 'ok' : '';"],
             'relative name' => ["echo namespace\\strlen('a') ? 'ok' : '';"],
             'method and constant names' => [
                 "class ElementFileProbe { const NAMESPACE = 'ok'; static function namespace() { return self::NAMESPACE; } "
