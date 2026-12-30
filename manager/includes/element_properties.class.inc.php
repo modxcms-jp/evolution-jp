@@ -6,7 +6,8 @@ require_once __DIR__ . '/version_requirement.class.inc.php';
 /**
  * 要素のプロパティの設定値のモデル（仕様は assets/docs/element-manifest.md）
  *
- * - 定義: プロパティの名前・ラベル・型・選択肢・既定値。manifest.json の properties か、DB の definitions
+ * - 定義: プロパティの名前・ラベル・型・選択肢・既定値。同梱・外から入れた要素は manifest.json の properties、
+ *   サイトの要素（manifest_path が空か、EvoElementManifest::isSitePath()）は DB の definitions
  * - 設定値: サイトの利用者が選んだ値（DB の properties 列の values）。キーがあれば設定済み、無ければ未設定
  * - 旧形式: properties 列に入っていた文字列 `&名前=ラベル;型;値 &名前2=…`
  *
@@ -377,11 +378,12 @@ final class EvoElementProperties
      * （runtimeValues() と同じくログは残さない。画面が理由を出す）。
      *
      * state:
-     * - none: manifest_path が空で、DB の definitions（または旧形式）も無い。設定値があっても同じ（定義の無い設定値は「追加のパラメーター」として扱う）
-     * - manifest: manifest_path があり、読めて正しい。definitions は manifest.json の定義
-     * - manifest_error: manifest_path があるが、ファイルが無い・読めない・壊れている。definitions は空（旧形式の行だけ旧形式の定義）。
+     * - none: サイトの要素で、DB の definitions（または旧形式）も無い。設定値があっても同じ（定義の無い設定値は「追加のパラメーター」として扱う）
+     * - manifest: サイトの要素でない行の manifest.json が、読めて正しい。definitions は manifest.json の定義
+     * - manifest_error: サイトの要素でない行の manifest.json が無い・読めない・壊れている。definitions は空（旧形式の行だけ旧形式の定義）。
      *   画面は設定値を名前と値で出し、保存では変えない
-     * - definitions: manifest_path が空で、DB の definitions（または旧形式）がある。definitions はそれ
+     * - definitions: サイトの要素で、DB の definitions（または旧形式）がある。definitions はそれ
+     * サイトの要素は、manifest_path があっても manifest.json を読まない（DB の内容で動く）
      *
      * values は今の設定値（旧形式の行は、manifest.json があればそれと比べた設定値）。unknown は、定義に無い名前の設定値。
      * unmet は、manifest.json の requires を満たしていないもの（unmetRequirements() の形。読めたとき（manifest）だけ。空なら満たしている）
@@ -418,7 +420,7 @@ final class EvoElementProperties
             'path' => $path,
         ];
 
-        if ($path !== '') {
+        if ($path !== '' && !EvoElementManifest::isSitePath($path)) {
             try {
                 $manifest = $load($path);
                 $info['state'] = 'manifest';

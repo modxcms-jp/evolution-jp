@@ -43,6 +43,9 @@ final class EvoElementManifest
 {
     public const SCHEMA_VERSION = 1;
 
+    /** サイトで作った要素の manifest.json の置き場所（サイトのルートからの相対パス） */
+    public const SITE_DIRECTORY = 'assets/elements';
+
     private const MAX_BYTES = 1048576;
 
     private const LIST_TYPES = ['list', 'list-multi'];
@@ -172,6 +175,12 @@ final class EvoElementManifest
             }
         }
         return count($segments) >= 3;
+    }
+
+    /** サイトの要素の manifest.json のパスか（SITE_DIRECTORY の下） */
+    public static function isSitePath(string $path): bool
+    {
+        return strpos($path, self::SITE_DIRECTORY . '/') === 0 && self::isValidPath($path);
     }
 
     /**

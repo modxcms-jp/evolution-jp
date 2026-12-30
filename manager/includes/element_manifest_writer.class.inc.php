@@ -63,7 +63,7 @@ final class EvoElementManifestWriteException extends RuntimeException
 final class EvoElementManifestWriter
 {
     /** manifest.json を生成する置き場所（サイトのルートからの相対パス） */
-    public const BASE_DIRECTORY = 'assets/elements';
+    public const BASE_DIRECTORY = EvoElementManifest::SITE_DIRECTORY;
 
     /** ディレクトリ名に使える要素の名前 */
     private const DIRECTORY_NAME_PATTERN = '/\A[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\z/';
