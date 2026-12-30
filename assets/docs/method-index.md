@@ -105,6 +105,7 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | 同梱の要素（manifest.json・旧い雛形）を DB に登録・更新する（インストーラー・CLI・マイグレーションから） | `EvoElementInstaller`（`manager/includes/element_installer.class.inc.php`）の `catalog()` → `plan($catalog, $isUpgrade)` → `install($manifest, $options)`。失敗は `EvoElementInstallException`。インストーラーの選択から入れるかを決めるのは `EvoElementInstaller::isSelected()` | `element-manifest.md` の「インストーラー」 |
 | 同梱の要素の本体が、同梱のままか手直しされたものかを調べる | `EvoElementBody::state($manifest, $body)`（`current`・`past`・`modified`）・`isBundledBody()`（`manager/includes/element_body.class.inc.php`） | `element-manifest.md` の「手直しの見分け」 |
 | 同梱の要素の本体を、同梱のファイルと DB のどちらから実行するか切り替える | `EvoElementBody::bundledManifest($type, $row)` → `switchSource($type, $row, $manifest, $source)`（同上） | 編集画面（a=153）と CLI の `element:body` が使う。権限は呼び出し側で確かめる |
+| サイトの要素の本体のファイルを読み書きする（守りの行・ファイルにできない本体の判定・DB の写しの同期） | `EvoElementFile::encode()`・`decode()`・`refusal()`・`write()`・`sync()`（`manager/includes/element_file.class.inc.php`） | `element-manifest.md` の「置き場所」 |
 
 ## 下書きを扱う
 
@@ -123,6 +124,8 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | 文書の中身の項目（題名・本文など）を文書へ書く | `EvoDocumentContent::writeFields($docid, $fields, $extra)`（`manager/includes/document_content.class.inc.php`） | 中身の項目は `EvoDocumentContent::FIELDS`。整形・権限・イベント・キャッシュの消去はしない。TV は、このあとに `DocAPI::saveTmplvars()` で書く |
 | 文書の中身を読む | `EvoDocumentContent::read($docid)` | 7 項目と、テンプレートに割り当てた TV の値（既定値のままなら null） |
 | 文書の中身を書く処理で、変更履歴を残す | `EvoDocumentRevision::before($docid)`・`after($docid, $source, $userId)`（`manager/includes/document_revision.class.inc.php`） | 書く前と後に呼ぶ。決まりは `assets/docs/revisions.md` |
+| 文書を過去の内容へ戻す・履歴を消す | `EvoDocumentRevision::restore($revisionId, $keys, $baseHash, $userId)`（戻せない理由を返す）・`delete($docid, $revisionId)` | 権限と編集中の確かめは呼ぶ側。`assets/docs/revisions.md` の「復元」 |
+| 「変更履歴」のタブを画面に足す・2 つの内容で違う項目 | `EvoDocumentRevisionView::tabHtml($docid)`・`EvoDocumentRevision::changes($before, $after)` | `assets/docs/revisions.md` の「画面」 |
 
 ## サイトを上げる（アップデート）
 

@@ -618,6 +618,12 @@ switch (manager()->action) {
     case 152: // API トークンの発行と取り消し
         include_once($prc_path . 'permission/api_token.processor.php');
         break;
+    case 155: // リソースの過去の内容の復元と、変更履歴の削除
+        include_once($prc_path . 'document/document_revision.processor.php');
+        break;
+    case 154: // リソースの変更履歴のタブの中身（一覧と比較）
+        include_once($action_path . 'document/document_revisions.static.php');
+        break;
     case 143: // カテゴリー一覧（名前の変更・削除）
         include_once($action_path . 'element/category_list.static.php');
         break;
@@ -735,6 +741,7 @@ switch (manager()->action) {
     case 148: // 変えたときだけ、rename_element.processor.php が ID と名前つきで書く
     case 150: // 1 件ごとに、element_trash.processor.php が ID と名前つきで書く
     case 152: // api_token.processor.php がトークンの ID と名前つきで書く
+    case 155: // 変えたときだけ、document_revision.processor.php が ID つきで書く
     case 310: // 新しいバージョンの確認。人の操作ではなく、ダッシュボードが呼ぶ
         break;
     default:

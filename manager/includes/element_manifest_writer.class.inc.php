@@ -468,6 +468,46 @@ final class EvoElementManifestWriter
     }
 
     /**
+     * assets/ の下のファイルを書く。一時ファイルに書いてから rename() で置き換える。ディレクトリは無ければ作る。
+     * 元のファイルがあれば、パーミッションを引き継ぐ（FTP や git と共同で編集していても、書き換えられなくならないように）。
+     * $relative の形（.. を含まないことなど）は呼び出し側が確かめる
+     *
+     * @throws EvoElementManifestWriteException assets/ の外を指すリンクか、書けないとき
+     */
+    public static function replaceFile(string $relative, string $contents, ?string $basePath = null): void
+    {
+        $base = $basePath === null ? self::base() : rtrim($basePath, '/') . '/';
+        $directory = $base . dirname($relative);
+        // リンクを通して assets/ の外へ書かない（file-storage.md の決まり 4）。作る前に、あるところまでで確かめ、作ったあとにも確かめる
+        if (!self::isInsideAssets($base, $directory)) {
+            throw new EvoElementManifestWriteException('outside_assets', [dirname($relative)], 3);
+        }
+        if (!is_dir($directory) && !@mkdir($directory, 0755, true) && !is_dir($directory)) {
+            throw new EvoElementManifestWriteException('not_writable', [dirname($relative)], 3);
+        }
+        if (!self::isInsideAssets($base, $directory)) {
+            throw new EvoElementManifestWriteException('outside_assets', [dirname($relative)], 3);
+        }
+        $temporary = $directory . '/' . basename($relative) . '.tmp' . bin2hex(random_bytes(4));
+        // 残った一時ファイルを URL で開かれても中身が出ないように、.php の一時ファイルは .php で終える
+        if (substr($relative, -4) === '.php') {
+            $temporary .= '.php';
+        }
+        if (@file_put_contents($temporary, $contents) !== strlen($contents)) {
+            @unlink($temporary);
+            throw new EvoElementManifestWriteException('not_writable', [dirname($relative)], 3);
+        }
+        $permissions = @fileperms($base . $relative);
+        if ($permissions !== false) {
+            @chmod($temporary, $permissions & 0777);
+        }
+        if (!@rename($temporary, $base . $relative)) {
+            @unlink($temporary);
+            throw new EvoElementManifestWriteException('not_writable', [dirname($relative)], 3);
+        }
+    }
+
+    /**
      * manifest.json を書く。一時ファイルに書いてから rename() で置き換え、書いたあと読み直して確かめる。
      * 書く前に、組み立てた中身を検証し、DB に書く値（$keep）と組み立てた定義で、実行時の値が今と同じになることも確かめる
      * （違えば何も書かない）。書く先のディレクトリが assets/ の外を指すリンクでないことも、書く前に確かめる
@@ -504,26 +544,7 @@ final class EvoElementManifestWriter
         }
         $json .= "\n";
 
-        $directory = self::base() . dirname($relative);
-        // リンクを通して assets/ の外へ書かない（file-storage.md の決まり 4）。作る前に、あるところまでで確かめ、作ったあとにも確かめる
-        if (!self::isInsideAssets(self::base(), $directory)) {
-            throw new EvoElementManifestWriteException('outside_assets', [dirname($relative)], 3);
-        }
-        if (!is_dir($directory) && !@mkdir($directory, 0755, true) && !is_dir($directory)) {
-            throw new EvoElementManifestWriteException('not_writable', [dirname($relative)], 3);
-        }
-        if (!self::isInsideAssets(self::base(), $directory)) {
-            throw new EvoElementManifestWriteException('outside_assets', [dirname($relative)], 3);
-        }
-        $temporary = $directory . '/manifest.json.tmp' . bin2hex(random_bytes(4));
-        if (@file_put_contents($temporary, $json) === false) {
-            @unlink($temporary);
-            throw new EvoElementManifestWriteException('not_writable', [dirname($relative)], 3);
-        }
-        if (!@rename($temporary, self::base() . $relative)) {
-            @unlink($temporary);
-            throw new EvoElementManifestWriteException('not_writable', [dirname($relative)], 3);
-        }
+        self::replaceFile($relative, $json);
         EvoElementProperties::forgetManifests();
 
         try {
