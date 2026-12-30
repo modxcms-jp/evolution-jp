@@ -24,7 +24,7 @@ SSH が使えないレンタルサーバーの利用者が、新しいバージ�
 - [x] (2026-12-30) 段階 1: PR #2563 を main にマージした
 - [x] (2026-12-30) 段階 2: 比較のスクリプトを作り、移す前の結果を PHP 8.4・7.4 で記録した（2 回流して差なし。fetch を除く 24 場面で約 5 分）
 - [x] (2026-12-30) 段階 2: ファイルの操作 → 手順の順にクラスへ移し、26 場面の結果が PHP 8.4・7.4 とも移す前と同じことを確かめた。文書も書いた
-- [ ] 段階 2: PR（Refs #2532）のマージ
+- [x] (2026-12-30) 段階 2: PR #2575 を main にマージした
 - [ ] 段階 5: 本人の返事: 未決 3（直した同梱ファイル）・未決 4（利用者のファイルの置き場所）
 - [ ] 段階 5: 実験（一覧の作り方・大きさ・誤判定）→ 手順を具体化 → 実装・PR（Refs #2532）
 - [ ] 段階 3: 実験（段の時間・レンタルサーバーの条件）→ 手順を具体化 → 実装・PR（Refs #2532）
@@ -489,7 +489,8 @@ CLI に残すもの: 引数、`cli_owner_problem()`、`passthru` の有無の確
 - 前の計画: `.agent/plans/archive/2026-12-19-evo-system-upgrade-command.md`（`system:upgrade`）
 - 関係する計画: `.agent/plans/2026-12-29-element-file-source.md`（#586）
 - 段階 1: ブランチ `feat/2532-online-update`、PR #2563（マージ済み）
-- 段階 2: ブランチ `refactor/2532-system-upgrade-class`
+- 段階 2: ブランチ `refactor/2532-system-upgrade-class`、PR #2575（マージ済み）
+- 段階 5: ブランチ `feat/2532-retired-element-files`
 
 ## Interfaces and Dependencies
 
