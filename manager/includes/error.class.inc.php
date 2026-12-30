@@ -47,6 +47,7 @@ class errorHandler
 
     public function dumpError()
     {
+        evo()->quitWithAlertResponder((string)$this->errormessage);
         include_once MODX_MANAGER_PATH . 'actions/header.inc.php';
         // 値は <script> 内の JS リテラルとして埋め込む（js_literal()）。
         // jAlert はメッセージを HTML として表示するので先に HTML エスケープする。タイトルは文字列として表示するのでしない。

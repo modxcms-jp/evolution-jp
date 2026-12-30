@@ -121,6 +121,14 @@ if ($modx->event->name === 'OnManagerNodeRender') {
 - `OnDocFormSave`: `mode`（`upd`）・`id`
 - 編集画面のフォームは送られないので、`$_POST` に本文や TV の値はない。値は `doc_vars`・`tv_vars` から読む
 
+## API からの公開・非公開・削除・復元で動くイベント
+
+`POST …/publish`・`…/unpublish`・`…/restore` と `DELETE /api/v1/manager/documents/{id}`（`api.md`）は、管理画面の操作（a=61・62・63・6）と同じ DocAPI の処理を通り、同じイベントを同じ引数で呼ぶ（`OnBeforeDocFormDelete`・`OnDocFormDelete`・`OnBeforeDocFormUnDelete`・`OnDocFormUnDelete`・`OnDocPublished`・`OnDocUnPublished` と、キャッシュの作り直しのイベント）。`OnManagerPageInit` などの画面のイベントは出ない。
+
+- リクエストの値（`$_GET['id']` など）に文書の ID は無い。イベントの引数から読む
+- `webAlertAndQuit()`・`alert()->dumpError()` で止めると、警告の文を持つ 422（`rejected`）になる。`exit` は 500
+- `OnDocFormDelete`・`OnDocPublished` のように書き込みのあとのイベントで止めると、変更は残る（管理画面と同じ）
+
 ## 過去の内容の復元で動くイベント
 
 変更履歴の復元（a=155 と `php evo.php revision:restore`。`EvoDocumentRevision::restore()`）は、`OnBeforeDocFormSave` と `OnDocFormSave` を、名前の変更と同じ引数で 1 回ずつ呼ぶ。違いは次のとおり。

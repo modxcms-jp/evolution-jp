@@ -1246,27 +1246,29 @@ class DocAPI
      * ゴミ箱へ移せるかを確かめ、一緒に移す子孫を集める（文書があってゴミ箱に無いか・設定で使っているページ・リンクされているか・子孫）。何も変えない
      *
      * @param int $id
-     * @return array ['warning' => 止める理由（空なら移せる）, 'children' => 一緒に移す子孫の ID（深さ優先の並び）]
+     * @return array ['warning' => 止める理由（空なら移せる）, 'code' => 理由の種類（not_found・already_deleted・protected・linked。移せるなら空）,
+     *     'children' => 一緒に移す子孫の ID（深さ優先の並び）]
      */
     public function trashCheck($id)
     {
         $id = (int)$id;
         $doc = db()->getRow(db()->select('deleted', '[+prefix+]site_content', 'id=' . $id));
         if (!$doc) {
-            return ['warning' => sprintf('ID: %d %s', $id, lang('error_no_results')), 'children' => []];
+            return ['warning' => sprintf('ID: %d %s', $id, lang('error_no_results')), 'code' => 'not_found', 'children' => []];
         }
         // 移し直すと deletedon だけが変わり、一緒に移した子孫と時刻が分かれて、戻すときに子孫が残る
         if ((int)$doc['deleted']) {
-            return ['warning' => sprintf('ID: %d %s', $id, lang('already_deleted')), 'children' => []];
+            return ['warning' => sprintf('ID: %d %s', $id, lang('already_deleted')), 'code' => 'already_deleted', 'children' => []];
         }
         $guardKey = $this->deleteGuardKey($id);
         if ($guardKey !== '') {
-            return ['warning' => stripcslashes(lang($guardKey)), 'children' => []];
+            return ['warning' => stripcslashes(lang($guardKey)), 'code' => 'protected', 'children' => []];
         }
         $linked = $this->linkedBy($id);
         if ($linked) {
             return [
                 'warning' => sprintf(stripcslashes(lang('cannot_delete_linked_by')), implode(', ', $linked)),
+                'code' => 'linked',
                 'children' => [],
             ];
         }
@@ -1289,7 +1291,7 @@ class DocAPI
             $visited[(int)$row['id']] = true;
             $guardKey = $this->deleteGuardKey($row['id'], true);
             if ($guardKey !== '') {
-                return ['warning' => sprintf(stripcslashes(lang($guardKey)), $row['id']), 'children' => []];
+                return ['warning' => sprintf(stripcslashes(lang($guardKey)), $row['id']), 'code' => 'protected', 'children' => []];
             }
             $children[] = (int)$row['id'];
             $sub = $this->trashChildren($row['id'], $visited);
@@ -1298,7 +1300,7 @@ class DocAPI
             }
             $children = array_merge($children, $sub['children']);
         }
-        return ['warning' => '', 'children' => $children];
+        return ['warning' => '', 'code' => '', 'children' => $children];
     }
 
     /**
@@ -1354,7 +1356,8 @@ class DocAPI
      * （戻した文書がゴミ箱の文書の下に残らないように。先祖のほかの子はゴミ箱に残す）
      *
      * @param int $id
-     * @return array ['warning' => 戻せない理由（ゴミ箱に無いとき。空なら戻せる）, 'children' => 一緒に戻す子孫の ID,
+     * @return array ['warning' => 戻せない理由（ゴミ箱に無いとき。空なら戻せる）, 'code' => 理由の種類（not_found・not_deleted。戻せるなら空）,
+     *     'children' => 一緒に戻す子孫の ID,
      *     'ancestors' => 一緒に戻す先祖の ID（近い順）, 'parent' => $id の親]
      */
     public function restoreCheck($id)
@@ -1362,12 +1365,19 @@ class DocAPI
         $id = (int)$id;
         $doc = db()->getRow(db()->select('parent, deleted, deletedon', '[+prefix+]site_content', 'id=' . $id));
         if (!$doc || !(int)$doc['deleted']) {
-            return ['warning' => sprintf('ID: %d %s', $id, lang('not_deleted')), 'children' => [], 'ancestors' => [], 'parent' => 0];
+            return [
+                'warning' => sprintf('ID: %d %s', $id, lang('not_deleted')),
+                'code' => $doc ? 'not_deleted' : 'not_found',
+                'children' => [],
+                'ancestors' => [],
+                'parent' => 0,
+            ];
         }
         $visited = [$id => true];
         $children = $this->restoreChildren($id, (int)$doc['deletedon'], $visited);
         return [
             'warning' => '',
+            'code' => '',
             'children' => $children,
             'ancestors' => $this->trashedAncestors((int)$doc['parent'], [$id => true]),
             'parent' => (int)$doc['parent'],
