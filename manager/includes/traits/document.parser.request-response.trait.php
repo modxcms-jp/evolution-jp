@@ -574,6 +574,13 @@ trait DocumentParserRequestResponseTrait
     {
         $this->setBaseTime();
         $this->sanitizeVars();
+        // /api/… で届いた要求は index.php を 2 度通り、2 度目は basicConfig.php を include_once で読まないので、
+        // 予約の時刻が 0（予約なし）のままになる。反映の前に読み直す
+        $basicConfig = MODX_CACHE_PATH . 'basicConfig.php';
+        if (is_file($basicConfig)) {
+            include $basicConfig;
+            $this->cacheRefreshTime = $cacheRefreshTime;
+        }
         $this->updatePublishStatus();
         // 予約の反映でキャッシュを消すと設定を読み直すので、そのあとで切り替える
         $this->config['cache_type'] = 0;

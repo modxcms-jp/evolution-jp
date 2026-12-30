@@ -4474,7 +4474,7 @@ function check(name, ok, detail = '') {
         // 2-13. 公開中のリソースの API。返すのは、ログインしていない人が開ける文書だけ
         {
             const t = name => `${config.tablePrefix}${name}`;
-            const ids = { published: 99981, unpublished: 99982, restricted: 99983 };
+            const ids = { published: 99981, unpublished: 99982, restricted: 99983, expiring: 99984 };
             const idList = Object.values(ids).join(',');
             const names = ['api_enabled', 'api_public_documents'];
             const before = names.map(name => [name, sql(`SELECT setting_value FROM ${t('system_settings')} WHERE setting_name='${name}'`)]);
@@ -4487,13 +4487,18 @@ function check(name, ok, detail = '') {
                     (${ids.published}, 'smoke api published', 'smoke-api-published', 1, 0, 0, '<p>[*pagetitle*]</p>'),
                     (${ids.unpublished}, 'smoke api unpublished', 'smoke-api-unpublished', 0, 0, 0, ''),
                     (${ids.restricted}, 'smoke api restricted', 'smoke-api-restricted', 1, 1, 0, '')`);
+                const expiresAt = Math.floor(Date.now() / 1000) + 15;
+                sql(`INSERT INTO ${t('site_content')} (id, pagetitle, alias, published, unpub_date, template, content) VALUES
+                    (${ids.expiring}, 'smoke api expiring', 'smoke-api-expiring', 1, ${expiresAt}, 0, '')`);
                 sql(`REPLACE INTO ${t('system_settings')} (setting_name, setting_value) VALUES ('api_enabled', '1'), ('api_public_documents', '1')`);
                 await refreshCache(page);
+                // 公開終了日を過ぎたあと、公開側のページを開く前に API を読む
+                await sleep(Math.max(0, (expiresAt + 2) * 1000 - Date.now()));
 
                 const list = await get('/api/v1/documents?per_page=100&sort=-id');
                 const listed = (list.body.items || []).map(item => item.id).filter(id => Object.values(ids).includes(id));
                 const total = Number(sql(`SELECT COUNT(*) FROM ${t('site_content')} WHERE published=1 AND deleted=0 AND privateweb=0`));
-                check('公開の読み取り API: 一覧と total は、公開中で閲覧を制限していない文書だけ',
+                check('公開の読み取り API: 一覧と total は、公開中で閲覧を制限していない文書だけ（公開終了日を過ぎた文書も含まない）',
                     list.status === 200 && list.body.total === total && JSON.stringify(listed) === JSON.stringify([ids.published]),
                     JSON.stringify({ status: list.status, total: list.body.total, expected: total, listed }));
 
