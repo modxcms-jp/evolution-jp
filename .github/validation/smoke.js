@@ -8,6 +8,7 @@ const {
     recordFailure, flushFailures, reportNetworkChange,
 } = require('./lib');
 const { checkCache } = require('./smoke-cache');
+const { checkDrafts } = require('./smoke-drafts');
 
 const results = [];
 function check(name, ok, detail = '') {
@@ -4435,6 +4436,9 @@ function check(name, ok, detail = '') {
 
         // 2-98. サイトのキャッシュの作り直しと同時の要求
         await checkCache(check);
+
+        // 2-99. 下書き（保存・採用・予約・失敗・削除）
+        await checkDrafts(browser, check);
 
         // 3. パスワード変更リクエストのメール（mailpit で受け取る）
         await clearMail();
