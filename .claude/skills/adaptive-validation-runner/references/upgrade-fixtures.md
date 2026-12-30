@@ -154,7 +154,7 @@ rm -rf temp/logs/system/*
 - スニペット: プロパティに `&NULL=undefined;;` を含む 1 件
 - プラグイン: 有効な `Inherit Parent Template`（`&inheritTemplate=...From First Sibling`、`auto_template_logic` の行は無い）と `Bottom Button Bar`、ふつうの 1 件
 - スニペット `Ditto`（説明文の先頭に `<strong>1.0.0</strong>`。同梱の要素の更新の再現。`php evo.php migrate` が manifest の版へ上げる。本体は同梱のものにする。違うと手直しとみなされ、上がらない）
-- スニペット `WebLogin`・`WebLoginCopy`（1.3 系までの雛形の、既定値の無い `logintext`・`logouttext`。空は未設定に戻り、変えた値は残る）
+- スニペット `WebLogin`・`WebLoginCopy`（1.3 系までの雛形の、既定値の無い `logintext`・`logouttext`。空は未設定に戻り、変えた値は残る。`WebLogin` は版が古いので、マイグレーションのあとに入れ直される）
 - スニペット `TopicPath`（本体を手直ししたもの。アップデートで上書きされない）
 - イベント名: `system_eventnames` の ID 1 を旧い名前 `OnDocPublishedOld` にした 1 行（アップデーターが同梱の一覧の名前にそろえる）
 - ユーザー設定: `user_settings` の `csrf_token`、管理者（ID 1）の `manager_language`（`japanese-utf8`。マイグレーションが `ja` に移す）

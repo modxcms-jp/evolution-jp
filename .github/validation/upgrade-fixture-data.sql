@@ -123,7 +123,7 @@ INSERT IGNORE INTO `{PREFIX}site_templates` (`id`, `templatename`, `content`) VA
 INSERT INTO `{PREFIX}site_snippets` (`id`, `name`, `snippet`, `properties`, `description`) VALUES
     (1, 'FixtureSnippet', 'return "";', '&a=A;text;1 &NULL=undefined;;', ''),
     (2, 'Ditto', 'return @require MODX_BASE_PATH.''assets/snippets/ditto/snippet.ditto.php'';', '', '<strong>1.0.0</strong> 古い版の同梱のスニペット'),
-    (3, 'WebLogin', 'return include MODX_BASE_PATH . ''assets/snippets/weblogin/snippet.weblogin.php'';', '&loginhomeid=Login Home Id;string; &logintext=Login Button Text;string; &logouttext=Logout Button Text;string; &tpl=Template;string;', '<strong>1.3</strong> 触っていないプロパティ'),
+    (3, 'WebLogin', 'return include MODX_BASE_PATH . ''assets/snippets/weblogin/snippet.weblogin.php'';', '&loginhomeid=Login Home Id;string; &logintext=Login Button Text;string; &logouttext=Logout Button Text;string; &tpl=Template;string;', '<strong>1.2</strong> 触っていないプロパティ'),
     (4, 'WebLoginCopy', 'return include MODX_BASE_PATH . ''assets/snippets/weblogin/snippet.weblogin.php'';', '&logintext=Login Button Text;string;Enter &logouttext=Logout Button Text;string;', '複製して片方の文字だけを変えたもの'),
     (5, 'TopicPath', 'return "fixture";', '', '<strong>1.0.0</strong> 本体を手直しした同梱のスニペット');
 
