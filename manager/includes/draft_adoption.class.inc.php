@@ -1,5 +1,6 @@
 <?php
 
+require_once __DIR__ . '/document_content.class.inc.php';
 require_once __DIR__ . '/draft_store.class.inc.php';
 
 /**
@@ -16,7 +17,7 @@ final class EvoDraftAdoption
 
     /**
      * 下書きに入れる値を整える（下書きの保存と採用の共通の規則）。
-     * $doc は今の文書の行（type を読む）、$fields は下書きの値。EvoDraftStore::FIELDS の項目（前後の空白を除く。配列は捨てる）と、
+     * $doc は今の文書の行（type を読む）、$fields は下書きの値。EvoDocumentContent::FIELDS の項目（前後の空白を除く。配列は捨てる）と、
      * TV（tv<数字>・tv<数字>_prefix）のキーだけを残す。種類は下書きでなく今の文書の行から取る。
      * 題名が空なら、ウェブリンクは untitled_weblink、ほかは untitled_resource にする。
      * DB は書かない（読むのは、ウェブリンクの本文の URL から文書の ID を引くときだけ）
@@ -28,7 +29,7 @@ final class EvoDraftAdoption
         $values = [];
         foreach ($fields as $key => $value) {
             $key = (string)$key;
-            if (in_array($key, EvoDraftStore::FIELDS, true)) {
+            if (in_array($key, EvoDocumentContent::FIELDS, true)) {
                 if (!is_array($value)) {
                     $values[$key] = trim((string)$value);
                 }
@@ -69,7 +70,7 @@ final class EvoDraftAdoption
             }
         }
         foreach (array_keys($values) as $key) {
-            if (!isset($editable[$key]) && !in_array($key, EvoDraftStore::FIELDS, true)) {
+            if (!isset($editable[$key]) && !in_array($key, EvoDocumentContent::FIELDS, true)) {
                 unset($values[$key]);
             }
         }
@@ -244,16 +245,11 @@ final class EvoDraftAdoption
      * 採用する値を文書へ書く。書くのは文書の中身の項目と $extra、文書の今のテンプレートにある TV だけ（無い TV の値は捨てる）。
      * TV は通常の保存と同じ規則（tmplvarValueForSave()）で保存する。キャッシュは消さない
      *
-     * @return bool 書けたら true。SQL のエラーは、ふつうはその場で処理が終わるが、エラー報告（error_reporting）が 0 のときは false で戻る
+     * @return bool 書けたら true（EvoDocumentContent::write() の戻り値）
      */
     private static function write(int $docid, array $values, array $extra, bool $evaluateEvalDefault): bool
     {
         $docApi = self::docApi();
-        $fields = array_intersect_key($values, array_flip(EvoDraftStore::FIELDS)) + $extra;
-        if ($docApi->update($fields, $docid, '', false) === false) {
-            return false;
-        }
-
         $template = db()->table('site_content')->where('id', $docid)->value('template');
         $tmplvars = [];
         foreach ($docApi->templateTmplvars($template, false) as $tmplvar) {
@@ -262,7 +258,7 @@ final class EvoDraftAdoption
                 $tmplvars[$tmplvar['id']] = $docApi->tmplvarValueForSave($tmplvar, $values[$key], $evaluateEvalDefault);
             }
         }
-        return !$tmplvars || $docApi->saveTmplvars($docid, $tmplvars);
+        return EvoDocumentContent::write($docid, $values, $tmplvars, $extra);
     }
 
     private static function fail(int $docid, array $reason, int $logType = 3): void

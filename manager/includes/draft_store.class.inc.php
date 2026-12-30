@@ -1,5 +1,6 @@
 <?php
 
+require_once __DIR__ . '/document_content.class.inc.php';
 require_once __DIR__ . '/publish_schedule.class.inc.php';
 
 /**
@@ -12,20 +13,6 @@ require_once __DIR__ . '/publish_schedule.class.inc.php';
  */
 final class EvoDraftStore
 {
-    /**
-     * 下書きが持つ文書の項目。ほかに TV（tv<TV の ID>）を持つ。
-     * エイリアス・親・テンプレート・公開の欄などは通常の保存で変える
-     */
-    const FIELDS = [
-        'pagetitle',
-        'longtitle',
-        'description',
-        'introtext',
-        'content',
-        'menutitle',
-        'link_attributes',
-    ];
-
     const DRAFT = 'draft';
     const SCHEDULED = 'scheduled';
     const FAILED = 'failed';
@@ -61,7 +48,7 @@ final class EvoDraftStore
     }
 
     /**
-     * 行の中身を配列にする（FIELDS と tv<数字> のキーだけ。古い下書きの余分な項目は落とす）。空なら []。
+     * 行の中身を配列にする（EvoDocumentContent::FIELDS と tv<数字> のキーだけ。古い下書きの余分な項目は落とす）。空なら []。
      * 壊れていて読めなければ false（通知や例外にしない。公開側の要求からも呼ばれる）。クラスのオブジェクトは復元しない
      *
      * @return array|false
@@ -76,7 +63,7 @@ final class EvoDraftStore
             return false;
         }
         return array_filter($values, static function ($key) {
-            return in_array($key, self::FIELDS, true) || preg_match('/\Atv[0-9]+\z/', (string)$key);
+            return in_array($key, EvoDocumentContent::FIELDS, true) || preg_match('/\Atv[0-9]+\z/', (string)$key);
         }, ARRAY_FILTER_USE_KEY);
     }
 

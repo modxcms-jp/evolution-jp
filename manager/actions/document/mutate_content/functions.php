@@ -819,7 +819,7 @@ function collect_template_ph($id, $OnDocFormPrerender, $OnDocFormRender, $OnRich
 if (!function_exists('collect_tab_general_ph')) {
     function collect_tab_general_ph($docid)
     {
-        // 下書きが持つのは中身の項目だけ（EvoDraftStore::FIELDS）。それ以外の欄は出さない
+        // 下書きが持つのは中身の項目だけ（EvoDocumentContent::FIELDS）。それ以外の欄は出さない
         $isDraft = evo()->doc->mode === 'draft';
         return [
             '_lang_settings_general' => lang('settings_general'),
