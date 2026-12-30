@@ -158,6 +158,57 @@
         white-space: nowrap;
     }
 
+    /* HTML の差分。1 行を 1 つの帯にし、記号は左の余白に置く。変わった語は地を濃くして下線を付ける */
+    .revision-text.is-lines {
+        padding: 0;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        line-height: 1.6;
+    }
+
+    .revision-text.is-lines .revision-line {
+        display: block;
+        min-height: 1.6em;
+        padding: 0 var(--space-2, 8px) 0 2em;
+        text-decoration: none;
+    }
+
+    .revision-text.is-lines ins.revision-line {
+        background: color-mix(in srgb, var(--color-success, #090) 10%, var(--color-surface, #fff));
+    }
+
+    .revision-text.is-lines del.revision-line {
+        background: color-mix(in srgb, var(--color-error, #c00) 9%, var(--color-surface, #fff));
+    }
+
+    .revision-text.is-lines .revision-line::before {
+        float: left;
+        width: 1.4em;
+        margin-left: -1.4em;
+    }
+
+    .revision-line mark {
+        color: inherit;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+    }
+
+    ins.revision-line mark {
+        background: color-mix(in srgb, var(--color-success, #090) 34%, var(--color-surface, #fff));
+    }
+
+    del.revision-line mark {
+        background: color-mix(in srgb, var(--color-error, #c00) 30%, var(--color-surface, #fff));
+    }
+
+    .revision-text.is-lines .revision-fold-lines {
+        display: block;
+        width: 100%;
+        padding: 2px var(--space-2, 8px);
+        box-sizing: border-box;
+        background: color-mix(in srgb, var(--color-text-primary, #333) 5%, var(--color-surface, #fff));
+        text-align: center;
+    }
+
     /* スマートフォンでは、切り替えの 2 つのボタンを 1 段に収めて、差分を早く見せる */
     @media (max-width: 600px) {
         .revision-modes,

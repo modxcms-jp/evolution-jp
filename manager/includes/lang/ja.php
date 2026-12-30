@@ -1682,6 +1682,7 @@ return [
     "revision_too_different" => '違いが大きいため、変更前と変更後の全文を表示しています。',
     "revision_expand" => '… 変わっていない部分を表示 …',
     "revision_empty_value" => '（空）',
+    "revision_user_name" => '%s（%s）',
     "revision_user_unknown" => '不明',
     "revision_user_deleted" => '削除されたユーザー（ID: %d）',
     "revision_tmplvar_deleted" => '削除されたテンプレート変数',

@@ -181,7 +181,7 @@ final class EvoDocumentRevisionView
      * 1 件の記録と、今の内容（$with が current）か 1 つ前の記録（previous）との比較。その文書の記録でなければ null
      *
      * @return array|null ['id', 'with', 'date', 'source', 'user', 'isCurrent' => 今の内容と同じか, 'older'・'newer' => 前後の記録の ID（無ければ 0）,
-     *                     'sides' => [前の内容の呼び方, 後の内容の呼び方], 'details' => [それぞれの日時と変更者], 'items' => differences(), 'hasDeletedTmplvar']
+     *                     'sides' => [前の内容の呼び方, 後の内容の呼び方], 'details' => それぞれの ['date', 'user'], 'items' => differences(), 'hasDeletedTmplvar']
      */
     public static function comparison(int $docid, int $id, string $with): ?array
     {
@@ -198,7 +198,7 @@ final class EvoDocumentRevisionView
         $older = $ids[$position + 1] ?? 0;
         $users = self::userNames(array_column($revisions, 'createdby'));
         $describe = static function (array $row) use ($users) {
-            return evo()->toDateFormat($row['createdon']) . ' ' . self::userName((int)$row['createdby'], $users);
+            return ['date' => evo()->toDateFormat($row['createdon']), 'user' => self::userName((int)$row['createdby'], $users)];
         };
         if ($with === 'previous' && $older) {
             [$before, $after] = [self::content($older), $content];
@@ -210,7 +210,7 @@ final class EvoDocumentRevisionView
             $sides = [lang('revision_side_this'), lang('revision_side_current')];
             // 今の内容が最新の記録と同じなら、その記録の日時と変更者を添える
             $isRecorded = self::content($ids[0]) === $current;
-            $details = [$describe($revision), $isRecorded ? $describe($revisions[0]) : lang('revision_unrecorded')];
+            $details = [$describe($revision), $isRecorded ? $describe($revisions[0]) : ['date' => lang('revision_unrecorded'), 'user' => lang('revision_user_unknown')]];
         }
         return [
             'id' => $id,
@@ -302,13 +302,23 @@ final class EvoDocumentRevisionView
     }
 
     /**
-     * @return string[] 利用者の ID => 名前
+     * @return string[] 利用者の ID => 名前。氏名の登録があれば、ログイン名に添える
      */
     private static function userNames(array $ids): array
     {
         $ids = array_values(array_unique(array_map('intval', $ids)));
-        $rows = $ids ? db()->table('manager_users')->whereIn('id', $ids)->get(['id', 'username']) : [];
-        return array_column($rows, 'username', 'id');
+        if (!$ids) {
+            return [];
+        }
+        $fullnames = array_column(db()->table('user_attributes')->whereIn('internalKey', $ids)->get(['internalKey', 'fullname']), 'fullname', 'internalKey');
+        $names = [];
+        foreach (db()->table('manager_users')->whereIn('id', $ids)->get(['id', 'username']) as $row) {
+            $fullname = trim($fullnames[$row['id']] ?? '');
+            $names[$row['id']] = $fullname === '' || $fullname === $row['username']
+                ? $row['username']
+                : sprintf(lang('revision_user_name'), $fullname, $row['username']);
+        }
+        return $names;
     }
 
     private static function labels(array $keys, array $before, array $after): array

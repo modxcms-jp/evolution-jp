@@ -91,7 +91,9 @@
                 const nav = el('span', 'revision-nav');
                 nav.append(button(text.older, data.older, data.with), button(text.newer, data.newer, data.with));
                 modes.append(nav);
-                head.append(date, el('p', '', data.source + ' / ' + text.user + ': ' + data.user), modes);
+                const source = el('p', '', data.source + ' / ' + text.user + ': ');
+                source.append(el('strong', '', data.user));
+                head.append(date, source, modes);
                 if (window.documentDirty && data.with === 'current') {
                     head.append(el('p', 'warning', text.unsaved));
                 }
@@ -99,7 +101,7 @@
                 if (data.items.length) {
                     ['del', 'ins'].forEach(function (name, i) {
                         const legend = el('p', 'revision-legend');
-                        legend.append(el(name, '', data.sides[i]), data.details[i]);
+                        legend.append(el(name, '', data.sides[i]), el('span', '', data.details[i].date), el('strong', '', data.details[i].user));
                         box.append(legend);
                     });
                 } else {

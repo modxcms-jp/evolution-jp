@@ -1680,6 +1680,7 @@ return [
     "revision_too_different" => 'The versions differ too much to compare, so both are shown in full.',
     "revision_expand" => '… show unchanged text …',
     "revision_empty_value" => '(empty)',
+    "revision_user_name" => '%s (%s)',
     "revision_user_unknown" => 'Unknown',
     "revision_user_deleted" => 'Deleted user (ID: %d)',
     "revision_tmplvar_deleted" => 'Deleted template variable',

@@ -125,12 +125,16 @@ async function checkScreen(browser, page, check, id, edit) {
         const heading = await page.textContent('.evo-titlebar-title');
         const sides = await page.$$eval('.revision-legend', els => els.map(el => el.textContent));
         check('変更履歴の比較: 見出しにリソース名、色の見本に比べる 2 件の日時と変更者が出る',
-            heading.includes('smoke revision 4') && sides.length === 2 && sides.every(side => /\d+:\d+:\d+ admin$/.test(side)), JSON.stringify({ heading, sides }));
+            heading.includes('smoke revision 4') && sides.length === 2 && sides.every(side => /\d+:\d+:\d+.*admin）?$/.test(side)), JSON.stringify({ heading, sides }));
         await page.check('.revision-item[data-key="content"] .revision-markup input');
         const markup = await texts();
         check('変更履歴の比較: 本文のスクリプトとタグを、実行も展開もせずに文字で出す',
             markup.content.includes('<script>window.smokeRevisionRan = 1</script>') && markup.content.includes('[*pagetitle*]</script>')
             && await page.evaluate(() => window.smokeRevisionRan === undefined && !document.querySelector('.revision-compare :is(script, img)')), markup.content);
+        const lines = await page.$$eval('.revision-item[data-key="content"] .revision-line', els => els.map(el => [el.localName, el.textContent, [...el.querySelectorAll('mark')].map(mark => mark.textContent).join('|')]));
+        check('変更履歴の比較: HTML は変わった行を削除・追加の順に並べ、変わった語に印を付ける',
+            lines.length === 2 && lines[0][0] === 'del' && lines[0][1] === '<p>受付は月曜日です。</p>' && lines[1][0] === 'ins' && lines[1][1].startsWith('<p>受付は火曜日です。</p>')
+            && lines[0][2] === '月' && lines[1][2].startsWith('火|<script>'), JSON.stringify(lines));
         await page.click('.evo-dialog-ok');
         await compare(1);
         const unsaved = await page.textContent('.revision-compare');
