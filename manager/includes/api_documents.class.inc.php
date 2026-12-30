@@ -11,12 +11,14 @@ final class EvoApiDocuments
         'id', 'type', 'contentType', 'pagetitle', 'longtitle', 'menutitle', 'description', 'introtext', 'alias', 'url',
         'parent', 'template', 'menuindex', 'isfolder', 'hidemenu', 'searchable', 'publishedon', 'editedon',
     ];
-    private const SHOW_ONLY_FIELDS = ['content'];
+    private const SHOW_ONLY_FIELDS = ['content', 'tvs'];
     // タグを書ける短い項目
     private const SHORT_FIELDS = ['pagetitle', 'longtitle', 'menutitle', 'description', 'introtext', 'alias'];
     private const INT_FIELDS = ['id', 'parent', 'template', 'menuindex'];
     private const BOOL_FIELDS = ['isfolder', 'hidemenu', 'searchable'];
     private const DATE_FIELDS = ['publishedon', 'editedon'];
+    // 値を「||」でつないで持つ、複数選べる TV の種類
+    private const MULTIPLE_TV_TYPES = ['checkbox', 'listbox-multiple'];
     private const SORTS = ['id', 'pagetitle', 'menuindex', 'publishedon', 'editedon'];
     private const MAX_DEPTH = 10;
     private const MAX_PER_PAGE = 100;
@@ -119,6 +121,11 @@ final class EvoApiDocuments
             }
         }
 
+        if (in_array('tvs', $fields, true)) {
+            [$row['tvs'], $tvsCacheable] = self::tvs($document);
+            $cacheable = $tvsCacheable && $cacheable;
+        }
+
         return self::ok(self::present($row, $fields), $cacheable);
     }
 
@@ -188,7 +195,7 @@ final class EvoApiDocuments
                 $item[$field] = (int) $value ? date(DATE_ATOM, (int) $value) : null;
             } elseif ($field === 'url') {
                 $item[$field] = is_string($value) && $value !== '' ? $value : null;
-            } elseif ($field === 'content') {
+            } elseif ($field === 'content' || $field === 'tvs') {
                 $item[$field] = $value;
             } else {
                 $item[$field] = (string) $value;
@@ -204,6 +211,32 @@ final class EvoApiDocuments
             ->where('published', 1)
             ->where('deleted', 0)
             ->where('privateweb', 0);
+    }
+
+    /**
+     * 設定（api_public_tvs）で選んだ TV の値。ページと同じ展開をし、出力ウィジェットは通さない
+     *
+     * @return array [TV の名前 => 値（複数選べる種類は配列）のオブジェクト, キャッシュしてよいか]
+     */
+    private static function tvs(array $documentObject): array
+    {
+        $publicIds = explode(',', (string) evo()->config('api_public_tvs'));
+        $values = [];
+        $cacheable = true;
+        foreach ($documentObject as $name => $tv) {
+            if (!is_array($tv) || !isset($tv['tvid']) || !in_array((string) $tv['tvid'], $publicIds, true)) {
+                continue;
+            }
+            // 名前に「:」や「|」があってもタグとして読めるように、決まった名前の項目に置いて展開する
+            $documentObject['api_tv'] = ['display' => '', 'sep' => '||'] + $tv;
+            [$value, $valueCacheable] = evo()->renderDocumentField($documentObject, 'api_tv');
+            $cacheable = $valueCacheable && $cacheable;
+            if (in_array($tv['type'], self::MULTIPLE_TV_TYPES, true)) {
+                $value = $value === '' ? [] : explode('||', $value);
+            }
+            $values[$name] = $value;
+        }
+        return [(object) $values, $cacheable];
     }
 
     private static function fields($value, array $allowed): array
