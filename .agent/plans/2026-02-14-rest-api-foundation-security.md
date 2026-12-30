@@ -8,7 +8,7 @@ API（`/api/v1/…`。`assets/docs/api.md`）を、サイトの管理者が有�
 
 - [x] (2026-12-29) M1: 有効・無効の設定、メンテナンス中の 503
 - [x] (2026-12-30) M2 の設計（この計画の Concrete Steps まで）
-- [ ] M2: トークンの発行・取り消し・照合（1 つの PR）
+- [x] (2026-12-30) M2: トークンの発行・取り消し・照合（1 つの PR）
 
 ## Surprises & Discoveries
 
@@ -61,6 +61,8 @@ M2 の調査（2026-12-30。コードを読んで確かめた。動かして確�
 - 2026-12-30 / Claude / M2 は 1 つの PR にする。照合だけ・画面だけでは使えず、分けても単独で確かめられない
 
 ## Outcomes & Retrospective
+
+API を有効にする設定と、トークンによる認証ができた。使い方と 401 の原因は `assets/docs/api.md`。認証が要るルートは `EvoApiRouter::addAuthenticated()` で足し、その中では管理画面と同じ権限の判定を使える。#676 はこの上に作る。
 
 ## Context and Orientation
 
