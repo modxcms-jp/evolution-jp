@@ -52,7 +52,6 @@ final class SystemUpgradeTest extends TestCase
             EvoSystemUpgrade::verifyDigest($this->dir . '/a.zip', 'sha256:' . hash('sha256', 'other'));
             $this->fail('EvoUpgradeStop was not thrown');
         } catch (EvoUpgradeStop $e) {
-            $this->assertSame('digest_mismatch', $e->reason());
             $this->assertSame('SHA-256 of the downloaded zip does not match the digest of the release.', $e->getMessage());
         }
     }
@@ -133,41 +132,10 @@ final class SystemUpgradeTest extends TestCase
             $upgrade->inspect();
             $this->fail('EvoUpgradeStop was not thrown');
         } catch (EvoUpgradeStop $e) {
-            $this->assertSame('link_files', $e->reason());
+            $this->assertSame('link', $e->reason());
             $this->assertSame(['index.php'], $e->values()['files']);
             $this->assertSame($this->plan(), $e->values()['plan']);
         }
-    }
-
-    /** @dataProvider gitHubFailureProvider */
-    public function testGitHubFailureReasons(Exception $failure, string $reason): void
-    {
-        $method = new ReflectionMethod(EvoSystemUpgrade::class, 'fromGitHub');
-        if (PHP_VERSION_ID < 80100) {
-            $method->setAccessible(true);
-        }
-        try {
-            $method->invoke(null, static function () use ($failure): void {
-                throw $failure;
-            });
-            $this->fail('EvoUpgradeFailure was not thrown');
-        } catch (EvoUpgradeFailure $e) {
-            $this->assertSame($reason, $e->reason());
-            $this->assertSame($failure->getMessage(), $e->getMessage());
-        }
-    }
-
-    public static function gitHubFailureProvider(): array
-    {
-        return [
-            '403' => [new RuntimeException('forbidden', 403), 'rate_limit'],
-            '429' => [new RuntimeException('too many', 429), 'rate_limit'],
-            '500' => [new RuntimeException('server error', 500), 'download'],
-            '応答なし' => [new RuntimeException('Could not connect'), 'connect'],
-            '接続の警告' => [new ErrorException('fopen(): failed to open stream'), 'connect'],
-            '書き込みの失敗' => [new EvoReleaseWriteFailure('Could not write package.zip'), 'save_failed'],
-            '読めない応答' => [new UnexpectedValueException('Unexpected response from GitHub (releases).'), 'bad_release'],
-        ];
     }
 
     private function lockReason(): string
@@ -187,7 +155,7 @@ final class SystemUpgradeTest extends TestCase
         $handle = fopen($this->dir . '/site/temp/upgrade/.lock', 'c');
         flock($handle, LOCK_EX);
 
-        $this->assertSame('locked', $this->lockReason());
+        $this->assertSame('busy', $this->lockReason());
         fclose($handle);
     }
 
@@ -196,7 +164,24 @@ final class SystemUpgradeTest extends TestCase
         // ディレクトリは書き込みで開けない（root で流しても同じ）
         mkdir($this->dir . '/site/temp/upgrade/.lock', 0755, true);
 
-        $this->assertSame('temp_not_writable', $this->lockReason());
+        $this->assertSame('permission', $this->lockReason());
+    }
+
+    /** 作業用のディレクトリを作れないときは、取得の失敗でなく権限の理由にする */
+    public function testFetchWithoutTheWorkingRootIsAPermissionProblem(): void
+    {
+        $this->put('a.zip', 'zip');
+        $upgrade = new EvoSystemUpgrade($this->dir . '/site/');
+        $upgrade->useZip($this->dir . '/a.zip');
+
+        try {
+            $upgrade->fetch(static function () {
+            });
+            $this->fail('EvoUpgradeFailure was not thrown');
+        } catch (EvoUpgradeFailure $e) {
+            $this->assertSame('permission', $e->reason());
+            $this->assertStringContainsString('mkdir()', $e->getMessage());
+        }
     }
 
     public static function managerModes(): array

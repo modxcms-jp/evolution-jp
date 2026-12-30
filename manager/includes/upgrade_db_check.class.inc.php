@@ -5,7 +5,7 @@ require_once __DIR__ . '/setup.class.inc.php';
 
 /**
  * DB のアップデートが途中で止まる条件を、サイトの今の状態から調べる（何も変えない）。
- * php evo.php migrate・system:upgrade と、画面の「アップデート診断」が使う。文は呼ぶ側が作る
+ * php evo.php migrate と system:upgrade が使う。文は呼ぶ側が作る
  */
 final class EvoUpgradeDbCheck
 {
