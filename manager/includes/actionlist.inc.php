@@ -130,6 +130,8 @@ $GLOBALS['action_list'] = [
     '148' => 'Renaming element in the tree',
     '149' => 'Viewing element trash',
     '150' => 'Restoring elements from the trash',
+    '151' => 'Viewing API tokens',
+    '152' => 'Issuing or revoking an API token',
 
     '300' => 'Create Template Variable',
     '301' => 'Edit Template Variable',

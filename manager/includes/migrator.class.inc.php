@@ -193,6 +193,7 @@ class EvoMigrator
             'element_trash_relations',
             'manager_log',
             'manager_login_log',
+            'manager_api_tokens',
             'manager_login_tokens',
             'manager_users',
             'member_groups',

@@ -1,6 +1,6 @@
 # ログイン状態の維持
 
-管理画面のログイン画面で「ログイン状態を維持する」を選んだブラウザーに、cookie と DB の表（`manager_login_tokens`）でトークンを持たせ、セッションが切れてもパスワードを入れ直さずに管理画面へ戻れるようにする仕組み（#1893）。対象は管理画面のユーザーだけで、公開側のユーザー（WebLogin）は含まない（WebLogin の `rememberme` が働いていない点は `core-issues.md`）。
+管理画面のログイン画面で「ログイン状態を維持する」を選んだブラウザーに、cookie と DB の表（`manager_login_tokens`）でトークンを持たせ、セッションが切れてもパスワードを入れ直さずに管理画面へ戻れるようにする仕組み（#1893）。対象は管理画面のユーザーだけで、公開側のユーザー（WebLogin）は含まない（WebLogin の `rememberme` が働いていない点は `core-issues.md`）。外部のプログラム向けの API トークン（表 `manager_api_tokens`。`api.md` の「認証」）は別の仕組みで、cookie を使わず、管理画面にログインしない。
 
 処理は `EvoRememberLogin`（`manager/includes/remember_login.class.inc.php`。管理画面のログインとの結びつき）と `EvoCookieToken`（`manager/includes/cookie_token.class.inc.php`。トークンの形・DB の行・cookie）に集めてある。使い方の正本は各クラスの docblock。入口は `method-index.md` の「管理画面へのログインを扱う」。
 

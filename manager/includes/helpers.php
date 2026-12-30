@@ -1229,6 +1229,16 @@ function managerLoginDenialReason($userId)
         return isUserBlockedByAdmin($attributes) ? 'blocked' : 'locked';
     }
 
+    return managerLoginRestrictionReason($userId);
+}
+
+/**
+ * ユーザーごとのログインの制限（allowed_ip・allowed_days）で止める理由を返す（通れば null）。
+ * 曜日はサイトのタイムゾーンで見るので、設定を読んだあとで呼ぶ。
+ * 返す理由はログイン履歴の理由: 'ip_denied'・'day_denied'
+ */
+function managerLoginRestrictionReason(int $userId): ?string
+{
     $settings = [];
     $rs = db()->select(
         'setting_name, setting_value',

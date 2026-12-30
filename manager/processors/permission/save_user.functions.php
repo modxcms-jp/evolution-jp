@@ -563,6 +563,11 @@ function updateUser()
         }
         EvoRememberLogin::revokeAll($userid);
     }
+    // API トークンは照合のたびにブロックを見るので、ブロックでは消さない
+    if ($changePassword) {
+        require_once MODX_CORE_PATH . 'api_token.class.inc.php';
+        EvoApiToken::revokeAll($userid);
+    }
 
     // Save user settings
     saveUserSettings($userid);
