@@ -2,6 +2,17 @@
  * 変更履歴のタブの一覧の印と、比較のダイアログの差分。追加と削除は、色のほかに記号と線でも示す。色は theme-variables.md の変数から取る
  */
 @layer evo-components {
+    /* タブの見出しの span の地を消す規則より優先する */
+    .tab-pane .tab-row .tab .revision-count {
+        display: inline-block;
+        min-width: 1.6em;
+        padding: 0 6px;
+        box-sizing: border-box;
+        border-radius: 999px;
+        background: color-mix(in srgb, currentColor 14%, transparent);
+        text-align: center;
+    }
+
     .revision-current {
         display: inline-block;
         padding: 0 var(--space-2, 8px);
@@ -25,8 +36,10 @@
         flex: 1 0 100%;
     }
 
-    .revision-modes .revision-nav {
-        margin-inline-start: auto;
+    @media (min-width: 601px) {
+        .revision-modes .revision-nav {
+            margin-inline-start: auto;
+        }
     }
 
     /* 比較のダイアログの中身。切り替えても幅が変わらないように、幅を決めておく */
@@ -56,7 +69,10 @@
         gap: var(--space-2, 8px) var(--space-3, 12px);
     }
 
-    .revision-nav-none,
+    .revision-legend {
+        margin: var(--space-1, 4px) 0;
+    }
+
     .revision-item-note {
         color: var(--color-text-muted, #666);
     }
@@ -140,5 +156,17 @@
     .revision-fold {
         margin: 0 var(--space-1, 4px);
         white-space: nowrap;
+    }
+
+    /* スマートフォンでは、切り替えの 2 つのボタンを 1 段に収めて、差分を早く見せる */
+    @media (max-width: 600px) {
+        .revision-modes,
+        .revision-modes .revision-nav {
+            gap: 6px;
+        }
+
+        .revision-modes .button {
+            padding-inline: 8px;
+        }
     }
 }

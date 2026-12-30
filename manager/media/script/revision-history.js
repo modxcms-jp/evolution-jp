@@ -97,9 +97,11 @@
                 }
                 box.replaceChildren(head);
                 if (data.items.length) {
-                    const legend = el('p', 'revision-legend');
-                    legend.append(el('del', '', data.sides[0]), el('ins', '', data.sides[1]));
-                    box.append(legend);
+                    ['del', 'ins'].forEach(function (name, i) {
+                        const legend = el('p', 'revision-legend');
+                        legend.append(el(name, '', data.sides[i]), data.details[i]);
+                        box.append(legend);
+                    });
                 } else {
                     box.append(el('p', '', text.noDifference));
                 }

@@ -107,7 +107,7 @@ async function checkScreen(browser, page, check, id, edit) {
         await openTab(page);
         const list = await page.textContent('[data-table="document-revisions"]');
         check('変更履歴のタブ: 件数を出し、一覧に変わった項目と「今の内容」の行が出る',
-            tab.includes(`(${count()})`) && list.includes('smokeRevSecretCaption') && list.includes('本文')
+            tab.trim() === `変更履歴 ${count()}` && list.includes('smokeRevSecretCaption') && list.includes('本文')
             && await page.locator('tr.is-current-revision .revision-current').count() === 1, tab + list.replace(/\s+/g, ' ').slice(0, 200));
 
         // 入力を残したまま比べる
@@ -122,6 +122,10 @@ async function checkScreen(browser, page, check, id, edit) {
         const marks = await page.$$eval('.revision-item[data-key="content"] :is(ins, del)', els => els.map(el => el.localName + ':' + el.textContent));
         check('変更履歴の比較: 日本語の文章は、変わったところだけに印が付く',
             marks.includes('del:月') && marks.includes('ins:火') && plain.content.includes('[[smokeNoSnippet]][*pagetitle*]'), JSON.stringify(marks));
+        const heading = await page.textContent('.evo-titlebar-title');
+        const sides = await page.$$eval('.revision-legend', els => els.map(el => el.textContent));
+        check('変更履歴の比較: 見出しにリソース名、色の見本に比べる 2 件の日時と変更者が出る',
+            heading.includes('smoke revision 4') && sides.length === 2 && sides.every(side => /\d+:\d+:\d+ admin$/.test(side)), JSON.stringify({ heading, sides }));
         await page.check('.revision-item[data-key="content"] .revision-markup input');
         const markup = await texts();
         check('変更履歴の比較: 本文のスクリプトとタグを、実行も展開もせずに文字で出す',
@@ -155,6 +159,10 @@ async function checkScreen(browser, page, check, id, edit) {
         await compare(0);
         check('変更履歴のタブ: リソース情報でも、一覧と比較が開く', await page.locator('.revision-item').count() > 0);
         await page.keyboard.press('Escape');
+
+        await edit({ ta: '' });
+        const emptied = await page.evaluate(async url => (await fetch(url)).text(), screen);
+        check('変更履歴の一覧: 本文が消えると、減った文字数が出る', /本文（-\d+ 文字）/.test(emptied));
 
         const before = count();
         sql(`UPDATE ${t('site_content')} SET longtitle='smoke outside' WHERE id=${id}`);
