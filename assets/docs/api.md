@@ -279,14 +279,14 @@ curl -H "X-Api-Token: <値>" https://example.com/api/v1/manager/documents/31
 | ルート | 操作 | ロールの権限 |
 | --- | --- | --- |
 | `POST /api/v1/manager/documents` | 作成する。201 で、作った 1 件を返す | `new_document`・`save_document` |
-| `PATCH /api/v1/manager/documents/{id}` | 送った項目だけを変える。200 で、変えたあとの 1 件を返す | `edit_document`・`save_document` |
+| `PATCH /api/v1/manager/documents/{id}` | 送った項目だけを変える。200 で、変えたあとの 1 件を返す | `edit_document`・`save_document`・`view_document` |
 
 ```bash
-curl -X POST -H "X-Api-Token: <値>" -d '{"parent":5,"pagetitle":"お知らせ","alias":"news-1","content":"<p>本文</p>"}' https://example.com/api/v1/manager/documents
-curl -X PATCH -H "X-Api-Token: <値>" -d '{"pagetitle":"新しい題名"}' https://example.com/api/v1/manager/documents/31
+curl -X POST -H "X-Api-Token: <値>" -H "Content-Type: application/json" -d '{"parent":5,"pagetitle":"お知らせ","alias":"news-1","content":"<p>本文</p>"}' https://example.com/api/v1/manager/documents
+curl -X PATCH -H "X-Api-Token: <値>" -H "Content-Type: application/json" -d '{"pagetitle":"新しい題名"}' https://example.com/api/v1/manager/documents/31
 ```
 
-本文は JSON のオブジェクト（UTF-8）。`Content-Type` は見ない。プラグインが値を変えることがあるので、結果は応答で確かめる。応答は `GET` の 1 件と同じ形で、そのユーザーが開けないリソース（`view_document` が無いときなど）は `{"id": 31}` だけを返す。
+本文は JSON のオブジェクト（UTF-8）。API は `Content-Type` を見ないが、`application/json` を付ける。付けないと、`display_startup_errors` が有効なサーバーでは、フォームとして読まれたときの PHP の警告（`max_input_vars` の超過など）が JSON の前に出て、作成できていても 200 の HTML になることがある。プラグインが値を変えることがあるので、結果は応答で確かめる。応答は `GET` の 1 件と同じ形で、そのユーザーが開けないリソース（`view_document` が無いときなど）は `{"id": 31}` だけを返す。
 
 **トークンは、そのユーザーのパスワードと同じに扱う。** 本文とテンプレート変数に書けるもの（PHP・`@EVAL`・スニペットのタグを含む）は、同じユーザーが管理画面で書けるものと同じで、API では制限しない。
 
@@ -306,9 +306,9 @@ curl -X PATCH -H "X-Api-Token: <値>" -d '{"pagetitle":"新しい題名"}' https
 
 ### 作成
 
-省いた項目は、管理画面の新規作成の初めの値（テンプレート・並び順・検索の対象など）。`parent` を省くと最上位。**`published` を省くと非公開で作る**（`publish_default` の設定は使わない）。ただし `pub_date` が過去なら公開になる。
+省いた項目は、管理画面の新規作成の初めの値（テンプレート・並び順・検索の対象など）。`parent` を省くと最上位。**`published` を省くと、`false` を送ったのと同じで非公開で作る**（`publish_default` の設定は使わない）。そのため、過去の `pub_date` を送るときは `"published": true` も要る（無いと 422 の `publish_date_conflict`）。
 
-`alias` を指定しておけば、通信が切れて同じ作成を送り直しても、2 件目は `duplicate_alias` で止まる（`friendly_urls` が有効で、重複を許さない設定のとき）。
+`alias` を指定しておけば、通信が切れて同じ作成を送り直しても、2 件目は `duplicate_alias` で止まる（`friendly_urls` が有効で、重複を許さない設定のとき）。同じエイリアスの作成を同時に送ると、どちらも通って重複することがある。
 
 ### 更新
 
@@ -322,14 +322,22 @@ curl -X PATCH -H "X-Api-Token: <値>" -d '{"pagetitle":"新しい題名"}' https
 | `published`・`pub_date`・`unpub_date` | この 3 つと `publishedon`・`publishedby` |
 | どれでも | `editedon`・`editedby` |
 
-子のあるリソースの `isfolder` は `true` のまま。プラグインが変えた項目は、送っていなくても保存する。
+子のあるリソースの `isfolder` は `true` のまま。プラグインが変えた項目は、送っていなくても保存する。今と同じ値の `type` や `unpub_date` を送っても、一緒に変わる項目は決め直すので、変えたい項目だけを送る。
 
-- エイリアスの重なりは、`alias` か `parent` を送ったときだけ確かめる
+- エイリアスの重なりは、`alias` を送ったときと、今のエイリアスがあるリソースの `parent` を送ったときだけ確かめる。エイリアスが空のリソースを移しても、空のまま
 - `published` は編集画面の「公開」のチェックと同じで、`OnDocPublished`・`OnDocUnPublished` は出ない。公開のボタンと同じ操作は `/publish`・`/unpublish`
 - 公開中のリソースで `pub_date` が過去のもの（`auto_pub_date` が有効なサイトでは、公開したものの多く）は、`published` だけを `false` にすると 422（`publish_date_conflict`）になる。`"pub_date": null` も一緒に送る
 - ほかの人が編集画面を開いていると 409（`document_locked`）。自分の編集画面では止まらない。編集画面は 120 秒操作が届かないと閉じたものとみなす
 - 下書きのあるリソースは、公開の権限がある人だけが更新できる。下書きは変わらないので、あとで採用すると API の変更が上書きされることがある（応答の `has_draft` で分かる）
 - ゴミ箱の中のリソースは更新できない
+
+### 送った値が変わるとき
+
+編集画面の保存と同じく、次の値は変えて保存する。
+
+- `content` と `tvs` のほかの文字列は、前後の空白を除く
+- 自分の項目を指すタグ（`pagetitle` の中の `[*pagetitle*]` など）は、`[ *pagetitle* ]` に変える
+- `checkbox`・`listbox-multiple` の値に `||` があると、そこで分かれる
 
 ### 公開の権限
 
@@ -337,12 +345,12 @@ curl -X PATCH -H "X-Api-Token: <値>" -d '{"pagetitle":"新しい題名"}' https
 
 ### エラー
 
-401・403・404 は `GET` と同じ。扱えないリソースや親への要求は、値の誤りより先に 403 を返す。`message` は、管理画面の警告と同じ文（そのユーザーの管理画面の言語）のことがある。
+401・403・404 は `GET` と同じ。扱えないリソースの更新は、本文を読まずに 403 を返す。公開の権限が無いときの公開の項目は、型の確かめより先に 403。作成と移動の親への 403 は、JSON と型の 400 のあと、ほかの値の誤りより先に返す。`message` は、管理画面の警告と同じ文（そのユーザーの管理画面の言語）のことがある。
 
 | ステータス | `code` | 状況 |
 | --- | --- | --- |
-| 400 | `invalid_json` | 本文が JSON のオブジェクトでない（空を含む）、同じ名前が 2 度ある、入れ子が深すぎる、UTF-8 でない |
-| 400 | `invalid_parameter` | 項目の名前か型が違う、無いテンプレート、データベースの文字コードに入らない文字（`utf8mb4` でないサイトの絵文字など） |
+| 400 | `invalid_json` | 本文が JSON のオブジェクトでない（空を含む）、入れ子が深すぎる、UTF-8 でない |
+| 400 | `invalid_parameter` | 項目の名前か型が違う、`contentType` に改行などの制御文字がある、無いテンプレート、データベースの文字コードに入らない文字（`utf8mb4` でないサイトの絵文字など） |
 | 409 | `document_deleted` | ゴミ箱の中 |
 | 409 | `document_locked` | ほかの人が編集画面を開いている |
 | 409 | `duplicate_alias` | エイリアスが重なる |
@@ -350,12 +358,12 @@ curl -X PATCH -H "X-Api-Token: <値>" -d '{"pagetitle":"新しい題名"}' https
 | 422 | `too_long` | 長さの超過（題名などは 255 文字、本文とテンプレート変数は 16MB） |
 | 422 | `invalid_parent` | 自分自身・子孫・無いリソースを親にした |
 | 422 | `publish_date_conflict` | 送った `published` が、`pub_date`・`unpub_date` から決まる値と違う |
-| 422 | `rejected` | プラグインが止めた |
+| 422 | `rejected` | プラグインが止めた。`OnDocFormSave` で止めたときは、書き込みは済んでいる |
 | 500 | `internal_error` | 途中で失敗した。詳しい理由はシステムログ。書き込みが済んでいることもあるので、読み直して確かめる |
 
-本文の大きさの上限は、サーバーと PHP の設定による。PHP の `post_max_size` を超えても本文は切り捨てられない。`memory_limit` に収まらない大きさ（128M なら数十 MB）は、何も書かずに 500（`internal_error`）になる。Web サーバーが先に断る場合（413 など）は、JSON でない応答になる。
+本文の大きさの上限は、サーバーと PHP の設定による。`memory_limit` や DB の `max_allowed_packet` を超える大きさは 500（`internal_error`）になる。PHP の `post_max_size` を超えても本文は切り捨てられないが、`display_startup_errors` が有効なサーバーでは、作成（`POST`）の応答が、PHP の警告が JSON の前に出た 200 の HTML になる。Web サーバーが先に断る場合（413 など）も、JSON でない応答になる。
 
-通信の切断や 500 のあとは、`GET` で読み直して、変わったかを確かめてから送り直す。更新は同じ要求を送り直してよい。
+通信の切断・500・422 の `rejected`・JSON でない応答のあとは、`GET` で読み直して、変わったかを確かめてから送り直す（書き込みが済んだ作成を送り直すと、二重になる）。更新は同じ要求を送り直してよい。
 
 ## リソースの状態を変える
 

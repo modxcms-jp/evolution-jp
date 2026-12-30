@@ -129,6 +129,7 @@ if ($modx->event->name === 'OnManagerNodeRender') {
 - `$_POST` に保存する値は無い。`doc_vars`・`tv_vars` から読む
 - `docid()` は画面と同じ（`OnDocFormSave` のあいだ、作成では 0、更新ではリソースの ID。作った ID は `$e->params['id']`）
 - 編集画面の関数（`manager/actions/document/mutate_content/functions.php`）は呼べる
+- `webAlertAndQuit()`・`alert()->dumpError()` で止めると 422（`rejected`）になる。`OnDocFormSave` は書き込みのあとなので、止めても変更は残る（作成を送り直すと二重になる）
 - 画面を組み立てるイベント（`OnDocFormPrerender`・`OnDocFormRender`）と `OnManagerPageInit` は出ない。`OnDocPublished`・`OnDocUnPublished` も出ない
 
 ## API からの公開・非公開・削除・復元で動くイベント
