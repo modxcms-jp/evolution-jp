@@ -96,6 +96,7 @@ $default_config = [
     'auto_sleep_user' => '365',
     'doc_encoding' => 'UTF-8',
     'enable_draft' => '0',
+    'revision_keep' => '20',
     'automatic_optimize' => '1',
     'sanitize_gpc' => 1,
     'manager_docs_orderby' => 'isfolder desc, publishedon desc, editedon desc, id desc',

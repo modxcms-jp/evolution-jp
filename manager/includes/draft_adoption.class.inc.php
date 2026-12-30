@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . '/document_content.class.inc.php';
+require_once __DIR__ . '/document_revision.class.inc.php';
 require_once __DIR__ . '/draft_store.class.inc.php';
 
 /**
@@ -127,9 +128,14 @@ final class EvoDraftAdoption
         if ($reason) {
             return $reason;
         }
+        $recorded = EvoDocumentRevision::before($docid);
         if (!self::write($docid, $values, [], true)) {
             self::log($docid, 3, self::WRITE_FAILED, 'interrupted');
             return ['code' => 'interrupted', 'message' => lang('draft_adopt_failed_interrupted')];
+        }
+        $recorded = EvoDocumentRevision::after($docid, 'draft', (int)evo()->getLoginUserID()) && $recorded;
+        if (!$recorded) {
+            manager()->notice(lang('revision_record_failed'));
         }
         EvoDraftStore::deleteUnchanged($row);
         evo()->clearCache();
@@ -219,10 +225,12 @@ final class EvoDraftAdoption
         }
         // 操作する人がいないので、下書きを最後に保存した利用者にする（editedon は採用の時刻になる）。
         // 公開側で動くので、TV の既定値の @@EVAL は評価しない（既定値と同じ値は、下書きの保存で空にしてある）
+        EvoDocumentRevision::before($docid);
         if (!self::write($docid, $values, ['editedby' => (int)$row['editedby']], false)) {
             self::fail($docid, ['code' => 'interrupted', 'message' => self::WRITE_FAILED]);
             return false;
         }
+        EvoDocumentRevision::after($docid, 'scheduled', (int)$row['editedby']);
         EvoDraftStore::finishClaim($row);
         return true;
     }

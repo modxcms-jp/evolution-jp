@@ -147,6 +147,7 @@ class EvoBackupManager
     {
         return array_map([EvoDbTables::class, 'name'], [
             'site_content',
+            'site_revisions',
             'site_htmlsnippets',
             'site_templates',
             'system_settings',
@@ -272,6 +273,7 @@ class EvoBackupManager
         db()->query('UNLOCK TABLES', false);
 
         $this->forgetStaleMigrations($inspected['tables']);
+        $this->forgetStaleRevisions($inspected['tables']);
 
         if (!$this->finish($keep)) {
             $result['error'] = 'system_settings is missing; cache was not rebuilt';
@@ -358,6 +360,27 @@ class EvoBackupManager
         // SET AUTOCOMMIT=0 のダンプでも確定する
         db()->query('COMMIT', false);
         evo()->logEvent(0, 1, 'The restored dump has no migration records. Cleared the records so that the next update runs all migrations', 'Backup');
+    }
+
+    /**
+     * 文書と変更履歴の片方だけがダンプにあるとき、文書と合わない履歴を消す（文書の ID は、別の文書に使い直されうる）。
+     * 文書だけなら、すべての履歴を消す。履歴だけなら、戻した履歴を使えるように残し、文書の無いものだけを消す
+     */
+    private function forgetStaleRevisions(array $dumpedTables): void
+    {
+        $dumped = array_map('strtolower', $dumpedTables);
+        $hasDocuments = in_array(strtolower(EvoDbTables::name('site_content')), $dumped, true);
+        $hasRevisions = in_array(strtolower(EvoDbTables::name('site_revisions')), $dumped, true);
+        if ($hasDocuments === $hasRevisions || !EvoDbTables::exists(EvoDbTables::name('site_revisions'))) {
+            return;
+        }
+        require_once __DIR__ . '/revision_store.class.inc.php';
+        $deleted = $hasDocuments ? EvoRevisionStore::clear() : EvoRevisionStore::deleteWithoutDocument();
+        // SET AUTOCOMMIT=0 のダンプでも確定する
+        db()->query('COMMIT', false);
+        if ($deleted) {
+            evo()->logEvent(0, 1, "Deleted {$deleted} revisions that do not match the restored documents", 'Backup');
+        }
     }
 
     // system_settings が在るときだけ設定を戻してキャッシュを作り直す（無い DB では clearCache() が止まる）

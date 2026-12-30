@@ -94,6 +94,22 @@ try {
     $check('記録を空にすると、すべてのマイグレーションが待ちになる', (new EvoMigrator())->pending(), (new EvoMigrator())->all());
     $reset();
 
+    // 変更履歴（文書と片方だけがダンプにあるとき）
+    $revisions = function (): array {
+        return array_column(db()->run('SELECT target_id FROM [+prefix+]site_revisions ORDER BY id'), 'target_id');
+    };
+    $document = "INSERT INTO {$table('site_content')} SELECT * FROM {$table('site_content')} WHERE 1=0;\n";
+    $history = "DELETE FROM {$table('site_revisions')};\n"
+        . "INSERT INTO {$table('site_revisions')} (type, target_id, content, source) VALUES ('document', 1, '{}', 'edit'), ('document', 999999, '{}', 'edit');\n";
+    $restore($document . $history);
+    $check('文書と変更履歴のあるダンプでは、ダンプの履歴になる', $revisions(), ['1', '999999']);
+    $restore($setVersion($version));
+    $check('文書も変更履歴も無いダンプでは、履歴は変わらない', $revisions(), ['1', '999999']);
+    $restore($history);
+    $check('変更履歴だけのダンプでは、履歴が戻り、文書の無い履歴だけが消える', $revisions(), ['1']);
+    $restore($document . "CREATE TABLE IF NOT EXISTS {$table('site_revision')} (id int);\nDROP TABLE {$table('site_revision')};\n");
+    $check('変更履歴の無いダンプ（前の下書きの表がある）では、履歴を空にする', $revisions(), []);
+
     $restore($setVersion('1.3.0J') . "DELETE FROM {$table('migrations')};\nINSERT INTO {$table('migrations')} (id, applied_at) VALUES ('{$before[0]}', 1);\n");
     $check('ダンプに記録があれば、ダンプの記録になる', $records(), [$before[0]]);
 } finally {
