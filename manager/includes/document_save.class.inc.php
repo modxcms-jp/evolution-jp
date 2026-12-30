@@ -10,6 +10,11 @@ require_once __DIR__ . '/datauri_save.inc.php';
  * $form は編集画面と同じ名前の値（DocAPI::initValue() を通したもの。TV は tv<ID>）。$groupIds は選んだ文書グループで、
  * null なら送られた値（ManagerAPI::postedChangeableDocumentGroupIds()）。$clearCache が偽なら、予約の時刻だけを更新する。
  *
+ * update() の $sent は、一部の項目だけを変える呼び出し側（API）が渡す、送られた項目の名前（$form と同じ名前）。
+ * $form には今の値に送られた値を重ねたものを渡す。書くのは、送られた項目、それと一緒に変わる項目（CHANGED_WITH）、
+ * OnBeforeDocFormSave のプラグインが変えた項目だけで、エイリアスの重複は alias か parent を送ったときだけ確かめる。
+ * null なら全項目（画面）
+ *
  * 返り値は ['id' => 文書の ID（作る前に止めたら 0）, 'values' => 保存に使った値（プラグインが変えた親・エイリアスを含む）,
  * 'reason' => [] か ['code' => …, 'message' => …]]。知らせ方と戻り先は呼び出し側が code で決める。
  *
@@ -28,6 +33,16 @@ final class EvoDocumentSave
         'published', 'pub_date', 'unpub_date', 'parent', 'template', 'menuindex', 'searchable', 'cacheable', 'editedby',
         'editedon', 'publishedon', 'publishedby', 'contentType', 'content_dispo', 'donthit', 'menutitle', 'hidemenu',
         'introtext', 'createdby', 'createdon',
+    ];
+    private const PUBLISH_FIELDS = ['published', 'pub_date', 'unpub_date', 'publishedon', 'publishedby'];
+    // $sent のある更新で、左の項目を変えると一緒に変わる項目
+    private const CHANGED_WITH = [
+        'alias' => ['contentType', 'isfolder'],
+        'contentType' => ['richtext'],
+        'type' => ['content', 'richtext'],
+        'published' => self::PUBLISH_FIELDS,
+        'pub_date' => self::PUBLISH_FIELDS,
+        'unpub_date' => self::PUBLISH_FIELDS,
     ];
 
     public static function create(array $form, ?array $groupIds = null, bool $clearCache = true): array
@@ -98,17 +113,28 @@ final class EvoDocumentSave
     /**
      * 返り値の warning は、前の親のフォルダーの印を外せなかった理由の文（保存は続ける）
      */
-    public static function update(int $id, array $form, ?array $groupIds = null, bool $clearCache = true): array
-    {
+    public static function update(
+        int $id,
+        array $form,
+        ?array $groupIds = null,
+        bool $clearCache = true,
+        ?array $sent = null
+    ): array {
         $form['id'] = (string)$id;
-        $aliasOmitted = trim((string)($form['alias'] ?? '')) === '';
-        [$values, $reason] = evo()->doc->normalizeForSave($form, 'edit');
+        $aliasOmitted = trim((string)($form['alias'] ?? '')) === ''
+            && ($sent === null || in_array('alias', $sent, true));
+        [$values, $reason] = $sent !== null && !array_intersect(['alias', 'parent'], $sent)
+            ? self::normalizeWithoutAlias($form)
+            : evo()->doc->normalizeForSave($form, 'edit');
+        $changeable = $sent === null ? null : self::changeableFields($sent);
         $reason = $reason
             ?: self::updateDenial($id, $values)
             ?: self::parentReason([$id], $values['parent'])
             ?: self::allowedParentChangeReason($id, $values['parent'])
             ?: self::documentGroupReason(manager()->updatedDocumentGroupIds($id, null, null, $groupIds))
-            ?: self::protectedPageReason($id, $values);
+            ?: ($changeable === null || in_array('published', $changeable, true)
+                ? self::protectedPageReason($id, $values)
+                : []);
         if ($reason) {
             return self::result($id, $values, $reason);
         }
@@ -133,11 +159,19 @@ final class EvoDocumentSave
             $values[$key] = $publishFields[$key];
         }
         $values['alias'] = evo()->doc->stripFriendlyUrlSuffix($values['alias']);
+        if ($changeable !== null) {
+            foreach (array_diff(self::COLUMNS, $changeable) as $column) {
+                $values[$column] = $existing[$column] ?? '';
+            }
+        }
         $recorded = EvoDocumentRevision::before($id);
 
         $docVars = self::documentFields($values, $values['id']);
         // 本文に貼り付けた画像（img の src の Data URI）をファイルに書き出す。新規の文書は ID が決まる INSERT のあとに行う
-        if (evo()->doc->shouldConvertDataUri($docVars)) {
+        if (
+            ($changeable === null || in_array('content', $changeable, true))
+            && evo()->doc->shouldConvertDataUri($docVars)
+        ) {
             $docVars['content'] = convertDataUriToFiles($docVars['content'], $values['id']);
         }
         unset($docVars['createdby'], $docVars['createdon']);
@@ -147,9 +181,15 @@ final class EvoDocumentSave
             'doc_vars' => $docVars,
             'tv_vars' => $values['template'] ? self::tmplvars($values) : []
         ];
+        $passed = $param;
         evo()->invokeEvent('OnBeforeDocFormSave', $param);
-        $reason = self::syncParentAfterEvent($param, $values, $aliasOmitted)
-            ?: self::write($id, $param, $values, $groupIds);
+        $reason = self::syncParentAfterEvent($param, $values, $aliasOmitted);
+        if (!$reason) {
+            if ($changeable !== null) {
+                $param = self::withoutUntouched($param, $passed, $changeable);
+            }
+            $reason = self::write($id, $param, $values, $groupIds);
+        }
         if ($reason) {
             return self::result($id, $values, $reason);
         }
@@ -172,6 +212,51 @@ final class EvoDocumentSave
             manager()->notice(lang('revision_record_failed'));
         }
         return self::result($id, $values) + ['warning' => $warning];
+    }
+
+    // 送られた項目と、それと一緒に変わる項目
+    private static function changeableFields(array $sent): array
+    {
+        $fields = array_merge($sent, ['editedby', 'editedon']);
+        for ($i = 0; $i < count($fields); $i++) {
+            foreach (self::CHANGED_WITH[$fields[$i]] ?? [] as $field) {
+                if (!in_array($field, $fields, true)) {
+                    $fields[] = $field;
+                }
+            }
+        }
+        return $fields;
+    }
+
+    /**
+     * エイリアスを決めない整形。空のエイリアスを渡して重複の確かめを飛ばす。自動の付与は、題名から作った
+     * エイリアスの長さで止まらないように、その間だけ切る。返る alias は使わない（呼ぶ側が今の値に戻す）
+     */
+    private static function normalizeWithoutAlias(array $form): array
+    {
+        $form['alias'] = '';
+        $config = evo()->config;
+        evo()->config['automatic_alias'] = 0;
+        $result = evo()->doc->normalizeForSave($form, 'edit');
+        evo()->config = $config;
+        return $result;
+    }
+
+    // イベントに渡した値のうち、変えてよい項目でなく、プラグインも変えなかったものは書かない
+    private static function withoutUntouched(array $param, array $passed, array $changeable): array
+    {
+        foreach (['doc_vars' => '', 'tv_vars' => 'tv'] as $group => $prefix) {
+            foreach ($param[$group] as $key => $value) {
+                if (
+                    !in_array($prefix . $key, $changeable, true)
+                    && array_key_exists($key, $passed[$group])
+                    && $passed[$group][$key] === $value
+                ) {
+                    unset($param[$group][$key]);
+                }
+            }
+        }
+        return $param;
     }
 
     // 更新する行・TV・文書グループと、新しい親のフォルダーの印を書く。失敗したら理由を返す
