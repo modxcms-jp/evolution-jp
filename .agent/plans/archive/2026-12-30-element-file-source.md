@@ -142,6 +142,12 @@
 
 ## Outcomes & Retrospective
 
+M1（#2557）・M2（#2571）・M3（#2585）・M4 を終え、#2553 を閉じた（2026-12-30）。同梱のスニペット・プラグイン・モジュールはファイルから実行され、サイトで変えたコードはアップデートで上書きされない。関連して、WebLogin の文字が消える不具合を #2561 で直した。
+
+- 画面の文言は、レビューで「手直しする」を「カスタマイズする」、「同梱のもの」を「標準のコード」に変えた。この計画の本文は、書いたときの言葉のまま残す
+- 切り替えは CLI（`php evo.php element:body`）でもできるようにした
+- 利用者が作った要素とチャンク・テンプレートは、#586 に残る
+
 ## Context and Orientation
 
 manifest.json と `manifest_path` の列は 1.4 からで、1.3 系には無い。仕様は `assets/docs/element-manifest.md`、キャッシュは `assets/docs/cache-mechanism.md` の「要素のプロパティ」、アップデートの決まりは `assets/docs/migrations.md` の「同梱の要素の manifest.json」。
