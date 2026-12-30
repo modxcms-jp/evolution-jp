@@ -112,16 +112,16 @@ try {
             ? 'Cleared the temporary lock from failed logins.'
             : 'Reset the failed login count.');
     }
-
-    $revoked = EvoRememberLogin::revokeAll($userId);
-    if ($revoked > 0) {
-        cli_out("Revoked {$revoked} remember-login token(s).");
-    }
 } catch (EvoDbException $e) {
     cli_usage(
         'Error: the password was changed, but the rest of the update failed: ' . $e->getMessage() . "\n"
         . 'Run the command again.'
     );
+}
+
+$revoked = EvoRememberLogin::revokeAll($userId);
+if ($revoked > 0) {
+    cli_out("Revoked {$revoked} remember-login token(s).");
 }
 
 if (isUserBlocked(array_merge($user, $unlock))) {
@@ -132,7 +132,7 @@ if (isUserBlocked(array_merge($user, $unlock))) {
 }
 
 // ユーザーの編集画面の同じイベントと同じ形（外部と同期するプラグインへ平文を渡す。assets/docs/password-policy.md）
-// プラグインの例外は本体が捕まえて表示・記録し、終了コード 1 で止める
+// プラグインの例外は本体が捕まえ、表示・記録して終了コード 1 で止める（エラー報告が 0 のプラグインでは、何も出さずに続ける）
 $params = [
     'userid' => $userId,
     'username' => $username,
