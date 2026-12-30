@@ -21,10 +21,10 @@ SSH が使えないレンタルサーバーの利用者が、新しいバージ�
 
 - [x] (2026-12-30) 本人の返事: 別の系列も 1 行で知らせる。知らせはいちばん上に出し、× で次のバージョンまで消せる
 - [x] (2026-12-30) 段階 1: ブランチと Issue の紐づけを外し、`EvoReleaseSource`・`EvoUpdateCheck`・`update:check`・ダッシュボードの知らせを作った。文書と検証（PHP 7.4・8.4）も済み
-- [ ] 段階 1: PR（Refs #2532）のマージ
-- [ ] 段階 2: 比較のスクリプトを作り、移す前の結果を記録する
-- [ ] 段階 2: ファイルの操作 → 手順の順にクラスへ移し、結果を比べる
-- [ ] 段階 2: 文書・PR（Refs #2532）
+- [x] (2026-12-30) 段階 1: PR #2563 を main にマージした
+- [x] (2026-12-30) 段階 2: 比較のスクリプトを作り、移す前の結果を PHP 8.4・7.4 で記録した（2 回流して差なし。fetch を除く 24 場面で約 5 分）
+- [x] (2026-12-30) 段階 2: ファイルの操作 → 手順の順にクラスへ移し、26 場面の結果が PHP 8.4・7.4 とも移す前と同じことを確かめた。文書も書いた
+- [ ] 段階 2: PR（Refs #2532）のマージ
 - [ ] 段階 5: 本人の返事: 未決 3（直した同梱ファイル）・未決 4（利用者のファイルの置き場所）
 - [ ] 段階 5: 実験（一覧の作り方・大きさ・誤判定）→ 手順を具体化 → 実装・PR（Refs #2532）
 - [ ] 段階 3: 実験（段の時間・レンタルサーバーの条件）→ 手順を具体化 → 実装・PR（Refs #2532）
@@ -48,6 +48,10 @@ SSH が使えないレンタルサーバーの利用者が、新しいバージ�
 - 配布をやめたファイルを、DB に残っている手直しした本体が読んでいることがある。例: 1.2 系の WebLogin の本体は `assets/snippets/weblogin/crypt.class.inc.php` を `require_once` する。1.3 以降の配布には無い。手直しした本体は #586 の決まりで上書きしないので、このファイルを消すと、その WebLogin が止まる（今は古いファイルが残るので動く。#2553 の担当からの指摘を、1.2.6J のタグで確かめた）。
 - PHP 7.4 のストリームは既定が HTTP/1.0 で、GitHub の応答に `Content-Length` が無いと本文が途中で切れる（7.4 で 5 回中 3 回失敗）。HTTP/1.1 と `Connection: close` で直した（6 回中 6 回成功）。main の `system:upgrade` にも同じ弱点があり、同じ関数なので一緒に直った。
 - 段階 2 の場面 `fetch` は「確認で止まる」を期待しているが、今の 1.3.4J の zip には `modx_php_min` が無く、その手前で止まる（main も同じ）。段階 2 で場面を作るときに、期待を実際に合わせる。
+- 差し替えの途中で Fatal や信号で終わると、終了コードは PHP 8.4 で 1、7.4 で 255 になる（巻き戻しは両方とも成功する）。原因は特定していない。どちらも 0 でないので、`system:upgrade` の失敗は呼び出し側に伝わる。段階 2 では変えず、比較のスクリプトの期待を版ごとに分ける。
+- 比較のスクリプトの `fetch` は `--driver=php` を付けて流す。検証環境に `mysqldump` が無く、付けないと取得の前に止まるため。
+- 段階 3 への注意（段階 2 の自己レビュー）: `EvoSystemUpgrade::lock()` は `backup/` の無い作業用ディレクトリを消し、今のバージョンの設定も兼ねる。段ごとに別のリクエストで呼ぶと自分の作業用ディレクトリを消すので、消す条件を分け、段の間で状態を読み戻す入口を作る。クラスは、呼ぶ側が警告を例外に変えている前提なので、画面からも同じ処理を入れてから呼ぶ。SHA-256 の不一致・欠落の単体テストは、画面が使う前に足す。
+- 段階 4 への注意（同）: 差し替えの順・`.htaccess` を除く決まり・`backup/` の置き方は `EvoSystemUpgrade::swap()` にあり、このファイルは `manager/` のほかのクラスを読む。`EvoUpgradeFiles` だけを写した実行係から呼ぶには、`swap()` の中身を `EvoUpgradeFiles` へ移す。
 
 ## Decision Log
 
@@ -72,6 +76,7 @@ SSH が使えないレンタルサーバーの利用者が、新しいバージ�
 - 2026-12-30 / 本人（未決 2）: 知らせはダッシュボードのいちばん上に 1 行で出し、行ごとに × を付ける。押した人には、次のバージョンが出るまでその行を出さない。
 - 2026-12-30 / メイン: × の記録は、利用者ごとの設定 `dashboard_update_closed`（`user_settings`。閉じたタグを `,` 区切り）に `save_own_setting()` で保存する。閉じたタグと同じタグの行だけを隠すので、次のタグが出れば何もしなくても出る。保存のときに、今の知らせに無い古いタグは落とす（2 つより増えない）。カードを丸ごと隠す `closable`・`dashboard_hidden` は、次のバージョンでも出なくなるので使わない。設定の値の誤りの知らせには × を付けない。
 - 2026-12-30 / メイン: 記録を書けないサイトで、開くたびに警告が増えないよう、確かめた時刻をセッションにも残し、同じログインでは 24 時間呼ばない（自己レビューの指摘）。
+- 2026-12-30 / メイン: 段階 2 の使い捨てのサイトは、ワークツリーではなく一時ディレクトリへのクローンにする。並走するセッションのワークツリーに影響させないため。
 
 ### 未決（本人に決めてもらう）
 
@@ -269,7 +274,7 @@ CLI に残すもの: 引数、`cli_owner_problem()`、`passthru` の有無の確
 
 編集: `.github/validation/system-upgrade-scenarios.sh`（新）。このコミットではほかのコードを変えない。
 
-引数は `<サイトのディレクトリ> <検証環境の名前> <結果のディレクトリ>`。サイトは使い捨てのワークツリーで、検証環境にインストール済みのもの。スクリプトは次を行う。
+引数は `<サイトのディレクトリ> <検証環境の名前> <結果のディレクトリ>`。サイトは使い捨てのクローンで、検証環境にインストール済みのもの。スクリプトは次を行う。
 
 - 検証用の zip を作る。サイトの HEAD を `git archive` で展開し、`version.inc.php` を 1.4.99 に、`manager/includes/migrations/20991231_000000_upgrade_probe.php`（何もしない）・`assets/snippets/upgrade_probe.txt`・ルートの `upgrade_probe.txt` を足した `ok.zip`。そこから、マイグレーションが例外を投げる `fail.zip`、`../escape.txt` を含む `evil.zip`、`modx_php_min` を `99.0.0` にした `php.zip`、`assets/` に小さいファイルを 5,000 個足した `slow.zip` を作る。
 - 最初に、サイトのファイル（tar）と DB（ダンプ）の初めの状態を取り、場面ごとに戻してから流す。
@@ -299,9 +304,9 @@ CLI に残すもの: 引数、`cli_owner_problem()`、`passthru` の有無の確
 
 期待と違う今の動きが見つかったら、段階 2 では直さず、そのまま記録し、Issue に回すかを報告する。
 
-    git -C <W> worktree add --detach <ルート>/.claude/worktrees/upgrade-sandbox-2532 <段階 2 の開始コミット>
-    bash .github/validation/system-upgrade-scenarios.sh <ルート>/.claude/worktrees/upgrade-sandbox-2532 <名前> <結果>/before
-    bash .github/validation/system-upgrade-scenarios.sh <ルート>/.claude/worktrees/upgrade-sandbox-2532 <名前> <結果>/before2
+    git clone <ルート> <一時ディレクトリ>/site && git -C <一時ディレクトリ>/site checkout --detach <段階 2 の開始コミット>
+    bash .github/validation/system-upgrade-scenarios.sh <一時ディレクトリ>/site <名前> <結果>/before
+    bash .github/validation/system-upgrade-scenarios.sh <一時ディレクトリ>/site <名前> <結果>/before2
     diff -r <結果>/before <結果>/before2
 
 期待: 同じコードで 2 回流した差が無い（置き換えの漏れが無いことの確かめ）。結果は PHP 8.4 と 7.4 の両方で取る。結果のディレクトリはリポジトリに入れない。
@@ -357,7 +362,7 @@ CLI に残すもの: 引数、`cli_owner_problem()`、`passthru` の有無の確
 
 **2-4. 文書と PR**
 
-編集: `assets/docs/online-update.md`（段階 2 が済んだこと）、`assets/docs/method-index.md`、`assets/docs/testing.md`（スクリプトの使い方と所要時間）、`cli-helpers.php` に残ったコメント。片付け: 検証環境を `down -v --rmi local`、使い捨てのワークツリーを `git worktree remove --force`。
+編集: `assets/docs/online-update.md`（段階 2 が済んだこと）、`assets/docs/method-index.md`、`assets/docs/testing.md`（スクリプトの使い方と所要時間）、`cli-helpers.php` に残ったコメント。片付け: 検証環境を `down -v --rmi local`、使い捨てのクローンを消す。
 
 コミット: `docs: system:upgrade のクラスと検証のスクリプトを説明する`
 
@@ -470,7 +475,7 @@ CLI に残すもの: 引数、`cli_owner_problem()`、`passthru` の有無の確
 ## Idempotence and Recovery
 
 - 段階 1: `temp/update_check.json` と `temp/update_check.lock` は消してよい。次にダッシュボードを開いたときに作り直す。DB は変えない。戻すときは PR を revert する。
-- 段階 2: 比較のスクリプトは、場面ごとに初めの状態へ戻すので、何度でも流せる。途中で止まったら、検証環境を `down -v` し、使い捨てのワークツリーを消して作り直す。`before` の結果を失くしたら、段階 2 の開始コミットから取り直す。スクリプトは、使い捨てのワークツリー以外のサイトには使わない。
+- 段階 2: 比較のスクリプトは、場面ごとに初めの状態へ戻すので、何度でも流せる。途中で止まったら、検証環境を `down -v` し、使い捨てのクローンを消して作り直す。`before` の結果を失くしたら、段階 2 の開始コミットから取り直す。スクリプトは、使い捨てのクローン以外のサイトには使わない。
 - 段階 5・3・4: 試すサイトは、いつも使い捨てのもの。アップデートの途中で止まったサイトは、`manager/includes/cli/README.md` の「途中で強制終了したとき」の手順で戻せる。
 - 作業を中断したら、Progress の最後の未完了の行から再開する。origin/main が進んでいたら、行番号でなく関数名で場所を探す。
 
@@ -483,7 +488,8 @@ CLI に残すもの: 引数、`cli_owner_problem()`、`passthru` の有無の確
 - 設計: `assets/docs/online-update.md`
 - 前の計画: `.agent/plans/archive/2026-12-19-evo-system-upgrade-command.md`（`system:upgrade`）
 - 関係する計画: `.agent/plans/2026-12-29-element-file-source.md`（#586）
-- 段階 1 のブランチ: `feat/2532-online-update`
+- 段階 1: ブランチ `feat/2532-online-update`、PR #2563（マージ済み）
+- 段階 2: ブランチ `refactor/2532-system-upgrade-class`
 
 ## Interfaces and Dependencies
 
