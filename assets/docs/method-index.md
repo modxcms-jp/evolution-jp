@@ -188,6 +188,7 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | --- | --- | --- |
 | 管理画面へのログインを成立させる（セッションの組み立て・user_attributes の更新） | `EvoManagerLogin::establish($user)` | `$user` は `getUserInfo()`・`getUserFromName()` の行。`remove_locks` の権限があれば、active_users の古いロックも消す。フォームのログインとトークンのログインが共通で使う。ログイン名の cookie は `EvoManagerLogin::rememberUsername($username, $remember)` |
 | ログイン状態の維持のトークンを発行・取り消す・自動でログインする | `EvoRememberLogin::issue($userId)`・`forget()`・`revokeAll($userId)`・`attempt()` | 管理画面のユーザーだけ。https のときだけ働く（`EvoRememberLogin::enabled()`）。パスワードの変更・ブロック・削除では `revokeAll()`、自分のセッションを続けるときは先に `forget()`。`remember-login.md` |
+| トークンのユーザーが開けるリソースを API で返す | `EvoApiManagerDocuments::index()`・`show($id)` | 認証を通った要求から呼ぶ。保存されている値を返す。`api.md` の「管理画面のユーザーとしてリソースを読む」 |
 | API トークンを発行・一覧・取り消す・要求のトークンを照合する | `EvoApiToken::issue($userId, $name, $days)`・`rows($userId)`・`revoke($id, $userId)`・`revokeAll($userId)`・`authenticate()` | 管理画面のユーザーだけ。名前と権限は呼ぶ側が確かめる。API のルートは `addAuthenticated()` が照合を呼ぶ。パスワードの変更・削除では `revokeAll()`。`api.md` の「認証」 |
 | 管理画面へのログインの IP・曜日の制限を確かめる | `managerLoginRestriction($allowedIp, $allowedDays, $remoteAddr, $weekday)` | フォームのログインとトークンのログインが共通で使う。ブロックは `isUserBlocked()`。DB の値で確かめるのは、次の行と `managerLoginDenialReason($userId)`（URL のトークン・ログイン状態の維持の入口。ブロックと一時ロックも見る） |
 | ユーザーの ID から、IP・曜日の制限だけを確かめる | `managerLoginRestrictionReason($userId)` | ブロックは見ない。API トークンの照合は `isUserBlockedByAdmin()` と組み合わせる（一時ロックでは止めない） |

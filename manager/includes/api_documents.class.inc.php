@@ -7,18 +7,23 @@
 final class EvoApiDocuments
 {
     // 一覧の項目。並びは応答の項目の順
-    private const LIST_FIELDS = [
+    public const LIST_FIELDS = [
         'id', 'type', 'contentType', 'pagetitle', 'longtitle', 'menutitle', 'description', 'introtext', 'alias', 'url',
         'parent', 'template', 'menuindex', 'isfolder', 'hidemenu', 'searchable', 'publishedon', 'editedon',
     ];
-    private const SHOW_ONLY_FIELDS = ['content', 'tvs'];
+    public const SHOW_ONLY_FIELDS = ['content', 'tvs'];
     // タグを書ける短い項目
     private const SHORT_FIELDS = ['pagetitle', 'longtitle', 'menutitle', 'description', 'introtext', 'alias'];
-    private const INT_FIELDS = ['id', 'parent', 'template', 'menuindex'];
-    private const BOOL_FIELDS = ['isfolder', 'hidemenu', 'searchable'];
-    private const DATE_FIELDS = ['publishedon', 'editedon'];
+    // 型の表は、管理画面のユーザー向け（EvoApiManagerDocuments）の項目も持つ
+    private const INT_FIELDS = [
+        'id', 'parent', 'template', 'menuindex', 'content_dispo', 'publishedby', 'editedby', 'createdby',
+    ];
+    private const BOOL_FIELDS = [
+        'isfolder', 'hidemenu', 'searchable', 'published', 'cacheable', 'richtext', 'donthit', 'deleted', 'has_draft',
+    ];
+    private const DATE_FIELDS = ['publishedon', 'editedon', 'pub_date', 'unpub_date', 'createdon'];
     // 値を「||」でつないで持つ、複数選べる TV の種類
-    private const MULTIPLE_TV_TYPES = ['checkbox', 'listbox-multiple'];
+    public const MULTIPLE_TV_TYPES = ['checkbox', 'listbox-multiple'];
     private const SORTS = ['id', 'pagetitle', 'menuindex', 'publishedon', 'editedon'];
     private const MAX_DEPTH = 10;
     private const MAX_PER_PAGE = 100;
@@ -61,13 +66,7 @@ final class EvoApiDocuments
 
         $fields = $params['fields'];
         if (in_array('url', $fields, true)) {
-            // 読んだ行で別名の一覧を埋めてから URL を作る（makeUrl() が同じ親の文書すべてを読まないように）
-            foreach ($rows as $row) {
-                evo()->addAliasListing($row);
-            }
-            foreach ($rows as $i => $row) {
-                $rows[$i]['url'] = evo()->makeUrl($row['id'], '', '', 'full');
-            }
+            $rows = self::withUrls($rows);
         }
 
         $items = [];
@@ -130,12 +129,28 @@ final class EvoApiDocuments
     }
 
     /**
+     * 行（id・alias・isfolder・parent を持つ）に url を足す
+     */
+    public static function withUrls(array $rows): array
+    {
+        // 読んだ行で別名の一覧を埋めてから URL を作る（makeUrl() が同じ親の文書すべてを読まないように）
+        foreach ($rows as $row) {
+            evo()->addAliasListing($row);
+        }
+        foreach ($rows as $i => $row) {
+            $rows[$i]['url'] = evo()->makeUrl($row['id'], '', '', 'full');
+        }
+        return $rows;
+    }
+
+    /**
      * 一覧の引数を読んで確かめる。知らない名前の引数は無視する
      *
+     * @param string[] $allowedFields fields に指定できる項目
      * @return array parent・depth・template・sort・desc・page・per_page・fields
      * @throws InvalidArgumentException 値が読めない
      */
-    public static function listParams(array $query): array
+    public static function listParams(array $query, array $allowedFields = self::LIST_FIELDS): array
     {
         $parent = self::uintParam($query, 'parent');
         if (isset($query['depth']) && $parent === null) {
@@ -157,7 +172,7 @@ final class EvoApiDocuments
             'desc' => $desc,
             'page' => self::positiveInt($query, 'page', 1, PHP_INT_MAX),
             'per_page' => self::positiveInt($query, 'per_page', 20, self::MAX_PER_PAGE),
-            'fields' => self::fields($query['fields'] ?? null, self::LIST_FIELDS),
+            'fields' => self::fields($query['fields'] ?? null, $allowedFields),
         ];
     }
 
@@ -208,8 +223,8 @@ final class EvoApiDocuments
     }
 
     // $parentId の下の $depth 段までの文書の ID。getChildIds() は「パス/別名」がキーで、別名が重なる文書が落ちる。
-    // 親の公開の状態は見ない（返すかは visible() で決める）
-    private static function descendantIds(int $parentId, int $depth): array
+    // 親の公開の状態は見ない（返すかは呼ぶ側の条件で決める）
+    public static function descendantIds(int $parentId, int $depth): array
     {
         $found = [];
         $level = [$parentId];
@@ -253,7 +268,12 @@ final class EvoApiDocuments
         return [(object) $values, $cacheable];
     }
 
-    private static function fields($value, array $allowed): array
+    /**
+     * fields の引数を読む。返す並びは $allowed の順
+     *
+     * @throws InvalidArgumentException 値が読めない
+     */
+    public static function fields($value, array $allowed): array
     {
         if ($value === null) {
             return $allowed;
