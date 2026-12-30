@@ -10,8 +10,8 @@ final class UpdateDiagnosisMessageTest extends TestCase
 {
     private const PREFIX = 'update_diagnosis_reason_';
 
-    /** CLI だけが通る種類（画面の文を持たない） */
-    private const CLI_ONLY = ['not_newer', 'zip_not_found', 'backup_failed', 'innodb_unavailable'];
+    /** 画面の理由の種類（次にすることで分ける）。download と unexpected は、診断の窓口が段で決める */
+    private const REASONS = ['setting', 'busy', 'download', 'php_version', 'disk_space', 'permission', 'link', 'unsupported', 'unexpected'];
 
     private static function source(string $file): string
     {
@@ -49,24 +49,12 @@ final class UpdateDiagnosisMessageTest extends TestCase
         return $reasons;
     }
 
-    private static function screenReasons(): array
-    {
-        $upgrade = self::source('includes/system_upgrade.class.inc.php');
-        preg_match_all("/'kind' => '([a-z0-9_]+)'/", self::source('includes/upgrade_db_check.class.inc.php'), $kinds);
-        preg_match_all("/'reason'\\]? (?:=>|=) '([a-z0-9_]+)'/", self::source('processors/diagnose_update.processor.php'), $screen);
-        preg_match_all("/\\\$reason = (?:\\\$status \\? )?'([a-z_]+)'(?: : '([a-z_]+)')?/", $upgrade, $github);
-        $reasons = array_merge(self::exceptionReasons($upgrade), $kinds[1], $screen[1], $github[1], array_filter($github[2]));
-        $reasons = array_values(array_unique(array_diff($reasons, self::CLI_ONLY)));
-        sort($reasons);
-        return $reasons;
-    }
-
     /** @dataProvider languageProvider */
     public function testEveryReasonHasMessages(string $language): void
     {
         $lang = include __DIR__ . "/../../manager/includes/lang/{$language}.php";
         $expected = [];
-        foreach (self::screenReasons() as $reason) {
+        foreach (self::REASONS as $reason) {
             $expected[] = self::PREFIX . $reason;
             $expected[] = self::PREFIX . $reason . '_next';
         }
@@ -76,8 +64,15 @@ final class UpdateDiagnosisMessageTest extends TestCase
         sort($expected);
         sort($actual);
 
-        $this->assertContains(self::PREFIX . 'rate_limit', $expected);
         $this->assertSame($expected, $actual);
+    }
+
+    public function testExceptionsUseOnlyTheScreenReasons(): void
+    {
+        $reasons = self::exceptionReasons(self::source('includes/system_upgrade.class.inc.php'));
+
+        $this->assertContains('permission', $reasons);
+        $this->assertSame([], array_values(array_diff($reasons, self::REASONS)));
     }
 
     public static function languageProvider(): array
