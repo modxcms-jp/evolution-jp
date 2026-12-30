@@ -211,11 +211,12 @@ function elementVersionTree(array $tags, array $after = [], string $currentVersi
 
 /**
  * retired-files-lint 用の git の木。release-1.3.0J のタグの時点の要素 foo から、タグのあとで old.php と keep.php を消す。
- * $listed は削除の一覧、$keep は「残す」の一覧（どちらも assets/snippets/foo/ の下のファイル名）
+ * $listed は削除の一覧、$keep は「残す」の一覧（どちらも assets/snippets/foo/ の下のファイル名）。今の版は 1.3.1J で、
+ * 新しい版のタグ release-9.0.0 だけにある new.php も作る
  */
-function retiredTree(array $tags, array $listed, array $keep): callable
+function retiredTree(array $tags, array $listed, array $keep, bool $newer = true): callable
 {
-    return function (string $dir) use ($tags, $listed, $keep): void {
+    return function (string $dir) use ($tags, $listed, $keep, $newer): void {
         $path = 'assets/snippets/foo/';
         writeFiles($dir, [
             $path . 'snippet.php' => "<?php\n",
@@ -229,6 +230,13 @@ function retiredTree(array $tags, array $listed, array $keep): callable
         foreach ($tags as $tag) {
             git($dir, ['tag', $tag]);
         }
+        writeFiles($dir, [$path . 'new.php' => "<?php\n", 'manager/includes/version.inc.php' => "<?php\n\$modx_version = '1.3.1J';\n"]);
+        git($dir, ['add', '-A']);
+        git($dir, ['commit', '-q', '-m', 'newer']);
+        if ($newer) {
+            git($dir, ['tag', 'release-9.0.0']);
+        }
+        unlink($dir . '/' . $path . 'new.php');
         removeTree($dir . '/assets/snippets/gone');
         unlink($dir . '/' . $path . 'old.php');
         unlink($dir . '/' . $path . 'keep.php');
@@ -350,7 +358,9 @@ $cases = [
     ['retired  一覧に書き忘れ', 'retired-files-lint', retiredTree([$tag], [], ['keep.php']), 1, ['/^assets\/snippets\/foo\/old\.php  not-listed/m', '/^1 violations$/m']],
     ['retired  「残す」に今もあるファイル', 'retired-files-lint', retiredTree([$tag], ['old.php'], ['keep.php', 'snippet.php']), 1, ['/^assets\/snippets\/foo\/snippet\.php  stale-keep/m', '/^1 violations$/m']],
     ['retired  一覧と「残す」の両方にある', 'retired-files-lint', retiredTree([$tag], ['old.php', 'keep.php'], ['keep.php']), 1, ['/^assets\/snippets\/foo\/keep\.php  keep-and-listed/m', '/^1 violations$/m']],
-    ['retired  タグが無い', 'retired-files-lint', retiredTree([], ['old.php'], ['keep.php']), 2, ['/release-\* タグを読めません/']],
+    ['retired  今の版より新しいタグだけにあるファイルは違反にしない', 'retired-files-lint', retiredTree([$tag], ['old.php'], ['keep.php']), 0, ['/^scanned 1 tags, 2 retired files$/m', '/^0 violations$/m']],
+    ['retired  タグが無い', 'retired-files-lint', retiredTree([], ['old.php'], ['keep.php'], false), 2, ['/release-\* タグを読めません/']],
+    ['retired  今の版以下のタグが無い', 'retired-files-lint', retiredTree([], ['old.php'], ['keep.php']), 2, ['/今の版（1\.3\.1）以下の release-\* タグが無い/']],
 
     // lang-key-lint
     ['lang  キーがそろっている', 'lang-key-lint', langTree(installLang(['a', 'b']), installLang(['a', 'b']), managerLang(['a']), managerLang(['a'])), 0, ['/^scanned: 6 files, 8 keys$/m', '/^0 violations$/m']],
