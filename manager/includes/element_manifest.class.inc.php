@@ -474,7 +474,8 @@ final class EvoElementManifest
         if ($file === '' || $this->directory === null) {
             return null;
         }
-        $source = file_get_contents($this->directory . '/' . $file);
+        $path = $this->directory . '/' . $file;
+        $source = is_readable($path) ? file_get_contents($path) : false;
         if ($source === false) {
             throw new EvoElementManifestException(
                 [['path' => '/file', 'message' => '本体のファイルを読めません']],

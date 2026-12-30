@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . '/element_manifest.class.inc.php';
+require_once __DIR__ . '/element_properties.class.inc.php';
 
 /**
  * 同梱の要素（スニペット・プラグイン・モジュール）の本体が、同梱のままか、サイトで手直しされたものかを見分ける。
@@ -8,6 +9,8 @@ require_once __DIR__ . '/element_manifest.class.inc.php';
  * 比べるのは指紋（コメント・空白・改行の種類の違いは同じとみなす）。今の同梱の本体と、過去のバージョンの本体の指紋の一覧
  * （setup/bundled_element_bodies.php。release-* タグから .github/scripts/bundled-element-bodies.php で作る）のどちらとも
  * 違えば、手直しとみなす
+ *
+ * DB の行の body_source は、実行する本体の置き場所。'file' は同梱のファイル、'db'（列が無い行も）は本体の列
  */
 final class EvoElementBody
 {
@@ -18,11 +21,58 @@ final class EvoElementBody
     /** state(): どの同梱の本体とも違う */
     public const MODIFIED = 'modified';
 
+    /** body_source: 同梱のファイルを実行する */
+    public const SOURCE_FILE = 'file';
+    /** body_source: 本体の列を実行する */
+    public const SOURCE_DB = 'db';
+
     private const BUNDLED_PREFIX = 'modxcms-jp/';
     private const TYPES = ['snippet', 'plugin', 'module'];
 
     /** @var array<string, array<int, string>>|null 識別子 => 過去の本体の指紋 */
     private static $pastBodies;
+
+    /** 同梱のファイルを実行する行か */
+    public static function isFileRow(array $row): bool
+    {
+        return ($row['body_source'] ?? self::SOURCE_DB) === self::SOURCE_FILE;
+    }
+
+    /**
+     * 実行に渡す本体。'db' の行は本体の列の値そのまま。'file' の行は、manifest.json の file を include して返す 1 行。
+     * manifest.json を読めないときは何も実行しない 1 行（理由は、Props が null の要素として呼び出し側が記録する）
+     *
+     * @param string $type snippet・plugin・module
+     * @param array $row 要素の DB の行
+     * @return string|null 本体の列が NULL の 'db' の行は null
+     */
+    public static function code(string $type, array $row): ?string
+    {
+        if (!self::isFileRow($row)) {
+            return $row[EvoElementTypes::manifest($type)['body_field']] ?? null;
+        }
+        try {
+            $manifest = EvoElementProperties::manifest((string) ($row['manifest_path'] ?? ''));
+        } catch (EvoElementManifestException $e) {
+            return "return '';";
+        }
+        if ($manifest->file() === '') {
+            $message = 'manifest.json に file が無いため、要素を実行しませんでした: ' . $manifest->relativePath();
+            return 'evo()->logEvent(0, 3, ' . var_export($message, true) . ", 'Element body'); return '';";
+        }
+        return 'return evo()->elementFileResult(include MODX_BASE_PATH . '
+            . var_export($manifest->directoryPath() . '/' . $manifest->file(), true) . ');';
+    }
+
+    /** 'file' の行が実行するファイルの中身（編集画面が読むだけで出す）。読めなければ null */
+    public static function fileBody(array $row): ?string
+    {
+        try {
+            return EvoElementProperties::manifest((string) ($row['manifest_path'] ?? ''))->body();
+        } catch (EvoElementManifestException $e) {
+            return null;
+        }
+    }
 
     /** 本体の指紋。先頭の <?php、開始タグ・空白・コメント・DocBlock を除いた字句の並びで作る（字句の番号は PHP の版で変わるので入れない） */
     public static function fingerprint(string $body): string

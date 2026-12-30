@@ -666,7 +666,8 @@ class synccache
         $modx->pluginCache = [];
         while ($row = db()->getRow($rs)) {
             $name = db()->escape($row['name']);
-            $modx->pluginCache[$name] = $row['plugincode'];
+            require_once MODX_CORE_PATH . 'element_body.class.inc.php';
+            $modx->pluginCache[$name] = EvoElementBody::code('plugin', $row);
             $modx->pluginCache[$name . 'Props'] = EvoElementProperties::runtimeValues($row);
             $modx->pluginCache[$name . 'ErrorReporting'] = $row['error_reporting'] ?? EvoErrorReporting::INHERIT;
         }

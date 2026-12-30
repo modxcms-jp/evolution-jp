@@ -38,6 +38,15 @@ trait DocumentParserElementExecTrait
         return (($echo === false) ? '' : $echo) . ($return ?? '');
     }
 
+    /**
+     * 同梱のファイルを include した戻り値（EvoElementBody::code() の 1 行が渡す）。include は return の無いファイルで
+     * 整数の 1 を返すので、1 は null にする。文字列の '1' はそのまま
+     */
+    public function elementFileResult($value)
+    {
+        return $value === 1 ? null : $value;
+    }
+
     /** スニペットに渡す引数の 'true'・'false'（大文字・小文字を問わない）を真偽値にする */
     public function castBooleanParams(array $params): array
     {
@@ -376,7 +385,7 @@ trait DocumentParserElementExecTrait
         $result = db()->select('*', '[+prefix+]site_snippets', "name='{$esc_name}'");
         if (db()->count($result) == 1) {
             $row = db()->getRow($result);
-            $phpCode = $this->snippetCache[$snippetName] = $row['snippet'];
+            $phpCode = $this->snippetCache[$snippetName] = $this->elementCode('snippet', $row);
             $properties = $this->snippetCache["{$snippetName}Props"] = $this->runtimeProperties($row);
             $this->snippetCache["{$snippetName}ErrorReporting"] = $row['error_reporting'] ?? EvoErrorReporting::INHERIT;
             if ($properties === null) {
@@ -723,7 +732,7 @@ trait DocumentParserElementExecTrait
         $rs = db()->select('*', '[+prefix+]site_snippets');
         while ($row = db()->getRow($rs)) {
             $name = $row['name'];
-            $this->snippetCache[$name] = $row['snippet'];
+            $this->snippetCache[$name] = $this->elementCode('snippet', $row);
             $this->snippetCache["{$name}Props"] = $this->runtimeProperties($row);
             $this->snippetCache["{$name}ErrorReporting"] = $row['error_reporting'] ?? EvoErrorReporting::INHERIT;
         }
@@ -882,7 +891,7 @@ trait DocumentParserElementExecTrait
         );
         if (db()->count($result) == 1) {
             $row = db()->getRow($result);
-            $code = $row['plugincode'];
+            $code = $this->elementCode('plugin', $row);
             $properties = $this->runtimeProperties($row);
             if ($properties === null) {
                 // 動かさない理由を、読んだ行から記録する（invokeEvent() の飛ばす所は、記録済みなら何もしない）
@@ -897,6 +906,13 @@ trait DocumentParserElementExecTrait
         $this->pluginCache[$pluginName] = $code;
         $this->pluginCache["{$pluginName}Props"] = $properties;
         $this->pluginCache["{$pluginName}ErrorReporting"] = $errorReporting;
+    }
+
+    /** DB の行の、実行に渡す本体（EvoElementBody::code()） */
+    private function elementCode(string $type, array $row): ?string
+    {
+        require_once MODX_CORE_PATH . 'element_body.class.inc.php';
+        return EvoElementBody::code($type, $row);
     }
 
     /**

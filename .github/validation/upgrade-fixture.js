@@ -506,6 +506,7 @@ function cmdRecordMigrations(args) {
 // - manager_login_log の表がある（アップグレード前に無かった表を create_tables.sql が作った）
 // - 同梱のプラグイン・スニペット・モジュールが、assets/ の manifest.json の版で登録されている（新規も、古い版からの更新も）。
 //   フィクスチャで本体を手直しした要素（MODIFIED_SNIPPET）は、更新されずに元のまま
+// - 同梱の要素と WebLogin の複製は、同梱のファイルを実行する（body_source が file）。手直しした要素は db
 // - WebLogin の空だった logintext・logouttext が未設定で、変えた値は残っている（#2556）
 // - system_eventnames が manager/includes/setup/system_eventnames.sql と同じ（旧名の行が今の名前になっている）
 // - 廃止した設定 topmenu_*（管理画面のメニュー）の行が残っていない（#2287）
@@ -562,17 +563,24 @@ async function cmdVerifyUpgrade(args) {
             }
             elements++;
             if (manifest.type === 'snippet' && manifest.elementName === MODIFIED_SNIPPET.name) {
-                const kept = sql(`SELECT version, snippet FROM ${PREFIX}site_snippets WHERE name=${quote(MODIFIED_SNIPPET.name)}`);
+                const kept = sql(`SELECT version, snippet, body_source FROM ${PREFIX}site_snippets WHERE name=${quote(MODIFIED_SNIPPET.name)}`);
                 check(
                     `手直しした ${MODIFIED_SNIPPET.name} が元のまま`,
-                    kept === `${MODIFIED_SNIPPET.version}\t${MODIFIED_SNIPPET.body}`,
+                    kept === `${MODIFIED_SNIPPET.version}\t${MODIFIED_SNIPPET.body}\tdb`,
                     `DB: ${kept || '行なし'}`
                 );
                 continue;
             }
             // プラグインは、無効になっていない（アップデーターが入れ直した）行で見る
             const enabled = manifest.type === 'plugin' ? ' AND disabled=0' : '';
-            const got = sql(`SELECT version FROM ${PREFIX}${table} WHERE name=${quote(manifest.elementName)}${enabled}`);
+            const [got = '', source = ''] = sql(
+                `SELECT version, body_source FROM ${PREFIX}${table} WHERE name=${quote(manifest.elementName)}${enabled}`
+            ).split('\t');
+            check(
+                `同梱の要素 ${manifest.type} ${manifest.elementName} が同梱のファイルを実行する`,
+                source === 'file',
+                `body_source: ${source || '行なし'}`
+            );
             check(
                 `同梱の要素 ${manifest.type} ${manifest.elementName} の版が manifest と同じ`,
                 got === String(manifest.version),
@@ -584,9 +592,10 @@ async function cmdVerifyUpgrade(args) {
 
     // WebLogin のボタンの文字（マイグレーション 20261230_110000_unset_empty_weblogin_texts が、空の設定値を未設定に戻す）
     for (const [name, want] of [['WebLogin', {}], ['WebLoginCopy', { logintext: 'Enter' }]]) {
-        const [linked, stored = ''] = sql(
-            `SELECT COALESCE(manifest_path, ''), properties FROM ${PREFIX}site_snippets WHERE name=${quote(name)}`
+        const [linked, source, stored = ''] = sql(
+            `SELECT COALESCE(manifest_path, ''), body_source, properties FROM ${PREFIX}site_snippets WHERE name=${quote(name)}`
         ).split('\t');
+        check(`${name} が同梱のファイルを実行する`, source === 'file', `body_source: ${source || '行なし'}`);
         const values = stored ? JSON.parse(stored).values || {} : {};
         check(
             `${name} の設定値が、変えた文字だけ`,

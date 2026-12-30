@@ -227,6 +227,7 @@ CREATE TABLE IF NOT EXISTS `{PREFIX}site_modules`
     `properties`          text,
     `modulecode`          mediumtext COMMENT 'module boot up code',
     `manifest_path` varchar(255) NULL DEFAULT NULL COMMENT 'Path of manifest.json from the site root',
+    `body_source`   varchar(8) NOT NULL DEFAULT 'db' COMMENT 'file: run the bundled file',
     `version`     varchar(64)  NOT NULL DEFAULT '' COMMENT 'Version of the definition when the row was registered',
     PRIMARY KEY (`id`)
 ) {TABLE_OPTION} COMMENT ='Site Modules';
@@ -262,6 +263,7 @@ CREATE TABLE IF NOT EXISTS `{PREFIX}site_plugins`
     `disabled`    tinyint(4)   NOT NULL DEFAULT '0' COMMENT 'Disables the plugin',
     `moduleguid`  varchar(32)  NOT NULL DEFAULT '' COMMENT 'GUID of module from which to import shared parameters',
     `manifest_path` varchar(255) NULL DEFAULT NULL COMMENT 'Path of manifest.json from the site root',
+    `body_source`   varchar(8) NOT NULL DEFAULT 'db' COMMENT 'file: run the bundled file',
     `version`     varchar(64)  NOT NULL DEFAULT '' COMMENT 'Version of the definition when the row was registered',
     `createdon`   int(11)      NOT NULL DEFAULT '0' COMMENT 'Unix time the row was created (0: unknown)',
     `editedon`    int(11)      NOT NULL DEFAULT '0' COMMENT 'Unix time a user last changed the row (0: unknown)',
@@ -289,6 +291,7 @@ CREATE TABLE IF NOT EXISTS `{PREFIX}site_snippets`
     `error_reporting` varchar(8) NOT NULL DEFAULT 'inherit' COMMENT 'PHP error level override',
     `moduleguid`  varchar(32)  NOT NULL DEFAULT '' COMMENT 'GUID of module from which to import shared parameters',
     `manifest_path` varchar(255) NULL DEFAULT NULL COMMENT 'Path of manifest.json from the site root',
+    `body_source`   varchar(8) NOT NULL DEFAULT 'db' COMMENT 'file: run the bundled file',
     `version`     varchar(64)  NOT NULL DEFAULT '' COMMENT 'Version of the definition when the row was registered',
     `createdon`   int(11)      NOT NULL DEFAULT '0' COMMENT 'Unix time the row was created (0: unknown)',
     `editedon`    int(11)      NOT NULL DEFAULT '0' COMMENT 'Unix time a user last changed the row (0: unknown)',
