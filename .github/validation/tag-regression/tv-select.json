@@ -2,7 +2,10 @@
   "description": "値が @SELECT のテンプレート変数を、出力ウィジェットと型の組み合わせで表示する。enable_bindings はスニペットでその要求の中だけ切り替える",
   "source": "#2569",
   "templates": {},
-  "chunks": {},
+  "chunks": {
+    "tagreg_sel_value": "<b>[+value+]</b>",
+    "tagreg_sel_fixed": "<b>fixed</b>"
+  },
   "snippets": {
     "tagreg_sel_bind": "evo()->config['enable_bindings'] = $on; return '[*' . $tv . '*]';"
   },
@@ -71,6 +74,30 @@
     },
     "tagreg_sel_choices": {
       "type": "checkbox"
+    },
+    "tagreg_sel_listboxlink": {
+      "type": "listbox-multiple",
+      "display": "hyperlink"
+    },
+    "tagreg_sel_listboxgrid": {
+      "type": "listbox-multiple",
+      "display": "datagrid"
+    },
+    "tagreg_sel_chunkvalue": {
+      "display": "custom_widget",
+      "display_params": "output=@CHUNK tagreg_sel_value"
+    },
+    "tagreg_sel_chunkfixed": {
+      "display": "custom_widget",
+      "display_params": "output=@CHUNK tagreg_sel_fixed"
+    },
+    "tagreg_sel_phpcount": {
+      "display": "custom_widget",
+      "display_params": "output=<?php return db()->count($value);"
+    },
+    "tagreg_sel_phprow": {
+      "display": "custom_widget",
+      "display_params": "output=<?php return implode(',', db()->getRow($value));"
     }
   },
   "settings": {},
@@ -815,6 +842,132 @@
       "expect": {
         "status": 200,
         "body": "<div class=\"gridwrap\"><div class=\"data-table\" data-table=\"tvtagreg_sel_datagrid\"><table><tbody>\n<tr><td>@Bindings is disabled.</td></tr>\n</tbody></table></div></div>"
+      }
+    },
+    {
+      "name": "listbox-hyperlink-cols",
+      "title": "listbox-multiple と hyperlink: 2 列の結果は名前と URL になる",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_listboxlink`]]",
+        "tv": {
+          "tagreg_sel_listboxlink": "@SELECT 'ab','cd' UNION ALL SELECT 'ef','gh'"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "<a href=\"cd\" title=\"ab\">ab</a><br /><a href=\"gh\" title=\"ef\">ef</a>"
+      }
+    },
+    {
+      "name": "listbox-datagrid-cols",
+      "title": "listbox-multiple と datagrid: 2 列の結果は表の列になる",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_listboxgrid`]]",
+        "tv": {
+          "tagreg_sel_listboxgrid": "@SELECT 'ab','cd' UNION ALL SELECT 'ef','gh'"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "<div class=\"gridwrap\"><div class=\"data-table\" data-table=\"tvtagreg_sel_listboxgrid\"><table><thead><tr><th scope=\"col\">ab</th><th scope=\"col\">cd</th></tr></thead>\n<tbody>\n<tr><td>ab</td><td>cd</td></tr>\n<tr><td>ef</td><td>gh</td></tr>\n</tbody></table></div></div>"
+      }
+    },
+    {
+      "name": "hyperlink-plain-named",
+      "title": "hyperlink: 名前==URL",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_hyperlink`]]",
+        "tv": {
+          "tagreg_sel_hyperlink": "name==https://example.com/"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "<a href=\"https://example.com/\" title=\"name\">name</a>"
+      }
+    },
+    {
+      "name": "hyperlink-plain-extra",
+      "title": "hyperlink: == が 2 つある値は、3 つめを使わない",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_hyperlink`]]",
+        "tv": {
+          "tagreg_sel_hyperlink": "a==b==c"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "<a href=\"b\" title=\"a\">a</a>"
+      }
+    },
+    {
+      "name": "hyperlink-plain-blank",
+      "title": "hyperlink: || の間の空の要素は出さない",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_hyperlink`]]",
+        "tv": {
+          "tagreg_sel_hyperlink": "one==/a||||two==/b||"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "<a href=\"/a\" title=\"one\">one</a><br /><a href=\"/b\" title=\"two\">two</a>"
+      }
+    },
+    {
+      "name": "custom-chunk-value",
+      "title": "custom_widget の @CHUNK: [+value+] に結果が入る",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_chunkvalue`]]",
+        "tv": {
+          "tagreg_sel_chunkvalue": "@SELECT 'ab','cd' UNION ALL SELECT 'ef','gh'"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "<b>ab cd||ef gh</b>"
+      }
+    },
+    {
+      "name": "custom-chunk-fixed",
+      "title": "custom_widget の @CHUNK: 値を使わないチャンク",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_chunkfixed`]]",
+        "tv": {
+          "tagreg_sel_chunkfixed": "@SELECT 'ab<c>'"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "<b>fixed</b>"
+      }
+    },
+    {
+      "name": "custom-php-count",
+      "title": "custom_widget の <?php は問い合わせの結果を受け取る",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_phpcount`]]",
+        "tv": {
+          "tagreg_sel_phpcount": "@SELECT 'ab' UNION ALL SELECT 'cd'"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "2"
+      }
+    },
+    {
+      "name": "custom-php-row",
+      "title": "custom_widget の <?php は結果の行を読める",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_phprow`]]",
+        "tv": {
+          "tagreg_sel_phprow": "@SELECT 'ab','cd' UNION ALL SELECT 'ef','gh'"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "ab,cd"
       }
     }
   ]
