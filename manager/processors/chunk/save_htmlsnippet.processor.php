@@ -78,6 +78,8 @@ $isNew = $mode === 'new';
 // 差し戻し先と、名前の重複から除く id（新規は 0）
 $formId = $isNew ? 0 : $id;
 
+$writesFile = manager()->requireElementFileInSync('chunk', $formId);
+
 // invoke OnBeforeChunkFormSave event
 $tmp = [
     'mode' => $isNew ? 'new' : 'upd',
@@ -133,4 +135,7 @@ $tmp = [
 evo()->invokeEvent('OnChunkFormSave', $tmp);
 
 evo()->clearCache();
+if ($writesFile) {
+    manager()->exportElementFile('chunk', $savedId);
+}
 EvoFormFlow::redirectAfterSave('chunk', $savedId, EvoFormFlow::postedAfterSave());

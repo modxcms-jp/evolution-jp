@@ -1,7 +1,7 @@
 <?php
 
 require_once __DIR__ . '/element_body.class.inc.php';
-require_once __DIR__ . '/element_manifest_writer.class.inc.php';
+require_once __DIR__ . '/element_file.class.inc.php';
 require_once __DIR__ . '/element_properties.class.inc.php';
 require_once __DIR__ . '/element_types.class.inc.php';
 require_once __DIR__ . '/field_row.class.inc.php';
@@ -33,14 +33,23 @@ final class EvoElementPropertiesForm
      * 作成日時・更新日時の行は、timestampRows() の条件（記録する種類の、保存済みの要素）で出す。どちらも無ければ空文字。
      *
      * @param string $type EvoElementTypes の種類
-     * @param array $row DB から読んだ要素の行（properties・manifest_path・version）
+     * @param array $row DB から読んだ要素の行（全部の列）。新規は空の配列
      */
     public static function render(string $type, array $row): string
     {
         $info = EvoElementProperties::inspect($row);
-        return self::metaRows($info, self::versionOf($info, $row))
+        $version = self::versionOf($info, $row);
+        // ファイルにも保存している要素は、識別子と中身の表示だけに manifest.json を使う
+        if (EvoElementFile::isMirrored($row)) {
+            try {
+                $info['manifest'] = EvoElementFile::manifest($info['path']);
+            } catch (EvoElementManifestException $e) {
+                // 読めないことは、ファイルへの保存の行が表示する
+            }
+        }
+        return self::metaRows($info, $version)
             . self::timestampRows($type, $row)
-            . self::generateRow($type, $row, $info);
+            . self::fileRow($type, $row, $info);
     }
 
     /**
@@ -68,28 +77,70 @@ final class EvoElementPropertiesForm
     }
 
     /**
-     * manifest.json を作るボタンの行。manifest.json とつながっていない既存の要素で、保存できる人にだけ出す
-     * （新規・読み取り専用・つながっている要素には出さない）。処理は manifest.json の生成（EvoElementManifestWriter、a=137）
+     * 「ファイルへの保存」の行。データベースだけ・同じ・内容が違うの 3 つの状態を出し、保存できる人にはボタンも出す。
+     * 新規の画面と、同梱・外から入れたスニペット・プラグイン・モジュール・テンプレート変数（assets/elements/ の外の
+     * manifest.json が読める行）には出さない。ボタンの処理は a=137、保存のときのチェックは ManagerAPI
      */
-    private static function generateRow(string $type, array $row, array $info): string
+    private static function fileRow(string $type, array $row, array $info): string
     {
         $definition = EvoElementTypes::get($type);
         $id = (int) ($row['id'] ?? 0);
-        if (!$definition || $id < 1 || $info['state'] === 'manifest' || manager()->isElementFormReadOnly($type)) {
+        if (!$definition || $id < 1) {
             return '';
         }
-        $path = EvoElementManifestWriter::relativePath($type, (string) ($row[$definition['name_field']] ?? ''), $id);
-        $help = sprintf(lang('element_manifest_generate_help'), $path);
-        if ($info['state'] === 'definitions') {
-            $help .= "\n" . lang('element_manifest_generate_definitions');
+        $mirrored = EvoElementFile::isMirrored($row);
+        $readOnly = manager()->isElementFormReadOnly($type);
+        if (!$mirrored) {
+            if ($readOnly || ($info['state'] === 'manifest' && !in_array($type, ['chunk', 'template'], true))) {
+                return '';
+            }
+            $path = EvoElementManifestWriter::relativePath($type, (string) ($row[$definition['name_field']] ?? ''), $id);
+            return self::fileFieldRow(
+                hsc(lang('element_file_none')) . ' ' . self::fileButton($type, $id, 'start'),
+                sprintf(lang('element_file_start_help'), dirname($path) . '/')
+            );
         }
-        $url = 'index.php?' . http_build_query(['a' => 137, 'element_type' => $type, 'id' => $id], '', '&');
+
+        $differences = EvoElementFile::differences($type, $row);
+        if (!$differences) {
+            $body = hsc(sprintf(lang('element_file_same'), dirname($info['path']) . '/'));
+            return self::fileFieldRow(
+                $body . ($readOnly ? '' : ' ' . self::fileButton($type, $id, 'stop', true)),
+                lang('element_file_same_help')
+            );
+        }
+        $body = '<span class="warning">'
+            . hsc(sprintf(lang('element_file_differs'), implode(lang('element_file_separator'), $differences)))
+            . '</span>';
+        if (!$readOnly) {
+            $body .= ' ' . self::fileButton($type, $id, 'import', true)
+                . ' ' . self::overwriteButton()
+                . ' ' . self::fileButton($type, $id, 'stop', true);
+        }
+        return self::fileFieldRow($body, lang('element_file_differs_help'));
+    }
+
+    private static function fileButton(string $type, int $id, string $op, bool $confirm = false): string
+    {
+        $url = 'index.php?' . http_build_query(['a' => 137, 'element_type' => $type, 'id' => $id, 'op' => $op], '', '&');
+        return '<input type="button" value="' . hsc(lang("element_file_{$op}")) . '" data-evo-post data-href="' . hsc($url) . '"'
+            . ($confirm ? ' data-evo-confirm="' . hsc(hsc(lang("confirm_element_file_{$op}"))) . '"' : '') . '>';
+    }
+
+    /** 「ファイルを上書きする」。確認のあと、この画面の保存としてフォームを送る（element-manifest-view.js） */
+    private static function overwriteButton(): string
+    {
+        return '<input type="button" value="' . hsc(lang('element_file_overwrite')) . '" data-element-file-overwrite'
+            . ' data-evo-confirm="' . hsc(hsc(lang('confirm_element_file_overwrite'))) . '">';
+    }
+
+    private static function fileFieldRow(string $body, string $help): string
+    {
         return EvoFieldRow::render([
-            'field' => 'manifest-generate',
-            'label' => hsc(lang('element_manifest_generate_label')),
-            'body' => '<input type="button" value="' . hsc(lang('element_manifest_generate')) . '" data-evo-post'
-                . ' data-href="' . hsc($url) . '" data-evo-confirm="' . hsc(lang('confirm_generate_manifest')) . '">',
-            'help' => nl2br(hsc($help)),
+            'field' => 'element-file',
+            'label' => hsc(lang('element_file_label')),
+            'body' => $body,
+            'help' => hsc($help),
         ]);
     }
 
@@ -240,7 +291,7 @@ final class EvoElementPropertiesForm
             return $none;
         }
 
-        // manifest.json の無い要素は、「削除」を付けた定義の行を、定義ごと（値も）消す
+        // 定義を DB に持つ要素は、「削除」を付けた定義の行を、定義ごと（値も）消す
         $definitions = $info['definitions'];
         $remove = self::postedArray('prop_remove');
         if ($info['state'] === 'definitions') {
@@ -272,7 +323,7 @@ final class EvoElementPropertiesForm
             return ['properties' => null, 'errors' => $messages];
         }
         $keptDefinitions = $info['state'] === 'definitions' ? $definitions : null;
-        // manifest.json とつながっている要素の定義は manifest.json が決める。貼り付けは、つながっていない要素（manifest_path が空）だけ
+        // 同梱・外から入れた要素の定義は manifest.json が決める。貼り付けは、定義を DB に持つサイトの要素だけ
         $pasted = $info['state'] === 'manifest' ? [] : EvoElementProperties::definitionsFromLegacy(self::pastedLegacy());
         if ($pasted) {
             // 貼り付けた DocBlock の @properties が定義になる。同じ画面で送られた値は、新しい定義の既定値と違うものだけ残す

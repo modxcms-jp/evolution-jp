@@ -440,6 +440,20 @@ final class EvoElementInstaller
         return $update;
     }
 
+    /**
+     * チャンクとテンプレートは DB の本体で動くので、上書きしてもファイルへの保存は続ける（内容が違う状態になる）
+     *
+     * @param array<string, mixed> $fields 上書きする列
+     * @return array<string, mixed>
+     */
+    private static function keepMirror(array $fields, array $row): array
+    {
+        if (EvoElementManifest::isSitePath((string) ($row['manifest_path'] ?? ''))) {
+            unset($fields['manifest_path']);
+        }
+        return $fields;
+    }
+
     /** DB の行の本体が、サイトで手直しされた同梱の要素か */
     private static function isModified(EvoElementManifest $manifest, array $row): bool
     {
@@ -481,6 +495,7 @@ final class EvoElementInstaller
         if (!$row) {
             return self::result('installed', $this->insertElement('template', $fields + $this->newRowCategory($manifest) + ['templatename' => $name]));
         }
+        $fields = self::keepMirror($fields, $row);
         $this->update($fields, 'site_templates', sprintf("templatename='%s'", db()->escape($name)));
         return self::result('upgraded', $row['id']);
     }
@@ -539,6 +554,7 @@ final class EvoElementInstaller
             return self::result('installed', $this->insertElement('chunk', $fields + $this->newRowCategory($manifest)));
         }
         if ($manifest->upgrade()) {
+            $fields = self::keepMirror($fields, $row);
             $this->update($fields, 'site_htmlsnippets', sprintf("name='%s'", db()->escape($name)));
             return self::result('upgraded', $row['id']);
         }

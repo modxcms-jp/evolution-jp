@@ -79,11 +79,12 @@ final class EvoElementManifest
     }
 
     /**
-     * ファイルから読む。$relativePath はサイトのルートからの相対パス（assets/ で始まり /manifest.json で終わる）
+     * ファイルから読む。$relativePath はサイトのルートからの相対パス（assets/ で始まり /manifest.json で終わる）。
+     * $checkFile が偽なら、file の指す本体のファイルがあるかは確かめない（body() は null）
      *
      * @throws EvoElementManifestException
      */
-    public static function fromFile(string $relativePath, ?string $basePath = null): self
+    public static function fromFile(string $relativePath, ?string $basePath = null, bool $checkFile = true): self
     {
         $fail = static function (string $message) use ($relativePath): EvoElementManifestException {
             return new EvoElementManifestException([['path' => '', 'message' => $message]], $relativePath);
@@ -126,7 +127,7 @@ final class EvoElementManifest
         }
         $data = json_decode($raw, true);
 
-        $manifest = self::build($forSchema, $data, $relativePath, dirname($full));
+        $manifest = self::build($forSchema, $data, $relativePath, $checkFile ? dirname($full) : null);
         $manifest->source = $raw;
         return $manifest;
     }

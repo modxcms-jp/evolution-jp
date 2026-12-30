@@ -298,6 +298,43 @@ class ManagerAPI
     }
 
     /**
+     * 保存の処理が、書き始める前に呼ぶ。ファイルにも保存している要素で、ファイルと DB の内容が違うときは、
+     * 「ファイルを上書きして保存する」のチェックが無ければ入力を残して編集画面へ戻す（戻らない）
+     *
+     * @param int $id 編集する行の id（新規は 0）
+     * @return bool 保存のあとに exportElementFile() を呼ぶか
+     */
+    public function requireElementFileInSync(string $type, int $id): bool
+    {
+        if (!$id) {
+            return false;
+        }
+        require_once MODX_CORE_PATH . 'element_file.class.inc.php';
+        $row = db()->table(EvoElementTypes::get($type)['table'])->where('id', $id)->first();
+        if (!$row || !EvoElementFile::isMirrored($row)) {
+            return false;
+        }
+        if (!post_boolvar('element_file_overwrite') && EvoElementFile::differences($type, $row)) {
+            $this->redirectToElementForm(lang('element_file_save_refused'), $type, $id);
+        }
+        return true;
+    }
+
+    /** 保存の処理が、DB への保存と保存後のイベントのあとに呼ぶ。ファイルに書けなくても保存は取り消さず、ダイアログで知らせる */
+    public function exportElementFile(string $type, int $id): void
+    {
+        require_once MODX_CORE_PATH . 'element_file.class.inc.php';
+        try {
+            EvoElementFile::export($type, $id);
+        } catch (EvoElementManifestWriteException $e) {
+            $this->noticeDialog(
+                nl2br(hsc(sprintf(lang('element_file_save_failed'), $e->userMessage()))),
+                lang('notice_element_file_failed_title')
+            );
+        }
+    }
+
+    /**
      * 要素の保存を中断し、入力を残して新規・編集の画面へ差し戻して終了する。
      * 入力は差し戻し先の画面の番号で残す（新規は new、編集は edit + id）。
      * 編集画面側は restoreElementFormValues() が id の一致を確かめて読む。
@@ -1021,6 +1058,11 @@ class ManagerAPI
         }
 
         $row = array_intersect_key($source, array_flip($def['copy_fields']));
+        // 2 つの要素が同じファイルを使わないように、ファイルへの保存は写さない
+        require_once MODX_CORE_PATH . 'element_manifest.class.inc.php';
+        if (EvoElementManifest::isSitePath((string) ($row['manifest_path'] ?? ''))) {
+            $row['manifest_path'] = '';
+        }
         $nameField = $def['name_field'];
         $row[$nameField] = str_replace('[+title+]', $source[$nameField], lang('duplicate_title_string'));
         if (isset($def['guid_field'])) {

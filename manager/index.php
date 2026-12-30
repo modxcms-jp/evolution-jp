@@ -567,7 +567,7 @@ switch (manager()->action) {
         include_once($action_path . 'report/login_history.static.php');
         break;
     case 137: // generate manifest.json of an element
-        include_once($prc_path . 'element/generate_manifest.processor.php');
+        include_once($prc_path . 'element/element_file.processor.php');
         break;
     case 153: // 同梱の要素の本体の、ファイルと DB の切り替え
         include_once($prc_path . 'element/element_body.processor.php');

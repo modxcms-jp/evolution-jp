@@ -1,12 +1,11 @@
 <?php
 
-require_once __DIR__ . '/element_body.class.inc.php';
 require_once __DIR__ . '/element_manifest.class.inc.php';
 require_once __DIR__ . '/element_properties.class.inc.php';
 require_once __DIR__ . '/element_types.class.inc.php';
 
 /**
- * manifest.json を生成できなかったこと。$key は言語ファイルのキー（notice_manifest_error_ の後ろ）、$args は文に差し込む値。
+ * 要素のファイル（manifest.json と本体）の操作ができなかったこと。$key は言語ファイルのキー（notice_manifest_error_ の後ろ）、$args は文に差し込む値。
  * $level はログの種類（2: 利用者が直せるもの、3: ファイル・DB の失敗）
  */
 final class EvoElementManifestWriteException extends RuntimeException
@@ -53,17 +52,34 @@ final class EvoElementManifestWriteException extends RuntimeException
 }
 
 /**
- * DB にしかない要素（管理画面で作ったもの）から manifest.json を作り、要素とつなぐ。
- * 仕様は assets/docs/element-manifest.md の「管理画面からの生成」
+ * サイトの要素の manifest.json の組み立てと、assets/ の下のファイルの置き換え。
+ * 仕様は assets/docs/element-manifest.md の「ファイルへの保存」
  *
- * 書く先は assets/elements/<種類>/<ディレクトリ名>/manifest.json。既にそのファイルがあれば、正しい manifest.json で
- * 種類と名前が同じときだけ書かずにつなぐ（違う・壊れているときは何も変えない）。
- * 中身を組み立てる部分（compose()）は DB を使わず、generate() が DB と、ファイルの読み書きを受け持つ
+ * 組み立て（compose()・prepare()・merge()）は DB を使わない。要素の行とファイルの行き来は EvoElementFile が受け持つ
  */
 final class EvoElementManifestWriter
 {
     /** manifest.json を生成する置き場所（サイトのルートからの相対パス） */
     public const BASE_DIRECTORY = EvoElementManifest::SITE_DIRECTORY;
+
+    /** manifest.json を書くたびに DB から書き、比べも読み込みもしないキー（name は、ファイルにあれば残す） */
+    public const HEADER_KEYS = ['schemaVersion', 'name', 'type', 'elementName', 'file', 'guid'];
+
+    /** DB と行き来するキー（比べる・読み込む・書く）。本体のファイルのほかは、この一覧だけが対象 */
+    public const EXCHANGE_KEYS = [
+        'version', 'description', 'category', 'properties', 'events', 'sharedParams',
+        'caption', 'inputType', 'inputOptions', 'default', 'outputWidget', 'outputWidgetParams', 'templateAssignments',
+    ];
+
+    /** テンプレート変数のキー => DB の列 */
+    public const TV_COLUMNS = [
+        'caption' => 'caption',
+        'inputType' => 'type',
+        'inputOptions' => 'elements',
+        'default' => 'default_text',
+        'outputWidget' => 'display',
+        'outputWidgetParams' => 'display_params',
+    ];
 
     /** ディレクトリ名に使える要素の名前 */
     private const DIRECTORY_NAME_PATTERN = '/\A[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\z/';
@@ -87,10 +103,8 @@ final class EvoElementManifestWriter
     /**
      * 生成する manifest.json の中身（manifest.json と同じ形の配列）を作る。DB には触れない。
      *
-     * $definitions は、今の要素の定義（EvoElementProperties::inspect() の definitions）。
-     * 既定値（default）は、空（''・[]）のものだけ書く。manifest.json は assets/ の下に置かれ、Web から読めるので、
-     * サイトの値（もとは設定値だった既定値を含む）を入れない。サイトの値は prepare() が DB の values に残す。
-     * 空の default は、秘密にならず、保存のときに「空の欄は未設定」で消える値を守るために書く（prepare() が決める）。
+     * $definitions は、要素の定義。既定値もそのまま書く。manifest.json は assets/ の下に置かれ、Web から読めるので、
+     * DB の定義にサイトの値が入らないようにする（つなぐときに prepare() が values へ移す）。
      * $related は、DB の関連テーブルから読んだ category（名前）・events（イベント名）・templates（テンプレートの名前）。
      * 名前の形に合わない定義があれば、黙って捨てずに EvoElementManifestWriteException（bad_property_names）にする
      *
@@ -115,6 +129,9 @@ final class EvoElementManifestWriter
             'type' => $type,
             'elementName' => $name,
         ];
+        if ($typeDefinition['manifest']['body_field'] !== null) {
+            $data['file'] = "{$type}.php";
+        }
         $version = EvoElementManifest::normalizeVersion((string) ($row['version'] ?? ''));
         if ($version !== '') {
             $data['version'] = $version;
@@ -158,16 +175,8 @@ final class EvoElementManifestWriter
      */
     private static function tvFields(array $row, array $templates): array
     {
-        $map = [
-            'caption' => 'caption',
-            'inputType' => 'type',
-            'inputOptions' => 'elements',
-            'default' => 'default_text',
-            'outputWidget' => 'display',
-            'outputWidgetParams' => 'display_params',
-        ];
         $fields = [];
-        foreach ($map as $key => $column) {
+        foreach (self::TV_COLUMNS as $key => $column) {
             $value = (string) ($row[$column] ?? '');
             if ($value !== '') {
                 $fields[$key] = $value;
@@ -180,7 +189,7 @@ final class EvoElementManifestWriter
     }
 
     /**
-     * プロパティの定義を manifest.json の形にする（default は空のものだけ書く）
+     * プロパティの定義を manifest.json の形にする
      *
      * @param array<string, array> $definitions
      * @return array<string, array>
@@ -209,10 +218,10 @@ final class EvoElementManifestWriter
             if ($normal['options']) {
                 $out['options'] = $normal['options'];
             }
-            if (array_key_exists('default', $normal) && ($normal['default'] === '' || $normal['default'] === [])) {
+            if (array_key_exists('default', $normal)) {
                 $out['default'] = $normal['default'];
             }
-            if (isset($normal['placeholder']) && !array_key_exists('default', $out)) {
+            if (isset($normal['placeholder'])) {
                 $out['placeholder'] = $normal['placeholder'];
             }
             if (isset($normal['group'])) {
@@ -281,135 +290,36 @@ final class EvoElementManifestWriter
     }
 
     /**
-     * 要素の manifest.json を生成し、要素とつなぐ（つないだ manifest_path と、定義を外した properties を DB に書く）。
+     * 元の manifest.json の内容に、DB から組み立てた内容を重ねる。キーの順は元のままで、見出しと行き来するキーは
+     * $composed の値にし（$composed に無い行き来するキーは削除）、ほかのキーは残す。name は元にあれば残す
      *
-     * 失敗したときは EvoElementManifestWriteException を投げる。ログ（evo()->logEvent()）は成功も失敗もここで残し、
-     * 成功したときだけキャッシュを消す。呼び出し側は権限（canSaveElement）を確かめてから呼ぶ
-     *
-     * @return array{path: string, created: bool} created が偽なら、ある manifest.json に書かずにつないだ
-     * @throws EvoElementManifestWriteException
+     * @param array<string, mixed> $existing
+     * @param array<string, mixed> $composed
+     * @return array<string, mixed>
      */
-    public static function generate(string $type, int $id): array
+    public static function merge(array $existing, array $composed): array
     {
-        $context = ['type' => $type, 'id' => $id];
-        try {
-            $result = self::run($type, $id, $context);
-        } catch (EvoElementManifestWriteException $e) {
-            evo()->logEvent(0, $e->level(), 'Could not generate manifest.json: ' . $e->key(), 'Element manifest', $context + [
-                'reason' => $e->key(),
-                'args' => $e->args(),
-            ]);
-            throw $e;
-        }
-        evo()->logEvent(0, 1, $result['created'] ? 'Generated manifest.json' : 'Linked an existing manifest.json', 'Element manifest', $context + [
-            'path' => $result['path'],
-        ]);
-        evo()->clearCache();
-        return $result;
-    }
-
-    /**
-     * @param array<string, mixed> $context 失敗のログに足す値（path を入れる）
-     * @return array{path: string, created: bool}
-     * @throws EvoElementManifestWriteException
-     */
-    private static function run(string $type, int $id, array &$context): array
-    {
-        $typeDefinition = EvoElementTypes::get($type);
-        if (!$typeDefinition || $id < 1) {
-            throw new EvoElementManifestWriteException('not_found');
-        }
-        $table = $typeDefinition['table'];
-        $row = db()->getRow(db()->select('*', "[+prefix+]{$table}", where('id', '=', (int) $id)));
-        if (!$row) {
-            throw new EvoElementManifestWriteException('not_found');
-        }
-        $name = (string) $row[$typeDefinition['name_field']];
-        $relative = self::relativePath($type, $name, $id);
-        $context['path'] = $relative;
-
-        $info = EvoElementProperties::inspect($row);
-        if ($info['state'] === 'manifest') {
-            throw new EvoElementManifestWriteException('already_linked', [$info['path']]);
-        }
-        // つながった先のファイルがあるのに読めないとき。直さずに上書きすると、壊れたファイルの中身が失われる
-        $linked = (string) $info['path'];
-        if ($info['state'] === 'manifest_error' && EvoElementManifest::isValidPath($linked) && is_file(self::base() . $linked)) {
-            throw new EvoElementManifestWriteException('broken_existing', [$linked, self::reasons($info['errors'])]);
-        }
-
-        $created = false;
-        $keep = null;
-        if (is_file(self::base() . $relative) || is_link(self::base() . $relative)) {
-            // すでにある manifest.json につなぐ（サイトが置いたものか、前に生成したもの）。値は、その定義の既定値と同じものを未設定にする
-            $manifest = self::checkExisting($relative, $type, $name);
-            if (array_key_exists('properties', $row)) {
-                $keep = EvoElementProperties::adaptValues((string) $row['properties'], $manifest->properties());
+        $replaced = array_diff(array_merge(self::HEADER_KEYS, self::EXCHANGE_KEYS), ['name']);
+        $merged = [];
+        foreach ($existing as $key => $value) {
+            if (!in_array($key, $replaced, true)) {
+                $merged[$key] = $value;
+            } elseif (array_key_exists($key, $composed)) {
+                $merged[$key] = $composed[$key];
             }
-        } else {
-            $prepared = self::prepare($info['definitions'], $info['values']);
-            $keep = $prepared['keep'];
-            $data = self::composeFromDb($type, $id, $row, $prepared['definitions']);
-            self::write($relative, $data, $type, $name, $info, $keep);
-            $created = true;
         }
-        $fields = ['manifest_path' => $relative] + EvoElementTypes::stampFields($type, false);
-        // 同梱のファイルを失った行をつなぎ直すと、つないだ manifest.json に file は無いので、本体の列を実行する
-        if (EvoElementBody::isFileRow($row)) {
-            $fields['body_source'] = EvoElementBody::SOURCE_DB;
-        }
-        // properties の列を持つのはスニペット・プラグイン・モジュールだけ
-        if ($keep !== null && array_key_exists('properties', $row)) {
-            $fields['properties'] = EvoElementProperties::encode($keep, null);
-        }
-        // 失敗すると DBAPI が処理を止める（既存の保存と同じ）。そのときファイルは残り、もう一度押すとつなぐ
-        db()->update(db()->escape($fields), "[+prefix+]{$table}", where('id', '=', (int) $id));
-        return ['path' => $relative, 'created' => $created];
-    }
-
-    /** サイトのルート（末尾の / 付き） */
-    private static function base(): string
-    {
-        return rtrim(MODX_BASE_PATH, '/') . '/';
-    }
-
-    /** 読めない理由を 1 つの文字列にする */
-    private static function reasons(array $errors): string
-    {
-        $reasons = [];
-        foreach ($errors as $error) {
-            $reasons[] = (($error['path'] ?? '') !== '' ? $error['path'] . ' ' : '') . ($error['message'] ?? '');
-        }
-        return implode(' / ', $reasons);
-    }
-
-    /**
-     * 既にある書く先のファイルが、この要素の正しい manifest.json か確かめて返す。違えば何も変えずに例外
-     *
-     * @throws EvoElementManifestWriteException
-     */
-    private static function checkExisting(string $relative, string $type, string $name): EvoElementManifest
-    {
-        try {
-            $existing = EvoElementManifest::fromFile($relative);
-        } catch (EvoElementManifestException $e) {
-            throw new EvoElementManifestWriteException('broken_existing', [$relative, self::reasons($e->errors())]);
-        }
-        if ($existing->type() !== $type || $existing->elementName() !== $name) {
-            throw new EvoElementManifestWriteException('other_element', [$relative]);
-        }
-        return $existing;
+        return $merged + $composed;
     }
 
     /**
      * DB から関連の値を読んで、manifest.json の中身を作る
      *
      * @param array<string, mixed> $row
-     * @param array<string, array> $definitions prepare() の definitions
+     * @param array<string, array> $definitions
      * @return array<string, mixed>
      * @throws EvoElementManifestWriteException
      */
-    private static function composeFromDb(string $type, int $id, array $row, array $definitions): array
+    public static function composeFromDb(string $type, int $id, array $row, array $definitions): array
     {
         $related = ['category' => '', 'events' => [], 'templates' => []];
         if ((int) ($row['category'] ?? 0) > 0) {
@@ -442,6 +352,12 @@ final class EvoElementManifestWriter
         return self::compose($type, $id, $row, $definitions, $related);
     }
 
+    /** サイトのルート（末尾の / 付き） */
+    private static function base(): string
+    {
+        return rtrim(MODX_BASE_PATH, '/') . '/';
+    }
+
     /**
      * $directory（まだ無くてもよい）が、$base の assets/ の実体の中にあるか。
      * すでにある一番近い祖先の realpath() で比べる（fromFile() と同じ比べ方）。リンクが切れていれば外とみなす
@@ -468,22 +384,54 @@ final class EvoElementManifestWriter
     }
 
     /**
+     * replaceFile() で置き換えてよいか確かめる（何も書かない）。複数のファイルを書く前に、全部を確かめておける
+     *
+     * @throws EvoElementManifestWriteException assets/ の外か、フォルダーの外を指すリンクか、書き込めないファイルのとき
+     */
+    public static function assertReplaceable(string $relative, ?string $basePath = null): void
+    {
+        $base = $basePath === null ? self::base() : rtrim($basePath, '/') . '/';
+        $target = $base . $relative;
+        // リンクを通して assets/ の外へ書かない（file-storage.md の決まり 4）
+        if (!self::isInsideAssets($base, dirname($target))) {
+            throw new EvoElementManifestWriteException('outside_assets', [dirname($relative)], 3);
+        }
+        if (is_link($target)) {
+            $real = realpath($target);
+            if ($real === false || strpos($real, realpath(dirname($target)) . DIRECTORY_SEPARATOR) !== 0) {
+                throw new EvoElementManifestWriteException('outside_assets', [$relative], 3);
+            }
+        }
+        // rename() は読み取り専用のファイルも置き換えるので、先に確かめる
+        if (is_file($target) && !is_writable($target)) {
+            throw new EvoElementManifestWriteException('not_writable', [$relative], 3);
+        }
+    }
+
+    /**
      * assets/ の下のファイルを書く。一時ファイルに書いてから rename() で置き換える。ディレクトリは無ければ作る。
      * 元のファイルがあれば、パーミッションを引き継ぐ（FTP や git と共同で編集していても、書き換えられなくならないように）。
+     * 新しく作るディレクトリとファイルは、設定のパーミッションにする（$basePath を指定するのはテストだけ）。
      * $relative の形（.. を含まないことなど）は呼び出し側が確かめる
      *
-     * @throws EvoElementManifestWriteException assets/ の外を指すリンクか、書けないとき
+     * @throws EvoElementManifestWriteException assertReplaceable() が断るか、書けないとき
      */
     public static function replaceFile(string $relative, string $contents, ?string $basePath = null): void
     {
+        self::assertReplaceable($relative, $basePath);
         $base = $basePath === null ? self::base() : rtrim($basePath, '/') . '/';
         $directory = $base . dirname($relative);
-        // リンクを通して assets/ の外へ書かない（file-storage.md の決まり 4）。作る前に、あるところまでで確かめ、作ったあとにも確かめる
-        if (!self::isInsideAssets($base, $directory)) {
-            throw new EvoElementManifestWriteException('outside_assets', [dirname($relative)], 3);
+        $missing = [];
+        for ($path = $directory; !is_dir($path) && dirname($path) !== $path; $path = dirname($path)) {
+            $missing[] = $path;
         }
         if (!is_dir($directory) && !@mkdir($directory, 0755, true) && !is_dir($directory)) {
             throw new EvoElementManifestWriteException('not_writable', [dirname($relative)], 3);
+        }
+        if ($basePath === null) {
+            foreach (array_reverse($missing) as $created) {
+                @chmod($created, evo()->newFolderPermissions());
+            }
         }
         if (!self::isInsideAssets($base, $directory)) {
             throw new EvoElementManifestWriteException('outside_assets', [dirname($relative)], 3);
@@ -500,6 +448,8 @@ final class EvoElementManifestWriter
         $permissions = @fileperms($base . $relative);
         if ($permissions !== false) {
             @chmod($temporary, $permissions & 0777);
+        } elseif ($basePath === null) {
+            @chmod($temporary, evo()->newFilePermissions());
         }
         if (!@rename($temporary, $base . $relative)) {
             @unlink($temporary);
@@ -507,53 +457,13 @@ final class EvoElementManifestWriter
         }
     }
 
-    /**
-     * manifest.json を書く。一時ファイルに書いてから rename() で置き換え、書いたあと読み直して確かめる。
-     * 書く前に、組み立てた中身を検証し、DB に書く値（$keep）と組み立てた定義で、実行時の値が今と同じになることも確かめる
-     * （違えば何も書かない）。書く先のディレクトリが assets/ の外を指すリンクでないことも、書く前に確かめる
-     *
-     * @param array<string, mixed> $data
-     * @param array<string, mixed> $info EvoElementProperties::inspect() の戻り値
-     * @param array<string, mixed> $keep DB の values に書く値
-     * @throws EvoElementManifestWriteException
-     */
-    private static function write(string $relative, array $data, string $type, string $name, array $info, array $keep): void
+    /** manifest.json を読めない理由を 1 つの文字列にする */
+    public static function reasons(array $errors): string
     {
-        try {
-            $manifest = EvoElementManifest::fromArray($data, $relative);
-        } catch (EvoElementManifestException $e) {
-            throw new EvoElementManifestWriteException('invalid', [self::reasons($e->errors())]);
+        $reasons = [];
+        foreach ($errors as $error) {
+            $reasons[] = (($error['path'] ?? '') !== '' ? $error['path'] . ' ' : '') . ($error['message'] ?? '');
         }
-        if (in_array($info['state'], ['none', 'definitions'], true)) {
-            $before = EvoElementProperties::effective($info['definitions'], $info['values']);
-            // 実際に保存される形（DB の列に書いて読み直したもの）で比べる
-            $after = EvoElementProperties::effective(
-                $manifest->properties(),
-                EvoElementProperties::decode(EvoElementProperties::encode($keep, null))['values']
-            );
-            ksort($before);
-            ksort($after);
-            if ($before !== $after) {
-                throw new EvoElementManifestWriteException('verify_before', [], 3);
-            }
-        }
-
-        $json = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-        if ($json === false) {
-            throw new EvoElementManifestWriteException('invalid', [json_last_error_msg()]);
-        }
-        $json .= "\n";
-
-        self::replaceFile($relative, $json);
-        EvoElementProperties::forgetManifests();
-
-        try {
-            $written = EvoElementManifest::fromFile($relative);
-        } catch (EvoElementManifestException $e) {
-            throw new EvoElementManifestWriteException('unreadable_after_write', [$relative, self::reasons($e->errors())], 3);
-        }
-        if ($written->type() !== $type || $written->elementName() !== $name) {
-            throw new EvoElementManifestWriteException('verify_failed', [$relative], 3);
-        }
+        return implode(' / ', $reasons);
     }
 }

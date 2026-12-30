@@ -36,6 +36,8 @@ $isNew = $mode === 'new';
 // 差し戻し先と、名前の重複から除く id（新規は 0）
 $formId = $isNew ? 0 : $id;
 
+$writesFile = manager()->requireElementFileInSync('tmplvar', $formId);
+
 // invoke OnBeforeTVFormSave event
 $tmp = [
     'mode' => $isNew ? 'new' : 'upd',
@@ -106,6 +108,9 @@ $tmp = [
 evo()->invokeEvent('OnTVFormSave', $tmp);
 
 evo()->clearCache();
+if ($writesFile) {
+    manager()->exportElementFile('tmplvar', $savedId);
+}
 EvoFormFlow::redirectAfterSave('tmplvar', $savedId, EvoFormFlow::postedAfterSave());
 
 function saveTemplateAccess($id)

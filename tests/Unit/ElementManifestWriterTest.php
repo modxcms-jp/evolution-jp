@@ -38,7 +38,7 @@ final class ElementManifestWriterTest extends TestCase
         $this->assertTrue(EvoElementManifest::isValidPath(EvoElementManifestWriter::relativePath('plugin', 'x', 1)));
     }
 
-    public function testSnippetWritesDefinitionsWithoutDefaults(): void
+    public function testSnippetWritesDefinitionsWithTheirDefaults(): void
     {
         $definitions = [
             'depth' => ['label' => 'Depth', 'type' => 'integer', 'default' => 1],
@@ -53,18 +53,16 @@ final class ElementManifestWriterTest extends TestCase
         $this->assertSame('local/Foo', $data['name']);
         $this->assertSame('1.2.0', $data['version']);
         $this->assertSame('Tools', $data['category']);
-        // サイトの値が入りうる default は 1 つも書かない（manifest.json は Web から読める）
-        foreach ($data['properties'] as $property) {
-            $this->assertArrayNotHasKey('default', $property);
-        }
+        $this->assertSame('snippet.php', $data['file']);
+        // 定義の default はそのまま書く（サイトの値は、つなぐときに prepare() が values へ移す）
+        $this->assertSame(1, $data['properties']['depth']['default']);
+        $this->assertSame(['x'], $data['properties']['tags']['default']);
         $this->assertSame('none', $data['properties']['tpl']['placeholder']);
         $this->assertSame('View', $data['properties']['mode']['group']);
         $this->assertTrue($data['properties']['mode']['required']);
         $this->assertSame(['a', 'b'], $data['properties']['mode']['options']);
         $this->assertSame('integer', $data['properties']['depth']['type']);
-        // default の無い list・required も、そのまま正しい manifest.json になる
-        $manifest = EvoElementManifest::fromArray($data, 'assets/elements/snippet/Foo/manifest.json');
-        $this->assertSame([], EvoElementProperties::effective($manifest->properties(), []));
+        EvoElementManifest::fromArray($data, 'assets/elements/snippet/Foo/manifest.json');
     }
 
     public function testPrepareKeepsSiteValuesInDbAndRuntimeValuesUnchanged(): void
@@ -263,7 +261,7 @@ final class ElementManifestWriterTest extends TestCase
         );
         $this->assertSame('abc123', $data['guid']);
         $this->assertTrue($data['sharedParams']);
-        $this->assertArrayNotHasKey('default', $data['properties']['x']);
+        $this->assertSame('y', $data['properties']['x']['default']);
         EvoElementManifest::fromArray($data, 'assets/elements/module/Mod/manifest.json');
 
         $none = EvoElementManifestWriter::compose('module', 4, ['name' => 'Mod', 'guid' => '', 'enable_sharedparams' => '0'], []);
@@ -291,7 +289,7 @@ final class ElementManifestWriterTest extends TestCase
     public function testChunkAndTemplateHaveNoTypeSpecificKeys(): void
     {
         $chunk = EvoElementManifestWriter::compose('chunk', 1, ['name' => 'footer', 'description' => 'Footer'], []);
-        $this->assertSame(['schemaVersion', 'name', 'type', 'elementName', 'description'], array_keys($chunk));
+        $this->assertSame(['schemaVersion', 'name', 'type', 'elementName', 'file', 'description'], array_keys($chunk));
         $template = EvoElementManifestWriter::compose('template', 2, ['templatename' => 'Main'], []);
         $this->assertSame('Main', $template['elementName']);
         EvoElementManifest::fromArray($template, 'assets/elements/template/Main/manifest.json');

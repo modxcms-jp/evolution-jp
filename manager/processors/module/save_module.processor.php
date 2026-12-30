@@ -40,6 +40,8 @@ $createdon = $editedon = time();
 $isNew = $mode === 'new';
 $writesBody = manager()->elementBodyIsSaved('module', $isNew ? 0 : $id);
 
+$writesFile = manager()->requireElementFileInSync('module', $isNew ? 0 : $id);
+
 // invoke OnBeforeModFormSave event
 $eventParams = [
     'mode' => $isNew ? 'new' : 'upd',
@@ -111,6 +113,9 @@ evo()->invokeEvent('OnModFormSave', $eventParams);
 // キャッシュを削除するのは、設定の共有を使うモジュールだけ
 if ($enable_sharedparams !== 0) {
     evo()->clearCache();
+}
+if ($writesFile) {
+    manager()->exportElementFile('module', $savedId);
 }
 EvoFormFlow::redirectAfterSave(
     'module',

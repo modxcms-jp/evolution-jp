@@ -1,5 +1,6 @@
 <?php
 
+require_once __DIR__ . '/element_manifest.class.inc.php';
 require_once __DIR__ . '/element_types.class.inc.php';
 require_once __DIR__ . '/db_tables.class.inc.php';
 
@@ -91,14 +92,15 @@ final class EvoElementTrash
      * 同じ ID で元の表へ戻し、ゴミ箱から消す。
      * 相手が元の表にもゴミ箱にも無い関連の行は戻さずに数える（skipped）。
      * カテゴリーが無くなっていればカテゴリーなし（0）で、親が完全に消えていれば親なし（0）で戻す（detached）。
+     * 同じファイルにも保存している行がほかにあれば、ファイルへの保存を外して戻す（unlinked）。
      * 親がゴミ箱にあるものは戻さない
      *
-     * @return array{ok: bool, error: string, type: string, id: int, name: string, skipped: int, detached: bool}
+     * @return array{ok: bool, error: string, type: string, id: int, name: string, skipped: int, detached: bool, unlinked: bool}
      *         error は戻せない理由の文（エスケープ前。戻せたら空文字）
      */
     public static function restore(int $trashId): array
     {
-        $result = ['ok' => false, 'error' => '', 'type' => '', 'id' => 0, 'name' => '', 'skipped' => 0, 'detached' => false];
+        $result = ['ok' => false, 'error' => '', 'type' => '', 'id' => 0, 'name' => '', 'skipped' => 0, 'detached' => false, 'unlinked' => false];
 
         $restored = self::transaction("Failed to restore the trash entry {$trashId}", static function () use ($trashId, $result) {
             $trash = db()->getFullTableName('element_trash');
@@ -122,6 +124,11 @@ final class EvoElementTrash
             if ($parent && !self::rowExists($definition['table'], $parent)) {
                 $row[$definition['parent_field']] = 0;
                 $result['detached'] = true;
+            }
+            $path = (string) ($row['manifest_path'] ?? '');
+            if (EvoElementManifest::isSitePath($path) && self::manifestPathInUse($definition['table'], $path)) {
+                $row['manifest_path'] = '';
+                $result['unlinked'] = true;
             }
             self::insert(db()->getFullTableName($definition['table']), [$row]);
 
@@ -500,6 +507,15 @@ final class EvoElementTrash
         $field = $definition['parent_field'] ?? null;
         $parent = $field === null ? 0 : (int) ($row[$field] ?? 0);
         return $parent === (int) $row['id'] ? 0 : $parent;
+    }
+
+    private static function manifestPathInUse(string $table, string $path): bool
+    {
+        return (bool) db()->getRow(self::run(sprintf(
+            "SELECT id FROM %s WHERE manifest_path='%s' LIMIT 1",
+            db()->getFullTableName($table),
+            db()->escape($path)
+        )));
     }
 
     private static function rowExists(string $table, int $id): bool

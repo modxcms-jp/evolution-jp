@@ -35,6 +35,8 @@ $field['parent'] = post_intvar('parent');
 $isNew = $mode === 'new';
 $formId = $isNew ? 0 : $id;
 
+$writesFile = manager()->requireElementFileInSync('template', $formId);
+
 // invoke OnBeforeTempFormSave event
 $tmp = [
     'mode' => $isNew ? 'new' : 'upd',
@@ -77,4 +79,7 @@ $tmp = [
 evo()->invokeEvent('OnTempFormSave', $tmp);
 
 evo()->clearCache();
+if ($writesFile) {
+    manager()->exportElementFile('template', $savedId);
+}
 EvoFormFlow::redirectAfterSave('template', $savedId, EvoFormFlow::postedAfterSave());

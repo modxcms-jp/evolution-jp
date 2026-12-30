@@ -62,6 +62,8 @@ if ($propertiesForm['errors']) {
     manager()->redirectToElementForm(implode("\n", $propertiesForm['errors']), 'snippet', $formId);
 }
 
+$writesFile = manager()->requireElementFileInSync('snippet', $formId);
+
 // invoke OnBeforeSnipFormSave event
 $tmp = [
     'mode' => $isNew ? 'new' : 'upd',
@@ -106,4 +108,7 @@ $tmp = [
 evo()->invokeEvent('OnSnipFormSave', $tmp);
 
 evo()->clearCache();
+if ($writesFile) {
+    manager()->exportElementFile('snippet', $savedId);
+}
 EvoFormFlow::redirectAfterSave('snippet', $savedId, EvoFormFlow::postedAfterSave());

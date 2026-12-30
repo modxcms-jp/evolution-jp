@@ -38,6 +38,8 @@ $isNew = $mode === 'new';
 $formId = $isNew ? 0 : $id;
 $writesBody = manager()->elementBodyIsSaved('plugin', $formId);
 
+$writesFile = manager()->requireElementFileInSync('plugin', $formId);
+
 // invoke OnBeforePluginFormSave event
 $tmp = [
     'mode' => $isNew ? 'new' : 'upd',
@@ -102,6 +104,9 @@ $tmp = [
 evo()->invokeEvent('OnPluginFormSave', $tmp);
 
 evo()->clearCache();
+if ($writesFile) {
+    manager()->exportElementFile('plugin', $savedId);
+}
 EvoFormFlow::redirectAfterSave(
     'plugin',
     $savedId,
