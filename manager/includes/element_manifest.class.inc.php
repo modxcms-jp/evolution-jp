@@ -572,6 +572,9 @@ final class EvoElementManifest
         if (strpos($full, $directory . DIRECTORY_SEPARATOR) !== 0) {
             return [['path' => '/file', 'message' => 'manifest.json のあるディレクトリの外を指しています']];
         }
+        if (!is_readable($full)) {
+            return [['path' => '/file', 'message' => "本体のファイルを読めません: {$file}"]];
+        }
         return [];
     }
 
