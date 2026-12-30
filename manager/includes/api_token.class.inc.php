@@ -162,12 +162,23 @@ class EvoApiToken
     }
 
     /**
-     * そのユーザーのトークンをすべて取り消す
+     * 表があるか（アップデーターを通す前は無い）
+     */
+    public static function tableReady(): bool
+    {
+        return (bool) db()->tableExists('[+prefix+]' . self::TABLE);
+    }
+
+    /**
+     * そのユーザーのトークンをすべて取り消す。表が無ければトークンも無いので 0
      *
      * @return int 消した行数
      */
     public static function revokeAll(int $userId): int
     {
+        if (!self::tableReady()) {
+            return 0;
+        }
         return db()->table(self::TABLE)->where('internalKey', $userId)->delete();
     }
 }
