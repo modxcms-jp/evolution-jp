@@ -356,6 +356,43 @@ class DBAPI
         return $this->exec($sql, $watchError);
     }
 
+    /**
+     * 大きい結果を、メモリに溜めずに 1 行ずつ foreach で読む。読み終えるか foreach を抜けるまで、ほかの SQL は実行できない
+     * （db()->escape() は使える）。失敗は、途中で接続が切れたときも例外になる（読めた分だけで正常に終わったようには見せない）
+     *
+     * @return Generator<array> 列名をキーにした行
+     * @throws RuntimeException
+     */
+    public function stream(string $sql): Generator
+    {
+        if (!$this->isConnected() && !$this->connect()) {
+            throw new RuntimeException('Not connected to the database.');
+        }
+        $sql = $this->replaceFullTableName($sql);
+        $this->lastQuery = $sql;
+        evo()->executedQueries++;
+
+        // 切れた接続への読み書きは Warning も出すので抑え、失敗は errno で見る
+        $result = @$this->conn->query($sql, MYSQLI_USE_RESULT);
+        if ($result === false) {
+            throw new RuntimeException(sprintf('%s (SQL: %s)', $this->getLastError(), $sql), $this->getLastErrorNo());
+        }
+        if (!$this->isResult($result)) {
+            return;
+        }
+        try {
+            while ($row = @$result->fetch_assoc()) {
+                yield $row;
+            }
+            // 途中の失敗も、行が終わったのと同じ戻り値になる
+            if ($this->getLastErrorNo()) {
+                throw new RuntimeException(sprintf('%s (SQL: %s)', $this->getLastError(), $sql), $this->getLastErrorNo());
+            }
+        } finally {
+            @$result->free();
+        }
+    }
+
     public function lastQuery()
     {
         return $this->lastQuery;
