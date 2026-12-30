@@ -6,61 +6,34 @@ if (!isset($modx) || !evo()->isLoggedin()) {
     exit;
 }
 
-if (!evo()->hasPermission('view_document')) {
-    alert()->setError(3);
-    alert()->dumpError();
-}
-
 $id = get_intvar('id');
-if (!$id) {
+evo()->loadExtension('DocAPI');
+
+// 予約の時刻が来た文書は状態が変わるので、開けるかを確かめる前に反映する
+evo()->updatePublishStatus();
+
+// 開ける条件は編集画面（a=27）と同じ。判定は ManagerAPI::documentEditorDenial()
+$denial = manager()->documentEditorDenial($id);
+if ($denial === 'invalid_id') {
     alert()->setError(1);
     alert()->dumpError();
 }
-
-evo()->loadExtension('DocAPI');
-
-if (!manager()->isInAllowedParents($id)) {
-    alert()->setError(3);
-    alert()->dumpError();
-}
-if (!evo()->checkPermissions($id)) {
+if ($denial === 'document_group') {
     alert()->setError(3, lang('access_permission_denied'));
     alert()->dumpError();
 }
-
-evo()->updatePublishStatus();
-
-// Get the document content
-$where = [
-    sprintf("sc.id=%d", $id)
-];
-// 文書グループによる絞り込み（判定は ManagerAPI::documentAccessCondition()）
-$accessCond = manager()->documentAccessCondition('sc');
-if ($accessCond !== '') {
-    $where[] = 'AND ' . $accessCond;
-}
-$rs = db()->select(
-    'DISTINCT sc.*',
-    [
-        '[+prefix+]site_content AS sc',
-        'LEFT JOIN [+prefix+]document_groups AS dg ON dg.document=sc.id'
-    ],
-    $where
-);
-$total = db()->count($rs);
-if ($total > 1) {
-    echo "<p>Internal System Error...</p>"
-        . "<p>More results returned than expected. </p>"
-        . "<p><strong>Aborting...</strong></p>";
-    exit;
-}
-
-if ($total == 0) {
+if ($denial !== '') {
     alert()->setError(3);
     alert()->dumpError();
 }
 
-$content = db()->getRow($rs);
+// Get the document content
+$content = db()->getRow(db()->select('*', '[+prefix+]site_content', sprintf('id=%d', $id)));
+if (!$content) {
+    alert()->setError(3);
+    alert()->dumpError();
+}
+
 /**
  * "General" tab setup
  */
@@ -360,10 +333,8 @@ if (isset($content['parent']) && $content['parent'] != 0) {
             </div><!-- end sectionBody -->
         </div><!-- end tab-page -->
         <?php
-        if (manager()->canOpenDocumentEditor($id)) {
-            require_once MODX_CORE_PATH . 'document_revision_view.class.inc.php';
-            echo EvoDocumentRevisionView::tabHtml((int) $id);
-        }
+        require_once MODX_CORE_PATH . 'document_revision_view.class.inc.php';
+        echo EvoDocumentRevisionView::tabHtml((int) $id);
         ?>
     </div><!-- end documentPane -->
     <script>

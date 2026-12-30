@@ -582,7 +582,7 @@ class ManagerAPI
 
     /**
      * canOpenUnpublished() を、複数の文書について 1 回の問い合わせで確かめる。1 つでも開けなければ false。
-     * 編集・下書きの画面（documentEditorDenial()）・名前の変更と履歴の復元（canChangeDocumentContent()）・移動（moveDenial()）・子孫も含めた複製（a=94）が使う
+     * 編集・下書き・表示の画面（documentEditorDenial()）・名前の変更と履歴の復元（canChangeDocumentContent()）・移動（moveDenial()）・子孫も含めた複製（a=94）が使う
      *
      * @param int[] $docIds
      */
@@ -2881,7 +2881,7 @@ class ManagerAPI
     }
 
     /**
-     * 文書の編集画面（a=27・131・132）を開けない理由を返す。開けるなら空文字。
+     * 文書の編集画面（a=27・131・132）と表示画面（a=3）を開けない理由を返す。開けるなら空文字。
      * 理由の順は、許可するリソースの範囲（isInAllowedParents()）、view_document の権限、文書グループ（canAccessDocument()）、
      * 未公開の文書を開けるか（canOpenUnpublishedAll()。保存されている値で見る）。
      * 入口は理由ごとにエラーの出し方を変える。リクエストの値は読まない
