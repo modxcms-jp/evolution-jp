@@ -70,7 +70,7 @@ async function checkRevisions(browser, check) {
     }
 }
 
-// 編集画面とリソース情報の「変更履歴」のタブ（中身は a=153）
+// 編集画面とリソース情報の「変更履歴」のタブ（中身は a=154）
 async function checkScreen(browser, page, check, id, edit) {
     const template = sql(`SELECT template FROM ${t('site_content')} WHERE id=${id}`);
     const tvs = ['smokeRevOpen', 'smokeRevSecret'].map(name => {
@@ -81,7 +81,7 @@ async function checkScreen(browser, page, check, id, edit) {
     });
     const udperms = sql(`SELECT setting_value FROM ${t('system_settings')} WHERE setting_name='use_udperms'`);
     const setUdperms = value => sql(`REPLACE INTO ${t('system_settings')} (setting_name, setting_value) VALUES ('use_udperms', '${value}')`);
-    const screen = `${config.manager}index.php?a=153&id=${id}`;
+    const screen = `${config.manager}index.php?a=154&id=${id}`;
     const userId = 99902;
     let editor;
     try {
@@ -193,7 +193,7 @@ async function checkScreen(browser, page, check, id, edit) {
         const seen = [await read(screen), await read(`${screen}&rev=${latest}&with=previous`), await read(`${config.manager}index.php?a=27&id=${id}`)];
         check('変更履歴の権限: 変えられない TV は、名前も値も出さない',
             seen[0].includes('smokeRevOpenCaption') && seen[1].includes('smokeOpenValue') && !/smokeRevSecret|smokeSecretValue/.test(seen.join('')));
-        const forge = data => editor.evaluate(async data => (await Evo.post('index.php', data)).text(), { a: 154, id, ...data });
+        const forge = data => editor.evaluate(async data => (await Evo.post('index.php', data)).text(), { a: 155, id, ...data });
         const contentBefore = field(id, 'CONCAT(pagetitle, content)');
         const refused = [await forge({ op: 'restore', rev: latest, hash: 'x', fields: ['content'] }), await forge({ op: 'delete', rev: 0 })];
         check('変更履歴の権限: 保存できない利用者には復元と削除を出さず、送っても断る',
@@ -213,7 +213,7 @@ async function checkScreen(browser, page, check, id, edit) {
         const deleted = await own(`${screen}&rev=${latest}&with=previous`);
         check('変更履歴の権限: 削除されたテンプレート変数は、変わったことだけを示す',
             deleted.includes('"hasDeletedTmplvar":true') && !deleted.includes('smokeOpenValue'));
-        const other = await own(`${config.manager}index.php?a=153&id=1&rev=${latest}`);
+        const other = await own(`${config.manager}index.php?a=154&id=1&rev=${latest}`);
         check('変更履歴の権限: ほかの文書の履歴の ID では開かない', !/"items"|smokeOpenValue/.test(other));
     } finally {
         if (editor) {
@@ -228,7 +228,7 @@ async function checkScreen(browser, page, check, id, edit) {
     }
 }
 
-// 復元と削除（編集画面のタブ。処理は a=154）
+// 復元と削除（編集画面のタブ。処理は a=155）
 async function checkRestore(page, check, id, tvs, { editUrl, openTab, compare, count }) {
     const latest = () => sql(`SELECT CONCAT(source, ':', restored_from) FROM ${t('site_revisions')} WHERE type='document' AND target_id=${id} ORDER BY id DESC LIMIT 1`);
     const ok = '.evo-dialog-ok';
@@ -293,8 +293,8 @@ async function checkRestore(page, check, id, tvs, { editUrl, openTab, compare, c
         changed.includes('画面を開いたあとに内容が変わった') && locked.includes('smoke-locker') && count() === rows && field(id, 'content').includes('火曜日'), JSON.stringify([changed, locked]));
 
     const refused = await page.evaluate(async id => [
-        (await fetch('index.php', { method: 'POST', headers: { 'X-CSRF-Token': 'x' }, body: new URLSearchParams({ a: 154, id, op: 'delete' }) })).status,
-        (await fetch(`index.php?a=154&id=${id}&op=delete`)).status,
+        (await fetch('index.php', { method: 'POST', headers: { 'X-CSRF-Token': 'x' }, body: new URLSearchParams({ a: 155, id, op: 'delete' }) })).status,
+        (await fetch(`index.php?a=155&id=${id}&op=delete`)).status,
     ], id);
     check('変更履歴の削除: CSRF のトークンが違う送信と GET は断る', refused.join() === '403,405' && count() === rows, refused.join());
 

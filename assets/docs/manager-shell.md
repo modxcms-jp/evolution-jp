@@ -71,7 +71,7 @@
   - 投稿画面の欄は、取り直すかどうかに関わらず、先に応答の値へ合わせる（`manager/media/script/document-form.js`）。`resource-tree.js` が `document` に出すイベント `evotree:placed` を受け、その場で合わせ終える（`await` や `setTimeout` を挟むと、待たせてある保存が古い値のまま送られる）。`detail` は `{id, from, to, parentTitle, path, menuindex, isfolder}`（`path` は根から新しい親までの ID。ツリーに無ければ `null`）。ツリーは、本文にどの画面が開いているかを見ない。動かしたリソースなら親・親の表示名・並び順、並べ替えで番号がずれた兄弟なら並び順、元の親・新しい親なら `isfolder`。古い値のまま保存すると、元の場所やフォルダーの状態へ戻るため。未保存の印（`documentDirty`）は変えない。値は a=146・a=145 の JSON が持つ（`EvoDocumentUndo::placement()`）。
   - 応答を待つあいだに本文で押した保存は、欄を合わせ終えてから送る（`EvoShell.holdSubmit()`）。動かせなかったときも、欄をそのままにして送る。
   - 動かすリソースそのものを投稿画面で書きかけのときは、動かさずに知らせる。
-  - ツリーからの操作と、変更履歴のタブの読み込み・復元・削除（`ManagerAPI::PANE_KEEPING_ACTIONS`。a=145〜148・153・154）は、`active_users` の行を置き換えず、`lasthit` だけを進める（`manager/includes/accesscontrol.inc.php`）。置き換えると、本文で編集しているリソースの編集中の印が消える。画面を移らない操作を足したら、この一覧にも足す。
+  - ツリーからの操作と、変更履歴のタブの読み込み・復元・削除（`ManagerAPI::PANE_KEEPING_ACTIONS`。a=145〜148・154・155）は、`active_users` の行を置き換えず、`lasthit` だけを進める（`manager/includes/accesscontrol.inc.php`）。置き換えると、本文で編集しているリソースの編集中の印が消える。画面を移らない操作を足したら、この一覧にも足す。
   - 分かっている限界
     - ツリーの文字は、ドラッグでは選べない（コピーは投稿画面から）。
     - 番号がずれた兄弟を、ほかの人が投稿画面で開いていると、その人の保存で番号が前の値に戻ることがある。

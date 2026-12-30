@@ -1,0 +1,24 @@
+name: Retired files lint
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  retired_files_lint:
+    runs-on: ubuntu-latest
+
+    steps:
+      # 配布をやめたファイルは release-* のタグと比べて数えるため、履歴とタグをすべて取得する
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      # ubuntu-latest に入っている PHP をそのまま使う（git を呼ぶだけで拡張は要らない）
+      - name: Run retired files lint
+        run: php .github/scripts/retired-files-lint.php

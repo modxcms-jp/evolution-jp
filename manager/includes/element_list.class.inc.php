@@ -275,7 +275,7 @@ final class EvoElementList
      *
      * 各行の列: id・name（名前の列の別名）・description・version・category（カテゴリー名。
      * 無ければ no_category の文言）・category_id（無ければ NULL）、list.order の列（TV の rank）、
-     * inactive の列（inactive の別名。値は定義の field の値）、timestamps のある種類は editedon、requires を書ける種類は manifest_path
+     * inactive の列（inactive の別名。値は定義の field の値）、timestamps のある種類は editedon、requires を書ける種類は manifest_path・body_source
      *
      * @return array[]
      */
@@ -302,6 +302,7 @@ final class EvoElementList
         }
         if (in_array('requires', $definition['manifest']['keys'], true)) {
             $fields[] = 'e.manifest_path';
+            $fields[] = 'e.body_source';
         }
         $rs = db()->select(
             implode(', ', $fields),
@@ -399,7 +400,7 @@ final class EvoElementList
                 'html' => true,
                 'format' => function ($value, array $row) {
                     return element_version_html($row['version']) . element_description_html($row['description'])
-                        . EvoElementPropertiesForm::unsupportedBadge($row);
+                        . EvoElementPropertiesForm::unsupportedBadge($row) . EvoElementPropertiesForm::bodySourceBadge($row);
                 },
             ],
         ];

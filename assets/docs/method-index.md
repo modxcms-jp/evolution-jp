@@ -20,7 +20,7 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | 祖先の ID を近い順に（管理画面・削除済みも） | `manager()->getAncestorIds($id)` | たどる | DB を直接たどり、深さの上限なし。循環しても止まる。根から順に欲しいときは `array_reverse()` |
 | 根の直下（または `$top` の直下）にある祖先 | `evo()->getUltimateParentId($id, $top)`（ヘルパーは `uparent()`） | たどらない | 20 段で打ち切る。`$id` が `$top` の直下なら `$id` 自身 |
 | 兄弟の ID（自分を含む） | `evo()->getSiblingIds($id)` | 除く | |
-| 子孫の ID（表側・削除済みは要らない） | `evo()->getChildIds($id, $depth)` | 除く | キーは「パス/別名」。公開・非公開では絞らない |
+| 子孫の ID（表側・削除済みは要らない） | `evo()->getChildIds($id, $depth)` | 除く | キーは「パス/別名」なので、別名が重なる文書（別名の重複を許すサイトや、`use_alias_path` が無効なサイト）は 1 件しか返らない。公開・非公開では絞らない |
 | 子孫の ID（管理画面・削除済みも） | `evo()->doc->descendants($id)` | 含む（値がゴミ箱にあるか） | `$id` 自身は含まない |
 | 直下の子の行（公開中だけ） | `evo()->getActiveChildren($id, ...)` | 除く | 文書グループの権限で絞る |
 | 直下の子の行（公開・削除の状態を選ぶ） | `evo()->getDocumentChildren($id, $published, $deleted, ...)` | 引数で選ぶ | 文書グループの権限で絞る。`$customWhere` はそのまま SQL に入る |
@@ -104,6 +104,7 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | エレメントの検索が「内容」として探す列（本文の列。テンプレート変数は見出し・既定値・オプション値） | `EvoElementTypes::contentFields($type)` | 各 docblock |
 | 同梱の要素（manifest.json・旧い雛形）を DB に登録・更新する（インストーラー・CLI・マイグレーションから） | `EvoElementInstaller`（`manager/includes/element_installer.class.inc.php`）の `catalog()` → `plan($catalog, $isUpgrade)` → `install($manifest, $options)`。失敗は `EvoElementInstallException`。インストーラーの選択から入れるかを決めるのは `EvoElementInstaller::isSelected()` | `element-manifest.md` の「インストーラー」 |
 | 同梱の要素の本体が、同梱のままか手直しされたものかを調べる | `EvoElementBody::state($manifest, $body)`（`current`・`past`・`modified`）・`isBundledBody()`（`manager/includes/element_body.class.inc.php`） | `element-manifest.md` の「手直しの見分け」 |
+| 同梱の要素の本体を、同梱のファイルと DB のどちらから実行するか切り替える | `EvoElementBody::bundledManifest($type, $row)` → `switchSource($type, $row, $manifest, $source)`（同上） | 編集画面（a=153）と CLI の `element:body` が使う。権限は呼び出し側で確かめる |
 
 ## 下書きを扱う
 
@@ -127,7 +128,7 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 
 ## サイトを上げる（アップデート）
 
-使い方の正本は `EvoSetup`・`EvoMigrator`・`EvoReleaseSource`・`EvoUpdateCheck` の docblock と `assets/docs/migrations.md`・`online-update.md`。
+使い方の正本は `EvoSetup`・`EvoMigrator`・`EvoReleaseSource`・`EvoUpdateCheck`・`EvoSystemUpgrade` の docblock と `assets/docs/migrations.md`・`online-update.md`。
 
 | やりたいこと | 使うもの | 違い・注意 |
 | --- | --- | --- |
@@ -136,12 +137,24 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | 未適用のマイグレーションだけを流す | `(new EvoMigrator())->run()` | 残りの手順（表の作成・イベント名・要素など）は行わない。サイトを上げるときは `upgrade()` を使う |
 | GitHub のリリースを取得して、取るものを選ぶ | `EvoReleaseSource::releases()`・`pick()`・`newestOfOtherSeries()`・`get()` | 系列の判定もここ（`series()`）。失敗は `RuntimeException` |
 | 新しいバージョンがあるか | `(new EvoUpdateCheck())->notice(EvoMigrator::codeVersion())` | 記録を読むだけで通信しない。取りに行くのは `run()`（`ONLINE_UPDATE` と間隔に従う） |
+| 本体のファイルを新しいバージョンに差し替える（検証・巻き戻しを含む） | `EvoSystemUpgrade` | 呼ぶ順は docblock。出力しない。DB のアップデートは含まず、差し替えのあとに別のプロセスで行う（`online-update.md` の「処理のクラス」） |
+| アップデートのファイル操作（zip の項目の検査・上書き・巻き戻しなど） | `EvoUpgradeFiles` | 差し替えのあとも使えるよう、本体のほかのコードに頼らない。ふだんのファイルの削除は下の「ファイルを消す」 |
 
 ## 値を加工する
 
 | やりたいこと | 使うもの | 違い・注意 |
 | --- | --- | --- |
 | タグの修飾子（`strip_tags`・`limit`・`date` など）を PHP の値に当てる | `evo()->filter($value)->stripTags()->limit(100)->get()` | 値と引数のタグを解析しないので、利用者の入力に使える。タグの展開が要るときは `evo()->applyFilter($value, $modifiers)`（`assets/docs/modifiers.md` の「filter() と applyFilter() の使い分け」） |
+
+## 公開の入口で文書を展開する
+
+`executeParser()` を通らない公開の入口（API）で使う。使い方の正本は各メソッドの docblock。
+
+| やりたいこと | 使うもの | 違い・注意 |
+| --- | --- | --- |
+| DB の文書を読む前の準備（値の無害化・予約の反映・ページのキャッシュを使わない） | `evo()->preparePublicRead()` | 呼ばないと、公開終了日を過ぎた文書が残り、URL に書いたタグが動きうる |
+| 文書の項目 1 つを、テンプレートを使わずに展開する | `evo()->renderDocumentField($documentObject, $field)` | `[!…!]` も展開し、`[値, キャッシュしてよいか]` を返す。`$documentObject` は `getDocumentObject()` の戻り値 |
+| 読んだ行の別名を `makeUrl()` の前に登録する | `evo()->addAliasListing($row)` | `id`・`alias`・`isfolder`・`parent` の列を使う。一覧で、親の下の文書すべてを読まないようにする |
 
 ## ファイルを消す
 
@@ -181,6 +194,7 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | --- | --- | --- |
 | 管理画面へのログインを成立させる（セッションの組み立て・user_attributes の更新） | `EvoManagerLogin::establish($user)` | `$user` は `getUserInfo()`・`getUserFromName()` の行。`remove_locks` の権限があれば、active_users の古いロックも消す。フォームのログインとトークンのログインが共通で使う。ログイン名の cookie は `EvoManagerLogin::rememberUsername($username, $remember)` |
 | ログイン状態の維持のトークンを発行・取り消す・自動でログインする | `EvoRememberLogin::issue($userId)`・`forget()`・`revokeAll($userId)`・`attempt()` | 管理画面のユーザーだけ。https のときだけ働く（`EvoRememberLogin::enabled()`）。パスワードの変更・ブロック・削除では `revokeAll()`、自分のセッションを続けるときは先に `forget()`。`remember-login.md` |
+| トークンのユーザーが開けるリソースを API で返す | `EvoApiManagerDocuments::index()`・`show($id)` | 認証を通った要求から呼ぶ。保存されている値を返す。`api.md` の「管理画面のユーザーとしてリソースを読む」 |
 | API トークンを発行・一覧・取り消す・要求のトークンを照合する | `EvoApiToken::issue($userId, $name, $days)`・`rows($userId)`・`revoke($id, $userId)`・`revokeAll($userId)`・`authenticate()` | 管理画面のユーザーだけ。名前と権限は呼ぶ側が確かめる。API のルートは `addAuthenticated()` が照合を呼ぶ。パスワードの変更・削除では `revokeAll()`。`api.md` の「認証」 |
 | 管理画面へのログインの IP・曜日の制限を確かめる | `managerLoginRestriction($allowedIp, $allowedDays, $remoteAddr, $weekday)` | フォームのログインとトークンのログインが共通で使う。ブロックは `isUserBlocked()`。DB の値で確かめるのは、次の行と `managerLoginDenialReason($userId)`（URL のトークン・ログイン状態の維持の入口。ブロックと一時ロックも見る） |
 | ユーザーの ID から、IP・曜日の制限だけを確かめる | `managerLoginRestrictionReason($userId)` | ブロックは見ない。API トークンの照合は `isUserBlockedByAdmin()` と組み合わせる（一時ロックでは止めない） |

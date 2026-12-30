@@ -96,6 +96,6 @@
 
 後続依存:
 
-- `.agent/plans/2026-02-14-rest-api-foundation-security.md`
-- `.agent/plans/2026-02-14-headless-read-api.md`
+- `.agent/plans/archive/2026-12-30-rest-api-foundation-security.md`
+- `.agent/plans/archive/2026-12-30-headless-read-api.md`
 - `.agent/plans/2026-02-14-manager-write-api.md`

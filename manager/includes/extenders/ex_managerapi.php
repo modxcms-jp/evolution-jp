@@ -33,11 +33,11 @@ class ManagerAPI
 
     /**
      * 本文の画面を移らずに送る操作の番号。ツリーから（145: 移動・削除を元に戻す、146: リソースを置く、147: リソースの名前を変える、148: エレメントの名前を変える）と、
-     * 変更履歴のタブから（153: 一覧と比較、154: 復元と削除）。
+     * 変更履歴のタブから（154: 一覧と比較、155: 復元と削除）。
      * active_users は利用者ごとに 1 行で、ふつうの要求はその行を今の action と id で置き換える。この操作で置き換えると、
      * 本文で編集しているリソース・エレメントの編集中の印が消え、ほかの人が同じものを開けてしまうので、置き換えない（accesscontrol.inc.php）
      */
-    public const PANE_KEEPING_ACTIONS = [145, 146, 147, 148, 153, 154];
+    public const PANE_KEEPING_ACTIONS = [145, 146, 147, 148, 154, 155];
 
     /**
      * 操作 → 必要なロールの権限。ロールの権限の組み合わせの正（can() が引く）。
@@ -59,7 +59,7 @@ class ManagerAPI
         'document.duplicate' => ['all' => ['new_document', 'save_document']],
         // 移動。画面 a=51 は move・save、処理 a=52 は move・edit を求め、a=51 から a=52 へ続けて通る（公開の権限は要らない）
         'document.move' => ['all' => ['move_document', 'save_document', 'edit_document']],
-        // ツリーでの名前の変更（a=147）と、過去の内容の復元（a=154）。編集画面を開いて保存するのと同じ権限。公開済みのリソースでも、公開の権限は要らない
+        // ツリーでの名前の変更（a=147）と、過去の内容の復元（a=155）。編集画面を開いて保存するのと同じ権限。公開済みのリソースでも、公開の権限は要らない
         'document.rename' => ['all' => ['edit_document', 'save_document']],
         // 公開・非公開（a=61・62、一括の a=121 の publish・unpublish）
         'document.publish' => ['all' => ['save_document', 'publish_document']],
@@ -186,8 +186,8 @@ class ManagerAPI
         '150' => 'element.trash.open', // エレメントのゴミ箱の操作
         '151' => 'user.api_tokens', // 自分の API トークンの一覧と発行
         '152' => 'user.api_tokens', // API トークンの発行と取り消しの処理
-        '153' => 'document.view', // リソースの変更履歴のタブの中身。文書ごとの確かめは処理の先頭で行う
-        '154' => 'document.rename', // リソースの過去の内容の復元と、履歴の削除。文書ごとの確かめは処理の先頭で行う
+        '154' => 'document.view', // リソースの変更履歴のタブの中身。文書ごとの確かめは処理の先頭で行う
+        '155' => 'document.rename', // リソースの過去の内容の復元と、履歴の削除。文書ごとの確かめは処理の先頭で行う
     ];
 
     /** @var array|null モジュールの ID → その利用者がグループ経由で実行できるか（グループの指定があるモジュールだけ） */
@@ -269,6 +269,32 @@ class ManagerAPI
             $id
         );
         exit; // redirectToElementForm() は戻らない
+    }
+
+    /**
+     * 編集画面の保存で、本体の列を書くか。新規と、送られた本体（post）がある DB の本体の行は書く。
+     * 同梱のファイルを実行する行は、本体の欄を送らないので書かない。それでも本体が送られたとき
+     * （切り替える前に開いた画面からの保存など）は、何も保存せず理由を出して編集画面へ戻す（戻らない）。
+     * 逆に、ファイルを実行していたときに開いた画面からの保存は本体を送らないので、DB の本体を空で上書きしない
+     *
+     * @param string $type snippet・plugin・module
+     * @param int $id 編集する行の id（新規は 0）
+     */
+    public function elementBodyIsSaved(string $type, int $id): bool
+    {
+        if (!$id) {
+            return true;
+        }
+        require_once MODX_CORE_PATH . 'element_body.class.inc.php';
+        $row = db()->table(EvoElementTypes::get($type)['table'])->where('id', $id)->first();
+        $posted = postv('post') !== null;
+        if ($row && EvoElementBody::isFileRow($row)) {
+            if ($posted) {
+                $this->redirectToElementForm(lang('element_body_save_refused'), $type, $id);
+            }
+            return false;
+        }
+        return $posted;
     }
 
     /**
@@ -2824,7 +2850,8 @@ class ManagerAPI
     /**
      * 今の利用者が開ける文書だけに絞る SQL の条件式（絞らないときは 1=1）。documentScopeCondition() に、
      * 未公開の文書の条件（canOpenUnpublished() と同じく、view_unpublished が無い利用者は自分が最後に編集したものだけ）を足したもの。
-     * 題名から編集画面へ進める一覧（コマンドパレット・ダッシュボード）が使う
+     * 題名から編集画面へ進める一覧（コマンドパレット・ダッシュボード）と、管理画面のユーザー向けの API の一覧
+     * （EvoApiManagerDocuments::index()）が使う
      *
      * @param string $alias site_content の別名
      */
@@ -2899,7 +2926,7 @@ class ManagerAPI
     /**
      * 編集画面を通らずに、文書の中身を変えてよいか（編集画面を開いて保存できる利用者と同じ条件）。
      * 下書きのある文書は、公開の権限が無ければ編集画面を開けない（DocumentMenu の「編集」を隠す条件と同じ）。
-     * ツリーでの名前の変更（a=147）と、変更履歴の復元・削除（a=154）が使う。ゴミ箱の中か・ほかの人が編集中かは呼ぶ側が見る
+     * ツリーでの名前の変更（a=147）と、変更履歴の復元・削除（a=155）が使う。ゴミ箱の中か・ほかの人が編集中かは呼ぶ側が見る
      */
     public function canChangeDocumentContent(int $docId): bool
     {

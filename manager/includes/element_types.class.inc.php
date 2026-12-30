@@ -82,7 +82,7 @@ final class EvoElementTypes
                     'body_field' => 'snippet', 'body_php' => true,
                     'keys' => ['properties', 'requires'],
                 ],
-                'copy_fields' => ['name', 'description', 'snippet', 'properties', 'category', 'manifest_path', 'version'],
+                'copy_fields' => ['name', 'description', 'snippet', 'properties', 'category', 'manifest_path', 'body_source', 'version'],
                 'relations' => [],
             ],
             'chunk' => [
@@ -185,7 +185,7 @@ final class EvoElementTypes
                 'refresh' => 'reload',
                 'copy_fields' => [
                     'name', 'description', 'disabled', 'moduleguid', 'plugincode', 'properties', 'category',
-                    'manifest_path', 'version',
+                    'manifest_path', 'body_source', 'version',
                 ],
                 'relations' => [
                     [
@@ -217,7 +217,7 @@ final class EvoElementTypes
                 'copy_fields' => [
                     'name', 'description', 'disabled', 'category', 'wrap', 'icon', 'enable_resource',
                     'resourcefile', 'createdon', 'editedon', 'enable_sharedparams', 'properties', 'modulecode',
-                    'manifest_path', 'version',
+                    'manifest_path', 'body_source', 'version',
                 ],
                 'guid_field' => 'guid',
                 'relations' => [

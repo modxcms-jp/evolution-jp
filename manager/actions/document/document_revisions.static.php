@@ -1,5 +1,5 @@
 <?php
-// 変更履歴のタブ（revision-history.js）へ返す中身（a=153）。rev が無ければ一覧の HTML、あればその記録の比較の JSON。
+// 変更履歴のタブ（revision-history.js）へ返す中身（a=154）。rev が無ければ一覧の HTML、あればその記録の比較の JSON。
 // edit=1（編集画面のタブ）なら、復元と削除の操作を添える
 // 決まりは assets/docs/revisions.md の「画面」
 if (!isset($modx) || !evo()->isLoggedin()) {

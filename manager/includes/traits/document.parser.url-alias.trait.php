@@ -98,27 +98,36 @@ trait DocumentParserUrlAliasTrait
         }
 
         while ($row = db()->getRow($rs)) {
-            $docid = (int)$row['id'];
-            if (isset($this->aliasListing[$docid])) {
-                continue;
-            }
-
-            if ((int)$row['parent'] && $this->config('use_alias_path')) {
-                $path = $this->aliasPathUnderParent((int)$row['parent']);
-            } else {
-                $path = '';
-            }
-
-            $this->aliasListing[$docid] = [
-                'id' => $docid,
-                'alias' => $row['alias'] == '' ? $docid : $row['alias'],
-                'parent' => (int)$row['parent'],
-                'isfolder' => (int)$row['isfolder'],
-                'path' => $path
-            ];
+            $this->addAliasListing($row);
         }
         $this->tmpCache['aliasListingByParent'][$parent_id] = true;
         return true;
+    }
+
+    /**
+     * 読んだ文書の行（id・alias・isfolder・parent）を別名の一覧に入れる。
+     * makeUrl() の前に呼ぶと、同じ親の文書すべてを読まずに済む
+     */
+    public function addAliasListing(array $row): void
+    {
+        $docid = (int)$row['id'];
+        if (isset($this->aliasListing[$docid])) {
+            return;
+        }
+
+        if ((int)$row['parent'] && $this->config('use_alias_path')) {
+            $path = $this->aliasPathUnderParent((int)$row['parent']);
+        } else {
+            $path = '';
+        }
+
+        $this->aliasListing[$docid] = [
+            'id' => $docid,
+            'alias' => $row['alias'] == '' ? $docid : $row['alias'],
+            'parent' => (int)$row['parent'],
+            'isfolder' => (int)$row['isfolder'],
+            'path' => $path
+        ];
     }
 
     /**

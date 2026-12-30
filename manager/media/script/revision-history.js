@@ -1,6 +1,6 @@
 /**
- * 「変更履歴」のタブ。中身（data-revision-history 属性の URL、a=153）は、タブが初めて見えたときに読む。
- * 行の「比較」と「復元」は、画面を移らずに EvoDialog で開く。復元と削除は a=154 へ送る（ボタンが出るのは編集画面だけ）。
+ * 「変更履歴」のタブ。中身（data-revision-history 属性の URL、a=154）は、タブが初めて見えたときに読む。
+ * 行の「比較」と「復元」は、画面を移らずに EvoDialog で開く。復元と削除は a=155 へ送る（ボタンが出るのは編集画面だけ）。
  * ダイアログはフォームの外にあるので、中の欄は保存にも未保存の判定にも入らない。
  */
 (function () {
@@ -62,7 +62,7 @@
 
         // 復元と削除。断られたら理由を出し、画面はそのまま残す
         function send(data, done) {
-            Evo.post('index.php', Object.assign({ a: 154, id: host.dataset.document }, data)).then(response => response.json()).then(function (result) {
+            Evo.post('index.php', Object.assign({ a: 155, id: host.dataset.document }, data)).then(response => response.json()).then(function (result) {
                 if (result.ok) {
                     done(result);
                 } else {

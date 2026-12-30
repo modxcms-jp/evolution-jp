@@ -8,7 +8,7 @@
 
 - `DocumentParser::invokeEvent()` がプラグインキャッシュからリスナーを解決し、既定プロパティ（manifest.json の既定値と DB の設定値を合わせたもの。出どころは `cache-mechanism.md` の「要素のプロパティ」）を注入した上でプラグインコードを実行します。`$extParams`（イベントが渡した値）は `event()->callParams` にも入り、既定値やサイトの設定値と区別して「イベントが渡したか」を見られます（`element-manifest.md` の「callParams」）。`event()->params`・`callParams` とイベントの状態（名前・`activePlugin`・`stopPropagation()`・`_output`・`setGlobalVariable()` で預けた値）は、`invokeEvent()` の終わりに呼ぶ前の値へ戻すので、プラグインの中から別のイベントを呼んでも、外側のイベントの続きに影響しません。`returnedValues` だけは戻しません（呼び出した側が、プラグインの入れた値を読む場所のため）。manifest.json を読めないプラグイン（キャッシュの `名前Props` が `null`）は飛ばし、ログにエラーを残します。`$modx->event->stopPropagation()` が呼ばれると後続のプラグインがスキップされます。
 - プラグイン定義とイベント紐付けは `synccache::buildCache()` が生成する `siteCache.idx.php` に保存され、データベースへの追加アクセスを避けます。
-- キャッシュにはプラグインコード・プロパティ・エラーレポート設定も含まれ、再利用時の初期化コストを削減します。
+- キャッシュにはプラグインコード・プロパティ・エラーレポート設定も含まれ、再利用時の初期化コストを削減します。同梱のファイルを実行するプラグインは、コードの代わりに、そのファイルを `include` する 1 行が入ります（`element-manifest.md` の「本体の実行」）。
 
 ## フロントエンドイベントの時系列
 
@@ -123,7 +123,7 @@ if ($modx->event->name === 'OnManagerNodeRender') {
 
 ## 過去の内容の復元で動くイベント
 
-変更履歴の復元（a=154 と `php evo.php revision:restore`。`EvoDocumentRevision::restore()`）は、`OnBeforeDocFormSave` と `OnDocFormSave` を、名前の変更と同じ引数で 1 回ずつ呼ぶ。違いは次のとおり。
+変更履歴の復元（a=155 と `php evo.php revision:restore`。`EvoDocumentRevision::restore()`）は、`OnBeforeDocFormSave` と `OnDocFormSave` を、名前の変更と同じ引数で 1 回ずつ呼ぶ。違いは次のとおり。
 
 - `tv_vars` は、テンプレートの TV すべての値（利用者が変えられないものも含む）
 - プラグインが変えた値のうち、保存するのは中身の 7 項目と TV だけ（`assets/docs/revisions.md` の「残すもの」）。親やエイリアスの変更は使わない

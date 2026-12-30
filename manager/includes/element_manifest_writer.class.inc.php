@@ -1,5 +1,6 @@
 <?php
 
+require_once __DIR__ . '/element_body.class.inc.php';
 require_once __DIR__ . '/element_manifest.class.inc.php';
 require_once __DIR__ . '/element_properties.class.inc.php';
 require_once __DIR__ . '/element_types.class.inc.php';
@@ -353,6 +354,10 @@ final class EvoElementManifestWriter
             $created = true;
         }
         $fields = ['manifest_path' => $relative] + EvoElementTypes::stampFields($type, false);
+        // 同梱のファイルを失った行をつなぎ直すと、つないだ manifest.json に file は無いので、本体の列を実行する
+        if (EvoElementBody::isFileRow($row)) {
+            $fields['body_source'] = EvoElementBody::SOURCE_DB;
+        }
         // properties の列を持つのはスニペット・プラグイン・モジュールだけ
         if ($keep !== null && array_key_exists('properties', $row)) {
             $fields['properties'] = EvoElementProperties::encode($keep, null);

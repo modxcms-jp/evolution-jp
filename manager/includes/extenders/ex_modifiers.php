@@ -884,7 +884,8 @@ class MODIFIERS
         }
 
         $this->snippetRows[$cmd] = $row;
-        return $row['snippet'];
+        require_once MODX_CORE_PATH . 'element_body.class.inc.php';
+        return EvoElementBody::code('snippet', $row);
     }
 
     public function getSnippetFromFile($cmd)

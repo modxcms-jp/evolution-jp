@@ -1,5 +1,5 @@
 <?php
-// 変更履歴のタブ（revision-history.js）から、過去の内容へ戻す・履歴を消す（a=154）。
+// 変更履歴のタブ（revision-history.js）から、過去の内容へ戻す・履歴を消す（a=155）。
 // POST: op=restore・id・rev・fields[]（戻す項目）・hash（比較の JSON の hash）。op=delete・id・rev（省くと過去の履歴をすべて）
 // 結果は JSON の ok・message（削除では残りの件数 remaining も）。復元したときは url（編集画面。知らせは manager()->notice() で次の画面に出す）。断ったときも HTTP 200
 if (!isset($modx) || !evo()->isLoggedin()) {
@@ -45,7 +45,7 @@ function restoreRevision(int $id, int $rev): array
         return revisionDenied($reason['message']);
     }
     $title = db()->table('site_content')->where('id', $id)->value('pagetitle');
-    (new logHandler)->initAndWriteLog('Restored a resource revision', '', '', 154, (string)$id, $title);
+    (new logHandler)->initAndWriteLog('Restored a resource revision', '', '', 155, (string)$id, $title);
     manager()->notice(lang('revision_restored'));
     return ['ok' => true, 'message' => '', 'url' => EvoFormFlow::url([
         'a' => EvoFormFlow::screen('document', 'edit'),
@@ -63,7 +63,7 @@ function deleteRevisions(int $id, int $rev): array
     if (!$count) {
         return revisionDenied(lang('revision_nothing_deleted'));
     }
-    (new logHandler)->initAndWriteLog("Deleted {$count} resource revision(s)", '', '', 154, (string)$id);
+    (new logHandler)->initAndWriteLog("Deleted {$count} resource revision(s)", '', '', 155, (string)$id);
     return ['ok' => true, 'message' => sprintf(lang('revision_deleted'), $count), 'remaining' => count(EvoRevisionStore::all(EvoDocumentRevision::TYPE, $id))];
 }
 
