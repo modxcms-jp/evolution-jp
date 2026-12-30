@@ -1,0 +1,33 @@
+{
+  "description": "起動時に整える $_SERVER の値（Referer）の出力",
+  "source": "#2570",
+  "snippets": {
+    "tagreg_sv_referer": "return serverv('HTTP_REFERER', '');"
+  },
+  "cases": [
+    {
+      "name": "referer-tag-delimiters",
+      "title": "値の中のタグの記号は、空白を入れて出力される",
+      "referer": "http://example.com/?a=[*pagetitle*]&b={{x}}&c=[(site_name)]",
+      "doc": {
+        "content": "[!tagreg_sv_referer!]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "http://example.com/?a= [ * pagetitle * ] &amp;b= { { x } } &amp;c= [ ( site_name ) ] "
+      }
+    },
+    {
+      "name": "referer-plain",
+      "title": "クエリ付きの URL は、HTML エスケープだけをかけて出力される",
+      "referer": "https://www.google.com/search?q=it's+%E3%81%82&hl=ja&tags[]=a&m=<b>",
+      "doc": {
+        "content": "[!tagreg_sv_referer!]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "https://www.google.com/search?q=it&#039;s+%E3%81%82&amp;hl=ja&amp;tags[]=a&amp;m=&lt;b&gt;"
+      }
+    }
+  ]
+}
