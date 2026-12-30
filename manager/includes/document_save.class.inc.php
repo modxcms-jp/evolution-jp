@@ -12,7 +12,14 @@ require_once __DIR__ . '/datauri_save.inc.php';
  *
  * 返り値は ['id' => 文書の ID（作る前に止めたら 0）, 'values' => 保存に使った値（プラグインが変えた親・エイリアスを含む）,
  * 'reason' => [] か ['code' => …, 'message' => …]]。知らせ方と戻り先は呼び出し側が code で決める。
- * 確かめで止めたときは何も書かない。save_failed・internal_error は書き込みの失敗で、途中まで書いていることがある
+ *
+ * code は次のどれか（message は空のことがある）。
+ * forbidden・document_not_found・access_denied・parent_denied・invalid_parent・document_groups・protected_page・
+ * duplicate_alias・invalid_date・too_long・save_failed・current_not_found・internal_error
+ *
+ * OnBeforeDocFormSave より前の確かめで止めたときは何も書かない。イベントのあとに親の変更で止めるとき（duplicate_alias。
+ * create() は document_groups も）は文書を書かないが、update() は変更履歴の変更前の記録を残していることがある。
+ * save_failed・internal_error は途中の失敗で、書き込みの途中なら一部を書いていることがある
  */
 final class EvoDocumentSave
 {

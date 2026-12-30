@@ -86,7 +86,7 @@ function mm_ddAutoFolders($ddRoles = '', $ddTemplates = '', $ddParent = '', $ddD
     $ddDate['mTitle'] = date('F', $ddDate['date']);
 
     // 文書グループは、フォルダを実際に作るとき（$createDocument の中）に初めて求める（文書の保存と同じ判定は manager()->setNewDocumentGroups()。文書グループの権限は 1 回だけ求めて年・月で使い回す）
-    // OnBeforeDocFormSave は save_resource.processor.php のほか qm.inc.php も呼ぶが、後者は doc_vars が無く途中で抜ける
+    // OnBeforeDocFormSave は EvoDocumentSave（save_resource.processor.php の保存）のほか qm.inc.php も呼ぶが、後者は doc_vars が無く途中で抜ける
 
     //年・月のフォルダを作る（値は DB 操作の直前にエスケープする）
     $access = null;

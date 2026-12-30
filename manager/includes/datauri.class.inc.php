@@ -2,7 +2,7 @@
 
 /**
  * data: 画像（Data URI）の解析・復号・縮小。ファイルシステムも DB も触らない。
- * 保存時の変換（manager/actions/document/mutate_content/functions.php の convertDataUriToFiles()）と、
+ * 保存時の変換（manager/includes/datauri_save.inc.php の convertDataUriToFiles()）と、
  * CLI の content:extract-datauri が同じ処理を使う（置き場所は EvoDataUriStore が受け持つ）。
  */
 class EvoDataUri
