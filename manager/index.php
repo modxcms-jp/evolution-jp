@@ -642,6 +642,9 @@ switch (manager()->action) {
     case 309: // preview draft (JSON)
         include_once($prc_path . 'document/preview_draft.processor.php');
         break;
+    case 310: // check for a new version (JSON)
+        include_once($prc_path . 'check_update.processor.php');
+        break;
     case 94: // get the duplicate processor
         include_once($prc_path . 'document/duplicate_content.processor.php');
         break;
@@ -722,6 +725,7 @@ switch (manager()->action) {
     case 148: // 変えたときだけ、rename_element.processor.php が ID と名前つきで書く
     case 150: // 1 件ごとに、element_trash.processor.php が ID と名前つきで書く
     case 152: // api_token.processor.php がトークンの ID と名前つきで書く
+    case 310: // 新しいバージョンの確認。人の操作ではなく、ダッシュボードが呼ぶ
         break;
     default:
         if (!$isRawSystemLogRequest) {

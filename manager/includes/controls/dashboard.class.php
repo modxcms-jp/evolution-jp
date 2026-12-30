@@ -32,7 +32,8 @@ final class ManagerDashboard
     /** テンプレートの中の [+dashboard+]（まだ置いていない全部）と [+dashboard.<名前>+]（1 枚） */
     private const PLACEHOLDER = '@\[\+dashboard(?:\.([a-z][a-z0-9_-]*))?\+\]@';
 
-    private const SAVE_URL = 'index.php?a=1&amp;f=dashboard';
+    /** カードの選択と、知らせの × を送る先（HTML の属性に書く形） */
+    public const SAVE_URL = 'index.php?a=1&amp;f=dashboard';
 
     /** @var array<string, array> */
     private $cards = [];

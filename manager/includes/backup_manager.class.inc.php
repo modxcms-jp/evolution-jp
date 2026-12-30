@@ -292,8 +292,17 @@ class EvoBackupManager
         }));
     }
 
-    // 本体の主要な表の名前（接頭辞を除いたもの）。ダンプの接頭辞と、サイト全体のダンプかを見分けるのに使う
+    // 本体の表の名前（接頭辞を除いたもの）。ダンプの接頭辞を見分けるのに使う
     private const CORE_TABLES = ['system_settings', 'site_content', 'manager_users', 'site_templates'];
+
+    // サイト全体のダンプなら必ずある表（1.2 系以前のどの版にもある、設定・コンテンツ・要素・管理ユーザーの表）。
+    // ログのように、外して書き出しても、マイグレーションの流し直しで値の変わらない表は入れない
+    private const WHOLE_DUMP_TABLES = [
+        'system_settings', 'site_content', 'document_groups',
+        'site_templates', 'site_tmplvars', 'site_tmplvar_contentvalues',
+        'site_htmlsnippets', 'site_snippets', 'site_plugins', 'site_modules',
+        'manager_users', 'user_attributes', 'user_roles', 'user_settings',
+    ];
 
     /**
      * このサイトの表でない表の名前。このサイトの接頭辞で始まらない表と（大文字小文字は問わない）、
@@ -339,7 +348,7 @@ class EvoBackupManager
         $dumped = array_map('strtolower', $dumpedTables);
         $records = EvoDbTables::name('migrations');
         if (in_array(strtolower($records), $dumped, true)
-            || array_diff(array_map('strtolower', array_map([EvoDbTables::class, 'name'], self::CORE_TABLES)), $dumped)
+            || array_diff(array_map('strtolower', array_map([EvoDbTables::class, 'name'], self::WHOLE_DUMP_TABLES)), $dumped)
             || !EvoDbTables::exists($records)
             || !EvoMigrator::settingsVersionDiffers((new EvoMigrator())->settingsVersion(), EvoMigrator::codeVersion())
         ) {
