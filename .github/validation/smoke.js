@@ -4576,6 +4576,195 @@ function updateRecord(tags) {
             }
         }
 
+        // 2-12b. 状態を変える API（公開・非公開・ゴミ箱・復元）と、管理画面のユーザー向けの API の権限。
+        // 絞られる利用者は、許可するリソースがフォルダーの下だけで、文書グループに所属せず、view_unpublished が無い。
+        // サイトの設定の allowed_parents（0 = 全体）は、途中のキャッシュの作り直しで利用者の設定が上書きされないことを見るために置く
+        {
+            const t = name => `${config.tablePrefix}${name}`;
+            const ID = { folder: 98200, open: 98201, draft: 98202, secret: 98203, outside: 98204, mixed: 98205, mixedChild: 98206,
+                due: 98207, stop: 98208, none: 98299 };
+            const limitedId = 98200;
+            const names = ['api_enabled', 'use_udperms', 'allowed_parents'];
+            const before = names.map(name => [name,
+                sql(`SELECT COUNT(*) FROM ${t('system_settings')} WHERE setting_name='${name}'`),
+                sql(`SELECT setting_value FROM ${t('system_settings')} WHERE setting_name='${name}'`)]);
+            const drop = () => sql(`DELETE FROM ${t('site_content')} WHERE id BETWEEN 98200 AND 98299;
+                DELETE FROM ${t('document_groups')} WHERE document_group=${limitedId};
+                DELETE FROM ${t('documentgroup_names')} WHERE id=${limitedId};
+                DELETE FROM ${t('manager_api_tokens')} WHERE name='smoke state';
+                DELETE FROM ${t('user_settings')} WHERE user=${limitedId};
+                DELETE FROM ${t('user_attributes')} WHERE internalKey=${limitedId};
+                DELETE FROM ${t('manager_users')} WHERE id=${limitedId};
+                DELETE FROM ${t('user_roles')} WHERE id=${limitedId};
+                DELETE FROM ${t('site_plugin_events')} WHERE pluginid=${limitedId};
+                DELETE FROM ${t('site_plugins')} WHERE id=${limitedId}`);
+            const rows = () => sql(`SELECT id, published, deleted, publishedby, editedby, editedon FROM ${t('site_content')}
+                WHERE id BETWEEN 98200 AND 98299 ORDER BY id`);
+            const state = id => sql(`SELECT published, deleted FROM ${t('site_content')} WHERE id=${id}`).replace('\t', ',');
+            let token = {};
+            const call = async (user, method, path) => {
+                const res = await fetch(`${config.base}/api/v1/manager/documents${path}`, { method, headers: { 'X-Api-Token': token[user] } });
+                const text = await res.text();
+                let body = null;
+                try { body = JSON.parse(text); } catch (e) { body = { raw: text.slice(0, 200) }; }
+                return { status: res.status, code: body.error ? body.error.code : '', body, allow: res.headers.get('allow') };
+            };
+            const is = (res, status, code = '') => res.status === status && res.code === code;
+            const operations = id => [['POST', `/${id}/publish`], ['POST', `/${id}/unpublish`], ['DELETE', `/${id}`], ['POST', `/${id}/restore`]];
+            try {
+                drop();
+                sql(`REPLACE INTO ${t('system_settings')} (setting_name, setting_value)
+                    VALUES ('api_enabled', '1'), ('use_udperms', '1'), ('allowed_parents', '0')`);
+                sql(`CREATE TEMPORARY TABLE smoke_role AS SELECT * FROM ${t('user_roles')} WHERE id=3;
+                    UPDATE smoke_role SET id=${limitedId}, name='smoke state', issue_api_token=1, view_unpublished=0;
+                    INSERT INTO ${t('user_roles')} SELECT * FROM smoke_role; DROP TEMPORARY TABLE smoke_role`);
+                sql(`INSERT INTO ${t('manager_users')} (id, username, password) VALUES (${limitedId}, 'smoke-state', '${passwordHash(config.adminPassword)}');
+                    INSERT INTO ${t('user_attributes')} (internalKey, fullname, role, email) VALUES (${limitedId}, 'smoke state', ${limitedId}, 'smoke-state@example.com');
+                    INSERT INTO ${t('user_settings')} (user, setting_name, setting_value) VALUES (${limitedId}, 'allowed_parents', '${ID.folder}');
+                    INSERT INTO ${t('documentgroup_names')} (id, name, private_memgroup, private_webgroup) VALUES (${limitedId}, 'smoke state', 1, 0);
+                    INSERT INTO ${t('document_groups')} (document_group, document) VALUES (${limitedId}, ${ID.secret}), (${limitedId}, ${ID.mixedChild})`);
+                const dueAt = Math.floor(Date.now() / 1000) + 12;
+                const row = (id, parent, title, { published = 1, privatemgr = 0, pubDate = 0 } = {}) =>
+                    `(${id}, ${parent}, '${title}', 'smoke-state-${id}', ${published}, ${published}, 1, ${privatemgr}, ${pubDate}, 0, '')`;
+                sql(`INSERT INTO ${t('site_content')} (id, parent, pagetitle, alias, published, publishedby, editedby, privatemgr, pub_date, template, content) VALUES
+                    ${[
+                        row(ID.folder, 0, 'folder'), row(ID.open, ID.folder, 'open'), row(ID.draft, ID.folder, 'draft', { published: 0 }),
+                        row(ID.secret, ID.folder, 'secret', { privatemgr: 1 }), row(ID.outside, 0, 'outside'),
+                        row(ID.mixed, ID.folder, 'mixed'), row(ID.mixedChild, ID.mixed, 'child', { privatemgr: 1 }),
+                        row(ID.due, 0, 'due', { published: 0, pubDate: dueAt }), row(ID.stop, 0, 'alert'),
+                    ].join(',')}`);
+                for (const [user, id] of [['admin', sql(`SELECT id FROM ${t('manager_users')} WHERE username='${config.adminUser}'`)], ['limited', limitedId]]) {
+                    token[user] = appExec(['sh', '-c', 'php evo.php api-token:issue --user="$1" --name="smoke state" 2>/dev/null', 'sh', String(id)]).split('\n')[0].trim();
+                }
+                await refreshCache(page);
+                await sleep(Math.max(0, (dueAt + 2) * 1000 - Date.now()));
+
+                // 予約を反映する要求でも、利用者の設定で絞る
+                const first = await call('limited', 'GET', `/${ID.outside}`);
+                const list = await call('limited', 'GET', '?per_page=100');
+                const listed = (list.body.items || []).map(item => item.id).sort();
+                const readable = [];
+                for (const id of [ID.open, ID.draft, ID.secret, ID.outside, ID.none]) {
+                    readable.push((await call('limited', 'GET', `/${id}`)).status);
+                }
+                check('管理画面の API: 許可するリソース・文書グループ・view_unpublished で絞る（予約を反映する要求も。無い ID は開けない文書と同じ 403）',
+                    is(first, 403, 'forbidden') && state(ID.due) === '1,0'
+                    && JSON.stringify(listed) === JSON.stringify([ID.folder, ID.open, ID.mixed])
+                    && JSON.stringify(readable) === JSON.stringify([200, 403, 403, 403, 403]),
+                    JSON.stringify({ first, listed, readable, due: state(ID.due) }));
+
+                const untouched = rows();
+                const denied = [];
+                for (const [method, path] of [...operations(ID.secret), ...operations(ID.outside), ...operations(ID.none),
+                    ['POST', `/${ID.draft}/publish`], ['DELETE', `/${ID.mixed}`], ['DELETE', `/${ID.mixed}?with_children=1`]]) {
+                    denied.push([method + path, await call('limited', method, path)]);
+                }
+                check('状態を変える API: 範囲の外の文書・子孫と、無い ID は 403 で、何も変わらない',
+                    denied.every(([, res]) => is(res, 403, 'forbidden')) && rows() === untouched,
+                    JSON.stringify(denied.filter(([, res]) => !is(res, 403, 'forbidden'))));
+
+                const unpublished = await call('limited', 'POST', `/${ID.open}/unpublish`);
+                const republish = await call('limited', 'POST', `/${ID.open}/publish`);
+                check('状態を変える API: 非公開にした応答は 1 件の内容を返し、view_unpublished が無ければ公開し直せない',
+                    is(unpublished, 200) && unpublished.body.pagetitle === 'open' && unpublished.body.published === false
+                    && is(republish, 403, 'forbidden') && state(ID.open) === '0,0',
+                    JSON.stringify({ unpublished, republish }));
+
+                // 管理者の 1 巡。ID.mixed は子を 1 つ持つ
+                const logId = Number(sql(`SELECT COALESCE(MAX(id), 0) FROM ${t('manager_log')}`));
+                const steps = [];
+                const step = async (method, path, status, code = '') => {
+                    const res = await call('admin', method, path);
+                    steps.push({ path: method + path, ok: is(res, status, code), res });
+                    return res;
+                };
+                await step('POST', `/${ID.draft}/publish`, 200);
+                const published = rows();
+                await step('POST', `/${ID.draft}/publish`, 200);
+                const unchanged = rows() === published;
+                await step('POST', `/${ID.draft}/unpublish`, 200);
+                await step('DELETE', `/${ID.mixed}`, 409, 'has_children');
+                await step('DELETE', `/${ID.mixed}?with_children=yes`, 400, 'invalid_parameter');
+                const trashed = await step('DELETE', `/${ID.mixed}?with_children=1`, 200);
+                await step('DELETE', `/${ID.mixed}`, 409, 'document_deleted');
+                await step('POST', `/${ID.mixed}/publish`, 409, 'document_deleted');
+                await step('POST', `/${ID.mixed}/unpublish`, 409, 'document_deleted');
+                const restored = await step('POST', `/${ID.mixed}/restore`, 200);
+                await step('POST', `/${ID.mixed}/restore`, 409, 'document_not_deleted');
+                for (const [method, path] of operations(ID.none)) {
+                    await step(method, path, 404, 'document_not_found');
+                }
+                const siteStart = sql(`SELECT setting_value FROM ${t('system_settings')} WHERE setting_name='site_start'`);
+                await step('POST', `/${siteStart}/unpublish`, 409, 'protected_page');
+                await step('DELETE', `/${siteStart}?with_children=1`, 409, 'protected_page');
+                // 子がゴミ箱の中にしか無ければ、with_children は要らない（画面と同じ）
+                sql(`UPDATE ${t('site_content')} SET deleted=1, deletedon=1 WHERE id=${ID.mixedChild}`);
+                await step('DELETE', `/${ID.mixed}`, 200);
+                const logged = sql(`SELECT action, itemid, message FROM ${t('manager_log')} WHERE id>${logId} AND itemid='${ID.mixed}' ORDER BY id`);
+                const both = JSON.stringify([ID.mixed, ID.mixedChild]);
+                check('状態を変える API: 公開・非公開・削除・復元の 1 巡と、状態が合わないときのエラー',
+                    steps.every(s => s.ok) && unchanged && JSON.stringify(trashed.body.trashed) === both
+                    && JSON.stringify(restored.body.restored) === both
+                    && logged === [['6', 'Deleting resource'], ['63', 'Un-deleting a resource'], ['6', 'Deleting resource']]
+                        .map(([action, message]) => `${action}\t${ID.mixed}\t${message} (API)`).join('\n'),
+                    JSON.stringify({ failed: steps.filter(s => !s.ok), unchanged, trashed, restored, logged }));
+
+                const wrongMethod = [await call('admin', 'GET', `/${ID.open}/publish`), await call('admin', 'GET', `/${ID.open}/restore`)];
+                const head = await fetch(`${config.base}/api/v1/manager/documents/${ID.open}/publish`, { method: 'HEAD', headers: { 'X-Api-Token': token.admin } });
+                check('状態を変える API: GET と HEAD は 405',
+                    wrongMethod.every(res => is(res, 405, 'method_not_allowed')) && head.status === 405 && state(ID.open) === '0,0',
+                    JSON.stringify({ wrongMethod, head: head.status }));
+
+                // 応答を返さずに終わる・画面の警告で止める・例外を投げるプラグイン。止め方は、削除する文書の題名で選ぶ
+                const code = `$stop = db()->getValue(db()->select('pagetitle', '[+prefix+]site_content', 'id=' . (int)$id));
+                    if ($stop === 'alert') evo()->webAlertAndQuit('smoke stop');
+                    if ($stop === 'dump') { alert()->setError(3); alert()->dumpError(); }
+                    if ($stop === 'exit') { echo 'smoke'; exit('smoke'); }
+                    if ($stop === 'redirect') { header('Location: /'); exit; }
+                    if ($stop === 'throw') throw new RuntimeException('smoke stop');
+                    if ($stop === 'echo') echo 'smoke';`;
+                sql(`INSERT INTO ${t('site_plugins')} (id, name, plugincode) VALUES (${limitedId}, 'smoke_state', '${code.replace(/'/g, "''")}');
+                    INSERT INTO ${t('site_plugin_events')} (pluginid, evtid) SELECT ${limitedId}, id FROM ${t('system_eventnames')} WHERE name='OnBeforeDocFormDelete'`);
+                await refreshCache(page);
+                const stops = [];
+                for (const [mode, status, errorCode] of [['alert', 422, 'rejected'], ['dump', 422, 'rejected'], ['exit', 500, 'internal_error'],
+                    ['redirect', 500, 'internal_error'], ['throw', 500, 'internal_error']]) {
+                    sql(`UPDATE ${t('site_content')} SET pagetitle='${mode}' WHERE id=${ID.stop}`);
+                    const res = await call('admin', 'DELETE', `/${ID.stop}`);
+                    stops.push({ mode, ok: is(res, status, errorCode) && state(ID.stop) === '1,0' && (mode !== 'alert' || res.body.error.message === 'smoke stop'), res });
+                }
+                // 管理画面の同じ操作は、今までどおり警告の画面を返す
+                sql(`UPDATE ${t('site_content')} SET pagetitle='alert' WHERE id=${ID.stop}`);
+                const csrf = await page.evaluate(() => document.querySelector('meta[name="csrf-token"]').getAttribute('content'));
+                const screen = await (await page.request.post(`${config.manager}index.php?a=6&id=${ID.stop}`, { form: { csrf_token: csrf } })).text();
+                const screenStops = screen.includes('smoke stop') && screen.includes('__alertQuit') && state(ID.stop) === '1,0';
+                sql(`UPDATE ${t('site_content')} SET pagetitle='echo' WHERE id=${ID.stop}`);
+                const echoed = await call('admin', 'DELETE', `/${ID.stop}`);
+                check('状態を変える API: プラグインが止めたら JSON のエラーで何も変えず、echo は応答に混ざらない',
+                    stops.every(s => s.ok) && screenStops && is(echoed, 200) && state(ID.stop) === '1,1',
+                    JSON.stringify({ failed: stops.filter(s => !s.ok), screenStops, echoed }));
+
+                // キャッシュを書けないとき（削除は書けたあと）も、成功にしない
+                // ディレクトリだけを閉じると、今あるファイルは上書きできるので、ファイルも閉じる
+                let unwritable;
+                try {
+                    appExec(['sh', '-c', 'chmod 444 temp/cache/*.php && chmod 555 temp/cache']);
+                    unwritable = await call('admin', 'POST', `/${ID.stop}/restore`);
+                } finally {
+                    appExec(['sh', '-c', 'chmod 777 temp/cache && chmod 666 temp/cache/*.php']);
+                }
+                check('状態を変える API: キャッシュを書けなければ 500', is(unwritable, 500, 'internal_error'), JSON.stringify(unwritable));
+            } finally {
+                drop();
+                for (const [name, count, value] of before) {
+                    sql(count === '0'
+                        ? `DELETE FROM ${t('system_settings')} WHERE setting_name='${name}'`
+                        : `UPDATE ${t('system_settings')} SET setting_value='${value}' WHERE setting_name='${name}'`);
+                }
+                await refreshCache(page);
+            }
+        }
+
         // 2-13. 公開中のリソースの API。返すのは、ログインしていない人が開ける文書だけ
         {
             const t = name => `${config.tablePrefix}${name}`;
