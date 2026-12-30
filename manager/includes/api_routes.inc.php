@@ -19,4 +19,14 @@ return static function (EvoApiRouter $router): void {
             'username' => (string) evo()->getLoginUserName(),
         ]);
     });
+
+    if (evo()->config('api_public_documents')) {
+        require_once __DIR__ . '/api_documents.class.inc.php';
+        $router->add('GET', "{$root}/documents", static function (): array {
+            return EvoApiDocuments::index();
+        });
+        $router->add('GET', "{$root}/documents/{id}", static function (array $params): array {
+            return EvoApiDocuments::show($params['id']);
+        });
+    }
 };
