@@ -353,9 +353,6 @@ final class EvoSetup
                     if ($restore['detached']) {
                         $entry['notes'][] = sprintf(lang('element_trash_detached'), $restore['name']);
                     }
-                    if ($restore['unlinked']) {
-                        $entry['notes'][] = sprintf(lang('element_trash_unlinked'), $restore['name']);
-                    }
                     if ($restore['skipped']) {
                         $entry['notes'][] = sprintf(lang('element_trash_skipped'), $restore['name'], $restore['skipped']);
                     }

@@ -325,7 +325,7 @@ manifest.json を読めない（`manifest_error`）ことの知らせは、タ�
 - テンプレート変数の `default`・`inputOptions`・`outputWidgetParams` は manifest.json に書く。作り手が決めた値で、公開ページにも出るものだから。秘密を入れる場所ではない
 - ファイルを置き換えるのは `EvoElementManifestWriter::replaceFile()`（一時ファイルに書いて `rename()`）。`assets/` の外を指す場所と、読み取り専用のファイルは置き換えない
 - 「ファイルへの保存をやめる」は `manifest_path` を空にする。ファイルは削除しない
-- 複製は `manifest_path` を写さない。ゴミ箱から戻すとき、同じ `manifest_path` の行がほかにあれば空にして戻し、知らせる
+- 複製は `manifest_path` を写さない。ゴミ箱から戻した要素は、ファイルへの保存もそのまま戻る
 - インストーラーがチャンクとテンプレートを上書きしても、`assets/elements/` の `manifest_path` は残す（「内容が違う」になる）
 - 操作の成否は `evo()->logEvent()` に残す
 

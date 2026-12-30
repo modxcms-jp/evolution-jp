@@ -157,9 +157,6 @@ final class EvoElementFile
             }
             $composed = EvoElementManifestWriter::composeFromDb($type, $id, $fields + $row, $prepared['definitions']);
 
-            if (!EvoElementManifestWriter::isInsideAssets($base, $base . dirname($relative))) {
-                throw new EvoElementManifestWriteException('outside_assets', [dirname($relative)], 3);
-            }
             if (db()->table($definition['table'])->where('manifest_path', $relative)->where('id', '!=', $id)->exists()) {
                 throw new EvoElementManifestWriteException('shared', [$relative]);
             }

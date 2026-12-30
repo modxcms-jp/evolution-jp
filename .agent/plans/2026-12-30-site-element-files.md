@@ -70,6 +70,7 @@ M1 の実装で確かめたこと（2026-12-31、Docker の PHP 7.4・8.4）:
 
 ### メンテナーの決定
 
+- 2026-12-31 本人: 「穴を片っ端からふさぐ」より、シンプルで副作用が起きにくいモダンな規約に寄せる。規約は利用者にも理解を求める。例外の使い方には、処理を足す前に、規約として文書に書けば済むかを考える（内容を失う・情報が漏れるものは処理で守る）。
 - 2026-12-30 本人: **選んだ要素だけが対象。** 編集画面のボタンか CLI の一括の操作で選ぶ。既定は DB だけ。
 - 2026-12-30 本人: **管理画面からも編集できる。** 権限は今の保存と同じ。ファイルが変わっていたら、上書きせずに知らせる。
 - 2026-12-30 本人: **ファイルにも保存しているかは、DB に持つ**（manifest.json には持たない）。代償として、サイトごとに 1 回の操作が必要になる。
@@ -100,7 +101,7 @@ M1 の実装で確かめたこと（2026-12-31、Docker の PHP 7.4・8.4）:
 - **名前は、読み込みで変えない。** `elementName` は、つなぐときに DB の名前と同じことを確かめ、そのあとは比べない。ファイルを書くたびに、DB の名前を書く。読み込んだファイルの `elementName` が違ったら、知らせに「名前は変更していません」を添える。名前の変更は、文書の中のタグの書き換えを伴うので、それぞれのサイトの管理画面で行う。
 - **名前を変えても、フォルダー名は変えない。** `manifest_path` でつながっているので動きに影響しない。フォルダー名をそろえたいときは、「ファイルへの保存をやめる」→ フォルダーを改名 → 「ファイルにも保存する」の順に行う（文書に書く）。
 - **モジュールの `guid` は、書くだけで読み込まない。** ファイルに書かれていない `guid` で DB の値を空にすると、モジュールの依存が切れる。インストーラーも新しい行にしか書かない。
-- **複製とゴミ箱からの復元では、同じ `manifest_path` を 2 つの行に持たせない。** 複製は、複製元が `assets/elements/` の下なら `manifest_path` を空にする（定義は DB にあるので、そのまま動く）。復元は、同じ `manifest_path` の行がほかにあれば空にして戻し、知らせる。つなぐときも、ほかの行が使っている場所は断る。
+- **複製では、同じ `manifest_path` を 2 つの行に持たせない。** 複製は、複製元が `assets/elements/` の下なら `manifest_path` を空にする（定義は DB にあるので、そのまま動く）。ゴミ箱からの復元には、特別な処理を置かない（重なるのは、削除した要素と同じ名前で作り直して改名したときだけで、「内容が違う」になって気づける）。つなぐときも、ほかの行が使っている場所は断る。
 - **ファイルの改行は LF で書き、比べるときは改行の種類の違いを見ない。** 画面で保存するたびに、git の差分が全行になるのを防ぐ（Surprises の 17）。DB の本体の改行は変えない。
 - **`EvoElementFile::refusal()` を削除する。** ファイルを実行しないので、`namespace` などの本体もファイルに保存してよい（Surprises の 7）。URL で開かれたときにコンパイルのエラーになるのは、構文エラーのある本体と同じで、字句の判定では防げない。
 - **読み取り専用のファイルは、書く前に確かめて断る**（`replaceFile()`）。
@@ -294,7 +295,7 @@ DB を正本にする変更と、編集画面の 1 件の操作を M1 に、ま�
 9. **保存の処理 6 本に 2 行ずつ追加する。** `ManagerAPI`（`ex_managerapi.php`）に 2 つのメソッドを追加する。
    - `requireElementFileInSync(string $type, int $id): bool`: 新規・ファイルにも保存していない行は `false`。保存している行は、`differences()` が空か、`post_boolvar('element_file_overwrite')`（「ファイルを上書きする」）が真なら `true`。どちらでもなければ `redirectToElementForm()` で戻す。置く場所は、保存前のイベント（`OnBefore*FormSave`）の前。
    - `exportElementFile(string $type, int $id): void`: `EvoElementFile::export()` を呼び、失敗したら `noticeDialog()` を積む（保存は取り消さない）。置く場所は、保存後のイベントと `clearCache()` のあと、`EvoFormFlow::redirectAfterSave()` の前。1 つ目が `true` を返したときだけ呼ぶ。
-10. **複製とゴミ箱。** `duplicateElement()` は、複製元の `manifest_path` が `isSitePath()` なら、複製の `manifest_path` を空にする。`EvoElementTrash::restore()` は、戻す行の `manifest_path` が `isSitePath()` で、同じ値の行が表にあれば空にし、戻り値に印を追加して、呼び出し側の知らせに 1 文を添える。`EvoElementInstaller` のチャンクとテンプレートの上書きは、行の `manifest_path` が `isSitePath()` なら書き換えない。
+10. **複製とゴミ箱。** `duplicateElement()` は、複製元の `manifest_path` が `isSitePath()` なら、複製の `manifest_path` を空にする。`EvoElementTrash` は変えない。`EvoElementInstaller` のチャンクとテンプレートの上書きは、行の `manifest_path` が `isSitePath()` なら書き換えない。
 11. **言語ファイル**（`manager/includes/lang/ja.php`・`en.php`）。本人に確かめた文言で追加し、使わなくなったキー（`element_manifest_generate*`・`confirm_generate_manifest`・`notice_manifest_generated`・`notice_manifest_linked` など）は、grep で使用箇所がないことを確かめてから削除する。`notice_manifest_error_*` の「作成しませんでした」は、保存にも使うので言い回しを直す。
 12. **文書。** `assets/docs/element-manifest.md` の「置き場所」「プロパティの設定値」「読めない manifest.json」「動くのに要るバージョン」「管理画面からの生成」「検証とクラス」を直す。`method-index.md`・`migrations.md`（マイグレーションの例の ID）に触れていれば直す。
 13. **テスト。** `tests/Unit/ElementFileTest.php` を作り直し、`ElementManifestWriterTest.php` の `compose()` の既定値のテストを直す。`.github/validation/smoke.js` に M1 の受け入れの 1〜6 を追加する。

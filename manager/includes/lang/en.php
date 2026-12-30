@@ -216,7 +216,6 @@ return [
     "element_trash_missing" => '%d item(s) are not in the trash. They have already been restored or permanently deleted.',
     "element_trash_skipped" => '"%1$s": %2$d related setting(s), such as values or assignments, were not restored because the other side has been deleted.',
     "element_trash_detached" => '"%s" was restored without a parent because the parent template has been permanently deleted.',
-    "element_trash_unlinked" => '"%s" was restored without saving to files because another element uses the same files.',
     "element_trash_problem_parent" => 'The parent template "%s" is in the trash. Restore it first.',
     "element_op_title_delete" => 'Delete %s',
     "element_op_title_enable" => 'Enable %s',

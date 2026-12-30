@@ -218,7 +218,6 @@ return [
     "element_trash_missing" => '%d 件はゴミ箱に見つかりません。すでに元に戻されたか、完全に削除されています。',
     "element_trash_skipped" => '「%1$s」の関連する設定（値や割り当てなど）のうち %2$d 件は、相手が削除されているため戻していません。',
     "element_trash_detached" => '「%s」は、親のテンプレートが完全に削除されているため、親なしで戻しました。',
-    "element_trash_unlinked" => '「%s」は、同じファイルを使うエレメントがあるため、ファイルへの保存をやめた状態で戻しました。',
     "element_trash_problem_parent" => '親のテンプレート「%s」がゴミ箱にあります。先に戻してください。',
     "element_op_title_delete" => '%sの削除',
     "element_op_title_enable" => '%sを有効にする',

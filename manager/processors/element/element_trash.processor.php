@@ -93,9 +93,6 @@ if ($restoring) {
         if ($result['detached']) {
             $notes[] = sprintf(lang('element_trash_detached'), $result['name']);
         }
-        if ($result['unlinked']) {
-            $notes[] = sprintf(lang('element_trash_unlinked'), $result['name']);
-        }
         if ($result['skipped']) {
             $notes[] = sprintf(lang('element_trash_skipped'), $result['name'], $result['skipped']);
         }
