@@ -42,7 +42,7 @@
 
 前提依存:
 
-- `.agent/plans/2026-02-14-api-router-foundation.md`
+- `.agent/plans/archive/2026-12-29-api-router-foundation.md`
 - `.agent/plans/2026-02-14-manager-url-routing-migration.md`
 
 ## Plan of Work
@@ -84,7 +84,7 @@
 
 - Issue: #672（もとは #673。#672 にまとめた）
 - 順は GitHub の依存が正（親の #2060 は閉じた）
-- `.agent/plans/2026-02-14-api-router-foundation.md`
+- `.agent/plans/archive/2026-12-29-api-router-foundation.md`
 - `.agent/plans/2026-02-14-manager-url-routing-migration.md`
 
 ## Interfaces and Dependencies

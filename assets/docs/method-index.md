@@ -103,6 +103,7 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | エレメントの行に書く作成日時・更新日時（記録する種類か・新しい行と利用者の操作で足す値。記録する経路と記録しない経路は docblock） | `EvoElementTypes::stampFields($type, $created, $edited = true)`（種類の定義の `timestamps`。呼び出しは保存・複製・a=144・a=118・a=137・`EvoElementInstaller`） | `data-table.md`・`element-manifest.md` |
 | エレメントの検索が「内容」として探す列（本文の列。テンプレート変数は見出し・既定値・オプション値） | `EvoElementTypes::contentFields($type)` | 各 docblock |
 | 同梱の要素（manifest.json・旧い雛形）を DB に登録・更新する（インストーラー・CLI・マイグレーションから） | `EvoElementInstaller`（`manager/includes/element_installer.class.inc.php`）の `catalog()` → `plan($catalog, $isUpgrade)` → `install($manifest, $options)`。失敗は `EvoElementInstallException`。インストーラーの選択から入れるかを決めるのは `EvoElementInstaller::isSelected()` | `element-manifest.md` の「インストーラー」 |
+| 同梱の要素の本体が、同梱のままか手直しされたものかを調べる | `EvoElementBody::state($manifest, $body)`（`current`・`past`・`modified`）・`isBundledBody()`（`manager/includes/element_body.class.inc.php`） | `element-manifest.md` の「手直しの見分け」 |
 
 ## 下書きを扱う
 

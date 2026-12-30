@@ -288,7 +288,7 @@ M2 のマイグレーションは、列があれば何もせず、表は `CREATE
 
 - Issue: #674
 - 順は GitHub の依存が正（親の #2060 は閉じた）
-- 前の段階: `.agent/plans/2026-02-14-api-router-foundation.md`（#671）
+- 前の段階: `.agent/plans/archive/2026-12-29-api-router-foundation.md`（#671）
 - M1 のブランチ（#671 の PR に積む。Issue に紐づけない）: feat/674-api-enable
 - M2 のブランチ（この PR で Issue を閉じる）: feat/674-api-tokens
 - M2 を使う計画: `.agent/plans/2026-02-14-manager-write-api.md`（#676）。セッションと nonce による認証・`X-EVO-*` の署名は、この計画で作らないと決めた。#676 の着手のときに合わせて直す

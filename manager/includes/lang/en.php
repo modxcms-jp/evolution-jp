@@ -1908,6 +1908,10 @@ return [
     "notice_url_conflict_ext" => 'The URL (%3$s) of the resource "%1$s" (ID %2$d) ends with an image extension, so it cannot be opened as a page. Please change the alias.',
 
     // Element property table and manifest.json (assets/docs/element-manifest.md)
+    "element_body_label" => 'Code',
+    "element_body_current" => 'Same as the bundled one',
+    "element_body_past" => 'From an earlier version',
+    "element_body_modified" => 'Modified on this site',
     "element_manifest_identifier" => 'Identifier',
     "element_manifest_version" => 'Version',
     "element_manifest_path" => 'manifest.json location',

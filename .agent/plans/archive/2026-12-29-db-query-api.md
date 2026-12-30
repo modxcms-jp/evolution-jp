@@ -58,6 +58,8 @@ DB に値を渡すとき、エスケープの書き忘れが起きない書き�
 
 ## Outcomes & Retrospective
 
+`db()->run()` と `db()->table()` を加えた（PR #2529）。書き方の正本は `assets/docs/database.md`。既存のコードは移していない。
+
 ## Context and Orientation
 
 - `manager/includes/extenders/dbapi/DBAPI.php`: 今の `db()`。値はエスケープしない取り決め
