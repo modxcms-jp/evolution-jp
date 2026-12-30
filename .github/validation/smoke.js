@@ -4671,6 +4671,18 @@ function updateRecord(tags) {
                     && is(republish, 403, 'forbidden') && state(ID.open) === '0,0',
                     JSON.stringify({ unpublished, republish }));
 
+                const role = set => sql(`UPDATE ${t('user_roles')} SET ${set} WHERE id=${limitedId}`);
+                const beforeRole = rows();
+                role('publish_document=0, delete_document=0');
+                const noRole = [await call('limited', 'POST', `/${ID.folder}/publish`), await call('limited', 'DELETE', `/${ID.folder}`)];
+                check('状態を変える API: ロールに権限が無ければ 403',
+                    noRole.every(res => is(res, 403, 'forbidden')) && rows() === beforeRole, JSON.stringify(noRole));
+                role('publish_document=1, view_document=0');
+                const blind = await call('limited', 'POST', `/${ID.folder}/unpublish`);
+                check('状態を変える API: view_document が無ければ、応答は ID だけ',
+                    is(blind, 200) && JSON.stringify(blind.body) === JSON.stringify({ id: ID.folder }) && state(ID.folder) === '0,0',
+                    JSON.stringify(blind));
+
                 // 管理者の 1 巡。ID.mixed は子を 1 つ持つ
                 const logId = Number(sql(`SELECT COALESCE(MAX(id), 0) FROM ${t('manager_log')}`));
                 const steps = [];
@@ -4772,7 +4784,12 @@ function updateRecord(tags) {
             const ids = { published: 99981, unpublished: 99982, restricted: 99983, expiring: 99984 };
             // 別のフォルダーに同じ別名の文書がある木。別名のパスを使わないと、パスと別名では見分けられない
             const tree = { root: 99985, shopA: 99986, shopB: 99987, newsA: 99988, newsB: 99989 };
-            const idList = [...Object.values(ids), ...Object.values(tree)].join(',');
+            // 開くとスニペットが処理を止める文書。止め方 => [文書の ID, スニペットのコード, 期待するステータス, code]
+            const stops = {
+                redirect: [99990, "header('Location: /'); exit;", 500, 'internal_error'],
+                alert: [99991, "evo()->webAlertAndQuit('smoke stop');", 422, 'rejected'],
+            };
+            const idList = [...Object.values(ids), ...Object.values(tree), ...Object.values(stops).map(([id]) => id)].join(',');
             const names = ['api_enabled', 'api_public_documents', 'use_alias_path'];
             const before = names.map(name => [name, sql(`SELECT setting_value FROM ${t('system_settings')} WHERE setting_name='${name}'`)]);
             const get = async url => {
@@ -4793,6 +4810,11 @@ function updateRecord(tags) {
                 const expiresAt = Math.floor(Date.now() / 1000) + 15;
                 sql(`INSERT INTO ${t('site_content')} (id, pagetitle, alias, published, unpub_date, template, content) VALUES
                     (${ids.expiring}, 'smoke api expiring', 'smoke-api-expiring', 1, ${expiresAt}, 0, '')`);
+                for (const [mode, [id, code]] of Object.entries(stops)) {
+                    sql(`INSERT INTO ${t('site_snippets')} (name, snippet) VALUES ('smoke_api_${mode}', '${code.replace(/'/g, "''")}');
+                        INSERT INTO ${t('site_content')} (id, pagetitle, alias, published, template, content) VALUES
+                        (${id}, 'smoke api ${mode}', 'smoke-api-${mode}', 1, 0, '[!smoke_api_${mode}!]')`);
+                }
                 sql(`REPLACE INTO ${t('system_settings')} (setting_name, setting_value) VALUES ('api_enabled', '1'), ('api_public_documents', '1'), ('use_alias_path', '0')`);
                 await refreshCache(page);
                 // 公開終了日を過ぎたあと、公開側のページを開く前に API を読む
@@ -4812,6 +4834,14 @@ function updateRecord(tags) {
                     && hidden.every(res => res.status === 404 && res.body.error.code === 'document_not_found'),
                     JSON.stringify({ one, hidden }));
 
+                const stopped = [];
+                for (const [mode, [id, , status, errorCode]] of Object.entries(stops)) {
+                    const res = await get(`/api/v1/documents/${id}`);
+                    stopped.push({ mode, ok: res.status === status && res.body.error?.code === errorCode, res });
+                }
+                check('公開の読み取り API: スニペットが転送すると 500、画面の警告で止めると 422',
+                    stopped.every(s => s.ok), JSON.stringify(stopped));
+
                 const below = await get(`/api/v1/documents?parent=${tree.root}&depth=2&sort=id`);
                 const belowIds = (below.body.items || []).map(item => item.id);
                 check('公開の読み取り API: depth の一覧は、別のフォルダーに同じ別名の文書があっても両方返す',
@@ -4819,7 +4849,8 @@ function updateRecord(tags) {
                     && JSON.stringify(belowIds) === JSON.stringify([tree.shopA, tree.shopB, tree.newsA, tree.newsB]),
                     JSON.stringify({ status: below.status, total: below.body.total, belowIds }));
             } finally {
-                sql(`DELETE FROM ${t('site_content')} WHERE id IN (${idList})`);
+                sql(`DELETE FROM ${t('site_content')} WHERE id IN (${idList});
+                    DELETE FROM ${t('site_snippets')} WHERE name LIKE 'smoke\\_api\\_%'`);
                 for (const [name, value] of before) {
                     sql(value === ''
                         ? `DELETE FROM ${t('system_settings')} WHERE setting_name='${name}'`

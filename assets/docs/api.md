@@ -51,7 +51,7 @@
 - `OPTIONS` は 204 と `Allow` ヘッダーを返す
 - アップデート待ちのあいだは、公開側のページと同じ 503（HTML）を返す
 - 本体がエラーで止まるとき（`messageQuit()`）の応答は `DocumentParser::$errorResponder`、画面の警告で止まるときの応答は `DocumentParser::$alertResponder` に、`api.php` が入れた処理が出す。`exit` と Fatal error は、`api.php` の shutdown 関数が 500 にする。その前（`index.php` の起動の途中）に止まると、HTML の応答になる
-- 500 と 422 は、書き込みが済んだあとに起きることもある。読み直して確かめる
+- 500 と 422 は、書き込みが済んだあとに起きることもある（書き込みのあとのイベントでプラグインが止めたときなど）。変更は残り、公開側のキャッシュが古いままのことがある。読み直して確かめ、必要ならキャッシュを消す
 
 ## 認証
 
@@ -164,7 +164,7 @@ curl -H "X-Api-Token: <値>" https://example.com/api/v1/me
 - ウェブリンクの `url` は、外部の URL を指すものはその URL、リソースを指すものはウェブリンク自身の URL（開くと転送される。フレンドリー URL が無効なサイトでは、指す先の URL）
 - 本文とテンプレート変数の相対パス（`assets/images/…`・`/news/`）は、サイトの URL を基準に直して使う
 - 文字列はタグを展開しただけの値なので、HTML に出すときは、使う側がエスケープする
-- スニペットが転送や `exit` をすると、500（`internal_error`）になる
+- スニペットが転送や `exit` をすると、500（`internal_error`）になる。画面の警告（`webAlertAndQuit()`）で止めると、422（`rejected`）になる
 
 ### 応答の例
 
@@ -288,7 +288,7 @@ curl -X POST -H "X-Api-Token: <値>" https://example.com/api/v1/manager/document
 curl -X DELETE -H "X-Api-Token: <値>" "https://example.com/api/v1/manager/documents/12?with_children=1"
 ```
 
-- 文書グループ・許可するリソースの外のリソースは 403。`view_unpublished` が無いユーザーが公開できるのは、自分が公開したことのあるリソース（`publishedby` が自分）だけ
+- 文書グループ・許可するリソースの外のリソースは 403。`view_unpublished` が無いユーザーが公開できるのは、`publishedby` が自分のリソースだけ。非公開にすると `publishedby` は消えるので、自分で非公開にしたものも公開し直せない
 - 子のあるリソースの削除は 409（`has_children`）。`?with_children=1` を付けると子孫ごとゴミ箱へ移す（`0` と省略は同じ）。子がゴミ箱の中にしか無ければ、付けなくても移せる
 - 一緒に動く子孫（復元では、ゴミ箱にある先祖も）に操作できないものがあれば 403 で、何も変えない
 - 公開中のリソースの公開と、非公開のリソースの非公開は、何も変えずに 200 を返す（`OnDocPublished`・`OnDocUnPublished` も出ない。公開の予約は残る）
@@ -300,7 +300,7 @@ curl -X DELETE -H "X-Api-Token: <値>" "https://example.com/api/v1/manager/docum
 
 ### エラー
 
-401・403・404 は `GET` と同じ。ほかに次を返す。`message` は、管理画面の警告と同じ文（サイトの言語）のことがある。
+401・403・404 は `GET` と同じ。ほかに次を返す。`message` は、管理画面の警告と同じ文（そのユーザーの管理画面の言語）のことがある。
 
 | ステータス | `code` | 状況 |
 | --- | --- | --- |
