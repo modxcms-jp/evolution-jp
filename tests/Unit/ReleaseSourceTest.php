@@ -111,8 +111,55 @@ final class ReleaseSourceTest extends TestCase
         $this->assertSame('release-1.4.0', $picked['tag_name']);
     }
 
+    /** https のラッパーを差し替えて、通信せずに指定を受け取る */
+    public function testAsksForHttp11AndForTheConnectionToBeClosed(): void
+    {
+        HttpsOptionsRecorder::$options = [];
+        stream_wrapper_unregister('https');
+        stream_wrapper_register('https', HttpsOptionsRecorder::class, STREAM_IS_URL);
+        try {
+            EvoReleaseSource::get('https://example.invalid/');
+            $this->fail('A response without a status line has to be an error.');
+        } catch (RuntimeException $e) {
+            $options = HttpsOptionsRecorder::$options['http'];
+            $this->assertSame(1.1, $options['protocol_version']);
+            $this->assertStringContainsString("\r\nConnection: close\r\n", $options['header']);
+        } finally {
+            stream_wrapper_restore('https');
+        }
+    }
+
     public function testUserAgentCarriesNoVersionNorUrl(): void
     {
         $this->assertDoesNotMatchRegularExpression('~[0-9]|://~', EvoReleaseSource::USER_AGENT);
+    }
+}
+
+final class HttpsOptionsRecorder
+{
+    /** @var array 開いたときのストリームの指定 */
+    public static $options = [];
+
+    /** @var resource */
+    public $context;
+
+    public function stream_open(): bool
+    {
+        self::$options = stream_context_get_options($this->context);
+        return true;
+    }
+
+    public function stream_read(): string
+    {
+        return '';
+    }
+
+    public function stream_eof(): bool
+    {
+        return true;
+    }
+
+    public function stream_close(): void
+    {
     }
 }

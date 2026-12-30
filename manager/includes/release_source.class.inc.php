@@ -130,10 +130,13 @@ final class EvoReleaseSource
 
     private static function getByStream(string $url, ?string $saveTo, int $timeout): string
     {
+        // PHP 7.4 の既定の HTTP/1.0 では、Content-Length の無い応答の本文が途中で切れることがある。
+        // 1.1 にして、読み終わりが分かるように接続は閉じてもらう
         $context = stream_context_create([
             'http' => [
                 'method' => 'GET',
-                'header' => 'User-Agent: ' . self::USER_AGENT . "\r\nAccept: application/vnd.github+json\r\n",
+                'protocol_version' => 1.1,
+                'header' => 'User-Agent: ' . self::USER_AGENT . "\r\nAccept: application/vnd.github+json\r\nConnection: close\r\n",
                 'timeout' => $timeout,
                 'ignore_errors' => true,
             ],
