@@ -7,8 +7,8 @@
 ## Progress
 
 - [x] (2026-12-30) 調査と設計の合意（Decision Log の「本人」の行）
-- [ ] M1: 文書の中身の読み書き（`EvoDocumentContent`）を、下書きの採用から抜き出す
-- [ ] M2 の前: バックアップの書き出しが、表を丸ごとメモリに読まないようにする（#2568）
+- [ ] M1: 文書の中身の読み書き（`EvoDocumentContent`）を、下書きの採用から抜き出す（#2573）
+- [ ] M2 の前: バックアップの書き出しが、表を丸ごとメモリに読まないようにする（#2568。PR #2574）
 - [ ] M2: 表 `site_revisions` を作り、保存・名前の変更・採用で記録する。世代の削除と設定、完全な削除も
 - [ ] M3: 一覧と比較の画面
 - [ ] M4: 復元（全体・項目ごと）、履歴の削除、CLI
@@ -130,7 +130,7 @@ TV の割り当てを変えると、中身を変えていない文書でも、�
 
 - `FIELDS`: `EvoDraftStore::FIELDS` を移す
 - `read(int $docid): ?array`: 今の `template`・`fields`・`tmplvars`。文書が無ければ null（M2 で足す。M4 で、行を `FOR UPDATE` で読む引数を足す）
-- `write(int $docid, array $fields, array $tmplvars, array $extra = []): bool`: `EvoDraftAdoption::write()` の、文書と TV を書く部分。TV は `saveTmplvars()` に渡す形（false は行を消す）で受ける。失敗したら false
+- `writeFields(int $docid, array $fields, array $extra = []): bool`: 中身の項目を書く。TV は、このあとに呼び出し側が `DocAPI::saveTmplvars()` で書く（採用では、`@@EVAL` の既定値が、書いたあとの文書を読む）。失敗したら false
 
 `EvoRevisionStore`（`manager/includes/revision_store.class.inc.php`。M2）は、行の読み書きを受け持つ。中身の意味は知らない。
 
@@ -198,7 +198,7 @@ TV の割り当てを変えると、中身を変えていない文書でも、�
 3. 選んだ項目の値を作る。戻すのは中身の 7 項目と、記録にも今のテンプレートにもある TV のうち、今の利用者が変えられるもの。null は行を消す（既定値に戻る）。`DocAPI::tooLongReason()` で長さを確かめる
 4. 今の内容のハッシュ（`content` の JSON の SHA-256）を、画面を開いたときのハッシュ（`$baseHash`）と比べる。違えば「開いたあとに変わった」と知らせ、画面を開き直させる。ここで断るときは、プラグインを動かさない。同じなら `OnBeforeDocFormSave` を出す。プラグインが変えた値は、中身の項目と TV だけを使う
 5. トランザクションを始め、文書と TV の行を `FOR UPDATE` で読み、もう一度ハッシュを比べる。違えば取り消して、4 と同じに知らせる。4 から 5 までのあいだに変わったときは、イベントが出たあとで断ることになる。通常の保存も、イベントのあとで書けないことがあるので、同じ扱いにする
-6. 同じトランザクションの中で、`before()`、`EvoDocumentContent::write()`、`after($docid, 'restore', $userId, $revisionId)` を順に呼ぶ。どれかが false なら取り消し、文書も TV も履歴も変えない。取り消すと中で書いたログも消えるので、システムログは取り消したあとに書く。SQL のエラーで処理が止まる設定（`error_reporting` が 0 以外）でも、接続が切れて取り消される
+6. 同じトランザクションの中で、`before()`、`EvoDocumentContent::writeFields()`、`DocAPI::saveTmplvars()`、`after($docid, 'restore', $userId, $revisionId)` を順に呼ぶ。どれかが false なら取り消し、文書も TV も履歴も変えない。取り消すと中で書いたログも消えるので、システムログは取り消したあとに書く。SQL のエラーで処理が止まる設定（`error_reporting` が 0 以外）でも、接続が切れて取り消される
 7. 確定したあとに `OnDocFormSave` を出し、キャッシュを消す（消し方は `rename()` と同じ）。管理操作ログに残し、`manager()->notice()` で知らせる
 
 イベントをトランザクションの外に置くのは、プラグインが表を作るなどして途中で確定するのを防ぐため。`OnDocFormSave` のプラグインが中身を変えたときは、次の保存の直前に `external` で残る。
@@ -223,7 +223,7 @@ TV の割り当てを変えると、中身を変えていない文書でも、�
 
 ### M1
 
-1. `manager/includes/document_content.class.inc.php` を作り、`FIELDS` と `write()` を移す。`EvoDraftStore::FIELDS`・`EvoDraftAdoption::write()` の呼び出しを置き換える。TV の値を整える部分（`tmplvarValueForSave()`）は採用の規則なので `EvoDraftAdoption` に残す
+1. `manager/includes/document_content.class.inc.php` を作り、`FIELDS` と、項目の書き込み（`writeFields()`）を移す。`EvoDraftStore::FIELDS` と、`EvoDraftAdoption::write()` の中の項目の書き込みを置き換える。TV の値を整える部分（`tmplvarValueForSave()`）と保存は採用の規則なので `EvoDraftAdoption` に残す
 2. `git grep -n "EvoDraftStore::FIELDS"` が 0 件になることを確かめ、`assets/docs/drafts.md` と `assets/docs/method-index.md` を直す
 3. `node .github/validation/smoke-drafts.js` を流す。変える前と同じ件数が、すべて PASS になる
 
