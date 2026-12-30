@@ -3,8 +3,9 @@
 require_once __DIR__ . '/api_documents.class.inc.php';
 
 /**
- * 管理画面のユーザーとしてリソースを返す API（GET /v1/manager/documents・/v1/manager/documents/{id}）。仕様は assets/docs/api.md。
- * 保存されている値を、タグを展開せずに返す。見えるのは、そのユーザーが管理画面で開ける文書だけ。
+ * 管理画面のユーザーとしてリソースを扱う API（/v1/manager/documents 以下）。仕様は assets/docs/api.md。
+ * 読むルートは、保存されている値をタグを展開せずに返す。見えるのは、そのユーザーが管理画面で開ける文書だけ。
+ * 状態を変えるルート（公開・非公開・ゴミ箱・復元）は、管理画面の操作（a=61・62・6・63）と同じ権限と範囲を確かめて、DocAPI を呼ぶ。
  * 認証を通った要求（EvoApiToken::authenticate()）から呼ぶ
  */
 final class EvoApiManagerDocuments
@@ -17,6 +18,14 @@ final class EvoApiManagerDocuments
     ];
     // 表の列でない項目
     private const COMPUTED_FIELDS = ['url', 'has_draft'];
+    // trashCheck()・restoreCheck() の code と、応答の code
+    private const CHECK_ERRORS = [
+        'not_found' => 'document_not_found',
+        'already_deleted' => 'document_deleted',
+        'protected' => 'protected_page',
+        'linked' => 'linked_document',
+        'not_deleted' => 'document_not_deleted',
+    ];
 
     public static function index(): array
     {
@@ -110,18 +119,153 @@ final class EvoApiManagerDocuments
             return EvoApiRouter::error(400, 'invalid_parameter', $e->getMessage());
         }
 
-        if (in_array('url', $fields, true)) {
-            $row = EvoApiDocuments::withUrls([$row])[0];
+        return self::document($row, $fields);
+    }
+
+    public static function publish(string $id): array
+    {
+        if (!manager()->can('document.publish')) {
+            return self::forbidden();
         }
-        if (in_array('has_draft', $fields, true)) {
-            $row = self::withDraftFlags([$row])[0];
+        $docId = to_intvar($id);
+        if (!$docId) {
+            return self::notFound();
         }
-        $row['content'] = (string) $row['content'];
-        if (in_array('tvs', $fields, true)) {
-            $row['tvs'] = self::tvs($docId, (int) $row['template']);
+        if (!manager()->isDocumentInScope($docId) || !manager()->canPublishDocument($docId)) {
+            return self::forbidden();
+        }
+        $row = self::row($docId);
+        if (!$row) {
+            return self::notFound();
+        }
+        if ($row['deleted']) {
+            return self::deleted($docId);
         }
 
-        return EvoApiRouter::respond(EvoApiDocuments::present($row, $fields));
+        if (!$row['published']) {
+            self::keepingUserSettings(static function () use ($docId): void {
+                evo()->doc->publish([$docId]);
+            });
+        }
+        self::writeLog(61, $row);
+        return self::written($docId);
+    }
+
+    public static function unpublish(string $id): array
+    {
+        if (!manager()->can('document.publish')) {
+            return self::forbidden();
+        }
+        $docId = to_intvar($id);
+        if (!$docId) {
+            return self::notFound();
+        }
+        if (!manager()->isDocumentInScope($docId)) {
+            return self::forbidden();
+        }
+        $row = self::row($docId);
+        if (!$row) {
+            return self::notFound();
+        }
+        if ($row['deleted']) {
+            return self::deleted($docId);
+        }
+        evo()->loadExtension('DocAPI');
+        $reason = evo()->doc->unpublishCheck($docId);
+        if ($reason !== '') {
+            return EvoApiRouter::error(409, 'protected_page', $reason);
+        }
+
+        if ($row['published']) {
+            self::keepingUserSettings(static function () use ($docId): void {
+                evo()->doc->unpublish([$docId]);
+            });
+        }
+        self::writeLog(62, $row);
+        return self::written($docId);
+    }
+
+    public static function trash(string $id): array
+    {
+        if (!manager()->can('document.delete')) {
+            return self::forbidden();
+        }
+        $docId = to_intvar($id);
+        if (!$docId) {
+            return self::notFound();
+        }
+        if (!manager()->isDocumentInScope($docId)) {
+            return self::forbidden();
+        }
+        $row = self::row($docId);
+        if (!$row) {
+            return self::notFound();
+        }
+        evo()->loadExtension('DocAPI');
+        $check = evo()->doc->trashCheck($docId);
+        if ($check['code'] !== '') {
+            return EvoApiRouter::error(409, self::CHECK_ERRORS[$check['code']], $check['warning']);
+        }
+        if (manager()->movedDocumentsDenial($check) !== '') {
+            return self::forbidden();
+        }
+        // 子の有無は、子孫がすべて操作できる範囲の中のときだけ答える
+        $withChildren = getv('with_children', '0');
+        if (!in_array($withChildren, ['0', '1'], true)) {
+            return EvoApiRouter::error(400, 'invalid_parameter', 'Invalid value for "with_children".');
+        }
+        if ($check['children'] && $withChildren !== '1') {
+            return EvoApiRouter::error(
+                409,
+                'has_children',
+                'The document has child documents. Add with_children=1 to move them to the trash too.'
+            );
+        }
+
+        $warning = evo()->doc->trash($docId, $check['children']);
+        if ($warning !== '') {
+            return EvoApiRouter::error(422, 'rejected', $warning);
+        }
+        self::clearCache();
+        self::writeLog(6, $row);
+        return EvoApiRouter::respond(['id' => $docId, 'trashed' => array_merge([$docId], $check['children'])]);
+    }
+
+    public static function restore(string $id): array
+    {
+        if (!manager()->can('document.delete')) {
+            return self::forbidden();
+        }
+        $docId = to_intvar($id);
+        if (!$docId) {
+            return self::notFound();
+        }
+        if (!manager()->isDocumentInScope($docId)) {
+            return self::forbidden();
+        }
+        $row = self::row($docId);
+        if (!$row) {
+            return self::notFound();
+        }
+        evo()->loadExtension('DocAPI');
+        $check = evo()->doc->restoreCheck($docId);
+        if ($check['code'] !== '') {
+            return EvoApiRouter::error(409, self::CHECK_ERRORS[$check['code']], $check['warning']);
+        }
+        if (manager()->movedDocumentsDenial($check) !== '') {
+            return self::forbidden();
+        }
+
+        $warning = evo()->doc->restore($docId, $check['children'], $check['ancestors']);
+        if ($warning !== '') {
+            return EvoApiRouter::error(422, 'rejected', $warning);
+        }
+        self::clearCache();
+        self::writeLog(63, $row);
+        return EvoApiRouter::respond([
+            'id' => $docId,
+            'restored' => array_merge([$docId], $check['ancestors'], $check['children']),
+        ]);
     }
 
     /**
@@ -136,6 +280,72 @@ final class EvoApiManagerDocuments
             throw new InvalidArgumentException('Invalid value for "published".');
         }
         return EvoApiDocuments::listParams($query, self::LIST_FIELDS) + ['published' => $published];
+    }
+
+    // 1 件の行を応答にする。開けるかは呼ぶ側が確かめる
+    private static function document(array $row, array $fields): array
+    {
+        if (in_array('url', $fields, true)) {
+            $row = EvoApiDocuments::withUrls([$row])[0];
+        }
+        if (in_array('has_draft', $fields, true)) {
+            $row = self::withDraftFlags([$row])[0];
+        }
+        $row['content'] = (string) $row['content'];
+        if (in_array('tvs', $fields, true)) {
+            $row['tvs'] = self::tvs((int) $row['id'], (int) $row['template']);
+        }
+
+        return EvoApiRouter::respond(EvoApiDocuments::present($row, $fields));
+    }
+
+    // 書き込んだあとの応答。そのユーザーが開けない文書（view_document が無いときや、非公開のままのほかの人の文書）は ID だけを返す
+    private static function written(int $docId): array
+    {
+        if (manager()->documentEditorDenial($docId) !== '') {
+            return EvoApiRouter::respond(['id' => $docId]);
+        }
+        return self::document(
+            self::row($docId),
+            array_merge(self::LIST_FIELDS, EvoApiDocuments::SHOW_ONLY_FIELDS)
+        );
+    }
+
+    private static function row(int $docId): ?array
+    {
+        return db()->table('site_content')->where('id', $docId)->first() ?: null;
+    }
+
+    // DocAPI の publish()・unpublish() はキャッシュを消し、そのとき設定がサイトの値で上書きされる。
+    // このあとの権限の確かめがユーザーの設定（許可するリソースなど）を見るように、戻す
+    private static function keepingUserSettings(callable $change): void
+    {
+        $config = evo()->config;
+        evo()->loadExtension('DocAPI');
+        $change();
+        evo()->config = $config;
+    }
+
+    private static function clearCache(): void
+    {
+        if (!evo()->clearCache()) {
+            throw new RuntimeException('Failed to clear the cache.');
+        }
+    }
+
+    // 管理操作ログ。番号は管理画面の同じ操作のもの
+    private static function writeLog(int $action, array $row): void
+    {
+        require_once MODX_CORE_PATH . 'log.class.inc.php';
+        require_once MODX_CORE_PATH . 'actionlist.inc.php';
+        (new logHandler())->initAndWriteLog(
+            getAction($action) . ' (API)',
+            '',
+            '',
+            $action,
+            (string) $row['id'],
+            $row['pagetitle']
+        );
     }
 
     private static function withDraftFlags(array $rows): array
@@ -179,7 +389,12 @@ final class EvoApiManagerDocuments
 
     private static function forbidden(): array
     {
-        return EvoApiRouter::error(403, 'forbidden', 'You do not have permission to read this.');
+        return EvoApiRouter::error(403, 'forbidden', 'You do not have permission for this request.');
+    }
+
+    private static function deleted(int $docId): array
+    {
+        return EvoApiRouter::error(409, 'document_deleted', sprintf('ID: %d %s', $docId, lang('already_deleted')));
     }
 
     private static function notFound(): array

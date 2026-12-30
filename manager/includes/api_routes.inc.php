@@ -28,6 +28,20 @@ return static function (EvoApiRouter $router): void {
         require_once __DIR__ . '/api_manager_documents.class.inc.php';
         return EvoApiManagerDocuments::show($params['id']);
     });
+    $router->addAuthenticated('DELETE', "{$root}/manager/documents/{id}", static function (array $params): array {
+        require_once __DIR__ . '/api_manager_documents.class.inc.php';
+        return EvoApiManagerDocuments::trash($params['id']);
+    });
+    foreach (['publish', 'unpublish', 'restore'] as $action) {
+        $router->addAuthenticated(
+            'POST',
+            "{$root}/manager/documents/{id}/{$action}",
+            static function (array $params) use ($action): array {
+                require_once __DIR__ . '/api_manager_documents.class.inc.php';
+                return EvoApiManagerDocuments::$action($params['id']);
+            }
+        );
+    }
 
     if (evo()->config('api_public_documents')) {
         require_once __DIR__ . '/api_documents.class.inc.php';
