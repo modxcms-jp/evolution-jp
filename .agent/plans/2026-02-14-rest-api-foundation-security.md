@@ -6,7 +6,7 @@ API（`/api/v1/…`。`assets/docs/api.md`）を、サイトの管理者が有�
 
 ## Progress
 
-- [x] (2026-12-29) M1: 有効・無効の設定、メンテナンス中の 503、`Authorization` ヘッダーを PHP へ渡す規則
+- [x] (2026-12-29) M1: 有効・無効の設定、メンテナンス中の 503
 - [x] (2026-12-30) M2 の設計（この計画の Concrete Steps まで）
 - [ ] M2: トークンの発行・取り消し・照合（1 つの PR）
 
@@ -14,6 +14,11 @@ API（`/api/v1/…`。`assets/docs/api.md`）を、サイトの管理者が有�
 
 - PHP を FPM で動かす Apache では、`Authorization` ヘッダーが PHP に届かない。`.htaccess` の規則に `E=HTTP_AUTHORIZATION:%{HTTP:Authorization}` を付けると、`REDIRECT_HTTP_AUTHORIZATION` で届く（`httpd:2.4` と `php:8.4-fpm` で確かめた）。`/api.php?route=…` で直接開いたときは届かない。API のための規則を `.htaccess` に足さないと決めたので（#671）、M2 では、サーバーの設定が無くても届く `X-Api-Token` でも受け取る
 - 今ある `bearer_token`（`DocumentParser::verifyBearerToken()`）は、メンテナンス中のサイトを書き出すための使い捨ての合言葉で、10 分で切れ、サイトに 1 つしか無い
+
+検証で分かったこと（2026-12-30）:
+
+- M2 の作業中に main に入った `php evo.php user:password`（#2544）は、API トークンを取り消さなかった。main を取り込んでそろえた。パスワードを変える入口を足すときは、`EvoRememberLogin::revokeAll()` と `EvoApiToken::revokeAll()` の両方を呼ぶ
+- `httpd:2.4` と `php:8.4-fpm` では、同梱の `.htaccess` のままだと、`/api/v1/me` でも `Authorization` は届かない。`X-Api-Token` は届く
 
 M2 の調査（2026-12-30。コードを読んで確かめた。動かして確かめるのは Concrete Steps の M2-1 と M2-4）:
 
@@ -253,13 +258,13 @@ M2 の実機。サイトは標準の検証環境（PHP 8.4）と、PHP 7.4 の�
 | ログインの失敗回数による一時ロック | 200 |
 | `allowed_ip` が別の IP・`allowed_days` が別の曜日 | 401 |
 | ロールの「API トークンの発行」を外す → 戻す | 401 → 200 |
-| パスワードを、パスワード変更の画面・プロフィール・ほかの管理者の編集画面のそれぞれで変える | 401。行も無い |
+| パスワードを、パスワード変更の画面・プロフィール・ほかの管理者の編集画面・CLI の `user:password` のそれぞれで変える | 401。行も無い |
 | パスワードを変えずにプロフィール・ユーザーを保存 | 200 のまま |
 | ユーザーを削除 | 401。行も無い |
 | 続けて 2 回使う | `last_used_at` は 1 回目だけ変わる。1 時間より前に書き換えると、次の要求で変わる |
 | 失敗を 100 回送る | システムログ・ログイン履歴・操作ログに行が増えない |
 
-PHP-FPM と Apache の組み合わせでは、`/api/v1/me` は両方のヘッダーで 200、`/api.php?route=/v1/me` は `X-Api-Token` で 200 になる。
+PHP-FPM と Apache の組み合わせでは、`/api/v1/me` も `/api.php?route=/v1/me` も `X-Api-Token` で 200 になる。`Authorization` は、同梱の `.htaccess` では PHP に届かないので 401。
 
 画面（標準のテーマと狭い幅）:
 
