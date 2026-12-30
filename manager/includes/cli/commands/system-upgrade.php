@@ -8,6 +8,8 @@ require_once MODX_CORE_PATH . 'migrator.class.inc.php';
 require_once MODX_CORE_PATH . 'setup.class.inc.php';
 require_once MODX_CORE_PATH . 'version_requirement.class.inc.php';
 require_once MODX_CORE_PATH . 'release_source.class.inc.php';
+require_once MODX_CORE_PATH . 'upgrade_files.class.inc.php';
+require_once MODX_CORE_PATH . 'upgrade_backup_zip.class.inc.php';
 require_once MODX_CORE_PATH . 'guarded_file.class.inc.php';
 require_once MODX_CORE_PATH . 'snapshot_store.class.inc.php';
 require_once MODX_CORE_PATH . 'backup_manager.class.inc.php';
@@ -187,8 +189,8 @@ if ($lockHandle === false || !flock($lockHandle, LOCK_EX | LOCK_NB)) {
 }
 
 // 前の実行が、確認の問い合わせの途中などで残した作業用のディレクトリを消す（backup/ のあるものには触れない）
-foreach (upgrade_stale_workdirs($upgradeRoot) as $stale) {
-    upgrade_rmdir($stale);
+foreach (EvoUpgradeFiles::staleWorkdirs($upgradeRoot) as $stale) {
+    EvoUpgradeFiles::removeTree($stale);
 }
 
 // ---- 4. 今の版 ----
@@ -298,13 +300,13 @@ try {
     for ($i = 0; $i < $zip->numFiles; $i++) {
         $entryNames[] = (string) $zip->getNameIndex($i);
     }
-    $unsafe = upgrade_check_zip_entries($entryNames);
+    $unsafe = EvoUpgradeFiles::checkZipEntries($entryNames);
     if ($unsafe !== null) {
         $zip->close();
         cli_usage("Unsafe entry in zip: {$unsafe}");
     }
     $required = ['manager/includes/version.inc.php', 'index.php', 'evo.php', 'install/index.php'];
-    $layoutProblem = upgrade_check_zip_layout($entryNames, $required);
+    $layoutProblem = EvoUpgradeFiles::checkZipLayout($entryNames, $required);
     if ($layoutProblem !== null) {
         $zip->close();
         cli_usage($layoutProblem);
@@ -340,7 +342,7 @@ try {
     $dirMode = 0755 | $groupWrite;
     $fileMode = 0644 | $groupWrite;
     $managerGroup = filegroup($base . 'manager');
-    $groupFailed = upgrade_normalize_modes($packageDir, $dirMode, $fileMode, $managerGroup === false ? null : $managerGroup);
+    $groupFailed = EvoUpgradeFiles::normalizeModes($packageDir, $dirMode, $fileMode, $managerGroup === false ? null : $managerGroup);
     if ($groupFailed) {
         cli_err('Warning: could not set the group of the new files to the group of manager/ (' . count($groupFailed) . ' file(s)). They are readable by everyone, but check the group if the web server cannot read them.');
     }
@@ -350,7 +352,7 @@ try {
         }
     }
 
-    $newVersion = upgrade_read_version($packageDir . '/manager/includes/version.inc.php');
+    $newVersion = EvoUpgradeFiles::readVersion($packageDir . '/manager/includes/version.inc.php');
     if ($newVersion === '') {
         throw new RuntimeException('Cannot read the version of the package (manager/includes/version.inc.php).');
     }
@@ -363,7 +365,7 @@ try {
     if ($releaseTag !== null && EvoVersionRequirement::withoutJ($releaseTag) !== EvoVersionRequirement::withoutJ($newVersion)) {
         cli_usage("The version in the package ({$newVersion}) does not match the release {$releaseTag}.");
     }
-    $phpMin = upgrade_read_version($packageDir . '/manager/includes/version.inc.php', 'modx_php_min');
+    $phpMin = EvoUpgradeFiles::readVersion($packageDir . '/manager/includes/version.inc.php', 'modx_php_min');
     if ($phpMin === '') {
         throw new RuntimeException('The package does not declare the minimum PHP version (modx_php_min).');
     }
@@ -378,7 +380,7 @@ try {
     }
 
     // ---- 7. 準備する ----
-    $carried = upgrade_site_files($base, $packageDir);
+    $carried = EvoUpgradeFiles::siteFiles($base, $packageDir);
     $carryWarnings = [];
     foreach ($carried as $rel) {
         $to = $packageDir . '/' . $rel;
@@ -402,18 +404,18 @@ try {
     $siteFiles = array_merge(
         array_map(static function ($f) {
             return 'manager/' . $f;
-        }, upgrade_list_files($base . 'manager')),
+        }, EvoUpgradeFiles::listFiles($base . 'manager')),
         array_map(static function ($f) {
             return 'install/' . $f;
-        }, upgrade_list_files($base . 'install'))
+        }, EvoUpgradeFiles::listFiles($base . 'install'))
     );
     $packageFiles = array_merge(
         array_map(static function ($f) {
             return 'manager/' . $f;
-        }, upgrade_list_files($packageDir . '/manager')),
+        }, EvoUpgradeFiles::listFiles($packageDir . '/manager')),
         $hadInstall ? array_map(static function ($f) {
             return 'install/' . $f;
-        }, upgrade_list_files($packageDir . '/install')) : []
+        }, EvoUpgradeFiles::listFiles($packageDir . '/install')) : []
     );
     $dropped = array_values(array_diff($siteFiles, $packageFiles));
 
@@ -428,13 +430,13 @@ try {
         }
     }
     $changedAssets = [];
-    foreach (upgrade_list_files($packageDir . '/assets') as $rel) {
+    foreach (EvoUpgradeFiles::listFiles($packageDir . '/assets') as $rel) {
         if (!is_file($base . 'assets/' . $rel) || hash_file('sha256', $base . 'assets/' . $rel) !== hash_file('sha256', $packageDir . '/assets/' . $rel)) {
             $changedAssets[] = 'assets/' . $rel;
         }
     }
     $targets = array_merge($changedRoot, $changedAssets);
-    $blocked = upgrade_link_conflicts($base, $targets);
+    $blocked = EvoUpgradeFiles::linkConflicts($base, $targets);
     if ($blocked) {
         cli_err('These files are, or are under, symbolic links. Replace the links with real files or directories first:');
         foreach (array_slice($blocked, 0, 20) as $rel) {
@@ -442,7 +444,7 @@ try {
         }
         cli_usage($blocked ? count($blocked) . ' file(s) in total.' : '');
     }
-    $unwritable = upgrade_unwritable($base, $targets);
+    $unwritable = EvoUpgradeFiles::unwritable($base, $targets);
     if ($unwritable) {
         cli_err('These files, or the directories they would be created in, are not writable by this user:');
         foreach (array_slice($unwritable, 0, 20) as $rel) {
@@ -464,12 +466,12 @@ try {
             }
             $mediaDirs[] = $base . 'assets/' . $type;
         }
-        $backupExcludes = upgrade_backup_excludes($base, array_merge(
+        $backupExcludes = EvoUpgradeBackupZip::excludes($base, array_merge(
             [$base . 'temp', $base . 'content', $base . 'assets/cache'],
             $mediaDirs,
             (new EvoSnapshotStore())->guardedDirs()
         ));
-        $backupScan = upgrade_backup_scan($base, $backupExcludes);
+        $backupScan = EvoUpgradeBackupZip::scan($base, $backupExcludes);
         if ($backupScan['unreadable']) {
             cli_err('These files or folders cannot be read, so the zip of the site files cannot be made:');
             foreach (array_slice($backupScan['unreadable'], 0, 20) as $rel) {
@@ -554,7 +556,7 @@ if (!$assumeYes) {
 // zip は DB のスナップショットより前に作る（作れなければ、スナップショットを残さずに止まる。作業用のディレクトリごと消える）
 if ($backupZipFile !== '') {
     cli_out('Making the zip of the site files (' . count($backupScan['files']) . ' files) ...');
-    $zipError = upgrade_backup_zip($base, $backupScan, $backupZipFile);
+    $zipError = EvoUpgradeBackupZip::create($base, $backupScan, $backupZipFile);
     if ($zipError !== null) {
         cli_usage('Error: failed to make the zip of the site files. ' . $zipError);
     }
@@ -604,12 +606,12 @@ if (function_exists('pcntl_signal')) {
 }
 cli_out('Replacing the files. Do not stop the command until it finishes.');
 try {
-    upgrade_move_dir($base . 'manager', $backupDir . '/manager', $upgradeJournal);
-    upgrade_move_dir($packageDir . '/manager', $base . 'manager', $upgradeJournal);
+    EvoUpgradeFiles::moveDir($base . 'manager', $backupDir . '/manager', $upgradeJournal);
+    EvoUpgradeFiles::moveDir($packageDir . '/manager', $base . 'manager', $upgradeJournal);
     cli_out('Replaced manager/');
     if ($hadInstall) {
-        upgrade_move_dir($base . 'install', $backupDir . '/install', $upgradeJournal);
-        upgrade_move_dir($packageDir . '/install', $base . 'install', $upgradeJournal);
+        EvoUpgradeFiles::moveDir($base . 'install', $backupDir . '/install', $upgradeJournal);
+        EvoUpgradeFiles::moveDir($packageDir . '/install', $base . 'install', $upgradeJournal);
         cli_out('Replaced install/');
     }
 
@@ -619,13 +621,13 @@ try {
         if ($name === '.htaccess' || !is_file($packageDir . '/' . $name)) {
             continue;
         }
-        if (upgrade_put_file($packageDir . '/' . $name, $base . $name, $backupDir, 'root/' . $name, $upgradeJournal)) {
+        if (EvoUpgradeFiles::putFile($packageDir . '/' . $name, $base . $name, $backupDir, 'root/' . $name, $upgradeJournal)) {
             $rootWritten++;
             $wroteDefinePath = $wroteDefinePath || ($name === 'define-path.php' && is_file($backupDir . '/root/define-path.php'));
         }
     }
     cli_out("Wrote {$rootWritten} file(s) in the top directory");
-    $assetsWritten = upgrade_overlay_dir($packageDir . '/assets', $base . 'assets', $backupDir, 'assets', $upgradeJournal);
+    $assetsWritten = EvoUpgradeFiles::overlayDir($packageDir . '/assets', $base . 'assets', $backupDir, 'assets', $upgradeJournal);
     cli_out("Wrote {$assetsWritten} file(s) under assets/");
 } catch (Throwable $e) {
     upgrade_abort($e->getMessage());
@@ -637,7 +639,7 @@ upgrade_restore_signals();
 
 // ---- 12. 新しいコードで DB を上げる ----
 @unlink($upgradeWorkDir . '/package.zip');
-upgrade_rmdir($upgradeWorkDir . '/package');
+EvoUpgradeFiles::removeTree($upgradeWorkDir . '/package');
 cli_out("Files replaced. Running php evo.php migrate with {$newVersion} ...");
 $code = upgrade_run_migrate($convertUtf8mb4, $convertInnodb, $baseUrl);
 
@@ -678,7 +680,7 @@ function upgrade_abort($reason)
     global $upgradeState, $upgradeJournal, $upgradeContext, $upgradeStrict, $upgradeName, $currentVersion;
     $upgradeState = 'rolledback';
     $upgradeStrict = false;
-    $failed = upgrade_rollback($upgradeJournal);
+    $failed = EvoUpgradeFiles::rollback($upgradeJournal);
     upgrade_restore_signals();
     cli_err("Error: {$reason}");
     $relBackup = 'temp/upgrade/' . $upgradeName . '/backup/';
@@ -692,7 +694,7 @@ function upgrade_abort($reason)
         evo()->logEvent(0, 3, 'system:upgrade failed', 'system:upgrade', $upgradeContext + ['error' => (string) $reason]);
         cli_err("Rolled back. The site files are back to {$currentVersion}.");
         global $upgradeWorkDir;
-        upgrade_rmdir($upgradeWorkDir);
+        EvoUpgradeFiles::removeTree($upgradeWorkDir);
     }
     cli_err('The database was not changed. Snapshot: ' . ($upgradeContext['db_backup'] ?? ''));
     exit(1);
@@ -728,7 +730,7 @@ function upgrade_on_shutdown()
 {
     global $upgradeState, $upgradeWorkDir;
     if ($upgradeState === 'prepare' && $upgradeWorkDir !== '') {
-        upgrade_rmdir($upgradeWorkDir);
+        EvoUpgradeFiles::removeTree($upgradeWorkDir);
     } elseif ($upgradeState === 'swapping') {
         // Fatal などで差し替えの最中に終わった
         upgrade_abort('The process ended during the replacement.');
