@@ -504,11 +504,16 @@ function cmdRecordMigrations(args) {
 // 確かめる項目:
 // - settings_version が、本体の版（manager/includes/version.inc.php の $modx_version）になっている
 // - manager_login_log の表がある（アップグレード前に無かった表を create_tables.sql が作った）
-// - 同梱のプラグイン・スニペット・モジュールが、assets/ の manifest.json の版で登録されている（新規も、古い版からの更新も）
+// - manager_api_tokens の表があり、user_roles.issue_api_token が管理者のロールだけ 1（#674）
+// - 同梱のプラグイン・スニペット・モジュールが、assets/ の manifest.json の版で登録されている（新規も、古い版からの更新も）。
+//   フィクスチャで本体を手直しした要素（MODIFIED_SNIPPET）は、更新されずに元のまま
+// - WebLogin の空だった logintext・logouttext が未設定で、変えた値は残っている（#2556）
 // - system_eventnames が manager/includes/setup/system_eventnames.sql と同じ（旧名の行が今の名前になっている）
 // - 廃止した設定 topmenu_*（管理画面のメニュー）の行が残っていない（#2287）
 // - 公開側のトップが 200
 const ELEMENT_TABLES = { plugin: 'site_plugins', snippet: 'site_snippets', module: 'site_modules' };
+// upgrade-fixture-data.sql の、本体を手直しした同梱のスニペット（アップデートで上書きしない）
+const MODIFIED_SNIPPET = { name: 'TopicPath', body: 'return "fixture";', version: '1.0.0' };
 
 async function cmdVerifyUpgrade(args) {
     const label = args[0];
@@ -538,6 +543,18 @@ async function cmdVerifyUpgrade(args) {
         + `AND TABLE_NAME=${quote(PREFIX + 'manager_login_log')}`
     );
     check('manager_login_log の表がある', loginLog === '1');
+    const apiTokens = sql(
+        'SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() '
+        + `AND TABLE_NAME=${quote(PREFIX + 'manager_api_tokens')}`
+    );
+    check('manager_api_tokens の表がある', apiTokens === '1');
+
+    // 管理者のロールは、所属グループ・ウェブアクセス許可・パスワードの変更を持つロール
+    const wrongRoles = sql(
+        `SELECT id FROM ${PREFIX}user_roles WHERE issue_api_token<>`
+        + '(access_permissions=1 AND web_access_permissions=1 AND change_password=1)'
+    ).split('\n').filter(Boolean);
+    check('issue_api_token が管理者のロールだけ 1', wrongRoles.length === 0, `ロール ${wrongRoles.join(', ')}`);
 
     // 同梱の要素の版
     let elements = 0;
@@ -557,6 +574,15 @@ async function cmdVerifyUpgrade(args) {
                 continue;
             }
             elements++;
+            if (manifest.type === 'snippet' && manifest.elementName === MODIFIED_SNIPPET.name) {
+                const kept = sql(`SELECT version, snippet FROM ${PREFIX}site_snippets WHERE name=${quote(MODIFIED_SNIPPET.name)}`);
+                check(
+                    `手直しした ${MODIFIED_SNIPPET.name} が元のまま`,
+                    kept === `${MODIFIED_SNIPPET.version}\t${MODIFIED_SNIPPET.body}`,
+                    `DB: ${kept || '行なし'}`
+                );
+                continue;
+            }
             // プラグインは、無効になっていない（アップデーターが入れ直した）行で見る
             const enabled = manifest.type === 'plugin' ? ' AND disabled=0' : '';
             const got = sql(`SELECT version FROM ${PREFIX}${table} WHERE name=${quote(manifest.elementName)}${enabled}`);
@@ -568,6 +594,19 @@ async function cmdVerifyUpgrade(args) {
         }
     }
     check('同梱の要素の manifest が 1 つ以上ある', elements > 0);
+
+    // WebLogin のボタンの文字（マイグレーション 20261230_110000_unset_empty_weblogin_texts が、空の設定値を未設定に戻す）
+    for (const [name, want] of [['WebLogin', {}], ['WebLoginCopy', { logintext: 'Enter' }]]) {
+        const [linked, stored = ''] = sql(
+            `SELECT COALESCE(manifest_path, ''), properties FROM ${PREFIX}site_snippets WHERE name=${quote(name)}`
+        ).split('\t');
+        const values = stored ? JSON.parse(stored).values || {} : {};
+        check(
+            `${name} の設定値が、変えた文字だけ`,
+            linked === 'assets/snippets/weblogin/manifest.json' && JSON.stringify(values) === JSON.stringify(want),
+            `manifest_path: ${linked || 'なし'}、properties: ${stored || '空'}`
+        );
+    }
 
     // イベント名（同梱の一覧と同じ。1 行は ('id','name','service','groupname')）
     const eventSql = fs.readFileSync('manager/includes/setup/system_eventnames.sql', 'utf8');

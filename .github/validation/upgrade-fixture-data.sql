@@ -34,7 +34,7 @@ INSERT INTO `{PREFIX}user_roles`
      `save_template`, `delete_template`, `edit_snippet`, `new_snippet`, `save_snippet`, `delete_snippet`,
      `empty_cache`, `edit_document`, `change_password`, `error_dialog`, `about`, `file_manager`,
      `save_user`, `delete_user`, `save_password`, `edit_role`, `save_role`, `delete_role`, `new_role`,
-     `access_permissions`)
+     `access_permissions`, `web_access_permissions`)
 VALUES
     (1, 'Administrator', 'Site administrators have full access to all functions', 1, 1, 1, 1, 1,
      1, 0, 1, 1, 1, 1, 1, 1,
@@ -42,7 +42,7 @@ VALUES
      1, 1, 1, 1, 1, 1,
      1, 1, 1, 1, 1, 1,
      1, 1, 1, 1, 1, 1, 1,
-     1);
+     1, 1);
 
 -- ロール 2: save_role=1 で一部の権限が 0
 INSERT INTO `{PREFIX}user_roles`
@@ -122,7 +122,10 @@ INSERT IGNORE INTO `{PREFIX}site_templates` (`id`, `templatename`, `content`) VA
 -- スニペット: プロパティに &NULL=undefined;; を含む
 INSERT INTO `{PREFIX}site_snippets` (`id`, `name`, `snippet`, `properties`, `description`) VALUES
     (1, 'FixtureSnippet', 'return "";', '&a=A;text;1 &NULL=undefined;;', ''),
-    (2, 'Ditto', 'return "";', '', '<strong>1.0.0</strong> 古い版の同梱のスニペット');
+    (2, 'Ditto', 'return @require MODX_BASE_PATH.''assets/snippets/ditto/snippet.ditto.php'';', '', '<strong>1.0.0</strong> 古い版の同梱のスニペット'),
+    (3, 'WebLogin', 'return include MODX_BASE_PATH . ''assets/snippets/weblogin/snippet.weblogin.php'';', '&loginhomeid=Login Home Id;string; &logintext=Login Button Text;string; &logouttext=Logout Button Text;string; &tpl=Template;string;', '<strong>1.2</strong> 触っていないプロパティ'),
+    (4, 'WebLoginCopy', 'return include MODX_BASE_PATH . ''assets/snippets/weblogin/snippet.weblogin.php'';', '&logintext=Login Button Text;string;Enter &logouttext=Logout Button Text;string;', '複製して片方の文字だけを変えたもの'),
+    (5, 'TopicPath', 'return "fixture";', '', '<strong>1.0.0</strong> 本体を手直しした同梱のスニペット');
 
 -- イベント名: 旧い名前の行（アップデーターが同梱の一覧で今の名前にそろえる。アップグレード後の確認は verify-upgrade）
 INSERT INTO `{PREFIX}system_eventnames` (`id`, `name`, `service`, `groupname`) VALUES
