@@ -365,33 +365,8 @@ trait DocumentParserCacheConfigTrait
         // 時刻が来た下書きの予約を反映する。OnDocPublished は、実際に反映した文書にだけ出す
         $draft_ids = $this->updateDraft();
 
-        // now, check for documents that need publishing
-        $pub_ids = [];
-        $rs = db()->select('id', '[+prefix+]site_content', $publishWhere);
-        while ($row = db()->getRow($rs)) {
-            $pub_ids[] = $row['id'];
-        }
-        if ($pub_ids) {
-            $rs = db()->update(
-                'published=1, publishedon=pub_date',
-                '[+prefix+]site_content',
-                sprintf('id in (%s)', implode(',', $pub_ids))
-            );
-        }
-
-        // now, check for documents that need un-publishing
-        $unpub_ids = [];
-        $rs = db()->select('id', '[+prefix+]site_content', $unpublishWhere);
-        while ($row = db()->getRow($rs)) {
-            $unpub_ids[] = $row['id'];
-        }
-        if ($unpub_ids) {
-            $rs = db()->update(
-                'published=0, publishedon=0',
-                '[+prefix+]site_content',
-                sprintf('id in (%s)', implode(',', $unpub_ids))
-            );
-        }
+        $pub_ids = $this->applyDueDocuments('published=1, publishedon=pub_date', $publishWhere);
+        $unpub_ids = $this->applyDueDocuments('published=0, publishedon=0', $unpublishWhere);
 
         // now, check for chunks that need publishing
         db()->update('published=1', '[+prefix+]site_htmlsnippets', $publishWhere);
@@ -419,6 +394,21 @@ trait DocumentParserCacheConfigTrait
             $tmp = ['docid' => $unpub_ids, 'type' => 'scheduled'];
             $this->invokeEvent('OnDocUnPublished', $tmp);
         }
+    }
+
+    /**
+     * 時刻の来た予約の文書を更新し、この要求が変えた文書の ID を返す。
+     * 条件つきの UPDATE で 1 件ずつ変えるので、同時に来たほかの要求が先に変えた文書は含まない（イベントを重ねて出さない）
+     */
+    private function applyDueDocuments(string $set, string $where): array
+    {
+        $ids = [];
+        foreach (db()->run("SELECT id FROM [+prefix+]site_content WHERE {$where}") as $row) {
+            if (db()->run("UPDATE [+prefix+]site_content SET {$set} WHERE id=? AND {$where}", [$row['id']]) === 1) {
+                $ids[] = $row['id'];
+            }
+        }
+        return $ids;
     }
 
     public function getConfig($name = '', $default = '')

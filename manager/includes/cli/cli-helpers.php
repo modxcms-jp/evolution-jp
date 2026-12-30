@@ -644,6 +644,9 @@ function cli_print_setup_event(array $event, bool $fresh = false): void
             foreach ($data['trashed'] as $trashed) {
                 cli_out("Element {$trashed['type']} {$trashed['name']}: not installed: it is in the trash");
             }
+            foreach ($data['modified'] as $modified) {
+                cli_out("Element {$modified['type']} {$modified['name']}: not installed: it has been modified on this site");
+            }
             return;
 
         case 'private_flags':
@@ -970,18 +973,19 @@ function cli_owner_problem(string $basePath, string $command): ?string
 }
 
 /**
- * EvoInstallPreflight::adminProblem() の結果の文。'' なら ''
+ * EvoInstallPreflight::adminProblem() の結果の文。'' なら ''。
+ * $subject はパスワードの呼び方（user:password は、端末で聞いた値にも使う）
  */
-function cli_install_admin_message(string $problem): string
+function cli_install_admin_message(string $problem, string $subject = 'EVO_ADMIN_PASSWORD'): string
 {
     $messages = [
         'username' => 'The administrator login name (--admin-user) is empty.',
         'email' => 'The administrator email (--admin-email) is empty.',
-        'password_invalid' => 'EVO_ADMIN_PASSWORD must be valid UTF-8 without control characters.',
-        'password_too_short' => 'EVO_ADMIN_PASSWORD is too short. Use at least ' . EvoPasswordPolicy::MIN_LENGTH . ' characters.',
-        'password_too_long' => 'EVO_ADMIN_PASSWORD is too long. Use at most ' . EvoPasswordPolicy::MAX_BYTES . ' bytes.',
-        'password_context' => 'EVO_ADMIN_PASSWORD must not be the same as the login name or the email.',
-        'password_common' => 'EVO_ADMIN_PASSWORD is a simple pattern (such as a repeated or sequential string). Use another password.',
+        'password_invalid' => "{$subject} must be valid UTF-8 without control characters.",
+        'password_too_short' => "{$subject} is too short. Use at least " . EvoPasswordPolicy::MIN_LENGTH . ' characters.',
+        'password_too_long' => "{$subject} is too long. Use at most " . EvoPasswordPolicy::MAX_BYTES . ' bytes.',
+        'password_context' => "{$subject} must not be the same as the login name or the email.",
+        'password_common' => "{$subject} is a simple pattern (such as a repeated or sequential string). Use another password.",
     ];
     if ($problem === '') {
         return '';

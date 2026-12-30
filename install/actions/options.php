@@ -331,8 +331,8 @@ TPL;
 /**
  * 入れる要素を選ぶチェックボックス。種類ごとに見出しを付けて並べる。値は要素の名前（種類の中で一意）。
  * サンプルの要素（installSet に sample）は class に demo を付け、サンプルを入れるときに画面の JS が必ず選ぶ。
- * 利用者が無効にしたプラグイン（status が user_disabled）と、ゴミ箱にある要素（user_trashed）は、初めて開いたときは
- * チェックを外し、理由を添える。
+ * 利用者が無効にしたプラグイン（status が user_disabled）と、ゴミ箱にある要素（user_trashed）と、本体がサイトで
+ * 手直しされた要素（user_modified）は、初めて開いたときはチェックを外し、理由を添える。
  * 返す HTML はこのあと parseText() を通るので、値は hsc_for_tpl()
  *
  * @param array<int, array{key: string, manifest: EvoElementManifest, options: array, status: string}> $plan
@@ -358,6 +358,7 @@ function block_elements(array $plan)
             $reason = [
                 'user_disabled' => ['user-disabled', 'plugin_disabled_in_site'],
                 'user_trashed' => ['user-trashed', 'element_in_trash'],
+                'user_modified' => ['user-modified', 'element_modified_in_site'],
             ][$item['status']] ?? null;
             $rows[] = sprintf(
                 '<label><input type="checkbox" name="%s[]" value="%s" class="%s" %s /><span class="comname">%s</span> - %s%s%s</label>',

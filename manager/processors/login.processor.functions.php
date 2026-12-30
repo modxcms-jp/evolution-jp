@@ -139,7 +139,18 @@ function loginV1($givenPassword, $dbasePassword, $internalKey)
 
 function loginMD5($givenPassword, $dbasePassword, $internalKey)
 {
-    if ($dbasePassword != md5($givenPassword)) {
+    if (!hash_equals((string) $dbasePassword, md5($givenPassword))) {
+        return false;
+    }
+    updateNewHash($internalKey, $givenPassword);
+    return true;
+}
+
+// パスワードが分からなくなったときに、DB へ直接書く仮パスワード（SQL の SHA2(…,256)）を照合する。
+// 普段の保存には使わず、ログインできたら今の形に作り直す
+function loginSha256($givenPassword, $dbasePassword, $internalKey)
+{
+    if (!hash_equals(strtolower($dbasePassword), hash('sha256', $givenPassword))) {
         return false;
     }
     updateNewHash($internalKey, $givenPassword);
@@ -484,6 +495,8 @@ function validPassword($inputPassword = '', $savedPassword = '')
             return loginPhpass($inputPassword, $savedPassword, user('internalKey'));
         case 'md5':
             return loginMD5($inputPassword, $savedPassword, user('internalKey'));
+        case 'sha256':
+            return loginSha256($inputPassword, $savedPassword, user('internalKey'));
         case 'v1':
             return loginV1($inputPassword, $savedPassword, user('internalKey'));
         default:
