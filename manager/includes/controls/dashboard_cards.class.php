@@ -159,8 +159,9 @@ final class ManagerDashboardCards
                 $links .= sprintf(' <a href="%s" target="_blank" rel="noopener">%s</a>', hsc($url), hsc(lang($label)));
             }
             $close = sprintf(
-                '<form class="dashboard-card__close" method="post" action="index.php?a=1&amp;f=dashboard">'
-                . '<input type="hidden" name="update_tag" value="%s"><button type="submit" aria-label="%2$s" title="%2$s">×</button></form>',
+                '<form class="dashboard-card__close" method="post" action="%s">'
+                . '<input type="hidden" name="update_tag" value="%s"><button type="submit" aria-label="%3$s" title="%3$s">×</button></form>',
+                ManagerDashboard::SAVE_URL,
                 hsc($tag),
                 hsc(sprintf(lang('dashboard_hide_card'), 'MODX Evolution ' . EvoReleaseSource::tagVersion($tag)))
             );
