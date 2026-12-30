@@ -19,6 +19,8 @@ function entity($key, $default = null)
 }
 
 require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
+// 同梱のファイルを実行する行は、本体の欄にファイルの中身を読むだけで出し、送らない
+$isFileBody = EvoElementBody::isFileRow($storedRow);
 
 ?>
 <script src="<?= manager_asset('media/script/element-category.js') ?>" type="text/javascript"></script>
@@ -108,6 +110,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                         'label' => lang('snippet_name'),
                         'body' => '[[<input name="name" type="text" maxlength="100" value="' . hsc(entity('name')) . '" class="field-fixed-width" style="width:300px;">]]',
                     ]) ?>
+                    <?= EvoElementPropertiesForm::bodyRow('snippet', $storedRow) ?>
                 </table>
                 <!-- PHP text editor start -->
                 <div class="code-editor">
@@ -115,10 +118,12 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                         <span class="code-editor-title"><?= lang('snippet_code') ?></span>
                         <span class="code-editor-options"><?= lang('wrap_lines') ?>
                             <input name="wrap" type="checkbox" checked="checked"
-                                onclick="setTextWrap(document.mutate.post,this.checked)" /></span>
+                                onclick="setTextWrap(this.closest('.code-editor').querySelector('textarea'),this.checked)" /></span>
                     </div>
                     <?php
-                    if (isset($content['snippet'])) {
+                    if ($isFileBody) {
+                        $code = trim(hsc((string) EvoElementBody::fileBody($storedRow)));
+                    } elseif (isset($content['snippet'])) {
                         $code = trim(hsc(entity('snippet')));
                     } elseif (isset($content['post'])) {
                         $code = trim(hsc(entity('post')));
@@ -126,7 +131,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                         $code = '';
                     }
                     ?>
-                    <textarea class="phptextarea" dir="ltr" name="post" style="width:100%; height:370px;"
+                    <textarea class="phptextarea" dir="ltr" <?= $isFileBody ? 'readonly' : 'name="post"' ?> style="width:100%; height:370px;"
                         wrap="soft"><?= $code ?></textarea>
                 </div>
                 <!-- PHP text editor end -->

@@ -102,6 +102,7 @@ SOLID / KISS / YAGNI / DRY / PIE（Program Intently and Expressively：意図を
 | `site-url.md` | サイトの URL |
 | `api.md` | API の入口（`api.php`）・ルート・応答の形 |
 | `drafts.md` | 下書き・予約の採用 |
+| `revisions.md` | 変更履歴・文書の中身を書く処理での記録 |
 | `permissions.md` | 権限・文書グループ |
 | `login-history.md` | ログイン履歴 |
 | `remember-login.md` | ログイン状態の維持 |

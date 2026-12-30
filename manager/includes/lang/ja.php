@@ -1104,7 +1104,6 @@ return [
     "command_palette_none" => '見つかりません。',
     "command_palette_failed" => '候補を読み込めませんでした。',
     "site" => 'メイン',
-    "site_schedule" => '公開状態の一覧',
     "sitename_message" => 'サイト名です。title要素で [*pagetitle*] と組み合わせるなどして使います。<br />コンフィグ変数： [(site_name)]',
     "sitename_title" => 'サイト名',
     "site_slogan_message" => 'サイトの説明を入力してください。コンフィグ変数： [(site_slogan)]',
@@ -1481,9 +1480,6 @@ return [
     'a17_error_reporting_opt99' => 'すべて検出する',
     'element_error_reporting_inherit' => 'システム設定を継承',
 
-    "role_site_schedule" => '公開状態の一覧',
-
-
     "a17_image_limit_width_title" => '画像の横幅の最大値',
     "a17_image_limit_width_message" => 'この横幅を超える画像は、アップロード時に縮小します。空なら縮小しません。',
 
@@ -1655,6 +1651,9 @@ return [
     "setting_tvs_below_content_desc" => '投稿画面で、テンプレート変数の入力欄を表示する場所を選びます。ManagerManager でほかのタブへ移した欄は、この設定に関係なく移した先に表示されます。',
     "enable_draft_title" => '下書き機能',
     "enable_draft_message" => '下書き機能の操作ボタンなどを表示します。無効にしても下書きデータは失われません。',
+    "revision_keep_title" => '変更履歴を残す件数',
+    "revision_keep_message" => 'リソースごとに、今の内容のほかに残す過去の内容の数です（0〜100）。0 にすると記録しません（保存済みの履歴は削除されません）。多くするほど、データベースとバックアップが大きくなります。',
+    "revision_record_failed" => '変更は保存しましたが、変更履歴を残せませんでした。詳しくはシステムログを確認してください。',
 
     "manager_treepane_trim_title" => 'リソースツリーのタイトルを省略',
     "manager_treepane_trim_title_message" => 'リソースツリーで長いタイトルを省略するかを設定します。',
@@ -1921,10 +1920,22 @@ return [
     "notice_url_conflict_ext" => 'リソース「%s」（ID %d）の URL（%s）は画像の拡張子で終わるため、ページとして開けません。エイリアスを変えてください。',
 
     // 要素のプロパティの表と manifest.json（assets/docs/element-manifest.md）
-    "element_body_label" => '本体',
-    "element_body_current" => '同梱のものと同じ',
-    "element_body_past" => '以前のバージョンのもの',
-    "element_body_modified" => 'このサイトで手直しあり',
+    "element_body_label" => 'コード',
+    "element_body_current" => '標準のコードと同じ',
+    "element_body_past" => '以前のバージョンのコード',
+    "element_body_modified" => 'カスタマイズ済み',
+    "element_body_file" => '標準のコードを使用中',
+    "element_body_file_help" => '標準のコードを表示しています。編集するには「カスタマイズする」をクリックしてください。',
+    "element_body_db_help" => 'このサイトに保存したコードを使用します。コードを変更すると、MODXをアップデートしても更新されません。',
+    "element_body_db_short" => 'カスタマイズ',
+    "element_body_unreadable" => '標準のコードのファイルを読み込めないため、このエレメントは実行されません。',
+    "element_body_to_db" => 'カスタマイズする',
+    "element_body_to_file" => '標準のコードに戻す',
+    "confirm_element_body_to_db" => "このエレメントをカスタマイズしますか？\nコードを変更すると、MODXをアップデートしてもこのエレメントのコードは更新されません。保存していない変更は失われます。",
+    "confirm_element_body_to_file" => "標準のコードに戻しますか？\nカスタマイズしたコードは削除されません。もう一度「カスタマイズする」をクリックすると使用できます。保存していない変更は失われます。",
+    "notice_element_body_db" => 'コードを編集できるようになりました。',
+    "notice_element_body_file" => '標準のコードに戻しました。',
+    "element_body_save_refused" => '変更を保存できませんでした。このエレメントは標準のコードを使用しているため、コードは編集できません。入力したコードは失われました。編集するには「カスタマイズする」をクリックしてください。',
     "element_manifest_identifier" => '識別子',
     "element_manifest_version" => 'バージョン',
     "element_manifest_path" => 'manifest.json の場所',

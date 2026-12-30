@@ -507,7 +507,9 @@ function cmdRecordMigrations(args) {
 // - manager_api_tokens の表があり、user_roles.issue_api_token が管理者のロールだけ 1（#674）
 // - 同梱のプラグイン・スニペット・モジュールが、assets/ の manifest.json の版で登録されている（新規も、古い版からの更新も）。
 //   フィクスチャで本体を手直しした要素（MODIFIED_SNIPPET）は、更新されずに元のまま
+// - 同梱の要素と WebLogin の複製は、同梱のファイルを実行する（body_source が file）。手直しした要素は db
 // - WebLogin の空だった logintext・logouttext が未設定で、変えた値は残っている（#2556）
+// - 同梱のプラグインは同じ行（同じ ID）が更新され、行が増えない。設定値と実行順が残り、無効な控えは元のまま
 // - system_eventnames が manager/includes/setup/system_eventnames.sql と同じ（旧名の行が今の名前になっている）
 // - 廃止した設定 topmenu_*（管理画面のメニュー）の行が残っていない（#2287）
 // - 公開側のトップが 200
@@ -575,17 +577,24 @@ async function cmdVerifyUpgrade(args) {
             }
             elements++;
             if (manifest.type === 'snippet' && manifest.elementName === MODIFIED_SNIPPET.name) {
-                const kept = sql(`SELECT version, snippet FROM ${PREFIX}site_snippets WHERE name=${quote(MODIFIED_SNIPPET.name)}`);
+                const kept = sql(`SELECT version, snippet, body_source FROM ${PREFIX}site_snippets WHERE name=${quote(MODIFIED_SNIPPET.name)}`);
                 check(
                     `手直しした ${MODIFIED_SNIPPET.name} が元のまま`,
-                    kept === `${MODIFIED_SNIPPET.version}\t${MODIFIED_SNIPPET.body}`,
+                    kept === `${MODIFIED_SNIPPET.version}\t${MODIFIED_SNIPPET.body}\tdb`,
                     `DB: ${kept || '行なし'}`
                 );
                 continue;
             }
             // プラグインは、無効になっていない（アップデーターが入れ直した）行で見る
             const enabled = manifest.type === 'plugin' ? ' AND disabled=0' : '';
-            const got = sql(`SELECT version FROM ${PREFIX}${table} WHERE name=${quote(manifest.elementName)}${enabled}`);
+            const [got = '', source = ''] = sql(
+                `SELECT version, body_source FROM ${PREFIX}${table} WHERE name=${quote(manifest.elementName)}${enabled}`
+            ).split('\t');
+            check(
+                `同梱の要素 ${manifest.type} ${manifest.elementName} が同梱のファイルを実行する`,
+                source === 'file',
+                `body_source: ${source || '行なし'}`
+            );
             check(
                 `同梱の要素 ${manifest.type} ${manifest.elementName} の版が manifest と同じ`,
                 got === String(manifest.version),
@@ -597,9 +606,10 @@ async function cmdVerifyUpgrade(args) {
 
     // WebLogin のボタンの文字（マイグレーション 20261230_110000_unset_empty_weblogin_texts が、空の設定値を未設定に戻す）
     for (const [name, want] of [['WebLogin', {}], ['WebLoginCopy', { logintext: 'Enter' }]]) {
-        const [linked, stored = ''] = sql(
-            `SELECT COALESCE(manifest_path, ''), properties FROM ${PREFIX}site_snippets WHERE name=${quote(name)}`
+        const [linked, source, stored = ''] = sql(
+            `SELECT COALESCE(manifest_path, ''), body_source, properties FROM ${PREFIX}site_snippets WHERE name=${quote(name)}`
         ).split('\t');
+        check(`${name} が同梱のファイルを実行する`, source === 'file', `body_source: ${source || '行なし'}`);
         const values = stored ? JSON.parse(stored).values || {} : {};
         check(
             `${name} の設定値が、変えた文字だけ`,
@@ -607,6 +617,16 @@ async function cmdVerifyUpgrade(args) {
             `manifest_path: ${linked || 'なし'}、properties: ${stored || '空'}`
         );
     }
+
+    // ManagerManager（ID 5 が有効な行、ID 4 が無効な控え。OnDocFormRender の ID は 29）
+    const mmRows = sql(`SELECT id, disabled FROM ${PREFIX}site_plugins WHERE name='ManagerManager' ORDER BY id`);
+    check('ManagerManager は同じ行が更新され、行が増えない', mmRows === '4\t1\n5\t0', `id と disabled: ${mmRows}`);
+    const mmProps = sql(`SELECT properties FROM ${PREFIX}site_plugins WHERE id=5`);
+    check('ManagerManager の設定値が残る', ((mmProps ? JSON.parse(mmProps).values : {}) || {}).config_chunk === 'fixture_rules', mmProps);
+    const mmPriority = sql(`SELECT priority FROM ${PREFIX}site_plugin_events WHERE pluginid=5 AND evtid=29`);
+    check('ManagerManager の実行順が残る', mmPriority === '7', `priority: ${mmPriority || '行なし'}`);
+    const mmCopy = sql(`SELECT plugincode, body_source FROM ${PREFIX}site_plugins WHERE id=4`);
+    check('ManagerManager の無効な控えが元のまま', mmCopy === 'return;\tdb', mmCopy);
 
     // イベント名（同梱の一覧と同じ。1 行は ('id','name','service','groupname')）
     const eventSql = fs.readFileSync('manager/includes/setup/system_eventnames.sql', 'utf8');

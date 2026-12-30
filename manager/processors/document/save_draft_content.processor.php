@@ -36,7 +36,7 @@ require_once MODX_CORE_PATH . 'draft_adoption.class.inc.php';
 evo()->loadExtension('DocAPI');
 include_once MODX_BASE_PATH . 'manager/actions/document/mutate_content/functions.php';
 
-// 下書きが持つのは中身の項目（EvoDraftStore::FIELDS）と TV だけ。ほかの項目が送られても読まない。
+// 下書きが持つのは中身の項目（EvoDocumentContent::FIELDS）と TV だけ。ほかの項目が送られても読まない。
 // 種類とテンプレートは、送られた値でなく今の文書の行から取る
 $doc = db()->getRow(
     db()->select('type,template', '[+prefix+]site_content', where('id', '=', (int)$id))

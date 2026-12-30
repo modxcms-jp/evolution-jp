@@ -104,6 +104,7 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | エレメントの検索が「内容」として探す列（本文の列。テンプレート変数は見出し・既定値・オプション値） | `EvoElementTypes::contentFields($type)` | 各 docblock |
 | 同梱の要素（manifest.json・旧い雛形）を DB に登録・更新する（インストーラー・CLI・マイグレーションから） | `EvoElementInstaller`（`manager/includes/element_installer.class.inc.php`）の `catalog()` → `plan($catalog, $isUpgrade)` → `install($manifest, $options)`。失敗は `EvoElementInstallException`。インストーラーの選択から入れるかを決めるのは `EvoElementInstaller::isSelected()` | `element-manifest.md` の「インストーラー」 |
 | 同梱の要素の本体が、同梱のままか手直しされたものかを調べる | `EvoElementBody::state($manifest, $body)`（`current`・`past`・`modified`）・`isBundledBody()`（`manager/includes/element_body.class.inc.php`） | `element-manifest.md` の「手直しの見分け」 |
+| 同梱の要素の本体を、同梱のファイルと DB のどちらから実行するか切り替える | `EvoElementBody::bundledManifest($type, $row)` → `switchSource($type, $row, $manifest, $source)`（同上） | 編集画面（a=153）と CLI の `element:body` が使う。権限は呼び出し側で確かめる |
 
 ## 下書きを扱う
 
@@ -112,13 +113,16 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | やりたいこと | 使うもの | 違い・注意 |
 | --- | --- | --- |
 | 下書きの行を読む（有無・状態・日時） | `EvoDraftStore::find($docid)` | 無ければ null。状態は `DRAFT`・`SCHEDULED`・`FAILED` |
-| 下書きの中身を読む | `EvoDraftStore::content($docid)`・`decode($row)` | `EvoDraftStore::FIELDS` と `tv<数字>` だけ。壊れていれば、`content()` は空、`decode()` は false |
+| 下書きの中身を読む | `EvoDraftStore::content($docid)`・`decode($row)` | `EvoDocumentContent::FIELDS` と `tv<数字>` だけ。壊れていれば、`content()` は空、`decode()` は false |
 | 下書きに入れる値を整える（保存・採用が共通） | `EvoDraftAdoption::normalize($doc, $fields)` | `[値, 理由]`。DB は書かない。公開側から呼べる |
 | フォームの値から、保存する値を作る | `EvoDraftAdoption::valuesForSave($doc, $fields, $existing)` | テンプレートに無い TV を落とす。変えられない TV は、保存済みの下書き（`$existing`）の値を引き継ぐ。既定値と同じ値は空にする |
 | 下書きを保存する・消す | `EvoDraftStore::save($docid, $values)`・`delete($docid)` | `save()` は状態と予約の日時を変えない |
 | 予約する・取り消す | `EvoDraftAdoption::schedule($docid, $pubDate)`・`EvoDraftStore::cancelSchedule($docid)` | 前者は採用できない理由を返す。`pub_date` は取り消しても残る |
 | 採用する（今すぐ・予約の時刻） | `EvoDraftAdoption::adoptNow($docid)`・`adoptDue($now)` | 権限は呼び出し側。後者は `updatePublishStatus()` だけが呼ぶ |
 | 失敗の理由を文にする | `EvoDraftAdoption::failureMessage($row)` | 行はコードで持つ |
+| 文書の中身の項目（題名・本文など）を文書へ書く | `EvoDocumentContent::writeFields($docid, $fields, $extra)`（`manager/includes/document_content.class.inc.php`） | 中身の項目は `EvoDocumentContent::FIELDS`。整形・権限・イベント・キャッシュの消去はしない。TV は、このあとに `DocAPI::saveTmplvars()` で書く |
+| 文書の中身を読む | `EvoDocumentContent::read($docid)` | 7 項目と、テンプレートに割り当てた TV の値（既定値のままなら null） |
+| 文書の中身を書く処理で、変更履歴を残す | `EvoDocumentRevision::before($docid)`・`after($docid, $source, $userId)`（`manager/includes/document_revision.class.inc.php`） | 書く前と後に呼ぶ。決まりは `assets/docs/revisions.md` |
 
 ## サイトを上げる（アップデート）
 

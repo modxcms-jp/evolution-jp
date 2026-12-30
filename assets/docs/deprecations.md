@@ -802,6 +802,7 @@ PR・Issue: #2287
 | `eventlog_viewer` | `system_log`（前からあるキー） |
 | `view_logging` | `manager_actions` |
 | `view_sysinfo` | `system_info` |
+| `site_schedule`・`role_site_schedule`（値も「公開スケジュール」に変えた） | `publishing_schedule` |
 
 1.4 の開発中に足した `menu_site_schedule`・`tmplvar_list` は、`publishing_schedule`・`template_variable_list` にした。権限の名前（`bk_manager` など）は変えていない。
 
@@ -964,6 +965,26 @@ PR・Issue: #2357・#2412
 - `$modx->uri_parent_dir`。読むと空になる。代わり: `request_uri()` から求める。警告: システムログに「Call undefined property」
 
 Issue: #535
+
+### 同梱の要素の本体
+
+同梱のスニペット・プラグイン・モジュールの本体を、DB の列でなく同梱のファイルから実行する。警告: なし。表の列 `body_source`（`file` か `db`）が `file` の行が対象（仕様は `element-manifest.md` の「本体の実行」）。
+
+- `file` の行は、DB の本体の列を書き換えても動きが変わらない。書き換えるときは、編集画面の「カスタマイズする」か `php evo.php element:body` で `db` に切り替える
+- `$modx->snippetCache`・`pluginCache` の値は、本体でなくファイルを `include` する 1 行になる。本体を文字列として調べるコードは、ファイルを読む。DB の列は古いことがある
+- 同梱の要素の編集画面は、「カスタマイズする」を押すまで本体を書き換えられない
+- アップデートは、同梱のプラグインの行を同じ ID のまま更新し、無効な控えを増やさない（前のアップデートで残った控えは消さない）。前の本体を、無効の控えの行から取り出す運用はできなくなる。手直しした本体は、同梱のものに替えても同じ行の列に残り、「カスタマイズする」で戻せる。サイトで同梱のプラグインに足したイベントは、今までと同じく外れる（今までは控えの行に残っていたが、残らない）
+
+Issue: #2553
+
+### 同梱の要素の古いファイル
+
+1.2 系までの配布物などにあって 1.3 以降に無い、同梱の要素のファイルを、アップデートのマイグレーション（`20261230_220000_remove_bundled_element_old_files`）が消す（`EvoRetiredFiles` の `bundled_element_old_files`）。ManagerManager の説明書（`docs/`）・旧い `functions/`・`example.mm_rules.inc.php`、QuickManager+ の `close.php`・colorbox の JS と画像、eForm の `docs/`、Wayfinder の説明書など。警告: システムログ（消したことを `Migration` が情報で残す）。
+
+利用者が名前で呼べる設定・拡張（Ditto・Wayfinder の `configs/`、Ditto の `extenders/`、`mm_rules.inc.php`）と、過去の同梱の本体が読むファイル（WebLogin の `crypt.class.inc.php` など）は残す。一覧と理由は `.github/scripts/retired-files-keep.php`。
+
+- 自分のテンプレート・スニペット・`mm_rules.inc.php` で、消したファイル（QuickManager+ の `jquery.colorbox-min.js`、ManagerManager の色の選択の `farbtastic.js` など）のパスを読んでいるサイトは、アップデートの前に取った控えから取り出して、要素のフォルダーの外に置く
+- 1.0.14J〜1.0.22J で Forgot Manager Login のメールの文面（`assets/plugins/fmp/` の直下の `sendmail.tpl`）を直していたら、アップデートの前に取っておき、同じフォルダーの `template/` の `sendmail.tpl` へ移す
 
 ## 1.3 で消した・変えたもの
 

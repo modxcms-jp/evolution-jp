@@ -86,6 +86,11 @@ try {
     $createDocument();
     EvoDraftStore::save(DRAFT_ID, ['pagetitle' => 'new', 'tv' . DRAFT_ID => 'value']);
     $check('今すぐ採用: 書けたら下書きは消え、採用のイベントが出る', [EvoDraftAdoption::adoptNow(DRAFT_ID), $state(), $published], [[], null, 1]);
+    $createDocument();
+    db()->table('site_tmplvars')->where('id', DRAFT_ID)->update(['default_text' => "@@EVAL return db()->getValue('pagetitle', '[+prefix+]site_content', 'id=" . DRAFT_ID . "');"]);
+    EvoDraftStore::save(DRAFT_ID, ['pagetitle' => 'new', 'tv' . DRAFT_ID => 'new']);
+    EvoDraftAdoption::adoptNow(DRAFT_ID);
+    $check('今すぐ採用: @@EVAL の既定値は、採用したあとの文書を読む（既定値と同じなので、TV の行は作らない）', db()->table('site_tmplvar_contentvalues')->where('contentid', DRAFT_ID)->count(), 0);
     foreach (['site_content' => '文書', 'site_tmplvar_contentvalues' => 'TV'] as $table => $label) {
         foreach (['今すぐ採用', '予約の採用'] as $name) {
             $published = 0;
