@@ -619,10 +619,8 @@ final class EvoApiManagerDocuments
             return null;
         }
         // utf8mb4 にしていないサイトの列には、4 バイトの文字（絵文字など）が入らない
-        $column = db()->getRow(db()->query(
-            sprintf("SHOW FULL COLUMNS FROM %s LIKE 'pagetitle'", evo()->getFullTableName('site_content'))
-        ));
-        if (strpos($column['Collation'], 'utf8mb4') === 0) {
+        $columns = db()->run("SHOW FULL COLUMNS FROM [+prefix+]site_content LIKE 'pagetitle'");
+        if (strpos($columns[0]['Collation'], 'utf8mb4') === 0) {
             return null;
         }
         return EvoApiRouter::error(400, 'invalid_parameter', sprintf(
