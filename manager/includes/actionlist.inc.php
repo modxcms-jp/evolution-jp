@@ -144,6 +144,8 @@ $GLOBALS['action_list'] = [
     '308' => 'HTML export job',
     '309' => 'Preview draft',
     '310' => 'Check for a new version',
+    '311' => 'Viewing the update diagnosis',
+    '312' => 'Running the update diagnosis',
 
     '200' => 'Viewing phpInfo()',
     '201' => 'Viewing style guide',
