@@ -4432,6 +4432,45 @@ function check(name, ok, detail = '') {
             }
         }
 
+        // 2-12. API トークン。管理画面で発行した値で /api/v1/me を呼べて、セッションは始めず、取り消すと 401
+        {
+            const t = name => `${config.tablePrefix}${name}`;
+            const tokenName = 'smoke api';
+            const before = sql(`SELECT setting_value FROM ${t('system_settings')} WHERE setting_name='api_enabled'`);
+            const me = async token => {
+                const res = await fetch(config.base + '/api/v1/me', { headers: { 'X-Api-Token': token } });
+                return { status: res.status, cookie: res.headers.get('set-cookie'), body: await res.json() };
+            };
+            try {
+                sql(`REPLACE INTO ${t('system_settings')} (setting_name, setting_value) VALUES ('api_enabled', '1')`);
+                await refreshCache(page);
+                await page.goto(config.manager + 'index.php?a=151');
+                await waitForIdle(page);
+                await page.fill('form[data-api-token-issue] input[name="name"]', tokenName);
+                await page.click('form[data-api-token-issue] input[type="submit"]');
+                const issued = page.locator('dialog.evo-dialog[open]');
+                await issued.locator('input[readonly]').waitFor();
+                const token = await issued.locator('input[readonly]').inputValue();
+                const accepted = await me(token);
+                check('API トークン: 発行した値で /api/v1/me が 200 を返し、Set-Cookie を出さない',
+                    accepted.status === 200 && accepted.cookie === null && accepted.body.username === config.adminUser,
+                    JSON.stringify(accepted));
+
+                await issued.locator('.evo-dialog-ok').click();
+                await waitForIdle(page);
+                await page.locator('[data-table="api-tokens"] tr', { hasText: tokenName }).locator('a[data-evo-post]').click();
+                await clickAlertOk(page);
+                await page.locator('[data-table="api-tokens"] tr', { hasText: tokenName }).waitFor({ state: 'detached' });
+                const revoked = await me(token);
+                check('API トークン: 取り消すと 401', revoked.status === 401 && revoked.body.error.code === 'unauthorized',
+                    JSON.stringify(revoked));
+            } finally {
+                sql(`DELETE FROM ${t('manager_api_tokens')} WHERE name='${tokenName}';
+                    UPDATE ${t('system_settings')} SET setting_value='${before === '1' ? '1' : '0'}' WHERE setting_name='api_enabled'`);
+                await refreshCache(page);
+            }
+        }
+
         await page.context().close();
 
         // 2-98. サイトのキャッシュの作り直しと同時の要求

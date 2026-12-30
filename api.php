@@ -5,6 +5,9 @@
  * 仕様は assets/docs/api.md
  */
 define('MODX_API_MODE', true);
+// セッションを始めない。$_SESSION は、この要求の中だけの配列
+define('MODX_SESSIONLESS', true);
+$_SESSION = [];
 require __DIR__ . '/index.php';
 
 // API モードでは DocumentParser が display_errors を変えないので、警告が JSON に混ざらないようにここで切る
@@ -13,9 +16,8 @@ ini_set('display_errors', '0');
 require_once MODX_CORE_PATH . 'api_router.class.inc.php';
 
 $sendApiResponse = static function (array $response): void {
-    // ログインしていない利用者に、空のセッションの cookie を送らない
-    evo_drop_empty_front_session();
     http_response_code($response['status']);
+    header('Cache-Control: no-store');
     foreach ($response['headers'] as $name => $value) {
         header("{$name}: {$value}");
     }
@@ -43,7 +45,10 @@ try {
         $sendApiResponse(EvoApiRouter::error(503, 'site_unavailable', 'The site is currently unavailable.'));
         return;
     }
-    $router = new EvoApiRouter();
+    $router = new EvoApiRouter(static function (): bool {
+        require_once MODX_CORE_PATH . 'api_token.class.inc.php';
+        return EvoApiToken::authenticate();
+    });
     (require MODX_CORE_PATH . 'api_routes.inc.php')($router);
     $sendApiResponse($router->dispatch(
         serverv('REQUEST_METHOD', 'GET'),

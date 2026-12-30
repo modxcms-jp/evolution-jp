@@ -34,7 +34,7 @@ INSERT INTO `{PREFIX}user_roles`
      `save_template`, `delete_template`, `edit_snippet`, `new_snippet`, `save_snippet`, `delete_snippet`,
      `empty_cache`, `edit_document`, `change_password`, `error_dialog`, `about`, `file_manager`,
      `save_user`, `delete_user`, `save_password`, `edit_role`, `save_role`, `delete_role`, `new_role`,
-     `access_permissions`)
+     `access_permissions`, `web_access_permissions`)
 VALUES
     (1, 'Administrator', 'Site administrators have full access to all functions', 1, 1, 1, 1, 1,
      1, 0, 1, 1, 1, 1, 1, 1,
@@ -42,7 +42,7 @@ VALUES
      1, 1, 1, 1, 1, 1,
      1, 1, 1, 1, 1, 1,
      1, 1, 1, 1, 1, 1, 1,
-     1);
+     1, 1);
 
 -- ロール 2: save_role=1 で一部の権限が 0
 INSERT INTO `{PREFIX}user_roles`

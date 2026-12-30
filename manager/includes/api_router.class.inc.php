@@ -13,6 +13,17 @@ class EvoApiRouter
     /** @var array<int, array{path: string, regex: string, methods: array<string, callable>}> */
     private $routes = [];
 
+    /** @var callable|null */
+    private $authenticate;
+
+    /**
+     * @param callable|null $authenticate function (): bool。addAuthenticated() のルートで、処理の前に呼ぶ
+     */
+    public function __construct(?callable $authenticate = null)
+    {
+        $this->authenticate = $authenticate;
+    }
+
     /**
      * @param string $method  GET・POST・PUT・PATCH・DELETE のどれか。GET のルートは HEAD にも応える
      * @param string $path    /evo/v1/resources/{id} の形。{名前} は「/」を含まない 1 区切り
@@ -42,6 +53,23 @@ class EvoApiRouter
             'regex' => self::toRegex($path),
             'methods' => [$method => $handler],
         ];
+    }
+
+    /**
+     * 認証を通った要求だけが処理を呼ぶルートを足す。通らなければ 401。引数は add() と同じ
+     */
+    public function addAuthenticated(string $method, string $path, callable $handler): void
+    {
+        $authenticate = $this->authenticate;
+        if (!$authenticate) {
+            throw new LogicException("API route requires authentication, but no authenticator is set: {$method} {$path}");
+        }
+        $this->add($method, $path, static function (array $params) use ($authenticate, $handler): array {
+            if (!$authenticate()) {
+                return self::error(401, 'unauthorized', 'A valid API token is required.', ['WWW-Authenticate' => 'Bearer']);
+            }
+            return $handler($params);
+        });
     }
 
     /** 先に登録したルートから順に見て、最初にパスが合ったルートを使う */
