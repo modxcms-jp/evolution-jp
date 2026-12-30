@@ -19,7 +19,7 @@ SSH が使えないレンタルサーバーの利用者が、新しいバージ�
 
 ## Progress
 
-- [ ] (2026-12-30) 本人の返事: 未決 1（別の系列の知らせ）・未決 2（知らせの見せ方）。段階 1 の実装の前に要る
+- [x] (2026-12-30) 本人の返事: 別の系列も 1 行で知らせる。知らせはいちばん上に出し、× で次のバージョンまで消せる
 - [ ] 段階 1: ブランチと Issue の紐づけを外す（PR を出す前）
 - [ ] 段階 1: `EvoReleaseSource` を作り、CLI のリリースの選び方と通信を移す
 - [ ] 段階 1: `EvoUpdateCheck`・`update:check`・ダッシュボードの知らせを作る
@@ -67,18 +67,14 @@ SSH が使えないレンタルサーバーの利用者が、新しいバージ�
 - 2026-12-30 / planner: 失敗はダッシュボードに出さない（Issue の到達条件）。隠しはせず、システムログへ残す。毎日同じ警告を積まないよう、前回が成功（または初めて）のときだけ書く。CLI はいつも理由を出す。
 - 2026-12-30 / planner: 段階 2 のクラスは 3 つにする。差し替えのあとは古い `manager/` のクラスを読めないので、差し替えと巻き戻しは、組み込み関数と自分のファイルだけで動く 1 クラスに閉じる。手順のクラスと zip のクラスは、変更の理由が違うので分ける。画面用の理由コード・日本語の文・ジャーナルのファイル化は、使う段階まで作らない。
 - 2026-12-30 / planner: 段階 2 の比較のスクリプトは `.github/validation/` に置いて残す。`system:upgrade` を最後まで流す検証は今は無く、段階 5・4 でも同じ場面を確かめるため。CI の定期実行に入れるかは、所要時間を測ってから決める。
+- 2026-12-30 / 本人（未決 1）: 同じ系列に新しいものがあればそれを出し、別の系列に今より新しいものがあれば、別の 1 行で「新しい系列の 1.5.0 が公開されています。手順と変更点を確かめてからアップデートしてください」と出す。画面からの差し替えは、設計どおり同じ系列だけ。出さないと、1.4 の修正が終わったあと「知らせが無い＝最新」と誤解されるため。
+- 2026-12-30 / 本人（未決 2）: 知らせはダッシュボードのいちばん上に 1 行で出し、行ごとに × を付ける。押した人には、次のバージョンが出るまでその行を出さない。
+- 2026-12-30 / メイン: × の記録は、利用者ごとの設定 `dashboard_update_closed`（`user_settings`。閉じたタグを `,` 区切り）に `save_own_setting()` で保存する。閉じたタグと同じタグの行だけを隠すので、次のタグが出れば何もしなくても出る。保存のときに、今の知らせに無い古いタグは落とす（2 つより増えない）。カードを丸ごと隠す `closable`・`dashboard_hidden` は、次のバージョンでも出なくなるので使わない。設定の値の誤りの知らせには × を付けない。
 
 ### 未決（本人に決めてもらう）
 
-1 と 2 は段階 1 の前に、3 と 4 は段階 5 の前に要る。
+どちらも段階 5 の前に要る（実験 5-0 の結果を添えて聞く）。番号は、返事の済んだ 1・2 を除いた残り。
 
-1. **別の系列も知らせるか。** 例: 1.4.3 が 1.4 の最新で、1.5.0 が公開されたとき、1.4.3 のサイトのダッシュボードに何を出すか。
-   - A（勧める）: 同じ系列に新しいものがあればそれを出し、別の系列は 1 行で「新しい系列の 1.5.0 が公開されています。手順と変更点を確かめてからアップデートしてください」と出す。画面からの差し替えは、設計どおり同じ系列だけ。理由: 出さないと、1.4 の修正が終わったあと「知らせが無い＝最新」と誤解される。
-   - B: 同じ系列だけを知らせる。1.5.0 が出ても何も出ない。
-2. **ダッシュボードの知らせの見せ方。**
-   - A（勧める）: いちばん上に 1 行で「MODX Evolution 1.4.1 が公開されています（このサイトは 1.4.0）　リリースノート｜アップデートの手順」。アップデートするまで出し続け、隠せない。理由: エラーの知らせと同じ形で、修正の入ったバージョンを見落としにくい。
-   - B: 同じ 1 行に「×」を付け、押した人には次のバージョンが出るまで出さない。
-   - C: 下の「システム情報」のカードの中にだけ出す。目立たない。
 3. **利用者が直した同梱ファイルの扱い（段階 5）。** 例: `assets/snippets/ditto/` の PHP を FTP で直してあるサイトをアップデートするとき。
    - A（勧める）: 新しいファイルに替え、直したファイルの控えの場所を知らせる。今の CLI の上書きと同じ。理由: 残すと、1 つのスニペットの中で新旧のファイルが混ざって動かなくなったり、修正が届かなかったりする。管理画面で直して DB にある本体は、#586 で「上書きしない」に決まっていて（2026-12-30）、この選択では変わらない。
    - B: 直したファイルは残し、新しいファイルに替わらなかったことを知らせる。
@@ -193,7 +189,7 @@ CLI に残すもの: 引数、`cli_owner_problem()`、`passthru` の有無の確
 - `upgrade_series()` → `EvoReleaseSource::series()`、`upgrade_pick_release()` → `pick()`、`upgrade_http_status()`・`upgrade_http_status_line()`・`upgrade_http_get()` → `status()`・`statusLine()`・`get()`。元の関数は消す。
 - `get()` に時間切れの秒数を渡せるようにする（既定は今と同じ 60）。User-Agent を固定の文字列にする。ストリームが使えないときの curl を足す。curl は https だけに限り（`site_exporter.class.inc.php` の `curlHandle()` が PHP のバージョンごとの書き方の手本）、リダイレクトはたどる（zip の取得が別のホストへ移るため）。
 - `releases()`（一覧の URL と、応答が配列かの確かめ）を足し、`system-upgrade.php` の同じ処理を置き換える。例外の文は `Unexpected response from GitHub (releases).` のまま。
-- `newestOfOtherSeries()`（今より新しく、系列が違う最新のもの）を足す。未決 1 が B なら作らない。
+- `newestOfOtherSeries()`（今より新しく、系列が違う最新のもの）を足す。
 - `testSeries`・`testPickRelease…` の 4 件・`testHttpStatusUsesTheLastStatusLine`・`testStatusLineIsTheHttpLineNotTheLastHeader` を `ReleaseSourceTest` へ移す。期待値は変えない。User-Agent に数字と URL が入らないことのテストを足す。
 
 確認:
@@ -211,7 +207,7 @@ CLI に残すもの: 引数、`cli_owner_problem()`、`passthru` の有無の確
 
 - クラスの形は「Interfaces and Dependencies」。流れは「Plan of Work」。
 - CLI は `cli_owner_problem($base, 'update:check')` を先に確かめる（別のユーザーで作った鍵ファイルを、ウェブサーバーが開けなくなるため）。
-- 出力は、新しいものがあれば `New version: 1.4.1 (now 1.4.0)` と URL の行、無ければ `Already up to date: <今のバージョン> is the latest release in the <系列> series.`。未決 1 が A なら、別の系列があるとき `Newer series: 1.5.0` と URL の行を足す。ここまで終了コード 0。
+- 出力は、新しいものがあれば `New version: 1.4.1 (now 1.4.0)` と URL の行、無ければ `Already up to date: <今のバージョン> is the latest release in the <系列> series.`。別の系列があるとき `Newer series: 1.5.0` と URL の行を足す。ここまで終了コード 0。
 - `off` は `The update check is turned off (ONLINE_UPDATE=off).`、知らない値は `Unknown value of ONLINE_UPDATE: … (use off or check).`、ほかの処理が確認中・失敗は理由を、標準エラーに出して終了コード 1。
 - 単体テストは、取得の処理を引数で渡して、間隔・未来の時刻・壊れた記録・失敗で前の一覧が残ること・鍵が取れないとき・タグの絞り込み・知らない設定の値を確かめる。
 
@@ -231,7 +227,7 @@ CLI に残すもの: 引数、`cli_owner_problem()`、`passthru` の有無の確
 編集: `manager/includes/controls/dashboard_cards.class.php`、`manager/actions/main/welcome.static.php`、`manager/processors/check_update.processor.php`（新）、`manager/media/script/update-check.js`（新）、`manager/index.php`、`manager/includes/csrf_token.php`、`manager/includes/actionlist.inc.php`、`manager/includes/lang/ja.php`・`en.php`、`.github/validation/smoke.js`。
 
 - カード `update` を `attention` の前に足す。`place` は `top`、題名なし（題名が無いカードは隠せない）、`allowed` は `hasPermission('settings')`。中身は `dashboard-alert` の段落。出すものが無ければ空を返す。
-- 文言は未決 2 の返事で決める。リンクは、リリースノートと、アップデートの手順 `https://modx.jp/docs/update.html`（2026-12-30 に 200 を確認）。どちらも新しいタブで開く。
+- 文言は、同じ系列が「MODX Evolution 1.4.1 が公開されています（このサイトは 1.4.0）」、別の系列が Decision Log の文。どちらの行にも × のボタンを付ける。× は、`frame=dashboard` の保存と同じ窓口（`manager/frames/dashboard.php`）か a=310 と並ぶ操作のどちらか、既存の作りに素直に載るほうで受ける。受け取ったタグは、今の知らせにあるものだけを `dashboard_update_closed` に保存する。`settings` の権限も確かめる。リンクは、リリースノートと、アップデートの手順 `https://modx.jp/docs/update.html`（2026-12-30 に 200 を確認）。どちらも新しいタブで開く。
 - 設定の値が誤っているときは、同じカードに「ONLINE_UPDATE の値「…」は使えません。off か check を指定してください」と出す。
 - `welcome.static.php` は、`settings` の権限があり、`due()` が真のときだけ、`regClientScript()` で JS を足す。
 - a=310 は、POST でなければ 405、`settings` の権限が無ければ 403。`session_write_close()` のあとに `run()` を呼び、`{"state": "...", "html": "..."}` を返す。`html` は `ManagerDashboard::mergeInto('[+dashboard.update+]')` で作る。
@@ -241,6 +237,7 @@ CLI に残すもの: 引数、`cli_owner_problem()`、`passthru` の有無の確
 
 確認（検証環境。ブラウザーで `http://<アドレス>/manager/`）:
 
+0. × を押す。期待: その行だけが消え、開き直しても出ない。ほかの管理者には出る。記録に `release-1.4.100` を足すと、また出る。
 1. `temp/update_check.json` を消してダッシュボードを開く。期待: 画面はすぐ出て、そのあと a=310 が 1 回だけ呼ばれ、記録ができる。もう一度開くと、呼ばれない。
 2. 記録の `releases` に `{"tag_name":"release-1.4.99"}` を足して開く。期待: 1.4.99 の知らせとリンクが出る。`editor` でログインすると出ない。
 3. つながらない状態にして、記録を消して開く。期待: 画面の出る速さは 1 と変わらず、エラーも出ない。10 秒ほどで a=310 が `failed` を返し、システムログに警告が 1 件残る。もう一度開いても、呼ばれない。
