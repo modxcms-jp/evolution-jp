@@ -644,6 +644,9 @@ function cli_print_setup_event(array $event, bool $fresh = false): void
             foreach ($data['trashed'] as $trashed) {
                 cli_out("Element {$trashed['type']} {$trashed['name']}: not installed: it is in the trash");
             }
+            foreach ($data['modified'] as $modified) {
+                cli_out("Element {$modified['type']} {$modified['name']}: not installed: it has been modified on this site");
+            }
             return;
 
         case 'private_flags':

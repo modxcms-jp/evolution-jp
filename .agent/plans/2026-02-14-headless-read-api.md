@@ -45,7 +45,7 @@
 
 前提依存（着手前に完了が必要）:
 
-- `.agent/plans/2026-02-14-api-router-foundation.md`
+- `.agent/plans/archive/2026-12-29-api-router-foundation.md`
 - `.agent/plans/2026-02-14-manager-url-routing-migration.md`
 - `.agent/plans/2026-02-14-rest-api-foundation-security.md`
 

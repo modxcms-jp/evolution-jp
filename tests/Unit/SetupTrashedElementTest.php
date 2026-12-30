@@ -11,7 +11,7 @@ final class SetupTrashedElementTest extends TestCase
 {
     public function testTrashedAndDisabledElementsAreNotSelectedByDefault(): void
     {
-        foreach (['new' => true, 'update' => true, 'user_disabled' => false, 'user_trashed' => false] as $status => $expected) {
+        foreach (['new' => true, 'update' => true, 'user_disabled' => false, 'user_trashed' => false, 'user_modified' => false] as $status => $expected) {
             $this->assertSame($expected, EvoSetup::selectedByDefault(['status' => $status]), $status);
         }
     }

@@ -1887,6 +1887,10 @@ return [
     "notice_url_conflict_ext" => 'リソース「%s」（ID %d）の URL（%s）は画像の拡張子で終わるため、ページとして開けません。エイリアスを変えてください。',
 
     // 要素のプロパティの表と manifest.json（assets/docs/element-manifest.md）
+    "element_body_label" => '本体',
+    "element_body_current" => '同梱のものと同じ',
+    "element_body_past" => '以前のバージョンのもの',
+    "element_body_modified" => 'このサイトで手直しあり',
     "element_manifest_identifier" => '識別子',
     "element_manifest_version" => 'バージョン',
     "element_manifest_path" => 'manifest.json の場所',
