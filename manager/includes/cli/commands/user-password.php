@@ -2,13 +2,14 @@
 /**
  * Command: user:password
  * Description: 管理ユーザーのパスワードを設定し直す。決まりとハッシュは EvoPasswordPolicy。
- * 管理画面で変えたときと同じく、ログイン状態を維持するトークンを取り消して OnManagerChangePassword を発火し、
+ * 管理画面で変えたときと同じく、ログイン状態を維持するトークンと API トークンを取り消して OnManagerChangePassword を発火し、
  * 加えてログインの失敗による一時ロックを解く（管理者が付けたブロックは解かない）。
  * パスワードは引数で受けない（シェルの履歴とプロセスの一覧に残るため）
  */
 
 require_once MODX_CORE_PATH . 'password_policy.class.inc.php';
 require_once MODX_CORE_PATH . 'remember_login.class.inc.php';
+require_once MODX_CORE_PATH . 'api_token.class.inc.php';
 
 $usage = implode("\n", [
     'Usage: php evo.php user:password <login name>',
@@ -122,6 +123,10 @@ try {
 $revoked = EvoRememberLogin::revokeAll($userId);
 if ($revoked > 0) {
     cli_out("Revoked {$revoked} remember-login token(s).");
+}
+$revoked = EvoApiToken::revokeAll($userId);
+if ($revoked > 0) {
+    cli_out("Revoked {$revoked} API token(s).");
 }
 
 if (isUserBlocked(array_merge($user, $unlock))) {

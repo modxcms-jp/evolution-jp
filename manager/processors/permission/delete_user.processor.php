@@ -44,9 +44,11 @@ or exit("Something went wrong while trying to delete the user...");
 db()->delete($tbl_member_groups, "member='{$id}'")
 or exit("Something went wrong while trying to delete the user's access permissions...");
 
-// ログイン状態を維持するトークンも削除する
+// ログイン状態を維持するトークンと API トークンも削除する
 require_once MODX_CORE_PATH . 'remember_login.class.inc.php';
 EvoRememberLogin::revokeAll($id);
+require_once MODX_CORE_PATH . 'api_token.class.inc.php';
+EvoApiToken::revokeAll($id);
 
 // delete user settings
 db()->delete($tbl_user_settings, "user='{$id}'")

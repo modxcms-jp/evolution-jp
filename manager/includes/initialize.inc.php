@@ -52,6 +52,6 @@ setlocale(LC_TIME, 'ja_JP.UTF-8');
 if (!defined('MODX_API_MODE')) {
     set_parser_mode();
 }
-if (session_id() === '' && php_sapi_name() !== 'cli') {
+if (!defined('MODX_SESSIONLESS') && session_id() === '' && php_sapi_name() !== 'cli') {
     startCMSSession();
 }

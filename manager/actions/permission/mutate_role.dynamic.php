@@ -231,6 +231,7 @@ $editable = $action !== 35 || manager()->canEditRole($roledata);
                             echo render_form('credits', lang('role_credits'), 'disabled');
                             echo render_form('change_password', lang('role_change_password'));
                             echo render_form('save_password', lang('role_save_password'));
+                            echo render_form('issue_api_token', lang('role_issue_api_token'), '', false, lang('role_issue_api_token_desc'));
                             ?>
                         </fieldset>
                     </td>

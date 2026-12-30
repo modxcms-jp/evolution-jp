@@ -92,6 +92,21 @@ CREATE TABLE IF NOT EXISTS `{PREFIX}manager_login_log`
     KEY `ip` (`ip`)
 ) {TABLE_OPTION} COMMENT ='Contains a record of each manager login attempt.';
 
+CREATE TABLE IF NOT EXISTS `{PREFIX}manager_api_tokens`
+(
+    `id`             int(10)      NOT NULL AUTO_INCREMENT,
+    `internalKey`    int(10)      NOT NULL DEFAULT '0',
+    `name`           varchar(100) NOT NULL DEFAULT '',
+    `selector`       char(24)     NOT NULL DEFAULT '',
+    `validator_hash` char(64)     NOT NULL DEFAULT '',
+    `created_at`     int(20)      NOT NULL DEFAULT '0',
+    `last_used_at`   int(20)      NOT NULL DEFAULT '0',
+    `expires_at`     int(20)      NOT NULL DEFAULT '0',
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `selector` (`selector`),
+    KEY `internalKey` (`internalKey`)
+) {TABLE_OPTION} COMMENT ='Contains hashed tokens that let external programs use the API.';
+
 CREATE TABLE IF NOT EXISTS `{PREFIX}manager_login_tokens`
 (
     `id`                  int(10)      NOT NULL AUTO_INCREMENT,
@@ -456,6 +471,7 @@ CREATE TABLE IF NOT EXISTS `{PREFIX}user_roles`
     `save_user`              int(1)       NOT NULL DEFAULT '0',
     `delete_user`            int(1)       NOT NULL DEFAULT '0',
     `save_password`          int(11)      NOT NULL DEFAULT '0',
+    `issue_api_token`        int(1)       NOT NULL DEFAULT '0',
     `edit_role`              int(1)       NOT NULL DEFAULT '0',
     `save_role`              int(1)       NOT NULL DEFAULT '0',
     `delete_role`            int(1)       NOT NULL DEFAULT '0',

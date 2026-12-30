@@ -5,7 +5,10 @@ $files = glob(EVO_CLI_COMMANDS_PATH . '*.php');
 if (is_array($files)) {
     foreach ($files as $file) {
         $name = basename($file, '.php');
-        $commands[] = str_replace('-', ':', $name);
+        // グループ名に - を含むコマンドは、区切りの位置をここに書く
+        $commands[] = strpos($name, 'api-token-') === 0
+            ? 'api-token:' . substr($name, strlen('api-token-'))
+            : str_replace('-', ':', $name);
     }
 }
 

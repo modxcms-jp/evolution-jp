@@ -166,7 +166,7 @@ trait DocumentParserAuthUserTrait
      * getallheaders() は送られたとおりの大文字小文字で返すので、名前は区別せずに探す。
      * PHP-FPM などでは Authorization が PHP に渡らず、$_SERVER にだけ入ることがある。
      */
-    private function getAuthorizationHeader()
+    public function getAuthorizationHeader()
     {
         if (function_exists('getallheaders')) {
             foreach ((array)getallheaders() as $name => $value) {
