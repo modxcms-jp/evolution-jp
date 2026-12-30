@@ -39,6 +39,7 @@ php evo.php login:places --user=1
 php evo.php api-token:list --user=1
 php evo.php api-token:issue --user=1 --name=batch --days=90
 php evo.php api-token:revoke --id=1
+php evo.php user:password admin
 php evo.php db:console
 php evo.php make:command cache:clear
 php evo.php install --admin-user=admin --admin-email=admin@example.com --base-url=/
@@ -286,6 +287,25 @@ php evo.php make:migration add_example_column
 システムログは、システム設定「システムログの保存日数」（`system_log_keep_days`。セキュリティタブの「エラー」。既定 90 日、0 で消さない）に従って、本体が自動でも古いファイルを消します。日付が変わって最初のログを書いたあとに 1 日 1 回、`log:clear --keep-days=N` と同じ処理で消します（cron は要りません）。同時の要求で重ならないよう、`temp/logs/system/.purged-YYYY-MM-DD` という目印のファイルを作れた要求だけが片付け、前の日の目印は消します。目印を先に作るので、失敗した日は翌日まで再試行しません（翌日に続きから消します）。アップデーター（`install/`）の中では片付けません。片付けに失敗してもログの書き込みは止めません。ファイル単位の失敗は次の記録に含め、それ以外の例外は PHP のエラーログに出ます。消したもの・失敗があったときだけ、システムログに「Automatically cleared old system logs」（context に `auto: true`）を 1 件残します。
 `login:history` は、管理画面へのログインの記録（ログイン履歴。表 `manager_login_log`）を新しい順に表示します。`--user=<ID>`・`--username=<名前>`・`--ip=<IP>`・`--result=success|failure` で絞り込み（画面「ログイン履歴」と同じ条件）、`--limit=N`（既定 20、1〜1000）で件数を決め、`--json` で 1 行 1 件の JSON にします。名前とブラウザーの情報の制御文字は `?` に置き換えて表示します。0 件のときは `(no login history)` です。`login:places --user=<ID>` は、そのユーザーのログインに成功した IP アドレスごとの初回・最終・回数を、最終の新しい順に表示します（`--user` は必須。`--limit=N` の既定は 20）。どちらも、アップデーターを実行する前で表がないときは、案内を標準エラーに表示して終了コード 1 になります。
 `api-token:list [--user=ID]` は、API トークンの ID・ユーザー・名前・発行・最後の使用・期限を新しい順に表示します（値は表示しません。0 件のときは `(no API tokens)`）。`api-token:issue --user=ID --name=NAME [--days=30|90|365|0]` は、そのユーザーのトークンを 1 つ発行します（`--days` の既定は 365、0 は無期限。名前は 1〜100 文字）。標準出力は値の 1 行だけで、値は 2 度と表示できません（知らせは標準エラー）。ユーザーが無いときと、ロールに「API トークンの発行」が無いときは、発行せずに終了コード 1 です。`api-token:revoke --id=ID` は 1 つ取り消し、無い ID は終了コード 1 です。発行と取り消しはシステムログに残ります。3 つとも、アップデーターを実行する前で表がないときは、案内を標準エラーに表示して終了コード 1 になります。
+`user:password <ログイン名>` は、管理ユーザーのパスワードを設定し直します（`--help` で使い方を表示します）。ログイン名の照合はログイン画面と同じで、メールアドレスでも指定できます。SSH などでサーバーのコマンドを使えるときの復旧の方法です。Web ユーザーは対象外です（管理画面で変えます）。
+- パスワードは引数で受けません（シェルの履歴やプロセスの一覧に残るため）。
+  - 端末（STDIN が対話）で動かす: 表示せずに 2 回聞きます。手で動かすときはこれを使います。
+  - 環境変数 `EVO_ADMIN_PASSWORD`: 端末の無い自動の実行向けです。設定してあれば聞かずに使います（空なら、エラーで終わります）。コマンドの行に値を書くと履歴に残るので、次のように渡します。読んだあとは、コマンドの中で消します。
+
+    ```bash
+    IFS= read -rs EVO_ADMIN_PASSWORD && export EVO_ADMIN_PASSWORD
+    php evo.php user:password admin
+    # Docker では -e に名前だけを書き、値はホストの環境から渡す
+    docker compose exec -e EVO_ADMIN_PASSWORD app php evo.php user:password admin
+    unset EVO_ADMIN_PASSWORD
+    ```
+  - `stty` で表示を止められない環境（Windows など）や端末の無い実行で、環境変数も無ければ、エラーで終わります。
+- パスワードの決まりは管理画面と同じです（`assets/docs/password-policy.md`）。ユーザーが存在しない・決まりに合わないときは、理由を標準エラーに出して終了コード 1 で終わり、何も変えません。
+- 変えると、管理画面で変えたときと同じく、そのユーザーの「ログイン状態を維持」のトークンをすべて取り消し、イベント `OnManagerChangePassword` を発火します。
+- ログインの失敗による一時ロックは解き、失敗回数を 0 に戻します。管理者が付けたブロックは解きません。ブロックが残っているときは `Warning:` を標準エラーに出します（パスワードは変わっているので、終了コードは 0）。
+- `Password changed for ...` が出たあとにエラーで終わったとき（プラグインの失敗など）は、終了コードは 1 ですが、パスワードは変わっています。
+- ウェブサーバーと同じユーザーで実行してください（別のユーザーで動かすと、ログなどのファイルの所有者が変わり、ウェブ側から書けなくなることがあります）。
+
 `db:import` は `EVO_CLI_IMPORT=1` を付けたときだけ実行します。SQL のファイルのほか、スナップショットのファイル（1 行目が `<?php __halt_compiler(); ?>` のもの）も渡せます。このサイトの接頭辞で始まらない表を含むダンプと、`DELIMITER`（トリガー・ストアドプロシージャー）を含むダンプは、何も変えずに終了コード 1 で断ります（`DELIMITER` を含むダンプは `mysql` コマンドで戻します）。
 - 取り込みの前に、今の DB を `pre-restore-<自動の名前>.sql` の名前のスナップショットとして保存先へ保存します（ファイルは `db:snapshot` と同じ形。`mysqldump` を使い、`db:snapshot` と同じくプレフィックスの表だけ、トリガーなし）。保存できなければ、何も取り込まずに終了コード 1 で終わります。プレフィックスの表がまだ無い DB（空の DB への取り込み）では保存するものが無いので、このスナップショットは作りません（`Pre-restore snapshot: skipped (...)` と表示）。
 - 出力は `Pre-restore snapshot: <ファイル名>`（保存先のファイルの名前）と、完了時の `Import completed. Executed: N` です。
