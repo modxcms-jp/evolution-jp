@@ -129,6 +129,14 @@ if ($modx->event->name === 'OnManagerNodeRender') {
 - `webAlertAndQuit()`・`alert()->dumpError()` で止めると、警告の文を持つ 422（`rejected`）になる。`exit` は 500
 - `OnDocFormDelete`・`OnDocPublished` のように書き込みのあとのイベントで止めると、変更は残る（管理画面と同じ）
 
+## 過去の内容の復元で動くイベント
+
+変更履歴の復元（a=155 と `php evo.php revision:restore`。`EvoDocumentRevision::restore()`）は、`OnBeforeDocFormSave` と `OnDocFormSave` を、名前の変更と同じ引数で 1 回ずつ呼ぶ。違いは次のとおり。
+
+- `tv_vars` は、テンプレートの TV すべての値（利用者が変えられないものも含む）
+- プラグインが変えた値のうち、保存するのは中身の 7 項目と TV だけ（`assets/docs/revisions.md` の「残すもの」）。親やエイリアスの変更は使わない
+- 内容が変わったなどの理由で断るときは、どちらも呼ばない。書き込みの直前に内容が変わったときと、書き込みに失敗したときは、`OnBeforeDocFormSave` だけが動いて終わる
+
 ## プラグインが失敗したとき
 
 - 管理画面（ログイン後）: エラーの画面（`messageQuit()` の画面、捕まえられなかった例外、Fatal の後の表示）に、セーフモードのボタンが出る（プラグインの権限のある人だけ。`manager_safe_mode_button_html()`）。プラグインの権限が無い人には、詳細の代わりに「管理者に連絡」の案内（日時・エラーの番号 = システムログの trace_id・開いた画面と、管理画面のトップへの通常のリンク、「ログアウト」のボタン）だけを出す（`manager_error_guide_html()`）。権限の無い人には、`manager/index.php` の要求では PHP の標準のエラー表示（パス入り）も出さない（`manager_sync_error_display()` が `display_errors` を切る）。ボタンは `<form>` を出さず、押したときに body 直下へフォームを作って送る（`manager_error_post_button_html()`。編集画面のフォームの途中に出ても入れ子にならず、保存が動かない）。案内のログアウトは、その要求だけプラグインを止める（ログイン中の要求に限る。`manager_is_logout_without_plugins_request()`。`OnGetConfig`・`OnBeforeManagerLogout`・`OnManagerLogout` も動かない）。セーフモードの間は、その人の管理画面の要求でプラグインを動かさない。セーフモードは `manager/index.php` の `getSettings()` より前に効くので、`OnGetConfig` のプラグインも止まる（`manager_sync_safe_mode()`）。アップデート待ちのときも、セーフモードに入ればアップデーターへ進める。

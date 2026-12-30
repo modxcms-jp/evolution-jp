@@ -181,6 +181,7 @@ function elementVersionTree(array $tags, array $after = [], string $currentVersi
             glob($includes . 'element_*.class.inc.php'),
             [
                 $includes . 'db_tables.class.inc.php',
+                $includes . 'guarded_file.class.inc.php',
                 $includes . 'json_schema_lite.class.inc.php',
                 $includes . 'version_requirement.class.inc.php',
                 $includes . 'schemas/element-manifest.schema.json',

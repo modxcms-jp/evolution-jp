@@ -98,6 +98,11 @@ if (config('use_udperms') == 1) {
     }
 }
 
+if (manager()->action == 27 && evo()->doc->mode === 'normal') {
+    require_once MODX_CORE_PATH . 'document_revision_view.class.inc.php';
+    $body[] = EvoDocumentRevisionView::tabHtml(any_intvar('id'), true);
+}
+
 // invoke OnDocFormRender event
 $tmp = ['id' => any_intvar('id')];
 $OnDocFormRender = evo()->invokeEvent('OnDocFormRender', $tmp);

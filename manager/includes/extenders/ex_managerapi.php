@@ -32,11 +32,12 @@ class ManagerAPI
     private const ELEMENT_TYPES = ['template', 'tmplvar', 'snippet', 'chunk', 'plugin', 'module'];
 
     /**
-     * 本文の画面を移らずに、ツリーから送る操作の番号（145: 移動・削除を元に戻す、146: リソースを置く、147: リソースの名前を変える、148: エレメントの名前を変える）。
+     * 本文の画面を移らずに送る操作の番号。ツリーから（145: 移動・削除を元に戻す、146: リソースを置く、147: リソースの名前を変える、148: エレメントの名前を変える）と、
+     * 変更履歴のタブから（154: 一覧と比較、155: 復元と削除）。
      * active_users は利用者ごとに 1 行で、ふつうの要求はその行を今の action と id で置き換える。この操作で置き換えると、
      * 本文で編集しているリソース・エレメントの編集中の印が消え、ほかの人が同じものを開けてしまうので、置き換えない（accesscontrol.inc.php）
      */
-    public const PANE_KEEPING_ACTIONS = [145, 146, 147, 148];
+    public const PANE_KEEPING_ACTIONS = [145, 146, 147, 148, 154, 155];
 
     /**
      * 操作 → 必要なロールの権限。ロールの権限の組み合わせの正（can() が引く）。
@@ -58,7 +59,7 @@ class ManagerAPI
         'document.duplicate' => ['all' => ['new_document', 'save_document']],
         // 移動。画面 a=51 は move・save、処理 a=52 は move・edit を求め、a=51 から a=52 へ続けて通る（公開の権限は要らない）
         'document.move' => ['all' => ['move_document', 'save_document', 'edit_document']],
-        // ツリーでの名前の変更（a=147）。編集画面を開いて保存するのと同じ権限。公開済みのリソースでも、公開の権限は要らない
+        // ツリーでの名前の変更（a=147）と、過去の内容の復元（a=155）。編集画面を開いて保存するのと同じ権限。公開済みのリソースでも、公開の権限は要らない
         'document.rename' => ['all' => ['edit_document', 'save_document']],
         // 公開・非公開（a=61・62、一括の a=121 の publish・unpublish）
         'document.publish' => ['all' => ['save_document', 'publish_document']],
@@ -185,6 +186,8 @@ class ManagerAPI
         '150' => 'element.trash.open', // エレメントのゴミ箱の操作
         '151' => 'user.api_tokens', // 自分の API トークンの一覧と発行
         '152' => 'user.api_tokens', // API トークンの発行と取り消しの処理
+        '154' => 'document.view', // リソースの変更履歴のタブの中身。文書ごとの確かめは処理の先頭で行う
+        '155' => 'document.rename', // リソースの過去の内容の復元と、履歴の削除。文書ごとの確かめは処理の先頭で行う
     ];
 
     /** @var array|null モジュールの ID → その利用者がグループ経由で実行できるか（グループの指定があるモジュールだけ） */
@@ -567,7 +570,7 @@ class ManagerAPI
 
     /**
      * 未公開の文書の編集画面を開けるか。view_unpublished が無い利用者は、自分が最後に編集したものだけを開ける。
-     * 保存（a=5）と名前の変更（a=147）が使う。ID で確かめるときは canOpenUnpublishedAll()
+     * 保存（a=5）が使う。ID で確かめるときは canOpenUnpublishedAll()
      *
      * @param mixed $published 文書の published
      * @param mixed $editedby 文書の editedby
@@ -579,7 +582,7 @@ class ManagerAPI
 
     /**
      * canOpenUnpublished() を、複数の文書について 1 回の問い合わせで確かめる。1 つでも開けなければ false。
-     * 編集・下書きの画面（documentEditorDenial()）・移動（moveDenial()）・子孫も含めた複製（a=94）が使う
+     * 編集・下書きの画面（documentEditorDenial()）・名前の変更と履歴の復元（canChangeDocumentContent()）・移動（moveDenial()）・子孫も含めた複製（a=94）が使う
      *
      * @param int[] $docIds
      */
@@ -2918,6 +2921,20 @@ class ManagerAPI
     public function canOpenDocumentEditor($docId)
     {
         return $this->documentEditorDenial($docId) === '';
+    }
+
+    /**
+     * 編集画面を通らずに、文書の中身を変えてよいか（編集画面を開いて保存できる利用者と同じ条件）。
+     * 下書きのある文書は、公開の権限が無ければ編集画面を開けない（DocumentMenu の「編集」を隠す条件と同じ）。
+     * ツリーでの名前の変更（a=147）と、変更履歴の復元・削除（a=155）が使う。ゴミ箱の中か・ほかの人が編集中かは呼ぶ側が見る
+     */
+    public function canChangeDocumentContent(int $docId): bool
+    {
+        require_once MODX_CORE_PATH . 'draft_store.class.inc.php';
+        return $this->can('document.rename')
+            && $this->isDocumentInScope($docId)
+            && $this->canOpenUnpublishedAll([$docId])
+            && (evo()->hasPermission('publish_document') || !EvoDraftStore::find($docId));
     }
 
     /**

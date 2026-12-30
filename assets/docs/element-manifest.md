@@ -24,6 +24,18 @@ PHP と素材を同じフォルダーに置く理由と、直接開かれたと�
 
 本体のファイルは、同じディレクトリに `snippet.php`・`plugin.php`・`module.php`（先頭に `<?php` の行を書く。DB に入れるときに外す）、`chunk.html`、`template.html` の名前で置く。TV には本体が無い。
 
+サイトの要素（`name` が `modxcms-jp/` で始まらないもの）の本体をファイルに書くときは、5 種類とも `<種類>.php`（`chunk.php`・`template.php` など）にして、1 行目に守りの行を置く（URL で直接開かれても中身が出ないように。`file-storage.md` の決まり 5）。形と読み書きは `EvoElementFile`（`manager/includes/element_file.class.inc.php`）。
+
+| 種類 | 1 行目 | 2 行目から |
+| --- | --- | --- |
+| スニペット・プラグイン・モジュール | `<?php defined('MODX_BASE_PATH') || exit;` | DB の本体と同じ PHP（`<?php` を書かない） |
+| チャンク・テンプレート | `<?php __halt_compiler(); ?>`（`EvoGuardedFile::GUARD`） | HTML そのもの |
+
+- 読むとき（`EvoElementManifest::body()`）は、1 行目がちょうど守りの行なら外す（行末は CRLF でもよい）。守りの行の無い PHP の本体は、先頭の `<?php` を外す。改行は変えない
+- 守りの行の後ろに置くと動かない PHP の本体（先頭の開始タグは Parse error、`namespace` の宣言と `declare` の `strict_types`・`encoding` は Fatal error）は、ファイルにしない（`EvoElementFile::refusal()`）
+- `assets/elements/<種類>/` は、その種類の要素を保存する権限が無い人には、ファイルブラウザーで開けない（`PathGuard::protectedPathsFor()`。テンプレート変数は `save_template`）
+- DB の `body_hash` は、最後に同期したファイル全体の sha1。`EvoElementFile::sync()` は、`body_source` が `file` のサイトの要素で、ファイルがこれと違うときだけ、本体の列と `body_hash` を書く
+
 ## 書き方
 
 キーの名前は camelCase。JSON Schema `manager/includes/schemas/element-manifest.schema.json` が形の正本で、ここにないキーは書けない（打ち間違いに気づけるように）。`$schema` だけは書いてよい（エディターの補完のため。読むときは使わない）。
@@ -180,7 +192,7 @@ PHP と素材を同じフォルダーに置く理由と、直接開かれたと�
 
 ### 本体の実行（`body_source`）
 
-`site_snippets`・`site_plugins`・`site_modules` の `body_source` は、実行する本体の置き場所を持つ。
+`site_snippets`・`site_plugins`・`site_modules` の `body_source` は、実行する本体の置き場所を持つ。`site_htmlsnippets`・`site_templates` にも列はあるが、まだ使わない（#586）。
 
 | 値 | 実行するもの | 使う行 |
 | --- | --- | --- |
@@ -427,7 +439,8 @@ Web のインストーラー（`install/`）は、`install/setup.info.php` で `
 | `EvoLegacyDocblock` | `manager/includes/element_legacy_docblock.class.inc.php` | 旧 DocBlock の読み取り |
 | `EvoElementPropertiesForm` | `manager/includes/element_properties_form.class.inc.php` | 編集画面の「プロパティ」タブ（`tab()`）・チャンクなどの識別子とバージョンの行（`render()`）・保存のフォームの読み取り（`fromPost()`）。「管理画面」の節 |
 | `EvoElementInstaller` | `manager/includes/element_installer.class.inc.php` | 要素を集めて（`catalog()`）、入れるかどうかの見立てを付け（`plan()`）、DB に登録・更新する（`install()`）。失敗は `EvoElementInstallException`。「インストーラー」の節 |
-| `EvoElementManifestWriter` | `manager/includes/element_manifest_writer.class.inc.php` | manifest.json の生成（`generate($type, $id)`）。中身の組み立て（`compose()`）は DB に触れない。失敗は `EvoElementManifestWriteException`。「管理画面からの生成」の節 |
+| `EvoElementManifestWriter` | `manager/includes/element_manifest_writer.class.inc.php` | manifest.json の生成（`generate($type, $id)`）。中身の組み立て（`compose()`）は DB に触れない。`assets/` の下のファイルを置き換える `replaceFile()` は、本体のファイルの書き込みも使う。失敗は `EvoElementManifestWriteException`。「管理画面からの生成」の節 |
+| `EvoElementFile` | `manager/includes/element_file.class.inc.php` | サイトの要素の本体のファイル。守りの行の付け外し（`encode()`・`decode()`）・ファイルにできない本体の判定（`refusal()`）・書き込み（`write()`）・DB の写しの同期（`sync()`）。「置き場所」の節 |
 
 `EvoJsonSchemaLite` が読むキーワードは `type`・`required`・`properties`・`additionalProperties`・`propertyNames`・`enum`・`pattern`・`minLength`・`maxLength`・`items`・`minItems`・`uniqueItems`・`$ref`（同じファイルの `#/$defs/名前` だけ）・`$defs`・`description`・`title`（`$schema`・`$comment` はメモとして許す）。スキーマに知らないキーワードがあれば、黙って飛ばさず `InvalidArgumentException` にする。スキーマにキーワードを足すときは、先にここへ足す。
 
