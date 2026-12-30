@@ -965,6 +965,14 @@ PR・Issue: #2357・#2412
 
 Issue: #535
 
+### 同梱の要素の古いファイル
+
+1.2 系までの配布物などにあって 1.3 以降に無い、同梱の要素のファイルを、アップデートのマイグレーション（`20261230_220000_remove_bundled_element_old_files`）が消す（`EvoRetiredFiles` の `bundled_element_old_files`）。ManagerManager の説明書（`docs/`）・旧い `functions/`・`example.mm_rules.inc.php`、QuickManager+ の `close.php`・colorbox の JS と画像、eForm の `docs/`、Wayfinder の説明書など。警告: システムログ（消したことを `Migration` が情報で残す）。
+
+利用者が名前で呼べる設定・拡張（Ditto・Wayfinder の `configs/`、Ditto の `extenders/`、`mm_rules.inc.php`）と、過去の同梱の本体が読むファイル（WebLogin の `crypt.class.inc.php` など）は残す。一覧と理由は `.github/scripts/retired-files-keep.php`。
+
+- 自分のテンプレート・スニペット・`mm_rules.inc.php` で、消したファイル（QuickManager+ の `jquery.colorbox-min.js`、ManagerManager の色の選択の `farbtastic.js` など）のパスを読んでいるサイトは、アップデートの前に取った控えから取り出して、要素のフォルダーの外に置く
+
 ## 1.3 で消した・変えたもの
 
 非推奨の期間を置かずに、1.3 で消した・動きを変えたもの。サイトのスニペット・プラグイン・テンプレート・モジュールが使っていると影響する。「警告」が「なし」のものは、使われても記録を残さない。動きは 1.2 系（1.2.6J）との差で、実装を読んで確かめた。
