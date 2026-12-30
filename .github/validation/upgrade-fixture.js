@@ -504,6 +504,7 @@ function cmdRecordMigrations(args) {
 // 確かめる項目:
 // - settings_version が、本体の版（manager/includes/version.inc.php の $modx_version）になっている
 // - manager_login_log の表がある（アップグレード前に無かった表を create_tables.sql が作った）
+// - manager_api_tokens の表があり、user_roles.issue_api_token が管理者のロールだけ 1（#674）
 // - 同梱のプラグイン・スニペット・モジュールが、assets/ の manifest.json の版で登録されている（新規も、古い版からの更新も）
 // - system_eventnames が manager/includes/setup/system_eventnames.sql と同じ（旧名の行が今の名前になっている）
 // - 廃止した設定 topmenu_*（管理画面のメニュー）の行が残っていない（#2287）
@@ -538,6 +539,18 @@ async function cmdVerifyUpgrade(args) {
         + `AND TABLE_NAME=${quote(PREFIX + 'manager_login_log')}`
     );
     check('manager_login_log の表がある', loginLog === '1');
+    const apiTokens = sql(
+        'SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() '
+        + `AND TABLE_NAME=${quote(PREFIX + 'manager_api_tokens')}`
+    );
+    check('manager_api_tokens の表がある', apiTokens === '1');
+
+    // 管理者のロールは、所属グループ・ウェブアクセス許可・パスワードの変更を持つロール
+    const wrongRoles = sql(
+        `SELECT id FROM ${PREFIX}user_roles WHERE issue_api_token<>`
+        + '(access_permissions=1 AND web_access_permissions=1 AND change_password=1)'
+    ).split('\n').filter(Boolean);
+    check('issue_api_token が管理者のロールだけ 1', wrongRoles.length === 0, `ロール ${wrongRoles.join(', ')}`);
 
     // 同梱の要素の版
     let elements = 0;

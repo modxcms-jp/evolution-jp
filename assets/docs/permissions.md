@@ -48,6 +48,7 @@
 | | `file_upload`・`file_edit` | ファイルピッカーで、ファイルを増やす操作（アップロード・コピー・フォルダーの作成など）と、今あるファイルを変える操作（名前の変更・移動・削除・画像の上書き）。対応は `assets/docs/file-storage.md` の「エディターに貼り付けた画像の置き場所」 |
 | | `logs`・`view_eventlog`・`delete_eventlog`・`remove_locks` | ログの表示（管理操作ログ・ログイン履歴の画面とユーザー編集画面のタブ）・イベントログ・ロックの解除 |
 | その他 | `help`・`change_password`・`save_password`・`empty_cache` | ヘルプ・パスワードの変更・キャッシュの更新 |
+| | `issue_api_token` | 自分の API トークンの発行・取り消し（a=151・152）と、そのトークンでの API の利用（`assets/docs/api.md` の「認証」）。`change_password` に依存する |
 
 `save_role` は、ロールを保存する権限。管理者（`isAdmin()`）でない人が扱えるロールと権限は、「権限を渡せる範囲」の節の範囲に限る。
 
@@ -80,7 +81,7 @@
 
 古いサイト（インストールのときに `default_settings_custom.sql`（1.0.17J から配布）を使わなかった、またはそれより前に作ったサイト）では、id 2 が `Editor`、id 3 が `Publisher` のことがある。`Editor` の権限は投稿担当者と同じ。`Publisher` は、`Editor` に利用者・Web ユーザー・テンプレート・設定・バックアップなどを加えたもので、`access_permissions`・`web_access_permissions`・`save_role` は無い。
 
-アップグレードのとき、`user_roles` に権限の列が足されると、そのときの値は id 1 のロールにだけ 1 で入る（`manager/includes/migrations/00000000_baseline.php`）。id 1 が無ければ作る。
+アップグレードのとき、`user_roles` に権限の列が足されると、そのときの値は id 1 のロールにだけ 1 で入る（`manager/includes/migrations/00000000_baseline.php`）。id 1 が無ければ作る。`issue_api_token` は、足すマイグレーション（`20261230_120000_add_api_tokens.php`）が管理者のロールに 1 を入れる。
 
 ### 権限の読み方（hasPermission）
 
