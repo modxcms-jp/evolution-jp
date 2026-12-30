@@ -6,6 +6,8 @@ require_once __DIR__ . '/manager_system_menu.class.php';
 require_once __DIR__ . '/resource_icon.class.php';
 require_once __DIR__ . '/../element_list.class.inc.php';
 require_once __DIR__ . '/../system_log.viewer.inc.php';
+require_once __DIR__ . '/../migrator.class.inc.php';
+require_once __DIR__ . '/../update_check.class.inc.php';
 
 /**
  * ダッシュボードの標準のカード。並べるもの・順・置く場所・権限は register() の表 1 か所で決める。
@@ -37,6 +39,10 @@ final class ManagerDashboardCards
             'shortcuts' => [
                 'title' => lang('dashboard_shortcuts'), 'place' => 'bar',
                 'body' => [self::class, 'shortcuts'],
+            ],
+            'update' => [
+                'place' => 'top', 'allowed' => evo()->hasPermission('settings'),
+                'body' => [self::class, 'update'],
             ],
             'attention' => [
                 'place' => 'top',
@@ -114,6 +120,57 @@ final class ManagerDashboardCards
             hsc(sprintf(lang($found['more'] ? 'dashboard_errors_or_more' : 'dashboard_errors'), $found['count'])),
             urlencode(SystemLogViewer::minLevelFilter('error')),
             hsc(lang('eventlog'))
+        );
+    }
+
+    /** 新しいバージョンの知らせ。確認の記録を読むだけで、通信しない */
+    public static function update(): string
+    {
+        if (EvoUpdateCheck::mode() === 'invalid') {
+            return self::updateRow(sprintf(lang('dashboard_update_invalid'), getenv(EvoUpdateCheck::SETTING)));
+        }
+        $current = EvoMigrator::codeVersion();
+        $notice = (new EvoUpdateCheck())->notice($current, (string)config(EvoUpdateCheck::CLOSED_SETTING, ''));
+        $html = '';
+        if ($notice['same'] !== null) {
+            $version = EvoReleaseSource::tagVersion($notice['same']);
+            $html .= self::updateRow(sprintf(lang('dashboard_update_available'), $version, $current), $notice['same']);
+        }
+        if ($notice['other'] !== null) {
+            $version = EvoReleaseSource::tagVersion($notice['other']);
+            $html .= self::updateRow(sprintf(lang('dashboard_update_other_series'), $version), $notice['other']);
+        }
+        return $html;
+    }
+
+    /**
+     * 知らせの 1 行。$tag があれば、リリースノートと手順へのリンクと、この行を閉じる × を付ける
+     *
+     * @param string $message エスケープ前
+     */
+    private static function updateRow(string $message, ?string $tag = null): string
+    {
+        $links = $close = '';
+        if ($tag !== null) {
+            foreach ([
+                'dashboard_update_notes' => EvoReleaseSource::notesUrl($tag),
+                'dashboard_update_howto' => 'https://modx.jp/docs/update.html',
+            ] as $label => $url) {
+                $links .= sprintf(' <a href="%s" target="_blank" rel="noopener">%s</a>', hsc($url), hsc(lang($label)));
+            }
+            $close = sprintf(
+                '<form class="dashboard-card__close" method="post" action="index.php?a=1&amp;f=dashboard">'
+                . '<input type="hidden" name="update_tag" value="%s"><button type="submit" aria-label="%2$s" title="%2$s">×</button></form>',
+                hsc($tag),
+                hsc(sprintf(lang('dashboard_hide_card'), 'MODX Evolution ' . EvoReleaseSource::tagVersion($tag)))
+            );
+        }
+        return sprintf(
+            '<div class="dashboard-alert">%s<strong>%s</strong>%s%s</div>',
+            ManagerDashboard::icon(self::icon('notice')),
+            hsc($message),
+            $links,
+            $close
         );
     }
 

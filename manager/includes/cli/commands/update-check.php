@@ -47,7 +47,7 @@ if ($result['state'] === 'failed') {
 $currentVersion = EvoMigrator::codeVersion();
 $notice = $check->notice($currentVersion);
 $show = static function (string $label, string $tag, string $suffix = ''): void {
-    cli_out("{$label}: " . substr($tag, strlen('release-')) . $suffix);
+    cli_out("{$label}: " . EvoReleaseSource::tagVersion($tag) . $suffix);
     cli_out(EvoReleaseSource::notesUrl($tag));
 };
 if ($notice['same'] !== null) {

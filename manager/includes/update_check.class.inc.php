@@ -11,6 +11,9 @@ final class EvoUpdateCheck
     /** .env か extra.config.php の putenv() で指定する。値は off か check（指定が無ければ check） */
     public const SETTING = 'ONLINE_UPDATE';
 
+    /** 利用者がダッシュボードで閉じた知らせのタグ（, 区切り）を持つ、個人の設定（user_settings）の名前 */
+    public const CLOSED_SETTING = 'dashboard_update_closed';
+
     private const INTERVAL = 86400;
 
     private const TIMEOUT = 10;
@@ -86,14 +89,27 @@ final class EvoUpdateCheck
     /**
      * 知らせるバージョン。same は今と同じ系列の、other は別の系列の、今より新しい最新のタグ。無ければ null
      *
+     * @param string $closed CLOSED_SETTING の値。閉じたタグは null にする
      * @return array{same: string|null, other: string|null}
      */
-    public function notice(string $current): array
+    public function notice(string $current, string $closed = ''): array
     {
         $releases = self::mode() === 'check' ? $this->read()['releases'] : [];
         $same = EvoReleaseSource::pick($releases, $current);
         $other = EvoReleaseSource::newestOfOtherSeries($releases, $current);
-        return ['same' => $same['tag_name'] ?? null, 'other' => $other['tag_name'] ?? null];
+        $closed = explode(',', $closed);
+        return array_map(static function (?string $tag) use ($closed): ?string {
+            return in_array($tag, $closed, true) ? null : $tag;
+        }, ['same' => $same['tag_name'] ?? null, 'other' => $other['tag_name'] ?? null]);
+    }
+
+    /**
+     * $tag の知らせを閉じたあとの CLOSED_SETTING の値。今の知らせにないタグは残さないので、2 つより増えない
+     */
+    public function close(string $tag, string $closed, string $current): string
+    {
+        $shown = array_filter($this->notice($current));
+        return implode(',', array_intersect($shown, array_merge(explode(',', $closed), [$tag])));
     }
 
     private function check(int $now, bool $force, callable $fetch): array

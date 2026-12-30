@@ -116,6 +116,12 @@ final class EvoReleaseSource
         return $releases;
     }
 
+    /** release- で始まるタグから、画面に出すバージョンを返す */
+    public static function tagVersion(string $tag): string
+    {
+        return substr($tag, strlen('release-'));
+    }
+
     /** リリースノートの URL */
     public static function notesUrl(string $tag): string
     {

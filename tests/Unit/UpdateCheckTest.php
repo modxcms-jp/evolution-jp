@@ -124,7 +124,7 @@ final class UpdateCheckTest extends TestCase
             return (array) file_get_contents('/nonexistent/releases');
         });
         $this->assertSame('failed', $result['state']);
-        $this->assertStringContainsString('/nonexistent/releases', $result['error']);
+        $this->assertStringContainsString('No such file or directory', $result['error']);
     }
 
     public function testDoesNothingWhileAnotherRequestHoldsTheLock(): void
@@ -155,6 +155,26 @@ final class UpdateCheckTest extends TestCase
         $this->assertSame(['same' => 'release-1.4.1', 'other' => 'release-1.5.0'], $this->check()->notice('1.4.0'));
         $this->assertSame(['same' => null, 'other' => 'release-1.5.0'], $this->check()->notice('1.4.1'));
         $this->assertSame(['same' => null, 'other' => null], $this->check()->notice('1.5.0'));
+    }
+
+    public function testAClosedNoticeStaysHiddenUntilTheNextVersion(): void
+    {
+        $this->check()->run(self::NOW, false, self::returns('release-1.4.1', 'release-1.5.0'));
+        $closed = $this->check()->close('release-1.4.1', '', '1.4.0');
+        $this->assertSame('release-1.4.1', $closed);
+        $this->assertSame(['same' => null, 'other' => 'release-1.5.0'], $this->check()->notice('1.4.0', $closed));
+        $closed = $this->check()->close('release-1.5.0', $closed, '1.4.0');
+        $this->assertSame('release-1.4.1,release-1.5.0', $closed);
+
+        $this->check()->run(self::NOW, true, self::returns('release-1.4.1', 'release-1.4.2', 'release-1.5.0'));
+        $this->assertSame(['same' => 'release-1.4.2', 'other' => null], $this->check()->notice('1.4.0', $closed));
+        $this->assertSame('release-1.4.2,release-1.5.0', $this->check()->close('release-1.4.2', $closed, '1.4.0'));
+    }
+
+    public function testClosingKeepsNothingThatIsNotShown(): void
+    {
+        $this->check()->run(self::NOW, false, self::returns('release-1.4.1'));
+        $this->assertSame('', $this->check()->close('release-9.9.9', 'release-1.3.0', '1.4.0'));
     }
 
     /** @dataProvider modeProvider */

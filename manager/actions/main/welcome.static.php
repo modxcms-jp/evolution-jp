@@ -158,6 +158,13 @@ require_once MODX_CORE_PATH . 'controls/dashboard_cards.class.php';
 $dashboard = new ManagerDashboard((string)config(ManagerDashboard::HIDDEN_SETTING, ''));
 ManagerDashboardCards::register($dashboard, $config_check_results ?? '');
 
+// 新しいバージョンの確認は、画面を待たせないように、表示のあとで取りに行く
+if (evo()->hasPermission('settings') && (new EvoUpdateCheck())->due(request_time())) {
+    $modx->regClientScript(
+        '<script src="' . hsc(manager_asset('media/script/update-check.js')) . '"></script>'
+    );
+}
+
 // invoke event OnManagerWelcomePrerender。プラグインは $dashboard->add() でカードを足せる
 $dashboardParams = ['dashboard' => $dashboard];
 $modx->event->vars = [];
