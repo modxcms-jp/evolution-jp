@@ -23,8 +23,6 @@ final class EvoApiManagerDocuments
         if (!manager()->can('document.view')) {
             return self::forbidden();
         }
-        // 管理画面の一覧と同じく、時刻の来た予約を反映してから読む
-        evo()->updatePublishStatus();
         try {
             $params = self::listParams(getv());
         } catch (InvalidArgumentException $e) {
@@ -88,7 +86,6 @@ final class EvoApiManagerDocuments
         if (!manager()->can('document.view')) {
             return self::forbidden();
         }
-        evo()->updatePublishStatus();
 
         $docId = to_intvar($id);
         $denial = manager()->documentEditorDenial($docId);

@@ -4548,6 +4548,16 @@ function updateRecord(tags) {
                     anonymous.every(res => res.status === 401 && res.body.error.code === 'unauthorized'),
                     JSON.stringify(anonymous));
 
+                sql(`INSERT INTO ${t('user_settings')} (user, setting_name, setting_value)
+                    SELECT id, 'allow_manager_access', '0' FROM ${t('manager_users')} WHERE username='${config.adminUser}'`);
+                const locked = [await me(token), await read(`/${draftId}`, { 'X-Api-Token': token })];
+                sql(`DELETE FROM ${t('user_settings')} WHERE setting_name='allow_manager_access'
+                    AND user=(SELECT id FROM ${t('manager_users')} WHERE username='${config.adminUser}')`);
+                const unlocked = await me(token);
+                check('API トークン: ユーザーの設定で管理画面へのアクセスを止めると 401、戻すと 200',
+                    locked.every(res => res.status === 401 && res.body.error.code === 'unauthorized') && unlocked.status === 200,
+                    JSON.stringify({ locked, unlocked }));
+
                 await issued.locator('.evo-dialog-ok').click();
                 await waitForIdle(page);
                 await page.locator('[data-table="api-tokens"] tr', { hasText: tokenName }).locator('a[data-evo-post]').click();
@@ -4557,7 +4567,9 @@ function updateRecord(tags) {
                 check('API トークン: 取り消すと 401', revoked.status === 401 && revoked.body.error.code === 'unauthorized',
                     JSON.stringify(revoked));
             } finally {
-                sql(`DELETE FROM ${t('site_content')} WHERE id=${draftId};
+                sql(`DELETE FROM ${t('user_settings')} WHERE setting_name='allow_manager_access'
+                        AND user=(SELECT id FROM ${t('manager_users')} WHERE username='${config.adminUser}');
+                    DELETE FROM ${t('site_content')} WHERE id=${draftId};
                     DELETE FROM ${t('manager_api_tokens')} WHERE name='${tokenName}';
                     UPDATE ${t('system_settings')} SET setting_value='${before === '1' ? '1' : '0'}' WHERE setting_name='api_enabled'`);
                 await refreshCache(page);
