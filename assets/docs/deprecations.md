@@ -972,6 +972,7 @@ Issue: #535
 利用者が名前で呼べる設定・拡張（Ditto・Wayfinder の `configs/`、Ditto の `extenders/`、`mm_rules.inc.php`）と、過去の同梱の本体が読むファイル（WebLogin の `crypt.class.inc.php` など）は残す。一覧と理由は `.github/scripts/retired-files-keep.php`。
 
 - 自分のテンプレート・スニペット・`mm_rules.inc.php` で、消したファイル（QuickManager+ の `jquery.colorbox-min.js`、ManagerManager の色の選択の `farbtastic.js` など）のパスを読んでいるサイトは、アップデートの前に取った控えから取り出して、要素のフォルダーの外に置く
+- 1.0.14J〜1.0.22J で Forgot Manager Login のメールの文面（`assets/plugins/fmp/` の直下の `sendmail.tpl`）を直していたら、アップデートの前に取っておき、同じフォルダーの `template/` の `sendmail.tpl` へ移す
 
 ## 1.3 で消した・変えたもの
 
