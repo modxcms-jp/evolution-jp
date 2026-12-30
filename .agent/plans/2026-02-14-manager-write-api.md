@@ -358,7 +358,8 @@ processor に残すもの: ログインと `mode`・`id` の確かめ、`postv()
 ## Artifacts and Notes
 
 - Issue: #676
-- 土台: `.agent/plans/2026-02-14-rest-api-foundation-security.md`（#674）・`.agent/plans/2026-02-14-headless-read-api.md`（#675）。どちらも近くアーカイブへ移る
+- 土台: `.agent/plans/archive/2026-12-30-rest-api-foundation-security.md`（#674）・`.agent/plans/archive/2026-12-30-headless-read-api.md`（#675）
+- ブランチ: W1 `feat/676-manager-read`、W2 `feat/676-document-state`、W3 `refactor/676-document-save`、W4 `feat/676-write-api`（これだけが Issue に紐づく）
 - 並走: #2566（変更履歴）、PR #2567（計画）・#2573（`EvoDocumentContent`）
 
 ## Interfaces and Dependencies

@@ -20,7 +20,7 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | 祖先の ID を近い順に（管理画面・削除済みも） | `manager()->getAncestorIds($id)` | たどる | DB を直接たどり、深さの上限なし。循環しても止まる。根から順に欲しいときは `array_reverse()` |
 | 根の直下（または `$top` の直下）にある祖先 | `evo()->getUltimateParentId($id, $top)`（ヘルパーは `uparent()`） | たどらない | 20 段で打ち切る。`$id` が `$top` の直下なら `$id` 自身 |
 | 兄弟の ID（自分を含む） | `evo()->getSiblingIds($id)` | 除く | |
-| 子孫の ID（表側・削除済みは要らない） | `evo()->getChildIds($id, $depth)` | 除く | キーは「パス/別名」。公開・非公開では絞らない |
+| 子孫の ID（表側・削除済みは要らない） | `evo()->getChildIds($id, $depth)` | 除く | キーは「パス/別名」なので、別名が重なる文書（別名の重複を許すサイトや、`use_alias_path` が無効なサイト）は 1 件しか返らない。公開・非公開では絞らない |
 | 子孫の ID（管理画面・削除済みも） | `evo()->doc->descendants($id)` | 含む（値がゴミ箱にあるか） | `$id` 自身は含まない |
 | 直下の子の行（公開中だけ） | `evo()->getActiveChildren($id, ...)` | 除く | 文書グループの権限で絞る |
 | 直下の子の行（公開・削除の状態を選ぶ） | `evo()->getDocumentChildren($id, $published, $deleted, ...)` | 引数で選ぶ | 文書グループの権限で絞る。`$customWhere` はそのまま SQL に入る |
