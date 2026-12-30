@@ -139,7 +139,7 @@ final class EvoElementInstaller
      *   今の版の文字列が同じなら same、違う・どちらかが空なら update。版の大小では比べない
      *   （保守ブランチで上げた版と main の版の大小が逆になっても、入れ直しが起きるようにするため）
      * - update になる同梱の要素（EvoElementBody::isBundled()）で、行の本体が同梱のどのバージョンとも違えば user_modified
-     *   （利用者の手直し。上書きしない）。下の、プラグインを整理するための update はそのまま
+     *   （利用者の手直し。上書きしない）。下の、プラグインを整理するための update も同じ
      * - プラグインは、有効な行だけを比べる。同名の有効な行が 2 つ以上ある・旧名の有効な行がある、なら版が同じでも update
      *   （install() が整理する）。有効な行が無く無効な同名の行だけがあれば user_disabled（利用者が無効にしたもの。
      *   入れ直した控えは有効な行と並ぶので、これに当たらない）
@@ -374,7 +374,8 @@ final class EvoElementInstaller
         if ($type === 'plugin') {
             $where .= " AND `disabled`='0'";
         }
-        $rs = db()->select('*', $table, $where);
+        // 重複した有効なプラグインは、最新の行を見る（実行されるのも、install() が残すのもこの行）
+        $rs = db()->select('*', $table, $where, 'id DESC');
         if (!$rs) {
             return 'new';
         }
@@ -415,15 +416,16 @@ final class EvoElementInstaller
     private static function status(EvoElementManifest $manifest, string $version, array $found): string
     {
         ['row' => $row, 'trashed' => $trashed] = $found;
+        $update = $row && self::isModified($manifest, $row) ? 'user_modified' : 'update';
         if ($manifest->type() === 'plugin') {
             if ($found['enabled'] > 1) {
-                return 'update';
+                return $update;
             }
             if (!$row && $trashed && (!$trashed['disabled'] || !$found['disabled'])) {
                 return 'user_trashed';
             }
             if ($found['legacy']) {
-                return 'update';
+                return $update;
             }
             if (!$row && $found['disabled']) {
                 return 'user_disabled';
@@ -435,7 +437,7 @@ final class EvoElementInstaller
         if ($version !== '' && $version === self::installedVersion($row)) {
             return 'same';
         }
-        return self::isModified($manifest, $row) ? 'user_modified' : 'update';
+        return $update;
     }
 
     /** DB の行の本体が、サイトで手直しされた同梱の要素か */
