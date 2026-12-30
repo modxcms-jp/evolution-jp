@@ -209,7 +209,7 @@ SQL の値は、実行の直前に `db()->escape()` か `(int)` で安全化す�
 - コードが 1.3.0J 以降の同梱のものと同じで `manifest_path` が空の行（1.3 で「複製」して作ったものなど）は、マイグレーション（`20261209_120000_link_bundled_element_copies`）が、同じ種類の同梱の manifest.json に結びつける。本体を PHP のトークンにし、コメント・DocBlock・空白・開始タグを除いた並びを、manifest.json の本体（`body()`）の並びと比べる（名前は比べない）。同じなら `manifest_path` を入れ、`properties` を `carryOverValues()` で作り直して設定値を引き継ぐ。`version` は変えない。コードを変えた行・自作の要素・1.3.0J より前の同梱のコードの複製は触らない。結びつかない複製は、既定値が渡らず、入口の守りで止まる（Ditto・Wayfinder・eForm・TopicPath・WebLogin・QuickManager+・ManagerManager。`element-manifest.md`）
 - アップグレードで要素を入れ直すかどうかは、インストーラーのオプション画面のチェックでも決まる（既定はチェックあり。利用者が無効にしたプラグイン・ゴミ箱にある要素・手直しされた要素は、はじめから外す。`install/actions/options.php`、`EvoElementInstaller::isSelected()`）。チェックを外した要素は、上の「`version` が違う」「上書きする」場合でも入れ直さない
 - 外から入れた旧い雛形（`assets/<種類のディレクトリ>/` の `*.install_base.tpl`。先頭の DocBlock に定義を書いたもの）も、インストーラーは `EvoLegacyDocblock` で読んで入れる。同じ種類・同じ `elementName` の manifest.json があるとき、manifest.json のあるディレクトリにあるときは、雛形のほうを使わない。同梱の旧い雛形 13 件は配布から外したので、上書きで更新したサイトからは `manager/includes/migrations/20261207_160000_remove_element_install_base_files.php` が消す
-- 同梱の要素の行は、`body_source` が `file` なら DB の本体でなく同梱のファイルを実行する（`element-manifest.md` の「本体の実行」）。`20261230_200000_run_bundled_elements_from_files` は、同梱の manifest.json につながる行のうち、本体が今の同梱と同じものだけを `file` にする（過去のバージョンの本体と手直しは `db` のまま）。ゴミ箱の行は直さない（`body_source` の無い行は `db` として戻り、今の本体の列で動く）
+- 同梱の要素の行は、`body_source` が `file` なら DB の本体でなく同梱のファイルを実行する（`element-manifest.md` の「本体の実行」）。`20261230_210000_run_bundled_elements_from_files` は、同梱の manifest.json につながる行のうち、本体が今の同梱と同じものだけを `file` にする（過去のバージョンの本体と手直しは `db` のまま）。ゴミ箱の行は直さない（`body_source` の無い行は `db` として戻り、今の本体の列で動く）
 
 ## 利用者がアップデートするとき
 
