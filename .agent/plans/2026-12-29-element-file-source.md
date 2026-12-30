@@ -296,7 +296,7 @@ manifest.json と `manifest_path` の列は 1.4 からで、1.3 系には無い�
 - Issue: #2553（M1〜M3。#586 の子）、#2183（M4。閉じた）
 - 親: #586（利用者の要素の段階が残るので、この計画では閉じない）、#2076
 - 前の計画: `.agent/plans/archive/2026-12-16-element-manifest.md`（#2075）、`.agent/plans/archive/2026-12-10-element-arg-defaults.md`
-- ブランチ・PR: M1 は `feat/2553-element-body-m1`（#2557。マージ済み）、M2 は `feat/2553-element-body-m2`（#2571）、M3 は `feat/2553-element-body-m3`（M2 の上に積む。PR は未作成）。#2556 は #2561 で直した
+- ブランチ・PR: M1 は `feat/2553-element-body-m1`（#2557。マージ済み）、M2 は `feat/2553-element-body-m2`（#2571）、M3 は `feat/2553-element-body-m3`（M2 の上に積む。#2585）。#2556 は #2561 で直した
 
 まだ確かめていないこと:
 
