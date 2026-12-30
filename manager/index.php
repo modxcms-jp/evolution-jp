@@ -283,6 +283,7 @@ if (in_array(manager()->action, [
     143,
     149,
     151,
+    153,
     83,
     95,
     9,
@@ -614,6 +615,9 @@ switch (manager()->action) {
     case 152: // API トークンの発行と取り消し
         include_once($prc_path . 'permission/api_token.processor.php');
         break;
+    case 153: // リソースの変更履歴（一覧と比較）
+        include_once($action_path . 'document/document_revisions.static.php');
+        break;
     case 143: // カテゴリー一覧（名前の変更・削除）
         include_once($action_path . 'element/category_list.static.php');
         break;
@@ -702,7 +706,7 @@ switch (manager()->action) {
         }
 }
 
-if (in_array(manager()->action, [2, 3, 120, 4, 72, 27, 132, 131, 51, 133, 7, 87, 88, 11, 12, 74, 28, 38, 35, 16, 19, 117, 22, 23, 78, 77, 26, 106, 107, 108, 113, 100, 101, 102, 127, 200, 31, 40, 91, 17, 53, 13, 10, 70, 71, 75, 99, 86, 138, 139, 140, 141, 142, 143, 149, 151, 83, 95, 9, 300, 301, 114, 136, 998]) && !$isRawSystemLogRequest && !$isPaneRequest) {
+if (in_array(manager()->action, [2, 3, 120, 4, 72, 27, 132, 131, 51, 133, 7, 87, 88, 11, 12, 74, 28, 38, 35, 16, 19, 117, 22, 23, 78, 77, 26, 106, 107, 108, 113, 100, 101, 102, 127, 200, 31, 40, 91, 17, 53, 13, 10, 70, 71, 75, 99, 86, 138, 139, 140, 141, 142, 143, 149, 151, 153, 83, 95, 9, 300, 301, 114, 136, 998]) && !$isRawSystemLogRequest && !$isPaneRequest) {
     include_once($action_path . 'footer.inc.php');
 }
 

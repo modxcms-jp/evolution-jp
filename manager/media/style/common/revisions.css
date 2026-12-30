@@ -1,0 +1,121 @@
+/*
+ * 変更履歴（a=153）の一覧の印と、比較の差分。追加と削除は、色のほかに記号と線でも示す。色は theme-variables.md の変数から取る
+ */
+@layer evo-components {
+    .revision-current {
+        display: inline-block;
+        padding: 0 var(--space-2, 8px);
+        border: 1px solid var(--color-success-light, #3ab63a);
+        border-radius: 999px;
+        background: var(--color-success-bg, #edffee);
+        color: var(--color-text-primary, #333);
+        font-size: var(--font-size-base, 12px);
+        font-weight: normal;
+        white-space: nowrap;
+    }
+
+    .revision-head h2 {
+        margin: 0;
+    }
+
+    .revision-head p {
+        margin: var(--space-1, 4px) 0;
+    }
+
+    .revision-nav,
+    .revision-modes,
+    .revision-legend,
+    .revision-item-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2, 8px) var(--space-3, 12px);
+    }
+
+    .revision-nav-none,
+    .revision-note,
+    .revision-item-note {
+        color: var(--color-text-muted, #666);
+    }
+
+    .revision-modes .button[aria-current] {
+        border-color: var(--color-primary, #375665);
+        box-shadow: inset 0 -2px 0 var(--color-primary, #375665);
+        font-weight: bold;
+    }
+
+    .revision-item {
+        margin: var(--space-3, 12px) 0;
+        border: 1px solid var(--color-border-light, #ddd);
+        background: var(--color-surface, #fff);
+    }
+
+    .revision-item-head {
+        justify-content: space-between;
+        padding: var(--space-2, 8px) var(--space-3, 12px);
+        border-bottom: 1px solid var(--color-border-light, #ddd);
+    }
+
+    .revision-item-head h3 {
+        margin: 0;
+        font-size: var(--font-size-base, 12px);
+    }
+
+    .revision-item-note {
+        margin: var(--space-2, 8px) var(--space-3, 12px) 0;
+    }
+
+    .revision-text {
+        padding: var(--space-3, 12px);
+        line-height: 1.8;
+        overflow-wrap: anywhere;
+        white-space: pre-wrap;
+    }
+
+    .revision-item-note:has(+ .revision-text[hidden]) {
+        margin-bottom: var(--space-3, 12px);
+    }
+
+    .revision-text .revision-item-note {
+        margin: 0;
+    }
+
+    .revision-side {
+        margin-top: var(--space-2, 8px);
+    }
+
+    .revision-side > strong {
+        display: block;
+    }
+
+    .revision-compare :is(ins, del) {
+        padding: 1px 2px;
+        color: var(--color-text-primary, #333);
+        -webkit-box-decoration-break: clone;
+        box-decoration-break: clone;
+    }
+
+    .revision-compare ins {
+        background: color-mix(in srgb, var(--color-success, #090) 18%, var(--color-surface, #fff));
+        text-decoration: underline;
+        text-underline-offset: 3px;
+    }
+
+    .revision-compare del {
+        background: color-mix(in srgb, var(--color-error, #c00) 16%, var(--color-surface, #fff));
+        text-decoration: line-through;
+    }
+
+    .revision-compare ins::before {
+        content: "+";
+    }
+
+    .revision-compare del::before {
+        content: "−";
+    }
+
+    .revision-fold {
+        margin: 0 var(--space-1, 4px);
+        white-space: nowrap;
+    }
+}

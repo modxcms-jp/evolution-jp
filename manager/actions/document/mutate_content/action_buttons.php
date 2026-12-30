@@ -57,6 +57,7 @@ function getActionButtons($id, ?array $draftRow)
         $ph['draftButton'] = '';
     }
 
+    $ph['revisionsButton'] = manager()->action == 27 ? ab_revisions($id) : '';
     $ph['previewButton'] = ab_preview($id);
     $ph['cancelButton'] = ab_cancel($id);
 
@@ -68,6 +69,11 @@ function ab_preview($id = 0)
     $tpl = '<li id="preview"><a href="#">[+label+]</a></li>';
     $ph['label'] = lang('preview');
     return parseText($tpl, $ph);
+}
+
+function ab_revisions($id)
+{
+    return sprintf('<li id="revisions"><a href="index.php?a=153&amp;id=%d">%s</a></li>', $id, lang('revisions'));
 }
 
 function ab_save(?array $draftRow)
