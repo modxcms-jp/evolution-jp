@@ -3,6 +3,7 @@
 /**
  * 管理画面へのログインを成立させる処理（セッションの組み立てとログイン名の cookie）。
  * フォームのログイン（managerLogin()）と URL のトークン（DocumentParser::token_auth()）が共有する。
+ * API のトークン（EvoApiToken::authenticate()）は fillSession() だけを使う。
  */
 class EvoManagerLogin
 {
@@ -19,17 +20,7 @@ class EvoManagerLogin
         sessionv('*mgrPasswordStamp', null);
         sessionv('*mgrLoginTokenId', null);
 
-        sessionv('*usertype', 'manager');
-
-        sessionv('*mgrShortname', $user['username']);
-        sessionv('*mgrFullname', $user['fullname']);
-        sessionv('*mgrEmail', $user['email']);
-        sessionv('*mgrValidated', 1);
-        sessionv('*mgrInternalKey', $user['internalKey']);
-        sessionv('*mgrFailedlogins', $user['failedlogincount']);
-        sessionv('*mgrLogincount', $user['logincount']);
-        sessionv('*mgrRole', $user['role']);
-        sessionv('*mgrPermissions', manager()->getMgrPermissions($user['role']));
+        self::fillSession($user);
 
         // 成功したので失敗回数を戻し、ログインの情報を更新する
         db()->update(
@@ -48,11 +39,30 @@ class EvoManagerLogin
         // 表側のセッションの古い作成時刻を引き継がず、インストール前のセッション判定に切られないようにする
         // ドットを含むキーなので sessionv() では入れ子になる。平らなキーのまま書く
         $_SESSION['modx.session.created.time'] = request_time();
-        sessionv('*mgrDocgroups', manager()->getMgrDocgroups($user['internalKey']));
 
         if (evo()->hasPermission('remove_locks')) {
             manager()->remove_locks();
         }
+    }
+
+    /**
+     * ログイン中のユーザーと権限・文書グループの値を $_SESSION に入れる。
+     * ログインの回数や最終ログインは数えない（API のトークンの認証も呼ぶ）
+     */
+    public static function fillSession(array $user): void
+    {
+        sessionv('*usertype', 'manager');
+
+        sessionv('*mgrShortname', $user['username']);
+        sessionv('*mgrFullname', $user['fullname']);
+        sessionv('*mgrEmail', $user['email']);
+        sessionv('*mgrValidated', 1);
+        sessionv('*mgrInternalKey', $user['internalKey']);
+        sessionv('*mgrFailedlogins', $user['failedlogincount']);
+        sessionv('*mgrLogincount', $user['logincount']);
+        sessionv('*mgrRole', $user['role']);
+        sessionv('*mgrPermissions', manager()->getMgrPermissions($user['role']));
+        sessionv('*mgrDocgroups', manager()->getMgrDocgroups($user['internalKey']));
     }
 
     /**

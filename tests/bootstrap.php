@@ -31,6 +31,7 @@ require_once $includes . 'extenders/dbapi/Query.php';
 require_once $includes . 'config_file.class.inc.php';
 require_once $includes . 'migrator.class.inc.php';
 require_once $includes . 'cookie_token.class.inc.php';
+require_once $includes . 'api_token.class.inc.php';
 require_once $includes . 'snapshot_store.class.inc.php';
 require_once $includes . 'system_log.viewer.inc.php';
 require_once $includes . 'undo_store.class.inc.php';
