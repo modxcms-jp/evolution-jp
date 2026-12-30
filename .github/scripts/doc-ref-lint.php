@@ -120,6 +120,9 @@ $allow = [
     'assets/docs/migrations.md' => [
         'manager/includes/version_mismatch_guard.php' => '1.2 系の index.php が読むファイル（今の main には無い）',
     ],
+    'assets/docs/online-update.md' => [
+        'temp/update_check.json' => '新しいバージョンの確認の記録（実行時に作る）',
+    ],
     'assets/docs/permissions.md' => [
         'install/sql/default_settings.sql' => '1.0.20J〜1.2.6J の配布物の場所（今は manager/includes/setup/）',
     ],

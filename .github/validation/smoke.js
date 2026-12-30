@@ -19,7 +19,14 @@ function check(name, ok, detail = '') {
     }
 }
 
+// 新しいバージョンの確認の記録を今の時刻で置く。ダッシュボードが GitHub へ通信しないようにする
+function updateRecord(tags) {
+    const record = { checked_at: Math.floor(Date.now() / 1000), failed: false, releases: tags.map(tag_name => ({ tag_name })) };
+    appExec(['sh', '-c', 'printf %s "$1" > temp/update_check.json', 'sh', JSON.stringify(record)]);
+}
+
 (async () => {
+    updateRecord([]);
     const browser = await browserType.launch({ headless: true });
     try {
         // 1. 表側
@@ -2937,6 +2944,64 @@ function check(name, ok, detail = '') {
             }
         }
 
+        // 2-2m2g. 新しいバージョンの知らせ。× で閉じた行は次のバージョンまで出ない。設定の権限が無ければ出ず、確認もできない
+        {
+            const userId = 99983;
+            const [users, attributes, userSettings] = ['manager_users', 'user_attributes', 'user_settings'].map(name => config.tablePrefix + name);
+            const dropUser = () => sql(`DELETE FROM ${users} WHERE id=${userId}; DELETE FROM ${attributes} WHERE internalKey=${userId}`);
+            const card = target => target.locator('[data-dashboard-card="update"]');
+            const text = async () => (await card(page).count()) ? card(page).innerText() : '';
+            const closed = () => sql(`SELECT setting_value FROM ${userSettings} WHERE setting_name='dashboard_update_closed'`);
+            const open = async target => {
+                await target.goto(config.manager + 'index.php?a=2');
+                await waitForIdle(target);
+            };
+            const post = async target => {
+                const token = await target.locator('meta[name="csrf-token"]').getAttribute('content');
+                return target.request.post(config.manager + 'index.php?a=310', { form: { csrf_token: token } });
+            };
+            dropUser();
+            sql(`INSERT INTO ${users} (id, username, password) VALUES (${userId}, 'smoke-update', '${passwordHash(config.adminPassword)}');
+                INSERT INTO ${attributes} (internalKey, fullname, role, email) VALUES (${userId}, 'smoke update', 3, 'smoke-update@example.com')`);
+            try {
+                updateRecord(['release-1.4.99', 'release-1.99.0']);
+                await open(page);
+                const shown = await text();
+                const links = await card(page).locator('a[target="_blank"]').count();
+                const response = await post(page);
+                const answer = response.ok() ? await response.json() : {};
+                const got = (await page.request.get(config.manager + 'index.php?a=310')).status();
+                check('ダッシュボード: 新しいバージョンの知らせが、同じ系列と別の系列の 2 行で出る', shown.includes('1.4.99') && shown.includes('1.99.0') && links === 4
+                    && answer.state === 'fresh' && answer.html.includes('1.4.99') && got === 405, JSON.stringify({ shown, links, answer, got }));
+
+                await Promise.all([
+                    page.waitForResponse(r => /[?&]a=2(&|$)/.test(r.url()) && r.status() === 200),
+                    card(page).locator('button[aria-label*="1.4.99"]').click(),
+                ]);
+                await waitForIdle(page);
+                const rest = await text();
+                await open(page);
+                const reopened = await text();
+                updateRecord(['release-1.4.100', 'release-1.99.0']);
+                await open(page);
+                const next = await text();
+                check('ダッシュボード: × で閉じた知らせの行だけが、次のバージョンまで出ない', !rest.includes('1.4.99') && rest.includes('1.99.0') && !reopened.includes('1.4.99')
+                    && closed() === 'release-1.4.99' && next.includes('1.4.100'), JSON.stringify({ rest, reopened, next, closed: closed() }));
+
+                const other = await login(browser, 'smoke-update', config.adminPassword);
+                await open(other);
+                const otherCards = await card(other).count();
+                const denied = (await post(other)).status();
+                await other.context().close();
+                check('ダッシュボード: 設定の権限が無い利用者には知らせを出さず、確認も断る', otherCards === 0 && denied === 403, JSON.stringify({ otherCards, denied }));
+            } finally {
+                updateRecord([]);
+                sql(`DELETE FROM ${userSettings} WHERE setting_name='dashboard_update_closed'`);
+                dropUser();
+                await refreshCache(page);
+            }
+        }
+
         // 2-2m3. コマンドパレット（palette.php・command-palette.js）。リソース・チャンクを SQL で作る
         {
             const [docId, trashedId, chunkId] = [99971, 99972, 99973];
@@ -4516,6 +4581,7 @@ function check(name, ok, detail = '') {
             DELETE FROM ${config.tablePrefix}element_trash WHERE ${smokeTrash}`);
         await flushFailures();
         await browser.close();
+        appExec(['rm', '-f', 'temp/update_check.json', 'temp/update_check.lock']);
     }
     const failed = results.filter(x => !x).length;
     if (failed) {
