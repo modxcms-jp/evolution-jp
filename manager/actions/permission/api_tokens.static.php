@@ -111,6 +111,10 @@ $table = new DataTable(
             </table>
             <p><input type="submit" value="<?= hsc(lang('api_token_issue')) ?>"></p>
         </form>
+    </div>
+</div>
+<div class="section">
+    <div class="sectionBody">
         <?= $table->render($rows) ?>
     </div>
 </div>
