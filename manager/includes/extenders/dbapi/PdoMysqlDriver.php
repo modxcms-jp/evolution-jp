@@ -120,6 +120,36 @@ final class EvoPdoMysqlDriver
     }
 
     /**
+     * 結果をまとめて受け取らず、1 行ずつ読む。読み終えるまで、この接続でほかの SQL は実行できない。
+     * 読み終えたら error() を確かめる（途中で切れたときも、行が終わったのと同じ形で終わる）
+     */
+    public function stream(string $sql): Generator
+    {
+        $buffered = self::mysqlAttribute('ATTR_USE_BUFFERED_QUERY');
+        // PDO は、読んでいるあいだもこの設定が false のときだけ、途中の失敗を errorInfo() に入れる
+        $this->pdo->setAttribute($buffered, false);
+        $statement = false;
+        try {
+            $statement = $this->run($sql);
+            if ($statement === false) {
+                return;
+            }
+            while (($row = $statement->fetch(PDO::FETCH_ASSOC)) !== false) {
+                yield $row;
+            }
+            $info = $statement->errorInfo();
+            if ((int) ($info[1] ?? 0) !== 0) {
+                $this->setErrorInfo($info);
+            }
+        } finally {
+            if ($statement) {
+                $statement->closeCursor();
+            }
+            $this->pdo->setAttribute($buffered, true);
+        }
+    }
+
+    /**
      * SQL の引用符の中に入れられる形にする（前後の引用符は付けない）
      */
     public function escape(string $value): string
