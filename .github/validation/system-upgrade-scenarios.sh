@@ -16,8 +16,7 @@
 #
 # 2 つの結果を比べられるように、files.txt は初めの状態と配布物との差だけを書く（本体のファイルが増えても変わらない）。
 # 信号の場面（sigint・shutdown・rollback-incomplete）は、pcntl を足した使い捨てのイメージ <検証環境の名前>-pcntl を作って流す。
-# 期待と違う場面があれば NG を出して終了コード 1。PHP 7.4 では shutdown・rollback-incomplete の終了コードが
-# 1 でなく 255 になる（差し替えの最中の Fatal での今の動き）。移す前後の比較は、NG の有無でなく diff で行う。
+# 期待と違う場面があれば NG を出して終了コード 1。
 # --fetch を付けると、GitHub へ通信する場面 fetch も流す。--only は場面を選ぶ（調べるとき用）。
 # 所要時間は <結果のディレクトリ>.times に書く（diff の対象にしないため、結果の外）。
 # 必要なもの: docker・git・python3・curl・script（util-linux）
@@ -138,6 +137,9 @@ docker exec -u root "$app" chmod -R a+rX /tmp/evo-scn
 
 php_version="$(in_app php -r 'echo PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;')"
 echo "PHP $php_version / $(git -C "$site" rev-parse --short HEAD)"
+# 差し替えの途中で終了したとき（shutdown・rollback-incomplete）の終了コードは、7.4 では 255 になる
+ended_code=1
+[ "$php_version" != 7.4 ] || ended_code=255
 
 reset_site() {
     clear_site
@@ -497,12 +499,12 @@ if scenario sigint; then
 fi
 if scenario shutdown; then
     run_signal USR1 0
-    check 1 'The process ended during the replacement.' 'Rolled back.'
+    check "$ended_code" 'The process ended during the replacement.' 'Rolled back.'
     finish
 fi
 if scenario rollback-incomplete; then
     run_signal USR1 1
-    check 1 'Rollback incomplete.' 'backup/manager is missing'
+    check "$ended_code" 'Rollback incomplete.' 'backup/manager is missing'
     finish
 fi
 
