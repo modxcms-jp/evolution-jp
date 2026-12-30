@@ -170,7 +170,7 @@ M4 では、`cache-mechanism.md` を新しい形に書き直し、設定の正�
 
 - Issue: #535
 - ブランチ（計画書だけ。Issue に紐づけない）: docs/plan-535-cache-rebuild
-- 済んだ段階: フルページキャッシュの対象の判定（PR #2515）
+- PR: フルページキャッシュの対象の判定 #2515、M0 #2536、M1 #2538、M2 #2542、M4 #2545
 
 ## Interfaces and Dependencies
 
