@@ -9,9 +9,6 @@ if (!isset($modx) || !evo()->isLoggedin()) {
 $id = get_intvar('id');
 evo()->loadExtension('DocAPI');
 
-// 予約の時刻が来た文書は状態が変わるので、開けるかを確かめる前に反映する
-evo()->updatePublishStatus();
-
 // 開ける条件は編集画面（a=27）と同じ。判定は ManagerAPI::documentEditorDenial()
 $denial = manager()->documentEditorDenial($id);
 if ($denial === 'invalid_id') {
@@ -26,6 +23,9 @@ if ($denial !== '') {
     alert()->setError(3);
     alert()->dumpError();
 }
+
+// 予約の反映はキャッシュを消し、config をサイトの値で上書きするので、開けるかを確かめたあとに行う
+evo()->updatePublishStatus();
 
 // Get the document content
 $content = db()->getRow(db()->select('*', '[+prefix+]site_content', sprintf('id=%d', $id)));

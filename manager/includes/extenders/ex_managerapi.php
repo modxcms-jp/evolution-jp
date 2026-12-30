@@ -47,7 +47,7 @@ class ManagerAPI
      * 通る経路が複数ある操作は、すべての経路の条件を合わせたもの
      */
     private const OPERATION_PERMISSIONS = [
-        // 文書を見る（編集画面の入口 documentEditorDenial()、ツリー・検索など文書を並べる画面の入口。ROUTE_OPERATIONS）。
+        // 文書を見る（編集画面と表示画面の入口 documentEditorDenial()、ツリー・検索など文書を並べる画面の入口。ROUTE_OPERATIONS）。
         // view_document はロールの編集画面でオンに固定されている
         'document.view' => ['all' => ['view_document']],
         // 文書。編集画面（a=27）を開く入口の edit_document は、処理が見る view_document（ロールの編集画面で外せない）とは別に入口の条件として持つ
