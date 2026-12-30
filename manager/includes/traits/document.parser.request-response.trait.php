@@ -219,7 +219,7 @@ trait DocumentParserRequestResponseTrait
         }
         foreach (['PHP_SELF', 'HTTP_USER_AGENT', 'HTTP_REFERER', 'QUERY_STRING'] as $key) {
             if (isset($_SERVER[$key])) {
-                $_SERVER[$key] = $this->hsc($_SERVER[$key]);
+                $_SERVER[$key] = $this->hsc(self::breakTagDelimiters($_SERVER[$key]));
             } else {
                 $_SERVER[$key] = null;
             }

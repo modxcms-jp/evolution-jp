@@ -168,7 +168,7 @@ $messages = EvoInputValidator::check([
 
 ## 起動時の無害化で値がどう変わるか
 
-システム設定 `sanitize_gpc` が有効なとき、起動時に `DocumentParser::sanitize_gpc()` が `$_GET`・`$_COOKIE`・`$_REQUEST` を書き換える（`$_POST` は、管理画面で文書を保存する権限が無いときだけ）。`$_SERVER` の `QUERY_STRING`・`PHP_SELF`・`HTTP_USER_AGENT`・`HTTP_REFERER` は `hsc()` される。
+システム設定 `sanitize_gpc` が有効なとき、起動時に `DocumentParser::sanitize_gpc()` が `$_GET`・`$_COOKIE`・`$_REQUEST` を書き換える（`$_POST` は、管理画面で文書を保存する権限が無いときだけ）。`$_SERVER` の `QUERY_STRING`・`PHP_SELF`・`HTTP_USER_AGENT`・`HTTP_REFERER` は、タグの記号を崩して `hsc()` される。
 
 - MODX のタグの記号（`[[`・`]]`・`{{`・`}}`・`[*`・`*]` など）は、開く記号も閉じる記号も、記号のあいだに空白を入れて崩す（`]]` → ` ] ] `）。外からの値が、テンプレートに差し込まれたあとにタグとして解析されないようにするため。閉じる記号も崩すのは、値がテンプレートのタグの途中に差し込まれたときに、タグが途中で閉じるのを防ぐため
 - `<script` と `&#数字;` も書き換える
