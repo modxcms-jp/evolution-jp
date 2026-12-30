@@ -1,6 +1,6 @@
 # API
 
-`api.php` が、サイトの API の入口になる。URL とメソッドから処理を選び、JSON を返す。ルートは、使えるルートの一覧（`GET /api/v1`）、トークンの持ち主（`GET /api/v1/me`。認証が必要）、公開中のリソース（`GET /api/v1/documents`。下の「公開中のリソースを読む」）。
+`api.php` が、サイトの API の入口になる。URL とメソッドから処理を選び、JSON を返す。ルートは、使えるルートの一覧（`GET /api/v1`）、トークンの持ち主（`GET /api/v1/me`。認証が必要）、公開中のリソース（`GET /api/v1/documents`。下の「公開中のリソースを読む」）、管理画面のユーザー向けのリソース（`GET /api/v1/manager/documents`。認証が必要。下の「管理画面のユーザーとしてリソースを読む」）。
 
 管理画面の画面が使う JSON の入口（`manager/media/browser/evo/api.php` など）は、これとは別のもの。
 
@@ -205,6 +205,68 @@ curl -H "X-Api-Token: <値>" https://example.com/api/v1/me
 - `Access-Control-Allow-Origin: *` を付けるので、別ドメインの JavaScript から読める。独自のヘッダーや `Content-Type` を付けない GET で読む（プリフライトには応えない）
 - IP アドレスで閲覧を制限したサイトでも `Access-Control-Allow-Origin: *` が付くので、許可された人のブラウザーで開いた別のサイトの JavaScript から読める
 - ページのキャッシュは読まず、書かない
+
+## 管理画面のユーザーとしてリソースを読む
+
+トークンを発行したユーザーが管理画面で開けるリソースを、保存されている値のまま返す。非公開・予約中・閲覧を制限したリソースも読める。認証が要り、書き込むルートは無い。
+
+| ルート | 返すもの |
+| --- | --- |
+| `GET /api/v1/manager/documents` | 一覧 |
+| `GET /api/v1/manager/documents/{id}` | 1 件（本文とテンプレート変数を含む） |
+
+`api_enabled` が有効なら使える。「公開中のリソースを API で返す」の設定は関係しない。
+
+```bash
+curl -H "X-Api-Token: <値>" https://example.com/api/v1/manager/documents/31
+```
+
+### 読めるリソース
+
+ロールに `view_document` が要る。
+
+| 制限 | 一覧 | 1 件 |
+| --- | --- | --- |
+| 文書グループ・許可するリソースの外 | 含まない | 403 |
+| `view_unpublished` が無いユーザーの、ほかの人が最後に編集した非公開のリソース | 含まない | 403 |
+| ゴミ箱の中 | 含まない | 返す（`deleted` が `true`） |
+
+- 文書グループや許可するリソースで絞られるユーザーと、`view_unpublished` が無いユーザーには、無い ID も 403 を返す。開けないリソースがあるかどうかを答えないため
+- 要求のたびに、管理画面の一覧と同じく、時刻の来た公開の予約を反映してから読む
+
+### 引数と項目
+
+引数は「公開中のリソースを読む」の引数に、次の 1 つを足したもの。
+
+| 引数 | 値 | 省いたとき |
+| --- | --- | --- |
+| `published` | 0（非公開）か 1（公開） | 絞らない |
+
+項目は「公開中のリソースを読む」の項目に、次を足したもの。一覧は `content` と `tvs` のほかを返し、`fields` で選べる。
+
+| 項目 | 型 |
+| --- | --- |
+| `link_attributes` | 文字列 |
+| `published`・`cacheable`・`richtext`・`donthit`・`deleted`・`has_draft`（下書きがある） | 真偽値 |
+| `content_dispo`（0 か 1）・`publishedby`・`editedby`・`createdby`（ユーザーの ID） | 数 |
+| `pub_date`・`unpub_date`・`createdon`（ISO 8601） | 文字列か `null` |
+
+値が公開中のリソースの API と違うもの:
+
+- 文字列はタグを展開せず、保存されているまま返す。`content` はウェブリンクではリンク先
+- 下書きの中身は返さない
+- `tvs` は、テンプレートに割り当てた TV のうち、ユーザーが変えられるもの（`site_tmplvar_access`）。`api_public_tvs` は関係しない。値を保存していない（既定値のままの）TV は `null`。`checkbox`・`listbox-multiple` は配列
+
+### エラーとキャッシュ
+
+| ステータス | `code` | 状況 |
+| --- | --- | --- |
+| 400 | `invalid_parameter` | 引数の値が正しくない |
+| 401 | `unauthorized` | トークンが無いか使えない |
+| 403 | `forbidden` | ロールに権限が無い、または読めるリソースでない |
+| 404 | `document_not_found` | リソースが無い |
+
+応答は `Cache-Control: no-store` で、`Access-Control-Allow-Origin` を付けない（トークンをブラウザーの JavaScript に置かない）。
 
 ## ルートの足し方
 
