@@ -223,7 +223,7 @@ PHP と素材を同じフォルダーに置く理由と、直接開かれたと�
 
 ## 管理画面
 
-同梱の要素の編集画面は、「メイン」タブの本体の欄の上に「本体」の行（`EvoElementPropertiesForm::bodyRow()`）を出す。`file` の行は、本体の欄にファイルの中身を読み取り専用で出し（`name` を付けないので送らない）、「このサイトで手直しする」で `db` に切り替える。`db` の行は「手直しの見分け」の判定と「同梱のものに戻す」を出す。一覧（スニペット・プラグイン・モジュール）の説明の欄には、同梱の要素が `db` で動いているときの印が出る。
+同梱の要素の編集画面は、「メイン」タブの本体の欄の上に「本体」の行（`EvoElementPropertiesForm::bodyRow()`）を出す。`file` の行は、本体の欄にファイルの中身を読み取り専用で出し（`name` を付けないので送らない）、「カスタマイズする」で `db` に切り替える。`db` の行は「手直しの見分け」の判定と「同梱のコードに戻す」を出す。一覧（スニペット・プラグイン・モジュール）の説明の欄には、同梱の要素が `db` で動いているときの印が出る。
 
 - 切り替えは `manager/processors/element/element_body.processor.php`（a=153。POST だけで、要素の保存の権限が必要）。`db` への切り替えは、本体の列が空か過去のバージョンの同梱の本体なら今のファイルの本体を列に入れ、違えば（前の手直しと、今の同梱の本体にコメントだけを足したもの）列の本体を使う。`file` への切り替えは列を変えない
 - CLI は `php evo.php element:body snippet --name=TopicPath --source=db`（`--source` を省くと今の状態を出す）。切り替えの判断は、画面と同じ `EvoElementBody::switchSource()`
@@ -388,7 +388,7 @@ manifest.json を読めない（`manifest_error`）ことの知らせは、タ�
 `install($manifest, $options)`（1 つを登録・更新する。同名の行があるかは、ここで DB を見て決める）:
 
 - 返すのは `['status' => 'installed' | 'upgraded', 'id' => 行の id]`。失敗は `EvoElementInstallException`。`reason()` が `BODY`（本体のファイルが無い・読めない。DB には何も書いていない）か `DATABASE`（DB の読み書きの失敗）
-- 同梱の要素（`EvoElementBody::isBundled()`）の行は `body_source` を `file` にし、ほかは `db` にする。本体の写しは新しい行にだけ入れる。ある行の更新では本体の列を書かないので、`db` の行を同梱のものに替えても、手直しした本体は列に残り、「このサイトで手直しする」で戻せる（列が空か過去のバージョンの本体なら、今の同梱の本体から始まる）
+- 同梱の要素（`EvoElementBody::isBundled()`）の行は `body_source` を `file` にし、ほかは `db` にする。本体の写しは新しい行にだけ入れる。ある行の更新では本体の列を書かないので、`db` の行を同梱のものに替えても、手直しした本体は列に残り、「カスタマイズする」で戻せる（列が空か過去のバージョンの本体なら、今の同梱の本体から始まる）
 - DB に入れる本体は `EvoElementManifest::body()`（先頭の `<?php` の行を外したもの）。旧い雛形は `EvoElementInstaller::legacyBody()`（スニペットは DocBlock ごと、ほかは最初の DocBlock を外す）
 - DB に書くのは `manifest_path`（manifest.json から読んだ要素だけ。旧い雛形は NULL）・`version`（manifest.json の `version`、無ければ旧い雛形の元の版）・`properties`（スニペット・プラグイン・モジュール）。説明文には版を付けない
 - `properties` 列は JSON（`EvoElementProperties::encode()`）。DB の今の設定値（`values`）を残し、manifest.json のある要素は `definitions` を書かない。旧い雛形から入れる要素だけが、旧い雛形の定義を `definitions` に持つ。残す設定値は `EvoElementProperties::carryOverValues()` が決める: 今の行が旧形式の文字列なら、移行と同じ読み方（`fromLegacy()`）。今の行が `definitions` を持つ JSON（旧い雛形から入れた行）なら、今の実効値（既定値と設定値を合わせたもの）のうち、新しい定義の既定値と違うものだけを残し、実効値が空で新しい既定値が空でないものは空文字で残す。設定値にキーがある名前（明示の空文字を含む）は、新しい定義に `default` があるときだけ比べ、`default` が無い定義ではそのまま残す（空文字を渡す設定が消えない）。旧い雛形から manifest.json に替えて入れ直しても同じ。`definitions` の無い JSON は設定値をそのまま残す
@@ -402,7 +402,7 @@ manifest.json を読めない（`manifest_error`）ことの知らせは、タ�
 - チャンクは、同名の行があるとき、`upgrade` が真なら書き換え、偽なら元の行に触れずに「名前-本体の版」の名前の別の行を入れる（アップデーターは `upgrade` が偽の要素を `plan()` で外すので、ここには来ない）
 - カテゴリーは、同名の行が無いときだけ manifest.json の名前で決める（`newRowCategory()`。名前の行が無ければ作る）。同名の行を上書きするときは触れず、カテゴリーの名前を変えた・要素を別のカテゴリーへ移したサイトでも、アップデートで戻らず、古い名前のカテゴリーが作り直されない。プラグインは、行を更新するときは書かず、入れ直すときは前の行から引き継ぐ。`upgrade` が偽のチャンクの別の行は、元の行と同じカテゴリーに置く
 
-Web のインストーラー（`install/`）は、`install/setup.info.php` で `EvoSetup::elementPlan()`（`catalog()` と `plan()` を呼び、`same` を除く）の見立てを作り、オプション画面（`install/actions/options.php`）に並べる。オプション画面には、名前・版・説明を出す。チェックボックスの値は要素の名前で、種類ごとの欄（`template[]`・`tmplvar[]`・`chunk[]`・`module[]`・`plugin[]`・`snippet[]`）で送る。`user_disabled` のプラグインは、チェックを外した状態で「このサイトでは無効にしてあります」を、`user_trashed` の要素は同じくチェックを外した状態で「ゴミ箱にあります」を、`user_modified` の要素は「このサイトで手直しされています」を添えて出す。チェックすれば同梱のものに替わる。実行の段は、`EvoElementInstaller::isSelected()` で選ばれた要素（名前で選んだもの、サンプルを入れるときの `sample` の要素、新規インストールの `base` の要素。アップデートでは選んだものだけ）を、`EvoSetup::installElements()` が種類の順に `install()` へ渡す（新規インストールは `EvoSetup::install()`、アップデートは `EvoSetup::upgrade()` の中で）。CLI の `php evo.php migrate` も同じ `upgrade()` を呼び、オプション画面の初めのチェックと同じ要素（`EvoSetup::selectedByDefault()`。`user_disabled` のプラグインと `user_trashed`・`user_modified` の要素は入れない）を入れ直す。ゴミ箱にあるので入れなかった要素と、手直しされているので入れなかった要素は、名前を出力する。手直しされているので入れなかった要素は、Web の結果の画面にも名前を出す。本体のファイルが無い要素はその要素だけ飛ばして結果に理由を出し（エラーの数には入れない）、DB の書き込みに失敗したらエラーとして数えて、その種類の残りを入れない。
+Web のインストーラー（`install/`）は、`install/setup.info.php` で `EvoSetup::elementPlan()`（`catalog()` と `plan()` を呼び、`same` を除く）の見立てを作り、オプション画面（`install/actions/options.php`）に並べる。オプション画面には、名前・版・説明を出す。チェックボックスの値は要素の名前で、種類ごとの欄（`template[]`・`tmplvar[]`・`chunk[]`・`module[]`・`plugin[]`・`snippet[]`）で送る。`user_disabled` のプラグインは、チェックを外した状態で「このサイトでは無効にしてあります」を、`user_trashed` の要素は同じくチェックを外した状態で「ゴミ箱にあります」を、`user_modified` の要素は「カスタマイズされています」を添えて出す。チェックすれば同梱のものに替わる。実行の段は、`EvoElementInstaller::isSelected()` で選ばれた要素（名前で選んだもの、サンプルを入れるときの `sample` の要素、新規インストールの `base` の要素。アップデートでは選んだものだけ）を、`EvoSetup::installElements()` が種類の順に `install()` へ渡す（新規インストールは `EvoSetup::install()`、アップデートは `EvoSetup::upgrade()` の中で）。CLI の `php evo.php migrate` も同じ `upgrade()` を呼び、オプション画面の初めのチェックと同じ要素（`EvoSetup::selectedByDefault()`。`user_disabled` のプラグインと `user_trashed`・`user_modified` の要素は入れない）を入れ直す。ゴミ箱にあるので入れなかった要素と、手直しされているので入れなかった要素は、名前を出力する。手直しされているので入れなかった要素は、Web の結果の画面にも名前を出す。本体のファイルが無い要素はその要素だけ飛ばして結果に理由を出し（エラーの数には入れない）、DB の書き込みに失敗したらエラーとして数えて、その種類の残りを入れない。
 
 選ばれた `user_trashed` の要素は、`EvoSetup::installElements()` が、入れる直前に 1 件ずつゴミ箱から戻す（`EvoElementTrash::restore()`。DB の書き込みの失敗でその種類の残りを入れないとき、残りはゴミ箱に残る）。そのあと、ある行の更新と同じように入れる（同梱のプラグインは、戻した行を更新して有効にする。無効にして削除した行も同じ。同梱でないプラグインは、戻した行を無効の控えにして新しい行を入れ、設定値・カテゴリー・実行順を引き継ぐ）。戻すのは、同じ名前のうち新しく削除した 1 件で、プラグインは有効なまま削除した行を優先する（`EvoElementTrash::find()`）。戻せないもの（ID が使われている、親のテンプレートがゴミ箱にあるなど）は入れずに理由を結果に出し、エラーの数には入れない。理由の文は言語キーで引くので、`install/langs/` にも同じキーを持つ。
 
