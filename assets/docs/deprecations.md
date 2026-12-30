@@ -802,6 +802,7 @@ PR・Issue: #2287
 | `eventlog_viewer` | `system_log`（前からあるキー） |
 | `view_logging` | `manager_actions` |
 | `view_sysinfo` | `system_info` |
+| `site_schedule`・`role_site_schedule`（値も「公開スケジュール」に変えた） | `publishing_schedule` |
 
 1.4 の開発中に足した `menu_site_schedule`・`tmplvar_list` は、`publishing_schedule`・`template_variable_list` にした。権限の名前（`bk_manager` など）は変えていない。
 

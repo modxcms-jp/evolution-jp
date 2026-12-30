@@ -1102,7 +1102,6 @@ return [
     "command_palette_none" => 'Nothing found.',
     "command_palette_failed" => 'Could not load the results.',
     "site" => 'Site',
-    "site_schedule" => 'Schedule',
     "sitename_message" => 'Enter the name of your site here.',
     "sitename_title" => 'Site name',
     "site_slogan_message" => 'Please input slogan of a site. [(site_slogan)]',
@@ -1478,9 +1477,6 @@ return [
     'a17_error_reporting_opt2' => 'Detect all errors except E_NOTICE',
     'a17_error_reporting_opt99' => 'Detect all',
     'element_error_reporting_inherit' => 'Inherit from System Settings',
-
-    "role_site_schedule" => 'The list which is in a published status',
-
 
     "a17_image_limit_width_title" => 'The maximum of the width of the image(px)',
     "a17_image_limit_width_message" => 'Reduce the width of the image to upload automatically. Do not handle it when make a blank.',

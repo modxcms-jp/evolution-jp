@@ -114,14 +114,23 @@ class EvoApiToken
             return false;
         }
 
-        if ($now - (int) $row['last_used_at'] >= self::TOUCH_INTERVAL) {
-            db()->table(self::TABLE)->where('id', (int) $row['id'])->update(['last_used_at' => $now]);
-        }
+        // 予約の反映はキャッシュを作り直し、そのとき設定をサイトの値で上書きする。
+        // ユーザーの設定（許可するリソースなど）が残るように、ユーザーの設定を読む前に反映する
+        evo()->updatePublishStatus();
 
         // 権限・文書グループ・許可するリソースの判定が管理画面と同じ答えになるように、ログイン中の値を入れてから設定を読み直す
         EvoManagerLogin::fillSession($user);
         define('IN_MANAGER_MODE', 'true');
         evo()->getSettings();
+        // ユーザーの設定で管理画面を使えない人は、API も使えない（manager/index.php の締め出しと同じ見方）
+        $allowManagerAccess = evo()->config('allow_manager_access');
+        if ($allowManagerAccess !== null && $allowManagerAccess == 0) {
+            return false;
+        }
+
+        if ($now - (int) $row['last_used_at'] >= self::TOUCH_INTERVAL) {
+            db()->table(self::TABLE)->where('id', (int) $row['id'])->update(['last_used_at' => $now]);
+        }
         return true;
     }
 

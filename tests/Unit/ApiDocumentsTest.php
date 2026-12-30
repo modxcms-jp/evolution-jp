@@ -2,9 +2,9 @@
 
 use PHPUnit\Framework\TestCase;
 
-require_once __DIR__ . '/../../manager/includes/api_documents.class.inc.php';
+require_once __DIR__ . '/../../manager/includes/api_manager_documents.class.inc.php';
 
-/** 公開中のリソースの API（EvoApiDocuments）の、DB と $modx を使わない部分 */
+/** リソースの API（EvoApiDocuments・EvoApiManagerDocuments）の、DB と $modx を使わない部分 */
 final class ApiDocumentsTest extends TestCase
 {
     public function testListParamsDefaults(): void
@@ -113,6 +113,65 @@ final class ApiDocumentsTest extends TestCase
                 'publishedon' => date(DATE_ATOM, 1700000000), 'editedon' => null, 'content' => null,
             ],
             $item
+        );
+    }
+
+    public function testPublicFieldsDoNotIncludeManagerFields(): void
+    {
+        $this->assertSame(
+            [
+                'id', 'type', 'contentType', 'pagetitle', 'longtitle', 'menutitle', 'description', 'introtext', 'alias',
+                'url', 'parent', 'template', 'menuindex', 'isfolder', 'hidemenu', 'searchable', 'publishedon', 'editedon',
+            ],
+            EvoApiDocuments::listParams(['published' => '0'])['fields']
+        );
+        $this->expectException(InvalidArgumentException::class);
+        EvoApiDocuments::listParams(['fields' => 'published']);
+    }
+
+    public function testManagerListParams(): void
+    {
+        $params = EvoApiManagerDocuments::listParams([]);
+        $this->assertNull($params['published']);
+        $this->assertContains('published', $params['fields']);
+        $this->assertContains('has_draft', $params['fields']);
+        $this->assertNotContains('content', $params['fields']);
+        $this->assertNotContains('tvs', $params['fields']);
+
+        $params = EvoApiManagerDocuments::listParams(['published' => '0', 'fields' => 'deleted,id']);
+        $this->assertSame('0', $params['published']);
+        $this->assertSame(['id', 'deleted'], $params['fields']);
+    }
+
+    /** @dataProvider invalidPublished */
+    public function testManagerListParamsRejectsInvalidPublished($value): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid value for "published".');
+        EvoApiManagerDocuments::listParams(['published' => $value]);
+    }
+
+    public static function invalidPublished(): array
+    {
+        return ['2' => ['2'], '空' => [''], '語' => ['true'], '配列' => [['1']]];
+    }
+
+    public function testPresentReturnsManagerFieldsAsJsonTypes(): void
+    {
+        $row = [
+            'link_attributes' => null, 'cacheable' => '1', 'richtext' => '0', 'donthit' => '0', 'content_dispo' => '1',
+            'published' => '0', 'pub_date' => '1700000000', 'unpub_date' => '0', 'publishedby' => '0',
+            'editedby' => '2', 'createdon' => '1700000000', 'createdby' => '1', 'deleted' => '1', 'has_draft' => false,
+        ];
+
+        $this->assertSame(
+            [
+                'link_attributes' => '', 'cacheable' => true, 'richtext' => false, 'donthit' => false, 'content_dispo' => 1,
+                'published' => false, 'pub_date' => date(DATE_ATOM, 1700000000), 'unpub_date' => null, 'publishedby' => 0,
+                'editedby' => 2, 'createdon' => date(DATE_ATOM, 1700000000), 'createdby' => 1, 'deleted' => true,
+                'has_draft' => false,
+            ],
+            EvoApiDocuments::present($row, array_keys($row))
         );
     }
 }
