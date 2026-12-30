@@ -41,12 +41,13 @@ final class EvoElementFile
     }
 
     /**
-     * 守りの行の後ろに置くと Fatal error になる本体なら、その理由のキー。置けるなら null。
-     * このエラーは実行の側で受け止められないので、当てはまる本体はファイルにしない
+     * 守りの行の後ろに置くと動かない本体なら、その理由のキー。置けるなら null
      *
-     * - open_tag: 先頭が <?php などの開始タグ
+     * - open_tag: 先頭が <?php などの開始タグ（Parse error）
      * - namespace: 名前空間の宣言（namespace\foo() の呼び出しは当てはまらない）
      * - declare: declare の strict_types・encoding（ticks は当てはまらない）
+     *
+     * namespace と declare は Fatal error で、実行の側で受け止められない
      */
     public static function refusal(string $type, string $body): ?string
     {
@@ -64,11 +65,11 @@ final class EvoElementFile
                 $tokens[] = [$token[0], $token[1]];
             }
         }
-        // PHP 8 は A\B を 1 つの字句にする
-        $names = defined('T_NAME_QUALIFIED') ? [T_STRING, T_NAME_QUALIFIED, '{'] : [T_STRING, '{'];
         foreach ($tokens as $i => [$id]) {
-            // 後ろが名前か { のものだけが宣言（メソッド名の namespace や namespace\foo() を除く）
-            if ($id === T_NAMESPACE && in_array($tokens[$i + 1][0] ?? null, $names, true)) {
+            // 文の先頭にあり、後ろが名前（PHP 8 では予約語も書ける）か { のものだけが宣言
+            if ($id === T_NAMESPACE
+                && in_array($tokens[$i - 1][0], [T_OPEN_TAG, T_CLOSE_TAG, ';', '}'], true)
+                && preg_match('/\A[A-Za-z_{\x80-\xff]/', $tokens[$i + 1][1] ?? '')) {
                 return 'namespace';
             }
             if ($id !== T_DECLARE) {

@@ -469,6 +469,7 @@ final class EvoElementManifestWriter
 
     /**
      * assets/ の下のファイルを書く。一時ファイルに書いてから rename() で置き換える。ディレクトリは無ければ作る。
+     * 元のファイルがあれば、パーミッションを引き継ぐ（FTP や git と共同で編集していても、書き換えられなくならないように）。
      * $relative の形（.. を含まないことなど）は呼び出し側が確かめる
      *
      * @throws EvoElementManifestWriteException assets/ の外を指すリンクか、書けないとき
@@ -495,6 +496,10 @@ final class EvoElementManifestWriter
         if (@file_put_contents($temporary, $contents) !== strlen($contents)) {
             @unlink($temporary);
             throw new EvoElementManifestWriteException('not_writable', [dirname($relative)], 3);
+        }
+        $permissions = @fileperms($base . $relative);
+        if ($permissions !== false) {
+            @chmod($temporary, $permissions & 0777);
         }
         if (!@rename($temporary, $base . $relative)) {
             @unlink($temporary);

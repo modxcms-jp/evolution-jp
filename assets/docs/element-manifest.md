@@ -32,7 +32,7 @@ PHP と素材を同じフォルダーに置く理由と、直接開かれたと�
 | チャンク・テンプレート | `<?php __halt_compiler(); ?>`（`EvoGuardedFile::GUARD`） | HTML そのもの |
 
 - 読むとき（`EvoElementManifest::body()`）は、1 行目がちょうど守りの行なら外す（行末は CRLF でもよい）。守りの行の無い PHP の本体は、先頭の `<?php` を外す。改行は変えない
-- 守りの行の後ろに置くと Fatal error になる PHP の本体（先頭の開始タグ・`namespace` の宣言・`declare` の `strict_types` と `encoding`）は、ファイルにしない（`EvoElementFile::refusal()`）
+- 守りの行の後ろに置くと動かない PHP の本体（先頭の開始タグは Parse error、`namespace` の宣言と `declare` の `strict_types`・`encoding` は Fatal error）は、ファイルにしない（`EvoElementFile::refusal()`）
 - `assets/elements/<種類>/` は、その種類の要素を保存する権限が無い人には、ファイルブラウザーで開けない（`PathGuard::protectedPathsFor()`。テンプレート変数は `save_template`）
 - DB の `body_hash` は、最後に同期したファイル全体の sha1。`EvoElementFile::sync()` は、`body_source` が `file` のサイトの要素で、ファイルがこれと違うときだけ、本体の列と `body_hash` を書く
 
@@ -192,7 +192,7 @@ PHP と素材を同じフォルダーに置く理由と、直接開かれたと�
 
 ### 本体の実行（`body_source`）
 
-`site_snippets`・`site_plugins`・`site_modules` の `body_source` は、実行する本体の置き場所を持つ。
+`site_snippets`・`site_plugins`・`site_modules` の `body_source` は、実行する本体の置き場所を持つ。`site_htmlsnippets`・`site_templates` にも列はあるが、まだ使わない（#586）。
 
 | 値 | 実行するもの | 使う行 |
 | --- | --- | --- |

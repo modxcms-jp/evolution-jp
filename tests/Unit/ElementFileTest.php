@@ -128,6 +128,7 @@ final class ElementFileTest extends TestCase
         return [
             'statements' => ["echo 'ok';"],
             'in a string and comments' => ["\$a = 'namespace Foo;'; // namespace Bar;\n/* declare(strict_types=1); */ echo 'ok';"],
+            'constant named namespace' => ["interface ElementFileProbe2 { const NAMESPACE = 1; }\necho ElementFileProbe2::NAMESPACE and 1 ? 'ok' : '';"],
             'relative name' => ["echo namespace\\strlen('a') ? 'ok' : '';"],
             'method and constant names' => [
                 "class ElementFileProbe { const NAMESPACE = 'ok'; static function namespace() { return self::NAMESPACE; } "
@@ -148,6 +149,7 @@ final class ElementFileTest extends TestCase
             'qualified namespace' => ["/* c */\nnamespace Foo\\Bar;\necho 'ok';", 'namespace'],
             'braced namespace' => ["namespace Foo { echo 'ok'; }", 'namespace'],
             'global namespace' => ["NAMESPACE /* c */ { echo 'ok'; }", 'namespace'],
+            'reserved word namespace' => ["namespace Default;\necho 'ok';", 'namespace'],
             'namespace after HTML' => ['?><p><?php namespace Foo;', 'namespace'],
             'strict types' => ["declare(strict_types=1);\necho 'ok';", 'declare'],
             'strict types off' => ["declare(strict_types=0);\necho 'ok';", 'declare'],
@@ -226,6 +228,18 @@ final class ElementFileTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
         EvoElementFile::write($relative, $type, $body, $this->base);
+    }
+
+    public function testWriteKeepsThePermissionsOfTheFile(): void
+    {
+        $relative = 'assets/elements/chunk/a/chunk.php';
+        EvoElementFile::write($relative, 'chunk', 'before', $this->base);
+        chmod("{$this->base}/{$relative}", 0664);
+
+        EvoElementFile::write($relative, 'chunk', 'after', $this->base);
+
+        clearstatcache();
+        self::assertSame(0664, fileperms("{$this->base}/{$relative}") & 0777);
     }
 
     public function testWriteDoesNotFollowALinkOutOfAssets(): void
