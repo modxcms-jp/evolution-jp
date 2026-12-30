@@ -36,8 +36,8 @@ TinyMCE 7 では、貼り付け・ドロップした画像はエディター側�
 
 - `manager/includes/datauri.class.inc.php`（`EvoDataUri`）— `<img>` の `src` の Data URI の検出・復号・縮小。ファイルも DB も触らない
 - `manager/includes/datauri_store.class.inc.php`（`EvoDataUriStore`）— ファイルピッカーの置き場所へ書く（`FileStore` を通す）
-- `manager/actions/document/mutate_content/functions.php` — `convertDataUriToFiles()`（保存時の変換の入口）
-- `manager/processors/document/save_resource.processor.php` — リソース保存時の呼び出し
+- `manager/includes/datauri_save.inc.php` — `convertDataUriToFiles()`（保存時の変換の入口）・`finishDataUriFiles()`
+- `manager/includes/document_save.class.inc.php` — リソース保存時の呼び出し
 - `manager/processors/document/save_draft_content.processor.php` — 下書きの保存時の呼び出し
 - `manager/includes/extenders/ex_docapi.php` — `DocAPI::shouldConvertDataUri()`（変換するかの条件。通常の保存と下書きの保存が使う）
 - `manager/includes/cli/commands/content-extract-datauri.php` — 既存のリソースをまとめて移す CLI
@@ -46,7 +46,7 @@ TinyMCE 7 では、貼り付け・ドロップした画像はエディター側�
 
 ## 動作フロー
 
-リソース保存（下書きの保存も同じ） → 既存のリソースは `getInputValues()`、新規のリソースは INSERT のあと、下書きは保存の前 → 設定チェック（`shouldConvertDataUri()`） → `convertDataUriToFiles()` で `<img>` の `src` の Data URI を検出（`EvoDataUri::replaceImgSrc()`）→ `<img>` タグから寸法抽出 → 復号・必要に応じリサイズ・拡張子と大きさの確かめ（`EvoDataUriStore::prepare()`）→ `images/年/月/` に保存（`EvoDataUriStore::place()`）→ パスに置換 → 管理操作ログ（`record()`）
+リソース保存（下書きの保存も同じ） → 既存のリソースは `OnBeforeDocFormSave` の前、新規のリソースは INSERT のあと、下書きは保存の前 → 設定チェック（`shouldConvertDataUri()`） → `convertDataUriToFiles()` で `<img>` の `src` の Data URI を検出（`EvoDataUri::replaceImgSrc()`）→ `<img>` タグから寸法抽出 → 復号・必要に応じリサイズ・拡張子と大きさの確かめ（`EvoDataUriStore::prepare()`）→ `images/年/月/` に保存（`EvoDataUriStore::place()`）→ パスに置換 → 管理操作ログ（`record()`）
 
 ## 既存のリソースをまとめて移す（CLI）
 

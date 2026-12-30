@@ -202,6 +202,16 @@ DocAPI の `setValue()`（`evo()->doc`）を消した。警告: なし。文書�
 
 PR・Issue: #1844
 
+### 文書の保存の処理（a=5）の中の関数
+
+保存の手順を `EvoDocumentSave`（`manager/includes/document_save.class.inc.php`）に移し、`save_resource.processor.php` の中の関数を消した。警告: なし。消したのは `validated()`・`checkDocPermission()`・`checkParent()`・`checkAllowedParents()`・`checkDocumentGroupsOpenable()`・`checkProtectedPage()`・`syncParentAfterEvent()`・`renumberAliasAfterParentChange()`・`recheckAliasAfterParentChange()`・`refreshNewDocId()`・`get_tmplvars()`・`rejectSave()`・`convertDataUriAfterInsert()`・`getInputValues()`・`registerSchedule()`・`isfolderFromChildren()`・`getExistsValues()`・`setDocPermissionsNew()`・`setDocPermissionsEdit()`・`markParentAsFolder()`・`unmarkEmptyFolder()`・`noticeUrlPathConflict()`・`postedMode()`・`postedScreen()`・`formReturnUrl()`。編集画面の関数（`manager/actions/document/mutate_content/functions.php`）の `getMenuIndexAtNew()`・`getAliasAtNew()` も消した。
+
+- 保存のイベントのプラグインがこれらを呼ぶと、Fatal error（`Call to undefined function`）になる
+- 保存する値は、`OnBeforeDocFormSave` の引数 `doc_vars`（文書の項目）・`tv_vars`（TV の ID => 値）から読む。例えば `validated('pagetitle')` は `evo()->event->params['doc_vars']['pagetitle']`、`validated('tv3')` は `evo()->event->params['tv_vars'][3]`。`OnDocFormSave` の引数は `mode`・`id` なので、保存した値は DB から読む
+- 新規作成の画面の初めの値は `evo()->doc->newDocumentDefaults($parent, $type)`
+
+PR・Issue: #676
+
 ### 下書きで変えられる項目
 
 下書きが持つ項目を、文書の中身だけにした。警告: なし。下書きで変えられるのは、題名・長い題名・説明・要約・本文・メニューの名前・リンク属性・TV だけで、エイリアス・親・テンプレート・メニューの並び順・公開日などは通常の保存で変える。下書きの持つ項目と採用の流れは `drafts.md`。
