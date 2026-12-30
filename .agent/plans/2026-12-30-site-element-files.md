@@ -19,7 +19,7 @@
 
 - [x] (2026-12-30) 本体を読み書きする所、公開側の早い返し、manifest.json の書き出し、複製・名前の変更を調べる
 - [x] (2026-12-30) 切り替え方と画面での編集を本人が決める（Decision Log）
-- [ ] M1: ファイルの形・読み書き・同期の土台を作る（画面からは使えない）
+- [x] (2026-12-30) M1: ファイルの形・読み書き・同期の土台を作る（画面からは使えない）
 - [ ] M2: 編集画面と CLI から、ファイルでの管理に切り替えて編集できるようにする
 - [ ] M3: ファイルの変更に気づいて反映する
 - [ ] M4: 複製・名前の変更・削除・ゴミ箱をそろえ、文書を仕上げる
@@ -41,6 +41,7 @@
 11. **本体の構文エラーは、実行の側で受け止められる**（`document.parser.element-exec.trait.php` の `catch (\Throwable)`）。DB のスナップショットを戻したあとは、`backup_manager.class.inc.php` が `clearCache()` を呼ぶので、M3 の同期が動く。
 12. **守りの行の後ろに置けない本体は 3 通り**（M1 で PHP 7.4・8.4 を動かして確かめた）。先頭の開始タグ（Parse error）、`namespace` の宣言、`declare` の `strict_types`・`encoding`（Fatal error）。`namespace\foo()` の呼び出しと `declare(ticks=1)` は動く。PHP 7.4 で OPcache が無いときだけ `namespace` が動くが、一律に断る。
 13. **この Fatal error は、実行の側で受け止められない。** FTP や git で直接 `namespace` などを書いたファイルは、その要素を使うページを止める。M3 で扱う。
+14. **フォルダーの改名で、守る場所の外から中身を持ち込めた**（M1 の自己レビューで見つけ、再現した）。`assets/elements/` がまだ無いサイトで、`assets/x/snippet/…` を作って `x` を `elements` に変えると通った。改名先が守る場所の親になるときも断る形にした。
 
 ## Decision Log
 
