@@ -278,6 +278,27 @@ class DBAPI
     }
 
     /**
+     * 大きい結果を、メモリに溜めずに 1 行ずつ foreach で読む。読み終えるか foreach を抜けるまで、ほかの SQL は実行できない。
+     * 失敗は、途中で接続が切れたときも例外になる（読めた分だけで正常に終わったようには見せない）
+     *
+     * @return Generator<array> 列名をキーにした行
+     * @throws EvoDbException
+     */
+    public function stream(string $sql): Generator
+    {
+        if (!$this->isConnected() && !$this->connect()) {
+            throw new EvoDbException('Not connected to the database.');
+        }
+        $sql = $this->replaceFullTableName($sql);
+        $this->lastQuery = $sql;
+        evo()->executedQueries++;
+        yield from $this->driver->stream($sql);
+        if ($this->getLastError() !== '') {
+            throw new EvoDbException(sprintf('%s (SQL: %s)', $this->getLastError(), $sql), $this->getLastErrorNo());
+        }
+    }
+
+    /**
      * 1 つのテーブルを読み書きする SQL の組み立てを始める。使い方は assets/docs/database.md
      *
      * @param string $name 接頭辞を付けないテーブル名（例: site_content）
