@@ -1,0 +1,191 @@
+<?php
+
+require_once __DIR__ . '/release_source.class.inc.php';
+
+/**
+ * 新しいバージョンの確認。設定（ONLINE_UPDATE）・間隔・結果の記録・排他を持つ。
+ * 記録は temp/update_check.json の派生データで、消してもよい。知らせるものは、読むたびに今のバージョンから選ぶ
+ */
+final class EvoUpdateCheck
+{
+    /** .env か extra.config.php の putenv() で指定する。値は off か check（指定が無ければ check） */
+    public const SETTING = 'ONLINE_UPDATE';
+
+    private const INTERVAL = 86400;
+
+    private const TIMEOUT = 10;
+
+    /** GitHub から届く値で使うのは、この形のタグだけ */
+    private const TAG = '/\Arelease-[0-9]+(?:\.[0-9]+){1,2}J?\z/';
+
+    private $file;
+
+    private $lockFile;
+
+    private $log;
+
+    /**
+     * @param string|null $dir 記録を置くディレクトリ
+     * @param callable|null $log 失敗の理由を受けて残す処理。省くとシステムログ
+     */
+    public function __construct(?string $dir = null, ?callable $log = null)
+    {
+        $dir = rtrim($dir ?? MODX_BASE_PATH . 'temp/', '/') . '/';
+        $this->file = $dir . 'update_check.json';
+        $this->lockFile = $dir . 'update_check.lock';
+        $this->log = $log ?? static function (string $error): void {
+            evo()->logEvent(0, 2, $error, 'Update check');
+        };
+    }
+
+    /** @return string off・check・invalid */
+    public static function mode(): string
+    {
+        $value = env(self::SETTING, 'check');
+        return $value === 'off' || $value === 'check' ? $value : 'invalid';
+    }
+
+    /** 今、取りに行く時か */
+    public function due(int $now): bool
+    {
+        return self::mode() === 'check' && self::expired($this->read(), $now);
+    }
+
+    /**
+     * 間隔が過ぎていれば（$force なら間隔を見ずに）、リリースの一覧を取って記録する。
+     * 取りに行く前に時刻を書くので、失敗も 1 回に数える。失敗をシステムログに残すのは、前回が成功か初めてのときだけ
+     *
+     * @param callable|null $fetch リリースの一覧を返す処理
+     * @return array{state: string, error: string} state は checked・fresh・busy・failed・off・invalid
+     */
+    public function run(int $now, bool $force = false, ?callable $fetch = null): array
+    {
+        $mode = self::mode();
+        if ($mode !== 'check') {
+            return self::result($mode);
+        }
+        // 書けないときの警告で画面を止めず、理由を結果として返す
+        $lock = @fopen($this->lockFile, 'c');
+        if ($lock === false) {
+            return $this->fail("Cannot write {$this->lockFile}", '');
+        }
+        if (!flock($lock, LOCK_EX | LOCK_NB)) {
+            fclose($lock);
+            return self::result('busy');
+        }
+        try {
+            return $this->check($now, $force, $fetch ?? static function (): array {
+                return EvoReleaseSource::releases(self::TIMEOUT);
+            });
+        } finally {
+            flock($lock, LOCK_UN);
+            fclose($lock);
+        }
+    }
+
+    /**
+     * 知らせるバージョン。same は今と同じ系列の、other は別の系列の、今より新しい最新のタグ。無ければ null
+     *
+     * @return array{same: string|null, other: string|null}
+     */
+    public function notice(string $current): array
+    {
+        $releases = self::mode() === 'check' ? $this->read()['releases'] : [];
+        $same = EvoReleaseSource::pick($releases, $current);
+        $other = EvoReleaseSource::newestOfOtherSeries($releases, $current);
+        return ['same' => $same['tag_name'] ?? null, 'other' => $other['tag_name'] ?? null];
+    }
+
+    private function check(int $now, bool $force, callable $fetch): array
+    {
+        $record = $this->read();
+        if (!$force && !self::expired($record, $now)) {
+            return self::result('fresh');
+        }
+        $previousError = $record['error'];
+        $record['checked_at'] = $now;
+        if (!$this->write($record)) {
+            return $this->fail("Cannot write {$this->file}", $previousError);
+        }
+
+        // 通信の警告は、本体のエラーの処理に渡さず、失敗の理由にする
+        set_error_handler(static function (int $level, string $message, string $file, int $line): bool {
+            if (!(error_reporting() & $level)) {
+                return true;
+            }
+            throw new ErrorException($message, 0, $level, $file, $line);
+        }, E_WARNING);
+        try {
+            $releases = $fetch();
+            $record['releases'] = self::published($releases);
+            $record['error'] = '';
+        } catch (Exception $e) {
+            $record['error'] = $e->getMessage();
+        } finally {
+            restore_error_handler();
+        }
+
+        if (!$this->write($record)) {
+            return $this->fail("Cannot write {$this->file}", $previousError);
+        }
+        return $record['error'] === '' ? self::result('checked') : $this->fail($record['error'], $previousError);
+    }
+
+    private function fail(string $error, string $previousError): array
+    {
+        if ($previousError === '') {
+            ($this->log)($error);
+        }
+        return self::result('failed', $error);
+    }
+
+    private static function result(string $state, string $error = ''): array
+    {
+        return ['state' => $state, 'error' => $error];
+    }
+
+    /** 公開済みの正式版のタグだけを残す */
+    private static function published(array $releases): array
+    {
+        $result = [];
+        foreach ($releases as $release) {
+            if (!is_array($release) || !empty($release['draft']) || !empty($release['prerelease'])) {
+                continue;
+            }
+            $tag = $release['tag_name'] ?? null;
+            if (is_string($tag) && preg_match(self::TAG, $tag)) {
+                $result[] = ['tag_name' => $tag];
+            }
+        }
+        return $result;
+    }
+
+    /** 記録の時刻が未来のときも、過ぎたものとして扱う */
+    private static function expired(array $record, int $now): bool
+    {
+        return $record['checked_at'] > $now || $now - $record['checked_at'] >= self::INTERVAL;
+    }
+
+    /** 無い・壊れた記録は、記録が無いものとする */
+    private function read(): array
+    {
+        $record = is_file($this->file) ? json_decode((string) file_get_contents($this->file), true) : null;
+        if (
+            !is_array($record)
+            || !is_int($record['checked_at'] ?? null)
+            || !is_string($record['error'] ?? null)
+            || !is_array($record['releases'] ?? null)
+        ) {
+            return ['checked_at' => 0, 'error' => '', 'releases' => []];
+        }
+        return $record;
+    }
+
+    private function write(array $record): bool
+    {
+        // 失敗の理由には応答の先頭を切り出したものが入るので、文字の途中で切れていても書けるようにする
+        $json = json_encode($record, JSON_INVALID_UTF8_SUBSTITUTE);
+        $temporary = $this->file . '.tmp';
+        return @file_put_contents($temporary, $json) !== false && @rename($temporary, $this->file);
+    }
+}
