@@ -950,6 +950,78 @@ class DocAPI
         return $rs ? '' : 'An error occured while attempting to change the old parent to a regular document.';
     }
 
+    /**
+     * 新規作成の画面の初めの値。$parent の下に作る文書の値を返す
+     *
+     * @param int $parent 親の文書（0 はルート）
+     * @param string $type 'document' か 'reference'
+     */
+    public function newDocumentDefaults(int $parent, string $type): array
+    {
+        return [
+            'menuindex' => $this->menuIndexAtNew($parent),
+            'alias' => config('automatic_alias') === '2' ? manager()->get_alias_num_in_folder(0, $parent) : '',
+            'richtext' => config('use_editor'),
+            'published' => config('publish_default'),
+            'contentType' => 'text/html',
+            'content_dispo' => '0',
+            'searchable' => config('search_default'),
+            'cacheable' => config('cache_default'),
+            'type' => $type,
+            'parent' => $parent,
+            'template' => $this->defaultTemplate($parent),
+            'pagetitle' => '',
+            'longtitle' => '',
+            'menutitle' => '',
+            'description' => '',
+            'introtext' => '',
+            'link_attributes' => '',
+            'pub_date' => '',
+            'unpub_date' => '',
+            'isfolder' => 0,
+            'content' => ''
+        ];
+    }
+
+    /**
+     * $parent の下に作る文書の初めのテンプレート。設定 auto_template_logic が sibling なら兄弟の、parent なら親の
+     * テンプレートを使う。ルート（0）と、決まらないときは default_template
+     */
+    public function defaultTemplate(int $parent)
+    {
+        $default = config('default_template');
+        if (!$parent) {
+            return $default;
+        }
+
+        if (config('auto_template_logic') === 'sibling') {
+            $rs = db()->select(
+                'template',
+                '[+prefix+]site_content',
+                sprintf('id!=%d AND isfolder=0 AND parent=%d', (int)config('site_start'), $parent),
+                'published DESC,menuindex ASC',
+                1
+            );
+        } elseif (config('auto_template_logic') === 'parent') {
+            $rs = db()->select('template', '[+prefix+]site_content', sprintf('id=%d', $parent));
+        } else {
+            return $default;
+        }
+
+        return db()->getValue($rs) ?: $default;
+    }
+
+    // 新規の文書の初めの並び順。設定 auto_menuindex が有効なら、兄弟の数の次
+    private function menuIndexAtNew(int $parent)
+    {
+        if (config('auto_menuindex') != 1) {
+            return '0';
+        }
+        return db()->getValue(
+            db()->select('count(id)', '[+prefix+]site_content', sprintf('parent=%d', $parent))
+        ) + 1;
+    }
+
     public function getNewDocID()
     {
         $docIdIncrementMethod = (int)config('docid_incrmnt_method', 0);
