@@ -190,6 +190,7 @@ Web 側の表は、同梱の WebLogin（`assets/snippets/weblogin/`）が直接�
 - 所属があるときは `privateweb=0` または所属のグループに入っている文書を返す。所属が無いときは `privateweb=0` の文書だけ
 - 管理画面にログインしていて `managerBypassesDocumentGroups()` が真の利用者に絞り込みを外すかは、関数ごとに違う。`getDocumentObject()`・`getDocuments()`・`getAllChildren()`・ページキャッシュの読み込みの確認は外し、`getPageInfo()`・`getActiveChildren()`・`getDocumentChildren()` は外さない（`core-issues.md` の「公開側の文書の取得で、Web 側の非公開の扱いが関数ごとに違う」）
 - ページキャッシュの文書オブジェクトには文書グループ（`__MODxDocGroups__`）を入れ、キャッシュを読み込むときに `privateweb` と所属を確かめる
+- 公開中のリソースを返す API（`/api/v1/documents`）は、ログインを見ず、`published=1`・`deleted=0`・`privateweb=0` の文書だけを返す。条件は `EvoApiDocuments::visible()` の 1 か所（`api.md`）
 
 ## 判定の置き場所
 

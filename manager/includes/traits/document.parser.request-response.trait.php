@@ -491,14 +491,7 @@ trait DocumentParserRequestResponseTrait
         $content = $this->parseNonCachedSnippets($content);
         $content = $this->mergeRegisteredClientStartupScripts($content);
         $content = $this->mergeRegisteredClientScripts($content);
-        $content = $this->cleanUpMODXTags($content);
-        $content = $this->rewriteUrls($content);
-
-        if (strpos($content, '\{') !== false) {
-            $content = $this->RecoveryEscapedTags($content);
-        } elseif (strpos($content, '\[') !== false) {
-            $content = $this->RecoveryEscapedTags($content);
-        }
+        $content = $this->finishTags($content);
 
         if ($this->dumpSQLCode) {
             $content = preg_replace(
@@ -563,6 +556,58 @@ trait DocumentParserRequestResponseTrait
             }
         }
         return $ob_get;
+    }
+
+    // 展開の仕上げ。残ったタグを消し、[~id~] を URL にして、\[\[ などを記号に戻す
+    private function finishTags($content)
+    {
+        $content = $this->cleanUpMODXTags($content);
+        $content = $this->rewriteUrls($content);
+
+        if (strpos($content, '\{') !== false || strpos($content, '\[') !== false) {
+            $content = $this->RecoveryEscapedTags($content);
+        }
+        return $content;
+    }
+
+    /**
+     * executeParser() を通らない公開の入口（API）で、DB の文書を読む前に呼ぶ。
+     * 公開側のページと同じく、基準の時刻を決め、リクエストの値を無害化し、時刻の来た予約を反映する。
+     * ページのキャッシュは、この要求では読み書きしない
+     */
+    public function preparePublicRead(): void
+    {
+        $this->setBaseTime();
+        $this->sanitizeVars();
+        $this->updatePublishStatus();
+        // 予約の反映でキャッシュを消すと設定を読み直すので、そのあとで切り替える
+        $this->config['cache_type'] = 0;
+        $GLOBALS['cache_type'] = 0;
+    }
+
+    /**
+     * 文書の項目を 1 つ、テンプレートを使わずに、公開側のページと同じ展開で返す
+     *
+     * @param array $documentObject getDocumentObject() の戻り値
+     * @return array [展開した値, キャッシュしてよいか（[!…!] が無い）]
+     */
+    public function renderDocumentField(array $documentObject, string $field): array
+    {
+        $identifier = $this->documentIdentifier;
+        $original = $this->documentObject;
+        $this->documentIdentifier = (string) $documentObject['id'];
+        $this->documentObject = $documentObject;
+        // 前の文書の展開の控えで、循環と判定しないようにする
+        $this->resetExpansions();
+        try {
+            $content = $this->parseDocumentSource("[*{$field}*]");
+            $cacheable = strpos($content, '[!') === false;
+            $content = $this->finishTags($this->parseNonCachedSnippets($content));
+            return [$this->normalizeSiteStartUrl($content), $cacheable];
+        } finally {
+            $this->documentIdentifier = $identifier;
+            $this->documentObject = $original;
+        }
     }
 
     private function RecoveryEscapedTags($contents)

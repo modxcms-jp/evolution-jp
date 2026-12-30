@@ -140,6 +140,16 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | --- | --- | --- |
 | タグの修飾子（`strip_tags`・`limit`・`date` など）を PHP の値に当てる | `evo()->filter($value)->stripTags()->limit(100)->get()` | 値と引数のタグを解析しないので、利用者の入力に使える。タグの展開が要るときは `evo()->applyFilter($value, $modifiers)`（`assets/docs/modifiers.md` の「filter() と applyFilter() の使い分け」） |
 
+## 公開の入口で文書を展開する
+
+`executeParser()` を通らない公開の入口（API）で使う。使い方の正本は各メソッドの docblock。
+
+| やりたいこと | 使うもの | 違い・注意 |
+| --- | --- | --- |
+| DB の文書を読む前の準備（値の無害化・予約の反映・ページのキャッシュを使わない） | `evo()->preparePublicRead()` | 呼ばないと、公開終了日を過ぎた文書が残り、URL に書いたタグが動きうる |
+| 文書の項目 1 つを、テンプレートを使わずに展開する | `evo()->renderDocumentField($documentObject, $field)` | `[!…!]` も展開し、`[値, キャッシュしてよいか]` を返す。`$documentObject` は `getDocumentObject()` の戻り値 |
+| 読んだ行の別名を `makeUrl()` の前に登録する | `evo()->addAliasListing($row)` | `id`・`alias`・`isfolder`・`parent` の列を使う。一覧で、親の下の文書すべてを読まないようにする |
+
 ## ファイルを消す
 
 | やりたいこと | 使うもの | 違い・注意 |
