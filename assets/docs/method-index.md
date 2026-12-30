@@ -113,13 +113,14 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | やりたいこと | 使うもの | 違い・注意 |
 | --- | --- | --- |
 | 下書きの行を読む（有無・状態・日時） | `EvoDraftStore::find($docid)` | 無ければ null。状態は `DRAFT`・`SCHEDULED`・`FAILED` |
-| 下書きの中身を読む | `EvoDraftStore::content($docid)`・`decode($row)` | `EvoDraftStore::FIELDS` と `tv<数字>` だけ。壊れていれば、`content()` は空、`decode()` は false |
+| 下書きの中身を読む | `EvoDraftStore::content($docid)`・`decode($row)` | `EvoDocumentContent::FIELDS` と `tv<数字>` だけ。壊れていれば、`content()` は空、`decode()` は false |
 | 下書きに入れる値を整える（保存・採用が共通） | `EvoDraftAdoption::normalize($doc, $fields)` | `[値, 理由]`。DB は書かない。公開側から呼べる |
 | フォームの値から、保存する値を作る | `EvoDraftAdoption::valuesForSave($doc, $fields, $existing)` | テンプレートに無い TV を落とす。変えられない TV は、保存済みの下書き（`$existing`）の値を引き継ぐ。既定値と同じ値は空にする |
 | 下書きを保存する・消す | `EvoDraftStore::save($docid, $values)`・`delete($docid)` | `save()` は状態と予約の日時を変えない |
 | 予約する・取り消す | `EvoDraftAdoption::schedule($docid, $pubDate)`・`EvoDraftStore::cancelSchedule($docid)` | 前者は採用できない理由を返す。`pub_date` は取り消しても残る |
 | 採用する（今すぐ・予約の時刻） | `EvoDraftAdoption::adoptNow($docid)`・`adoptDue($now)` | 権限は呼び出し側。後者は `updatePublishStatus()` だけが呼ぶ |
 | 失敗の理由を文にする | `EvoDraftAdoption::failureMessage($row)` | 行はコードで持つ |
+| 文書の中身の項目（題名・本文など）を文書へ書く | `EvoDocumentContent::writeFields($docid, $fields, $extra)`（`manager/includes/document_content.class.inc.php`） | 中身の項目は `EvoDocumentContent::FIELDS`。整形・権限・イベント・キャッシュの消去はしない。TV は、このあとに `DocAPI::saveTmplvars()` で書く |
 
 ## サイトを上げる（アップデート）
 

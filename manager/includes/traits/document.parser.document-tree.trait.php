@@ -996,7 +996,7 @@ trait DocumentParserDocumentTreeTrait
         }
         $previewObject = [];
         foreach ($draft as $key => $value) {
-            if (in_array($key, EvoDraftStore::FIELDS, true)) {
+            if (in_array($key, EvoDocumentContent::FIELDS, true)) {
                 $previewObject[$key] = $value;
                 continue;
             }
