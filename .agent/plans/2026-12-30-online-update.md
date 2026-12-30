@@ -1,0 +1,514 @@
+# ExecPlan: オンラインアップデートを作る（知らせる・検証・差し替え）
+
+## Purpose / Big Picture
+
+SSH が使えないレンタルサーバーの利用者が、新しいバージョンに気づき、管理画面から安全にアップデートできるようにする。途中で失敗しても、元に戻せるか、続きから進められる状態を保つ。
+
+設計の正本は `assets/docs/online-update.md`。検証の項目・段の並び・実行係・巻き戻しの表は写さず、そこを参照する。設計と違う形にするところだけを、この計画の「Decision Log」と「Surprises & Discoveries」に書き、該当する段階の PR で設計の文書を直す。
+
+用語:
+
+- 系列: バージョンの先頭の 2 つの数（1.4.1 なら 1.4）。
+- 配布 zip: GitHub のリリースに付く `evo-<タグ>.zip`。
+- アップデート待ち: ファイルは新しいが DB が古い状態。公開側は 503 を返す。`EvoMigrator::updatePending()` が判定する。
+- ジャーナル: 差し替えで行った操作の記録。逆順にたどって元に戻す。
+- 実行係: 差し替えと巻き戻しを行う、`manager/` の外に置く単独の PHP（設計の「実行係」）。
+- 同梱要素: 配布 zip の `assets/` に入るスニペット・プラグインなどのファイル。
+
+段階の番号は Issue #2532 と同じ。**行う順は 1 → 2 → 5 → 3 → 4**（理由は Decision Log）。
+
+## Progress
+
+- [ ] (2026-12-30) 本人の返事: 未決 1（別の系列の知らせ）・未決 2（知らせの見せ方）。段階 1 の実装の前に要る
+- [ ] 段階 1: ブランチと Issue の紐づけを外す（PR を出す前）
+- [ ] 段階 1: `EvoReleaseSource` を作り、CLI のリリースの選び方と通信を移す
+- [ ] 段階 1: `EvoUpdateCheck`・`update:check`・ダッシュボードの知らせを作る
+- [ ] 段階 1: 文書・検証・PR（Refs #2532）
+- [ ] 段階 2: 比較のスクリプトを作り、移す前の結果を記録する
+- [ ] 段階 2: ファイルの操作 → 手順の順にクラスへ移し、結果を比べる
+- [ ] 段階 2: 文書・PR（Refs #2532）
+- [ ] 段階 5: 本人の返事: 未決 3（直した同梱ファイル）・未決 4（利用者のファイルの置き場所）
+- [ ] 段階 5: 実験（一覧の作り方・大きさ・誤判定）→ 手順を具体化 → 実装・PR（Refs #2532）
+- [ ] 段階 3: 実験（段の時間・レンタルサーバーの条件）→ 手順を具体化 → 実装・PR（Refs #2532）
+- [ ] 段階 4: 実験（復元の分割・OPcache・実行係）→ 手順を具体化 → 実装・PR（Closes #2532）
+- [ ] 全体の完了を告げ、本人の確認後に完了処理
+
+## Surprises & Discoveries
+
+計画を書くための調査（2026-12-30、`2fe7eb7e4`）で分かったこと。
+
+- 設計は設定を `.env` か `config.inc.php` に置くとしているが、アップデーターは `config.inc.php` を決まった 8 つの値で書き直すので、手で足した行は消える（`EvoSetup::upgradeConfigValues()`・`assets/docs/migrations.md`）。
+- アップデート待ちの間、`manager/index.php` は `manager()->isUpdatePending()` で、ログアウト以外の画面をすべて `install/` へ送るか案内に替える。設計の段 7（DB のアップデート）と「続きから行う」「元に戻す」は、このままでは開けない。
+- 設計は復元だけを分けるとしているが、`EvoSetup::upgrade()`・`EvoBackupManager::createSnapshot()` も 1 回の呼び出しで最後まで進む。`upgrade()` は `set_time_limit(0)` を呼ぶが、サーバー側（FPM・プロキシ）の上限は越えられない。
+- CLI は始めるときに、`temp/upgrade/` の中の `backup/` が無い作業用ディレクトリを消す（`upgrade_stale_workdirs()`）。画面の段階 3 が途中で置いているものも消える。また CLI の排他は `flock` で、リクエストをまたいで持てない。
+- 配布 zip の JS・CSS は、`.github/scripts/build-release-zip.sh` がコメントと空白を落とすので、タグのソースとハッシュが違う。この処理は 2026-12-17 に入った。
+- リリースは、プレリリース・下書きとも 0 件。zip と SHA-256（`digest`）は 1.2.0J 以降にあり、1.1.0J 以前には zip の添付が無い。
+- リリースの一覧（`releases?per_page=100`）は約 208 KB。認証なしの API は IP アドレスごとに 1 時間 60 回まで。共有サーバーでは、ほかのサイトと同じ IP アドレスになることがある。
+- `system:upgrade --tag=` の正規表現は `/^release-[0-9A-Za-z.]+$/` で、`release-1.4.0-beta.2` のようなハイフンつきのタグを受けない。今の公開済みのリリースには無いので、この計画では直さない。
+- ブランチ `feat/2532-online-update` は Issue に紐づいている（`gh issue develop --list 2532`）。紐づいたままだと、本文が `Refs` でも、マージで Issue が閉じる。
+- 同梱要素のファイルの一覧を、タグ 88 個のソース（git の blob）から試しに数えると、395 のパスに 1,524 通りの中身があった。ハッシュの桁数ごとの、一覧だけを deflate で縮めた大きさは、64 桁で約 60 KB、32 桁で約 33 KB、16 桁で約 19 KB。配布 zip の JS・CSS の分は含まない。
+
+## Decision Log
+
+- 2026-12-30 / planner: 段階ごとに 1 つの PR にし、前の PR がマージされてから、origin/main を元に次のブランチを作る。最後の PR（段階 4）だけ本文を `Closes #2532`、それまでは `Refs #2532` にする。段階 1 は今のブランチを使い、段階 4 のブランチだけを `gh issue develop` で作る（紐づけたブランチは、マージで Issue を閉じるため）。
+- 2026-12-30 / planner: 順を 1 → 2 → 5 → 3 → 4 にする。段階 5 は「ファイルを消す」操作を差し替えと巻き戻しに足すので、段階 4 の実行係より前に決めれば、実行係を作り直さずに済む。段階 3 の確認の画面にも「消すファイル」を最初から出せる。CLI だけでも役に立つ。
+- 2026-12-30 / planner: リリースの選び方（`upgrade_series()`・`upgrade_pick_release()`）と通信（`upgrade_http_get()` と状態の行の 2 つ）は、段階 1 で `EvoReleaseSource` へ移し、CLI もそれを呼ぶ。段階 1 で写しを作ると、段階 2 まで決まりが 2 つになるため。残りの `upgrade_*` は段階 2 で移す。関数の古い名前は残さない（使うのは CLI とテストだけ）。
+- 2026-12-30 / planner: 確認の結果は `temp/update_check.json` に置く（一時ファイルから `rename()`）。DB に置かないのは、設定の値ではなく消えてもよい派生データだから。`temp/cache/` に置かないのは、サイトのリフレッシュで消えて 1 日 1 回を守れなくなるため。入るのは時刻・公開済みのタグ・失敗の理由だけで、秘密は入れない。
+- 2026-12-30 / planner: 「1 日 1 回まで」は、取りに行く前に時刻を書くことで守る。失敗も 1 回に数え、次は 24 時間後。短い間隔の再試行は、つながらないサーバーで通信を繰り返すだけなので行わない。急ぐときは `php evo.php update:check` で確かめる。時刻を書けないときは通信しない（書けないまま進むと、表示のたびに通信する）。
+- 2026-12-30 / planner: 同時の要求は `temp/update_check.lock` の `flock(LOCK_EX | LOCK_NB)` で 1 つにする。取れなければ何もしない。取ったあとに、間隔をもう一度確かめる。
+- 2026-12-30 / planner: ダッシュボードは記録を読むだけで描き、通信しない。間隔が過ぎているときだけ、表示のあとに JS が a=310 を呼ぶ。a=310 はセッションを閉じてから通信するので、ほかの画面の操作も待たせない。
+- 2026-12-30 / planner: 記録には公開済みのタグをすべて残し、知らせるものは表示のたびに今のバージョンから選ぶ。アップデートした直後に古い知らせが残らない。
+- 2026-12-30 / planner: 知らせるのは `settings` の権限がある人だけ。アップデートを始められる人と同じにする。
+- 2026-12-30 / planner: GitHub から届く値で使うのはタグだけ。`/\Arelease-[0-9]+(?:\.[0-9]+){1,2}J?\z/` に合うものだけを残し、リンクはタグから自分で組み立てる。`html_url`・`name`・`body` は使わないので、URL の検証は要らない。出力の直前で `hsc()` する。
+- 2026-12-30 / planner: プレリリースと下書きは知らせない（CLI と同じ）。1.4.0-beta.2 のサイトには 1.4.0 を知らせる（PHP 7.4 の `version_compare('1.4.0', '1.4.0-beta.2')` が 1 になることを確かめた）。
+- 2026-12-30 / planner: User-Agent は固定の `Evolution CMS JP` にし、バージョンもサイトの URL も入れない。通信である以上サーバーの IP アドレスは GitHub に届くので、そのことを文書に書く。
+- 2026-12-30 / planner: 通信は、`allow_url_fopen` と https のストリームが使えればそれで、使えなければ curl で行う。どちらも無ければ、理由を記録して失敗にする。CLI の `system:upgrade` は、始める前の確かめで `allow_url_fopen` を求める今の動きを変えない（段階 3 で、curl でも進めるようにするかを決める）。
+- 2026-12-30 / planner: 設定は 1 つのキー `ONLINE_UPDATE`。値は `off`（使わない）・`check`（知らせと診断まで。書かなければこれ）で、段階 4 で `apply`（差し替えまで）を足す。`.env` に書くか、`manager/includes/extra.config.php` に `putenv('ONLINE_UPDATE=off');` と書き、`env()` で読む。`config.inc.php` は書き直しで消えるので案内しない。知らない値は `check` と読み替えず、確認を止めて、値の誤りをダッシュボードと CLI に出す。
+- 2026-12-30 / planner: 失敗はダッシュボードに出さない（Issue の到達条件）。隠しはせず、システムログへ残す。毎日同じ警告を積まないよう、前回が成功（または初めて）のときだけ書く。CLI はいつも理由を出す。
+- 2026-12-30 / planner: 段階 2 のクラスは 3 つにする。差し替えのあとは古い `manager/` のクラスを読めないので、差し替えと巻き戻しは、組み込み関数と自分のファイルだけで動く 1 クラスに閉じる。手順のクラスと zip のクラスは、変更の理由が違うので分ける。画面用の理由コード・日本語の文・ジャーナルのファイル化は、使う段階まで作らない。
+- 2026-12-30 / planner: 段階 2 の比較のスクリプトは `.github/validation/` に置いて残す。`system:upgrade` を最後まで流す検証は今は無く、段階 5・4 でも同じ場面を確かめるため。CI の定期実行に入れるかは、所要時間を測ってから決める。
+
+### 未決（本人に決めてもらう）
+
+1 と 2 は段階 1 の前に、3 と 4 は段階 5 の前に要る。
+
+1. **別の系列も知らせるか。** 例: 1.4.3 が 1.4 の最新で、1.5.0 が公開されたとき、1.4.3 のサイトのダッシュボードに何を出すか。
+   - A（勧める）: 同じ系列に新しいものがあればそれを出し、別の系列は 1 行で「新しい系列の 1.5.0 が公開されています。手順と変更点を確かめてからアップデートしてください」と出す。画面からの差し替えは、設計どおり同じ系列だけ。理由: 出さないと、1.4 の修正が終わったあと「知らせが無い＝最新」と誤解される。
+   - B: 同じ系列だけを知らせる。1.5.0 が出ても何も出ない。
+2. **ダッシュボードの知らせの見せ方。**
+   - A（勧める）: いちばん上に 1 行で「MODX Evolution 1.4.1 が公開されています（このサイトは 1.4.0）　リリースノート｜アップデートの手順」。アップデートするまで出し続け、隠せない。理由: エラーの知らせと同じ形で、修正の入ったバージョンを見落としにくい。
+   - B: 同じ 1 行に「×」を付け、押した人には次のバージョンが出るまで出さない。
+   - C: 下の「システム情報」のカードの中にだけ出す。目立たない。
+3. **利用者が直した同梱ファイルの扱い（段階 5）。** 例: `assets/snippets/ditto/` の PHP を FTP で直してあるサイトをアップデートするとき。
+   - A（勧める）: 新しいファイルに替え、直したファイルの控えの場所を知らせる。今の CLI の上書きと同じ。理由: 残すと、1 つのスニペットの中で新旧のファイルが混ざって動かなくなったり、修正が届かなかったりする。管理画面で直して DB にある本体は、#586 で「上書きしない」に決まっていて（2026-12-30）、この選択では変わらない。
+   - B: 直したファイルは残し、新しいファイルに替わらなかったことを知らせる。
+4. **利用者が足すファイルの置き場所（段階 5）。** 例: ManagerManager の `mm_rules.inc.php`、Ditto の `extenders/` に自分で足したファイル。
+   - A（勧める）: 今の場所のまま使えるようにし、この計画では置き場所を変えない。配布物の一覧に無いファイルは消さないので、足したファイルは残る。理由: 外へ移すには各要素の読み込みを変える必要があり、サイトの作業も増える。
+   - B: 同梱要素のフォルダーの外（例: `assets/` の別のフォルダー）を新しい置き場所として案内し、今の場所も読む。
+
+## Outcomes & Retrospective
+
+## Context and Orientation
+
+パスはリポジトリのルートから。行番号は `2fe7eb7e4` のもの。
+
+CLI のアップデート:
+
+- `manager/includes/cli/commands/system-upgrade.php`: `system:upgrade`。引数 → 事前の確かめ → 取得 → 展開と検証 → 引き継ぎの準備 → 確認 → 控え → 差し替え → `migrate`（別のプロセス）→ 結果。状態は `$upgradeState`（`prepare`・`swapping`・`swapped`・`rolledback`）などのグローバル変数で持ち、`upgrade_on_shutdown()` が終了時に片付けか巻き戻しをする。
+- `manager/includes/cli/cli-helpers.php`: `upgrade_*` の関数（1098 行以降）と、`cli_upgrade_preflight()`（373 行。`migrate` が止まる条件を英語の文で返す）。
+- エラーの出し方は 2 通り。サイト側の条件は `cli_usage('<文>')` でそのままの文、例外は `Error: <文>`。どちらも標準エラー、終了コード 1。
+- `tests/Unit/UpgradeHelpersTest.php`: `upgrade_*` の単体テスト。
+
+段階 3・4 で使うもの:
+
+- `manager/includes/setup.class.inc.php` の `EvoSetup::upgrade()`: DB を今のコードに合わせる。
+- `manager/includes/backup_manager.class.inc.php` の `EvoBackupManager`: スナップショットの作成（`createSnapshot()`）と復元（`restoreFile()`）。復元は `manager/includes/sql_dump.class.inc.php` の `EvoSqlDump::statements()` が返す文を順に実行する。返り値のキーは文の番号。
+- `manager/includes/retired_files.class.inc.php` の `EvoRetiredFiles`: 廃止したファイルを決まった一覧で消す。
+
+ダッシュボードと管理画面の入口:
+
+- `manager/actions/main/welcome.static.php`: ダッシュボード（a=2）。159 行で `ManagerDashboardCards::register()` を呼ぶ。
+- `manager/includes/controls/dashboard_cards.class.php` の `register()`: カードの並び・場所・権限の表。`manager/includes/controls/dashboard.class.php` の `ManagerDashboard::mergeInto('[+dashboard.<名前>+]')` で、1 枚の HTML を得られる。
+- `manager/index.php`: `a` の値で振り分ける。632・635 行に a=308・309 があり、310 は空き。700 行台に、操作ログに書かない番号の一覧がある。
+- `manager/includes/csrf_token.php` の `csrfProtectedActions()`: CSRF の確認をする番号の表。
+- `manager/includes/actionlist.inc.php`: 番号と名前の表。
+- `manager/processors/export_site.processor.php`（a=308）: JSON の窓口の手本。
+- `manager/includes/site_export_job.class.inc.php`: 状態ファイルを `rename()` で書き、別の鍵ファイルを `flock` する手本。
+
+並走する作業との重なり:
+
+- #2540（ブランチ `refactor/2540-draft-classes`、PR #2554）は、下書きのクラスと `assets/docs/method-index.md`・`tests/bootstrap.php` を変える。どちらも段階 1・2 で行を足すので、同じ場所なら両方の行を残す。
+- #674（API のトークン、手元のブランチ `feat/674-api-tokens`）は、`manager/includes/lang/ja.php`・`en.php` と `tests/bootstrap.php` を変え、段階 1 と重なる（どちらも行を足すだけ）。段階 4 で使う `backup_manager.class.inc.php` も変えるので、段階 4 はその変更を読んでから始める。画面を足す段では `manager/index.php`・`csrf_token.php`・`actionlist.inc.php` も重なりうる。番号 310 は、どのブランチの `manager/index.php` にも無い（2026-12-30）。段階 1 の実装の直前にもう一度確かめる。
+- #586・#2553（同梱要素の本体をファイルから実行する、手元のブランチ `feat/2553-element-body-m1`）は、`cli-helpers.php`・`manager/includes/lang/`・`manager/includes/setup.class.inc.php`・`tests/bootstrap.php` を変える。また、過去に配った本体のハッシュの一覧 `manager/includes/setup/bundled_element_bodies.php` を足す。段階 5 の一覧と目的が近いので、段階 5 の実験で読み、同じ知識を 2 か所に持たない形を決める。
+
+## Plan of Work
+
+### 段階 1: 知らせる
+
+`manager/includes/release_source.class.inc.php` の `EvoReleaseSource` に、リリースの一覧の取得と選び方を集める。`manager/includes/update_check.class.inc.php` の `EvoUpdateCheck` に、設定・間隔・記録・排他を集める。ダッシュボード・a=310・CLI は、どれも `EvoUpdateCheck` を呼ぶだけにする。
+
+記録の形:
+
+    {"checked_at": 1798600000, "error": "", "releases": [{"tag_name": "release-1.4.1"}, ...]}
+
+`releases` を GitHub の応答と同じキーの配列にするのは、`EvoReleaseSource::pick()` に同じ形で渡すため。確認の流れは次のとおり。
+
+1. 設定が `check` でなければ、何もせず `off` か `invalid` を返す。
+2. 鍵を取る。取れなければ `busy`。
+3. 間隔（24 時間）が過ぎていなければ `fresh`。記録の時刻が未来なら、過ぎたものとして扱う。CLI からの実行では間隔を見ない。
+4. `checked_at` を今の時刻にして書く。書けなければ `failed`（通信しない）。
+5. 取得する（時間切れ 10 秒）。成功なら `releases` を入れ替え、`error` を空にする。失敗なら前の `releases` を残し、`error` に理由を書く。
+
+読めない記録・壊れた記録は、記録が無いものとして扱う。
+
+### 段階 2: 処理をクラスへ移す
+
+動きを変えない。クラスは、出力・入力・プロセスの終了・シグナル・グローバル変数を使わず、値を返すか例外を投げる。
+
+- `manager/includes/upgrade_files.class.inc.php` の `EvoUpgradeFiles`: zip の項目の検査、ファイルの一覧・権限・リンクの検査、移動・上書き・巻き戻し。組み込み関数だけで書く。
+- `manager/includes/upgrade_backup_zip.class.inc.php` の `EvoUpgradeBackupZip`: `--backup-zip` の、入れないものの一覧・下調べ・作成。
+- `manager/includes/system_upgrade.class.inc.php` の `EvoSystemUpgrade`: 手順。1 回のアップデートの状態（作業用ディレクトリ・ジャーナル・新旧のバージョンなど）を持つ。`EvoUpgradeStop`（`RuntimeException` の子）も同じファイルに置く。
+
+CLI に残すもの: 引数、`cli_owner_problem()`、`passthru` の有無の確かめ、`cli_upgrade_preflight()`、確認の問い合わせ、すべての出力と終了コード、`register_shutdown_function()`、`pcntl` のシグナル、警告を例外に変える `set_error_handler()`、`migrate` の起動、`upgrade_migrate_command()`・`upgrade_migrate_options()`・`cli_migrate_rerun()`。
+
+エラーの 2 通りの出し方は、例外の型で分ける。`EvoUpgradeStop` は文をそのまま、ほかの例外は `Error: ` を付けて出す。`EvoUpgradeStop` は、文の前に並べる行（書けないファイルの一覧など）を `details()` で持つ。
+
+### 段階 5: 同梱要素の古いファイル
+
+過去に配ったファイルのパスとハッシュの一覧を配布 zip に入れ、差し替えのときに Issue の 4 通りの表で扱う。消したファイルは `backup/assets/` へ移し、ジャーナルに残して巻き戻せるようにする。一覧に無いファイルは、理由を問わず消さない。
+
+### 段階 3: 取得と検証まで
+
+段階 2 のクラスを、ブラウザーが 1 段ずつ呼ぶ。進み具合は作業用ディレクトリの状態ファイルに書く。画面には、検証の結果・上書きするもの・引き継ぐもの・引き継がないもの・消すものを出し、差し替えのボタンは置かない。
+
+### 段階 4: 差し替えと DB のアップデート
+
+設計の段 4〜8 を作る。初めは無効で、`ONLINE_UPDATE=apply` のサイトだけが使える。
+
+## Concrete Steps
+
+以下の `<W>` は作業するワークツリーの絶対パス、`<名前>` は検証環境の名前（段階 1 は `evo-validate-2532`）。PHP はすべて Docker の中で動かす。検証環境の起動は `adaptive-validation-runner` スキルの `references/environment.md` に従い、`EVO_VALIDATE_NAME` と `EVO_BIND_IP` をほかのセッションと重ならない値にする。
+
+単体テスト（どの段階でも同じ。`<W>` で実行する）:
+
+    docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/app -w /app composer:2 install
+    docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/w -w /w php:7.4-cli vendor/bin/phpunit
+
+期待: 最後の行が `OK (…)`。`php:8.6-cli` でも同じ。
+
+### 段階 1
+
+**1-1. 紐づけを外す（メインのセッションが、PR を出す前に行う）**
+
+    gh api graphql -f query='{repository(owner:"modxcms-jp",name:"evolution-jp"){issue(number:2532){linkedBranches(first:10){nodes{id ref{name}}}}}}'
+    gh api graphql -f query='mutation($id:ID!){deleteLinkedBranch(input:{linkedBranchId:$id}){clientMutationId}}' -f id=<上の id>
+    gh issue develop --list 2532
+
+期待: 最後のコマンドが何も出さない。外れなければ、Issue の Development の欄から外す。それもできなければ、マージのあとに Issue を開き直す。
+
+**1-2. `EvoReleaseSource` を作り、CLI から使う**
+
+編集: `manager/includes/release_source.class.inc.php`（新）、`manager/includes/cli/cli-helpers.php`、`manager/includes/cli/commands/system-upgrade.php`、`tests/Unit/ReleaseSourceTest.php`（新）、`tests/Unit/UpgradeHelpersTest.php`、`tests/bootstrap.php`。
+
+- `upgrade_series()` → `EvoReleaseSource::series()`、`upgrade_pick_release()` → `pick()`、`upgrade_http_status()`・`upgrade_http_status_line()`・`upgrade_http_get()` → `status()`・`statusLine()`・`get()`。元の関数は消す。
+- `get()` に時間切れの秒数を渡せるようにする（既定は今と同じ 60）。User-Agent を固定の文字列にする。ストリームが使えないときの curl を足す。curl は https だけに限り（`site_exporter.class.inc.php` の `curlHandle()` が PHP のバージョンごとの書き方の手本）、リダイレクトはたどる（zip の取得が別のホストへ移るため）。
+- `releases()`（一覧の URL と、応答が配列かの確かめ）を足し、`system-upgrade.php` の同じ処理を置き換える。例外の文は `Unexpected response from GitHub (releases).` のまま。
+- `newestOfOtherSeries()`（今より新しく、系列が違う最新のもの）を足す。未決 1 が B なら作らない。
+- `testSeries`・`testPickRelease…` の 4 件・`testHttpStatusUsesTheLastStatusLine`・`testStatusLineIsTheHttpLineNotTheLastHeader` を `ReleaseSourceTest` へ移す。期待値は変えない。User-Agent に数字と URL が入らないことのテストを足す。
+
+確認:
+
+    grep -rnE 'upgrade_(series|pick_release|http_)' <W>/manager <W>/tests
+    docker exec -w /var/www/html <名前>-app php evo.php system:upgrade < /dev/null
+
+期待: 1 つ目は何も出ない。2 つ目は `Already up to date: 1.4.0-beta.2 is the latest release in the 1.4 series.` と終了コード 0（1.4 の正式版が公開されたあとは、確認できずに止まる文と終了コード 1）。
+
+コミット: `refactor(cli): リリースの選び方と通信をクラスに移す`
+
+**1-3. `EvoUpdateCheck` と CLI を作る**
+
+編集: `manager/includes/update_check.class.inc.php`（新）、`manager/includes/cli/commands/update-check.php`（新）、`tests/Unit/UpdateCheckTest.php`（新）、`tests/bootstrap.php`。
+
+- クラスの形は「Interfaces and Dependencies」。流れは「Plan of Work」。
+- CLI は `cli_owner_problem($base, 'update:check')` を先に確かめる（別のユーザーで作った鍵ファイルを、ウェブサーバーが開けなくなるため）。
+- 出力は、新しいものがあれば `New version: 1.4.1 (now 1.4.0)` と URL の行、無ければ `Already up to date: <今のバージョン> is the latest release in the <系列> series.`。未決 1 が A なら、別の系列があるとき `Newer series: 1.5.0` と URL の行を足す。ここまで終了コード 0。
+- `off` は `The update check is turned off (ONLINE_UPDATE=off).`、知らない値は `Unknown value of ONLINE_UPDATE: … (use off or check).`、ほかの処理が確認中・失敗は理由を、標準エラーに出して終了コード 1。
+- 単体テストは、取得の処理を引数で渡して、間隔・未来の時刻・壊れた記録・失敗で前の一覧が残ること・鍵が取れないとき・タグの絞り込み・知らない設定の値を確かめる。
+
+確認（検証環境）:
+
+    docker exec -w /var/www/html <名前>-app php evo.php update:check; echo $?
+    docker exec -w /var/www/html <名前>-app php -d allow_url_fopen=0 evo.php update:check; echo $?
+    docker exec -w /var/www/html -e ONLINE_UPDATE=off <名前>-app php evo.php update:check; echo $?
+    docker exec -w /var/www/html <名前>-app cat temp/update_check.json
+
+期待: 1 つ目と 2 つ目は同じ結果で 0。3 つ目は `turned off` の文で 1。記録に、公開済みのタグだけが並ぶ。
+
+コミット: `feat(cli): 新しいバージョンを確かめる update:check を追加する`
+
+**1-4. ダッシュボードに出す**
+
+編集: `manager/includes/controls/dashboard_cards.class.php`、`manager/actions/main/welcome.static.php`、`manager/processors/check_update.processor.php`（新）、`manager/media/script/update-check.js`（新）、`manager/index.php`、`manager/includes/csrf_token.php`、`manager/includes/actionlist.inc.php`、`manager/includes/lang/ja.php`・`en.php`、`.github/validation/smoke.js`。
+
+- カード `update` を `attention` の前に足す。`place` は `top`、題名なし（題名が無いカードは隠せない）、`allowed` は `hasPermission('settings')`。中身は `dashboard-alert` の段落。出すものが無ければ空を返す。
+- 文言は未決 2 の返事で決める。リンクは、リリースノートと、アップデートの手順 `https://modx.jp/docs/update.html`（2026-12-30 に 200 を確認）。どちらも新しいタブで開く。
+- 設定の値が誤っているときは、同じカードに「ONLINE_UPDATE の値「…」は使えません。off か check を指定してください」と出す。
+- `welcome.static.php` は、`settings` の権限があり、`due()` が真のときだけ、`regClientScript()` で JS を足す。
+- a=310 は、POST でなければ 405、`settings` の権限が無ければ 403。`session_write_close()` のあとに `run()` を呼び、`{"state": "...", "html": "..."}` を返す。`html` は `ManagerDashboard::mergeInto('[+dashboard.update+]')` で作る。
+- JS は `Evo.post('index.php', {a: '310'})` を呼び、`html` があれば `.dashboard__bar` の直後に置く。すでに `[data-dashboard-card="update"]` があれば入れ替える。どちらも無い画面（テンプレートを差し替えたサイト）や、応答の前にほかの画面へ移ったときは、何もしない。
+- a=310 は操作ログに書かない（`manager/index.php` の 700 行台の一覧に足す）。人の操作ではないため。
+- スモークテストは、始めに `temp/update_check.json` を今の時刻で置き、GitHub へ通信しないようにする。そのうえで、`release-1.4.99` を入れた記録でカードが出ること、投稿担当者（`editor`）には出ないこと、a=310 が権限なしで 403 になることを足す。
+
+確認（検証環境。ブラウザーで `http://<アドレス>/manager/`）:
+
+1. `temp/update_check.json` を消してダッシュボードを開く。期待: 画面はすぐ出て、そのあと a=310 が 1 回だけ呼ばれ、記録ができる。もう一度開くと、呼ばれない。
+2. 記録の `releases` に `{"tag_name":"release-1.4.99"}` を足して開く。期待: 1.4.99 の知らせとリンクが出る。`editor` でログインすると出ない。
+3. つながらない状態にして、記録を消して開く。期待: 画面の出る速さは 1 と変わらず、エラーも出ない。10 秒ほどで a=310 が `failed` を返し、システムログに警告が 1 件残る。もう一度開いても、呼ばれない。
+
+       docker exec -u root <名前>-app sh -c 'echo "192.0.2.1 api.github.com" >> /etc/hosts'
+
+4. 3 の応答を待つ間に、別のタブで一覧の画面を開く。期待: 待たされない。
+5. 記録を消し、2 つのタブで同時に開く。期待: 片方が `checked`、もう片方が `busy` か `fresh`。
+6. `.env` に `ONLINE_UPDATE=off` を書いて開く。期待: 知らせも通信も無い。`ONLINE_UPDATE=of` では、値の誤りが出る。
+7. 記録を消し、公開側のページを開く。期待: 記録ができない。
+
+コミット: `feat(manager): 新しいバージョンをダッシュボードで知らせる`
+
+**1-5. 文書と PR**
+
+編集: `assets/docs/online-update.md`（段階 1 が実装済みであること、`ONLINE_UPDATE`、送るもの・送らないもの、記録の場所、行う順、`config.inc.php` を外す）、`assets/docs/dashboard.md`（カードと、隠せないカードの説明）、`assets/docs/method-index.md`（「サイトを上げる」に 2 つのクラス）、`manager/includes/cli/README.md`（`update:check`）、`assets/docs/file-storage.md` の種類の表（`temp/` の記録の扱いが今の行に当てはまらない場合だけ）。
+
+`doc-maintainer` の `/doc-audit` を行い、`Refs #2532` で PR を出す。配布 zip の大きさの差（`.github/scripts/build-release-zip.sh` で前後を作って比べる）を本文に書く。
+
+コミット: `docs: 新しいバージョンの知らせと ONLINE_UPDATE を説明する`
+
+### 段階 2
+
+ブランチ: 段階 1 のマージ後に origin/main から `refactor/2532-system-upgrade-class`（`gh issue develop` は使わない）。
+
+**2-1. 比較のスクリプトを作り、移す前の結果を記録する**
+
+編集: `.github/validation/system-upgrade-scenarios.sh`（新）。このコミットではほかのコードを変えない。
+
+引数は `<サイトのディレクトリ> <検証環境の名前> <結果のディレクトリ>`。サイトは使い捨てのワークツリーで、検証環境にインストール済みのもの。スクリプトは次を行う。
+
+- 検証用の zip を作る。サイトの HEAD を `git archive` で展開し、`version.inc.php` を 1.4.99 に、`manager/includes/migrations/20991231_000000_upgrade_probe.php`（何もしない）・`assets/snippets/upgrade_probe.txt`・ルートの `upgrade_probe.txt` を足した `ok.zip`。そこから、マイグレーションが例外を投げる `fail.zip`、`../escape.txt` を含む `evil.zip`、`modx_php_min` を `99.0.0` にした `php.zip`、`assets/` に小さいファイルを 5,000 個足した `slow.zip` を作る。
+- 最初に、サイトのファイル（tar）と DB（ダンプ）の初めの状態を取り、場面ごとに戻してから流す。
+- 場面ごとに、標準出力・標準エラー・終了コード・サイトのファイルの一覧（パス・権限・SHA-256。`temp/logs/`・`temp/cache/` を除く）・`temp/upgrade/` に残ったもの・`migrations` の ID と `settings_version`・公開側の HTTP の状態を書く。
+- 日時・32 桁の乱数・バイト数・所要時間・絶対パスを、決まった文字に置き換える。
+
+| 場面 | 起こし方 | 期待 |
+| --- | --- | --- |
+| success | `ok.zip`、`--yes --driver=php`。利用者のファイル（`assets/snippets/my_snippet.txt`・`manager/.htaccess`・テーマの `config.php`・独自のテーマ）を置いておく | 0。すべて残る |
+| success-options | success に `--backup-zip --base-url=/` | 0。zip の中身の一覧も比べる |
+| no-install | `install/` を消してから `ok.zip` | 0。`install/` は作られない |
+| same-version | success のあとに、もう一度 `ok.zip` | 1。何も変わらない |
+| rollback-assets | `assets/snippets/upgrade_probe.txt` という名前のディレクトリを置く | 1。`Rolled back.`。ファイルは元どおり |
+| rollback-root | サイトのルートに `upgrade_probe.txt` という名前のディレクトリを置く（`manager/`・`install/` の入れ替えの直後に失敗する） | 1。`Rolled back.`。ファイルは元どおり |
+| rollback-incomplete | `slow.zip`。`backup/manager` ができたら、別のプロセスがそれを別名に移し、下の USR1 で終わらせる | 1。`Rollback incomplete.` と、戻せなかったパス |
+| migrate-fail | `fail.zip` | 1。公開側は 503、`backup/` が残る |
+| not-interactive | `--yes` なし、`< /dev/null` | 1。`Refusing to continue` |
+| answer-no | `script` で端末を作り、`n` と答える | 1。`Aborted.`、作業用ディレクトリは消える |
+| stop-zip | `evil.zip`・`php.zip`・壊れた zip・無いパス | どれも 1。何も変わらない |
+| stop-site | アップデート待ち・`site_htmlsnippets` を MyISAM に・書けないファイル・リンクのファイル・`manager/` がリンク・`manager/` の持ち主と違うユーザーでの実行・`backup/` の無い古い作業用ディレクトリ | 最後だけ 0 で、古いディレクトリが消える。ほかは 1 |
+| locked | `temp/upgrade/.lock` を別のプロセスが `flock` | 1。`Another php evo.php system:upgrade is running.` |
+| sigint | `pcntl` のある PHP で `slow.zip`。`backup/manager` ができたら SIGINT を送る | 0。無視される |
+| shutdown | sigint と同じで、`auto_prepend_file` に「SIGUSR1 を受けたら `exit(255)`」の処理を入れ、USR1 を送る | 1。`The process ended during the replacement.` と巻き戻し |
+| fetch | 使い捨てのサイトのバージョンを 1.3.1J と見せ、引数なし・`--tag=release-1.3.0J`。`< /dev/null` | GitHub から取得し `SHA-256 verified.` のあと確認で止まる。古いタグは断る |
+
+検証環境の PHP に `pcntl` は無いので、sigint・shutdown・rollback-incomplete は、同じイメージに `docker-php-ext-install pcntl` を足した使い捨てのイメージで流す。信号が差し替えの間に当たったかは出力で判定し、外れたら合格にせず「当たらなかった」と出す。`fetch` は外へ通信するので、オプションを付けたときだけ流す。`fetch` でアップデート待ちの判定に当たる場合は、DB の `settings_version` も同じ値にする。
+
+期待と違う今の動きが見つかったら、段階 2 では直さず、そのまま記録し、Issue に回すかを報告する。
+
+    git -C <W> worktree add --detach <ルート>/.claude/worktrees/upgrade-sandbox-2532 <段階 2 の開始コミット>
+    bash .github/validation/system-upgrade-scenarios.sh <ルート>/.claude/worktrees/upgrade-sandbox-2532 <名前> <結果>/before
+    bash .github/validation/system-upgrade-scenarios.sh <ルート>/.claude/worktrees/upgrade-sandbox-2532 <名前> <結果>/before2
+    diff -r <結果>/before <結果>/before2
+
+期待: 同じコードで 2 回流した差が無い（置き換えの漏れが無いことの確かめ）。結果は PHP 8.4 と 7.4 の両方で取る。結果のディレクトリはリポジトリに入れない。
+
+コミット: `test(cli): system:upgrade の成功・失敗・巻き戻しを流すスクリプトを追加する`
+
+**2-2. ファイルの操作を移す**
+
+編集: `manager/includes/upgrade_files.class.inc.php`（新）、`manager/includes/upgrade_backup_zip.class.inc.php`（新）、`cli-helpers.php`、`system-upgrade.php`、`tests/Unit/UpgradeFilesTest.php`・`UpgradeBackupZipTest.php`（`UpgradeHelpersTest.php` から分ける）、`tests/bootstrap.php`。
+
+- `EvoUpgradeFiles` へ移す関数: `upgrade_read_version`・`upgrade_check_zip_entries`・`upgrade_check_zip_layout`・`upgrade_site_files`・`upgrade_unwritable`・`upgrade_link_conflicts`・`upgrade_normalize_modes`・`upgrade_inherit_group`・`upgrade_stale_workdirs`・`upgrade_list_files`・`upgrade_rmdir`・`upgrade_move_dir`・`upgrade_make_parents`・`upgrade_put_file`・`upgrade_overlay_dir`・`upgrade_rollback`・`upgrade_dir_not_empty`。
+- `EvoUpgradeBackupZip` へ移すもの: `UPGRADE_BACKUP_SECRET_FILES`（定数 `SECRET_FILES`）と `upgrade_backup_*` の 4 つ。`manager/includes/cli/README.md` と `assets/docs/file-storage.md` の決まり 5 の名前も直す。
+- 中身は変えずに移す。テストの期待値も変えない。
+
+期待: 単体テストが通り、2-1 のスクリプトの結果が `before` と同じ。
+
+コミット: `refactor(cli): system:upgrade のファイルの操作をクラスに移す`
+
+**2-3. 手順を移す**
+
+編集: `manager/includes/system_upgrade.class.inc.php`（新）、`system-upgrade.php`、`cli-helpers.php`。
+
+`EvoSystemUpgrade` のメソッドと、CLI が間に行うこと:
+
+| 順 | メソッド | CLI が行うこと |
+| --- | --- | --- |
+| 1 | `checkSite()`（zip 拡張・リンク・書き込み・`temp/upgrade/` の用意・同じファイルシステム） | 前に、インストール済みか・アップデート待ち・`passthru`・`allow_url_fopen`・持ち主。順は今と同じにし、間に入るものは CLI から `checkSite()` の前後で呼ぶ |
+| 2 | `lock()`（`flock` と古い作業用ディレクトリの片付け） | |
+| 3 | `chooseRelease($tag)`、または `useZip($path)` | 無ければ `Already up to date`。`mysqldump` の有無 |
+| 4 | `fetch()` | 戻り値の SHA-256 の結果を表示 |
+| 5 | `extract()`（展開・検証・権限・バージョン） | 警告の表示。`cli_upgrade_preflight()` |
+| 6 | `prepare()`（引き継ぎ・差分・リンク・書き込み） | `--backup-zip` の下調べ。確認の表示と問い合わせ |
+| 7 | `openBackup()`（`backup/` と `not-carried-over.txt`） | 前に、zip とスナップショット |
+| 8 | `swap(callable $progress)` | 前後にシグナル。`$progress` で `Replaced manager/` などを表示 |
+| 9 | `rollback()`（戻せなかったものの一覧を返す） | 失敗の表示とログ |
+| 10 | `cleanup()`・`removePackage()` | `migrate` と結果の表示 |
+
+- `upgrade_on_shutdown()`・`upgrade_abort()`・`upgrade_restore_signals()`・`upgrade_run_migrate()` は CLI に残す。状態（`prepare`・`swapping`・`swapped`・`rolledback`）はクラスが持ち、CLI は `state()` で読む。
+- `swap()` と `rollback()` は `EvoUpgradeFiles` だけを使う。差し替えの前に、3 つのクラスと `EvoUpgradeStop` が読み込み済みになるようにする。
+- 表の順が今の確かめの順と違って見えるところは、今の順（どの文が先に出るか）を優先する。
+
+期待: PHP 8.4 と 7.4 の両方で、次の差が無い。
+
+    diff -r <結果>/before <結果>/after
+
+さらに、クラスのファイルに、出力・終了・入力・グローバル変数が無い。
+
+    grep -nE '\b(echo|print|exit|die|cli_[a-z_]+|global|STDIN|STDERR|pcntl_[a-z_]+|passthru)\b' manager/includes/system_upgrade.class.inc.php manager/includes/upgrade_files.class.inc.php manager/includes/upgrade_backup_zip.class.inc.php
+
+期待: コメント以外に何も出ない。
+
+コミット: `refactor(cli): system:upgrade の手順をクラスに移す`
+
+**2-4. 文書と PR**
+
+編集: `assets/docs/online-update.md`（段階 2 が済んだこと）、`assets/docs/method-index.md`、`assets/docs/testing.md`（スクリプトの使い方と所要時間）、`cli-helpers.php` に残ったコメント。片付け: 検証環境を `down -v --rmi local`、使い捨てのワークツリーを `git worktree remove --force`。
+
+コミット: `docs: system:upgrade のクラスと検証のスクリプトを説明する`
+
+### 段階 5
+
+ブランチ: 段階 2 のマージ後に `feat/2532-retired-element-files`。
+
+**5-0. 先に確かめる（実験）**
+
+1. 1.2.0J 以降の公開済みの配布 zip（空の新しいディレクトリに置き、`digest` と照合する）と、それより前のタグのソースから、同梱要素のパスとハッシュを集める。1.1.0J 以前のサイトに何が配られたか（GitHub の自動のソース zip か）を確かめる。
+2. 今は無い同梱要素（廃止したフォルダー）を対象に含めるかを、`EvoRetiredFiles::groups()` と見比べて決める。1 つの同じ決まりで扱えるなら寄せ、できなければ、対象が重ならない分け方にする。
+3. 一覧を実際の配布 zip に入れて、大きさの差を測る。今の見積もりは、圧縮後に約 19〜60 KB（配布 zip の約 1〜3%）。32 桁（約 33 KB）を第一の候補にする。狙った衝突を心配する用途ではない（一致したファイルを消す判断に使い、控えにも残す）。
+4. リリースのたびに一覧へ足す方法を決める。候補は、`build-release-zip.sh` が整えたあとのファイルから今回分を計算し、リポジトリに置いた過去分へ足す方法。過去分の更新を忘れたら、リリースの処理が失敗する形にする。
+5. 1.2.0J・1.3.0J・1.3.4J の配布物そのままのサイトと、Issue に挙がる利用者のファイルを足したサイトで、一覧との照合だけを流す。期待: 配布物は 100% 一致し、足したファイルは 1 つも一致しない。改行の変わった（FTP のテキスト転送の）ファイルは「直してある」に入ることを確かめ、消さない側に倒れることを見る。
+6. #586・#2553 の状態を読む。`bundled_element_bodies.php` は本体のコメントと空白を除いた値（指紋）、この段階の一覧はファイルそのままのハッシュで、比べ方が違う見込み。一方から他方を求められるか、作り直すスクリプトを共通にできるかを確かめる。
+
+**5-1. 実験の結果で決まること**
+
+- 5 で利用者のファイルが一致するもの（配布物の `config/default.php` を、そのまま利用者の設定として使う場合など）があれば、そのパスは「消す」から外す一覧にする。無ければ、例外の一覧は作らない。
+- 1 で 1.1.0J 以前の配布物を特定できなければ、その分は一覧に入れない。残るだけで、誤って消すことは無い。
+- 未決 3 が B なら、「新しいファイルに替えない」を差し替えの対象から外し、結果の表示に出す。
+- FTP で上書きしたサイトのために、マイグレーションでも「消す」を行うか。5 で誤判定が無く、リンクをたどらない扱い（`EvoRetiredFiles::viaLink()` と同じ）を守れて、控えを残せる場合だけ行う。条件がそろわなければ、設定チェックで「残っている古いファイル」を知らせるだけにする。
+
+**5-2. 実装（5-0 のあとに、ファイルと関数まで書き直してから始める）**
+
+`EvoSystemUpgrade::prepare()` が消すファイルを返し、`swap()` が控えへ移してジャーナルに残し、CLI の確認の表示と結果に件数と先頭 20 件を出す。2-1 のスクリプトに、消す・残す・直してある・巻き戻すの場面を足す。
+
+期待: 古い配布ファイルは消えて `backup/assets/` にあり、利用者が足したファイルは残る。失敗させると、消したものも戻る。
+
+コミット案: `feat(cli): アップデートで配布をやめた同梱要素のファイルを片付ける`
+
+### 段階 3
+
+ブランチ: 段階 5 のマージ後に `feat/2532-online-update-check`。
+
+**3-0. 先に確かめる（実験）**
+
+検証環境で行うもの:
+
+1. `EvoSystemUpgrade` の `fetch()`・`extract()`・`prepare()` の時間と使うメモリを、PHP 7.4 と 8.4、`max_execution_time=30`・`memory_limit=128M` で測る。
+2. 作業を途中でやめたとき・ブラウザーを閉じたとき・CLI を同時に始めたときに、何が残るかを確かめる。
+
+**本人の確認を得てから行うもの**: 契約しているレンタルサーバーに確かめる PHP を置き、PHP の動くユーザーとファイルの持ち主、`manager/` と同じ階層での `rename()`、GitHub への https の接続、`allow_url_fopen` と curl、時間の上限、OPcache の設定を見る。置くファイル・置き場所・消す手順を先に示し、どのサーバーで行ってよいかの返事を待つ。既存のサイトのファイルは動かさず、試験用のディレクトリだけで行う。環境が無ければ、確かめていないことを文書に書き、段階 4 を無効のまま出す条件にする。
+
+**3-1. 結果で決まること**
+
+- 1 段が 10 秒以内（上限 30 秒の 3 分の 1）に収まるなら、取得・展開・準備の 3 つの段にする。収まらなければ、取得は範囲を指定した分割、展開はファイルの数で分ける。測る前に分割を作らない。
+- GitHub へ届かないサーバーがあれば、zip を手元からアップロードする方法を足すかを本人に聞く。無ければ作らない。
+- 持ち主が違って書けないサーバーでは、設計どおり、理由を示して FTP か CLI の手順へ案内する。
+
+**3-2. 作るもの（決まっている条件）**
+
+- 状態ファイルを `temp/upgrade/<名前>/` に置く。始めた人・段・最後に進んだ時刻を持つ。段ごとに `temp/upgrade/.lock` を取り、別に「画面で進行中」を状態ファイルで表す。CLI の `upgrade_stale_workdirs()` にあたる処理は、状態ファイルがあり期限の内なら消さず、CLI は「画面で進行中」と出して止まる。期限を過ぎたものは、どちらから始めても片付ける。
+- SHA-256 が無いリリース・別の系列は使わない。
+- `EvoUpgradeStop` に理由の種類を持たせ、画面の言語ファイルで文にする。CLI の英語の文は変えない（2-1 のスクリプトで確かめる）。`cli_upgrade_preflight()` の判定も、文と分けて、同じ判定を使う。
+- 名前とパスは画面から受け取らない。始めた人のセッションと状態ファイルで決める。
+
+期待: 新しいバージョンのあるサイトで、始めてから結果の一覧まで進む。どの段でやめても、作業用のファイルが残らず、サイトのファイルの SHA-256 の一覧が前後で同じ。検証の項目を 1 つずつ失敗させると、それぞれの理由と、FTP・CLI の手順が出る。
+
+コミット案: `feat(manager): アップデートできるかを画面で確かめられるようにする`
+
+### 段階 4
+
+ブランチ: 段階 3 のマージ後に、`gh issue develop 2532 --name feat/2532-online-update-apply --base main` で作る（最後の PR なので紐づける）。
+
+**4-0. 先に確かめる（実験）**
+
+1. 復元を途中から続けられるか。`EvoSqlDump::statements()` の文の番号を記録し、続きから流す試作を作る。文を実行したあと、番号を書く前に止まる場合を必ず試す。ダンプは表ごとに `DROP TABLE`・`CREATE TABLE`・`INSERT` が続くので、文の途中からでなく「表の `DROP TABLE` から」やり直せば二重の `INSERT` にならない見込みで、これを確かめる。1 つの大きな表が時間の上限を超える場合も測る。
+2. スナップショットの作成・`EvoSetup::upgrade()` の時間を、大きな DB（リソース 1 万件・ログ 10 万件の目安）で測る。
+3. OPcache が有効な Apache のモジュールと FPM で、`rename()` のあとに古いコードが動く時間。`revalidate_freq` を 2 と 60、`validate_timestamps=0` でも試す。ファイルの時刻を古くしてから行う（更新した直後のファイルは OPcache に入らないため）。
+4. 実行係の差し替えの途中で PHP を強制終了し、次の要求で、ファイルに書いたジャーナルから戻せるか。
+5. アップデート待ちの間に、`manager/index.php` の判定より前か例外で、ログイン・権限・CSRF を確かめたまま、段 7 と「元に戻す」だけを開けるか。
+
+レンタルサーバーで差し替えまで行う確認は、**本人の確認を得てから**、消してよい試験用のサイトだけで行う。
+
+**4-1. 結果で決まること**
+
+- 1 で続きから流せなければ、「元に戻す」は 1 回で終わる大きさのときだけ出し、超える大きさでは手で戻す手順を示す案を、本人に示して決める。
+- 2 で控えかアップデートが時間の上限に当たるなら、控えは表ごとに分ける。`EvoSetup::upgrade()` は、途中で切れても「続きから行う」で初めからやり直せるかを先に確かめ、やり直せるなら分けない。
+- 3 で古いコードが長く動くサーバーは、設計の段 6 の確認をその時間だけ繰り返す。`validate_timestamps=0` で `opcache_reset()` も使えないサーバーは、段 1 の確かめで対象外にする。
+- 4 で戻せることが確かめられるまで、`apply` を文書で案内しない。
+
+**4-2. 作るもの（決まっている条件）**
+
+- 設計の「実行係」「巻き戻し」「権限と安全」のとおり。`.htaccess` を守りの前提にしない。
+- 実行係の差し替えと巻き戻しは、`EvoUpgradeFiles` の同じコードを使う（組み込み関数だけで動くので、作業用ディレクトリに写したものを読める）。写しを別に書かない。ジャーナルは操作のたびにファイルへも書く。
+- `ONLINE_UPDATE` に `apply` を足す。`EvoUpdateCheck::mode()` を使う所をすべて見直す。
+- 初めの状態は `check` のまま。変える判断はこの計画に含めない。
+
+期待: Issue の段階 4 の到達条件に加え、段 5・6・7 のそれぞれで、例外・Fatal・強制終了・ブラウザーを閉じる・鍵の期限切れを起こしたとき、サイトが「前のバージョンで動く」か「503 で、続きか元に戻すを選べる」のどちらかになる。鍵なし・違う鍵・期限切れの鍵で実行係を呼ぶと、何も変わらない。
+
+コミット案: `feat(manager): 画面から本体をアップデートし、失敗したら元に戻せるようにする`
+
+段階 5・3・4 は、実験が終わったら、結果を「Surprises & Discoveries」に、決めたことを「Decision Log」に書き、この節を段階 1 と同じ細かさに直してから実装する。
+
+## Validation and Acceptance
+
+段階ごとの受け入れは Issue #2532 の到達条件。観察のしかたは上の各段階の「期待」にある。すべての段階で、次も満たす。
+
+- PHP 7.4 と 8.6 で単体テストが通り、`.github/validation/smoke.js` が失敗 0 で終わる。
+- `php evo.php system:upgrade` の、変えると書いていない出力・終了コード・残るファイルが変わらない（段階 2 以降は `system-upgrade-scenarios.sh`）。
+- `install/` と `php evo.php migrate` で、今までどおりアップデートできる。
+- 配布 zip が約 1.9 MiB の目安に収まり、増えた分が PR に書いてある。
+- 公開側のリクエストから、GitHub への通信が起きない。
+
+全体の完了は、4 つの PR（段階 1・2・5・3）と最後の PR（段階 4）がマージされ、`ONLINE_UPDATE=apply` のサイトで、画面から次のバージョンへ上がり、「元に戻す」で前のバージョンへ戻ることを確かめたとき。
+
+## Idempotence and Recovery
+
+- 段階 1: `temp/update_check.json` と `temp/update_check.lock` は消してよい。次にダッシュボードを開いたときに作り直す。DB は変えない。戻すときは PR を revert する。
+- 段階 2: 比較のスクリプトは、場面ごとに初めの状態へ戻すので、何度でも流せる。途中で止まったら、検証環境を `down -v` し、使い捨てのワークツリーを消して作り直す。`before` の結果を失くしたら、段階 2 の開始コミットから取り直す。スクリプトは、使い捨てのワークツリー以外のサイトには使わない。
+- 段階 5・3・4: 試すサイトは、いつも使い捨てのもの。アップデートの途中で止まったサイトは、`manager/includes/cli/README.md` の「途中で強制終了したとき」の手順で戻せる。
+- 作業を中断したら、Progress の最後の未完了の行から再開する。origin/main が進んでいたら、行番号でなく関数名で場所を探す。
+
+実装と検証が終わったら、「ExecPlan の実装と検証が完了した」ことを告げ、本人の確認を取ってから、`.agent/PLANS.md` の「完了処理プロトコル」に従ってアーカイブする。段階の途中では行わない。
+
+## Artifacts and Notes
+
+- Issue: #2532
+- 親の Issue: #669
+- 設計: `assets/docs/online-update.md`
+- 前の計画: `.agent/plans/archive/2026-12-19-evo-system-upgrade-command.md`（`system:upgrade`）
+- 関係する計画: `.agent/plans/2026-12-29-element-file-source.md`（#586）
+- 段階 1 のブランチ: `feat/2532-online-update`
+
+## Interfaces and Dependencies
+
+外部: GitHub の API `https://api.github.com/repos/modxcms-jp/evolution-jp/releases`（認証なし）と、リリースの添付ファイル。新しいライブラリは足さない。
+
+段階 1 で作るもの:
+
+    final class EvoReleaseSource
+        public static function series(string $version): string
+        public static function pick(array $releases, string $current): ?array
+        public static function newestOfOtherSeries(array $releases, string $current): ?array
+        public static function status(array $headers): int
+        public static function statusLine(array $headers): string
+        public static function get(string $url, ?string $saveTo = null, int $timeout = 60): string   // 失敗は RuntimeException
+        public static function releases(int $timeout = 60): array
+        public static function notesUrl(string $tag): string
+
+    final class EvoUpdateCheck
+        public const SETTING = 'ONLINE_UPDATE'
+        public function __construct(?string $dir = null)            // 省くと MODX_BASE_PATH . 'temp/'
+        public static function mode(): string                       // off・check・invalid
+        public function due(int $now): bool                         // mode が check で、間隔が過ぎている
+        public function run(int $now, bool $force = false, ?callable $fetch = null): array
+                                                                    // ['state' => checked|fresh|busy|failed|off|invalid, 'error' => string]
+        public function notice(string $current): array              // ['same' => ?string, 'other' => ?string]（タグ）
+
+設定: `ONLINE_UPDATE`（`.env` か `extra.config.php`）。a=310: POST・CSRF・`settings` の権限。CLI: `php evo.php update:check`。
+
+段階 2 で作るもの: `EvoUpgradeFiles`・`EvoUpgradeBackupZip`・`EvoSystemUpgrade`・`EvoUpgradeStop`（メソッドは「Concrete Steps」の 2-2・2-3）。段階 5・3・4 は、これらを呼ぶ側として作る。
