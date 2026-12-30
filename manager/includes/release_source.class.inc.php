@@ -93,7 +93,7 @@ final class EvoReleaseSource
     /**
      * GET する。$saveTo があればファイルへ直接書き（メモリに載せない）、無ければ本文を返す。
      * allow_url_fopen と https のストリームが使えなければ curl で取る。
-     * 状態が 200 でなければ、状態の行と本文の先頭 200 文字を添えて RuntimeException を投げる
+     * 状態が 200 でなければ、状態の行と本文の先頭 200 文字を添えて RuntimeException を投げる（例外の番号は状態の番号）
      */
     public static function get(string $url, ?string $saveTo = null, int $timeout = 60): string
     {
@@ -220,6 +220,6 @@ final class EvoReleaseSource
     private static function failed(string $url, array $headers, string $body): RuntimeException
     {
         $line = self::statusLine($headers);
-        return new RuntimeException("GET {$url} failed ({$line}): " . $body);
+        return new RuntimeException("GET {$url} failed ({$line}): " . $body, self::status($headers));
     }
 }
