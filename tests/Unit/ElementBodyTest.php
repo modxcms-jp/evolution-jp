@@ -117,7 +117,9 @@ PHP;
     private static function status(EvoElementManifest $manifest, array $found): string
     {
         $method = new ReflectionMethod(EvoElementInstaller::class, 'status');
-        $method->setAccessible(true);
+        if (PHP_VERSION_ID < 80100) {
+            $method->setAccessible(true);
+        }
         return $method->invoke(null, $manifest, $manifest->version(), $found);
     }
 }
