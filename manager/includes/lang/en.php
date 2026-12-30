@@ -1112,7 +1112,7 @@ return [
     "api_enabled_message" => 'Enables the API (/api/v1/...), which returns site data as JSON. When enabled, pages whose URL has the same form as an API URL (such as /api/v1) can no longer be opened.',
     "api_enabled_title" => 'API',
     "api_public_documents_title" => 'Return published Resources from the API',
-    "api_public_documents_message" => 'Lets anyone read the titles, summaries, content and other fields of published Resources from /api/v1/documents. Resources that nothing links to are listed too. Resources restricted to document groups are not returned. Pages restricted by plugins or Basic authentication become readable, so do not enable this on such sites.',
+    "api_public_documents_message" => 'Lets anyone read the titles, summaries, content and other fields of published Resources from /api/v1/documents. Resources that nothing links to are listed too. Resources restricted with Resource Groups are not returned. Pages restricted by plugins, snippets placed in templates, Basic authentication or IP address become readable, so do not enable this on such sites.',
     "api_public_tvs_title" => 'Template variables returned by the API',
     "api_public_tvs_message" => 'Returns the values of the checked template variables with each Resource. Values that pages do not show become readable too, so check only the ones that may be public.',
     "api_tokens" => 'API tokens',
