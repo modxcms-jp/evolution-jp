@@ -541,11 +541,11 @@ final class EvoSystemUpgrade
     {
         $backupDir = $this->backupDir();
         if (!mkdir($backupDir, 0755)) {
-            throw new EvoUpgradeStop("Cannot create {$backupDir}", 'permission');
+            throw new EvoUpgradeStop("Cannot create {$backupDir}");
         }
         // 引き継がなかったファイルは、全件を控える
         if ($this->dropped && file_put_contents($backupDir . '/not-carried-over.txt', implode("\n", $this->dropped) . "\n") === false) {
-            throw new EvoUpgradeStop('Cannot write ' . $backupDir . '/not-carried-over.txt', 'permission');
+            throw new EvoUpgradeStop('Cannot write ' . $backupDir . '/not-carried-over.txt');
         }
         return $backupDir;
     }

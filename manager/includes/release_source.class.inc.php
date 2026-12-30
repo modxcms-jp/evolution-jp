@@ -106,12 +106,12 @@ final class EvoReleaseSource
         throw new RuntimeException('Cannot connect over https: neither allow_url_fopen with the https stream (openssl) nor curl is available.');
     }
 
-    /** リリースの一覧（新しい順の 100 件）。応答を読めなければ UnexpectedValueException */
+    /** リリースの一覧（新しい順の 100 件） */
     public static function releases(int $timeout = 60): array
     {
         $releases = json_decode(self::get(self::API_URL . 'releases?per_page=100', null, $timeout), true);
         if (!is_array($releases)) {
-            throw new UnexpectedValueException('Unexpected response from GitHub (releases).');
+            throw new RuntimeException('Unexpected response from GitHub (releases).');
         }
         return $releases;
     }
