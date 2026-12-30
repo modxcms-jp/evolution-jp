@@ -39,7 +39,7 @@ final class EvoApiDocuments
             if ($params['depth'] === 1) {
                 $query->where('parent', $params['parent']);
             } else {
-                $query->whereIn('id', array_values(evo()->getChildIds($params['parent'], $params['depth'])));
+                $query->whereIn('id', self::descendantIds($params['parent'], $params['depth']));
             }
         }
         if ($params['template'] !== null) {
@@ -211,6 +211,26 @@ final class EvoApiDocuments
             ->where('published', 1)
             ->where('deleted', 0)
             ->where('privateweb', 0);
+    }
+
+    // $parentId の下の $depth 段までの文書の ID。getChildIds() は「パス/別名」がキーで、別名が重なる文書が落ちる。
+    // 親の公開の状態は見ない（返すかは visible() で決める）
+    private static function descendantIds(int $parentId, int $depth): array
+    {
+        $found = [];
+        $level = [$parentId];
+        while ($depth-- > 0 && $level) {
+            $next = [];
+            foreach (db()->table('site_content')->whereIn('parent', $level)->column('id') as $id) {
+                // 親子が循環していても、同じ文書は 1 度だけたどる
+                if (!isset($found[$id])) {
+                    $found[$id] = true;
+                    $next[] = (int) $id;
+                }
+            }
+            $level = $next;
+        }
+        return array_keys($found);
     }
 
     /**
