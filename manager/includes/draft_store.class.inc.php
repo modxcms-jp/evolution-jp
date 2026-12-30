@@ -125,7 +125,7 @@ final class EvoDraftStore
      */
     public static function delete(int $docid): void
     {
-        db()->run("DELETE FROM " . self::TABLE . " WHERE element='resource' AND elmid=?", [$docid]);
+        db()->run('DELETE FROM ' . self::TABLE . ' WHERE ' . self::ROW_WHERE, [$docid]);
     }
 
     /**
