@@ -240,7 +240,11 @@ trait DocumentParserTvTrait
                     }
                     $values[$i] = $this->ProcessTVCommand($v, $name, $docid, $src);
                 }
-                $value = implode('||', $values);
+                // 値が @SELECT だけなら、結果のまま出力ウィジェットへ渡す（ほかの型と同じ。列の区切りを保つ）。
+                // ほかの値と並ぶときは、文字列にしてからつなぐ
+                $value = count($values) === 1 && db()->isResult($values[0])
+                    ? $values[0]
+                    : implode('||', array_map([$this, 'parseInput'], $values));
                 break;
             default:
                 $src = 'docform';
@@ -519,7 +523,8 @@ trait DocumentParserTvTrait
             $rows = [];
             db()->numFields($src);
             while ($cols = db()->getRow($src, 'num')) {
-                $rows[] = ($columns) ? $cols : implode(' ', $cols);
+                // 文字列で返すときは、行の中の列を空白でつなぐ。配列で返すときは、$columns で列の配列のままにする
+                $rows[] = ($type === 'array' && $columns) ? $cols : implode(' ', $cols);
             }
             return ($type == 'array') ? $rows : implode($delim, $rows);
         }

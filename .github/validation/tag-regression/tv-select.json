@@ -1,0 +1,821 @@
+{
+  "description": "値が @SELECT のテンプレート変数を、出力ウィジェットと型の組み合わせで表示する。enable_bindings はスニペットでその要求の中だけ切り替える",
+  "source": "#2569",
+  "templates": {},
+  "chunks": {},
+  "snippets": {
+    "tagreg_sel_bind": "evo()->config['enable_bindings'] = $on; return '[*' . $tv . '*]';"
+  },
+  "tvs": {
+    "tagreg_sel_text": {},
+    "tagreg_sel_string": {
+      "display": "string",
+      "display_params": "stringformat=upper case"
+    },
+    "tagreg_sel_delim": {
+      "display": "delim",
+      "display_params": "delim=/"
+    },
+    "tagreg_sel_richtext": {
+      "display": "richtext"
+    },
+    "tagreg_sel_htmlentities": {
+      "display": "htmlentities"
+    },
+    "tagreg_sel_date": {
+      "display": "date",
+      "display_params": "dateformat=%Y/%m/%d %H:%M"
+    },
+    "tagreg_sel_dateonly": {
+      "display": "dateonly",
+      "display_params": "dateformat=%Y/%m/%d"
+    },
+    "tagreg_sel_unixtime": {
+      "display": "unixtime"
+    },
+    "tagreg_sel_hyperlink": {
+      "display": "hyperlink"
+    },
+    "tagreg_sel_image": {
+      "display": "image",
+      "display_params": "imgoutput=[+value+]"
+    },
+    "tagreg_sel_htmltag": {
+      "display": "htmltag",
+      "display_params": "tagname=span&tagoutput=[+value+]"
+    },
+    "tagreg_sel_datagrid": {
+      "display": "datagrid"
+    },
+    "tagreg_sel_custom": {
+      "display": "custom_widget",
+      "display_params": "output=<i>[+value+]</i>"
+    },
+    "tagreg_sel_customeval": {
+      "display": "custom_widget",
+      "display_params": "output=@EVAL return db()->count($value);"
+    },
+    "tagreg_sel_listbox": {
+      "type": "listbox-multiple"
+    },
+    "tagreg_sel_checkbox": {
+      "type": "checkbox"
+    },
+    "tagreg_sel_dropdown": {
+      "type": "dropdown"
+    },
+    "tagreg_sel_listboxdelim": {
+      "type": "listbox-multiple",
+      "display": "delim",
+      "display_params": "delim=/"
+    },
+    "tagreg_sel_choices": {
+      "type": "checkbox"
+    }
+  },
+  "settings": {},
+  "cases": [
+    {
+      "name": "text-one",
+      "title": "text: 1 行 1 列",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_text`]]",
+        "tv": {
+          "tagreg_sel_text": "@SELECT 'ab<c>'"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "ab<c>"
+      }
+    },
+    {
+      "name": "text-rows",
+      "title": "text: 複数行 1 列",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_text`]]",
+        "tv": {
+          "tagreg_sel_text": "@SELECT 'ab' UNION ALL SELECT 'cd'"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "ab||cd"
+      }
+    },
+    {
+      "name": "text-cols",
+      "title": "text: 複数行 2 列",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_text`]]",
+        "tv": {
+          "tagreg_sel_text": "@SELECT 'ab','cd' UNION ALL SELECT 'ef','gh'"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "ab cd||ef gh"
+      }
+    },
+    {
+      "name": "text-empty",
+      "title": "text: 0 行",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_text`]]",
+        "tv": {
+          "tagreg_sel_text": "@SELECT 'ab' FROM DUAL WHERE 0"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": ""
+      }
+    },
+    {
+      "name": "string-rows",
+      "title": "string: 複数行 1 列",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_string`]]",
+        "tv": {
+          "tagreg_sel_string": "@SELECT 'ab' UNION ALL SELECT 'cd'"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "AB||CD"
+      }
+    },
+    {
+      "name": "string-cols",
+      "title": "string: 複数行 2 列",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_string`]]",
+        "tv": {
+          "tagreg_sel_string": "@SELECT 'ab','cd' UNION ALL SELECT 'ef','gh'"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "AB CD||EF GH"
+      }
+    },
+    {
+      "name": "string-empty",
+      "title": "string: 0 行",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_string`]]",
+        "tv": {
+          "tagreg_sel_string": "@SELECT 'ab' FROM DUAL WHERE 0"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": ""
+      }
+    },
+    {
+      "name": "delim-rows",
+      "title": "delim: 複数行 1 列",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_delim`]]",
+        "tv": {
+          "tagreg_sel_delim": "@SELECT 'ab' UNION ALL SELECT 'cd'"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "ab/cd"
+      }
+    },
+    {
+      "name": "delim-cols",
+      "title": "delim: 複数行 2 列",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_delim`]]",
+        "tv": {
+          "tagreg_sel_delim": "@SELECT 'ab','cd' UNION ALL SELECT 'ef','gh'"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "ab cd/ef gh"
+      }
+    },
+    {
+      "name": "delim-empty",
+      "title": "delim: 0 行",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_delim`]]",
+        "tv": {
+          "tagreg_sel_delim": "@SELECT 'ab' FROM DUAL WHERE 0"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": ""
+      }
+    },
+    {
+      "name": "richtext-cols",
+      "title": "richtext: 複数行 2 列",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_richtext`]]",
+        "tv": {
+          "tagreg_sel_richtext": "@SELECT 'ab','cd' UNION ALL SELECT 'ef','gh'"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "<div class=\"MODX_RichTextWidget\"><textarea id=\"tvtagreg_sel_richtext\" name=\"tvtagreg_sel_richtext\" style=\"width:100%; height:400px;\">ab cd||ef gh</textarea></div>"
+      }
+    },
+    {
+      "name": "richtext-empty",
+      "title": "richtext: 0 行",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_richtext`]]",
+        "tv": {
+          "tagreg_sel_richtext": "@SELECT 'ab' FROM DUAL WHERE 0"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "<div class=\"MODX_RichTextWidget\"><textarea id=\"tvtagreg_sel_richtext\" name=\"tvtagreg_sel_richtext\" style=\"width:100%; height:400px;\"></textarea></div>"
+      }
+    },
+    {
+      "name": "htmlentities-one",
+      "title": "htmlentities: 1 行 1 列",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_htmlentities`]]",
+        "tv": {
+          "tagreg_sel_htmlentities": "@SELECT 'ab<c>'"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "ab&lt;c&gt;"
+      }
+    },
+    {
+      "name": "htmlentities-cols",
+      "title": "htmlentities: 複数行 2 列",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_htmlentities`]]",
+        "tv": {
+          "tagreg_sel_htmlentities": "@SELECT 'ab','cd' UNION ALL SELECT 'ef','gh'"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "ab cd||ef gh"
+      }
+    },
+    {
+      "name": "htmlentities-empty",
+      "title": "htmlentities: 0 行",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_htmlentities`]]",
+        "tv": {
+          "tagreg_sel_htmlentities": "@SELECT 'ab' FROM DUAL WHERE 0"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": ""
+      }
+    },
+    {
+      "name": "date-date",
+      "title": "date: 日付 1 行 1 列",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_date`]]",
+        "tv": {
+          "tagreg_sel_date": "@SELECT '2026-01-02 03:04:05'"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "2026/01/02 03:04"
+      }
+    },
+    {
+      "name": "date-empty",
+      "title": "date: 0 行",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_date`]]",
+        "tv": {
+          "tagreg_sel_date": "@SELECT 'ab' FROM DUAL WHERE 0"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": ""
+      }
+    },
+    {
+      "name": "dateonly-date",
+      "title": "dateonly: 日付 1 行 1 列",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_dateonly`]]",
+        "tv": {
+          "tagreg_sel_dateonly": "@SELECT '2026-01-02 03:04:05'"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "2026/01/02"
+      }
+    },
+    {
+      "name": "unixtime-date",
+      "title": "unixtime: 日付 1 行 1 列",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_unixtime`]]",
+        "tv": {
+          "tagreg_sel_unixtime": "@SELECT '2026-01-02 03:04:05'"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "1767290645"
+      }
+    },
+    {
+      "name": "unixtime-empty",
+      "title": "unixtime: 0 行",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_unixtime`]]",
+        "tv": {
+          "tagreg_sel_unixtime": "@SELECT 'ab' FROM DUAL WHERE 0"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": ""
+      }
+    },
+    {
+      "name": "hyperlink-rows",
+      "title": "hyperlink: 複数行 1 列",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_hyperlink`]]",
+        "tv": {
+          "tagreg_sel_hyperlink": "@SELECT 'ab' UNION ALL SELECT 'cd'"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "<a href=\"ab\" title=\"ab\">ab</a><br /><a href=\"cd\" title=\"cd\">cd</a>"
+      }
+    },
+    {
+      "name": "hyperlink-cols",
+      "title": "hyperlink: 複数行 2 列",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_hyperlink`]]",
+        "tv": {
+          "tagreg_sel_hyperlink": "@SELECT 'ab','cd' UNION ALL SELECT 'ef','gh'"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "<a href=\"cd\" title=\"ab\">ab</a><br /><a href=\"gh\" title=\"ef\">ef</a>"
+      }
+    },
+    {
+      "name": "hyperlink-empty",
+      "title": "hyperlink: 0 行",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_hyperlink`]]",
+        "tv": {
+          "tagreg_sel_hyperlink": "@SELECT 'ab' FROM DUAL WHERE 0"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": ""
+      }
+    },
+    {
+      "name": "image-rows",
+      "title": "image: 複数行 1 列",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_image`]]",
+        "tv": {
+          "tagreg_sel_image": "@SELECT 'ab' UNION ALL SELECT 'cd'"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "<img src=\"ab\" /><img src=\"cd\" />"
+      }
+    },
+    {
+      "name": "image-cols",
+      "title": "image: 複数行 2 列",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_image`]]",
+        "tv": {
+          "tagreg_sel_image": "@SELECT 'ab','cd' UNION ALL SELECT 'ef','gh'"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "<img src=\"ab\" /><img src=\"ef\" />"
+      }
+    },
+    {
+      "name": "image-empty",
+      "title": "image: 0 行",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_image`]]",
+        "tv": {
+          "tagreg_sel_image": "@SELECT 'ab' FROM DUAL WHERE 0"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": ""
+      }
+    },
+    {
+      "name": "htmltag-rows",
+      "title": "htmltag: 複数行 1 列",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_htmltag`]]",
+        "tv": {
+          "tagreg_sel_htmltag": "@SELECT 'ab' UNION ALL SELECT 'cd'"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "<span id=\"span\">ab</span>\n<span id=\"span-1\">cd</span>\n"
+      }
+    },
+    {
+      "name": "htmltag-cols",
+      "title": "htmltag: 複数行 2 列",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_htmltag`]]",
+        "tv": {
+          "tagreg_sel_htmltag": "@SELECT 'ab','cd' UNION ALL SELECT 'ef','gh'"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "<span id=\"span\">ab cd</span>\n<span id=\"span-1\">ef gh</span>\n"
+      }
+    },
+    {
+      "name": "htmltag-empty",
+      "title": "htmltag: 0 行",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_htmltag`]]",
+        "tv": {
+          "tagreg_sel_htmltag": "@SELECT 'ab' FROM DUAL WHERE 0"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": ""
+      }
+    },
+    {
+      "name": "datagrid-rows",
+      "title": "datagrid: 複数行 1 列",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_datagrid`]]",
+        "tv": {
+          "tagreg_sel_datagrid": "@SELECT 'ab' UNION ALL SELECT 'cd'"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "<div class=\"gridwrap\"><div class=\"data-table\" data-table=\"tvtagreg_sel_datagrid\"><table><thead><tr><th scope=\"col\">ab</th></tr></thead>\n<tbody>\n<tr><td>ab</td></tr>\n<tr><td>cd</td></tr>\n</tbody></table></div></div>"
+      }
+    },
+    {
+      "name": "datagrid-cols",
+      "title": "datagrid: 複数行 2 列",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_datagrid`]]",
+        "tv": {
+          "tagreg_sel_datagrid": "@SELECT 'ab','cd' UNION ALL SELECT 'ef','gh'"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "<div class=\"gridwrap\"><div class=\"data-table\" data-table=\"tvtagreg_sel_datagrid\"><table><thead><tr><th scope=\"col\">ab</th><th scope=\"col\">cd</th></tr></thead>\n<tbody>\n<tr><td>ab</td><td>cd</td></tr>\n<tr><td>ef</td><td>gh</td></tr>\n</tbody></table></div></div>"
+      }
+    },
+    {
+      "name": "datagrid-empty",
+      "title": "datagrid: 0 行",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_datagrid`]]",
+        "tv": {
+          "tagreg_sel_datagrid": "@SELECT 'ab' FROM DUAL WHERE 0"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": ""
+      }
+    },
+    {
+      "name": "custom-one",
+      "title": "custom: 1 行 1 列",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_custom`]]",
+        "tv": {
+          "tagreg_sel_custom": "@SELECT 'ab<c>'"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "<i>ab<c></i>"
+      }
+    },
+    {
+      "name": "custom-rows",
+      "title": "custom: 複数行 1 列",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_custom`]]",
+        "tv": {
+          "tagreg_sel_custom": "@SELECT 'ab' UNION ALL SELECT 'cd'"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "<i>ab||cd</i>"
+      }
+    },
+    {
+      "name": "custom-empty",
+      "title": "custom: 0 行",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_custom`]]",
+        "tv": {
+          "tagreg_sel_custom": "@SELECT 'ab' FROM DUAL WHERE 0"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "<i></i>"
+      }
+    },
+    {
+      "name": "listbox-rows",
+      "title": "listbox: 複数行 1 列",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_listbox`]]",
+        "tv": {
+          "tagreg_sel_listbox": "@SELECT 'ab' UNION ALL SELECT 'cd'"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "abcd"
+      }
+    },
+    {
+      "name": "listbox-cols",
+      "title": "listbox: 複数行 2 列",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_listbox`]]",
+        "tv": {
+          "tagreg_sel_listbox": "@SELECT 'ab','cd' UNION ALL SELECT 'ef','gh'"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "ab cdef gh"
+      }
+    },
+    {
+      "name": "listbox-empty",
+      "title": "listbox: 0 行",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_listbox`]]",
+        "tv": {
+          "tagreg_sel_listbox": "@SELECT 'ab' FROM DUAL WHERE 0"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": ""
+      }
+    },
+    {
+      "name": "checkbox-rows",
+      "title": "checkbox: 複数行 1 列",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_checkbox`]]",
+        "tv": {
+          "tagreg_sel_checkbox": "@SELECT 'ab' UNION ALL SELECT 'cd'"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "abcd"
+      }
+    },
+    {
+      "name": "checkbox-cols",
+      "title": "checkbox: 複数行 2 列",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_checkbox`]]",
+        "tv": {
+          "tagreg_sel_checkbox": "@SELECT 'ab','cd' UNION ALL SELECT 'ef','gh'"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "ab cdef gh"
+      }
+    },
+    {
+      "name": "checkbox-empty",
+      "title": "checkbox: 0 行",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_checkbox`]]",
+        "tv": {
+          "tagreg_sel_checkbox": "@SELECT 'ab' FROM DUAL WHERE 0"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": ""
+      }
+    },
+    {
+      "name": "dropdown-one",
+      "title": "dropdown: 1 行 1 列",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_dropdown`]]",
+        "tv": {
+          "tagreg_sel_dropdown": "@SELECT 'ab<c>'"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "ab<c>"
+      }
+    },
+    {
+      "name": "dropdown-cols",
+      "title": "dropdown: 複数行 2 列",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_dropdown`]]",
+        "tv": {
+          "tagreg_sel_dropdown": "@SELECT 'ab','cd' UNION ALL SELECT 'ef','gh'"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "ab cd||ef gh"
+      }
+    },
+    {
+      "name": "dropdown-empty",
+      "title": "dropdown: 0 行",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_dropdown`]]",
+        "tv": {
+          "tagreg_sel_dropdown": "@SELECT 'ab' FROM DUAL WHERE 0"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": ""
+      }
+    },
+    {
+      "name": "listboxdelim-cols",
+      "title": "listboxdelim: 複数行 2 列",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_listboxdelim`]]",
+        "tv": {
+          "tagreg_sel_listboxdelim": "@SELECT 'ab','cd' UNION ALL SELECT 'ef','gh'"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "ab cd/ef gh"
+      }
+    },
+    {
+      "name": "customeval-rows",
+      "title": "custom_widget の @EVAL は問い合わせの結果を受け取る",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_customeval`]]",
+        "tv": {
+          "tagreg_sel_customeval": "@SELECT 'ab' UNION ALL SELECT 'cd'"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "2"
+      }
+    },
+    {
+      "name": "hyperlink-plain",
+      "title": "hyperlink: @ で始まらない URL だけの値",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_hyperlink`]]",
+        "tv": {
+          "tagreg_sel_hyperlink": "https://example.com/"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "<a href=\"https://example.com/\" title=\"https://example.com/\">https://example.com/</a>"
+      }
+    },
+    {
+      "name": "checkbox-mixed",
+      "title": "checkbox: 固定の値と @SELECT の結果が混ざる",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`1` &tv=`tagreg_sel_choices`]]",
+        "tv": {
+          "tagreg_sel_choices": "x||@SELECT 'ab','cd' UNION ALL SELECT 'ef','gh'||y"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "xab cdef ghy"
+      }
+    },
+    {
+      "name": "off-text",
+      "title": "text: enable_bindings が無効",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`0` &tv=`tagreg_sel_text`]]",
+        "tv": {
+          "tagreg_sel_text": "@SELECT 'ab','cd' UNION ALL SELECT 'ef','gh'"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "@Bindings is disabled."
+      }
+    },
+    {
+      "name": "off-string",
+      "title": "string: enable_bindings が無効",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`0` &tv=`tagreg_sel_string`]]",
+        "tv": {
+          "tagreg_sel_string": "@SELECT 'ab','cd' UNION ALL SELECT 'ef','gh'"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "@BINDINGS IS DISABLED."
+      }
+    },
+    {
+      "name": "off-listbox",
+      "title": "listbox: enable_bindings が無効",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`0` &tv=`tagreg_sel_listbox`]]",
+        "tv": {
+          "tagreg_sel_listbox": "@SELECT 'ab','cd' UNION ALL SELECT 'ef','gh'"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "@Bindings is disabled."
+      }
+    },
+    {
+      "name": "off-checkbox",
+      "title": "checkbox: enable_bindings が無効",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`0` &tv=`tagreg_sel_checkbox`]]",
+        "tv": {
+          "tagreg_sel_checkbox": "@SELECT 'ab','cd' UNION ALL SELECT 'ef','gh'"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "@Bindings is disabled."
+      }
+    },
+    {
+      "name": "off-datagrid",
+      "title": "datagrid: enable_bindings が無効",
+      "doc": {
+        "content": "[[tagreg_sel_bind? &on=`0` &tv=`tagreg_sel_datagrid`]]",
+        "tv": {
+          "tagreg_sel_datagrid": "@SELECT 'ab','cd' UNION ALL SELECT 'ef','gh'"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "<div class=\"gridwrap\"><div class=\"data-table\" data-table=\"tvtagreg_sel_datagrid\"><table><tbody>\n<tr><td>@Bindings is disabled.</td></tr>\n</tbody></table></div></div>"
+      }
+    }
+  ]
+}
