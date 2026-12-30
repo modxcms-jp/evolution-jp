@@ -78,5 +78,7 @@
 ## 復元で残すもの
 
 - 環境ごとの設定（`site_url`・`base_url`・`filemanager_path`・`rb_base_dir`・`fixed_site_url`）は、取り込み先の値を残す（`assets/docs/site-url.md`）
+- 適用済みのマイグレーションの記録（`migrations` の表）は、ダンプにあればダンプのものになる。ダンプに無く（1.2 系以前のダンプ）、戻したことで DB の `settings_version` が変わったときは、記録を空にする。次のアップデート（`php evo.php migrate` か管理画面）で、すべてのマイグレーションを最初から流す。`settings_version` が変わらなければ（同じバージョンのサイトで、表を選んで書き出したダンプなど）、今の記録を残す
+- ダンプに無い表は、そのまま残る
 - 最後にキャッシュを作り直す
 - 途中の文で失敗したときは、`UNLOCK TABLES` を送ってから（`mysqldump` 形式の `LOCK TABLES` が残ると、ほかの表を更新できない）設定だけ戻し、復元の前の控えの名前を知らせる

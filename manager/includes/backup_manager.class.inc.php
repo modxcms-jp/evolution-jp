@@ -3,6 +3,7 @@
 require_once __DIR__ . '/db_tables.class.inc.php';
 require_once __DIR__ . '/sql_dump.class.inc.php';
 require_once __DIR__ . '/snapshot_store.class.inc.php';
+require_once __DIR__ . '/migrator.class.inc.php';
 
 /**
  * スナップショットの作成と、ダンプの復元の手順を受け持つ。
@@ -245,6 +246,7 @@ class EvoBackupManager
         $this->store->prune();
 
         $keep = $this->getKeptSettings();
+        $version = self::settingsVersion();
         self::extendTimeLimit();
 
         foreach (EvoSqlDump::statements($stream) as $number => $statement) {
@@ -269,6 +271,10 @@ class EvoBackupManager
         }
         fclose($stream);
         db()->query('UNLOCK TABLES', false);
+
+        if (self::settingsVersion() !== $version) {
+            $this->forgetStaleMigrations($inspected['tables']);
+        }
 
         if (!$this->finish($keep)) {
             $result['error'] = 'system_settings is missing; cache was not rebuilt';
@@ -324,6 +330,28 @@ class EvoBackupManager
             }
         }
         return null;
+    }
+
+    // DB の settings_version。system_settings が無ければ ''
+    private static function settingsVersion(): string
+    {
+        return EvoDbTables::exists(EvoDbTables::name('system_settings')) ? (new EvoMigrator())->settingsVersion() : '';
+    }
+
+    /**
+     * ほかのバージョンのダンプに適用済みのマイグレーションの記録が無ければ（1.2 系以前のダンプ）、戻す前の DB の記録を消す。
+     * 残すと、戻した古い表が適用済みとみなされ、アップデートで新しい形にならない
+     */
+    private function forgetStaleMigrations(array $dumpedTables): void
+    {
+        $table = EvoDbTables::name('migrations');
+        if (in_array(strtolower($table), array_map('strtolower', $dumpedTables), true) || !EvoDbTables::exists($table)) {
+            return;
+        }
+        db()->run('DELETE FROM [+prefix+]migrations');
+        // SET AUTOCOMMIT=0 のダンプでも確定する
+        db()->query('COMMIT', false);
+        evo()->logEvent(0, 1, 'The restored dump has no migration records. Cleared the records so that the next update runs all migrations', 'Backup');
     }
 
     // system_settings が在るときだけ設定を戻してキャッシュを作り直す（無い DB では clearCache() が止まる）
