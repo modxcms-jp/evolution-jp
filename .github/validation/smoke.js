@@ -4601,7 +4601,7 @@ function updateRecord(tags) {
                 DELETE FROM ${t('site_plugins')} WHERE id=${limitedId}`);
             const rows = () => sql(`SELECT id, published, deleted, publishedby, editedby, editedon FROM ${t('site_content')}
                 WHERE id BETWEEN 98200 AND 98299 ORDER BY id`);
-            const state = id => sql(`SELECT published, deleted FROM ${t('site_content')} WHERE id=${id}`).replace('\t', ',');
+            const state = id => sql(`SELECT CONCAT(published, ',', deleted) FROM ${t('site_content')} WHERE id=${id}`);
             let token = {};
             const call = async (user, method, path) => {
                 const res = await fetch(`${config.base}/api/v1/manager/documents${path}`, { method, headers: { 'X-Api-Token': token[user] } });
