@@ -177,7 +177,7 @@ final class EvoApiManagerDocuments
         $error = self::templateError($fields)
             ?: self::addTmplvars($form, (int) $form['template'], $tvs, [])
             ?: self::valueError($fields, $tvs)
-            ?: self::publishConflict($fields, $form);
+            ?: self::publishConflict($fields + ['published' => '0'], $form);
         if ($error) {
             return $error;
         }
@@ -426,15 +426,15 @@ final class EvoApiManagerDocuments
     }
 
     /**
-     * 作成・更新の本文を読む。JSON のオブジェクトで、同じ名前の項目が重なっていないもの
+     * 作成・更新の本文を読む。JSON のオブジェクトであること
      *
      * @throws InvalidArgumentException 読めない
      */
     public static function parseBody(string $body): array
     {
         $data = json_decode($body, false, 8);
-        if (!$data instanceof stdClass || self::hasDuplicateKey($body)) {
-            throw new InvalidArgumentException('The request body must be a JSON object without duplicate names.');
+        if (!$data instanceof stdClass) {
+            throw new InvalidArgumentException('The request body must be a JSON object.');
         }
         return get_object_vars($data);
     }
@@ -489,7 +489,12 @@ final class EvoApiManagerDocuments
 
     private static function formValue(string $name, string $type, $value)
     {
-        if ($type === 'string' && is_string($value)) {
+        // contentType は公開側の Content-Type ヘッダーになるので、改行などがあるとページが 500 になる
+        if (
+            $type === 'string'
+            && is_string($value)
+            && ($name !== 'contentType' || !preg_match('/[[:cntrl:]]/', $value))
+        ) {
             return $value;
         }
         if ($type === 'type' && ($value === 'document' || $value === 'reference')) {
@@ -523,7 +528,8 @@ final class EvoApiManagerDocuments
         if (!is_string($value) || !preg_match($pattern, $value, $m) || !checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
             return null;
         }
-        $timestamp = (new DateTimeImmutable($value))->getTimestamp();
+        // 小数秒は使わないので除く（PHP 7.4 は 9 桁以上を読めず例外にする）
+        $timestamp = (new DateTimeImmutable(preg_replace('/\.\d+/', '', $value)))->getTimestamp();
         // 0 は「指定なし」なので、日時としては受けない
         return $timestamp > 0 && $timestamp <= self::INT_MAX ? $timestamp : null;
     }
@@ -541,30 +547,6 @@ final class EvoApiManagerDocuments
             }
         }
         return $tvs;
-    }
-
-    // 同じオブジェクトの中で同じ名前が 2 度現れるか（json_decode() は後の値を黙って使う）。$json は読める JSON
-    private static function hasDuplicateKey(string $json): bool
-    {
-        $names = [];
-        $offset = 0;
-        while (preg_match('/[{}]|"[^"\\\\]*+(?:\\\\.[^"\\\\]*+)*+"(\s*+:)?/s', $json, $m, PREG_OFFSET_CAPTURE, $offset)) {
-            $token = $m[0][0];
-            $offset = $m[0][1] + strlen($token);
-            if ($token === '{') {
-                $names[] = [];
-            } elseif ($token === '}') {
-                array_pop($names);
-            } elseif (isset($m[1])) {
-                $name = json_decode(substr($token, 0, -strlen($m[1][0])));
-                $depth = count($names) - 1;
-                if (isset($names[$depth][$name])) {
-                    return true;
-                }
-                $names[$depth][$name] = true;
-            }
-        }
-        return false;
     }
 
     private static function templateError(array $fields): ?array

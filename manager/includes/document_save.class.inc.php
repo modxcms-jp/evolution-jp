@@ -12,7 +12,8 @@ require_once __DIR__ . '/datauri_save.inc.php';
  *
  * update() の $sent は、一部の項目だけを変える呼び出し側（API）が渡す、送られた項目の名前（$form と同じ名前）。
  * $form には今の値に送られた値を重ねたものを渡す。書くのは、送られた項目、それと一緒に変わる項目（CHANGED_WITH）、
- * OnBeforeDocFormSave のプラグインが変えた項目だけで、エイリアスの重複は alias か parent を送ったときだけ確かめる。
+ * OnBeforeDocFormSave のプラグインが変えた項目だけで、エイリアスの重複は、alias を送ったか、
+ * 今のエイリアスがある文書の parent を送ったときだけ確かめる。
  * null なら全項目（画面）
  *
  * 返り値は ['id' => 文書の ID（作る前に止めたら 0）, 'values' => 保存に使った値（プラグインが変えた親・エイリアスを含む）,
@@ -123,7 +124,10 @@ final class EvoDocumentSave
         $form['id'] = (string)$id;
         $aliasOmitted = trim((string)($form['alias'] ?? '')) === ''
             && ($sent === null || in_array('alias', $sent, true));
-        [$values, $reason] = $sent !== null && !array_intersect(['alias', 'parent'], $sent)
+        // alias を送らず、移動もしないか今のエイリアスが空なら、エイリアスは決めない
+        [$values, $reason] = $sent !== null
+            && !in_array('alias', $sent, true)
+            && (!in_array('parent', $sent, true) || (string)($form['alias'] ?? '') === '')
             ? self::normalizeWithoutAlias($form)
             : evo()->doc->normalizeForSave($form, 'edit');
         $changeable = $sent === null ? null : self::changeableFields($sent);

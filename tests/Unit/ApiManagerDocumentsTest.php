@@ -47,14 +47,6 @@ final class ApiManagerDocumentsTest extends TestCase
         $this->assertSame(['fields' => [], 'tvs' => []], self::read('{}'));
     }
 
-    public function testSameNameInDifferentObjectsIsAccepted(): void
-    {
-        $values = self::read('{"content":"{\"content\":1,\"content\":2}","tvs":{"content":"}{"}}');
-
-        $this->assertSame('{"content":1,"content":2}', $values['fields']['content']);
-        $this->assertSame(['content' => '}{'], $values['tvs']);
-    }
-
     /** @dataProvider unreadableBodies */
     public function testBodyThatIsNotOneObjectIsRefused(string $body): void
     {
@@ -71,9 +63,6 @@ final class ApiManagerDocumentsTest extends TestCase
             'array' => ['[]'],
             'string' => ['"x"'],
             'null' => ['null'],
-            'duplicate name' => ['{"alias":"a","alias":"b"}'],
-            'duplicate name written with an escape' => ['{"alias":"a","\u0061lias":"b"}'],
-            'duplicate name in tvs' => ['{"tvs":{"a":"1","a":"2"}}'],
             'too deep' => ['{"tvs":{"a":[[[[[[[[1]]]]]]]]}}'],
             'not UTF-8' => ["{\"alias\":\"\xff\"}"],
             'lone surrogate' => ['{"alias":"\ud800"}'],
@@ -109,6 +98,7 @@ final class ApiManagerDocumentsTest extends TestCase
                 '0', '""', '"2030-01-01"', '"2030-01-01T09:00:00"', '"2030-02-30T09:00:00+09:00"',
                 '"2030-01-01T24:00:00+09:00"', '"1970-01-01T00:00:00Z"', '"2039-01-01T00:00:00Z"',
             ],
+            'contentType' => ['"text/html\\n"', '"text/html\\r\\nX-A: 1"', '"text\\u0000html"'],
             'tvs' => ['[]', 'null', '"x"'],
         ] as $name => $values) {
             foreach ($values as $value) {
@@ -123,7 +113,7 @@ final class ApiManagerDocumentsTest extends TestCase
 
     public function testDateWithZoneIsReadAsTimestamp(): void
     {
-        foreach (['"2030-01-01T00:00:00Z"', '"2030-01-01T09:00+0900"', '"2029-12-31T19:00:00.5-05:00"'] as $date) {
+        foreach (['"2030-01-01T00:00:00Z"', '"2030-01-01T09:00+0900"', '"2029-12-31T19:00:00.5-05:00"', '"2030-01-01T00:00:00.123456789012Z"'] as $date) {
             $this->assertSame('1893456000', self::read("{\"pub_date\":{$date}}")['fields']['pub_date'], $date);
         }
     }
