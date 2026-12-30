@@ -10,6 +10,8 @@ install/index.php
 install/instprocessor.php
 manager/includes/config_file.class.inc.php
 manager/includes/setup.class.inc.php
+manager/includes/element_body.class.inc.php
+manager/includes/setup/bundled_element_bodies.php
 manager/includes/install_log.class.inc.php
 manager/includes/install_preflight.class.inc.php
 manager/includes/setup/create_tables.sql
