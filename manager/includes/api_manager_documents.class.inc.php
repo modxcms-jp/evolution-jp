@@ -111,7 +111,7 @@ final class EvoApiManagerDocuments
         }
 
         if (in_array('url', $fields, true)) {
-            $row['url'] = evo()->makeUrl($docId, '', '', 'full');
+            $row = EvoApiDocuments::withUrls([$row])[0];
         }
         if (in_array('has_draft', $fields, true)) {
             $row = self::withDraftFlags([$row])[0];
