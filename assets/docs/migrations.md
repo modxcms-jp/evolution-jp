@@ -140,6 +140,7 @@ return static function (EvoMigrationHelper $m) {
 ### 決まり
 
 - **冪等に書く**: 何度流しても、1 回目のあとは何も変わらないようにする。`INFORMATION_SCHEMA`・`SHOW INDEX`・`IF NOT EXISTS` などの存在確認や、最終形との比較を省かない。Web のアップデーターでも CLI の `migrate` でも、あとの手順（`create_tables.sql`・utf8mb4 への変換など）が失敗すると、その回に流したマイグレーションも記録されず、次の実行で全部流し直されるため。
+- **どこで止まっても流し直せるように書く**: 時間切れや強制終了で、どの SQL の直後で止まってもよいようにする。「列を足せたときだけ値を入れる」のように、前の SQL の結果を次の SQL の実行の条件にしない（列だけができて、流し直しても値が入らない）。済んだかは DB の今の状態で決める。ロールの権限の列は `addRolePermissionColumn()` で足す（NULL 可で足し、NULL の行だけに値を入れてから `NOT NULL` にする）。
 - **表を作るのは `create_tables.sql` だけ**: マイグレーションは既にある表を変えるだけにする。表が無ければ何もしない。新しい表の定義が 1 か所で済み、ランナーが先に動いても問題にならない。表の名前を変えるときは、前の表を最終形にして改名する。新しい形に入らない行を残す表は、`CREATE TABLE … LIKE` で作ってよい（例: `20261230_200000_convert_site_revision_to_site_drafts.php`）。
 - **同じ変更を両方に書く**: 列や索引を変えるときは、マイグレーション（既存のサイトを上げる）と `create_tables.sql`（新規インストール）の両方に同じ変更を入れる。上げたあとの DB と新規インストールの DB が同じ形になることが、この仕組みの前提。
 - **ゴミ箱の行も直す**: エレメントのゴミ箱（`element_trash`・`element_trash_relations`）は、元の行と関連の行を JSON で持つ。戻すときは今ある列だけを書き、増えた列は既定値になる。エレメントの表と関連の表の、列や表の名前・値の意味を変えるマイグレーションは、ゴミ箱の行も同じように直す。
@@ -162,7 +163,7 @@ SQL の値は、実行の直前に `db()->escape()` か `(int)` で安全化す�
 | --- | --- |
 | 実行 | `exec($sql, $summary = null)`（失敗で例外。`$summary` を渡すと SQL の代わりにそれをログと例外に出す。値を含む SQL に使う）、`rows($sql, $summary = null)`、`table($name)`（接頭辞つきの表名） |
 | 存在確認 | `tableExists`・`columnExists`・`column`・`index`・`indexExists`・`indexColumns`・`primaryKey` |
-| 列・索引 | `addColumn`（足したら true）、`modifyColumn`（最終形と違うときだけ変える）、`syncPrimaryKey`、`addIndex`、`dropIndexIfExists`・`dropColumnIfExists`・`dropTableIfExists` |
+| 列・索引 | `addColumn`（足したら true）、`addRolePermissionColumn($column, $after, $value)`（ロールの権限の列を足し、今あるロールに `$value` の値を入れる。列が `NOT NULL` なら何もしない）、`modifyColumn`（最終形と違うときだけ変える）、`syncPrimaryKey`、`addIndex`、`dropIndexIfExists`・`dropColumnIfExists`・`dropTableIfExists` |
 | 文字セット | `tableCharsetQuery($where)`（静的。表の名前・照合順序・文字セットを引く SELECT）、`tableCollation`（表の文字セットと照合順序。表が無ければ null、表があるのに文字セットを求められなければ例外）、`matchTableCollation($table, $source)`（`$source` の表にそろえる。変えたら true） |
 | データ | `removeDuplicates($table, $keyColumns, $keepRule)`（主キー・UNIQUE を付ける前に重複行を消す） |
 | ファイル | `removeRetiredFiles($group)`（配布から外したファイルを消す。一覧は `EvoRetiredFiles::groups()`。消せなければ警告のログを残し、残っているあいだは設定の確認の画面も知らせる） |
