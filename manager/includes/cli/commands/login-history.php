@@ -50,15 +50,6 @@ if (!$rows) {
     exit(0);
 }
 
-// 端末を乱さないよう、制御文字（C0・C1）と双方向の制御文字は ? に置き換える
-$printable = static function ($value) {
-    return preg_replace(
-        '/[\x00-\x1F\x7F\x{0080}-\x{009F}\x{200E}\x{200F}\x{202A}-\x{202E}\x{2066}-\x{2069}]/u',
-        '?',
-        mb_scrub((string) $value, 'UTF-8')
-    );
-};
-
 foreach ($rows as $row) {
     if ($json) {
         cli_out(json_encode($row, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE));
@@ -71,8 +62,8 @@ foreach ($rows as $row) {
         $row['result'],
         $row['reason'],
         $row['ip'] !== '' ? $row['ip'] : '-',
-        $printable($row['username']),
+        cli_printable($row['username']),
         (int) $row['internalKey'],
-        $printable($row['user_agent'])
+        cli_printable($row['user_agent'])
     ));
 }

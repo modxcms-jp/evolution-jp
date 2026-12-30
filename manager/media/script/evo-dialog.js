@@ -9,7 +9,7 @@
  * - 新しいダイアログを開くと、開いているダイアログは閉じる（コールバックは呼ばない）
  * - 見出しの帯の右に × を出す（Esc と同じ扱い）。title が空文字のときは帯ごと出さない
  * - 4 つ目の引数 options（jquery.alerts には無い）: { icon: 'warning' } でメッセージの左に警告アイコンを出す。
- *   okLabel で、そのダイアログだけ OK ボタンの文言を変える。
+ *   okLabel・cancelLabel で、そのダイアログだけボタンの文言を変える。
  *   node（要素）を渡すと、message の代わりにその要素をそのまま本文に入れる（HTML として解釈させたくない文字列は、
  *   呼び出し側が textContent で作った要素で渡す）。wide: true で幅を広げる（長い行の中身を見せるとき）
  * ボタンの文言は EvoDialog.okLabel / EvoDialog.cancelLabel、× の読み上げは EvoDialog.closeLabel で変えられる（header.inc.php が言語に合わせる）
@@ -57,6 +57,7 @@
         + '.evo-dialog-buttons button.evo-dialog-ok{border-color:var(--color-primary,#375665);background:var(--color-primary,#375665);color:var(--color-text-inverse,#fff)}'
         // 開いたときにフォーカスを当てるので、そのままだとブラウザが枠を出すことがある。
         // 枠は、ダイアログの中で Tab を押してボタンを移り始めたとき（evo-dialog-keyboard）だけ出す
+        + '.evo-dialog-buttons button:disabled{opacity:.5;cursor:default}'
         + '.evo-dialog-buttons button:focus{outline:none}'
         + '.evo-dialog-keyboard .evo-dialog-buttons button:focus-visible{outline:2px solid var(--color-primary,#375665);outline-offset:2px}';
 
@@ -198,7 +199,7 @@
         buttons.append(ok);
         let cancel = null;
         if (type !== 'alert') {
-            cancel = button(EvoDialog.cancelLabel, 'evo-dialog-cancel');
+            cancel = button(options.cancelLabel || EvoDialog.cancelLabel, 'evo-dialog-cancel');
             buttons.append(cancel);
         }
         dialog.append(buttons);
@@ -286,8 +287,8 @@
         alert: function (message, title, callback, options) {
             show('alert', message, title === undefined || title === null ? 'Alert' : title, null, callback, options);
         },
-        confirm: function (message, title, callback) {
-            show('confirm', message, title === undefined || title === null ? 'Confirm' : title, null, callback);
+        confirm: function (message, title, callback, options) {
+            show('confirm', message, title === undefined || title === null ? 'Confirm' : title, null, callback, options);
         },
         prompt: function (message, value, title, callback) {
             show('prompt', message, title === undefined || title === null ? 'Prompt' : title, value, callback);

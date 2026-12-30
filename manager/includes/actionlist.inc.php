@@ -134,6 +134,7 @@ $GLOBALS['action_list'] = [
     '152' => 'Issuing or revoking an API token',
     '153' => 'Switching the code of a bundled element',
     '154' => 'Viewing resource revisions',
+    '155' => 'Restoring or deleting resource revisions',
 
     '300' => 'Create Template Variable',
     '301' => 'Edit Template Variable',

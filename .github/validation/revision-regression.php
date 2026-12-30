@@ -133,6 +133,127 @@ try {
     evo()->doc->purge([REV_ID, REV_OTHER]);
     $check('完全に削除すると、その文書の履歴だけが消える', [$history(), count($history(REV_OTHER))], [[], 2]);
 
+    // 復元。$restore は、戻す項目を省くと戻せるすべて。返り値は理由のコード
+    $value = function (string $column) {
+        return db()->table('site_content')->where('id', REV_ID)->value($column);
+    };
+    $tv = function (int $id = REV_ID) {
+        return db()->table('site_tmplvar_contentvalues')->where('contentid', REV_ID)->where('tmplvarid', $id)->first(['value'])['value'] ?? null;
+    };
+    $revision = function (int $index) {
+        return (int)array_reverse(EvoRevisionStore::all('document', REV_ID))[$index]['id'];
+    };
+    $keys = function (int $id) {
+        return EvoDocumentRevision::restorableKeys(REV_ID, EvoRevisionStore::decode(EvoRevisionStore::find($id)['content']), EvoDocumentContent::read(REV_ID));
+    };
+    $restore = function (int $id, ?array $fields = null, ?string $hash = null) use ($keys) {
+        return EvoDocumentRevision::restore($id, $fields ?? $keys($id), $hash ?? EvoDocumentRevision::hash(EvoDocumentContent::read(REV_ID)), 5)['code'] ?? '';
+    };
+    $prepare = function () use ($create, $set) {
+        $create();
+        evo()->config['revision_keep'] = 20;
+        EvoDocumentRevision::before(REV_ID);
+        db()->run('INSERT INTO [+prefix+]site_tmplvar_contentvalues (tmplvarid, contentid, value) VALUES (?, ?, ?)', [REV_ID, REV_ID, 'new tv']);
+        $set(['pagetitle' => 'after', 'content' => 'new body', 'alias' => 'after-alias', 'published' => 0]);
+        EvoDocumentRevision::after(REV_ID, 'edit', 3);
+    };
+    $prepare();
+    $result = $restore($revision(0), ['pagetitle']);
+    $check('題名だけを選ぶと、題名だけが戻る', [$result, $value('pagetitle'), $value('content'), $tv()], ['', 'before', 'new body', 'new tv']);
+    $result = $restore($revision(0));
+    $check('すべてを戻すと、既定値だった TV は行が無くなり、エイリアスと公開の状態は変わらない', [$result, $value('content'), $tv(), $value('alias'), (int)$value('published')], ['', 'body', null, 'after-alias', 0]);
+    $latest = EvoRevisionStore::latest('document', REV_ID);
+    $check('復元は restore として残り、元の記録を指す', [$latest['source'], (int)$latest['createdby'], (int)$latest['restored_from']], ['restore', 5, $revision(0)]);
+    $result = $restore($revision(1));
+    $check('復元の前の記録を選んで、もう一度戻せる', [$result, $value('pagetitle'), $value('content'), $tv()], ['', 'after', 'new body', 'new tv']);
+
+    $prepare();
+    db()->run('INSERT INTO [+prefix+]site_tmplvar_templates (tmplvarid, templateid) VALUES (?, ?)', [REV_OTHER, REV_ID]);
+    db()->run('INSERT INTO [+prefix+]site_tmplvar_contentvalues (tmplvarid, contentid, value) VALUES (?, ?, ?)', [REV_OTHER, REV_ID, 'assigned later']);
+    $result = $restore($revision(0));
+    $check('記録したあとに割り当てた TV の値は、復元しても変わらない', [$result, $tv(REV_OTHER), $tv()], ['', 'assigned later', null]);
+    $check('戻せない項目と、空の選択は断る', [$restore($revision(1), ['template']), $restore($revision(1), ['tv' . REV_OTHER]), $restore($revision(1), [])], ['invalid_fields', 'invalid_fields', 'invalid_fields']);
+
+    $prepare();
+    $edit(['content' => '<p>html body</p>', 'pagetitle' => 'page']);
+    $edit(['type' => 'reference', 'content' => 'https://example.com/', 'pagetitle' => 'link']);
+    $result = [$restore($revision(2)), $restore($revision(2), ['content'])];
+    $check('ウェブリンクに変えたあとは、HTML の本文を戻さない', [$result, $value('pagetitle'), $value('content')], [['', 'invalid_fields'], 'page', 'https://example.com/']);
+
+    // テンプレートを変えたあと。両方のテンプレートにある TV だけが戻る
+    $prepare();
+    db()->run('INSERT INTO [+prefix+]site_tmplvar_templates (tmplvarid, templateid) VALUES (?, ?)', [REV_OTHER, REV_ID]);
+    db()->run('INSERT INTO [+prefix+]site_tmplvar_contentvalues (tmplvarid, contentid, value) VALUES (?, ?, ?)', [REV_OTHER, REV_ID, 'other tv']);
+    EvoDocumentRevision::before(REV_ID);
+    db()->run('INSERT INTO [+prefix+]site_tmplvar_templates (tmplvarid, templateid) VALUES (?, ?)', [REV_OTHER, REV_OTHER]);
+    db()->run('DELETE FROM [+prefix+]site_tmplvar_contentvalues WHERE contentid=?', [REV_ID]);
+    $edit(['template' => REV_OTHER, 'pagetitle' => 'moved']);
+    $result = $restore($revision(2));
+    $check('テンプレートを変えたあとは、両方のテンプレートにある TV だけが戻る', [$result, (int)$value('template'), $value('pagetitle'), $tv(), $tv(REV_OTHER)], ['', REV_OTHER, 'after', null, 'other tv']);
+
+    $prepare();
+    $hash = EvoDocumentRevision::hash(EvoDocumentContent::read(REV_ID));
+    $set(['content' => 'changed by another user']);
+    $before = $history();
+    $check('画面を開いたあとに内容が変わっていたら、断って何も変えない', [$restore($revision(0), ['pagetitle'], $hash), $value('pagetitle'), $value('content'), $history() === $before], ['changed', 'after', 'changed by another user', true]);
+    $result = $restore($revision(0), ['content']);
+    $check('記録していない今の内容は、復元の前に残す', [$result, array_slice($history(), -2)], ['', ['external:0:after', 'restore:5:after']]);
+
+    // イベント。プラグインが変えた値は、中身の範囲だけを使う
+    $prepare();
+    $events = evo()->pluginEvent;
+    $cache = evo()->pluginCache;
+    $code = 'global $revisionEvents; $revisionEvents[] = $modx->event->name . ":" . $mode . ":" . $id;'
+        . ' if ($modx->event->name === "OnBeforeDocFormSave") { $modx->event->params["doc_vars"]["longtitle"] = "by plugin"; }';
+    evo()->pluginEvent = ['OnBeforeDocFormSave' => ['revision_regression'], 'OnDocFormSave' => ['revision_regression']];
+    evo()->pluginCache = ['revision_regression' => $code, 'revision_regressionProps' => ''];
+    $GLOBALS['revisionEvents'] = [];
+    $refused = [$restore($revision(0), ['pagetitle'], 'old hash'), $GLOBALS['revisionEvents']];
+    $result = $restore($revision(0), ['pagetitle']);
+    evo()->pluginEvent = $events;
+    evo()->pluginCache = $cache;
+    $check('断るときはイベントを出さず、復元では前後に 1 回ずつ出す', [$refused, $result, $GLOBALS['revisionEvents']], [['changed', []], '', ['OnBeforeDocFormSave:upd:' . REV_ID, 'OnDocFormSave:upd:' . REV_ID]]);
+
+    // 途中で失敗したとき
+    foreach (['site_tmplvar_contentvalues' => 'NEW.contentid', 'site_revisions' => 'NEW.target_id'] as $table => $column) {
+        $prepare();
+        $restore($revision(0));
+        $before = $history();
+        db()->query(sprintf(
+            "CREATE TRIGGER revision_regression_reject BEFORE INSERT ON %s FOR EACH ROW
+            BEGIN IF %s=%d THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='rejected by the test'; END IF; END",
+            evo()->getFullTableName($table),
+            $column,
+            REV_ID
+        ));
+        evo()->error_reporting = 0;
+        $result = $restore($revision(1));
+        evo()->error_reporting = 1;
+        $check("{$table} に書けないと、文書も TV も履歴も復元の前のまま", [$result, $value('pagetitle'), $value('content'), $tv(), $history() === $before], ['failed', 'before', 'body', null, true]);
+    }
+
+    // 件数の上限
+    $prepare();
+    evo()->config['revision_keep'] = 1;
+    $first = $restore($revision(0));
+    $second = $restore($revision(0));
+    $check('過去 1 件の設定でも、復元して、その復元を取り消せる', [$first, $second, $value('pagetitle')], ['', '', 'after']);
+    evo()->config['revision_keep'] = 0;
+    $check('記録しない設定では復元できない', [$restore($revision(0)), $value('pagetitle')], ['disabled', 'after']);
+
+    // 履歴の削除
+    $check('今の内容と同じ最新の 1 件は消せない', [EvoDocumentRevision::delete(REV_ID, $revision(1)), count($history())], [0, 2]);
+    $set(['content' => 'personal data removed']);
+    $check('記録しない設定で、ページから消した内容は、最新の記録も含めてすべて消せる', [EvoDocumentRevision::delete(REV_ID), $history()], [2, []]);
+    evo()->config['revision_keep'] = 20;
+    $prepare();
+    $edit(['pagetitle' => 'third']);
+    $count = EvoDocumentRevision::delete(REV_ID, $revision(1));
+    $result = $restore($revision(0));
+    $check('途中の 1 件を消しても、ほかの記録へ戻せる', [$count, $result, $value('pagetitle')], [1, '', 'before']);
+    $count = EvoDocumentRevision::delete(REV_ID);
+    $check('すべて消すと、今の内容の 1 件だけが残る', [$count, $history()], [2, ['restore:5:before']]);
+
     // 履歴を書けないとき
     foreach ([1, 0] as $reporting) {
         $create();

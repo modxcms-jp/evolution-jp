@@ -31,6 +31,10 @@
         background: var(--color-success-bg, #edffee);
     }
 
+    .revision-delete-all {
+        margin-top: var(--space-3, 12px);
+    }
+
     /* 狭い幅のカードでは、操作をいつも最後の段に置く */
     #mainPane.is-narrow [data-table="document-revisions"] td:has(> [data-revision-compare]) {
         flex: 1 0 100%;
@@ -98,6 +102,10 @@
     .revision-item-head h4 {
         margin: 0;
         font-size: var(--font-size-base, 12px);
+    }
+
+    .revision-item-head h4 label {
+        cursor: pointer;
     }
 
     .revision-item-note {

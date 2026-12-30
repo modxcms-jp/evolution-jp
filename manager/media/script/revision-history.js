@@ -1,6 +1,7 @@
 /**
  * 「変更履歴」のタブ。中身（data-revision-history 属性の URL、a=154）は、タブが初めて見えたときに読む。
- * 行の「比較」は、画面を移らずに EvoDialog で開く。ダイアログはフォームの外にあるので、中の欄は保存にも未保存の判定にも入らない。
+ * 行の「比較」と「復元」は、画面を移らずに EvoDialog で開く。復元と削除は a=155 へ送る（ボタンが出るのは編集画面だけ）。
+ * ダイアログはフォームの外にあるので、中の欄は保存にも未保存の判定にも入らない。
  */
 (function () {
     'use strict';
@@ -59,7 +60,34 @@
             });
         }
 
-        function compare(id, withWhat) {
+        // 復元と削除。断られたら理由を出し、画面はそのまま残す
+        function send(data, done) {
+            Evo.post('index.php', Object.assign({ a: 155, id: host.dataset.document }, data)).then(response => response.json()).then(function (result) {
+                if (result.ok) {
+                    done(result);
+                } else {
+                    EvoDialog.alert(Evo.escapeHtml(result.message), '');
+                }
+            }).catch(() => EvoDialog.alert(Evo.escapeHtml(text.failed), ''));
+        }
+
+        function confirmDelete(message, rev) {
+            EvoDialog.confirm(Evo.escapeHtml(message + '\n' + text.deleteNote), '', function (ok) {
+                if (!ok) {
+                    return;
+                }
+                send({ op: 'delete', rev: rev }, function (result) {
+                    EvoNotice.show(result.message);
+                    document.querySelector('.revision-count').textContent = result.remaining;
+                    loadList();
+                });
+            });
+        }
+
+        // withWhat が restore なら、戻す項目を選ぶ復元のダイアログ。ほかは比較のダイアログ
+        function open(id, withWhat) {
+            const restoring = withWhat === 'restore';
+            let shown = null;
             const box = el('div', 'revision-compare');
             box.tabIndex = -1;
             let latest = 0;
@@ -75,7 +103,29 @@
                 return node;
             }
 
+            const okButton = () => box.closest('dialog').querySelector('.evo-dialog-ok');
+            const checked = () => [...box.querySelectorAll('.revision-pick:checked')].map(input => input.value);
+
+            // 項目の見出しを、戻すかどうかのチェックにする
+            function addPicks(items) {
+                items.forEach(function (item) {
+                    const section = box.querySelector('.revision-item[data-key="' + item.key + '"]');
+                    if (!item.restorable) {
+                        section.querySelector('.revision-item-head').after(el('p', 'revision-item-note', text.notRestorable));
+                        return;
+                    }
+                    const input = el('input', 'revision-pick');
+                    input.type = 'checkbox';
+                    input.value = item.key;
+                    input.checked = true;
+                    const label = el('label');
+                    label.append(input, ' ' + item.label);
+                    section.querySelector('h4').replaceChildren(label);
+                });
+            }
+
             function draw(data) {
+                shown = data;
                 const head = el('div', 'revision-head');
                 const date = el('h3', '', data.date);
                 if (data.isCurrent) {
@@ -93,9 +143,14 @@
                 modes.append(nav);
                 const source = el('p', '', data.source + ' / ' + text.user + ': ');
                 source.append(el('strong', '', data.user));
-                head.append(date, source, modes);
-                if (window.documentDirty && data.with === 'current') {
-                    head.append(el('p', 'warning', text.unsaved));
+                head.append(date, source);
+                if (restoring) {
+                    head.append(el('p', '', text.restoreNote));
+                } else {
+                    head.append(modes);
+                }
+                if (window.documentDirty && data.with !== 'previous') {
+                    head.append(el('p', 'warning', restoring ? text.restoreUnsaved : text.unsaved));
                 }
                 box.replaceChildren(head);
                 if (data.items.length) {
@@ -111,6 +166,19 @@
                     box.append(el('p', '', text.deletedTmplvar));
                 }
                 EvoRevisionDiff.render(box, data.items, Object.assign({}, text, { before: data.sides[0], after: data.sides[1] }));
+                if (restoring) {
+                    addPicks(data.items);
+                    okButton().disabled = !checked().length;
+                    return;
+                }
+                okButton().hidden = !data.canRestore || data.isCurrent;
+                // 今の内容と同じ最新の記録は消せない
+                if (data.canDelete && !(data.isCurrent && !data.newer)) {
+                    const remove = el('button', 'evo-link-button', text.delete);
+                    remove.type = 'button';
+                    remove.addEventListener('click', () => confirmDelete(text.deleteConfirm, data.id));
+                    box.append(remove);
+                }
             }
 
             function show(id, withWhat) {
@@ -125,6 +193,8 @@
                     }
                 }).catch(function (e) {
                     if (turn === latest) {
+                        shown = null;
+                        okButton()[restoring ? 'disabled' : 'hidden'] = true;
                         box.replaceChildren(el('p', 'warning', e.message || text.failed));
                     }
                 }).finally(function () {
@@ -138,14 +208,46 @@
             }
 
             box.append(el('p', '', text.loading));
-            EvoDialog.alert('', text.title, null, { node: box, wide: true, okLabel: text.close });
+            EvoDialog.confirm('', restoring ? text.restoreTitle : text.title, function (ok) {
+                if (!ok || !shown) {
+                    return;
+                }
+                if (!restoring) {
+                    open(shown.id, 'restore');
+                    return;
+                }
+                send({ op: 'restore', rev: shown.id, hash: shown.hash, fields: checked() }, function (result) {
+                    EvoShell.go(result.url, { discard: true });
+                });
+            }, {
+                node: box,
+                wide: true,
+                okLabel: restoring ? text.restoreSelected : text.restore,
+                cancelLabel: restoring ? undefined : text.close
+            });
+            // 読み終えて、復元できると分かるまでは押せない
+            if (restoring) {
+                okButton().disabled = true;
+                box.addEventListener('change', function () {
+                    okButton().disabled = !checked().length;
+                });
+            } else {
+                okButton().hidden = true;
+            }
             show(id, withWhat);
         }
 
         host.addEventListener('click', function (e) {
-            const button = e.target.closest('[data-revision-compare]');
-            if (button) {
-                compare(button.dataset.revisionCompare, button.dataset.with);
+            const button = e.target.closest('button');
+            if (!button) {
+                return;
+            }
+            if (button.dataset.revisionCompare) {
+                open(button.dataset.revisionCompare, button.dataset.with);
+            } else if (button.dataset.revisionRestore) {
+                open(button.dataset.revisionRestore, 'restore');
+            } else if ('revisionDeleteAll' in button.dataset) {
+                confirmDelete(text.deleteAllConfirm, 0);
             }
         });
 

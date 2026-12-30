@@ -6,6 +6,8 @@ const { execFileSync } = require('child_process');
 const { config, sql, passwordHash, appExec, refreshCache, login } = require('./lib');
 
 const t = name => config.tablePrefix + name;
+// 文書の項目の値。日本語が、mysql コマンドの既定の文字コードで化けないように HEX で受け取る
+const field = (id, name) => Buffer.from(sql(`SELECT HEX(${name}) FROM ${t('site_content')} WHERE id=${id}`), 'hex').toString();
 
 async function checkRevisions(browser, check) {
     const regression = (() => {
@@ -135,7 +137,7 @@ async function checkScreen(browser, page, check, id, edit) {
         check('変更履歴の比較: HTML は変わった行を削除・追加の順に並べ、変わった語に印を付ける',
             lines.length === 2 && lines[0][0] === 'del' && lines[0][1] === '<p>受付は月曜日です。</p>' && lines[1][0] === 'ins' && lines[1][1].startsWith('<p>受付は火曜日です。</p>')
             && lines[0][2] === '月' && lines[1][2].startsWith('火|<script>'), JSON.stringify(lines));
-        await page.click('.evo-dialog-ok');
+        await page.click('.evo-dialog-cancel');
         await compare(1);
         const unsaved = await page.textContent('.revision-compare');
         await page.keyboard.press('Escape');
@@ -161,8 +163,11 @@ async function checkScreen(browser, page, check, id, edit) {
         await page.goto(`${config.manager}index.php?a=3&id=${id}`);
         await openTab(page);
         await compare(0);
-        check('変更履歴のタブ: リソース情報でも、一覧と比較が開く', await page.locator('.revision-item').count() > 0);
+        check('変更履歴のタブ: リソース情報でも、一覧と比較が開く', await page.locator('.revision-item').count() > 0
+            && await page.locator('[data-revision-restore], [data-revision-delete-all]').count() === 0 && await page.isHidden('.evo-dialog-ok'));
         await page.keyboard.press('Escape');
+
+        await checkRestore(page, check, id, tvs, { editUrl, openTab, compare, count });
 
         await edit({ ta: '' });
         const emptied = await page.evaluate(async url => (await fetch(url)).text(), screen);
@@ -188,6 +193,18 @@ async function checkScreen(browser, page, check, id, edit) {
         const seen = [await read(screen), await read(`${screen}&rev=${latest}&with=previous`), await read(`${config.manager}index.php?a=27&id=${id}`)];
         check('変更履歴の権限: 変えられない TV は、名前も値も出さない',
             seen[0].includes('smokeRevOpenCaption') && seen[1].includes('smokeOpenValue') && !/smokeRevSecret|smokeSecretValue/.test(seen.join('')));
+        const forge = data => editor.evaluate(async data => (await Evo.post('index.php', data)).text(), { a: 155, id, ...data });
+        const contentBefore = field(id, 'CONCAT(pagetitle, content)');
+        const refused = [await forge({ op: 'restore', rev: latest, hash: 'x', fields: ['content'] }), await forge({ op: 'delete', rev: 0 })];
+        check('変更履歴の権限: 保存できない利用者には復元と削除を出さず、送っても断る',
+            !/data-revision-(restore|delete)/.test(await read(`${screen}&edit=1`)) && refused.every(html => !html.includes('"ok":true'))
+            && count() === before && field(id, 'CONCAT(pagetitle, content)') === contentBefore, JSON.stringify(refused).slice(0, 300));
+        sql(`UPDATE ${t('user_roles')} SET edit_document=1, save_document=1 WHERE id=${userId}`);
+        const secret = sql(`SELECT id FROM ${t('site_revisions')} WHERE type='document' AND target_id=${id} AND content NOT LIKE '%smokeSecretValue%' ORDER BY id LIMIT 1`);
+        const hash = JSON.parse(await read(`${screen}&rev=${secret}`)).hash;
+        const partly = await forge({ op: 'restore', rev: secret, hash, fields: [`tv${tvs[1]}`] });
+        check('変更履歴の権限: 変えられない TV は、送っても戻さない',
+            partly.includes('"ok":false') && sql(`SELECT value FROM ${t('site_tmplvar_contentvalues')} WHERE contentid=${id} AND tmplvarid=${tvs[1]}`) === 'smokeSecretValue', partly.slice(0, 200));
         sql(`UPDATE ${t('site_content')} SET privatemgr=1 WHERE id=${id}`);
         const denied = [await read(screen), await read(`${screen}&rev=${latest}`)];
         check('変更履歴の権限: 開けない文書の履歴は断る', denied.every(html => !/document-revisions|"items"|smokeOpenValue/.test(html)));
@@ -209,6 +226,86 @@ async function checkScreen(browser, page, check, id, edit) {
         }
         await page.setViewportSize({ width: 1280, height: 900 });
     }
+}
+
+// 復元と削除（編集画面のタブ。処理は a=155）
+async function checkRestore(page, check, id, tvs, { editUrl, openTab, compare, count }) {
+    const latest = () => sql(`SELECT CONCAT(source, ':', restored_from) FROM ${t('site_revisions')} WHERE type='document' AND target_id=${id} ORDER BY id DESC LIMIT 1`);
+    const ok = '.evo-dialog-ok';
+    const openRestore = async () => {
+        await page.goto(editUrl);
+        await openTab(page);
+        await page.locator('[data-revision-restore]').first().click();
+        await page.waitForSelector('.revision-pick');
+    };
+    const message = async () => {
+        await page.waitForSelector('.evo-dialog-alert');
+        const text = await page.textContent('.evo-dialog-message');
+        await page.click(ok);
+        return text;
+    };
+
+    // 比較のダイアログから進む。入力中なら警告し、選んだ項目だけを戻す
+    await page.goto(editUrl);
+    await openTab(page);
+    await page.evaluate(() => { document.forms.mutate.elements.pagetitle.value = 'smoke typing'; window.documentDirty = true; });
+    await compare(1);
+    const rev = await page.locator('[data-revision-restore]').first().getAttribute('data-revision-restore');
+    await page.click(ok);
+    await page.waitForSelector('.revision-pick');
+    const dialog = await page.textContent('.revision-compare');
+    const marks = await page.$$eval('.revision-item[data-key="content"] :is(ins, del)', els => els.map(el => el.localName + ':' + el.textContent));
+    check('変更履歴の復元: 戻る向きで違いを出し、入力中の内容が失われることを知らせる',
+        dialog.includes('保存していない編集内容があります') && marks.includes('del:火') && marks.includes('ins:月'), JSON.stringify(marks));
+    for (const input of await page.$$('.revision-pick')) {
+        await input.uncheck();
+    }
+    const disabled = await page.isDisabled(ok);
+    await page.check('.revision-pick[value="content"]');
+    await page.click(ok);
+    await page.waitForFunction(() => document.body.textContent.includes('過去の内容に復元しました'));
+    await page.waitForSelector('[data-table="document-revisions"]', { state: 'visible' });
+    check('変更履歴の復元: 選んだ項目だけが戻り、編集画面を読み直して「変更履歴」のタブに戻る',
+        disabled && field(id, 'content') === '<p>受付は月曜日です。</p>' && latest() === `restore:${rev}`
+        && sql(`SELECT value FROM ${t('site_tmplvar_contentvalues')} WHERE contentid=${id} AND tmplvarid=${tvs[0]}`) === 'smokeOpenValue'
+        && await page.inputValue('[name="pagetitle"]') === 'smoke revision 4' && await page.evaluate(() => !window.documentDirty)
+        && (await page.textContent('[data-table="document-revisions"]')).includes('復元（'), latest());
+
+    // 直前の内容へ戻す（復元の取り消し）
+    await openRestore();
+    await page.click(ok);
+    await page.waitForFunction(() => document.body.textContent.includes('過去の内容に復元しました'));
+    check('変更履歴の復元: 復元を、もう一度の復元で取り消せる', field(id, 'content').startsWith('<p>受付は火曜日です。</p>'));
+
+    // 開いたあとに変わった・ほかの人が編集中
+    await openRestore();
+    const rows = count();
+    sql(`UPDATE ${t('site_content')} SET longtitle='smoke other user' WHERE id=${id}`);
+    await page.click(ok);
+    const changed = await message();
+    sql(`UPDATE ${t('site_content')} SET longtitle='' WHERE id=${id}`);
+    await openRestore();
+    sql(`REPLACE INTO ${t('active_users')} (internalKey, username, lasthit, id, action, ip) VALUES (99903, 'smoke-locker', UNIX_TIMESTAMP(), '${id}', '27', '127.0.0.1')`);
+    await page.click(ok);
+    const locked = await message();
+    sql(`DELETE FROM ${t('active_users')} WHERE internalKey=99903`);
+    check('変更履歴の復元: 開いたあとに変わった・ほかの人が編集中なら断り、何も変えない',
+        changed.includes('画面を開いたあとに内容が変わった') && locked.includes('smoke-locker') && count() === rows && field(id, 'content').includes('火曜日'), JSON.stringify([changed, locked]));
+
+    const refused = await page.evaluate(async id => [
+        (await fetch('index.php', { method: 'POST', headers: { 'X-CSRF-Token': 'x' }, body: new URLSearchParams({ a: 155, id, op: 'delete' }) })).status,
+        (await fetch(`index.php?a=155&id=${id}&op=delete`)).status,
+    ], id);
+    check('変更履歴の削除: CSRF のトークンが違う送信と GET は断る', refused.join() === '403,405' && count() === rows, refused.join());
+
+    // 削除
+    await page.goto(editUrl);
+    await openTab(page);
+    await compare(1);
+    await page.click('.revision-compare > .evo-link-button');
+    await page.click(ok);
+    await page.waitForFunction(count => document.querySelector('.revision-count').textContent === String(count), rows - 1);
+    check('変更履歴の削除: 比較のダイアログから 1 件だけ消え、件数も変わる', count() === String(rows - 1), `${rows} -> ${count()}`);
 }
 
 module.exports = { checkRevisions };
