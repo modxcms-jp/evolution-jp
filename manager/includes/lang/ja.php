@@ -1104,7 +1104,6 @@ return [
     "command_palette_none" => '見つかりません。',
     "command_palette_failed" => '候補を読み込めませんでした。',
     "site" => 'メイン',
-    "site_schedule" => '公開状態の一覧',
     "sitename_message" => 'サイト名です。title要素で [*pagetitle*] と組み合わせるなどして使います。<br />コンフィグ変数： [(site_name)]',
     "sitename_title" => 'サイト名',
     "site_slogan_message" => 'サイトの説明を入力してください。コンフィグ変数： [(site_slogan)]',
@@ -1480,9 +1479,6 @@ return [
     'a17_error_reporting_opt2' => 'E_NOTICE 以外のすべてのエラーを検出',
     'a17_error_reporting_opt99' => 'すべて検出する',
     'element_error_reporting_inherit' => 'システム設定を継承',
-
-    "role_site_schedule" => '公開状態の一覧',
-
 
     "a17_image_limit_width_title" => '画像の横幅の最大値',
     "a17_image_limit_width_message" => 'この横幅を超える画像は、アップロード時に縮小します。空なら縮小しません。',
