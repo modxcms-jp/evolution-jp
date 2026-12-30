@@ -12,6 +12,8 @@ require_once __DIR__ . '/draft_store.class.inc.php';
  */
 final class EvoDraftAdoption
 {
+    private const WRITE_FAILED = 'The document could not be updated.';
+
     /**
      * 下書きに入れる値を整える（下書きの保存と採用の共通の規則）。
      * $doc は今の文書の行（type を読む）、$fields は下書きの値。EvoDraftStore::FIELDS の項目（前後の空白を除く。配列は捨てる）と、
@@ -124,7 +126,10 @@ final class EvoDraftAdoption
         if ($reason) {
             return $reason;
         }
-        self::write($docid, $values, [], true);
+        if (!self::write($docid, $values, [], true)) {
+            self::log($docid, 3, self::WRITE_FAILED, 'interrupted');
+            return ['code' => 'interrupted', 'message' => lang('draft_adopt_failed_interrupted')];
+        }
         EvoDraftStore::deleteUnchanged($row);
         evo()->clearCache();
         $params = ['docid' => $docid, 'type' => 'draftManual'];
@@ -213,7 +218,10 @@ final class EvoDraftAdoption
         }
         // 操作する人がいないので、下書きを最後に保存した利用者にする（editedon は採用の時刻になる）。
         // 公開側で動くので、TV の既定値の @@EVAL は評価しない（既定値と同じ値は、下書きの保存で空にしてある）
-        self::write($docid, $values, ['editedby' => (int)$row['editedby']], false);
+        if (!self::write($docid, $values, ['editedby' => (int)$row['editedby']], false)) {
+            self::fail($docid, ['code' => 'interrupted', 'message' => self::WRITE_FAILED]);
+            return false;
+        }
         EvoDraftStore::finishClaim($row);
         return true;
     }
@@ -235,11 +243,16 @@ final class EvoDraftAdoption
     /**
      * 採用する値を文書へ書く。書くのは文書の中身の項目と $extra、文書の今のテンプレートにある TV だけ（無い TV の値は捨てる）。
      * TV は通常の保存と同じ規則（tmplvarValueForSave()）で保存する。キャッシュは消さない
+     *
+     * @return bool 書けたら true。SQL のエラーは、ふつうはその場で処理が終わるが、エラー報告（error_reporting）が 0 のときは false で戻る
      */
-    private static function write(int $docid, array $values, array $extra, bool $evaluateEvalDefault): void
+    private static function write(int $docid, array $values, array $extra, bool $evaluateEvalDefault): bool
     {
         $docApi = self::docApi();
-        $docApi->update(array_intersect_key($values, array_flip(EvoDraftStore::FIELDS)) + $extra, $docid, '', false);
+        $fields = array_intersect_key($values, array_flip(EvoDraftStore::FIELDS)) + $extra;
+        if ($docApi->update($fields, $docid, '', false) === false) {
+            return false;
+        }
 
         $template = db()->table('site_content')->where('id', $docid)->value('template');
         $tmplvars = [];
@@ -249,9 +262,7 @@ final class EvoDraftAdoption
                 $tmplvars[$tmplvar['id']] = $docApi->tmplvarValueForSave($tmplvar, $values[$key], $evaluateEvalDefault);
             }
         }
-        if ($tmplvars) {
-            $docApi->saveTmplvars($docid, $tmplvars);
-        }
+        return !$tmplvars || $docApi->saveTmplvars($docid, $tmplvars);
     }
 
     private static function fail(int $docid, array $reason, int $logType = 3): void
