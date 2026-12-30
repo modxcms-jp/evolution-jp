@@ -95,14 +95,14 @@ EOT;
     private function select(string $where, string $limit = '', bool $withChildFolders = false)
     {
         $access = manager()->documentAccessCondition('sc');
-        evo()->loadExtension('REVISION');
+        require_once MODX_CORE_PATH . 'draft_store.class.inc.php';
         $fields = [
             'DISTINCT sc.id,pagetitle,menutitle,parent,isfolder,published,deleted',
             'type,menuindex,hidemenu,alias,contentType,privateweb,privatemgr,sc.pub_date',
             $access === '' ? '1 AS has_access' : sprintf('IF(%s, 1, 0) AS has_access', $access),
             'rev.status AS status',
             // 予約の採用に失敗した下書きかどうか（status は素の列のまま。式にすると ONLY_FULL_GROUP_BY で DISTINCT の ORDER BY が通らない）
-            REVISION::failedSelectExpr('sc'),
+            EvoDraftStore::failedSelectExpr('sc'),
             // 右クリックメニューの確認に出す、操作に巻き込まれる子の有無を行ごとに 1 回の問い合わせで取る。
             // 条件の正本は DocAPI: 削除（ゴミ箱に無いリソース）では削除していない子（idsWithLiveChildren()）、
             // 完全に削除（ゴミ箱のリソース）ではすべての子（idsWithChildren()）

@@ -2,7 +2,7 @@
 
 /**
  * 予約の公開・公開終了・下書きの予約を、反映の対象にする条件の 1 か所。
- * DocumentParser::updatePublishStatus()・updateDraft() が反映に使い、synccache が次に反映する時刻を求めるのに使う。
+ * DocumentParser::updatePublishStatus() と EvoDraftStore が反映に使い、synccache が次に反映する時刻を求めるのに使う。
  * 条件には「時刻が来たか」の比較を含めない（呼び出し側が「列<=今」や「今<列」を足す）。
  *
  * 状態を持たない静的クラス。

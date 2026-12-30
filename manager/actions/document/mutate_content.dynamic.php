@@ -28,16 +28,8 @@ if (any_intvar('id')) {
     $docObject = default_value(any_intvar('pid'), any_intvar('newtemplate'));
 }
 
-evo()->loadExtension('REVISION');
-if (any_intvar('id') && config('enable_draft')) {
-    $modx->revisionObject = evo()->revision->getRevisionObject(
-        any_intvar('id'),
-        'resource',
-        'template'
-    );
-} else {
-    $modx->revisionObject = [];
-}
+require_once MODX_CORE_PATH . 'draft_store.class.inc.php';
+$draftRow = any_intvar('id') && config('enable_draft') ? EvoDraftStore::find(any_intvar('id')) : null;
 
 if (preg_match('/[1-9][0-9]*/', any_intvar('newtemplate'))) {
     $docObject['template'] = any_intvar('newtemplate');
@@ -134,7 +126,8 @@ $ph = collect_template_ph(
     any_intvar('id'),
     $OnDocFormPrerender,
     $OnDocFormRender,
-    $OnRichTextEditorInit
+    $OnRichTextEditorInit,
+    $draftRow
 );
 $ph['content'] = implode("\n", $body);
 echo parseText($template, $ph);

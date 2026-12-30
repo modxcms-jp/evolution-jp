@@ -25,7 +25,7 @@ $canBatchPublish = manager()->can('document.publish');
 $canBatch = $canBatchMove || $canBatchDelete || $canBatchPublish;
 
 evo()->loadExtension('DocAPI');
-evo()->loadExtension('REVISION');
+require_once MODX_CORE_PATH . 'draft_store.class.inc.php';
 evo()->updatePublishStatus();
 
 if (!$id) {
@@ -136,7 +136,7 @@ if (!$numRecords) {
     }
     $f[] = 'rev.status';
     // 予約の採用に失敗した下書きかどうか（ツリー ResourceTreeView と同じ。status は素の列のまま）
-    $f[] = REVISION::failedSelectExpr('sc');
+    $f[] = EvoDraftStore::failedSelectExpr('sc');
     $where = [];
     $where[] = "sc.parent='" . $id . "'";
     if ($accessCond !== '' && !config('tree_show_protected')) {

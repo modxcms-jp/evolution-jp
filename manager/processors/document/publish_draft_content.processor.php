@@ -20,9 +20,7 @@ if (!manager()->canOpenDocumentEditor($docid)) {
     alert()->dumpError();
 }
 
-evo()->loadExtension('REVISION');
-
-$draft = evo()->revision->getDraft($docid);
+require_once MODX_CORE_PATH . 'draft_adoption.class.inc.php';
 
 // 予約は公開の予定を決める操作なので、公開の権限を求める（採用の画面 a=133 と同じ）
 if (postv('publishoption') === 'reserve' && !evo()->hasPermission('publish_document')) {
@@ -32,6 +30,7 @@ if (postv('publishoption') === 'reserve' && !evo()->hasPermission('publish_docum
 
 // 空白だけの日付は空の日付（即時公開）として扱う
 $reserveDate = trim(post_strvar('pub_date'));
+$pub_date = 0;
 if (postv('publishoption') === 'reserve' && $reserveDate !== '') {
     $pub_date = evo()->parseDateInput($reserveDate);
     if ($pub_date === null) {
@@ -43,60 +42,18 @@ if (postv('publishoption') === 'reserve' && $reserveDate !== '') {
         );
         exit;
     }
-    if (request_time() < $pub_date) {
-        // 採用できない下書き（列の長さを超える古い下書きなど）は、予約も受け付けない（今すぐ採用と同じ警告で戻す）
-        adoptableDraft($docid, $draft);
-        evo()->revision->reserve($docid, $pub_date);
-        evo()->setCacheRefreshTime($pub_date);
-    } else {
-        publishDraft($docid);
-    }
-} else {
-    publishDraft($docid);
 }
 
-evo()->clearCache();
-$header = sprintf('Location: index.php?a=3&id=%s&refresh=tree', $docid);
-header($header);
-
-
-/**
- * 下書きを採用する値（中身の項目と TV）に整える（DocAPI::draftForAdoption()）。
- * 採用できない理由があるときは、文書も下書きも変えずに警告を出して下書きの編集画面へ戻す
- */
-function adoptableDraft($docid, $draft)
-{
-    evo()->loadExtension('DocAPI');
-    [$draft, $reason] = evo()->doc->draftForAdoption($docid, $draft);
-    if ($reason) {
-        evo()->webAlertAndQuit($reason['message'], sprintf('index.php?a=131&id=%s', $docid));
-        exit;
-    }
-    return $draft;
+$isReservation = request_time() < $pub_date;
+$reason = $isReservation ? EvoDraftAdoption::schedule($docid, $pub_date) : EvoDraftAdoption::adoptNow($docid);
+if ($reason) {
+    // 採用できない理由があるときは、文書も下書きも変えずに下書きの画面へ戻す
+    evo()->webAlertAndQuit($reason['message'], sprintf('index.php?a=131&id=%s', $docid));
+    exit;
 }
-
-function publishDraft($docid)
-{
-    evo()->loadExtension('DocAPI');
-    $draft = evo()->revision->getDraft($docid);
-    // 下書きが無いときは、文書を更新せず、イベントも出さずに文書の画面へ戻す
-    if (!$draft) {
-        header(sprintf('Location: index.php?a=3&id=%s&refresh=tree', $docid));
-        exit;
-    }
-    $draft = adoptableDraft($docid, $draft);
-    evo()->doc->updateFromDraft($draft, $docid);
-    db()->delete(
-        '[+prefix+]site_revision',
-        sprintf(
-            "( status='draft' OR status='standby' ) AND elmid='%s'",
-            $docid
-        )
-    );
-
+if ($isReservation) {
+    evo()->setCacheRefreshTime($pub_date);
     evo()->clearCache();
-    $tmp = ['docid' => $docid, 'type' => 'draftManual'];
-    evo()->invokeEvent('OnDocPublished', $tmp); // invoke OnDocPublished  event
-
-    return 'publish_draft';
 }
+
+header(sprintf('Location: index.php?a=3&id=%s&refresh=tree', $docid));
