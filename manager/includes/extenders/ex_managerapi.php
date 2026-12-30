@@ -100,6 +100,8 @@ class ManagerAPI
         ]],
         // 自分のプロフィール（a=74）の設定
         'user.profile' => ['all' => ['change_password']],
+        // 自分の API トークンの発行と取り消し（a=151・152）
+        'user.api_tokens' => ['all' => ['issue_api_token']],
         // エレメントの保存（既存のものの保存）。TV はテンプレートの権限を使う（EvoElementTypes の tmplvar）
         'element.template.save' => ['all' => ['save_template']],
         'element.tmplvar.save' => ['all' => ['save_template']],
@@ -159,6 +161,7 @@ class ManagerAPI
         'delete_role' => ['edit_role'],
         'delete_eventlog' => ['view_eventlog'],
         'save_password' => ['change_password'],
+        'issue_api_token' => ['change_password'],
     ];
 
     /**
@@ -180,6 +183,8 @@ class ManagerAPI
         '143' => 'element.manager.open', // カテゴリー一覧
         '149' => 'element.trash.open', // エレメントのゴミ箱
         '150' => 'element.trash.open', // エレメントのゴミ箱の操作
+        '151' => 'user.api_tokens', // 自分の API トークンの一覧と発行
+        '152' => 'user.api_tokens', // API トークンの発行と取り消しの処理
     ];
 
     /** @var array|null モジュールの ID → その利用者がグループ経由で実行できるか（グループの指定があるモジュールだけ） */

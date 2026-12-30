@@ -912,6 +912,8 @@ return [
     "role_frames" => 'Request manager frames',
     "role_help" => 'View help pages',
     "role_home" => 'Request manager intro page',
+    "role_issue_api_token" => 'Issue API tokens',
+    "role_issue_api_token_desc" => 'Allows issuing tokens from the profile to use the API with your own permissions.',
     "role_logout" => 'Log out of the manager',
     "role_management_msg" => 'Choose the role you wish to edit.',
     "roles" => 'Roles',

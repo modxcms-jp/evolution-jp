@@ -156,12 +156,12 @@ class EvoBackupManager
         ]);
     }
 
-    // スナップショットに構造だけを入れる表（ログと、ログインを保つトークン）。event_log は今は作らないが、古い版から上げたサイトには残っている
+    // スナップショットに構造だけを入れる表（ログと、ログインを保つトークン・API トークン）。event_log は今は作らないが、古い版から上げたサイトには残っている
     private static function structureOnlyTables(): array
     {
         return array_map(
             [EvoDbTables::class, 'name'],
-            ['event_log', 'manager_log', 'manager_login_log', 'manager_login_tokens', 'page_cache']
+            ['event_log', 'manager_log', 'manager_login_log', 'manager_login_tokens', 'manager_api_tokens', 'page_cache']
         );
     }
 
