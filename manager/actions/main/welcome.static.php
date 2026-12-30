@@ -164,7 +164,7 @@ if (
     && request_time() - (int)sessionv('update_checked_at', 0) >= EvoUpdateCheck::INTERVAL
     && (new EvoUpdateCheck())->due(request_time())
 ) {
-    $modx->regClientScript(
+    evo()->regClientScript(
         '<script src="' . hsc(manager_asset('media/script/update-check.js')) . '"></script>'
     );
 }

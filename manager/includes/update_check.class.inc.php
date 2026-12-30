@@ -38,7 +38,7 @@ final class EvoUpdateCheck
         $this->file = $dir . 'update_check.json';
         $this->lockFile = $dir . 'update_check.lock';
         $this->log = $log ?? static function (string $error): void {
-            evo()->logEvent(0, 2, $error, 'Update check');
+            evo()->logEvent(0, 2, 'Failed to check for a new version', 'Update check', ['reason' => $error]);
         };
     }
 
