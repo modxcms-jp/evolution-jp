@@ -1106,51 +1106,6 @@ function upgrade_read_version($file, $name = 'modx_version')
 }
 
 /**
- * 版の系列（先頭の 2 つの数。1.3.2J → 1.3）。数字で始まらなければ空文字
- */
-function upgrade_series($version)
-{
-    $core = EvoVersionRequirement::coreVersion((string) $version);
-    if ($core === '') {
-        return '';
-    }
-    return implode('.', array_slice(explode('.', $core), 0, 2));
-}
-
-/**
- * リリースの一覧（GitHub API の releases）から、引数なしのときに取るものを選ぶ。
- * タグが release- で始まる正式版（下書き・プレリリースを除く）のうち、今の版と同じ系列で、今の版より新しい最新のもの。無ければ null
- */
-function upgrade_pick_release(array $releases, $current)
-{
-    $currentSeries = upgrade_series($current);
-    $currentVersion = EvoVersionRequirement::withoutJ((string) $current);
-    $picked = null;
-    $pickedVersion = '';
-    foreach ($releases as $release) {
-        if (!is_array($release) || !empty($release['draft']) || !empty($release['prerelease'])) {
-            continue;
-        }
-        $tag = isset($release['tag_name']) ? (string) $release['tag_name'] : '';
-        if (strpos($tag, 'release-') !== 0) {
-            continue;
-        }
-        $version = EvoVersionRequirement::withoutJ($tag);
-        if (!preg_match('/^[0-9]+(?:\.[0-9]+){1,2}$/', $version) || upgrade_series($version) !== $currentSeries) {
-            continue;
-        }
-        if (version_compare($version, $currentVersion) <= 0) {
-            continue;
-        }
-        if ($picked === null || version_compare($version, $pickedVersion) > 0) {
-            $picked = $release;
-            $pickedVersion = $version;
-        }
-    }
-    return $picked;
-}
-
-/**
  * zip の項目の名前を、展開の前に調べる。危ない名前（絶対パス・\ や NUL を含む・.. の区切り・ドライブ名）があれば、その名前を返す。無ければ null
  */
 function upgrade_check_zip_entries(array $names)
@@ -1568,79 +1523,6 @@ function upgrade_backup_zip($baseDir, array $scan, $zipFile)
         return $failed;
     }
     return null;
-}
-
-/**
- * 通信の応答の状態（200 など）。最後の HTTP/ の行で見る（リダイレクトのあとの行）。無ければ 0
- */
-function upgrade_http_status(array $headers)
-{
-    $status = 0;
-    foreach ($headers as $line) {
-        if (preg_match('#^HTTP/\S+\s+([0-9]{3})#', (string) $line, $m)) {
-            $status = (int) $m[1];
-        }
-    }
-    return $status;
-}
-
-/**
- * 応答のヘッダーのうち、最後の HTTP/ の状態の行（最後のヘッダー行ではない）。無ければ 'no response'
- */
-function upgrade_http_status_line(array $headers)
-{
-    $line = 'no response';
-    foreach ($headers as $header) {
-        if (strpos((string) $header, 'HTTP/') === 0) {
-            $line = (string) $header;
-        }
-    }
-    return $line;
-}
-
-/**
- * GET する。$saveTo があればファイルへ直接書き（メモリに載せない）、無ければ本文を返す。
- * 状態が 200 でなければ、状態の行と本文の先頭 200 文字を添えて RuntimeException を投げる
- */
-function upgrade_http_get($url, $saveTo = null)
-{
-    $context = stream_context_create([
-        'http' => [
-            'method' => 'GET',
-            'header' => "User-Agent: evo-system-upgrade\r\nAccept: application/vnd.github+json\r\n",
-            'timeout' => 60,
-            'ignore_errors' => true,
-        ],
-    ]);
-    $stream = fopen($url, 'rb', false, $context);
-    if ($stream === false) {
-        throw new RuntimeException("Could not connect to {$url}");
-    }
-    $meta = stream_get_meta_data($stream);
-    $headers = isset($meta['wrapper_data']) && is_array($meta['wrapper_data']) ? $meta['wrapper_data'] : [];
-    $status = upgrade_http_status($headers);
-    if ($status !== 200) {
-        $body = (string) stream_get_contents($stream, 200);
-        fclose($stream);
-        $line = upgrade_http_status_line($headers);
-        throw new RuntimeException("GET {$url} failed ({$line}): " . $body);
-    }
-    if ($saveTo === null) {
-        $body = stream_get_contents($stream);
-        fclose($stream);
-        return (string) $body;
-    }
-    $out = fopen($saveTo, 'wb');
-    if ($out === false) {
-        fclose($stream);
-        throw new RuntimeException("Could not write {$saveTo}");
-    }
-    $copied = stream_copy_to_stream($stream, $out);
-    fclose($stream);
-    if (!fclose($out) || $copied === false) {
-        throw new RuntimeException("Could not write {$saveTo}");
-    }
-    return '';
 }
 
 // ---- system:upgrade の差し替え。cli_usage() と exit を呼ばず、失敗は RuntimeException で返す。
