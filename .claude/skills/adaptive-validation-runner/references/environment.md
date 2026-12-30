@@ -155,7 +155,7 @@ git status --short
 
 ## DB の版を変える
 
-標準は mariadb:11。DB の版の互換に関わる変更（SQL の書き方・索引・文字セット・マイグレーション）や、アップデートの通し確認では、動作要件（`README.md`）の下限の MySQL 5.7 でも確かめる。古い MariaDB（`mariadb:10.4` など）も同じ手順で使える。`EVO_DB_IMAGE` に公式イメージを渡し、ボリュームごと作り直す。
+標準は mariadb:11。DB の版の互換に関わる変更（SQL の書き方・索引・文字セット・マイグレーション）や、アップデートの通し確認では、動作要件（`README.md`）の下限の MySQL 5.7 でも確かめる。MySQL 9.x は `mysql:9.7`（LTS）で確かめる（注意点は `assets/docs/testing.md` の「検証環境」）。古い MariaDB（`mariadb:10.4` など）も同じ手順で使える。`EVO_DB_IMAGE` に公式イメージを渡し、ボリュームごと作り直す。
 
 ```bash
 # down のときも、起動時と同じ EVO_VALIDATE_NAME を付ける
@@ -186,7 +186,7 @@ docker run --rm --entrypoint php <イメージ名> -m          # 拡張がそろ
 
 検証環境（compose）をその版で立てるときは、Dockerfile を作業ツリーの `temp/`（git の管理の外）に作り、そのパスを `EVO_DOCKERFILE` に渡す（`EVO_DOCKERFILE=temp/Dockerfile.8.5 docker compose -f compose.yml -f .github/validation/compose.validation.yml up -d --build`）。ビルドの基準（リポジトリのルート）の外に置くと、新しい Docker Compose はビルドの途中で読み込みの許可を求めて止まる（`additional privileges requested: pass "--allow=fs.read=…"`）。
 
-夜間の CI（`.github/workflows/nightly-validation.yml`）は、同じ仕組みで、下限（PHP 7.4・MySQL 5.7）と上限（PHP 8.6）を確かめる。ビルド引数のユーザー ID・グループ ID は `EVO_UID`・`EVO_GID`、マウントするディレクトリは `EVO_SITE_DIR`（配布 zip を展開した場所など）で変えられる（`.github/validation/compose.validation.yml` の冒頭）。
+夜間の CI（`.github/workflows/nightly-validation.yml`）は、同じ仕組みで、下限（PHP 7.4・MySQL 5.7）と上限（PHP 8.6）、MySQL 9.7 LTS を確かめる。ビルド引数のユーザー ID・グループ ID は `EVO_UID`・`EVO_GID`、マウントするディレクトリは `EVO_SITE_DIR`（配布 zip を展開した場所など）で変えられる（`.github/validation/compose.validation.yml` の冒頭）。
 
 - **PHP 8.5 以降**: OPcache は PHP 本体に組み込まれ、`docker-php-ext-install opcache` は失敗する（`cp: cannot stat 'modules/*'`）。Dockerfile は OPcache が読み込まれていないときだけビルドするので、`FROM` を変えるだけで通る
 - **PHP 7.4（`php:7.4-apache`、Debian 11）**: apt のリポジトリがアーカイブへ移り、`deb.debian.org` のままでは `apt-get install` が 404 で止まる。コピーした Dockerfile の `FROM` の直後に、取得先をアーカイブへ向ける行を足す

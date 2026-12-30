@@ -15,7 +15,8 @@
 - 関数単体の確認も、ホストの PHP ではなく検証用イメージの `php` で動かす（ホストには zip などの拡張が無いことがある）
 - 「ホストで動かせないので未確認」で済ませない。Docker で確かめられないときだけ、その理由を書く
 - 画面や DB を含む確認は `adaptive-validation-runner` スキルに従う
-- 標準の環境は 1 つの版（PHP・DB）に固定されている。`README.md` の動作要件にある版との互換性に関わる変更（新しい PHP でしか使えない構文や関数、特定の DB に固有の SQL など）は、対象の版の公式イメージ（例: `php:7.4-cli`、`mysql:5.7`）を使い、これも Docker で確かめる
+- 標準の環境は 1 つの版（PHP・DB）に固定されている。`README.md` の動作要件にある版との互換性に関わる変更（新しい PHP でしか使えない構文や関数、特定の DB に固有の SQL など）は、対象の版の公式イメージ（例: `php:7.4-cli`、`mysql:5.7`、`mysql:9.7`）を使い、これも Docker で確かめる
+- MySQL 9.x は 9.7 LTS（`mysql:9.7`）で確かめる。MySQL 9.x につなぐときの PHP は 7.4.4 以上（`caching_sha2_password` のため）。9.6 以降は SQL の `MD5()`・`SHA1()` が既定で使えないので、検証のスクリプトで利用者を作るときは `lib.js` の `passwordHash()` を使う
 
 ## 不具合の修正とテスト
 
@@ -70,7 +71,7 @@ docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/w -w /w php:7.4-cli vendor/bin
 
 ### いつ流すか
 
-- CI では、`nightly-validation.yml` の `install-smoke` の 3 本（標準の組み合わせ、下限の PHP 7.4・MySQL 5.7、上限の PHP 8.6）で、夜間に流れる。期待値は 1 つで、どの版でも同じ出力になることも確かめている
+- CI では、`nightly-validation.yml` の `install-smoke` の 4 本（標準の組み合わせ、下限の PHP 7.4・MySQL 5.7、上限の PHP 8.6、MySQL 9.7 LTS）で、夜間に流れる。期待値は 1 つで、どの版でも同じ出力になることも確かめている
 - PR ごとには流れない。パーサー（`manager/includes/document.parser.class.inc.php`・`manager/includes/extenders/ex_modifiers.php`・`manager/includes/traits/` など、タグの展開に関わるコード）を変える PR は、手元で流してから出す
 - フィクスチャを `--update` で変えた PR は、ワークフローの `paths`（`.github/validation/**`）に当たるので、CI でも流れる
 
@@ -159,7 +160,7 @@ node .github/validation/tag-regression.js --clean
 - `.github/validation/db-regression.php`: 流すスクリプト。ケースもここに書く
 - `.github/validation/db-regression/expected.json`: 期待値。1 行が 1 ケース
 
-検証環境にサイトを入れたあと、app コンテナの中で流す。CI では `nightly-validation.yml` の `install-smoke` の 3 本で流れる。`manager/includes/extenders/dbapi/` を変える PR は、手元で流してから出す。
+検証環境にサイトを入れたあと、app コンテナの中で流す。CI では `nightly-validation.yml` の `install-smoke` の 4 本で流れる。`manager/includes/extenders/dbapi/` を変える PR は、手元で流してから出す。
 
 ```
 docker exec -w /var/www/html <名前>-app php .github/validation/db-regression.php
