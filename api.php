@@ -45,7 +45,10 @@ try {
         $sendApiResponse(EvoApiRouter::error(503, 'site_unavailable', 'The site is currently unavailable.'));
         return;
     }
-    $router = new EvoApiRouter();
+    $router = new EvoApiRouter(static function (): bool {
+        require_once MODX_CORE_PATH . 'api_token.class.inc.php';
+        return EvoApiToken::authenticate();
+    });
     (require MODX_CORE_PATH . 'api_routes.inc.php')($router);
     $sendApiResponse($router->dispatch(
         serverv('REQUEST_METHOD', 'GET'),
