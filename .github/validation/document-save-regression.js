@@ -2,7 +2,9 @@
 // キャッシュ・管理操作ログ・システムログ・変更履歴・応答・差し戻した画面の値）を JSON に書き出す。
 // 保存の処理を作り替える前後で流して、差が無いことを確かめる。日時と CSRF トークンは記号に置き換える。
 //   NODE_PATH=<作業用>/node_modules node .github/validation/document-save-regression.js <出力.json> [比べる控え.json]
-// 検証用の環境だけで動かす（リソース・TV・利用者・プラグインを ID 9000 台で作り、終わりに消す）
+// 検証用の環境だけで動かす。リソース・TV・利用者・プラグインを ID 9000 台で作り、システム設定を書き換え、終わったら消して戻す
+// （ID 9000 以上の文書は消すので、検証用でない題名の行があるときは何もせずに止まる）。DSR_ONLY=<名前の一部> で、流すシナリオを絞る。
+// Ctrl+C（SIGINT・SIGTERM）で止めても後片付けをする。強制終了（SIGKILL）や端末の切断で残ったときは、検証環境を作り直す
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
@@ -115,6 +117,15 @@ const onceCleanup = [
     `DELETE FROM ${t('membergroup_access')} WHERE documentgroup>=9000`,
 ];
 
+// 後片付けは ID 9000 以上の文書を消すので、このスクリプトが作ったのではない行があれば、何も変えずに止める
+function assertOnlyTestDocuments() {
+    const [rows] = q(`SELECT id, pagetitle FROM ${t('site_content')} WHERE id>=9000 ORDER BY id`);
+    const others = rows.filter(row => !/^(dsr( |$)|Hello World$|by plugin$|x+$)/.test(row.pagetitle));
+    if (others.length) {
+        throw new Error(`ID 9000 以上に、検証用でない文書があります: ${others.slice(0, 10).map(row => `${row.id} ${row.pagetitle}`).join(', ')}`);
+    }
+}
+
 function setup() {
     const [eventRows] = q(`SELECT id, name FROM ${t('system_eventnames')} WHERE name IN (${EVENTS.map(str).join(',')})`);
     const sql = [...cleanupSql, ...onceCleanup];
@@ -209,8 +220,9 @@ const SCENARIOS = [
     ['new: 子の無い親の下（isfolder が付く）', NEW({ parent: '9002' })],
     ['new: TV（既定値・空・複数・URL）', NEW(tvs)],
     ['new: TV を変えられない利用者', NEW({ ...tvs }), { user: 'full', settings: UD }],
-    ['new: ウェブリンク（URL）', NEW({ type: 'reference', ta: 'https://example.com/', after_save: 'new' })],
-    ['new: ウェブリンク（ID と改行）', NEW({ type: 'reference', ta: '9002\n<b>' })],
+    ['new: ウェブリンク（URL）', NEW({ type: 'reference', ta: undefined, content: 'https://example.com/', after_save: 'new' })],
+    ['new: ウェブリンク（ID と改行）', NEW({ type: 'reference', ta: undefined, content: '9002\n<b>' })],
+    ['new: ウェブリンクの差し戻し（題名が長い）', NEW({ type: 'reference', ta: undefined, content: 'https://example.com/', pagetitle: 'x'.repeat(300) })],
     ['new: テンプレートなし', NEW({ template: '0', ...tvs })],
     ['new: 別のテンプレート', NEW({ template: '9002', tv9006: 'six', tv9001: 'x' })],
     ['new: エイリアス .css', NEW({ alias: 'style.css' })],
@@ -256,6 +268,7 @@ const SCENARIOS = [
 
     ['edit: 題名', EDIT({ pagetitle: 'dsr changed' })],
     ['edit: 変更なし', EDIT({})],
+    ['edit: editedby を送る', EDIT({ editedby: '7' })],
     ['edit: 本文だけ（保存後 close）', EDIT({ ta: '<p>changed</p>', after_save: 'close' })],
     ['edit: エイリアス', EDIT({ alias: 'renamed' })],
     ['edit: エイリアスの .html', EDIT({ alias: 'child.html' })],
@@ -268,7 +281,7 @@ const SCENARIOS = [
     ['edit: TV', EDIT(tvs)],
     ['edit: TV を消す', EDIT({ tv9001: '', 'tv9002[]': undefined, 'tv9003[]': undefined, tv9005: '', tv9007: '' })],
     ['edit: TV を変えられない利用者', EDIT(tvs), { user: 'full', settings: UD }],
-    ['edit: ウェブリンクに変える', EDIT({ type: 'reference', ta: 'https://example.com/', after_save: 'new' })],
+    ['edit: ウェブリンクに変える', EDIT({ type: 'reference', ta: undefined, content: 'https://example.com/', after_save: 'new' })],
     ['edit: フォルダーの保存', EDIT({ id: '9001', pagetitle: 'dsr folder', alias: 'd9001', parent: '0', isfolder: '0', after_save: 'close' })],
     ['edit: data: 画像', EDIT({ ta: `<p><img src="${PNG}"></p>` })],
     ['edit: data: 画像と DB の失敗', EDIT({ ta: `<p><img src="${PNG}"></p>` }), { sql: [trigger('UPDATE', 'site_content')] }],
@@ -300,6 +313,7 @@ const SCENARIOS = [
     ['edit: 無い文書', EDIT({ id: '9999', alias: 'none' })],
     ['edit: id なし', EDIT({ id: '0' })],
     ['edit: 変更履歴を残せない', EDIT({ pagetitle: 'dsr changed' }), { sql: [trigger('INSERT', 'site_revisions')] }],
+    ['edit: 変更履歴の前の記録だけ残せない', EDIT({ pagetitle: 'dsr changed' }), { sql: [trigger('INSERT', 'site_revisions', "NEW.source='initial'")] }],
 
     ['plugin: 保存前に止める（新規）', NEW({}), { mode: [before('stop')] }],
     ['plugin: 保存前に止める（更新）', EDIT({ pagetitle: 'x', ta: `<p><img src="${PNG}"></p>` }), { mode: [before('stop')] }],
@@ -399,6 +413,8 @@ function normalize(value, from, to) {
         return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, normalize(item, from, to)]));
     }
     const isNow = n => Number(n) >= from - 30 && Number(n) <= to + 30;
+    // 日時の文字列は、実行した年（前後 1 日を含む）のものだけを記号にする。検証用の固定の日付（過去・未来）は残す
+    const years = [...new Set([from - 86400, to + 86400].map(time => new Date(time * 1000).getFullYear()))].join('|');
     if (typeof value === 'number') {
         return isNow(value) ? '<now>' : value;
     }
@@ -406,8 +422,8 @@ function normalize(value, from, to) {
         return value;
     }
     return value.replace(/\b1\d{9}\b/g, n => (isNow(n) ? '<now>' : n))
-        .replace(/\b20(26|27)-\d\d-\d\d[ T]\d\d:\d\d:\d\d(\+\d\d:\d\d)?/g, '<date>')
-        .replace(/\b\d\d-\d\d-20(26|27) \d\d:\d\d:\d\d/g, '<date>')
+        .replace(new RegExp(`\\b(${years})-\\d\\d-\\d\\d[ T]\\d\\d:\\d\\d:\\d\\d(\\+\\d\\d:\\d\\d)?`, 'g'), '<date>')
+        .replace(new RegExp(`\\b\\d\\d-\\d\\d-(${years}) \\d\\d:\\d\\d:\\d\\d`, 'g'), '<date>')
         .replace(/\b[0-9a-f]{32,64}\b/g, '<hash>');
 }
 
@@ -427,6 +443,7 @@ function differences(a, b, at, out) {
 (async () => {
     const { chromium } = require('playwright');
     execFileSync('docker', ['cp', path.join(__dirname, 'document-save-regression.php'), `${config.appContainer}:${HELPER}`]);
+    assertOnlyTestDocuments();
     const [settingRows] = q(`SELECT setting_name, setting_value FROM ${t('system_settings')} WHERE setting_name IN (${Object.keys(BASE_SETTINGS).map(str).join(',')})`);
     const restoreSettings = [
         `DELETE FROM ${t('system_settings')} WHERE setting_name IN (${Object.keys(BASE_SETTINGS).map(str).join(',')})`,
@@ -436,12 +453,20 @@ function differences(a, b, at, out) {
         .map(([setting_name, setting_value]) => insert('system_settings', { setting_name, setting_value }));
     const results = {};
     let browser;
+    // 止める指示を受けたら、次のシナリオに進まずに後片付けをする
+    let interrupted = false;
+    ['SIGINT', 'SIGTERM'].forEach(signal => process.on(signal, () => { interrupted = true; }));
+    // 予約の時刻を書いた basicConfig.php を、Web 側の OPcache が持っていることがある
+    let scheduled = false;
     try {
         setup();
         const only = process.env.DSR_ONLY;
-        browser = await chromium.launch();
+        browser = await chromium.launch({ handleSIGINT: false, handleSIGTERM: false });
         const sessions = {};
         for (const [name, values, options = {}] of SCENARIOS) {
+            if (interrupted) {
+                break;
+            }
             if (only && !name.includes(only)) {
                 continue;
             }
@@ -461,20 +486,36 @@ function differences(a, b, at, out) {
                 sql: [...FIXTURES().map(row => insert('site_content', row)), `ALTER TABLE ${t('site_content')} AUTO_INCREMENT=1`,
                     ...FIXTURE_SQL, ...settingsSql(options.settings), ...(options.sql || [])],
             });
+            if (scheduled) {
+                // reset の cache:clear（CLI）は Web 側の OPcache を無効にしないので、確認の間隔（revalidate_freq=2 秒）を待つ。
+                // 待たないと前のシナリオの予約の時刻が使われ、キャッシュを消さない保存で basicConfig.php が書き換わらないことがある
+                await new Promise(resolve => setTimeout(resolve, 2500));
+            }
             const from = Math.floor(Date.now() / 1000);
             const state = run({ op: 'before' });
             const response = await save(page, token, values);
             const after = run({ op: 'after', state });
             const screen = await follow(page, response);
+            scheduled = Number(after.cache.refreshTime) > 0;
             results[name] = normalize({ response: screen, ...after }, from, Math.floor(Date.now() / 1000));
             q('DROP TRIGGER IF EXISTS dsr_reject');
             process.stdout.write('.');
+        }
+    } catch (error) {
+        // Ctrl+C は docker とブラウザーにも届いて先に失敗するので、止める指示が届くのを待ってから見分ける
+        await new Promise(resolve => setTimeout(resolve, 100));
+        if (!interrupted) {
+            throw error;
         }
     } finally {
         run({ op: 'cleanup', sql: [...cleanupSql, ...onceCleanup, ...restoreSettings, `ALTER TABLE ${t('site_content')} AUTO_INCREMENT=1`] });
         if (browser) {
             await browser.close();
         }
+    }
+    if (interrupted) {
+        console.log('\n途中で止めたので、後片付けだけをしました');
+        process.exit(130);
     }
     fs.writeFileSync(outFile, JSON.stringify(results, null, 1));
     console.log(`\n${Object.keys(results).length} 件を ${outFile} に書き出した`);
