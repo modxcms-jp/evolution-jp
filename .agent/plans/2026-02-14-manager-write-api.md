@@ -67,6 +67,7 @@
 - 2026-12-30 / 本人 / 作成で `published` を省いたら非公開で作る。画面の初めの値（`publish_default`。既定は公開）に合わせると、書き忘れた記事がその場で公開される
 - 2026-12-30 / 本人 / ほかの人が編集画面を開いているときの更新は 409 で断る。通すと、その人があとで保存したときに API の変更が古い値で消える。編集画面を開いたまま帰った人がいると、自動の更新は止まる
 - 2026-12-30 / 本人 / 子のあるリソースの削除は 409（`has_children`）で断り、`?with_children=1` を付けたときだけ子孫ごとゴミ箱へ移す。API には、画面のような確認が無い
+- 2026-12-31 / 本人 / `save_resource.processor.php` の中の関数（`validated()`・`checkParent()` など）は、W3 で移したあと残さない。保存のイベントから呼んでいるプラグインは Fatal error で気付ける。`deprecations.md` に、イベントの引数（`doc_vars`・`tv_vars`）から値を読むよう書く
 - 2026-12-30 / Claude / 保存の手順を `EvoDocumentSave` に移し、画面（a=5）と API の両方が使う。`DocAPI::create()`・`update()` は確かめとイベントを持たず、足すと今の呼び出し側（下書きの採用・外部のコード）の動きが変わる。`$_POST` を作って processor を読み込む案は、`exit` とリダイレクトが応答に混ざるのでやめた
 - 2026-12-30 / Claude / W3 は、#2566 の M2 が main に入ったあとに始める。M2 は実装中で、a=5 に足すのは数行。先に移すと、実装済みの差分を移した先へ書き直させることになる。W1・W2 は a=5 に触れないので、待たずに進められる
 - 2026-12-30 / Claude / `EvoDocumentContent`（#2573）は保存の入口に使わない。下書きの採用と復元のための、中身の 7 項目だけの部品
@@ -380,4 +381,4 @@ processor に残すもの: ログインと `mode`・`id` の確かめ、`postv()
 - 使う側との約束: ルート・項目の名前と型・`code`。項目と `code` は増えることがある
 - 依存: W3 は #2566 の M2 のあと。W4 は W3 のあと
 - プラグインとの約束: `OnBeforeDocFormSave`・`OnDocFormSave`・`OnBeforeDocFormDelete`・`OnDocFormDelete`・`OnBeforeDocFormUnDelete`・`OnDocFormUnDelete`・`OnDocPublished`・`OnDocUnPublished` の名前と引数は変えない。API の要求では `$_POST` に値が無いので、`doc_vars`・`tv_vars` から読む。画面を組み立てるイベント（`OnDocFormPrerender`・`OnDocFormRender`）は出ない
-- `save_resource.processor.php` の中の関数（`validated()` など）は、W3 で無くなるか名前が変わる。プラグインから呼ばれる前提の関数ではない。`assets/docs/deprecations.md` に書く
+- `save_resource.processor.php` の中の関数（`validated()` など）は、W3 で無くす（2026-12-31 に本人が決めた）。`assets/docs/deprecations.md` に書く
