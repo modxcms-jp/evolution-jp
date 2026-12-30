@@ -11,6 +11,7 @@ require_once $includes . 'helpers.php';
 require_once $includes . 'password_policy.class.inc.php';
 require_once $includes . 'json_schema_lite.class.inc.php';
 require_once $includes . 'element_manifest.class.inc.php';
+require_once $includes . 'element_body.class.inc.php';
 require_once $includes . 'form_flow.class.inc.php';
 require_once $includes . 'element_category.class.inc.php';
 require_once $includes . 'element_types.class.inc.php';

@@ -169,15 +169,30 @@ function manifestJson(array $override = []): string
 
 /**
  * element-version-lint 用の git の木。release-1.3.0J のタグの時点の要素 foo（本体と manifest.json）を作る。
- * $tags は付けるタグ（空なら無し）、$after はタグのあとに足す変更（パス => 中身）
+ * $tags は付けるタグ（空なら無し）、$after はタグのあとに足す変更（パス => 中身）。
+ * $name は foo の manifest.json の name、$pastBodies は過去の本体の指紋の一覧（識別子 => 指紋の配列）。
+ * 本体の manager/includes は、Lint が読むものを写す（--root の先のクラスを読むため）
  */
-function elementVersionTree(array $tags, array $after = [], string $currentVersion = '1.3.1J'): callable
+function elementVersionTree(array $tags, array $after = [], string $currentVersion = '1.3.1J', string $name = 'acme/foo', array $pastBodies = []): callable
 {
-    return function (string $dir) use ($tags, $after, $currentVersion): void {
+    return function (string $dir) use ($tags, $after, $currentVersion, $name, $pastBodies): void {
+        $includes = dirname(__DIR__, 3) . '/manager/includes/';
+        $copies = array_merge(
+            glob($includes . 'element_*.class.inc.php'),
+            [
+                $includes . 'db_tables.class.inc.php',
+                $includes . 'json_schema_lite.class.inc.php',
+                $includes . 'version_requirement.class.inc.php',
+                $includes . 'schemas/element-manifest.schema.json',
+            ]
+        );
+        foreach ($copies as $file) {
+            writeFiles($dir, ['manager/includes/' . substr($file, strlen($includes)) => file_get_contents($file)]);
+        }
         writeFiles($dir, [
             'manager/includes/version.inc.php' => "<?php\n\$modx_version = '{$currentVersion}';\n",
-            'manager/includes/version_requirement.class.inc.php' => file_get_contents(dirname(__DIR__, 3) . '/manager/includes/version_requirement.class.inc.php'),
-            'assets/snippets/foo/manifest.json' => manifestJson(),
+            'manager/includes/setup/bundled_element_bodies.php' => "<?php\nreturn " . var_export($pastBodies, true) . ";\n",
+            'assets/snippets/foo/manifest.json' => manifestJson(['name' => $name]),
             'assets/snippets/foo/snippet.php' => "<?php\nreturn 1;\n",
         ]);
         git($dir, ['init', '-q']);
@@ -216,6 +231,9 @@ function releaseTree(?array $list, array $zipEntries): callable
 $bump = ['assets/snippets/foo/manifest.json' => manifestJson(['version' => '1.0.1'])];
 $body = ['assets/snippets/foo/snippet.php' => "<?php\nreturn 2;\n"];
 $tag = 'release-1.3.0J';
+// 同梱の要素（name が modxcms-jp/）の本体を変えて version を上げた木。タグの本体 `return 1;` の指紋が一覧に要る
+$bundledChange = $body + ['assets/snippets/foo/manifest.json' => manifestJson(['name' => 'modxcms-jp/foo', 'version' => '1.0.1'])];
+$oldFingerprint = sha1("return\x1f1\x1f;");
 
 $cases = [
     // security-lint: 6 種の規則。陽性は仕込んだ違反 1 つ、陰性は直した書き方
@@ -277,6 +295,8 @@ $cases = [
     ['element-version  変更なし', 'element-version-lint', elementVersionTree([$tag]), 0, ['/^compared 1 elements, skipped 0$/m', '/^0 violations$/m']],
     ['element-version  本体を変えて version は同じ', 'element-version-lint', elementVersionTree([$tag], $body), 1, ['/^assets\/snippets\/foo\/manifest\.json  version 1\.0\.0 が release-1\.3\.0J から変わっていません/m', '/^1 violations$/m']],
     ['element-version  本体を変えて version を上げる', 'element-version-lint', elementVersionTree([$tag], $body + $bump), 0, ['/^compared 1 elements, skipped 0$/m', '/^0 violations$/m']],
+    ['element-version  同梱の要素の旧い本体が指紋の一覧に無い', 'element-version-lint', elementVersionTree([$tag], $bundledChange, '1.3.1J', 'modxcms-jp/foo'), 1, ['/^assets\/snippets\/foo\/snippet\.php  release-1\.3\.0J の本体が、今の本体にも指紋の一覧にもありません/m', '/^1 violations$/m']],
+    ['element-version  同梱の要素の旧い本体が指紋の一覧にある', 'element-version-lint', elementVersionTree([$tag], $bundledChange, '1.3.1J', 'modxcms-jp/foo', ['modxcms-jp/foo' => [$oldFingerprint]]), 0, ['/^compared 1 elements, skipped 0$/m', '/^0 violations$/m']],
     ['element-version  タグが無い', 'element-version-lint', elementVersionTree([]), 2, ['/release-\* タグを読めません/']],
     ['element-version  今の版より新しいタグだけ', 'element-version-lint', elementVersionTree(['release-9.0.0']), 2, ['/今の版（1\.3\.1）以下の release-\* タグが無い/']],
     ['element-version  新しい版のタグがあっても今の版以下を基準にする', 'element-version-lint', elementVersionTree([$tag, 'release-9.0.0'], $body + $bump), 0, ['/^比べるタグ: release-1\.3\.0J$/m', '/^compared 1 elements, skipped 0$/m', '/^0 violations$/m']],

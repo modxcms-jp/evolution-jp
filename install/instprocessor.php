@@ -263,6 +263,12 @@ function render_setup_event(array $event)
                     }
                 }
             }
+            if ($data['modified']) {
+                $html .= sprintf("<h3>%s:</h3>\n", lang('elements_modified_in_site'));
+                foreach ($data['modified'] as $modified) {
+                    $html .= sprintf('<p>&nbsp;&nbsp;%s</p>', hsc($modified['name'])) . "\n";
+                }
+            }
             return $html;
 
         case 'manager_theme':

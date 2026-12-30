@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . '/element_manifest.class.inc.php';
+require_once __DIR__ . '/element_body.class.inc.php';
 require_once __DIR__ . '/element_legacy_docblock.class.inc.php';
 require_once __DIR__ . '/element_properties.class.inc.php';
 require_once __DIR__ . '/element_trash.class.inc.php';
@@ -48,7 +49,8 @@ final class EvoElementInstallException extends RuntimeException
  *
  *     $installer = new EvoElementInstaller();
  *     foreach ($installer->plan($installer->catalog(), $isUpgrade) as $item) {
- *         // same（版が同じ）・user_disabled（利用者が無効にしたプラグイン）・user_trashed（ゴミ箱にある）は入れない
+ *         // same（版が同じ）・user_disabled（利用者が無効にしたプラグイン）・user_trashed（ゴミ箱にある）・
+ *         // user_modified（本体がサイトで手直しされている）は入れない
  *         if (!in_array($item['status'], ['new', 'update'], true)) {
  *             continue;
  *         }
@@ -136,6 +138,8 @@ final class EvoElementInstaller
      *   user_trashed。ゴミ箱から戻すのは呼ぶ側）、登録したときの版（version の列）と
      *   今の版の文字列が同じなら same、違う・どちらかが空なら update。版の大小では比べない
      *   （保守ブランチで上げた版と main の版の大小が逆になっても、入れ直しが起きるようにするため）
+     * - update になる同梱の要素（EvoElementBody::isBundled()）で、行の本体が同梱のどのバージョンとも違えば user_modified
+     *   （利用者の手直し。上書きしない）。下の、プラグインを整理するための update はそのまま
      * - プラグインは、有効な行だけを比べる。同名の有効な行が 2 つ以上ある・旧名の有効な行がある、なら版が同じでも update
      *   （install() が整理する）。有効な行が無く無効な同名の行だけがあれば user_disabled（利用者が無効にしたもの。
      *   入れ直した控えは有効な行と並ぶので、これに当たらない）
@@ -351,6 +355,7 @@ final class EvoElementInstaller
         return $entries;
     }
 
+    /** DB の今の状態を読んで、status() で見立てる */
     private function compare(EvoElementManifest $manifest, string $version): string
     {
         $type = $manifest->type();
@@ -370,43 +375,78 @@ final class EvoElementInstaller
             return 'new';
         }
 
+        $found = ['enabled' => 0, 'disabled' => 0, 'legacy' => 0, 'trashed' => null];
         if ($type === 'plugin') {
-            $enabled = db()->count($rs);
-            if ($enabled > 1) {
-                return 'update';
-            }
-            $disabled = $enabled === 0 && db()->getValue(
-                'COUNT(id)',
-                $table,
-                sprintf("`name`='%s' AND `disabled`='1'", db()->escape($name))
-            );
-            if ($enabled === 0) {
-                $trashed = EvoElementTrash::find($type, $name);
-                if ($trashed && (!$trashed['disabled'] || !$disabled)) {
-                    return 'user_trashed';
-                }
-            }
+            $found['enabled'] = (int) db()->count($rs);
             $legacyNames = $manifest->legacyNames();
-            if ($legacyNames && db()->getValue(
-                'COUNT(id)',
-                $table,
-                sprintf("`name` IN ('%s') AND `disabled`='0'", implode("','", db()->escape($legacyNames)))
-            )) {
+            if ($legacyNames) {
+                $found['legacy'] = (int) db()->getValue(
+                    'COUNT(id)',
+                    $table,
+                    sprintf("`name` IN ('%s') AND `disabled`='0'", implode("','", db()->escape($legacyNames)))
+                );
+            }
+        }
+        $found['row'] = db()->getRow($rs) ?: null;
+        if (!$found['row']) {
+            if ($type === 'plugin') {
+                $found['disabled'] = (int) db()->getValue(
+                    'COUNT(id)',
+                    $table,
+                    sprintf("`name`='%s' AND `disabled`='1'", db()->escape($name))
+                );
+            }
+            $found['trashed'] = EvoElementTrash::find($type, $name);
+        }
+        return self::status($manifest, $version, $found);
+    }
+
+    /**
+     * 見立て（plan() の status）を決める
+     *
+     * @param array{row: ?array, enabled: int, disabled: int, legacy: int, trashed: ?array} $found
+     *     row は同じ名前の行（プラグインは有効な行）。enabled・disabled・legacy はプラグインの、同名の有効な行・
+     *     無効な行・旧名の有効な行の数（disabled は row が無いときだけ）。trashed は row が無いときのゴミ箱の行
+     */
+    private static function status(EvoElementManifest $manifest, string $version, array $found): string
+    {
+        ['row' => $row, 'trashed' => $trashed] = $found;
+        if ($manifest->type() === 'plugin') {
+            if ($found['enabled'] > 1) {
                 return 'update';
             }
-            if ($disabled) {
+            if (!$row && $trashed && (!$trashed['disabled'] || !$found['disabled'])) {
+                return 'user_trashed';
+            }
+            if ($found['legacy']) {
+                return 'update';
+            }
+            if (!$row && $found['disabled']) {
                 return 'user_disabled';
             }
         }
-
-        $row = db()->getRow($rs);
         if (!$row) {
-            return $type !== 'plugin' && EvoElementTrash::find($type, $name) ? 'user_trashed' : 'new';
+            return $manifest->type() !== 'plugin' && $trashed ? 'user_trashed' : 'new';
         }
-        if ($version === '') {
-            return 'update';
+        if ($version !== '' && $version === self::installedVersion($row)) {
+            return 'same';
         }
-        return $version === self::installedVersion($row) ? 'same' : 'update';
+        return self::isModified($manifest, $row) ? 'user_modified' : 'update';
+    }
+
+    /** DB の行の本体が、サイトで手直しされた同梱の要素か */
+    private static function isModified(EvoElementManifest $manifest, array $row): bool
+    {
+        if (!EvoElementBody::isBundled($manifest)) {
+            return false;
+        }
+        $field = EvoElementTypes::manifest($manifest->type())['body_field'];
+        try {
+            return !EvoElementBody::isBundledBody($manifest, (string) ($row[$field] ?? ''));
+        } catch (EvoElementManifestException $e) {
+            // 同梱の本体を読めない。install() が body_missing として知らせ、DB の本体は書き換えない
+            return false;
+        }
     }
 
     /**
