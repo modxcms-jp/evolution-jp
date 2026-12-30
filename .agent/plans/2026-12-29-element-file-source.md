@@ -43,7 +43,7 @@
 - [x] (2026-12-30) 「本人に確かめる点」の 3 つを決める（すべて A。計画は変えない）
 - [x] (2026-12-30) M1: 手直しを見分け、アップデートで黙って上書きしない
 - [x] (2026-12-30) M2: 同梱の本体をファイルから実行する（編集画面の切り替えを含む）
-- [ ] M3: アップデートで、同梱の要素の行をその場で更新する（プラグインの控えを増やさない）
+- [x] (2026-12-30) M3: アップデートで、同梱の要素の行をその場で更新する（プラグインの控えを増やさない）
 - [x] (2026-12-29) M4: 置き場所の決まりを文書にし、#2183 を閉じる
 
 ## Surprises & Discoveries
@@ -116,6 +116,10 @@
 
 14. **バージョンが同じ要素は、手直ししていても更新の画面に出ない（2026-12-30）。** 入れ直しの対象でないため。同梱のものにするには、編集画面の「同梱のものに戻す」を使う。
 
+15. **重なった有効な行や旧名の行があると、手直しが黙って同梱のファイルに替わった（2026-12-30）。** 整理のための `update` を、手直しを見る前に返していた。決定 2 の「上書きしない」に合わないので、この場合も `user_modified` にした。見る行も、実行される最新の行にそろえた。
+
+16. **無効な行しか無いプラグインを選んだとき、設定値は引き継がれていなかった（2026-12-30）。** M3 の手順 3 の「今と同じ」は誤り。設定値が失われない側を選び、無効な最新の行を有効にして使う。
+
 ## Decision Log
 
 - 2026-12-29 Claude: **本体は `include` し、呼び出しの 1 行だけを今の `eval()` に渡す。** `file` の行では、本体の代わりに次の 1 行を `snippetCache`・`pluginCache` に入れる。
@@ -173,7 +177,7 @@ manifest.json と `manifest_path` の列は 1.4 からで、1.3 系には無い�
    - `isBundledBody(EvoElementManifest $manifest, string $body): bool`: 今の本体か、過去の本体の指紋と同じ。
 3. `.github/scripts/bundled-element-bodies.php` を作り、`release-*` タグの本体（古いタグは `install/assets/<種類>/*.tpl`、1.0.7J-r1 から 1.3 系は `assets/` の `*.install_base.tpl`、1.4 からは manifest.json の `file`）から指紋を集めて `manager/includes/setup/bundled_element_bodies.php` に書く。古い雛形の本体は `EvoElementInstaller::legacyBody()` で取り出す。期待: 今の本体を除いて 68 件。
 4. `.github/scripts/element-version-lint.php` に、比べるタグの本体の指紋が今の本体とも一覧とも違えば違反にする確かめを足す。
-5. `EvoElementInstaller::compare()`: 版が違い、有効な行の本体が `isBundledBody()` でなければ `user_modified` を返す。版が同じときは今までどおり `same`。同名の有効なプラグインが 2 件以上あるとき・旧名の有効なプラグインがあるときは、今までどおり `update`（前の行は控えに残る）。同梱でない要素は今までどおり。
+5. `EvoElementInstaller::compare()`: 版が違い、有効な行の本体が `isBundledBody()` でなければ `user_modified` を返す。版が同じときは今までどおり `same`。同名の有効なプラグインが 2 件以上あるとき・旧名の有効なプラグインがあるときも、手直しされていれば `user_modified`（M3 で直した。それまでは `update`）。同梱でない要素は今までどおり。
 6. `EvoSetup::selectedByDefault()` に `user_modified` を足す。`installElements()` は、入れなかった手直しの要素の名前を、ゴミ箱の要素（`trashed`）と同じ形で返す。`install/actions/options.php` の理由の表に文言を足し、結果の画面と `php evo.php migrate` の出力に名前を出す。
 7. スニペット・プラグイン・モジュールの編集画面の「設定」タブ（`EvoElementPropertiesForm::render()`）に、同梱の要素のときだけ「本体」の行を出す。値は「同梱のものと同じ」「以前のバージョンのもの」「このサイトで手直しあり」。
 8. 文言は `manager/includes/lang/` と `install/langs/` の日本語・英語に足す。
@@ -292,7 +296,7 @@ manifest.json と `manifest_path` の列は 1.4 からで、1.3 系には無い�
 - Issue: #2553（M1〜M3。#586 の子）、#2183（M4。閉じた）
 - 親: #586（利用者の要素の段階が残るので、この計画では閉じない）、#2076
 - 前の計画: `.agent/plans/archive/2026-12-16-element-manifest.md`（#2075）、`.agent/plans/archive/2026-12-10-element-arg-defaults.md`
-- ブランチ・PR: M1 は `feat/2553-element-body-m1`（#2557。マージ済み）、M2 は `feat/2553-element-body-m2`（PR は未作成）。#2556 は #2561 で直した
+- ブランチ・PR: M1 は `feat/2553-element-body-m1`（#2557。マージ済み）、M2 は `feat/2553-element-body-m2`（#2571）、M3 は `feat/2553-element-body-m3`（M2 の上に積む。#2585）。#2556 は #2561 で直した
 
 まだ確かめていないこと:
 
