@@ -185,6 +185,19 @@ final class EvoSettingsForm
     }
 
     /**
+     * テンプレート変数 [id => 名前（見出し）]。checkboxes の行は表示名をそのまま出すので、ここでエスケープする
+     */
+    public static function templateVariables(): array
+    {
+        $variables = [];
+        foreach (db()->table('site_tmplvars')->orderBy('name')->get(['id', 'name', 'caption']) as $tv) {
+            $label = (string) $tv['caption'] === '' ? $tv['name'] : "{$tv['name']}（{$tv['caption']}）";
+            $variables[$tv['id']] = hsc($label);
+        }
+        return $variables;
+    }
+
+    /**
      * その scope の画面に出す設定キー。
      * ユーザー設定として保存してよい本体の名前で、プラグインの欄は含まない。
      */
