@@ -118,7 +118,6 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | 予約する・取り消す | `EvoDraftAdoption::schedule($docid, $pubDate)`・`EvoDraftStore::cancelSchedule($docid)` | 前者は採用できない理由を返す。`pub_date` は取り消しても残る |
 | 採用する（今すぐ・予約の時刻） | `EvoDraftAdoption::adoptNow($docid)`・`adoptDue($now)` | 権限は呼び出し側。後者は `updatePublishStatus()` だけが呼ぶ |
 | 失敗の理由を文にする | `EvoDraftAdoption::failureMessage($row)` | 行はコードで持つ |
-| 失敗の行を SQL で絞る・ツリーや一覧の問い合わせに足す | `EvoDraftStore::failedWhere($alias)`・`failedSelectExpr($docAlias)`・`toRow($columns)` | `toRow()` は、ほかの表とつないで読んだ行を `find()` と同じ形にする |
 
 ## サイトを上げる（アップデート）
 

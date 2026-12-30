@@ -54,7 +54,7 @@ Web と CLI の違いは、`upgrade()` に渡すオプション（utf8mb4 への
 
 `AuroraFlow` のフォルダー（`style.php`）がないとき、設定を読み書きできないときは変更せず、警告を表示して先へ進む。上げたあとは `settings_version` が上がるので、変更しないを選んだサイトにも二度は聞かない。
 
-ランナーを先に流すのは、列の長さを縮める処理（`alias` 245、`name` 191）を utf8mb4 への変換より前に済ませないと、索引の長さの上限で変換が失敗するため、また、古い形の `site_revision` を baseline が消してから `create_tables.sql` が今の形で作るため。
+ランナーを先に流すのは、列の長さを縮める処理（`alias` 245、`name` 191）を utf8mb4 への変換より前に済ませないと、索引の長さの上限で変換が失敗するため、また、古い形の `site_revision` を baseline が消してから `create_tables.sql` が今の形（`site_drafts`）で作るため。
 
 新規インストールでは、ランナーでマイグレーションを流さず、すべてを適用済みとして記録する（`markAllApplied()`）。記録は既存のサイトを上げるときと同じく、エラーが無いときだけ行う。新規インストールの DB は最初から最終形なので、流す必要がない。新規インストールの手順の並びは `EvoSetup::install()` の 1 か所にあり、Web のインストーラーの実行の段が画面で選んだ値を、CLI の `php evo.php install` がオプションと環境変数の値を渡して呼ぶ（CLI の使い方は `manager/includes/cli/README.md` の `install` の段落）。その前の確かめ（DB への接続・DB 名と接頭辞・事前の確かめの行・管理者の値）も、どちらも `EvoInstallPreflight` を通る。順序は次のとおり。
 
@@ -79,7 +79,7 @@ Web と CLI の違いは、`upgrade()` に渡すオプション（utf8mb4 への
 
 ### テーブルのエンジン（InnoDB）
 
-本体のテーブル（`EvoMigrator::coreTables()` の 40 個。接頭辞つき）は InnoDB（`ROW_FORMAT=DYNAMIC`）にそろえる。新規インストールは、`create_tables.sql` の各表を `EvoSqlParser` が InnoDB で作り、記録の表（`ensureTable()`）も InnoDB で作る。MyISAM の表が残る古いサイトは、アップデーター（変換の段）か CLI の `php evo.php migrate --convert-innodb` が、マイグレーションを流す前に InnoDB に変換する。そのため、マイグレーションは必ず InnoDB の本体の表の上で流れる。
+本体のテーブル（`EvoMigrator::coreTables()` に並ぶもの。接頭辞つき）は InnoDB（`ROW_FORMAT=DYNAMIC`）にそろえる。新規インストールは、`create_tables.sql` の各表を `EvoSqlParser` が InnoDB で作り、記録の表（`ensureTable()`）も InnoDB で作る。MyISAM の表が残る古いサイトは、アップデーター（変換の段）か CLI の `php evo.php migrate --convert-innodb` が、マイグレーションを流す前に InnoDB に変換する。そのため、マイグレーションは必ず InnoDB の本体の表の上で流れる。
 
 - **変換の段**: アップデーターの状態確認（summary）と実行（install）のあいだに、InnoDB でない本体の表があるときだけ入る専用の段（`action=convert`）。オプションの画面には、変換する表の数・表ごとの大きさと合計・時間の目安が知らせとして出る（選ぶ欄は無い。変換は省けない）。画面は表を 1 つずつ `install/convert.innodb.php`（JSON の入口。`op=convert` で 1 表を変換、`op=status` で残りと進みを読む）に送り、プログレスバー（済んだ表の大きさの割合）と、済んだ表・残りの表を出す。全部済むと実行の段へ自動で進む。ブラウザを閉じても、アップデーターを開き直せば残りの表から続く。
 - **表の中の進み**: 変換中の表の進みは、読める DB だけ出る。全体のバーは済んだ表の大きさの割合なので、大きな表を変換しているあいだは止まって見える。その間の進みは、別の「このテーブルの中の進み」で出る（MariaDB は段階が変わると 0% に戻ることがある）。
@@ -140,7 +140,7 @@ return static function (EvoMigrationHelper $m) {
 ### 決まり
 
 - **冪等に書く**: 何度流しても、1 回目のあとは何も変わらないようにする。`INFORMATION_SCHEMA`・`SHOW INDEX`・`IF NOT EXISTS` などの存在確認や、最終形との比較を省かない。Web のアップデーターでも CLI の `migrate` でも、あとの手順（`create_tables.sql`・utf8mb4 への変換など）が失敗すると、その回に流したマイグレーションも記録されず、次の実行で全部流し直されるため。
-- **表を作るのは `create_tables.sql` だけ**: マイグレーションは既にある表を変えるだけにする。表が無ければ何もしない。新しい表の定義が 1 か所で済み、ランナーが先に動いても問題にならない。
+- **表を作るのは `create_tables.sql` だけ**: マイグレーションは既にある表を変えるだけにする。表が無ければ何もしない。新しい表の定義が 1 か所で済み、ランナーが先に動いても問題にならない。表の名前を変えるときは、前の表を最終形にして改名する。新しい形に入らない行を残す表は、`CREATE TABLE … LIKE` で作ってよい（例: `20261230_200000_convert_site_revision_to_site_drafts.php`）。
 - **同じ変更を両方に書く**: 列や索引を変えるときは、マイグレーション（既存のサイトを上げる）と `create_tables.sql`（新規インストール）の両方に同じ変更を入れる。上げたあとの DB と新規インストールの DB が同じ形になることが、この仕組みの前提。
 - **ゴミ箱の行も直す**: エレメントのゴミ箱（`element_trash`・`element_trash_relations`）は、元の行と関連の行を JSON で持つ。戻すときは今ある列だけを書き、増えた列は既定値になる。エレメントの表と関連の表の、列や表の名前・値の意味を変えるマイグレーションは、ゴミ箱の行も同じように直す。
 - **版の条件を書かない**: 「1.2.0 より古ければ」のような版の比較は置かない。条件は DB とファイルの状態（列があるか、値が古い既定値と同じか）で決める。前の版が分からないサイトも同じに扱える。
