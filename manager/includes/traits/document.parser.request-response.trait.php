@@ -63,14 +63,6 @@ trait DocumentParserRequestResponseTrait
         $uri = $this->treatRequestUri(request_uri());
         $this->decoded_request_uri = urldecode($uri);
         $this->pageCacheUrl = $this->normalizePageCacheUrl($uri);
-        $_ = ltrim(
-            substr(request_uri(), 0, strrpos(request_uri(), '/')) . '/',
-            '/'
-        );
-        if (strpos($_, '?') !== false) {
-            $_ = substr($_, 0, strpos($_, '?'));
-        }
-        $this->uri_parent_dir = $_;
 
         if (serverv('REQUEST_METHOD') === 'POST' || $this->isPreviewRequest()) {
             $this->config['cache_type'] = 0;
@@ -366,6 +358,11 @@ trait DocumentParserRequestResponseTrait
 
             // Parse document source
             $this->documentContent = $this->parseDocumentSource($this->documentContent);
+            // キャッシュから返すときにトップページの URL を作らずに済むよう、保存する前に直す。
+            // [!…!] のあるページは、展開したあとに outputContent() で直す
+            if (strpos($this->documentContent, '[!') === false) {
+                $this->documentContent = $this->normalizeSiteStartUrl($this->documentContent);
+            }
             $this->pageBuildMs = (int) round((microtime(true) - serverv('REQUEST_TIME_FLOAT')) * 1000);
         }
         // tell PHP to call postProcess when it shuts down
@@ -513,7 +510,9 @@ trait DocumentParserRequestResponseTrait
                 $content
             );
         }
-        $content = $this->normalizeSiteStartUrl($content);
+        if ($content !== $this->documentContent) {
+            $content = $this->normalizeSiteStartUrl($content);
+        }
 
         $this->documentOutput = $content;
 

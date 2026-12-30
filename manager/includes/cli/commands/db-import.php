@@ -77,14 +77,14 @@ if ($preRestoreSkipped) {
 }
 if (!$result['ok']) {
     cli_err("Error: statement {$result['failed_at']} failed: {$result['error']}");
-    cli_out("Executed: {$result['executed']}, Skipped: {$result['skipped']}");
+    cli_out("Executed: {$result['executed']}");
     if ($preRestoreSkipped) {
         cli_usage('The database had no tables with the prefix before the import; there is no snapshot to restore from.');
     }
     cli_usage("Restore the previous state from {$result['pre_restore_file']} in " . $backup->store()->dir());
 }
 
-cli_out("Import completed. Executed: {$result['executed']}, Skipped: {$result['skipped']}");
+cli_out("Import completed. Executed: {$result['executed']}");
 if ($result['error'] !== '') {
     cli_err('Warning: ' . $result['error']);
 }

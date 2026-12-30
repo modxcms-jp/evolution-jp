@@ -7,6 +7,7 @@ const {
     config, newPage, waitForIdle, login, shellState, isSafeModeLogin, clearMail, latestMail, sql, clickAlertOk, refreshCache, sleep, appExec,
     recordFailure, flushFailures, reportNetworkChange,
 } = require('./lib');
+const { checkCache } = require('./smoke-cache');
 const { checkDrafts } = require('./smoke-drafts');
 
 const results = [];
@@ -3653,7 +3654,7 @@ function check(name, ok, detail = '') {
 
         // 2-4. フレンドリー URL で、エイリアスを使わない（friendly_alias_urls=0）とき、エイリアスのパス（use_alias_path）の 1・0 のどちらでも、
         // ページのキャッシュ（表 page_cache。#535）。値はリクエストごとに変わる uniqid() で、同じなら前の表示のキャッシュから返っている
-        const cacheIds = '99931,99932,99933';
+        const cacheIds = '99931,99932,99933,99934,99935';
         const pageCacheTable = `${config.tablePrefix}page_cache`;
         const cacheGet = async (url, headers = {}) => {
             const res = await fetch(config.base + url, { headers: { 'Accept-Language': 'ja', ...headers }, redirect: 'manual' });
@@ -3666,12 +3667,17 @@ function check(name, ok, detail = '') {
             sql(`INSERT INTO ${config.tablePrefix}site_snippets (name, snippet) VALUES ('smoke_cache', 'return "smoke-cache:" . hsc(getv("q", "-")) . ":" . uniqid();')`);
             // ヘッダーの値で、トップページ（ホスト名や言語で切り替えるサイトの形）とログイン中の会員を変えるプラグイン
             sql(`INSERT INTO ${config.tablePrefix}site_plugins (id, name, plugincode) VALUES (99931, 'smoke_cache',
-                'if (serverv("HTTP_X_SMOKE_START")) { evo()->config["site_start"] = serverv("HTTP_X_SMOKE_START"); } if (serverv("HTTP_X_SMOKE_MEMBER")) { sessionv("*webValidated", 1); sessionv("*webInternalKey", (int) serverv("HTTP_X_SMOKE_MEMBER")); }')`);
+                'if (serverv("HTTP_X_SMOKE_START")) { evo()->config["site_start"] = serverv("HTTP_X_SMOKE_START"); } if (serverv("HTTP_X_SMOKE_MEMBER")) { sessionv("*webValidated", 1); sessionv("*webInternalKey", (int) serverv("HTTP_X_SMOKE_MEMBER")); } if (serverv("HTTP_X_SMOKE_LAZY")) { evo()->snippetCache["smoke_lazy"] = "return 7;"; evo()->snippetCache["smoke_lazyProps"] = ""; header("X-Smoke-Lazy: " . implode(",", [evo()->runSnippet("smoke_lazy"), (int) isset(evo()->snippetCache["smoke_cache"]), evo()->site_start ?? "none"])); }')`);
             sql(`INSERT INTO ${config.tablePrefix}site_plugin_events (pluginid, evtid) SELECT 99931, id FROM ${config.tablePrefix}system_eventnames WHERE name='OnGetConfig'`);
             sql(`INSERT INTO ${contentTable} (id, type, contentType, pagetitle, parent, published, alias, template, content, cacheable, privateweb) VALUES
                 (99931, 'document', 'text/html', 'smoke cache', 0, 1, 'smoke-cache', 0, '[[smoke_cache]]', 1, 0),
                 (99932, 'document', 'text/html', 'smoke cache off', 0, 1, 'smoke-cache-off', 0, '[[smoke_cache]]', 0, 0),
                 (99933, 'document', 'text/html', 'smoke cache private', 0, 1, 'smoke-cache-private', 0, 'smoke-cache:private', 1, 1)`);
+            // 本文に書いたトップページの URL（<サイトのURL>index.html の形）は、サイトの URL に直して出す。[!…!] のあるページは出すときに直す
+            const startAlias = sql(`SELECT alias FROM ${contentTable} WHERE id=(SELECT setting_value FROM ${config.tablePrefix}system_settings WHERE setting_name='site_start')`);
+            sql(`INSERT INTO ${contentTable} (id, type, contentType, pagetitle, parent, published, alias, template, content, cacheable) VALUES
+                (99934, 'document', 'text/html', 'smoke start url', 0, 1, 'smoke-start-url', 0, 'smoke-cache:"[(site_url)]${startAlias}.html"', 1),
+                (99935, 'document', 'text/html', 'smoke start url 2', 0, 1, 'smoke-start-url-2', 0, 'smoke-cache:"[(site_url)]${startAlias}.html"[!smoke_cache!]', 1)`);
             sql(`INSERT INTO ${config.tablePrefix}document_groups (document_group, document) VALUES (99931, 99933)`);
             await refreshCache(page);
             const url = id => `/index.php?id=${id}`;
@@ -3687,6 +3693,14 @@ function check(name, ok, detail = '') {
             const byMember = [await cacheGet(path), await cacheGet(path, { 'X-Smoke-Member': '99931' }), await cacheGet(path, { 'X-Smoke-Member': '99932' })];
             cacheResult.member = byMember.every(text => text.startsWith('200 smoke-cache:')) && new Set(byMember).size === 3
                 && byMember[0] === await cacheGet(path) && byMember[1] === await cacheGet(path, { 'X-Smoke-Member': '99931' });
+            const startUrls = [];
+            for (const id of [99934, 99934, 99935, 99935]) {
+                startUrls.push(await cacheGet(url(id)));
+            }
+            cacheResult.startUrl = startUrls.every(text => /^200 smoke-cache:"https?:\/\/[^"]+\/"/.test(text) && !text.includes('.html'));
+            // スニペットは最初に使うときに読む。外のコードが読み込みの前に $modx->snippetCache へ書いても残り、$modx->設定名 も読める
+            const lazy = await fetch(config.base + path, { headers: { 'Accept-Language': 'ja', 'X-Smoke-Lazy': '1' } });
+            cacheResult.lazySnippets = lazy.headers.get('x-smoke-lazy') === `7,1,${sql(`SELECT setting_value FROM ${config.tablePrefix}system_settings WHERE setting_name='site_start'`)}`;
             cacheResult.off = await cacheGet(url(99932)) !== await cacheGet(url(99932)) && cacheRows('document_id=99932 AND content IS NOT NULL') === 0;
             const refused = [await cacheGet(url(99933)), await cacheGet(url(99933))];
             cacheResult.private = refused.every(text => !text.includes('private')) && cacheRows('document_id=99933') === 0;
@@ -3704,8 +3718,8 @@ function check(name, ok, detail = '') {
             sql(`DELETE FROM ${config.tablePrefix}site_plugin_events WHERE pluginid=99931`);
             await refreshCache(page);
         }
-        check('ページのキャッシュ: 2 回目は同じ内容、クエリ・トップページの切り替え・会員を取り違えない、キャッシュしないページと非公開のページは残さない、404 で行が増えない、消すと作り直す',
-            Object.keys(cacheResult).length === 8 && Object.values(cacheResult).every(Boolean), JSON.stringify(cacheResult));
+        check('ページのキャッシュ: 2 回目は同じ内容、クエリ・トップページの切り替え・会員を取り違えない、キャッシュしないページと非公開のページは残さない、404 で行が増えない、トップページの URL を直す、スニペットは使うときに読む、消すと作り直す',
+            Object.keys(cacheResult).length === 10 && Object.values(cacheResult).every(Boolean), JSON.stringify(cacheResult));
 
         // [~id~] の URL（<ID>.html・フォルダーは <ID>/）が、親のある文書でもその文書を開く（#2379）。削除した文書と存在しない ID は 404。
         // 最上位の文書のエイリアスが別の文書の ID と同じでも、[~id~] の URL はその ID の文書を開く。
@@ -4374,6 +4388,9 @@ function check(name, ok, detail = '') {
         }
 
         await page.context().close();
+
+        // 2-98. サイトのキャッシュの作り直しと同時の要求
+        await checkCache(check);
 
         // 2-99. 下書き（保存・採用・予約・失敗・削除）
         await checkDrafts(browser, check);

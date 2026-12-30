@@ -284,11 +284,10 @@ php evo.php make:migration add_example_column
 `login:history` は、管理画面へのログインの記録（ログイン履歴。表 `manager_login_log`）を新しい順に表示します。`--user=<ID>`・`--username=<名前>`・`--ip=<IP>`・`--result=success|failure` で絞り込み（画面「ログイン履歴」と同じ条件）、`--limit=N`（既定 20、1〜1000）で件数を決め、`--json` で 1 行 1 件の JSON にします。名前とブラウザーの情報の制御文字は `?` に置き換えて表示します。0 件のときは `(no login history)` です。`login:places --user=<ID>` は、そのユーザーのログインに成功した IP アドレスごとの初回・最終・回数を、最終の新しい順に表示します（`--user` は必須。`--limit=N` の既定は 20）。どちらも、アップデーターを実行する前で表がないときは、案内を標準エラーに表示して終了コード 1 になります。
 `db:import` は `EVO_CLI_IMPORT=1` を付けたときだけ実行します。SQL のファイルのほか、スナップショットのファイル（1 行目が `<?php __halt_compiler(); ?>` のもの）も渡せます。このサイトの接頭辞で始まらない表を含むダンプと、`DELIMITER`（トリガー・ストアドプロシージャー）を含むダンプは、何も変えずに終了コード 1 で断ります（`DELIMITER` を含むダンプは `mysql` コマンドで戻します）。
 - 取り込みの前に、今の DB を `pre-restore-<自動の名前>.sql` の名前のスナップショットとして保存先へ保存します（ファイルは `db:snapshot` と同じ形。`mysqldump` を使い、`db:snapshot` と同じくプレフィックスの表だけ、トリガーなし）。保存できなければ、何も取り込まずに終了コード 1 で終わります。プレフィックスの表がまだ無い DB（空の DB への取り込み）では保存するものが無いので、このスナップショットは作りません（`Pre-restore snapshot: skipped (...)` と表示）。
-- 出力は `Pre-restore snapshot: <ファイル名>`（保存先のファイルの名前）と、完了時の `Import completed. Executed: N, Skipped: M` です。
+- 出力は `Pre-restore snapshot: <ファイル名>`（保存先のファイルの名前）と、完了時の `Import completed. Executed: N` です。
 - 途中の文が失敗したら、`Error: statement N failed: ...` と実行した文の数を表示して終了コード 1 で終わり、復元前のスナップショットから戻すよう案内します。
-- `system_cache` は取り込み対象から除外し（Skipped に数えます）、事前に `TRUNCATE` します。
 - `system_settings` はインポートした上で、`site_url` / `base_url` / `filemanager_path` / `rb_base_dir` / `fixed_site_url` の 5 つを取り込み先の値に戻します。
-- 成功したが注意があるとき（設定かキャッシュのテーブルが無く、キャッシュを作り直さなかったとき）は、`Import completed...` の後に `Warning: <内容>` の行を標準エラーに表示します。終了コードは 0 です。
+- 成功したが注意があるとき（設定のテーブルが無く、キャッシュを作り直さなかったとき）は、`Import completed...` の後に `Warning: <内容>` の行を標準エラーに表示します。終了コードは 0 です。
 - 以前の `Preserved ...` の行は表示しません。
 - `mysqldump` が必要です。
 

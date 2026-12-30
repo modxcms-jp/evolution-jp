@@ -703,7 +703,20 @@ trait DocumentParserElementExecTrait
         return $snippetObject;
     }
 
-    /** 全部のスニペットを DB から読む。要求の始め（getSettings()）と、サイトのキャッシュを消したあと（synccache）に呼ぶ */
+    /**
+     * スニペットを、$snippetCache が最初に使われたときに読むようにする。使わない要求（キャッシュから返すページなど）では読まない。
+     * public の変数なので、外のコードが直接読んでも読み込みが動くよう、変数を外して __get()・__isset() で受ける
+     */
+    private function deferSnippetCache()
+    {
+        if (is_array($this->snippetCache)) {
+            $this->setSnippetCache();
+            return;
+        }
+        unset($this->snippetCache);
+    }
+
+    /** 全部のスニペットを DB から読む。$snippetCache が最初に使われたときと、サイトのキャッシュを消したあと（synccache）に呼ぶ */
     public function setSnippetCache()
     {
         // error_reporting 列はアップデーターで足す。DB の更新前でも動くよう、列を指定せずに読む

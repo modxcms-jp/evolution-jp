@@ -162,8 +162,7 @@ async function checkDrafts(browser, check) {
         check('下書き: 失敗した下書きは、保存し直しても理由が残り、予約し直すと消える',
             afterSave === 'failed|too_long:pagetitle' && draftTable.state(ids.tooLong) === 'scheduled|', JSON.stringify({ afterSave, reserved: draftTable.state(ids.tooLong) }));
 
-        // 同時の要求。二重に採用するとイベントも重なる。1 件では要求が重なりにくいので 5 件にする。イベントが欠けないことは見ない
-        // （同時の要求がサイトのキャッシュの書き込みに失敗すると、イベントの前で終わる。#2541）
+        // 同時の要求。二重に採用するとイベントも重なる。1 件では要求が重なりにくいので 5 件にする
         const race = [ids.race1, ids.race2, ids.race3, ids.race4, ids.race5];
         for (const id of race) {
             await save(id, 'adopted once');
@@ -176,8 +175,8 @@ async function checkDrafts(browser, check) {
         await waitUntil(raceAt);
         await Promise.all(Array.from({ length: 10 }, visit));
         const raceEvents = race.map(id => events().filter(line => line === `draftScheduled:${id}`).length);
-        check('下書き: 時刻の来た予約は、公開側へ同時に 10 本の要求が来ても、二重に採用しない',
-            raceReserved && race.every(id => doc(id).startsWith('adopted once|') && draftTable.count(id) === 0) && raceEvents.every(n => n <= 1),
+        check('下書き: 時刻の来た予約は、公開側へ同時に 10 本の要求が来ても、1 回ずつ採用され、イベントも 1 回ずつ出る',
+            raceReserved && race.every(id => doc(id).startsWith('adopted once|') && draftTable.count(id) === 0) && raceEvents.every(n => n === 1),
             JSON.stringify({ raceReserved, docs: race.map(id => doc(id)), events: raceEvents }));
 
         // 下書きの本文に残った Data URI の画像を、CLI でファイルにする。

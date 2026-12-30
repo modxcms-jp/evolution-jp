@@ -34,11 +34,6 @@ trait DocumentParserCacheConfigTrait
         return $this->pageCacheRows[$key];
     }
 
-    public function purgeDBCache()
-    {
-        return db()->truncate('[+prefix+]system_cache');
-    }
-
     private function getSiteCache()
     {
         $cache_path = MODX_CACHE_PATH . 'config.siteCache.idx.php';
@@ -193,7 +188,7 @@ trait DocumentParserCacheConfigTrait
         if ($this->config('legacy_cache')) {
             $this->setAliasListing();
         }
-        $this->setSnippetCache();
+        $this->deferSnippetCache();
 
         if ($this->config('disable_cache_at_login') && $this->isFrontEnd() && $this->isLoggedIn('mgr')) {
             $this->config['cache_type'] = 0;

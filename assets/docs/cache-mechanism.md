@@ -29,6 +29,7 @@
 - **同じリソースでも URL が違えば別の行**: `/alias.html` と `/index.php?id=N` は別の行です
 - **エラーページ**: 404・403・503 は、URL によらず種類ごとに 1 行です。URL ごとに持つと、存在しない URL へのアクセスで行が増え続けるためです
 - **プラグインが表示する文書を切り替えたとき**（`OnWebPageInit` で `documentIdentifier` を変える、`OnPageNotFound` で `sendForward()` する）: 切り替えた先の ID を含む別のキーにします（`pageCacheKey()`）。URL だけのキーに書くと、次からプラグインの判断を通らずに結果が固定されるためです
+- **キャッシュがあるときの問い合わせ**: アップデート待ちの判定の 2 回（`migrations` と `settings_version`。更新の途中に公開側を守るもの）と、`page_cache` の 1 行だけです。毎回使う処理をここに足すときは、使うときまで読まない形にします。次のときは、その分が加わります: `[!…!]` のあるページ、プラグインが問い合わせをするとき、`regClientScript()` などで JS・CSS を登録したページ（出すときにトップページの URL を作る）、会員や管理者がログイン中のとき（その人の設定を読む）
 - **キャッシュしないページ**: `document` と `content` が NULL の、ID だけの行を持ちます（`canSaveDocumentIdOnly()`）。クエリ付きの URL では書きません（検索のように値が変わり続ける URL で、行ばかり増えるため）
 - **書けなかったとき**（`max_allowed_packet` を超えた本文など）: ログに残し、表示は続けます。そのページは毎回作ります
 - **バックアップ**: スナップショットには表の構造だけを入れます
@@ -52,6 +53,27 @@
 
 - `get_static_pages()` は `temp/public_html/` の事前生成ファイルを配信し、動的パーサーの手前でレスポンスを返します。スニペットやプレースホルダーなど一部の要素は、必要に応じて最新の状態で評価される場合がありますが、通常は `parseDocumentSource()` は実行されません。
 
+## 設定の正本と読み込みの順
+
+設定の正本は DB の表 `system_settings` です。`temp/cache/` のファイルは、そこから作る写しです。直接書き換えたり消したりせず、`evo()->clearCache()` で作り直します。
+
+| 写し | 使う所 |
+| --- | --- |
+| `config.siteCache.idx.php` | 公開側・API・CLI の `getSettings()`。無ければ DB から読む。管理画面は、いつも DB から読む |
+| `basicConfig.php` | 設定を読む前に要る値だけ（早い返しの判定、`$fixed_site_url`、セッションの名前など）。文書などの予約から求めた、次に反映する時刻（`$cacheRefreshTime`）も入る。`index.php`・`manager/index.php` と `updatePublishStatus()` が読む |
+
+`getSettings()`（`DocumentParser`）は、次の順に重ねます。あとのものが前のものに勝ちます。
+
+1. `default.config.php` の既定値（`system_settings` に無いキーだけに効く。DB には書かない）
+2. `system_settings`（管理画面のほかは、その写し）。ここまでの値を `systemConfig()` が返す
+3. 実行時に決まる値（`base_path`・`core_path`・`base_url`・`site_url`）
+4. ログイン中のウェブ会員の設定（`web_user_settings`）、管理者の設定（`user_settings`）
+5. `OnGetConfig` のプラグインによる変更
+
+設定は `evo()->config()` で読み、`basicConfig.php` の変数を直接読むのは、設定を読む前に動く処理だけにします。「サイトのURL」（`fixed_site_url`）もその 1 つで、読む場所は `init::fixed_site_url()` だけです。`.env` の `SITE_URL` があれば、そちらが勝ちます。
+
+`siteCache.idx.php` が無いときは、`getSettings()` がその場で設定・プラグインなどのファイルを作り直します。`basicConfig.php` は作り直さないので、次に `clearCache()` が動くまで、早い返し・予約の反映・システム設定の「サイトのURL」が効きません。
+
 ## サイトキャッシュインデックス
 
 - `synccache::buildCache()` が設定・コンテンツマップ・要素キャッシュを再生成し、`config.siteCache.idx.php` やエイリアスマップ、ドキュメントマップ、プラグインのキャッシュをまとめて書き出します。チャンクとスニペットは DB から読むので、ファイルには書き出しません。`OnBeforeCacheUpdate` / `OnCacheUpdate` イベントでプラグインフックが提供されます。
@@ -60,13 +82,15 @@
 
 実行時に使うプロパティ（`snippetCache`・`pluginCache` の `名前Props`）は、既定値と設定値を合わせた配列（名前 => 文字列）で、`EvoElementProperties::runtimeValues($row)` で作る。プラグインは `temp/cache/plugin.siteCache.idx.php` に書き出したものを読み、実行時に manifest.json を読まない。プラグインの manifest.json（要素の既定値）を直したら、サイトのキャッシュを消すまで反映されない。管理画面の保存・アップデーター・`php evo.php migrate`・`cache:clear` はキャッシュを消す。以前のキャッシュにある文字列（旧形式・JSON）も `DocumentParser::parseProperties()` が読むので、消す前でも動く。キャッシュに無い要素（`runSnippet()` の DB 読みなど）も、同じ関数で配列にする。
 
-- **スニペットはファイルに書き出さない**: `getSettings()` が要求ごとに `setSnippetCache()` で DB から全部のスニペットを読み、`runtimeValues()` で `Props` を作る。スニペットの manifest.json を直したら、すぐ反映される
+- **スニペットはファイルに書き出さない**: `$modx->snippetCache` が最初に使われたとき（外のコードが直接読んだときも。`__get()`）に、`setSnippetCache()` で DB から全部のスニペットを読み、`runtimeValues()` で `Props` を作る。スニペットの manifest.json を直したら、すぐ反映される
 - **`Props` が `null`**: manifest.json を読めない要素（`manifest_path` があるのに読めない）と、`requires` を満たさない要素（`element-manifest.md` の「動くのに要るバージョン」）は、`runtimeValues()` が `null` を返し、`名前Props` に `null` が入る（`var_export()` は `NULL` と書く）。`null` の要素は実行しない（スニペットは空、プラグインは飛ばす）。`Props` の有無は `isset()` でなく `array_key_exists()` で見る（`isset()` は `null` を「無い」と読み違え、既定値なしで動かしてしまう）
 - manifest.json を直しても（`requires` を満たすようにしても、PHP のバージョンを上げても）、プラグインはサイトのキャッシュを消すまで `null` のまま飛ばされる。その間に作られたページのキャッシュには、スニペットの空の出力が残る。直したらキャッシュを消す
 
 ## キャッシュクリア
 
-- `DocumentParser::clearCache()` は、`synccache::emptyCache()` を呼び、表 `page_cache` を空にし、`temp/cache/` のファイルを消して、サイトキャッシュを作り直します。`['target' => 'pagecache']` では、サイトキャッシュのファイルは作り直しません。引数にドキュメント ID を渡しても、サイト全体を消します。
+- `DocumentParser::clearCache()` は、`synccache::emptyCache()` を呼び、表 `page_cache` を空にし、`temp/cache/` のファイルを消して、サイトキャッシュを作り直します。サイトキャッシュのファイル（`synccache::SITE_CACHE_FILES`）は先に消さず、新しい内容で置き換えます。消してから作ると、そのあいだに来た要求も作り直しを始め、イベントや予約の時刻も読めないためです。サイトキャッシュに書き出すファイルを増やすときは、この一覧に足し、書くものが無いときに前の内容が残らないようにします。作り直しが途中で止まったときは（書き込めない、`OnBeforeCacheUpdate` のプラグインの Fatal error など）、前の内容が残ります。原因を除いてから、もう一度消してください。
+- `saveToFile()` は `temp/cache/` に一時ファイル（`tmp…`）を作り、`rename()` で置き換えます。消去は、ほかの要求が書いている途中かもしれないので、1 時間以内の一時ファイルを消しません。それより古いものは、途中で落ちた要求の残りとして消します。バックアップのダウンロードの一時ファイル（`dump…`・`bktemp…`）も同じです。
+- `['target' => 'pagecache']` では、サイトキャッシュのファイルは作り直しません。引数にドキュメント ID を渡しても、サイト全体を消します。
 - コンテンツや設定を変更する際は手動でファイルを削除せず、`evo()->clearCache()` を利用してください。
 
 ## basicConfig.php とセッション名
