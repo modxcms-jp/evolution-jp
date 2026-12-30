@@ -28,11 +28,13 @@
 同じ系列の新しいバージョンを取得して検証し、このサーバーでアップデートできるかを示す画面（a=311。実行は a=312）。`settings` の権限が要る。入口は、ダッシュボードの知らせの同じ系列の行と、「システム」のメニュー。サイトのファイルは変えない。
 
 - 取得から結果まで 1 回の POST で行う。リクエストをまたぐ状態は持たない。時間切れなどで結果が返らないときは、画面が FTP と CLI を案内する
-- 順: `ONLINE_UPDATE` の確認 → サーバーの確認 → リリースの選択 → 取得（SHA-256 の無いリリースはここで止まる）→ 展開と検証 → DB の確認（`EvoUpgradeDbCheck`）→ 書き換わるものの調べ（`EvoSystemUpgrade::inspect()`）→ 作業用のディレクトリの削除。どの終わり方でも削除する（時間切れの Fatal は終了時の処理）。サーバーに強制終了されて残ったものは、次の診断か `system:upgrade` が消す
+- 順: `ONLINE_UPDATE` の確認 → サーバーの確認 → リリースの選択 → 取得（SHA-256 の無いリリースはここで止まる）→ 展開と検証 → 書き換わるものの調べ（`EvoSystemUpgrade::inspect()`）→ 作業用のディレクトリの削除。どの終わり方でも削除する（時間切れの Fatal は終了時の処理）。サーバーに強制終了されて残ったものは、次の診断か `system:upgrade` が消す
 - `temp/upgrade/` とその中に作るもののグループと権限は `manager/` に合わせる。ウェブサーバーと CLI の利用者が違うサイトで、どちらが先に作っても、もう一方が使える
 - 時間帯の選択は確かめない。時間帯を移すマイグレーションが未適用のサイトはアップデート待ちで、画面の診断を開けない（`migrate` が確かめる）
 - `package/` には `config.inc.php` などのサイトのファイルを写さない。`.htaccess` が効かないサーバーで、本番の DB につながる管理画面が `package/manager/` で動くため
-- 結果は「アップデートできる」「確認することがある」「最新を使っている」。確認することは、理由の種類（`EvoUpgradeFailure::reason()` と `EvoUpgradeDbCheck` の `kind`）ごとに、言語ファイルの `update_diagnosis_reason_<種類>`（理由）と `…_next`（次にすること）で示す
+- 結果は「アップデートできる」「止まる理由がある」「最新を使っている」。理由は次にすることで分け、言語ファイルの `update_diagnosis_reason_<種類>`（理由）と `…_next`（次にすること）で示す。種類は `setting`・`busy`・`download`・`php_version`・`disk_space`・`permission`・`link`・`unsupported`・`unexpected`
+- 種類は `EvoUpgradeFailure::reason()` で決まる。理由を持たない失敗は、取得から展開までなら `download`、ほかは `unexpected`。原因はシステムログで調べる
+- DB の条件（InnoDB・utf8mb4 の選択・`config.inc.php` の書き込み）は調べない。アップデートのときに `install/` か `system:upgrade` が扱う
 - GitHub の応答の本文やサーバーの絶対パスは画面に出さず、システムログ（source は `Update diagnosis`）に残す。実行は管理操作ログにも残る
 
 ## 処理のクラス
@@ -42,7 +44,7 @@
 | クラス | ファイル | 役割 |
 | --- | --- | --- |
 | `EvoSystemUpgrade` | `system_upgrade.class.inc.php` | 手順（確かめ・取得・展開・引き継ぎ・差し替え・巻き戻し）と、1 回のアップデートの状態。出力・入力・終了はせず、失敗は例外で返す |
-| `EvoUpgradeDbCheck` | `upgrade_db_check.class.inc.php` | DB のアップデートが途中で止まる条件。`migrate`・`system:upgrade`・画面が使い、文は呼ぶ側が作る |
+| `EvoUpgradeDbCheck` | `upgrade_db_check.class.inc.php` | DB のアップデートが途中で止まる条件。`migrate`・`system:upgrade` が使い、文は呼ぶ側が作る |
 | `EvoUpgradeFiles` | `upgrade_files.class.inc.php` | zip の項目の検査と、ファイルの検査・移動・上書き・巻き戻し |
 | `EvoUpgradeBackupZip` | `upgrade_backup_zip.class.inc.php` | `--backup-zip` の、サイトのファイル一式の zip |
 
@@ -78,7 +80,7 @@
 - 今より新しいバージョンで、同じ系列である
 - PHP のバージョンが、新しいバージョンの動作要件を満たす（DB のバージョンの下限は、本体のどこにも宣言が無いので判定しない）
 - 空き容量が足り、対象のファイルをすべて書き換えられる
-- DB のアップデートが途中で止まる条件（InnoDB でない表、utf8mb4 の選択、時間帯の選択）が無い、または画面で選んである。段階 3 の診断は、InnoDB と utf8mb4 の 2 つを確かめる
+- DB のアップデートが途中で止まる条件（InnoDB でない表、utf8mb4 の選択、時間帯の選択）が無い、または画面で選んである。段階 3 の診断は確かめない
 
 SHA-256 と zip はどちらも GitHub から届くので、GitHub のリリースそのものが書き換えられた場合は防げない。防ぐには、別に保管した鍵の署名が要る。鍵の管理の手間が増えるので、最初の段階には含めない。
 

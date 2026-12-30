@@ -9,16 +9,17 @@ require_once __DIR__ . '/upgrade_files.class.inc.php';
 
 /**
  * アップデートを進められない理由を持つ例外。文は CLI が「Error: 」を付けて出す英語の文。
- * 画面は reason()（理由の種類）と values()（差し込む値）から、言語ファイルの文を作る
+ * 画面は reason()（次にすることで分けた理由の種類）と values()（差し込む値）から、言語ファイルの文を作る。
+ * 理由を持たない失敗は、画面がどの段で起きたかで種類を決める
  */
 class EvoUpgradeFailure extends RuntimeException
 {
     private $reason;
     private $values;
 
-    public function __construct(string $message, string $reason, array $values = [], ?Throwable $previous = null)
+    public function __construct(string $message, string $reason, array $values = [])
     {
-        parent::__construct($message, 0, $previous);
+        parent::__construct($message);
         $this->reason = $reason;
         $this->values = $values;
     }
@@ -41,7 +42,7 @@ final class EvoUpgradeStop extends EvoUpgradeFailure
 {
     private $details;
 
-    public function __construct(string $message, string $reason, array $values = [], array $details = [])
+    public function __construct(string $message, string $reason = '', array $values = [], array $details = [])
     {
         parent::__construct($message, $reason, $values);
         $this->details = $details;
@@ -100,7 +101,7 @@ final class EvoSystemUpgrade
     public function checkZipExtension(): void
     {
         if (!class_exists('ZipArchive')) {
-            throw new EvoUpgradeStop('The zip extension (ZipArchive) is not available.', 'zip_extension');
+            throw new EvoUpgradeStop('The zip extension (ZipArchive) is not available.', 'unsupported', ['need' => 'zip_extension']);
         }
     }
 
@@ -109,7 +110,7 @@ final class EvoSystemUpgrade
     {
         foreach (['manager', 'install'] as $linkName) {
             if (is_link($this->base . $linkName)) {
-                throw new EvoUpgradeStop("{$linkName}/ is a symbolic link. The directories are swapped with rename(), which would replace the link and break the backup. Make it a real directory first.", 'link_dir', ['dir' => $linkName]);
+                throw new EvoUpgradeStop("{$linkName}/ is a symbolic link. The directories are swapped with rename(), which would replace the link and break the backup. Make it a real directory first.", 'link', ['files' => ["{$linkName}/"]]);
             }
         }
         $writeTargets = [$this->base, $this->base . 'manager', $this->base . 'assets'];
@@ -119,7 +120,8 @@ final class EvoSystemUpgrade
         foreach ($writeTargets as $dir) {
             if (!is_dir($dir) || !is_writable($dir)) {
                 // 値はサイトからの相対パス。直下は空文字
-                throw new EvoUpgradeStop('Not writable: ' . $dir, 'not_writable', ['dir' => (string) substr($dir, strlen($this->base))]);
+                $rel = (string) substr($dir, strlen($this->base));
+                throw new EvoUpgradeStop('Not writable: ' . $dir, 'permission', ['files' => [$rel === '' ? '' : "{$rel}/"]]);
             }
         }
 
@@ -127,7 +129,7 @@ final class EvoSystemUpgrade
             if (@mkdir($this->root, 0755, true)) {
                 $this->share($this->root);
             } elseif (!is_dir($this->root)) {
-                throw new EvoUpgradeStop("Cannot create {$this->root}", 'temp_not_writable');
+                throw new EvoUpgradeStop("Cannot create {$this->root}", 'permission', ['files' => ['temp/upgrade/']]);
             }
         }
         $newGuards = array_filter([$this->root . '/index.html', $this->root . '/.htaccess'], static function (string $file): bool {
@@ -141,7 +143,7 @@ final class EvoSystemUpgrade
             $cause = ': ' . $e->getMessage();
         }
         if (!$protected) {
-            throw new EvoUpgradeStop("Cannot protect {$this->root} (.htaccess and index.html){$cause}", 'temp_not_writable');
+            throw new EvoUpgradeStop("Cannot protect {$this->root} (.htaccess and index.html){$cause}", 'permission', ['files' => ['temp/upgrade/']]);
         }
         foreach ($newGuards as $file) {
             $this->share($file);
@@ -149,7 +151,7 @@ final class EvoSystemUpgrade
         $upgradeDev = @stat($this->root);
         $managerDev = @stat($this->base . 'manager');
         if (!$upgradeDev || !$managerDev || $upgradeDev['dev'] !== $managerDev['dev']) {
-            throw new EvoUpgradeStop('temp/upgrade/ is on another file system than manager/. The directories are swapped with rename(), which needs the same file system.', 'other_filesystem');
+            throw new EvoUpgradeStop('temp/upgrade/ is on another file system than manager/. The directories are swapped with rename(), which needs the same file system.', 'unsupported', ['need' => 'same_filesystem']);
         }
     }
 
@@ -161,13 +163,13 @@ final class EvoSystemUpgrade
         // 開けない理由は例外の文で示すので、警告は出さない
         $this->lockHandle = @fopen($lockFile, 'c');
         if ($this->lockHandle === false) {
-            throw new EvoUpgradeStop("Cannot open {$lockFile}. Check the owner and the permissions of temp/upgrade/.", 'temp_not_writable');
+            throw new EvoUpgradeStop("Cannot open {$lockFile}. Check the owner and the permissions of temp/upgrade/.", 'permission', ['files' => ['temp/upgrade/.lock']]);
         }
         if ($isNew) {
             $this->share($lockFile);
         }
         if (!flock($this->lockHandle, LOCK_EX | LOCK_NB)) {
-            throw new EvoUpgradeStop('Another php evo.php system:upgrade is running.', 'locked');
+            throw new EvoUpgradeStop('Another php evo.php system:upgrade is running.', 'busy');
         }
 
         // 前の実行が、確認の問い合わせの途中などで残した作業用のディレクトリを消す（backup/ のあるものには触れない）
@@ -185,22 +187,17 @@ final class EvoSystemUpgrade
         $this->tag = $tag;
         if ($tag !== null) {
             if (version_compare(EvoVersionRequirement::withoutJ($tag), EvoVersionRequirement::withoutJ($this->currentVersion)) <= 0) {
-                throw new EvoUpgradeStop("{$tag} is not newer than the installed version {$this->currentVersion}.", 'not_newer');
+                throw new EvoUpgradeStop("{$tag} is not newer than the installed version {$this->currentVersion}.");
             }
-            $release = json_decode(self::fromGitHub(static function () use ($tag): string {
-                return EvoReleaseSource::get(EvoReleaseSource::API_URL . 'releases/tags/' . rawurlencode($tag));
-            }), true);
+            $release = json_decode(EvoReleaseSource::get(EvoReleaseSource::API_URL . 'releases/tags/' . rawurlencode($tag)), true);
         } else {
-            $releases = self::fromGitHub(static function (): array {
-                return EvoReleaseSource::releases();
-            });
-            $release = EvoReleaseSource::pick($releases, $this->currentVersion);
+            $release = EvoReleaseSource::pick(EvoReleaseSource::releases(), $this->currentVersion);
             if ($release === null) {
                 return false;
             }
         }
         if (!is_array($release) || empty($release['tag_name'])) {
-            throw new EvoUpgradeFailure('Unexpected response from GitHub (release).', 'bad_release');
+            throw new RuntimeException('Unexpected response from GitHub (release).');
         }
         $this->releaseTag = (string) $release['tag_name'];
         $asset = null;
@@ -211,7 +208,7 @@ final class EvoSystemUpgrade
             }
         }
         if ($asset === null || strpos((string) ($asset['browser_download_url'] ?? ''), 'https://') !== 0) {
-            throw new EvoUpgradeFailure("The release {$this->releaseTag} has no evo-{$this->releaseTag}.zip.", 'bad_release');
+            throw new RuntimeException("The release {$this->releaseTag} has no evo-{$this->releaseTag}.zip.");
         }
         $this->source = (string) $asset['browser_download_url'];
         $this->sizeNeeded = (int) ($asset['size'] ?? 0);
@@ -224,7 +221,7 @@ final class EvoSystemUpgrade
     {
         $zipReal = realpath($path);
         if ($zipReal === false || !is_file($zipReal)) {
-            throw new EvoUpgradeStop("Zip not found: {$path}", 'zip_not_found');
+            throw new EvoUpgradeStop("Zip not found: {$path}");
         }
         $this->zipPath = $path;
         $this->source = $zipReal;
@@ -239,13 +236,9 @@ final class EvoSystemUpgrade
     {
         $this->name = date('Ymd-His') . '-' . EvoGuardedFile::token();
         $this->workDir = $this->root . '/' . $this->name;
-        try {
-            $made = mkdir($this->workDir, 0755);
-        } catch (ErrorException $e) {
-            throw new EvoUpgradeFailure($e->getMessage(), 'temp_not_writable', [], $e);
-        }
-        if (!$made) {
-            throw new EvoUpgradeFailure("Cannot create {$this->workDir}", 'temp_not_writable');
+        // 画面が取得の失敗と分けられるように、警告は出さず、その文を理由つきの例外にする
+        if (!@mkdir($this->workDir, 0755)) {
+            throw new EvoUpgradeFailure(error_get_last()['message'] ?? "Cannot create {$this->workDir}", 'permission', ['files' => ['temp/upgrade/']]);
         }
         $this->share($this->workDir);
         $free = disk_free_space($this->workDir);
@@ -261,9 +254,7 @@ final class EvoSystemUpgrade
             return ['sha256' => hash_file('sha256', $zipFile)];
         }
         $beforeDownload();
-        self::fromGitHub(function () use ($zipFile): string {
-            return EvoReleaseSource::get($this->source, $zipFile);
-        });
+        EvoReleaseSource::get($this->source, $zipFile);
         return ['verified' => self::verifyDigest($zipFile, $this->digest)];
     }
 
@@ -277,30 +268,9 @@ final class EvoSystemUpgrade
             return false;
         }
         if (!hash_equals(strtolower(substr($digest, strlen('sha256:'))), hash_file('sha256', $file))) {
-            throw new EvoUpgradeStop('SHA-256 of the downloaded zip does not match the digest of the release.', 'digest_mismatch');
+            throw new EvoUpgradeStop('SHA-256 of the downloaded zip does not match the digest of the release.');
         }
         return true;
-    }
-
-    /** GitHub との通信を呼ぶ。失敗は、文を変えずに理由の種類を付けて投げ直す */
-    private static function fromGitHub(callable $request)
-    {
-        try {
-            return $request();
-        } catch (Exception $e) {
-            // 応答があれば、EvoReleaseSource が例外の番号に HTTP の状態を入れる
-            $status = $e instanceof RuntimeException ? $e->getCode() : 0;
-            if ($e instanceof EvoReleaseWriteFailure) {
-                $reason = 'save_failed';
-            } elseif ($e instanceof UnexpectedValueException) {
-                $reason = 'bad_release';
-            } elseif ($status === 403 || $status === 429) {
-                $reason = 'rate_limit';
-            } else {
-                $reason = $status ? 'download' : 'connect';
-            }
-            throw new EvoUpgradeFailure($e->getMessage(), $reason, [], $e);
-        }
     }
 
     /**
@@ -313,7 +283,7 @@ final class EvoSystemUpgrade
         $zip = new ZipArchive();
         $opened = $zip->open($zipFile, ZipArchive::CHECKCONS);
         if ($opened !== true) {
-            throw new EvoUpgradeFailure("Cannot open the zip (ZipArchive error {$opened}).", 'bad_package');
+            throw new RuntimeException("Cannot open the zip (ZipArchive error {$opened}).");
         }
         $entryNames = [];
         for ($i = 0; $i < $zip->numFiles; $i++) {
@@ -322,12 +292,12 @@ final class EvoSystemUpgrade
         $unsafe = EvoUpgradeFiles::checkZipEntries($entryNames);
         if ($unsafe !== null) {
             $zip->close();
-            throw new EvoUpgradeStop("Unsafe entry in zip: {$unsafe}", 'bad_package');
+            throw new EvoUpgradeStop("Unsafe entry in zip: {$unsafe}");
         }
         $layoutProblem = EvoUpgradeFiles::checkZipLayout($entryNames, self::REQUIRED_FILES);
         if ($layoutProblem !== null) {
             $zip->close();
-            throw new EvoUpgradeStop($layoutProblem, 'bad_package');
+            throw new EvoUpgradeStop($layoutProblem);
         }
         $sizes = [];
         $unpacked = 0;
@@ -344,21 +314,15 @@ final class EvoSystemUpgrade
         }
         $this->unpacked = $unpacked;
         $packageDir = $this->packageDir();
-        try {
-            $extracted = mkdir($packageDir, 0755) && $zip->extractTo($packageDir);
-        } catch (ErrorException $e) {
+        if (!mkdir($packageDir, 0755) || !$zip->extractTo($packageDir)) {
             $zip->close();
-            throw new EvoUpgradeFailure($e->getMessage(), 'extract_failed', [], $e);
-        }
-        if (!$extracted) {
-            $zip->close();
-            throw new EvoUpgradeFailure('Cannot extract the zip.', 'extract_failed');
+            throw new RuntimeException('Cannot extract the zip.');
         }
         $zip->close();
         foreach ($sizes as $name => $size) {
             clearstatcache(true, $packageDir . '/' . $name);
             if (substr($name, -1) !== '/' && (!is_file($packageDir . '/' . $name) || filesize($packageDir . '/' . $name) !== $size)) {
-                throw new EvoUpgradeFailure("The extracted file does not match the zip: {$name}", 'extract_failed');
+                throw new RuntimeException("The extracted file does not match the zip: {$name}");
             }
         }
         // 展開したものの権限を、umask 任せにせず、ファイルは 0644・ディレクトリは 0755 を土台にする。
@@ -373,7 +337,7 @@ final class EvoSystemUpgrade
         }
         foreach (self::REQUIRED_FILES as $file) {
             if (!is_file($packageDir . '/' . $file)) {
-                throw new EvoUpgradeFailure("The package does not contain {$file}", 'bad_package');
+                throw new RuntimeException("The package does not contain {$file}");
             }
         }
         $this->checkPackageVersion($packageDir . '/manager/includes/version.inc.php');
@@ -404,21 +368,21 @@ final class EvoSystemUpgrade
     {
         $newVersion = EvoUpgradeFiles::readVersion($versionFile);
         if ($newVersion === '') {
-            throw new EvoUpgradeFailure('Cannot read the version of the package (manager/includes/version.inc.php).', 'bad_package');
+            throw new RuntimeException('Cannot read the version of the package (manager/includes/version.inc.php).');
         }
         if (version_compare(EvoVersionRequirement::withoutJ($newVersion), EvoVersionRequirement::withoutJ($this->currentVersion)) <= 0) {
-            throw new EvoUpgradeStop("The package is {$newVersion}, which is not newer than the installed version {$this->currentVersion}.", 'bad_package');
+            throw new EvoUpgradeStop("The package is {$newVersion}, which is not newer than the installed version {$this->currentVersion}.");
         }
         $currentSeries = EvoReleaseSource::series($this->currentVersion);
         if ($this->tag === null && $this->zipPath === null && EvoReleaseSource::series($newVersion) !== $currentSeries) {
-            throw new EvoUpgradeStop("The package is {$newVersion}, which is not in the {$currentSeries} series.", 'bad_package');
+            throw new EvoUpgradeStop("The package is {$newVersion}, which is not in the {$currentSeries} series.");
         }
         if ($this->releaseTag !== null && EvoVersionRequirement::withoutJ($this->releaseTag) !== EvoVersionRequirement::withoutJ($newVersion)) {
-            throw new EvoUpgradeStop("The version in the package ({$newVersion}) does not match the release {$this->releaseTag}.", 'bad_package');
+            throw new EvoUpgradeStop("The version in the package ({$newVersion}) does not match the release {$this->releaseTag}.");
         }
         $phpMin = EvoUpgradeFiles::readVersion($versionFile, 'modx_php_min');
         if ($phpMin === '') {
-            throw new EvoUpgradeFailure('The package does not declare the minimum PHP version (modx_php_min).', 'bad_package');
+            throw new RuntimeException('The package does not declare the minimum PHP version (modx_php_min).');
         }
         if (version_compare(PHP_VERSION, $phpMin) < 0) {
             throw new EvoUpgradeStop(
@@ -544,7 +508,7 @@ final class EvoSystemUpgrade
         if ($blocked) {
             throw new EvoUpgradeStop(
                 count($blocked) . ' file(s) in total.',
-                'link_files',
+                'link',
                 ['files' => $blocked, 'plan' => $plan],
                 $this->listing('These files are, or are under, symbolic links. Replace the links with real files or directories first:', $blocked)
             );
@@ -553,7 +517,7 @@ final class EvoSystemUpgrade
         if ($unwritable) {
             throw new EvoUpgradeStop(
                 count($unwritable) . ' file(s) in total. Fix the permissions or run as the owner of the files.',
-                'unwritable_files',
+                'permission',
                 ['files' => $unwritable, 'plan' => $plan],
                 $this->listing('These files, or the directories they would be created in, are not writable by this user:', $unwritable)
             );
@@ -577,11 +541,11 @@ final class EvoSystemUpgrade
     {
         $backupDir = $this->backupDir();
         if (!mkdir($backupDir, 0755)) {
-            throw new EvoUpgradeStop("Cannot create {$backupDir}", 'backup_failed');
+            throw new EvoUpgradeStop("Cannot create {$backupDir}", 'permission');
         }
         // 引き継がなかったファイルは、全件を控える
         if ($this->dropped && file_put_contents($backupDir . '/not-carried-over.txt', implode("\n", $this->dropped) . "\n") === false) {
-            throw new EvoUpgradeStop('Cannot write ' . $backupDir . '/not-carried-over.txt', 'backup_failed');
+            throw new EvoUpgradeStop('Cannot write ' . $backupDir . '/not-carried-over.txt', 'permission');
         }
         return $backupDir;
     }

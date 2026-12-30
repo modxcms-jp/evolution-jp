@@ -23,7 +23,6 @@ if (!evo()->hasPermission('settings')) {
 
 require_once MODX_CORE_PATH . 'update_check.class.inc.php';
 require_once MODX_CORE_PATH . 'system_upgrade.class.inc.php';
-require_once MODX_CORE_PATH . 'upgrade_db_check.class.inc.php';
 
 /** 一覧に出すファイルの数。超える分は件数だけ出す */
 const UPDATE_DIAGNOSIS_LIST_LIMIT = 20;
@@ -33,16 +32,13 @@ session_write_close();
 
 $upgrade = new EvoSystemUpgrade(MODX_BASE_PATH);
 $state = 'blocked';
-// 1 件は ['reason' => 理由の種類, 'values' => 文に差し込む値, 'items' => 並べるもの]
-$problems = [];
-$notes = [];
+// 止まった理由。['reason' => 理由の種類, 'values' => 文に差し込む値, 'items' => 並べるもの]
+$problem = null;
+$groupFailed = false;
 $plan = null;
 
-$mode = EvoUpdateCheck::mode();
-if ($mode === 'off') {
-    $problems[] = ['reason' => 'setting_off'];
-} elseif ($mode === 'invalid') {
-    $problems[] = ['reason' => 'setting_invalid', 'values' => [getenv(EvoUpdateCheck::SETTING)]];
+if (EvoUpdateCheck::mode() !== 'check') {
+    $problem = ['reason' => 'setting', 'values' => [getenv(EvoUpdateCheck::SETTING)]];
 } else {
     // 画面が閉じられても片付けまで進める。時間切れの Fatal では、終了時の処理が片付ける
     ignore_user_abort(true);
@@ -55,55 +51,47 @@ if ($mode === 'off') {
         }
         throw new ErrorException($message, 0, $severity, $file, $line);
     });
+    // 取得から展開までのあいだは true。ここで起きた理由の無い失敗は、取得の失敗にする
+    $downloading = false;
     try {
         $upgrade->checkZipExtension();
         $upgrade->checkSite();
         $upgrade->lock();
+        $downloading = true;
         if (!$upgrade->chooseRelease(null)) {
             $state = 'latest';
-        } elseif (!$upgrade->fetch(static function () {
-        })['verified']) {
-            $problems[] = ['reason' => 'digest_missing'];
         } else {
-            $upgrade->extract(static function () use (&$notes) {
-                $notes[] = 'update_diagnosis_group_note';
+            if (!$upgrade->fetch(static function () {
+            })['verified']) {
+                throw new RuntimeException('The release has no sha256 digest, so the download cannot be verified.');
+            }
+            $upgrade->extract(static function () use (&$groupFailed) {
+                $groupFailed = true;
             });
-            foreach (EvoUpgradeDbCheck::problems(null, false) as $problem) {
-                $items = [];
-                if ($problem['kind'] === 'innodb') {
-                    $items = array_column($problem['tables'], 'name');
-                } elseif ($problem['kind'] === 'utf8mb4') {
-                    $items = $problem['convert'];
-                } elseif ($problem['kind'] === 'utf8mb4_unknown') {
-                    evo()->logEvent(0, 2, 'Could not list the tables to convert to utf8mb4', 'Update diagnosis', ['error' => $problem['error']]);
-                }
-                $problems[] = ['reason' => $problem['kind'], 'items' => $items];
-            }
+            $downloading = false;
             $plan = $upgrade->inspect();
-            $state = $problems ? 'blocked' : 'ready';
+            $state = 'ready';
         }
-    } catch (EvoUpgradeFailure $e) {
-        $values = $e->values();
-        $problem = ['reason' => $e->reason(), 'items' => $values['files'] ?? []];
-        if ($problem['reason'] === 'link_dir') {
-            $problem['values'] = [$values['dir']];
-        } elseif ($problem['reason'] === 'not_writable') {
-            if ($values['dir'] === '') {
-                $problem['reason'] = 'root_not_writable';
-            } else {
-                $problem['values'] = [$values['dir'] . '/'];
-            }
-        } elseif ($problem['reason'] === 'disk_space') {
-            $problem['values'] = [evo()->nicesize($values['bytes'])];
-        } elseif ($problem['reason'] === 'php_version') {
-            $problem['values'] = [$values['version'], $values['required'], PHP_VERSION];
-        }
-        $problems[] = $problem;
-        $plan = $values['plan'] ?? null;
-        evo()->logEvent(0, 2, 'The update diagnosis stopped', 'Update diagnosis', ['reason' => $e->reason(), 'error' => $e->getMessage()]);
     } catch (Throwable $e) {
-        $problems[] = ['reason' => 'unexpected'];
-        evo()->logEvent(0, 3, 'The update diagnosis failed', 'Update diagnosis', [
+        $reason = $e instanceof EvoUpgradeFailure ? $e->reason() : '';
+        $values = $e instanceof EvoUpgradeFailure ? $e->values() : [];
+        if ($reason === '') {
+            $reason = $downloading ? 'download' : 'unexpected';
+        }
+        // 場所の空文字はサイトのルート
+        $problem = ['reason' => $reason, 'items' => array_map(static function (string $path): string {
+            return $path === '' ? lang('update_diagnosis_site_root') : $path;
+        }, $values['files'] ?? [])];
+        if ($reason === 'disk_space') {
+            $problem['values'] = [evo()->nicesize($values['bytes'])];
+        } elseif ($reason === 'php_version') {
+            $problem['values'] = [$values['version'], $values['required'], PHP_VERSION];
+        } elseif ($reason === 'unsupported') {
+            $problem['items'] = [lang("update_diagnosis_need_{$values['need']}")];
+        }
+        $plan = $values['plan'] ?? null;
+        evo()->logEvent(0, $reason === 'unexpected' ? 3 : 2, 'The update diagnosis stopped', 'Update diagnosis', [
+            'reason' => $reason,
             'error' => $e->getMessage(),
             'file' => $e->getFile(),
             'line' => $e->getLine(),
@@ -131,21 +119,19 @@ if ($state === 'ready') {
     $version = $upgrade->currentVersion();
     $heading = sprintf(lang('update_diagnosis_latest'), $version, EvoReleaseSource::series($version));
 } else {
-    $heading = lang('update_diagnosis_blocked');
+    $heading = vsprintf(lang("update_diagnosis_reason_{$problem['reason']}"), $problem['values'] ?? []);
 }
-// 結果と確認することの箱と、変わるファイルの箱に分ける。箱の中の 1 件ごとの div が、まとまりの間を空ける
+// 結果の箱と、変わるファイルの箱に分ける
 $result = sprintf('<div class="%s">%s</div>', $state === 'blocked' ? 'errmsg' : 'okmsg', hsc($heading));
-foreach ($problems as $problem) {
-    $key = 'update_diagnosis_reason_' . $problem['reason'];
+if ($problem !== null) {
     $result .= sprintf(
-        '<div><h3>%s</h3><p>%s</p>%s</div>',
-        hsc(vsprintf(lang($key), $problem['values'] ?? [])),
-        hsc(lang("{$key}_next")),
+        '<div><p>%s</p>%s</div>',
+        hsc(lang("update_diagnosis_reason_{$problem['reason']}_next")),
         $list($problem['items'] ?? [])
     );
 }
-foreach ($notes as $note) {
-    $result .= '<p class="warning">' . hsc(lang($note)) . '</p>';
+if ($groupFailed) {
+    $result .= '<p class="warning">' . hsc(lang('update_diagnosis_group_note')) . '</p>';
 }
 if ($state === 'ready') {
     $result .= '<p>' . hsc(lang('update_diagnosis_manual')) . '</p>';
