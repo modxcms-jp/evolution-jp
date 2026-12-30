@@ -15,7 +15,7 @@
 - [x] (2026-12-30) W1: 保存されている値を読むルート
 - [x] (2026-12-31) W2: 公開・非公開・削除・復元のルート
 - [x] (2026-12-31) #2566（変更履歴）が main に入った
-- [ ] W3: 保存の処理を `EvoDocumentSave` に移す（動きは変えない）
+- [x] (2026-12-31) W3: 保存の処理を `EvoDocumentSave` に移す（動きは変えない）
 - [ ] W4: 作成・更新のルート
 
 ## Surprises & Discoveries
@@ -37,6 +37,8 @@
 - (W2) `DocAPI` の `publish()`・`unpublish()` はキャッシュを消し、`config` がサイトの値に戻る。`keepingUserSettings()` で前後の値を保つ。W4 も、権限の確かめを書き込みの前に済ませたうえで、応答を作る前に同じ手当てをする
 - (W2) システムログの種類 3 は、既定で管理者へメールを送る。公開の API は認証なしで呼べるので、応答を返さずに終わった要求は種類 2 で残す
 - (W2) 書き込みのあとのイベントでプラグインが止めると、422・500 を返しても変更は残り、公開側のキャッシュが古いままのことがある。画面の同じ操作も同じ。`api.md` に書いた
+- (W3) 移す前後で変わったのは、`OnStripAlias` のあいだの `$GLOBALS['id']`（前は `null`、今は文書の ID）と、プラグインがイベントの中で `$_POST['alias']`・`$_POST['mode']` を書き換えたとき（前は書き換えた値、今は送られた値で決める）だけ。同梱の要素に当てはまるものは無い
+- (W3) OPcache の `revalidate_freq` の間は、CLI で作り直した `basicConfig.php` を Web の要求が古いまま読む。比べるスクリプトでは、予約のある場合の次に待つ
 - (#2566) 変更履歴の記録の決まりは `assets/docs/revisions.md` の「記録のしかた」。編集画面を通らずに中身を変えてよいかは `ManagerAPI::canChangeDocumentContent()` で確かめる（W4 で使う）
 - (W1) `view_unpublished` が無いユーザーには、無い ID も 403 を返す。404 にすると、ほかの人の未公開の文書（403）と区別できる
 
@@ -220,9 +222,9 @@
 `manager/includes/document_save.class.inc.php` に、状態を持たない `final` の静的クラス `EvoDocumentSave` を作る。`save_resource.processor.php` の確かめ・書き込み・イベント・キャッシュ・変更履歴の記録を、順を変えずに移す。
 
 - `create(array $form, ?array $groupIds = null, bool $clearCache = true): array`
-- `update(int $id, array $form, ?array $groupIds = null, bool $clearCache = true, ?array $sent = null): array`
+- `update(int $id, array $form, ?array $groupIds = null, bool $clearCache = true): array`（W4 で `?array $sent = null` を足す）
 
-`$form` は編集画面と同じ名前の値（TV は `tv<ID>`）。`$groupIds` は選んだ文書グループで、`null` なら `$_POST` から読む。`$sent` は送られた項目の名前で、`null` なら全項目（画面）。戻り値は `['id' => int, 'values' => 保存した値, 'reason' => [] か ['code' => …, 'message' => …]]`。止めたときは何も書かずに理由を返し、`exit`・リダイレクト・出力をしない。
+`$form` は編集画面と同じ名前の値（TV は `tv<ID>`）。`$groupIds` は選んだ文書グループで、`null` なら `$_POST` から読む。W4 で足す `$sent` は送られた項目の名前で、`null` なら全項目（画面）。戻り値は `['id' => int, 'values' => 保存した値, 'reason' => [] か ['code' => …, 'message' => …]]`。止めたときは何も書かずに理由を返し、`exit`・リダイレクト・出力をしない。
 
 processor に残すもの: ログインと `mode`・`id` の確かめ、`postv()` から `$form` を作る所、「保存後」の記憶、`code` ごとの今までどおりの知らせ方（`dumpError()` の番号、差し戻し先、`after_save` の引き継ぎ）、ツリーを読み直すかの判定、保存後の行き先。
 
@@ -233,6 +235,8 @@ processor に残すもの: ログインと `mode`・`id` の確かめ、`postv()
 - 新規の初めの値（`default_value()`・`getDefaultTemplate()`・`getMenuIndexAtNew()` の中身）を、親の ID を引数で受ける `DocAPI::newDocumentDefaults(int $parent, string $type): array` に移し、画面の関数はそれを呼ぶ
 
 ### API の作成・更新（W4）
+
+`EvoDocumentSave` の `code` のうち、エラーの表に無いものは次のとおりに返す: `access_denied`・`parent_denied`・`document_groups` は 403 `forbidden`、`current_not_found` は 404 `document_not_found`、`invalid_date` は 400 `invalid_parameter`、`save_failed` は 500 `internal_error`（SQL の文を応答に出さない）。変更履歴を残せなかった知らせ（`manager()->notice()`）は、API では表示されない（システムログには残る）。
 
 `EvoApiManagerDocuments`（`manager/includes/api_manager_documents.class.inc.php`）が、JSON を確かめて `$form` を作り、`EvoDocumentSave` を呼ぶ。
 
@@ -295,8 +299,8 @@ processor に残すもの: ログインと `mode`・`id` の確かめ、`postv()
 
 ### W4: 作成・更新（`feat/676-write-api`）
 
-1. `renameTarget()` の条件を `ManagerAPI` のメソッドにする（#2566 の M4 が先に入っていれば、それを使う）
-2. `EvoDocumentSave::update()` の `$sent` の扱いと、一緒に変わる項目の表を書く
+1. 中身を変えてよいかの確かめは、`ManagerAPI::canChangeDocumentContent()`（#2566）を使う
+2. `EvoDocumentSave::update()` に `$sent` の引数を足し、扱いと、一緒に変わる項目の表を書く。整形に空のエイリアスを渡しても、`$aliasOmitted` は送られた値で決める。足したあと `document-save-regression.js` を流し、画面の保存に差が無いことを確かめる
 3. `EvoApiManagerDocuments` に、入力の確かめ（DB に触れない静的メソッド）と `create()`・`update()` を書き、ルートを足す
 4. `tests/Unit/ApiManagerDocumentsTest.php` で、知らない項目・読むだけの項目・型・`null`・日付（時差つき）・`tvs` の形を確かめる
 5. `.github/validation/api-write-regression.js` を作り、下の表を流す。`smoke.js` から呼び、夜間の実行に載せる
