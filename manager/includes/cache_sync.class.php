@@ -16,12 +16,29 @@ class synccache
     public $cacheRefreshTime;
 
     private $current_time;
-    private $session_name = '';
     private $purgeFailures = [];
     private $previous_refresh_time = null;
 
     // 前の反映の時刻として使う、いちばん古い時刻。これより前の予約の日時は無いので、時刻の来た予約をすべて数える
     const REFLECT_ALL_DUE = 1;
+
+    // サイトキャッシュのファイル。先に消さず、buildCache()・publishBasicConfig() が新しい内容で置き換える。
+    // 消してから作ると、そのあいだに来た要求も作り直しを始め、プラグインのイベントや予約の時刻も読めない
+    const SITE_CACHE_FILES = [
+        'config.siteCache.idx.php',
+        'siteCache.idx.php',
+        'aliasListing.siteCache.idx.php',
+        'documentMap.siteCache.idx.php',
+        'plugin.siteCache.idx.php',
+        'basicConfig.php',
+        '.htaccess',
+    ];
+
+    // 一時ファイル（TEMP_FILE_PATTERN）を、途中で落ちた要求の残りとみなして消すまでの秒数
+    const ABANDONED_TEMP_SECONDS = 3600;
+
+    // tempnam() で作る一時ファイル。tmp は saveToFile()、bkt（bktemp）と dum（dump）はバックアップのダウンロード（Windows では先頭の 3 文字だけが使われる）
+    const TEMP_FILE_PATTERN = '@^(tmp|bkt|dum)[^/]*$@';
 
     public function __construct()
     {
@@ -105,10 +122,6 @@ class synccache
         // 後にすると、キャッシュに 1 回前の時刻が残り、条件付き GET（ETag / Last-Modified）が古い内容に 304 を返す
         $this->recent_update();
 
-        // sitecache の削除で basicConfig.php も消えるので、書き直すときに引き継ぐ値を先に読んでおく
-        $this->session_name = $this->getSessionName();
-        $this->previousRefreshTime();
-
         $deletedRows = EvoPageCache::clear($this->showReport == true);
         if (strpos($this->target, 'pagecache') !== false) {
             $result = $this->purgeCacheFiles() ?: [0, 0, []];
@@ -167,6 +180,9 @@ class synccache
             if (in_array($name, $deletedfiles)) {
                 continue;
             }
+            if (in_array($name, self::SITE_CACHE_FILES, true) || $this->isBeingWritten($file_path, $name)) {
+                continue;
+            }
             $rs = null;
             if (is_dir($file_path)) {
                 $rs = Filesystem::deleteTree($file_path, $failures);
@@ -182,6 +198,17 @@ class synccache
         }
         $this->purgeFailures = array_merge($this->purgeFailures, array_keys($failures));
         return [$filesincache, count($deletedfiles), $deletedfiles];
+    }
+
+    // 別の要求が書いている途中の一時ファイルか。消すと、その要求の rename() や読み出しが失敗する
+    private function isBeingWritten($path, $name)
+    {
+        if (!preg_match(self::TEMP_FILE_PATTERN, $name) || !is_file($path)) {
+            return false;
+        }
+        // 調べるあいだに rename() で無くなることがある（そのときは消すものが無い）
+        $mtime = @filemtime($path);
+        return $mtime === false || time() - self::ABANDONED_TEMP_SECONDS < $mtime;
     }
 
     public function showReport($info)
@@ -249,7 +276,7 @@ class synccache
 
         // index.php の早い返し（フルページキャッシュと条件付き GET）は、セッション名が無いとログイン中の人を見分けられない。
         // 名前が分からないときは早い返しを使う設定を書かず、通常の処理に回す
-        $session_name = $this->session_name ?: $this->getSessionName();
+        $session_name = $this->getSessionName();
         if ($session_name !== '') {
             $content[] = sprintf('$site_sessionname = %s;', var_export($session_name, true));
             $content[] = sprintf('$cache_type = %s;', (int) config('cache_type', 1));
@@ -484,11 +511,12 @@ class synccache
             exit_with_error(sprintf('siteCache.idx.php - %s', lang('file_not_saved')));
         }
 
-        if (evo()->config('legacy_cache')) {
+        $legacy_cache = evo()->config('legacy_cache');
+        if ($legacy_cache) {
             $this->_legacy_cache();
-            $this->cache_put_contents('aliasListing.siteCache.idx.php', $modx->aliasListing);
-            $this->cache_put_contents('documentMap.siteCache.idx.php', $modx->documentMap);
         }
+        $this->cache_put_contents('aliasListing.siteCache.idx.php', $legacy_cache ? $modx->aliasListing : []);
+        $this->cache_put_contents('documentMap.siteCache.idx.php', $legacy_cache ? $modx->documentMap : []);
         $this->reloadChunks();
         $this->reloadSnippets();
         $this->cache_put_contents('plugin.siteCache.idx.php', $this->_get_plugins());
@@ -504,6 +532,10 @@ class synccache
     private function cache_put_contents($filename, $content)
     {
         if (!$content) {
+            // 書くものが無ければ、前の内容を残さない
+            if (!Filesystem::unlinkIfExists($this->cachePath . $filename)) {
+                $this->purgeFailures[] = $this->cachePath . $filename;
+            }
             return;
         }
         if (is_array($content)) {
@@ -692,7 +724,9 @@ class synccache
         try {
             $iterator = new RecursiveIteratorIterator(
                 new RecursiveDirectoryIterator($dir, $flags),
-                RecursiveIteratorIterator::SELF_FIRST
+                RecursiveIteratorIterator::SELF_FIRST,
+                // 一覧を取るあいだに、別の要求の消去がフォルダーを消すことがある
+                RecursiveIteratorIterator::CATCH_GET_CHILD
             );
         } catch (UnexpectedValueException $exception) {
             return [];
