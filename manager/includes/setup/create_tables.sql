@@ -571,27 +571,19 @@ CREATE TABLE IF NOT EXISTS `{PREFIX}web_user_settings`
     KEY `webuserid` (`webuser`)
 ) {TABLE_OPTION} COMMENT ='Contains web user settings.';
 
-CREATE TABLE IF NOT EXISTS `{PREFIX}site_revision`
+CREATE TABLE IF NOT EXISTS `{PREFIX}site_drafts`
 (
-    `internalKey` int(10)      NOT NULL AUTO_INCREMENT,
-    `element`     varchar(32)  NOT NULL DEFAULT 'resource' COMMENT 'resource, template, chunk, snippet, plugin, module',
-    `elmid`       int(10)      NOT NULL DEFAULT '0' COMMENT 'Resource ID',
-    `version`     int(10)      NOT NULL DEFAULT '0',
-    `status`      varchar(20)  NOT NULL DEFAULT 'inherit' COMMENT 'inherit,pending,draft,auto-draft,standby,private',
-    `description` varchar(255) NOT NULL DEFAULT '',
-    `content`     mediumtext,
-    `editedon`    int(20)      NOT NULL DEFAULT '0',
-    `editedby`    int(10)      NOT NULL DEFAULT '0',
-    `submittedon` int(20)      NOT NULL DEFAULT '0',
-    `submittedby` int(10)      NOT NULL DEFAULT '0',
-    `approvedon`  int(20)      NOT NULL DEFAULT '0',
-    `approvedby`  int(10)      NOT NULL DEFAULT '0',
-    `pub_date`    int(20)      NOT NULL DEFAULT '0',
-    `checksum`    varchar(50)  NOT NULL DEFAULT '0',
-    PRIMARY KEY (`internalKey`),
-    UNIQUE KEY `idx_revision` (`element`, `elmid`, `version`),
+    `docid`         int(10)     NOT NULL,
+    `status`        varchar(20) NOT NULL DEFAULT 'draft' COMMENT 'draft,scheduled,failed',
+    `content`       mediumtext  NOT NULL,
+    `pub_date`      int(20)     NOT NULL DEFAULT '0',
+    `failure_code`  varchar(20) NOT NULL DEFAULT '',
+    `failure_field` varchar(50) NOT NULL DEFAULT '',
+    `editedon`      int(20)     NOT NULL DEFAULT '0',
+    `editedby`      int(10)     NOT NULL DEFAULT '0',
+    PRIMARY KEY (`docid`),
     KEY `status` (`status`)
-) {TABLE_OPTION} COMMENT ='Contains revision data.';
+) {TABLE_OPTION} COMMENT ='Contains document drafts.';
 
 DROP TABLE IF EXISTS `{PREFIX}page_cache`;
 

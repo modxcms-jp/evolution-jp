@@ -92,6 +92,8 @@ upgrade_tag() {
         rc=0
         uf record-migrations "$tag" || rc=$?
         if [ "$rc" -eq 0 ]; then
+            # ファイルだけを入れ替えた状態でも、キャッシュを消せる（新しい版で増えた表がまだ無い）
+            evo cache:clear
             echo "-- 本体の php evo.php migrate で上げる"
             upgrade_with_cli "$tag" "$charset"
         elif [ "$rc" -eq 2 ]; then

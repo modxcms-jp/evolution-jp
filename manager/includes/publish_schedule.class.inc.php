@@ -33,7 +33,7 @@ final class EvoPublishSchedule
      */
     public static function draftWhere(): string
     {
-        return "pub_date!=0 AND status='standby' AND element='resource'";
+        return "pub_date!=0 AND status='scheduled'";
     }
 
     /**
@@ -71,7 +71,7 @@ final class EvoPublishSchedule
             ['site_content', 'unpub_date', self::unpublishWhere()],
             ['site_htmlsnippets', 'pub_date', self::publishWhere($now)],
             ['site_htmlsnippets', 'unpub_date', self::unpublishWhere()],
-            ['site_revision', 'pub_date', self::draftWhere()],
+            ['site_drafts', 'pub_date', self::draftWhere()],
         ];
     }
 }

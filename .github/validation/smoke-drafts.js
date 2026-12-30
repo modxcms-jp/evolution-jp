@@ -9,20 +9,17 @@ const t = name => config.tablePrefix + name;
 const quote = value => `'${String(value).replace(/\\/g, '\\\\').replace(/'/g, "''")}'`;
 
 const draftTable = {
-    // 「状態|理由」。予約中は scheduled、失敗は failed。無ければ空文字
-    state(id) {
-        return sql(`SELECT CONCAT(CASE WHEN status='standby' THEN 'scheduled' WHEN description LIKE 'adopt\\_failed:%' THEN 'failed' ELSE status END,
-            '|', REPLACE(description, 'adopt_failed:', '')) FROM ${t('site_revision')} WHERE elmid=${id}`);
-    },
-    count: id => Number(sql(`SELECT COUNT(*) FROM ${t('site_revision')} WHERE elmid=${id}`)),
-    pubDate: id => Number(sql(`SELECT pub_date FROM ${t('site_revision')} WHERE elmid=${id}`)),
-    content: id => sql(`SELECT content FROM ${t('site_revision')} WHERE elmid=${id}`),
-    setContent: (id, content) => sql(`UPDATE ${t('site_revision')} SET content=${quote(content)} WHERE elmid=${id}`),
+    // 「状態|理由のコード:項目名」。無ければ空文字
+    state: id => sql(`SELECT CONCAT(status, '|', failure_code, IF(failure_field='', '', ':'), failure_field) FROM ${t('site_drafts')} WHERE docid=${id}`),
+    count: id => Number(sql(`SELECT COUNT(*) FROM ${t('site_drafts')} WHERE docid=${id}`)),
+    pubDate: id => Number(sql(`SELECT pub_date FROM ${t('site_drafts')} WHERE docid=${id}`)),
+    content: id => sql(`SELECT content FROM ${t('site_drafts')} WHERE docid=${id}`),
+    setContent: (id, content) => sql(`UPDATE ${t('site_drafts')} SET content=${quote(content)} WHERE docid=${id}`),
     // この文書の下書きの中身を変える UPDATE を、DB で失敗させる
-    rejectSave: id => sql(`CREATE TRIGGER smoke_draft_reject BEFORE UPDATE ON ${t('site_revision')} FOR EACH ROW
-        BEGIN IF NEW.elmid=${id} AND NEW.content<>OLD.content THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='smoke reject'; END IF; END`.replace(/^/, 'DELIMITER //\n') + ' //'),
+    rejectSave: id => sql(`CREATE TRIGGER smoke_draft_reject BEFORE UPDATE ON ${t('site_drafts')} FOR EACH ROW
+        BEGIN IF NEW.docid=${id} AND NEW.content<>OLD.content THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='smoke reject'; END IF; END`.replace(/^/, 'DELIMITER //\n') + ' //'),
     acceptSave: () => sql('DROP TRIGGER IF EXISTS smoke_draft_reject'),
-    remove: ids => sql(`DELETE FROM ${t('site_revision')} WHERE elmid IN (${ids})`),
+    remove: ids => sql(`DELETE FROM ${t('site_drafts')} WHERE docid IN (${ids})`),
 };
 
 async function checkDrafts(browser, check) {

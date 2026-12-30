@@ -80,6 +80,10 @@ jobs:
       - name: DB regression
         run: docker exec -w /var/www/html "${EVO_VALIDATE_NAME}-app" php .github/validation/db-regression.php
 
+      # 下書きの表を変えるマイグレーションの回帰テスト（接頭辞の違う表を作って確かめる）
+      - name: Draft migration regression
+        run: docker exec -w /var/www/html "${EVO_VALIDATE_NAME}-app" php .github/validation/draft-migration.php
+
       - name: Show logs on failure
         if: failure()
         run: |

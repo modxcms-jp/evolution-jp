@@ -205,6 +205,8 @@ class EvoMigrator
             'site_modules',
             'site_plugin_events',
             'site_plugins',
+            'site_drafts',
+            // site_drafts になる前の下書きの表。アップデート前の DB で、InnoDB と utf8mb4 への変換の対象に入れる
             'site_revision',
             'site_snippets',
             'site_templates',
