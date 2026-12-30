@@ -6029,7 +6029,11 @@ class DocumentParser
                     }
                     $values[$i] = $this->ProcessTVCommand($v, $name, $docid, $src);
                 }
-                $value = implode('||', $values);
+                // 値が @SELECT だけなら、結果のまま出力ウィジェットへ渡す（ほかの型と同じ。列の区切りを保つ）。
+                // ほかの値と並ぶときは、文字列にしてからつなぐ
+                $value = count($values) === 1 && db()->isResult($values[0])
+                    ? $values[0]
+                    : implode('||', array_map([$this, 'parseInput'], $values));
                 break;
             default:
                 $src = 'docform';
