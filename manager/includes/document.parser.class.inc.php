@@ -107,6 +107,8 @@ class DocumentParser
     public $error_reporting;
     /** @var callable|null messageQuit() が記録のあとに出す HTML の代わりに、応答を出す処理（api.php が JSON を出すのに使う） */
     public $errorResponder;
+    /** @var callable|null 画面の警告（webAlertAndQuit()・alert()->dumpError()）の代わりに、理由の文を受け取って応答を出す処理（api.php が使う） */
+    public $alertResponder;
     public $http_status_code;
     public $decoded_request_uri;
     public $dbConfig;

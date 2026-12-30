@@ -1303,6 +1303,21 @@ trait DocumentParserRequestResponseTrait
     }
 
     /**
+     * $alertResponder があれば、出力の控えを捨てて理由の文を渡し、終わる。無ければ何もしない（画面の警告を出す）
+     */
+    public function quitWithAlertResponder(string $message): void
+    {
+        if (!$this->alertResponder) {
+            return;
+        }
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+        ($this->alertResponder)($message);
+        exit;
+    }
+
+    /**
      * Displays a javascript alert message in the web browser and quit
      *
      * @param string $msg Message to show
@@ -1311,6 +1326,7 @@ trait DocumentParserRequestResponseTrait
     function webAlertAndQuit($msg, $url = "")
     {
         global $modx, $modx_manager_charset;
+        $modx->quitWithAlertResponder((string)$msg);
         // メッセージと URL は <script> 内の JS 文字列リテラルとして埋め込む（js_literal()。addslashes() では </script> などを防げない）。
         // 'javascript:' で始まる $url は、呼び出し側が意図して渡す JS としてそのまま使う
         if (strpos(strtolower($url), 'javascript:') === 0) {
