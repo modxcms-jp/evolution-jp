@@ -71,7 +71,7 @@
   - 投稿画面の欄は、取り直すかどうかに関わらず、先に応答の値へ合わせる（`manager/media/script/document-form.js`）。`resource-tree.js` が `document` に出すイベント `evotree:placed` を受け、その場で合わせ終える（`await` や `setTimeout` を挟むと、待たせてある保存が古い値のまま送られる）。`detail` は `{id, from, to, parentTitle, path, menuindex, isfolder}`（`path` は根から新しい親までの ID。ツリーに無ければ `null`）。ツリーは、本文にどの画面が開いているかを見ない。動かしたリソースなら親・親の表示名・並び順、並べ替えで番号がずれた兄弟なら並び順、元の親・新しい親なら `isfolder`。古い値のまま保存すると、元の場所やフォルダーの状態へ戻るため。未保存の印（`documentDirty`）は変えない。値は a=146・a=145 の JSON が持つ（`EvoDocumentUndo::placement()`）。
   - 応答を待つあいだに本文で押した保存は、欄を合わせ終えてから送る（`EvoShell.holdSubmit()`）。動かせなかったときも、欄をそのままにして送る。
   - 動かすリソースそのものを投稿画面で書きかけのときは、動かさずに知らせる。
-  - ツリーからの操作と、変更履歴のタブの読み込み（`ManagerAPI::PANE_KEEPING_ACTIONS`。a=145〜148・153）は、`active_users` の行を置き換えず、`lasthit` だけを進める（`manager/includes/accesscontrol.inc.php`）。置き換えると、本文で編集しているリソースの編集中の印が消える。画面を移らない操作を足したら、この一覧にも足す。
+  - ツリーからの操作と、変更履歴のタブの読み込み・復元・削除（`ManagerAPI::PANE_KEEPING_ACTIONS`。a=145〜148・153・154）は、`active_users` の行を置き換えず、`lasthit` だけを進める（`manager/includes/accesscontrol.inc.php`）。置き換えると、本文で編集しているリソースの編集中の印が消える。画面を移らない操作を足したら、この一覧にも足す。
   - 分かっている限界
     - ツリーの文字は、ドラッグでは選べない（コピーは投稿画面から）。
     - 番号がずれた兄弟を、ほかの人が投稿画面で開いていると、その人の保存で番号が前の値に戻ることがある。
@@ -80,7 +80,7 @@
   - F2 の対象は、フォーカスのある行。フォーカスがツリーにも本文にもないときは、選んでいる行（本文で開いているリソース）。本文の欄にフォーカスがあるとき・ダイアログやモーダルを開いているときは何もしない。
   - クリックで始まるのは、本文がそのリソースの画面（概要・編集・子リソースの一覧）で、行が選ばれているときだけ。ほかの行のクリックは開くだけで、ダブルクリックでも始まらない。Enter・Space、ゴミ箱の中のリソース、名前を変えられない利用者・設定では、今までどおり開く（`resource-tree.js` の `isRenameClick()`）。
   - 変える項目は、ツリーに表示している名前の元の列（設定 `resource_tree_node_name`）。決めるのは `ResourceTree::renameField()` の 1 か所で、メニュータイトルが空の行は題名、日付を表示する設定では変えられない（項目も出ない）。
-  - 処理は a=147（`manager/processors/document/rename_document.processor.php`）。GET で変える項目と保存されている値を返し、POST（`op=save`・`id`・`field`・`value`）で保存する。応答は JSON（`ok`・`message`・`warning`・`reload`）。権限は `document.rename` と `isDocumentInScope()`。ほかの人が編集中・ゴミ箱の中のリソースと、編集画面を開けないリソース（公開の権限がなく下書きがある、`view_unpublished` がなくほかの人が最後に編集した未公開のもの。`ManagerAPI::canOpenUnpublished()`）は断る。
+  - 処理は a=147（`manager/processors/document/rename_document.processor.php`）。GET で変える項目と保存されている値を返し、POST（`op=save`・`id`・`field`・`value`）で保存する。応答は JSON（`ok`・`message`・`warning`・`reload`）。権限は `ManagerAPI::canChangeDocumentContent()`（編集画面を開いて保存できる利用者と同じ条件）。ほかの人が編集中・ゴミ箱の中のリソースも断る。
   - 保存は `DocAPI::rename()`。整形・エイリアスの重複の確かめ・イベントは編集画面の保存と同じ（`events-and-plugins.md` の「ツリーでの名前の変更で動くイベント」）。
   - 本文がそのリソースか親の画面なら取り直す。取り直さないときのために、投稿画面の欄を先に合わせる（イベント `evotree:renamed`。`detail` は `{id, fields}`。プラグインが親を変えたときは `evotree:placed` も。`document-form.js`）。応答を待つあいだに押した保存は、そのあとに送る。投稿画面で書きかけのときは、名前の変更を始めずに知らせる。「元に戻す」は付けない（もう一度変えれば戻せる）。
 - ツリーの取り直しは 2 通り。`restoreTree()` は、本文で開いている文書の親を開き、切り替え（`#treeAutoCollapse`）がオンならほかのフォルダを閉じる。`refreshTreeInPlace()` は、開いているフォルダ・縦のスクロール・選んでいる行・「残り N 件を表示」で出した行を残したまま取り直す（ドラッグのあと）。続きの行は、`a=1&f=nodes` の `shown=<親の ID>:<件数>|…` で件数を渡す。`EvoShell.reloadPane()` で本文を取り直したとき（`evoshell:load` の `detail.reloaded` が `true`）も、フォルダの開閉を変えない。

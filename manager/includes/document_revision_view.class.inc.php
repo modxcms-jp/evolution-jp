@@ -25,18 +25,18 @@ final class EvoDocumentRevisionView
     /**
      * 編集画面とリソース情報に足す「変更履歴」のタブ。一覧は、タブを初めて開いたときに revision-history.js が読む。
      * 編集画面では parseText() を通るので、値は hsc_for_tpl() で出す。記録しない設定で履歴も無ければ空文字
+     *
+     * @param bool $isEditScreen 編集画面か。復元と削除のボタンは編集画面だけに出す
      */
-    public static function tabHtml(int $docid): string
+    public static function tabHtml(int $docid, bool $isEditScreen = false): string
     {
         $count = count(EvoRevisionStore::all(EvoDocumentRevision::TYPE, $docid));
         if (!$count && !EvoRevisionStore::keep()) {
             return '';
         }
+        $title = db()->table('site_content')->where('id', $docid)->value('pagetitle');
         $text = [
-            'title' => sprintf(
-                lang('revision_compare_title'),
-                db()->table('site_content')->where('id', $docid)->value('pagetitle')
-            ),
+            'title' => sprintf(lang('revision_compare_title'), $title),
             'loading' => lang('loading'),
             'failed' => lang('error_occurred'),
             'close' => lang('close'),
@@ -54,14 +54,25 @@ final class EvoDocumentRevisionView
             'tooDifferent' => lang('revision_too_different'),
             'expand' => lang('revision_expand'),
             'empty' => lang('revision_empty_value'),
+            'restoreTitle' => sprintf(lang('revision_restore_title'), $title),
+            'restore' => lang('revision_restore_this'),
+            'restoreSelected' => lang('revision_restore_selected'),
+            'restoreNote' => lang('revision_restore_note'),
+            'restoreUnsaved' => lang('revision_restore_unsaved'),
+            'notRestorable' => lang('revision_not_restorable'),
+            'delete' => lang('revision_delete'),
+            'deleteConfirm' => lang('revision_delete_confirm'),
+            'deleteAllConfirm' => lang('revision_delete_all_confirm'),
+            'deleteNote' => lang('revision_delete_note'),
         ];
         return sprintf(
             '<div class="tab-page" id="tabRevisions"><h2 class="tab">%s <span class="revision-count">%d</span></h2>'
-            . '<div data-revision-history="%s" data-messages="%s" data-diff-library="%s"></div></div>'
+            . '<div data-revision-history="%s" data-document="%d" data-messages="%s" data-diff-library="%s"></div></div>'
             . '<script src="%s"></script><script src="%s"></script>',
             hsc_for_tpl(lang('revisions')),
             $count,
-            hsc_for_tpl(EvoFormFlow::url(['a' => self::SCREEN, 'id' => $docid])),
+            hsc_for_tpl(EvoFormFlow::url(['a' => self::SCREEN, 'id' => $docid] + ($isEditScreen ? ['edit' => 1] : []))),
+            $docid,
             hsc_for_tpl(js_value($text)),
             hsc_for_tpl(manager_asset('media/script/jsdiff/diff.min.js')),
             hsc_for_tpl(manager_asset('media/script/revision-diff.js')),
@@ -69,7 +80,21 @@ final class EvoDocumentRevisionView
         );
     }
 
-    public static function listHtml(int $docid): string
+    public static function canRestore(int $docid): bool
+    {
+        return EvoRevisionStore::keep() > 0 && manager()->canChangeDocumentContent($docid);
+    }
+
+    public static function canDelete(int $docid): bool
+    {
+        return manager()->can('document.delete') && manager()->canOpenDocumentEditor($docid) && manager()->canChangeDocumentContent($docid);
+    }
+
+    /**
+     * @param bool $canRestore 「復元」を出すか
+     * @param bool $canDelete 「過去の履歴をすべて削除」を出すか
+     */
+    public static function listHtml(int $docid, bool $canRestore = false, bool $canDelete = false): string
     {
         include_once MODX_CORE_PATH . 'controls/data_table.class.php';
         $rows = self::rows($docid);
@@ -101,29 +126,40 @@ final class EvoDocumentRevisionView
                     'class' => 'is-shrink',
                     'cardLabel' => '',
                     'html' => true,
-                    'format' => static function ($value, array $row) {
+                    'format' => static function ($value, array $row) use ($canRestore) {
                         // 今の内容どうしは比べられないので、今の内容の行は 1 つ前との違いを開く。1 つ前が無ければ比べる相手が無い
                         if ($row['isCurrent'] && $row['isOldest']) {
                             return '';
                         }
-                        return sprintf(
+                        $buttons = sprintf(
                             '<button type="button" class="button" data-revision-compare="%d" data-with="%s">%s</button>',
                             $value,
                             $row['with'],
                             hsc(lang('revision_compare'))
                         );
+                        if ($canRestore && !$row['isCurrent']) {
+                            $buttons .= sprintf(
+                                ' <button type="button" class="button" data-revision-restore="%d">%s</button>',
+                                $value,
+                                hsc(lang('revision_restore'))
+                            );
+                        }
+                        return $buttons;
                     },
                 ],
             ],
             [
                 'id' => 'document-revisions',
-                'emptyMessage' => lang('revision_none'),
+                'emptyMessage' => lang($keep ? 'revision_none' : 'revision_none_kept'),
                 'rowAttributes' => static function (array $row) {
                     return $row['isCurrent'] ? ['class' => 'is-current-revision'] : [];
                 },
             ]
         );
-        return '<p>' . hsc($keep ? sprintf(lang('revision_intro'), $keep) : lang('revision_disabled')) . '</p>' . $table->render($rows);
+        return '<p>' . hsc($keep ? sprintf(lang('revision_intro'), $keep) : lang('revision_disabled')) . '</p>' . $table->render($rows)
+            . ($canDelete && count($rows) > 1
+                ? '<p class="revision-delete-all"><button type="button" class="evo-link-button" data-revision-delete-all>' . hsc(lang('revision_delete_all')) . '</button></p>'
+                : '');
     }
 
     /**
@@ -138,6 +174,7 @@ final class EvoDocumentRevisionView
         $current = EvoDocumentContent::read($docid);
         $revisions = EvoRevisionStore::all(EvoDocumentRevision::TYPE, $docid);
         $users = self::userNames(array_column($revisions, 'createdby'));
+        $dates = array_column($revisions, 'createdon', 'id');
         $rows = [];
         $newer = null;
         foreach ($revisions as $revision) {
@@ -163,7 +200,7 @@ final class EvoDocumentRevisionView
                 'id' => $id,
                 'createdon' => (int)$revision['createdon'],
                 'user' => self::userName((int)$revision['createdby'], $users),
-                'source' => lang('revision_source_' . $revision['source']),
+                'source' => self::source($revision, $dates),
                 'changes' => [],
                 'isCurrent' => $isCurrent,
                 'isOldest' => false,
@@ -178,10 +215,12 @@ final class EvoDocumentRevisionView
     }
 
     /**
-     * 1 件の記録と、今の内容（$with が current）か 1 つ前の記録（previous）との比較。その文書の記録でなければ null
+     * 1 件の記録と、今の内容（$with が current）か 1 つ前の記録（previous）との比較。その文書の記録でなければ null。
+     * restore は current と同じ相手で、復元で変わる向き（前が今の内容、後が記録の内容）
      *
      * @return array|null ['id', 'with', 'date', 'source', 'user', 'isCurrent' => 今の内容と同じか, 'older'・'newer' => 前後の記録の ID（無ければ 0）,
-     *                     'sides' => [前の内容の呼び方, 後の内容の呼び方], 'details' => それぞれの ['date', 'user'], 'items' => differences(), 'hasDeletedTmplvar']
+     *                     'sides' => [前の内容の呼び方, 後の内容の呼び方], 'details' => それぞれの ['date', 'user'], 'items' => differences() に 'restorable'（今の内容へ戻せる項目か）を足したもの,
+     *                     'hasDeletedTmplvar', 'hash' => 今の内容の EvoDocumentRevision::hash()]
      */
     public static function comparison(int $docid, int $id, string $with): ?array
     {
@@ -205,26 +244,35 @@ final class EvoDocumentRevisionView
             $sides = [lang('revision_side_previous'), lang('revision_side_this')];
             $details = [$describe($revisions[$position + 1]), $describe($revision)];
         } else {
-            $with = 'current';
+            $with = $with === 'restore' ? $with : 'current';
             [$before, $after] = [$content, $current];
             $sides = [lang('revision_side_this'), lang('revision_side_current')];
             // 今の内容が最新の記録と同じなら、その記録の日時と変更者を添える
             $isRecorded = self::content($ids[0]) === $current;
             $details = [$describe($revision), $isRecorded ? $describe($revisions[0]) : ['date' => lang('revision_unrecorded'), 'user' => lang('revision_user_unknown')]];
+            if ($with === 'restore') {
+                [$before, $after] = [$after, $before];
+                $sides = [lang('revision_side_current'), lang('revision_side_restored')];
+                $details = array_reverse($details);
+            }
         }
+        $restorable = EvoDocumentRevision::restorableKeys($content, $current);
         return [
             'id' => $id,
             'with' => $with,
             'date' => evo()->toDateFormat($revision['createdon']),
-            'source' => lang('revision_source_' . $revision['source']),
+            'source' => self::source($revision, array_column($revisions, 'createdon', 'id')),
             'user' => self::userName((int)$revision['createdby'], $users),
             'isCurrent' => $isCurrent,
             'older' => $older,
             'newer' => $ids[$position - 1] ?? 0,
             'sides' => $sides,
             'details' => $details,
-            'items' => self::differences($before, $after),
+            'items' => array_map(static function (array $item) use ($restorable) {
+                return $item + ['restorable' => in_array($item['key'], $restorable, true)];
+            }, self::differences($before, $after)),
             'hasDeletedTmplvar' => self::hasDeletedTmplvar($before, $after),
+            'hash' => EvoDocumentRevision::hash($current),
         ];
     }
 
@@ -278,6 +326,18 @@ final class EvoDocumentRevisionView
             }
         }
         return false;
+    }
+
+    /**
+     * きっかけ。復元は、元の記録が残っていれば、その日時を添える
+     *
+     * @param array $dates その文書の記録の ID => 日時
+     */
+    private static function source(array $revision, array $dates): string
+    {
+        $label = lang('revision_source_' . $revision['source']);
+        $date = $dates[$revision['restored_from']] ?? 0;
+        return $date ? sprintf(lang('revision_restored_from'), $label, evo()->toDateFormat($date)) : $label;
     }
 
     /**

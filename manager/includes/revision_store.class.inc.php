@@ -76,6 +76,15 @@ final class EvoRevisionStore
         return $id;
     }
 
+    /**
+     * @param int[] $ids
+     * @return int 消した数
+     */
+    public static function delete(array $ids): int
+    {
+        return $ids ? db()->table('site_revisions')->whereIn('id', $ids)->delete() : 0;
+    }
+
     public static function deleteAll(string $type, int $targetId): void
     {
         db()->table('site_revisions')->where('type', $type)->where('target_id', $targetId)->delete();

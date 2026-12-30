@@ -23,16 +23,11 @@ function renameTarget(int $id): array
     if (!manager()->can('document.rename')) {
         return renameDenied(lang('access_permission_denied'));
     }
-    $row = db()->getRow(db()->select('id, parent, pagetitle, menutitle, alias, deleted, published, editedby', '[+prefix+]site_content', 'id=' . $id));
+    $row = db()->getRow(db()->select('id, parent, pagetitle, menutitle, alias, deleted', '[+prefix+]site_content', 'id=' . $id));
     if (!$row) {
         return renameDenied(lang('tree_place_outdated'), true);
     }
-    require_once MODX_CORE_PATH . 'draft_store.class.inc.php';
-    // 下書きのあるリソースは、公開の権限が無ければ編集画面を開けない（DocumentMenu の「編集」を隠す条件と同じ）
-    if (!manager()->isDocumentInScope($id)
-        || !manager()->canOpenUnpublished($row['published'], $row['editedby'])
-        || (!evo()->hasPermission('publish_document') && EvoDraftStore::find($id))
-    ) {
+    if (!manager()->canChangeDocumentContent($id)) {
         return renameDenied(lang('access_permission_denied'));
     }
     if ($row['deleted']) {

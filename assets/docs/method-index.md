@@ -122,6 +122,7 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | 文書の中身の項目（題名・本文など）を文書へ書く | `EvoDocumentContent::writeFields($docid, $fields, $extra)`（`manager/includes/document_content.class.inc.php`） | 中身の項目は `EvoDocumentContent::FIELDS`。整形・権限・イベント・キャッシュの消去はしない。TV は、このあとに `DocAPI::saveTmplvars()` で書く |
 | 文書の中身を読む | `EvoDocumentContent::read($docid)` | 7 項目と、テンプレートに割り当てた TV の値（既定値のままなら null） |
 | 文書の中身を書く処理で、変更履歴を残す | `EvoDocumentRevision::before($docid)`・`after($docid, $source, $userId)`（`manager/includes/document_revision.class.inc.php`） | 書く前と後に呼ぶ。決まりは `assets/docs/revisions.md` |
+| 文書を過去の内容へ戻す・履歴を消す | `EvoDocumentRevision::restore($revisionId, $keys, $baseHash, $userId)`（戻せない理由を返す）・`delete($docid, $revisionId)` | 権限と編集中の確かめは呼ぶ側。`assets/docs/revisions.md` の「復元」 |
 | 「変更履歴」のタブを画面に足す・2 つの内容で違う項目 | `EvoDocumentRevisionView::tabHtml($docid)`・`EvoDocumentRevision::changes($before, $after)` | `assets/docs/revisions.md` の「画面」 |
 
 ## サイトを上げる（アップデート）
