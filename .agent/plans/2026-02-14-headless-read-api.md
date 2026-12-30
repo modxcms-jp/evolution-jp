@@ -9,12 +9,13 @@
 - [x] (2026-12-30) 今のコードを調べて計画を書き直した
 - [x] (2026-12-30) 本人が、設定・返す TV・名前・media の 4 点を決めた（Decision Log）
 - [x] (2026-12-30) #674（PR #2558）が main に入り、このブランチに取り込んだ
-- [ ] 手順 1: 設定
-- [ ] 手順 2: 本文を展開する処理
-- [ ] 手順 3: 一覧と 1 件のルート
-- [ ] 手順 4: TV
-- [ ] 手順 5: 文書とスモークテスト
-- [ ] 手順 6: 非公開の内容が漏れないことの検証
+- [x] (2026-12-30) 手順 1: 設定
+- [x] (2026-12-30) 手順 2: 本文を展開する処理
+- [x] (2026-12-30) 手順 3: 一覧と 1 件のルート
+- [x] (2026-12-30) 手順 4: TV
+- [x] (2026-12-30) 手順 5: 文書とスモークテスト
+- [x] (2026-12-30) 手順 6: 非公開の内容が漏れないことの検証（検証表はすべて期待どおり。PHP 7.4 と 8.4）
+- [x] (2026-12-30) 自己レビューと検証の指摘を直した（`depth` の一覧の取りこぼし、`template=0`、設定の文言、`api.md` の説明）
 
 ## Surprises & Discoveries
 
@@ -30,6 +31,12 @@
 - `makeUrl()` は、別名をまだ読んでいない文書に当たると、その文書と、同じ親の文書すべてを読む（`getAliasListing()`・`setAliasListingByParent()`）。一覧で使うと、親の数だけ問い合わせが増え、子の多いフォルダーでは多くの行を読む
 - #674 のあとの `api.php` はセッションを始めず、`$_SESSION` は空。cookie が付いていても、公開のルートは常に「ログインしていない人」として動く。`Cache-Control: no-store` は、ルートの処理が同じ名前のヘッダーを返せば上書きされる
 - スニペットの中の `sendRedirect()`・`sendErrorPage()`・`exit` は、その場で応答を終える。ページでも同じ
+
+実装と検証で分かったこと:
+
+- `/api/…` の要求は `index.php` を 2 度通る。`basicConfig.php` を `include_once` で読んでいたので、2 度目は予約の時刻が既定値の 0 に戻り、公開終了日を過ぎた文書が返っていた。`include` に変えて直した
+- `getChildIds()` は「パス/別名」をキーにするので、別名が重なる文書が落ちる
+- テキスト型の TV の `@SELECT` は、main の公開側のページでもエラーになる（#2569）
 
 ## Decision Log
 
@@ -56,9 +63,15 @@
 - 2026-12-30 / Claude / 正しくない値は 400（`invalid_parameter`）。上限で丸めると、足りないことに気づけない。知らない名前の引数は、計測用の引数が付くことがあるので無視する
 - 2026-12-30 / Claude / 応答は 60 秒だけキャッシュさせる（`Cache-Control: public, max-age=60`）。公開をやめた内容が残る時間も 60 秒まで。`[!…!]` を展開した応答と、「キャッシュ有効」を外したリソースの 1 件は `no-store` のまま（人や時刻で変わるため）。条件付き GET は作らない。本文を作ってからでないと答えられず、軽くならない
 - 2026-12-30 / Claude / 公開のルートの応答に `Access-Control-Allow-Origin: *` を付ける。cookie もトークンも見ないので、どのサイトの JS が読んでも、直接開くのと同じ内容。認証の要るルートには付けない
+- 2026-12-30 / Claude / `depth` が 2 以上の一覧は、`getChildIds()` を使わず、`EvoApiDocuments::descendantIds()` で 1 段ずつ ID を集める。`depth=1` を順にたどった結果と一致させるため
+- 2026-12-30 / Claude / `template=0`（テンプレートなし）も受け付ける。応答が `template: 0` を返すので、その値で絞れるようにする
 - 2026-12-30 / Claude / PR は 1 つ。作業のブランチが Issue に紐づいていて、マージで Issue が閉じるため。設定は初めは無効で、途中の状態を出す利点も無い
 
 ## Outcomes & Retrospective
+
+2026-12-30。公開中のリソースの一覧と 1 件を、認証なしの API で返せるようになった。設定は初めは無効。約 1 万件のサイトで、一覧 100 件は問い合わせ 9〜13 回・およそ 35〜60 ms（同じ件数の Ditto のページは約 80 ms）。`depth=3` では約 100 ms（ID の集め方を直す前の計測。直したあとは、問い合わせが段の数だけで、件数では増えないことを確かめた）。`site_content` に索引は足していない。
+
+公開側のページを cookie なしで開いた結果と並べる検証表は、非公開の条件を 1 か所にまとめる設計と合っていて、状態ごとの漏れをすべて確かめられた。取りこぼし（返すべき文書が落ちる）は表に無く、`depth` の不具合は検証の担当が表の外で見つけた。絞り込みを足すときは、既知の結果との一致も表に入れる。
 
 ## Context and Orientation
 
@@ -162,9 +175,9 @@
 | --- | --- |
 | `settings_section_api` | API |
 | `api_public_documents_title` | 公開中のリソースを API で返す |
-| `api_public_documents_message` | 公開中のリソースの題名・概要・本文などを、誰でも /api/v1/documents から読めるようにします。どこからもリンクしていないリソースも一覧に出ます。文書グループで閲覧を制限したリソースは返しません。プラグインや Basic 認証で閲覧を制限しているページの内容は読めるようになるので、そのようなサイトでは有効にしないでください。 |
+| `api_public_documents_message` | 公開中のリソースのリソース名・要約・本文などを、誰でも /api/v1/documents から読めるようにします。どこからもリンクしていないリソースも一覧に含まれます。リソースグループで閲覧を制限したリソースは返しません。プラグイン・テンプレートに置いたスニペット・Basic 認証・IP アドレスで閲覧を制限しているページの内容も読めるようになるので、そのようなサイトでは有効にしないでください。 |
 | `api_public_tvs_title` | API で返すテンプレート変数 |
-| `api_public_tvs_message` | チェックしたテンプレート変数の値を、リソースと一緒に返します。ページに出していない値も読めるようになるので、公開してよいものだけを選んでください。 |
+| `api_public_tvs_message` | チェックしたテンプレート変数の値を、リソースと一緒に返します。ページに表示していない値も読めるようになるので、公開してよいものだけを選んでください。 |
 
 期待: 設定画面で 2 つの行が出入りし、TV を選んで保存すると `system_settings` に `3,7` の形で入る。全部外して保存すると空になる。名前に `<b>` を含む TV も文字のまま出る。
 
@@ -202,7 +215,7 @@
 - `needsRendering(string $value): bool`: `[` か `{` を含む、`@` で始まる、`<@` か `<!--@` を含む、のどれか
 - `present(array $row, array $fields): array`: 決まった項目だけを、JSON の型にして返す。`url` と展開した値は、先に `$row` に入れておく（DB と `$modx` に触れない）
 
-`index()` の動き: `parent` があれば、`depth` が 1 なら `where('parent', …)`、2 以上なら `whereIn('id', array_values(evo()->getChildIds($parent, $depth)))`。先に `count()` し、`page` がその範囲を超えていれば行を読まずに空の `items` を返す（大きい `page` で掛け算があふれるのも防ぐ）。並びは指定の列、続けて同じ向きの `id`。読むのは一覧の項目の列だけで、`content` は読まない。各行を `addAliasListing()` に渡してから `makeUrl()` を呼ぶ。短い項目に `needsRendering()` が真のものがあれば、その文書だけ `getDocumentObject('id', $id)` を読んで `renderDocumentField()` を通す。
+`index()` の動き: `parent` があれば、`depth` が 1 なら `where('parent', …)`、2 以上なら `whereIn('id', self::descendantIds($parent, $depth))`。先に `count()` し、`page` がその範囲を超えていれば行を読まずに空の `items` を返す（大きい `page` で掛け算があふれるのも防ぐ）。並びは指定の列、続けて同じ向きの `id`。読むのは一覧の項目の列だけで、`content` は読まない。各行を `addAliasListing()` に渡してから `makeUrl()` を呼ぶ。短い項目に `needsRendering()` が真のものがあれば、その文書だけ `getDocumentObject('id', $id)` を読んで `renderDocumentField()` を通す。
 
 `show()` の動き: `to_intvar($id)` が 0 か、`visible()->where('id', $id)->exists()` が偽なら 404。`getDocumentObject('id', $id)` を読み、false なら 404。`content` はウェブリンクなら `null`、ほかは必ず `renderDocumentField()` を通す（`fields` に無いときは呼ばない）。
 
@@ -311,7 +324,7 @@ DB の表は変えず、マイグレーションも無い。手順は何度で�
 ## Artifacts and Notes
 
 - Issue: #675
-- ブランチ: `feat/675-read-api`（Issue に紐づけ済み）
+- ブランチ: `feat/675-read-api`（Issue に紐づけ済み）。PR はこのブランチから 1 本
 - 先に main に入る必要がある: #674（PR #2558）。あとに続く: #676
 - media を外したことは、Issue のコメントに残した（2026-12-30）
 
@@ -321,6 +334,7 @@ DB の表は変えず、マイグレーションも無い。手順は何度で�
 | --- | --- |
 | 新規 | `manager/includes/api_documents.class.inc.php`、`tests/Unit/ApiDocumentsTest.php` |
 | API | `manager/includes/api_routes.inc.php` |
+| 入口 | `index.php`（`basicConfig.php` の読み込み） |
 | パーサー | `manager/includes/traits/document.parser.request-response.trait.php`・`document.parser.url-alias.trait.php` |
 | 設定 | `manager/includes/default.config.php`・`settings_form.definition.inc.php`・`settings_form.class.inc.php`、`manager/includes/lang/ja.php`・`en.php` |
 | テスト | `.github/validation/smoke.js` |
