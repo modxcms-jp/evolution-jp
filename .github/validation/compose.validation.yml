@@ -47,6 +47,8 @@ services:
   db:
     image: ${EVO_DB_IMAGE:-mariadb:11}
     container_name: ${EVO_VALIDATE_NAME:-evo-validate}-db
+    # 検査で、保存の失敗を作るためにトリガーを置く。MySQL 8 以上は、この設定が無いと一般の利用者にトリガーを作らせない
+    command: --log-bin-trust-function-creators=1
     environment:
       MARIADB_ROOT_PASSWORD: password
       MARIADB_DATABASE: evodb

@@ -222,6 +222,11 @@ final class EvoOffsetTimezone
         require_once __DIR__ . '/publish_schedule.class.inc.php';
         $values = [];
         foreach (EvoPublishSchedule::columns($at) as [$table, $column, $where]) {
+            if ($table === 'site_drafts') {
+                // 時差を移し替えるのは、下書きの表の名前と形が変わるマイグレーションより前なので、前の表と条件で見る
+                $table = 'site_revision';
+                $where = "pub_date!=0 AND status='standby' AND element='resource'";
+            }
             $fullName = '[+prefix+]' . $table;
             if (!self::columnsExist($fullName, $column, $where)) {
                 continue;

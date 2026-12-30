@@ -19,16 +19,9 @@ if (!manager()->canOpenDocumentEditor($id)) {
 	alert()->dumpError();
 }
 
-$modx->loadExtension('REVISION');
-if( $modx->revision->chStandbytoDraft($id) ){
-	if( getv('back') === 'publist' ){
-		$header = "Location: index.php?a=70&refresh=tree";
-	}else{
-		$header = "Location: index.php?a=3&id={$id}&refresh=tree";
-	}
-	header($header);
-	exit;
-}
+require_once MODX_CORE_PATH . 'draft_store.class.inc.php';
+EvoDraftStore::cancelSchedule($id);
 
-$modx->webAlertAndQuit("公開日の削除に失敗しました。");
-
+header(getv('back') === 'publist'
+    ? 'Location: index.php?a=70&refresh=tree'
+    : "Location: index.php?a=3&id={$id}&refresh=tree");

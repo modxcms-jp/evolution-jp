@@ -2,7 +2,7 @@
 
 /**
  * 予約の公開・公開終了・下書きの予約を、反映の対象にする条件の 1 か所。
- * DocumentParser::updatePublishStatus()・updateDraft() が反映に使い、synccache が次に反映する時刻を求めるのに使う。
+ * DocumentParser::updatePublishStatus() と EvoDraftStore が反映に使い、synccache が次に反映する時刻を求めるのに使う。
  * 条件には「時刻が来たか」の比較を含めない（呼び出し側が「列<=今」や「今<列」を足す）。
  *
  * 状態を持たない静的クラス。
@@ -33,7 +33,7 @@ final class EvoPublishSchedule
      */
     public static function draftWhere(): string
     {
-        return "pub_date!=0 AND status='standby' AND element='resource'";
+        return "pub_date!=0 AND status='scheduled'";
     }
 
     /**
@@ -71,7 +71,7 @@ final class EvoPublishSchedule
             ['site_content', 'unpub_date', self::unpublishWhere()],
             ['site_htmlsnippets', 'pub_date', self::publishWhere($now)],
             ['site_htmlsnippets', 'unpub_date', self::unpublishWhere()],
-            ['site_revision', 'pub_date', self::draftWhere()],
+            ['site_drafts', 'pub_date', self::draftWhere()],
         ];
     }
 }

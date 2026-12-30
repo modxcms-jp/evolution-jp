@@ -22,6 +22,7 @@ if (!manager()->canOpenDocumentEditor($docid)) {
 }
 
 include_once(MODX_MANAGER_PATH . 'actions/document/mutate_content/functions.php');
+require_once MODX_CORE_PATH . 'draft_store.class.inc.php';
 
 $ph['id'] = $docid;
 $ph['lang_cancel'] = lang('cancel');
@@ -53,14 +54,9 @@ function fieldDraftPub_date($docid, $restored = [])
 {
     global $modx;
 
-    //statusはdraft/standbyでも気にしない
-    $rs = db()->select(
-        'pub_date',
-        '[+prefix+]site_revision',
-        sprintf("(status='draft') AND element='resource' AND elmid='%s'", $docid),
-        1
-    );
-    $pub_date = db()->getValue($rs);
+    // 前に指定した日時（予約中・取り消したあと・失敗したあと）を初期値にする
+    $draftRow = EvoDraftStore::find((int)$docid);
+    $pub_date = $draftRow ? (int)$draftRow['pub_date'] : 0;
     $tpl[] = '<input type="text" id="pub_date" name="pub_date" class="DatePicker imeoff" value="[+pub_date+]" />';
     $tpl[] = clearDateButton('pub_date');
     $tpl = implode("\n", $tpl);
@@ -98,8 +94,7 @@ function getTplDraft()
 	</p>
 		<div>
 			<label><input name="publishoption" type="radio" value="now"[+checked_now+] /> 今すぐ採用する</label><br />
-			<label><input name="publishoption" type="radio" value="reserve"[+checked_reserve+] /> 採用日時を指定する</label><br />
-			<label class="label-disabled"><input name="publishoption" type="radio" value="approve" disabled /> 承認を申請する</label>
+			<label><input name="publishoption" type="radio" value="reserve"[+checked_reserve+] /> 採用日時を指定する</label>
 		</div>
 		<div id="pubdate" style="display:[+pubdate_display+];">
 			<table>

@@ -409,7 +409,7 @@ class synccache
         }
 
         $time = [(int) $this->cacheRefreshTime];
-        foreach (EvoPublishSchedule::columns($this->current_time) as [$table, $field, $where]) {
+        foreach ($this->scheduleColumns() as [$table, $field, $where]) {
             $time[] = (int) $this->minTime(
                 $table,
                 $field,
@@ -435,7 +435,7 @@ class synccache
             return 0;
         }
 
-        foreach (EvoPublishSchedule::columns($this->current_time) as [$table, $field, $where]) {
+        foreach ($this->scheduleColumns() as [$table, $field, $where]) {
             $pending = $this->minTime(
                 $table,
                 $field,
@@ -471,6 +471,17 @@ class synccache
             $this->previous_refresh_time = (int) $m[1];
         }
         return $this->previous_refresh_time;
+    }
+
+    /**
+     * 予約の列（EvoPublishSchedule::columns()）。アップデートの前（ファイルだけを入れ替えた状態）に呼ばれると
+     * 下書きの表がまだ無いので、そのときは下書きの予約を除く。アップデートの最後のキャッシュの消去で計算し直す
+     */
+    private function scheduleColumns(): array
+    {
+        return array_filter(EvoPublishSchedule::columns($this->current_time), static function (array $column): bool {
+            return $column[0] !== 'site_drafts' || db()->tableExists('[+prefix+]site_drafts');
+        });
     }
 
     private function minTime($table_name, $field_name, $where)

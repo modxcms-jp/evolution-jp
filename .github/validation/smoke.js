@@ -1087,7 +1087,7 @@ function updateRecord(tags) {
         const limitedIds = '99951,99952,99953,99954,99955';
         const dropLimited = () => sql(`DELETE FROM ${config.tablePrefix}manager_users WHERE id=${limitedId}; DELETE FROM ${config.tablePrefix}user_attributes WHERE internalKey=${limitedId};
             DELETE FROM ${config.tablePrefix}user_roles WHERE id=${limitedId}; DELETE FROM ${contentTable} WHERE id IN (${limitedIds}) OR createdby=${limitedId};
-            DELETE FROM ${config.tablePrefix}site_revision WHERE elmid IN (${limitedIds})`);
+            DELETE FROM ${config.tablePrefix}site_drafts WHERE docid IN (${limitedIds})`);
         dropLimited();
         sql(`INSERT INTO ${config.tablePrefix}manager_users (id, username, password) VALUES (${limitedId}, 'smoke-limited', '${passwordHash(config.adminPassword)}');
             INSERT INTO ${config.tablePrefix}user_attributes (internalKey, fullname, role, email) VALUES (${limitedId}, 'smoke limited', ${limitedId}, 'smoke-limited@example.com');
@@ -1123,7 +1123,7 @@ function updateRecord(tags) {
             try { return JSON.parse(text); } catch (e) { return null; }
         }, [url, data]);
         // 下書き: 画面・保存・採用・採用の画面・削除・予約の取り消しも、開けないものは断る。自分が編集したものは、下書きを保存して採用できる
-        const limitedDrafts = () => sql(`SELECT COALESCE(GROUP_CONCAT(CONCAT(elmid,':',status) ORDER BY elmid), '') FROM ${config.tablePrefix}site_revision WHERE elmid IN (${limitedIds})`);
+        const limitedDrafts = () => sql(`SELECT COALESCE(GROUP_CONCAT(CONCAT(docid,':',status) ORDER BY docid), '') FROM ${config.tablePrefix}site_drafts WHERE docid IN (${limitedIds})`);
         const limitedOpens = url => limitedPage.evaluate(async url => (await (await fetch(url)).text()).includes('id="mutate"'), url);
         const limitedDraft = (id, title) => limitedPost('index.php?a=128', { id, pagetitle: title, content: 'draft', stay: '' });
         limited.draftForms = [await limitedOpens('index.php?a=131&id=99952'), await limitedOpens('index.php?a=133&id=99952'),
@@ -1132,7 +1132,12 @@ function updateRecord(tags) {
         await limitedDraft(99953, 'draft own');
         limited.drafts = limitedDrafts();
         // ほかの人が作った下書き（予約中）
-        sql(`REPLACE INTO ${config.tablePrefix}site_revision (element, elmid, version, status, content, pub_date) SELECT element, 99952, version, 'standby', content, 2000000000 FROM ${config.tablePrefix}site_revision WHERE elmid=99953`);
+        sql(`REPLACE INTO ${config.tablePrefix}site_drafts (docid, status, content, pub_date) SELECT 99952, 'scheduled', content, 2000000000 FROM ${config.tablePrefix}site_drafts WHERE docid=99953`);
+        // 保存済みの下書きのプレビューは、公開中のものだけ出る（未公開のものは、公開側では自分が編集したものも view_unpublished が要る）
+        await limitedDraft(99954, 'draft public');
+        const limitedPreview = id => limitedPage.evaluate(async url => (await (await fetch(url)).text()).slice(0, 4000), `${config.base}/index.php?id=${id}&mgr_preview=draft`);
+        limited.previews = [(await limitedPreview(99952)) === 'Can not preview', (await limitedPreview(99953)) === 'Can not preview', (await limitedPreview(99954)).includes('draft')].join();
+        sql(`DELETE FROM ${config.tablePrefix}site_drafts WHERE docid=99954`);
         await limitedPost('index.php?a=134&id=99952', {});
         await limitedPost('index.php?a=129', { id: 99952, publishoption: 'now' });
         await limitedPost('index.php?a=130', { id: 99952 });
@@ -1178,9 +1183,9 @@ function updateRecord(tags) {
         check('未公開のリソース: 見る権限の無い利用者は、ほかの人が最後に編集したものを開けず、保存も移動も複製も、下書きの保存や採用もできない。自分が編集したものと公開中のものはできる',
             limited.othersForm === 0 && limited.ownForm === 1 && limited.saved === limitedSaved && limited.movedTogether === limitedSaved
             && limited.copiedOthers === '0' && limited.copiedOwn === '1' && limited.copyOpens && limited.closed === `changed to:0:${limitedId}` && limited.rejected
-            && limited.draftForms === 'false,false,true,true' && limited.drafts === '99953:draft' && limited.editor === `0:1,0:${limitedId}`
+            && limited.draftForms === 'false,false,true,true' && limited.drafts === '99953:draft' && limited.previews === 'true,true,true' && limited.editor === `0:1,0:${limitedId}`
             && limited.newForms === 'false,true,true'
-            && limited.adopted === '99952:standby 99952:99951:smoke others 99953:99951:draft own 99954:99951:smoke public'
+            && limited.adopted === '99952:scheduled 99952:99951:smoke others 99953:99951:draft own 99954:99951:smoke public'
             && limited.others === false && limited.own === true && limited.moved === limitedMoved && limited.undo === false && limited.undone === limitedMoved,
             JSON.stringify(limited));
 
@@ -1886,7 +1891,7 @@ function updateRecord(tags) {
 
                 // 下書きの画面を開いているときは、下書きの題名の欄を変えない
                 const draft = 'a:1:{s:9:"pagetitle";s:11:"smoke draft";}';
-                sql(`INSERT INTO ${config.tablePrefix}site_revision (elmid, element, status, content) VALUES (99932, 'resource', 'draft', '${draft}')`);
+                sql(`INSERT INTO ${config.tablePrefix}site_drafts (docid, status, content) VALUES (99932, 'draft', '${draft}')`);
                 await page.goto(config.manager + 'index.php?a=131&id=99932');
                 await waitForIdle(page);
                 const draftTitle = () => page.locator('#mainPane [name="pagetitle"]').inputValue();
@@ -1896,7 +1901,7 @@ function updateRecord(tags) {
                 check('ツリーの名前の変更: 下書きの画面を開いたまま変えても、下書きの題名の欄は変わらない',
                     draftBefore === 'smoke draft' && await draftTitle() === draftBefore && saved(99932, 'pagetitle') === 'smoke renamed & <b>1</b>!',
                     JSON.stringify({ draftBefore, after: await draftTitle() }));
-                sql(`DELETE FROM ${config.tablePrefix}site_revision WHERE elmid=99932; UPDATE ${table} SET pagetitle='smoke renamed & <b>1</b>' WHERE id=99932`);
+                sql(`DELETE FROM ${config.tablePrefix}site_drafts WHERE docid=99932; UPDATE ${table} SET pagetitle='smoke renamed & <b>1</b>' WHERE id=99932`);
 
                 await nameBy('alias');
                 await clearNotice();

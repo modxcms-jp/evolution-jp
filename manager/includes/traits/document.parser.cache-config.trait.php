@@ -366,7 +366,8 @@ trait DocumentParserCacheConfigTrait
         $unpublishWhere = sprintf('%s AND unpub_date<=%d', EvoPublishSchedule::unpublishWhere(), $timeNow);
 
         // 時刻が来た下書きの予約を反映する。OnDocPublished は、実際に反映した文書にだけ出す
-        $draft_ids = $this->updateDraft();
+        require_once MODX_CORE_PATH . 'draft_adoption.class.inc.php';
+        $draft_ids = EvoDraftAdoption::adoptDue($timeNow);
 
         $pub_ids = $this->applyDueDocuments('published=1, publishedon=pub_date', $publishWhere);
         $unpub_ids = $this->applyDueDocuments('published=0, publishedon=0', $unpublishWhere);

@@ -12,8 +12,8 @@
 - [x] (2026-12-30) 表を変える SQL を 6 つの版の DB で試す
 - [x] (2026-12-30) 着手の前の確認（競合・表が両方あるとき・中断と流し直し・`save()` の形・Issue との差）を計画に反映
 - [x] (2026-12-30) M1: 今の動きを回帰テストで固定する
-- [ ] M2: 表を変えずに、下書きの処理を 2 つのクラスへ集める
-- [ ] M3: 表を `site_drafts` に切り替え、マイグレーションと文書を入れる
+- [x] (2026-12-30) M2: 表を変えずに、下書きの処理を 2 つのクラスへ集める。競合の結果は `.github/validation/draft-regression.php`、画面からの動きは `smoke-drafts.js` で確かめる
+- [x] (2026-12-30) M3: 表を `site_drafts` に切り替え、マイグレーションと文書を入れる。マイグレーションは `.github/validation/draft-migration.php` で確かめる
 
 ## Surprises & Discoveries
 
@@ -27,6 +27,8 @@
 - マイグレーションの手順を 1 文ごとに止めて最初から流し直す試験で、止めた場所のすべてで、止めなかったときと全部の表の内容が一致した。戻す前の `site_drafts` と、主キーの重なる前の退避の表がある DB でも同じ。確かめた DB は Artifacts and Notes に書く。`ALTER TABLE` の実行中にサーバーが落ちる場合は試していない
 - 公開側の要求が同時に来てそれぞれがサイトのキャッシュを作り直すと、まれに書き込みに失敗した要求がそこで終わり、採用した下書きの `OnDocPublished` が出ない（30 回に 1 回。下書きに限らない前からあった不具合で、#2541 に分けて直した）。二重の採用は起きなかった。`claimForAdoption()` の排他を外すと、毎回二重に採用された。1 件だけの予約では 4 回に 1 回しか見つからないので、検査は 5 件を同時に予約する
 - MySQL 9.7 には SQL の関数 `MD5()` が無い（エラー 1305）。中身の比較には `SHA2()` を使う
+- `SHA2()` の結果と PHP から渡した文字列を `=` で比べると、MariaDB 11 では照合順序の混在のエラー（1267）になる（`UTF8MB4_UCA1400_AI_CI` と `utf8mb4_general_ci`）。両方を `UNHEX()` でバイト列にして比べる
+- ファイルだけ新しくしてマイグレーションの前の状態（`site_drafts` が無い）でも、公開側は 503、管理画面とインストーラーは開き、`php evo.php migrate` は通った。1.3.4J の DB で、キャッシュを消した状態から確かめた
 
 ## Decision Log
 
@@ -45,6 +47,12 @@
 - 2026-12-30 / Claude: プレビューの URL は、既にある引数を使う `?mgr_preview=draft` にする。公開側の引数を増やさず、`revision` の名前も空く
 
 ## Outcomes & Retrospective
+
+- 目的どおり、下書きは「1 つの文書に 1 行」の表 `site_drafts` になり、処理は `EvoDraftStore` と `EvoDraftAdoption` の 2 つにまとまった。`REVISION` は廃止した。PR は #2546（M1）・#2554（M2）・#2560（M3）
+- 画面での動きは本人が検証環境で確かめた。マイグレーションの検査は MariaDB 10.4・11 と MySQL 5.7・9.7 で通った
+- M2 で、`DocAPI::update()` の失敗を見る判定が抜けた。エラー報告（`error_reporting`）が 0 のサイトでは、文書が変わらないまま下書きが消える。追加のレビューで見つかり、マージの前に直した。処理を移すときは、前のコードが戻り値を見ていた所を、1 つずつ照らし合わせる
+- M3 の確認の途中で、1.2 系以前のバックアップを戻すとアップデートできない不具合（#2559）が見つかり、#2562・#2564 に分けて直した
+- リビジョン管理は、この計画では作っていない
 
 ## Context and Orientation
 
@@ -121,10 +129,10 @@
 | `find(int $docid): ?array` | 行と、DB が計算した `content_hash`（`SHA2(content, 256)`）。無ければ null |
 | `content(int $docid): array` | 中身。無い・壊れているときは `[]` |
 | `decode(array $row)` | 行の中身を配列にする。壊れていれば false。クラスのオブジェクトは復元しない |
-| `save(int $docid, array $fields): bool` | 中身を保存する。行が無ければ `draft` で作り、あれば状態・日時・理由を変えない。中身が同じなら書かずに true。書くときは 1 文の `INSERT … ON DUPLICATE KEY UPDATE` にする |
+| `save(int $docid, array $values): void` | 中身を保存する。行が無ければ `draft` で作り、あれば状態・日時・理由を変えない。中身が同じなら書かない。失敗は `EvoDbException`。書くときは 1 文の `INSERT … ON DUPLICATE KEY UPDATE` にする |
 | `delete(int $docid): void` | 状態を問わず消す |
-| `schedule(int $docid, int $pubDate): bool` | `scheduled` にし、理由を消す |
-| `cancelSchedule(int $docid): bool` | `scheduled` を `draft` に戻す。`pub_date` は残す |
+| `schedule(int $docid, int $pubDate): void` | `scheduled` にし、理由を消す |
+| `cancelSchedule(int $docid): void` | `scheduled` を `draft` に戻す。`pub_date` は残す |
 | `dueIds(int $now): array` | 時刻の来た予約の文書の ID |
 | `claimDue(int $docid, int $now): ?array` | 時刻の来た予約だけを `failed`（`interrupted`）にし、取れたら読み直した行を返す。変わった行が 1 でないか、読み直した行が `interrupted` でなければ null |
 | `markFailed(int $docid, string $code, string $field = ''): void` | `interrupted` の行だけに、失敗の理由を書く |
@@ -138,7 +146,7 @@
 | `normalize(array $doc, array $fields): array` | `DocAPI::draftFieldsForSave()`。`[値, 理由]` |
 | `valuesForSave(array $doc, array $fields, array $existing): array` | `DocAPI::limitDraftTmplvars()` と `REVISION::convertData()`。`EvoDraftStore::save()` に渡す最終の値 |
 | `tmplvarDisplayValue($value, $defaultText)` | `REVISION` の同名のメソッド |
-| `prepare(int $docid, array $draft): array` | `DocAPI::draftForAdoption()` |
+| `prepare(int $docid, array $draft): array`（private） | `DocAPI::draftForAdoption()` |
 | `schedule(int $docid, int $pubDate): array` | 採用できる下書きかを確かめてから予約する。理由を返す（無ければ `[]`） |
 | `adoptNow(int $docid): array` | 今すぐ採用。文書へ書き、行を消し、キャッシュを消し、`OnDocPublished` を出す。理由を返す |
 | `adoptDue(int $now): array` | `DocumentParser::updateDraft()`。採用した文書の ID を返す。キャッシュとイベントは、今と同じく `updatePublishStatus()` が受け持つ |
@@ -155,7 +163,7 @@
     if (!$reschedule) {
         EvoDraftStore::cancelSchedule($id);
     }
-    $saved = EvoDraftStore::save($id, $values);
+    EvoDraftStore::save($id, $values);
 
 先に予約を外すのは、保存との間に時刻が来て採用されるのを防ぐため。`failed` の行は、どちらの操作でも状態と理由が変わらない。
 
