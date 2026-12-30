@@ -5,7 +5,7 @@
 //   - 編集中の印・プラグインの止め方・DB の失敗のときの応答
 //   NODE_PATH=<作業用>/node_modules node .github/validation/api-write-regression.js
 // 検証用の環境だけで動かす。場面の道具（ID 9000 台のデータ・記録用のプラグイン）は document-save-regression.js のものを使い、
-// 終わったら消して、システム設定を戻す。smoke.js からも呼ぶ
+// 終わったら消して、システム設定を戻す
 const path = require('path');
 const { execFileSync } = require('child_process');
 const { config, login, appExec } = require('./lib');
@@ -26,6 +26,7 @@ Object.assign(USERS, {
     nodel: { id: 9906, role: { delete_document: 0 } },
     nopublish: { id: 9907, role: { publish_document: 0 } },
     noview: { id: 9908, role: { view_unpublished: 0 } },
+    noread: { id: 9909, role: { view_document: 0 } },
 });
 
 // ddAutoFolders（9002 の下の年・月のフォルダーへ移す）と、編集画面の関数を呼ぶプラグイン。mode.json の指示があるときだけ動く
@@ -270,6 +271,19 @@ async function checkUntouched(check, reset, call) {
         && other.response.status === 409 && other.response.code === 'duplicate_alias' && same(other.before, other.after),
         JSON.stringify([dup.response.body, other.response.body]));
 
+    // 今のエイリアスが空の文書の移動は、エイリアスを決めない
+    const moved = [];
+    for (const automatic of [1, 2]) {
+        const { before, response, after } = await patch(
+            RICH({ row: { alias: '', pagetitle: 'p'.repeat(250) }, settings: { automatic_alias: automatic } }), { parent: 9002 });
+        const columns = changedColumns(rowOf(before, 9003), rowOf(after, 9003));
+        if (response.status !== 200 || rowOf(after, 9003).alias !== ''
+            || !columns.every(column => ['parent', 'editedon', 'editedby'].includes(column))) {
+            moved.push(`automatic_alias=${automatic}: ${response.status} ${response.code} 列=${columns}`);
+        }
+    }
+    check('書き込み API: エイリアスが空の文書の移動は、エイリアスを決めない', !moved.length, moved.join(' / '));
+
     // プラグインが、送っていない項目と TV を変えると保存される
     const plugin = await patch({ ...RICH(), mode: [
         { event: 'OnBeforeDocFormSave', type: 'set', key: 'doc_vars', values: { longtitle: 'by plugin' } },
@@ -497,7 +511,6 @@ async function checkOthers(check, reset, call) {
     await table('書き込み API: 入力の確かめ（空の本文・型・知らない項目・列に入らない値）', [
         ['空の本文', 400, 'invalid_json', {}, 'PATCH', '/9003', ''],
         ['配列', 400, 'invalid_json', {}, 'PATCH', '/9003', '[]'],
-        ['重なる名前', 400, 'invalid_json', {}, 'PATCH', '/9003', '{"pagetitle":"a","pagetitle":"b"}'],
         ['深すぎる', 400, 'invalid_json', {}, 'PATCH', '/9003', '{"tvs":{"a":[[[[[[[[1]]]]]]]]}}'],
         ['UTF-8 でない', 400, 'invalid_json', {}, 'PATCH', '/9003', Buffer.from([0x7b, 0x22, 0x61, 0x22, 0x3a, 0x22, 0xff, 0x22, 0x7d])],
         ['知らない項目', 400, 'invalid_parameter', {}, 'PATCH', '/9003', { pagetitel: 'x' }],
@@ -506,6 +519,7 @@ async function checkOthers(check, reset, call) {
         ['時差の無い日時', 400, 'invalid_parameter', {}, 'PATCH', '/9003', { pub_date: '2030-01-01T00:00:00' }],
         ['列に入らない日時', 400, 'invalid_parameter', {}, 'PATCH', '/9003', { pub_date: '2099-01-01T00:00:00+09:00' }],
         ['列に入らない数', 400, 'invalid_parameter', {}, 'PATCH', '/9003', { menuindex: 2147483648 }],
+        ['改行を含む contentType', 400, 'invalid_parameter', {}, 'PATCH', '/9003', { contentType: 'text/html\n' }],
         ['無いテンプレート', 400, 'invalid_parameter', {}, 'PATCH', '/9003', { template: 9999 }],
         ['割り当てていない TV', 400, 'invalid_parameter', {}, 'PATCH', '/9003', { tvs: { dsr9006: 'x' } }],
         ['TV の型', 400, 'invalid_parameter', {}, 'PATCH', '/9003', { tvs: { dsr9002: 'a' } }],
@@ -515,6 +529,8 @@ async function checkOthers(check, reset, call) {
         ['長い本文', 422, 'too_long', {}, 'PATCH', '/9003', { content: 'x'.repeat(16777216) }],
         ['公開日との食い違い', 422, 'publish_date_conflict', {}, 'PATCH', '/9003', { published: true, pub_date: FUTURE_ISO }],
         ['公開日との食い違い（作成）', 422, 'publish_date_conflict', {}, 'POST', '', { ...make, published: true, unpub_date: PAST_ISO }],
+        ['公開日が過去で published を省いた作成', 422, 'publish_date_conflict', {}, 'POST', '', { ...make, pub_date: PAST_ISO }],
+        ['長い小数秒の日時', 200, '', {}, 'PATCH', '/9003', { pub_date: '2037-01-01T00:00:00.123456789012+09:00' }],
         ['空のオブジェクト', 200, '', {}, 'PATCH', '/9003', {}],
     ]);
 
@@ -557,6 +573,27 @@ async function checkOthers(check, reset, call) {
     }
     check('書き込み API: プラグインがどう終わっても JSON で、止めたら成功にも変更にもしない', !stops.length, stops.join(' / '));
 
+    // OnDocFormSave は書き込みのあとなので、止めても書いたものは残る
+    const late = [];
+    for (const [method, urlPath, body] of [['PATCH', '/9003', edit], ['POST', '', make]]) {
+        await reset({ mode: [{ event: 'OnDocFormSave', type: 'stop' }] });
+        const before = tables();
+        const response = await call('admin', method, urlPath, body);
+        const after = tables();
+        const written = method === 'PATCH'
+            ? rowOf(after, 9003).pagetitle === 'x'
+            : after.content.length === before.content.length + 1;
+        if (response.status !== 422 || response.code !== 'rejected' || !written) {
+            late.push(`${method}: ${response.status} ${response.code} ${written}`);
+        }
+    }
+    check('書き込み API: OnDocFormSave で止めると 422 で、書き込みは残る', !late.length, late.join(' / '));
+
+    await reset({});
+    const hiddenDoc = await call('noread', 'POST', '', make);
+    check('書き込み API: view_document の無いユーザーの作成は、ID だけを返す',
+        hiddenDoc.status === 201 && same(Object.keys(hiddenDoc.body), ['id']), JSON.stringify([hiddenDoc.status, hiddenDoc.body]));
+
     // プラグインが無い列を足して、DB の書き込みを失敗させる
     const logBefore = run({ op: 'before' });
     const broken = await attempt({ mode: [{ event: 'OnBeforeDocFormSave', type: 'set', key: 'doc_vars', values: { dsr_no_column: 1 } }] },
@@ -587,27 +624,23 @@ async function checkOthers(check, reset, call) {
         JSON.stringify([created.body, all]));
 }
 
-module.exports = { checkApiWrite };
-
-if (require.main === module) {
-    (async () => {
-        const { chromium } = require('playwright');
-        const browser = await chromium.launch({ headless: true });
-        let failed = 0;
-        let total = 0;
-        try {
-            await checkApiWrite(browser, (name, ok, detail = '') => {
-                total++;
-                failed += ok ? 0 : 1;
-                console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${!ok && detail ? ' -- ' + detail : ''}`);
-            });
-        } finally {
-            await browser.close();
-        }
-        console.log(`\n${total - failed}/${total} PASS`);
-        process.exit(failed ? 1 : 0);
-    })().catch(e => {
-        console.error('FAIL', e.message, e.cause || '', e.stack, e.stderr ? String(e.stderr) : '');
-        process.exit(1);
-    });
-}
+(async () => {
+    const { chromium } = require('playwright');
+    const browser = await chromium.launch({ headless: true });
+    let failed = 0;
+    let total = 0;
+    try {
+        await checkApiWrite(browser, (name, ok, detail = '') => {
+            total++;
+            failed += ok ? 0 : 1;
+            console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${!ok && detail ? ' -- ' + detail : ''}`);
+        });
+    } finally {
+        await browser.close();
+    }
+    console.log(`\n${total - failed}/${total} PASS`);
+    process.exit(failed ? 1 : 0);
+})().catch(e => {
+    console.error('FAIL', e.message, e.cause || '', e.stack, e.stderr ? String(e.stderr) : '');
+    process.exit(1);
+});

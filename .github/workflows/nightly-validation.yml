@@ -27,13 +27,13 @@ env:
   EVO_VALIDATE_NAME: evo-ci
 
 jobs:
-  # 新規インストール → 公開側の表示 → ログイン → スモーク → health:check → migrate:status → タグの展開と db() の戻り値の回帰テスト。
+  # 新規インストール → 公開側の表示 → ログイン → スモーク → health:check → migrate:status → タグの展開と db() の戻り値と書き込み API の回帰テスト。
   # 標準の組み合わせ、動作要件の下限（PHP 7.4・MySQL 5.7）・上限（PHP 8.6）と、MySQL 9.x の LTS（9.7）を 1 本ずつ。
   # インストールの道は分けて受け持つ: standard・upper-bound・mysql-9 とアップグレードは php evo.php install、lower-bound と配布 zip は Web のインストーラー（--web）
   install_smoke:
     name: install-smoke (${{ matrix.name }})
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -96,6 +96,10 @@ jobs:
       - name: Restore and migration records
         run: docker exec -w /var/www/html "${EVO_VALIDATE_NAME}-app" php .github/validation/restore-migrations.php
 
+      # リソースを作成・更新する API の回帰テスト（assets/docs/testing.md）
+      - name: API write regression
+        run: node .github/validation/api-write-regression.js
+
       - name: Show logs on failure
         if: failure()
         run: |
@@ -124,7 +128,7 @@ jobs:
   # 配布物に入らないファイル（.github/・manager/docker/ など）に頼っていないかを確かめる
   dist_zip:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

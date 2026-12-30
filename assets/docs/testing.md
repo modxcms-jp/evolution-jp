@@ -202,14 +202,14 @@ DSR_ONLY=<名前の一部> NODE_PATH=<作業用>/node_modules node .github/valid
 
 ## リソースを作成・更新する API の回帰テスト
 
-`.github/validation/api-write-regression.js` は、`POST`・`PATCH /api/v1/manager/documents` を場面ごとに送り、送っていない項目が変わらないこと、画面の保存と残るものが同じこと、権限が画面と同じであること、エラーの応答を確かめる。データと記録用のプラグインは、上の `document-save-regression.js` のものを使う。`smoke.js` から呼ばれるので、CI の夜間の検証で流れる。単独でも流せる。
+`.github/validation/api-write-regression.js` は、`POST`・`PATCH /api/v1/manager/documents` を場面ごとに送り、送っていない項目が変わらないこと、画面の保存と残るものが同じこと、権限が画面と同じであること、エラーの応答を確かめる。データと記録用のプラグインは、上の `document-save-regression.js` のものを使う。CI では `nightly-validation.yml` の `install-smoke` の 4 本で流れる。
 
 ```
 NODE_PATH=<作業用>/node_modules node .github/validation/api-write-regression.js
 ```
 
 - 検証環境でだけ流す。作るデータと後片付けは上と同じで、API トークンと下書きも作って消す
-- 10 分ほどかかる
+- 5 分ほど。ほかの処理が動いていると 15 分近くまで延びる
 
 ## 復元とマイグレーションの記録の回帰テスト（DB）
 
