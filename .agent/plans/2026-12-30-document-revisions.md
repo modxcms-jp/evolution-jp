@@ -8,28 +8,40 @@
 
 - [x] (2026-12-30) 調査と設計の合意（Decision Log の「本人」の行）
 - [ ] M1: 文書の中身の読み書き（`EvoDocumentContent`）を、下書きの採用から抜き出す
-- [ ] M2: 表 `revisions` を作り、保存・名前の変更・採用で記録する。世代の削除と設定、完全な削除も
+- [ ] M2 の前: バックアップの書き出しが、表を丸ごとメモリに読まないようにする（#2568）
+- [ ] M2: 表 `site_revisions` を作り、保存・名前の変更・採用で記録する。世代の削除と設定、完全な削除も
 - [ ] M3: 一覧と比較の画面
-- [ ] M4: 復元（全体・項目ごと）、1 件の削除、CLI
+- [ ] M4: 復元（全体・項目ごと）、履歴の削除、CLI
 
 ## Surprises & Discoveries
 
 - 新しい表は `create_tables.sql` に書くだけで、既存のサイトにもアップデートで作られる（`EvoSetup::upgrade()` が毎回 `CREATE TABLE IF NOT EXISTS` を流す。`assets/docs/migrations.md`）。マイグレーションは要らない
 - 文書を書く処理は 1 か所ではない。編集画面・名前の変更・下書きの採用のほか、QuickManager・DocManager・`DocAPI::update()`・`content:extract-datauri`・プラグインが、直接 `site_content` と `site_tmplvar_contentvalues` を書く
 - TV（テンプレート変数）の値が既定値と同じか空なら、`site_tmplvar_contentvalues` に行が無い（`DocAPI::tmplvarValueForSave()` が false を返す）。「行が無い」ことも内容の一部として残さないと、復元で前の値が消えない
+- 文書の `editedby`・`editedon` は、中身を変えた人と日時とは限らない。文書の移動（`DocAPI::move()`）は `editedby` だけを変え、公開・非公開は両方を変える。DB を直接書く処理は、どちらも変えないことがある
+- 管理画面のバックアップ（`EvoSqlDump`）は、1 つの表の全行をメモリに読んでから書く。`memory_limit` 128MB で、ダンプ 49MB の表は最大 116MB を使って成功し、約 210MB の表はメモリ不足で止まった。スナップショットは圧縮せず 10 世代残す（`EvoSnapshotStore::KEEP`）
+- 文書の行を `SELECT … FOR UPDATE` で取り、`DocAPI::update()` と `saveTmplvars()` を 1 つのトランザクションに入れて、TV の書き込みを失敗させると、文書も TV も元のまま残った（`error_reporting` が 1 でも 0 でも）。そのあいだに来た編集の UPDATE は、終わるまで待った。本体の表はすべて InnoDB で、アップデートが InnoDB でない表を残さない
 - jsdiff 10.0.1 を測った結果: 配布 zip の増加は約 13KB（`diff.min.js` 43,506 バイトとライセンス文）。日本語の短い例文では、変わった数字と語だけが示された。約 2 万字の比較は Node.js で約 0.07 秒。ライセンスは BSD-3-Clause
 
 ## Decision Log
 
 - 2026-12-30 / 本人: 記録する項目は下書きと同じ範囲（7 項目と TV）。全項目を記録する案は、並べ替えや一括公開でも件数が増え、見えるのに戻せない項目ができるので採らない
 - 2026-12-30 / 本人: 保存の前後に同じ記録の処理を呼び、最新の記録と違うときだけ残す。保存後だけの案は、導入後の最初の編集で元の内容が残らない。保存前だけの案は、変更者と日時が 1 つずれる
-- 2026-12-30 / 本人: 1 件ごとに全体を保存する。差分だけの保存は、途中の行が消えると復元できない。文書ごとに最新 30 件まで残し、期間では消さない（年に 1 回しか更新しないページの、唯一の前の内容が消えるため）
+- 2026-12-30 / 本人: 1 件ごとに全体を保存する。差分だけの保存は、途中の行が消えると復元できない。件数で上限を設け、期間では消さない（年に 1 回しか更新しないページの、唯一の前の内容が消えるため）
 - 2026-12-30 / 本人: 復元は公開中の文書へすぐ反映する。下書きへの復元は、承認ワークフローを作るときに足す
 - 2026-12-30 / 本人: 差分の計算は jsdiff を使う。左右に並べず 1 列で示す
 - 2026-12-30 / 本人: 変更理由の入力欄は作らない。きっかけ（`source`）だけを自動で残す
-- 2026-12-30 / 本人: 閲覧と復元の権限は編集画面と同じにし、新しい権限を作らない。1 件の削除を初めから入れる
-- 2026-12-30 / 本人: 表は種類の列を持つ共通の `revisions` にする。将来エレメントを足すときに、表とクラスの改名や移行が要らない。種類の登録の仕組みや interface は作らない
-- 2026-12-30 / Claude: 表の名前を `site_revisions` にしない。古いバックアップを戻すと現れる旧表 `site_revision` と 1 字違いで紛らわしい
+- 2026-12-30 / 本人: 閲覧と復元の権限は編集画面と同じにし、新しい権限を作らない。履歴の削除を初めから入れる
+- 2026-12-30 / 本人: 表は種類の列を持つ共通の `site_revisions` にする。将来エレメントを足すときに、表とクラスの改名や移行が要らない。種類の登録の仕組みや interface は作らない
+- 2026-12-30 / 本人: 表の名前は `site_revisions`。初めの案の `revisions` は旧表 `site_revision` との混同を避けるためだったが、一時的な事情で恒久の名前に例外を作らない。`site_drafts` などと同じく、集合を表す表は複数形、1 件を扱うクラスは単数形（`EvoRevisionStore`）にそろえる。旧表は、マイグレーションが正確な名前 `site_revision` だけを扱うので区別できる
+- 2026-12-30 / Claude: 設定の件数は「今の内容のほかに残す、過去の内容の数」にする。行の総数と数えると、1 のときに過去の内容が残らず、復元も取り消しもできない
+- 2026-12-30 / Claude: 既定は 20 件。根拠は Artifacts and Notes の計測。上限に届くページは一部なので、ふつうのサイトでは 10 件でも 20 件でも表の大きさはほとんど変わらない（200 文書の想定で 7MB と 8MB）。10 件だと、「続けて編集」で 11 回保存しただけで、作業を始める前の内容が消える。30 件だと、すべてのページが上限に届いたときに、`memory_limit` 128MB で書き出せる限界（約 50MB）に当たる
+- 2026-12-30 / Claude: TV の「既定値のまま（行が無い）」は null で残し、「そのとき割り当てが無かった」はキーを書かない。前者は復元で行を消し、後者は触らない。区別しないと、あとから割り当てた TV の値を復元が消す
+- 2026-12-30 / Claude: `external`・`initial` の変更者は不明（0）、日時は記録した時刻にする。文書の `editedby`・`editedon` を写すと、移動や公開をしただけの人を、内容を変えた人として示すことがある。監査に使われうる記録なので、分からないものは分からないと書く
+- 2026-12-30 / Claude: 列の名前は `createdon`・`createdby`。リビジョンは書き換えないので、`editedon` は意味に合わない
+- 2026-12-30 / Claude: 復元の照合・記録・書き込みは 1 つのトランザクションに入れる。通常の保存と採用は今の書き方のまま変えない（この計画の範囲を超える。途中で失敗しても、保存の前の内容が履歴に残る）
+- 2026-12-30 / Claude: バックアップを復元したとき、ダンプに `site_content` があって `site_revisions` が無ければ、履歴を空にする。残すと、ID が使い直された文書や、別のサイトから移した文書に、無関係な履歴が付く。消した履歴は、復元の前の控えに残っている
+- 2026-12-30 / Claude: 消せない履歴は「今の内容と同じ、最新の 1 件」だけにする。記録を止めたサイトでは、ページから個人情報を消しても最新の記録に残るので、最新というだけで断ると消せなくなる
 - 2026-12-30 / Claude: 導入後の最初の記録は `initial` にし、履歴の外での変更（`external`）と分ける。どちらも「保存の直前に、最新の記録と違う内容があった」場合だが、同じ表示では、何もしていない人が変更したように読める
 - 2026-12-30 / Claude: DB のスナップショットに中身ごと含める（`EvoBackupManager::structureOnlyTables()` に足さない）。外すと、サーバーの移転や障害からの復旧で履歴を失う
 - 2026-12-30 / Claude: 履歴を書けないときも文書の保存は止めない。履歴のために更新ができなくなるほうが困る。書けなかったことは画面とシステムログに出す。復元だけは、戻す前の内容を記録できなければ行わない
@@ -76,7 +88,7 @@
 
 `manager/includes/setup/create_tables.sql` に足す:
 
-    CREATE TABLE IF NOT EXISTS `{PREFIX}revisions`
+    CREATE TABLE IF NOT EXISTS `{PREFIX}site_revisions`
     (
         `id`            int(10)     NOT NULL AUTO_INCREMENT,
         `type`          varchar(20) NOT NULL COMMENT 'document',
@@ -84,19 +96,23 @@
         `content`       mediumtext  NOT NULL,
         `source`        varchar(20) NOT NULL,
         `restored_from` int(10)     NOT NULL DEFAULT '0',
-        `editedon`      int(20)     NOT NULL DEFAULT '0',
-        `editedby`      int(10)     NOT NULL DEFAULT '0',
+        `createdon`     int(20)     NOT NULL DEFAULT '0',
+        `createdby`     int(10)     NOT NULL DEFAULT '0' COMMENT '0: unknown',
         PRIMARY KEY (`id`),
         KEY `idx_target` (`type`, `target_id`, `id`)
     ) {TABLE_OPTION} COMMENT ='Contains revisions of site contents.';
 
-`content` は JSON。文書では次の形にする。`tmplvars` は TV の ID をキーにし、今のテンプレートの TV のうち、行のあるものだけを入れる。キーの順は、項目は `FIELDS` の順、TV は ID の順に固定する（同じ内容なら同じ文字列になり、比べるのに使える）。
+`content` は JSON。文書では次の形にする。`tmplvars` は TV の ID をキーにし、今のテンプレートに割り当てた TV をすべて入れる。値の行が無い（既定値のまま）TV は null にする。キーの順は、項目は `FIELDS` の順、TV は ID の順に固定する（同じ内容なら同じ文字列になり、比べるのに使える）。
 
-    {"template":3,"fields":{"pagetitle":"…","content":"…"},"tmplvars":{"12":"…"}}
+    {"template":3,"fields":{"pagetitle":"…","content":"…"},"tmplvars":{"12":"…","13":null}}
+
+TV の割り当てを変えると、中身を変えていない文書でも、次の保存の直前に `external` が 1 件増える。割り当てが変わった時点の内容として要るので、同じとみなす特別な判定は入れない。
+
+`createdon` は記録した時刻、`createdby` はその内容にした利用者。予約の採用では、下書きを最後に保存した利用者。`initial`・`external` と CLI からの復元では 0。
 
 `source` の値:
 
-- `initial`: 履歴を始めたときの内容
+- `initial`: 記録を始めたときの内容
 - `create`: 新規作成
 - `edit`: 編集画面での保存
 - `rename`: ツリーでの名前の変更
@@ -111,20 +127,20 @@
 `EvoDocumentContent`（`manager/includes/document_content.class.inc.php`。M1）は、文書の中身の範囲と読み書きを受け持つ。下書きの採用と復元が共有する。
 
 - `FIELDS`: `EvoDraftStore::FIELDS` を移す
-- `read(int $docid): ?array`: 今の `template`・`fields`・`tmplvars`・`editedon`・`editedby`。文書が無ければ null（M2 で足す）
+- `read(int $docid): ?array`: 今の `template`・`fields`・`tmplvars`。文書が無ければ null（M2 で足す。M4 で、行を `FOR UPDATE` で読む引数を足す）
 - `write(int $docid, array $fields, array $tmplvars, array $extra = []): bool`: `EvoDraftAdoption::write()` の、文書と TV を書く部分。TV は `saveTmplvars()` に渡す形（false は行を消す）で受ける。失敗したら false
 
 `EvoRevisionStore`（`manager/includes/revision_store.class.inc.php`。M2）は、行の読み書きを受け持つ。中身の意味は知らない。
 
 - `latest(string $type, int $targetId): ?array`・`find(int $id): ?array`・`all(string $type, int $targetId): array`（新しい順）
-- `add(string $type, int $targetId, array $content, string $source, int $editedon, int $editedby, int $restoredFrom = 0): int`: 足して、件数の上限を超えた古い行を消す。戻り値は ID
+- `add(string $type, int $targetId, array $content, string $source, int $createdby, int $restoredFrom = 0): int`: 足して、件数の上限を超えた古い行を消す。戻り値は ID
 - `delete(int $id): void`・`deleteAll(string $type, int $targetId): void`
 - 行の追加と削除はここだけで行う。行の中身を変えるメソッドは作らない
 
 `EvoDocumentRevision`（`manager/includes/document_revision.class.inc.php`。M2・M4）は、文書の記録と復元の規則を受け持つ。
 
-- `before(int $docid): bool`: 書く直前に呼ぶ。今の内容が最新の記録と違えば、記録が無ければ `initial`、あれば `external` で残す。変更者と日時は文書の `editedby`・`editedon`
-- `after(int $docid, string $source, int $restoredFrom = 0): bool`: 書いた直後に呼ぶ。最新の記録と違えば残す。`create` のときは、同じ ID の古い記録を先に消す（古いバックアップを戻したあとなどに、ID が使い直されることがある）
+- `before(int $docid): bool`: 書く直前に呼ぶ。今の内容が最新の記録と違えば、記録が無ければ `initial`、あれば `external` で残す
+- `after(int $docid, string $source, int $userId, int $restoredFrom = 0): bool`: 書いた直後に呼ぶ。最新の記録と違えば残す。`create` のときは、同じ ID の古い記録を先に消す（古いバックアップを戻したあとなどに、ID が使い直されることがある）
 - `changes(array $before, array $after): array`: 違う項目のキー
 - `restore(int $revisionId, array $keys, string $baseHash): array`: M4 で書く。採用と同じく、理由を返す（無ければ `[]`）
 
@@ -139,20 +155,33 @@
 
 新規・更新の保存は途中で止まる（差し戻しの）経路が多い。`before()` だけが動いても、記録されるのは今の内容なので害は無い。
 
-### 上限
+### 件数
 
-システム設定 `revision_keep`（既定 30、0 で記録しない）。「下書き機能」の設定の隣に置く。0 にしても、すでにある記録は消さず、画面では見られるままにする。減らしたときは、その文書を次に保存したときに減る。
+システム設定 `revision_keep`（既定 20、範囲は 0〜100）は、今の内容のほかに残す、過去の内容の数。行は最大で「設定 + 1」件になる。
+
+- 1 でも、直前の内容へ戻し、その復元を取り消せる（復元すると、戻す前の内容が過去の 1 件になる）
+- 0 は記録しない。すでにある記録は消さず、見ることと消すことだけができる。戻す前の内容を残せないので、復元はできない。画面にその理由を出す
+- 減らしたときは、その文書を次に保存したときに減る
+- 「下書き機能」の設定の隣に置く。説明に「多いほどバックアップが大きくなる」と書く
+
+### バックアップと復元
+
+- 全体のスナップショットと、「コンテンツデータのみ」（`EvoBackupManager::contentTables()`）の両方に含める。文書と履歴を必ず組で戻すため
+- `EvoBackupManager::restoreFile()` が、文を流し終えたあと、ダンプに `site_content` があって `site_revisions` が無ければ、`site_revisions` を空にし、システムログに残す。`forgetStaleMigrations()` と同じ場所と形にする。判定は名前の完全一致で、旧表 `site_revision` のあるダンプを取り違えない
+- 履歴の導入前のバックアップを戻すと、履歴は空から始まる。元の履歴が要るときは、復元の前の控えを戻す
+- phpMyAdmin など本体を通らない復元は検知できない。新規作成のときに同じ ID の古い記録を消すことで、ID の使い直しだけは防ぐ。それ以外の手順は `assets/docs/backup.md` に書く
 
 ### 画面（M3）
 
 「変更履歴」の画面（GET）を 1 つ作る。番号は、着手のときに `manager/index.php` の空きを確かめて決める（2026-12-30 の時点では a=153 が空いている）。入口は、編集画面とリソース情報のボタン。開けるのは、その文書の編集画面を開ける人（`canOpenDocumentEditor()`）。
 
-- 一覧: 日時・変更者・きっかけ・変わった項目の名前。最新の記録が今の内容と同じなら「今の内容」と示し、違えば（履歴の外で変わったとき）先頭に、まだ記録していない今の内容があることを示す。画面を開いただけでは何も書かない。変更者のユーザーが消えていれば、その旨を出す
+- 一覧: 日時・変更者・きっかけ・変わった項目の名前。変更者が 0 の `external` は「変更者は不明。この日時までに、履歴の外で変わった」と示す。最新の記録が今の内容と同じなら「今の内容」と示し、違えば（履歴の外で変わったとき）先頭に、まだ記録していない今の内容があることを示す。画面を開いただけでは何も書かない。変更者のユーザーが消えていれば、その旨を出す
 - 比較: 行を選ぶと、今の内容との違いを項目ごとに出す。「このとき変わった所」に切り替えると、1 つ前の記録との違いになる
 - 本文など HTML の入る項目は、タグを除いた文章の差分を既定にし、HTML の差分に切り替えられる。文章が同じで HTML だけが違うときは「書式だけの変更」と出す
 - 追加と削除は、色に加えて記号と `ins`・`del` 要素で示す。色だけに頼らない
-- 今の利用者が変えられない TV は、値も、変わったことも出さない（`templateTmplvars($template)` にある TV だけを扱う）。記録したときのテンプレートの、今は無い TV は「今のテンプレートに無い」と示す
-- TV の行が無いときは、既定値を使っていることを示す
+- 今の利用者が変えられない TV は、値も、名前も、変わったことも出さない（判定は `ManagerAPI::tmplvarAccessCondition()`。今のテンプレートに無い TV にも同じ判定をする）。削除された TV は、名前も値も出さず、そういう項目があることだけを示す。記録にあって今のテンプレートに無い TV は「今のテンプレートに無い」、今あって記録に無い TV は「記録したときは無かった」と示し、どちらも戻せない
+- 値が null の TV は「既定値」と、今の既定値を示す。既定値そのものの過去の値は残らない
+- テンプレートが変わっていれば「テンプレート」も違う項目として出すが、戻せない
 
 差分の計算と表示は `manager/media/script/revision-diff.js`、jsdiff は `manager/media/script/jsdiff/diff.min.js` とライセンス文。この画面だけで読み込む。サーバーは項目名と前後の値を JSON で渡し、`<script>` に入れる値は `js_value()` を通す。差分は `textContent` で組み立て、過去の本文の HTML を実行しない。
 
@@ -162,14 +191,19 @@
 
 1. 権限を確かめる: ツリーでの名前の変更と同じ条件（`manager()->can('document.rename')` と `renameTarget()` の範囲・未公開・下書きの確かめ）。条件を 2 か所に書かず、`ManagerAPI` のメソッドに出して共有する
 2. ほかの人が編集中なら断る（`editLocks()`）。ゴミ箱の文書も断る
-3. 画面を開いたときの今の内容のハッシュ（`$baseHash`。`content` の JSON の SHA-256）と、今の内容のハッシュを比べる。違えば書かずに「開いたあとに変わった」と知らせ、画面を開き直させる。同じなら `before()` を呼び、戻す前の内容が記録に残っていることを確かめる。false なら復元しない。設定が 0 のサイトでは、戻す前の内容を残せないので復元を出さない
-4. 選んだ項目の値を作る。今の利用者が変えられる TV だけを通す。記録に TV の値が無ければ、行を消す（既定値に戻る）
-5. `DocAPI::tooLongReason()` で長さを確かめ、`OnBeforeDocFormSave` を出し、`EvoDocumentContent::write()` で書き、`OnDocFormSave` を出し、`after($docid, 'restore', $revisionId)` を呼び、キャッシュを消す。イベントとキャッシュの消し方は `rename()` と同じ
-6. 管理操作ログに残し、`manager()->notice()` で知らせる
+3. 選んだ項目の値を作る。戻すのは中身の 7 項目と、記録にも今のテンプレートにもある TV のうち、今の利用者が変えられるもの。null は行を消す（既定値に戻る）。`DocAPI::tooLongReason()` で長さを確かめる
+4. `OnBeforeDocFormSave` を出す。プラグインが変えた値は、中身の項目と TV だけを使う
+5. トランザクションを始め、文書と TV の行を `FOR UPDATE` で読む。画面を開いたときの内容のハッシュ（`$baseHash`。`content` の JSON の SHA-256）と違えば、取り消して「開いたあとに変わった」と知らせ、画面を開き直させる
+6. 同じトランザクションの中で、`before()`、`EvoDocumentContent::write()`、`after($docid, 'restore', $userId, $revisionId)` を順に呼ぶ。どれかが false なら取り消し、文書も TV も履歴も変えない。取り消すと中で書いたログも消えるので、システムログは取り消したあとに書く。SQL のエラーで処理が止まる設定（`error_reporting` が 0 以外）でも、接続が切れて取り消される
+7. 確定したあとに `OnDocFormSave` を出し、キャッシュを消す（消し方は `rename()` と同じ）。管理操作ログに残し、`manager()->notice()` で知らせる
+
+イベントをトランザクションの外に置くのは、プラグインが表を作るなどして途中で確定するのを防ぐため。`OnDocFormSave` のプラグインが中身を変えたときは、次の保存の直前に `external` で残る。
 
 エイリアス・親・テンプレート・公開の状態・ある下書きは変えない。画像などのファイルは戻らないことを、画面の説明に 1 文で書く。
 
-1 件の削除は、`document.delete` の権限も持つ人だけ。最新の記録は消せない（ふつうは今の内容そのもので、消しても次の保存で `external` として戻るため）。管理操作ログに残す。
+履歴の削除は、`document.delete` の権限も持つ人だけ。選んだ 1 件の削除と、「過去の履歴をすべて消す」の 2 つを置く（同じ個人情報は、続く何件もの記録に残るため）。今の内容と同じ最新の 1 件だけは消せない。ページにまだ載っている内容なので、先にページを直すよう案内する。管理操作ログには、文書の ID と消した件数だけを残す。
+
+画面の説明に、作成済みのスナップショットと手元のバックアップ、下書きには残ることを書く。
 
 ### CLI（M4）
 
@@ -194,7 +228,7 @@
 ### M2
 
 1. 表・`EvoRevisionStore`・`EvoDocumentContent::read()`・`EvoDocumentRevision` の `before()`・`after()`・設定・文言（ja・en）を足す
-2. 「記録する位置」の 4 か所に呼び出しを足し、`DocAPI::purge()` の `$related` の削除と同じ所で履歴を消す（この表は `type` も条件に要るので、`$related` には足せない）
+2. 「記録する位置」の 4 か所に呼び出しを足し、`DocAPI::purge()` の `$related` の削除と同じ所で履歴を消し、`EvoBackupManager` の 2 か所を直す（`purge()` では、この表は `type` も条件に要るので、`$related` には足せない）
 3. `.github/validation/revision-regression.php` を作る。`draft-regression.php` と同じ形で、`.github/validation/smoke-revisions.js` から呼ぶ。`smoke.js` から `smoke-revisions.js` を呼ぶ
 4. 次を流し、すべて PASS を確かめる:
 
@@ -202,8 +236,8 @@
         node .github/validation/smoke-drafts.js
         docker exec -w /var/www/html <名前>-app php .github/validation/draft-migration.php
 
-5. `ci-upgrade` の 1.0.0J・1.2.6J・1.3.4J で、`revisions` が新規インストールと同じ形になることを確かめる
-6. 実サイトの写しに近いデータ（本文 20KB、500 文書、各 30 件）を作り、表の大きさ、保存にかかる時間の増え方、スナップショットの作成と復元の時間を測って Artifacts and Notes に書く
+5. `ci-upgrade` の 1.0.0J・1.2.6J・1.3.4J で、`site_revisions` が新規インストールと同じ形になることを確かめる
+6. 履歴のある・無いダンプの復元の検査を `.github/validation/restore-migrations.php` に足す
 7. `assets/docs/revisions.md` を作り、`AGENTS.md` のドキュメントマップに足す
 
 コミット: `feat(revision): リソースの内容が変わるたびに履歴を残す`
@@ -218,7 +252,7 @@
 
 ### M4
 
-1. `restore()`・1 件の削除・CLI を足す
+1. `restore()`・履歴の削除・CLI を足す
 2. `revision-regression.php` と `smoke-revisions.js` に、下の受け入れ条件の復元と削除の項目を足す
 3. `assets/docs/revisions.md` と `manager/includes/cli/README.md` を直す
 
@@ -234,8 +268,10 @@
 - 何も変えずに保存しても増えない。公開の切り替えと並べ替えでも増えない
 - 名前の変更・今すぐの採用・予約の採用で、それぞれのきっかけの 1 件が増える。予約の採用の変更者は、下書きを最後に保存した人になる
 - DB を直接変えてから編集画面で保存すると、直接変えた内容が `external` で残り、続けて `edit` が残る
-- 上限を 3 にして 5 回保存すると、新しい 3 件が残る。ほかの文書の記録は減らない
-- 上限を 0 にすると増えない
+- 移動や公開だけをした人が、内容を変えた人として履歴に出ない
+- 設定を 3 にして 6 回保存すると、今の内容と過去の 3 件が残る。ほかの文書の記録は減らない
+- 設定を 0 にすると増えず、すでにある記録は残る
+- 履歴の導入前のダンプ（旧表 `site_revision` のある 1.2.6J のものを含む）を戻すと、履歴が空になり、文書は戻る。履歴のあるダンプを戻すと、履歴もダンプのものになる。`site_content` を含まないダンプでは、履歴は変わらない
 - 履歴の書き込みを DB のトリガーで失敗させても、文書の保存は成功し、次の画面とシステムログに失敗が出る。`error_reporting` が 0 でも同じ
 - 完全に削除すると、その文書の履歴だけが消える
 
@@ -252,20 +288,30 @@
 - 全部を選ぶと 7 項目と TV が過去の値になり、エイリアス・親・テンプレート・公開の状態・下書きは変わらない
 - 題名だけを選ぶと、題名だけが戻る
 - 復元したあと、復元の前の記録を選んで、もう一度戻せる
-- 過去に既定値だった TV は、復元すると行が無くなり、公開側に既定値が出る
+- 過去に既定値だった TV は、復元すると行が無くなり、公開側に既定値が出る。記録したあとに割り当てた TV の値は、復元しても変わらない
+- テンプレートを変えたあとに前の記録を戻すと、両方のテンプレートにある TV だけが戻る
+- TV の書き込みを DB のトリガーで失敗させると、文書も TV も履歴も復元の前のまま。`error_reporting` が 0 でも同じ
+- 設定が 1 でも、復元して、その復元を取り消せる。0 では復元が押せず、理由が出る
 - 画面を開いたあとに別の利用者が保存すると、復元は断られ、文書は変わらない
 - 戻す前の内容を記録できないときは、復元しない
-- 途中の 1 件を消しても、ほかの記録の比較と復元が動く。最新の 1 件は消せない
+- 途中の 1 件を消しても、ほかの記録の比較と復元が動く。今の内容と同じ最新の 1 件は消せない
+- 設定を 0 にしてから個人情報をページから消すと、最新の記録も含めて履歴をすべて消せる
 
 ## Idempotence and Recovery
 
-M1 は動きを変えないので、PR を戻せば元に戻る。M2 の表は `CREATE TABLE IF NOT EXISTS` なので、何度流しても同じ。M2 のあとで前の版のファイルに戻しても、`revisions` を読む処理が無いだけで、文書には影響しない。そのあいだの変更は、新しい版に戻したあとの最初の保存で `external` の 1 件になる。
+M1 は動きを変えないので、PR を戻せば元に戻る。M2 の表は `CREATE TABLE IF NOT EXISTS` なので、何度流しても同じ。M2 のあとで前の版のファイルに戻しても、`site_revisions` を読む処理が無いだけで、文書には影響しない。そのあいだの変更は、新しい版に戻したあとの最初の保存で `external` の 1 件になる。
 
-復元の書き込みが途中で失敗したときは、戻す前の内容が記録に残っているので、それを選んで戻せる。
+復元の書き込みが途中で失敗したときは、トランザクションが取り消され、文書も履歴も変わらない。やり直せばよい。
 
 ## Artifacts and Notes
 
 - Issue: #2566
+- 先に直すもの: #2568（バックアップの書き出しのメモリ）
+- 計測（2026-12-30。検証環境の MariaDB 11、PHP の書き手。すべての文書が上限まで記録を持つ、いちばん大きい場合）。「過去」は設定の件数で、行は 1 件多い:
+  - 200 文書・1 件 8KB: 過去 10 件で表 36MB・ダンプ 18MB、20 件で 68MB・35MB、30 件で 98MB・52MB。書き出しは 1 秒以内、復元は 2 秒以内
+  - 500 文書・1 件 20KB: 過去 10 件で表 173MB・ダンプ 113MB、20 件で 330MB・217MB。書き出しは 5〜12 秒、復元は 4〜7 秒
+  - 計算上のふつうの場合（200 文書・8KB。1 割のページが上限まで、残りは 4 件）: 過去 10 件で 7MB、20 件で 8MB、30 件で 10MB
+  - 最新の 1 件を読む時間は 1〜3 ミリ秒
 - 前の段階: 下書きの整理 #2540（`.agent/plans/archive/2026-12-30-document-drafts.md`）
 
 ## Interfaces and Dependencies
