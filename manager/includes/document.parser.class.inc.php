@@ -120,7 +120,7 @@ class DocumentParser
     /** @var OldFunctions */
     public $old;
     public $forwardedResponse = false; //sendForward() 経由の prepareResponse か（リクエストされた文書ではない）
-    public $previewObject = ''; //プレビュー用の下書き（a=309 が置いたもの、または revision の内容）を保存
+    public $previewObject = ''; //プレビュー用の下書き（a=309 が置いたもの、または保存済みの下書き）を保存
     public $snipLapCount;
     // parseDocumentSource() が周回ごとに、タグの解析の前にかける処理（preprocessPass() が上から順にかける）。
     // 'marker' が書かれているときだけ、'args' を付けて次のどちらかを呼ぶ
@@ -187,8 +187,6 @@ class DocumentParser
     public $table;
     public $sub;
     public $phpass;
-    public $revision;
-    public $revisionObject;
     public $filter;
     public $tvfilter;
     // sanitizeVars() が $_REQUEST を無害化したか。anyv() が返す値を同じく無害化するために見る
@@ -345,7 +343,6 @@ class DocumentParser
             case 'docapi': // Resource API
                 require_once(MODX_CORE_PATH . "extenders/ex_" . $extname . ".php");
                 return true;
-            case 'revision':
             case 'phpass':
                 require_once(MODX_CORE_PATH . "extenders/ex_" . $extname . ".php");
                 return true;

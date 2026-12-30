@@ -23,7 +23,7 @@ EOT;
     private const CHILDREN_MARK = '<!--tree-children-->';
 
     private const FROM = '[+prefix+]site_content AS sc'
-        . " LEFT JOIN [+prefix+]site_revision rev on rev.elmid = sc.id AND (rev.status='draft' OR rev.status='standby') AND rev.element='resource'";
+        . ' LEFT JOIN [+prefix+]site_drafts rev on rev.docid = sc.id';
 
     /** @var array<int, int> 開いて描くフォルダーの ID（キー） */
     private $opened;
@@ -95,14 +95,11 @@ EOT;
     private function select(string $where, string $limit = '', bool $withChildFolders = false)
     {
         $access = manager()->documentAccessCondition('sc');
-        evo()->loadExtension('REVISION');
         $fields = [
             'DISTINCT sc.id,pagetitle,menutitle,parent,isfolder,published,deleted',
             'type,menuindex,hidemenu,alias,contentType,privateweb,privatemgr,sc.pub_date',
             $access === '' ? '1 AS has_access' : sprintf('IF(%s, 1, 0) AS has_access', $access),
             'rev.status AS status',
-            // 予約の採用に失敗した下書きかどうか（status は素の列のまま。式にすると ONLY_FULL_GROUP_BY で DISTINCT の ORDER BY が通らない）
-            REVISION::failedSelectExpr('sc'),
             // 右クリックメニューの確認に出す、操作に巻き込まれる子の有無を行ごとに 1 回の問い合わせで取る。
             // 条件の正本は DocAPI: 削除（ゴミ箱に無いリソース）では削除していない子（idsWithLiveChildren()）、
             // 完全に削除（ゴミ箱のリソース）ではすべての子（idsWithChildren()）
@@ -188,7 +185,6 @@ EOT;
     private function placeholders(array $row, bool $open): array
     {
         $id = $row['id'];
-        $draft = $row['adopt_failed'] ? 'failed' : $row['status'];
         // 子の入れ物と開閉の印があるフォルダー。子の無いフォルダーは、ページと同じ形で出す
         $expandable = $row['isfolder'] && $row['has_children'];
         $click = config('tree_page_click');
@@ -206,7 +202,7 @@ EOT;
             'url' => hsc_for_tpl(evo()->makeUrl($id, '', '', 'full')),
             'published' => $row['published'],
             'deleted' => $row['deleted'],
-            'hasdraft' => $draft ? 1 : 0,
+            'hasdraft' => $row['status'] ? 1 : 0,
             'haschildren' => (int)$row['has_affected_children'],
             'screen' => $click == 3 ? 3 : ($expandable && $click != 27 ? 120 : 27),
             // is-leaf: 開閉の印の無い行。ほかは resource-tree.js のドラッグが見る印。is-folder: フォルダー（子が無くて、ページと同じ形で出す行も）。
@@ -222,7 +218,7 @@ EOT;
             'badges' => ResourceIcon::badgesHtml($row),
             '_lang_click_to_context' => lang('click_to_context'),
             'alt' => $this->alt($row),
-            'draftDisplay' => config('enable_draft') && $row['adopt_failed'] ? $this->draftFailedIcon() : '',
+            'draftDisplay' => config('enable_draft') && $row['status'] === 'failed' ? $this->draftFailedIcon() : '',
             'nodetitleDisplay' => sessionv('tree_sortby') === 'id' ? "{$number} {$title}" : "{$title} {$number}",
             'pageIdDisplay' => '',
             'children' => $expandable ? sprintf(

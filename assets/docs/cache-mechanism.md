@@ -46,7 +46,7 @@
 
 ### どちらにも共通
 
-- プレビューのリクエスト（管理画面にログイン中で、GET の `mgr_preview`（管理画面からのプレビュー）、または `revision` があるとき）は、POST と同じく `executeParser()` の冒頭で `cache_type=0` にし、ページキャッシュを読まず書きません。`getCache()` は `cache_type` が 0 なら空を返し、`postProcess()` もキャッシュを書かないため、プレビューの内容が通常のキャッシュに混ざりません。ログインしていないときは `mgr_preview` を無視し、通常どおりのキャッシュで配信します。
+- プレビューのリクエスト（管理画面にログイン中で、GET の `mgr_preview`（管理画面からのプレビュー）があるとき）は、POST と同じく `executeParser()` の冒頭で `cache_type=0` にし、ページキャッシュを読まず書きません。`getCache()` は `cache_type` が 0 なら空を返し、`postProcess()` もキャッシュを書かないため、プレビューの内容が通常のキャッシュに混ざりません。ログインしていないときは `mgr_preview` を無視し、通常どおりのキャッシュで配信します（保存済みの下書きの `mgr_preview=draft` だけは、ログイン画面へ送ります）。
 - 端末ごとのキャッシュ（`individual_cache`）を使うタイプ 1 のサイトでは、端末の種類（`pc`・`smartphone`・`tablet`・`mobile`）ごとに分けます。使わないときと、タイプ 2 では、すべて `pages` です。
 
 ## 静的 HTML キャッシュ
@@ -121,5 +121,5 @@
   - アップデーターと `php evo.php migrate` のあとの作り直しは、前の時刻を当てにしません（`clearCache(['reflectDueSchedules' => true])` → `synccache::reflectDueSchedules()`）。アップデーターは確認の画面で `basicConfig.php` を書き直すので前の時刻が残らず、マイグレーションが予約の日時や時刻の比べ方を変えることもあるためです。時刻の来た予約が 1 つでも残っていれば、過去の時刻を書いて、アップデートのあと最初の公開側のリクエストで反映させます。このとき `updatePublishStatus()` は時刻の来た予約をすべて反映するので、古い公開日だけが残った未公開の文書も公開されます。残っていなければ、ふだんどおり今より後のいちばん近い予約の時刻を書きます。
   - 同時に来た要求がどれも反映に入っても、文書は条件つきの UPDATE で 1 件ずつ変え、実際に変えた要求だけが `OnDocPublished`・`OnDocUnPublished` を出します。
   - `updatePublishStatus()` は反映のあと `cacheRefreshTime` を 0 にしてから作り直すため、採用できない下書きの予約が残っても、リクエストのたびに作り直すことはありません。
-  - どの予約を反映の対象にするかの条件は `EvoPublishSchedule`（`manager/includes/publish_schedule.class.inc.php`）の 1 か所にあり、`updatePublishStatus()`・`updateDraft()` と `synccache` が使います。公開終了日が過ぎた文書・チャンク（予約で公開が終わったもの）は、公開の予約として扱いません（ほかの予約の反映のたびに公開して非公開に戻し、OnDocPublished・OnDocUnPublished を出し直さないため）。
+  - どの予約を反映の対象にするかの条件は `EvoPublishSchedule`（`manager/includes/publish_schedule.class.inc.php`）の 1 か所にあり、`updatePublishStatus()`・`EvoDraftStore` と `synccache` が使います。公開終了日が過ぎた文書・チャンク（予約で公開が終わったもの）は、公開の予約として扱いません（ほかの予約の反映のたびに公開して非公開に戻し、OnDocPublished・OnDocUnPublished を出し直さないため）。
   - 「キャッシュを更新」を外して保存したときは、作り直しと同じ条件で次の反映の時刻を求め、今の時刻より早くなるときだけ `basicConfig.php` を書き直します（`synccache::publishSoonerRefreshTime()`）。非公開の文書の公開終了日のように、反映の対象にならない日付は数えません。

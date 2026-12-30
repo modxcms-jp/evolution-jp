@@ -45,6 +45,7 @@ php evo.php make:command cache:clear
 php evo.php install --admin-user=admin --admin-email=admin@example.com --base-url=/
 php evo.php install --check --admin-user=admin --admin-email=admin@example.com
 php evo.php install --help
+php evo.php update:check
 php evo.php system:upgrade --help
 php evo.php migrate
 php evo.php migrate --base-url=/sub/
@@ -212,6 +213,13 @@ php evo.php make:migration add_example_column
   - 変換に失敗すると、`Failed to convert <表> to InnoDB: <エラー>` と原因ごとの直し方を標準エラーに表示して終了コード 1 で止まり、マイグレーションは流しません。それまでに済んだ表は InnoDB のまま残り、失敗した表は元のままです。原因を直して `php evo.php migrate --convert-innodb` をやり直すと、残りの表から続きます。
   - 変換した表は、システムログ（出どころ `Upgrade`）に `Converted table to InnoDB`、失敗は `Failed to convert table to InnoDB` で残ります。
 
+`update:check` は、新しいバージョンが公開されているかを GitHub で確かめます（サイトのファイルと DB は変えません）。
+- 新しいものがあれば `New version: 1.4.1 (now 1.4.0)` とリリースノートの URL、なければ `Already up to date: ...` を表示します。別の系列に新しいものがあれば `Newer series: ...` を足します。どれも終了コード 0 です。
+- 結果は `temp/update_check.json` に残り、ダッシュボードの知らせに使います。ダッシュボードからの確認は 24 時間に 1 回までですが、このコマンドは毎回確かめます。
+- `ONLINE_UPDATE=off`・知らない値・ほかの確認の実行中・取得の失敗は、理由を標準エラーに出して終了コード 1 です（`assets/docs/online-update.md` の「新しいバージョンの知らせ」）。
+- 通信できるのは、`allow_url_fopen` と https のストリーム、または curl がある環境です。
+- ウェブサーバーと同じユーザーで実行してください（`manager/` の持ち主と違うと止まります）。
+
 `system:upgrade` は、リリースの取得からファイルの差し替え、`migrate` まで、本体のアップデートを 1 回で終えます。このコマンドを含む版（1.4 以降）が入ったサイトから使えます（1.3 系以前のサイトは、手で 1.4 へ上げてください）。手順の位置づけは [`assets/docs/migrations.md`](../../../assets/docs/migrations.md) の「利用者がアップデートするとき」です。
 - 使い方: `php evo.php system:upgrade [--tag=<tag> | --zip=<path>] [--yes] [--driver=mysqldump|php] [--convert-utf8mb4|--skip-utf8mb4] [--convert-innodb] [--base-url=<path>] [--backup-zip]`。`--help` で、使い方と差し替えの対象を表示します。`migrate` と同じく、ウェブサーバーと同じユーザーで実行してください（`manager/` の持ち主と違うと止まります）。
 - 取るリリース: 引数なしは、GitHub のリリースのうち、今の版と同じ系列（`X.Y`）で今より新しい最新の正式版です。無ければ `Already up to date: ...` と表示して終了コード 0 です。系列をまたぐ更新は、版を指定したとき（`--tag=release-1.5.0`、または `--zip`）だけ行います。今の版以下には差し替えません。`--zip` は、手元の配布 zip を使います（通信しません。`SHA-256:` を表示するだけで照合はしません）。GitHub から取ったときは、リリースの sha256 と照合します。
@@ -273,12 +281,12 @@ php evo.php make:migration add_example_column
 `make:migration <説明>` は `manager/includes/migrations/<YYYYMMDD_HHMMSS>_<説明>.php` に雛形を作ります。説明は `a-z`・`0-9`・`_` だけで、合わなければ終了コード 1 です。
 `content:extract-datauri` は、本文などに入っている `data:` 画像（`<img>` の `src` の Data URI）を、ファイルピッカーの置き場所 `{rb_base_dir}/images/年/月/` にファイルとして書き、その URL に書き換えます。保存時の変換（`convert_datauri_to_file`）と同じ処理を使います（`assets/docs/datauri-conversion.md`）。ウェブサーバーと同じユーザーで実行してください（別のユーザーで動かすと、作られた `images/年/月/` の所有者が変わり、ウェブ側から書けなくなることがあります）。
 - 引数: `--dry-run`（移すものを、文書の ID・欄・大きさ・MIME の一覧にして出す。何も変えず、控えも取らない）、`--ids=1,2,3`（対象の文書の ID。`export:site` と同じ書き方）、`--limit=N`（移す画像のある文書を、ID の小さい順に N 件まで）。
-- 対象: `site_content` の `content`・`introtext`、`site_tmplvar_contentvalues` の `value`、`site_revision` の下書き（`element='resource'`、`version=0`）の本文・要約・TV。スニペット・テンプレートなどのコードの表は対象外です。TV の値は、`<img>` の `src` に加えて、値そのものが `data:image/...` のとき（画像の TV）も URL に書き換えます。下書きの中身は、シリアライズされた配列の本文・要約・`tv` の値を直します。
+- 対象: `site_content` の `content`・`introtext`、`site_tmplvar_contentvalues` の `value`、`site_drafts`（下書き）の本文・要約・TV。スニペット・テンプレートなどのコードの表は対象外です。TV の値は、`<img>` の `src` に加えて、値そのものが `data:image/...` のとき（画像の TV）も URL に書き換えます。下書きの中身は、シリアライズされた配列の本文・要約・`tv` の値を直します。
 - 置き場所と名前: `images/年/月/pasted-doc-{文書ID}-{連番}.拡張子`。年月は、その文書の更新日時（`editedon`。下書きは下書きの更新日時）で決めるので、何度流しても同じ場所になります。連番は、そのフォルダで同じ ID の最大の番号 + 1（1 から。消えた番号は使い回しません）です。
 - 移さずに残すもの: 復号後に 50MB を超えるもの、壊れた base64、ピッカーの「アップロードできる画像」（`upload_images`。既定では webp は入っていません）にない拡張子。一覧に理由を出し、本文はそのままです。`<img>` の `width`・`height` 属性が元の画像より小さいときは、保存時の変換と同じに縮小します。
 - 書き換えの前に、DB の控え（スナップショット。管理画面のスナップショットと同じ PHP の書き手で、このサイトの表の全部）を自動で取り、`Backup written: <パス>` を出します。取れなければ、何もせずに終了コード 1 です。控えの世代の上限（既定 10）を超えると、古い自動の名前の控えが消えます（`Removed old backup: <名前>` を表示）。
 - 文書の更新日時（`editedon`）は変えません。直したあとに、ページキャッシュを消します（サイト全体）。
-- 書き戻しの UPDATE は、読んだときの値を条件に入れます（本文・要約は `id` と `editedon`、TV は `id`・`contentid`・`tmplvarid` と元の値、下書きは `id` と元の `checksum`）。実行中に管理画面などで同じ値が書き換えられていたら、0 件の更新として競合とみなし、そのとき書いたファイルを消して、一覧に `skipped: it was changed while this command was running` と出します（別の書き換えはそのまま残ります。もう一度流せば移せます）。競合があると終了コードは 1 です。
+- 書き戻しの UPDATE は、読んだときの値を条件に入れます（本文・要約は `id` と `editedon`、TV は `id`・`contentid`・`tmplvarid` と元の値、下書きは文書の ID と元の中身のハッシュ）。実行中に管理画面などで同じ値が書き換えられていたら、0 件の更新として競合とみなし、そのとき書いたファイルを消して、一覧に `skipped: it was changed while this command was running` と出します（別の書き換えはそのまま残ります。もう一度流せば移せます）。競合があると終了コードは 1 です。
 - ファイルを書いてから DB を直します。DB の更新に失敗したら、そのファイルを消し、終了コード 1 で終わります。2 回目は何も変わりません（移せずに残したものは、毎回一覧に出ます）。
 - 終了時の出力は `Moved N image(s) in M document(s), K left as is, F failed.` です。
 

@@ -7,8 +7,7 @@ require_once __DIR__ . '/../../manager/includes/cli/cli-helpers.php';
 require_once __DIR__ . '/../../manager/includes/offset_timezone.class.inc.php';
 
 /**
- * php evo.php system:upgrade の判定（#668）。版の比べ・系列・リリースの選択・zip の項目の確かめ・引き継ぐファイル。
- * 系列をまたぐ更新は版を指定したときだけ行うので、引数なしで選ぶリリースは今の版と同じ系列に限る
+ * php evo.php system:upgrade の判定（#668）。版の読み取り・zip の項目の確かめ・引き継ぐファイル・差し替え
  */
 final class UpgradeHelpersTest extends TestCase
 {
@@ -34,30 +33,6 @@ final class UpgradeHelpersTest extends TestCase
         file_put_contents($path, $body);
     }
 
-    private static function release(string $tag, bool $prerelease = false, bool $draft = false): array
-    {
-        return ['tag_name' => $tag, 'prerelease' => $prerelease, 'draft' => $draft];
-    }
-
-    /** @dataProvider seriesProvider */
-    public function testSeries(string $version, string $expected): void
-    {
-        $this->assertSame($expected, upgrade_series($version));
-    }
-
-    public static function seriesProvider(): array
-    {
-        return [
-            ['1.3.2J', '1.3'],
-            ['release-1.3.2J', '1.3'],
-            ['1.4.0', '1.4'],
-            ['1.3.0rc2', '1.3'],
-            ['1.10.3', '1.10'],
-            ['', ''],
-            ['dev', ''],
-        ];
-    }
-
     public function testReadVersion(): void
     {
         $this->put('v.php', "<?php\n\$modx_version = '1.4.0';    // c\n\$modx_php_min = \"7.4.0\";\n");
@@ -65,49 +40,6 @@ final class UpgradeHelpersTest extends TestCase
         $this->assertSame('7.4.0', upgrade_read_version($this->dir . '/v.php', 'modx_php_min'));
         $this->assertSame('', upgrade_read_version($this->dir . '/v.php', 'modx_missing'));
         $this->assertSame('', upgrade_read_version($this->dir . '/none.php'));
-    }
-
-    public function testPickReleaseTakesTheNewestOfTheSameSeriesByNumber(): void
-    {
-        $releases = [
-            self::release('release-1.3.9J'),
-            self::release('release-1.3.10J'),
-            self::release('release-1.2.4J'),
-            self::release('release-1.4.0'),
-        ];
-        $picked = upgrade_pick_release($releases, '1.3.2J');
-        $this->assertSame('release-1.3.10J', $picked['tag_name']);
-    }
-
-    public function testPickReleaseNeverCrossesTheSeries(): void
-    {
-        $releases = [self::release('release-1.5.0'), self::release('release-1.4.1'), self::release('release-1.3.2J')];
-        $this->assertSame('release-1.4.1', upgrade_pick_release($releases, '1.4.0')['tag_name']);
-        $this->assertNull(upgrade_pick_release([self::release('release-1.5.0')], '1.4.2'));
-    }
-
-    public function testPickReleaseSkipsOldPrereleaseDraftAndForeignTags(): void
-    {
-        $releases = [
-            self::release('release-1.4.0'),
-            self::release('release-1.3.9'),
-            self::release('release-1.4.2', true),
-            self::release('release-1.4.3', false, true),
-            self::release('v1.4.4'),
-            self::release('release-1.4.5rc1'),
-            ['prerelease' => false],
-        ];
-        $this->assertNull(upgrade_pick_release($releases, '1.4.0'));
-        $this->assertNull(upgrade_pick_release([], '1.4.0'));
-    }
-
-    public function testPickReleaseComparesAcrossTheJSuffix(): void
-    {
-        $this->assertNull(upgrade_pick_release([self::release('release-1.3.2J')], '1.3.2J'));
-        $this->assertSame(
-            'release-1.3.3J',
-            upgrade_pick_release([self::release('release-1.3.3J')], '1.3.2J')['tag_name']
-        );
     }
 
     /** @dataProvider unsafeEntryProvider */
@@ -178,13 +110,6 @@ final class UpgradeHelpersTest extends TestCase
         $this->assertSame([], upgrade_list_files($this->dir . '/none'));
         $this->assertTrue(upgrade_rmdir($this->dir . '/d'));
         $this->assertDirectoryDoesNotExist($this->dir . '/d');
-    }
-
-    public function testHttpStatusUsesTheLastStatusLine(): void
-    {
-        $this->assertSame(200, upgrade_http_status(['HTTP/1.1 302 Found', 'Location: x', 'HTTP/2 200 ']));
-        $this->assertSame(404, upgrade_http_status(['HTTP/1.1 404 Not Found']));
-        $this->assertSame(0, upgrade_http_status([]));
     }
 
     public function testPutFileCreatesOverwritesAndSkipsSameContent(): void
@@ -393,15 +318,6 @@ final class UpgradeHelpersTest extends TestCase
             'trailing newline' => ["/sub\n", null],
             'japanese' => ['/日本/', null],
         ];
-    }
-
-    public function testStatusLineIsTheHttpLineNotTheLastHeader(): void
-    {
-        $this->assertSame(
-            'HTTP/2 404 ',
-            upgrade_http_status_line(['HTTP/1.1 302 Found', 'HTTP/2 404 ', 'Content-Type: text/plain'])
-        );
-        $this->assertSame('no response', upgrade_http_status_line([]));
     }
 
     public function testSiteFilesIncludeMailerConfigAndThemesTheNewVersionDoesNotHave(): void

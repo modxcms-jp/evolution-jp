@@ -2,6 +2,7 @@
 
 require_once MODX_CORE_PATH . 'datauri_store.class.inc.php';
 require_once MODX_CORE_PATH . 'backup_manager.class.inc.php';
+require_once MODX_CORE_PATH . 'draft_store.class.inc.php';
 
 $usage = 'Usage: php evo.php content:extract-datauri [--dry-run] [--ids=1,2,3] [--limit=N]';
 
@@ -39,7 +40,7 @@ $candidateIds = [];
 $queries = [
     ['id', '[+prefix+]site_content', "(content LIKE '%data:%' OR introtext LIKE '%data:%')" . $idCondition('id')],
     ['contentid AS id', '[+prefix+]site_tmplvar_contentvalues', "value LIKE '%data:%'" . $idCondition('contentid')],
-    ['elmid AS id', '[+prefix+]site_revision', "element='resource' AND version=0 AND content LIKE '%data:%'" . $idCondition('elmid')],
+    ['docid AS id', '[+prefix+]site_drafts', "content LIKE '%data:%'" . $idCondition('docid')],
 ];
 foreach ($queries as [$fields, $table, $where]) {
     $rs = db()->select($fields, $table, $where);
@@ -75,7 +76,7 @@ $takeSnapshot = function () use (&$snapshotTaken) {
         }
         cli_usage('Error: cannot create or write directory ' . $snapshots->dir() . '; nothing was changed.');
     }
-    // 下書き（site_revision）も書き換えるので、「コンテンツのみ」ではなく、このサイトの表の全部を控える。
+    // 下書き（site_drafts）も書き換えるので、「コンテンツのみ」ではなく、このサイトの表の全部を控える。
     // 管理画面のスナップショットと同じ PHP の書き手を使う（mysqldump が無い環境でも動かすため）
     if ($backup->createSnapshot() === false) {
         cli_usage('Error: failed to write the backup in ' . $snapshots->dir() . '; nothing was changed.');
@@ -240,15 +241,11 @@ foreach ($candidateIds as $docId) {
         }
     }
 
-    // 下書き（site_revision。element=resource の version 0）。シリアライズした配列の、本文・要約・TV の値
-    $draft = db()->getRow(db()->select(
-        'internalKey,content,editedon,checksum',
-        '[+prefix+]site_revision',
-        sprintf("element='resource' AND elmid=%d AND version=0 AND content LIKE '%%data:%%'", $docId)
-    ));
-    if ($draft) {
-        $data = @unserialize($draft['content'], ['allowed_classes' => false]);
-        if (is_array($data)) {
+    // 下書き。シリアライズした配列の、本文・要約・TV の値
+    $draft = EvoDraftStore::find($docId);
+    if ($draft && strpos((string)$draft['content'], 'data:') !== false) {
+        $data = EvoDraftStore::decode($draft);
+        if ($data) {
             $draftTime = (int)$draft['editedon'] ?: $docTime;
             $placed = [];
             $changed = false;
@@ -266,13 +263,8 @@ foreach ($candidateIds as $docId) {
                 }
             }
             if ($changed) {
-                $serialized = serialize($data);
-                $commit($placed, $docId, function () use ($updateWhere, $draft, $serialized) {
-                    return $updateWhere(
-                        ['content' => $serialized, 'checksum' => hash('crc32b', $serialized)],
-                        '[+prefix+]site_revision',
-                        sprintf("internalKey=%d AND checksum='%s'", (int)$draft['internalKey'], db()->escape($draft['checksum']))
-                    );
+                $commit($placed, $docId, function () use ($draft, $data) {
+                    return EvoDraftStore::replaceContent($draft, $data) ? 1 : 0;
                 });
             }
         }

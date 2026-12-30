@@ -272,6 +272,20 @@
         color: #b45309;
     }
 
+    /* 新しいバージョンの知らせ。アイコンの右で文とリンクを折り返し、× は行の右上に残す */
+    .dashboard-alert--update {
+        flex-wrap: nowrap;
+        align-items: flex-start;
+    }
+
+    .dashboard-alert__body {
+        display: flex;
+        flex: 1;
+        flex-wrap: wrap;
+        gap: 0 var(--space-2, 8px);
+        min-width: 0;
+    }
+
     /* 設定の確認の警告（config_check.inc.php）の見出し */
     .dashboard-card[data-dashboard-card="attention"] h3 {
         display: flex;

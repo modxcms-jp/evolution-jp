@@ -210,159 +210,6 @@ class DocAPI
     }
 
     /**
-     * 下書きに入れる値を決める（下書きの保存と採用の共通の規則）。
-     * $doc は今の文書の行（type を読む）、$fields は下書きの値。REVISION::DRAFT_FIELDS の項目（前後の空白を除く。
-     * 配列は捨てる）と、TV（tv<数字>・tv<数字>_prefix）のキーだけを残す。ほかの項目（エイリアス・親・テンプレートなど）は
-     * 下書きで変えられないので捨てる。種類は下書きでなく今の文書の行から取る。
-     * 題名が空なら、ウェブリンクは untitled_weblink、ほかは untitled_resource にする。
-     * ウェブリンクの本文は referenceContentForSave() で保存の形にする。列の長さを超えた項目があれば理由を返す（tooLongReason()）。
-     * 止めずに [値, 理由] を返す（理由は normalizeForSave() と同じ配列の形。無ければ [] ）。
-     * DB は書かない（読むのは、ウェブリンクの本文の URL から文書の ID を引くときだけ）。
-     * 管理画面だけの関数は呼ばない（予約の採用は公開側で動く）
-     */
-    public function draftFieldsForSave($doc, $fields)
-    {
-        evo()->loadExtension('REVISION');
-        $values = [];
-        foreach ($fields as $key => $value) {
-            $key = (string)$key;
-            if (in_array($key, REVISION::DRAFT_FIELDS, true)) {
-                if (!is_array($value)) {
-                    $values[$key] = trim((string)$value);
-                }
-            } elseif (preg_match('/^tv[0-9]+(_prefix)?$/', $key)) {
-                $values[$key] = $value;
-            }
-        }
-
-        $isReference = array_get($doc, 'type') === 'reference';
-        if (isset($values['pagetitle']) && $values['pagetitle'] === '') {
-            $values['pagetitle'] = lang($isReference ? 'untitled_weblink' : 'untitled_resource');
-        }
-        if ($isReference && isset($values['content'])) {
-            $values['content'] = $this->referenceContentForSave($values['content']);
-        }
-
-        return [$values, $this->tooLongReason($values)];
-    }
-
-    /**
-     * 下書きを文書へ採用するときの値を決める（今すぐ採用・予約の受け付け・予約の時刻の採用の共通の規則）。
-     * 今の文書の行を読み、draftFieldsForSave() で中身の項目だけにする。下書きが空なら [[], []]。
-     * 文書の行が無ければ理由 doc_missing を返す。
-     * 返り値は [採用する値, 理由]（理由は normalizeForSave() と同じ配列の形。無ければ []）。
-     * 警告と差し戻し・ログは呼び出し側で行う
-     */
-    public function draftForAdoption($docid, $draft)
-    {
-        $doc = db()->getRow(
-            db()->select('type,template', '[+prefix+]site_content', where('id', '=', (int)$docid))
-        );
-        if (!$doc) {
-            return [[], ['code' => 'doc_missing', 'message' => lang('error_no_results')]];
-        }
-        if (!$draft) {
-            return [[], []];
-        }
-        return $this->draftFieldsForSave($doc, $draft);
-    }
-
-    /**
-     * 下書きを文書へ採用する（今すぐ採用・予約の時刻の採用の共通の入口）。
-     * 書くのは、文書の中身の項目（REVISION::DRAFT_FIELDS）と、呼び出し側が足した editedby、TV だけ。
-     * 文書の項目は update() で、TV は下書きの tv<ID> の値を通常の保存と同じ規則（tmplvarValueForSave()）で保存する。
-     * TV は、文書の今のテンプレートにあるものだけを書く（無い TV の値は捨てる）。
-     * $draft は draftForAdoption() の返り値。
-     * $clearCache が偽なら、キャッシュを消さない（呼び出し側が、行を消したあとに 1 回だけ消す。予約の反映）。
-     * $evaluateEvalDefault が偽なら、既定値が @@EVAL の TV は既定値を評価しない（予約の反映は公開側で動くため。
-     * 既定値と同じ値は、下書きを保存するとき limitDraftTmplvars() が空にしてある）
-     */
-    public function updateFromDraft($draft, $docid, $evaluateEvalDefault = true, $clearCache = true)
-    {
-        evo()->loadExtension('REVISION');
-        $fields = [];
-        foreach (REVISION::DRAFT_FIELDS as $key) {
-            if (array_key_exists($key, $draft)) {
-                $fields[$key] = $draft[$key];
-            }
-        }
-        if (!empty($draft['editedby'])) {
-            $fields['editedby'] = (int)$draft['editedby'];
-        }
-        $rs = $this->update($fields, $docid, '', $clearCache);
-        if ($rs === false) {
-            return false;
-        }
-        $template = (int)db()->getValue(
-            db()->select('template', '[+prefix+]site_content', where('id', '=', (int)$docid))
-        );
-        $tmplvars = [];
-        foreach ($this->templateTmplvars($template, false) as $row) {
-            $key = 'tv' . $row['id'];
-            if (array_key_exists($key, $draft)) {
-                $tmplvars[$row['id']] = $this->tmplvarValueForSave($row, $draft[$key], $evaluateEvalDefault);
-            }
-        }
-        if ($tmplvars) {
-            $this->saveTmplvars($docid, $tmplvars);
-            if ($clearCache) {
-                evo()->clearCache();
-            }
-        }
-        return $rs;
-    }
-
-    /**
-     * 下書きに入れる TV の値を、通常の保存と同じ範囲に絞る。
-     * テンプレートに無い TV と、今のユーザーが変えられない TV は落とす。選ばなかった複数選択の TV は、
-     * 採用で空にできるよう空文字で残す（下書きの項目が無いことは「変えない」の意味にするため）。
-     * テンプレートにあって今のユーザーが変えられない TV の下書きの値は、$existing（保存済みの下書き）のものを引き継ぐ。
-     * 既定値と同じ値は空にしておく（通常の保存で行を作らないのと同じ。既定値が @@EVAL ならここ＝管理画面で評価して比べ、
-     * 予約の反映＝公開側では評価しない。updateFromDraft()）
-     */
-    public function limitDraftTmplvars($fields, $existing = [])
-    {
-        $inTemplate = [];
-        foreach ($this->templateTmplvars($fields['template'] ?? 0, false) as $row) {
-            $inTemplate['tv' . $row['id']] = $row;
-        }
-        $allowed = [];
-        foreach ($this->templateTmplvars($fields['template'] ?? 0) as $row) {
-            $key = 'tv' . $row['id'];
-            $allowed[$key] = true;
-            if (!isset($fields[$key]) && in_array($row['type'], self::MULTI_VALUE_TV_TYPES, true)) {
-                $fields[$key] = '';
-            }
-        }
-        foreach (array_keys($fields) as $key) {
-            if (preg_match('@^(tv[0-9]+)(_prefix)?$@', (string)$key, $m) && !isset($allowed[$m[1]])) {
-                unset($fields[$key]);
-            }
-        }
-        foreach ($existing as $key => $value) {
-            if (isset($inTemplate[$key]) && !isset($allowed[$key])) {
-                $fields[$key] = $value;
-            }
-        }
-        foreach ($inTemplate as $key => $row) {
-            if (!array_key_exists($key, $fields)) {
-                continue;
-            }
-            // URL 型（接頭辞つき）は、通常の保存・REVISION::convertData() と同じく接頭辞をつないだ値で比べる
-            $prefixKey = $key . '_prefix';
-            $value = isset($fields[$prefixKey]) && !is_array($fields[$key])
-                ? normalize_url_tv_value($fields[$key], $fields[$prefixKey])
-                : $fields[$key];
-            if ($this->tmplvarValueForSave($row, $value) === false) {
-                $fields[$key] = '';
-                // 接頭辞が残ると、REVISION の保存で接頭辞だけの値になるので外す
-                unset($fields[$prefixKey]);
-            }
-        }
-        return $fields;
-    }
-
-    /**
      * テンプレートに割り当てた TV の行を rank 順に返す。$checkAccess が真なら、今の管理ユーザーが変えられる TV だけ
      * （判定は ManagerAPI::tmplvarAccessCondition()。文書グループで絞らない利用者は全部）
      */
@@ -420,9 +267,12 @@ class DocAPI
 
     /**
      * TV の値を保存する。$tmplvars は [TV の id => 値]。値が false なら行を消す（tmplvarValueForSave() の返り値）
+     *
+     * @return bool どれかの書き込みに失敗したら false
      */
     public function saveTmplvars($docid, $tmplvars)
     {
+        $saved = true;
         $docid = (int)$docid;
         $rs = db()->select(
             'id, tmplvarid',
@@ -437,24 +287,25 @@ class DocAPI
             $tmplvarid = (int)$tmplvarid;
             if ($value === false) {
                 if (isset($rowIds[$tmplvarid])) {
-                    db()->delete(
+                    $saved = db()->delete(
                         '[+prefix+]site_tmplvar_contentvalues',
                         where('id', '=', (int)$rowIds[$tmplvarid])
-                    );
+                    ) !== false && $saved;
                 }
                 continue;
             }
             $f = db()->escape(['contentid' => $docid, 'tmplvarid' => $tmplvarid, 'value' => $value]);
             if (isset($rowIds[$tmplvarid])) {
-                db()->update(
+                $saved = db()->update(
                     $f,
                     '[+prefix+]site_tmplvar_contentvalues',
                     sprintf("tmplvarid='%d' AND contentid='%d'", $tmplvarid, $docid)
-                );
+                ) !== false && $saved;
                 continue;
             }
-            db()->insert($f, '[+prefix+]site_tmplvar_contentvalues');
+            $saved = db()->insert($f, '[+prefix+]site_tmplvar_contentvalues') !== false && $saved;
         }
+        return $saved;
     }
 
     // type : 'create' or 'update'
@@ -699,14 +550,14 @@ class DocAPI
     }
 
     /**
-     * 保存する値を決める（通常の保存の整形。下書きは中身の項目だけなので draftFieldsForSave() を通す）。
+     * 保存する値を決める（通常の保存の整形。下書きは中身の項目だけなので EvoDraftAdoption::normalize() を通す）。
      * 入力は initValue() を通したフォームの値。エイリアスの整形・自動の付与と重複の確かめ、richtext、
      * 拡張子から contentType、ウェブリンクの本文と空の題名、末尾が / のエイリアスでフォルダにする、
      * 列の長さの確かめ（tooLongReason()）、日付の解釈と published（setPubStatus()）を行う。$mode が 'new' なら、続けて公開の権限・
      * publishedon・publishedby・createdby・createdon も決める。'edit' は決めない（今の文書の値を使う項目は publishFieldsForUpdate()）。
      * 公開の権限（$canPublish）と利用者の ID（$userId）は引数で渡す。null なら、ログイン中の利用者の値で補う
      * （公開側から呼ぶときは、閲覧者でなく操作する利用者の値を渡す）。
-     * 止めずに [値, 理由] を返す（draftFieldsForSave()・draftForAdoption() と同じく、理由を値と分けて返す配列の形）。
+     * 止めずに [値, 理由] を返す（EvoDraftAdoption::normalize() と同じく、理由を値と分けて返す配列の形）。
      * 問題が無ければ [] 、あれば ['code' => 'duplicate_alias'・'invalid_date'・'too_long' のどれか, 'message' => 警告の文]。差し戻しは呼び出し側で行う。
      * 理由があるときの値は途中まで。DB は書かない。管理画面だけの関数は呼ばない（公開側からも呼べる）
      *
@@ -1356,21 +1207,19 @@ class DocAPI
         if ($ids) {
             $content = evo()->getFullTableName('site_content');
             $trashed = sprintf('%s.id IN (%s) AND %s.deleted=1', $content, implode(',', array_map('intval', $ids)), $content);
-            // リソースの行を消す前に、結び付いた行を消す（リソースの ID は別のリソースで使い回されうる）。値は「表 => リソースの ID の列と追加の条件」
+            // リソースの行を消す前に、結び付いた行を消す（リソースの ID は別のリソースで使い回されうる）。値は「表 => リソースの ID の列」
             $related = [
-                'document_groups' => ['document', ''],
-                'site_tmplvar_contentvalues' => ['contentid', ''],
-                'site_revision' => ['elmid', " AND %s.element='resource'"],
+                'document_groups' => 'document',
+                'site_tmplvar_contentvalues' => 'contentid',
+                'site_drafts' => 'docid',
             ];
-            foreach ($related as $name => [$column, $extra]) {
-                $table = evo()->getFullTableName($name);
+            foreach ($related as $name => $column) {
                 db()->query(sprintf(
-                    'DELETE %1$s FROM %1$s INNER JOIN %2$s ON %2$s.id = %1$s.%3$s WHERE %4$s%5$s',
-                    $table,
+                    'DELETE %1$s FROM %1$s INNER JOIN %2$s ON %2$s.id = %1$s.%3$s WHERE %4$s',
+                    evo()->getFullTableName($name),
                     $content,
                     $column,
-                    $trashed,
-                    sprintf($extra, $table)
+                    $trashed
                 ));
             }
             $result = (bool)db()->delete($content, sprintf('id IN (%s) AND deleted=1', implode(',', array_map('intval', $ids))));

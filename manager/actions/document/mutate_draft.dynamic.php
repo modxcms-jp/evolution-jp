@@ -28,22 +28,15 @@ if (any_intvar('id')) {
     $docObject = default_value(any_intvar('pid'), any_intvar('newtemplate'));
 }
 
-evo()->loadExtension('REVISION');
-if (any_intvar('id') && config('enable_draft')) {
-    $modx->revisionObject = evo()->revision->getRevisionObject(
-        any_intvar('id'),
-        'resource'
-    );
-} else {
-    $modx->revisionObject = [];
-}
+require_once MODX_CORE_PATH . 'draft_adoption.class.inc.php';
+$draftRow = any_intvar('id') && config('enable_draft') ? EvoDraftStore::find(any_intvar('id')) : null;
 
 $tmplVars = getTmplvars(any_intvar('id'), doc('template'));
 $docObject += $tmplVars;
 if (manager()->action == 131 && any_intvar('id')) {
     $docObject = mergeDraft(
         $docObject,
-        evo()->revision->getDraft(any_intvar('id'))
+        EvoDraftStore::content(any_intvar('id'))
     );
     foreach ($tmplVars as $k => $v) {
         $tmplVars[$k] = $docObject[$k];
@@ -108,7 +101,8 @@ $ph = collect_template_ph(
     any_intvar('id'),
     $OnDocFormPrerender,
     $OnDocFormRender,
-    $OnRichTextEditorInit
+    $OnRichTextEditorInit,
+    $draftRow
 );
 $ph['content'] = implode("\n", $body);
 echo parseText($template, $ph);

@@ -3,21 +3,18 @@
 trait DocumentParserRequestResponseTrait
 {
     /**
-     * プレビューのリクエストか。管理画面にログイン中で、GET の mgr_preview（管理画面からのプレビュー）か revision（リビジョン）があるとき。
-     * ログインしていなければ mgr_preview は無視し、通常どおりに扱う。
+     * プレビューのリクエストか。管理画面にログイン中で、GET の mgr_preview（管理画面からのプレビュー）があるとき。
+     * ログインしていなければ通常どおりに扱う（保存済みの下書きのプレビューだけは、getDocumentObject() がログイン画面へ送る）。
      * プレビューの内容はページキャッシュに混ぜない（読まない・書かない）ので、cache_type=0 にする判断に使う。
      */
     private function isPreviewRequest()
     {
-        if (!$this->isLoggedIn()) {
-            return false;
-        }
-        return $this->hasPreviewParam() || get_strvar('revision') !== '';
+        return $this->hasPreviewParam() && $this->isLoggedIn();
     }
 
     /**
      * GET の mgr_preview（管理画面からのプレビュー）があるか。
-     * 値は、編集中の内容なら下書きのキー（32 桁の hex）、保存済みの内容なら 1。
+     * 値は、編集中の内容なら下書きのキー（32 桁の hex）、保存済みの内容なら 1、保存済みの下書き（EvoDraftStore）なら draft。
      */
     private function hasPreviewParam()
     {
@@ -25,11 +22,19 @@ trait DocumentParserRequestResponseTrait
     }
 
     /**
-     * mgr_preview が下書きのキーを指しているか（値が 1 以外）。1 は保存済みの内容のプレビューで、下書きは使わない。
+     * mgr_preview が下書きのキーを指しているか（値が 1 と draft 以外）。1 は保存済みの内容のプレビューで、下書きは使わない。
      */
     private function hasPreviewDraftParam()
     {
-        return $this->hasPreviewParam() && get_strvar('mgr_preview') !== '1';
+        return $this->hasPreviewParam() && get_strvar('mgr_preview') !== '1' && !$this->isSavedDraftPreview();
+    }
+
+    /**
+     * 保存済みの下書きのプレビュー（予定の一覧の「プレビュー」）か。
+     */
+    private function isSavedDraftPreview()
+    {
+        return get_strvar('mgr_preview') === 'draft';
     }
 
     public function executeParser()
