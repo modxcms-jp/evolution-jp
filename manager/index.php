@@ -567,6 +567,9 @@ switch (manager()->action) {
     case 137: // generate manifest.json of an element
         include_once($prc_path . 'element/generate_manifest.processor.php');
         break;
+    case 153: // 同梱の要素の本体の、ファイルと DB の切り替え
+        include_once($prc_path . 'element/element_body.processor.php');
+        break;
     case 64: // get the Recycle bin emptier
         include_once($prc_path . 'document/remove_content.processor.php');
         break;

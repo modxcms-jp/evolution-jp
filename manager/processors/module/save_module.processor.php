@@ -38,6 +38,7 @@ $enable_sharedparams = postv('enable_sharedparams') === 'on' ? 1 : 0;
 $createdon = $editedon = time();
 
 $isNew = $mode === 'new';
+$writesBody = manager()->elementBodyIsSaved('module', $isNew ? 0 : $id);
 
 // invoke OnBeforeModFormSave event
 $eventParams = [
@@ -73,11 +74,13 @@ $f = [
     'category' => manager()->resolveElementCategory(post_intvar('categoryid'), post_strvar('newcategory')),
     'enable_sharedparams' => $enable_sharedparams,
     'guid' => post_strvar('guid'),
-    'modulecode' => $modulecode,
     'editedon' => $editedon
 ];
 if ($propertiesForm['properties'] !== null) {
     $f['properties'] = $propertiesForm['properties'];
+}
+if ($writesBody) {
+    $f['modulecode'] = $modulecode;
 }
 if ($isNew) {
     $f['createdon'] = $createdon;

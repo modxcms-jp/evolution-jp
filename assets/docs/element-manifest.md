@@ -178,6 +178,22 @@ PHP と素材を同じフォルダーに置く理由と、直接開かれたと�
 - スニペットは空の文字列を返し、ログにエラー（type 3）を残す。止まるのは、`manifest_path` の無い行（コードを変えた複製など）から同梱のファイルを読んだとき、または `runSnippet()` を通さずに処理のファイルを読んだとき
 - 自作のスニペットから同梱のスニペットを使うときは、ファイルを読まずに `return evo()->runSnippet('Ditto', $params);` で呼ぶ。同じコードの複製は、アップデートのマイグレーションが manifest.json に結びつける（`migrations.md`）
 
+### 本体の実行（`body_source`）
+
+`site_snippets`・`site_plugins`・`site_modules` の `body_source` は、実行する本体の置き場所を持つ。
+
+| 値 | 実行するもの | 使う行 |
+| --- | --- | --- |
+| `file` | 同梱のファイル（manifest.json の `file`） | 同梱の要素の既定。インストーラーが入れた行と、本体が今の同梱と同じ行 |
+| `db`（列の無い行も） | DB の本体の列 | 利用者の要素と、同梱の要素をサイトで手直しする行 |
+
+- 実行に渡す本体は、どの経路も `EvoElementBody::code($type, $row)` が決める。`file` の行は `return evo()->elementFileResult(include MODX_BASE_PATH . '…');` の 1 行で、`snippetCache`・`pluginCache` にもこの 1 行が入る。本体の列は実行に使わない（手直しした本体を残しておく場所）
+- 本体のファイルを書き換えると、プラグインもキャッシュを消さずに次の実行から変わる（OPcache の確認の間隔だけ遅れることがある）。作成済みのページのキャッシュは残る
+- manifest.json やファイルを読めないときは、DB の本体で代わりに動かさず、次の「読めない manifest.json」の扱いになる。キャッシュを作ったあとでファイルを消したときは、`include` の警告がログに残る
+- **`return` と整数の 1**: `include` は `return` の無いファイルで整数の 1 を返すので、`elementFileResult()` は整数の 1 を `null` にする。整数の 1 を返したい本体は `return '1';` と書く
+- **本体に関数やクラスを直接書かない**: 同じ本体を 1 回の要求で 2 度実行すると Fatal error になる。別のファイルに書いて `include_once`・`require_once` で読む
+- 同梱の要素の本体を `snippetCache` や DB の列から文字列として読むコードは、`snippetCache` では呼び出しの 1 行を、列では古いかもしれない本体を見る。DB の列を書き換えても、`file` の行の動きは変わらない
+
 ### 読めない manifest.json
 
 `manifest_path` がある行で manifest.json を読めないとき（ファイルが無い・壊れている・本体のファイルを読めない）、その要素は動かさない。
@@ -206,6 +222,11 @@ PHP と素材を同じフォルダーに置く理由と、直接開かれたと�
 - 満たしているかは `EvoElementProperties::unmetRequirements($manifest)`（満たさない要件の配列。空なら満たす）で、`inspect()` の戻り値の `unmet` も同じもの。画面の文は `describeUnmet()` が作る
 
 ## 管理画面
+
+同梱の要素の編集画面は、「全般」タブの本体の欄の上に「本体」の行（`EvoElementPropertiesForm::bodyRow()`）を出す。`file` の行は、本体の欄にファイルの中身を読み取り専用で出し（`name` を付けないので送らない）、「このサイトで手直しする」で `db` に切り替える。`db` の行は「手直しの見分け」の判定と「同梱のものに戻す」を出す。一覧（スニペット・プラグイン・モジュール）の説明の欄には、同梱の要素が `db` で動いているときの印が出る。
+
+- 切り替えは `manager/processors/element/element_body.processor.php`（a=153。POST だけで、要素の保存の権限が必要）。`db` への切り替えは、本体の列が同梱のどれかのバージョンと同じなら今のファイルの本体を列に入れ、違えば（前の手直し）列の本体を使う。`file` への切り替えは列を変えない
+- 保存の処理は、`file` の行の本体の列を書かない。本体が送られてきたら（切り替える前に開いた画面など）何も保存せず、編集画面へ戻して理由を出す（`ManagerAPI::elementBodyIsSaved()`）
 
 スニペット・プラグイン・モジュールの編集画面は、専用の「プロパティ」タブを持つ。タブは PHP が組む（`EvoElementPropertiesForm::tab()`。行は `EvoFieldRow`。行の `data-field` は `prop-<名前>`）。カテゴリー・説明・PHP エラーの検出レベルなどの既存の欄は、もう 1 つのタブ（「設定」。モジュールは今の「設定」、スニペットとプラグインは名前を変えた）に残る。定義は manifest.json、manifest.json が無い要素は DB の `definitions`。
 
@@ -366,6 +387,7 @@ manifest.json を読めない（`manifest_error`）ことの知らせは、タ�
 `install($manifest, $options)`（1 つを登録・更新する。同名の行があるかは、ここで DB を見て決める）:
 
 - 返すのは `['status' => 'installed' | 'upgraded', 'id' => 行の id]`。失敗は `EvoElementInstallException`。`reason()` が `BODY`（本体のファイルが無い・読めない。DB には何も書いていない）か `DATABASE`（DB の読み書きの失敗）
+- 同梱の要素（`EvoElementBody::isBundled()`）の行は `body_source` を `file` にし、ほかは `db` にする。新しい行には本体の写しも入れる。すでに `file` の行では本体の列を書かない（列に残した手直しを消さないため）。プラグインは行を入れ直すので、前の行が `file` なら列の本体を新しい行へ引き継ぐ
 - DB に入れる本体は `EvoElementManifest::body()`（先頭の `<?php` の行を外したもの）。旧い雛形は `EvoElementInstaller::legacyBody()`（スニペットは DocBlock ごと、ほかは最初の DocBlock を外す）
 - DB に書くのは `manifest_path`（manifest.json から読んだ要素だけ。旧い雛形は NULL）・`version`（manifest.json の `version`、無ければ旧い雛形の元の版）・`properties`（スニペット・プラグイン・モジュール）。説明文には版を付けない
 - `properties` 列は JSON（`EvoElementProperties::encode()`）。DB の今の設定値（`values`）を残し、manifest.json のある要素は `definitions` を書かない。旧い雛形から入れる要素だけが、旧い雛形の定義を `definitions` に持つ。残す設定値は `EvoElementProperties::carryOverValues()` が決める: 今の行が旧形式の文字列なら、移行と同じ読み方（`fromLegacy()`）。今の行が `definitions` を持つ JSON（旧い雛形から入れた行）なら、今の実効値（既定値と設定値を合わせたもの）のうち、新しい定義の既定値と違うものだけを残し、実効値が空で新しい既定値が空でないものは空文字で残す。設定値にキーがある名前（明示の空文字を含む）は、新しい定義に `default` があるときだけ比べ、`default` が無い定義ではそのまま残す（空文字を渡す設定が消えない）。旧い雛形から manifest.json に替えて入れ直しても同じ。`definitions` の無い JSON は設定値をそのまま残す
@@ -387,7 +409,8 @@ Web のインストーラー（`install/`）は、`install/setup.info.php` で `
 - 指紋（`fingerprint()`）: 本体を PHP の字句に分け、開始タグ・空白・コメント・DocBlock を除いた並びの SHA-1。改行の種類とコメントだけの違いは同じとみなす。同梱の本体には `\Foo\Bar` のような名前空間つきの名前と `#[...]` を書かない（PHP 7.4 と 8 で字句の分かれ方が違い、指紋が変わるため）
 - 判定（`state()`）: 今の同梱の本体と同じ（`current`）、過去のバージョンの本体と同じ（`past`）、どちらとも違う＝手直し（`modified`）。手直しでないかは `isBundledBody()`
 - 過去の本体の指紋は `manager/includes/setup/bundled_element_bodies.php`。`release-*` タグから `php .github/scripts/bundled-element-bodies.php` で作る生成物で、手で書き換えない
-- 編集画面の「設定」タブは、同梱の要素のとき「本体」の行に判定を出す
+- 編集画面の「本体」の行は、`db` の行に判定を出す
+- `file` の行は本体の列を実行しないので、列に手直しが残っていても `user_modified` にしない
 
 ## 検証とクラス
 

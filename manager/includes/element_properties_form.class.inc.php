@@ -30,7 +30,6 @@ final class EvoElementPropertiesForm
      * 要素そのものの情報（識別子・バージョン・manifest.json の場所・作成日時・更新日時）の行の HTML を返す。編集画面の表（table）の中の
      * カテゴリー・説明の近くに置く（スニペット・プラグイン・モジュールは「設定」タブ。プロパティの表には含めない）。
      * 識別子・バージョン・場所の行は、manifest.json と結びついているか、バージョンがあるときだけ出す。
-     * 本体の行（bodyRow()）は、同梱の要素のときだけ出す。
      * 作成日時・更新日時の行は、timestampRows() の条件（記録する種類の、保存済みの要素）で出す。どちらも無ければ空文字。
      *
      * @param string $type EvoElementTypes の種類
@@ -40,33 +39,8 @@ final class EvoElementPropertiesForm
     {
         $info = EvoElementProperties::inspect($row);
         return self::metaRows($info, self::versionOf($info, $row))
-            . self::bodyRow($type, $row, $info)
             . self::timestampRows($type, $row)
             . self::generateRow($type, $row, $info);
-    }
-
-    /** 同梱の要素の本体が、同梱のままか手直しされたものかの行。同梱でない要素・本体を読めないときは出さない */
-    private static function bodyRow(string $type, array $row, array $info): string
-    {
-        $manifest = $info['manifest'];
-        if (!$manifest || $manifest->type() !== $type || !EvoElementBody::isBundled($manifest)) {
-            return '';
-        }
-        $field = EvoElementTypes::manifest($type)['body_field'];
-        if (!isset($row[$field])) {
-            return '';
-        }
-        try {
-            $state = EvoElementBody::state($manifest, (string) $row[$field]);
-        } catch (EvoElementManifestException $e) {
-            evo()->logEvent(0, 3, $e->getMessage(), 'Element body');
-            return '';
-        }
-        return EvoFieldRow::render([
-            'field' => 'element-body',
-            'label' => hsc(lang('element_body_label')),
-            'body' => hsc(lang('element_body_' . $state)),
-        ]);
     }
 
     /**
@@ -117,6 +91,79 @@ final class EvoElementPropertiesForm
                 . ' data-href="' . hsc($url) . '" data-evo-confirm="' . hsc(lang('confirm_generate_manifest')) . '">',
             'help' => nl2br(hsc($help)),
         ]);
+    }
+
+    /**
+     * 「本体」の行。同梱の要素の本体を、同梱のファイルと DB のどちらから実行しているかと、切り替えるボタン（a=153。
+     * 保存できる人の、保存済みの行にだけ出す）。編集画面は「全般」タブの本体の欄の上に置く。同梱でない要素は空文字。
+     * ファイルを実行する行で本体のファイルを読めないときは、実行できないことを出す
+     *
+     * @param string $type snippet・plugin・module
+     * @param array $row DB から読んだ要素の行。新規は空の配列。差し戻された入力を重ねたものを渡さない
+     */
+    public static function bodyRow(string $type, array $row): string
+    {
+        if ((string) ($row['manifest_path'] ?? '') === '') {
+            return '';
+        }
+        $isFile = EvoElementBody::isFileRow($row);
+        $manifest = EvoElementProperties::inspect($row)['manifest'];
+        if ($manifest && ($manifest->type() !== $type || !EvoElementBody::isBundled($manifest))) {
+            return '';
+        }
+        if (!$manifest || ($isFile && EvoElementBody::fileBody($row) === null)) {
+            return $isFile ? self::bodyFieldRow(hsc(lang('element_body_unreadable'))) : '';
+        }
+        if ($isFile) {
+            $text = lang('element_body_file');
+            $help = lang('element_body_file_help');
+        } else {
+            try {
+                $state = EvoElementBody::state($manifest, (string) ($row[EvoElementTypes::manifest($type)['body_field']] ?? ''));
+            } catch (EvoElementManifestException $e) {
+                evo()->logEvent(0, 3, $e->getMessage(), 'Element body');
+                return '';
+            }
+            $text = lang('element_body_' . $state);
+            $help = lang('element_body_db_help');
+        }
+
+        $body = hsc($text);
+        $id = (int) ($row['id'] ?? 0);
+        if ($id > 0 && !manager()->isElementFormReadOnly($type)) {
+            $source = $isFile ? EvoElementBody::SOURCE_DB : EvoElementBody::SOURCE_FILE;
+            $url = 'index.php?' . http_build_query(['a' => 153, 'element_type' => $type, 'id' => $id, 'source' => $source], '', '&');
+            $body .= ' <input type="button" value="' . hsc(lang("element_body_to_{$source}")) . '" data-evo-post'
+                . ' data-href="' . hsc($url) . '" data-evo-confirm="' . hsc(lang("confirm_element_body_to_{$source}")) . '">';
+        }
+        return self::bodyFieldRow($body, hsc($help));
+    }
+
+    private static function bodyFieldRow(string $body, string $help = ''): string
+    {
+        return EvoFieldRow::render([
+            'field' => 'element-body',
+            'label' => hsc(lang('element_body_label')),
+            'body' => $body,
+            'help' => $help,
+        ]);
+    }
+
+    /** 同梱の要素が、同梱のファイルでなく DB の本体で動いているときの印（一覧の説明の欄） */
+    public static function bodySourceBadge(array $row): string
+    {
+        if (($row['body_source'] ?? null) !== EvoElementBody::SOURCE_DB || (string) ($row['manifest_path'] ?? '') === '') {
+            return '';
+        }
+        try {
+            $manifest = EvoElementProperties::manifest((string) $row['manifest_path']);
+        } catch (EvoElementManifestException $e) {
+            return '';
+        }
+        if (!EvoElementBody::isBundled($manifest)) {
+            return '';
+        }
+        return ' <span class="warning" title="' . hsc(lang('element_body_db_help')) . '">' . hsc(lang('element_body_db_short')) . '</span>';
     }
 
     /**

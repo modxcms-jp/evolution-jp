@@ -264,6 +264,32 @@ class ManagerAPI
     }
 
     /**
+     * 編集画面の保存で、本体の列を書くか。新規と、送られた本体（post）がある DB の本体の行は書く。
+     * 同梱のファイルを実行する行は、本体の欄を送らないので書かない。それでも本体が送られたとき
+     * （切り替える前に開いた画面からの保存など）は、何も保存せず理由を出して編集画面へ戻す（戻らない）。
+     * 逆に、ファイルを実行していたときに開いた画面からの保存は本体を送らないので、DB の本体を空で上書きしない
+     *
+     * @param string $type snippet・plugin・module
+     * @param int $id 編集する行の id（新規は 0）
+     */
+    public function elementBodyIsSaved(string $type, int $id): bool
+    {
+        if (!$id) {
+            return true;
+        }
+        require_once MODX_CORE_PATH . 'element_body.class.inc.php';
+        $row = db()->getRow(db()->select('*', '[+prefix+]' . EvoElementTypes::get($type)['table'], where('id', '=', $id)));
+        $posted = postv('post') !== null;
+        if ($row && EvoElementBody::isFileRow($row)) {
+            if ($posted) {
+                $this->redirectToElementForm(lang('element_body_save_refused'), $type, $id);
+            }
+            return false;
+        }
+        return $posted;
+    }
+
+    /**
      * 要素の保存を中断し、入力を残して新規・編集の画面へ差し戻して終了する。
      * 入力は差し戻し先の画面の番号で残す（新規は new、編集は edit + id）。
      * 編集画面側は restoreElementFormValues() が id の一致を確かめて読む。
