@@ -20,6 +20,15 @@ return static function (EvoApiRouter $router): void {
         ]);
     });
 
+    $router->addAuthenticated('GET', "{$root}/manager/documents", static function (): array {
+        require_once __DIR__ . '/api_manager_documents.class.inc.php';
+        return EvoApiManagerDocuments::index();
+    });
+    $router->addAuthenticated('GET', "{$root}/manager/documents/{id}", static function (array $params): array {
+        require_once __DIR__ . '/api_manager_documents.class.inc.php';
+        return EvoApiManagerDocuments::show($params['id']);
+    });
+
     if (evo()->config('api_public_documents')) {
         require_once __DIR__ . '/api_documents.class.inc.php';
         $router->add('GET', "{$root}/documents", static function (): array {
