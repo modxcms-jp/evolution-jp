@@ -39,6 +39,8 @@
 9. **ファイルブラウザーの守る場所**（`PathGuard::protectedPathsFor()`）に `assets/elements/` が無い。`file_edit` だけを持ち `save_snippet` を持たない人が、スニペットの PHP を書き換えられることになる。
 10. **`.gitignore` に `/assets/elements/` がある。** 本体のリポジトリのためのもので、`.gitattributes` の `export-ignore` により配布 zip には入らない。サイトの git で追跡する妨げにはならない（本体のリポジトリを clone して作ったサイトだけは、自分で外す）。
 11. **本体の構文エラーは、実行の側で受け止められる**（`document.parser.element-exec.trait.php` の `catch (\Throwable)`）。DB のスナップショットを戻したあとは、`backup_manager.class.inc.php` が `clearCache()` を呼ぶので、M3 の同期が動く。
+12. **守りの行の後ろに置けない本体は 3 通り**（M1 で PHP 7.4・8.4 を動かして確かめた）。先頭の開始タグ（Parse error）、`namespace` の宣言、`declare` の `strict_types`・`encoding`（Fatal error）。`namespace\foo()` の呼び出しと `declare(ticks=1)` は動く。PHP 7.4 で OPcache が無いときだけ `namespace` が動くが、一律に断る。
+13. **この Fatal error は、実行の側で受け止められない。** FTP や git で直接 `namespace` などを書いたファイルは、その要素を使うページを止める。M3 で扱う。
 
 ## Decision Log
 
@@ -116,6 +118,7 @@
 
 1. `EvoElementFile::switchToFile()`・`switchToDb()` を作る。`switchToFile()` は、manifest.json が無ければ `EvoElementManifestWriter` で作り、`file` のキーを足し、本体を書き、最後に DB の `manifest_path`・`body_source`・`body_hash` を書く。違う中身のファイルがあるときは例外で知らせ、採用を指定した呼び出しだけが、ファイルの中身を写しに入れて切り替える。
 2. 編集画面の「コード」の行に、サイトの要素ではボタン「ファイルで管理する」・「DB で管理する」と、ファイルの場所を出す。チャンクとテンプレートの編集画面にも同じ行を出す。画面の値を確認なしに失わないように、`a=153` と同じ確認を使う。
+   - `<?php` で始まる DB の本体（プラグインとモジュールは、実行の側が外すので今も動く）は、開始タグを外してからファイルに書く。外しても `refusal()` に当たるものは断り、理由を出す。保存でも同じにする。
 3. 5 つの保存の処理で、`body_source` が `'file'` のサイトの要素は、DB より先にファイルへ書く。
    - フォームに `body_hash` を入れておき、送られた値と今のファイルの `sha1` が違えば、保存せずに差し戻す。送られた本体は画面に残す。
    - 共通の処理は `EvoElementFile` に置き、保存の処理ごとの分岐は 1 か所の呼び出しだけにする。
@@ -132,6 +135,8 @@
    - 前回の記録は `temp/cache/` の PHP のファイルに置く。消えていたら全件の `sha1` を調べ直すだけで、結果は変わらない。
    - ファイルが無い・読めないものは写しを変えず、ログに 1 回残し、編集画面と一覧に出す。
 2. 呼ぶ所は 3 つ: 管理画面のシェルを開いたとき、`executeParser()` で `$_SESSION['mgrValidated']` があるとき（`sessionv()` で読む）、`clearCache()` の中（CLI の `cache:clear` を含む。再帰しないようにする）。
+   - PHP の本体が `refusal()` に当たる形に変わっていたら、同期せず、その要素を実行しないようにして、理由をログと編集画面に出す（Surprises の 13）。
+   - 先頭の UTF-8 の BOM は、守りの行を見分ける前に外す（Windows のエディターが付けることがある）。
 3. ファイルで管理する要素が 1 つも無いサイトでは、ファイルに触れずに終わる。
 
 期待する結果: チャンクのファイルを直接書き換え、管理画面を開いてから公開側を見ると、新しい内容になっている。
@@ -180,7 +185,7 @@
 - 前の段階: `.agent/plans/archive/2026-12-30-element-file-source.md`（#2553）
 - 置き場所の決定: #2183（閉じた）
 - 並走中の作業との重なり: #676（API の書き込み）が要素の保存を扱う段階に入るなら、M2 の「ファイル → DB」の共通の処理を通す必要がある。着手の前に担当のセッションに確かめる。
-- ブランチ（予定）: `gh issue develop 586` で段階ごとに作る。
+- ブランチ（予定）: `gh issue develop 586` で段階ごとに作る。M1 は `feat/586-element-file-m1`。
 
 想定するコミット:
 
