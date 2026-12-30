@@ -126,7 +126,7 @@ node .github/validation/tag-regression.js --clean
 }
 ```
 
-- `templates`・`chunks`・`snippets`・`tvs`（値は既定値）・`settings` は、すべてのファイルのものを 1 つのサイトに入れる。名前は `tagreg_` で始め、ファイルをまたいで重ならないようにする（ファイルごとに `tagreg_p_` のような接頭辞を決めている）。スニペットは `<?php` を付けない PHP のコード。テンプレート変数は、フィクスチャのすべてのテンプレートに割り当てる
+- `templates`・`chunks`・`snippets`・`tvs`（値は型 text の既定値の文字列。型や出力ウィジェットを指定するときは `type`・`default_text`・`display`・`display_params` を持つオブジェクト。例は `tv-select.json`）・`settings` は、すべてのファイルのものを 1 つのサイトに入れる。名前は `tagreg_` で始め、ファイルをまたいで重ならないようにする（ファイルごとに `tagreg_p_` のような接頭辞を決めている）。スニペットは `<?php` を付けない PHP のコード。テンプレート変数は、フィクスチャのすべてのテンプレートに割り当てる
 - ケースの `name` は、英小文字・数字・ハイフンで書く（リクエストの User-Agent に入れて、システムログの行と突き合わせる）
 - 1 ケースは 1 つの文書（`doc`）。書ける項目は `content`・`pagetitle`・`longtitle`・`description`・`introtext`（文字列）、`menuindex`（整数）、`template`（フィクスチャのテンプレートの名前）、`tv`（テンプレート変数の名前と値）、`cacheable`（`0` でキャッシュしない文書。書かなければキャッシュする）。型が違う・ほかの項目があるときは、流す前に止まる
 - `pagetitle` を書かないと、`<ファイル名>/<name> <文書のキー>`（例: `cycle-plain/content-self self`）が入る。`[*pagetitle*]` の出力を比べるケースでは、`pagetitle` を書く
