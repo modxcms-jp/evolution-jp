@@ -187,7 +187,7 @@ manifest.json と `manifest_path` の列は 1.4 からで、1.3 系には無い�
 7. `EvoElementTypes` の 3 種類の `copy_fields` に `body_source` を足す。
 8. 編集画面: `'file'` の行では、本体の欄にファイルの中身を読み取り専用で出し、`name` を付けない。3 つの保存の処理は、保存する行が `'file'` なら本体の列を書かない。本体が送られてきたら（切り替える前に開いた画面など）、保存せず理由を出して編集画面へ戻す。
 9. 切り替えの処理 `manager/processors/element/element_body.processor.php` を作る。
-   - 空いているアクション番号を使い、`manager/index.php`・`csrfProtectedActions()`・`actionlist.inc.php` に足す。形は a=137 の `generate_manifest.processor.php` に合わせ、`canSaveElement($type, 'edit')` を確かめる。
+   - アクション番号 153 を使い（151・152 は #674、310 は #2532 が使う）、`manager/index.php`・`csrfProtectedActions()`・`actionlist.inc.php` に足す。形は a=137 の `generate_manifest.processor.php` に合わせ、`canSaveElement($type, 'edit')` を確かめる。
    - 「手直しする」: 列の本体が `isBundledBody()` なら今のファイルの本体を列に入れ、違えば（前の手直し）列の本体を使う。`'db'` にする。
    - 「同梱のものに戻す」: `'file'` にする。列は変えない。
    - どちらも管理操作ログに残し、`evo()->clearCache()` を呼び、知らせを出す。ボタンは `data-evo-post` と `data-evo-confirm` を使う。
@@ -288,7 +288,7 @@ manifest.json と `manifest_path` の列は 1.4 からで、1.3 系には無い�
 - Issue: #2553（M1〜M3。#586 の子）、#2183（M4。閉じた）
 - 親: #586（利用者の要素の段階が残るので、この計画では閉じない）、#2076
 - 前の計画: `.agent/plans/archive/2026-12-16-element-manifest.md`（#2075）、`.agent/plans/archive/2026-12-10-element-arg-defaults.md`
-- ブランチ・PR: M1 は `feat/2553-element-body-m1`（#2557）
+- ブランチ・PR: M1 は `feat/2553-element-body-m1`（#2557。マージ済み）、M2 は `feat/2553-element-body-m2`（PR は未作成）。#2556 は #2561 で直した
 
 まだ確かめていないこと:
 
