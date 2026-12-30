@@ -194,6 +194,7 @@
                 }).catch(function (e) {
                     if (turn === latest) {
                         shown = null;
+                        okButton()[restoring ? 'disabled' : 'hidden'] = true;
                         box.replaceChildren(el('p', 'warning', e.message || text.failed));
                     }
                 }).finally(function () {

@@ -30,7 +30,7 @@ if ($current === null) {
     exit(1);
 }
 
-$restorable = EvoDocumentRevision::restorableKeys(EvoRevisionStore::decode($revision['content']), $current);
+$restorable = EvoDocumentRevision::restorableKeys((int) $revision['target_id'], EvoRevisionStore::decode($revision['content']), $current);
 if (!$restorable) {
     cli_out('Nothing to restore: the document already has this content.');
     exit(0);

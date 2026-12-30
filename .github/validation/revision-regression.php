@@ -144,7 +144,7 @@ try {
         return (int)array_reverse(EvoRevisionStore::all('document', REV_ID))[$index]['id'];
     };
     $keys = function (int $id) {
-        return EvoDocumentRevision::restorableKeys(EvoRevisionStore::decode(EvoRevisionStore::find($id)['content']), EvoDocumentContent::read(REV_ID));
+        return EvoDocumentRevision::restorableKeys(REV_ID, EvoRevisionStore::decode(EvoRevisionStore::find($id)['content']), EvoDocumentContent::read(REV_ID));
     };
     $restore = function (int $id, ?array $fields = null, ?string $hash = null) use ($keys) {
         return EvoDocumentRevision::restore($id, $fields ?? $keys($id), $hash ?? EvoDocumentRevision::hash(EvoDocumentContent::read(REV_ID)), 5)['code'] ?? '';
@@ -173,6 +173,12 @@ try {
     $result = $restore($revision(0));
     $check('記録したあとに割り当てた TV の値は、復元しても変わらない', [$result, $tv(REV_OTHER), $tv()], ['', 'assigned later', null]);
     $check('戻せない項目と、空の選択は断る', [$restore($revision(1), ['template']), $restore($revision(1), ['tv' . REV_OTHER]), $restore($revision(1), [])], ['invalid_fields', 'invalid_fields', 'invalid_fields']);
+
+    $prepare();
+    $edit(['content' => '<p>html body</p>', 'pagetitle' => 'page']);
+    $edit(['type' => 'reference', 'content' => 'https://example.com/', 'pagetitle' => 'link']);
+    $result = [$restore($revision(2)), $restore($revision(2), ['content'])];
+    $check('ウェブリンクに変えたあとは、HTML の本文を戻さない', [$result, $value('pagetitle'), $value('content')], [['', 'invalid_fields'], 'page', 'https://example.com/']);
 
     // テンプレートを変えたあと。両方のテンプレートにある TV だけが戻る
     $prepare();

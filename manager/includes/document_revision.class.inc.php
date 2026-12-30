@@ -87,13 +87,21 @@ final class EvoDocumentRevision
     }
 
     /**
-     * $revision の内容へ戻せる項目のキー。今の内容と違う項目のうち、テンプレートと、どちらかで割り当ての無い TV を除いたもの
+     * $revision の内容へ戻せる項目のキー。今の内容と違う項目のうち、テンプレートと、どちらかで割り当ての無い TV を除いたもの。
+     * ウェブリンクに変えた文書では、リンク先にならない本文（HTML）も除く
      *
      * @return string[]
      */
-    public static function restorableKeys(array $revision, array $current): array
+    public static function restorableKeys(int $docid, array $revision, array $current): array
     {
-        return array_values(array_filter(self::changes($revision, $current), static function (string $key) use ($revision, $current) {
+        evo()->loadExtension('DocAPI');
+        $isBrokenLink = $revision['fields']['content'] !== ''
+            && db()->table('site_content')->where('id', $docid)->value('type') === 'reference'
+            && evo()->doc->referenceContentForSave($revision['fields']['content']) === '';
+        return array_values(array_filter(self::changes($revision, $current), static function (string $key) use ($revision, $current, $isBrokenLink) {
+            if ($key === 'content') {
+                return !$isBrokenLink;
+            }
             $id = (int)substr($key, 2);
             return in_array($key, EvoDocumentContent::FIELDS, true)
                 || (array_key_exists($id, $revision['tmplvars']) && array_key_exists($id, $current['tmplvars']));
@@ -127,7 +135,7 @@ final class EvoDocumentRevision
             return self::denial('changed', 'revision_restore_changed');
         }
         $content = EvoRevisionStore::decode($revision['content']);
-        if (!$keys || array_diff($keys, self::restorableKeys($content, $current))) {
+        if (!$keys || array_diff($keys, self::restorableKeys($docid, $content, $current))) {
             return self::denial('invalid_fields', 'revision_restore_invalid_fields');
         }
         evo()->loadExtension('DocAPI');

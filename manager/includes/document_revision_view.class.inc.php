@@ -256,7 +256,7 @@ final class EvoDocumentRevisionView
                 $details = array_reverse($details);
             }
         }
-        $restorable = EvoDocumentRevision::restorableKeys($content, $current);
+        $restorable = EvoDocumentRevision::restorableKeys($docid, $content, $current);
         return [
             'id' => $id,
             'with' => $with,
