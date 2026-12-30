@@ -19,6 +19,9 @@
  *   manifest.json から読む（M3 から）ので、変えても DB の入れ直しは要らない（設定値は DB に残る）。M2 までは DB の
  *   properties が定義を持つので、properties だけを変えても既存のサイトの DB には届かない。
  *
+ * あわせて、比べるタグの本体が、今の本体とも過去の本体の指紋の一覧（manager/includes/setup/bundled_element_bodies.php）とも
+ * 違えば違反にする（一覧を作り直していないと、アップデートで手直しとみなされて入れ直されない）。
+ *
  * 実行: php .github/scripts/element-version-lint.php [比べるタグ] [--root=<ルート>]
  * 違反がなければ "0 violations" と出して終了コード 0、あれば 1 で終わる（タグや版を読めないときは 2）。
  * 比べた要素の数と、比べられずに飛ばした要素の数（タグ側の manifest.json が読めない・version が無い・まだコミットしていない）も出す。
@@ -43,25 +46,10 @@ foreach (array_slice($argv, 1) as $arg) {
 }
 // 本体のバージョンの末尾の J を外す処理は、実行時の本体にある関数を正とする（他のクラスに依存しないファイル）
 require_once $root . '/manager/includes/version_requirement.class.inc.php';
-
-/** git を、シェルを通さず引数の配列で実行する（PHP 7.4 以上の proc_open）。[終了コード, 標準出力] を返す */
-function git($root, array $args)
-{
-    $proc = proc_open(
-        array_merge(['git', '-C', $root], $args),
-        [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
-        $pipes
-    );
-    if (!is_resource($proc)) {
-        fwrite(STDERR, "git を実行できません\n");
-        exit(2);
-    }
-    $out = stream_get_contents($pipes[1]);
-    stream_get_contents($pipes[2]);
-    fclose($pipes[1]);
-    fclose($pipes[2]);
-    return [proc_close($proc), $out];
-}
+// 手直しの見分けは実行時のクラスを、タグからの本体の読み方は指紋の一覧を作るスクリプトを正とする
+require_once $root . '/manager/includes/element_installer.class.inc.php';
+require_once $root . '/manager/includes/element_body.class.inc.php';
+require_once __DIR__ . '/bundled-element-bodies.php';
 
 /** 比べるための形にする。release- と末尾の J（1.3 系までの表記。1.4.0 からは付けない）を、あってもなくても外す。外す所は本体の EvoVersionRequirement::withoutJ() が正 */
 function coreVersionOf($version)
@@ -203,6 +191,22 @@ foreach (targetManifests($root) as $rel) {
             $base
         );
     }
+}
+
+// 比べるタグの本体を手直しと見誤らないこと（指紋の一覧の作り直し忘れ）
+try {
+    $manifests = bundledManifests($root);
+    foreach (bundledTagBodies($root, $tag, $manifests) as $entry) {
+        if (!EvoElementBody::isBundledBody($manifests[$entry['identifier']], $entry['body'])) {
+            $violations[] = sprintf(
+                '%s  %s の本体が、今の本体にも指紋の一覧にもありません。php .github/scripts/bundled-element-bodies.php で一覧を作り直してください',
+                $entry['path'],
+                $tag
+            );
+        }
+    }
+} catch (EvoElementManifestException $e) {
+    $violations[] = '指紋の一覧を確かめられません: ' . $e->getMessage();
 }
 
 foreach ($violations as $v) {

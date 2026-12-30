@@ -1,5 +1,6 @@
 <?php
 
+require_once __DIR__ . '/element_body.class.inc.php';
 require_once __DIR__ . '/element_manifest_writer.class.inc.php';
 require_once __DIR__ . '/element_properties.class.inc.php';
 require_once __DIR__ . '/element_types.class.inc.php';
@@ -29,6 +30,7 @@ final class EvoElementPropertiesForm
      * 要素そのものの情報（識別子・バージョン・manifest.json の場所・作成日時・更新日時）の行の HTML を返す。編集画面の表（table）の中の
      * カテゴリー・説明の近くに置く（スニペット・プラグイン・モジュールは「設定」タブ。プロパティの表には含めない）。
      * 識別子・バージョン・場所の行は、manifest.json と結びついているか、バージョンがあるときだけ出す。
+     * 本体の行（bodyRow()）は、同梱の要素のときだけ出す。
      * 作成日時・更新日時の行は、timestampRows() の条件（記録する種類の、保存済みの要素）で出す。どちらも無ければ空文字。
      *
      * @param string $type EvoElementTypes の種類
@@ -38,8 +40,33 @@ final class EvoElementPropertiesForm
     {
         $info = EvoElementProperties::inspect($row);
         return self::metaRows($info, self::versionOf($info, $row))
+            . self::bodyRow($type, $row, $info)
             . self::timestampRows($type, $row)
             . self::generateRow($type, $row, $info);
+    }
+
+    /** 同梱の要素の本体が、同梱のままか手直しされたものかの行。同梱でない要素・本体を読めないときは出さない */
+    private static function bodyRow(string $type, array $row, array $info): string
+    {
+        $manifest = $info['manifest'];
+        if (!$manifest || $manifest->type() !== $type || !EvoElementBody::isBundled($manifest)) {
+            return '';
+        }
+        $field = EvoElementTypes::manifest($type)['body_field'];
+        if (!isset($row[$field])) {
+            return '';
+        }
+        try {
+            $state = EvoElementBody::state($manifest, (string) $row[$field]);
+        } catch (EvoElementManifestException $e) {
+            evo()->logEvent(0, 3, $e->getMessage(), 'Element body');
+            return '';
+        }
+        return EvoFieldRow::render([
+            'field' => 'element-body',
+            'label' => hsc(lang('element_body_label')),
+            'body' => hsc(lang('element_body_' . $state)),
+        ]);
     }
 
     /**

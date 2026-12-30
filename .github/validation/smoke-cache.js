@@ -55,7 +55,7 @@ async function checkCache(check) {
         check('キャッシュ: 消去のあいだも、サイトのキャッシュのファイルが無くなる瞬間が無い',
             watched.exit === 0 && Object.keys(watched.missing).length === 0, JSON.stringify(watched));
 
-        // 予約の時刻が来た直後に、同時に要求を送る。どの要求もページを返し、どの文書のイベントも出る
+        // 予約の時刻が来た直後に、同時に要求を送る。どの要求もページを返し、文書ごとにイベントがちょうど 1 回出る
         const template = sql(`SELECT template FROM ${content} WHERE id=1`);
         const code = `foreach ((array) evo()->event->params['docid'] as $id) {
             file_put_contents(MODX_BASE_PATH . '${eventLog}', evo()->event->name . ':' . $id . "\\n", FILE_APPEND | LOCK_EX); }`;
@@ -79,12 +79,12 @@ async function checkCache(check) {
             }));
             const broken = pages.filter(page => page.status !== 200 || !/<\/html>/i.test(page.body)).map(page => `${page.status} ${page.body.slice(0, 120)}`);
             const events = appExec(['sh', '-c', `sort ${eventLog} 2>/dev/null || true`]);
-            const wrong = all.filter(id => !events.split('\n').some(line => line.endsWith(`:${id}`)));
+            const wrong = all.filter(id => events.split('\n').filter(line => line === `${publish.includes(id) ? 'OnDocPublished' : 'OnDocUnPublished'}:${id}`).length !== 1);
             if (broken.length || wrong.length) {
                 problems.push({ round, broken, wrong, events });
             }
         }
-        check('キャッシュ: 予約の時刻に同時に 10 本の要求が来ても、どれもページを返し、イベントが欠けない', problems.length === 0, JSON.stringify(problems));
+        check('キャッシュ: 予約の時刻に同時に 10 本の要求が来ても、どれもページを返し、イベントが文書ごとにちょうど 1 回出る', problems.length === 0, JSON.stringify(problems));
     } finally {
         drop();
         clear();

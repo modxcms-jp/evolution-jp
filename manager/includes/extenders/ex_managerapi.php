@@ -627,7 +627,7 @@ class ManagerAPI
     }
 
     public function getHashType($db_value = '')
-    { // password_hash | md5 | v1 | phpass
+    { // password_hash | md5 | sha256 | v1 | phpass
         $db_value = (string) $db_value;
         $info = password_get_info($db_value);
         if (!empty($info['algo'])) {
@@ -641,6 +641,10 @@ class ManagerAPI
 
         if (strlen($db_value) === 32) {
             return 'md5';
+        }
+
+        if (strlen($db_value) === 64 && ctype_xdigit($db_value)) {
+            return 'sha256';
         }
 
         if ($c !== '$' && strpos($db_value, '>') !== false) {

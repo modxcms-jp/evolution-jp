@@ -485,7 +485,7 @@ PR・Issue: #1357
 - スニペット・プラグイン・モジュールの編集画面のタブが変わった。これまでの「プロパティ」（プラグインは「設定」と「プロパティ」）は「設定」に、プロパティの表と manifest.json の知らせは新しい「プロパティ」のタブになった（識別子・バージョン・manifest.json の場所は「設定」のタブ）。タブの名前や並びに頼る ManagerManager の規則・プラグインは確かめる。「プロパティ」のタブは新規作成の画面を含めていつも出る
 - アップデートのマイグレーション（`20261207_170000_element_manifest_properties`）が列を足し、版を移し、manifest.json につなぎ、`properties` を移す。同梱の要素の既定値と同じ値は未設定、違う値は設定値として残る。移すときの変更点:
   - `menu` と `list-multi` は、管理画面で選んだ値（4 番目の欄）になる。今は選択肢の全部（`red,blue`）がスニペットに渡っていたので、`menu`・`list-multi` を持つ要素は渡る値が変わる。4 番目の欄の無い `menu` は先頭の選択肢になる。該当する要素とプロパティの名前をシステムログ（`php evo.php log:search "menu or list-multi"`）に警告で残す。同梱の要素には無い
-  - 既定値のあるプロパティを空にしていた要素（ManagerManager の `config_chunk`、QM の `hidefields` など）は、既定値に戻さず、空文字を設定値として残す。今は何も渡っていなかったのが、空文字が渡るようになる（`isset()` で見ている拡張は結果が変わる）。外部の雛形から入れた要素を入れ直したときも同じ。マイグレーションで該当した要素とプロパティの名前をシステムログ（`php evo.php log:search "emptied by the site"`）に残す
+  - 既定値のあるプロパティを空にしていた要素（ManagerManager の `config_chunk`、QM の `hidefields` など）は、既定値に戻さず、空文字を設定値として残す。今は何も渡っていなかったのが、空文字が渡るようになる（`isset()` で見ている拡張は結果が変わる）。外部の雛形から入れた要素を入れ直したときも同じ。マイグレーションで該当した要素とプロパティの名前をシステムログ（`php evo.php log:search "emptied by the site"`）に残す。例外は WebLogin の `logintext`・`logouttext` で、これまでの雛形が既定値なしで宣言していたため、空なら未設定に戻す（これまでどおり `Login`・`Logout` が出る。`20261230_110000_unset_empty_weblogin_texts`）。この 2 つも上の警告には出るが、続くマイグレーションが未設定に戻すので、対応は要らない
   - 直せない版（`1.2b`・`1.5.0.1`）は元の文字列のまま `version` に入る。同梱の eForm・TopicPath は版が変わったので、1.3.1J から上げると一度入れ直される
 - 同梱のプラグインの既定値を manifest.json で直すと、キャッシュ（`temp/cache/plugin.siteCache.idx.php`）を消すまで反映されない（`cache-mechanism.md`）
 

@@ -4,7 +4,7 @@
 // EVO_FAILURE_DIR=<ディレクトリ> を渡すと、失敗した検査ごとに直近の通信の一覧と画面写真を残す（CI は成果物に上げる）
 const { [process.env.EVO_BROWSER || 'chromium']: browserType } = require('playwright');
 const {
-    config, newPage, waitForIdle, login, shellState, isSafeModeLogin, clearMail, latestMail, sql, clickAlertOk, refreshCache, sleep, appExec,
+    config, newPage, waitForIdle, login, shellState, isSafeModeLogin, clearMail, latestMail, sql, clickAlertOk, refreshCache, sleep, appExec, passwordHash,
     recordFailure, flushFailures, reportNetworkChange,
 } = require('./lib');
 const { checkCache } = require('./smoke-cache');
@@ -1045,7 +1045,7 @@ function check(name, ok, detail = '') {
         const scopedId = 99991;
         const dropScoped = () => sql(`DELETE FROM ${config.tablePrefix}manager_users WHERE id=${scopedId}; DELETE FROM ${config.tablePrefix}user_attributes WHERE internalKey=${scopedId}; DELETE FROM ${config.tablePrefix}user_settings WHERE user=${scopedId}`);
         dropScoped();
-        sql(`INSERT INTO ${config.tablePrefix}manager_users (id, username, password) VALUES (${scopedId}, 'smoke-scoped', MD5('${config.adminPassword.replace(/'/g, "''")}'));
+        sql(`INSERT INTO ${config.tablePrefix}manager_users (id, username, password) VALUES (${scopedId}, 'smoke-scoped', '${passwordHash(config.adminPassword)}');
             INSERT INTO ${config.tablePrefix}user_attributes (internalKey, fullname, role, email) VALUES (${scopedId}, 'smoke scoped', 1, 'smoke-scoped@example.com');
             INSERT INTO ${config.tablePrefix}user_settings (user, setting_name, setting_value) VALUES (${scopedId}, 'allowed_parents', '99913')`);
         const scopedPage = await login(browser, 'smoke-scoped', config.adminPassword);
@@ -1082,7 +1082,7 @@ function check(name, ok, detail = '') {
             DELETE FROM ${config.tablePrefix}user_roles WHERE id=${limitedId}; DELETE FROM ${contentTable} WHERE id IN (${limitedIds}) OR createdby=${limitedId};
             DELETE FROM ${config.tablePrefix}site_revision WHERE elmid IN (${limitedIds})`);
         dropLimited();
-        sql(`INSERT INTO ${config.tablePrefix}manager_users (id, username, password) VALUES (${limitedId}, 'smoke-limited', MD5('${config.adminPassword.replace(/'/g, "''")}'));
+        sql(`INSERT INTO ${config.tablePrefix}manager_users (id, username, password) VALUES (${limitedId}, 'smoke-limited', '${passwordHash(config.adminPassword)}');
             INSERT INTO ${config.tablePrefix}user_attributes (internalKey, fullname, role, email) VALUES (${limitedId}, 'smoke limited', ${limitedId}, 'smoke-limited@example.com');
             INSERT INTO ${config.tablePrefix}user_roles (id, name, description, frames, home, view_document, new_document, edit_document, save_document, move_document, publish_document, view_unpublished)
                 VALUES (${limitedId}, 'smoke limited', '', 1, 1, 1, 1, 1, 1, 1, 1, 0);
@@ -3576,7 +3576,7 @@ function check(name, ok, detail = '') {
                 sql(`CREATE TEMPORARY TABLE smoke_role AS SELECT * FROM ${config.tablePrefix}user_roles WHERE id=3;
                     UPDATE smoke_role SET id=${fileRoleId}, name='smoke file';
                     INSERT INTO ${config.tablePrefix}user_roles SELECT * FROM smoke_role; DROP TEMPORARY TABLE smoke_role;
-                    INSERT INTO ${config.tablePrefix}manager_users (id, username, password) VALUES (${fileRoleId}, 'smoke-file', MD5('${config.adminPassword.replace(/'/g, "''")}'));
+                    INSERT INTO ${config.tablePrefix}manager_users (id, username, password) VALUES (${fileRoleId}, 'smoke-file', '${passwordHash(config.adminPassword)}');
                     INSERT INTO ${config.tablePrefix}user_attributes (internalKey, fullname, role, email) VALUES (${fileRoleId}, 'smoke file', ${fileRoleId}, 'smoke-file@example.com')`);
                 const fp = await login(browser, 'smoke-file', config.adminPassword);
                 const token = await fp.locator('meta[name="csrf-token"]').getAttribute('content');
@@ -3881,7 +3881,7 @@ function check(name, ok, detail = '') {
                 JSON.stringify({ trashLink, trashListed, trashRestored, trashPurged }));
 
             sql(`INSERT INTO ${config.tablePrefix}element_trash (type, element_id, name, data, deletedon) VALUES ('chunk', ${trashChunkId}, 'smoke_trash', '{}', 1);
-            INSERT INTO ${config.tablePrefix}manager_users (id, username, password) VALUES (${trashUserId}, 'smoke-trash', MD5('${config.adminPassword.replace(/'/g, "''")}'));
+            INSERT INTO ${config.tablePrefix}manager_users (id, username, password) VALUES (${trashUserId}, 'smoke-trash', '${passwordHash(config.adminPassword)}');
             INSERT INTO ${config.tablePrefix}user_attributes (internalKey, fullname, role, email) VALUES (${trashUserId}, 'smoke trash', ${trashUserId}, 'smoke-trash@example.com');
             INSERT INTO ${config.tablePrefix}user_roles (id, name, description, frames, home, view_document, edit_chunk)
                     VALUES (${trashUserId}, 'smoke trash', '', 1, 1, 1, 1)`);
@@ -3907,7 +3907,7 @@ function check(name, ok, detail = '') {
             const U = { saverole: 99861, saveuser: 99862, settings: 99863, manager: 99866, webmaster: 99867, editor: 99868, none: 99869, peer: 99870, protected: 99871 };
             const G = { a: 99861, b: 99862 };
             const D = { group: 99861, doc: 99861 };
-            const password = config.adminPassword.replace(/'/g, "''");
+            const userHash = passwordHash(config.adminPassword);
             const userIds = `SELECT id FROM ${t('manager_users')} WHERE username LIKE 'smoke-grant%'`;
             const dropGrantFixtures = () => sql(`DELETE FROM ${t('user_attributes')} WHERE internalKey IN (${userIds});
                 DELETE FROM ${t('user_settings')} WHERE user IN (${userIds});
@@ -3932,7 +3932,7 @@ function check(name, ok, detail = '') {
             addRole(R.settings, 'settings', ['settings']);
             addRole(R.grantable, 'grantable', []);
             addRole(R.beyond, 'beyond', ['edit_user']);
-            const addUser = (id, name, role) => sql(`INSERT INTO ${t('manager_users')} (id, username, password) VALUES (${id}, 'smoke-grant-${name}', MD5('${password}'));
+            const addUser = (id, name, role) => sql(`INSERT INTO ${t('manager_users')} (id, username, password) VALUES (${id}, 'smoke-grant-${name}', '${userHash}');
                 INSERT INTO ${t('user_attributes')} (internalKey, fullname, role, email) VALUES (${id}, 'smoke grant ${name}', ${role}, 'smoke-grant-${name}@example.com')`);
             addUser(U.saverole, 'saverole', R.saverole);
             addUser(U.saveuser, 'saveuser', R.saveuser);
@@ -4140,7 +4140,7 @@ function check(name, ok, detail = '') {
                 const profile = await formPairs(up, 'a=74', 'form[name="userform"]');
                 await send(up, 'index.php?a=32', change(profile, { fullname: 'smoke grant profile' }));
                 await send(up, 'index.php?a=34', [['userpassword', 'Sm0ke!grant#2027']]);
-                const hashed = sql(`SELECT password<>MD5('${password}') FROM ${t('manager_users')} WHERE id=${U.saveuser}`);
+                const hashed = sql(`SELECT password<>'${userHash}' FROM ${t('manager_users')} WHERE id=${U.saveuser}`);
                 check('権限を渡せる範囲: プロフィールの保存とパスワードの変更はできる',
                     attr(U.saveuser, 'fullname') === 'smoke grant profile' && hashed === '1', JSON.stringify({ fullname: attr(U.saveuser, 'fullname'), hashed }));
                 await up.context().close();
@@ -4389,6 +4389,51 @@ function check(name, ok, detail = '') {
                 }
                 dropGrantFixtures();
                 await refreshCache(page);
+            }
+        }
+
+        // 2-11. DB に直接書いた仮パスワード（SQL の SHA2(…,256) と、計算済みの MD5）。違うパスワードは断り、
+        // 正しいパスワードでログインでき、保存の値は password_hash() の形に作り直される。失敗は 1 回だけなので、ブロックされない
+        {
+            const t = name => `${config.tablePrefix}${name}`;
+            const tempId = 99880;
+            const tempName = 'smoke-temp';
+            const dropTemp = () => sql(`DELETE FROM ${t('manager_users')} WHERE id=${tempId};
+                DELETE FROM ${t('user_attributes')} WHERE internalKey=${tempId};
+                DELETE FROM ${t('user_settings')} WHERE user=${tempId};
+                DELETE FROM ${t('manager_login_log')} WHERE username='${tempName}'`);
+            const saved = () => sql(`SELECT password FROM ${t('manager_users')} WHERE id=${tempId}`);
+            // ログイン画面の送信（login.js）と同じ要求。成功の応答は "Location: …"
+            const tryLogin = async password => {
+                const loginPage = await newPage(browser);
+                try {
+                    await loginPage.goto(config.manager);
+                    const res = await loginPage.request.post(config.manager + 'processors/login.processor.php', {
+                        form: { username: tempName, password, ajax: '1' },
+                    });
+                    return (await res.text()).startsWith('Location:');
+                } finally {
+                    await loginPage.context().close();
+                }
+            };
+            // md5 は password の MD5（計算済みの値を貼る手順と同じ形）
+            const temp = { password: 'Sm0ke-temp!2026', md5: '41d4164b912d2d90b6937d2319c04232' };
+            try {
+                for (const [label, value] of [['SQL の SHA2()', `SHA2('${temp.password}', 256)`], ['計算済みの MD5', `'${temp.md5}'`]]) {
+                    dropTemp();
+                    sql(`INSERT INTO ${t('manager_users')} (id, username, password) VALUES (${tempId}, '${tempName}', ${value});
+                        INSERT INTO ${t('user_attributes')} (internalKey, fullname, role, email) VALUES (${tempId}, 'smoke temp', 3, 'smoke-temp@example.com')`);
+                    const written = saved();
+                    const wrong = await tryLogin(temp.password + 'x');
+                    const kept = saved() === written;
+                    const right = await tryLogin(temp.password);
+                    const rehashed = /^\$(2y|argon2)/.test(saved());
+                    const again = await tryLogin(temp.password);
+                    check(`仮パスワード（${label}）: 違うパスワードは断り、正しいパスワードでログインでき、今の形のハッシュに作り直す`,
+                        !wrong && kept && right && rehashed && again, JSON.stringify({ wrong, kept, right, rehashed, again }));
+                }
+            } finally {
+                dropTemp();
             }
         }
 
