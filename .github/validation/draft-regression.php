@@ -3,7 +3,7 @@
 // 下書きの行（EvoDraftStore）の、採用と編集がぶつかったときの結果の回帰テスト。smoke-drafts.js から呼ばれる。これだけを流すとき:
 //   docker exec -w /var/www/html <名前>-app php .github/validation/draft-regression.php
 // サイトの直下をカレントディレクトリにして動かす（smoke-drafts.js は、このファイルをサイトの外へ写して呼ぶ）。
-// 検証環境のサイトの DB に、文書の ID 99989 の下書きを作り、終わったら消す。結果は 1 行に 1 件（PASS / FAIL）。
+// 検証環境のサイトの DB に、ID 99989 の文書・TV・下書き・プラグインと、書き込みを失敗させるトリガーを作り、終わったら消す。結果は 1 行に 1 件（PASS / FAIL）。
 // 失敗が 1 件でもあれば終了コード 1 を返す
 if (PHP_SAPI !== 'cli') {
     exit('CLI only.');
@@ -12,7 +12,7 @@ if (PHP_SAPI !== 'cli') {
 define('EVO_CLI', true);
 define('MODX_API_MODE', true);
 require getcwd() . '/manager/includes/cli/bootstrap.php';
-require_once MODX_CORE_PATH . 'draft_store.class.inc.php';
+require_once MODX_CORE_PATH . 'draft_adoption.class.inc.php';
 
 const DRAFT_ID = 99989;
 const DRAFT_NOW = 2000;
@@ -47,7 +47,67 @@ $recreate = function () {
     EvoDraftStore::save(DRAFT_ID, ['pagetitle' => 'old']);
 };
 
+$removeDocument = function () {
+    db()->query('DROP TRIGGER IF EXISTS draft_regression_reject');
+    db()->table('site_plugin_events')->where('pluginid', DRAFT_ID)->delete();
+    db()->table('site_plugins')->where('id', DRAFT_ID)->delete();
+    db()->table('site_tmplvar_contentvalues')->where('contentid', DRAFT_ID)->delete();
+    db()->table('site_tmplvar_templates')->where('tmplvarid', DRAFT_ID)->delete();
+    db()->table('site_tmplvars')->where('id', DRAFT_ID)->delete();
+    db()->table('site_content')->where('id', DRAFT_ID)->delete();
+};
+// 文書と TV と、OnDocPublished を数えるプラグインを作る
+$createDocument = function () use ($removeDocument) {
+    $removeDocument();
+    db()->run("INSERT INTO [+prefix+]site_content (id, pagetitle, content, template) VALUES (?, 'before', '', ?)", [DRAFT_ID, DRAFT_ID]);
+    db()->run("INSERT INTO [+prefix+]site_tmplvars (id, name, type, default_text) VALUES (?, 'draft_regression', 'text', '')", [DRAFT_ID]);
+    db()->run('INSERT INTO [+prefix+]site_tmplvar_templates (tmplvarid, templateid) VALUES (?, ?)', [DRAFT_ID, DRAFT_ID]);
+    db()->run("INSERT INTO [+prefix+]site_plugins (id, name, plugincode, properties) VALUES (?, 'draft_regression', ?, '')", [DRAFT_ID, '$GLOBALS["published"]++;']);
+    db()->run("INSERT INTO [+prefix+]site_plugin_events (pluginid, evtid) SELECT ?, id FROM [+prefix+]system_eventnames WHERE name='OnDocPublished'", [DRAFT_ID]);
+    evo()->clearCache();
+    // 動いているこのプロセスにも読ませる
+    evo()->pluginEvent['OnDocPublished'] = ['draft_regression'];
+};
+// $table への、この文書の書き込みを DB で失敗させる
+$rejectWrite = function (string $table) {
+    db()->query(sprintf(
+        "CREATE TRIGGER draft_regression_reject BEFORE %s ON %s FOR EACH ROW
+        BEGIN IF NEW.%s=%d THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='rejected by the test'; END IF; END",
+        $table === 'site_content' ? 'UPDATE' : 'INSERT',
+        evo()->getFullTableName($table),
+        $table === 'site_content' ? 'id' : 'contentid',
+        DRAFT_ID
+    ));
+};
+
 try {
+    // エラー報告が 0 のサイトでは、SQL のエラーで処理が止まらない
+    $published = 0;
+    $createDocument();
+    EvoDraftStore::save(DRAFT_ID, ['pagetitle' => 'new', 'tv' . DRAFT_ID => 'value']);
+    $check('今すぐ採用: 書けたら下書きは消え、採用のイベントが出る', [EvoDraftAdoption::adoptNow(DRAFT_ID), $state(), $published], [[], null, 1]);
+    foreach (['site_content' => '文書', 'site_tmplvar_contentvalues' => 'TV'] as $table => $label) {
+        foreach (['今すぐ採用', '予約の採用'] as $name) {
+            $published = 0;
+            $createDocument();
+            $rejectWrite($table);
+            EvoDraftStore::delete(DRAFT_ID);
+            EvoDraftStore::save(DRAFT_ID, ['pagetitle' => 'old', 'tv' . DRAFT_ID => 'value']);
+            evo()->error_reporting = 0;
+            if ($name === '今すぐ採用') {
+                $result = EvoDraftAdoption::adoptNow(DRAFT_ID)['code'] ?? '';
+                $expected = ['interrupted', 'draft||0|old', 0];
+            } else {
+                EvoDraftStore::schedule(DRAFT_ID, 1000);
+                $result = EvoDraftAdoption::adoptDue(DRAFT_NOW);
+                $expected = [[], 'failed|interrupted|1000|old', 0];
+            }
+            evo()->error_reporting = 1;
+            $check("{$name}: {$label}を書けなければ、下書きは残り、採用のイベントは出ない", [$result, $state(), $published], $expected);
+        }
+    }
+    $removeDocument();
+
     // 予約の採用: 取ってから片付けるまでの間の操作
     $claimCases = [
         '何もしなければ消える' => [function () {}, null],
@@ -133,5 +193,7 @@ try {
     $check('予約の採用: 8 つの接続から同時に取っても、取れるのは 1 つ', $winners, [1, 1, 1, 1, 1]);
 } finally {
     EvoDraftStore::delete(DRAFT_ID);
+    $removeDocument();
+    evo()->clearCache();
 }
 exit($failed ? 1 : 0);

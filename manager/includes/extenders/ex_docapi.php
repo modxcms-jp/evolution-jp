@@ -267,9 +267,12 @@ class DocAPI
 
     /**
      * TV の値を保存する。$tmplvars は [TV の id => 値]。値が false なら行を消す（tmplvarValueForSave() の返り値）
+     *
+     * @return bool どれかの書き込みに失敗したら false
      */
     public function saveTmplvars($docid, $tmplvars)
     {
+        $saved = true;
         $docid = (int)$docid;
         $rs = db()->select(
             'id, tmplvarid',
@@ -284,24 +287,25 @@ class DocAPI
             $tmplvarid = (int)$tmplvarid;
             if ($value === false) {
                 if (isset($rowIds[$tmplvarid])) {
-                    db()->delete(
+                    $saved = db()->delete(
                         '[+prefix+]site_tmplvar_contentvalues',
                         where('id', '=', (int)$rowIds[$tmplvarid])
-                    );
+                    ) !== false && $saved;
                 }
                 continue;
             }
             $f = db()->escape(['contentid' => $docid, 'tmplvarid' => $tmplvarid, 'value' => $value]);
             if (isset($rowIds[$tmplvarid])) {
-                db()->update(
+                $saved = db()->update(
                     $f,
                     '[+prefix+]site_tmplvar_contentvalues',
                     sprintf("tmplvarid='%d' AND contentid='%d'", $tmplvarid, $docid)
-                );
+                ) !== false && $saved;
                 continue;
             }
-            db()->insert($f, '[+prefix+]site_tmplvar_contentvalues');
+            $saved = db()->insert($f, '[+prefix+]site_tmplvar_contentvalues') !== false && $saved;
         }
+        return $saved;
     }
 
     // type : 'create' or 'update'
