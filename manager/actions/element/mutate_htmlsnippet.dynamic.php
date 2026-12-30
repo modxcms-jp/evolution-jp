@@ -159,6 +159,7 @@ if (isset($content['which_editor'])) {
     </div>
 
     <div class="sectionBody">
+        <?= EvoElementPropertiesForm::fileNotice('chunk', $storedRow) ?>
         <div class="tab-pane" id="chunkPane">
             <div class="tab-page" id="tabGeneral">
                 <h2 class="tab"><?= lang('settings_general') ?></h2>

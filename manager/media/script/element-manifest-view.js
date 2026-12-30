@@ -5,8 +5,8 @@
  * 中身は PHP（EvoElementPropertiesForm::render()）が、読んだ文字列をそのまま、場所のボタンの隣の
  * <template data-manifest-source> に埋め込む。ここでは textContent で等幅の <pre> に入れる（HTML としては解釈しない）。
  *
- * 同じタブの「ファイルを上書きする」（[data-element-file-overwrite]）は、確認のあと element_file_overwrite=1 を足して、
- * この画面の保存ボタンを押す。
+ * タブの上の「ファイルを上書きする」（[data-element-file-overwrite]）は、確認のあと、この画面の保存ボタンを押す。
+ * element_file_overwrite=1 は、その 1 回の送信にだけ足す。
  *
  * 使い方: EvoElementManifestView.init(document.forms['mutate']);
  */
@@ -26,13 +26,10 @@ var EvoElementManifestView = (function () {
     function overwrite(form, trigger) {
         EvoDialog.confirm(trigger.getAttribute('data-evo-confirm'), '', function (ok) {
             if (!ok) return;
-            const field = document.createElement('input');
-            field.type = 'hidden';
-            field.name = 'element_file_overwrite';
-            field.value = '1';
-            form.appendChild(field);
+            const append = function (event) { event.formData.set('element_file_overwrite', '1'); };
+            form.addEventListener('formdata', append, {once: true});
             // 入力の不備で送れなかったときは、次の保存に残さない
-            form.addEventListener('invalid', function () { field.remove(); }, {capture: true, once: true});
+            form.addEventListener('invalid', function () { form.removeEventListener('formdata', append); }, {capture: true, once: true});
             form.querySelector('#actions .primary a').click();
         });
     }

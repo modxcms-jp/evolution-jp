@@ -44,6 +44,8 @@ async function checkElementFiles(browser, check) {
         const column = name => Buffer.from(sql(`SELECT HEX(${name}) FROM ${t('site_htmlsnippets')} WHERE id=${chunkId}`), 'hex').toString();
         const front = async () => (await fetchText(`/index.php?id=${DOC}`)).body;
         const row = page.locator('[data-field="element-file"]');
+        // 内容が違うときの知らせとボタン。タブの上にあり、どのタブからも見える
+        const notice = page.locator('[data-field="element-file-differs"]');
         const openChunk = async () => {
             await page.goto(`${config.manager}index.php?a=78&id=${chunkId}`);
             await waitForIdle(page);
@@ -56,11 +58,14 @@ async function checkElementFiles(browser, check) {
         const tab = index => page.locator('.tab-row .tab').nth(index).click();
         // 「ファイルへの保存」の行のボタン。確認のダイアログがあれば OK を押す
         const press = async label => {
-            await tab(1);
+            const start = label === 'ファイルにも保存する';
+            if (start) {
+                await tab(1);
+            }
             const response = page.waitForResponse(res => /a=137/.test(res.url()));
-            await row.locator(`input[value="${label}"]`).click();
+            await (start ? row : notice).locator(`input[value="${label}"]`).click();
             const ok = page.locator('dialog.evo-dialog[open] .evo-dialog-ok');
-            if (label !== 'ファイルにも保存する') {
+            if (!start) {
                 await ok.click();
             }
             await response;
@@ -78,8 +83,7 @@ async function checkElementFiles(browser, check) {
         // 「ファイルを上書きする」は、確認のあと、この画面の保存としてフォームを送る。
         // cancel が真なら、確認でキャンセルする
         const overwrite = async (cancel = false) => {
-            await tab(1);
-            await row.locator('input[value="ファイルを上書きする"]').click();
+            await notice.locator('input[value="ファイルを上書きする"]').click();
             const dialog = page.locator('dialog.evo-dialog[open]');
             if (cancel) {
                 await dialog.locator('.evo-dialog-cancel').click();
@@ -122,11 +126,11 @@ async function checkElementFiles(browser, check) {
             read(chunkFile) === '<?php __halt_compiler(); ?>\n<p>\nchunk-2\n</p>' && manifest().description === 'after'
                 && (await front()).includes('chunk-2'), JSON.stringify({ file: read(chunkFile), column: column('snippet') }));
         await openChunk();
-        check('要素のファイル: 保存したあと、ファイルと DB は同じ', (await row.textContent()).includes('にも保存しています'), await row.textContent());
+        check('要素のファイル: 保存したあと、ファイルと DB は同じ', (await row.textContent()).includes('にも保存しています') && await notice.count() === 0, await row.textContent());
 
         write(chunkFile, '<?php __halt_compiler(); ?>\n<p>file-3</p>');
         await openChunk();
-        const differs = await row.textContent();
+        const differs = await notice.textContent();
         check('要素のファイル: chunk.php を直接編集しても表側は変わらず、編集画面に内容の違いが表示される',
             differs.includes('ファイルとデータベースの内容が違います（chunk.php）') && (await front()).includes('chunk-2'), differs);
         await tab(0);
@@ -134,7 +138,7 @@ async function checkElementFiles(browser, check) {
         await save();
         const kept = await page.inputValue('textarea[name="post"]');
         check('要素のファイル: 内容が違うあいだは保存せず、入力を残して編集画面へ戻る',
-            column('snippet').includes('chunk-2') && read(chunkFile).includes('file-3') && kept === '<p>typed-4</p>', JSON.stringify({ kept, column: column('snippet') }));
+            column('snippet').includes('chunk-2') && read(chunkFile).includes('file-3') && kept === '<p>typed-4</p>' && await notice.isVisible(), JSON.stringify({ kept, column: column('snippet') }));
         const ok = page.locator('dialog.evo-dialog[open] .evo-dialog-ok');
         if (await ok.count()) {
             await ok.click();
@@ -158,7 +162,7 @@ async function checkElementFiles(browser, check) {
         const snippetManifest = `${dir('snippet', 'smokeFileSnippet')}/manifest.json`;
         appExec(['rm', snippetManifest]);
         await openSnippet('smokeFileSnippet');
-        const missing = await row.textContent();
+        const missing = await notice.textContent();
         check('要素のファイル: manifest.json を削除しても表側は既定値まで同じで、編集画面に表示される',
             missing.includes('manifest.json がありません') && (await front()).includes('[S:hello]'), missing);
         await openSnippet('smokeFileSnippet');

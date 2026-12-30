@@ -101,6 +101,7 @@ $isFileBody = EvoElementBody::isFileRow($storedRow);
     </div>
 
     <div class="sectionBody">
+        <?= EvoElementPropertiesForm::fileNotice('snippet', $storedRow) ?>
         <div class="tab-pane" id="snippetPane">
             <!-- General -->
             <div class="tab-page" id="tabSnippet">

@@ -77,9 +77,9 @@ final class EvoElementPropertiesForm
     }
 
     /**
-     * 「ファイルへの保存」の行。データベースだけ・同じ・内容が違うの 3 つの状態を出し、保存できる人にはボタンも出す。
+     * 「ファイルへの保存」の行。データベースだけか、ファイルにも保存しているかを出し、保存できる人にはボタンも出す。
      * 新規の画面と、同梱・外から入れたスニペット・プラグイン・モジュール・テンプレート変数（assets/elements/ の外の
-     * manifest.json が読める行）には出さない。ボタンの処理は a=137、保存のときのチェックは ManagerAPI
+     * manifest.json が読める行）には出さない。内容の違いは fileNotice() が出す。ボタンの処理は a=137
      */
     private static function fileRow(string $type, array $row, array $info): string
     {
@@ -88,36 +88,40 @@ final class EvoElementPropertiesForm
         if (!$definition || $id < 1) {
             return '';
         }
-        $mirrored = EvoElementFile::isMirrored($row);
         $readOnly = manager()->isElementFormReadOnly($type);
-        if (!$mirrored) {
-            if ($readOnly || ($info['state'] === 'manifest' && !in_array($type, ['chunk', 'template'], true))) {
-                return '';
-            }
-            $path = EvoElementManifestWriter::relativePath($type, (string) ($row[$definition['name_field']] ?? ''), $id);
+        if (EvoElementFile::isMirrored($row)) {
             return self::fileFieldRow(
-                hsc(lang('element_file_none')) . ' ' . self::fileButton($type, $id, 'start'),
-                sprintf(lang('element_file_start_help'), dirname($path) . '/')
-            );
-        }
-
-        $differences = EvoElementFile::differences($type, $row);
-        if (!$differences) {
-            $body = hsc(sprintf(lang('element_file_same'), dirname($info['path']) . '/'));
-            return self::fileFieldRow(
-                $body . ($readOnly ? '' : ' ' . self::fileButton($type, $id, 'stop', true)),
+                hsc(sprintf(lang('element_file_same'), dirname($info['path']) . '/'))
+                    . ($readOnly ? '' : ' ' . self::fileButton($type, $id, 'stop', true)),
                 lang('element_file_same_help')
             );
         }
-        $body = '<span class="warning">'
-            . hsc(sprintf(lang('element_file_differs'), implode(lang('element_file_separator'), $differences)))
-            . '</span>';
-        if (!$readOnly) {
-            $body .= ' ' . self::fileButton($type, $id, 'import', true)
-                . ' ' . self::overwriteButton()
-                . ' ' . self::fileButton($type, $id, 'stop', true);
+        if ($readOnly || ($info['state'] === 'manifest' && !in_array($type, ['chunk', 'template'], true))) {
+            return '';
         }
-        return self::fileFieldRow($body, lang('element_file_differs_help'));
+        $path = EvoElementManifestWriter::relativePath($type, (string) ($row[$definition['name_field']] ?? ''), $id);
+        return self::fileFieldRow(
+            hsc(lang('element_file_none')) . ' ' . self::fileButton($type, $id, 'start'),
+            sprintf(lang('element_file_start_help'), dirname($path) . '/')
+        );
+    }
+
+    /**
+     * ファイルと DB の内容が違うときの知らせと、どちらかにそろえるボタン。どのタブからも見えるように、編集画面のタブの上に置く。
+     * 同じとき・ファイルに保存していないときは空文字
+     */
+    public static function fileNotice(string $type, array $row): string
+    {
+        $differences = EvoElementFile::isMirrored($row) ? EvoElementFile::differences($type, $row) : [];
+        if (!$differences) {
+            return '';
+        }
+        $buttons = manager()->isElementFormReadOnly($type)
+            ? ''
+            : ' ' . self::fileButton($type, (int) $row['id'], 'import', true) . ' ' . self::overwriteButton();
+        return '<div class="errmsg" role="status" data-field="element-file-differs"><strong>'
+            . hsc(sprintf(lang('element_file_differs'), implode(lang('element_file_separator'), $differences)))
+            . '</strong>' . $buttons . '<br>' . hsc(lang('element_file_differs_help')) . '</div>';
     }
 
     private static function fileButton(string $type, int $id, string $op, bool $confirm = false): string

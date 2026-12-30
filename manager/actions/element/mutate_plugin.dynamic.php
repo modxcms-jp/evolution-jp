@@ -235,6 +235,7 @@ $isFileBody = EvoElementBody::isFileRow($storedRow);
         </ul>
     </div>
     <div class="sectionBody">
+        <?= EvoElementPropertiesForm::fileNotice('plugin', $storedRow) ?>
         <div class="tab-pane" id="pluginPane">
 
             <!-- General -->

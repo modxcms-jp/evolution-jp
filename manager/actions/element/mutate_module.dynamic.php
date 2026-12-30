@@ -151,6 +151,7 @@ $isFileBody = EvoElementBody::isFileRow($storedRow);
         <p><img class="icon" src="<?= style('icons_modules') ?>" alt="."
                 style="vertical-align:middle;" /> <?= lang('module_msg') ?></p>
 
+        <?= EvoElementPropertiesForm::fileNotice('module', $storedRow) ?>
         <div class="tab-pane" id="modulePane">
             <!-- General -->
             <div class="tab-page" id="tabModule">

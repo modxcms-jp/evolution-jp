@@ -78,6 +78,7 @@ template('id');
         </div>
 
         <div class="sectionBody">
+            <?= EvoElementPropertiesForm::fileNotice('template', templateStoredRow()) ?>
             <div class="tab-pane" id="templatesPane">
                 <div class="tab-page" id="tabTemplate">
                     <h2 class="tab"><?= lang('template_edit_tab') ?></h2>

@@ -283,7 +283,7 @@ manifest.json を読めない（`manifest_error`）ことの知らせは、タ�
 - **サイトは、いつも DB の内容で動く。** ファイルは実行しない。DB に持つ状態は `manifest_path` が `assets/elements/` の下か（`EvoElementManifest::isSitePath()`）の 1 つだけ。「ファイルと DB の内容が違う」は保存せず、編集画面を開くたびと保存の直前に比べる（`differences()`）
 - ファイルにも保存している要素は、管理画面で保存すると、DB に書いて保存後のイベントを呼んだあと、DB の行からファイルを作り直す（`export()`。フォームの値からは作らない）。ファイルに書けなくても DB の保存は取り消さず、ダイアログで知らせる
 - ファイルを直接編集した内容は、「ファイルから読み込む」（`import()`）をクリックするまで DB に入らない
-- 内容が違うあいだは、編集画面の保存を止め、入力を残して戻す（`ManagerAPI::requireElementFileInSync()`）。上書きする操作は「ファイルを上書きする」の 1 つで、確認のあと `element_file_overwrite=1` を足してこの画面の保存を行う（`element-manifest-view.js`）
+- 内容が違うあいだは、編集画面の保存を止め、入力を残して戻す（`ManagerAPI::requireElementFileInSync()`）。上書きする操作は「ファイルを上書きする」の 1 つで、確認のあと、その 1 回の送信にだけ `element_file_overwrite=1` を足してこの画面の保存を行う（`element-manifest-view.js`）
 - 編集画面の保存のほかに DB を変える処理（名前・カテゴリーの変更、API など）はファイルに書かない。そのあとは「内容が違う」になる
 
 ### 置き場所と形
@@ -315,6 +315,8 @@ manifest.json を読めない（`manifest_error`）ことの知らせは、タ�
 ### つなぐ・やめる
 
 編集画面の「ファイルへの保存」の行（`data-field` は `element-file`。`EvoElementPropertiesForm::fileRow()`）で操作する。新規の画面・読み取り専用の画面と、`assets/elements/` の外の manifest.json が読めるスニペット・プラグイン・モジュール・テンプレート変数には、ボタンを出さない。
+
+内容が違うときの知らせと「ファイルから読み込む」「ファイルを上書きする」は、どのタブからも見えるように、タブの上に出す（`data-field` は `element-file-differs`。`EvoElementPropertiesForm::fileNotice()`。6 種類の編集画面が `.tab-pane` の前で呼ぶ）。
 
 「ファイルにも保存する」「ファイルから読み込む」「ファイルへの保存をやめる」は `index.php?a=137&element_type=<種類>&id=<id>&op=<start・import・stop>` へ POST する（`csrfProtectedActions()` に載せてあるので GET は 405）。処理は `manager/processors/element/element_file.processor.php` で、`manager()->canSaveElement($type, 'edit')`（保存と同じ権限）を確かめる。
 

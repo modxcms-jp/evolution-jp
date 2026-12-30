@@ -327,6 +327,7 @@ function entity($key, $default = null)
     </div>
 
     <div class="sectionBody">
+        <?= EvoElementPropertiesForm::fileNotice('tmplvar', $storedRow) ?>
         <div class="tab-pane" id="tmplvarsPane">
             <div class="tab-page" id="tabGeneral">
                 <h2 class="tab"><?= lang('settings_general') ?></h2>
