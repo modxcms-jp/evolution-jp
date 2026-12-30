@@ -38,6 +38,14 @@ $setVersion = function (string $version) use ($table): string {
     return "REPLACE INTO {$table('system_settings')} (setting_name, setting_value) VALUES ('settings_version', '{$version}');\n";
 };
 
+// サイト全体のダンプに見えるよう、主要な表への INSERT を足す（行は入らない）
+$whole = function (string $sql) use ($table): string {
+    foreach (['site_content', 'manager_users', 'site_templates'] as $name) {
+        $sql .= "INSERT INTO {$table($name)} SELECT * FROM {$table($name)} WHERE 1=0;\n";
+    }
+    return $sql;
+};
+
 $failed = 0;
 $check = function (string $name, $actual, $expected) use (&$failed) {
     $ok = $actual === $expected;
@@ -57,25 +65,25 @@ $reset = function () use ($rows, $version, $setVersion) {
 };
 
 try {
-    $restore($setVersion($version));
+    $restore($whole($setVersion($version)));
     $check('同じバージョンのダンプに記録が無ければ、今の記録を残す', $records(), $before);
 
     db()->query(rtrim($setVersion('0'), ";\n"));
-    $restore($setVersion($version));
+    $restore($whole($setVersion($version)));
     $check('新規インストールの直後（settings_version が 0）に、同じバージョンのダンプを戻しても、今の記録を残す', $records(), $before);
 
-    $restore($setVersion('0'));
+    $restore($whole($setVersion('0')));
     $check('settings_version が 0 のダンプでも、今の記録を残す', $records(), $before);
 
     // 途中で失敗した復元のあとは、DB のバージョンだけが古く、記録が残っている
     db()->query(rtrim($setVersion('1.2.6J'), ";\n"));
-    $restore("UPDATE {$table('system_settings')} SET setting_value=setting_value;\n");
-    $check('system_settings を含まないダンプでは、今の記録を残す', $records(), $before);
     $restore($setVersion('1.2.6J'));
+    $check('ほかのバージョンでも、一部の表だけのダンプでは、今の記録を残す', $records(), $before);
+    $restore($whole($setVersion('1.2.6J')));
     $check('古いダンプを戻し直したときも、記録を空にする', $records(), []);
     $reset();
 
-    $restore($setVersion('1.2.6J'));
+    $restore($whole($setVersion('1.2.6J')));
     $check('ほかのバージョンのダンプに記録が無ければ、記録を空にする', $records(), []);
     $check('記録を空にすると、すべてのマイグレーションが待ちになる', (new EvoMigrator())->pending(), (new EvoMigrator())->all());
     $reset();

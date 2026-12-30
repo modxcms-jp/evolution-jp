@@ -292,7 +292,7 @@ class EvoBackupManager
         }));
     }
 
-    // 本体の表の名前（接頭辞を除いたもの）。ダンプの接頭辞を見分けるのに使う
+    // 本体の主要な表の名前（接頭辞を除いたもの）。ダンプの接頭辞と、サイト全体のダンプかを見分けるのに使う
     private const CORE_TABLES = ['system_settings', 'site_content', 'manager_users', 'site_templates'];
 
     /**
@@ -330,15 +330,16 @@ class EvoBackupManager
     }
 
     /**
-     * 本体とバージョンの違うダンプに、適用済みのマイグレーションの記録が無ければ（1.2 系以前のダンプなど）、戻す前の DB の記録を消す。
-     * 残すと、戻した古い表が適用済みとみなされ、アップデートで新しい形にならない
+     * 本体とバージョンの違うサイト全体のダンプに、適用済みのマイグレーションの記録が無ければ（1.2 系以前のダンプ）、戻す前の DB の記録を消す。
+     * 残すと、戻した古い表が適用済みとみなされ、アップデートで新しい形にならない。
+     * 一部の表だけのダンプでは消さない。戻していない表は変換が済んでいて、流し直すと二重に変わる（予約の日時から時差を引くなど）
      */
     private function forgetStaleMigrations(array $dumpedTables): void
     {
         $dumped = array_map('strtolower', $dumpedTables);
         $records = EvoDbTables::name('migrations');
         if (in_array(strtolower($records), $dumped, true)
-            || !in_array(strtolower(EvoDbTables::name('system_settings')), $dumped, true)
+            || array_diff(array_map('strtolower', array_map([EvoDbTables::class, 'name'], self::CORE_TABLES)), $dumped)
             || !EvoDbTables::exists($records)
             || !EvoMigrator::settingsVersionDiffers((new EvoMigrator())->settingsVersion(), EvoMigrator::codeVersion())
         ) {
