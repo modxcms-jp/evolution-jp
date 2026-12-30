@@ -427,15 +427,10 @@ class EvoMigrationHelper
      */
     public function addRolePermissionColumn($column, $after, $value): bool
     {
+        $this->addColumn('user_roles', $column, sprintf('int(1) NULL DEFAULT NULL AFTER `%s`', $this->assertName($after)));
         $current = $this->column('user_roles', $column);
-        if ($current !== null && $current['IS_NULLABLE'] === 'NO') {
+        if ($current === null || $current['IS_NULLABLE'] === 'NO') {
             return false;
-        }
-        if ($current === null) {
-            $definition = sprintf('int(1) NULL DEFAULT NULL AFTER `%s`', $this->assertName($after));
-            if (!$this->addColumn('user_roles', $column, $definition)) {
-                return false;
-            }
         }
         $this->exec(
             sprintf('UPDATE %1$s SET `%2$s`=%3$s WHERE `%2$s` IS NULL', $this->table('user_roles'), $this->assertName($column), $value),

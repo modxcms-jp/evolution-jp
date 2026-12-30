@@ -177,8 +177,9 @@ docker exec -w /var/www/html <名前>-app php .github/validation/db-regression.p
 - `.github/validation/draft-regression.php`: 採用と編集がぶつかったときの、下書きの行の結果。`smoke-drafts.js` が呼ぶ
 - `.github/validation/revision-regression.php`: 変更履歴の記録と件数。`smoke-revisions.js` が呼ぶ
 - `.github/validation/draft-migration.php`: `site_revision` から `site_drafts` への変換。移した行・残した行・表の形と、1 文ごとに止めて流し直しても同じ結果になることを確かめる。CI では `nightly-validation.yml` の `install-smoke` の 4 本で流れる
+- `.github/validation/permission-columns.php`: ロールの権限の列（`file_upload`・`file_edit`・`issue_api_token`）の追加。入る値と、1 文ごとに止めて流し直しても同じ結果になること、外した権限が戻らないことを確かめる。流し方と CI は上と同じ
 
-検証環境にサイトを入れたあと、app コンテナの中で流す。後のほうは、名前が `dmtest_` で始まる表を作り、終わったら消す。
+検証環境にサイトを入れたあと、app コンテナの中で流す。後の 2 つは、名前が `dmtest_`・`pctest_` で始まる表を作り、終わったら消す。
 
 ```
 docker exec -w /var/www/html <名前>-app php .github/validation/draft-migration.php
