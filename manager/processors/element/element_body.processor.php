@@ -37,10 +37,11 @@ try {
         alert()->dumpError();
     }
     $current = $manifest->body();
-    // 今の列がどれかの同梱のバージョンと同じなら、今の同梱の本体から手直しを始める。違えば、前の手直しを続ける
+    // 今の列が過去のバージョンの同梱の本体なら、今の同梱の本体から手直しを始める。違えば、列の本体を続けて使う
+    // （今の同梱の本体と同じ動きの列は、サイトで足したコメントを消さないように残す）
     $useCurrent = $source === EvoElementBody::SOURCE_DB
         && EvoElementBody::isFileRow($row)
-        && EvoElementBody::isBundledBody($manifest, (string) ($row[$field] ?? ''));
+        && EvoElementBody::state($manifest, (string) ($row[$field] ?? '')) === EvoElementBody::PAST;
 } catch (EvoElementManifestException $e) {
     evo()->logEvent(0, 3, $e->getMessage(), 'Element body');
     manager()->noticeDialog(hsc(lang('element_body_unreadable')), lang('element_body_label'));

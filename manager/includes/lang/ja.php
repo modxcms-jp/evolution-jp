@@ -1925,7 +1925,7 @@ return [
     "confirm_element_body_to_file" => "同梱のものに戻しますか？\nこのサイトの本体は実行されなくなります（保存した本体は残り、もう一度手直しするときに使います）。保存していない変更は失われます。",
     "notice_element_body_db" => 'このサイトで手直しできるようにしました。',
     "notice_element_body_file" => '同梱のものに戻しました。',
-    "element_body_save_refused" => '同梱のファイルを実行しているエレメントは、本体を保存できません。何も保存していません。本体を書き換えるには「このサイトで手直しする」を押してください。',
+    "element_body_save_refused" => '同梱のファイルを実行しているエレメントは、本体を保存できません。何も保存していません。送られた本体は、この画面には残っていません。本体を書き換えるには「このサイトで手直しする」を押してください。',
     "element_manifest_identifier" => '識別子',
     "element_manifest_version" => 'バージョン',
     "element_manifest_path" => 'manifest.json の場所',

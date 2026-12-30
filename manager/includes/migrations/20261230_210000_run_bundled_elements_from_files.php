@@ -27,12 +27,7 @@ return static function (EvoMigrationHelper $m) {
         if (!$m->tableExists($table) || !$m->columnExists($table, 'manifest_path')) {
             continue;
         }
-        if (!$m->columnExists($table, 'body_source')) {
-            $m->exec(sprintf(
-                "ALTER TABLE %s ADD COLUMN `body_source` varchar(8) NOT NULL DEFAULT 'db' COMMENT 'file: run the bundled file' AFTER `manifest_path`",
-                $m->table($table)
-            ), "Add body_source ({$table})");
-        }
+        $m->addColumn($table, 'body_source', "varchar(8) NOT NULL DEFAULT 'db' COMMENT 'file: run the bundled file' AFTER `manifest_path`");
 
         $rows = $m->rows(sprintf(
             "SELECT `id`, `name`, `%s` AS body, `manifest_path` FROM %s WHERE `body_source`='db' AND `manifest_path`<>'' ORDER BY `id`",

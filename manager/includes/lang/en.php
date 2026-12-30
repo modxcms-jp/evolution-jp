@@ -1923,7 +1923,7 @@ return [
     "confirm_element_body_to_file" => "Revert to the bundled one?\nThe code of this site no longer runs (it is kept and used when you modify the element again). Unsaved changes are lost.",
     "notice_element_body_db" => 'You can now modify this element on this site.',
     "notice_element_body_file" => 'Reverted to the bundled one.',
-    "element_body_save_refused" => 'The code of an element that runs the bundled file cannot be saved. Nothing was saved. To edit the code, press "Modify on this site".',
+    "element_body_save_refused" => 'The code of an element that runs the bundled file cannot be saved. Nothing was saved, and the submitted code is not kept on this screen. To edit the code, press "Modify on this site".',
     "element_manifest_identifier" => 'Identifier',
     "element_manifest_version" => 'Version',
     "element_manifest_path" => 'manifest.json location',

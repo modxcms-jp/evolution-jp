@@ -161,6 +161,19 @@ PHP;
         $this->assertSame("return '';", EvoElementBody::code('snippet', $row));
     }
 
+    public function testIncludeWithoutReturnGivesNoOutput(): void
+    {
+        require_once dirname(__DIR__, 2) . '/manager/includes/traits/document.parser.element-exec.trait.php';
+        $parser = new class {
+            use DocumentParserElementExecTrait;
+        };
+
+        $this->assertNull($parser->elementFileResult(1));
+        foreach (['1', '', 0, false, true, null, ['a']] as $value) {
+            $this->assertSame($value, $parser->elementFileResult($value));
+        }
+    }
+
     private static function manifest(string $name, string $type): EvoElementManifest
     {
         return EvoElementManifest::fromArray([
