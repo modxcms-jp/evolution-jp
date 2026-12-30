@@ -124,13 +124,15 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 
 ## サイトを上げる（アップデート）
 
-使い方の正本は `EvoSetup`・`EvoMigrator` の docblock と `assets/docs/migrations.md`。
+使い方の正本は `EvoSetup`・`EvoMigrator`・`EvoReleaseSource`・`EvoUpdateCheck` の docblock と `assets/docs/migrations.md`・`online-update.md`。
 
 | やりたいこと | 使うもの | 違い・注意 |
 | --- | --- | --- |
 | 既存のサイトを今のコードに合わせる（マイグレーションから後片付けまで） | `(new EvoSetup($log))->upgrade($options)` | 手順の並びはここだけ。Web のアップデーターと CLI の `migrate` が呼ぶ。画面に出さず、出来事の配列を返す。手順を別の場所に書き写さない |
 | アップデート待ちか | `(new EvoMigrator())->updatePending()`（管理画面は `manager()->isUpdatePending()`） | 未適用のマイグレーションがある、または `settings_version` が本体のバージョンと違う。`hasPending()` は未適用のマイグレーションだけ |
 | 未適用のマイグレーションだけを流す | `(new EvoMigrator())->run()` | 残りの手順（表の作成・イベント名・要素など）は行わない。サイトを上げるときは `upgrade()` を使う |
+| GitHub のリリースを取得して、取るものを選ぶ | `EvoReleaseSource::releases()`・`pick()`・`newestOfOtherSeries()`・`get()` | 系列の判定もここ（`series()`）。失敗は `RuntimeException` |
+| 新しいバージョンがあるか | `(new EvoUpdateCheck())->notice(EvoMigrator::codeVersion())` | 記録を読むだけで通信しない。取りに行くのは `run()`（`ONLINE_UPDATE` と間隔に従う） |
 
 ## 値を加工する
 

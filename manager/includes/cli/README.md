@@ -42,6 +42,7 @@ php evo.php make:command cache:clear
 php evo.php install --admin-user=admin --admin-email=admin@example.com --base-url=/
 php evo.php install --check --admin-user=admin --admin-email=admin@example.com
 php evo.php install --help
+php evo.php update:check
 php evo.php system:upgrade --help
 php evo.php migrate
 php evo.php migrate --base-url=/sub/
@@ -208,6 +209,13 @@ php evo.php make:migration add_example_column
   - ほかの変換（Web の変換の段や、別の `migrate --convert-innodb`）が動いていると、`Another conversion to InnoDB is running ...` と表示して終了コード 1 で止まります。済んでからやり直してください。
   - 変換に失敗すると、`Failed to convert <表> to InnoDB: <エラー>` と原因ごとの直し方を標準エラーに表示して終了コード 1 で止まり、マイグレーションは流しません。それまでに済んだ表は InnoDB のまま残り、失敗した表は元のままです。原因を直して `php evo.php migrate --convert-innodb` をやり直すと、残りの表から続きます。
   - 変換した表は、システムログ（出どころ `Upgrade`）に `Converted table to InnoDB`、失敗は `Failed to convert table to InnoDB` で残ります。
+
+`update:check` は、新しいバージョンが公開されているかを GitHub で確かめます（サイトのファイルと DB は変えません）。
+- 新しいものがあれば `New version: 1.4.1 (now 1.4.0)` とリリースノートの URL、なければ `Already up to date: ...` を表示します。別の系列に新しいものがあれば `Newer series: ...` を足します。どれも終了コード 0 です。
+- 結果は `temp/update_check.json` に残り、ダッシュボードの知らせに使います。ダッシュボードからの確認は 24 時間に 1 回までですが、このコマンドは毎回確かめます。
+- `ONLINE_UPDATE=off`・知らない値・ほかの確認の実行中・取得の失敗は、理由を標準エラーに出して終了コード 1 です（`assets/docs/online-update.md` の「新しいバージョンの知らせ」）。
+- 通信できるのは、`allow_url_fopen` と https のストリーム、または curl がある環境です。
+- ウェブサーバーと同じユーザーで実行してください（`manager/` の持ち主と違うと止まります）。
 
 `system:upgrade` は、リリースの取得からファイルの差し替え、`migrate` まで、本体のアップデートを 1 回で終えます。このコマンドを含む版（1.4 以降）が入ったサイトから使えます（1.3 系以前のサイトは、手で 1.4 へ上げてください）。手順の位置づけは [`assets/docs/migrations.md`](../../../assets/docs/migrations.md) の「利用者がアップデートするとき」です。
 - 使い方: `php evo.php system:upgrade [--tag=<tag> | --zip=<path>] [--yes] [--driver=mysqldump|php] [--convert-utf8mb4|--skip-utf8mb4] [--convert-innodb] [--base-url=<path>] [--backup-zip]`。`--help` で、使い方と差し替えの対象を表示します。`migrate` と同じく、ウェブサーバーと同じユーザーで実行してください（`manager/` の持ち主と違うと止まります）。
