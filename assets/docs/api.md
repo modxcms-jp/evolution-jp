@@ -44,11 +44,14 @@
 | ルートが無い | 404 | `route_not_found` |
 | ルートはあるが、メソッドが違う（`Allow` ヘッダーに使えるメソッドを入れる） | 405 | `method_not_allowed` |
 | 処理の中で例外・PHP の警告・SQL の失敗が起きた（内容はシステムログに残し、応答には出さない） | 500 | `internal_error` |
+| プラグインなどが `exit` や Fatal error で、応答を返さずに終わった。キャッシュを書けずに終わったときも同じ（システムログに残す） | 500 | `internal_error` |
+| プラグインなどが画面の警告（`webAlertAndQuit()`・`alert()->dumpError()`）で止めた。`message` は警告の文 | 422 | `rejected` |
 
 - `HEAD` は `GET` のルートが応え、本文を返さない
 - `OPTIONS` は 204 と `Allow` ヘッダーを返す
 - アップデート待ちのあいだは、公開側のページと同じ 503（HTML）を返す
-- 本体がエラーで止まるとき（`messageQuit()`）の応答は、`api.php` が `DocumentParser::$errorResponder` に入れた処理が出す。その前（`index.php` の起動の途中）に止まると、HTML の応答になる
+- 本体がエラーで止まるとき（`messageQuit()`）の応答は `DocumentParser::$errorResponder`、画面の警告で止まるときの応答は `DocumentParser::$alertResponder` に、`api.php` が入れた処理が出す。`exit` と Fatal error は、`api.php` の shutdown 関数が 500 にする。その前（`index.php` の起動の途中）に止まると、HTML の応答になる
+- 500 と 422 は、書き込みが済んだあとに起きることもある。読み直して確かめる
 
 ## 認証
 
@@ -161,7 +164,7 @@ curl -H "X-Api-Token: <値>" https://example.com/api/v1/me
 - ウェブリンクの `url` は、外部の URL を指すものはその URL、リソースを指すものはウェブリンク自身の URL（開くと転送される。フレンドリー URL が無効なサイトでは、指す先の URL）
 - 本文とテンプレート変数の相対パス（`assets/images/…`・`/news/`）は、サイトの URL を基準に直して使う
 - 文字列はタグを展開しただけの値なので、HTML に出すときは、使う側がエスケープする
-- スニペットが転送や `exit` をすると、JSON でなくその応答が返る
+- スニペットが転送や `exit` をすると、500（`internal_error`）になる
 
 ### 応答の例
 
@@ -209,7 +212,7 @@ curl -H "X-Api-Token: <値>" https://example.com/api/v1/me
 
 ## 管理画面のユーザーとしてリソースを読む
 
-トークンを発行したユーザーが管理画面で開けるリソースを、保存されている値のまま返す。非公開・予約中・閲覧を制限したリソースも読める。認証が要り、書き込むルートは無い。
+トークンを発行したユーザーが管理画面で開けるリソースを、保存されている値のまま返す。非公開・予約中・閲覧を制限したリソースも読める。認証が要る。公開・非公開・削除・復元は、下の「リソースの状態を変える」。作成と更新のルートは無い。
 
 | ルート | 返すもの |
 | --- | --- |
@@ -269,6 +272,46 @@ curl -H "X-Api-Token: <値>" https://example.com/api/v1/manager/documents/31
 
 応答は `Cache-Control: no-store` で、`Access-Control-Allow-Origin` を付けない（トークンをブラウザーの JavaScript に置かない）。
 
+## リソースの状態を変える
+
+管理画面の公開・非公開・削除・ゴミ箱から戻す操作と同じことをする。権限も管理画面の操作と同じで、認証が要る。本文は送らない。
+
+| ルート | 操作 | ロールの権限 |
+| --- | --- | --- |
+| `POST /api/v1/manager/documents/{id}/publish` | 公開する | `save_document`・`publish_document` |
+| `POST /api/v1/manager/documents/{id}/unpublish` | 非公開にする | `save_document`・`publish_document` |
+| `DELETE /api/v1/manager/documents/{id}` | ゴミ箱へ移す | `delete_document` |
+| `POST /api/v1/manager/documents/{id}/restore` | ゴミ箱から戻す | `delete_document` |
+
+```bash
+curl -X POST -H "X-Api-Token: <値>" https://example.com/api/v1/manager/documents/31/publish
+curl -X DELETE -H "X-Api-Token: <値>" "https://example.com/api/v1/manager/documents/12?with_children=1"
+```
+
+- 文書グループ・許可するリソースの外のリソースは 403。`view_unpublished` が無いユーザーが公開できるのは、自分が公開したことのあるリソース（`publishedby` が自分）だけ
+- 子のあるリソースの削除は 409（`has_children`）。`?with_children=1` を付けると子孫ごとゴミ箱へ移す（`0` と省略は同じ）。子がゴミ箱の中にしか無ければ、付けなくても移せる
+- 一緒に動く子孫（復元では、ゴミ箱にある先祖も）に操作できないものがあれば 403 で、何も変えない
+- 公開中のリソースの公開と、非公開のリソースの非公開は、何も変えずに 200 を返す（`OnDocPublished`・`OnDocUnPublished` も出ない。公開の予約は残る）
+- 管理操作ログに、管理画面の同じ操作の番号で残し、文の終わりに「 (API)」を付ける
+
+### 応答
+
+公開と非公開は、終わったあとの 1 件を返す（項目は `GET` の 1 件と同じ）。そのユーザーが開けないリソース（`view_document` が無いときなど）は `{"id": 12}` だけを返す。削除は `{"id": 12, "trashed": [12, 13]}`、復元は `{"id": 12, "restored": [12, 13]}`。
+
+### エラー
+
+401・403・404 は `GET` と同じ。ほかに次を返す。`message` は、管理画面の警告と同じ文（サイトの言語）のことがある。
+
+| ステータス | `code` | 状況 |
+| --- | --- | --- |
+| 400 | `invalid_parameter` | `with_children` が `0`・`1` でない |
+| 409 | `document_deleted` | 公開・非公開・削除の対象がゴミ箱にある |
+| 409 | `document_not_deleted` | 復元の対象がゴミ箱に無い |
+| 409 | `protected_page` | サイトのトップなど、設定で使っているページ（子孫にある場合も） |
+| 409 | `linked_document` | 本文の `[~ID~]` でリンクされているので削除できない |
+| 409 | `has_children` | 子があり、`with_children=1` が無い |
+| 422 | `rejected` | プラグインが止めた |
+
 ## ルートの足し方
 
 本体のルートは `manager/includes/api_routes.inc.php` に書く。振り分けは `EvoApiRouter`（`manager/includes/api_router.class.inc.php`）が行う。
@@ -282,7 +325,7 @@ $router->add('GET', '/evo/v1/items/{id}', static function (array $params): array
 - `{id}` は「/」を含まない 1 区切りに合い、URL デコードした文字列で渡る。型の確かめと DB に渡す前の安全化は、処理の側で行う。「/」を含む値は、多くのサーバーが URL の中の `%2F` を断るので、パスでなくクエリで受け取る
 - 先に登録したルートから順に見る。`/items/latest` のような決まった名前は、`/items/{id}` より先に登録する
 - 同じメソッドとパスを 2 度登録すると、例外になる
-- 処理は `EvoApiRouter::respond()` か `EvoApiRouter::error()` の戻り値を返す。`echo` や `exit` をしない
+- 処理は `EvoApiRouter::respond()` か `EvoApiRouter::error()` の戻り値を返す。`echo` や `exit` をしない（`exit` で終わった要求は 500 になる）
 - 認証が必要なルートは `add()` の代わりに `addAuthenticated()` で足す（引数は同じ）。`add()` で足したルートは、公開してよい情報だけを返す
 - 認証は「誰か」を確かめるだけ。操作の権限は、処理の中で `manager()->can()` などで確かめ、無ければ `EvoApiRouter::error(403, 'forbidden', …)` を返す。文書を扱う処理は、文書ごとの範囲（`manager()->isDocumentInScope()` など。`assets/docs/permissions.md`）も確かめる
 - 認証した要求では CSRF の確かめは要らない（cookie で認証しないため）。`$_SESSION` に書いた値は次の要求に残らない

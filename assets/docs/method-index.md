@@ -56,7 +56,7 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | やりたいこと | 使うもの | 詳しくは |
 | --- | --- | --- |
 | 作る・更新する | `create()`・`update()`（TV は `saveTV()`） | 各 docblock |
-| ゴミ箱へ移す・戻す | `trashCheck()` → `trash()`、`restoreCheck()` → `restore()` | `assets/docs/deprecations.md` の「DocAPI の delete()」 |
+| ゴミ箱へ移す・戻す | `trashCheck()` → `trash()`、`restoreCheck()` → `restore()`（`*Check()` の `code` は、止める理由の種類） | `assets/docs/deprecations.md` の「DocAPI の delete()」 |
 | 移動する（親を変える） | `manager()->moveDenial()`（移せるか）→ `moveAliasConflicts()`（エイリアスの重なり）→ `move()`。知らせと「元に戻す」は `EvoDocumentUndo::noticeMoved()` | `assets/docs/manager-notice.md` の「元に戻す（リソースの移動・削除）」 |
 | 同じ親の中で並べ替える（`menuindex`） | `placeBeside($id, $refId, $after)`（隣の文書の前か後ろへ。必要な兄弟だけ番号をずらす）。番号の計算だけなら `EvoSiblingOrder::plan()` | docblock・`assets/docs/manager-shell.md` のドラッグの項 |
 | 名前（題名・メニュータイトル・エイリアスのどれか 1 つ）だけを変えて保存する | `rename($id, $field, $value)`。イベントとキャッシュの消去まで行う | docblock・`assets/docs/manager-shell.md` の「名前の変更」 |

@@ -121,6 +121,14 @@ if ($modx->event->name === 'OnManagerNodeRender') {
 - `OnDocFormSave`: `mode`（`upd`）・`id`
 - 編集画面のフォームは送られないので、`$_POST` に本文や TV の値はない。値は `doc_vars`・`tv_vars` から読む
 
+## API からの公開・非公開・削除・復元で動くイベント
+
+`POST …/publish`・`…/unpublish`・`…/restore` と `DELETE /api/v1/manager/documents/{id}`（`api.md`）は、管理画面の操作（a=61・62・63・6）と同じ DocAPI の処理を通り、同じイベントを同じ引数で呼ぶ（`OnBeforeDocFormDelete`・`OnDocFormDelete`・`OnBeforeDocFormUnDelete`・`OnDocFormUnDelete`・`OnDocPublished`・`OnDocUnPublished` と、キャッシュの作り直しのイベント）。`OnManagerPageInit` などの画面のイベントは出ない。
+
+- リクエストの値（`$_GET['id']` など）に文書の ID は無い。イベントの引数から読む
+- `webAlertAndQuit()`・`alert()->dumpError()` で止めると、警告の文を持つ 422（`rejected`）になる。`exit` は 500
+- `OnDocFormDelete`・`OnDocPublished` のように書き込みのあとのイベントで止めると、変更は残る（管理画面と同じ）
+
 ## プラグインが失敗したとき
 
 - 管理画面（ログイン後）: エラーの画面（`messageQuit()` の画面、捕まえられなかった例外、Fatal の後の表示）に、セーフモードのボタンが出る（プラグインの権限のある人だけ。`manager_safe_mode_button_html()`）。プラグインの権限が無い人には、詳細の代わりに「管理者に連絡」の案内（日時・エラーの番号 = システムログの trace_id・開いた画面と、管理画面のトップへの通常のリンク、「ログアウト」のボタン）だけを出す（`manager_error_guide_html()`）。権限の無い人には、`manager/index.php` の要求では PHP の標準のエラー表示（パス入り）も出さない（`manager_sync_error_display()` が `display_errors` を切る）。ボタンは `<form>` を出さず、押したときに body 直下へフォームを作って送る（`manager_error_post_button_html()`。編集画面のフォームの途中に出ても入れ子にならず、保存が動かない）。案内のログアウトは、その要求だけプラグインを止める（ログイン中の要求に限る。`manager_is_logout_without_plugins_request()`。`OnGetConfig`・`OnBeforeManagerLogout`・`OnManagerLogout` も動かない）。セーフモードの間は、その人の管理画面の要求でプラグインを動かさない。セーフモードは `manager/index.php` の `getSettings()` より前に効くので、`OnGetConfig` のプラグインも止まる（`manager_sync_safe_mode()`）。アップデート待ちのときも、セーフモードに入ればアップデーターへ進める。
