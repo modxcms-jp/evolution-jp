@@ -334,7 +334,8 @@ manifest.json を読めない（`manifest_error`）ことの知らせは、タ�
 
     $installer = new EvoElementInstaller();
     foreach ($installer->plan($installer->catalog(), $isUpgrade) as $item) {
-        // same（版が同じ）・user_disabled（利用者が無効にしたプラグイン）・user_trashed（ゴミ箱にある）は入れない
+        // same（版が同じ）・user_disabled（利用者が無効にしたプラグイン）・user_trashed（ゴミ箱にある）・
+        // user_modified（本体がサイトで手直しされている）は入れない
         if (!in_array($item['status'], ['new', 'update'], true)) {
             continue;
         }
@@ -360,6 +361,7 @@ manifest.json を読めない（`manifest_error`）ことの知らせは、タ�
 - アップデートでは、`upgrade` が偽の要素を返さない。DB に行が無ければ `new`（同じ種類・名前がゴミ箱にあれば `user_trashed`）、`version` の列と今の版が同じなら `same`、違う・どちらかの版が無いなら `update`
 - プラグインは有効な行だけを比べる。同名の有効な行が 2 つ以上ある・旧名の有効な行があるときは、版が同じでも `update`。有効な行が無く無効な同名の行だけがあれば `user_disabled`（利用者が無効にしたもの）。有効な行が無く、有効なまま削除したものがゴミ箱にあれば、無効な同名の行（入れ直しで残った控え）があっても `user_trashed`
 - ゴミ箱の表がまだ無いサイト（初めて 1.4 に上げるとき。見立ては表を作る前に行う）は、`user_trashed` にならない
+- `update` になる同梱の要素で、DB の本体が手直しされたものは `user_modified`（下の「手直しの見分け」）。同名の有効なプラグインが 2 つ以上ある・旧名の有効なプラグインがあるときは `update` のまま（`install()` が前の行を控えに残す）
 
 `install($manifest, $options)`（1 つを登録・更新する。同名の行があるかは、ここで DB を見て決める）:
 
@@ -373,9 +375,19 @@ manifest.json を読めない（`manifest_error`）ことの知らせは、タ�
 - チャンクは、同名の行があるとき、`upgrade` が真なら書き換え、偽なら元の行に触れずに「名前-本体の版」の名前の別の行を入れる（アップデーターは `upgrade` が偽の要素を `plan()` で外すので、ここには来ない）
 - カテゴリーは、同名の行が無いときだけ manifest.json の名前で決める（`newRowCategory()`。名前の行が無ければ作る）。同名の行を上書きするときは触れず、カテゴリーの名前を変えた・要素を別のカテゴリーへ移したサイトでも、アップデートで戻らず、古い名前のカテゴリーが作り直されない。プラグインの入れ直しは前の行から引き継ぐ。`upgrade` が偽のチャンクの別の行は、元の行と同じカテゴリーに置く
 
-Web のインストーラー（`install/`）は、`install/setup.info.php` で `EvoSetup::elementPlan()`（`catalog()` と `plan()` を呼び、`same` を除く）の見立てを作り、オプション画面（`install/actions/options.php`）に並べる。オプション画面には、名前・版・説明を出す。チェックボックスの値は要素の名前で、種類ごとの欄（`template[]`・`tmplvar[]`・`chunk[]`・`module[]`・`plugin[]`・`snippet[]`）で送る。`user_disabled` のプラグインは、チェックを外した状態で「このサイトでは無効にしてあります」を、`user_trashed` の要素は同じくチェックを外した状態で「ゴミ箱にあります」を添えて出す。実行の段は、`EvoElementInstaller::isSelected()` で選ばれた要素（名前で選んだもの、サンプルを入れるときの `sample` の要素、新規インストールの `base` の要素。アップデートでは選んだものだけ）を、`EvoSetup::installElements()` が種類の順に `install()` へ渡す（新規インストールは `EvoSetup::install()`、アップデートは `EvoSetup::upgrade()` の中で）。CLI の `php evo.php migrate` も同じ `upgrade()` を呼び、オプション画面の初めのチェックと同じ要素（`EvoSetup::selectedByDefault()`。`user_disabled` のプラグインと `user_trashed` の要素は入れない）を入れ直す。ゴミ箱にあるので入れなかった要素は、名前を出力する。本体のファイルが無い要素はその要素だけ飛ばして結果に理由を出し（エラーの数には入れない）、DB の書き込みに失敗したらエラーとして数えて、その種類の残りを入れない。
+Web のインストーラー（`install/`）は、`install/setup.info.php` で `EvoSetup::elementPlan()`（`catalog()` と `plan()` を呼び、`same` を除く）の見立てを作り、オプション画面（`install/actions/options.php`）に並べる。オプション画面には、名前・版・説明を出す。チェックボックスの値は要素の名前で、種類ごとの欄（`template[]`・`tmplvar[]`・`chunk[]`・`module[]`・`plugin[]`・`snippet[]`）で送る。`user_disabled` のプラグインは、チェックを外した状態で「このサイトでは無効にしてあります」を、`user_trashed` の要素は同じくチェックを外した状態で「ゴミ箱にあります」を、`user_modified` の要素は「このサイトで手直しされています」を添えて出す。チェックすれば同梱のものに替わる。実行の段は、`EvoElementInstaller::isSelected()` で選ばれた要素（名前で選んだもの、サンプルを入れるときの `sample` の要素、新規インストールの `base` の要素。アップデートでは選んだものだけ）を、`EvoSetup::installElements()` が種類の順に `install()` へ渡す（新規インストールは `EvoSetup::install()`、アップデートは `EvoSetup::upgrade()` の中で）。CLI の `php evo.php migrate` も同じ `upgrade()` を呼び、オプション画面の初めのチェックと同じ要素（`EvoSetup::selectedByDefault()`。`user_disabled` のプラグインと `user_trashed`・`user_modified` の要素は入れない）を入れ直す。ゴミ箱にあるので入れなかった要素と、手直しされているので入れなかった要素は、名前を出力する。手直しされているので入れなかった要素は、Web の結果の画面にも名前を出す。本体のファイルが無い要素はその要素だけ飛ばして結果に理由を出し（エラーの数には入れない）、DB の書き込みに失敗したらエラーとして数えて、その種類の残りを入れない。
 
 選ばれた `user_trashed` の要素は、`EvoSetup::installElements()` が、入れる直前に 1 件ずつゴミ箱から戻す（`EvoElementTrash::restore()`。DB の書き込みの失敗でその種類の残りを入れないとき、残りはゴミ箱に残る）。そのあと、ある行の更新と同じように入れる（プラグインは、戻した行を無効の控えにして新しい行を入れる。無効にして削除した行からも、設定値・カテゴリー・実行順を引き継ぐ）。戻すのは、同じ名前のうち新しく削除した 1 件で、プラグインは有効なまま削除した行を優先する（`EvoElementTrash::find()`）。戻せないもの（ID が使われている、親のテンプレートがゴミ箱にあるなど）は入れずに理由を結果に出し、エラーの数には入れない。理由の文は言語キーで引くので、`install/langs/` にも同じキーを持つ。
+
+### 手直しの見分け
+
+`EvoElementBody`（`manager/includes/element_body.class.inc.php`）の 1 か所で決める。インストーラーの見立て、編集画面の「本体」の行、CI の検査が使う。
+
+- 対象（`isBundled()`）: `name` が `modxcms-jp/` で始まり、`file` を持つスニペット・プラグイン・モジュール。ほかの要素は手直しを見ず、版だけで決める
+- 指紋（`fingerprint()`）: 本体を PHP の字句に分け、開始タグ・空白・コメント・DocBlock を除いた並びの SHA-1。改行の種類とコメントだけの違いは同じとみなす
+- 判定（`state()`）: 今の同梱の本体と同じ（`current`）、過去のバージョンの本体と同じ（`past`）、どちらとも違う＝手直し（`modified`）。手直しでないかは `isBundledBody()`
+- 過去の本体の指紋は `manager/includes/setup/bundled_element_bodies.php`。`release-*` タグから `php .github/scripts/bundled-element-bodies.php` で作る生成物で、手で書き換えない
+- 編集画面の「設定」タブは、同梱の要素のとき「本体」の行に判定を出す
 
 ## 検証とクラス
 
