@@ -370,7 +370,6 @@ if (function_exists('pcntl_signal')) {
         pcntl_signal($signal, SIG_IGN);
     }
 }
-cli_out('Replacing the files. Do not stop the command until it finishes.');
 try {
     $upgrade->swap('cli_out');
 } catch (Throwable $e) {

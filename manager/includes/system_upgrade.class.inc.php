@@ -29,7 +29,8 @@ final class EvoUpgradeStop extends RuntimeException
 /**
  * system:upgrade の手順。1 回のアップデートの状態（作業用のディレクトリ・ジャーナル・新旧のバージョン）を持つ。
  * checkSite() → lock() → chooseRelease() か useZip() → fetch() → extract() → prepare() → openBackup() → swap() の順に呼ぶ。
- * 失敗は例外で返し、出力・入力・終了はしない。差し替えの途中で終わったときに戻すのは、呼ぶ側が state() を見て行う
+ * 失敗は例外で返し、出力・入力・終了はしない。差し替えの途中で終わったときに戻すのは、呼ぶ側が state() を見て行う。
+ * extract()・prepare()・swap() は chmod()・scandir() の戻り値を見ないので、呼ぶ側が警告を例外に変えてから呼ぶ
  */
 final class EvoSystemUpgrade
 {
@@ -442,6 +443,7 @@ final class EvoSystemUpgrade
     public function swap(callable $progress): void
     {
         $this->state = 'swapping';
+        $progress('Replacing the files. Do not stop the command until it finishes.');
         $base = $this->base;
         $packageDir = $this->packageDir();
         $backupDir = $this->backupDir();
@@ -533,7 +535,7 @@ final class EvoSystemUpgrade
         return $this->workDir;
     }
 
-    public function backupDir(): string
+    private function backupDir(): string
     {
         return $this->workDir . '/backup';
     }
