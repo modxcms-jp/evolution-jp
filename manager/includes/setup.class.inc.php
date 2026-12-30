@@ -103,11 +103,12 @@ final class EvoSetup
 
     /**
      * オプション画面の初めのチェックと、選択を渡さないときの upgrade() が入れる要素か。
-     * 利用者が無効にしたプラグイン（user_disabled）と、ゴミ箱にある要素（user_trashed）は入れない
+     * 利用者が無効にしたプラグイン（user_disabled）と、ゴミ箱にある要素（user_trashed）と、本体がサイトで手直し
+     * された要素（user_modified）は入れない
      */
     public static function selectedByDefault(array $item): bool
     {
-        return !in_array($item['status'], ['user_disabled', 'user_trashed'], true);
+        return !in_array($item['status'], ['user_disabled', 'user_trashed', 'user_modified'], true);
     }
 
     /**
@@ -288,6 +289,7 @@ final class EvoSetup
      *     not_restored（ゴミ箱から戻せないので入れなかった。message は理由の文。エラーには数えない）
      *     restored はゴミ箱から戻したか、notes は戻したときに戻らなかったものの文（どちらもエスケープ前）
      * - trashed: ゴミ箱にあり、選ばれなかったので入れなかった要素（type・name）
+     * - modified: 本体がサイトで手直しされていて、選ばれなかったので入れなかった要素（type・name）
      * - failures: DB の書き込みに失敗した種類の数（1 つでもあれば、出来事の status は failed）
      *
      * @param array $plan elementPlan() の戻り値
@@ -308,19 +310,25 @@ final class EvoSetup
         }
         $selected = [];
         $trashed = [];
+        $modified = [];
         foreach ($plan as $item) {
             if ($isSelected($item)) {
                 $selected[$item['manifest']->type()][] = $item;
             } elseif ($item['status'] === 'user_trashed') {
                 $trashed[] = ['type' => $item['manifest']->type(), 'name' => $item['manifest']->elementName()];
+            } elseif ($item['status'] === 'user_modified') {
+                $modified[] = ['type' => $item['manifest']->type(), 'name' => $item['manifest']->elementName()];
             }
         }
         if ($trashed) {
             $this->log('Elements in the trash were not installed', ['elements' => $trashed]);
         }
+        if ($modified) {
+            $this->log('Elements modified on this site were not overwritten', ['elements' => $modified]);
+        }
 
         $failures = 0;
-        $data = ['types' => [], 'trashed' => $trashed];
+        $data = ['types' => [], 'trashed' => $trashed, 'modified' => $modified];
         foreach (EvoElementInstaller::TYPES as $type) {
             if (empty($selected[$type]) && empty($types[$type]['skipped'])) {
                 continue;

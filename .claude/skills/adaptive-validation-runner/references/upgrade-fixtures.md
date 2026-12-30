@@ -28,7 +28,7 @@
 | `migrate` | 作業ツリーのランナーだけを流す（CLI の `php evo.php migrate` の確かめと、`EvoSetup::upgrade()` のほかの手順は通さない）。アプリのコンテナで `manager/includes/cli/bootstrap.php` を読み込んでから `(new EvoMigrator())->run()` を呼ぶ。適用した ID を `Applied <ID>` で 1 行ずつ出し、失敗は ID とエラーを出して終了コード 1。キャッシュは消さない |
 | `record-migrations <tag>` | `release-<tag>` の `manager/includes/migrations/` のファイルを、マイグレーションの記録の表に「適用済み」として入れる（表は `EvoMigrator::ensureTable()` で作る）。1.3.0J 以降のサイト（baseline を通して記録した DB）の再現に使う（記録が無いと、`php evo.php migrate` は 1.2 系以前の DB と同じく baseline から流す）。そのタグにランナー（`migrator.class.inc.php`）が無ければ（1.2 系以前）、何も記録せず終了コード 2。ランナーがあるのにファイルが 0 本なら失敗 |
 | `verify-utf8mb4 <label>` | `php evo.php migrate --convert-utf8mb4` のあとを確かめる。接頭辞つきの表と文字列の列に `utf8mb4_general_ci` 以外が 0 件、`config.inc.php` の `database_connection_charset` が `utf8mb4`。落ちた確認は `::error::<label>: ...`、1 つでも落ちれば終了コード 1 |
-| `verify-upgrade <label>` | `php evo.php migrate` のあとを確かめる。`settings_version` が `version.inc.php` の版、`manager_login_log` の表がある、同梱のプラグイン（無効でない行）・スニペット・モジュールの版が `assets/` の `manifest.json` と同じ、`system_eventnames` が `manager/includes/setup/system_eventnames.sql` と同じ、公開側のトップが 200。落ちた確認は `::error::<label>: <確認の名前>` で出し、1 つでも落ちれば終了コード 1 |
+| `verify-upgrade <label>` | `php evo.php migrate` のあとを確かめる。`settings_version` が `version.inc.php` の版、`manager_login_log` の表がある、同梱のプラグイン（無効でない行）・スニペット・モジュールの版が `assets/` の `manifest.json` と同じ（本体を手直しした `TopicPath` は元のまま）、WebLogin の空だった文字が未設定で、変えた値が残っている、`system_eventnames` が `manager/includes/setup/system_eventnames.sql` と同じ、公開側のトップが 200。落ちた確認は `::error::<label>: <確認の名前>` で出し、1 つでも落ちれば終了コード 1 |
 | `overlay <ref>` | app コンテナがマウントしている作業ツリー（古い版を入れたもの）に、`<ref>` を配布 zip と同じ形（`git archive`）で上書きする。新しい版に無いファイルは消さない（利用者が zip を上書きで展開するのと同じ）。今いる作業ツリーがマウントされていれば止まる（作業中の変更を消さないため）。上書きしたあと、OPcache が読み直すのを待つ。古い版のコードから上げるとき（「古い版のコードから上げる」）に使う |
 | `create-tables` | `manager/includes/setup/create_tables.sql` を、インストーラ（`EvoSqlParser`）と同じ置き換え（`{PREFIX}`、`{TABLE_OPTION}` を `CHARSET=utf8mb4 COLLATE utf8mb4_general_ci`）で流す。アップデーターの順（ランナー → `create_tables.sql`）を手で再現するときに使う |
 | `snapshot <out>` | 列と索引の定義を、1 行 1 項目の TSV に書く |
@@ -153,7 +153,9 @@ rm -rf temp/logs/system/*
 - テンプレート: `content` が NULL の 1 件
 - スニペット: プロパティに `&NULL=undefined;;` を含む 1 件
 - プラグイン: 有効な `Inherit Parent Template`（`&inheritTemplate=...From First Sibling`、`auto_template_logic` の行は無い）と `Bottom Button Bar`、ふつうの 1 件
-- スニペット `Ditto`（説明文の先頭に `<strong>1.0.0</strong>`。同梱の要素の更新の再現。`php evo.php migrate` が manifest の版へ上げる）
+- スニペット `Ditto`（説明文の先頭に `<strong>1.0.0</strong>`。同梱の要素の更新の再現。`php evo.php migrate` が manifest の版へ上げる。本体は同梱のものにする。違うと手直しとみなされ、上がらない）
+- スニペット `WebLogin`・`WebLoginCopy`（1.3 系までの雛形の、既定値の無い `logintext`・`logouttext`。空は未設定に戻り、変えた値は残る。`WebLogin` は版が古いので、マイグレーションのあとに入れ直される）
+- スニペット `TopicPath`（本体を手直ししたもの。アップデートで上書きされない）
 - イベント名: `system_eventnames` の ID 1 を旧い名前 `OnDocPublishedOld` にした 1 行（アップデーターが同梱の一覧の名前にそろえる）
 - ユーザー設定: `user_settings` の `csrf_token`、管理者（ID 1）の `manager_language`（`japanese-utf8`。マイグレーションが `ja` に移す）
 

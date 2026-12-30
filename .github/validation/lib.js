@@ -49,6 +49,15 @@ function sql(query) {
     ], { stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim();
 }
 
+// 検証用の利用者を SQL で直接作るときのパスワードのハッシュ。本体の保存と同じ password_hash() で作る（引用符を含まないので、SQL の '' に入れてよい）。
+// 平文はコマンドの引数に出さず、環境変数で渡す
+function passwordHash(password) {
+    return execFileSync('docker', [
+        'exec', '-e', 'EVO_HASH_INPUT', config.appContainer,
+        'php', '-r', 'echo password_hash(getenv("EVO_HASH_INPUT"), PASSWORD_DEFAULT);',
+    ], { env: { ...process.env, EVO_HASH_INPUT: password }, stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim();
+}
+
 // app コンテナでコマンドを実行する（作業ディレクトリは /var/www/html）
 function appExec(args) {
     return execFileSync('docker', ['exec', '-w', '/var/www/html', config.appContainer, ...args]).toString().trim();
@@ -343,6 +352,6 @@ async function latestMail(timeoutMs = 10000) {
 }
 
 module.exports = {
-    config, sleep, sql, dbClient, appExec, mountedRoot, newPage, waitForIdle, login, refreshCache, waitForCodeReload,
+    config, sleep, sql, passwordHash, dbClient, appExec, mountedRoot, newPage, waitForIdle, login, refreshCache, waitForCodeReload,
     recordFailure, flushFailures, reportNetworkChange, watchFetch, clickAlertOk, shellState, isSafeModeLogin, clearMail, latestMail,
 };

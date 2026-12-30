@@ -38,6 +38,7 @@
 - PHP の拡張: mbstring（必須）、pdo_mysql（必須）、gd（推奨。無いと、ログイン時の画像認証（CAPTCHA）など画像まわりの処理に制限があります。`php evo.php health:check` も確認します）、exif（推奨。無いと、ファイルピッカーのサムネイルと大きさに写真の向きを反映しません）
 - 管理画面を開くブラウザー: popover に対応した今のブラウザー（Chrome・Edge 114 以降、Firefox 125 以降、Safari 17 以降）
 - MySQL 互換データベース (MySQL 5.7 以上 / MariaDB など)。テーブルは InnoDB を使います（MyISAM のテーブルが残るサイトは、アップデーターが変換します）
+  - MySQL 9.x は 9.7 LTS で確かめています。MySQL 9.x につなぐときは PHP 7.4.4 以上が必要です（認証方式 `caching_sha2_password` のため）。ほかの DB では PHP 7.4 で使えます
 - アップデートできるのは 1.0.0J 以降のサイトです。それより古い DB（上流の古い Evolution など）からは、そのままではアップデートできません
 
 インストーラは、入口で mbstring と pdo_mysql の有無を確かめ、無ければ案内を出して止まります。続くインストール前の状態確認では、セッション、キャッシュ・`temp/`・`content/` の書き込み権限、`manager/includes/config.inc.php` を書き込めるかを確かめ、1 つでも失敗すると先へ進めません。接続した DB のバージョンも表示します。

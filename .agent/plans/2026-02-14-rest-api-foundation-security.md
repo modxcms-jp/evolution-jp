@@ -58,7 +58,7 @@ M1 は設定と応答だけで、DB は変えない。M2 はトークンの表�
 
 - Issue: #674
 - 順は GitHub の依存が正（親の #2060 は閉じた）
-- 前の段階: `.agent/plans/2026-02-14-api-router-foundation.md`（#671）
+- 前の段階: `.agent/plans/archive/2026-12-29-api-router-foundation.md`（#671）
 - M1 のブランチ（#671 の PR に積む。Issue に紐づけない）: feat/674-api-enable
 
 ## Interfaces and Dependencies
