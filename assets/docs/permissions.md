@@ -81,7 +81,7 @@
 
 古いサイト（インストールのときに `default_settings_custom.sql`（1.0.17J から配布）を使わなかった、またはそれより前に作ったサイト）では、id 2 が `Editor`、id 3 が `Publisher` のことがある。`Editor` の権限は投稿担当者と同じ。`Publisher` は、`Editor` に利用者・Web ユーザー・テンプレート・設定・バックアップなどを加えたもので、`access_permissions`・`web_access_permissions`・`save_role` は無い。
 
-アップグレードのとき、`user_roles` に権限の列が足されると、そのときの値は id 1 のロールにだけ 1 で入る（`manager/includes/migrations/00000000_baseline.php`）。id 1 が無ければ作る。`issue_api_token` は、足すマイグレーション（`20261230_120000_add_api_tokens.php`）が管理者のロールに 1 を入れる。
+アップグレードのとき、`user_roles` に権限の列が足されると、そのときの値は id 1 のロールにだけ 1 で入る（`manager/includes/migrations/00000000_baseline.php`）。id 1 が無ければ作る。例外は、`file_upload`・`file_edit`（今あるすべてのロールに 1）と `issue_api_token`（管理者のロールに 1）で、列を足すマイグレーションが値を入れる。
 
 ### 権限の読み方（hasPermission）
 
@@ -111,7 +111,7 @@
 - 管理者でない人は、管理者のロールを保存・削除・付与できず、その利用者を変更・削除できない。自分の持たない権限を含むロールだから（`canGrantRole()`。「権限を渡せる範囲」）。ユーザーの一覧には、管理者も出る
 - 管理者が 1 人もいなくなる変更は、管理者でも断る。ログインできる最後の管理者のロールの変更とブロック（`isLastAdminUser()`。`save_user.processor.php`）、最後の管理者のロールから管理者の権限を外す保存（`isLastAdminRole()`。`save_role.processor.php`）。ブロック中の管理者は数えない
 - 自分は削除できず、利用者のいるロールも削除できないので、削除では管理者がいなくならない
-- アップグレード（`manager/includes/migrations/00000000_baseline.php`）は、足した権限の列を ID 1 のロールにだけ 1 で入れ、ID 1 のロールが無ければ作り、メールの送信元が初期値（you@example.com）のままのときだけ、ID 1 のロールのユーザーのうち ID が最も小さい人のアドレスにする
+- アップグレード（`manager/includes/migrations/00000000_baseline.php`）は、このファイルが足した権限の列を ID 1 のロールにだけ 1 で入れ、ID 1 のロールが無ければ作り、メールの送信元が初期値（you@example.com）のままのときだけ、ID 1 のロールのユーザーのうち ID が最も小さい人のアドレスにする
 
 ## 管理側と Web 側の利用者・グループ
 

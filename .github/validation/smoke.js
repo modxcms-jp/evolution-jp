@@ -2962,9 +2962,9 @@ function updateRecord(tags) {
                 await target.goto(config.manager + 'index.php?a=2');
                 await waitForIdle(target);
             };
-            const post = async target => {
+            const post = async (target, action = 310) => {
                 const token = await target.locator('meta[name="csrf-token"]').getAttribute('content');
-                return target.request.post(config.manager + 'index.php?a=310', { form: { csrf_token: token } });
+                return target.request.post(config.manager + 'index.php?a=' + action, { form: { csrf_token: token } });
             };
             dropUser();
             sql(`INSERT INTO ${users} (id, username, password) VALUES (${userId}, 'smoke-update', '${passwordHash(config.adminPassword)}');
@@ -2977,6 +2977,12 @@ function updateRecord(tags) {
                 const response = await post(page);
                 const answer = response.ok() ? await response.json() : {};
                 const got = (await page.request.get(config.manager + 'index.php?a=310')).status();
+                const diagnoseLinks = await card(page).locator('a[href="index.php?a=311"]').count();
+                await page.goto(config.manager + 'index.php?a=311');
+                await waitForIdle(page);
+                const runButtons = await page.locator('[data-diagnosis-run]').count();
+                check('アップデート診断: 同じ系列の知らせから開け、始めるボタンがある', diagnoseLinks === 1 && runButtons === 1, JSON.stringify({ diagnoseLinks, runButtons }));
+                await open(page);
                 check('ダッシュボード: 新しいバージョンの知らせが、同じ系列と別の系列の 2 行で出る', shown.includes('1.4.99') && shown.includes('1.99.0') && links === 4
                     && answer.state === 'fresh' && answer.html.includes('1.4.99') && got === 405, JSON.stringify({ shown, links, answer, got }));
 
@@ -2998,8 +3004,9 @@ function updateRecord(tags) {
                 await open(other);
                 const otherCards = await card(other).count();
                 const denied = (await post(other)).status();
+                const diagnosisDenied = (await post(other, 312)).status();
                 await other.context().close();
-                check('ダッシュボード: 設定の権限が無い利用者には知らせを出さず、確認も断る', otherCards === 0 && denied === 403, JSON.stringify({ otherCards, denied }));
+                check('ダッシュボード: 設定の権限が無い利用者には知らせを出さず、確認も断る', otherCards === 0 && denied === 403 && diagnosisDenied === 403, JSON.stringify({ otherCards, denied, diagnosisDenied }));
             } finally {
                 updateRecord([]);
                 sql(`DELETE FROM ${userSettings} WHERE setting_name='dashboard_update_closed'`);
@@ -4601,7 +4608,7 @@ function updateRecord(tags) {
                 DELETE FROM ${t('site_plugins')} WHERE id=${limitedId}`);
             const rows = () => sql(`SELECT id, published, deleted, publishedby, editedby, editedon FROM ${t('site_content')}
                 WHERE id BETWEEN 98200 AND 98299 ORDER BY id`);
-            const state = id => sql(`SELECT published, deleted FROM ${t('site_content')} WHERE id=${id}`).replace('\t', ',');
+            const state = id => sql(`SELECT CONCAT(published, ',', deleted) FROM ${t('site_content')} WHERE id=${id}`);
             let token = {};
             const call = async (user, method, path) => {
                 const res = await fetch(`${config.base}/api/v1/manager/documents${path}`, { method, headers: { 'X-Api-Token': token[user] } });

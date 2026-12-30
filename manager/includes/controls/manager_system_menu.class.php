@@ -38,6 +38,7 @@ class ManagerSystemMenu
                     'data-evo-confirm-title' => lang('remove_locks'),
                 ]),
                 'edit_settings' => self::item(lang('system_settings'), 17, evo()->hasPermission('settings')),
+                'update_diagnosis' => self::item(lang('update_diagnosis'), 311, evo()->hasPermission('settings')),
             ]],
             ['label' => lang('reports'), 'items' => [
                 'eventlog_viewer' => self::item(lang('system_log'), 114, evo()->hasPermission('view_eventlog')),

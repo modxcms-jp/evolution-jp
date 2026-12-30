@@ -2,6 +2,11 @@
 
 require_once __DIR__ . '/version_requirement.class.inc.php';
 
+/** 取得したものを、ファイルへ書けなかった */
+final class EvoReleaseWriteFailure extends RuntimeException
+{
+}
+
 /**
  * GitHub のリリースの一覧の取得と、取るリリースの選び方。system:upgrade と新しいバージョンの知らせが使う。
  * GitHub に届く値に、サイトの URL やバージョンを入れない
@@ -93,7 +98,8 @@ final class EvoReleaseSource
     /**
      * GET する。$saveTo があればファイルへ直接書き（メモリに載せない）、無ければ本文を返す。
      * allow_url_fopen と https のストリームが使えなければ curl で取る。
-     * 状態が 200 でなければ、状態の行と本文の先頭 200 文字を添えて RuntimeException を投げる
+     * 状態が 200 でなければ、状態の行と本文の先頭 200 文字を添えて RuntimeException を投げる（例外の番号は状態の番号）。
+     * $saveTo へ書けなければ EvoReleaseWriteFailure
      */
     public static function get(string $url, ?string $saveTo = null, int $timeout = 60): string
     {
@@ -106,12 +112,12 @@ final class EvoReleaseSource
         throw new RuntimeException('Cannot connect over https: neither allow_url_fopen with the https stream (openssl) nor curl is available.');
     }
 
-    /** リリースの一覧（新しい順の 100 件） */
+    /** リリースの一覧（新しい順の 100 件）。応答を読めなければ UnexpectedValueException */
     public static function releases(int $timeout = 60): array
     {
         $releases = json_decode(self::get(self::API_URL . 'releases?per_page=100', null, $timeout), true);
         if (!is_array($releases)) {
-            throw new RuntimeException('Unexpected response from GitHub (releases).');
+            throw new UnexpectedValueException('Unexpected response from GitHub (releases).');
         }
         return $releases;
     }
@@ -157,17 +163,35 @@ final class EvoReleaseSource
             fclose($stream);
             return (string) $body;
         }
-        $out = fopen($saveTo, 'wb');
-        if ($out === false) {
-            fclose($stream);
-            throw new RuntimeException("Could not write {$saveTo}");
+        $out = self::openForWrite($saveTo);
+        try {
+            $copied = stream_copy_to_stream($stream, $out);
+        } catch (ErrorException $e) {
+            // 呼ぶ側が警告を例外に変えているとき。読み込みの失敗はそのまま投げ、書き込みの失敗だけを分ける
+            if (stripos($e->getMessage(), 'write of') === false) {
+                throw $e;
+            }
+            throw new EvoReleaseWriteFailure($e->getMessage(), 0, $e);
         }
-        $copied = stream_copy_to_stream($stream, $out);
         fclose($stream);
         if (!fclose($out) || $copied === false) {
-            throw new RuntimeException("Could not write {$saveTo}");
+            throw new EvoReleaseWriteFailure("Could not write {$saveTo}");
         }
         return '';
+    }
+
+    /** @return resource */
+    private static function openForWrite(string $path)
+    {
+        try {
+            $out = fopen($path, 'wb');
+        } catch (ErrorException $e) {
+            throw new EvoReleaseWriteFailure($e->getMessage(), 0, $e);
+        }
+        if ($out === false) {
+            throw new EvoReleaseWriteFailure("Could not write {$path}");
+        }
+        return $out;
     }
 
     private static function getByCurl(string $url, ?string $saveTo, int $timeout): string
@@ -195,17 +219,18 @@ final class EvoReleaseSource
         if ($saveTo === null) {
             curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
         } else {
-            $out = fopen($saveTo, 'wb');
-            if ($out === false) {
-                throw new RuntimeException("Could not write {$saveTo}");
-            }
+            $out = self::openForWrite($saveTo);
             curl_setopt($ch, CURLOPT_FILE, $out);
         }
         $body = curl_exec($ch);
         $error = $body === false ? curl_error($ch) : '';
+        $writeFailed = curl_errno($ch) === CURLE_WRITE_ERROR;
         unset($ch);
         if ($out !== null && !fclose($out) && $error === '') {
-            throw new RuntimeException("Could not write {$saveTo}");
+            throw new EvoReleaseWriteFailure("Could not write {$saveTo}");
+        }
+        if ($writeFailed) {
+            throw new EvoReleaseWriteFailure("Could not connect to {$url}: {$error}");
         }
         if ($error !== '') {
             throw new RuntimeException("Could not connect to {$url}: {$error}");
@@ -220,6 +245,6 @@ final class EvoReleaseSource
     private static function failed(string $url, array $headers, string $body): RuntimeException
     {
         $line = self::statusLine($headers);
-        return new RuntimeException("GET {$url} failed ({$line}): " . $body);
+        return new RuntimeException("GET {$url} failed ({$line}): " . $body, self::status($headers));
     }
 }

@@ -88,6 +88,10 @@ jobs:
       - name: Draft migration regression
         run: docker exec -w /var/www/html "${EVO_VALIDATE_NAME}-app" php .github/validation/draft-migration.php
 
+      # ロールの権限の列を足すマイグレーションの回帰テスト（接頭辞の違う表を作って確かめる）
+      - name: Permission columns regression
+        run: docker exec -w /var/www/html "${EVO_VALIDATE_NAME}-app" php .github/validation/permission-columns.php
+
       # ダンプを戻したあとの、適用済みのマイグレーションの記録（終わったら元に戻す）
       - name: Restore and migration records
         run: docker exec -w /var/www/html "${EVO_VALIDATE_NAME}-app" php .github/validation/restore-migrations.php

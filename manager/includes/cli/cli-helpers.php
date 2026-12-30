@@ -376,58 +376,54 @@ function cli_innodb_failure_hint(string $cause, string $rerun): string
 
 /**
  * migrate が upgrade() の前に行う、サイトの今の状態で決まる確かめ（何も変えない）。migrate と system:upgrade が呼ぶ。
- * InnoDB → $afterInnodb（あれば） → utf8mb4 の選択 → config.inc.php の書き込み、の順に見て、最初に当たった問題の文を返す。
- * 問題が無ければ null。
+ * 確かめる中身と順は EvoUpgradeDbCheck。最初に当たった問題の文を返し、問題が無ければ null。
  * $convertUtf8mb4 は --convert-utf8mb4（true）・--skip-utf8mb4（false）の選択。選ばなかったときは null。
  * $convertInnodb は --convert-innodb。真なら InnoDB でない表では止めず、InnoDB が使えるかだけを見る（変換は migrate が、確かめのあとで行う）。
  * $command は、案内に出す、今動かしているコマンドの名前。$afterInnodb は、問題の文か null を返す関数（migrate の時差の確かめ。cli_offset_timezone_problem()）
  */
 function cli_upgrade_preflight(?bool $convertUtf8mb4, bool $convertInnodb, $command = 'migrate', ?callable $afterInnodb = null): ?string
 {
-    // InnoDB でない本体の表が残っていれば、upgrade() も同じ確かめで中断する。一覧を読めないときは止めない（upgrade() も同じ）
-    $prefix = (string) db()->table_prefix;
-    $nonInnodbTables = EvoMigrator::nonInnodbCoreTables($prefix);
-    if ($nonInnodbTables) {
-        if (!$convertInnodb) {
-            return cli_innodb_message($nonInnodbTables, $command);
-        }
-        if (!(new EvoInnodbConverter())->isAvailable()) {
+    require_once MODX_CORE_PATH . 'upgrade_db_check.class.inc.php';
+    $extra = $afterInnodb === null ? null : static function () use ($afterInnodb): ?array {
+        $message = $afterInnodb();
+        return $message === null ? null : ['kind' => 'message', 'message' => $message];
+    };
+    foreach (EvoUpgradeDbCheck::problems($convertUtf8mb4, $convertInnodb, $extra) as $problem) {
+        return cli_upgrade_problem_message($problem, (string) $command);
+    }
+    return null;
+}
+
+/**
+ * EvoUpgradeDbCheck::problems() の 1 件を、コマンドの英語の文にする
+ */
+function cli_upgrade_problem_message(array $problem, string $command): string
+{
+    switch ($problem['kind']) {
+        case 'innodb':
+            return cli_innodb_message($problem['tables'], $command);
+        case 'innodb_unavailable':
             return 'InnoDB is not available on this database server. '
                 . 'Enable the InnoDB storage engine on the server, then run php evo.php ' . $command . ' --convert-innodb again.';
-        }
+        case 'utf8mb4_unknown':
+            return 'Error: could not list the tables to convert to utf8mb4: ' . $problem['error'];
+        case 'utf8mb4':
+            $align = $problem['align']
+                ? 'Converting also changes the collation of these utf8mb4 core tables to utf8mb4_general_ci: '
+                    . implode(', ', $problem['align']) . ".\n"
+                : '';
+            return 'These core tables are not utf8mb4: ' . implode(', ', $problem['convert']) . ".\n"
+                . $align
+                . "Run php evo.php {$command} again with one of these options:\n"
+                . "  --convert-utf8mb4  convert them to utf8mb4_general_ci (takes time on a large site; text columns get wider and it cannot be undone)\n"
+                . '  --skip-utf8mb4     leave them as they are';
+        case 'config_not_writable':
+            return 'manager/includes/config.inc.php is not writable by this user. '
+                . "Run php evo.php {$command} as the user of the web server, or fix the owner of the file.";
+        case 'message':
+            return $problem['message'];
     }
-
-    if ($afterInnodb !== null) {
-        $problem = $afterInnodb();
-        if ($problem !== null) {
-            return $problem;
-        }
-    }
-
-    // utf8mb4 への変換は時間がかかり、text 系の列の型が広がって戻せないので、文字セットが utf8mb4 でない表があるときは選ばせる。
-    // 照合順序だけが違う表しか無ければ選ばせない（変換しても何も変えない）。選び方は EvoMigrator::utf8mb4Plan()
-    $utf8mb4Plan = EvoSetup::utf8mb4Plan($prefix);
-    if ($utf8mb4Plan === null) {
-        return 'Error: could not list the tables to convert to utf8mb4: ' . db()->getLastError();
-    }
-    if ($utf8mb4Plan['convert'] && $convertUtf8mb4 === null) {
-        $align = $utf8mb4Plan['align']
-            ? 'Converting also changes the collation of these utf8mb4 core tables to utf8mb4_general_ci: '
-                . implode(', ', $utf8mb4Plan['align']) . ".\n"
-            : '';
-        return 'These core tables are not utf8mb4: ' . implode(', ', $utf8mb4Plan['convert']) . ".\n"
-            . $align
-            . "Run php evo.php {$command} again with one of these options:\n"
-            . "  --convert-utf8mb4  convert them to utf8mb4_general_ci (takes time on a large site; text columns get wider and it cannot be undone)\n"
-            . '  --skip-utf8mb4     leave them as they are';
-    }
-
-    if (!EvoSetup::configWritable()) {
-        return 'manager/includes/config.inc.php is not writable by this user. '
-            . "Run php evo.php {$command} as the user of the web server, or fix the owner of the file.";
-    }
-
-    return null;
+    throw new InvalidArgumentException("Unknown problem: {$problem['kind']}");
 }
 
 /**
