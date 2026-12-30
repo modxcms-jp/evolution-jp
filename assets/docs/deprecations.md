@@ -966,6 +966,16 @@ PR・Issue: #2357・#2412
 
 Issue: #535
 
+### 同梱の要素の本体
+
+同梱のスニペット・プラグイン・モジュールの本体を、DB の列でなく同梱のファイルから実行する。警告: なし。表の列 `body_source`（`file` か `db`）が `file` の行が対象（仕様は `element-manifest.md` の「本体の実行」）。
+
+- `file` の行は、DB の本体の列を書き換えても動きが変わらない。書き換えるときは、編集画面の「カスタマイズする」か `php evo.php element:body` で `db` に切り替える
+- `$modx->snippetCache`・`pluginCache` の値は、本体でなくファイルを `include` する 1 行になる。本体を文字列として調べるコードは、ファイルを読む。DB の列は古いことがある
+- 同梱の要素の編集画面は、「カスタマイズする」を押すまで本体を書き換えられない
+
+Issue: #2553
+
 ### 同梱の要素の古いファイル
 
 1.2 系までの配布物などにあって 1.3 以降に無い、同梱の要素のファイルを、アップデートのマイグレーション（`20261230_220000_remove_bundled_element_old_files`）が消す（`EvoRetiredFiles` の `bundled_element_old_files`）。ManagerManager の説明書（`docs/`）・旧い `functions/`・`example.mm_rules.inc.php`、QuickManager+ の `close.php`・colorbox の JS と画像、eForm の `docs/`、Wayfinder の説明書など。警告: システムログ（消したことを `Migration` が情報で残す）。

@@ -104,6 +104,7 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | エレメントの検索が「内容」として探す列（本文の列。テンプレート変数は見出し・既定値・オプション値） | `EvoElementTypes::contentFields($type)` | 各 docblock |
 | 同梱の要素（manifest.json・旧い雛形）を DB に登録・更新する（インストーラー・CLI・マイグレーションから） | `EvoElementInstaller`（`manager/includes/element_installer.class.inc.php`）の `catalog()` → `plan($catalog, $isUpgrade)` → `install($manifest, $options)`。失敗は `EvoElementInstallException`。インストーラーの選択から入れるかを決めるのは `EvoElementInstaller::isSelected()` | `element-manifest.md` の「インストーラー」 |
 | 同梱の要素の本体が、同梱のままか手直しされたものかを調べる | `EvoElementBody::state($manifest, $body)`（`current`・`past`・`modified`）・`isBundledBody()`（`manager/includes/element_body.class.inc.php`） | `element-manifest.md` の「手直しの見分け」 |
+| 同梱の要素の本体を、同梱のファイルと DB のどちらから実行するか切り替える | `EvoElementBody::bundledManifest($type, $row)` → `switchSource($type, $row, $manifest, $source)`（同上） | 編集画面（a=153）と CLI の `element:body` が使う。権限は呼び出し側で確かめる |
 
 ## 下書きを扱う
 

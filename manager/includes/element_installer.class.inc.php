@@ -437,7 +437,8 @@ final class EvoElementInstaller
     /** DB の行の本体が、サイトで手直しされた同梱の要素か */
     private static function isModified(EvoElementManifest $manifest, array $row): bool
     {
-        if (!EvoElementBody::isBundled($manifest)) {
+        // 'file' の行は本体の列を実行しない（列に残した手直しは、アップデートで見ない・書かない）
+        if (!EvoElementBody::isBundled($manifest) || EvoElementBody::isFileRow($row)) {
             return false;
         }
         $field = EvoElementTypes::manifest($manifest->type())['body_field'];
@@ -550,21 +551,22 @@ final class EvoElementInstaller
     private function installModule(EvoElementManifest $manifest, array $options): array
     {
         $name = $manifest->elementName();
+        $body = $this->body($manifest, $options);
         $fields = [
-            'modulecode' => $this->body($manifest, $options),
             'description' => $manifest->description(),
             'enable_sharedparams' => (int) $manifest->sharedParams(),
         ] + self::meta($manifest, $options);
 
         $row = $this->find('site_modules', 'name', $name);
         if (!$row) {
-            return self::result('installed', $this->insert($fields + [
+            return self::result('installed', $this->insert($fields + self::bodyFields('modulecode', $body, $manifest, null) + [
                 'name' => $name,
                 'guid' => $manifest->guid(),
                 'properties' => self::propertiesJson($manifest, null),
             ] + $this->newRowCategory($manifest), 'site_modules'));
         }
         $fields['properties'] = self::propertiesJson($manifest, $row['properties']);
+        $fields += self::bodyFields('modulecode', $body, $manifest, $row);
         $this->update($fields, 'site_modules', sprintf("name='%s'", db()->escape($name)));
         return self::result('upgraded', $row['id']);
     }
@@ -572,19 +574,20 @@ final class EvoElementInstaller
     private function installSnippet(EvoElementManifest $manifest, array $options): array
     {
         $name = $manifest->elementName();
+        $body = $this->body($manifest, $options);
         $fields = [
-            'snippet' => $this->body($manifest, $options),
             'description' => $manifest->description(),
         ] + self::meta($manifest, $options);
 
         $row = $this->find('site_snippets', 'name', $name);
         if (!$row) {
-            return self::result('installed', $this->insertElement('snippet', $fields + [
+            return self::result('installed', $this->insertElement('snippet', $fields + self::bodyFields('snippet', $body, $manifest, null) + [
                 'name' => $name,
                 'properties' => self::propertiesJson($manifest, null),
             ] + $this->newRowCategory($manifest)));
         }
         $fields['properties'] = self::propertiesJson($manifest, $row['properties']);
+        $fields += self::bodyFields('snippet', $body, $manifest, $row);
         $this->update($fields, 'site_snippets', sprintf("name='%s'", db()->escape($name)));
         return self::result('upgraded', $row['id']);
     }
@@ -617,16 +620,19 @@ final class EvoElementInstaller
             }
         }
         $latest = $previous[0] ?? null;
+        // 新しい行にも本体の列は要る。同梱のファイルを実行していた行は、列に残した手直しを引き継ぐ
+        if ($latest && EvoElementBody::isBundled($manifest) && EvoElementBody::isFileRow($latest)) {
+            $body = (string) $latest['plugincode'];
+        }
 
         $fields = [
             'name' => $name,
             'description' => $manifest->description(),
-            'plugincode' => $body,
             'properties' => self::propertiesJson($manifest, $latest ? $latest['properties'] : null),
             'disabled' => (int) !empty($options['disabled']),
             'moduleguid' => $manifest->guid(),
             'category' => $latest ? (int) $latest['category'] : $this->categoryId($manifest->category()),
-        ] + self::meta($manifest, $options);
+        ] + self::bodyFields('plugincode', $body, $manifest, null) + self::meta($manifest, $options);
 
         if ($latest) {
             // 版が同じでも、利用者の手直しを控えとして残すため、同名の有効な行をすべて無効にして入れ直す
@@ -660,6 +666,25 @@ final class EvoElementInstaller
             implode("','", db()->escape($events))
         );
         $this->check(db()->query(db()->replaceFullTableName($query)));
+    }
+
+    /**
+     * 行に書く本体の列と body_source。同梱の要素は同梱のファイルを実行し（'file'）、ほかは本体の列を実行する（'db'）。
+     * すでに 'file' の同梱の要素の行には、本体の列を書かない（列に残した手直しを消さない）
+     *
+     * @param array|null $row 書き換える行。新しい行は null
+     * @return array<string, string>
+     */
+    private static function bodyFields(string $field, string $body, EvoElementManifest $manifest, ?array $row): array
+    {
+        if (!EvoElementBody::isBundled($manifest)) {
+            return [$field => $body, 'body_source' => EvoElementBody::SOURCE_DB];
+        }
+        $fields = ['body_source' => EvoElementBody::SOURCE_FILE];
+        if ($row === null || !EvoElementBody::isFileRow($row)) {
+            $fields[$field] = $body;
+        }
+        return $fields;
     }
 
     /**

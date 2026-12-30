@@ -42,7 +42,7 @@
 - [x] (2026-12-29) 実行の経路・キャッシュ・インストーラー・過去の版の本体を調べ、`eval()` と `include` の違いを PHP 7.4・8.5 で確かめる
 - [x] (2026-12-30) 「本人に確かめる点」の 3 つを決める（すべて A。計画は変えない）
 - [x] (2026-12-30) M1: 手直しを見分け、アップデートで黙って上書きしない
-- [ ] M2: 同梱の本体をファイルから実行する（編集画面の切り替えを含む）
+- [x] (2026-12-30) M2: 同梱の本体をファイルから実行する（編集画面の切り替えを含む）
 - [ ] M3: アップデートで、同梱の要素の行をその場で更新する（プラグインの控えを増やさない）
 - [x] (2026-12-29) M4: 置き場所の決まりを文書にし、#2183 を閉じる
 
@@ -111,6 +111,10 @@
 11. **1.2 系の手直しした本体は、WebLogin だけ、フォルダーを入れ替えて上げると動かない（2026-12-30）。** 1.2.6J の本体が読む `weblogin/crypt.class.inc.php` が今の版に無いため、そのページが 500 になる（システムログにファイル名が残る）。ファイルを上書きして上げたときは古いファイルが残るので動く。手直しした eForm は、どちらの上げ方でも表示と送信が動く。戻すには、更新の画面で WebLogin をチェックして同梱のものに替えるか、編集画面で `require_once` の行を消す。M2 の「同梱のものに戻す」があれば、`install/` を使わずに戻せる。
 
 12. **WebLogin のボタンの文字が、上げると空になる（2026-12-30）。** 手直しの有無によらず main でも起きる。プロパティの移行が原因で、#2556 で直す。
+
+13. **プラグインは、キャッシュを作ったあとで本体のファイルが消えると、ページと管理画面が 500 になった（2026-12-30）。** キャッシュには include の 1 行と読めた時点のプロパティが入るので、実行のときにファイルを確かめていなかった。`include` の前に `DocumentParser::canRunElementFile()` で確かめ、その要素だけを飛ばしてログに理由を残す形にした。
+
+14. **バージョンが同じ要素は、手直ししていても更新の画面に出ない（2026-12-30）。** 入れ直しの対象でないため。同梱のものにするには、編集画面の「同梱のものに戻す」を使う。
 
 ## Decision Log
 
@@ -187,7 +191,7 @@ manifest.json と `manifest_path` の列は 1.4 からで、1.3 系には無い�
 7. `EvoElementTypes` の 3 種類の `copy_fields` に `body_source` を足す。
 8. 編集画面: `'file'` の行では、本体の欄にファイルの中身を読み取り専用で出し、`name` を付けない。3 つの保存の処理は、保存する行が `'file'` なら本体の列を書かない。本体が送られてきたら（切り替える前に開いた画面など）、保存せず理由を出して編集画面へ戻す。
 9. 切り替えの処理 `manager/processors/element/element_body.processor.php` を作る。
-   - 空いているアクション番号を使い、`manager/index.php`・`csrfProtectedActions()`・`actionlist.inc.php` に足す。形は a=137 の `generate_manifest.processor.php` に合わせ、`canSaveElement($type, 'edit')` を確かめる。
+   - アクション番号 153 を使い（151・152 は #674、310 は #2532 が使う）、`manager/index.php`・`csrfProtectedActions()`・`actionlist.inc.php` に足す。形は a=137 の `generate_manifest.processor.php` に合わせ、`canSaveElement($type, 'edit')` を確かめる。
    - 「手直しする」: 列の本体が `isBundledBody()` なら今のファイルの本体を列に入れ、違えば（前の手直し）列の本体を使う。`'db'` にする。
    - 「同梱のものに戻す」: `'file'` にする。列は変えない。
    - どちらも管理操作ログに残し、`evo()->clearCache()` を呼び、知らせを出す。ボタンは `data-evo-post` と `data-evo-confirm` を使う。
@@ -288,7 +292,7 @@ manifest.json と `manifest_path` の列は 1.4 からで、1.3 系には無い�
 - Issue: #2553（M1〜M3。#586 の子）、#2183（M4。閉じた）
 - 親: #586（利用者の要素の段階が残るので、この計画では閉じない）、#2076
 - 前の計画: `.agent/plans/archive/2026-12-16-element-manifest.md`（#2075）、`.agent/plans/archive/2026-12-10-element-arg-defaults.md`
-- ブランチ・PR: M1 は `feat/2553-element-body-m1`（#2557）
+- ブランチ・PR: M1 は `feat/2553-element-body-m1`（#2557。マージ済み）、M2 は `feat/2553-element-body-m2`（PR は未作成）。#2556 は #2561 で直した
 
 まだ確かめていないこと:
 
@@ -300,7 +304,7 @@ manifest.json と `manifest_path` の列は 1.4 からで、1.3 系には無い�
 ## Interfaces and Dependencies
 
 - 新しいクラス `EvoElementBody`: `fingerprint()`・`isBundled()`・`isBundledBody()`（M1）、`code()`（M2）。
-- 新しいメソッド `DocumentParser::elementFileResult($value)`（M2）。
+- 新しいメソッド `DocumentParser::canRunElementFile($file)`・`elementFileResult($value)`（M2）。
 - 新しい列 `body_source`（`site_snippets`・`site_plugins`・`site_modules`。M2）。
 - 見立ての新しい値 `user_modified`（`EvoElementInstaller::plan()`。M1）。
 - 変えないもの: `evalSnippet()`・`evalPlugin()`・`runSnippet()`・`invokeEvent()` の引数と戻り値、`snippetCache`・`pluginCache` の形（本体の文字列、`名前Props`、`名前ErrorReporting`）、イベントの一覧、manifest.json の書式。

@@ -44,6 +44,7 @@ $moduleguid = post_strvar('moduleguid');
 
 $isNew = $mode === 'new';
 $formId = $isNew ? 0 : $id;
+$writesBody = manager()->elementBodyIsSaved('snippet', $formId);
 
 // disallow duplicate names
 if (manager()->elementNameExists('snippet', $rawName, $formId)) {
@@ -71,13 +72,15 @@ evo()->invokeEvent('OnBeforeSnipFormSave', $tmp);
 $field = [
     'name' => $rawName,
     'description' => $description,
-    'snippet' => $snippet,
     'moduleguid' => $moduleguid,
     'category' => manager()->resolveElementCategory(post_intvar('categoryid'), post_strvar('newcategory')),
     'error_reporting' => $errorReporting,
 ];
 if ($propertiesForm['properties'] !== null) {
     $field['properties'] = $propertiesForm['properties'];
+}
+if ($writesBody) {
+    $field['snippet'] = $snippet;
 }
 $field += EvoElementTypes::stampFields('snippet', $isNew);
 if ($isNew) {
