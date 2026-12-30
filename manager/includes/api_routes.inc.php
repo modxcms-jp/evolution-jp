@@ -12,4 +12,11 @@ return static function (EvoApiRouter $router): void {
             'routes' => $router->routes($root),
         ]);
     });
+
+    $router->addAuthenticated('GET', "{$root}/me", static function (): array {
+        return EvoApiRouter::respond([
+            'id' => (int) evo()->getLoginUserID(),
+            'username' => (string) evo()->getLoginUserName(),
+        ]);
+    });
 };

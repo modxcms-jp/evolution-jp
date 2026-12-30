@@ -282,6 +282,7 @@ if (in_array(manager()->action, [
     142,
     143,
     149,
+    151,
     83,
     95,
     9,
@@ -607,6 +608,12 @@ switch (manager()->action) {
     case 148: // エレメントの名前を変える（エレメントツリーの「名前を変更」）
         include_once($prc_path . 'element/rename_element.processor.php');
         break;
+    case 151: // 自分の API トークンの一覧と発行
+        include_once($action_path . 'permission/api_tokens.static.php');
+        break;
+    case 152: // API トークンの発行と取り消し
+        include_once($prc_path . 'permission/api_token.processor.php');
+        break;
     case 143: // カテゴリー一覧（名前の変更・削除）
         include_once($action_path . 'element/category_list.static.php');
         break;
@@ -695,7 +702,7 @@ switch (manager()->action) {
         }
 }
 
-if (in_array(manager()->action, [2, 3, 120, 4, 72, 27, 132, 131, 51, 133, 7, 87, 88, 11, 12, 74, 28, 38, 35, 16, 19, 117, 22, 23, 78, 77, 26, 106, 107, 108, 113, 100, 101, 102, 127, 200, 31, 40, 91, 17, 53, 13, 10, 70, 71, 75, 99, 86, 138, 139, 140, 141, 142, 143, 149, 83, 95, 9, 300, 301, 114, 136, 998]) && !$isRawSystemLogRequest && !$isPaneRequest) {
+if (in_array(manager()->action, [2, 3, 120, 4, 72, 27, 132, 131, 51, 133, 7, 87, 88, 11, 12, 74, 28, 38, 35, 16, 19, 117, 22, 23, 78, 77, 26, 106, 107, 108, 113, 100, 101, 102, 127, 200, 31, 40, 91, 17, 53, 13, 10, 70, 71, 75, 99, 86, 138, 139, 140, 141, 142, 143, 149, 151, 83, 95, 9, 300, 301, 114, 136, 998]) && !$isRawSystemLogRequest && !$isPaneRequest) {
     include_once($action_path . 'footer.inc.php');
 }
 
@@ -717,6 +724,7 @@ switch (manager()->action) {
     case 147: // 変えたときだけ、rename_document.processor.php が ID と名前つきで書く
     case 148: // 変えたときだけ、rename_element.processor.php が ID と名前つきで書く
     case 150: // 1 件ごとに、element_trash.processor.php が ID と名前つきで書く
+    case 152: // api_token.processor.php がトークンの ID と名前つきで書く
     case 310: // 新しいバージョンの確認。人の操作ではなく、ダッシュボードが呼ぶ
         break;
     default:

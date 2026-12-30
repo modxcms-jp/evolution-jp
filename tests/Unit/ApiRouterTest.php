@@ -102,6 +102,76 @@ final class ApiRouterTest extends TestCase
         $this->router()->add('GET', '/evo/items', 'strlen');
     }
 
+    /** 認証の処理を呼んだ回数と、ルートの処理を呼んだ回数を数える */
+    private function authenticatedRouter(bool $result, ArrayObject $calls): EvoApiRouter
+    {
+        $router = new EvoApiRouter(static function () use ($result, $calls): bool {
+            $calls[] = 'authenticate';
+            return $result;
+        });
+        $handler = static function () use ($calls): array {
+            $calls[] = 'handler';
+            return EvoApiRouter::respond([]);
+        };
+        $router->addAuthenticated('GET', '/evo/v1/me', $handler);
+        $router->add('GET', '/evo/v1/open', $handler);
+        return $router;
+    }
+
+    public function testCallsTheHandlerWhenAuthenticated(): void
+    {
+        $calls = new ArrayObject();
+        $this->assertSame(200, $this->authenticatedRouter(true, $calls)->dispatch('GET', '/v1/me')['status']);
+        $this->assertSame(['authenticate', 'handler'], $calls->getArrayCopy());
+    }
+
+    public function testReturns401WhenNotAuthenticated(): void
+    {
+        $calls = new ArrayObject();
+        $response = $this->authenticatedRouter(false, $calls)->dispatch('GET', '/v1/me');
+        $this->assertSame(401, $response['status']);
+        $this->assertSame('unauthorized', $response['body']['error']['code']);
+        $this->assertSame(['WWW-Authenticate' => 'Bearer'], $response['headers']);
+        $this->assertSame(['authenticate'], $calls->getArrayCopy());
+    }
+
+    public function testAuthenticatesHeadRequests(): void
+    {
+        $calls = new ArrayObject();
+        $this->assertSame(401, $this->authenticatedRouter(false, $calls)->dispatch('HEAD', '/v1/me')['status']);
+        $this->assertSame(['authenticate'], $calls->getArrayCopy());
+    }
+
+    public function testDoesNotAuthenticateOpenRoutes(): void
+    {
+        $calls = new ArrayObject();
+        $this->assertSame(200, $this->authenticatedRouter(false, $calls)->dispatch('GET', '/v1/open')['status']);
+        $this->assertSame(['handler'], $calls->getArrayCopy());
+    }
+
+    /** @dataProvider requestsWithoutAuthentication */
+    public function testAnswersBeforeAuthentication(string $method, string $path, int $status): void
+    {
+        $calls = new ArrayObject();
+        $this->assertSame($status, $this->authenticatedRouter(false, $calls)->dispatch($method, $path)['status']);
+        $this->assertSame([], $calls->getArrayCopy());
+    }
+
+    public static function requestsWithoutAuthentication(): array
+    {
+        return [
+            '無いルート' => ['GET', '/v1/none', 404],
+            'メソッド違い' => ['POST', '/v1/me', 405],
+            'OPTIONS' => ['OPTIONS', '/v1/me', 204],
+        ];
+    }
+
+    public function testRejectsAuthenticatedRouteWithoutAuthenticator(): void
+    {
+        $this->expectException(LogicException::class);
+        $this->router()->addAuthenticated('GET', '/evo/v1/me', 'strlen');
+    }
+
     /** @dataProvider apiUrls */
     public function testTellsApiUrls(string $uri, string $baseUrl, bool $expected): void
     {
