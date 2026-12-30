@@ -196,10 +196,14 @@ final class EvoElementInstaller
     /**
      * 要素を 1 つ DB に登録・更新する。同じ名前の行があるかは、ここで DB を見て決める（plan() の見立ては使わない）。
      *
-     * - スニペット・モジュール: 同名の行があれば本体・説明・版を書き換え、設定値は残す。カテゴリーは新規のときだけ書く。
-     *   モジュールの guid も新規のときだけ
-     * - プラグイン: 旧名のプラグインを無効にする。同名の有効な行があれば、すべて無効にして控えとして残し、新しい行を入れる
-     *   （設定値・カテゴリー・イベントの実行順は前の行から引き継ぐ）
+     * - 同梱の要素（EvoElementBody::isBundled()）の、ある行の更新は、本体の列を書かない（列に残した手直しを消さない）
+     * - スニペット・モジュール: 同名の行があれば説明・版（同梱でない要素は本体も）を書き換え、設定値は残す。
+     *   カテゴリーは新規のときだけ書く。モジュールの guid も新規のときだけ
+     * - プラグイン: 旧名のプラグインを無効にする。同梱の要素は、同名の有効な最新の行（無ければ戻した行、それも無ければ
+     *   無効な最新の行）を同じ ID のまま更新して有効にし、ほかの同名の有効な行は無効にする。無効な行には触れない。
+     *   同梱でない要素は、同名の有効な行をすべて無効にして控えとして残し、新しい行を入れる（設定値・カテゴリーは
+     *   前の行から引き継ぐ）。どちらもイベントの紐付けは manifest.json のものにそろえ、実行順を引き継ぐ。
+     *   書き込みは 1 つのトランザクションで行い、失敗したら元のまま残る
      * - テンプレート: 同名の行があれば本体・説明を書き換える（カテゴリーは新規のときだけ書く）
      * - TV: 同名の行があれば書き換え（カテゴリーは新規のときだけ書く）、テンプレートの紐付けを templateAssignments で作り直す
      * - チャンク: 同名の行があれば、upgrade が真なら書き換え（カテゴリーは新規のときだけ書く）、偽なら元の行に触れずに「名前-版」の名前で別の行を元の行と同じカテゴリーで入れる
@@ -594,8 +598,15 @@ final class EvoElementInstaller
 
     private function installPlugin(EvoElementManifest $manifest, array $options, int $restoredId): array
     {
-        $name = $manifest->elementName();
         $body = $this->body($manifest, $options);
+        return $this->transaction(function () use ($manifest, $options, $restoredId, $body): array {
+            return $this->writePlugin($manifest, $options, $restoredId, $body);
+        });
+    }
+
+    private function writePlugin(EvoElementManifest $manifest, array $options, int $restoredId, string $body): array
+    {
+        $name = $manifest->elementName();
 
         $legacyNames = $manifest->legacyNames();
         if ($legacyNames) {
@@ -606,7 +617,7 @@ final class EvoElementInstaller
             );
         }
 
-        // 同名の有効な行（重複していればすべて）。新しいものから並べ、設定値とカテゴリーは先頭の行から引き継ぐ
+        // 同名の有効な行（重複していればすべて）。新しいものから並べ、設定値は先頭の行から引き継ぐ
         $enabledWhere = sprintf("name='%s' AND disabled='0'", db()->escape($name));
         $previous = [];
         $rs = db()->select('*', '[+prefix+]site_plugins', $enabledWhere, 'id DESC');
@@ -620,31 +631,50 @@ final class EvoElementInstaller
             }
         }
         $latest = $previous[0] ?? null;
-        // 新しい行にも本体の列は要る。同梱のファイルを実行していた行は、列に残した手直しを引き継ぐ
-        if ($latest && EvoElementBody::isBundled($manifest) && EvoElementBody::isFileRow($latest)) {
-            $body = (string) $latest['plugincode'];
+        $isBundled = EvoElementBody::isBundled($manifest);
+        // 有効な行の無い同梱の要素（利用者が無効にしたもの）は、無効な最新の行を使う
+        if (!$latest && $isBundled) {
+            $latest = db()->table('site_plugins')->where('name', $name)->orderBy('id', 'desc')->first();
+            if ($latest) {
+                $previous[] = $latest;
+            }
         }
 
         $fields = [
-            'name' => $name,
             'description' => $manifest->description(),
             'properties' => self::propertiesJson($manifest, $latest ? $latest['properties'] : null),
             'disabled' => (int) !empty($options['disabled']),
-            'moduleguid' => $manifest->guid(),
-            'category' => $latest ? (int) $latest['category'] : $this->categoryId($manifest->category()),
-        ] + self::bodyFields('plugincode', $body, $manifest, null) + self::meta($manifest, $options);
+        ] + self::meta($manifest, $options);
 
-        if ($latest) {
-            // 版が同じでも、利用者の手直しを控えとして残すため、同名の有効な行をすべて無効にして入れ直す
-            $this->update(['disabled' => 1], 'site_plugins', $enabledWhere);
+        if ($latest && $isBundled) {
+            // 同じ行を更新する。カテゴリー・エラー出力・共有設定のモジュール・作成日時などは、書かずに残す
+            $pluginId = (int) $latest['id'];
+            db()->table('site_plugins')
+                ->where('id', $pluginId)
+                ->update($fields + self::bodyFields('plugincode', $body, $manifest, $latest));
+            db()->table('site_plugins')
+                ->where('name', $name)
+                ->where('disabled', 0)
+                ->where('id', '!=', $pluginId)
+                ->update(['disabled' => 1]);
+        } else {
+            if ($latest) {
+                // 版が同じでも、利用者の手直しを控えとして残すため、同名の有効な行をすべて無効にして入れ直す
+                $this->update(['disabled' => 1], 'site_plugins', $enabledWhere);
+            }
+            $pluginId = $this->insertElement('plugin', $fields + [
+                'name' => $name,
+                'moduleguid' => $manifest->guid(),
+                'category' => $latest ? (int) $latest['category'] : $this->categoryId($manifest->category()),
+            ] + self::bodyFields('plugincode', $body, $manifest, null));
         }
-        $pluginId = $this->insertElement('plugin', $fields);
+
         $this->bindEvents($pluginId, $manifest->events(), array_column($previous, 'id'));
         return self::result($latest ? 'upgraded' : 'installed', $pluginId);
     }
 
     /**
-     * プラグインをイベントに紐付ける。実行順は入れ替える前のプラグインから引き継ぐ。
+     * プラグインのイベントの紐付けを $events にそろえる。実行順は入れ替える前の行（同じ行を含む）から引き継ぐ。
      * 重複していた場合は、利用者が設定した値（既定の 0 より大きい値）を残す
      *
      * @param array<int, string> $events
@@ -652,25 +682,49 @@ final class EvoElementInstaller
      */
     private function bindEvents(int $pluginId, array $events, array $previousIds): void
     {
-        if (!$events) {
-            return;
+        // 同じ行を更新するときは、紐付けを消す前に実行順を読み終える
+        $priorities = [];
+        $rows = db()->table('site_plugin_events')->whereIn('pluginid', $previousIds)->get(['evtid', 'priority']);
+        foreach ($rows as $row) {
+            $eventId = (int) $row['evtid'];
+            $priority = (int) $row['priority'];
+            $priorities[$eventId] = max($priorities[$eventId] ?? $priority, $priority);
         }
-        $query = sprintf(
-            'INSERT INTO [+prefix+]site_plugin_events (pluginid, evtid, priority)'
-            . ' SELECT %d, se.id, COALESCE(prev.priority, 0) FROM [+prefix+]system_eventnames se'
-            . ' LEFT JOIN (SELECT evtid, MAX(priority) AS priority FROM [+prefix+]site_plugin_events'
-            . ' WHERE pluginid IN (%s) GROUP BY evtid) prev ON prev.evtid=se.id'
-            . " WHERE se.name IN ('%s')",
-            $pluginId,
-            implode(',', array_map('intval', $previousIds ?: [0])),
-            implode("','", db()->escape($events))
-        );
-        $this->check(db()->query(db()->replaceFullTableName($query)));
+
+        db()->table('site_plugin_events')->where('pluginid', $pluginId)->delete();
+        foreach (db()->table('system_eventnames')->whereIn('name', $events)->column('id') as $eventId) {
+            db()->table('site_plugin_events')->insert([
+                'pluginid' => $pluginId,
+                'evtid' => (int) $eventId,
+                'priority' => $priorities[(int) $eventId] ?? 0,
+            ]);
+        }
+    }
+
+    /**
+     * $work を 1 つのトランザクションで行う。失敗したら書き込みを取り消して例外を投げる
+     *
+     * @throws EvoElementInstallException
+     */
+    private function transaction(callable $work): array
+    {
+        $this->check(db()->query('START TRANSACTION', false));
+        try {
+            $result = $work();
+            $this->check(db()->query('COMMIT', false));
+        } catch (Throwable $e) {
+            db()->query('ROLLBACK', false);
+            if ($e instanceof EvoDbException) {
+                throw new EvoElementInstallException(EvoElementInstallException::DATABASE, $e->getMessage());
+            }
+            throw $e;
+        }
+        return $result;
     }
 
     /**
      * 行に書く本体の列と body_source。同梱の要素は同梱のファイルを実行し（'file'）、ほかは本体の列を実行する（'db'）。
-     * すでに 'file' の同梱の要素の行には、本体の列を書かない（列に残した手直しを消さない）
+     * 同梱の要素の本体の列は、新しい行にだけ書く（ある行の列に残る手直しを消さない）
      *
      * @param array|null $row 書き換える行。新しい行は null
      * @return array<string, string>
@@ -681,7 +735,7 @@ final class EvoElementInstaller
             return [$field => $body, 'body_source' => EvoElementBody::SOURCE_DB];
         }
         $fields = ['body_source' => EvoElementBody::SOURCE_FILE];
-        if ($row === null || !EvoElementBody::isFileRow($row)) {
+        if ($row === null) {
             $fields[$field] = $body;
         }
         return $fields;

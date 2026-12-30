@@ -108,10 +108,8 @@ final class EvoElementBody
         if ($type === 'module') {
             $fields['editedon'] = (int) request_time();
         }
-        // 列が過去のバージョンの同梱の本体なら、今の同梱の本体から手直しを始める。違えば、列の本体を続けて使う
-        // （今の同梱の本体と同じ動きの列は、サイトで足したコメントを消さないように残す）
         $field = EvoElementTypes::manifest($type)['body_field'];
-        if ($source === self::SOURCE_DB && self::state($manifest, (string) ($row[$field] ?? '')) === self::PAST) {
+        if ($source === self::SOURCE_DB && self::startsFromBundledBody($manifest, (string) ($row[$field] ?? ''))) {
             $fields[$field] = $manifest->body();
         }
         db()->table(EvoElementTypes::get($type)['table'])->where('id', (int) $row['id'])->update($fields);
@@ -122,6 +120,17 @@ final class EvoElementBody
         ]);
         evo()->clearCache();
         return true;
+    }
+
+    /**
+     * 'db' に切り替えるとき、列の本体を今の同梱の本体に置き換えるか。列が空か、過去のバージョンの同梱の本体なら置き換える。
+     * 違えば列の本体を続けて使う（今の同梱の本体と同じ動きの列は、サイトで足したコメントを消さないように残す）
+     *
+     * @throws EvoElementManifestException 今の同梱の本体を読めないとき
+     */
+    private static function startsFromBundledBody(EvoElementManifest $manifest, string $column): bool
+    {
+        return trim($column) === '' || self::state($manifest, $column) === self::PAST;
     }
 
     /** 本体の指紋。先頭の <?php、開始タグ・空白・コメント・DocBlock を除いた字句の並びで作る（字句の番号は PHP の版で変わるので入れない） */

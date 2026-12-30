@@ -116,7 +116,7 @@ PHP;
         ]));
     }
 
-    public function testInstallerKeepsTheCodeColumnOfAFileRow(): void
+    public function testInstallerKeepsTheCodeColumnOfAnExistingBundledRow(): void
     {
         $bundled = self::bundled('snippets/ditto');
         $fields = static function (EvoElementManifest $manifest, ?array $row): array {
@@ -128,12 +128,29 @@ PHP;
         };
 
         $this->assertSame(['body_source' => 'file', 'snippet' => 'new code'], $fields($bundled, null));
-        $this->assertSame(['body_source' => 'file', 'snippet' => 'new code'], $fields($bundled, ['body_source' => 'db']));
+        $this->assertSame(['body_source' => 'file'], $fields($bundled, ['body_source' => 'db']));
         $this->assertSame(['body_source' => 'file'], $fields($bundled, ['body_source' => 'file']));
         $this->assertSame(
             ['snippet' => 'new code', 'body_source' => 'db'],
             $fields(self::manifest('local/foo', 'snippet'), ['body_source' => 'file'])
         );
+    }
+
+    public function testEditingStartsFromTheBundledBodyWhenTheColumnIsEmptyOrPast(): void
+    {
+        $manifest = self::bundled('snippets/ditto');
+        $starts = static function (string $column) use ($manifest): bool {
+            $method = new ReflectionMethod(EvoElementBody::class, 'startsFromBundledBody');
+            if (PHP_VERSION_ID < 80100) {
+                $method->setAccessible(true);
+            }
+            return $method->invoke(null, $manifest, $column);
+        };
+
+        $this->assertTrue($starts(''));
+        $this->assertTrue($starts("\n"));
+        $this->assertFalse($starts((string) $manifest->body()));
+        $this->assertFalse($starts('return 1;'));
     }
 
     public function testCodeOfADatabaseRowIsTheColumn(): void

@@ -137,7 +137,13 @@ INSERT INTO `{PREFIX}site_plugins` (`id`, `name`, `plugincode`, `properties`, `d
     (2, 'Bottom Button Bar', 'return;', '', 0),
     (3, 'FixturePlugin', 'return;', '', 0);
 
+-- プラグイン: 古いバージョンの同梱の ManagerManager（有効。実行順と設定値を変えてある）と、以前のアップデートで残った無効な控え
+INSERT INTO `{PREFIX}site_plugins` (`id`, `name`, `plugincode`, `properties`, `disabled`, `description`) VALUES
+    (4, 'ManagerManager', 'return;', '', 1, '<strong>0.3.0</strong> 無効な控え'),
+    (5, 'ManagerManager', '$mm_path = config(''base_path'') . ''assets/plugins/managermanager/mm.inc.php''; include_once($mm_path); $mm = new MANAGERMANAGER(); $mm->run();', '&config_chunk=Configuration Chunk;text;fixture_rules', 0, '<strong>0.4.0</strong> 古い版の同梱のプラグイン');
+
 INSERT IGNORE INTO `{PREFIX}site_plugin_events` (`pluginid`, `evtid`, `priority`) VALUES
+    (5, 29, 7),
     (1, 1, 5),
     (1, 1, 2),
     (2, 2, 0),
