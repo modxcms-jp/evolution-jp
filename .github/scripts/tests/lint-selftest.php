@@ -209,6 +209,40 @@ function elementVersionTree(array $tags, array $after = [], string $currentVersi
     };
 }
 
+/**
+ * retired-files-lint 用の git の木。release-1.3.0J のタグの時点の要素 foo から、タグのあとで old.php と keep.php を消す。
+ * $listed は削除の一覧、$keep は「残す」の一覧（どちらも assets/snippets/foo/ の下のファイル名）
+ */
+function retiredTree(array $tags, array $listed, array $keep): callable
+{
+    return function (string $dir) use ($tags, $listed, $keep): void {
+        $path = 'assets/snippets/foo/';
+        writeFiles($dir, [
+            $path . 'snippet.php' => "<?php\n",
+            $path . 'old.php' => "<?php\n",
+            $path . 'keep.php' => "<?php\n",
+            'assets/snippets/gone/snippet.php' => "<?php\n",
+        ]);
+        git($dir, ['init', '-q']);
+        git($dir, ['add', '-A']);
+        git($dir, ['commit', '-q', '-m', 'base']);
+        foreach ($tags as $tag) {
+            git($dir, ['tag', $tag]);
+        }
+        removeTree($dir . '/assets/snippets/gone');
+        unlink($dir . '/' . $path . 'old.php');
+        unlink($dir . '/' . $path . 'keep.php');
+        $paths = array_map(function (string $file) use ($path): string {
+            return $path . $file;
+        }, $keep);
+        writeFiles($dir, [
+            'manager/includes/retired_files.class.inc.php' => "<?php\nclass EvoRetiredFiles\n{\n    public static function groups()\n    {\n        return "
+                . var_export(['foo' => ['dir' => $path, 'files' => $listed]], true) . ";\n    }\n}\n",
+            '.github/scripts/retired-files-keep.php' => "<?php\nreturn " . var_export(['理由' => $paths], true) . ";\n",
+        ]);
+    };
+}
+
 /** $list が null なら、必須ファイルの一覧を作らない */
 function releaseTree(?array $list, array $zipEntries): callable
 {
@@ -310,6 +344,13 @@ $cases = [
         'assets/snippets/foo/manifest.json' => manifestJson(),
         'assets/snippets/bar/manifest.json' => manifestJson(['elementName' => 'Bar']),
     ]), 1, ['/^assets\/snippets\/foo\/manifest\.json  duplicate-name  acme\/foo/m', '/^1 violations$/m']],
+
+    // retired-files-lint: タグにあって今は無いファイル（要素ごと無くした gone は対象外）
+    ['retired  一覧と「残す」にそろっている', 'retired-files-lint', retiredTree([$tag], ['old.php'], ['keep.php']), 0, ['/^scanned 1 tags, 2 retired files$/m', '/^0 violations$/m']],
+    ['retired  一覧に書き忘れ', 'retired-files-lint', retiredTree([$tag], [], ['keep.php']), 1, ['/^assets\/snippets\/foo\/old\.php  not-listed/m', '/^1 violations$/m']],
+    ['retired  「残す」に今もあるファイル', 'retired-files-lint', retiredTree([$tag], ['old.php'], ['keep.php', 'snippet.php']), 1, ['/^assets\/snippets\/foo\/snippet\.php  stale-keep/m', '/^1 violations$/m']],
+    ['retired  一覧と「残す」の両方にある', 'retired-files-lint', retiredTree([$tag], ['old.php', 'keep.php'], ['keep.php']), 1, ['/^assets\/snippets\/foo\/keep\.php  keep-and-listed/m', '/^1 violations$/m']],
+    ['retired  タグが無い', 'retired-files-lint', retiredTree([], ['old.php'], ['keep.php']), 2, ['/release-\* タグを読めません/']],
 
     // lang-key-lint
     ['lang  キーがそろっている', 'lang-key-lint', langTree(installLang(['a', 'b']), installLang(['a', 'b']), managerLang(['a']), managerLang(['a'])), 0, ['/^scanned: 6 files, 8 keys$/m', '/^0 violations$/m']],
