@@ -87,7 +87,7 @@
 
 `hasPermission($key)`（ヘルパー）と `evo()->hasPermission($key)` は、セッションの `mgrPermissions[$key] == 1` を返す。`mgrPermissions` は、ロールの行（`ManagerAPI::getMgrPermissions($role)`。ロールが無ければ空）をそのまま持つ。ログインしていなければ false。`$key` を省くと、セッションの内容を文字列にして返す。
 
-- 管理画面へのログイン時にセットする（`manager/processors/login.processor.functions.php` と、`DocumentParser::token_auth()` のログイン処理）
+- 管理画面へのログイン時にセットする（`manager/processors/login.processor.functions.php` と、`DocumentParser::token_auth()` のログイン処理。API トークンで認証した要求は `EvoApiToken::authenticate()` がその要求の中だけ入れる）
 - 管理画面のリクエストごとに `manager/includes/accesscontrol.inc.php` が `refreshMgrPermissions()` で読み直す。ロールを変えると、ログインし直さなくても次のリクエストから反映される
 - 公開側でも、管理画面にログインしているセッションなら同じ値が読める
 
