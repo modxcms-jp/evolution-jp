@@ -30,6 +30,8 @@ function content($key, $default = null)
 }
 
 require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
+// 同梱のファイルを実行する行は、本体の欄にファイルの中身を読むだけで出し、送らない
+$isFileBody = EvoElementBody::isFileRow($storedRow);
 ?>
 <script src="<?= manager_asset('media/script/element-category.js') ?>" type="text/javascript"></script>
 <script src="<?= manager_asset('media/script/element-readonly.js') ?>" type="text/javascript"></script>
@@ -159,6 +161,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                         'label' => lang('module_name'),
                         'body' => '<input name="name" type="text" maxlength="100" value="' . hsc(content('name')) . '" class="field-fixed-width">',
                     ]);
+                    echo EvoElementPropertiesForm::bodyRow('module', $storedRow);
                     ?>
                 </table>
 
@@ -168,11 +171,11 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                         <span class="code-editor-title"><?= lang('module_code') ?></span>
                         <span class="code-editor-options"><?= lang('wrap_lines') ?><input name="wrap"
                                 type="checkbox" <?= content('wrap') == 1 ? ' checked="checked"' : '' ?>
-                                onclick="setTextWrap(document.mutate.post,this.checked)" /></span>
+                                onclick="setTextWrap(this.closest('.code-editor').querySelector('textarea'),this.checked)" /></span>
                     </div>
-                    <textarea dir="ltr" class="phptextarea" name="post"
+                    <textarea dir="ltr" class="phptextarea" <?= $isFileBody ? 'readonly' : 'name="post"' ?>
                         style="width:100%; height:370px;"
-                        wrap="<?= content('wrap') == 1 ? 'soft' : 'off' ?>"><?= hsc(content('modulecode')) ?></textarea>
+                        wrap="<?= content('wrap') == 1 ? 'soft' : 'off' ?>"><?= hsc($isFileBody ? (string) EvoElementBody::fileBody($storedRow) : content('modulecode')) ?></textarea>
                 </div>
                 <!-- PHP text editor end -->
             </div>

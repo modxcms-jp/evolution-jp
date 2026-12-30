@@ -519,7 +519,7 @@ CLI に残すもの: 引数、`cli_owner_problem()`、`passthru` の有無の確
 - 親の Issue: #669
 - 設計: `assets/docs/online-update.md`
 - 前の計画: `.agent/plans/archive/2026-12-19-evo-system-upgrade-command.md`（`system:upgrade`）
-- 関係する計画: `.agent/plans/2026-12-29-element-file-source.md`（#586）
+- 関係する計画: `.agent/plans/archive/2026-12-30-element-file-source.md`（#586）
 - 段階 1: ブランチ `feat/2532-online-update`、PR #2563（マージ済み）
 - 段階 2: ブランチ `refactor/2532-system-upgrade-class`、PR #2575（マージ済み）
 - 段階 5: ブランチ `feat/2532-retired-element-files`、PR #2583（マージ済み）

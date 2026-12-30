@@ -97,6 +97,16 @@ function dbreg_all(string $mode): array
     return ['rows' => $rows, 'after_end' => db()->getRow($rs, $mode), 'again' => db()->getRow($rs, $mode)];
 }
 
+// 例外になればそのエラー番号、ならなければ戻り値
+function dbreg_catch(callable $work)
+{
+    try {
+        return $work();
+    } catch (EvoDbException $e) {
+        return ['code' => $e->getCode()];
+    }
+}
+
 function dbreg_roundtrip(string $value): array
 {
     dbreg_must(sprintf('DELETE FROM %s', DBREG_KEYS));
@@ -243,6 +253,51 @@ function dbreg_cases(): array
         ];
     };
     // 値を分けて渡す書き方。値がそのまま往復し、SQL として読まれない
+    // 1 行ずつ読む。途中でやめたあとも、失敗したあとも、次の SQL を実行できる
+    $cases['stream'] = static function () {
+        $out = ['rows' => iterator_to_array(db()->stream('SELECT * FROM ' . DBREG_TABLE . ' ORDER BY id'), false)];
+        foreach (db()->stream('SELECT id FROM ' . DBREG_TABLE . ' ORDER BY id') as $row) {
+            $out['first'] = $row;
+            break;
+        }
+        $out['after_break'] = db()->getValue('SELECT 5');
+        $out['failure'] = dbreg_catch(static function () {
+            foreach (db()->stream('SELECT missing FROM ' . DBREG_TABLE) as $row) {
+                return $row;
+            }
+            return 'no error';
+        });
+        $out['after_failure'] = db()->getValue('SELECT 6');
+        $out['count_after'] = db()->count(db()->select('id', DBREG_TABLE));
+        // 60MB の結果を読むあいだ、使うメモリは 10MB も増えない
+        $before = memory_get_usage();
+        $used = $read = 0;
+        foreach (db()->stream("SELECT REPEAT('x', 1000000) AS v FROM information_schema.columns LIMIT 60") as $row) {
+            $read += strlen($row['v']);
+            $used = max($used, memory_get_usage() - $before);
+        }
+        $out['large'] = ['read' => $read, 'small_memory' => $used < 10000000];
+        return $out;
+    };
+    // 読んでいる途中で接続が切れたら、読めた分で終わらずに例外になる
+    $cases['stream-lost'] = static function () {
+        $id = (int) db()->getValue('SELECT CONNECTION_ID()');
+        $other = new DBAPI(db()->hostname, db()->dbase, db()->username, db()->password, db()->table_prefix);
+        $other->connect();
+        $read = 0;
+        $lost = dbreg_catch(static function () use ($id, $other, &$read) {
+            foreach (db()->stream("SELECT REPEAT('x', 1000000) AS v FROM information_schema.columns LIMIT 200") as $row) {
+                if ($read++ === 0) {
+                    $other->query("KILL {$id}", false);
+                }
+            }
+            return 'no error';
+        });
+        db()->disconnect();
+        db()->connect();
+        dbreg_must("SET SESSION sql_mode='STRICT_TRANS_TABLES'");
+        return ['exception' => $lost !== 'no error', 'all_rows' => $read === 200, 'again' => db()->getValue('SELECT 7')];
+    };
     $cases['run'] = static function () {
         $out = [
             'rows' => db()->run('SELECT id, c_int, c_big, c_dec, c_bit, c_datetime, c_bin, c_text FROM ' . DBREG_TABLE . ' WHERE id < ? ORDER BY id LIMIT ?', [3, 2]),

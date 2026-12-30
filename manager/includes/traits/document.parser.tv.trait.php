@@ -672,12 +672,18 @@ trait DocumentParserTvTrait
         }
 
         $result = db()->select(
-            'snippet',
+            '*',
             '[+prefix+]site_snippets',
             sprintf("name='input:%s'", $field_type)
         );
         if (db()->count($result) == 1) {
-            return eval(db()->getValue($result));
+            require_once MODX_CORE_PATH . 'element_body.class.inc.php';
+            $row = db()->getRow($result);
+            // 読めない manifest.json の 'file' の行は動かさず、下の標準の入力欄で値を保つ
+            if (!EvoElementBody::isFileRow($row) || $this->runtimeProperties($row) !== null) {
+                return eval(EvoElementBody::code('snippet', $row));
+            }
+            $this->refuseElement('snippet', $row['name'], $row);
         }
 
         return sprintf(

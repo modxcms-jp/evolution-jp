@@ -237,6 +237,7 @@ function csrfProtectedActions()
         152 => true, // API トークンの発行と取り消し
         148 => ['op' => ['save']], // 名前の変更（エレメントツリー）。op が無い GET は、今の名前を読むだけ
         137 => true, // manifest.json の生成
+        153 => true, // 同梱の要素の本体の、ファイルと DB の切り替え
         501 => true, // カテゴリの削除
         502 => true, // カテゴリの名前の変更
         113 => ['op' => ['add', 'del']], // モジュールのリソース設定

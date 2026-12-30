@@ -86,32 +86,42 @@ final class EvoSqlDump
             $isSettings = $table === EvoDbTables::name('system_settings');
             $head = "{$lf}INSERT INTO `{$table}` VALUES{$lf}";
             $statementBytes = 0;
-            $rs = db()->select('*', "`{$table}`");
-            while ($ok && ($row = db()->getRow($rs))) {
-                if ($isSettings) {
-                    $row = self::portableSetting($row);
+            if (!$ok) {
+                break;
+            }
+            try {
+                foreach (db()->stream("SELECT * FROM `{$table}`") as $row) {
+                    if ($isSettings) {
+                        $row = self::portableSetting($row);
+                    }
+                    $values = [];
+                    foreach ($row as $value) {
+                        $values[] = $value === null ? 'NULL' : "'" . db()->escape((string) $value) . "'";
+                    }
+                    $tuple = '(' . implode(',', $values) . ')';
+                    // 上限を超えるなら今の文を閉じて次の文にする（1 行だけで上限を超える行は、その行だけの文になる）
+                    if ($statementBytes > 0 && $limit < $statementBytes + strlen($tuple) + 2) {
+                        $output .= ';' . $lf;
+                        $statementBytes = 0;
+                    }
+                    if ($statementBytes === 0) {
+                        $output .= $head . $tuple;
+                        $statementBytes = strlen($head) + strlen($tuple);
+                    } else {
+                        $output .= ',' . $lf . $tuple;
+                        $statementBytes += strlen($tuple) + 2;
+                    }
+                    if (self::FLUSH_BYTES < strlen($output)) {
+                        $ok = self::put($stream, $output);
+                        $output = '';
+                        if (!$ok) {
+                            break;
+                        }
+                    }
                 }
-                $values = [];
-                foreach ($row as $value) {
-                    $values[] = $value === null ? 'NULL' : "'" . db()->escape((string) $value) . "'";
-                }
-                $tuple = '(' . implode(',', $values) . ')';
-                // 上限を超えるなら今の文を閉じて次の文にする（1 行だけで上限を超える行は、その行だけの文になる）
-                if ($statementBytes > 0 && $limit < $statementBytes + strlen($tuple) + 2) {
-                    $output .= ';' . $lf;
-                    $statementBytes = 0;
-                }
-                if ($statementBytes === 0) {
-                    $output .= $head . $tuple;
-                    $statementBytes = strlen($head) + strlen($tuple);
-                } else {
-                    $output .= ',' . $lf . $tuple;
-                    $statementBytes += strlen($tuple) + 2;
-                }
-                if (self::FLUSH_BYTES < strlen($output)) {
-                    $ok = self::put($stream, $output);
-                    $output = '';
-                }
+            } catch (EvoDbException $e) {
+                evo()->logEvent(0, 3, hsc($e->getMessage()), 'Dump failed');
+                return false;
             }
             if ($statementBytes > 0) {
                 $output .= ';' . $lf;

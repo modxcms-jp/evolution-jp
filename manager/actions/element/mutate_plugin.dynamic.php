@@ -20,6 +20,8 @@ function entity($key, $default = null)
 }
 
 require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
+// 同梱のファイルを実行する行は、本体の欄にファイルの中身を読むだけで出し、送らない
+$isFileBody = EvoElementBody::isFileRow($storedRow);
 ?>
 <script src="<?= manager_asset('media/script/element-category.js') ?>" type="text/javascript"></script>
 <script src="<?= manager_asset('media/script/element-readonly.js') ?>" type="text/javascript"></script>
@@ -58,7 +60,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
 
         // Try and populate config fields from the text that is pasted in the PHP box
         const phpTextarea = document.getElementById('phptextarea');
-        if (!phpTextarea) return;
+        if (!phpTextarea || phpTextarea.readOnly) return;
         phpTextarea.addEventListener('blur', function() {
 
             // Get the value of the php text field
@@ -244,6 +246,7 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                         'label' => lang('plugin_name'),
                         'body' => '<input id="pluginName" name="name" type="text" maxlength="100" value="' . hsc(entity('name')) . '" class="field-fixed-width" style="width:300px;">',
                     ]);
+                    echo EvoElementPropertiesForm::bodyRow('plugin', $storedRow);
                     ?>
                 </table>
                 <!-- PHP text editor start -->
@@ -255,13 +258,13 @@ require_once MODX_CORE_PATH . 'element_properties_form.class.inc.php';
                                 name="wrap"
                                 type="checkbox"
                                 checked="checked"
-                                onclick="setTextWrap(document.mutate.post,this.checked)" />
+                                onclick="setTextWrap(this.closest('.code-editor').querySelector('textarea'),this.checked)" />
                         </span>
                     </div>
                     <textarea
-                        dir="ltr" name="post" style="width:100%; height:370px;" wrap="soft"
+                        dir="ltr" <?= $isFileBody ? 'readonly' : 'name="post"' ?> style="width:100%; height:370px;" wrap="soft"
                         class="phptextarea"
-                        id="phptextarea"><?= hsc(entity('plugincode')) ?></textarea>
+                        id="phptextarea"><?= hsc($isFileBody ? (string) EvoElementBody::fileBody($storedRow) : entity('plugincode')) ?></textarea>
                 </div>
                 <!-- PHP text editor end -->
             </div>

@@ -78,7 +78,8 @@ if ($parameter === null) {
     $output = '<p class="fail">' . hsc($message) . '</p>';
 } else {
     $savedEventParams = evo()->event->saveParams();
-    $output = evalModule($content["modulecode"], $parameter);
+    require_once MODX_CORE_PATH . 'element_body.class.inc.php';
+    $output = evalModule((string) EvoElementBody::code('module', $content), $parameter);
     evo()->event->restoreParams($savedEventParams);
 }
 

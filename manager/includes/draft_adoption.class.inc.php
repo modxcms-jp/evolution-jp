@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/document_content.class.inc.php';
+require_once __DIR__ . '/document_revision.class.inc.php';
 require_once __DIR__ . '/draft_store.class.inc.php';
 
 /**
@@ -16,7 +18,7 @@ final class EvoDraftAdoption
 
     /**
      * 下書きに入れる値を整える（下書きの保存と採用の共通の規則）。
-     * $doc は今の文書の行（type を読む）、$fields は下書きの値。EvoDraftStore::FIELDS の項目（前後の空白を除く。配列は捨てる）と、
+     * $doc は今の文書の行（type を読む）、$fields は下書きの値。EvoDocumentContent::FIELDS の項目（前後の空白を除く。配列は捨てる）と、
      * TV（tv<数字>・tv<数字>_prefix）のキーだけを残す。種類は下書きでなく今の文書の行から取る。
      * 題名が空なら、ウェブリンクは untitled_weblink、ほかは untitled_resource にする。
      * DB は書かない（読むのは、ウェブリンクの本文の URL から文書の ID を引くときだけ）
@@ -28,7 +30,7 @@ final class EvoDraftAdoption
         $values = [];
         foreach ($fields as $key => $value) {
             $key = (string)$key;
-            if (in_array($key, EvoDraftStore::FIELDS, true)) {
+            if (in_array($key, EvoDocumentContent::FIELDS, true)) {
                 if (!is_array($value)) {
                     $values[$key] = trim((string)$value);
                 }
@@ -69,7 +71,7 @@ final class EvoDraftAdoption
             }
         }
         foreach (array_keys($values) as $key) {
-            if (!isset($editable[$key]) && !in_array($key, EvoDraftStore::FIELDS, true)) {
+            if (!isset($editable[$key]) && !in_array($key, EvoDocumentContent::FIELDS, true)) {
                 unset($values[$key]);
             }
         }
@@ -126,9 +128,14 @@ final class EvoDraftAdoption
         if ($reason) {
             return $reason;
         }
+        $recorded = EvoDocumentRevision::before($docid);
         if (!self::write($docid, $values, [], true)) {
             self::log($docid, 3, self::WRITE_FAILED, 'interrupted');
             return ['code' => 'interrupted', 'message' => lang('draft_adopt_failed_interrupted')];
+        }
+        $recorded = EvoDocumentRevision::after($docid, 'draft', (int)evo()->getLoginUserID()) && $recorded;
+        if (!$recorded) {
+            manager()->notice(lang('revision_record_failed'));
         }
         EvoDraftStore::deleteUnchanged($row);
         evo()->clearCache();
@@ -218,10 +225,12 @@ final class EvoDraftAdoption
         }
         // 操作する人がいないので、下書きを最後に保存した利用者にする（editedon は採用の時刻になる）。
         // 公開側で動くので、TV の既定値の @@EVAL は評価しない（既定値と同じ値は、下書きの保存で空にしてある）
+        EvoDocumentRevision::before($docid);
         if (!self::write($docid, $values, ['editedby' => (int)$row['editedby']], false)) {
             self::fail($docid, ['code' => 'interrupted', 'message' => self::WRITE_FAILED]);
             return false;
         }
+        EvoDocumentRevision::after($docid, 'scheduled', (int)$row['editedby']);
         EvoDraftStore::finishClaim($row);
         return true;
     }
@@ -248,12 +257,11 @@ final class EvoDraftAdoption
      */
     private static function write(int $docid, array $values, array $extra, bool $evaluateEvalDefault): bool
     {
-        $docApi = self::docApi();
-        $fields = array_intersect_key($values, array_flip(EvoDraftStore::FIELDS)) + $extra;
-        if ($docApi->update($fields, $docid, '', false) === false) {
+        if (!EvoDocumentContent::writeFields($docid, $values, $extra)) {
             return false;
         }
 
+        $docApi = self::docApi();
         $template = db()->table('site_content')->where('id', $docid)->value('template');
         $tmplvars = [];
         foreach ($docApi->templateTmplvars($template, false) as $tmplvar) {

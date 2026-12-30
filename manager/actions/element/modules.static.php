@@ -154,7 +154,7 @@ echo $cm->render();
         $links = new DataTableLinks('index.php', $params, $pager->page());
 
         $ds = db()->select(
-            'id,name,description,version,disabled,icon,manifest_path',
+            'id,name,description,version,disabled,icon,manifest_path,body_source',
             $from,
             $where,
             'editedon DESC, name ASC',
@@ -201,7 +201,7 @@ echo $cm->render();
                 'html' => true,
                 'format' => function ($value, array $row) {
                     return element_version_html($row['version']) . element_description_html((string) $value)
-                        . EvoElementPropertiesForm::unsupportedBadge($row);
+                        . EvoElementPropertiesForm::unsupportedBadge($row) . EvoElementPropertiesForm::bodySourceBadge($row);
                 },
             ],
             ['key' => 'disabled', 'label' => lang('disabled'), 'class' => 'is-shrink is-center', 'format' => $yesOrDash],

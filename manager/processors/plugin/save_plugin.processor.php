@@ -36,6 +36,7 @@ $pluginErrorReporting = post_choicevar('error_reporting', EvoErrorReporting::ele
 $isNew = $mode === 'new';
 // 差し戻し先と、名前の重複から除く id（新規は 0）
 $formId = $isNew ? 0 : $id;
+$writesBody = manager()->elementBodyIsSaved('plugin', $formId);
 
 // invoke OnBeforePluginFormSave event
 $tmp = [
@@ -63,7 +64,6 @@ if ($propertiesForm['errors']) {
 $f = [
     'name' => $rawName,
     'description' => $description,
-    'plugincode' => $plugincode,
     'disabled' => $disabled,
     'moduleguid' => $moduleguid,
     'category' => manager()->resolveElementCategory(post_intvar('categoryid'), post_strvar('newcategory')),
@@ -71,6 +71,9 @@ $f = [
 ];
 if ($propertiesForm['properties'] !== null) {
     $f['properties'] = $propertiesForm['properties'];
+}
+if ($writesBody) {
+    $f['plugincode'] = $plugincode;
 }
 $f += EvoElementTypes::stampFields('plugin', $isNew);
 if ($isNew) {

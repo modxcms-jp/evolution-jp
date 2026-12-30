@@ -1190,7 +1190,7 @@ class DocAPI
 
     /**
      * ゴミ箱のリソースを完全に削除する（元に戻せない）。1 件（purgeCheck() の ids）でも、ゴミ箱の全件（trashedIds()）でも、ここを通す。
-     * 文書グループとの結び付き・テンプレート変数の値・下書きの行も消す。ゴミ箱に無いリソースは、ID を渡しても消さない。
+     * 文書グループとの結び付き・テンプレート変数の値・下書きの行・変更履歴も消す。ゴミ箱に無いリソースは、ID を渡しても消さない。
      * OnBeforeEmptyTrash・OnEmptyTrash を発火し、消す ID を ids で渡す（OnBeforeEmptyTrash のプラグインは ids を書き換えられる）。
      * 権限・消せるかの確かめと、キャッシュの消去（evo()->clearCache()）は呼び出し側が行う。
      *
@@ -1221,6 +1221,10 @@ class DocAPI
                     $column,
                     $trashed
                 ));
+            }
+            require_once MODX_CORE_PATH . 'document_revision.class.inc.php';
+            foreach (db()->table('site_content')->whereIn('id', $ids)->where('deleted', 1)->column('id') as $id) {
+                EvoRevisionStore::deleteAll(EvoDocumentRevision::TYPE, (int)$id);
             }
             $result = (bool)db()->delete($content, sprintf('id IN (%s) AND deleted=1', implode(',', array_map('intval', $ids))));
         }
@@ -1685,6 +1689,8 @@ class DocAPI
                 return ['error' => $error, 'changed' => false];
             }
         }
+        require_once MODX_CORE_PATH . 'document_revision.class.inc.php';
+        $recorded = EvoDocumentRevision::before($id);
         // 変わった項目が TV だけでも、編集日時と編集者は更新する
         if (!$this->update($changes, $id, '', false)) {
             return $failed;
@@ -1701,6 +1707,10 @@ class DocAPI
 
         evo()->event->vars = ['mode' => 'upd', 'id' => $id];
         evo()->invokeEvent('OnDocFormSave', evo()->event->vars);
+        $recorded = EvoDocumentRevision::after($id, 'rename', (int)evo()->getLoginUserID()) && $recorded;
+        if (!$recorded) {
+            manager()->notice(lang('revision_record_failed'));
+        }
         return ['error' => '', 'changed' => true];
     }
 

@@ -21,6 +21,7 @@ $afterSave = EvoFormFlow::postedAfterSave();
 EvoFormFlow::rememberDocumentAfterSave($afterSave);
 
 include_once(MODX_BASE_PATH . 'manager/actions/document/mutate_content/functions.php');
+require_once MODX_CORE_PATH . 'document_revision.class.inc.php';
 evo()->loadExtension('DocAPI');
 // global $form_v;
 // $form_v = validated();
@@ -82,6 +83,9 @@ if (postedMode() === 'new') {
     validated('*id', $newid);
     evo()->event->vars = ['mode' => 'new', 'id' => $newid];
     evo()->invokeEvent('OnDocFormSave', evo()->event->vars);
+    if (!EvoDocumentRevision::after((int)$newid, 'create', (int)evo()->getLoginUserID())) {
+        manager()->notice(lang('revision_record_failed'));
+    }
 
     goNextAction($newid, validated('parent'), $afterSave, validated('type'), true);
     return;
@@ -100,6 +104,7 @@ if (postedMode() === 'edit') {
         validated('*' . $key, $publishFields[$key]);
     }
     validated('*alias', evo()->doc->stripFriendlyUrlSuffix(validated('alias')));
+    $recorded = EvoDocumentRevision::before((int)validated('id'));
     // invoke OnBeforeDocFormSave event
     $param = [
         'mode' => 'upd',
@@ -158,6 +163,10 @@ if (postedMode() === 'edit') {
     // invoke OnDocFormSave event
     evo()->event->vars = ['mode' => 'upd', 'id' => validated('id')];
     evo()->invokeEvent('OnDocFormSave', evo()->event->vars);
+    $recorded = EvoDocumentRevision::after((int)validated('id'), 'edit', (int)evo()->getLoginUserID()) && $recorded;
+    if (!$recorded) {
+        manager()->notice(lang('revision_record_failed'));
+    }
     // OnDocFormSave のプラグインが変えた値も拾うよう、すべて終えてから DB の値で比べる
     $refreshTree = ResourceTree::nodeState((int)validated('id')) !== $treeBefore;
     goNextAction(validated('id'), validated('parent'), $afterSave, validated('type'), $refreshTree);

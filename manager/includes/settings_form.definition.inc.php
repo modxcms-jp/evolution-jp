@@ -371,6 +371,14 @@ return [
                         'desc' => lang('enable_draft_message'),
                     ],
                     [
+                        'key' => 'revision_keep',
+                        'type' => 'text',
+                        'rule' => ['type' => 'int', 'min' => 0, 'max' => 100, 'required' => true],
+                        'size' => 3,
+                        'label' => lang('revision_keep_title'),
+                        'desc' => lang('revision_keep_message'),
+                    ],
+                    [
                         'key' => 'custom_contenttype',
                         'type' => 'content_types',
                         'label' => lang('custom_contenttype_title'),
