@@ -419,6 +419,27 @@ class EvoMigrationHelper
     }
 
     /**
+     * ロールの権限の列 `int(1) NOT NULL DEFAULT '0'` を足し、今あるロールに $value の値を入れる。
+     * NULL 可で足し、NULL の行だけに値を入れてから最終形にするので、どこで止まっても流し直せば残りが行われ、
+     * 入れたあとの値（利用者が外した 0）は書き換えない。列が NOT NULL なら何もしない。最終形にしたら true
+     *
+     * @param string $value 値を決める SQL の式（固定の文字列。例: '1'）
+     */
+    public function addRolePermissionColumn($column, $after, $value): bool
+    {
+        $this->addColumn('user_roles', $column, sprintf('int(1) NULL DEFAULT NULL AFTER `%s`', $this->assertName($after)));
+        $current = $this->column('user_roles', $column);
+        if ($current === null || $current['IS_NULLABLE'] === 'NO') {
+            return false;
+        }
+        $this->exec(
+            sprintf('UPDATE %1$s SET `%2$s`=%3$s WHERE `%2$s` IS NULL', $this->table('user_roles'), $this->assertName($column), $value),
+            "UPDATE user_roles to allow {$column}"
+        );
+        return $this->modifyColumn('user_roles', $column, "int(1) NOT NULL DEFAULT '0'", 'int(1)', false, '0');
+    }
+
+    /**
      * 型・NULL 可否・既定値のどれかが最終形と違うときだけ MODIFY する。違って変えたら true
      *
      * @param string      $definition MODIFY COLUMN に渡す型以降の定義（COMMENT を含めてよい）
