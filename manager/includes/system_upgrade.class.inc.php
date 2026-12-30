@@ -133,13 +133,15 @@ final class EvoSystemUpgrade
         $newGuards = array_filter([$this->root . '/index.html', $this->root . '/.htaccess'], static function (string $file): bool {
             return !is_file($file);
         });
+        $cause = '';
         try {
             $protected = EvoSnapshotStore::protect($this->root);
         } catch (ErrorException $e) {
             $protected = false;
+            $cause = ': ' . $e->getMessage();
         }
         if (!$protected) {
-            throw new EvoUpgradeStop("Cannot protect {$this->root} (.htaccess and index.html)", 'temp_not_writable');
+            throw new EvoUpgradeStop("Cannot protect {$this->root} (.htaccess and index.html){$cause}", 'temp_not_writable');
         }
         foreach ($newGuards as $file) {
             $this->share($file);

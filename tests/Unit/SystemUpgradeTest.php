@@ -195,22 +195,38 @@ final class SystemUpgradeTest extends TestCase
         $this->assertSame('temp_not_writable', $this->lockReason());
     }
 
-    public function testCreatedFilesFollowTheGroupWriteOfManager(): void
+    public static function managerModes(): array
+    {
+        return [
+            'owner only' => [0755, 0755, 0644],
+            'group write' => [0775, 0775, 0664],
+        ];
+    }
+
+    /**
+     * @dataProvider managerModes
+     */
+    public function testCreatedFilesFollowTheGroupWriteOfManager(int $manager, int $dirMode, int $fileMode): void
     {
         mkdir($this->dir . '/site/manager', 0755, true);
         mkdir($this->dir . '/site/assets');
         mkdir($this->dir . '/site/temp');
-        chmod($this->dir . '/site/manager', 0775);
+        chmod($this->dir . '/site/manager', $manager);
+        $this->put('a.zip', 'zip');
 
         $upgrade = new EvoSystemUpgrade($this->dir . '/site/');
         $upgrade->checkSite();
         $upgrade->lock();
+        $upgrade->useZip($this->dir . '/a.zip');
+        $upgrade->fetch(static function () {
+        });
 
         clearstatcache();
         $root = $this->dir . '/site/temp/upgrade';
-        $this->assertSame(0775, fileperms($root) & 0777);
+        $this->assertSame($dirMode, fileperms($root) & 0777);
+        $this->assertSame($dirMode, fileperms($upgrade->workDir()) & 0777);
         foreach (['.lock', 'index.html', '.htaccess'] as $name) {
-            $this->assertSame(0664, fileperms("{$root}/{$name}") & 0777, $name);
+            $this->assertSame($fileMode, fileperms("{$root}/{$name}") & 0777, $name);
         }
     }
 }
