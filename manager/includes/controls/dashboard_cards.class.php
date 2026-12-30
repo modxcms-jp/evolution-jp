@@ -156,7 +156,7 @@ final class ManagerDashboardCards
                 'dashboard_update_notes' => EvoReleaseSource::notesUrl($tag),
                 'dashboard_update_howto' => 'https://modx.jp/docs/update.html',
             ] as $label => $url) {
-                $links .= sprintf(' <a href="%s" target="_blank" rel="noopener">%s</a>', hsc($url), hsc(lang($label)));
+                $links .= sprintf('<a href="%s" target="_blank" rel="noopener">%s</a>', hsc($url), hsc(lang($label)));
             }
             $close = sprintf(
                 '<form class="dashboard-card__close" method="post" action="%s">'
@@ -167,7 +167,7 @@ final class ManagerDashboardCards
             );
         }
         return sprintf(
-            '<div class="dashboard-alert">%s<strong>%s</strong>%s%s</div>',
+            '<div class="dashboard-alert dashboard-alert--update">%s<div class="dashboard-alert__body"><strong>%s</strong>%s</div>%s</div>',
             ManagerDashboard::icon(self::icon('notice')),
             hsc($message),
             $links,
