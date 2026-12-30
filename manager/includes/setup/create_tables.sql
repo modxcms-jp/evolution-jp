@@ -604,6 +604,20 @@ CREATE TABLE IF NOT EXISTS `{PREFIX}site_drafts`
     KEY `status` (`status`)
 ) {TABLE_OPTION} COMMENT ='Contains document drafts.';
 
+CREATE TABLE IF NOT EXISTS `{PREFIX}site_revisions`
+(
+    `id`            int(10)     NOT NULL AUTO_INCREMENT,
+    `type`          varchar(20) NOT NULL COMMENT 'document',
+    `target_id`     int(10)     NOT NULL,
+    `content`       mediumtext  NOT NULL,
+    `source`        varchar(20) NOT NULL,
+    `restored_from` int(10)     NOT NULL DEFAULT '0',
+    `createdon`     int(20)     NOT NULL DEFAULT '0',
+    `createdby`     int(10)     NOT NULL DEFAULT '0' COMMENT '0: unknown',
+    PRIMARY KEY (`id`),
+    KEY `idx_target` (`type`, `target_id`, `id`)
+) {TABLE_OPTION} COMMENT ='Contains revisions of site contents.';
+
 DROP TABLE IF EXISTS `{PREFIX}page_cache`;
 
 CREATE TABLE IF NOT EXISTS `{PREFIX}page_cache`

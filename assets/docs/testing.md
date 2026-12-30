@@ -175,6 +175,7 @@ docker exec -w /var/www/html <名前>-app php .github/validation/db-regression.p
 ## 下書きの行とマイグレーションの回帰テスト
 
 - `.github/validation/draft-regression.php`: 採用と編集がぶつかったときの、下書きの行の結果。`smoke-drafts.js` が呼ぶ
+- `.github/validation/revision-regression.php`: 変更履歴の記録と件数。`smoke-revisions.js` が呼ぶ
 - `.github/validation/draft-migration.php`: `site_revision` から `site_drafts` への変換。移した行・残した行・表の形と、1 文ごとに止めて流し直しても同じ結果になることを確かめる。CI では `nightly-validation.yml` の `install-smoke` の 4 本で流れる
 
 検証環境にサイトを入れたあと、app コンテナの中で流す。後のほうは、名前が `dmtest_` で始まる表を作り、終わったら消す。
@@ -185,7 +186,7 @@ docker exec -w /var/www/html <名前>-app php .github/validation/draft-migration
 
 ## 復元とマイグレーションの記録の回帰テスト（DB）
 
-`.github/validation/restore-migrations.php` は、小さなダンプを戻し、適用済みのマイグレーションの記録が残る場合と空になる場合（`assets/docs/backup.md` の「復元で残すもの」）を確かめる。CI では `nightly-validation.yml` の `install-smoke` の 4 本で流れる。サイトの DB を書き換え、終わったら戻すので、検証環境でだけ流す。
+`.github/validation/restore-migrations.php` は、小さなダンプを戻し、適用済みのマイグレーションの記録が残る場合と空になる場合と、変更履歴の扱い（`assets/docs/backup.md` の「復元で残すもの」）を確かめる。CI では `nightly-validation.yml` の `install-smoke` の 4 本で流れる。サイトの DB を書き換え、終わったら戻すので、検証環境でだけ流す。
 
 ```
 docker exec -w /var/www/html <名前>-app php .github/validation/restore-migrations.php

@@ -1649,6 +1649,9 @@ return [
     "setting_tvs_below_content_desc" => 'Where the resource edit screen shows the template variable fields. Fields moved to another tab by ManagerManager stay where they were moved.',
     "enable_draft_title" => 'Draft function',
     "enable_draft_message" => 'Show draft UI.',
+    "revision_keep_title" => 'Number of past revisions to keep',
+    "revision_keep_message" => 'How many past versions of each resource to keep besides the current one (0 to 100). With 0, nothing is recorded (existing history is not deleted). A larger number makes the database and backups larger.',
+    "revision_record_failed" => 'The change was saved, but its history could not be recorded. See the system log for details.',
 
     "manager_treepane_trim_title" => 'Trim Tree Pane Titles',
     "manager_treepane_trim_title_message" => 'Choose whether to trim the titles in the tree pane when they are too long.',

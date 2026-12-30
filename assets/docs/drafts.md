@@ -25,7 +25,7 @@
 | `EvoDraftStore`（`manager/includes/draft_store.class.inc.php`） | 下書きの行の読み書きと状態。状態と失敗の理由の列を書くのはここだけ（一覧・ツリー・予定の一覧は、表をつないで読む） |
 | `EvoDraftAdoption`（`manager/includes/draft_adoption.class.inc.php`） | 下書きに入れる値の規則と、文書への採用（今すぐ・予約の受け付け・予約の時刻） |
 
-どちらも静的クラスで、使う所で `require_once` する。下書きが持つ項目の範囲と、文書への書き込みは `EvoDocumentContent`（`manager/includes/document_content.class.inc.php`）、TV の保存は `DocAPI` を使う。`DocAPI` からは呼ばない。
+どちらも静的クラスで、使う所で `require_once` する。下書きが持つ項目の範囲と、文書への書き込みは `EvoDocumentContent`（`manager/includes/document_content.class.inc.php`）、TV の保存は `DocAPI` を使う。採用では、文書を書く前と後に変更履歴を残す（`assets/docs/revisions.md`）。`DocAPI` からは呼ばない。
 
 ## 行の状態
 

@@ -9,6 +9,7 @@ const {
 } = require('./lib');
 const { checkCache } = require('./smoke-cache');
 const { checkDrafts } = require('./smoke-drafts');
+const { checkRevisions } = require('./smoke-revisions');
 
 const results = [];
 function check(name, ok, detail = '') {
@@ -4646,6 +4647,7 @@ function updateRecord(tags) {
 
         // 2-99. 下書き（保存・採用・予約・失敗・削除）
         await checkDrafts(browser, check);
+        await checkRevisions(browser, check);
 
         // 3. パスワード変更リクエストのメール（mailpit で受け取る）
         await clearMail();

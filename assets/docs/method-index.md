@@ -121,6 +121,8 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | 採用する（今すぐ・予約の時刻） | `EvoDraftAdoption::adoptNow($docid)`・`adoptDue($now)` | 権限は呼び出し側。後者は `updatePublishStatus()` だけが呼ぶ |
 | 失敗の理由を文にする | `EvoDraftAdoption::failureMessage($row)` | 行はコードで持つ |
 | 文書の中身の項目（題名・本文など）を文書へ書く | `EvoDocumentContent::writeFields($docid, $fields, $extra)`（`manager/includes/document_content.class.inc.php`） | 中身の項目は `EvoDocumentContent::FIELDS`。整形・権限・イベント・キャッシュの消去はしない。TV は、このあとに `DocAPI::saveTmplvars()` で書く |
+| 文書の中身を読む | `EvoDocumentContent::read($docid)` | 7 項目と、テンプレートに割り当てた TV の値（既定値のままなら null） |
+| 文書の中身を書く処理で、変更履歴を残す | `EvoDocumentRevision::before($docid)`・`after($docid, $source, $userId)`（`manager/includes/document_revision.class.inc.php`） | 書く前と後に呼ぶ。決まりは `assets/docs/revisions.md` |
 
 ## サイトを上げる（アップデート）
 

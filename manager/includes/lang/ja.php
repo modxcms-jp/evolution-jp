@@ -1651,6 +1651,9 @@ return [
     "setting_tvs_below_content_desc" => '投稿画面で、テンプレート変数の入力欄を表示する場所を選びます。ManagerManager でほかのタブへ移した欄は、この設定に関係なく移した先に表示されます。',
     "enable_draft_title" => '下書き機能',
     "enable_draft_message" => '下書き機能の操作ボタンなどを表示します。無効にしても下書きデータは失われません。',
+    "revision_keep_title" => '変更履歴を残す件数',
+    "revision_keep_message" => 'リソースごとに、今の内容のほかに残す過去の内容の数です（0〜100）。0 にすると記録しません（保存済みの履歴は削除されません）。多くするほど、データベースとバックアップが大きくなります。',
+    "revision_record_failed" => '変更は保存しましたが、変更履歴を残せませんでした。詳しくはシステムログを確認してください。',
 
     "manager_treepane_trim_title" => 'リソースツリーのタイトルを省略',
     "manager_treepane_trim_title_message" => 'リソースツリーで長いタイトルを省略するかを設定します。',
