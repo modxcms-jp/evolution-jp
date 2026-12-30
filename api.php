@@ -8,7 +8,8 @@ define('MODX_API_MODE', true);
 // セッションを始めない。$_SESSION は、この要求の中だけの配列
 define('MODX_SESSIONLESS', true);
 $_SESSION = [];
-// exit で終わる処理の出力を、下の shutdown 関数が捨てられるように控える
+// 途中の出力や exit で終わる処理の出力を、応答の前に捨てられるように控える
+$outerBufferLevel = ob_get_level();
 ob_start();
 require __DIR__ . '/index.php';
 
@@ -18,8 +19,15 @@ ini_set('display_errors', '0');
 require_once MODX_CORE_PATH . 'api_router.class.inc.php';
 
 $responded = false;
-$sendApiResponse = static function (array $response) use (&$responded): void {
+$sendApiResponse = static function (array $response) use (&$responded, $outerBufferLevel): void {
     $responded = true;
+    while (ob_get_level() > $outerBufferLevel) {
+        ob_end_clean();
+    }
+    // 外側の控え（output_buffering・zlib.output_compression）は、中身だけを捨てて残す
+    if (ob_get_level() > 0) {
+        ob_clean();
+    }
     http_response_code($response['status']);
     header('Cache-Control: no-store');
     foreach ($response['headers'] as $name => $value) {
@@ -48,12 +56,11 @@ register_shutdown_function(static function () use (&$responded, $sendApiError): 
         return;
     }
     $lastError = error_get_last();
-    while (ob_get_level() > 0) {
-        ob_end_clean();
-    }
-    header_remove('Location');
+    // 途中で足されたヘッダー（Location・Content-Disposition など）を残さない
+    header_remove();
     $sendApiError();
-    evo()->logEvent(0, 3, 'The API request ended without a response.', 'API', [
+    // 認証なしの要求でも起きるので、管理者へのメール（既定はエラー）にならない警告で残す。Fatal error は frontend_log_shutdown_fatal() が別に残す
+    evo()->logEvent(0, 2, 'The API request ended without a response.', 'API', [
         'method' => serverv('REQUEST_METHOD'),
         'uri' => serverv('REQUEST_URI'),
         'last_error' => $lastError,
