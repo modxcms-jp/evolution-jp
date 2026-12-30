@@ -1,10 +1,15 @@
 /**
- * 変更履歴の比較（a=153）の、項目ごとの差分の表示。
- * #revisionDiffData（JSON）の items（項目の名前と、前・後の値）を #revisionDiff に描く。値は textContent で入れ、HTML として扱わない。
- * 差分の計算は jsdiff（media/script/jsdiff/）。
+ * 2 つの内容の、項目ごとの差分の表示。EvoRevisionDiff.render(root, items, text)
+ * - items: [{key, label, before: {text, note}, after: {text, note}}]（EvoDocumentRevisionView の differences()）
+ * - text: before・after（前後の内容の呼び方）・markup・markupOnly・tooDifferent・expand・empty
+ * 値は textContent で入れ、HTML として扱わない。差分の計算は jsdiff（media/script/jsdiff/）で、呼ぶ側が先に読み込む。
  */
 (function () {
     'use strict';
+
+    if (window.EvoRevisionDiff) {
+        return;
+    }
 
     // これより長く計算が続くときは、差分をあきらめて前後の全文を並べる（ミリ秒）
     var TIMEOUT = 1500;
@@ -12,15 +17,6 @@
     var FOLD_OVER = 400;
     var FOLD_EDGE = 120;
     var BLOCKS = 'address,article,aside,blockquote,br,dd,div,dl,dt,figcaption,figure,footer,h1,h2,h3,h4,h5,h6,header,hr,li,main,nav,ol,p,pre,section,table,tr,ul';
-
-    var root = document.getElementById('revisionDiff');
-    var data = document.getElementById('revisionDiffData');
-    if (!root || !data || root.dataset.bound) {
-        return;
-    }
-    root.dataset.bound = '1';
-    var source = JSON.parse(data.textContent);
-    var text = source.messages;
 
     function el(name, className, content) {
         var node = document.createElement(name);
@@ -52,7 +48,7 @@
         return doc.body.textContent.replace(/[ \t]*\r?\n\s*/g, '\n').trim();
     }
 
-    function unchanged(value, isFirst, isLast) {
+    function unchanged(value, isFirst, isLast, text) {
         if (value.length <= FOLD_OVER) {
             return document.createTextNode(value);
         }
@@ -68,14 +64,14 @@
         return node;
     }
 
-    function side(name, label, value) {
+    function side(name, label, value, text) {
         var node = el('div', 'revision-side');
         var body = el(name, '', value === '' ? text.empty : value);
         node.append(el('strong', '', label), body);
         return node;
     }
 
-    function drawDiff(box, before, after) {
+    function drawDiff(box, before, after, text) {
         box.replaceChildren();
         if (before === '' || after === '') {
             if (before !== '') {
@@ -88,21 +84,21 @@
         }
         var parts = Diff.diffWordsWithSpace(before, after, { timeout: TIMEOUT });
         if (!parts) {
-            box.append(el('p', 'revision-item-note', text.tooDifferent), side('del', text.before, before), side('ins', text.after, after));
+            box.append(el('p', 'revision-item-note', text.tooDifferent), side('del', text.before, before, text), side('ins', text.after, after, text));
             return;
         }
         parts.forEach(function (part, i) {
             box.append(part.added || part.removed
                 ? el(part.added ? 'ins' : 'del', '', part.value)
-                : unchanged(part.value, i === 0, i === parts.length - 1));
+                : unchanged(part.value, i === 0, i === parts.length - 1, text));
         });
     }
 
-    function draw(item) {
+    function draw(root, item, text) {
         var section = el('section', 'revision-item');
         section.dataset.key = item.key;
         var head = el('div', 'revision-item-head');
-        head.append(el('h3', '', item.label));
+        head.append(el('h4', '', item.label));
         section.append(head);
         [['before', text.before], ['after', text.after]].forEach(function (pair) {
             if (item[pair[0]].note) {
@@ -120,7 +116,7 @@
             return;
         }
         if (!hasMarkup(before) && !hasMarkup(after)) {
-            drawDiff(box, before, after);
+            drawDiff(box, before, after, text);
             return;
         }
 
@@ -138,14 +134,20 @@
             note.hidden = !onlyMarkup;
             box.hidden = onlyMarkup && !toggle.checked;
             if (toggle.checked) {
-                drawDiff(box, before, after);
+                drawDiff(box, before, after, text);
             } else if (!onlyMarkup) {
-                drawDiff(box, plainBefore, plainAfter);
+                drawDiff(box, plainBefore, plainAfter, text);
             }
         }
         toggle.addEventListener('change', update);
         update();
     }
 
-    source.items.forEach(draw);
+    window.EvoRevisionDiff = {
+        render: function (root, items, text) {
+            items.forEach(function (item) {
+                draw(root, item, text);
+            });
+        }
+    };
 })();

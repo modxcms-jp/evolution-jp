@@ -1,5 +1,5 @@
 /*
- * 変更履歴（a=153）の一覧の印と、比較の差分。追加と削除は、色のほかに記号と線でも示す。色は theme-variables.md の変数から取る
+ * 変更履歴のタブの一覧の印と、比較のダイアログの差分。追加と削除は、色のほかに記号と線でも示す。色は theme-variables.md の変数から取る
  */
 @layer evo-components {
     .revision-current {
@@ -14,8 +14,32 @@
         white-space: nowrap;
     }
 
-    .revision-head h2 {
+    /* 今の内容の行。1 行おきの地より優先する */
+    .grid > tbody > tr.is-current-revision,
+    .grid > tbody > tr.is-current-revision > td {
+        background: var(--color-success-bg, #edffee);
+    }
+
+    /* 狭い幅のカードでは、操作をいつも最後の段に置く */
+    #mainPane.is-narrow [data-table="document-revisions"] td:has(> [data-revision-compare]) {
+        flex: 1 0 100%;
+    }
+
+    .revision-modes .revision-nav {
+        margin-inline-start: auto;
+    }
+
+    /* 比較のダイアログの中身。切り替えても幅が変わらないように、幅を決めておく */
+    .revision-compare {
+        width: 900px;
+        max-width: calc(100vw - 72px);
+        min-height: 40vh;
+        outline: none;
+    }
+
+    .revision-head h3 {
         margin: 0;
+        font-size: 1.2em;
     }
 
     .revision-head p {
@@ -33,7 +57,6 @@
     }
 
     .revision-nav-none,
-    .revision-note,
     .revision-item-note {
         color: var(--color-text-muted, #666);
     }
@@ -56,7 +79,7 @@
         border-bottom: 1px solid var(--color-border-light, #ddd);
     }
 
-    .revision-item-head h3 {
+    .revision-item-head h4 {
         margin: 0;
         font-size: var(--font-size-base, 12px);
     }

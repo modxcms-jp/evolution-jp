@@ -19,7 +19,7 @@ TV は、値の行が無い（既定値のまま）なら `null`、そのとき�
 | `EvoDocumentContent`（`manager/includes/document_content.class.inc.php`） | 文書の中身の範囲・読み出し・項目の書き込み |
 | `EvoRevisionStore`（`manager/includes/revision_store.class.inc.php`） | 行の読み書きと件数の上限。中身の意味は知らない |
 | `EvoDocumentRevision`（`manager/includes/document_revision.class.inc.php`） | 文書の記録の規則と、2 つの内容の違いの判定（`changes()`） |
-| `EvoDocumentRevisionView`（`manager/includes/document_revision_view.class.inc.php`） | 画面に出す値と、見せてよい TV の絞り込み |
+| `EvoDocumentRevisionView`（`manager/includes/document_revision_view.class.inc.php`） | タブ・一覧・比較の中身と、見せてよい TV の絞り込み |
 
 `source`（きっかけ）の値:
 
@@ -56,16 +56,21 @@ TV の割り当てを変えると、中身を変えていない文書でも、�
 
 ## 画面
 
-一覧と比較は 1 つの画面（a=153、`manager/actions/document/document_revisions.static.php`）。`rev` が無ければ一覧、あればその記録の比較。入口は編集画面とリソース情報のボタン。
+編集画面（a=27）とリソース情報（a=3）の「変更履歴」のタブに一覧を置き、比較は `EvoDialog` で開く。タブは `EvoDocumentRevisionView::tabHtml()` が出し、動きは `manager/media/script/revision-history.js` が持つ。
 
-- 開けるのは、その文書の編集画面を開ける利用者（`canOpenDocumentEditor()`）。`rev` がその文書の記録かどうかも確かめる
-- 開いただけでは記録しない。最新の記録が今の内容と違うときは、記録していない変更があることを文で示す
+- 画面を移らない。入力中の内容と編集中の印を残すため
+- 中身は a=153 が返す（`rev` が無ければ一覧の HTML、あれば比較の JSON）。`ManagerAPI::PANE_KEEPING_ACTIONS` に入れてあるので、`active_users` の行（編集中の印）を置き換えない
+- 編集画面を開くときは件数だけを数える。一覧はタブが初めて見えたとき、jsdiff は初めて比べるときに読む
+- 比較のダイアログは `<form>` の外にある。中の欄は、保存する値にも未保存の判定にも入らない
+- 比べるのは保存済みの内容。入力中なら、入力中の内容が比較に入らないことを示す
+- 見られるのは、その文書の編集画面を開ける利用者（`canOpenDocumentEditor()`）。`rev` がその文書の記録かどうかも確かめる
+- 開いただけでは記録しない。最新の記録が今の内容と違うときは、記録していない今の内容の行を先頭に足す
 - 今の利用者が変えられない TV（`tmplvarAccessCondition()`）は、名前も値も、変わったことも出さない。今のテンプレートに無い TV にも同じ判定を使う。削除された TV は名前も権限も分からないので、変わったことだけを示す
 - 一覧は、中身を 1 件ずつ読んで隣とだけ比べる。全件をまとめて読まない
-- 比較は「今の内容との違い」と、1 つ前の記録との違い（「このとき変わったところ」）の 2 通り。今の内容と同じ記録では、後者を先に出す
+- 比較は「今の内容との違い」と、1 つ前の記録との違い（「このとき変わったところ」）の 2 通り。今の内容の行からは後者を開く
 - HTML の項目は、タグを除いた文章の差分を先に出し、「HTML を表示」で切り替える
 
-差分は `manager/media/script/revision-diff.js` がブラウザーで計算する。jsdiff（`manager/media/script/jsdiff/`、10.0.1、BSD-3-Clause。npm の `diff` パッケージの `diff.min.js` をそのまま置く）を、この画面だけで読む。1 項目の計算が 1.5 秒を超えたら打ち切り、前後の全文を並べる。値は JSON で渡し、`textContent` で入れる。
+差分は `manager/media/script/revision-diff.js`（`EvoRevisionDiff.render()`）がブラウザーで計算する。前後の値の組を受け取り、リビジョンの行には依存しない。jsdiff（`manager/media/script/jsdiff/`、10.0.1、BSD-3-Clause。npm の `diff` パッケージの `diff.min.js` をそのまま置く）を使う。1 項目の計算が 1.5 秒を超えたら打ち切り、前後の全文を並べる。値は `textContent` で入れる。
 
 ## 消えるとき
 

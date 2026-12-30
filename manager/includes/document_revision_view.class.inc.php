@@ -3,7 +3,7 @@
 require_once __DIR__ . '/document_revision.class.inc.php';
 
 /**
- * 変更履歴の画面（a=153）に出す値を作る。HTML は画面が書く。
+ * 変更履歴のタブ・一覧・比較（a=153）に出す中身を作る。
  * 今の利用者が変えられない TV は、名前も値も、変わったことも渡さない。状態を持たない静的クラス。
  */
 final class EvoDocumentRevisionView
@@ -22,39 +22,196 @@ final class EvoDocumentRevisionView
         'link_attributes' => 'link_attributes',
     ];
 
-    public static function url(int $docid, array $params = []): string
+    /**
+     * 編集画面とリソース情報に足す「変更履歴」のタブ。一覧は、タブを初めて開いたときに revision-history.js が読む。
+     * 編集画面では parseText() を通るので、値は hsc_for_tpl() で出す。記録しない設定で履歴も無ければ空文字
+     */
+    public static function tabHtml(int $docid): string
     {
-        return EvoFormFlow::url(['a' => self::SCREEN, 'id' => $docid] + $params);
+        $count = count(EvoRevisionStore::all(EvoDocumentRevision::TYPE, $docid));
+        if (!$count && !EvoRevisionStore::keep()) {
+            return '';
+        }
+        $text = [
+            'title' => lang('revision_compare_title'),
+            'loading' => lang('loading'),
+            'failed' => lang('error_occurred'),
+            'close' => lang('close'),
+            'current' => lang('revision_current'),
+            'user' => lang('revision_user'),
+            'older' => lang('revision_older'),
+            'newer' => lang('revision_newer'),
+            'withCurrent' => lang('revision_with_current'),
+            'withPrevious' => lang('revision_with_previous'),
+            'noDifference' => lang('revision_no_difference'),
+            'deletedTmplvar' => lang('revision_deleted_tmplvar_note'),
+            'unsaved' => lang('revision_unsaved_note'),
+            'markup' => lang('revision_show_markup'),
+            'markupOnly' => lang('revision_markup_only'),
+            'tooDifferent' => lang('revision_too_different'),
+            'expand' => lang('revision_expand'),
+            'empty' => lang('revision_empty_value'),
+        ];
+        return sprintf(
+            '<div class="tab-page" id="tabRevisions"><h2 class="tab">%s</h2>'
+            . '<div data-revision-history="%s" data-messages="%s" data-diff-library="%s"></div></div>'
+            . '<script src="%s"></script><script src="%s"></script>',
+            hsc_for_tpl(lang('revisions') . " ({$count})"),
+            hsc_for_tpl(EvoFormFlow::url(['a' => self::SCREEN, 'id' => $docid])),
+            hsc_for_tpl(js_value($text)),
+            hsc_for_tpl(manager_asset('media/script/jsdiff/diff.min.js')),
+            hsc_for_tpl(manager_asset('media/script/revision-diff.js')),
+            hsc_for_tpl(manager_asset('media/script/revision-history.js'))
+        );
+    }
+
+    public static function listHtml(int $docid): string
+    {
+        include_once MODX_CORE_PATH . 'controls/data_table.class.php';
+        $rows = self::rows($docid);
+        $keep = EvoRevisionStore::keep();
+        $table = new DataTable(
+            [
+                [
+                    'key' => 'createdon',
+                    'label' => lang('revision_date'),
+                    'html' => true,
+                    'cardTitle' => true,
+                    'format' => static function ($value, array $row) {
+                        return hsc($value ? evo()->toDateFormat($value) : lang('revision_unrecorded'))
+                            . ($row['isCurrent'] ? ' <span class="revision-current">' . hsc(lang('revision_current')) . '</span>' : '');
+                    },
+                ],
+                [
+                    'key' => 'changes',
+                    'label' => lang('revision_changes'),
+                    'format' => static function ($value, array $row) {
+                        return $row['isOldest'] ? lang('revision_oldest') : (implode('、', $value) ?: '-');
+                    },
+                ],
+                ['key' => 'source', 'label' => lang('revision_source')],
+                ['key' => 'user', 'label' => lang('revision_user')],
+                [
+                    'key' => 'id',
+                    'label' => '',
+                    'class' => 'is-shrink',
+                    'cardLabel' => '',
+                    'html' => true,
+                    'format' => static function ($value, array $row) {
+                        // 今の内容どうしは比べられないので、今の内容の行は 1 つ前との違いを開く。1 つ前が無ければ比べる相手が無い
+                        if ($row['isCurrent'] && $row['isOldest']) {
+                            return '';
+                        }
+                        return sprintf(
+                            '<button type="button" class="button" data-revision-compare="%d" data-with="%s">%s</button>',
+                            $value,
+                            $row['with'],
+                            hsc(lang('revision_compare'))
+                        );
+                    },
+                ],
+            ],
+            [
+                'id' => 'document-revisions',
+                'emptyMessage' => lang('revision_none'),
+                'rowAttributes' => static function (array $row) {
+                    return $row['isCurrent'] ? ['class' => 'is-current-revision'] : [];
+                },
+            ]
+        );
+        return '<p>' . hsc($keep ? sprintf(lang('revision_intro'), $keep) : lang('revision_disabled')) . '</p>' . $table->render($rows);
     }
 
     /**
-     * 一覧の行（新しい順）。content は大きいので、1 件ずつ読んで、隣の 1 件とだけ比べる
+     * 一覧の行（新しい順）。content は大きいので、1 件ずつ読んで、隣の 1 件とだけ比べる。
+     * 今の内容が最新の記録と違うときは、記録していない今の内容の行（createdon が 0）を先頭に足す
      *
-     * @return array[] ['id', 'createdon', 'user' => 変更者の名前, 'source' => きっかけ, 'changes' => 前の記録から変わった項目の名前, 'isCurrent' => 今の内容と同じか]
+     * @return array[] ['id', 'createdon', 'user' => 変更者の名前, 'source' => きっかけ, 'changes' => 前の記録から変わった項目の名前,
+     *                  'isCurrent' => 今の内容か, 'isOldest' => いちばん古い記録か, 'with' => 比較の相手（comparison() の $with）]
      */
-    public static function rows(int $docid): array
+    private static function rows(int $docid): array
     {
         $current = EvoDocumentContent::read($docid);
         $revisions = EvoRevisionStore::all(EvoDocumentRevision::TYPE, $docid);
         $users = self::userNames(array_column($revisions, 'createdby'));
         $rows = [];
         $newer = null;
-        foreach ($revisions as $i => $revision) {
-            $content = self::content((int)$revision['id']);
-            if ($newer !== null) {
-                $rows[$i - 1]['changes'] = self::labels(EvoDocumentRevision::changes($content, $newer), $content, $newer);
+        foreach ($revisions as $revision) {
+            $id = (int)$revision['id'];
+            $content = self::content($id);
+            if ($newer === null && $content !== $current) {
+                $rows[] = [
+                    'id' => $id,
+                    'createdon' => 0,
+                    'user' => lang('revision_user_unknown'),
+                    'source' => lang('revision_source_external'),
+                    'isCurrent' => true,
+                    'isOldest' => false,
+                    'with' => 'current',
+                ];
+                $newer = $current;
             }
+            if ($newer !== null) {
+                $rows[count($rows) - 1]['changes'] = self::labels(EvoDocumentRevision::changes($content, $newer), $content, $newer);
+            }
+            $isCurrent = !$rows;
             $rows[] = [
-                'id' => (int)$revision['id'],
+                'id' => $id,
                 'createdon' => (int)$revision['createdon'],
                 'user' => self::userName((int)$revision['createdby'], $users),
                 'source' => lang('revision_source_' . $revision['source']),
                 'changes' => [],
-                'isCurrent' => $i === 0 && $content === $current,
+                'isCurrent' => $isCurrent,
+                'isOldest' => false,
+                'with' => $isCurrent ? 'previous' : 'current',
             ];
             $newer = $content;
         }
+        if ($rows) {
+            $rows[count($rows) - 1]['isOldest'] = true;
+        }
         return $rows;
+    }
+
+    /**
+     * 1 件の記録と、今の内容（$with が current）か 1 つ前の記録（previous）との比較。その文書の記録でなければ null
+     *
+     * @return array|null ['id', 'with', 'date', 'source', 'user', 'isCurrent' => 今の内容と同じか, 'older'・'newer' => 前後の記録の ID（無ければ 0）,
+     *                     'sides' => [前の内容の呼び方, 後の内容の呼び方], 'items' => differences(), 'hasDeletedTmplvar']
+     */
+    public static function comparison(int $docid, int $id, string $with): ?array
+    {
+        $ids = array_map('intval', array_column(EvoRevisionStore::all(EvoDocumentRevision::TYPE, $docid), 'id'));
+        $position = array_search($id, $ids, true);
+        if ($position === false) {
+            return null;
+        }
+        $revision = EvoRevisionStore::find($id);
+        $content = EvoRevisionStore::decode($revision['content']);
+        $current = EvoDocumentContent::read($docid);
+        $older = $ids[$position + 1] ?? 0;
+        if ($with === 'previous' && $older) {
+            [$before, $after] = [self::content($older), $content];
+            $sides = [lang('revision_side_previous'), lang('revision_side_this')];
+        } else {
+            $with = 'current';
+            [$before, $after] = [$content, $current];
+            $sides = [lang('revision_side_this'), lang('revision_side_current')];
+        }
+        $userId = (int)$revision['createdby'];
+        return [
+            'id' => $id,
+            'with' => $with,
+            'date' => evo()->toDateFormat($revision['createdon']),
+            'source' => lang('revision_source_' . $revision['source']),
+            'user' => self::userName($userId, self::userNames([$userId])),
+            'isCurrent' => $content === $current,
+            'older' => $older,
+            'newer' => $ids[$position - 1] ?? 0,
+            'sides' => $sides,
+            'items' => self::differences($before, $after),
+            'hasDeletedTmplvar' => self::hasDeletedTmplvar($before, $after),
+        ];
     }
 
     /**
@@ -62,7 +219,7 @@ final class EvoDocumentRevisionView
      *
      * @return array[] ['key', 'label', 'before' => ['text' => 値, 'note' => 値の補足], 'after' => 同じ形]
      */
-    public static function differences(array $before, array $after): array
+    private static function differences(array $before, array $after): array
     {
         $items = [];
         $tmplvars = self::visibleTmplvars($before, $after);
@@ -98,7 +255,7 @@ final class EvoDocumentRevisionView
     /**
      * 違う項目の中に、もう無い TV があるか（名前が分からないので、あることだけを示す）
      */
-    public static function hasDeletedTmplvar(array $before, array $after): bool
+    private static function hasDeletedTmplvar(array $before, array $after): bool
     {
         $tmplvars = self::visibleTmplvars($before, $after);
         foreach (EvoDocumentRevision::changes($before, $after) as $key) {
@@ -112,7 +269,7 @@ final class EvoDocumentRevisionView
     /**
      * リビジョンの中身
      */
-    public static function content(int $id): array
+    private static function content(int $id): array
     {
         return EvoRevisionStore::decode(EvoRevisionStore::find($id)['content']);
     }
@@ -122,7 +279,7 @@ final class EvoDocumentRevisionView
      *
      * @param string[] $names 利用者の ID => 名前（userNames()）
      */
-    public static function userName(int $id, array $names): string
+    private static function userName(int $id, array $names): string
     {
         if ($id === 0) {
             return lang('revision_user_unknown');
@@ -133,7 +290,7 @@ final class EvoDocumentRevisionView
     /**
      * @return string[] 利用者の ID => 名前
      */
-    public static function userNames(array $ids): array
+    private static function userNames(array $ids): array
     {
         $ids = array_values(array_unique(array_map('intval', $ids)));
         $rows = $ids ? db()->table('manager_users')->whereIn('id', $ids)->get(['id', 'username']) : [];

@@ -5,7 +5,6 @@
         [+duplicateButton+]
         [+deleteButton+]
         [+draftButton+]
-        [+revisionsButton+]
         [+previewButton+]
         [+cancelButton+]
     </ul>

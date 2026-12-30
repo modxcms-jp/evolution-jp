@@ -68,7 +68,7 @@ async function checkRevisions(browser, check) {
     }
 }
 
-// 一覧と比較の画面（a=153）
+// 編集画面とリソース情報の「変更履歴」のタブ（中身は a=153）
 async function checkScreen(browser, page, check, id, edit) {
     const template = sql(`SELECT template FROM ${t('site_content')} WHERE id=${id}`);
     const tvs = ['smokeRevOpen', 'smokeRevSecret'].map(name => {
@@ -92,41 +92,76 @@ async function checkScreen(browser, page, check, id, edit) {
         const count = () => sql(`SELECT COUNT(*) FROM ${t('site_revisions')} WHERE type='document' AND target_id=${id}`);
         const latest = sql(`SELECT MAX(id) FROM ${t('site_revisions')} WHERE type='document' AND target_id=${id}`);
 
-        await page.goto(`${config.manager}index.php?a=27&id=${id}`);
-        await page.click('#revisions a');
-        await page.waitForSelector('[data-table="document-revisions"]');
+        const editUrl = `${config.manager}index.php?a=27&id=${id}`;
+        const openTab = async target => {
+            await target.locator('.tab-row .tab', { hasText: '変更履歴' }).click();
+            await target.waitForSelector('[data-table="document-revisions"]');
+        };
+        const compare = async index => {
+            await page.locator('[data-revision-compare]').nth(index).click();
+            await page.waitForSelector('.evo-dialog .revision-head');
+        };
+        const lock = () => sql(`SELECT CONCAT(action, ':', id) FROM ${t('active_users')} WHERE internalKey=1`);
+        await page.goto(editUrl);
+        const tab = await page.textContent('#tabRevisions .tab, .tab-row .tab:has-text("変更履歴")');
+        await openTab(page);
         const list = await page.textContent('[data-table="document-revisions"]');
-        check('変更履歴の画面: 編集画面のボタンから開き、変わった項目と「今の内容」が出る',
-            list.includes('smokeRevSecretCaption') && list.includes('本文') && await page.locator('.revision-current').count() === 1, list.replace(/\s+/g, ' ').slice(0, 200));
+        check('変更履歴のタブ: 件数を出し、一覧に変わった項目と「今の内容」の行が出る',
+            tab.includes(`(${count()})`) && list.includes('smokeRevSecretCaption') && list.includes('本文')
+            && await page.locator('tr.is-current-revision .revision-current').count() === 1, tab + list.replace(/\s+/g, ' ').slice(0, 200));
 
+        // 入力を残したまま比べる
+        await page.evaluate(() => {
+            const field = document.forms.mutate.elements.pagetitle;
+            field.value = 'smoke typing';
+            field.dispatchEvent(new Event('change', { bubbles: true }));
+        });
         const texts = () => page.$$eval('.revision-item', els => Object.fromEntries(els.map(el => [el.dataset.key, el.querySelector('.revision-text').textContent])));
-        await page.goto(`${screen}&rev=${latest}`);
-        await page.waitForSelector('.revision-item');
+        await compare(0);
         const plain = await texts();
         const marks = await page.$$eval('.revision-item[data-key="content"] :is(ins, del)', els => els.map(el => el.localName + ':' + el.textContent));
-        check('変更履歴の画面: 日本語の文章は、変わったところだけに印が付く',
+        check('変更履歴の比較: 日本語の文章は、変わったところだけに印が付く',
             marks.includes('del:月') && marks.includes('ins:火') && plain.content.includes('[[smokeNoSnippet]][*pagetitle*]'), JSON.stringify(marks));
         await page.check('.revision-item[data-key="content"] .revision-markup input');
         const markup = await texts();
-        check('変更履歴の画面: 本文のスクリプトとタグを、実行も展開もせずに文字で出す',
+        check('変更履歴の比較: 本文のスクリプトとタグを、実行も展開もせずに文字で出す',
             markup.content.includes('<script>window.smokeRevisionRan = 1</script>') && markup.content.includes('[*pagetitle*]</script>')
-            && await page.evaluate(() => window.smokeRevisionRan === undefined && !document.querySelector('#revisionDiff :is(script, img)')), markup.content);
+            && await page.evaluate(() => window.smokeRevisionRan === undefined && !document.querySelector('.revision-compare :is(script, img)')), markup.content);
+        await page.click('.evo-dialog-ok');
+        await compare(1);
+        const unsaved = await page.textContent('.revision-compare');
+        await page.keyboard.press('Escape');
+        const kept = await page.evaluate(() => [document.forms.mutate.elements.pagetitle.value, window.documentDirty, !document.querySelector('.evo-dialog')]);
+        check('変更履歴の比較: 開いて閉じても、入力中の内容・未保存の印・編集中の印が残る',
+            unsaved.includes('保存していない編集内容は') && kept[0] === 'smoke typing' && kept[1] === true && kept[2] && lock() === `27:${id}`, JSON.stringify({ kept, lock: lock() }));
+        await page.evaluate(() => { window.documentDirty = false; });
 
         await page.setViewportSize({ width: 375, height: 800 });
-        const narrow = [];
-        for (const url of [screen, `${screen}&rev=${latest}`]) {
-            await page.goto(url);
-            await page.waitForSelector('.revision-item, [data-table="document-revisions"]');
-            narrow.push(await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.getElementById('mainPane').scrollWidth)));
-        }
-        check('変更履歴の画面: 幅 375px で横にはみ出さない', narrow.every(width => width <= 375), narrow.join(','));
+        await page.goto(editUrl);
+        // 狭い幅では、タブがメニューになることがある
+        await page.evaluate(() => document.getElementById('tabRevisions').tabPage.tab.click());
+        await page.waitForSelector('[data-table="document-revisions"]');
+        const width = () => page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.getElementById('mainPane').scrollWidth,
+            ...[...document.querySelectorAll('.evo-dialog-message')].map(el => el.scrollWidth - el.clientWidth + document.documentElement.clientWidth)));
+        const narrow = [await width()];
+        await compare(1);
+        narrow.push(await width());
+        check('変更履歴のタブ: 幅 375px で、一覧も比較も横にはみ出さない', narrow.every(value => value <= 375), narrow.join(','));
+        await page.keyboard.press('Escape');
+        await page.setViewportSize({ width: 1280, height: 900 });
+
+        await page.goto(`${config.manager}index.php?a=3&id=${id}`);
+        await openTab(page);
+        await compare(0);
+        check('変更履歴のタブ: リソース情報でも、一覧と比較が開く', await page.locator('.revision-item').count() > 0);
+        await page.keyboard.press('Escape');
 
         const before = count();
         sql(`UPDATE ${t('site_content')} SET longtitle='smoke outside' WHERE id=${id}`);
-        await page.goto(screen);
-        const unrecorded = await page.textContent('#mainPane');
-        check('変更履歴の画面: 記録していない今の内容があることを示し、開いただけでは記録しない',
-            unrecorded.includes('今の内容は、まだ履歴に入っていません') && count() === before);
+        const own = url => page.evaluate(async url => (await fetch(url)).text(), url);
+        const unrecorded = await own(screen);
+        check('変更履歴の一覧: 記録していない今の内容の行を先頭に出し、開いただけでは記録しない',
+            /is-current-revision.*?未記録.*?長いタイトル/s.test(unrecorded) && count() === before);
 
         // 変えられない TV
         sql(`INSERT INTO ${t('site_tmplvar_access')} (tmplvarid, documentgroup) VALUES (${tvs[1]}, 99901)`);
@@ -138,19 +173,19 @@ async function checkScreen(browser, page, check, id, edit) {
         editor = await login(browser, 'smoke-revision', config.adminPassword);
         const read = url => editor.evaluate(async url => (await fetch(url)).text(), url);
         await editor.goto(config.manager);
-        const seen = [await read(screen), await read(`${screen}&rev=${latest}&with=previous`)];
-        check('変更履歴の画面: 変えられない TV は、名前も値も出さない',
+        const seen = [await read(screen), await read(`${screen}&rev=${latest}&with=previous`), await read(`${config.manager}index.php?a=27&id=${id}`)];
+        check('変更履歴の権限: 変えられない TV は、名前も値も出さない',
             seen[0].includes('smokeRevOpenCaption') && seen[1].includes('smokeOpenValue') && !/smokeRevSecret|smokeSecretValue/.test(seen.join('')));
         sql(`UPDATE ${t('site_content')} SET privatemgr=1 WHERE id=${id}`);
         const denied = [await read(screen), await read(`${screen}&rev=${latest}`)];
-        check('変更履歴の画面: 開けない文書の履歴は断る', denied.every(html => !/document-revisions|revisionDiff|smokeOpenValue/.test(html)));
+        check('変更履歴の権限: 開けない文書の履歴は断る', denied.every(html => !/document-revisions|"items"|smokeOpenValue/.test(html)));
         sql(`UPDATE ${t('site_content')} SET privatemgr=0 WHERE id=${id}`);
         sql(`DELETE FROM ${t('site_tmplvars')} WHERE id=${tvs[0]}`);
-        const deleted = await page.evaluate(async url => (await fetch(url)).text(), `${screen}&rev=${latest}&with=previous`);
-        check('変更履歴の画面: 削除されたテンプレート変数は、変わったことだけを示す',
-            deleted.includes('削除されたテンプレート変数の値も') && !deleted.includes('smokeOpenValue'));
-        const other = await page.evaluate(async url => (await fetch(url)).text(), `${config.manager}index.php?a=153&id=1&rev=${latest}`);
-        check('変更履歴の画面: ほかの文書の履歴の ID では開かない', !/revisionDiff|smokeOpenValue/.test(other));
+        const deleted = await own(`${screen}&rev=${latest}&with=previous`);
+        check('変更履歴の権限: 削除されたテンプレート変数は、変わったことだけを示す',
+            deleted.includes('"hasDeletedTmplvar":true') && !deleted.includes('smokeOpenValue'));
+        const other = await own(`${config.manager}index.php?a=153&id=1&rev=${latest}`);
+        check('変更履歴の権限: ほかの文書の履歴の ID では開かない', !/"items"|smokeOpenValue/.test(other));
     } finally {
         if (editor) {
             await editor.context().close();
