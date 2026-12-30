@@ -52,6 +52,16 @@ NIST SP 800-63B-4（Section 3.1.1 Passwords）に基づく段階的な改善と�
 - Web ユーザー: ソルトのない MD5 のまま（`save_web_user.processor.php`）。表側のログイン（`assets/snippets/weblogin`）と `document.parser.auth-user.trait.php` の `changeWebUserPassword()` が MD5 で照合するため、保存の形だけを変えるとログインできなくなる。直すには、照合の側を管理ユーザーと同じ「形を見分けて照合し、合えば作り直す」にそろえる必要がある（下の「残りの課題」）。
 - POST の `sanitize_gpc()` は、パスワードの欄も対象になりうる（`save_document` 権限の無い利用者の管理画面の POST）。`[[`・`{{`・`&#38;` を含むパスワードで、権限の無い利用者の自己変更とそのログインを Docker で確かめ、設定と照合で値が食い違わないことを見た。
 
+### CLI で設定し直す
+
+管理ユーザーのパスワードが分からないとき、SSH などでサーバーのコマンドを使えるなら、CLI で設定し直す。下の仮パスワードは、CLI を使えないサイトの方法。
+
+```bash
+php evo.php user:password admin
+```
+
+パスワードは端末で聞く（引数では受けない）。渡し方・解くロック・取り消すものは `manager/includes/cli/README.md`。
+
 ### DB に直接書く仮パスワード
 
 管理ユーザーのパスワードが分からず、再設定のメールも使えないときの復旧の方法。phpMyAdmin の SQL 欄などで、仮パスワードの SHA-256 を書き込む。
@@ -105,7 +115,7 @@ UPDATE modx_manager_users SET password=SHA2('仮パスワード',256) WHERE user
 | イベント | `userpassword` |
 | --- | --- |
 | `OnManagerSaveUser`・`OnWebSaveUser` | 新規と、パスワードを変えた保存は新しいパスワード（平文）。変えない保存は空文字 |
-| `OnManagerChangePassword`（ユーザーの編集）・`OnWebChangePassword` | 新しいパスワード（平文）。変えたときだけ発火する |
+| `OnManagerChangePassword`（ユーザーの編集・CLI の `user:password`）・`OnWebChangePassword` | 新しいパスワード（平文）。変えたときだけ発火する |
 | `OnManagerChangePassword`（`a=28` の変更の画面） | 保存したハッシュ（平文ではない）。同じイベントで中身が違う |
 | `OnBeforeManagerLogin`・`OnManagerAuthentication`・`OnManagerLogin` | ログインで送られた値（平文） |
 
