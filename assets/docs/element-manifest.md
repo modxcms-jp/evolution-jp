@@ -384,7 +384,7 @@ Web のインストーラー（`install/`）は、`install/setup.info.php` で `
 `EvoElementBody`（`manager/includes/element_body.class.inc.php`）の 1 か所で決める。インストーラーの見立て、編集画面の「本体」の行、CI の検査が使う。
 
 - 対象（`isBundled()`）: `name` が `modxcms-jp/` で始まり、`file` を持つスニペット・プラグイン・モジュール。ほかの要素は手直しを見ず、版だけで決める
-- 指紋（`fingerprint()`）: 本体を PHP の字句に分け、開始タグ・空白・コメント・DocBlock を除いた並びの SHA-1。改行の種類とコメントだけの違いは同じとみなす
+- 指紋（`fingerprint()`）: 本体を PHP の字句に分け、開始タグ・空白・コメント・DocBlock を除いた並びの SHA-1。改行の種類とコメントだけの違いは同じとみなす。同梱の本体には `\Foo\Bar` のような名前空間つきの名前と `#[...]` を書かない（PHP 7.4 と 8 で字句の分かれ方が違い、指紋が変わるため）
 - 判定（`state()`）: 今の同梱の本体と同じ（`current`）、過去のバージョンの本体と同じ（`past`）、どちらとも違う＝手直し（`modified`）。手直しでないかは `isBundledBody()`
 - 過去の本体の指紋は `manager/includes/setup/bundled_element_bodies.php`。`release-*` タグから `php .github/scripts/bundled-element-bodies.php` で作る生成物で、手で書き換えない
 - 編集画面の「設定」タブは、同梱の要素のとき「本体」の行に判定を出す
