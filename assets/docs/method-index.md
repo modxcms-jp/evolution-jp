@@ -119,7 +119,7 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | 予約する・取り消す | `EvoDraftAdoption::schedule($docid, $pubDate)`・`EvoDraftStore::cancelSchedule($docid)` | 前者は採用できない理由を返す。`pub_date` は取り消しても残る |
 | 採用する（今すぐ・予約の時刻） | `EvoDraftAdoption::adoptNow($docid)`・`adoptDue($now)` | 権限は呼び出し側。後者は `updatePublishStatus()` だけが呼ぶ |
 | 失敗の理由を文にする | `EvoDraftAdoption::failureMessage($row)` | 行はコードで持つ |
-| 文書の中身（題名・本文などと TV）を文書へ書く | `EvoDocumentContent::write($docid, $fields, $tmplvars, $extra)`（`manager/includes/document_content.class.inc.php`） | 中身の項目は `EvoDocumentContent::FIELDS`。整形・権限・イベント・キャッシュの消去はしない |
+| 文書の中身の項目（題名・本文など）を文書へ書く | `EvoDocumentContent::writeFields($docid, $fields, $extra)`（`manager/includes/document_content.class.inc.php`） | 中身の項目は `EvoDocumentContent::FIELDS`。整形・権限・イベント・キャッシュの消去はしない。TV は、このあとに `DocAPI::saveTmplvars()` で書く |
 
 ## サイトを上げる（アップデート）
 

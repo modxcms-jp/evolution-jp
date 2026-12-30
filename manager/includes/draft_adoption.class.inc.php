@@ -245,10 +245,14 @@ final class EvoDraftAdoption
      * 採用する値を文書へ書く。書くのは文書の中身の項目と $extra、文書の今のテンプレートにある TV だけ（無い TV の値は捨てる）。
      * TV は通常の保存と同じ規則（tmplvarValueForSave()）で保存する。キャッシュは消さない
      *
-     * @return bool 書けたら true（EvoDocumentContent::write() の戻り値）
+     * @return bool 書けたら true。SQL のエラーは、ふつうはその場で処理が終わるが、エラー報告（error_reporting）が 0 のときは false で戻る
      */
     private static function write(int $docid, array $values, array $extra, bool $evaluateEvalDefault): bool
     {
+        if (!EvoDocumentContent::writeFields($docid, $values, $extra)) {
+            return false;
+        }
+
         $docApi = self::docApi();
         $template = db()->table('site_content')->where('id', $docid)->value('template');
         $tmplvars = [];
@@ -258,7 +262,7 @@ final class EvoDraftAdoption
                 $tmplvars[$tmplvar['id']] = $docApi->tmplvarValueForSave($tmplvar, $values[$key], $evaluateEvalDefault);
             }
         }
-        return EvoDocumentContent::write($docid, $values, $tmplvars, $extra);
+        return !$tmplvars || $docApi->saveTmplvars($docid, $tmplvars);
     }
 
     private static function fail(int $docid, array $reason, int $logType = 3): void
