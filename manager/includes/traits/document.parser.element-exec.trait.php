@@ -47,6 +47,26 @@ trait DocumentParserElementExecTrait
         return $value === 1 ? null : $value;
     }
 
+    /**
+     * 同梱のファイルを実行できるか（EvoElementBody::code() の 1 行が、include の前に確かめる）。プラグインはキャッシュから
+     * 動くので、キャッシュを作ったあとでファイルが無くなると、ここで分かる。読めないときは、ファイルごとに 1 回の要求で
+     * 1 件だけエラー（type 3）を残し、その要素だけを飛ばす
+     *
+     * @param string $file サイトのルートからの相対パス
+     */
+    public function canRunElementFile(string $file): bool
+    {
+        if (is_readable(MODX_BASE_PATH . $file)) {
+            return true;
+        }
+        $key = "file\0{$file}";
+        if (!isset($this->refusedElements[$key])) {
+            $this->refusedElements[$key] = [];
+            evo()->logEvent(0, 3, '本体のファイルを読めないため、要素を実行しませんでした: ' . $file, 'Element body', ['file' => $file]);
+        }
+        return false;
+    }
+
     /** スニペットに渡す引数の 'true'・'false'（大文字・小文字を問わない）を真偽値にする */
     public function castBooleanParams(array $params): array
     {
@@ -957,7 +977,7 @@ trait DocumentParserElementExecTrait
             // 読めて、要件も満たしているのに、キャッシュの Props が null（manifest.json を直したあと、キャッシュが古い）
             $message = 'キャッシュが古いため、要素を実行しませんでした。manifest.json は読めて要件も満たしています。キャッシュを消してください';
         } else {
-            $message = 'manifest.json を読めないため、要素を実行しませんでした。要素の編集画面の「プロパティ」タブで理由を確かめてください';
+            $message = 'manifest.json か本体のファイルを読めないため、要素を実行しませんでした。要素の編集画面の「プロパティ」タブで理由を確かめてください';
         }
         evo()->logEvent(0, 3, $message, 'Element manifest', $context);
         return $unmet;

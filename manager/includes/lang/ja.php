@@ -1922,7 +1922,7 @@ return [
     "element_body_modified" => 'このサイトで手直しあり',
     "element_body_file" => '同梱のファイルを実行しています',
     "element_body_file_help" => '下の欄は同梱のファイルの中身で、書き換えられません。書き換えるには「このサイトで手直しする」を押します。',
-    "element_body_db_help" => '同梱のファイルではなく、このサイトに保存した本体を実行しています。',
+    "element_body_db_help" => 'このサイトに保存した本体を実行しています。アップデートで届く修正は反映されません。',
     "element_body_db_short" => 'サイトの本体',
     "element_body_unreadable" => '同梱のファイルを読めません。このエレメントは実行されません。',
     "element_body_to_db" => 'このサイトで手直しする',

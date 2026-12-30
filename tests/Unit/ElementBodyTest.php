@@ -153,7 +153,8 @@ PHP;
         $row = ['body_source' => 'file', 'snippet' => 'return 2;', 'manifest_path' => 'assets/snippets/ditto/manifest.json'];
 
         $this->assertSame(
-            "return evo()->elementFileResult(include MODX_BASE_PATH . 'assets/snippets/ditto/snippet.php');",
+            "return evo()->canRunElementFile('assets/snippets/ditto/snippet.php')"
+                . " ? evo()->elementFileResult(include MODX_BASE_PATH . 'assets/snippets/ditto/snippet.php') : '';",
             EvoElementBody::code('snippet', $row)
         );
         // 読めない manifest.json では、DB の本体で代わりに動かさない

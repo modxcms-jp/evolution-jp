@@ -39,7 +39,7 @@ final class EvoElementBody
     }
 
     /**
-     * 実行に渡す本体。'db' の行は本体の列の値そのまま。'file' の行は、manifest.json の file を include して返す 1 行。
+     * 実行に渡す本体。'db' の行は本体の列の値そのまま。'file' の行は、manifest.json の file を（読めれば）include して返す 1 行。
      * manifest.json を読めないときは何も実行しない 1 行（理由は、Props が null の要素として呼び出し側が記録する）
      *
      * @param string $type snippet・plugin・module
@@ -60,8 +60,8 @@ final class EvoElementBody
             $message = 'manifest.json に file が無いため、要素を実行しませんでした: ' . $manifest->relativePath();
             return 'evo()->logEvent(0, 3, ' . var_export($message, true) . ", 'Element body'); return '';";
         }
-        return 'return evo()->elementFileResult(include MODX_BASE_PATH . '
-            . var_export($manifest->directoryPath() . '/' . $manifest->file(), true) . ');';
+        $file = var_export($manifest->directoryPath() . '/' . $manifest->file(), true);
+        return "return evo()->canRunElementFile({$file}) ? evo()->elementFileResult(include MODX_BASE_PATH . {$file}) : '';";
     }
 
     /** 'file' の行が実行するファイルの中身（編集画面が読むだけで出す）。読めなければ null */

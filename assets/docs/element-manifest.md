@@ -187,9 +187,9 @@ PHP と素材を同じフォルダーに置く理由と、直接開かれたと�
 | `file` | 同梱のファイル（manifest.json の `file`） | 同梱の要素の既定。インストーラーが入れた行と、本体が今の同梱と同じ行 |
 | `db`（列の無い行も） | DB の本体の列 | 利用者の要素と、同梱の要素をサイトで手直しする行 |
 
-- 実行に渡す本体は、どの経路も `EvoElementBody::code($type, $row)` が決める。`file` の行は `return evo()->elementFileResult(include MODX_BASE_PATH . '…');` の 1 行で、`snippetCache`・`pluginCache` にもこの 1 行が入る。本体の列は実行に使わない（手直しした本体を残しておく場所）
+- 実行に渡す本体は、どの経路も `EvoElementBody::code($type, $row)` が決める。`file` の行は `return evo()->canRunElementFile('…') ? evo()->elementFileResult(include MODX_BASE_PATH . '…') : '';` の 1 行で、`snippetCache`・`pluginCache` にもこの 1 行が入る。本体の列は実行に使わない（手直しした本体を残しておく場所）
 - 本体のファイルを書き換えると、プラグインもキャッシュを消さずに次の実行から変わる（OPcache の確認の間隔だけ遅れることがある）。作成済みのページのキャッシュは残る
-- manifest.json や本体のファイルが無い・読めないときは、DB の本体で代わりに動かさず、次の「読めない manifest.json」の扱いになる。プラグインのキャッシュを作ったあとで消えたときも DB の本体では動かさないが、記録は `include` の PHP の警告になる
+- manifest.json や本体のファイルが無い・読めないときは、DB の本体で代わりに動かさず、次の「読めない manifest.json」の扱いになる。プラグインのキャッシュを作ったあとで本体のファイルが無くなったときは、`canRunElementFile()` がその要素だけを飛ばし、ファイルごとに 1 回の要求で 1 件のエラー（タイトル `Element body`）を残す
 - **`return` と整数の 1**: `include` は `return` の無いファイルで整数の 1 を返すので、`elementFileResult()` は整数の 1 を `null` にする。整数の 1 を返したい本体は `return '1';` と書く
 - **本体に関数やクラスを直接書かない**: 同じ本体を 1 回の要求で 2 度実行すると Fatal error になる。別のファイルに書いて `include_once`・`require_once` で読む
 - 同梱の要素の本体を `snippetCache` や DB の列から文字列として読むコードは、`snippetCache` では呼び出しの 1 行を、列では古いかもしれない本体を見る。DB の列を書き換えても、`file` の行の動きは変わらない

@@ -1920,7 +1920,7 @@ return [
     "element_body_modified" => 'Modified on this site',
     "element_body_file" => 'Running the bundled file',
     "element_body_file_help" => 'The field below shows the bundled file and cannot be edited. To edit it, press "Modify on this site".',
-    "element_body_db_help" => 'Runs the code saved on this site, not the bundled file.',
+    "element_body_db_help" => 'Runs the code saved on this site. Fixes delivered by updates do not apply to it.',
     "element_body_db_short" => 'Site code',
     "element_body_unreadable" => 'The bundled file cannot be read. This element does not run.',
     "element_body_to_db" => 'Modify on this site',
