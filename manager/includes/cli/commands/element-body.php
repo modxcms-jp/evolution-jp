@@ -2,7 +2,7 @@
 /**
  * Command: element:body
  * Description: 同梱の要素（スニペット・プラグイン・モジュール）の本体を、同梱のファイルと DB のどちらから実行するかを見る・切り替える。
- * 編集画面の「カスタマイズする」「同梱のコードに戻す」と同じ（EvoElementBody::switchSource()）
+ * 編集画面の「カスタマイズする」「標準のコードに戻す」と同じ（EvoElementBody::switchSource()）
  */
 
 require_once MODX_CORE_PATH . 'element_body.class.inc.php';
