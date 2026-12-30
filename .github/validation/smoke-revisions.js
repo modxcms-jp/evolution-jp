@@ -6,6 +6,8 @@ const { execFileSync } = require('child_process');
 const { config, sql, passwordHash, appExec, refreshCache, login } = require('./lib');
 
 const t = name => config.tablePrefix + name;
+// 文書の項目の値。日本語が、mysql コマンドの既定の文字コードで化けないように HEX で受け取る
+const field = (id, name) => Buffer.from(sql(`SELECT HEX(${name}) FROM ${t('site_content')} WHERE id=${id}`), 'hex').toString();
 
 async function checkRevisions(browser, check) {
     const regression = (() => {
@@ -192,11 +194,11 @@ async function checkScreen(browser, page, check, id, edit) {
         check('変更履歴の権限: 変えられない TV は、名前も値も出さない',
             seen[0].includes('smokeRevOpenCaption') && seen[1].includes('smokeOpenValue') && !/smokeRevSecret|smokeSecretValue/.test(seen.join('')));
         const forge = data => editor.evaluate(async data => (await Evo.post('index.php', data)).text(), { a: 154, id, ...data });
-        const contentBefore = sql(`SELECT MD5(CONCAT(pagetitle, content)) FROM ${t('site_content')} WHERE id=${id}`);
+        const contentBefore = field(id, 'CONCAT(pagetitle, content)');
         const refused = [await forge({ op: 'restore', rev: latest, hash: 'x', fields: ['content'] }), await forge({ op: 'delete', rev: 0 })];
         check('変更履歴の権限: 保存できない利用者には復元と削除を出さず、送っても断る',
             !/data-revision-(restore|delete)/.test(await read(`${screen}&edit=1`)) && refused.every(html => !html.includes('"ok":true'))
-            && count() === before && sql(`SELECT MD5(CONCAT(pagetitle, content)) FROM ${t('site_content')} WHERE id=${id}`) === contentBefore, JSON.stringify(refused).slice(0, 300));
+            && count() === before && field(id, 'CONCAT(pagetitle, content)') === contentBefore, JSON.stringify(refused).slice(0, 300));
         sql(`UPDATE ${t('user_roles')} SET edit_document=1, save_document=1 WHERE id=${userId}`);
         const secret = sql(`SELECT id FROM ${t('site_revisions')} WHERE type='document' AND target_id=${id} AND content NOT LIKE '%smokeSecretValue%' ORDER BY id LIMIT 1`);
         const hash = JSON.parse(await read(`${screen}&rev=${secret}`)).hash;
@@ -228,7 +230,6 @@ async function checkScreen(browser, page, check, id, edit) {
 
 // 復元と削除（編集画面のタブ。処理は a=154）
 async function checkRestore(page, check, id, tvs, { editUrl, openTab, compare, count }) {
-    const field = name => sql(`SELECT ${name} FROM ${t('site_content')} WHERE id=${id}`);
     const latest = () => sql(`SELECT CONCAT(source, ':', restored_from) FROM ${t('site_revisions')} WHERE type='document' AND target_id=${id} ORDER BY id DESC LIMIT 1`);
     const ok = '.evo-dialog-ok';
     const openRestore = async () => {
@@ -265,7 +266,7 @@ async function checkRestore(page, check, id, tvs, { editUrl, openTab, compare, c
     await page.waitForFunction(() => document.body.textContent.includes('過去の内容に復元しました'));
     await page.waitForSelector('[data-table="document-revisions"]', { state: 'visible' });
     check('変更履歴の復元: 選んだ項目だけが戻り、編集画面を読み直して「変更履歴」のタブに戻る',
-        disabled && field('content') === '<p>受付は月曜日です。</p>' && latest() === `restore:${rev}`
+        disabled && field(id, 'content') === '<p>受付は月曜日です。</p>' && latest() === `restore:${rev}`
         && sql(`SELECT value FROM ${t('site_tmplvar_contentvalues')} WHERE contentid=${id} AND tmplvarid=${tvs[0]}`) === 'smokeOpenValue'
         && await page.inputValue('[name="pagetitle"]') === 'smoke revision 4' && await page.evaluate(() => !window.documentDirty)
         && (await page.textContent('[data-table="document-revisions"]')).includes('復元（'), latest());
@@ -274,7 +275,7 @@ async function checkRestore(page, check, id, tvs, { editUrl, openTab, compare, c
     await openRestore();
     await page.click(ok);
     await page.waitForFunction(() => document.body.textContent.includes('過去の内容に復元しました'));
-    check('変更履歴の復元: 復元を、もう一度の復元で取り消せる', field('content').startsWith('<p>受付は火曜日です。</p>'));
+    check('変更履歴の復元: 復元を、もう一度の復元で取り消せる', field(id, 'content').startsWith('<p>受付は火曜日です。</p>'));
 
     // 開いたあとに変わった・ほかの人が編集中
     await openRestore();
@@ -289,7 +290,7 @@ async function checkRestore(page, check, id, tvs, { editUrl, openTab, compare, c
     const locked = await message();
     sql(`DELETE FROM ${t('active_users')} WHERE internalKey=99903`);
     check('変更履歴の復元: 開いたあとに変わった・ほかの人が編集中なら断り、何も変えない',
-        changed.includes('画面を開いたあとに内容が変わった') && locked.includes('smoke-locker') && count() === rows && field('content').includes('火曜日'), JSON.stringify([changed, locked]));
+        changed.includes('画面を開いたあとに内容が変わった') && locked.includes('smoke-locker') && count() === rows && field(id, 'content').includes('火曜日'), JSON.stringify([changed, locked]));
 
     const refused = await page.evaluate(async id => [
         (await fetch('index.php', { method: 'POST', headers: { 'X-CSRF-Token': 'x' }, body: new URLSearchParams({ a: 154, id, op: 'delete' }) })).status,
