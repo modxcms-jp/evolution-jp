@@ -42,10 +42,102 @@ if ($applying) {
 session_write_close();
 
 $mode = EvoUpdateCheck::mode();
+// サイトの設定が、画面からのアップデートを許しているか
+$canApply = $mode === 'apply';
 $upgrade = new EvoSystemUpgrade(MODX_BASE_PATH);
 $groupFailed = false;
 // 取得から展開までのあいだは true。ここで起きた理由の無い失敗は、取得の失敗にする
 $downloading = false;
+
+$list = static function (array $items): string {
+    $html = '';
+    foreach (array_slice($items, 0, UPDATE_DIAGNOSIS_LIST_LIMIT) as $item) {
+        $html .= '<li>' . hsc($item) . '</li>';
+    }
+    if (count($items) > UPDATE_DIAGNOSIS_LIST_LIMIT) {
+        $html .= '<li>' . hsc(sprintf(lang('update_diagnosis_more'), count($items) - UPDATE_DIAGNOSIS_LIST_LIMIT)) . '</li>';
+    }
+    return $html === '' ? '' : "<ul class=\"wrap-anywhere\">{$html}</ul>";
+};
+
+/** $problem は $stop の値、$plan は EvoSystemUpgrade::inspect() の値 */
+$respond = static function (string $state, ?array $problem, ?array $plan) use ($upgrade, $canApply, $list, &$groupFailed): void {
+    if ($state === 'ready') {
+        $heading = sprintf(lang('update_diagnosis_ready'), $upgrade->newVersion());
+    } elseif ($state === 'latest') {
+        $version = $upgrade->currentVersion();
+        $heading = sprintf(lang('update_diagnosis_latest'), $version, EvoReleaseSource::series($version));
+    } else {
+        $heading = vsprintf(lang("update_diagnosis_reason_{$problem['reason']}"), $problem['values']);
+    }
+    // 結果の箱と、変わるファイルの箱に分ける
+    $result = sprintf('<div class="%s">%s</div>', $state === 'blocked' ? 'errmsg' : 'okmsg', hsc($heading));
+    if ($problem !== null) {
+        $result .= sprintf(
+            '<div><p>%s</p>%s</div>',
+            hsc(lang("update_diagnosis_reason_{$problem['reason']}_next")),
+            $list($problem['items'])
+        );
+    }
+    if ($groupFailed) {
+        $result .= '<p class="warning">' . hsc(lang('update_diagnosis_group_note')) . '</p>';
+    }
+    if ($state === 'ready' && $canApply) {
+        $version = $upgrade->newVersion();
+        $result .= sprintf(
+            '<p>%s</p>'
+            . '<p><button type="button" class="button primary" data-update-apply="%s">%s</button></p>'
+            . '<p role="status" data-update-running hidden>%s</p>'
+            . '<div class="errmsg" role="alert" data-update-lost hidden>%s</div>',
+            hsc(lang('update_diagnosis_apply_note')),
+            hsc($version),
+            hsc(sprintf(lang('update_diagnosis_apply'), $version)),
+            hsc(lang('update_diagnosis_apply_running')),
+            hsc(lang('update_diagnosis_apply_lost'))
+        );
+    } elseif ($state === 'ready') {
+        $result .= '<p>' . hsc(lang('update_diagnosis_manual')) . '</p>';
+    }
+    if ($state !== 'latest') {
+        $result .= sprintf(
+            '<p><a href="https://modx.jp/docs/update.html" target="_blank" rel="noopener">%s</a></p>',
+            hsc(lang('dashboard_update_howto'))
+        );
+    }
+    $html = "<div class=\"section\"><div class=\"sectionBody\">{$result}</div></div>";
+
+    if ($plan !== null) {
+        $files = '<p>' . hsc(lang('update_diagnosis_files_note')) . '</p>';
+        foreach ([
+            'update_diagnosis_changed_root' => $plan['changed_root'],
+            'update_diagnosis_changed_assets' => $plan['changed_assets'],
+            'update_diagnosis_carried' => $plan['carried'],
+            'update_diagnosis_dropped' => $plan['dropped'],
+        ] as $label => $names) {
+            // assets/ は配布物のファイルが並ぶだけなので、数だけを出す
+            $body = $label === 'update_diagnosis_changed_assets' ? '' : $list($names);
+            $files .= sprintf('<div><h3>%s</h3>%s</div>', hsc(sprintf(lang($label), count($names))), $body);
+        }
+        $html .= sprintf(
+            '<div class="section"><div class="sectionHeader">%s</div><div class="sectionBody">%s</div></div>',
+            hsc(lang('update_diagnosis_files')),
+            $files
+        );
+    }
+
+    header('Content-Type: application/json; charset=UTF-8');
+    echo json_encode(['state' => $state, 'html' => $html]);
+};
+
+if (!EvoUpdateCheck::enabled() || ($applying && !$canApply)) {
+    $value = getenv(EvoUpdateCheck::SETTING);
+    $respond('blocked', ['reason' => 'setting', 'values' => [$value === false ? $mode : $value], 'items' => []], null);
+    return;
+}
+
+// 画面が閉じられても、片付けか差し替えの終わりまで進める
+ignore_user_abort(true);
+@set_time_limit(300);
 
 /**
  * 途中で止まったときの後始末。差し替えの最中なら元に戻し、作業用のディレクトリを消し、原因をシステムログに残す。
@@ -97,95 +189,6 @@ $stop = static function (Throwable $e) use ($upgrade, $applying, &$downloading):
     return $problem;
 };
 
-$list = static function (array $items): string {
-    $html = '';
-    foreach (array_slice($items, 0, UPDATE_DIAGNOSIS_LIST_LIMIT) as $item) {
-        $html .= '<li>' . hsc($item) . '</li>';
-    }
-    if (count($items) > UPDATE_DIAGNOSIS_LIST_LIMIT) {
-        $html .= '<li>' . hsc(sprintf(lang('update_diagnosis_more'), count($items) - UPDATE_DIAGNOSIS_LIST_LIMIT)) . '</li>';
-    }
-    return $html === '' ? '' : "<ul class=\"wrap-anywhere\">{$html}</ul>";
-};
-
-/** $problem は $stop の値、$plan は EvoSystemUpgrade::inspect() の値 */
-$respond = static function (string $state, ?array $problem, ?array $plan) use ($upgrade, $mode, $list, &$groupFailed): void {
-    if ($state === 'ready') {
-        $heading = sprintf(lang('update_diagnosis_ready'), $upgrade->newVersion());
-    } elseif ($state === 'latest') {
-        $version = $upgrade->currentVersion();
-        $heading = sprintf(lang('update_diagnosis_latest'), $version, EvoReleaseSource::series($version));
-    } else {
-        $heading = vsprintf(lang("update_diagnosis_reason_{$problem['reason']}"), $problem['values']);
-    }
-    // 結果の箱と、変わるファイルの箱に分ける
-    $result = sprintf('<div class="%s">%s</div>', $state === 'blocked' ? 'errmsg' : 'okmsg', hsc($heading));
-    if ($problem !== null) {
-        $result .= sprintf(
-            '<div><p>%s</p>%s</div>',
-            hsc(lang("update_diagnosis_reason_{$problem['reason']}_next")),
-            $list($problem['items'])
-        );
-    }
-    if ($groupFailed) {
-        $result .= '<p class="warning">' . hsc(lang('update_diagnosis_group_note')) . '</p>';
-    }
-    if ($state === 'ready' && $mode === 'apply') {
-        $version = $upgrade->newVersion();
-        $result .= sprintf(
-            '<p>%s</p>'
-            . '<p><button type="button" class="button primary" data-update-apply="%s">%s</button></p>'
-            . '<p role="status" data-update-running hidden>%s</p>'
-            . '<div class="errmsg" role="alert" data-update-lost hidden>%s</div>',
-            hsc(lang('update_diagnosis_apply_note')),
-            hsc($version),
-            hsc(sprintf(lang('update_diagnosis_apply'), $version)),
-            hsc(lang('update_diagnosis_apply_running')),
-            hsc(lang('update_diagnosis_apply_lost'))
-        );
-    } elseif ($state === 'ready') {
-        $result .= '<p>' . hsc(lang('update_diagnosis_manual')) . '</p>';
-    }
-    if ($state !== 'latest') {
-        $result .= sprintf(
-            '<p><a href="https://modx.jp/docs/update.html" target="_blank" rel="noopener">%s</a></p>',
-            hsc(lang('dashboard_update_howto'))
-        );
-    }
-    $html = "<div class=\"section\"><div class=\"sectionBody\">{$result}</div></div>";
-
-    if ($plan !== null) {
-        $files = '<p>' . hsc(lang('update_diagnosis_files_note')) . '</p>';
-        foreach ([
-            'update_diagnosis_changed_root' => $plan['changed_root'],
-            'update_diagnosis_changed_assets' => $plan['changed_assets'],
-            'update_diagnosis_carried' => $plan['carried'],
-            'update_diagnosis_dropped' => $plan['dropped'],
-        ] as $label => $names) {
-            // assets/ は配布物のファイルが並ぶだけなので、数だけを出す
-            $body = $label === 'update_diagnosis_changed_assets' ? '' : $list($names);
-            $files .= sprintf('<div><h3>%s</h3>%s</div>', hsc(sprintf(lang($label), count($names))), $body);
-        }
-        $html .= sprintf(
-            '<div class="section"><div class="sectionHeader">%s</div><div class="sectionBody">%s</div></div>',
-            hsc(lang('update_diagnosis_files')),
-            $files
-        );
-    }
-
-    header('Content-Type: application/json; charset=UTF-8');
-    echo json_encode(['state' => $state, 'html' => $html]);
-};
-
-if (!EvoUpdateCheck::enabled() || ($applying && $mode !== 'apply')) {
-    $value = getenv(EvoUpdateCheck::SETTING);
-    $respond('blocked', ['reason' => 'setting', 'values' => [$value === false ? $mode : $value], 'items' => []], null);
-    return;
-}
-
-// 画面が閉じられても、片付けか差し替えの終わりまで進める
-ignore_user_abort(true);
-@set_time_limit(300);
 if ($applying) {
     // 時間切れ・メモリ不足などの Fatal でも元に戻し、JSON で答える
     ini_set('display_errors', '0');
@@ -195,6 +198,7 @@ if ($applying) {
         if ($error === null || !in_array($upgrade->state(), ['prepare', 'swapping'], true)) {
             return;
         }
+        restore_error_handler();
         manager_extend_memory_limit_for_shutdown();
         @set_time_limit(60);
         $problem = $stop(new ErrorException($error['message'], 0, $error['type'], $error['file'], $error['line']));
@@ -215,6 +219,7 @@ set_error_handler(static function ($severity, $message, $file, $line) {
 $state = 'blocked';
 $problem = null;
 $plan = null;
+$error = null;
 $noProgress = static function () {
 };
 try {
@@ -228,7 +233,7 @@ try {
         if (!$upgrade->fetch($noProgress)['verified']) {
             throw new RuntimeException('The release has no sha256 digest, so the download cannot be verified.');
         }
-        if ($mode === 'apply') {
+        if ($canApply) {
             $upgrade->checkWebServer(serverv('SCRIPT_FILENAME', ''));
         }
         $upgrade->extract(static function () use (&$groupFailed) {
@@ -261,23 +266,28 @@ try {
         }
     }
 } catch (Throwable $e) {
+    $error = $e;
+}
+// 後始末は、ログのメールなどの警告で止めない
+restore_error_handler();
+if ($error !== null) {
     $state = 'blocked';
-    $problem = $stop($e);
+    // 戻しきれなかったときは、500 を返してここで終わる
+    $problem = $stop($error);
     $plan = $problem['plan'];
 }
 
 if ($upgrade->state() === 'swapped') {
     // manager/ は新しいバージョンに替わっている。ファイルを何も読まずに答えて終わる（manager/index.php にも戻らない）
-    $upgrade->removePackage();
-    $upgrade->removeOldBackups();
     if (function_exists('opcache_reset')) {
         @opcache_reset();
     }
+    $upgrade->removePackage();
+    $upgrade->removeOldBackups();
     header('Content-Type: application/json; charset=UTF-8');
     echo json_encode(['url' => MODX_SITE_URL . 'install/']);
     exit;
 }
 
-restore_error_handler();
 $upgrade->cleanup();
 $respond($state, $problem, $plan);
