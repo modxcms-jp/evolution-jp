@@ -105,9 +105,6 @@ final class EvoElementBody
             return false;
         }
         $fields = ['body_source' => $source] + EvoElementTypes::stampFields($type, false);
-        if ($type === 'module') {
-            $fields['editedon'] = (int) request_time();
-        }
         $field = EvoElementTypes::manifest($type)['body_field'];
         if ($source === self::SOURCE_DB && self::startsFromBundledBody($manifest, (string) ($row[$field] ?? ''))) {
             $fields[$field] = $manifest->body();

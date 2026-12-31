@@ -20,7 +20,7 @@ final class EvoElementTypes
      *   operations は一覧からまとめて切り替える操作（名前 => label（ボタンの言語キー）・confirm（確認の文の言語キー）・
      *   notice（済んだ知らせの言語キー）・confirm_one（行のメニューの 1 件の確認の文。%s に名前）・icon（行のメニューの画像の $_style のキー）・title（確認の画面の見出し）・continue（混ざったときの続けるボタン）の言語キー・value（field に書く値）・refresh（済んだあと管理画面ごと読み直すか））、
      *   scheduled は公開日・公開終了日（pub_date・unpub_date）を持ち、切り替えで矛盾する日付を外すか
-     * - timestamps: 作成日時・更新日時（createdon・editedon）を行に記録する種類か（モジュールは持たない）。記録する経路と時刻は stampFields()
+     * - timestamps: 作成日時・更新日時（createdon・editedon）を行に記録する種類か。記録する経路と時刻は stampFields()
      * - list: 種類ごとの一覧（EvoElementList）の違い（モジュールには無い。listTypes() が返す種類）。
      *   order は並びの名前の前に足す列と、その列の見出しの言語キー（field・label。無ければ null）、
      *   confirm_delete は一覧からの削除の確認の文の言語キー（%s に名前が入る）、
@@ -196,6 +196,7 @@ final class EvoElementTypes
             ],
             'module' => [
                 'table' => 'site_modules',
+                'timestamps' => true,
                 'name_field' => 'name',
                 'label' => 'module',
                 'title' => 'modules',
@@ -216,7 +217,7 @@ final class EvoElementTypes
                 'refresh' => 'menu',
                 'copy_fields' => [
                     'name', 'description', 'disabled', 'category', 'wrap', 'icon', 'enable_resource',
-                    'resourcefile', 'createdon', 'editedon', 'enable_sharedparams', 'properties', 'modulecode',
+                    'resourcefile', 'enable_sharedparams', 'properties', 'modulecode',
                     'manifest_path', 'body_source', 'version',
                 ],
                 'guid_field' => 'guid',

@@ -642,11 +642,11 @@ final class EvoElementInstaller
 
         $row = $this->find('site_modules', 'name', $name);
         if (!$row) {
-            return self::result('installed', $this->insert($fields + self::bodyFields('modulecode', $body, $manifest, null) + [
+            return self::result('installed', $this->insertElement('module', $fields + self::bodyFields('modulecode', $body, $manifest, null) + [
                 'name' => $name,
                 'guid' => $manifest->guid(),
                 'properties' => self::propertiesJson($manifest, null),
-            ] + $this->newRowCategory($manifest), 'site_modules'));
+            ] + $this->newRowCategory($manifest)));
         }
         $fields['properties'] = self::propertiesJson($manifest, $row['properties']);
         $fields += self::bodyFields('modulecode', $body, $manifest, $row);

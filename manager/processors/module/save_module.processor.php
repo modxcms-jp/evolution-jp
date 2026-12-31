@@ -35,7 +35,6 @@ if ($icon !== '' && preg_match('@^(' . config('rb_base_url') . ')@', $icon) == 1
 $disabled = postv('disabled') === 'on' ? 1 : 0;
 $wrap = postv('wrap') === 'on' ? 1 : 0;
 $enable_sharedparams = postv('enable_sharedparams') === 'on' ? 1 : 0;
-$createdon = $editedon = time();
 
 $isNew = $mode === 'new';
 $writesBody = manager()->elementBodyIsSaved('module', $isNew ? 0 : $id);
@@ -74,8 +73,7 @@ $f = [
     'category' => manager()->resolveElementCategory(post_intvar('categoryid'), post_strvar('newcategory')),
     'enable_sharedparams' => $enable_sharedparams,
     'guid' => post_strvar('guid'),
-    'editedon' => $editedon
-];
+] + EvoElementTypes::stampFields('module', $isNew);
 if ($propertiesForm['properties'] !== null) {
     $f['properties'] = $propertiesForm['properties'];
 }
@@ -83,7 +81,6 @@ if ($writesBody) {
     $f['modulecode'] = $modulecode;
 }
 if ($isNew) {
-    $f['createdon'] = $createdon;
     $savedId = db()->insert(db()->escape($f), $tbl_site_modules);
     if (!$savedId) {
         echo '$newid not set! New module not saved!';
