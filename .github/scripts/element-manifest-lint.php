@@ -889,7 +889,7 @@ TPL;
     }
 
     // DB の properties 列の JSON は、書いて読み直すと同じになる（空は空文字）
-    $definitions = EvoElementProperties::definitionsFromLegacy('&a=A;text;x &b=B;int; &c=C;list;p,q;q &d=D;list-multi;u,v,w;u,w &e=E;textarea; &f=F%3DG;text;1%3D2%261');
+    $definitions = EvoElementProperties::fromLegacy('&a=A;text;x &b=B;int; &c=C;list;p,q;q &d=D;list-multi;u,v,w;u,w &e=E;textarea; &f=F%3DG;text;1%3D2%261', null)['definitions'];
     $stored = EvoElementProperties::encode(['z' => '', 'n' => 0], $definitions);
     $decoded = EvoElementProperties::decode($stored);
     expect($violations, 'properties-json-roundtrip', $decoded['values'] === ['z' => '', 'n' => 0] && $decoded['definitions'] === array_map(['EvoElementManifest', 'normalizeProperty'], $definitions) && !$decoded['legacy'], $stored);
@@ -902,8 +902,8 @@ TPL;
     expect($violations, 'legacy-empty-runtime', EvoElementProperties::effective($manifestDefs, $legacyEmpty['values'])['p'] === '');
 
     // 入れ直し: 旧い雛形の設定値は、新しい定義の既定値と違うものだけ残す。空にしていたものは空のまま残す
-    $oldStored = EvoElementProperties::encode(['b' => 'changed', 'c' => ''], EvoElementProperties::definitionsFromLegacy('&a=A;text;x &b=B;text;y &c=C;text;z &d=D;text;w'));
-    $newDefs = EvoElementProperties::definitionsFromLegacy('&a=A;text;x &b=B;text;y2 &c=C;text;z &d=D;text;');
+    $oldStored = EvoElementProperties::encode(['b' => 'changed', 'c' => ''], EvoElementProperties::fromLegacy('&a=A;text;x &b=B;text;y &c=C;text;z &d=D;text;w', null)['definitions']);
+    $newDefs = EvoElementProperties::fromLegacy('&a=A;text;x &b=B;text;y2 &c=C;text;z &d=D;text;', null)['definitions'];
     $carried = EvoElementProperties::carryOverValues($oldStored, $newDefs);
     expect($violations, 'carry-over-json', $carried === ['b' => 'changed', 'c' => '', 'd' => 'w'], json_encode($carried));
     expect($violations, 'carry-over-values-only', EvoElementProperties::carryOverValues(EvoElementProperties::encode(['a' => '1'], null), $newDefs) === ['a' => '1']);

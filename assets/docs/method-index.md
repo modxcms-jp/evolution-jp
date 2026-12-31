@@ -66,7 +66,7 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 
 ## 編集画面と同じ手順で文書を保存する
 
-`EvoDocumentSave::create($form, $groupIds, $clearCache)`・`update($id, $form, $groupIds, $clearCache)`（`manager/includes/document_save.class.inc.php`）。権限と値の確かめ、イベント、キャッシュ、変更履歴まで編集画面の保存と同じ。`$form` は編集画面と同じ名前の値で、全項目を渡す（渡さない項目は空になる）。返り値の `reason` が空でなければ止めている（`architecture.md` の「文書の保存」）。
+`EvoDocumentSave::create($form, $groupIds, $clearCache)`・`update($id, $form, $groupIds, $clearCache, $sent)`（`manager/includes/document_save.class.inc.php`）。権限と値の確かめ、イベント、キャッシュ、変更履歴まで編集画面の保存と同じ。`$form` は編集画面と同じ名前の値で、全項目を渡す（渡さない項目は空になる）。一部の項目だけを変えるときは、今の値に重ねた `$form` と、変える項目の名前の `$sent` を `update()` に渡す。返り値の `reason` が空でなければ止めている（`architecture.md` の「文書の保存」）。
 
 ## 保存する値を整える
 
@@ -95,7 +95,6 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | 管理画面のフォームの値から設定値を作る（型・選択肢・足す名前を確かめる） | `EvoElementProperties::valuesFromForm()`。保存の処理は `EvoElementPropertiesForm::fromPost($type, $id)`。値の比べ方は `EvoElementProperties::sameValue()` | 各 docblock |
 | 編集画面に「プロパティ」タブ（表・追加のパラメーター・状態の知らせ）を出す | `EvoElementPropertiesForm::tab($type, $row, $input, $leadingRows)` | `element-manifest.md` の「管理画面」 |
 | 編集画面に識別子・バージョン・manifest.json の場所の行を出す | `EvoElementPropertiesForm::render($type, $row)`（カテゴリー・説明の近く） | `element-manifest.md` の「管理画面」 |
-| 設定値から、定義の既定値と同じものを除く（同じ値は未設定にする） | `EvoElementProperties::withoutDefaultValues($values, $definitions)`。今の列の文字列を新しい定義に合わせるときは `EvoElementProperties::adaptValues($stored, $newDefinitions)`（貼り付けが使う） | 各 docblock |
 | 一覧の説明の前に版を置く | `element_version_html($version)`（`helpers.php`。説明は `element_description_html()`） | 各 docblock |
 | エレメントの一覧（a=138〜142）の、絞り込みに合う全件の id（件数は `count($ids)`）と 1 ページ分の行（SQL で絞る）・URL の状態・並べ替え・表の列 | `EvoElementList::ids($type, $filters)`・`rows($type, $filters, $orderBy, $offset, $limit)`・`filters()`・`links($type, $filters)`・`orderBy()`・`columns($type)` | `data-table.md` の「戻り先で状態を引き継ぐ」 |
 | エレメントを一覧から消したあとの戻り先（今の絞り込み・ページ・並べ替えと、プラグインの refresh を引き継ぐ） | `EvoElementList::returnUrl($type, $refresh = true)`（足す引数だけは `returnParams($type)`） | `data-table.md` の「戻り先で状態を引き継ぐ」 |

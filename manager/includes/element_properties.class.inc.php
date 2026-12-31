@@ -242,49 +242,6 @@ final class EvoElementProperties
     }
 
     /**
-     * 設定値から、定義の既定値と同じものを除く（同じ値は未設定にする決まり。比べ方は sameValue()）。
-     * 定義に無い名前と、既定値の無い定義の値は残す
-     *
-     * @param array<string, mixed> $values
-     * @param array<string, array> $definitions
-     * @return array<string, mixed>
-     */
-    public static function withoutDefaultValues(array $values, array $definitions): array
-    {
-        foreach ($values as $name => $value) {
-            $definition = $definitions[(string) $name] ?? null;
-            if ($definition !== null && array_key_exists('default', $definition)
-                && self::sameValue($definition['type'] ?? 'string', $value, $definition['default'])) {
-                unset($values[$name]);
-            }
-        }
-        return $values;
-    }
-
-    /**
-     * 今の properties 列の文字列から、新しい定義のもとで DB に残す設定値を作る
-     * （carryOverValues() で合わせ、新しい定義の既定値と同じものを未設定にする）。
-     * 既存の manifest.json につなぐときと、貼り付けた DocBlock の定義に替えるときの、値の合わせ方の 1 か所
-     *
-     * @param array<string, array> $newDefinitions
-     * @return array<string, mixed>
-     */
-    public static function adaptValues(string $stored, array $newDefinitions): array
-    {
-        return self::withoutDefaultValues(self::carryOverValues($stored, $newDefinitions), $newDefinitions);
-    }
-
-    /**
-     * 旧形式の @properties から定義を取り出す（旧形式の値は default になる）
-     *
-     * @return array<string, array>
-     */
-    public static function definitionsFromLegacy(string $legacy): array
-    {
-        return self::fromLegacy($legacy, null)['definitions'];
-    }
-
-    /**
      * 既定値と設定値を合わせて、実行時に渡す文字列の配列にする。
      * integer は 10 進の文字列、list-multi はカンマでつないだ文字列。既定値も設定値も無いプロパティは入れない。
      * 設定値が空文字でも、設定したものとして渡す
