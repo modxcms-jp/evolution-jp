@@ -3,6 +3,8 @@ if (!isset($modx) || !evo()->isLoggedin()) {
     exit;
 }
 
+require_once MODX_CORE_PATH . 'role_permissions.class.inc.php';
+
 $action = (int) manager()->action;
 
 switch ($action) {
@@ -215,182 +217,19 @@ $editable = $action !== 35 || manager()->canEditRole($roledata);
                     vertical-align: top;
                 }
             </style>
-            <table class="stack-when-narrow">
-                <tr>
-                    <td>
-                        <fieldset>
-                            <h3><?= lang('page_data_general') ?></h3>
-                            <?php
-                            echo render_form('frames', lang('role_frames'), 'disabled');
-                            echo render_form('home', lang('role_home'), 'disabled');
-                            echo render_form('logout', lang('role_logout'), 'disabled');
-                            echo render_form('help', lang('role_help'));
-                            echo render_form('action_ok', lang('role_actionok'), 'disabled');
-                            echo render_form('error_dialog', lang('role_errors'), 'disabled');
-                            echo render_form('about', lang('role_about'), 'disabled');
-                            echo render_form('credits', lang('role_credits'), 'disabled');
-                            echo render_form('change_password', lang('role_change_password'));
-                            echo render_form('save_password', lang('role_save_password'));
-                            echo render_form('issue_api_token', lang('role_issue_api_token'), '', false, lang('role_issue_api_token_desc'));
-                            ?>
-                        </fieldset>
-                    </td>
-                    <td>
-                        <fieldset>
-                            <h3><?= lang('role_content_management') ?></h3>
-                            <?php
-                            echo render_form('view_document', lang('role_view_docdata'), 'disabled');
-                            echo render_form('new_document', lang('role_create_doc'));
-                            echo render_form('edit_document', lang('role_edit_doc'));
-                            echo render_form('save_document', lang('role_save_doc'));
-                            echo render_form('publish_document', lang('role_publish_doc'));
-                            echo render_form('move_document', lang('role_move_doc'));
-                            echo render_form('delete_document', lang('role_delete_doc'));
-                            echo render_form('empty_trash', lang('role_empty_trash'));
-                            echo render_form('empty_cache', lang('role_cache_refresh'));
-                            echo render_form('view_unpublished', lang('role_view_unpublished'));
-                            echo render_form('view_schedule', lang('publishing_schedule'));
-                            ?>
-                        </fieldset>
-                    </td>
-                </tr>
-            </table>
-
-            <table class="stack-when-narrow">
-                <tr>
-                    <td>
-                        <fieldset>
-                            <h3><?= lang('role_template_management') ?></h3>
-                            <?php
-                            echo render_form('new_template', lang('role_create_template'));
-                            echo render_form('edit_template', lang('role_edit_template'));
-                            echo render_form('save_template', lang('role_save_template'));
-                            echo render_form('delete_template', lang('role_delete_template'));
-                            ?>
-                        </fieldset>
-                    </td>
-                    <td>
-                        <fieldset>
-                            <h3><?= lang('role_snippet_management') ?></h3>
-                            <?php
-                            echo render_form('new_snippet', lang('role_create_snippet'));
-                            echo render_form('edit_snippet', lang('role_edit_snippet'));
-                            echo render_form('save_snippet', lang('role_save_snippet'));
-                            echo render_form('delete_snippet', lang('role_delete_snippet'));
-                            ?>
-                        </fieldset>
-                    </td>
-                    <td>
-                        <fieldset>
-                            <h3><?= lang('role_chunk_management') ?></h3>
-                            <?php
-                            echo render_form('new_chunk', lang('role_create_chunk'));
-                            echo render_form('edit_chunk', lang('role_edit_chunk'));
-                            echo render_form('save_chunk', lang('role_save_chunk'));
-                            echo render_form('delete_chunk', lang('role_delete_chunk'));
-                            ?>
-                        </fieldset>
-                    </td>
-                    <td>
-                        <fieldset>
-                            <h3><?= lang('role_plugin_management') ?></h3>
-                            <?php
-                            echo render_form('new_plugin', lang('role_create_plugin'));
-                            echo render_form('edit_plugin', lang('role_edit_plugin'));
-                            echo render_form('save_plugin', lang('role_save_plugin'));
-                            echo render_form('delete_plugin', lang('role_delete_plugin'));
-                            ?>
-                        </fieldset>
-                    </td>
-                </tr>
-            </table>
-
-            <fieldset>
-                <h3><?= lang('role_module_management') ?></h3>
-                <?php
-                echo render_form('new_module', lang('role_new_module'));
-                echo render_form('edit_module', lang('role_edit_module'));
-                echo render_form('save_module', lang('role_save_module'));
-                echo render_form('delete_module', lang('role_delete_module'));
-                echo render_form('exec_module', lang('role_run_module'));
-                ?>
-            </fieldset>
-
-            <table class="stack-when-narrow">
-                <tr>
-                    <td>
-                        <fieldset>
-                            <h3><?= lang('role_user_management') ?></h3>
-                            <?php
-                            echo render_form('new_user', lang('role_new_user'));
-                            echo render_form('edit_user', lang('role_edit_user'));
-                            echo render_form('save_user', lang('role_save_user'));
-                            echo render_form('delete_user', lang('role_delete_user'));
-                            ?>
-                        </fieldset>
-                    </td>
-                    <td>
-                        <fieldset>
-                            <h3><?= lang('role_web_user_management') ?></h3>
-                            <?php
-                            echo render_form('new_web_user', lang('role_new_web_user'));
-                            echo render_form('edit_web_user', lang('role_edit_web_user'));
-                            echo render_form('save_web_user', lang('role_save_web_user'));
-                            echo render_form('delete_web_user', lang('role_delete_web_user'));
-                            ?>
-                        </fieldset>
-                    </td>
-                    <td>
-                        <fieldset>
-                            <h3><?= lang('role_udperms') ?></h3>
-                            <?php
-                            echo render_form('access_permissions', lang('role_access_persmissions'));
-                            echo render_form('web_access_permissions', lang('role_web_access_persmissions'));
-                            ?>
-                        </fieldset>
-                    </td>
-                    <td>
-                        <fieldset>
-                            <h3><?= lang('role_role_management') ?></h3>
-                            <?php
-                            echo render_form('new_role', lang('role_new_role'));
-                            echo render_form('edit_role', lang('role_edit_role'));
-                            echo render_form('save_role', lang('role_save_role'));
-                            echo render_form('delete_role', lang('role_delete_role'));
-                            ?>
-                        </fieldset>
-                    </td>
-                </tr>
-            </table>
-
-            <table class="stack-when-narrow">
-                <tr>
-                    <td>
-                        <fieldset>
-                            <h3><?= lang('role_eventlog_management') ?></h3>
-                            <?php
-                            echo render_form('view_eventlog', lang('role_view_eventlog'));
-                            echo render_form('delete_eventlog', lang('role_delete_eventlog'));
-                            ?>
-                        </fieldset>
-                    </td>
-                    <td>
-                        <fieldset>
-                            <h3><?= lang('role_config_management') ?></h3>
-                            <?php
-                            echo render_form('logs', lang('role_view_logs'));
-                            echo render_form('settings', lang('role_edit_settings'));
-                            echo render_form('file_manager', lang('role_file_manager'));
-                            echo render_form('file_upload', lang('role_file_upload'), '', true, lang('role_file_upload_desc'));
-                            echo render_form('file_edit', lang('role_file_edit'), '', true, lang('role_file_edit_desc'));
-                            echo render_form('bk_manager', lang('role_bk_manager'));
-                            echo render_form('export_static', lang('role_export_static'));
-                            echo render_form('remove_locks', lang('role_remove_locks'));
-                            ?>
-                        </fieldset>
-                    </td>
-                </tr>
-            </table>
+            <?php foreach (EvoRolePermissions::LAYOUT as $groups): ?>
+                <?php if (count($groups) === 1): ?>
+                    <?= render_group($groups[0]) ?>
+                <?php else: ?>
+                    <table class="stack-when-narrow">
+                        <tr>
+                            <?php foreach ($groups as $group): ?>
+                                <td><?= render_group($group) ?></td>
+                            <?php endforeach; ?>
+                        </tr>
+                    </table>
+                <?php endif; ?>
+            <?php endforeach; ?>
 
             <?php if ($editable): ?>
                 <input type="submit" name="save" class="hidden">
@@ -401,6 +240,22 @@ $editable = $action !== 35 || manager()->canEditRole($roledata);
 
 
 <?php
+function render_group(string $key): string
+{
+    $group = EvoRolePermissions::GROUPS[$key];
+    $html = '<fieldset><h3>' . lang($group['title']) . '</h3>';
+    foreach ($group['permissions'] as $name => $permission) {
+        $html .= render_form(
+            $name,
+            lang($permission['label']),
+            !empty($permission['fixed']) ? 'disabled' : '',
+            !empty($permission['default_on']),
+            isset($permission['desc']) ? lang($permission['desc']) : ''
+        );
+    }
+    return $html . '</fieldset>';
+}
+
 function render_form($name, $label, $status = '', $defaultOn = false, $description = '')
 {
     $tpl = <<< EOT
