@@ -59,7 +59,7 @@ async function checkCache(check) {
         const template = sql(`SELECT template FROM ${content} WHERE id=1`);
         const code = `foreach ((array) evo()->event->params['docid'] as $id) {
             file_put_contents(MODX_BASE_PATH . '${eventLog}', evo()->event->name . ':' . $id . "\\n", FILE_APPEND | LOCK_EX); }`;
-        sql(`INSERT INTO ${t('site_plugins')} (id, name, moduleguid, version, plugincode) VALUES (${pluginId}, 'smokeCacheEvents', '', '', '${code.replace(/\\/g, '\\\\').replace(/'/g, "''")}');
+        sql(`INSERT INTO ${t('site_plugins')} (id, name, moduleguid, plugincode) VALUES (${pluginId}, 'smokeCacheEvents', '', '${code.replace(/\\/g, '\\\\').replace(/'/g, "''")}');
             INSERT INTO ${t('site_plugin_events')} (pluginid, evtid, priority) SELECT ${pluginId}, id, 0 FROM ${t('system_eventnames')} WHERE name IN ('OnDocPublished', 'OnDocUnPublished')`);
         const now = () => Number(appExec(['date', '+%s']));
         const rounds = Number(process.env.EVO_CACHE_ROUNDS || 3);

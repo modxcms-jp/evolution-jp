@@ -16,6 +16,7 @@ class synccache
 
     private $current_time;
     private $previous_refresh_time = null;
+    private $purgeFailures = [];
 
     // 前の反映の時刻として使う、いちばん古い時刻。これより前の予約の日時は無いので、時刻の来た予約をすべて数える
     const REFLECT_ALL_DUE = 1;
@@ -131,6 +132,16 @@ class synccache
         }
         $this->publishBasicConfig();
 
+        // 消せなかったファイルは、消去 1 回につき 1 件だけログに残す（消去は止めない）
+        if ($this->purgeFailures) {
+            $paths = array_values(array_unique($this->purgeFailures));
+            evo()->logEvent(0, 2, 'Some cache files could not be deleted.', 'Cache clear', [
+                'count' => count($paths),
+                'paths' => array_slice($paths, 0, 5),
+            ]);
+            $this->purgeFailures = [];
+        }
+
         evo()->purgeDBCache();
 
         if (!isset($result) || $this->showReport != true) {
@@ -183,11 +194,12 @@ class synccache
                 $deletedfiles[] = $name;
             }
         }
+        $this->purgeFailures = array_merge($this->purgeFailures, array_keys($failures));
         return [$filesincache, count($deletedfiles), $deletedfiles];
     }
 
     /**
-     * ファイルを消す。別の要求の消去が先に消すことがあるので、残っているときだけ失敗としてログに残す
+     * ファイルを消す。別の要求の消去が先に消すことがあるので、残っているときだけ失敗とする（emptyCache() がまとめてログに残す）
      */
     private function removeCacheFile($path)
     {
@@ -198,7 +210,7 @@ class synccache
         if (!is_file($path)) {
             return true;
         }
-        evo()->logEvent(0, 2, 'Some cache files could not be deleted.', 'Cache clear', ['paths' => [$path]]);
+        $this->purgeFailures[] = $path;
         return false;
     }
 

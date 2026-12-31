@@ -1799,7 +1799,8 @@ class DocumentParser
         }
 
         if (is_file($cacheFile)) {
-            $flContent = file_get_contents($cacheFile, false);
+            // 確かめてから読むまでに、別の要求の消去がファイルを消すことがある。読めなければキャッシュなしとして作る
+            $flContent = @file_get_contents($cacheFile, false);
         }
 
         if (!is_file($cacheFile) || !$flContent) {
