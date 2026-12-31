@@ -339,7 +339,7 @@ if ($backupZipFile !== '') {
     cli_out('Zip of the site files: ' . $backupZipFile . ' (' . filesize($backupZipFile) . ' bytes)');
 }
 $backup = new EvoBackupManager();
-if ($backup->createSnapshot($backup->store()->autoFilename('pre-upgrade-'), ['writer' => cli_snapshot_writer($driver)]) === false) {
+if ($backup->createSnapshot($backup->store()->autoFilename(EvoSnapshotStore::PRE_UPGRADE_PREFIX), ['writer' => cli_snapshot_writer($driver)]) === false) {
     cli_usage('Error: failed to write the database snapshot in ' . $backup->store()->dir());
 }
 $dbBackup = $backup->createdPath();

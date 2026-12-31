@@ -308,4 +308,27 @@ final class SnapshotStoreTest extends TestCase
         $this->assertTrue(EvoSnapshotStore::protect($this->dir));
         $this->assertSame('mine', file_get_contents($this->dir . 'index.html'));
     }
+
+    /** 自動の名前は、前に付く言葉ごとに数える。利用者が付けた名前のものは、溢れても消さない */
+    public function testExpiredCountsEachKindOfAutomaticName(): void
+    {
+        $files = [];
+        foreach (['', 'pre-upgrade-', 'pre-restore-', 'my-'] as $prefix) {
+            for ($day = 9; $day > 0; $day--) {
+                $files[] = ['name' => "{$prefix}2027-01-0{$day}-101500-1.4.0.sql"];
+            }
+        }
+        $files[] = ['name' => 'pre-upgrade-mine.sql'];
+
+        $kept = array_diff(array_column($files, 'name'), array_column(EvoSnapshotStore::expired($files, 5), 'name'));
+        $count = static function (string $pattern) use ($kept): int {
+            return count(preg_grep($pattern, $kept));
+        };
+        $this->assertSame(5, $count('/\A2027/'));
+        $this->assertSame(3, $count('/\Apre-upgrade-2027/'));
+        $this->assertSame(3, $count('/\Apre-restore-/'));
+        $this->assertSame(9, $count('/\Amy-/'));
+        $this->assertContains('pre-upgrade-2027-01-09-101500-1.4.0.sql', $kept);
+        $this->assertContains('pre-upgrade-mine.sql', $kept);
+    }
 }
