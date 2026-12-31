@@ -577,6 +577,11 @@ function updateRecord(tags) {
             treePosts.join() === '146:200' && /smoke-other さんが編集中です/.test(lockedText) && treeState() === treeStart && await treeNotice() === '',
             JSON.stringify({ treePosts, lockedText, state: treeState() }));
         await clickAlertOk(page);
+        const beforeRefused = activeUser();
+        const refusedEdit = await page.evaluate(async () => (await fetch('index.php?a=27&id=99912')).text());
+        check('編集中のリソースを開こうとして断られても、断られた人の編集中の印は開く前のまま',
+            /smoke-other さんが /.test(refusedEdit) && beforeRefused === '27:99918' && activeUser() === beforeRefused,
+            JSON.stringify({ beforeRefused, after: activeUser() }));
         sql(`DELETE FROM ${config.tablePrefix}active_users WHERE internalKey=99990`);
 
         // 画面の印に頼らない、サーバーの確かめ

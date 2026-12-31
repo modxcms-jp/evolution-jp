@@ -35,7 +35,7 @@ class ManagerAPI
      * 本文の画面を移らずに送る操作の番号。ツリーから（145: 移動・削除を元に戻す、146: リソースを置く、147: リソースの名前を変える、148: エレメントの名前を変える）と、
      * 変更履歴のタブから（154: 一覧と比較、155: 復元と削除）。
      * active_users は利用者ごとに 1 行で、ふつうの要求はその行を今の action と id で置き換える。この操作で置き換えると、
-     * 本文で編集しているリソース・エレメントの編集中の印が消え、ほかの人が同じものを開けてしまうので、置き換えない（accesscontrol.inc.php）
+     * 本文で編集しているリソース・エレメントの編集中の印が消え、ほかの人が同じものを開けてしまうので、置き換えない（recordActiveUser()）
      */
     public const PANE_KEEPING_ACTIONS = [145, 146, 147, 148, 154, 155];
 
@@ -198,6 +198,9 @@ class ManagerAPI
     private $allowedAncestorIdsCache;
 
     public $action; // action directive
+
+    /** @var array|null recordActiveUser() が置き換える前の active_users の行（無かったときは空の配列、置き換えていなければ null） */
+    private $previousActiveUser = null;
 
     public function __construct()
     {
@@ -545,6 +548,58 @@ class ManagerAPI
         db()->delete(
             '[+prefix+]active_users',
             sprintf('%s lasthit < %s', $action, $limit_time)
+        );
+    }
+
+    /**
+     * 今の利用者が開いている画面（action と id）を active_users に記録する。編集画面なら、これが「編集中」の印になる。
+     * 権限や編集中のほかの人を確かめるより前に動くので、画面を開けずに断ったときは restoreActiveUser() で戻す。
+     */
+    public function recordActiveUser(): void
+    {
+        $userId = (int) evo()->getLoginUserID();
+        $now = (int) serverv('REQUEST_TIME', time());
+        if (in_array((int) $this->action, self::PANE_KEEPING_ACTIONS, true)) {
+            // 本文の画面を移らない操作。編集中の印を残し、最後に使った時刻だけを進める
+            db()->table('active_users')->where('internalKey', $userId)->update(['lasthit' => $now]);
+            return;
+        }
+
+        $previous = db()->table('active_users')->where('internalKey', $userId)->first();
+        $this->replaceActiveUser([
+            'internalKey' => $userId,
+            'username'    => (string) sessionv('mgrShortname'),
+            'lasthit'     => $now,
+            'action'      => (int) $this->action,
+            // 読み取り専用で開いた画面は編集中の id を記録しない（保存できる人が開けなくなるため。editLockedBy() が id で探す）
+            'id'          => $this->isReadOnlyElementEditScreen() ? 0 : any_intvar('id'),
+            'ip'          => (string) real_ip(),
+        ]);
+        $this->previousActiveUser = $previous ?? [];
+    }
+
+    /**
+     * この要求で recordActiveUser() が置き換えた行を、置き換える前に戻す（前の行が無ければ消す）。
+     * 断られた人が「編集中」に数えられ、先に開いている人が復元や開き直しを断られるのを防ぐ。errorHandler::dumpError() が呼ぶ
+     */
+    public function restoreActiveUser(): void
+    {
+        if ($this->previousActiveUser === null) {
+            return;
+        }
+        if ($this->previousActiveUser) {
+            $this->replaceActiveUser($this->previousActiveUser);
+        } else {
+            db()->table('active_users')->where('internalKey', (int) evo()->getLoginUserID())->delete();
+        }
+        $this->previousActiveUser = null;
+    }
+
+    private function replaceActiveUser(array $row): void
+    {
+        db()->run(
+            'REPLACE INTO [+prefix+]active_users (internalKey, username, lasthit, id, action, ip) VALUES (?, ?, ?, ?, ?, ?)',
+            [$row['internalKey'], $row['username'], $row['lasthit'], $row['id'], $row['action'], $row['ip']]
         );
     }
 
@@ -1547,7 +1602,7 @@ class ManagerAPI
 
     /**
      * 今開いている画面が、エレメントの編集画面を読み取り専用で出す画面か（isElementFormReadOnly() を、画面から種類を引いて呼ぶ）。
-     * 使う場所: 管理画面の各要求で active_users に「編集中の id」を記録するとき（accesscontrol.inc.php）。
+     * 使う場所: 管理画面の各要求で active_users に「編集中の id」を記録するとき（recordActiveUser()）。
      * 読み取り専用の閲覧は編集中として記録しない（editLockedBy() に数えられない）
      *
      * @return bool

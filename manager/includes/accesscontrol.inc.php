@@ -93,38 +93,8 @@ if (is_post()) {
     checkCsrfToken();
 }
 
-if (in_array((int) manager()->action, ManagerAPI::PANE_KEEPING_ACTIONS, true)) {
-    // 本文の画面を移らない操作。編集中の印（action と id）を残し、最後に使った時刻だけを進める
-    db()->update(
-        ['lasthit' => (int) serverv('REQUEST_TIME', time())],
-        '[+prefix+]active_users',
-        where('internalKey', '=', (int) evo()->getLoginUserID())
-    );
-} elseif (manager()->action != 1) {
-    // DBAPI は値を呼び出し側で安全化する取り決め。数値は整数化し、SQL に入る値は組み立ての直前にまとめてエスケープする
-    $fields = [
-        'internalKey' => (int) evo()->getLoginUserID(),
-        'username'    => (string) sessionv('mgrShortname'),
-        'lasthit'     => (int) serverv('REQUEST_TIME', time()),
-        'action'      => (int) manager()->action,
-        // 読み取り専用で開いた画面は編集中の id を記録しない（保存できる人が開けなくなるため。editLockedBy() が id で探す）
-        'id'          => manager()->isReadOnlyElementEditScreen() ? 0 : any_intvar('id'),
-        'ip'          => (string) real_ip()
-    ];
-
-    $fields = db()->escape($fields);
-    $sql = sprintf(
-        "REPLACE INTO %s (%s) VALUES ('%s')",
-        evo()->getFullTableName('active_users'),
-        implode(',', array_keys($fields)),
-        implode("','", array_values($fields))
-    );
-    if (!db()->query($sql)) {
-        echo "error replacing into active users! SQL: " . $sql . "\n" . db()->getLastError();
-        exit;
-    }
-}
 if (manager()->action != 1) {
+    manager()->recordActiveUser();
     sessionv('*mgrDocgroups', manager()->getMgrDocgroups(evo()->getLoginUserID()));
 }
 
