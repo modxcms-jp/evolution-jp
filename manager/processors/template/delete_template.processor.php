@@ -13,35 +13,29 @@ if (!$id) {
     alert()->dumpError();
 }
 
-// 使用中かの判定は権限で絞らず全件で行い、一覧に出す行だけ開ける文書に絞る
-$where = sprintf('template=%d AND deleted=0', $id);
-$limit = EvoElementOperation::templatesInUse([$id])[$id] ?? 0;
-if ($limit > 0) {
-    $accessCond = manager()->documentScopeCondition('');
-    $rs = db()->select(
-        'id, pagetitle',
-        '[+prefix+]site_content',
-        $accessCond !== '' ? "{$where} AND {$accessCond}" : $where
-    );
-    $shown = db()->count($rs);
-    echo "This template is in use. Please set the documents using the template to another template. Documents using this template:<br />";
-    while ($row = db()->getRow($rs)) {
-        echo (int) $row['id'] . ' - ' . hsc($row['pagetitle']) . "<br />\n";
+// ほかの人の編集中と、すでに無いテンプレートの扱いは、ほかの種類と同じ（delete_element.processor.php）
+$name = EvoElementOperation::names('template', [$id])[$id] ?? null;
+$locked = manager()->editLockedBy(EvoFormFlow::screen('template', 'edit'), $id) !== '';
+$reason = $name === null || $locked ? '' : (EvoElementOperation::problems('template', 'delete', [$id])[$id] ?? '');
+if ($reason !== '') {
+    $lines = [sprintf(lang('element_delete_refused'), $name), $reason];
+    $count = EvoElementOperation::templatesInUse([$id])[$id] ?? 0;
+    if ($count > 0) {
+        // 名前を出すのは、開ける文書だけ
+        $scope = manager()->documentScopeCondition('') ?: '1=1';
+        $documents = db()->run(
+            "SELECT id, pagetitle FROM [+prefix+]site_content WHERE template=? AND deleted=0 AND {$scope} ORDER BY id LIMIT 5",
+            [$id]
+        );
+        foreach ($documents as $row) {
+            $lines[] = sprintf('・%s (%d)', $row['pagetitle'], $row['id']);
+        }
+        if ($documents && $count > count($documents)) {
+            $lines[] = sprintf(lang('element_op_page_tmplvar_more'), $count - count($documents));
+        }
     }
-    if ($limit > $shown) {
-        echo hsc(sprintf(lang('resources_hidden_by_permission'), $limit - $shown)) . "<br />\n";
-    }
-    exit;
-}
-
-if (EvoElementOperation::isDefaultTemplate($id)) {
-    echo "This template is set as the default template. Please choose a different default template in the MODx configuration before deleting this template.<br />";
-    exit;
-}
-
-$children = EvoElementOperation::templateParents([$id])[$id] ?? 0;
-if ($children > 0) {
-    echo hsc(sprintf(lang('element_op_problem_parent'), $children)) . "<br />";
+    manager()->noticeDialog(implode('<br>', array_map('hsc', $lines)), lang('delete'));
+    header('Location: ' . EvoFormFlow::url(['a' => EvoFormFlow::screen('template', 'edit'), 'id' => $id]));
     exit;
 }
 

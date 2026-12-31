@@ -19,6 +19,7 @@ return [
     "element_op_confirm_one_publish" => '「%s」を公開しますか？',
     "element_op_confirm_one_enable" => '「%s」を有効にしますか？',
     "element_op_confirm_one_disable" => '「%s」を無効にしますか？',
+    "element_delete_refused" => '「%s」は削除できません。',
     "element_op_problem_in_use" => '%d 件のリソースで使われています。',
     "element_op_problem_default" => 'システム設定の既定のテンプレートです。',
     "element_op_problem_parent" => '%d 件のテンプレートの親になっています。',

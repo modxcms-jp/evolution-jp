@@ -236,6 +236,54 @@ function updateRecord(tags) {
         }
         sql(`DELETE FROM ${chunkTable} WHERE name LIKE 'smoke_batch_%'`);
 
+        // 2-2e2. テンプレートの編集画面の「削除」。使用中・既定・親のテンプレートは消さず、編集画面に理由のダイアログを出す。使われていなければ消して一覧へ移る
+        const templateTable = `${config.tablePrefix}site_templates`;
+        const templateDocs = `${config.tablePrefix}site_content`;
+        sql(`DELETE FROM ${templateTable} WHERE id IN (99951, 99952); DELETE FROM ${templateDocs} WHERE id BETWEEN 99951 AND 99956;
+            INSERT INTO ${templateTable} (id, templatename, description, content, parent) VALUES (99951, 'smoke <b>delete</b>', '', '', 0), (99952, 'smoke child', '', '', 0);
+            INSERT INTO ${templateDocs} (id, pagetitle, template) VALUES ${[1, 2, 3, 4, 5, 6].map(n => `(9995${n}, 'smoke user ${n}', 99951)`).join()}`);
+        const deleteTemplate = async id => {
+            await page.goto(config.manager + 'index.php?a=16&id=' + id);
+            await waitForIdle(page);
+            page.once('dialog', dialog => dialog.accept());
+            const processed = page.waitForResponse(r => r.request().method() === 'POST' && /[?&]a=21(&|$)/.test(r.url()), { timeout: 15000 });
+            await page.evaluate(() => deletedocument());
+            await processed;
+            await waitForIdle(page);
+            const refusal = await page.locator('dialog.evo-dialog[open]').innerText({ timeout: 3000 }).catch(() => '');
+            await clickAlertOk(page);
+            return {
+                refusal, screen: (page.url().match(/[?&]a=(\d+)/) || [])[1],
+                left: sql(`SELECT COUNT(*) FROM ${templateTable} WHERE id=${id}`),
+            };
+        };
+        const defaultTemplate = sql(`SELECT setting_value FROM ${config.tablePrefix}system_settings WHERE setting_name='default_template'`);
+        const usedTemplate = await deleteTemplate(99951);
+        sql(`DELETE FROM ${templateDocs} WHERE id BETWEEN 99951 AND 99956; UPDATE ${templateTable} SET parent=99951 WHERE id=99952`);
+        const parentTemplate = await deleteTemplate(99951);
+        sql(`DELETE FROM ${templateTable} WHERE id=99952`);
+        // 既定のテンプレートも文書が使っていると「使用中」の理由になるので、使われていないものを既定にする
+        let defaultRefused;
+        try {
+            sql(`UPDATE ${config.tablePrefix}system_settings SET setting_value='99951' WHERE setting_name='default_template'`);
+            await refreshCache(page);
+            defaultRefused = await deleteTemplate(99951);
+        } finally {
+            sql(`UPDATE ${config.tablePrefix}system_settings SET setting_value='${defaultTemplate}' WHERE setting_name='default_template'`);
+            await refreshCache(page);
+        }
+        const unusedTemplate = await deleteTemplate(99951);
+        sql(`DELETE FROM ${templateTable} WHERE id=99951; DELETE FROM ${config.tablePrefix}element_trash WHERE type='template' AND element_id=99951`);
+        const refused = [usedTemplate, parentTemplate, defaultRefused];
+        check('テンプレートの編集画面: 使用中・親・既定のテンプレートは消さず、編集画面で理由を知らせる',
+            refused.every(r => r.screen === '16' && r.left === '1' && r.refusal.includes('「smoke <b>delete</b>」は削除できません。'))
+            && /6 件のリソース/.test(usedTemplate.refusal) && /smoke user 5 \(99955\)/.test(usedTemplate.refusal)
+            && !/smoke user 6/.test(usedTemplate.refusal) && /ほか 1 件/.test(usedTemplate.refusal)
+            && /1 件のテンプレートの親/.test(parentTemplate.refusal) && /既定のテンプレート/.test(defaultRefused.refusal),
+            JSON.stringify(refused));
+        check('テンプレートの編集画面: 使われていないテンプレートは消えて、一覧へ移る',
+            unusedTemplate.left === '0' && unusedTemplate.refusal === '' && unusedTemplate.screen !== '16', JSON.stringify(unusedTemplate));
+
         // 2-2f. 一覧の更新日時。記録の無い行（editedon が 0）は、昇順でも降順でも最後に回り、セルは「-」。
         // 編集画面には更新日時の行があり、作成日時（0）の行は無い。シェルの移動と全体の読み込みの両方で行う
         sql(`DELETE FROM ${chunkTable} WHERE name LIKE 'smoke_ts_%'`);
