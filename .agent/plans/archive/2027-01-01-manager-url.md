@@ -39,6 +39,8 @@
 
 ## Outcomes & Retrospective
 
+2027-01-01 に段階 2 の PR #2645 を main へマージし、Issue #672 を閉じた。
+
 段階 2 の受け入れ条件の結果（2027-01-01）:
 
 - 設定なし・`admin` のどちらでも、回帰テストの全件を PHP 8.4 で流して通った。URL の変更の回帰テスト（`smoke-manager-url.js`）は PHP 7.4 でも通った
@@ -104,7 +106,7 @@
 
 - Issue: #672
 - 段階 1: ブランチ `refactor/672-manager-asset-url`、PR #2630（マージ済み）
-- 段階 2: ブランチ `feat/672-manager-url`
+- 段階 2: ブランチ `feat/672-manager-url`、PR #2645（マージ済み）
 - 前の計画 2 つ（URL の変更と、`/manager/` の廃止）は、この計画にまとめて消した
 
 ## Interfaces and Dependencies
