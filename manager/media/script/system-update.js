@@ -1,8 +1,8 @@
-// アップデート診断の画面（a=311）。診断（a=312）と画面からのアップデート（a=313）は、それぞれ 1 回の要求で終わる。
+// システムアップデートの画面（a=311）。アップデートできるかの確認（a=312）と、アップデート（a=313）は、それぞれ 1 回の要求で終わる。
 // シェルは画面を開き直すたびにスクリプトを動かし直すので、外に何も残さない。
 (function () {
-    const root = document.querySelector('[data-update-diagnosis]');
-    const result = root.querySelector('[data-diagnosis-result]');
+    const root = document.querySelector('[data-system-update]');
+    const result = root.querySelector('[data-check-result]');
 
     // disabled にするとフォーカスが外れるので、aria-disabled で二重の実行を止める
     function setBusy(busy) {
@@ -43,9 +43,9 @@
         if (!button || button.getAttribute('aria-disabled') === 'true') {
             return;
         }
-        if (button.hasAttribute('data-diagnosis-run')) {
+        if (button.hasAttribute('data-check-run')) {
             result.innerHTML = '';
-            send({a: '312'}, root.querySelector('[data-diagnosis-running]'), root.querySelector('[data-diagnosis-lost]'));
+            send({a: '312'}, root.querySelector('[data-check-running]'), root.querySelector('[data-check-lost]'));
         } else if (button.hasAttribute('data-update-apply')) {
             send(
                 {a: '313', version: button.dataset.updateApply},

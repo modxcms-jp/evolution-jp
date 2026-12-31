@@ -81,7 +81,7 @@ function manager_log_shutdown_fatal(): void
 {
     $error = manager_last_fatal_error();
     // 画面からのアップデート（a=313）は、本体のファイルが入れ替わっている途中かもしれない。
-    // ここでは何も読まず、後に動く online_update.processor.php の終了時の処理が、元に戻してから記録する
+    // ここでは何も読まず、後に動く system_update.processor.php の終了時の処理が、元に戻してから記録する
     if ($error === null || (int)(manager()->action ?? 0) === 313) {
         return;
     }

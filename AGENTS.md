@@ -109,7 +109,7 @@ SOLID / KISS / YAGNI / DRY / PIE（Program Intently and Expressively：意図を
 | `password-policy.md` | パスワードの決まり・保存と照合 |
 | `global-settings.md` | 設定を追加する |
 | `migrations.md` | マイグレーション・アップグレード |
-| `online-update.md` | 新しいバージョンの知らせ・アップデート診断・画面からのアップデート |
+| `online-update.md` | 新しいバージョンの知らせ・画面からのシステムアップデート |
 | `backup.md` | DB のバックアップ・スナップショット・復元 |
 | `deprecations.md` | 互換性を損なう変更・非推奨の機能・警告の残し方 |
 | `testing.md` | テスト・検証環境・表示の速さの計測 |

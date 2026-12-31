@@ -42,14 +42,14 @@ final class EvoUpdateCheck
         };
     }
 
-    /** @return string off（使わない）・check（知らせと診断）・apply（画面からのアップデートも）・invalid（使えない値） */
+    /** @return string off（使わない）・check（知らせと、アップデートできるかの確認）・apply（画面からのアップデートも）・invalid（使えない値） */
     public static function mode(): string
     {
         $value = env(self::SETTING, 'check');
         return in_array($value, ['off', 'check', 'apply'], true) ? $value : 'invalid';
     }
 
-    /** 知らせと診断を使うか */
+    /** 知らせと、アップデートできるかの確認を使うか */
     public static function enabled(): bool
     {
         return in_array(self::mode(), ['check', 'apply'], true);

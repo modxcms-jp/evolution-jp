@@ -57,7 +57,7 @@ final class EvoUpgradeStop extends EvoUpgradeFailure
 /**
  * system:upgrade の手順。1 回のアップデートの状態（作業用のディレクトリ・ジャーナル・新旧のバージョン）を持つ。
  * checkSite() → lock() → chooseRelease() か useZip() → fetch() → extract() → prepare() → openBackup() → swap() の順に呼ぶ。
- * 差し替えずに調べるだけなら、prepare() の代わりに inspect() を呼ぶ（画面の「アップデート診断」）。
+ * 差し替えずに調べるだけなら、prepare() の代わりに inspect() を呼ぶ（管理画面の「アップデートを確認」）。
  * 画面から差し替えるときは、fetch() のあとに checkWebServer() も呼ぶ。
  * 失敗は例外で返し、出力・入力・終了はしない。差し替えの途中で終わったときに戻すのは、呼ぶ側が state() を見て行う。
  * extract()・prepare()・swap() は chmod()・scandir() の戻り値を見ないので、呼ぶ側が警告を例外に変えてから呼ぶ
@@ -264,13 +264,16 @@ final class EvoSystemUpgrade
      */
     public function checkWebServer(string $script): void
     {
-        // OPcache を空にできないと、差し替えたあとも古いコードが動くことがある
+        // OPcache を空にできないと、差し替えたあとも古いコードが動くことがある。
+        // opcache.file_cache のキャッシュは opcache_reset() で消えず、ファイルの時刻も見ない設定なら使われ続ける
         $allowed = (string) ini_get('opcache.restrict_api');
+        $staleFileCache = (string) ini_get('opcache.file_cache') !== ''
+            && !filter_var(ini_get('opcache.validate_timestamps'), FILTER_VALIDATE_BOOLEAN);
         if (
             filter_var(ini_get('opcache.enable'), FILTER_VALIDATE_BOOLEAN)
-            && (!function_exists('opcache_reset') || strncmp($script, $allowed, strlen($allowed)) !== 0)
+            && (!function_exists('opcache_reset') || strncmp($script, $allowed, strlen($allowed)) !== 0 || $staleFileCache)
         ) {
-            throw new EvoUpgradeStop('OPcache is enabled, but opcache_reset() is not available.', 'unsupported', ['need' => 'opcache_reset']);
+            throw new EvoUpgradeStop('OPcache is enabled, but opcache_reset() cannot clear it.', 'unsupported', ['need' => 'opcache_reset']);
         }
         // 作業用のディレクトリの持ち主は、今の PHP のユーザー。manager/ と違うと、差し替えたものを FTP で直せなくなる
         if (fileowner($this->workDir) !== fileowner($this->base . 'manager')) {

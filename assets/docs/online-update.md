@@ -1,6 +1,6 @@
 # オンラインアップデート
 
-管理画面から、新しいバージョンを知らせ、アップデートできるかを診断し、本体のファイルを差し替える機能。検証・差し替え・巻き戻しの処理は、CLI の `php evo.php system:upgrade` と共通。
+管理画面から、新しいバージョンを知らせ、アップデートできるかを確かめ、本体のファイルを差し替える機能。検証・差し替え・巻き戻しの処理は、CLI の `php evo.php system:upgrade` と共通。
 
 アップデートの手順の全体は `migrations.md` の「利用者がアップデートするとき」を参照する。
 
@@ -14,7 +14,7 @@
 
 ダッシュボードの「新しいバージョンの知らせ」と `php evo.php update:check`。どちらも `EvoUpdateCheck`（`manager/includes/update_check.class.inc.php`）を呼び、ファイルと DB のサイトの内容は変えない。リリースの取得と選び方は `system:upgrade` と同じ `EvoReleaseSource`（`manager/includes/release_source.class.inc.php`）。
 
-- 設定 `ONLINE_UPDATE`: `.env` に書くか、`extra.config.php`（`manager/includes/` に置く）に `putenv('ONLINE_UPDATE=off');` と書く。値は `off`（確認も知らせも診断もしない）・`check`（知らせと診断。書かないときはこれ）・`apply`（画面からのアップデートも行う。下の「画面からのアップデート」）。管理画面の設定にはしない（管理画面に入れる人が、有効に変えられないようにする）。ほかの値は `check` と読み替えず、確認を止めて、値の誤りをダッシュボードと CLI に表示する。`config.inc.php` はアップデーターが書き直すので、ここには書かない
+- 設定 `ONLINE_UPDATE`: `.env` に書くか、`extra.config.php`（`manager/includes/` に置く）に `putenv('ONLINE_UPDATE=off');` と書く。値は `off`（確認も知らせもアップデートもしない）・`check`（知らせと、アップデートできるかの確認。書かないときはこれ）・`apply`（画面からのアップデートも行う。下の「画面からのアップデート」）。管理画面の設定にはしない（管理画面に入れる人が、有効に変えられないようにする）。ほかの値は `check` と読み替えず、確認を止めて、値の誤りをダッシュボードと CLI に表示する。`config.inc.php` はアップデーターが書き直すので、ここには書かない
 - 送るもの: GitHub の API へのリリース一覧の要求だけ。User-Agent は固定の `Evolution CMS JP` で、サイトの URL もバージョンも入れない。通信する以上、サーバーの IP アドレスは GitHub に届く
 - 通信: `allow_url_fopen` と https のストリームが使えればそれで、使えなければ curl（https だけ）で行う
 - 時期: 24 時間に 1 回まで。ダッシュボードは記録を読んで描くだけで、間隔が過ぎていれば、表示のあとに JS（`manager/media/script/update-check.js`）が a=310 を呼ぶ。a=310 は、確かめた時刻をセッションに残し、セッションを閉じてから通信する。同じログインでは、その時刻から 24 時間は呼ばない。公開側のリクエストでは行わない。`update:check` は間隔を見ない
@@ -23,19 +23,21 @@
 - 表示: `settings` の権限がある人だけ。今と同じ系列の新しいバージョンと、別の系列の新しいバージョンを 1 行ずつ出す。プレリリースと下書きは知らせない
 - 閉じる: 行の × を押すと、閉じたタグを個人の設定 `dashboard_update_closed`（`user_settings`）に保存し、次のバージョンが出るまでその行を出さない
 
-## アップデート診断
+## システムアップデートの画面
 
-同じ系列の新しいバージョンを取得して検証し、このサーバーでアップデートできるかを示す画面（a=311。実行は a=312 で、窓口は `manager/processors/online_update.processor.php`）。`settings` の権限が要る。入口は、ダッシュボードの知らせの同じ系列の行と、「システム」のメニュー。サイトのファイルは変えない。
+同じ系列の新しいバージョンを取得して検証し、このサーバーでアップデートできるかを示し、`ONLINE_UPDATE=apply` のサイトではそのままアップデートする画面（a=311）。「アップデートを確認」は a=312、アップデートは a=313（下の「画面からのアップデート」）で、窓口はどちらも `manager/processors/system_update.processor.php`。`settings` の権限が要る。入口は、ダッシュボードの知らせの同じ系列の行と、「システム」のメニュー。
+
+「アップデートを確認」は、サイトのファイルを変えない。
 
 - 取得から結果まで 1 回の POST で行う。リクエストをまたぐ状態は持たない。時間切れなどで結果が返らないときは、画面が FTP と CLI を案内する
-- 順: `ONLINE_UPDATE` の確認 → サーバーの確認 → リリースの選択 → 取得（SHA-256 の無いリリースはここで止まる）→ 展開と検証 → 書き換わるものの調べ（`EvoSystemUpgrade::inspect()`）→ 作業用のディレクトリの削除。どの終わり方でも削除する（時間切れの Fatal は終了時の処理）。サーバーに強制終了されて残ったものは、次の診断か `system:upgrade` が消す
+- 順: `ONLINE_UPDATE` の確認 → サーバーの確認 → リリースの選択 → 取得（SHA-256 の無いリリースはここで止まる）→ 展開と検証 → 書き換わるものの調べ（`EvoSystemUpgrade::inspect()`）→ 作業用のディレクトリの削除。どの終わり方でも削除する（時間切れの Fatal は終了時の処理）。サーバーに強制終了されて残ったものは、次の確認か `system:upgrade` が消す
 - `temp/upgrade/` とその中に作るもののグループと権限は `manager/` に合わせる。ウェブサーバーと CLI の利用者が違うサイトで、どちらが先に作っても、もう一方が使える
-- 時間帯の選択は確かめない。時間帯を移すマイグレーションが未適用のサイトはアップデート待ちで、画面の診断を開けない（`migrate` が確かめる）
-- 診断では、`package/` に `config.inc.php` などのサイトのファイルを写さない。`.htaccess` が効かないサーバーで、本番の DB につながる管理画面が `package/manager/` で動くため
-- 結果は「アップデートできる」「止まる理由がある」「最新を使っている」。理由は次にすることで分け、言語ファイルの `update_diagnosis_reason_<種類>`（理由）と `…_next`（次にすること）で示す。種類は `setting`・`busy`・`download`・`php_version`・`disk_space`・`permission`・`link`・`unsupported`・`unexpected`
+- 時間帯の選択は確かめない。時間帯を移すマイグレーションが未適用のサイトはアップデート待ちで、この画面を開けない（`migrate` が確かめる）
+- 確認では、`package/` に `config.inc.php` などのサイトのファイルを写さない。`.htaccess` が効かないサーバーで、本番の DB につながる管理画面が `package/manager/` で動くため
+- 結果は「アップデートできる」「止まる理由がある」「最新を使っている」。理由は次にすることで分け、言語ファイルの `system_update_reason_<種類>`（理由）と `…_next`（次にすること）で示す。種類は `setting`・`busy`・`download`・`php_version`・`disk_space`・`permission`・`link`・`unsupported`・`unexpected`
 - 種類は `EvoUpgradeFailure::reason()` で決まる。理由を持たない失敗は、取得から展開までなら `download`、ほかは `unexpected`。原因はシステムログで調べる
 - DB の条件（InnoDB・utf8mb4 の選択・`config.inc.php` の書き込み）は調べない。アップデートのときに `install/` か `system:upgrade` が扱う
-- GitHub の応答の本文やサーバーの絶対パスは画面に出さず、システムログ（source は `Update diagnosis`）に残す。実行は管理操作ログにも残る
+- GitHub の応答の本文やサーバーの絶対パスは画面に出さず、システムログ（source は `System update`）に残す。実行は管理操作ログにも残る
 
 ## 処理のクラス
 
@@ -85,40 +87,41 @@ SHA-256 と zip はどちらも GitHub から届くので、GitHub のリリー�
 
 ## 画面からのアップデート
 
-`ONLINE_UPDATE=apply` のサイトで、診断の結果が「アップデートできる」のとき、結果の下のボタンから始める（a=313。POST・CSRF・`settings` の権限）。1 回の POST で、診断と同じ確かめに続けてファイルを差し替え、ブラウザーを `install/` へ送る。DB のアップデートは `install/` が行い、終わるまで公開側はアップデート待ちの表示（503）になる。リクエストをまたぐ状態は持たない。
+`ONLINE_UPDATE=apply` のサイトで、確認の結果が「アップデートできる」のとき、結果の下のボタンから始める（a=313。POST・CSRF・`settings` の権限）。1 回の POST で、「アップデートを確認」と同じ確かめに続けてファイルを差し替え、ブラウザーを `install/` へ送る。DB のアップデートは `install/` が行い、終わるまで公開側はアップデート待ちの表示（503）になる。リクエストをまたぐ状態は持たない。
 
-診断と同じ窓口（`manager/processors/online_update.processor.php`）が受ける。診断のあとの順:
+確かめのあとの順:
 
-1. 取得したバージョンが、診断で見せたものと同じかを確かめる。違えば `download` の理由で止まる
+1. 取得したバージョンが、確認の結果で見せたものと同じかを確かめる。違えば `download` の理由で止まる
 2. DB のスナップショット（`pre-upgrade-`）を取る
-3. サイトのファイルを新しい側へ写し（`prepare()`）、控えの置き場所を作る（`openBackup()`）。手で戻す手順 `RECOVERY.txt` も隣に置く
-4. システムログに `Online update started`（source は `Online update`）を残す。管理操作ログは、処理の初めに書いてある
+3. サイトのファイルを新しい側へ写し（`prepare()`）、控えの置き場所を作る（`openBackup()`）。手で戻す手順 `RECOVERY.txt` も、このアップデートの値を入れて隣に置く
+4. システムログに `System update started`（source は `System update`）を残す。管理操作ログは、処理の初めに書いてある
 5. 差し替える（`swap()`）。`install/` の無いサイトには、配布物の `install/` を置く
-6. 配布物と前のアップデートの控えを消し、`opcache_reset()` を呼び、`install/` の URL を返して `exit` する
+6. `opcache_reset()` を呼び、配布物と前のアップデートの控えを消し、`install/` の URL を返して `exit` する
 
 差し替えを始めたら、本体のファイルを何も読まない。応答のあとも `manager/index.php` には戻らない。
 
-`ONLINE_UPDATE=apply` のときは、次のサーバーを診断の段階で `unsupported` にし、ボタンを出さない（`EvoSystemUpgrade::checkWebServer()`）。
+`ONLINE_UPDATE=apply` のときは、次のサーバーを確認の段階で `unsupported` にし、ボタンを出さない（`EvoSystemUpgrade::checkWebServer()`）。
 
-- OPcache が有効で、`opcache_reset()` を使えない（関数が無いか、`opcache.restrict_api` に当たる）。差し替えたあとも古いコードが動き続けることがある
+- OPcache が有効で、`opcache_reset()` を使えない（関数が無いか、`opcache.restrict_api` に当たる）か、使っても古いコードが残る（`opcache.file_cache` があり、`opcache.validate_timestamps` が 0。関数は true を返すが、ファイルのキャッシュは消えない）。差し替えたあとも古いコードが動き続けることがある
 - PHP のユーザーが `manager/` の持ち主と違う。差し替えたものを FTP で直せなくなる
 
 ### 失敗したとき
 
 | 起きたこと | 結果 | 画面 |
 | --- | --- | --- |
-| 差し替えの前の失敗 | サイトのファイルも DB も変わらない | 診断と同じ理由の文 |
+| 差し替えの前の失敗 | サイトのファイルも DB も変わらない | 「アップデートを確認」と同じ理由の文 |
 | 差し替えの最中の例外・Fatal（時間切れ・メモリ不足を含む） | 同じリクエストの中で元に戻す | 元に戻したことを知らせる（`rolled_back`） |
 | 戻しきれない・強制終了・応答が届かない | 途中まで入れ替わっていることがある。控えは残る | 手で直す案内 |
 
 - 後始末は、例外でも Fatal でも同じ処理（窓口の `$stop`）が行う。`manager_log_shutdown_fatal()` は a=313 では何もしない。先に動き、入れ替わっている途中の本体のファイルを読むため
-- 原因は、戻したあとにシステムログの `Online update stopped` に残す。戻せなかったものは `not_restored` に入る
+- 原因は、戻したあとにシステムログの `System update stopped` に残す。戻せなかったものは `not_restored` に入る
 - 差し替えが済んで応答だけが届かなかったときは、管理画面を開けば `install/` へ送られる
-- 手で直す・前のバージョンに戻す手順は、FTP だけで行えるように書いた `manager/includes/setup/update_recovery.txt` を正本とする。アップデートのたびに `temp/upgrade/<名前>/RECOVERY.txt` へ写すので、`manager/` が無くなっても読める。シェルで戻す手順は CLI の README（`manager/includes/cli/README.md`）の「途中で強制終了したとき」
+- 手で直す・前のバージョンに戻す手順は、FTP だけで行えるように書いた `manager/includes/setup/update_recovery.txt` を正本とする。アップデートのたびに、始めた日時・前後のバージョン・戻すときに使うスナップショットの名前とファイル・追加したファイルの一覧を入れて `temp/upgrade/<名前>/RECOVERY.txt` に書くので、`manager/` が無くなっても、ログや管理画面を見ずに戻せる。シェルで戻す手順は CLI の README（`manager/includes/cli/README.md`）の「途中で強制終了したとき」
+- 前のバージョンに戻すときは、DB のアップデートが消した「配布をやめた古いファイル」も補う。控えには入っていないので、前のバージョンの配布ファイルから、サーバーに無いものだけを足す（上書きすると、控えに入らなかった利用者の変更を消すことがある）
 
 ### 控え
 
-- ファイル: `temp/upgrade/<名前>/backup/`。画面からのアップデートが済むと、前の控え（CLI のものも）を消し、1 世代だけにする。消すのは差し替えのあとなので、途中で失敗しても前の控えは残る
+- ファイル: `temp/upgrade/<名前>/backup/`。画面からのアップデートが済むと、前の控え（CLI のものも）を消し、1 世代だけにする。消すのは差し替えのあとで、途中で失敗しても前の控えは残る。DB のアップデートの完了は待たない。失敗したときに戻すのは今回の控えで、前の控えは、もう終わったアップデート（済んでいなければ、次を始められない）のもののため
 - DB: `pre-upgrade-` のスナップショット。3 世代（`backup.md` の「世代」）
 
 ### 残る危険

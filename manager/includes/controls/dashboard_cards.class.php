@@ -147,13 +147,13 @@ final class ManagerDashboardCards
      * 知らせの 1 行。$tag があれば、リリースノートと手順へのリンクと、この行を閉じる × を付ける
      *
      * @param string $message エスケープ前
-     * @param bool $diagnosable 画面の「アップデート診断」で調べられる知らせ（今と同じ系列）か
+     * @param bool $updatable 「システムアップデート」の画面で扱う知らせ（今と同じ系列）か
      */
-    private static function updateRow(string $message, ?string $tag = null, bool $diagnosable = false): string
+    private static function updateRow(string $message, ?string $tag = null, bool $updatable = false): string
     {
         $links = $close = '';
-        if ($diagnosable) {
-            $links .= sprintf('<a href="index.php?a=311">%s</a>', hsc(lang('update_diagnosis')));
+        if ($updatable) {
+            $links .= sprintf('<a href="index.php?a=311">%s</a>', hsc(lang('system_update')));
         }
         if ($tag !== null) {
             foreach ([
