@@ -143,7 +143,7 @@ QuickManager は jQuery を使わず、公開側でも読み込まない。以�
 
 ## ManagerManager のウィジェット
 
-ManagerManager（`assets/plugins/managermanager/`）が出力する JS は、#819 で jQuery を使わない形になった。ルール（`mm_rules`）に手で書く JS や自作のウィジェットも、次の決まりで書く。
+ManagerManager（`assets/plugins/managermanager/`）が出力する JS は、#819 で jQuery を使わない形になった。ルール（`mm_rules`）に手で書く JS や自作のウィジェットも、次の決まりで書く。自作のウィジェットの置き場所は `file-storage.md` の「サイトの自作のファイル（assets/app/）」。
 
 ### ルールの動く時機
 

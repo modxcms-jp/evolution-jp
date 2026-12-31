@@ -6,7 +6,8 @@ if (!defined('MODX_BASE_PATH') || strpos(str_replace('\\', '/', __FILE__), MODX_
 
 // ------------------------ INSERT YOUR RULES HERE --------------------
 // See mm_rules.inc.php.example and documentation
-// Rename this file to mm_rules.inc.php if you wish to use it
+// To use it, copy this file to assets/app/managermanager/mm_rules.inc.php
+// and enter that path as the Configuration Chunk of the plugin
 
 mm_default('pub_date'); // Always make today's date the publication date
 mm_widget_showimagetvs(); // Always give a preview of Image TVs
