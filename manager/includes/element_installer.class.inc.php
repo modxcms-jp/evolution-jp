@@ -58,11 +58,11 @@ final class EvoElementInstallException extends RuntimeException
  *         if (!$isUpgrade && !EvoElementInstaller::isSelected($item['manifest'], [], false, $withSample)) {
  *             continue;
  *         }
- *         $result = $installer->install($item['manifest'], $item['options']);
- *         // 新しく入れた要素の初期データ
- *         foreach ($result['status'] === 'installed' ? $item['initial'] : [] as $initial) {
+ *         // 新しく入れる要素の初期データは、親より先に入れる
+ *         foreach ($item['status'] === 'new' ? $item['initial'] : [] as $initial) {
  *             $installer->installInitial($initial);
  *         }
+ *         $installer->install($item['manifest'], $item['options']);
  *     }
  */
 final class EvoElementInstaller
@@ -101,7 +101,7 @@ final class EvoElementInstaller
      * - ほかのプラグインが旧名（legacyNames）として持つプラグインは外す。古いファイルが残っていると、
      *   後継が止めるはずの旧プラグインを入れ直してしまう
      *
-     * initial は、要素のフォルダーの install/<名前>/manifest.json（初期データ）。親の要素を新しく入れたときに
+     * initial は、要素のフォルダーの install/<名前>/manifest.json（初期データ）。親の要素を新しく入れるときに
      * installInitial() で入れる。単独の要素としては返さない。
      *
      * 外した要素と旧い雛形の読み替えは notices() に入る。
@@ -246,7 +246,7 @@ final class EvoElementInstaller
     }
 
     /**
-     * 初期データを 1 つ入れる。親の要素を新しく入れたあとに呼ぶ。入れたあとはサイトのものなので、
+     * 初期データを 1 つ入れる。親の要素を新しく入れる前に呼ぶ。入れたあとはサイトのものなので、
      * 同じ名前の行が DB かゴミ箱にあれば何もしない
      *
      * @return array{status: string, id: int}|null 何もしなかったときは null
