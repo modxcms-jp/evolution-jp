@@ -463,7 +463,7 @@ final class EvoElementManifest
     }
 
     /**
-     * 本体のファイル（file）の中身。守りの行と、PHP の本体（snippet・plugin・module）の先頭の <?php の行を外す（EvoElementFile::decode()）。
+     * 本体のファイル（file）の中身。PHP の本体（snippet・plugin・module）は先頭の <?php の行を外す。
      * file が無いとき、またはファイルから読んだ要素でないときは null
      *
      * @throws EvoElementManifestException 本体を読めないとき
@@ -482,8 +482,10 @@ final class EvoElementManifest
                 $this->relativePath
             );
         }
-        require_once __DIR__ . '/element_file.class.inc.php';
-        return EvoElementFile::decode($this->type(), $source);
+        if (!EvoElementTypes::manifest($this->type())['body_php']) {
+            return $source;
+        }
+        return preg_replace('/\A<\?php(?:[ \t]*(?:\r\n|\r|\n)|[ \t]+)/', '', $source, 1);
     }
 
     /**

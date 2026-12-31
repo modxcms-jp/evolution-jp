@@ -1,7 +1,6 @@
 <?php
 
 require_once __DIR__ . '/element_body.class.inc.php';
-require_once __DIR__ . '/element_manifest_writer.class.inc.php';
 require_once __DIR__ . '/element_properties.class.inc.php';
 require_once __DIR__ . '/element_types.class.inc.php';
 require_once __DIR__ . '/field_row.class.inc.php';
@@ -39,8 +38,7 @@ final class EvoElementPropertiesForm
     {
         $info = EvoElementProperties::inspect($row);
         return self::metaRows($info, self::versionOf($info, $row))
-            . self::timestampRows($type, $row)
-            . self::generateRow($type, $row, $info);
+            . self::timestampRows($type, $row);
     }
 
     /**
@@ -65,32 +63,6 @@ final class EvoElementPropertiesForm
             ]);
         }
         return $html;
-    }
-
-    /**
-     * manifest.json を作るボタンの行。manifest.json とつながっていない既存の要素で、保存できる人にだけ出す
-     * （新規・読み取り専用・つながっている要素には出さない）。処理は manifest.json の生成（EvoElementManifestWriter、a=137）
-     */
-    private static function generateRow(string $type, array $row, array $info): string
-    {
-        $definition = EvoElementTypes::get($type);
-        $id = (int) ($row['id'] ?? 0);
-        if (!$definition || $id < 1 || $info['state'] === 'manifest' || manager()->isElementFormReadOnly($type)) {
-            return '';
-        }
-        $path = EvoElementManifestWriter::relativePath($type, (string) ($row[$definition['name_field']] ?? ''), $id);
-        $help = sprintf(lang('element_manifest_generate_help'), $path);
-        if ($info['state'] === 'definitions') {
-            $help .= "\n" . lang('element_manifest_generate_definitions');
-        }
-        $url = 'index.php?' . http_build_query(['a' => 137, 'element_type' => $type, 'id' => $id], '', '&');
-        return EvoFieldRow::render([
-            'field' => 'manifest-generate',
-            'label' => hsc(lang('element_manifest_generate_label')),
-            'body' => '<input type="button" value="' . hsc(lang('element_manifest_generate')) . '" data-evo-post'
-                . ' data-href="' . hsc($url) . '" data-evo-confirm="' . hsc(lang('confirm_generate_manifest')) . '">',
-            'help' => nl2br(hsc($help)),
-        ]);
     }
 
     /**

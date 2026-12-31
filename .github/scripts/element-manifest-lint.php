@@ -3,7 +3,7 @@
  * assets/ の下の manifest.json を、EvoElementManifest で全部確かめる（Issue #2075）。
  *
  * 対象: assets/<種類のディレクトリ>/<要素のディレクトリ>/manifest.json（種類のディレクトリは
- * EvoElementTypes の manifest.dir）と、管理画面で生成する assets/elements/<種類>/<要素のディレクトリ>/manifest.json。
+ * EvoElementTypes の manifest.dir）。
  * 確かめること: スキーマと項目どうしの決まりに合う、置き場所の種類のディレクトリと type が合う、
  * 識別子（name）と、種類の中の elementName が重ならない。
  *
@@ -225,7 +225,6 @@ function selfCheck(array &$violations): void
     // manifest_path の形
     foreach ([
         'assets/snippets/ditto/manifest.json' => true,
-        'assets/elements/snippet/MyList/manifest.json' => true,
         'assets/manifest.json' => false,
         '/assets/snippets/a/manifest.json' => false,
         'assets/snippets/../a/manifest.json' => false,
@@ -926,9 +925,6 @@ TPL;
 
 $manifestFiles = [];
 foreach (glob($root . '/assets/*/*/manifest.json') ?: [] as $file) {
-    $manifestFiles[] = $file;
-}
-foreach (glob($root . '/assets/elements/*/*/manifest.json') ?: [] as $file) {
     $manifestFiles[] = $file;
 }
 $manifestFiles = array_values(array_unique($manifestFiles));
