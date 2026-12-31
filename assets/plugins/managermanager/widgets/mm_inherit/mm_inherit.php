@@ -43,6 +43,11 @@ function mm_inherit($fields, $roles = '', $templates = '')
             continue;     // If it's not something stored in the database, don't get the value
         }
 
+        // 開き直した画面（テンプレートの切り替え・入力エラー）では、利用者が変えた欄を親の値に戻さない
+        if (mm_field_changed($field)) {
+            continue;
+        }
+
         $fieldtype = $mm_fields[$field]['fieldtype'];
         $fieldname = $mm_fields[$field]['fieldname'];
         $dbname = $mm_fields[$field]['tv'] ? $field : $mm_fields[$field]['dbname'];

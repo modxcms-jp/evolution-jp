@@ -33,9 +33,7 @@ function mm_default($field, $value = '', $roles = '', $templates = '', $eval = f
 
     // 開き直した画面（テンプレートの切り替え・入力エラー）では、利用者が変えた欄を初期値に戻さない
     $aliases = ['container' => 'is_folder', 'richtext' => 'is_richtext'];
-    $input = $mm_fields[$aliases[$field] ?? $field]['fieldname'] ?? '';
-    // fieldname の \\[\\] は CSS のエスケープなので外す
-    if (in_array(str_replace('\\', '', $input), mm_changed_fields(), true)) {
+    if (mm_field_changed($aliases[$field] ?? $field)) {
         return;
     }
 
