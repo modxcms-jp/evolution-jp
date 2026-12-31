@@ -8,7 +8,7 @@
 
 - [x] (2026-12-31) 読み込みの経路の調査、読み込み時間の計測
 - [x] (2026-12-31) M1: 分けたファイルをまとめて読む仕組みと、ファイルブラウザ（`fb_`）の切り出し
-- [ ] M2: 要素・ロール・変更履歴の切り出し
+- [x] (2026-12-31) M2: 要素・ロール・変更履歴の切り出し
 - [ ] M3: 静的書き出し・検索・ログイン・設定の診断・ダッシュボードの切り出し
 - [ ] M4: アップデート・グローバル設定の切り出し（PR #2611 のマージ後）
 - [ ] M5: 国名（`lang/country/`）と曜日（`lang/locale/`）を同じ形にそろえる
@@ -94,9 +94,9 @@ M5（コミット案: `refactor(lang): 国名と曜日の言語ファイルの�
 ## Artifacts and Notes
 
 - Issue: #2530
-- ブランチ: `refactor/2530-lang-filebrowser`（M1。段階ごとに main から作り、Issue には紐づけない。紐づけると、途中の段階のマージで Issue が閉じる）
+- ブランチ: `refactor/2530-lang-filebrowser`（M1、PR #2617）・`refactor/2530-lang-elements`（M2）。段階ごとに main から作り、Issue には紐づけない。紐づけると、途中の段階のマージで Issue が閉じる
 - 関連: #1151（`lang/ja/validation.php` を作った）
-- 並行する作業: PR #2611 も `ja.php`・`en.php` を変える。`fb_` のキーには触れておらず、M1 と重ならない。M4 は `update_` が重なるので、マージを待つ
+- 並行する作業: PR #2611 も `ja.php`・`en.php` を変える。`fb_` のキーには触れておらず、M1 と重ならない。`update_diagnosis_` を `system_update_` に改名し、`dashboard_update_invalid` も変えるので、M3 のダッシュボードと M4 はマージを待つ
 
 ## Interfaces and Dependencies
 
