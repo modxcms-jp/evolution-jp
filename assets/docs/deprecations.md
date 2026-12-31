@@ -1005,7 +1005,7 @@ Issue: #2553
 
 - 名前・内容・バージョンは変わらない。1.3 系までのサイトに、することは無い
 - `mm_rules` の元のファイルは `assets/chunks/mm_rules/`（1.4 の開発版だけが配布）から `assets/plugins/managermanager/install/mm_rules/` に移した。前の場所の配布ファイルはマイグレーションが消す
-- `mm_rules` は ManagerManager を新しく入れたときに一緒に入る。インストールの選択画面で `mm_rules` だけを選ぶことはできない
+- `mm_rules` は ManagerManager を新しく入れたときに一緒に入る。両方を削除したサイトでは、アップデートで ManagerManager と一緒に `mm_rules` も入る（ManagerManager を無効にしてあるサイトや、ゴミ箱にあるサイトでは入らない）。要らなければ、アップデートの画面で ManagerManager のチェックを外す。インストールの選択画面で `mm_rules` だけを選ぶことはできない
 
 Issue: #2608
 
