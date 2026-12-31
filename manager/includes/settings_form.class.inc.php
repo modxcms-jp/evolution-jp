@@ -110,8 +110,8 @@ final class EvoSettingsForm
     }
 
     /**
-     * 管理画面の言語ファイル [言語のコード => 言語の配列]。lang フォルダの <コード>.php を 1 度だけ読む
-     * （英語で補うと、すべての言語が英語のキーを持つことになるので、ファイル単体で読む）
+     * 管理画面の言語ファイル [言語のコード => 言語の配列]。言語は lang フォルダの <コード>.php で数え、1 度だけ読む
+     * （英語で補うと、すべての言語が英語のキーを持つことになるので、その言語のファイルだけを読む）
      */
     private static function lexicons(): array
     {
@@ -126,7 +126,7 @@ final class EvoSettingsForm
             }
             $code = substr($filename, 0, -4);
             if (evo()->isLanguageCode($code)) {
-                $lexicons[$code] = evo()->readLexiconFile(MODX_CORE_PATH . 'lang/' . $filename);
+                $lexicons[$code] = evo()->readLanguageLexicon($code);
             }
         }
         ksort($lexicons);

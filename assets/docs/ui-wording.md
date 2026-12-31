@@ -1,6 +1,6 @@
 # 管理画面の文言
 
-管理画面とインストーラーの日本語の文言の書き方。対象は `manager/includes/lang/ja.php`・`install/langs/ja.php`・`manager/includes/lang/country/ja.php`・`manager/includes/lang/ja/validation.php`（入力値の決まりに合わないときの文）。
+管理画面とインストーラーの日本語の文言の書き方。対象は `manager/includes/lang/ja.php`・`manager/includes/lang/ja/filebrowser.php`・`install/langs/ja.php`・`manager/includes/lang/country/ja.php`・`manager/includes/lang/ja/validation.php`（入力値の決まりに合わないときの文）。
 言い回しの決まり（「書き方」の「避ける言い回し」）は、`assets/docs/` の文書とコードのコメントにも適用する。ただし既存の文書とコメントは一括で直さず、触ったときに直す。
 言語ファイルに設定の文言を追加する手順は `global-settings.md`、ダイアログの文言を JS へ渡す方法は `manager-dialog.md` を参照する。
 
@@ -74,6 +74,7 @@
 
 - 変更の前後で、キーごとにプレースホルダー（`%s`・`%d`・`[+x+]`・`[(x)]`・`[*x*]`）、HTML タグ、`\n` の数を比べる。違いが出たら、意図した変更かを確かめる
 - 文言そのものを判定に使っているコードやスクリプトを grep し、合わせて直す（例: `.github/validation/setup-site.js` は、インストール完了の文言で成否を判定する）
-- 同じキーを二度定義しない（PHP の配列では後の定義だけが効き、前の定義は黙って無視される。CI の `.github/scripts/lang-key-lint.php` が検出する）
+- 管理画面の文言は、機能ごとのファイル（`manager/includes/lang/<コード>/` の `filebrowser.php`。一覧は `lexiconFiles()`）がある機能ならそこに、無ければ `manager/includes/lang/<コード>.php` に足す。どちらも `lang()` で引ける。`lang/<コード>/validation.php` のように一覧に無いファイルは `lang()` で引けない（`evo()->getLexicon(null, 'validation')` で読む）
+- 同じキーを二度定義しない（PHP の配列では後の定義だけが効き、前の定義は黙って無視される。別のファイルに分けて定義した場合も同じ。CI の `.github/scripts/lang-key-lint.php` が検出する）
 - 新しいキーは日本語と英語の言語ファイルの両方に追加する（国名のファイルを除き、片方にしかないキーは CI の `.github/scripts/lang-key-lint.php` が検出する）
 - `php -l` を検証用のイメージの PHP で通し、表示は Docker の検証環境で確かめる（`adaptive-validation-runner` スキル）
