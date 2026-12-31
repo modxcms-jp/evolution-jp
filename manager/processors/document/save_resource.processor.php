@@ -361,7 +361,7 @@ function checkDocPermission($id)
 {
     // get the document, but only if it already exists
     if (postedMode() === 'edit') {
-        $rs = db()->select('parent', '[+prefix+]site_content', "id='{$id}'");
+        $rs = db()->select('parent, published, editedby', '[+prefix+]site_content', "id='{$id}'");
         $total = db()->count($rs);
         if ($total > 1) {
             alert()->setError(6);
@@ -370,10 +370,15 @@ function checkDocPermission($id)
             alert()->setError(7);
             alert()->dumpError();
         }
+        $existingDocument = db()->getRow($rs);
+
+        // 未公開の文書を開けるかは、文書グループの設定によらず編集画面（a=27）と同じに確かめる
+        if (!manager()->canOpenUnpublished($existingDocument['published'], $existingDocument['editedby'])) {
+            evo()->webAlertAndQuit(lang('access_permission_denied'), 'index.php?a=2');
+        }
         if (evo()->config('use_udperms') != 1) {
             return;
         }
-        $existingDocument = db()->getRow($rs);
 
         // 保存しようとしている文書そのものにアクセスできるか
         if (!evo()->checkPermissions($id)) {

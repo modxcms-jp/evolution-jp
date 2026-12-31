@@ -21,6 +21,11 @@ if (!manager()->isInAllowedParents($id)) {
 	alert()->setError(3, lang('access_permission_denied'));
 	alert()->dumpError();
 }
+// 下書きの画面（a=131）と同じく、未公開の文書を開けるかを確かめる
+if (!manager()->canOpenUnpublishedAll([$id])) {
+	alert()->setError(3, lang('access_permission_denied'));
+	alert()->dumpError();
+}
 
 $modx->loadExtension('REVISION');
 if( $modx->revision->chStandbytoDraft($id) ){
