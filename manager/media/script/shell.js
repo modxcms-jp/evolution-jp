@@ -925,7 +925,7 @@
                 takePendingReload();
                 const isReloadResponse = response.headers.get('X-Evo-Pane') === '1' && refreshTargetOf(response.url) === 'reload';
                 if (response.headers.get('X-Evo-Login') === 'required') {
-                    if (isPost) {
+                    if (isPost && !response.redirected) {
                         // セッション切れ。画面を変えずに入力を残す。ログイン状態の維持で戻れたら、もう一度保存するよう知らせる
                         const keepDirty = !isModalTarget && isLatest();
                         return reportRejectedPost(EvoShell.sessionExpiredMessage, keepDirty).then(function () {
@@ -934,6 +934,12 @@
                     }
                     stopWork();
                     if (!isLatest()) {
+                        return null;
+                    }
+                    if (isPost && !isModalTarget) {
+                        // 送信は処理され、移った先の画面だけが開けない（スナップショットのリストアで、アップデート待ちになったときなど）
+                        window.documentDirty = false;
+                        reloadForLogin(response.url);
                         return null;
                     }
                     // 開こうとした画面（モーダルなら今の画面）をフルリロードしてログイン画面を出す。
