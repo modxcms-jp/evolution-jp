@@ -11,13 +11,13 @@
     function BrowseServer(ctrl) {
         lastImageCtrl = ctrl;
         lastFileCtrl = '';
-        window.evoOpenFilePicker(baseurl + 'manager/media/browser/evo/browser.php?type=images');
+        window.evoOpenFilePicker('[+manager_path+]media/browser/evo/browser.php?type=images');
     }
 
     function BrowseFileServer(ctrl) {
         lastFileCtrl = ctrl;
         lastImageCtrl = '';
-        window.evoOpenFilePicker(baseurl + 'manager/media/browser/evo/browser.php?type=files');
+        window.evoOpenFilePicker('[+manager_path+]media/browser/evo/browser.php?type=files');
     }
 
     function SetUrl(url, width, height, alt) {

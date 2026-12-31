@@ -1641,6 +1641,15 @@ function manager_asset($path)
 }
 
 /**
+ * DB に保存された素材のパスを出すときの URL。media/ で始まる値（モジュールのアイコンの media/style/… など）は
+ * manager/ からの相対パスなので、管理画面の URL の名前を変えたサイトでも読めるように素材の URL にする
+ */
+function manager_stored_asset_url(string $src): string
+{
+    return strpos($src, 'media/') === 0 ? MODX_MANAGER_ASSET_URL . $src : $src;
+}
+
+/**
  * テーマの CSS のパス（manager/ からの相対）
  */
 function manager_theme_css(string $theme): string

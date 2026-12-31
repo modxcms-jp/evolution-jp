@@ -61,7 +61,7 @@ if ($errors == 0) {
         </label>
         <form
             id="rminstallform" method="post" hidden
-            action="../manager/processors/remove_installer.processor.php"
+            action="../<?= hsc(init::manager_url_name()) ?>/processors/remove_installer.processor.php"
         >
             <input type="hidden" name="token" value="<?= hsc($cleanup_token) ?>">
         </form>
@@ -89,7 +89,7 @@ if ($errors == 0) {
             if (rminstaller && rminstaller.checked) {
                 document.getElementById('rminstallform').submit();
             } else {
-                window.location.href = "../manager/";
+                window.location.href = <?= js_literal('../' . init::manager_url_name() . '/') ?>;
             }
         });
     });

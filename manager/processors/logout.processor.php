@@ -45,4 +45,4 @@ $tmp = [
 evo()->invokeEvent("OnManagerLogout", $tmp);
 
 // show login screen
-header('Location: ' . MODX_SITE_URL . 'manager/');
+header('Location: ' . MODX_MANAGER_URL);

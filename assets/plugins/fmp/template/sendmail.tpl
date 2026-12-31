@@ -1,6 +1,6 @@
 [+intro+]
 
-[(site_url)]manager/?fmpkey=[+fmpkey+]
+[+manager_url+]?fmpkey=[+fmpkey+]
 [+link+]
 
 [+instructions+]

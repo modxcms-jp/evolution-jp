@@ -192,7 +192,7 @@ class EvoRememberLogin
 
     private static function tokens(): EvoCookieToken
     {
-        return new EvoCookieToken(self::TABLE, self::cookieName(), MODX_BASE_URL . 'manager/');
+        return new EvoCookieToken(self::TABLE, self::cookieName(), evo()->getManagerPath());
     }
 
     /**

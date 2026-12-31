@@ -120,7 +120,7 @@ foreach (manager()->getExecutableModules() as $content) {
         $content['icon'] = style('icons_modules');
     }
     $action = 'index.php?a=112&amp;id=' . (int)$content['id'];
-    $modulemenu[] = get_icon(hsc($content['name']), $action, hsc($content['icon']), hsc($content['name']));
+    $modulemenu[] = get_icon(hsc($content['name']), $action, hsc(manager_stored_asset_url($content['icon'])), hsc($content['name']));
 }
 $modules = '';
 if (0 < count($modulemenu)) {

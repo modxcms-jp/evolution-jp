@@ -631,7 +631,7 @@ function getCancelUrl($docid)
 function getJScripts($docid)
 {
     $ph = [];
-    $browser_url = MODX_BASE_URL . 'manager/media/browser/evo/browser.php';
+    $browser_url = evo()->getManagerPath() . 'media/browser/evo/browser.php';
     $ph['imanager_url'] = js_literal(config('imanager_url', $browser_url . '?type=images'));
     $ph['fmanager_url'] = js_literal(config('fmanager_url', $browser_url . '?type=files'));
     $ph['preview_url'] = js_literal(evo()->makeUrl($docid, '', '', 'full', true));
