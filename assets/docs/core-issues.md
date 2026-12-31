@@ -10,7 +10,7 @@
 
 ---
 
-## ConfigCheck クラスの UI 結合
+## ConfigCheck クラスの UI 結合 [解決済] 2027-01-01（#2657）
 
 - **発見日**: 2026-02-11
 - **発見元**: CLI self-bootstrap プラン (`health:check` 実装時)

@@ -28,6 +28,7 @@ php evo.php export:site --target=allow --ids=1,2,3 --site-url=http://localhost:8
 php evo.php content:extract-datauri --dry-run
 php evo.php content:extract-datauri --ids=1,2,3 --limit=50
 php evo.php health:check
+php evo.php config:check
 php evo.php log:tail --lines=20
 php evo.php log:search "インストーラー" --level=error --limit=10
 php evo.php log:tail --level=min:error
@@ -97,6 +98,14 @@ php evo.php make:migration add_example_column
 - CLI の処理中に画面から「最初からやり直す」を押したときも同じで、CLI は譲ります。CLI は自分が始めたジョブだけを進め、別のジョブに替わったと分かったら終了コード 1 で止まります。
 
 `health:check` はシステム要件と主要設定の簡易健全性チェックを表示します。`Database migrations`（未適用のマイグレーション）と `Database upgraded to this version`（DB の `settings_version` と本体のバージョンの違い）のどちらかが `FAIL` なら、サイトはアップデート待ちです。`install/` が残っていると `[INFO] Install directory` を表示します（終了コードは 0 のまま。ページの URL とぶつかりうるため、不要なら消してください。アップデート待ちのあいだは表示しません）。
+
+`config:check` は、ダッシュボードに出る設定の警告を、サイトの管理画面の言語で一覧にします。警告があれば終了コード 1、無ければ 0 です。
+
+- ログイン中の利用者の権限で出し分ける警告も、すべて出します。「次からこの警告を表示しない」で消した警告は出しません
+- Web サーバーの種類で結果が変わる `.env` の確認は飛ばし、`[SKIP]` と出します
+- 書き込めるかの確認は、CLI を動かしたユーザーで行います。ウェブサーバーと違うユーザーで動かすと、ダッシュボードと結果が違うことがあります
+- `config.inc.php` に書き込めるときは、ダッシュボードと同じく読み取り専用に変えてから確かめます
+
 `install` は、新規インストールをブラウザーなしで行います。Web のインストーラー（`install/`）と同じ確かめ（`EvoInstallPreflight`）と手順の並び（`EvoSetup::install()`）を通るので、入る DB の中身・`config.inc.php`・作られるディレクトリは Web と同じです。対話の入力は無く、足りない値があれば名前を並べて止まります。`install/` を置かないサイトでも使えます。
 - 使い方: `php evo.php install [--db-host=<host>] [--db-name=<name>] [--db-user=<user>] [--table-prefix=<prefix>] [--collation=<collation>] [--language=<code>] --admin-user=<name> --admin-email=<email> [--sample-data] [--site-url=<url>] [--base-url=<path>] [--check]`。ウェブサーバーと同じユーザー（`manager/` の持ち主）で、サイトの直下で動かします。持ち主と違うユーザー（`root` など）で動かすと、作った設定ファイルやキャッシュをウェブサーバーが書けなくなるので、`manager/ is owned by ...` で止まります。別のユーザーのシェルから動かすときは、`sudo` が環境変数を引き継がないので、パスワードの環境変数を渡します（`sudo -u www-data --preserve-env=DB_PASSWORD,EVO_ADMIN_PASSWORD php evo.php install ...`）。
 - 値の渡し方は「オプション > 環境変数（`.env` を含む）> 既定値」の順です。DB の値の環境変数は、`config.inc.php` が実行のたびに読む名前と同じです。

@@ -36,6 +36,12 @@ node .github/validation/smoke.js
 echo "== health:check"
 docker exec -w /var/www/html "$app" php evo.php health:check
 
+# 警告の有無は構成で変わるので、最後まで動いて件数が出ることだけを見る
+echo "== config:check"
+config_check="$(docker exec -w /var/www/html "$app" php evo.php config:check || true)"
+echo "$config_check"
+grep -q ' warning(s)$' <<< "$config_check"
+
 echo "== migrate:status"
 status="$(docker exec -w /var/www/html "$app" php evo.php migrate:status)"
 echo "$status"

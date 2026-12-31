@@ -134,10 +134,29 @@ if (
     || (config('warning_visibility') == 2 && evo()->hasPermission('save_role') == 1)
     || config('warning_visibility') == 1
 ) {
-    include_once(MODX_CORE_PATH . 'config_check.inc.php');
-    $configCheck = new ConfigCheck($_lang);
-    $configCheck->run();
-    $config_check_results = $configCheck->getWarnings();
+    require_once MODX_CORE_PATH . 'config_check.inc.php';
+    $config_check_results = '';
+    $configWarnings = (new EvoConfigCheck())->warnings();
+    foreach ($configWarnings as $warning) {
+        // システムログには、ログインのあと初めて見つけたときだけ残す
+        if (isset($warning['log']) && !sessionv('mgrConfigCheck')) {
+            evo()->logEvent(0, $warning['log'], $warning['message'], $warning['title']);
+        }
+        $config_check_results .= sprintf(
+            '<fieldset style="padding:0;">
+    <p><strong>%s</strong></p>
+    <p style="padding-left:1em">%s%s</p>
+</fieldset>
+',
+            $warning['title'],
+            $warning['message'],
+            !manager()->isAdmin() ? '<br />' . lang('configcheck_admin') : ''
+        );
+    }
+    if ($configWarnings) {
+        sessionv('*mgrConfigCheck', true);
+        $config_check_results = '<h3>' . lang('configcheck_notok') . '</h3>' . $config_check_results;
+    }
 
     $modx->setPlaceholder('settings_config', lang('warning'));
     $modx->setPlaceholder('configcheck_title', lang('configcheck_title'));

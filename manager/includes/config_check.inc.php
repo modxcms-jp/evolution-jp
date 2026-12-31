@@ -1,50 +1,46 @@
 <?php
-if (!defined('IN_MANAGER_MODE') || IN_MANAGER_MODE != 'true') {
-    exit();
-}
 
 require_once MODX_CORE_PATH . 'special_pages.class.inc.php';
 require_once MODX_CORE_PATH . 'retired_files.class.inc.php';
 require_once MODX_CORE_PATH . 'htaccess.class.inc.php';
 
-class ConfigCheck {
-    private $warnings = '';
-    private $_lang;
-    private $config_check_result = [];
+/**
+ * サイトの設定と動作環境の確認。ダッシュボード（welcome.static.php）と CLI（config:check）が、同じ警告を受け取って出す。
+ * 出力・ログの記録・セッションの読み書きはしない（呼び出し側が決める）
+ */
+final class EvoConfigCheck
+{
+    /** @var bool ログイン中の利用者がいない CLI から呼んだか。権限で出し分ける警告を、すべて出す */
+    private $cli;
 
-    public function __construct($_lang) {
-        $this->_lang = $_lang;
+    public function __construct(bool $cli = false)
+    {
+        $this->cli = $cli;
     }
 
-    public function run() {
-        $warnings = $this->generateWarnings();
-
-        // clear file info cache
+    /**
+     * @return array<int, array{title: string, message: string, log?: int}> title は文字、message は HTML。
+     *     log は、初めて見つけたときにシステムログへ残す警告のレベル（2 = 警告、3 = エラー）
+     */
+    public function warnings(): array
+    {
+        $warnings = [];
+        foreach ($this->generateWarnings() as $warning) {
+            $warnings[] = ['title' => lang($warning['title'])] + $warning;
+        }
         clearstatcache();
-
-        if (!$warnings) {
-            return $this->_lang['configcheck_ok'];
-        }
-
-        foreach ($warnings as $warning) {
-            $this->config_check_result[] = sprintf(
-                '<fieldset style="padding:0;">
-    <p><strong>%s</strong></p>
-    <p style="padding-left:1em">%s%s</p>
-</fieldset>
-',
-                $this->_lang[$warning['title']],
-                $warning['message'],
-                !manager()->isAdmin() ? '<br />' . $this->_lang['configcheck_admin'] : ''
-            );
-        }
-        $_SESSION['mgrConfigCheck'] = true;
-        $this->warnings = "<h3>" . $this->_lang['configcheck_notok'] . "</h3>"
-            . implode("\n", $this->config_check_result);
+        return $warnings;
     }
 
-    public function getWarnings() {
-        return $this->warnings;
+    /**
+     * CLI では決められないので飛ばす確認の名前
+     *
+     * @return string[]
+     */
+    public static function skippedInCli(): array
+    {
+        // Web サーバーの種類（SERVER_SOFTWARE）で変わる
+        return [lang('configcheck_dotenv')];
     }
 
     private function pageSettingWarnings() {
@@ -58,20 +54,20 @@ class ConfigCheck {
             if ($problem === 'missing' || $problem === 'deleted') {
                 $warnings[] = [
                     'title' => "configcheck_{$name}_{$problem}",
-                    'message' => sprintf($this->_lang["configcheck_page_{$problem}_msg"], $this->_lang[$titleKey], $id)
+                    'message' => sprintf(lang("configcheck_page_{$problem}_msg"), lang($titleKey), $id)
                 ];
                 continue;
             }
             if ($problem === 'unpublished') {
                 $warnings[] = [
                     'title' => "configcheck_{$name}_unpublished",
-                    'message' => $this->_lang["configcheck_{$name}_unpublished_msg"]
+                    'message' => lang("configcheck_{$name}_unpublished_msg")
                 ];
             }
             if ($key !== 'site_unavailable_page' && $doc['privateweb']) {
                 $warnings[] = [
                     'title' => "configcheck_{$name}_unavailable",
-                    'message' => $this->_lang["configcheck_{$name}_unavailable_msg"]
+                    'message' => lang("configcheck_{$name}_unavailable_msg")
                 ];
             }
         }
@@ -142,7 +138,7 @@ class ConfigCheck {
      * @param callable $line id と name のある 1 ロールから行の HTML を作る。出さない行は空文字
      */
     private function roleListWarning($setting, callable $line) {
-        if (evo()->config("_hide_configcheck_{$setting}") || !manager()->can('role.edit')) {
+        if (evo()->config("_hide_configcheck_{$setting}") || (!$this->cli && !manager()->can('role.edit'))) {
             return '';
         }
         $roles = json_decode((string) evo()->config($setting), true);
@@ -160,11 +156,11 @@ class ConfigCheck {
             return '';
         }
         $msg = evo()->parseText(
-            $this->_lang["configcheck_{$setting}_msg"],
+            lang("configcheck_{$setting}_msg"),
             ['roles' => implode('<br />', $lines)]
         );
         if (evo()->hasPermission('settings')) {
-            $msg .= '<br />' . sprintf($this->_lang['configcheck_hide_warning'], hsc($setting));
+            $msg .= '<br />' . sprintf(lang('configcheck_hide_warning'), hsc($setting));
         }
         return '<span id="' . $setting . '_warning_wrapper">' . $msg . "</span>\n";
     }
@@ -179,7 +175,7 @@ class ConfigCheck {
      * 設定を変えられる人にだけ表示する。サーバーの設定で止めているサイトは見分けられないので、警告を非表示にできるようにする。表示しないときは空文字
      */
     private function dotenvWarning() {
-        if (evo()->config('_hide_configcheck_dotenv') || !evo()->hasPermission('settings')) {
+        if ($this->cli || evo()->config('_hide_configcheck_dotenv') || !evo()->hasPermission('settings')) {
             return '';
         }
         if (!is_file(MODX_BASE_PATH . '.env')
@@ -187,11 +183,11 @@ class ConfigCheck {
             return '';
         }
         $msg = evo()->parseText(
-            $this->_lang['configcheck_dotenv_msg'],
+            lang('configcheck_dotenv_msg'),
             ['url' => hsc_for_tpl(MODX_SITE_URL . '.env'), 'rule' => hsc_for_tpl(EvoHtaccess::DOTFILE_RULE)]
         );
         return '<span id="dotenv_warning_wrapper">' . $msg . '<br />'
-            . sprintf($this->_lang['configcheck_hide_warning'], hsc('dotenv')) . "</span>\n";
+            . sprintf(lang('configcheck_hide_warning'), hsc('dotenv')) . "</span>\n";
     }
 
     /**
@@ -203,7 +199,7 @@ class ConfigCheck {
         if (evo()->config('_hide_configcheck_templateswitcher_present')) {
             return [];
         }
-        if (!evo()->hasPermission('edit_plugin')) {
+        if (!$this->cli && !evo()->hasPermission('edit_plugin')) {
             return [];
         }
         $rs = db()->select(
@@ -222,7 +218,7 @@ class ConfigCheck {
     private function templateSwitcherWarning(array $plugins) {
         $canDisable = evo()->hasPermission('save_plugin');
         $canDelete = evo()->hasPermission('delete_plugin');
-        $msg = $this->_lang['configcheck_templateswitcher_present_msg'];
+        $msg = lang('configcheck_templateswitcher_present_msg');
         foreach ($plugins as $plugin) {
             $id = (int) $plugin['id'];
             // 確認ダイアログは文言を HTML として出すので、名前はここでエスケープする（属性へは更に hsc する）
@@ -232,16 +228,16 @@ class ConfigCheck {
                 $links[] = sprintf(
                     '<a href="#" data-config-check-plugin="disable" data-plugin-id="%d" data-confirm="%s">%s</a>',
                     $id,
-                    hsc(sprintf($this->_lang['configcheck_templateswitcher_confirm_disable'], $pluginName, $id)),
-                    $this->_lang['configcheck_templateswitcher_disable_label']
+                    hsc(sprintf(lang('configcheck_templateswitcher_confirm_disable'), $pluginName, $id)),
+                    lang('configcheck_templateswitcher_disable_label')
                 );
             }
             if ($canDelete) {
                 $links[] = sprintf(
                     '<a href="#" data-config-check-plugin="delete" data-plugin-id="%d" data-confirm="%s">%s</a>',
                     $id,
-                    hsc(sprintf($this->_lang['configcheck_templateswitcher_confirm_delete'], $pluginName, $id)),
-                    $this->_lang['configcheck_templateswitcher_delete_label']
+                    hsc(sprintf(lang('configcheck_templateswitcher_confirm_delete'), $pluginName, $id)),
+                    lang('configcheck_templateswitcher_delete_label')
                 );
             }
             $msg .= sprintf(
@@ -253,7 +249,7 @@ class ConfigCheck {
             );
         }
         if (evo()->hasPermission('settings')) {
-            $msg .= sprintf($this->_lang['configcheck_hide_warning'], hsc('templateswitcher_present'));
+            $msg .= sprintf(lang('configcheck_hide_warning'), hsc('templateswitcher_present'));
         }
         return '<span id="templateswitcher_present_warning_wrapper">' . $msg . "</span>\n";
     }
@@ -315,7 +311,7 @@ class ConfigCheck {
             return '';
         }
         $key = $envName === null ? 'configcheck_manager_url_setting_msg' : 'configcheck_manager_url_env_msg';
-        return sprintf($this->_lang[$key], hsc_for_tpl($name));
+        return sprintf(lang($key), hsc_for_tpl($name));
     }
 
     private function generateWarnings() {
@@ -330,34 +326,18 @@ class ConfigCheck {
         }
 
         if (!$this->checkAjaxSearch()) {
-            $output = $this->_lang['configcheck_danger_ajaxsearch_msg'];
-            if (!sessionv('mgrConfigCheck')) {
-                evo()->logEvent(
-                    0,
-                    3,
-                    $this->_lang['configcheck_danger_ajaxsearch_msg'],
-                    $this->_lang['configcheck_danger_ajaxsearch']
-                );
-            }
             $warnings[] = [
                 'title' => 'configcheck_danger_ajaxsearch',
-                'message' => $output
+                'message' => lang('configcheck_danger_ajaxsearch_msg'),
+                'log' => 3
             ];
         }
 
         if (!$this->checkConfig()) {
-            $output = $this->_lang['configcheck_configinc_msg'];
-            if (!sessionv('mgrConfigCheck')) {
-                evo()->logEvent(
-                    0,
-                    2,
-                    $this->_lang['configcheck_configinc_msg'],
-                    $this->_lang['configcheck_configinc']
-                );
-            }
             $warnings[] = [
                 'title' => 'configcheck_configinc',
-                'message' => $output
+                'message' => lang('configcheck_configinc_msg'),
+                'log' => 2
             ];
         }
 
@@ -373,7 +353,7 @@ class ConfigCheck {
             $warnings[] = [
                 'title' => 'configcheck_mgr_tpl',
                 'message' => evo()->parseText(
-                    $this->_lang['configcheck_mgr_tpl_msg'],
+                    lang('configcheck_mgr_tpl_msg'),
                     [
                         'folder' => $this->fileManagerFolderFor(MODX_BASE_PATH . 'assets/templates/manager')
                     ]
@@ -384,23 +364,15 @@ class ConfigCheck {
         if (!extension_loaded('gd')) {
             $warnings[] = [
                 'title' => 'configcheck_php_gdzip',
-                'message' => $this->_lang['configcheck_php_gdzip_msg']
+                'message' => lang('configcheck_php_gdzip_msg')
             ];
         }
 
         if (!$this->checkActionPhp()) {
-            $output = $this->_lang['configcheck_del_actionphp_msg'];
-            if (!sessionv('mgrConfigCheck')) {
-                evo()->logEvent(
-                    0,
-                    3,
-                    $this->_lang['configcheck_del_actionphp_msg'],
-                    $this->_lang['configcheck_del_actionphp']
-                );
-            }
             $warnings[] = [
                 'title' => 'configcheck_del_actionphp',
-                'message' => $output
+                'message' => lang('configcheck_del_actionphp_msg'),
+                'log' => 3
             ];
         }
 
@@ -410,12 +382,12 @@ class ConfigCheck {
         if ($retiredFiles) {
             $shown = implode(', ', array_slice($retiredFiles, 0, 10));
             if (count($retiredFiles) > 10) {
-                $shown .= ' ' . sprintf($this->_lang['configcheck_retired_files_more'], count($retiredFiles) - 10);
+                $shown .= ' ' . sprintf(lang('configcheck_retired_files_more'), count($retiredFiles) - 10);
             }
             $warnings[] = [
                 'title' => 'configcheck_retired_files',
                 'message' => evo()->parseText(
-                    $this->_lang['configcheck_retired_files_msg'],
+                    lang('configcheck_retired_files_msg'),
                     ['files' => hsc_for_tpl($shown)]
                 )
             ];
@@ -447,7 +419,7 @@ class ConfigCheck {
             $warnings[] = [
                 'title' => 'configcheck_connection_charset',
                 'message' => evo()->parseText(
-                    $this->_lang['configcheck_connection_charset_msg'],
+                    lang('configcheck_connection_charset_msg'),
                     ['dbase' => hsc_for_tpl($nonUnicodeDb)]
                 )
             ];
@@ -460,7 +432,7 @@ class ConfigCheck {
         if (!is_writable(MODX_CACHE_PATH)) {
             $warnings[] = [
                 'title' => 'configcheck_cache',
-                'message' => $this->_lang['configcheck_cache_msg']
+                'message' => lang('configcheck_cache_msg')
             ];
         }
 
@@ -471,7 +443,7 @@ class ConfigCheck {
         if (!is_writable($rbBaseDir . 'images')) {
             $warnings[] = [
                 'title' => 'configcheck_images',
-                'message' => $this->_lang['configcheck_images_msg']
+                'message' => lang('configcheck_images_msg')
             ];
         }
 
@@ -497,6 +469,3 @@ class ConfigCheck {
         return $warnings;
     }
 }
-
-$configCheck = new ConfigCheck($_lang);
-$config_check_results = $configCheck->run();
