@@ -194,7 +194,13 @@ class synccache
                 $deletedfiles[] = $name;
             }
         }
-        $this->purgeFailures = array_merge($this->purgeFailures, array_keys($failures));
+        foreach (array_keys($failures) as $path) {
+            // 別の要求の消去が先に消したものは、失敗に数えない
+            clearstatcache(true, $path);
+            if (file_exists($path) || is_link($path)) {
+                $this->purgeFailures[] = $path;
+            }
+        }
         return [$filesincache, count($deletedfiles), $deletedfiles];
     }
 
