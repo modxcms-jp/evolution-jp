@@ -63,7 +63,7 @@ $restore = function (string $dump) use ($manager, $table, $tempFile, &$files): a
 
 $initialMode = $sqlMode();
 try {
-    foreach (['' => '空', 'STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES' => 'STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES'] as $mode => $label) {
+    foreach (['' => '空', 'STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION' => 'STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION'] as $mode => $label) {
         $setSqlMode($mode);
         // サーバーは指定の順を並べ替えるので、読み直した値と比べる
         $mode = $sqlMode();
