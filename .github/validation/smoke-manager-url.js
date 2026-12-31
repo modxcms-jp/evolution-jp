@@ -105,6 +105,12 @@ async function checkManagerUrl(browser, check) {
         check('管理画面の URL: 素材は manager/ のまま読める', asset.status === 200, `status=${asset.status}`);
 
         // ここから、新しい URL の画面で 4xx・5xx の応答が出ないことを見る
+        // メニューの部分の読み直し（グローバルの版の変数などを使う）も、直接開いたときと同じに動く
+        const menu = await page.request.get(renamed + 'index.php?a=1&f=menu');
+        const menuBody = await menu.text();
+        check('管理画面の URL: メニューの読み直しが新しい URL で動く',
+            menu.status() === 200 && /MODX Evolution \d/.test(menuBody), `status=${menu.status()}`);
+
         const failed = [];
         const oldUrls = [];
         const watch = res => {

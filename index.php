@@ -124,6 +124,9 @@ if (!defined('MODX_API_MODE')
         // 入口の PHP は、ウェブサーバーが直接開いたときと同じく、そのフォルダーからの相対パスでほかのファイルを読む
         $manager_entry = MODX_BASE_PATH . 'manager/' . $manager_route['entry'];
         chdir(dirname($manager_entry));
+        // 上の $code_version が読んだので、このあとの require_once は version.inc.php を飛ばす。
+        // 管理画面が使う $modx_version などを、ここでグローバルに入れる
+        include MODX_BASE_PATH . 'manager/includes/version.inc.php';
         // nosemgrep: php.lang.security.injection.tainted-filename.tainted-filename -- entry は EvoManagerUrl::ENTRIES の値だけ
         require $manager_entry;
         return;
