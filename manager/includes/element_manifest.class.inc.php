@@ -407,6 +407,21 @@ final class EvoElementManifest
         return $this->data['events'] ?? [];
     }
 
+    /**
+     * プラグインのイベントのうち、$version より後のバージョンで増えたもの（eventsSince）。$version が空なら、増えたものすべて
+     *
+     * @return string[]
+     */
+    public function eventsAddedAfter(string $version): array
+    {
+        return array_keys(array_filter(
+            $this->data['eventsSince'] ?? [],
+            static function (string $since) use ($version): bool {
+                return version_compare($version, $since, '<');
+            }
+        ));
+    }
+
     /** @return string[] プラグインの旧名 */
     public function legacyNames(): array
     {
@@ -541,6 +556,12 @@ final class EvoElementManifest
 
         if (isset($data['file'])) {
             $errors = array_merge($errors, self::checkFile($data['file'], $manifest, $directory));
+        }
+
+        foreach (array_keys($data['eventsSince'] ?? []) as $event) {
+            if (!in_array($event, $data['events'] ?? [], true)) {
+                $errors[] = ['path' => "/eventsSince/{$event}", 'message' => 'events に無いイベントです'];
+            }
         }
 
         foreach ($data['properties'] ?? [] as $name => $definition) {

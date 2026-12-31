@@ -16,8 +16,9 @@
  *   次のリリースまで空けないため）。足したコミットも無い（まだコミットしていない）要素は飛ばす。
  * 判定: タグの中身と今の中身が違うのに、version が同じなら違反。比べるのは本体のファイルと、
  *   manifest.json の version と properties 以外の項目。properties（プロパティの定義）は実行時に
- *   manifest.json から読む（M3 から）ので、変えても DB の入れ直しは要らない（設定値は DB に残る）。M2 までは DB の
- *   properties が定義を持つので、properties だけを変えても既存のサイトの DB には届かない。
+ *   manifest.json から読むので、変えても DB の入れ直しは要らない（設定値は DB に残る）。
+ *   eventsSince（イベントが増えたバージョン）も、入れ直しのときに読むだけなので比べない。
+ *   プラグインの events に増えたイベントが eventsSince に無ければ違反（ある行の更新は、eventsSince のイベントだけを足す）。
  *
  * あわせて、比べるタグの本体が、今の本体とも過去の本体の指紋の一覧（manager/includes/setup/bundled_element_bodies.php）とも
  * 違えば違反にする（一覧を作り直していないと、アップデートで手直しとみなされて入れ直されない）。
@@ -109,14 +110,14 @@ function targetManifests($root)
     return $files;
 }
 
-/** 比べるための形: version と properties を除き、キーの順を問わない（JSON を読めなければ null） */
+/** 比べるための形: version・properties・eventsSince を除き、キーの順を問わない（JSON を読めなければ null） */
 function comparableManifest($json)
 {
     $data = json_decode((string)$json, true);
     if (!is_array($data)) {
         return null;
     }
-    unset($data['version'], $data['properties']);
+    unset($data['version'], $data['properties'], $data['eventsSince']);
     $sort = static function (&$value) use (&$sort) {
         if (is_array($value)) {
             array_walk($value, $sort);
@@ -127,6 +128,14 @@ function comparableManifest($json)
     };
     $sort($data);
     return json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+}
+
+/** 前の manifest.json の events に無く、今の eventsSince にも書いていないイベント */
+function eventsWithoutSince($oldJson, $newJson)
+{
+    $old = json_decode((string)$oldJson, true);
+    $new = json_decode((string)$newJson, true);
+    return array_values(array_diff($new['events'] ?? [], $old['events'] ?? [], array_keys($new['eventsSince'] ?? [])));
 }
 
 function manifestString($json, $key)
@@ -171,6 +180,9 @@ foreach (targetManifests($root) as $rel) {
     }
     $compared++;
     $newManifest = file_get_contents($root . '/' . $rel);
+    foreach (eventsWithoutSince($oldManifest, $newManifest) as $event) {
+        $violations[] = sprintf('%s  増えたイベント %s が eventsSince にありません。増やした version を書いてください', $rel, $event);
+    }
 
     $changed = comparableManifest($oldManifest) !== comparableManifest($newManifest);
     $dir = dirname($rel);

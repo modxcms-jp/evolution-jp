@@ -185,6 +185,16 @@ docker exec -w /var/www/html <名前>-app php .github/validation/backup-regressi
 - 名前が `dbreg_` で始まる表を作り、復元の前の控えと一緒に終わったら消す
 - 復元は、サイトの環境ごとの設定を書き戻してキャッシュを作り直し、控えの古い世代を消すので、検証環境でだけ流す
 
+## 要素の更新の回帰テスト（DB）
+
+`.github/validation/element-upgrade-regression.php` は、プラグインと TV を `EvoElementInstaller::install()` で入れて更新し、利用者が変えたイベントの紐付け・実行順・テンプレートの割り当てが残ることと、`eventsSince` のイベントだけが足されることを確かめる。CI では `nightly-validation.yml` の `install-smoke` の 4 本で流れる。
+
+```
+docker exec -w /var/www/html <名前>-app php .github/validation/element-upgrade-regression.php
+```
+
+- 名前が `element_upgrade_regression` で始まる要素を作り、終わったら消す
+
 ## 下書きの行とマイグレーションの回帰テスト
 
 - `.github/validation/draft-regression.php`: 採用と編集がぶつかったときの、下書きの行の結果。`smoke-drafts.js` が呼ぶ

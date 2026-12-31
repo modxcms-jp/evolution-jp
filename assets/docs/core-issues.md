@@ -75,14 +75,14 @@
 - **対応**: `replaceDocument()` が、GET の移動では `pushState` で応答先の URL を積み、差し替えたあとの `popstate` で（ハッシュだけの移動を除いて）`location.reload()` する（戻るで管理画面に戻り、モジュールは 1 回だけ動く）。`target="main"` は `target` の無いものと同じに扱い、`window.name = 'main'` で、差し替えた画面からも同じタブへ届く。`top.mainMenu.reloadPane()`・`doRefresh()` は戻さない。詳細は `manager-shell.md`。
 - **関連 Issue**: なし（frame 要素の廃止で解決した）
 
-## アップデーターの要素の入れ直しで、利用者の紐付けが戻る
+## アップデーターの要素の入れ直しで、利用者の紐付けが戻る [解決済] 2027-01-01（#2658）
 
 - **発見日**: 2026-10-26
 - **発見元**: マイグレーション機構の ExecPlan（`.agent/plans/archive/2026-10-30-migration-mechanism-modernization.md`）の着手前の調査
 - **ファイル**: `manager/includes/element_installer.class.inc.php`（`bindEvents()`・`installTmplvar()`）
-- **課題**: アップデーターは、同梱プラグインのイベントの紐付け（`site_plugin_events`）と、同梱 TV のテンプレートの割り当て（`site_tmplvar_templates`）を、その要素の分をすべて消してから入れ直す。利用者が外したイベントや付け替えたテンプレートは、アップデートのたびに配布の状態へ戻る（推測。実際の動きは未確認）。
-- **改善案**: 新しく入れた要素だけ紐付けを作り、既にある要素は配布で増えたイベントだけを足す。外したかどうかを見分ける記録が要るかを先に調べる。
-- **関連 Issue**: なし
+- **課題**: アップデーターは、同梱プラグインのイベントの紐付け（`site_plugin_events`）と、TV のテンプレートの割り当て（`site_tmplvar_templates`）を、その要素の分をすべて消してから入れ直していた。利用者が外したイベントは戻り、足したイベントは消えた。
+- **対応**: ある行の更新では紐付けを残し、manifest.json の `eventsSince`（イベントが増えたバージョン）が登録済みのバージョンより後のイベントだけを足す。決まりは `element-manifest.md` の「増えたイベント」。同梱でないプラグインは新しい行を入れるので、今までどおり `events` にそろえる。
+- **関連 Issue**: #2658
 
 ## 古いサイトのテーブルのエンジンが MyISAM のまま残る
 

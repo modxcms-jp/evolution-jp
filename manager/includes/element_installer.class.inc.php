@@ -212,10 +212,11 @@ final class EvoElementInstaller
      * - プラグイン: 旧名のプラグインを無効にする。同梱の要素は、同名の有効な最新の行（無ければ戻した行、それも無ければ
      *   無効な最新の行）を同じ ID のまま更新して有効にし、ほかの同名の有効な行は無効にする。無効な行には触れない。
      *   同梱でない要素は、同名の有効な行をすべて無効にして控えとして残し、新しい行を入れる（設定値・カテゴリーは
-     *   前の行から引き継ぐ）。どちらもイベントの紐付けは manifest.json のものにそろえ、実行順を引き継ぐ。
+     *   前の行から引き継ぐ）。イベントの紐付けは、同じ行の更新では残して増えたイベントだけを足し、新しい行では
+     *   manifest.json のものにそろえる。どちらも実行順を引き継ぐ。
      *   書き込みは 1 つのトランザクションで行い、失敗したら元のまま残る
      * - テンプレート: 同名の行があれば本体・説明を書き換える（カテゴリーは新規のときだけ書く）
-     * - TV: 同名の行があれば書き換え（カテゴリーは新規のときだけ書く）、テンプレートの紐付けを templateAssignments で作り直す
+     * - TV: 同名の行があれば書き換え（カテゴリーとテンプレートの紐付け templateAssignments は新規のときだけ書く）
      * - チャンク: 同名の行があれば、upgrade が真なら書き換え（カテゴリーは新規のときだけ書く）、偽なら元の行に触れずに「名前-版」の名前で別の行を元の行と同じカテゴリーで入れる
      *
      * $options（旧い雛形だけが使う。catalog() が作る）:
@@ -577,14 +578,12 @@ final class EvoElementInstaller
         ] + self::meta($manifest, $options);
 
         $row = $this->find('site_tmplvars', 'name', $name);
-        if (!$row) {
-            $result = self::result('installed', $this->insertElement('tmplvar', $fields + $this->newRowCategory($manifest) + ['name' => $name]));
-        } else {
-            $result = self::result('upgraded', $row['id']);
-            $this->update($fields, 'site_tmplvars', sprintf('id=%d', $result['id']));
-            $this->check(db()->delete('[+prefix+]site_tmplvar_templates', sprintf('tmplvarid=%d', $result['id'])));
+        if ($row) {
+            $this->update($fields, 'site_tmplvars', sprintf('id=%d', $row['id']));
+            return self::result('upgraded', $row['id']);
         }
 
+        $result = self::result('installed', $this->insertElement('tmplvar', $fields + $this->newRowCategory($manifest) + ['name' => $name]));
         foreach ($tv['templateAssignments'] as $templateName) {
             $template = $this->find('site_templates', 'templatename', $templateName);
             if (!$template) {
@@ -748,22 +747,31 @@ final class EvoElementInstaller
             ] + self::bodyFields('plugincode', $body, $manifest, null));
         }
 
-        $this->bindEvents($pluginId, $manifest->events(), array_column($previous, 'id'));
+        $this->bindEvents($pluginId, $manifest, $previous);
         return self::result($latest ? 'upgraded' : 'installed', $pluginId);
     }
 
     /**
-     * プラグインのイベントの紐付けを $events にそろえる。実行順は入れ替える前の行（同じ行を含む）から引き継ぐ。
-     * 重複していた場合は、利用者が設定した値（既定の 0 より大きい値）を残す
+     * プラグインのイベントの紐付けを書く。新しい行は manifest.json の events にそろえる。同じ行を更新したとき（同梱の要素）は、
+     * 今の紐付けを残し、その行のバージョンより後に増えたイベント（eventsSince）だけを足す。
+     * 実行順は入れ替える前の行（同じ行を含む）から引き継ぐ。重複していた場合は、利用者が設定した値（既定の 0 より大きい値）を残す
      *
-     * @param array<int, string> $events
-     * @param array<int, int|string> $previousIds
+     * @param array<int, array> $previous 入れ替える前の行（更新する前の列の値を持つ）
      */
-    private function bindEvents(int $pluginId, array $events, array $previousIds): void
+    private function bindEvents(int $pluginId, EvoElementManifest $manifest, array $previous): void
     {
+        $versions = array_column($previous, 'version', 'id');
+        $isUpdate = isset($versions[$pluginId]);
+        $events = $isUpdate ? $manifest->eventsAddedAfter((string) $versions[$pluginId]) : $manifest->events();
+        $eventIds = $events ? db()->table('system_eventnames')->whereIn('name', $events)->column('id') : [];
+        if ($isUpdate) {
+            $current = db()->table('site_plugin_events')->where('pluginid', $pluginId)->column('evtid');
+            $eventIds = array_unique(array_map('intval', array_merge($current, $eventIds)));
+        }
+
         // 同じ行を更新するときは、紐付けを消す前に実行順を読み終える
         $priorities = [];
-        $rows = db()->table('site_plugin_events')->whereIn('pluginid', $previousIds)->get(['evtid', 'priority']);
+        $rows = db()->table('site_plugin_events')->whereIn('pluginid', array_column($previous, 'id'))->get(['evtid', 'priority']);
         foreach ($rows as $row) {
             $eventId = (int) $row['evtid'];
             $priority = (int) $row['priority'];
@@ -771,7 +779,7 @@ final class EvoElementInstaller
         }
 
         db()->table('site_plugin_events')->where('pluginid', $pluginId)->delete();
-        foreach (db()->table('system_eventnames')->whereIn('name', $events)->column('id') as $eventId) {
+        foreach ($eventIds as $eventId) {
             db()->table('site_plugin_events')->insert([
                 'pluginid' => $pluginId,
                 'evtid' => (int) $eventId,

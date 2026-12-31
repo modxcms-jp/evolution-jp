@@ -9,5 +9,6 @@
     "file": "plugin.php",
     "installSet": ["base"],
     "license": "GPL",
-    "events": ["OnManagerLoginFormPrerender", "OnManagerLoginFormRender", "OnManagerAuthentication", "OnManagerMainFrameHeaderHTMLBlock", "OnManagerLogin"]
+    "events": ["OnManagerLoginFormPrerender", "OnManagerLoginFormRender", "OnManagerAuthentication", "OnManagerMainFrameHeaderHTMLBlock", "OnManagerLogin"],
+    "eventsSince": {"OnManagerLoginFormPrerender": "1.1.7", "OnManagerMainFrameHeaderHTMLBlock": "1.3.0", "OnManagerLogin": "1.3.0"}
 }

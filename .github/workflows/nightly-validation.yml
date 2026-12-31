@@ -88,6 +88,10 @@ jobs:
       - name: Backup regression
         run: docker exec -w /var/www/html "${EVO_VALIDATE_NAME}-app" php .github/validation/backup-regression.php
 
+      # 同梱の要素の更新が、利用者のイベントの紐付けとテンプレートの割り当てを残すこと（assets/docs/testing.md）
+      - name: Element upgrade regression
+        run: docker exec -w /var/www/html "${EVO_VALIDATE_NAME}-app" php .github/validation/element-upgrade-regression.php
+
       # 下書きの表を変えるマイグレーションの回帰テスト（接頭辞の違う表を作って確かめる）
       - name: Draft migration regression
         run: docker exec -w /var/www/html "${EVO_VALIDATE_NAME}-app" php .github/validation/draft-migration.php
