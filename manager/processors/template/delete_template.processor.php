@@ -22,16 +22,17 @@ if ($reason !== '') {
     $count = EvoElementOperation::templatesInUse([$id])[$id] ?? 0;
     if ($count > 0) {
         // 名前を出すのは、開ける文書だけ
-        $scope = manager()->documentScopeCondition('') ?: '1=1';
-        $documents = db()->run(
-            "SELECT id, pagetitle FROM [+prefix+]site_content WHERE template=? AND deleted=0 AND {$scope} ORDER BY id LIMIT 5",
-            [$id]
-        );
+        $from = '[+prefix+]site_content sc WHERE sc.template=? AND sc.deleted=0 AND ' . manager()->visibleDocumentsCondition('sc');
+        $visible = (int) db()->run("SELECT COUNT(*) AS n FROM {$from}", [$id])[0]['n'];
+        $documents = db()->run("SELECT sc.id, sc.pagetitle FROM {$from} ORDER BY sc.id LIMIT 5", [$id]);
         foreach ($documents as $row) {
             $lines[] = sprintf('・%s (%d)', $row['pagetitle'], $row['id']);
         }
-        if ($documents && $count > count($documents)) {
-            $lines[] = sprintf(lang('element_op_page_tmplvar_more'), $count - count($documents));
+        if ($visible > count($documents)) {
+            $lines[] = sprintf(lang('element_op_page_tmplvar_more'), $visible - count($documents));
+        }
+        if ($count > $visible) {
+            $lines[] = sprintf(lang('resources_hidden_by_permission'), $count - $visible);
         }
     }
     manager()->noticeDialog(implode('<br>', array_map('hsc', $lines)), lang('delete'));

@@ -239,16 +239,20 @@ function updateRecord(tags) {
         // 2-2e2. テンプレートの編集画面の「削除」。使用中・既定・親のテンプレートは消さず、編集画面に理由のダイアログを出す。使われていなければ消して一覧へ移る
         const templateTable = `${config.tablePrefix}site_templates`;
         const templateDocs = `${config.tablePrefix}site_content`;
-        sql(`DELETE FROM ${templateTable} WHERE id IN (99951, 99952); DELETE FROM ${templateDocs} WHERE id BETWEEN 99951 AND 99956;
-            INSERT INTO ${templateTable} (id, templatename, description, content, parent) VALUES (99951, 'smoke <b>delete</b>', '', '', 0), (99952, 'smoke child', '', '', 0);
-            INSERT INTO ${templateDocs} (id, pagetitle, template) VALUES ${[1, 2, 3, 4, 5, 6].map(n => `(9995${n}, 'smoke user ${n}', 99951)`).join()}`);
+        const dropTemplates = `DELETE FROM ${templateTable} WHERE id IN (99951, 99952); DELETE FROM ${templateDocs} WHERE id BETWEEN 99951 AND 99956;
+            DELETE FROM ${config.tablePrefix}element_trash WHERE type='template' AND element_id=99951;`;
+        // 場合ごとに入れ直す（前の場合で消えてしまっても、次の場合を確かめられるように）
+        const resetTemplates = (childParent, docs) => sql(`${dropTemplates}
+            INSERT INTO ${templateTable} (id, templatename, description, content, parent) VALUES (99951, 'smoke <b>delete</b>', '', '', 0), (99952, 'smoke child', '', '', ${childParent});
+            ${docs.length ? `INSERT INTO ${templateDocs} (id, pagetitle, template) VALUES ${docs.map(n => `(9995${n}, 'smoke user ${n}', 99951)`).join()}` : ''}`);
         const deleteTemplate = async id => {
             await page.goto(config.manager + 'index.php?a=16&id=' + id);
             await waitForIdle(page);
             page.once('dialog', dialog => dialog.accept());
-            const processed = page.waitForResponse(r => r.request().method() === 'POST' && /[?&]a=21(&|$)/.test(r.url()), { timeout: 15000 });
-            await page.evaluate(() => deletedocument());
-            await processed;
+            await Promise.all([
+                page.waitForResponse(r => r.request().method() === 'POST' && /[?&]a=21(&|$)/.test(r.url()), { timeout: 15000 }),
+                page.evaluate(() => deletedocument()),
+            ]);
             await waitForIdle(page);
             const refusal = await page.locator('dialog.evo-dialog[open]').innerText({ timeout: 3000 }).catch(() => '');
             await clickAlertOk(page);
@@ -258,22 +262,25 @@ function updateRecord(tags) {
             };
         };
         const defaultTemplate = sql(`SELECT setting_value FROM ${config.tablePrefix}system_settings WHERE setting_name='default_template'`);
-        const usedTemplate = await deleteTemplate(99951);
-        sql(`DELETE FROM ${templateDocs} WHERE id BETWEEN 99951 AND 99956; UPDATE ${templateTable} SET parent=99951 WHERE id=99952`);
-        const parentTemplate = await deleteTemplate(99951);
-        sql(`DELETE FROM ${templateTable} WHERE id=99952`);
-        // 既定のテンプレートも文書が使っていると「使用中」の理由になるので、使われていないものを既定にする
-        let defaultRefused;
+        let usedTemplate, parentTemplate, defaultRefused, unusedTemplate;
         try {
+            resetTemplates(0, [1, 2, 3, 4, 5, 6]);
+            usedTemplate = await deleteTemplate(99951);
+            resetTemplates(99951, []);
+            parentTemplate = await deleteTemplate(99951);
+            // 既定のテンプレートも文書が使っていると「使用中」の理由になるので、使われていないものを既定にする
+            resetTemplates(0, []);
             sql(`UPDATE ${config.tablePrefix}system_settings SET setting_value='99951' WHERE setting_name='default_template'`);
             await refreshCache(page);
             defaultRefused = await deleteTemplate(99951);
-        } finally {
             sql(`UPDATE ${config.tablePrefix}system_settings SET setting_value='${defaultTemplate}' WHERE setting_name='default_template'`);
             await refreshCache(page);
+            resetTemplates(0, []);
+            unusedTemplate = await deleteTemplate(99951);
+        } finally {
+            sql(`UPDATE ${config.tablePrefix}system_settings SET setting_value='${defaultTemplate}' WHERE setting_name='default_template'; ${dropTemplates}`);
+            await refreshCache(page);
         }
-        const unusedTemplate = await deleteTemplate(99951);
-        sql(`DELETE FROM ${templateTable} WHERE id=99951; DELETE FROM ${config.tablePrefix}element_trash WHERE type='template' AND element_id=99951`);
         const refused = [usedTemplate, parentTemplate, defaultRefused];
         check('テンプレートの編集画面: 使用中・親・既定のテンプレートは消さず、編集画面で理由を知らせる',
             refused.every(r => r.screen === '16' && r.left === '1' && r.refusal.includes('「smoke <b>delete</b>」は削除できません。'))
