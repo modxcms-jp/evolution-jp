@@ -110,7 +110,7 @@ $site_base_url = substr($_SERVER['SCRIPT_NAME'] ?? '', 0, strrpos($_SERVER['SCRI
 
 // 管理画面の URL を変えたサイトでは、その URL を manager/ の入口へ振り分ける。条件付き GET とページのキャッシュより前に分ける。
 // URL が「1 段の名前」か「1 段の名前 + PHP」の形でなければ、文字列の比較だけで抜ける。
-// 名前がシステム設定（basicConfig.php）にも .env にも無いサイトでは、新しいファイルを読まない
+// 名前がシステム設定（basicConfig.php）に無く、.env も無いサイトでは、新しいファイルを読まない
 if (!defined('MODX_API_MODE')
     && preg_match('@\A' . preg_quote($site_base_url, '@') . '[a-z0-9_-]+(?:/(?:[a-z0-9_./]*\.php)?)?(?:\z|\?)@', $_SERVER['REQUEST_URI'] ?? '')
     && (isset($manager_url_name) || getenv('MANAGER_URL_NAME') !== false || is_file(MODX_BASE_PATH . '.env'))) {

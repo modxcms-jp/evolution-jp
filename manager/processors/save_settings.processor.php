@@ -135,7 +135,9 @@ function warnings()
     if ($managerUrlWarning) {
         $warnings[] = $managerUrlWarning;
     }
-    if (post_strvar('friendly_urls') !== '1') {
+    // 管理画面の URL を変えるときも、フレンドリー URL と同じ書き換えの規則が要る
+    $managerRenamed = !in_array(trim(post_strvar('manager_url_name')), ['', 'manager'], true);
+    if (post_strvar('friendly_urls') !== '1' && !$managerRenamed) {
         return $warnings;
     }
 
@@ -145,6 +147,8 @@ function warnings()
         $warnings[] = lang('settings_friendlyurls_alert');
     } elseif (in_array($result, [EvoHtaccess::NO_REWRITE, EvoHtaccess::FAILED_WRITE], true)) {
         $warnings[] = lang('settings_friendlyurls_alert2');
+    } elseif ($managerRenamed && $result === EvoHtaccess::NO_SAMPLE && preg_match('/Apache|LiteSpeed/i', serverv('SERVER_SOFTWARE', ''))) {
+        $warnings[] = lang('settings_friendlyurls_alert');
     }
     return $warnings;
 }

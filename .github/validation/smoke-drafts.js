@@ -119,8 +119,11 @@ async function checkDrafts(browser, check) {
             redirected && redirected.headers().location === 'https://example.com/after', JSON.stringify({ link: linkRow[1], to: redirected && redirected.headers().location }));
         draftTable.remove([ids.weblink]);
         const anonymous = await fetch(link || config.base, { redirect: 'manual', headers: { 'Accept-Language': 'ja' } });
-        check('下書き: ログインしていなければ、プレビューの URL はログイン画面へ送る',
-            anonymous.status === 302 && (anonymous.headers.get('location') || '').endsWith(`/${config.managerName}/`), `${anonymous.status} ${anonymous.headers.get('location')}`);
+        // 名前を変えたサイトでは、転送先で管理画面の URL が分かるので 404 にする
+        check('下書き: ログインしていなければ、プレビューの URL はログイン画面へ送る（管理画面の URL を変えたサイトでは 404）',
+            config.managerName === 'manager'
+                ? anonymous.status === 302 && (anonymous.headers.get('location') || '').endsWith('/manager/')
+                : anonymous.status === 404 && !anonymous.headers.get('location'), `${anonymous.status} ${anonymous.headers.get('location')}`);
         const reservedForm = await open(`index.php?a=133&id=${ids.reserve}`);
         check('下書き: 予約中の下書きの採用の画面に、予約した日時が出る', reservedForm.includes(`value="${dateText(later)}"`), (reservedForm.match(/name="pub_date"[^>]*/) || [''])[0]);
         await post(`index.php?a=134&id=${ids.reserve}&back=publist`);

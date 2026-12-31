@@ -483,12 +483,14 @@ class synccache
 
     /**
      * 予約の列（EvoPublishSchedule::columns()）。アップデートの前（ファイルだけを入れ替えた状態）に呼ばれると
-     * 下書きの表がまだ無いので、そのときは下書きの予約を除く。アップデートの最後のキャッシュの消去で計算し直す
+     * 下書きの表や、チャンクの予約の列（1.0.6J より後に追加）がまだ無いので、無いものは除く。
+     * アップデートの最後のキャッシュの消去で計算し直す
      */
     private function scheduleColumns(): array
     {
         return array_filter(EvoPublishSchedule::columns($this->current_time), static function (array $column): bool {
-            return $column[0] !== 'site_drafts' || db()->tableExists('[+prefix+]site_drafts');
+            [$table, $field] = $column;
+            return $table === 'site_content' || db()->fieldExists($field, "[+prefix+]{$table}");
         });
     }
 
