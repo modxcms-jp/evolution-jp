@@ -673,7 +673,7 @@ class MODIFIERS
                 extract($params, EXTR_SKIP);
                 $return = @eval($code); // @ でPHP標準のエラー出力も抑制
             } else {
-                $return = @call_user_func_array($code, [$value, $opt]);
+                $return = @call_user_func_array($code, $this->acceptedArguments($code, [$value, $opt]));
             }
         } finally {
             restore_error_handler();
@@ -685,6 +685,20 @@ class MODIFIERS
         }
 
         return $return;
+    }
+
+    // PHP 8 は、組み込み関数に受け取れる数より多い引数を渡すとエラーになる。
+    // PHP 7.4 は警告にとどまり、executeEvalCode() が結果を空にするので、引数を変えない
+    private function acceptedArguments($function, array $args)
+    {
+        if (PHP_VERSION_ID < 80000 || !function_exists($function)) {
+            return $args;
+        }
+        $reflection = new ReflectionFunction($function);
+        if (!$reflection->isInternal() || $reflection->isVariadic()) {
+            return $args;
+        }
+        return array_slice($args, 0, $reflection->getNumberOfParameters());
     }
 
     private function logEvalError($errno, $errstr, $errfile, $errline, $code, $cmd, $key, $value, $opt)
@@ -870,7 +884,8 @@ class MODIFIERS
                 $this->addCondition((int)($value != $opt));
                 break;
             case '%':
-                $this->addCondition((int)($value % $opt == 0));
+                $divisor = (int)$opt;
+                $this->addCondition((int)($divisor !== 0 && (int)$value % $divisor === 0));
                 break;
             case 'isempty':
                 $this->addCondition((int)empty($value));
@@ -953,7 +968,7 @@ class MODIFIERS
                     break;
                 }
                 $_ = getimagesize($path);
-                $this->addCondition((int)$_[0]);
+                $this->addCondition($_ ? (int)$_[0] : 0);
                 break;
             case 'regex':
             case 'preg':
@@ -1001,7 +1016,7 @@ class MODIFIERS
                 $c = count($raw);
                 for ($m = 0; $m < $c; $m++) {
                     $mi = explode('=', $raw[$m], 2);
-                    $map[$mi[0]] = $mi[1];
+                    $map[$mi[0]] = $mi[1] ?? null;
                 }
                 if (isset($map[$value])) {
                     return $map[$value];
@@ -1077,9 +1092,10 @@ class MODIFIERS
                     $opt = false;
                 }
                 return base64_decode($value, $opt);
-            case 'addslashes':
             case 'urldecode':
             case 'url_decode':
+                return urldecode($value);
+            case 'addslashes':
             case 'rawurlencode':
             case 'rawurldecode':
             case 'base64_encode':
@@ -1144,7 +1160,7 @@ class MODIFIERS
                     )
                 );
             case 'strpos':
-                if ($opt != 0 && empty($opt)) {
+                if ($opt === '') {
                     return $value;
                 }
                 return $this->strpos($value, $opt);
@@ -1273,10 +1289,11 @@ class MODIFIERS
                 }
                 break;
             case 'number_format':
-                if ($opt == '') {
-                    $opt = 0;
+                // 数で始まらない値は、0 にせずそのまま出す
+                if (!preg_match('/^\s*[+-]?\.?[0-9]/', $value)) {
+                    return $value;
                 }
-                return number_format($value, $opt);
+                return number_format($this->toNumber($value), (int)$opt);
             case 'money_format':
                 setlocale(LC_MONETARY, setlocale(LC_TIME, 0));
                 if ($value !== '') {
@@ -1345,17 +1362,14 @@ class MODIFIERS
             case 'tofloat':
                 return (float)$value;
             case 'round':
-                if (!$opt) {
-                    $opt = 0;
-                }
-                return $cmd($value, $opt);
+                return round($this->toNumber($value), (int)$opt);
             case 'max':
             case 'min':
                 return $cmd(explode(',', $value));
             case 'floor':
             case 'ceil':
             case 'abs':
-                return $cmd($value);
+                return $cmd($this->toNumber($value));
             case 'math':
             case 'calc':
                 $value = (int)$value;
@@ -1367,8 +1381,12 @@ class MODIFIERS
                 if (strpos($filter, '?') === false) {
                     $filter = "?" . $filter;
                 }
+                // -? に負の値を差し込むと --5 になり、式として読めない
+                if ($value < 0) {
+                    $filter = str_replace('-?', "-({$value})", $filter);
+                }
                 $filter = str_replace('?', $value, $filter);
-                return eval(sprintf('return %s;', $filter));
+                return $this->calculate($cmd, $filter);
             case 'count':
                 if ($value == '') {
                     return 0;
@@ -1671,7 +1689,7 @@ class MODIFIERS
                 }
                 $_ = explode(',', $opt);
                 $c = count($_);
-                $i = $value + $c;
+                $i = $this->toNumber($value) + $c;
                 $i = $i % $c;
                 return $_[$i];
             case 'takeval':
@@ -1680,7 +1698,7 @@ class MODIFIERS
                 if (!is_numeric($idx)) {
                     return $value;
                 }
-                return $arr[$idx];
+                return $arr[$idx] ?? '';
             case 'getimage':
                 return $this->includeMdfFile('getimage');
             case 'nicesize':
@@ -1740,6 +1758,41 @@ class MODIFIERS
                 evo()->addLog('unparsed modifire', $_, 2);
         }
         return $value;
+    }
+
+    // 数でない値は、先頭の数として読める部分（無ければ 0）にする
+    private function toNumber($value)
+    {
+        return is_numeric($value) ? $value : (float)$value;
+    }
+
+    // 計算式の結果。正しくない式と 0 での割り算は、ログに残して空にする
+    private function calculate($cmd, $formula)
+    {
+        try {
+            // PHP 7.4 の / は、0 で割っても警告だけで例外にならない
+            set_error_handler(function ($errno, $errstr) {
+                throw new DivisionByZeroError($errstr);
+            }, E_WARNING);
+            try {
+                return eval(sprintf('return %s;', $formula));
+            } finally {
+                restore_error_handler();
+            }
+        } catch (Error $e) {
+            evo()->logEvent(
+                0,
+                2,
+                "Modifier '{$cmd}' execution error\n\n" .
+                'Error Type: ' . get_class($e) . "\n" .
+                "Formula: {$formula}\n\n" .
+                "Key: {$this->key}\n" .
+                'Value: ' . mb_strimwidth($this->value, 0, 100, '…') . "\n" .
+                'Option: ' . var_export($this->opt, true),
+                'Modifier Execution Error'
+            );
+            return '';
+        }
     }
 
     public function includeMdfFile($cmd)
