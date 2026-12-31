@@ -53,6 +53,10 @@
 - `DocumentParser::isBackend()` が `IN_MANAGER_MODE` 定数を確認し、`isFrontend()` がその逆を返します。
 - ヘルパーの `manager()` や `hasPermission()` はこれらの判定を内包しており、直接グローバル変数を参照する代わりに利用します。
 
+## 文書の保存
+
+編集画面の保存（a=5）は、整形と確かめ・`OnBeforeDocFormSave`・書き込み・キャッシュ・`OnDocFormSave`・変更履歴の記録を `EvoDocumentSave`（`manager/includes/document_save.class.inc.php`）の `create()`・`update()` が行います。このクラスはリクエストの値を読まず（文書グループは、引数で渡さなければ `ManagerAPI` が送られた値を読みます）、止めたときは理由の `code` と文を返します。ログインと `mode`・`id` の確かめ、フォームの値の受け取り、理由の知らせ方、保存後の行き先は `save_resource.processor.php` にあります。
+
 ## 管理画面の保存後の戻り先
 
 - 編集画面の保存後の行き先（`after_save`）・新規か更新か（`mode`）・保存後に読み直すもの（`refresh`）の名前と値は、`EvoFormFlow`（`manager/includes/form_flow.class.inc.php`）を正とします。画面の種類ごとの画面の番号の表と、戻り先・差し戻し先の URL の組み立てもここにあります。要素・ロール・管理ユーザー・Web ユーザーの編集画面の保存の processor は、画面の番号を書き写さずにこれを通します（文書の保存後の戻り先は、親や下書きで変わるので `save_resource.processor.php` の `goNextAction()` に残ります）。
