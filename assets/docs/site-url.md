@@ -1,5 +1,7 @@
 # サイトのURL（fixed_site_url / SITE_URL）
 
+管理画面の URL を変える設定は、下の「管理画面の URL」。
+
 サイトの URL（`MODX_SITE_URL`。テンプレートの `[(site_url)]`、リンク、リダイレクト、メールのリンク）を固定するための設定。
 
 ## 決まり方
@@ -67,3 +69,52 @@
 - ページのキャッシュには、サイトの URL を含む HTML が残る。設定を変えたら、キャッシュを消す（システム設定の保存で消える）
 - Wayfinder のリンクは、既定ではサイトの URL を付けず、`/news/` のようにルート相対で出す（`&fullLink` の既定値は FALSE。1.3.0rc1 までは TRUE で、サイトの URL から出していた）。ngrok や Cloudflare Tunnel などで公開すると、サイトの URL が内側の URL のままになりやすいため。サイトの URL から出したいときは `&fullLink=1` を指定する（`&fullLink=TRUE` も同じ。スニペットのパラメータの `true` / `false` は大文字小文字を問わず真偽値として扱われる）
 - リンクタグ `[~ID~]` の出力形式（ルート相対パスか相対パスか）は、システム設定 `link_tag_url` で指定する（`template-system.md` の「リンクタグ `[~ID~]`」）
+
+## 管理画面の URL（manager_url_name / MANAGER_URL_NAME）
+
+管理画面を `manager/` でなく別の名前の URL で開き、元の `manager/` の入口を 404 にする設定（#672）。ログイン画面を狙う機械的なアクセスを減らすためのもの。ページのソースには `manager/media/…`（CSS・JS・画像）が残るので、MODX のサイトだと分からなくするものではない。
+
+### 決まり方
+
+`init::manager_url_name()`（`manager/includes/initialize.functions.inc.php`）が、次の順で決める。
+
+1. `.env`（またはサーバーの環境変数）の `MANAGER_URL_NAME`
+2. システム設定の「管理画面の URL」（内部名 `manager_url_name`）。`manager` 以外なら `temp/cache/basicConfig.php` に `$manager_url_name` として書き出される
+3. どちらも無ければ `manager`
+
+`basicConfig.php` が無いときは 2 を読まないので、`manager/` で開く。キャッシュが作り直されれば、設定した名前に戻る。インストール前（`manager/includes/config.inc.php` が無い）も 2 を読まない。
+
+```
+MANAGER_URL_NAME=admin
+```
+
+### 使える名前
+
+1 段の英小文字・数字・`-`・`_` だけ。`assets`・`install`・`temp`・`api`・`content` と、サイトのルートに実在するフォルダー・ファイルの名前は使えない。`manager` は「元のまま」の意味で使える。決まりは `EvoManagerUrl::isUsableName()`（`manager/includes/manager_url.inc.php`）の 1 か所。
+
+- システム設定：使えない値は保存を断る。同じ URL になるリソース（ルートの別名で、接尾辞の無いもの・フォルダーなど）があるときも断る
+- `.env`：使えない値（空を含む）のときは `manager/` で開き、システム設定の値は使わない。ダッシュボードの「設定の確認」で知らせる
+- あとから同じ名前のフォルダーを作ると、`manager/` で開くようになる（「設定の確認」で知らせる）
+- 名前と同じ URL になるリソースを保存すると、警告する
+
+### 開き方
+
+- `index.php` が、`<設置パス><名前>/` と、ブラウザが直接開く `manager/` の中の PHP（`EvoManagerUrl::ENTRIES`）の URL を、`manager/` の中のファイルへ振り分ける。`<名前>` は `<名前>/` へ転送する。条件付き GET とページのキャッシュより前に分ける
+- 名前を変えたサイトでは、`manager/` の下の PHP を直接開くと 404（`initialize.inc.php`）。`assets/` の下から管理画面を起動するもの・インストーラー・CLI は対象外
+- `MODX_MANAGER_URL`・`evo()->getManagerPath()` は設定した名前の URL。CSS・JS・画像は、名前によらず `MODX_MANAGER_ASSET_URL`（`manager/`）から読む。`manager/` を直接書いているプラグイン・モジュールは、この 2 つから作るように直す
+- ログイン状態の維持の cookie のパスも設定した名前になるので、名前を変えると、この cookie は使われなくなる
+- 公開側の要求に足す処理は、URL が「1 段の名前」の形かを比べる正規表現だけ。当たったときに、設定（`basicConfig.php` の値・環境変数・`.env` の有無）を見る
+
+### サーバーの前提
+
+- ウェブサーバーが、実在しない URL を `index.php` へ渡すこと（`sample.htaccess` の書き換えの規則）。`.php` で終わる URL（セッションの延長の要求など）も渡す。nginx では `location ~ \.php$` が先に当たって 404 になるので、`try_files $uri /index.php?$args;` などで `index.php` へ回す
+- IIS には `.htaccess` を置かないので、同じ書き換えを自分で設定してから変える
+- `manager/` のフォルダーに置いた `.htaccess`（ベーシック認証・接続元の制限）や `.user.ini` は、変えた URL の要求には効かない。使っているサイトは、サイトのルートの設定で変えた URL にも掛け直す
+
+### 管理画面に入れなくなったとき
+
+`.env` に `MANAGER_URL_NAME=manager` と書くと、システム設定の値によらず `manager/` で開く。DB やキャッシュは触らない。開いたら、システム設定を直して、`.env` の行を消す。
+
+### DB の取り込み
+
+`fixed_site_url` と同じく、`php evo.php db:import` と管理画面からの復元は、取り込み先の `manager_url_name` を残す。

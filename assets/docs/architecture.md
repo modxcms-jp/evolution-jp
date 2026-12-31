@@ -3,6 +3,7 @@
 ## 主要エントリポイント
 
 - `index.php` がフロントコントローラとして動作し、`define-path.php` のロード後に `DocumentParser` を生成して `executeParser()` を呼び出します。ここで静的キャッシュの判定や初期タイミングの計測が行われます。
+- 管理画面の入口は `manager/index.php` です。管理画面の URL の名前を変えたサイトでは、`index.php` が `EvoManagerUrl`（`manager/includes/manager_url.inc.php`）で、その URL を `manager/` の中の入口へ振り分け、`manager/` の直接の要求は `initialize.inc.php` が 404 にします（`site-url.md` の「管理画面の URL」）。
 - `DocumentParser`（`manager/includes/document.parser.class.inc.php`）がフロントエンド表示・管理画面判定・イベント発行・キャッシュ制御を一手に担います。メソッドは責務ごとのトレイトに分かれています（下の「DocumentParser のファイル」）。
 
 ## リクエストライフサイクル

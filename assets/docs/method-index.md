@@ -191,6 +191,16 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | 旧い言語の名前（`japanese-utf8`・`english`）を言語のコードに読み替える | `legacy_language_code($name)` | 旧い名前なら `ja`・`en`、ほかは空文字。実行時の読み替えの表はここだけ（マイグレーションは流れた時点の表を自分で持つ）。使うのはアップデート中の 2 画面と、Ditto・eForm の `&language`（`snippet_language_param()` が警告も残す）だけで、ほかには広げない |
 | 管理画面の言語の一覧（設定の選択肢） | `EvoSettingsForm::languages()` | `[コード => 各ファイルの language_name]` |
 
+## 管理画面の URL を作る
+
+管理画面の URL の名前はサイトで変えられる（`site-url.md` の「管理画面の URL」）。`manager/` を直接書かない。
+
+| やりたいこと | 使うもの | 違い・注意 |
+| --- | --- | --- |
+| 管理画面の画面へのリンク（ホストを含む） | `MODX_MANAGER_URL` | 設定した名前の URL |
+| 同じホストの中の管理画面のパス（ファイルピッカーの URL など） | `evo()->getManagerPath()` | 設置パス + 名前 + `/` |
+| CSS・JS・画像の URL | `manager_asset()`・`MODX_MANAGER_ASSET_URL`。DB に保存された `media/…` は `manager_stored_asset_url()` | 名前によらず `manager/` |
+
 ## 管理画面へのログインを扱う
 
 入口の正本は `manager/includes/manager_login.class.inc.php` の docblock。IP・曜日の制限は `helpers.php` の `managerLoginRestriction()`・`managerLoginDenialReason()`。
