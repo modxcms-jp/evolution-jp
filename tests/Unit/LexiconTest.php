@@ -84,6 +84,32 @@ final class LexiconTest extends TestCase
         );
     }
 
+    public function testNumericKeysAreKept(): void
+    {
+        $this->write('en/country.php', [1 => 'Afghanistan', 107 => 'Japan']);
+        $this->write('ja/country.php', [107 => '日本']);
+
+        $this->assertSame([1 => 'Afghanistan', 107 => '日本'], $this->reader->getLexicon('ja', 'country'));
+    }
+
+    /**
+     * @dataProvider weekdayProvider
+     */
+    public function testWeekdayInDateFormat(string $code, string $expected): void
+    {
+        $GLOBALS['_lc'] = require dirname(__DIR__, 2) . "/manager/includes/lang/{$code}/locale.php";
+
+        $this->assertSame($expected, $this->reader->mb_strftime('%Y/%m/%d(%a) %A', mktime(12, 0, 0, 12, 28, 2026)));
+    }
+
+    public static function weekdayProvider(): array
+    {
+        return [
+            'ja' => ['ja', '2026/12/28(月) 月曜日'],
+            'en（曜日の前に空白が入らない）' => ['en', '2026/12/28(Mon) Monday'],
+        ];
+    }
+
     public function testGroupReadsOnlyThatFile(): void
     {
         $this->assertSame(

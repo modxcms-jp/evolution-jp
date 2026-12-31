@@ -165,21 +165,6 @@ trait DocumentParserUtilityTrait
     {
         global $_lc;
 
-        if (stripos($format, '%a') !== false) {
-            $this->loadLexicon('locale');
-        }
-
-        if (isset($_lc['days.short'])) {
-            $a = explode(',', $_lc['days.short']);
-        } else {
-            $a = explode(',', 'Sun, Mon, Tue, Wed, Thu, Fri, Sat');
-        }
-        if (isset($_lc['days.wide'])) {
-            $A = explode(',', $_lc['days.wide']);
-        } else {
-            $A = explode(',', 'Sunday,Monday,Tuesday,Wednesday,Thursday,Friday,Saturday');
-        }
-
         if ($timestamp === '') {
             return '';
         }
@@ -197,8 +182,6 @@ trait DocumentParserUtilityTrait
         }
 
         $replacements = [
-            '%a' => $a[$w],
-            '%A' => $A[$w],
             '%p' => $p[$ampm],
             '%P' => $P[$ampm],
             '%Y' => $date->format('Y'),
@@ -232,6 +215,14 @@ trait DocumentParserUtilityTrait
             '%曜' => ['日', '月', '火', '水', '木', '金', '土'][$date->format('w')],
             // 必要に応じて他のフォーマットも追加
         ];
+
+        if (stripos($format, '%a') !== false) {
+            if (!isset($_lc['days.short'], $_lc['days.wide'])) {
+                $this->loadLexicon('locale');
+            }
+            $replacements['%a'] = explode(',', $_lc['days.short'])[$w];
+            $replacements['%A'] = explode(',', $_lc['days.wide'])[$w];
+        }
 
         return strtr($format, $replacements);
     }
@@ -788,12 +779,11 @@ trait DocumentParserUtilityTrait
 
         if ($target === 'locale') {
             global $_lc;
-            $path = MODX_CORE_PATH . 'lang/locale/';
-        } else {
-            $path = $target;
+            $_lc = $this->getLexicon($langname, 'locale');
+            return;
         }
 
-        $file_path = $this->languageFile($path, $langname);
+        $file_path = $this->languageFile($target, $langname);
         if ($file_path !== '') {
             include_once($file_path);
         }
@@ -872,7 +862,7 @@ trait DocumentParserUtilityTrait
         }
         $lexicon = $this->readLexiconFile("{$path}{$code}.php");
         foreach ($this->lexiconFiles() as $name) {
-            $lexicon = array_merge($lexicon, $this->readLexiconFile("{$path}{$code}/{$name}.php"));
+            $lexicon = array_replace($lexicon, $this->readLexiconFile("{$path}{$code}/{$name}.php"));
         }
         return $lexicon;
     }
@@ -897,7 +887,8 @@ trait DocumentParserUtilityTrait
         if (!$this->isLanguageCode($langname)) {
             return $lexicon;
         }
-        return array_merge($lexicon, $this->readLanguageLexicon($langname, $group));
+        // 国名（country）のキーは番号なので、振り直す array_merge() は使わない
+        return array_replace($lexicon, $this->readLanguageLexicon($langname, $group));
     }
 
     /**

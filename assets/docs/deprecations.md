@@ -670,8 +670,8 @@ PR・Issue: #2228
 | 旧 | 新 |
 | --- | --- |
 | `manager/includes/lang/` の `english.inc.php`・`japanese-utf8.inc.php` | 同じフォルダーの `en.php`・`ja.php`（`language_name` のキーを足した。言語の選択肢に出る名前） |
-| `manager/includes/lang/country/` の `english_country.inc.php`・`japanese-utf8_country.inc.php` | 同じフォルダーの `en.php`・`ja.php` |
-| `manager/includes/lang/locale/` の `japanese-utf8.inc.php` | 同じフォルダーの `ja.php` |
+| `manager/includes/lang/country/` の `english_country.inc.php`・`japanese-utf8_country.inc.php` | `manager/includes/lang/en/country.php`・`manager/includes/lang/ja/country.php`（`return [国の番号 => 名前]` の形。#2530） |
+| `manager/includes/lang/locale/` の `japanese-utf8.inc.php` | `manager/includes/lang/ja/locale.php`（`return [...]` の形。#2530） |
 | `install/langs/` の `english.inc.php`・`japanese-utf8.inc.php` | 同じフォルダーの `en.php`・`ja.php`（`language_name` のキーを足した） |
 | DocManager・Ditto・eForm・TinyMCE 7 の `lang/` の `english.inc.php`・`japanese-utf8.inc.php` | 同じフォルダーの `en.php`・`ja.php` |
 
@@ -688,7 +688,8 @@ PR・Issue: #2228
 - 言語の名前で分岐する: `config('manager_language') === 'japanese-utf8'`・`== 'english'`・`strpos(..., 'japanese')` は、`'ja'`・`'en'` に書き換える。新旧の両方で動かすなら `in_array($lang, ['ja', 'japanese-utf8'], true)`
 - 本体の言語ファイルを直接 `include` する: ファイルの名前が変わったので、`evo()->getLexicon($code)` か `lang($key)` で読む
 - 拡張の言語ファイルを `manager_language` の値で探す（`lang/` の `japanese-utf8.inc.php`）: `ja.php` のように改名する。探す側は `evo()->languageFile($dir, $code)`（コードの形に合い、`{$dir}{$code}.php` があればそのパス、無ければ空文字）を使うと、コードの形の確認も済む。`evo()->loadLexicon($path)` は `{$path}<コード>.php` を読む
-- 国名のファイル `lang/country/<名前>_country.inc.php`: `lang/country/<コード>.php` に改名する
+- 国名のファイル `lang/country/<名前>_country.inc.php`: `lang/<コード>/country.php` へ移す。置かなければ、国名は英語になる。中身は `return [国の番号 => 名前]` の形にする（`$_country_lang` に書き込む形は読まない）
+- 曜日のファイル `lang/locale/<名前>.inc.php`（日付の書式 `%a`・`%A`）: `lang/<コード>/locale.php` へ移す。置かなければ、曜日は英語になる。中身は `return ['days.short' => '…', 'days.wide' => '…']` の形にする（`$_lc` に書き込む形は読まない）
 - Ditto・eForm の呼び出しの `` &language=`japanese-utf8` ``・プロパティの値: `ja`・`en` に書き換える。ここだけは旧い名前を読み替えて動かす（`japanese-utf8`・`japanese-euc` は `ja`、`english` は `en`。大文字・小文字は区別しない。#2278）。`japanese-utf8`・`english` の出力は今までどおり（`japanese-euc` と大文字・小文字の違う値は、1.3 では英語で出力されたが、今は読み替えて ja・en で出力される）。読み替えたときは、システムログに警告（`logDeprecated()`。名前は `Ditto &language=japanese-utf8` の形で、同じ値は 1 回の要求で 1 回）を残す。文言は「Ditto の &language の値 japanese-utf8 は旧い言語の名前で、非推奨です。ja に書き換えてください（今は ja として読み替えています）」。読み替えを外す時期は未定（既定だった書き方で多くのサイトが使っているため。警告で書き換えを促す）。外したあとは、旧い名前はファイルがないので英語で出力される。読み替えの表は `legacy_language_code()`（`manager/includes/helpers.php`。アップデート中の 2 画面の読み替えと同じ表）。読み替えの対象外の値（`german` など）は、ファイルがないので英語で出力され、システムログに警告（`&language に指定した言語のファイルが無いので、英語で出しました`）を残す。`&language` を書かずに管理画面の言語を使うときは、ファイルがなくても警告を残さない
 - 旧 TinyMCE 3: 読んでいた `fe_editor_lang` を消したので、エディターの表示と設定の文言が英語になる（上の「fe_editor_lang」）。TinyMCE 7 は `manager_language` の値をそのまま使う（地域つきは `pt-BR` を `pt_BR` にする）
 
