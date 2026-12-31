@@ -172,6 +172,19 @@ docker exec -w /var/www/html <名前>-app php .github/validation/db-regression.p
 - 期待値は PHP と DB の版によらず 1 つ。エラーの文のように版で変わる値は記録しない
 - `--update` は期待値を今の結果で書き直す。差分が、変えるつもりの結果だけかを確かめてからコミットする
 
+## ダンプと復元の回帰テスト（DB）
+
+`.github/validation/backup-regression.php` は、AUTO_INCREMENT の列が 0 の行のある表を、PHP の書き手のダンプと復元で往復して中身を比べる。`sql_mode` の指定の無いダンプの復元、ダンプの文だけを順に実行する場合、途中で失敗する復元も流し、接続の `sql_mode` が元の値のままかを確かめる。
+
+検証環境にサイトを入れたあと、app コンテナの中で流す。CI では `nightly-validation.yml` の `install-smoke` の 4 本で流れる。ダンプと復元の処理を変える PR は、手元で流してから出す。
+
+```
+docker exec -w /var/www/html <名前>-app php .github/validation/backup-regression.php
+```
+
+- 名前が `dbreg_` で始まる表を作り、復元の前の控えと一緒に終わったら消す
+- 復元は、サイトの環境ごとの設定を書き戻してキャッシュを作り直し、控えの古い世代を消すので、検証環境でだけ流す
+
 ## 下書きの行とマイグレーションの回帰テスト
 
 - `.github/validation/draft-regression.php`: 採用と編集がぶつかったときの、下書きの行の結果。`smoke-drafts.js` が呼ぶ

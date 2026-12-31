@@ -249,25 +249,20 @@ class EvoBackupManager
         $keep = $this->getKeptSettings();
         self::extendTimeLimit();
 
-        foreach (EvoSqlDump::statements($stream) as $number => $statement) {
-            if (db()->query($statement, false) === false) {
-                $result['error'] = db()->getLastError();
-                $result['failed_at'] = $number;
-                // 途中で止まった DB ではキャッシュの再生成が止まりうるので、設定だけ戻す
-                // （LOCK TABLES が残っていると、ロックしていない表に触れない）。接続が切れていれば何もできないので、控えの名前だけ返す
-                if (db()->query('UNLOCK TABLES', false) === false) {
-                    fclose($stream);
-                    return $result;
-                }
-                if (EvoDbTables::exists(EvoDbTables::name('system_settings'))) {
-                    $this->restoreSettings($keep);
-                    // SET AUTOCOMMIT=0 のダンプで、戻した設定が確定されずに消えないようにする
-                    db()->query('COMMIT', false);
-                }
+        if (!$this->runStatements($stream, $result)) {
+            // 途中で止まった DB ではキャッシュの再生成が止まりうるので、設定だけ戻す
+            // （LOCK TABLES が残っていると、ロックしていない表に触れない）。接続が切れていれば何もできないので、控えの名前だけ返す
+            if (db()->query('UNLOCK TABLES', false) === false) {
                 fclose($stream);
                 return $result;
             }
-            $result['executed']++;
+            if (EvoDbTables::exists(EvoDbTables::name('system_settings'))) {
+                $this->restoreSettings($keep);
+                // SET AUTOCOMMIT=0 のダンプで、戻した設定が確定されずに消えないようにする
+                db()->query('COMMIT', false);
+            }
+            fclose($stream);
+            return $result;
         }
         fclose($stream);
         db()->query('UNLOCK TABLES', false);
@@ -280,6 +275,27 @@ class EvoBackupManager
         }
         $result['ok'] = true;
         return $result;
+    }
+
+    // ダンプの文を順に実行する。失敗した文があれば、そこで止めて false を返す（$result に実行した数・失敗の内容を入れる）
+    private function runStatements($stream, array &$result): bool
+    {
+        // ダンプに指定が無くても、AUTO_INCREMENT の列の 0 に新しい番号が付かないようにする
+        $sqlMode = (string) db()->getValue('SELECT @@SESSION.sql_mode');
+        db()->query("SET SESSION sql_mode=TRIM(BOTH ',' FROM CONCAT(@@SESSION.sql_mode, ',NO_AUTO_VALUE_ON_ZERO'))");
+        try {
+            foreach (EvoSqlDump::statements($stream) as $number => $statement) {
+                if (db()->query($statement, false) === false) {
+                    $result['error'] = db()->getLastError();
+                    $result['failed_at'] = $number;
+                    return false;
+                }
+                $result['executed']++;
+            }
+            return true;
+        } finally {
+            db()->query(sprintf("SET SESSION sql_mode='%s'", db()->escape($sqlMode)), false);
+        }
     }
 
     /**
