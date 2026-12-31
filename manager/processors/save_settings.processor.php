@@ -17,6 +17,8 @@ if ($warnings) {
     exit;
 }
 
+$managerPath = evo()->getManagerPath();
+
 if (!save_settiongs()) {
     echo 'Failed to update setting value!';
     exit;
@@ -32,6 +34,18 @@ repairDocs();
 evo()->clearCache();
 setPermission();
 EvoFormFlow::noticeSaved();
+
+// 管理画面の URL の名前を変えたら、今の URL は開けなくなる。新しい URL の画面を、管理画面ごと読み直して開く
+require_once MODX_CORE_PATH . 'manager_url.inc.php';
+$newManagerPath = MODX_BASE_URL . EvoManagerUrl::resolveName(
+    EvoManagerUrl::envName(),
+    trim(post_strvar('manager_url_name', EvoManagerUrl::DEFAULT_NAME)),
+    MODX_BASE_PATH
+) . '/';
+if ($newManagerPath !== $managerPath) {
+    header("Location: {$newManagerPath}index.php?a=2&refresh=reload");
+    return;
+}
 header("Location: index.php?a=7&refresh=page");
 
 
@@ -117,7 +131,13 @@ function warnings()
             $warnings[] = $warning;
         }
     }
-    if (post_strvar('friendly_urls') !== '1') {
+    $managerUrlWarning = managerUrlResourceWarning();
+    if ($managerUrlWarning) {
+        $warnings[] = $managerUrlWarning;
+    }
+    // 管理画面の URL を変えるときも、フレンドリー URL と同じ書き換えの規則が要る
+    $managerRenamed = !in_array(trim(post_strvar('manager_url_name')), ['', 'manager'], true);
+    if (post_strvar('friendly_urls') !== '1' && !$managerRenamed) {
         return $warnings;
     }
 
@@ -127,8 +147,31 @@ function warnings()
         $warnings[] = lang('settings_friendlyurls_alert');
     } elseif (in_array($result, [EvoHtaccess::NO_REWRITE, EvoHtaccess::FAILED_WRITE], true)) {
         $warnings[] = lang('settings_friendlyurls_alert2');
+    } elseif ($managerRenamed && $result === EvoHtaccess::NO_SAMPLE && preg_match('/Apache|LiteSpeed/i', serverv('SERVER_SOFTWARE', ''))) {
+        $warnings[] = lang('settings_friendlyurls_alert');
     }
     return $warnings;
+}
+
+// 管理画面の URL の名前を変えるとき、同じ URL になるリソースがあれば保存しない（そのリソースのページが開けなくなる）
+function managerUrlResourceWarning(): string
+{
+    require_once MODX_CORE_PATH . 'url_path_conflict.class.inc.php';
+    $name = trim(post_strvar('manager_url_name'));
+    if ($name === '' || $name === trim((string) config('manager_url_name'))) {
+        return '';
+    }
+    // リソースの URL は「接頭辞 + 別名」になる
+    $prefix = (string) config('friendly_url_prefix');
+    $alias = $prefix !== '' && strpos($name, $prefix) === 0 ? substr($name, strlen($prefix)) : $name;
+    $rows = db()->table('site_content')->where('alias', $alias)->where('deleted', 0)->get(['id']);
+    foreach ($rows as $row) {
+        $conflict = EvoUrlPathConflict::detectForDocument((int) $row['id'], $name);
+        if ($conflict && $conflict['kind'] === 'manager') {
+            return sprintf(lang('manager_url_resource_exists'), (int) $row['id']);
+        }
+    }
+    return '';
 }
 
 // 今の設定値から変えた項目だけを確かめる（既にある値は設定の点検で知らせる）
@@ -174,7 +217,7 @@ function nonSettingKeys()
 function stringSettingKeys()
 {
     return [
-        'base_url', 'fixed_site_url', 'rb_base_url', 'export_dir', 'snapshot_path', 'rb_base_dir', 'filemanager_path',
+        'base_url', 'fixed_site_url', 'manager_url_name', 'rb_base_url', 'export_dir', 'snapshot_path', 'rb_base_dir', 'filemanager_path',
         'error_page', 'unauthorized_page', 'site_start', 'manager_language', 'new_file_permissions',
         'new_folder_permissions', 'smtppw',
     ];
@@ -214,6 +257,10 @@ function save_settiongs()
             case 'fixed_site_url':
                 // スキーム・ホスト・ポートをそろえ、パスはサイトの設置場所に合わせる。形式が正しくなければ空（自動）にする
                 $v = init::normalize_site_url($v, MODX_BASE_URL);
+                break;
+            case 'manager_url_name':
+                // 使えるかは warnings() が確かめてある
+                $v = trim($v);
                 break;
             case 'site_url':
                 // 毎回自動で決まる値なので保存しない（固定するときは fixed_site_url）

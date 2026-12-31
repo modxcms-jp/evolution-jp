@@ -488,7 +488,7 @@ class Qm
         return parseText(
             file_get_contents(__DIR__ . '/js/preview_img.tpl'),
             [
-                'base_url' => MODX_BASE_URL
+                'manager_path' => evo()->getManagerPath()
             ]
         );
     }

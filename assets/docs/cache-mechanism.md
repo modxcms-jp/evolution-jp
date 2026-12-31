@@ -72,7 +72,7 @@
 
 設定は `evo()->config()` で読み、`basicConfig.php` の変数を直接読むのは、設定を読む前に動く処理だけにします。「サイトのURL」（`fixed_site_url`）もその 1 つで、読む場所は `init::fixed_site_url()` だけです。`.env` の `SITE_URL` があれば、そちらが勝ちます。
 
-`siteCache.idx.php` が無いときは、`getSettings()` がその場で設定・プラグインなどのファイルを作り直します。`basicConfig.php` は作り直さないので、次に `clearCache()` が動くまで、早い返し・予約の反映・システム設定の「サイトのURL」が効きません。
+`siteCache.idx.php` が無いときは、`getSettings()` がその場で設定・プラグインなどのファイルを作り直します。`basicConfig.php` が無いときも、同じ所で作り直します（CLI とインストーラーを除く）。作り直した要求では、早い返し・「サイトのURL」・「管理画面の URL」はまだ効かず、次の要求から効きます。
 
 ### 作り直しと、読み込み済みの設定
 

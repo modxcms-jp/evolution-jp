@@ -236,7 +236,7 @@ trait DocumentParserUtilityTrait
     # returns the virtual relative path to the manager folder
     public function getManagerPath()
     {
-        return MODX_BASE_URL . 'manager/';
+        return MODX_BASE_URL . init::manager_url_name() . '/';
     }
 
     # Remove unwanted html tags and snippet, settings and tags

@@ -324,7 +324,7 @@ php evo.php make:migration add_example_column
 - 取り込みの前に、今の DB を `pre-restore-<自動の名前>.sql` の名前のスナップショットとして保存先へ保存します（ファイルは `db:snapshot` と同じ形。`mysqldump` を使い、`db:snapshot` と同じくプレフィックスの表だけ、トリガーなし）。保存できなければ、何も取り込まずに終了コード 1 で終わります。プレフィックスの表がまだ無い DB（空の DB への取り込み）では保存するものが無いので、このスナップショットは作りません（`Pre-restore snapshot: skipped (...)` と表示）。
 - 出力は `Pre-restore snapshot: <ファイル名>`（保存先のファイルの名前）と、完了時の `Import completed. Executed: N` です。
 - 途中の文が失敗したら、`Error: statement N failed: ...` と実行した文の数を表示して終了コード 1 で終わり、復元前のスナップショットから戻すよう案内します。
-- `system_settings` はインポートした上で、`site_url` / `base_url` / `filemanager_path` / `rb_base_dir` / `fixed_site_url` の 5 つを取り込み先の値に戻します。
+- `system_settings` はインポートした上で、`site_url` / `base_url` / `filemanager_path` / `rb_base_dir` / `fixed_site_url` / `manager_url_name` の 6 つを取り込み先の値に戻します。
 - 成功したが注意があるとき（設定のテーブルが無く、キャッシュを作り直さなかったとき）は、`Import completed...` の後に `Warning: <内容>` の行を標準エラーに表示します。終了コードは 0 です。
 - 以前の `Preserved ...` の行は表示しません。
 - `mysqldump` が必要です。

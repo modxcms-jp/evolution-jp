@@ -23,7 +23,9 @@ const config = {
     dbContainer: process.env.EVO_DB_CONTAINER || `${ENV_NAME}-db`,
     tablePrefix: process.env.EVO_TABLE_PREFIX || 'modx_',
 };
-config.manager = config.base + '/manager/';
+// 管理画面の URL の名前を変えたサイトで流すときは、EVO_MANAGER_URL_NAME にその名前を渡す（素材は、名前によらず /manager/ のまま）
+config.managerName = process.env.EVO_MANAGER_URL_NAME || 'manager';
+config.manager = `${config.base}/${config.managerName}/`;
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 

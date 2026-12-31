@@ -195,6 +195,7 @@ class ForgotManagerPassword
                     [
                         'intro' => $this->lang('forgot_password_email_intro'),
                         'fmpkey' => $fmpkey,
+                        'manager_url' => MODX_MANAGER_URL,
                         'link' => $this->lang('forgot_password_email_link'),
                         'instructions' => $this->lang('forgot_password_email_instructions'),
                         'fine_print' => $this->lang('forgot_password_email_fine_print')

@@ -51,7 +51,7 @@ https のときだけ働く。`EvoRememberLogin::enabled()` が、設定 `rememb
 | --- | --- |
 | 名前 | `__Secure-<セッション名>_remember`（`EvoRememberLogin::cookieName()` が正本。`DocumentParser::rememberLogin()` が、クラスを読まずに判定するため同じ式を持つ） |
 | 値 | `セレクター.バリデーター`（セレクターは 24 文字、バリデーターは 64 文字の 16 進。`random_bytes()` から作る） |
-| 属性 | `HttpOnly`、`Secure`（常に）、`SameSite=Lax`、`path` は `MODX_BASE_URL . 'manager/'`、期限は行の `expires_at` |
+| 属性 | `HttpOnly`、`Secure`（常に）、`SameSite=Lax`、`path` は `evo()->getManagerPath()`（管理画面の URL。`site-url.md` の「管理画面の URL」）、期限は行の `expires_at` |
 
 `__Secure-` の接頭辞は、ブラウザーが `Secure` のない cookie と http からの上書きを拒むためのもの。セッション名は設置パスから決まるので、同じホストの別のサイトと名前が重ならない。`__Host-` にしないのは、`path=/` が条件で、`path` を管理画面に限ることと両立しないため。`path` を管理画面に限るので、公開側のページ（QuickManager のツールバー・下書きのプレビュー）の要求には cookie が送られず、セッションが切れていたら、管理画面を 1 回開くと戻る。`SameSite=Strict` にしないのは、メールやチャットのリンクから管理画面を開いたときに cookie が送られず、ログイン画面が出てしまうため。状態を変える操作は POST と CSRF トークンで守られているので、`Lax` で足りる。
 

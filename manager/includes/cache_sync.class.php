@@ -336,6 +336,14 @@ class synccache
             $content[] = sprintf('$fixed_site_url = %s;', var_export($fixed_site_url, true));
         }
 
+        // 管理画面の URL の名前（index.php の振り分けと init::manager_url_name() が、この行を読む）。
+        // 変えていないサイトには書かず、index.php が振り分けのためのファイルを読まないようにする
+        require_once __DIR__ . '/manager_url.inc.php';
+        $manager_url_name = EvoManagerUrl::resolveName(null, array_get($config, 'manager_url_name'), MODX_BASE_PATH);
+        if ($manager_url_name !== EvoManagerUrl::DEFAULT_NAME) {
+            $content[] = sprintf('$manager_url_name = %s;', var_export($manager_url_name, true));
+        }
+
         $base_url = array_get($config, 'base_url');
         if ($base_url && strpos($base_url, '[(') === false) {
             $content[] = sprintf(
@@ -475,12 +483,14 @@ class synccache
 
     /**
      * 予約の列（EvoPublishSchedule::columns()）。アップデートの前（ファイルだけを入れ替えた状態）に呼ばれると
-     * 下書きの表がまだ無いので、そのときは下書きの予約を除く。アップデートの最後のキャッシュの消去で計算し直す
+     * 下書きの表や、チャンクの予約の列（1.0.6J より後に追加）がまだ無いので、無いものは除く。
+     * アップデートの最後のキャッシュの消去で計算し直す
      */
     private function scheduleColumns(): array
     {
         return array_filter(EvoPublishSchedule::columns($this->current_time), static function (array $column): bool {
-            return $column[0] !== 'site_drafts' || db()->tableExists('[+prefix+]site_drafts');
+            [$table, $field] = $column;
+            return $table === 'site_content' || db()->fieldExists($field, "[+prefix+]{$table}");
         });
     }
 

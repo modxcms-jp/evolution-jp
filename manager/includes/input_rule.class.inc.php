@@ -9,7 +9,7 @@ final class EvoInputRule
     /**
      * 決まりに合わないときの言語キーと、文に入れる値。合えば null
      *
-     * @param array $rule ['type' => int・permission・email・site_url・megabytes, 'min' => int, 'max' => int, 'required' => bool]
+     * @param array $rule ['type' => int・permission・email・site_url・manager_url_name・megabytes, 'min' => int, 'max' => int, 'required' => bool]
      * @return array{0: string, 1: array}|null
      */
     public static function problem(array $rule, string $value): ?array
@@ -27,6 +27,9 @@ final class EvoInputRule
                 return preg_match('/\A[^\s@<>,;]+@[^\s@<>,;]+\z/', $value) ? null : ['email', []];
             case 'site_url':
                 return init::parse_site_url($value) ? null : ['site_url', []];
+            case 'manager_url_name':
+                require_once __DIR__ . '/manager_url.inc.php';
+                return EvoManagerUrl::isUsableName($value, MODX_BASE_PATH) ? null : ['manager_url_name', []];
             case 'megabytes':
                 return size_to_bytes($value, 1048576) !== null ? null : ['megabytes', []];
         }

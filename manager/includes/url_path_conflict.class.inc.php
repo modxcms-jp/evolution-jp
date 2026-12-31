@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . '/api_router.class.inc.php';
+require_once __DIR__ . '/manager_url.inc.php';
 
 /**
  * リソースの URL が、サイトの実在のファイル・フォルダーとぶつかるかを調べる 1 か所。
@@ -8,6 +9,7 @@ require_once __DIR__ . '/api_router.class.inc.php';
  * - manager/ と assets/ で始まる URL は、無条件にページへ回さない
  * - 拡張子が jpg・jpeg・png・gif・ico の URL は、ページへ回さない
  * - 実在のファイル、または index.php・index.html を持つフォルダーは、ページへ回さない
+ * - 管理画面の URL の名前を変えているとき、その名前の URL（<名前>・<名前>/・入口の PHP）は、index.php が管理画面に回す
  * - /api/v1/… の形の URL は、API が有効なら index.php が API として扱う（assets/docs/api.md）
  * ぶつかると、そのリソースのページは開けない。
  *
@@ -18,9 +20,10 @@ final class EvoUrlPathConflict
     /**
      * @param string $url サイトのルートからの相対 URL（makeUrl($id, '', '', 'rel') の値）
      * @param string $basePath サイトのルートのパス（末尾は /）
-     * @return array|null ぶつかるなら ['kind' => 'prefix'|'ext'|'path'|'api', 'target' => 相対のパス・接頭辞・拡張子]、ぶつからなければ null
+     * @param string|null $managerName 管理画面の URL の名前（省くと今の名前）
+     * @return array|null ぶつかるなら ['kind' => 'prefix'|'ext'|'manager'|'path'|'api', 'target' => 相対のパス・接頭辞・拡張子]、ぶつからなければ null
      */
-    public static function detect(string $url, string $basePath = MODX_BASE_PATH): ?array
+    public static function detect(string $url, string $basePath = MODX_BASE_PATH, ?string $managerName = null): ?array
     {
         $path = ltrim(rawurldecode($url), '/');
         if (preg_match('@^(manager|assets)/@', $path, $m)) {
@@ -30,6 +33,12 @@ final class EvoUrlPathConflict
         // sample.htaccess の `RewriteRule \.(jpg|jpeg|png|gif|ico)$ - [L]` に対応する。変えたら両方を直す
         if (preg_match('/\.(jpg|jpeg|png|gif|ico)$/', $path, $m)) {
             return ['kind' => 'ext', 'target' => '.' . $m[1]];
+        }
+
+        $managerName = $managerName ?? init::manager_url_name();
+        $match = EvoManagerUrl::match("/{$path}", '/');
+        if ($managerName !== EvoManagerUrl::DEFAULT_NAME && $match !== null && $match[0] === $managerName) {
+            return ['kind' => 'manager', 'target' => $managerName . '/'];
         }
 
         $path = rtrim($path, '/');
@@ -58,9 +67,10 @@ final class EvoUrlPathConflict
      * フレンドリー URL が無効なとき、サイトの開始ページ、ウェブリンク（URL がリンク先そのもの）、
      * URL が作れないときは null
      *
+     * @param string|null $managerName detect() と同じ
      * @return array|null detect() の値に 'url'（調べた URL。デコード済み）・'pagetitle' を足したもの
      */
-    public static function detectForDocument(int $id): ?array
+    public static function detectForDocument(int $id, ?string $managerName = null): ?array
     {
         if (!evo()->config('friendly_urls')) {
             return null;
@@ -78,7 +88,7 @@ final class EvoUrlPathConflict
         if (!is_string($url) || $url === '') {
             return null;
         }
-        $conflict = self::detect($url);
+        $conflict = self::detect($url, MODX_BASE_PATH, $managerName);
         return $conflict
             ? $conflict + ['url' => rawurldecode($url), 'pagetitle' => $row['pagetitle']]
             : null;

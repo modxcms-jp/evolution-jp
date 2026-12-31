@@ -10,7 +10,7 @@
 
 - [x] (2026-12-31) 試作で、`index.php` の振り分けだけで成り立つことを確かめ、計画を書き直した
 - [x] (2026-12-31) 段階 1: CSS・JS・画像の URL を、管理画面の URL に頼らない形にそろえた。52 画面で、読み込む素材が修正前後で一致した
-- [ ] 段階 2: システム設定と `.env` で URL を変え、元の入口を 404 にする
+- [x] (2026-12-31) 段階 2: システム設定と `.env` で URL を変え、元の入口を 404 にする
 
 ## Surprises & Discoveries
 
@@ -19,6 +19,7 @@
 - `.htaccess` は、`.png`・`.gif`・`.jpg`・`.ico` の URL を `index.php` に渡さない。`/admin/media/…` を `index.php` から転送する方法では、画像だけ 404 になる。
 - `manager/` の中で直接開かれる PHP は、`index.php` のほかに 5 本ある: `processors/login.processor.php`・`session_keepalive.php`・`media/browser/evo/browser.php`・`media/browser/evo/api.php`・`processors/remove_installer.processor.php`。どれも `manager/includes/initialize.inc.php` を通るので、元の URL を閉じる判定は 1 か所で済む。
 - 試作（ログインと 35 画面の巡回）では、上の 5 本のうち前の 4 本と `index.php` を振り分け、素材の URL を作る共通の関数を絶対パスにすると、残る 404 は素材 7 件（JS 5・CSS 1・`browser.js`）だけになった。元の入口はすべて 404、公開側のトップは 200。メニューの操作・保存・ログアウト・アップデートは試していない。
+- `basicConfig.php` の作り直しは、予約の日時の列を読む。1.0 系の DB にはチャンクの `pub_date`・`unpub_date` が無く、アップデート待ちのサイトが 500 になった（自己レビューで見つけ、無い列を除いて直した）。
 
 ## Decision Log
 
@@ -31,7 +32,20 @@
 - 2026-12-31 / AI / 相対の `media/…` や `MODX_MANAGER_URL . 'media/…'` を書いている外部のプラグイン・モジュールは、URL を変えたサイトでだけ素材が読めなくなる。黙って転送せず、`MODX_MANAGER_ASSET_URL` を使うようリリースノートと文書で案内する。この書き方は、URL を変えないサイトには影響しない。
 - 2026-12-31 / AI / 素材の関数（`manager_asset()` など）は `/manager/` から始まる URL を返す形に変えた。前置きを自分で付けている外部のコードは、URL を変えないサイトでも二重の URL になる。1.4 の管理画面は互換を保たない方針なので変え、`assets/docs/deprecations.md` とリリースノートで知らせる。
 
+- 2026-12-31 / AI / `basicConfig.php` が消えたとき（FTP で `temp/cache/` を空にしたなど）は、次の要求で作り直す。作り直さないと、変えた URL が開かないまま、元の `/manager/` が開いたままになる。
+- 2027-01-01 / AI / 名前を変えて保存するときは、フレンドリー URL が「いいえ」でも `.htaccess` の書き換えの規則を確かめる。規則が無いまま保存すると、新しい URL も元の URL も開かなくなるため。
+- 2027-01-01 / AI / 名前を変えたサイトでは、ログインしていない人が下書きのプレビューの URL を開いても、ログイン画面へ転送せず 404 にする。転送先で、変えた URL が分かるため。
+- 2026-12-31 / AI / `manager/.htaccess` のベーシック認証や接続元の制限は、変えた URL には効かない。設定の欄に注意を出す。正当な使い方もあるので、保存は断らない。
+
 ## Outcomes & Retrospective
+
+段階 2 の受け入れ条件の結果（2027-01-01）:
+
+- 設定なし・`admin` のどちらでも、回帰テストの全件を PHP 8.4 で流して通った。URL の変更の回帰テスト（`smoke-manager-url.js`）は PHP 7.4 でも通った
+- `/admin/` から、画面のアップデート（取得・差し替え・DB の更新・インストーラーの削除）を最後まで行い、`/admin/` に戻った。リストアのあとも設定した名前が残る
+- サブフォルダーのサイト（`/sub/admin/`）で、ログイン・移動・保存・元の入口の 404 を確かめた
+- 304 とキャッシュの応答の速さは、変更の前後で測定のばらつきを超える差が無かった（各 1500 回を 3 往復）
+- 確かめていないもの: nginx・IIS の実機、Firefox、https でのログイン状態の維持
 
 ## Context and Orientation
 
@@ -89,7 +103,8 @@
 ## Artifacts and Notes
 
 - Issue: #672
-- ブランチ: `feat/672-manager-url`（この計画と段階 1）
+- 段階 1: ブランチ `refactor/672-manager-asset-url`、PR #2630（マージ済み）
+- 段階 2: ブランチ `feat/672-manager-url`
 - 前の計画 2 つ（URL の変更と、`/manager/` の廃止）は、この計画にまとめて消した
 
 ## Interfaces and Dependencies

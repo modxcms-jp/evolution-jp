@@ -5,6 +5,7 @@ $default_config = [
     'site_url' => defined('MODX_SITE_URL') ? MODX_SITE_URL : '',
     'base_url' => defined('MODX_BASE_URL') ? MODX_BASE_URL : '',
     'fixed_site_url' => '',
+    'manager_url_name' => 'manager',
     'allow_duplicate_alias' => '0',
     'allow_mgr2web' => '0',
     'auto_menuindex' => '1',

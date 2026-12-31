@@ -127,6 +127,7 @@ $messages = EvoInputValidator::check([
 | `permission` | `0644`・`644` の形 |
 | `email` | メールアドレス 1 件 |
 | `site_url` | サイトの URL（スキームは省ける） |
+| `manager_url_name` | 管理画面の URL の名前（`site-url.md`） |
 | `megabytes` | MB の数。`32mb` のような単位つきも読む |
 
 種類は、画面が必要としたときに `EvoInputRule`（`manager/includes/input_rule.class.inc.php`）と、知らせる文 `manager/includes/lang/ja/validation.php`・`manager/includes/lang/en/validation.php` に足す。欄と決まりの組は、画面ごとの定義に置く（システム設定は `settings_form.definition.inc.php` の行の `rule`）。

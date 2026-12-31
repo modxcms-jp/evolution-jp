@@ -42,6 +42,10 @@ trait DocumentParserDocumentTreeTrait
             && (int)$identifier === (int)$this->documentIdentifier
         ) {
             if (!$this->isLoggedIn()) {
+                // 名前を変えた管理画面の URL を、ログインしていない人に教えない
+                if (init::manager_url_name() !== 'manager') {
+                    $this->sendErrorPage();
+                }
                 $_SESSION['save_uri'] = request_uri();
                 header('location:' . MODX_MANAGER_URL);
                 exit;

@@ -89,6 +89,7 @@ class DocManagerFrontend
         );
 
         $this->dm->ph['baseurl'] = MODX_BASE_URL;
+        $this->dm->ph['manager_path'] = evo()->getManagerPath();
         $this->dm->ph['templates.grid'] = $this->radioTable(
             $rows,
             'dm-templates',

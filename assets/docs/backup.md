@@ -90,7 +90,7 @@ PHP の書き手は、表の行を `db()->stream()` で 1 行ずつ読んで書�
 
 ## 復元で残すもの
 
-- 環境ごとの設定（`site_url`・`base_url`・`filemanager_path`・`rb_base_dir`・`fixed_site_url`）は、取り込み先の値を残す（`assets/docs/site-url.md`）
+- 環境ごとの設定（`site_url`・`base_url`・`filemanager_path`・`rb_base_dir`・`fixed_site_url`・`manager_url_name`）は、取り込み先の値を残す（`assets/docs/site-url.md`）
 - 適用済みのマイグレーションの記録（`migrations` の表）は、ダンプにあればダンプのものになる。ダンプに無いときは、次のように決まる
   - サイト全体のダンプ（設定・コンテンツ・要素・管理ユーザーの表をすべて含む。`EvoBackupManager::WHOLE_DUMP_TABLES`）で、戻したあとの `settings_version` が本体のバージョンと違う（1.2 系以前のダンプ）: 記録を空にする。次のアップデート（`php evo.php migrate` か管理画面）で、すべてのマイグレーションを最初から流す
   - それ以外（「コンテンツのみ」や、表を選んだダンプなど）: 今の記録を残す。戻していない表は変換が済んでいて、流し直すと二重に変わるため。戻した表は、別のバージョンのものでも新しい形にならないので、古いバージョンからはサイト全体のダンプを戻す

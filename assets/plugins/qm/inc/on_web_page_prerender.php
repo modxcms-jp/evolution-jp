@@ -31,7 +31,7 @@ else {
 
         $editButton = '
 <li class="qmEdit">
-<a class="qmButton qmEdit colorbox" href="' . MODX_SITE_URL . 'manager/index.php?a=27&amp;id=' . $docID . '&amp;quickmanager=1"><span> ' . $_lang['edit_resource'] . '</span></a>
+<a class="qmButton qmEdit colorbox" href="' . MODX_MANAGER_URL . 'index.php?a=27&amp;id=' . $docID . '&amp;quickmanager=1"><span> ' . $_lang['edit_resource'] . '</span></a>
 </li>
 ';
         // Check if user has manager access to current document
@@ -47,7 +47,7 @@ else {
             // Add button
             $addButton = '
 <li class="qmAdd">
-<a class="qmButton qmAdd colorbox" href="' . MODX_SITE_URL . 'manager/index.php?a=4&amp;pid=' . $docID . '&amp;quickmanager=1"><span>' . $_lang['create_resource_here'] . '</span></a>
+<a class="qmButton qmAdd colorbox" href="' . MODX_MANAGER_URL . 'index.php?a=4&amp;pid=' . $docID . '&amp;quickmanager=1"><span>' . $_lang['create_resource_here'] . '</span></a>
 </li>
 ';
 
@@ -110,7 +110,7 @@ else {
                             }
                             $customButton = '
 <li class="qm-custom-' . $i . ' qmCustom">
-<a class="qmButton qmCustom colorbox" href="' . MODX_SITE_URL . 'manager/index.php?a=4&amp;pid=' . $buttonParentId . '&amp;quickmanager=1&amp;customaddtplid=' . $buttonTplId . '"><span>' . $buttonTitle . '</span></a>
+<a class="qmButton qmCustom colorbox" href="' . MODX_MANAGER_URL . 'index.php?a=4&amp;pid=' . $buttonParentId . '&amp;quickmanager=1&amp;customaddtplid=' . $buttonTplId . '"><span>' . $buttonTitle . '</span></a>
 </li>
 ';
                             break;
@@ -138,13 +138,13 @@ else {
         if ($this->managerbutton == 'true') {
             $managerButton = '
 <li class="qmManager">
-<a class="qmButton qmManager" title="' . $_lang['manager'] . '" href="' . MODX_SITE_URL . 'manager/" ><span>' . $_lang['manager'] . '</span></a>
+<a class="qmButton qmManager" title="' . $_lang['manager'] . '" href="' . MODX_MANAGER_URL . '" ><span>' . $_lang['manager'] . '</span></a>
 </li>
 ';
             $controls .= $managerButton;
         }
         // Logout button
-        $logout = MODX_SITE_URL . 'manager/index.php?a=8&amp;quickmanager=logout&amp;logoutid=' . $docID;
+        $logout = MODX_MANAGER_URL . 'index.php?a=8&amp;quickmanager=logout&amp;logoutid=' . $docID;
         // ログアウトは POST でしか受け付けず、CSRF トークンも要る。表側には csrf.js が無いため、
         // 管理画面と共有のセッションから最新のトークンを入れたフォームを置き、リンクのクリックで送る
         $csrfTokens = array_keys((array) sessionv('csrf_tokens', []));
@@ -202,7 +202,7 @@ else {
 
         // Search and create edit buttons in to the content
         if ($this->editbuttons == 'true' && $access) {
-            $output = preg_replace('/<!-- ' . preg_quote($this->editbclass, '/') . ' ([0-9]+) ([\'|\\"])([^\\"\'\(\)<>!?]+)\\2 -->/', '<span class="' . hsc($this->editbclass) . '"><a class="colorbox" href="' . MODX_SITE_URL . 'manager/index.php?a=27&amp;id=$1&amp;quickmanager=1&amp;qmrefresh=' . $docID . '"><span>$3</span></a></span>', $output);
+            $output = preg_replace('/<!-- ' . preg_quote($this->editbclass, '/') . ' ([0-9]+) ([\'|\\"])([^\\"\'\(\)<>!?]+)\\2 -->/', '<span class="' . hsc($this->editbclass) . '"><a class="colorbox" href="' . MODX_MANAGER_URL . 'index.php?a=27&amp;id=$1&amp;quickmanager=1&amp;qmrefresh=' . $docID . '"><span>$3</span></a></span>', $output);
         }
 
         // Search and create new document buttons in to the content
@@ -211,7 +211,7 @@ else {
                 if (!manager()->canCreateDocumentUnder((int)$m[1])) {
                     return $m[0];
                 }
-                return '<span class="' . hsc($this->newbclass) . '"><a class="colorbox" href="' . MODX_SITE_URL . 'manager/index.php?a=4&amp;pid=' . $m[1] . '&amp;quickmanager=1&amp;customaddtplid=' . $m[2] . '"><span>' . $m[4] . '</span></a></span>';
+                return '<span class="' . hsc($this->newbclass) . '"><a class="colorbox" href="' . MODX_MANAGER_URL . 'index.php?a=4&amp;pid=' . $m[1] . '&amp;quickmanager=1&amp;customaddtplid=' . $m[2] . '"><span>' . $m[4] . '</span></a></span>';
             }, $output);
         }
 

@@ -178,7 +178,7 @@ echo $cm->render();
                         (int) $row['id'],
                         (!$row['disabled'] && manager()->canExecuteModule((int) $row['id'])) ? 1 : 0, // 無効のモジュールは実行の処理が断るので、実行できない行にする（権限ではなく状態）
                         hsc(lang('click_to_context')),
-                        hsc($value !== '' && $value !== null ? $value : style('icons_modules'))
+                        hsc($value !== '' && $value !== null ? manager_stored_asset_url($value) : style('icons_modules'))
                     );
                 },
             ],

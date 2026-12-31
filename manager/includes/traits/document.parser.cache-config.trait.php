@@ -63,6 +63,20 @@ trait DocumentParserCacheConfigTrait
         $cache->buildCache($this);
     }
 
+    private function rebuildBasicConfig(array $config): void
+    {
+        if (init::in_installer() || !db()->isConnected() || !db()->tableExists('[+prefix+]system_settings')) {
+            return;
+        }
+        include_once MODX_CORE_PATH . 'cache_sync.class.php';
+        $cache = new synccache();
+        $cache->setCachepath(MODX_CACHE_PATH);
+        $cache->setConfig($config);
+        // 前に予約を反映した時刻は、消えたファイルにしか無い
+        $cache->reflectDueSchedules();
+        $cache->publishBasicConfig();
+    }
+
     /**
      * 設定がまだ読まれていなければ DB から読み込む（「設定が空なら読む」の唯一の入口）。
      * 読み込みは 1 リクエストで 1 回だけ試す。読み込みの最中に config() が呼ばれたときや、
@@ -146,6 +160,13 @@ trait DocumentParserCacheConfigTrait
         if (!$rebuilding && !is_file(MODX_CACHE_PATH . 'siteCache.idx.php') && is_writable(MODX_CACHE_PATH)) {
             $rebuilding = true;
             $this->setSiteCache($config);
+            $rebuilding = false;
+        }
+        // basicConfig.php が無いと、「サイトのURL」と「管理画面の URL」の設定が効かない。
+        // CLI では作らない（セッション名が分からず、早い返しを使わない設定になるため）
+        if (!$rebuilding && PHP_SAPI !== 'cli' && !is_file(MODX_CACHE_PATH . 'basicConfig.php') && is_writable(MODX_CACHE_PATH)) {
+            $rebuilding = true;
+            $this->rebuildBasicConfig($config);
             $rebuilding = false;
         }
         if (is_file(MODX_CACHE_PATH . 'siteCache.idx.php')) {

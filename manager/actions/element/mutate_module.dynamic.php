@@ -90,7 +90,7 @@ $isFileBody = EvoElementBody::isFileRow($storedRow);
 
 
     function BrowseServer() {
-        window.evoOpenFilePicker(<?= js_literal(config('base_url') . 'manager/media/browser/evo/browser.php?type=images') ?>);
+        window.evoOpenFilePicker(<?= js_literal(evo()->getManagerPath() . 'media/browser/evo/browser.php?type=images') ?>);
     }
 
     function SetUrl(url, width, height, alt) {

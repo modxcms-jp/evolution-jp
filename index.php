@@ -65,6 +65,10 @@ if (!function_exists('evo_is_full_page_cache_request')) {
     }
 }
 $evoDropEmptyFrontSession = static function () {
+    // 名前を変えた管理画面の URL は、このファイルから manager/ を読むので、管理画面のセッションには働かせない
+    if (defined('IN_MANAGER_MODE') && IN_MANAGER_MODE === 'true') {
+        return;
+    }
     if (!defined('MODX_API_MODE') || !MODX_API_MODE) {
         evo_drop_empty_front_session();
     }
@@ -102,11 +106,37 @@ $code_version = (static function () {
     return isset($modx_version) && is_string($modx_version) ? $modx_version : '';
 })();
 
+$site_base_url = substr($_SERVER['SCRIPT_NAME'] ?? '', 0, strrpos($_SERVER['SCRIPT_NAME'] ?? '', '/') + 1);
+
+// 管理画面の URL を変えたサイトでは、その URL を manager/ の入口へ振り分ける。条件付き GET とページのキャッシュより前に分ける。
+// URL が「1 段の名前」か「1 段の名前 + PHP」の形でなければ、文字列の比較だけで抜ける。
+// 名前がシステム設定（basicConfig.php）に無く、.env も無いサイトでは、新しいファイルを読まない
+if (!defined('MODX_API_MODE')
+    && preg_match('@\A' . preg_quote($site_base_url, '@') . '[a-z0-9_-]+(?:/(?:[a-z0-9_./]*\.php)?)?(?:\z|\?)@', $_SERVER['REQUEST_URI'] ?? '')
+    && (isset($manager_url_name) || getenv('MANAGER_URL_NAME') !== false || is_file(MODX_BASE_PATH . '.env'))) {
+    include_once MODX_BASE_PATH . 'manager/includes/manager_url.inc.php';
+    $manager_route = EvoManagerUrl::route($_SERVER['REQUEST_URI'], $site_base_url, MODX_BASE_PATH, $manager_url_name ?? null);
+    if (isset($manager_route['redirect'])) {
+        header('Location: ' . $manager_route['redirect'], true, 302);
+        return;
+    }
+    if (isset($manager_route['entry'])) {
+        // 入口の PHP は、ウェブサーバーが直接開いたときと同じく、そのフォルダーからの相対パスでほかのファイルを読む
+        $manager_entry = MODX_BASE_PATH . 'manager/' . $manager_route['entry'];
+        chdir(dirname($manager_entry));
+        // 上の $code_version が読んだので、このあとの require_once は version.inc.php を飛ばす。
+        // 管理画面が使う $modx_version などを、ここでグローバルに入れる
+        include MODX_BASE_PATH . 'manager/includes/version.inc.php';
+        // nosemgrep: php.lang.security.injection.tainted-filename.tainted-filename -- entry は EvoManagerUrl::ENTRIES の値だけ
+        require $manager_entry;
+        return;
+    }
+}
+
 // API が有効なら、API の URL（/api/v1/… の形）は api.php に渡す。条件付き GET とページのキャッシュより前に分ける。
 // basicConfig.php がまだ無くて分からないときも渡す（api.php が設定を確かめる）
 if (($api_enabled ?? 1) && !defined('MODX_API_MODE') && strpos($_SERVER['REQUEST_URI'] ?? '', '/api/') !== false) {
     include_once MODX_BASE_PATH . 'manager/includes/api_router.class.inc.php';
-    $site_base_url = substr($_SERVER['SCRIPT_NAME'], 0, strrpos($_SERVER['SCRIPT_NAME'], '/') + 1);
     if (EvoApiRouter::isApiUrl($_SERVER['REQUEST_URI'], $site_base_url)) {
         require MODX_BASE_PATH . 'api.php';
         return;
