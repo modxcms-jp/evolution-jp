@@ -7,7 +7,5 @@
     "description": "ManagerManager用のカスタマイズルール(サンプル)",
     "category": "Manager and Admin",
     "file": "chunk.html",
-    "installSet": ["base", "sample"],
-    "upgrade": false,
     "license": "GPL"
 }
