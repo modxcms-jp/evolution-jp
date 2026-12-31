@@ -77,6 +77,15 @@ TopicPath 2.0.4（2023-12）で引数の名前を `&stopIds` に変えたあと�
 
 非推奨の期間を置かずに、1.4 で消した・動きを変えたもの。「警告」が「なし」のものは、使われても記録を残さない。
 
+### 管理画面の素材の URL
+
+`manager_asset()`・`manager_style_image_path()`・`manager_style_image_file()`・`manager_style_image_url()`・`style()` の画像の値（`style('tree_folder')` など）・`[+style_images_path+]` などは、`/manager/` から始まる URL を返すようになった。1.3 までは `manager/` からの相対パス（`manager_style_image_url()` はホスト名を含む URL）だった。管理画面の URL を変えられるようにするため（#672）。警告: なし。
+
+- 前置きを付けずに `src`・`href` に出しているコードは、そのまま動く
+- `MODX_MANAGER_URL` や `config('base_url') . 'manager/'` を前に付けているコードは、URL が二重になって読めなくなる。前置きを外す
+- `MODX_MANAGER_PATH` を前に付けてファイルを探しているコードは、`MODX_MANAGER_PATH . 'media/style/…'` のようにパスを直接書く
+- 素材の URL を自分で作るときは `MODX_MANAGER_ASSET_URL . 'media/…'` と書く（`manager-shell.md` の「JS・CSS の読み込みと版」）
+
 ### 表のページ番号の範囲
 
 管理画面の一覧（子リソース・ユーザー管理・Web ユーザー管理・モジュール管理・管理操作ログ・ログイン履歴・検索・リソースセレクター・エレメントの一覧）とサイト側の表（TV の出力ウィジェット `datagrid`・件数を書いた修飾子 `:datagrid(20)`・`getHTMLGrid()`）で、総ページ数より大きいページ番号は、1 ページ目でなく最後のページを出すようになった。一覧の最後の行を消して同じページ番号で戻ったときに、1 つ前のページを出すため。0 以下・読めない値は今までどおり 1 ページ目。件数なしの `:datagrid` はページ送りが無いので変わらない。サイト側のページのキャッシュは引数ごとに別なので、古いキャッシュは次の更新まで前の中身のまま。警告: なし。

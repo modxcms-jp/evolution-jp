@@ -9,7 +9,7 @@
 ## Progress
 
 - [x] (2026-12-31) 試作で、`index.php` の振り分けだけで成り立つことを確かめ、計画を書き直した
-- [ ] 段階 1: CSS・JS・画像の URL を、管理画面の URL に頼らない形にそろえる（動きは変えない）
+- [x] (2026-12-31) 段階 1: CSS・JS・画像の URL を、管理画面の URL に頼らない形にそろえた。52 画面で、読み込む素材が修正前後で一致した
 - [ ] 段階 2: システム設定と `.env` で URL を変え、元の入口を 404 にする
 
 ## Surprises & Discoveries
@@ -28,7 +28,8 @@
 - 2026-12-31 / AI / 使えない値は、システム設定では保存を断る。`.env` に書いたときは `/manager/` で開き、管理画面の設定の確認（ダッシュボードの警告）で知らせる。
 - 2026-12-31 / AI / CSS・JS・画像は `/manager/media/…` に固定する。画面の URL と素材の URL を別の定数にし、`MODX_MANAGER_URL` は画面の URL（変えた名前）、新しい `MODX_MANAGER_ASSET_URL` は素材の URL とする。代替案の転送は、画像が動かず、素材ごとに PHP が動くので採らない。
 - 2026-12-31 / AI / `index.php` での振り分けは、条件付き GET（304）とページのキャッシュより前に置く。後ろだと、同じ URL で前に返した公開側の応答が 304 で使い回されうる。`.env` を読むのは、URL が「1 段の名前」か「1 段の名前 + 管理画面の入口」の形のときだけにし、ほかの公開側のページには読むファイルを足さない。
-- 2026-12-31 / AI / 相対の `media/…` や `MODX_MANAGER_URL . 'media/…'` を書いている外部のプラグイン・モジュールは、URL を変えたサイトでだけ素材が読めなくなる。黙って転送せず、`MODX_MANAGER_ASSET_URL` を使うようリリースノートと文書で案内する。URL を変えないサイトには影響しない。
+- 2026-12-31 / AI / 相対の `media/…` や `MODX_MANAGER_URL . 'media/…'` を書いている外部のプラグイン・モジュールは、URL を変えたサイトでだけ素材が読めなくなる。黙って転送せず、`MODX_MANAGER_ASSET_URL` を使うようリリースノートと文書で案内する。この書き方は、URL を変えないサイトには影響しない。
+- 2026-12-31 / AI / 素材の関数（`manager_asset()` など）は `/manager/` から始まる URL を返す形に変えた。前置きを自分で付けている外部のコードは、URL を変えないサイトでも二重の URL になる。1.4 の管理画面は互換を保たない方針なので変え、`assets/docs/deprecations.md` とリリースノートで知らせる。
 
 ## Outcomes & Retrospective
 
@@ -66,7 +67,8 @@
 6. インストーラー（`install/actions/install.php`）の戻り先と `remove_installer.processor.php` の送り先を、設定した名前にする。
 7. システム設定に「管理画面の URL」の欄を足す（`assets/docs/global-settings.md`）。`cache_sync.class.php` で `basicConfig.php` に書き出す。保存すると URL が変わるので、保存後の戻り先は新しい URL にする。`.env` の値があるときは、そちらが使われることを欄に出す。`basicConfig.php` がまだ無いときに、どちらの URL でも入れなくなる状態を作らない。別のサイトのダンプを取り込んだときの扱いは、`fixed_site_url` にそろえる。
 8. 設定した名前と同じ URL のリソースを保存したら警告する。使えない値は設定の確認で知らせる。
-9. 文書: `assets/docs/site-url.md` に、設定・戻し方・URL の書き換えが要ること（nginx では `.php` で終わる URL も `index.php` へ渡す設定）を書く。`architecture.md` に入口を足す。
+9. 利用者が DB に保存した素材の相対パス（モジュールのアイコンの `media/style/…` など）が、URL を変えたサイトでも読めるようにする。
+10. 文書: `assets/docs/site-url.md` に、設定・戻し方・URL の書き換えが要ること（nginx では `.php` で終わる URL も `index.php` へ渡す設定）を書く。`architecture.md` に入口を足す。
 
 ## Validation and Acceptance
 
