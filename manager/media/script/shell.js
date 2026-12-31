@@ -769,13 +769,19 @@
                 takePendingReload();
                 const isReloadResponse = response.headers.get('X-Evo-Pane') === '1' && refreshTargetOf(response.url) === 'reload';
                 if (response.headers.get('X-Evo-Login') === 'required') {
-                    if (isPost) {
+                    if (isPost && !response.redirected) {
                         // セッション切れ。画面を変えずに入力を残し、コピーしてログインし直し、画面を開き直すよう知らせる
                         reportFailedPost(EvoShell.sessionExpiredMessage, !isModalTarget && isLatest());
                         return null;
                     }
                     stopWork();
                     if (!isLatest()) {
+                        return null;
+                    }
+                    if (isPost && !isModalTarget) {
+                        // 送信は処理され、移った先の画面だけが開けない（スナップショットのリストアで、アップデート待ちになったときなど）
+                        window.documentDirty = false;
+                        reloadForLogin(response.url);
                         return null;
                     }
                     // 開こうとした画面（モーダルなら今の画面）をフルリロードしてログイン画面を出す。

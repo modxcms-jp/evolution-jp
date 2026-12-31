@@ -5,6 +5,7 @@ const { chromium } = require('playwright');
 const {
     config, newPage, login, shellState, isSafeModeLogin, clearMail, latestMail, sql, refreshCache,
 } = require('./lib');
+const { checkRestore } = require('./smoke-restore');
 
 const results = [];
 function check(name, ok, detail = '') {
@@ -125,6 +126,9 @@ function check(name, ok, detail = '') {
             movedAliases['99922-foo'] === '移す:99921' && movedAliases['99922'] === '断る:0', JSON.stringify(movedAliases));
 
         await page.context().close();
+
+        // 2-99. アップデート前のスナップショットのリストア
+        await checkRestore(browser, check);
 
         // 3. パスワード変更リクエストのメール（mailpit で受け取る）
         await clearMail();
