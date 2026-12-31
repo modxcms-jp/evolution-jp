@@ -174,7 +174,7 @@ docker exec -w /var/www/html <名前>-app php .github/validation/db-regression.p
 
 ## ダンプと復元の回帰テスト（DB）
 
-`.github/validation/backup-regression.php` は、AUTO_INCREMENT の列が 0 の行のある表を、PHP の書き手のダンプと復元で往復して中身を比べる。`sql_mode` の指定の無いダンプの復元、ダンプの文だけを順に実行する場合、途中で失敗する復元も流し、接続の `sql_mode` が元の値のままかを確かめる。
+`.github/validation/backup-regression.php` は、AUTO_INCREMENT の列が 0 の行と日本語の行のある表を、PHP の書き手のダンプと復元で往復して中身を比べる。`sql_mode` の指定の無いダンプの復元、ダンプの文だけを latin1 の接続で順に実行する場合、途中で失敗する復元も流し、接続の `sql_mode` と文字コードが元の値のままかを確かめる。
 
 検証環境にサイトを入れたあと、app コンテナの中で流す。CI では `nightly-validation.yml` の `install-smoke` の 4 本で流れる。ダンプと復元の処理を変える PR は、手元で流してから出す。
 

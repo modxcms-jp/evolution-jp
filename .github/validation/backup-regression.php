@@ -1,6 +1,6 @@
 <?php
 
-// ダンプと復元（EvoSqlDump・EvoBackupManager::restoreFile()）の回帰テスト。AUTO_INCREMENT の列の 0 と、接続の sql_mode を確かめる。
+// ダンプと復元（EvoSqlDump・EvoBackupManager::restoreFile()）の回帰テスト。AUTO_INCREMENT の列の 0・日本語と、接続の sql_mode・文字コードを確かめる。
 //   docker exec -w /var/www/html <名前>-app php .github/validation/backup-regression.php
 // 検証環境のサイトの DB に、名前が dbreg_ で始まる表を作り、終わったら消す。結果は 1 行に 1 件（PASS / FAIL）。
 // 失敗が 1 件でもあれば終了コード 1 を返す
@@ -34,6 +34,12 @@ $sqlMode = function (): string {
 $setSqlMode = function (string $mode) use ($must) {
     $must("SET SESSION sql_mode='" . db()->escape($mode) . "'");
 };
+$charset = function (): array {
+    return db()->run('SELECT @@character_set_client AS client, @@character_set_results AS results, @@collation_connection AS collation')[0];
+};
+$setCharset = function (array $values) use ($must) {
+    $must("SET character_set_client='{$values['client']}', character_set_results='{$values['results']}', collation_connection='{$values['collation']}'");
+};
 $rows = function () use ($table): array {
     return db()->run("SELECT id, name FROM `{$table}` ORDER BY id");
 };
@@ -41,7 +47,7 @@ $setup = function () use ($table, $must) {
     $must("DROP TABLE IF EXISTS `{$table}`");
     $must("CREATE TABLE `{$table}` (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, name VARCHAR(50) NOT NULL) DEFAULT CHARSET=utf8mb4");
     // 0 は INSERT では入らない（sql_mode によって番号が付く）ので、あとから書き換える
-    db()->run("INSERT INTO `{$table}` (id, name) VALUES (10, ?), (1, ?), (5, ?)", ['zero', 'one', "a'b\\c"]);
+    db()->run("INSERT INTO `{$table}` (id, name) VALUES (10, ?), (1, ?), (5, ?), (6, ?)", ['zero', 'one', "a'b\\c", '日本語😀']);
     $must("UPDATE `{$table}` SET id=0 WHERE id=10");
 };
 $tempFile = function (string $content = '') use (&$files): string {
@@ -62,6 +68,7 @@ $restore = function (string $dump) use ($manager, $table, $tempFile, &$files): a
 };
 
 $initialMode = $sqlMode();
+$initialCharset = $charset();
 try {
     foreach (['' => '空', 'STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION' => 'STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION'] as $mode => $label) {
         $setSqlMode($mode);
@@ -77,6 +84,7 @@ try {
         }
         $dump = (string) file_get_contents($file);
         $check("[{$label}] ダンプを書いたあとの sql_mode は元のまま", $sqlMode(), $mode);
+        $check("[{$label}] ダンプを書いたあとの文字コードは元のまま", $charset(), $initialCharset);
 
         $without = preg_replace('/^SET [^\n]*SQL_MODE[^\n]*\n?/m', '', $dump, -1, $removed);
         $check("[{$label}] ダンプに sql_mode の文が 2 つある", $removed, 2);
@@ -87,9 +95,13 @@ try {
             $check("[{$label}] {$case}を復元できる", [$result['ok'], $result['error']], [true, '']);
             $check("[{$label}] {$case}の復元で、中身が同じ", $rows(), $expected);
             $check("[{$label}] {$case}の復元のあと、sql_mode は元のまま", $sqlMode(), $mode);
+            $check("[{$label}] {$case}の復元のあと、文字コードは元のまま", $charset(), $initialCharset);
         }
 
+        // 文字コードを指定しない mysql コマンドは、latin1 でつながることがある
         $must("DELETE FROM `{$table}`");
+        $must('SET NAMES latin1');
+        $latin1 = $charset();
         $stream = fopen($file, 'rb');
         $during = null;
         foreach (EvoSqlDump::statements($stream) as $statement) {
@@ -97,6 +109,8 @@ try {
             $during = $during ?? $sqlMode();
         }
         fclose($stream);
+        $after = $charset();
+        $setCharset($initialCharset);
         $during = explode(',', (string) $during);
         $wanted = array_merge(array_filter(explode(',', $mode)), ['NO_AUTO_VALUE_ON_ZERO']);
         sort($during);
@@ -104,14 +118,18 @@ try {
         $check("[{$label}] ダンプの指定は、今の sql_mode に足す", $during, $wanted);
         $check("[{$label}] ダンプの文だけを順に実行しても、中身が同じ", $rows(), $expected);
         $check("[{$label}] ダンプの文を順に実行したあと、sql_mode は元のまま", $sqlMode(), $mode);
+        $check("[{$label}] ダンプの文を順に実行したあと、文字コードは元のまま", $after, $latin1);
 
-        // sql_mode を書き換えたまま、途中の文で失敗するダンプ
-        $result = $restore("SET SESSION sql_mode='NO_AUTO_VALUE_ON_ZERO';\nSELECT * FROM `{$table}_none`;\n");
-        $check("[{$label}] 途中の文で失敗する", [$result['ok'], $result['failed_at'], $result['error'] !== ''], [false, 2, true]);
+        // sql_mode と文字コードを書き換えたまま、途中の文で失敗するダンプ
+        $result = $restore("SET SESSION sql_mode='NO_AUTO_VALUE_ON_ZERO';\nSET NAMES latin1;\nSELECT * FROM `{$table}_none`;\n");
+        $check("[{$label}] 途中の文で失敗する", [$result['ok'], $result['failed_at'], $result['error'] !== ''], [false, 3, true]);
         $check("[{$label}] 失敗した復元のあと、sql_mode は元のまま", $sqlMode(), $mode);
+        $check("[{$label}] 失敗した復元のあと、文字コードは元のまま", $charset(), $initialCharset);
+        $setCharset($initialCharset);
     }
 } finally {
     $setSqlMode($initialMode);
+    $setCharset($initialCharset);
     db()->query("DROP TABLE IF EXISTS `{$table}`", false);
     foreach ($files as $file) {
         is_file($file) && unlink($file);
