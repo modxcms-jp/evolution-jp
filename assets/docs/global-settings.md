@@ -16,7 +16,7 @@
 
 ## 2. 言語ファイルへの追加
 
-`manager/includes/lang/ja.php` と `en.php` に追加（機能ごとのファイルがある機能の設定は、そのファイルに足す。`assets/docs/ui-wording.md` の「変えるときの確かめ」）:
+`manager/includes/lang/ja/settings.php` と `manager/includes/lang/en/settings.php` に追加（変更履歴やログインのように機能ごとのファイルがある機能の設定は、そのファイルに足す。`assets/docs/ui-wording.md` の「変えるときの確かめ」）:
 
 ```php
 "setting_new_setting_name" => '設定名',

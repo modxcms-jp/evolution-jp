@@ -10,7 +10,7 @@
 - [x] (2026-12-31) M1: 分けたファイルをまとめて読む仕組みと、ファイルブラウザ（`fb_`）の切り出し
 - [x] (2026-12-31) M2: 要素・ロール・変更履歴の切り出し
 - [x] (2026-12-31) M3: 静的書き出し・検索・ログイン・設定の診断の切り出し
-- [ ] M4: アップデート・ダッシュボード・グローバル設定の切り出し
+- [x] (2026-12-31) M4: アップデート・ダッシュボード・グローバル設定の切り出し
 - [ ] M5: 国名（`lang/country/`）と曜日（`lang/locale/`）を同じ形にそろえる
 
 ## Surprises & Discoveries
@@ -68,7 +68,7 @@ M1（コミット案: `refactor(lang): ファイルブラウザの文言を別�
 3. lint に、まとめるファイルどうし・全体のファイルとの間で同じキーが定義されていれば違反にする検査を足す（後に読んだ値で黙って上書きされるため）。一覧にあるファイルが日英そろっていることも調べる。まとめない `validation.php` は対象にしない。
 4. 文書に、文言を足す場所の選び方と、`lang()` で引けるファイル・引けないファイルの違いを書く。
 
-M2（コミット案: `refactor(lang): 要素・ロール・変更履歴の文言を分ける`）は `element_`（125）・`role_`（90）・`revision_`（69）。M3（同: `refactor(lang): 書き出し・検索・ログインなどの文言を分ける`）は `export_`（77）・`search_`（62）・`login_`（58）・`configcheck_`（56）。M4（同: `refactor(lang): アップデート・ダッシュボード・設定の文言を分ける`）は `system_update`（45。`update_` で始まる残りの 6 キーは、アップデート待ちの画面と別の機能の文言なので移さない）・`dashboard_`（52）・`settings_`（45）・`setting_`（44）。キーの数は 2026-12-31 のもの。どれも、一覧に名前を足し、行を移し、キーを直接読むテストを直す。先頭の語が同じでも別の機能の文言なら移さない。
+M2（コミット案: `refactor(lang): 要素・ロール・変更履歴の文言を分ける`）は `element_`（125）・`role_`（90）・`revision_`（69）。M3（同: `refactor(lang): 書き出し・検索・ログインなどの文言を分ける`）は `export_`（77）・`search_`（62）・`login_`（58）・`configcheck_`（56）。M4（同: `refactor(lang): アップデート・ダッシュボード・設定の文言を分ける`）は `system_update`（45。`update_` で始まる残りの 6 キーは、アップデート待ちの画面と別の機能の文言なので移さない）・`dashboard_`（52）・`settings_`・`setting_`（81。ほかに 8 キーあるが、要素・リソースの編集画面のタブの名前と、システム情報の画面の文言なので移さない）。キーの数は 2026-12-31 のもの。どれも、一覧に名前を足し、行を移し、キーを直接読むテストを直す。先頭の語が同じでも別の機能の文言なら移さない。
 
 M5（コミット案: `refactor(lang): 国名と曜日の言語ファイルの置き場所をそろえる`）は、`lang/country/<コード>.php` を `lang/<コード>/country.php`、`lang/locale/ja.php` を `lang/ja/locale.php` へ移す。読むのは `manager/actions/permission/mutate_user/user_form_rows.php` の `userFormCountries()` と、`loadLexicon('locale')`。国の番号を保つため、`array_merge()` ではなく `array_replace()` で重ねる。`manager/includes/retired_files.class.inc.php` に旧いファイルを足し、`assets/docs/deprecations.md` に置き場所の変更を書く。
 
@@ -95,7 +95,7 @@ M5（コミット案: `refactor(lang): 国名と曜日の言語ファイルの�
 ## Artifacts and Notes
 
 - Issue: #2530
-- ブランチ: `refactor/2530-lang-filebrowser`（M1、PR #2617）・`refactor/2530-lang-elements`（M2、PR #2618）・`refactor/2530-lang-tools`（M3）。段階ごとに main から作り、Issue には紐づけない。紐づけると、途中の段階のマージで Issue が閉じる
+- ブランチ: `refactor/2530-lang-filebrowser`（M1、PR #2617）・`refactor/2530-lang-elements`（M2、PR #2618）・`refactor/2530-lang-tools`（M3、PR #2622）・`refactor/2530-lang-settings`（M4）。段階ごとに main から作り、Issue には紐づけない。紐づけると、途中の段階のマージで Issue が閉じる
 - 関連: #1151（`lang/ja/validation.php` を作った）
 - 並行する作業: PR #2611 が `update_diagnosis_` を `system_update_` に改名した（2026-12-31 にマージ済み）
 

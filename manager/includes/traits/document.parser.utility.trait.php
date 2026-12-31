@@ -842,7 +842,19 @@ trait DocumentParserUtilityTrait
      */
     function lexiconFiles()
     {
-        return ['config_check', 'element', 'export', 'filebrowser', 'login', 'revision', 'role', 'search'];
+        return [
+            'config_check',
+            'dashboard',
+            'element',
+            'export',
+            'filebrowser',
+            'login',
+            'revision',
+            'role',
+            'search',
+            'settings',
+            'system_update',
+        ];
     }
 
     /**
