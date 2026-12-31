@@ -685,6 +685,33 @@ function updateRecord(tags) {
             JSON.stringify({ typedForm, state: treeState() }));
         sql(`UPDATE ${contentTable} SET parent=99911, menuindex=3 WHERE id=99912`);
 
+        // 「アクセスログを記録」（donthit の逆）は、触らずに保存しても変わらず、チェックを外して保存したときだけ変わる
+        const settingsTable = `${config.tablePrefix}system_settings`;
+        const visitorsBefore = sql(`SELECT setting_value FROM ${settingsTable} WHERE setting_name='track_visitors'`);
+        const donthitSaves = [];
+        try {
+            sql(`REPLACE INTO ${settingsTable} (setting_name, setting_value) VALUES ('track_visitors', '1')`);
+            await refreshCache(page);
+            for (const click of [false, false, true, false]) {
+                await openTreeDocument(99912);
+                const logVisits = page.locator('#mainPane [name="donthitcheck"]');
+                if (click) {
+                    await logVisits.evaluate(field => field.click()); // 開いていないタブの中にある
+                }
+                const checked = await logVisits.isChecked();
+                await saveTreeDocument();
+                donthitSaves.push(`${checked}:${sql(`SELECT donthit FROM ${contentTable} WHERE id=99912`)}`);
+            }
+        } finally {
+            sql(visitorsBefore === ''
+                ? `DELETE FROM ${settingsTable} WHERE setting_name='track_visitors'`
+                : `UPDATE ${settingsTable} SET setting_value='${visitorsBefore}' WHERE setting_name='track_visitors'`);
+            sql(`UPDATE ${contentTable} SET donthit=0 WHERE id=99912`);
+            await refreshCache(page);
+        }
+        check('「アクセスログを記録」は、変えずに保存しても反転せず、チェックを外すと記録しない設定で保存される',
+            donthitSaves.join() === 'true:0,true:0,false:1,false:1', donthitSaves.join());
+
         // 応答が届く前に「更新」を押す。欄を合わせてから 1 回だけ送る。断られた・失敗したときも送り、
         // 待つあいだに別の行を押したら、確認のあと、移れば送らず、とどまれば送る
         const treeSaves = [];
@@ -3815,7 +3842,6 @@ function updateRecord(tags) {
             Object.keys(cacheResult).length === 10 && Object.values(cacheResult).every(Boolean), JSON.stringify(cacheResult));
 
         // キャッシュを作り直したあとのイベントでも、ユーザーの設定が残る（#2612）。OnSiteRefresh は a=26 の作り直しのあとに動く
-        const settingsTable = `${config.tablePrefix}system_settings`;
         const adminId = sql(`SELECT id FROM ${config.tablePrefix}manager_users WHERE username='${config.adminUser}'`).trim();
         let seenSettings = '';
         try {

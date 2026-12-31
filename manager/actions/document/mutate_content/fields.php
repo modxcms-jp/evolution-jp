@@ -533,7 +533,7 @@ function fieldDonthit()
             [
                 'type' => 'hidden',
                 'name' => 'donthit',
-                'value' => !doc('donthit') ? 1 : 0
+                'value' => doc('donthit') ? 1 : 0
             ]
         )
         . tooltip(lang('resource_opt_trackvisit_help'));
