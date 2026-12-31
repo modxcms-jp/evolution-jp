@@ -9,6 +9,7 @@ require_once __DIR__ . '/db_tables.class.inc.php';
  * - 値には生の改行を入れない（改行・CR は db()->escape() で \n・\r になる）。
  * - 1 つの INSERT は複数の行のデータを持ち、データ 1 行ごとに改行する。途中の行は「),」、最後の行だけ「);」で終わる。
  * - 文は「;」で行を終える。読む側は「;」の後に空白とタブだけを挟んで改行が来たところで文を分ける。
+ * - ダンプのあいだは sql_mode に NO_AUTO_VALUE_ON_ZERO を足し、終わりに戻す（指定が無いと、AUTO_INCREMENT の列の 0 に新しい番号が付く）。
  * mysqldump の出力（--skip-triggers。DELIMITER を含まないもの）も、この約束で読める。
  */
 final class EvoSqlDump
@@ -50,7 +51,9 @@ final class EvoSqlDump
             '--  Database : `' . $dbase . '`',
             '-- ',
         ];
-        $ok = self::put($stream, implode($lf, $header));
+        // mysql コマンドに流しても効くように、指定はダンプに書く
+        $sqlMode = "SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE=TRIM(BOTH ',' FROM CONCAT(@@SQL_MODE, ',NO_AUTO_VALUE_ON_ZERO'));";
+        $ok = self::put($stream, implode($lf, $header) . $lf . $lf . $sqlMode);
         $limit = self::statementLimit();
 
         foreach (EvoDbTables::names() as $table) {
@@ -62,6 +65,7 @@ final class EvoSqlDump
             }
             $create = self::createStatement($table);
             if ($create === '') {
+                evo()->logEvent(0, 3, hsc(sprintf('SHOW CREATE TABLE `%s`: %s', $table, db()->getLastError())), 'Dump failed');
                 return false;
             }
 
@@ -86,32 +90,42 @@ final class EvoSqlDump
             $isSettings = $table === EvoDbTables::name('system_settings');
             $head = "{$lf}INSERT INTO `{$table}` VALUES{$lf}";
             $statementBytes = 0;
-            $rs = db()->select('*', "`{$table}`");
-            while ($ok && ($row = db()->getRow($rs))) {
-                if ($isSettings) {
-                    $row = self::portableSetting($row);
+            if (!$ok) {
+                break;
+            }
+            try {
+                foreach (db()->stream("SELECT * FROM `{$table}`") as $row) {
+                    if ($isSettings) {
+                        $row = self::portableSetting($row);
+                    }
+                    $values = [];
+                    foreach ($row as $value) {
+                        $values[] = $value === null ? 'NULL' : "'" . db()->escape((string) $value) . "'";
+                    }
+                    $tuple = '(' . implode(',', $values) . ')';
+                    // 上限を超えるなら今の文を閉じて次の文にする（1 行だけで上限を超える行は、その行だけの文になる）
+                    if ($statementBytes > 0 && $limit < $statementBytes + strlen($tuple) + 2) {
+                        $output .= ';' . $lf;
+                        $statementBytes = 0;
+                    }
+                    if ($statementBytes === 0) {
+                        $output .= $head . $tuple;
+                        $statementBytes = strlen($head) + strlen($tuple);
+                    } else {
+                        $output .= ',' . $lf . $tuple;
+                        $statementBytes += strlen($tuple) + 2;
+                    }
+                    if (self::FLUSH_BYTES < strlen($output)) {
+                        $ok = self::put($stream, $output);
+                        $output = '';
+                        if (!$ok) {
+                            break;
+                        }
+                    }
                 }
-                $values = [];
-                foreach ($row as $value) {
-                    $values[] = $value === null ? 'NULL' : "'" . db()->escape((string) $value) . "'";
-                }
-                $tuple = '(' . implode(',', $values) . ')';
-                // 上限を超えるなら今の文を閉じて次の文にする（1 行だけで上限を超える行は、その行だけの文になる）
-                if ($statementBytes > 0 && $limit < $statementBytes + strlen($tuple) + 2) {
-                    $output .= ';' . $lf;
-                    $statementBytes = 0;
-                }
-                if ($statementBytes === 0) {
-                    $output .= $head . $tuple;
-                    $statementBytes = strlen($head) + strlen($tuple);
-                } else {
-                    $output .= ',' . $lf . $tuple;
-                    $statementBytes += strlen($tuple) + 2;
-                }
-                if (self::FLUSH_BYTES < strlen($output)) {
-                    $ok = self::put($stream, $output);
-                    $output = '';
-                }
+            } catch (RuntimeException $e) {
+                evo()->logEvent(0, 3, hsc($e->getMessage()), 'Dump failed');
+                return false;
             }
             if ($statementBytes > 0) {
                 $output .= ';' . $lf;
@@ -119,6 +133,9 @@ final class EvoSqlDump
             if ($ok) {
                 $ok = self::put($stream, $output);
             }
+        }
+        if ($ok) {
+            $ok = self::put($stream, "{$lf}{$lf}SET SQL_MODE=@OLD_SQL_MODE;{$lf}");
         }
         return $ok;
     }
@@ -320,7 +337,8 @@ final class EvoSqlDump
 
     private static function createStatement(string $table): string
     {
-        $rs = db()->query("SHOW CREATE TABLE `{$table}`");
+        // 失敗は write() の戻り値で知らせる（query() の既定のままだと、CLI は終了コード 0 で止まり、欠けたダンプが成功に見える）
+        $rs = db()->query("SHOW CREATE TABLE `{$table}`", false);
         if (!$rs) {
             return '';
         }
