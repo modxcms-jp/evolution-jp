@@ -61,6 +61,11 @@ if (!manager()->isInAllowedParents($new_parent)) {
     accessDenied('access_permission_parent_denied');
 }
 
+// 移すと最後に編集した人が変わるので、編集画面を開けない未公開の文書は移さない
+if (!manager()->canOpenUnpublishedAll($doc_ids)) {
+    accessDenied('access_permission_denied');
+}
+
 $rs = db()->select(
     'parent',
     '[+prefix+]site_content',
