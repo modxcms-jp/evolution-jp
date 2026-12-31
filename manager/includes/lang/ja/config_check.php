@@ -22,7 +22,6 @@ return [
     "configcheck_manager_url_env_msg" => 'サーバーの .env の MANAGER_URL_NAME（%s）は使えないため、管理画面は manager/ で開いています。英小文字・数字・「-」「_」だけで、サイトのルートのフォルダー・ファイルと重ならない名前にしてください。',
     "configcheck_manager_url_setting_msg" => 'システム設定の「管理画面の URL」（%s）は使えないため、管理画面は manager/ で開いています。同じ名前のフォルダー・ファイルをサイトのルートに作っていないかを確かめて、別の名前にしてください。',
     "configcheck_notok" => '動作環境に問題があります。',
-    "configcheck_ok" => '問題なし - 警告はありません。',
     "configcheck_page_deleted_msg" => '「%s」に指定した文書（ID: %s）は削除されています。',
     "configcheck_page_missing_msg" => '「%s」に指定した文書（ID: %s）がありません。',
     "configcheck_php_gdzip" => 'GDライブラリが読み込まれていません。',

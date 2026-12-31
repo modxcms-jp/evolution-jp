@@ -22,7 +22,6 @@ return [
     "configcheck_manager_url_env_msg" => 'MANAGER_URL_NAME (%s) in the server\'s .env cannot be used, so the manager opens at manager/. Use a name made of lowercase letters, digits, "-" and "_" that does not match a folder or file in the site root.',
     "configcheck_manager_url_setting_msg" => 'The system setting "Manager URL" (%s) cannot be used, so the manager opens at manager/. Check that no folder or file of the same name has been created in the site root, or use another name.',
     "configcheck_notok" => 'One or more configuration details didn\'t check out OK:',
-    "configcheck_ok" => 'Check passed OK - no warnings to report.',
     "configcheck_page_deleted_msg" => 'The document set as "%s" (ID: %s) is deleted.',
     "configcheck_page_missing_msg" => 'The document set as "%s" (ID: %s) does not exist.',
     "configcheck_php_gdzip" => 'GD and/or Zip PHP extensions not found',
