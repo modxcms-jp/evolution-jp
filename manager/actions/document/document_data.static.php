@@ -28,6 +28,11 @@ if (!evo()->checkPermissions($id)) {
     alert()->setError(3, lang('access_permission_denied'));
     alert()->dumpError();
 }
+// 未公開の文書は、編集画面（a=27）と同じ条件で開く。予約の反映より前に、保存されている値で確かめる
+if (!manager()->canOpenUnpublishedAll([$id])) {
+    alert()->setError(3);
+    alert()->dumpError();
+}
 
 evo()->updatePublishStatus();
 

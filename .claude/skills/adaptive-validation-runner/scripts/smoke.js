@@ -125,7 +125,7 @@ function check(name, ok, detail = '') {
             movedAliases['99922-foo'] === '移す:99921' && movedAliases['99922'] === '断る:0', JSON.stringify(movedAliases));
 
         // 2-4. 未公開のリソースを見る権限（view_unpublished）の無い利用者。ほかの人が最後に編集した未公開のリソースは、
-        // 編集画面と同じく、保存（a=5）・移動（a=52）・複製（a=94）・下書き（a=128〜134）でも断る
+        // 編集画面と同じく、表示画面（a=3）・保存（a=5）・移動（a=52）・複製（a=94）・下書き（a=128〜134）でも断る
         const limitedId = 99992;
         const limitedIds = '99951,99952,99953,99954,99955';
         const dropLimited = () => sql(`DELETE FROM ${config.tablePrefix}manager_users WHERE id=${limitedId}; DELETE FROM ${config.tablePrefix}user_attributes WHERE internalKey=${limitedId};
@@ -165,6 +165,8 @@ function check(name, ok, detail = '') {
             const limitedPost = (url, data) => limitedPage.evaluate(async ([url, data]) => {
                 await (await Evo.post(url, data)).text();
             }, [url, data]);
+            // 表示画面（a=3）も、編集画面と同じ条件で開く
+            limited.views = (await limitedPage.evaluate(() => Promise.all([99952, 99953, 99954].map(async id => (await (await fetch('index.php?a=3&id=' + id)).text()).includes('id="docInfo"'))))).join();
             // 下書き: 画面・保存・採用・採用の画面・削除・予約の取り消しも、開けないものは断る。自分が編集したものは、下書きを保存して採用できる
             const limitedDrafts = () => sql(`SELECT COALESCE(GROUP_CONCAT(CONCAT(elmid,':',status) ORDER BY elmid), '') FROM ${config.tablePrefix}site_revision WHERE elmid IN (${limitedIds})`);
             const limitedOpens = url => limitedPage.evaluate(async url => (await (await fetch(url)).text()).includes('id="mutate"'), url);
@@ -213,8 +215,8 @@ function check(name, ok, detail = '') {
             dropLimited();
         }
         const limitedSaved = '99952:99951:smoke others 99953:99951:changed own 99954:99951:smoke public';
-        check('未公開のリソース: 見る権限の無い利用者は、ほかの人が最後に編集したものを開けず、保存も移動も複製も、下書きの保存や採用もできない。自分が編集したものと公開中のものはできる',
-            limited.othersForm === 0 && limited.ownForm === 1 && limited.saved === limitedSaved && limited.movedTogether === limitedSaved
+        check('未公開のリソース: 見る権限の無い利用者は、ほかの人が最後に編集したものを表示も編集もできず、保存も移動も複製も、下書きの保存や採用もできない。自分が編集したものと公開中のものはできる',
+            limited.othersForm === 0 && limited.ownForm === 1 && limited.views === 'false,true,true' && limited.saved === limitedSaved && limited.movedTogether === limitedSaved
             && limited.copiedOthers === '0' && limited.copiedOwn === '1' && limited.copyOpens && limited.closed === `changed to:0:${limitedId}`
             && limited.draftForms === 'false,false,true,true' && limited.drafts === '99953:draft' && limited.editor === `0:1,0:${limitedId}`
             && limited.newForms === 'false,true,true'
