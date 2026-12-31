@@ -279,7 +279,7 @@ class synccache
         $session_name = $this->getSessionName();
         if ($session_name !== '') {
             $content[] = sprintf('$site_sessionname = %s;', var_export($session_name, true));
-            $content[] = sprintf('$cache_type = %s;', (int) config('cache_type', 1));
+            $content[] = sprintf('$cache_type = %s;', (int) evo()->systemConfig('cache_type', 1));
             // 早い返しが session_start() の前に渡す、セッションの cookie の属性。secure は接続ごとに決まるので含めない。
             // path は書き出さず、早い返しは今までどおり php.ini の既定（/）にする
             $cookie_params = init::session_cookie_params();
@@ -294,13 +294,13 @@ class synccache
                     $cookie_params
                 ))
             );
-            if (config('conditional_get')) {
+            if (evo()->systemConfig('conditional_get')) {
                 $content[] = sprintf(
                     '$conditional_get = %s;',
-                    var_export((string) config('conditional_get'), true)
+                    var_export((string) evo()->systemConfig('conditional_get'), true)
                 );
             }
-        } elseif (config('cache_type', 1) == 2 || config('conditional_get')) {
+        } elseif (evo()->systemConfig('cache_type', 1) == 2 || evo()->systemConfig('conditional_get')) {
             evo()->logEvent(
                 0,
                 2,
@@ -312,12 +312,12 @@ class synccache
 
         $content[] = sprintf(
             '$site_status = %s;',
-            (int) config('site_status', 1)
+            (int) evo()->systemConfig('site_status', 1)
         );
-        $content[] = sprintf('$api_enabled = %d;', (int) config('api_enabled', 0));
+        $content[] = sprintf('$api_enabled = %d;', (int) evo()->systemConfig('api_enabled', 0));
         $content[] = sprintf(
             '$error_reporting = %s;',
-            var_export((string) config('error_reporting', 1), true)
+            var_export((string) evo()->systemConfig('error_reporting', 1), true)
         );
 
         // 書き出したときのコードの版（index.php のフルページキャッシュの早い返しが、コードの版と照らす）
@@ -522,7 +522,7 @@ class synccache
             exit_with_error(sprintf('siteCache.idx.php - %s', lang('file_not_saved')));
         }
 
-        $legacy_cache = evo()->config('legacy_cache');
+        $legacy_cache = evo()->systemConfig('legacy_cache');
         if ($legacy_cache) {
             $this->_legacy_cache();
         }
@@ -583,13 +583,12 @@ class synccache
         ));
     }
 
+    /**
+     * ファイルに書き出すサイトの設定。読み直した値は DocumentParser にも知らせる。
+     * この作り直しの判断（legacy_cache など）は、利用者ごとの設定に左右されないように systemConfig() で読む
+     */
     private function _get_settings()
     {
-        global $modx;
-        static $config = null;
-        if ($config) {
-            return $config;
-        }
         if ($this->config) {
             return $this->config;
         }
@@ -599,9 +598,7 @@ class synccache
         while ($row = db()->getRow($rs)) {
             $config[$row['setting_name']] = $row['setting_value'];
         }
-        foreach ($config as $k => $v) {
-            $modx->config[$k] = $v;
-        }
+        evo()->refreshSettings($config);
         return $config;
     }
 
@@ -631,10 +628,10 @@ class synccache
 
     private function alias_path($parent_id)
     {
-        if (!evo()->config('friendly_urls')) {
+        if (!evo()->systemConfig('friendly_urls')) {
             return $parent_id;
         }
-        if (evo()->config('use_alias_path')) {
+        if (evo()->systemConfig('use_alias_path')) {
             return $this->getParents($parent_id);
         }
         return '';

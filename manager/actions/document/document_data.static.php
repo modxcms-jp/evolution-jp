@@ -24,7 +24,7 @@ if ($denial !== '') {
     alert()->dumpError();
 }
 
-// 予約の反映はキャッシュを消し、config をサイトの値で上書きするので、開けるかを確かめたあとに行う
+// 時刻の来た予約は、開けるかを確かめたあとに反映する（開けない人の要求では動かさない）
 evo()->updatePublishStatus();
 
 // Get the document content

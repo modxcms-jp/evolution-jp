@@ -3801,6 +3801,28 @@ function updateRecord(tags) {
         check('ページのキャッシュ: 2 回目は同じ内容、クエリ・トップページの切り替え・会員を取り違えない、キャッシュしないページと非公開のページは残さない、404 で行が増えない、トップページの URL を直す、スニペットは使うときに読む、消すと作り直す',
             Object.keys(cacheResult).length === 10 && Object.values(cacheResult).every(Boolean), JSON.stringify(cacheResult));
 
+        // キャッシュを作り直したあとのイベントでも、ユーザーの設定が残る（#2612）。OnSiteRefresh は a=26 の作り直しのあとに動く
+        const settingsTable = `${config.tablePrefix}system_settings`;
+        const adminId = sql(`SELECT id FROM ${config.tablePrefix}manager_users WHERE username='${config.adminUser}'`).trim();
+        let seenSettings = '';
+        try {
+            sql(`INSERT INTO ${settingsTable} (setting_name, setting_value) VALUES ('smoke_2612', 'site')`);
+            sql(`INSERT INTO ${config.tablePrefix}user_settings (user, setting_name, setting_value) VALUES (${adminId}, 'smoke_2612', 'user')`);
+            sql(`INSERT INTO ${config.tablePrefix}site_plugins (id, name, plugincode) VALUES (99931, 'smoke_settings',
+                'db()->run("REPLACE INTO [+prefix+]system_settings (setting_name, setting_value) VALUES (?, ?)", ["smoke_2612_seen", evo()->config("smoke_2612") . "|" . evo()->systemConfig("smoke_2612")]);')`);
+            sql(`INSERT INTO ${config.tablePrefix}site_plugin_events (pluginid, evtid) SELECT 99931, id FROM ${config.tablePrefix}system_eventnames WHERE name='OnSiteRefresh'`);
+            appExec(['php', 'evo.php', 'cache:clear']);
+            await refreshCache(page);
+            seenSettings = sql(`SELECT setting_value FROM ${settingsTable} WHERE setting_name='smoke_2612_seen'`).trim();
+        } finally {
+            sql(`DELETE FROM ${settingsTable} WHERE setting_name IN ('smoke_2612', 'smoke_2612_seen')`);
+            sql(`DELETE FROM ${config.tablePrefix}user_settings WHERE setting_name='smoke_2612'`);
+            sql(`DELETE FROM ${config.tablePrefix}site_plugins WHERE id=99931`);
+            sql(`DELETE FROM ${config.tablePrefix}site_plugin_events WHERE pluginid=99931`);
+            appExec(['php', 'evo.php', 'cache:clear']);
+        }
+        check('キャッシュを作り直したあとも、ユーザーの設定が残る', seenSettings === 'user|site', seenSettings);
+
         // [~id~] の URL（<ID>.html・フォルダーは <ID>/）が、親のある文書でもその文書を開く（#2379）。削除した文書と存在しない ID は 404。
         // 最上位の文書のエイリアスが別の文書の ID と同じでも、[~id~] の URL はその ID の文書を開く。
         // エイリアスを使い、接頭辞（friendly_url_prefix）を付けたときも、最上位の文書・フォルダー・その中の文書を開く（#2382）
