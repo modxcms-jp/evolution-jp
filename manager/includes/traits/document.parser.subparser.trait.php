@@ -1412,7 +1412,8 @@ trait DocumentParserSubParserTrait
             $rows = [];
             db()->numFields($src);
             while ($cols = db()->getRow($src, 'num')) {
-                $rows[] = ($columns) ? $cols : implode(' ', $cols);
+                // 文字列で返すときは、行の中の列を空白でつなぐ。配列で返すときは、$columns で列の配列のままにする
+                $rows[] = ($type === 'array' && $columns) ? $cols : implode(' ', $cols);
             }
             return ($type == 'array') ? $rows : implode($delim, $rows);
         }

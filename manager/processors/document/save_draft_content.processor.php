@@ -25,6 +25,12 @@ if (!manager()->isInAllowedParents($id)) {
     alert()->dumpError();
     return;
 }
+// 下書きの画面（a=131）と同じく、未公開の文書を開けるかを確かめる
+if (!manager()->canOpenUnpublishedAll([$id])) {
+    alert()->setError(3, lang('access_permission_denied'));
+    alert()->dumpError();
+    return;
+}
 
 $afterSave = EvoFormFlow::postedAfterSave(['save_draft', 'save_standby']);
 // 予約は公開の予定を決める操作なので、公開の権限を求める（採用の処理 a=129 と同じ）

@@ -24,6 +24,8 @@
 ## キャッシュクリア
 
 - `DocumentParser::clearCache()` はドキュメント ID や `full`、`['target' => 'pagecache']` のようなオプションを受け取り、対象ページのキャッシュをユーザーエージェントバケット横断で削除します。その後 `synccache::emptyCache()` を呼び出してサイトキャッシュを再生成します。
+- サイトキャッシュのファイル（`synccache::SITE_CACHE_FILES`）は先に消さず、新しい内容で置き換えます。消してから作ると、そのあいだに来た要求も作り直しを始め、イベントや予約の時刻も読めないためです。サイトキャッシュに書き出すファイルを増やすときは、この一覧に足し、書くものが無いときに前の内容が残らないようにします。作り直しが途中で止まったときは（書き込めない、`OnBeforeCacheUpdate` のプラグインの Fatal error など）、前の内容が残ります。原因を除いてから、もう一度消してください。
+- `saveToFile()` は `temp/cache/` に一時ファイル（`tmp…`）を作り、`rename()` で置き換えます。消去は、ほかの要求が書いている途中かもしれないので、1 時間以内の一時ファイルを消しません。それより古いものは、途中で落ちた要求の残りとして消します。バックアップのダウンロードの一時ファイル（`dump…`・`bktemp…`）も同じです。
 - コンテンツや設定を変更する際は手動でファイルを削除せず、`evo()->clearCache()` を利用してください。
 
 ## basicConfig.php とセッション名
@@ -52,6 +54,7 @@
   - `basicConfig.php` の `$cacheRefreshTime` は、次に予約（文書・チャンクの公開日と公開終了日、下書きの予約）を反映する時刻です。この時刻を過ぎた最初のリクエストで `updatePublishStatus()` が時刻の来た予約をまとめて反映し、キャッシュを作り直します。
   - 反映される前にキャッシュを作り直したとき（管理画面の保存・`cache:clear` など）は、前の `$cacheRefreshTime` を過ぎ、そのあとに時刻が来た予約が残っていれば、その時刻（過去）を書き続けて次のリクエストで反映させます（`synccache::getCacheRefreshTime()`）。前の時刻より前の日付だけが残る文書（非公開にした文書の古い公開日など）は数えません。
   - アップデーターと `php evo.php migrate` のあとの作り直しは、前の時刻を当てにしません（`clearCache(['reflectDueSchedules' => true])` → `synccache::reflectDueSchedules()`）。アップデーターは確認の画面で `basicConfig.php` を書き直すので前の時刻が残らず、マイグレーションが予約の日時や時刻の比べ方を変えることもあるためです。時刻の来た予約が 1 つでも残っていれば、過去の時刻を書いて、アップデートのあと最初の公開側のリクエストで反映させます。このとき `updatePublishStatus()` は時刻の来た予約をすべて反映するので、古い公開日だけが残った未公開の文書も公開されます。残っていなければ、ふだんどおり今より後のいちばん近い予約の時刻を書きます。
+  - 同時に来た要求がどれも反映に入っても、文書は条件つきの UPDATE で 1 件ずつ変え、実際に変えた要求だけが `OnDocPublished`・`OnDocUnPublished` を出します。
   - `updatePublishStatus()` は反映のあと `cacheRefreshTime` を 0 にしてから作り直すため、採用できない下書きの予約が残っても、リクエストのたびに作り直すことはありません。
   - どの予約を反映の対象にするかの条件は `EvoPublishSchedule`（`manager/includes/publish_schedule.class.inc.php`）の 1 か所にあり、`updatePublishStatus()`・`updateDraft()` と `synccache` が使います。公開終了日が過ぎた文書・チャンク（予約で公開が終わったもの）は、公開の予約として扱いません（ほかの予約の反映のたびに公開して非公開に戻し、OnDocPublished・OnDocUnPublished を出し直さないため）。
   - 「キャッシュを更新」を外して保存したときは、作り直しと同じ条件で次の反映の時刻を求め、今の時刻より早くなるときだけ `basicConfig.php` を書き直します（`synccache::publishSoonerRefreshTime()`）。非公開の文書の公開終了日のように、反映の対象にならない日付は数えません。

@@ -71,6 +71,11 @@ if ($failure === '' && $source !== '') {
         sessionv('*result_msg', 'restore_no_snapshot');
     } elseif (!$result['ok']) {
         sessionv('*result_msg', 'restore_failed');
+        if (manager()->isUpdatePending()) {
+            // 途中まで戻った DB がアップデート待ちだと、移った先の画面は開けない。失敗したことを、この応答で表示する
+            include MODX_MANAGER_PATH . 'actions/tool/bkmanager.static.php';
+            return;
+        }
     } elseif ($result['error'] !== '') {
         sessionv('*result_msg', 'restore_warn');
     } else {

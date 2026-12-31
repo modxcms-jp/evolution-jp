@@ -3,6 +3,7 @@
 require_once __DIR__ . '/db_tables.class.inc.php';
 require_once __DIR__ . '/sql_dump.class.inc.php';
 require_once __DIR__ . '/snapshot_store.class.inc.php';
+require_once __DIR__ . '/migrator.class.inc.php';
 
 /**
  * スナップショットの作成と、ダンプの復元の手順を受け持つ。
@@ -211,6 +212,7 @@ class EvoBackupManager
         }
         if (!$saved) {
             fclose($stream);
+            self::reconnectIfLost();
             $result['pre_restore_failed'] = true;
             return $result;
         }
@@ -225,38 +227,65 @@ class EvoBackupManager
         $keep = $this->getKeptSettings();
         $this->extendTimeLimit();
 
-        foreach (EvoSqlDump::statements($stream) as $number => $statement) {
-            if (EvoSqlDump::tableOf($statement) === $cacheTable) {
-                $result['skipped']++;
-                continue;
-            }
-            if (db()->query($statement, false) === false) {
-                $result['error'] = db()->getLastError();
-                $result['failed_at'] = $number;
-                // 途中で止まった DB ではキャッシュの再生成が止まりうるので、設定だけ戻す
-                // （LOCK TABLES が残っていると、ロックしていない表に触れない）。接続が切れていれば何もできないので、控えの名前だけ返す
-                if (db()->query('UNLOCK TABLES', false) === false) {
-                    fclose($stream);
-                    return $result;
-                }
-                if (EvoDbTables::exists(EvoDbTables::name('system_settings'))) {
-                    $this->restoreSettings($keep);
-                    // SET AUTOCOMMIT=0 のダンプで、戻した設定が確定されずに消えないようにする
-                    db()->query('COMMIT', false);
-                }
+        if (!$this->runStatements($stream, $cacheTable, $result)) {
+            // 途中で止まった DB ではキャッシュの再生成が止まりうるので、設定だけ戻す
+            // （LOCK TABLES が残っていると、ロックしていない表に触れない）。つながらなければ何もできないので、控えの名前だけ返す
+            if (!self::reconnectIfLost() || db()->query('UNLOCK TABLES', false) === false) {
                 fclose($stream);
                 return $result;
             }
-            $result['executed']++;
+            if (EvoDbTables::exists(EvoDbTables::name('system_settings'))) {
+                $this->restoreSettings($keep);
+                // SET AUTOCOMMIT=0 のダンプで、戻した設定が確定されずに消えないようにする
+                db()->query('COMMIT', false);
+            }
+            fclose($stream);
+            return $result;
         }
         fclose($stream);
         db()->query('UNLOCK TABLES', false);
+
+        $this->forgetStaleMigrations($inspected['tables']);
 
         if (!$this->finish($keep)) {
             $result['error'] = 'system_settings or system_cache is missing; cache was not rebuilt';
         }
         $result['ok'] = true;
         return $result;
+    }
+
+    // ダンプの文を順に実行する（system_cache の表への文は飛ばす）。失敗した文があれば、そこで止めて false を返す
+    // （$result に実行した数・飛ばした数・失敗の内容を入れる）
+    private function runStatements($stream, string $cacheTable, array &$result): bool
+    {
+        // ダンプに指定が無くても、AUTO_INCREMENT の列の 0 に新しい番号が付かないようにする
+        $sqlMode = (string) db()->getValue('SELECT @@SESSION.sql_mode');
+        // ダンプの SET NAMES が、途中で失敗したときに残らないようにする
+        $charset = db()->getRow(db()->query('SELECT @@character_set_client AS client, @@character_set_results AS results, @@collation_connection AS collation'), 'assoc');
+        db()->query("SET SESSION sql_mode=TRIM(BOTH ',' FROM CONCAT(@@SESSION.sql_mode, ',NO_AUTO_VALUE_ON_ZERO'))");
+        try {
+            foreach (EvoSqlDump::statements($stream) as $number => $statement) {
+                if (EvoSqlDump::tableOf($statement) === $cacheTable) {
+                    $result['skipped']++;
+                    continue;
+                }
+                if (db()->query($statement, false) === false) {
+                    $result['error'] = db()->getLastError();
+                    $result['failed_at'] = $number;
+                    return false;
+                }
+                $result['executed']++;
+            }
+            return true;
+        } finally {
+            db()->query(sprintf("SET SESSION sql_mode='%s'", db()->escape($sqlMode)), false);
+            db()->query(sprintf(
+                "SET character_set_client='%s', character_set_results='%s', collation_connection='%s'",
+                $charset['client'],
+                $charset['results'],
+                $charset['collation']
+            ), false);
+        }
     }
 
     /**
@@ -271,8 +300,28 @@ class EvoBackupManager
         }));
     }
 
+    // 途中で接続が切れていれば（1 つの文が max_allowed_packet を超えたときなど）、つなぎ直す。
+    // 切れたままだと、操作ログを書けずにエラー画面になり、失敗と控えの名前を知らせられない
+    private static function reconnectIfLost(): bool
+    {
+        if (db()->query('DO 1', false) !== false) {
+            return true;
+        }
+        db()->disconnect();
+        return (bool) db()->connect();
+    }
+
     // 本体の表の名前（接頭辞を除いたもの）。ダンプの接頭辞を見分けるのに使う
     private const CORE_TABLES = ['system_settings', 'site_content', 'manager_users', 'site_templates'];
+
+    // サイト全体のダンプなら必ずある表（1.2 系以前のどの版にもある、設定・コンテンツ・要素・管理ユーザーの表）。
+    // ログのように、外して書き出しても、マイグレーションの流し直しで値の変わらない表は入れない
+    private const WHOLE_DUMP_TABLES = [
+        'system_settings', 'site_content', 'document_groups',
+        'site_templates', 'site_tmplvars', 'site_tmplvar_contentvalues',
+        'site_htmlsnippets', 'site_snippets', 'site_plugins', 'site_modules',
+        'manager_users', 'user_attributes', 'user_roles', 'user_settings',
+    ];
 
     /**
      * このサイトの表でない表の名前。このサイトの接頭辞で始まらない表と（大文字小文字は問わない）、
@@ -306,6 +355,28 @@ class EvoBackupManager
             }
         }
         return null;
+    }
+
+    /**
+     * 本体とバージョンの違うサイト全体のダンプに、適用済みのマイグレーションの記録が無ければ（1.2 系以前のダンプ）、戻す前の DB の記録を消す。
+     * 残すと、戻した古い表が適用済みとみなされ、アップデートで新しい形にならない。
+     * 一部の表だけのダンプでは消さない。戻していない表は変換が済んでいて、流し直すと二重に変わる（予約の日時から時差を引くなど）
+     */
+    private function forgetStaleMigrations(array $dumpedTables): void
+    {
+        $dumped = array_map('strtolower', $dumpedTables);
+        $records = EvoDbTables::name('migrations');
+        if (in_array(strtolower($records), $dumped, true)
+            || array_diff(array_map('strtolower', array_map([EvoDbTables::class, 'name'], self::WHOLE_DUMP_TABLES)), $dumped)
+            || !EvoDbTables::exists($records)
+            || !EvoMigrator::settingsVersionDiffers((new EvoMigrator())->settingsVersion(), EvoMigrator::codeVersion())
+        ) {
+            return;
+        }
+        db()->query('DELETE FROM `' . $records . '`');
+        // SET AUTOCOMMIT=0 のダンプでも確定する
+        db()->query('COMMIT', false);
+        evo()->logEvent(0, 1, 'The restored dump has no migration records. Cleared the records so that the next update runs all migrations', 'Backup');
     }
 
     // system_settings が在るときだけ設定を戻してキャッシュを作り直す（無い DB では clearCache() が止まる）

@@ -122,6 +122,48 @@ class EvoMigrator
     }
 
     /**
+     * DB の settings_version と本体のバージョンが違うか。release- と末尾の J を外した文字列で比べ、大小は見ない。
+     * settings_version が '0' か空（新規インストールのあと設定を保存していない、または行が無い）は、違いとして扱わない
+     */
+    public static function settingsVersionDiffers(string $settingsVersion, string $codeVersion): bool
+    {
+        if ($settingsVersion === '' || $settingsVersion === '0') {
+            return false;
+        }
+        $withoutJ = static function (string $version): string {
+            return (string) preg_replace('/^release-|J$/', '', trim($version));
+        };
+        return $withoutJ($settingsVersion) !== $withoutJ($codeVersion);
+    }
+
+    /**
+     * DB の settings_version。行が無ければ空文字。読めないときは例外を投げる
+     */
+    public function settingsVersion(): string
+    {
+        $rs = db()->query(
+            'SELECT setting_value FROM ' . db()->getFullTableName('system_settings')
+            . " WHERE setting_name='settings_version'",
+            false
+        );
+        if ($rs === false) {
+            throw new RuntimeException('Failed to read settings_version: ' . db()->getLastError());
+        }
+        $row = db()->getRow($rs, 'assoc');
+        db()->freeResult($rs);
+        return (string) ($row['setting_value'] ?? '');
+    }
+
+    /**
+     * 本体のバージョン（version.inc.php の $modx_version）
+     */
+    public static function codeVersion(): string
+    {
+        include __DIR__ . '/version.inc.php';
+        return (string) ($modx_version ?? '');
+    }
+
+    /**
      * 記録の表が無ければ作る。文字セットと照合順序は system_settings にそろえる
      * （ほかの表はインストール時に選んだ照合順序で作られる。指定しないと DB の既定になり、MySQL 8 では utf8mb4_0900_ai_ci になる）
      */
