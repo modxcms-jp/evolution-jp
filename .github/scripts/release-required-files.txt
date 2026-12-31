@@ -9,6 +9,7 @@ define-path.php
 install/index.php
 install/instprocessor.php
 manager/includes/config_file.class.inc.php
+manager/includes/manager_url.inc.php
 manager/includes/setup.class.inc.php
 manager/includes/element_body.class.inc.php
 manager/includes/setup/bundled_element_bodies.php

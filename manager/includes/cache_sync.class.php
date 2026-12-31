@@ -336,6 +336,14 @@ class synccache
             $content[] = sprintf('$fixed_site_url = %s;', var_export($fixed_site_url, true));
         }
 
+        // 管理画面の URL の名前（index.php の振り分けと init::manager_url_name() が、この行を読む）。
+        // 変えていないサイトには書かず、index.php が振り分けのためのファイルを読まないようにする
+        require_once __DIR__ . '/manager_url.inc.php';
+        $manager_url_name = EvoManagerUrl::resolveName(null, array_get($config, 'manager_url_name'), MODX_BASE_PATH);
+        if ($manager_url_name !== EvoManagerUrl::DEFAULT_NAME) {
+            $content[] = sprintf('$manager_url_name = %s;', var_export($manager_url_name, true));
+        }
+
         $base_url = array_get($config, 'base_url');
         if ($base_url && strpos($base_url, '[(') === false) {
             $content[] = sprintf(

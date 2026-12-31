@@ -34,11 +34,20 @@ if (!defined('MODX_MANAGER_PATH')) {
     define('MODX_MANAGER_PATH', MODX_BASE_PATH . 'manager/');
 }
 if (!defined('MODX_MANAGER_URL')) {
-    define('MODX_MANAGER_URL', MODX_SITE_URL . 'manager/');
+    define('MODX_MANAGER_URL', MODX_SITE_URL . init::manager_url_name() . '/');
 }
 // 管理画面の素材（CSS・JS・画像）の URL。MODX_MANAGER_URL は画面の URL で、素材はその下にあるとは限らない
 if (!defined('MODX_MANAGER_ASSET_URL')) {
     define('MODX_MANAGER_ASSET_URL', MODX_BASE_URL . 'manager/');
+}
+
+// 管理画面の URL を変えたサイトでは、元の manager/ の入口を閉じる。ブラウザが直接開く manager/ の PHP は、どれもここを通る
+// （名前を変えた URL からは、SCRIPT_NAME が index.php になる。assets/ の下から管理画面を起動するもの・インストーラー・CLI は対象外）
+if (PHP_SAPI !== 'cli'
+    && strpos(serverv('SCRIPT_NAME', ''), MODX_BASE_URL . 'manager/') === 0
+    && init::manager_url_name() !== 'manager') {
+    http_response_code(404);
+    exit;
 }
 
 require_once(MODX_CORE_PATH . 'version.inc.php');

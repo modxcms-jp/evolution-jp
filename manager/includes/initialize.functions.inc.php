@@ -168,7 +168,7 @@ class init
     {
         $url = static::env_site_url();
         if (!$url && !static::is_installing()) {
-            $url = static::parse_site_url(static::basic_config_fixed_site_url());
+            $url = static::parse_site_url(static::basic_config_value('fixed_site_url') ?? '');
         }
         return $url;
     }
@@ -180,21 +180,37 @@ class init
         return is_string($value) ? static::parse_site_url($value) : null;
     }
 
-    // basicConfig.php の $fixed_site_url。入口によっては初期化より後に basicConfig.php を読むため、
-    // ファイルの該当行だけを直接読む（include すると、あとの include_once が読み込まなくなる）
-    private static function basic_config_fixed_site_url()
+    /**
+     * 管理画面の URL の名前（.env の MANAGER_URL_NAME、無ければシステム設定から書き出した basicConfig.php の $manager_url_name、
+     * どちらも無ければ manager）。インストールしていないサイトでは、残っている古い basicConfig.php を読まない
+     */
+    public static function manager_url_name(): string
     {
-        if (isset($GLOBALS['fixed_site_url']) && is_string($GLOBALS['fixed_site_url'])) {
-            return $GLOBALS['fixed_site_url'];
+        $configName = is_file(MODX_BASE_PATH . 'manager/includes/config.inc.php')
+            ? static::basic_config_value('manager_url_name')
+            : null;
+        if ($configName === null && getenv('MANAGER_URL_NAME') === false) {
+            return 'manager';
+        }
+        require_once __DIR__ . '/manager_url.inc.php';
+        return EvoManagerUrl::resolveName(EvoManagerUrl::envName(), $configName, MODX_BASE_PATH);
+    }
+
+    // basicConfig.php の文字列の値。無ければ null。入口によっては初期化より後に basicConfig.php を読むため、
+    // ファイルの該当行だけを直接読む（include すると、あとの include_once が読み込まなくなる）
+    private static function basic_config_value(string $name): ?string
+    {
+        if (isset($GLOBALS[$name]) && is_string($GLOBALS[$name])) {
+            return $GLOBALS[$name];
         }
         if (!defined('MODX_CACHE_PATH') || !is_file(MODX_CACHE_PATH . 'basicConfig.php')) {
-            return '';
+            return null;
         }
         $src = (string) file_get_contents(MODX_CACHE_PATH . 'basicConfig.php');
-        if (preg_match('/^\$fixed_site_url = \'([^\'\\\\]*)\';$/m', $src, $m)) {
+        if (preg_match('/^\$' . $name . ' = \'([^\'\\\\]*)\';$/m', $src, $m)) {
             return $m[1];
         }
-        return '';
+        return null;
     }
 
     /**
