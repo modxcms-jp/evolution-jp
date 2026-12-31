@@ -82,7 +82,7 @@
 2. システム設定の「管理画面の URL」（内部名 `manager_url_name`）。`manager` 以外なら `temp/cache/basicConfig.php` に `$manager_url_name` として書き出される
 3. どちらも無ければ `manager`
 
-`basicConfig.php` が無いときは 2 を読まないので、`manager/` で開く。キャッシュが作り直されれば、設定した名前に戻る。インストール前（`manager/includes/config.inc.php` が無い）も 2 を読まない。
+`basicConfig.php` が無いときは 2 を読まないので、`manager/` で開く。「サイトをリフレッシュ」やシステム設定の保存で作り直されると、設定した名前に戻る（`temp/cache/` を消しただけでは、管理画面を開いても作り直されない）。インストール前（`manager/includes/config.inc.php` が無い）も 2 を読まない。
 
 ```
 MANAGER_URL_NAME=admin
