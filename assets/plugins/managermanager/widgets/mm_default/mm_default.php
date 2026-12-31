@@ -63,6 +63,10 @@ function mm_default($field, $value = '', $roles = '', $templates = '', $eval = f
         case 'pub_date':
         case 'unpub_date':
             if ($new_value == '') {
+                // テンプレートの切り替えや入力エラーで開き直したときの入力は、置き換えない（予約の日時が今の日時になると、すぐ公開される）
+                if (doc($field)) {
+                    break;
+                }
                 $new_value = evo()->toDateFormat(time());
             }
             $output .= sprintf(
