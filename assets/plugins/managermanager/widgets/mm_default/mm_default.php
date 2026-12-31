@@ -63,8 +63,14 @@ function mm_default($field, $value = '', $roles = '', $templates = '', $eval = f
         case 'pub_date':
         case 'unpub_date':
             if ($new_value == '') {
-                // テンプレートの切り替えや入力エラーで開き直したときの入力は、置き換えない（予約の日時が今の日時になると、すぐ公開される）
-                if (doc($field)) {
+                // 開き直した画面（テンプレートの切り替え・入力エラー）では、入力した日時も、消した欄もそのまま残す。
+                // 消した欄か、まだ埋めていない欄かは、埋めたときに足す隠しの欄で見分ける
+                $filled = 'mm_default_' . $field;
+                $output .= sprintf(
+                    'MM.all("#mutate").forEach(function (form) { form.insertAdjacentHTML("beforeend", \'<input type="hidden" name="%s" value="1">\'); });' . "\n",
+                    $filled
+                );
+                if (doc($field) || doc($filled)) {
                     break;
                 }
                 $new_value = evo()->toDateFormat(time());
