@@ -115,7 +115,7 @@ final class EvoSetup
      * 入れる要素の見立て。版が同じ要素（same）は除く。読めずに外した要素などの知らせ（notices()）はログに書く。
      * アップデートでは、マイグレーションより前の DB で作る（版の列が空の古い行は、説明文の先頭から版を読むため）
      *
-     * @return array<int, array{key: string, manifest: EvoElementManifest, options: array, status: string}>
+     * @return array<int, array{key: string, manifest: EvoElementManifest, options: array, initial: array, status: string}>
      */
     public function elementPlan(EvoElementInstaller $installer, bool $isUpgrade): array
     {
@@ -328,6 +328,7 @@ final class EvoSetup
         }
 
         $failures = 0;
+        $initialItems = [];
         $data = ['types' => [], 'trashed' => $trashed, 'modified' => $modified];
         foreach (EvoElementInstaller::TYPES as $type) {
             if (empty($selected[$type]) && empty($types[$type]['skipped'])) {
@@ -357,30 +358,82 @@ final class EvoSetup
                         $entry['notes'][] = sprintf(lang('element_trash_skipped'), $restore['name'], $restore['skipped']);
                     }
                 }
-                try {
-                    $result = $installer->install($manifest, $item['options'], $restore['id'] ?? 0);
-                    $items[] = $entry + ['status' => $result['status'], 'message' => ''];
-                } catch (EvoElementInstallException $e) {
-                    $this->log('Failed to install an element', [
-                        'element' => $item['key'],
-                        'reason' => $e->reason(),
-                        'error' => $e->getMessage(),
-                        'path' => $e->path(),
-                    ], 'error');
-                    if ($e->reason() === EvoElementInstallException::BODY) {
-                        $items[] = $entry + ['status' => 'body_missing', 'message' => $e->getMessage()];
+                // 親より先に入れる。初期データで失敗したら親も入れないので、流し直せば親は new のままで、両方が入る
+                foreach ($item['status'] === 'new' ? $item['initial'] : [] as $initial) {
+                    $initialItem = $this->installInitial($installer, $initial);
+                    if ($initialItem === null) {
                         continue;
                     }
+                    $initialItems[$initial->type()][] = $initialItem;
+                    if ($initialItem['status'] === 'failed') {
+                        $failures += 1;
+                        break 2;
+                    }
+                }
+                $result = $this->installOne($item['key'], $entry, static function () use ($installer, $item, $restore): array {
+                    return $installer->install($item['manifest'], $item['options'], $restore['id'] ?? 0);
+                });
+                $items[] = $result;
+                if ($result['status'] === 'failed') {
                     $failures += 1;
-                    $items[] = $entry + ['status' => 'failed', 'message' => $e->getMessage()];
                     break;
                 }
             }
             $data['types'][$type] = ['skipped' => $types[$type]['skipped'] ?? [], 'items' => $items];
         }
+        foreach ($initialItems as $type => $items) {
+            $data['types'][$type]['skipped'] = $data['types'][$type]['skipped'] ?? [];
+            $data['types'][$type]['items'] = array_merge($data['types'][$type]['items'] ?? [], $items);
+        }
         $data['failures'] = $failures;
         $this->log('Core components installed');
         return self::event('elements', $failures > 0 ? 'failed' : 'ok', $data);
+    }
+
+    /**
+     * 新しく入れる要素の初期データを 1 つ入れて、結果の項目を返す。同じ名前の要素がサイトにあって何もしなかったときは null
+     */
+    private function installInitial(EvoElementInstaller $installer, EvoElementManifest $manifest): ?array
+    {
+        $key = $manifest->type() . ':' . $manifest->elementName();
+        $entry = [
+            'name' => $manifest->elementName(),
+            'version' => $manifest->version(),
+            'restored' => false,
+            'notes' => [],
+        ];
+        $item = $this->installOne($key, $entry, static function () use ($installer, $manifest): ?array {
+            return $installer->installInitial($manifest);
+        });
+        if ($item === null) {
+            $this->log('Kept the existing element of this site instead of the initial data', ['element' => $key]);
+        }
+        return $item;
+    }
+
+    /**
+     * $install を呼んで、結果の項目（$entry に status と message を足したもの）を返す。失敗はログに書く。
+     * $install が null を返したら null
+     *
+     * @param callable $install EvoElementInstaller の install()・installInitial() の戻り値を返す
+     */
+    private function installOne(string $key, array $entry, callable $install): ?array
+    {
+        try {
+            $result = $install();
+            return $result === null ? null : $entry + ['status' => $result['status'], 'message' => ''];
+        } catch (EvoElementInstallException $e) {
+            $this->log('Failed to install an element', [
+                'element' => $key,
+                'reason' => $e->reason(),
+                'error' => $e->getMessage(),
+                'path' => $e->path(),
+            ], 'error');
+            return $entry + [
+                'status' => $e->reason() === EvoElementInstallException::BODY ? 'body_missing' : 'failed',
+                'message' => $e->getMessage(),
+            ];
+        }
     }
 
     /**

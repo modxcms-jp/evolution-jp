@@ -15,13 +15,28 @@ PHP と素材を同じフォルダーに置く理由と、直接開かれたと�
 | 置き場所 | 用途 |
 | --- | --- |
 | `assets/<種類のディレクトリ>/<名前>/manifest.json` | 同梱・外から入れた要素。種類のディレクトリは `snippets`・`plugins`・`modules`・`chunks`・`templates`・`tvs`（`EvoElementTypes::manifest($type)['dir']`） |
+| `assets/<種類のディレクトリ>/<名前>/install/<初期データの名前>/manifest.json` | 上の要素を新しく入れたときに一緒に入れる初期データ（下の「初期データ（install/）」） |
 
 - 管理画面で作った要素は manifest.json を持たず、DB だけで動く（`manifest_path` は空）
+- チャンク・テンプレート・TV は、`upgrade: true` と書いたものを除き、入れたあとはサイトのものになる。manifest.json から入れても `manifest_path` は空で、ファイルを消しても替えても動きは変わらない（`version` の列には入れたときの版が残る）
 - DB の `manifest_path` は、サイトのルートからの相対パス。`assets/` で始まり `/manifest.json` で終わり、区切り（`/`）ごとに空・`.`・`..` が無く、`\` と制御文字を含まないものだけを受ける（`EvoElementManifest::isValidPath()`）
 - 読むときは実体のパス（`realpath()`）が `MODX_BASE_PATH . 'assets/'` の実体の中にあることも確かめる。リンクで外を指すものは読まない（`file-storage.md` の決まり 2）
 - 大きさは 1 MiB まで
 
 本体のファイルは、同じディレクトリに `snippet.php`・`plugin.php`・`module.php`（先頭に `<?php` の行を書く。DB に入れるときに外す）、`chunk.html`、`template.html` の名前で置く。TV には本体が無い。
+
+### 初期データ（install/）
+
+要素のフォルダーは、1 つで完結するパッケージとして扱う。動くのに使うファイルはフォルダーの直下と機能ごとのフォルダーに、登録のときにだけ読むファイルは `install/` に置く。ManagerManager の例:
+
+    assets/plugins/managermanager/
+      manifest.json, plugin.php, mm.inc.php, widgets/   実行時に使う
+      install/mm_rules/manifest.json, chunk.html        登録のときだけ読む
+
+- 置ける種類はチャンク・テンプレート・TV だけ。スニペット・プラグイン・モジュールはファイルを実行するので置けない。`upgrade: true` は誤り。形は `EvoElementInstaller::initialError()` が決め、CI の `Element manifest lint` も同じ決まりで確かめる
+- `installSet` は書かない（書いても使わない）。親の要素を新しく入れるとき（`plan()` の `status` が `new`）に一緒に入れる。インストールの選択画面には出さない
+- 同じ種類・同じ名前の要素が DB かゴミ箱にあれば何もしない。入れたあとはサイトのもので、親の要素を更新するときは触らない（削除しても戻らない）。アップデートで親の要素が新しく入るとき（親を完全に削除してあったサイトなど）は、一緒に入る
+- 初期データの中身を変えても、新しく入れるサイトにだけ効く。すべてのサイトに要る変更は、実行時のファイルで行う
 
 ## 書き方
 
@@ -353,7 +368,8 @@ manifest.json を読めない（`manifest_error`）ことの知らせは、タ�
 - 本体のある種類（スニペット・プラグイン・モジュール・チャンク・テンプレート）で `file` の無い manifest.json は、空の本体で上書きしないよう、その要素だけ外す
 - ほかのプラグインが `legacyNames` に持つ名前のプラグインは外す（後継が止めるはずの旧プラグインを入れ直さない）
 - 外した要素と旧い雛形の読み替え（`notes`）は `notices()` で取り出せる。各項目の `kind` が `EvoElementInstaller::SKIPPED` なら外した要素（入らない）、`NOTE` なら注記（要素は入る）。Web のインストーラーはどちらもインストールのログ（`temp/logs/install/`）に残し、外した要素は結果の画面にも、パスと理由を添えて出す（エラーの数には入れない）
-- 返す並びは登録の順（`EvoElementInstaller::TYPES`: テンプレート → TV → チャンク → モジュール → プラグイン → スニペット）。各項目は `key`（`種類:elementName`）・`manifest`・`options`（旧い雛形だけが持つ、`install()` に渡す値: 雛形のパス・SemVer に直せなかった版・`@disabled`）
+- 返す並びは登録の順（`EvoElementInstaller::TYPES`: テンプレート → TV → チャンク → モジュール → プラグイン → スニペット）。各項目は `key`（`種類:elementName`）・`manifest`・`options`（旧い雛形だけが持つ、`install()` に渡す値: 雛形のパス・SemVer に直せなかった版・`@disabled`）・`initial`（要素の `install/` の初期データの一覧）
+- `install/` の manifest.json を読めないとき・置けない種類のときは、その初期データだけを外して `notices()` に入れる（親の要素は入る）
 
 `plan($catalog, $isUpgrade)`（要素ごとに `status` を付ける）:
 
@@ -368,7 +384,7 @@ manifest.json を読めない（`manifest_error`）ことの知らせは、タ�
 - 返すのは `['status' => 'installed' | 'upgraded', 'id' => 行の id]`。失敗は `EvoElementInstallException`。`reason()` が `BODY`（本体のファイルが無い・読めない。DB には何も書いていない）か `DATABASE`（DB の読み書きの失敗）
 - 同梱の要素（`EvoElementBody::isBundled()`）の行は `body_source` を `file` にし、ほかは `db` にする。本体の写しは新しい行にだけ入れる。ある行の更新では本体の列を書かないので、`db` の行を同梱のものに替えても、手直しした本体は列に残り、「カスタマイズする」で戻せる（列が空か過去のバージョンの本体なら、今の同梱の本体から始まる）
 - DB に入れる本体は `EvoElementManifest::body()`（先頭の `<?php` の行を外したもの）。旧い雛形は `EvoElementInstaller::legacyBody()`（スニペットは DocBlock ごと、ほかは最初の DocBlock を外す）
-- DB に書くのは `manifest_path`（manifest.json から読んだ要素だけ。旧い雛形は NULL）・`version`（manifest.json の `version`、無ければ旧い雛形の元の版）・`properties`（スニペット・プラグイン・モジュール）。説明文には版を付けない
+- DB に書くのは `manifest_path`（スニペット・プラグイン・モジュールと、`upgrade: true` のチャンク・テンプレート・TV だけ。ほかと旧い雛形は NULL）・`version`（manifest.json の `version`、無ければ旧い雛形の元の版）・`properties`（スニペット・プラグイン・モジュール）。説明文には版を付けない
 - `properties` 列は JSON（`EvoElementProperties::encode()`）。DB の今の設定値（`values`）を残し、manifest.json のある要素は `definitions` を書かない。旧い雛形から入れる要素だけが、旧い雛形の定義を `definitions` に持つ。残す設定値は `EvoElementProperties::carryOverValues()` が決める: 今の行が旧形式の文字列なら、移行と同じ読み方（`fromLegacy()`）。今の行が `definitions` を持つ JSON（旧い雛形から入れた行）なら、今の実効値（既定値と設定値を合わせたもの）のうち、新しい定義の既定値と違うものだけを残し、実効値が空で新しい既定値が空でないものは空文字で残す。設定値にキーがある名前（明示の空文字を含む）は、新しい定義に `default` があるときだけ比べ、`default` が無い定義ではそのまま残す（空文字を渡す設定が消えない）。旧い雛形から manifest.json に替えて入れ直しても同じ。`definitions` の無い JSON は設定値をそのまま残す
 - スニペット・モジュールは、同名の行の説明・版（同梱でない要素は本体も）を書き換える。カテゴリーは新しい行のときだけ書く（利用者が移したカテゴリーを戻さない）。モジュールの `guid` も新しい行のときだけ
 - プラグインは、`legacyNames` の名前のプラグインを無効にする。そのあとは、同梱の要素かどうかで分かれる
@@ -379,6 +395,8 @@ manifest.json を読めない（`manifest_error`）ことの知らせは、タ�
 - テンプレートは同名の行の本体・説明を書き換える。TV は同名の行を書き換え、テンプレートの紐付けを `templateAssignments` で作り直す
 - チャンクは、同名の行があるとき、`upgrade` が真なら書き換え、偽なら元の行に触れずに「名前-本体の版」の名前の別の行を入れる（アップデーターは `upgrade` が偽の要素を `plan()` で外すので、ここには来ない）
 - カテゴリーは、同名の行が無いときだけ manifest.json の名前で決める（`newRowCategory()`。名前の行が無ければ作る）。同名の行を上書きするときは触れず、カテゴリーの名前を変えた・要素を別のカテゴリーへ移したサイトでも、アップデートで戻らず、古い名前のカテゴリーが作り直されない。プラグインは、行を更新するときは書かず、入れ直すときは前の行から引き継ぐ。`upgrade` が偽のチャンクの別の行は、元の行と同じカテゴリーに置く
+
+`installInitial($manifest)`（初期データを 1 つ入れる）: 同じ名前の要素が DB かゴミ箱にあれば何もせず `null` を返し、無ければ `install()` で入れる。`EvoSetup::installElements()` が、`plan()` の `status` が `new` の親を入れる直前に呼ぶ。DB の書き込みに失敗したら親も入れない（流し直せば両方が入る）。入れた初期データは結果の画面に種類ごとに出し、何もしなかったことはインストールのログに残す。
 
 Web のインストーラー（`install/`）は、`install/setup.info.php` で `EvoSetup::elementPlan()`（`catalog()` と `plan()` を呼び、`same` を除く）の見立てを作り、オプション画面（`install/actions/options.php`）に並べる。オプション画面には、名前・版・説明を出す。チェックボックスの値は要素の名前で、種類ごとの欄（`template[]`・`tmplvar[]`・`chunk[]`・`module[]`・`plugin[]`・`snippet[]`）で送る。`user_disabled` のプラグインは、チェックを外した状態で「このサイトでは無効にしてあります」を、`user_trashed` の要素は同じくチェックを外した状態で「ゴミ箱にあります」を、`user_modified` の要素は「カスタマイズされています」を添えて出す。チェックすれば同梱のものに替わる。実行の段は、`EvoElementInstaller::isSelected()` で選ばれた要素（名前で選んだもの、サンプルを入れるときの `sample` の要素、新規インストールの `base` の要素。アップデートでは選んだものだけ）を、`EvoSetup::installElements()` が種類の順に `install()` へ渡す（新規インストールは `EvoSetup::install()`、アップデートは `EvoSetup::upgrade()` の中で）。CLI の `php evo.php migrate` も同じ `upgrade()` を呼び、オプション画面の初めのチェックと同じ要素（`EvoSetup::selectedByDefault()`。`user_disabled` のプラグインと `user_trashed`・`user_modified` の要素は入れない）を入れ直す。ゴミ箱にあるので入れなかった要素と、手直しされているので入れなかった要素は、名前を出力する。手直しされているので入れなかった要素は、Web の結果の画面にも名前を出す。本体のファイルが無い要素はその要素だけ飛ばして結果に理由を出し（エラーの数には入れない）、DB の書き込みに失敗したらエラーとして数えて、その種類の残りを入れない。
 
@@ -404,13 +422,13 @@ Web のインストーラー（`install/`）は、`install/setup.info.php` で `
 | `EvoElementProperties` | `manager/includes/element_properties.class.inc.php` | プロパティの設定値のモデル |
 | `EvoLegacyDocblock` | `manager/includes/element_legacy_docblock.class.inc.php` | 旧 DocBlock の読み取り |
 | `EvoElementPropertiesForm` | `manager/includes/element_properties_form.class.inc.php` | 編集画面の「プロパティ」タブ（`tab()`）・チャンクなどの識別子とバージョンの行（`render()`）・保存のフォームの読み取り（`fromPost()`）。「管理画面」の節 |
-| `EvoElementInstaller` | `manager/includes/element_installer.class.inc.php` | 要素を集めて（`catalog()`）、入れるかどうかの見立てを付け（`plan()`）、DB に登録・更新する（`install()`）。失敗は `EvoElementInstallException`。「インストーラー」の節 |
+| `EvoElementInstaller` | `manager/includes/element_installer.class.inc.php` | 要素を集めて（`catalog()`）、入れるかどうかの見立てを付け（`plan()`）、DB に登録・更新する（`install()`・`installInitial()`）。失敗は `EvoElementInstallException`。「インストーラー」の節 |
 
 `EvoJsonSchemaLite` が読むキーワードは `type`・`required`・`properties`・`additionalProperties`・`propertyNames`・`enum`・`pattern`・`minLength`・`maxLength`・`items`・`minItems`・`uniqueItems`・`$ref`（同じファイルの `#/$defs/名前` だけ）・`$defs`・`description`・`title`（`$schema`・`$comment` はメモとして許す）。スキーマに知らないキーワードがあれば、黙って飛ばさず `InvalidArgumentException` にする。スキーマにキーワードを足すときは、先にここへ足す。
 
 項目どうしの決まり（スキーマでは書けないもの）は `EvoElementManifest` が確かめる: 種類ごとに書けるキー、`list`・`list-multi` の `options` と `default`、`placeholder` は `string`・`textarea`・`integer` だけで、`default` と一緒には置けないこと、`list-multi` の `options` に空文字を置けないこと、`file` が manifest.json のあるディレクトリの中の実在するファイルであること。`EvoElementManifest::propertyErrors()` は、DB の `definitions` の 1 項目も同じ決まりで確かめる。
 
-CI の `Element manifest lint`（`.github/scripts/element-manifest-lint.php`）が、`assets/` の下の manifest.json を全部読んで確かめる（種類のディレクトリと `type` が合うか、識別子と `elementName` が重ならないか）。あわせて、検証のクラスの自己確認（正しい例が通り、壊れた例が落ちること）を走らせる。
+CI の `Element manifest lint`（`.github/scripts/element-manifest-lint.php`）が、`assets/` の下の manifest.json を全部読んで確かめる（種類のディレクトリと `type` が合うか、`install/` に置ける種類か、識別子と `elementName` が重ならないか）。あわせて、検証のクラスの自己確認（正しい例が通り、壊れた例が落ちること）を走らせる。
 
     php .github/scripts/element-manifest-lint.php
 
