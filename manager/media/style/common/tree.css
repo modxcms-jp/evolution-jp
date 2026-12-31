@@ -7,7 +7,7 @@
 @layer evo-components {
     div.treeframebody {
         padding: 8px;
-        background: var(--tree-bg, #f7f7f7);
+        background: var(--tree-bg-image,) var(--tree-bg, #f7f7f7);
         box-shadow: var(--tree-shadow, none);
     }
 
