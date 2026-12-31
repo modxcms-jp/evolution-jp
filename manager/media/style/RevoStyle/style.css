@@ -203,7 +203,8 @@
     --context-menu-item-color: #222;
 
     /* ツリー（common/tree.css） */
-    --tree-bg: var(--gray-100) url(../common/images/misc/subnav.png);
+    --tree-bg: var(--gray-100);
+    --tree-bg-image: url(../common/images/misc/subnav.png);
     --tree-shadow: inset -2px 2px 6px 0px rgba(0, 0, 0, 0.1);
     --tree-floater-border-color: var(--gray-400);
 

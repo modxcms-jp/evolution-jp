@@ -187,7 +187,8 @@
     --page-title-draft-bg: var(--color-draft-bg);
 
     /* ツリー（common/tree.css） */
-    --tree-bg: var(--color-tree-bg) url(../common/images/misc/subnav.png);
+    --tree-bg: var(--color-tree-bg);
+    --tree-bg-image: url(../common/images/misc/subnav.png);
     --tree-shadow: var(--shadow-inset);
     --tree-published-color: var(--color-tree-published);
     --tree-floater-border-color: var(--color-tree-border);

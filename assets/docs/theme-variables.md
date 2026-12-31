@@ -135,11 +135,12 @@
 
 ツリーの欄（`manager/frames/tree.php`・`nodes.php`）の見た目は、`manager/media/style/common/tree.css`（`@layer evo-components`）が描く。行の並び（`flex`）・高さ（22px）・字下げ（1 段 15px）も同じファイルで、`.tree-holder` を付けた箱の中のツリーに効く（エレメントツリー・ファイルブラウザのフォルダーツリーも同じ）。欄の余白・行の高さは全テーマ共通で、書体は管理画面の本文の書体（大きさは `--font-size-base`）を受け継ぐ。テーマは `:root` で下の変数の値を決め、ツリーの規則を書かない。
 
-行は、欄の幅いっぱいの角の丸い帯（VS Code のエクスプローラーと同じ形）。乗せた行と選んでいる行は帯に地を付け、キーで移った行（`:focus-visible`）は帯の内側に 1px の枠（`--button-focus-ring-color`）を付ける。開閉の印は CSS で描く細い山形で、開くと 90 度回る（右から左に書く言語では向きが逆）。子の入れ物の端に縦線を引く。帯・縦線・番号の既定値は、文字の色とテーマの色（`--color-primary`）を `color-mix()` で半透明にした色で、欄の地に重なる。地の暗いテーマでも、帯は地の色に少し色が付くだけなので、文字は読める。テーマが帯の地を決めるときは、名前と番号の文字の色との対比を、ふだん・乗せたとき・選んでいるときのどの地でも 4.5:1 以上に保つ。状態の色（`--tree-unpublished-color` など）も同じ比を保つ。地に画像を重ねるテーマ（RevoClassic・RevoStyle）では、`--tree-bg` の色でなく、画面に出た地の色で測る。
+行は、欄の幅いっぱいの角の丸い帯（VS Code のエクスプローラーと同じ形）。乗せた行と選んでいる行は帯に地を付け、キーで移った行（`:focus-visible`）は帯の内側に 1px の枠（`--button-focus-ring-color`）を付ける。開閉の印は CSS で描く細い山形で、開くと 90 度回る（右から左に書く言語では向きが逆）。子の入れ物の端に縦線を引く。帯・縦線・番号の既定値は、文字の色とテーマの色（`--color-primary`）を `color-mix()` で半透明にした色で、欄の地に重なる。地の暗いテーマでも、帯は地の色に少し色が付くだけなので、文字は読める。テーマが帯の地を決めるときは、名前と番号の文字の色との対比を、ふだん・乗せたとき・選んでいるときのどの地でも 4.5:1 以上に保つ。状態の色（`--tree-unpublished-color` など）も同じ比を保つ。地に画像を重ねるテーマ（RevoClassic・RevoStyle）では、`--tree-bg` の色でなく、画像（`--tree-bg-image`）を重ねて画面に出た地の色で測る。
 
 | 変数 | 意味 | 既定値（tree.css） |
 | --- | --- | --- |
-| `--tree-bg` / `--tree-shadow` | 欄（`div.treeframebody`）の地・影 | `#f7f7f7` / なし |
+| `--tree-bg` / `--tree-shadow` | 欄（`div.treeframebody`）の地・影。`--tree-bg` はファイルピッカーのフォルダーの欄も使う | `#f7f7f7` / なし |
+| `--tree-bg-image` | 欄の地に重ねる画像。相対の `url()` は変数を使う CSS（`common/tree.css`）の場所から決まるので、別の場所の CSS からは使わない | なし |
 | `--tree-pane-border` | 欄と本文の境目（`shell.css` の `#evoSidebar` の右の枠。帯をサイドバーの上に並べるときは、帯の右の枠も） | `3px solid #f7f7f7` |
 | `--tree-node-color` | 行の名前の文字の色。開閉の印も、この色（不透明度 0.7）で描く | `#000` |
 | `--tree-node-hover-bg` / `--tree-node-hover-color` / `--tree-node-radius` | 乗せた行の帯の地・名前の文字の色と、帯の角 | 文字の色を 5% に薄めた色 / `--tree-node-color` / `4px` |

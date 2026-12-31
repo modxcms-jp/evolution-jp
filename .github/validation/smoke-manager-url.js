@@ -129,8 +129,7 @@ async function checkManagerUrl(browser, check) {
         const failed = [];
         const oldUrls = [];
         const watch = res => {
-            // subnav.png は、ファイルピッカーの CSS が相対で指していて、名前を変えなくても 404 になる
-            if (res.status() >= 400 && !res.url().endsWith('/images/misc/subnav.png')) {
+            if (res.status() >= 400) {
                 failed.push(`${res.status()} ${res.url()}`);
             }
             if (res.url().startsWith(config.base + '/manager/') && !res.url().startsWith(config.base + '/manager/media/')) {
