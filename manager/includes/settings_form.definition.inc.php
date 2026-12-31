@@ -149,6 +149,22 @@ return [
                             return evo()->parseText(lang('base_url_message'), ['MODX_BASE_URL' => MODX_BASE_URL]);
                         },
                     ],
+                    [
+                        'key' => 'manager_url_name',
+                        'type' => 'text',
+                        'rule' => ['type' => 'manager_url_name', 'required' => true],
+                        'label' => lang('manager_url_name_title'),
+                        'desc' => static function () {
+                            $envName = getenv('MANAGER_URL_NAME');
+                            $html = '';
+                            if ($envName !== false) {
+                                $html .= '<span style="color:#c00;">'
+                                    . evo()->parseText(lang('manager_url_name_env'), ['name' => hsc($envName)])
+                                    . '</span><br />';
+                            }
+                            return $html . evo()->parseText(lang('manager_url_name_message'), ['MODX_BASE_URL' => hsc(MODX_BASE_URL)]);
+                        },
+                    ],
                 ],
             ],
             [

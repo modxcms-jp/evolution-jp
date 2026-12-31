@@ -306,8 +306,28 @@ class ConfigCheck {
         return db()->dbase;
     }
 
+    // 使えない名前は manager/ で開く。.env の値があればそちら、無ければシステム設定を確かめる
+    private function managerUrlWarning() {
+        require_once MODX_CORE_PATH . 'manager_url.inc.php';
+        $envName = EvoManagerUrl::envName();
+        $name = $envName ?? (string) config('manager_url_name');
+        if (EvoManagerUrl::isUsableName($name, MODX_BASE_PATH)) {
+            return '';
+        }
+        $key = $envName === null ? 'configcheck_manager_url_setting_msg' : 'configcheck_manager_url_env_msg';
+        return sprintf($this->_lang[$key], hsc_for_tpl($name));
+    }
+
     private function generateWarnings() {
         $warnings = [];
+
+        $managerUrl = $this->managerUrlWarning();
+        if ($managerUrl !== '') {
+            $warnings[] = [
+                'title' => 'configcheck_manager_url',
+                'message' => $managerUrl
+            ];
+        }
 
         if (!$this->checkAjaxSearch()) {
             $output = $this->_lang['configcheck_danger_ajaxsearch_msg'];

@@ -434,7 +434,7 @@ class EvoBackupManager
         if (!EvoDbTables::exists(EvoDbTables::name('system_settings'))) {
             return $keep;
         }
-        $keys = ['site_url', 'base_url', 'filemanager_path', 'rb_base_dir', 'fixed_site_url'];
+        $keys = ['site_url', 'base_url', 'filemanager_path', 'rb_base_dir', 'fixed_site_url', 'manager_url_name'];
         foreach ($keys as $key) {
             $value = db()->getValue(
                 'setting_value',
@@ -476,12 +476,14 @@ class EvoBackupManager
         }
 
         // 取り込み先の値に戻す。ダンプに行が無くても戻し、取り込み先に無ければ消す
-        db()->delete('[+prefix+]system_settings', "setting_name='fixed_site_url'");
-        if (isset($keep['fixed_site_url'])) {
-            db()->insert(
-                db()->escape(['setting_name' => 'fixed_site_url', 'setting_value' => $keep['fixed_site_url']]),
-                '[+prefix+]system_settings'
-            );
+        foreach (['fixed_site_url', 'manager_url_name'] as $key) {
+            db()->delete('[+prefix+]system_settings', sprintf("setting_name='%s'", $key));
+            if (isset($keep[$key])) {
+                db()->insert(
+                    db()->escape(['setting_name' => $key, 'setting_value' => $keep[$key]]),
+                    '[+prefix+]system_settings'
+                );
+            }
         }
     }
 }
