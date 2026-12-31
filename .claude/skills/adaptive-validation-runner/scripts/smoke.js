@@ -205,6 +205,9 @@ function check(name, ok, detail = '') {
             await limitedSave(99955, 'smoke to', { parent: 0, published: 0 });
             await limitedSave(99955, 'changed to', { parent: 0, published: 0 });
             limited.closed = sql(`SELECT CONCAT(pagetitle,':',published,':',editedby) FROM ${contentTable} WHERE id=99955`);
+            // 公開中のものを非公開にする保存が、エイリアスの重なりで差し戻されても、編集画面に戻れる
+            await limitedSave(99954, 'rejected', { published: 0, alias: 'smoke-others' });
+            limited.rejected = await limitedOpens('index.php?a=27&id=99954');
             // 移動: 開けないものが混じると全体を断る。自分が編集したものと公開中のものは移せる
             await limitedPost('index.php?a=52', { id: '99953,99952', new_parent: 99955 });
             limited.movedTogether = limitedState();
@@ -217,7 +220,7 @@ function check(name, ok, detail = '') {
         const limitedSaved = '99952:99951:smoke others 99953:99951:changed own 99954:99951:smoke public';
         check('未公開のリソース: 見る権限の無い利用者は、ほかの人が最後に編集したものを表示も編集もできず、保存も移動も複製も、下書きの保存や採用もできない。自分が編集したものと公開中のものはできる',
             limited.othersForm === 0 && limited.ownForm === 1 && limited.views === 'false,true,true' && limited.saved === limitedSaved && limited.movedTogether === limitedSaved
-            && limited.copiedOthers === '0' && limited.copiedOwn === '1' && limited.copyOpens && limited.closed === `changed to:0:${limitedId}`
+            && limited.copiedOthers === '0' && limited.copiedOwn === '1' && limited.copyOpens && limited.closed === `changed to:0:${limitedId}` && limited.rejected
             && limited.draftForms === 'false,false,true,true' && limited.drafts === '99953:draft' && limited.editor === `0:1,0:${limitedId}`
             && limited.newForms === 'false,true,true'
             && limited.adopted === '99952:standby 99952:99951:smoke others 99953:99951:draft own 99954:99951:smoke public'
