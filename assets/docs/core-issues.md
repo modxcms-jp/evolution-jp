@@ -212,7 +212,7 @@
 - **改善案**: モジュールの定義にも `timestamps` を付け、`copy_fields` から `createdon`・`editedon` を外し、`save_module.processor.php` の日時を `stampFields()` に替える。インストーラーの新しい行も同じメソッドを通す。編集画面の行は `EvoElementPropertiesForm::render()` が出すようになる。モジュール管理（a=106）とメニューの並び（`editedon DESC`）はそのまま使える
 - **関連 Issue**: #2091
 
-## システム設定の「ベースURL」（base_url）が実行時に使われない
+## システム設定の「ベースURL」（base_url）が実行時に使われない [解決済] 2027-01-01（#2653）
 
 - **発見日**: 2026-12-22
 - **発見元**: CLI のアップデートで .htaccess を置けるようにする ExecPlan（`.agent/plans/archive/2026-12-22-cli-base-url.md`、#2353）の、CLI から通る道の洗い出し
