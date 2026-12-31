@@ -358,6 +358,18 @@ final class EvoSetup
                         $entry['notes'][] = sprintf(lang('element_trash_skipped'), $restore['name'], $restore['skipped']);
                     }
                 }
+                // 親より先に入れる。初期データで失敗したら親も入れないので、流し直せば親は new のままで、両方が入る
+                foreach ($item['status'] === 'new' ? $item['initial'] : [] as $initial) {
+                    $initialItem = $this->installInitial($installer, $initial);
+                    if ($initialItem === null) {
+                        continue;
+                    }
+                    $initialItems[$initial->type()][] = $initialItem;
+                    if ($initialItem['status'] === 'failed') {
+                        $failures += 1;
+                        break 2;
+                    }
+                }
                 $result = $this->installOne($item['key'], $entry, static function () use ($installer, $item, $restore): array {
                     return $installer->install($item['manifest'], $item['options'], $restore['id'] ?? 0);
                 });
@@ -365,17 +377,6 @@ final class EvoSetup
                 if ($result['status'] === 'failed') {
                     $failures += 1;
                     break;
-                }
-                if ($result['status'] !== 'installed') {
-                    continue;
-                }
-                foreach ($item['initial'] as $initial) {
-                    $initialItem = $this->installInitial($installer, $initial);
-                    if ($initialItem === null) {
-                        continue;
-                    }
-                    $initialItems[$initial->type()][] = $initialItem;
-                    $failures += $initialItem['status'] === 'failed' ? 1 : 0;
                 }
             }
             $data['types'][$type] = ['skipped' => $types[$type]['skipped'] ?? [], 'items' => $items];
@@ -390,7 +391,7 @@ final class EvoSetup
     }
 
     /**
-     * 新しく入れた要素の初期データを 1 つ入れて、結果の項目を返す。同じ名前の要素がサイトにあって何もしなかったときは null
+     * 新しく入れる要素の初期データを 1 つ入れて、結果の項目を返す。同じ名前の要素がサイトにあって何もしなかったときは null
      */
     private function installInitial(EvoElementInstaller $installer, EvoElementManifest $manifest): ?array
     {
