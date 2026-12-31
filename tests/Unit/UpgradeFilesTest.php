@@ -162,6 +162,20 @@ final class UpgradeFilesTest extends TestCase
         $this->assertFileExists($this->dir . '/pkg/manager/new.php');
     }
 
+    public function testMoveDirIsRecordedBeforeTheMove(): void
+    {
+        $this->put('site/manager/old.php', 'old');
+        $journal = [];
+        try {
+            EvoUpgradeFiles::moveDir($this->dir . '/site/manager', $this->dir . '/missing/manager', $journal);
+            $this->fail('expected a failure');
+        } catch (PHPUnit\Framework\Error\Warning $e) {
+            $this->assertSame('dir_moved', $journal[0]['op']);
+        }
+        $this->assertSame([], EvoUpgradeFiles::rollback($journal));
+        $this->assertFileExists($this->dir . '/site/manager/old.php');
+    }
+
     public function testRollbackAfterAHalfDoneSwapOnlyUndoesWhatHappened(): void
     {
         $this->put('site/manager/old.php', 'old');
@@ -301,7 +315,7 @@ final class UpgradeFilesTest extends TestCase
         $this->put("up/20261219-101501-{$token}/backup/manager/x.php");
         $this->put('up/other-dir/a.txt');
         $this->put('up/.lock');
-        $this->assertSame([$this->dir . "/up/20261219-101500-{$token}"], EvoUpgradeFiles::staleWorkdirs($this->dir . '/up'));
+        $this->assertSame([$this->dir . "/up/20261219-101500-{$token}"], EvoUpgradeFiles::workdirs($this->dir . '/up', false));
     }
 
     public function testPutFileLeavesALinkWhoseContentIsTheSame(): void

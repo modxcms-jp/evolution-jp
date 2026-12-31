@@ -138,6 +138,74 @@ final class SystemUpgradeTest extends TestCase
         }
     }
 
+    /** 展開した配布物に install/ も置き、差し替えの直前まで進めたオブジェクトを返す */
+    private function readyToSwap(): EvoSystemUpgrade
+    {
+        $upgrade = $this->extracted();
+        $this->put('site/temp/upgrade/work/package/install/index.php', 'new');
+        $upgrade->prepare();
+        $upgrade->openBackup();
+        return $upgrade;
+    }
+
+    private function swap(EvoSystemUpgrade $upgrade, bool $placeInstall): void
+    {
+        $upgrade->swap(static function () {
+        }, $placeInstall);
+    }
+
+    public function testSwapPlacesInstallOnlyWhenAsked(): void
+    {
+        $upgrade = $this->readyToSwap();
+        $this->swap($upgrade, false);
+        $this->assertDirectoryDoesNotExist($this->dir . '/site/install');
+        $upgrade->rollback();
+
+        $this->swap($upgrade, true);
+        $this->assertFileExists($this->dir . '/site/install/index.php');
+    }
+
+    public function testRollbackRemovesThePlacedInstall(): void
+    {
+        $upgrade = $this->readyToSwap();
+        $files = function (): array {
+            return array_filter($this->snapshot(), function (string $path): bool {
+                return strpos($path, '/site/temp/') === false;
+            }, ARRAY_FILTER_USE_KEY);
+        };
+        $before = $files();
+        $this->swap($upgrade, true);
+        $this->assertNotSame($before, $files());
+
+        $this->assertSame([], $upgrade->rollback());
+        clearstatcache();
+        $this->assertSame($before, $files());
+    }
+
+    public function testRemoveOldBackupsKeepsTheCurrentOne(): void
+    {
+        $root = 'site/temp/upgrade/';
+        $old = '20270101-101500-' . str_repeat('a', 32);
+        $this->put("{$root}{$old}/backup/manager/index.php", 'old');
+        $this->put("{$root}mine/backup/index.php", 'mine');
+        mkdir($this->dir . '/site/manager');
+        mkdir($this->dir . '/site/assets');
+        $this->put('a.zip', 'zip');
+        $upgrade = new EvoSystemUpgrade($this->dir . '/site/');
+        $upgrade->checkSite();
+        $upgrade->lock();
+        $upgrade->useZip($this->dir . '/a.zip');
+        $upgrade->fetch(static function () {
+        });
+        $upgrade->openBackup();
+        $this->assertFileExists($this->dir . "/{$root}{$old}/backup/manager/index.php");
+
+        $upgrade->removeOldBackups();
+        $this->assertDirectoryDoesNotExist($this->dir . "/{$root}{$old}");
+        $this->assertDirectoryExists($this->dir . "/{$root}mine");
+        $this->assertDirectoryExists($upgrade->workDir() . '/backup');
+    }
+
     private function lockReason(): string
     {
         $upgrade = new EvoSystemUpgrade($this->dir . '/site/');

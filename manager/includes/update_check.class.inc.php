@@ -8,7 +8,7 @@ require_once __DIR__ . '/release_source.class.inc.php';
  */
 final class EvoUpdateCheck
 {
-    /** .env か extra.config.php の putenv() で指定する。値は off か check（指定が無ければ check） */
+    /** .env か extra.config.php の putenv() で指定する。値は off・check・apply（指定が無ければ check） */
     public const SETTING = 'ONLINE_UPDATE';
 
     /** 利用者がダッシュボードで閉じた知らせのタグ（, 区切り）を持つ、個人の設定（user_settings）の名前 */
@@ -42,17 +42,23 @@ final class EvoUpdateCheck
         };
     }
 
-    /** @return string off・check・invalid */
+    /** @return string off（使わない）・check（知らせと診断）・apply（画面からのアップデートも）・invalid（使えない値） */
     public static function mode(): string
     {
         $value = env(self::SETTING, 'check');
-        return $value === 'off' || $value === 'check' ? $value : 'invalid';
+        return in_array($value, ['off', 'check', 'apply'], true) ? $value : 'invalid';
+    }
+
+    /** 知らせと診断を使うか */
+    public static function enabled(): bool
+    {
+        return in_array(self::mode(), ['check', 'apply'], true);
     }
 
     /** 今、取りに行く時か */
     public function due(int $now): bool
     {
-        return self::mode() === 'check' && self::expired($this->read(), $now);
+        return self::enabled() && self::expired($this->read(), $now);
     }
 
     /**
@@ -65,9 +71,8 @@ final class EvoUpdateCheck
      */
     public function run(int $now, bool $force = false, ?callable $fetch = null): array
     {
-        $mode = self::mode();
-        if ($mode !== 'check') {
-            return self::result($mode);
+        if (!self::enabled()) {
+            return self::result(self::mode());
         }
         // 書けないときの警告で画面を止めず、理由を結果として返す
         $lock = @fopen($this->lockFile, 'c');
@@ -96,7 +101,7 @@ final class EvoUpdateCheck
      */
     public function notice(string $current, string $closed = ''): array
     {
-        $releases = self::mode() === 'check' ? $this->read()['releases'] : [];
+        $releases = self::enabled() ? $this->read()['releases'] : [];
         $same = EvoReleaseSource::pick($releases, $current);
         $other = EvoReleaseSource::newestOfOtherSeries($releases, $current);
         $closed = explode(',', $closed);

@@ -138,7 +138,7 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | 未適用のマイグレーションだけを流す | `(new EvoMigrator())->run()` | 残りの手順（表の作成・イベント名・要素など）は行わない。サイトを上げるときは `upgrade()` を使う |
 | GitHub のリリースを取得して、取るものを選ぶ | `EvoReleaseSource::releases()`・`pick()`・`newestOfOtherSeries()`・`get()` | 系列の判定もここ（`series()`）。失敗は `RuntimeException` |
 | 新しいバージョンがあるか | `(new EvoUpdateCheck())->notice(EvoMigrator::codeVersion())` | 記録を読むだけで通信しない。取りに行くのは `run()`（`ONLINE_UPDATE` と間隔に従う） |
-| 本体のファイルを新しいバージョンに差し替える（検証・巻き戻しを含む） | `EvoSystemUpgrade` | 呼ぶ順は docblock。出力しない。DB のアップデートは含まず、差し替えのあとに別のプロセスで行う（`online-update.md` の「処理のクラス」） |
+| 本体のファイルを新しいバージョンに差し替える（検証・巻き戻しを含む） | `EvoSystemUpgrade` | 呼ぶ順は docblock。出力しない。DB のアップデートは含まず、差し替えのあとに別のプロセスか次のリクエストで行う（`online-update.md` の「処理のクラス」） |
 | 差し替えずに、何が変わるか・リンクや書き込みで止まるかを調べる | `EvoSystemUpgrade::inspect()` | `prepare()` と違い、何も書かない |
 | DB のアップデートが途中で止まる条件を調べる | `EvoUpgradeDbCheck::problems()` | 何も変えない。当たった問題を順に返し、文は呼ぶ側が作る |
 | アップデートのファイル操作（zip の項目の検査・上書き・巻き戻しなど） | `EvoUpgradeFiles` | 差し替えのあとも使えるよう、本体のほかのコードに頼らない。ふだんのファイルの削除は下の「ファイルを消す」 |

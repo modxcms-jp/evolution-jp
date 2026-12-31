@@ -1,6 +1,6 @@
 <?php
 /**
- * アップデート診断（a=311）。診断は、ボタンを押したときに JS が a=312 へ依頼する（media/script/update-diagnosis.js）
+ * アップデート診断（a=311）。ボタンを押したときに、JS が診断を a=312 へ、アップデートを a=313 へ依頼する（media/script/update-diagnosis.js）
  */
 if (!isset($modx) || !evo()->isLoggedin()) {
     exit;

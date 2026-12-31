@@ -149,6 +149,7 @@ $GLOBALS['action_list'] = [
     '310' => 'Check for a new version',
     '311' => 'Viewing the update diagnosis',
     '312' => 'Running the update diagnosis',
+    '313' => 'Updating the site from the manager',
 
     '200' => 'Viewing phpInfo()',
     '201' => 'Viewing style guide',

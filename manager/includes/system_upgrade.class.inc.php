@@ -58,6 +58,7 @@ final class EvoUpgradeStop extends EvoUpgradeFailure
  * system:upgrade の手順。1 回のアップデートの状態（作業用のディレクトリ・ジャーナル・新旧のバージョン）を持つ。
  * checkSite() → lock() → chooseRelease() か useZip() → fetch() → extract() → prepare() → openBackup() → swap() の順に呼ぶ。
  * 差し替えずに調べるだけなら、prepare() の代わりに inspect() を呼ぶ（画面の「アップデート診断」）。
+ * 画面から差し替えるときは、fetch() のあとに checkWebServer() も呼ぶ。
  * 失敗は例外で返し、出力・入力・終了はしない。差し替えの途中で終わったときに戻すのは、呼ぶ側が state() を見て行う。
  * extract()・prepare()・swap() は chmod()・scandir() の戻り値を見ないので、呼ぶ側が警告を例外に変えてから呼ぶ
  */
@@ -173,7 +174,7 @@ final class EvoSystemUpgrade
         }
 
         // 前の実行が、確認の問い合わせの途中などで残した作業用のディレクトリを消す（backup/ のあるものには触れない）
-        foreach (EvoUpgradeFiles::staleWorkdirs($this->root) as $stale) {
+        foreach (EvoUpgradeFiles::workdirs($this->root, false) as $stale) {
             EvoUpgradeFiles::removeTree($stale);
         }
         $this->currentVersion = EvoMigrator::codeVersion();
@@ -256,6 +257,25 @@ final class EvoSystemUpgrade
         $beforeDownload();
         EvoReleaseSource::get($this->source, $zipFile);
         return ['verified' => self::verifyDigest($zipFile, $this->digest)];
+    }
+
+    /**
+     * 画面から差し替えられるサーバーかを確かめる。$script は、動いている PHP の入口（SCRIPT_FILENAME）
+     */
+    public function checkWebServer(string $script): void
+    {
+        // OPcache を空にできないと、差し替えたあとも古いコードが動くことがある
+        $allowed = (string) ini_get('opcache.restrict_api');
+        if (
+            filter_var(ini_get('opcache.enable'), FILTER_VALIDATE_BOOLEAN)
+            && (!function_exists('opcache_reset') || strncmp($script, $allowed, strlen($allowed)) !== 0)
+        ) {
+            throw new EvoUpgradeStop('OPcache is enabled, but opcache_reset() is not available.', 'unsupported', ['need' => 'opcache_reset']);
+        }
+        // 作業用のディレクトリの持ち主は、今の PHP のユーザー。manager/ と違うと、差し替えたものを FTP で直せなくなる
+        if (fileowner($this->workDir) !== fileowner($this->base . 'manager')) {
+            throw new EvoUpgradeStop('PHP does not run as the owner of manager/.', 'unsupported', ['need' => 'owner']);
+        }
     }
 
     /**
@@ -553,8 +573,10 @@ final class EvoSystemUpgrade
     /**
      * ファイルを差し替える。$progress は、区切りごとに結果の文を渡して呼ぶ。
      * 失敗は例外で返すので、呼ぶ側が rollback() で戻す。差し替えのあとは古い manager/ のクラスを読み込まない
+     *
+     * @param bool $placeInstall install/ の無いサイトに、配布物の install/ を置く（DB のアップデートを install/ で行う、画面からのアップデート）
      */
-    public function swap(callable $progress): void
+    public function swap(callable $progress, bool $placeInstall = false): void
     {
         $this->state = 'swapping';
         $progress('Replacing the files. Do not stop the command until it finishes.');
@@ -569,6 +591,8 @@ final class EvoSystemUpgrade
             EvoUpgradeFiles::moveDir($base . 'install', $backupDir . '/install', $this->journal);
             EvoUpgradeFiles::moveDir($packageDir . '/install', $base . 'install', $this->journal);
             $progress('Replaced install/');
+        } elseif ($placeInstall) {
+            EvoUpgradeFiles::moveDir($packageDir . '/install', $base . 'install', $this->journal);
         }
 
         $rootWritten = 0;
@@ -604,6 +628,16 @@ final class EvoSystemUpgrade
     {
         @unlink($this->workDir . '/package.zip');
         EvoUpgradeFiles::removeTree($this->packageDir());
+    }
+
+    /** 前のアップデートが残した控えを消し、今回のものだけを残す。新しい控えがそろう、差し替えのあとに呼ぶ */
+    public function removeOldBackups(): void
+    {
+        foreach (EvoUpgradeFiles::workdirs($this->root, true) as $dir) {
+            if ($dir !== $this->workDir) {
+                EvoUpgradeFiles::removeTree($dir);
+            }
+        }
     }
 
     public function state(): string

@@ -202,10 +202,10 @@ final class EvoUpgradeFiles
     }
 
     /**
-     * temp/upgrade/ の下の、前の実行が残した作業用のディレクトリ（名前が 日時-32 桁 で、backup/ が無いもの）。
-     * backup/ があるものは、差し替えに進んだ実行のものなので含めない
+     * temp/upgrade/ の下の、作業用のディレクトリ（名前が 日時-32 桁）。
+     * $withBackup が false なら、差し替えに進まずに終わったもの（backup/ が無い）、true なら、差し替えの控え（backup/）があるもの
      */
-    public static function staleWorkdirs($root)
+    public static function workdirs($root, bool $withBackup)
     {
         $root = rtrim($root, '/');
         $result = [];
@@ -213,7 +213,7 @@ final class EvoUpgradeFiles
             if (preg_match('/^[0-9]{8}-[0-9]{6}-[0-9a-f]{32}$/', $name)
                 && is_dir($root . '/' . $name)
                 && !is_link($root . '/' . $name)
-                && !file_exists($root . '/' . $name . '/backup')) {
+                && file_exists($root . '/' . $name . '/backup') === $withBackup) {
                 $result[] = $root . '/' . $name;
             }
         }
@@ -263,17 +263,17 @@ final class EvoUpgradeFiles
     }
 
     /**
-     * ディレクトリを rename() で移し、成功したあとにジャーナルへ記録する
+     * ディレクトリを rename() で移す。移した直後に終わっても戻せるように、ジャーナルへの記録は移す前に行う
      */
     public static function moveDir($from, $to, array &$journal)
     {
         if (!is_dir($from)) {
             throw new RuntimeException("Not a directory: {$from}");
         }
+        $journal[] = ['op' => 'dir_moved', 'from' => $from, 'to' => $to];
         if (!rename($from, $to)) {
             throw new RuntimeException("Cannot move {$from} to {$to}");
         }
-        $journal[] = ['op' => 'dir_moved', 'from' => $from, 'to' => $to];
     }
 
     /**

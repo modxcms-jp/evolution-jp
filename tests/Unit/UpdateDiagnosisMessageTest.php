@@ -10,8 +10,8 @@ final class UpdateDiagnosisMessageTest extends TestCase
 {
     private const PREFIX = 'update_diagnosis_reason_';
 
-    /** 画面の理由の種類（次にすることで分ける）。download と unexpected は、診断の窓口が段で決める */
-    private const REASONS = ['setting', 'busy', 'download', 'php_version', 'disk_space', 'permission', 'link', 'unsupported', 'unexpected'];
+    /** 画面の理由の種類（次にすることで分ける）。download・unexpected・rolled_back は、窓口が段で決める */
+    private const REASONS = ['setting', 'busy', 'download', 'php_version', 'disk_space', 'permission', 'link', 'unsupported', 'unexpected', 'rolled_back'];
 
     private static function source(string $file): string
     {
@@ -73,6 +73,18 @@ final class UpdateDiagnosisMessageTest extends TestCase
 
         $this->assertContains('permission', $reasons);
         $this->assertSame([], array_values(array_diff($reasons, self::REASONS)));
+    }
+
+    /** @dataProvider languageProvider */
+    public function testEveryNeedHasAMessage(string $language): void
+    {
+        $lang = include __DIR__ . "/../../manager/includes/lang/{$language}.php";
+        preg_match_all("/'need' => '([a-z_]+)'/", self::source('includes/system_upgrade.class.inc.php'), $needs);
+
+        $this->assertContains('owner', $needs[1]);
+        foreach ($needs[1] as $need) {
+            $this->assertArrayHasKey("update_diagnosis_need_{$need}", $lang);
+        }
     }
 
     public static function languageProvider(): array

@@ -659,7 +659,8 @@ switch (manager()->action) {
         include_once($action_path . 'tool/update_diagnosis.static.php');
         break;
     case 312: // update diagnosis: run (JSON)
-        include_once($prc_path . 'diagnose_update.processor.php');
+    case 313: // update diagnosis: replace the files (JSON)
+        include_once($prc_path . 'online_update.processor.php');
         break;
     case 94: // get the duplicate processor
         include_once($prc_path . 'document/duplicate_content.processor.php');
@@ -743,6 +744,7 @@ switch (manager()->action) {
     case 152: // api_token.processor.php がトークンの ID と名前つきで書く
     case 155: // 変えたときだけ、document_revision.processor.php が ID つきで書く
     case 310: // 新しいバージョンの確認。人の操作ではなく、ダッシュボードが呼ぶ
+    case 313: // 差し替えのあとは書けないので、online_update.processor.php が先に書く
         break;
     default:
         if (!$isRawSystemLogRequest) {
