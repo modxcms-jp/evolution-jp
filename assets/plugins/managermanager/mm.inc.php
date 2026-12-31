@@ -2,7 +2,7 @@
 
 /**
  * ManagerManager plugin
- * @version 0.4.1 (2012-11-14)
+ * @version 0.4.2
  *
  * @for MODX Evolution 1.0.x
  *
@@ -23,6 +23,15 @@
 
 class MANAGERMANAGER
 {
+    /** サイトの自作のウィジェットを置くフォルダー。配布物は置かない（assets/docs/file-storage.md の「サイトの自作のファイル」） */
+    private const SITE_WIDGETS = 'assets/app/managermanager/widgets/';
+
+    /** 廃止したウィジェット。更新したサイトにはファイルが残る。同じ名前の、何もしない関数が utilities.inc.php にある */
+    private const REMOVED_WIDGETS = ['ddgmap'];
+
+    /** 名前の重なったウィジェットのログを 1 回の要求で 1 件にするための控え */
+    private static $duplicated = [];
+
     /** 入口の守りのログを 1 回の要求でプラグインごとに 1 件にするための控え（run() はイベントごとに呼ばれる） */
     private static $refused = [];
 
@@ -48,38 +57,16 @@ class MANAGERMANAGER
             return;
         }
         extract(event()->params);
-        $mm_version = '0.4.1';
+        $mm_version = '0.4.2';
 
         $pluginDir = MODX_BASE_PATH . 'assets/plugins/managermanager/';
 
         //Include Utilites
         include_once($pluginDir . 'utilities.inc.php');
 
-        // When loading widgets, ignore folders / files beginning with these chars
-        $ignore_first_chars = ['.', '_', '!'];
-
-        // Removed widgets. Their files may remain after an upgrade, so skip them.
-        // The no-op functions are defined in utilities.inc.php.
-        $removed_widgets = ['ddgmap'];
-
-        // Include widgets
-        // We look for a PHP file with the same name as the directory - e.g.
-        // /widgets/widgetname/widgetname.php
-        $widget_dir = $pluginDir . 'widgets';
-        if ($handle = opendir($widget_dir)) {
-            while (($file = readdir($handle)) !== false) {
-                if ($file === '..') {
-                    continue;
-                }
-                if (in_array($file, $removed_widgets, true)) {
-                    continue;
-                }
-                if (in_array(substr($file, 0, 1), $ignore_first_chars) || !is_dir($widget_dir . '/' . $file)) {
-                    continue;
-                }
-                include_once sprintf('%s/%s/%s.php', $widget_dir, $file, $file);
-            }
-            closedir($handle);
+        // ウィジェットのファイルは、run() の変数が見えるところで読む
+        foreach ($this->widgetFiles($pluginDir . 'widgets/') as $widget_file) {
+            include_once $widget_file;
         }
 
         // Set variables
@@ -282,6 +269,47 @@ class MANAGERMANAGER
 
                 break;
         } // end switch
+    }
+
+    /**
+     * 読み込むウィジェットのファイル（<フォルダー>/<名前>/<名前>.php）。同梱のフォルダー、サイトのフォルダーの順。
+     * 同梱（廃止したものを含む）と同じ名前のサイトのウィジェットは、関数の名前がぶつかるので読まず、ログで知らせる
+     *
+     * @return string[]
+     */
+    private function widgetFiles(string $bundledDir): array
+    {
+        $files = [];
+        foreach ([$bundledDir, MODX_BASE_PATH . self::SITE_WIDGETS] as $dir) {
+            foreach (is_dir($dir) ? scandir($dir) : [] as $name) {
+                if (in_array($name[0], ['.', '_', '!'], true) || !is_dir($dir . $name)) {
+                    continue;
+                }
+                if (isset($files[$name]) || in_array($name, self::REMOVED_WIDGETS, true)) {
+                    if ($dir !== $bundledDir) {
+                        $this->warnDuplicatedWidget($name);
+                    }
+                    continue;
+                }
+                $files[$name] = "{$dir}{$name}/{$name}.php";
+            }
+        }
+        return array_values($files);
+    }
+
+    private function warnDuplicatedWidget(string $name): void
+    {
+        if (isset(self::$duplicated[$name])) {
+            return;
+        }
+        self::$duplicated[$name] = true;
+        evo()->logEvent(
+            0,
+            2,
+            '同じ名前のウィジェットが ManagerManager にあるので、assets/app/ のウィジェットを読み込みません。assets/plugins/managermanager/widgets/ から移したものなら、前のフォルダーを消してください。別のものなら、フォルダーと関数の名前を変えてください。',
+            'ManagerManager',
+            ['widget' => $name, 'path' => self::SITE_WIDGETS . $name]
+        );
     }
 
     function make_changes($chunk)

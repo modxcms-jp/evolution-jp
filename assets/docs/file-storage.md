@@ -26,11 +26,23 @@
 
 ## assets/ に置くコードと素材
 
-スニペット・プラグイン・モジュール・テンプレートなどの PHP・定義（manifest.json）・HTML の元と、ブラウザーが取りに来る CSS・JS・画像は、分けずに `assets/<種類>/<名前>/` に一緒に置く。PHP を `manager/` の下へ移すことはしない。レンタルサーバーではサイトの全部が公開フォルダーに入り、移しても URL で開けることは変わらないため。場所で隠すのではなく、URL で直接開かれても困らない形で置く。
+スニペット・プラグイン・モジュール・テンプレートなどの PHP・定義（manifest.json）・HTML の元と、ブラウザーが取りに来る CSS・JS・画像は、分けずに `assets/<種類>/<名前>/` に一緒に置く。登録のときだけ読む初期データは、その中の `install/` に置く（`element-manifest.md` の「初期データ（install/）」）。PHP を `manager/` の下へ移すことはしない。レンタルサーバーではサイトの全部が公開フォルダーに入り、移しても URL で開けることは変わらないため。場所で隠すのではなく、URL で直接開かれても困らない形で置く。
 
 - PHP は、直接開かれても処理を始めない。クラスや関数の定義だけにするか、`MODX_BASE_PATH` が定義されていなければ終わる。CMS を通さずに開くための入口（`assets/plugins/tinymce7/link-list.php` など）は、自分で CMS を読み込み、権限を確かめる
 - PHP でないファイル（manifest.json・HTML・`.tpl`・`.md`）は、中身がそのまま表示される。読まれてよいことだけを書く（決まり 5）
 - 同梱の要素のフォルダーは、アップデートで上書きされる。サイトが作るファイルは、その外に置く
+
+### サイトの自作のファイル（assets/app/）
+
+同梱の要素に足す自作のファイルは、`assets/app/<要素のフォルダー名>/` に置く。配布物はここに何も置かず、アップデートでもここのファイルを変えない。フォルダーは、使うサイトが作る。今これを読む要素は ManagerManager だけ。
+
+| 置くもの | 場所 | 読まれ方 |
+| --- | --- | --- |
+| ManagerManager の自作のウィジェット | `assets/app/managermanager/widgets/<名前>/<名前>.php` | 置くだけで読まれる。同梱と同じ名前（フォルダー名）のものは読まず、システムログに警告を残す |
+| ManagerManager のルール（外部ファイル） | `assets/app/managermanager/mm_rules.inc.php` | プラグインのプロパティ「Configuration Chunk」に、このパスを入れる |
+
+- PHP には、直接開かれたときに終わる行（`if (!defined('MODX_BASE_PATH')) exit;`）を書く。上の「assets/ に置くコードと素材」の決まりは、ここのファイルにも当てはまる
+- 今までの場所（`assets/plugins/managermanager/widgets/` の自作のウィジェット、`assets/plugins/managermanager/mm_rules.inc.php`）も読む。自動では移さない。ウィジェットを移したら、前のフォルダーを消す（残っていると、前のフォルダーのほうが読まれる）
 
 ## `.env` と「.」で始まるファイル
 
