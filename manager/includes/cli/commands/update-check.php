@@ -35,7 +35,7 @@ if ($result['state'] === 'off') {
     cli_usage('The update check is turned off (ONLINE_UPDATE=off).');
 }
 if ($result['state'] === 'invalid') {
-    cli_usage('Unknown value of ONLINE_UPDATE: ' . getenv(EvoUpdateCheck::SETTING) . ' (use off or check).');
+    cli_usage('Unknown value of ONLINE_UPDATE: ' . getenv(EvoUpdateCheck::SETTING) . ' (use off, check or apply).');
 }
 if ($result['state'] === 'busy') {
     cli_usage('Another update check is running.');

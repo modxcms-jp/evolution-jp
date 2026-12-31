@@ -3,15 +3,15 @@
 use PHPUnit\Framework\TestCase;
 
 /**
- * アップデート診断（#2532）の理由の種類と、言語ファイルの文の対応。
+ * システムアップデート（#2532）の理由の種類と、言語ファイルの文の対応。
  * 画面は種類から言語キーを作るので、片方だけを足すと文が出ない
  */
-final class UpdateDiagnosisMessageTest extends TestCase
+final class SystemUpdateMessageTest extends TestCase
 {
-    private const PREFIX = 'update_diagnosis_reason_';
+    private const PREFIX = 'system_update_reason_';
 
-    /** 画面の理由の種類（次にすることで分ける）。download と unexpected は、診断の窓口が段で決める */
-    private const REASONS = ['setting', 'busy', 'download', 'php_version', 'disk_space', 'permission', 'link', 'unsupported', 'unexpected'];
+    /** 画面の理由の種類（次にすることで分ける）。download・unexpected・rolled_back は、窓口が段で決める */
+    private const REASONS = ['setting', 'busy', 'download', 'php_version', 'disk_space', 'permission', 'link', 'unsupported', 'unexpected', 'rolled_back'];
 
     private static function source(string $file): string
     {
@@ -73,6 +73,31 @@ final class UpdateDiagnosisMessageTest extends TestCase
 
         $this->assertContains('permission', $reasons);
         $this->assertSame([], array_values(array_diff($reasons, self::REASONS)));
+    }
+
+    /** @dataProvider languageProvider */
+    public function testEveryNeedHasAMessage(string $language): void
+    {
+        $lang = include __DIR__ . "/../../manager/includes/lang/{$language}.php";
+        preg_match_all("/'need' => '([a-z_]+)'/", self::source('includes/system_upgrade.class.inc.php'), $needs);
+
+        $this->assertContains('owner', $needs[1]);
+        foreach ($needs[1] as $need) {
+            $this->assertArrayHasKey("system_update_need_{$need}", $lang);
+        }
+    }
+
+    /** 手で戻す手順の {…} は、窓口が値を入れる。片方だけを変えると、値の無い手順がサイトに残る */
+    public function testRecoveryPlaceholdersAreFilled(): void
+    {
+        preg_match_all('/\{[^}\s]+\}/u', self::source('includes/setup/update_recovery.txt'), $used);
+        preg_match_all("/'(\{[^}\s]+\})' =>/u", self::source('processors/system_update.processor.php'), $filled);
+        $used = array_values(array_unique($used[0]));
+        sort($used);
+        sort($filled[1]);
+
+        $this->assertNotSame([], $used);
+        $this->assertSame($used, $filled[1]);
     }
 
     public static function languageProvider(): array
