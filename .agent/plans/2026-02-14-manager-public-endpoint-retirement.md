@@ -98,4 +98,4 @@
 
 - `.agent/plans/archive/2026-12-30-rest-api-foundation-security.md`
 - `.agent/plans/archive/2026-12-30-headless-read-api.md`
-- `.agent/plans/2026-02-14-manager-write-api.md`
+- `.agent/plans/archive/2026-12-31-manager-write-api.md`

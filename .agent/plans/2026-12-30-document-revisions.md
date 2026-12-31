@@ -327,5 +327,5 @@ M1 は動きを変えないので、PR を戻せば元に戻る。M2 の表は `
 
 - 同梱のライブラリ: jsdiff（npm の `diff`）10.0.1、BSD-3-Clause。UMD の `dist/diff.min.js` をそのまま置く
 - イベント: 新しく足さない。復元は `OnBeforeDocFormSave`・`OnDocFormSave`（`mode` は `upd`）を出す
-- 書き込みの API（`.agent/plans/2026-02-14-manager-write-api.md`）を作るときは、文書を書く前後で `EvoDocumentRevision::before()`・`after()` を呼ぶ
+- 書き込みの API（`.agent/plans/archive/2026-12-31-manager-write-api.md`）を作るときは、文書を書く前後で `EvoDocumentRevision::before()`・`after()` を呼ぶ
 - エレメントを足すとき: `type` に `EvoElementTypes` のキーを使い、エレメントの行と `relations` の行を JSON に入れる。記録と復元の規則は、エレメント用のクラスを別に作る。`EvoRevisionStore`・上限の設定・比較の部品は、そのまま使える
