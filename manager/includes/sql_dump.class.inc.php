@@ -66,7 +66,7 @@ final class EvoSqlDump
             }
             $create = self::createStatement($table);
             if ($create === '') {
-                evo()->logEvent(0, 3, hsc(sprintf('SHOW CREATE TABLE `%s`: %s', $table, db()->getLastError())), 'Dump failed');
+                evo()->logEvent(0, 3, 'Failed to read the table structure', 'Dump failed', ['table' => $table, 'error' => db()->getLastError()]);
                 return false;
             }
 
@@ -125,7 +125,7 @@ final class EvoSqlDump
                     }
                 }
             } catch (EvoDbException $e) {
-                evo()->logEvent(0, 3, hsc($e->getMessage()), 'Dump failed');
+                evo()->logEvent(0, 3, 'Failed to read the table rows', 'Dump failed', ['table' => $table, 'error' => $e->getMessage()]);
                 return false;
             }
             if ($statementBytes > 0) {
