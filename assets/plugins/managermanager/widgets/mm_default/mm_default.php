@@ -48,9 +48,6 @@ function mm_default($field, $value = '', $roles = '', $templates = '', $eval = f
 
     $output = "//  -------------- mm_default :: Begin ------------- \n";
 
-    // Work out the correct date time format based on the config setting
-    $date_format = evo()->toDateFormat(null, 'formatOnly');
-
     // 隠しの値とチェックボックスの組を揃える（change は起こさない。画面を開いた直後に未保存の扱いにしないため）
     $pair = function ($hidden, $hiddenValue, $check, $checked) {
         return sprintf(
@@ -66,7 +63,17 @@ function mm_default($field, $value = '', $roles = '', $templates = '', $eval = f
         case 'pub_date':
         case 'unpub_date':
             if ($new_value == '') {
-                $new_value = evo()->mb_strftime($date_format . ' %H:%M:%S');
+                // 開き直した画面（テンプレートの切り替え・入力エラー）では、入力した日時も、消した欄もそのまま残す。
+                // 消した欄か、まだ埋めていない欄かは、埋めたときに足す隠しの欄で見分ける
+                $filled = 'mm_default_' . $field;
+                $output .= sprintf(
+                    'MM.all("#mutate").forEach(function (form) { form.insertAdjacentHTML("beforeend", \'<input type="hidden" name="%s" value="1">\'); });' . "\n",
+                    $filled
+                );
+                if (doc($field) || doc($filled)) {
+                    break;
+                }
+                $new_value = evo()->toDateFormat(time());
             }
             $output .= sprintf(
                 'MM.setValue("input[name=%s]", %s); ' . "\n",

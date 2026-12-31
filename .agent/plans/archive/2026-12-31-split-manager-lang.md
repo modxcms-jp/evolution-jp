@@ -36,6 +36,14 @@
 
 ## Outcomes & Retrospective
 
+2026-12-31 に M1〜M5 の PR をすべて main へマージし、Issue #2530 を閉じた。
+
+- 11 の機能（ファイルブラウザ・要素・ロール・変更履歴・静的書き出し・検索・ログイン・設定の診断・ダッシュボード・グローバル設定・システムアップデート）の文言を、日英それぞれ `lang/<コード>/` の別のファイルに分けた。国名と曜日も同じフォルダーへ移した
+- どの段階でも、まとめた後の配列は分ける前と完全に一致した。日英で画面を操作し、キー名がそのまま出ないことも確かめた
+- 画面に出る変化は、日本語以外のサイトで日付の書式 `%a` の前の余分な空白が無くなったことだけ
+- `smoke.js` の全体は最後まで流していない（M1 で途中まで）。段階ごとに、対象の画面を選んで確かめた
+- 途中で見つけた別の不具合は #2623（設定の診断の画面が開けない）で直し、#2629（ManagerManager の公開日の既定値）は Issue に残した
+
 ## Context and Orientation
 
 パスはリポジトリのルートから。言語のコードは `ja`・`en` のような値で、設定 `manager_language` に入る。
@@ -96,7 +104,7 @@ M5（コミット案: `refactor(lang): 国名と曜日の言語ファイルの�
 ## Artifacts and Notes
 
 - Issue: #2530
-- ブランチ: `refactor/2530-lang-filebrowser`（M1、PR #2617）・`refactor/2530-lang-elements`（M2、PR #2618）・`refactor/2530-lang-tools`（M3、PR #2622）・`refactor/2530-lang-settings`（M4、PR #2627）・`refactor/2530-lang-country`（M5）。段階ごとに main から作り、Issue には紐づけない。紐づけると、途中の段階のマージで Issue が閉じる
+- ブランチ: `refactor/2530-lang-filebrowser`（M1、PR #2617）・`refactor/2530-lang-elements`（M2、PR #2618）・`refactor/2530-lang-tools`（M3、PR #2622）・`refactor/2530-lang-settings`（M4、PR #2627）・`refactor/2530-lang-country`（M5、PR #2633）。段階ごとに main から作り、Issue には紐づけない。紐づけると、途中の段階のマージで Issue が閉じる
 - 関連: #1151（`lang/ja/validation.php` を作った）
 - 並行する作業: PR #2611 が `update_diagnosis_` を `system_update_` に改名した（2026-12-31 にマージ済み）
 
