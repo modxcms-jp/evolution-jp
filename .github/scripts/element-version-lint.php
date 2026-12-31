@@ -18,7 +18,7 @@
  *   manifest.json の version と properties 以外の項目。properties（プロパティの定義）は実行時に
  *   manifest.json から読むので、変えても DB の入れ直しは要らない（設定値は DB に残る）。
  *   eventsSince（イベントが増えたバージョン）も、入れ直しのときに読むだけなので比べない。
- *   プラグインの events に増えたイベントが eventsSince に無ければ違反（ある行の更新は、eventsSince のイベントだけを足す）。
+ *   プラグインの events に増えたイベントが eventsSince に無い・前の version 以下なら違反（ある行の更新は、eventsSince のイベントだけを足す）。
  *
  * あわせて、比べるタグの本体が、今の本体とも過去の本体の指紋の一覧（manager/includes/setup/bundled_element_bodies.php）とも
  * 違えば違反にする（一覧を作り直していないと、アップデートで手直しとみなされて入れ直されない）。
@@ -130,12 +130,17 @@ function comparableManifest($json)
     return json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 }
 
-/** 前の manifest.json の events に無く、今の eventsSince にも書いていないイベント */
+/** 前の manifest.json の events に無いのに、今の eventsSince に前の version より後の値が無いイベント */
 function eventsWithoutSince($oldJson, $newJson)
 {
     $old = json_decode((string)$oldJson, true);
     $new = json_decode((string)$newJson, true);
-    return array_values(array_diff($new['events'] ?? [], $old['events'] ?? [], array_keys($new['eventsSince'] ?? [])));
+    return array_values(array_filter(
+        array_diff($new['events'] ?? [], $old['events'] ?? []),
+        static function (string $event) use ($old, $new): bool {
+            return version_compare($new['eventsSince'][$event] ?? '', $old['version'], '<=');
+        }
+    ));
 }
 
 function manifestString($json, $key)
@@ -181,7 +186,7 @@ foreach (targetManifests($root) as $rel) {
     $compared++;
     $newManifest = file_get_contents($root . '/' . $rel);
     foreach (eventsWithoutSince($oldManifest, $newManifest) as $event) {
-        $violations[] = sprintf('%s  増えたイベント %s が eventsSince にありません。増やした version を書いてください', $rel, $event);
+        $violations[] = sprintf('%s  増えたイベント %s の eventsSince に、%s より後の version がありません', $rel, $event, $oldVer);
     }
 
     $changed = comparableManifest($oldManifest) !== comparableManifest($newManifest);

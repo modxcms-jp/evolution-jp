@@ -157,6 +157,7 @@ function selfCheck(array &$violations): void
         'event-name' => [$mutate($plugin, static function (&$d) { $d['events'] = ['parse']; }), '/events/0'],
         'events-since-version' => [$mutate($plugin, static function (&$d) { $d['eventsSince'] = ['OnParseDocument' => '1.5']; }), '/eventsSince/OnParseDocument'],
         'events-since-unknown' => [$mutate($plugin, static function (&$d) { $d['eventsSince'] = ['OnA' => '1.5.0']; }), '/eventsSince/OnA'],
+        'events-since-future' => [$mutate($plugin, static function (&$d) { $d['eventsSince'] = ['OnParseDocument' => '1.5.8']; }), '/eventsSince/OnParseDocument'],
         'events-on-snippet' => [$mutate($plugin, static function (&$d) { $d['type'] = 'snippet'; }), '/events'],
         'guid-on-plugin' => [$mutate($plugin, static function (&$d) { $d['guid'] = 'x'; }), '/guid'],
         'properties-on-chunk' => [$mutate($chunk, static function (&$d) { $d['properties'] = ['a' => ['label' => 'A']]; }), '/properties'],

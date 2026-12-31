@@ -558,9 +558,12 @@ final class EvoElementManifest
             $errors = array_merge($errors, self::checkFile($data['file'], $manifest, $directory));
         }
 
-        foreach (array_keys($data['eventsSince'] ?? []) as $event) {
+        foreach ($data['eventsSince'] ?? [] as $event => $since) {
             if (!in_array($event, $data['events'] ?? [], true)) {
                 $errors[] = ['path' => "/eventsSince/{$event}", 'message' => 'events に無いイベントです'];
+            } elseif (version_compare($since, $data['version'] ?? '', '>')) {
+                // 登録済みのバージョンが追いつかず、更新のたびに足し直してしまう
+                $errors[] = ['path' => "/eventsSince/{$event}", 'message' => 'version より後のバージョンは書けません'];
             }
         }
 
