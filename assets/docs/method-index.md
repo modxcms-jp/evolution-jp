@@ -42,7 +42,7 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | 管理ユーザーを変更・削除してよいか | `manager()->canManageUser($userId, $roleId)`（自分は真） | 同上 |
 | ロールの行が管理者のロールか | `ManagerAPI::isAdminRole($role)`。最後の管理者かは `manager()->isLastAdminUser($userId)`・`isLastAdminRole($roleId)` | `assets/docs/permissions.md` の「管理者のロール」 |
 | 文書の状態を変えてよいか（ゴミ箱・公開・完全削除の前） | `manager()->isDocumentInScope($id)` | `assets/docs/permissions.md` の「ManagerAPI の判定」 |
-| 編集画面・新規作成の画面を開けるか | `manager()->documentEditorDenial($id)`・`canCreateDocumentUnder($parent)` | `assets/docs/permissions.md` の「ManagerAPI の判定」 |
+| 編集画面・表示画面・新規作成の画面を開けるか | `manager()->documentEditorDenial($id)`・`canCreateDocumentUnder($parent)` | `assets/docs/permissions.md` の「ManagerAPI の判定」 |
 | ロールの権限を、権限の依存の表に合わせる（足さずに外す。DB には触れない） | `manager()->normalizeRolePermissions($permissions)`（外した権限名は `removed`）。表そのものは `permissionDependencies()` | `assets/docs/permissions.md` の「権限の依存（PERMISSION_DEPENDENCIES）」 |
 | 一覧の SQL を、開ける文書に絞る（管理画面に文書の題名・件数を並べる） | `manager()->documentScopeCondition($alias)`（文書グループと、許可するリソースの範囲の両方） | `assets/docs/permissions.md` の「ManagerAPI の判定」 |
 | 一覧の SQL を、編集画面を開ける文書に絞る（題名から編集画面へ進める一覧。未公開の閲覧の権限も見る） | `manager()->visibleDocumentsCondition($alias)` | 各 docblock |
