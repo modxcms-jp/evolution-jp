@@ -3729,6 +3729,47 @@ function updateRecord(tags) {
         } finally {
             appExec(['rm', '-rf', pickerFolders]);
         }
+        // ファイルピッカーの API: 処理の途中の警告（読めないサムネイル）と SQL の失敗（プラグイン）は、JSON の 500 になり、画面に理由が出て、システムログに残る
+        const errorDir = '/var/www/html/content/images/smoke-error';
+        const pluginTables = ['site_plugins WHERE id', 'site_plugin_events WHERE pluginid'].map(where => `DELETE FROM ${config.tablePrefix}${where}=99931;`).join(' ');
+        const apiErrors = {};
+        try {
+            appExec(['sh', '-c', `mkdir -p ${errorDir} && php -r '$i=imagecreatetruecolor(4,4);imagepng($i,"${errorDir}/a.png");' && chmod -R 777 ${errorDir}`]);
+            const thumb = async () => {
+                const res = await page.request.get(config.manager + 'media/browser/evo/api.php?type=images&action=thumb&folder=smoke-error&file=a.png');
+                const type = res.headers()['content-type'];
+                return { status: res.status(), type, code: type.includes('json') ? (await res.json()).error.code : '' };
+            };
+            apiErrors.image = await thumb();
+            const logRows = () => Number(appExec(['sh', '-c', 'cat $(find /var/www/html/temp/logs/system -name "system-*.php") /dev/null | grep -c smoke-error || true']).toString());
+            const logged = logRows();
+            const cached = appExec(['sh', '-c', `php -r 'echo md5(realpath("${errorDir}/a.png"));'`]).toString().trim();
+            appExec(['sh', '-c', `find /var/www/html/temp/thumbs -name '${cached}_*' -exec chmod 000 {} +`]);
+            apiErrors.warning = await thumb();
+            apiErrors.warningLogged = logRows() > logged;
+
+            sql(`${pluginTables} INSERT INTO ${config.tablePrefix}site_plugins (id, name, plugincode) VALUES (99931, 'smoke_upload', 'db()->query("SELECT smoke FROM smoke_missing_table");');
+                INSERT INTO ${config.tablePrefix}site_plugin_events (pluginid, evtid) SELECT 99931, id FROM ${config.tablePrefix}system_eventnames WHERE name='OnFileBrowserUpload'`);
+            await refreshCache(page);
+            await page.goto(config.manager + 'media/browser/evo/browser.php?type=images&folder=smoke-error');
+            await waitForIdle(page);
+            const uploaded = page.waitForResponse(r => r.request().method() === 'POST' && r.url().includes('evo/api.php'), { timeout: 15000 });
+            await page.locator('input[type="file"]').first().setInputFiles({ name: 'b.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') });
+            const failed = await uploaded;
+            apiErrors.sql = { status: failed.status(), type: failed.headers()['content-type'] };
+            await waitForIdle(page);
+            apiErrors.row = await page.locator('.evo-fb-upload-row').first().innerText({ timeout: 5000 }).catch(() => '');
+        } finally {
+            sql(pluginTables);
+            appExec(['rm', '-rf', errorDir]);
+            await refreshCache(page);
+        }
+        const jsonError = result => result.status === 500 && result.type === 'application/json; charset=utf-8';
+        check('ファイルピッカーの API: 処理の途中の警告と SQL の失敗は、JSON の 500 で返り、画面に理由が出て、システムログに残る',
+            apiErrors.image.status === 200 && apiErrors.image.type === 'image/png' && jsonError(apiErrors.warning) && apiErrors.warning.code === 'internal_error'
+                && apiErrors.warningLogged && jsonError(apiErrors.sql) && /サーバーでエラーが起きました/.test(apiErrors.row),
+            JSON.stringify(apiErrors));
+
         // ファイルピッカーの権限: ファイルを増やす操作は file_upload、今あるファイルを変える操作は file_edit。
         // 権限はロールの行を書き換えて切り替える（要求のたびに読み直されるので、ログインし直さない）。ウェブユーザーの扱いは画面から作れないので見ない
         {

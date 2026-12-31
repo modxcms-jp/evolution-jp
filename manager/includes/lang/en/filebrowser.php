@@ -88,6 +88,7 @@ return [
     "fb_download" => 'Download',
     "fb_download_preparing" => 'Preparing download...',
     "fb_download_failed" => 'Download failed: %s',
+    "fb_err_internal" => 'A server error occurred. See the system log for details.',
     "fb_err_method_not_allowed" => 'This request must be sent with POST.',
     "fb_err_download_no_files" => 'No files were specified.',
     "fb_err_zip_unavailable" => 'This server cannot create zip files (the PHP zip extension is not enabled).',
