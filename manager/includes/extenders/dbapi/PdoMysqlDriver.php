@@ -134,10 +134,16 @@ final class EvoPdoMysqlDriver
             if ($statement === false) {
                 return;
             }
-            while (($row = $statement->fetch(PDO::FETCH_ASSOC)) !== false) {
+            // 途中で切れると Warning も出ることがあるので抑え、失敗は下で確かめる
+            while (($row = @$statement->fetch(PDO::FETCH_ASSOC)) !== false) {
                 yield $row;
             }
             $info = $statement->errorInfo();
+            $statement->closeCursor();
+            // PHP 7.4.12 以前は、読んでいる途中で接続が切れても errorInfo() に出ない
+            if ((int) ($info[1] ?? 0) === 0 && @$this->pdo->query('DO 1') === false) {
+                $info = $this->pdo->errorInfo();
+            }
             if ((int) ($info[1] ?? 0) !== 0) {
                 $this->setErrorInfo($info);
             }

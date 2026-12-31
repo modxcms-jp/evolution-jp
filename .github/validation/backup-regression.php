@@ -1,6 +1,6 @@
 <?php
 
-// ダンプと復元（EvoSqlDump・EvoBackupManager::restoreFile()）の回帰テスト。AUTO_INCREMENT の列の 0・日本語と、接続の sql_mode・文字コードを確かめる。
+// ダンプと復元（EvoSqlDump・EvoBackupManager::restoreFile()）の回帰テスト。AUTO_INCREMENT の列の 0・日本語、接続の sql_mode・文字コード、書き出し中の切断を確かめる。
 //   docker exec -w /var/www/html <名前>-app php .github/validation/backup-regression.php
 // 検証環境のサイトの DB に、名前が dbreg_ で始まる表を作り、終わったら消す。結果は 1 行に 1 件（PASS / FAIL）。
 // 失敗が 1 件でもあれば終了コード 1 を返す
@@ -14,6 +14,44 @@ require dirname(__DIR__, 2) . '/manager/includes/cli/bootstrap.php';
 require_once MODX_CORE_PATH . 'backup_manager.class.inc.php';
 
 $table = EvoDbTables::name('dbreg_zero');
+$lostTables = [EvoDbTables::name('dbreg_lost_a'), EvoDbTables::name('dbreg_lost_b')];
+
+// 書き込まれたデータに INSERT が入ったら、書き出しに使っている接続を 1 回だけ切る出力先
+final class DbregKillingStream
+{
+    public static $kill;
+    public $context;
+
+    public function stream_open(): bool
+    {
+        return true;
+    }
+
+    public function stream_write(string $data): int
+    {
+        if (self::$kill && strpos($data, 'INSERT INTO') !== false) {
+            (self::$kill)();
+            self::$kill = null;
+        }
+        return strlen($data);
+    }
+}
+
+// 切断の場面。切れた接続は戻せないので、別のプロセス（このファイルに lost を付けたもの）で動かし、write() の結果だけを出す
+if (($argv[1] ?? '') === 'lost') {
+    $id = (int) db()->getValue('SELECT CONNECTION_ID()');
+    $config = db()->config;
+    $killer = new DBAPI($config['host'], '', $config['user'], $config['pass']);
+    $killer->connect();
+    DbregKillingStream::$kill = static function () use ($killer, $id) {
+        $killer->query("KILL {$id}", false);
+        usleep(200000);
+    };
+    stream_wrapper_register('dbregkill', DbregKillingStream::class);
+    $written = EvoSqlDump::write(fopen('dbregkill://dump', 'wb'), $lostTables);
+    echo 'write: ' . var_export($written, true) . "\n";
+    exit(0);
+}
 $manager = new EvoBackupManager();
 $files = [];
 
@@ -127,9 +165,26 @@ try {
         $check("[{$label}] 失敗した復元のあと、文字コードは元のまま", $charset(), $initialCharset);
         $setCharset($initialCharset);
     }
+
+    // 書き出しの途中で接続が切れたら失敗を返す。1 つ目の表が大きいと行を読んでいる途中、小さいと次の表の構造を読むところで切れる
+    foreach (['行を読んでいる途中' => 40, '表と表の間' => 1] as $label => $count) {
+        foreach ($lostTables as $name) {
+            $must("DROP TABLE IF EXISTS `{$name}`");
+            $must("CREATE TABLE `{$name}` (id INT NOT NULL PRIMARY KEY, body MEDIUMTEXT) DEFAULT CHARSET=utf8mb4");
+        }
+        for ($i = 1; $i <= $count; $i++) {
+            $must("INSERT INTO `{$lostTables[0]}` VALUES ({$i}, REPEAT('x', 500000))");
+        }
+        $output = [];
+        exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' lost 2>&1', $output, $code);
+        $check("[切断] {$label}に切れたら、失敗を返す", [$code, end($output)], [0, 'write: false']);
+    }
 } finally {
     $setSqlMode($initialMode);
     $setCharset($initialCharset);
+    foreach ($lostTables as $name) {
+        db()->query("DROP TABLE IF EXISTS `{$name}`", false);
+    }
     db()->query("DROP TABLE IF EXISTS `{$table}`", false);
     foreach ($files as $file) {
         is_file($file) && unlink($file);
