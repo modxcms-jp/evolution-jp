@@ -384,8 +384,8 @@ class DBAPI
             while ($row = @$result->fetch_assoc()) {
                 yield $row;
             }
-            // 途中の失敗も、行が終わったのと同じ戻り値になる
-            if ($this->getLastErrorNo()) {
+            // 途中の失敗も、行が終わったのと同じ戻り値になる。PHP 7.4.12 以前は切断でも errno が立たないので、接続が生きているかも見る
+            if ($this->getLastErrorNo() || !@$this->conn->query('DO 1')) {
                 throw new RuntimeException(sprintf('%s (SQL: %s)', $this->getLastError(), $sql), $this->getLastErrorNo());
             }
         } finally {

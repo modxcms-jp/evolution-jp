@@ -65,6 +65,7 @@ final class EvoSqlDump
             }
             $create = self::createStatement($table);
             if ($create === '') {
+                evo()->logEvent(0, 3, hsc(sprintf('SHOW CREATE TABLE `%s`: %s', $table, db()->getLastError())), 'Dump failed');
                 return false;
             }
 
@@ -336,7 +337,8 @@ final class EvoSqlDump
 
     private static function createStatement(string $table): string
     {
-        $rs = db()->query("SHOW CREATE TABLE `{$table}`");
+        // 失敗は write() の戻り値で知らせる（query() の既定のままだと、CLI は終了コード 0 で止まり、欠けたダンプが成功に見える）
+        $rs = db()->query("SHOW CREATE TABLE `{$table}`", false);
         if (!$rs) {
             return '';
         }
