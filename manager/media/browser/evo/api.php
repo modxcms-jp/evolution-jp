@@ -662,8 +662,7 @@ function fbActionRename(PathResolver $resolver, BrowserScope $scope, DocumentPar
     }
 
     $destPath = $resolver->resolveNewChild($dir['real'], $newName);
-    // フォルダーは、まだ無い守る場所の親の名前にも変えられない（中身ごと守る場所に入ってしまう）
-    if ($destPath === null || (is_dir($sourcePath) && $guard->containsProtected($destPath))) {
+    if ($destPath === null) {
         fbError('protected', lang('fb_err_protected'), 403);
     }
     if (file_exists($destPath)) {
