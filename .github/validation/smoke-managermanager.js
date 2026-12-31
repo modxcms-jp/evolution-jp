@@ -1,10 +1,11 @@
 // ManagerManager のルールが新規リソースの画面に効くかのスモーク。smoke.js から呼ばれる。これだけを流すとき:
 //   NODE_PATH=<作業用>/node_modules node .github/validation/smoke-managermanager.js
 // mm_default() で公開日の値を省略すると今の日時、指定するとその値が入り、
-// 開き直した画面では、利用者が変えた欄だけを初期値に戻さないことを確かめる（#2629・#2635）
+// mm_inherit() で親の値が入ること、開き直した画面では利用者が変えた欄だけを初期値・親の値に戻さないことを確かめる
 const { config, sql, appExec, login, waitForIdle } = require('./lib');
 
 const chunks = config.tablePrefix + 'site_htmlsnippets';
+const contents = config.tablePrefix + 'site_content';
 const setRules = hex => {
     sql(`UPDATE ${chunks} SET snippet=UNHEX('${hex}') WHERE name='mm_rules'`);
     appExec(['php', 'evo.php', 'cache:clear']);
@@ -14,6 +15,9 @@ const now = () => appExec(['php', '-r', 'define("EVO_CLI", true); define("MODX_A
 
 async function checkManagerManager(browser, check) {
     const original = sql(`SELECT HEX(snippet) FROM ${chunks} WHERE name='mm_rules'`);
+    // mm_inherit の親にするリソース（id=1）の欄。値を借りて、最後に戻す
+    const parentFields = ['longtitle', 'description'];
+    const originalParent = parentFields.map(name => sql(`SELECT HEX(${name}) FROM ${contents} WHERE id=1`));
     const page = await login(browser);
     try {
         setRules(Buffer.from("mm_default('pub_date');\nmm_default('unpub_date', '2037/01/02 03:04:05');\n").toString('hex'));
@@ -111,7 +115,31 @@ async function checkManagerManager(browser, check) {
         await switchTemplate();
         const byScript = await values(['publishedcheck', 'pub_date', 'parent']);
         check('ManagerManager: 公開を外して消した公開日と、ツリーで選んだ親が、テンプレートを切り替えても残る', byScript === 'false,,1', byScript);
+
+        // 親の値の引き継ぎ。description は切り替えた先のテンプレートだけに当て、変えていない欄に切り替えた後も入ることを見る
+        sql(`UPDATE ${contents} SET longtitle='親の題', description='親の説明' WHERE id=1`);
+        const inheritUrl = config.manager + 'index.php?a=4&pid=1';
+        // 親を指定すると初めのテンプレートが変わりうるので、切り替える先はこの画面から選ぶ
+        await page.goto(inheritUrl);
+        await waitForIdle(page);
+        const [first, other] = await page.evaluate(() => {
+            const select = document.querySelector('form[name="mutate"] [name=template]');
+            return [select.value, Array.from(select.options, option => option.value).find(value => value !== select.value)];
+        });
+        setRules(Buffer.from(`mm_inherit('longtitle');\nmm_inherit('description', '', '${other}');\n`).toString('hex'));
+        await page.goto(inheritUrl);
+        await waitForIdle(page);
+        const inherited = await values(parentFields);
+        check('ManagerManager: mm_inherit で、親の値が入る', inherited === '親の題,', inherited);
+        await switchTemplate({ longtitle: '入力した値' }, other);
+        const overwritten = await values(parentFields);
+        check('ManagerManager: テンプレートを切り替えても、変えた欄は親の値に戻らず、変えていない欄には親の値が入る', overwritten === '入力した値,親の説明', overwritten);
+        await switchTemplate({ longtitle: '' }, first);
+        await switchTemplate({}, other);
+        const emptied = await values(parentFields);
+        check('ManagerManager: 空にした欄は、テンプレートを続けて切り替えても親の値に戻らない', emptied === ',親の説明', emptied);
     } finally {
+        parentFields.forEach((name, i) => sql(`UPDATE ${contents} SET ${name}=UNHEX('${originalParent[i]}') WHERE id=1`));
         setRules(original);
         await page.context().close();
     }
