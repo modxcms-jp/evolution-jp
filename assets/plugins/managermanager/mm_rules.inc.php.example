@@ -1,8 +1,8 @@
 <?php
 if(!defined('MODX_BASE_PATH') || strpos(str_replace('\\','/',__FILE__), MODX_BASE_PATH)!==0) exit;
 
-// These are some example ManagerManager rules. They can be located in a file or in a chunk - specify these 
-// in the plugin configuration tab.
+// These are some example ManagerManager rules. They can be located in a file
+// (assets/app/managermanager/mm_rules.inc.php) or in a chunk - specify these in the plugin configuration tab.
 
 
 // If you want to refer to a role of template, you can define it in a variable to make your 

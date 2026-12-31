@@ -114,6 +114,10 @@ $allow = [
     'assets/docs/jquery-migration.md' => [
         'assets/js/jquery.min.js' => '利用者が自分で置くファイルの例',
     ],
+    'assets/docs/file-storage.md' => [
+        'assets/app/managermanager/mm_rules.inc.php' => 'サイトが作るルールのファイル',
+        'assets/plugins/managermanager/mm_rules.inc.php' => 'サイトが作るルールのファイル（今までの場所）',
+    ],
     'assets/docs/manager-components.md' => [
         'manager/media/style/common/tooltip.css' => '予定。EvoTooltip の CSS を移す先',
     ],

@@ -1,13 +1,12 @@
 <?php
-// You can put your ManagerManager rules EITHER in a chunk OR in an external file - whichever suits your development style the best
-
-// To use an external file, put your rules in /assets/plugins/managermanager/mm_rules.inc.php
-// (you can rename default.mm_rules.inc.php and use it as an example)
-// The chunk SHOULD have php opening tags at the beginning and end
-
-// If you want to put your rules in a chunk (so you can edit them through the Manager),
-// create the chunk, and enter its name in the configuration tab.
-// The chunk should NOT have php tags at the beginning or end
+// ルールは、チャンクか外部ファイルのどちらかに書く。
+//
+// チャンク: 名前をプロパティの Configuration Chunk に入れる（既定は mm_rules）。<?php は書かない。
+// 外部ファイル: assets/app/managermanager/mm_rules.inc.php に置き、そのパスを Configuration Chunk に入れる。
+//   先頭に <?php を書く。default.mm_rules.inc.php をコピーして始められる。
+// 自作のウィジェット: assets/app/managermanager/widgets/<名前>/<名前>.php に置く。
+//
+// このフォルダー（assets/plugins/managermanager/）はアップデートで上書きされるので、サイトのファイルを置かない。
 
 // ルールが出力する JS は Evo.ready() の中で動く。共通の部品は assets/plugins/managermanager/mm.js（window.MM）
 

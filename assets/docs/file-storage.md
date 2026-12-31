@@ -32,6 +32,18 @@
 - PHP でないファイル（manifest.json・HTML・`.tpl`・`.md`）は、中身がそのまま表示される。読まれてよいことだけを書く（決まり 5）
 - 同梱の要素のフォルダーは、アップデートで上書きされる。サイトが作るファイルは、その外に置く
 
+### サイトの自作のファイル（assets/app/）
+
+同梱の要素に足す自作のファイルは、`assets/app/<要素のフォルダー名>/` に置く。配布物はここに何も置かず、アップデートでもここのファイルを変えない。フォルダーは、使うサイトが作る。今これを読む要素は ManagerManager だけ。
+
+| 置くもの | 場所 | 読まれ方 |
+| --- | --- | --- |
+| ManagerManager の自作のウィジェット | `assets/app/managermanager/widgets/<名前>/<名前>.php` | 置くだけで読まれる。同梱と同じ名前（フォルダー名）のものは読まず、システムログに警告を残す |
+| ManagerManager のルール（外部ファイル） | `assets/app/managermanager/mm_rules.inc.php` | プラグインのプロパティ「Configuration Chunk」に、このパスを入れる |
+
+- PHP には、直接開かれたときに終わる行（`if (!defined('MODX_BASE_PATH')) exit;`）を書く。上の「assets/ に置くコードと素材」の決まりは、ここのファイルにも当てはまる
+- 今までの場所（`assets/plugins/managermanager/widgets/` の自作のウィジェット、`assets/plugins/managermanager/mm_rules.inc.php`）も読む。自動では移さない。ウィジェットを移したら、前のフォルダーを消す（残っていると、前のフォルダーのほうが読まれる）
+
 ## `.env` と「.」で始まるファイル
 
 `.env` はサイトのルート（`MODX_BASE_PATH`）に置く。多くのサイトではここが公開フォルダーなので、サーバーが止めなければ `https://example.com/.env` で中身がそのまま読める。Apache の既定で止まるのは `.ht` で始まるファイルだけ。

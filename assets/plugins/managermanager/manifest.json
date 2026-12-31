@@ -3,7 +3,7 @@
     "name": "modxcms-jp/managermanager",
     "type": "plugin",
     "elementName": "ManagerManager",
-    "version": "0.4.1",
+    "version": "0.4.2",
     "description": "投稿画面を自由自在にカスタマイズ。",
     "category": "Manager and Admin",
     "file": "plugin.php",
