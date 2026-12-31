@@ -147,7 +147,7 @@ async function checkApiWrite(browser, check) {
 
     try {
         setup();
-        q(insert('site_plugins', { id: 9001, name: 'api write extra', plugincode: EXTRA_PLUGIN, moduleguid: '', body_hash: '', version: '' }),
+        q(insert('site_plugins', { id: 9001, name: 'api write extra', plugincode: EXTRA_PLUGIN, moduleguid: '', version: '' }),
             `INSERT INTO ${t('site_plugin_events')} (pluginid, evtid, priority) SELECT 9001, id, 1 FROM ${t('system_eventnames')} WHERE name='OnBeforeDocFormSave'`,
             `UPDATE ${t('user_roles')} SET issue_api_token=1 WHERE id>=9900`, ...extraCleanup, ...settingsSql({}));
         const [admins] = q(`SELECT id FROM ${t('manager_users')} WHERE username=${str(config.adminUser)}`);

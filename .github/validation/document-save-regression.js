@@ -126,7 +126,7 @@ function setup() {
     const [eventRows] = q(`SELECT id, name FROM ${t('system_eventnames')} WHERE name IN (${EVENTS.map(str).join(',')})`);
     const sql = [...cleanupSql, ...onceCleanup];
     for (const id of [9001, 9002]) {
-        sql.push(insert('site_templates', { id, templatename: `dsr T${id}`, content: '[*content*]', body_hash: '', version: '' }));
+        sql.push(insert('site_templates', { id, templatename: `dsr T${id}`, content: '[*content*]', version: '' }));
     }
     for (const tv of TVS) {
         sql.push(insert('site_tmplvars', { ...tv, name: `dsr${tv.id}`, caption: `dsr${tv.id}`, description: '', display: '', version: '' }));
@@ -156,7 +156,7 @@ function setup() {
             sql.push(insert('user_settings', { user: user.id, setting_name, setting_value }));
         }
     }
-    sql.push(insert('site_plugins', { id: 9000, name: 'dsr recorder', plugincode: PLUGIN, moduleguid: '', body_hash: '', version: '' }));
+    sql.push(insert('site_plugins', { id: 9000, name: 'dsr recorder', plugincode: PLUGIN, moduleguid: '', version: '' }));
     for (const row of eventRows) {
         sql.push(insert('site_plugin_events', { pluginid: 9000, evtid: row.id, priority: 9999 }));
     }

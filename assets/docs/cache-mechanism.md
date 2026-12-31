@@ -74,6 +74,12 @@
 
 `siteCache.idx.php` が無いときは、`getSettings()` がその場で設定・プラグインなどのファイルを作り直します。`basicConfig.php` は作り直さないので、次に `clearCache()` が動くまで、早い返し・予約の反映・システム設定の「サイトのURL」が効きません。
 
+### 作り直しと、読み込み済みの設定
+
+- キャッシュを作り直しても、そのリクエストの `config()` は、利用者ごとの設定、実行時に決まる値、`setConfig()` で入れた値を保ちます。作り直しで読み直した `system_settings` のうち、前に読んだ値から変わった項目だけを `DocumentParser::refreshSettings()` が反映します（`systemConfig()` も新しい値になります）。利用者の設定がある項目は、利用者の値のままです
+- `synccache` がファイルの中身を決める設定（`legacy_cache`・`friendly_urls` など）は、`config()` でなく `systemConfig()` で読みます。`config()` は作り直しを起こした利用者の設定を含むためです。`synccache` に設定の読み取りを足すときも同じです
+- `system_settings` を DB で直接書き換えただけでは、`config()` は変わりません。同じリクエストで反映するには `clearCache()` を呼びます
+
 ## サイトキャッシュインデックス
 
 - `synccache::buildCache()` が設定・コンテンツマップ・要素キャッシュを再生成し、`config.siteCache.idx.php` やエイリアスマップ、ドキュメントマップ、プラグインのキャッシュをまとめて書き出します。チャンクとスニペットは DB から読むので、ファイルには書き出しません。`OnBeforeCacheUpdate` / `OnCacheUpdate` イベントでプラグインフックが提供されます。
