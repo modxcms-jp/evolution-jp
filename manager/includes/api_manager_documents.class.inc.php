@@ -286,9 +286,8 @@ final class EvoApiManagerDocuments
         }
 
         if (!$row['published']) {
-            self::keepingUserSettings(static function () use ($docId): void {
-                evo()->doc->publish([$docId]);
-            });
+            evo()->loadExtension('DocAPI');
+            evo()->doc->publish([$docId]);
         }
         self::writeLog(61, $row);
         return self::written($docId);
@@ -320,9 +319,7 @@ final class EvoApiManagerDocuments
         }
 
         if ($row['published']) {
-            self::keepingUserSettings(static function () use ($docId): void {
-                evo()->doc->unpublish([$docId]);
-            });
+            evo()->doc->unpublish([$docId]);
         }
         self::writeLog(62, $row);
         return self::written($docId);
@@ -659,9 +656,7 @@ final class EvoApiManagerDocuments
         // docid() が OnDocFormSave のあいだ返すグローバル変数
         $GLOBALS['id'] = $id;
         $form = evo()->doc->initValue(evo()->doc->fixTvNest($form));
-        return self::keepingUserSettings(static function () use ($save, $form): array {
-            return $save($form);
-        });
+        return $save($form);
     }
 
     // 保存を止めた理由を応答にする。500 の理由（SQL の文を含むことがある）は、応答に出さずシステムログに残す
@@ -718,17 +713,6 @@ final class EvoApiManagerDocuments
     private static function row(int $docId): ?array
     {
         return db()->table('site_content')->where('id', $docId)->first() ?: null;
-    }
-
-    // 書き込みはキャッシュを消し、そのとき設定がサイトの値で上書きされる。
-    // このあとの権限の確かめがユーザーの設定（許可するリソースなど）を見るように、戻す
-    private static function keepingUserSettings(callable $change)
-    {
-        $config = evo()->config;
-        evo()->loadExtension('DocAPI');
-        $result = $change();
-        evo()->config = $config;
-        return $result;
     }
 
     private static function clearCache(): void
