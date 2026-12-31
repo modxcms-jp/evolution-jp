@@ -561,11 +561,11 @@ class ManagerAPI
         $now = (int) serverv('REQUEST_TIME', time());
         if (in_array((int) $this->action, self::PANE_KEEPING_ACTIONS, true)) {
             // 本文の画面を移らない操作。編集中の印を残し、最後に使った時刻だけを進める
-            db()->update(['lasthit' => $now], '[+prefix+]active_users', where('internalKey', '=', $userId));
+            db()->table('active_users')->where('internalKey', $userId)->update(['lasthit' => $now]);
             return;
         }
 
-        $previous = db()->getRow(db()->select('*', '[+prefix+]active_users', where('internalKey', '=', $userId)));
+        $previous = db()->table('active_users')->where('internalKey', $userId)->first();
         $this->replaceActiveUser([
             'internalKey' => $userId,
             'username'    => (string) sessionv('mgrShortname'),
@@ -575,7 +575,7 @@ class ManagerAPI
             'id'          => $this->isReadOnlyElementEditScreen() ? 0 : any_intvar('id'),
             'ip'          => (string) real_ip(),
         ]);
-        $this->previousActiveUser = $previous ?: [];
+        $this->previousActiveUser = $previous ?? [];
     }
 
     /**
@@ -590,24 +590,17 @@ class ManagerAPI
         if ($this->previousActiveUser) {
             $this->replaceActiveUser($this->previousActiveUser);
         } else {
-            db()->delete('[+prefix+]active_users', where('internalKey', '=', (int) evo()->getLoginUserID()));
+            db()->table('active_users')->where('internalKey', (int) evo()->getLoginUserID())->delete();
         }
         $this->previousActiveUser = null;
     }
 
-    private function replaceActiveUser(array $fields): void
+    private function replaceActiveUser(array $row): void
     {
-        $fields = db()->escape($fields);
-        $sql = sprintf(
-            "REPLACE INTO %s (%s) VALUES ('%s')",
-            evo()->getFullTableName('active_users'),
-            implode(',', array_keys($fields)),
-            implode("','", array_values($fields))
+        db()->run(
+            'REPLACE INTO [+prefix+]active_users (internalKey, username, lasthit, id, action, ip) VALUES (?, ?, ?, ?, ?, ?)',
+            [$row['internalKey'], $row['username'], $row['lasthit'], $row['id'], $row['action'], $row['ip']]
         );
-        if (!db()->query($sql)) {
-            echo "error replacing into active users! SQL: " . $sql . "\n" . db()->getLastError();
-            exit;
-        }
     }
 
     /**
