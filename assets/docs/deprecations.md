@@ -999,6 +999,16 @@ Issue: #535
 
 Issue: #2553
 
+### 同梱のチャンク・テンプレート・TV と manifest.json のつながり
+
+同梱のチャンク `mm_rules`・テンプレート `bootstrap`・TV `documentTags` は、入れたあとはサイトのもので、アップデートで入れ直さない。1.4 の開発版は、この 3 つの行の `manifest_path` に manifest.json の場所を入れていたが、空にする（マイグレーション `20261231_120000_unlink_site_owned_elements`）。警告: なし。
+
+- 名前・内容・バージョンは変わらない。1.3 系までのサイトに、することは無い
+- `mm_rules` の元のファイルは `assets/chunks/mm_rules/`（1.4 の開発版だけが配布）から `assets/plugins/managermanager/install/mm_rules/` に移した。前の場所の配布ファイルはマイグレーションが消す
+- `mm_rules` は ManagerManager を新しく入れたときに一緒に入る。インストールの選択画面で `mm_rules` だけを選ぶことはできない
+
+Issue: #2608
+
 ### 同梱の要素の古いファイル
 
 1.2 系までの配布物などにあって 1.3 以降に無い、同梱の要素のファイルを、アップデートのマイグレーション（`20261230_220000_remove_bundled_element_old_files`）が消す（`EvoRetiredFiles` の `bundled_element_old_files`）。ManagerManager の説明書（`docs/`）・旧い `functions/`・`example.mm_rules.inc.php`、QuickManager+ の `close.php`・colorbox の JS と画像、eForm の `docs/`、Wayfinder の説明書など。警告: システムログ（消したことを `Migration` が情報で残す）。

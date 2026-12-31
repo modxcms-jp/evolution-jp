@@ -104,6 +104,43 @@ final class ElementInstallerTest extends TestCase
         $this->assertSame(['chunk', 'snippet', 'snippet'], array_column($installer->notices(), 'type'));
     }
 
+    public function testInitialElementsBelongToTheirParent(): void
+    {
+        $this->putManifest('plugins/bar', ['name' => 'local/bar', 'type' => 'plugin', 'elementName' => 'Bar', 'file' => 'plugin.php', 'events' => ['OnWebPageInit']]);
+        $this->putManifest('plugins/bar/install/rules', ['name' => 'local/rules', 'type' => 'chunk', 'elementName' => 'rules', 'file' => 'chunk.html'], 'x');
+        $this->putManifest('plugins/bar/install/tv', ['name' => 'local/tv', 'type' => 'tmplvar', 'elementName' => 'tv'], null);
+
+        $installer = new EvoElementInstaller($this->base);
+        $catalog = $installer->catalog();
+
+        $this->assertSame(['plugin:Bar'], self::keys($catalog));
+        $names = array_map(static function (EvoElementManifest $manifest): string {
+            return $manifest->elementName();
+        }, $catalog[0]['initial']);
+        $this->assertSame(['rules', 'tv'], $names);
+        $this->assertSame([], $installer->notices());
+    }
+
+    public function testInitialElementsMustBecomeSiteOwned(): void
+    {
+        $this->putManifest('plugins/bar', ['name' => 'local/bar', 'type' => 'plugin', 'elementName' => 'Bar', 'file' => 'plugin.php', 'events' => ['OnWebPageInit']]);
+        $this->putManifest('plugins/bar/install/code', ['name' => 'local/code', 'type' => 'snippet', 'elementName' => 'Code', 'file' => 'snippet.php']);
+        $this->putManifest('plugins/bar/install/forced', ['name' => 'local/forced', 'type' => 'chunk', 'elementName' => 'forced', 'file' => 'chunk.html', 'upgrade' => true], 'x');
+        $this->putManifest('plugins/bar/install/nofile', ['name' => 'local/nofile', 'type' => 'chunk', 'elementName' => 'nofile'], null);
+
+        $installer = new EvoElementInstaller($this->base);
+        $catalog = $installer->catalog();
+
+        $this->assertSame([], $catalog[0]['initial']);
+        $this->assertSame([
+            'assets/plugins/bar/install/code/manifest.json',
+            'assets/plugins/bar/install/forced/manifest.json',
+            'assets/plugins/bar/install/nofile/manifest.json',
+        ], array_map(static function (array $notice): string {
+            return $notice['context']['path'];
+        }, $installer->notices()));
+    }
+
     public function testLegacyTemplateIsReadUnlessManifestTakesItsPlace(): void
     {
         $this->putManifest('plugins/bar', ['name' => 'local/bar', 'type' => 'plugin', 'elementName' => 'Bar', 'file' => 'plugin.php']);

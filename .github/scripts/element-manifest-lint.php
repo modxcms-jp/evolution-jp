@@ -47,7 +47,7 @@ if (!function_exists('lang')) {
     }
 }
 
-foreach (['element_manifest', 'element_legacy_docblock', 'version_requirement', 'element_properties', 'element_properties_form'] as $file) {
+foreach (['element_manifest', 'element_legacy_docblock', 'version_requirement', 'element_properties', 'element_properties_form', 'element_installer'] as $file) {
     $path = MODX_CORE_PATH . $file . '.class.inc.php';
     if (!is_file($path)) {
         fwrite(STDERR, "ファイルがありません: {$path}\n");
@@ -924,8 +924,10 @@ TPL;
 }
 
 $manifestFiles = [];
-foreach (glob($root . '/assets/*/*/manifest.json') ?: [] as $file) {
-    $manifestFiles[] = $file;
+foreach (['/assets/*/*/manifest.json', '/assets/*/*/install/*/manifest.json'] as $pattern) {
+    foreach (glob($root . $pattern) ?: [] as $file) {
+        $manifestFiles[] = $file;
+    }
 }
 $manifestFiles = array_values(array_unique($manifestFiles));
 sort($manifestFiles);
@@ -947,8 +949,14 @@ foreach ($manifestFiles as $file) {
     }
 
     $parts = explode('/', $relative);
-    $expectedType = $parts[1] === 'elements' ? $parts[2] : ($directories[$parts[1]] ?? null);
-    if ($expectedType !== $manifest->type()) {
+    $isInitial = count($parts) === 6;
+    $expectedType = $directories[$parts[1]] ?? null;
+    if ($isInitial) {
+        $error = EvoElementInstaller::initialError($manifest);
+        if ($error !== '') {
+            $violations[] = "{$relative}  initial  {$error}";
+        }
+    } elseif ($expectedType !== $manifest->type()) {
         $violations[] = "{$relative}  type-mismatch  type は " . $manifest->type() . ' だが、置き場所は ' . ($expectedType ?? '(種類の無いディレクトリ)') . ' の場所';
     }
     $identifier = $manifest->identifier();

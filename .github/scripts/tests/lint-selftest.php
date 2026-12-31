@@ -353,6 +353,15 @@ $cases = [
         'assets/snippets/bar/manifest.json' => manifestJson(['elementName' => 'Bar']),
     ]), 1, ['/^assets\/snippets\/foo\/manifest\.json  duplicate-name  acme\/foo/m', '/^1 violations$/m']],
 
+    ['manifest  install/ の初期データ', 'element-manifest-lint', manifestTree([
+        'assets/snippets/foo/manifest.json' => manifestJson(),
+        'assets/snippets/foo/install/rules/manifest.json' => manifestJson(['name' => 'acme/rules', 'type' => 'chunk', 'elementName' => 'rules']),
+    ]), 0, ['/^3 manifests scanned, self-check ok$/m']],
+    ['manifest  install/ に置けない種類', 'element-manifest-lint', manifestTree([
+        'assets/snippets/foo/manifest.json' => manifestJson(),
+        'assets/snippets/foo/install/bar/manifest.json' => manifestJson(['name' => 'acme/bar', 'elementName' => 'Bar']),
+    ]), 1, ['/^assets\/snippets\/foo\/install\/bar\/manifest\.json  initial  /m', '/^1 violations$/m']],
+
     // retired-files-lint: タグにあって今は無いファイル（要素ごと無くした gone は対象外）
     ['retired  一覧と「残す」にそろっている', 'retired-files-lint', retiredTree([$tag], ['old.php'], ['keep.php']), 0, ['/^scanned 1 tags, 2 retired files$/m', '/^0 violations$/m']],
     ['retired  一覧に書き忘れ', 'retired-files-lint', retiredTree([$tag], [], ['keep.php']), 1, ['/^assets\/snippets\/foo\/old\.php  not-listed/m', '/^1 violations$/m']],

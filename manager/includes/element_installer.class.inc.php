@@ -58,7 +58,11 @@ final class EvoElementInstallException extends RuntimeException
  *         if (!$isUpgrade && !EvoElementInstaller::isSelected($item['manifest'], [], false, $withSample)) {
  *             continue;
  *         }
- *         $installer->install($item['manifest'], $item['options']);
+ *         $result = $installer->install($item['manifest'], $item['options']);
+ *         // 新しく入れた要素の初期データ
+ *         foreach ($result['status'] === 'installed' ? $item['initial'] : [] as $initial) {
+ *             $installer->installInitial($initial);
+ *         }
  *     }
  */
 final class EvoElementInstaller
@@ -70,6 +74,9 @@ final class EvoElementInstaller
 
     /** 登録の順。TV はテンプレートのあと（テンプレートの紐付けで、テンプレートを名前で引く） */
     public const TYPES = ['template', 'tmplvar', 'chunk', 'module', 'plugin', 'snippet'];
+
+    /** 初期データ（要素のフォルダーの install/）に置ける種類。DB だけで動き、ファイルを読むのは登録のときだけの種類 */
+    private const INITIAL_TYPES = ['template', 'tmplvar', 'chunk'];
 
     /** @var string 末尾に / の付いたサイトのルート */
     private $basePath;
@@ -94,10 +101,13 @@ final class EvoElementInstaller
      * - ほかのプラグインが旧名（legacyNames）として持つプラグインは外す。古いファイルが残っていると、
      *   後継が止めるはずの旧プラグインを入れ直してしまう
      *
+     * initial は、要素のフォルダーの install/<名前>/manifest.json（初期データ）。親の要素を新しく入れたときに
+     * installInitial() で入れる。単独の要素としては返さない。
+     *
      * 外した要素と旧い雛形の読み替えは notices() に入る。
      * options は install() の第 2 引数にそのまま渡すもの（旧い雛形だけが持つ）
      *
-     * @return array<int, array{key: string, manifest: EvoElementManifest, options: array}>
+     * @return array<int, array{key: string, manifest: EvoElementManifest, options: array, initial: array<int, EvoElementManifest>}>
      */
     public function catalog(): array
     {
@@ -146,8 +156,8 @@ final class EvoElementInstaller
      * - プラグインは、有効な行が無く、有効なまま削除したものがゴミ箱にあれば user_trashed（無効な同名の控えがあっても）。
      *   ゴミ箱のものが無効にして削除した行だけで、無効な同名の行が残っていれば user_disabled
      *
-     * @param array<int, array{key: string, manifest: EvoElementManifest, options: array}> $catalog
-     * @return array<int, array{key: string, manifest: EvoElementManifest, options: array, status: string}>
+     * @param array<int, array{key: string, manifest: EvoElementManifest, options: array, initial: array}> $catalog
+     * @return array<int, array{key: string, manifest: EvoElementManifest, options: array, initial: array, status: string}>
      */
     public function plan(array $catalog, bool $isUpgrade): array
     {
@@ -236,6 +246,24 @@ final class EvoElementInstaller
     }
 
     /**
+     * 初期データを 1 つ入れる。親の要素を新しく入れたあとに呼ぶ。入れたあとはサイトのものなので、
+     * 同じ名前の行が DB かゴミ箱にあれば何もしない
+     *
+     * @return array{status: string, id: int}|null 何もしなかったときは null
+     * @throws EvoElementInstallException
+     */
+    public function installInitial(EvoElementManifest $manifest): ?array
+    {
+        $type = $manifest->type();
+        $definition = EvoElementTypes::get($type);
+        if ($this->find($definition['table'], $definition['name_field'], $manifest->elementName())
+            || EvoElementTrash::find($type, $manifest->elementName())) {
+            return null;
+        }
+        return $this->install($manifest);
+    }
+
+    /**
      * 旧い雛形の中身から、DB に入れる本体を取り出す。スニペットは最後の <?php より後ろ（DocBlock ごと）、
      * プラグイン・モジュールは最初の <?php より後ろから最初の DocBlock を外したもの、ほかは最初の DocBlock を外したもの
      */
@@ -253,7 +281,7 @@ final class EvoElementInstaller
     }
 
     /**
-     * @return array<int, array{key: string, manifest: EvoElementManifest, options: array}>
+     * @return array<int, array{key: string, manifest: EvoElementManifest, options: array, initial: array}>
      */
     private function collect(string $type): array
     {
@@ -299,6 +327,7 @@ final class EvoElementInstaller
                 'key' => $type . ':' . $manifest->elementName(),
                 'manifest' => $manifest,
                 'options' => [],
+                'initial' => $this->collectInitial(dirname($relative)),
             ];
         }
 
@@ -354,9 +383,57 @@ final class EvoElementInstaller
                 'key' => $type . ':' . $manifest->elementName(),
                 'manifest' => $manifest,
                 'options' => $options,
+                'initial' => [],
             ];
         }
         return $entries;
+    }
+
+    /**
+     * 要素のフォルダー（サイトのルートからの相対パス）の install/ にある初期データ。読めないもの・置けないものは notices() に入れて外す
+     *
+     * @return array<int, EvoElementManifest>
+     */
+    private function collectInitial(string $directory): array
+    {
+        $files = glob("{$this->basePath}{$directory}/install/*/manifest.json") ?: [];
+        natcasesort($files);
+        $manifests = [];
+        foreach ($files as $file) {
+            $relative = substr($file, strlen($this->basePath));
+            try {
+                $manifest = EvoElementManifest::fromFile($relative, $this->basePath);
+                $error = self::initialError($manifest);
+                if ($error !== '') {
+                    throw new EvoElementManifestException([['path' => '', 'message' => $error]], $relative);
+                }
+            } catch (EvoElementManifestException $e) {
+                $this->notices[] = [
+                    'kind' => self::SKIPPED,
+                    'type' => 'chunk',
+                    'message' => '初期データの manifest.json を読めないので、入れません',
+                    'context' => ['path' => $relative, 'errors' => $e->errors()],
+                ];
+                continue;
+            }
+            $manifests[] = $manifest;
+        }
+        return $manifests;
+    }
+
+    /** 初期データとして install/ に置けない理由。置けるなら空文字 */
+    public static function initialError(EvoElementManifest $manifest): string
+    {
+        if (!in_array($manifest->type(), self::INITIAL_TYPES, true)) {
+            return 'install/ に置けるのはチャンク・テンプレート・TV だけです: ' . $manifest->type();
+        }
+        if ($manifest->upgrade()) {
+            return 'install/ の要素はサイトのものになるので、upgrade を true にできません';
+        }
+        if ($manifest->type() !== 'tmplvar' && $manifest->file() === '') {
+            return 'file がありません';
+        }
+        return '';
     }
 
     /** DB の今の状態を読んで、status() で見立てる */
@@ -776,14 +853,16 @@ final class EvoElementInstaller
 
     /**
      * 要素の行に書く manifest_path と version。
-     * manifest_path はサイトのルートからの相対パスで、旧い雛形は manifest.json が無いので NULL のまま書く
+     * manifest_path はサイトのルートからの相対パス。旧い雛形は manifest.json が無いので NULL。アップデートで入れ直さない
+     * チャンク・テンプレート・TV も、入れたあとはサイトのもので、ファイルとのつながりが無いので NULL
      *
      * @return array{manifest_path: ?string, version: string}
      */
     private static function meta(EvoElementManifest $manifest, array $options): array
     {
+        $isSiteOwned = in_array($manifest->type(), self::INITIAL_TYPES, true) && !$manifest->upgrade();
         return [
-            'manifest_path' => $manifest->relativePath() !== '' ? $manifest->relativePath() : null,
+            'manifest_path' => $manifest->relativePath() !== '' && !$isSiteOwned ? $manifest->relativePath() : null,
             'version' => self::version($manifest, $options),
         ];
     }
