@@ -84,6 +84,14 @@ final class LexiconTest extends TestCase
         );
     }
 
+    public function testNumericKeysAreKept(): void
+    {
+        $this->write('en/country.php', [1 => 'Afghanistan', 107 => 'Japan']);
+        $this->write('ja/country.php', [107 => '日本']);
+
+        $this->assertSame([1 => 'Afghanistan', 107 => '日本'], $this->reader->getLexicon('ja', 'country'));
+    }
+
     public function testGroupReadsOnlyThatFile(): void
     {
         $this->assertSame(

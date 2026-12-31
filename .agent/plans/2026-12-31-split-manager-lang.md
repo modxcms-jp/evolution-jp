@@ -11,7 +11,7 @@
 - [x] (2026-12-31) M2: 要素・ロール・変更履歴の切り出し
 - [x] (2026-12-31) M3: 静的書き出し・検索・ログイン・設定の診断の切り出し
 - [x] (2026-12-31) M4: アップデート・ダッシュボード・グローバル設定の切り出し
-- [ ] M5: 国名（`lang/country/`）と曜日（`lang/locale/`）を同じ形にそろえる
+- [x] (2026-12-31) M5: 国名（`lang/country/`）と曜日（`lang/locale/`）を同じ形にそろえる
 
 ## Surprises & Discoveries
 
@@ -19,6 +19,7 @@
 - `EvoSettingsForm::lexicons()` は `lang/*.php` を言語の一覧として読む。`lang/` の直下に言語以外の PHP を置くと、言語の選択肢に混ざる
 - 同じ `lexicons()` は、英語で補わない「その言語だけの文言」も使う（`languagesHavingKey()`）。設定の文言を分けるときは、ここも分けたファイルを含めて読む必要がある
 - 読み込み時間（PHP 7.4.33、OPcache 有効、日本語と英語を読んで重ねる、500 回の中央値）は、今の形が 0.026 ms、1 つ分けると 0.016 ms、15 個に分けると 0.064 ms。CLI で測った値で、Web サーバーでは測っていない
+- 曜日の英語の既定値が `Sun, Mon, …` と空白入りで、日本語以外のサイトでは `%a` の前に余分な空白が出ていた。M5 で英語の曜日のファイルを作り、空白を無くした
 - `array_merge()` は数字のキーを振り直す。国名のキーは国の番号なので、`getLexicon()` にそのまま載せると番号が壊れる
 - `.github/validation/smoke.js` の「元に戻す」（ツリーでの移動）の 3 件は、環境が遅いと落ちることがある。知らせが 10 秒で消えるのに、最長 15 秒待ってからボタンを読むため。main でも、読むのを 11 秒遅らせると同じ 3 件が落ちる
 
@@ -70,7 +71,7 @@ M1（コミット案: `refactor(lang): ファイルブラウザの文言を別�
 
 M2（コミット案: `refactor(lang): 要素・ロール・変更履歴の文言を分ける`）は `element_`（125）・`role_`（90）・`revision_`（69）。M3（同: `refactor(lang): 書き出し・検索・ログインなどの文言を分ける`）は `export_`（77）・`search_`（62）・`login_`（58）・`configcheck_`（56）。M4（同: `refactor(lang): アップデート・ダッシュボード・設定の文言を分ける`）は `system_update`（45。`update_` で始まる残りの 6 キーは、アップデート待ちの画面と別の機能の文言なので移さない）・`dashboard_`（52）・`settings_`・`setting_`（81。ほかに 8 キーあるが、要素・リソースの編集画面のタブの名前と、システム情報の画面の文言なので移さない）。キーの数は 2026-12-31 のもの。どれも、一覧に名前を足し、行を移し、キーを直接読むテストを直す。先頭の語が同じでも別の機能の文言なら移さない。
 
-M5（コミット案: `refactor(lang): 国名と曜日の言語ファイルの置き場所をそろえる`）は、`lang/country/<コード>.php` を `lang/<コード>/country.php`、`lang/locale/ja.php` を `lang/ja/locale.php` へ移す。読むのは `manager/actions/permission/mutate_user/user_form_rows.php` の `userFormCountries()` と、`loadLexicon('locale')`。国の番号を保つため、`array_merge()` ではなく `array_replace()` で重ねる。`manager/includes/retired_files.class.inc.php` に旧いファイルを足し、`assets/docs/deprecations.md` に置き場所の変更を書く。
+M5（コミット案: `refactor(lang): 国名と曜日の言語ファイルの置き場所をそろえる`）は、`lang/country/<コード>.php` を `lang/<コード>/country.php`、`lang/locale/ja.php` を `lang/ja/locale.php` へ移す。読むのは `manager/actions/permission/mutate_user/user_form_rows.php` の `userFormCountries()` と、`loadLexicon('locale')`。国の番号を保つため、`array_merge()` ではなく `array_replace()` で重ねる。`lang/country/ja.php` などの名前は公開済みのバージョンに無い（1.3 系までは `japanese-utf8_country.inc.php`）ので、`retired_files.class.inc.php` に足すものは無い。`assets/docs/deprecations.md` の「言語の名前」に置き場所を書く。
 
 各段階で次を流す（PHP は Docker の中で動かす）。
 
@@ -95,7 +96,7 @@ M5（コミット案: `refactor(lang): 国名と曜日の言語ファイルの�
 ## Artifacts and Notes
 
 - Issue: #2530
-- ブランチ: `refactor/2530-lang-filebrowser`（M1、PR #2617）・`refactor/2530-lang-elements`（M2、PR #2618）・`refactor/2530-lang-tools`（M3、PR #2622）・`refactor/2530-lang-settings`（M4）。段階ごとに main から作り、Issue には紐づけない。紐づけると、途中の段階のマージで Issue が閉じる
+- ブランチ: `refactor/2530-lang-filebrowser`（M1、PR #2617）・`refactor/2530-lang-elements`（M2、PR #2618）・`refactor/2530-lang-tools`（M3、PR #2622）・`refactor/2530-lang-settings`（M4、PR #2627）・`refactor/2530-lang-country`（M5）。段階ごとに main から作り、Issue には紐づけない。紐づけると、途中の段階のマージで Issue が閉じる
 - 関連: #1151（`lang/ja/validation.php` を作った）
 - 並行する作業: PR #2611 が `update_diagnosis_` を `system_update_` に改名した（2026-12-31 にマージ済み）
 
