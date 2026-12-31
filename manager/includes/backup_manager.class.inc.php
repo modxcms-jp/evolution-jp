@@ -212,6 +212,7 @@ class EvoBackupManager
         }
         if (!$saved) {
             fclose($stream);
+            self::reconnectIfLost();
             $result['pre_restore_failed'] = true;
             return $result;
         }
@@ -228,8 +229,8 @@ class EvoBackupManager
 
         if (!$this->runStatements($stream, $cacheTable, $result)) {
             // 途中で止まった DB ではキャッシュの再生成が止まりうるので、設定だけ戻す
-            // （LOCK TABLES が残っていると、ロックしていない表に触れない）。接続が切れていれば何もできないので、控えの名前だけ返す
-            if (db()->query('UNLOCK TABLES', false) === false) {
+            // （LOCK TABLES が残っていると、ロックしていない表に触れない）。つながらなければ何もできないので、控えの名前だけ返す
+            if (!self::reconnectIfLost() || db()->query('UNLOCK TABLES', false) === false) {
                 fclose($stream);
                 return $result;
             }
@@ -289,6 +290,17 @@ class EvoBackupManager
         return array_values(array_filter($databases, function ($database) use ($own) {
             return (string) $database !== $own;
         }));
+    }
+
+    // 途中で接続が切れていれば（1 つの文が max_allowed_packet を超えたときなど）、つなぎ直す。
+    // 切れたままだと、操作ログを書けずにエラー画面になり、失敗と控えの名前を知らせられない
+    private static function reconnectIfLost(): bool
+    {
+        if (db()->query('DO 1', false) !== false) {
+            return true;
+        }
+        db()->disconnect();
+        return (bool) db()->connect();
     }
 
     // 本体の表の名前（接頭辞を除いたもの）。ダンプの接頭辞を見分けるのに使う
