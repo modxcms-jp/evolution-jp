@@ -195,7 +195,6 @@ $tmp = ["action" => manager()->action];
 $evtOutOnMPI = evo()->invokeEvent("OnManagerPageInit", $tmp);
 
 $action_path = MODX_MANAGER_PATH . 'actions/';
-$prc_path = MODX_MANAGER_PATH . 'processors/';
 $isRawSystemLogRequest = (int)manager()->action === 114 && (getv('ajax') === 'entries' || getv('download') === '1');
 
 // header/footerを介さず自前で完全な<html>を出力するアクション。
