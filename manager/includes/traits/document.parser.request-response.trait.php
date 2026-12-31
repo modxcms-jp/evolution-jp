@@ -62,7 +62,7 @@ trait DocumentParserRequestResponseTrait
         }
 
         $this->updatePublishStatus();
-        // 予約の公開・公開終了でキャッシュを消すと設定を読み直すので、切り替えをもう一度当てる
+        // 予約の公開・公開終了でキャッシュを消すと、DB で変わっていた cache_type を取り込むので、切り替えをもう一度当てる
         $this->useDocCacheForQuery();
 
         $uri = $this->treatRequestUri(request_uri());
@@ -580,7 +580,7 @@ trait DocumentParserRequestResponseTrait
         $this->setBaseTime();
         $this->sanitizeVars();
         $this->updatePublishStatus();
-        // 予約の反映でキャッシュを消すと設定を読み直すので、そのあとで切り替える
+        // 予約の反映でキャッシュを消すと、DB で変わっていた cache_type を取り込むので、そのあとで切り替える
         $this->config['cache_type'] = 0;
         $GLOBALS['cache_type'] = 0;
     }

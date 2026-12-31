@@ -2,6 +2,9 @@
 
 trait DocumentParserCacheConfigTrait
 {
+    // ログイン中のウェブ会員の設定（web_user_settings。getSettings()）
+    private $webUserConfig = [];
+
     // URL から決まるページのキー。閲覧者（ログイン中の会員。qs_source に入る）と端末の種類ごとに分ける。
     // site_start は、ホスト名や言語でトップページを切り替えるサイトで、別のトップページを返さないため
     private function urlPageCacheKey(): string
@@ -134,14 +137,7 @@ trait DocumentParserCacheConfigTrait
             $this->rememberLogin();
         }
 
-        $this->config['base_path'] = MODX_BASE_PATH;
-        $this->config['core_path'] = MODX_CORE_PATH;
-        if (defined('MODX_BASE_URL')) {
-            $this->config['base_url'] = MODX_BASE_URL;
-        }
-        if (defined('MODX_SITE_URL')) {
-            $this->config['site_url'] = MODX_SITE_URL;
-        }
+        $this->config = $this->applyRuntimeValues($this->config);
 
         // サーバーの掃除などでキャッシュファイルが消えていたら、その場で作り直す。
         // siteCache.idx.php が無いとプラグインのイベント登録が読めず、プラグインが一切動かない。
@@ -156,35 +152,16 @@ trait DocumentParserCacheConfigTrait
             include_once(MODX_CACHE_PATH . 'siteCache.idx.php');
         }
 
-        if (!$this->config('error_page')) {
-            $this->config['error_page'] = $this->config('start_page');
-        }
-        if (!$this->config('unauthorized_page')) {
-            $this->config['unauthorized_page'] = $this->config('error_page');
-        }
+        $this->config = $this->fillSpecialPages($this->config);
 
-        $this->config = $this->getWebUserSettings($this->config);
+        $this->webUserConfig = $this->getWebUserConfig();
+        $this->config = array_replace($this->config, $this->webUserConfig);
         $this->userConfig = $this->getUserConfig();
         foreach ($this->userConfig as $k => $v) {
             $this->config[$k] = $v;
         }
 
-        $filemanagerPath = $this->config('filemanager_path');
-        if (is_string($filemanagerPath) && strpos($filemanagerPath, '[(') !== false) {
-            $this->config['filemanager_path'] = str_replace(
-                '[(base_path)]',
-                MODX_BASE_PATH,
-                $filemanagerPath
-            );
-        }
-        $rbBaseDir = $this->config('rb_base_dir');
-        if (is_string($rbBaseDir) && strpos($rbBaseDir, '[(') !== false) {
-            $this->config['rb_base_dir'] = str_replace(
-                '[(base_path)]',
-                MODX_BASE_PATH,
-                $rbBaseDir
-            );
-        }
+        $this->config = $this->expandBasePath($this->config);
         if ($this->lastInstallTime) {
             $this->config['lastInstallTime'] = $this->lastInstallTime;
         }
@@ -202,11 +179,73 @@ trait DocumentParserCacheConfigTrait
         return $this->config;
     }
 
-    private function getWebUserSettings($config)
+    // 実行時に決まる値を重ねる（DB の値より勝つ）
+    private function applyRuntimeValues(array $settings): array
+    {
+        $settings['base_path'] = MODX_BASE_PATH;
+        $settings['core_path'] = MODX_CORE_PATH;
+        if (defined('MODX_BASE_URL')) {
+            $settings['base_url'] = MODX_BASE_URL;
+        }
+        if (defined('MODX_SITE_URL')) {
+            $settings['site_url'] = MODX_SITE_URL;
+        }
+        return $settings;
+    }
+
+    private function fillSpecialPages(array $settings): array
+    {
+        if (empty($settings['error_page'])) {
+            $settings['error_page'] = $settings['start_page'] ?? null;
+        }
+        if (empty($settings['unauthorized_page'])) {
+            $settings['unauthorized_page'] = $settings['error_page'];
+        }
+        return $settings;
+    }
+
+    private function expandBasePath(array $settings): array
+    {
+        foreach (['filemanager_path', 'rb_base_dir'] as $key) {
+            if (isset($settings[$key]) && is_string($settings[$key])) {
+                $settings[$key] = str_replace('[(base_path)]', MODX_BASE_PATH, $settings[$key]);
+            }
+        }
+        return $settings;
+    }
+
+    /**
+     * 読み込んだあとで DB のサイトの設定を読み直したとき（キャッシュの作り直し）に、値を合わせる。
+     * config を置き換えるのは、前に読んだ値から変わった項目だけ。利用者ごとの設定と、setConfig() などで
+     * この要求が変えた値は残す。利用者ごとの設定がある項目は、サイトの値が変わっても利用者の値のまま
+     *
+     * @param array $stored system_settings の全部の行（名前 => 値）
+     */
+    public function refreshSettings(array $stored): void
+    {
+        $resolve = function (array $settings): array {
+            return $this->expandBasePath($this->fillSpecialPages($this->applyRuntimeValues($settings)));
+        };
+        $previous = $this->systemConfig ? $resolve($this->systemConfig) : [];
+        $this->systemConfig = array_merge($this->defaultSettings(), $stored);
+        $userSettings = array_replace($this->webUserConfig, (array) $this->userConfig);
+
+        foreach ($resolve($this->systemConfig) as $key => $value) {
+            if (array_key_exists($key, $userSettings)) {
+                continue;
+            }
+            if (array_key_exists($key, $previous) && $previous[$key] === $value) {
+                continue;
+            }
+            $this->config[$key] = $value;
+        }
+    }
+
+    private function getWebUserConfig(): array
     {
         $uid = $this->getLoginUserID('web');
         if (!$uid) {
-            return $config;
+            return [];
         }
         $result = db()->select(
             'setting_name, setting_value',
@@ -215,9 +254,10 @@ trait DocumentParserCacheConfigTrait
         );
 
         if (!$result) {
-            return $config;
+            return [];
         }
 
+        $config = [];
         while ($row = db()->getRow($result)) {
             $config[$row['setting_name']] = $row['setting_value'];
         }
