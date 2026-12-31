@@ -254,7 +254,7 @@ final class EvoUpgradeFiles
         if (!is_dir($path)) {
             return true;
         }
-        foreach (scandir($path) ?: [] as $name) {
+        foreach (@scandir($path) ?: [] as $name) {
             if ($name !== '.' && $name !== '..') {
                 self::removeTree($path . '/' . $name);
             }
