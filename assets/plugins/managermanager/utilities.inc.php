@@ -50,6 +50,16 @@ function mmFieldSelector($field)
     return sprintf('%s[name="%s"]', $mm_fields[$field]['fieldtype'], $fieldname);
 }
 
+/**
+ * 開き直す前の画面で利用者が変えた欄の name（MM.trackChanges() が送信に添えたもの）。開いた直後の画面では空
+ *
+ * @return string[]
+ */
+function mm_changed_fields()
+{
+    return array_values(array_filter(explode(',', (string)doc('mm_changed')), 'strlen'));
+}
+
 // Makes a commas separated list into an array
 function makeArray($csv)
 {

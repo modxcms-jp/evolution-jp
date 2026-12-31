@@ -1,7 +1,7 @@
 // ManagerManager のルールが新規リソースの画面に効くかのスモーク。smoke.js から呼ばれる。これだけを流すとき:
 //   NODE_PATH=<作業用>/node_modules node .github/validation/smoke-managermanager.js
 // mm_default() で公開日の値を省略すると今の日時、指定するとその値が入り、
-// 開き直した画面の入力は置き換えないことを確かめる（#2629）
+// 開き直した画面では、利用者が変えた欄だけを初期値に戻さないことを確かめる（#2629・#2635）
 const { config, sql, appExec, login, waitForIdle } = require('./lib');
 
 const chunks = config.tablePrefix + 'site_htmlsnippets';
@@ -26,40 +26,73 @@ async function checkManagerManager(browser, check) {
         check('ManagerManager: mm_default で指定した日時は、そのまま入る', dates[1] === '2037/01/02 03:04:05', dates[1]);
 
         // テンプレートを切り替えると、入力した値を重ねて画面を開き直す
-        const switchTemplate = async pubDate => {
+        // changes は、切り替える前に変える欄の値（チェックボックスは true / false）。template は切り替える先（省略すると別のどれか）
+        const switchTemplate = async (changes = {}, template = '') => {
             await Promise.all([
                 page.waitForResponse(res => res.request().method() === 'POST' && /index\.php/.test(res.url()), { timeout: 15000 }),
-                page.evaluate(pubDate => {
+                page.evaluate(([changes, template]) => {
                     const form = document.querySelector('form[name="mutate"]');
-                    form.pagetitle.value = 'smoke mm_default';
-                    if (pubDate !== null) {
-                        form.pub_date.value = pubDate;
-                    }
-                    form.template.value = Array.from(form.template.options, option => option.value).find(value => value !== form.template.value);
+                    Object.entries(changes).forEach(([name, value]) => {
+                        const field = form.elements[name];
+                        if (typeof value === 'boolean') {
+                            // 隠しの値も変わるよう、クリックする
+                            if (field.checked !== value) {
+                                field.click();
+                            }
+                            return;
+                        }
+                        field.value = value;
+                        field.dispatchEvent(new Event('change', { bubbles: true }));
+                    });
+                    form.template.value = template || Array.from(form.template.options, option => option.value).find(value => value !== form.template.value);
                     form.template.dispatchEvent(new Event('change', { bubbles: true }));
-                }, pubDate),
+                }, [changes, template]),
             ]);
             await waitForIdle(page);
-            return page.evaluate(() => ['pagetitle', 'pub_date'].map(name => document.querySelector(`form[name="mutate"] [name=${name}]`).value).join());
         };
-        const reserved = await switchTemplate('2036/02/03 04:05:06');
+        const values = names => page.evaluate(names => names.map(name => {
+            const field = document.querySelector('form[name="mutate"]').elements[name];
+            return field.type === 'checkbox' ? field.checked : field.value;
+        }).join(), names);
+        await switchTemplate({ pagetitle: 'smoke mm_default', pub_date: '2036/02/03 04:05:06' });
+        const reserved = await values(['pagetitle', 'pub_date']);
         check('ManagerManager: テンプレートを切り替えても、入力した公開日を今の日時に置き換えない', reserved === 'smoke mm_default,2036/02/03 04:05:06', reserved);
-        const cleared = [await switchTemplate(''), await switchTemplate(null)];
+        const cleared = [];
+        for (const changes of [{ pub_date: '' }, {}]) {
+            await switchTemplate(changes);
+            cleared.push(await values(['pagetitle', 'pub_date']));
+        }
         check('ManagerManager: 消した公開日は、テンプレートを続けて切り替えても空のまま', cleared.every(value => value === 'smoke mm_default,'), cleared.join(' / '));
 
         // 今のテンプレートには当たらず、切り替えた先のテンプレートだけに当たるルール
         await page.goto(config.manager + 'index.php?a=4');
         await waitForIdle(page);
-        const target = await page.evaluate(() => {
+        const [current, target] = await page.evaluate(() => {
             const select = document.querySelector('form[name="mutate"] [name=template]');
-            return Array.from(select.options, option => option.value).find(value => value !== select.value);
+            return [select.value, Array.from(select.options, option => option.value).find(value => value !== select.value)];
         });
         setRules(Buffer.from(`mm_default('pub_date', '', '', '${target}');\n`).toString('hex'));
         await page.goto(config.manager + 'index.php?a=4');
         await waitForIdle(page);
         const untouched = await page.inputValue('form[name="mutate"] [name=pub_date]');
-        const applied = await switchTemplate(null);
-        check('ManagerManager: 切り替えた先のテンプレートのルールで、公開日が入る', untouched === '' && /,\d{4}\/\d\d\/\d\d /.test(applied), `${target}: ${untouched} → ${applied}`);
+        await switchTemplate({}, target);
+        const applied = await values(['pub_date']);
+        check('ManagerManager: 切り替えた先のテンプレートのルールで、公開日が入る', untouched === '' && /^\d{4}\/\d\d\/\d\d /.test(applied), `${target}: ${untouched} → ${applied}`);
+
+        // 今のテンプレートだけに当たるルール。当たらないテンプレートを挟んで戻っても、変えた欄だけが残る
+        const names = ['longtitle', 'unpub_date', 'searchablecheck', 'searchable', 'description', 'cacheablecheck', 'cacheable'];
+        setRules(Buffer.from([
+            ['longtitle', "'初期値'"], ['unpub_date', "'2037/01/02 03:04:05'"], ['searchable', '0'],
+            ['description', "'初期値'"], ['cacheable', '0'],
+        ].map(([field, value]) => `mm_default('${field}', ${value}, '', '${current}');\n`).join('')).toString('hex'));
+        await page.goto(config.manager + 'index.php?a=4');
+        await waitForIdle(page);
+        const initial = await values(names);
+        check('ManagerManager: 文字・日時・チェックボックスの初期値が入る', initial === '初期値,2037/01/02 03:04:05,false,0,初期値,false,0', initial);
+        await switchTemplate({ longtitle: '入力した値', unpub_date: '', searchablecheck: true }, target);
+        await switchTemplate({ description: '' }, current);
+        const kept = await values(names);
+        check('ManagerManager: 変えた欄は、ルールの当たるテンプレートに戻しても残り、変えていない欄は初期値のまま', kept === '入力した値,,true,1,,false,0', kept);
     } finally {
         setRules(original);
         await page.context().close();
