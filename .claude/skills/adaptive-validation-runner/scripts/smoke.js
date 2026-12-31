@@ -6,6 +6,7 @@ const {
     config, newPage, login, shellState, isSafeModeLogin, clearMail, latestMail, sql, refreshCache,
 } = require('./lib');
 const { checkCache } = require('./smoke-cache');
+const { checkRestore } = require('./smoke-restore');
 
 const results = [];
 function check(name, ok, detail = '') {
@@ -246,6 +247,9 @@ function check(name, ok, detail = '') {
 
         // 2-98. サイトのキャッシュの作り直しと同時の要求
         await checkCache(check);
+
+        // 2-99. アップデート前のスナップショットのリストア
+        await checkRestore(browser, check);
 
         // 3. パスワード変更リクエストのメール（mailpit で受け取る）
         await clearMail();
