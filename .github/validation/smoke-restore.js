@@ -12,25 +12,36 @@ const setVersion = version => {
 
 async function checkRestore(browser, check) {
     const current = sql(`SELECT setting_value FROM ${settings} WHERE setting_name='settings_version'`);
-    let snapshot = '';
+    const backups = () => appExec(['sh', '-c', 'ls temp/backup/*.php 2>/dev/null || true']).split('\n').map(line => line.trim()).filter(Boolean);
+    const before = backups();
+    // 一覧に出る名前は、保存先のファイル名から乱数を除いたもの
+    const restore = path => page.evaluate(name => {
+        document.restore2.filename.value = name;
+        document.restore2.save.click();
+    }, path.split('/').pop().replace(/\.[^.]+\.php$/, '.sql'));
     const page = await login(browser);
     try {
         setVersion('0.0.1');
-        snapshot = appExec(['php', 'evo.php', 'db:snapshot', '--driver=php']).match(/Backup written: (.+)/)[1].trim();
+        const snapshot = appExec(['php', 'evo.php', 'db:snapshot', '--driver=php']).match(/Backup written: (.+)/)[1].trim();
         setVersion(current);
 
         await page.goto(config.manager + 'index.php?a=93');
         await waitForIdle(page);
         await Promise.all([
             page.waitForURL(/\/install\//, { timeout: 60000 }).catch(() => {}),
-            // 一覧に出る名前は、保存先のファイル名から乱数を除いたもの
-            page.evaluate(name => {
-                document.restore2.filename.value = name;
-                document.restore2.save.click();
-            }, snapshot.split('/').pop().replace(/\.[^.]+\.php$/, '.sql')),
+            restore(snapshot),
         ]);
         const restored = sql(`SELECT setting_value FROM ${settings} WHERE setting_name='settings_version'`);
         check('リストア: アップデート前のスナップショットに戻すと、失敗と知らせずにアップデーターを開く', restored === '0.0.1' && /\/install\//.test(page.url()), `version=${restored} url=${page.url()}`);
+
+        setVersion(current);
+        appExec(['sh', '-c', 'echo "SELECT * FROM $1;" >> "$2"', 'sh', `${config.tablePrefix}smoke_missing`, snapshot]);
+        await page.goto(config.manager + 'index.php?a=93');
+        await waitForIdle(page);
+        await restore(snapshot);
+        const failure = await page.waitForSelector('.errmsg:has-text("番目の文で失敗しました")', { state: 'attached', timeout: 60000 }).then(() => true, () => false);
+        const halfway = sql(`SELECT setting_value FROM ${settings} WHERE setting_name='settings_version'`);
+        check('リストア: 途中で失敗し、アップデート待ちになったときは、失敗したことを知らせる', failure && halfway === '0.0.1', `version=${halfway} url=${page.url()}`);
 
         setVersion(current);
         const editor = await login(browser);
@@ -46,8 +57,10 @@ async function checkRestore(browser, check) {
         await editor.context().close();
     } finally {
         setVersion(current);
-        if (snapshot) {
-            appExec(['rm', '-f', snapshot]);
+        // このスモークのスナップショットと、リストアの前に自動で取られた控えを消す
+        const added = backups().filter(path => !before.includes(path));
+        if (added.length) {
+            appExec(['rm', '-f', ...added]);
         }
         await page.context().close();
     }
