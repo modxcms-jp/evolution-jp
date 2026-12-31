@@ -16,6 +16,12 @@ if (!$docid) {
     alert()->dumpError();
 }
 
+// 下書きの画面（a=131）・採用の処理（a=129）と同じく、未公開の文書を開けるかを確かめる
+if (!manager()->canOpenUnpublishedAll([$docid])) {
+    alert()->setError(3, lang('access_permission_denied'));
+    alert()->dumpError();
+}
+
 include_once(MODX_MANAGER_PATH . 'actions/document/mutate_content/functions.php');
 
 $ph['id'] = $docid;

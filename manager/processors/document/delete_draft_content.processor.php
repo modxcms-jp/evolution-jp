@@ -22,6 +22,11 @@ if (!manager()->isInAllowedParents($docid)) {
     alert()->setError(3, lang('access_permission_denied'));
     alert()->dumpError();
 }
+// 下書きの画面（a=131）と同じく、未公開の文書を開けるかを確かめる
+if (!manager()->canOpenUnpublishedAll([$docid])) {
+    alert()->setError(3, lang('access_permission_denied'));
+    alert()->dumpError();
+}
 
 evo()->loadExtension('REVISION');
 
