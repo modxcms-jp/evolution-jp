@@ -3623,7 +3623,6 @@ function updateRecord(tags) {
         await page.mouse.up({ button: 'middle' });
         check('ファイルブラウザーの右クリックメニュー: 外を押し下げると閉じる', fbReopened && fbClosed, JSON.stringify({ fbReopened, fbClosed }));
         // モジュールの作成日時・更新日時: 保存は更新日時だけを変え、複製は元の日時を写さず、編集画面に両方の行が出る
-        const moduleTable = `${config.tablePrefix}site_modules`;
         const dropModules = `DELETE FROM ${moduleTable} WHERE name LIKE '%smoke_module_ts%'`;
         const moduleStamps = {};
         try {
