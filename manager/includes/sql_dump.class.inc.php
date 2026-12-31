@@ -10,6 +10,7 @@ require_once __DIR__ . '/db_tables.class.inc.php';
  * - 1 つの INSERT は複数の行のデータを持ち、データ 1 行ごとに改行する。途中の行は「),」、最後の行だけ「);」で終わる。
  * - 文は「;」で行を終える。読む側は「;」の後に空白とタブだけを挟んで改行が来たところで文を分ける。
  * - ダンプのあいだは sql_mode に NO_AUTO_VALUE_ON_ZERO を足し、終わりに戻す（指定が無いと、AUTO_INCREMENT の列の 0 に新しい番号が付く）。
+ * - ダンプのあいだは、接続の文字コードを、ダンプを書いた文字コードにし、終わりに戻す（指定が無いと、mysql コマンドの既定が違うときに文字化けする）。
  * mysqldump の出力（--skip-triggers。DELIMITER を含まないもの）も、この約束で読める。
  */
 final class EvoSqlDump
@@ -53,7 +54,7 @@ final class EvoSqlDump
         ];
         // mysql コマンドに流しても効くように、指定はダンプに書く
         $sqlMode = "SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE=TRIM(BOTH ',' FROM CONCAT(@@SQL_MODE, ',NO_AUTO_VALUE_ON_ZERO'));";
-        $ok = self::put($stream, implode($lf, $header) . $lf . $lf . $sqlMode);
+        $ok = self::put($stream, implode($lf, $header) . $lf . $lf . $sqlMode . $lf . self::charsetStatements());
         $limit = self::statementLimit();
 
         foreach (EvoDbTables::names() as $table) {
@@ -134,7 +135,8 @@ final class EvoSqlDump
             }
         }
         if ($ok) {
-            $ok = self::put($stream, "{$lf}{$lf}SET SQL_MODE=@OLD_SQL_MODE;{$lf}");
+            $ok = self::put($stream, "{$lf}{$lf}SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT, CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS, COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION;{$lf}"
+                . "SET SQL_MODE=@OLD_SQL_MODE;{$lf}");
         }
         return $ok;
     }
@@ -322,6 +324,14 @@ final class EvoSqlDump
             $statement = ltrim($statement);
         }
         return $statement;
+    }
+
+    // 今の接続の文字コードを控えて、ダンプの文字コード（DB から値を受け取る文字コード）にする文
+    private static function charsetStatements(): string
+    {
+        $charset = (string) db()->getValue('SELECT @@character_set_results');
+        return 'SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT, @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS, @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION;'
+            . self::LF . "SET NAMES {$charset};";
     }
 
     // 1 つの INSERT の大きさの上限

@@ -282,6 +282,8 @@ class EvoBackupManager
     {
         // ダンプに指定が無くても、AUTO_INCREMENT の列の 0 に新しい番号が付かないようにする
         $sqlMode = (string) db()->getValue('SELECT @@SESSION.sql_mode');
+        // ダンプの SET NAMES が、途中で失敗したときに残らないようにする
+        $charset = db()->run('SELECT @@character_set_client AS client, @@character_set_results AS results, @@collation_connection AS collation')[0];
         db()->query("SET SESSION sql_mode=TRIM(BOTH ',' FROM CONCAT(@@SESSION.sql_mode, ',NO_AUTO_VALUE_ON_ZERO'))");
         try {
             foreach (EvoSqlDump::statements($stream) as $number => $statement) {
@@ -295,6 +297,12 @@ class EvoBackupManager
             return true;
         } finally {
             db()->query(sprintf("SET SESSION sql_mode='%s'", db()->escape($sqlMode)), false);
+            db()->query(sprintf(
+                "SET character_set_client='%s', character_set_results='%s', collation_connection='%s'",
+                $charset['client'],
+                $charset['results'],
+                $charset['collation']
+            ), false);
         }
     }
 
