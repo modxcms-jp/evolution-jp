@@ -93,7 +93,7 @@
         },
 
         // 利用者が変えた欄（change・input が起きた欄）の名前を集め、コンマ区切りで送信の mm_changed に添える。
-        // names は、開き直す前の画面から引き継いだ名前。mm_default() が、変えた欄に初期値を入れないために使う
+        // names は、開き直す前の画面から引き継いだ名前。mm_default() と mm_inherit() が、変えた欄に値を入れないために使う
         trackChanges: function (form, names) {
             const changed = new Set(names);
             // テンプレートの欄は change の中ですぐ送信するので、欄に届く前（capture）に記録する

@@ -60,6 +60,18 @@ function mm_changed_fields()
     return array_values(array_filter(explode(',', (string)doc('mm_changed')), 'strlen'));
 }
 
+/**
+ * 開き直す前の画面で利用者がその欄（$mm_fields のキー）を変えたか
+ */
+function mm_field_changed($field)
+{
+    global $mm_fields;
+
+    // fieldname の \\[\\] は CSS のエスケープなので外す
+    $name = str_replace('\\', '', $mm_fields[$field]['fieldname'] ?? '');
+    return in_array($name, mm_changed_fields(), true);
+}
+
 // Makes a commas separated list into an array
 function makeArray($csv)
 {
