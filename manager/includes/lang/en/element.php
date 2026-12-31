@@ -1,6 +1,6 @@
 <?php
 
-// 要素（テンプレート・テンプレート変数・チャンク・スニペット・プラグイン・モジュール）の一覧・編集・ゴミ箱の文言。全体の lang/en.php にまとめて読む
+// 要素（テンプレート・テンプレート変数・チャンク・スニペット・プラグイン・モジュール）の一覧・編集・ツリー・ゴミ箱の文言。全体の lang/en.php にまとめて読む
 return [
     "element_op_enable" => 'Enable',
     "element_op_disable" => 'Disable',
@@ -96,6 +96,8 @@ return [
     "element_body_to_db" => 'Customize',
     "element_body_to_file" => 'Revert to the bundled code',
     "element_body_save_refused" => 'Your changes were not saved. This element uses the bundled file, so its code cannot be edited. The code you entered was discarded. To edit the code, click "Customize".',
+
+    // Element property table and manifest.json (assets/docs/element-manifest.md)
     "element_manifest_identifier" => 'Identifier',
     "element_manifest_version" => 'Version',
     "element_manifest_path" => 'manifest.json location',

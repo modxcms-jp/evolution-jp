@@ -38,14 +38,14 @@
 
 パスはリポジトリのルートから。言語のコードは `ja`・`en` のような値で、設定 `manager_language` に入る。
 
-- `manager/includes/lang/ja.php`・`en.php`: 管理画面の全体の文言。`return ['キー' => '文言', …]` の形で、それぞれ 2,002 キー
+- `manager/includes/lang/ja.php`・`en.php`: 管理画面の全体の文言。`return ['キー' => '文言', …]` の形で、分ける前はそれぞれ 2,002 キー
 - `manager/includes/lang/ja/validation.php`・`en/validation.php`: 入力の検証の文言。`evo()->getLexicon(null, 'validation')` で読む
 - `manager/includes/traits/document.parser.utility.trait.php`: `loadLexicon()` が管理画面の起動時に `$_lang` を作る。`getLexicon($langname, $group)` は英語を読んでから指定した言語で上書きする。`readLexiconFile($path)` はファイル 1 つを配列で返す
 - `manager/includes/helpers.php` の `lang($key)`: グローバルの `$_lang` から引く。無ければ `getLexicon()` で作る
 - `manager/includes/settings_form.class.inc.php` の `lexicons()`: 言語ごとの文言を英語で補わずに読む
 - `manager/includes/update_guard.php`: アップデート待ちの画面。公開側でも出るので、`update_in_progress_` のキーは `ja.php`・`en.php` に残す
 - `.github/scripts/lang-key-lint.php`: 日英のキーの過不足と、1 ファイルの中の二重定義を調べる。`lang/ja/`・`lang/en/` のファイルも対象
-- `tests/Unit/ElementTypesTest.php`・`UpdateDiagnosisMessageTest.php`: `ja.php`・`en.php` を直接読むので、対象のキーを移すと失敗する
+- `tests/Unit/UpdateDiagnosisMessageTest.php`（PR #2611 で `SystemUpdateMessageTest.php` に改名）: `ja.php`・`en.php` を直接読むので、対象のキーを移す M4 で読むファイルも変える
 
 ## Plan of Work
 

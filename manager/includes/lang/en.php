@@ -1608,7 +1608,7 @@ return [
     "notice_url_conflict_api" => 'The URL (%3$s) of the resource "%1$s" (ID %2$d) has the same form as an API URL, so it cannot be opened as a page. Please change the alias.',
     "notice_url_conflict_ext" => 'The URL (%3$s) of the resource "%1$s" (ID %2$d) ends with an image extension, so it cannot be opened as a page. Please change the alias.',
 
-    // Element property table and manifest.json (assets/docs/element-manifest.md)
+    // "Customize" and "Revert to the bundled code" of an element (assets/docs/element-manifest.md)
     "confirm_element_body_to_db" => "Customize this element?\nIf you change the code, updating MODX no longer updates it. Unsaved changes are lost.",
     "confirm_element_body_to_file" => "Revert to the bundled code?\nYour customized code is not deleted. Click \"Customize\" again to use it. Unsaved changes are lost.",
     "notice_element_body_db" => 'You can now edit the code.',

@@ -1,6 +1,6 @@
 <?php
 
-// ロールの編集画面の文言と、権限の名前。全体の lang/ja.php にまとめて読む
+// ロールの一覧・編集画面の文言と、権限の名前。全体の lang/ja.php にまとめて読む
 return [
     "role_about" => '「MODXについて」ページの表示',
     "role_access_persmissions" => '所属グループ',

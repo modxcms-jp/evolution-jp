@@ -1610,7 +1610,7 @@ return [
     "notice_url_conflict_api" => 'リソース「%s」（ID %d）の URL（%s）は API の URL と同じ形のため、ページとして開けません。エイリアスを変えてください。',
     "notice_url_conflict_ext" => 'リソース「%s」（ID %d）の URL（%s）は画像の拡張子で終わるため、ページとして開けません。エイリアスを変えてください。',
 
-    // 要素のプロパティの表と manifest.json（assets/docs/element-manifest.md）
+    // 要素のコードの「カスタマイズする」と「標準のコードに戻す」（assets/docs/element-manifest.md）
     "confirm_element_body_to_db" => "このエレメントをカスタマイズしますか？\nコードを変更すると、MODXをアップデートしてもこのエレメントのコードは更新されません。保存していない変更は失われます。",
     "confirm_element_body_to_file" => "標準のコードに戻しますか？\nカスタマイズしたコードは削除されません。もう一度「カスタマイズする」をクリックすると使用できます。保存していない変更は失われます。",
     "notice_element_body_db" => 'コードを編集できるようになりました。',

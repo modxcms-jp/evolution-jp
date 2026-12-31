@@ -1,6 +1,6 @@
 <?php
 
-// 要素（テンプレート・テンプレート変数・チャンク・スニペット・プラグイン・モジュール）の一覧・編集・ゴミ箱の文言。全体の lang/ja.php にまとめて読む
+// 要素（テンプレート・テンプレート変数・チャンク・スニペット・プラグイン・モジュール）の一覧・編集・ツリー・ゴミ箱の文言。全体の lang/ja.php にまとめて読む
 return [
     "element_op_enable" => '有効にする',
     "element_op_disable" => '無効にする',
@@ -96,6 +96,8 @@ return [
     "element_body_to_db" => 'カスタマイズする',
     "element_body_to_file" => '標準のコードに戻す',
     "element_body_save_refused" => '変更を保存できませんでした。このエレメントは標準のコードを使用しているため、コードは編集できません。入力したコードは失われました。編集するには「カスタマイズする」をクリックしてください。',
+
+    // 要素のプロパティの表と manifest.json（assets/docs/element-manifest.md）
     "element_manifest_identifier" => '識別子',
     "element_manifest_version" => 'バージョン',
     "element_manifest_path" => 'manifest.json の場所',
