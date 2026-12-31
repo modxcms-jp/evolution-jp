@@ -9,6 +9,7 @@ require_once __DIR__ . '/db_tables.class.inc.php';
  * - 値には生の改行を入れない（改行・CR は db()->escape() で \n・\r になる）。
  * - 1 つの INSERT は複数の行のデータを持ち、データ 1 行ごとに改行する。途中の行は「),」、最後の行だけ「);」で終わる。
  * - 文は「;」で行を終える。読む側は「;」の後に空白とタブだけを挟んで改行が来たところで文を分ける。
+ * - ダンプのあいだは sql_mode に NO_AUTO_VALUE_ON_ZERO を足し、終わりに戻す（指定が無いと、AUTO_INCREMENT の列の 0 に新しい番号が付く）。
  * mysqldump の出力（--skip-triggers。DELIMITER を含まないもの）も、この約束で読める。
  */
 final class EvoSqlDump
@@ -50,7 +51,9 @@ final class EvoSqlDump
             '--  Database : `' . $dbase . '`',
             '-- ',
         ];
-        $ok = self::put($stream, implode($lf, $header));
+        // mysql コマンドに流しても効くように、指定はダンプに書く
+        $sqlMode = "SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE=TRIM(BOTH ',' FROM CONCAT(@@SQL_MODE, ',NO_AUTO_VALUE_ON_ZERO'));";
+        $ok = self::put($stream, implode($lf, $header) . $lf . $lf . $sqlMode);
         $limit = self::statementLimit();
 
         foreach (EvoDbTables::names() as $table) {
@@ -129,6 +132,9 @@ final class EvoSqlDump
             if ($ok) {
                 $ok = self::put($stream, $output);
             }
+        }
+        if ($ok) {
+            $ok = self::put($stream, "{$lf}{$lf}SET SQL_MODE=@OLD_SQL_MODE;{$lf}");
         }
         return $ok;
     }
