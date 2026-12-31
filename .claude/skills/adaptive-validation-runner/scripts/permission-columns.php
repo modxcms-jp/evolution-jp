@@ -65,6 +65,7 @@ try {
     $check('アップロードの権限は全ロールに入る', array_map(static function ($row) {
         return (string)$row['file_upload'];
     }, $complete[1]), ['1', '1', '1']);
+    $check('列の最終形は NOT NULL', $m->column('user_roles', 'file_upload')['IS_NULLABLE'] ?? '', 'NO');
 
     $different = [];
     for ($stopAt = 1; ; $stopAt++) {

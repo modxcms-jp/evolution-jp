@@ -1290,7 +1290,7 @@ class MODIFIERS
                 if (!preg_match('/^\s*[+-]?\.?[0-9]/', $value)) {
                     return $value;
                 }
-                return number_format((float)$value, (int)$opt);
+                return number_format($this->toNumber($value), (int)$opt);
             case 'money_format':
                 setlocale(LC_MONETARY, setlocale(LC_TIME, 0));
                 if ($value !== '') {
