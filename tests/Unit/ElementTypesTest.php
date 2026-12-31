@@ -166,10 +166,11 @@ final class ElementTypesTest extends TestCase
 
     public function testOperationLanguageKeysExistInBothLanguages(): void
     {
-        $lang = [
-            'ja' => require __DIR__ . '/../../manager/includes/lang/ja.php',
-            'en' => require __DIR__ . '/../../manager/includes/lang/en.php',
-        ];
+        $lang = [];
+        foreach (['ja', 'en'] as $code) {
+            $dir = __DIR__ . '/../../manager/includes/lang/';
+            $lang[$code] = (require "{$dir}{$code}.php") + (require "{$dir}{$code}/element.php");
+        }
         foreach (EvoElementTypes::listTypes() as $type) {
             foreach (EvoElementTypes::operations($type) as $name => $operation) {
                 foreach (['label', 'confirm', 'confirm_one', 'notice', 'title', 'continue', 'continue_all'] as $key) {

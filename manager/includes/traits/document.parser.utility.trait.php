@@ -842,7 +842,7 @@ trait DocumentParserUtilityTrait
      */
     function lexiconFiles()
     {
-        return ['filebrowser'];
+        return ['element', 'filebrowser', 'revision', 'role'];
     }
 
     /**
