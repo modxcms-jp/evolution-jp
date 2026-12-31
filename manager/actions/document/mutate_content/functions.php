@@ -647,6 +647,7 @@ function getJScripts($docid)
     foreach ($langKeys as $key) {
         $ph['lang_' . $key] = js_literal(stripcslashes(lang($key)));
     }
+    $ph['manager_asset_url'] = MODX_MANAGER_ASSET_URL;
     $ph['browser_js_ver'] = asset_version(MODX_MANAGER_PATH . 'media/browser/browser.js');
     $ph['document_form_js_ver'] = asset_version(MODX_MANAGER_PATH . 'media/script/document-form.js');
     $ph['field_group_summary_js_ver'] = asset_version(MODX_MANAGER_PATH . 'media/script/field-group-summary.js');

@@ -97,6 +97,7 @@ class DocManager
             // tpl の JS の版（更新日時）。tpl に ?[+..._ver+] として書く
             $ph += [
                 'docmanager_js_ver' => asset_version(MODX_BASE_PATH . 'assets/modules/docmanager/js/docmanager.js'),
+                'manager_asset_url' => MODX_MANAGER_ASSET_URL,
                 'dragdrop_sort_js_ver' => asset_version(MODX_MANAGER_PATH . 'media/script/dragdrop-sort.js'),
             ];
             // DatePicker入力を含むテンプレートに読み込みスクリプトを注入する。

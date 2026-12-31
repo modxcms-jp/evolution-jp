@@ -35,7 +35,7 @@ evo()->setPlaceholder('manager_theme', evo()->config('manager_theme'));
 evo()->setPlaceholder('manager_theme_url',
     sprintf(
         '%smedia/style/%s/',
-        MODX_MANAGER_URL,
+        MODX_MANAGER_ASSET_URL,
         evo()->config('manager_theme')
     )
 );

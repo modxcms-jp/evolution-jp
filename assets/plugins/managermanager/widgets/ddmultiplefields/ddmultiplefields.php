@@ -91,7 +91,7 @@ function mm_ddMultipleFields($tvs = '', $roles = '', $templates = '', $columns =
 
     $output = "// ---------------- mm_ddMultipleFields :: Begin ------------- \n";
     //行の並べ替えは管理画面共通の dragdrop-sort.js を使う（同じ URL は includeJs が 1 回にまとめる）
-    $output .= includeJs(MODX_MANAGER_URL . 'media/script/dragdrop-sort.js');
+    $output .= includeJs(MODX_MANAGER_ASSET_URL . 'media/script/dragdrop-sort.js');
     $output .= includeJs($widgetDir . 'ddmultiplefields.js');
     $output .= includeCss($widgetDir . 'ddmultiplefields.css');
     $output .= 'ddMultiple.configure(' . js_value([

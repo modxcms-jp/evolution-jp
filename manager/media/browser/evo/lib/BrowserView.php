@@ -332,7 +332,6 @@ class BrowserView
     public static function standalonePage(DocumentParser $modx, array $jsConfig, $title, $extras = '')
     {
         $theme = $modx->config('manager_theme');
-        // URL はこのファイルからの相対（../../style/…、filebrowser.css）なので、manager_asset() ではなく asset_version() で版だけ付ける
         ?>
 <!DOCTYPE html>
 <html lang="<?= hsc(lang('lang_attribute', 'en')) ?>">
@@ -342,11 +341,11 @@ class BrowserView
     <?= BrowserModules::importMap() ?>
     <title><?= hsc($title) ?></title>
     <?= manager_theme_stylesheets() ?>
-    <link rel="stylesheet" href="../../style/common/selection-dock.css?<?= asset_version(MODX_MANAGER_PATH . 'media/style/common/selection-dock.css') ?>">
-    <link rel="stylesheet" href="filebrowser.css?<?= asset_version(MODX_MANAGER_PATH . 'media/browser/evo/filebrowser.css') ?>">
-    <script src="../../script/evo-dialog.js?<?= asset_version(MODX_MANAGER_PATH . 'media/script/evo-dialog.js') ?>"></script>
-    <script src="../../script/context-menu.js?<?= asset_version(MODX_MANAGER_PATH . 'media/script/context-menu.js') ?>"></script>
-    <script src="../../script/evo-tree.js?<?= asset_version(MODX_MANAGER_PATH . 'media/script/evo-tree.js') ?>"></script>
+    <link rel="stylesheet" href="<?= manager_asset('media/style/common/selection-dock.css') ?>">
+    <link rel="stylesheet" href="<?= manager_asset('media/browser/evo/filebrowser.css') ?>">
+    <script src="<?= manager_asset('media/script/evo-dialog.js') ?>"></script>
+    <script src="<?= manager_asset('media/script/context-menu.js') ?>"></script>
+    <script src="<?= manager_asset('media/script/evo-tree.js') ?>"></script>
 </head>
 <body class="evo-fb-standalone">
 <?= self::markup($jsConfig, $extras) ?>

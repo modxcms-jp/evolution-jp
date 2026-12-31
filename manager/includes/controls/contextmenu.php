@@ -57,7 +57,7 @@ class ContextMenu
     public function addItem($text, $action = "", $img = "", $disabled = 0, $key = '')
     {
         if (!$img) {
-            $img = config('base_url') . style('tx');
+            $img = style('tx');
         }
         if (substr($action, 0, 3) == "js:") {
             $action = substr($action, 3);
