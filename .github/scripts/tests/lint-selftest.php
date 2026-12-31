@@ -103,17 +103,21 @@ function assetTree(string $html): callable
     };
 }
 
-function langTree(string $jaInstall, string $enInstall, string $jaManager, string $enManager): callable
+/** $extra は足す（上書きする）ファイル。まとめて読むファイルの一覧は、filebrowser だけの代わりの trait にする */
+function langTree(string $jaInstall, string $enInstall, string $jaManager, string $enManager, array $extra = []): callable
 {
-    return function (string $dir) use ($jaInstall, $enInstall, $jaManager, $enManager): void {
-        writeFiles($dir, [
+    return function (string $dir) use ($jaInstall, $enInstall, $jaManager, $enManager, $extra): void {
+        writeFiles($dir, array_merge([
             'install/langs/ja.php' => $jaInstall,
             'install/langs/en.php' => $enInstall,
             'manager/includes/lang/ja.php' => $jaManager,
             'manager/includes/lang/en.php' => $enManager,
             'manager/includes/lang/ja/validation.php' => "<?php\nreturn ['int_min' => 'v'];\n",
             'manager/includes/lang/en/validation.php' => "<?php\nreturn ['int_min' => 'v'];\n",
-        ]);
+            'manager/includes/lang/ja/filebrowser.php' => managerLang(['fb_a']),
+            'manager/includes/lang/en/filebrowser.php' => managerLang(['fb_a']),
+            'manager/includes/traits/document.parser.utility.trait.php' => "<?php\ntrait DocumentParserUtilityTrait\n{\n    public function lexiconFiles()\n    {\n        return ['filebrowser'];\n    }\n}\n",
+        ], $extra));
     };
 }
 
@@ -372,12 +376,18 @@ $cases = [
     ['retired  今の版以下のタグが無い', 'retired-files-lint', retiredTree([], ['old.php'], ['keep.php']), 2, ['/今の版（1\.3\.1）以下の release-\* タグが無い/']],
 
     // lang-key-lint
-    ['lang  キーがそろっている', 'lang-key-lint', langTree(installLang(['a', 'b']), installLang(['a', 'b']), managerLang(['a']), managerLang(['a'])), 0, ['/^scanned: 6 files, 8 keys$/m', '/^0 violations$/m']],
+    ['lang  キーがそろっている', 'lang-key-lint', langTree(installLang(['a', 'b']), installLang(['a', 'b']), managerLang(['a']), managerLang(['a'])), 0, ['/^scanned: 8 files, 10 keys$/m', '/^0 violations$/m']],
     ['lang  英語に無いキー', 'lang-key-lint', langTree(installLang(['a', 'b']), installLang(['a']), managerLang(['a']), managerLang(['a'])), 1, ['/^install\/langs\/en\.php  key-missing  b$/m', '/^1 violations$/m']],
     ['lang  日本語に無いキー（manager 側）', 'lang-key-lint', langTree(installLang(['a']), installLang(['a']), managerLang(['a']), managerLang(['a', 'b'])), 1, ['/^manager\/includes\/lang\/ja\.php  key-missing  b$/m', '/^1 violations$/m']],
     ['lang  値に style=', 'lang-key-lint', langTree(installLang(['a']), installLang(['a']), "<?php\nreturn [\n    'a' => '<span style=\"color:red\">v</span>',\n];\n", managerLang(['a'])), 1, ['/^manager\/includes\/lang\/ja\.php  style-attr  a$/m', '/^1 violations$/m']],
     ['lang  同じキーを 2 回（install）', 'lang-key-lint', langTree(installLang(['a', 'a']), installLang(['a']), managerLang(['a']), managerLang(['a'])), 1, ['/^install\/langs\/ja\.php  key-duplicate  a \(2 回\)$/m', '/^1 violations$/m']],
     ['lang  同じキーを 2 回（manager）', 'lang-key-lint', langTree(installLang(['a']), installLang(['a']), managerLang(['a']), managerLang(['a', 'a'])), 1, ['/^manager\/includes\/lang\/en\.php  key-duplicate  a \(2 回\)$/m', '/^1 violations$/m']],
+    ['lang  全体のファイルと分けたファイルに同じキー', 'lang-key-lint', langTree(installLang(['a']), installLang(['a']), managerLang(['a', 'fb_a']), managerLang(['a', 'fb_a'])), 1, ['/^manager\/includes\/lang\/ja\/filebrowser\.php  key-duplicate  fb_a \(manager\/includes\/lang\/ja\.php にもある\)$/m', '/^2 violations$/m']],
+    ['lang  まとめないファイルは全体のファイルと同じキーでよい', 'lang-key-lint', langTree(installLang(['a']), installLang(['a']), managerLang(['int_min']), managerLang(['int_min'])), 0, ['/^0 violations$/m']],
+    ['lang  まとめるファイルが片方の言語に無い', 'lang-key-lint', function (string $dir): void {
+        langTree(installLang(['a']), installLang(['a']), managerLang(['a']), managerLang(['a']))($dir);
+        unlink("{$dir}/manager/includes/lang/en/filebrowser.php");
+    }, 2, ['/言語ファイルがありません: .*lang\/en\/filebrowser\.php/']],
     ['lang  文字列でないキー', 'lang-key-lint', langTree(installLang(['a']), installLang(['a']), "<?php\n\$k = 'a';\nreturn [\n    \$k => 'v',\n];\n", managerLang(['a'])), 2, ['/キーを数えきれません.*ja\.php/']],
     ['lang  言語ファイルが空', 'lang-key-lint', langTree(installLang([]), installLang(['a']), managerLang(['a']), managerLang(['a'])), 2, ['/言語ファイルからキーを読めません: .*install\/langs\/ja\.php/']],
 

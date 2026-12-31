@@ -833,28 +833,59 @@ trait DocumentParserUtilityTrait
     }
 
     /**
+     * 全体の言語ファイル（lang/<コード>.php）にまとめて読む、lang/<コード>/ の機能ごとのファイルの名前
+     *
+     * ここに無いファイル（validation など）はまとめず、getLexicon() のグループ指定で読む。
+     * .github/scripts/lang-key-lint.php もこの一覧を読む
+     *
+     * @return string[]
+     */
+    function lexiconFiles()
+    {
+        return ['filebrowser'];
+    }
+
+    /**
+     * 1 つの言語の言語ファイルを、英語で補わずに読む
+     *
+     * @param string $code 言語のコード。ファイルのパスになるので、isLanguageCode() で確かめた値を渡す
+     * @param string $group 用途ごとに分けた言語ファイルの名前。空なら全体の lang/<コード>.php と lexiconFiles() のファイル
+     * @return array
+     */
+    function readLanguageLexicon($code, $group = '')
+    {
+        $path = MODX_CORE_PATH . 'lang/';
+        if ($group !== '') {
+            return $this->readLexiconFile("{$path}{$code}/{$group}.php");
+        }
+        $lexicon = $this->readLexiconFile("{$path}{$code}.php");
+        foreach ($this->lexiconFiles() as $name) {
+            $lexicon = array_merge($lexicon, $this->readLexiconFile("{$path}{$code}/{$name}.php"));
+        }
+        return $lexicon;
+    }
+
+    /**
      * 管理画面の言語の配列を返す。英語を読んでから、指定した言語で上書きする
      *
-     * 1 つのファイルだけを、英語で補わずに読むときは readLexiconFile()。
+     * 1 つの言語を英語で補わずに読むときは readLanguageLexicon()、ファイル 1 つだけを読むときは readLexiconFile()。
      * 使い分けは assets/docs/method-index.md の「言語ファイルを読む」
      *
      * @param string|null $langname 言語のコード（ja・en など。省略時は manager_language の設定）
-     * @param string $group 用途ごとに分けた言語ファイルの名前（validation なら lang/ja/validation.php）。空なら全体の lang/ja.php
+     * @param string $group 用途ごとに分けた言語ファイルの名前（validation なら lang/ja/validation.php）。空なら全体の lang/ja.php と lexiconFiles() のファイル
      * @return array
      */
     function getLexicon($langname = null, $group = '')
     {
         $langname = $langname ?: evo()->config('manager_language', 'en');
-        $path = MODX_CORE_PATH . 'lang/';
-        $file = $group !== '' ? "/{$group}.php" : '.php';
-        $lexicon = $this->readLexiconFile($path . 'en' . $file);
+        $lexicon = $this->readLanguageLexicon('en', $group);
         if ($langname === 'en') {
             return $lexicon;
         }
         if (!$this->isLanguageCode($langname)) {
             return $lexicon;
         }
-        return array_merge($lexicon, $this->readLexiconFile($path . $langname . $file));
+        return array_merge($lexicon, $this->readLanguageLexicon($langname, $group));
     }
 
     /**

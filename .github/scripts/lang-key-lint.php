@@ -3,6 +3,7 @@
  * 日本語と英語の言語ファイルで、片方にしか無いキーを検出する（Issue #1753）。
  *
  * 対象: install/langs/・manager/includes/lang/ の ja.php と en.php、manager/includes/lang/ja/ と en/ の同じ名前のファイル。
+ * 全体のファイルにまとめて読むファイル（DocumentParser の lexiconFiles()）は、日英の両方に無ければ止まる。
  * インストーラーは選んだ言語のファイルだけを読み、管理画面は英語の値で補って読む。
  * どちらも、英語に無いキーは補われずにキー名や空のまま画面に出る。
  *
@@ -16,6 +17,9 @@
  *   include した結果では重複が消えるので、ソースのトークンから `$_lang['key'] =` の代入と
  *   `return [` の配列のキーを数える。キーは文字列リテラルで書く（連結・定数・変数のキーは数えられないので、
  *   数えた種類の数が読み込んだキーの数と合わないときは終了コード 2 で止める）。
+ *
+ * まとめて読むファイルどうしと、全体のファイルとの間で同じキーを定義しているときも key-duplicate にする
+ * （後に読んだ値で黙って上書きされる）。
  */
 
 $root = dirname(__DIR__, 2);
@@ -30,8 +34,28 @@ $pairs = [
     ['install/langs/ja.php', 'install/langs/en.php'],
     ['manager/includes/lang/ja.php', 'manager/includes/lang/en.php'],
 ];
+/** 全体の言語ファイルにまとめて読むファイルの名前。一覧は DocumentParser の trait にある */
+function mergedFiles($root)
+{
+    $trait = "{$root}/manager/includes/traits/document.parser.utility.trait.php";
+    if (!is_file($trait)) {
+        fwrite(STDERR, "まとめて読むファイルの一覧がありません: {$trait}\n");
+        exit(2);
+    }
+    require_once $trait;
+    $reader = new class {
+        use DocumentParserUtilityTrait;
+    };
+    return $reader->lexiconFiles();
+}
+
+$mergedFiles = mergedFiles($root);
+
 // 用途ごとに分けた言語ファイル。片方の言語にしか無いファイルは、下で読めずに止まる
 $groups = [];
+foreach ($mergedFiles as $name) {
+    $groups["{$name}.php"] = true;
+}
 foreach (glob("{$root}/manager/includes/lang/{ja,en}/*.php", GLOB_BRACE) as $path) {
     $groups[basename($path)] = true;
 }
@@ -151,6 +175,23 @@ foreach ($pairs as $pair) {
     }
     foreach (array_diff($keys[1], $keys[0]) as $key) {
         $violations[] = "{$pair[0]}  key-missing  {$key}";
+    }
+}
+
+foreach (['ja', 'en'] as $code) {
+    $files = ["manager/includes/lang/{$code}.php"];
+    foreach ($mergedFiles as $name) {
+        $files[] = "manager/includes/lang/{$code}/{$name}.php";
+    }
+    $definedIn = [];
+    foreach ($files as $file) {
+        foreach (array_keys(langValues("{$root}/{$file}")) as $key) {
+            if (isset($definedIn[$key])) {
+                $violations[] = "{$file}  key-duplicate  {$key} ({$definedIn[$key]} にもある)";
+                continue;
+            }
+            $definedIn[$key] = $file;
+        }
     }
 }
 

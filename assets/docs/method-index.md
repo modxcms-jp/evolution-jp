@@ -182,9 +182,10 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | やりたいこと | 使うもの | 違い・注意 |
 | --- | --- | --- |
 | 管理画面の文言を 1 つ引く | `lang($key)` | 管理画面で読み込み済みの言語から引く |
-| 言語の配列を引く（英語で補う） | `evo()->getLexicon($code)` | 英語を読んでから、指定した言語で上書きする。省略すると `manager_language` |
-| 用途ごとに分けた言語ファイル（`manager/includes/lang/ja/validation.php` など）を引く | `evo()->getLexicon(null, 'validation')` | 使うときだけ読む。`lang()` では引けない |
-| ファイル 1 つだけを配列で読む（補わない） | `evo()->readLexiconFile($path)` | どのキーを持つかを調べるときなど。`return [...]` の形と `$_lang` の形の両方を読める |
+| 言語の配列を引く（英語で補う） | `evo()->getLexicon($code)` | 英語を読んでから、指定した言語で上書きする。省略すると `manager_language`。`lang/<コード>.php` と、`lexiconFiles()` の一覧にある `lang/<コード>/` のファイル（`filebrowser.php` など）をまとめた配列で、`lang()` でも引ける |
+| 1 つの言語の配列を引く（補わない） | `evo()->readLanguageLexicon($code)` | その言語がどのキーを持つかを調べるときなど。まとめる範囲は `getLexicon()` と同じ。コードは `isLanguageCode()` で確かめてから渡す |
+| 用途ごとに分けた言語ファイル（`manager/includes/lang/ja/validation.php` など）を引く | `evo()->getLexicon(null, 'validation')` | `lexiconFiles()` の一覧に無いファイル。使うときだけ読む。`lang()` では引けない |
+| ファイル 1 つだけを配列で読む（補わない） | `evo()->readLexiconFile($path)` | パスを決めて 1 ファイルだけ読むとき。機能ごとに分けたファイルは含まない。`return [...]` の形と `$_lang` の形の両方を読める |
 | 言語のコードの形か確かめる | `evo()->isLanguageCode($code)` | `ja`・`en`・`pt-BR` の形だけ。旧い名前（`japanese-utf8`）は合わない |
 | 拡張の言語ファイル（`{$dir}{$code}.php`）を探す | `evo()->languageFile($dir, $code)` | コードの形に合い、ファイルがあればそのパス、ほかは空文字。パスを組み立てる前の確認も兼ねる |
 | 旧い言語の名前（`japanese-utf8`・`english`）を言語のコードに読み替える | `legacy_language_code($name)` | 旧い名前なら `ja`・`en`、ほかは空文字。実行時の読み替えの表はここだけ（マイグレーションは流れた時点の表を自分で持つ）。使うのはアップデート中の 2 画面と、Ditto・eForm の `&language`（`snippet_language_param()` が警告も残す）だけで、ほかには広げない |
