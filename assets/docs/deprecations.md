@@ -520,6 +520,17 @@ PR・Issue: #1357
 
 PR・Issue: #2075
 
+### プラグインの編集画面の DocBlock の取り込み
+
+プラグインの編集画面で、コードの欄を離れるたびに、コードの DocBlock から名前・説明・イベント・カテゴリー・プロパティを画面に入れていた機能を無くした。警告: なし。要素の情報は manifest.json で管理する（`element-manifest.md`）。
+
+- DocBlock の付いたコードを貼り付けて登録するときは、名前・イベントなどを画面で入力する。イベントを選ばずに保存すると、今までどおり `OnWebPageInit` だけになる
+- 今までのように DocBlock から取り込みたいサイトは、別配布のプラグイン DocBlock Import（`https://github.com/modxcms-jp/evo-docblock-import`）を入れる。取り込むのは、コードの欄の上のボタンを押したときだけ
+- 登録済みのプラグインの動き・設定値は変わらない。コードの中の DocBlock も、ただのコメントとして残る
+- インストーラーが外部の拡張の `*.install_base.tpl` の DocBlock を読む処理は、今までどおり動く
+
+PR・Issue: #2605
+
 ### 要素の引数の既定値
 
 要素に渡る引数の既定値を、manifest.json の `default` とプロパティタブの設定値に一本化する（仕様は `element-manifest.md` の「引数の既定値の置き場所」）。警告: 変更ごとにログで知らせる。

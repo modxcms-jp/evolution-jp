@@ -2,7 +2,7 @@
 
 要素（スニペット・プラグイン・モジュール・チャンク・テンプレート・TV）の名前・説明・版・プロパティの定義を書く JSON のファイル `manifest.json` の決まり。DB にはサイトごとの状態（設定値・有効か無効か・イベントの紐付け）だけを残し、定義は manifest.json から読む。経緯と段階（M1〜M5）は ExecPlan `.agent/plans/archive/2026-12-16-element-manifest.md`（Issue #2075）。
 
-この文書は仕様と、読み込み・検証のクラスの決まり。同梱の要素の登録（インストーラー）と実行時（DocumentParser・キャッシュ・モジュールの実行）は manifest.json を読む。管理画面は、スニペット・プラグイン・モジュールの編集画面がプロパティの表を出して設定値を保存する（プラグインの編集画面は、貼り付けた DocBlock の `@properties` を定義として受ける）。
+この文書は仕様と、読み込み・検証のクラスの決まり。同梱の要素の登録（インストーラー）と実行時（DocumentParser・キャッシュ・モジュールの実行）は manifest.json を読む。管理画面は、スニペット・プラグイン・モジュールの編集画面がプロパティの表を出して設定値を保存する。
 
 用語は `EvoElementTypes`（`manager/includes/element_types.class.inc.php`）のキーにそろえる。種類は `template`・`chunk`・`snippet`・`plugin`・`module`・`tmplvar`（インストーラーの `tv` は `tmplvar`）。
 
@@ -118,7 +118,7 @@ PHP と素材を同じフォルダーに置く理由と、直接開かれたと�
 | `inspect($row)` | 管理画面のために、行の状態（`none`・`manifest`・`manifest_error`・`definitions`）と定義・設定値・定義の無い設定値（`unknown`）・読めない理由・`requires` を満たさないもの（`unmet`。空なら満たす）を返す。ログは残さない |
 | `valuesFromForm(...)` | 管理画面のフォームから設定値を作る。定義の無い今の設定値と足す組は、この中で「既定値の無い textarea の定義」に足す。合わない値は `errors` の `code`（`not_integer`・`not_option`・`not_text`・`bad_name`・`duplicate`・`empty_name`）で返す |
 | `sameValue($type, $a, $b)` | 2 つの値が同じか。保存と、表の「既定値と違う行」の出し分けの、比べ方の正本 |
-| `fromLegacy($legacy, $manifestDefinitions)` / `definitionsFromLegacy($legacy)` | 旧形式から読む（次の節） |
+| `fromLegacy($legacy, $manifestDefinitions)` | 旧形式から読む（次の節） |
 
 ## 引数の既定値の置き場所
 
@@ -272,10 +272,6 @@ manifest.json を読めない（`manifest_error`）ことの知らせは、タ�
 チャンク・テンプレート・TV の編集画面も、`manifest_path` か `version` があるとき、同じ行を今の場所に出す（`EvoElementPropertiesForm::render()`）。
 
 一覧（種類ごとの一覧 a=138〜142・モジュールの管理 a=106）は、`version` の列を、説明の前に `<strong>` で出す（`element_version_html()`）。
-
-## プラグインの DocBlock の貼り付け
-
-プラグインの DocBlock の貼り付け（`mutate_plugin.dynamic.php`）は、名前・説明・イベント・カテゴリーを埋めるのは今のままで、`@properties` の行をそのまま hidden の `legacy_properties` に入れる（JS は旧形式を読まない）。保存の処理（`EvoElementPropertiesForm::fromPost()`）が、manifest.json とつながっていない要素（`manifest_path` が空。`manifest_error` と、`prop_form` の無い送信を除く）のときだけ、`EvoElementProperties::definitionsFromLegacy()` で `definitions` にする。定義が取り出せなければ何も変えない。同じ画面で送られた値は、`EvoElementProperties::adaptValues()`（`carryOverValues()` で新しい定義に合わせ、既定値と同じものを未設定にする）で合わせる。入力エラーで編集画面へ戻したときは、送った `legacy_properties` を hidden に戻す。旧形式の読み方は `EvoElementProperties` の 1 か所で、`@version` は使わず、説明にバージョンを付けない。
 
 ## 旧形式からの読み方
 

@@ -55,129 +55,6 @@ $isFileBody = EvoElementBody::isFileRow($storedRow);
         if (!ctrl) return;
         ctrl.wrap = (b) ? "soft" : "off";
     }
-
-    Evo.ready(function() {
-
-        // Try and populate config fields from the text that is pasted in the PHP box
-        const phpTextarea = document.getElementById('phptextarea');
-        if (!phpTextarea || phpTextarea.readOnly) return;
-        phpTextarea.addEventListener('blur', function() {
-
-            // Get the value of the php text field
-            var src = phpTextarea.value;
-
-            // 貼り付けた DocBlock の @properties の行。保存の処理が読む（manifest.json とつながっていないときだけ）。ここでは読まない
-            const legacyProperties = document.getElementById('legacyProperties');
-            if (legacyProperties) legacyProperties.value = '';
-
-            // Is  something in there?
-            if (src == '') {
-                // Untick all sys events
-                document.querySelectorAll('input[name="sysevents[]"]').forEach(function(el) {
-                    el.checked = false;
-                });
-                ['pluginName', 'pluginDescription'].forEach(function(id) {
-                    const el = document.getElementById(id);
-                    if (el) el.value = '';
-                });
-                const categorySelect = document.getElementById('categoryid');
-                if (categorySelect) categorySelect.value = '0';
-                EvoElementCategory.sync(document.forms['mutate']);
-                return;
-            }
-
-            var find_block = /\/\*\*([\s\S]*)\*\//;
-            var theBlock = find_block.exec(src);
-            if (theBlock == null) {
-                return;
-            } else {
-                src = theBlock[1];
-            }
-
-            var theParams = {};
-
-            // Go through each line and transform into something useful
-            var lines = src.split(/\n/);
-            lines.forEach(function(theLine) {
-
-                //theLine = theLine.search(/\s\*\s([A-Za-z0-9])/);
-                var docblock_regexp = /\s\*\s(.+)/;
-                theLine = docblock_regexp.exec(theLine);
-
-                if (theLine != null) { // Does it have words on it?
-                    if (!theParams.name) { // The first non-null line we come across should be the name
-                        theParams.name = theLine[1];
-                    } else if (!theParams.description) { // The second non-null line we come across should be the description
-                        theParams.description = theLine[1];
-                    } else {
-
-                        var line_regexp = /@([A-Za-z_]+)\s+(.*)/;
-                        var theLineDetail = line_regexp.exec(theLine[1]);
-
-                        if (theLineDetail) {
-                            switch (theLineDetail[1]) {
-                                case 'internal':
-                                    var theInternalLineDetail = line_regexp.exec(theLineDetail[2]);
-                                    theParams[theInternalLineDetail[1]] = theInternalLineDetail[2];
-                                    break;
-                                default:
-                                    theParams[theLineDetail[1]] = theLineDetail[2];
-                                    break;
-                            }
-                        }
-                    }
-                }
-
-            });
-
-            if (legacyProperties && theParams.properties) legacyProperties.value = theParams.properties;
-
-            // Populate the events
-            if (theParams.events) {
-                var events = theParams.events.split(',');
-
-                // Untick all sys events
-                document.querySelectorAll('input[name="sysevents[]"]').forEach(function(el) {
-                    el.checked = false;
-                });
-
-                // The checkbox id is the event name
-                events.forEach(function(i) {
-                    const el = document.getElementById(i.trim());
-                    if (el) el.checked = true;
-                });
-            }
-
-
-            // Populate the name
-            const nameEl = document.getElementById('pluginName');
-            if (theParams.name && nameEl) nameEl.value = theParams.name;
-
-            // Populate the description
-            const descEl = document.getElementById('pluginDescription');
-            if (theParams.description && descEl) descEl.value = theParams.description;
-
-            // Select the correct dropdown value
-            // @modx_category が無いときは、選択にも新しいカテゴリの欄にも触れない
-            var modx_category = (theParams.modx_category || '').trim();
-            if (modx_category) {
-                var modx_category_found = false;
-                document.querySelectorAll('#categoryid option').forEach(function(opt) {
-                    opt.selected = false;
-                    if (opt.value !== '-1' && opt.text.trim() == modx_category) {
-                        opt.selected = true;
-                        modx_category_found = true;
-                    }
-                });
-                if (modx_category_found) {
-                    EvoElementCategory.sync(document.forms['mutate']);
-                } else {
-                    EvoElementCategory.useNew(document.forms['mutate'], modx_category);
-                }
-            }
-
-        });
-    });
 </script>
 
 <form name="mutate" id="mutate" method="post" action="index.php?a=103" enctype="multipart/form-data">
@@ -191,7 +68,6 @@ $isFileBody = EvoElementBody::isFileRow($storedRow);
     ?>
     <input type="hidden" name="id" value="<?= (int) entity('id') ?>">
     <input type="hidden" name="mode" value="<?= hsc(EvoFormFlow::mode('plugin')) ?>">
-    <input type="hidden" name="legacy_properties" id="legacyProperties" value="<?= hsc(entity('legacy_properties', '')) ?>">
 
     <h1><?= lang('plugin_title') ?></h1>
 
