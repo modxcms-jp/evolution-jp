@@ -8,7 +8,7 @@ function manager_system_log_manager_action(): array
     if ($actions === null) {
         $actions = [];
         if (is_file(MODX_CORE_PATH . 'actionlist.inc.php')) {
-            include MODX_CORE_PATH . 'actionlist.inc.php';
+            include_once MODX_CORE_PATH . 'actionlist.inc.php';
             $actions = globalv('action_list', []);
         }
     }
