@@ -71,7 +71,8 @@ if ($failure === '' && $source !== '') {
         sessionv('*result_msg', 'restore_no_snapshot');
     } elseif (!$result['ok']) {
         sessionv('*result_msg', 'restore_failed');
-        if (manager()->isUpdatePending()) {
+        // 接続が切れているとこの場では表示できないので、下のリダイレクトに進み、開き直した画面で知らせる
+        if (db()->query('DO 1', false) !== false && manager()->isUpdatePending()) {
             // 途中まで戻った DB がアップデート待ちだと、移った先の画面は開けない。失敗したことを、この応答で表示する
             include MODX_MANAGER_PATH . 'actions/tool/bkmanager.static.php';
             return;
