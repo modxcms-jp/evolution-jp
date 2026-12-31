@@ -236,6 +236,61 @@ function updateRecord(tags) {
         }
         sql(`DELETE FROM ${chunkTable} WHERE name LIKE 'smoke_batch_%'`);
 
+        // 2-2e2. テンプレートの編集画面の「削除」。使用中・既定・親のテンプレートは消さず、編集画面に理由のダイアログを出す。使われていなければ消して一覧へ移る
+        const templateTable = `${config.tablePrefix}site_templates`;
+        const templateDocs = `${config.tablePrefix}site_content`;
+        const dropTemplates = `DELETE FROM ${templateTable} WHERE id IN (99951, 99952); DELETE FROM ${templateDocs} WHERE id BETWEEN 99951 AND 99956;
+            DELETE FROM ${config.tablePrefix}element_trash WHERE type='template' AND element_id=99951;`;
+        // 場合ごとに入れ直す（前の場合で消えてしまっても、次の場合を確かめられるように）
+        const resetTemplates = (childParent, docs) => sql(`${dropTemplates}
+            INSERT INTO ${templateTable} (id, templatename, description, content, parent) VALUES (99951, 'smoke <b>delete</b>', '', '', 0), (99952, 'smoke child', '', '', ${childParent});
+            ${docs.length ? `INSERT INTO ${templateDocs} (id, pagetitle, template) VALUES ${docs.map(n => `(9995${n}, 'smoke user ${n}', 99951)`).join()}` : ''}`);
+        const deleteTemplate = async id => {
+            await page.goto(config.manager + 'index.php?a=16&id=' + id);
+            await waitForIdle(page);
+            page.once('dialog', dialog => dialog.accept());
+            await Promise.all([
+                page.waitForResponse(r => r.request().method() === 'POST' && /[?&]a=21(&|$)/.test(r.url()), { timeout: 15000 }),
+                page.evaluate(() => deletedocument()),
+            ]);
+            await waitForIdle(page);
+            const refusal = await page.locator('dialog.evo-dialog[open]').innerText({ timeout: 3000 }).catch(() => '');
+            await clickAlertOk(page);
+            return {
+                refusal, screen: (page.url().match(/[?&]a=(\d+)/) || [])[1],
+                left: sql(`SELECT COUNT(*) FROM ${templateTable} WHERE id=${id}`),
+            };
+        };
+        const defaultTemplate = sql(`SELECT setting_value FROM ${config.tablePrefix}system_settings WHERE setting_name='default_template'`);
+        let usedTemplate, parentTemplate, defaultRefused, unusedTemplate;
+        try {
+            resetTemplates(0, [1, 2, 3, 4, 5, 6]);
+            usedTemplate = await deleteTemplate(99951);
+            resetTemplates(99951, []);
+            parentTemplate = await deleteTemplate(99951);
+            // 既定のテンプレートも文書が使っていると「使用中」の理由になるので、使われていないものを既定にする
+            resetTemplates(0, []);
+            sql(`UPDATE ${config.tablePrefix}system_settings SET setting_value='99951' WHERE setting_name='default_template'`);
+            await refreshCache(page);
+            defaultRefused = await deleteTemplate(99951);
+            sql(`UPDATE ${config.tablePrefix}system_settings SET setting_value='${defaultTemplate}' WHERE setting_name='default_template'`);
+            await refreshCache(page);
+            resetTemplates(0, []);
+            unusedTemplate = await deleteTemplate(99951);
+        } finally {
+            sql(`UPDATE ${config.tablePrefix}system_settings SET setting_value='${defaultTemplate}' WHERE setting_name='default_template'; ${dropTemplates}`);
+            await refreshCache(page);
+        }
+        const refused = [usedTemplate, parentTemplate, defaultRefused];
+        check('テンプレートの編集画面: 使用中・親・既定のテンプレートは消さず、編集画面で理由を知らせる',
+            refused.every(r => r.screen === '16' && r.left === '1' && r.refusal.includes('「smoke <b>delete</b>」は削除できません。'))
+            && /6 件のリソース/.test(usedTemplate.refusal) && /smoke user 5 \(99955\)/.test(usedTemplate.refusal)
+            && !/smoke user 6/.test(usedTemplate.refusal) && /ほか 1 件/.test(usedTemplate.refusal)
+            && /1 件のテンプレートの親/.test(parentTemplate.refusal) && /既定のテンプレート/.test(defaultRefused.refusal),
+            JSON.stringify(refused));
+        check('テンプレートの編集画面: 使われていないテンプレートは消えて、一覧へ移る',
+            unusedTemplate.left === '0' && unusedTemplate.refusal === '' && unusedTemplate.screen !== '16', JSON.stringify(unusedTemplate));
+
         // 2-2f. 一覧の更新日時。記録の無い行（editedon が 0）は、昇順でも降順でも最後に回り、セルは「-」。
         // 編集画面には更新日時の行があり、作成日時（0）の行は無い。シェルの移動と全体の読み込みの両方で行う
         sql(`DELETE FROM ${chunkTable} WHERE name LIKE 'smoke_ts_%'`);
@@ -3649,6 +3704,41 @@ function updateRecord(tags) {
         const fbClosed = !(await fbMenuOpen());
         await page.mouse.up({ button: 'middle' });
         check('ファイルブラウザーの右クリックメニュー: 外を押し下げると閉じる', fbReopened && fbClosed, JSON.stringify({ fbReopened, fbClosed }));
+        // システム設定の「ベースURL」は、今の設置場所の表示だけ。保存しても DB の行はそのまま
+        const baseUrlRow = `${config.tablePrefix}system_settings WHERE setting_name='base_url'`;
+        const oldBaseUrl = sql(`SELECT COUNT(*), MAX(setting_value) FROM ${baseUrlRow}`).trim().split('\t');
+        const baseUrlState = {};
+        let sloganBefore = null;
+        try {
+            sql(`REPLACE INTO ${config.tablePrefix}system_settings (setting_name, setting_value) VALUES ('base_url', '/smoke-old')`);
+            await refreshCache(page);
+            await page.goto(config.manager + 'index.php?a=17');
+            await waitForIdle(page);
+            baseUrlState.inputs = await page.locator('[name="base_url"]').count();
+            sloganBefore = await page.$eval('[name="site_slogan"]', el => { const before = el.value; el.value = 'smoke base url'; return before; });
+            baseUrlState.shown = await page.locator('[data-field="base_url"] code').textContent({ timeout: 3000 }).catch(() => null);
+            await Promise.all([
+                page.waitForResponse(r => r.request().method() === 'POST' && r.url().includes('index.php'), { timeout: 15000 }),
+                page.click('li.primary a'),
+            ]);
+            await waitForIdle(page);
+            baseUrlState.saved = sql(`SELECT setting_value FROM ${config.tablePrefix}system_settings WHERE setting_name='site_slogan'`).trim();
+            baseUrlState.stored = sql(`SELECT setting_value FROM ${baseUrlRow}`).trim();
+            baseUrlState.basicConfig = appExec(['sh', '-c', "grep -c '^.base_url' /var/www/html/temp/cache/basicConfig.php || true"]).toString().trim();
+        } finally {
+            if (sloganBefore !== null) {
+                sql(`UPDATE ${config.tablePrefix}system_settings SET setting_value=CONVERT(0x${Buffer.from(sloganBefore).toString('hex') || '20'} USING utf8mb4) WHERE setting_name='site_slogan'`);
+            }
+            sql(`DELETE FROM ${baseUrlRow}`);
+            if (oldBaseUrl[0] !== '0') {
+                sql(`INSERT INTO ${config.tablePrefix}system_settings (setting_name, setting_value) VALUES ('base_url', '${oldBaseUrl[1]}')`);
+            }
+            await refreshCache(page);
+        }
+        check('システム設定の「ベースURL」: 設置場所を表示するだけで、保存しても DB の行を書き換えない',
+            baseUrlState.inputs === 0 && baseUrlState.shown === new URL(config.base).pathname && baseUrlState.saved === 'smoke base url' && baseUrlState.stored === '/smoke-old' && baseUrlState.basicConfig === '0',
+            JSON.stringify(baseUrlState));
+
         // ファイルピッカーの単独のページ（シェルの外）: フォルダーのツリーが共通の部品（EvoTree）で動く
         const pickerFolders = '/var/www/html/content/images/smoke-tree';
         try {
@@ -3674,6 +3764,47 @@ function updateRecord(tags) {
         } finally {
             appExec(['rm', '-rf', pickerFolders]);
         }
+        // ファイルピッカーの API: 処理の途中の警告（読めないサムネイル）と SQL の失敗（プラグイン）は、JSON の 500 になり、画面に理由が出て、システムログに残る
+        const errorDir = '/var/www/html/content/images/smoke-error';
+        const pluginTables = ['site_plugins WHERE id', 'site_plugin_events WHERE pluginid'].map(where => `DELETE FROM ${config.tablePrefix}${where}=99931;`).join(' ');
+        const apiErrors = {};
+        try {
+            appExec(['sh', '-c', `mkdir -p ${errorDir} && php -r '$i=imagecreatetruecolor(4,4);imagepng($i,"${errorDir}/a.png");' && chmod -R 777 ${errorDir}`]);
+            const thumb = async () => {
+                const res = await page.request.get(config.manager + 'media/browser/evo/api.php?type=images&action=thumb&folder=smoke-error&file=a.png');
+                const type = res.headers()['content-type'];
+                return { status: res.status(), type, code: type.includes('json') ? (await res.json()).error.code : '' };
+            };
+            apiErrors.image = await thumb();
+            const logRows = () => Number(appExec(['sh', '-c', 'cat $(find /var/www/html/temp/logs/system -name "system-*.php") /dev/null | grep -c smoke-error || true']).toString());
+            const logged = logRows();
+            const cached = appExec(['sh', '-c', `php -r 'echo md5(realpath("${errorDir}/a.png"));'`]).toString().trim();
+            appExec(['sh', '-c', `find /var/www/html/temp/thumbs -name '${cached}_*' -exec chmod 000 {} +`]);
+            apiErrors.warning = await thumb();
+            apiErrors.warningLogged = logRows() > logged;
+
+            sql(`${pluginTables} INSERT INTO ${config.tablePrefix}site_plugins (id, name, plugincode) VALUES (99931, 'smoke_upload', 'db()->query("SELECT smoke FROM smoke_missing_table");');
+                INSERT INTO ${config.tablePrefix}site_plugin_events (pluginid, evtid) SELECT 99931, id FROM ${config.tablePrefix}system_eventnames WHERE name='OnFileBrowserUpload'`);
+            await refreshCache(page);
+            await page.goto(config.manager + 'media/browser/evo/browser.php?type=images&folder=smoke-error');
+            await waitForIdle(page);
+            const uploaded = page.waitForResponse(r => r.request().method() === 'POST' && r.url().includes('evo/api.php'), { timeout: 15000 });
+            await page.locator('input[type="file"]').first().setInputFiles({ name: 'b.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') });
+            const failed = await uploaded;
+            apiErrors.sql = { status: failed.status(), type: failed.headers()['content-type'] };
+            await waitForIdle(page);
+            apiErrors.row = await page.locator('.evo-fb-upload-row').first().innerText({ timeout: 5000 }).catch(() => '');
+        } finally {
+            sql(pluginTables);
+            appExec(['rm', '-rf', errorDir]);
+            await refreshCache(page);
+        }
+        const jsonError = result => result.status === 500 && result.type === 'application/json; charset=utf-8';
+        check('ファイルピッカーの API: 処理の途中の警告と SQL の失敗は、JSON の 500 で返り、画面に理由が出て、システムログに残る',
+            apiErrors.image.status === 200 && apiErrors.image.type === 'image/png' && jsonError(apiErrors.warning) && apiErrors.warning.code === 'internal_error'
+                && apiErrors.warningLogged && jsonError(apiErrors.sql) && /サーバーでエラーが起きました/.test(apiErrors.row),
+            JSON.stringify(apiErrors));
+
         // ファイルピッカーの権限: ファイルを増やす操作は file_upload、今あるファイルを変える操作は file_edit。
         // 権限はロールの行を書き換えて切り替える（要求のたびに読み直されるので、ログインし直さない）。ウェブユーザーの扱いは画面から作れないので見ない
         {

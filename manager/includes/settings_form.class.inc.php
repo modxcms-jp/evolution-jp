@@ -103,9 +103,6 @@ final class EvoSettingsForm
         if (($values['site_url'] ?? '') === '[(site_url)]') {
             $values['site_url'] = MODX_SITE_URL;
         }
-        if (($values['base_url'] ?? '') === '[(base_url)]') {
-            $values['base_url'] = MODX_BASE_URL;
-        }
         return $values;
     }
 
@@ -508,6 +505,9 @@ final class EvoSettingsForm
     private function renderCell(array $row): string
     {
         switch ($row['type']) {
+            case 'static':
+                // 自動で決まる値。欄を持たないので、送信も保存もされない
+                return '<code>' . hsc((string)$this->resolve($row['value'])) . '</code>';
             case 'text':
                 return $this->resolve($row['before'] ?? '')
                     . $this->textInput($row)

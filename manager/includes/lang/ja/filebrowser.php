@@ -88,6 +88,7 @@ return [
     "fb_download" => 'ダウンロード',
     "fb_download_preparing" => 'ダウンロードを準備しています...',
     "fb_download_failed" => 'ダウンロードに失敗しました: %s',
+    "fb_err_internal" => 'サーバーでエラーが起きました。詳しい内容はシステムログを確認してください。',
     "fb_err_method_not_allowed" => 'このリクエストは POST で送る必要があります。',
     "fb_err_download_no_files" => 'ファイルが指定されていません。',
     "fb_err_zip_unavailable" => 'このサーバーでは zip を作れません（PHP の zip 拡張が有効ではありません）。',
