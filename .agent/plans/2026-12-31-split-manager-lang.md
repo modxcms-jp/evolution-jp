@@ -28,7 +28,8 @@
 - 2026-12-31 / AI: まとめるファイルの名前は、コードに一覧で持つ。フォルダーを探す形は、`validation.php`・`tinymce7.php` を巻き込むため採らない
 - 2026-12-31 / AI: ファイルの名前は機能の名前にし、キーの名前は変えない（`fb_` は `filebrowser.php`）
 - 2026-12-31 / AI: いくつもの画面で使う文言、キーが 40 前後までで機能のまとまりがはっきりしないもの（`user_`・`password_`・`resource_` など）は `ja.php`・`en.php` に残す
-- 未決 / 本人の判断が要る: M5 で `lang/country/`・`lang/locale/` の場所を変えると、サイトが足したほかの言語の国名のファイル（例: `lang/country/de.php`）は読まれなくなり、国名が英語で出る。`ja`・`en` のサイトには影響しない
+- 2026-12-31 / 本人: M5 で `lang/country/`・`lang/locale/` の場所も移す。旧い場所の互換の読み込みは残さず、`assets/docs/deprecations.md` に書く。サイトが足したほかの言語の国名のファイル（例: `lang/country/de.php`）は読まれなくなり、国名が英語で出る。`ja`・`en` のサイトには影響しない
+- 2026-12-31 / 本人: M1 を PR まで進める
 
 ## Outcomes & Retrospective
 
