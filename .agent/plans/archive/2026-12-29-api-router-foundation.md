@@ -94,7 +94,7 @@ Router層の追加に限定し、認証や業務ロジックを混ぜない。�
 - 順は GitHub の依存が正（親の #2060 は閉じた）
 - `.agent/plans/archive/2026-12-30-rest-api-foundation-security.md`
 - `.agent/plans/archive/2026-12-30-headless-read-api.md`
-- `.agent/plans/2026-02-14-manager-write-api.md`
+- `.agent/plans/archive/2026-12-31-manager-write-api.md`
 
 ## Interfaces and Dependencies
 
@@ -108,4 +108,4 @@ Router層の追加に限定し、認証や業務ロジックを混ぜない。�
 
 - 認証・制限: `.agent/plans/archive/2026-12-30-rest-api-foundation-security.md`
 - read API: `.agent/plans/archive/2026-12-30-headless-read-api.md`
-- write API: `.agent/plans/2026-02-14-manager-write-api.md`
+- write API: `.agent/plans/archive/2026-12-31-manager-write-api.md`
