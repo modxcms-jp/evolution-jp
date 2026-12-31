@@ -25,7 +25,7 @@ evo()->toPlaceholders(
         'logout' => lang('logout'),
         'logouturl' => './index.php?a=8',
         'csrf_token' => hsc(getCurrentCsrfToken()),
-        'manager_theme_url' => sprintf('%smedia/style/%s/', MODX_MANAGER_URL, evo()->config('manager_theme')),
+        'manager_theme_url' => sprintf('%smedia/style/%s/', MODX_MANAGER_ASSET_URL, evo()->config('manager_theme')),
         'year' => date('Y')
     ]
 );

@@ -94,7 +94,7 @@ function userFormProfileRows(array $data, array $countries): string
     if (!empty($data['photo'])) {
         $photo = $data['photo'];
     } else {
-        $photo = config('base_url') . 'manager/' . style('tx');
+        $photo = style('tx');
     }
     if (substr($photo, 0, 1) !== '/' && !preg_match('@^https?://@', $photo)) {
         $photo = config('base_url') . $photo;

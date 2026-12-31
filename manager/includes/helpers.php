@@ -1572,7 +1572,18 @@ function manager_tree_narrow()
     return in_array($divisor, [2, 3], true) ? $divisor : 0;
 }
 
+/**
+ * テーマの画像のフォルダーの URL（末尾は /）。テーマに画像のフォルダーが無ければ、共通の画像のフォルダー
+ */
 function manager_style_image_path($subdir = '')
+{
+    return MODX_MANAGER_ASSET_URL . manager_style_image_dir($subdir);
+}
+
+/**
+ * テーマの画像のフォルダー（manager/ からの相対。末尾は /）。ファイルを探すときに使う。URL は manager_style_image_path()
+ */
+function manager_style_image_dir($subdir = ''): string
 {
     $theme = config('manager_theme', '');
     $subdir = trim((string)$subdir, '/');
@@ -1589,7 +1600,7 @@ function manager_style_image_path($subdir = '')
 }
 
 /**
- * テーマの画像 1 つのパス（manager/ からの相対）。自前の images/ を持つテーマにそのファイルが無ければ、共通の画像のパスを返す。
+ * テーマの画像 1 つの URL。自前の images/ を持つテーマにそのファイルが無ければ、共通の画像の URL を返す。
  * 本体があとから足した画像を、足す前に作られたテーマでも出すために使う
  *
  * @param string $file images/ からの相対パス（例: icons/large/template.svg）
@@ -1597,13 +1608,13 @@ function manager_style_image_path($subdir = '')
 function manager_style_image_file(string $file): string
 {
     $file = ltrim($file, '/');
-    $path = manager_style_image_path() . $file;
-    return is_file(MODX_MANAGER_PATH . $path) ? $path : "media/style/common/images/{$file}";
+    $path = manager_style_image_dir() . $file;
+    return MODX_MANAGER_ASSET_URL . (is_file(MODX_MANAGER_PATH . $path) ? $path : "media/style/common/images/{$file}");
 }
 
 function manager_style_image_url($subdir = '')
 {
-    return MODX_MANAGER_URL . manager_style_image_path($subdir);
+    return manager_style_image_path($subdir);
 }
 
 /**
@@ -1620,13 +1631,13 @@ function asset_version($absPath)
 }
 
 /**
- * 管理画面（manager/）からの相対パスに版を付ける。例: manager_asset('media/script/resource-tree.js')
- * URL の前置き（MODX_MANAGER_URL など）は呼び出し側が付ける。
+ * 管理画面の素材の URL を、版を付けて返す。引数は manager/ からの相対パス。例: manager_asset('media/script/resource-tree.js')
+ * 返り値は MODX_MANAGER_ASSET_URL から始まるので、呼び出し側で前置きを付けない。
  */
 function manager_asset($path)
 {
     $path = ltrim((string)$path, '/');
-    return $path . '?' . asset_version(MODX_MANAGER_PATH . $path);
+    return MODX_MANAGER_ASSET_URL . $path . '?' . asset_version(MODX_MANAGER_PATH . $path);
 }
 
 /**
@@ -1666,7 +1677,7 @@ function manager_theme_stylesheets()
     $links = '';
     foreach ($paths as $path) {
         // data-manager-theme は、テーマを替えるときに差し替える印（user-theme.js）
-        $links .= '<link rel="stylesheet" type="text/css" href="' . hsc(MODX_MANAGER_URL . manager_asset($path)) . '"'
+        $links .= '<link rel="stylesheet" type="text/css" href="' . hsc(manager_asset($path)) . '"'
             . ($path === $theme ? ' data-manager-theme' : '') . ' />' . "\n";
     }
     return $links;
@@ -1706,6 +1717,8 @@ function manager_style_placeholders()
         'style_icons_path' => manager_style_image_path('icons'),
         'style_misc_path' => manager_style_image_path('misc'),
         'style_tree_path' => manager_style_image_path('tree'),
+        // .tpl が素材を読む前置き（[+manager_asset_url+]media/…）
+        'manager_asset_url' => MODX_MANAGER_ASSET_URL,
     ];
 
     return $paths;

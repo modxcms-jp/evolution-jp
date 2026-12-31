@@ -1,6 +1,7 @@
 <?php
 /**
  * 管理画面の静的な JS・CSS の読み込みに、版（?...）の付け忘れがないかを検出する（Issue #1358）。
+ * あわせて、素材を画面の URL からの相対パスで読んでいないかを検出する（Issue #672）。
  *
  * 版が無いと、ブラウザが古い JS・CSS をキャッシュから使い続け、アップグレード後に画面が壊れる。
  * PHP からは manager_asset() / site_asset() / asset_version()（manager/includes/helpers.php）で版を付ける。
@@ -9,6 +10,9 @@
  * 検出するもの: manager/ と assets/ の .php / .tpl / .html にある
  *   <script src="...js"> と <link href="...css"> のうち、値が .js / .css で終わり、? を含まないもの。
  * 対象外: http(s):// と // で始まる外部の URL、assets/plugins/<名前>/tinymce* 以下、下の除外リスト。
+ * 相対パスとして検出するもの: src・href の値と url() の引数が media/・./media/・../（いくつでも）style/・script/ で始まるもの。
+ *   管理画面は /manager/ 以外の URL でも開くので、素材は MODX_MANAGER_ASSET_URL から作る（manager_asset()、.tpl は
+ *   [+manager_asset_url+]）。.php で終わる値は素材ではなく入口なので対象外。CSS ファイルの中の url() は CSS からの相対なので見ない。
  * .php は token_get_all() で読み、HTML の部分（PHP の埋め込みは 1 つの値として扱う）と、PHP の文字列
  * （引用符つき・ヒアドキュメント。{$var} などの埋め込みも 1 つの値）の中を検査する。.tpl / .html は全体を文字列として検査する。
  * 検査できないもの: 連結で URL を組み立てる形（'src="' . $x . '"'）。属性の値が 1 つの文字列に収まらないため。ヘルパーを通すこと。
@@ -171,6 +175,29 @@ function lintChunk($chunk, $rel, $lines)
     return $violations;
 }
 
+/** 素材を画面の URL からの相対パスで読んでいる所 */
+function lintRelativeAsset($chunk, $rel, $lines)
+{
+    $asset = '(?:\./)?(?:media/|(?:\.\./)+(?:style|script)/)[^"\'\\\\\s)?#]*';
+    $pattern = '@(?:(?<![\w-])(?:src|href)\s*=\s*\\\\?["\']|(?<![\w-])url\(\s*\\\\?["\']?)(' . $asset . ')@i';
+    if (!preg_match_all($pattern, $chunk->text, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) {
+        return [];
+    }
+    $violations = [];
+    foreach ($matches as $m) {
+        if (preg_match('/\.php$/i', $m[1][0])) {
+            continue;
+        }
+        $lineNo = $chunk->lineAt($m[1][1]);
+        $text = $lines[$lineNo - 1] ?? '';
+        if (preg_match('/asset-version-lint:\s*ignore\s+\S/', $text)) {
+            continue;
+        }
+        $violations[] = sprintf('%s:%d  relative-asset  %s', $rel, $lineNo, trim($text));
+    }
+    return $violations;
+}
+
 function lintFile($root, $file, $excluded)
 {
     $rel = relPath($root, $file);
@@ -196,7 +223,7 @@ function lintFile($root, $file, $excluded)
 
     $violations = [];
     foreach ($chunks as $chunk) {
-        foreach (lintChunk($chunk, $rel, $lines) as $v) {
+        foreach (array_merge(lintChunk($chunk, $rel, $lines), lintRelativeAsset($chunk, $rel, $lines)) as $v) {
             $violations[] = $v;
         }
     }

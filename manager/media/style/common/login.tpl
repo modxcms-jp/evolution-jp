@@ -49,8 +49,8 @@
         .toggle-password[aria-pressed="false"] .icon-visible {display: none;}
     </style>
 
-    <script src="media/script/evo-dialog.js?[+evo_dialog_js_ver+]" type="text/javascript"></script>
-    <script src="media/script/login.js?[+login_js_ver+]" data-error-message="[+login_request_failed+]" type="text/javascript"></script>
+    <script src="[+manager_asset_url+]media/script/evo-dialog.js?[+evo_dialog_js_ver+]" type="text/javascript"></script>
+    <script src="[+manager_asset_url+]media/script/login.js?[+login_js_ver+]" data-error-message="[+login_request_failed+]" type="text/javascript"></script>
 
 </head>
 <body id="login">
@@ -61,7 +61,7 @@
         [+OnManagerLoginFormPrerender+]
         <div class="header"><a href="../">[+site_name+]</a></div>
         <div class="body">
-            <img src="media/style/common/images/misc/login-logo.png" alt="[+site_name+]" id="logo"/>
+            <img src="[+manager_asset_url+]media/style/common/images/misc/login-logo.png" alt="[+site_name+]" id="logo"/>
             <p class="loginMessage">[+login_message+]</p>
             <label for="username">[+username+] </label>
             <input type="text" class="text" name="username" id="username" tabindex="1" value="[+uid+]"/>

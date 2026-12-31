@@ -38,7 +38,7 @@ if (manager()->canOpenRoute(1, 'theme')) {
         $themeMenu->addChoice(
             $name === (string)evo()->systemConfig('manager_theme') ? sprintf(lang('user_theme_default'), $label) : $label,
             $name === (string)config('manager_theme'),
-            ['data-theme-choice' => $name, 'data-theme-css' => MODX_MANAGER_URL . manager_asset(manager_theme_css($name))]
+            ['data-theme-choice' => $name, 'data-theme-css' => manager_asset(manager_theme_css($name))]
         );
     }
     $userMenu->addSubmenu(lang('user_theme'), $themeMenu, ['data-failed' => lang('user_theme_failed')]);

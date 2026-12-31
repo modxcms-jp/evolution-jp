@@ -36,6 +36,10 @@ if (!defined('MODX_MANAGER_PATH')) {
 if (!defined('MODX_MANAGER_URL')) {
     define('MODX_MANAGER_URL', MODX_SITE_URL . 'manager/');
 }
+// 管理画面の素材（CSS・JS・画像）の URL。MODX_MANAGER_URL は画面の URL で、素材はその下にあるとは限らない
+if (!defined('MODX_MANAGER_ASSET_URL')) {
+    define('MODX_MANAGER_ASSET_URL', MODX_BASE_URL . 'manager/');
+}
 
 require_once(MODX_CORE_PATH . 'version.inc.php');
 

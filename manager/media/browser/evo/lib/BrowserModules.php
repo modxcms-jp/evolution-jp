@@ -15,7 +15,7 @@ final class BrowserModules
     /** 版つきの URL（パスだけ）。$file は media/browser/evo/ からの相対（例: js/picker.js） */
     public static function url($file)
     {
-        return self::managerPath() . manager_asset(self::DIR . ltrim((string)$file, '/'));
+        return manager_asset(self::DIR . ltrim((string)$file, '/'));
     }
 
     /** モジュールを版つきの URL に置き換える import map の <script> */
@@ -23,7 +23,7 @@ final class BrowserModules
     {
         $imports = [];
         foreach (self::files() as $file) {
-            $imports[self::managerPath() . self::DIR . $file] = self::url($file);
+            $imports[MODX_MANAGER_ASSET_URL . self::DIR . $file] = self::url($file);
         }
         return '<script type="importmap">' . js_value(['imports' => $imports]) . '</script>';
     }
@@ -36,11 +36,5 @@ final class BrowserModules
             $files[] = 'js/' . basename($path);
         }
         return $files;
-    }
-
-    /** 管理画面の URL のパスの部分（例: /manager/） */
-    private static function managerPath()
-    {
-        return rtrim((string)parse_url(MODX_MANAGER_URL, PHP_URL_PATH), '/') . '/';
     }
 }

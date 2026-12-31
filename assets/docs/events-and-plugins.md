@@ -72,7 +72,8 @@
 if ($modx->event->name === 'OnManagerNodePrerender' && $modx->event->params['id'] == 12) {
     $title = $modx->event->params['nodetitleDisplay'];
     $modx->event->cm->setParam('nodetitleDisplay', $title . ' ★');
-    $modx->event->cm->setParam('icon', 'media/style/common/images/icons/info.svg');
+    // 素材の URL は MODX_MANAGER_ASSET_URL から作る（MODX_MANAGER_URL は画面の URL）
+    $modx->event->cm->setParam('icon', MODX_MANAGER_ASSET_URL . 'media/style/common/images/icons/info.svg');
 }
 ```
 
