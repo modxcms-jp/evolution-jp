@@ -92,6 +92,24 @@
             });
         },
 
+        // 利用者が変えた欄（change・input が起きた欄）の名前を集め、コンマ区切りで送信の mm_changed に添える。
+        // names は、開き直す前の画面から引き継いだ名前。mm_default() が、変えた欄に初期値を入れないために使う
+        trackChanges: function (form, names) {
+            const changed = new Set(names);
+            // テンプレートの欄は change の中ですぐ送信するので、欄に届く前（capture）に記録する
+            ['input', 'change'].forEach(function (type) {
+                form.addEventListener(type, function (e) {
+                    if (e.target.name) {
+                        changed.add(e.target.name);
+                    }
+                }, true);
+            });
+            // form.submit() でも起きる
+            form.addEventListener('formdata', function (e) {
+                e.formData.append('mm_changed', Array.from(changed).join(','));
+            });
+        },
+
         html: function (x, html) {
             return each(x, function (el) {
                 el.innerHTML = html;

@@ -24,6 +24,7 @@ var mm_run = function(){
         // Lets handle errors nicely...
     try {
     ');
+$e->output('MM.all("#mutate").forEach(function (form) { MM.trackChanges(form, ' . js_value(mm_changed_fields()) . "); });\n");
 
 // ルールを実行する。includeJs() / includeCss() はこの間だけ URL を登録する
 $mm_includes = ['js' => [], 'css' => []];

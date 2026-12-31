@@ -31,6 +31,14 @@ function mm_default($field, $value = '', $roles = '', $templates = '', $eval = f
         return;
     }
 
+    // 開き直した画面（テンプレートの切り替え・入力エラー）では、利用者が変えた欄を初期値に戻さない
+    $aliases = ['container' => 'is_folder', 'richtext' => 'is_richtext'];
+    $input = $mm_fields[$aliases[$field] ?? $field]['fieldname'] ?? '';
+    // fieldname の \\[\\] は CSS のエスケープなので外す
+    if (in_array(str_replace('\\', '', $input), mm_changed_fields(), true)) {
+        return;
+    }
+
 // What's the new value, and does it include PHP?
     $new_value = ($eval) ? eval($value) : $value;
     if ($field === 'template' && doc('template') != $new_value) {
@@ -63,16 +71,6 @@ function mm_default($field, $value = '', $roles = '', $templates = '', $eval = f
         case 'pub_date':
         case 'unpub_date':
             if ($new_value == '') {
-                // 開き直した画面（テンプレートの切り替え・入力エラー）では、入力した日時も、消した欄もそのまま残す。
-                // 消した欄か、まだ埋めていない欄かは、埋めたときに足す隠しの欄で見分ける
-                $filled = 'mm_default_' . $field;
-                $output .= sprintf(
-                    'MM.all("#mutate").forEach(function (form) { form.insertAdjacentHTML("beforeend", \'<input type="hidden" name="%s" value="1">\'); });' . "\n",
-                    $filled
-                );
-                if (doc($field) || doc($filled)) {
-                    break;
-                }
                 $new_value = evo()->toDateFormat(time());
             }
             $output .= sprintf(
