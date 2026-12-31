@@ -161,7 +161,10 @@ function managerUrlResourceWarning(): string
     if ($name === '' || $name === trim((string) config('manager_url_name'))) {
         return '';
     }
-    $rows = db()->table('site_content')->where('alias', $name)->where('deleted', 0)->get(['id']);
+    // リソースの URL は「接頭辞 + 別名」になる
+    $prefix = (string) config('friendly_url_prefix');
+    $alias = $prefix !== '' && strpos($name, $prefix) === 0 ? substr($name, strlen($prefix)) : $name;
+    $rows = db()->table('site_content')->where('alias', $alias)->where('deleted', 0)->get(['id']);
     foreach ($rows as $row) {
         $conflict = EvoUrlPathConflict::detectForDocument((int) $row['id'], $name);
         if ($conflict && $conflict['kind'] === 'manager') {

@@ -73,6 +73,21 @@ async function checkManagerUrl(browser, check) {
         const taken = await closeDialog();
         check('管理画面の URL: 同じ URL のリソースがあると保存しない',
             taken.includes(String(FOLDER_ID)) && ['', 'manager'].includes(storedName()), JSON.stringify({ taken, stored: storedName() }));
+        // 接頭辞を使うサイトでは、別名 admin のリソースの URL が smoke-admin になる
+        const prefixBefore = sql(`SELECT setting_value FROM ${settings} WHERE setting_name='friendly_url_prefix'`);
+        const suffixBefore = sql(`SELECT setting_value FROM ${settings} WHERE setting_name='friendly_url_suffix'`);
+        const setAffixes = (prefix, suffix) => sql(`REPLACE INTO ${settings} (setting_name, setting_value) VALUES ('friendly_url_prefix', '${prefix}'), ('friendly_url_suffix', '${suffix}')`);
+        try {
+            setAffixes('smoke-', '');
+            sql(`UPDATE ${content} SET alias='admin', isfolder=0 WHERE id=${FOLDER_ID}`);
+            await refreshCache(page);
+            await saveName(config.manager, NAME);
+            const prefixed = await closeDialog();
+            check('管理画面の URL: 接頭辞の付いた URL が同じになるリソースがあっても保存しない',
+                prefixed.includes(String(FOLDER_ID)) && ['', 'manager'].includes(storedName()), JSON.stringify({ prefixed, stored: storedName() }));
+        } finally {
+            setAffixes(prefixBefore, suffixBefore);
+        }
         sql(`DELETE FROM ${content} WHERE id=${FOLDER_ID}`);
         await refreshCache(page);
 
