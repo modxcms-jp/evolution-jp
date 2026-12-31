@@ -28,6 +28,11 @@ if (!evo()->checkPermissions($id)) {
     alert()->setError(3, lang('access_permission_denied'));
     alert()->dumpError();
 }
+// 未公開の文書は、編集画面（a=27）と同じ条件で開く。予約の反映より前に、保存されている値で確かめる
+if (!manager()->canOpenUnpublishedAll([$id])) {
+    alert()->setError(3);
+    alert()->dumpError();
+}
 
 evo()->updatePublishStatus();
 
@@ -66,7 +71,7 @@ $content = db()->getRow($rs);
 /**
  * "General" tab setup
  */
-// 複製直後（editedby=0）や削除済みユーザーでは該当行が無いため、既定値を入れておく
+// 以前の版で作った複製（editedby=0）や削除済みユーザーでは該当行が無いため、既定値を入れておく
 $createdbyname = '';
 $editedbyname = '';
 

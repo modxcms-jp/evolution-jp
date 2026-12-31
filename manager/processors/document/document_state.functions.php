@@ -191,6 +191,10 @@ function docUnpublishExecute($id)
 {
     $id = (int)$id;
     $doc = db()->getObject('site_content', "id='{$id}'");
+    // 編集画面を開けない未公開の文書は、何も変えない（非公開にすると最後に編集した人が変わり、開けるようになるため）
+    if (!manager()->canOpenUnpublished($doc->published, $doc->editedby)) {
+        return;
+    }
     $field = ['published' => 0];
     if ($doc->pub_date < time()) {
         $field['pub_date'] = 0;
