@@ -474,11 +474,17 @@
         documentDirty = true;
     }
 
+    // 画面の操作で欄の値を変え、変更として知らせる（未保存の印と、欄の change のリスナーに届く）
+    function changeFieldValue(field, value) {
+        field.value = value;
+        field.dispatchEvent(new Event('change', {bubbles: true}));
+    }
+
     function resetpubdate() {
         if (document.mutate.pub_date.value !== '' || document.mutate.unpub_date.value !== '') {
             if (confirm([+lang_confirm_reset_pub_dates+]) === true) {
-                document.mutate.pub_date.value = '';
-                document.mutate.unpub_date.value = '';
+                changeFieldValue(document.mutate.pub_date, '');
+                changeFieldValue(document.mutate.unpub_date, '');
             }
         }
         documentDirty = true;
@@ -540,7 +546,7 @@
         } else {
             if (pId === 0 || checkParentChildRelation(pId)) {
                 documentDirty = true;
-                document.mutate.parent.value = pId;
+                changeFieldValue(document.mutate.parent, pId);
                 var elm = document.getElementById('parentName');
                 if (elm) {
                     elm.textContent = pId + " (" + pName + ")";
@@ -558,7 +564,7 @@
             'index.php?a=135&id=' + encodeURIComponent(document.mutate.id.value),
             function (picked) {
                 documentDirty = true;
-                document.mutate.parent.value = picked.id;
+                changeFieldValue(document.mutate.parent, picked.id);
                 var elm = document.getElementById('parentName');
                 if (elm) {
                     elm.textContent = picked.id + " (" + picked.pagetitle + ")";

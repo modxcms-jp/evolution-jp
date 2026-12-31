@@ -93,6 +93,24 @@ async function checkManagerManager(browser, check) {
         await switchTemplate({ description: '' }, current);
         const kept = await values(names);
         check('ManagerManager: 変えた欄は、ルールの当たるテンプレートに戻しても残り、変えていない欄は初期値のまま', kept === '入力した値,,true,1,,false,0', kept);
+
+        // 「公開」を外したときの確認で消えた公開日と、ツリーで選んだ親。どちらも画面の JS が値を入れる欄
+        setRules(Buffer.from("mm_default('pub_date');\nmm_default('parent', 0);\n").toString('hex'));
+        await page.goto(config.manager + 'index.php?a=4');
+        await waitForIdle(page);
+        page.once('dialog', dialog => dialog.accept());
+        await page.evaluate(() => {
+            const field = document.querySelector('form[name="mutate"]').elements.publishedcheck;
+            if (!field.checked) {
+                throw new Error('新規リソースの「公開」が初めから外れている');
+            }
+            field.click();
+            window.allowParentSelection = true;
+            window.setParent(1, 'smoke');
+        });
+        await switchTemplate();
+        const byScript = await values(['publishedcheck', 'pub_date', 'parent']);
+        check('ManagerManager: 公開を外して消した公開日と、ツリーで選んだ親が、テンプレートを切り替えても残る', byScript === 'false,,1', byScript);
     } finally {
         setRules(original);
         await page.context().close();
