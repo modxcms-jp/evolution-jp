@@ -63,7 +63,7 @@ $check = function (string $name, $actual, $expected) use (&$failed) {
 };
 
 $rows = $query('SELECT * FROM [+prefix+]migrations');
-$version = (new EvoMigrator())->settingsVersion();
+$version = (string) db()->getValue('SELECT setting_value FROM ' . db()->getFullTableName('system_settings') . " WHERE setting_name='settings_version'");
 $before = $records();
 $reset = function () use ($rows, $version, $setVersion, $query) {
     $query('DELETE FROM [+prefix+]migrations');
@@ -112,5 +112,5 @@ try {
     }
     evo()->clearCache();
 }
-$check('サイトを元に戻した', [$records(), (new EvoMigrator())->settingsVersion()], [$before, $version]);
+$check('サイトを元に戻した', [$records(), (string) db()->getValue('SELECT setting_value FROM ' . db()->getFullTableName('system_settings') . " WHERE setting_name='settings_version'")], [$before, $version]);
 exit($failed ? 1 : 0);
