@@ -117,7 +117,7 @@ async function checkManagerManager(browser, check) {
         check('ManagerManager: 公開を外して消した公開日と、ツリーで選んだ親が、テンプレートを切り替えても残る', byScript === 'false,,1', byScript);
 
         // 親の値の引き継ぎ。description は切り替えた先のテンプレートだけに当て、変えていない欄に切り替えた後も入ることを見る
-        sql(`UPDATE ${contents} SET longtitle='親の題', description='親の説明' WHERE id=1`);
+        sql(`UPDATE ${contents} SET longtitle='parent title', description='parent description' WHERE id=1`);
         const inheritUrl = config.manager + 'index.php?a=4&pid=1';
         // 親を指定すると初めのテンプレートが変わりうるので、切り替える先はこの画面から選ぶ
         await page.goto(inheritUrl);
@@ -130,14 +130,14 @@ async function checkManagerManager(browser, check) {
         await page.goto(inheritUrl);
         await waitForIdle(page);
         const inherited = await values(parentFields);
-        check('ManagerManager: mm_inherit で、親の値が入る', inherited === '親の題,', inherited);
+        check('ManagerManager: mm_inherit で、親の値が入る', inherited === 'parent title,', inherited);
         await switchTemplate({ longtitle: '入力した値' }, other);
         const overwritten = await values(parentFields);
-        check('ManagerManager: テンプレートを切り替えても、変えた欄は親の値に戻らず、変えていない欄には親の値が入る', overwritten === '入力した値,親の説明', overwritten);
+        check('ManagerManager: テンプレートを切り替えても、変えた欄は親の値に戻らず、変えていない欄には親の値が入る', overwritten === '入力した値,parent description', overwritten);
         await switchTemplate({ longtitle: '' }, first);
         await switchTemplate({}, other);
         const emptied = await values(parentFields);
-        check('ManagerManager: 空にした欄は、テンプレートを続けて切り替えても親の値に戻らない', emptied === ',親の説明', emptied);
+        check('ManagerManager: 空にした欄は、テンプレートを続けて切り替えても親の値に戻らない', emptied === ',parent description', emptied);
     } finally {
         parentFields.forEach((name, i) => sql(`UPDATE ${contents} SET ${name}=UNHEX('${originalParent[i]}') WHERE id=1`));
         setRules(original);
