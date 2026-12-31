@@ -31,7 +31,8 @@
 - 文は「;」で行を終える。読む側は「;」の後に空白とタブだけを挟んで改行が来たところで文を分ける
 - 読む側は CRLF と単独の CR を LF にそろえてから分け、文の先頭のコメント（`--`・`#`・`/* */`。`/*! */` は残す）を除く
 - 書く側は、初めの文で今の `sql_mode` を `@OLD_SQL_MODE` に控えて `NO_AUTO_VALUE_ON_ZERO` を足し（ほかの指定は残す）、最後の文で戻す。指定が無いと、AUTO_INCREMENT の列の 0 の行に新しい番号が付く。ダンプに書くので、`mysql` コマンドに流しても効く
-- 復元（`EvoBackupManager::restoreFile()`）も、文を実行するあいだは接続の `sql_mode` に同じ指定を足し、失敗したときも元に戻す。指定を持たないダンプも、0 の行を変えずに戻すため
+- 書く側は、続けて接続の文字コードを `@OLD_CHARACTER_SET_CLIENT` などに控え、`SET NAMES` で書いたときの文字コード（`@@character_set_results`）にし、最後に戻す。指定が無いと、latin1 でつながる `mysql` コマンドに流したときに、日本語が文字化けする
+- 復元（`EvoBackupManager::restoreFile()`）も、文を実行するあいだは接続の `sql_mode` に同じ指定を足し、失敗したときも元に戻す。指定を持たないダンプも、0 の行を変えずに戻すため。接続の文字コードも、ダンプの `SET NAMES` が残らないよう、失敗したときも元に戻す
 
 `mysqldump` の出力（`--skip-triggers` を付けた、`DELIMITER` を含まないもの）も、この約束で読める。
 書き手は 2 つある。管理画面はいつも PHP の書き手を使う。CLI の `db:backup`・`db:export` は既定で `mysqldump`、`--driver=php` で PHP の書き手を使い、`db:import` の復元の前の控えはいつも `mysqldump` で書く。復元はどちらの出力も読む。
