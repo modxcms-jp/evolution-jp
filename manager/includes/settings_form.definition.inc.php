@@ -162,6 +162,9 @@ return [
                                     . evo()->parseText(lang('manager_url_name_env'), ['name' => hsc($envName)])
                                     . '</span><br />';
                             }
+                            if (is_file(MODX_MANAGER_PATH . '.htaccess')) {
+                                $html .= '<span style="color:#c00;">' . lang('manager_url_name_htaccess') . '</span><br />';
+                            }
                             return $html . evo()->parseText(lang('manager_url_name_message'), ['MODX_BASE_URL' => hsc(MODX_BASE_URL)]);
                         },
                     ],

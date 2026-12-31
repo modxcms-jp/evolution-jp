@@ -856,6 +856,7 @@ return [
     "manager_url_name_title" => '管理画面の URL',
     "manager_url_name_message" => '例：<b>admin</b> と入力すると、管理画面は <b>[+MODX_BASE_URL+]admin/</b> で開き、元の <b>[+MODX_BASE_URL+]manager/</b> は開けなくなります。変えないときは <b>manager</b> にします。<br />英小文字・数字・「-」「_」が使えます。assets・install・temp・api・content と、サイトのルートにあるフォルダー・ファイルの名前は使えません。<br />変える前に、サーバーが実在しない URL を index.php に渡すこと（.htaccess の書き換えなど）を確かめてください。管理画面に入れなくなったときは、サーバーの <b>.env</b> に <b>MANAGER_URL_NAME=manager</b> と書くと、元に戻ります。',
     "manager_url_name_env" => 'サーバーの .env で MANAGER_URL_NAME（[+name+]）が設定されています。こちらの値より優先されます。',
+    "manager_url_name_htaccess" => 'manager/ に .htaccess が置かれています。ベーシック認証や接続元の制限を書いている場合、名前を変えた URL には効きません。サイトのルートの .htaccess などで、新しい URL にも設定してください。',
     "manager_url_resource_exists" => 'リソース（ID %d）の URL と同じになるため、この名前は管理画面の URL に使えません。別の名前にするか、リソースのエイリアスを変えてください。',
     "site_url_title" => 'サイトのURL',
     "site_url_message" => '[(site_url)] - 例：<b>[+MODX_SITE_URL+]</b><br />サイトのURLです。設定すると、どのホスト名でアクセスされても、リンク・リダイレクト・メールのリンクをこのURLで作ります。パス（サイトの設置場所）は自動で決まります。<br />80 番（https は 443 番）以外のポートで動かすときは、<b>http://localhost:8181/</b> のようにポートも書きます。<b>https://</b> で書くと常に https に、<b>http://</b> で書くとアクセスに合わせて http と https を切り替えます。<br />空白にすると、アクセスされたホストから自動で作ります。サーバーの設定によっては、アクセスする側がこの値を偽れるため、設定をおすすめします。<br />保存する前に、このURLで管理画面を開けることを確かめてください。誤った値で管理画面を開けなくなったときは、サーバーの <b>.env</b> に <b>SITE_URL=正しいURL</b> を書くと、こちらより優先されます。',

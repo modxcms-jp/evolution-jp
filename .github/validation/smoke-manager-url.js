@@ -175,6 +175,12 @@ async function checkManagerUrl(browser, check) {
             failed.length === 0 && oldUrls.length === 0, JSON.stringify({ failed, oldUrls }));
         check('管理画面の URL: 公開側のトップは変わらない', await front() === frontBefore, `${frontBefore} / ${await front()}`);
 
+        appExec(['rm', 'temp/cache/basicConfig.php']);
+        await get('/');
+        const rebuilt = [(await get(`/${NAME}/`)).status, (await get('/manager/')).status];
+        check('管理画面の URL: basicConfig.php が消えても、次の要求で作り直して新しい URL に戻る',
+            rebuilt.join() === '200,404', rebuilt.join());
+
         appExec(['sh', '-c', 'echo "MANAGER_URL_NAME=manager" >> .env']);
         const restored = await get('/manager/');
         const gone = await get(`/${NAME}/`);

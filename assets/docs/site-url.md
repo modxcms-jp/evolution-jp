@@ -82,7 +82,7 @@
 2. システム設定の「管理画面の URL」（内部名 `manager_url_name`）。`manager` 以外なら `temp/cache/basicConfig.php` に `$manager_url_name` として書き出される
 3. どちらも無ければ `manager`
 
-`basicConfig.php` が無いときは 2 を読まないので、`manager/` で開く。「サイトをリフレッシュ」やシステム設定の保存で作り直されると、設定した名前に戻る（`temp/cache/` を消しただけでは、管理画面を開いても作り直されない）。インストール前（`manager/includes/config.inc.php` が無い）も 2 を読まない。
+`basicConfig.php` が無いときは 2 を読まないので、`manager/` で開く。`temp/cache/` を消したあとは、サイトのどのページでも 1 回開けば作り直され、次の要求から設定した名前に戻る。インストール前（`manager/includes/config.inc.php` が無い）も 2 を読まない。
 
 ```
 MANAGER_URL_NAME=admin
@@ -109,7 +109,7 @@ MANAGER_URL_NAME=admin
 
 - ウェブサーバーが、実在しない URL を `index.php` へ渡すこと（`sample.htaccess` の書き換えの規則）。`.php` で終わる URL（セッションの延長の要求など）も渡す。nginx では `location ~ \.php$` が先に当たって 404 になるので、`try_files $uri /index.php?$args;` などで `index.php` へ回す
 - IIS には `.htaccess` を置かないので、同じ書き換えを自分で設定してから変える
-- `manager/` のフォルダーに置いた `.htaccess`（ベーシック認証・接続元の制限）や `.user.ini` は、変えた URL の要求には効かない。使っているサイトは、サイトのルートの設定で変えた URL にも掛け直す
+- `manager/` のフォルダーに置いた `.htaccess`（ベーシック認証・接続元の制限）や `.user.ini` は、変えた URL の要求には効かない（`.htaccess` があると、設定の欄に注意が出る）。使っているサイトは、サイトのルートの設定で変えた URL にも掛け直す
 
 ### 管理画面に入れなくなったとき
 
