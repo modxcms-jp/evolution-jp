@@ -52,7 +52,7 @@ final class SystemUpdateMessageTest extends TestCase
     /** @dataProvider languageProvider */
     public function testEveryReasonHasMessages(string $language): void
     {
-        $lang = include __DIR__ . "/../../manager/includes/lang/{$language}.php";
+        $lang = include __DIR__ . "/../../manager/includes/lang/{$language}/system_update.php";
         $expected = [];
         foreach (self::REASONS as $reason) {
             $expected[] = self::PREFIX . $reason;
@@ -78,7 +78,7 @@ final class SystemUpdateMessageTest extends TestCase
     /** @dataProvider languageProvider */
     public function testEveryNeedHasAMessage(string $language): void
     {
-        $lang = include __DIR__ . "/../../manager/includes/lang/{$language}.php";
+        $lang = include __DIR__ . "/../../manager/includes/lang/{$language}/system_update.php";
         preg_match_all("/'need' => '([a-z_]+)'/", self::source('includes/system_upgrade.class.inc.php'), $needs);
 
         $this->assertContains('owner', $needs[1]);
