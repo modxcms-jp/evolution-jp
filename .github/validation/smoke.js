@@ -2979,11 +2979,11 @@ function updateRecord(tags) {
                 const response = await post(page);
                 const answer = response.ok() ? await response.json() : {};
                 const got = (await page.request.get(config.manager + 'index.php?a=310')).status();
-                const diagnoseLinks = await card(page).locator('a[href="index.php?a=311"]').count();
+                const updateLinks = await card(page).locator('a[href="index.php?a=311"]').count();
                 await page.goto(config.manager + 'index.php?a=311');
                 await waitForIdle(page);
-                const runButtons = await page.locator('[data-diagnosis-run]').count();
-                check('アップデート診断: 同じ系列の知らせから開け、始めるボタンがある', diagnoseLinks === 1 && runButtons === 1, JSON.stringify({ diagnoseLinks, runButtons }));
+                const runButtons = await page.locator('[data-check-run]').count();
+                check('システムアップデート: 同じ系列の知らせから開け、始めるボタンがある', updateLinks === 1 && runButtons === 1, JSON.stringify({ updateLinks, runButtons }));
                 await open(page);
                 check('ダッシュボード: 新しいバージョンの知らせが、同じ系列と別の系列の 2 行で出る', shown.includes('1.4.99') && shown.includes('1.99.0') && links === 4
                     && answer.state === 'fresh' && answer.html.includes('1.4.99') && got === 405, JSON.stringify({ shown, links, answer, got }));
@@ -3006,9 +3006,9 @@ function updateRecord(tags) {
                 await open(other);
                 const otherCards = await card(other).count();
                 const denied = (await post(other)).status();
-                const diagnosisDenied = (await post(other, 312)).status();
+                const updateDenied = (await post(other, 312)).status();
                 await other.context().close();
-                check('ダッシュボード: 設定の権限が無い利用者には知らせを出さず、確認も断る', otherCards === 0 && denied === 403 && diagnosisDenied === 403, JSON.stringify({ otherCards, denied, diagnosisDenied }));
+                check('ダッシュボード: 設定の権限が無い利用者には知らせを出さず、確認も断る', otherCards === 0 && denied === 403 && updateDenied === 403, JSON.stringify({ otherCards, denied, updateDenied }));
             } finally {
                 updateRecord([]);
                 sql(`DELETE FROM ${userSettings} WHERE setting_name='dashboard_update_closed'`);

@@ -235,7 +235,7 @@ php evo.php make:migration add_example_column
   - 展開した配布物が壊れている（項目の名前が危ない、大きさが zip と合わない）、要る PHP の版に足りない、空き容量が足りない、`mysqldump` が無い（`--driver=php` を案内します）。
 - 前の実行が確認の問い合わせの途中で終わって残した作業用のディレクトリ（`backup/` が無いもの）は、次の実行が消します。`backup/` があるものには触れません。
 - 確認: 差し替えの対象・上書きするファイル・引き継ぐファイル・引き継がないファイルを表示して、`Continue? [y/N]` と聞きます。`--yes` で省けます。標準入力が端末でなければ、`--yes` が無いと `Refusing to continue without confirmation. ...` と表示して終了コード 1 で止まります。
-- バックアップ: DB は、管理画面のバックアップ管理と同じ形のスナップショット `pre-upgrade-...` に取ります。`--driver=mysqldump`（既定）は `mysqldump` が要ります。無い環境では、確認の前に止まるので、`--driver=php` を付けてください。ファイルは `temp/upgrade/<名前>/backup/` に取ります。
+- バックアップ: DB は、管理画面のバックアップ管理と同じ形のスナップショット `pre-upgrade-...` に取ります。`--driver=mysqldump`（既定）は `mysqldump` が要ります。無い環境では、確認の前に止まるので、`--driver=php` を付けてください。ファイルは `temp/upgrade/<名前>/backup/` に取ります。`pre-upgrade-` のスナップショットは、新しい 3 つだけを残し、古いものを消します。
 - サイトのファイル一式の zip（`--backup-zip`）: 付けたときだけ、確認のあと、DB のスナップショットより前に `temp/upgrade/<名前>/site-files-<今の版>.zip` を作ります。手元に残す、差し替える前のファイル一式です（zip の中は、配布 zip と同じくサイトのフォルダーからの相対パスで、上にフォルダーを置きません。ファイルの権限も入ります）。作った zip の権限は `0600` にします（変えられなければ警告して続けます）。
   - 戻すときは、下の「途中で強制終了したとき」の `backup/` の手順を正とします。zip から戻すときは、先に今の `manager/includes/config.inc.php`（と、あれば `manager/includes/extra.config.php`・`manager/includes/controls/phpmailer/config.inc.php`）を取り出しておき、`manager/`（と `install/`）を消してから zip の中身を置き、取り出したファイルを同じ場所へ戻します（zip には入っていません。`system:upgrade` はこれらを差し替えずに引き継ぐので、今のものがそのまま使えます）。上書きするだけだと、新しい版にだけあるファイル（マイグレーションなど）が残り、古いコードで動かしたときにアップデート待ちになるためです。DB はスナップショットから戻します。
   - 入れないもの: `temp/`、`content/`、`assets/cache/`（古い版のキャッシュの置き場所）、ファイルピッカーの置き場所（`rb_base_dir`）と `assets/` の下の `images/`・`media/`・`files/`、DB のスナップショットの置き場所（`snapshot_path`・`temp/backup/`・`assets/backup/`）、パスワードの入る設定のファイル（`manager/includes/config.inc.php`・`manager/includes/extra.config.php`・`manager/includes/controls/phpmailer/config.inc.php`・サイトの直下の `.env`。一覧は `EvoUpgradeBackupZip::SECRET_FILES`）。サイトの外を指す設定は見ません。確認の画面に、入れないもののうちサイトにあるものと、ファイルの数・圧縮前の大きさを出します。
@@ -252,7 +252,7 @@ php evo.php make:migration add_example_column
   - 差し替えの最中: ファイルを自動で元に戻し、`Rolled back. ...` と表示して終了コード 1 で終わります（DB はまだ変えていません）。戻し終えると、作業用のディレクトリは消えます。戻しきれなかった項目はパスを表示し、作業用のディレクトリを残します。
   - `migrate` の失敗: ファイルは新しい版のまま止まり、公開側はアップデート待ち（503）です。原因を直して `php evo.php migrate` をやり直してください（`install/` のあるサイトは、サイトの URL の後ろに `install/?action=mode` を付けて開いて、アップデーターで進めることもできます）。元の版へ戻すときは、`backup/` のファイル（下の手順 1・2）と、バックアップ管理の「スナップショット」タブからの復元（手順 4）の両方を行います。
   - 成功したときと `migrate` に失敗したときは、`temp/upgrade/<名前>/backup/` を残します。問題が無ければ、その `temp/upgrade/<名前>/` と `pre-upgrade-` のスナップショットは消してかまいません。
-- 途中で強制終了したとき（`kill -9`、電源断など）の戻し方: `temp/upgrade/<名前>/backup/` を見ます。DB は、`migrate` が始まる前なら変わっていません。サイトのルートで、次のように戻します（`<名前>` は実際の名前）。
+- 途中で強制終了したとき（`kill -9`、電源断など）の戻し方（FTP だけで戻すときは `manager/includes/setup/update_recovery.txt`）: `temp/upgrade/<名前>/backup/` を見ます。DB は、`migrate` が始まる前なら変わっていません。サイトのルートで、次のように戻します（`<名前>` は実際の名前）。
   1. `manager/` と `install/`。新しい版へ入れ替わっていたら、新しい方をどけて、控えを戻します。入れ替えの前で止まったときは、`backup/manager/` が無いので何もしません。
 
      ```
@@ -277,7 +277,7 @@ php evo.php make:migration add_example_column
 
      `define-path.php` に `MODX_SITE_URL` などを足していたサイトは、`$B/root/define-path.php` がその控えです。
   3. 新しい版で足されたファイル（控えが無い）は、戻しても残ります。古いコードは読まないので、動きには影響しません。気になるときは、新しい版の配布 zip の一覧と見比べて消してください（`assets/` の新しいファイルは、利用者が足したファイルと区別がつかないので、残して問題ありません）。
-  4. `migrate` が途中まで進んでいたときは、DB を戻します。管理画面のバックアップ管理の「スナップショット」タブで、`pre-upgrade-` で始まるスナップショットを復元します。
+  4. `migrate` が途中まで進んでいたときは、DB を戻します。管理画面のバックアップ管理の「スナップショット」タブで、`pre-upgrade-` で始まるスナップショットを復元します。`migrate` が削除した、配布をやめた `assets/` のファイルは `backup/` に入っていないので、前の版の配布 zip から、サーバーに無いファイルだけを足します（`cp -rn` のように上書きしない方法で）。
   5. 戻したら、`temp/upgrade/<名前>/` を消します。
 
 マイグレーションの仕組みと書き方は [`assets/docs/migrations.md`](../../../assets/docs/migrations.md) を参照してください。

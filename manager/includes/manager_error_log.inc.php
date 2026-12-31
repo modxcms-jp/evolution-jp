@@ -8,7 +8,7 @@ function manager_system_log_manager_action(): array
     if ($actions === null) {
         $actions = [];
         if (is_file(MODX_CORE_PATH . 'actionlist.inc.php')) {
-            include MODX_CORE_PATH . 'actionlist.inc.php';
+            include_once MODX_CORE_PATH . 'actionlist.inc.php';
             $actions = globalv('action_list', []);
         }
     }
@@ -60,11 +60,12 @@ function manager_log_uncaught_throwable(Throwable $exception): void
     }
 }
 
-function manager_log_shutdown_fatal(): void
+// 実行を止めた Fatal（error_get_last() の値）。Fatal で終わったのでなければ null
+function manager_last_fatal_error(): ?array
 {
     $error = error_get_last();
     if (!is_array($error)) {
-        return;
+        return null;
     }
 
     $fatalTypes = [
@@ -73,7 +74,15 @@ function manager_log_shutdown_fatal(): void
         E_CORE_ERROR,
         E_COMPILE_ERROR,
     ];
-    if (!in_array((int)($error['type'] ?? 0), $fatalTypes, true)) {
+    return in_array((int)($error['type'] ?? 0), $fatalTypes, true) ? $error : null;
+}
+
+function manager_log_shutdown_fatal(): void
+{
+    $error = manager_last_fatal_error();
+    // 画面からのアップデート（a=313）は、本体のファイルが入れ替わっている途中かもしれない。
+    // ここでは何も読まず、後に動く system_update.processor.php の終了時の処理が、元に戻してから記録する
+    if ($error === null || (int)(manager()->action ?? 0) === 313) {
         return;
     }
 

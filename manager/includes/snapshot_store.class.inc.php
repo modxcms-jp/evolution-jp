@@ -18,8 +18,10 @@ class EvoSnapshotStore
     const AUTO_NAME_PATTERN = '/\A\d{4}-\d{2}-\d{2}-\d{6}-[0-9A-Za-z._-]+\.sql\z/';
     const FILE_NAME_PATTERN = '/\A[0-9A-Za-z][0-9A-Za-z._-]*\.sql\z/';
     const PRE_RESTORE_PREFIX = 'pre-restore-';
+    const PRE_UPGRADE_PREFIX = 'pre-upgrade-';
     const KEEP = 10;
-    const PRE_RESTORE_KEEP = 3;
+    // 自動の名前の前に付く言葉ごとの、残す世代の数（付かないものは KEEP）
+    const PREFIX_KEEP = [self::PRE_RESTORE_PREFIX => 3, self::PRE_UPGRADE_PREFIX => 3];
     // 作るファイルの先頭の行（EvoGuardedFile::GUARD）
     const GUARD = EvoGuardedFile::GUARD;
     // 作るファイルの名前（<名前から .sql を除いたもの>.<乱数 16 バイトの 16 進（小文字）>.php）。
@@ -488,34 +490,30 @@ class EvoSnapshotStore
 
     public function prune($max = self::KEEP)
     {
-        $max = max(1, (int)$max);
-        $auto = [];
-        $preRestore = [];
-        foreach ($this->files() as $file) {
-            if (strpos($file['name'], self::PRE_RESTORE_PREFIX) === 0) {
-                $name = substr($file['name'], strlen(self::PRE_RESTORE_PREFIX));
-                if (preg_match(self::AUTO_NAME_PATTERN, $name)) {
-                    $preRestore[] = $file;
-                }
-                continue;
-            }
-            if (preg_match(self::AUTO_NAME_PATTERN, $file['name'])) {
-                $auto[] = $file;
-            }
-        }
-
-        // files() は新しい順。上限から溢れた古いものを消す
-        $targets = array_merge(
-            array_slice($auto, $max),
-            array_slice($preRestore, self::PRE_RESTORE_KEEP)
-        );
         $removed = [];
-        foreach ($targets as $file) {
+        foreach (self::expired($this->files(), max(1, (int)$max)) as $file) {
             if (@unlink($this->dir() . $file['file'])) {
                 $removed[] = $file['file'];
             }
         }
         return $removed;
+    }
+
+    /**
+     * $files（files() の形。新しい順）のうち、残す世代の数から溢れたもの。
+     * 自動の名前と、その前に PREFIX_KEEP の言葉が付いたものを、別々に数える。利用者が付けた名前のものは含めない
+     */
+    public static function expired(array $files, int $max = self::KEEP): array
+    {
+        $expired = [];
+        foreach (['' => $max] + self::PREFIX_KEEP as $prefix => $keep) {
+            $generations = array_filter($files, static function (array $file) use ($prefix): bool {
+                return strncmp($file['name'], $prefix, strlen($prefix)) === 0
+                    && preg_match(self::AUTO_NAME_PATTERN, substr($file['name'], strlen($prefix))) === 1;
+            });
+            $expired = array_merge($expired, array_slice($generations, $keep));
+        }
+        return $expired;
     }
 
     /**

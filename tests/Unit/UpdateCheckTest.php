@@ -194,10 +194,10 @@ final class UpdateCheckTest extends TestCase
 
     public static function modeProvider(): array
     {
-        return [['off', 'off'], ['check', 'check'], ['of', 'invalid'], ['', 'invalid'], ['false', 'invalid'], ['null', 'invalid']];
+        return [['off', 'off'], ['check', 'check'], ['apply', 'apply'], ['of', 'invalid'], ['', 'invalid'], ['false', 'invalid'], ['null', 'invalid']];
     }
 
-    public function testNeitherFetchesNorTellsUnlessTheModeIsCheck(): void
+    public function testNeitherFetchesNorTellsWhenOffOrInvalid(): void
     {
         $this->check()->run(self::NOW, false, self::returns('release-1.4.1'));
         foreach (['off' => 'off', 'of' => 'invalid'] as $value => $state) {
@@ -206,5 +206,13 @@ final class UpdateCheckTest extends TestCase
             $this->assertSame($state, $this->check()->run(self::NOW, true, self::fails())['state']);
             $this->assertSame(['same' => null, 'other' => null], $this->check()->notice('1.4.0'));
         }
+    }
+
+    public function testApplyTellsTheSameAsCheck(): void
+    {
+        putenv('ONLINE_UPDATE=apply');
+        $this->assertTrue($this->check()->due(self::NOW));
+        $this->assertSame('checked', $this->check()->run(self::NOW, false, self::returns('release-1.4.1'))['state']);
+        $this->assertSame('release-1.4.1', $this->check()->notice('1.4.0')['same']);
     }
 }
