@@ -307,11 +307,16 @@ function updateRecord(tags) {
         const undoIds = '99901,99902,99903,99904,99905';
         const undoState = () => sql(`SELECT GROUP_CONCAT(CONCAT(id,':',parent,':',menuindex,':',deleted) ORDER BY id SEPARATOR ' ') FROM ${contentTable} WHERE id IN (${undoIds})`);
         const undoStart = '99901:0:90:0 99902:99901:3:0 99903:99902:0:0 99904:0:91:0 99905:99901:5:0';
+        // ボタンを持つ知らせは 10 秒で消える。通信が落ち着くのを待つ間に消えないよう、出たらすぐにマウスを乗せた状態にする
+        const holdUndoNotice = async () => {
+            await page.waitForSelector('#evoNotice .evo-notice-action', { timeout: 15000 }).catch(() => {});
+            await page.evaluate(() => document.querySelectorAll('#evoNotice .evo-notice').forEach(n => n.dispatchEvent(new MouseEvent('mouseenter'))));
+        };
         const pressUndo = async () => {
             const posts = [];
             const onUndo = r => { if (r.request().method() === 'POST' && /[?&]a=145(&|$)/.test(r.url())) { posts.push(r.status()); } };
             page.on('response', onUndo);
-            await page.waitForSelector('#evoNotice .evo-notice-action', { timeout: 15000 }).catch(() => {});
+            await holdUndoNotice();
             await waitForIdle(page);
             const label = await page.locator('#evoNotice .evo-notice-action').last().textContent().catch(() => '');
             await page.evaluate(() => {
@@ -353,7 +358,7 @@ function updateRecord(tags) {
             await page.locator('#cntxm [data-menu-item="6"]').click();
             await page.waitForSelector('dialog.evo-dialog[open]', { timeout: 15000 }).catch(() => {});
             await clickAlertOk(page);
-            await page.waitForSelector('#evoNotice .evo-notice-action', { timeout: 15000 }).catch(() => {});
+            await holdUndoNotice();
             const trashed = undoState();
             const undoneTrash = await pressUndo();
             check(`リソースの削除 → 知らせの「元に戻す」で子孫ごと戻る（${mode}）`,
@@ -368,7 +373,7 @@ function updateRecord(tags) {
             await page.waitForSelector('#mainPane [data-move-form]', { timeout: 15000 }).catch(() => {});
             await page.evaluate(() => { document.querySelector('[data-move-form]').elements.new_parent.value = '99904'; });
             await page.locator('#mainPane [data-move-action="save"]').click();
-            await page.waitForSelector('#evoNotice .evo-notice-action', { timeout: 15000 }).catch(() => {});
+            await holdUndoNotice();
             await waitForIdle(page);
             const moved = undoState();
             const undoneMove = await pressUndo();
@@ -385,7 +390,7 @@ function updateRecord(tags) {
             await page.locator('button[data-batch-op="delete"]').click();
             await page.waitForSelector('dialog.evo-dialog[open]', { timeout: 15000 }).catch(() => {});
             await clickAlertOk(page);
-            await page.waitForSelector('#evoNotice .evo-notice-action', { timeout: 15000 }).catch(() => {});
+            await holdUndoNotice();
             const batchTrashed = undoState();
             const undoneBatch = await pressUndo();
             check(`リソースの一括の削除 → 知らせの「元に戻す」で選んだ分と子孫が戻る（${mode}）`,
