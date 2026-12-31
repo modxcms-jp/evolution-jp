@@ -185,6 +185,21 @@ docker exec -w /var/www/html <名前>-app php .github/validation/db-regression.p
 docker exec -w /var/www/html <名前>-app php .github/validation/draft-migration.php
 ```
 
+## リソースの保存の回帰テスト（管理画面）
+
+`.github/validation/document-save-regression.js`（コンテナの中で動く道具は `document-save-regression.php`）は、編集画面の保存（a=5）を場面ごとに送り、残ったもの（行・TV・文書グループ・イベントと渡った値・キャッシュ・ログ・変更履歴・応答・差し戻した画面の値）を JSON に書き出す。保存の処理を作り替えるときに、変更の前と後で流して、差が無いことを確かめる。CI では流さない。
+
+```
+NODE_PATH=<作業用>/node_modules node .github/validation/document-save-regression.js <出力.json> [比べる控え.json]
+DSR_ONLY=<名前の一部> NODE_PATH=<作業用>/node_modules node .github/validation/document-save-regression.js <出力.json>
+```
+
+- 検証環境でだけ流す（`EVO_VALIDATE_NAME` などの指定は `lib.js`）。差があれば終了コード 1
+- ID 9000 以上の文書・テンプレート・TV・プラグイン・文書グループと、ID 9900 以上の利用者・ロールを作って消す。ID 9000 以上に検証用でない題名の文書があれば、何もせずに止まる。`site_content` の連番は 1 に戻す
+- システム設定を書き換え、終わったら元に戻す
+- `DSR_ONLY` は、名前にその文字列を含むシナリオだけを流す。比べる控えも、同じ指定で作る
+- Ctrl+C で止めても後片付けをする。強制終了などで残ったときは、検証環境を作り直す
+
 ## 復元とマイグレーションの記録の回帰テスト（DB）
 
 `.github/validation/restore-migrations.php` は、小さなダンプを戻し、適用済みのマイグレーションの記録が残る場合と空になる場合と、変更履歴の扱い（`assets/docs/backup.md` の「復元で残すもの」）を確かめる。CI では `nightly-validation.yml` の `install-smoke` の 4 本で流れる。サイトの DB を書き換え、終わったら戻すので、検証環境でだけ流す。

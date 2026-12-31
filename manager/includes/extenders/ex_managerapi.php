@@ -47,7 +47,7 @@ class ManagerAPI
      * 通る経路が複数ある操作は、すべての経路の条件を合わせたもの
      */
     private const OPERATION_PERMISSIONS = [
-        // 文書を見る（編集画面の入口 documentEditorDenial()、ツリー・検索など文書を並べる画面の入口。ROUTE_OPERATIONS）。
+        // 文書を見る（編集画面と表示画面の入口 documentEditorDenial()、ツリー・検索など文書を並べる画面の入口。ROUTE_OPERATIONS）。
         // view_document はロールの編集画面でオンに固定されている
         'document.view' => ['all' => ['view_document']],
         // 文書。編集画面（a=27）を開く入口の edit_document は、処理が見る view_document（ロールの編集画面で外せない）とは別に入口の条件として持つ
@@ -582,7 +582,7 @@ class ManagerAPI
 
     /**
      * canOpenUnpublished() を、複数の文書について 1 回の問い合わせで確かめる。1 つでも開けなければ false。
-     * 編集・下書きの画面（documentEditorDenial()）・名前の変更と履歴の復元（canChangeDocumentContent()）・移動（moveDenial()）・子孫も含めた複製（a=94）が使う
+     * 編集・下書き・表示の画面（documentEditorDenial()）・名前の変更と履歴の復元（canChangeDocumentContent()）・移動（moveDenial()）・子孫も含めた複製（a=94）が使う
      *
      * @param int[] $docIds
      */
@@ -2592,26 +2592,27 @@ class ManagerAPI
     }
 
     /**
-     * 送られた文書グループ（document_groups）のうち、この利用者が変えてよいものの id の一覧。
-     * 文書グループの権限（use_udperms）が有効でないとき、「すべての文書グループ」（chkalldocs）が on のとき、
-     * 配列でないときは空。文字列でない要素は無いものとして扱う
+     * 選んだ文書グループのうち、この利用者が変えてよいものの id の一覧。文書グループの権限（use_udperms）が有効でないときは空。
+     * $selected を省くと、送られた文書グループ（document_groups）を使う。このとき「すべての文書グループ」（chkalldocs）が
+     * on のときと、配列でないときは空。文字列と整数でない要素は無いものとして扱う
      *
      * @param array|null $access documentGroupAccess() の結果。すでに持っていれば渡して問い合わせを省く
+     * @param array|null $selected 選んだ文書グループの id
      * @return int[]
      */
-    public function postedChangeableDocumentGroupIds($access = null)
+    public function postedChangeableDocumentGroupIds($access = null, ?array $selected = null)
     {
-        if (evo()->config('use_udperms') != 1 || postv('chkalldocs') === 'on') {
+        if (evo()->config('use_udperms') != 1 || ($selected === null && postv('chkalldocs') === 'on')) {
             return [];
         }
-        $posted = postv('document_groups');
-        if (!is_array($posted)) {
+        $selected = $selected ?? postv('document_groups');
+        if (!is_array($selected)) {
             return [];
         }
         $access = $access ?: $this->documentGroupAccess();
         $groupIds = [];
-        foreach ($posted as $valuePair) {
-            if (!is_string($valuePair)) {
+        foreach ($selected as $valuePair) {
+            if (!is_string($valuePair) && !is_int($valuePair)) {
                 continue;
             }
             $groupId = $this->postedDocumentGroupId($valuePair);
@@ -2624,15 +2625,16 @@ class ManagerAPI
 
     /**
      * 新規の文書に付く文書グループの id。
-     * 変えてよいグループ（documentGroupAccess() の ids）は送られた値に従い、
+     * 変えてよいグループ（documentGroupAccess() の ids）は選んだ値（$selected。省くと送られた値）に従い、
      * 変えてよくないグループは親から引き継ぐ（親の守りを子に伝える。ids が空ならすべて引き継ぐ）。
      * use_udperms が無効、または親が 0 で送られた値も無いときは空
      *
      * @param int $parentId 親の文書（0 は引き継ぎなし）
      * @param array|null $access documentGroupAccess() の結果。すでに持っていれば渡して問い合わせを省く
+     * @param int[]|null $selected 選んだ文書グループの id。省くと送られた値
      * @return int[] 文書グループの id（昇順）
      */
-    public function newDocumentGroupIds($parentId, $access = null)
+    public function newDocumentGroupIds($parentId, $access = null, ?array $selected = null)
     {
         if (evo()->config('use_udperms') != 1) {
             return [];
@@ -2640,7 +2642,7 @@ class ManagerAPI
         $parentId = (int)$parentId;
         $access = $access ?: $this->documentGroupAccess();
         $groups = [];
-        foreach ($this->postedChangeableDocumentGroupIds($access) as $groupId) {
+        foreach ($this->postedChangeableDocumentGroupIds($access, $selected) as $groupId) {
             $groups[(int)$groupId] = true;
         }
         if ($parentId) {
@@ -2657,15 +2659,16 @@ class ManagerAPI
 
     /**
      * 更新後の文書に付く文書グループの id。
-     * 変えてよいグループは送られた値に置き換え、変えてよくないグループは今付いているものを残す。
+     * 変えてよいグループは選んだ値（$selected。省くと送られた値）に置き換え、変えてよくないグループは今付いているものを残す。
      * use_udperms が無効のときは今付いているものをそのまま返す（保存では変えない）
      *
      * @param int $docId 更新する文書
      * @param array|null $access documentGroupAccess() の結果。すでに持っていれば渡して問い合わせを省く
      * @param int[]|null $current currentDocumentGroupIds() の結果。すでに持っていれば渡して問い合わせを省く
+     * @param int[]|null $selected 選んだ文書グループの id。省くと送られた値
      * @return int[] 文書グループの id（昇順）
      */
-    public function updatedDocumentGroupIds($docId, $access = null, $current = null)
+    public function updatedDocumentGroupIds($docId, $access = null, $current = null, ?array $selected = null)
     {
         $current = $current ?? $this->currentDocumentGroupIds($docId);
         if (evo()->config('use_udperms') != 1) {
@@ -2678,7 +2681,7 @@ class ManagerAPI
                 $groups[$groupId] = true;
             }
         }
-        foreach ($this->postedChangeableDocumentGroupIds($access) as $groupId) {
+        foreach ($this->postedChangeableDocumentGroupIds($access, $selected) as $groupId) {
             $groups[(int)$groupId] = true;
         }
         $groups = array_keys($groups);
@@ -2881,7 +2884,7 @@ class ManagerAPI
     }
 
     /**
-     * 文書の編集画面（a=27・131・132）を開けない理由を返す。開けるなら空文字。
+     * 文書の編集画面（a=27・131・132）と表示画面（a=3）を開けない理由を返す。開けるなら空文字。
      * 理由の順は、許可するリソースの範囲（isInAllowedParents()）、view_document の権限、文書グループ（canAccessDocument()）、
      * 未公開の文書を開けるか（canOpenUnpublishedAll()。保存されている値で見る）。
      * 入口は理由ごとにエラーの出し方を変える。リクエストの値は読まない
@@ -3076,12 +3079,13 @@ class ManagerAPI
      * @param int $docId 付ける先の新規の文書
      * @param int $parentId 親の文書（0 は引き継ぎなし）
      * @param array|null $access documentGroupAccess() の結果。すでに持っていれば渡して問い合わせを省く
+     * @param int[]|null $selected 選んだ文書グループの id。省くと送られた値
      * @return int[] 付けた文書グループの id（昇順）。DB の書き込みの失敗は DBAPI の既定（messageQuit）に任せる
      */
-    public function setNewDocumentGroups($docId, $parentId, $access = null)
+    public function setNewDocumentGroups($docId, $parentId, $access = null, ?array $selected = null)
     {
         $docId = (int)$docId;
-        $groups = $this->newDocumentGroupIds($parentId, $access);
+        $groups = $this->newDocumentGroupIds($parentId, $access, $selected);
         if (!$groups || !$docId) {
             return [];
         }

@@ -1,4 +1,6 @@
 <?php
+require_once MODX_CORE_PATH . 'datauri_save.inc.php';
+
 function getTmplvars($docid, $template_id)
 {
     // SQL に渡す直前に整数にそろえる（差し戻しの値が入ることがある）
@@ -457,45 +459,7 @@ function renderFieldTr($field, $head, $body, $rowstyle = '', $note = '')
 if (!function_exists('getDefaultTemplate')) {
     function getDefaultTemplate()
     {
-        static $default_template = null;
-        if ($default_template !== null) {
-            return $default_template;
-        }
-
-        $default_template = config('default_template');
-
-        if (!any_intvar('pid')) {
-            return $default_template;
-        }
-
-        if (config('auto_template_logic') === 'sibling') {
-            $rs = db()->select(
-                'template',
-                '[+prefix+]site_content',
-                sprintf(
-                    'id!=%d AND isfolder=0 AND parent=%d',
-                    (int)config('site_start'),
-                    any_intvar('pid')
-                ),
-                'published DESC,menuindex ASC',
-                1
-            );
-        } elseif (config('auto_template_logic') === 'parent') {
-            $rs = db()->select(
-                'template',
-                '[+prefix+]site_content',
-                sprintf('id=%d', any_intvar('pid'))
-            );
-        } else {
-            $default_template = config('default_template');
-            return $default_template;
-        }
-
-        $default_template = db()->getValue($rs);
-        if (!$default_template) {
-            $default_template = config('default_template');
-        }
-        return $default_template;
+        return evo()->doc->defaultTemplate(any_intvar('pid'));
     }
 }
 
@@ -588,30 +552,12 @@ function db_value($id)
 if (!function_exists('default_value')) {
     function default_value($parent_id, $new_template_id)
     {
-        return [
-            'menuindex' => getMenuIndexAtNew($parent_id),
-            'alias' => getAliasAtNew(),
-            'richtext' => config('use_editor'),
-            'published' => config('publish_default'),
-            'contentType' => 'text/html',
-            'content_dispo' => '0',
-            'which_editor' => config('which_editor'),
-            'searchable' => config('search_default'),
-            'cacheable' => config('cache_default'),
-            'type' => manager()->action == 72 ? 'reference' : 'document',
-            'parent' => $parent_id,
-            'template' => $new_template_id ? $new_template_id : getDefaultTemplate(),
-            'pagetitle' => '',
-            'longtitle' => '',
-            'menutitle' => '',
-            'description' => '',
-            'introtext' => '',
-            'link_attributes' => '',
-            'pub_date' => '',
-            'unpub_date' => '',
-            'isfolder' => 0,
-            'content' => ''
-        ];
+        $values = evo()->doc->newDocumentDefaults((int)$parent_id, manager()->action == 72 ? 'reference' : 'document');
+        if ($new_template_id) {
+            $values['template'] = $new_template_id;
+        }
+        $values['which_editor'] = config('which_editor');
+        return $values;
     }
 }
 
@@ -663,32 +609,6 @@ function mergeReloadValues($docObject)
             : '';
     }
     return $docObject;
-}
-
-// increase menu index if this is a new document
-function getMenuIndexAtNew($parent_id)
-{
-    if (config('auto_menuindex') == 1) {
-        return db()->getValue(
-            db()->select(
-                'count(id)',
-                '[+prefix+]site_content',
-                sprintf('parent=%d', (int)$parent_id)
-            )
-        ) + 1;
-    }
-    return '0';
-}
-
-function getAliasAtNew()
-{
-    if (config('automatic_alias') === '2') {
-        return manager()->get_alias_num_in_folder(
-            0,
-            any_intvar('pid')
-        );
-    }
-    return '';
 }
 
 // 編集画面の「キャンセル」の行き先。下書きは文書の表示、フォルダーは自分の一覧、親があれば親の一覧（開けない親ならダッシュボード）
@@ -893,106 +813,4 @@ if (!function_exists('collect_tab_settings_ph')) {
         $ph['fieldSyncsite'] = fieldSyncsite();
         return $ph;
     }
-}
-
-/**
- * 保存の処理が書いた data: 画像のファイルを持つストア。DB の更新が済むまで、管理操作ログに書かず、消せるように持っておく
- * （finishDataUriFiles() で確定する。確定しないまま処理が終わったら、書いたファイルを消す）。
- * images の範囲が作れないとき（images のフォルダの実体が rb_base_dir の外にあるなど）は、ストアでなく EvoDataUriStore::create() のエラー（['code', ...]）を返す
- *
- * @return EvoDataUriStore|array|null $create が false で、まだ作っていないときは null
- */
-function dataUriSaveStore($create = true)
-{
-    static $store = null;
-    if ($store === null && $create) {
-        require_once MODX_CORE_PATH . 'datauri_store.class.inc.php';
-        $store = EvoDataUriStore::create(evo());
-        if ($store instanceof EvoDataUriStore) {
-            register_shutdown_function(function () use ($store) {
-                $store->discardAll();
-            });
-        }
-    }
-
-    return $store;
-}
-
-/**
- * convertDataUriToFiles() が書いたファイルを確定する。DB の更新が済んだら true（管理操作ログに書く）、
- * 失敗したら false（書いたファイルを消す）
- */
-function finishDataUriFiles($committed)
-{
-    $store = dataUriSaveStore(false);
-    if (!($store instanceof EvoDataUriStore)) {
-        return;
-    }
-    $committed ? $store->record() : $store->discardAll();
-}
-
-/**
- * コンテンツ内の img の src の Data URI を、ファイルピッカーの images/年/月/ にファイルとして書き、その URL に置き換える
- *
- * 置き場所・名前・拡張子と大きさの確かめ・同名の連番・OnFileBrowserUpload・管理操作ログはエディターに貼り付けた画像と同じ
- * （EvoDataUriStore）。年月は保存のときのサイトの時刻、名前は文書の ID と連番。書けなかった Data URI は置き換えずに残し、
- * システムログに残す。ロールにファイルのアップロードの権限（file_upload）が無いときは、何も書かずに残す。
- * 書いたファイルは、呼ぶ側が DB の更新のあとに finishDataUriFiles() で確定する
- *
- * @param string $content 処理対象のコンテンツ
- * @param int $docid ドキュメント ID（ファイルの名前に入る。新規の文書は INSERT のあとに呼ぶ）
- * @return string 変換後のコンテンツ
- */
-function convertDataUriToFiles($content, $docid)
-{
-    if (empty($content) || !is_string($content) || strpos($content, 'data:') === false) {
-        return $content;
-    }
-
-    $store = dataUriSaveStore();
-    if (!($store instanceof EvoDataUriStore)) {
-        evo()->logEvent(0, 3, sprintf('Data URI not converted: the images folder of the file browser cannot be used (%s) (docid: %s)', $store['code'], $docid), 'convertDataUriToFiles');
-        return $content;
-    }
-    $timestamp = request_time();
-    $deniedLogged = false;
-
-    return EvoDataUri::replaceImgSrc(
-        $content,
-        function ($dataUri, $dimensions) use ($store, $timestamp, $docid, &$deniedLogged) {
-            if (!$store->allowsUpload()) {
-                if (!$deniedLogged) {
-                    evo()->logEvent(0, 2, sprintf('Data URI not converted: the role lacks the file_upload permission (docid: %s)', $docid), 'convertDataUriToFiles');
-                    $deniedLogged = true;
-                }
-                return null;
-            }
-            $prepared = $store->prepare($dataUri, $dimensions, $docid);
-            $result = isset($prepared['error']) ? $prepared : $store->place($prepared, $docid, $timestamp);
-            if (isset($result['error'])) {
-                $message = $result['param'] !== null
-                    ? sprintf($result['error'] . ' (docid: %s)', $result['param'], $docid)
-                    : sprintf($result['error'] . ' (docid: %s)', $docid);
-                evo()->logEvent(0, $result['level'], $message, 'convertDataUriToFiles');
-                return null;
-            }
-
-            $logMsg = sprintf(
-                'Data URI converted: %s -> %s (size: %d bytes)',
-                $prepared['mime'],
-                $result['path'],
-                strlen($prepared['bytes'])
-            );
-            if ($prepared['resized']) {
-                $logMsg .= sprintf(
-                    ' [resized, requested %sx%s]',
-                    !empty($dimensions['width']) ? $dimensions['width'] : 'auto',
-                    !empty($dimensions['height']) ? $dimensions['height'] : 'auto'
-                );
-            }
-            evo()->logEvent(0, 1, $logMsg, 'convertDataUriToFiles');
-
-            return $result['path'];
-        }
-    );
 }

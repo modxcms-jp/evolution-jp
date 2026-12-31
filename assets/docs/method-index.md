@@ -42,7 +42,7 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | 管理ユーザーを変更・削除してよいか | `manager()->canManageUser($userId, $roleId)`（自分は真） | 同上 |
 | ロールの行が管理者のロールか | `ManagerAPI::isAdminRole($role)`。最後の管理者かは `manager()->isLastAdminUser($userId)`・`isLastAdminRole($roleId)` | `assets/docs/permissions.md` の「管理者のロール」 |
 | 文書の状態を変えてよいか（ゴミ箱・公開・完全削除の前） | `manager()->isDocumentInScope($id)` | `assets/docs/permissions.md` の「ManagerAPI の判定」 |
-| 編集画面・新規作成の画面を開けるか | `manager()->documentEditorDenial($id)`・`canCreateDocumentUnder($parent)` | `assets/docs/permissions.md` の「ManagerAPI の判定」 |
+| 編集画面・表示画面・新規作成の画面を開けるか | `manager()->documentEditorDenial($id)`・`canCreateDocumentUnder($parent)` | `assets/docs/permissions.md` の「ManagerAPI の判定」 |
 | ロールの権限を、権限の依存の表に合わせる（足さずに外す。DB には触れない） | `manager()->normalizeRolePermissions($permissions)`（外した権限名は `removed`）。表そのものは `permissionDependencies()` | `assets/docs/permissions.md` の「権限の依存（PERMISSION_DEPENDENCIES）」 |
 | 一覧の SQL を、開ける文書に絞る（管理画面に文書の題名・件数を並べる） | `manager()->documentScopeCondition($alias)`（文書グループと、許可するリソースの範囲の両方） | `assets/docs/permissions.md` の「ManagerAPI の判定」 |
 | 一覧の SQL を、編集画面を開ける文書に絞る（題名から編集画面へ進める一覧。未公開の閲覧の権限も見る） | `manager()->visibleDocumentsCondition($alias)` | 各 docblock |
@@ -64,6 +64,10 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | 完全に削除する | `purgeCheck()` → `purge()`（全件は `trashedIds()` を渡す） | `assets/docs/manager-shell.md` の「リソースの右クリックメニュー」 |
 | 公開・非公開にする | `publish()`・`unpublish()`（公開し直してよいかは `manager()->canPublishDocument()`） | 各 docblock |
 
+## 編集画面と同じ手順で文書を保存する
+
+`EvoDocumentSave::create($form, $groupIds, $clearCache)`・`update($id, $form, $groupIds, $clearCache)`（`manager/includes/document_save.class.inc.php`）。権限と値の確かめ、イベント、キャッシュ、変更履歴まで編集画面の保存と同じ。`$form` は編集画面と同じ名前の値で、全項目を渡す（渡さない項目は空になる）。返り値の `reason` が空でなければ止めている（`architecture.md` の「文書の保存」）。
+
 ## 保存する値を整える
 
 `evo()->doc`（DocAPI）を使う。どれも DB は書かない（保存は `create()`・`update()`）。公開の項目を決めるもの（`normalizeForSave()` の `new`・`publishFieldsForUpdate()`・`publishedonForSave()`）は `publish_document` の権限を見る。権限と利用者の ID は引数で渡せる（渡さなければログイン中の利用者の値）。公開側から呼ぶときは引数で渡す。
@@ -73,6 +77,7 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | 編集画面の保存と同じ整形をかける（エイリアス・contentType・日付・published など） | `normalizeForSave($form_v, $mode, $canPublish, $userId)`（`[値, 理由]` を返す。止めない） | 各 docblock |
 | 更新の保存で、公開の権限と今の値から公開の項目を決める | `publishFieldsForUpdate($f, $existing, $canPublish, $userId)`・`publishedonForSave($f, $timestamp, $canPublish)` | 各 docblock |
 | エイリアスの自動の付与・重複の確かめ | `aliasForSave()`・`findDuplicateAlias()`（見つかった文書の ID を返すだけ） | 各 docblock |
+| 新規作成の画面の初めの値（テンプレート・並び順・連番のエイリアスなど） | `newDocumentDefaults($parent, $type)`。テンプレートだけなら `defaultTemplate($parent)` | 各 docblock |
 | 子があれば isfolder を 1 にする値（保存の前に使う） | `isfolderForSave()` | 各 docblock |
 | 親を isfolder=1 にする・子が無くなった前の親を 0 にする（保存のあとに DB を更新する） | `markAsFolder()`・`unmarkEmptyFolder()` | 各 docblock |
 | 題名などが列の長さを超えていないか（通常の保存・下書きの保存と採用が共通） | `tooLongReason($values)`（最初に超えた項目の理由を返す）・`tooLongMessage($field)`（警告の文） | 各 docblock |
@@ -90,9 +95,7 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | 管理画面のフォームの値から設定値を作る（型・選択肢・足す名前を確かめる） | `EvoElementProperties::valuesFromForm()`。保存の処理は `EvoElementPropertiesForm::fromPost($type, $id)`。値の比べ方は `EvoElementProperties::sameValue()` | 各 docblock |
 | 編集画面に「プロパティ」タブ（表・追加のパラメーター・状態の知らせ）を出す | `EvoElementPropertiesForm::tab($type, $row, $input, $leadingRows)` | `element-manifest.md` の「管理画面」 |
 | 編集画面に識別子・バージョン・manifest.json の場所の行を出す | `EvoElementPropertiesForm::render($type, $row)`（カテゴリー・説明の近く） | `element-manifest.md` の「管理画面」 |
-| 管理画面で作った要素の manifest.json を生成して要素とつなぐ（書く先・上書きしない決まり・DB の更新・キャッシュ） | `EvoElementManifestWriter::generate($type, $id)`（失敗は `EvoElementManifestWriteException`。中身の組み立ては `compose()`、書く先は `relativePath()`）。ボタンの行は `EvoElementPropertiesForm::render()`、処理は a=137 | `element-manifest.md` の「管理画面からの生成」 |
-| 設定値から、定義の既定値と同じものを除く（同じ値は未設定にする） | `EvoElementProperties::withoutDefaultValues($values, $definitions)`。今の列の文字列を新しい定義に合わせるときは `EvoElementProperties::adaptValues($stored, $newDefinitions)`（貼り付けと、既存の manifest.json につなぐ生成が使う） | 各 docblock |
-| 生成した manifest.json に書く定義（既定値を外したもの。空の既定値だけ残る）と、DB の values に残す値を決める | `EvoElementManifestWriter::prepare($definitions, $values)` | 各 docblock |
+| 設定値から、定義の既定値と同じものを除く（同じ値は未設定にする） | `EvoElementProperties::withoutDefaultValues($values, $definitions)`。今の列の文字列を新しい定義に合わせるときは `EvoElementProperties::adaptValues($stored, $newDefinitions)`（貼り付けが使う） | 各 docblock |
 | 一覧の説明の前に版を置く | `element_version_html($version)`（`helpers.php`。説明は `element_description_html()`） | 各 docblock |
 | エレメントの一覧（a=138〜142）の、絞り込みに合う全件の id（件数は `count($ids)`）と 1 ページ分の行（SQL で絞る）・URL の状態・並べ替え・表の列 | `EvoElementList::ids($type, $filters)`・`rows($type, $filters, $orderBy, $offset, $limit)`・`filters()`・`links($type, $filters)`・`orderBy()`・`columns($type)` | `data-table.md` の「戻り先で状態を引き継ぐ」 |
 | エレメントを一覧から消したあとの戻り先（今の絞り込み・ページ・並べ替えと、プラグインの refresh を引き継ぐ） | `EvoElementList::returnUrl($type, $refresh = true)`（足す引数だけは `returnParams($type)`） | `data-table.md` の「戻り先で状態を引き継ぐ」 |
@@ -105,7 +108,6 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | 同梱の要素（manifest.json・旧い雛形）を DB に登録・更新する（インストーラー・CLI・マイグレーションから） | `EvoElementInstaller`（`manager/includes/element_installer.class.inc.php`）の `catalog()` → `plan($catalog, $isUpgrade)` → `install($manifest, $options)`。失敗は `EvoElementInstallException`。インストーラーの選択から入れるかを決めるのは `EvoElementInstaller::isSelected()` | `element-manifest.md` の「インストーラー」 |
 | 同梱の要素の本体が、同梱のままか手直しされたものかを調べる | `EvoElementBody::state($manifest, $body)`（`current`・`past`・`modified`）・`isBundledBody()`（`manager/includes/element_body.class.inc.php`） | `element-manifest.md` の「手直しの見分け」 |
 | 同梱の要素の本体を、同梱のファイルと DB のどちらから実行するか切り替える | `EvoElementBody::bundledManifest($type, $row)` → `switchSource($type, $row, $manifest, $source)`（同上） | 編集画面（a=153）と CLI の `element:body` が使う。権限は呼び出し側で確かめる |
-| サイトの要素の本体のファイルを読み書きする（守りの行・ファイルにできない本体の判定・DB の写しの同期） | `EvoElementFile::encode()`・`decode()`・`refusal()`・`write()`・`sync()`（`manager/includes/element_file.class.inc.php`） | `element-manifest.md` の「置き場所」 |
 
 ## 下書きを扱う
 
