@@ -120,7 +120,7 @@ async function checkDrafts(browser, check) {
         draftTable.remove([ids.weblink]);
         const anonymous = await fetch(link || config.base, { redirect: 'manual', headers: { 'Accept-Language': 'ja' } });
         check('下書き: ログインしていなければ、プレビューの URL はログイン画面へ送る',
-            anonymous.status === 302 && /\/manager\/$/.test(anonymous.headers.get('location') || ''), `${anonymous.status} ${anonymous.headers.get('location')}`);
+            anonymous.status === 302 && (anonymous.headers.get('location') || '').endsWith(`/${config.managerName}/`), `${anonymous.status} ${anonymous.headers.get('location')}`);
         const reservedForm = await open(`index.php?a=133&id=${ids.reserve}`);
         check('下書き: 予約中の下書きの採用の画面に、予約した日時が出る', reservedForm.includes(`value="${dateText(later)}"`), (reservedForm.match(/name="pub_date"[^>]*/) || [''])[0]);
         await post(`index.php?a=134&id=${ids.reserve}&back=publist`);
