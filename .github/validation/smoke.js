@@ -3704,6 +3704,41 @@ function updateRecord(tags) {
         const fbClosed = !(await fbMenuOpen());
         await page.mouse.up({ button: 'middle' });
         check('ファイルブラウザーの右クリックメニュー: 外を押し下げると閉じる', fbReopened && fbClosed, JSON.stringify({ fbReopened, fbClosed }));
+        // システム設定の「ベースURL」は、今の設置場所の表示だけ。保存しても DB の行はそのまま
+        const baseUrlRow = `${config.tablePrefix}system_settings WHERE setting_name='base_url'`;
+        const oldBaseUrl = sql(`SELECT COUNT(*), MAX(setting_value) FROM ${baseUrlRow}`).trim().split('\t');
+        const baseUrlState = {};
+        let sloganBefore = null;
+        try {
+            sql(`REPLACE INTO ${config.tablePrefix}system_settings (setting_name, setting_value) VALUES ('base_url', '/smoke-old')`);
+            await refreshCache(page);
+            await page.goto(config.manager + 'index.php?a=17');
+            await waitForIdle(page);
+            baseUrlState.inputs = await page.locator('[name="base_url"]').count();
+            sloganBefore = await page.$eval('[name="site_slogan"]', el => { const before = el.value; el.value = 'smoke base url'; return before; });
+            baseUrlState.shown = await page.locator('[data-field="base_url"] code').textContent({ timeout: 3000 }).catch(() => null);
+            await Promise.all([
+                page.waitForResponse(r => r.request().method() === 'POST' && r.url().includes('index.php'), { timeout: 15000 }),
+                page.click('li.primary a'),
+            ]);
+            await waitForIdle(page);
+            baseUrlState.saved = sql(`SELECT setting_value FROM ${config.tablePrefix}system_settings WHERE setting_name='site_slogan'`).trim();
+            baseUrlState.stored = sql(`SELECT setting_value FROM ${baseUrlRow}`).trim();
+            baseUrlState.basicConfig = appExec(['sh', '-c', "grep -c '^.base_url' /var/www/html/temp/cache/basicConfig.php || true"]).toString().trim();
+        } finally {
+            if (sloganBefore !== null) {
+                sql(`UPDATE ${config.tablePrefix}system_settings SET setting_value=CONVERT(0x${Buffer.from(sloganBefore).toString('hex') || '20'} USING utf8mb4) WHERE setting_name='site_slogan'`);
+            }
+            sql(`DELETE FROM ${baseUrlRow}`);
+            if (oldBaseUrl[0] !== '0') {
+                sql(`INSERT INTO ${config.tablePrefix}system_settings (setting_name, setting_value) VALUES ('base_url', '${oldBaseUrl[1]}')`);
+            }
+            await refreshCache(page);
+        }
+        check('システム設定の「ベースURL」: 設置場所を表示するだけで、保存しても DB の行を書き換えない',
+            baseUrlState.inputs === 0 && baseUrlState.shown === new URL(config.base).pathname && baseUrlState.saved === 'smoke base url' && baseUrlState.stored === '/smoke-old' && baseUrlState.basicConfig === '0',
+            JSON.stringify(baseUrlState));
+
         // ファイルピッカーの単独のページ（シェルの外）: フォルダーのツリーが共通の部品（EvoTree）で動く
         const pickerFolders = '/var/www/html/content/images/smoke-tree';
         try {

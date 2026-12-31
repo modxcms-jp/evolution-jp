@@ -217,7 +217,7 @@ function nonSettingKeys()
 function stringSettingKeys()
 {
     return [
-        'base_url', 'fixed_site_url', 'manager_url_name', 'rb_base_url', 'export_dir', 'snapshot_path', 'rb_base_dir', 'filemanager_path',
+        'fixed_site_url', 'manager_url_name', 'rb_base_url', 'export_dir', 'snapshot_path', 'rb_base_dir', 'filemanager_path',
         'error_page', 'unauthorized_page', 'site_start', 'manager_language', 'new_file_permissions',
         'new_folder_permissions', 'smtppw',
     ];
@@ -249,11 +249,6 @@ function save_settiongs()
             continue;
         }
         switch ($k) {
-            case 'base_url':
-                if ($v !== '' && $v !== '/') {
-                    $v = '/' . trim($v, '/') . '/';
-                }
-                break;
             case 'fixed_site_url':
                 // スキーム・ホスト・ポートをそろえ、パスはサイトの設置場所に合わせる。形式が正しくなければ空（自動）にする
                 $v = init::normalize_site_url($v, MODX_BASE_URL);
@@ -263,7 +258,8 @@ function save_settiongs()
                 $v = trim($v);
                 break;
             case 'site_url':
-                // 毎回自動で決まる値なので保存しない（固定するときは fixed_site_url）
+            case 'base_url':
+                // 毎回自動で決まる値なので保存しない（site_url を固定するときは fixed_site_url）
                 continue 2;
             case 'use_udperms':
                 // 管理者だけが変える。飛ばさないと、押せない欄の既定値（0）が保存される

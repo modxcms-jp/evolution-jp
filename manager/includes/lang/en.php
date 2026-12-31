@@ -930,7 +930,7 @@ return [
     "docid_incrmnt_method_message" => 'Resource ID increment method',
 
     "base_url_title" => 'Base URL',
-    "base_url_message" => 'Example: <b>[+MODX_BASE_URL+]</b><br />If it is made blank, it will process automatically.',
+    "base_url_message" => 'The location where the site is installed. It is detected automatically and cannot be changed. Write <b>[(base_url)]</b> in templates and other elements to output this value.',
 
 
     "a16_use_resources" => 'The resources that uses this template',
