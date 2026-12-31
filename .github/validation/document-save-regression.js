@@ -11,10 +11,6 @@ const { execFileSync } = require('child_process');
 const { config, passwordHash, login } = require('./lib');
 
 const [, , outFile, baselineFile] = process.argv;
-if (!outFile) {
-    console.error('使い方: node document-save-regression.js <出力.json> [比べる控え.json]');
-    process.exit(2);
-}
 const HELPER = '/tmp/document-save-regression.php';
 const t = name => config.tablePrefix + name;
 const run = command => JSON.parse(execFileSync('docker', ['exec', '-i', '-w', '/var/www/html', config.appContainer, 'php', HELPER], {
@@ -440,7 +436,17 @@ function differences(a, b, at, out) {
     out.push(`${at}: ${JSON.stringify(a)?.slice(0, 200)} -> ${JSON.stringify(b)?.slice(0, 200)}`);
 }
 
-(async () => {
+// api-write-regression.js が、同じ場面の道具を使う
+module.exports = {
+    BASE_SETTINGS, FIXTURES, FIXTURE_SQL, PASSWORD, USERS, EDIT, NEW, PNG, PAST, FUTURE, HELPER,
+    assertOnlyTestDocuments, assign, cleanupSql, documentRow, insert, onceCleanup, q, run, save, setup, str, t,
+};
+
+if (require.main === module) (async () => {
+    if (!outFile) {
+        console.error('使い方: node document-save-regression.js <出力.json> [比べる控え.json]');
+        process.exit(2);
+    }
     const { chromium } = require('playwright');
     execFileSync('docker', ['cp', path.join(__dirname, 'document-save-regression.php'), `${config.appContainer}:${HELPER}`]);
     assertOnlyTestDocuments();

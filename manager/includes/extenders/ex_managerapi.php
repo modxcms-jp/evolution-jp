@@ -2929,7 +2929,7 @@ class ManagerAPI
     /**
      * 編集画面を通らずに、文書の中身を変えてよいか（編集画面を開いて保存できる利用者と同じ条件）。
      * 下書きのある文書は、公開の権限が無ければ編集画面を開けない（DocumentMenu の「編集」を隠す条件と同じ）。
-     * ツリーでの名前の変更（a=147）と、変更履歴の復元・削除（a=155）が使う。ゴミ箱の中か・ほかの人が編集中かは呼ぶ側が見る
+     * ツリーでの名前の変更（a=147）・変更履歴の復元と削除（a=155）・更新の API が使う。ゴミ箱の中か・ほかの人が編集中かは呼ぶ側が見る
      */
     public function canChangeDocumentContent(int $docId): bool
     {
@@ -2946,7 +2946,7 @@ class ManagerAPI
      * 許可するリソースの範囲（isInAllowedParents()。保存の処理と同じ）、親の文書グループ（canAccessDocument()）を見る。
      * 親が 0 以下（ルート）のときは、保存の処理と同じく canPlaceAtRoot() と、ルートが許可するリソースの範囲の中にあるか（isInAllowedParents(0)）の両方を見る。
      * リクエストの値は読まない。メニュー・ダッシュボード・ツリー・文書一覧・QuickManager（追加ボタンとカスタムの「new」ボタン）・
-     * 保存後の「続けて新規」（save_resource.processor.php）が使う
+     * 保存後の「続けて新規」（save_resource.processor.php）・作成の API が使う
      *
      * @param int|string $parentId
      * @return bool
