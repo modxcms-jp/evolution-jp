@@ -19,6 +19,7 @@ return [
     "element_op_confirm_one_publish" => 'Publish "%s"?',
     "element_op_confirm_one_enable" => 'Enable "%s"?',
     "element_op_confirm_one_disable" => 'Disable "%s"?',
+    "element_delete_refused" => '"%s" cannot be deleted.',
     "element_op_problem_in_use" => 'Used by %d resource(s).',
     "element_op_problem_default" => 'This is the default template in the System Settings.',
     "element_op_problem_parent" => 'Parent of %d template(s).',

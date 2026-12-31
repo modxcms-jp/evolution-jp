@@ -143,11 +143,10 @@ return [
                     ],
                     [
                         'key' => 'base_url',
-                        'type' => 'text',
+                        'type' => 'static',
                         'label' => lang('base_url_title'),
-                        'desc' => static function () {
-                            return evo()->parseText(lang('base_url_message'), ['MODX_BASE_URL' => MODX_BASE_URL]);
-                        },
+                        'value' => MODX_BASE_URL,
+                        'desc' => lang('base_url_message'),
                     ],
                     [
                         'key' => 'manager_url_name',

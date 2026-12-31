@@ -50,6 +50,8 @@
  * POST action=newfile  (folder, name)                          -> {name}(空のテキストファイルを作る)
  * POST action=unzip    (folder, target)                        -> {extracted,failed:[...],renamed:[{from,to}]}(zip を同じフォルダへ展開する)
  *
+ * 処理の途中の SQL の失敗・PHP の警告は、システムログに残して 500 internal_error を返す。
+ *
  * 成功した変更は、ChangeLog::record() が管理操作ログ(1 件ごとに 1 行)に残す。管理操作ログに書けなかったパスだけをシステムログに残す。表示系は記録しない。
  * 守る場所(権限によって触らせないパス)に当たる操作は 403 protected(複数の名前を受ける操作は、その名前の errors)。
  * ピッカーでは、ファイルを増やす操作(upload・uploadPasted・mkdir・copy・saveImage の copy)はロールの権限 file_upload、今あるファイルを変える操作
@@ -93,6 +95,18 @@ function fbError($code, $message, $status = 400)
 {
     fbSendJson(['error' => ['code' => $code, 'message' => $message]], $status);
 }
+
+// SQL の失敗・PHP の警告は、本体がシステムログに残したあとここへ来る
+evo()->errorResponder = static function (): void {
+    if (headers_sent()) {
+        // 画像やダウンロードの本文を送り始めたあとは、エラーを足せない
+        return;
+    }
+    // 途中で足した Content-Disposition・Content-Length などを残さない
+    header_remove();
+    header('Cache-Control: no-store');
+    fbError('internal_error', lang('fb_err_internal'), 500);
+};
 
 /**
  * 名前が見つからないときの文言。一覧で置き換え文字（U+FFFD）になった名前は実体と一致せず操作できないため、その旨を返す

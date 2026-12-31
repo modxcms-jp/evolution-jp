@@ -932,7 +932,7 @@ return [
     "docid_incrmnt_method_message" => 'リソースIDの自動増分の処理方法を指定します。',
 
     "base_url_title" => 'ベースURL',
-    "base_url_message" => '[(base_url)] - 例：<b>[+MODX_BASE_URL+]</b><br />MODXの設置ディレクトリです。空なら自動で決めますが、値を書いておくことをおすすめします。',
+    "base_url_message" => 'サイトの設置場所です。自動で決まるため、変更できません。テンプレートなどでは <b>[(base_url)]</b> と書くと、この値が出ます。',
 
 
     "a16_use_resources" => 'このテンプレートを使用しているリソース',

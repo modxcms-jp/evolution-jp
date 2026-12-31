@@ -25,7 +25,7 @@
 
 権限はロールごとの真偽の並びで、権限どうしの階層は持たない。「権限 A を持つには権限 B が要る」という依存だけを、ManagerAPI の表 `PERMISSION_DEPENDENCIES` が持つ（「権限の依存」の節）。ある権限を持っても、関連する別の権限が自動で付くことはない。要る権限が無い権限は、保存で外れる。
 
-ロールの編集画面（`manager/actions/permission/mutate_role.dynamic.php`）は、権限を機能ごとの群に分けて並べる。保存（`manager/processors/permission/save_role.processor.php`）は、送られた値が 1 のものだけを 1、それ以外を 0 にし、権限の依存の表に合わせて（足さずに外して）から書く。完全な一覧の正は、この編集画面とテーブルの定義で、この文書には全部を列挙しない。
+ロールの編集画面（`manager/actions/permission/mutate_role.dynamic.php`）は、権限を機能ごとの群に分けて並べる。一覧の正は `EvoRolePermissions`（`manager/includes/role_permissions.class.inc.php`。群・表示名・いつもオンか）で、編集画面と保存の処理が同じ一覧を読む。権限を足すときは、この一覧とテーブルの列の両方に足す（`tests/Unit/RolePermissionsTest.php` が突き合わせる）。保存（`manager/processors/permission/save_role.processor.php`）は、送られた値が 1 のものだけを 1、それ以外を 0 にし、権限の依存の表に合わせて（足さずに外して）から書く。この文書には全部を列挙しない。
 
 - 画面では、`frames`・`home`・`logout`・`action_ok`・`error_dialog`・`about`・`credits`・`view_document` の 8 個は、オンで固定されている（外せない）
 - `edit_parser`・`save_parser` の 2 個は、編集画面に出ない。どのコードも値を読まず、ロールの保存が送られない値として 0 に書き直す

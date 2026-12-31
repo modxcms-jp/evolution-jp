@@ -344,14 +344,6 @@ class synccache
             $content[] = sprintf('$manager_url_name = %s;', var_export($manager_url_name, true));
         }
 
-        $base_url = array_get($config, 'base_url');
-        if ($base_url && strpos($base_url, '[(') === false) {
-            $content[] = sprintf(
-                '$base_url = %s;',
-                var_export((string) $base_url, true)
-            );
-        }
-
         if (!evo()->saveToFile($this->cachePath . 'basicConfig.php', implode("\n", $content))) {
             exit_with_error(sprintf('Cannot open file (%sbasicConfig.php)', $this->cachePath));
         }

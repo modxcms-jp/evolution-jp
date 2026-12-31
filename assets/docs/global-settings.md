@@ -37,7 +37,7 @@
 ```
 
 - `key`: 設定キー。送る欄の名前になり、値は `system_settings` の同じ名前から出る
-- `type`: `text`・`textarea`・`radio`・`yesno`（はい／いいえ）・`enabled`（有効／無効）・`select` のほか、特別な行の型（`path`・`lang_text`・`content_types`・`template`・`password`・`checkboxes`）。`checkboxes` は複数のチェックボックスで、`options`（値 => 表示名）の各項目を `name="<キー>[]"` で出し、値は選んだ値を「,」でつないだ文字列（`allowed_days` の `"1,3,7"`。保存の処理が `name[]` の配列を「,」でつなぐ）
+- `type`: `static`（自動で決まる値の表示だけ。`value` に出す値を書く。欄を持たず、保存しない）・`text`・`textarea`・`radio`・`yesno`（はい／いいえ）・`enabled`（有効／無効）・`select` のほか、特別な行の型（`path`・`lang_text`・`content_types`・`template`・`password`・`checkboxes`）。`checkboxes` は複数のチェックボックスで、`options`（値 => 表示名）の各項目を `name="<キー>[]"` で出し、値は選んだ値を「,」でつないだ文字列（`allowed_days` の `"1,3,7"`。保存の処理が `name[]` の配列を「,」でつなぐ）
 - `label`・`desc`: 見出しと説明。説明は行の部品の `help`（値の下の灰色の説明）に入る。言語ファイルとコードからだけ来る信頼する HTML として出る。説明の前に `<br/>` を置いたり、`<p>`・`<div>` で包んだりしない（間は `help` が取る）。説明の無い行は `desc` を書かない（`'<br/>'` だけの `desc` を書かない）。DB や環境の値を文に差し込むときは、`desc` に関数（`static function (array $values) { … }`）を書き、その中で `hsc()` する
 - `options`: `radio`・`select` の `[値 => 表示]`（`select` は `[グループ名 => [値 => 表示]]` で optgroup）。DB やファイルから取る一覧（テーマ・言語・ロールなど）は関数にする（`EvoSettingsForm::themes()`・`roles()`・`languages()`）。値と表示は `hsc()` される
 - `default`: 値が無い・空のときの値（文字列か関数）。`default.config.php` にあるキーには書かない（既定値の正本は `default.config.php`。画面の値はそれを下敷きにする）。`size`: `text` の maxlength（10 以下なら欄の幅を em で決める）。`maxlength`: `text` の maxlength だけを決める（既定は `size`。`0` なら属性を出さず、長さに上限を付けない）。`attr`: 欄に足す属性 `[名前 => 値]`（値は `hsc()` される）
