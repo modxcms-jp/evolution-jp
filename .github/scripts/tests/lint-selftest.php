@@ -331,6 +331,8 @@ $cases = [
     ['asset  版のある読み込み', 'asset-version-lint', assetTree('<script src="a.js?[+ver+]"></script>'), 0, ['/^scanned files: 2$/m', '/^0 violations$/m']],
     ['asset  版の無い script', 'asset-version-lint', assetTree('<script src="a.js"></script>'), 1, ['/^manager\/a\.tpl:1  version-missing/m', '/^1 violations$/m']],
     ['asset  版の無い link', 'asset-version-lint', assetTree('<link rel="stylesheet" href="a.css">'), 1, ['/^manager\/a\.tpl:1  version-missing/m', '/^1 violations$/m']],
+    ['asset  相対の素材（media/・../../script/・url()）', 'asset-version-lint', assetTree('<img src="media/a.png">' . "\n" . '<script src="../../script/a.js?[+ver+]"></script>' . "\n" . '<i style="background: url(\'./media/a.gif\')"></i>'), 1, ['/^manager\/a\.tpl:1  relative-asset/m', '/^manager\/a\.tpl:2  relative-asset/m', '/^manager\/a\.tpl:3  relative-asset/m', '/^3 violations$/m']],
+    ['asset  素材の URL と入口の相対パス', 'asset-version-lint', assetTree('<img src="[+manager_asset_url+]media/a.png"><a href="media/browser/evo/browser.php">x</a><img data-src="media/a.png">'), 0, ['/^0 violations$/m']],
     ['asset  対象のファイルが 0 件', 'asset-version-lint', function (string $dir): void {
         mkdir($dir . '/manager');
         mkdir($dir . '/assets');
