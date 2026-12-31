@@ -559,31 +559,23 @@ class DocumentParser
         return db()->truncate('[+prefix+]system_cache');
     }
 
+    /**
+     * URL のパスから friendly_url_prefix と friendly_url_suffix を外し、エイリアス（か ID）のパスにする。
+     * makeUrl() は <親のパス>/<接頭辞><エイリアス><接尾辞か /> の形に組み立てるので、接頭辞は最後の部分だけに付く
+     */
     private function _treatAliasPath($q)
     {
-        $pos = strrpos($q, '/');
-        if ($pos) {
-            $path = substr($q, 0, $pos);
-            $alias = substr($q, $pos + 1);
-        } else {
-            $path = '';
-            $alias = $q;
+        $prefix = (string)$this->config('friendly_url_prefix');
+        $suffix = (string)$this->config('friendly_url_suffix');
+        if ($suffix !== '') {
+            $q = preg_replace('@' . preg_quote($suffix, '@') . '\z@', '', $q);
+        }
+        $path = trim($q, '/');
+        if ($prefix !== '') {
+            $path = preg_replace('@(\A|/)' . preg_quote($prefix, '@') . '(?=[^/]+\z)@', '$1', $path);
         }
 
-        $prefix = $this->config('friendly_url_prefix');
-        $suffix = $this->config('friendly_url_suffix');
-        if ($prefix && strpos($q, $prefix) !== false) {
-            $alias = preg_replace('@^' . preg_quote($prefix, '@') . '@', '', $alias);
-        }
-        if ($suffix && strpos($q, $suffix) !== false) {
-            $alias = preg_replace('@' . preg_quote($suffix, '@') . '$@', '', $alias);
-        }
-
-        if ($pos) {
-            return "{$path}/{$alias}";
-        }
-
-        return $alias;
+        return $path;
     }
 
     private function getRequestQ($uri)
@@ -1807,7 +1799,8 @@ class DocumentParser
         }
 
         if (is_file($cacheFile)) {
-            $flContent = file_get_contents($cacheFile, false);
+            // 確かめてから読むまでに、別の要求の消去がファイルを消すことがある。読めなければキャッシュなしとして作る
+            $flContent = @file_get_contents($cacheFile, false);
         }
 
         if (!is_file($cacheFile) || !$flContent) {
@@ -1922,33 +1915,8 @@ class DocumentParser
         // 時刻が来た下書きの予約を反映する。OnDocPublished は、実際に反映した文書にだけ出す
         $draft_ids = $this->updateDraft();
 
-        // now, check for documents that need publishing
-        $pub_ids = [];
-        $rs = db()->select('id', '[+prefix+]site_content', $publishWhere);
-        while ($row = db()->getRow($rs)) {
-            $pub_ids[] = $row['id'];
-        }
-        if ($pub_ids) {
-            $rs = db()->update(
-                'published=1, publishedon=pub_date',
-                '[+prefix+]site_content',
-                sprintf('id in (%s)', implode(',', $pub_ids))
-            );
-        }
-
-        // now, check for documents that need un-publishing
-        $unpub_ids = [];
-        $rs = db()->select('id', '[+prefix+]site_content', $unpublishWhere);
-        while ($row = db()->getRow($rs)) {
-            $unpub_ids[] = $row['id'];
-        }
-        if ($unpub_ids) {
-            $rs = db()->update(
-                'published=0, publishedon=0',
-                '[+prefix+]site_content',
-                sprintf('id in (%s)', implode(',', $unpub_ids))
-            );
-        }
+        $pub_ids = $this->applyDueDocuments('published=1, publishedon=pub_date', $publishWhere);
+        $unpub_ids = $this->applyDueDocuments('published=0, publishedon=0', $unpublishWhere);
 
         // now, check for chunks that need publishing
         db()->update('published=1', '[+prefix+]site_htmlsnippets', $publishWhere);
@@ -1976,6 +1944,23 @@ class DocumentParser
             $tmp = ['docid' => $unpub_ids, 'type' => 'scheduled'];
             $this->invokeEvent('OnDocUnPublished', $tmp);
         }
+    }
+
+    /**
+     * 時刻の来た予約の文書を更新し、この要求が変えた文書の ID を返す。
+     * 条件つきの UPDATE で 1 件ずつ変えるので、同時に来たほかの要求が先に変えた文書は含まない（イベントを重ねて出さない）
+     */
+    private function applyDueDocuments(string $set, string $where): array
+    {
+        $ids = [];
+        $rs = db()->select('id', '[+prefix+]site_content', $where);
+        while ($row = db()->getRow($rs)) {
+            db()->update($set, '[+prefix+]site_content', sprintf('id=%d AND %s', (int) $row['id'], $where));
+            if (db()->getAffectedRows() === 1) {
+                $ids[] = $row['id'];
+            }
+        }
+        return $ids;
     }
 
     public function getTagsFromContent($content, $left = '[+', $right = '+]')
@@ -6045,7 +6030,11 @@ class DocumentParser
                     }
                     $values[$i] = $this->ProcessTVCommand($v, $name, $docid, $src);
                 }
-                $value = implode('||', $values);
+                // 値が @SELECT だけなら、結果のまま出力ウィジェットへ渡す（ほかの型と同じ。列の区切りを保つ）。
+                // ほかの値と並ぶときは、文字列にしてからつなぐ
+                $value = count($values) === 1 && db()->isResult($values[0])
+                    ? $values[0]
+                    : implode('||', array_map([$this, 'parseInput'], $values));
                 break;
             default:
                 $src = 'docform';
@@ -6461,18 +6450,14 @@ class DocumentParser
 
     public function getIdFromUrl($url = '')
     {
-        $url = preg_replace(
-            '@' . preg_quote((string)$this->config('friendly_url_suffix'), '@') . '$@',
-            '',
-            trim($url)
-        );
+        $url = trim($url);
         if (strpos($url, '/') === 0) {
             $url = preg_replace('@^' . preg_quote(MODX_BASE_URL, '@') . '@', '', $url);
         }
         if (substr($url, 0, 4) === 'http') {
             $url = preg_replace('@^' . preg_quote(MODX_SITE_URL, '@') . '@', '', $url);
         }
-        return $this->getIdFromUriPath(trim($url, '/'));
+        return $this->getIdFromUriPath($this->_treatAliasPath($url));
     }
 
     /**
