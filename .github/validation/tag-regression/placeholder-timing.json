@@ -1,0 +1,163 @@
+{
+  "description": "プレースホルダーの値が決まる時点",
+  "source": "#2699",
+  "chunks": {
+    "tagreg_t_ph": "c=[+tagreg_t_x+]",
+    "tagreg_t_cond": "<@IF:[+tagreg_t_x+]>T<@ELSE>F<@ENDIF>",
+    "tagreg_t_param": "a=[+a+] g=[+tagreg_t_x+]",
+    "tagreg_t_outer": "{{tagreg_t_inner}} o=[+a+]",
+    "tagreg_t_inner": "i=[+a+]"
+  },
+  "snippets": {
+    "tagreg_t_set": "$modx->setPlaceholder('tagreg_t_x', $v);\nreturn '';",
+    "tagreg_t_emit": "return '{{tagreg_t_ph}}[[tagreg_t_set?&v=`B`]]';",
+    "tagreg_t_setlate": "return '[[tagreg_t_set?&v=`late`]]';",
+    "tagreg_t_dump": "return str_replace(['[', '{'], ['&#91;', '&#123;'], var_export($v, true));",
+    "tagreg_t_tagvalue": "$modx->setPlaceholder('tagreg_t_y', '[[tagreg_t_dump?&v=\\'from-ph\\']] [+tagreg_t_x+]');\nreturn '';"
+  },
+  "cases": [
+    {
+      "name": "defined-after",
+      "title": "設定するスニペットより前に書いたプレースホルダーにも、値が入る",
+      "doc": {
+        "content": "[+tagreg_t_x+] [[tagreg_t_set?&v=`A`]] [+tagreg_t_x+]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "A  A"
+      }
+    },
+    {
+      "name": "last-wins",
+      "title": "何度も設定すると、最後の値がすべての位置に入る",
+      "doc": {
+        "content": "[+tagreg_t_x+] [[tagreg_t_set?&v=`A`]] [+tagreg_t_x+] [[tagreg_t_set?&v=`B`]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "B  B "
+      }
+    },
+    {
+      "name": "set-in-output",
+      "title": "出力の中のスニペットが設定する値は、本文のプレースホルダーに間に合う",
+      "doc": {
+        "content": "[+tagreg_t_x+] [[tagreg_t_set?&v=`first`]][[tagreg_t_setlate]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "late "
+      }
+    },
+    {
+      "name": "chunk-takes-value-at-merge",
+      "title": "チャンクの中のプレースホルダーは、チャンクを差し込む時点で値があれば確定し、本文のものとは違う値になりうる",
+      "doc": {
+        "content": "[+tagreg_t_x+] [[tagreg_t_set?&v=`A`]][[tagreg_t_emit]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "B c=A"
+      }
+    },
+    {
+      "name": "chunk-before-set",
+      "title": "本文に書いたチャンクは、設定するスニペットより先に差し込むので、最後の値になる",
+      "doc": {
+        "content": "{{tagreg_t_ph}} [[tagreg_t_set?&v=`A`]][[tagreg_t_set?&v=`B`]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "c=B "
+      }
+    },
+    {
+      "name": "chunk-param-and-global",
+      "title": "チャンクの引数に無いプレースホルダーは、あとでグローバルの値が入る",
+      "doc": {
+        "content": "{{tagreg_t_param?&a=`1`}} [[tagreg_t_set?&v=`G`]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "a=1 g=G "
+      }
+    },
+    {
+      "name": "chunk-param-not-inherited",
+      "title": "チャンクの引数は、中のチャンクには渡らない",
+      "doc": {
+        "content": "{{tagreg_t_outer?&a=`1`}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "i= o=1"
+      }
+    },
+    {
+      "name": "param-undefined",
+      "title": "引数の中の、値がまだ無いプレースホルダーは、文字のままスニペットに渡る",
+      "doc": {
+        "content": "[[tagreg_t_dump?&v=`[+tagreg_t_x+]`]] [[tagreg_t_set?&v=`A`]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "'&#91;+tagreg_t_x+]' "
+      }
+    },
+    {
+      "name": "param-defined",
+      "title": "引数の中の、値があるプレースホルダーは、値がスニペットに渡る",
+      "doc": {
+        "content": "[[tagreg_t_set?&v=`A`]][[tagreg_t_dump?&v=`[+tagreg_t_x+]`]] [[tagreg_t_set?&v=`B`]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "'A' "
+      }
+    },
+    {
+      "name": "in-condition",
+      "title": "本文の条件は次の周回で評価するので、同じ本文で設定した値で判定する。値が無ければ偽",
+      "doc": {
+        "content": "<@IF:[+tagreg_t_x+]>T<@ELSE>F<@ENDIF> [[tagreg_t_set?&v=`1`]] <@IF:[+tagreg_t_none+]>T<@ELSE>F<@ENDIF>"
+      },
+      "expect": {
+        "status": 200,
+        "body": "T  F"
+      }
+    },
+    {
+      "name": "in-condition-chunk",
+      "title": "チャンクの条件は、チャンクを差し込むときにはまだ値が無いので偽",
+      "doc": {
+        "content": "{{tagreg_t_cond}} [[tagreg_t_set?&v=`1`]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "F "
+      }
+    },
+    {
+      "name": "value-with-tags",
+      "title": "プレースホルダーの値に書いたタグは、差し込んだあとで展開する",
+      "doc": {
+        "content": "[+tagreg_t_y+] [[tagreg_t_tagvalue]][[tagreg_t_set?&v=`X`]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "'from-ph' X "
+      }
+    },
+    {
+      "name": "inline-filter",
+      "title": "[+@値:修飾子+] は、値をそのまま修飾子にかける",
+      "doc": {
+        "content": "[+@abc:ucase+] [+@`a:b`:ucase+] [+@abc+]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "ABC A:B abc"
+      }
+    }
+  ]
+}

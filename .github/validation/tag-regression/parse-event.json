@@ -1,0 +1,128 @@
+{
+  "description": "OnParseDocument が発火する回数。プラグイン tagreg_e_count が、その要求の回数を %%events%% に出す",
+  "source": "#2699",
+  "chunks": {
+    "tagreg_e_c": "[[tagreg_e_s]]",
+    "tagreg_e_plain": "C"
+  },
+  "snippets": {
+    "tagreg_e_s": "return 'S';",
+    "tagreg_e_emit": "return '[[tagreg_e_s]]';"
+  },
+  "plugins": {
+    "tagreg_e_count": {
+      "events": [
+        "OnParseDocument",
+        "OnWebPagePrerender"
+      ],
+      "code": "if (event()->name === 'OnParseDocument') {\n    $GLOBALS['tagreg_e_count'] = ($GLOBALS['tagreg_e_count'] ?? 0) + 1;\n    return;\n}\n$modx->documentOutput = str_replace('%%events%%', (string) ($GLOBALS['tagreg_e_count'] ?? 0), $modx->documentOutput);"
+    }
+  },
+  "cases": [
+    {
+      "name": "plain",
+      "title": "タグが本文の [*content*] だけ",
+      "doc": {
+        "content": "n=%%events%%"
+      },
+      "expect": {
+        "status": 200,
+        "body": "n=2",
+        "cached": {
+          "status": 200,
+          "body": "n=0"
+        }
+      }
+    },
+    {
+      "name": "chunk",
+      "title": "チャンクを足しても回数は変わらない",
+      "doc": {
+        "content": "{{tagreg_e_plain}} n=%%events%%"
+      },
+      "expect": {
+        "status": 200,
+        "body": "C n=2",
+        "cached": {
+          "status": 200,
+          "body": "C n=0"
+        }
+      }
+    },
+    {
+      "name": "snippet",
+      "title": "引数の無いスニペット",
+      "doc": {
+        "content": "[[tagreg_e_s]] n=%%events%%"
+      },
+      "expect": {
+        "status": 200,
+        "body": "S n=2",
+        "cached": {
+          "status": 200,
+          "body": "S n=0"
+        }
+      }
+    },
+    {
+      "name": "params",
+      "title": "引数のある呼び出しは、呼び出しごとに 1 回増える",
+      "doc": {
+        "content": "[[tagreg_e_s?&a=`1`]][[tagreg_e_s?&a=`1`]]{{tagreg_e_plain?&a=`1`}} n=%%events%%"
+      },
+      "expect": {
+        "status": 200,
+        "body": "SSC n=5",
+        "cached": {
+          "status": 200,
+          "body": "SSC n=0"
+        }
+      }
+    },
+    {
+      "name": "nested-output",
+      "title": "出力にタグがあると、周回の分だけ増える",
+      "doc": {
+        "content": "[[tagreg_e_emit]] n=%%events%%"
+      },
+      "expect": {
+        "status": 200,
+        "body": "S n=3",
+        "cached": {
+          "status": 200,
+          "body": "S n=0"
+        }
+      }
+    },
+    {
+      "name": "uncached",
+      "title": "[! !] があると、キャッシュから読む要求でも発火する",
+      "doc": {
+        "content": "[!tagreg_e_s!] n=%%events%%"
+      },
+      "expect": {
+        "status": 200,
+        "body": "S n=4",
+        "cached": {
+          "status": 200,
+          "body": "S n=2"
+        }
+      }
+    },
+    {
+      "name": "modifier",
+      "title": "修飾子を付けても回数は変わらない",
+      "doc": {
+        "content": "[*pagetitle:ucase*] n=%%events%%"
+      },
+      "expect": {
+        "status": 200,
+        "body": "PARSE-EVENT/MODIFIER SELF n=3",
+        "cached": {
+          "status": 200,
+          "body": "PARSE-EVENT/MODIFIER SELF n=0"
+        }
+      }
+    }
+  ]
+}

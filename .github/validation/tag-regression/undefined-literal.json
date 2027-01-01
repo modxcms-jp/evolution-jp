@@ -1,0 +1,210 @@
+{
+  "description": "無いタグ・リテラル・エスケープ・コメント",
+  "source": "#2699",
+  "chunks": {
+    "tagreg_nd_c": "C",
+    "tagreg_nd_lit": "<@LITERAL>[[x]] {{y}}<@ENDLITERAL>"
+  },
+  "snippets": {
+    "tagreg_nd_s": "return 'S';"
+  },
+  "cases": [
+    {
+      "name": "undefined",
+      "title": "無いタグは、出力から消える",
+      "doc": {
+        "content": "1[*nofield*]2[(nosetting)]3{{nochunk}}4[[nosnippet]]5[+noph+]6[!nosnippet!]7"
+      },
+      "expect": {
+        "status": 200,
+        "body": "1234567"
+      }
+    },
+    {
+      "name": "undefined-modifier",
+      "title": "無いタグに修飾子を付けたとき",
+      "doc": {
+        "content": "[*nofield:ifempty=`a`*]|[(nosetting:ifempty=`b`)]|{{nochunk:ifempty=`c`}}|[[nosnippet:ifempty=`d`]]|[+noph:ifempty=`e`+]|"
+      },
+      "expect": {
+        "status": 200,
+        "body": "a||c|||"
+      }
+    },
+    {
+      "name": "undefined-link",
+      "title": "無い別名と空のリンクタグ",
+      "doc": {
+        "content": "<[~nopage~]><[~~]>"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<><>"
+      }
+    },
+    {
+      "name": "not-a-tag",
+      "title": "記号の形がそろった文字も、タグとして消える",
+      "doc": {
+        "content": "js: m[arr[0]] n=[[1,2],[3]]; json: {\"a\":{{\"b\":1}}} [*] [( )]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "js: m[arr[0]] n=; json: {\"a\":} [*] "
+      }
+    },
+    {
+      "name": "spaces-inside",
+      "title": "開きの後ろの空白",
+      "doc": {
+        "content": "<[* pagetitle *]><[( site_start )]><{{ tagreg_nd_c }}><[[ tagreg_nd_s ]]><[+ noph +]>"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<undefined-literal/spaces-inside self><1><{{ tagreg_nd_c }}><><>"
+      }
+    },
+    {
+      "name": "space-close-side-effect",
+      "title": "本文に \"{{ \" があると、後ろのほうの \" }}\" も文字になる",
+      "doc": {
+        "content": "{{ msg }} {{tagreg_nd_c }}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "{{ msg }} {{tagreg_nd_c }}"
+      }
+    },
+    {
+      "name": "space-close-alone",
+      "title": "\"{{ \" が無ければ、\" }}\" の前の空白は無視される",
+      "doc": {
+        "content": "{{tagreg_nd_c }}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "C"
+      }
+    },
+    {
+      "name": "field-syntax",
+      "title": "項目の別の書き方（# ・ | ・ @ID）",
+      "doc": {
+        "content": "[*#pagetitle*]|[*longtitle|pagetitle*]|[*pagetitle@%id:other%*]|[*nofield@999999*]|",
+        "pagetitle": "title"
+      },
+      "docs": {
+        "other": {
+          "pagetitle": "other title"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "title|title|other title||"
+      }
+    },
+    {
+      "name": "literal",
+      "title": "<@LITERAL> の中は展開しない",
+      "doc": {
+        "content": "<@LITERAL>[[tagreg_nd_s]] {{tagreg_nd_c}} [*pagetitle*] [(site_start)] [+x+] [~1~] [!tagreg_nd_s!]<@ENDLITERAL> [[tagreg_nd_s]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "[[tagreg_nd_s]] {{tagreg_nd_c}} [*pagetitle*] [(site_start)] [+x+] [~1~] [!tagreg_nd_s!] S"
+      }
+    },
+    {
+      "name": "literal-in-chunk",
+      "title": "チャンクの中の <@LITERAL>",
+      "doc": {
+        "content": "{{tagreg_nd_lit}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "[[x]] {{y}}"
+      }
+    },
+    {
+      "name": "escape",
+      "title": "\\[\\[ などのエスケープ",
+      "doc": {
+        "content": "\\[\\[tagreg_nd_s\\]\\] \\{\\{tagreg_nd_c\\}\\} \\[\\*pagetitle\\*\\] \\[\\!x\\!\\] [[tagreg_nd_s]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "[[tagreg_nd_s]] {{tagreg_nd_c}} [*pagetitle*] [!x!] S"
+      }
+    },
+    {
+      "name": "ignore-comment",
+      "title": "@IGNORE のコメントは中身ごと消える",
+      "doc": {
+        "content": "1<!--@IGNORE:BEGIN-->a[[tagreg_nd_s]]<!--@IGNORE:END-->2<!--@IGNORE-->b<!--@ENDIGNORE-->3"
+      },
+      "expect": {
+        "status": 200,
+        "body": "123"
+      }
+    },
+    {
+      "name": "modx-comment",
+      "title": "@MODX のコメントは記号を外して展開する",
+      "doc": {
+        "content": "1<!--@MODX: [[tagreg_nd_s]] -->2"
+      },
+      "expect": {
+        "status": 200,
+        "body": "1S2"
+      }
+    },
+    {
+      "name": "html-comment",
+      "title": "普通の HTML のコメントの中のタグは展開する",
+      "doc": {
+        "content": "<!-- [[tagreg_nd_s]] {{tagreg_nd_c}} -->"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<!-- S C -->"
+      }
+    },
+    {
+      "name": "dash-comment",
+      "title": "<!--@- で始まるコメント",
+      "doc": {
+        "content": "1<!--@- note [[tagreg_nd_s]] -->2"
+      },
+      "expect": {
+        "status": 200,
+        "body": "1<!--@- note S -->2"
+      }
+    },
+    {
+      "name": "bang-inside-brackets",
+      "title": "[[!名前]] は非キャッシュの書き方ではなく、無いスニペットになる",
+      "doc": {
+        "content": "<[[!tagreg_nd_s]]>"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<>"
+      }
+    },
+    {
+      "name": "benchmark",
+      "title": "[^ ^] は、決まった名前だけを置き換える",
+      "doc": {
+        "content": "[^x^] [^s^]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "[^x^] database",
+        "cached": {
+          "status": 200,
+          "body": "[^x^] full_cache"
+        }
+      }
+    }
+  ]
+}

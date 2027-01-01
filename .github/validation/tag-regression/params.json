@@ -1,0 +1,309 @@
+{
+  "description": "スニペットとチャンクの引数の書き方。tagreg_g_dump は受け取った引数を JSON で出す（タグの記号は文字参照にする）",
+  "source": "#2699",
+  "templates": {
+    "tagreg_g_field": "<!--tagreg:begin-->[[tagreg_g_dump?&a=`[*pagetitle*]`]]<!--tagreg:end-->",
+    "tagreg_g_setting": "<!--tagreg:begin-->[[tagreg_g_dump?&a=`[(tagreg_g_setbt)]`]]<!--tagreg:end-->",
+    "tagreg_g_chunkcall": "<!--tagreg:begin-->[[tagreg_g_dump?&a=`{{tagreg_g_bt}}`]]<!--tagreg:end-->",
+    "tagreg_g_snippetcall": "<!--tagreg:begin-->[[tagreg_g_dump?&a=`[[tagreg_g_tick]]`]]<!--tagreg:end-->"
+  },
+  "chunks": {
+    "tagreg_g_bt": "x` &b=`y",
+    "tagreg_g_val": "V",
+    "tagreg_g_ph": "<[+a+]><[+b+]>",
+    "tagreg_g_arr": "<[+a[]+]><[+a+]><[+k[x]+]>"
+  },
+  "snippets": {
+    "tagreg_g_dump": "return str_replace(['[', '{'], ['&#91;', '&#123;'], json_encode($modx->event->params, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));",
+    "tagreg_g_s": "return 'S';",
+    "tagreg_g_tick": "return 'x` &b=`y';"
+  },
+  "settings": {
+    "tagreg_g_set": "set value",
+    "tagreg_g_setbt": "x` &b=`y"
+  },
+  "cases": [
+    {
+      "name": "quotes",
+      "title": "3 種類の引用符と、引用符の無い値",
+      "doc": {
+        "content": "[[tagreg_g_dump?&a=`1 2` &b=\"3 4\" &c='5 6' &d=7 8 &e= 9 ]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "&#123;\"a\":\"1 2\",\"b\":\"3 4\",\"c\":\"5 6\",\"d\":\"7 8\",\"e\":\"9\"}"
+      }
+    },
+    {
+      "name": "other-quotes-inside",
+      "title": "値の中の、区切りでない引用符はそのまま",
+      "doc": {
+        "content": "[[tagreg_g_dump?&a=`\"'` &b=\"`'\" &c='`\"']]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "&#123;\"a\":\"\\\"'\",\"b\":\"`'\",\"c\":\"`\\\"\"}"
+      }
+    },
+    {
+      "name": "flag-and-empty",
+      "title": "値の無い引数は \"1\"、= の後が無い引数は空",
+      "doc": {
+        "content": "[[tagreg_g_dump?&a &b=`` &c=&d]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "&#123;\"a\":\"1\",\"b\":\"\",\"c\":\"\",\"d\":\"1\"}"
+      }
+    },
+    {
+      "name": "boolean",
+      "title": "true と false は、大文字小文字を問わず真偽値になる",
+      "doc": {
+        "content": "[[tagreg_g_dump?&a=`true` &b=`FALSE` &c=`1` &d=`0`]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "&#123;\"a\":true,\"b\":false,\"c\":\"1\",\"d\":\"0\"}"
+      }
+    },
+    {
+      "name": "array",
+      "title": "[] と [キー] の名前は配列になり、同じ名前は後の値が残る",
+      "doc": {
+        "content": "[[tagreg_g_dump?&a[]=`1` &a[]=`2` &k[x]=`3` &k[y]=`4` &z=`old` &z=`new`]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "&#123;\"a\":&#91;\"1\",\"2\"],\"k\":&#123;\"x\":\"3\",\"y\":\"4\"},\"z\":\"new\"}"
+      }
+    },
+    {
+      "name": "separators",
+      "title": "改行で区切り、&amp; は & として読み、// より行末までは読み飛ばす",
+      "doc": {
+        "content": "[[tagreg_g_dump\n  &a=`1` // comment\n  &amp;b=\"2\" // comment\n  &c='3'\n]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "&#123;\"a\":\"1\",\"b\":\"2\",\"c\":\"3\"}"
+      }
+    },
+    {
+      "name": "comma-after-quote",
+      "title": "二重引用符の後ろのカンマは区切りになる",
+      "doc": {
+        "content": "[[tagreg_g_dump?&a=\"1\", &b=\"2\"]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "&#123;\"a\":\"1\",\"b\":\"2\"}"
+      }
+    },
+    {
+      "name": "comma-after-backtick",
+      "title": "バッククォートの後ろにカンマを書くと、後ろの引数が 1 つの値になる",
+      "doc": {
+        "content": "[[tagreg_g_dump?&a=`1`, &b=`2`]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "&#123;\"a\":\"1`, &b=`2\"}"
+      }
+    },
+    {
+      "name": "without-question",
+      "title": "? の無い書き方",
+      "doc": {
+        "content": "[[tagreg_g_dump &a=`1`]]|[[tagreg_g_dump&a=`2`]]|[[tagreg_g_dump\n&a=`3`]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "&#123;\"a\":\"1\"}|&#123;\"a\":\"2\"}|&#123;\"a\":\"3\"}"
+      }
+    },
+    {
+      "name": "space-before-question",
+      "title": "名前と ? の間の空白",
+      "doc": {
+        "content": "[[tagreg_g_dump ? &a=`1`]]|[[tagreg_g_dump? a=`2`]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "&#123;\"a\":\"1\"}|&#123;\"a\":\"2\"}"
+      }
+    },
+    {
+      "name": "nested-backticks",
+      "title": "バッククォートの中のバッククォート",
+      "doc": {
+        "content": "[[tagreg_g_dump?&a=`{{tagreg_g_ph? &a=`1` &b=`2`}}` &b=`3`]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "&#123;\"a\":\"<1><2>\",\"b\":\"3\"}"
+      }
+    },
+    {
+      "name": "tags-in-params",
+      "title": "引数の中の項目・設定・チャンク・スニペット・[~id~]",
+      "doc": {
+        "content": "[[tagreg_g_dump?&a=`[*pagetitle*]` &b=`[(tagreg_g_set)]` &c=`{{tagreg_g_val}}` &d=`[[tagreg_g_s]]` &e=`[!tagreg_g_s!]` &f=`[~%id:self%~]`]]",
+        "pagetitle": "title"
+      },
+      "expect": {
+        "status": 200,
+        "body": "&#123;\"a\":\"title\",\"b\":\"set value\",\"c\":\"V\",\"d\":\"S\",\"e\":\"S\",\"f\":\"&#91;~%id:self%~]\"}"
+      }
+    },
+    {
+      "name": "undefined-in-params",
+      "title": "引数の中の、無いタグ",
+      "doc": {
+        "content": "[[tagreg_g_dump?&a=`[*nofield*]` &b=`[(nosetting)]` &c=`{{nochunk}}` &d=`[[nosnippet]]` &e=`[+noph+]`]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "&#123;\"a\":\"&#91;*nofield*]\",\"b\":\"&#91;(nosetting)]\",\"c\":\"\",\"d\":\"\",\"e\":\"&#91;+noph+]\"}"
+      }
+    },
+    {
+      "name": "value-with-backtick-from-field",
+      "title": "本文に書いた引数の項目の値は、バッククォートがあっても 1 つの値",
+      "doc": {
+        "content": "[[tagreg_g_dump?&a=`[*pagetitle*]`]]",
+        "pagetitle": "x` &b=`y"
+      },
+      "expect": {
+        "status": 200,
+        "body": "&#123;\"a\":\"x` &b=`y\"}"
+      }
+    },
+    {
+      "name": "value-with-backtick-from-field-template",
+      "title": "テンプレートに書いた引数の項目の値のバッククォートは、区切りになる",
+      "doc": {
+        "content": "",
+        "pagetitle": "x` &b=`y",
+        "template": "tagreg_g_field"
+      },
+      "expect": {
+        "status": 200,
+        "body": "&#123;\"a\":\"x\",\"b\":\"y\"}"
+      }
+    },
+    {
+      "name": "value-with-backtick-from-setting",
+      "title": "本文に書いた引数の設定の値のバッククォートは、区切りになる",
+      "doc": {
+        "content": "[[tagreg_g_dump?&a=`[(tagreg_g_setbt)]`]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "&#123;\"a\":\"x\",\"b\":\"y\"}"
+      }
+    },
+    {
+      "name": "value-with-backtick-from-chunk",
+      "title": "チャンクの中身にバッククォートがあると、引数の区切りが変わる",
+      "doc": {
+        "content": "[[tagreg_g_dump?&a=`{{tagreg_g_bt}}`]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "&#123;\"a\":\"x\",\"b\":\"y\"}"
+      }
+    },
+    {
+      "name": "value-with-backtick-from-snippet",
+      "title": "引数のスニペットの出力のバッククォートは、区切りにならない",
+      "doc": {
+        "content": "[[tagreg_g_dump?&a=`[[tagreg_g_tick]]`]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "&#123;\"a\":\"x` &b=`y\"}"
+      }
+    },
+    {
+      "name": "value-with-backtick-from-setting-template",
+      "title": "テンプレートに書いた引数の設定の値のバッククォートは、区切りになる",
+      "doc": {
+        "content": "",
+        "template": "tagreg_g_setting"
+      },
+      "expect": {
+        "status": 200,
+        "body": "&#123;\"a\":\"x\",\"b\":\"y\"}"
+      }
+    },
+    {
+      "name": "value-with-backtick-from-chunk-template",
+      "title": "テンプレートに書いた引数のチャンクのバッククォートは、区切りになる",
+      "doc": {
+        "content": "",
+        "template": "tagreg_g_chunkcall"
+      },
+      "expect": {
+        "status": 200,
+        "body": "&#123;\"a\":\"x\",\"b\":\"y\"}"
+      }
+    },
+    {
+      "name": "value-with-backtick-from-snippet-template",
+      "title": "テンプレートに書いた引数のスニペットの出力のバッククォートは、区切りにならない",
+      "doc": {
+        "content": "",
+        "template": "tagreg_g_snippetcall"
+      },
+      "expect": {
+        "status": 200,
+        "body": "&#123;\"a\":\"x` &b=`y\"}"
+      }
+    },
+    {
+      "name": "name-with-space",
+      "title": "[[ の直後に空白があると、スニペットは動かず空になる",
+      "doc": {
+        "content": "<[[ tagreg_g_s]]><[[tagreg_g_s ]]>"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<><S>"
+      }
+    },
+    {
+      "name": "chunk-params",
+      "title": "チャンクの引数",
+      "doc": {
+        "content": "{{tagreg_g_ph?&a=\"1\" &b='2'}}|{{tagreg_g_ph &a=`3`}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<1><2>|<3><>"
+      }
+    },
+    {
+      "name": "chunk-array-params",
+      "title": "チャンクの配列の引数",
+      "doc": {
+        "content": "{{tagreg_g_arr?&a[]=`1` &k[x]=`2`}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<><><>"
+      }
+    },
+    {
+      "name": "snippet-modifier",
+      "title": "修飾子は名前の後ろ、? の前に書く",
+      "doc": {
+        "content": "[[tagreg_g_s:lcase]]|[[tagreg_g_dump:ucase?&a=`x`]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "s|&#123;\"A\":\"X\"}"
+      }
+    }
+  ]
+}

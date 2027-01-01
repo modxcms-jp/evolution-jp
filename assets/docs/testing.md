@@ -67,7 +67,7 @@ docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/w -w /w php:7.4-cli vendor/bin
 ### 置き場所
 
 - `.github/validation/tag-regression.js`: 流すスクリプト
-- `.github/validation/tag-regression/*.json`: フィクスチャ。題材ごとに 1 ファイル（`pairing.json`: 記号の組み方、`cycle-modifier.json`・`cycle-plain.json`: 循環、`conditional.json`: 条件分岐の中のタグ、`placeholder-swap.json`: プレースホルダーの入れ替え、`modifier.json`: 修飾子、`modifier-builtin.json`: 組み込みと独自の修飾子の出力、`modifier-notice.json`: 独自の修飾子の中で PHP の通知が出たときの出力、`filter-api.json`: 修飾子を PHP から使う `evo()->filter()`、`eform.json`: eForm のスニペット、`language-param.json`: Ditto・eForm の &language、`datagrid.json`: 修飾子 :datagrid の件数、`server-value.json`: 起動時に整える `$_SERVER` の値）
+- `.github/validation/tag-regression/*.json`: フィクスチャ。題材ごとに 1 ファイル（`pairing.json`: 記号の組み方、`cycle-modifier.json`・`cycle-plain.json`: 循環、`conditional.json`: 条件分岐の中のタグ、`placeholder-swap.json`: プレースホルダーの入れ替え、`modifier.json`: 修飾子、`modifier-builtin.json`: 組み込みと独自の修飾子の出力、`modifier-notice.json`: 独自の修飾子の中で PHP の通知が出たときの出力、`filter-api.json`: 修飾子を PHP から使う `evo()->filter()`、`eform.json`: eForm のスニペット、`language-param.json`: Ditto・eForm の &language、`datagrid.json`: 修飾子 :datagrid の件数、`server-value.json`: 起動時に整える `$_SERVER` の値、`order.json`: スニペットの実行の順序と回数、`placeholder-timing.json`: プレースホルダーの値が決まる時点、`uncached.json`: `[[ ]]` と `[! !]`、`params.json`: 引数の書き方、`undefined-literal.json`: 無いタグ・リテラル・コメント、`condition-value.json`: 条件分岐の条件の読み方、`parse-event.json`: `OnParseDocument` の回数。書き方と出力の決まりのまとめは `tag-syntax.md`）
 
 ### いつ流すか
 
@@ -88,7 +88,7 @@ node .github/validation/tag-regression.js --clean
 
 - フィクスチャの要素と文書を DB に入れ、`php evo.php cache:clear` のあと、ケースの文書を `index.php?id=<id>` で 2 回ずつ取る。1 回めはページキャッシュを作る取得、2 回めはキャッシュから読む取得
 - `cache:clear` のあと、入れた設定を出す確認用の文書（id 929999、流したあとに消える）が公開側に見えるまで、最大 5 秒待つ（CLI のキャッシュの作り直しは、公開側の OPcache に効かず、`opcache.revalidate_freq` の間は古いファイルが返るため）。見えなければ失敗にする
-- 流したあと、入れたデータは残らない（成功でも失敗でも消して、キャッシュを作り直す）。入れるのは、名前が `tagreg_` で始まるテンプレート・チャンク・スニペット・テンプレート変数・設定と、id が 920000〜929999 で alias が `tagreg-` で始まる文書。消すのもこれだけ。文書を消したあと、`site_content` の AUTO_INCREMENT を、残っている最大の id の次に戻す（戻さないと、あとで管理画面から作る文書の id が 920000 番台になる）
+- 流したあと、入れたデータは残らない（成功でも失敗でも消して、キャッシュを作り直す）。入れるのは、名前が `tagreg_` で始まるテンプレート・チャンク・スニペット・プラグイン・テンプレート変数・設定と、id が 920000〜929999 で alias が `tagreg-` で始まる文書。消すのもこれだけ。文書を消したあと、`site_content` の AUTO_INCREMENT を、残っている最大の id の次に戻す（戻さないと、あとで管理画面から作る文書の id が 920000 番台になる）
 - `--keep` は、入れたデータを残す（出力をブラウザや curl で調べるとき）。調べ終わったら `--clean` で消す。残しているあいだに管理画面で文書を作ると、id が 920000 番台になり、次の実行が「このスクリプトが入れたものでない文書がある」で止まる（その文書は消さない）
 - `--filter=<文字列>` は、名前（`<ファイル名>/<name>`）にその文字列を含むケースだけを流す
 - 失敗したケースは、入力と、期待と実際の違う項目と、そのケースのシステムログのメッセージを出す。1 件でも失敗すれば終了コード 1
@@ -102,6 +102,7 @@ node .github/validation/tag-regression.js --clean
   "templates": { "tagreg_p_twice": "<!--tagreg:begin-->[*content*]|[*content*]<!--tagreg:end-->" },
   "chunks": { "tagreg_p_wrap": "<w>[+body+]</w>" },
   "snippets": { "tagreg_p_echo": "return isset($v) ? $v : '';" },
+  "plugins": { "tagreg_p_count": { "events": ["OnParseDocument"], "code": "$GLOBALS['tagreg_p_n'] = 1;" } },
   "tvs": { "tagreg_p_tv1": "" },
   "settings": { "tagreg_p_set1": "s[(tagreg_p_set1)]" },
   "cases": [
@@ -126,7 +127,7 @@ node .github/validation/tag-regression.js --clean
 }
 ```
 
-- `templates`・`chunks`・`snippets`・`tvs`（値は型 text の既定値の文字列。型や出力ウィジェットを指定するときは `type`・`default_text`・`display`・`display_params` を持つオブジェクト。例は `tv-select.json`）・`settings` は、すべてのファイルのものを 1 つのサイトに入れる。名前は `tagreg_` で始め、ファイルをまたいで重ならないようにする（ファイルごとに `tagreg_p_` のような接頭辞を決めている）。スニペットは `<?php` を付けない PHP のコード。テンプレート変数は、フィクスチャのすべてのテンプレートに割り当てる
+- `templates`・`chunks`・`snippets`・`plugins`（`events` に登録するイベント名の配列、`code` に `<?php` を付けない PHP のコード。流しているあいだはサイトのすべての要求で動くので、ほかのケースの出力を変えないように書く）・`tvs`（値は型 text の既定値の文字列。型や出力ウィジェットを指定するときは `type`・`default_text`・`display`・`display_params` を持つオブジェクト。例は `tv-select.json`）・`settings` は、すべてのファイルのものを 1 つのサイトに入れる。名前は `tagreg_` で始め、ファイルをまたいで重ならないようにする（ファイルごとに `tagreg_p_` のような接頭辞を決めている）。スニペットは `<?php` を付けない PHP のコード。テンプレート変数は、フィクスチャのすべてのテンプレートに割り当てる
 - ケースの `name` は、英小文字・数字・ハイフンで書く（リクエストの User-Agent に入れて、システムログの行と突き合わせる）
 - 1 ケースは 1 つの文書（`doc`）。書ける項目は `content`・`pagetitle`・`longtitle`・`description`・`introtext`（文字列）、`menuindex`（整数）、`template`（フィクスチャのテンプレートの名前）、`tv`（テンプレート変数の名前と値）、`cacheable`（`0` でキャッシュしない文書。書かなければキャッシュする）。型が違う・ほかの項目があるときは、流す前に止まる
 - ケースに `referer` を書くと、その値をリクエストの Referer にして取る（`doc` の外に書く。ASCII の文字だけ）

@@ -1,0 +1,77 @@
+{
+  "description": "<@IF:…> の条件の値の読み方。条件ごとに T（真）か F（偽）を出す",
+  "source": "#2699",
+  "cases": [
+    {
+      "name": "numbers",
+      "title": "整数は 1 以上が真。空と空白は偽",
+      "doc": {
+        "content": "<@IF:1>T<@ELSE>F<@ENDIF> <@IF:0>T<@ELSE>F<@ENDIF> <@IF:2>T<@ELSE>F<@ENDIF> <@IF:-1>T<@ELSE>F<@ENDIF> <@IF:>T<@ELSE>F<@ENDIF> <@IF: >T<@ELSE>F<@ENDIF>"
+      },
+      "expect": {
+        "status": 200,
+        "body": "T F T F F F"
+      }
+    },
+    {
+      "name": "text",
+      "title": "式でない文字は、中身に関わらず真",
+      "doc": {
+        "content": "<@IF:abc>T<@ELSE>F<@ENDIF> <@IF:false>T<@ELSE>F<@ENDIF> <@IF:a=b>T<@ELSE>F<@ENDIF> <@IF:0.0>T<@ELSE>F<@ENDIF> <@IF:''>T<@ELSE>F<@ENDIF> <@IF:'x'>T<@ELSE>F<@ENDIF>"
+      },
+      "expect": {
+        "status": 200,
+        "body": "T T T T F T"
+      }
+    },
+    {
+      "name": "expression",
+      "title": "数と記号だけの条件は PHP の式として計算する",
+      "doc": {
+        "content": "<@IF:1+1>T<@ELSE>F<@ENDIF> <@IF:1-1>T<@ELSE>F<@ENDIF> <@IF:2==2>T<@ELSE>F<@ENDIF> <@IF:2==3>T<@ELSE>F<@ENDIF> <@IF:1<2>T<@ELSE>F<@ENDIF> <@IF:(1+1)*0>T<@ELSE>F<@ENDIF> <@IF:!0>T<@ELSE>F<@ENDIF> <@IF:!abc>T<@ELSE>F<@ENDIF>"
+      },
+      "expect": {
+        "status": 200,
+        "body": "T F T F T F T F"
+      }
+    },
+    {
+      "name": "and-or",
+      "title": "and・or・&&・|| でつなぐ",
+      "doc": {
+        "content": "<@IF:1 and 0>T<@ELSE>F<@ENDIF> <@IF:1 or 0>T<@ELSE>F<@ENDIF> <@IF:1 && 1>T<@ELSE>F<@ENDIF> <@IF:0 || 0>T<@ELSE>F<@ENDIF> <@IF:abc AND 1>T<@ELSE>F<@ENDIF>"
+      },
+      "expect": {
+        "status": 200,
+        "body": "F T T F T"
+      }
+    },
+    {
+      "name": "broken-expression",
+      "title": "式の形が崩れた条件は、ページ全体が 500 になる",
+      "doc": {
+        "content": "<@IF:1+>T<@ENDIF>"
+      },
+      "expect": {
+        "status": 500,
+        "log": [
+          {
+            "level": "critical",
+            "exception": "ParseError"
+          }
+        ]
+      }
+    },
+    {
+      "name": "greater-than",
+      "title": "条件の中の > は、条件の終わりになる",
+      "doc": {
+        "content": "<@IF:1>2>T<@ELSE>F<@ENDIF> <@IF:0>=0>T<@ELSE>F<@ENDIF>"
+      },
+      "expect": {
+        "status": 200,
+        "body": "2>T F"
+      }
+    }
+  ]
+}
