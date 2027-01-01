@@ -31,6 +31,8 @@ $this->db->table_prefix = $table_prefix;
 
 $rs = $this->db->connect();
 if (!$rs) {
+    // 200 で返すと、検索エンジンや監視がこの文を正常なページとして扱う
+    http_response_code(503);
     exit_with_error(
         'Cannot access db' . ($this->db->connectError ? ': ' . $this->db->connectError : ''),
         'Cannot access db' . ($this->db->connectError ? ': ' . hsc($this->db->connectError) : '')
