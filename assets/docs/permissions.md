@@ -189,7 +189,7 @@ Web 側の表は、同梱の WebLogin（`assets/snippets/weblogin/`）が直接�
 
 - 所属があるときは `privateweb=0` または所属のグループに入っている文書を返す。所属が無いときは `privateweb=0` の文書だけ
 - 条件の式は `DocumentParser::webDocumentAccessCondition()` の 1 か所。取得の関数（`getDocumentObject()`・`getDocuments()`・`getPageInfo()`・`getAllChildren()`・`getActiveChildren()`・`getDocumentChildren()`）と Ditto が使う
-- 管理画面にログイン中の管理者（`managerBypassesDocumentGroups()` が真）にも同じ条件を使い、一覧・メニュー・埋め込みは訪問者と同じ結果にする。外すのは、今開いているページ（`documentIdentifier`）を `getDocumentObject()`・`getDocument()` で 1 件だけ読むときと、そのページのキャッシュを読むときだけ。非公開のページも、管理者が URL を直接開けば内容を確かめられる
+- 管理画面にログイン中の管理者（`managerBypassesDocumentGroups()` が真）にも同じ条件を使い、一覧・メニュー・埋め込みは訪問者と同じ結果にする。外すのは、今開いているページ（`documentIdentifier`）を `getDocumentObject()`・`getDocument()`・`getPageInfo()` で 1 件だけ読むときと、そのページのキャッシュを読むときだけ。非公開のページも、管理者が URL を直接開けば内容を確かめられる
 - Wayfinder は所属を見ず、`&showPrivate` を指定しなければ `privateweb=0` の文書だけを出す
 - ページキャッシュの文書オブジェクトには文書グループ（`__MODxDocGroups__`）を入れ、キャッシュを読み込むときに `privateweb` と所属を確かめる
 - 公開中のリソースを返す API（`/api/v1/documents`）は、ログインを見ず、`published=1`・`deleted=0`・`privateweb=0` の文書だけを返す。条件は `EvoApiDocuments::visible()` の 1 か所（`api.md`）

@@ -5,9 +5,9 @@
 const { config, sql, login, newPage, refreshCache } = require('./lib');
 
 const t = name => config.tablePrefix + name;
-const [FOLDER, SECRET, OPEN, GROUP, TV, CODE] = [99941, 99942, 99943, 99941, 99941, 99941];
+const [FOLDER, SECRET, OPEN, GROUP, TV, INHERIT_TV, CODE] = [99941, 99942, 99943, 99941, 99941, 99942, 99941];
 const TITLE = 'smoke-private-title';
-const SETTINGS = ['cache_type', 'disable_cache_at_login', 'allow_mgr2web'];
+const SETTINGS = ['cache_type', 'disable_cache_at_login', 'allow_mgr2web', 'enable_bindings'];
 // 取得の関数ごとに、非公開の文書が取れたか
 const SNIPPET = `$id = ${SECRET}; $evo = evo(); $has = function ($rows) use ($id) { return in_array($id, array_column((array) $rows, 'id')); };
 return 'result:' . json_encode([
@@ -30,9 +30,9 @@ async function checkPrivateDocs(browser, check) {
     const clear = () => {
         sql(`DELETE FROM ${t('site_content')} WHERE id IN (${FOLDER}, ${SECRET}, ${OPEN});
             DELETE FROM ${t('document_groups')} WHERE document_group=${GROUP};
-            DELETE FROM ${t('site_tmplvar_contentvalues')} WHERE tmplvarid=${TV};
-            DELETE FROM ${t('site_tmplvar_templates')} WHERE tmplvarid=${TV};
-            DELETE FROM ${t('site_tmplvars')} WHERE id=${TV};
+            DELETE FROM ${t('site_tmplvar_contentvalues')} WHERE tmplvarid IN (${TV}, ${INHERIT_TV});
+            DELETE FROM ${t('site_tmplvar_templates')} WHERE tmplvarid IN (${TV}, ${INHERIT_TV});
+            DELETE FROM ${t('site_tmplvars')} WHERE id IN (${TV}, ${INHERIT_TV});
             DELETE FROM ${t('site_templates')} WHERE id=${CODE};
             DELETE FROM ${t('site_snippets')} WHERE id=${CODE};
             DELETE FROM ${t('site_plugins')} WHERE id=${CODE};
@@ -46,17 +46,19 @@ async function checkPrivateDocs(browser, check) {
         const list = '<p class="ditto">[!Ditto?parents=' + FOLDER + '&display=all&tpl=@CODE:([+id+])!]</p><p class="menu">[!Wayfinder?startId=' + FOLDER + '!]</p>';
         sql(`INSERT INTO ${t('site_templates')} (id, templatename, description, content) VALUES (${CODE}, 'smoke_private', '', '[*content*]');
             INSERT INTO ${t('site_tmplvars')} (id, name, caption, description, type, elements, display) VALUES (${TV}, 'smoke_private_tv', '', '', 'text', '', '');
-            INSERT INTO ${t('site_tmplvar_templates')} (tmplvarid, templateid) VALUES (${TV}, ${CODE});
-            INSERT INTO ${t('site_tmplvar_contentvalues')} (tmplvarid, contentid, value) VALUES (${TV}, ${SECRET}, 'smoke-private-tv');
+            INSERT INTO ${t('site_tmplvars')} (id, name, caption, description, type, elements, display) VALUES (${INHERIT_TV}, 'smoke_private_inherit', '', '', 'text', '', '');
+            INSERT INTO ${t('site_tmplvar_templates')} (tmplvarid, templateid) VALUES (${TV}, ${CODE}), (${INHERIT_TV}, ${CODE});
+            INSERT INTO ${t('site_tmplvar_contentvalues')} (tmplvarid, contentid, value) VALUES (${TV}, ${SECRET}, 'smoke-private-tv'),
+                (${INHERIT_TV}, ${SECRET}, '@INHERIT'), (${INHERIT_TV}, ${FOLDER}, 'from-parent');
             INSERT INTO ${t('site_snippets')} (id, name, description, snippet) VALUES (${CODE}, 'smoke_private', '', ${hex(SNIPPET)});
             INSERT INTO ${t('site_plugins')} (id, name, description, plugincode) VALUES (${CODE}, 'smoke_private', '', ${hex(PLUGIN)});
             INSERT INTO ${t('site_plugin_events')} (pluginid, evtid) SELECT ${CODE}, id FROM ${t('system_eventnames')} WHERE name='OnGetConfig';
             INSERT INTO ${t('site_content')} (id, type, contentType, pagetitle, parent, isfolder, published, alias, template, content, cacheable, privateweb) VALUES
                 (${FOLDER}, 'document', 'text/html', 'smoke private folder', 0, 1, 1, 'smoke-private-folder', ${CODE}, ${hex(`[!smoke_private!]${list}`)}, 0, 0),
-                (${SECRET}, 'document', 'text/html', '${TITLE}', ${FOLDER}, 0, 1, 'smoke-private-secret', ${CODE}, ${hex(`[!smoke_private!]tv=[*smoke_private_tv*] self=[*pagetitle@${SECRET}*]`)}, 1, 1),
+                (${SECRET}, 'document', 'text/html', '${TITLE}', ${FOLDER}, 0, 1, 'smoke-private-secret', ${CODE}, ${hex(`[!smoke_private!]tv=[*smoke_private_tv*] self=[*pagetitle@${SECRET}*] inherit=[*smoke_private_inherit*]`)}, 1, 1),
                 (${OPEN}, 'document', 'text/html', 'smoke private open', ${FOLDER}, 0, 1, 'smoke-private-open', ${CODE}, ${hex(`embed=[*pagetitle@${SECRET}*];`)}, 1, 0);
             INSERT INTO ${t('document_groups')} (document_group, document) VALUES (${GROUP}, ${SECRET})`);
-        [['cache_type', '1'], ['disable_cache_at_login', '0'], ['allow_mgr2web', '0']].forEach(set);
+        [['cache_type', '1'], ['disable_cache_at_login', '0'], ['allow_mgr2web', '0'], ['enable_bindings', '1']].forEach(set);
         await refreshCache(admin);
 
         const get = async (page, id, headers = {}) => {
@@ -75,8 +77,8 @@ async function checkPrivateDocs(browser, check) {
 
         const own = await get(admin, SECRET);
         const refused = await get(guest, SECRET);
-        check('非公開の文書: 管理者が開いたページは、内容・TV・そのページ自身の値が出て、訪問者には出ない',
-            own.status === 200 && own.text.includes(`tv=smoke-private-tv self=${TITLE}`) && own.found === 'getDocumentObject,getDocument,getField'
+        check('非公開の文書: 管理者が開いたページは、内容・TV（@INHERIT も）・そのページ自身の値が出て、訪問者には出ない',
+            own.status === 200 && own.text.includes(`tv=smoke-private-tv self=${TITLE} inherit=from-parent`) && own.found === 'getDocumentObject,getDocument,getField,getPageInfo'
             && !refused.text.includes('smoke-private-tv'), `${own.status} ${own.found} ${own.text.slice(-120)}`);
 
         // 管理者が先に開いて作ったページのキャッシュ

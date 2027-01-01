@@ -522,7 +522,7 @@ trait DocumentParserDocumentTreeTrait
         }
 
         $access = $this->isFrontend()
-            ? $this->webDocumentAccessCondition('sc')
+            ? $this->webDocumentAccessCondition('sc', $docid)
             : manager()->documentAccessCondition('sc');
 
         $result = db()->select(
