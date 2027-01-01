@@ -1,7 +1,7 @@
 // リソースの編集画面のドキュメントグループの欄のスモーク。smoke.js から呼ばれる。これだけを流すとき:
 //   NODE_PATH=<作業用>/node_modules node .claude/skills/adaptive-validation-runner/scripts/smoke-document-groups.js
 // テンプレートの切り替えで画面を開き直しても、選んだグループ・外したグループがそのまま残り、そのとおりに保存されること、
-// 新規でグループを変えずに親を選び直したときは、選び直した親のグループになることを確かめる
+// 保存が断られて編集画面に戻っても残ること、新規でグループを変えずに親を選び直したときは、選び直した親のグループになることを確かめる
 const { config, sql, login, waitForIdle, refreshCache } = require('./lib');
 
 const t = name => config.tablePrefix + name;
@@ -67,6 +67,19 @@ async function checkDocumentGroups(browser, check) {
         await switchTemplate({ checked: { [groups.B]: false } });
         const cleared = [await selected(), await page.isChecked('#groupall')].join();
         check('ドキュメントグループ: 既存のリソースで、外したグループがテンプレートの切り替えで戻らない', [opened, edited, cleared].join(' / ') === 'A / B / なし,true', [opened, edited, cleared].join(' / '));
+
+        // 保存が入力エラーで断られ、GET で編集画面に戻ったとき（エイリアスを親と重ねる）
+        await open(`a=27&id=${docs.child}`);
+        await page.evaluate(([groups, alias]) => {
+            document.getElementById('group-' + groups.A).click();
+            document.getElementById('group-' + groups.B).click();
+            document.querySelector('form[name="mutate"]').elements.alias.value = alias;
+        }, [groups, `smoke-docgroup-${docs.parentA}`]);
+        await post(() => page.evaluate(() => document.querySelector('#save, [name=save]').click()));
+        await page.waitForTimeout(1000);
+        await waitForIdle(page);
+        const rejected = [await page.inputValue('form[name="mutate"] [name="alias"]'), await selected(), sql(`SELECT document_group FROM ${t('document_groups')} WHERE document=${docs.child}`).trim()].join(' / ');
+        check('ドキュメントグループ: 保存が入力エラーで断られて戻っても、選び直したグループが残る', rejected === `smoke-docgroup-${docs.parentA} / B / ${groups.A}`, rejected);
 
         await open(`a=4&pid=${docs.parentA}`);
         const inherited = await selected();

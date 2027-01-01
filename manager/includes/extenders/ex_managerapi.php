@@ -1831,26 +1831,27 @@ class ManagerAPI
     }
 
     /**
-     * 送られた文書グループ（document_groups）のうち、この利用者が変えてよいものの id の一覧。
-     * 文書グループの権限（use_udperms）が有効でないとき、「すべての文書グループ」（chkalldocs）が on のとき、
-     * 配列でないときは空。文字列でない要素は無いものとして扱う
+     * 選んだ文書グループのうち、この利用者が変えてよいものの id の一覧。文書グループの権限（use_udperms）が有効でないときは空。
+     * $selected を省くと、送られた文書グループ（document_groups）を使う。このとき「すべての文書グループ」（chkalldocs）が
+     * on のときと、配列でないときは空。文字列と整数でない要素は無いものとして扱う
      *
      * @param array|null $access documentGroupAccess() の結果。すでに持っていれば渡して問い合わせを省く
+     * @param array|null $selected 選んだ文書グループの id
      * @return int[]
      */
-    public function postedChangeableDocumentGroupIds($access = null)
+    public function postedChangeableDocumentGroupIds($access = null, ?array $selected = null)
     {
-        if (evo()->config('use_udperms') != 1 || postv('chkalldocs') === 'on') {
+        if (evo()->config('use_udperms') != 1 || ($selected === null && postv('chkalldocs') === 'on')) {
             return [];
         }
-        $posted = postv('document_groups');
-        if (!is_array($posted)) {
+        $selected = $selected ?? postv('document_groups');
+        if (!is_array($selected)) {
             return [];
         }
         $access = $access ?: $this->documentGroupAccess();
         $groupIds = [];
-        foreach ($posted as $valuePair) {
-            if (!is_string($valuePair)) {
+        foreach ($selected as $valuePair) {
+            if (!is_string($valuePair) && !is_int($valuePair)) {
                 continue;
             }
             $groupId = $this->postedDocumentGroupId($valuePair);
