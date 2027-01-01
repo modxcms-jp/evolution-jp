@@ -95,10 +95,10 @@ user・profile の描き方（システム設定との違い）:
 
 システム設定は、定義のタブを大分類（`section.settings-category`。id はタブの id）、小見出しをその下の区切り（`div.settings-group`。id は `<タブの id>-<小見出しの順番>`、プラグインの欄は `<タブの id>-plugins`）にし、行を「項目名 → 説明 → 入力欄」の縦並びで出す（`manager-form-row.md` の「縦並びの行」）。はい／いいえ・有効／無効のラジオは横に並べる。ユーザー編集画面・プロフィール・Web ユーザーは、タブと表（`table.settings-table`）のまま。
 
-- 左の一覧（`EvoSettingsForm::renderNavigation()`）は定義から作る。大分類を押すとその大分類だけを出し、小見出しを押すとその位置へ移る。選んでいるものに `aria-current` を付ける。狭い幅では `select`（`renderCategorySelect()`）に替える。どちらも `render()` と `renderPluginCategory()` の後に呼ぶ
+- 左の一覧（`EvoSettingsForm::renderNavigation()`）は定義から作る。大分類を押すとその大分類だけを出し、小見出しを押すとその位置へ移る。選んでいるものに `aria-current` を付ける（検索中は付けず、開閉もすべて閉じ、検索を消すと戻る）。狭い幅では `select`（`renderCategorySelect()`）に替える。どちらも `render()` と `renderPluginCategory()` の後に呼ぶ
 - `OnSystemSettingsRender` の出力は、出力があるときだけ、最後の大分類「プラグイン」（`settingsTabPlugins`）に出す
 - 最後に見ていた大分類は、`remember_last_tab` が 0 でなければ、ブラウザのセッションの間、Cookie（`evo_settings_category`）に覚える
-- 検索は、項目名・説明・設定キー（`data-field`）・大分類・小見出しを対象に、NFKC でそろえて小文字にし、空白で区切った語をすべて含む項目を、全部の大分類から出す。条件（`showIf`）で隠れている項目に当たったら、表示させる元の項目を出す。プラグインの欄は、1 つの出力をまとめて 1 項目として、文字と欄の名前から探す
+- 検索は、項目名・説明・設定キー（`data-field`）・大分類・小見出しを対象に、NFKC でそろえて小文字にし、空白で区切った語をすべて含む項目を、全部の大分類から出す。条件（`showIf`）で隠れている項目に当たったら、表示させる元の項目を出し、どれを選ぶと何が表示されるかを添える（`settings_search_hint`。ラジオの `aria-describedby` と件数の知らせでも伝える。プラグインの欄の中は項目の名前を添えない）。プラグインの欄は、1 つの出力をまとめて 1 項目として、文字と欄の名前から探す
 - 表示の切り替えは `navigation.js`（`manager/actions/tool/mutate_settings/`）が、大分類は `hidden` 属性、検索は `data-search-miss` 属性で行う。`data-show-if` が書き換える `style.display` とは混ぜない。項目はすべて 1 つのフォームに残るので、入力中の値は消えず、保存の内容は変わらない
 - 検索欄と `select` は `name` を持たない（送らない）。`change` は本文の欄に届く前に止め、未保存の印に数えない
 

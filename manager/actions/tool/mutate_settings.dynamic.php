@@ -67,7 +67,10 @@ $values = EvoSettingsForm::systemValues($stored);
         <div class="settings-screen" id="settingsScreen"
              data-remember="<?= config('remember_last_tab') == 0 ? '0' : '1' ?>"
              data-count-text="<?= hsc(lang('settings_search_count')) ?>"
-             data-empty-text="<?= hsc(lang('settings_search_empty')) ?>">
+             data-empty-text="<?= hsc(lang('settings_search_empty')) ?>"
+             data-hint-text="<?= hsc(lang('settings_search_hint')) ?>"
+             data-hint-noname-text="<?= hsc(lang('settings_search_hint_noname')) ?>"
+             data-hint-separator="<?= hsc(lang('settings_search_hint_separator')) ?>">
             <div class="settings-sentinel"></div>
             <div class="settings-toolbar">
                 <input type="search" class="settings-search" autocomplete="off"

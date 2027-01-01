@@ -914,6 +914,22 @@ a.dashboard-link img {
     font-weight: bold;
 }
 
+/* 検索中に、隠れている項目を表示させる元の項目に添える案内 */
+.settings-screen .settings-search-hint {
+    margin: var(--space-2, 8px) 0 0;
+    padding-inline-start: var(--space-2, 8px);
+    border-inline-start: 2px solid var(--color-primary, #375665);
+}
+
+.settings-screen .is-visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
 /* プラグインの欄は、本文の幅に収める（収まらない表は、欄の中で横に送る） */
 .settings-group[data-settings-plugin] {
     overflow-x: auto;

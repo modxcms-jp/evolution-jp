@@ -22,8 +22,11 @@ Evo.ready(() => {
     const items = Array.from(content.querySelectorAll('.field-row--stacked, [data-settings-item]'));
     const remember = screen.dataset.remember !== '0';
     let current = '';
+    let currentSection;
     let words = [];
     let shown = new Set();
+    // 表示させる元の項目に添える案内 [項目 => [条件（名前=値） => 当たった隠れた項目の名前]]
+    const hints = new Map();
 
     const normalize = (text) => text.normalize('NFKC').toLowerCase();
 
@@ -38,23 +41,29 @@ Evo.ready(() => {
             id = categories[0].id;
         }
         current = id;
-        nav.querySelectorAll('button').forEach((button) => {
-            const inCategory = button.dataset.settingsCategory === id;
-            const section = button.dataset.settingsSection;
-            if (!section && button.hasAttribute('aria-expanded')) {
-                button.setAttribute('aria-expanded', inCategory ? 'true' : 'false');
-            }
-            if (inCategory && (!section || section === sectionId)) {
-                button.setAttribute('aria-current', 'true');
-            } else {
-                button.removeAttribute('aria-current');
-            }
-        });
+        currentSection = sectionId;
+        markCurrent();
         select.value = sectionId || id;
         showCurrent();
         if (remember) {
             WebFXTabPane.setCookie(COOKIE, id);
         }
+    };
+
+    // 一覧の選択と開閉。検索中は、結果が全部の大分類にまたがるので、どれも選ばない
+    const markCurrent = () => {
+        nav.querySelectorAll('button').forEach((button) => {
+            const inCategory = words.length === 0 && button.dataset.settingsCategory === current;
+            const section = button.dataset.settingsSection;
+            if (!section && button.hasAttribute('aria-expanded')) {
+                button.setAttribute('aria-expanded', inCategory ? 'true' : 'false');
+            }
+            if (inCategory && (!section || section === currentSection)) {
+                button.setAttribute('aria-current', 'true');
+            } else {
+                button.removeAttribute('aria-current');
+            }
+        });
     };
 
     // 条件に合わず隠れている、いちばん内側の data-show-if の要素
@@ -74,6 +83,16 @@ Evo.ready(() => {
         return radio ? radio.closest('.field-row--stacked, [data-settings-item]') : null;
     };
 
+    const addHint = (controller, condition, name) => {
+        const byCondition = hints.get(controller) || new Map();
+        const key = condition.getAttribute('data-show-if');
+        const names = byCondition.get(key) || new Set();
+        if (name) {
+            names.add(name);
+        }
+        hints.set(controller, byCondition.set(key, names));
+    };
+
     // 当たった項目を結果に足す。隠れている項目は、表示させる元の項目を足す
     const addShown = (item) => {
         const condition = hiddenCondition(item);
@@ -83,6 +102,8 @@ Evo.ready(() => {
         }
         const controller = controllerOf(condition);
         if (controller && controller !== item) {
+            const title = item.querySelector(':scope > .field-head > [data-field-part="title"]');
+            addHint(controller, condition, title ? title.textContent.trim() : '');
             addShown(controller);
         }
     };
@@ -130,15 +151,55 @@ Evo.ready(() => {
             item.querySelectorAll('[data-show-if]').forEach((node) => {
                 const controller = node.style.display === 'none' ? controllerOf(node) : null;
                 if (controller) {
+                    addHint(controller, node, '');
                     addShown(controller);
                 }
             });
         }
     };
 
+    const clearHints = () => {
+        content.querySelectorAll('.settings-search-hint').forEach((hint) => {
+            content.querySelectorAll(`[aria-describedby="${hint.id}"]`).forEach((radio) => radio.removeAttribute('aria-describedby'));
+            hint.remove();
+        });
+        hints.clear();
+    };
+
+    // 元の項目に、どれを選ぶと何が表示されるかを添える。戻り値は添えた文
+    const showHints = () => {
+        const texts = [];
+        hints.forEach((byCondition, controller) => {
+            // 元の項目も隠れているときは、その元の項目の案内だけを出す
+            if (hiddenCondition(controller)) {
+                return;
+            }
+            byCondition.forEach((names, condition) => {
+                const [name, value] = condition.split('=');
+                const radio = controller.querySelector(`input[type=radio][name="${CSS.escape(name)}"][value="${CSS.escape(value)}"]`);
+                if (!radio || !radio.closest('label')) {
+                    return;
+                }
+                const template = names.size ? screen.dataset.hintText : screen.dataset.hintNonameText;
+                const hint = document.createElement('p');
+                hint.className = 'settings-search-hint';
+                hint.id = `settingsSearchHint${texts.length}`;
+                hint.textContent = template
+                    .replace('{option}', () => radio.closest('label').textContent.trim())
+                    .replace('{names}', () => Array.from(names).join(screen.dataset.hintSeparator));
+                controller.append(hint);
+                controller.querySelectorAll(`input[type=radio][name="${CSS.escape(name)}"]`)
+                    .forEach((choice) => choice.setAttribute('aria-describedby', hint.id));
+                texts.push(hint.textContent);
+            });
+        });
+        return texts;
+    };
+
     // kept は、語を変えずに絞り直すときに、出したまま残す項目（操作した項目が結果から消えないように）
     const filter = (kept = []) => {
         words = normalize(search.value).split(/\s+/).filter(Boolean);
+        clearHints();
         shown = new Set(words.length ? kept.filter((item) => !hiddenCondition(item)) : []);
         if (words.length) {
             items.forEach(addMatch);
@@ -152,10 +213,19 @@ Evo.ready(() => {
             miss(category, !category.querySelector('.field-row--stacked:not([data-search-miss]), [data-settings-item]:not([data-search-miss])'));
         });
         screen.classList.toggle('is-searching', words.length > 0);
+        markCurrent();
+        const hintTexts = showHints();
         if (!words.length) {
             status.textContent = '';
         } else if (shown.size) {
             status.textContent = screen.dataset.countText.replace('%s', shown.size);
+            // 案内は、件数の知らせと一緒に読み上げる（画面では項目の下に出る）
+            if (hintTexts.length) {
+                const spoken = document.createElement('span');
+                spoken.className = 'is-visually-hidden';
+                spoken.textContent = ` ${hintTexts.join(' ')}`;
+                status.append(spoken);
+            }
         } else {
             status.textContent = screen.dataset.emptyText;
         }

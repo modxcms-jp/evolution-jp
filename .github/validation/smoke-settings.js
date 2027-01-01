@@ -33,20 +33,47 @@ async function checkScreen(page, check) {
     await search.fill('ｓｉｔｅ＿ＮＡＭＥ');
     const byKey = await shown();
     const status = await page.locator('.settings-search-status').textContent();
+    const navState = () => page.evaluate(() => [
+        [...document.querySelectorAll('.settings-nav button[aria-current]')].map(button => button.dataset.settingsCategory).join(),
+        document.querySelectorAll('.settings-nav button[aria-expanded="true"]').length,
+    ].join('/'));
+    const searchingNav = await navState();
     await search.fill('smtp_host');
     const hidden = await shown();
+    const hint = await page.evaluate(() => {
+        const note = document.querySelector('[data-field="email_method"] .settings-search-hint');
+        const smtp = document.querySelector('input[name="email_method"][value="smtp"]');
+        return {
+            text: note ? note.textContent : '',
+            parts: [smtp.closest('label').textContent.trim(), document.querySelector('[data-field="smtp_host"] [data-field-part="title"]').textContent.trim()],
+            described: Boolean(note) && smtp.getAttribute('aria-describedby') === note.id,
+            spoken: Boolean(note) && document.querySelector('.settings-search-status').textContent.includes(note.textContent),
+        };
+    });
     await page.check('input[name="email_method"][value="smtp"]');
     const revealed = await shown();
+    const hintsAfterChoice = await page.locator('.settings-search-hint').count();
     await page.check('input[name="email_method"][value="mail"]');
     await search.fill('smoke-no-such-setting');
     const none = await shown();
     await search.press('Enter');
     await search.press('Escape');
     const cleared = [await search.inputValue(), await visibleCategories()];
+    const clearedNav = await navState();
+    await search.fill('site_name');
+    await page.click('.settings-nav button[data-settings-category="settingsTabMail"]');
+    const clicked = [await search.inputValue(), await navState()];
     check('システム設定: 設定キーで全カテゴリから探し、条件で隠れた項目は表示させる元の項目を出す。Esc で検索を消す',
         byKey.includes('site_name') && /\d/.test(status) && hidden.join() === 'email_method' && revealed.join() === 'email_method,smtp_host'
         && none.length === 0 && cleared[0] === '' && cleared[1].join() === 'settingsTabMail',
         JSON.stringify({ byKey, status, hidden, revealed, none, cleared }));
+    check('システム設定: 検索中は一覧の選択と開閉を外し、検索を消すと戻る。検索中に大分類を押すと、その大分類を開く',
+        searchingNav === '/0' && clearedNav === 'settingsTabMail/1' && clicked.join() === ',settingsTabMail/1',
+        JSON.stringify({ searchingNav, clearedNav, clicked }));
+    check('システム設定: 条件で隠れた項目に当たると、元の項目に選ぶ値と項目の名前を添え、条件が満たされるか検索を消すと消える',
+        hint.parts.every(part => part !== '' && hint.text.includes(part)) && hint.described && hint.spoken
+        && hintsAfterChoice === 0 && await page.locator('.settings-search-hint').count() === 0,
+        JSON.stringify({ hint, hintsAfterChoice }));
 
     // プラグインの欄の中の条件の要素（TinyMCE 7 の表。use_editor が「はい」のときだけ出る）
     await page.click('.settings-nav button[data-settings-category="settingsTabEditor"]');
