@@ -70,7 +70,7 @@
 
 ## リンクタグ `[~ID~]`
 
-`DocumentParser::rewriteUrls()` が、リソースの ID（Web リンクは参照先の ID）を `makeUrl()` が生成する URL に置換する。出力形式は、システム設定 `link_tag_url`（フレンドリー URL のタブの「リンクタグ [~ID~] の出力形式」）で指定する。
+`DocumentParser::rewriteUrls()` が、リソースの ID（Web リンクは参照先の ID）を `makeUrl()` が生成する URL に置換する。出力形式は、システム設定 `link_tag_url`（「URL」の「リンクタグ [~ID~] の出力形式」）で指定する。
 
 | 値 | 出力 | `makeUrl()` の scheme |
 | --- | --- | --- |

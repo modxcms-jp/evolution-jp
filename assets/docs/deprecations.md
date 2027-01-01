@@ -77,6 +77,18 @@ TopicPath 2.0.4（2023-12）で引数の名前を `&stopIds` に変えたあと�
 
 非推奨の期間を置かずに、1.4 で消した・動きを変えたもの。「警告」が「なし」のものは、使われても記録を残さない。
 
+### システム設定の画面の組み方
+
+システム設定（`a=17`）のタブを、左の大分類と検索に替えた（#2680）。警告: なし（画面の HTML なので、ログには出ない）。欄の名前・値・保存の処理・プラグインのイベントは変わらない。
+
+- タブの JS の変数 `tpSettings` と、`#settingsPane`・`.tab-page`・`h2.tab` は無くなった。大分類は `section.settings-category`（id は `settingsTabSite` などで変わらない）。プラグインが `tpSettings.addTabPage()` で足していたタブは、`OnSystemSettingsRender` などのイベントの HTML で出す
+- 行は `tr` でなく `div.field-row`。`[data-field]`・`[data-field-part]` で探すコードはそのまま動くが、`tr`・`th`・`td` を辿るコードは直す
+- `custom_tpl_dir` の `field_row.tpl` はシステム設定に効かない（縦並びの行は `field_row_stacked.tpl`）
+- 「エラー」の設定はサイトへ、「テンプレート変数」の設定はリソースへ移した
+- ユーザー編集画面・プロフィール・Web ユーザーの設定欄は変わらない
+
+PR・Issue: #2680
+
 ### 管理画面の素材の URL
 
 `manager_asset()`・`manager_style_image_path()`・`manager_style_image_file()`・`manager_style_image_url()`・`style()` の画像の値（`style('tree_folder')` など）・`[+style_images_path+]` などは、`/manager/` から始まる URL を返すようになった。1.3 までは `manager/` からの相対パス（`manager_style_image_url()` はホスト名を含む URL）だった。管理画面の URL を変えられるようにするため（#672）。警告: なし。

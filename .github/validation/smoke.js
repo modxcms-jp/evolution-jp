@@ -3481,6 +3481,9 @@ function updateRecord(tags) {
         const phoneTabs = {};
         const tabMenu = page.locator('#mainPane .tab-menu:visible');
         const shownTab = () => page.evaluate(() => document.querySelector('#mainPane .tab-row > .tab.selected').textContent.trim());
+        await page.goto(config.manager + 'index.php?a=11');
+        await waitForIdle(page);
+        await tabMenu.waitFor({ timeout: 5000 }).catch(() => {});
         phoneTabs.rowHidden = !await page.locator('#mainPane .tab-row').first().isVisible();
         phoneTabs.before = [await tabMenu.textContent(), await shownTab()];
         await tabMenu.click();

@@ -73,7 +73,7 @@ https のときだけ働く。`EvoRememberLogin::enabled()` が、設定 `rememb
 
 ## 設定・ログイン履歴・イベント
 
-- 設定 `remember_login_days`（「セキュリティ」タブの「ログイン」。既定 30。0 で機能を止める）。読む処理のなかった設定 `session.cookie.lifetime` は、マイグレーションが消す（`deprecations.md`）。
+- 設定 `remember_login_days`（「ユーザーとログイン」の「ログイン」。既定 30。0 で機能を止める）。読む処理のなかった設定 `session.cookie.lifetime` は、マイグレーションが消す（`deprecations.md`）。
 - ログイン履歴の理由は、成功 `remember_token`、失敗 `remember_token_reused`（`login-history.md`）。形の違う cookie・DB にないセレクター・期限切れは記録しない（cookie を消すので 1 回で終わる）。
 - 自動のログインでは、`OnBeforeManagerLogin`・`OnManagerAuthentication`・`OnManagerLogin` を呼ばない（`token_auth()` と同じ。パスワードが空のままイベントを呼ぶと、パスワードを前提にしたプラグインが誤って動くため）。2 段階認証などをログインのたびに求めたいサイトは、設定を 0 にして機能を止める。トークンは、プラグインの確かめを含むログインに成功したブラウザーにだけ発行される。
 

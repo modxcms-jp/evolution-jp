@@ -157,7 +157,7 @@ Web 側の表は、同梱の WebLogin（`assets/snippets/weblogin/`）が直接�
 | `tree_show_protected` | 開けない文書を、ツリーと子の一覧に印つきで出すか。表示だけの設定で、アクセスの判定には使わない。親の選択・検索・取得の関数は、この設定を見ずに絞る |
 | `allow_mgr2web` | 公開側で、管理画面にログイン中の利用者の管理側の所属も使う（「管理側と Web 側の利用者・グループ」） |
 
-設定の画面は、システム設定の「セキュリティ」の項（`manager/includes/settings_form.definition.inc.php`）。
+設定の画面は、システム設定の「ユーザーとログイン」の「ロールとグループ」（`manager/includes/settings_form.definition.inc.php`）。
 
 ### 非公開の印
 

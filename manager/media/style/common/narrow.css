@@ -51,6 +51,35 @@
     padding-bottom: 0;
 }
 
+/* システム設定: 大分類の一覧を、検索欄の下の select に替える */
+#mainPane.is-narrow .settings-screen {
+    --settings-toolbar-height: calc(2 * var(--control-height, 32px) + 3 * var(--space-3, 12px));
+}
+
+#mainPane.is-narrow .settings-nav {
+    display: none;
+}
+
+#mainPane.is-narrow .settings-toolbar .settings-category-select {
+    display: block;
+    flex: 1 0 100%;
+}
+
+#mainPane.is-narrow .settings-screen.is-searching .settings-category-select {
+    display: none;
+}
+
+#mainPane.is-narrow .settings-content {
+    padding-inline-start: 0;
+    border: 0;
+}
+
+#mainPane.is-narrow .field-row--stacked .field-value table tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
 /* 欄は、決まった幅のものも本文の幅に収める */
 #mainPane.is-narrow :is(input, select, textarea) {
     max-width: 100%;
@@ -138,6 +167,7 @@
 body.is-phone #mainPane {
     --phone-divider: 1px solid var(--color-border-light, #ddd);
     --page-padding-x: 12px;
+    --phone-title-height: 48px;
     --shell-page-bg-color: var(--color-surface, #fff);
     --shell-page-bg-image: none;
     --tab-row-gap: 0;
@@ -221,6 +251,24 @@ body.is-phone #mainPane :is(table:has(> tbody > .field-row), .settings-table, .u
     padding-inline: 0;
 }
 
+/* システム設定: 見出しの帯だけを上に残し、検索欄は本文と一緒に流す。項目の左右の余白も詰める */
+body.is-phone #mainPane .settings-toolbar {
+    position: static;
+}
+
+body.is-phone #mainPane .settings-screen.is-stuck .settings-toolbar {
+    padding-inline-end: 0;
+}
+
+/* 小見出しや画面の先頭へ移ったときは、上に残る見出しの帯のすぐ下に合わせる */
+body.is-phone #mainPane :is(.settings-screen, .settings-group) {
+    scroll-margin-top: calc(var(--phone-title-height) + var(--space-3, 12px));
+}
+
+body.is-phone #mainPane .settings-screen :is(.field-row--stacked, .settings-category__title, .settings-section) {
+    padding-inline: 0;
+}
+
 /* ファイルマネージャーの枠 */
 body.is-phone #mainPane .evo-fb-page {
     border: 0;
@@ -235,7 +283,7 @@ body.is-phone #mainPane h1.is-page-title {
     display: flex;
     align-items: center;
     box-sizing: border-box;
-    min-height: 48px;
+    min-height: var(--phone-title-height);
     margin: calc(-1 * var(--shell-main-padding, var(--space-2, 8px))) calc(-1 * var(--page-padding-x)) 8px;
     padding: 4px var(--page-padding-x);
     padding-inline-end: calc(var(--shell-actions-width, 0px) + 2 * var(--page-padding-x));
