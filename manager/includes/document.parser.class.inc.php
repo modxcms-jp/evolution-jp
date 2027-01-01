@@ -3149,7 +3149,7 @@ class DocumentParser
                 } elseif (preg_match('@^-?[0-9]+$@', $v)) {
                     $v = (int)$v;
                 } elseif (preg_match('@^[0-9<>=/ \-+*()%]*$@', $v)) {
-                    $v = eval("return {$v};");
+                    $v = $this->calcCondition($v);
                 } elseif (trim($v, "' ") == '') {
                     $v = 0;
                 } elseif (trim($v, '" ') == '') {
@@ -3169,6 +3169,26 @@ class DocumentParser
         $cmd = (int)eval("return {$cmd};");
 
         return $cmd;
+    }
+
+    /**
+     * 条件分岐タグの条件に書かれた、数と記号だけの式を計算する。
+     * 電話番号や日付（090-1234-5678 など）もここに来る。計算できないときは、式でない文字と同じく真（1）にして、ログに残す
+     */
+    private function calcCondition(string $expression)
+    {
+        try {
+            return eval("return {$expression};");
+        } catch (Error $e) {
+            $this->logEvent(
+                0,
+                2,
+                sprintf('条件分岐タグの条件を式として計算できないため、真として扱いました。文書ID: %s / 条件: %s', $this->documentIdentifier, hsc($expression)),
+                'Parser',
+                ['document_identifier' => $this->documentIdentifier, 'expression' => $expression, 'error' => $e->getMessage()]
+            );
+            return 1;
+        }
     }
 
     public function mergeBenchmarkContent($content)
