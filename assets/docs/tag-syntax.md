@@ -131,7 +131,8 @@
 | ほかの文字 | 中身に関わらず真（`false`・`a=b`・`0.0` も真） |
 
 - 条件は、最初の `>` で終わる。`<@IF:1>2>` の条件は `1` で、`2>` は本体に出る（`condition-value/greater-than`）
-- 式の形が崩れた条件（`<@IF:1+>`）は `ParseError` になり、ページ全体が 500 になる（`condition-value/broken-expression`）
+- 計算できない式（`<@IF:1+>`・`<@IF:5%0>`）は、ほかの文字と同じく真にし、システムログに警告を残す（`_parseCTagCMD()` が呼ぶ `calcCondition()`。`condition-value/broken-expression`）
+- 電話番号や日付も、数と記号だけなら式として計算する。`090-1234-5678` は計算できないので真、`03-1234-5678` は負の数になるので偽（`condition-value/phone-and-date`）。値があるかどうかは `[*tel:isnotempty*]` のように修飾子で確かめる（`condition-value/filled-field`）
 
 ### 評価する時点
 
@@ -264,7 +265,7 @@
 | # | 入力 | 今の出力・動き | ケース |
 | --- | --- | --- | --- |
 | 1 | 本文の `<@IF:0>[[a]]<@ENDIF>` | `a` が動く（出力は消える）。テンプレートとチャンクでは動かない | `order/branch-in-content` |
-| 2 | `<@IF:1+>T<@ENDIF>` | ページ全体が 500 | `condition-value/broken-expression` |
+| 2 | `<@IF:03-1234-5678>`・`<@IF:090-1234-5678>` | 引き算として計算し、前は偽、後ろは真 | `condition-value/phone-and-date` |
 | 3 | `<@IF:1>2>T<@ENDIF>` | `2>T` | `condition-value/greater-than` |
 | 4 | `<@IF:false>`・`<@IF:0.0>`・`<@IF:a=b>` | 真 | `condition-value/text` |
 | 5 | `a[!b] [done!] [!s!]` | `a` と `s` の出力だけ（間の文字が消える） | `uncached/bang-brackets-rewritten` |
