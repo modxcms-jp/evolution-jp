@@ -61,10 +61,6 @@
     flex: 1 0 100%;
 }
 
-#evoShellModalBody.is-narrow .settings-screen.is-searching .settings-category-select {
-    display: none;
-}
-
 #evoShellModalBody.is-narrow .settings-content {
     padding-inline-start: 0;
     border: 0;

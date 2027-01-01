@@ -52,13 +52,13 @@ Evo.ready(() => {
         }
     };
 
-    // 一覧の選択と開閉。検索中は、結果が全部の大分類にまたがるので、どれも選ばない
+    // 一覧の選択と開閉。検索中は、結果が全部の大分類にまたがるので、どれも選ばず、すべて開く
     const markCurrent = () => {
         nav.querySelectorAll('button').forEach((button) => {
             const inCategory = words.length === 0 && button.dataset.settingsCategory === current;
             const section = button.dataset.settingsSection;
             if (!section && button.hasAttribute('aria-expanded')) {
-                button.setAttribute('aria-expanded', inCategory ? 'true' : 'false');
+                button.setAttribute('aria-expanded', inCategory || words.length ? 'true' : 'false');
             }
             if (inCategory && (!section || section === currentSection)) {
                 button.setAttribute('aria-current', 'true');
@@ -66,6 +66,37 @@ Evo.ready(() => {
                 button.removeAttribute('aria-current');
             }
         });
+    };
+
+    // 検索中は、左の一覧と select を、当たった項目のある大分類と小見出しだけにし、件数を添える
+    const markResults = () => {
+        const countIn = (id) => {
+            const area = document.getElementById(id);
+            return [...shown].filter((item) => area.contains(item)).length;
+        };
+        nav.querySelectorAll('button').forEach((button) => {
+            const count = words.length ? countIn(button.dataset.settingsSection || button.dataset.settingsCategory) : 0;
+            button.parentElement.hidden = words.length > 0 && count === 0;
+            button.querySelectorAll('.settings-nav__count').forEach((node) => node.remove());
+            if (count) {
+                const label = document.createElement('span');
+                label.className = 'settings-nav__count';
+                label.textContent = ` (${count})`;
+                button.append(label);
+            }
+        });
+        Array.from(select.options).forEach((option) => {
+            const count = words.length ? countIn(option.value) : 0;
+            option.dataset.label = option.dataset.label || option.textContent;
+            option.textContent = option.dataset.label + (count ? ` (${count})` : '');
+            // hidden の option を隠さないブラウザでは、選べない表示にする
+            option.hidden = option.disabled = words.length > 0 && count === 0;
+        });
+        if (words.length) {
+            select.selectedIndex = -1;
+        } else {
+            select.value = currentSection || current;
+        }
     };
 
     // 条件に合わず隠れている、いちばん内側の data-show-if の要素
@@ -214,8 +245,8 @@ Evo.ready(() => {
         categories.forEach((category) => {
             miss(category, !category.querySelector('.field-row--stacked:not([data-search-miss]), [data-settings-item]:not([data-search-miss])'));
         });
-        screen.classList.toggle('is-searching', words.length > 0);
         markCurrent();
+        markResults();
         const hintTexts = showHints();
         if (!words.length) {
             status.textContent = '';
@@ -239,12 +270,12 @@ Evo.ready(() => {
         filter();
     };
 
+    // 検索中は、検索を残したまま、結果の中のその場所へ移る。検索を消すと、最後に選んだ大分類を出す
     const open = (id, sectionId) => {
-        clearSearch();
         selectCategory(id, sectionId);
         // 中身だけをスクロールする（scrollIntoView は、外側の箱もずらすことがある）
-        const section = sectionId ? document.getElementById(sectionId) : null;
-        content.scrollTop += section ? section.getBoundingClientRect().top - content.getBoundingClientRect().top : -content.scrollTop;
+        const target = sectionId || words.length ? document.getElementById(sectionId || id) : null;
+        content.scrollTop = target ? content.scrollTop + target.getBoundingClientRect().top - content.getBoundingClientRect().top : 0;
     };
 
     nav.addEventListener('click', (event) => {

@@ -38,6 +38,7 @@ async function checkScreen(page, check) {
         first.join() === 'settingsTabSite' && mail.join() === 'settingsTabMail' && current === 'settingsTabMail'
         && fields.length > 80 && new Set(fields).size === fields.length, JSON.stringify({ first, mail, current, fields: fields.length }));
 
+    const beforeSearch = await page.evaluate(() => document.querySelector('.settings-nav').textContent);
     await search.fill('ｓｉｔｅ＿ＮＡＭＥ');
     const byKey = await shown();
     const status = await page.locator('.settings-search-status').textContent();
@@ -45,7 +46,16 @@ async function checkScreen(page, check) {
         [...document.querySelectorAll('.settings-nav button[aria-current]')].map(button => button.dataset.settingsCategory).join(),
         document.querySelectorAll('.settings-nav button[aria-expanded="true"]').length,
     ].join('/'));
+    // 検索中に左の一覧と select に出ているもの（文字）と、大分類ごとの件数の合計
+    const results = () => page.evaluate(() => ({
+        nav: [...document.querySelectorAll('.settings-nav button')].filter(button => button.getClientRects().length).map(button => button.textContent.trim()),
+        select: [...document.querySelectorAll('.settings-category-select option')].filter(option => !option.hidden && !option.disabled).map(option => option.textContent.trim()),
+        total: [...document.querySelectorAll('.settings-nav button:not([data-settings-section]) .settings-nav__count')].reduce((sum, node) => sum + Number(node.textContent.replace(/\D/g, '')), 0),
+        shown: [...document.querySelectorAll('.settings-content .field-row--stacked, .settings-content [data-settings-item]')].filter(item => item.getClientRects().length).length,
+    }));
     const searchingNav = await navState();
+    await search.fill('smtp');
+    const narrowed = await results();
     await search.fill('smtp_host');
     const hidden = await shown();
     const hint = await page.evaluate(() => {
@@ -68,16 +78,26 @@ async function checkScreen(page, check) {
     await search.press('Escape');
     const cleared = [await search.inputValue(), await visibleCategories()];
     const clearedNav = await navState();
-    await search.fill('site_name');
+    const clearedResults = await results();
+    await search.fill('url');
+    const many = await results();
+    await page.click('.settings-nav button[data-settings-category="settingsTabFiles"]');
+    const clicked = [await search.inputValue(), await gapBelow(page, '#settingsTabFiles')];
+    await search.press('Escape');
+    const afterClick = await visibleCategories();
+    const afterSearch = await page.evaluate(() => document.querySelector('.settings-nav').textContent);
     await page.click('.settings-nav button[data-settings-category="settingsTabMail"]');
-    const clicked = [await search.inputValue(), await navState()];
     check('システム設定: 設定キーで全カテゴリーから探し、条件で隠れた項目は表示させる元の項目を出す。Esc で検索を消す',
         byKey.includes('site_name') && /\d/.test(status) && hidden.join() === 'email_method' && revealed.join() === 'email_method,smtp_host'
         && none.length === 0 && cleared[0] === '' && cleared[1].join() === 'settingsTabMail',
         JSON.stringify({ byKey, status, hidden, revealed, none, cleared }));
-    check('システム設定: 検索中は一覧の選択と開閉を外し、検索を消すと戻る。検索中に大分類を押すと、その大分類を開く',
-        searchingNav === '/0' && clearedNav === 'settingsTabMail/1' && clicked.join() === ',settingsTabMail/1',
-        JSON.stringify({ searchingNav, clearedNav, clicked }));
+    check('システム設定: 検索中は、左の一覧と select を当たった大分類と小見出しだけにして件数を添え、検索を消すと戻る',
+        searchingNav.startsWith('/') && narrowed.nav.length > 0 && narrowed.nav.every(text => /\(\d+\)$/.test(text))
+        && narrowed.nav.join() === narrowed.select.join() && narrowed.total === narrowed.shown && many.total === many.shown
+        && clearedNav === 'settingsTabMail/1' && clearedResults.nav.every(text => !/\(\d+\)$/.test(text)) && afterSearch === beforeSearch,
+        JSON.stringify({ searchingNav, narrowed, many, clearedNav, clearedResults }));
+    check('システム設定: 検索中に左の一覧を押すと、検索を残して結果の中のその場所へ移り、検索を消すとその大分類を出す',
+        clicked[0] === 'url' && clicked[1] >= 0 && afterClick.join() === 'settingsTabFiles', JSON.stringify({ clicked, afterClick }));
     check('システム設定: 条件で隠れた項目に当たると、元の項目に選ぶ値と項目の名前を添え、条件が満たされるか検索を消すと消える',
         hint.parts.every(part => part !== '' && hint.text.includes(part)) && hint.described && hint.spoken
         && hintsAfterChoice === 0 && await page.locator('.settings-search-hint').count() === 0,
@@ -672,7 +692,7 @@ async function checkHistory(page, check) {
     };
     const screen = async url => {
         await page.evaluate(url => EvoShell.navigate(url), url);
-        await page.waitForURL(new RegExp(url.replace(/[.?&=]/g, '\\$&')));
+        await page.waitForURL(current => current.href.includes(url));
         await settle();
     };
 
