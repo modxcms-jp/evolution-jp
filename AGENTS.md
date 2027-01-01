@@ -94,6 +94,7 @@ SOLID / KISS / YAGNI / DRY / PIE（Program Intently and Expressively：意図を
 | `request-input.md` | リクエスト値を読む |
 | `database.md` | DB を読み書きする（`db()->table()`・`db()->run()`）・以前からある API のエスケープ |
 | `template-system.md` | タグ解析・tpl への差し込み |
+| `tag-syntax.md` | タグの構文と評価の順の決まり |
 | `modifiers.md` | 修飾子・PHP から使う `evo()->filter()` |
 | `events-and-plugins.md` | イベント・プラグイン |
 | `element-manifest.md` | 要素の manifest.json・プロパティ |
