@@ -2,23 +2,30 @@
 //   NODE_PATH=<作業用>/node_modules node .github/validation/smoke-settings.js
 // プラグインが HTML で出した欄は保存され、画面の HTML に無いキーは保存されずにシステムログに名前が残ることと、
 // 画面の補助の欄（テンプレートの一括変更など）が保存もログへの記録もされないことを確かめる。
-// あわせて、大分類の切り替えと検索（PC とスマートフォンの幅、remember_last_tab が 0 のとき）と、「既定値に戻す」を確かめる
-const { config, sql, appExec, login, waitForIdle, refreshCache } = require('./lib');
+// あわせて、大分類の切り替えと検索（PC とスマートフォンの幅、remember_last_tab が 0 のとき）と、「既定値に戻す」、
+// ダッシュボードに重ねたモーダルでの開閉・保存・未保存の確認を確かめる
+const { config, sql, appExec, login, openSystemSettings, waitForIdle, refreshCache } = require('./lib');
 
 const t = name => config.tablePrefix + name;
 const PLUGIN_ID = 99977;
+const SAVE = '#evoShellModalFooter li.primary a';
 // 保存しなかったキーを知らせるシステムログの行
 const logLines = () => appExec(['sh', '-c', 'cat $(find temp/logs/system -name "system-*.php") /dev/null | grep "Settings not saved" || true']).toString().split('\n').filter(Boolean);
 
 // 大分類の切り替えと検索。表示だけを切り替え、入力した値と未保存の印を変えない
 async function checkScreen(page, check) {
-    await page.goto(config.manager + 'index.php?a=17');
-    await waitForIdle(page);
+    await openSystemSettings(page);
     const search = page.locator('.settings-search');
     const shown = () => page.evaluate(() => [...document.querySelectorAll('.field-row--stacked')]
         .filter(row => row.getClientRects().length > 0).map(row => row.dataset.field));
     const visibleCategories = () => page.evaluate(() => [...document.querySelectorAll('.settings-category')]
         .filter(category => category.getClientRects().length > 0).map(category => category.id));
+
+    await search.fill('site_name');
+    await search.fill('');
+    await page.selectOption('.settings-category-select', 'settingsTabSite', { force: true });
+    const untouched = await page.evaluate(() => [EvoShell.isModalUnsaved(), window.documentDirty]);
+    check('システム設定: 検索と大分類の切り替えは、未保存にしない', untouched.join() === 'false,false', untouched.join());
 
     const fields = await page.evaluate(() => [...document.querySelectorAll('.field-row--stacked')].map(row => row.dataset.field));
     const first = await visibleCategories();
@@ -87,60 +94,58 @@ async function checkScreen(page, check) {
     check('システム設定: プラグインの欄の隠れた中に当たったら、表示させる元の項目を出し、切り替えると欄が出る',
         editorOff.join() === 'use_editor' && editorOn, JSON.stringify({ editorOff, editorOn }));
 
-    await page.evaluate(() => { window.documentDirty = false; });
     await search.fill('キャッシュ');
     await search.blur();
     await search.fill('');
     await search.blur();
-    const kept = await page.evaluate(() => [document.forms.settings.querySelector('[name="site_name"]').value, window.documentDirty,
+    const kept = await page.evaluate(() => [document.forms.settings.querySelector('[name="site_name"]').value,
         [...new FormData(document.forms.settings).keys()].filter(key => key === '')]);
-    check('システム設定: 検索は、入力した値を残し、未保存の印を立てず、何も送らない',
-        kept[0] === 'smoke typed' && kept[1] === false && kept[2].length === 0, JSON.stringify(kept));
+    check('システム設定: 検索は、入力した値を残し、何も送らない',
+        kept[0] === 'smoke typed' && kept[1].length === 0, JSON.stringify(kept));
 
-    await page.goto(config.manager + 'index.php?a=2');
-    await waitForIdle(page);
+    await page.evaluate(() => EvoShell.closeModal());
+    await page.waitForSelector('#settingsScreen', { state: 'detached' });
     await page.evaluate(() => EvoShell.go('index.php?a=17'));
     await page.waitForSelector('#settingsScreen[data-ready]');
     await waitForIdle(page);
     const remembered = await visibleCategories();
-    check('システム設定: 画面を移って戻っても、最後に見ていたカテゴリーを表示する', remembered.join() === 'settingsTabMail', remembered.join());
+    check('システム設定: 閉じて開き直しても、最後に見ていたカテゴリーを表示する', remembered.join() === 'settingsTabMail', remembered.join());
 }
 
-// 移った先の上端が、上に残る帯（PC は検索欄、スマートフォンは見出し）のすぐ下にあるか。戻り値は帯の下端からの距離
-const gapBelow = (page, target, band) => page.evaluate(([target, band]) => Math.round(
-    document.querySelector(target).getBoundingClientRect().top - document.querySelector(band).getBoundingClientRect().bottom), [target, band]);
+// 移った先の上端が、スクロールする中身の上端（検索欄のすぐ下）にあるか。戻り値は検索欄の下端からの距離
+const gapBelow = (page, target) => page.evaluate(target => Math.round(
+    document.querySelector(target).getBoundingClientRect().top - document.querySelector('.settings-toolbar').getBoundingClientRect().bottom), target);
 const isJustBelow = gap => gap >= 0 && gap <= 16;
 
 // 小見出しを押した移動と、スマートフォンの幅の select
 async function checkJump(page, check) {
-    await page.goto(config.manager + 'index.php?a=17');
-    await waitForIdle(page);
+    await openSystemSettings(page);
     await page.click('.settings-nav button[data-settings-category="settingsTabSite"]');
     const section = '.settings-nav button[data-settings-section="settingsTabSite-2"]';
     await page.click(section);
     const marked = await page.locator(section).getAttribute('aria-current');
-    await page.waitForSelector('.settings-screen.is-stuck');
-    const gap = await gapBelow(page, '#settingsTabSite-2', '.settings-toolbar');
-    check('システム設定: 小見出しを押すと、検索欄のすぐ下へ移り、その小見出しを選んだ表示にする',
-        marked === 'true' && isJustBelow(gap), JSON.stringify({ marked, gap }));
+    const gap = await gapBelow(page, '#settingsTabSite-2');
+    const fixed = await page.evaluate(() => [document.getElementById('evoShellModalBody').scrollTop, document.querySelector('.settings-content').scrollTop > 0]);
+    check('システム設定: 小見出しを押すと、中身だけがスクロールして検索欄のすぐ下へ移り、その小見出しを選んだ表示にする',
+        marked === 'true' && isJustBelow(gap) && fixed.join() === '0,true', JSON.stringify({ marked, gap, fixed }));
 
     const viewport = page.viewportSize();
-    await page.setViewportSize({ width: 402, height: 780 });
-    await page.goto(config.manager + 'index.php?a=17');
-    await waitForIdle(page);
-    await page.evaluate(() => { window.documentDirty = false; });
-    const band = '#mainPane h1.is-page-title';
+    await page.setViewportSize({ width: 375, height: 720 });
+    await openSystemSettings(page);
+    const full = await page.evaluate(() => {
+        const box = document.getElementById('evoShellModal').getBoundingClientRect();
+        return [box.width === innerWidth, box.height === innerHeight];
+    });
     await page.selectOption('.settings-category-select', 'settingsTabSite-2');
-    await page.waitForSelector('.settings-screen.is-stuck');
-    const sectionGap = await gapBelow(page, '#settingsTabSite-2', band);
+    const sectionGap = await gapBelow(page, '#settingsTabSite-2');
     await page.selectOption('.settings-category-select', 'settingsTabManager');
-    const categoryGap = await gapBelow(page, '#settingsScreen', band);
+    const top = await page.evaluate(() => document.querySelector('.settings-content').scrollTop);
     const shown = await page.evaluate(() => [...document.querySelectorAll('.settings-category')]
         .filter(category => category.getClientRects().length > 0).map(category => category.id).join());
-    const dirty = await page.evaluate(() => window.documentDirty);
-    check('システム設定: スマートフォンの幅では、select で大分類と小見出しへ移り、見出しの帯のすぐ下に合わせる',
-        isJustBelow(sectionGap) && isJustBelow(categoryGap) && shown === 'settingsTabManager' && dirty === false,
-        JSON.stringify({ sectionGap, categoryGap, shown, dirty }));
+    const unsaved = await page.evaluate(() => EvoShell.isModalUnsaved());
+    check('システム設定: スマートフォンの幅では全画面になり、select で大分類と小見出しへ移れる',
+        full.join() === 'true,true' && isJustBelow(sectionGap) && top === 0 && shown === 'settingsTabManager' && unsaved === false,
+        JSON.stringify({ full, sectionGap, top, shown, unsaved }));
     await page.setViewportSize(viewport);
 }
 
@@ -151,8 +156,7 @@ async function checkForget(page, check) {
     const set = value => sql(`REPLACE INTO ${t('system_settings')} (setting_name, setting_value) VALUES ('remember_last_tab', '${value}')`);
     const cookie = async () => (await page.context().cookies()).some(item => item.name.includes('evo_settings_category'));
     const visit = async () => {
-        await page.goto(config.manager + 'index.php?a=17');
-        await waitForIdle(page);
+        await openSystemSettings(page);
     };
     try {
         set('0');
@@ -205,8 +209,7 @@ const resetButton = key => `.field-row--stacked[data-field="${key}"] .setting-re
 
 // 欄の型ごとに 1 項目ずつ、値を変えるとボタンが出て、押すと既定値に戻って消える
 async function checkReset(page, check) {
-    await page.goto(config.manager + 'index.php?a=17');
-    await waitForIdle(page);
+    await openSystemSettings(page);
     const cases = [
         ['text', 'site_name', () => page.fill('[name="site_name"]', 'smoke reset')],
         ['textarea', 'site_slogan', () => page.fill('[name="site_slogan"]', "smoke\nreset")],
@@ -234,10 +237,9 @@ async function checkReset(page, check) {
         await change();
         await page.waitForFunction(key => !document.querySelector(`[data-field="${key}"] .setting-reset`).hidden, key, { timeout: 10000 }).catch(() => {});
         const changed = await resetState(page, key);
-        await page.evaluate(() => { window.documentDirty = false; });
         await page.click(resetButton(key));
         const reset = await resetState(page, key);
-        const dirty = await page.evaluate(() => window.documentDirty);
+        const dirty = await page.evaluate(() => EvoShell.isModalUnsaved());
         check(`システム設定: 既定値に戻す（${type}）`,
             changed.shown && changed.value !== changed.expected && !reset.shown && reset.value === reset.expected && reset.focused && dirty,
             JSON.stringify({ changed, reset, dirty }).slice(0, 500));
@@ -259,7 +261,7 @@ async function checkReset(page, check) {
         smtpShown && smtpHidden && searched.shown && !restored.shown && labels.length === 1 && labels[0] !== '',
         JSON.stringify({ smtpShown, smtpHidden, searched, restored, labels }).slice(0, 500));
 
-    // シェルの画面遷移で開き直しても、同じに動く（JS は同じ window で読み直される）
+    // 閉じて開き直しても、同じに動く（JS は同じ window で読み直される）
     await page.goto(config.manager + 'index.php?a=2');
     await waitForIdle(page);
     for (let i = 0; i < 2; i++) {
@@ -267,7 +269,7 @@ async function checkReset(page, check) {
         await page.waitForSelector('#settingsScreen[data-reset-ready]');
         await waitForIdle(page);
         if (i === 0) {
-            await page.evaluate(() => EvoShell.go('index.php?a=2'));
+            await page.evaluate(() => EvoShell.closeModal());
             await page.waitForSelector('#settingsScreen', { state: 'detached' });
             await waitForIdle(page);
         }
@@ -277,9 +279,8 @@ async function checkReset(page, check) {
     const shellChanged = await resetState(page, 'site_name');
     await page.click(resetButton('site_name'));
     const shellReset = await resetState(page, 'site_name');
-    check('システム設定: シェルの画面遷移で開いても、既定値に戻せる',
+    check('システム設定: 閉じて開き直しても、既定値に戻せる',
         shellChanged.shown && !shellReset.shown && shellReset.value === shellReset.expected, JSON.stringify({ shellChanged, shellReset }));
-    await page.evaluate(() => { window.documentDirty = false; });
 
     // 保存している値が既定値と違う項目を戻して保存すると、DB が既定値になる
     const where = "WHERE setting_name='site_name'";
@@ -287,20 +288,21 @@ async function checkReset(page, check) {
     try {
         sql(`REPLACE INTO ${t('system_settings')} (setting_name, setting_value) VALUES ('site_name', 'smoke stored')`);
         await refreshCache(page);
-        await page.goto(config.manager + 'index.php?a=17');
-        await waitForIdle(page);
+        await openSystemSettings(page);
         await openCategoryOf(page, 'site_name');
         const stored = await resetState(page, 'site_name');
         await page.click(resetButton('site_name'));
+        // ボタンを押しただけでも、保存していない入力になる
+        const pending = await page.evaluate(() => EvoShell.isModalUnsaved());
         const unsaved = sql(`SELECT setting_value FROM ${t('system_settings')} ${where}`);
         await Promise.all([
             page.waitForResponse(res => res.request().method() === 'POST' && /index\.php/.test(res.url()), { timeout: 15000 }),
-            page.click('li.primary a'),
+            page.click(SAVE),
         ]);
         await waitForIdle(page);
         const saved = sql(`SELECT setting_value FROM ${t('system_settings')} ${where}`);
         check('システム設定: 戻した値は保存するまで反映せず、保存すると既定値になる',
-            stored.shown && unsaved === 'smoke stored' && saved === stored.expected, JSON.stringify({ stored, unsaved, saved }));
+            stored.shown && pending && unsaved === 'smoke stored' && saved === stored.expected, JSON.stringify({ stored, pending, unsaved, saved }));
     } finally {
         sql(`REPLACE INTO ${t('system_settings')} (setting_name, setting_value) VALUES ('site_name', UNHEX('${Buffer.from(before).toString('hex')}'))`);
         await refreshCache(page);
@@ -315,18 +317,16 @@ async function checkResetAll(page, check) {
     const arrows = () => page.evaluate(() => [...document.querySelectorAll('.setting-reset:not([hidden])')]
         .map(button => button.closest('.field-row--stacked').dataset.field));
     try {
-        await page.goto(config.manager + 'index.php?a=17');
-        await waitForIdle(page);
+        await openSystemSettings(page);
         const pressed = await arrows();
         await page.evaluate(() => document.querySelectorAll('.setting-reset:not([hidden])').forEach(button => button.click()));
         const remaining = await arrows();
         await Promise.all([
             page.waitForResponse(res => res.request().method() === 'POST' && /index\.php/.test(res.url()), { timeout: 15000 }),
-            page.click('li.primary a'),
+            page.click(SAVE),
         ]);
         await waitForIdle(page);
-        await page.goto(config.manager + 'index.php?a=17');
-        await waitForIdle(page);
+        await openSystemSettings(page);
         const reopened = await arrows();
         check('システム設定: ボタンをすべて押して保存すると、開き直した画面にボタンが出ない',
             pressed.length > 0 && remaining.length === 0 && reopened.length === 0,
@@ -337,22 +337,137 @@ async function checkResetAll(page, check) {
     }
 }
 
-// ブラウザの「戻る」で欄の値が戻ったときも、ボタンを出す
-async function checkResetBack(page, check) {
-    await page.goto(config.manager + 'index.php?a=17');
+// モーダルの状態。背後の書きかけ（本文の見出しの欄）と、モーダルの未保存を並べて見る
+const modalState = page => page.evaluate(() => {
+    const overlay = document.getElementById('evoShellModalOverlay');
+    const open = !!overlay && !overlay.classList.contains('hidden');
+    const field = open ? document.querySelector('#evoShellModalBody [name="site_name"]') : null;
+    const draft = document.querySelector('#mainPane [name="pagetitle"]');
+    return {
+        open,
+        confirm: !!document.querySelector('dialog.evo-dialog-confirm[open]'),
+        value: field ? field.value : null,
+        draft: draft ? draft.value : null,
+        dirty: window.documentDirty,
+        url: location.search,
+    };
+});
+
+const answer = async (page, ok) => {
+    await page.click(`dialog.evo-dialog[open] .evo-dialog-${ok ? 'ok' : 'cancel'}`);
+    await page.waitForSelector('dialog.evo-dialog[open]', { state: 'detached' });
+};
+
+const saveModal = async page => {
+    await Promise.all([
+        page.waitForResponse(res => res.request().method() === 'POST' && /index\.php/.test(res.url()), { timeout: 15000 }),
+        page.click(SAVE),
+    ]);
     await waitForIdle(page);
-    await openCategoryOf(page, 'site_name');
-    await page.fill('[name="site_name"]', 'smoke back');
-    await page.evaluate(() => { window.documentDirty = false; });
-    await page.goto(config.manager + 'index.php?a=2');
-    await waitForIdle(page);
-    await page.goBack();
-    await waitForIdle(page);
-    await openCategoryOf(page, 'site_name');
-    const restored = await resetState(page, 'site_name');
-    check('システム設定: 「戻る」で欄の値が戻ると、既定値に戻すボタンも出る',
-        restored.value === 'smoke back' && restored.shown, JSON.stringify(restored));
-    await page.evaluate(() => { window.documentDirty = false; });
+};
+
+// リソースを書いている途中で設定を開き、閉じる・保存する・保存を断られる、のどれでも書きかけが残る
+async function checkModal(page, check) {
+    const row = name => sql(`SELECT setting_value FROM ${t('system_settings')} WHERE setting_name='${name}'`);
+    const restore = [['site_name', row('site_name')], ['emailsender', row('emailsender')]];
+    const openFromMenu = async () => {
+        await page.evaluate(() => document.querySelector('a[href="index.php?a=17"]').click());
+        await page.waitForSelector('#evoShellModalBody #settingsScreen[data-reset-ready]');
+        await waitForIdle(page);
+    };
+    try {
+        await page.goto(config.manager + 'index.php?a=27&id=1');
+        await waitForIdle(page);
+        await page.fill('#mainPane [name="pagetitle"]', 'smoke draft');
+        await openFromMenu();
+        const opened = await modalState(page);
+        check('システム設定: 書きかけのまま開いても確認は出ず、背後は移らない',
+            opened.open && !opened.confirm && opened.draft === 'smoke draft' && opened.dirty === true && opened.url === '?a=27&id=1', JSON.stringify(opened));
+
+        await page.click('.evo-modal-close');
+        const closed = await modalState(page);
+        await openFromMenu();
+        await page.click('.settings-nav button[data-settings-category="settingsTabSite"]');
+        const original = (await modalState(page)).value;
+        const closers = {
+            '×': () => page.click('.evo-modal-close'),
+            Esc: () => page.keyboard.press('Escape'),
+            背景: () => page.mouse.click(5, 300),
+            キャンセル: () => page.click('#evoShellModalFooter li:not(.primary) a'),
+        };
+        await page.fill('#evoShellModalBody [name="site_name"]', 'smoke unsaved');
+        const asked = {};
+        for (const [name, close] of Object.entries(closers)) {
+            await close();
+            const state = await modalState(page);
+            if (state.confirm) {
+                await answer(page, false);
+            }
+            asked[name] = state.confirm && (await modalState(page)).value === 'smoke unsaved';
+        }
+        await page.keyboard.press('Escape');
+        await answer(page, true);
+        const discarded = await modalState(page);
+        await openFromMenu();
+        const reopened = (await modalState(page)).value;
+        await page.keyboard.press('Escape');
+        const unchanged = await modalState(page);
+        check('システム設定: 保存していない入力があるときだけ、×・Esc・背景・キャンセルで確認を出す',
+            !closed.open && closed.draft === 'smoke draft' && Object.values(asked).every(Boolean)
+            && !discarded.open && discarded.draft === 'smoke draft' && discarded.dirty === true && reopened === original
+            && !unchanged.open && !unchanged.confirm, JSON.stringify({ closed, asked, discarded, reopened, unchanged }));
+
+        await openFromMenu();
+        await page.click('.settings-nav button[data-settings-category="settingsTabSite"]');
+        await page.fill('#evoShellModalBody [name="site_name"]', 'smoke saved');
+        await saveModal(page);
+        await page.waitForSelector('#evoShellModalBody #settingsScreen[data-ready]');
+        const saved = await modalState(page);
+        const notice = await page.locator('.evo-notice').first().textContent().catch(() => '');
+        const unsaved = await page.evaluate(() => EvoShell.isModalUnsaved());
+        check('システム設定: 保存してもモーダルは開いたままで知らせが出て、背後の書きかけは残る',
+            saved.open && saved.value === 'smoke saved' && saved.draft === 'smoke draft' && saved.dirty === true && !unsaved
+            && notice.trim() !== '' && row('site_name') === 'smoke saved', JSON.stringify({ saved, notice, unsaved }));
+
+        await page.click('.settings-nav button[data-settings-category="settingsTabMail"]');
+        await page.fill('#evoShellModalBody [name="emailsender"]', 'smoke-bad');
+        await saveModal(page);
+        const reason = await page.locator('dialog.evo-dialog[open] .evo-dialog-message').textContent({ timeout: 5000 }).catch(() => '');
+        await answer(page, true);
+        const rejected = await modalState(page);
+        const typed = await page.locator('#evoShellModalBody [name="emailsender"]').inputValue();
+        const pending = await page.evaluate(() => EvoShell.isModalUnsaved());
+        const category = await page.locator('.settings-nav button[aria-current]').getAttribute('data-settings-category');
+        check('システム設定: 保存を断ると理由をダイアログで出し、入力と背後の書きかけが残る',
+            reason !== '' && rejected.open && typed === 'smoke-bad' && rejected.draft === 'smoke draft' && rejected.dirty === true
+            && pending && category === 'settingsTabMail' && row('emailsender') === restore[1][1],
+            JSON.stringify({ reason, rejected, typed, pending, category }));
+
+        await page.fill('#evoShellModalBody [name="emailsender"]', restore[1][1]);
+        sql(`UPDATE ${t('system_settings')} SET setting_value='smoke other' WHERE setting_name='site_name'`);
+        await refreshCache(await page.context().newPage());
+        await saveModal(page);
+        const conflict = await page.locator('dialog.evo-dialog[open] .evo-dialog-message').textContent({ timeout: 5000 }).catch(() => '');
+        await answer(page, true);
+        const kept = row('site_name');
+        const hashRows = sql(`SELECT COUNT(*) FROM ${t('system_settings')} WHERE setting_name='settings_hash'`);
+        check('システム設定: 開いたあとにほかで設定が変わっていれば、保存を断って上書きしない',
+            conflict !== '' && kept === 'smoke other' && hashRows === '0', JSON.stringify({ conflict, kept, hashRows }));
+
+        await page.evaluate(() => { EvoShell.closeModal({ reloadMain: false }); window.documentDirty = false; });
+        await openSystemSettings(page);
+        const direct = await modalState(page);
+        const dashboard = await page.locator('#mainPane .dashboard').count();
+        await page.click('.evo-modal-close');
+        const after = await modalState(page);
+        check('システム設定: URL を直接開くとダッシュボードの上にモーダルが出て、閉じると URL から open が消える',
+            direct.open && direct.url === '?open=settings' && dashboard === 1 && !after.open && after.url === '', JSON.stringify({ direct, dashboard, after }));
+    } finally {
+        for (const [name, value] of restore) {
+            sql(`UPDATE ${t('system_settings')} SET setting_value=UNHEX('${Buffer.from(value).toString('hex')}') WHERE setting_name='${name}'`);
+        }
+        await refreshCache(await page.context().newPage());
+    }
 }
 
 // 既定のテンプレートをボタンで戻すと、一括変更の選択は外れる（選び直しでは外れない）
@@ -365,8 +480,7 @@ async function checkResetTemplate(page, check) {
         const ids = sql(`SELECT id FROM ${t('site_templates')} WHERE id<>1 ORDER BY id LIMIT 1`);
         sql(`REPLACE INTO ${t('system_settings')} (setting_name, setting_value) VALUES ('default_template', '${Number(ids)}')`);
         await refreshCache(page);
-        await page.goto(config.manager + 'index.php?a=17');
-        await waitForIdle(page);
+        await openSystemSettings(page);
         await openCategoryOf(page, 'default_template');
         await page.selectOption('[name="default_template"]', '');
         await page.check('[name="reset_template"][value="1"]');
@@ -378,7 +492,6 @@ async function checkResetTemplate(page, check) {
         const state = await resetState(page, 'default_template');
         check('システム設定: 既定のテンプレートをボタンで戻すと一括変更の選択が外れ、選び直しでは外れない',
             ids !== '' && reselected === '1' && reset === '' && state.value === '1', JSON.stringify({ ids, reselected, reset, state }));
-        await page.evaluate(() => { window.documentDirty = false; });
     } finally {
         sql(`REPLACE INTO ${t('system_settings')} (setting_name, setting_value) VALUES ('default_template', '${Number(before)}')`);
         await refreshCache(page);
@@ -411,10 +524,9 @@ async function checkSettings(browser, check) {
         await checkForget(page, check);
         await checkReset(page, check);
         await checkResetAll(page, check);
-        await checkResetBack(page, check);
         await checkResetTemplate(page, check);
-        await page.goto(config.manager + 'index.php?a=17');
-        await waitForIdle(page);
+        await checkModal(page, check);
+        await openSystemSettings(page);
         const extras = await page.evaluate(() => {
             const input = document.createElement('input');
             input.type = 'hidden';
@@ -425,7 +537,7 @@ async function checkSettings(browser, check) {
         });
         await Promise.all([
             page.waitForResponse(res => res.request().method() === 'POST' && /index\.php/.test(res.url()), { timeout: 15000 }),
-            page.click('li.primary a'),
+            page.click(SAVE),
         ]);
         await waitForIdle(page);
 
@@ -436,7 +548,7 @@ async function checkSettings(browser, check) {
         check('システム設定: 画面の補助の欄を保存しない', extras.length === 2 && aux === '0', JSON.stringify({ extras, aux }));
         const logs = logLines().slice(before).join('\n');
         check('システム設定: 保存しなかったキーの名前だけを、システムログに残す', /smoke_set_js/.test(logs)
-            && !/smoke_set_(text|list|tail|kept)|old_template|_default|csrf_token|reload_/.test(logs), logs.slice(0, 400));
+            && !/smoke_set_(text|list|tail|kept)|old_template|_default|csrf_token|settings_hash|reload_/.test(logs), logs.slice(0, 400));
     } finally {
         clear();
         await refreshCache(page);

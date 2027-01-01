@@ -22,6 +22,7 @@
 - 完全な HTML（`<html>`）を返す画面（外部のモジュールなど。`a=112`）は、`replaceDocument()` が文書ごと差し替える。GET で画面を移るときは `pushState` で応答先の URL を積み、直前の管理画面の項目を残す（リダイレクトしない POST・戻る／進むでは `replaceState`）。差し替えると `document.open()` で window のリスナーが消えるので、`popstate` を受け、URL（ハッシュを除く）が変わったら `location.reload()` する。戻るでその URL の管理画面を読み直し、進むでは読み直した管理画面のシェルが `navigate()` で取り直す。どちらもモジュールは 1 回だけ動く。断片を返すモジュール（同梱の docmanager など）はシェルの中に出る。ただし、モジュールの画面を全体で読み込んだあと（F5、モジュールの中でリンク・フォームで移ってから戻ったとき）の「戻る」では、読み込んだ画面に `popstate` のリスナーが無いので、URL だけが変わって管理画面に戻らない（F5 で戻る）。
 - 差し替えた断片の `<script>` を実行し終わるまで、`#mainPane`（シェルのモーダルでは `#evoShellModalBody`）に `evo-pane-pending` を付けて隠し、マウスのクリックも受け付けない（`opacity: 0` と `pointer-events: none`）。`src` のある `<script>` の読み込みを待つ間に、タブの組み立てなど JS で整える前の HTML が一瞬描かれるのと、リスナーの登録前に押したボタンが何も起こさないのを防ぐ。非同期で後から整う部品（TinyMCE の初期化など）は待たない。
 - シェルのモーダル（`#evoShellModalOverlay`）は、Esc・×・背景のクリックで閉じ、閉じたら開く前にフォーカスのあった要素へ戻す。Esc は document で受けるので、モーダルの中の部品が先に受けて `preventDefault()` した Esc では閉じない（ファイルブラウザは、印があるときの Esc で印だけを外す）。部品の中だけで閉じる Esc（`EvoDialog`・ファイルブラウザのダイアログ）は `stopPropagation()` で止める
+- 大きさと、閉じる前の確認は、差し込む断片のフォームの属性で選ぶ（次の「モーダルで開く画面」）。属性の無いモーダルの大きさと閉じ方は、上のとおり
 - 断片の中の `<script>` は、画面を訪れるたびに実行し直す（ページ専用の初期化のため）。`<script src>` は、同じタグが今の文書に残っていれば読まない。
 - 1 回だけ動かしたいスクリプトは、次のどちらかにする。
   - 自前のスクリプト: スクリプト自身が確かめて、2 回目は何もしない（例: `if (!window.EvoDataTable)`。`data-table.js`・`mcpuk-picker.js`）。
@@ -37,7 +38,7 @@
   - メニューキー・Shift+F10 は、ブラウザーが出す `contextmenu`（見分けは `EvoContextMenu.isKeyboardContextMenu()`）を受け、名前の下にメニューを出す。行を `opener` に渡すので、Esc・Tab・項目の実行で閉じるとその行へ戻る。
   - マウスで押した行にもフォーカスを移す（ドラッグできる行では、Firefox が押し下げで移さないことがある）。ツリーの空いた所を押したときは、Tab で止まる行へ移し、続けて矢印キーで操作できる（ボタンの帯と、プラグインが足したリンク・欄を除く）。枠は `:focus-visible` のときだけ、行の帯の内側に出す（`tree.css`。色は `--button-focus-ring-color`）。
   - 行の画像は `alt=""` で、名前に入れない。押すとメニューを出すアイコンは、説明（`title`）が名前に入らないように `aria-hidden="true"` も付ける。サイト名の行の画像（テーマの `tree_showtree`。alt が無い）は `<span aria-hidden="true">` で包む（名前の `span` は `aria-hidden` の無いもの）。開閉の印（`.tree-toggle`）も `aria-hidden` の `span` で、押すと開閉するが、button にはしない（キーでは行の左右で開閉する）。
-- 保存後の読み直しの受け口は `EvoShell.refresh(target)` 1 つ。processor が戻り先の URL に付ける `refresh` を、画面の移動のとき `shell.js` が読んで呼ぶ。`target` の値と意味は `manager/includes/form_flow.class.inc.php` の docblock を正とする（`page` は管理画面のトップ（`index.php`）を読み直す。`reload` は戻り先の画面を、断片を差し込まずに `refresh` を除いた URL で管理画面ごと読み直す。モーダルの中の保存なら今のページの URL。`<head>` に出るプラグインの出力（`OnManagerMainFrameHeaderHTMLBlock`）を反映するため、プラグインの保存・削除・複製に付く。自分のユーザー設定の保存（プロフィールと、自分のユーザー編集）にも、テーマ・言語・帯の位置などを反映するために付く。reload だけは、応答の差し込みの前に `request()` が見る。保存した画面で応答を受けたとき（未保存の印を消して、確認なしで読み直す）と、モーダルの中の保存（印を残す）は、その場で読み直す。応答が届く前に、あとから別の画面の移動を始めていたときは、すぐには読み直さず印だけ立て、最後の移動の応答が届いたところで、その移動先を読み直す（移動がすでに終わっていれば、今の画面を読み直す）。この 2 つは未保存の印を残すので、入力中なら beforeunload の確認が出る。どれも `refresh` と `#` を除いた URL。画面の script が `EvoShell.refresh('reload')` を直接呼んだときも、今の画面を印を残して読み直す。読み直した画面で知らせを出すので、`reload` の応答は知らせを読まない）。画面の script から `EvoShell.refresh()` を直接呼ぶ使い方もある（`refresh_site.dynamic.php`、`wait.static.php`）。全体の読み込み（再読み込み・URL の直打ち）では `refresh` を読まない。シェルの画面でなければ（`chromeless`・QuickManager）何もしない。
+- 保存後の読み直しの受け口は `EvoShell.refresh(target)` 1 つ。processor が戻り先の URL に付ける `refresh` を、画面の移動のとき `shell.js` が読んで呼ぶ。`target` の値と意味は `manager/includes/form_flow.class.inc.php` の docblock を正とする（`page` は管理画面のトップ（`index.php`）を読み直す。`reload` は戻り先の画面を、断片を差し込まずに `refresh` を除いた URL で管理画面ごと読み直す。モーダルの中の保存なら今のページの URL（管理画面の URL の名前が変わって今の URL が開けないときは、応答の URL）。`<head>` に出るプラグインの出力（`OnManagerMainFrameHeaderHTMLBlock`）を反映するため、プラグインの保存・削除・複製に付く。自分のユーザー設定の保存（プロフィールと、自分のユーザー編集）にも、テーマ・言語・帯の位置などを反映するために付く。reload だけは、応答の差し込みの前に `request()` が見る。保存した画面で応答を受けたとき（未保存の印を消して、確認なしで読み直す）と、モーダルの中の保存（印を残す）は、その場で読み直す。応答が届く前に、あとから別の画面の移動を始めていたときは、すぐには読み直さず印だけ立て、最後の移動の応答が届いたところで、その移動先を読み直す（移動がすでに終わっていれば、今の画面を読み直す）。この 2 つは未保存の印を残すので、入力中なら beforeunload の確認が出る。どれも `refresh` と `#` を除いた URL。画面の script が `EvoShell.refresh('reload')` を直接呼んだときも、今の画面を印を残して読み直す。読み直した画面で知らせを出すので、`reload` の応答は知らせを読まない）。画面の script から `EvoShell.refresh()` を直接呼ぶ使い方もある（`refresh_site.dynamic.php`、`wait.static.php`）。全体の読み込み（再読み込み・URL の直打ち）では `refresh` を読まない。シェルの画面でなければ（`chromeless`・QuickManager）何もしない。
 - リソースの保存（`manager/processors/document/save_resource.processor.php`）は、ツリーの見た目が変わるときだけ戻り先に `refresh=tree` を付ける。新しいリソースはいつも付ける。更新では、保存の前と、`OnDocFormSave` まで終えたあとに `ResourceTree::nodeState()`（`manager/includes/controls/resource_tree.class.php`）を DB から読み、違えば付ける。比べるのは次の 3 つ。
   - `site_content` の行から、ツリーに出ない列（`ResourceTree::UNSHOWN_COLUMNS`）を除いたもの。出る列を並べるのではなく出ない列を決めているので、表に無い列（あとから足した列も）は、変われば読み直す。ツリー（`ResourceTreeView`・`tree.php`・`resource-tree.js`）に新しく出す列がこの表にあれば、表から外す。場面によって出る列は `nodeState()` が戻す（`content` はウェブリンクのリンク先、`editedon` は `resource_tree_node_name` で名前にしているとき）
   - 文書グループ
@@ -71,7 +72,7 @@
   - 投稿画面の欄は、取り直すかどうかに関わらず、先に応答の値へ合わせる（`manager/media/script/document-form.js`）。`resource-tree.js` が `document` に出すイベント `evotree:placed` を受け、その場で合わせ終える（`await` や `setTimeout` を挟むと、待たせてある保存が古い値のまま送られる）。`detail` は `{id, from, to, parentTitle, path, menuindex, isfolder}`（`path` は根から新しい親までの ID。ツリーに無ければ `null`）。ツリーは、本文にどの画面が開いているかを見ない。動かしたリソースなら親・親の表示名・並び順、並べ替えで番号がずれた兄弟なら並び順、元の親・新しい親なら `isfolder`。古い値のまま保存すると、元の場所やフォルダーの状態へ戻るため。未保存の印（`documentDirty`）は変えない。値は a=146・a=145 の JSON が持つ（`EvoDocumentUndo::placement()`）。
   - 応答を待つあいだに本文で押した保存は、欄を合わせ終えてから送る（`EvoShell.holdSubmit()`）。動かせなかったときも、欄をそのままにして送る。
   - 動かすリソースそのものを投稿画面で書きかけのときは、動かさずに知らせる。
-  - ツリーからの操作と、変更履歴のタブの読み込み・復元・削除（`ManagerAPI::PANE_KEEPING_ACTIONS`。a=145〜148・154・155）は、`active_users` の行を置き換えず、`lasthit` だけを進める（`ManagerAPI::recordActiveUser()`）。置き換えると、本文で編集しているリソースの編集中の印が消える。画面を移らない操作を足したら、この一覧にも足す。
+  - ツリーからの操作と、変更履歴のタブの読み込み・復元・削除（`ManagerAPI::PANE_KEEPING_ACTIONS`。a=145〜148・154・155。システム設定のモーダルの a=17・30・118 も同じ）は、`active_users` の行を置き換えず、`lasthit` だけを進める（`ManagerAPI::recordActiveUser()`）。置き換えると、本文で編集しているリソースの編集中の印が消える。画面を移らない操作を足したら、この一覧にも足す。
   - 画面を開けずに断ったとき（編集中・権限が無いなど）は、`dumpError()` がその人の行を開こうとする前に戻す（`ManagerAPI::restoreActiveUser()`）。残すと、断られた人が編集中に数えられ、先に開いている人が復元や開き直しを断られる。
   - 分かっている限界
     - ツリーの文字は、ドラッグでは選べない（コピーは投稿画面から）。
@@ -103,6 +104,18 @@
   - ピン: ツリーの上のボタンの並びの右（「ツリーを隠す」の左）に、自動の拡縮を止める・戻すボタン `#treePin`（アイコンは `style('pin_tree')`、`common/images/icons/pin.svg`）を出す。細くする設定のときだけ `manager/frames/tree.php` が出し（判定は `manager_tree_narrow()`。header.inc.php と同じ）、ホバーの無い端末では隠す。押すと止め、もう一度押すと戻す（`EvoShell.toggleTreePin()`）。境目の操作と同じ状態を使い、押された見た目（`.treeButton.is-active`・`aria-pressed`）は `EvoShell.syncTreePin()` が `tree-narrow-off` に合わせる（ツリーを描いたとき・読み直したときは `EvoResourceTree.init()` が呼ぶ）。
   - ダブルクリック: 止めているときは自動に戻す。それ以外は、細い状態なら細い幅を、広げているときは元の幅を既定に戻す。
   - 受け持ち: 細くするかどうかと広げるかどうかは `shell.css` の `:has()` で決める。JS（`shell.js`）は、幅の記憶と、body のクラス `tree-resizer-hold`・`tree-narrow-off`・`is-resizing-narrow` の付け外しを受け持つ。
+
+## モーダルで開く画面
+
+画面の URL のまま、本文の上にシェルのモーダルで開く画面。今はシステム設定（`a=17`）だけ。番号の正本は `ManagerAPI::MODAL_SCREENS`（`[名前 => 番号]`）で、`header.inc.php` が `EvoShell.modalScreens` に渡す。
+
+- 振り分け: `EvoShell.navigate()` が、番号がこの一覧にある URL を、未保存の確認より前に `openModal()` へ渡す。メニュー・ダッシュボード・コマンドパレット・文言の中のリンクは書き換えない。背後の本文は移らないので、書きかけと編集中の印は残る。URL と履歴も変えない
+- シェルの外から画面の URL を開いたとき（直接の入力・再読み込み）は、画面の側が権限を確かめてから `index.php?a=2&open=<名前>` へ送り、ダッシュボードがモーダルを開く。受ける `open` の値は `MODAL_SCREENS` の名前だけで、閉じたら URL から `open` を消す
+- 大きさ: 断片のフォームに `data-modal-size="large"` を付けると、幅 `min(1200px, 90vw)`・高さ `85vh` の固定（スマートフォンの幅では全画面）にする。モーダルの本文には、`#mainPane` と同じ幅の判定で `is-narrow` を付ける。中身のどこをスクロールさせるかは、画面の CSS が決める
+- 未保存の確認: フォームに `data-unsaved-guard` を付けると、中の `input`・`change` で印を立て（`data-unsaved-ignore` の中は数えない。検索欄など）、×・Esc・背景のクリック・`EvoShell.dismissModal()`（キャンセル）・モーダルの中のリンクは、印があれば `EvoDialog.confirm()` で確かめる。あるあいだは `beforeunload` でも確認を出す（`EvoShell.isModalUnsaved()`）。差し戻した入力を出す画面は、フォームに `data-unsaved` を付けて初めから印を立てる。`EvoShell.closeModal()` は確かめずに閉じる
+- フォーカス: 開いたら `data-modal-autofocus` の欄に置き（無ければモーダル自体）、`data-unsaved-guard` のあるモーダルは Tab の移動を中で循環させる
+- 保存: 応答の断片をモーダルに差し込んだまま、戻り先の URL の `refresh` を読む（`a=17&refresh=all` でツリーとメニューを読み直す）。管理画面ごと読み直すときは `a=2&refresh=reload` を返す
+- `data-unsaved-guard` のあるモーダルを開いているあいだは、別のモーダルで開く画面へ移る操作をしても、開いている画面を残す
 
 ## 縦の帯とサイドバーの切り替え
 

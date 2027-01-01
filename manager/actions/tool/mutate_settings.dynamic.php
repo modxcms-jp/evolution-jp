@@ -6,18 +6,19 @@ if (!evo()->hasPermission('settings')) {
     alert()->setError(3);
     alert()->dumpError();
 }
-require_once MODX_CORE_PATH . 'settings_form.class.inc.php';
-// check to see the edit settings page isn't locked
-$username = manager()->editLockedBy(17);
-if ($username !== '') {
-    alert()->setError(5, sprintf(lang('lock_settings_msg'), $username));
-    alert()->dumpError();
+// この画面はシェルのモーダルで出す。URL を直接開いたときは、ダッシュボードを出してその上に開く
+if (!isEvoPaneRequest()) {
+    header('Location: ' . MODX_MANAGER_URL . 'index.php?a=2&open=settings');
+    return;
 }
+require_once MODX_CORE_PATH . 'settings_form.class.inc.php';
 
 // reload system settings from the database.
 // this will prevent user-defined settings from being saved as system setting
 $stored = EvoSettingsForm::storedValues();
 evo()->config = $stored;
+// 差し戻された入力を重ねる画面か（systemValues() が取り出す前に見る）
+$restored = manager()->hasFormValues();
 $values = EvoSettingsForm::systemValues($stored);
 ?>
 <script type="text/javascript">
@@ -26,18 +27,19 @@ $values = EvoSettingsForm::systemValues($stored);
 <script type="text/javascript" src="<?= manager_asset('actions/tool/mutate_settings/functions.js') ?>"></script>
 <script type="text/javascript" src="<?= manager_asset('actions/tool/mutate_settings/navigation.js') ?>"></script>
 <script type="text/javascript" src="<?= manager_asset('actions/tool/mutate_settings/reset.js') ?>"></script>
-<form name="settings" action="index.php" method="post" enctype="multipart/form-data">
+<form name="settings" class="settings-form" action="index.php" method="post" enctype="multipart/form-data"
+      data-modal-size="large" data-unsaved-guard<?= $restored ? ' data-unsaved' : '' ?>>
     <input type="hidden" name="a" value="30"/>
     <h1><?= lang('system_settings') ?></h1>
     <div id="actions">
         <ul class="actionButtons">
             <li class="primary">
-                <a href="#" onclick="documentDirty=false; document.settings.submit();">
+                <a href="#" onclick="document.settings.submit();">
                     <?= lang('update') ?>
                 </a>
             </li>
             <li>
-                <a href="#" onclick="EvoShell.go('index.php?a=2');">
+                <a href="#" onclick="EvoShell.dismissModal();">
                     <?= lang('cancel') ?>
                 </a>
             </li>
@@ -65,6 +67,7 @@ $values = EvoSettingsForm::systemValues($stored);
         ))));
         sessionv('*settingsScreenFields', array_values(array_unique(EvoSettingsForm::fieldNames($settingsHtml))));
         ?>
+        <input type="hidden" name="settings_hash" value="<?= hsc(EvoSettingsForm::fingerprint($stored, (array)sessionv('pluginSettingNames.system', []))) ?>"/>
         <div class="settings-screen" id="settingsScreen"
              data-remember="<?= config('remember_last_tab') == 0 ? '0' : '1' ?>"
              data-count-text="<?= hsc(lang('settings_search_count')) ?>"
@@ -72,9 +75,8 @@ $values = EvoSettingsForm::systemValues($stored);
              data-hint-text="<?= hsc(lang('settings_search_hint')) ?>"
              data-hint-noname-text="<?= hsc(lang('settings_search_hint_noname')) ?>"
              data-hint-separator="<?= hsc(lang('settings_search_hint_separator')) ?>">
-            <div class="settings-sentinel"></div>
-            <div class="settings-toolbar">
-                <input type="search" class="settings-search" autocomplete="off"
+            <div class="settings-toolbar" data-unsaved-ignore>
+                <input type="search" class="settings-search" autocomplete="off" data-modal-autofocus
                        placeholder="<?= hsc(lang('settings_search_placeholder')) ?>"
                        aria-label="<?= hsc(lang('settings_search_placeholder')) ?>"/>
                 <p class="settings-search-status" role="status" aria-live="polite"></p>

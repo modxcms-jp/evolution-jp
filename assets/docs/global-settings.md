@@ -93,11 +93,15 @@ user・profile の描き方（システム設定との違い）:
 
 ## システム設定の画面の組み方
 
+画面はシェルの大きいモーダルで開く（開き方・未保存の確認は `manager-shell.md` の「モーダルで開く画面」）。保存してもモーダルは開いたままにする。画面の枠に効く設定（言語・テーマ・文字の向き・文字コード・帯の位置・ツリーの幅と開閉）を変えたときは、管理画面ごと読み直す。
+
+同時の編集は、編集中の印でなく、保存のときの照合で防ぐ。画面を表示したときの保存値のハッシュを `settings_hash` に入れ（`EvoSettingsForm::fingerprint()`。画面で扱うキーだけ。セッションごとの鍵を使う）、保存のときに今の値と違えば、何も保存せずに入力を残して知らせる。`settings_hash` は保存せず、システムログにも残さない。
+
 システム設定は、定義のタブを大分類（`section.settings-category`。id はタブの id）、小見出しをその下の区切り（`div.settings-group`。id は `<タブの id>-<小見出しの順番>`、プラグインの欄は `<タブの id>-plugins`）にし、行を「項目名 → 説明 → 入力欄」の縦並びで出す（`manager-form-row.md` の「縦並びの行」）。はい／いいえ・有効／無効のラジオは横に並べる。ユーザー編集画面・プロフィール・Web ユーザーは、タブと表（`table.settings-table`）のまま。
 
-- 左の一覧（`EvoSettingsForm::renderNavigation()`）は定義から作る。大分類を押すとその大分類だけを出し、小見出しを押すとその位置へ移る。選んでいるものに `aria-current` を付ける（検索中は付けず、開閉もすべて閉じ、検索を消すと戻る）。狭い幅では `select`（`renderCategorySelect()`）に替える。どちらも `render()` と `renderPluginCategory()` の後に呼ぶ
+- 左の一覧（`EvoSettingsForm::renderNavigation()`）は定義から作る。大分類を押すとその大分類だけを出し、小見出しを押すとその位置へ移る。選んでいるものに `aria-current` を付ける（検索中は付けず、開閉もすべて閉じ、検索を消すと戻る）。モーダルの狭い幅では `select`（`renderCategorySelect()`）に替える。どちらも `render()` と `renderPluginCategory()` の後に呼ぶ
 - `OnSystemSettingsRender` の出力は、出力があるときだけ、最後の大分類「プラグイン」（`settingsTabPlugins`）に出す
-- 最後に見ていた大分類は、`remember_last_tab` が 0 でなければ、ブラウザのセッションの間、Cookie（`evo_settings_category`）に覚える
+- 最後に見ていた大分類は、`remember_last_tab` が 0 でなければ、ブラウザのセッションの間、Cookie（`evo_settings_category`）に覚える。保存で画面を描き直すときは、`remember_last_tab` が 0 でも同じ大分類を出す（モーダルを閉じたら忘れる）
 - 検索は、項目名・説明・設定キー（`data-field`）・大分類・小見出しを対象に、NFKC でそろえて小文字にし、空白で区切った語をすべて含む項目を、全部の大分類から出す。条件（`showIf`）で隠れている項目に当たったら、表示させる元の項目を出し、どれを選ぶと何が表示されるかを添える（`settings_search_hint`。ラジオの `aria-describedby` と件数の知らせでも伝える。プラグインの欄の中は項目の名前を添えない）。プラグインの欄は、1 つの出力をまとめて 1 項目として、文字と欄の名前から探す
 - 表示の切り替えは `navigation.js`（`manager/actions/tool/mutate_settings/`）が、大分類は `hidden` 属性、検索は `data-search-miss` 属性で行う。`data-show-if` が書き換える `style.display` とは混ぜない。項目はすべて 1 つのフォームに残るので、入力中の値は消えず、保存の内容は変わらない
 - 検索欄と `select` は `name` を持たない（送らない）。`change` は本文の欄に届く前に止め、未保存の印に数えない
@@ -108,7 +112,7 @@ user・profile の描き方（システム設定との違い）:
 
 - 行の属性 `data-default` に、欄に出る形の既定値を持つ（`toInput` がある行は、通した後の値）。`default.config.php`、行の `default`、言語ファイルの文面（`langKey`）の順に引く。`path` 型は `default.config.php` の値を `[(base_path)]` の形にしたもの（欄に添える「既定値」の表示も同じ。定義には書かない）
 - 付けない行: `password`・`static` の型、押せない（`disabled`）欄、どこにも既定値が無い行、既定値が選択肢に無い行（消したテンプレートなど）、プラグインの欄
-- 比べ方と戻し方は `reset.js`（`manager/actions/tool/mutate_settings/`）が欄の種類ごとに持つ。複数の選択とコンテンツタイプは、並びを比べない。戻すときは `change` を発火し、条件の行・未保存の印・テンプレートの一括変更の欄を追随させる（一括変更の選択は外す）。欄の値を JS で書き換える処理は、`input` か `change` を発火する。ブラウザの「戻る」などで戻った値は `pageshow` で見直す
+- 比べ方と戻し方は `reset.js`（`manager/actions/tool/mutate_settings/`）が欄の種類ごとに持つ。複数の選択とコンテンツタイプは、並びを比べない。戻すときは `change` を発火し、条件の行・未保存の印・テンプレートの一括変更の欄を追随させる（一括変更の選択は外す）。欄の値を JS で書き換える処理は、`input` か `change` を発火する
 - ボタンは `.icon-button` に `setting-reset` を重ねる。名前（`title` と `aria-label`）は要素のプロパティの表と同じ言語キー `element_prop_reset`
 - `data-default` は画面の HTML に出る。秘密になりうる値の行には既定値を付けない
 

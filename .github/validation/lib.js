@@ -221,6 +221,24 @@ async function newPage(browser) {
     return page;
 }
 
+// システム設定を開く。画面はダッシュボードに重ねたモーダルに出るので、中身の用意ができるまで待つ
+async function openSystemSettings(page, manager = config.manager) {
+    // 開き直すときは、保存していない入力の確認を承諾する
+    const leave = dialog => {
+        if (dialog.type() === 'beforeunload') {
+            dialog.accept().catch(() => {});
+        }
+    };
+    page.on('dialog', leave);
+    try {
+        await page.goto(manager + 'index.php?a=17', { waitUntil: 'domcontentloaded' });
+        await page.waitForSelector('#evoShellModalBody #settingsScreen[data-reset-ready]');
+        await waitForIdle(page);
+    } finally {
+        page.off('dialog', leave);
+    }
+}
+
 async function login(browser, user = config.adminUser, password = config.adminPassword) {
     const page = await newPage(browser);
     await page.goto(config.manager);
@@ -354,6 +372,6 @@ async function latestMail(timeoutMs = 10000) {
 }
 
 module.exports = {
-    config, sleep, sql, passwordHash, dbClient, appExec, mountedRoot, newPage, waitForIdle, login, refreshCache, waitForCodeReload,
+    config, sleep, sql, passwordHash, dbClient, appExec, mountedRoot, newPage, waitForIdle, login, openSystemSettings, refreshCache, waitForCodeReload,
     recordFailure, flushFailures, reportNetworkChange, watchFetch, clickAlertOk, shellState, isSafeModeLogin, clearMail, latestMail,
 };

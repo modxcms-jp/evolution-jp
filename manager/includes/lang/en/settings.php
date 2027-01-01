@@ -23,6 +23,7 @@ return [
     "settings_section_mail_texts" => 'Message texts',
     "settings_section_new_resources" => 'New resources',
     "settings_section_plugins" => 'Plugins',
+    "settings_changed_by_others" => 'The settings were changed by someone else or in another tab after you opened this screen, so nothing was saved. Check the values and save again.',
     "settings_search_placeholder" => 'Search settings',
     "settings_search_count" => 'Settings found: %s',
     "settings_search_empty" => 'No matching settings',

@@ -28,7 +28,7 @@ final class EvoManagerActions
         12 => ['file' => 'actions/permission/mutate_user.dynamic.php', 'layout' => true, 'remember' => true, 'name' => 'Editing user'],
         13 => ['file' => 'actions/report/logging.static.php', 'layout' => true, 'remember' => true, 'name' => 'Viewing logging'],
         16 => ['file' => 'actions/element/mutate_templates.dynamic.php', 'layout' => true, 'remember' => true, 'name' => 'Editing template'],
-        17 => ['file' => 'actions/tool/mutate_settings.dynamic.php', 'layout' => true, 'remember' => true, 'name' => 'Editing settings'],
+        17 => ['file' => 'actions/tool/mutate_settings.dynamic.php', 'name' => 'Editing settings'],
         19 => ['file' => 'actions/element/mutate_templates.dynamic.php', 'layout' => true, 'remember' => true, 'name' => 'Creating a new template'],
         20 => ['file' => 'processors/template/save_template.processor.php', 'name' => 'Saving template'],
         21 => ['file' => 'processors/template/delete_template.processor.php', 'name' => 'Deleting template'],

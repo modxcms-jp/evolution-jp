@@ -45,6 +45,8 @@ Evo.ready(() => {
         markCurrent();
         select.value = sectionId || id;
         showCurrent();
+        // 保存の応答で画面を描き直しても、同じ大分類を表示する（remember が 0 でも）
+        window.evoSettingsCategory = id;
         if (remember) {
             WebFXTabPane.setCookie(COOKIE, id);
         }
@@ -237,21 +239,12 @@ Evo.ready(() => {
         filter();
     };
 
-    // 見ている位置が画面の上端より下なら、画面の先頭へ戻す
-    const scrollToTop = () => {
-        if (screen.classList.contains('is-stuck')) {
-            screen.scrollIntoView({block: 'start'});
-        }
-    };
-
     const open = (id, sectionId) => {
         clearSearch();
         selectCategory(id, sectionId);
-        if (sectionId) {
-            document.getElementById(sectionId).scrollIntoView({block: 'start'});
-        } else {
-            scrollToTop();
-        }
+        // 中身だけをスクロールする（scrollIntoView は、外側の箱もずらすことがある）
+        const section = sectionId ? document.getElementById(sectionId) : null;
+        content.scrollTop += section ? section.getBoundingClientRect().top - content.getBoundingClientRect().top : -content.scrollTop;
     };
 
     nav.addEventListener('click', (event) => {
@@ -296,17 +289,16 @@ Evo.ready(() => {
         }
     });
 
-    new IntersectionObserver((entries) => {
-        const {isIntersecting, boundingClientRect} = entries[0];
-        screen.classList.toggle('is-stuck', !isIntersecting && boundingClientRect.top < window.innerHeight / 2);
-    }).observe(screen.querySelector('.settings-sentinel'));
+    // モーダルを閉じたら、描き直しのために覚えた大分類を捨てる
+    if (!window.evoSettingsCloseBound) {
+        window.evoSettingsCloseBound = true;
+        document.addEventListener('evoshell:modalclose', () => {
+            delete window.evoSettingsCategory;
+        });
+    }
 
-    selectCategory((remember && WebFXTabPane.getCookie(COOKIE)) || categories[0].id);
+    selectCategory(window.evoSettingsCategory || (remember && WebFXTabPane.getCookie(COOKIE)) || categories[0].id);
     if (!remember) {
         WebFXTabPane.removeCookie(COOKIE);
-    }
-    // 読み込み直しで検索欄に語が戻っているとき
-    if (search.value) {
-        filter();
     }
 });

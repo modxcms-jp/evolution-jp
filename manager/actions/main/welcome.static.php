@@ -12,11 +12,19 @@ $settings_version = db()->getValue(
     evo()->getFullTableName('system_settings'),
     'setting_name="settings_version"'
 );
+// open=<画面の名前> は、ダッシュボードの上にその画面のモーダルを開く指定（画面の URL を直接開いたとき）。開けるのはシステム設定だけ
+$openSettings = get_choicevar('open', ['settings'], '') === 'settings' && evo()->hasPermission('settings');
 // settings_version は「システム設定を保存した版、またはアップデーターで上げた版」。'0' か空は、一度も保存していない新規インストール
-if (evo()->hasPermission('settings') && in_array((string) $settings_version, ['', '0'], true)) {
+if (!$openSettings && evo()->hasPermission('settings') && in_array((string) $settings_version, ['', '0'], true)) {
     // seems to be a new install - send the user to the configuration page
-    echo '<script>document.location.href="index.php?a=17";</script>';
+    echo '<script>document.location.href="index.php?a=2&open=settings";</script>';
     exit;
+}
+if ($openSettings) {
+    $modx->regClientScript(
+        '<script>Evo.ready(function () { EvoShell.navigate('
+        . js_literal('index.php?a=' . ManagerAPI::MODAL_SCREENS['settings']) . '); });</script>'
+    );
 }
 
 $modx->regClientScript(

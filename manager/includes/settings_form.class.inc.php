@@ -96,7 +96,6 @@ final class EvoSettingsForm
         }
 
         if (manager()->hasFormValues()) {
-            manager()->markFormRestored();
             foreach (self::restoredValues(manager()->loadFormValues()) as $key => $value) {
                 if (is_scalar($value)) {
                     $values[$key] = (string)$value;
@@ -108,6 +107,28 @@ final class EvoSettingsForm
             $values['site_url'] = MODX_SITE_URL;
         }
         return $values;
+    }
+
+    /**
+     * 画面で扱う設定の保存値のハッシュ。画面を表示したあとに、ほかの人が設定を変えていないかを保存のときに確かめる。
+     * 秘密の値も含むので、HTML に出しても値を推測できないよう、セッションごとの鍵を使う。
+     * 毎回自動で決まる値と、画面の外で書く値（recent_update など）は含めない
+     *
+     * @param array $stored      storedValues() の結果
+     * @param array $pluginNames プラグインの欄の名前
+     */
+    public static function fingerprint(array $stored, array $pluginNames): string
+    {
+        $values = array_intersect_key($stored, array_flip(array_merge(self::names('system'), $pluginNames)));
+        unset($values['site_url'], $values['base_url']);
+        ksort($values);
+
+        $key = (string)sessionv('settingsHashKey', '');
+        if ($key === '') {
+            $key = bin2hex(random_bytes(32));
+            sessionv('*settingsHashKey', $key);
+        }
+        return hash_hmac('sha256', serialize(array_map('strval', $values)), $key);
     }
 
     /** 設置先の中のパスを、置き換え文字で始まる形にする */

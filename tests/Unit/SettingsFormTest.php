@@ -257,4 +257,35 @@ final class SettingsFormTest extends TestCase
             $this->defaults([['key' => 'manager_theme', 'type' => 'text', 'scope' => ['user']]], [], 'user')
         );
     }
+
+    public function testFingerprintFollowsOnlyScreenValues(): void
+    {
+        foreach (['MODX_BASE_URL' => '/', 'MODX_SITE_URL' => 'http://example.com/'] as $name => $value) {
+            if (!defined($name)) {
+                define($name, $value);
+            }
+        }
+        $saved = $_SESSION ?? null;
+        $_SESSION = [];
+        $stored = ['site_name' => 'A', 'smtppw' => 'secret', 'site_url' => 'http://a/', 'base_url' => '/', 'recent_update' => '1'];
+        $hash = static function (array $changed = [], array $plugin = []) use ($stored): string {
+            return EvoSettingsForm::fingerprint($changed + $stored, $plugin);
+        };
+        $first = $hash();
+
+        $this->assertSame($first, $hash(['site_url' => 'http://b/', 'base_url' => '/b/', 'recent_update' => '2']));
+        $this->assertNotSame($first, $hash(['site_name' => 'B']));
+        $this->assertNotSame($first, $hash(['smtppw' => 'other']));
+        $this->assertNotSame($hash([], ['smoke_plugin']), $hash(['smoke_plugin' => 'x'], ['smoke_plugin']));
+
+        // 鍵はセッションごと。値が同じでも、別のセッションでは違うハッシュになる
+        $_SESSION = [];
+        $this->assertNotSame($first, $hash());
+
+        if ($saved === null) {
+            unset($_SESSION);
+        } else {
+            $_SESSION = $saved;
+        }
+    }
 }

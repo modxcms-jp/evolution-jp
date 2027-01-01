@@ -203,13 +203,13 @@ async function saveSystemSettings(browser) {
     try {
         page.on('dialog', d => d.accept());
         await page.goto(config.manager + 'index.php?a=17', { waitUntil: 'domcontentloaded' });
-        // 保存ボタン: 1.4 以降は li.primary、1.2・1.3 系の画面は #Button1
-        await page.waitForSelector('li.primary a, #Button1 a');
-        // 保存ボタンはフォームを送信してページ遷移する。遷移の完了を待たずに次の画面へ進むと割り込んで失敗するため、
-        // 遷移待ちとクリックを同時に待つ（クリックが失敗しても、遷移待ちの拒否が未処理のまま残らない）
+        // 保存ボタン: 1.4 以降は li.primary（画面はダッシュボードに重ねたモーダル）、1.2・1.3 系の画面は #Button1
+        await page.waitForSelector('#evoShellModalFooter li.primary a, #Button1 a');
+        // 1.4 は画面を移らずに保存するので、保存の POST の応答を待つ。応答待ちとクリックを同時に待つ
+        // （クリックが失敗しても、応答待ちの拒否が未処理のまま残らない）
         await Promise.all([
-            page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 60000 }),
-            page.click('li.primary a, #Button1 a'),
+            page.waitForResponse(res => res.request().method() === 'POST' && /index\.php/.test(res.url()), { timeout: 60000 }),
+            page.click('#evoShellModalFooter li.primary a, #Button1 a'),
         ]);
         // 保存の完了は DB で確かめる（保存されると settings_version が現在の版になる）
         const until = Date.now() + 30000;
@@ -222,7 +222,7 @@ async function saveSystemSettings(browser) {
         if (!version || version === '0') {
             throw new Error('システム設定の保存後も settings_version が更新されていない');
         }
-        // 保存後のページはさらに管理画面のトップへ自動で遷移し直すため、同じページで次へ進むと割り込まれる。
+        // 保存のあとに画面が自動で移る版があるため、同じページで次へ進むと割り込まれる。
         // 設定画面のページを閉じ、同じログイン状態（コンテキスト）の新しいページでキャッシュを作り直す
         await page.close();
         await refreshCache(await ctx.newPage());

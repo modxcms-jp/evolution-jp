@@ -2,7 +2,7 @@
 //   NODE_PATH=<作業用>/node_modules node .github/validation/smoke-manager-url.js
 // システム設定で名前を変えて、新しい URL で管理画面が使え、元の manager/ の入口が 404 になることと、
 // .env の MANAGER_URL_NAME=manager で戻せることを確かめる。終わったら、設定と .env を元に戻す
-const { config, sql, appExec, newPage, waitForIdle, login, refreshCache } = require('./lib');
+const { config, sql, appExec, newPage, waitForIdle, login, openSystemSettings, refreshCache } = require('./lib');
 
 const NAME = 'smoke-admin';
 const content = config.tablePrefix + 'site_content';
@@ -40,11 +40,10 @@ async function checkManagerUrl(browser, check) {
     });
     // 設定の画面を開いて、名前を入れて保存する。欄は表示していないタブにあるので、値を直接入れる
     const saveName = async (manager, value) => {
-        await page.goto(manager + 'index.php?a=17');
-        await waitForIdle(page);
+        await openSystemSettings(page, manager);
         await page.$eval('input[name="manager_url_name"]', (el, v) => { el.value = v; }, value);
         alerts.length = 0;
-        await page.click('li.primary a');
+        await page.click('#evoShellModalFooter li.primary a');
         await page.waitForTimeout(1500);
         await waitForIdle(page);
     };
@@ -208,8 +207,7 @@ async function checkManagerUrl(browser, check) {
             await envPage.fill('#password', config.adminPassword);
             await envPage.click('#submitButton');
             await envPage.waitForSelector('#mainPane', { state: 'attached', timeout: 15000 }).catch(() => {});
-            await envPage.goto(config.manager + 'index.php?a=17');
-            await waitForIdle(envPage);
+            await openSystemSettings(envPage);
             const html = await envPage.content();
             check('管理画面の URL: .env の値があると、設定の欄に知らせる', html.includes('MANAGER_URL_NAME（manager）'), envPage.url());
         } finally {

@@ -12,11 +12,16 @@ require_once MODX_CORE_PATH . 'settings_form.class.inc.php';
 
 $warnings = warnings();
 if ($warnings) {
+    // 入力を残して画面へ戻し、理由をダイアログで出す（画面は本文に重ねたモーダルなので、ページ全体の応答を返さない）
     manager()->saveFormValues(17);
-    evo()->webAlertAndQuit(implode("\n", $warnings), 'index.php?a=17');
+    manager()->noticeDialog(implode('<br>', array_map(static function ($warning) {
+        return nl2br(hsc($warning));
+    }, $warnings)), lang('warning'));
+    header('Location: index.php?a=17');
     exit;
 }
 
+$before = EvoSettingsForm::storedValues();
 $managerPath = evo()->getManagerPath();
 
 if (!save_settiongs()) {
@@ -46,7 +51,16 @@ if ($newManagerPath !== $managerPath) {
     header("Location: {$newManagerPath}index.php?a=2&refresh=reload");
     return;
 }
-header("Location: index.php?a=7&refresh=page");
+// 画面の枠（言語・テーマ・帯・ツリー）に効く設定を変えたときは、管理画面ごと読み直す
+$after = EvoSettingsForm::storedValues();
+foreach (['manager_language', 'manager_theme', 'manager_direction', 'modx_charset', 'manager_activity_bar',
+             'manager_tree_narrow', 'tree_pane_open_default'] as $key) {
+    if ((string)($before[$key] ?? '') !== (string)($after[$key] ?? '')) {
+        header('Location: index.php?a=2&refresh=reload');
+        return;
+    }
+}
+header('Location: index.php?a=17&refresh=all');
 
 
 function setPermission()
@@ -108,7 +122,12 @@ function formv($key, $default = null)
 
 function warnings()
 {
-    $warnings = EvoSettingsForm::problems(postv(), EvoSettingsForm::storedValues());
+    $stored = EvoSettingsForm::storedValues();
+    $warnings = EvoSettingsForm::problems(postv(), $stored);
+    $hash = EvoSettingsForm::fingerprint($stored, (array)sessionv('pluginSettingNames.system', []));
+    if (!hash_equals($hash, post_strvar('settings_hash'))) {
+        $warnings[] = lang('settings_changed_by_others');
+    }
     if (!is_dir(str_replace('[(base_path)]', MODX_BASE_PATH, formv('filemanager_path')))) {
         $warnings[] = lang('configcheck_filemanager_path');
     }
@@ -213,7 +232,7 @@ function logUnknownKeys(array $allowed): void
         array_map('strval', array_keys(postv())),
         $allowed,
         (array)sessionv('settingsScreenFields', []),
-        ['a', 'csrf_token']
+        ['a', 'csrf_token', 'settings_hash']
     );
     if (!$unknown) {
         return;

@@ -329,7 +329,6 @@ return [
     "loading_page" => '読み込み中',
     "localtime" => 'ローカル時刻',
     "lock_msg" => '%s さんが %s を編集中です。作業が終わるまで待つか、ロックを解除してください。',
-    "lock_settings_msg" => '%s さんが設定を編集中です。終わるまでお待ちください。',
     "locked" => 'ロック中',
     "logo_slogan" => 'MODX Content Manager - \nCreate and do more with less',
     "logout" => 'ログアウト',

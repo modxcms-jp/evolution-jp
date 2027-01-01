@@ -23,6 +23,7 @@ return [
     "settings_section_mail_texts" => 'メールの文面',
     "settings_section_new_resources" => '新しいリソース',
     "settings_section_plugins" => 'プラグイン',
+    "settings_changed_by_others" => 'この画面を開いたあとに、ほかの人か別のタブで設定が変わったため、保存しませんでした。内容を確かめて、もう一度保存してください。',
     "settings_search_placeholder" => '設定を検索',
     "settings_search_count" => '%s 件',
     "settings_search_empty" => '一致する設定はありません',

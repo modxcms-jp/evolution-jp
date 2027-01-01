@@ -327,7 +327,6 @@ return [
     "loading_page" => 'Please wait while MODX loads the page...',
     "localtime" => 'Local Time',
     "lock_msg" => '%s is currently editing this %s. Please wait until the other user has finished and try again.',
-    "lock_settings_msg" => '%s is currently editing these settings. Please wait until the other user has finished and try again.',
     "locked" => 'Locked',
     "logo_slogan" => 'MODX Content Manager - \nCreate and do more with less',
     "logout" => 'Logout',
