@@ -508,6 +508,7 @@ function cmdRecordMigrations(args) {
 // - 同梱のプラグイン・スニペット・モジュールが、assets/ の manifest.json の版で登録されている（新規も、古い版からの更新も）。
 //   フィクスチャで本体を手直しした要素（MODIFIED_SNIPPET）は、更新されずに元のまま
 // - 同梱の要素と WebLogin の複製は、同梱のファイルを実行する（body_source が file）。手直しした要素は db
+// - 行の無かった、言語ごとに文面が違う設定に、日本語の文面が入っている（#2709）
 // - WebLogin の空だった logintext・logouttext が未設定で、変えた値は残っている（#2556）
 // - 同梱のプラグインは同じ行（同じ ID）が更新され、行が増えない。設定値と実行順が残り、無効な控えは元のまま
 // - system_eventnames が manager/includes/setup/system_eventnames.sql と同じ（旧名の行が今の名前になっている）
@@ -603,6 +604,16 @@ async function cmdVerifyUpgrade(args) {
         }
     }
     check('同梱の要素の manifest が 1 つ以上ある', elements > 0);
+
+    // 言語ごとに文面が違う設定（EvoSettingsForm::LANGUAGE_TEXT_KEYS）。フィクスチャに行が無いので、サイトの言語（ja）の文面が入る
+    for (const [name, want] of Object.entries({
+        site_slogan: 'ここにサイトのスローガン文を表示します。',
+        site_unavailable_message: 'サイトは現在メンテナンス中です。しばらくお待ちください。',
+        emailsubject: 'サイトからのお知らせ',
+    })) {
+        const got = sql(`SELECT setting_value FROM ${PREFIX}system_settings WHERE setting_name='${name}'`);
+        check(`${name} に日本語の文面が入った`, got === want, got || '行なし');
+    }
 
     // WebLogin のボタンの文字（マイグレーション 20261230_110000_unset_empty_weblogin_texts が、空の設定値を未設定に戻す）
     for (const [name, want] of [['WebLogin', {}], ['WebLoginCopy', { logintext: 'Enter' }]]) {

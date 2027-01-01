@@ -70,7 +70,7 @@ try {
         // 時差の直し方は、移し替えのマイグレーションが未適用のときだけ渡す（選べない値は上の確かめで止めている）。
         // 移し替えが済んだサイトに時差の行が残っていても、選んだ値を当てない
         'offset_timezone_choice' => in_array(EvoOffsetTimezone::MIGRATION_ID, $pendingMigrations, true) ? $offsetTimezone : null,
-        // 設定にメールの文面が無いときに入れる文の言語。manager_language の行が無いサイトでは、設定の既定値（管理画面の言語と同じ）
+        // 設定に言語ごとに違う文面が無いときに入れる文の言語。manager_language の行が無いサイトでは、設定の既定値（管理画面の言語と同じ）
         'manager_language' => (string) evo()->config('manager_language', ''),
         // CLI はサイトの設置場所を知らないので、--base-url を渡したときだけ .htaccess を置く・規則を足す（RewriteBase を誤らないため）。
         // 渡さなければ書き換えず、状態だけが出来事で返る。CLI は IIS を見分けられないので server_software は空
