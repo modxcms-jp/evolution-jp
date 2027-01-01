@@ -317,17 +317,20 @@ final class EvoSettingsForm
             ['', '', '$1'],
             $html
         );
-        preg_match_all('@<(?:input|select|textarea|button)\b[^>]*>@i', $html, $tags);
+        // 引用符の中の「>」や「disabled」は、タグの終わりや属性と見なさない
+        preg_match_all('@<(?:input|select|textarea|button)\b((?:[^>"\']|"[^"]*"|\'[^\']*\')*)>@i', $html, $tags);
         $names = [];
-        foreach ($tags[0] as $tag) {
+        foreach ($tags[1] as $tag) {
+            preg_match_all('@([^\s"\'>/=]+)(?:\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s"\'=<>`]+)))?@', $tag, $found, PREG_SET_ORDER);
+            $attributes = [];
+            foreach ($found as $m) {
+                $attributes += [strtolower($m[1]) => implode('', array_slice($m, 2))];
+            }
             // disabled の欄は送信されない
-            if (preg_match('@\sdisabled\b@i', $tag)) {
+            if (isset($attributes['disabled']) || !isset($attributes['name'])) {
                 continue;
             }
-            if (!preg_match('@\sname\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s"\'=<>`]+))@i', $tag, $m)) {
-                continue;
-            }
-            $name = html_entity_decode(implode('', array_slice($m, 1)), ENT_QUOTES);
+            $name = html_entity_decode($attributes['name'], ENT_QUOTES);
             $names[] = str_replace(['.', ' '], '_', strstr($name, '[', true) ?: $name);
         }
         return $names;

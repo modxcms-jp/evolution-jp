@@ -2,7 +2,7 @@
 //   NODE_PATH=<作業用>/node_modules node .github/validation/smoke-settings.js
 // プラグインが HTML で出した欄は保存され、画面の HTML に無いキーは保存されずにシステムログに名前が残ることと、
 // 画面の補助の欄（テンプレートの一括変更など）が保存もログへの記録もされないことを確かめる
-const { config, sql, appExec, login, waitForIdle } = require('./lib');
+const { config, sql, appExec, login, waitForIdle, refreshCache } = require('./lib');
 
 const t = name => config.tablePrefix + name;
 const PLUGIN_ID = 99977;
@@ -14,7 +14,6 @@ async function checkSettings(browser, check) {
         sql(`DELETE FROM ${t('site_plugins')} WHERE id=${PLUGIN_ID}`);
         sql(`DELETE FROM ${t('site_plugin_events')} WHERE pluginid=${PLUGIN_ID}`);
         sql(`DELETE FROM ${t('system_settings')} WHERE setting_name LIKE 'smoke\\_set\\_%'`);
-        appExec(['php', 'evo.php', 'cache:clear']);
     };
     const code = `if (event()->name === 'OnSiteSettingsRender') {
         event()->output('<input type="text" name="smoke_set_text" value="a"><input type="checkbox" name="smoke_set_list[]" value="1" checked><input type="checkbox" name="smoke_set_list[]" value="2" checked>');
@@ -27,7 +26,8 @@ async function checkSettings(browser, check) {
         sql(`INSERT INTO ${t('site_plugins')} (id, name, description, plugincode, disabled) VALUES (${PLUGIN_ID}, 'smoke_set', '', UNHEX('${Buffer.from(code).toString('hex')}'), 0)`);
         sql(`INSERT INTO ${t('site_plugin_events')} (pluginid, evtid, priority) SELECT ${PLUGIN_ID}, id, 0 FROM ${t('system_eventnames')} WHERE name IN ('OnSiteSettingsRender', 'OnSystemSettingsRender')`);
         sql(`INSERT INTO ${t('system_settings')} (setting_name, setting_value) VALUES ('smoke_set_kept', 'old')`);
-        appExec(['php', 'evo.php', 'cache:clear']);
+        // コマンドで消すと、OPcache が古いプラグインの一覧を 2 秒ほど返すので、画面から消す
+        await refreshCache(page);
         const before = logLines().length;
 
         await page.goto(config.manager + 'index.php?a=17');
@@ -56,6 +56,7 @@ async function checkSettings(browser, check) {
             && !/smoke_set_(text|list|tail|kept)|old_template|_default|csrf_token|reload_/.test(logs), logs.slice(0, 400));
     } finally {
         clear();
+        await refreshCache(page);
         await page.context().close();
     }
 }
