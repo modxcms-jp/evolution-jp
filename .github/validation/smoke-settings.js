@@ -1139,13 +1139,14 @@ async function checkBehind(page, check) {
     try {
         await gotoScreen(page, 'index.php?a=16&id=1');
         const link = page.locator('a[data-modal][href*="a=117"]');
+        // 端まで来て回り込まないブラウザ（自動操作の Firefox）もあるので、戻る向きでも探す
         const tabTo = async text => {
-            for (let i = 0; i < 30; i++) {
+            for (let i = 0; i < 60; i++) {
                 if (await page.evaluate(text => document.activeElement.textContent.trim() === text
                     && !!document.activeElement.closest('#evoShellModal'), text)) {
                     return true;
                 }
-                await page.keyboard.press('Tab');
+                await page.keyboard.press(i < 30 ? 'Tab' : 'Shift+Tab');
             }
             return false;
         };
